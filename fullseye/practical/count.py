@@ -819,6 +819,31 @@ def writable(folder: Path, names=None) -> None:
             path.unlink()
 
 
+def pipeline(r: dict) -> dict:
+    """What ``pipeline.json`` holds. The step that sorts good from bad is in it only where that step alone gives the answer of ``run``.
+
+    ``run`` looks a second time: at holes too small or too near to the edge, at holes that were filled, at uneven light, at objects that are
+    several. The list of ops cannot do that, and would call an object good that ``run`` calls unclear. Then the list ends with the measurement.
+    """
+    steps, last = r["stages"][:-1], r["stages"][-1]
+    passed = {int(n) for n in r["results"][-1]["labels"]}
+    same = passed == {n for n, w in r["verdict"].items() if w in ("good", "unjudged")}
+    judged = same and not _asks_holes(r["accept"])
+    out = {"judged": judged, "accept": r["accept"]}
+    if judged:
+        out["note"] = ("The last stage sorts good from bad, for this photo only: the values were measured in it. For another photo run fullseye count again. / "
+                       "最後の段が合否。この写真だけの値なので、別の写真は fullseye count をもう一度")
+        return {**out, "stages": [*steps, last]}
+    out["note"] = ("No stage here sorts good from bad: the last one counts and measures, and its labels are all objects, not the good ones. The answer needs the "
+                   "second look of fullseye count (holes, uneven light, objects joined): take good, bad and unclear from there. / "
+                   "合否の段はありません。最後の段は数えて測るだけで、labels は全部の物です。合否は fullseye count の答えで見てください")
+    out["verdict"] = {str(n): w for n, w in r["verdict"].items()}
+    names = [n for n in fs.object_items(ndim=2)["name"] if n in set(re.findall(r"\w+", r["accept"])) and not n.startswith("pattern_")]
+    more = {k: x for k, x in last["params"].items() if k not in ("where", "pattern")}
+    steps[-1] = {**steps[-1], "params": {**steps[-1]["params"], **more, **({"features": names} if names else {})}}
+    return {**out, "stages": steps}
+
+
 def write(r: dict, folder: Path, lang: str = "ja") -> dict:
     """report.html (one file, pictures inside), report.xlsx, table.csv, pipeline.json, answer.png and steps.png."""
     import csv
@@ -831,7 +856,7 @@ def write(r: dict, folder: Path, lang: str = "ja") -> dict:
         w = csv.DictWriter(f, list(table[0]))
         w.writeheader()
         w.writerows(table)
-    files["pipeline"].write_text(json.dumps({"stages": r["stages"]}, ensure_ascii=False, indent=1), "utf-8")
+    files["pipeline"].write_text(json.dumps(pipeline(r), ensure_ascii=False, indent=1), "utf-8")
     decided = [{("値の名前", "setting")[k]: d["name"], ("値", "value")[k]: str(d["value"]),
                 ("決め方", "how")[k]: ("指定", "given")[k] if d["given"] else ("自動", "automatic")[k], ("理由", "why")[k]: d["en" if k else "ja"]}
                for d in r["decided"]]

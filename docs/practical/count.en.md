@@ -43,7 +43,7 @@ r = count.run("photo.jpg", accept="circularity > 0.85", out="result")
 print(r["count"], r["good"], r["bad"], r["cut"], [w["code"] for w in r["warnings"]])
 ```
 
-For an AI, pass the stages in `pipeline.json` to the MCP tool `fullseye_pipeline`. It gets the same regions and the same rule; what was "not judged" stands there in `notes`. Only the `--frame` rule cannot be passed through MCP yet.
+For an AI, pass the stages in `pipeline.json` to the MCP tool `fullseye_pipeline`. It gets the same regions. The step that sorts good from bad is included only where that step alone gives the answer of `run` (`"judged": true`; what was "not judged" stands in `notes`). With a condition on holes, and where the second look (uneven light, a filled hole, objects that may be several) changed the answer for any object, the file says `"judged": false` and the stages end with counting and measuring: the `labels` of the last stage are all objects, not the good ones. Take good and bad from `verdict` in the same file or from the report. The values were measured in this photo; for another one run `fullseye count` again. Only the `--frame` rule cannot be passed through MCP yet.
 
 ## 3. Read the result
 
@@ -122,7 +122,7 @@ The outline lies 0.2 to 0.4 pixels outside the middle of the edge. So diameters 
 
 ### Bad parts with a hole, and uneven light
 
-With `holes`, `area_holes` or `euler_number` in the condition, or with `--set holes=keep`, no hole is filled before the measurement. An object with a dark place that may be a small hole, or one close to the edge, is "unclear" when the number cannot be told. When the condition does not ask for holes, an object that passes only with a hole filled that the others have not is "unclear". In uneven light every object is also measured at the brightness of its own surroundings; where the two answers differ it is "unclear", or, when only the size is judged, the second answer counts. The last step of `pipeline.json` holds the answer before that second look: take good and bad from `run` or the report.
+With `holes`, `area_holes` or `euler_number` in the condition, or with `--set holes=keep`, no hole is filled before the measurement. An object with a dark place that may be a small hole, or one close to the edge, is "unclear" when the number cannot be told. When the condition does not ask for holes, an object that passes only with a hole filled that the others have not is "unclear". In uneven light every object is also measured at the brightness of its own surroundings; where the two answers differ it is "unclear", or, when only the size is judged, the second answer counts. With a condition on holes, or where the second look changed an answer, `pipeline.json` has no step that sorts good from bad.
 
 Drawn round parts (radius 16 to 24 px, blur sigma 0.4 to 1.1, noise 0 to 0.03); "before" is the version before the review of 1.3.8.
 

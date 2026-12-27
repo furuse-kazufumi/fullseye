@@ -72,3 +72,48 @@ def test_under_even_light_a_smaller_part_is_still_found():
     radius = [15, 15.3, 14.8, 15.1, 14.9, 15.2, 15, 12]
     r = count.run(photo(np.logical_or.reduce([disc(y, x, q) for (y, x), q in zip(spots, radius)])))
     assert r["verdict"][int(r["labels"][100, 160])] == "bad" and r["bad"] == 1
+
+
+def replay(folder, image, **options):
+    """The answer of ``run``, the file, and the last stage as the MCP tool gives it back from that file."""
+    import json
+
+    from fullseye.mcp import server
+    from fullseye.mcp.catalog import Catalog
+    from fullseye.mcp.handles import HandleStore
+    r = count.run(image, out=folder, **options)
+    held = json.loads((folder / "pipeline.json").read_text("utf-8"))
+    np.save(folder / "photo.npy", image)
+    store, catalog = HandleStore(roots=[str(folder)]), Catalog.load()
+    handle = server.call_tool("fullseye_load_image", {"path": "photo.npy"}, catalog, store)["structuredContent"]["handle"]
+    answer = server.call_tool("fullseye_pipeline", {"handle": handle, "stages": held["stages"], "outputs": ["stage:%d" % len(held["stages"])]}, catalog, store)
+    assert not answer.get("isError"), answer["content"][0]["text"]
+    end = answer["structuredContent"]["outputs"][0]["handle"]
+    return r, held, next(x for x in store.get(end) if isinstance(x, dict) and "chosen" in x)
+
+
+SOLID = [disc(y, x, 17) for y, x in FIVE]
+CASES = {
+    "clean": (photo(np.logical_or.reduce(SOLID)), "circularity > 0.8", True),
+    "no rule": (photo(np.logical_or.reduce(SOLID)), None, True),
+    "small hole, asked": (photo(np.logical_or.reduce(SOLID) & ~disc(*FIVE[1], 2)), "holes == 0", False),
+    "no hole, asked": (photo(np.logical_or.reduce(SOLID)), "holes == 0", False),
+    "hole at the edge": (photo(np.logical_or.reduce(SOLID) & ~disc(31, 95, 4)), "holes == 0", False),
+    "hole filled": (photo(np.logical_or.reduce(SOLID) & ~disc(*FIVE[1], 6)), "area > %d" % (SOLID[1].sum() - 40), False),
+    "uneven light": (photo(np.logical_or.reduce(SOLID), 73), None, False),
+}
+
+
+@pytest.mark.parametrize("name", CASES)
+def test_the_replayed_list_calls_nothing_good_that_the_count_does_not(name, tmp_path):
+    image, rule, judged = CASES[name]
+    r, held, last = replay(tmp_path, image, accept=rule)
+    assert held["judged"] is judged
+    passed, good = {int(n) for n in last["labels"]}, {n for n, w in r["verdict"].items() if w in ("good", "unjudged")}
+    assert len(r["verdict"]) == 5
+    if judged:
+        assert passed == good
+    else:                                                             # it counts and measures, and says so
+        assert passed == set(r["verdict"]) and held["stages"][-1]["params"]["where"].startswith("area >= ")
+        assert rule is None or rule not in str(held["stages"])
+        assert held["verdict"] == {str(n): w for n, w in r["verdict"].items()} and "No stage here sorts" in held["note"]

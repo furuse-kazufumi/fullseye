@@ -427,6 +427,8 @@ the same direction one full turn apart is offered when that one rests.
 - A condition on `holes`, `area_holes` or `euler_number`, or `--set holes=keep`, sees every hole. A part with a dark place that may be a small hole or one
   close to the edge is "unclear", and so is one that passes only with a hole filled that the others have not. In uneven light every object is measured
   at the brightness of its surroundings as well. Drawn parts, bad ones that passed and the limits: `docs/practical/count.md`, section 5.
+- `pipeline.json` has the step that sorts good from bad only where that step alone gives the answer of `fullseye count` (`judged`). Otherwise it ends
+  with counting and measuring, and the answers stand in `verdict`.
 - What it did not judge it does not call good: with fewer than five objects, or sizes too equal to compare, the verdict is "not judged".
   It warns of parts joined face to face, dimmer parts left out, and one object cut in two by a line.
 - New command `fullseye size` (`fullseye.practical.size`), MCP tool `fullseye_measure_size`: holes, widths and distances in mm by comparison
