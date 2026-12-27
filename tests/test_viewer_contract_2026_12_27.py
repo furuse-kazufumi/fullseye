@@ -25,7 +25,7 @@ def test_the_python_viewer_keeps_the_contract(name):
     only = "" if importlib.util.find_spec("tifffile") else "^(?!.*TIFF)"               # an extra package of the Python viewer
     results = contract.run(START, [name], only, tell=lambda _text: None)
     assert not ["%s\n%s" % (case, why) for _, case, state, why in results if state == "failed"]
-    assert sum(state == "passed" for *_, state, _why in results) >= {"life": 3, "picture": 15, "regions": 13, "windows": 11, "wire": 12}[name]
+    assert sum(state == "passed" for *_, state, _why in results) >= {"life": 3, "picture": 15, "regions": 13, "windows": 11, "wire": 13}[name]
 
 
 def test_the_contract_notices_a_wrong_viewer():

@@ -66,9 +66,16 @@ refused with `numbers of the type ... are not accepted`. The client sends `bool`
 There is no shared memory and no pickle: every byte goes through the pipe. (One helper process of the film window uses shared memory. That is
 inside the viewer and no part of this protocol.)
 
-Shape and type come from outside: check them against the kind before they are used.
-**Finding:** the viewer checks only that the data are long enough. A `picture` with four sides, (2, 2, 2, 2), ends the Python viewer of 1.3.5 with an access
-violation; other wrong shapes give a Python error text. The client never sends such a thing. The case is in the contract, with `--strict`.
+Shape and type come from outside, so the viewer checks them before one byte is read as a number (`received` in `fullseye_view_source.py`):
+
+* `dtype` is a text and one of the types above, each number at most 8 bytes: `numbers of the type ... are not accepted`;
+* `shape` is a list of 1 to 8 whole numbers above 0. The size is computed without overflow. The arrays together have exactly `bytes` bytes:
+  `the picture does not have the announced size`;
+* a `picture` is one array, (H, W), (H, W, 3) or (H, W, 4): `a picture is one array with height and width, ...`;
+* an unknown `kind` is refused before a window is made.
+
+The panes check what only they can know: columns of the same length, runs that fill the picture, points inside of the size that `meta` gives.
+Up to 1.3.6 a `picture` with four sides, a table with a column of two dimensions, and 3-D points with NaN ended the viewer with all of its windows.
 **Finding:** content that is refused in a new window uses up a window number, although no window appears.
 
 ### The header
@@ -287,7 +294,7 @@ python tests/viewer_contract/faults.py
 
 The first argument is the only thing that a viewer in another language changes. `cases/*.json` hold what is sent and what must come back; `contract.py` carries it
 out and uses nothing of Fullseye. A case with `"needs": ["input"]` is not run when the viewer has no input for tests. `--big` adds the case with more than
-512 MB. `--strict` adds the cases that the Python viewer of today is known to fail; a new viewer has to pass them. `--record` writes missing reference pictures: look at them before they are committed.
+512 MB. `--record` writes missing reference pictures: look at them before they are committed.
 
 What is seen is compared by position and colour, with a tolerance that stands in the case. Text is never compared as a picture. `faults.py` starts the Python
 viewer with one deliberate mistake after the other and says which case notices it.

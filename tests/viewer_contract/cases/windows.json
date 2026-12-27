@@ -1,6 +1,5 @@
 {"about": "Names, numbers, places, pins and the results that a window keeps.",
  "pictures": {
-  "four": {"kind": "picture", "meta": {}, "arrays": [{"dtype": "|u1", "shape": [2, 2, 2, 2], "fill": 1}]},
   "solid": {"kind": "picture", "meta": {}, "arrays": [{"dtype": "|u1", "shape": [4, 4, 2], "fill": 1}]},
   "no_table": {"kind": "features", "meta": {}, "arrays": [{"dtype": "|u1", "shape": [2, 2], "fill": 1}]},
   "a": {"dtype": "|u1", "shape": [48, 64], "mod": [3, 5, 0, 7, 251], "label": "a.png", "meta": {"type": "uint8", "low": 0, "high": 255}},
@@ -9,8 +8,6 @@
   "n": {"dtype": "|u1", "shape": [4, 4], "mod": [1, 4, 0, 0, 200], "meta": {"type": "uint8", "low": 0, "high": 255}}
  },
  "cases": [
-  {"name": "a picture with four sides is refused", "needs": ["strict"], "about": "the Python viewer of 1.3.5 crashes here", "steps": [
-    {"send": {"do": "show"}, "item": "four", "error": "."}, {"send": {"do": "show"}, "picture": "a"}]},
   {"name": "content that cannot be shown opens no window and changes none", "steps": [
     {"send": {"do": "show", "window": "bad"}, "item": "solid", "error": "."},
     {"send": {"do": "show", "window": "bad"}, "item": "no_table", "error": "."},

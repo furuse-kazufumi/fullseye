@@ -8,6 +8,7 @@ window can name the real value under the mouse; how the numbers become grey leve
 """
 from __future__ import annotations
 
+import math
 import os
 
 import numpy as np
@@ -337,6 +338,45 @@ def as_loaded(array, colour):
     if array.ndim == 3 and not colour:
         return imgio.ensure_gray(array)
     return np.repeat(array[:, :, None], 3, axis=2) if colour and array.ndim == 2 else array
+
+
+def picture_shape(shape):
+    """Can these sides be a picture: (H, W), (H, W, 3) or (H, W, 4), nothing empty?"""
+    return len(shape) in (2, 3) and all(side > 0 for side in shape) and (len(shape) == 2 or shape[2] in (3, 4))
+
+
+def received(one, body, announced, kinds):
+    """The other end of :func:`_wire`: the item of a message with its arrays, or ``ValueError`` in one sentence.
+
+    Everything here comes from another process. Type, sides and length are compared before one byte is read as a number: the drawing below takes
+    the sides at their word, and what lies behind the end of the data would end the viewer and all of its windows.
+    """
+    if not isinstance(one, dict) or not isinstance(one.get("arrays"), list) or not isinstance(one.get("meta") or {}, dict):
+        raise ValueError("the content cannot be read: item needs kind, meta (an object) and arrays (a list)")
+    if not isinstance(one.get("kind"), str) or one["kind"] not in kinds:
+        raise ValueError("this viewer does not know content of the kind %r" % (one.get("kind"),))
+    arrays, at, wrong = [], 0, "the picture does not have the announced size"
+    for spec in one["arrays"]:
+        name, shape = (spec.get("dtype"), spec.get("shape")) if isinstance(spec, dict) else (None, None)
+        try:
+            kind = np.dtype(name) if isinstance(name, str) else None
+        except (TypeError, ValueError, SyntaxError):             # a text that NumPy cannot read
+            kind = None
+        if kind is None or kind.kind not in "biuf" or kind.itemsize > 8:
+            raise ValueError("numbers of the type %s are not accepted" % str(name)[:40])
+        if not isinstance(shape, list) or not 1 <= len(shape) <= 8 or not all(type(side) is int and side > 0 for side in shape):
+            raise ValueError("%s: its sides are whole numbers above 0" % wrong)
+        size = math.prod(shape) * kind.itemsize                  # whole numbers of Python: this product never overflows
+        if size > len(body) - at:
+            raise ValueError(wrong)
+        arrays.append(np.frombuffer(body, kind, size // kind.itemsize, at).reshape(shape))
+        at += size
+    if at != announced:
+        raise ValueError("%s: %d bytes were announced, and the arrays have %d" % (wrong, announced, at))
+    if one["kind"] == "picture" and (len(arrays) != 1 or not picture_shape(arrays[0].shape)):
+        raise ValueError("a picture is one array with height and width, and 3 or 4 colours at most, not %s"
+                         % (" and ".join("x".join(map(str, a.shape)) for a in arrays[:3]) or "nothing"))
+    return {"kind": one["kind"], "label": str(one.get("label") or "")[:200], "meta": one.get("meta") or {}, "arrays": arrays}
 
 
 def _wire(array):

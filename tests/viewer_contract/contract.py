@@ -643,7 +643,7 @@ def door(viewer):
         line.close()
 
 
-def run(command, wanted=(), only="", big=False, record=False, tell=print, stop_early=False, strict=False):
+def run(command, wanted=(), only="", big=False, record=False, tell=print, stop_early=False):
     """Run the cases. ``[(file, case, "passed" | "not run" | "failed", why)]``."""
     results, number = [], 0
     for path in files(wanted):
@@ -666,8 +666,6 @@ def run(command, wanted=(), only="", big=False, record=False, tell=print, stop_e
                     there = door(viewer)
                 if "input" in case.get("needs", ()) and not there:
                     state, why = "not run", "this viewer has no input for tests"
-                elif "strict" in case.get("needs", ()) and not strict:
-                    state, why = "not run", "only with --strict"
                 elif "big" in case.get("needs", ()) and not big:
                     state, why = "not run", "only with --big"
                 else:
@@ -694,11 +692,10 @@ def main(argv=None):
     parser.add_argument("--only", default="", help="only cases whose name matches this regular expression")
     parser.add_argument("--file", action="append", default=[], help="only this file of cases (its name without .json); may be repeated")
     parser.add_argument("--big", action="store_true", help="also the cases that need some GB of memory")
-    parser.add_argument("--strict", action="store_true", help="also the cases that the Python viewer of today is known to fail; a new viewer has to pass them")
     parser.add_argument("--record", action="store_true", help="write the reference pictures anew from this viewer: look at each of them afterwards")
     args = parser.parse_args(argv)
     command = shlex.split(args.start, posix=os.name != "nt") if os.name != "nt" else [w.strip('"') for w in shlex.split(args.start, posix=False)]
-    results = run(command, args.file, args.only, args.big, args.record, strict=args.strict)
+    results = run(command, args.file, args.only, args.big, args.record)
     count = {s: sum(r[2] == s for r in results) for s in ("passed", "failed", "not run")}
     print("%(passed)d passed, %(failed)d failed, %(not run)d not run" % count)
     return 1 if count["failed"] or not count["passed"] else 0

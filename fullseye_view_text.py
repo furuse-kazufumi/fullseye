@@ -1614,6 +1614,11 @@ class Table:
         self._marks = [arrays[c["marks"]] if "marks" in c else None for c in self.columns]
         self._ends = [arrays[c["ends"]] if "ends" in c else None for c in self.columns]
         self._blob = [arrays[c["blob"]].tobytes() if "blob" in c else b"" for c in self.columns]
+        whole = [a for a in (self.states, *self._data, *self._codes, *self._marks, *self._ends) if a is not None]
+        if (type(self.rows) is not int or self.rows < 0 or self.rows and any(a.shape != (self.rows,) for a in whole)
+                or self.rows and any(e is not None and (e.dtype.kind not in "iu" or int(e[-1]) > len(b) or (e[1:] < e[:-1]).any() or e[0] < 0)
+                                     for e, b in zip(self._ends, self._blob, strict=True))):
+            raise ValueError("this is not a table: its columns do not have the announced length")
         self._orders = {}
 
     def title(self, column):
@@ -2361,6 +2366,8 @@ class Graph:
         for one in head["series"]:
             y = item["arrays"][one["y"]]
             x = item["arrays"][one["x"]] if "x" in one else np.arange(len(y))
+            if y.ndim != 1 or x.shape != y.shape:
+                raise ValueError("this is not a graph: x and y of a series do not have the same length")
             self.series.append({"name": one["name"], "style": one["style"], "x": x, "y": y})
 
     def rows(self):

@@ -801,6 +801,10 @@ def check(item):
         ok = (item["kind"] == KIND and what in ("points", "mesh", "height") and first.dtype.kind == "f" and first.size > 0
               and first.ndim == 2 and (what == "height" or first.shape[1] == 3) and len(m["origin"]) == len(m["size"]) == 3
               and all(math.isfinite(v) for v in (*m["origin"], *m["size"])) and m["up"] in _UP)
+        if ok:                                                   # points stand around their middle: a number far outside of the size is damaged
+            far = 2 * (max(map(abs, m["origin"])) + max(m["size"])) + 1e-30
+            top = float(np.fmax.reduce(np.abs(first), axis=None))
+            ok = min(m["size"]) >= 0 and top <= far and (what == "height" or bool(np.isfinite(first).all()))
         if ok and what == "mesh":
             f = a["faces"]
             ok = f.ndim == 2 and f.shape[1] == 3 and f.dtype.kind in "iu" and len(f) and f.min() >= 0 and f.max() < n
