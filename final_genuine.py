@@ -513,7 +513,7 @@ def do_ocv_simple(pattern, model, *, polarity="light"):
     ぼけ 1 画素 31 → 97・2 画素 0 → 7、4 画素の点が 6 つ 1 → 3。見本を増やすほど良の幅は広がる。
     実物の印字の写真 2 枚で 1 回: ラベルの良い字は ok、別の字は defect か unsure。点の集まりで書く印字は点の位置が
     ずれるので良い字も unsure になりやすく、かすれて薄く残った字や細い白い筋は ok になることがあった。
-    しない: 文字の切り出し、字の読み取り、HALCON の射影のモデルと適応の指定。
+    しない: 文字の切り出し、字の読み取り、HALCON の射影のモデルと適応の指定。HALCON 対応の数え方では「部分対応」(``halcon_coverage.PARTIAL``)。
 
     [Partial HALCON analogue] Compares one cropped character with the training images; no segmentation, no projection model.
     """
