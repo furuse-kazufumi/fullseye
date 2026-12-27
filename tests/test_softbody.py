@@ -228,3 +228,15 @@ def test_refined_mesh_is_finer_where_asked():
     d = np.linalg.norm(X - [0, 10, 10], axis=1)
     assert m["quality"]["volume_mm3"] == pytest.approx(8000.0, rel=1e-9) and m["quality"]["min_dihedral_deg"] >= 5
     assert (d < 3).sum() > 20 and len(X) < 1500
+
+
+@pytest.mark.parametrize("edge, fine, seed", [(5.0, 2.2, 0), (4.0, 1.8, 0), (4.0, 1.8, 5)])
+def test_no_inner_point_makes_a_dent_in_the_skin(edge, fine, seed):
+    """These three balls had one or two outside corners 0.6-0.8 mm below the surface; closedness and volume did not show it."""
+    s = M.soft_box_mesh((2, 2, 2), (12, 12, 12))["surface"]
+    used, F = np.unique(s[1], return_inverse=True)
+    V = np.tan((s[0][used] - 1.0) * np.pi / 4)
+    V = 15.0 * V / np.linalg.norm(V, axis=1, keepdims=True)
+    m = M.soft_solid_mesh((V, F.reshape(-1, 3)), edge, refine=[dict(center_mm=(x, 0, 0), radius_mm=8, edge_mm=fine) for x in (-15, 15)], seed=seed)
+    r = np.linalg.norm(m["nodes"][np.unique(m["surface"][1])], axis=1)
+    assert r.min() > 14.9                                # the facets of the input reach 14.9

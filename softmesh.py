@@ -650,9 +650,13 @@ def _fill(V, F, vol0, h, feature_angle_deg, min_dihedral_deg, max_volume_error, 
     inside = _Inside(V, F, len(P), nf)
     target = max(float(min_dihedral_deg) + 3.0, 10.0)
 
+    def bare(T):                                      # inner points that lie on the outside: a dent as deep as their distance
+        o = np.unique(outside_faces(T))
+        return o[o >= ns]
+
     def rate(P, T):
         q = _worst(P, T)
-        return len(_bad_edges(T)), int((q < target).sum()), -float(q.min())
+        return len(_bad_edges(T)) + len(bare(T)), int((q < target).sum()), -float(q.min())
 
     T = _connect(P, ns, inside, hmin)
     best = rate(P, T)
@@ -668,10 +672,13 @@ def _fill(V, F, vol0, h, feature_angle_deg, min_dihedral_deg, max_volume_error, 
         if best[0] == 0 and best[1] == 0:
             break
         bad = np.flatnonzero(_worst(P, T) < target)
-        mv = np.unique(np.r_[T[bad].ravel(), _bad_edges(T).ravel()])
+        mv = np.unique(np.r_[T[bad].ravel(), _bad_edges(T).ravel(), bare(T)])
         mv = mv[mv >= nf]
         trial = P.copy()
         trial[mv] += (0.05 + 0.2 * rng.random()) * size(P[mv])[:, None] * rng.normal(size=(len(mv), 3)) / np.sqrt(3)
+        dent = bare(T)
+        if len(dent):                                 # push them in, so that the skin closes above them
+            trial[dent] -= 0.3 * size(P[dent])[:, None] * dense.N[dense.tree.query(P[dent])[1]]
         low = mv[mv >= ns]
         if len(low):
             trial[low] = np.where(dense.deep(trial[low])[:, None], trial[low], P[low])
@@ -683,6 +690,8 @@ def _fill(V, F, vol0, h, feature_angle_deg, min_dihedral_deg, max_volume_error, 
         r2 = rate(trial, T2)
         if r2[0] <= best[0] and r2[1] <= best[1] + 2:
             P, T, best = trial, T2, r2
+    if len(bare(T)):
+        raise _Unlucky(f"edge_mm={h:g}: {len(bare(T))} inner points stay on the outside (dents in the surface); use another seed or edge_mm")
     used = np.unique(T)
     lut = np.full(len(P), -1)
     lut[used] = np.arange(len(used))
