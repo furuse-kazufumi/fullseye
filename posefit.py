@@ -10,12 +10,13 @@
 from __future__ import annotations
 
 import warnings
+from itertools import combinations
 
 import numpy as np
 
 from lazy_scipy import lazy_attribute
 
-from posetree import UNITS, _check_pose, _choice, _hat, _inverse, _name, _numbers, _rigid, _sample, frame_pose
+from posetree import UNITS, _check_pose, _choice, _hat, _inverse, _name, _no_negative, _numbers, _rigid, _sample, frame_pose
 
 least_squares = lazy_attribute("scipy.optimize", "least_squares")
 Rotation = lazy_attribute("scipy.spatial.transform", "Rotation")
@@ -153,6 +154,32 @@ def _wide_covariance(T, cov, miss, used, P, q, K):
     return 0.5 * (C + C.T)
 
 
+def _few_marks(P, q, K, op):
+    """4・5 点の平らな印の、始めの姿勢(面から画像への射影)。詰めるのと、もう 1 つの答えを探すのは :func:`_valleys`。"""
+    import camera
+
+    n = P.shape[0]
+    if n < 4:
+        raise ValueError("%s: needs at least 4 marks, got %d" % (op, n))
+    s = np.linalg.svd(P - P.mean(axis=0), compute_uv=False)
+    if not s[1] > 1e-6 * s[0]:
+        raise ValueError("%s: these marks do not fix the pose (they are on one line, or all in one place)" % op)
+    if s[2] > 0.05 * s[1]:
+        raise ValueError("%s: needs at least 6 marks when they are not in one plane, got %d; 4 or 5 will do in one plane, "
+                         "such as the corners of a board" % (op, n))
+    # 3 点が一直線の 4 点では射影が決まらず、答えも 3 つ以上ありうる(もう 1 つを見落とす)。どの 3 点も線に載らない 4 点が要る
+    flat = (P - P.mean(axis=0)) @ np.linalg.svd(P - P.mean(axis=0), full_matrices=False)[2][:2].T
+
+    def height(a, b, c):
+        u, v = b - a, c - a
+        return abs(u[0] * v[1] - u[1] * v[0]) / max(np.linalg.norm(x) for x in (u, v, c - b)) if len({*map(tuple, (a, b, c))}) == 3 else 0.0
+
+    if max(min(height(*three) for three in combinations(four, 3)) for four in combinations(flat, 4)) < 0.01 * np.ptp(flat, axis=0).max():
+        raise ValueError("%s: three of these %d marks are on one line (or in one place), and then more than two poses can fit; use four "
+                         "marks of which no three are on a line, such as the corners of a board, or 6 or more" % (op, n))
+    return camera._pnp_planar(P, q, K)
+
+
 def frame_from_marks(points3d, uv, K, *, uv_order=None, of=None, seen_from=None, unit=None, pixel_sd=None):
     """形の分かる印の点と、その画像の点から、部品の姿勢を残差と共分散つきで出す。
 
@@ -160,6 +187,8 @@ def frame_from_marks(points3d, uv, K, *, uv_order=None, of=None, seen_from=None,
     ``"column_row"``(x, y。OpenCV の点)か ``"row_column"``(配列の添字。HALCON の点)。**平らな印では、並びを
     取り違えても残差に出ない**(裏から見た別の姿勢にぴったり合う)。ゆがみは先に ``undistort_points`` で除いておく。
     ``K``: 内部パラメータ 3×3。
+
+    印は 6 点以上。同じ平面にあるなら 4 点(板の四隅など。どの 3 点も一直線に並ばない事)か 5 点でもよい。その時は残差から雑音を測れないので ``pixel_sd`` が要る。
 
     ``of`` は部品、``seen_from`` はカメラの座標の名前。OpenCV の ``solvePnP`` の (rvec, tvec) と同じ向き。
 
@@ -196,7 +225,10 @@ def frame_from_marks(points3d, uv, K, *, uv_order=None, of=None, seen_from=None,
     elif P.shape[0] < 7:
         raise ValueError("%s: %d marks leave too little to measure the error of the picture points; use 7 or more, or "
                          "say pixel_sd" % (op, P.shape[0]))
-    R, t, _ = camera.solve_pnp(P, q, K)
+    if P.shape[0] < 6:
+        R, t = _few_marks(P, q, K, op)
+    else:
+        R, t, _ = camera.solve_pnp(P, q, K)
     first = _rigid(np.asarray(R), np.asarray(t).ravel())
     if np.any(P @ first[2, :3] + first[2, 3] <= 0):
         raise ValueError("%s: the pose puts marks behind the camera; check uv_order and the pairs" % op)
@@ -238,7 +270,7 @@ def frame_from_marks(points3d, uv, K, *, uv_order=None, of=None, seen_from=None,
                 else:                                          # 1 次の式より小さくはしない
                     grow = np.maximum(np.sqrt(np.diag(wide)) / s, 1.0) * s / np.sqrt(np.diag(wide))
                     cov = wide * np.outer(grow, grow)
-        c = frame_pose(T, of=of, seen_from=seen_from, layout="matrix", unit=unit, covariance=cov,
+        c = frame_pose(T, of=of, seen_from=seen_from, layout="matrix", unit=unit, covariance=_no_negative(cov, 1e-6),
                        covariance_axes="seen_from")
         c["residual_rms"] = float(np.sqrt(miss / P.shape[0]))
         candidates.append(c)

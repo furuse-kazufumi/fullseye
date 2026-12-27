@@ -393,3 +393,92 @@ def test_the_other_way_round_with_no_error_in_one_part(sd):
     if sd == (0, 0.1):
         with pytest.raises(ValueError, match="different errors"):
             pt.frame_tree([q, link(p["matrix"], "a", "b", sd_axis_length=0.001, sd_axis_deg=0.1)], unit="mm")
+
+
+# --- 1.3.7 の点検で見つかった物 ----------------------------------------------------------- #
+def cov6(C, **kw):
+    return link(np.eye(4), "a", "b", covariance=C, covariance_axes="seen_from", **kw)["covariance"]
+
+
+@pytest.mark.parametrize("scale", [1.0, 1e-8, 1e6])
+@pytest.mark.parametrize("i,j", [(0, 1), (3, 5), (2, 4)])
+def test_a_covariance_with_a_negative_variance_is_refused(i, j, scale):
+    """直す前: 対角 1・相関 1.0000005 を受け取り、その向きの不確かさを 0 と見せた。"""
+    for over in (5e-7, 1e-3):
+        C = np.eye(6)
+        C[i, j] = C[j, i] = 1.0 + over
+        with pytest.raises(ValueError, match="negative variance"):
+            cov6(C * scale)
+    C = np.eye(6)
+    C[i, i] = -1e-3
+    with pytest.raises(ValueError, match="negative variance"):
+        cov6(C * scale)
+
+
+def test_the_rounding_of_a_covariance_passes_and_leaves_no_negative_variance():
+    rng, clipped = np.random.default_rng(0), 0
+    for k in range(200):
+        A = rng.normal(size=(6, 1 + k % 6)) * np.repeat([10.0 ** rng.uniform(-3, 3), 10.0 ** rng.uniform(-5, 0)], 3)[:, None]
+        for C in (A @ A.T, (A @ A.T).astype(np.float32)):                       # 階数の足りない物は、丸めで負に落ちる
+            got, C = cov6(C), np.asarray(C, float)
+            s = np.sqrt(np.diag(C))
+            assert np.linalg.eigvalsh(got / np.outer(s, s))[0] > -2e-14 and np.abs((got - C) / np.outer(s, s)).max() < 1e-6
+            clipped += not np.array_equal(got, 0.5 * (C + C.T))
+    assert clipped > 50
+    C = np.diag([1.0, 1.0, -1e-16, 1e-6, 1e-6, 0.0])                            # 誤差の無い軸に残った屑
+    assert cov6(C)[2, 2] >= 0
+    assert np.array_equal(cov6(np.diag([1.0, 0, 0, 0, 0, 0])), np.diag([1.0, 0, 0, 0, 0, 0]))
+
+
+def test_the_answer_of_a_lookup_can_always_be_given_back():
+    for k in range(60):
+        rng = np.random.default_rng(k)
+        A = T(rng.uniform(-90, 90, 3), rng.uniform(-3000, 3000, 3))
+        a = link(A, "a", "b", sd_axis_length=0 if k % 2 else 1e-4, sd_axis_deg=[0.5, 0, 0])
+        r = pt.frame_lookup(pt.frame_tree([a], unit="mm"), of="b", seen_from="a")
+        back = link(r["matrix"], "b", "a", covariance=r["covariance"], covariance_axes="seen_from")
+        again = pt.frame_lookup(pt.frame_tree([back], unit="mm"), of="a", seen_from="b")
+        assert again["sd_axis_deg"] == pytest.approx([0.5, 0, 0], abs=1e-6)
+        link(again["matrix"], "a", "b", covariance=again["covariance"], covariance_axes="seen_from")
+
+
+@pytest.mark.parametrize("order", ["xyz", "zyx", "XYZ", "ZYX", "yzx", "zxz", "ZYZ"])
+def test_angles_close_to_the_gimbal_lock_are_given_as_long_as_they_are_determined(order):
+    """直す前: 89.99995 度を特異と言って断った。"""
+    lock = 0.0 if order[0] == order[2] else 90.0
+    away = 1.0 if lock == 0 else -1.0
+    kw = dict(unit="mm", order=order, angle_unit="deg")
+    for off in (5e-5, 1e-4, 1e-2, 3.0):
+        want = [20.0, lock + away * off, -30.0]
+        p = link(np.eye(4), "a", "b")
+        p["matrix"][:3, :3] = Rotation.from_euler(order, want, degrees=True).as_matrix()
+        got = pt.frame_pose_as(p, "euler_translation", **kw)[:3]
+        assert got == pytest.approx(want, abs=1e-6)
+        assert Rotation.from_euler(order, got, degrees=True).as_matrix() == pytest.approx(p["matrix"][:3, :3], abs=1e-14)
+    p["matrix"][:3, :3] = Rotation.from_euler(order, [20.0, lock, -30.0], degrees=True).as_matrix()
+    for M in (p["matrix"], p["matrix"].astype(np.float32)):                     # 単精度で持っていた特異な姿勢も、丸めを角と読まない
+        with pytest.raises(ValueError, match="gimbal"):
+            pt.frame_pose_as(link(M, "a", "b"), "euler_translation", **kw)
+
+
+@pytest.mark.parametrize("order", ["xyz", "ZYX", "zxz"])
+def test_the_uncertainty_of_the_angles_near_the_gimbal_lock_is_said(order):
+    import warnings
+    mid = 1.0 if order == "zxz" else 89.0
+    M = np.eye(4)
+    M[:3, :3] = Rotation.from_euler(order, [20, mid, -30], degrees=True).as_matrix()
+    kw = dict(layout="euler_translation", unit="mm", order=order, angle_unit="deg")
+    with pytest.warns(RuntimeWarning, match="1 deg from the gimbal lock"):
+        a = pt.frame_pose_as(link(M, "a", "b", sd_axis_length=0, sd_axis_deg=0.5), **kw)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        for more in ({}, dict(sd_axis_length=0, sd_axis_deg=0.01)):
+            assert np.array_equal(pt.frame_pose_as(link(M, "a", "b", **more), **kw), a)
+    C = np.diag(np.radians([0.02, 0.05, 0.03]) ** 2)                            # 1 次の式をモンテカルロで
+    e = np.random.default_rng(0).normal(size=(40000, 3)) * np.sqrt(np.diag(C))
+    seen = Rotation.from_matrix(Rotation.from_rotvec(e).as_matrix() @ M[:3, :3]).as_euler(order, degrees=True).std(0)
+    k = order.lower() if order.islower() else order.lower()[::-1]
+    full = np.zeros((6, 6))
+    full[3:, 3:] = C
+    said = pt._euler_sd(k, Rotation.from_matrix(M[:3, :3]).as_euler(k), full)
+    assert (said if order.islower() else said[::-1]) == pytest.approx(seen, rel=0.04)
