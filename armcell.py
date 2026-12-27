@@ -23,7 +23,7 @@ import numpy as np
 
 from armkin import _char_length, _check_arm, _check_poses, _finite, _positive
 
-__all__ = ["arm_with_rods"]
+__all__ = ["arm_with_rods", "arm_attach", "arm_grasp", "arm_release"]
 PROVISIONAL = tuple(__all__)
 
 #: The gap to a cloud is found by halving intervals to this accuracy, which is taken off: never too large, at most this much too small.
@@ -44,7 +44,7 @@ def arm_with_rods(arm: dict, rods) -> dict:
         raise ValueError("arm_with_rods: this arm has no body (see arm_preset); its links have no thickness")
     if not isinstance(rods, Mapping) or not rods:
         raise ValueError("arm_with_rods: rods must be a mapping name -> (start, end, radius_m)")
-    taken = {b[0] for b in arm["body"]} | {"tool", "floor", "sheet"}
+    taken = {b[0] for b in arm["body"]} | {"tool", "floor", "sheet"} | set(arm.get("attached", ()))
     more = []
     for name, rod in rods.items():
         if not isinstance(name, str) or name in taken:
@@ -58,6 +58,189 @@ def arm_with_rods(arm: dict, rods) -> dict:
 
 
 # ---------------------------------------------------------------- distances of rods (their middle lines a-b)
+def arm_attach(arm: dict, name: str, shape, pose, *, touch=(), slip_m: float = 0.0, slip_deg: float = 0.0, fit_m: float = 0.008) -> dict:
+    """The arm holding a part: a box, a cloud of points or a surface that moves with the tip and is compared like the arm itself.
+
+    ``shape`` is ``{"box": (a, b, c)}``, ``{"points": P, "radius_m": r}`` or ``{"vertices": V, "faces": F}`` in the frame of the part, ``pose`` (4 x 4)
+    this frame as seen from the **tip**. ``touch`` names the parts of the arm that may touch it: the fingers. It is compared with
+    everything else, the things in the cell, the floor and the arm; ``leave_out`` and ``leaving`` accept its ``name``.
+
+    Inside, the part becomes thick rods that **enclose** it: never smaller, and at most ``oversize_m`` larger on any side. ``fit_m`` is
+    what is aimed at; a small value gives more rods, which takes longer. The inside of an open surface or behind a cloud stays unknown.
+
+    ``slip_m`` and ``slip_deg`` say how far the part may sit off its place in the hand: any shift up to ``slip_m`` and any turn up to
+    ``slip_deg`` about the tip. The rods grow by as much as each place of the part can move, so the ends of a long part grow most.
+
+    Returned is a new arm; ``arm["attached"][name]`` has ``shape``, ``pose``, ``link``, ``touch``, ``rods``, ``oversize_m`` (without the slip) and
+    ``slip_extra_m`` (the largest growth). The **weight** is not looked at: payload and the forces in the joints have to be checked elsewhere.
+    """
+    _check_arm(arm)
+    held = dict(arm.get("attached", {}))
+    parts = {b[0] for b in arm.get("body") or ()}
+    if not isinstance(name, str) or not name or name in parts | set(held) | {"tool", "floor", "sheet"}:
+        raise ValueError("arm_attach: the name %r is taken or no text" % (name,))
+    if not isinstance(shape, Mapping) or "plane" in shape:
+        raise ValueError("arm_attach: shape must be {'box': ...}, {'points': ...} or {'vertices': ..., 'faces': ...}")
+    if "pose" in shape:
+        raise ValueError("arm_attach: the pose belongs in pose=, as seen from the tip")
+    T = _check_poses("pose", pose)[0][0]
+    touch = (touch,) if isinstance(touch, str) else tuple(touch)
+    odd = [t for t in touch if t not in parts | {"tool"} and not (isinstance(t, str) and t.startswith("joint "))]
+    if odd:
+        raise ValueError("arm_attach: touch names %s; the parts are %s" % (odd, tuple(parts)))
+    slip, turn = float(_finite("slip_m", slip_m, ())), math.radians(float(_finite("slip_deg", slip_deg, ())))
+    if slip < 0 or not 0 <= turn <= math.pi:
+        raise ValueError("arm_attach: slip_m must not be negative and slip_deg must be from 0 to 180")
+    checked = _check_things({name: {**shape, "pose": np.eye(4)} if "box" in shape else shape})[0][name]
+    rods, over = _enclose(checked, _positive("fit_m", fit_m))
+    out, most = [], 0.0
+    for a, b, r in rods:
+        a, b = a @ T[:3, :3].T + T[:3, 3], b @ T[:3, :3].T + T[:3, 3]
+        k = max(1, math.ceil(np.linalg.norm(b - a) / 0.05)) if turn else 1      # short pieces: each grows by what it can swing
+        at = a + np.linspace(0, 1, k + 1)[:, None] * (b - a)
+        for u, v in zip(at[:-1], at[1:]):
+            more = slip + 2 * math.sin(turn / 2) * (max(np.linalg.norm(u), np.linalg.norm(v)) + r)
+            most = max(most, more)
+            ends = [tuple((x @ arm["tool"][:3, :3].T + arm["tool"][:3, 3]).tolist()) for x in (u, v)]
+            out.append(("%s %d" % (name, len(out)), arm["n"], *ends, float(r + more)))
+    held[name] = {"shape": dict(shape), "pose": T, "link": arm["n"], "touch": touch, "rods": tuple(out), "oversize_m": float(over), "slip_extra_m": float(most)}
+    return {**arm, "attached": held, "rods": (*arm.get("rods", ()), name)}
+
+
+def arm_grasp(arm: dict, things, name: str, q_rad, *, touch=(), slip_m: float = 0.0, slip_deg: float = 0.0, fit_m: float = 0.008) -> dict:
+    """The moment of gripping: a thing in the cell stops being one and becomes a part of the arm, just where it is.
+
+    ``things`` as for ``arm_clearance``, ``name`` the one that is gripped, ``q_rad`` (n) where the arm stands. The other arguments are those of
+    :func:`arm_attach`. Returned: ``arm`` (now holding it) and ``things`` (without it), for the motions that follow."""
+    from armkin import arm_fk
+    if not isinstance(things, Mapping) or name not in things:
+        raise ValueError("arm_grasp: there is no thing %r; there are %s" % (name, tuple(things) if isinstance(things, Mapping) else things))
+    q = _finite("q_rad", q_rad, (arm["n"],))
+    x = dict(things[name])
+    pose = np.linalg.inv(arm_fk(arm, q)["tip"]) @ _check_poses("pose", x.pop("pose", np.eye(4)))[0][0]
+    pose[3] = 0, 0, 0, 1
+    return {"arm": arm_attach(arm, name, x, pose, touch=touch, slip_m=slip_m, slip_deg=slip_deg, fit_m=fit_m),
+            "things": {k: v for k, v in things.items() if k != name}}
+
+
+def arm_release(arm: dict, things, name: str, q_rad) -> dict:
+    """The moment of letting go: what the arm holds becomes a thing in the cell again, where the arm has brought it.
+
+    Returned: ``arm`` (without it) and ``things`` (with it, at the place it has with the arm at ``q_rad``), for the motions that follow. It
+    is taken to stay there: nothing falls or tips over in this calculation."""
+    from armkin import arm_fk
+    if name not in arm.get("attached", {}):
+        raise ValueError("arm_release: the arm does not hold %r; it holds %s" % (name, tuple(arm.get("attached", ()))))
+    if name in (things or {}):
+        raise ValueError("arm_release: there is already a thing %r in the cell" % name)
+    held = dict(arm["attached"])
+    x = held.pop(name)
+    T = arm_fk(arm, _finite("q_rad", q_rad, (arm["n"],)))["tip"] @ x["pose"]
+    back = dict(x["shape"])
+    if "box" in back:
+        back["pose"] = T
+    else:
+        key = "points" if "points" in back else "vertices"
+        back[key] = np.asarray(back[key], float) @ T[:3, :3].T + T[:3, 3]
+    return {"arm": {**arm, "attached": held, "rods": tuple(r for r in arm["rods"] if r != name)}, "things": {**(things or {}), name: back}}
+
+
+def _enclose(thing, fit) -> tuple[list, float]:
+    """Rods (start, end, radius) that together hold all of a checked thing, and how far they stick out of it at most."""
+    if thing["kind"] == "box":
+        size = 2 * thing["half"]
+        k = int(np.argmax(size))
+        i, j = (k + 1) % 3, (k + 2) % 3
+        # square cells of width s, rods that end s/2 before the face: 0.366 s sticks out on every side
+        n = [max(1, math.ceil(size[m] * (math.sqrt(3) - 1) / 2 / fit - 1e-9)) for m in (i, j)]
+        s = np.array([size[i] / n[0], size[j] / n[1]])
+        e = min(s.min(), size[k]) / 2
+        r = math.sqrt(e * e + (s @ s) / 4) * (1 + 1e-12)
+        out = []
+        for x in range(n[0]):
+            for y in range(n[1]):
+                p = np.zeros(3)
+                p[i], p[j] = (x + .5) * s[0] - size[i] / 2, (y + .5) * s[1] - size[j] / 2
+                a, b = p.copy(), p.copy()
+                a[k], b[k] = e - size[k] / 2, size[k] / 2 - e
+                out.append((a, b, r))
+        return out, r - e
+    from scipy.spatial import cKDTree
+    solid = None
+    if thing["kind"] == "points":
+        P, more = thing["tree"].data, thing["radius"]
+    else:                                              # corners of triangles cut small: no place is further than h / sqrt(3) from one
+        tri, h = thing["tri"], fit / 2
+        while True:
+            edge = np.linalg.norm(tri - np.roll(tri, -1, axis=1), axis=2)
+            big = edge.max(axis=1) > h
+            if not big.any():
+                break
+            if len(tri) > 2_000_000:
+                raise ValueError("arm_attach: this surface is too large for fit_m = %g; take a larger one" % fit)
+            t = tri[big]
+            m = (t + np.roll(t, -1, axis=1)) / 2
+            tri = np.concatenate([tri[~big], *(np.stack(x, 1) for x in ((t[:, 0], m[:, 0], m[:, 2]), (t[:, 1], m[:, 1], m[:, 0]),
+                                                                        (t[:, 2], m[:, 2], m[:, 1]), (m[:, 0], m[:, 1], m[:, 2])))])
+        P, more, solid = np.unique(tri.reshape(-1, 3), axis=0), h / math.sqrt(3), thing if thing["solid"] else None
+    mid = P.mean(axis=0)
+    own = np.linalg.svd(P[:: max(1, len(P) // 100_000)] - mid, full_matrices=False)[2] if len(P) > 3 else np.eye(3)
+    own = own if own.shape == (3, 3) else np.eye(3)
+    A = min((np.eye(3), own), key=lambda A: np.prod(np.ptp((P - mid) @ A.T, axis=0) + 1e-3))
+    X = (P - mid) @ A.T
+    X = X[:, np.argsort(-np.ptp(X, axis=0), kind="stable")]
+    A = A[np.argsort(-np.ptp((P - mid) @ A.T, axis=0), kind="stable")]
+    lo, span = X.min(axis=0), np.ptp(X, axis=0)
+    n = np.maximum(np.ceil(span[1:] * .366 / fit - 1e-9), 1).astype(int)
+    s = np.maximum(span[1:] / n, 1e-9)
+    cell = np.minimum(((X[:, 1:] - lo[1:]) / s).astype(int), n - 1)
+    key = cell[:, 0] * n[1] + cell[:, 1]
+    order = np.lexsort((X[:, 0], key))
+    X, key = X[order], key[order]
+    out = []
+    for c in np.unique(key):
+        x = X[key == c]
+        cut = np.flatnonzero(np.diff(x[:, 0]) > max(2 * fit, 2.1 * s.max()))      # nothing there: two rods ...
+        if solid is not None and len(cut):             # ... unless that is the inside of something solid
+            t = np.stack([(x[cut] + (x[cut + 1] - x[cut]) * f) for f in (.25, .5, .75)]).reshape(-1, 3) @ A + mid
+            full = (_to_thing(t, t, solid) == 0).reshape(3, -1).any(axis=0)
+            cut = cut[~full]
+        for y in np.split(x, cut + 1):
+            flat = (y[:, 1:].min(axis=0) + y[:, 1:].max(axis=0)) / 2
+            side = np.linalg.norm(y[:, 1:] - flat, axis=1).max()
+            a, b = y[0, 0], y[-1, 0]
+            e = min((b - a) / 2, max(side / math.sqrt(2), 0.0))
+            r = math.sqrt(side ** 2 + e ** 2) * (1 + 1e-12) + more
+            out.append((np.array([a + e, *flat]) @ A + mid, np.array([b - e, *flat]) @ A + mid, max(r, 1e-6)))
+    # how far the rods stick out: places on their skin, less than ``slack`` from any other, and their distance to the part
+    tree, over, ball = cKDTree(P), 0.0, _ball()
+    ring = np.linspace(0, 2 * math.pi, 64, endpoint=False)
+    for a, b, r in out:
+        long = float(np.linalg.norm(b - a))
+        k = max(1, math.ceil(long / (fit / 2)))
+        q = [a + r * ball, b + r * ball]
+        if long > 0:
+            u = np.linalg.svd((b - a)[None] / long)[2][1:]
+            q.append(((a + np.linspace(0, 1, k + 1)[:, None] * (b - a))[:, None] + r * (np.cos(ring)[:, None] * u[0] + np.sin(ring)[:, None] * u[1])).reshape(-1, 3))
+        q = np.concatenate(q)
+        away = tree.query(q)[0] if solid is None else _to_thing(q, q, solid)
+        over = max(over, float(away.max()) + max(0.08 * r, long / k / 2 + 0.05 * r))
+    return out, over - (thing["radius"] if thing["kind"] == "points" else 0.0)
+
+
+def _ball() -> np.ndarray:
+    """1200 directions; none is further than 0.08 from one of them."""
+    k = np.arange(1200) + .5
+    z, t = 1 - 2 * k / 1200, math.pi * (1 + math.sqrt(5)) * k
+    return np.stack([np.sqrt(1 - z * z) * np.cos(t), np.sqrt(1 - z * z) * np.sin(t), z], axis=1)
+
+
+def _by_name(arm, pairs) -> list:
+    """Pairs (part, thing), with the name of a held part standing for all of its rods."""
+    held = arm.get("attached", {})
+    return [(r[0], p[1]) for p in pairs for r in (held[p[0]]["rods"] if p[0] in held else ((p[0],),))]
+
+
 def _segments(a, b, c, d) -> np.ndarray:
     """Distance between the segments a-b and c-d (last axis 3)."""
     u, v, r = b - a, d - c, a - c

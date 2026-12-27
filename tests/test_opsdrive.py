@@ -60,7 +60,7 @@ def test_the_ledger_lists_every_op_and_nothing_is_missing():
     # 743 → 744: 高さ図を深度カメラで撮る 1(terrain.heightmap_depth_camera: 光線を刻みで進める・ステレオの雑音則、2026-11-15)
     # 744 → 749: 銀座 v2 第1段の色規則・RGB俯瞰・境界・中央・停止線(2026-11-23)
     # 749 → 750: 薬学向け顕微鏡粒径 1(採否・3基準・不確かさ・校正来歴、2026-11-23)
-    assert len(opsdrive.OPSDRIVE) == 770
+    assert len(opsdrive.OPSDRIVE) == 773
     # 台帳の op は実装モジュールの __all__ に在る(逆は要らない: 補助関数は台帳に載せない)
     import drivecourse, driveworld, lidarsim, drivettc, rsssafety, driveterrain, ballistics, balltrack, ballworld, racket
     import roadjp
@@ -137,7 +137,7 @@ def test_the_typed_catalog_declares_the_family():
     import typed_catalog as tc
 
     rows = [r for r in tc.catalog() if r[1] == "drive"]
-    assert len(rows) == 770
+    assert len(rows) == 773
     assert {r[3] for r in rows} == {"table", "image2d", "signal", "matrix", "scalar", "any", "points", "rgba", "rgb", "voxel", "normalmap",
                                  "depth", "mask", "measurement", "keypoints"}
 

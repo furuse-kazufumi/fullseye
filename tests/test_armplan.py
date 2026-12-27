@@ -396,3 +396,22 @@ def test_r4_8_and_9_the_notes_say_what_was_not_compared():
     parts = AP.arm_clearance(arm, q)["parts"]
     notes = PL.arm_motion_clearance(arm, q, things={}, floor_z_m=0.0, mounted=parts)["notes"]
     assert any("mounted" in n and "forearm" in n for n in notes)
+
+
+def test_a_held_part_is_looked_at_all_along_the_motion():
+    arm, q = _arm(), D([167, -70, 100, -120, -90, 0])
+    T = AK.arm_fk(arm, q)["tip"]
+    held = AC.arm_attach(arm, "bar", {"box": (.3, .03, .03)}, np.eye(4))
+    way = _rise(arm, q, (0, 0, .1))
+    post = {"post": {"box": (.02, .02, .02), "pose": _at(*(T[:3, 3] + T[:3, 0] * .13 + [0, 0, .05]))}}
+    r = PL.arm_motion_clearance(held, way, things=post)
+    assert r["gap_m"] < 0 and r["parts"][0].startswith("bar") and PL.arm_motion_clearance(arm, way, things=post)["gap_m"] > .05
+    assert _least(held, _dense(way), things=post) >= r["proved_m"]
+    assert not any("arm holds" in n for n in r["notes"])
+    for x in (PL.arm_motion_clearance(arm, way, things=post), PL.arm_free_path(arm, way[0], way[-1], things=post)):
+        assert any("what the arm holds was not looked at" in n for n in x["notes"])
+    assert "only numpy" in PL.arm_free_path.__doc__ and "weight" in AC.arm_attach.__doc__
+    # lifted off what it lies on, by the name of the part
+    low = {"below": {"box": (.4, .4, .1), "pose": _at(*(T[:3, 3] - [0, 0, .015 + .05]))}}
+    r = PL.arm_motion_clearance(held, way, things=low, leaving=[("bar", "below")])
+    assert all(x["left_at"] is not None and not x["pressed_m"] for x in r["leaving"]) and r["proved_m"] > 0

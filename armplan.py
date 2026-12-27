@@ -18,7 +18,7 @@ from collections.abc import Mapping
 
 import numpy as np
 
-from armcell import _check_things, _to_thing, arm_with_rods
+from armcell import _by_name, _check_things, _to_thing, arm_with_rods
 from armkin import _char_length, _check_arm, _check_q, _finite, _forward, _positive
 from armpath import _gap_rows, _outside, _spread
 
@@ -88,6 +88,9 @@ class _Cell:
                 ends["joint %d - %d" % (i + 1, i + 2)] = (i + 1, float(size(pre[i + 1])) if i + 1 < n else 0.0)
         else:
             for name, k, a, b, _ in arm["body"]:
+                ends[name] = (k, max(float(size(a)), float(size(b))))
+        for x in arm.get("attached", {}).values():
+            for name, k, a, b, _ in x["rods"]:
                 ends[name] = (k, max(float(size(a)), float(size(b))))
         ends["tool"] = (n, float(size(arm["tool"][:3, 3])))
         lever = {}
@@ -204,6 +207,8 @@ def _said(cell, floor_z_m, things, leave_out):
         notes.append("no floor was given (floor_z_m)")
     if things is None:
         notes.append("no other things in the cell were given (things)")
+    if not cell.arm.get("attached"):
+        notes.append("what the arm holds was not looked at; if it holds something, say so with arm_attach")
     if cell.unseen:
         notes.append("not compared everywhere, as a rod is too short there next to its joint (left_out): " + ", ".join(
             "%s - %s" % cell.name(c) for c in sorted(cell.unseen)))
@@ -257,7 +262,7 @@ def arm_motion_clearance(arm: dict, q_rad, *, floor_z_m=None, things=None, leave
     ``proved_m`` after it left. For setting something down, give the motion backwards (``q_rad[::-1]``).
 
     This holds for the rods and the things given, for joints that keep to the straight motion, and in the calculation of a
-    computer; a real controller may cut corners. Not for any decision about the safety of people.
+    computer; a real controller may cut corners. The weight of what the arm holds is not looked at. Not for any decision about the safety of people.
     """
     q = _check_q(_check_arm(arm), q_rad)[0]
     tol = _positive("tol_m", tol_m)
@@ -266,7 +271,7 @@ def arm_motion_clearance(arm: dict, q_rad, *, floor_z_m=None, things=None, leave
     cell = _cell(arm, q, floor_z_m, things, leave_out, mounted, tool_radius_m, radius_m)
     if not cell.pairs:
         raise ValueError("arm_motion_clearance: there is nothing to compare")
-    leaving = [tuple(p) for p in leaving]
+    leaving = _by_name(arm, leaving)
     gap = _positive("leave_gap_m", leave_gap_m)
     wrong = [p for p in leaving if ("things", p) not in cell.place]
     if wrong:
@@ -420,6 +425,9 @@ def arm_free_path(arm: dict, start_rad, goal_rad, *, clearance_m: float = 0.01, 
     speed of the computer. The last look at a path that was found is not cut short, so the call can take a little longer. Goals are taken
     as they are, without other full turns. There is no timing: joint speed and acceleration, and the stop at every corner, are
     left to whoever moves the arm.
+
+    This search is a small check that needs only numpy and scipy, on Windows too. For planning at scale, for timing and for the control
+    of a real arm use the planners made for it (MoveIt, OMPL and others).
     """
     _check_arm(arm)
     n, slide, lim = arm["n"], arm["prismatic"], arm["limits"]

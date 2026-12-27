@@ -209,3 +209,99 @@ def test_r4_10_a_tool_put_on_after_the_rods_is_warned_about():
     held = AC.arm_with_rods(AK.arm_preset(), {"finger": ((0, 0, 0), (0, 0, .05), .01)})
     with pytest.warns(UserWarning, match="finger"):
         AK.arm_with_tool(held, .3)
+
+
+# ---------------------------------------------------------------- what the arm holds
+def _shapes(size, rng):
+    """The same box three ways, with places all over it."""
+    p = rng.uniform(-.5, .5, (6000, 3))
+    p[np.arange(3000), rng.integers(0, 3, 3000)] = rng.choice([-.5, .5], 3000)
+    p = np.concatenate([p, CORNERS / np.abs(CORNERS).max() / 2]) * size
+    return p, ({"box": size}, {"points": p}, {"points": p, "radius_m": .002}, {"vertices": CORNERS / np.abs(CORNERS).max() / 2 * size, "faces": FACES})
+
+
+def test_the_rods_of_a_held_part_enclose_it_and_say_how_much_larger_they_are():
+    rng, arm = np.random.default_rng(0), AK.arm_with_tool(AK.arm_preset(), .16)
+    u = rng.normal(size=(5000, 3))
+    u /= np.linalg.norm(u, axis=1)[:, None]
+    assert np.arccos(np.clip(u @ AC._ball().T, -1, 1).max(axis=1)).max() < .08
+    for size in ((.3, .04, .04), (.05, .06, .1), (.2, .15, .003)):
+        size = np.array(size)
+        p, shapes = _shapes(size, rng)
+        H = AK.arm_fk(arm, rng.uniform(-2, 2, 6))["tip"]     # any turn and shift
+        for shape in shapes:
+            h = AC.arm_attach(arm, "bar", shape, H)["attached"]["bar"]
+            w = (p @ H[:3, :3].T + H[:3, 3]) @ arm["tool"][:3, :3].T + arm["tool"][:3, 3]
+            d = np.min([AC._segments(np.tile(a, (len(w), 1)), np.tile(b, (len(w), 1)), w, w) - r for _, _, a, b, r in h["rods"]], axis=0)
+            assert d.max() <= -shape.get("radius_m", 0) + 1e-9      # wholly inside
+            # the skin of the rods, against the box itself
+            back = np.linalg.inv(arm["tool"] @ H)
+            out = 0
+            for _, _, a, b, r in h["rods"]:
+                q = np.concatenate([a + r * AC._ball(), b + r * AC._ball(), (np.array(a) + b) / 2 + r * AC._ball()]) @ back[:3, :3].T + back[:3, 3]
+                out = max(out, np.linalg.norm(np.maximum(np.abs(q) - size / 2, 0), axis=1).max())
+            assert out <= h["oversize_m"] + shape.get("radius_m", 0) + 1e-9 and h["oversize_m"] < .03
+    # a U of points stays open in the middle
+    x = np.linspace(-.1, .1, 81)
+    U = np.concatenate([np.stack([x, 0 * x, 0 * x], 1), *(np.stack([0 * x + e, 0 * x, (x + .1) / 2], 1) for e in (-.1, .1))])
+    h = AC.arm_attach(AK.arm_preset(), "u", {"points": U}, np.eye(4))["attached"]["u"]
+    c = np.array([[0, 0, .07]])
+    assert min(float(AC._segments(np.array([a]), np.array([b]), c, c)[0]) - r for _, _, a, b, r in h["rods"]) > .02
+
+
+def test_a_part_that_may_slip_needs_more_room_the_longer_it_is():
+    rng, arm = np.random.default_rng(1), AK.arm_with_tool(AK.arm_preset(), .16)
+    p, _ = _shapes(np.array([.3, .04, .04]), rng)
+    H = np.eye(4)
+    H[:3, 3] = 0, 0, -.01
+    h = AC.arm_attach(arm, "bar", {"box": (.3, .04, .04)}, H, slip_m=.002, slip_deg=5)["attached"]["bar"]
+    grown = {tuple(np.round(a, 3)): r for _, _, a, _, r in h["rods"]}
+    assert max(grown.values()) - min(grown.values()) > .008 and h["slip_extra_m"] == pytest.approx(.002 + 2 * np.sin(np.radians(2.5)) * .16, rel=.15)
+    rods = [(np.array(a), np.array(b), r) for _, _, a, b, r in h["rods"]]
+    for _ in range(60):                                # any turn about the tip and shift within these limits stays inside
+        u, v = rng.normal(size=(2, 3))
+        u, v = u / np.linalg.norm(u), v / np.linalg.norm(v)
+        K = np.array([[0, -u[2], u[1]], [u[2], 0, -u[0]], [-u[1], u[0], 0]])
+        t = np.radians(5) * rng.choice([1, rng.random()])
+        R = np.eye(3) + np.sin(t) * K + (1 - np.cos(t)) * K @ K
+        w = (p + H[:3, 3]) @ R.T + .002 * v + arm["tool"][:3, 3]
+        assert np.min([AC._segments(np.tile(a, (len(w), 1)), np.tile(b, (len(w), 1)), w, w) - r for a, b, r in rods], axis=0).max() <= 1e-9
+
+
+def test_grasp_carry_release_moves_a_thing_from_the_cell_to_the_arm_and_back():
+    arm = AC.arm_with_rods(AK.arm_with_tool(AK.arm_preset(), .16), {"left": ((.026, 0, -.05), (.026, 0, .01), .008), "right": ((-.026, 0, -.05), (-.026, 0, .01), .008)})
+    q, q2 = np.radians([170, -80, 100, -110, -90, 0]), np.radians([100, -80, 100, -110, -90, 30])
+    T = AK.arm_fk(arm, q)["tip"]
+    away = np.eye(4)
+    away[:3, 3] = T[:3, 3] + [0, 0, -.5]
+    for thing in ({"box": (.04, .3, .04), "pose": T}, {"points": CORNERS * [.04, .3, .04] / np.ptp(CORNERS) @ T[:3, :3].T + T[:3, 3]},
+                  {"vertices": CORNERS * [.04, .3, .04] / np.ptp(CORNERS) @ T[:3, :3].T + T[:3, 3], "faces": FACES}):
+        cell = {"bar": thing, "block": {"box": (.1, .1, .1), "pose": away}}
+        g = AC.arm_grasp(arm, cell, "bar", q, touch=("left", "right"))
+        assert set(g["things"]) == {"block"} and set(cell) == {"bar", "block"} and "attached" not in arm
+        c = AP.arm_clearance(g["arm"], [q, q2], things=g["things"])
+        n = len(g["arm"]["attached"]["bar"]["rods"])
+        assert c["notes"] == [] and any(p.startswith("bar") for p in c["parts"])
+        assert c["pairs"]["allowed"] == n * (n - 1) // 2 + 3 * n and sum(c["pairs"][k] for k in ("compared", "fixed", "apart", "allowed", "left_out")) == c["pairs"]["all"]
+        back = AC.arm_release(g["arm"], g["things"], "bar", q2)
+        assert set(back["things"]) == {"bar", "block"} and not back["arm"]["attached"]
+        here = AC.arm_release(g["arm"], g["things"], "bar", q)["things"]["bar"]
+        for k in thing:
+            assert np.allclose(here[k], thing[k], atol=1e-12)
+        # not named in touch: said
+        c = AP.arm_clearance(AC.arm_grasp(arm, cell, "bar", q)["arm"], q)
+        assert any("bar: goes through left in the hand" in x for x in c["notes"])
+    # the held part is compared with the arm itself, the floor and the things, also for an arm of plain lines
+    line = AC.arm_attach(AK.arm_with_tool(AK.arm_preset(), .16), "bar", {"box": (2.0, .02, .02)}, np.eye(4))
+    for kw in ({}, {"radius_m": .03}):
+        c = AP.arm_clearance(line, q, floor_z_m=-5, things={"block": cell["block"]}, **kw)
+        assert c["self"]["gap_m"] < 0 and any(p.startswith("bar") for p in c["self"]["parts"]) and c["floor"]["gap_m"] < 5
+    left = AP.arm_clearance(line, q, things={"block": cell["block"]}, leave_out=[("bar", "block")])["leave_out"]
+    assert len(left) == len(line["attached"]["bar"]["rods"])
+    for bad, match in (({"name": "tool"}, "taken"), ({"touch": "thumb"}, "touch"), ({"slip_m": -1}, "slip"), ({"shape": {"plane": np.eye(4)}}, "shape")):
+        with pytest.raises(ValueError, match=match):
+            AC.arm_attach(**{"arm": arm, "name": "bar", "shape": {"box": (.1, .1, .1)}, "pose": np.eye(4), **bad})
+    with pytest.raises(ValueError, match="no thing"):
+        AC.arm_grasp(arm, cell, "cup", q)
+    with pytest.raises(ValueError, match="does not hold"):
+        AC.arm_release(arm, {}, "bar", q)

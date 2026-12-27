@@ -878,6 +878,10 @@ _CATALOG = {
         ("arm_reach", "armreach", ["table", "matrix"], "table"),
         # 手先・運ぶ部品の太さを足す。周りの物は arm_clearance / arm_reach の things=(1.3.8)
         ("arm_with_rods", "armcell", ["table", "any"], "table"),
+        # 持ち物を形のまま腕に付け、つかむ・放すで周りの物と入れ替える(1.3.8)
+        ("arm_attach", "armcell", ["table", "any", "any", "matrix"], "table"),
+        ("arm_grasp", "armcell", ["table", "any", "any", "signal"], "table"),
+        ("arm_release", "armcell", ["table", "any", "any", "signal"], "table"),
         ("arm_motion_clearance", "armplan", ["table", "matrix"], "table"),
         ("arm_gripper_clearance", "armplan", ["table", "signal", "any"], "table"),
         ("arm_free_path", "armplan", ["table", "signal", "signal"], "table"),

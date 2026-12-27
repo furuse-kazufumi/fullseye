@@ -19,6 +19,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
     cloud or an open surface does not tell is in `notes`, pairs that may touch are named in `leave_out`.
   - `arm_with_rods`: a gripper or a carried part as thick rods that move with the tip. Put the tool on first (`arm_with_tool`).
   - Things much larger or further away than the arm are named in `notes`: most likely they are in mm.
+  - `arm_attach`: the arm holds a part, given as a box, points or triangles; it is enclosed by rods, never taken too small, and
+    `oversize_m` says how much larger they are. `slip_m` and `slip_deg` leave room for a part that sits a little off its place: a long
+    one needs more. `arm_grasp` and `arm_release` turn a thing in the cell into a part of the arm and back. Weight is not looked at.
   - `arm_motion_clearance` (new module `armplan`): the smallest gap along a whole motion and a value it cannot fall below, also
     between the rows: what the parts can still move between two places that were asked is taken off.
     `leaving=` names pairs that touch at the start, a box and what it lies on: they are compared from the place where they have come

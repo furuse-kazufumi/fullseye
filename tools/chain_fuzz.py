@@ -4379,6 +4379,12 @@ def _b_arm(kind):
             return ([arm, qs, w["points_m"]], {}) if kind == "error" else ([arm, qs], {"floor_z_m": 0.0})
         if kind == "motion":
             return [arm, np.stack([q, q + 0.1])], {"floor_z_m": 0.0, "mounted": ("base",)}
+        if kind in ("attach", "grasp", "release"):
+            import armcell as AC
+            if kind == "attach":
+                return [arm, "part", {"box": (0.05, 0.2, 0.05)}, np.eye(4)], {"slip_m": 0.002}
+            cell = {"part": {"box": (0.05, 0.2, 0.05), "pose": tip}}
+            return [arm, cell, "part", q] if kind == "grasp" else [AC.arm_grasp(arm, cell, "part", q)["arm"], {}, "part", q], {}
         if kind == "fingers":
             stages = [{"finger": ((x, 0, -0.08), (x, 0, 0), 0.01)} for x in (0.05, 0.02)]
             return [arm, q, stages], {"floor_z_m": 0.0}
@@ -8703,6 +8709,7 @@ OP_ARG_BUILDERS = {
     "arm_path": _b_arm("path"), "arm_path_error": _b_arm("error"), "arm_clearance": _b_arm("clear"),
     "arm_reach": _b_arm("reach"), "arm_with_rods": _b_arm("rods"),
     "arm_motion_clearance": _b_arm("motion"), "arm_free_path": _b_arm("free"), "arm_gripper_clearance": _b_arm("fingers"),
+    "arm_attach": _b_arm("attach"), "arm_grasp": _b_arm("grasp"), "arm_release": _b_arm("release"),
     "fivebar_trajectory": _b_pk_traj, "puck_scene_mjcf": _b_pk_mjcf,
     "insertion_failure_table": _b_pf_none, "insertion_failure_validate": _b_pf_validate, "insertion_signature": _b_pf_signature,
     "insertion_failure_classify": _b_pf_classify, "insertion_recovery_primitive": _b_pf_primitive, "jamming_parallelogram_planar": _b_pf_parallelogram,

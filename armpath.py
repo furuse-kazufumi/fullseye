@@ -17,7 +17,7 @@ import math
 
 import numpy as np
 
-from armcell import _units, _check_things, _segments, _to_box, _to_thing
+from armcell import _by_name, _units, _check_things, _segments, _to_box, _to_thing
 from armkin import (_TWO_PI, _char_length, _check_arm, _check_poses, _check_q, _finite, _forward, _hom, _jacobian,
                     _nearest_turns, _positive, _rank, _roll_at, _rz, _structure, _unit, _z_to, arm_ik, arm_ik_numeric)
 
@@ -480,7 +480,8 @@ def arm_clearance(arm: dict, q_rad, *, floor_z_m=None, sheet_pose=None, sheet_si
     ``(("base", "table"),)``. Per thing the answer is in ``each``. A gap is the distance of the middle line of the rod less its
     radius; where that line itself is in something solid it is minus the radius, so it is no depth. For points it is
     never too large, but up to 0.01 mm too small. ``notes`` says what the things do not tell: a cloud nothing about the space between and behind its points,
-    an open surface nothing about its inside. Grippers and carried parts are added by :func:`armcell.arm_with_rods`.
+    an open surface nothing about its inside. Grippers are added by :func:`armcell.arm_with_rods`,
+    held parts by :func:`armcell.arm_attach`; what may touch such a part is counted in ``pairs`` as ``allowed``.
 
     Returned: per check (``floor``, ``sheet``, ``self``, ``things``) a dict with ``gap_m``, ``index`` (row of ``q_rad``) and ``parts``;
     None where nothing was asked or no pair can change; ``fixed`` (list of ``parts``, ``gap_m``), ``left_out``
@@ -540,6 +541,14 @@ def _gap_rows(arm, q_rad, floor_z_m, sheet_pose, sheet_size_m, tool_radius_m, ra
             rods.append((name, F[:, :3, :3] @ np.array(a, float) + F[:, :3, 3], F[:, :3, :3] @ np.array(b, float) + F[:, :3, 3], r))
     else:
         raise ValueError("arm_clearance: this arm has no body; give radius_m, the thickness of its links")
+    held = arm.get("attached", {})
+    allowed = set()                                    # rods of one held part, and what may touch it
+    for x in held.values():
+        for name, k, a, b, r in x["rods"]:
+            F = frames[:, k]
+            rods.append((name, F[:, :3, :3] @ np.array(a, float) + F[:, :3, 3], F[:, :3, :3] @ np.array(b, float) + F[:, :3, 3], r))
+        mine = [r[0] for r in x["rods"]]
+        allowed |= {(a, b) for a in (*mine, *x["touch"]) for b in mine} | {(a, b) for a in mine for b in (*x["touch"], "tool")}
     n_arm, size = len(rods), _char_length(arm)
     if np.linalg.norm(arm["tool"][:3, 3]) > 1e-9:
         rods.append(("tool", links[:, -1, :3, 3], tip[:, :3, 3], r_tool))
@@ -567,7 +576,7 @@ def _gap_rows(arm, q_rad, floor_z_m, sheet_pose, sheet_size_m, tool_radius_m, ra
             out["notes"] += said + _units(arm, things)
         if isinstance(leave_out, str) or not all(isinstance(p, (tuple, list)) and len(p) == 2 for p in leave_out):
             raise ValueError("arm_clearance: leave_out must be pairs (part, thing), got %r" % (leave_out,))
-        skip = {tuple(p) for p in leave_out}
+        skip = set(_by_name(arm, leave_out))
         wrong = [p for p in skip if p[0] not in out["parts"] or p[1] not in things]
         if wrong:
             raise ValueError("arm_clearance: leave_out names %s; the parts are %s, the things %s" % (wrong, out["parts"], tuple(things)))
@@ -591,8 +600,12 @@ def _gap_rows(arm, q_rad, floor_z_m, sheet_pose, sheet_size_m, tool_radius_m, ra
         flat = np.append((S[:, 1] - S[:, 0]) / 2, 0.0)
         found["sheet"] = [(_to_box(a, b, H, flat) - r, name) for name, a, b, r in rods[:n_arm]]
     rows, cut, seams, short = found["self"], np.zeros(n_q, bool), {}, {}
+    spared = 0
     for i, (m, a, b, r) in enumerate(every):
         for k, c, d, s in every[i + 1:]:
+            if (m, k) in allowed:
+                spared += 1
+                continue
             if (m, k) in apart or known is not None and (m, k) in known[0]:
                 continue
             seam = _seam(a, b, c, d) if known is None else known[1][m, k]
@@ -618,9 +631,12 @@ def _gap_rows(arm, q_rad, floor_z_m, sheet_pose, sheet_size_m, tool_radius_m, ra
         return found, out, short
     lost = sum(x["rows"] == n_q for x in out["left_out"])
     out["self_complete"] = not out["left_out"]
-    out["pairs"] = {"compared": len(rows), "fixed": len(out["fixed"]), "apart": len(apart), "left_out": lost, "all": len(every) * (len(every) - 1) // 2,
+    out["pairs"] = {"compared": len(rows), "fixed": len(out["fixed"]), "apart": len(apart), "allowed": spared, "left_out": lost, "all": len(every) * (len(every) - 1) // 2,
                     "left_out_in_some_rows": len(out["left_out"]) - lost}
     out["seams"] = seams
+    of = {r[0]: name for name, x in held.items() for r in x["rods"]}
+    through = sorted({(of[p], o) for x in out["fixed"] if x["gap_m"] < 0 for p, o in (x["parts"], x["parts"][::-1]) if p in of})
+    out["notes"] += ["%s: goes through %s in the hand, which is not named in touch" % p for p in through]
     return found, out, cut
 
 

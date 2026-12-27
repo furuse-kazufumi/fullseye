@@ -311,6 +311,8 @@ def arm_reach(arm: dict, tip_pose, where=None, *, task: str = "pose", sort: str 
 
     if things is None:
         notes.append("no other things in the cell were given (things)")
+    if not arm.get("attached"):
+        notes.append("what the arm holds was not looked at; if it holds something, say so with arm_attach")
     else:
         notes += things.notes + _units(arm, things) + ["left out as asked: %s - %s" % tuple(p) for p in leave_out]
     if not body:
