@@ -126,10 +126,15 @@ def robotiq_2f85(width: float) -> tuple:
         for h, y in (("a", -.0055), ("b", .0055)):
             pad = np.array([width / 2 + .0039, 0])
             rods["finger %d pad %s" % (k, h)] = (at(pad + [0, tip - .036], y, side), at(pad + [0, tip - .0025], y, side), .0072)
+        # the finger tip of other makes is thicker at its back (6 mm in the model of MuJoCo Menagerie); not in the figures
+        for h, y in (("a", -.0055), ("b", .0055)):
+            back = np.array([width / 2 + .0092, 0])
+            rods["finger %d back %s" % (k, h)] = (at(back + [0, tip - .036], y, side), at(back + [0, tip - .0025], y, side), .0075)
+        rods["finger %d web" % k] = (at(np.array([width / 2 + .0137, tip - .055]), 0, side), at(np.array([width / 2 + .0137, tip - .045]), 0, side), .0090)
         for h, y in (("a", -.009), ("b", .009)):
-            rods["finger %d inner link %s" % (k, h)] = (at(pivot, y, side), at(pin, y, side), .0115)
-            rods["finger %d outer link %s" % (k, h)] = (at(top, y, side), at(low, y, side), .0130)
-            rods["finger %d heel %s" % (k, h)] = (at(top, y, side), at(heel, y, side), .0130)
+            rods["finger %d inner link %s" % (k, h)] = (at(pivot, y, side), at(pin, y, side), .0116)
+            rods["finger %d outer link %s" % (k, h)] = (at(top, y, side), at(low, y, side), .0131)
+            rods["finger %d heel %s" % (k, h)] = (at(top, y, side), at(heel, y, side), .0131)
     return rods, tip - .1493
 
 

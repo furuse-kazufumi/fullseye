@@ -406,6 +406,8 @@ def arm_with_tool(arm: dict, length_m: float, *, direction=(0.0, 0.0, 1.0), offs
                       "move to the new tip. Call arm_with_tool first." % ", ".join(arm["rods"]), stacklevel=2)
     R = np.eye(3) if np.allclose(u, (0, 0, 1), rtol=0, atol=1e-15) else _z_to(u)
     arm["tool"] = _hom(R, _finite("offset_m", offset_m, (3,)) + L * u)
+    if arm.get("attached"):                            # what it holds stays where it is; only its pose from the tip is another
+        arm["attached"] = {k: {**x, "pose": np.linalg.inv(arm["tool"]) @ x["link_pose"]} for k, x in arm["attached"].items()}
     return arm
 
 

@@ -41,7 +41,7 @@ def plan(seed: int = 4) -> dict:
         cell[name] = {"box": (x1 - x0, .03, high), "pose": _at((x0 + x1) / 2, 0, high / 2)}
     arm = arm_with_tool(arm_preset("ur5e"), LENGTH)
     hand = arm_with_rods(arm, gripper(BAR[1]))
-    pads = [n for n in gripper(BAR[1]) if "pad" in n]
+    pads = [n for n in gripper(BAR[1]) if "pad" in n or "back" in n]
     # the jaws close on the 40 mm side; the hand points straight down
     G = np.eye(4)
     G[:3, :3] = np.array([[0, 1, 0], [1, 0, 0], [0, 0, -1.0]])
@@ -51,7 +51,7 @@ def plan(seed: int = 4) -> dict:
     start = start[np.argmin(np.abs(start - np.radians([150.0, -90, 100, -100, -90, 0])).sum(axis=1))]
     skip = [("base", "table")]
     free = {"tool_radius_m": 1e-4}
-    g = arm_grasp(hand, {**cell, "bar": {"box": BAR, "pose": FROM}}, "bar", start, touch=pads, **SLIP)
+    g = arm_grasp(hand, {**cell, "bar": {"box": BAR, "pose": FROM}}, "bar", start, touch=[*pads, "tool"], **SLIP)
     up = along(arm, start, lifted(FROM @ G, np.linspace(0, .12, 13)[1:]))
     lift = arm_motion_clearance(g["arm"], up, things=g["things"], leave_out=skip, leaving=[("bar", "table")], **free)
     goals, downs = [], []

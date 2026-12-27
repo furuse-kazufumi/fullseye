@@ -26,6 +26,10 @@ __all__ = ["arm_motion_clearance", "arm_gripper_clearance", "arm_free_path"]
 PROVISIONAL = tuple(__all__)
 
 
+#: An end of a path with less than this to spare counts as one without the clearance.
+EDGE_M = 4e-5
+
+
 class _Stop(Exception):
     """The search has used up what it was allowed: ``max_rows`` or ``max_s``."""
 
@@ -126,6 +130,13 @@ class _Cell:
         """(rows x pairs); inf where a pair cannot be compared."""
         G, S = self.full(q)
         return np.where(S > 0, np.inf, G) if self.loose else G
+
+    def capped(self, c, g) -> bool:
+        """Is this gap that of a middle line inside something solid, where it is minus the radius however deep it is?"""
+        key, p = self.pairs[c]
+        rods = [*(self.arm.get("body") or ()), *(r for x in self.arm.get("attached", {}).values() for r in x["rods"])]
+        r = {b[0]: b[4] for b in rods}
+        return key == "things" and self.args[6][p[1]]["kind"] != "plane" and p[0] in r and g <= -r[p[0]] + 1e-9
 
     def move(self, A, B):
         """The most each gap can change on the straight motions A -> B."""
@@ -258,8 +269,10 @@ def arm_motion_clearance(arm: dict, q_rad, *, floor_z_m=None, things=None, leave
     ``leaving`` names pairs (part, thing) that touch at the start and come apart, such as a box that is lifted off another. Such
     a pair is not compared until its gap has reached ``leave_gap_m`` for the first time, and like any other from there on. Until
     then it may not get closer than it was at the start: ``leaving`` in the answer has for each pair ``start_gap_m``, ``left_at`` (None =
-    never came apart), ``pressed_m`` (0 = never closer than at the start; else how much at most, to ``tol_m``) and the least ``gap_m`` and
-    ``proved_m`` after it left. For setting something down, give the motion backwards (``q_rad[::-1]``).
+    never came apart; ``complete`` is then False), ``pressed_m`` (0 = never closer than at the start; else how much, to ``tol_m``; it cannot grow
+    beyond the point where the middle line of the rod enters the thing, and ``pressed_capped`` says that this was reached: it is then only the
+    least it can be) and the least ``gap_m`` and ``proved_m`` after it left. A pair that was pushed closer makes ``gap_m`` and ``proved_m`` of the
+    whole motion negative: at most minus ``pressed_m``. For setting something down, give the motion backwards (``q_rad[::-1]``).
 
     This holds for the rods and the things given, for joints that keep to the straight motion, and in the calculation of a
     computer; a real controller may cut corners. The weight of what the arm holds is not looked at. Not for any decision about the safety of people.
@@ -285,13 +298,21 @@ def arm_motion_clearance(arm: dict, q_rad, *, floor_z_m=None, things=None, leave
             if x["gap_m"] < out["gap_m"]:
                 out.update(gap_m=x["gap_m"], at=x["at"], parts=x["parts"])
             out["proved_m"] = min(out["proved_m"], x["proved_m"])
+    for x in apart:
+        if x["left_at"] is None:                       # not compared, so the answer is not whole ...
+            out["complete"] = False
+        if x["pressed_m"]:                             # ... and what was pushed in further is no free motion
+            out["proved_m"] = min(out["proved_m"], -x["pressed_m"])
+            if not out["gap_m"] <= -x["pressed_m"]:
+                out.update(gap_m=-x["pressed_m"], at=x["pressed_at"], parts=x["parts"])
     out["leaving"] = apart
     out["notes"] = _said(cell, floor_z_m, things, leave_out)
     for x in apart:
         if x["left_at"] is None:
             out["notes"].append("%s - %s: never came apart, not compared" % x["parts"])
-        elif x["pressed_m"] > tol:
-            out["notes"].append("%s - %s: came up to %.1f mm closer before they came apart" % (*x["parts"], x["pressed_m"] * 1e3))
+        if x["pressed_m"]:
+            out["notes"].append("%s - %s: pushed %s %.1f mm closer than at the start" % (
+                *x["parts"], "at least" if x["pressed_capped"] else "up to", x["pressed_m"] * 1e3))
     return out
 
 
@@ -319,6 +340,7 @@ def _leave(cell, q, own, tol, gap) -> list:
         low = min(float(g[:first + 1].min()), float(between[:first, j].min(initial=np.inf)))
         press = float(g[0]) - low
         x = {"parts": cell.name(c), "start_gap_m": float(g[0]), "left_at": None, "pressed_m": press if press > tol else 0.0,
+             "pressed_at": float(at[int(np.argmin(g[:first + 1]))]), "pressed_capped": bool(press > tol and cell.capped(c, g[:first + 1].min())),
              "gap_m": math.nan, "proved_m": math.nan, "at": math.nan}
         if len(far):
             m = first + int(np.argmin(g[first:]))
@@ -414,7 +436,7 @@ def arm_free_path(arm: dict, start_rad, goal_rad, *, clearance_m: float = 0.01, 
     direction changes, ``goal`` the number of the goal reached; further ``gap_m``, ``at``, ``parts``, ``rows_checked``, ``nodes``, ``notes``, and ``complete``
     / ``left_out`` as for a motion: a pair that could not be compared does not make ``ok`` False.
 
-    Where the arm stands nearer to something than ``clearance_m``, but does not touch it, the first piece may only lead away from it: the
+    Where the arm stands nearer to something than ``clearance_m`` (or has less than 0.04 mm to spare), but does not touch it, the first piece may only lead away from it: the
     pairs that are too near never come nearer than at the start (to 0.1 mm) until they have ``clearance_m``, and have it from there on.
     ``start_gap_m`` is the gap at the start, ``clear_from`` (as ``at``) where the last of them is far enough; ``gap_m`` and ``proved_m`` speak of what follows.
 
@@ -446,7 +468,7 @@ def arm_free_path(arm: dict, start_rad, goal_rad, *, clearance_m: float = 0.01, 
         raise ValueError("arm_free_path: there is nothing to compare")
     G = cell.gaps(ends)
     inside = ((ends >= lim[:, 0] - 1e-9) & (ends <= lim[:, 1] + 1e-9)).all(axis=1)
-    fine_end = inside & (G.min(axis=1) >= clear)
+    fine_end = inside & (G.min(axis=1) >= clear + EDGE_M)      # with less to spare no search can tell the gap from ``clear``
     # the search asks for a little more than ``clear``; an end with less to spare than that must not be shut out by it
     tol = min(1e-3, clear / 4)
     if fine_end.any():
@@ -462,6 +484,8 @@ def arm_free_path(arm: dict, start_rad, goal_rad, *, clearance_m: float = 0.01, 
         return out
     off = not fine_end[0] and inside[0] and G[0].min() > 0      # too near at the start, but not touching
     if not (fine_end[0] or off) or not fine_end[1:].any():
+        if inside[1:].any() and (fine_end[0] or off) and 0 <= G[1:][inside[1:]].min(axis=1).max() - clear < EDGE_M:
+            more.append("a goal has the clearance, but less than %g mm to spare; ask for a little less" % (EDGE_M * 1e3))
         k = 0 if not (fine_end[0] or off) else 1 + int(np.argmax(np.where(inside[1:], G[1:].min(axis=1), -np.inf)))
         return done(why="start" if k == 0 else "goal", gap_m=float(G[k].min()),
                     parts=cell.name(int(G[k].argmin())) if inside[k] else ("outside the joint ranges",))
@@ -523,7 +547,7 @@ def arm_free_path(arm: dict, start_rad, goal_rad, *, clearance_m: float = 0.01, 
     r, unseen = look(q[cut:], cut)
     out["clear_from"] = 0.0
     if leg is not None:
-        near = np.flatnonzero(G[0] < clear)
+        near = np.flatnonzero(G[0] < clear + EDGE_M)
         apart = _leave(cell, q[:cut + 1], near, min(tol, 1e-4), clear + min(tol, 1e-4))
         cell.off[near] = True
         r2, unseen2 = look(q[:cut + 1], 0)
@@ -548,7 +572,7 @@ def arm_free_path(arm: dict, start_rad, goal_rad, *, clearance_m: float = 0.01, 
 
 def _escape(cell, x0, g0, goals, clear, tol, scale, rng):
     """The end of a straight motion that leads away from everything nearer than ``clear`` and keeps ``clear`` to the rest, or None."""
-    near = np.flatnonzero(g0 < clear)
+    near = np.flatnonzero(g0 < clear + EDGE_M)
     fine, lim = min(tol, 1e-4), cell.arm["limits"]
 
     def good(x1):

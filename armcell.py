@@ -63,7 +63,7 @@ def arm_attach(arm: dict, name: str, shape, pose, *, touch=(), slip_m: float = 0
 
     ``shape`` is ``{"box": (a, b, c)}``, ``{"points": P, "radius_m": r}`` or ``{"vertices": V, "faces": F}`` in the frame of the part, ``pose`` (4 x 4)
     this frame as seen from the **tip**. ``touch`` names the parts of the arm that may touch it: the fingers. It is compared with
-    everything else, the things in the cell, the floor and the arm; ``leave_out`` and ``leaving`` accept its ``name``.
+    everything else, the line of the ``tool`` too, the things in the cell, the floor and the arm; ``leave_out`` and ``leaving`` accept its ``name``.
 
     Inside, the part becomes thick rods that **enclose** it: never smaller, and at most ``oversize_m`` larger on any side. ``fit_m`` is
     what is aimed at; a small value gives more rods, which takes longer. The inside of an open surface or behind a cloud stays unknown.
@@ -71,7 +71,9 @@ def arm_attach(arm: dict, name: str, shape, pose, *, touch=(), slip_m: float = 0
     ``slip_m`` and ``slip_deg`` say how far the part may sit off its place in the hand: any shift up to ``slip_m`` and any turn up to
     ``slip_deg`` about the tip. The rods grow by as much as each place of the part can move, so the ends of a long part grow most.
 
-    Returned is a new arm; ``arm["attached"][name]`` has ``shape``, ``pose``, ``link``, ``touch``, ``rods``, ``oversize_m`` (without the slip) and
+    A tool that is put on later (``arm_with_tool``) does not move the part: it stays where it is on the last link, and ``pose`` follows the new tip.
+
+    Returned is a new arm; ``arm["attached"][name]`` has ``shape``, ``pose``, ``link``, ``link_pose`` (the part as seen from that link), ``touch``, ``rods``, ``oversize_m`` (without the slip) and
     ``slip_extra_m`` (the largest growth). The **weight** is not looked at: payload and the forces in the joints have to be checked elsewhere.
     """
     _check_arm(arm)
@@ -103,8 +105,8 @@ def arm_attach(arm: dict, name: str, shape, pose, *, touch=(), slip_m: float = 0
             most = max(most, more)
             ends = [tuple((x @ arm["tool"][:3, :3].T + arm["tool"][:3, 3]).tolist()) for x in (u, v)]
             out.append(("%s %d" % (name, len(out)), arm["n"], *ends, float(r + more)))
-    held[name] = {"shape": dict(shape), "pose": T, "link": arm["n"], "touch": touch, "rods": tuple(out), "oversize_m": float(over), "slip_extra_m": float(most)}
-    return {**arm, "attached": held, "rods": (*arm.get("rods", ()), name)}
+    held[name] = {"shape": dict(shape), "pose": T, "link": arm["n"], "link_pose": arm["tool"] @ T, "touch": touch, "rods": tuple(out), "oversize_m": float(over), "slip_extra_m": float(most)}
+    return {**arm, "attached": held}
 
 
 def arm_grasp(arm: dict, things, name: str, q_rad, *, touch=(), slip_m: float = 0.0, slip_deg: float = 0.0, fit_m: float = 0.008) -> dict:
@@ -135,14 +137,14 @@ def arm_release(arm: dict, things, name: str, q_rad) -> dict:
         raise ValueError("arm_release: there is already a thing %r in the cell" % name)
     held = dict(arm["attached"])
     x = held.pop(name)
-    T = arm_fk(arm, _finite("q_rad", q_rad, (arm["n"],)))["tip"] @ x["pose"]
+    T = arm_fk(arm, _finite("q_rad", q_rad, (arm["n"],)))["link_poses"][x["link"] - 1] @ x["link_pose"]      # whatever tool is on now
     back = dict(x["shape"])
     if "box" in back:
         back["pose"] = T
     else:
         key = "points" if "points" in back else "vertices"
         back[key] = np.asarray(back[key], float) @ T[:3, :3].T + T[:3, 3]
-    return {"arm": {**arm, "attached": held, "rods": tuple(r for r in arm["rods"] if r != name)}, "things": {**(things or {}), name: back}}
+    return {"arm": {**arm, "attached": held}, "things": {**(things or {}), name: back}}
 
 
 def _enclose(thing, fit) -> tuple[list, float]:
@@ -198,8 +200,7 @@ def _enclose(thing, fit) -> tuple[list, float]:
     order = np.lexsort((X[:, 0], key))
     X, key = X[order], key[order]
     out = []
-    for c in np.unique(key):
-        x = X[key == c]
+    for x in np.split(X, np.flatnonzero(np.diff(key)) + 1):
         cut = np.flatnonzero(np.diff(x[:, 0]) > max(2 * fit, 2.1 * s.max()))      # nothing there: two rods ...
         if solid is not None and len(cut):             # ... unless that is the inside of something solid
             t = np.stack([(x[cut] + (x[cut + 1] - x[cut]) * f) for f in (.25, .5, .75)]).reshape(-1, 3) @ A + mid
@@ -223,9 +224,29 @@ def _enclose(thing, fit) -> tuple[list, float]:
             u = np.linalg.svd((b - a)[None] / long)[2][1:]
             q.append(((a + np.linspace(0, 1, k + 1)[:, None] * (b - a))[:, None] + r * (np.cos(ring)[:, None] * u[0] + np.sin(ring)[:, None] * u[1])).reshape(-1, 3))
         q = np.concatenate(q)
-        away = tree.query(q)[0] if solid is None else _to_thing(q, q, solid)
-        over = max(over, float(away.max()) + max(0.08 * r, long / k / 2 + 0.05 * r))
+        away, slack = tree.query(q)[0], max(0.08 * r, long / k / 2 + 0.05 * r)
+        if solid is not None:                          # what lies inside does not stick out
+            away = _outside_of(q, away, more, solid, over - slack)
+        over = max(over, float(away.max(initial=0.0)) + slack)
     return out, over - (thing["radius"] if thing["kind"] == "points" else 0.0)
+
+
+def _outside_of(q, away, h, solid, enough) -> np.ndarray:
+    """The largest distance of places ``q`` from a solid (as an array of one or none). ``away`` is that from its skin, at most ``h`` too
+    large. Around a place inside, everything nearer than the skin is inside too, so few places have to be asked."""
+    best = max(enough, 0.0)
+    while True:
+        go = away > best
+        q, away = q[go], away[go]
+        if not len(q):
+            return np.array([best])
+        i = int(np.argmax(away))
+        d = float(_to_thing(q[i:i + 1], q[i:i + 1], solid)[0])
+        if d > 0:
+            best = max(best, d)
+            away[i] = -1.0
+        else:
+            away[np.linalg.norm(q - q[i], axis=1) <= max(away[i] - h, 0.0)] = -1.0
 
 
 def _ball() -> np.ndarray:

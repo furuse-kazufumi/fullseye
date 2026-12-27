@@ -277,7 +277,7 @@ def test_grasp_carry_release_moves_a_thing_from_the_cell_to_the_arm_and_back():
     for thing in ({"box": (.04, .3, .04), "pose": T}, {"points": CORNERS * [.04, .3, .04] / np.ptp(CORNERS) @ T[:3, :3].T + T[:3, 3]},
                   {"vertices": CORNERS * [.04, .3, .04] / np.ptp(CORNERS) @ T[:3, :3].T + T[:3, 3], "faces": FACES}):
         cell = {"bar": thing, "block": {"box": (.1, .1, .1), "pose": away}}
-        g = AC.arm_grasp(arm, cell, "bar", q, touch=("left", "right"))
+        g = AC.arm_grasp(arm, cell, "bar", q, touch=("left", "right", "tool"))
         assert set(g["things"]) == {"block"} and set(cell) == {"bar", "block"} and "attached" not in arm
         c = AP.arm_clearance(g["arm"], [q, q2], things=g["things"])
         n = len(g["arm"]["attached"]["bar"]["rods"])
@@ -312,3 +312,47 @@ def test_grasp_carry_release_moves_a_thing_from_the_cell_to_the_arm_and_back():
         AC.arm_grasp(arm, cell, "cup", q)
     with pytest.raises(ValueError, match="does not hold"):
         AC.arm_release(arm, {}, "bar", q)
+
+
+# ---------------------------------------------------------------- 5 回目の点検(REPORT_5.md)、番号は同じ
+def test_r5_1_a_held_part_stays_where_it_is_when_the_tool_is_changed():
+    arm, q, q2 = AK.arm_with_tool(AK.arm_preset(), .2), np.radians([0, -90, 90, -90, -90, 0]), np.radians([30, -80, 70, -60, -90, 40])
+    T = AK.arm_fk(arm, q)["tip"].copy()
+    T[2, 3] -= .05
+    g = AC.arm_grasp(arm, {"x": {"box": (.1, .05, .1), "pose": T}}, "x", q, touch="tool")["arm"]
+    other = AK.arm_with_tool(g, .3, direction=(1, 0, 0))
+    assert np.allclose(AC.arm_release(other, {}, "x", q)["things"]["x"]["pose"], T, atol=1e-12)
+    a, b = (AC.arm_release(x, {}, "x", q2)["things"]["x"]["pose"] for x in (g, other))
+    assert np.allclose(a, b, atol=1e-12) and np.allclose(AK.arm_fk(other, q2)["tip"] @ other["attached"]["x"]["pose"], a, atol=1e-12)
+
+
+def test_r5_4_a_wall_is_no_floor_for_arm_reach_either():
+    arm, W, L = AK.arm_preset(), np.eye(4), np.eye(4)
+    W[:3, :3], W[1, 3] = [[0, 1, 0], [0, 0, 1], [1, 0, 0]], -.9
+    T = AK.arm_fk(arm, np.radians([[0, -90, 90, -90, -90, 0]]))["tip"]
+    assert any("no floor" in n for n in arm_reach(arm, T, things={"w": {"plane": W}})["notes"])
+    assert not any("no floor" in n for n in arm_reach(arm, T, things={"w": {"plane": L}})["notes"])
+
+
+def test_r5_6_the_tool_that_goes_through_a_held_part_is_said():
+    arm, q = AK.arm_with_tool(AK.arm_preset(), .15), np.radians([0, -90, 90, -90, -90, 0])
+    for touch, said in (((), True), ("tool", False)):
+        c = AP.arm_clearance(AC.arm_attach(arm, "p", {"box": (.05, .05, .2)}, np.eye(4), touch=touch), q)
+        assert any("goes through tool" in n for n in c["notes"]) is said
+
+
+def test_r5_7_a_fine_surface_is_attached_with_few_questions(monkeypatch):
+    n = 80
+    t = np.arange(n) * 2 * np.pi / n
+    V = np.concatenate([np.stack([r * np.cos(t), r * np.sin(t), 0 * t + z], 1) for r in (.05, .045) for z in (-.1, .1)])
+    i = np.arange(n)
+    j = (i + 1) % n
+    F = np.concatenate([np.stack(x, 1) for a, b, c, d in ((i, j, n + j, n + i), (2 * n + j, 2 * n + i, 3 * n + i, 3 * n + j),
+                                                         (n + i, n + j, 3 * n + j, 3 * n + i), (j, i, 2 * n + i, 2 * n + j)) for x in ((a, b, c), (a, c, d))])
+    asked, real = [], AC._to_mesh
+    monkeypatch.setattr(AC, "_to_mesh", lambda a, b, x: asked.append(len(a)) or real(a, b, x))
+    h = AC.arm_attach(AK.arm_preset(), "tube", {"vertices": V, "faces": F}, np.eye(4))["attached"]["tube"]
+    assert sum(asked) < 60_000                         # 40 s before, when every place on the rods was asked
+    p = V[F].mean(axis=1)
+    d = np.min([AC._segments(np.tile(a, (len(p), 1)), np.tile(b, (len(p), 1)), p, p) - r for _, _, a, b, r in h["rods"]], axis=0)
+    assert d.max() <= 1e-9 and h["oversize_m"] < .025

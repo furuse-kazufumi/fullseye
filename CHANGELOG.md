@@ -22,10 +22,12 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   - `arm_attach`: the arm holds a part, given as a box, points or triangles; it is enclosed by rods, never taken too small, and
     `oversize_m` says how much larger they are. `slip_m` and `slip_deg` leave room for a part that sits a little off its place: a long
     one needs more. `arm_grasp` and `arm_release` turn a thing in the cell into a part of the arm and back. Weight is not looked at.
+    A tool that is put on while the arm holds something does not move the part.
   - `arm_motion_clearance` (new module `armplan`): the smallest gap along a whole motion and a value it cannot fall below, also
     between the rows: what the parts can still move between two places that were asked is taken off.
     `leaving=` names pairs that touch at the start, a box and what it lies on: they are compared from the place where they have come
     apart, and the answer says where that was and whether they were pressed closer before.
+    A pair that never comes apart makes `complete` False, one that is pressed closer makes `gap_m` and `proved_m` negative.
   - `arm_gripper_clearance`: the same for fingers that open or close while the arm stands still.
   - `arm_free_path`: joint values from where the arm stands to a goal, or the cheapest of several, round the things in the way.
     What is found holds between the rows too; `not_found` is no proof that there is none. The same `seed` gives the same path.

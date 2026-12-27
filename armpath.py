@@ -548,7 +548,7 @@ def _gap_rows(arm, q_rad, floor_z_m, sheet_pose, sheet_size_m, tool_radius_m, ra
             F = frames[:, k]
             rods.append((name, F[:, :3, :3] @ np.array(a, float) + F[:, :3, 3], F[:, :3, :3] @ np.array(b, float) + F[:, :3, 3], r))
         mine = [r[0] for r in x["rods"]]
-        allowed |= {(a, b) for a in (*mine, *x["touch"]) for b in mine} | {(a, b) for a in mine for b in (*x["touch"], "tool")}
+        allowed |= {(a, b) for a in (*mine, *x["touch"]) for b in mine} | {(a, b) for a in mine for b in x["touch"]}
     n_arm, size = len(rods), _char_length(arm)
     if np.linalg.norm(arm["tool"][:3, 3]) > 1e-9:
         rods.append(("tool", links[:, -1, :3, 3], tip[:, :3, 3], r_tool))

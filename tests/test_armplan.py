@@ -434,3 +434,38 @@ def test_the_example_with_the_bar_shows_both_ways(monkeypatch):
         inside = [(np.abs(w - b["pose"][:3, 3]) < np.array(b["box"]) / 2).all(axis=2).any() for b in p["cell"].values() if "box" in b]
         assert any(inside) is hits
     assert np.allclose(p["put"][:3, 3], E.TO[:3, 3], atol=1e-9)
+
+
+# ---------------------------------------------------------------- 5 回目の点検(REPORT_5.md)、番号は同じ
+def test_r5_3_a_pair_that_is_pushed_in_is_no_free_motion():
+    arm, q = _arm(), D([167, -70, 100, -120, -90, 0])
+    T = AK.arm_fk(arm, q)["tip"]
+    held = AC.arm_attach(arm, "part", {"box": (.1, .1, .05)}, np.eye(4), touch="tool", fit_m=.004)
+    low = {"low": {"box": (.1, .1, .05), "pose": T @ _at(0, 0, .0505)}}
+    up, down = _rise(arm, q, (0, 0, .0025), 3), _rise(arm, q, (0, 0, -.004), 3)
+    r = PL.arm_motion_clearance(held, np.concatenate([up, up[::-1][1:], down[1:]]), things=low, leaving=[("part", "low")])
+    assert r["complete"] is False and r["proved_m"] <= -.003 and r["gap_m"] <= -.003 and any("pushed" in n for n in r["notes"])
+    r = PL.arm_motion_clearance(held, _rise(arm, q, (0, 0, -.06), 13), things=low, leaving=[("part", "low")])
+    assert r["complete"] is False and r["proved_m"] < 0 and any("at least" in n for n in r["notes"])
+    assert max((x for x in r["leaving"]), key=lambda x: x["pressed_m"])["pressed_capped"] is True
+    r = PL.arm_motion_clearance(held, up, things=low, leaving=[("part", "low")])          # too little to have left
+    assert r["complete"] is False and all(not x["pressed_m"] for x in r["leaving"])
+
+
+def test_r5_5_a_start_or_goal_on_the_very_edge():
+    for spare in (-1e-4, 0, 1e-6, 1e-5, 3e-5, 1e-4):
+        arm, a, b, kw = _up_from_a_box(.005 + spare)
+        r = PL.arm_free_path(arm, a, b, clearance_m=.005, **kw)
+        assert r["ok"], spare
+        r = PL.arm_free_path(arm, b, a, clearance_m=.005, **kw)
+        assert r["ok"] if spare == 1e-4 else r["why"] == "goal"
+
+
+def test_r5_2_the_back_of_a_thicker_finger_tip_is_enclosed(monkeypatch):
+    from pathlib import Path
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "examples"))
+    import arm_picks_box as E
+    # places that stuck out by 4 mm (from the tips of the open gripper), as reported
+    for width, x, z in ((.085, .0562, -.0115), (.041, .0343, -.0002), (0, .0139, .0018)):
+        p = np.array([[x, 0, z], [-x, 0, z]])
+        assert np.min([AC._segments(np.tile(a, (2, 1)), np.tile(b, (2, 1)), p, p) - r for a, b, r in E.robotiq_2f85(width)[0].values()], axis=0).max() <= 0
