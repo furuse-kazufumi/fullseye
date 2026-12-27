@@ -777,24 +777,22 @@ def _cloud_noise(P):
 
 
 def _face_scatter(u, w, over, limit, inner):
-    """接点の面に当てた面 ``(標準偏差, 点の数, 面からのずれ, 接点の所の高さ, その標準誤差)``。点が 10 個無ければ ``None``。
+    """接点の面に当てた面 ``(標準偏差, 点の数, 面からのずれ, 接点の所の高さ, その標準誤差)``。点が 12 個無ければ ``None``。
 
-    ``over``: 接点からの張り出し(外が正)。外へ ``limit``、内へ ``inner`` までの点に 2 次の面(30 個に届かなければ平面)を当てる。面の端の先に
+    ``over``: 接点からの張り出し(外が正)。外へ ``limit``、内へ ``inner`` までの点に 2 次の面を当てる。面の端の先に
     ある横の面や、曲がって逃げる所は内側へ遠く離れるので、内側だけは 3 倍の標準偏差で外す。外側は外さない(隣の面かも
     しれない)。
     """
     use = (over <= limit) & (over >= -inner)
-    if np.count_nonzero(use) < 10:
+    if np.count_nonzero(use) < 12:
         return None
     size = max(float(np.ptp(u[use])), float(np.ptp(w[use])), 1e-300)
     x, y = u / size, w / size
     A = np.column_stack([np.ones_like(x), x, y, x * x, x * y, y * y])
-    if np.count_nonzero(use) < 30:
-        A = A[:, :3]
     out = None
     for _ in range(6):
         n = int(np.count_nonzero(use))
-        if n < 10 or (n < 30 and A.shape[1] == 6):
+        if n < 12:
             break
         c = np.linalg.lstsq(A[use], over[use], rcond=None)[0]
         left = over - A @ c
@@ -849,10 +847,12 @@ def collision_free(grasp: Grasp, points, gripper_width=None, finger_len=None, *,
     cannot be measured, or 5 times the noise is more than 5.5 % of ``grasp.width``. A step such as a name plate gives
     ``None`` too.
 
-    What it cannot notice: a thin neighbour whose middle (gap + half its thickness) is nearer to the contact than about
-    twice the noise looks the same as the noisy part (``details["blind_within"]``). In trials with a noise of
-    0.6 mm, sheets of 0.5 and 1 mm at a gap of 0.3 or 0.5 mm were sometimes missed; with 0.3 mm, only the 0.5 mm sheet at 0.3 mm. A
-    neighbour with fewer than about 8 points near the finger, such as a wire, can be missed as well.
+    What it cannot notice: a thin neighbour whose middle (gap + half its thickness) is nearer to the contact than
+    2.2 times ``details["noise"]`` can look the same as the noisy part; ``details["blind_within"]`` is that length. In 4608
+    trials (part 40 to 300 mm wide, sheet 0.5 to 3 mm, gap 0.3 to 2 mm) 50 were answered ``True``, all of them inside
+    it: 0 of 2304 with a noise of 0.1 mm or less, 2 of 768 with 0.2 mm, 8 with 0.3 mm and 40 with 0.6 mm, and never a sheet
+    of 2 mm or more. A part that is itself a sheet not much thicker than the noise makes the measured noise, and so this
+    length, larger. A neighbour with fewer than about 8 points near the finger, such as a wire, can be missed as well.
 
     When no point of the cloud lies in the space of the hand, nothing was checked, and the answer is ``None``
     (unknown), not ``True``: a wrong unit or frame looks the same as a cloud without the part. Pass
@@ -937,7 +937,7 @@ def collision_free(grasp: Grasp, points, gripper_width=None, finger_len=None, *,
             apart = _second_surface(v[reach] - 0.5 * width, tol, given or 0.0)
             note = ("%d points lie beyond a contact but inside the contact_tol you gave, up to %.4g out" % (within.size, within.max())
                     + ("" if apart is None else "; they look like another surface %.4g away" % apart))
-        return {"n_within": int(within.size), "note": note, "blind_within": None if noise is None else 2.0 * noise,
+        return {"n_within": int(within.size), "note": note, "blind_within": None if noise is None else 2.2 * noise,
                 "free": free, "reason": why, "n_points": n_points, "n_hits": int(rows.size), "hits": rows, "overhang": out,
                 "contact_tol": tol, "noise": noise}
 
@@ -997,22 +997,25 @@ def collision_free(grasp: Grasp, points, gripper_width=None, finger_len=None, *,
     if apart is not None:                            # 銘板のような段かもしれないほど近ければ「分からない」
         return answer(beyond, "another surface stands only %.4g beyond a contact; it may be a neighbour or a step of the "
                               "part" % apart, apart <= max(0.3 * most, own))
-    noisy = noise > 2e-4 * width                     # これより小さい値は、曲がった面の当てはめの残りかもしれない
-    inner = max(own, 0.1 * most) if noisy else most  # 上の面や横の面の、縁に近い点を入れない
+    noisy = noise > 2e-5 * width                     # これより小さい値は、曲がった面の当てはめの残りかもしれない
+    inner = max(own, 0.1 * most)                     # 上の面や横の面の、縁に近い点を入れない
     for side in (local[:, 1] > 0, local[:, 1] <= 0):
         s = reach & side
         out = v[s] - 0.5 * width
+        deep = inner                                 # 点の疎な曲面では、面が決まるまで内側へ広げる
+        while deep < 0.1 * width and np.count_nonzero((out <= most) & (out >= -deep)) < 12:
+            deep *= 2.0
         if not np.any(out > 3.0 * noise + 1e-6 * width):
-            face = _face_scatter(u[s], w[s], out, most, inner)
+            face = _face_scatter(u[s], w[s], out, most, deep)
         else:
-            face = _face_scatter(u[s], w[s], out, most, inner)
+            face = _face_scatter(u[s], w[s], out, most, deep)
             if face is None:
                 return answer(beyond, "points stick out beyond a contact by up to %.4g, and there are too few points beside "
                                       "it to tell the part from another surface; pass contact_tol" % out.max(), True)
         if face is None:
             continue
         sd, n, left, height, unsure = face
-        if (sd > max(noise * (SAME_NOISE + 1.5 / np.sqrt(2.0 * n)), 0.0 if noisy else 5e-4 * width)
+        if (sd > max(noise * (SAME_NOISE + 1.5 / np.sqrt(2.0 * (n - 6))), 0.0 if noisy else 5e-4 * width)
                 or noisy and np.count_nonzero(left > 3.0 * noise) > 3 + 0.01 * n):
             return answer(beyond, "the points beside a contact scatter by %.4g, more than the noise %.4g: another surface may "
                                   "stand within %.4g of the contact, too near to tell; pass noise or contact_tol if you know "

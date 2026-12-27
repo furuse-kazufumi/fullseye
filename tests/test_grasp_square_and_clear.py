@@ -319,4 +319,18 @@ def test_a_tolerance_given_by_hand_is_used_and_what_it_hides_is_said():
     d = grasp.collision_free(_held(), _thin_scene("box", 0.001, None, 0.0, 0), contact_tol=0.003, details=True, **HAND)
     assert d["free"] is True and d["n_within"] == 0 and d["note"] == ""
     d = grasp.collision_free(_held(), _thin_scene("box", 0.001, None, 0.0002, 0), details=True, **HAND)
-    assert d["blind_within"] == pytest.approx(0.0004, rel=0.2)
+    assert d["blind_within"] == pytest.approx(0.00044, rel=0.2)
+
+
+@pytest.mark.parametrize("noise", [0.0, 0.1])
+def test_a_curved_part_with_few_points_is_not_taken_for_two_surfaces(noise):
+    """断りすぎの見張り: 点が疎な円柱と球(1000 点)だけの場面。"""
+    rng = np.random.default_rng(3)
+    a = rng.uniform(0, 2 * np.pi, 1000)
+    ball = rng.normal(size=(1000, 3))
+    for P in (np.c_[20 * np.cos(a), 20 * np.sin(a), rng.uniform(-40, 40, 1000)],
+              15 * ball / np.linalg.norm(ball, axis=1)[:, None]):
+        P = P + rng.normal(0, noise, P.shape)
+        g = grasp.sample_antipodal_grasps(P, n_samples=60, width_max=60)
+        free = [grasp.collision_free(x, P, gripper_width=x.width + 15, finger_len=20, tip_len=8, finger_width=10) for x in g]
+        assert free.count(True) >= 0.7 * len(g)
