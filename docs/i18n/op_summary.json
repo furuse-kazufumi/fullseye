@@ -27210,13 +27210,13 @@
    "hi": ":func:`annotate_formula` जहाँ बनाएगा वह स्थान लौटाता है, बनाए बिना।"
   },
   "annotate/formula_image": {
-   "fp": "178e60df40ea",
-   "en": "Turn a formula into a picture. The ground is transparent.",
-   "zh": "把公式变成图像。背景透明。",
-   "tw": "把公式變成圖像。背景透明。",
-   "ko": "수식을 그림으로 만든다. 배경은 투명하다.",
-   "de": "Eine Formel als Bild. Der Hintergrund ist durchsichtig.",
-   "hi": "सूत्र को चित्र में बदलता है। पृष्ठभूमि पारदर्शी है।"
+   "fp": "545c7e01bfa7",
+   "en": "Turn a formula (LaTeX text) into a picture with a transparent ground (rgba). Neither TeX nor a font has to be installed.",
+   "zh": "把公式(LaTeX 字符串)变成背景透明的图像(rgba)。不需要安装 TeX 或字体。",
+   "tw": "把公式(LaTeX 字串)變成背景透明的圖像(rgba)。不需要安裝 TeX 或字型。",
+   "ko": "수식(LaTeX 문자열)을 배경이 투명한 그림(rgba)으로 만든다. TeX도 글꼴도 설치할 필요가 없다.",
+   "de": "Eine Formel (LaTeX-Text) als Bild mit durchsichtigem Hintergrund (rgba). Weder TeX noch eine Schrift muss installiert sein.",
+   "hi": "सूत्र (LaTeX पाठ) को पारदर्शी पृष्ठभूमि वाला चित्र (rgba) बनाता है। न TeX चाहिए, न कोई फ़ॉन्ट।"
   },
   "annotate/formula_values": {
    "fp": "c7ee76021628",

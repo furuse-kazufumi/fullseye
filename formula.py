@@ -46,7 +46,7 @@ def _pad(pad):
 
 
 def formula_image(latex, font_size=32, color=(0.0, 0.0, 0.0), background=None, pad=4, font_path=None):
-    """数式を画像にする。背景は透ける。
+    """数式(LaTeX の文字列)を、地が透明な絵(rgba)にする。TeX も書体の導入も要らない。
 
     Parameters
     ----------
