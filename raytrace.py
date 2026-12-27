@@ -459,7 +459,9 @@ def lens_system(surfaces=None, stop=None, object_mm=INF, wavelength_um=WL_D,
     * *aim*: how the pupil rays are launched. ``"paraxial"`` (the default, and what every
       earlier version did) aims them at the paraxial entrance pupil, with only the chief ray
       moved onto the stop centre; in a system with pupil aberration the marginal rays then land
-      outside the stop and are clipped (the stock Cooke triplet loses 48 of 217 rays on axis).
+      outside the stop and are clipped (the stock Cooke triplet loses 48 of 217 rays on axis). A lens
+      read by ``lens_file_read`` from a file that gives its stop no aperture of its own loses none: ``clip_scale``
+      of its stop is set to the real marginal ray.
       ``"stop"`` is **real-ray aiming**: every pupil ray is iterated (Newton, tolerance 1e-11 of the
       stop radius, ``ValueError`` if it does not converge) so that it crosses the stop surface at the
       requested point, which is what lens-design software reports. See :func:`with_aiming`.
