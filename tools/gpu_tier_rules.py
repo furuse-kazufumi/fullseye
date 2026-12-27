@@ -67,7 +67,7 @@ SORT_TIER = {
     "angle": "none", "design": "none", "file": "none", "lut": "none", "calresult": "none",
     "measurehandle": "none", "metrologymodel": "none", "simmodel": "none", "efdmodel": "none", "shapetable": "none", "cloud": "none",
     "enum": "none", "phash": "none", "fingerprint": "none",
-    "ctgeometry": "none",      # CT の幾何(view ごとの線源・検出器の dict、第 8 便、2026-11-04 の統合で分類)
+    "ctgeometry": "none", "camera": "none",      # CT の幾何(view ごとの線源・検出器の dict、第 8 便、2026-11-04 の統合で分類)
 }
 
 
