@@ -6,6 +6,7 @@ import warnings
 import numpy as np
 import pytest
 
+import bos
 import dropshape
 import liquidvessel
 import scalartransport
@@ -253,3 +254,72 @@ def test_a_line_defect_that_wraps_is_all_in_the_image(part, length):
     assert d["length_in_image_um"] == pytest.approx(d["length_um"], rel=1e-12)
     whole = surfacegrow.grow_surface([step], (512, 512), 2.0, seed=3)["defects"][0]        # not cut by an edge either
     assert whole["length_in_image_um"] == pytest.approx(whole["length_um"], rel=1e-12)
+
+
+# ---- bos: a pattern of lines shows a shift across them only ---------------------------------------------------------
+_BOS = dict(object_pixel_size_m=8e-4, depth_m=0.06, background_distance_m=1.65, background_pixel_size_m=1.1e-3,
+            gladstone_dale_m3_kg=2.25e-4)
+
+
+def _dip(shape=(112, 128), amplitude=-0.2, widths=(24.0, 50.0)):
+    """A compact dip, cos^2 in rows and columns, and the shift it makes, both in closed form."""
+    r, c = np.indices(shape, float)
+    parts = []
+    for x, n, w in ((r, shape[0], widths[0]), (c, shape[1], widths[1])):
+        p = math.pi * (x - n // 2) / (2 * w)
+        on = np.abs(p) < math.pi / 2
+        parts.append((np.where(on, np.cos(p) ** 2, 0.0), np.where(on, -math.pi / (2 * w) * np.sin(2 * p), 0.0)))
+    k = amplitude * 0.06 * 2.25e-4 * 1.65 / (8e-4 * 1.1e-3)
+    (f, df), (q, dq) = parts
+    return r, c, amplitude * f * q, k * df * q, k * f * dq
+
+
+def _pattern(kind, r, c, lines_deg=90.0):
+    rng = np.random.default_rng(27)
+    out = np.zeros(r.shape)
+    for _ in range(160):                                            # a sum of waves can be read anywhere without resampling
+        k, turn = rng.uniform(0.15, 1.1), rng.uniform(0, 2 * math.pi) if kind == "dots" else math.radians(lines_deg)
+        out += np.cos(k * (r * math.cos(turn) + c * math.sin(turn)) + rng.uniform(0, 2 * math.pi))
+    return out / 160 ** 0.5
+
+
+@pytest.mark.parametrize("method,within", [("lk", 0.2), ("hs", 0.25)])
+@pytest.mark.parametrize("lines_deg", [90.0, 0.0, 35.0, 120.0])
+def test_a_dip_in_front_of_stripes_is_read_and_the_unseen_direction_is_named(method, within, lines_deg):
+    r, c, rho, dr, dc = _dip(widths=(34.0, 44.0))
+    with pytest.warns(UserWarning, match="along them cannot be seen"):
+        m = bos.bos_measure(_pattern("lines", r, c, lines_deg), _pattern("lines", r + dr, c + dc, lines_deg), method=method, **_BOS)
+    turn = (m["unseen_direction_deg"] - lines_deg + 90.0) % 180.0 - 90.0
+    assert m["unseen_share"] > 0.6 and abs(turn) < 2.0
+    assert m["density_change_kg_m3"].min() == pytest.approx(-0.2, rel=within)
+
+
+def test_dots_have_no_unseen_direction_and_no_new_warning():
+    r, c, rho, dr, dc = _dip()
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        m = bos.bos_measure(_pattern("dots", r, c), _pattern("dots", r + dr, c + dc), **_BOS)
+    assert m["unseen_share"] == 0.0 and m["unseen_direction_deg"] is None
+    assert m["density_change_kg_m3"].min() == pytest.approx(-0.2, rel=0.1)
+
+
+def test_a_picture_half_of_stripes_uses_what_each_half_shows():
+    r, c, rho, dr, dc = _dip(widths=(34.0, 44.0))
+
+    def both(r, c):
+        s = 1.0 / (1.0 + np.exp(-(c - 64.0)))
+        return s * _pattern("lines", r, c, 90.0) + (1 - s) * _pattern("dots", r, c)
+    with pytest.warns(UserWarning, match="along them cannot be seen"):
+        m = bos.bos_measure(both(r, c), both(r + dr, c + dc), **_BOS)
+    assert 0.25 < m["unseen_share"] < 0.6
+    assert m["density_change_kg_m3"].min() == pytest.approx(-0.2, rel=0.15)
+
+
+def test_a_direction_read_too_small_is_not_hidden_by_the_other():
+    r, c, rho, dr, dc = _dip(widths=(34.0, 44.0))
+
+    def faint(r, c):
+        return _pattern("lines", r, c, 90.0) + 0.25 * _pattern("dots", r, c)
+    with pytest.warns(UserWarning, match="known shift"):
+        m = bos.bos_measure(faint(r, c), faint(r + dr, c + dc), method="hs", **_BOS)
+    assert m["density_change_kg_m3"].min() > -0.2 * 0.75              # it is off, and it says so
