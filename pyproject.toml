@@ -223,6 +223,8 @@ py-modules = ["partlearn", "bridge_picture", "bridge_table", "bridge_regions", "
   "dropshape", "bos", "liquidvessel",
   # 流れに運ばれて広がる煙・ガス(2026-12-27)
   "scalartransport",
+  # 工業の表面と不良を作り方から作る(2026-12-27)
+  "surfacegrow",
   # opnames: canonical op-name aliases (phase 1 of the naming cleanup, 2026-10-07). api / opassist /
   # imgevolve / the fullseye facade import it, so it must ship.
   "opnames",

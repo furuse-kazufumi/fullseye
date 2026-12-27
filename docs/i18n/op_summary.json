@@ -16257,6 +16257,46 @@
    "de": "Name der Oberflächenbearbeitung → Tabelle der Standardparameter (αx, αy, grain).",
    "hi": "finish name → default parameters की table (αx, αy, grain)।"
   },
+  "optics/grow_surface": {
+   "fp": "4e190701323b",
+   "en": "Grow an industrial surface and its defects, with their truth, from a recipe of how it is made.",
+   "zh": "按加工方式的配方生成工业表面及其缺陷,并给出缺陷的真值(掩模、长度、宽度、深度)。",
+   "tw": "按加工方式的配方生成工業表面及其缺陷,並給出缺陷的真值(遮罩、長度、寬度、深度)。",
+   "ko": "가공 방법을 적은 레시피로 산업용 표면과 결함을 만들고 결함의 참값(마스크, 길이, 폭, 깊이)을 함께 돌려줍니다.",
+   "de": "Erzeugt eine Industrieoberfläche samt Fehlern aus einem Rezept ihrer Herstellung und liefert die wahren Werte der Fehler (Maske, Länge, Breite, Tiefe).",
+   "hi": "बनाने की विधि के नुस्खे से औद्योगिक सतह और उसके दोष बनाता है, और दोषों के सही मान (मास्क, लंबाई, चौड़ाई, गहराई) देता है।",
+   "ja": "作り方の手順(レシピ)から工業の表面と不良を作り、不良の正解(マスク・長さ・幅・深さ)も返す。"
+  },
+  "optics/surface_image": {
+   "fp": "2559f55fca86",
+   "en": "Light a grown surface -> (H, W, 3) radiance-like image (not tone-mapped).",
+   "zh": "为生成的表面打光,得到 (H, W, 3) 的线性亮度图像(未做色调映射)。",
+   "tw": "為生成的表面打光,得到 (H, W, 3) 的線性亮度影像(未做色調映射)。",
+   "ko": "만든 표면에 빛을 비춰 (H, W, 3) 선형 밝기 이미지를 만듭니다(톤 매핑 없음).",
+   "de": "Beleuchtet eine erzeugte Oberfläche und liefert ein lineares Helligkeitsbild (H, W, 3) ohne Tonwertanpassung.",
+   "hi": "बनाई गई सतह पर प्रकाश डालकर (H, W, 3) रैखिक चमक की छवि देता है (टोन मैपिंग नहीं)।",
+   "ja": "作った表面に光を当てた絵 (H, W, 3) を返す(明るさは線形で、階調の調整はしない)。"
+  },
+  "optics/surface_parts": {
+   "fp": "67af6189078a",
+   "en": "The parts with their default parameters (a copy).",
+   "zh": "表面配方可用的部件及其默认参数(副本)。",
+   "tw": "表面配方可用的部件及其預設參數(副本)。",
+   "ko": "표면 레시피에 쓸 수 있는 부품과 기본 매개변수(복사본).",
+   "de": "Die Bausteine für Oberflächenrezepte mit ihren Standardwerten (Kopie).",
+   "hi": "सतह के नुस्खे में काम आने वाले भाग और उनके डिफ़ॉल्ट मान (प्रति)।",
+   "ja": "表面のレシピに使える部品と、引数の既定値の一覧(写し)。"
+  },
+  "optics/surface_recipes": {
+   "fp": "7c2aef208503",
+   "en": "The named recipes (a copy; each is JSON).",
+   "zh": "已命名的表面配方(副本,均可存为 JSON)。",
+   "tw": "已命名的表面配方(副本,均可存為 JSON)。",
+   "ko": "이름이 붙은 표면 레시피(복사본, 모두 JSON으로 저장 가능).",
+   "de": "Die benannten Oberflächenrezepte (Kopie; jedes ist als JSON speicherbar).",
+   "hi": "नाम वाले सतह नुस्खे (प्रति; हर एक JSON के रूप में सहेजा जा सकता है)।",
+   "ja": "名前の付いた表面のレシピの一覧(写し。どれも JSON で保存できる)。"
+  },
   "optics/finish_shade": {
    "fp": "e6c9be7993a0",
    "en": "Shade a metal surface by **material × finish** → linear sRGB (H, W, 3).",

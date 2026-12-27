@@ -139,6 +139,7 @@ import glassmirror
 import matappear
 import metalfinish
 import surfacelib
+import surfacegrow
 import optics
 import raytrace
 import cavityoptics
@@ -189,7 +190,7 @@ _MOD = {"optics": optics, "raytrace": raytrace, "lensimage": lensimage, "cavityo
         "itof": itof,
         "fourierptycho": fourierptycho,
         "matappear": matappear, "glassmirror": glassmirror,
-        "metalfinish": metalfinish, "surfacelib": surfacelib,
+        "metalfinish": metalfinish, "surfacelib": surfacelib, "surfacegrow": surfacegrow,
         "lensopt": lensopt, "illumdesign": illumdesign, "edgesfr": edgesfr, "sensorchar": sensorchar, "sensorgeneral": sensorgeneral,
         "optscene": optscene, "coherent": coherent, "sfpolar": sfpolar,
         "lightsection": lightsection, "hdrfusion": hdrfusion,
@@ -373,6 +374,13 @@ _CATALOG = {
         ("wood_grain", "surfacelib", [], "image2d"),
         ("corrosion_mask", "surfacelib", [], "image2d"),
         ("rough_transmission", "surfacelib", ["signal"], "pairs"),
+    ],
+    # 工業の表面と不良を作り方から作る(surfacegrow、2026-12-27): 種類は手順の並び(データ)。不良の真値が付く
+    "grown_surface": [
+        ("grow_surface", "surfacegrow", ["any"], "table"),
+        ("surface_image", "surfacegrow", ["table"], "rgbimage"),
+        ("surface_parts", "surfacegrow", [], "table"),
+        ("surface_recipes", "surfacegrow", [], "table"),
     ],
     "polarization": [
         ("jones_element", "optics", [], "cimage"),

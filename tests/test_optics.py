@@ -928,7 +928,8 @@ def test_ledger_is_complete_and_every_op_has_an_implementation():
     # 2026-12-24: drawing に lens_file_drawing(.zmx のファイルから図まで 1 回で)を追加(506 → 507)。
     # 2026-12-25: lensstart に lens_design_start(要求の数字からレンズの選び方へ)を追加(507 → 508)。
     # 2026-12-27: liquid_shape(滴の形と接触角、dropshape)4 op と schlieren(背景のずれ、bos)3 op を追加(508 → 515)。
-    assert len(opsoptics.OPSOPTICS) == 515
+    # 2026-12-27: grown_surface(工業の表面と不良、surfacegrow)4 op を追加(515 → 519)。
+    assert len(opsoptics.OPSOPTICS) == 519
     assert opsoptics.list_ops("lensstart") == ["lens_design_start"]
     assert len(opsoptics.list_ops("light_section")) == 13
     assert len(opsoptics.list_ops("hdr")) == 8
@@ -962,7 +963,7 @@ def test_ledger_is_complete_and_every_op_has_an_implementation():
     # glassmirror "interface" 4・"mirror" 2・"glassbody" 4 / metalfinish "finish" 5 /
     # surfacelib "material" 6・"surface" 5。下の module 検査と同じ形で実装元も固定する。
     assert sorted(opsoptics.categories()) == [
-        "appearance", "cavity", "coherent", "confocal", "design", "drawing", "fiber", "film", "finish", "fpm", "geometric", "glassbody", "grating_interf", "hdr", "illumination",
+        "appearance", "cavity", "coherent", "confocal", "design", "drawing", "fiber", "film", "finish", "fpm", "geometric", "glassbody", "grating_interf", "grown_surface", "hdr", "illumination",
         "imaging", "imaging_sim", "interface", "itof", "lensconfig", "lensfile", "lensglobal", "lensmerit", "lensrender", "lenssolve", "lensstart", "light_section", "light_transport", "linescan", "liquid_shape", "lockin", "material", "matprop", "mirror", "moire_align", "noncoaxial", "oct", "omni360", "optimization",
             "photoelastic", "pixelshift", "plenoptic", "polarization", "radiosity", "scene", "schlieren", "sensorchar", "sensorgeneral", "shape_from_polarization", "spectral", "spectrometer", "surface", "telecentric", "tem", "tolerancing", "watermedia", "watervision", "wave"]
     assert len(opsoptics.list_ops("scene")) == 44
