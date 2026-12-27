@@ -34,7 +34,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
     from the wanted one in mm, also between the points, `arm_clearance`: does the arm go through the sheet, the floor or
     itself (thick rods; those of the UR5e enclose the surfaces its maker publishes). Pairs of parts that cannot come nearer
     are listed apart, what stands on the floor has to be named (`mounted`), and `self_complete` is False when a pair could not be
-    compared in every row.
+    compared in every row. Rows outside the joint ranges are compared too and named (`rows_out_of_range`, `notes`).
   - Example: `examples/arm_writes_text.py`, a UR5e writes a word on a tilted sheet.
 
 ## 1.3.5 — 2026-12-27

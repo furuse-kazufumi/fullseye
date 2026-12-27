@@ -509,7 +509,8 @@ def arm_clearance(arm: dict, q_rad, *, floor_z_m=None, sheet_pose=None, sheet_si
     (list of ``parts``, ``rows``), ``parts`` (names of all rods), ``mounted`` and ``pairs``: how many pairs were ``compared``,
     ``fixed``, ``apart`` and ``left_out`` in every row, together ``all``; ``left_out_in_some_rows`` counts those among the first that
     were not compared everywhere. ``self_complete`` is False as soon as any pair is missing in any row: the gap in ``self`` is
-    then not that of the whole arm. A coarse look with rounded rod ends, tested only at the given rows: no cables, no
+    then not that of the whole arm. ``rows_out_of_range`` are the rows the arm cannot take up because a joint would leave its range;
+    they are compared all the same, and ``notes`` says so. A coarse look with rounded rod ends, tested only at the given rows: no cables, no
     gripper, no other object. It does not replace the collision check of the real cell.
     """
     q = _check_q(_check_arm(arm), q_rad)[0]
@@ -520,7 +521,9 @@ def arm_clearance(arm: dict, q_rad, *, floor_z_m=None, sheet_pose=None, sheet_si
     lim, slide, L = arm["limits"], arm["prismatic"], _char_length(arm)
     lo = np.where(np.isfinite(lim[:, 0]), lim[:, 0], np.where(slide, -L, -math.pi))
     hi = np.where(np.isfinite(lim[:, 1]), lim[:, 1], np.where(slide, L, math.pi))
-    more = np.random.default_rng(0).uniform(np.minimum(lo, hi), np.maximum(lo, hi), (200, arm["n"]))
+    lo, hi = np.minimum(np.minimum(lo, hi), q.min(axis=0)), np.maximum(np.maximum(lo, hi), q.max(axis=0))    # rows may be outside
+    more = _spread(lo, hi, 200)
+    outside = np.flatnonzero(((q < lim[:, 0] - 1e-9) | (q > lim[:, 1] + 1e-9)).any(axis=1))
     n_q = len(q)
     q = np.concatenate([q, more])
     axes, links, tip = _forward(arm, q)
@@ -555,7 +558,9 @@ def arm_clearance(arm: dict, q_rad, *, floor_z_m=None, sheet_pose=None, sheet_si
         raise ValueError("arm_clearance: mounted names %s; the parts are %s" % (unknown, [rod[0] for rod in rods]))
     every, rods = rods, [(name, a[:n_q], b[:n_q], r) for name, a, b, r in rods]
     out = {"floor": None, "sheet": None, "self": None, "self_complete": True, "fixed": [], "left_out": [], "mounted": mounted,
-           "parts": tuple(rod[0] for rod in rods)}
+           "parts": tuple(rod[0] for rod in rods), "rows_out_of_range": tuple(outside.tolist()), "notes": []}
+    if len(outside):
+        out["notes"].append(_outside(lim, q[:n_q], outside))
     apart = set() if radius_m is not None else {tuple(p) for p in arm.get("apart", ())}
     out["apart"] = tuple(sorted(apart))
     if floor_z_m is not None:
@@ -596,6 +601,21 @@ def arm_clearance(arm: dict, q_rad, *, floor_z_m=None, sheet_pose=None, sheet_si
     out["pairs"] = {"compared": len(rows), "fixed": len(out["fixed"]), "apart": len(apart), "left_out": lost, "all": len(every) * (len(every) - 1) // 2,
                     "left_out_in_some_rows": len(out["left_out"]) - lost}
     return out
+
+
+def _spread(lo, hi, n: int) -> np.ndarray:
+    """Joint values anywhere within the ranges, and some with one joint at the end of its range."""
+    rng = np.random.default_rng(0)
+    out = rng.uniform(lo, hi, (n + 8 * len(lo), len(lo)))
+    for j in range(len(lo)):
+        out[n + 8 * j:n + 8 * j + 4, j], out[n + 8 * j + 4:n + 8 * j + 8, j] = lo[j], hi[j]
+    return out
+
+
+def _outside(lim, q, rows) -> str:
+    joints = np.flatnonzero(((q < lim[:, 0] - 1e-9) | (q > lim[:, 1] + 1e-9)).any(axis=0)) + 1
+    return "%d of %d rows are outside the joint ranges (joint %s, first in row %d); they are compared all the same" % (
+        len(rows), len(q), ", ".join(map(str, joints)), rows[0])
 
 
 def _pair(a, b, c, d, seam: float):
