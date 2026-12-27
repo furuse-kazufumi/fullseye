@@ -171,6 +171,8 @@ clockwise on the screen, as in the other rectangle functions; with `-phi` the po
 
 ### Windows for more than pictures
 
+- `search_ops("show the point cloud")`, and the same request for a film or a diagram, is answered with the way to show it.
+- MCP: when a call passed two or more arrays of more than 1 MiB each, some operators received the last array in place of every one of them. Each array now has its own file. The heading below a picture in an Excel report is clear of the picture.
 - `fullseye.show`, `fullseye show FILE` and the MCP tool `fullseye_show` also open text, tables, numbers with limits, graphs, 3-D content with a viewing
   cube, diagrams, lenses with their light paths, films, distributions of a picture (`--kind histogram`), regions with their features and processing
   times. All follow the same rules for name, place, copying and saving; `docs/WINDOW_KINDS.md` lists them.

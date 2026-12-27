@@ -2117,7 +2117,7 @@ def _tasks_first(query: str, hits: list, rows: list, ix: dict, *, known: bool, f
     return first + [hit for hit in hits if hit[2] not in set(front)], extra
 
 
-#: MCP の道具: 見せる・読む・保存する問いの次の一手。
+#: MCP の道具: 見せる・読む・保存する問いの次の一手。表に無い名前("show 3d"・"show film" など)は、どれも見せる頼みなので fullseye_show。
 _EVERYDAY_TOOLS = {"show_image": "fullseye_show", "show": "fullseye_show", "windows": "fullseye_windows", "read_image": "fullseye_load_image",
                    "write_image": "fullseye_windows"}
 
@@ -2343,7 +2343,7 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
              "query": query, "lang": show, "total": len(hits) + total_everyday + len(functions), "n_ops_indexed": ix["n_ops"],
             "ops": out, "hint": hint_value}
     # 1.2.5 compatibility: the key is present on every surface / 1.2.5 互換: 鍵はどの面にも残す。
-    result["next_tool"] = ("fullseye_plan" if (out or retry_ops) else "fullseye_find_ops") if not everyday else _EVERYDAY_TOOLS[everyday[0]["name"]]
+    result["next_tool"] = ("fullseye_plan" if (out or retry_ops) else "fullseye_find_ops") if not everyday else _EVERYDAY_TOOLS.get(everyday[0]["name"], "fullseye_show")
     if alternatives:
         result["unfiltered_top"] = alternatives
     if conversion_paths:
