@@ -15,7 +15,7 @@ from _view_video import coded, number, folder, make, stack, steady, variable  # 
 from clockkit import limit
 
 
-def until(ready, seconds=20):
+def until(ready, seconds=limit(20)):
     end = time.monotonic() + seconds
     while not ready():
         assert time.monotonic() < end, "not in time"

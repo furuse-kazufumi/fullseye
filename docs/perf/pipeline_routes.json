@@ -20865,6 +20865,297 @@
     "stages": [
      {
       "on": "cpu",
+      "op": "plane_region_to_polygon",
+      "path": "cpu",
+      "reason": "not_listed"
+     },
+     {
+      "on": "cpu",
+      "op": "mesh_extrude_polygon",
+      "path": "cpu",
+      "reason": "not_listed"
+     },
+     {
+      "on": "cpu",
+      "op": "mesh_volume",
+      "path": "cpu",
+      "reason": "not_listed"
+     }
+    ],
+    "switches": [],
+    "type_breaks": [
+     {
+      "expected": null,
+      "got": null,
+      "index": 0,
+      "op": "plane_region_to_polygon",
+      "reason": "unknown_op"
+     },
+     {
+      "expected": null,
+      "got": null,
+      "index": 1,
+      "op": "mesh_extrude_polygon",
+      "reason": "unknown_op"
+     },
+     {
+      "expected": null,
+      "got": null,
+      "index": 2,
+      "op": "mesh_volume",
+      "reason": "unknown_op"
+     }
+    ]
+   },
+   "before": {
+    "n_gpu_stages": 0,
+    "n_switches": 0,
+    "n_transfers": 0,
+    "stages": [
+     {
+      "on": "cpu",
+      "op": "plane_region_to_polygon",
+      "path": "cpu",
+      "reason": "not_listed"
+     },
+     {
+      "on": "cpu",
+      "op": "mesh_extrude_polygon",
+      "path": "cpu",
+      "reason": "not_listed"
+     },
+     {
+      "on": "cpu",
+      "op": "mesh_volume",
+      "path": "cpu",
+      "reason": "not_listed"
+     }
+    ],
+    "switches": [],
+    "type_breaks": [
+     {
+      "expected": null,
+      "got": null,
+      "index": 0,
+      "op": "plane_region_to_polygon",
+      "reason": "unknown_op"
+     },
+     {
+      "expected": null,
+      "got": null,
+      "index": 1,
+      "op": "mesh_extrude_polygon",
+      "reason": "unknown_op"
+     },
+     {
+      "expected": null,
+      "got": null,
+      "index": 2,
+      "op": "mesh_volume",
+      "reason": "unknown_op"
+     }
+    ]
+   },
+   "recipe": "Measure — volume of a flat part from its picture (region, outline with holes, solid)",
+   "stages": [
+    "plane_region_to_polygon",
+    "mesh_extrude_polygon",
+    "mesh_volume"
+   ]
+  },
+  {
+   "after": {
+    "n_gpu_stages": 0,
+    "n_switches": 0,
+    "n_transfers": 0,
+    "stages": [
+     {
+      "on": "cpu",
+      "op": "plane_region_to_polygon",
+      "path": "cpu",
+      "reason": "not_listed"
+     },
+     {
+      "on": "cpu",
+      "op": "mesh_revolve_polygon",
+      "path": "cpu",
+      "reason": "not_listed"
+     },
+     {
+      "on": "cpu",
+      "op": "mesh_volume",
+      "path": "cpu",
+      "reason": "not_listed"
+     }
+    ],
+    "switches": [],
+    "type_breaks": [
+     {
+      "expected": null,
+      "got": null,
+      "index": 0,
+      "op": "plane_region_to_polygon",
+      "reason": "unknown_op"
+     },
+     {
+      "expected": null,
+      "got": null,
+      "index": 1,
+      "op": "mesh_revolve_polygon",
+      "reason": "unknown_op"
+     },
+     {
+      "expected": null,
+      "got": null,
+      "index": 2,
+      "op": "mesh_volume",
+      "reason": "unknown_op"
+     }
+    ]
+   },
+   "before": {
+    "n_gpu_stages": 0,
+    "n_switches": 0,
+    "n_transfers": 0,
+    "stages": [
+     {
+      "on": "cpu",
+      "op": "plane_region_to_polygon",
+      "path": "cpu",
+      "reason": "not_listed"
+     },
+     {
+      "on": "cpu",
+      "op": "mesh_revolve_polygon",
+      "path": "cpu",
+      "reason": "not_listed"
+     },
+     {
+      "on": "cpu",
+      "op": "mesh_volume",
+      "path": "cpu",
+      "reason": "not_listed"
+     }
+    ],
+    "switches": [],
+    "type_breaks": [
+     {
+      "expected": null,
+      "got": null,
+      "index": 0,
+      "op": "plane_region_to_polygon",
+      "reason": "unknown_op"
+     },
+     {
+      "expected": null,
+      "got": null,
+      "index": 1,
+      "op": "mesh_revolve_polygon",
+      "reason": "unknown_op"
+     },
+     {
+      "expected": null,
+      "got": null,
+      "index": 2,
+      "op": "mesh_volume",
+      "reason": "unknown_op"
+     }
+    ]
+   },
+   "recipe": "Measure — volume of a turned part from the picture of its half section",
+   "stages": [
+    "plane_region_to_polygon",
+    "mesh_revolve_polygon",
+    "mesh_volume"
+   ]
+  },
+  {
+   "after": {
+    "n_gpu_stages": 0,
+    "n_switches": 0,
+    "n_transfers": 0,
+    "stages": [
+     {
+      "on": "cpu",
+      "op": "camera_model",
+      "path": "cpu",
+      "reason": "not_listed"
+     },
+     {
+      "on": "cpu",
+      "op": "view_pixels_to_points",
+      "path": "cpu",
+      "reason": "not_listed"
+     }
+    ],
+    "switches": [],
+    "type_breaks": [
+     {
+      "expected": null,
+      "got": null,
+      "index": 0,
+      "op": "camera_model",
+      "reason": "unknown_op"
+     },
+     {
+      "expected": null,
+      "got": null,
+      "index": 1,
+      "op": "view_pixels_to_points",
+      "reason": "unknown_op"
+     }
+    ]
+   },
+   "before": {
+    "n_gpu_stages": 0,
+    "n_switches": 0,
+    "n_transfers": 0,
+    "stages": [
+     {
+      "on": "cpu",
+      "op": "camera_model",
+      "path": "cpu",
+      "reason": "not_listed"
+     },
+     {
+      "on": "cpu",
+      "op": "view_pixels_to_points",
+      "path": "cpu",
+      "reason": "not_listed"
+     }
+    ],
+    "switches": [],
+    "type_breaks": [
+     {
+      "expected": null,
+      "got": null,
+      "index": 0,
+      "op": "camera_model",
+      "reason": "unknown_op"
+     },
+     {
+      "expected": null,
+      "got": null,
+      "index": 1,
+      "op": "view_pixels_to_points",
+      "reason": "unknown_op"
+     }
+    ]
+   },
+   "recipe": "Locate — world position of marks seen by a calibrated camera (pixel and depth)",
+   "stages": [
+    "camera_model",
+    "view_pixels_to_points"
+   ]
+  },
+  {
+   "after": {
+    "n_gpu_stages": 0,
+    "n_switches": 0,
+    "n_transfers": 0,
+    "stages": [
+     {
+      "on": "cpu",
       "op": "lane_center_path",
       "path": "cpu",
       "reason": "not_listed"
@@ -22570,16 +22861,16 @@
   "after": {
    "all_gpu_recipes": 30,
    "gpu_stages": 198,
-   "recipes": 226,
-   "stages": 593,
+   "recipes": 229,
+   "stages": 601,
    "switches": 108,
    "transfers": 129
   },
   "before": {
    "all_gpu_recipes": 7,
    "gpu_stages": 161,
-   "recipes": 226,
-   "stages": 593,
+   "recipes": 229,
+   "stages": 601,
    "switches": 139,
    "transfers": 128
   }
