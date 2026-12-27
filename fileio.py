@@ -216,6 +216,9 @@ def table_write_csv(table, *, units, meta):
         if extra:
             parts.append("unknown " + ", ".join(repr(v) for v in extra))
         raise ValueError(f"{op}: units keys must exactly match columns ({'; '.join(parts)})")
+    broken = [name for name in columns if any(c in str(units[name]) for c in "\r\n")]
+    if broken:                                             # the units are one line of the file
+        raise ValueError(f"{op}: the unit of {broken[0]!r} contains a newline")
     metadata = _csv_meta(meta, op)
     names = list(columns)
     buf = io.StringIO(newline="")
@@ -226,8 +229,11 @@ def table_write_csv(table, *, units, meta):
     for key in ordered_meta:
         buf.write(f"# {key}: {metadata[key]}\n")
     n = len(next(iter(columns.values())))
+    # Python before 3.13 does not quote a lone carriage return, and the reader then takes it for the end of the row
+    quoting = csv.writer(buf, lineterminator="\n", quoting=csv.QUOTE_ALL)
     for row in range(n):
-        writer.writerow([_csv_cell(columns[name][row], name, row) for name in names])
+        cells = [_csv_cell(columns[name][row], name, row) for name in names]
+        (quoting if any("\r" in c for c in cells) else writer).writerow(cells)
     return buf.getvalue()
 
 
@@ -292,7 +298,16 @@ def table_read_csv(text):
 
     呼び出し例: ``roundtrip = table_read_csv(table_write_csv(table, units=units, meta=meta))``。
     """
-    op = "table_read_csv"
+    columns, units, metadata = _csv_parts(text, "table_read_csv")
+    return {"columns": {name: _csv_number_column(values) for name, values in columns.items()},
+            "units": units, "meta": metadata}
+
+
+def _csv_parts(text, op: str):
+    """The cells of a :func:`table_write_csv` text as they stand in the file: ``({name: [str]}, units, meta)``.
+
+    A caller that knows the type of a column (``table_open``) must see the text itself: "0007" is no longer a serial
+    number once it was a float."""
     if isinstance(text, bytes):
         try:
             text = text.decode("utf-8-sig")
@@ -306,7 +321,7 @@ def table_read_csv(text):
         text = text[1:]
     if len(text) > _MAX_CSV_CHARS:
         raise ValueError(f"{op}: input has {len(text)} characters; limit is {_MAX_CSV_CHARS}")
-    lines = text.splitlines(keepends=True)
+    lines = list(io.StringIO(text, newline=""))            # only \n, \r and \r\n end a line, not U+2028 or U+0085 inside a text
     if len(lines) < 2:
         raise ValueError(f"{op}: expected a column-name line and a '# units:' line")
     try:
@@ -343,8 +358,7 @@ def table_read_csv(text):
                 columns[name].append(value)
     except csv.Error as exc:
         raise ValueError(f"{op}: malformed CSV data: {exc}") from exc
-    return {"columns": {name: _csv_number_column(values) for name, values in columns.items()},
-            "units": units, "meta": metadata}
+    return columns, units, metadata
 
 
 # ---------------------------------------------------------------------------

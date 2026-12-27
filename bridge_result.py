@@ -66,6 +66,8 @@ def _text(op, what, v, empty=False):
 
 def _plain(op, what, v):
     """A value that JSON holds: numbers of numpy become plain, NaN and infinity become None."""
+    if v is np.ma.masked or type(v).__name__ in ("NAType", "NaTType"):                 # a gap of numpy.ma or pandas; item() would make 0 of the first
+        return None
     if isinstance(v, np.generic) or (isinstance(v, np.ndarray) and v.ndim == 0):
         v = v.item()
     if isinstance(v, str) and any("\ud800" <= c <= "\udfff" for c in v):
@@ -412,6 +414,7 @@ def result_table(results: Any) -> dict:
         >>> t = result_table([r]); t["value"].tolist(), t["upper"].tolist(), t["part_verdict"].tolist()
         ([3.2], [3.0], ['NG'])
     """
+    from fullseye.judge import nominal_limits
     names = ("id", "finished", "part", "lot", "serial", "device", "item", "value", "text", "unit", "lower", "upper", "verdict", "part_verdict", "reason")
     rows = []
     for r in [results] if isinstance(results, Mapping) else results:
@@ -421,9 +424,9 @@ def result_table(results: Any) -> dict:
             v, rule = i["value"], i["limits"] or {}
             number = isinstance(v, (int, float)) and not isinstance(v, bool)
             long = isinstance(v, int) and number and _float(v) != v
-            mid, tol = rule.get("nominal"), rule.get("tol")
-            lower = [x for x in (rule.get("min"), None if mid is None else mid - tol) if x is not None]
-            upper = [x for x in (rule.get("max"), None if mid is None else mid + tol) if x is not None]
+            around = nominal_limits(rule["nominal"], rule["tol"]) if rule.get("nominal") is not None else (None, None)
+            lower = [x for x in (rule.get("min"), around[0]) if x is not None]
+            upper = [x for x in (rule.get("max"), around[1]) if x is not None]
             rows.append((r["id"], r["time"]["finished"], r["part"]["number"], r["part"]["lot"] or "", r["part"]["serial"] or "", r["device"], i["name"],
                          _float(v) if number else math.nan, "" if v is None or (number and not long) else str(v), i["unit"] or "",
                          _float(max(lower)) if lower else math.nan, _float(min(upper)) if upper else math.nan, i["verdict"] or "", r["verdict"], i["reason"] or ""))

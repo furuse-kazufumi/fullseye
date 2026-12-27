@@ -38,6 +38,15 @@ def _scale(op, unit):
     return _METRES[unit]
 
 
+def _nanoseconds(op, t, what):
+    """Time of a message as one number; ``sec`` is an int32 and ``nanosec`` less than one second, else it would be another time."""
+    sec, nano = t["sec"], t["nanosec"]
+    for name, v, low, high in (("sec", sec, -2 ** 31, 2 ** 31), ("nanosec", nano, 0, 10 ** 9)):
+        if isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, np.integer)) or not low <= v < high:
+            raise ValueError("%s: %s of %s must be a whole number from %d to %d, got %r" % (op, name, what, low, high - 1, v))
+    return int(sec) * 10 ** 9 + int(nano)
+
+
 def _split(ns):
     return {"sec": int(ns // 10 ** 9), "nanosec": int(ns % 10 ** 9)}
 
@@ -177,6 +186,8 @@ def _cloud(op, value, unit, angle, encoding, notes):
             t = "i4"
         if t not in _CODES:
             raise ValueError("%s: %r holds %s, which this message cannot hold" % (op, name, v.dtype))
+        if t != v.dtype.str[1:]:
+            notes.append("%r is %s in the message, which has no %s" % (name, np.dtype(t).name, v.dtype.name))
         cols.append((name, v.astype(t)))
     for part in ("pose", "index"):
         if c.get(part) is not None:
@@ -210,12 +221,13 @@ def _path(op, value, unit, angle, encoding, notes):
     q, t = np.asarray(value["positions"], np.float64), np.asarray(value["times"], np.float64)
     if q.ndim != 2 or q.shape != (len(t), len(joints)) or t.ndim != 1 or len(set(joints)) != len(joints):
         raise ValueError("%s: %d joints (all different) and %s times need positions (T, J), got %s" % (op, len(joints), t.shape, q.shape))
-    if not (np.isfinite(q).all() and np.isfinite(t).all()) or (t < 0).any() or (np.diff(t) <= 0).any():
-        raise ValueError("%s: positions and times must be finite, and the times rise from 0 or later" % op)
-    slide = list(value.get("sliding") or [])
-    if not set(slide) <= set(joints):
+    if not (np.isfinite(q).all() and np.isfinite(t).all()) or (t < 0).any() or (t >= 2 ** 31 - 1).any() or (np.diff(t) <= 0).any():
+        raise ValueError("%s: positions and times must be finite, and the times rise from 0 or later, in seconds" % op)
+    slide = value.get("sliding")
+    slide = {slide} if isinstance(slide, str) else set(map(str, () if slide is None else slide))
+    if not slide <= set(joints):
         raise ValueError("%s: 'sliding' names a joint that is not there" % op)
-    turn = 1.0 if len(slide) == len(joints) else _angle(op, angle)
+    turn = 1.0 if slide == set(joints) else _angle(op, angle)                              # a name may come twice in 'sliding': count joints, not names
     per = np.array([_scale(op, unit) if j in slide else turn for j in joints])
     v = value.get("velocities")
     if v is not None:
@@ -259,7 +271,7 @@ def ros_value(message: Any) -> dict:
     dict
         Always ``frame_id``, ``stamp_ns`` and ``notes``, and
 
-        * ``Image``: ``image`` (red-green-blue or grey, 0 to 1), or ``depth`` in metres (``nan`` = no value) with ``unit``;
+        * ``Image``: ``image`` (red-green-blue or grey, 0 to 1), or ``depth`` in metres (``nan`` = no value, also for a depth below 0) with ``unit``;
         * ``PointCloud2``: ``cloud`` in metres, with every field, see :func:`cloud_make`;
         * ``PoseStamped``: ``pose`` with ``rotation`` and ``translation``, and ``unit``;
         * ``JointTrajectory``: ``path`` with ``joints``, ``positions``, ``times``, ``velocities``; radians, metres for sliding joints.
@@ -286,7 +298,7 @@ def ros_value(message: Any) -> dict:
     m, notes = message["msg"], []
     try:
         head = m["header"]
-        out = {"frame_id": str(head["frame_id"]), "stamp_ns": int(head["stamp"]["sec"]) * 10 ** 9 + int(head["stamp"]["nanosec"])}
+        out = {"frame_id": str(head["frame_id"]), "stamp_ns": _nanoseconds(op, head["stamp"], "the time")}
         out.update(read(op, m, notes))
     except (KeyError, TypeError) as exc:
         raise ValueError("%s: the message lacks a field of %s: %s %s" % (op, short, exc.__class__.__name__, exc)) from exc
@@ -307,7 +319,11 @@ def _read_image(op, m, notes):
     if top is None:
         if enc == "32FC1":
             d = a.astype(np.float64)
-            return {"depth": np.where(np.isfinite(d), d, np.nan), "unit": "m"}
+            with np.errstate(invalid="ignore"):
+                below = np.isfinite(d) & (d < 0)
+            if below.any():
+                notes.append("%d pixels had a depth below 0, which is no distance; they have no value now" % int(below.sum()))
+            return {"depth": np.where(np.isfinite(d) & ~below, d, np.nan), "unit": "m"}
         return {"depth": np.where(a == 0, np.nan, a / 1000.0), "unit": "m"}
     from bridge_picture import picture_from
     a = a.astype(kind.newbyteorder("="))
@@ -323,18 +339,27 @@ def _read_cloud(op, m, notes):
     if min(h, w) < 0 or step < 1 or row < w * step or h * row > _MAX_BYTES or len(data) != h * row:
         raise ValueError("%s: %d x %d points of %d bytes do not fit %d bytes of data" % (op, h, w, step, len(data)))
     raw = np.frombuffer(data, np.uint8).reshape(h, row)[:, :w * step].reshape(h * w, step)
-    cols = {}
+    cols, seen = {}, set()
+    single = {str(f["name"]) for f in m["fields"] if int(f["count"]) <= 1}                # their names are taken, wherever they stand in the message
     for f in m["fields"]:
         name, at, code, count = str(f["name"]), int(f["offset"]), int(f["datatype"]), int(f["count"])
         if code not in _FIELDS:
             raise ValueError("%s: the field %r has the type %d, which is not read" % (op, name, code))
         kind = np.dtype((">" if m["is_bigendian"] else "<") + _FIELDS[code])
         count = max(count, 1)
-        if at < 0 or count > step or at + count * kind.itemsize > step or name in cols:
+        if at < 0 or count > step or at + count * kind.itemsize > step or name in seen:
             raise ValueError("%s: the field %r does not fit into a point of %d bytes, or comes twice" % (op, name, step))
         v = raw[:, at:at + count * kind.itemsize].copy().view(kind).astype(kind.newbyteorder("="))
-        for i in range(count):
-            cols[name if count == 1 else "%s_%d" % (name, i)] = v[:, i]
+        seen.add(name)
+        if count == 1:
+            cols[name] = v[:, 0]
+            continue
+        join = "_"
+        while any("%s%s%d" % (name, join, i) in single or "%s%s%d" % (name, join, i) in cols for i in range(count)):
+            join += "_"
+        if join != "_":
+            notes.append("the values of the field %r are called %s%s0, ... here, as another field has the plain name" % (name, name, join))
+        cols.update({"%s%s%d" % (name, join, i): v[:, i] for i in range(count)})
     if not {"x", "y", "z"} <= set(cols):
         raise ValueError("%s: the cloud has no x, y, z, only %s" % (op, ", ".join(cols) or "nothing"))
     xyz = np.column_stack([cols.pop(n) for n in "xyz"]).astype(np.float64)
@@ -375,7 +400,7 @@ def _read_path(op, m, notes):
         return np.array(got).reshape(len(points), len(joints))
     q = rows("positions")
     path = {"joints": joints, "positions": np.zeros((len(points), len(joints))) if q is None else q,
-            "times": np.array([int(p["time_from_start"]["sec"]) + int(p["time_from_start"]["nanosec"]) / 1e9 for p in points])}
+            "times": np.array([_nanoseconds(op, p["time_from_start"], "a point of the path") / 10 ** 9 for p in points], np.float64)}
     v = rows("velocities")
     if v is not None:
         path["velocities"] = v

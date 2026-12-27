@@ -18,7 +18,8 @@ __all__ = ["picture_from", "picture_to"]
 
 _COLORS = {"gray": 1, "rgb": 3, "bgr": 3, "rgba": 4, "bgra": 4}
 #: Pillow modes that say everything by themselves: (colors, white).
-_PIL_MODES = {"1": ("gray", 1), "L": ("gray", 255), "RGB": ("rgb", 255), "RGBA": ("rgba", 255), "I;16": ("gray", 65535)}
+_PIL_MODES = {"1": ("gray", 1), "L": ("gray", 255), "RGB": ("rgb", 255), "RGBA": ("rgba", 255), "I;16": ("gray", 65535),
+              "I;16L": ("gray", 65535), "I;16B": ("gray", 65535), "I;16N": ("gray", 65535)}     # the same numbers, the order of the bytes said
 
 
 def _from_pillow(op, im, colors, top):

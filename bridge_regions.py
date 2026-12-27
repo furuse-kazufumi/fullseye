@@ -26,6 +26,8 @@ import html
 import json
 import os
 import re
+import tempfile
+import unicodedata
 from typing import Any, Mapping, Optional, Sequence
 
 import numpy as np
@@ -367,7 +369,8 @@ def annotations_write(annotations: Any, path: str, *, format: str, class_names: 
     Notes
     -----
     Numbers of classes start at 0 for YOLO and at 1 for COCO. YOLO divides x and y by the width and height of the picture. In YOLO
-    a region of several pieces becomes one line per piece, which is counted as several objects.
+    a region of several pieces becomes one line per piece, which is counted as several objects. Pictures whose label files would be one file in
+    this folder (``part.png`` and ``PART.png`` on Windows) are refused before anything is written.
 
     An outline runs along the edges of the pixels, so its box is exact. Tools that paint outlines with OpenCV (``cv2.fillPoly``:
     Ultralytics, supervision) also paint the line itself: there a region is one pixel larger to the right and below. That matters
@@ -455,13 +458,35 @@ def _stem(name):
     return os.path.splitext(re.split(r"[\\/]", name)[-1])[0]
 
 
+def _one_file_each(op, stems, folder):
+    """Refuse names that are one file in this folder. Whether ``part`` and ``PART`` are depends on the disk, so it is tried out there."""
+    alike: dict = {}
+    for s in stems:
+        alike.setdefault(unicodedata.normalize("NFKC", s).casefold(), []).append(s)
+    alike = {k: v for k, v in alike.items() if len(v) > 1}
+    if not alike:
+        return
+    with tempfile.TemporaryDirectory(prefix=".fullseye-names-", dir=folder) as trial:
+        for group in alike.values():
+            for i, s in enumerate(group):
+                try:
+                    open(os.path.join(trial, s + ".txt"), "x").close()
+                except FileExistsError:
+                    raise ValueError("%s: the pictures %s would share one label file in this folder, which does not tell their names apart; rename one"
+                                     % (op, " and ".join(map(repr, group[:i + 1])))) from None
+
+
 def _write_yolo(op, sets, checked, path, names, boxes, lost):
     stems = [_stem(a["image"]) for a in sets]
     twice = [s for s in stems if stems.count(s) > 1]
     if twice or not all(s.strip(". ") for s in stems):
         raise ValueError("%s: YOLO names a file after the picture without its folder and ending; %r is not usable or comes twice"
                          % (op, (twice or stems)[0]))
+    colon = next((s for s in stems if ":" in s), None) if os.name == "nt" else None
+    if colon is not None:                                                                  # Windows would write into a hidden stream of another file
+        raise ValueError("%s: %r cannot be the name of a file on Windows" % (op, colon))
     os.makedirs(os.path.join(path, "labels"), exist_ok=True)
+    _one_file_each(op, stems, os.path.join(path, "labels"))
     files = []
     for a, stem, ((h, w), runs) in zip(sets, stems, checked):
         lines = []

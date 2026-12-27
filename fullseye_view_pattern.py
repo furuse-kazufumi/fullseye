@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import math
 import re
+from fractions import Fraction
 
 import numpy as np
 
@@ -31,6 +32,17 @@ def _numbers(text, least, words):
     return found
 
 
+def _region(word):
+    """The number of a region, exactly: a float would make another number of a long one."""
+    try:
+        return int(word)
+    except ValueError:                                                             # 3.0 and 1e3 are whole as well
+        value = Fraction(word)
+        if value.denominator != 1:
+            raise ValueError("regions takes the numbers of regions: regions 3,7") from None
+        return int(value)
+
+
 def _tidy(value):
     return "%g" % round(value, 2)
 
@@ -42,10 +54,8 @@ def read(text):
         kind, _, rest = part.partition(" ")
         kind = kind.casefold()
         if kind == "regions":
-            found = _numbers(rest, 1, "regions 3,7")
-            if any(v % 1 for v in found):
-                raise ValueError("regions takes the numbers of regions: regions 3,7")
-            out.append((kind, tuple(dict.fromkeys(int(v) for v in found))))
+            _numbers(rest, 1, "regions 3,7")
+            out.append((kind, tuple(dict.fromkeys(_region(w) for w in re.split(r"[\s,]+", rest.strip()) if w))))
         elif kind == "rect":
             found = _numbers(rest, 4, "rect X,Y,WIDTH,HEIGHT")
             if len(found) != 4 or found[2] <= 0 or found[3] <= 0:
@@ -85,7 +95,7 @@ def mask_of(shapes, shape, layers=None, numbers=()):
             if gone:
                 raise ValueError("there is no region %s" % ", ".join(map(str, gone)))
             wanted = np.zeros(len(numbers) + 1, bool)
-            wanted[1:] = np.isin(numbers, v)
+            wanted[1:] = np.isin(numbers, np.array(v, numbers.dtype))              # of one type: mixed ones are compared as floats
             for layer in layers:
                 out |= wanted[layer]
         elif kind == "rect":
