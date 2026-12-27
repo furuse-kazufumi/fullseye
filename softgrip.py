@@ -32,7 +32,7 @@ def soft_grip(mesh, material, *, squeeze_mm, friction, axis=(1.0, 0.0, 0.0), gra
         ``holds``, ``reason`` when it does not, ``sag_mm`` (how far the middle of the object sinks between the fingers), and ``state``: the full result
         of ``soft_equilibrium`` at the end (deformed shape, stress, overlap, friction beyond its limit, force imbalance).
         When the object does not hold, ``state`` is the squeezed shape without gravity.
-        Measured: 53 s for 646 nodes (a ball squeezed by a fifth) and 2 minutes for 1,200 nodes.
+        Measured: 54 s for 646 nodes on three CPU cores (a ball squeezed by a fifth) and 2 minutes for 1,200 nodes.
 
     Raises:
         ValueError: no density, no friction, an axis that is not level, or any refusal of ``soft_equilibrium`` during the squeeze.
