@@ -97,7 +97,7 @@ class Contact:
         ed = np.sqrt(2.3 * self.w.sum(axis=1))                      # edge length of every outside triangle
         cnt = np.maximum(np.bincount(body.F.ravel(), minlength=body.nc), 1)
         self.h = np.maximum(np.bincount(body.F.ravel(), np.repeat(ed, 3), body.nc) / cnt, 1e-300)
-        self.eps = 60.0 * body.mat["shear_mpa"] / self.h            # MPa per mm of mean gap
+        self.eps = 400.0 * body.mat["shear_mpa"] / self.h            # MPa per mm of mean gap
         self.p = np.zeros(body.nc)
         self.tau = np.zeros((body.nc, 3))
         self.on = np.flatnonzero(self.A > 0)
@@ -112,6 +112,12 @@ class Contact:
         self.facing = np.einsum("fi,fi->f", dA, self.n0[:, 0]) < -0.5
         self.A = np.zeros(self.b.nc)
         np.add.at(self.A, self.b.F[self.facing], np.einsum("fq,qi->fi", self.w[self.facing], self.fL))
+
+    def reach(self):
+        """Outside triangles that may come to touch, judged by the undeformed body."""
+        x = self.b.X[self.b.F6].mean(axis=1)
+        near = np.min([self.shape.distance(x, t)[0] for t in np.linspace(0, 1, 9)], axis=0)
+        return np.flatnonzero(near < self.h[self.b.F].max(axis=1))
 
     def save(self):
         return self.p.copy(), self.tau.copy()

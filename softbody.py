@@ -322,20 +322,29 @@ def _dissection(X, A):
             out.append(idx)
             return
         P = X[idx]
-        x = P[:, np.ptp(P, axis=0).argmax()]
-        left = x < np.median(x)
-        if not left.any() or left.all():
+        best = None
+        axes = np.vstack([np.eye(3), np.linalg.svd(P - P.mean(axis=0), full_matrices=False)[2]])
+        for ax in axes:                                       # the cut with the fewest nodes in between
+            x = P @ ax
+            for q in (0.42, 0.5, 0.58):
+                left = x < np.quantile(x, q)
+                if not left.any() or left.all():
+                    continue
+                a, b = idx[left], idx[~left]
+                for a, b in ((a, b), (b, a)):
+                    side[b] = 1
+                    cnt = ptr[a + 1] - ptr[a]
+                    pos = np.repeat(ptr[a] - np.r_[0, np.cumsum(cnt)[:-1]], cnt) + np.arange(cnt.sum())
+                    hit = np.bincount(np.repeat(np.arange(len(a)), cnt), side[ind[pos]], len(a)) > 0
+                    side[b] = 0
+                    if best is None or hit.sum() < best[0]:
+                        best = (hit.sum(), a[~hit], b, a[hit])
+        if best is None or not len(best[1]):
             out.append(idx)
             return
-        a, b = idx[left], idx[~left]
-        side[b] = 1
-        cnt = ptr[a + 1] - ptr[a]
-        pos = np.repeat(ptr[a] - np.r_[0, np.cumsum(cnt)[:-1]], cnt) + np.arange(cnt.sum())
-        hit = np.bincount(np.repeat(np.arange(len(a)), cnt), side[ind[pos]], len(a)) > 0
-        side[b] = 0
-        rec(a[~hit])
-        rec(b)
-        out.append(a[hit])
+        rec(best[1])
+        rec(best[2])
+        out.append(best[3])
 
     rec(np.arange(len(X)))
     return np.concatenate(out)
@@ -344,13 +353,19 @@ def _dissection(X, A):
 class _Solver:
     """Solve the symmetric saddle-point system: LU of a slightly regularized matrix, corrected by GMRES on the true one."""
 
-    def __init__(self, body, free):
+    def __init__(self, body, free, touch=()):
         import scipy.sparse as sp
         n = body.n
         e = body.T
         i, j = np.repeat(e, 10, axis=1).ravel(), np.tile(e, (1, 10)).ravel()
         A = sp.csr_matrix((np.ones(len(i)), (i, j)), shape=(n, n))
-        order = _dissection(body.X, A)
+        for c in touch:                                       # contact ties the nodes around a corner together
+            f = c.reach()
+            if len(f):
+                g = body.F6[f]
+                P = sp.csr_matrix((np.ones(18 * len(f)), (np.repeat(body.F[f], 6, axis=1).ravel(), np.tile(g, (1, 3)).ravel())), shape=(n, n))
+                A = A + P.T @ P
+        order = _dissection(body.X, A.tocsr())
         block = np.concatenate([np.stack([3 * order, 3 * order + 1, 3 * order + 2], axis=1),
                                 np.where(order < body.nc, 3 * n + order, -1)[:, None]], axis=1).ravel()
         block = block[block >= 0]
@@ -360,7 +375,7 @@ class _Solver:
         np.add.at(mass, body.dof_p.ravel(), np.einsum("mq,qa->ma", body.w, body.L).ravel())
         self.mass = mass[self.perm]
         self.mu = body.mat["shear_mpa"]
-        self.lu, self.n_factor = None, 0
+        self.lu, self.n_factor, self.count = None, 0, 0
 
     def load(self, A):
         """The matrix of the next solves; the factors of an earlier one stay in use while they still serve."""
@@ -389,14 +404,14 @@ class _Solver:
             return x
         rhs = rhs / nrm
         for dtype in (None, np.float32, float):              # factors in use, new ones, new ones in double precision (slender bodies)
-            if dtype is None and self.lu is None:
+            if dtype is None and (self.lu is None or self.count > 14):          # worn out: new factors are cheaper than long iterations
                 continue
             if dtype is not None:
                 try:
                     self.factor(dtype)
                 except RuntimeError:
                     raise _NoStep("the linear system is singular") from None
-            y, res = _gmres(self.A, rhs, lambda v: self.lu.solve(v.astype(self.dtype)).astype(float), rtol, 40)
+            y, res, self.count = _gmres(self.A, rhs, lambda v: self.lu.solve(v.astype(self.dtype)).astype(float), rtol, 40)
             if res <= 10 * rtol or (dtype is float and res <= 1e-6):
                 x[self.perm] = y * nrm
                 return x
@@ -404,7 +419,7 @@ class _Solver:
 
 
 def _gmres(A, b, precond, rtol, m):
-    """Right-preconditioned GMRES without restart (Saad and Schultz 1986) for a right side of length 1 -> solution, residual."""
+    """Right-preconditioned GMRES without restart (Saad and Schultz 1986) for a right side of length 1 -> solution, residual, steps."""
     Q, Z, H = [b / np.linalg.norm(b)], [], np.zeros((m + 1, m))
     beta, y, k = np.linalg.norm(b), np.zeros(0), 0
     for k in range(m):
@@ -423,7 +438,7 @@ def _gmres(A, b, precond, rtol, m):
             break
         Q.append(w / H[k + 1, k])
     x = sum(c * v for c, v in zip(y, Z))
-    return x, float(np.linalg.norm(b - A @ x))
+    return x, float(np.linalg.norm(b - A @ x)), k + 1
 
 
 class _NoStep(Exception):
@@ -469,7 +484,7 @@ def soft_equilibrium(mesh, material, supports=(), loads=(), *, contacts=(), grav
         ``contacts`` (one table each: ``force_n`` on the body, ``normal_n``, ``along_n``, ``area_mm2`` with ``area_uncertainty_mm2``,
         ``max_pressure_mpa``, ``pressure_mpa`` / ``traction_mpa`` / ``sticks`` at ``nodes``, ``stick_share``, ``penetration_mm`` = deepest overlap
         anywhere, ``cone_excess`` = largest friction beyond friction x pressure, as a fraction of the largest pressure),
-        ``volume_ratio`` (min, mean, max), ``energy_nmm``, ``newton_iterations``, ``load_steps``, ``stable``, ``material``.
+        ``history`` (time, and for every contact its force and area, after each load step), ``volume_ratio`` (min, mean, max), ``energy_nmm``, ``newton_iterations``, ``load_steps``, ``stable``, ``material``.
         Measured: 4 s for 640 nodes and 30 s for 1,900 nodes (three CPU cores, 10 % compression in one step).
 
     A body much longer than thick (more than about 50 times) is slow and needs many load steps here.  For strings, cables and thin
@@ -550,7 +565,7 @@ def soft_equilibrium(mesh, material, supports=(), loads=(), *, contacts=(), grav
         parts.append((v, ramp_of({"ramp": gravity_ramp}, "gravity")))
     fext = sum((v for v, _ in parts), np.zeros(body.nd))
     free = ~held
-    sol = _Solver(body, free)
+    sol = _Solver(body, free, touch)
     way = _Way(np.nan_to_num(val), ramps, parts, touch, bool(loose), body)
     z, iters, nstep = _march(body, sol, way, held, free, int(steps), tol)
 
@@ -566,9 +581,13 @@ def soft_equilibrium(mesh, material, supports=(), loads=(), *, contacts=(), grav
     u = z[:3 * body.n].reshape(-1, 3)
     x = body.X + u
     fr = np.where(held, react, 0.0)[:3 * body.n].reshape(-1, 3) + (fext + fcon)[:3 * body.n].reshape(-1, 3)
-    sol.lu = None
-    sol.factor(float)                                        # at the equilibrium itself: its pivots tell whether it is stable
+    sol.lu = None                                            # at the equilibrium itself: the pivots tell whether it is stable
+    sol.factor()
     neg = sol.negative_pivots()
+    if neg > 0:                                              # rounding can add negative pivots in slender bodies: ask again in double precision
+        sol.lu = None
+        sol.factor(float)
+        neg = sol.negative_pivots()
     if neg > 0:
         raise ValueError(f"the equilibrium is unstable in {neg} direction(s): the body would leave this shape. This function cannot tell whether "
                          "the body itself does so (a column buckles, rubber wrinkles when pressed to about half its height) or the mesh is too "
@@ -602,8 +621,9 @@ def soft_equilibrium(mesh, material, supports=(), loads=(), *, contacts=(), grav
             "torque_imbalance_nmm": float(np.linalg.norm(np.cross(x, fr).sum(axis=0))),
             "stress_jump": jump, "volume_ratio": (float(dq.min()), float(ratio.sum() / body.volume), float(dq.max())),
             "energy_nmm": body.strain_energy(z), "newton_iterations": iters, "load_steps": nstep,
-            "contacts": [c.report(u, 1.0) for c in touch],
+            "contacts": [c.report(u, 1.0) for c in touch], "history": way.history,
             "stable": True if neg == 0 else None, "material": material,
+            "volume_mm3": body.volume, "mean_displacement_mm": np.einsum("mq,qa,mai->i", body.w, body.N, u[body.T]) / body.volume,
             "nodes10_mm": x, "nodes10_rest_mm": body.X, "tets10": body.T, "pressure_unknown_mpa": z[3 * body.n:]}
 
 
@@ -641,6 +661,14 @@ class _Way:
         mass = np.bincount(body.dof_u.ravel(), np.repeat(np.einsum("mq,qa->ma", body.w, np.abs(body.N)), 3, axis=1).ravel(), body.nd)
         self.drag0 = mass / mass.sum() * 3 * 1e-2 * body.mat["shear_mpa"] * body.volume ** (1 / 3)       # N/mm, summed over the body
         self.drag = 1.0 if loose else 0.0
+        self.n, self.history = body.n, []
+
+    def note(self, t, z):
+        rows = []
+        for c in self.touch:
+            r = c.report(z[:3 * self.n].reshape(-1, 3), t)
+            rows.append({k: r[k] for k in ("force_n", "normal_n", "area_mm2", "max_pressure_mpa", "stick_share")})
+        self.history.append({"time": t, "contacts": rows})
 
     def force(self, t):
         return sum((amount(r, t) * v for v, r in self.parts), self.zero)
@@ -690,6 +718,7 @@ def _march(body, sol, way, held, free, steps, tol):
                                  + (". Only contacts hold the body: it may be slipping or rolling out of them" if way.loose else "")) from None
             continue
         z, t = z1, t1
+        way.note(t, z)
         total += it
         count += 1
         if it <= (15 if way.touch else 5):
@@ -754,7 +783,7 @@ def _newton(body, sol, z0, zs, t, way, held, free, tol):
         if it == 1 and np.any(first):                   # predictor: the prescribed movement with the current stiffness
             d = sol.solve(np.where(free, fext - R - A @ first, 0.0)) + first
         else:
-            d = sol.solve(np.where(free, fext - R, 0.0))
+            d = sol.solve(np.where(free, fext - R, 0.0), 1e-6 if way.touch else 1e-10)
         if way.touch and not (it == 1 and np.any(first)):
             z, R, A, big = _contact_search(everything, z, d, R, A, fext, free, nu3, 0.25 * size)
             r = norm(R - fext)
