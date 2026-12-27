@@ -17,7 +17,8 @@ The parts change height, colour and roughness in turn:
   (turning), arcs (face milling) or concentric (facing), with the disorder of real cutting: a height offset per pass,
   chatter along the marks, a wear profile of the edge repeated in every pass (checked: the crest height,
   ``r - sqrt(r^2 - f^2/4)``, about ``f^2 / (8 r)``);
-* ``impacts``: spherical dents (shot blasting, peening, one dent) or spherical bumps (grains of a sand mould), with
+* ``impacts``: spherical dents (shot blasting, peening) or spherical bumps (grains of a sand mould), one after the
+  other: a later one cuts the older ones; ``pile_up``, ``ball_sigma`` and ``round_um`` are set by look only; with
   the number set by the coverage asked (checked: coverage ``1 - exp(-sum of dent areas / area)``);
 * ``spread``: patches growing from points with a ragged edge (rust, stains, where a coating lets go); look only;
 * ``weave``: two crossing families of cusps (knurling, crosshatch); look only;
@@ -210,8 +211,9 @@ PARAM_HELP = {
 
 
 def surface_parts(explain=False) -> dict:
-    """The parts with their default parameters (a copy) -> dict. With *explain*, each parameter is
-    ``{"default": value, "meaning": text}``."""
+    """The parts with their default parameters (a copy) -> dict.
+
+    With *explain*, each parameter is ``{"default": value, "meaning": text}``."""
     if not explain:
         return copy.deepcopy(PARTS)
     return {part: {k: {"default": copy.deepcopy(v), "meaning": PARAM_HELP[part][k]} for k, v in params.items()}
@@ -608,7 +610,7 @@ def _p_grooves(S, ctx, rng, p):
         # direction of the grooves from the structure tensor of the groove field (doubled angles)
         # measured on the surface as it is after this step (what came before included), smoothed: central
         # differences on 2 px grooves lean to 45 deg. Off from the drawn mean by about 1 deg (median), 2 deg at
-        # most, and up to 7 deg when strong waviness came before (0.3 um at 2 to 4 um/px)
+        # most, and up to 13 deg when strong waviness came before (0.3 um at 2 to 4 um/px)
         gr, gc = np.gradient(_smooth(ctx, S["height"], 1.5))
         jrr, jcc, jrc = float(np.mean(gr * gr)), float(np.mean(gc * gc)), float(np.mean(gr * gc))
         grad_dir = 0.5 * math.atan2(2 * jrc, jcc - jrr)               # gradient angle, rows down

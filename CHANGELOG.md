@@ -5,6 +5,48 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.3.9 — unreleased
+
+### Changed defaults: grown surfaces (`surfacegrow`)
+
+The same recipe and seed give another surface than in 1.3.8 for every named recipe and for `rust`. To keep a surface, save
+its arrays.
+
+| what | 1.3.8 | 1.3.9 |
+|---|---|---|
+| `hairline` | grooves 3 µm wide, 0.4 µm deep | 10 µm with mixed widths (`width_sigma` 1.2), 0.08 µm deep, over fine waviness along the marks |
+| `impacts`, `shot_blast`, `cast` | dents add up; deeper with more coverage | each ball meets the surface the earlier ones left; `pile_up` 0.5, `ball_sigma` 0.3, `round_um` 0 (own values in the two recipes) |
+| `rust` | grains as wide as the pixels make them, flat edge | grains 3 µm (`grain_um`), a raised rim (`rim_um` 1), a brown stain around it (`bleed_um` 40; colour only, not in the mask) |
+| `weld`, `knurl`, `painted` | even bead, sharp knurls, smooth paint | `irregular` 1; `flat` 0.1, `round_um` 15, `crush` 0.2; `orange_peel_um` 0.6, `grain_um` 0.04 |
+| grooves and chip scratches narrower than 4 pixels (`polish`, `rolled`, `turning`, `milling`) | drawn as asked | drawn 4 pixels wide with the same cross-section, so shallower and fainter |
+
+- **Hairline** against four measured ground metals (Zenodo 23056916, averaged to the same pixels): the spectrum across the marks
+  between 5 and 20 µm falls as k^-2.3 to k^-3.1 (measured) and k^-2.7 to k^-3.4 (`hairline`) at 1 µm per pixel, k^-2.5 to k^-3.3 and
+  k^-3.1 to k^-3.4 at 2 µm. Slope at 2 µm: 1.7 to 6.1 degrees measured, 2.1 to 2.5 here. `rolled` is not fitted: at 1 µm per
+  pixel it falls only as k^-1.0 to k^-1.3.
+- **Shot blast and cast**: 320 x 320 at 2 µm per pixel, mean of 4 seeds. The coverage still meets its formula within 0.01.
+
+  | coverage | Sq before, µm | Sq now, µm | Sz before, µm | Sz now, µm |
+  |---|---|---|---|---|
+  | shot 0.9 / 0.98 / 0.999 | 4.0 / 5.2 / 6.9 | 2.6 / 2.5 / 2.7 | 24 / 32 / 42 | 17 / 17 / 17 |
+  | cast 0.5 / 0.95 / 0.999 | 3.4 / 6.0 / 8.9 | 3.3 / 4.1 / 4.0 | 28 / 44 / 66 | 23 / 27 / 29 |
+
+  The look was judged by eye, not against measured blasted or cast surfaces. `scratch_regions` without a reference image reports
+  more false lines on these two (5 clean images: 2 to 21 on shot blast, 1 to 38 on cast): the ridges between dents are lines.
+- **Rust**: single metal pixels at its edge were 1,000 to 4,000 times brighter than the metal, and spoiled any exposure set by the
+  brightest pixel. Now at most 3 times (3 recipes, 9 images each). A crack in turned metal still has such pixels.
+- Isolated black or white pixels with the light at 75 degrees, 8 images at 2 µm per pixel: hairline 31 to 0, milling 129 to 0.
+  With the light at 85 degrees `rolled` keeps most of them (58 to 45), from its fine waviness.
+
+### Also changed in `surfacegrow`
+
+- `checks` are measured on the surface that was made and say on what (`measured_on`). The crest height of tool marks as computed
+  from the clean profile moved from `measured` to `measured_clean`; `measured` is read from the pixels of the marks as cut.
+  The direction of grooves is read within about 1 degree (median) and 1.7 at most; with strong waviness (0.3 µm) before
+  them up to 3.5 degrees, and 13 at 4 µm per pixel.
+- `surface_parts(explain=True)` gives the meaning of every parameter.
+- Drawing takes longer for some recipes (1024 x 1024: hairline 0.9 to 1.7 s, shot blast 0.3 to 0.9 s, cast 0.6 to 1.1 s).
+
 ## 1.3.8 — 2027-01-03
 
 In the sections on functions that are new in 1.3.8, "before" means an earlier state during development; no released version had it.
