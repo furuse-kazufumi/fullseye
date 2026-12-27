@@ -140,11 +140,13 @@ def _unroll(arm, q, start=None):
 
 
 def _turn_states(arm, kept):
-    """All combinations of full turns of the joints ``kept`` (T, n), 0 for the others, and the first and last per joint."""
+    """All combinations of full turns of the joints ``kept`` (T, n), 0 for the others, and the first and last per joint: those of
+    the range, at most four to either side of 0 or, where the range does not contain it, of its end nearest to 0."""
     lo, hi = arm["limits"][:, 0], arm["limits"][:, 1]
-    first = np.where(np.isfinite(lo), np.maximum(np.ceil((np.where(np.isfinite(lo), lo, 0) - math.pi) / _TWO_PI), -4), -4)
-    last = np.where(np.isfinite(hi), np.minimum(np.floor((np.where(np.isfinite(hi), hi, 0) + math.pi) / _TWO_PI), 4), 4)
-    first, last = np.minimum(first, last).astype(int), np.maximum(first, last).astype(int)
+    first, last = np.ceil((lo - math.pi) / _TWO_PI), np.floor((hi + math.pi) / _TWO_PI)
+    first, last = np.minimum(first, last), np.maximum(first, last)
+    mid = np.clip(0.0, first, last)
+    first, last = np.maximum(first, mid - 4).astype(int), np.minimum(last, mid + 4).astype(int)
     own = [np.arange(a, b + 1) if k else np.zeros(1, int) for a, b, k in zip(first, last, kept)]
     return np.stack(np.meshgrid(*own, indexing="ij"), -1).reshape(-1, arm["n"]), first, last
 
@@ -272,7 +274,9 @@ def arm_path(arm: dict, points_m, direction, *, rolls: int = 24, tip_speed_m_s: 
     position than ``near_singular`` (smallest singular value, see ``arm_manipulability``) is returned with those points
     in ``problems`` as ``near_singular``; that happens only where no turn of the pen avoids it.
 
-    ``time_s`` keeps the tip at ``tip_speed_m_s`` or slower and each joint within ``speed_scale`` of its speed limit;
+    ``time_s`` keeps the tip at ``tip_speed_m_s`` or slower and each joint within ``speed_scale`` of its speed limit, everywhere
+    on the way when each joint moves evenly from one point to the next (the tip then runs on a curve that is a little longer than the
+    straight piece);
     ``slowed`` marks the steps where a joint and not the tip sets the pace. Acceleration is **not** limited. Further:
     ``joint_speed`` (N - 1 x n), ``speed_ratio`` (n, largest share of the limit), ``roll_rad``, ``smallest`` (per point).
 
@@ -282,8 +286,8 @@ def arm_path(arm: dict, points_m, direction, *, rolls: int = 24, tip_speed_m_s: 
     turned back by one turn because the path would leave its range; look at it before anything moves. It is None without
     ``start_rad``. That first motion itself is not planned, timed or checked.
 
-    Where the shortest path would leave a range, full turns are counted, but only up to four to either side of 0. For a joint
-    whose range goes further (a cable drum of +-10 turns, or a range open on one side) ``turns_capped`` (n) is then True: the
+    Where the shortest path would leave a range, full turns are counted, but only up to four to either side of 0 (or of the
+    end nearest to 0 of a range that does not contain it). For a joint whose range goes further (a cable drum of +-10 turns, or a range open on one side) ``turns_capped`` (n) is then True: the
     answer is valid, yet one with less motion, or one at all where ``ok`` is False, may lie beyond. False = nothing was cut.
     """
     arm = _check_arm(arm)
@@ -348,8 +352,7 @@ def arm_path(arm: dict, points_m, direction, *, rolls: int = 24, tip_speed_m_s: 
     small = _smallest(arm, q)
     out["problems"] = [{"index": int(i), "why": "near_singular"} for i in np.flatnonzero(small < near)]
     dq = np.diff(q, axis=0)
-    ds = np.linalg.norm(np.diff(P, axis=0), axis=1)
-    by_tip = ds / tip_speed
+    by_tip = np.maximum(np.linalg.norm(np.diff(P, axis=0), axis=1), _fastest(arm, q)) / tip_speed
     by_joint = (np.abs(dq) / (scale * arm["speed"])).max(axis=1)
     dt = np.maximum(np.maximum(by_tip, by_joint), 1e-6)
     v = dq / dt[:, None]
@@ -385,6 +388,43 @@ def _smooth_roll(arm, H, q, roll, near, start):
         if not misfit and step_new <= step_old and _smallest(arm, new).min() >= min(near, before):
             return new, r
     return q, roll
+
+
+def _fastest(arm, q) -> np.ndarray:
+    """The longest speed of the tip on every step (N - 1) when all joints move evenly from one row of ``q`` to the next, for a
+    step that takes 1 s; never too small, and about 0.01 % too large at most unless the tip hardly moves.
+
+    The velocity of the tip is computed at places along the step. Between two of them it leaves the straight line that joins their
+    values by at most ``h ** 2 / 8`` times the largest third derivative of the position, and a straight line is longest at an
+    end. The third derivative has a bound that needs no angles: a length that the joints before it turn by ``W`` rad in all adds
+    ``W ** 3`` times the length, a slide by ``d`` adds ``3 W ** 2 d`` more.
+    """
+    d, n, slide = np.diff(q, axis=0), arm["n"], arm["prismatic"]
+    most = np.maximum(np.abs(q[:-1]), np.abs(q[1:]))
+    W, third = np.zeros(len(d)), np.zeros(len(d))
+    for i in range(n):
+        third += W ** 3 * np.linalg.norm(arm["pre"][i][:3, 3])
+        if slide[i]:
+            third += W ** 3 * most[:, i] + 3 * W ** 2 * np.abs(d[:, i])
+        else:
+            W = W + np.abs(d[:, i])
+        third += W ** 3 * np.linalg.norm(arm["post"][i][:3, 3])
+    third += W ** 3 * np.linalg.norm(arm["tool"][:3, 3])
+    out, todo, parts = np.zeros(len(d)), np.arange(len(d)), 2
+    while len(todo):
+        most_seen = np.empty(len(todo))
+        some = max(1, 40000 // parts)
+        for k in range(0, len(todo), some):
+            e = todo[k:k + some]
+            at = q[e][:, None] + d[e][:, None] * (np.arange(parts + 1) / parts)[None, :, None]
+            axes, _, tip = _forward(arm, at.reshape(-1, n))
+            v = _jacobian(axes, tip, slide)[:, :3].reshape(len(e), parts + 1, 3, n)
+            most_seen[k:k + some] = np.linalg.norm(np.einsum("epxj,ej->epx", v, d[e]), axis=2).max(axis=1)
+        more = third[todo] / (8.0 * parts ** 2)
+        out[todo] = most_seen + more
+        todo = todo[more > 1e-4 * most_seen] if parts < 512 else todo[:0]
+        parts *= 4
+    return out
 
 
 def _followed(arm, H, start, starts: int = 6):
@@ -453,19 +493,24 @@ def arm_path_error(arm: dict, q_rad, points_m, *, pen_down=None, paper_pose=None
 
 # ---------------------------------------------------------------- does the arm go through something
 def _segments(a, b, c, d) -> np.ndarray:
-    """Distance between the segments a-b and c-d (last axis 3)."""
+    """Distance between the segments a-b and c-d (last axis 3).
+
+    The smallest distance is at an end of one of them, or where the common perpendicular of both lines meets both. All five
+    places are looked at and the smallest counts. Each is the distance of two points that do lie on the segments, so nearly
+    parallel segments, where the perpendicular cannot be computed well, need no threshold: there the ends decide.
+    """
     u, v, r = b - a, d - c, a - c
 
     def dot(x, y):
         return np.sum(x * y, axis=-1)
-    A, E, F, B, Cc = dot(u, u), dot(v, v), dot(v, r), dot(u, v), dot(u, r)
-    A, E = np.maximum(A, 1e-18), np.maximum(E, 1e-18)
-    den = A * E - B * B
-    s = np.where(den > 1e-12 * A * E, np.clip((B * F - Cc * E) / np.maximum(den, 1e-300), 0, 1), 0.0)
-    t = (B * s + F) / E
-    s = np.where(t < 0, np.clip(-Cc / A, 0, 1), np.where(t > 1, np.clip((B - Cc) / A, 0, 1), s))
-    t = np.clip(t, 0, 1)
-    return np.linalg.norm(r + s[..., None] * u - t[..., None] * v, axis=-1)
+
+    def share(top, below):                             # place on a segment, 0 to 1; a segment without a length is a point
+        return np.clip(top / np.where(below > 0, below, 1.0), 0, 1)
+    A, E, B, C, F = dot(u, u), dot(v, v), dot(u, v), dot(u, r), dot(v, r)
+    cross = np.cross(u, v)
+    s = share(dot(np.cross(v, r), cross), dot(cross, cross))
+    pairs = ((s, share(B * s + F, E)), (0.0, share(F, E)), (1.0, share(B + F, E)), (share(-C, A), 0.0), (share(B - C, A), 1.0))
+    return np.min([np.linalg.norm(r + np.asarray(s)[..., None] * u - np.asarray(t)[..., None] * v, axis=-1) for s, t in pairs], axis=0)
 
 
 def _to_box(a, b, T, half):
@@ -493,7 +538,10 @@ def arm_clearance(arm: dict, q_rad, *, floor_z_m=None, sheet_pose=None, sheet_si
     The rods are ``arm["body"]`` (``arm_preset``: they enclose the published surfaces of the arm) or, with ``radius_m``, the lines
     between the joints with that radius. ``floor_z_m`` is a level plane that the base stands on. ``sheet_pose`` (4 x 4, z
     out of the sheet, as in :func:`arm_writing_path`) and ``sheet_size_m`` ((x0, x1), (y0, y1)) give a flat rectangle; the
-    tool is left out there, since its tip has to touch it. ``mounted`` names the rods that stand on the floor by design and are
+    rod ``tool`` is left out there, since its tip has to touch it. The tool is a rod from where it starts to the tip. Where
+    :func:`armkin.arm_with_tool` was given an ``offset_m``, a second rod ``tool mount`` of the same radius goes straight from the flange
+    (the origin of the last link) to that start, and is compared with everything, the sheet too: something has to hold the tool there.
+    If yours is held by a thicker or bent part, the gap of that part is not in it. ``mounted`` names the rods that stand on the floor by design and are
     not compared with it, for example ``("base",)``, or ``("joint 1 - 2",)`` with ``radius_m``; nothing is left out without
     being named, so an arm that is bolted to the floor shows a negative gap until you say so.
 
@@ -543,9 +591,14 @@ def arm_clearance(arm: dict, q_rad, *, floor_z_m=None, sheet_pose=None, sheet_si
             rods.append((name, F[:, :3, :3] @ np.array(a, float) + F[:, :3, 3], F[:, :3, :3] @ np.array(b, float) + F[:, :3, 3], r))
     else:
         raise ValueError("arm_clearance: this arm has no body; give radius_m, the thickness of its links")
-    n_arm, size = len(rods), _char_length(arm)
-    if np.linalg.norm(arm["tool"][:3, 3]) > 1e-9:
-        rods.append(("tool", links[:, -1, :3, 3], tip[:, :3, 3], r_tool))
+    size = _char_length(arm)
+    at = np.asarray(arm.get("tool_start", (0.0, 0.0, 0.0)), float)      # in the frame of the last link
+    flange, held = links[:, -1, :3, 3], np.linalg.norm(at) > 1e-9
+    begin = links[:, -1, :3, :3] @ at + flange if held else flange
+    if np.linalg.norm(np.asarray(arm["tool"])[:3, 3] - at) > 1e-9:
+        rods.append(("tool", begin, tip[:, :3, 3], r_tool))
+    if held:
+        rods.append(("tool mount", flange, begin, r_tool))
 
     def least(rows):
         g, i, parts = min(((float(np.nanmin(v)), int(np.nanargmin(v)), p) for v, p in rows), key=lambda x: x[0])
@@ -579,14 +632,19 @@ def arm_clearance(arm: dict, q_rad, *, floor_z_m=None, sheet_pose=None, sheet_si
         H = H.copy()
         H[:3, 3] += H[:3, :2] @ S.mean(axis=1)         # a box without thickness, at the centre of the sheet
         flat = np.append((S[:, 1] - S[:, 0]) / 2, 0.0)
-        rows = [(_to_box(a, b, H, flat) - r, name) for name, a, b, r in rods[:n_arm]]
+        rows = [(_to_box(a, b, H, flat) - r, name) for name, a, b, r in rods if name != "tool"]
         out["sheet"] = least(rows)
     rows = []
     for i, (m, a, b, r) in enumerate(every):
         for k, c, d, s in every[i + 1:]:
             if (m, k) in apart:
                 continue
-            gap = _pair(a, b, c, d, r + s)
+            if (m, k) == ("tool", "tool mount"):       # one stiff part, bent at the start of the tool
+                gap = _segments(a, b, c, d)
+            elif held and k in ("tool", "tool mount"):
+                gap = _pair_bent(a, b, flange, begin, tip[:, :3, 3], r + s)[k == "tool mount"]
+            else:
+                gap = _pair(a, b, c, d, r + s)
             gone = int(np.isnan(gap[:n_q]).sum())
             if gone:
                 out["left_out"].append({"parts": (m, k), "rows": gone})
@@ -633,3 +691,23 @@ def _pair(a, b, c, d, seam: float):
             f, g = (np.where(left, seam / np.where(left, x, 1.0), 0.0)[:, None] for x in (lu, lv))
             return np.where(left, _segments(p + u * f, p2, o + v * g, o2), np.nan)
     return _segments(a, b, c, d)
+
+
+def _pair_bent(a, b, flange, begin, tip, seam: float):
+    """Distances of a rod to the tool and to its mount, which together are one part with a bend. If the rod always ends at the
+    flange, the piece ``seam`` long is left out as in :func:`_pair`, counted along the mount and on into the tool; where the mount
+    lies wholly in that piece, it has the distance of what follows."""
+    for p, p2 in ((a, b), (b, a)):
+        if np.linalg.norm(p - flange, axis=1).max() > 1e-9:
+            continue
+        u, m, t = p2 - p, begin - flange, tip - begin
+        lu, lm, lt = (np.linalg.norm(x, axis=1) for x in (u, m, t))
+
+        def after(start, way, length, cut):
+            return start + way * np.where(length > cut, cut / np.where(length > 0, length, 1.0), 0.0)[:, None]
+        rest = np.maximum(seam - lm, 0.0)
+        far = after(p, u, lu, seam)
+        tool = np.where((lu > seam) & (lt > rest), _segments(far, p2, after(begin, t, lt, rest), tip), np.nan)
+        mount = np.where((lu > seam) & (lm > seam), _segments(far, p2, after(flange, m, lm, seam), begin), tool)
+        return tool, mount
+    return _segments(a, b, begin, tip), _segments(a, b, flange, begin)
