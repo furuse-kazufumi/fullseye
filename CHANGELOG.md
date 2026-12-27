@@ -199,6 +199,43 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 - Text, boxes, legends, arrows and masks drawn on a picture: only the rows and columns under the mark are computed. Every picture stays the same to the last bit.
 
+### Defaults that changed
+
+| call | before | now |
+|---|---|---|
+| `sample_antipodal_grasps`, `grasps_from_mesh`: closing axis | the line through two points of the cloud, tilted against the faces | square to the two faces; the second contact lies between points of the cloud |
+| `collision_free` on the grasps of a plain 100 x 40 x 30 mm box (2000 points, exact normals): number that pass | 0 of 244 | 233 of 244 |
+| `collision_free`: a point that sticks out beyond a contact by up to 2 % of the grasp width | a collision | part of the contact when it lies on one smooth surface with it; `None` when it may be another surface (`contact_tol=0` for the old answer) |
+| `collision_free` on a cloud with noise: the same, up to 5 times the noise | a collision | part of the contact; `None` with the reason when the noise is too large for the grasp |
+| `collision_free` with a `gripper_width` smaller than the grasp | `True` | `False` |
+| `collision_free` when no point of the cloud is in the space of the hand (an empty cloud too), or the cloud is in another unit | `True` | `None`: nothing was checked |
+| `collision_free`: another surface beside a contact, when you gave no `contact_tol` | not seen | `False`, or `None` when it is too near to tell from the part |
+| `sample_antipodal_grasps`: rows that repeat a point | used as they are | used once |
+| `sample_antipodal_grasps`: a grasp narrower than 6 times the noise of the cloud | often among the best | quality 0, last |
+| `convert_pose_type(pose, "gba")` | the same numbers with another label | the numbers of that type; `"rodriguez"` too. A type it does not know, such as `"zyx"`, is refused |
+| `convert_pose_type` with 7 numbers | the 7th was ignored and the angles read as radians | read as a HALCON pose: type code 0, 2 or 4, angles in degrees; other codes are refused |
+| `pose_to_quat`, `pose_to_dual_quat`, `pose_to_hom_mat3d_local`, `pose_compose`, `pose_invert`, `pose_average` with 7 numbers | the 7th was ignored and the angles read as radians | refused. For a HALCON pose pass `convert_pose_type(pose, "abg")["pose"]`; for six numbers in radians pass `pose[:6]` |
+| `convert_pose_type` with a 4x4 matrix | the matrix came back | 6 numbers |
+| `convert_pose_type` with NaN, or with several poses at once | passed through | refused |
+| `get_pose_type` of an answer of `convert_pose_type` | always `"point_3d_and_euler_xyz"` | the type the answer names |
+
+- `collision_free` could call a grasp free with a thin neighbour 0.3 to 2 mm away, because it took the thickness of the sheets for noise.
+  Where noise and a second surface cannot be told apart it now returns `None` with a reason. This is more often than before for noisy
+  clouds: pass the new `noise=` (from the sensor) or `contact_tol=`. `nothing_there=True` answers `True` when you took the part out of the cloud.
+- `collision_free(view=...)`: give the position of the camera, or the depth image with `K`, and `details["path"]` says how much of the
+  finger path was seen empty, is occupied, or was not seen. The answer changes only with the new `max_unseen=`. A view that less than half
+  of the cloud agrees with (an inverted `pose`, the `K` of another image size, another unit) is refused; for a cloud merged from several
+  views set `"min_match"` in the dict.
+- `find_surface_pose` and `surface_match` take `viewpoint=`, the position of the depth camera. A part seen from one side came out some
+  millimetres nearer to the camera, because its hidden back was pulled to the front; with `viewpoint` only what the camera can see is
+  fitted. Without it the answer is the same as before. `rmse` and `inlier_fraction` keep their meaning; `rmse_visible` and
+  `inlier_fraction_visible` are new, and `viewpoint_note` and a warning tell when another side fits the scene better.
+- `solve_pnp`, `pnp_pose` and `dlt_pose` on flat or thin models: the refinement could stop at a pose that did not fit best, tens of
+  degrees off. The mirrored pose is tried too, and the better one is returned. An answer that was already the best is unchanged;
+  a call takes about 3 times as long (`solve_pnp` 4.2 -> 12.2 ms, `pnp_pose` 0.95 -> 3.2 ms). The trials of `pnp_ransac` are not affected.
+- `quat_interpolate` and `dual_quat_interpolate` warn when `t` is outside 0 to 1; the answer is the same as before.
+- `collision_free` takes `finger_width`, `finger_thickness`, `tip_len` and `contact_tol`, and tells the reason with `details=True`.
+
 ## Unreleased (1.3.6)
 
 ### Defaults that changed since 1.3.5

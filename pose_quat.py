@@ -5,6 +5,8 @@
 """
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 
 from geometry_validation import check_rigid_pose
@@ -45,6 +47,9 @@ def _unit(v, what, hint):
 def axis_angle_to_quat(ax, ay, az, angle):
     """回転軸 ``(ax, ay, az)`` と回転角 ``angle``(ラジアン)から単位四元数 ``(w, x, y, z)`` を作る。
 
+    四元数は **w が先** の ``(w, x, y, z)``。ROS・scipy・多くの記録は w が後の ``(x, y, z, w)`` で、数からは見分けられず、
+    そのまま渡すと違う回転になる。``np.roll(q, 1)`` で w を先に、``np.roll(q, -1)`` で w を後に直す。
+
     軸は内部で単位化する(長さは問わない)。``w = cos(angle/2)``、``(x, y, z) = 軸 · sin(angle/2)``。
     右手系で、軸の正の向きから見て反時計回りが正の角。**Raises** ``ValueError``: 軸の長さが 0 / 非有限。
     """
@@ -56,6 +61,9 @@ def axis_angle_to_quat(ax, ay, az, angle):
 def quat_normalize(q):
     """四元数 ``(w, x, y, z)`` を長さ 1 に正規化して返す(回転を表す形にする)。
 
+    四元数は **w が先** の ``(w, x, y, z)``。ROS・scipy・多くの記録は w が後の ``(x, y, z, w)`` で、数からは見分けられず、
+    そのまま渡すと違う回転になる。``np.roll(q, 1)`` で w を先に、``np.roll(q, -1)`` で w を後に直す。
+
     長さで厳密に割る(微小量を足して縮ませない)。**Raises** ``ValueError``: 長さ 0 / 非有限
     (回転を表さないものを「回転しない」に化けさせない)。
     """
@@ -66,7 +74,10 @@ def quat_normalize(q):
 def quat_conjugate(q):
     """四元数 ``(w, x, y, z)`` の共役 ``(w, −x, −y, −z)`` を返す(単位四元数なら逆回転)。
 
-    四元数は ``(w, x, y, z)``(スカラー部が先頭)、積は Hamilton 積。
+    四元数は **w が先** の ``(w, x, y, z)``。ROS・scipy・多くの記録は w が後の ``(x, y, z, w)`` で、数からは見分けられず、
+    そのまま渡すと違う回転になる。``np.roll(q, 1)`` で w を先に、``np.roll(q, -1)`` で w を後に直す。
+
+    積は Hamilton 積。
     """
     q = _q(q)
     return np.array([q[0], -q[1], -q[2], -q[3]])
@@ -75,7 +86,10 @@ def quat_conjugate(q):
 def quat_compose(q1, q2):
     """2 つの四元数の Hamilton 積 ``q1 ⊗ q2`` を返す(回転の合成: 先に q2、次に q1)。
 
-    四元数は ``(w, x, y, z)``(スカラー部が先頭)、積は Hamilton 積。 点への作用は ``q p q*`` なので、
+    四元数は **w が先** の ``(w, x, y, z)``。ROS・scipy・多くの記録は w が後の ``(x, y, z, w)`` で、数からは見分けられず、
+    そのまま渡すと違う回転になる。``np.roll(q, 1)`` で w を先に、``np.roll(q, -1)`` で w を後に直す。
+
+    積は Hamilton 積。 点への作用は ``q p q*`` なので、
     ``quat_compose(q1, q2)`` は「q2 で回してから q1 で回す」回転になる。正規化はしない。
     """
     w1, x1, y1, z1 = _q(q1)
@@ -89,6 +103,9 @@ def quat_compose(q1, q2):
 
 def quat_to_hom_mat3d(q):
     """四元数 ``(w, x, y, z)`` を 4×4 同次変換行列(回転のみ、並進 0)に変換する。
+
+    四元数は **w が先** の ``(w, x, y, z)``。ROS・scipy・多くの記録は w が後の ``(x, y, z, w)`` で、数からは見分けられず、
+    そのまま渡すと違う回転になる。``np.roll(q, 1)`` で w を先に、``np.roll(q, -1)`` で w を後に直す。
 
     入力は先に :func:`quat_normalize` で単位化する。行列は列ベクトルに左から掛ける規約
     (``p' = R p``)で、:func:`quat_rotate_point_3d` と同じ回転を表す。
@@ -105,6 +122,9 @@ def quat_to_hom_mat3d(q):
 def quat_rotate_point_3d(q, px, py, pz):
     """四元数 ``q = (w, x, y, z)`` で 3-D 点 ``(px, py, pz)`` を回転し、``(3,)`` 配列で返す。
 
+    四元数は **w が先** の ``(w, x, y, z)``。ROS・scipy・多くの記録は w が後の ``(x, y, z, w)`` で、数からは見分けられず、
+    そのまま渡すと違う回転になる。``np.roll(q, 1)`` で w を先に、``np.roll(q, -1)`` で w を後に直す。
+
     ``q p q*``(``p`` は純四元数 ``(0, px, py, pz)``)で計算する能動回転(同じ座標系の中で点を回す)。
     ``q`` は単位四元数を渡すこと(正規化はしない —— 長さ s の四元数は点を s² 倍に伸ばす)。
     """
@@ -113,12 +133,14 @@ def quat_rotate_point_3d(q, px, py, pz):
     return r[1:]
 
 
-def quat_interpolate(q1, q2, t=0.5):
-    """2 つの回転(四元数 ``(w, x, y, z)``)の間を球面線形補間(slerp)する。
+def _warn_outside(t, fn):
+    """範囲の外の補間は推し量りになる: 答えは変えず、知らせる。"""
+    if not 0.0 <= float(t) <= 1.0:
+        warnings.warn("%s: t = %.6g is outside 0 to 1, so the answer is extrapolated, not interpolated: it assumes the "
+                      "motion goes on at the same speed" % (fn, float(t)), RuntimeWarning, stacklevel=3)
 
-    ``t = 0`` で ``q1``、``t = 1`` で ``q2``。両方を単位化し、内積が負なら ``q2`` の符号を反転して
-    短い方の弧を通る。ほぼ同じ回転(内積 > 0.9995)は線形補間 + 正規化に切り替える。
-    """
+
+def _slerp(q1, q2, t):
     q1, q2 = quat_normalize(q1), quat_normalize(q2)
     d = float(np.dot(q1, q2))
     if d < 0:
@@ -127,6 +149,22 @@ def quat_interpolate(q1, q2, t=0.5):
         return quat_normalize(q1 + t * (q2 - q1))
     th = np.arccos(np.clip(d, -1, 1))
     return (np.sin((1 - t) * th) * q1 + np.sin(t * th) * q2) / np.sin(th)
+
+
+def quat_interpolate(q1, q2, t=0.5):
+    """2 つの回転(四元数 ``(w, x, y, z)``)の間を球面線形補間(slerp)する。
+
+    四元数は **w が先** の ``(w, x, y, z)``。ROS・scipy・多くの記録は w が後の ``(x, y, z, w)`` で、数からは見分けられず、
+    そのまま渡すと違う回転になる。``np.roll(q, 1)`` で w を先に、``np.roll(q, -1)`` で w を後に直す。
+
+    ``t = 0`` で ``q1``、``t = 1`` で ``q2``。両方を単位化し、内積が負なら ``q2`` の符号を反転して
+    短い方の弧を通る。ほぼ同じ回転(内積 > 0.9995)は線形補間 + 正規化に切り替える。
+
+    ``t`` が 0〜1 の外なら推し量りの値を返し、``RuntimeWarning`` を出す。同じ速さで回り続けるとみなした値で、ほぼ同じ
+    2 つ(差がおよそ 3.6° 未満)では線形補間なので、離れるほどそれより小さく回る。
+    """
+    _warn_outside(t, "quat_interpolate")
+    return _slerp(q1, q2, t)
 
 
 def _mat_to_quat(R):
@@ -152,7 +190,10 @@ def _mat_to_quat(R):
 
 # ── pose = [tx,ty,tz, rx,ry,rz] ────────────────────────────────────────────── #
 def _as_pose(pose, fn="pose"):
-    """pose を 6/7 要素ベクトル ``(tx, ty, tz, rx, ry, rz[, type])`` に揃える。
+    """pose を 6 要素ベクトル ``(tx, ty, tz, rx, ry, rz)`` に揃える。
+
+    7 要素は断る: HALCON の pose なら 7 番目は型の番号、角は度で、並び(R の作り方)も違う事がある。前は 7 番目を
+    捨ててラジアンと読んでいた。
 
     ★2026-09-19(GenSpark 第 14 報 D-1): ``pose_to_hom_mat3d_local`` が返す 4×4 を ``pose_to_quat`` に
     戻すと ``_pose_to_R`` の ``pose[4]`` で IndexError(4×4 の 5 行目を引く)—— **自分の出力を自分で
@@ -162,7 +203,7 @@ def _as_pose(pose, fn="pose"):
     try:
         p = np.asarray(pose, dtype=float)
     except (TypeError, ValueError):
-        raise ValueError("%s: pose must be a 6/7-vector (tx, ty, tz, rx, ry, rz[, type]) or a 3x3 / 4x4 matrix, "
+        raise ValueError("%s: pose must be a 6-vector (tx, ty, tz, rx, ry, rz) or a 3x3 / 4x4 matrix, "
                          "got %s" % (fn, type(pose).__name__)) from None
     if p.shape == (4, 4):
         check_rigid_pose(p, fn, proper=True)
@@ -172,9 +213,13 @@ def _as_pose(pose, fn="pose"):
         H[:3, :3] = p
         check_rigid_pose(H, fn, proper=True)
         return hom_mat3d_to_pose_local(H)
-    if p.ndim == 1 and p.size in (6, 7):
+    if p.shape == (6,):
         return p
-    raise ValueError("%s: pose must be a 6/7-vector (tx, ty, tz, rx, ry, rz[, type]) or a 3x3 / 4x4 matrix, "
+    if p.shape == (7,):
+        raise ValueError("%s: pose has 7 numbers; the 7th would be dropped, so say which pose it is. A HALCON pose (type "
+                         "code last, angles in degrees): pass convert_pose_type(pose, 'abg')['pose']. Six numbers in "
+                         "radians with something after them: pass pose[:6]" % fn)
+    raise ValueError("%s: pose must be a 6-vector (tx, ty, tz, rx, ry, rz) or a 3x3 / 4x4 matrix, "
                      "got shape %s" % (fn, p.shape))
 
 
@@ -210,13 +255,14 @@ def create_pose(tx=0.0, ty=0.0, tz=0.0, rx=0.0, ry=0.0, rz=0.0):
     """並進 ``(tx, ty, tz)`` と回転角 ``(rx, ry, rz)``(ラジアン)から pose の 6 要素ベクトルを作る。
 
     回転は ``R = Rz(rz) · Ry(ry) · Rx(rx)``(:func:`pose_to_hom_mat3d_local`)、点は
-    ``p' = R p + t``。並進の単位は呼び手の座標の単位。HALCON の 7 番目の type 要素は付けない。
+    ``p' = R p + t``。並進の単位は呼び手の座標の単位。HALCON の 7 番目の type 要素は付けない
+    (HALCON の 7 個組は :func:`convert_pose_type` で直してから使う)。
     """
     return np.array([tx, ty, tz, rx, ry, rz], float)
 
 
 def pose_to_hom_mat3d_local(pose):
-    """HALCON 流の pose ``(tx, ty, tz, rx, ry, rz[, type])`` を 4×4 同次行列に(``Rz·Ry·Rx``、角はラジアン)。
+    """pose ``(tx, ty, tz, rx, ry, rz)`` を 4×4 同次行列に(``Rz·Ry·Rx``、角はラジアン)。
     4×4 / 3×3 を渡すとそのまま行列として通る(``_as_pose``)。"""
     pose = _as_pose(pose, "pose_to_hom_mat3d_local")
     H = np.eye(4)
@@ -239,7 +285,7 @@ def hom_mat3d_to_pose_local(H):
 def pose_compose(p1, p2):
     """2 つの pose を合成する: 行列で ``H(p1) · H(p2)``(先に p2、次に p1 を当てる)。
 
-    pose は ``(tx, ty, tz, rx, ry, rz[, type])``(角はラジアン、``R = Rz·Ry·Rx``、``p' = R p + t``)。
+    pose は ``(tx, ty, tz, rx, ry, rz)``(角はラジアン、``R = Rz·Ry·Rx``、``p' = R p + t``)。
     3×3 / 4×4 の行列も受ける。返りは 6 要素の pose。
     """
     return hom_mat3d_to_pose_local(pose_to_hom_mat3d_local(p1) @ pose_to_hom_mat3d_local(p2))
@@ -274,12 +320,19 @@ def pose_invert(p):
 
 
 def pose_to_quat(pose):
-    """pose(6/7 ベクトル、または 3×3 / 4×4 行列)の回転部を単位四元数 ``(w, x, y, z)`` に。"""
+    """pose(6 個の数、または 3×3 / 4×4 行列)の回転部を単位四元数 ``(w, x, y, z)`` に。
+
+    四元数は **w が先** の ``(w, x, y, z)``。ROS・scipy・多くの記録は w が後の ``(x, y, z, w)`` で、数からは見分けられず、
+    そのまま渡すと違う回転になる。``np.roll(q, 1)`` で w を先に、``np.roll(q, -1)`` で w を後に直す。
+    """
     return _mat_to_quat(_pose_to_R(pose, "pose_to_quat"))
 
 
 def quat_to_pose(q, tx=0.0, ty=0.0, tz=0.0):
     """四元数 ``(w, x, y, z)`` の回転と並進 ``(tx, ty, tz)`` から pose ``(tx, ty, tz, rx, ry, rz)`` を作る。
+
+    四元数は **w が先** の ``(w, x, y, z)``。ROS・scipy・多くの記録は w が後の ``(x, y, z, w)`` で、数からは見分けられず、
+    そのまま渡すと違う回転になる。``np.roll(q, 1)`` で w を先に、``np.roll(q, -1)`` で w を後に直す。
 
     回転は :func:`quat_to_hom_mat3d` で行列にしてから ``R = Rz·Ry·Rx`` の角(ラジアン)に分解する。
     """
@@ -294,7 +347,10 @@ def pose_average(poses):
     平均する(``q`` と ``−q`` は同じ回転なので、揃えないと ±179° の組が恒等に潰れる)。回転が互いに近い
     ときの近似(厳密な回転の平均ではない)。
     """
-    poses = np.asarray(poses, float).reshape(-1, 6)
+    poses = np.asarray(poses, float)
+    if poses.ndim == 2 and poses.shape[1] == 7:               # reshape が 7 個組 6 本を 6 個組 7 本に組み替えてしまう
+        _as_pose(poses[0], "pose_average")
+    poses = poses.reshape(-1, 6)
     t = poses[:, :3].mean(0)
     qs = np.array([pose_to_quat(p) for p in poses])
     # ★2026-10-07 レビュー修正: 符号を w の正負で揃えると、w≈0 をまたぐ組(yaw +179° と −179°)が
@@ -306,17 +362,101 @@ def pose_average(poses):
     return quat_to_pose(qm, *t)
 
 
-def convert_pose_type(pose, order="xyz"):
-    """pose の並びを返す(genuine な型変換の簡易版=恒等で type タグを付す)。"""
-    return {"pose": np.asarray(pose, float), "type": order}
+#: 回転 3 つの数の型。HALCON の名前と、R の作り方。
+_POSE_TYPES = {
+    "xyz": "abg",                                             # この台帳の並び = HALCON の 'abg'
+    "abg": "abg",                                             # R = Rz(rz) · Ry(ry) · Rx(rx)
+    "gba": "gba",                                             # R = Rx(rx) · Ry(ry) · Rz(rz)
+    "rodriguez": "rodriguez",                                 # 軸の向き、長さ = tan(回転角 / 2)
+}
+
+
+#: HALCON の pose の 7 番目の番号 -> 型(どれも並進は R p + t、点を写す向き)。
+_HALCON_CODES = {0: "gba", 2: "abg", 4: "rodriguez"}
+
+
+def _halcon_pose(p, fn):
+    """HALCON の 7 個組(角は度、7 番目は型の番号)を、6 個の数(角は rad)と型の名前に。"""
+    if abs(float(np.linalg.norm(p[3:])) - 1.0) < 1e-6:
+        raise ValueError("%s: the last four of the 7 numbers have the length 1, so this looks like a quaternion pose; "
+                         "use quat_to_pose" % fn)
+    if p[6] not in _HALCON_CODES:
+        raise ValueError("%s: the 7th number of a pose is the HALCON type code; 0 ('gba'), 2 ('abg') and 4 ('rodriguez') "
+                         "can be read, got %r" % (fn, float(p[6])))
+    kind = _HALCON_CODES[int(p[6])]
+    return np.r_[p[:3], p[3:6] if kind == "rodriguez" else np.radians(p[3:6])], kind
+
+
+def _pose_type(name, fn):
+    if not isinstance(name, str) or name not in _POSE_TYPES:
+        raise ValueError("%s: cannot convert the pose type %r; the types are 'xyz' (the same as 'abg': R = Rz Ry Rx), "
+                         "'gba' (R = Rx Ry Rz) and 'rodriguez' (axis times tan of half the angle)" % (fn, name))
+    return _POSE_TYPES[name]
+
+
+def convert_pose_type(pose, order="xyz", from_order=None):
+    """pose の回転 3 つの数を、別の型の数に書き直す(表す剛体変換は変えない)。
+
+    HALCON の ``convert_pose_type`` の、いまも勧められている 3 つの型(並進は ``p' = R p + t`` のまま):
+
+    * ``"abg"`` — ``R = Rz(rz) · Ry(ry) · Rx(rx)``。ほかの ``pose_*`` 関数の型。``"xyz"`` は同じ物の別名
+    * ``"gba"`` — ``R = Rx(rx) · Ry(ry) · Rz(rz)``。HALCON の ``create_pose`` の既定
+    * ``"rodriguez"`` — 回転軸の向きのベクトルで、長さが ``tan(回転角 / 2)``。180° は表せないので断る
+
+    ``pose`` の型は ``from_order``(既定 ``"xyz"``)。この関数の答えの辞書をそのまま渡せば、その ``type`` を読む。
+    6 個の数の角はラジアン。**7 個の数は HALCON の pose** として読む: 7 番目が型の番号(0 = gba、2 = abg、
+    4 = rodriguez)、角は**度**。ほかの番号(``"R(p-T)"``・``"coordinate_system"`` の型)と、四元数らしい 7 個は断る。
+
+    返り値: ``{"pose": 6 個の数(rad), "type": order}``。``"abg"`` でない答えを ``pose_compose`` などに渡さないこと。
+
+    Rewrites the three rotation numbers of a pose in another type; the rigid motion stays the same.
+    """
+    fn = "convert_pose_type"
+    if isinstance(pose, dict):
+        if "pose" not in pose or "type" not in pose:
+            raise ValueError("%s: a dict must be an answer of convert_pose_type ('pose' and 'type')" % fn)
+        if from_order is not None and _pose_type(from_order, fn) != _pose_type(pose["type"], fn):
+            raise ValueError("%s: the dict says its type is %r, not %r" % (fn, pose["type"], from_order))
+        from_order, pose = pose["type"], pose["pose"]
+    if np.ndim(pose) == 1 and np.size(pose) == 7:
+        pose, kind = _halcon_pose(np.asarray(pose, float), fn)
+        if from_order is not None and _pose_type(from_order, fn) != kind:
+            raise ValueError("%s: the type code of the pose says %r, not %r" % (fn, kind, from_order))
+        from_order = kind
+    source, target = _pose_type("xyz" if from_order is None else from_order, fn), _pose_type(order, fn)
+    if np.ndim(pose) == 2 and source != "abg":
+        raise ValueError("%s: a matrix has no pose type, so leave from_order out" % fn)
+    p = _as_pose(pose, fn)
+    if not np.all(np.isfinite(p)):
+        raise ValueError("%s: pose must be finite" % fn)
+    if source == target:
+        return {"pose": p, "type": order}
+    if source == "abg":
+        R = _pose_to_R(p, fn)
+    elif source == "gba":                                     # Rx Ry Rz = (Rz(-rz) Ry(-ry) Rx(-rx))ᵀ
+        R = _pose_to_R(np.r_[p[:3], -p[3:6]], fn).T
+    else:
+        R = quat_to_hom_mat3d(np.r_[1.0, p[3:6]])[:3, :3]      # (1, 軸·tan) は四元数の cos 倍
+    if target == "abg":
+        r = np.array(_R_to_euler(R))
+    elif target == "gba":
+        r = -np.array(_R_to_euler(R.T))
+    else:
+        q = _mat_to_quat(R)
+        if abs(q[0]) < 1e-9:
+            raise ValueError("%s: a turn of 180 deg has no 'rodriguez' form (tan 90 deg)" % fn)
+        r = q[1:] / q[0]
+    return {"pose": np.r_[p[:3], r + 0.0], "type": order}
 
 
 def get_pose_type(pose):
-    """pose の型を返す。この実装の pose は常に ``"point_3d_and_euler_xyz"``(並進 + 角)。
+    """pose の型を返す。数の並びだけの pose は常に ``"point_3d_and_euler_xyz"``(並進 + 角)。
 
-    HALCON の ``get_pose_type`` に合わせた口で、回転の順は ``R = Rz·Ry·Rx``(角はラジアン)。
-    引数の中身は見ない(どの pose を渡しても同じ文字列)。
+    回転の順は ``R = Rz·Ry·Rx``(HALCON の ``'abg'``、角はラジアン)。数の並びからは型を見分けられないので、
+    中身は見ない。:func:`convert_pose_type` の答えの辞書を渡せば、その ``type`` を返す。
     """
+    if isinstance(pose, dict) and "type" in pose:
+        return pose["type"]
     return "point_3d_and_euler_xyz"
 
 
@@ -350,7 +490,7 @@ def convert_point_3d_spher_to_cart(r, lon, lat):
 
 # ── 二重四元数 ─────────────────────────────────────────────────────────────── #
 def pose_to_dual_quat(pose):
-    """pose(6/7 ベクトル、または 3×3 / 4×4 行列)を双対四元数 ``(qr[4], qd[4])`` に(qd = ½·t·qr)。"""
+    """pose(6 個の数、または 3×3 / 4×4 行列)を双対四元数 ``(qr[4], qd[4])`` に(qd = ½·t·qr)。"""
     pose = _as_pose(pose, "pose_to_dual_quat")
     qr = pose_to_quat(pose)
     t = np.concatenate([[0.0], np.asarray(pose[:3], float)])
@@ -410,10 +550,14 @@ def dual_quat_compose(dq1, dq2):
 
 
 def dual_quat_interpolate(dq1, dq2, t=0.5):
-    """二重四元数の補間(pose 経由で並進 lerp + 回転 slerp、dual_quat_interpolate)。"""
+    """二重四元数の補間(pose 経由で並進 lerp + 回転 slerp、dual_quat_interpolate)。
+
+    ``t`` が 0〜1 の外なら、そのまま進み続けるとみなした値を返し、``RuntimeWarning`` を出す。
+    """
+    _warn_outside(t, "dual_quat_interpolate")
     p1, p2 = dual_quat_to_pose(dq1), dual_quat_to_pose(dq2)
     tt = (1 - t) * p1[:3] + t * p2[:3]
-    q = quat_interpolate(pose_to_quat(p1), pose_to_quat(p2), t)
+    q = _slerp(pose_to_quat(p1), pose_to_quat(p2), t)
     pose = np.concatenate([tt, quat_to_pose(q)[3:]])
     return pose_to_dual_quat(pose)
 
