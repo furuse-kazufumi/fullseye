@@ -315,6 +315,39 @@ the same direction one full turn apart is offered when that one rests.
     same answer as one long series (state, since when, cause, counted rejects). Another threshold or version is refused.
   - A constant stream beside the score is named and not watched; the score is.
 
+### Line defects found and measured in the image (new module `linedefects`)
+
+- `line_defects(image, false_per_image=0.1, *, reference=None, score_map=None, threshold=None, ...)`: scratches, cracks and
+  fibres as lines with their ends, length, width, depth (contrast times width), contrast, angle, straightness and gaps, each
+  measure with an error; `read_on` and `note` say where a line was read and when the image does not settle which line it is.
+  `line_reference(images)`: 3 or more good images learnt once. Not yet in the op ledger.
+- With good images two maps are joined, the patch anomaly map and the line score on the image whitened by the good images'
+  spectrum, and the threshold is counted on good images left out for the two together.
+- 960 drawn scratches on eight simulated surfaces, every method cut at 0.1 false regions per image: 575 found, the patch
+  anomaly map alone 531, the Sato filter 281. On 102 photographed defects (four sets by others) 79, the patch map alone 81.
+- Drawn lines on a plain and on an unevenly lit ground, 100 px long and 3 px wide or more: straight, curved, tapered, cut by
+  the image border, crossing, and parallel 6 and 10 px apart all read right, 15 pictures each.
+- Weak grounds, with the numbers, are in the module text: milling marks and cast skin (7 and 10 of 120 found), rolled sheet
+  (53), shot blast (66), and scratches along the streaks of a hairline finish (103 found, about half their length read).
+- 1448 x 1448 on 3 cores: 16 good images learnt in 173 s, one image 7.3 s, 3.1 GiB.
+- What the error bars promise is written down: one bar holds the true value in 68 % of the cases or more, two in 95 %. On
+  180 drawn lines of 1.5 to 20 px every measure does. Not on textured grounds; there the text gives the numbers.
+- A line outside `region=` is not reported inside it, a line that crosses the border ends there; dark and light lines that
+  cross are both read; a mark up to 24 px wide is one line; the ends of a bent line lie on it (`ends_err_px`).
+- 420 drawn scenes of those kinds (a line outside or across the border of the region, crossings, part edges, wide marks,
+  bent lines, a scratch beside an edge): 2 wrong without a note (95 % upper bound 1.5 %), 242 before these changes.
+- Images with many lines take up to twice as long to read (concrete cracks 256 x 256: 1.9 s instead of 1.3 s).
+
+### `scratch_regions`: the edge of a part is no scratch
+
+- A region where the raw image returns to the ground on one side only (a step between two gray levels) is left out of
+  `regions` and `labels`, and `notes` counts them. **Whoever used it to find steps gets none now.**
+
+### `scratch_regions`: counting and line score faster, results unchanged
+
+- The regions of a good image are counted for all thresholds in one pass, and the line score runs over bands of rows. The
+  counts and the line score are the same to the last bit; the whitened image differs by rounding only (scipy.fft).
+
 ## 1.3.7 — 2027-01-01
 
 ### `patchdist_score`: a picture on another pixel scale is refused

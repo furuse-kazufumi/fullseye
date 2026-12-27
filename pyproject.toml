@@ -227,6 +227,7 @@ py-modules = ["partlearn", "bridge_picture", "bridge_table", "bridge_regions", "
   "surfacegrow",
   # 床の上を広がる浅い水(2026-12-27)
   "shallowwater",
+"linedefects", "scratches",
   # opnames: canonical op-name aliases (phase 1 of the naming cleanup, 2026-10-07). api / opassist /
   # imgevolve / the fullseye facade import it, so it must ship.
   "opnames",

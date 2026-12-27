@@ -649,7 +649,7 @@ def test_pending_exposure_shrinks_when_fixed():
 #   formula の write_formula_docx / pptx / html(ファイルを書くので台帳に載せず import formula で呼ぶ)の 3、formula_ops.formula_html の 1。
 #   (独立の点検の直しの前の値) _HIDDEN_FUNCTIONS_TODAY = 2212
 # 2026-12-27 数式の点検の直し: +6。formula_units の 4(単位の換算の内側)、formula_ops の typeset_page(頁を開く時に組む)と plain_symbol。
-_HIDDEN_FUNCTIONS_TODAY = 2311
+_HIDDEN_FUNCTIONS_TODAY = 2315
 
 
 def _hidden_total():
