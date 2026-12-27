@@ -1635,6 +1635,10 @@ EXAMPLES = [
      "summary": "硬貨の写真を 2 値化して番号を付け、object_table で面積・円形度・向き・明るさを 1 行 1 部品で測る。"
                 "object_select に area > 1000 and circularity > 0.85 のような文を渡して選び、落ちた部品ごとの理由を読む。"
                 "object_suggest は良品と不良品の番号から条件の案を出し、見本が少ない時は偶然かもしれないと言う。"},
+    {"id": "arm_writes_text", "task": "workflow", "data": "synthetic",
+     "name": "ロボットの腕(UR5e)が傾いた紙に文字を書く計算",
+     "summary": "文字を線にし、傾いた紙に置き、ペンを持つ 6 軸の腕の関節角を道筋全体で選ぶ。関節角から戻した線と元の線のずれ、"
+                "紙からの浮き、関節の速さ、紙・床・腕自身とのすき間を測る。計算だけで、実機は動かさない。"},
     {"id": "click_select_region", "task": "workflow", "data": "synthetic",
      "name": "硬貨を 1 枚クリックして、その 1 枚だけのマスクと特徴量を出す",
      "summary": "硬貨の写真でクリックした点(marked=x,y)をそのまま blob_select_at に渡し、その硬貨だけのマスクと、"

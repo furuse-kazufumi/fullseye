@@ -753,6 +753,9 @@ import pegsim  # noqa: E402  (柔らかい手首のペグ挿入: MuJoCo の場�
 from pegsim import (  # noqa: E402,F401
     peg_scene_build, peg_set_pose, peg_wrist_render, peg_scene_close, peg_contact_state, peg_two_point_depth_sim, peg_depth_sample_offset, peg_insertion_run, peg_insertion_grid,
 )
+import armkin  # noqa: E402  (関節が一列に並ぶ腕の運動学: DH・URDF・順/逆・ヤコビ行列。台帳は opsdrive "armkin")
+import armpath  # noqa: E402  (線 → 関節角の列、書いた線の誤差、貫通の確認。台帳は opsdrive "armkin")
+import strokefont  # noqa: E402  (線だけの文字: Hershey と、書体の細線化。台帳は opsdrive "armkin")
 import puck  # noqa: E402  (エアホッケーのパック追跡・予測・打ち返し: 閉形式と外部シムの台で、学習なし。台帳は opsdrive "puck")
 from puck import (  # noqa: E402,F401
     puck_challenge_mjcf, puck_mujoco_run,
