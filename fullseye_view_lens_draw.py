@@ -235,7 +235,8 @@ def section(model, width, height, theme="instrument", measure=None, draft=False)
     measure = measure or text_width
     r, c, frame, t = model.result, palette(theme), Frame(model, width, height), model.t
     surf, ops, thin = r.system["surfaces"], [], {}
-    chosen = model.selection[1] if model.selection and model.selection[0] == "surface" else None
+    hidden = model.hidden
+    chosen = model.selection[1] if model.selection and model.selection[0] == "surface" and "selection" not in hidden else None
     ops.append(("rect", 0, 0, width, height, c["ground"], None))
     ops.append(("clip", 0, frame.y, width, frame.h))
     left, right = frame.mm(0, 0)[0], frame.mm(width, 0)[0]
@@ -285,14 +286,14 @@ def section(model, width, height, theme="instrument", measure=None, draft=False)
         size = half if z == r.image_z else max(max(abs(f) for f in r.fields), 0.4 * max(r.semi))
         (x, ya), (_, yb) = frame.px(z, -size), frame.px(z, size)
         ops.append(("line", float(x), float(ya), float(x), float(yb), c["text"], 1.6, dash))
-    for x, y, how in handles(model, frame):
+    for x, y, how in handles(model, frame) if "selection" not in hidden else ():
         ops.append(("marks", np.array([[x, y]]), "diamond" if how == "move" else "disc", 9, c["accent"]))
     ops.append(("end",))
     if frame.names:
-        ops += _names(model, r, frame, c, measure, rims, chosen)
+        ops += _names(model, r, frame, c, measure, rims, chosen)[:1 if "names" in hidden else None]      # hidden: the ground stays, nothing moves
     if frame.rows:
-        ops += _dimensions(r, frame, c, t, measure)
-    return ops + _foot(model, r, frame, c, t, measure) if frame.foot else ops
+        ops += _dimensions(r, frame, c, t, measure)[:1 if "dimensions" in hidden else None]
+    return ops + _foot(model, r, frame, c, t, measure)[:1 if "scale" in hidden else None] if frame.foot else ops
 
 
 def _to_edge(r, i, edge):
@@ -341,7 +342,7 @@ def _rays(model, r, frame, theme, c, draft):
     for shape, points in marks.items():
         ops.append(("marks", np.array(points), shape, 7, c["err"] if shape != "total" else c["warn"]))
     s = model.selection
-    if s and s[0] == "ray":
+    if s and s[0] == "ray" and "selection" not in model.hidden:
         points = fans(r, frame, s[1], s[2])[s[3]]
         pieces = seen(points[None], frame)
         ops += [("rays", pieces, c["ground"], 6, None), ("rays", pieces, c["text"], 2.8, None)]

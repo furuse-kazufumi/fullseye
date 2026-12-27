@@ -533,7 +533,7 @@ class FeatureModel(Picking):
         self.columns = [k for k in old.columns if k in self._pixels] or self.columns
         if old.sorting[0] in self.keys or old.sorting[0] in ("number", "verdict"):
             self.sorting = old.sorting
-        self.only, self.show_numbers, self.drawn, self.layout = old.only, old.show_numbers, old.drawn, old.layout
+        self.only, self.show_numbers, self.drawn, self.layout, self.unmarked = old.only, old.show_numbers, old.drawn, old.layout, old.unmarked
         self.by_person, self.rule, self.gather = old.by_person, old.rule, old.gather
         self.columns_by_person = old.columns_by_person
         if old.then and old.then[0] in (*self.keys, "number", "verdict"):
@@ -1132,7 +1132,10 @@ class FeatureModel(Picking):
         base = self.grey8()
         base = np.repeat(base[:, :, None], 3, 2) if base.ndim == 2 else base[:, :, :3]
         base = np.repeat(np.repeat(base, times, 0), times, 1)
-        states, chosen, marks = np.concatenate([[0], self.states()]), np.concatenate([[False], self.selected]), []
+        selected = self.seen_selection()
+        states, chosen, marks = np.concatenate([[0], self.states()]), np.concatenate([[False], selected]), []
+        if self.drawn == "off":                                  # as in the window: only what is selected is drawn
+            states[~chosen] = 0
         for layer in self.index[None] if self.layers is None else self.layers:
             index = np.repeat(np.repeat(layer, times, 0), times, 1)
             state = states[index]
@@ -1150,16 +1153,22 @@ class FeatureModel(Picking):
         for mark in marks:                                       # last: a selected region is seen whole, also below others
             base[mark] = SELECTED_COLOUR
         picture = Image.fromarray(base)
-        if self.count and (self.show_numbers != "off" or self.selected.any()):
+        if self.count and (self.show_numbers != "off" or selected.any()):
             pen, size = ImageDraw.Draw(picture), max(12, min(base.shape[:2]) // 60)
             font = ImageFont.load_default(size)
             for i in np.argsort(-self._pixels["area"], kind="stable")[:2000].tolist():
                 x, y, wide, high = (v * times for v in self.box(i))
                 text = str(self.numbers[i])
-                if (self.show_numbers != "off" or self.selected[i]) and pen.textlength(text, font) < wide and size < high:
+                if (self.show_numbers != "off" or selected[i]) and pen.textlength(text, font) < wide and size < high:
                     pen.text(((self._pixels["x"][i] + 0.5) * times, (self._pixels["y"][i] + 0.5) * times), text, "white" if self.passing[i] else "#d0d0d0",
                              font, "mm", stroke_width=2, stroke_fill="black")
         return picture
+
+    unmarked = False                                             # the window does not show what is selected
+
+    def seen_selection(self):
+        """The selected regions, as far as they are marked in the picture."""
+        return np.zeros(self.count, bool) if self.unmarked else self.selected
 
     def states(self):
         """One code per region: 1 meets the condition, 2 does not (pale), 3 meets it but lies outside of the limits."""

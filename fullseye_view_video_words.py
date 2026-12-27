@@ -56,7 +56,7 @@ WORDS = {
     "Zoom in": ("拡大", "放大", "放大", "확대", "Vergrößern", "Agrandir"),
     "Zoom out": ("縮小", "缩小", "縮小", "축소", "Verkleinern", "Réduire"),
     "Copy as picture": ("画像としてコピー", "复制为图片", "複製為圖片", "그림으로 복사", "Als Bild kopieren", "Copier comme image"),
-    "Copy what is visible": ("見えている範囲をコピー", "复制可见部分", "複製可見範圍", "보이는 부분 복사", "Sichtbares kopieren", "Copier la partie visible"),
+    "Copy as seen in the window": ("見えているとおりにコピー", "按窗口所见复制", "按視窗所見複製", "창에 보이는 그대로 복사", "Wie im Fenster zu sehen kopieren", "Copier tel que visible"),
     "Copy position and value": ("位置と値をコピー", "复制位置和数值", "複製位置與數值", "위치와 값 복사", "Position und Wert kopieren", "Copier la position et la valeur"),
     "Copy the curve as a table": ("曲線を表としてコピー", "将曲线复制为表格", "將曲線複製為表格", "곡선을 표로 복사", "Kurve als Tabelle kopieren", "Copier la courbe en tableau"),
     "Save this frame…": ("このコマを保存…", "保存此帧…", "儲存此影格…", "이 프레임 저장…", "Dieses Bild speichern…", "Enregistrer cette image…"),

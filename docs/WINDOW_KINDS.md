@@ -117,3 +117,33 @@ The cube stands beside the axes, the scale, the colour scale and the place of hi
 while it is held, and does not come while the solid is turned. The part is `fullseye_view_nook.py`: any small widget over a content can use it.
 
 A new kind of window needs an entry in `RULES`, and a pane with a content of fixed proportions a method `shown()`: the size of that content.
+
+## What lies over the content
+
+Everything below can be hidden by kind. The menus list only what there is in the window at the moment.
+
+| Window | Laid over the content (`name`) |
+|---|---|
+| picture | cross or rectangle (`mark`), regions of a linked table and what is selected in a linked distribution (`selection`), borders and values of large pixels (`grid`), colour bar (`colours`) |
+| regions | colours and outlines (`regions`), numbers (`numbers`), what is selected (`selection`) |
+| 3-D | cross (`mark`), axes (`axes`), scale bar and the factor of the heights (`scale`), colour bar (`colours`) |
+| distribution | selected range (`selection`), legend (`legend`) |
+| graph | legend (`legend`), lines of the limits (`limits`) |
+| timing | legend (`legend`), lines of the limits (`limits`), selected bar (`selection`) |
+| lens | names of surfaces and glasses (`names`), dimensions (`dimensions`), scale bar (`scale`), selected surface or ray (`selection`) |
+| diagram | selected and found elements (`selection`), lines of the time (`time`), overview (`map`) |
+| film | cross or rectangle (`mark`), captions (`captions`) |
+| text, table, number | nothing |
+
+- The eye (H) hides all, and brings back the combination from before. It stands left of the pin, in the title bar or in the row, and goes first when there is little room;
+  the key and the menus stay. It is pale when there is nothing to hide.
+- The choice belongs to the window: the next result in it keeps it, a new window shows everything.
+- "Tidy for a screenshot" (Shift+H) hides the buttons, the small pictures and the cube, too, and is not remembered. Esc, the right mouse button and the eye end it.
+- "Copy as seen in the window" has what is shown, never the buttons, the cube or what follows the mouse. "Copy only the original picture" never has any of it. A file name
+  such as `result.seen.png` saves the picture as seen.
+- The numbers of the regions are the same switch as "Numbers" in that window.
+
+Calls: `show(x, overlays=...)`, `windows("overlays", "W1", what=...)`, `fullseye show --overlays ...`, `fullseye windows overlays W1 ...`, and the same in MCP. The words:
+`none`, `all`, `back`, `tidy`, names alone for only these (`"legend scale"`), or changes (`"legend off, scale on"`, `"-legend +scale"`).
+
+A new kind of window takes `fullseye_view_overlays.Overlays` as a second base class, says in `present()` what there is, and asks `name in self.hidden` where it paints.

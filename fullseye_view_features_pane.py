@@ -17,6 +17,7 @@ import numpy as np
 
 import fullseye_view_choice
 import studio_theme
+from fullseye_view_overlays import Overlays
 from fullseye_view_features_model import DRAWN, HELP, KIND, NUMBERS, SELECTED_COLOUR, SETS, FeatureModel
 from fullseye_view_features_words import word
 from fullseye_view_widget import _numbers, _with_text, _zoom, cross, eight_bit, icon, qimage, to_clipboard
@@ -86,6 +87,12 @@ def pane_class(QtWidgets, QtGui, QtCore):
     class Mark(QtWidgets.QGraphicsItem):
         """The selected regions on the picture of another window: a thin colour inside and the whole outline."""
 
+        overlay = "selection"                                    # as the picture window calls it, which can hide it
+
+        def there(self):
+            model = self.link.pane.model
+            return model is not None and self.link.fits() and bool(model.selected.any())
+
         def __init__(self, link):
             super().__init__()
             self.link, self.made, self.parts = link, None, []
@@ -97,7 +104,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         def paint(self, painter, option, widget=None):
             model = self.link.pane.model
-            if model is None or not self.link.fits() or not model.selected.any():
+            if not self.there() or self.overlay in self.link.other.hidden:
                 return
             if self.made != (id(model), model.revision):
                 self.made, self.parts = (id(model), model.revision), [outline(model, row) for row in np.flatnonzero(model.selected)[:200].tolist()]
@@ -401,7 +408,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             if self._over is None or self._over[0] != model.revision:
                 x, y, layers = sample
                 state = np.zeros(model.count + 1, np.uint8)
-                state[1:] = model.states() + 4 * model.selected
+                state[1:] = model.states() + 4 * model.seen_selection()
                 if self._cells is not None:
                     pixels = self._density(state)
                     image = QtGui.QImage(pixels.data, pixels.shape[1], pixels.shape[0], pixels.strides[0], QtGui.QImage.Format.Format_ARGB32_Premultiplied)
@@ -414,7 +421,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 seen, place = layers[0]
                 code = state[seen]
                 code |= self._drawn(code, place)
-                if model.selected.any():                         # a selected region gets a thicker outline
+                if model.seen_selection().any():                 # a selected region gets a thicker outline
                     edge = (code & 12) == 12
                     thick = self._thick(edge)
                     if model.usual_side() * self.scale < 24:     # a small region must stay visible inside its outline
@@ -516,18 +523,18 @@ def pane_class(QtWidgets, QtGui, QtCore):
             return self._texts[1]
 
         def _place_numbers(self, sample):
-            model, how = self.model, self.model.show_numbers
+            model, how, selected = self.model, self.model.show_numbers, self.model.seen_selection()
             x0, y0, wide, high = self.visible()
             xs, ys = model.pixels("x"), model.pixels("y")
             here = (xs >= x0 - 0.5) & (xs <= x0 + wide - 0.5) & (ys >= y0 - 0.5) & (ys <= y0 + high - 0.5)
             total = int(np.count_nonzero(here))
-            chosen = np.flatnonzero(here & model.selected)
+            chosen = np.flatnonzero(here & selected)
             few = len(chosen) <= NUMBERS_SURE                    # so many are always shown; of more only those with room, from all over the picture
             chosen = chosen[np.linspace(0, len(chosen) - 1, min(len(chosen), NUMBERS_MOST)).astype(np.int64)]
             others = np.zeros(0, np.int64)
             if how != "off":
                 most = NUMBERS_ALL if how == "on" else NUMBERS_MOST
-                others = np.flatnonzero(here & ~model.selected)
+                others = np.flatnonzero(here & ~selected)
                 size = model.pixels("box_w")[others] * model.pixels("box_h")[others]
                 if len(others) > most:                           # the largest ones, without looking at all pairs; equal ones from all over the picture
                     limit = np.partition(size, -most)[-most]
@@ -590,6 +597,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             return row, x, y, text, wide, None
 
         left_out = (0, 0)
+        bare = False                                             # for a copy: without what follows the mouse
 
         def under(self):
             """The row under the mouse, or -1: its number is always shown."""
@@ -632,7 +640,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.painted.emit()
 
         def _draw_marks(self, pen):
-            model, rows = self.model, np.flatnonzero(self.model.selected)
+            model, selected = self.model, self.model.seen_selection()
+            rows = np.flatnonzero(selected)
             if len(rows) <= 200:                                 # small regions need a ring to be found
                 pen.setRenderHint(Antialias, True)
                 pen.setPen(QtGui.QPen(magenta, 2))
@@ -642,7 +651,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                         pen.drawEllipse(QtCore.QPointF(*self.to_widget(x + width / 2, y + height / 2)), 9, 9)
                 pen.setRenderHint(Antialias, False)
             high = self.fontMetrics().ascent() + 1
-            tags, row = self.numbers(), self._hover
+            tags, row = self.numbers(), -1 if self.bare or model.unmarked and model.show_numbers == "off" else self._hover
             if row >= 0 and all(t[0] != row for t in tags):
                 nothing = np.zeros((self.height() // 4 + 2, self.width() // 4 + 2), bool)
                 tags = [*tags, self._tag(row, nothing, nothing, True)]
@@ -650,13 +659,13 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 if line is not None:
                     pen.setPen(QtGui.QPen(QtGui.QColor(0, 0, 0, 150), 3))
                     pen.drawLine(QtCore.QLineF(*line))
-                    pen.setPen(QtGui.QPen(magenta if model.selected[row] else QtGui.QColor(235, 235, 235), 1))
+                    pen.setPen(QtGui.QPen(magenta if selected[row] else QtGui.QColor(235, 235, 235), 1))
                     pen.drawLine(QtCore.QLineF(*line))
-                box, passes, chosen = QtCore.QRectF(x - wide / 2, y - high / 2, wide, high), model.passing[row], model.selected[row]
+                box, passes, chosen = QtCore.QRectF(x - wide / 2, y - high / 2, wide, high), model.passing[row], selected[row]
                 pen.fillRect(box, magenta if chosen else QtGui.QColor(0, 0, 0, 165 if passes else 90))
                 pen.setPen(QtGui.QColor("black") if chosen else QtGui.QColor("white") if passes else QtGui.QColor(215, 215, 215))
                 pen.drawText(box, int(Align.AlignCenter), text)
-            if self._band is not None:
+            if self._band is not None and not self.bare:
                 pen.setPen(QtGui.QPen(magenta, 1, Qt.PenStyle.DashLine))
                 pen.drawRect(QtCore.QRect(self._press, self._band).normalized())
 
@@ -1198,7 +1207,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             else:
                 super().keyPressEvent(event)
 
-    class FeaturePane(QtWidgets.QWidget):
+    class FeaturePane(Overlays, QtWidgets.QWidget):
         """Picture and table side by side or one below the other; the methods are those of ``fullseye_view_service.PANE``."""
 
         kind = KIND
@@ -1215,6 +1224,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             super().__init__(parent)
             self.model, self.serial, self.newest, self.file_name = None, 0, -1, "features.csv"
             self.link = None                                     # with the window that shows the picture
+            self._before_off = {}
             self._error, self._share = "", {}                    # part of the picture, as the person has set it for each direction
             self.canvas, self.table = Canvas(self), Table(self)
             self.actions_by_name = {
@@ -1499,6 +1509,41 @@ def pane_class(QtWidgets, QtGui, QtCore):
             labels = self.model.labels()
             return [labels.astype(np.int32) if labels.max(initial=0) < 2 ** 31 else labels]
 
+        # -- what lies over the picture: numbers and regions have a switch of their own, which means the same ------ #
+        _SWITCHES = {"numbers": ("show_numbers", "auto"), "regions": ("drawn", "outline")}
+
+        def present(self):
+            model = self.model
+            if model is None or not model.count:
+                return ()
+            return ("regions", "numbers", *["selection"] * bool(model.selected.any()))
+
+        @property
+        def hidden(self):
+            if self.model is None:
+                return self._hidden
+            return self._hidden - set(self._SWITCHES) | {name for name, (key, _) in self._SWITCHES.items() if getattr(self.model, key) == "off"}
+
+        @hidden.setter
+        def hidden(self, names):
+            names = frozenset(names)
+            if names == self.hidden:
+                return
+            self._hidden, model = names, self.model
+            if model is None:
+                return
+            for name, (key, usual) in self._SWITCHES.items():
+                now = getattr(model, key)
+                if name in names and now != "off":
+                    self._before_off[name] = now                 # "on" comes back as "on"
+                    setattr(model, key, "off")
+                elif name not in names and now == "off":
+                    setattr(model, key, self._before_off.get(name, usual))
+            model.unmarked = "selection" in names
+            model.revision += 1
+            self.canvas._texts = None
+            self._refresh()
+
         def marked(self):
             return self.model.marked() if self.model is not None else None
 
@@ -1506,7 +1551,11 @@ def pane_class(QtWidgets, QtGui, QtCore):
             """Write the clipboard and return the note for the person. *what*: rows (for spreadsheets), picture, csv, json or command."""
             model, what = self._need(), what or "rows"
             if what == "picture":
-                image = self.grab().toImage().convertToFormat(QtGui.QImage.Format.Format_RGB32)
+                self.canvas.bare = True
+                try:
+                    image = self.grab().toImage().convertToFormat(QtGui.QImage.Format.Format_RGB32)
+                finally:
+                    self.canvas.bare = False
                 png = QtCore.QBuffer()
                 png.open(QtCore.QIODevice.OpenModeFlag.WriteOnly)
                 image.save(png, "PNG")
@@ -1518,7 +1567,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     data.setData('application/x-qt-windows-mime;value="PNG"', png.data())
                     return data
                 to_clipboard(QtGui, content)
-                return word("copied")
+                return self.without(word("copied"))
             self._to_clipboard(what, self._text_of(what, model))
             return word("copied")
 

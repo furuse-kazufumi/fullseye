@@ -17,6 +17,7 @@ import studio_theme
 
 from fullseye_time import FORMAT, KINDS, Report, _round, number, parse_limit, parse_rule, shown_ms, text_limit, text_ms
 from fullseye_time_widget import tr
+from fullseye_view_overlays import Overlays
 
 COLOURS = {"compute": "accent", "read": "ok", "write": "ok", "display": "title", "load": "off", "start": "off", "other": "off"}
 PLOTS = ("steps", "compare", "cycles")
@@ -146,7 +147,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
         def __init__(self, parent, room):
             super().__init__(parent)
             self.room, self.big, self.how, self.facts, self.badge = room, "", "", "", None
-            self.legend = False                                  # is there a line for computing and waiting below the bars?
+            self.hidden = frozenset()
+            self.legend, self.fits = False, False                # is there a line for computing and waiting below the bars?
             self.ensurePolished()
             self.setFixedHeight(self.ROW + self.fontMetrics().height() + 8)
             self.setMinimumWidth(1)
@@ -193,7 +195,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
             p.drawText(line, middle, small.elidedText(rest, Qt.TextElideMode.ElideRight, line.width()))
             signs = ((tr("computing"), colour("text")), (tr("waiting"), colour("off", 90)))
             need = sum(small.horizontalAdvance(word) + 34 for word, _ in signs)
-            if self.legend and need + small.horizontalAdvance(rest) + 20 < line.width():
+            self.fits = need + small.horizontalAdvance(rest) + 20 < line.width()
+            if self.legend and self.fits and "legend" not in self.hidden:
                 at = line.right() - need + 12
                 for word, ink in signs:
                     p.fillRect(at, line.center().y(), 16, 3, ink)
@@ -214,6 +217,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.lanes, self.samples, self.limit, self.lines = {}, np.empty(0), None, {}
             self.plot, self.ranges, self.home, self.origin, self.keys = "steps", {}, None, 0.0, {}
             self.chosen = None                                   # key of the selected row of the table
+            self.hidden = frozenset()                            # what the pane does not show
             self.mouse, self._press, self._moved, self._kept = None, None, False, (None, None)
             self.setMouseTracking(True)
             self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -421,7 +425,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             return name if kind == "compute" else tr(kind) if name in (kind, "") else "%s: %s" % (tr(kind), name)
 
         def _picked(self, lanes, a, b):
-            key = self.chosen
+            key = None if "selection" in self.hidden else self.chosen
             if key in self.keys:                                 # the position of this row among the steps
                 return lanes.step[a:b] == self.keys[key]
             if key and key[0] == "phase" and key[1] in KINDS:
@@ -480,7 +484,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             words = []
             for name, role, line in (("limit", "err", Qt.PenStyle.DashLine), ("p99", "warn", Qt.PenStyle.DashLine), ("median", "text", Qt.PenStyle.SolidLine)):
                 value = self.limit if name == "limit" else self.lines.get(name)
-                if value is None or value > top:
+                if value is None or value > top or "limits" in self.hidden:
                     continue
                 height = round(field.bottom() - value / top * field.height())
                 p.setPen(QtGui.QPen(colour(role), 1, line))
@@ -765,7 +769,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
         pixmap.setDevicePixelRatio(2)
         return QtGui.QIcon(pixmap)
 
-    class TimingPane(QtWidgets.QWidget):
+    class TimingPane(Overlays, QtWidgets.QWidget):
         """The pane for times; the methods are those of ``fullseye_view_service.PANE``."""
 
         kind = "timing"
@@ -1141,6 +1145,20 @@ def pane_class(QtWidgets, QtGui, QtCore):
             return [[tr(c) for c in model.columns]] + [[model.text(r, c) for c in range(len(model.columns))]
                                                        for r in model.rows if only is None or r["key"] == only]
 
+        # -- what lies over the bars -------------------------------------------------- #
+        def present(self):
+            chart = self.chart
+            if self.item is None:
+                return ()
+            lines = chart.plot == "cycles" and (chart.limit or any(v is not None for v in chart.lines.values()))
+            return [name for name, there in (("legend", self.head.legend and self.head.fits), ("limits", lines), ("selection", chart.chosen is not None)) if there]
+
+        def overlays_changed(self):
+            self.chart.hidden = self.head.hidden = self.hidden
+            self.chart._kept = None, None
+            self.chart.update()
+            self.head.update()
+
         def image(self):
             """The whole pane without buttons and mouse."""
             tools = [w for w in self.findChildren(QtWidgets.QWidget, "view_tools") if not w.isHidden()]
@@ -1177,7 +1195,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     data.setHtml("<table>%s</table>" % "".join("<tr>%s</tr>" % "".join("<td>%s</td>" % html.escape(c) for c in row) for row in rows))
                 return data
             to_clipboard(QtGui, content)
-            return tr("copied")
+            return self.without(tr("copied")) if what == "picture" else tr("copied")
 
         def report(self):
             """The report as it came, for a file."""
@@ -1220,7 +1238,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             dialog.setAcceptMode(QtWidgets.QFileDialog.AcceptMode.AcceptSave)
             dialog.setDefaultSuffix("png")
             dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-            dialog.fileSelected.connect(lambda path: self._try(lambda: self.save(path) or tr("saved: %s") % os.path.basename(path)))
+            dialog.fileSelected.connect(lambda path: self._try(lambda: self.save(path) or self.saved(tr("saved: %s") % os.path.basename(path), path)))
             self.dialog = dialog
             dialog.open()
 

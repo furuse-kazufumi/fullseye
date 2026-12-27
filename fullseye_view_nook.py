@@ -35,7 +35,7 @@ def nook_class(QtWidgets, QtGui, QtCore):
             """Which corner, and does it hide? What begins to hide is seen for a moment, so that one knows where it went."""
             began, self.corner, self.hides = hides and not self.hides, corner, hides
             self.coming.stop()
-            self.thing.setVisible(self.fits and (not hides or began or not self.thing.isHidden()))
+            self.thing.setVisible(self.fits and not self.pane.tidy and (not hides or began or not self.thing.isHidden()))
             self.show_sign()
             if hides and not self.thing.isHidden():
                 self.leaving.start(rows.PEEK)
@@ -46,11 +46,11 @@ def nook_class(QtWidgets, QtGui, QtCore):
                 one.move(*map(round, spot_in(self.corner, room, (one.width(), one.height()))))
             if fits != self.fits:
                 self.fits = fits
-                self.thing.setVisible(fits and not self.hides)
+                self.thing.setVisible(fits and not self.hides and not self.pane.tidy)
             self.show_sign()
 
         def show_sign(self):
-            self.sign.setVisible(self.hides and self.fits and self.thing.isHidden())
+            self.sign.setVisible(self.hides and self.fits and self.thing.isHidden() and not self.pane.tidy)
 
         def arrive(self):
             """The mouse has stayed there. It rests: the system tells the thing only at the next movement that the mouse is over it."""
@@ -58,7 +58,7 @@ def nook_class(QtWidgets, QtGui, QtCore):
             self.come()
 
         def come(self, stay=0):
-            if self.hides and self.fits:
+            if self.hides and self.fits and not self.pane.tidy:
                 self.thing.show()
                 self.thing.raise_()
                 self.show_sign()

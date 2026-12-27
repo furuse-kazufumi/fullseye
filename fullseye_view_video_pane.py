@@ -23,6 +23,7 @@ import studio_theme
 from fullseye_view_video_model import CURVES, SHOWS, SPEEDS, Model, clock_text
 from fullseye_view_video_source import eight_bit, resized, value_range
 from fullseye_view_video_words import tr
+from fullseye_view_overlays import Overlays
 
 FULL_SECONDS = 60.0                                              # a frame that is to be saved may take this long to compute
 
@@ -136,6 +137,9 @@ def pane_class(QtWidgets, QtGui, QtCore):
             return self
 
         def caption(self):
+            return 0 if "captions" in self.pane.hidden else self.caption_room()
+
+        def caption_room(self):
             return self.fontMetrics().height() + 8
 
         def rooms(self):
@@ -173,7 +177,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     for i, (what, room) in enumerate(self.rooms()):
                         if i:
                             p.fillRect(room.x() - 6, 0, 6, self.height(), colour("line"))
-                        self._caption(p, what, room, frame)
+                        if self.caption():
+                            self._caption(p, what, room, frame)
                         self._picture(p, what, room, frame)
             self.pane.painted.emit(self.pane.serial)
 
@@ -247,7 +252,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             elif c > a and d > b:
                 p.setRenderHint(QtGui.QPainter.RenderHint.SmoothPixmapTransform, scale < 1 or frame.approx)
                 p.drawImage(Rect(a, b, c - a, d - b), image, Rect((a - left) * fx, (b - top) * fy, (c - a) * fx, (d - b) * fy))
-            mark = self._band or model.point
+            mark = self._band or (None if "mark" in self.pane.hidden else model.point)
             for thick, role in ((4 * ratio, "bg0"), (2 * ratio, "annot")) if mark else ():
                 p.setPen(pen(role, thick))
                 if len(mark) == 4:
@@ -648,7 +653,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 p.setPen(colour("warn" if self.model.dropped_now() else "muted"))
                 p.drawText(room, int(MIDDLE | TO_RIGHT), right)
 
-    class VideoPane(QtWidgets.QWidget):
+    class VideoPane(Overlays, QtWidgets.QWidget):
         """The pane for moving pictures; the methods are those of ``fullseye_view_service.PANE``."""
 
         kind = "video"
@@ -706,7 +711,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             act("zoom_in", "Zoom in", lambda: self.set_view("in"), "Ctrl+=", "Ctrl++")
             act("zoom_out", "Zoom out", lambda: self.set_view("out"), "Ctrl+-")
             act("copy", "Copy as picture", lambda: self._copy_and_say("picture"), "Ctrl+C")
-            act("copy_visible", "Copy what is visible", lambda: self._copy_and_say("visible"))
+            act("copy_visible", "Copy as seen in the window", lambda: self._copy_and_say("visible"))
             act("copy_value", "Copy position and value", lambda: self._copy_and_say("value"), "Ctrl+Shift+C")
             act("copy_curve", "Copy the curve as a table", lambda: self._copy_and_say("curve"))
             act("save", "Save this frame…", lambda: self.save_dialog(False), "Ctrl+S")
@@ -909,7 +914,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
         def shown(self):
             """Width and height of the pictures side by side, and the pixels between and below them that this pane needs itself."""
             many, (width, height) = len(self.model.panels()), self.model.size
-            return self.model.count and (many * width, height, 6 * (many - 1), self.canvas.caption() + self.height() - self.canvas.height())
+            return self.model.count and (many * width, height, 6 * (many - 1), self.canvas.caption_room() + self.height() - self.canvas.height())
 
         def view(self):
             return self.model.view()
@@ -970,6 +975,15 @@ def pane_class(QtWidgets, QtGui, QtCore):
             values = self.model.values(*point)
             return {"point": list(point), "value": values.get("result", values.get("original", ""))}
 
+        # -- what lies over the picture ---------------------------------------------------- #
+        def present(self):
+            model = self.model
+            return () if model.error or not model.count else ("captions", *["mark"] * (model.point is not None))
+
+        def overlays_changed(self):
+            self.canvas.update()
+            self.say_status()                                    # without the captions the picture has more room
+
         def copy(self, what=None):
             """Write the clipboard and return the note for the person. Only called when somebody asks for it."""
             what, model, data, note = what or "picture", self.model, QtCore.QMimeData(), tr("copied")
@@ -987,7 +1001,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 data.setText(model.to_csv("\t"))
             else:
                 if what == "visible":
-                    image = self.grab().toImage()
+                    self.canvas.cursor = None                    # the cross that follows the mouse is no part of it
+                    image = self.canvas.grab().toImage()
                 else:
                     image = level_image(model.frame, model._what(), 1e9) or level_image(model.frame, "original", 1e9)
                     if image is None:
