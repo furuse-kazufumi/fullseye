@@ -5,7 +5,7 @@
 
 本倉庫把「為什麼是這樣」寫在**原始碼註解**裡。其中標了 `★` 的是真正管用的部分——量出來的結論、踩過的坑、這樣做的理由。本頁由它們機械彙集而成，正本在原始碼一側，因此兩者不會走樣。
 
-**翻譯進度**：610 / 2131 條。未翻譯的條目照原文（日文）顯示——悄悄回退到原文會看著像已翻譯，所以沒譯就明說沒譯。
+**翻譯進度**：609 / 2130 條。未翻譯的條目照原文（日文）顯示——悄悄回退到原文會看著像已翻譯，所以沒譯就明說沒譯。
 
 
 ## `_archive_tarxz.py`
@@ -231,7 +231,7 @@
 - **L342** — ★注意符號:頂點按 (row, col) 順序排列,所以 ``_monotone_chain`` 回傳的朝向是(把 row 視為 x 的)逆時針 = 螢幕上為順時針。內側是外積**非負**的一側(寫成 ``<= 0`` 會讓所有物體 solidity 為 0)。
 - **L548** _(ja)_ — ★2026-11-09 点検: 以前は n = labels.max() を返し、ラベル 2 を消した像で n = 5・配列の長さ 4 と 食い違った(docstring は「長さ n の配列」)。n は実際に返す物体の数にする。
 - **L1041** — ★僅靠侵蝕**只會出現一側**。編號較小的物體,即使旁邊來了編號較大的物體,鄰域最小值仍是自己,因而被判為「內部」(2026-09-06 實測:在 1 與 2 相接的列,1 一側的輪廓消失了)。同時看膨脹就得到「鄰域中有與自己不同的編號」這一對稱判定。
-- **L1232** _(ja)_ — ★2026-12-25: h-maxima are the REGIONAL MAXIMA of the reconstruction (Soille, ch. 6). ``sub - rec > 0`` is the h-dome, which also holds every low bump: a side peak 1 above its saddle got a seed at h=3. The factor keeps a peak that stands exactly ``h`` high ("at least h").
+- **L1235** _(ja)_ — ★2026-12-25: h-maxima are the REGIONAL MAXIMA of the reconstruction (Soille, ch. 6). ``sub - rec > 0`` is the h-dome, which also holds every low bump: a side peak 1 above its saddle got a seed at h=3. The factor keeps a peak that stands exactly ``h`` high ("at least h").
 
 ## `calib.py`
 
@@ -381,9 +381,8 @@
 
 ## `examples/blob_split_tour.py`
 
-- **L94** — ★實測（honest）：高度 2 < h 的條上也會立起種子。blob_seeds 以殘差 ``f - R > 0`` 作為種子，但若對每個分量以背景 0 重建，峰高 M < h 的分量得到 R = M - h < 0，於是殘差在該分量的全部像素乃至背景 1 px 的邊緣都為正（skimage 的 h_maxima 以 ``殘差 >= h`` 剔除）。不修改實作，僅作報告。此處去掉條的種子，驗算「無種子團塊」的路徑。
-- **L125** — ★交換種子的編號,分割線也不會移動(由形狀決定,而不是編號)。
-- **L145** — ★當 h 超過較低山峰高出頸部的高度(16 - 10.07 = 5.93)時,兩個種子合併為一個。
+- **L113** — ★交換種子的編號,分割線也不會移動(由形狀決定,而不是編號)。
+- **L133** — ★當 h 超過較低山峰高出頸部的高度(16 - 10.07 = 5.93)時,兩個種子合併為一個。
 
 ## `examples/coherence_scanning.py`
 

@@ -5,7 +5,7 @@
 
 Dieses Repository hält das *Warum* in **Kommentaren im Quellcode** fest. Die mit `★` markierten sind die tragenden — was gemessen wurde, was schiefging, warum es so gebaut ist. Diese Seite sammelt sie maschinell ein; maßgeblich ist der Quellcode, daher können beide nicht auseinanderlaufen.
 
-**Übersetzungsstand**: 610 von 2131. Nicht übersetzte Einträge stehen im japanischen Original — ein stiller Rückfall sähe aus wie eine Übersetzung, darum wird eine fehlende Übersetzung als fehlend ausgewiesen.
+**Übersetzungsstand**: 609 von 2130. Nicht übersetzte Einträge stehen im japanischen Original — ein stiller Rückfall sähe aus wie eine Übersetzung, darum wird eine fehlende Übersetzung als fehlend ausgewiesen.
 
 
 ## `_archive_tarxz.py`
@@ -231,7 +231,7 @@ Dieses Repository hält das *Warum* in **Kommentaren im Quellcode** fest. Die mi
 - **L342** — ★Auf das Vorzeichen achten: Die Eckpunkte sind als (row, col) geordnet, daher ist die von ``_monotone_chain`` zurückgegebene Orientierung (row als x betrachtet) gegen den Uhrzeigersinn = auf dem Bildschirm im Uhrzeigersinn. Das Innere ist die Seite, auf der das Kreuzprodukt **nicht negativ** ist (mit ``<= 0`` geschrieben ergab sich für alle Objekte solidity 0).
 - **L548** _(ja)_ — ★2026-11-09 点検: 以前は n = labels.max() を返し、ラベル 2 を消した像で n = 5・配列の長さ 4 と 食い違った(docstring は「長さ n の配列」)。n は実際に返す物体の数にする。
 - **L1041** — ★Erosion allein **liefert nur eine Seite**. Ein Objekt mit kleinerer Nummer bleibt, selbst wenn ein Objekt mit größerer Nummer benachbart ist, selbst das Minimum der Nachbarschaft und wird als "Inneres" beurteilt (2026-09-06 gemessen: in der Spalte, in der 1 und 2 sich berühren, verschwand die Kontur auf der Seite von 1). Betrachtet man Erosion und Dilatation zusammen, ergibt sich das symmetrische Urteil "in der Nachbarschaft gibt es eine andere Nummer als die eigene".
-- **L1232** _(ja)_ — ★2026-12-25: h-maxima are the REGIONAL MAXIMA of the reconstruction (Soille, ch. 6). ``sub - rec > 0`` is the h-dome, which also holds every low bump: a side peak 1 above its saddle got a seed at h=3. The factor keeps a peak that stands exactly ``h`` high ("at least h").
+- **L1235** _(ja)_ — ★2026-12-25: h-maxima are the REGIONAL MAXIMA of the reconstruction (Soille, ch. 6). ``sub - rec > 0`` is the h-dome, which also holds every low bump: a side peak 1 above its saddle got a seed at h=3. The factor keeps a peak that stands exactly ``h`` high ("at least h").
 
 ## `calib.py`
 
@@ -381,9 +381,8 @@ Dieses Repository hält das *Warum* in **Kommentaren im Quellcode** fest. Die mi
 
 ## `examples/blob_split_tour.py`
 
-- **L94** — ★Gemessen (honest): Auch auf einem Balken der Höhe 2 < h steht ein Keim. blob_seeds nimmt das Residuum ``f - R > 0`` als Keim, doch rekonstruiert man jede Komponente mit Hintergrund 0, ergibt eine Komponente mit Spitzenhöhe M < h ein R = M - h < 0, sodass das Residuum über alle Pixel der Komponente und sogar einen 1 px breiten Hintergrundrand positiv ist (skimages h_maxima verwirft mit ``Residuum >= h``). Wir berichten, ohne die Implementierung zu ändern. Hier lassen wir den Keim des Balkens weg und prüfen den Pfad des "keimlosen Klumpens".
-- **L125** — ★Vertauscht man die Nummern der Startpunkte, bleibt der Schnitt, wo er ist (die Form entscheidet, nicht die Nummer).
-- **L145** — ★Sobald h die Höhe des niedrigeren Gipfels über der Engstelle (16 - 10.07 = 5.93) übersteigt, verschmelzen die beiden Startpunkte zu einem.
+- **L113** — ★Vertauscht man die Nummern der Startpunkte, bleibt der Schnitt, wo er ist (die Form entscheidet, nicht die Nummer).
+- **L133** — ★Sobald h die Höhe des niedrigeren Gipfels über der Engstelle (16 - 10.07 = 5.93) übersteigt, verschmelzen die beiden Startpunkte zu einem.
 
 ## `examples/coherence_scanning.py`
 

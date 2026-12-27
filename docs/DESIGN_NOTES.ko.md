@@ -5,7 +5,7 @@
 
 이 저장소는 「왜 그렇게 되어 있는가」를 **소스의 주석**에 적는다. 그중 `★` 가 붙은 것이 실제로 효과가 있는 지식 — 재어 보고 알아낸 것, 밟은 실패, 그렇게 만든 이유. 이 페이지는 그것을 기계적으로 모은 생성물이며, 정본은 소스 쪽에 있으므로 둘이 어긋나지 않는다.
 
-**번역 상황**: 610 / 2131 건. 미번역 항목은 원문(일본어) 그대로 보여 준다 — 말없이 원문으로 떨어지면 「번역한 셈」이 되므로, 번역이 없으면 없다고 밝힌다.
+**번역 상황**: 609 / 2130 건. 미번역 항목은 원문(일본어) 그대로 보여 준다 — 말없이 원문으로 떨어지면 「번역한 셈」이 되므로, 번역이 없으면 없다고 밝힌다.
 
 
 ## `_archive_tarxz.py`
@@ -231,7 +231,7 @@
 - **L342** — ★부호에 주의: 정점은 (row, col) 순으로 나열되므로, ``_monotone_chain`` 이 반환하는 방향은 (row 를 x 로 본) 반시계 방향 = 화면에서는 시계 방향. 안쪽은 외적이 **음이 아닌** 쪽이 된다(``<= 0`` 이라고 써서 모든 물체 solidity 0 을 냈다).
 - **L548** _(ja)_ — ★2026-11-09 点検: 以前は n = labels.max() を返し、ラベル 2 を消した像で n = 5・配列の長さ 4 と 食い違った(docstring は「長さ n の配列」)。n は実際に返す物体の数にする。
 - **L1041** — ★침식만으로는 **한쪽만 나온다**. 번호가 작은 물체는 옆에 번호가 큰 물체가 와도 근방의 최솟값이 자신 그대로이므로 「내부」로 판정된다(2026-09-06 실측: 1 과 2 가 접하는 열에서 1 쪽의 윤곽이 사라졌다). 팽창과 둘 다 보면 「근방에 자신과 다른 번호가 있다」는 대칭적인 판정이 된다.
-- **L1232** _(ja)_ — ★2026-12-25: h-maxima are the REGIONAL MAXIMA of the reconstruction (Soille, ch. 6). ``sub - rec > 0`` is the h-dome, which also holds every low bump: a side peak 1 above its saddle got a seed at h=3. The factor keeps a peak that stands exactly ``h`` high ("at least h").
+- **L1235** _(ja)_ — ★2026-12-25: h-maxima are the REGIONAL MAXIMA of the reconstruction (Soille, ch. 6). ``sub - rec > 0`` is the h-dome, which also holds every low bump: a side peak 1 above its saddle got a seed at h=3. The factor keeps a peak that stands exactly ``h`` high ("at least h").
 
 ## `calib.py`
 
@@ -381,9 +381,8 @@
 
 ## `examples/blob_split_tour.py`
 
-- **L94** — ★실측(honest): 높이 2 < h 인 막대에도 씨앗이 선다. blob_seeds 는 잔차 ``f - R > 0`` 를 씨앗으로 삼지만, 성분마다 배경 0 으로 재구성하면 봉우리 높이 M < h 인 성분은 R = M - h < 0 이 되어, 그 성분의 전체 화소와 배경 1 px 의 가장자리까지 잔차가 양이 된다(skimage 의 h_maxima 는 ``잔차 >= h`` 로 걸러낸다). 구현은 고치지 않고 보고한다. 여기서는 막대의 씨앗을 빼고 "씨앗 없는 덩어리"의 경로를 검산한다.
-- **L125** — ★씨앗 번호를 서로 바꾸어도 갈라지는 선은 움직이지 않는다(번호가 아니라 모양으로 정해진다).
-- **L145** — ★h 가 낮은 쪽 봉우리의 목 위 높이(16 - 10.07 = 5.93)를 넘으면 두 씨앗이 하나로 합쳐진다.
+- **L113** — ★씨앗 번호를 서로 바꾸어도 갈라지는 선은 움직이지 않는다(번호가 아니라 모양으로 정해진다).
+- **L133** — ★h 가 낮은 쪽 봉우리의 목 위 높이(16 - 10.07 = 5.93)를 넘으면 두 씨앗이 하나로 합쳐진다.
 
 ## `examples/coherence_scanning.py`
 
