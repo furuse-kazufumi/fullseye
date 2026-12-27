@@ -50,6 +50,19 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `cloud_read` of `.npz`, `.npy`, `.xyz`, `.txt` with points without coordinates | refused | left out and counted in `notes`, `index` is the row in the file; `missing="error"` refuses |
 | `cloud_read` of a text file with 4, 5 or more than 6 columns | the further columns were lost | attributes `column_4`, ... |
 | `cloud_write` to `.pcd` with normals in float64 | rounded to float32 without a word | the same, and `notes` says so; `double=True` keeps them |
+| `lens_file_write` with a `system` and no `prescription` from a file, the object in a glass | the index at one wavelength | the glass itself; a medium that no line of the file can hold is refused, as for the other surfaces |
+
+### Lens window, times and `fullseye objects`: corrections
+
+- Lens window: two files with the same content are two lenses; each keeps its own edits and its own protected original. A saved `.zmx` or
+  `.lens.json` keeps the weights of the wavelengths and fields and the comments of the file.
+- Lens window: glass in front of the lens has its own index at every wavelength. A given sensor distance stays finite however small the lens
+  is. Rays from the image side end at the object. Spots and sagittal curves are measured from the chief ray in both directions.
+- Times: a saved report is judged as before it was saved; one without its single runs by its 99th percentile or longest run. The work of a
+  live cycle counts when the cycle is complete, all its pieces together. `--timing` and `--compare` refuse a file that is also the picture.
+  Writing the result is the phase `write`.
+- `fullseye objects`: `--table` and `--out` are both written or neither, and the files before stay. `--threshold` cuts a 16-bit colour picture on
+  its own scale.
 
 ### Clouds, Gaussians and tiles: corrections
 

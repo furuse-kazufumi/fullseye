@@ -15,9 +15,11 @@ from __future__ import annotations
 
 import argparse
 import csv
+import io
 import json
 import math
 import os
+import tempfile
 
 import numpy as np
 
@@ -85,18 +87,25 @@ def _samples(path: str) -> np.ndarray:
     return data
 
 
+def _white(data) -> float:
+    """The largest value of the numbers in the file: 1.0 on the scale of --threshold. Asked before a mean turns them into fractions."""
+    return float(np.iinfo(data.dtype).max) if data.dtype.kind in "iu" else 1.0
+
+
 def _to_labels(data: np.ndarray, a, say) -> np.ndarray:
     """The label image that the file holds, or that follows from it; says what was assumed."""
     from blob2d import blob_label
     if data.ndim == 3 and data.shape[-1] in (3, 4) and data.dtype.kind != "b":
         if a.threshold is None and not (data[..., :1] == data[..., 1:3]).all():
             raise ValueError("%s is a colour picture, not a label image: make a mask first, or give --threshold" % a.inp)
+        full = _white(data)
         data = data[..., :3].mean(-1) if a.threshold is not None else data[..., 0]
+    else:
+        full = _white(data)
     if a.threshold is not None:
-        full = np.iinfo(data.dtype).max if data.dtype.kind in "iu" else (255.0 if a.inp.lower().endswith((".jpg", ".png", ".bmp")) else 1.0)
         if data.ndim != 2:
             raise ValueError("--threshold is for a 2-D picture, this one has %d dimensions" % data.ndim)
-        data = data / float(full) > a.threshold
+        data = data / full > a.threshold
         say("brighter than %g, then separated into pieces" % a.threshold)
     elif data.dtype.kind == "f":
         if not np.array_equal(data, np.round(data)):
@@ -152,29 +161,31 @@ def _print_rows(heads, columns, limit) -> None:
         print("... %d more rows (--limit 0 shows all, --table FILE writes them)" % (count - shown))
 
 
-def _write_table(path, table) -> None:
+def _table_bytes(path, table) -> bytes:
     names = table["columns"]
     if path.lower().endswith(".json"):
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(_plain({"units": table["units"], "notes": table["notes"], **{n: table[n] for n in names}}), f, ensure_ascii=False)
-        return
+        return json.dumps(_plain({"units": table["units"], "notes": table["notes"], **{n: table[n] for n in names}}), ensure_ascii=False).encode("utf-8")
     if not path.lower().endswith(".csv"):
         raise ValueError("--table writes .csv or .json, got %s" % path)
-    with open(path, "w", encoding="utf-8-sig", newline="") as f:
-        w = csv.writer(f)
-        w.writerow(names)
-        w.writerow([table["units"][n] for n in names])
-        columns = [table[n].tolist() for n in names]
-        w.writerows([["" if v is None or v != v else v for v in row] for row in zip(*columns)])
+    f = io.StringIO(newline="")
+    w = csv.writer(f)
+    w.writerow(names)
+    w.writerow([table["units"][n] for n in names])
+    columns = [table[n].tolist() for n in names]
+    w.writerows([["" if v is None or v != v else v for v in row] for row in zip(*columns)])
+    return f.getvalue().encode("utf-8-sig")
 
 
-def _write_labels(path, labels) -> None:
+def _labels_bytes(path, labels) -> bytes:
     if path.lower().endswith(".npy"):
-        np.save(path, labels)
-        return
+        f = io.BytesIO()
+        np.save(f, labels)
+        return f.getvalue()
     if labels.ndim != 2:
         raise ValueError("a label volume is written as .npy")
     top = int(labels.max()) if labels.size else 0
+    if labels.size and labels.min() < 0:
+        raise ValueError("--out: numbers below 0 fit only into .npy")
     if top > 65535 or not path.lower().endswith((".png", ".tif", ".tiff")):
         raise ValueError("--out: numbers up to %d fit into .npy%s" % (top, "" if top > 65535 else ", .png or .tif (16 bit)"))
     data = labels.astype(np.uint16)
@@ -183,10 +194,72 @@ def _write_labels(path, labels) -> None:
         ok, code = cv2.imencode(os.path.splitext(path)[1], data)
         if not ok:
             raise ValueError("cannot write %s" % path)
-        code.tofile(path)
+        return code.tobytes()
     except ImportError:
         from PIL import Image
-        Image.fromarray(data).save(path)
+        f = io.BytesIO()
+        Image.fromarray(data).save(f, "PNG" if path.lower().endswith(".png") else "TIFF")
+        return f.getvalue()
+
+
+def _check_outputs(a) -> None:
+    """What can be known before anything is computed: the files of the answer have a folder, and names of their own."""
+    named = [(option, path, os.path.normcase(os.path.realpath(path)))
+             for option, path in (("the input", a.inp), ("--image", a.image), ("--table", a.table), ("--out", a.out)) if path]
+    for option, path, real in named[1:]:
+        if not option.startswith(("--table", "--out")):
+            continue
+        if os.path.isdir(real) or not os.path.isdir(os.path.dirname(real)):
+            raise ValueError("%s %s: %s" % (option, path, "this is a folder" if os.path.isdir(real) else "there is no such folder"))
+        for other, _path, place in named:
+            if place == real and other != option and (other, option) != ("the input", "--out"):
+                raise ValueError("%s and %s are the same file: %s" % (other, option, path))
+
+
+def _write_all(files) -> None:
+    """All of ``[(path, bytes), ...]`` or none: first everything beside its place, then the old files aside, then the new ones in. When a
+    step fails, the old files come back."""
+    staged, aside, done = [], [], []
+    try:
+        for path, data in files:
+            target = os.path.realpath(path)
+            handle, temporary = tempfile.mkstemp(prefix=".fullseye-", suffix=os.path.splitext(target)[1], dir=os.path.dirname(target))
+            staged.append((temporary, target))
+            with os.fdopen(handle, "wb") as f:
+                f.write(data)
+            _usual_rights(temporary, target)
+        for temporary, target in staged:
+            if os.path.lexists(target):
+                old = temporary + ".old"
+                os.rename(target, old)
+                aside.append((old, target))
+        for temporary, target in staged:
+            os.replace(temporary, target)
+            done.append(target)
+    except BaseException:
+        for target in done:
+            if target not in [t for _old, t in aside]:
+                os.unlink(target)
+        for old, target in aside:
+            os.replace(old, target)
+        raise
+    finally:
+        for temporary, _target in staged:
+            if os.path.exists(temporary):
+                os.unlink(temporary)
+    for old, _target in aside:
+        try:
+            os.unlink(old)
+        except OSError:                                          # the answer is written; a second name of the old file is no failure
+            pass
+
+
+def _usual_rights(temporary, target) -> None:
+    """A temporary file is private; the result has the rights of the file it replaces, or those of any new file."""
+    if os.name == "nt":
+        return
+    from defs_io import _current_umask
+    os.chmod(temporary, os.stat(target).st_mode & 0o777 if os.path.exists(target) else 0o666 & ~_current_umask())
 
 
 def _list_items(a) -> int:
@@ -219,6 +292,7 @@ def _run(a) -> int:
         a.usage_error("--turned belongs to --good and --bad")
     if a.touch and a.area is None:
         a.usage_error("--touch belongs to --area")
+    _check_outputs(a)
     notes: list = []
     labels = _to_labels(_samples(a.inp), a, notes.append)
     picture = _samples(a.image) if a.image else None
@@ -251,9 +325,7 @@ def _run(a) -> int:
         kept = labels if only is None else np.where(np.isin(labels, table["label"]), labels, 0)
         total = "%d region%s" % (table["n"], "" if table["n"] == 1 else "s")
         notes += table["notes"]
-    for path, write, what in ((a.table, _write_table, table), (a.out, _write_labels, kept)):
-        if path:
-            write(path, what)
+    _write_all([(path, encode(path, what)) for path, encode, what in ((a.table, _table_bytes, table), (a.out, _labels_bytes, kept)) if path])
     if a.json:
         answer = {"labels": table["label"], "table": {n: table[n] for n in table["columns"]}, "units": table["units"], "notes": notes}
         if found is not None:

@@ -281,7 +281,7 @@ def section(model, width, height, theme="instrument", measure=None, draft=False)
             ops.append(("marks", np.array([[float(x), float(yy)]]), "ring", 11, c["err"]))
     half = _image_half(r)
     for z, dash in ((r.image_z, (4, 3) if r.virtual or r.angular else None),) + (((-r.system["object_mm"], None),) if not r.far else ()):
-        if z == r.image_z and r.angular:
+        if z == r.image_z and (r.angular or r.distant):
             continue
         size = half if z == r.image_z else max(max(abs(f) for f in r.fields), 0.4 * max(r.semi))
         (x, ya), (_, yb) = frame.px(z, -size), frame.px(z, size)
@@ -457,7 +457,7 @@ def _dimensions(r, frame, c, t, measure):
         rear = last + r.end * (p["bfl"] - p["efl"])
         lines.append((at(rear), at(last + r.end * p["bfl"]), "H′F′ = f′ = %s mm" % show(p["efl"], 3)))
         lines.append((at(last), at(last + r.end * p["bfl"]), "S%d–F′ = %s mm" % (len(r.z), show(p["bfl"], 3))))
-    if not r.angular:
+    if not r.angular and not r.distant:
         lines.append((at(0.0), at(r.image_z), "S1–%s = %s mm" % (t("Image"), show(r.image_z, 3))))
     for row, (a, b, text) in enumerate(lines[:frame.rows]):
         _arrow(ops, a, b, top + 13 + 17 * row, text, c, frame, measure, [])
@@ -488,6 +488,8 @@ def _foot(model, r, frame, c, t, measure):
     if r.crossing and not r.trouble:
         end = (t("surfaces cross at the rim of %s") % "S%d" % (r.crossing[0] + 1), c["err"])
     pieces.append((t("object at infinity") if r.far else t("object at %s mm") % show(r.system["object_mm"], 2), c["muted"], False))
+    if r.distant:                                                # its plane is not in the drawing
+        pieces.append(("%s %s mm" % (t("Image distance"), show(r.image_mm, 2)), c["muted"], False))
     if r.virtual or r.angular:
         pieces.append((t("virtual image") if r.virtual else t("image at infinity"), c["muted"], False))
     x += 6
