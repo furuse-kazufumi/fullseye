@@ -291,7 +291,18 @@ def endpoint():
     else:
         parts += [os.environ.get("DISPLAY", ""), os.environ.get("WAYLAND_DISPLAY", "")]
     short = "fullseye-view-" + hashlib.sha256("\n".join(parts).encode("utf-8", "replace")).hexdigest()[:20]
-    return short if os.name == "nt" else os.path.join(tempfile.gettempdir(), "fullseye-%d" % os.getuid(), short)
+    return short if os.name == "nt" else _socket_path(tempfile.gettempdir(), os.getuid(), short)
+
+
+SOCKET_BYTES = 100                                               # the system takes 107 bytes (Linux) or 103 (macOS) for the path of a socket
+
+
+def _socket_path(folder, uid, name):
+    """The socket in the temporary folder, or in ``/tmp`` when that path would be too long for a socket: with a long ``TMPDIR`` no viewer
+    could start. The name holds a hash of the temporary folder, and :func:`private_folder` refuses a folder of somebody else in both."""
+    import posixpath
+    path = posixpath.join(folder, "fullseye-%d" % uid, name)
+    return path if len(os.fsencode(path)) <= SOCKET_BYTES else posixpath.join("/tmp", "fullseye-%d" % uid, name)
 
 
 def own_endpoint(key):
