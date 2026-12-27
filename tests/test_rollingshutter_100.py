@@ -280,6 +280,17 @@ def test_the_motion_from_two_pictures_has_no_pull(v, turn, up):
     assert c["position_error_px"][c["flags"] == 0].max() < 0.1       # the deviation goes along
 
 
+def test_fine_texture_does_not_shift_the_answer():
+    # resampled by straight lines the second picture came out 0.026 px off for every texture alike
+    n, m, lt, T = 140, 180, 3e-5, 0.01
+    r, c = np.mgrid[0:n, 0:m].astype(float)
+    for seed in range(3):
+        a, b = (_cosines(seed, r - 600.0 * t, c - 2500.0 * t, fmax=0.3)
+                for t in ((r - (n - 1) / 2) * lt, T + (r - (n - 1) / 2) * lt))
+        v = R.rs_estimate_motion(a, b, T, lt)["motion"][0]["velocity_px_s"]
+        assert abs(v[0] - 600.0) * T < 0.015 and abs(v[1] - 2500.0) * T < 0.015
+
+
 def test_a_speed_that_changes_is_told_from_noise():
     acc = _read(2, 0.0, v=(0, 2000), acc=5e5), _read(2, 0.006, v=(0, 2000), acc=5e5)
     e = R.rs_estimate_motion(*acc, 0.006, 3e-5)
@@ -291,7 +302,7 @@ def test_a_speed_that_changes_is_told_from_noise():
 
 def test_noise_alone_is_refused():
     g = np.random.default_rng(3)
-    for _ in range(4):
+    for _ in range(12):
         with pytest.raises(ValueError, match="agree on no motion|fix a shift"):
             R.rs_estimate_motion(0.5 + g.normal(0, 0.01, (140, 180)), 0.5 + g.normal(0, 0.01, (140, 180)), 0.01, 3e-5)
 
@@ -319,9 +330,9 @@ def _edge(seed, a=1.0, f=1230.0, v=0.0, noise=0.1, n=1080, lt=2e-5, phase=0.6):
     return r, d, np.column_stack([r, 300 + d + np.random.default_rng(seed).normal(0, noise, r.size)])
 
 
-@pytest.mark.parametrize("f", [310.0, 1230.0, 1777.0, 4100.0])
+@pytest.mark.parametrize("f", [310.0, 1230.0, 1925.0, 4100.0])
 def test_a_vibration_on_a_tall_picture_is_not_stepped_over(f):
-    # 1080 rows of 20 us: a peak is 46 Hz wide, and 100 frequencies up to 2000 Hz stood up to 150 Hz apart
+    # 1080 rows of 20 us: a peak is 46 Hz wide; the first version stopped at 2000 Hz and missed the last one
     for seed in range(3):
         r, d, pts = _edge(seed, a=0.4, f=f)
         e = R.rs_estimate_from_line(pts, 2e-5, height=1080)

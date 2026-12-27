@@ -204,6 +204,32 @@ def _signed_line_time(line_time_s, read_from, op):
     return lt if read_from == "top" else -lt
 
 
+def _sample_sinc(img, r, c, taps=4):
+    """Windowed-sinc (Lanczos, *taps* pixels to each side) sample of a grey picture at (r, c), for matching: a
+    straight-line or cubic sample shifts fine texture by some hundredths of a pixel, this one by less than 0.01.
+    Returns the values and whether each point lies in the picture."""
+    H, W = img.shape
+    inside = (r >= 0) & (r <= H - 1) & (c >= 0) & (c <= W - 1)
+    r, c = np.clip(r, 0, H - 1), np.clip(c, 0, W - 1)
+    r0, c0 = np.floor(r).astype(np.int64), np.floor(c).astype(np.int64)
+    offs = np.arange(1 - taps, taps + 1)
+
+    def weights(f):
+        d = f[None] - offs.reshape((-1,) + (1,) * f.ndim)
+        w = np.sinc(d) * np.sinc(d / taps)
+        return w / w.sum(0)
+
+    wr, wc = weights(r - r0), weights(c - c0)
+    out = np.zeros(r.shape)
+    for i, oi in enumerate(offs):
+        ri = np.clip(r0 + oi, 0, H - 1)
+        row = np.zeros(r.shape)
+        for j, oj in enumerate(offs):
+            row += wc[j] * img[ri, np.clip(c0 + oj, 0, W - 1)]
+        out += wr[i] * row
+    return out, inside
+
+
 def _by_row(ms, scale):
     """True when the displacement depends on the row alone (no rotation, no depth): one column is enough."""
     return np.isscalar(scale) and all(m["kind"] != "rotation" for m in ms)
@@ -424,7 +450,7 @@ def _match(a, b, corners, size, p, T, lt, ref):
     g = np.arange(size, dtype=np.float64)
     for r0, c0 in corners:
         r2, c2 = _follow(p, a.shape, T, lt, ref, r0 + g[:, None], c0 + g[None, :])
-        pb, inside = _sample(b, r2, c2)
+        pb, inside = _sample_sinc(b, r2, c2)
         if not inside.all() or not np.isfinite(pb).all():
             continue
         try:
@@ -558,7 +584,10 @@ def rs_estimate_motion(image_a, image_b, frame_interval_s, line_time_s, *, model
         p, left, keep, cov = _solve(centres, shifts, p, a.shape, T, lt, ref, turning)
     n = len(shifts)
     rms = float(np.sqrt(np.mean(np.sum(left ** 2, axis=1))))
-    if keep.sum() < 6 or float(np.median(np.hypot(left[:, 0], left[:, 1]))) > size / 10.0:
+    typical = float(np.median(np.hypot(left[:, 0], left[:, 1])))
+    # through noise alone the matches scatter over some pixels, and many blocks have no clear peak at all
+    faint = skipped["no peak"] > 0.25 * (n + skipped["no peak"])
+    if keep.sum() < 6 or typical > size / 10.0 or (faint and typical > size / 25.0):
         raise ValueError("%s: the %d blocks agree on no motion (RMS misfit %.1f px): noise without a pattern, two "
                          "pictures of different scenes, or a shift too large to follow" % (op, n, rms))
     # neighbouring blocks share pixels, so they count for fewer; 0.01 px is what the matching itself leaves
