@@ -11,6 +11,7 @@ from __future__ import annotations
 import os
 
 import studio_theme
+from fullseye_view_overlays import Overlays
 
 GLOW = 1500                                                      # ms that a changed value stays marked
 SIZE = 30.0                                                      # pixels of the letters at zoom 1
@@ -133,7 +134,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
         def contextMenuEvent(self, event):
             event.ignore()                                       # the window has the menu
 
-    class FormulaPane(QtWidgets.QWidget):
+    class FormulaPane(Overlays, QtWidgets.QWidget):
         kind = "formula"
         COPIES = ("latex", "mathml", "picture", "svg", "text")
         COMMANDS = ("select 2 (the second formula), select none, symbol A (the symbol A of the selected formula), symbol none, larger, smaller, normal")
