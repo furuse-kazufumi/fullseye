@@ -39,6 +39,21 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `tank_drain`, `pour_from_tilt`, `slosh_modes`, `slosh_period_fit`: against scipy, the level to 3e-10 m, the poured volume to
   4e-9, the zeros of J_m' to 1e-10 up to the 100th.
 
+### Bead inspection: the conditions under which a defect goes unseen are named
+
+- `apply_bead_inspection_model` now returns `notes` and `checked`. On synthetic beads with known defects
+  (6 px wide, `tol` 0.3) it answered "ok" for: any gap when the path is given by its corners only (only the
+  points are checked; a 12 px gap between two points passes), a gap shorter than `width + 2 tol` (4 px
+  passes, 6 px is found), a gap where the ground near the path is above `thresh` (a lighting slope of 0.3
+  across the image hides a 12 px gap), a dark bead on a light ground (the ground is taken as bead), and a
+  bead narrowed to 0.5 px or widened 3 times. Each of these, except the last, now has a line in `notes`
+  (path points more than 1 px apart; the shortest gap that can be seen; the share of the ground near the
+  path that is on the bead side of `thresh`; the width not measured).
+- New keywords: `polarity="dark"` for a dark bead, and `width_tol` to measure the width across the path
+  and report `narrow` and `wide` points (with `width_px`; a 2 px stretch of a 6 px bead measures 2.00 px
+  with `thresh` halfway between bead and ground).
+- The defects found by default are the same as before (checked on 10 cases against the old code).
+
 ### Colour from a spectrum
 
 - The note of the default D65 curve gives its chromaticity and the colour differences against the CIE table.

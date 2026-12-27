@@ -29,28 +29,143 @@ def create_bead_inspection_model(reference_path, width=5.0, tol=0.3):
             "width": float(width), "tol": float(tol)}
 
 
-def apply_bead_inspection_model(model, image, thresh=0.3):
+def _bead_cross_sections(im, pts, normals, reach, thresh, light):
+    """Bead runs across the path: for each point, the run of ``inside`` samples along the normal that comes nearest to
+    the point (within ``reach``), as (found, centre offset, width) with the edges placed where the intensity crosses the
+    threshold (linear between samples, 0.25 px apart)."""
+    H, W = im.shape
+    off = np.arange(-reach, reach + 1e-9, 0.25)
+    rr = pts[:, :1] + normals[:, :1] * off[None, :]
+    cc = pts[:, 1:] + normals[:, 1:] * off[None, :]
+    r0 = np.clip(np.floor(rr).astype(int), 0, H - 2)
+    c0 = np.clip(np.floor(cc).astype(int), 0, W - 2)
+    fr = np.clip(rr - r0, 0.0, 1.0)
+    fc = np.clip(cc - c0, 0.0, 1.0)
+    v = ((1 - fr) * (1 - fc) * im[r0, c0] + (1 - fr) * fc * im[r0, c0 + 1]
+         + fr * (1 - fc) * im[r0 + 1, c0] + fr * fc * im[r0 + 1, c0 + 1])
+    outside_img = (rr < 0) | (rr > H - 1) | (cc < 0) | (cc > W - 1)
+    s = (v > thresh if light else v < thresh) & ~outside_img
+
+    def edge(o0, o1, v0, v1):                                  # where the intensity crosses thresh between two samples
+        return 0.5 * (o0 + o1) if v1 == v0 else o0 + (o1 - o0) * (thresh - v0) / (v1 - v0)
+
+    found = np.zeros(len(pts), bool)
+    centre = np.full(len(pts), np.nan)
+    width = np.zeros(len(pts))
+    for i in range(len(pts)):
+        idx = np.flatnonzero(s[i])
+        if idx.size == 0:
+            continue
+        # runs of consecutive samples; take the one nearest to the point
+        cut = np.flatnonzero(np.diff(idx) > 1)
+        starts = np.concatenate([[idx[0]], idx[cut + 1]])
+        ends = np.concatenate([idx[cut], [idx[-1]]])
+        dist = np.where((off[starts] <= 0) & (off[ends] >= 0), 0.0, np.minimum(np.abs(off[starts]), np.abs(off[ends])))
+        k = int(np.argmin(dist))
+        a, b = int(starts[k]), int(ends[k])
+        lo = off[a] if a == 0 else edge(off[a - 1], off[a], v[i, a - 1], v[i, a])
+        hi = off[b] if b == len(off) - 1 else edge(off[b], off[b + 1], v[i, b], v[i, b + 1])
+        found[i] = True
+        centre[i] = 0.5 * (lo + hi)
+        width[i] = hi - lo
+    return found, centre, width
+
+
+def _dense_path(path, step=1.0):
+    """The polyline with points added so that consecutive points are at most ``step`` apart (the given points kept)."""
+    out = [path[:1]]
+    for a, b in zip(path[:-1], path[1:]):
+        n = max(1, int(np.ceil(np.hypot(*(b - a)) / step)))
+        out.append(a + (b - a) * (np.arange(1, n + 1)[:, None] / n))
+    return np.vstack(out)
+
+
+def _path_normals(path):
+    """Unit normals (row, col) of a polyline at its points (the mean of the two segment directions at a vertex)."""
+    d = np.diff(path, axis=0)
+    n = np.hypot(d[:, 0], d[:, 1])
+    d = d / np.where(n > 0, n, 1.0)[:, None]
+    t = np.zeros_like(path)
+    t[:-1] += d
+    t[1:] += d
+    tn = np.hypot(t[:, 0], t[:, 1])
+    t = t / np.where(tn > 0, tn, 1.0)[:, None]
+    return np.column_stack([-t[:, 1], t[:, 0]])
+
+
+def apply_bead_inspection_model(model, image, thresh=0.3, *, polarity="light", width_tol=None):
     """[部分対応] 基準経路の点がビードから離れすぎていれば「欠け」とする(apply_bead_inspection_model)。
 
-    する: ``image > thresh`` のマスクの距離変換で、経路上の点がマスクから ``width/2 + tol`` より遠ければ
-    ``{"type": "missing"}``。
-    しない: 幅の細り・太り、左右のずれ、はみ出しの区別(返す種類は ``missing`` だけ)。HALCON 対応の
-    数え方では「部分対応」で、対応済みには数えない(``halcon_coverage.PARTIAL``)。
+    する: ``image > thresh``(``polarity="dark"`` なら ``image < thresh``、暗いビード)のマスクの距離変換で、
+    経路上の点がマスクから ``width/2 + tol`` より遠ければ ``{"type": "missing"}``。``width_tol`` を渡すと、
+    経路の各点で法線に沿ってビードの幅を測り(しきい値を切る所を画素の間で線形に)、``width ± width_tol``
+    を外れた点を ``{"type": "narrow"}`` / ``{"type": "wide"}`` に(``width_px`` つき)。幅はしきい値を切る所で
+    測るので、``thresh`` はビードと地の明るさの中ほどに置く(地 0.1・ビード 0.9 で 0.3 にすると 1 画素ほど太く出る)。
+    しない: ``width_tol`` が無い時の細り・太りと、左右のずれ・はみ出しの区別。HALCON 対応の数え方では
+    「部分対応」で、対応済みには数えない(``halcon_coverage.PARTIAL``)。
 
-    [Partial HALCON analogue] Reports only 'missing'; no narrow / wide / offset / overflow classes.
+    **当てにならない条件は** ``notes`` **に書く**(作り物の真値で確かめた、黙って「良」と返す条件):
+    経路の点の間が 1 画素より広い(点と点の間の途切れは見ない)、``width + 2 tol`` より短い途切れ
+    (経路の点からビードの端までの距離が ``width/2 + tol`` を超えないので見えない)、経路の近くの地が
+    しきい値を越えている(照明のむらか明暗の逆で、途切れがビードに見える)、幅を測っていない。
+    ``checked`` は確かめた種類の一覧。
+
+    [Partial HALCON analogue] Reports 'missing' (and 'narrow' / 'wide' with ``width_tol``); ``notes`` lists the
+    conditions under which a defect goes unseen.
     """
-    im = _img(image); m = im > thresh
+    if polarity not in ("light", "dark"):
+        raise ValueError("apply_bead_inspection_model: polarity must be 'light' or 'dark' (got %r)" % (polarity,))
+    im = _img(image)
+    m = im > thresh if polarity == "light" else im < thresh
     from scipy.ndimage import distance_transform_edt
     dt = distance_transform_edt(~m)
-    path = model["path"]; w = model["width"]
+    path = model["path"]; w = model["width"]; tol = model["tol"]
     defects = []
     for row, col in path:
         r = int(np.clip(round(row), 0, im.shape[0] - 1))
         c = int(np.clip(round(col), 0, im.shape[1] - 1))
-        if dt[r, c] > w / 2 + model["tol"]:
+        if dt[r, c] > w / 2 + tol:
             defects.append({"row": float(row), "column": float(col), "type": "missing"})
+    checked = ["missing"]
+    notes = []
+    if len(path) > 1:
+        gap = float(np.max(np.hypot(*np.diff(path, axis=0).T)))
+        if gap > 1.0:
+            notes.append("the points of the path are up to %.3g px apart; only the points are checked, so a gap "
+                         "between them is not seen (give the path every pixel)" % gap)
+    notes.append("a gap shorter than width + 2 tol = %.3g px along the path is not seen" % (w + 2 * tol))
+    # the ground near the path: pixels between 1 and 2 widths from the path
+    line = np.zeros(im.shape, bool)
+    on_line = _dense_path(path, 0.5) if len(path) > 1 else path
+    rr = np.clip(np.rint(on_line[:, 0]).astype(int), 0, im.shape[0] - 1)
+    cc = np.clip(np.rint(on_line[:, 1]).astype(int), 0, im.shape[1] - 1)
+    line[rr, cc] = True
+    dpath = distance_transform_edt(~line)
+    ring = (dpath >= w) & (dpath <= 2 * w)
+    if ring.any():
+        frac = float(m[ring].mean())
+        if frac > 0.05:
+            notes.append("%.0f %% of the ground near the path (1 to 2 widths away) is on the bead side of thresh "
+                         "(uneven light, or polarity=%r is wrong); a gap there reads as bead" % (100 * frac, polarity))
+    if width_tol is not None:
+        wt = float(width_tol)
+        if not np.isfinite(wt) or wt < 0:
+            raise ValueError("apply_bead_inspection_model: width_tol must be finite and >= 0 (got %r)" % (width_tol,))
+        found, centre, width = _bead_cross_sections(im, path, _path_normals(path), w + 2 * tol + wt, float(thresh),
+                                                    polarity == "light")
+        missing = {(d["row"], d["column"]) for d in defects}
+        for (row, col), f, wd in zip(path, found, width):
+            if not f or (float(row), float(col)) in missing:
+                continue
+            if wd < w - wt:
+                defects.append({"row": float(row), "column": float(col), "type": "narrow", "width_px": float(wd)})
+            elif wd > w + wt:
+                defects.append({"row": float(row), "column": float(col), "type": "wide", "width_px": float(wd)})
+        checked += ["narrow", "wide"]
+    else:
+        notes.append("the width is not measured (pass width_tol to report narrow and wide)")
     return {"defects": defects, "num_defects": len(defects),
-            "ok": len(defects) == 0}
+            "ok": len(defects) == 0, "checked": checked, "notes": notes}
 
 
 def create_texture_inspection_model(reference_images, patch=8):
