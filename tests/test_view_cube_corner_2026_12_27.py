@@ -118,6 +118,7 @@ def test_the_small_sheet_takes_no_face_and_no_arrow(person):  # noqa: F811
     show(person)
     shapes = person.does("{n: s.boundingRect().getRect() for n, s in windows[1].pane._cube._arrows().items()}")
     x, y, w, h = shapes.pop("keep")
+    assert len(shapes) == 7, shapes
     for name, (a, b, c, d) in shapes.items():
         assert x - 6 >= a + c or a - 6 >= x + w or y - 6 >= b + d or b - 6 >= y + h, name
     free = ("all(not windows[1].pane._cube._polygon(f).intersects(windows[1].pane._cube._arrows()['keep']) for d, f in __import__('fullseye_view_cube').faces().items() "

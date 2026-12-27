@@ -80,6 +80,15 @@ class Person(Desk):
             return False
         return True
 
+    @staticmethod
+    def removed(path):
+        """The same for deleting."""
+        try:
+            os.unlink(path)
+        except PermissionError:
+            return False
+        return True
+
     def does(self, code):
         done = os.path.join(self.folder, "person.done")
         with open(done[:-4] + "tmp", "w", encoding="utf-8") as file:
@@ -88,7 +97,7 @@ class Person(Desk):
         assert wait_until(lambda: os.path.exists(done)), code
         with open(done, encoding="utf-8") as file:
             answer = json.load(file)
-        os.unlink(done)
+        assert wait_until(lambda: self.removed(done))
         assert not (isinstance(answer, str) and "Error:" in answer), answer
         return answer
 
