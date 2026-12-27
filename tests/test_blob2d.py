@@ -510,8 +510,9 @@ def test_seeds_take_an_absolute_h_and_do_not_clip_the_input():
     d = B.blob_distance(m)
     assert float(d.max()) > 19.0, "距離が [0,1] へ潰れている"
     assert int(B.blob_seeds(d, 1.0).max()) == 2, "2 つの山が見つからない"
-    # h を山の高さより大きくすると、種は 1 つに融ける
-    assert int(B.blob_seeds(d, 30.0).max()) == 1
+    # くびれより深く、山の高さより低い h なら種は 1 つに融ける。山より高い h に届く所は無いので 0(2026-12-28 までは 1 だった)
+    assert int(B.blob_seeds(d, 15.0).max()) == 1
+    assert int(B.blob_seeds(d, 30.0).max()) == 0
 
 
 def test_seeds_reject_a_non_positive_h():
@@ -700,3 +701,18 @@ def test_count_interval_peak_table_is_consistent():
     assert np.all(pk["prominence"] <= pk["height"] + 1e-9)
     assert int(np.sum(pk["status"] == B.PEAK_SURE)) == r["lo"]
     assert int(r["labels"].max()) == r["lo"]
+
+
+def test_a_piece_lower_than_h_gets_no_seed_and_stays_whole():
+    """2026-12-28: a disc of radius 4 (highest distance sqrt(17) = 4.12) became one large seed at h=8."""
+    yy, xx = np.mgrid[:60, :90]
+    small, large = (yy - 30) ** 2 + (xx - 12) ** 2 <= 4 ** 2, (yy - 30) ** 2 + (xx - 60) ** 2 <= 16 ** 2
+    d = B.blob_distance(small | large)
+    peak = float(d[small].max())
+    assert peak == pytest.approx(np.sqrt(17.0), rel=2.3e-10)
+    seeds = B.blob_seeds(d, 8.0)
+    assert int(seeds.max()) == 1 and not seeds[small].any() and seeds[large].any()
+    for h, many in ((peak * 0.99, 2), (peak, 2), (peak * 1.01, 1)):          # a peak exactly h high counts
+        assert int(B.blob_seeds(d, h).max()) == many
+    cut = B.blob_split(B.blob_label(small | large), seeds, d)
+    assert sorted(np.bincount(cut.ravel())[1:].tolist()) == sorted([int(small.sum()), int(large.sum())])

@@ -16,9 +16,7 @@
 1. ``blob_distance``: 各円板の中心の値 == 半径(22 / 16 / 10 ちょうど)、棒の最大 == 2、
    ``spacing=0.5`` で値がちょうど半分。
 2. ``blob_seeds(h=4)``: 円板 3 つの種は「その山の高さ − h より高い画素」の集合と**画素単位で
-   一致**(h-maxima の閉形式)。★実測(honest): 高さ 2 < h の棒にも種が立つ(棒の全画素 +
-   背景 1 px の縁)。成分ごとに背景 0 で再構成すると M < h の成分は R = M − h < 0 になり
-   残差 ``f − R > 0`` が全域で真になるため。実装は直さず報告し、例では棒の種を外して進む。
+   一致**(h-maxima の閉形式)。高さ 2 < h の棒には種が立たない(1.3.6 までは棒の全体が 1 つの種になっていた)。
 3. ``blob_split``: 結果は 4 領域。融合塊の 2 中心は別ラベル、棒と孤立円板は元のまま
    (画素単位)、前景の画素は 1 つも失われない。割れ目は 2 円の交線(くびれ)に乗り、交線で
    分けた期待と画素単位で一致。種番号を入れ替えても同じ所で割れる(1.3.4 までは番号の大きい
@@ -91,27 +89,17 @@ def run() -> dict:
     side2 = (d1 | d2) & (cols >= chord)
     seed_want = ((dist > R1 - h) & side1) | ((dist > R2 - h) & side2) | ((dist > R3 - h) & d3)
     ids = (int(seeds[C1]), int(seeds[C2]), int(seeds[C3]))
-    # ★実測(honest): 高さ 2 < h の棒にも種が立つ。blob_seeds は残差 ``f - R > 0`` を種にするが、
-    # 成分ごとに背景 0 で再構成すると山の高さ M < h の成分は R = M - h < 0 になり、成分の
-    # 全画素と背景 1 px の縁まで残差が正になる(skimage の h_maxima は ``残差 >= h`` で弾く)。
-    # 実装は直さず報告する。ここでは棒の種を外して「種の無い塊」の経路を検算する。
-    bar_seed_id = int(seeds[BAR][1, 30])
-    bar_seed_px = int((seeds == bar_seed_id).sum()) if bar_seed_id > 0 else 0
-    seeds_use = seeds.copy()
-    if bar_seed_id > 0:
-        seeds_use[seeds == bar_seed_id] = 0
-    n_use = int(len(np.unique(seeds_use[seeds_use > 0])))
-    seed_exact = np.array_equal(seeds_use > 0, seed_want)
-    print(f"2) blob_seeds(h={h:g}): 種 {n_seeds} 個(期待 3: 棒は最大 2 < h なので立たないはず)、"
+    bar_seed_px = int((seeds[BAR] > 0).sum())            # 高さ 2 < h: 種は立たない
+    seed_exact = np.array_equal(seeds > 0, seed_want)
+    print(f"2) blob_seeds(h={h:g}): 種 {n_seeds} 個(期待 3: 棒は最大 2 < h なので立たない)、"
           f"中心の種番号 {ids}(全部違う)")
-    print(f"   ★棒(高さ 2 < h)にも種 {bar_seed_px} 画素(棒 {int(bar.sum())} + 背景の縁 "
-          f"{bar_seed_px - int(bar.sum())})—— 残差 > 0 判定の帰結。報告のみ、以下は棒の種を外して進める")
+    print(f"   棒(高さ 2 < h)の上の種 {bar_seed_px} 画素(期待 0)")
     print(f"   円板 3 つの種は h-maxima 閉形式(山の高さ - h より高い画素)と画素単位で一致 {seed_exact}")
-    assert len(set(ids)) == 3 and min(ids) > 0 and n_use == 3 and seed_exact
-    assert bar_seed_px > 0                              # この行が落ちたら上の挙動が直っている(報告を更新)
+    assert len(set(ids)) == 3 and min(ids) > 0 and n_seeds == 3 and seed_exact
+    assert bar_seed_px == 0
 
     # 3) 分水嶺で割る
-    split = B.blob_split(lab, seeds_use, dist)
+    split = B.blob_split(lab, seeds, dist)
     n_split = int(split.max())
     l1, l2, l3, lb = int(split[C1]), int(split[C2]), int(split[C3]), int(split[BAR][1, 30])
     kept_bar = np.array_equal(split == lb, bar)
@@ -123,9 +111,9 @@ def run() -> dict:
     pair_area = int((d1 | d2).sum())
     a1, a2 = int(region1.sum()), int(region2.sum())
     # ★種番号を入れ替えても割れ目は動かない(番号でなく形で決まる)。
-    swapped = seeds_use.copy()
-    swapped[seeds_use == ids[0]] = ids[1]
-    swapped[seeds_use == ids[1]] = ids[0]
+    swapped = seeds.copy()
+    swapped[seeds == ids[0]] = ids[1]
+    swapped[seeds == ids[1]] = ids[0]
     split_sw = B.blob_split(lab, swapped, dist)
     r1_sw, r2_sw = split_sw == split_sw[C1], split_sw == split_sw[C2]
     mismatch_sw = int(((r1_sw & side2) | (r2_sw & side1)).sum())
@@ -145,15 +133,11 @@ def run() -> dict:
     # ★低いほうの山のそびえ(16 - くびれ 10.07 = 5.93)を h が超えた時点で種が 1 つに融合する。
     for h_try in (6.0, 8.0):
         s_try = B.blob_seeds(dist, h=h_try)
-        s_try[bar] = 0
-        s_try[~mask] = 0
         n_try = int(len(np.unique(s_try[(d1 | d2) & (s_try > 0)])))
         print(f"4) h={h_try:g}(そびえ 5.93 より大): 融合塊の種 {n_try} 個")
         assert n_try == 1
     h_hi = 12.5                                         # 高いほうの山 - くびれ(11.93)も超える
     seeds_hi = B.blob_seeds(dist, h=h_hi)
-    seeds_hi[bar] = 0                                   # 棒の種は上と同じ理由で外す
-    seeds_hi[~mask] = 0                                 # 背景の縁に出た種も外す
     split_hi = B.blob_split(lab, seeds_hi, dist)
     n_pair_hi = int(len(np.unique(seeds_hi[(d1 | d2) & (seeds_hi > 0)])))
     print(f"   h={h_hi:g}(高い山 - くびれ 11.93 より大): 融合塊の種 {n_pair_hi} 個、"
@@ -172,8 +156,8 @@ def run() -> dict:
 
 def main():
     r = run()
-    print(f"\nPASS: blob_distance(中心値=半径)/ blob_seeds(円板は h-maxima 閉形式と画素一致。h より低い棒にも"
-          f"種が立つのは報告)/ blob_split(4 領域・前景保存。割れ目と交線のずれ "
+    print(f"\nPASS: blob_distance(中心値=半径)/ blob_seeds(円板は h-maxima 閉形式と画素一致。h より低い棒には"
+          f"種が立たない)/ blob_split(4 領域・前景保存。割れ目と交線のずれ "
           f"{r['split_mismatch_px']} 画素)。"
           f" 実行 {r['elapsed_s']:.2f} 秒")
     return 0
