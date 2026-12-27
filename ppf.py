@@ -1207,8 +1207,8 @@ def find_surface_pose(model_points, scene_points, model_normals=None,
     ★回転対称な物体(球・円柱・平板)は姿勢が一意に決まらない —— 対称の分だけ別の答えが
     同じ票を取る。照合が外れたとき(仮説が 1 つも立たない)は ``rmse`` が inf、``votes`` が 0。
 
-    1 台の深さカメラで片側だけ見た場面なら ``viewpoint=(x, y, z)``(場面の座標でのカメラの位置。外部パラメータの t ではない)を渡す。渡さないと、見えない
-    裏側のモデル点が手前の面へ引かれ、答えがカメラの側へ数 mm ずれる(詳しくは :func:`surface_match`)。
+    ``viewpoint`` は場面の座標でのカメラの位置で、外部パラメータの t ではない。:func:`ppf_model` の答えを渡す 2 段の形
+    (``find_surface_pose(scene, model, viewpoint=...)``)では :func:`surface_match` の ``viewpoint`` として効き、答えに入る物もそちらの説明による。
 
     空の入力(``model_points`` が 0 要素)は ``ValueError``。
     拒否(``ValueError``): 点群が (N, 3) でない、モデル点が 5 個未満、場面の点群が空。
@@ -1221,7 +1221,7 @@ def find_surface_pose(model_points, scene_points, model_normals=None,
             raise ValueError("find_surface_pose: scene_points is empty — pass the scene cloud")
         supplied_scene_normals = scene_normals if scene_normals is not None else model_normals
         return surface_match(scene_points, model_points, supplied_scene_normals,
-                             k_normals=k_normals, **kw)
+                             k_normals=k_normals, viewpoint=viewpoint, **kw)
     if np.asarray(model_points).size == 0:
         raise ValueError("find_surface_pose: model_points is empty — pass at least 5 (x, y, z) points")
     if np.asarray(scene_points).size == 0:

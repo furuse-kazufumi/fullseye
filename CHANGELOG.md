@@ -226,7 +226,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   finger path was seen empty, is occupied, or was not seen. The answer changes only with the new `max_unseen=`. A view that less than half
   of the cloud agrees with (an inverted `pose`, the `K` of another image size, another unit) is refused; for a cloud merged from several
   views set `"min_match"` in the dict.
-- `find_surface_pose` and `surface_match` take `viewpoint=`, the position of the depth camera. A part seen from one side came out some
+- `surface_match`, also through `find_surface_pose(scene, model)` with a model of `ppf_model`, takes `viewpoint=`, the position of the depth camera. A part seen from one side came out some
   millimetres nearer to the camera, because its hidden back was pulled to the front; with `viewpoint` only what the camera can see is
   fitted. Without it the answer is the same as before. `rmse` and `inlier_fraction` keep their meaning; `rmse_visible` and
   `inlier_fraction_visible` are new, and `viewpoint_note` and a warning tell when another side fits the scene better.
