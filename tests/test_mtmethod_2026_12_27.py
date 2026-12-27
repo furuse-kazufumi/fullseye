@@ -363,6 +363,12 @@ def test_the_interval_of_one_item_is_that_of_all_items_together():
             assert [float(v[0]) for v in s.best(keep, harder, item=j)] == [float(v[j]) for v in whole]
 
 
+def test_a_distance_of_exactly_zero_has_a_limit():
+    assert mt.mt_limit([0.0, 0.2], [0.0, 0.1], miss_cost=5)["limit"] == 0.0                 # dropping all is cheapest
+    keep = mt.mt_limit([0.0, 0.0], [0.0], miss_cost=0.1)
+    assert keep["limit"] > 0 and keep["dropped_good"] == 0
+
+
 def test_wrong_calls_are_refused():
     x, good, bad = _parts(0, 20, 5)
     t = _table(x)
@@ -373,3 +379,161 @@ def test_wrong_calls_are_refused():
                        (lambda: mt.mt_space(t, most_missing=2), "most_missing"), (lambda: mt.mt_items(t, good, bad, most_items=0), "most_items")):
         with pytest.raises(ValueError, match=word):
             call()
+
+
+# ------------------------------------------------------------------------------------------------ parts that are too much alike
+def _shapes(kind, seed, ng, nb, sizes):
+    """Label image of exact rectangles or discs that come in a few *sizes* only, and its table."""
+    import objtable
+    r = np.random.default_rng(seed)
+    good, bad = r.integers(12, 60, (sizes, 2)), r.integers(12, 60, (sizes, 2))
+    lab, (row, col) = np.zeros((70, 70 * (ng + nb)), np.int32), np.mgrid[:70, :70]
+    for k in range(ng + nb):
+        w, h = (good if k < ng else bad)[k % sizes]
+        inside = (row - 34) ** 2 + (col - 34) ** 2 <= (w / 2) ** 2 if kind == "disc" else (row >= 4) & (row < 4 + h) & (col >= 4) & (col < 4 + w)
+        lab[:, 70 * k:70 * k + 70][inside] = k + 1
+    return objtable.object_table(lab, features="area width height perimeter solidity extent circularity"), range(1, ng + 1), range(ng + 1, ng + nb + 1)
+
+
+@pytest.mark.parametrize("kind", ["rectangle", "disc"])
+def test_exact_shapes_in_a_few_sizes_give_an_answer(kind):
+    seen = 0
+    for seed in range(24):
+        ng, nb = [(6, 3), (8, 4), (9, 5), (12, 6), (20, 8), (40, 12)][seed % 6]
+        t, g, b = _shapes(kind, seed, ng, nb, 2 + seed % 5)
+        o = mt.mt_optimize(t, g, b)
+        s = mt.mt_space(t, g)
+        assert np.isfinite(o["limit"]["limit"]) and np.isfinite(s["md_sq"]).all()
+        assert set(s["items"]) | set(s["left_out"]) == {"area", "width", "height", "perimeter", "solidity", "extent", "circularity"}
+        assert len(s["items"]) == 1 or np.linalg.eigvalsh((1 - s["shrink"]) * s["corr"] + s["shrink"] * np.eye(s["p"]))[0] > 9e-7
+        assert "" not in s["left_out"].values()
+        seen += 1
+    assert seen == 24
+
+
+def test_an_item_that_is_the_sum_of_others_is_left_out_also_with_few_parts():
+    x = np.random.default_rng(0).normal(size=(8, 4))
+    x[:, 3] = x[:, 0] + x[:, 1]
+    s = mt.mt_space(_table(x))
+    assert s["items"] == ["x0", "x1", "x2"] and "follows from the other items" in s["left_out"]["x3"]
+    x[:, 3] = np.random.default_rng(1).normal(size=8)
+    assert mt.mt_space(_table(x))["left_out"] == {}
+
+
+@pytest.mark.parametrize("op", [mt.mt_optimize, mt.mt_items])
+def test_copies_of_one_part_are_refused_with_the_reason(op):
+    t, g, b = _shapes("rectangle", 0, 10, 5, 1)
+    with pytest.raises(ValueError, match="no item is left for a unit space: .*all good parts have the value .* and 2 more; .*mt_ranges takes such items"):
+        op(t, g, b)
+    assert mt.mt_ranges(t, g, b)["where"]
+
+
+def test_copies_of_two_parts_leave_one_item():
+    t, g, b = _shapes("rectangle", 1, 20, 6, 2)
+    s = mt.mt_space(t, g)
+    assert len(s["items"]) == 1 and any("nearly the same as" in v for v in s["left_out"].values())
+    mt.mt_optimize(t, g, b)
+
+
+def test_shrink_0_on_parts_that_do_not_differ_enough_is_refused_with_the_reason():
+    x = np.repeat(np.random.default_rng(0).normal(size=(3, 4)), 3, axis=0)
+    with pytest.raises(ValueError, match="only 3 of the 9 good parts differ"):
+        mt.mt_space(_table(x), shrink=0)
+    s = mt.mt_space(_table(x))
+    assert s["shrink"] >= 0.1 or len(s["items"]) <= 2
+
+
+# ------------------------------------------------------------------------------------------------ what must not pass in silence (review 1)
+def _bars(seed, n, wrong=0):
+    """Length, weight that goes with it, width; the first *wrong* ones weigh 1.0 too little."""
+    r = np.random.default_rng(seed)
+    a = r.normal(size=n)
+    w = 9 + 0.2 * a + 0.05 * r.normal(size=n)
+    w[:wrong] -= 1.0
+    return {"length": 50 + a, "weight": w, "width": 20 + 0.5 * r.normal(size=n)}
+
+
+@pytest.mark.parametrize("wrong", [1, 3, 6, 12])
+def test_bad_parts_among_the_good_samples_are_named(wrong):
+    s = mt.mt_space(_bars(0, 60, wrong))
+    who = s["suspects"]
+    assert len(set(who["label"].tolist()) & set(range(1, wrong + 1))) >= 0.9 * wrong and len(who["label"]) <= wrong + 1
+    assert who["item"][0] in ("weight", "length") and s["n"] == 60                       # nothing was removed
+    limit = mt.mt_limit(s)
+    assert 3 < limit["limit_without_suspects"] < 6 and "lie far from the others: " in " | ".join(limit["notes"]) and "without them" in " | ".join(limit["notes"])
+    assert wrong != 1 or (limit["limit"] > 50 and who["label"].tolist() == [1])
+
+
+def test_good_samples_without_a_wrong_one_are_seldom_suspected():
+    said = [len(mt.mt_space(_bars(seed, 60))["suspects"]["label"]) > 0 for seed in range(100)]
+    assert sum(said) <= 5
+    s = mt.mt_space(_bars(0, 7))                                           # too few to tell
+    assert not s["suspects"]["checked"] and "cannot be told" in " | ".join(s["notes"])
+
+
+def _width_only(seed=0):
+    t = _bars(seed, 90)
+    t["width"][60:] += 3.0
+    return t, range(1, 61), range(61, 91)
+
+
+def test_a_fault_in_an_item_that_is_not_used_is_unknown_and_not_good():
+    o = mt.mt_optimize(*_width_only())
+    assert o["items"]["use"] == ["width"]
+    new = {"length": [50.0, 50.0, 50.0], "weight": [9.0, 12.0, 9.0], "width": [20.0, 20.0, -500.0]}
+    t = mt.mt_distance(o["space"], new)
+    assert select_rows(t, o["where_md"]).kept.tolist() == [0] and np.isnan(t["md_sq"][1])
+    assert ("weight", [2]) in [(m["reason"].split()[0], m["labels"].tolist()) for m in t["missing"]["md_sq"]]
+    assert select_rows(new, o["where"]).kept.tolist() == [0, 1, 2]                       # what the condition alone lets pass
+    assert select_rows(new, "%s and %s" % (o["where_known"], o["where"])).kept.tolist() == [0]
+    assert "weight" in o["ranges"]["unseen"] and "where does not look at length, weight" in " | ".join(o["notes"])
+    assert "the distance does not use length, weight" in " | ".join(o["notes"])
+
+
+def test_new_good_parts_are_hardly_ever_unknown():
+    lost = [np.isnan(mt.mt_distance(mt.mt_optimize(*_width_only(seed))["space"], _bars(50 + seed, 20000))["md_sq"]).mean() for seed in range(3)]
+    assert max(lost) <= 0.001
+
+
+def test_a_constant_item_gets_a_range_only_when_its_steps_are_known():
+    t = {"length": np.random.default_rng(0).normal(50, 1, 40), "thick": np.ones(40), "holes": np.ones(40), "pins": np.ones(40, np.int64)}
+    r = mt.mt_ranges(t, range(1, 41))
+    assert "thick" not in r["ranges"] and r["ranges"]["holes"] == (0.5, 1.5) and r["ranges"]["pins"] == (0.5, 1.5) and r["unseen"] == ["thick"]
+    new = {"length": [50.0, 50.0], "thick": [1.0, 0.5], "holes": [1, 1], "pins": [1, 1]}
+    assert select_rows(new, r["where_known"]).kept.tolist() == [0]
+    d = mt.mt_distance(mt.mt_space(t), new)
+    assert np.isfinite(d["md_sq"][0]) and np.isnan(d["md_sq"][1])
+
+
+def test_other_units_than_those_of_the_samples_are_refused():
+    t = _bars(1, 40)
+    s = mt.mt_space({**t, "units": {"length": "mm", "weight": "g"}})
+    with pytest.raises(ValueError, match="length in mm, now in px"):
+        mt.mt_distance(s, {**t, "units": {"length": "px", "weight": "g"}})
+    want = mt.mt_distance(s, {**t, "units": {"length": "mm"}})["md_sq"]
+    assert np.array_equal(mt.mt_distance(s, t)["md_sq"], want)
+    w, g, b = _width_only()
+    f = mt.mt_items({**w, "units": {"width": "mm"}}, g, b)
+    with pytest.raises(ValueError, match="width in mm, now in px"):
+        mt.mt_optimize({**w, "units": {"width": "px"}}, g, b, items=f)
+
+
+def test_a_table_of_pandas_gives_the_same_answer():
+    pd = pytest.importorskip("pandas")
+    t = _bars(2, 40)
+    want = mt.mt_space(t)["md_sq"]
+    for frame in (pd.DataFrame(t), dict(pd.DataFrame(t))):
+        s = mt.mt_space(frame)
+        assert np.array_equal(s["md_sq"], want) and np.array_equal(mt.mt_distance(s, frame)["md_sq"], mt.mt_distance(s, t)["md_sq"])
+    with pytest.raises(ValueError, match=r"give dict\(name="):
+        mt.mt_space([1, 2, 3])
+
+
+def test_few_samples_are_told_and_what_a_window_needs_is_in_the_answer():
+    t, g, b = _width_only()
+    t["weight"][[4, 70]] = np.nan
+    o = mt.mt_optimize(t, g, b, items=["width", "weight"])
+    assert set(o["unknown"]) == {"good", "bad"} and "label" in o["suspects"]
+    assert "too good by 0.2 to 0.4" in " | ".join(o["notes"])
+    big = {k: np.r_[v[:60], v[:60] + 0.01, v[60:], v[60:] + 0.01] for k, v in _width_only()[0].items()}
+    assert "too good by" not in " | ".join(mt.mt_optimize(big, range(1, 121), range(121, 181))["notes"])
