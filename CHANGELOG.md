@@ -141,6 +141,10 @@ the same direction one full turn apart is offered when that one rests.
 
 ### Defaults that changed since 1.3.7
 
+- `compare_variation_model`, `compare_ext_variation_model`: **a pixel that is NaN or infinite, in the photo or in one of the good
+  photos, is now 1 in the result, like a defect, and a RuntimeWarning gives the number of pixels that were not inspected.** Before,
+  it was 0: a dead patch of the sensor over a defect of 48 pixels answered "no difference" without a word.
+  `create_variation_model` also warns when a good photo has such pixels. Without NaN the answers are the same to the last bit.
 - `sk_sauvola`: `b` was unused; above 0.5 it now widens the window of `a` by `1 + 12 (b - 0.5)`, odd, up to 105 px. **Whoever
   passed `b` above 0.5 gets another answer**, and on a picture whose shorter side is below the window a ValueError with the
   sizes (`a = 1, b = 1` needs 105 px). At or below 0.5, the default included, the answer is the same to the last bit. A

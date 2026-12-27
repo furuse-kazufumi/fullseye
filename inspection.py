@@ -27,14 +27,22 @@ def create_variation_model(images) -> dict:
     (そこでは雑音でも欠陥になる)。誤検出率を宣言して使う形は ``varmodel``。
     """
     stack = np.stack([np.asarray(im, dtype=np.float64) for im in images], axis=0)
-    std = stack.std(0)
+    unread = int(np.count_nonzero(~np.isfinite(stack).all(axis=0)))
+    if unread:
+        warnings.warn("create_variation_model: %d of %d pixels are unreadable (NaN or infinite) in at least one of the good "
+                      "images; the model has no value there, and the compare functions mark them as not inspected"
+                      % (unread, stack[0].size), RuntimeWarning, stacklevel=2)
+    with np.errstate(invalid="ignore"):
+        std = stack.std(0)
     zero = float(np.mean(std == 0.0))
     if zero > _ZERO_SPREAD_WARN:
         warnings.warn("create_variation_model: %.0f %% of the pixels do not vary across the %d good images; "
                       "compare_variation_model flags any change there, noise included (use images with their own "
                       "noise, or compare_ext_variation_model with abs_thresh)" % (100 * zero, len(stack)),
                       RuntimeWarning, stacklevel=2)
-    return {"mean": stack.mean(0), "std": std, "n": int(len(stack))}
+    with np.errstate(invalid="ignore"):
+        mean = stack.mean(0)
+    return {"mean": mean, "std": std, "n": int(len(stack))}
 
 
 def _betacf(a, b, x):
@@ -137,6 +145,26 @@ def _check_compare(img, model, flagged, op, band, k, widen):
                       RuntimeWarning, stacklevel=3)
 
 
+def _mark_unread(out, dev, band, op):
+    """Set the pixels that could not be compared (NaN or infinite in the image or the model) to 1 in ``out``, in place,
+    and warn with their number; returns the mask of the pixels that were compared, or None when that is all of them."""
+    unread = ~np.isfinite(dev) | np.isnan(band)
+    n = int(np.count_nonzero(unread))
+    if n == 0:
+        return None
+    seen = ~unread
+    flagged = int(np.count_nonzero(out[seen]))
+    out[unread] = 1.0
+    warnings.warn("%s: %d of %d pixels were not inspected (NaN or infinite in the image or in the model); they are set to 1 "
+                  "in the result, like defects. Among the pixels that were read, %d are flagged" % (op, n, out.size, flagged),
+                  RuntimeWarning, stacklevel=3)
+    return seen
+
+
+def _only(a, seen):
+    return np.broadcast_to(np.asarray(a, dtype=np.float64), seen.shape)[seen]
+
+
 def compare_variation_model(image, model, k: float = 3.0, *, widen: bool = False):
     """画像を variation model と比較し |image-mean| が帯(k × std)を超える欠陥領域を返す(compare_variation_model)。
 
@@ -163,23 +191,38 @@ def compare_variation_model(image, model, k: float = 3.0, *, widen: bool = False
     (縁が出る)、明るさの違い(10 % で、部品と地の割合により画像の 4〜6 割)。明るさが 3 % を超えて違う時と、出た画素が 10 % を超える時も
     RuntimeWarning。画像全体ではほぼ必ずどこかの画素が出る(4 万画素で約 100 画素)ので、出た画素の塊の大きさで決める。
     誤検出率を宣言して使う形は ``varmodel``。
+
+    **読めない画素**(写真かモデルが NaN・無限大)は比べられないので、欠陥と同じ 1 にして、その数を RuntimeWarning で
+    知らせる(読めた画素のうち出た数も書く)。きれいな図が返るのは、全部の画素を比べた時だけ。
     """
     img = np.asarray(image, dtype=np.float64)
-    dev = np.abs(img - model["mean"])
+    with np.errstate(invalid="ignore"):
+        dev = np.abs(img - model["mean"])
     band = _threshold(model, k, widen)
     out = (dev > band).astype(np.float64)
-    _check_compare(img, model, out, "compare_variation_model", band, k, widen)
+    seen = _mark_unread(out, dev, band, "compare_variation_model")
+    if seen is None:
+        _check_compare(img, model, out, "compare_variation_model", band, k, widen)
+    elif seen.any():                                           # the other warnings go by the pixels that were read
+        part = dict(model, mean=_only(model["mean"], seen), std=_only(model["std"], seen))
+        _check_compare(_only(img, seen), part, out[seen], "compare_variation_model", _only(band, seen), k, widen)
     return out
 
 
 def compare_ext_variation_model(image, model, k: float = 3.0, abs_thresh: float = 0.05, *, widen: bool = False):
     """拡張比較: 相対(k × std)と絶対(abs_thresh)の両閾値を満たす画素を欠陥に(compare_ext_variation_model)。
 
-    ``widen=True`` で帯を広げる事、良品が少ない時の数、警告は ``compare_variation_model`` と同じ。
+    ``widen=True`` で帯を広げる事、良品が少ない時の数、警告、読めない画素を 1 にする事は ``compare_variation_model`` と同じ。
     """
     img = np.asarray(image, dtype=np.float64)
-    dev = np.abs(img - model["mean"])
+    with np.errstate(invalid="ignore"):
+        dev = np.abs(img - model["mean"])
     band = _threshold(model, k, widen)
     out = ((dev > band) & (dev > abs_thresh)).astype(np.float64)
-    _check_compare(img, model, out, "compare_ext_variation_model", band, k, widen)
+    seen = _mark_unread(out, dev, band, "compare_ext_variation_model")
+    if seen is None:
+        _check_compare(img, model, out, "compare_ext_variation_model", band, k, widen)
+    elif seen.any():                                           # the other warnings go by the pixels that were read
+        part = dict(model, mean=_only(model["mean"], seen), std=_only(model["std"], seen))
+        _check_compare(_only(img, seen), part, out[seen], "compare_ext_variation_model", _only(band, seen), k, widen)
     return out
