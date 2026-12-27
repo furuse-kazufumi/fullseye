@@ -87,6 +87,41 @@ A condition such as `x > 500` leaves all rows in the table and makes those that 
 the shape does not decide the feature: outline, box, axes and direction of fewer than 3 pixels, the circularity of fewer than 9, the direction of a square. These rows are
 last when sorted and do not meet a condition on that feature; the line at the foot says how many they are.
 
+### A condition without knowing the names
+
+| What | In the window |
+|---|---|
+| list of all names: heading, name in a condition, smallest and largest value now, meaning; a click writes the name into the field | "List of names" beside the field, Ctrl+M. Pale: not in the table now; using it adds the column |
+| the names below the headings of the table | menu, View |
+| build the condition in rows: feature, comparison, numbers, histogram with handles | "Build a condition", Ctrl+B. Every row can be switched off for a moment, and says how many regions it alone removes |
+| from a value in the table | right mouse button on the cell: at least, at most, close to this value |
+| names, signs and words while typing; a name with a mistake is put right with a click | Down in the field, Tab takes the first one |
+| condition from samples | K marks the selected regions to keep, X those to remove; then "From samples" in the board |
+
+| plain words, `面積が200以上で、丸い順に3個`, `area at least 200 and no holes` | in the field; the line below shows how it was read and how many regions remain, Enter takes it |
+
+Plain words are read by fixed rules on this computer (`fullseye_view_spoken.py`), in the seven languages of the window. A word that is not known, or a sentence with two
+meanings, is asked back and never used in part. "Large" or "round" without a number gets a border from the data, the third of the regions at that end, and says so.
+The command `where` and `show(..., where=...)` take the words, too, but no such guess: the message names the condition to use.
+
+The field, the board and the histograms show one and the same condition. What is no row, such as `area / perimeter > 2`, stays in the board as text and is not
+changed. The field also takes the headings in the language of the window, `かつ`, `and`, `&&`, `≥`, full-width signs, and `+ - * /` and `abs()`; what is copied has the
+English names. One reader, `selectcond.py`, reads the conditions of the window and of the commands, Python and MCP.
+
+### The span in a histogram
+
+| Mouse | What it does |
+|---|---|
+| on a handle (arrows to both sides) | moves that end |
+| inside the span (hand) | moves the span and keeps its width; it stops at the ends of the data. A span open on one side moves its one end |
+| outside | a new span |
+| with Ctrl | ten times finer |
+| with Shift | the same for the limits (red, dotted, hollow handles) |
+| click, or F2 | the histogram large, with two number fields; arrow keys move the end, Down goes to the next handle |
+| Esc while the button is down | everything as before |
+
+Directions go round: `orientation_deg in [80, -80]` is the span across the end of the axis. Limits cannot go round.
+
 A distribution of two pictures (`joint`) has at most 255 steps along each side. An 8-bit picture that uses all 256 values therefore has the values 0 and 1
 together in its darkest step.
 

@@ -337,10 +337,10 @@ def test_only_the_named_columns_are_read_and_the_input_is_untouched():
 
 # ---- refusals ----------------------------------------------------------------------------------------------- #
 @pytest.mark.parametrize("text, words", [
-    ("", "empty"), ("area = 3", "write =="), ("area > ", "expected a name"), ("(area > 3", r"expected '\)'"),
+    ("", "empty"), ("area = ", "expected a name"), ("area > ", "expected a name"), ("(area > 3", r"expected '\)'"),
     ("tpo(area, 3)", "did you mean top"), ("area > 3 & closed", "write 'and'"), ("area", "alone"),
     ("kind > 3", "holds text"), ("kind < 'b'", "== and !="), ("area == 'x'", "holds number"),
-    ("area in [5, 1]", "upside down"), ("area * 2 > 3", "arithmetic"), ("3 > 2", "name of a column"),
+    ("area in [5, 1]", "upside down"), ("3 > 2", "name of a column"),
     ("near(area, 0, 5%)", "share of 0"), ("like(9, 1, area)", "4 rows"), ("like(1, 5%)", "at least one column"),
     ("like(3, 5%, circularity)", "no finite value"), ("like({area: 1}, 1, row)", "no value for row"),
     ("top(area, 0)", "whole number"), ("top(area, 2.5)", "whole number"), ("top(kind, 1)", "holds text"),
@@ -354,6 +354,17 @@ def test_only_the_named_columns_are_read_and_the_input_is_untouched():
 def test_refused_with_a_reason(text, words):
     with pytest.raises(S.ConditionError, match=words):
         S.select_rows(TABLE, text)
+
+
+@pytest.mark.parametrize("text, same", [
+    ("area = 3", "area == 3"), ("area ≥ 3", "area >= 3"), ("area ≤ 3", "area <= 3"), ("area ≠ 3", "area != 3"), ("ａｒｅａ ＞ ３", "area > 3"),
+    ("area > 3 && closed", "area > 3 and closed"), ("area > 3 || closed", "area > 3 or closed"), ("area > 3 かつ closed", "area > 3 and closed"),
+    ("area > 3 または closed", "area > 3 or closed"), ("area > 3 und closed", "area > 3 and closed"), ("area * 2 > 6", "area > 3"), ("-area < -3", "area > 3"),
+    ("abs(area - 3) > 0", "area != 3"), ("(area + 1) / 2 > 2", "area > 3"),
+])
+def test_other_ways_to_write_the_same(text, same):
+    assert np.array_equal(S.select_rows(TABLE, text).kept, S.select_rows(TABLE, same).kept)
+    assert S.select_rows(TABLE, str(S.condition(text))).kept.tolist() == S.select_rows(TABLE, same).kept.tolist()
 
 
 def test_refused_tables():

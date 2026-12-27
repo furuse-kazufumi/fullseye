@@ -25,6 +25,13 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | "Copy what is visible" of a film | with the buttons and the time line, and the cross under the mouse | the pictures and their captions only |
 | the same of a diagram | with the outline under the mouse | without it |
 | `windows("save", ...)` of a regions window with the regions switched off | the picture had them | without them, as in the window |
+| regions window, dragging inside the chosen span of a histogram | a new span | moves the span; a new one starts outside it |
+| the same, a click on a histogram | - | opens it large |
+| the same, histogram of a direction | from the smallest to the largest value | from -90 to 90 degrees |
+| the same, `range orientation_deg 80 -80` | the two numbers changed places | the span across the end of the axis |
+| the same, how a condition is written back: a span; `200 <= area <= 800` | `area >= 200 and area <= 800`; as typed | `area in [200, 800]`; `area >= 200 and area <= 800` |
+| the same, a comparison without a column (`2 > 1`), `0x10`, a comment after `#` | accepted | refused with the reason |
+| `object_select` and other conditions: `area = 3`, `area * 2 > 6` | refused | read, as `area == 3` and with `+ - * /`, `abs()` |
 
 ### Finding an object that is only partly visible
 
@@ -163,6 +170,20 @@ the colour bar, the legend or the scale bar. Details: `docs/WINDOW_KINDS.md`.
   item. `turn_risk` in the answer names these items, and those whose limit is closer to a sample than turning alone moves the value.
 - The definitions of `moments_*_invar` now say it: the same at any size (the third moments not even that), but changed by turning.
 - `docs/OBJECT_FEATURES.md`: "When the parts lie in different directions".
+
+### Conditions on regions without knowing the names
+
+The table of regions has a list of all names (Ctrl+M): heading, name, smallest and largest value, meaning; a click writes the name into the condition. "Build a
+condition" (Ctrl+B) makes one in rows with a histogram and handles, and says how many regions remain; the right mouse button on a value makes one from it. While
+typing, names and signs are offered in the language of the window, and a wrong name is put right with a click.
+
+The field takes plain words as well, `面積が200以上で、丸い順に3個` or "area at least 200 and no holes", shows how it read them and how many regions remain, and Enter takes that.
+Fixed rules on this computer, no AI model; what is not clear is asked back.
+
+The span in a histogram can be taken with the mouse: an end, or all of it. A click opens the histogram large, Esc brings back what was before, Ctrl moves it finely.
+
+The window now reads conditions with the same code as `object_select`, so `in [a, b]`, `top()`, `near()` and `then` work there, too. 217 conditions were compared:
+none gave other regions than before. Details: `docs/WINDOW_KINDS.md`.
 
 ## 1.3.5 — 2026-12-27
 
