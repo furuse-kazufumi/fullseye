@@ -84,8 +84,8 @@ def test_invalid_value_and_refusals():
     assert r["counts"]["measured"] == int(m.sum())
     with pytest.raises(ValueError, match="noise_mm"):
         D.depth_complete(d, noise_mm=0)
-    with pytest.raises(ValueError, match="fewer than 3"):
-        D.depth_complete(np.full((8, 8), np.nan), noise_mm=1)
+    r = D.depth_complete(np.full((8, 8), np.nan), noise_mm=1)          # an empty frame is an answer, not an error
+    assert (r["flag"] == 2).all() and np.isnan(r["depth_mm"]).all()
     with pytest.raises(ValueError, match="step_mm"):
         D.depth_complete(d, noise_mm=0.5, step_mm=0.4)
     with pytest.raises(ValueError, match="image"):

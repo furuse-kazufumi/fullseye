@@ -4,137 +4,262 @@ measured, say "unknown" where it cannot be filled.
 ``depth_complete(depth, image=None, *, noise_mm, max_hole_px, step_mm, ...)`` returns the depth with every pixel
 ``flag``-ged: 0 measured (kept as given, uncertainty = ``noise_mm``), 1 filled (value and uncertainty), 2 unknown
 (NaN), with the reason per pixel (``reason``: 0 none, 1 hole larger than ``max_hole_px``, 2 a step in depth runs
-through the neighbourhood and nothing tells which side the pixel is on, 3 too few measured pixels around).
+through the neighbourhood and nothing tells which side the pixel is on, 3 too few measured pixels around, 4 the image
+shows something there that no measured pixel around belongs to).
 
-How a pixel is filled: a plane fitted by weighted least squares to the measured pixels around it, with Gaussian
-weights of the smallest scale (1, 2, 4, ... px) that holds at least ``min_samples`` effective pixels. The
-uncertainty is the standard deviation of the filled value against the true surface: the variance of the plane's
-value at the pixel (the sandwich form for weighted least squares, which grows when the pixel lies outside its
-samples) plus the scatter about the plane beyond ``noise_mm`` (where the surface is not a plane). Samples that lie
-on one line (a scan line) do not make a plane: such a scale is skipped for the next. A neighbourhood whose scatter
-about the plane is above ``step_mm / 4`` holds a step (two surfaces): there the fit is done again with the measured
-pixels weighted also by their likeness to the pixel in ``image`` (a joint bilateral weight, ``guide_sigma`` in image
-units); if the scatter is still above that, or there is no image, the pixel is unknown, so no value is made up
-across a step. A ``noise_mm`` given too large makes the uncertainty too small where the surface is curved (the
-excess scatter is taken for noise); too small makes it larger, and sets ``step_mm`` low (more unknown).
+How a pixel is filled: a plane by weighted least squares over the measured pixels around it, with Gaussian weights of
+the smallest scale (1, 2, 4, ... px) that holds ``min_samples`` effective pixels not all on one line. Its uncertainty is
+the standard deviation of the value against the true surface: the noise carried through the fit (the larger of
+``noise_mm`` and what the samples show), plus what a bent surface adds to a plane (the bending is read from the samples
+around, and where they cannot tell, the usual bending of this depth image stands in), plus what is left beyond that.
 
-The tables of how well the uncertainty holds (error over uncertainty, coverage of 1 and 2 uncertainties) are in the
-notes, also on cases outside this model (curved surfaces, an image whose edges are not depth edges, heavy-tailed
-noise).
+Steps: where the samples lie on two surfaces, or the image shows two, the pixel is filled only from samples like it in
+``image``; if that does not settle it, or there is no image, it is unknown. Measured pixels that stand alone in depth
+(stray or mixed pixels at an edge) are kept as measured, marked in ``stray`` and not used for filling.
+
+What it cannot know: without an image, a part that lies wholly inside a hole leaves no trace in the depth; the hole is
+filled as if the surface around it went on, and the uncertainty does not cover that. With an image that shows no edge
+where the depth has one, the same holds.
+
+Filled values are estimates, not readings: to measure, use ``flag == 0`` only, or carry ``uncertainty_mm`` along.
 """
 from __future__ import annotations
 
 import math
 
 import numpy as np
+from scipy import ndimage
+from scipy.spatial import cKDTree
 
 MEASURED, FILLED, UNKNOWN = 0, 1, 2
-R_NONE, R_LARGE_HOLE, R_STEP, R_FEW = 0, 1, 2, 3
+R_NONE, R_LARGE_HOLE, R_STEP, R_FEW, R_UNLIKE = 0, 1, 2, 3, 4
 
 
-def _gauss_kernels(s, H, W):
-    """FFTs of the Gaussian of scale s and its moment kernels (dx, dy, dx2, dxdy, dy2), and of the squared
-    Gaussian's, on a (2H, 2W) grid (zero padding: no wrap)."""
+def _moments(f, s, order, pix):
+    """Sums of ``f * w * dx^i * dy^j`` (i + j <= order) at the pixels *pix*, w the Gaussian of scale s and the offsets
+    in units of s. Separable and exact at zero (no FFT), over the box that holds *pix* only."""
     r = int(math.ceil(3 * s))
-    t = np.arange(-r, r + 1, dtype=np.float64)
-    dy, dx = np.meshgrid(t, t, indexing="ij")
-    g = np.exp(-(dx * dx + dy * dy) / (2 * s * s))
-    shape = (H + 2 * r + 1, W + 2 * r + 1)
-    ks = {"1": g, "x": g * dx, "y": g * dy, "xx": g * dx * dx, "xy": g * dx * dy, "yy": g * dy * dy}
-    k2 = {k: v * g for k, v in ks.items()}
-    F = {k: np.fft.rfft2(v[::-1, ::-1], s=shape) for k, v in ks.items()}
-    F2 = {k: np.fft.rfft2(v[::-1, ::-1], s=shape) for k, v in k2.items()}
-    return F, F2, r, shape
+    t = np.arange(-r, r + 1, dtype=np.float64) / s
+    g = np.exp(-0.5 * t * t)
+    y0, y1 = max(int(pix[0].min()) - r, 0), min(int(pix[0].max()) + r + 1, f.shape[0])
+    x0, x1 = max(int(pix[1].min()) - r, 0), min(int(pix[1].max()) + r + 1, f.shape[1])
+    box, at = f[y0:y1, x0:x1], (pix[0] - y0, pix[1] - x0)
+    out = {}
+    for i in range(order + 1):
+        row = ndimage.correlate1d(box, g * t ** i, axis=1, mode="constant")
+        for j in range(order + 1 - i):
+            out[i, j] = ndimage.correlate1d(row, g * t ** j, axis=0, mode="constant")[at]
+    return out
 
 
-def _corr(Fa, Fk, r, shape, H, W):
-    out = np.fft.irfft2(Fa * Fk, s=shape)
-    return out[r:r + H, r:r + W]
+_POW = ((0, 0), (1, 0), (0, 1), (2, 0), (1, 1), (0, 2))                      # 1, x, y, x^2, xy, y^2
 
 
-def _plane_fit(z, m, s):
-    """Weighted plane fit at every pixel with Gaussian weights of scale s over the measured pixels m.
-    -> (value, scatter variance, variance of the value, effective n)."""
-    H, W = z.shape
-    F, F2, r, shape = _gauss_kernels(s, H, W)
-    zm = np.where(m, z, 0.0)
-    Fm = np.fft.rfft2(m.astype(np.float64), s=shape)
-    Fz = np.fft.rfft2(zm, s=shape)
-    Fzz = np.fft.rfft2(zm * zm, s=shape)
-    c = lambda Fa, k: _corr(Fa, F[k], r, shape, H, W)
-    c2 = lambda Fa, k: _corr(Fa, F2[k], r, shape, H, W)
-    S1, Sx, Sy, Sxx, Sxy, Syy = (c(Fm, k) for k in ("1", "x", "y", "xx", "xy", "yy"))
-    Z1, Zx, Zy = c(Fz, "1"), c(Fz, "x"), c(Fz, "y")
-    ZZ = c(Fzz, "1")
-    Q1, Qx, Qy, Qxx, Qxy, Qyy = (c2(Fm, k) for k in ("1", "x", "y", "xx", "xy", "yy"))
-    A = np.stack([np.stack([S1, Sx, Sy], -1), np.stack([Sx, Sxx, Sxy], -1), np.stack([Sy, Sxy, Syy], -1)], -2)
-    B = np.stack([np.stack([Q1, Qx, Qy], -1), np.stack([Qx, Qxx, Qxy], -1), np.stack([Qy, Qxy, Qyy], -1)], -2)
-    rhs = np.stack([Z1, Zx, Zy], -1)
-    reg = 1e-9 * np.maximum(S1, 1e-300)[..., None, None] * np.eye(3)
-    Ainv = np.linalg.inv(A + reg)
-    beta = np.einsum("...ij,...j->...i", Ainv, rhs)
-    # residual sum of squares: ZZ - 2 beta.rhs + beta A beta
-    rss = ZZ - 2 * np.einsum("...i,...i->...", beta, rhs) + np.einsum("...i,...ij,...j->...", beta, A, beta)
-    neff = np.where(Q1 > 0, S1 * S1 / np.maximum(Q1, 1e-300), 0.0)
-    dof = np.maximum(neff - 3.0, 1e-9)
-    s2 = np.maximum(rss, 0.0) / np.maximum(S1, 1e-300) * neff / dof
-    # sandwich: var(beta) = s2 A^-1 B A^-1
-    V = np.einsum("...ij,...jk,...kl->...il", Ainv, B, Ainv)
-    var_a = s2 * V[..., 0, 0]
-    # the spread of the samples' places along their narrowest direction (px^2): small when they lie on a line
-    mx, my = Sx / np.maximum(S1, 1e-300), Sy / np.maximum(S1, 1e-300)
-    cxx = Sxx / np.maximum(S1, 1e-300) - mx * mx
-    cyy = Syy / np.maximum(S1, 1e-300) - my * my
-    cxy = Sxy / np.maximum(S1, 1e-300) - mx * my
-    spread = 0.5 * (cxx + cyy) - np.sqrt(np.maximum(0.25 * (cxx - cyy) ** 2 + cxy * cxy, 0.0))
-    return beta[..., 0], s2, var_a, neff, spread
+def _matrix(M, n):
+    return np.stack([np.stack([M[a[0] + b[0], a[1] + b[1]] for b in _POW[:n]], -1) for a in _POW[:n]], -2)
 
 
-def _guided_fit(z, m, img, p, s, guide_sigma, rad):
-    """Plane fit at pixel p over measured pixels within rad, weighted by distance and by likeness in img."""
-    H, W = z.shape
-    r0, c0 = p
-    rs, re_ = max(r0 - rad, 0), min(r0 + rad + 1, H)
-    cs, ce = max(c0 - rad, 0), min(c0 + rad + 1, W)
-    mm = m[rs:re_, cs:ce]
-    if mm.sum() < 4:
-        return None
-    yy, xx = np.nonzero(mm)
-    dy, dx = yy + rs - r0, xx + cs - c0
-    zz = z[rs:re_, cs:ce][mm]
-    gi = img[rs:re_, cs:ce][mm]
-    diff = gi - img[r0, c0]
-    if diff.ndim > 1:
-        diff = np.linalg.norm(diff, axis=-1)
-    w = np.exp(-(dx * dx + dy * dy) / (2 * s * s)) * np.exp(-(diff * diff) / (2 * guide_sigma ** 2))
-    if w.sum() <= 0:
-        return None
-    X = np.column_stack([np.ones_like(dx), dx, dy]).astype(np.float64)
-    A = X.T @ (X * w[:, None])
-    try:
-        Ainv = np.linalg.inv(A + 1e-9 * w.sum() * np.eye(3))
-    except np.linalg.LinAlgError:
-        return None
-    beta = Ainv @ (X.T @ (w * zz))
-    res = zz - X @ beta
-    neff = w.sum() ** 2 / np.sum(w * w)
-    if neff < 4:
-        return None
-    C = np.cov(np.vstack([dx, dy]).astype(np.float64), aweights=w)
-    if np.linalg.eigvalsh(C)[0] < max(0.25, (0.25 * s) ** 2):
-        return None
-    s2 = np.sum(w * res * res) / w.sum() * neff / max(neff - 3.0, 1e-9)
-    B = X.T @ (X * (w * w)[:, None])
-    var_a = s2 * (Ainv @ B @ Ainv)[0, 0]
-    return beta[0], s2, var_a, neff
+def _narrow(M, s):
+    """The spread (px^2) of the samples' places along their narrowest direction: small when they lie on a line."""
+    S = np.maximum(M[0, 0], 1e-300)
+    mx, my = M[1, 0] / S, M[0, 1] / S
+    cxx, cyy, cxy = M[2, 0] / S - mx * mx, M[0, 2] / S - my * my, M[1, 1] / S - mx * my
+    return s * s * (0.5 * (cxx + cyy) - np.sqrt(0.25 * (cxx - cyy) ** 2 + cxy * cxy))
+
+
+def _rss(ZZ, A, rhs, beta):
+    return np.maximum(ZZ - 2 * np.einsum("...i,...i->...", beta, rhs)
+                      + np.einsum("...i,...ij,...j->...", beta, A, beta), 0.0)
+
+
+def _fit(M, Q, Z, ZZ, neff, nz, bend, seen):
+    """The plane at each pixel and what it is worth. -> (value, scatter variance about the plane, variance of the
+    value against the true surface, size of the bending found, its own error).
+
+    The plane is linear in the samples, so what a bent surface adds to it is known exactly: ``c`` times the three
+    second-order coefficients. They come from a second-order fit over the same samples, held by the prior ``bend``
+    (their usual size in this depth image): few samples then cannot claim a flat surface, they only claim the prior."""
+    A = _matrix(M, 3)
+    rhs = np.stack([Z[p] for p in _POW[:3]], -1)
+    ridge = 1e-9 * M[0, 0][:, None, None]
+    Ai = np.linalg.inv(A + ridge * np.eye(3))
+    beta = np.einsum("nij,nj->ni", Ai, rhs)
+    S = M[0, 0]
+    s2 = _rss(ZZ, A, rhs, beta) / S * neff / np.maximum(neff - 3.0, 1.0)
+    c = np.einsum("ni,nik->nk", Ai[:, 0], _matrix(M, 6)[:, :3, 3:])
+    A6 = _matrix(M, 6)
+    rhs6 = np.stack([Z[p] for p in _POW], -1)
+    # the noise at this place: what the second-order fit leaves, held by the noise given, never below it
+    b0 = np.linalg.solve(A6 + (1e-6 * S)[:, None, None] * np.eye(6), rhs6[..., None])[..., 0]
+    dof = np.maximum(neff - 6.0, 0.0)
+    q2 = _rss(ZZ, A6, rhs6, b0) / S * neff / np.maximum(dof, 1.0)
+    var = np.maximum((q2 * dof + 4.0 * nz * nz) / (dof + 4.0), nz * nz)
+    prior = np.zeros((6, 6))
+    prior[3:, 3:] = np.eye(3) / max(bend, 1e-12) ** 2
+    k = (S / Q[0, 0] / var)[:, None, None]                                  # weights -> information
+    C = np.linalg.inv(A6 * k + prior + 1e-9 * k * S[:, None, None] * np.eye(6))
+    b = np.einsum("nij,nj->ni", C, rhs6 * k[..., 0])
+    off = np.einsum("nk,nk->n", c, b[:, 3:])
+    # a bend is not the same all along a hole: 0.4 of the usual one stays open however many samples there are
+    off2 = off * off + (0.4 * bend) ** 2 * np.einsum("nk,nk->n", c, c) + np.einsum("ni,nij,nj->n", c, C[:, 3:, 3:], c)
+    var_a = var * np.einsum("ni,nij,nj->n", Ai[:, 0], _matrix(Q, 3), Ai[:, 0])
+    # what even the second-order surface leaves, beyond what chance gives with so few samples: finer waves
+    rest = 2.0 * np.maximum(q2 - seen * seen * (1.0 + 2.0 * np.sqrt(2.0 / np.maximum(dof, 1.0))), 0.0)
+    size = np.sqrt((b0[:, 3:] ** 2).sum(1))               # of the whole: a cylinder bends one way only
+    free = np.linalg.inv(A6 * k + 1e-6 * k * S[:, None, None] * np.eye(6))
+    err = np.sqrt(np.maximum(free[:, 3, 3] + free[:, 4, 4] + free[:, 5, 5], 0.0))
+    return beta[:, 0], s2, var_a + off2 + rest, size, err, q2
+
+
+def _weights(mf, s, pix):
+    M = _moments(mf, s, 4, pix)
+    Q = _moments(mf, s / math.sqrt(2.0), 2, pix)       # the squared weights: a Gaussian of scale s / sqrt 2
+    Q = {p: v * 0.5 ** (0.5 * (p[0] + p[1])) for p, v in Q.items()}
+    return M, Q, np.where(Q[0, 0] > 0, M[0, 0] ** 2 / np.maximum(Q[0, 0], 1e-300), 0.0)
+
+
+def _scatter(zf, z2, mf, s, pix):
+    """The scatter (mm) of the samples about the plane at each pixel."""
+    M = _moments(mf, s, 2, pix)
+    Z = _moments(zf, s, 1, pix)
+    A, S = _matrix(M, 3), M[0, 0]
+    rhs = np.stack([Z[p] for p in _POW[:3]], -1)
+    beta = np.linalg.solve(A + 1e-9 * S[:, None, None] * np.eye(3), rhs[..., None])[..., 0]
+    return np.sqrt(_rss(_moments(z2, s, 0, pix)[0, 0], A, rhs, beta) / S)
+
+
+def _bending(zf, z2, mf, s, spots, nz, step):
+    """-> (bend, seen). ``seen``: the noise (mm) the samples themselves show at this scale, None if it cannot be told.
+    ``bend``: the usual size of the second-order coefficients (mm per px^2) at the measured places *spots* away from steps,
+    less what the noise alone puts into them. 0 when this scale holds too few samples to tell."""
+    if len(spots[0]) < 20:
+        return 0.0, None
+    M, Q, neff = _weights(mf, s, spots)
+    ok = (neff >= 10) & (_narrow(M, s) >= max(0.25, (0.25 * s) ** 2))
+    if ok.sum() < 20:
+        return 0.0, None
+    spots = spots[0][ok], spots[1][ok]
+    cut = lambda D: {p: v[ok] for p, v in D.items()}                         # noqa: E731
+    _, s2, _, size, err, q2 = _fit(cut(M), cut(Q), _moments(zf, s, 2, spots), _moments(z2, s, 0, spots)[0, 0], neff[ok],
+                               nz, step, nz)
+    few = (1.0 - 2.0 / (9.0 * np.maximum(neff[ok] - 6.0, 1.0))) ** 3         # the median of chi^2/n is below 1
+    seen = math.sqrt(float(np.median(q2 / few)))       # over all places: the calm ones alone would show too little
+    calm = np.sqrt(s2) <= max(step / 4.0, 2.0 * seen)
+    if calm.sum() < 20:
+        return 0.0, seen
+    size, err = size[calm], np.maximum(err[calm] * min(1.0, seen / nz), 1e-9 * nz)
+    g = 1.0 / err ** 4                                                       # weighted by how well each holds
+    own = np.sum(g * (np.minimum(size, np.percentile(size, 98)) ** 2 - err ** 2)) / g.sum()
+    return math.sqrt(max(own, 0.0)) / (s * s), seen
+
+
+def _lone_points(z, m, near, nz, step):
+    """Measured pixels far from all their neighbours: more than 5 robust deviations from the median of the 12
+    nearest, with none of those 12 at their own depth. A thin part has company at its depth; a stray point has not."""
+    lone = np.zeros(m.shape, bool)
+    py, px = np.nonzero(m)
+    if len(py) < 13:
+        return lone
+    tree = cKDTree(np.column_stack([py, px]))
+    v = z[py, px]
+    who = np.nonzero(near[py, px])[0]
+    for a in range(0, len(who), 100000):
+        w = who[a:a + 100000]
+        i = tree.query(np.column_stack([py[w], px[w]]), k=13)[1][:, 1:]
+        nb = v[i]
+        med = np.median(nb, 1)
+        mad = 1.4826 * np.median(np.abs(nb - med[:, None]), 1)
+        gap = np.maximum(5.0 * np.maximum(mad, nz), 6.0 * nz)
+        bad = (np.abs(v[w] - med) > gap) & ((np.abs(nb - v[w][:, None]) < gap[:, None]).sum(1) < 2)
+        # a mixed pixel at a step: two surfaces around it, itself between them and with no company
+        X = np.stack([np.ones(i.shape), px[i] - px[w][:, None], py[i] - py[w][:, None]], -1)
+        A = np.einsum("nki,nkj->nij", X, X) + 1e-6 * np.eye(3)
+        fit = np.linalg.solve(A, np.einsum("nki,nk->ni", X, nb - med[:, None])[..., None])[..., 0]
+        rough = np.sqrt((((nb - med[:, None]) - np.einsum("nki,ni->nk", X, fit)) ** 2).sum(1) / 9.0) > step / 4.0
+        bad |= rough & ((np.abs(nb - v[w][:, None]) < 4.0 * nz).sum(1) < 3)
+        lone[py[w][bad], px[w][bad]] = True
+    return lone
+
+
+def _guided(z, img, tree, py, px, pix, sg, nz, bend, step):
+    """The plane again over the 48 nearest samples, weighted by likeness in the image as well: at a step.
+    -> (value, variance, good)."""
+    n = len(pix[0])
+    val, var, good = np.zeros(n), np.zeros(n), np.zeros(n, bool)
+    k = min(48, len(py))
+    for a in range(0, n, 20000):
+        r, c = pix[0][a:a + 20000], pix[1][a:a + 20000]
+        d, i = tree.query(np.column_stack([r, c]), k=k)
+        s = np.maximum(d[:, -1:] / 2.0, 1.0)
+        dx, dy = (px[i] - c[:, None]) / s, (py[i] - r[:, None]) / s
+        diff = np.sqrt(((img[py[i], px[i]] - img[r, c][:, None]) ** 2).sum(-1))
+        w = np.exp(-0.5 * (dx * dx + dy * dy)) * np.exp(-0.5 * (diff / sg) ** 2)
+        w = np.where(diff < 3.0 * sg, w, 0.0)
+        X = np.stack([np.ones_like(dx), dx, dy], -1)
+        # once with all, then without the samples far from it (mixed pixels along the edge)
+        zz = z[py[i], px[i]]
+        o = np.argsort(np.where(w > 0, zz, np.inf), axis=1)
+        cw = np.cumsum(np.take_along_axis(w, o, 1), 1)
+        mid = np.take_along_axis(zz, np.take_along_axis(o, (cw >= 0.5 * cw[:, -1:]).argmax(1)[:, None], 1), 1)
+        whole = np.maximum(w.sum(1), 1e-30)
+        w = np.where(np.abs(zz - mid) <= step, w, 0.0)
+        S = np.maximum(w.sum(1), 1e-30)
+        neff = S * S / np.maximum((w * w).sum(1), 1e-60)
+        Ai = np.linalg.inv(np.einsum("nki,nk,nkj->nij", X, w, X) + 1e-9 * S[:, None, None] * np.eye(3))
+        lin = np.einsum("nj,nkj,nk->nk", Ai[:, 0], X, w)                    # the value is lin . samples
+        beta = np.einsum("nij,nkj,nk,nk->ni", Ai, X, w, zz)
+        res = zz - np.einsum("nki,ni->nk", X, beta)
+        s2 = (w * res * res).sum(1) / S * neff / np.maximum(neff - 3.0, 1.0)
+        u = np.maximum(s2, nz * nz)
+        off = bend * s[:, 0] ** 2 * np.sqrt((lin * dx * dx).sum(1) ** 2 + (lin * dy * dy).sum(1) ** 2
+                                            + (lin * dx * dy).sum(1) ** 2)
+        M = {p: (w * dx ** p[0] * dy ** p[1]).sum(1) for p in _POW}
+        val[a:a + 20000] = beta[:, 0]
+        var[a:a + 20000] = u * (lin * lin).sum(1) + off * off + np.maximum(s2 - nz * nz, 0.0)
+        # alike in the image but at two depths: the image does not separate them, and the larger group is not the answer
+        good[a:a + 20000] = ((S >= 0.9 * whole) & (neff >= 6) & (np.sqrt(s2) <= step / 4.0) & (_narrow(M, s[:, 0]) >= 0.5)
+                             & ((lin * lin).sum(1) < 4.0))
+    return val, var, good
+
+
+def _grain(g):
+    return 1.4826 * float(np.median(np.abs(g - ndimage.uniform_filter(g, 9))))
+
+
+def _edges(img, reach):
+    """Pixels within *reach* of an edge in the image: on which side they are is not sure when the image and the depth
+    are not aligned better than that."""
+    out = np.zeros(img.shape[:2], bool)
+    if reach > 0:
+        for ch in range(img.shape[2]):
+            g = img[:, :, ch]
+            out |= (ndimage.maximum_filter(g, 2 * reach + 1) - ndimage.minimum_filter(g, 2 * reach + 1)
+                    > 10.0 * _grain(g) + 1e-9)
+    return out
+
+
+def _unlike(img, mf, s, pix, S):
+    """Pixels the image sets apart from the samples they would be filled from: the pixel is unlike them, or they
+    are unlike each other, by well more than the image's fine grain. Such a pixel is filled only from samples like it:
+    two flat surfaces on the two sides of a hole pass for one steep plane, and only the image tells."""
+    far = np.zeros(len(pix[0]), bool)
+    for ch in range(img.shape[2]):
+        g = img[:, :, ch] - np.median(img[:, :, ch])
+        grain = _grain(g)
+        mean = _moments(g * mf, s, 0, pix)[0, 0] / S
+        sq = _moments(g * g * mf, s, 0, pix)[0, 0] / S
+        far |= np.maximum(np.abs(g[pix] - mean), np.sqrt(np.maximum(sq - mean * mean, 0.0))) > (
+            6.0 * grain + 1e-9 * (1.0 + np.abs(mean)))
+    return far
 
 
 def depth_complete(depth, image=None, *, noise_mm, invalid=None, max_hole_px=16.0, step_mm=None, min_samples=8.0,
-                   guide_sigma=None, max_scale_px=None):
+                   guide_sigma=None, max_scale_px=None, align_px=1):
     """Fill the holes of *depth* (mm) with an uncertainty per pixel -> dict (see the module).
 
     ``depth``: (H, W) in mm; NaN, inf and, if given, the value ``invalid`` (e.g. 0) are holes. ``image``: an
-    optional (H, W) or (H, W, C) image aligned with the depth, used only at steps. ``noise_mm``: the sensor's
+    optional (H, W) or (H, W, C) image aligned with the depth to within ``align_px`` pixels (whole number; near an
+    image edge, closer than that, a pixel at a step is unknown), used where it or the depth shows two surfaces. ``noise_mm``: the sensor's
     noise (standard deviation, mm), the uncertainty of a measured pixel and the least scatter a fit may claim.
     ``max_hole_px``: a pixel farther than this from any measured pixel is unknown. ``step_mm``: a jump in depth
     that counts as a step (default 10 times ``noise_mm``). ``min_samples``: the effective number of measured
@@ -143,7 +268,8 @@ def depth_complete(depth, image=None, *, noise_mm, invalid=None, max_hole_px=16.
     ``max_hole_px``).
 
     Returns ``depth_mm`` (measured kept bit for bit, filled values, NaN where unknown), ``uncertainty_mm``,
-    ``flag`` (0 measured, 1 filled, 2 unknown), ``reason`` (0 none, 1 large hole, 2 step, 3 too few around),
+    ``flag`` (0 measured, 1 filled, 2 unknown), ``reason`` (0 none, 1 large hole, 2 step, 3 too few around,
+    4 unlike its surroundings in the image), ``stray`` (measured pixels left out of the fits), ``noise_seen_mm``,
     ``scale_px`` (the Gaussian scale used), ``counts``, ``notes`` and ``checked``.
     """
     op = "depth_complete"
@@ -160,8 +286,6 @@ def depth_complete(depth, image=None, *, noise_mm, invalid=None, max_hole_px=16.
     m = np.isfinite(z)
     if invalid is not None:
         m &= z != float(invalid)
-    if m.sum() < 3:
-        raise ValueError("%s: fewer than 3 measured pixels" % op)
     hole = float(max_hole_px)
     if not math.isfinite(hole) or hole < 1:
         raise ValueError("%s: max_hole_px must be 1 or more (got %r)" % (op, max_hole_px))
@@ -177,6 +301,7 @@ def depth_complete(depth, image=None, *, noise_mm, invalid=None, max_hole_px=16.
         img = np.asarray(image, dtype=np.float64)
         if img.shape[:2] != (H, W) or img.ndim not in (2, 3) or not np.all(np.isfinite(img)):
             raise ValueError("%s: image must be finite and of the depth's shape (got %s)" % (op, img.shape))
+        img = img.reshape(H, W, -1)
         if guide_sigma is None:
             lo, hi = np.percentile(img, [5, 95])
             guide_sigma = max((hi - lo) / 4.0, 1e-12)
@@ -184,7 +309,6 @@ def depth_complete(depth, image=None, *, noise_mm, invalid=None, max_hole_px=16.
             guide_sigma = float(guide_sigma)
             if not guide_sigma > 0:
                 raise ValueError("%s: guide_sigma must be above 0" % op)
-    from scipy import ndimage                                                # noqa: PLC0415
     dist = ndimage.distance_transform_edt(~m)
     out = np.where(m, z, np.nan)
     unc = np.where(m, nz, np.nan)
@@ -194,37 +318,81 @@ def depth_complete(depth, image=None, *, noise_mm, invalid=None, max_hole_px=16.
     todo = ~m
     reason[todo & (dist > hole)] = R_LARGE_HOLE
     todo &= dist <= hole
+    near = ndimage.binary_dilation(todo, iterations=int(min(3 * smax, 24))) if todo.any() else todo
+    lone = _lone_points(z, m, near, nz, step)              # left out of the fits; they stay in the answer as measured
+    use = m & ~lone
+    if isinstance(align_px, bool) or int(align_px) != align_px or not 0 <= align_px <= 16:
+        raise ValueError("%s: align_px must be a whole number from 0 to 16 (got %r)" % (op, align_px))
+    edge = _edges(img, int(align_px)) if img is not None else None
+    z0 = float(np.median(z[m])) if m.any() else 0.0                        # fitted about this: the sums stay small
+    zf = np.where(use, z - z0, 0.0)
+    mf, z2 = use.astype(np.float64), zf * zf
+    py, px = np.nonzero(use)
+    tree = None
+    bend, seen = 0.0, None
+    spots = np.nonzero(use & near)                     # where the surface's bending is read: samples by the holes
+    pick = np.random.default_rng(0).permutation(len(spots[0]))[:10000]
+    spots = spots[0][pick], spots[1][pick]
     s = 1.0
-    z0 = float(np.median(z[m]))                       # fitted about this: the sums in the FFTs stay small
-    zf = np.where(m, z - z0, 0.0)
-    while todo.any() and s <= smax + 1e-9:
-        val, s2, var_a, neff, spread = _plane_fit(zf, m, s)
-        val = val + z0
+    while todo.any() and s <= smax * (1 + 1e-9):
+        pix = np.nonzero(todo)
+        M, Q, neff = _weights(mf, s, pix)
         # enough samples, and not all on one line (a plane needs two directions)
-        ok = todo & (neff >= nmin) & np.isfinite(val) & (spread >= max(0.25, (0.25 * s) ** 2))
+        ok = (neff >= nmin) & (M[0, 0] > 1e-3) & (_narrow(M, s) >= max(0.25, (0.25 * s) ** 2))
         if ok.any():
-            # against the true surface: the plane's own error at the pixel, plus what the scatter shows beyond the
-            # noise (the surface is not a plane there)
-            bias2 = np.maximum(s2 - nz * nz, 0.0)
-            stepy = ok & (np.sqrt(s2) > step / 4.0)
-            plain = ok & ~stepy
-            out[plain] = val[plain]
-            unc[plain] = np.sqrt(bias2[plain] + np.maximum(var_a[plain], 0.0))
-            flag[plain] = FILLED
-            scale[plain] = s
-            for p in zip(*np.nonzero(stepy)):
-                g = _guided_fit(zf, m, img, p, s, guide_sigma, int(math.ceil(3 * s))) if img is not None else None
-                if g is not None and math.sqrt(g[1]) <= step / 4.0:
-                    out[p] = g[0] + z0
-                    unc[p] = math.sqrt(max(g[1] - nz * nz, 0.0) + max(g[2], 0.0))
-                    flag[p] = FILLED
-                    scale[p] = s
-                else:
-                    reason[p] = R_STEP
-            todo &= ~ok
+            pix = pix[0][ok], pix[1][ok]
+            M, Q, neff = {p: v[ok] for p, v in M.items()}, {p: v[ok] for p, v in Q.items()}, neff[ok]
+            Z = _moments(zf, s, 2, pix)
+            ZZ = _moments(z2, s, 0, pix)[0, 0]
+            n = len(neff)
+            val, s2, var = (np.empty(n) for _ in range(3))
+            more, here = _bending(zf, z2, mf, s, spots, nz, step)
+            bend = max(bend, more)
+            if seen is None and here is not None:      # the finest scale that can tell: the least bending in it
+                seen = here
+                if step_mm is None and seen < nz:
+                    step = 10.0 * max(seen, 0.1 * nz)
+            low = nz if seen is None else min(max(seen, 0.1 * nz), nz)
+            for a in range(0, n, 50000):
+                i = slice(a, a + 50000)
+                cut = lambda D: {p: v[i] for p, v in D.items()}              # noqa: E731
+                val[i], s2[i], var[i] = _fit(cut(M), cut(Q), cut(Z), ZZ[i], neff[i], nz,
+                                              max(1.5 * bend * s * s, 0.05 * nz), low)[:3]
+            steep = np.sqrt(s2) > step / 4.0
+            # inside a hole the two sides alone can pass for one steep plane: a window twice as wide must agree
+            j = np.nonzero(~steep & (dist[pix] > 1.5 * s))[0]
+            if len(j):
+                steep[j] = _scatter(zf, z2, mf, 2.0 * s, (pix[0][j], pix[1][j])) > step / 4.0
+            bad = np.zeros(n, bool)
+            if img is not None:                        # a surface that no sample shows, but the image does
+                bad = _unlike(img, mf, s, pix, M[0, 0])
+            fill = ~steep & ~bad
+            if not fill.all() and img is not None:
+                if tree is None:
+                    tree = cKDTree(np.column_stack([py, px]))
+                j = np.nonzero(~fill)[0]
+                gv, gs, good = _guided(zf, img, tree, py, px, (pix[0][j], pix[1][j]), guide_sigma, nz, bend, step)
+                good &= ~edge[pix[0][j], pix[1][j]]
+                j, gv, gs = j[good], gv[good], gs[good]
+                val[j], var[j], fill[j] = gv, gs, True
+            r, c = pix
+            out[r[fill], c[fill]] = val[fill] + z0
+            unc[r[fill], c[fill]] = np.sqrt(var[fill])
+            flag[r[fill], c[fill]] = FILLED
+            scale[r[fill], c[fill]] = s
+            reason[r[~fill], c[~fill]] = np.where(steep[~fill], R_STEP, R_UNLIKE)
+            todo[pix] = False
         s *= 2.0
     reason[todo] = R_FEW
     notes = []
+    if invalid is None and np.count_nonzero(z == 0.0) > 0.001 * z.size:
+        notes.append("%d pixels are exactly 0 and count as measured; if 0 means no reading, pass invalid=0"
+                     % np.count_nonzero(z == 0.0))
+    if seen is not None and not nz / 1.7 <= seen <= nz * 1.7:
+        notes.append("noise_mm is %g but the measured pixels scatter by about %.3g mm: %s" % (
+            nz, seen, "the larger one is kept in the uncertainty, the smaller one is used to look for bends and steps"
+            if seen < nz else "give a larger noise_mm (or the surface is finer than the samples show); the scatter found "
+            "around each pixel is in its uncertainty"))
     counts = {"measured": int(m.sum()), "filled": int((flag == FILLED).sum()),
               "unknown_large_hole": int((reason == R_LARGE_HOLE).sum()), "unknown_step": int((reason == R_STEP).sum()),
               "unknown_few": int((reason == R_FEW).sum())}
@@ -232,13 +400,22 @@ def depth_complete(depth, image=None, *, noise_mm, invalid=None, max_hole_px=16.
         notes.append("%d pixels next to a step in depth are unknown: %s" % (
             counts["unknown_step"], "nothing tells which side they are on (give an image)" if img is None else
             "the image does not separate the two surfaces there"))
+    n = int((reason == R_UNLIKE).sum())
+    counts["unknown_unlike"] = n
+    if n:
+        notes.append("%d pixels look unlike the measured pixels around them in the image and are unknown" % n)
     if counts["unknown_large_hole"]:
         notes.append("%d pixels are farther than %g px from any measured pixel and are unknown"
                      % (counts["unknown_large_hole"], hole))
-    notes.append("the uncertainty is that of a plane fitted around each pixel; on curved surfaces and with noise "
-                 "that is not Gaussian it holds less well (see the notes' tables)")
+    if img is None and counts["filled"]:
+        notes.append("without an image, a part that lies wholly inside a hole (a thin rod, the ground behind an opening) "
+                     "leaves no trace in the depth: the hole is filled as if the surface around it went on, and the "
+                     "uncertainty does not cover that")
+    if lone.any():
+        notes.append("%d measured pixels stand alone in depth (stray or mixed pixels): kept as measured, marked in "
+                     "stray, not used for filling" % int(lone.sum()))
     return {"depth_mm": out, "uncertainty_mm": unc, "flag": flag, "reason": reason, "scale_px": scale,
-            "counts": counts, "notes": notes,
+            "stray": lone, "noise_seen_mm": seen, "counts": counts, "notes": notes,
             "checked": ["weighted plane fits at scales 1..%g px, at least %g effective samples, step above %g mm "
                         "re-fitted %s" % (smax, nmin, step / 4.0, "with the image" if img is not None else
                                           "(no image: unknown)")]}
