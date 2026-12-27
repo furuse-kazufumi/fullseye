@@ -51,6 +51,15 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   0.137 mm against two chamfers of 0.2 mm). The warning names the edge and the largest
   `chamfer_mm` that fits; the drawing is unchanged.
 
+### Maturity ledger
+
+- The "validated on public real data" stage now also needs the real-data example to call at least
+  one of the capability's operators. Before, an example that read real data was enough: the
+  inner-diameter capability got the stage from the coin example, which uses none of its four
+  operators. Each real-data example in `docs/maturity.json` gains `capability_ops_used`. The
+  inner-diameter capability moves down to `verified-synthetic`; the other nine stay.
+  `docs/MATURITY.md` and `docs/maturity.json` need regenerating with `tools/gen_maturity.py`.
+
 ## 1.3.5 — 2026-12-27
 
 ### Defaults that changed since 1.3.4
