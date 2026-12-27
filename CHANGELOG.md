@@ -54,6 +54,20 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   with `thresh` halfway between bead and ground).
 - The defects found by default are the same as before (checked on 10 cases against the old code).
 
+### Bead inspection: gaps are found from the bead's cross-section (default answers change)
+
+- `apply_bead_inspection_model` now fills the path in to every pixel and reads the bead across the path at
+  each point, instead of measuring the distance from the given points to the thresholded bead. A point is
+  `missing` when no bead reaches within `width/2 + tol` of it, and the new type `offset` (with `offset_px`,
+  positive to the left of the path direction) when the point lies more than `tol` outside the bead.
+- Before and after, synthetic 6 px bead, `tol` 0.3, path along every pixel / by its two end points:
+  gap 1, 2 and 4 px: ok / ok before, found / found now; gap 12 px: found / ok before, found / found now;
+  bead beside the path by 4 px: ok before, `offset` now (by 7 px: `missing` both); bead ending 5 px short of
+  the path's end: ok before, found now; a crossing bead over a 10 px gap: ok before, found now. A good bead
+  passes both ways. Defect lists are longer (one entry per pixel of the path).
+- A gap on ground lit above `thresh` is still not seen; `notes` says so (a `thresh` above the lit ground
+  finds it).
+
 ### Colour from a spectrum
 
 - The note of the default D65 curve gives its chromaticity and the colour differences against the CIE table.

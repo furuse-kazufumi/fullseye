@@ -94,46 +94,58 @@ def _path_normals(path):
 
 
 def apply_bead_inspection_model(model, image, thresh=0.3, *, polarity="light", width_tol=None):
-    """[部分対応] 基準経路の点がビードから離れすぎていれば「欠け」とする(apply_bead_inspection_model)。
+    """[部分対応] 基準経路に沿ってビードの断面を測り、欠け・ずれ(・細り・太り)を出す(apply_bead_inspection_model)。
 
-    する: ``image > thresh``(``polarity="dark"`` なら ``image < thresh``、暗いビード)のマスクの距離変換で、
-    経路上の点がマスクから ``width/2 + tol`` より遠ければ ``{"type": "missing"}``。``width_tol`` を渡すと、
-    経路の各点で法線に沿ってビードの幅を測り(しきい値を切る所を画素の間で線形に)、``width ± width_tol``
-    を外れた点を ``{"type": "narrow"}`` / ``{"type": "wide"}`` に(``width_px`` つき)。幅はしきい値を切る所で
-    測るので、``thresh`` はビードと地の明るさの中ほどに置く(地 0.1・ビード 0.9 で 0.3 にすると 1 画素ほど太く出る)。
-    しない: ``width_tol`` が無い時の細り・太りと、左右のずれ・はみ出しの区別。HALCON 対応の数え方では
-    「部分対応」で、対応済みには数えない(``halcon_coverage.PARTIAL``)。
+    する: 経路を 1 画素ごとに補い、各点で法線に沿って画像を読み、``image > thresh``(``polarity="dark"`` なら
+    ``image < thresh``、暗いビード)の続いた所のうち点に最も近い物をその点のビードとする(端はしきい値を切る
+    所を画素の間で線形に)。点がビードの外へ ``width/2 + tol`` より離れる(か見つからない)と
+    ``{"type": "missing"}``、``tol`` より離れると ``{"type": "offset"}``(``offset_px`` はビードの中心の位置で、経路の進む向きの
+    左が正、画面で反時計回り)。``width_tol`` を
+    渡すと、幅が ``width ± width_tol`` を外れた点を ``{"type": "narrow"}`` / ``{"type": "wide"}`` に
+    (``width_px`` つき)。幅はしきい値を切る所で測るので、``thresh`` はビードと地の明るさの中ほどに置く
+    (地 0.1・ビード 0.9 で 0.3 にすると 1 画素ほど太く出る)。
+    しない: ``width_tol`` が無い時の細り・太り、はみ出しの区別。HALCON 対応の数え方では「部分対応」で、
+    対応済みには数えない(``halcon_coverage.PARTIAL``)。
 
-    **当てにならない条件は** ``notes`` **に書く**(作り物の真値で確かめた、黙って「良」と返す条件):
-    経路の点の間が 1 画素より広い(点と点の間の途切れは見ない)、``width + 2 tol`` より短い途切れ
-    (経路の点からビードの端までの距離が ``width/2 + tol`` を超えないので見えない)、経路の近くの地が
-    しきい値を越えている(照明のむらか明暗の逆で、途切れがビードに見える)、幅を測っていない。
-    ``checked`` は確かめた種類の一覧。
+    **当てにならない条件は** ``notes`` **に書く**: 経路の近くの地がしきい値を越えている(照明のむらか明暗の
+    逆で、途切れがビードに見える)、幅を測っていない。``checked`` は確かめた種類の一覧。
 
-    [Partial HALCON analogue] Reports 'missing' (and 'narrow' / 'wide' with ``width_tol``); ``notes`` lists the
-    conditions under which a defect goes unseen.
+    1.3.x の途中まで: 点からマスクまでの距離だけを見ていたので、経路を角の点だけで渡すと点の間の途切れを、
+    ``width + 2 tol`` より短い途切れを、``width + tol`` までの横のずれを見逃していた(CHANGELOG)。
+
+    [Partial HALCON analogue] Reports 'missing' and 'offset' (and 'narrow' / 'wide' with ``width_tol``) from the
+    bead's cross-section along the path; ``notes`` lists the conditions under which a defect goes unseen.
     """
     if polarity not in ("light", "dark"):
         raise ValueError("apply_bead_inspection_model: polarity must be 'light' or 'dark' (got %r)" % (polarity,))
     im = _img(image)
     m = im > thresh if polarity == "light" else im < thresh
     from scipy.ndimage import distance_transform_edt
-    dt = distance_transform_edt(~m)
-    path = model["path"]; w = model["width"]; tol = model["tol"]
+    w = model["width"]; tol = model["tol"]
+    given = model["path"]
+    path = _dense_path(given, 1.0) if len(given) > 1 else given
+    wt = None
+    if width_tol is not None:
+        wt = float(width_tol)
+        if not np.isfinite(wt) or wt < 0:
+            raise ValueError("apply_bead_inspection_model: width_tol must be finite and >= 0 (got %r)" % (width_tol,))
+    normals = _path_normals(path) if len(path) > 1 else np.array([[1.0, 0.0]])
+    # far enough to see the whole of a bead whose near edge is just within reach (w/2 + tol) of the point
+    found, centre, width = _bead_cross_sections(im, path, normals, 1.5 * w + tol + (wt or 0.0), float(thresh),
+                                                polarity == "light")
     defects = []
-    for row, col in path:
-        r = int(np.clip(round(row), 0, im.shape[0] - 1))
-        c = int(np.clip(round(col), 0, im.shape[1] - 1))
-        if dt[r, c] > w / 2 + tol:
+    for (row, col), f, ce, wd in zip(path, found, centre, width):
+        near = abs(ce) - wd / 2 if f else np.inf              # how far the point lies outside the bead (0 inside)
+        if not f or near > w / 2 + tol:
             defects.append({"row": float(row), "column": float(col), "type": "missing"})
-    checked = ["missing"]
+        elif near > tol:
+            defects.append({"row": float(row), "column": float(col), "type": "offset", "offset_px": float(ce)})
+        elif wt is not None and wd < w - wt:
+            defects.append({"row": float(row), "column": float(col), "type": "narrow", "width_px": float(wd)})
+        elif wt is not None and wd > w + wt:
+            defects.append({"row": float(row), "column": float(col), "type": "wide", "width_px": float(wd)})
+    checked = ["missing", "offset"] + (["narrow", "wide"] if wt is not None else [])
     notes = []
-    if len(path) > 1:
-        gap = float(np.max(np.hypot(*np.diff(path, axis=0).T)))
-        if gap > 1.0:
-            notes.append("the points of the path are up to %.3g px apart; only the points are checked, so a gap "
-                         "between them is not seen (give the path every pixel)" % gap)
-    notes.append("a gap shorter than width + 2 tol = %.3g px along the path is not seen" % (w + 2 * tol))
     # the ground near the path: pixels between 1 and 2 widths from the path
     line = np.zeros(im.shape, bool)
     on_line = _dense_path(path, 0.5) if len(path) > 1 else path
@@ -147,22 +159,7 @@ def apply_bead_inspection_model(model, image, thresh=0.3, *, polarity="light", w
         if frac > 0.05:
             notes.append("%.0f %% of the ground near the path (1 to 2 widths away) is on the bead side of thresh "
                          "(uneven light, or polarity=%r is wrong); a gap there reads as bead" % (100 * frac, polarity))
-    if width_tol is not None:
-        wt = float(width_tol)
-        if not np.isfinite(wt) or wt < 0:
-            raise ValueError("apply_bead_inspection_model: width_tol must be finite and >= 0 (got %r)" % (width_tol,))
-        found, centre, width = _bead_cross_sections(im, path, _path_normals(path), w + 2 * tol + wt, float(thresh),
-                                                    polarity == "light")
-        missing = {(d["row"], d["column"]) for d in defects}
-        for (row, col), f, wd in zip(path, found, width):
-            if not f or (float(row), float(col)) in missing:
-                continue
-            if wd < w - wt:
-                defects.append({"row": float(row), "column": float(col), "type": "narrow", "width_px": float(wd)})
-            elif wd > w + wt:
-                defects.append({"row": float(row), "column": float(col), "type": "wide", "width_px": float(wd)})
-        checked += ["narrow", "wide"]
-    else:
+    if wt is None:
         notes.append("the width is not measured (pass width_tol to report narrow and wide)")
     return {"defects": defects, "num_defects": len(defects),
             "ok": len(defects) == 0, "checked": checked, "notes": notes}
