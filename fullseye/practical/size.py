@@ -362,7 +362,7 @@ def _alone(source, items, scale=None) -> dict:
             near = 0.0 if plane else steep * float(np.hypot(*(at - here))) / focal / np.sqrt(2)      # size of the tilt known, direction not
             c["u_parts"] = {"noise": c["parts"][0] * c["per_px"], "edge": c["parts"][1] * c["per_px"], "scale": c["value"] * u_scale,
                             "light": c.get("light", 0.0) * c["per_px"] / np.sqrt(3), "tilt": c["value"] * float(np.hypot(tilt / np.sqrt(3), near)), "lens": c["value"] * bent / np.sqrt(3)}
-            c["U"] = 2 * float(np.sqrt(sum(u ** 2 for u in c["u_parts"].values())))
+            c["U"], c["seen"] = None, 2 * float(np.sqrt(sum(u ** 2 for u in c["u_parts"].values())))      # not an U: light and chamfer are not in it
     ovals = [c["oval"] for c in circles.values() if c["oval"] > max(OVAL, 3 * c["noise_oval"])]
     for name, c in out.items():
         why = c.get("why") or blocked
@@ -373,7 +373,7 @@ def _alone(source, items, scale=None) -> dict:
         if not why and c.get("skew", 0) > 1.0:
             why = "the two edges are not parallel (%.1f degrees)" % c["skew"]
         c["verdict"], c["reason"] = "unknown", why or "an estimate only: without a master the light and the chamfer of the edge are part of the size"
-    return {"items": out, "verdict": "unknown", "unit": unit, "notes": notes, "H": H, "image": image}
+    return {"items": out, "verdict": "unknown", "unit": unit, "notes": notes, "H": H, "image": image, "estimate": True}
 
 
 def _limits(c, unit="mm") -> None:
@@ -496,6 +496,7 @@ def _against(source, items, masters, edge_tol=None, anchor=None) -> dict:
             at = {q["name"]: q["circle"][:2] for q in there if "circle" in q}
             back[i] = [1 + _stretch(q, fixed[i], at) if "between" not in q or set(q["between"]) <= set(at) else np.nan for q in there]
         moved = 0.15 / float(np.ptp(marks[0], 0).min())                # what is left: how well the marks are seen (0.05 px at each end)
+        notes.append("marks on the fixture: a part that is thicker than the master looks larger, and this was not looked at")
     for j, it in enumerate(items):
         name = it["name"]
         c, old = dict(now[name]), [q[name] for q in before]
@@ -509,7 +510,7 @@ def _against(source, items, masters, edge_tol=None, anchor=None) -> dict:
             c["reason"] = "the size of the master was not given for this item (master, and its standard uncertainty u_master)"
             continue
         if any(q["value"] is None for q in old):
-            c["reason"] = "in a photo of the master: " + next(q["reason"] for q in old if q["value"] is None)
+            c["reason"] = "in a photo of the master: %s" % next(q["reason"] for q in old if q["value"] is None)
             continue
         size, m = float(it["master"]), np.array([q["value"] for q in old]) / back[:-1, j]
         now_px = c["px"] / back[-1, j]
@@ -534,38 +535,177 @@ def _against(source, items, masters, edge_tol=None, anchor=None) -> dict:
             continue
         parts = list(c["u_parts"].values())
         c["U"] = float(np.ravel(fs.ledger.gum_expanded({"u": parts, "sensitivity": [1.0] * 6, "dof": [n - 1] + [np.inf] * 5})["expanded"])[0]) if sum(parts) else 0.0
-        if "u_master" not in it:
-            c["reason"] = "how sure the size of the master is was not given: add u_master, the standard uncertainty from its certificate"
-            continue
+        c["checks"], why = {}, ""
         if mine:                                                       # was the photo taken as those of the master?
             level, width = np.mean([q["levels"] for q in theirs], 0), float(np.mean([q["width"] for q in theirs]))
             step = np.abs(np.diff(level.reshape(-1, 2), axis=1)).min()
             # what the photos of the master differ among themselves is allowed, three times
-            usual = 3 * np.max(np.std([q["levels"] for q in theirs], 0, ddof=1))
-            if np.abs(mine["levels"] - level).max() > max(0.25 * step, usual):
-                c["reason"] = "the light is not that of the master (brightness beside the edge moved by %.0f %% of the step)" % (100 * np.abs(mine["levels"] - level).max() / step)
-                continue
-            if abs(mine["width"] - width) > max(0.7, 0.3 * width, 3 * np.std([q["width"] for q in theirs], ddof=1)):
-                c["reason"] = "the focus is not that of the master (edge %.1f px wide, master %.1f px)" % (mine["width"], width)
-                continue
+            light = 100 * np.abs(mine["levels"] - level).max() / step
+            c["checks"]["light"] = (light, max(25.0, 300 * np.max(np.std([q["levels"] for q in theirs], 0, ddof=1)) / step))
+            c["checks"]["focus"] = (abs(mine["width"] - width), max(0.7, 0.3 * width, 3 * np.std([q["width"] for q in theirs], ddof=1)))
+            if light > c["checks"]["light"][1]:
+                why = "the light is not that of the master (brightness beside the edge moved by %.0f %% of the step)" % light
+            elif c["checks"]["focus"][0] > c["checks"]["focus"][1]:
+                why = "the focus is not that of the master (edge %.1f px wide, master %.1f px)" % (mine["width"], width)
         if "oval_xy" in c:
             usual = np.array([q["oval_xy"] for q in old])
             turn = float(np.hypot(*(c["oval_xy"] - usual.mean(0))))
-            if turn > max(OVAL, 4 * c["noise_oval"], 3 * float(np.hypot(*usual.std(0, ddof=1)))):
-                c["reason"] = "more oval than the master by %.1f %%: the part or the camera is tilted, or it is not round" % (100 * turn)
-                continue
+            c["checks"]["tilt"] = (100 * turn, 100 * max(OVAL, 4 * c["noise_oval"], 3 * float(np.hypot(*usual.std(0, ddof=1)))))
+            if turn > c["checks"]["tilt"][1] / 100:
+                why = why or "more oval than the master by %.1f %%: the part or the camera is tilted, or it is not round" % (100 * turn)
+        if "u_master" not in it:
+            why = "how sure the size of the master is was not given: add u_master, the standard uncertainty from its certificate"
+        if why:
+            c["reason"] = why
+            continue
         _limits(c)
     verdicts = [c["verdict"] for c in out.values()]
     whole = "NG" if "NG" in verdicts else "unknown" if "unknown" in verdicts else "OK" if "OK" in verdicts else "not judged"
     left_out = [k for k, c in out.items() if c["verdict"] == "not judged"]
     if left_out and whole != "not judged":
-        notes.append("no tolerance, so not part of the verdict: " + ", ".join(left_out))
+        notes.append("no tolerance, so not part of the verdict: %s" % ", ".join(left_out))
     return {"items": out, "verdict": whole, "unit": "mm", "notes": notes, "image": part, "masters": n, "edge_tol": edge_tol, "anchor": bool(marks),
             "unseen": edge_tol is None}
 
 
 UNSEEN = ("面取りの違いは見ていない", "a different chamfer was not looked at")
 WORDS = {"OK": ("OK", "OK"), "NG": ("NG", "NG"), "unknown": ("決められない", "unknown"), "not judged": ("判定していない", "not judged")}
+
+
+CHECKS = {"light": ("明るさの違い [段差の %]", "light [% of the step]"), "focus": ("ピントの違い [縁の幅 px]", "focus [px of edge width]"), "tilt": ("傾きの違い [丸さ %]", "tilt [% oval]")}
+PARTS = {"repetition": "置き直しのばらつき", "master": "見本の校正", "scale": "1 画素の mm", "sight": "縁の見え方", "view": "カメラの動き", "edge form": "面取りの公差",
+         "noise": "ノイズ", "edge": "縁の位置", "light": "光", "tilt": "傾き", "lens": "レンズの曲がり", "the part": "部品の写真", "a photo of the master": "見本の写真"}
+#: what is said while measuring -> the same in Japanese; a test looks that no sentence is missing
+JA = {
+    "no closed edge was found near the given circle":
+        "指定した円の近くに、閉じた縁が見つからない",
+    "only a part of the circle has an edge":
+        "円の一部にしか縁がない",
+    "the rim is not clear: no circle has an edge all the way round (best %.0f %%)":
+        "外の縁がはっきりしない。一周つながった縁がない(一番よくて {0} %)",
+    "the rim is not clear: more than one circle fits (a shadow, a pattern in the background)":
+        "外の縁がはっきりしない。合う円が 2 つ以上ある(影、背景の模様)",
+    "no circle of this size was found near the given place":
+        "指定した場所の近くに、この大きさの円がない",
+    "the edge near the given circle is no circle":
+        "指定した円の近くの縁が、円の形でない",
+    "only %.0f %% of the circle has an edge":
+        "円の {0} % にしか縁がない",
+    "no straight edge was found near one end":
+        "片方の端の近くに、まっすぐな縁がない",
+    "a photo of at least 32 x 32 finite pixels is needed":
+        "32 x 32 画素以上の写真が要る(無限大や非数は不可)",
+    "give a master or a scale, not both: the master is the scale":
+        "見本と縮尺は、どちらか 1 つだけ渡す。見本があれば縮尺は要らない",
+    "edge_tol and anchor belong to a comparison with a master":
+        "edge_tol と anchor は、見本と比べる時だけ使える",
+    "board: %d corners fit a plane within %.3f px, distortion %.2f %%":
+        "格子板: 角 {0} 個が平面に {1} px 以内で合う。ゆがみ {2} %",
+    "the board does not fit a plane (%.2f px): the lens bends the picture, so it must be calibrated first":
+        "格子板が平面に合わない({0} px)。レンズで絵が曲がっているので、先に校正する",
+    "scale %.6f mm/px from the known circle":
+        "寸法の分かっている円から、1 画素 = {0} mm",
+    "the known diameter is taken as exact: u_diameter was not given":
+        "円の直径は誤差なしとした(u_diameter が渡されていない)",
+    "mm_per_px must be above 0":
+        "mm_per_px は 0 より大きい数にする",
+    "how sure mm_per_px is was not given: add u, its standard uncertainty (0 only when it is exact)":
+        "mm_per_px がどれだけ確かかが渡されていない。その標準不確かさ u を足す(誤差がない時だけ 0)",
+    "the scale is not known: give mm_per_px, a circle of known diameter, or a board":
+        "縮尺が分からない。mm_per_px か、直径の分かっている円か、格子板を渡す",
+    "an item needs circle, across or between":
+        "測る項目には circle、across、between のどれかが要る",
+    "%s was not measured":
+        "{0} が測れていない",
+    "no board: a tilt of %.1f degrees is allowed for":
+        "格子板なし: {0} 度までの傾きを見込んだ",
+    "the bend of the lens is not known: give lens (largest distortion in %, from the data sheet), or use a board":
+        "レンズの曲がりが分からない。lens(仕様書の最大のゆがみ %)を渡すか、格子板を使う",
+    "the edge is blurred over %.0f px: focus, and take it again":
+        "縁が {0} px の幅でぼけている。ピントを合わせて撮り直す",
+    "every circle is oval (%.1f %%): the camera is tilted; put a board in the plane of the part":
+        "どの円も {0} % つぶれている。カメラが傾いている。部品と同じ面に格子板を置く",
+    "the two edges are not parallel (%.1f degrees)":
+        "2 つの縁が平行でない({0} 度)",
+    "an estimate only: without a master the light and the chamfer of the edge are part of the size":
+        "目安だけ。見本がないと、光と面取りの分が寸法に混じる",
+    "no tolerance was given":
+        "公差が渡されていない",
+    "a limit lies inside of value +- U (U = %.4f %s, mostly from the %s)":
+        "公差の境が 値 ± U の中にある(U = {0} {1}、一番大きい元は{2})",
+    "the tolerance is narrower than the measurement (U = %.4f %s, mostly from the %s)":
+        "公差が測定の確かさより狭い(U = {0} {1}、一番大きい元は{2})",
+    "all of value +- U lies outside of the tolerance":
+        "値 ± U がすべて公差の外",
+    "the part was not found where the master lay: %s":
+        "見本のあった場所に部品が見つからない: {0}",
+    "no photo of the master was given":
+        "見本の写真が渡されていない",
+    "edge_tol is a tolerance in mm, 0 or more, got %r":
+        "edge_tol は 0 以上の mm にする(渡された値: {0})",
+    "anchor needs at least 4 round marks (x, y, radius) on the fixture: fewer do not show a tilt":
+        "anchor には治具の丸い目印(x, y, 半径)が 4 つ以上要る。少ないと傾きが分からない",
+    "every item needs a name of its own":
+        "測る項目には、それぞれ別の名前が要る",
+    "the photos of master and part must have one size, got %s and %s":
+        "見本と部品の写真は同じ画素数にする({0} と {1})",
+    "%s does not look like the first photo of the master (correlation %.2f)":
+        "{0}が見本の 1 枚目と似ていない(相関 {1})",
+    "%d photos of the master: U falls quickly up to about 5, each with the master placed again":
+        "見本の写真が {0} 枚。置き直して 5 枚まで増やすと、U が大きく下がる",
+    "the part lies farther away than the master ever did: place the master there, too":
+        "部品が、見本を置いた範囲の外にある。見本もその場所に置いて撮る",
+    "marks on the fixture: a part that is thicker than the master looks larger, and this was not looked at":
+        "治具の目印を使用: 見本より厚い部品は大きく見えるが、その違いは見ていない",
+    "the size of the master was not given for this item (master, and its standard uncertainty u_master)":
+        "この項目の見本の寸法が渡されていない(master と、その標準不確かさ u_master)",
+    "in a photo of the master: %s":
+        "見本の写真で: {0}",
+    "whether the camera stayed where it was could not be told from the photos":
+        "カメラが動いていないかを、写真から確かめられない",
+    "one photo of the master does not show how much a reading scatters: place it again for each photo, at least 5":
+        "見本 1 枚では、読みのばらつきが分からない。置き直して 5 枚以上撮る",
+    "how sure the size of the master is was not given: add u_master, the standard uncertainty from its certificate":
+        "見本の寸法がどれだけ確かかが渡されていない。校正証明書の標準不確かさ u_master を足す",
+    "the light is not that of the master (brightness beside the edge moved by %.0f %% of the step)":
+        "明るさが見本と違う(縁の隣の明るさが、段差の {0} % 動いた)",
+    "the focus is not that of the master (edge %.1f px wide, master %.1f px)":
+        "ピントが見本と違う(縁の幅 {0} px、見本は {1} px)",
+    "more oval than the master by %.1f %%: the part or the camera is tilted, or it is not round":
+        "見本より {0} % つぶれている。部品かカメラが傾いているか、穴が丸くない",
+    "no tolerance, so not part of the verdict: %s":
+        "公差がないので、全体の判定に入れていない: {0}",
+    "%s has to hold a list of items, each with a name":
+        "{0} には、名前の付いた項目の列を書く",
+    "say what to measure: --circle X,Y,R or --across X1,Y1,X2,Y2 or --items FILE":
+        "測る所を渡す: --circle X,Y,R か --across X1,Y1,X2,Y2 か --items ファイル",
+}
+
+
+def say(text, lang: str = "ja") -> str:
+    """A reason or a note in the language of the reader. A sentence that is not in the table stays as it is."""
+    import re
+    if lang != "ja":
+        return str(text)
+    for en, ja in JA.items():
+        m = re.fullmatch("".join("%" if q == "%%" else "(.+?)" if re.fullmatch(r"%[\d.]*[a-z]", q) else re.escape(q) for q in re.split(r"(%%|%[\d.]*[dfgrs])", en)), str(text), re.S)
+        if m:
+            return ja.format(*(PARTS.get(g) or say(g) for g in m.groups()))
+    return str(text)
+
+
+def value_text(r: dict, c: dict, lang: str = "ja") -> str:
+    """The size as it has to be shown: an estimate has three digits and no +-, for nobody knows how far off it is."""
+    k = lang != "ja"
+    if c["value"] is None:
+        return "-"
+    if r.get("estimate"):
+        return ("目安 %s %s(どれだけ外れるかは分からない。見本が要る)", "about %s %s (how far off is not known: a master is needed)")[k] % (_three(c["value"]), r["unit"])
+    return "%.4f %s" % (c["value"], r["unit"]) + (" ± %.4f" % c["U"] if c["U"] is not None else ("(U は不明)", " (U not known)")[k])
+
+
+def _three(v) -> str:
+    return "%.*f" % (max(0, 2 - int(np.floor(np.log10(max(abs(v), 1e-9))))), v)
 
 
 def verdict_text(r: dict, verdict: str, lang: str = "ja") -> str:
@@ -591,7 +731,7 @@ def answer_picture(r: dict, zoom: int = 1):
     for name, c in r["items"].items():
         if c["value"] is None:
             continue
-        colour, text = COLOURS[c["verdict"]], "%s  %.3f +-%.3f %s  %s" % (name, c["value"], c["U"] or np.nan, r["unit"], verdict_text(r, c["verdict"], "en"))
+        colour, text = COLOURS[c["verdict"]], "%s  %s  %s" % (name, value_text(r, c, "en").replace("±", "+-"), verdict_text(r, c["verdict"], "en"))
         if "sides" in c:
             ends = [s["points"].mean(0) for s in c["sides"]]
             for s in c["sides"]:
@@ -607,12 +747,18 @@ def answer_picture(r: dict, zoom: int = 1):
             labels.append((text, ends[0] * 0.5 + ends[1] * 0.5 + (size, 0), colour))
     taken, high = [], 2 * size + 8
     for text, (y, x), _ in labels:
-        half = 0.32 * size * len(text) + 6
+        def ems(t):
+            return 0.64 * sum(2 if ord(q) > 0x2e80 else 1 for q in t)
+        most = (pic.shape[1] - 14) / 9                                 # so many ems fit at the smallest letters, 9 px
+        while ems(text) > most and len(text) > 1:
+            text = text[1:]                                           # a very long name loses its beginning, the verdict stays
+        font = max(9, min(size, int((pic.shape[1] - 14) / ems(text))))
+        half = ems(text) * font / 2 + 6
         x, y = min(max(x, half), pic.shape[1] - half), min(max(y, size + 4), pic.shape[0] - size - 4)
         free = [v for v in np.arange(size + 4, pic.shape[0] - size - 3, 2) if all(abs(v - b) >= high or abs(x - a) >= half + h for b, a, h in taken)]
         y = min(free, key=lambda v: abs(v - y)) if free else y        # the nearest place where no other label is
         taken.append((y, x, half))
-        pic = fs.annotate.text_box(pic, text, (x, y), font_size=size, anchor="cm", box_alpha=0.75)
+        pic = fs.annotate.text_box(pic, text, (x, y), font_size=font, anchor="cm", box_alpha=0.75)
     return pic
 
 
@@ -624,6 +770,8 @@ def chart(r: dict):
     pic[30:-30, 400:701] = (0.86, 0.93, 0.98)
     for x in (400, 550, 700):
         pic[30:-30, x] = (0.4, 0.6, 0.8)
+    if not shown:
+        pic = text_box(pic, "no size with a known U and a tolerance", (450, 53), font_size=14, anchor="cm")
     for i, (n, c) in enumerate(shown):
         sp, y = c["spec"], 53 + 46 * i
         low = sp["nominal"] - sp["tol"] if "tol" in sp else sp.get("min", c["value"] - 2 * c["U"])
@@ -636,15 +784,23 @@ def chart(r: dict):
     return pic
 
 
+def check_rows(r: dict, lang: str = "ja") -> list[dict]:
+    """How far the photo of the part is from those of the master, with the limit above which nothing is judged."""
+    k = lang != "ja"
+    return [{("項目", "item")[k]: n, **{h: v for a, names in CHECKS.items() for h, v in ((names[k], "-" if a not in c["checks"] else round(float(c["checks"][a][0]), 3)),
+             (("限り: ", "limit: ")[k] + names[k].split(" [")[0], "-" if a not in c["checks"] else round(float(c["checks"][a][1]), 3)))}} for n, c in r["items"].items() if c.get("checks") is not None]
+
+
 def rows(r: dict, lang: str = "ja") -> list[dict]:
     """One row for each item, as a person reads it."""
     k, out = lang != "ja", []
     for n, c in r["items"].items():
         sp, most = c["spec"], max(c["u_parts"], key=c["u_parts"].get) if c.get("u_parts") else ""
         tol = "%g ± %g" % (sp["nominal"], sp["tol"]) if "tol" in sp else " .. ".join("%g" % sp[q] if q in sp else "" for q in ("min", "max")) if sp else "-"
-        out.append({("項目", "item")[k]: n, ("値", "value")[k] + " [%s]" % r["unit"]: "-" if c["value"] is None else round(c["value"], 4),
-                    "U (95 %)": "-" if c["U"] is None else round(c["U"], 4), ("公差", "tolerance")[k]: tol, ("判定", "verdict")[k]: verdict_text(r, c["verdict"], lang),
-                    ("理由", "reason")[k]: c["reason"], ("U の一番大きい元", "largest part of U")[k]: most})
+        out.append({("項目", "item")[k]: n, ("値", "value")[k] + " [%s]" % r["unit"]: "-" if c["value"] is None else (("目安 ", "about ")[k] + _three(c["value"]) if r.get("estimate") else round(c["value"], 4)),
+                    "U (95 %)": (("不明", "not known")[k] if c["value"] is not None else "-") if c["U"] is None else round(c["U"], 4), ("公差", "tolerance")[k]: tol, ("判定", "verdict")[k]: verdict_text(r, c["verdict"], lang),
+                    ("理由", "reason")[k]: say(c["reason"], lang),
+                    ("U の一番大きい元", "largest part of U")[k]: "-" if c["U"] is None else most if k else PARTS.get(most, most)})
     return out
 
 
@@ -659,7 +815,7 @@ def write(r: dict, folder, lang: str = "ja") -> dict:
     files = {n: folder / f for n, f in (("answer", "answer.png"), ("chart", "chart.png"), ("table", "table.csv"), ("json", "result.json"), ("html", "report.html"), ("xlsx", "report.xlsx"))}
     from fullseye.practical.count import writable
     writable(folder, [p.name for p in files.values()])
-    answer, bars, table = answer_picture(r), chart(r), rows(r, lang)
+    answer, bars, table, checks = answer_picture(r), chart(r), rows(r, lang), check_rows(r, lang)
     fs.imgio.save(str(files["answer"]), answer)
     fs.imgio.save(str(files["chart"]), bars)
     with open(files["table"], "w", newline="", encoding="utf-8-sig") as f:
@@ -670,7 +826,7 @@ def write(r: dict, folder, lang: str = "ja") -> dict:
     whole = verdict_text(r, r["verdict"], lang)
     facts = [{("条件", "condition")[k]: a, "": b} for a, b in (
         (("見本の写真", "photos of the master")[k], r.get("masters", 0)), (("面取りの公差 [mm]", "tolerance of the chamfer [mm]")[k], UNSEEN[k] if r.get("unseen") else r.get("edge_tol", "-")),
-        (("治具の目印", "marks on the fixture")[k], ("あり", "yes")[k] if r.get("anchor") else ("なし", "none")[k]))] + [{("条件", "condition")[k]: ("注意", "note")[k], "": n} for n in r["notes"]]
+        (("治具の目印", "marks on the fixture")[k], ("あり", "yes")[k] if r.get("anchor") else ("なし", "none")[k]))] + [{("条件", "condition")[k]: ("注意", "note")[k], "": say(n, lang)} for n in r["notes"]]
 
     def cells(data):
         return "<table><tr>%s</tr>%s</table>" % ("".join("<th>%s</th>" % html.escape(n) for n in data[0]), "".join("<tr>%s</tr>" % "".join("<td>%s</td>" % html.escape(str(x)) for x in d.values()) for d in data))
@@ -678,11 +834,11 @@ def write(r: dict, folder, lang: str = "ja") -> dict:
     title = ("寸法を測って合否", "Measure and judge")[k]
     files["html"].write_text("<!doctype html><html lang='%s'><meta charset='utf-8'><title>%s</title><style>body{font:15px/1.6 'Yu Gothic UI',sans-serif;max-width:1000px;margin:2em auto;"
                              "padding:0 1em}img{max-width:100%%}table{border-collapse:collapse;margin:.6em 0}td,th{border-bottom:1px solid #ccc;padding:.2em .8em;text-align:left}</style>"
-                             "<h1>%s: %s</h1>%s<p>%s</p>%s%s</html>" % (("ja", "en")[k], title, title, html.escape(whole), cells(table), (
-                                 "帯は公差、棒は 値 ± U。棒がすべて帯の中なら OK、すべて外なら NG", "band = tolerance, bar = value ± U; OK when all of the bar lies in the band, NG when all of it lies outside")[k], pictures, cells(facts)), "utf-8")
+                             "<h1>%s: %s</h1>%s<p>%s</p>%s%s%s</html>" % (("ja", "en")[k], title, title, html.escape(whole), cells(table), (
+                                 "帯は公差、棒は 値 ± U。棒がすべて帯の中なら OK、すべて外なら NG", "band = tolerance, bar = value ± U; OK when all of the bar lies in the band, NG when all of it lies outside")[k], pictures, "<h2>%s</h2>%s" % (("見本の写真との違い(限りを超えると判定しない)", "Difference from the photos of the master (above the limit nothing is judged)")[k], cells(checks)) if checks else "", cells(facts)), "utf-8")
     try:
         from fullseye.xlsxio import save_xlsx_report
-        save_xlsx_report([(("結果", "result")[k], table, "table"), (("線図", "chart")[k], bars, "color"), (("絵", "picture")[k], answer, "color"), (("条件", "conditions")[k], facts, "table")],
+        save_xlsx_report([(("結果", "result")[k], table, "table"), (("線図", "chart")[k], bars, "color"), (("絵", "picture")[k], answer, "color"), (("条件", "conditions")[k], facts, "table")] + ([(("見本との違い", "difference")[k], checks, "table")] if checks else []),
                          str(files["xlsx"]), title="%s: %s" % (title, whole), max_rows=10 ** 6)
     except ImportError:
         files.pop("xlsx")
@@ -694,9 +850,12 @@ def plain(r: dict, lang: str = "en") -> dict:
     def number(v):
         return None if v is None or not np.isfinite(v) else round(float(v), 6)
     return {"verdict": r["verdict"], "verdict_text": verdict_text(r, r["verdict"], lang), "unit": r["unit"], "masters": r.get("masters", 0), "edge_tol": r.get("edge_tol"),
-            "anchor": bool(r.get("anchor")), "notes": list(r["notes"]),
-            "items": [{"name": n, "value": number(c["value"]), "U": number(c["U"]), "tolerance": c["spec"], "verdict": c["verdict"], "verdict_text": verdict_text(r, c["verdict"], lang),
-                       "reason": c["reason"], "u_parts": {a: number(b) for a, b in c.get("u_parts", {}).items()}} for n, c in r["items"].items()]}
+            "anchor": bool(r.get("anchor")), "notes": [say(n, lang) for n in r["notes"]], "estimate": bool(r.get("estimate")),
+            "items": [{"name": n, "value": float(_three(c["value"])) if r.get("estimate") and c["value"] is not None else number(c["value"]), "U": number(c["U"]),
+                       "value_text": value_text(r, c, lang), "u_reason": "" if c["U"] is not None else ("見本がないので、どれだけ外れるかは分からない", "how far off it is is not known without a master")[lang != "ja"] if r.get("estimate") and c["value"] is not None else say(c["reason"], lang),
+                       "tolerance": c["spec"], "verdict": c["verdict"], "verdict_text": verdict_text(r, c["verdict"], lang),
+                       "reason": say(c["reason"], lang), "u_parts": {} if c["U"] is None else {a: number(b) for a, b in c["u_parts"].items()},
+                       "checks": {a: {"value": number(v), "limit": number(m), "unit": CHECKS[a][1].split("[")[1][:-1]} for a, (v, m) in (c.get("checks") or {}).items()}} for n, c in r["items"].items()]}
 
 
 # ---- the sample, and the command ----
@@ -769,14 +928,14 @@ def main(argv=None) -> int:
                 scale = {"mm_per_px": a.mm_per_px} if a.mm_per_px else None
         r = run(photo, items, scale, masters, a.edge_tol, a.anchor)
     except (ValueError, OSError) as e:
-        print("size: %s" % e, file=sys.stderr)
+        print("size: %s" % say(e, a.lang), file=sys.stderr)
         return 2
     print(("判定: ", "verdict: ")[k] + verdict_text(r, r["verdict"], a.lang))
     for n, c in r["items"].items():
-        print("  %s  %s  %s%s" % (n, "-" if c["value"] is None else "%.4f %s %s" % (c["value"], r["unit"], "" if c["U"] is None else "± %.4f" % c["U"]), verdict_text(r, c["verdict"], a.lang),
-                                 "  " + c["reason"] if c["reason"] else ""))
+        print("  %s  %s  %s%s" % (n, value_text(r, c, a.lang), verdict_text(r, c["verdict"], a.lang),
+                                 "  " + say(c["reason"], a.lang) if c["reason"] else ""))
     for n in r["notes"]:
-        print(("注意: ", "note: ")[k] + n)
+        print(("注意: ", "note: ")[k] + say(n, a.lang))
     sys.stdout.flush()
     try:
         print(("報告書: ", "report: ")[k] + write(r, a.out, a.lang)["html"])

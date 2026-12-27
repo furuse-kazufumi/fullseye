@@ -1686,9 +1686,9 @@ def _measure_size(a: dict, store: HandleStore) -> dict:
     try:
         r = size.run(photo, a["items"], scale, masters or None, a.get("edge_tol"), a.get("anchor"))
     except ValueError as e:
-        raise ArgError("fullseye_measure_size: %s" % e) from e
+        raise ArgError("fullseye_measure_size: %s" % size.say(e, a.get("lang", "ja"))) from e
     answer = size.plain(r, a.get("lang", "ja"))
-    lines = [answer["verdict_text"]] + ["%s: %s %s ± %s  %s  %s" % (i["name"], i["value"], answer["unit"], i["U"], i["verdict_text"], i["reason"]) for i in answer["items"]] + answer["notes"]
+    lines = [answer["verdict_text"]] + ["%s: %s  %s  %s" % (i["name"], i["value_text"], i["verdict_text"], i["reason"]) for i in answer["items"]] + answer["notes"]
     return {"content": [{"type": "text", "text": "\n".join(lines)}], "structuredContent": answer, "isError": False}
 
 

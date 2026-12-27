@@ -49,11 +49,25 @@ Without it every verdict carries "(a different chamfer was not looked at)". Use 
 
 ## 4. Put marks on the fixture (recommended)
 
-When the camera moves a little, a photo alone cannot tell a nearer camera from a larger part, and more answers are unknown. Put at least 4 round marks on the fixture, around the part, and give their places. They must lie at the height of the edges that are measured; a different height becomes an error.
+When the camera moves a little, a photo alone cannot tell a nearer camera from a larger part, and more answers are unknown. Put at least 4 round marks on the fixture, around the part, and give their places. They must lie at the height of the edges that are measured (see below for the error when they do not).
 
 ```
 fullseye size part.png --master m1.png m2.png m3.png m4.png m5.png --items items.json --anchor 40,40,16 960,40,16 40,660,16 960,660,16
 ```
+
+The error from a different height follows from these formulas. D is the distance from the camera to the measured edges.
+
+- marks higher than the edges by h: error = size × (share by which the camera came nearer) × h / D
+- a part thicker than the master by h, its edges nearer to the camera: error = size × h / D
+
+Examples for D = 300 mm (pinhole camera, checked by projection as well as by the formula):
+
+| Size | marks 1 mm higher, camera 1 % nearer | part 1 mm thicker | part 0.1 mm thicker |
+|---|---|---|---|
+| 8 mm | 0.3 µm | 27 µm | 2.7 µm |
+| 50 mm | 1.7 µm | 167 µm | 17 µm |
+
+**Mind the thickness of the part more than the height of the marks.** With marks, another thickness is not part of U and reads as a larger part. Work out the error from the tolerance of the thickness and see that it is small against the tolerance of the size. If it is not, move the camera away or use a telecentric lens.
 
 Two marks do not show a tilt, so fewer than 4 are refused. Without marks, fix the camera and the table firmly.
 
@@ -76,11 +90,11 @@ U covers 95 %. The table names its largest part:
 | `view` | the camera moved; a part that is larger as a whole looks the same | fix camera and table, put marks on the fixture |
 | `edge form` | from `--edge-tol` | a narrower tolerance of the chamfer |
 
-When brightness, blur or roundness differ from the master nothing is judged, nor with a single photo of the master.
+How far brightness, focus and tilt (roundness) are from the master is given in numbers beside their limits (a table in the report, `checks` in `result.json`). Above a limit nothing is judged, nor with a single photo of the master.
 
 `size_out` holds the report (`report.html`, `report.xlsx`), the table (`table.csv`), the answer for programs (`result.json`), the measured edges (`answer.png`) and a chart with the tolerance as a band and U as a bar (`chart.png`).
 
-Without a master, `--mm-per-px 0.1` gives an estimate and never OK or NG.
+Without a master, `--mm-per-px 0.1` gives three digits only, such as "about 8.31 mm". How far off it is is not known, so there is no U and never OK or NG.
 
 An AI gets the same answer from the MCP tool `fullseye_measure_size`.
 

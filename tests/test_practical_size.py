@@ -33,7 +33,7 @@ def test_known_sizes_lie_inside_of_the_uncertainty(blur):
     r = size.run(plate(blur), items(), SCALE)
     for name, true in {"A": 8.0, "B": 5.0, "width": 50.0, "pitch": 40.0}.items():
         c = r["items"][name]
-        assert abs(c["value"] - true) < c["U"] < 0.04 and c["verdict"] == "unknown" and "without a master" in c["reason"]
+        assert abs(c["value"] - true) < c["seen"] < 0.04 and c["verdict"] == "unknown" and "without a master" in c["reason"]
     assert r["verdict"] == "unknown"                                  # an estimate is never OK or NG
 
 
@@ -59,8 +59,8 @@ def test_a_missing_hole_is_unknown_and_so_is_what_needs_it():
 
 def test_a_known_circle_gives_the_scale():
     r = size.run(plate(), items()[1:3], {"circle": [250, 320, 40], "diameter": 8.0, "lens": 0.0, "tilt": 0.3})
-    assert r["items"]["B"]["value"] == pytest.approx(5.0, abs=r["items"]["B"]["U"])
-    assert r["items"]["width"]["value"] == pytest.approx(50.0, abs=r["items"]["width"]["U"])
+    assert r["items"]["B"]["value"] == pytest.approx(5.0, abs=r["items"]["B"]["seen"])
+    assert r["items"]["width"]["value"] == pytest.approx(50.0, abs=r["items"]["width"]["seen"])
 
 
 def _seen(discs, tilt=0.0, size=(600, 1200), focal=900.0, rings=False):
@@ -88,16 +88,16 @@ def test_u_covers_the_near_side_of_a_tilted_camera():
     im = _seen([(150, 300, 60), (1050, 300, 60)], tilt=5.0)
     scale = {"circle": [150, 300, 58], "diameter": 20.0, "lens": 0.0}
     r = size.run(im, [{"name": "far", "circle": [1050, 300, 62], "nominal": 20.0, "tol": 0.3}], scale)["items"]["far"]
-    assert abs(r["value"] - 20.0) > 0.5 and abs(r["value"] - 20.0) < r["U"]
+    assert abs(r["value"] - 20.0) > 0.5 and abs(r["value"] - 20.0) < r["seen"]
     flat = {**scale, "tilt": 0.05, "distance": float("inf")}           # a fixture and a telecentric lens: U is small again
     r = size.run(_seen([(150, 300, 60), (1050, 300, 60)]), [{"name": "far", "circle": [1050, 300, 62], "nominal": 20.0, "tol": 0.3}], flat)["items"]["far"]
-    assert abs(r["value"] - 20.0) < r["U"] < 0.1
+    assert abs(r["value"] - 20.0) < r["seen"] < 0.1
 
 
 def test_outer_takes_the_rim_and_not_the_pattern():
     im = _seen([(300, 300, 100), (800, 300, 80)], rings=True)
     r = size.run(im, [{"name": "coin", "circle": [805, 296, 76], "outer": True}], {"circle": [296, 303, 104], "outer": True, "diameter": 25.0, "lens": 0.0})["items"]["coin"]
-    assert abs(r["value"] - 20.0) < min(0.1, r["U"])
+    assert abs(r["value"] - 20.0) < min(0.1, r["seen"])
 
 
 def test_outer_says_when_the_rim_is_not_clear():
@@ -253,3 +253,46 @@ def test_marks_on_the_fixture_tell_a_nearer_camera_from_a_larger_part():
     plain, held = (size.run(part, wanted(), master=masters, anchor=a) for a in (None, places))
     assert plain["verdict"] == "unknown" and held["verdict"] == "OK"
     assert abs(held["items"]["A"]["value"] - 8.03) < min(0.015, held["items"]["A"]["U"])
+
+
+def test_an_estimate_shows_no_uncertainty(tmp_path, capsys):
+    part = size.sample()[0]
+    r = size.run(part, [{"name": "A", "circle": [150, 180, 42], "nominal": 8.0, "tol": 0.05}], {"mm_per_px": 0.1})
+    said = size.plain(r, "ja")["items"][0]
+    assert said["U"] is None and said["u_parts"] == {} and "見本がない" in said["u_reason"] and said["value"] == pytest.approx(8.31)
+    assert said["value_text"] == "目安 8.31 mm(どれだけ外れるかは分からない。見本が要る)"
+    long = size.run(part, [{"name": "穴の名前" * 30, "circle": [150, 180, 42]}], {"mm_per_px": 0.1})
+    assert size.answer_picture(long).shape == part.shape + (3,)       # a label wider than the photo is made smaller
+    files = size.write(r, tmp_path, "ja")
+    assert not any("0.114" in open(files[n], encoding="utf-8").read() for n in ("html", "json", "table")) and "±" not in said["value_text"]
+
+
+def test_the_differences_from_the_master_are_numbers_with_a_limit(master):
+    r = size.run(lit(20, hole=0.3), wanted(), master=master)
+    checks = size.plain(r)["items"][0]["checks"]
+    assert set(checks) == {"light", "focus", "tilt"} and all(0 <= q["value"] < q["limit"] for q in checks.values())
+    row = size.check_rows(r, "ja")[0]
+    assert "明るさの違い [段差の %]" in row and "限り: 傾きの違い" in row
+
+
+def test_every_sentence_has_its_japanese():
+    import ast
+    import inspect
+    found = set()
+    for node in ast.walk(ast.parse(inspect.getsource(size))):
+        if isinstance(node, ast.Raise) and isinstance(node.exc, ast.Call):
+            found.add(node.exc.args[0])
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "append" and getattr(node.func.value, "id", "") == "notes":
+            found.add(node.args[0])
+        elif isinstance(node, ast.Assign):
+            pairs = [(t, node.value) for t in node.targets]
+            pairs += [q for t, v in pairs if isinstance(t, ast.Tuple) and isinstance(v, ast.Tuple) for q in zip(t.elts, v.elts)]
+            for left, v in pairs:
+                if getattr(left, "id", "") in ("why", "blocked") or (isinstance(left, ast.Subscript) and getattr(left.slice, "value", "") == "reason"):
+                    found.add(v)
+    texts = {c.value for v in found for c in ast.walk(v) if isinstance(c, ast.Constant) and isinstance(c.value, str) and c.value.count(" ") >= 3}
+    assert len(texts) > 35
+    texts -= {"%d numbers with commas are needed, got %r"}             # said by argparse, which speaks English everywhere
+    assert not {t for t in texts if t not in size.JA and t not in size.PARTS}
+    assert size.say("in a photo of the master: only 40 % of the circle has an edge") == "見本の写真で: 円の 40 % にしか縁がない"
+    assert size.say("the tolerance is narrower than the measurement (U = 0.2266 mm, mostly from the edge form)").endswith("一番大きい元は面取りの公差)")
