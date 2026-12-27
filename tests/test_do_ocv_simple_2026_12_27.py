@@ -66,6 +66,7 @@ def test_the_answers_of_create_ocv_proj_and_bad_input():
     m = F.create_ocv_proj(ims)
     assert np.array_equal(m["mean"], np.mean(ims, axis=0)) and np.array_equal(m["std"], np.std(ims, axis=0) + 1e-6)
     odd = F.do_ocv_simple(ims[0], F.create_ocv_proj(ims + [_char("H", 0, 9)]))
+    assert len(odd["notes"]) > 0
     assert any("training image 4" in n for n in odd["notes"])
     for args, text in ((((ims[0]), {"mean": 0}), "training images"), ((np.zeros(5), m), "2-D"),
                        ((ims[0], F.create_ocv_proj([np.zeros((30, 30))])), "no ink")):

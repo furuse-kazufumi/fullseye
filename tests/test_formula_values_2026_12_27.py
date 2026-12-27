@@ -51,6 +51,7 @@ def test_the_answer_comes_from_the_values_before_rounding():
     values = {"a": 1.23456, "b": 1.23444}
     r = formula.formula_values("d = a - b", values, digits=3)
     assert r["substituted"] == "d = 1.23 - 1.23" and r["value"] == near(1.23456 - 1.23444, 1e-9) and r["answer"] == r"d \approx 0.000120"
+    assert len(r["notes"]) > 0
     assert any("before rounding" in n for n in r["notes"])
     assert not formula.formula_values("d = a - b", {"a": 5, "b": 2})["notes"]
 
@@ -267,6 +268,7 @@ def _read_tabular(text):
     lines = [x for x in text.split("\n") if not x.startswith(("\\hline", "\\begin", "\\end"))]
     back = {r"\textbackslash{}": "\\", r"\textasciicircum{}": "^", r"\textasciitilde{}": "~", r"\textless{}": "<", r"\textgreater{}": ">", r"\textbar{}": "|", "{}": ""}
     rows = []
+    assert len(lines) > 0
     for line in lines:
         assert line.endswith(r" \\")
         cells = re.split(r"(?<!\\) & |^& | &(?= )", line[:-3])

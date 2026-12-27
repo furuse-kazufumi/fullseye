@@ -103,6 +103,7 @@ def test_raster_is_used_inside_render_mesh_and_recorded(monkeypatch):
     monkeypatch.setenv("FULLSEYE_KERNELS_BACKEND", "python")
     want = render3d.render_mesh(V, F, width=64, height=48, attributes=True)
     assert _last() == ("kernel:raster_mesh", "python") and calls
+    assert len(want) > 0
     for k in want:
         assert want[k].tobytes() == got[k].tobytes(), k
 
@@ -397,6 +398,7 @@ def test_a_histogram_counts_as_numpy(monkeypatch):
                 native_kernels.histogram(values, bins, low, high)
             return
         got = native_kernels.histogram(values, bins, low, high)
+        assert len(got) == len(want) == 2
         for a, b in zip(got, want):
             assert a.dtype == b.dtype and a.tobytes() == b.tobytes()
         seen.add(_last()[1] if native_filters.native_routes() else "python")

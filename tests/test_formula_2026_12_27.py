@@ -91,6 +91,7 @@ def test_every_formula_is_drawn_inside_its_picture_and_no_two_glyphs_overlap():
     seen = 0
     for source in _drawable(PLAIN + JAPANESE + GUIDES):
         box = formula_set.typeset(source, 40)
+        assert len(box.marks) > 0, source
         left, top, width, height = formula_set.frame(box, 2)
         total = np.zeros((height, width))
         for m in box.marks:
@@ -148,6 +149,7 @@ def test_brackets_grow_with_their_content(rows):
     assert max(r[3] for r in sign) > max(r[3] for r in inner) - 1 and min(r[1] for r in sign) < min(r[1] for r in inner) + 1
     left = sorted(r for r in sign if r[0] < inner[0][0])                 # 継ぎ足した部品の間に隙間が無い
     left.sort(key=lambda r: r[1])
+    assert len(left) > 0
     assert all(b[1] <= a[3] + 1e-6 for a, b in zip(left, left[1:]))
 
 
@@ -239,8 +241,11 @@ def test_random_input_ends_in_a_formula_or_a_plain_refusal():
 def test_characters_of_a_person_never_act_as_commands():
     rng = random.Random(3)
     nasty = "\\{}$&#%_^~<>|-'`,\"? \u00e9面a1"
-    for text in [r"\input{x}", "a\\b", "}{", "100 %", "A&B_1^2 #3 ~ $5", "--''``", "?`!`"] + ["".join(rng.choice(nasty) for _ in range(rng.randint(1, 12))) for _ in range(500)]:
+    texts = [r"\input{x}", "a\\b", "}{", "100 %", "A&B_1^2 #3 ~ $5", "--''``", "?`!`"] + ["".join(rng.choice(nasty) for _ in range(rng.randint(1, 12))) for _ in range(500)]
+    assert len(texts) > 9
+    for text in texts:
         tree = parse(r"\text{%s}" % formula_tree.escape_text(text))
+        assert len(tree.kids) == 1, text
         assert [n.kind for n in tree.kids] == ["text"] and tree.kids[0].text == text, text
 
 

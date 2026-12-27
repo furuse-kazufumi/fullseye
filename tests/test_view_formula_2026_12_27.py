@@ -102,7 +102,9 @@ def test_every_symbol_is_found_in_both_formulas():
     found = [(key, step) for key, _line, step, _rect in layout.rects([lines[0].owner])]
     assert found.count(("x_{1}", 0)) == 2 and found.count(("x_{1}", 1)) == 2 and found.count(("x_{2}", 0)) == 1 and found.count(("x_{2}", 1)) >= 1
     assert ("=", 0) in found and ("=", 2) in found
-    for key, _line, _step, (_x, _y, w, h) in layout.rects([lines[0].owner]):
+    rects = layout.rects([lines[0].owner])
+    assert len(rects) > 0
+    for key, _line, _step, (_x, _y, w, h) in rects:
         assert w > 3 and h > 3, key
 
 

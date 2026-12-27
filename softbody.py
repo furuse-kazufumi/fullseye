@@ -340,8 +340,7 @@ def _dissection(X, A):
                 left = x < np.quantile(x, q)
                 if not left.any() or left.all():
                     continue
-                a, b = idx[left], idx[~left]
-                for a, b in ((a, b), (b, a)):
+                for a, b in ((idx[left], idx[~left]), (idx[~left], idx[left])):
                     side[b] = 1
                     cnt = ptr[a + 1] - ptr[a]
                     pos = np.repeat(ptr[a] - np.r_[0, np.cumsum(cnt)[:-1]], cnt) + np.arange(cnt.sum())

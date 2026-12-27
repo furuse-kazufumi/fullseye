@@ -35,6 +35,7 @@ def test_unsure_names_the_points_the_reason_and_what_to_do():
     P = _arc()
     r = _check(P[::15], _bead(P, gap=GAP) + 0.5 * CC / W + 0.1)
     assert r["verdict"] == "unsure" and r["defects"] == []
+    assert len(r["unsure"]) > 0
     assert all(set(u) == {"row", "column", "reason"} for u in r["unsure"])
     mid = P[(GAP[0] + GAP[1]) // 2]
     assert min(np.hypot(u["row"] - mid[0], u["column"] - mid[1]) for u in r["unsure"]) < 1.0

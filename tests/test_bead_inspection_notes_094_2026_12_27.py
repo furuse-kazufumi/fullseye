@@ -36,7 +36,7 @@ def test_uneven_light_and_a_dark_bead_are_named():
     assert not r["ok"] and any("100 % of the ground" in n for n in r["notes"])
     r = F.apply_bead_inspection_model(m, _render(6.0, gap=(80, 92), bright=0.1, ground=0.9), polarity="dark")
     assert not r["ok"] and {d["type"] for d in r["defects"]} == {"missing"}
-    assert not any("ground near the path" in n for n in r["notes"])
+    assert len(r["notes"]) and not any("ground near the path" in n for n in r["notes"])
     r = F.apply_bead_inspection_model(m, _render(6.0))
     assert r["ok"] and r["checked"] == ["missing", "offset"] and any("width is not measured" in n for n in r["notes"])
 

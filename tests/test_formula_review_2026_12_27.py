@@ -98,6 +98,7 @@ def test_percent_is_not_counted_twice(source):
     with pytest.raises(formula.FormulaError, match="factor 100"):
         fv(source.replace("{f}", r"\frac{a}{b}"), {"a": 1, "b": 4}, unit="%")
     r = fv(r"y=k\frac{a}{b}", {"a": 1, "b": 4, "k": 100}, unit="%")
+    assert len(r["notes"]) > 0
     assert any("factor 100" in n for n in r["notes"])
 
 
