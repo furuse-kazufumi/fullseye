@@ -184,4 +184,6 @@ def test_glints_without_good_images_give_a_note():
     im = surfacegrow.surface_image(surf, light_zenith_deg=75.0, light_azimuth_deg=30.0).mean(-1)
     img = 128 * im / np.median(im) + np.random.default_rng(1).normal(0, 2, im.shape)
     res = S.scratch_regions(img, 0.1, polarity="dark")
-    assert any("light and dark sides" in n for n in res["notes"])
+    notes = res["notes"]
+    assert notes
+    assert any("light and dark sides" in n for n in notes)

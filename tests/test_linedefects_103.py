@@ -241,7 +241,9 @@ def test_across_grooves_the_scratch_is_read_and_not_a_groove():
     for i, ang in enumerate((60.0, 85.0, 120.0, 150.0)):
         ln = dict(angle_deg=ang, length=80, width=3.0, contrast=25.0)
         r = L.line_defects(_grooves(800 + i) + _blur(_line(**ln)), 0.1, reference=ref)
-        for g in r["lines"]:
+        got = r["lines"]
+        assert got, ang
+        for g in got:
             # a line that is not the scratch must say that it is not settled
             assert _near(g, ln) or g["note"].startswith("not settled"), (ang, g["angle_deg"], g["note"])
         seen += any(_near(g, ln) for g in r["lines"])

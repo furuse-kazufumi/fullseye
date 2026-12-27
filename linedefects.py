@@ -17,22 +17,34 @@ with an error bar. Three ways to get the map:
 * neither: the line score alone, with the opposite polarity of the image as the null (``scratches.scratch_regions``).
 
 The map smooths a line (the patch map over a patch, the line score over a section), so a region's own extent reads
-0.7 to 0.95 of the line's length; the image is read again along and across each region. Along the main axis, one
-profile across the line per pixel step (bilinear, 0.5 px apart, the background is the median of the profile's two
-outer parts, so shading and a slope do not count); the line is present at a step where the deepest point of the
-profile is more than a quarter of the median depth over the region (a scratch thins out at its ends; a quarter keeps
-most of the thin part) and above the noise floor: the same deepest-point statistic taken on the profile's outer parts,
-its median plus 4 robust sigmas. The ends are the outermost
-present steps of the run that holds the region, bridging gaps of up to 3 px (or a tenth of the length) onto pieces of
-3 steps or more whose mean depth is at least half the median; each end's error is half the distance between where
-the depth crosses three quarters and a quarter
-of the median there, plus half a step, and at least 1.5 px (the 1 px steps, and a blurred end reads about 1 px long
-at a quarter depth). The width is the
-full width at half depth of the mean profile (the profiles shifted onto the tracked centre), with the spread over
-5 pieces of the line as its error; it includes the optical blur (a 3 px line reads about 3.5 px at a blur of
-0.7 px) and is NaN under 2 px. ``straightness_px`` is the RMS distance of the tracked centre from the fitted line,
-``continuity`` the share of steps between the ends where the line is present and ``gaps`` the number of breaks of
-2 px or more.
+0.7 to 0.95 of the line's length, and a region can hold a scratch together with the grooves beside it, or several
+lines. Each region is therefore read again in the image:
+
+1. the strongest straight stretch over the region is found over all directions, in the image and, with good images,
+   in the image whitened by their spectrum, where the background's own streaks are gone;
+2. the line is followed from there with one profile across it per pixel step (0.5 px apart, the background is the
+   straight line through the profile's two outer parts, so shading and a slope do not count) and the profiles are
+   taken again around the path followed;
+3. the line is taken out and the rest of the region searched again, so lines that cross or run side by side are
+   separate lines. Pieces that meet end to end (turning by 60 degrees or less) are read as one bent line.
+
+The line is present at a step where the mean depth within 1 px of its centre is more than a quarter of the median
+depth (a scratch thins out at its ends) and above the noise floor (the same mean on the outer parts, its median plus 4
+robust sigmas); with good images it must show in the whitened image there too, so a scratch does not run on along a
+groove. Gaps of up to 3 px (or a tenth of the length) are bridged onto pieces that are no shorter than the gap. The
+error of an end is half the distance between where the depth crosses three quarters and a quarter of the median, plus
+half a step, and at least 1.5 px. The width is the full width at half depth of the mean profile; it includes the
+optical blur (a 3 px line reads about 3.2 px at a blur of 0.7 px) and is NaN under 2 px. Its error is the spread over
+5 pieces of the line with 0.25 px for the sampling, that of the depth the spread with 4 % for the background.
+``length_px`` is the distance between the ends (of a bent line too); ``straightness_px`` is the RMS distance of the
+centre from the fitted line, ``continuity`` the share of steps between the ends where the line is present and ``gaps``
+the number of breaks of 2 px or more.
+
+``read_on`` says where the line was followed ("image", "whitened image", or "map" when the image shows no line and
+the extent is the region's own). ``note`` starts with "not settled" when the image does not decide which line was
+found: it runs along the streaks of the good images and is not clearly stronger, another direction is nearly as
+strong, or the path followed is not the stretch found. Do not use the length, width and angle of such a line without
+looking. The note also says when an end is at the image border and when several lines came from one region.
 
 A region is a line when it is at least ``min_length_px`` long and 3 times as long as it is wide (both as read
 again); other regions go to ``other_regions`` (a spot, a pit, a stain), with their centre, size and score.
@@ -177,10 +189,12 @@ def line_reference(images, *, widths_px=(1.0, 3.0), lengths_px=(16, 32, 64), bac
     centre = float(np.median(allpd))
     scale = float(1.4826 * np.median(np.abs(allpd - centre))) or 1.0
     zpd = [(m - centre) / scale for m in pd_held]
-    flats = [x - _sc._sep(x, st["background_px"], odd=True) for x in refs]
+    with ThreadPoolExecutor(max_workers=_sc._workers(4)) as ex:
+        flats = list(ex.map(lambda x: x - _sc._sep(x, st["background_px"], odd=True), refs))
     pw = [_sc._power(f) for f in flats]
     gain = _sc._whitener(pw)
-    zl = [_line_maps(f, _sc._whitener(pw[:i] + pw[i + 1:]), st) for i, f in enumerate(flats)]
+    with ThreadPoolExecutor(max_workers=_sc._workers(2)) as ex:              # two images at a time
+        zl = list(ex.map(lambda i: _line_maps(flats[i], _sc._whitener(pw[:i] + pw[i + 1:]), st), range(n)))
     ab_patch = _sc._tail_from(*_sc._curve(zpd), 0.1)[1]
     both = [np.maximum(z["dark"], z["light"]) for z in zl]
     ab_line = {"dark": _sc._tail_from(*_sc._curve([z["dark"] for z in zl]), 0.1)[1],
@@ -327,20 +341,21 @@ def _find_line(rr, cc, val, min_len):
     return b, (max(far) if far else -np.inf)
 
 
-def _track(E, ds, start, step_cost):
+def _track(E, ds, near, step_cost, first):
     """The path across the profiles *E* (steps, offsets; higher is more line) with the largest sum when it may move
-    one sample per step (dynamic programming); *start* weighs the offsets."""
+    one sample per step (dynamic programming); *near* weighs the offsets, *first* those of the
+    first step."""
     n, m = E.shape
     acc = np.empty((n, m))
     back = np.zeros((n, m), np.int8)
-    acc[0] = E[0] + start
+    acc[0] = E[0] + near + first
     pad = np.full(m + 2, -np.inf)
     for i in range(1, n):
         pad[1:-1] = acc[i - 1]
         c = np.stack([pad[:-2] - step_cost, pad[1:-1], pad[2:] - step_cost])
         k = np.argmax(c, axis=0)
         back[i] = k - 1
-        acc[i] = E[i] + start + c[k, np.arange(m)]
+        acc[i] = E[i] + near + c[k, np.arange(m)]
     j = int(np.argmax(acc[-1]))
     path = np.empty(n, np.int64)
     for i in range(n - 1, -1, -1):
@@ -423,8 +438,11 @@ def _measure(img, found, scan, sgn, min_len, max_w, find=None, half=None, path=N
     # the centre: from the middle of the stretch found, where the line lies on the axis, outward both ways
     j0 = int(np.argmin(np.abs(ts - 0.5 * (t0 + t1))))
     near0 = -0.3 * noise * np.abs(ds)
-    up = _track(E[j0:], ds, near0 * 0.1, 0.5 * noise)
-    dn = _track(E[:j0 + 1][::-1], ds, near0 * 0.1, 0.5 * noise)[::-1]
+    # a step aside costs a third of the line's own strength, so the path does not cross over to a line beside this one
+    cost = max(0.5 * noise, 0.35 * float(np.median(E[core].max(1))))
+    first = np.where(np.abs(ds) <= 2.0, 0.0, -1e6)       # both halves start on the axis, at one and the same offset
+    up = _track(E[j0:], ds, near0 * 0.1, cost, first)
+    dn = _track(E[:j0 + 1][::-1], ds, near0 * 0.1, cost, np.where(ds == up[0], 0.0, -1e6))[::-1]
     raw = np.concatenate([dn[:-1], up])
     k = np.round((raw + half_w) / 0.5).astype(int)
     kk = np.clip(k, 1, ds.size - 2)
@@ -458,8 +476,11 @@ def _measure(img, found, scan, sgn, min_len, max_w, find=None, half=None, path=N
         if there[core].mean() >= 0.7:
             present &= there
     if taken is not None:
-        crossed = taken[np.clip(np.round(R[ar, kk]).astype(int), 0, H - 1), np.clip(np.round(C[ar, kk]).astype(int), 0,
-                                                                                    W - 1)]
+        crossed = np.zeros(ts.size, bool)                 # steps where another line lies within 2 px of the centre
+        for q in (-4, 0, 4):
+            j = np.clip(kk + q, 0, ds.size - 1)
+            crossed |= taken[np.clip(np.round(R[ar, j]).astype(int), 0, H - 1),
+                             np.clip(np.round(C[ar, j]).astype(int), 0, W - 1)]
     else:
         crossed = np.zeros(ts.size, bool)
     if not present[core].any():
@@ -480,10 +501,9 @@ def _measure(img, found, scan, sgn, min_len, max_w, find=None, half=None, path=N
     while hi < len(pieces) - 1 and solid(pieces[hi + 1], pieces[hi + 1][0] - pieces[hi][-1] - 1):
         hi += 1
     a, b = int(pieces[lo][0]), int(pieces[hi][-1])
-    while a < b and not present[a]:
-        a += 1
-    while b > a and not present[b]:
-        b -= 1
+    own = present & ~crossed                           # the ends are where this line shows, not one it meets
+    if own[a:b + 1].any():
+        a, b = a + int(np.argmax(own[a:b + 1])), b - int(np.argmax(own[a:b + 1][::-1]))
     shown = link[a:b + 1]
     continuity = float(shown.mean())
     brk = np.flatnonzero(np.diff(np.concatenate([[1], shown.astype(int), [1]])) != 0)
@@ -911,7 +931,8 @@ def line_defects(image, false_per_image=0.1, *, score_map=None, threshold=None, 
     dict with ``lines`` (list of dicts: ``label``, ``polarity``, ``ends_rc_px``, ``length_px`` and
     ``length_err_px``, ``width_px`` and ``width_err_px`` (NaN under 2 px), ``angle_deg`` and ``angle_err_deg``,
     ``contrast`` and ``contrast_err`` (gray levels), ``straightness_px``, ``continuity``, ``gaps``, ``area_px``,
-    ``score``, ``expected_false`` where the threshold was counted), ``other_regions`` (regions above the threshold
+    ``depth_px`` and ``depth_err_px`` (contrast times width, gray levels x px), ``read_on``, ``note``, ``score``,
+    ``expected_false`` where the threshold was counted), ``other_regions`` (regions above the threshold
     that are not line-shaped: ``center_rc_px``, ``area_px``, ``score``, ``polarity``), ``labels`` (int32: 1..n the
     lines, 0 elsewhere), ``score`` (the map cut), ``threshold``, ``notes`` and ``checked``.
     """
