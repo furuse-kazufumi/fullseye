@@ -69,6 +69,11 @@ def _gray(img, op):
 
 def _conv1(a, k, axis):
     """1 軸の相関(端は折り返し) / 1-D correlation with reflected borders."""
+    import native_kernels
+    if a.ndim == 2 and a.dtype == np.float64:
+        done = native_kernels.try_lists("line_filter", [a, k], (*a.shape, axis), a.shape)
+        if done is not None:
+            return done
     r = len(k) // 2
     pad = [(0, 0), (0, 0)]
     pad[axis] = (r, r)
@@ -368,6 +373,11 @@ def _slot_jac(p, P):                         # ρ = b: 半幅と角の半径が�
 
 def _ell_foot(q, P):
     """楕円までの距離(1 次の近似を法線方向の 2 回の反復で詰める)。q = (cx, cy, θ, a, b)。"""
+    import native_kernels
+    done = native_kernels.try_lists("ellipse_feet", [q, P], (), 2 + 5 * len(P), bits=False)
+    if done is not None:
+        u, v, t, fu, fv = done[2:].reshape(5, -1)
+        return u, v, float(done[0]), float(done[1]), t, fu, fv
     c, s = math.cos(q[2]), math.sin(q[2])
     a, b = max(abs(q[3]), 1e-9), max(abs(q[4]), 1e-9)
     dx, dy = P[:, 0] - q[0], P[:, 1] - q[1]
@@ -899,6 +909,10 @@ def _seg_out(s, p0, p1, P, ctx, joined=(True, True)):
 
 def _thin(P, tol):
     """Douglas-Peucker(再帰なし)。"""
+    import native_kernels
+    done = native_kernels.try_lists("polyline_thin", [P], (tol,), 1 + 2 * len(P)) if P.dtype == np.float64 and P.shape[1] == 2 else None
+    if done is not None:
+        return done[1:1 + 2 * int(done[0])].reshape(-1, 2).copy()
     keep = np.zeros(len(P), bool)
     keep[[0, -1]] = True
     todo = [(0, len(P) - 1)]
@@ -2071,6 +2085,10 @@ def _points_blur(B, ctx):
     bm = getattr(ctx, "blurmap", None)
     if bm is None:
         return ctx.blur
+    import native_kernels
+    done = native_kernels.try_lists("map_median", [bm, B], (*bm.shape, ctx.blur), 1) if np.ndim(B) == 2 and np.shape(B)[1] == 2 else None
+    if done is not None:
+        return float(done[0])
     B = np.rint(np.asarray(B, float)).astype(int)
     H, W = bm.shape
     vals = []

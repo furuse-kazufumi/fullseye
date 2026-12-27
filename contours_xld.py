@@ -233,6 +233,12 @@ def test_xld_point(contour, row, col):
     始点-終点を結んで判定していた: 半円の中心が True になっていた)。閉点は輪郭の
     隣接辺または広がりの 1e-6 以内で判定する。Closure uses a relative 1e-6
     edge/extent tolerance so float32 round-off remains closed."""
+    import native_kernels
+    parts = [np.asarray(a) for a in contour["cs"]]
+    if parts and all(a.dtype == np.float64 and a.ndim == 2 and a.shape[1] == 2 for a in parts):
+        done = native_kernels.try_lists("points_inside", [np.concatenate(parts), [len(a) for a in parts]], (row, col), len(parts))
+        if done is not None:
+            return [bool(x) for x in done]
     res = []
     for a in contour["cs"]:
         n = len(a)
@@ -407,6 +413,16 @@ def _trace_mask_boundaries(mask):
     H, W = m.shape
     pad = np.zeros((H + 2, W + 2), bool)
     pad[1:-1, 1:-1] = m
+    import native_kernels
+    edges = np.count_nonzero(pad[1:] != pad[:-1]) + np.count_nonzero(pad[:, 1:] != pad[:, :-1])
+    done = native_kernels.try_lists("mask_borders", [m], (H, W), 1 + 3 * edges)   # a loop has 4 edges or more
+    if done is not None:
+        loops, at = [], 1
+        for _ in range(int(done[0])):
+            n = int(done[at])
+            loops.append(done[at + 1:at + 1 + 2 * n].reshape(-1, 2).copy())
+            at += 1 + 2 * n
+        return loops
     pr, pc = np.nonzero(pad)
     # 各画素の 4 辺: 外側に隣接する辺だけを、画面上時計回り(内側が進行方向右手)で出す
     top = ~pad[pr - 1, pc]; right = ~pad[pr, pc + 1]

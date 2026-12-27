@@ -125,6 +125,13 @@ def _sample(img, a, offset01, band=0.0):
     None when the clipped segment is shorter than 2 px.
     """
     H, W = img.shape
+    import native_kernels
+    done = native_kernels.try_lists("line_profile", [img], (H, W, a, offset01, band), 10 + H + W, bits=False)
+    if done is not None:
+        if not done[0]:
+            return None
+        return {"prof": done[8:8 + int(done[1])].copy(), "c0": done[2:4].copy(), "d": done[4:6].copy(), "tmin": float(done[6]),
+                "ds": float(done[7])}
     theta = float(np.clip(a, 0.0, 1.0)) * np.pi
     d = np.array([np.sin(theta), np.cos(theta)], np.float64)   # (dr, dc), unit
     n = np.array([-np.cos(theta), np.sin(theta)], np.float64)  # perpendicular

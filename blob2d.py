@@ -357,6 +357,11 @@ def _monotone_chain(pts: np.ndarray) -> np.ndarray:
     用途では Qhull の起動費が支配的になる。``blob_features`` 全体では
     100.4 ms → 33.6 ms。
     """
+    import native_kernels
+    if pts.dtype == np.float64 and pts.ndim == 2 and pts.shape[1] == 2:
+        done = native_kernels.try_lists("hull", [pts], (), 1 + 4 * len(pts))
+        if done is not None:
+            return done[1:1 + 2 * int(done[0])].reshape(-1, 2).copy()
     p = np.unique(pts, axis=0)           # 辞書順に整列もされる
     if p.shape[0] < 3:
         return p

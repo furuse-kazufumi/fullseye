@@ -15,6 +15,8 @@ TYPES = {"i32": "int32_t", "i64": "int64_t", "f64": "double", "f32": "float", "u
 
 def _type(rust: str) -> str:
     """C type of a parameter; an unknown type stops the generation / 知らない型は止める。"""
+    if rust.startswith("*const *const "):
+        return "const " + _type(rust[14:]) + "*const *"
     m = re.fullmatch(r"(?:\*(const|mut) )?(\w+)", rust)
     if not m or m[2] not in TYPES:
         raise SystemExit("gen_kernels_header: no C type for %r" % rust)

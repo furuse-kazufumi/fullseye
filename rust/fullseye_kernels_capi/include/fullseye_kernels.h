@@ -208,6 +208,34 @@ int32_t fsk_thin_points(
     double *out,
     int64_t *count);
 
+/* The list kernel name; lists points to list_count lists of sizes values. profile_minima (values),
+ * polyline_crosses (points), spline_basis (places, knots; degree), co_occurrence (grey values, row offsets, column offsets;
+ * height, width, levels, symmetric, normed), splat (rows, columns, weights; height, width), piv_outliers (flow;
+ * height, width, threshold, epsilon), grid_query (grid, bounds, points; three sizes, 1 for the nearest cell),
+ * best_matches (map; width, least score, distance), line_filter (picture, weights; height, width, axis), ellipse_feet
+ * (ellipse, points), polyline_thin (points; tolerance), map_median (map, points; height, width, default),
+ * line_profile (picture; height, width, direction, offset, band), text_rows (ink, boxes; height, width), capsules
+ * (capsules; samples), otsu (values; bins), lbp_riu2 (picture; height, width, radius), level_set_area (level set;
+ * height, width), convex_region (r, u, px, py; height, width, mu, steps), mirror_blur (picture; height, width,
+ * sigma), census (picture; height, width, window), path_costs (costs; height, width, depth, paths, two
+ * penalties), gradient_peaks (picture; height, width, row, column, scale), finder_marks (picture; height, width),
+ * group_marks (marks), mask_borders (mask; height, width), points_inside (points, sizes; row, column), hull (points),
+ * near_points (points; k).
+ * What out holds is written in src/lists.rs of the kernels. FSK_E_INDEX for an unknown name, FSK_E_SIZE when the sizes do
+ * not fit together.
+ *
+ * name is null or ends with a zero byte. The other pointers are null or valid for the sizes given; out does not
+ * overlap the others. */
+int32_t fsk_lists(
+    const char *name,
+    const double *const *lists,
+    const int64_t *sizes,
+    int64_t list_count,
+    const double *settings,
+    int64_t setting_count,
+    double *out,
+    int64_t out_size);
+
 #ifdef __cplusplus
 }
 #endif

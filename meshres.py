@@ -725,7 +725,8 @@ def pc_density(points, k=8):
     kk = _int(k, "k", 1, 256)
     if kk >= P.shape[0]:
         raise ValueError("k must be smaller than the number of points (%d)" % P.shape[0])
-    d, _ = cKDTree(P).query(P, k=kk + 1)
+    import native_kernels
+    d = native_kernels.near_points(P, kk + 1, numbers=False)
     sp = d[:, -1]
     mean_nn = d[:, 1:].mean(1)
     st = _pct(sp)

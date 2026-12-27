@@ -48,11 +48,11 @@ def _pts3(points, name: str) -> np.ndarray:
 
 def _knn_index(P: np.ndarray, k: int):
     """各点の k 近傍 index (N,k)。自己を含むので呼び出し側で [:,1:] を使う。"""
-    from scipy.spatial import cKDTree
+    import native_kernels
 
     n = len(P)
     kk = int(min(max(2, k + 1), n))          # +1 は自己を含めるため
-    _, idx = cKDTree(P).query(P, k=kk)
+    _, idx = native_kernels.near_points(P, kk)
     if idx.ndim == 1:                        # kk==1 (n==1) の保険
         idx = idx.reshape(n, 1)
     return idx

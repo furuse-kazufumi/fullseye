@@ -27,19 +27,22 @@ mod aug_barrel;
 mod aug_motion_blur;
 mod aug_rolling_shutter;
 mod aug_vignette;
+mod cubic_coefficients;
 mod curvature_flow;
 mod deform_ffd;
 mod deform_mls;
+mod drawn;
 mod gauss_blur;
 mod gray_scott;
 mod heat_flow;
 mod it_crop_part;
 mod mean_curvature;
 mod merge_moments;
-mod ndimage;
+pub(crate) mod ndimage;
 mod perona_malik;
 mod persistence;
 mod reaction_diffusion;
+mod skeletonize;
 mod tf_log_polar;
 mod tv_flow;
 mod tv_structure;
@@ -287,6 +290,25 @@ const KERNELS: &[Entry] = &[
             w.settings[1],
             out,
         );
+        Ok(())
+    }),
+    // not 0 = set
+    entry("skeletonize", 0, |w, out| {
+        skeletonize::kernel(w.values, w.height, w.width, out);
+        Ok(())
+    }),
+    entry("cubic_coefficients", 0, |w, out| {
+        cubic_coefficients::kernel(w.values, w.height, w.width, out);
+        Ok(())
+    }),
+    // half axes along the rows and the columns; only the size of the picture counts
+    entry("ellipse", 2, |w, out| {
+        drawn::ellipse(w.height, w.width, w.settings[0], w.settings[1], out);
+        Ok(())
+    }),
+    // cosine, sine, half length, half width; only the size of the picture counts
+    entry("rectangle", 4, |w, out| {
+        drawn::rectangle(w.height, w.width, w.settings, out);
         Ok(())
     }),
     // steps

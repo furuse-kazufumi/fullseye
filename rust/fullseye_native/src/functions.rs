@@ -6,7 +6,9 @@
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
-use fullseye_kernels::{camera, cloud, edges, flight, pictures, raster, regions, shown, Error};
+use fullseye_kernels::{
+    camera, cloud, edges, flight, lists, pictures, raster, regions, shown, Error,
+};
 use numpy::ndarray::Dimension;
 use numpy::{
     Element, PyArray1, PyArray2, PyArrayMethods, PyReadonlyArray, PyReadonlyArray1,
@@ -15,6 +17,7 @@ use numpy::{
 };
 use pyo3::exceptions::{PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
+use pyo3::types::PyTuple;
 
 /// Runs a kernel without the interpreter lock. Ctrl+C ends it with KeyboardInterrupt,
 /// a panic becomes a RuntimeError.
@@ -443,6 +446,25 @@ fn picture(
     })
 }
 
+/// The kernel `name` of `LISTS`; the lists and `out` are flat.
+#[pyfunction]
+#[pyo3(name = "lists")]
+fn run_lists(
+    py: Python<'_>,
+    name: &str,
+    values: Vec<PyReadonlyArray1<'_, f64>>,
+    settings: Vec<f64>,
+    out: PyReadwriteArray1<'_, f64>,
+) -> PyResult<()> {
+    let mut out = out;
+    let values = values
+        .iter()
+        .map(|v| v.rows())
+        .collect::<PyResult<Vec<&[f64]>>>()?;
+    let out = out.rows_mut()?;
+    run(py, move |_| lists::run(name, &values, &settings, out))
+}
+
 /// The colour of each label from a table of (red, green, blue); `labels` is flat.
 #[pyfunction]
 fn paint_labels(
@@ -472,22 +494,28 @@ pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(paint_labels, m)?)?;
     m.add_function(wrap_pyfunction!(picture, m)?)?;
     m.add_function(wrap_pyfunction!(thin_points, m)?)?;
+    m.add_function(wrap_pyfunction!(run_lists, m)?)?;
+    m.add("LISTS", lists::names().collect::<Vec<_>>())?;
     m.add("PICTURES", pictures::names().collect::<Vec<_>>())?;
     m.add(
         "KERNELS",
-        (
-            "raster_mesh",
-            "ball_flight",
-            "project_points",
-            "undistort_points",
-            "calibration_residuals",
-            "label_shapes",
-            "run_shapes",
-            "line_edges",
-            "stretch_bytes",
-            "paint_labels",
-            "picture",
-            "thin_points",
-        ),
+        PyTuple::new(
+            m.py(),
+            [
+                "raster_mesh",
+                "ball_flight",
+                "project_points",
+                "undistort_points",
+                "calibration_residuals",
+                "label_shapes",
+                "run_shapes",
+                "line_edges",
+                "stretch_bytes",
+                "paint_labels",
+                "picture",
+                "lists",
+                "thin_points",
+            ],
+        )?,
     )
 }

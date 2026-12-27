@@ -411,6 +411,10 @@ def _orientations(gimg, y, x, sigma_oct):
     if y1 <= y0 or x1 <= x0:
         return []
     p = gimg[y0 - 1:y1 + 2, x0 - 1:x1 + 2]
+    import native_kernels
+    done = native_kernels.try_lists("gradient_peaks", [p], (*p.shape, y - y0 + 1, x - x0 + 1, sigma_oct), 37, bits=False)
+    if done is not None:
+        return done[1:1 + int(done[0])].tolist()
     gx = p[1:-1, 2:] - p[1:-1, :-2]
     gy = p[2:, 1:-1] - p[:-2, 1:-1]
     yy, xx = np.mgrid[y0:y1 + 1, x0:x1 + 1]

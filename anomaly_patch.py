@@ -180,6 +180,10 @@ def _lbp_riu2(sm, r):
     """Rotation-invariant uniform LBP code (0..9) with 8 compass neighbours at integer radius r."""
     h, w = sm.shape
     r = min(max(1, int(r)), min(h, w) - 1)
+    import native_kernels
+    done = native_kernels.try_lists("lbp_riu2", [sm], (h, w, r), (h, w))
+    if done is not None:
+        return done.astype(np.int64)
     pad = np.pad(sm, r, mode="reflect")
     bits = []
     for a in range(8):

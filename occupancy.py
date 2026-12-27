@@ -366,6 +366,12 @@ def query_distance(esdf_grid, bounds, res, query_points, mode="trilinear", *,
     chunk = int(chunk)
     if chunk <= 0:
         raise ValueError("chunk must be positive")
+    import native_kernels
+    done = None
+    if mode in ("nearest", "trilinear"):
+        done = native_kernels.try_lists("grid_query", [E, np.column_stack([lo, lo + span]), Q], (*r, mode == "nearest"), len(Q))
+    if done is not None:
+        return done
     hi = r - 1                                  # 軸ごとの上限 index
     if mode == "nearest":
         out = np.empty(len(Q), np.float64)

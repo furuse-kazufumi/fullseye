@@ -91,7 +91,8 @@ def _as_normals(normals, n: int) -> tuple[np.ndarray, np.ndarray]:
 def _knn(P: np.ndarray, k: int):
     """(N,3) → 各点の近傍 index (自身を含む k+1 まで, 端数は N で頭打ち)。→ (N, kq) int。"""
     kq = min(k + 1, len(P))
-    _, idx = cKDTree(P).query(P, k=kq)
+    import native_kernels
+    _, idx = native_kernels.near_points(P, kq)
     return np.atleast_2d(idx)
 
 

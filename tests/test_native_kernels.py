@@ -893,3 +893,315 @@ def test_operators_of_two_settings_agree_with_python(module, name, monkeypatch):
             assert answers[1] == answers[0]
         else:
             np.testing.assert_allclose(answers[1], answers[0], rtol=0, atol=2.3e-10)
+
+
+# ------------------------------------------------------------------ lists of numbers
+
+def _outline(rng, i):
+    n = int(rng.integers(2, 40))
+    return rng.integers(0, 6, (n, 2)) * 1.0 if i % 3 == 0 else np.cumsum(rng.normal(1.0 if i % 3 == 1 else 0.2, 0.6, (n, 2)), 0)
+
+
+def _knots(rng, i, degree):
+    inner = np.sort(rng.random(int(rng.integers(0, 6)))) if i % 2 else np.repeat(0.5, i % 3)
+    return np.r_[np.zeros(degree + 1), inner, np.ones(degree + 1)]
+
+
+def _flow(rng, i):
+    f = rng.normal(0, 1, (2, int(rng.integers(1, 12)), int(rng.integers(1, 12))))
+    f[rng.random(f.shape) < 0.1 * (i % 3)] = (np.nan, np.inf, -np.inf, 40.0)[i % 4]
+    return np.zeros_like(f) if i % 7 == 0 else f
+
+
+def _query(rng, i):
+    import occupancy
+    size = rng.integers(1, 7, 3)
+    points = rng.uniform(-2, 3, (30, 3))
+    points[0] = (np.nan, 1e300, 0.5)[i % 3]
+    return occupancy.query_distance(rng.random(size), ((-1, 2), (0, 1.5), (-1, 1)), size, points, ("trilinear", "nearest")[i % 2])
+
+
+def _scores(rng, i):
+    shape = (300, 260) if i % 20 == 0 else tuple(rng.integers(1, 40, 2))
+    m = rng.random(shape) if i % 2 else rng.integers(-1, 5, shape) / 4.0
+    if i % 9 == 0:
+        m[0, 0] = np.nan
+    return m, (0.3, -1.0, 0.9)[i % 3], int(rng.integers(0, 30)), int(rng.integers(0, 6))
+
+
+def _list_calls():
+    import backends_halcon_ext as shapes
+    import laneops
+    import mvtext
+    import numpy_twins
+    import ocrclassic
+    import perpetual
+    import pivops
+    import shapematch
+    import splinecoef
+    turns = [0, np.pi / 4, np.pi / 6, np.pi / 2, 3 * np.pi / 4]
+    return {
+        "profile_minima": lambda r, i: ocrclassic._profile_minima(r.integers(0, 4, int(r.integers(16, 90)))),
+        "polyline_crosses": lambda r, i: laneops._polyline_self_intersects(_outline(r, i)),
+        "spline_basis": lambda r, i: mvtext._basis(np.r_[0, 1, r.uniform(-0.1, 1.1, 20)], _knots(r, i, i % 4), i % 4),
+        "co_occurrence": lambda r, i: numpy_twins.graycomatrix(r.integers(0, 8, r.integers(1, 20, 2)).astype(np.uint8), [1, 3, 2.5],
+                                                               turns, 8 + i % 2, symmetric=i % 2 == 0, normed=i % 3 == 0),
+        "splat": lambda r, i: perpetual._splat(9, 11, r.uniform(-1, 10, 50), r.uniform(-1, 12, 50), 0.7 if i % 2 else r.random(50)),
+        "piv_outliers": lambda r, i: pivops.piv_outlier_mask(_flow(r, i), 2.0, 0.1 * (i % 2)),
+        "grid_query": _query,
+        "best_matches": lambda r, i: shapematch._nms_from_map(*_scores(r, i)),
+        "skeletonize": lambda r, i: numpy_twins.skeletonize(np.kron(r.random((9, 8)) > 0.4, np.ones((1 + i % 5, 1 + i % 4)))),
+        "cubic_coefficients": lambda r, i: splinecoef._cubic_coefficients_reflect(r.random(r.integers(1, 40, 2))),
+        "ellipse": lambda r, i: shapes._gen_ellipse(r.random(r.integers(1, 40, 2)), *(r.integers(0, 5, 2) / 4)),
+        "rectangle": lambda r, i: shapes._gen_rectangle2(r.random(r.integers(1, 40, 2)), *(r.integers(0, 13, 2) / 12)),
+    }
+
+
+@needs_core
+@pytest.mark.parametrize("name", ["profile_minima", "polyline_crosses", "spline_basis", "co_occurrence", "splat", "piv_outliers",
+                                  "grid_query", "best_matches", "skeletonize", "cubic_coefficients", "ellipse", "rectangle"])
+def test_list_kernels_have_the_bits_of_python(name, monkeypatch):
+    call, used = _list_calls()[name], 0
+    for i in range(120):
+        monkeypatch.setenv("FULLSEYE_KERNELS_BACKEND", "python")
+        want = call(np.random.default_rng(i), i)
+        monkeypatch.setenv("FULLSEYE_KERNELS_BACKEND", "auto")
+        native_filters.clear_native_routes()
+        got = call(np.random.default_rng(i), i)
+        used += "native" in [r["route"] for r in native_filters.native_routes()]
+        assert type(got) is type(want), i
+        if isinstance(want, np.ndarray):
+            assert got.dtype == want.dtype, i
+        np.testing.assert_array_equal(got, want, err_msg=str(i))
+    assert used > 30
+
+
+@needs_core
+@pytest.mark.parametrize("name, lists, settings, size", [
+    ("nothing", [np.ones(20)], (), 3), ("profile_minima", [np.ones(20)], (), 3), ("profile_minima", [], (), 1),
+    ("polyline_crosses", [np.ones(21)], (), 1), ("spline_basis", [np.ones(20), np.ones(6)], (3,), 40),
+    ("co_occurrence", [np.ones(20), np.ones(2), np.ones(1)], (4, 5, 2, 0, 0), 8), ("splat", [np.ones(20), np.ones(19), np.ones(1)], (3, 3), 9),
+    ("piv_outliers", [np.ones(20)], (3, 3, 2, 0.1), 9), ("grid_query", [np.ones(20), np.ones(6), np.ones(3)], (1e9, 1e9, 1e9, 0), 1),
+    ("best_matches", [np.ones(20)], (0, 0, 0), 4), ("best_matches", [np.ones(20)], (5, 0, 1.5), 4)])
+def test_lists_that_do_not_fit_are_refused(name, lists, settings, size, monkeypatch):
+    monkeypatch.setenv("FULLSEYE_KERNELS_BACKEND", "auto")
+    assert native_kernels.try_lists(name, lists, settings, size) is None
+    assert "panic" not in str(native_filters.native_routes()[-1])
+
+
+@needs_core
+def test_lists_of_the_c_interface():
+    import ctypes
+    import os
+    path = os.environ.get("FULLSEYE_KERNELS_LIB")
+    if not path:
+        pytest.skip("FULLSEYE_KERNELS_LIB is not set")
+    call, long = ctypes.CDLL(path).fsk_lists, ctypes.c_int64
+    ptr = lambda x: x.ctypes.data_as(ctypes.c_void_p)  # noqa: E731
+    ys, xs, weight, size = np.random.default_rng(3).uniform(0, 8, (3, 30)).tolist() + [np.array([9.0, 10.0])]
+    lists = [np.array(x) for x in (ys, xs, weight)]
+    table, sizes, out = (ctypes.c_void_p * 3)(*[x.ctypes.data for x in lists]), np.full(3, 30), np.empty((9, 10))
+    sizes = sizes.astype(np.int64)
+    assert call(b"splat", table, ptr(sizes), long(3), ptr(size), long(2), ptr(out), long(90)) == 0
+    np.testing.assert_array_equal(out, native_kernels.try_lists("splat", lists, size, (9, 10)))
+    for bad in [(b"nothing", table, 3, 90), (b"splat", None, 3, 90), (b"splat", table, 2, 90), (b"splat", table, 3, 89), (None, table, 3, 90)]:
+        assert call(bad[0], bad[1], ptr(sizes), long(bad[2]), ptr(size), long(2), ptr(out), long(bad[3])) < 0
+
+
+@needs_core
+def test_motion_blur_has_the_same_line_at_every_angle(monkeypatch):
+    """The pixels of the line are rounded: a sine that differs in the last bit must not move one."""
+    import backends_aug
+    x = np.random.default_rng(6).random((40, 31))
+    for a in (0.1, 0.35, 0.6, 1.0):
+        for degrees in range(0, 181, 5):
+            answers = []
+            for backend in ("python", "native"):
+                monkeypatch.setenv("FULLSEYE_KERNELS_BACKEND", backend)
+                answers.append(backends_aug.aug_motion_blur(x, a, degrees / 180.0))
+            np.testing.assert_allclose(answers[1], answers[0], rtol=0, atol=2.3e-10, err_msg=str((a, degrees)))
+
+
+def _wide(rng, i):
+    """A picture of many shapes, at times with few values or without any change."""
+    x = rng.random((int(rng.integers(2, 40)), int(rng.integers(2, 40))))
+    return np.round(x * 3) / 3 if i % 3 == 0 else np.full_like(x, 0.5) if i % 17 == 1 else x
+
+
+def _boxes(rng, ink):
+    ends = [np.sort(rng.choice(n + 1, 2, replace=False)) for _ in range(4) for n in ink.shape]
+    return [(int(r[0]), int(c[0]), int(r[1]), int(c[1])) for r, c in zip(ends[::2], ends[1::2])]
+
+
+def _holes(rng, i):
+    x = _wide(rng, i)
+    if i % 4 == 0:
+        x[rng.random(x.shape) < 0.02] = (np.nan, np.inf)[i // 4 % 2]
+    return x
+
+
+def _blur_context(rng, i):
+    from types import SimpleNamespace
+    m = _wide(rng, i)
+    m[rng.random(m.shape) < 0.3] = np.nan
+    return rng.uniform(-2, 40, (int(rng.integers(8, 30)), 2)), SimpleNamespace(blurmap=m, blur=1.25)
+
+
+def _industry_calls():
+    import os
+
+    import anomaly_patch
+    import backends_measure1d
+    import blob2d
+    import contours_xld
+    import featmatch
+    import ocrclassic
+    import optscene
+    import qrsym
+    import segcontour
+    import shapefeat
+    import stereo
+
+    def rows(r, i):
+        ink = _wide(r, i)
+        return ocrclassic._line_rows(ink, _boxes(r, ink))
+
+    def region(r, i):
+        x = _wide(r, i)
+        return segcontour._cen_solve(x - 0.5, float(r.uniform(0.01, 0.5)), x, *r.normal(0, 0.1, (2, *x.shape)), int(r.integers(0, 30)))
+
+    def paths(r, i):
+        costs = r.random((*r.integers(1, 12, 2), int(r.integers(1, 9)))).round(1 + i % 3)
+        four, total = i % 2 == 0, np.zeros_like(costs)
+        if os.environ["FULLSEYE_KERNELS_BACKEND"] == "auto":
+            done = native_kernels.try_lists("path_costs", [costs], (*costs.shape, 4 if four else 2, 0.1, 0.6), costs.shape)
+            if done is not None:
+                return done
+        for down, right in [(0, 1), (0, -1), (1, 0), (-1, 0)][:4 if four else 2]:
+            stereo._aggregate_dir_into(costs, total, down, right, 0.1, 0.6)
+        return total
+
+    def peaks(r, i):
+        x = _wide(r, i)
+        return tuple(featmatch._orientations(x, *(int(r.integers(0, n)) for n in x.shape), float(r.uniform(0.5, 3))))
+
+    def marks(r, i):
+        b = np.kron(r.integers(0, 2, (6, 7)), np.ones((3, 3), int))
+        one = np.pad(np.pad(np.ones((3, 3), int), 1), 1, constant_values=1)
+        for _ in range(3):
+            y, x, s = int(r.integers(0, 5)), int(r.integers(0, 7)), 1 + i % 2
+            b[y:y + 7 * s, x:x + 7 * s] = np.kron(one, np.ones((s, s), int))[:b.shape[0] - y, :b.shape[1] - x]
+        found = qrsym._finder_candidates(b.astype(np.uint8))
+        found = found + [(q + 0.5, c, h, v) for q, c, h, v in found] + [(3.0, 30.0 * k, 7.0, 7.0) for k in range(4)]
+        return tuple(np.ravel(found)) + tuple(np.ravel(qrsym._cluster(found)))
+    def inside(r, i):
+        parts = [r.normal(0, 5, (int(r.integers(1, 12)), 2)).round(i % 3) for _ in range(6)]
+        closed = [np.r_[p, p[:1] + (1e-9 if i % 4 == 0 else 0.0)] for p in parts[:4]]
+        return tuple(contours_xld.test_xld_point({"cs": closed + parts[4:]}, *r.normal(0, 2, 2).round(i % 3)))
+
+    return {
+        "mask_borders": lambda r, i: tuple(contours_xld._trace_mask_boundaries(_wide(r, i) > r.uniform(0.1, 0.9))),
+        "points_inside": inside,
+        "hull": lambda r, i: blob2d._monotone_chain(r.normal(0, 2, (int(r.integers(1, 60)), 2)).round(i % 4)),
+        "line_filter": lambda r, i: shapefeat._conv1(_wide(r, i), r.random(2 * int(r.integers(0, 50)) + 1), i % 2),
+        "ellipse_feet": lambda r, i: shapefeat._ell_foot(r.uniform(-4, 9, 5), r.normal(0, 8, (20, 2))),
+        "polyline_thin": lambda r, i: shapefeat._thin(np.cumsum(r.normal(0, 1, (int(r.integers(8, 60)), 2)), 0).round(i % 4), float(r.uniform(0, 2))),
+        "map_median": lambda r, i: shapefeat._points_blur(*_blur_context(r, i)),
+        "line_profile": lambda r, i: backends_measure1d._sample(_holes(r, i), r.integers(0, 13) / 12, r.integers(0, 5) / 4, (0.0, 1.0, 2.5)[i % 3]),
+        "text_rows": rows,
+        "capsules": lambda r, i: ocrclassic._capsule_coverage(np.c_[r.uniform(-9, 9, (4, 4)), r.uniform(0.2, 3, 4)], 1 + i % 4),
+        "otsu": lambda r, i: ocrclassic._otsu(_wide(r, i).ravel() * 10.0 ** (i % 5) - i, (256, 7)[i % 2]),
+        "lbp_riu2": lambda r, i: anomaly_patch._lbp_riu2(_wide(r, i), int(r.integers(1, 6))),
+        "level_set_area": lambda r, i: segcontour._area_from_phi(_wide(r, i) * 6 - 3),
+        "convex_region": region,
+        "mirror_blur": lambda r, i: optscene._gauss_blur(_wide(r, i) if i % 2 else r.random((20, 21)), float(r.uniform(0.2, 6 if i % 2 == 0 else 0.6))),
+        "census": lambda r, i: stereo.census_transform(_wide(r, i), (3, 5, 7)[i % 3]),
+        "path_costs": paths,
+        "gradient_peaks": peaks,
+        "finder_marks": marks,
+    }
+
+
+@needs_core
+@pytest.mark.parametrize("name", ["line_filter", "ellipse_feet", "polyline_thin", "map_median", "line_profile", "text_rows", "capsules",
+                                  "otsu", "lbp_riu2", "level_set_area", "convex_region", "mirror_blur", "census", "path_costs", "gradient_peaks",
+                                  "finder_marks", "mask_borders", "points_inside", "hull"])
+def test_kernels_of_measuring_and_inspection_agree_with_python(name, monkeypatch):
+    call, used = _industry_calls()[name], 0
+
+    def flat(answer):
+        parts = answer.values() if isinstance(answer, dict) else answer if isinstance(answer, tuple) else (answer,)
+        return [None if p is None else np.asarray(p) for p in parts]
+    for i in range(150):
+        monkeypatch.setenv("FULLSEYE_KERNELS_BACKEND", "python")
+        want = call(np.random.default_rng(i), i)
+        monkeypatch.setenv("FULLSEYE_KERNELS_BACKEND", "auto")
+        native_filters.clear_native_routes()
+        got = call(np.random.default_rng(i), i)
+        used += "native" in [r["route"] for r in native_filters.native_routes()]
+        assert type(got) is type(want), i
+        want, got = flat(want), flat(got)
+        assert len(want) == len(got)
+        for w, g in zip(want, got):
+            if w is None:
+                assert g is None
+                continue
+            assert w.dtype.kind == g.dtype.kind and w.shape == g.shape, i
+            if w.dtype.kind != "f":
+                np.testing.assert_array_equal(g, w, err_msg=str(i))
+            np.testing.assert_allclose(g, w, rtol=2.3e-10, atol=2.3e-10, err_msg=str(i))
+    assert used > 70
+
+
+@needs_core
+def test_the_threshold_uses_the_bins_of_numpy(monkeypatch):
+    """Values on the edges of the bins: numpy corrects the bin after its first guess."""
+    import ocrclassic
+    rng = np.random.default_rng(5)
+    for i in range(300):
+        lo, step, n = rng.uniform(-3, 3), rng.uniform(0.001, 0.3), int(rng.integers(5, 60))
+        values = lo + step * rng.integers(0, n + 1, 90)
+        values[:2] = lo, lo + step * n
+        answers = []
+        for backend in ("python", "native"):
+            monkeypatch.setenv("FULLSEYE_KERNELS_BACKEND", backend)
+            answers.append(ocrclassic._otsu(values, n))
+        assert answers[1] == pytest.approx(answers[0], rel=2.3e-10, abs=1e-12), i
+
+
+@needs_core
+def test_disparities_are_the_same(monkeypatch):
+    import stereo
+    left = np.random.default_rng(2).random((30, 44))
+    left[3, 4] = np.nan
+    for paths in (2, 4):
+        answers = []
+        for backend in ("python", "native"):
+            monkeypatch.setenv("FULLSEYE_KERNELS_BACKEND", backend)
+            answers.append(stereo.disparity_sgm(left, np.roll(left, -3, 1), 8, paths=paths))
+        np.testing.assert_array_equal(answers[1], answers[0])
+
+
+@needs_core
+def test_near_points_are_those_of_scipy(monkeypatch):
+    from scipy.spatial import cKDTree
+    monkeypatch.setenv("FULLSEYE_KERNELS_BACKEND", "auto")
+    native_filters.clear_native_routes()
+    for i in range(200):
+        rng = np.random.default_rng(i)
+        n = int(rng.integers(6, 300))
+        p = rng.normal(0, 1, (n, 3)) * (1, 1, (0, 1, 1e-6)[i % 3]) + (0, 1e6)[i % 5 == 0]
+        if i % 4 == 0:
+            p[:n // 30] = p[n // 2:n // 2 + n // 30]
+        if i % 7 == 0:
+            p = p.round(i % 3)
+        k = int(rng.integers(2, min(n, 30) + 1))
+        want, got = cKDTree(p).query(p, k=k), native_kernels.near_points(p, k)
+        np.testing.assert_array_equal(got[0], want[0])
+        np.testing.assert_array_equal(got[1], want[1], err_msg=str(i))
+        np.testing.assert_array_equal(native_kernels.near_points(p, k, numbers=False), want[0])
+    routes = [r["route"] for r in native_filters.native_routes()]
+    assert "native" in routes
+    p[0] = np.nan
+    with pytest.raises(ValueError):
+        native_kernels.near_points(p, 3)

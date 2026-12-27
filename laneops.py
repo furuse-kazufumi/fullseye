@@ -185,6 +185,10 @@ def _minimum_quadratic_radius(coefficients, y0, y1):
 def _polyline_self_intersects(points):
     """Detect proper or touching non-adjacent segment intersections / 非隣接線分の自己交差を検出。"""
     p = np.asarray(points, np.float64)
+    import native_kernels
+    done = native_kernels.try_lists("polyline_crosses", [p], (), 1) if p.ndim == 2 and p.shape[1] == 2 else None
+    if done is not None:
+        return bool(done[0])
     def cross2(a, b):
         return float(a[0] * b[1] - a[1] * b[0])
     for i in range(len(p) - 1):

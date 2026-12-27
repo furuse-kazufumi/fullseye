@@ -559,6 +559,12 @@ def _nms_from_map(score_map, min_score, max_matches, min_distance, _stats=None):
     """
     H, W = score_map.shape
     sm = score_map.copy()
+    import native_kernels
+    if _stats is None and sm.size and max_matches > 1:           # one match is one look at the map: numpy is as fast
+        most = min(int(max_matches), sm.size)
+        done = native_kernels.try_lists("best_matches", [sm], (W, min_score, min_distance), 1 + 3 * most)
+        if done is not None:
+            return [(float(s), int(r), int(c)) for s, r, c in done[1:1 + 3 * int(done[0])].reshape(-1, 3)]
     out = []
     use_tiles = sm.size >= 256 * 256 and int(max_matches) > 1
     reads = 0

@@ -1,0 +1,543 @@
+//! Kernels that take lists of numbers and settings and fill one list: one file each, and one entry in `KERNELS`.
+// The kernels keep the shape of the Python loops that they are compared with.
+#![allow(
+    clippy::eq_op,
+    clippy::manual_clamp,
+    clippy::manual_memcpy,
+    clippy::needless_range_loop,
+    clippy::too_many_arguments
+)]
+
+mod best_matches;
+mod capsules;
+mod census;
+mod co_occurrence;
+mod convex_region;
+mod ellipse_feet;
+mod finder_marks;
+mod gradient_peaks;
+mod grid_query;
+mod group_marks;
+mod hull;
+mod lbp_riu2;
+mod level_set_area;
+mod line_filter;
+mod line_profile;
+mod map_median;
+mod mask_borders;
+mod mirror_blur;
+mod near_points;
+mod otsu;
+mod path_costs;
+mod piv_outliers;
+mod points_inside;
+mod polyline_crosses;
+mod polyline_thin;
+mod profile_minima;
+mod splat;
+mod spline_basis;
+mod text_rows;
+
+use crate::Error;
+
+/// What a kernel works on.
+struct Work<'a> {
+    lists: &'a [&'a [f64]],
+    settings: &'a [f64],
+}
+
+impl Work<'_> {
+    /// Setting `i` as a whole number.
+    fn count(&self, i: usize) -> Result<usize, Error> {
+        let x = self.settings[i];
+        if x.fract() == 0.0 && (0.0..=1e9).contains(&x) {
+            Ok(x as usize)
+        } else {
+            Err(Error::Number)
+        }
+    }
+
+    /// Height and width, the first two settings, of a picture in list `i` that has `values` values.
+    fn picture(&self, i: usize, values: usize) -> Result<(usize, usize), Error> {
+        let (height, width) = (self.count(0)?, self.count(1)?);
+        need(values > 0 && self.lists[i].len() == values)?;
+        need(product(&[height, width])? == values)?;
+        Ok((height, width))
+    }
+}
+
+type Kernel = fn(&Work, &mut [f64]) -> Result<(), Error>;
+
+struct Entry {
+    name: &'static str,
+    /// Numbers of lists and of settings.
+    takes: (usize, usize),
+    /// Values that are not finite are refused: Python decides about them.
+    finite: bool,
+    kernel: Kernel,
+}
+
+fn need(fits: bool) -> Result<(), Error> {
+    if fits {
+        Ok(())
+    } else {
+        Err(Error::Length)
+    }
+}
+
+fn product(sizes: &[usize]) -> Result<usize, Error> {
+    sizes
+        .iter()
+        .try_fold(1usize, |n, &s| n.checked_mul(s))
+        .ok_or(Error::Length)
+}
+
+const KERNELS: &[Entry] = &[
+    // values; out: their number, then the places (1 + n / 2 values)
+    Entry {
+        name: "profile_minima",
+        takes: (1, 0),
+        finite: true,
+        kernel: |w, out| {
+            need(out.len() == 1 + w.lists[0].len() / 2)?;
+            profile_minima::kernel(w.lists[0], out);
+            Ok(())
+        },
+    },
+    // points as pairs; out: 1 when two segments that are not neighbours touch
+    Entry {
+        name: "polyline_crosses",
+        takes: (1, 0),
+        finite: true,
+        kernel: |w, out| {
+            need(out.len() == 1 && w.lists[0].len().is_multiple_of(2))?;
+            polyline_crosses::kernel(w.lists[0], out);
+            Ok(())
+        },
+    },
+    // places, knots; degree; out: one row of basis values for each place
+    Entry {
+        name: "spline_basis",
+        takes: (2, 1),
+        finite: true,
+        kernel: |w, out| {
+            let (u, knots, degree) = (w.lists[0], w.lists[1], w.count(0)?);
+            need(knots.len() >= degree + 2)?;
+            need(out.len() == product(&[u.len(), knots.len() - 1 - degree])?)?;
+            if !knots.windows(2).any(|k| k[0] < k[1]) {
+                return Err(Error::Number);
+            }
+            spline_basis::kernel(u, knots, degree, out);
+            Ok(())
+        },
+    },
+    // grey values, row offsets, column offsets; height, width, levels, symmetric, normed
+    Entry {
+        name: "co_occurrence",
+        takes: (3, 5),
+        finite: true,
+        kernel: |w, out| {
+            let (height, width, levels) = (w.count(0)?, w.count(1)?, w.count(2)?);
+            need(w.lists[0].len() == product(&[height, width])?)?;
+            need(out.len() == product(&[levels, levels, w.lists[1].len()])?)?;
+            need(w.lists[1].len() == w.lists[2].len())?;
+            if !w
+                .lists
+                .iter()
+                .all(|list| list.iter().all(|x| x.abs() < 9e15))
+            {
+                return Err(Error::Number);
+            }
+            let offsets = w.lists[1].iter().zip(w.lists[2]);
+            let offsets: Vec<(i64, i64)> = offsets.map(|(r, c)| (*r as i64, *c as i64)).collect();
+            let grey: Vec<i64> = w.lists[0].iter().map(|&v| v as i64).collect();
+            let (symmetric, normed) = (w.count(3)? != 0, w.count(4)? != 0);
+            co_occurrence::kernel(
+                &grey, height, width, &offsets, levels, symmetric, normed, out,
+            );
+            Ok(())
+        },
+    },
+    // rows, columns, weights (one, or one for each point); height, width
+    Entry {
+        name: "splat",
+        takes: (3, 2),
+        finite: true,
+        kernel: |w, out| {
+            let (height, width) = (w.count(0)?, w.count(1)?);
+            let (ys, xs, weight) = (w.lists[0], w.lists[1], w.lists[2]);
+            need(ys.len() == xs.len() && (weight.len() == 1 || weight.len() == ys.len()))?;
+            need(out.len() == product(&[height, width])?)?;
+            splat::kernel(height, width, ys, xs, weight, out);
+            Ok(())
+        },
+    },
+    // two pictures of the flow (not finite is allowed); height, width, threshold, epsilon
+    Entry {
+        name: "piv_outliers",
+        takes: (1, 4),
+        finite: false,
+        kernel: |w, out| {
+            let (height, width) = (w.count(0)?, w.count(1)?);
+            need(out.len() == product(&[height, width])? && w.lists[0].len() == 2 * out.len())?;
+            piv_outliers::kernel(w.lists[0], height, width, w.settings[2], w.settings[3], out);
+            Ok(())
+        },
+    },
+    // grid, bounds (low and high of each axis), points; the sizes of the grid, 1 for the nearest cell
+    Entry {
+        name: "grid_query",
+        takes: (3, 4),
+        finite: false,
+        kernel: |w, out| {
+            let sizes = [w.count(0)?, w.count(1)?, w.count(2)?];
+            let cells = product(&sizes)?;
+            need(cells > 0 && w.lists[0].len() == cells && w.lists[1].len() == 6)?;
+            need(w.lists[2].len() == product(&[3, out.len()])?)?;
+            let sizes = sizes.map(|s| s as i64);
+            let nearest = w.count(3)? != 0;
+            grid_query::kernel(w.lists[0], w.lists[1], &sizes, w.lists[2], nearest, out)
+        },
+    },
+    // map of scores; width, least score, distance; out has 1 + 3 * the largest number of matches
+    Entry {
+        name: "best_matches",
+        takes: (1, 3),
+        finite: true,
+        kernel: |w, out| {
+            let (width, distance) = (w.count(0)?, w.count(2)?);
+            need(width > 0 && !w.lists[0].is_empty() && w.lists[0].len().is_multiple_of(width))?;
+            need(out.len() % 3 == 1)?;
+            best_matches::kernel(w.lists[0], width, w.settings[1], distance, out);
+            Ok(())
+        },
+    },
+    // picture, weights (an odd number); height, width, axis
+    Entry {
+        name: "line_filter",
+        takes: (2, 3),
+        finite: true,
+        kernel: |w, out| {
+            let (height, width) = w.picture(0, out.len())?;
+            need(!w.lists[1].len().is_multiple_of(2))?;
+            line_filter::kernel(w.lists[0], height, width, w.lists[1], w.count(2)?, out);
+            Ok(())
+        },
+    },
+    // ellipse (5 values), points as pairs; out: a, b, then all u, v, t, fu, fv
+    Entry {
+        name: "ellipse_feet",
+        takes: (2, 0),
+        finite: true,
+        kernel: |w, out| {
+            let n = w.lists[1].len() / 2;
+            need(w.lists[0].len() == 5 && w.lists[1].len() == 2 * n && out.len() == 2 + 5 * n)?;
+            ellipse_feet::kernel(w.lists[0], w.lists[1], out);
+            Ok(())
+        },
+    },
+    // points as pairs; tolerance; out: their number, then the points that stay
+    Entry {
+        name: "polyline_thin",
+        takes: (1, 1),
+        finite: true,
+        kernel: |w, out| {
+            let n = w.lists[0].len();
+            need(n > 0 && n.is_multiple_of(2) && out.len() == 1 + n)?;
+            polyline_thin::kernel(w.lists[0], w.settings[0], out);
+            Ok(())
+        },
+    },
+    // map (not finite is skipped), points as pairs x, y; height, width, the answer without enough values
+    Entry {
+        name: "map_median",
+        takes: (2, 3),
+        finite: false,
+        kernel: |w, out| {
+            let (height, width) = w.picture(0, w.lists[0].len())?;
+            need(w.lists[1].len().is_multiple_of(2) && out.len() == 1)?;
+            if !w.lists[1].iter().all(|x| x.is_finite()) {
+                return Err(Error::Number);
+            }
+            map_median::kernel(w.lists[0], height, width, w.lists[1], w.settings[2], out);
+            Ok(())
+        },
+    },
+    // picture; height, width, direction, offset, half width of the band; out: 1 or 0 for no line, the number of
+    // values, a point and the direction of the line, start, step, then the values
+    Entry {
+        name: "line_profile",
+        takes: (1, 5),
+        finite: false,
+        kernel: |w, out| {
+            let (height, width) = w.picture(0, w.lists[0].len())?;
+            need(out.len() == 10 + height.saturating_add(width))?;
+            let s = w.settings;
+            line_profile::kernel(w.lists[0], height, width, s[2], s[3], s[4], out);
+            // Python has a rule for values that are not finite
+            if !out.iter().all(|x| x.is_finite()) {
+                return Err(Error::Number);
+            }
+            Ok(())
+        },
+    },
+    // ink, boxes (first row, first column, last row + 1, last column + 1); height, width; out: top, bottom
+    Entry {
+        name: "text_rows",
+        takes: (2, 2),
+        finite: true,
+        kernel: |w, out| {
+            let (height, width) = w.picture(0, w.lists[0].len())?;
+            need(!w.lists[1].is_empty() && w.lists[1].len().is_multiple_of(4) && out.len() == 2)?;
+            let boxes: Vec<i64> = w.lists[1].iter().map(|&x| x as i64).collect();
+            let (h, wide) = (height as i64, width as i64);
+            let inside = |b: &[i64]| {
+                b[0] >= 0 && b[0] < b[2] && b[2] <= h && b[1] >= 0 && b[1] < b[3] && b[3] <= wide
+            };
+            if !boxes.chunks_exact(4).all(inside) {
+                return Err(Error::Number);
+            }
+            text_rows::kernel(w.lists[0], height, width, &boxes, out);
+            Ok(())
+        },
+    },
+    // x0, y0, x1, y1, radius of each; samples for each side of a pixel; out: rows, columns, first row, first column,
+    // then the covered part of each pixel
+    Entry {
+        name: "capsules",
+        takes: (1, 1),
+        finite: true,
+        kernel: |w, out| {
+            let samples = w.count(0)?;
+            need(!w.lists[0].is_empty() && w.lists[0].len().is_multiple_of(5))?;
+            if !(1..=64).contains(&samples) || !w.lists[0].iter().all(|x| x.abs() < 1e6) {
+                return Err(Error::Number);
+            }
+            capsules::kernel(w.lists[0], samples, out)
+        },
+    },
+    // values; number of bins
+    Entry {
+        name: "otsu",
+        takes: (1, 1),
+        finite: true,
+        kernel: |w, out| {
+            let bins = w.count(0)?;
+            need(!w.lists[0].is_empty() && bins > 0 && out.len() == 1)?;
+            otsu::kernel(w.lists[0], bins, out);
+            Ok(())
+        },
+    },
+    // picture; height, width, radius
+    Entry {
+        name: "lbp_riu2",
+        takes: (1, 3),
+        finite: true,
+        kernel: |w, out| {
+            let (height, width) = w.picture(0, out.len())?;
+            need(height.min(width) >= 2)?;
+            lbp_riu2::kernel(w.lists[0], height, width, w.count(2)?, out);
+            Ok(())
+        },
+    },
+    // level set function; height, width
+    Entry {
+        name: "level_set_area",
+        takes: (1, 2),
+        finite: true,
+        kernel: |w, out| {
+            let (height, width) = w.picture(0, w.lists[0].len())?;
+            need(height.min(width) >= 2 && out.len() == 1)?;
+            level_set_area::kernel(w.lists[0], height, width, out);
+            Ok(())
+        },
+    },
+    // r, u, px, py; height, width, mu, steps; out: u, px, py
+    Entry {
+        name: "convex_region",
+        takes: (4, 4),
+        finite: true,
+        kernel: |w, out| {
+            let (height, width) = w.picture(0, out.len() / 3)?;
+            let l = w.lists;
+            need(l.iter().all(|x| x.len() == height * width) && out.len().is_multiple_of(3))?;
+            convex_region::kernel(
+                l[0],
+                w.settings[2],
+                l[1],
+                l[2],
+                l[3],
+                height,
+                width,
+                w.count(3)?,
+                out,
+            );
+            Ok(())
+        },
+    },
+    // picture; height, width, sigma
+    Entry {
+        name: "mirror_blur",
+        takes: (1, 3),
+        finite: true,
+        kernel: |w, out| {
+            let (height, width) = w.picture(0, out.len())?;
+            if !(1e-3..=1e4).contains(&w.settings[2]) {
+                return Err(Error::Number);
+            }
+            mirror_blur::kernel(w.lists[0], height, width, w.settings[2], out);
+            Ok(())
+        },
+    },
+    // picture; height, width, window 3, 5 or 7
+    Entry {
+        name: "census",
+        takes: (1, 3),
+        finite: true,
+        kernel: |w, out| {
+            let (height, width) = w.picture(0, out.len())?;
+            let window = w.count(2)?;
+            if ![3, 5, 7].contains(&window) {
+                return Err(Error::Number);
+            }
+            census::kernel(w.lists[0], height, width, window, out);
+            Ok(())
+        },
+    },
+    // costs (height, width, depth); height, width, depth, paths (2 or 4), two penalties
+    Entry {
+        name: "path_costs",
+        takes: (1, 6),
+        finite: true,
+        kernel: |w, out| {
+            let (height, width, depth) = (w.count(0)?, w.count(1)?, w.count(2)?);
+            let n = product(&[height, width, depth])?;
+            need(n > 0 && out.len() == n && w.lists[0].len() == n)?;
+            let four = w.count(3)? == 4;
+            if !four && w.settings[3] != 2.0 {
+                return Err(Error::Number);
+            }
+            let (p1, p2) = (w.settings[4], w.settings[5]);
+            path_costs::kernel(w.lists[0], height, width, depth, four, p1, p2, out);
+            Ok(())
+        },
+    },
+    // picture; height, width, row, column, scale; out: the number of peaks, then their angles
+    Entry {
+        name: "gradient_peaks",
+        takes: (1, 5),
+        finite: true,
+        kernel: |w, out| {
+            let (height, width) = w.picture(0, w.lists[0].len())?;
+            let (y, x) = (w.count(2)?, w.count(3)?);
+            need(out.len() == 37 && y < height && x < width)?;
+            if !(1e-3..=1e6).contains(&w.settings[4]) {
+                return Err(Error::Number);
+            }
+            gradient_peaks::kernel(w.lists[0], height, width, y, x, w.settings[4], out);
+            Ok(())
+        },
+    },
+    // picture of 0 and 1; height, width; out: the number of marks (it can be more than there is room for), then
+    // row, column, width and height of each
+    Entry {
+        name: "finder_marks",
+        takes: (1, 2),
+        finite: true,
+        kernel: |w, out| {
+            let (height, width) = w.picture(0, w.lists[0].len())?;
+            need(out.len() % 4 == 1)?;
+            let bits: Vec<i64> = w.lists[0].iter().map(|&x| x as i64).collect();
+            finder_marks::kernel(&bits, height, width, out);
+            Ok(())
+        },
+    },
+    // row, column, width and height of each mark; out: the number of groups, then their means and sizes
+    Entry {
+        name: "group_marks",
+        takes: (1, 0),
+        finite: true,
+        kernel: |w, out| {
+            let n = w.lists[0].len() / 4;
+            need(w.lists[0].len() == 4 * n && out.len() == 1 + 5 * n)?;
+            group_marks::kernel(w.lists[0], out);
+            Ok(())
+        },
+    },
+    // mask; height, width; out: the number of loops, then of each its number of points and the points
+    Entry {
+        name: "mask_borders",
+        takes: (1, 2),
+        finite: true,
+        kernel: |w, out| {
+            let (height, width) = w.picture(0, w.lists[0].len())?;
+            need(!out.is_empty())?;
+            mask_borders::kernel(w.lists[0], height, width, out);
+            Ok(())
+        },
+    },
+    // points of all contours, number of points of each; row, column; out: 1 for each contour with the point inside
+    Entry {
+        name: "points_inside",
+        takes: (2, 2),
+        finite: true,
+        kernel: |w, out| {
+            let mut sizes = Vec::with_capacity(w.lists[1].len());
+            let mut left = w.lists[0].len();
+            for &n in w.lists[1] {
+                need(n >= 0.0 && n.fract() == 0.0 && 2.0 * n <= left as f64)?;
+                left -= 2 * n as usize;
+                sizes.push(n as i64);
+            }
+            need(left == 0 && out.len() == sizes.len())?;
+            points_inside::kernel(w.lists[0], &sizes, w.settings[0], w.settings[1], out);
+            Ok(())
+        },
+    },
+    // points; out: the number of corners, then the corners
+    Entry {
+        name: "hull",
+        takes: (1, 0),
+        finite: true,
+        kernel: |w, out| {
+            need(w.lists[0].len() % 2 == 0 && out.len() == 1 + 2 * w.lists[0].len())?;
+            hull::kernel(w.lists[0], out);
+            Ok(())
+        },
+    },
+    // points (x, y, z); k; out: k distances of each point, then (or not) k numbers of each point
+    Entry {
+        name: "near_points",
+        takes: (1, 1),
+        finite: true,
+        kernel: |w, out| {
+            let (n, k) = (w.lists[0].len() / 3, w.count(0)?);
+            need(w.lists[0].len() == 3 * n && k > 0 && k <= n && u32::try_from(n).is_ok())?;
+            let one = product(&[n, k, 2])? / 2;
+            need(out.len() == one || out.len() == 2 * one)?;
+            if !near_points::kernel(w.lists[0], k, out) || !out.iter().all(|x| x.is_finite()) {
+                return Err(Error::Number);
+            }
+            Ok(())
+        },
+    },
+];
+
+/// The names of the kernels.
+pub fn names() -> impl Iterator<Item = &'static str> {
+    KERNELS.iter().map(|k| k.name)
+}
+
+/// Fill `out` with the result of the kernel `name`.
+pub fn run(name: &str, lists: &[&[f64]], settings: &[f64], out: &mut [f64]) -> Result<(), Error> {
+    let k = KERNELS
+        .iter()
+        .find(|k| k.name == name)
+        .ok_or(Error::Index)?;
+    need(k.takes == (lists.len(), settings.len()))?;
+    let finite = |list: &[f64]| list.iter().all(|x| x.is_finite());
+    if !finite(settings) || (k.finite && !lists.iter().all(|list| finite(list))) {
+        return Err(Error::Number);
+    }
+    (k.kernel)(&Work { lists, settings }, out)
+}

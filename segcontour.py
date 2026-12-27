@@ -611,6 +611,11 @@ def _cen_solve(r, mu, u0, px0, py0, n_inner):
     ub = u.copy()
     px, py = px0.copy(), py0.copy()
     tau = sig = 0.35
+    import native_kernels
+    done = native_kernels.try_lists("convex_region", [r, u, px, py], (*u.shape, mu, n_inner), (3, *u.shape))
+    if done is not None:
+        u, px, py = done
+        n_inner = 0
     for _ in range(n_inner):
         dx, dy = _fwd(ub)
         px = np.clip(px + sig * dx, -mu, mu)
@@ -1072,6 +1077,10 @@ def drle_evolve(image, init, *, mu: Optional[float] = None, lambda_: float = 5.0
 # ───────────────────────────── 8. 平均曲率流 ─────────────────────────────
 def _area_from_phi(phi: np.ndarray) -> float:
     """φ の内側の面積の亜画素の見積り: 画素ごとに clip(0.5 − φ/|∇φ|, 0, 1)(界面が画素の中を直線で横切る近似)。"""
+    import native_kernels
+    done = native_kernels.try_lists("level_set_area", [phi], phi.shape, 1, bits=False)
+    if done is not None:
+        return float(done[0])
     gy, gx = np.gradient(phi)
     s = np.maximum(np.hypot(gx, gy), 1e-12)
     return float(np.clip(0.5 - phi / s, 0.0, 1.0).sum())

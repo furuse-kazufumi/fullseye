@@ -89,11 +89,12 @@ def statistical_outlier_removal(points, k: int = 16, std_ratio: float = 2.0,
 
     kk = min(k, n - 1)
     # k+1 を引くのは 0 番目に必ず自分自身(距離 0)が入るため。
-    tree = cKDTree(P)
     if chunk is None:
-        dist, _ = tree.query(P, k=kk + 1)
+        import native_kernels
+        dist = native_kernels.near_points(P, kk + 1, numbers=False)
         mean_d = dist[:, 1:].mean(axis=1)
     else:
+        tree = cKDTree(P)
         block = require_int_param(chunk, "chunk", "statistical_outlier_removal", minimum=1)
         mean_d = np.empty(n, dtype=np.float64)
         for start in range(0, n, block):

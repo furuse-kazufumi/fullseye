@@ -9,7 +9,9 @@
 use std::ffi::{c_char, CStr};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
-use fullseye_kernels::{camera, cloud, edges, flight, pictures, raster, regions, shown, Error};
+use fullseye_kernels::{
+    camera, cloud, edges, flight, lists, pictures, raster, regions, shown, Error,
+};
 
 /// The function did its work.
 pub const FSK_OK: i32 = 0;
@@ -594,5 +596,58 @@ pub unsafe extern "C" fn fsk_thin_points(
         let origin = [origin[0], origin[1], origin[2]];
         count[0] = cloud::thin(points, origin, side, out).map_err(code)? as i64;
         Ok(())
+    })
+}
+
+/// The list kernel `name`; `lists` points to `list_count` lists of `sizes` values. profile_minima (values),
+/// polyline_crosses (points), spline_basis (places, knots; degree), co_occurrence (grey values, row offsets, column offsets;
+/// height, width, levels, symmetric, normed), splat (rows, columns, weights; height, width), piv_outliers (flow;
+/// height, width, threshold, epsilon), grid_query (grid, bounds, points; three sizes, 1 for the nearest cell),
+/// best_matches (map; width, least score, distance), line_filter (picture, weights; height, width, axis), ellipse_feet
+/// (ellipse, points), polyline_thin (points; tolerance), map_median (map, points; height, width, default),
+/// line_profile (picture; height, width, direction, offset, band), text_rows (ink, boxes; height, width), capsules
+/// (capsules; samples), otsu (values; bins), lbp_riu2 (picture; height, width, radius), level_set_area (level set;
+/// height, width), convex_region (r, u, px, py; height, width, mu, steps), mirror_blur (picture; height, width,
+/// sigma), census (picture; height, width, window), path_costs (costs; height, width, depth, paths, two
+/// penalties), gradient_peaks (picture; height, width, row, column, scale), finder_marks (picture; height, width),
+/// group_marks (marks), mask_borders (mask; height, width), points_inside (points, sizes; row, column), hull (points),
+/// near_points (points; k).
+/// What `out` holds is written in `src/lists.rs` of the kernels. FSK_E_INDEX for an unknown name, FSK_E_SIZE when the sizes do
+/// not fit together.
+///
+/// # Safety
+/// `name` is null or ends with a zero byte. The other pointers are null or valid for the sizes given; `out` does not
+/// overlap the others.
+#[no_mangle]
+pub unsafe extern "C" fn fsk_lists(
+    name: *const c_char,
+    lists: *const *const f64,
+    sizes: *const i64,
+    list_count: i64,
+    settings: *const f64,
+    setting_count: i64,
+    out: *mut f64,
+    out_size: i64,
+) -> i32 {
+    finish(|| {
+        if name.is_null() {
+            return Err(FSK_E_INDEX);
+        }
+        // SAFETY: not null, and the caller promises the zero byte at the end; the sizes are those that it promises.
+        let (name, pointers, sizes, settings, out) = unsafe {
+            (
+                CStr::from_ptr(name).to_str().map_err(|_| FSK_E_INDEX)?,
+                input(lists, size(&[list_count])?)?,
+                input(sizes, size(&[list_count])?)?,
+                input(settings, size(&[setting_count])?)?,
+                output(out, size(&[out_size])?)?,
+            )
+        };
+        let mut values = Vec::with_capacity(pointers.len());
+        for (p, n) in pointers.iter().zip(sizes) {
+            // SAFETY: as above.
+            values.push(unsafe { input(*p, size(&[*n])?)? });
+        }
+        lists::run(name, &values, settings, out).map_err(code)
     })
 }

@@ -12,6 +12,7 @@ pub mod camera;
 pub mod cloud;
 pub mod edges;
 pub mod flight;
+pub mod lists;
 pub mod pictures;
 pub mod raster;
 pub mod regions;

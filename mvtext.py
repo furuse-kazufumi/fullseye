@@ -201,6 +201,10 @@ def _basis(u, knots, degree):
     u = np.asarray(u, dtype=np.float64)
     t = np.asarray(knots, dtype=np.float64)
     n = len(t) - degree - 1
+    import native_kernels
+    done = native_kernels.try_lists("spline_basis", [u, t], (degree,), (len(u), n)) if u.ndim == 1 and n > 0 else None
+    if done is not None:
+        return done
     N = np.zeros((len(u), len(t) - 1))
     for i in range(len(t) - 1):
         N[:, i] = (u >= t[i]) & (u < t[i + 1])

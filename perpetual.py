@@ -130,6 +130,11 @@ def _splat(h, w, ys, xs, weight=1.0):
     """
     ys = np.asarray(ys, np.float64)
     xs = np.asarray(xs, np.float64)
+    if ys.ndim == 1 and ys.shape == xs.shape and np.shape(weight) in ((), ys.shape):
+        import native_kernels
+        done = native_kernels.try_lists("splat", [ys, xs, weight], (h, w), (h, w))
+        if done is not None:
+            return done
     ok = (ys >= 0) & (ys < h - 1) & (xs >= 0) & (xs < w - 1)
     ys, xs = ys[ok], xs[ok]
     wt = np.asarray(weight, np.float64)

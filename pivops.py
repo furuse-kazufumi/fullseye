@@ -701,6 +701,10 @@ def piv_outlier_mask(flow, threshold=2.0, epsilon=0.1):
     if eps < 0:
         raise ValueError(f"epsilon must be >= 0, got {epsilon}")
     _, h, w = f.shape
+    import native_kernels
+    done = native_kernels.try_lists("piv_outliers", [f], (h, w, thr, eps), (h, w))
+    if done is not None:
+        return done > 0
     pad = np.pad(f, ((0, 0), (1, 1), (1, 1)), mode="edge")
     neigh = []
     for dy in (-1, 0, 1):

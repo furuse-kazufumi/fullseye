@@ -32,6 +32,7 @@ MIN_WORK = {
     "paint_labels": 4096,      # pixels
     "picture": 64,             # pixels
     "thin_points": 1,          # points
+    "lists": 16,               # values in the lists
 }
 
 
@@ -275,6 +276,21 @@ def try_picture(name, picture, settings, bits=True):
     return out if used else None
 
 
+def try_lists(name, lists, settings, shape, bits=True):
+    """The kernel ``name`` for lists of numbers: an array of ``shape``, or None = use Python."""
+    function, mode = _kernel("lists", sum(np.size(x) for x in lists))
+    if function is None:
+        return None
+    try:
+        lists = [np.ascontiguousarray(x, np.float64).reshape(-1) for x in lists]
+        settings = [float(s) for s in settings]
+    except (TypeError, ValueError, OverflowError):               # Python words the error, or has a rule for it
+        return None
+    out = np.empty(shape)
+    used, _ = _run("lists", function, mode, name, lists, settings, out.reshape(-1), bits=bits)
+    return out if used else None
+
+
 def try_thin_points(points, origin, side):
     """The mean of the (n, 3) points of every occupied cell ``floor((points - origin) / side)``, in the order of the cells."""
     function, mode = _kernel("thin_points", len(points))
@@ -286,6 +302,24 @@ def try_thin_points(points, origin, side):
     return out[:count].copy() if used else None
 
 
-__all__ = ["MIN_WORK", "ON_REQUEST", "try_ball_flight", "try_calibration_residuals", "try_label_shapes", "try_line_edges", "try_paint_labels",
+def near_points(points, k, numbers=True):
+    """``cKDTree(points).query(points, k=k)`` with the same bits; without ``numbers`` the distances alone."""
+    from scipy.spatial import cKDTree
+    done = None
+    if k > 1 and points.dtype == np.float64 and points.shape[1] == 3:
+        done = try_lists("near_points", [points], (k,), (1 + bool(numbers), len(points), k))
+    if done is None:
+        found = cKDTree(points).query(points, k=k)
+        return found if numbers else found[0]
+    if not numbers:
+        return done[0]
+    names = done[1].astype(np.intp)
+    ties = names[:, 0] < 0                          # equal distances: their order comes from the tree of scipy
+    if ties.any():
+        names[ties] = cKDTree(points).query(points[ties], k=k)[1]
+    return done[0], names
+
+
+__all__ = ["MIN_WORK", "ON_REQUEST", "near_points", "try_ball_flight", "try_calibration_residuals", "try_label_shapes", "try_line_edges", "try_paint_labels",
            "try_picture", "try_project_points",
-           "try_raster_mesh", "try_run_shapes", "try_stretch_bytes", "try_thin_points", "try_undistort_points"]
+           "try_raster_mesh", "try_run_shapes", "try_stretch_bytes", "try_lists", "try_thin_points", "try_undistort_points"]
