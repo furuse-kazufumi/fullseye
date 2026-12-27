@@ -351,7 +351,8 @@ def _label8(mask):
 
 
 def _hysteresis(z, t):
-    lab, n = _label8(z > _LOW * t)
+    t, low = z.dtype.type(t), z.dtype.type(_LOW * t)      # the peaks are compared as the pixels are
+    lab, n = _label8(z > low)
     if n == 0:
         return lab, np.zeros(1, bool), np.zeros(1)
     peak = np.full(n + 1, -np.inf)
@@ -363,6 +364,7 @@ def _hysteresis(z, t):
 
 
 def _peaks(z, t0):
+    t0 = z.dtype.type(t0)
     lab, n = _label8(z > t0)
     if not n:
         return np.zeros(0)
@@ -406,7 +408,8 @@ def _count_levels(s, ts, lows):
     from scipy import sparse                                              # noqa: PLC0415
     import scipy.sparse.csgraph                                           # noqa: PLC0415,F401
     H, W = s.shape
-    lows = np.asarray(lows, s.dtype)
+    # both cuts in the type of the map, so a peak equal to a cut after rounding is not above it here either
+    lows, ts = np.asarray(lows, s.dtype), np.asarray(ts, s.dtype)
     small = np.int16 if len(ts) < 32000 else np.int32
     lev = np.searchsorted(lows, s.ravel(), side="left").astype(small).reshape(H, W)       # in at the levels k < lev
     out = np.zeros(len(ts), np.int64)
@@ -519,6 +522,91 @@ def _dilate(m, r):
         out = (p[1:-1, 1:-1] | p[:-2, 1:-1] | p[2:, 1:-1] | p[1:-1, :-2] | p[1:-1, 2:]
                | p[:-2, :-2] | p[:-2, 2:] | p[2:, :-2] | p[2:, 2:])
     return out
+
+
+def _side_levels(at, sgn, lo, hi):
+    """Depth of a line against each of its two sides, per step: (steps, 2), NaN where a side leaves the image.
+    *at* = f(offsets) -> the raw image at these offsets across the line, (steps, offsets), NaN outside. The level of
+    a side is its mean over *lo* .. *hi* px from the centre, carried to the centre along the slope both sides share
+    (the smaller of the two, 0 when they disagree), so an illumination ramp is no step."""
+    c = np.arange(-1.0, 1.01, 0.5)
+    o = np.arange(lo, hi + 0.01, 0.5)
+    mid = at(c).mean(1)
+    left, right = at(-o), at(o)
+    x = o - o.mean()
+    k = np.stack([-(left @ x), right @ x], 1) / float(x @ x)
+    ok = np.isfinite(k).all(1) & np.isfinite(mid)
+    slope = 0.0
+    if ok.any():
+        kl, kr = np.median(k[ok], axis=0)
+        slope = math.copysign(min(abs(kl), abs(kr)), kl) if kl * kr > 0 else 0.0
+    out = sgn * np.stack([left.mean(1) + slope * o.mean() - mid, right.mean(1) - slope * o.mean() - mid], 1)
+    out[~ok] = np.nan
+    return out
+
+
+def _is_step(at, sgn, width, contrast=0.0):
+    """Whether what was read as a line is the edge between two gray levels: the raw image returns to the ground on
+    one side only. Read in 5 pieces along the line, next to it and further out; a groove or a ridge has two sides. *contrast* is the depth read against a straight background fitted
+    beside the line: when neither side shows it, that background made it (it cut the corner of an edge)."""
+    h = 0.5 * (width if width >= 2.0 else 2.0)
+    asked = 0
+    for lo, hi in ((h + 1.5, h + 4.5), (h + 4.0, h + 9.0)):
+        d = _side_levels(at, sgn, lo, hi)
+        d = d[np.isfinite(d).all(1)]
+        if len(d) < 10:
+            continue
+        asked += 1
+        m = d.mean(0)
+        weak = int(np.argmin(m))
+        full = max(float(m[1 - weak]), contrast)
+        if not (full > 0 and m[weak] < 0.2 * full):
+            return False
+        p = np.array([q.mean(0) for q in np.array_split(d, 5)])
+        full = np.maximum(p[:, 1 - weak], contrast)
+        gap = full - p[:, weak]
+        if (np.count_nonzero(p[:, weak] < 0.35 * full) < 4
+                or gap.mean() < 4.0 * gap.std(ddof=1) / math.sqrt(5.0)):
+            return False
+    return asked > 0
+
+
+def _across(img, r, c, nrm):
+    """f(offsets) -> *img* at the points (r, c) moved by each offset along *nrm* (bilinear), NaN outside."""
+    H, W = img.shape
+
+    def at(off):
+        y, x = r[:, None] + off[None, :] * nrm[0], c[:, None] + off[None, :] * nrm[1]
+        out = (y < 0) | (y > H - 1) | (x < 0) | (x > W - 1)
+        y, x = np.clip(y, 0, H - 1.000001), np.clip(x, 0, W - 1.000001)
+        i, j = y.astype(np.int64), x.astype(np.int64)
+        i2, j2 = np.minimum(i + 1, H - 1), np.minimum(j + 1, W - 1)
+        fy, fx = y - i, x - j
+        v = ((1 - fy) * ((1 - fx) * img[i, j] + fx * img[i, j2]) + fy * ((1 - fx) * img[i2, j] + fx * img[i2, j2]))
+        return np.where(out, np.nan, v)
+
+    return at
+
+
+def _region_is_step(img, smooth, m, sgn):
+    """``_is_step`` for a region of the line score: its centre is the deepest point across its main axis."""
+    rr, cc = np.nonzero(m)
+    if rr.size < 10:
+        return False
+    pts = np.stack([rr, cc], 1).astype(np.float64)
+    ctr = pts.mean(0)
+    ax = np.linalg.eigh(np.cov((pts - ctr).T))[1][:, 1]
+    nrm = np.array([-ax[1], ax[0]])
+    t, d = (pts - ctr) @ ax, (pts - ctr) @ nrm
+    k = np.floor(t - t.min()).astype(np.int64)
+    o = np.lexsort((sgn * smooth[rr, cc], k))              # the deepest pixel of every step along the axis
+    first = o[np.unique(k[o], return_index=True)[1]]
+    if first.size < 10:
+        return False
+    path = np.array([np.median(d[first][max(0, j - 4):j + 5]) for j in range(first.size)])
+    p = ctr + t[first][:, None] * ax + path[:, None] * nrm
+    across = float(np.count_nonzero(m)) / first.size
+    return _is_step(_across(img, p[:, 0], p[:, 1], nrm), sgn, min(across, 12.0))
 
 
 def _region_props(lab, idx, flat, smooth, sgn, z, ab, pol):
@@ -766,6 +854,7 @@ def scratch_regions(image, false_per_image=0.1, *, polarity="dark", reference=No
         source = "the %s lines of this image" % null
     labels = np.zeros((H, W), np.int32)
     regions = []
+    steps = 0
     smooth = _sep(flat, scales[0], odd=False)
     if reference is not None and polarity == "both":
         # counted on the larger of the two maps, as the good images were
@@ -781,6 +870,9 @@ def scratch_regions(image, false_per_image=0.1, *, polarity="dark", reference=No
                 at = np.argmax(np.where(lab == idx, zmaps["both"], -np.inf))
                 p = "dark" if zmaps["dark"].ravel()[at] >= zmaps["light"].ravel()[at] else "light"
             sgn = 1.0 if p == "dark" else -1.0
+            if _region_is_step(a, smooth, lab == idx, sgn):
+                steps += 1
+                continue
             reg = _region_props(lab, idx, flat, smooth, sgn, zmaps[pol], ab, p)
             new = len(regions) + 1
             labels[(lab == idx) & (labels == 0)] = new
@@ -793,6 +885,9 @@ def scratch_regions(image, false_per_image=0.1, *, polarity="dark", reference=No
                      "%.1f times the depth of one across them to reach the same score, and is found only when it "
                      "is stronger than the streaks; none found along them does not mean none is there"
                      % (ang, coh, fac))
+    if steps:
+        notes.append("%d region%s left out: the edge between two gray levels (a part's step), where the image returns "
+                     "to the ground on one side only; a scratch does on both" % (steps, "" if steps == 1 else "s"))
     if not fitted:
         notes.append("too few background lines to fit their tail; the threshold uses a slope of -3 per z and may "
                      "be off")
