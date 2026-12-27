@@ -277,6 +277,7 @@ with fullseye.ResultSender("mqtt://127.0.0.1:1883/line1/results", outbox="outbox
 ```
 
 - Another PC: `allow_remote=True` with `mqtts://` (`ca_file=` for a certificate of your own), or OPC UA with `cert_file=`, `key_file=`, `ca_file=`.
+- A proxy from the environment (`mqtt_proxy`, `http_proxy`, ...) is not used: the connection goes to the address that you gave.
 - Read `username=` and `password=` from where your company keeps them, not from the program text.
 - Results arrive in the order of `send`, by a running number, never by the clock. Each has `delivery`: `sequence`, `stored`, `sent`, `newer` (later results
   that were already waiting) and `quality`: `latest` or `old`.

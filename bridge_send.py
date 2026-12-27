@@ -6,7 +6,7 @@ the outbox only when the other side has confirmed it. When the line is down, res
 :meth:`ResultSender.status` says so: ``delivering`` is False, ``pending`` how many are waiting, ``last_error`` why.
 
 Safe by default: the address has to be written by you, only this PC (127.0.0.1) is allowed until you say ``allow_remote=True``, and a remote address needs
-encryption until you say ``allow_plain=True``. Passwords are never written to the outbox, to messages or to the log.
+encryption until you say ``allow_plain=True``. Proxies of the environment (``mqtt_proxy``, ...) are not used. Passwords are never written to the outbox, to messages or to the log.
 
 Results are delivered in the order of :meth:`ResultSender.send`, by a running number and never by the clock. Every delivered result has a part
 ``delivery``: ``sequence`` (the running number), ``stored`` and ``sent`` (times), ``newer`` (how many later results were already waiting when it was sent)
@@ -86,10 +86,25 @@ class _Mqtt:
             raise ImportError("sending over MQTT needs paho-mqtt: pip install paho-mqtt") from exc
         self.mqtt, self.host, self.port, self.topic, self.o, self.client = mqtt, host, port, topic, o, None
 
+    def _direct(self):
+        """The client of paho without its proxies: it would take one from the environment, and results would go to an address nobody allowed."""
+        base = self.mqtt.Client
+        if not hasattr(base, "_get_proxy"):                                           # another paho: do not guess what it does
+            import urllib.request
+            if "mqtt" in urllib.request.getproxies():
+                raise ConnectionError("mqtt_proxy is set in the environment, and this version of paho-mqtt cannot be kept from using it; unset it")
+            return base
+
+        class Direct(base):
+            def _get_proxy(self):
+                return None
+        return Direct
+
     def _connect(self):
         o, mqtt = self.o, self.mqtt
         new = getattr(mqtt, "CallbackAPIVersion", None)                               # paho 2 has it, paho 1 does not
-        c = mqtt.Client(new.VERSION2, client_id=o["client_id"]) if new else mqtt.Client(client_id=o["client_id"])
+        client = self._direct()
+        c = client(new.VERSION2, client_id=o["client_id"]) if new else client(client_id=o["client_id"])
         if o["username"] is not None:
             c.username_pw_set(o["username"], o["password"])
         if o["secure"]:

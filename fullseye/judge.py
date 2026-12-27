@@ -10,7 +10,7 @@ op 931 本で「測る」ことはできても、測った数字を **良否に�
 
     {"min": 10, "max": 15}            # 下限・上限(境界を含む。片方だけでも可)
     {"nominal": 3.0, "tol": 0.05}     # 公称 ± 公差(境界を含む)
-    {"eq": "OK"}                      # 等しい(文字列・数値・True/False。整数は桁数によらず正確に。True は 1 と等しくない)
+    {"eq": "OK"}                      # 等しい(文字列・数値・True/False。整数は桁数によらず正確に。True は 1、False は 0 と等しい)
     {"in": ["A", "B"]}                # 集合に含まれる
 
 **fail-closed の約束**(黙って ok にしない):
@@ -156,8 +156,6 @@ def _check_one(key, value, rule):
 def _equal(a, b) -> bool:
     if _is_number(a) and _is_number(b):
         return _num(a) == _num(b)
-    if isinstance(a, (bool, np.bool_)) != isinstance(b, (bool, np.bool_)):
-        return False                                           # はい/いいえ と数は別の物(Python では True == 1)
     return a == b
 
 

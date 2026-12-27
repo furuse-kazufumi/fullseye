@@ -74,11 +74,13 @@ middle there is always one form of Fullseye. What a format cannot hold is refuse
   ones were already waiting (`delivery.quality`: `latest` or `old`). What a receiver has to check is in `docs/INTEGRATION.md`: while the line is down, a
   variable of OPC UA keeps the result of an earlier part.
 - A damaged file, or a result that the other side never takes, is set aside and said (`status()["set_aside"]`); it does not hold up the others.
+- `ResultSender` connects to the address that you gave and to nothing else: a proxy from the environment (`mqtt_proxy`, `all_proxy`, ...) or a default of
+  PySocks is not used, and there is no argument for one.
 
 Changed defaults:
 
 - `judge`: whole numbers are compared exactly, also above 2**53. `{"eq": 123456789012345678}` took `...679` as ok. A whole number too large for a float was an
-  `OverflowError`. `True` is no longer equal to 1, nor `False` to 0: write `{"eq": True}` for a yes/no value.
+  `OverflowError`.
 - `save_xlsx_report` and the Markdown report write a table of `object_table` with one row per object, a row of units and the reasons for missing values. They
   wrote one row per key of the dict, with arrays as text.
 

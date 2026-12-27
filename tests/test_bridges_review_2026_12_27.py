@@ -234,6 +234,100 @@ def test_a_password_in_the_address_is_not_shown(tmp_path, address):
     assert not (tmp_path / "o").exists()
 
 
+PROXIES = ("mqtt_proxy", "mqtts_proxy", "all_proxy", "http_proxy", "https_proxy", "socks_proxy", "opc_tcp_proxy", "opc.tcp_proxy")
+
+
+@pytest.fixture
+def trap(monkeypatch):
+    """A proxy on this PC that nobody allowed, in every variable of the environment. Gives the list of who came to it."""
+    import socket
+    import threading
+    came = []
+    s = socket.create_server(("127.0.0.1", 0))
+
+    def accept():
+        while True:
+            try:
+                c, _ = s.accept()
+            except OSError:
+                return
+            came.append("connected")
+            c.close()
+    threading.Thread(target=accept, daemon=True).start()
+    for name in PROXIES:
+        for n in (name, name.upper()):
+            monkeypatch.setenv(n, "http://127.0.0.1:%d" % s.getsockname()[1])
+    monkeypatch.setenv("no_proxy", "")
+    monkeypatch.setenv("NO_PROXY", "")
+    yield came, s.getsockname()[1]
+    s.close()
+
+
+@pytest.mark.parametrize("how", ["environment", "default of PySocks"])
+def test_mqtt_does_not_use_a_proxy(tmp_path, monkeypatch, trap, how):
+    """PySocks need not be installed: a stand-in for it goes to the proxy that paho asks for."""
+    import socket
+    import types
+    mqtt = pytest.importorskip("paho.mqtt.client")
+    from test_bridge_send_2026_12_27 import Broker
+    came, port = trap
+
+    def through(addr, timeout=None, source_address=None, proxy_addr=None, proxy_port=None, **_):
+        return socket.create_connection((proxy_addr, proxy_port), timeout)
+    default = (3, "127.0.0.1", port, True, None, None) if how != "environment" else None
+    monkeypatch.setattr(mqtt, "socks", types.SimpleNamespace(HTTP=3, SOCKS5=2, SOCKS4=1, create_connection=through,
+                                                             get_default_proxy=lambda: default), raising=False)
+    if how != "environment":
+        for name in PROXIES:
+            monkeypatch.delenv(name, raising=False)
+            monkeypatch.delenv(name.upper(), raising=False)
+    b = Broker()
+    plain = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2) if hasattr(mqtt, "CallbackAPIVersion") else mqtt.Client()
+    try:
+        plain.connect("127.0.0.1", b.port)
+    except Exception:                                                                         # noqa: BLE001 (the trap hangs up)
+        pass
+    _until(lambda: came)                                                                      # the trap works: paho itself goes to it
+    came.clear()
+    with fs.ResultSender("mqtt://127.0.0.1:%d/r" % b.port, outbox=tmp_path) as line:
+        line.send(_result(0))
+        assert line.flush(10), line.status()
+    assert not came and len(b.got) == 1
+    b.close()
+
+
+def test_a_paho_that_cannot_be_kept_from_a_proxy_is_not_used(tmp_path, monkeypatch, trap):
+    mqtt = pytest.importorskip("paho.mqtt.client")
+    monkeypatch.delattr(mqtt.Client, "_get_proxy")
+    line = fs.ResultSender("mqtt://127.0.0.1:9/r", outbox=tmp_path)
+    line.send(_result(0))
+    _until(lambda: line.status()["last_error"])
+    assert "mqtt_proxy" in line.status()["last_error"] and line.status()["pending"] == 1 and not trap[0]
+    with pytest.warns(RuntimeWarning):
+        line.close(0)
+
+
+def test_opcua_does_not_use_a_proxy(tmp_path, trap):
+    import warnings
+    sync = pytest.importorskip("asyncua.sync")
+    from test_bridge_send_2026_12_27 import _free_port
+    url = "opc.tcp://127.0.0.1:%d/" % _free_port()
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        server = sync.Server()
+        server.set_endpoint(url)
+        var = server.nodes.objects.add_variable(server.register_namespace("urn:test"), "Result", "")
+        var.set_writable()
+        server.start()
+    try:
+        with fs.ResultSender(url, outbox=tmp_path, node=var.nodeid.to_string()) as line:
+            line.send(_result(0))
+            assert line.flush(20), line.status()
+        assert fs.result_read(var.read_value())["part"]["number"] == "A-0" and not trap[0]
+    finally:
+        server.stop()
+
+
 # ---- the verdict ---------------------------------------------------------- #
 def test_ok_with_a_reason_why_not_is_refused():
     r = fs.result_make({"n": 0}, {"n": {"max": 0}}, {"n": "1"}, part="A", refused="no part in the picture", **WHO)
@@ -279,7 +373,9 @@ BIG = 123456789012345678
     (BIG + 2, {"nominal": BIG, "tol": 1}, "NG"), (BIG + 1, {"nominal": BIG, "tol": 1}, "OK"),
     (10 ** 400, {"max": 5}, "NG"), (10 ** 400, {"eq": 10 ** 400}, "OK"), (10 ** 400, {"nominal": 0.5, "tol": 1.0}, "unknown"),
     (4, {"eq": 4.0}, "OK"), (4.0, {"eq": 4}, "OK"), (np.float32(0.5), {"eq": 0.5}, "OK"), (3.05, {"nominal": 3.0, "tol": 0.05}, None),
-    (True, {"eq": 1}, "NG"), (1, {"eq": True}, "NG"), (True, {"eq": True}, "OK"), (np.True_, {"eq": True}, "OK"), (False, {"in": [0, 1]}, "NG"),
+    (True, {"eq": 1}, "OK"), (1, {"eq": True}, "OK"), (True, {"eq": True}, "OK"), (np.True_, {"eq": True}, "OK"), (np.True_, {"eq": 1}, "OK"),
+    (False, {"eq": 0}, "OK"), (False, {"in": [0, 1]}, "OK"), (np.False_, {"in": [0]}, "OK"), (1.0, {"eq": True}, "OK"),
+    (False, {"eq": 1}, "NG"), (np.False_, {"eq": True}, "NG"), (True, {"eq": 0}, "NG"), (2, {"eq": True}, "NG"), (True, {"min": 0}, "unknown"),
     ("A", {"in": ["A", "B"]}, "OK"), ("A", {"eq": 1}, "NG")])
 def test_numbers_are_compared_exactly(value, rule, want):
     v = fs.judge({"n": value}, {"n": rule})
