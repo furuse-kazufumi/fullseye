@@ -641,6 +641,44 @@ def _pnp_refine(X, uv, K, R0, t0, iters):
     return rodrigues(xi[:3]), xi[3:], cost
 
 
+def _pnp_deepest(X, R, t, cost, refine_from):
+    """A flat (or nearly flat) model fits a picture almost equally well when it is mirrored
+    about the line of sight, and a refinement can stop in either valley, or on a shallow one
+    beside them. Mirror the answer, refine again, and keep the result when it is clearly
+    lower; repeat from there. ``refine_from(R, t, n) -> (R, t, cost)`` takes ``n`` steps;
+    ``cost`` in px^2."""
+    middle = X.mean(0)
+    _, spread, axes = np.linalg.svd(X - middle, full_matrices=False)
+    if spread[2] > 0.3 * spread[1]:                            # a solid model has one valley
+        return R, t, cost
+    flat = np.eye(3) - 2.0 * np.outer(axes[2], axes[2])
+    enough = 1e-12 * X.shape[0]
+
+    def settle(R0, t0, cost0):
+        """The valley floor can be long: go on while a few more steps still lower the cost."""
+        for _ in range(10):
+            R1, t1, cost1 = refine_from(R0, t0, 5)
+            if not cost1 < cost0 * (1.0 - 1e-6) - enough:
+                break
+            R0, t0, cost0 = refine_from(R1, t1, 30)
+        return R0, t0, cost0
+
+    R, t, cost = settle(R, t, cost)
+    at_R, at_t = R, t
+    for _ in range(3):
+        c = at_R @ middle + at_t
+        size = float(np.linalg.norm(c))
+        if not size > 0.0:
+            break
+        sight = c / size
+        R1 = (np.eye(3) - 2.0 * np.outer(sight, sight)) @ at_R @ flat
+        at_R, at_t, cost1 = settle(*refine_from(R1, c - R1 @ middle, 30))
+        if (np.isfinite(cost1) and cost1 < cost * (1.0 - 1e-6) - enough
+                and np.all((X @ at_R.T + at_t)[:, 2] > 0)):
+            R, t, cost = at_R, at_t, cost1
+    return R, t, cost
+
+
 def solve_pnp(points3d, uv, K, iters: int = 30, refine: bool = True):
     """Recover object/camera 6-DoF pose ``(R, t)`` from >=6 3-D<->2-D matches.
 
@@ -665,6 +703,11 @@ def solve_pnp(points3d, uv, K, iters: int = 30, refine: bool = True):
     Before 2026-11-09 thin models went to DLT alone, which is rank-deficient
     there and returned translations 90-100 % wrong with rms 500-2000 px
     (cv2.solvePnP was correct on the same input).
+
+    Flat models: the picture of a small, distant or nearly face-on plane fits two
+    poses about equally well (mirrored about the line of sight). Both are refined
+    and the one with the lower error is returned; with noise that can still be the
+    wrong one, and ``rms`` does not tell.
 
     Limits (read ``rms``):
 
@@ -695,6 +738,12 @@ def solve_pnp(points3d, uv, K, iters: int = 30, refine: bool = True):
         if best is None or score > best[0]:
             best = (score, R, t)
     R, t = best[1], best[2]
+    if refine and best[0][0] == 1.0:
+        def refine_from(R1, t1, n):                            # small turns from R1: a rotation vector near 180 deg stalls
+            turn, t2, cost = _pnp_refine(X @ R1.T, uv, K, np.eye(3), t1, n)
+            return turn @ R1, t2, cost
+
+        R, t, _ = _pnp_deepest(X, R, t, -best[0][1], refine_from)
     rms = float(np.sqrt(np.mean(reprojection_error(X, uv, K, R, t) ** 2)))
     return R, t, rms
 

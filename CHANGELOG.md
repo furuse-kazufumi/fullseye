@@ -27,6 +27,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `convert_pose_type` with NaN, or with several poses at once | passed through | refused |
 | `get_pose_type` of an answer of `convert_pose_type` | always `"point_3d_and_euler_xyz"` | the type the answer names |
 
+- `solve_pnp`, `pnp_pose` and `dlt_pose` on flat or thin models: the refinement could stop at a pose that did not fit best, tens of
+  degrees off. The mirrored pose is tried too, and the better one is returned. An answer that was already the best is unchanged;
+  a call on a flat model takes about 3 times as long (some milliseconds).
 - `quat_interpolate` and `dual_quat_interpolate` warn when `t` is outside 0 to 1; the answer is the same as before.
 - `collision_free` takes `finger_width`, `finger_thickness`, `tip_len` and `contact_tol`, and tells the reason with `details=True`.
 

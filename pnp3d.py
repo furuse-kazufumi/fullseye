@@ -351,6 +351,15 @@ def pnp_pose(points_3d, points_2d, K, refine=True, iters=30):
         if best is None or score > best[0]:
             best = (score, R0, t0, rms)
     _, R, t, rms = best
+    if refine and best[0][0] == 1.0:                           # 平らな物は、裏返した向きにも谷がある
+        from camera import _pnp_deepest
+
+        def refine_from(R1, t1, n):
+            R1, t1 = _refine_lm(X, x, K, R1, t1, iters=n)
+            return R1, t1, float(reprojection_error(X, x, K, R1, t1)) ** 2 * X.shape[0]
+
+        R, t, cost = _pnp_deepest(X, R, t, float(rms) ** 2 * X.shape[0], refine_from)
+        rms = np.sqrt(cost / X.shape[0])
     return R, t - R @ c_world, float(rms)
 
 
