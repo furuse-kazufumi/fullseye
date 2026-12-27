@@ -223,6 +223,8 @@ py-modules = ["selectcond", "argcheck", "arrayform", "tiled", "tile_data", "tile
   "dropshape", "bos", "liquidvessel",
   # 流れに運ばれて広がる煙・ガス(2026-12-27)
   "scalartransport",
+  # 床の上を広がる浅い水(2026-12-27)
+  "shallowwater",
   # opnames: canonical op-name aliases (phase 1 of the naming cleanup, 2026-10-07). api / opassist /
   # imgevolve / the fullseye facade import it, so it must ship.
   "opnames",

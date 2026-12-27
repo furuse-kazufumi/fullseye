@@ -49,6 +49,15 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   `peak_loss_estimate`, with a warning above 10 %. Warnings also for a flow into a closed wall, for smoke an open border holds
   back, and for a flow that is not free of divergence. Example: `examples/gas_leak_ventilation.py`.
 
+### Shallow water over a bed (`shallowwater`)
+
+- `shallow_water_2d`: spills, dam breaks and sloshing over any bed, dry ground included; `thacker_bowl`: an exact answer with a
+  moving shoreline. Checked against the dam break on dry and wet beds (depth within 0.5 % at 200 cells, the same at 45 degrees),
+  steady flow over a hump (0.04 %) and a step (0.9 % at the step), and still water over steps and walls (1e-15 m/s).
+- Told with a number and a warning where the equations are not true: waves short against the depth (`short_wave_error`), a bed
+  steeper than 1 : 3 under moving water (`steep_share`), and waves that meet an open border at an angle (`open_border_echo`;
+  16 % of the wave comes back at 45 degrees). No friction, viscosity or surface tension. Example: `examples/tank_spill_bund.py`.
+
 ### Colour from a spectrum
 
 - The note of the default D65 curve gives its chromaticity and the colour differences against the CIE table.
