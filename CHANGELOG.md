@@ -7,6 +7,17 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## Unreleased (1.3.7)
 
+### Defaults that changed since 1.3.6
+
+- **`patchdist_score` refuses a picture on another pixel scale** with a ValueError; before it gave a score without a word.
+  Good images of 0..255 and a picture of the same part divided by 255: 8.3, close to the 5.5 of a good one; good images of
+  0..255 and the picture times 255 (or 16-bit against 8-bit): 2989. Bring the picture to the scale of the good images. A
+  defect of any size and contrast and light of half to twice the strength are scored as before, to the last bit. What
+  cannot be told from a mix-up is refused too: a float picture on 0..255 with nothing above 1.5 (the light is off; pass it
+  as uint8 and it is scored).
+- `patchdist_score` and `patchbank_score` return `scale_checked`. It is False for a model saved before this version, which
+  does not hold the scale: a `patchdist` model of that age still scores every picture as before.
+
 ### `sph_dam_break_1d`: the default `kappa` is 1.0 instead of 1.3
 
 - With evenly spaced particles the kernel sums to exactly 1 for a whole-number `kappa`, and to 1.0034 for 1.3. That made still
@@ -19,7 +30,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 - The check for a wrong pixel scale looked at the minimum and maximum, so one white scratch on a quiet surface was refused
   as "a different pixel scale". It now compares the image as a whole with the good ones: 100 quantiles of the absolute
-  value, refused when more than half are over 8 times or under 1/64 of theirs. Defects of 0.01 to 30 % of the area at any
+  value, refused when more than half are over 8 times, or a quarter under 1/64, of theirs and the picture cannot be on their scale. Defects of any area at any
   8-bit value are scored; 0..1 against 0..255 and 8 against 12 or 16 bit are refused, with a defect in the image too.
 - Newly refused: a float picture divided by 255 when the good ones reach down to 0 (it was scored without a word).
 - `patchbank_fit` keeps `input_quantiles` in the model. A model saved before has only its range: there, more than half of the
