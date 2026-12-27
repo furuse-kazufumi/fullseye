@@ -88,7 +88,7 @@ def tank_drain(time_s, initial_height_m, orifice_area_m2, tank_area_m2, discharg
     ``discharge_coefficient``: 0.61 is a sharp-edged hole. ``n_steps``: Simpson intervals in ``sqrt(h)``.
 
     Returns ``time_s``, ``height_m`` (0 after the vessel is empty), ``outflow_m3_s``, ``volume_out_m3`` (let out
-    since t = 0) and ``drain_time_s``. Raises ValueError for values that are not finite or not above 0, a hole larger
+    since t = 0) and ``drain_time_s``. Raises ValueError for an empty ``time_s``, values that are not finite or not above 0, a hole larger
     than the cross-section at the bottom, a negative time, or a table that does not cover the liquid.
 
     Example::
@@ -113,6 +113,8 @@ def tank_drain(time_s, initial_height_m, orifice_area_m2, tank_area_m2, discharg
     if float(A(np.array([0.0]))[0]) <= a:
         raise ValueError("%s: the hole (%g m^2) must be smaller than the cross-section at the bottom" % (op, a))
     t = np.asarray(time_s, dtype=np.float64)
+    if t.size == 0:
+        raise ValueError("%s: time_s is empty; give at least one time (the drain time alone needs time_s=[0])" % op)
     if not np.all(np.isfinite(t)) or np.any(t < 0):
         raise ValueError("%s: time_s must be finite and >= 0" % op)
     c = cd * a * math.sqrt(2.0 * g)

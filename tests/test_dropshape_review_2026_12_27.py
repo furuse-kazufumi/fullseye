@@ -118,3 +118,24 @@ def test_an_outline_is_given_up_after_a_bounded_number_of_steps():
     """Points of something else drove the fit to a tiny apex radius, and one trial then took hours."""
     assert len(D._outline_to_depth(1e-3, -1.0, 500.0)) <= 4001
     assert len(D._outline_to_depth(100.0, 0.0, 250.0)) < 1300                       # a full sphere needs fewer
+
+
+def test_a_drop_too_small_for_a_surface_tension_says_why_and_goes_through_json():
+    import json
+    r = D.drop_profile(0.02, 60.0)
+    x, up = r["x_mm"] / 0.002, r["z_mm"] / 0.002
+    p = np.vstack([np.column_stack([400.0 - up, 300.0 + s * x]) for s in (1, -1)])[::20]
+    p = p + np.random.default_rng(0).normal(0, 0.3, p.shape)
+    f = D.drop_shape_fit(p[p[:, 0] < 399.5], 400.0, 0.002)
+    assert f["surface_tension_mn_m"] is None and f["capillary_length_mm"] is None and "larger drop" in f["surface_tension_why"]
+    assert f["surface_tension_interval_mn_m"][1] is None and abs(f["contact_angle_deg"] - 60.0) < 1.0
+    json.dumps(f, allow_nan=False)
+
+
+def test_empty_input_is_refused_with_the_reason():
+    import bos
+    import liquidvessel
+    with pytest.raises(ValueError, match="empty"):
+        bos.bos_density_from_temperature([])
+    with pytest.raises(ValueError, match="empty"):
+        liquidvessel.tank_drain([], 0.3, 1e-4, 0.01)

@@ -244,10 +244,11 @@ def drop_shape_fit(points_rc_px, baseline, pixel_size_mm, delta_rho_kg_m3=997.0,
     radius ``b`` and ``q = 1 / l_c**2``; the contact angle is the tangent angle where the fitted outline meets the baseline.
 
     Returns ``contact_angle_deg`` and ``contact_angle_std_deg``, ``apex_rc_px``, ``apex_radius_mm``, ``bond_number``,
-    ``capillary_length_mm`` (NaN when gravity does not bend the drop measurably), ``surface_tension_mn_m`` with
-    ``surface_tension_interval_mn_m`` (about 95 %, from the covariance of the fit; the upper end can be inf) and
-    ``surface_tension_determined`` (the half-width of the interval below 25 % of the value; when False the value is NaN:
-    a small drop is a spherical cap whatever its surface tension), ``rms_residual_px``, ``n_points``, ``iterations``.
+    ``capillary_length_mm`` (None when gravity does not bend the drop measurably), ``surface_tension_mn_m`` with
+    ``surface_tension_interval_mn_m`` (about 95 %, from the covariance of the fit; the upper end is None when the points set
+    no upper limit) and ``surface_tension_determined`` (the half-width of the interval below 25 % of the value; when False the
+    value is None and ``surface_tension_why`` says why, else that is None: a small drop is a spherical cap whatever its
+    surface tension), ``rms_residual_px``, ``n_points``, ``iterations``.
     ``misfit_px`` is the largest mean distance to the fitted outline over a twelfth of the points next to each other: near
     0 when only noise is left, larger when the drop has another shape.
     The uncertainties assume independent errors of the points and an exact baseline; a baseline off by a pixel is not in them.
@@ -369,14 +370,20 @@ def drop_shape_fit(points_rc_px, baseline, pixel_size_mm, delta_rho_kg_m3=997.0,
     lo_q, hi_q = q - 1.96 * sq, q + 1.96 * sq
     interval = (scale / hi_q if hi_q > 0 else float("inf"), scale / lo_q if lo_q > 0 else float("inf"))
     determined = q > 0.0 and lo_q > 0.0 and (1.96 * sq) / q < 0.25
-    gamma = scale / q if determined else float("nan")
-    lc = pix / math.sqrt(q) if determined else float("nan")
+    gamma = scale / q if determined else None
+    lc = pix / math.sqrt(q) if determined else None
+    low, high = (v if math.isfinite(v) else None for v in (min(interval), max(interval)))
+    why = None
+    if not determined:
+        limits = "nothing" if low is None else ("%.3g mN/m or more" % low if high is None else "%.3g to %.3g mN/m" % (low, high))
+        why = ("gravity bends this drop too little for a surface tension (Bond number %.3g; the points say only %s). Take a larger "
+               "drop, or a sharper picture" % (b * b * q, limits))
     apex = origin + c0 * u + r0 * np.array([u[1], -u[0]])   # back from the frame of the baseline to (row, col)
-    return {"contact_angle_deg": theta, "contact_angle_std_deg": theta_std, "apex_rc_px": (float(apex[0]), float(apex[1])),
+    return {"contact_angle_deg": theta, "contact_angle_std_deg": theta_std if math.isfinite(theta_std) else None, "apex_rc_px": (float(apex[0]), float(apex[1])),
             "baseline_angle_deg": tilt,
             "apex_radius_mm": b * pix, "bond_number": b * b * q, "capillary_length_mm": lc,
-            "surface_tension_mn_m": gamma, "surface_tension_interval_mn_m": (min(interval), max(interval)),
-            "surface_tension_determined": bool(determined), "rms_residual_px": float(rms), "misfit_px": misfit,
+            "surface_tension_mn_m": gamma, "surface_tension_interval_mn_m": (low, high),
+            "surface_tension_determined": bool(determined), "surface_tension_why": why, "rms_residual_px": float(rms), "misfit_px": misfit,
             "n_points": int(n), "iterations": int(it)}
 
 
@@ -517,8 +524,8 @@ def drop_baseline_detect(outline_rc_px, min_turn_deg=20.0):
     is refined to the crossing of straight lines fitted to the outline just above and just below it.
 
     Returns ``baseline_rc_px`` (the two contact points, left first, usable as ``baseline`` in :func:`drop_contact_angles`
-    and :func:`drop_shape_fit`), ``baseline_angle_deg`` (counterclockwise on the screen) and ``turn_deg`` (the two
-    corners). Raises ValueError for fewer than 20 points, points that are not finite, an open curve
+    and :func:`drop_shape_fit`), ``baseline_angle_deg`` (counterclockwise on the screen), ``turn_deg`` (the two
+    corners) and ``margin_deg`` (by how much the weaker corner turns more than ``min_turn_deg``). Raises ValueError for fewer than 20 points, points that are not finite, an open curve
     (an outline that runs on along a dark stage), or when a side has no corner that
     turns by ``min_turn_deg``.
 
@@ -573,7 +580,8 @@ def drop_baseline_detect(outline_rc_px, min_turn_deg=20.0):
     (pl, tl), (pr, tr) = picks
     d = pr - pl
     return {"baseline_rc_px": ((float(pl[0]), float(pl[1])), (float(pr[0]), float(pr[1]))),
-            "baseline_angle_deg": math.degrees(math.atan2(-d[0], d[1])), "turn_deg": (tl, tr)}
+            "baseline_angle_deg": math.degrees(math.atan2(-d[0], d[1])), "turn_deg": (tl, tr),
+            "margin_deg": min(tl, tr) - float(min_turn_deg)}
 
 
 def _fit_circle(h, a):

@@ -1309,6 +1309,31 @@ def _knob_builders():
             "fit_circle_xld": xld_circles, "find_surface_pose": bracket_scene}
 
 
+def _liquid_builders():
+    """dropshape / liquidvessel (2026-12-27): inputs on which every knob can show itself (all of them work).
+
+    * ``drop_shape_fit`` -- the fit ends after about 7 steps, so ``max_iterations`` shows only from a small number.
+    * ``drop_contact_angles`` -- ``order`` belongs to ``method="polynomial"``, on a drop that is no circle.
+    * ``slosh_modes`` -- ``m`` belongs to the cylinder.
+    * ``tank_drain`` -- a vessel with straight walls is a closed form; ``n_steps`` belongs to the others (a cone).
+    """
+    def drop(rng):
+        import dropshape
+        r = dropshape.drop_profile(20.0, 110.0)
+        x, up = r["x_mm"] / 0.01, r["z_mm"] / 0.01
+        p = np.vstack([np.column_stack([400.0 - up, 300.0 + s * x]) for s in (1, -1)])[::20]
+        p = p + rng.normal(0.0, 0.2, p.shape)
+        return p[p[:, 0] < 399.5]
+
+    def cone(h):
+        return np.pi * (0.02 + 0.5 * np.asarray(h)) ** 2
+
+    return {"drop_shape_fit": lambda pool, rng: ([drop(rng), 400.0, 0.01], {"max_iterations": 2}),
+            "drop_contact_angles": lambda pool, rng: ([drop(rng), 400.0], {"method": "polynomial"}),
+            "slosh_modes": lambda pool, rng: ([0.1], {"radius_m": 0.15}),
+            "tank_drain": lambda pool, rng: ([np.linspace(0.0, 30.0, 16), 0.3, 1e-4, cone], {"n_steps": 4})}
+
+
 def _calib_builders():
     """opscalib (2026-10-23): inputs the pool cannot make.
 
@@ -1601,6 +1626,7 @@ def probe_builders():
     out.update(_array_builders())
     out.update(_batch2_builders())
     out.update(_knob_builders())
+    out.update(_liquid_builders())
     out.update(_fileio_builders())
     out.update(_type_connectivity_builders())
     out.update(_matchreg_builders())
