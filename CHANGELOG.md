@@ -79,6 +79,10 @@ middle there is always one form of Fullseye. What a format cannot hold is refuse
 
 Changed defaults:
 
+- `DigitalIO("modbus", timeout=...)` was ignored, it always waited 3 seconds; now it counts.
+- `signal_verdict`, `signal_result`: when the PLC had closed an idle connection, the next verdict was a `DeviceError`. Now one write that sets a line low is
+  tried again per call and the verdict is written. Setting a line high is never repeated.
+- Since 1.3.6 a Modbus device that answers with another unit number than the one asked for (some answer 0 or 255) is refused: give its number as `unit`.
 - `judge`: whole numbers are compared exactly, also above 2**53. `{"eq": 123456789012345678}` took `...679` as ok. A whole number too large for a float was an
   `OverflowError`.
 - `save_xlsx_report` and the Markdown report write a table of `object_table` with one row per object, a row of units and the reasons for missing values. They

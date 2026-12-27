@@ -26,6 +26,7 @@ class Plc:
         self.script, self.coils, self.regs, self.n, self.log, self.conns = script, {}, {0: 11, 1: 22}, 0, [], 0
         self.s = socket.create_server(("127.0.0.1", 0))
         self.port = self.s.getsockname()[1]
+        self.socks = []
         threading.Thread(target=self._accept, daemon=True).start()
 
     def _accept(self):
@@ -35,6 +36,7 @@ class Plc:
             except OSError:
                 return
             self.conns += 1
+            self.socks.append(c)
             threading.Thread(target=self._talk, args=(c, self.conns), daemon=True).start()
 
     def _talk(self, c, conn):
@@ -154,11 +156,43 @@ def test_the_second_try_to_lower_ok_is_on_a_new_connection(plc):
     io = device.DigitalIO("memory")
     io.backend, io._ch = "modbus", ch
     device.signal_verdict(io, "ok")
-    with pytest.raises(device.DeviceError, match="not known whether"):
-        device.signal_verdict(io, "ng")
-    assert p.log[5:] == [(1, 5, 0, 0), (2, 5, 0, 0)]                      # twice "ok" low, the second on connection 2, no "ng"
-    assert not any(p.coils.values())
-    assert device.signal_verdict(io, "ng") == "ng" and p.coils[1] and not p.coils[0]
+    assert device.signal_verdict(io, "ng") == "ng"
+    assert p.log[5:7] == [(1, 5, 0, 0), (2, 5, 0, 0)]                     # twice "ok" low, the second on connection 2
+    assert [x[2:] for x in p.log[7:]] == [(1, 0), (2, 0), (3, 0), (1, 0xFF00)]
+    assert p.coils[1] and not p.coils[0]
+
+
+@pytest.mark.parametrize("verdict", ["ok", "ng"])
+def test_a_plc_that_closed_an_idle_connection_costs_no_verdict(plc, verdict):
+    p, ch = plc(lambda n, f, a: a)
+    ch.close()
+    with device.DigitalIO("modbus", host="127.0.0.1", port=p.port, timeout=0.3) as io:
+        device.signal_verdict(io, "ok")
+        p.socks[-1].shutdown(socket.SHUT_RDWR)
+        time.sleep(0.1)
+        assert device.signal_verdict(io, verdict) == verdict
+    assert p.coils == {k: k == ("ok", "ng").index(verdict) for k in range(4)}
+
+
+def test_setting_high_is_not_repeated_and_the_late_request_is_named(plc):
+    p, ch = plc(lambda n, f, a: [(0.5, a)] if n == 4 else a)
+    ch.close()
+    with device.DigitalIO("modbus", host="127.0.0.1", port=p.port, timeout=0.3) as io:
+        with pytest.raises(device.DeviceError, match="can still set it high"):
+            device.signal_verdict(io, "ok")
+    assert [x[2:] for x in p.log if x[3]] == [(0, 0xFF00)] and not p.coils[0]
+
+
+def test_the_timeout_of_digital_io_counts(plc):
+    p, ch = plc(lambda n, f, a: [(1.5, a)])
+    ch.close()
+    t0 = time.monotonic()
+    with device.DigitalIO("modbus", host="127.0.0.1", port=p.port, timeout=0.2) as io:
+        with pytest.raises(CommError, match="0.2 s"):
+            io.get(0)
+    assert time.monotonic() - t0 < 1.2
+    with device.DigitalIO("modbus", host="127.0.0.1", port=p.port) as io:
+        assert io._ch.timeout == 3.0
 
 
 class _Serial(ModbusRtuLoopback):
