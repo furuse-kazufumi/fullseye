@@ -5,6 +5,22 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## Unreleased (1.3.7)
+
+### The practical series: one job, from the photo to the report
+
+- New `examples/practical/count_and_sort.py`: one photo of tablets, screws, cells or grains → the count, the sizes, good or bad for each
+  object with the reason, and a report (HTML in one file, Excel, CSV, a picture per step). It chooses its own settings, says why, and takes
+  yours with `--set`. `pipeline.json` holds the ops with the values used; an AI that runs it with `fullseye_pipeline` gets the same regions.
+  First version: checked on drawn pictures, not yet measured on real ones.
+
+### Fixed
+
+- MCP `fullseye_pipeline` / `fullseye_apply`: an op that runs in the worker process and takes two or more arrays above 1 MiB was given the
+  last of them for all. `seg_object_counts_match` of two different label images said that everything matches; `blob_split` on a 640×480
+  photo was refused. Answers of such calls on large pictures should be computed again.
+- `save_xlsx_report`: the heading after a picture no longer lies under the picture.
+
 ## Unreleased (1.3.6)
 
 ### Defaults that changed since 1.3.5
