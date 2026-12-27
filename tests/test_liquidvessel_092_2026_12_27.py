@@ -22,19 +22,16 @@ def test_a_prism_drains_exactly_as_the_closed_form():
     assert r["height_m"][-1] == 0.0 and r["outflow_m3_s"][-1] == 0.0
 
 
-def test_a_cone_drains_to_fourth_order():
+def test_a_cone_drains_exactly_whatever_the_start_intervals():
     a, cd, H, r0, tan_a = 1e-4, 0.61, 0.3, 0.05, 0.3
     c = cd * a * math.sqrt(2 * G)
     F = lambda s: 2 * math.pi * (r0 * r0 * s + 2 * r0 * tan_a * s ** 3 / 3 + tan_a ** 2 * s ** 5 / 5)
     t_of = lambda h: (F(math.sqrt(H)) - F(math.sqrt(h))) / c
     hs = np.array([0.25, 0.15, 0.05, 0.01, 0.001])
     ts = np.array([t_of(h) for h in hs])
-    errs = []
-    for n in (16, 32, 64, 128):
+    for n in (2, 16, 32, 128):
         r = L.tank_drain(ts, H, a, lambda h: np.pi * (r0 + tan_a * h) ** 2, cd, n_steps=n)
-        errs.append(max(np.abs(r["height_m"] - hs).max(), abs(r["drain_time_s"] / t_of(0.0) - 1)))
-    orders = [math.log2(errs[i] / errs[i + 1]) for i in range(3)]
-    assert all(3.8 < q < 4.3 for q in orders), orders
+        assert np.abs(r["height_m"] - hs).max() < 1e-13 and abs(r["drain_time_s"] / t_of(0.0) - 1) < 1e-12
 
 
 def test_a_table_of_the_cross_section_is_read_linearly():

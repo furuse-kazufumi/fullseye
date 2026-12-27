@@ -4,8 +4,9 @@
 Draining. A hole of area ``a`` in the bottom of a vessel whose cross-section at the height ``h`` above the hole is
 ``A(h)`` lets out ``Q = C_d a sqrt(2 g h)``, so ``A(h) dh/dt = -C_d a sqrt(2 g h)``. With ``u = sqrt(h)`` the time to
 fall from ``h_0`` to ``h`` is a smooth integral, ``t(u) = 2 / (C_d a sqrt(2 g)) * int_u^{u_0} A(s^2) ds``, which is
-computed with Simpson's rule (4th order for a smooth ``A``) and inverted with cubic Hermite interpolation (the slope
-``dt/du`` is known at every node), so ``h(t)`` is 4th order too. For a prism (constant ``A``) the closed form
+computed with 5-point Gauss-Legendre quadrature between nodes that include the rows of a table (exact there: ``A(s^2)``
+is a parabola between two rows) and are halved where a function bends or steps, and inverted between two nodes by
+bracketed Newton steps, so the level can only fall. For a prism (constant ``A``) the closed form
 ``h(t) = (sqrt(h_0) - C_d a / A sqrt(g/2) t)^2`` and the drain time ``A / (C_d a) sqrt(2 h_0 / g)`` are exact; for a cone
 the integral is a polynomial in ``u`` and is the truth of the tests. The level stops at the hole: after the drain time
 the height is 0 and the outflow 0.
@@ -49,17 +50,18 @@ def _pos(v, name, op):
 
 
 def _area_function(tank_area_m2, h0, op):
-    """A(h) as a vectorised function: a constant, or a table (heights_m, areas_m2) read linearly."""
+    """(A(h) as a vectorised function, is it constant, the heights where it bends): a constant, a function, or a table
+    (heights_m, areas_m2) read linearly."""
     if callable(tank_area_m2):
         def A(h):
             v = np.asarray(tank_area_m2(np.asarray(h, dtype=np.float64)), dtype=np.float64)
             if v.shape != np.shape(h) or not np.all(np.isfinite(v)) or np.any(v <= 0):
                 raise ValueError("%s: tank_area_m2(h) must return finite areas > 0 of the shape of h" % op)
             return v
-        return A, False
+        return A, False, np.zeros(0)
     if np.ndim(tank_area_m2) == 0:
         A = _pos(tank_area_m2, "tank_area_m2", op)
-        return (lambda h: np.full(np.shape(h), A)), True
+        return (lambda h: np.full(np.shape(h), A)), True, np.zeros(0)
     try:
         hh, aa = tank_area_m2
     except (TypeError, ValueError):
@@ -72,7 +74,37 @@ def _area_function(tank_area_m2, h0, op):
         raise ValueError("%s: the table of tank_area_m2 needs finite, strictly increasing heights and areas > 0" % op)
     if hh[0] > 0.0 or hh[-1] < h0:
         raise ValueError("%s: the table of tank_area_m2 covers %g-%g m but the liquid spans 0-%g m" % (op, hh[0], hh[-1], h0))
-    return (lambda h: np.interp(h, hh, aa)), False
+    return (lambda h: np.interp(h, hh, aa)), False, hh[(hh > 0.0) & (hh < h0)]
+
+
+_GL_X, _GL_W = np.polynomial.legendre.leggauss(5)
+_GL_X, _GL_W = 0.5 * (_GL_X + 1.0), 0.5 * _GL_W                   # on 0..1
+
+
+def _panel(A, lo, hi):
+    """Integrals of ``A(s^2)`` and of ``2 s A(s^2)`` (the volume) over each [lo, hi]."""
+    s = lo[:, None] + (hi - lo)[:, None] * _GL_X
+    a = A((s * s).ravel()).reshape(s.shape)
+    return (hi - lo) * (a @ _GL_W), (hi - lo) * ((2.0 * s * a) @ _GL_W)
+
+
+def _drain_nodes(A, u):
+    """The nodes *u* with more of them where a panel and its two halves differ (a bend or a step of the area)."""
+    lo, hi = u[:-1], u[1:]
+    whole = _panel(A, lo, hi)[0]
+    limit = 1e-14 * float(np.sum(whole))
+    done = [u]
+    for _ in range(48):
+        mid = 0.5 * (lo + hi)
+        near, far = lo + 0.025 * (hi - lo), hi - 0.025 * (hi - lo)      # a bend close to a node hides from the points
+        a = _panel(A, lo, near)[0] + _panel(A, near, mid)[0]
+        b = _panel(A, mid, far)[0] + _panel(A, far, hi)[0]
+        bad = (np.abs(a + b - whole) > limit) & (mid > lo) & (mid < hi)
+        if not bad.any() or 2 * int(bad.sum()) > 200000:
+            break
+        done.append(mid[bad])
+        lo, hi, whole = (np.concatenate([x[bad], y[bad]]) for x, y in ((lo, mid), (mid, hi), (a, b)))
+    return np.unique(np.concatenate(done))
 
 
 def tank_drain(time_s, initial_height_m, orifice_area_m2, tank_area_m2, discharge_coefficient=0.61, g_m_s2=_G,
@@ -83,9 +115,10 @@ def tank_drain(time_s, initial_height_m, orifice_area_m2, tank_area_m2, discharg
 
     ``time_s``: the times to report (s, >= 0, any order). ``initial_height_m``: the level above the hole at t = 0.
     ``orifice_area_m2``: the hole. ``tank_area_m2``: the cross-section, a number (a prism), a table
-    ``(heights_m, areas_m2)`` read linearly (then only 2nd order between rows), or a function of the height that takes
+    ``(heights_m, areas_m2)`` read linearly (exact between its rows), or a function of the height that takes
     and returns arrays (a cone: ``lambda h: np.pi * (r0 + h * np.tan(alpha)) ** 2``).
-    ``discharge_coefficient``: 0.61 is a sharp-edged hole. ``n_steps``: Simpson intervals in ``sqrt(h)``.
+    ``discharge_coefficient``: 0.61 is a sharp-edged hole. ``n_steps``: the intervals in ``sqrt(h)`` to start
+    from; more are added where a function bends or steps (its times are then good to about 1e-9).
 
     Returns ``time_s``, ``height_m`` (0 after the vessel is empty), ``outflow_m3_s``, ``volume_out_m3`` (let out
     since t = 0) and ``drain_time_s``. Raises ValueError for an empty ``time_s``, values that are not finite or not above 0, a hole larger
@@ -108,8 +141,7 @@ def tank_drain(time_s, initial_height_m, orifice_area_m2, tank_area_m2, discharg
     n = int(n_steps)
     if n < 2:
         raise ValueError("%s: n_steps must be >= 2 (got %r)" % (op, n_steps))
-    n += n % 2
-    A, prism = _area_function(tank_area_m2, h0, op)
+    A, prism, bends = _area_function(tank_area_m2, h0, op)
     if float(A(np.array([0.0]))[0]) <= a:
         raise ValueError("%s: the hole (%g m^2) must be smaller than the cross-section at the bottom" % (op, a))
     t = np.asarray(time_s, dtype=np.float64)
@@ -119,51 +151,37 @@ def tank_drain(time_s, initial_height_m, orifice_area_m2, tank_area_m2, discharg
         raise ValueError("%s: time_s must be finite and >= 0" % op)
     c = cd * a * math.sqrt(2.0 * g)
     u0 = math.sqrt(h0)
-    # nodes from the bottom (u = 0) to the start (u = u0); f = dt/du (negative of the integrand's sign handled below)
-    u = np.linspace(0.0, u0, n + 1)
-    f = 2.0 * A(u * u) / c                                   # -dt/du
-    w = np.ones(n + 1)
-    w[1:-1:2], w[2:-1:2] = 4.0, 2.0
-    du = u0 / n
-    # cumulative Simpson from the top: tau[i] = time to fall from u0 to u[i]
-    seg = np.zeros(n + 1)
-    # pairs of intervals are exact Simpson panels; the odd nodes use the cubic through the panel (still 4th order)
-    for k in range(0, n, 2):
-        f0, f1, f2 = f[k], f[k + 1], f[k + 2]
-        seg[k + 1] = du * (5.0 * f0 + 8.0 * f1 - f2) / 12.0     # int over the first half of the panel
-        seg[k + 2] = du * (f0 + 4.0 * f1 + f2) / 3.0            # the whole panel
-    from_bottom = np.zeros(n + 1)
-    for k in range(0, n, 2):
-        from_bottom[k + 1] = from_bottom[k] + seg[k + 1]
-        from_bottom[k + 2] = from_bottom[k] + seg[k + 2]
-    T = float(from_bottom[-1])                               # the drain time
-    tau = T - from_bottom                                    # time at which the level passes u[i]
     if prism:
-        uu = np.maximum(u0 - t / f[0], 0.0)                  # exact: u falls linearly
+        A0 = float(A(np.array([0.0]))[0])
+        T = 2.0 * A0 * u0 / c
+        uu = np.maximum(u0 - t * c / (2.0 * A0), 0.0)        # exact: u falls linearly
+        vol_out = A0 * (h0 - uu * uu)
     else:
-        uu = np.zeros_like(t)
+        u = _drain_nodes(A, np.unique(np.concatenate([np.linspace(0.0, u0, n + 1), np.sqrt(bends)])))
+        need, vol = _panel(A, u[:-1], u[1:])
+        # from the top: what the hole has to work off (time * c / 2) and the volume out when the level passes u[i]
+        need = np.concatenate([np.cumsum(need[::-1])[::-1], [0.0]])
+        vol = np.concatenate([np.cumsum(vol[::-1])[::-1], [0.0]])
+        T = float(2.0 * need[0] / c)
+        uu, vol_out = np.zeros(t.shape), np.full(t.shape, vol[0])
         live = t < T
-        # tau decreases with u; Hermite interpolation of u(t) with du/dt = -1/f at the nodes
-        tq = t[live]
-        j = np.clip(np.searchsorted(-tau, -tq, side="right") - 1, 0, n - 1)   # tau[j] >= tq > tau[j+1]
-        t0, t1 = tau[j], tau[j + 1]
-        hstep = t1 - t0
-        s = (tq - t0) / hstep
-        m0, m1 = -1.0 / f[j], -1.0 / f[j + 1]
-        h00 = (1 + 2 * s) * (1 - s) ** 2
-        h10 = s * (1 - s) ** 2
-        h01 = s * s * (3 - 2 * s)
-        h11 = s * s * (s - 1)
-        uu[live] = np.maximum(h00 * u[j] + h10 * hstep * m0 + h01 * u[j + 1] + h11 * hstep * m1, 0.0)
+        want = 0.5 * c * t[live]
+        j = np.clip(np.searchsorted(-need, -want, side="right") - 1, 0, len(u) - 2)     # need[j] >= want > need[j + 1]
+        lo, hi, top = u[j].copy(), u[j + 1].copy(), u[j + 1]
+        x = hi - (hi - lo) * (want - need[j + 1]) / (need[j] - need[j + 1])
+        for _ in range(60):                                  # the integral grows as x falls: Newton, kept in the bracket
+            miss = need[j + 1] + _panel(A, x, top)[0] - want
+            lo, hi = np.where(miss > 0.0, x, lo), np.where(miss > 0.0, hi, x)
+            new = x + miss / A(x * x)
+            new = np.where((new >= lo) & (new <= hi), new, 0.5 * (lo + hi))
+            still = np.abs(new - x) > 4e-16 * u0
+            x = new
+            if not still.any():
+                break
+        uu[live] = x
+        vol_out[live] = vol[j + 1] + _panel(A, x, top)[1]
     h = uu * uu
     q = c * uu
-    if prism:
-        vol_out = float(A(np.array([0.0]))[0]) * (h0 - h)
-    else:
-        # volume above the level: integrate A over [h, h0] on a fine grid of the table
-        hs = np.linspace(0.0, h0, 4 * n + 1)
-        cum = np.concatenate([[0.0], np.cumsum(0.5 * (A(hs[1:]) + A(hs[:-1])) * np.diff(hs))])
-        vol_out = cum[-1] - np.interp(h, hs, cum)
     return {"time_s": t, "height_m": h, "outflow_m3_s": q, "volume_out_m3": vol_out, "drain_time_s": T}
 
 
@@ -259,8 +277,12 @@ def pour_from_tilt(time_s, length_m, width_m, lip_height_m, initial_depth_m, ome
                 k2 = rate(area + 0.5 * dt * k1, tc + 0.5 * dt)
                 k3 = rate(area + 0.5 * dt * k2, tc + 0.5 * dt)
                 k4 = rate(area + dt * k3, tc + dt)
-                if math.isnan(first) and max(k1, k2, k3, k4) < 0.0:
-                    first = tc
+                if math.isnan(first) and min(k1, k2, k3, k4) < 0.0:
+                    first, late = tc, tc + dt             # nothing has left yet: the tilt at which this area meets the lip
+                    if head(area, tc) <= 0.0:
+                        for _ in range(60):
+                            mid = 0.5 * (first + late)
+                            first, late = (first, mid) if head(area, mid) > 0.0 else (mid, late)
                 area += dt * (k1 + 2.0 * k2 + 2.0 * k3 + k4) / 6.0
                 tc += dt
         out_area[i] = area
@@ -360,9 +382,9 @@ def slosh_period_fit(height, dt_s, depth_m=None):
 
     ``height``: the surface height at one place (N,) or at several (N, P), every ``dt_s`` seconds, as read from a video
     (any length unit). The fit is a damped sine plus a constant, ``c + A exp(-zeta w t) cos(w sqrt(1 - zeta^2) t + p)``,
-    started from the peak of the spectrum and refined by Gauss-Newton on all places together (one frequency and one
+    started from the peak of the spectrum and from a row of other frequencies and dampings, refined by Gauss-Newton on all places together (one frequency and one
     damping, an amplitude and a phase per place). Returns ``period_s`` with ``period_std_s`` (from the residual and the
-    covariance), ``damping_ratio``, ``amplitude`` (per place, same unit as ``height``), ``rms_residual``, ``cycles``
+    covariance of frequency and damping), ``damping_ratio``, ``amplitude`` (per place, same unit as ``height``), ``rms_residual``, ``cycles``
     (periods covered), and, with ``depth_m`` (in the unit of ``height``), ``amplitude_to_depth`` and ``linear`` (False
     when the largest amplitude is above a tenth of the depth, where the linear periods of :func:`slosh_modes` start to
     shift). Raises ValueError for fewer than 16 samples, values that are not finite, a constant signal, or less than
@@ -401,11 +423,7 @@ def slosh_period_fit(height, dt_s, depth_m=None):
         den = a - 2 * b + c
         k = k + (0.5 * (a - c) / den if den != 0 else 0.0)
     f0 = k / (nfft * dt)
-    if f0 * N * dt < 1.0:
-        raise ValueError("%s: the record covers less than one period (%.3g s of a period near %.3g s)"
-                         % (op, N * dt, 1.0 / max(f0, 1e-300)))
     # parameters: w (rad/s), zeta, then per place c, A cos p, A sin p (linear in those three given w, zeta)
-    w, z = 2.0 * math.pi * f0, 0.0
 
     def basis(w, z):
         e = np.exp(-z * w * t)
@@ -418,34 +436,64 @@ def slosh_period_fit(height, dt_s, depth_m=None):
         coef, *_ = np.linalg.lstsq(M, Y, rcond=None)
         return coef, Y - M @ coef
 
-    coef, res = linear_part(w, z)
-    for _ in range(60):
-        # Gauss-Newton on (w, z) with the linear coefficients eliminated (variable projection, numerical derivatives)
-        hw, hz = 1e-6 * w, 1e-6
+    def slopes(w, z):                             # of the residual by (w, z), the linear coefficients eliminated
         J = []
-        for dw, dz in ((hw, 0.0), (0.0, hz)):
+        for dw, dz in ((1e-6 * w, 0.0), (0.0, 1e-6)):
             _, rp = linear_part(w + dw, z + dz)
             _, rm = linear_part(w - dw, z - dz)
             J.append(((rp - rm) / (2.0 * (dw + dz))).ravel())
-        J = np.column_stack(J)
-        step, *_ = np.linalg.lstsq(J, -res.ravel(), rcond=None)
-        w_new, z_new = w + step[0], min(max(z + step[1], 0.0), 0.99)
-        coef_new, res_new = linear_part(w_new, z_new)
-        if np.sum(res_new ** 2) <= np.sum(res ** 2):
-            w, z, coef, res = w_new, z_new, coef_new, res_new
-        if abs(step[0]) < 1e-12 * w and abs(step[1]) < 1e-12:
-            break
+        return np.column_stack(J)
+
+    def refine(w, z, rounds):
+        """Gauss-Newton with step halving (variable projection) -> (sum of squares, w, z)."""
+        cost = float(np.sum(linear_part(w, z)[1] ** 2))
+        for _ in range(rounds):
+            step, *_ = np.linalg.lstsq(slopes(w, z), -linear_part(w, z)[1].ravel(), rcond=None)
+            moved = False
+            for _ in range(12):
+                w_new, z_new = w + step[0], min(max(z + step[1], 0.0), 0.99)
+                if w_new > 0.0:
+                    c_new = float(np.sum(linear_part(w_new, z_new)[1] ** 2))
+                    if c_new <= cost:
+                        w, z, cost, moved = w_new, z_new, c_new, True
+                        break
+                step = 0.5 * step
+            if not moved or (abs(step[0]) < 1e-12 * w and abs(step[1]) < 1e-12):
+                break
+        return cost, w, z
+
+    # a strongly damped or short record has no peak in its spectrum: other starts are tried, from half a period in the
+    # record up, and the best of them go on. The spectrum's own start always does
+    span = N * dt
+    top = min(max(8.0, 3.0 * f0 * span), 0.45 * N)
+    tries = [(float(np.sum(linear_part(2.0 * math.pi * m / span, zz)[1] ** 2)), 2.0 * math.pi * m / span, zz)
+             for m in np.geomspace(0.5, top, 24) for zz in (0.0, 0.1, 0.3, 0.6)]
+    tries.sort()
+    found = [refine(w0, z0, 60) for w0, z0 in [(2.0 * math.pi * max(f0, 0.5 / span), 0.0)] + [q[1:] for q in tries[:4]]]
+
+    def covered(w, z):
+        return span * w * math.sqrt(max(1.0 - z * z, 1e-12)) / (2.0 * math.pi)
+
+    _, w, z = min(found)
+    if covered(w, z) < 1.0 <= min(f0 * span, covered(*found[0][1:])):
+        _, w, z = found[0]                        # a slow drift takes the best fit; the peak of the spectrum is the slosh
+    cycles = covered(w, z)
+    if cycles < 1.0:
+        raise ValueError("%s: the record covers less than one period (%.3g s of a period near %.3g s)" % (op, span, span / cycles))
+    coef, res = linear_part(w, z)
+    J = slopes(w, z)
     dof = max(N * P - (2 + 3 * P), 1)
     s2 = float(np.sum(res ** 2)) / dof
     try:
-        cov = np.linalg.inv(J.T @ J) * s2
-        w_std = math.sqrt(max(cov[0, 0], 0.0))
+        # the damped period 2 pi / (w sqrt(1 - z^2)) moves with both: its relative slope by (w, z)
+        by = np.array([-1.0 / w, z / max(1.0 - z * z, 1e-12)])
+        rel_std = math.sqrt(max(float(by @ np.linalg.inv(J.T @ J) @ by) * s2, 0.0))
     except np.linalg.LinAlgError:
-        w_std = float("nan")
+        rel_std = float("nan")
     wd = w * math.sqrt(max(1.0 - z * z, 1e-12))
     period = 2.0 * math.pi / wd
     amp = np.hypot(coef[1], coef[2])
-    out = {"period_s": float(period), "period_std_s": float(period * w_std / w), "damping_ratio": float(z),
+    out = {"period_s": float(period), "period_std_s": float(period * rel_std), "damping_ratio": float(z),
            "amplitude": amp if P > 1 else float(amp[0]), "rms_residual": math.sqrt(float(np.mean(res ** 2))),
            "cycles": float(N * dt / period)}
     if depth_m is not None:

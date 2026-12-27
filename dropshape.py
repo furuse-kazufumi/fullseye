@@ -369,7 +369,8 @@ def drop_shape_fit(points_rc_px, baseline, pixel_size_mm, delta_rho_kg_m3=997.0,
     scale = drho * g * (pix * 1e-3) ** 2 * 1e3              # mN/m per (1/q in px^2)
     lo_q, hi_q = q - 1.96 * sq, q + 1.96 * sq
     interval = (scale / hi_q if hi_q > 0 else float("inf"), scale / lo_q if lo_q > 0 else float("inf"))
-    determined = q > 0.0 and lo_q > 0.0 and (1.96 * sq) / q < 0.25
+    # the promise is about the interval returned, in mN/m: it is wider than the one of q, and not symmetric
+    determined = q > 0.0 and lo_q > 0.0 and 0.5 * (interval[1] - interval[0]) < 0.25 * scale / q
     gamma = scale / q if determined else None
     lc = pix / math.sqrt(q) if determined else None
     low, high = (v if math.isfinite(v) else None for v in (min(interval), max(interval)))
