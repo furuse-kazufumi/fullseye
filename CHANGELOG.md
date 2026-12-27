@@ -153,6 +153,17 @@ programs: `show(x, overlays="none")`, `windows("overlays", "W1", what="legend of
 Only the drawing changes, never a number or the original picture. A copy "as seen in the window" leaves out what is hidden, and says so in one line when that is
 the colour bar, the legend or the scale bar. Details: `docs/WINDOW_KINDS.md`.
 
+### Which features change when a part is turned
+
+- `object_items` has new columns: `turning` (`same`: keeps its value; `turns`: gets another one, like `width`, `extent` or the texture items;
+  `follows`: a place or an angle), `instead` (what to take in place of an item that turns), `wobble_10` ... `wobble_300` (how far the pixels alone
+  move an item that keeps its value, for parts 10 to 300 pixels long), `mirrored` and `scaling`. The classes are compared with drawn parts in the tests.
+- `object_suggest(..., turned=True)` and `fullseye objects --good ... --bad ... --turned`: the parts lie in any direction, so items that change are not
+  proposed. The default proposes what it did before, and now warns when the good samples lie in different directions and the condition uses such an
+  item. `turn_risk` in the answer names these items, and those whose limit is closer to a sample than turning alone moves the value.
+- The definitions of `moments_*_invar` now say it: the same at any size (the third moments not even that), but changed by turning.
+- `docs/OBJECT_FEATURES.md`: "When the parts lie in different directions".
+
 ## 1.3.5 — 2026-12-27
 
 ### Defaults that changed since 1.3.4

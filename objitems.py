@@ -8,9 +8,10 @@ with a group of their own. A quantity with another definition gets another name:
 """
 from __future__ import annotations
 
+import math
 from typing import NamedTuple, Optional
 
-__all__ = ["Item", "ITEMS", "GROUPS", "LANGUAGES", "item_text"]
+__all__ = ["Item", "ITEMS", "GROUPS", "LANGUAGES", "WOBBLE", "WOBBLE_SIZES", "item_text"]
 
 LANGUAGES: tuple = ("en", "ja", "zh", "tw", "ko", "de", "hi")
 GROUPS: tuple = ("basic", "shape", "moments", "gray", "color", "texture", "pattern")
@@ -30,6 +31,10 @@ class Item(NamedTuple):
     place: bool                   #: says where or how turned, not what kind
     default: bool                 #: part of its group; the others must be named
     why: str                      #: why a value can be missing in a region that is large enough
+    turning: str = "same"         #: when the part lies in another direction: "same", "turns" (another value) or "follows" (a place or an angle)
+    scaling: float = 0.0          #: a copy s times as large has s ** scaling times the value; nan = no such rule
+    mirrored: str = "same"        #: in a mirrored copy: "same", "sign", "turns" or "follows"
+    instead: str = ""             #: for an item that turns: what to take when the parts lie in any direction
 
 
 _LINE = "all pixels lie on one line"
@@ -216,17 +221,172 @@ pattern_fits|pattern|yes/no||1|fits|n|
 pattern_covers|pattern|-|0 .. 1|1||n|
 """
 
+# What turning does follows from the formulas: these are taken along the rows and columns of the picture. ``tools/object_item_turning.py``
+# measures it, and the tests compare. The names after the colon do not turn and say nearly the same.
+_TURNS = """
+width: rect_length rect_width
+height: rect_length rect_width
+extent: rect_fill rectangularity
+ratio: elongation
+size_z size_y size_x: axis1 axis2 axis3
+box_fill: planarity linearity
+inner_width inner_height: inner_radius thickness_max
+moments_m11 moments_m20 moments_m02: moments_ia moments_ib
+moments_m11_invar moments_m20_invar moments_m02_invar: moments_phi1 moments_phi2
+moments_m21 moments_m12 moments_m03 moments_m30: hu3 hu4
+moments_m21_invar moments_m12_invar moments_m03_invar moments_m30_invar: hu3 hu4
+fuzzy_perimeter: deviation_gray
+alpha_gray beta_gray moments_row_gray moments_col_gray: plane_deviation deviation_gray
+texture_energy texture_contrast texture_correlation texture_homogeneity: entropy_gray deviation_gray
+pattern_fits pattern_covers: rect_length rect_width
+"""
+_INSTEAD = {n: line.partition(":")[2].strip() for line in _TURNS.strip().splitlines() for n in line.partition(":")[0].split()}
+_NO_SCALE = set("texture_energy texture_contrast texture_correlation texture_homogeneity pattern_fits pattern_covers".split())
 _WHY = {"LINE": _LINE, "EVEN": _EVEN, "SQUARE": _SQUARE, "FLAT": _FLAT}
 _PERIODS = {"180": 180.0, "P": 3.141592653589793, "2": 6.283185307179586, "3": 360.0}
+
+
+def _scaling(name: str, unit: str, turning: str) -> float:
+    """Power of the length in the value. The third moments are divided by area^3, not area^2.5, so that one power stays."""
+    if name in _NO_SCALE or turning == "follows":
+        return math.nan
+    if name.startswith("moments_m") and name.endswith("_invar"):
+        return 0.0 if name[9:11] in ("11", "20", "02") else -1.0
+    if name in ("moments_ia", "moments_ib", "moments_m11", "moments_m20", "moments_m02"):
+        return 4.0
+    fixed = {"moments_m21": 5.0, "moments_m12": 5.0, "moments_m03": 5.0, "moments_m30": 5.0, "moments_i1": 8.0, "moments_i2": 20.0,
+             "moments_i3": 14.0, "moments_i4": 22.0, "voxel_count": 3.0, "sum_gray": 2.0, "fuzzy_perimeter": 1.0, "alpha_gray": -1.0,
+             "beta_gray": -1.0, "moments_row_gray": -1.0, "moments_col_gray": -1.0}
+    return fixed.get(name, float(unit.partition("^")[2] or 1) if "{L}" in unit else 0.0)
 
 
 def _read(line: str) -> tuple:
     name, group, unit, span, least, halcon, flags, why = line.split("|")
     period = next((v for k, v in _PERIODS.items() if flags.lstrip("pn") == k), None)
     power = 0 if "{L}" not in unit else int(unit.partition("^")[2] or 1)
+    place = ("p" in flags or period is not None) and name != "hue" or name.startswith("pattern_") and name not in _INSTEAD
+    turning = "follows" if place else "turns" if name in _INSTEAD else "same"
     needs = {"gray": "image", "texture": "image", "color": "color", "pattern": "pattern"}.get(group, "")
     return name, Item(group, unit, span, int(least), halcon, power, period, needs, "p" in flags or period is not None, "n" not in flags,
-                      _WHY.get(why.strip(), why))
+                      _WHY.get(why.strip(), why), turning, _scaling(name, unit, turning), "sign" if name == "hu7" else turning, _INSTEAD.get(name, ""))
+
+
+# How much an item that does not turn still moves when the same part lies in another direction and on another place between the pixels, in
+# percent of its value, for parts 10, 30, 100 and 300 pixels long (volumes: 10, 30, 100). Largest of seven parts; written by
+# tools/object_item_turning.py.
+_WOBBLE = """
+area 34 13 3.5 1.3
+perimeter 21 9.2 8.1 7.9
+circularity 45 22 17 17
+circularity_farthest 68 18 6.2 1.8
+contlength 23 9.5 8.2 8
+compactness 53 21 18 16
+solidity 27 6.2 2.4 0.6
+convexity 32 12 5 1.5
+rectangularity 57 14 4.8 1.5
+roundness 19 4.4 2.4 2.1
+dist_mean 17 4.5 3.5 3.3
+dist_deviation 60 18 6.7 5.1
+num_sides 29 8.8 3.3 2.6
+equiv_diameter 17 6.4 1.8 0.63
+major 19 4.6 1.4 0.45
+minor 23 7.4 2.2 0.98
+elongation 31 11 2.7 0.91
+eccentricity 43 7.2 1.2 0.29
+ra 19 4.6 1.4 0.45
+rb 24 7.4 2.2 0.98
+anisometry 32 11 2.7 0.91
+bulkiness 24 6.8 2 0.82
+struct_factor 87 22 4.7 2
+feret_max 24 7.9 2 0.75
+feret_min 33 13 3.7 1.2
+max_diameter 28 7.7 1.6 0.62
+rect_length 28 10 10 3.7
+rect_width 52 14 10 3.9
+rect_fill 46 17 5.4 1.9
+rect2_len1 29 9.6 6.7 3.2
+rect2_len2 45 12 7.3 3.4
+outer_radius 24 6.9 1.6 0.6
+inner_radius 49 23 5.8 2
+thickness_mean 44 13 10 1.6
+thickness_max 43 24 20 13
+holes 150 0 0 0
+area_holes 270 31 6.6 1.4
+connect_num 95 0 0 0
+euler_number 0 0 0 0
+moments_ia 51 18 5.7 1.8
+moments_ib 72 27 7.3 3.2
+moments_phi1 30 8.8 2.6 1.1
+moments_phi2 140 40 8.7 3.4
+moments_i1 120 44 11 4.6
+moments_i2 420 99 28 9.1
+moments_i3 230 71 19 6.9
+moments_i4 360 120 30 12
+moments_psi1 47 14 4 1.6
+moments_psi2 310 70 15 7.4
+moments_psi3 150 41 10 4.7
+moments_psi4 200 50 14 6
+hu1 30 8.8 2.6 1.1
+hu2 140 40 8.7 3.4
+hu3 170 38 12 5.8
+hu4 300 71 22 8
+hu5 720 210 97 41
+hu6 580 190 110 46
+hu7 480 81 29 13
+mean_gray 5.9 2 0.62 0.14
+deviation_gray 26 6 1.7 0.6
+min_gray 14 4.1 1.4 0.48
+max_gray 4.4 0.93 0.69 0.09
+sum_gray 32 12 3.6 1.3
+contrast_gray 8.5 2.8 0.89 0.2
+p05_gray 12 3.6 1 0.42
+p25_gray 16 3.2 0.98 0.33
+median_gray 7.3 1.9 0.9 0.14
+p75_gray 4.8 1.9 0.34 0.089
+p95_gray 4.6 1.2 0.48 0.35
+entropy_gray 22 5.9 0.58 0.25
+anisotropy_gray 21 7.8 3.1 0.57
+fuzzy_entropy 5.2 1.7 0.54 0.12
+ra_gray 20 4.2 1.4 0.44
+rb_gray 24 7.4 2.1 0.96
+plane_deviation 36 11 2.2 0.61
+mean_r 7.4 2.1 0.65 0.14
+mean_g 5.4 2 0.65 0.16
+mean_b 2.4 0.92 0.24 0.065
+deviation_r 27 5.8 1.7 0.58
+deviation_g 26 6 1.5 0.6
+deviation_b 21 7.6 1.7 0.58
+hue 7.7 2.3 0.99 0.24
+hue_spread 60 23 4.2 2.1
+saturation 8.4 2.2 0.68 0.16
+voxel_count 33 13 5.7
+volume 33 13 5.7
+equivalent_diameter 10 4.2 1.9
+surface_area_crofton 19 5.6 7.2
+sphericity_crofton 9.7 10 10
+axis1 9.2 3.1 1.1
+axis2 16 3.8 0.87
+axis3 27 9.2 3.4
+linearity 35 6.6 2
+planarity 68 22 6.8
+isotropy 78 15 6.6
+cavities nan nan nan
+tunnels 0 0 0
+"""
+WOBBLE_SIZES: tuple = (10, 30, 100, 300)
+WOBBLE: dict = {f[0]: tuple([float(x) / 100 for x in f[1:]] + [math.nan] * (5 - len(f))) for f in map(str.split, _WOBBLE.strip().splitlines())}
+
+
+def _wobble(name: str, size: float) -> float:
+    """Expected swing of an item, as a share of its value, for a part *size* pixels long; ``nan`` when there is no guide."""
+    known = [(d, w) for d, w in zip(WOBBLE_SIZES, WOBBLE.get(name, ())) if w == w]
+    if not known or not size > 0:
+        return math.nan
+    size = min(max(float(size), known[0][0]), known[-1][0])
+    for (d0, w0), (d1, w1) in zip(known, known[1:]):
+        if size <= d1:
+            return w0 + (w1 - w0) * math.log(size / d0) / math.log(d1 / d0)
+    return known[-1][1]
 
 
 ITEMS: dict = dict(_read(line) for line in _SPEC.strip().splitlines())
@@ -382,6 +542,12 @@ _KINDS = {
     "sum": ("sum over the pixel centres of {}", "画素の中心についての {} の合計", "对像素中心求和:{}", "對像素中心求和:{}", "화소 중심에 대한 {}의 합",
             "Summe über die Pixelmitten von {}", "पिक्सेल केंद्रों पर {} का योग"),
     "scaled": ("{}", "{}", "{}", "{}", "{}", "{}", "{}"),
+    "scaled_turns": ("{}; the same at any size, but changes when the region is turned", "{}。大きさには不変。回すと変わる", "{};大小改变时不变,旋转后会改变",
+                     "{};大小改變時不變,旋轉後會改變", "{}; 크기에는 불변이지만 돌리면 달라짐", "{}; gleich bei jeder Größe, ändert sich aber beim Drehen",
+                     "{}; आकार बदलने पर समान, पर घुमाने पर बदलता है"),
+    "third_turns": ("{}; still changes with the size (1 / length), and when the region is turned", "{}。大きさでも変わり(長さに反比例)、回しても変わる",
+                    "{};仍随大小改变(与长度成反比),旋转后也会改变", "{};仍隨大小改變(與長度成反比),旋轉後也會改變", "{}; 크기에 따라 달라지고(길이에 반비례) 돌려도 달라짐",
+                    "{}; ändert sich mit der Größe (1 / Länge) und beim Drehen", "{}; आकार के साथ (1 / लंबाई) और घुमाने पर भी बदलता है"),
     "axis": ("{} of the matrix of moments_m20, m11, m02", "moments_m20・m11・m02 の行列の{}", "moments_m20、m11、m02 矩阵的{}", "moments_m20、m11、m02 矩陣的{}",
              "moments_m20, m11, m02 행렬의 {}", "{} der Matrix aus moments_m20, m11, m02", "moments_m20, m11, m02 आव्यूह का {}"),
     "affine": ("affine moment invariant I{} of Flusser and Suk, not scaled", "Flusser と Suk のアフィン不変量 I{}(大きさで割らない)", "Flusser 与 Suk 的仿射不变矩 I{}(未归一化)",
@@ -406,7 +572,7 @@ def _moment_texts() -> dict:
     for p, q in ((1, 1), (2, 0), (0, 2), (2, 1), (1, 2), (0, 3), (3, 0)):
         formula = " ".join("(%s - %s_c)%s" % (v, v, "^%d" % k if k > 1 else "") for v, k in (("row", p), ("col", q)) if k)
         out["moments_m%d%d" % (p, q)] = [t.format(formula) for t in _KINDS["sum"]]
-        out["moments_m%d%d_invar" % (p, q)] = [t.format("moments_m%d%d / area^%d (area in pixels)" % (p, q, p + q)) for t in _KINDS["scaled"]]
+        out["moments_m%d%d_invar" % (p, q)] = [t.format("moments_m%d%d / area^%d (area in pixels)" % (p, q, p + q)) for t in _KINDS["scaled_turns" if p + q == 2 else "third_turns"]]
     for k, words in _EIGEN.items():
         out["moments_" + k] = [t.format(w) for t, w in zip(_KINDS["axis"], words)]
     out["moments_phi1"] = [t.format("(m20 + m02) / area^2") for t in _KINDS["scaled"]]
