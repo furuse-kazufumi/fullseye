@@ -1,0 +1,66 @@
+"""surfacegrow, the surface fixes of R099: hairline slopes, shot and cast that do not add up, the looks of weld,
+knurl, paint and rust, checks taken on the surface, no dots under grazing light."""
+import math
+
+import numpy as np
+import pytest
+
+import surfacegrow as G
+
+
+def _sdq_deg(h, um):
+    gr, gc = np.gradient(h, um)
+    return math.degrees(math.atan(math.sqrt(np.mean(gr * gr + gc * gc))))
+
+
+def _psd_slope(h, um, lo_um=5.0, hi_um=20.0):
+    p = (h - h.mean(axis=0)) * np.hanning(h.shape[0])[:, None]
+    P = (np.abs(np.fft.rfft(p, axis=0)) ** 2).mean(axis=1)
+    k = np.fft.rfftfreq(h.shape[0], d=um)
+    sel = (k >= 1 / hi_um) & (k <= 1 / lo_um)
+    return float(np.polyfit(np.log(k[sel]), np.log(P[sel]), 1)[0])
+
+
+def _dots(img):
+    y = img.mean(axis=2)
+    p = np.pad(y, 2, mode="edge")
+    med = np.median(np.stack([p[i:i + y.shape[0], j:j + y.shape[1]] for i in range(5) for j in range(5)]), axis=0)
+    ref = np.median(y)
+    f = ((y > med + 4 * ref) | ((y < 0.25 * med) & (med > 0.5 * ref))).astype(int)
+    q = np.pad(f, 1)
+    nb = sum(q[i:i + y.shape[0], j:j + y.shape[1]] for i in range(3) for j in range(3)) - f
+    return int(np.count_nonzero(f & (nb <= 1)))        # dots and pairs, not lines along a groove
+
+
+def test_hairline_is_as_gentle_as_measured_surfaces():
+    s = [G.grow_surface("hairline", (384, 384), 1.0, seed=k)["height_um"] for k in range(2)]
+    for h in s:
+        assert 1.5 < _sdq_deg(h, 1.0) < 5.0              # measured hairline: 1 to 4 degrees
+        assert _psd_slope(h, 1.0) < -2.2                  # measured: -2.6 to -3.5 between 5 and 20 um
+
+
+def test_a_narrow_groove_keeps_its_cross_section():
+    one = {"part": "grooves", "count_per_mm2": 20.0, "length_um": 2000.0, "length_sigma": 0.0, "spread_deg": 0.0,
+           "depth_sigma": 0.0}
+    a = G.grow_surface([dict(one, width_um=2.0, depth_um=0.4)], (128, 128), 1.0, seed=3, tileable=True)["height_um"]
+    b = G.grow_surface([dict(one, width_um=8.0, depth_um=0.1)], (128, 128), 1.0, seed=3, tileable=True)["height_um"]
+    assert a.sum() == pytest.approx(b.sum(), rel=0.03)
+    assert -a.min() < 0.4 * 0.75                         # drawn 4 px wide, so shallower than asked
+
+
+def test_width_sigma_0_is_the_old_grooves_and_above_0_mixes_them():
+    step = {"part": "grooves", "count_per_mm2": 300.0, "width_um": 10.0, "depth_um": 0.1, "spread_deg": 0.0}
+    a = G.grow_surface([step], (128, 128), 1.0, seed=2)["height_um"]
+    a0 = G.grow_surface([dict(step, width_sigma=0.0)], (128, 128), 1.0, seed=2)["height_um"]
+    b = G.grow_surface([dict(step, width_sigma=1.2)], (128, 128), 1.0, seed=2)["height_um"]
+    assert np.array_equal(a, a0) and not np.allclose(a, b)
+    assert -b.min() < 4.0 * 0.1 * 1.6                     # the widest is 4 times the median, as deep
+
+
+@pytest.mark.parametrize("recipe", ["hairline", "rolled", "milling"])
+def test_no_dots_under_grazing_light(recipe):
+    steps = G.surface_recipes()[recipe]
+    steps = [x for x in steps if x["part"] != "pores"]  # pores are pits: a dark and a bright side are right
+    s = G.grow_surface(steps, (256, 256), 2.0, seed=3)
+    for az in (0.0, 90.0, 180.0):
+        assert _dots(G.surface_image(s, light_azimuth_deg=az)) <= 4    # at most the ends of a shadow line

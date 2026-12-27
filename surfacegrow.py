@@ -71,8 +71,9 @@ MATERIALS = {
 PARTS = {
     "material": {"name": "steel"},
     "waviness": {"sq_um": 0.1, "corr_um": 150.0, "hurst": 0.8, "aspect": 1.0, "angle_deg": 0.0},
-    "grooves": {"count_per_mm2": 50.0, "length_um": 400.0, "length_sigma": 0.5, "width_um": 4.0, "depth_um": 0.3,
-                "depth_sigma": 0.5, "angle_deg": 0.0, "spread_deg": 3.0, "wander": 0.0, "roughen": 0.0},
+    "grooves": {"count_per_mm2": 50.0, "length_um": 400.0, "length_sigma": 0.5, "width_um": 4.0, "width_sigma": 0.0,
+                "depth_um": 0.3, "depth_sigma": 0.5, "angle_deg": 0.0, "spread_deg": 3.0, "wander": 0.0,
+                "roughen": 0.0},
     "tool_marks": {"pattern": "straight", "feed_um": 100.0, "nose_radius_um": 800.0, "angle_deg": 0.0,
                    "cutter_radius_um": 5000.0, "center_frac": (0.5, -0.5), "pass_jitter_um": 0.15,
                    "chatter_um": 0.05, "chatter_wavelength_um": 300.0, "wear_um": 0.08, "chips": 1},
@@ -105,8 +106,8 @@ RECIPES = {
                 "angle_deg": 0.0, "spread_deg": 90.0},
                {"part": "plateau", "cut_frac": 0.3}],
     "hairline": [{"part": "material", "name": "stainless"}, {"part": "waviness", "sq_um": 0.05, "corr_um": 400.0},
-                 {"part": "grooves", "count_per_mm2": 300.0, "length_um": 1500.0, "width_um": 3.0,
-                  "depth_um": 0.4, "angle_deg": 0.0, "spread_deg": 1.0}],
+                 {"part": "grooves", "count_per_mm2": 300.0, "length_um": 1500.0, "width_um": 10.0,
+                  "width_sigma": 1.2, "depth_um": 0.08, "angle_deg": 0.0, "spread_deg": 1.0}],
     "turning": [{"part": "material", "name": "steel"}, {"part": "waviness", "sq_um": 0.05, "corr_um": 300.0},
                 {"part": "tool_marks", "pattern": "straight", "feed_um": 100.0, "nose_radius_um": 800.0,
                  "angle_deg": 90.0}],
@@ -443,7 +444,10 @@ def _p_waviness(S, ctx, rng, p):
 
 
 def _groove_paths(ctx, rng, n, length_um, length_sigma, depth_um, depth_sigma, angle_deg, spread_deg, wander,
-                  width_px, margin=0.0):
+                  width_px, margin=0.0, width_sigma=0.0):
+    """-> (paths, angles, widths px). With *width_sigma* each groove's width is log-normal about *width_px* (kept
+    within 1/6 and 4 times it) and its depth scales with its width (the same cross-section, larger or smaller);
+    drawn after the other draws, so a recipe with width_sigma 0 gives the grooves it gave before."""
     paths, angles = [], []
     for _ in range(n):
         L = length_um * math.exp(rng.normal(0, length_sigma)) / ctx.um if length_sigma > 0 else length_um / ctx.um
@@ -453,9 +457,39 @@ def _groove_paths(ctx, rng, n, length_um, length_sigma, depth_um, depth_sigma, a
         r0 = rm + 0.5 * L * math.sin(a)
         c0 = cm - 0.5 * L * math.cos(a)
         r, c = _walk(rng, r0, c0, a, L, wander)
-        paths.append((r, c, d * _taper(r.size, 4 * max(width_px, 1.0))))
+        paths.append((r, c, d))
         angles.append(a)
-    return paths, np.array(angles)
+    widths = np.full(n, float(width_px))
+    if width_sigma > 0 and n:
+        # kept within 1/6 and 4 times the median: the far tail is not grooves of the same process
+        widths = width_px * np.clip(np.exp(rng.normal(0, width_sigma, n) - 0.5 * width_sigma ** 2), 1 / 6, 4.0)
+    out = []
+    for (r, c, d), w in zip(paths, widths):
+        out.append((r, c, d * (w / width_px) * _taper(r.size, 4 * max(w, 4.0))))  # as drawn: 4 px at least
+    return out, np.array(angles), widths
+
+
+def _draw_mixed(ctx, paths, widths):
+    """Grooves of different widths: drawn in up to 8 classes of width (equal steps of log width), each class with
+    its median width; and never narrower than 4 px: a groove narrower than that is drawn as what the pixels see of
+    it, the same cross-section area over 4 px. Normals from central differences need about 4 samples across a
+    groove; a narrower groove lights as single steep pixels, white and black dots under grazing light."""
+    if not paths:
+        return np.zeros((ctx.H, ctx.W))
+    widths = np.asarray(widths, float)
+    lw = np.log(widths)
+    nb = 1 if np.ptp(lw) < 1e-9 else 8
+    edges = np.linspace(lw.min(), lw.max() + 1e-9, nb + 1)
+    cls = np.clip(np.searchsorted(edges, lw, side="right") - 1, 0, nb - 1)
+    g = np.zeros((ctx.H, ctx.W))
+    for k in range(nb):
+        idx = np.nonzero(cls == k)[0]
+        if idx.size == 0:
+            continue
+        w = float(np.median(widths[idx]))
+        drawn = max(w, 4.0)
+        g += _draw_paths(ctx, [(paths[i][0], paths[i][1], paths[i][2] * (widths[i] / drawn)) for i in idx], drawn)
+    return g
 
 
 def _p_grooves(S, ctx, rng, p):
@@ -471,11 +505,13 @@ def _p_grooves(S, ctx, rng, p):
         raise ValueError("%s: about %.3g grooves of %g um on this grid are more than can be drawn; lower count_per_mm2, "
                          "length_um or the shape" % (op, expect, length))
     n = int(rng.poisson(expect))
-    paths, ang = _groove_paths(ctx, rng, n, length, lsig,
-                               _num(p["depth_um"], "depth_um", op, 0), _num(p["depth_sigma"], "depth_sigma", op, 0),
-                               _num(p["angle_deg"], "angle_deg", op), _num(p["spread_deg"], "spread_deg", op, 0, 90),
-                               _num(p["wander"], "wander", op, 0), w_px, margin)
-    g = _draw_paths(ctx, paths, w_px)
+    paths, ang, widths = _groove_paths(ctx, rng, n, length, lsig, _num(p["depth_um"], "depth_um", op, 0),
+                                       _num(p["depth_sigma"], "depth_sigma", op, 0),
+                                       _num(p["angle_deg"], "angle_deg", op),
+                                       _num(p["spread_deg"], "spread_deg", op, 0, 90),
+                                       _num(p["wander"], "wander", op, 0), w_px, margin,
+                                       _num(p["width_sigma"], "width_sigma", op, 0, 2))
+    g = _draw_mixed(ctx, paths, widths)
     S["height"] -= g
     rough = _num(p["roughen"], "roughen", op, 0, 1)
     if rough > 0 and g.max() > 0:
@@ -587,8 +623,9 @@ def _p_tool_marks(S, ctx, rng, p):
     if nch:
         crest = r - math.sqrt(r * r - f * f / 4.0)
         w_px = max(1.0, 2.0 / ctx.um)                 # a chip scratch is about 2 µm wide
-        paths, _ = _groove_paths(ctx, rng, nch, 6 * f, 0.5, 0.1 * crest, 0.5, math.degrees(th), 20.0, 0.01, w_px)
-        S["height"] -= _draw_paths(ctx, paths, w_px)
+        paths, _, widths = _groove_paths(ctx, rng, nch, 6 * f, 0.5, 0.1 * crest, 0.5, math.degrees(th), 20.0, 0.01,
+                                         w_px)
+        S["height"] -= _draw_mixed(ctx, paths, widths)
 
 
 def _caps(S, ctx, rng, n, R, depth, depth_sigma, bumps, margin=0.0):
