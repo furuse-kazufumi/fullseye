@@ -311,8 +311,9 @@ def test_d6_every_linked_real_example_has_a_measured_record():
 def test_d6_status_rule_does_not_promote_an_example_that_skipped_its_real_data():
     import gen_maturity as GM
     skipped = [{"id": "x", "data": "real", "executed": True, "real_data_read_in_gate": False}]
-    read = [{"id": "x", "data": "real", "executed": True, "real_data_read_in_gate": True}]
-    assert GM._status(3, 3, skipped) == "verified-synthetic"
+    read = [{"id": "x", "data": "real", "executed": True, "real_data_read_in_gate": True, "capability_ops_used": ["op"]}]
+    other = [dict(read[0], capability_ops_used=[])]               # it reads real data, but uses none of the capability's ops (1.3.7)
+    assert GM._status(3, 3, skipped) == GM._status(3, 3, other) == "verified-synthetic"
     assert GM._status(3, 3, read) == "validated-public-real-data"
     with pytest.raises(GM.MaturityError):
         GM._example_facts("poc_real_coin_metrology", {})          # 記録の無い実データ例は止める
