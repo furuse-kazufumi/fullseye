@@ -66,6 +66,35 @@ int32_t fsk_ball_flight(
     double *v,
     double *w);
 
+/* Pixels uv (2 * n) of n points (x, y, z each) in the camera frame.
+ *
+ * intrinsics: fx, fy, cx, cy, skew. distortion: k1, k2, p1, p2, k3. The derivatives, row u before
+ * row v for every point, may all three be NULL: by_intrinsics (10 * n), by_distortion (10 * n) and
+ * by_point (6 * n).
+ *
+ * Every pointer is null or valid for the stated number of values, and the outputs overlap nothing. */
+int32_t fsk_project_points(
+    const double *intrinsics,
+    const double *distortion,
+    int64_t n,
+    const double *points,
+    double *uv,
+    double *by_intrinsics,
+    double *by_distortion,
+    double *by_point);
+
+/* Removes the lens distortion (k1, k2, p1, p2, k3) from n normalised positions by fixed-point steps.
+ *
+ * Every pointer is null or valid for n values (distortion: 5), and the outputs overlap nothing. */
+int32_t fsk_undistort_points(
+    const double *distortion,
+    int64_t iterations,
+    int64_t n,
+    const double *xd,
+    const double *yd,
+    double *x,
+    double *y);
+
 #ifdef __cplusplus
 }
 #endif

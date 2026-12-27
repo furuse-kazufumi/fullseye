@@ -6,9 +6,10 @@
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
-use fullseye_kernels::{flight, raster, Error};
+use fullseye_kernels::{camera, flight, raster, Error};
 use numpy::{
-    PyReadonlyArray1, PyReadonlyArray2, PyReadwriteArray2, PyReadwriteArray3, PyUntypedArrayMethods,
+    PyReadonlyArray1, PyReadonlyArray2, PyReadwriteArray1, PyReadwriteArray2, PyReadwriteArray3,
+    PyUntypedArrayMethods,
 };
 use pyo3::exceptions::{PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
@@ -142,9 +143,124 @@ fn ball_flight(
     Ok(state)
 }
 
+/// `calib_lm._proj`: pixels of (n, 3) points; `jacobians` = arrays (n, 2, 4 or 5), (n, 2, 5), (n, 2, 3).
+#[pyfunction]
+#[allow(clippy::type_complexity)]
+fn project_points(
+    py: Python<'_>,
+    intrinsics: [f64; 5],
+    distortion: [f64; 5],
+    points: PyReadonlyArray2<'_, f64>,
+    uv: PyReadwriteArray2<'_, f64>,
+    jacobians: Option<(
+        PyReadwriteArray3<'_, f64>,
+        PyReadwriteArray3<'_, f64>,
+        PyReadwriteArray3<'_, f64>,
+    )>,
+) -> PyResult<()> {
+    let camera = camera::Camera {
+        intrinsics,
+        distortion,
+    };
+    let (mut uv, mut jacobians) = (uv, jacobians);
+    let views = match jacobians.as_mut() {
+        None => None,
+        Some((i, d, p)) => Some(camera::Jacobians {
+            intrinsic_count: i.shape()[2],
+            intrinsics: i.as_slice_mut()?,
+            distortion: d.as_slice_mut()?,
+            point: p.as_slice_mut()?,
+        }),
+    };
+    let (points, uv) = (points.as_slice()?, uv.as_slice_mut()?);
+    run(py, move |_| camera::project(&camera, points, uv, views))
+}
+
+/// `calib_lm._undistort_norm` for flat arrays.
+#[pyfunction]
+fn undistort_points(
+    py: Python<'_>,
+    distortion: [f64; 5],
+    iterations: usize,
+    xd: PyReadonlyArray1<'_, f64>,
+    yd: PyReadonlyArray1<'_, f64>,
+    x: PyReadwriteArray1<'_, f64>,
+    y: PyReadwriteArray1<'_, f64>,
+) -> PyResult<()> {
+    let (mut x, mut y) = (x, y);
+    let (from, to) = (
+        (xd.as_slice()?, yd.as_slice()?),
+        (x.as_slice_mut()?, y.as_slice_mut()?),
+    );
+    run(py, move |go_on| {
+        camera::undistort(&distortion, iterations, from, to, go_on)
+    })
+}
+
+/// `calib_lm._Problem.residual_jac`: a camera is (intrinsics, distortion), a pose (rotation, translation).
+#[pyfunction]
+#[allow(clippy::too_many_arguments, clippy::type_complexity)]
+fn calibration_residuals(
+    py: Python<'_>,
+    board: PyReadonlyArray2<'_, f64>,
+    seen: PyReadonlyArray1<'_, f64>,
+    cameras: Vec<([f64; 5], [f64; 5])>,
+    poses: Vec<([f64; 9], [f64; 3])>,
+    relative: Option<([f64; 9], [f64; 3])>,
+    free: Vec<usize>,
+    fixed_cameras: bool,
+    residuals: PyReadwriteArray1<'_, f64>,
+    jacobian: Option<PyReadwriteArray2<'_, f64>>,
+) -> PyResult<()> {
+    let cameras: Vec<_> = cameras
+        .into_iter()
+        .map(|(intrinsics, distortion)| camera::Camera {
+            intrinsics,
+            distortion,
+        })
+        .collect();
+    let poses: Vec<_> = poses
+        .into_iter()
+        .map(|(r, t)| camera::Pose { r, t })
+        .collect();
+    let (mut residuals, mut jacobian) = (residuals, jacobian);
+    let problem = camera::Calibration {
+        board: board.as_slice()?,
+        seen: seen.as_slice()?,
+        cameras: &cameras,
+        poses: &poses,
+        relative: relative.map(|(r, t)| camera::Pose { r, t }),
+        free: &free,
+        fixed_cameras,
+    };
+    if jacobian
+        .as_ref()
+        .is_some_and(|j| j.shape()[1] != problem.parameters())
+    {
+        return Err(PyValueError::new_err(
+            "the Jacobian has another number of columns",
+        ));
+    }
+    let r = residuals.as_slice_mut()?;
+    let j = jacobian.as_mut().map(|j| j.as_slice_mut()).transpose()?;
+    run(py, move |go_on| problem.residuals(r, j, go_on))
+}
+
 /// Adds the kernels and the tuple of their names, `KERNELS`.
 pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(raster_mesh, m)?)?;
     m.add_function(wrap_pyfunction!(ball_flight, m)?)?;
-    m.add("KERNELS", ("raster_mesh", "ball_flight"))
+    m.add_function(wrap_pyfunction!(project_points, m)?)?;
+    m.add_function(wrap_pyfunction!(undistort_points, m)?)?;
+    m.add_function(wrap_pyfunction!(calibration_residuals, m)?)?;
+    m.add(
+        "KERNELS",
+        (
+            "raster_mesh",
+            "ball_flight",
+            "project_points",
+            "undistort_points",
+            "calibration_residuals",
+        ),
+    )
 }

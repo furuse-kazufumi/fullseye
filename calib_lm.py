@@ -46,6 +46,7 @@ import numpy as np
 
 import calib as _calib
 import camera as _camera
+import native_kernels
 from jacobian_stats import scaled_jacobian_covariance
 
 _DIST_MODELS = {"none": (), "k1": (0,), "k1k2": (0, 1), "k1k2p1p2": (0, 1, 2, 3),
@@ -139,12 +140,12 @@ def _skew(v):
                      np.stack([-v[:, 1], v[:, 0], z], -1)], 1)
 
 
-def _proj(Xc, intr, dist, jac=True):
+def _proj(Xc, intr, dist, jac=True, native=True):
     """カメラ座標の点 → 画素 (u, v) と、内部・歪み・点への微分。
 
     Project camera-frame points with the Brown-Conrady model. Returns ``uv (N,2)`` and, if ``jac``,
     ``J_intr (N,2,4/5)`` (fx, fy, cx, cy[, skew]), ``J_dist (N,2,5)``
-    (k1, k2, p1, p2, k3), ``J_X (N,2,3)``."""
+    (k1, k2, p1, p2, k3), ``J_X (N,2,3)``. ``native=False`` keeps the last bits of the Python code."""
     intr = tuple(float(v) for v in intr)
     if len(intr) == 4:
         fx, fy, cx, cy = intr
@@ -153,6 +154,10 @@ def _proj(Xc, intr, dist, jac=True):
         fx, fy, cx, cy, skew = intr
     else:
         raise ValueError("_proj: intr must be (fx, fy, cx, cy[, skew])")
+    if native:
+        done = native_kernels.try_project_points(Xc, intr, dist, jac)
+        if done is not None:
+            return done
     k1, k2, p1, p2, k3 = dist
     X, Y, Z = Xc[:, 0], Xc[:, 1], Xc[:, 2]
     x, y = X / Z, Y / Z
@@ -223,6 +228,9 @@ def _pattern(p, op):
 
 def _undistort_norm(xd, yd, dist, iters=30):
     """歪んだ正規化座標 → 理想の正規化座標(固定点反復)。Fixed-point inverse of the distortion."""
+    done = native_kernels.try_undistort_points(xd, yd, dist, iters)
+    if done is not None:
+        return done
     k1, k2, p1, p2, k3 = dist
     x, y = xd.copy(), yd.copy()
     for _ in range(iters):
@@ -559,6 +567,9 @@ class _Problem:
         return self.ncam * self.n_cam_params() + 6 * len(self.poses) + (6 if self.rel is not None else 0)
 
     def residual_jac(self, want_jac=True):
+        done = native_kernels.try_calibration_residuals(self, want_jac)
+        if done is not None:
+            return done
         nc = self.n_cam_params()
         P = self.n_params()
         res, rows = [], []
@@ -574,10 +585,10 @@ class _Problem:
                 if np.any(Xc[:, 2] <= 0):
                     raise ValueError("a board point went behind the camera during refinement")
                 if not want_jac:
-                    uv = _proj(Xc, intr, dist, jac=False)
+                    uv = _proj(Xc, intr, dist, jac=False, native=False)
                     res.append((uv - self.views[c][i]).reshape(-1))
                     continue
-                uv, Ji, Jd, JX = _proj(Xc, intr, dist)
+                uv, Ji, Jd, JX = _proj(Xc, intr, dist, native=False)
                 res.append((uv - self.views[c][i]).reshape(-1))
                 J = np.zeros((len(Xc), 2, P))
                 if nc:

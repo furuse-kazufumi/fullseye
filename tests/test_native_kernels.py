@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 import ballistics
+import calib_lm
 import native_filters
 import native_gate
 import native_kernels
@@ -135,10 +136,10 @@ def _flights(n):
         yield bp, rng.normal(0, 2, 3), rng.normal(0, 20, 3) * (i % 11 != 0), w, float(rng.choice([1e-3, 2e-3, 0.02]))
 
 
-def _both(monkeypatch, call):
+def _both(monkeypatch, call, native="auto"):
     """Result or exception of the native and of the Python way."""
     out = []
-    for backend in ("auto", "python"):
+    for backend in (native, "python"):
         monkeypatch.setenv("FULLSEYE_KERNELS_BACKEND", backend)
         native_filters.clear_native_routes()
         with np.errstate(all="ignore"):
@@ -213,6 +214,110 @@ def test_a_fit_uses_the_native_flight(monkeypatch):
     assert route == "native" and got.keys() == want.keys()
     for k in want:
         np.testing.assert_array_equal(got[k], want[k], err_msg=k)
+
+
+# ------------------------------------------------------------------ the camera model
+
+def _cameras(n, seed=5):
+    rng = np.random.default_rng(seed)
+    for i in range(n):
+        intr = np.array([800.0, 790, 320, 240, 1.5]) * rng.uniform(0.7, 1.3, 5)
+        dist = np.array([0.2, 0.1, 0.004, 0.004, 0.05]) * rng.normal(size=5) * (i % 4 != 0)
+        yield intr[:4 + i % 2], dist, rng
+
+
+def _near(got, want, size=0.0):
+    """2.3e-10 of the value, or of the numbers that it is the difference of."""
+    assert got.dtype == want.dtype and got.shape == want.shape
+    np.testing.assert_allclose(got, want, rtol=2.3e-10, atol=2.3e-10 * size)
+
+
+@needs_core
+def test_projection_and_its_derivatives(monkeypatch):
+    for intr, dist, rng in _cameras(24):
+        X = np.column_stack([rng.uniform(-0.6, 0.6, (40, 2)), rng.uniform(1, 3, 40)])[:rng.integers(1, 41)]
+        for points in (X, X[::-1], np.asfortranarray(X)):
+            got, route, want, _ = _both(monkeypatch, lambda p=points: calib_lm._proj(p, intr, dist))
+            assert route == "native"
+            for g, w in zip(got, want, strict=True):
+                _near(g, w, np.abs(w).max())
+            only, _, _, _ = _both(monkeypatch, lambda p=points: calib_lm._proj(p, intr, dist, jac=False))
+            np.testing.assert_array_equal(only, got[0])
+
+
+@needs_core
+def test_distortion_removal(monkeypatch):
+    for intr, dist, rng in _cameras(24):
+        xd, yd = rng.uniform(-0.5, 0.5, (2, 9, 14))
+        for a, b in ((xd, yd), (xd[::2, ::-1], yd[::2, ::-1]), (xd.T, yd.T), (xd[0], yd[0])):
+            got, route, want, _ = _both(monkeypatch, lambda p=a, q=b: calib_lm._undistort_norm(p, q, dist, iters=50))
+            assert route == "native"
+            _near(got[0], want[0], 1.0)
+            _near(got[1], want[1], 1.0)
+
+
+@needs_core
+def test_camera_inputs_that_python_keeps(monkeypatch):
+    lens = np.array([0.1, 0, 0, 0, 0])
+    x = np.linspace(-0.4, 0.4, 6)
+    bad = x.copy()
+    bad[2] = np.nan
+    calls = [lambda: calib_lm._undistort_norm(bad, x, lens), lambda: calib_lm._undistort_norm(x * 1e200, x, lens),
+             lambda: calib_lm._undistort_norm(x.astype(np.float32), x, lens),
+             lambda: calib_lm._undistort_norm(x[:1], x, lens)]
+    calls += [lambda z=z: calib_lm._proj(np.array([[0.1, 0.2, z]]), (800.0, 800, 0, 0), lens, jac=False)
+              for z in (0.0, np.nan)]
+    for i, call in enumerate(calls):
+        got, route, want, _ = _both(monkeypatch, call)
+        assert route == "python", i
+        np.testing.assert_array_equal(np.asarray(got), np.asarray(want), err_msg=str(i))
+
+
+@needs_core
+@pytest.mark.parametrize("cameras", [1, 2])
+@pytest.mark.parametrize("fixed", [False, True])
+@pytest.mark.parametrize("free", [(), (0, 1), (0, 1, 2, 3, 4), (4, 0)])
+def test_residuals_of_a_calibration(monkeypatch, cameras, fixed, free):
+    rng = np.random.default_rng(8)
+    obj = calib_lm.checkerboard_points((5, 4), 0.03)[:, :2]
+    poses = [(calib_lm._exp(rng.normal(0, 0.3, 3)), np.array([0.01, 0.02, 0.6]) + rng.normal(0, 0.02, 3))
+             for _ in range(4)]
+    cams = [[np.array([800.0, 810, 320, 240]), rng.normal(0, 0.02, 5)] for _ in range(cameras)]
+    rel = (calib_lm._exp(rng.normal(0, 0.1, 3)), np.array([-0.1, 0.0, 0.01])) if cameras == 2 else None
+    views = [[rng.uniform(100, 500, (len(obj), 2)) for _ in poses] for _ in cams]
+    problem = calib_lm._Problem(obj, views, cams, poses, rel, free, fixed)
+    got, route, want, _ = _both(monkeypatch, problem.residual_jac, "native")
+    assert route == "native"
+    _near(got[0], want[0], 500.0)
+    _near(got[1], want[1], np.abs(want[1]).max())
+    only, _, _, _ = _both(monkeypatch, lambda: problem.residual_jac(want_jac=False), "native")
+    np.testing.assert_array_equal(only, got[0])
+    poses[1] = (poses[1][0], -poses[1][1])                          # a board behind the camera
+    got, _, want, _ = _both(monkeypatch, problem.residual_jac, "native")
+    assert got == want and got[0] is ValueError
+
+
+@needs_core
+def test_a_calibration_keeps_its_bits_unless_asked(monkeypatch):
+    rng = np.random.default_rng(3)
+    obj = calib_lm.checkerboard_points((7, 5), 0.03)[:, :2]
+    K, lens = (800.0, 805.0, 320.0, 240.0), (-0.1, 0.02, 0.001, 0.0, 0.0)
+    views = [calib_lm._proj(np.column_stack([obj, np.zeros(len(obj))]) @ calib_lm._exp(rng.normal(0, 0.3, 3)).T
+                            + [-0.09, -0.06, 0.5], K, lens, jac=False) + rng.normal(0, 0.1, (len(obj), 2))
+             for _ in range(5)]
+
+    def fit():
+        return calib_lm.camera_calibration_lm(obj, views, image_shape=(480, 640))
+    same, _, want, _ = _both(monkeypatch, fit)
+    for k in ("K", "dist", "residuals", "covariance"):
+        np.testing.assert_array_equal(same[k], want[k], err_msg=k)
+    assert same["iterations"] == want["iterations"]
+    asked, _, _, _ = _both(monkeypatch, fit, "native")
+    assert asked["reproj_rms"] == pytest.approx(want["reproj_rms"], rel=2.3e-10)
+    # The end of a fit moves with rounding; what counts is that it moves far less than the fit is uncertain.
+    std = np.sqrt(np.diag(want["covariance"]))[4:9]
+    assert np.all(np.abs(asked["dist"] - want["dist"]) < 1e-4 * std)
+    np.testing.assert_allclose(asked["K"], want["K"], rtol=1e-7)
 
 
 # ------------------------------------------------------------------ without the core
@@ -321,3 +426,33 @@ def test_c_flight_has_the_bits_of_python(monkeypatch):
         ball[1] = 0.0
         moving = bp["rho"] > 0
         assert call(ptr(ball), real(0), real(dt), long(n), ptr(start), None, None, None) == (-4 if moving else 0)
+
+
+def test_c_camera_gives_the_numbers_of_python(monkeypatch):
+    """Set FULLSEYE_KERNELS_LIB to the built fullseye_kernels_capi library."""
+    import ctypes
+    import os
+    path = os.environ.get("FULLSEYE_KERNELS_LIB")
+    if not path:
+        pytest.skip("FULLSEYE_KERNELS_LIB is not set")
+    lib, long = ctypes.CDLL(path), ctypes.c_int64
+    ptr = lambda x: None if x is None else x.ctypes.data_as(ctypes.c_void_p)  # noqa: E731
+    monkeypatch.setenv("FULLSEYE_KERNELS_BACKEND", "python")
+    for intr, dist, rng in _cameras(8):
+        intr = np.r_[intr, 0.0][:5]
+        X = np.column_stack([rng.uniform(-0.5, 0.5, (30, 2)), rng.uniform(1, 3, 30)])
+        want = calib_lm._proj(X, intr, dist)
+        out = [np.full(w.shape, np.nan) for w in want]
+        assert lib.fsk_project_points(ptr(intr), ptr(dist), long(30), ptr(X), *(ptr(o) for o in out)) == 0
+        for o, w in zip(out, want, strict=True):
+            _near(o, w, np.abs(w).max())
+        assert lib.fsk_project_points(ptr(intr), ptr(dist), long(30), ptr(X), ptr(out[0]), None, None, None) == 0
+        assert lib.fsk_project_points(ptr(intr), ptr(dist), long(30), ptr(X), ptr(out[0]), ptr(out[1]), None, None) == -1
+        assert lib.fsk_project_points(ptr(intr), ptr(dist), long(-3), ptr(X), ptr(out[0]), None, None, None) == -2
+        xd, yd = X[:, 0].copy(), X[:, 1].copy()
+        x, y = np.empty(30), np.empty(30)
+        assert lib.fsk_undistort_points(ptr(dist), long(30), long(30), ptr(xd), ptr(yd), ptr(x), ptr(y)) == 0
+        for g, w in zip((x, y), calib_lm._undistort_norm(xd, yd, dist), strict=True):
+            _near(g, w, 1.0)
+        xd[3] = np.nan
+        assert lib.fsk_undistort_points(ptr(dist), long(30), long(30), ptr(xd), ptr(yd), ptr(x), ptr(y)) == -4

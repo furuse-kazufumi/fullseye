@@ -8,7 +8,7 @@
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
-use fullseye_kernels::{flight, raster, Error};
+use fullseye_kernels::{camera, flight, raster, Error};
 
 /// The function did its work.
 pub const FSK_OK: i32 = 0;
@@ -206,5 +206,100 @@ pub unsafe extern "C" fn fsk_ball_flight(
         flight::fly(&ball, &mut end, h, count, path, &mut || true).map_err(code)?;
         state.copy_from_slice(&end);
         Ok(())
+    })
+}
+
+/// Pixels `uv` (2 * n) of n points (x, y, z each) in the camera frame.
+///
+/// `intrinsics`: fx, fy, cx, cy, skew. `distortion`: k1, k2, p1, p2, k3. The derivatives, row u before
+/// row v for every point, may all three be NULL: `by_intrinsics` (10 * n), `by_distortion` (10 * n) and
+/// `by_point` (6 * n).
+///
+/// # Safety
+/// Every pointer is null or valid for the stated number of values, and the outputs overlap nothing.
+#[no_mangle]
+pub unsafe extern "C" fn fsk_project_points(
+    intrinsics: *const f64,
+    distortion: *const f64,
+    n: i64,
+    points: *const f64,
+    uv: *mut f64,
+    by_intrinsics: *mut f64,
+    by_distortion: *mut f64,
+    by_point: *mut f64,
+) -> i32 {
+    finish(|| {
+        let without = by_intrinsics.is_null() && by_distortion.is_null() && by_point.is_null();
+        // SAFETY: the sizes are those that the caller promises.
+        let (camera, points, uv, jacobians) = unsafe {
+            let jacobians = if without {
+                None
+            } else {
+                Some(camera::Jacobians {
+                    intrinsics: output(by_intrinsics, size(&[n, 10])?)?,
+                    distortion: output(by_distortion, size(&[n, 10])?)?,
+                    point: output(by_point, size(&[n, 6])?)?,
+                    intrinsic_count: 5,
+                })
+            };
+            let camera = camera_from(intrinsics, distortion)?;
+            (
+                camera,
+                input(points, size(&[n, 3])?)?,
+                output(uv, size(&[n, 2])?)?,
+                jacobians,
+            )
+        };
+        camera::project(&camera, points, uv, jacobians).map_err(code)
+    })
+}
+
+/// # Safety
+/// Both pointers are null or valid for five values.
+unsafe fn camera_from(
+    intrinsics: *const f64,
+    distortion: *const f64,
+) -> Result<camera::Camera, i32> {
+    let (mut i, mut d) = ([0.0; 5], [0.0; 5]);
+    // SAFETY: the caller promises five values.
+    unsafe {
+        i.copy_from_slice(input(intrinsics, 5)?);
+        d.copy_from_slice(input(distortion, 5)?);
+    }
+    Ok(camera::Camera {
+        intrinsics: i,
+        distortion: d,
+    })
+}
+
+/// Removes the lens distortion (k1, k2, p1, p2, k3) from n normalised positions by fixed-point steps.
+///
+/// # Safety
+/// Every pointer is null or valid for n values (`distortion`: 5), and the outputs overlap nothing.
+#[no_mangle]
+pub unsafe extern "C" fn fsk_undistort_points(
+    distortion: *const f64,
+    iterations: i64,
+    n: i64,
+    xd: *const f64,
+    yd: *const f64,
+    x: *mut f64,
+    y: *mut f64,
+) -> i32 {
+    finish(|| {
+        let count = size(&[n])?;
+        let steps = usize::try_from(iterations).map_err(|_| FSK_E_SIZE)?;
+        // SAFETY: the sizes are those that the caller promises.
+        let (d, from, to) = unsafe {
+            let from = (input(xd, count)?, input(yd, count)?);
+            (
+                input(distortion, 5)?,
+                from,
+                (output(x, count)?, output(y, count)?),
+            )
+        };
+        let mut lens = [0.0; 5];
+        lens.copy_from_slice(d);
+        camera::undistort(&lens, steps, from, to, &mut || true).map_err(code)
     })
 }

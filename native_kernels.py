@@ -22,6 +22,17 @@ import native_gate
 MIN_WORK = {
     "raster_mesh": 1,          # triangles
     "ball_flight": 2,          # steps
+    "project_points": 1,       # points
+    "undistort_points": 1,     # points
+    "calibration_residuals": 1,  # observed points
+}
+
+
+#: Kernels that only ``FULLSEYE_KERNELS_BACKEND=native`` uses, with the reason / 明示した時だけ使う核。
+ON_REQUEST = {
+    # The fit stops where the cost no longer falls, at the level of rounding: distortion coefficients then
+    # differ by about 1e-6 of their value. The Python fit differs as much between two BLAS kernels.
+    "calibration_residuals": "a fit on these residuals ends up to 2e-6 away from the Python fit",
 }
 
 
@@ -34,6 +45,9 @@ def _kernel(name: str, work: int):
     label = "kernel:" + name
     if mode == "python":
         native_filters._record(label, "python", "explicit Python backend")
+        return None, mode
+    if mode == "auto" and name in ON_REQUEST:
+        native_filters._record(label, "python", ON_REQUEST[name])
         return None, mode
     if mode == "auto" and work < MIN_WORK[name]:
         native_filters._record(label, "python", "too small to gain")
@@ -51,7 +65,7 @@ def _kernel(name: str, work: int):
     return function, mode
 
 
-def _run(name: str, function, mode: str, *args):
+def _run(name: str, function, mode: str, *args, bits: bool = True):
     """``(used, result)``. A refusal of the kernel leads back to Python / 断られたら Python へ戻す。"""
     label = "kernel:" + name
     try:
@@ -61,7 +75,8 @@ def _run(name: str, function, mode: str, *args):
         if mode == "native":
             raise RuntimeError("native kernel %s failed: %s" % (name, error)) from error
         return False, None
-    native_filters._record(label, "native", "same bits as the Python loop")
+    native_filters._record(label, "native",
+                           "same bits as the Python loop" if bits else "within 2.3e-10 of the Python loop")
     return True, result
 
 
@@ -106,10 +121,68 @@ def try_ball_flight(p, v, w, bp, h, steps, *, thrust=None, path=True):
     out = None
     if path:
         out = (np.empty((steps + 1, 3)), np.empty((steps + 1, 3)), None if w is None else np.empty((steps + 1, 3)))
-    used, end = _run("ball_flight", function, mode, ball, state, h, steps, out)
+    used, end = _run("ball_flight", function, mode, ball, state, h, steps, out,
+                     bits=ball[5] is not None)
     if not used:
         return None
     return out if path else (np.asarray(end[:3]), np.asarray(end[3:6]), np.asarray(end[6:]))
 
 
-__all__ = ["MIN_WORK", "try_ball_flight", "try_raster_mesh"]
+def try_project_points(Xc, intr, dist, jac):
+    """``calib_lm._proj``: ``uv`` or ``(uv, J_intr, J_dist, J_X)``, None = run the Python code."""
+    function, mode = _kernel("project_points", len(Xc))
+    if function is None:
+        return None
+    n, m = len(Xc), len(intr)
+    points = np.ascontiguousarray(Xc)
+    uv = np.empty((n, 2))
+    jacobians = (np.empty((n, 2, m)), np.empty((n, 2, 5)), np.empty((n, 2, 3))) if jac else None
+    used, _ = _run("project_points", function, mode, (*intr, 0.0)[:5], tuple(dist), points, uv, jacobians,
+                   bits=False)
+    if not used:
+        return None
+    return (uv, *jacobians) if jac else uv
+
+
+def try_undistort_points(xd, yd, dist, iterations):
+    """``calib_lm._undistort_norm``: ``(x, y)``, None = run the Python code."""
+    function, mode = _kernel("undistort_points", getattr(xd, "size", 0))
+    if function is None:
+        return None
+    if not (isinstance(xd, np.ndarray) and isinstance(yd, np.ndarray) and xd.shape == yd.shape):
+        native_filters._record("kernel:undistort_points", "python", "unusual input")
+        return None
+    x, y = np.empty(xd.shape), np.empty(xd.shape)
+    used, _ = _run("undistort_points", function, mode, tuple(dist), iterations, xd.ravel(), yd.ravel(),
+                   x.reshape(-1), y.reshape(-1), bits=False)
+    return (x, y) if used else None
+
+
+def try_calibration_residuals(problem, want_jac):
+    """``calib_lm._Problem.residual_jac``: ``r`` or ``(r, J)``, None = run the Python code."""
+    n = len(problem.obj3)
+    rows = 2 * n * problem.ncam * len(problem.poses)
+    function, mode = _kernel("calibration_residuals", rows // 2)
+    if function is None:
+        return None
+
+    def pose(p):
+        return np.asarray(p[0], np.float64).reshape(-1).tolist(), np.asarray(p[1], np.float64).tolist()
+
+    r = np.empty(rows)
+    J = np.empty((rows, problem.n_params())) if want_jac else None
+    # "auto": a trial step that puts the board behind a camera is refused, and Python raises its ValueError.
+    used, _ = _run(
+        "calibration_residuals", function, "auto", np.ascontiguousarray(problem.obj3),
+        np.concatenate([np.asarray(v, np.float64).reshape(-1) for views in problem.views for v in views]),
+        [((*np.asarray(intr, np.float64).tolist(), 0.0)[:5], np.asarray(dist, np.float64).tolist())
+         for intr, dist in problem.cams],
+        [pose(p) for p in problem.poses], None if problem.rel is None else pose(problem.rel),
+        list(problem.free_dist), bool(problem.fix_intr), r, J, bits=False)
+    if not used:
+        return None
+    return (r, J) if want_jac else r
+
+
+__all__ = ["MIN_WORK", "ON_REQUEST", "try_ball_flight", "try_calibration_residuals", "try_project_points",
+           "try_raster_mesh", "try_undistort_points"]
