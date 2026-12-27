@@ -294,6 +294,11 @@ class FeatureModel(Picking):
             values, lengths, numbers, table = arrays[:4]
             if table.ndim != 2 or len(table) != len(meta["keys"]) or table.shape[1] != len(numbers):
                 raise ValueError
+            pixels, last = height * width * int(meta.get("layers") or 1), len(numbers)
+            if (height < 1 or width < 1 or not 0 < pixels <= MAX_PIXELS or any(a.ndim != 1 or a.dtype.kind not in "iu" for a in (values, lengths, numbers))
+                    or len(values) != len(lengths) or values.min() < 0 or values.max() > last or lengths.min() < 0
+                    or len(arrays) > 4 and (arrays[4].shape[:2] != (height, width) or arrays[4].shape[2:] not in ((), (3,), (4,)))):
+                raise ValueError
         except (KeyError, TypeError, ValueError):
             raise ValueError("this is no table of features: make it with fullseye.show(labels, kind=\"features\")") from None
         self.shape, self.scale, self.unit = (height, width), float(meta.get("scale", 1)), str(meta.get("unit", "px"))

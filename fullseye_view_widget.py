@@ -434,6 +434,8 @@ def qimage(QtGui, samples):
     """A QImage with its own copy of the 8 bit samples."""
     formats = QtGui.QImage.Format
     samples = np.ascontiguousarray(samples)
+    if samples.dtype != np.uint8 or samples.ndim not in (2, 3) or samples.size == 0 or samples.shape[2:] not in ((), (3,), (4,)):
+        raise ValueError("no picture: %s of %s" % ("x".join(map(str, samples.shape)) or "one number", samples.dtype))      # Qt would read behind the end
     channels = samples.shape[2] if samples.ndim == 3 else 1
     kind = {1: formats.Format_Grayscale8, 3: formats.Format_RGB888, 4: formats.Format_RGBA8888}[channels]
     return QtGui.QImage(samples.data, samples.shape[1], samples.shape[0], samples.strides[0], kind).copy()

@@ -2247,20 +2247,8 @@ def serve(endpoint):
 
         # -- show ----------------------------------------------------------------------- #
         def item(self, header, body):
-            import numpy as np
-            one, arrays, at = header["item"], [], 0
-            for spec in one["arrays"]:
-                kind = np.dtype(spec["dtype"])
-                if kind.kind not in "biuf":
-                    raise ValueError("numbers of the type %s are not accepted" % spec["dtype"])
-                count = 1
-                for side in spec["shape"]:
-                    count *= int(side)
-                if count <= 0 or at + count * kind.itemsize > len(body):
-                    raise ValueError("the picture does not have the announced size")
-                arrays.append(np.frombuffer(body, kind, count, at).reshape(spec["shape"]))
-                at += count * kind.itemsize
-            return {"kind": one["kind"], "label": str(one.get("label") or "")[:200], "meta": one.get("meta") or {}, "arrays": arrays}
+            from fullseye_view_source import _received
+            return _received(header.get("item"), body, header.get("bytes", 0), fullseye_view.KINDS)
 
         def show(self, conversation, header, body, socket):
             name = self.own(conversation, header.get("window") or "main")
@@ -2350,17 +2338,25 @@ def serve(endpoint):
                 if answer is None:
                     continue
                 self.waiting.remove(job)
-                if "error" not in answer:
-                    answer.update(window="W%d" % window.number, name=window.name, new_window=job["fresh"])
-                    if answer.get("shown") and window.pane is not None and window.pane.describe().get("content"):
-                        answer["content"] = window.pane.describe()["content"]      # after append=True: the whole, not the piece that came
-                    if job.get("remark"):
-                        answer["remark"] = job["remark"]
-                    answer.update(job["left"])
-                    if job["dropped"][0]:
-                        answer.update(dropped=job["dropped"][0], dropped_why=job["dropped"][1])
-                    answer.update(self.short(window.conversation, job["changed"]))
+                try:
+                    self.complete(job, window, answer)
+                except Exception as exc:                         # noqa: BLE001 - whoever waits must hear something, and the others wait, too
+                    sys.excepthook(*sys.exc_info())
+                    answer = {"error": "the content cannot be described (%s: %s)" % (type(exc).__name__, exc)}
                 self.reply(job["socket"], answer)
+
+        def complete(self, job, window, answer):
+            """What the answer to ``show`` says besides ``shown``."""
+            if "error" not in answer:
+                answer.update(window="W%d" % window.number, name=window.name, new_window=job["fresh"])
+                if answer.get("shown") and window.pane is not None and window.pane.describe().get("content"):
+                    answer["content"] = window.pane.describe()["content"]      # after append=True: the whole, not the piece that came
+                if job.get("remark"):
+                    answer["remark"] = job["remark"]
+                answer.update(job["left"])
+                if job["dropped"][0]:
+                    answer.update(dropped=job["dropped"][0], dropped_why=job["dropped"][1])
+                answer.update(self.short(window.conversation, job["changed"]))
 
         def room(self, header, screens, windows, content=None):
             """The *screens*, with what the terminal of the caller leaves free; the side of it where *windows* stand comes first."""
