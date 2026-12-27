@@ -25,6 +25,15 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   same answers to the last bit. `trace_rays`, `lens_gpu`, `lensrender` and `raytrace3d` cut at
   `ap * clip_scale`; the pupil, `aim="stop"` and the drawings use `ap` as before.
 
+### Lens files: older vignetting rows are read
+
+- `lens_file_read` now reads the older names of the per-field vignetting factors (`ZVDX`, `ZVDY`,
+  `ZVCX`, `ZVCY`, `ZVAN`) as `VDXN` … `VANN`. They used to be listed as an unknown setting and dropped,
+  so the off-axis beam was traced without vignetting. Before and after, the bundled example with
+  `ZVDY 0 -0.1 -0.2` and `ZVCY 0 0.1 0.3` (`spot_stats(..., rings=6)`): RMS at 14 degrees 0.017300 mm
+  before, 0.014448 mm now; at 20 degrees 0.012405 mm before, 0.010600 mm now, the same as with
+  `VDYN` / `VCYN`.
+
 ## 1.3.5 — 2026-12-27
 
 ### Defaults that changed since 1.3.4

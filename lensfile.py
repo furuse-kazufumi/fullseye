@@ -40,7 +40,7 @@ and float-by-stop-size (``FLOA``), field types angle (``FTYP 0``), object height
 paraxial chief ray), up to 12 fields with weights, wavelengths (``WAVM`` /
 ``WAVL``) with weights and the primary one (``PWAV``), surface apertures
 (``CLAP`` / ``FLAP`` → ``ap``), the per-field vignetting factors
-(``VDXN`` / ``VDYN`` / ``VCXN`` / ``VCYN`` / ``VANN`` → ``system["vignetting"]``, applied by
+(``VDXN`` / ``VDYN`` / ``VCXN`` / ``VCYN`` / ``VANN``, or the older ``ZVDX`` / ``ZVDY`` / ``ZVCX`` / ``ZVCY`` / ``ZVAN`` → ``system["vignetting"]``, applied by
 ``raytrace`` as a pupil decentre / compression, and written back), glasses by catalogue name (Fullseye's material
 table or your ``.agf`` files — the file's own n_d is checked against the
 catalogue to 5e-4, so a same-named glass from another maker is refused), model
@@ -178,7 +178,10 @@ _FIELD_TYPES = {0: "angle", 1: "object_height", 2: "paraxial_image_height", 3: "
 #: Keywords read into the model.
 _READ_TOP = frozenset(("VERS", "MODE", "NAME", "NOTE", "UNIT", "ENPD", "FNUM", "FLOA", "OBNA", "FTYP",
                        "XFLN", "YFLN", "XFLD", "YFLD", "FWGN", "FWGT", "WAVM", "WAVL", "WWGT", "PWAV",
-                       "GCAT", "RAIM", "VDXN", "VDYN", "VCXN", "VCYN", "VANN", "ENVD", "MNUM"))
+                       "GCAT", "RAIM", "VDXN", "VDYN", "VCXN", "VCYN", "VANN", "ENVD", "MNUM",
+                       "ZVDX", "ZVDY", "ZVCX", "ZVCY", "ZVAN"))
+#: Older files write the per-field vignetting factors under these names (R087 R03); same values, same order.
+_OLD_VIGNETTING = {"ZVDX": "VDXN", "ZVDY": "VDYN", "ZVCX": "VCXN", "ZVCY": "VCYN", "ZVAN": "VANN"}
 _READ_SURF = frozenset(("SURF", "TYPE", "CURV", "DISZ", "GLAS", "CONI", "PARM", "DIAM", "STOP", "COMM",
                         "FLAP", "CLAP", "PZUP", "PPAR", "OBDC", "SQAP", "OBSC", "ELAP", "SCBD"))
 
@@ -562,8 +565,8 @@ def _parse(text, op):
                 top["wwgt"] = [_num(a, "WWGT", op) for a in args]
             elif kw == "PWAV":
                 top["pwav"] = _int_num(args[0], "PWAV", op)
-            elif kw in ("VDXN", "VDYN", "VCXN", "VCYN", "VANN"):
-                top["vign"][kw] = [_num(a, kw, op) for a in args]
+            elif kw in ("VDXN", "VDYN", "VCXN", "VCYN", "VANN") or kw in _OLD_VIGNETTING:
+                top["vign"][_OLD_VIGNETTING.get(kw, kw)] = [_num(a, kw, op) for a in args]
             elif kw == "ENVD":
                 top["envd"] = [_num(a, "ENVD", op) for a in args[:3]]
             elif kw == "MNUM":
