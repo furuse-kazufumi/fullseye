@@ -593,14 +593,14 @@ def arm_clearance(arm: dict, q_rad, *, floor_z_m=None, sheet_pose=None, sheet_si
         raise ValueError("arm_clearance: this arm has no body; give radius_m, the thickness of its links")
     size = _char_length(arm)
     at = np.asarray(arm.get("tool_start", (0.0, 0.0, 0.0)), float)      # in the frame of the last link
-    flange, held = links[:, -1, :3, 3], np.linalg.norm(at) > 1e-9
-    begin = links[:, -1, :3, :3] @ at + flange if held else flange
+    flange, bent = links[:, -1, :3, 3], np.linalg.norm(at) > 1e-9
+    begin = links[:, -1, :3, :3] @ at + flange if bent else flange
     # which rods are the tool and its mount is known by their place in the list: a part of the body may have the same name
     n_body, at_tool, at_mount = len(rods), -1, -1
     if np.linalg.norm(np.asarray(arm["tool"])[:3, 3] - at) > 1e-9:
         at_tool = len(rods)
         rods.append(("tool", begin, tip[:, :3, 3], r_tool))
-    if held:
+    if bent:
         at_mount = len(rods)
         rods.append(("tool mount", flange, begin, r_tool))
 
@@ -648,7 +648,7 @@ def arm_clearance(arm: dict, q_rad, *, floor_z_m=None, sheet_pose=None, sheet_si
                 continue
             if (i, j) == (at_tool, at_mount):          # one stiff part, bent at the start of the tool
                 gap = _segments(a, b, c, d)
-            elif held and j in (at_tool, at_mount):
+            elif bent and j in (at_tool, at_mount):
                 gap = _pair_bent(a, b, flange, begin, tip[:, :3, 3], r + s)[j == at_mount]
             else:
                 gap = _pair(a, b, c, d, r + s)
