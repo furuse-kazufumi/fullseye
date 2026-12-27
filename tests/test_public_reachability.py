@@ -244,7 +244,7 @@ _INTERNAL = {
     # ★2026-12-27(feat/windows-135): 窓の種類(表・文字・数・グラフ、3-D の立方体、図、特徴量、分布、レンズ、動画、処理時間、色の帯)。
     #   利用者の入口は fullseye.show / windows / Drawing / as_drawing / Cycles と `fullseye show`・`windows`・`chart`。下はその内側の部品。
     "fullseye_view_text": 47, "fullseye_view_tools": 6, "fullseye_view_nook": 2, "fullseye_view_overlays": 2, "fullseye_view_kinds": 5, "fullseye_diagram_model": 9, "fullseye_diagram_pane": 4,
-    "fullseye_view_choice": 4, "fullseye_view_levels": 3, "fullseye_view_select": 2, "fullseye_view_features_measure": 10, "fullseye_view_features_model": 11, "fullseye_view_features_pane": 1,
+    "fullseye_view_choice": 4, "fullseye_view_levels": 3, "fullseye_view_select": 2, "fullseye_view_conditions": 35, "fullseye_view_features_board": 2, "fullseye_view_features_measure": 10, "fullseye_view_features_model": 11, "fullseye_view_features_pane": 1,
     "fullseye_view_features_words": 2, "fullseye_view_chart_pane": 3, "fullseye_view_chart_words": 4, "fullseye_view_lens_model": 3,
     "fullseye_view_lens_pane": 3, "fullseye_view_lens_result": 3, "fullseye_view_lens_trace": 8, "fullseye_view_lens_words": 2,
     "fullseye_view_video_engine": 2, "fullseye_view_video_model": 4, "fullseye_view_video_pane": 2, "fullseye_view_video_sheet": 3,
@@ -625,7 +625,9 @@ def test_pending_exposure_shrinks_when_fixed():
 # 2026-12-27 窓のボタンの列(feat/window-tool-side): 2158 → 2163(+5)。fullseye_view_tools(列の側の決まりと windows.json)。内側の部品。
 # 2026-12-27 立方体を隅へ・隠す: 2163 → 2165(+2)。fullseye_view_nook(隅に隠れる小さな物)。内側の部品。
 # 2026-12-27 重ねて出す物: 2165 → 2167(+2)。fullseye_view_overlays(read と Overlays)。入口は show(overlays=…) と windows("overlays")。内側の部品。
-_HIDDEN_FUNCTIONS_TODAY = 2167
+# 2026-12-27 領域の表の条件を組み立てる板・名前の一覧・ヒストグラムのつまみ: 2167 → 2204(+37)。fullseye_view_conditions(窓なし)と
+#   fullseye_view_features_board(描く側)。入口は show と windows("do", ..., what="where …" / "names")。内側の部品。
+_HIDDEN_FUNCTIONS_TODAY = 2204
 
 
 def _hidden_total():

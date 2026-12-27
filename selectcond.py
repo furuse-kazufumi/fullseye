@@ -13,6 +13,7 @@ The text of a condition (it is read by the parser in this file, never by ``eval`
     area > 200                              <  <=  >  >=  ==  !=
     10 <= area <= 20                        both ends
     area in [10, 20]                        both ends included; area not in [10, 20] is the rest
+    area / perimeter > 3                    + - * / and abs(...) of columns and numbers, compared with < <= > >= == !=
     width > height                          two columns
     closed and not (length < 5 or row > 90) and, or, not, parentheses; a yes/no column needs no comparison
     kind == "hole"                          a column of text, with == and != only
@@ -25,14 +26,18 @@ The text of a condition (it is read by the parser in this file, never by ``eval`
     not outlier(distance, 5, high, label)   only the ones above it, judged inside each group of equal label
     area > 200 then top(circularity, 3)     first the left side, then the right side among what is left
     `mean gray` > 0.5                       back quotes around a name that is not a plain word
+    area ≥ 200 かつ circularity ≥ 0.8       ≥ ≤ ≠, =, &&, ||, wide signs and digits, and the words for and / or in seven languages
 
 ``and`` binds tighter than ``or``, and ``then`` is the loosest. ``area > 200 and top(circularity, 3)`` keeps the
 rows that are large *and* among the three roundest of **all** rows; with ``then`` it is the three roundest of the
 large ones.
 
+``str()`` of a condition is always the plain form with ``and``, ``or``, ``>=`` and the names as they are in the table, so a text
+that was typed with other signs or words can be passed on.
+
 A value that is missing (``nan``, ``None``, a masked entry) makes a comparison neither true nor false. A row whose
 answer hangs on a missing value is dropped and listed in ``missing``; ``area > 200 or circularity > 0.8`` still
-keeps a row with area 300 and no circularity.
+keeps a row with area 300 and no circularity. A calculation without a result (0 / 0, or with a missing value in it) is missing, too.
 
 ``outlier`` measures from the median in units of the MAD (the median of the distances to the median), because the mean
 and the standard deviation are themselves pulled by the outliers. The MAD is used as it is; for a normal distribution
@@ -65,6 +70,15 @@ OUTLIER_MIN_ROWS = 5
 _MAX_TEXT = 20000
 _MAX_DEPTH = 60
 _WORDS = ("and", "or", "not", "in", "then", "true", "false", "inf")
+#: Other ways to write a sign; quoted texts and names in back quotes are left alone.
+_SIGNS = {**{code: code - 0xFEE0 for code in range(0xFF01, 0xFF5F)}, 0x3000: " ", ord("≥"): ">=", ord("≧"): ">=", ord("≤"): "<=", ord("≦"): "<=",
+          ord("≠"): "!=", ord("×"): "*", ord("÷"): "/", ord("−"): "-", ord("、"): " and "}
+#: Words for "and" and "or". They are read as such only where a condition has just ended, so a column may have one of these names.
+JOINING: dict[str, tuple[str, ...]] = {
+    "and": ("かつ", "且つ", "并且", "並且", "而且", "且", "그리고", "und", "et"),
+    "or": ("または", "又は", "もしくは", "或者", "或", "또는", "oder", "ou")}
+_JOINED = {word: key for key, words in JOINING.items() for word in words}
+_GLUED = re.compile(r"\s*(%s)" % "|".join(sorted((w for w in _JOINED if not w.isascii()), key=len, reverse=True)))      # no space around these
 _FLIP = {"<": ">", "<=": ">=", ">": "<", ">=": "<=", "==": "==", "!=": "!="}
 
 
@@ -110,6 +124,30 @@ class Condition:
     def __ror__(self, other):
         return condition(other) | self
 
+    @property
+    def node(self) -> tuple:
+        """The condition as nested tuples, for programs that show its parts. Kinds: ``and``, ``or``, ``then`` (children), ``not`` (child), ``cmp``
+        (name, sign, value), ``calc`` (left, sign, right), ``in`` (name, low, high, outside), ``near``, ``top``, ``bottom``, ``flag``,
+        ``like``, ``nearest``, ``outlier``."""
+        return self._node
+
+    def renamed(self, find) -> "Condition":
+        """The same condition with ``find(name)`` for every name: for names that are written in another way or language."""
+        return Condition(_renamed(self._node, find))
+
+    def with_rows(self, place) -> "Condition":
+        """The same with ``place(n)`` for every sample that is given by its row, ``like(7, ...)`` and ``nearest(7, ...)``: for tables whose rows
+        have numbers of their own."""
+        def walk(node):
+            if node[0] in ("and", "or", "then"):
+                return (node[0], tuple(walk(c) for c in node[1]))
+            if node[0] == "not":
+                return ("not", walk(node[1]))
+            if node[0] in ("like", "nearest") and node[1][0] == "row":
+                return (node[0], ("row", int(place(node[1][1]))), *node[2:])
+            return node
+        return Condition(walk(self._node))
+
     def then(self, other) -> "Condition":
         """``other``, asked only of the rows that this condition keeps."""
         return Condition(("then", _parts("then", self, condition(other))))
@@ -146,6 +184,40 @@ def _no_then(node, where):
                              "\"first condition then second condition\"" % where)
 
 
+def _renamed(node, find):
+    k = node[0]
+    if k in ("and", "or", "then"):
+        return (k, tuple(_renamed(c, find) for c in node[1]))
+    if k == "not":
+        return ("not", _renamed(node[1], find))
+    if k == "cmp":
+        return ("cmp", find(node[1]), node[2], _renamed_value(node[3], find))
+    if k == "calc":
+        return ("calc", _renamed_value(node[1], find), node[2], _renamed_value(node[3], find))
+    if k in ("like", "nearest"):
+        sample = node[1] if node[1][0] == "row" else (node[1][0], tuple((find(n), v) for n, v in node[1][1]))
+        return (k, sample, node[2], tuple(find(n) for n in node[3]))
+    if k == "outlier":
+        return (k, find(node[1]), node[2], node[3], None if node[4] is None else find(node[4]))
+    return (k, find(node[1]), *node[2:])
+
+
+def _renamed_value(v, find):
+    if v[0] == "name":
+        return ("name", find(v[1]))
+    return v if v[0] in ("num", "text") else (v[0], *(_renamed_value(part, find) for part in v[1:]))
+
+
+def _value_names(v, out):
+    """The names in a value or a calculation."""
+    if v[0] == "name":
+        out.append(v[1])
+    elif v[0] not in ("num", "text"):
+        for part in v[1:]:
+            _value_names(part, out)
+    return out
+
+
 def _collect(node, out):
     k = node[0]
     if k in ("and", "or", "then"):
@@ -157,6 +229,9 @@ def _collect(node, out):
         out.append(node[1])
         if node[3][0] == "name":
             out.append(node[3][1])
+    elif k == "calc":
+        _value_names(node[1], out)
+        _value_names(node[3], out)
     elif k in ("like", "nearest"):
         out.extend(node[3])
     elif k == "outlier":
@@ -183,7 +258,16 @@ def _num_text(v):
     return repr(v)
 
 
-def _value_text(v):
+def _value_text(v, level=0):
+    """*level*: 0 sums, 1 products, 2 what stands after ``-`` or ``/``."""
+    if v[0] in ("+", "-", "*", "/"):
+        mine = 0 if v[0] in "+-" else 1
+        s = "%s %s %s" % (_value_text(v[1], mine), v[0], _value_text(v[2], mine + 1))
+        return "(%s)" % s if mine < level else s
+    if v[0] == "neg":
+        return "-" + _value_text(v[1], 2) if not level else "(-%s)" % _value_text(v[1], 2)
+    if v[0] == "abs":
+        return "abs(%s)" % _value_text(v[1])
     if v[0] == "name":
         return _name_text(v[1])
     if v[0] == "text":
@@ -216,6 +300,8 @@ def _text(node, level):
         return _name_text(node[1])
     if k == "cmp":
         return "%s %s %s" % (_name_text(node[1]), node[2], _value_text(node[3]))
+    if k == "calc":
+        return "%s %s %s" % (_value_text(node[1]), node[2], _value_text(node[3]))
     if k == "in":
         return "%s %s [%s, %s]" % (_name_text(node[1]), "not in" if node[4] else "in",
                                    _num_text(node[2]), _num_text(node[3]))
@@ -376,25 +462,39 @@ _BUILDERS = {"outlier": outlier, "near": near, "like": like, "nearest": nearest,
 # Reading the text                                                             #
 # --------------------------------------------------------------------------- #
 _TOKEN = re.compile(r"""\s*(?:
-    (?P<num>(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)
+    (?P<num>(?:\d+(?:_\d+)*\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)
   | (?P<name>[^\W\d]\w*(?:\.\w+)*)
   | `(?P<quoted>[^`]+)`
   | "(?P<dq>(?:[^"\\]|\\.)*)" | '(?P<sq>(?:[^'\\]|\\.)*)'
-  | (?P<op><=|>=|==|!=|[<>()\[\]{},:%+-])
+  | (?P<op><=|>=|==|!=|&&|\|\||[<>=()\[\]{},:%+*/-])
 )""", re.X)
-_HINTS = {"=": "write == for 'equal'", "&": "write 'and'", "|": "write 'or'", "!": "write 'not' or !=",
-          "*": "arithmetic is not part of a condition: add a column with the result",
-          "/": "arithmetic is not part of a condition: add a column with the result"}
+_HINTS = {"&": "write 'and'", "|": "write 'or'", "!": "write 'not' or !="}
+_ONE_SIGN = {"=": ("op", "=="), "&&": ("word", "and"), "||": ("word", "or")}
+
+
+def _plain_signs(text):
+    """The text with plain signs and digits, except inside quotation marks."""
+    if text.isascii():
+        return text
+    parts = re.split(r"""(`[^`]*`|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')""", text)
+    return "".join(p if i % 2 else p.translate(_SIGNS) for i, p in enumerate(parts))
 
 
 class _Parser:
     def __init__(self, text):
-        self.text = text
+        self.text = text = _plain_signs(text)
         self.toks = []                                 # (kind, value, position)
         self.depth = 0
+        opened, self.close = [], {}                    # where the bracket of a token closes
         self.i = 0
         pos, end = 0, len(text.rstrip())
         while pos < end:
+            ended = self.toks and (self.toks[-1][0] in ("num", "name", "col", "text") or self.toks[-1][1] in (")", "]"))
+            glued = _GLUED.match(text, pos) if ended and not text.isascii() else None
+            if glued:
+                self.toks.append(("word", _JOINED[glued.group(1)], glued.start(1)))
+                pos = glued.end()
+                continue
             m = _TOKEN.match(text, pos)
             if not m:
                 while text[pos].isspace():
@@ -403,7 +503,8 @@ class _Parser:
             kind = m.lastgroup
             val = m.group(kind)
             at = m.start(kind)
-            if kind == "num" and m.end() < len(text) and (text[m.end()].isalnum() or text[m.end()] in "_."):
+            if (kind == "num" and m.end() < len(text) and (text[m.end()].isalnum() or text[m.end()] in "_.")
+                    and not _GLUED.match(text, m.end()) and not re.match(r"(?i)(and|or|then)\b", text[m.end():])):
                 self.fail("cannot read the number", at, "a name that starts with a digit goes in back quotes")
             if kind in ("dq", "sq"):
                 kind, val = "text", re.sub(r"\\(.)", r"\1", val)
@@ -411,6 +512,12 @@ class _Parser:
                 kind, val = "word", val.lower()
             elif kind == "quoted":
                 kind = "col"
+            if kind == "op":
+                kind, val = _ONE_SIGN.get(val, (kind, val))
+                if val == "(":
+                    opened.append(len(self.toks))
+                elif val == ")" and opened:
+                    self.close[opened.pop()] = len(self.toks)
             self.toks.append((kind, val, at))
             pos = m.end()
         self.toks.append(("end", "", len(text)))
@@ -451,7 +558,7 @@ class _Parser:
 
     def chain(self, word, item):
         parts = [Condition(item())]
-        while self.take("word", word):
+        while self.take("word", word) or self.peek("name") and _JOINED.get(self.toks[self.i][1].lower()) == word and self.take("name"):
             parts.append(Condition(item()))
         return parts[0]._node if len(parts) == 1 else (word, _parts(word, *parts))
 
@@ -461,7 +568,8 @@ class _Parser:
             node = ("not", self.single())
             self.depth -= 1
             return node
-        if self.take("op", "("):
+        if self.peek("op", "(") and not self.calculates(self.i):
+            self.i += 1
             self.deeper()
             node = self.chain("or", lambda: self.chain("and", self.single))
             if self.peek("word", "then"):
@@ -471,12 +579,19 @@ class _Parser:
             return node
         t = self.toks[self.i]
         if t[0] == "name" and self.toks[self.i + 1][:2] == ("op", "("):
+            if t[1] == "abs":
+                return self.comparison()
             if t[1] not in _BUILDERS:
                 close = difflib.get_close_matches(t[1], list(_BUILDERS), 1)
                 self.fail("unknown function %r" % t[1], None,
-                          ("did you mean %s? " % close[0] if close else "") + "there are " + ", ".join(_BUILDERS))
+                          ("did you mean %s? " % close[0] if close else "") + "there are " + ", ".join((*_BUILDERS, "abs")))
             return self.call(t[1])
         return self.comparison()
+
+    def calculates(self, i):
+        """Is the bracket at token *i* part of a calculation, as in ``(a + b) / 2 > 3``? What stands behind it tells."""
+        after = self.toks[self.close[i] + 1] if i in self.close else ("end", "")
+        return after[0] == "op" and after[1] in (*"+-*/", *_FLIP) or after[:2] == ("word", "in")
 
     def column(self):
         t = self.toks[self.i]
@@ -513,9 +628,47 @@ class _Parser:
             return ("num", self.number())
         self.fail("expected a name, a number or a quoted text")
 
+    # value = product (('+' | '-') product)*; product = factor (('*' | '/') factor)*; factor = '-' factor | '(' value ')' | abs(value) | value
+    def calculation(self, signs=("+", "-")):
+        """A value, or a calculation of names and numbers."""
+        part = self.factor if signs[0] == "*" else lambda: self.calculation(("*", "/"))
+        out, count = part(), 0
+        while self.toks[self.i][0] == "op" and self.toks[self.i][1] in signs:
+            sign = self.toks[self.i][1]
+            count += 1
+            if count > _MAX_DEPTH:
+                self.fail("more than %d steps in one calculation" % _MAX_DEPTH)
+            self.i += 1
+            out = (sign, self.counts(out), self.counts(part()))
+        return out
+
+    def counts(self, v):
+        if v[0] == "text" or v[0] == "num" and isinstance(v[1], bool):
+            self.fail("a calculation needs names and numbers")
+        return v
+
+    def factor(self):
+        t, after = self.toks[self.i], self.toks[min(self.i + 1, len(self.toks) - 1)]
+        inner = None
+        if t[0] == "op" and t[1] in ("-", "+") and not (after[0] == "num" or after[:2] == ("word", "inf")):
+            self.i += 1
+            self.deeper()
+            inner = self.counts(self.factor())
+            inner = ("neg", inner) if t[1] == "-" else inner
+        elif t[:2] == ("op", "(") or t[:2] == ("name", "abs") and after[:2] == ("op", "("):
+            self.i += 1 if t[0] == "op" else 2
+            self.deeper()
+            inner = self.calculation()
+            self.need(")")
+            inner = inner if t[0] == "op" else ("abs", self.counts(inner))
+        if inner is None:
+            return self.value()
+        self.depth -= 1
+        return inner
+
     def comparison(self):
         start = self.toks[self.i][2]
-        left = self.value()
+        left = self.calculation()
         if left[0] == "name":
             out = self.peek("word", "not") and self.toks[self.i + 1][:2] == ("word", "in")
             if out or self.peek("word", "in"):
@@ -530,11 +683,14 @@ class _Parser:
         while self.toks[self.i][0] == "op" and self.toks[self.i][1] in _FLIP:
             op = self.toks[self.i][1]
             self.i += 1
-            right = self.value()
-            if left[0] == "name":
+            right = self.calculation()
+            plain = ("name", "num", "text")
+            if left[0] == "name" and right[0] in plain:
                 nodes.append(("cmp", left[1], op, right))
-            elif right[0] == "name":
+            elif right[0] == "name" and left[0] in plain:
                 nodes.append(("cmp", right[1], _FLIP[op], left))
+            elif "text" not in (left[0], right[0]) and _value_names(left, _value_names(right, [])):
+                nodes.append(("calc", self.counts(left), op, self.counts(right)))
             else:
                 self.fail("a comparison needs the name of a column", start,
                           "a name is written without quotation marks" if "text" in (left[0], right[0]) else None)
@@ -771,7 +927,10 @@ class _Eval:
         self.spread = {}
 
     def tri(self, ok, miss):
-        return np.where(miss, _U, np.where(ok, _T, _F)).astype(np.int8)
+        a = np.asarray(ok, bool).astype(np.int8)
+        if miss.any():
+            np.putmask(a, miss, _U)
+        return a
 
     def run(self, node, alive):
         a = self._run(node, alive)
@@ -782,19 +941,26 @@ class _Eval:
         k = node[0]
         if k in ("and", "or"):
             parts = [self.run(c, alive) for c in node[1]]
-            bad, good = (_F, _T) if k == "and" else (_T, _F)
-            out = np.full(self.n, good, np.int8)
-            for p in parts:
-                out[(p == _U) & (out == good)] = _U
-                out[p == bad] = bad
+            # in the order false < cannot be told < true (0, 1, 3) "and" is the smaller and "or" the larger answer; there and back by bits
+            out, take = parts[0] * np.int8(3) & np.int8(3), np.minimum if k == "and" else np.maximum
+            for p in parts[1:]:
+                take(out, p * np.int8(3) & np.int8(3), out=out)
+            out *= np.int8(3)
+            out <<= np.int8(6)
+            out >>= np.int8(6)
             return out
         if k == "not":
             p = self.run(node[1], alive)
-            return np.where(p == _U, _U, 1 - p).astype(np.int8)
+            return np.where(p == _U, np.int8(_U), np.int8(1) - p)
         if k in ("like", "nearest"):
             return self.sample(node, alive)
         if k == "outlier":
             return self.outliers(node, alive)
+        if k == "calc":
+            with np.errstate(all="ignore"):
+                a, b = self.calculate(node[1]), self.calculate(node[3])
+                miss = np.isnan(a) | np.isnan(b)
+                return self.tri(np.broadcast_to(_OPS[node[2]](a, b), (self.n,)), miss)
         c = self.cols[node[1]]
         if k == "flag":
             if c.kind != "flag":
@@ -825,6 +991,16 @@ class _Eval:
             tol = _allowed(node[2], node[3])
             return self.tri(self.gap(c, c.numbers("near"), node[2]) <= tol, c.miss)
         return self.rank(node, c, alive)
+
+    def calculate(self, v):
+        """The numbers of a calculation, one per row or one for all; nan where a value is missing."""
+        if v[0] == "num":
+            return np.float64(v[1])
+        if v[0] == "name":
+            c = self.cols[v[1]]
+            return np.where(c.miss, np.nan, c.numbers("a calculation")) if c.miss.any() else c.numbers("a calculation")
+        parts = [self.calculate(p) for p in v[1:]]
+        return {"+": np.add, "-": np.subtract, "*": np.multiply, "/": np.divide, "neg": np.negative, "abs": np.abs}[v[0]](*parts)
 
     def compare(self, c, op, right):
         if right[0] == "name":
@@ -1147,14 +1323,18 @@ def select_rows(table: Mapping[str, Sequence], condition: Any, *, missing: str =
     for k, node in enumerate(cond._node[1] if cond._node[0] == "then" else (cond._node,), 1):
         ev = _Eval(cols, n)
         a = ev.run(node, alive)
-        open_ = alive & (a == _U)
+        open_ = a < 0
+        open_ &= alive
         if missing == "error" and open_.any():
             i = int(np.flatnonzero(open_)[0])
             raise ConditionError("select_rows: %d rows have no value where the condition needs one; row %d: %s"
                                  % (int(open_.sum()), i, "; ".join(ev.why(node, i, True))))
         unknown |= open_
-        stay = alive & ((a == _T) | (open_ if missing == "keep" else False))
-        left[alive & ~stay] = k
+        stay = a > 0
+        if missing == "keep":
+            stay |= open_
+        stay &= alive
+        left += (alive ^ stay) * np.int16(k)
         alive = stay
         done.append((node, ev))
     return Selection(alive, unknown, cond, done, left)
