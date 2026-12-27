@@ -250,6 +250,8 @@ A part or a camera that is tilted by 0 to 8 degrees, before and after the tilt o
 
 With marks 2 of 369 verdicts were wrong after (upper limit 1.7 %), at 1 degree from 60 mm and at 8 degrees from 150 mm. The price: also for a part that lies flat U is larger, for a distance of 17 mm 0.015 → 0.017 mm (median).
 
+From 60 mm away, with a tilt of 5 degrees or more, the marks or a hole may not be found, and the check is refused.
+
 Dirt and chips are looked for in 24 pieces of the edge. What is narrower than half a piece is not found (at a hole of 8 mm a chip 0.4 mm wide was missed, one of 0.8 mm was found). Its effect on the size is small, but this is no test for chips. Rounded corners cannot be measured. When the master itself has other sizes than its certificate says, no photo shows it.
 
 Real photos: circuit boards of one kind under a fixed camera (VisA). Their sizes are not known, so the check is that equal parts differ by less than U. On a board first seen after the rules were fixed, about 97 % of 2223 comparisons did. The worst, a small hole 34 pixels wide, reached 89 %.

@@ -427,6 +427,17 @@ def probe(only: set[str] | None = None, verbose: bool = False) -> dict:
             "refused": {k: refused[k] for k in sorted(refused)}}
 
 
+def _as_array(value):
+    """A list of numbers, or of equally long rows of numbers, as an array: the form in which an earlier stage hands it on."""
+    if isinstance(value, list):
+        try:
+            array = np.asarray(value, dtype=np.float64)
+        except (TypeError, ValueError):
+            return value
+        return array if array.ndim else value
+    return value
+
+
 def sample_stages(stages: list[dict], isolated: dict, store) -> list[dict]:
     """見本の段が読む ``have:<型>`` を、その段の op の見本の入力のハンドルに置き換える(MCP で来る形)。
 
@@ -439,7 +450,11 @@ def sample_stages(stages: list[dict], isolated: dict, store) -> list[dict]:
         refs = stage.get("inputs", [])
         if any(ref.startswith("have:") for ref in refs):
             executor = isolated[stage["op"]]["executor"]
-            values, _kwargs = opassist.sample_input(stage["op"])
+            given_by_hand = (EXAMPLES.get(stage["op"]) or {}).get("args")
+            if given_by_hand:                                  # the values that the probe itself ran with, not the ones made from the types
+                values = [_as_array(v) if v is not None else None for v in given_by_hand]
+            else:
+                values, _kwargs = opassist.sample_input(stage["op"])
             given = [v for n, v in zip(executor["data_names"], values) if n not in stage.get("params", {})]
             if len(given) != len(refs):
                 raise ValueError("%s: %d sample inputs for %d refs" % (stage["op"], len(given), len(refs)))
