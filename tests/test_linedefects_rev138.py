@@ -171,3 +171,19 @@ def test_the_error_bars_hold_what_they_promise():
         assert z.size == 30 and np.isfinite(z).all()
         assert (z <= 1).mean() >= 0.68, (k, z.round(1))
         assert (z <= 2).mean() >= 0.93, (k, z.round(1))
+
+
+def test_a_scratch_beside_an_edge_ends_where_it_ends():
+    """The edge 12 px beside the scratch runs across the whole picture; the scratch does not."""
+    m = _cover(MID, 0, 110, 3)
+    r = np.arange(SHAPE[0])[:, None] - MID[0]
+    (g,) = _read(_ground(12, 1.0) - 18 * m + 12 * (r > 11), m)["lines"]
+    assert _ends_off(g, MID, 0, 110) < 6
+
+
+def test_only_the_blur_of_a_line_outside_is_no_line_on_the_map_either():
+    m = _cover([70.0, 115.3], 0, 120, 4)
+    region = np.zeros(SHAPE, bool)
+    region[74:] = True
+    for amp in (-20, 20):
+        assert _read(_ground(13, 1.0) + amp * m, m, sigma=4, region=region)["lines"] == []

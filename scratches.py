@@ -545,10 +545,11 @@ def _side_levels(at, sgn, lo, hi):
     return out
 
 
-def _is_step(at, sgn, width, contrast=0.0):
+def _is_step(at, sgn, width, contrast=0.0, wary=False):
     """Whether what was read as a line is the edge between two gray levels: the raw image returns to the ground on
     one side only. Read in 5 pieces along the line, next to it and further out; a groove or a ridge has two sides. *contrast* is the depth read against a straight background fitted
-    beside the line: when neither side shows it, that background made it (it cut the corner of an edge)."""
+    beside the line: when neither side shows it, that background made it (it cut the corner of an edge).
+    *wary*: for a reading that a stronger line nearby may have made, both sides must show a third of it."""
     h = 0.5 * (width if width >= 2.0 else 2.0)
     asked = 0
     for lo, hi in ((h + 1.5, h + 4.5), (h + 4.0, h + 9.0), (h + 8.0, h + 15.0)):
@@ -560,6 +561,8 @@ def _is_step(at, sgn, width, contrast=0.0):
         m = d.mean(0)
         weak = int(np.argmin(m))
         full = max(float(m[1 - weak]), contrast)
+        if wary and full > 0 and m[weak] < 0.35 * full:
+            return True
         if not (full > 0 and m[weak] < 0.2 * full):
             return False
         p = np.array([q.mean(0) for q in np.array_split(d, 5)])
