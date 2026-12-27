@@ -2146,7 +2146,7 @@ def _tasks_first(query: str, hits: list, rows: list, ix: dict, *, known: bool, f
     return first + [hit for hit in hits if hit[2] not in set(front)], extra
 
 
-#: MCP の道具: 見せる・読む・保存する問いの次の一手。
+#: MCP の道具: 見せる・読む・保存する問いの次の一手。表に無い名前("show 3d"・"show film" など)は、どれも見せる頼みなので fullseye_show。
 _EVERYDAY_TOOLS = {"show_image": "fullseye_show", "show": "fullseye_show", "windows": "fullseye_windows", "read_image": "fullseye_load_image",
                    "write_image": "fullseye_windows"}
 

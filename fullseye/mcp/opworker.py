@@ -747,10 +747,11 @@ class OpWorker:
             out_dir = os.path.join(self._tmp, "out-" + jid)
             os.makedirs(in_dir, exist_ok=True)
             try:
+                counter = [0, 0]             # one count of files for the whole job: with one per argument they all wrote a000001.npy
                 try:
                     message = dict(job, id=jid, max_rss=int(max_rss),
-                                   args=[encode_tree(a, in_dir) for a in args],
-                                   kwargs={k: encode_tree(v, in_dir) for k, v in kwargs.items()})
+                                   args=[encode_tree(a, in_dir, 0, counter) for a in args],
+                                   kwargs={k: encode_tree(v, in_dir, 0, counter) for k, v in kwargs.items()})
                 except TypeError as exc:
                     raise OpWorkerError("unsupported_value", str(exc)) from None
                 try:

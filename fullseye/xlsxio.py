@@ -184,7 +184,7 @@ def save_xlsx_report(sections, path, *, title=None, float_fmt="%.6g", max_rows=1
                             write_image(p, th)
                             tmpfiles.append(p)
                             ws.add_image(XLImage(p), ws.cell(r, 1).coordinate)
-                            r += max(8, min(30, th.shape[0] // 20))
+                            r += max(8, min(30, th.shape[0] // 20 + 2))    # 20 px to a row: the next heading stays clear of the picture
                             placed = True
                     except Exception:                          # noqa: BLE001 (fail-soft)
                         placed = False
