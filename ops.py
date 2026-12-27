@@ -1738,7 +1738,9 @@ def _log(v, a, b):
 def _canny(v, a, b):
     """簡易 Canny 風エッジ検出（region を返す）。HALCON の ``edges_image``（Extract edges using Deriche, Lanser, Shen, or Canny filters.）に対応付けられているが、非極大抑制やヒステリシスしきい値処理は行わない簡略版（近似）。
 
-``a`` が事前平滑化のガウシアン σ を ``0.5〜2.0`` に、``b`` がしきい値を ``0.1〜0.6`` に振る。ガウシアンでぼかした画像に Sobel 勾配強度を掛け、正規化した値を ``b`` で二値化するだけ——本家 Canny の細線化（1画素幅への収束）は無いため、エッジは本来の Canny より太く、複数画素にまたがって残る。"""
+``a`` が事前平滑化のガウシアン σ を ``0.5〜2.0`` に、``b`` がしきい値を ``0.1〜0.6`` に振る。ガウシアンでぼかした画像に Sobel 勾配強度を掛け、正規化した値を ``b`` で二値化するだけ——本家 Canny の細線化（1画素幅への収束）は無いため、エッジは本来の Canny より太く、複数画素にまたがって残る。
+
+線の太さの目安: 既定の引数で、まっすぐな段のエッジ 1 本が 1 行あたり 4〜5 画素、円の縁は周の 1 画素あたり約 4 画素になる（R087 の 11 件の 01）。**1 画素の線が要るときは** ``edges_image`` か ``sk_canny`` を使う（どちらも非極大抑制とヒステリシスがあり、段のエッジは 1 行あたり 1 画素）。"""
     g = gausskern._gaussian_filter(v, 0.5 + 1.5 * a)       # R131: the same weights on every CPU
     m = _norm(np.hypot(ndimage.sobel(g, 1), ndimage.sobel(g, 0)))
     return (m > (0.1 + 0.5 * b)).astype(np.float64)

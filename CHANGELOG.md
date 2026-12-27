@@ -62,6 +62,12 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   the bias (mesh 0.3 m nearer, bias +40 mm: -260 mm), so its sign says nothing about the bias. The gate now checks
   the sign of the synthetic corner only and compares the scales; a new test pins what the number is.
 
+### `canny`: the docstring says how wide its lines are
+
+- `canny` has no thinning step (as documented), so a straight step edge is 4 to 5 pixels wide per row at the
+  defaults. The docstring now says so and points to `edges_image` or `sk_canny` for a one-pixel line. The answer
+  does not change.
+
 ## 1.3.5 — 2026-12-27
 
 ### Defaults that changed since 1.3.4
