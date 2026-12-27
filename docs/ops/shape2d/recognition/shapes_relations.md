@@ -24,6 +24,8 @@ version: 1.3.6  # fullseye lib version this note was generated for
 Re-derive the relations between the shapes of a table and return a new table. ``detect_shapes`` calls this
 already; call it again to change the tolerance or after editing rows by hand. 行の ``size`` は形の値(``r``・
 ``l1`` …)から出し直す(手で直した寸法は ``size_sd`` が None になる)。
+多角形と閉じた輪郭の面積・中心、長方形の ``segments``、線と弧の両端・向き・角も、今の形の値に合わせる。
+``rms_px``・``max_dev_px``・``coverage``・``certainty``・明るさ・``within`` は検出した時の測定のまま残る。
 
 関係 / relations (``table["relations"]``、長さは表の ``unit``、位置は画素):
   ``equal_size``        同じ型で寸法が等しい組。``value``(平均)・``spread``(最大 − 最小)
@@ -35,7 +37,7 @@ already; call it again to change the tolerance or after editing rows by hand. �
   ``mirror_symmetry``   閉じた形の全部が互いに写る軸。``axes``(cx, cy, angle_deg, max_dev_px)
 
 許容差は画素で 1 つだけ: 位置と寸法は ``tol_px`` 以内、向きは短い方の長さの両端のずれが ``tol_px`` 以内
-(上限 2°)。格子・等間隔・対称は位置の誤差が両側から入るので 2 倍まで許す。表の ``edge_noise_px`` が大きい
+(上限 2°)。同じ寸法の組は、どの 2 つの差も ``tol_px`` 以内。格子・等間隔・対称は位置の誤差が両側から入るので 2 倍まで許す。表の ``edge_noise_px`` が大きい
 時は許容差をその 4 倍まで広げ、使った値を ``relation_tol_px`` に書く。**関係は許容差の中で一致したという
 測定であって、設計の意図ではない** —— 差は ``spread``・``max_dev_*`` で確かめられる。``profile`` と
 ``polygon`` の辺は平行・直交の対象にしない(辺は ``segments`` にある)。

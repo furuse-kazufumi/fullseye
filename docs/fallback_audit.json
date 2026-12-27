@@ -152,7 +152,7 @@
     {
       "module": "blob2d.py",
       "function": "blob_select",
-      "line": 648,
+      "line": 649,
       "exception_types": [],
       "returned_or_assigned": "np.zeros_like(lab)",
       "classification": "legitimate_empty",
@@ -161,7 +161,7 @@
     {
       "module": "blob2d.py",
       "function": "blob_select_largest",
-      "line": 672,
+      "line": 673,
       "exception_types": [],
       "returned_or_assigned": "np.zeros_like(lab)",
       "classification": "legitimate_empty",

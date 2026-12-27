@@ -25,7 +25,8 @@ Parameters
 ----------
 path : str
     ``.ply``, ``.pcd`` (ascii, binary, binary_compressed), ``.npz``; ``.las`` / ``.laz`` (needs laspy), ``.e57``
-    (needs pye57); ``.xyz``, ``.txt``, ``.pts``, ``.asc``, ``.npy`` with x y z or x y z r g b.
+    (needs pye57); ``.xyz``, ``.txt``, ``.pts``, ``.asc``, ``.npy`` with x y z or x y z r g b. Further
+    columns of a text file become ``column_4``, ...
 missing : str
     Depth cameras store a point without coordinates (``nan``) where they saw nothing. ``"drop"`` (default) leaves
     these out, ``index`` then holds the row in the file; ``"error"`` refuses the file.

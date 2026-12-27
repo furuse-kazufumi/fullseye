@@ -9,7 +9,8 @@
 <h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
 <p>path : str</p>
 <p><code style="color:#22d3bf">.ply</code>, <code style="color:#22d3bf">.pcd</code> (ascii, binary, binary_compressed), <code style="color:#22d3bf">.npz</code>; <code style="color:#22d3bf">.las</code> / <code style="color:#22d3bf">.laz</code> (needs laspy), <code style="color:#22d3bf">.e57</code></p>
-<p>(needs pye57); <code style="color:#22d3bf">.xyz</code>, <code style="color:#22d3bf">.txt</code>, <code style="color:#22d3bf">.pts</code>, <code style="color:#22d3bf">.asc</code>, <code style="color:#22d3bf">.npy</code> with x y z or x y z r g b.</p>
+<p>(needs pye57); <code style="color:#22d3bf">.xyz</code>, <code style="color:#22d3bf">.txt</code>, <code style="color:#22d3bf">.pts</code>, <code style="color:#22d3bf">.asc</code>, <code style="color:#22d3bf">.npy</code> with x y z or x y z r g b. Further</p>
+<p>columns of a text file become <code style="color:#22d3bf">column_4</code>, ...</p>
 <p>missing : str</p>
 <p>Depth cameras store a point without coordinates (<code style="color:#22d3bf">nan</code>) where they saw nothing. <code style="color:#22d3bf">&quot;drop&quot;</code> (default) leaves</p>
 <p>these out, <code style="color:#22d3bf">index</code> then holds the row in the file; <code style="color:#22d3bf">&quot;error&quot;</code> refuses the file.</p>
