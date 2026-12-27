@@ -62,6 +62,7 @@ import numpy as np
 
 
 _LOW = 0.6               # hysteresis: regions are z > _LOW * t that reach z > t
+_BAND = 48               # rows of one direction worked on at a time
 _MIN_PX = 3              # smallest region
 _COHERENCE_NOTE = 0.3    # structure-tensor coherence above which the streak note is given
 _WIDTH_MIN_PX = 3.5      # narrower than this (as measured) the width and contrast are not resolved
@@ -92,10 +93,10 @@ def _sep(a, s, odd):
         else:
             p = np.pad(out, [(r, r) if i == ax else (0, 0) for i in range(2)], mode="symmetric")
         acc = np.zeros_like(out)
-        for i, w in enumerate(k):
-            sl = [slice(None), slice(None)]
-            sl[ax] = slice(i, i + n)
-            acc += w * p[tuple(sl)]
+        for r0 in range(0, acc.shape[0], _BAND):             # bands of rows that fit in the cache
+            band = acc[r0:r0 + _BAND]
+            for i, w in enumerate(k):
+                band += w * (p[r0 + i:r0 + i + band.shape[0]] if ax == 0 else p[r0:r0 + _BAND, i:i + n])
         out = acc
     return out
 
@@ -145,6 +146,10 @@ def _kth_smallest(arrays, k):
     return a[k - 1]
 
 
+def _workers(most=8):
+    return max(1, min(os.cpu_count() or 1, most))
+
+
 def _one_direction(g, k, cos_, d_px, lengths, segments, kth, pols):
     """z of the line statistic for one direction; *g* has its lines along rows after a shear of slope *k*."""
     H, W = g.shape
@@ -156,10 +161,6 @@ def _one_direction(g, k, cos_, d_px, lengths, segments, kth, pols):
     S[~inside] = 0.0
     d = max(1, int(round(d_px / cos_)))
     # the valley across the line: a = g(-d) - g and b = g(+d) - g (rows within d of the edge are not ok)
-    a_ = np.zeros_like(S)
-    b_ = np.zeros_like(S)
-    np.subtract(S[:-d], S[d:], out=a_[d:])
-    np.subtract(S[d:], S[:-d], out=b_[:-d])
     ok = inside.copy()
     ok[d:] &= inside[:-d]
     ok[:d] = False
@@ -169,41 +170,68 @@ def _one_direction(g, k, cos_, d_px, lengths, segments, kth, pols):
     if pick.size > 40000:
         pick = pick[::pick.size // 20000]          # about 20000 values for the median and the MAD
     pick_r, pick_c = np.divmod(pick, W)
+    # the work is done in bands of rows that fit in the cache, each over the columns that have valid pixels
+    bands = []
+    any_col = ok.any(1)
+    for r0 in range(0, nrows, _BAND):
+        r1 = min(r0 + _BAND, nrows)
+        if any_col[r0:r1].any():
+            cols = np.flatnonzero(ok[r0:r1].any(0))
+            bands.append((r0, r1, int(cols[0]), int(cols[-1]) + 1))
     zs, noise = {}, {}
+    s_mid = S[pick_r, pick_c]
+    va, vb = S[pick_r - d, pick_c] - s_mid, S[pick_r + d, pick_c] - s_mid
     for pol in pols:
-        if pol == "dark":
-            v = np.minimum(a_, b_)
-        else:
-            v = np.maximum(a_, b_)
-            np.negative(v, out=v)
-        med0, sd0 = _robust(v.ravel()[pick])
-        v -= med0
-        v[~ok] = 0.0
-        csp = np.zeros((v.shape[0], W + 1), v.dtype)
-        np.cumsum(v, axis=1, out=csp[:, 1:])                # csp[:, j + 1] = sum v[:, 0 .. j]
-        zb = np.full(v.shape, -np.inf, np.float32)
+        med0, sd0 = _robust(np.minimum(va, vb) if pol == "dark" else -np.maximum(va, vb))
+        csp = np.zeros((nrows, W + 1), S.dtype)            # csp[:, j + 1] = sum v[:, 0 .. j]
+        for r0, r1, _c0, _c1 in bands:
+            lo, hi = max(r0, d), min(r1, nrows - d)         # rows within d of the edge are not ok
+            if hi <= lo:
+                continue
+            mid = S[lo:hi]
+            v = S[lo - d:hi - d] - mid
+            w = S[lo + d:hi + d] - mid
+            if pol == "dark":
+                np.minimum(v, w, out=v)
+            else:
+                np.maximum(v, w, out=v)
+                np.negative(v, out=v)
+            v -= med0
+            v[~ok[lo:hi]] = 0.0
+            np.cumsum(v, axis=1, out=csp[lo:hi, 1:])
+        plan = []
         for L in lengths:
             n = max(1, int(round(L * cos_ / segments)))       # columns per section
             span = n * segments
             if span >= W:
                 continue
             m = W - span + 1                                 # lines that fit: sections end at j, j+n, ...
-            B = csp[:, n:] - csp[:, :-n]                       # B[:, j] = sum v[:, j .. j + n - 1]
-            sec = [B[:, q * n: q * n + m] for q in range(segments)]
-            Tk = segments * _kth_smallest(sec, kth)
             c0 = span // 2                                    # the middle of the line
             pc = pick_c - c0
             sel = (pc >= 0) & (pc < m)
-            tt = Tk[pick_r[sel], pc[sel]].astype(np.float32)
+            pr, pc = pick_r[sel], pc[sel]
+            tt = (segments * _kth_smallest([csp[pr, pc + (q + 1) * n] - csp[pr, pc + q * n]
+                                            for q in range(segments)], kth)).astype(np.float32)
             tt = tt[np.isfinite(tt)]
             if tt.size < 10:
                 continue
             med, mad = _robust(tt)
-            zs_ = zb[:, c0:c0 + m]
-            np.maximum(zs_, ((Tk.astype(np.float32) - med) / mad).astype(np.float32), out=zs_)
             noise[(pol, L)] = mad / sd0
-        zb[~ok] = -np.inf
-        zs[pol] = np.where(np.isfinite(zb), zb, -50.0).astype(np.float32)
+            plan.append((n, c0, m, med, mad))
+        z = np.full((nrows, W), -50.0, np.float32)
+        for r0, r1, k0, k1 in bands:
+            zb = np.full((r1 - r0, k1 - k0), -np.inf, np.float32)
+            for n, c0, m, med, mad in plan:
+                j0, j1 = max(k0 - c0, 0), min(k1 - c0, m)          # the first sections' columns
+                if j1 <= j0:
+                    continue
+                B = csp[r0:r1, j0 + n:j1 + segments * n] - csp[r0:r1, j0:j1 + (segments - 1) * n]
+                Tk = segments * _kth_smallest([B[:, q * n:q * n + j1 - j0] for q in range(segments)], kth)
+                zs_ = zb[:, j0 + c0 - k0:j1 + c0 - k0]
+                np.maximum(zs_, ((Tk.astype(np.float32) - med) / mad).astype(np.float32), out=zs_)
+            good = ok[r0:r1, k0:k1] & np.isfinite(zb)
+            z[r0:r1, k0:k1][good] = zb[good]
+        zs[pol] = z
     back = {p: _shear(z, -k, -off, H, -50.0) for p, z in zs.items()}
     return back, noise
 
@@ -230,7 +258,7 @@ def _z_maps(img, scales, lengths, pols, segments, kth, n_dir):
             return {p: np.ascontiguousarray(z.T) for p, z in res.items()}, nz
 
         # the directions are independent and numpy lets go of the GIL in them: threads, then the maximum in order
-        with ThreadPoolExecutor(max_workers=max(1, min(n_dir, os.cpu_count() or 1, 8))) as ex:
+        with ThreadPoolExecutor(max_workers=min(n_dir, _workers())) as ex:
             for kk, (res, nz) in enumerate(ex.map(one, range(n_dir))):
                 for p in pols:
                     z = res[p]
@@ -249,7 +277,8 @@ def _mirror(a):
 
 
 def _power(f):
-    return np.abs(np.fft.rfft2(_mirror(f))) ** 2
+    from scipy import fft                                                 # noqa: PLC0415
+    return np.abs(fft.rfft2(_mirror(f), workers=_workers())) ** 2
 
 
 def _whitener(powers):
@@ -260,7 +289,11 @@ def _whitener(powers):
     kx = np.fft.fftfreq(2 * (P.shape[1] - 1))[None, :]
     # smooth the power with a Gaussian of 2 bins: multiply its Fourier transform (the autocorrelation side)
     full = np.concatenate([P, P[:, -2:0:-1]], axis=1)
-    sm = np.real(np.fft.ifft2(np.fft.fft2(full) * np.exp(-2 * (np.pi * 2.0) ** 2 * (ky * ky + kx * kx))))
+    from scipy import fft                                                 # noqa: PLC0415
+    w = _workers()
+    kx = kx[:, :full.shape[1] // 2 + 1]
+    sm = fft.irfft2(fft.rfft2(full, workers=w) * np.exp(-2 * (np.pi * 2.0) ** 2 * (ky * ky + kx * kx)), s=full.shape,
+                    workers=w)
     P = np.maximum(sm[:, :P.shape[1]], 0.0)
     floor = 1e-3 * float(np.median(P))
     gain = 1.0 / np.sqrt(np.maximum(P, floor))
@@ -270,7 +303,9 @@ def _whitener(powers):
 
 def _whiten(f, gain):
     H, W = f.shape
-    return np.fft.irfft2(np.fft.rfft2(_mirror(f)) * gain, s=(2 * H, 2 * W))[:H, :W].astype(np.float32)
+    from scipy import fft                                                 # noqa: PLC0415
+    w = _workers()
+    return fft.irfft2(fft.rfft2(_mirror(f), workers=w) * gain, s=(2 * H, 2 * W), workers=w)[:H, :W].astype(np.float32)
 
 
 # ---- regions -------------------------------------------------------------------------------------------------------
@@ -340,17 +375,106 @@ def _peaks(z, t0):
 def _curve(znulls, t0=3.5, dt=0.25):
     """(t, N over all maps, number of maps): the regions counted exactly as the result does (``z > 0.6 t`` reaching
     ``t``, 3 px or more), at t = t0, t0 + dt, ... until none is left."""
-    top = max(float(z.max()) for z in znulls)
-    ts, ns = [], []
+    return _count_curve(znulls, t0, dt, lambda t: _LOW * t)
+
+
+def _count_curve(maps, t0, dt, low):
+    """(t, N over all maps, number of maps) at t = t0, t0 + dt, ... until none is left: the regions of
+    ``map > low(t)`` that reach ``t`` and have 3 px or more."""
+    top = max(float(m.max()) for m in maps)
+    ts = []
     t = t0
     while t <= max(top, t0) + dt:
-        n = sum(int(_hysteresis(z, t)[1].sum()) for z in znulls)
         ts.append(t)
-        ns.append(n)
-        if n == 0:
-            break
         t += dt
-    return np.array(ts), np.array(ns, float), len(znulls)
+    ns = np.zeros(len(ts), np.int64)
+    lows = [low(t) for t in ts]
+    with ThreadPoolExecutor(max_workers=min(len(maps), _workers(4))) as ex:
+        for n in ex.map(lambda m: _count_levels(m, ts, lows), maps):
+            ns += n
+    none = np.flatnonzero(ns == 0)
+    k = int(none[0]) + 1 if none.size else len(ts)
+    return np.array(ts[:k]), ns[:k].astype(float), len(maps)
+
+
+def _count_levels(s, ts, lows):
+    """For every level k: how many 8-connected regions of ``s > lows[k]`` reach ``ts[k]`` and have 3 px or more.
+
+    One pass from the highest level down: a pixel joins at the first level it is above, a pair of neighbours when
+    both are in, and the regions so far are merged (union-find), so each pixel and pair is handled once and not once
+    per level as with a labelling per level; the counts are the same."""
+    from scipy import sparse                                              # noqa: PLC0415
+    import scipy.sparse.csgraph                                           # noqa: PLC0415,F401
+    H, W = s.shape
+    lows = np.asarray(lows, s.dtype)
+    small = np.int16 if len(ts) < 32000 else np.int32
+    lev = np.searchsorted(lows, s.ravel(), side="left").astype(small).reshape(H, W)       # in at the levels k < lev
+    out = np.zeros(len(ts), np.int64)
+    if not lev.any():
+        return out
+    pid = np.arange(H * W, dtype=np.int32).reshape(H, W)
+    right = np.minimum(lev[:, :-1], lev[:, 1:])
+    down = np.minimum(lev[:-1], lev[1:])
+    # a diagonal pair counts only when neither pixel beside it joins the two at the same level or before
+    d1 = np.minimum(lev[:-1, :-1], lev[1:, 1:])
+    d2 = np.minimum(lev[:-1, 1:], lev[1:, :-1])
+    d1[np.maximum(lev[:-1, 1:], lev[1:, :-1]) >= d1] = 0
+    d2[np.maximum(lev[:-1, :-1], lev[1:, 1:]) >= d2] = 0
+    ea, eb, el = [], [], []
+    for e, p, q in ((right, pid[:, :-1], pid[:, 1:]), (down, pid[:-1], pid[1:]), (d1, pid[:-1, :-1], pid[1:, 1:]),
+                    (d2, pid[:-1, 1:], pid[1:, :-1])):
+        m = np.flatnonzero(e)
+        ea.append(p.ravel()[m])
+        eb.append(q.ravel()[m])
+        el.append(e.ravel()[m])
+    ea, eb, el = np.concatenate(ea), np.concatenate(eb), np.concatenate(el)
+    fall = (len(ts) - el).astype(small)                             # 0 for the highest level; int16 sorts by radix
+    order = np.argsort(fall, kind="stable")
+    ea, eb = ea[order], eb[order]
+    ends = np.cumsum(np.bincount(fall, minlength=len(ts)))                       # pairs in at level k, k falling
+    parent = pid.ravel()
+    peak = s.ravel().astype(np.float64)
+    size = np.ones(H * W, np.int64)
+    flag, slot = np.zeros(H * W, bool), np.zeros(H * W, np.int32)
+    big = np.zeros(0, np.int32)                          # the regions of 3 px or more
+
+    def find(x):
+        while True:
+            p = parent[x]
+            g = parent[p]
+            if np.array_equal(p, g):
+                return p
+            parent[x] = g
+            x = g
+
+    e0 = 0
+    for j, k in enumerate(range(len(ts) - 1, -1, -1)):
+        e1 = int(ends[j])
+        if e1 > e0:
+            a, b = find(ea[e0:e1]), find(eb[e0:e1])
+            d = a != b
+            a, b = a[d], b[d]
+            e0 = e1
+            if a.size:
+                flag[a] = True
+                flag[b] = True
+                u = np.flatnonzero(flag)
+                flag[u] = False
+                n = u.size
+                slot[u] = np.arange(n, dtype=np.int32)
+                g = sparse.coo_matrix((np.ones(a.size, np.int8), (slot[a], slot[b])), shape=(n, n))
+                nc, lab = sparse.csgraph.connected_components(g, directed=False)
+                rep = np.empty(nc, np.int32)
+                rep[lab[::-1]] = u[::-1]                 # the first member stands for the merged region
+                pk = np.full(nc, -np.inf)
+                np.maximum.at(pk, lab, peak[u])
+                sz = np.bincount(lab, weights=size[u], minlength=nc).astype(np.int64)
+                parent[u] = rep[lab]
+                peak[rep], size[rep] = pk, sz
+                big = np.unique(np.concatenate([big, rep[sz >= _MIN_PX]]))
+                big = big[parent[big] == big]
+        out[k] = int(np.count_nonzero(peak[big] > ts[k]))
+    return out
 
 
 def _tail_from(ts, ns, nmap, target, t0=3.5):

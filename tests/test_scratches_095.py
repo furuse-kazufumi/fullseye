@@ -179,7 +179,7 @@ def test_good_images_keep_the_false_count():
 
 
 def test_glints_without_good_images_give_a_note():
-    import surfacegrow
+    surfacegrow = pytest.importorskip("surfacegrow")          # comes with the grown surfaces
     surf = surfacegrow.grow_surface("shot_blast", (192, 192), 2.0, seed=1)
     im = surfacegrow.surface_image(surf, light_zenith_deg=75.0, light_azimuth_deg=30.0).mean(-1)
     img = 128 * im / np.median(im) + np.random.default_rng(1).normal(0, 2, im.shape)

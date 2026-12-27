@@ -46,6 +46,7 @@ centre at the integer.
 from __future__ import annotations
 
 import math
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
@@ -81,7 +82,11 @@ def _pd_learn(stack, stride, folds):
     op = "patchdist_fit"
     st = ap._images(stack, "stack", op, min_n=2)
     spec = ap._spec(8, stride, (1.0, 2.0, 4.0), ("gradient", "gabor", "lbp"), 4, op)
-    feats, names = ap._stack_features(st, spec)
+    # two images at a time: the channels of one 2 Mpx image take about 1 GB
+    with ThreadPoolExecutor(max_workers=min(2, _sc._workers())) as ex:
+        got = list(ex.map(lambda x: ap._features_of(x, spec), st))
+    feats, names = np.stack([q[0] for q in got]), got[0][1]
+    del got
     if feats.size > ap._MAX_FEATURES:
         raise ValueError("line_reference: %d feature values (> %d); use fewer or smaller good images"
                          % (feats.size, ap._MAX_FEATURES))
@@ -126,17 +131,7 @@ def _joined(zpd, zl, ref, pol):
 
 
 def _curve_s(maps, t0=-2.0, dt=0.1):
-    top = max(float(m.max()) for m in maps)
-    ts, ns = [], []
-    t = t0
-    while t <= max(top, t0) + dt:
-        n = sum(int(_hyst(m, t)[1].sum()) for m in maps)
-        ts.append(t)
-        ns.append(n)
-        if n == 0:
-            break
-        t += dt
-    return np.array(ts), np.array(ns, float), len(maps)
+    return _sc._count_curve(maps, t0, dt, lambda t: t - _LOW_S)
 
 
 def _hyst(s, t):
@@ -195,7 +190,41 @@ def line_reference(images, *, widths_px=(1.0, 3.0), lengths_px=(16, 32, 64), bac
            "scale": scale, "gain": gain, "ab_patch": ab_patch, "ab_line": ab_line, "n_images": n, "settings": st}
     ref["curves"] = {p: _curve_s([_joined(zpd[i], zl[i], ref, p) for i in range(n)])
                      for p in ("dark", "light", "both")}
+    # how strong the lines of the background itself get where the map is highest, by the search that reads a region:
+    # a line no stronger than that is not settled by the image
+    top = []
+    for i in range(n):
+        s = _joined(zpd[i], zl[i], ref, "both")
+        smooth = _sc._sep(flats[i], 0.7, odd=False)
+        white = _sc._sep(_sc._whiten(flats[i], gain), 0.7, odd=False)
+        looks = [("image", smooth) + _sigma(smooth), ("whitened image", white) + _sigma(white)]
+        t = _sc._tail_from(*ref["curves"]["both"], 2.0, t0=-2.0)[0]
+        lab, keep, peak = _hyst(s, t)
+        zs = [(0.0, 0.0)]
+        for k in sorted(np.flatnonzero(keep), key=lambda k: -peak[k])[:4]:
+            rr, cc = np.nonzero(lab == k)
+            for _name, im, m, sd in looks:
+                for sgn in (-1.0, 1.0):
+                    f = _find_line(rr.astype(float), cc.astype(float), _clipped((im[rr, cc] - m) / sd * sgn),
+                                   float(st["lengths"][0]))
+                    if f is not None:
+                        zs.append((f[0][0], math.degrees(-f[0][1]) % 180.0))
+        top.append(max(zs))
+    ref["line_z"] = float(np.quantile([q[0] for q in top], 0.75))
+    ref["lines"] = [(float(z), float(a)) for z, a in top]                     # strength and angle, per good image
     return ref
+
+
+def _background_z(ref, angle):
+    """How strong the lines of the good images are that run within 15 degrees of *angle*, when 4 of 16 good images or
+    more have one there (the streaks of the background); else 0."""
+    q = [z for z, a in ref.get("lines", []) if abs((a - angle + 90.0) % 180.0 - 90.0) <= 15.0 and z > 0]
+    return 1.5 * max(q) if len(q) >= max(2, 0.25 * ref["n_images"]) else 0.0
+
+
+def _clipped(v):
+    """Sigmas, those over 8 counted for a fifth: a strong spot stays a spot in a line sum."""
+    return np.clip(v, -8.0, 8.0 + 0.2 * np.maximum(v - 8.0, 0.0))
 
 
 def _bilinear(img, r, c):
@@ -229,97 +258,235 @@ def _fwhm(p, dx):
     return float((xh - xl) * dx)
 
 
-def _measure(img, mask, sgn, min_len, max_w, find=None, half=None):
-    """Read a line again in *img* (smoothed): ends, length, width, angle, contrast, straightness, continuity.
-    *find* (the same image whitened, when good images are given) is where the line is followed and its ends are
-    found: whitening takes out the background's own lines; the width and the contrast are read in *img*."""
-    H, W = img.shape
-    rr, cc = np.nonzero(mask)
-    pts = np.stack([rr, cc], 1).astype(np.float64)
-    ctr = pts.mean(0)
-    cov = np.cov((pts - ctr).T) if len(pts) > 2 else np.eye(2)
-    w_, v_ = np.linalg.eigh(cov)
-    u = v_[:, 1]                                        # along (row, col)
-    nrm = np.array([-u[1], u[0]])                       # across
-    proj = (pts - ctr) @ u
-    across = (pts - ctr) @ nrm
-    t0, t1 = float(proj.min()), float(proj.max())
-    if half is None:
-        half_w = max(6.0, min(float(max_w), 2.0 * float(across.max() - across.min() + 1.0)))
-    else:
-        half_w = float(half)
-    ext = max(8.0, 0.25 * (t1 - t0))      # a map shortens a line to 0.7 .. 0.95 of it: a quarter more each way
-    ts = np.arange(math.floor(t0 - ext), math.ceil(t1 + ext) + 1, 1.0)
-    ds = np.arange(-half_w, half_w + 0.25, 0.5)
-    R = ctr[0] + ts[:, None] * u[0] + ds[None, :] * nrm[0]
-    C = ctr[1] + ts[:, None] * u[1] + ds[None, :] * nrm[1]
-    inimg = (R >= 0) & (R <= H - 1) & (C >= 0) & (C <= W - 1)
-    rows_ok = inimg.all(1)
-    outer = np.abs(ds) >= half_w - 2.5
+def _best_line(rr, cc, val, min_len, angles, near=None):
+    """The straight stretch with the largest line sum over the pixels (rr, cc): for every angle and offset (1 px
+    bins), windows along the line are cut into 4 sections and score 4 times their second smallest sum over the root
+    of their length, so one bright spot does not make a line. *val* is in noise sigmas, positive on the line.
+    Returns (z, angle, offset, t0, t1) about the pixels' mean, or None."""
+    m0, m1 = float(rr.mean()), float(cc.mean())
+    y, x = rr - m0, cc - m1
+    best = None
+    for th in angles:
+        u0, u1 = math.sin(th), math.cos(th)
+        t = y * u0 + x * u1
+        d = -y * u1 + x * u0
+        if near is not None:
+            sel = np.abs(d - near) <= 4.0
+            t, d, v = t[sel], d[sel], val[sel]
+            if t.size < 3:
+                continue
+        else:
+            v = val
+        ta, da = float(t.min()), float(d.min())
+        q = 4.0                                              # sections are multiples of 4 px
+        nt, nd = int((float(t.max()) - ta) / q) + 1, int(float(d.max()) - da) + 2
+        fd = d - da
+        i0 = fd.astype(np.int64)
+        w = fd - i0
+        key = ((t - ta) / q).astype(np.int64) * nd
+        S = (np.bincount(key + i0, weights=v * (1 - w), minlength=nt * nd)
+             + np.bincount(key + i0 + 1, weights=v * w, minlength=nt * nd))[:nt * nd].reshape(nt, nd)
+        cs = np.concatenate([np.zeros((1, nd)), np.cumsum(S, 0)])
+        sec = max(1, int(round(min_len / (4 * q))))
+        while True:
+            span = 4 * sec
+            if span > nt and sec > 1:
+                break
+            if span <= nt:
+                B = cs[sec:] - cs[:-sec]
+                part = np.stack([B[k * sec: B.shape[0] - (3 - k) * sec] for k in range(4)])
+                z = 4.0 * np.partition(part, 1, axis=0)[1] / math.sqrt(span * q)
+                k = int(np.argmax(z))
+                i, j = divmod(k, nd)
+                if best is None or z[i, j] > best[0]:
+                    best = (float(z[i, j]), th, da + j, ta + i * q, ta + (i + span) * q)
+            else:
+                z = cs[-1] / math.sqrt(nt * q)
+                j = int(np.argmax(z))
+                if best is None or z[j] > best[0]:
+                    best = (float(z[j]), th, da + j, ta, ta + nt * q)
+            sec = max(sec + 1, int(round(sec * 1.4)))
+    return None if best is None else best + ((m0, m1),)
 
+
+def _find_line(rr, cc, val, min_len):
+    """``_best_line`` over 3 degree steps, then 0.5 degree steps around the best; with it the best score more than
+    20 degrees away from it (how far the direction is decided)."""
+    if rr.size < 3:
+        return None
+    coarse = [math.pi * k / 60 for k in range(60)]
+    per = [_best_line(rr, cc, val, min_len, [th]) for th in coarse]
+    per = [q for q in per if q is not None]
+    if not per:
+        return None
+    b = max(per, key=lambda q: q[0])
+    far = [q[0] for q in per if abs((q[1] - b[1] + math.pi / 2) % math.pi - math.pi / 2) > math.radians(20)]
+    fine = _best_line(rr, cc, val, min_len, [b[1] + math.radians(0.5 * k) for k in range(-6, 7)])
+    if fine is not None and fine[0] >= b[0]:
+        b = fine
+    return b, (max(far) if far else -np.inf)
+
+
+def _track(E, ds, start, step_cost):
+    """The path across the profiles *E* (steps, offsets; higher is more line) with the largest sum when it may move
+    one sample per step (dynamic programming); *start* weighs the offsets."""
+    n, m = E.shape
+    acc = np.empty((n, m))
+    back = np.zeros((n, m), np.int8)
+    acc[0] = E[0] + start
+    pad = np.full(m + 2, -np.inf)
+    for i in range(1, n):
+        pad[1:-1] = acc[i - 1]
+        c = np.stack([pad[:-2] - step_cost, pad[1:-1], pad[2:] - step_cost])
+        k = np.argmax(c, axis=0)
+        back[i] = k - 1
+        acc[i] = E[i] + start + c[k, np.arange(m)]
+    j = int(np.argmax(acc[-1]))
+    path = np.empty(n, np.int64)
+    for i in range(n - 1, -1, -1):
+        path[i] = j
+        j += int(back[i, j])
+    return ds[path]
+
+
+def _measure(img, found, scan, sgn, min_len, max_w, find=None, half=None, path=None, taken=None,
+             blank=False, also=None):
+    """Read one line in *img*: ends, length, width, angle, contrast, straightness, continuity.
+
+    *found* = (angle, offset, t0, t1, origin) is a stretch of it (``_find_line``), *scan* the extent of the region
+    along it. *find* is the image the line is followed in (smoothed, or whitened by the good images: whitening takes
+    out the background's own lines); widths and depths are read in *img*. *path* is the centre from a first pass, and
+    the profiles are then taken around it. *taken* is a boolean image of lines already read, left out here; with
+    *blank* its pixels are left out of the background and of the profile too (a line close beside this one).
+    *also* is the whitened image: where it shows the line over the stretch found, a step counts only when it shows it
+    there too, so a scratch does not run on along a groove of the background."""
+    H, W = img.shape
+    th, off0, t0, t1, ctr = found
+    u = np.array([math.sin(th), math.cos(th)])                 # along (row, col)
+    nrm = np.array([-u[1], u[0]])                              # across
+    ctr = np.asarray(ctr, float) + off0 * nrm
+    half_w = float(half)
+    ext = max(8.0, 0.25 * (scan[1] - scan[0]))      # a map shortens a line to 0.7 .. 0.95 of it: more each way
+    ts = np.arange(math.floor(min(t0, scan[0]) - ext), math.ceil(max(t1, scan[1]) + ext) + 1, 1.0)
+    ds = np.arange(-half_w, half_w + 0.25, 0.5)
+    mid = np.zeros(ts.size) if path is None else np.interp(ts, path[0], path[1])
+    R = ctr[0] + ts[:, None] * u[0] + (mid[:, None] + ds[None, :]) * nrm[0]
+    C = ctr[1] + ts[:, None] * u[1] + (mid[:, None] + ds[None, :]) * nrm[1]
+    inimg = (R >= -0.5) & (R <= H - 0.5) & (C >= -0.5) & (C <= W - 0.5)
+    full = inimg.all(1)
+    outer = np.abs(ds) >= half_w - 2.5
     Xo = np.stack([np.ones(int(outer.sum())), ds[outer]], 1)
     proj_o = np.linalg.pinv(Xo)                          # a straight background across the profile, per step
 
+    beside, crowded = None, [0.0]
+    if blank and taken is not None:
+        beside = taken[np.clip(np.round(R).astype(np.int64), 0, H - 1), np.clip(np.round(C).astype(np.int64), 0, W - 1)]
+
     def depth_of(im):
         P = sgn * _bilinear(im, R, C)
+        if beside is not None and beside[:, outer].any():
+            # the straight background of each step from the outer samples that are not on another line
+            wide = beside.copy()                          # and 1.5 px round it, where its blur still shows
+            for q in range(1, 4):
+                wide[:, q:] |= beside[:, :-q]
+                wide[:, :-q] |= beside[:, q:]
+            w = (outer[None, :] & ~wide).astype(np.float64)
+            none = w.sum(1) < 3
+            crowded[0] = float(none.mean())
+            w[none] = outer.astype(np.float64)
+            n, sx, sxx = w.sum(1), w @ ds, w @ (ds * ds)
+            sy, sxy = np.sum(w * P, 1), (w * P) @ ds
+            det = n * sxx - sx * sx
+            ok = det > 0.05 * n * sxx                     # samples on one side only give a level, no slope
+            slope = np.where(ok, (n * sxy - sx * sy) / np.where(ok, det, 1.0), 0.0)
+            level = (sy - slope * sx) / n
+            out = level[:, None] + slope[:, None] * ds[None, :] - P
+            return np.where(beside & (np.abs(ds) > 0.5)[None, :], 0.0, out)
         coef = P[:, outer] @ proj_o.T                    # (steps, 2): level and slope of the outer parts
         return (coef[:, :1] + coef[:, 1:] * ds[None, :]) - P        # positive inside a line of this polarity
 
     Dimg = depth_of(img)
     D = Dimg if find is None else depth_of(find)
     noise = float(1.4826 * np.median(np.abs(D[:, outer] - np.median(D[:, outer]))) + 1e-12)
-    inner = np.abs(ds) <= max(2.0, 0.5 * half_w)
-    Di = np.where(inner[None, :], D, -np.inf)
-    k = np.argmax(Di, axis=1)
-    depth = D[np.arange(ts.size), k]
-    # sub-sample centre by a parabola through the deepest sample and its neighbours
+    E = (np.pad(D, ((0, 0), (1, 1)), mode="edge")[:, :-2] + D + np.pad(D, ((0, 0), (1, 1)), mode="edge")[:, 2:]) / 3
+    E = np.where(inimg, np.minimum(E, 6.0 * max(noise, 1e-6) + 0.25 * np.abs(E)), 0.0)
+    if taken is not None:
+        ri = np.clip(np.round(R).astype(np.int64), 0, H - 1)
+        ci = np.clip(np.round(C).astype(np.int64), 0, W - 1)
+        E = np.where(taken[ri, ci], 0.0, E)
+    reach = 2.0 if path is not None else max(3.0, 0.6 * half_w)
+    E = np.where(np.abs(ds)[None, :] <= reach, E, -1e6)
+    rows_ok = (inimg | (np.abs(ds) > 1.0)[None, :]).all(1)
+    core = (ts >= t0) & (ts <= t1) & rows_ok
+    if not core.any():
+        return None
+    # the centre: from the middle of the stretch found, where the line lies on the axis, outward both ways
+    j0 = int(np.argmin(np.abs(ts - 0.5 * (t0 + t1))))
+    near0 = -0.3 * noise * np.abs(ds)
+    up = _track(E[j0:], ds, near0 * 0.1, 0.5 * noise)
+    dn = _track(E[:j0 + 1][::-1], ds, near0 * 0.1, 0.5 * noise)[::-1]
+    raw = np.concatenate([dn[:-1], up])
+    k = np.round((raw + half_w) / 0.5).astype(int)
     kk = np.clip(k, 1, ds.size - 2)
-    y0, y1, y2 = D[np.arange(ts.size), kk - 1], D[np.arange(ts.size), kk], D[np.arange(ts.size), kk + 1]
+    ar = np.arange(ts.size)
+    y0, y1, y2 = E[ar, kk - 1], E[ar, kk], E[ar, kk + 1]
     den = y0 - 2 * y1 + y2
     off = np.where(np.abs(den) > 1e-12, 0.5 * (y0 - y2) / np.where(np.abs(den) > 1e-12, den, 1.0), 0.0)
     centre = ds[kk] + np.clip(off, -1.0, 1.0) * 0.5
-    core = (ts >= t0) & (ts <= t1) & rows_ok
-    if not core.any():
-        core = rows_ok
-    # presence: the mean depth within 1 px of the centre (a running median of the deepest points), not the deepest
-    # point itself, which noise alone lifts to about 2 sigmas
+    # presence: the mean depth within 1 px of the centre (a running median of the path), not the deepest point
+    # itself, which noise alone lifts to about 2 sigmas
     cs_ = np.array([np.median(centre[max(0, j - 4):j + 5]) for j in range(ts.size)])
     near = np.abs(ds[None, :] - cs_[:, None]) <= 1.0
-    dmean = np.sum(np.where(near, D, 0.0), 1) / np.maximum(near.sum(1), 1)
-    med = float(np.median(dmean[core])) if core.any() else 0.0
+    depth = np.sum(np.where(near, D, 0.0), 1) / np.maximum(near.sum(1), 1)
+    med = float(np.median(depth[core]))
     # the same statistic on the profile's outer parts sets the noise floor
     k_out = max(1, int(near.sum(1).max()))
     o_idx = np.flatnonzero(outer)
     bgm = D[:, o_idx[:k_out]].mean(1) if o_idx.size >= k_out else np.zeros(ts.size)
-    bm = float(np.median(bgm[rows_ok])) if rows_ok.any() else 0.0
-    floor = bm + 4.0 * 1.4826 * float(np.median(np.abs(bgm[rows_ok] - bm))) if rows_ok.any() else 0.0
-    present = rows_ok & (dmean > max(0.25 * med, floor))
-    depth = dmean
+    ok_ = full if full.any() else rows_ok
+    bm = float(np.median(bgm[ok_]))
+    floor = bm + 4.0 * 1.4826 * float(np.median(np.abs(bgm[ok_] - bm)))
+    present = rows_ok & (depth > max(0.25 * med, floor))
+    if also is not None:
+        D2 = depth_of(also)
+        d2 = np.sum(np.where(near, D2, 0.0), 1) / np.maximum(near.sum(1), 1)
+        b2 = D2[:, o_idx[:k_out]].mean(1) if o_idx.size >= k_out else np.zeros(ts.size)
+        m2 = float(np.median(b2[ok_]))
+        there = d2 > max(0.25 * float(np.median(d2[core])),
+                         m2 + 3.0 * 1.4826 * float(np.median(np.abs(b2[ok_] - m2))))
+        there = np.array([np.count_nonzero(there[max(0, j - 2):j + 3]) >= 3 for j in range(ts.size)])
+        if there[core].mean() >= 0.7:
+            present &= there
+    if taken is not None:
+        crossed = taken[np.clip(np.round(R[ar, kk]).astype(int), 0, H - 1), np.clip(np.round(C[ar, kk]).astype(int), 0,
+                                                                                    W - 1)]
+    else:
+        crossed = np.zeros(ts.size, bool)
     if not present[core].any():
         return None
-    # the run of present steps that holds the region, gaps bridged
+    # the run of present steps that holds the region, gaps bridged (a line already read, crossed here, is no gap)
+    link = present | (crossed & rows_ok)
     gap = max(_GAP_PX, int(0.1 * (t1 - t0)))
-    idx = np.flatnonzero(present)
+    idx = np.flatnonzero(link)
     pieces = np.split(idx, np.flatnonzero(np.diff(idx) > 1) + 1)      # unbroken runs of present steps
     inc = [bool((core[p]).any()) for p in pieces]
-    if not any(inc):
-        return None
-    # start from the longest piece over the region, then grow outward: a map's region is wider than the line, so
-    # being over the region does not make a piece part of the line
     lo = hi = max((i for i in range(len(pieces)) if inc[i]), key=lambda i: pieces[i].size)
-    # grow outward over gaps of up to *gap* px, onto pieces of 3 steps or more (a noise spike is not a line)
-    def solid(p):
-        return p.size >= 3 and float(np.mean(depth[p])) >= 0.5 * med
 
-    while lo > 0 and pieces[lo][0] - pieces[lo - 1][-1] - 1 <= gap and solid(pieces[lo - 1]):
+    def solid(p, hole):                # 3 steps or more and no shorter than the hole before it (not a noise spike)
+        return hole <= gap and p.size >= max(3, hole) and float(np.mean(depth[p])) >= 0.5 * med
+
+    while lo > 0 and solid(pieces[lo - 1], pieces[lo][0] - pieces[lo - 1][-1] - 1):
         lo -= 1
-    while hi < len(pieces) - 1 and pieces[hi + 1][0] - pieces[hi][-1] - 1 <= gap and solid(pieces[hi + 1]):
+    while hi < len(pieces) - 1 and solid(pieces[hi + 1], pieces[hi + 1][0] - pieces[hi][-1] - 1):
         hi += 1
     a, b = int(pieces[lo][0]), int(pieces[hi][-1])
-    length = float(ts[b] - ts[a] + 1.0)
-    seg = present[a:b + 1]
-    continuity = float(seg.mean())
-    brk = np.flatnonzero(np.diff(np.concatenate([[1], seg.astype(int), [1]])) != 0)
+    while a < b and not present[a]:
+        a += 1
+    while b > a and not present[b]:
+        b -= 1
+    shown = link[a:b + 1]
+    continuity = float(shown.mean())
+    brk = np.flatnonzero(np.diff(np.concatenate([[1], shown.astype(int), [1]])) != 0)
     gaps = int(sum(1 for s0, s1 in zip(brk[::2], brk[1::2]) if s1 - s0 >= 2))
 
     def end_err(j0, step):
@@ -338,36 +505,55 @@ def _measure(img, mask, sgn, min_len, max_w, find=None, half=None):
         return max(1.5, 0.5 * abs(ts[q1] - ts[q3]) + 0.5)
 
     l_err = math.hypot(end_err(a, -1), end_err(b, +1))
-    on = np.arange(a, b + 1)[seg]
+    on = np.arange(a, b + 1)[present[a:b + 1]]
+    if on.size < 3:
+        return None
     tc = ts[on]
-    cfit = np.polyfit(tc, centre[on], 1) if on.size >= 3 else np.array([0.0, float(np.mean(centre[on]))])
-    resid = centre[on] - np.polyval(cfit, tc)
-    straight = float(np.sqrt(np.mean(resid ** 2))) if on.size else float("nan")
+    cen = mid + centre                                         # the centre from the axis
+    cfit = np.polyfit(tc, cen[on], 1) if on.size >= 3 else np.array([0.0, float(np.mean(cen[on]))])
+    resid = cen[on] - np.polyval(cfit, tc)
+    straight = float(np.sqrt(np.mean(resid ** 2)))
     slope = float(cfit[0])
     if on.size >= 4:
         sxx = float(np.sum((tc - tc.mean()) ** 2))
         s_err = float(np.sqrt(np.sum(resid ** 2) / max(on.size - 2, 1) / max(sxx, 1e-12)))
+        # neighbouring steps share their noise (the path is smooth): count one independent step in 4
+        s_err = math.hypot(2.0 * s_err, 0.1 / max(float(np.ptp(tc)), 1.0))
     else:
         s_err = float("nan")
-    # the profiles moved onto the tracked centre, then their mean
-    shift = np.round(centre[on] / 0.5).astype(int)
-    prof = np.stack([np.roll(Dimg[j], -s) for j, s in zip(on, shift)])
+    # the local tilt of the centre against the profile's normal: a slanted cut reads wide by 1 / cos
+    sm = np.array([np.median(cen[max(0, j - 6):j + 7]) for j in range(ts.size)])
+    cosl = 1.0 / np.sqrt(1.0 + np.gradient(sm) ** 2)
+    # the profiles moved onto the tracked centre, then their mean; steps beside another line are left out
+    clean = on[~crossed[on] & full[on]]
+    if taken is not None and not blank and clean.size:
+        side = taken[np.clip(np.round(R[clean]).astype(int), 0, H - 1),
+                     np.clip(np.round(C[clean]).astype(int), 0, W - 1)].any(1)
+        clean = clean[~side] if (~side).sum() >= 5 else clean
+    use = clean if clean.size >= 5 else on
+    shift = np.round(centre[use] / 0.5).astype(int)
+    prof = np.stack([np.roll(Dimg[j], -s) * cosl[j] for j, s in zip(use, shift)])
     meanp = prof.mean(0)
-    width = _fwhm(meanp, 0.5)
-    parts = np.array_split(np.arange(on.size), 5) if on.size >= 10 else []
-    wp = [_fwhm(prof[p].mean(0), 0.5) for p in parts if p.size]
+    slant = float(np.mean(cosl[use]))
+    width = _fwhm(meanp, 0.5) * slant
+    parts = np.array_split(np.arange(use.size), 5) if use.size >= 10 else []
+    wp = [_fwhm(prof[p].mean(0), 0.5) * slant for p in parts if p.size]
     wp = [x for x in wp if np.isfinite(x)]
-    w_err = float(np.std(wp) / math.sqrt(len(wp))) if len(wp) >= 2 else float("nan")
-    contrast = float(np.max(meanp))
+    # the spread along the line, and what does not average out: the 0.5 px sampling and the blur in the width, the
+    # straight background under the line in the depth
+    w_err = math.hypot(float(np.std(wp)) / math.sqrt(len(wp)), 0.25) if len(wp) >= 2 else float("nan")
+    contrast = float(np.max(meanp)) / slant
     body = np.abs(ds) < half_w - 2.5
     depth_px = float(np.sum(meanp[body]) * 0.5)                  # gray levels x px: contrast times width
     dp = [float(np.sum(prof[p][:, body].mean(0)) * 0.5) for p in parts if p.size]
-    d_err = float(np.std(dp) / math.sqrt(len(dp))) if len(dp) >= 2 else float("nan")
+    d_err = (math.hypot(float(np.std(dp)) / math.sqrt(len(dp)), 0.04 * abs(depth_px)) if len(dp) >= 2
+             else float("nan"))
     cdep = Dimg[on, np.clip(np.round((centre[on] + half_w) / 0.5).astype(int), 0, ds.size - 1)]
-    c_err = float(np.std(cdep) / math.sqrt(on.size)) if on.size else float("nan")
+    c_err = float(np.std(cdep) / math.sqrt(on.size))
+    if crowded[0] > 0.5:                                # no clear background beside the line to read them from
+        width = w_err = depth_px = d_err = contrast = c_err = float("nan")
     if not (width >= 2.0):
         width, w_err = float("nan"), float("nan")
-    # the fitted centre line tilts the axis by atan(slope) toward the normal
     dirv = u + slope * nrm
     dirv /= np.linalg.norm(dirv)
     ang = math.degrees(math.atan2(-dirv[0], dirv[1])) % 180.0
@@ -377,12 +563,304 @@ def _measure(img, mask, sgn, min_len, max_w, find=None, half=None):
         q = ctr + ts[j] * u + np.polyval(cfit, ts[j]) * nrm
         return (float(q[0]), float(q[1]))
 
-    return {"ends_rc_px": (point(a), point(b)), "length_px": length, "length_err_px": l_err,
+    p0, p1 = point(a), point(b)
+    length = math.hypot(p1[0] - p0[0], p1[1] - p0[1]) + 1.0
+    cut = min(min(q[0], q[1], H - 1 - q[0], W - 1 - q[1]) for q in (p0, p1)) <= 2.0
+    zmean = float(np.sum(depth[on]) / math.sqrt(on.size) / max(noise, 1e-12))
+    return {"ends_rc_px": (p0, p1), "length_px": length, "length_err_px": l_err,
             "width_px": width, "width_err_px": w_err, "depth_px": depth_px, "depth_err_px": d_err,
             "angle_deg": ang, "angle_err_deg": ang_err,
             "contrast": contrast, "contrast_err": c_err, "straightness_px": straight, "continuity": continuity,
-            "gaps": gaps, "noise": noise, "read_on": "image", "half_window": half_w, "map_len": t1 - t0 + 1.0,
+            "gaps": gaps, "noise": noise, "read_on": "image", "half_window": half_w, "zmean": zmean,
+            "path": (ts, sm), "steps": (a, b), "frame": (ctr, u, nrm), "cut": bool(cut), "crowded": crowded[0] > 0.5,
             "is_line": bool(length >= min_len and (not np.isfinite(width) or length >= 3.0 * width))}
+
+
+def _beside(m, n):
+    """Whether line *n* runs along line *m* (15 degrees) within a few px of it for half of its length or more."""
+    if abs((m["angle_deg"] - n["angle_deg"] + 90.0) % 180.0 - 90.0) > 15.0:
+        return False
+    ts, sm = m["path"]
+    ctr, u, nrm = m["frame"]
+    p, q = (np.asarray(e, float) for e in n["ends_rc_px"])
+    x = p + np.linspace(0.0, 1.0, 21)[:, None] * (q - p) - ctr
+    t, d = x @ u, x @ nrm
+    lim = 8.0 + 2.0 * (m["width_px"] if np.isfinite(m["width_px"]) else 2.0)
+    a, b = m["steps"]
+    return bool(np.mean((np.abs(d - np.interp(t, ts, sm)) <= lim) & (t >= ts[a]) & (t <= ts[b])) >= 0.5)
+
+
+def _bent(m, n):
+    """When the measured lines *m* and *n* meet end to end and turn by 60 degrees or less, they are one bent line:
+    (axis angle, origin, t0, t1, path) of both in the frame of its chord; else None."""
+    def pts(q):
+        ts, sm = q["path"]
+        a, b = q["steps"]
+        ctr, u, nrm = q["frame"]
+        return ctr + ts[a:b + 1, None] * u + sm[a:b + 1, None] * nrm
+
+    P, Q = pts(m), pts(n)
+    d = [np.hypot(*(P[i] - Q[j])) for i, j in ((0, 0), (0, -1), (-1, 0), (-1, -1))]
+    k = int(np.argmin(d))
+    if d[k] > max(8.0, 0.15 * min(len(P), len(Q))):
+        return None
+    P = P[::-1] if k in (0, 1) else P                 # P runs to the joint, Q from it
+    Q = Q[::-1] if k in (1, 3) else Q
+    e = min(8, len(P) - 1, len(Q) - 1)               # the directions at the joint
+    v, w = P[-1] - P[-1 - e], Q[e] - Q[0]
+    if e < 3 or float(v @ w) < math.cos(math.radians(60.0)) * float(np.hypot(*v) * np.hypot(*w)):
+        return None
+    X = np.concatenate([P, Q])
+    c = X[-1] - X[0]
+    c = c / max(float(np.hypot(*c)), 1e-9)
+    th = math.atan2(c[0], c[1])
+    ctr = X.mean(0)
+    t = (X - ctr) @ c
+    o = (X - ctr) @ np.array([-c[1], c[0]])
+    i = np.argsort(t, kind="stable")
+    t, o = t[i], o[i]
+    grid = np.arange(math.floor(t[0]), math.ceil(t[-1]) + 1.0)
+    g = np.interp(grid, t, o)
+    g = np.convolve(np.pad(g, 3, mode="edge"), np.ones(7) / 7.0, mode="valid")
+    return th, ctr, float(t[0]), float(t[-1]), (grid, g)
+
+
+def _white_of(looks):
+    return next((q[4] for q in looks if q[0] == "whitened image"), None)
+
+
+def _joined_line(m, n, pol, seen, looks, min_len, mw, taken=None):
+    """The two measured lines read again as one bent line, or None when they do not meet end to end (``_bent``)."""
+    j = _bent(m, n)
+    if j is None:
+        return None
+    hw = min(mw, max(5.0, 1.5 * np.nanmax([m["width_px"], n["width_px"], 2.0]) + 3.0))
+    whole = _measure(seen, (j[0], 0.0, j[2], j[3], j[1]), (j[2], j[3]), 1.0 if pol == "dark" else -1.0, min_len, mw,
+                     find=[q[4] for q in looks if q[0] == m["read_on"]][0], half=hw, path=j[4], taken=taken,
+                     also=_white_of(looks) if m["read_on"] == "image" else None)
+    if (whole is None or whole["length_px"] < 1.1 * max(m["length_px"], n["length_px"]) or not whole["is_line"]):
+        return None
+    whole.update({k: m[k] for k in ("read_on", "agrees")})
+    whole.update({"parts": m["parts"] + n["parts"], "rival": 0.0, "open": False,
+                  "line_z": max(m["line_z"], n["line_z"])})
+    return whole
+
+
+def _join_across(found, seen, looks, min_len, mw):
+    """Lines of different regions of the map that meet end to end are one line: a bent or broken scratch leaves
+    several regions. *found* = [[rr, cc, score, polarity, measure, lines in its region]]; returns it with those
+    joined."""
+    k = 0
+    while k < len(found):
+        i = k + 1
+        while i < len(found):
+            a, b = found[k], found[i]
+            ea, eb = np.array(a[4]["ends_rc_px"]), np.array(b[4]["ends_rc_px"])
+            near = np.abs(ea[:, None] - eb[None]).max(-1).min() <= 12.0 + 3.0 * (a[4]["straightness_px"]
+                                                                              + b[4]["straightness_px"])
+            w = (_joined_line(a[4], b[4], a[3], seen, looks, min_len, mw)
+                 if near and a[3] == b[3] and "path" in a[4] and "path" in b[4] else None)
+            if w is None:
+                i += 1
+                continue
+            found[k] = [np.concatenate([a[0], b[0]]), np.concatenate([a[1], b[1]]), max(a[2], b[2]), a[3], w,
+                        max(a[5], b[5])]
+            del found[i]
+            i = k + 1
+        k += 1
+    return found
+
+
+def _band(meas, shape, extra):
+    """Boolean image of the pixels within half the width plus *extra* px of a measured line's centre."""
+    H, W = shape
+    ts, sm = meas["path"]
+    a, b = meas["steps"]
+    ctr, u, nrm = meas["frame"]
+    h = 0.5 * (meas["width_px"] if np.isfinite(meas["width_px"]) else 2.0) + extra
+    P = ctr + ts[a:b + 1, None] * u + sm[a:b + 1, None] * nrm
+    r0, c0 = np.maximum(np.floor(P.min(0) - h - 1).astype(int), 0)
+    r1, c1 = np.minimum(np.ceil(P.max(0) + h + 2).astype(int), (H, W))
+    out = np.zeros(shape, bool)
+    if r1 <= r0 or c1 <= c0:
+        return out
+    yy, xx = np.mgrid[r0:r1, c0:c1]
+    y, x = yy - ctr[0], xx - ctr[1]
+    t = y * u[0] + x * u[1]
+    d = y * nrm[0] + x * nrm[1]
+    out[r0:r1, c0:c1] = (np.abs(d - np.interp(t, ts, sm)) <= h) & (t >= ts[a] - 2) & (t <= ts[b] + 2)
+    return out
+
+
+def _sigma(x):
+    v = x.ravel()[::max(1, x.size // 200000)]
+    m = float(np.median(v))
+    return m, max(1.4826 * float(np.median(np.abs(v - m))), 1e-12)
+
+
+_Z_MORE = 9.0            # a further line in a region: its line sum in noise sigmas, and the share of the first one's
+_MORE = 0.3 
+_Z_WEAK = 7.0            # under this the image hardly shows the line
+_RIVAL = 0.75            # another direction this strong leaves the direction open
+_TWIN = 0.7              # a parallel line close beside a stronger one: the lip of the same groove unless this strong
+_MAX_LINES = 16          # lines read in one region
+
+
+def _read_region(mask, pols, seen, looks, min_len, mw, weak_z=_Z_WEAK):
+    """The lines of one region of the map, strongest first -> list of (polarity, measure).
+
+    *looks* = [(name, image, median, sigma, follow)]: where lines are looked for and the image they are then followed
+    in; the whitened image too when there are good images. In each the strongest straight stretch over the region is
+    found over all directions, so a region that covers a scratch and the grooves beside it is read along the scratch
+    and not along the region's own axis.
+    The line is then followed and measured, taken out, and the rest of the region is searched again."""
+    H, W = mask.shape
+    rs, cs = np.flatnonzero(mask.any(1)), np.flatnonzero(mask.any(0))
+    r0, c0 = max(0, int(rs[0]) - 2), max(0, int(cs[0]) - 2)
+    rr, cc = np.nonzero(_sc._dilate(mask[r0:int(rs[-1]) + 3, c0:int(cs[-1]) + 3], 2))
+    rr, cc = rr + r0, cc + c0
+    y0, x0 = rr.astype(np.float64), cc.astype(np.float64)
+    if rr.size > 60000:                                # a very large region: every k-th pixel
+        k = rr.size // 60000 + 1
+        rr, cc, y0, x0 = rr[::k], cc[::k], y0[::k], x0[::k]
+        scale = math.sqrt(k)
+    else:
+        scale = 1.0
+    taken = None
+    white = _white_of(looks)
+    out = []
+    first = None
+    for _ in range(_MAX_LINES):
+        free = np.ones(rr.size, bool) if taken is None else ~taken[rr, cc]
+        if free.sum() < 3:
+            break
+        cand = []
+        for name, im, m, sd, _f in looks:
+            for pol in (pols if not out else (out[0][0],)):
+                v = (im[rr[free], cc[free]] - m) / sd * (-1.0 if pol == "dark" else 1.0) * scale
+                f = _find_line(y0[free], x0[free], _clipped(v), min_len)
+                if f is not None:
+                    cand.append((f[0][0], f[1], name, im, pol, f[0]))
+        if not cand:
+            break
+        z, z_far, _name, _im, pol, f = max(cand, key=lambda q: q[0])
+        if out and (z < max(_Z_MORE, weak_z) or z < _MORE * first):
+            break
+        sgn = 1.0 if pol == "dark" else -1.0
+        found = (f[1], f[2], f[3], f[4], f[5])
+        uu = (math.sin(f[1]), math.cos(f[1]))
+        t = (y0 - f[5][0]) * uu[0] + (x0 - f[5][1]) * uu[1]
+        d = -(y0 - f[5][0]) * uu[1] + (x0 - f[5][1]) * uu[0]
+        on = np.abs(d - f[2]) <= 6.0
+        scan = (float(t[on].min()), float(t[on].max())) if on.any() else (f[3], f[4])
+        across = float(np.ptp(d)) + 1.0
+        half = max(7.0, min(mw, 0.6 * across + 3.0))
+        best = None
+        order = [q for q in looks if q[0] == "image"] + [q for q in looks if q[0] != "image"]
+        for nm, _im, _m, _s, fi in order:
+            mm = _measure(seen, found, scan, sgn, min_len, mw, find=fi, half=half, taken=taken,
+                          also=white if nm == "image" else None)
+            for _ in range(2):
+                if mm is None:
+                    break
+                w = mm["width_px"] if np.isfinite(mm["width_px"]) else 2.0
+                hw = min(max(5.0, 1.5 * w + 3.0), mm["half_window"])
+                m2 = _measure(seen, (f[1], f[2], f[3], f[4], f[5]), scan, sgn, min_len, mw, find=fi, half=hw,
+                              path=mm["path"], taken=taken, also=white if nm == "image" else None)
+                if m2 is None or not (np.isfinite(m2["width_px"]) or not np.isfinite(mm["width_px"])):
+                    break
+                mm = m2
+            if mm is None:
+                continue
+            mm["read_on"] = nm
+            # the line must be the one found: over most of the stretch, along it
+            da = abs((mm["angle_deg"] + math.degrees(f[1]) + 90.0) % 180.0 - 90.0)
+            most = min(27.0, max(8.0, 432.0 / max(f[4] - f[3], 1.0)))
+            mm["agrees"] = bool(mm["length_px"] >= 0.6 * (f[4] - f[3]) and da <= most)
+            if best is None or (mm["agrees"], mm["length_px"] if not mm["agrees"] else 0) > (
+                    best["agrees"], best["length_px"] if not best["agrees"] else 0):
+                best = mm
+            if best["agrees"]:
+                break
+        if best is None:
+            break
+        best["line_z"], best["rival"], best["parts"] = z, z_far / max(z, 1e-9), 1
+        if out and not (best["is_line"] and best["agrees"] and best["read_on"] == "image"):
+            break                                      # the whitened image alone shows echoes beside a strong line
+        bnd = _band(best, (H, W), 2.0)
+        for i, (_p, m) in enumerate(out):              # the rest of a bent line: read again as one
+            others = [_band(q[1], (H, W), 2.0) for k, q in enumerate(out) if k != i]
+            whole = _joined_line(m, best, pol, seen, looks, min_len, mw,
+                                 np.logical_or.reduce(others) if others else None)
+            if whole is None:
+                continue
+            out[i] = (pol, whole)
+            break
+        else:
+            if not any(_beside(q[1], best) for q in out) or z >= _TWIN * first:
+                out.append((pol, best))
+        if first is None:
+            first = z
+        if not best["is_line"]:
+            break
+        taken = bnd if taken is None else (taken | bnd)
+    if len(out) > 1:                                   # read again with the other lines left out of the background
+        bands = [_band(q[1], (H, W), 0.75) for q in out]
+        for i, (p, m) in enumerate(out):
+            ctr, u, _nrm = m["frame"]
+            ts, (a, b) = m["path"][0], m["steps"]
+            others = np.logical_or.reduce([bands[k] & ~bands[i] for k in range(len(out)) if k != i])
+            again = _measure(seen, (math.atan2(u[0], u[1]), 0.0, ts[a], ts[b], ctr), (ts[a], ts[b]),
+                             1.0 if p == "dark" else -1.0, min_len, mw,
+                             find=[q[4] for q in looks if q[0] == m["read_on"]][0], half=m["half_window"],
+                             path=m["path"], taken=others, blank=True,
+                             also=white if m["read_on"] == "image" else None)
+            if again is not None and again["is_line"] and again["length_px"] >= 0.8 * m["length_px"]:
+                again.update({k: m[k] for k in ("read_on", "agrees", "line_z", "rival", "parts")})
+                out[i] = (p, again)
+    # a direction that rivals the first one is settled when it was read as a line of its own
+    if out:
+        out[0][1]["open"] = bool(out[0][1]["rival"] > _RIVAL and len(out) == 1 and out[0][1]["parts"] == 1)
+        for q in out[1:]:
+            q[1]["open"] = False
+    return out
+
+
+_INNER = ("is_line", "noise", "half_window", "map_len", "zmean", "path", "steps", "frame", "cut", "line_z", "rival",
+          "agrees", "open", "parts", "crowded")
+_UNSURE = "not settled: "
+
+
+def _note_of(m, n_in_region, weak_z=_Z_WEAK):
+    """What a reader must know about one measured line."""
+    out = []
+    if m["line_z"] < weak_z:
+        out.append("it runs along the lines of the background and is not clearly stronger (%.0f sigmas)" % m["line_z"]
+                   if weak_z > _Z_WEAK else "it is hardly above the noise (%.0f sigmas)" % m["line_z"])
+    if m["open"]:
+        out.append("another direction is nearly as strong (%.0f %%)" % (100 * m["rival"]))
+    if not m["agrees"]:
+        out.append("the line followed is not the stretch found first")
+    s = _UNSURE + "; ".join(out) if out else ""
+    more = []
+    if m["cut"]:
+        more.append("an end is at the image border: the line may go on")
+    if m["crowded"]:
+        more.append("another line is too close to read the width and the depth")
+    if n_in_region > 1:
+        more.append("%d lines in one region of the map" % n_in_region)
+    return "; ".join([q for q in [s] + more if q])
+
+
+def _nearest_line(rr, cc, meas):
+    """For every pixel the index of the nearest of the measured lines (distance to the segment)."""
+    d = []
+    for m in meas:
+        p, q = (np.asarray(e, float) for e in m["ends_rc_px"])
+        v = q - p
+        k = np.clip(((rr - p[0]) * v[0] + (cc - p[1]) * v[1]) / max(float(v @ v), 1e-9), 0.0, 1.0)
+        d.append(np.hypot(rr - p[0] - k * v[0], cc - p[1] - k * v[1]))
+    return np.argmin(np.stack(d), axis=0)
 
 
 def _from_map(mask, min_len):
@@ -499,8 +977,10 @@ def line_defects(image, false_per_image=0.1, *, score_map=None, threshold=None, 
                              "again" % (op, reference["settings"]))
         if tuple(reference["shape"]) != (H, W):
             raise ValueError("%s: the reference was learnt on images %s, not %s" % (op, reference["shape"], (H, W)))
-        zpd = (_pd_map(a, reference["model"]) - reference["centre"]) / reference["scale"]
-        zl = _line_maps(flat, reference["gain"], st)
+        with ThreadPoolExecutor(max_workers=1) as ex:                  # the two maps at the same time
+            pd_map = ex.submit(_pd_map, a, reference["model"])
+            zl = _line_maps(flat, reference["gain"], st)
+            zpd = (pd_map.result() - reference["centre"]) / reference["scale"]
         white = _sc._sep(_sc._whiten(flat, reference["gain"]), 0.7, odd=False)
 
         s = np.where(inside, _joined(zpd, zl, reference, polarity), -50.0).astype(np.float32)
@@ -549,63 +1029,51 @@ def line_defects(image, false_per_image=0.1, *, score_map=None, threshold=None, 
                   "is z over that threshold" % " and ".join("%.1f" % x for x in ts_))
         if region is not None:
             notes.append("without good images the threshold is counted on the whole image, not only the region")
+    # where lines are looked for: the image whitened by the good images, and the image itself
+    looks = [("image", smooth) + _sigma(smooth) + (smooth0,)]
+    if white is not None:
+        looks.append(("whitened image", white) + _sigma(white) + (white,))
     labels = np.zeros((H, W), np.int32)
-    lines, others = [], []
+    lines, others, found = [], [], []
+    weak_z = max(_Z_WEAK, reference.get("line_z", 0.0)) if isinstance(reference, dict) else _Z_WEAK
     for idx in np.flatnonzero(keep):
         mreg = lab == idx
         sc_ = float(s[mreg].max())
         rr, cc = np.nonzero(mreg)
         # a lit scratch can show light on one side and dark on the other: read it both ways when either is asked
         tries = ("dark", "light") if polarity == "both" else (polarity,)
-        cr, cc_ = np.nonzero(mreg & (s >= t))
-        if cr.size >= 3:
-            q = np.stack([cr, cc_], 1).astype(np.float64)
-            q -= q.mean(0)
-            core_len = float(np.ptp(q @ np.linalg.eigh(np.cov(q.T))[1][:, 1]) + 1.0)
-        else:
-            core_len = float(np.ptp(rr) + 1.0)
-        best = None
-        for pol in tries:
-            sg = 1.0 if pol == "dark" else -1.0
-            mm = _measure(seen, mreg, sg, min_len, mw, find=smooth0)
-            if white is not None and (mm is None or mm["length_px"] < 0.6 * core_len):
-                # the image does not show the line apart from its background (a scratch along the streaks):
-                # follow it in the image whitened by the good images
-                mw_ = _measure(seen, mreg, sg, min_len, mw, find=white)
-                if mw_ is not None and (mm is None or mw_["length_px"] > mm["length_px"]):
-                    mm = mw_
-                    mm["read_on"] = "whitened image"
-            if mm is not None and np.isfinite(mm["width_px"]):
-                # read again with the profile only as wide as the line needs: less background curvature
-                hw = max(5.0, 1.5 * mm["width_px"] + 3.0)
-                if hw < mm["half_window"] - 1.0:
-                    m2 = _measure(seen, mreg, sg, min_len, mw, find=white if mm["read_on"] != "image" else smooth0,
-                                  half=hw)
-                    if m2 is not None:
-                        m2["read_on"] = mm["read_on"]
-                    if m2 is not None and np.isfinite(m2["width_px"]):
-                        mm = m2
-            if mm is not None:
-                mm.pop("half_window", None)
-                mm.pop("map_len", None)
-                key = (mm["is_line"], mm["length_px"] * max(mm["contrast"], 0.0))
-                if best is None or key > best[0]:
-                    best = (key, pol, mm)
-        if best is not None:
-            pol, meas = best[1], best[2]
-        else:
+        got = _read_region(mreg, tries, seen, looks, min_len, mw, weak_z)
+        got = [g for i, g in enumerate(got) if g[1]["is_line"] or i == 0]
+        if not got:
             pol = "dark" if float(np.mean(smooth[mreg])) <= 0 else "light"
             meas = _from_map(mreg, min_len) if (polarity == "both" or pol == polarity) else None
-        if meas is None or not meas.pop("is_line"):
+            if meas is not None:
+                meas["note"] = "the image does not show a line here: the extent is the map region's own"
+            got = [(pol, meas)] if meas is not None else []
+        if not got or not got[0][1]["is_line"]:
             others.append({"center_rc_px": (float(rr.mean()), float(cc.mean())), "area_px": int(mreg.sum()),
-                           "score": sc_, "polarity": pol})
+                           "score": sc_, "polarity": got[0][0] if got else pol})
             continue
-        meas.pop("noise")
+        near_of = _nearest_line(rr, cc, [g[1] for g in got]) if len(got) > 1 else np.zeros(rr.size, int)
+        found += [[rr[near_of == i], cc[near_of == i], sc_, g[0], g[1], len(got)] for i, g in enumerate(got)]
+    if len(found) <= 300:
+        found = _join_across(found, seen, looks, min_len, mw)
+    for rr, cc, sc_, pol, meas, k in found:
         new = len(lines) + 1
-        labels[mreg & (labels == 0)] = new
-        meas.update({"label": new, "polarity": pol, "area_px": int(mreg.sum()), "score": sc_,
+        free = labels[rr, cc] == 0
+        labels[rr[free], cc[free]] = new
+        meas.setdefault("note", _note_of(meas, k, max(_Z_WEAK, _background_z(reference, meas["angle_deg"])
+                                                        if isinstance(reference, dict) else 0.0)))
+        for q in _INNER:
+            meas.pop(q, None)
+        meas.update({"label": new, "polarity": pol, "area_px": int(rr.size), "score": sc_,
                      "expected_false": (math.exp(expected[0] + expected[1] * sc_) if expected else float("nan"))})
         lines.append(meas)
+    unsure = [q["label"] for q in lines if q["note"].startswith(_UNSURE)]
+    if unsure:
+        notes.append("line%s %s: the image does not settle which line was found (see the line's note); check %s by eye "
+                     "before using the length, width and angle" % ("" if len(unsure) == 1 else "s", ", ".join(
+                         map(str, unsure[:20])), "it" if len(unsure) == 1 else "them"))
     if others:
         notes.append("%d region%s above the threshold %s not line-shaped (shorter than %g px or under 3 times as "
                      "long as wide): see other_regions" % (len(others), "" if len(others) == 1 else "s",
