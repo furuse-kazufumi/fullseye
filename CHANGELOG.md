@@ -52,6 +52,9 @@ The table of regions has a list of all names (Ctrl+M): heading, name, smallest a
 condition" (Ctrl+B) makes one in rows with a histogram and handles, and says how many regions remain; the right mouse button on a value makes one from it. While
 typing, names and signs are offered in the language of the window, and a wrong name is put right with a click.
 
+The field takes plain words as well, `面積が200以上で、丸い順に3個` or "area at least 200 and no holes", shows how it read them and how many regions remain, and Enter takes that.
+Fixed rules on this computer, no AI model; what is not clear is asked back.
+
 The span in a histogram can be taken with the mouse: an end, or all of it. A click opens the histogram large, Esc brings back what was before, Ctrl moves it finely.
 
 The window now reads conditions with the same code as `object_select`, so `in [a, b]`, `top()`, `near()` and `then` work there, too. 217 conditions were compared:

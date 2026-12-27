@@ -98,6 +98,12 @@ last when sorted and do not meet a condition on that feature; the line at the fo
 | names, signs and words while typing; a name with a mistake is put right with a click | Down in the field, Tab takes the first one |
 | condition from samples | K marks the selected regions to keep, X those to remove; then "From samples" in the board |
 
+| plain words, `面積が200以上で、丸い順に3個`, `area at least 200 and no holes` | in the field; the line below shows how it was read and how many regions remain, Enter takes it |
+
+Plain words are read by fixed rules on this computer (`fullseye_view_spoken.py`), in the seven languages of the window. A word that is not known, or a sentence with two
+meanings, is asked back and never used in part. "Large" or "round" without a number gets a border from the data, the third of the regions at that end, and says so.
+The command `where` and `show(..., where=...)` take the words, too, but no such guess: the message names the condition to use.
+
 The field, the board and the histograms show one and the same condition. What is no row, such as `area / perimeter > 2`, stays in the board as text and is not
 changed. The field also takes the headings in the language of the window, `かつ`, `and`, `&&`, `≥`, full-width signs, and `+ - * /` and `abs()`; what is copied has the
 English names. One reader, `selectcond.py`, reads the conditions of the window and of the commands, Python and MCP.

@@ -18,6 +18,7 @@ import numpy as np
 import fullseye_view_choice
 import fullseye_view_conditions as conditions
 import fullseye_view_features_board
+import fullseye_view_spoken as spoken
 import studio_theme
 from fullseye_view_overlays import Overlays
 from fullseye_view_features_model import DRAWN, HELP, KIND, NUMBERS, SELECTED_COLOUR, SETS, FeatureModel
@@ -1854,8 +1855,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 self.hints.hide()
                 return
             text = self.field.text()
-            rows, start, end = [], 0, 0
-            if self._error:
+            rows, start, end = self._spoken_rows(text) if self._error else [], 0, 0
+            if self._error and not rows:
                 for a, b, name, near in conditions.fixes(self.model, text):
                     if a < self.field.cursorPosition() <= b and conditions.complete(self.model, text, self.field.cursorPosition())[2]:
                         continue                                 # still being typed: names that begin like this are offered
@@ -1868,6 +1869,25 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 rows = [{"title": e, "insert": e, "whole": e, "unit": "", "low": None, "high": None, "meaning": "", "kind": "example"}
                         for e in conditions.examples(self.model)] + rows
             self.hints.offer(self.field, start, end, rows)
+
+        def _spoken_rows(self, text):
+            """Plain words in the field: how they are read, and how many regions remain. Nothing is used before the person takes it."""
+            if not spoken.looks_spoken(text):
+                return []
+            found, rows = spoken.read(self.model, text), []
+            for where in [found.where] if found.sure else found.choices:
+                try:
+                    condition = conditions.Condition(where, self.model.names)
+                    left = int(np.count_nonzero(condition.test(self.model.value, self.model.count, self.model.numbers)))
+                except ValueError:
+                    continue
+                title = "%s:  %s    (%s)" % (word("read as"), where, word("remain short").format(left, self.model.count))
+                rows.append({"title": title, "insert": where, "whole": where, "unit": "", "low": None, "high": None, "meaning": "", "kind": "example"})
+            if found.sure and found.guesses:
+                self.status.emit("%s: %s" % (", ".join(dict.fromkeys(word(k) for k, _, _ in found.guesses)), word("guessed border")))
+            elif found.problems and (rows or found.problems[0][0] != "ask word"):
+                self.status.emit(spoken.reason(found.problems[0]))
+            return rows
 
         def _take_hint(self, start, end, text):
             old = self.field.text()
@@ -2004,7 +2024,10 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     event.accept()                               # the cursor in the text, not the next result of the window
                     return True
                 if event.type() == QtCore.QEvent.Type.KeyPress and event.key() in (Key.Key_Escape, Key.Key_Return, Key.Key_Enter):
-                    if self._error and event.key() != Key.Key_Escape:
+                    if self._error and event.key() != Key.Key_Escape and self.field.text().strip():
+                        rows = self._spoken_rows(self.field.text())
+                        if len(rows) == 1:                       # read in one way: Enter takes it, and the field shows the condition
+                            self._take_hint(0, -1, rows[0]["whole"])
                         return True                              # not complete: the person stays in the field
                     if self.model is not None:
                         self._show_condition()

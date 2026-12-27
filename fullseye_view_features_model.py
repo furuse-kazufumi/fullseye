@@ -348,7 +348,7 @@ class FeatureModel(Picking):
 
     def apply_options(self, options, strict=True):
         """What the call asked for: where, limits, columns, order, only, select, numbers, regions."""
-        for key, act in (("columns", self.set_columns), ("where", self.where), ("limits", self.set_limits),
+        for key, act in (("columns", self.set_columns), ("where", self.said), ("limits", self.set_limits),
                          ("order", lambda v: self.run("sort %s" % v if isinstance(v, str) else "sort %s" % " ".join(map(str, v)))),
                          ("select", lambda v: self.run("select %s" % v) if isinstance(v, str) else self.select(v)),
                          ("only", lambda v: self.set_only(_only(v))),
@@ -574,6 +574,20 @@ class FeatureModel(Picking):
         self.board.follow(condition)
         self._changed(self.only)
 
+    def said(self, text=""):
+        """:meth:`where` that also takes plain words, "area at least 200", for commands and programs. What it read is the condition afterwards."""
+        try:
+            self.where(text)
+        except ValueError as exc:
+            from fullseye_view_spoken import condition_of, looks_spoken
+            if not looks_spoken(text):
+                raise
+            try:
+                found = condition_of(self, text)
+            except ValueError as why:
+                raise ValueError("%s. As plain words: %s" % (exc, why)) from None
+            self.where(found)
+
     def set_range(self, key, low=None, high=None):
         """The part of the condition for one column, as dragged in its histogram; without numbers it is removed. For a direction low > high is the
         span that goes round the end: 80 .. -80 are the 20 degrees around the vertical."""
@@ -738,7 +752,7 @@ class FeatureModel(Picking):
         verb, _, rest = str(text).strip().partition(" ")
         verb, rest = verb.casefold(), rest.strip()
         if verb == "where":
-            self.where(rest)
+            self.said(rest)
         elif verb == "names":
             return names_table(self).strip()
         elif verb == "range":
