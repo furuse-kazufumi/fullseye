@@ -13,6 +13,6 @@ def test_a_request_starts_with_the_answers_of_the_meaning_search(q):
     assert len(names) == len(set(names))
 
 
-@pytest.mark.parametrize("q", ["strain measurement", "digital correlation", "スポット 検出", "erosion"])
+@pytest.mark.parametrize("q", ["strain measurement", "digital correlation", "スポット 検出", "点状目標", "erosion"])
 def test_key_words_start_with_the_operators_that_share_them(q):
     assert opassist.find(q, limit=8)[0]["match"] != "meaning"

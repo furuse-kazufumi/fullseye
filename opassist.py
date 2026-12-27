@@ -1754,7 +1754,7 @@ def _with_next_call(rows: list) -> list:
 
 
 #: So many answers of the meaning search stand in front of the rows that share words with a description.
-#: One English word, or two words of any language ("strain measurement", "スポット 検出"), are key words, not a request: there the shared words stay first.
+#: One word (Japanese, Chinese: up to 4 characters) or two ("strain measurement", "点状目標", "スポット 検出") are key words, not a request: there the shared words stay first.
 _MEANING_FIRST = 3
 
 
@@ -1773,8 +1773,8 @@ def _with_meaning_rows(query: str, hits: list, limit: int) -> list:
     registry = {op.name: op for op in _registry_ops()}
     out = list(hits)
     top = max((h["score"] for h in hits), default=0.0)
-    n_words = len(query.split())                        # a Japanese or Chinese request is one "word"
-    first = 0 if n_words == 2 or (n_words == 1 and query.isascii()) else _MEANING_FIRST
+    n_words = len(query.split())                        # a Japanese or Chinese request is one long "word"
+    first = 0 if n_words == 2 or (n_words == 1 and (query.isascii() or len(query.strip()) <= 4)) else _MEANING_FIRST
     for rank, r in enumerate(rows):
         name = r["name"]
         ahead = rank < first                   # the first few before the rows of the descriptions, the others after them
