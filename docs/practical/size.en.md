@@ -32,7 +32,7 @@ Places are rough, in pixels of the first photo of the master. They are followed 
 `circle` is centre and radius, `across` goes from edge to edge, `between` joins two holes. `master` is the calibrated size, `u_master` its standard uncertainty (half of the U on the certificate).
 
 ```
-fullseye size part.png --master m1.png m2.png m3.png m4.png m5.png --items items.json --edge-tol 0.02 --lang en
+fullseye size part.png --master m1.png m2.png m3.png m4.png m5.png --items items.json --edge-tol 0.02 --height-tol 0.1 --distance 300 --lang en
 ```
 
 A single place needs no file:
@@ -41,11 +41,13 @@ A single place needs no file:
 fullseye size part.png --master m1.png m2.png m3.png m4.png m5.png --circle 300,350,40 --master-size 8.002 --u-master 0.001 --nominal 8 --tol 0.05
 ```
 
-## 3. Give the tolerance of the chamfer
+## 3. Give the tolerances of the chamfer and the thickness
 
 A chamfer or rounding that differs between master and part looks like another size, and a photo cannot tell the two apart. Give the tolerance from the drawing with `--edge-tol` (mm): it becomes part of U.
 
-Without it every verdict carries "(a different chamfer was not looked at)". Use such an OK only when the chamfer has been checked in another way.
+A part thicker than the master has its edges nearer to the camera and looks larger. Give the tolerance of the thickness with `--height-tol` (mm) and the distance from the camera to the part with `--distance` (mm); both are needed. Size × tolerance / (distance − tolerance) is added to U in full. It is not averaged as a root of squares like the other parts, because all parts of a lot may be thicker together.
+
+Without them every verdict carries "(differences in chamfer and thickness were not looked at)"; with one of the two, the other is named. Use such an OK only when the part has been checked in another way.
 
 ## 4. Put marks on the fixture (recommended)
 
@@ -67,7 +69,7 @@ Examples for D = 300 mm (pinhole camera, checked by projection as well as by the
 | 8 mm | 0.3 µm | 27 µm | 2.7 µm |
 | 50 mm | 1.7 µm | 167 µm | 17 µm |
 
-**Mind the thickness of the part more than the height of the marks.** With marks, another thickness is not part of U and reads as a larger part. Work out the error from the tolerance of the thickness and see that it is small against the tolerance of the size. If it is not, move the camera away or use a telecentric lens.
+**Mind the thickness of the part more than the height of the marks.** Marks cannot tell another thickness from a larger part, either: give `--height-tol` and `--distance`. If U becomes too large, move the camera away or use a telecentric lens.
 
 Two marks do not show a tilt, so fewer than 4 are refused. Without marks, fix the camera and the table firmly.
 
@@ -89,6 +91,7 @@ U covers 95 %. The table names its largest part:
 | `sight` | the edges look different | the same light |
 | `view` | the camera moved; a part that is larger as a whole looks the same | fix camera and table, put marks on the fixture |
 | `edge form` | from `--edge-tol` | a narrower tolerance of the chamfer |
+| `height` | from `--height-tol`, added to U in full | a camera farther away, a telecentric lens |
 
 How far brightness, focus and tilt (roundness) are from the master is given in numbers beside their limits (a table in the report, `checks` in `result.json`). Above a limit nothing is judged, nor with a single photo of the master.
 
@@ -120,5 +123,26 @@ With 4 marks on the fixture (`--anchor`), 30 items each, no wrong verdict:
 | tilted by 2 degrees | 0.061 mm / 18 | 0.010 mm / 1 |
 
 With marks the true size lay outside of U for 1 or 2 of 30 (U covers 95 %). The marks were drawn at the height of the measured edges; this has not been checked on a real fixture yet.
+
+Parts of another thickness than the master (camera at 300 mm). Each row has 84 cases, half at ±0.05 mm and half at ±0.4 mm, most of them placed only 0.02 mm from a limit.
+
+| Thickness | Size | Marks | Not given: wrong / judged | Given: wrong / judged |
+|---|---|---|---|---|
+| +0.1 mm | 8 mm | no | 0 / 68 | 0 / 68 |
+| +0.1 mm | 8 mm | yes | 0 / 68 | 0 / 68 |
+| +0.1 mm | 50 mm | no | 0 / 27 | 0 / 25 |
+| +0.1 mm | 50 mm | yes | 0 / 60 | 0 / 49 |
+| -0.1 mm | 8 mm | no | 0 / 68 | 0 / 68 |
+| -0.1 mm | 8 mm | yes | 0 / 80 | 0 / 80 |
+| -0.1 mm | 50 mm | no | 0 / 25 | 0 / 25 |
+| -0.1 mm | 50 mm | yes | 0 / 60 | 0 / 43 |
+| +1.0 mm | 8 mm | no | 0 / 50 | 0 / 20 |
+| +1.0 mm | 8 mm | yes | 24 / 60 | 0 / 54 |
+| +1.0 mm | 50 mm | no | 2 / 16 | 0 / 3 |
+| +1.0 mm | 50 mm | yes | 30 / 54 | 0 / 18 |
+| -1.0 mm | 8 mm | no | 0 / 54 | 0 / 18 |
+| -1.0 mm | 8 mm | yes | 16 / 60 | 0 / 54 |
+| -1.0 mm | 50 mm | no | 0 / 16 | 0 / 3 |
+| -1.0 mm | 50 mm | yes | 30 / 54 | 0 / 16 |
 
 Real photos: circuit boards of one kind under a fixed camera (VisA). Their sizes are not known, so the check is that equal parts differ by less than U. On a board first seen after the rules were fixed, about 97 % of 2380 comparisons did. The worst, a small hole 34 pixels wide, reached 89 %.

@@ -247,14 +247,14 @@ def _read(source):
     return a
 
 
-def run(source, items, scale=None, master=None, edge_tol=None, anchor=None) -> dict:
+def run(source, items, scale=None, master=None, edge_tol=None, anchor=None, height_tol=None, distance=None) -> dict:
     """Measure ``items``; judge them against ``master``. See the head of this module for the forms of ``items``, ``scale`` and ``master``."""
     if master is not None:
         if scale is not None:
             raise ValueError("give a master or a scale, not both: the master is the scale")
-        return _against(source, items, [master] if isinstance(master, (str, Path)) or getattr(master, "ndim", 0) else list(master), edge_tol, anchor)
-    if edge_tol is not None or anchor is not None:
-        raise ValueError("edge_tol and anchor belong to a comparison with a master")
+        return _against(source, items, [master] if isinstance(master, (str, Path)) or getattr(master, "ndim", 0) else list(master), edge_tol, anchor, height_tol, distance)
+    if any(q is not None for q in (edge_tol, anchor, height_tol, distance)):
+        raise ValueError("edge_tol, height_tol, distance and anchor belong to a comparison with a master")
     return _alone(source, items, scale)
 
 
@@ -376,6 +376,11 @@ def _alone(source, items, scale=None) -> dict:
     return {"items": out, "verdict": "unknown", "unit": unit, "notes": notes, "H": H, "image": image, "estimate": True}
 
 
+def _most(parts) -> str:
+    """The part that makes U large: standard uncertainties count about twice, the height is added as it is."""
+    return max(parts, key=lambda k: parts[k] * (1 if k == "height" else 2))
+
+
 def _limits(c, unit="mm") -> None:
     """OK when all of value - U .. value + U is inside of the tolerance, NG when all of it is outside, otherwise unknown."""
     sp = c["spec"]
@@ -383,7 +388,7 @@ def _limits(c, unit="mm") -> None:
         c["verdict"], c["reason"] = "not judged", "no tolerance was given"
         return
     low, high = (judge({"v": c["value"] + k * c["U"]}, {"v": sp}) for k in (-1, 1))
-    room, most = 2 * sp["tol"] if "tol" in sp else sp.get("max", np.inf) - sp.get("min", -np.inf), max(c["u_parts"], key=c["u_parts"].get)
+    room, most = 2 * sp["tol"] if "tol" in sp else sp.get("max", np.inf) - sp.get("min", -np.inf), _most(c["u_parts"])
     c["verdict"], c["reason"] = "unknown", "a limit lies inside of value +- U (U = %.4f %s, mostly from the %s)" % (c["U"], unit, most)
     if 2 * c["U"] > room:                                             # both ends can lie outside on opposite sides: that is no NG
         c["reason"] = "the tolerance is narrower than the measurement (U = %.4f %s, mostly from the %s)" % (c["U"], unit, most)
@@ -451,12 +456,16 @@ def _sight(c):
     return {"ways": np.concatenate([q["ways"] for q in v]), "levels": np.concatenate([q["levels"] for q in v]), "width": c["width"]} if "ways" in v[0] else None
 
 
-def _against(source, items, masters, edge_tol=None, anchor=None) -> dict:
+def _against(source, items, masters, edge_tol=None, anchor=None, height_tol=None, distance=None) -> dict:
     """The size of the master plus what the part differs from it: what light, chamfer and blur do to an edge is in both, and cancels."""
     if not masters:
         raise ValueError("no photo of the master was given")
     if edge_tol is not None and not (np.isfinite(edge_tol) and edge_tol >= 0):
         raise ValueError("edge_tol is a tolerance in mm, 0 or more, got %r" % (edge_tol,))
+    if (height_tol is None) != (distance is None):
+        raise ValueError("height_tol and distance go together: the thickness counts as size x height_tol / distance (camera to part)")
+    if height_tol is not None and not (np.isfinite(distance) and 0 <= height_tol < distance):
+        raise ValueError("height_tol has to be 0 or more and smaller than distance, both in mm, got %r and %r" % (height_tol, distance))
     if anchor is not None and (len(anchor) < 4 or any(len(q) != 3 for q in anchor)):
         raise ValueError("anchor needs at least 4 round marks (x, y, radius) on the fixture: fewer do not show a tilt")
     names = [it["name"] for it in items]
@@ -496,7 +505,6 @@ def _against(source, items, masters, edge_tol=None, anchor=None) -> dict:
             at = {q["name"]: q["circle"][:2] for q in there if "circle" in q}
             back[i] = [1 + _stretch(q, fixed[i], at) if "between" not in q or set(q["between"]) <= set(at) else np.nan for q in there]
         moved = 0.15 / float(np.ptp(marks[0], 0).min())                # what is left: how well the marks are seen (0.05 px at each end)
-        notes.append("marks on the fixture: a part that is thicker than the master looks larger, and this was not looked at")
     for j, it in enumerate(items):
         name = it["name"]
         c, old = dict(now[name]), [q[name] for q in before]
@@ -535,6 +543,9 @@ def _against(source, items, masters, edge_tol=None, anchor=None) -> dict:
             continue
         parts = list(c["u_parts"].values())
         c["U"] = float(np.ravel(fs.ledger.gum_expanded({"u": parts, "sensitivity": [1.0] * 6, "dof": [n - 1] + [np.inf] * 5})["expanded"])[0]) if sum(parts) else 0.0
+        if height_tol is not None:                                     # all parts of a lot may be thicker: this goes one way, so it is added in full
+            c["u_parts"]["height"] = c["value"] * float(height_tol) / (float(distance) - float(height_tol))
+            c["U"] += c["u_parts"]["height"]
         c["checks"], why = {}, ""
         if mine:                                                       # was the photo taken as those of the master?
             level, width = np.mean([q["levels"] for q in theirs], 0), float(np.mean([q["width"] for q in theirs]))
@@ -565,15 +576,16 @@ def _against(source, items, masters, edge_tol=None, anchor=None) -> dict:
     if left_out and whole != "not judged":
         notes.append("no tolerance, so not part of the verdict: %s" % ", ".join(left_out))
     return {"items": out, "verdict": whole, "unit": "mm", "notes": notes, "image": part, "masters": n, "edge_tol": edge_tol, "anchor": bool(marks),
-            "unseen": edge_tol is None}
+            "height_tol": height_tol, "distance": distance, "unseen": ("edge" if edge_tol is None else "") + ("height" if height_tol is None else "")}
 
 
-UNSEEN = ("面取りの違いは見ていない", "a different chamfer was not looked at")
+UNSEEN = {"edgeheight": ("面取りと厚みの違いは見ていない", "differences in chamfer and thickness were not looked at"),
+          "edge": ("面取りの違いは見ていない", "a different chamfer was not looked at"), "height": ("厚みの違いは見ていない", "a different thickness was not looked at")}
 WORDS = {"OK": ("OK", "OK"), "NG": ("NG", "NG"), "unknown": ("決められない", "unknown"), "not judged": ("判定していない", "not judged")}
 
 
 CHECKS = {"light": ("明るさの違い [段差の %]", "light [% of the step]"), "focus": ("ピントの違い [縁の幅 px]", "focus [px of edge width]"), "tilt": ("傾きの違い [丸さ %]", "tilt [% oval]")}
-PARTS = {"repetition": "置き直しのばらつき", "master": "見本の校正", "scale": "1 画素の mm", "sight": "縁の見え方", "view": "カメラの動き", "edge form": "面取りの公差",
+PARTS = {"repetition": "置き直しのばらつき", "master": "見本の校正", "scale": "1 画素の mm", "sight": "縁の見え方", "view": "カメラの動き", "edge form": "面取りの公差", "height": "厚みの公差",
          "noise": "ノイズ", "edge": "縁の位置", "light": "光", "tilt": "傾き", "lens": "レンズの曲がり", "the part": "部品の写真", "a photo of the master": "見本の写真"}
 #: what is said while measuring -> the same in Japanese; a test looks that no sentence is missing
 JA = {
@@ -597,8 +609,8 @@ JA = {
         "32 x 32 画素以上の写真が要る(無限大や非数は不可)",
     "give a master or a scale, not both: the master is the scale":
         "見本と縮尺は、どちらか 1 つだけ渡す。見本があれば縮尺は要らない",
-    "edge_tol and anchor belong to a comparison with a master":
-        "edge_tol と anchor は、見本と比べる時だけ使える",
+    "edge_tol, height_tol, distance and anchor belong to a comparison with a master":
+        "edge_tol、height_tol、distance、anchor は、見本と比べる時だけ使える",
     "board: %d corners fit a plane within %.3f px, distortion %.2f %%":
         "格子板: 角 {0} 個が平面に {1} px 以内で合う。ゆがみ {2} %",
     "the board does not fit a plane (%.2f px): the lens bends the picture, so it must be calibrated first":
@@ -655,8 +667,10 @@ JA = {
         "見本の写真が {0} 枚。置き直して 5 枚まで増やすと、U が大きく下がる",
     "the part lies farther away than the master ever did: place the master there, too":
         "部品が、見本を置いた範囲の外にある。見本もその場所に置いて撮る",
-    "marks on the fixture: a part that is thicker than the master looks larger, and this was not looked at":
-        "治具の目印を使用: 見本より厚い部品は大きく見えるが、その違いは見ていない",
+    "height_tol and distance go together: the thickness counts as size x height_tol / distance (camera to part)":
+        "height_tol と distance は両方渡す。厚みの違いは 寸法 × height_tol ÷ distance(カメラから部品まで)で効く",
+    "height_tol has to be 0 or more and smaller than distance, both in mm, got %r and %r":
+        "height_tol は 0 以上で distance より小さい mm にする(渡された値: {0} と {1})",
     "the size of the master was not given for this item (master, and its standard uncertainty u_master)":
         "この項目の見本の寸法が渡されていない(master と、その標準不確かさ u_master)",
     "in a photo of the master: %s":
@@ -709,9 +723,9 @@ def _three(v) -> str:
 
 
 def verdict_text(r: dict, verdict: str, lang: str = "ja") -> str:
-    """The verdict as it has to be shown: without ``edge_tol`` an OK or NG never stands alone."""
+    """The verdict as it has to be shown: without ``edge_tol`` and ``height_tol`` an OK or NG never stands alone."""
     k = lang != "ja"
-    return WORDS[verdict][k] + (("(%s)", " (%s)")[k] % UNSEEN[k] if r.get("unseen") and verdict in ("OK", "NG") else "")
+    return WORDS[verdict][k] + (("(%s)", " (%s)")[k] % UNSEEN[r["unseen"]][k] if r.get("unseen") and verdict in ("OK", "NG") else "")
 
 
 COLOURS = {"OK": (0.0, 0.62, 0.45), "NG": (0.90, 0.35, 0.0), "unknown": (0.94, 0.78, 0.1), "not judged": (0.55, 0.55, 0.55)}
@@ -795,7 +809,7 @@ def rows(r: dict, lang: str = "ja") -> list[dict]:
     """One row for each item, as a person reads it."""
     k, out = lang != "ja", []
     for n, c in r["items"].items():
-        sp, most = c["spec"], max(c["u_parts"], key=c["u_parts"].get) if c.get("u_parts") else ""
+        sp, most = c["spec"], _most(c["u_parts"]) if c.get("u_parts") else ""
         tol = "%g ± %g" % (sp["nominal"], sp["tol"]) if "tol" in sp else " .. ".join("%g" % sp[q] if q in sp else "" for q in ("min", "max")) if sp else "-"
         out.append({("項目", "item")[k]: n, ("値", "value")[k] + " [%s]" % r["unit"]: "-" if c["value"] is None else (("目安 ", "about ")[k] + _three(c["value"]) if r.get("estimate") else round(c["value"], 4)),
                     "U (95 %)": (("不明", "not known")[k] if c["value"] is not None else "-") if c["U"] is None else round(c["U"], 4), ("公差", "tolerance")[k]: tol, ("判定", "verdict")[k]: verdict_text(r, c["verdict"], lang),
@@ -825,7 +839,8 @@ def write(r: dict, folder, lang: str = "ja") -> dict:
     files["json"].write_text(json.dumps(plain(r, lang), ensure_ascii=False, indent=1), "utf-8")
     whole = verdict_text(r, r["verdict"], lang)
     facts = [{("条件", "condition")[k]: a, "": b} for a, b in (
-        (("見本の写真", "photos of the master")[k], r.get("masters", 0)), (("面取りの公差 [mm]", "tolerance of the chamfer [mm]")[k], UNSEEN[k] if r.get("unseen") else r.get("edge_tol", "-")),
+        (("見本の写真", "photos of the master")[k], r.get("masters", 0)), (("面取りの公差 [mm]", "tolerance of the chamfer [mm]")[k], ("渡されていない", "not given")[k] if r.get("edge_tol") is None else r["edge_tol"]),
+        (("厚みの公差 [mm] / カメラまでの距離 [mm]", "tolerance of the thickness [mm] / distance to the camera [mm]")[k], ("渡されていない", "not given")[k] if r.get("height_tol") is None else "%g / %g" % (r["height_tol"], r["distance"])),
         (("治具の目印", "marks on the fixture")[k], ("あり", "yes")[k] if r.get("anchor") else ("なし", "none")[k]))] + [{("条件", "condition")[k]: ("注意", "note")[k], "": say(n, lang)} for n in r["notes"]]
 
     def cells(data):
@@ -849,7 +864,7 @@ def plain(r: dict, lang: str = "en") -> dict:
     """The answer as plain numbers and words (JSON): for files and for the MCP tool."""
     def number(v):
         return None if v is None or not np.isfinite(v) else round(float(v), 6)
-    return {"verdict": r["verdict"], "verdict_text": verdict_text(r, r["verdict"], lang), "unit": r["unit"], "masters": r.get("masters", 0), "edge_tol": r.get("edge_tol"),
+    return {"verdict": r["verdict"], "verdict_text": verdict_text(r, r["verdict"], lang), "unit": r["unit"], "masters": r.get("masters", 0), "edge_tol": r.get("edge_tol"), "height_tol": r.get("height_tol"), "distance": r.get("distance"),
             "anchor": bool(r.get("anchor")), "notes": [say(n, lang) for n in r["notes"]], "estimate": bool(r.get("estimate")),
             "items": [{"name": n, "value": float(_three(c["value"])) if r.get("estimate") and c["value"] is not None else number(c["value"]), "U": number(c["U"]),
                        "value_text": value_text(r, c, lang), "u_reason": "" if c["U"] is not None else ("見本がないので、どれだけ外れるかは分からない", "how far off it is is not known without a master")[lang != "ja"] if r.get("estimate") and c["value"] is not None else say(c["reason"], lang),
@@ -901,7 +916,8 @@ def main(argv=None) -> int:
     p.add_argument("--circle", type=numbers(3), metavar="X,Y,R")
     p.add_argument("--across", type=numbers(4), metavar="X1,Y1,X2,Y2")
     for name, text in (("master-size", "certified size of the master, mm"), ("u-master", "its standard uncertainty, mm"), ("nominal", "size wanted, mm"), ("tol", "tolerance +-, mm"),
-                       ("edge-tol", "how much the chamfer or rounding of the edges may differ between part and master, mm")):
+                       ("edge-tol", "how much the chamfer or rounding of the edges may differ between part and master, mm"),
+                       ("height-tol", "how much the thickness may differ between part and master, mm; needs --distance"), ("distance", "from the camera to the part, mm")):
         p.add_argument("--" + name, type=float, help=text)
     p.add_argument("--anchor", nargs="+", type=numbers(3), metavar="X,Y,R", help="4 or more round marks on the fixture, in the plane of the part")
     p.add_argument("--mm-per-px", type=float, help="without a master: an estimate only")
@@ -926,7 +942,7 @@ def main(argv=None) -> int:
                 raise ValueError("say what to measure: --circle X,Y,R or --across X1,Y1,X2,Y2 or --items FILE")
             if not masters:
                 scale = {"mm_per_px": a.mm_per_px} if a.mm_per_px else None
-        r = run(photo, items, scale, masters, a.edge_tol, a.anchor)
+        r = run(photo, items, scale, masters, a.edge_tol, a.anchor, a.height_tol, a.distance)
     except (ValueError, OSError) as e:
         print("size: %s" % say(e, a.lang), file=sys.stderr)
         return 2

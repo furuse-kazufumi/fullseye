@@ -196,15 +196,15 @@ def test_a_verdict_without_edge_tol_never_stands_alone(master, tmp_path):
     import json
     photo = lit(20, hole=0.3)
     r = size.run(photo, wanted(), master=master)
-    assert r["verdict"] == "OK" and size.verdict_text(r, "OK") == "OK(面取りの違いは見ていない)"
+    assert r["verdict"] == "OK" and size.verdict_text(r, "OK") == "OK(面取りと厚みの違いは見ていない)"
     files = size.write(r, tmp_path / "a", "en")
     said = json.loads(open(files["json"], encoding="utf-8").read())
-    assert said["verdict_text"] == said["items"][0]["verdict_text"] == "OK (a different chamfer was not looked at)"
-    assert open(files["html"], encoding="utf-8").read().count("a different chamfer was not looked at") >= 3
-    assert "a different chamfer" in open(files["table"], encoding="utf-8-sig").read()
+    assert said["verdict_text"] == said["items"][0]["verdict_text"] == "OK (differences in chamfer and thickness were not looked at)"
+    assert open(files["html"], encoding="utf-8").read().count("differences in chamfer and thickness were not looked at") >= 3
+    assert "differences in chamfer" in open(files["table"], encoding="utf-8-sig").read()
     r = size.run(photo, wanted(tol=0.5), master=master, edge_tol=0.1)
     c = r["items"]["A"]
-    assert size.verdict_text(r, "OK") == "OK" and c["verdict"] == "OK" and c["U"] > 0.2      # 2 x 0.1 / sqrt(3), k = 2
+    assert size.verdict_text(r, "OK") == "OK(厚みの違いは見ていない)" and c["verdict"] == "OK" and c["U"] > 0.2      # 2 x 0.1 / sqrt(3), k = 2
     assert "edge form" in size.run(photo, wanted(tol=0.06), master=master, edge_tol=0.1)["items"]["A"]["reason"] and size.chart(r).shape[1] == 900
     with pytest.raises(ValueError, match="at least 4"):
         size.run(photo, wanted(), master=master, anchor=[[1, 2, 3], [4, 5, 6]])
@@ -214,12 +214,12 @@ def test_the_command_shows_the_answer_even_when_the_report_cannot_be_written(tmp
     out = tmp_path / "out"
     assert size.main(["--out", str(out)]) == 0
     said = capsys.readouterr().out
-    assert "判定: NG(面取りの違いは見ていない)" in said and (out / "report.html").exists() and (out / "chart.png").exists()
+    assert "判定: NG(面取りと厚みの違いは見ていない)" in said and (out / "report.html").exists() and (out / "chart.png").exists()
     (out / "report.xlsx").unlink()
     (out / "report.xlsx").mkdir()
     assert size.main(["--out", str(out), "--edge-tol", "0.005", "--lang", "en"]) == 2
     said = capsys.readouterr()
-    assert "verdict: NG\n" in said.out and "report.xlsx" in said.err
+    assert "verdict: NG (a different thickness was not looked at)\n" in said.out and "report.xlsx" in said.err
     assert size.main(["nothing.png", "--out", str(out)]) == 2
 
 
@@ -234,7 +234,7 @@ def test_the_mcp_tool_gives_the_answer_of_the_command(tmp_path, monkeypatch):
         imgio.save(str(tmp_path / (n + ".png")), a)
     r = call_tool("fullseye_measure_size", {"path": "part.png", "masters": ["m%d.png" % i for i in range(5)], "items": items}, Catalog.load(), HandleStore())
     s = r["structuredContent"]
-    assert not r.get("isError") and s["verdict"] == "NG" and "面取りの違いは見ていない" in s["verdict_text"] and "面取り" in r["content"][0]["text"]
+    assert not r.get("isError") and s["verdict"] == "NG" and "面取りと厚みの違いは見ていない" in s["verdict_text"] and "面取り" in r["content"][0]["text"]
     assert s["items"][0]["value"] == pytest.approx(8.10, abs=0.015) and s["items"][1]["verdict"] == "OK"
 
 
@@ -296,3 +296,17 @@ def test_every_sentence_has_its_japanese():
     assert not {t for t in texts if t not in size.JA and t not in size.PARTS}
     assert size.say("in a photo of the master: only 40 % of the circle has an edge") == "見本の写真で: 円の 40 % にしか縁がない"
     assert size.say("the tolerance is narrower than the measurement (U = 0.2266 mm, mostly from the edge form)").endswith("一番大きい元は面取りの公差)")
+
+
+def test_a_different_thickness_is_added_to_u_in_full(master):
+    photo = lit(20, hole=0.3)
+    plain, held = (size.run(photo, wanted(tol=0.5), master=master, edge_tol=0.01, **k) for k in ({}, {"height_tol": 1.0, "distance": 300.0}))
+    for name, c in held["items"].items():
+        assert c["U"] - plain["items"][name]["U"] == pytest.approx(c["value"] / 299, rel=1e-9)            # not a root of squares
+    assert size.verdict_text(held, "OK") == "OK" and size.verdict_text(plain, "NG", "en") == "NG (a different thickness was not looked at)"
+    assert size.verdict_text(size.run(photo, wanted(), master=master, height_tol=1.0, distance=300.0), "OK") == "OK(面取りの違いは見ていない)"
+    for k in ({"height_tol": 1.0}, {"distance": 300.0}):
+        with pytest.raises(ValueError, match="go together"):
+            size.run(photo, wanted(), master=master, **k)
+    with pytest.raises(ValueError, match="smaller than distance"):
+        size.run(photo, wanted(), master=master, height_tol=300.0, distance=300.0)
