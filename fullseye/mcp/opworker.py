@@ -116,7 +116,7 @@ def encode_tree(value, folder: str, _depth: int = 0, _counter: list | None = Non
     if isinstance(value, np.ndarray):
         if value.dtype.kind not in _NUMERIC_KINDS:
             raise TypeError("unsupported array dtype %s (only numeric arrays cross the worker boundary)" % value.dtype)
-        arr = np.ascontiguousarray(value)
+        arr = np.asarray(value, order="C")                 # np.ascontiguousarray would turn shape () into (1,)
         if arr.nbytes <= INLINE_ARRAY_BYTES and counter[1] + arr.nbytes <= INLINE_TOTAL_BYTES:
             counter[1] += int(arr.nbytes)
             return {"t": "a", "dtype": arr.dtype.str, "shape": list(arr.shape),

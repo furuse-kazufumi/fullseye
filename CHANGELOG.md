@@ -88,6 +88,14 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | film window, `times=` with picture files or a TIFF / with a video file | ignored | used / refused, a video file has its own times |
 | the same, `describe` during a jump | number and failure of the frame before | left out, `picture_of` names the frame still on the screen |
 | the same, 16 bit colour TIFF; uint32 TIFF above 2147483647 | 8 bit; negative | 16 bit (with OpenCV); the numbers as they are |
+| MCP `fullseye_pipeline` that ends in a number (`otsu`, `count_obj`): `handle` | the region that was counted, beside the type and value of the count | the count, like `out_sort`, `output_ref` and `value`; the region is `last_array_handle` |
+| the same with `dry_run=true`, steps that the run would refuse | a plan without an error | an error with the reasons (`valid`, `errors`), and the plan |
+| the same with `vision="thumb"` and a good result | no preview | one preview, of the output or else of the last picture |
+| MCP pipelines: a stage without `inputs` after a stage that waits for a later one | refused, or the type of the wrong stage | it waits for the stage before it |
+| MCP `fullseye_apply(handle="window:...", channel_mode="split")` on a colour window | one number or picture, of the grey version | one per colour, as for a handle |
+| MCP `fullseye_load_stack` with colour pictures or arrays that are not (H, W) | a stack of the type for grey frames | refused, with what to do |
+| MCP `fullseye_load_image(force_color=true)` of a grey `.npy`; of an array that is neither grey nor RGB | grey; the array as it is | (H, W, 3); refused |
+| MCP: points, a mesh or a table in a window given to an operator on pictures | computed as if it were a picture, or an internal error | refused, with the type |
 
 ### Lens window, times and `fullseye objects`: corrections
 
@@ -140,6 +148,16 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - The zoomed 2-D histogram: cells at the border are cut, not squeezed, so that all cells stand where the axis has them.
 - The command of a profile has the size of a pixel, the units, the width, the share for edges and the channel; `fullseye chart` takes them as
   `--per-pixel`, `--length-unit`, `--value-unit`, `--width`, `--edges`, `--channel` and `--channels`.
+
+### MCP: the parts of an answer belong together
+
+- `fullseye_show` of a coloured `.xyz`, `.ply`, ...: the handle holds the coordinates, as the operators on points take them, and the
+  colours or values are in a handle of their own (`attributes`), with the call that shows both together. The same for `window:NAME`.
+- A window with a mesh or with coloured points can be used as a source (`handle="window:NAME"`); it was an internal error.
+- An array of shape `()` keeps its shape on the way to and from the separate process, and a table with the number 3 no longer has the
+  same handle as a table with the list `[3]`.
+- `fullseye_load_image(path="window:NAME")` of a colour window says that the handle is the grey version.
+- The examples of `inspect_batch` and `judge` that the search proposes can be run as they are written.
 
 ### Finding an object that is only partly visible
 
