@@ -44,8 +44,9 @@ def _image(a, op):
     if x.ndim not in (2, 3) or x.shape[0] < 4 or x.shape[1] < 4 or (x.ndim == 3 and x.shape[2] > 4):
         raise ValueError("%s: image must be (H, W) or (H, W, C) with C <= 4 and H, W >= 4 (got shape %s)"
                          % (op, x.shape))
-    if not np.all(np.isfinite(x)):
-        raise ValueError("%s: image must be finite" % op)
+    if np.any(np.isinf(x)) or not np.any(np.isfinite(x)):
+        raise ValueError("%s: image must have finite values (NaN marks pixels that were not read; infinity, or "
+                         "NaN alone, is refused)" % op)
     return x
 
 
@@ -214,12 +215,13 @@ def rs_correct(image, motion, line_time_s, *, reference_row=None, depth=None, de
     dr2, _ = _disp(ms, t + eps, pr, pc, sc)
     fold = 1.0 - (dr2 - dr) / eps * lt
     out, seen = _sample(x, pr + dr, pc + dc)
+    seen = seen & np.isfinite(out if out.ndim == 2 else out.sum(2))        # NaN in the picture: not read there
     flags = np.zeros((H, W), np.uint8)
     bad = ~seen | (resid > 0.05) | (fold < 0.2)
     flags[bad] = 1
     notes = []
     if bad.any():
-        notes.append("%d pixels were not seen (outside the frame at their row's time, or rows fold over)"
+        notes.append("%d pixels were not seen (outside the frame at their row's time, NaN in the picture, or rows fold over)"
                      % int(bad.sum()))
     if depth is not None:
         mag = np.hypot(dr, dc)

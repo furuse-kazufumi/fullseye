@@ -126,6 +126,7 @@ def test_a_bent_edge_gives_the_vibration_and_the_angle_gives_the_speed():
     (lambda: R.rs_correct(np.zeros((8, 8)), {"kind": "translation", "velocity_px_s": (1, 2), "x": 1}, LT), "takes"),
     (lambda: R.rs_correct(np.zeros((8, 8)), MOTIONS[0], LT, depth=np.zeros((8, 8))), "depth"),
     (lambda: R.rs_correct(np.full((8, 8), np.nan), MOTIONS[0], LT), "finite"),
+    (lambda: R.rs_correct(np.full((8, 8), np.inf), MOTIONS[0], LT), "finite"),
     (lambda: R.rs_estimate_motion(np.zeros((8, 8)), np.zeros((9, 9)), 0.01, LT), "same shape"),
     (lambda: R.rs_estimate_motion(np.zeros((32, 32)), np.zeros((32, 32)), 0.01, LT, model="affine"), "model"),
     (lambda: R.rs_estimate_from_line(np.zeros((5, 2)), LT), "8 or more"),
@@ -134,3 +135,12 @@ def test_a_bent_edge_gives_the_vibration_and_the_angle_gives_the_speed():
 def test_refusals(call, msg):
     with pytest.raises(ValueError, match=msg):
         call()
+
+
+def test_the_output_of_distort_goes_into_correct_as_it_is():
+    img = _texture(5)
+    d = R.rs_distort(img, MOTIONS[0], LT)
+    assert np.isnan(d).any()                                      # its unread pixels are NaN
+    c = R.rs_correct(d, MOTIONS[0], LT)
+    assert np.all(np.isnan(c["image"]) == (c["flags"] == 1))
+    assert np.max(np.abs(c["image"] - img)[c["flags"] == 0]) < 0.03
