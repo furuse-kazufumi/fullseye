@@ -21,7 +21,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   coating. The outline agrees with the numbers printed by Bashforth and Adams (1883) to their last digit but one and with a
   second formulation (the angle as the variable, the volume from the balance of forces) to 1e-8 from 0.01 to 200 uL.
 - On 198 drawn pictures by other authors with known angles (Zenodo 24686695; 150 to 500 px wide drops, 20 to 155 degrees, the
-  baseline from the edge of the stage): `drop_shape_fit` within 0.7 degrees, median at most 0.23; at 170 degrees up to 2.4.
+  baseline from the edge of the stage): `drop_shape_fit` within 0.7 degrees, median at most 0.23; at 170 degrees up to 2.4. `drop_contact_angles`: 2.2 degrees up to
+  155 degrees, 5.8 at 170.
 - On 58 photographs with an instrument's own angles (Zenodo 24289314, needle in the drop, read from the reflection with
   `drop_contact_angles` over 80 px): single sides differ by 3.7 degrees in the median, up to 17; the means of the 19 pairs of
   liquid and surface by 2.2 degrees on average, from 24 to 107 degrees.

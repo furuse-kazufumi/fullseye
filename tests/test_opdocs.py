@@ -389,7 +389,7 @@ def test_optics_registry_is_connected():
     assert {"geometric", "wave", "imaging", "polarization", "design", "imaging_sim",
             "optimization", "illumination", "appearance", "interface", "mirror",
             "glassbody", "finish", "material", "surface",
-                "scene", "sensorchar", "sensorgeneral", "coherent", "shape_from_polarization", "light_transport", "cavity", "matprop", "spectral", "spectrometer", "fiber", "grating_interf", "moire_align", "telecentric", "linescan", "pixelshift", "plenoptic", "film", "confocal", "oct", "fpm", "drawing", "itof", "lensfile", "lensconfig", "lensglobal", "lensmerit", "lensrender", "lenssolve", "lensstart", "lockin", "watermedia", "watervision", "radiosity", "tem", "noncoaxial", "omni360", "tolerancing", "photoelastic", "light_section", "hdr"} == {r["category"] for r in _OPT_RECS}
+                "scene", "schlieren", "sensorchar", "sensorgeneral", "coherent", "shape_from_polarization", "light_transport", "cavity", "matprop", "spectral", "spectrometer", "fiber", "grating_interf", "moire_align", "telecentric", "linescan", "liquid_shape", "pixelshift", "plenoptic", "film", "confocal", "oct", "fpm", "drawing", "itof", "lensfile", "lensconfig", "lensglobal", "lensmerit", "lensrender", "lenssolve", "lensstart", "lockin", "watermedia", "watervision", "radiosity", "tem", "noncoaxial", "omni360", "tolerancing", "photoelastic", "light_section", "hdr"} == {r["category"] for r in _OPT_RECS}
     # the design / imaging_sim notes must say where their implementation lives
     for r in _OPT_RECS:
         if r["category"] == "design":

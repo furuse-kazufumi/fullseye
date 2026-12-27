@@ -112,3 +112,9 @@ def test_a_pattern_that_is_too_fine_is_said():
     with pytest.warns(UserWarning, match="read back"):
         m = bos.bos_measure(A, I, 6e-4, 0.05, 2.0, 6e-4)
     assert abs(m["density_change_kg_m3"].min() / dip) < 0.8 and m["shift_response"] < 0.88
+
+
+def test_an_outline_is_given_up_after_a_bounded_number_of_steps():
+    """Points of something else drove the fit to a tiny apex radius, and one trial then took hours."""
+    assert len(D._outline_to_depth(1e-3, -1.0, 500.0)) <= 4001
+    assert len(D._outline_to_depth(100.0, 0.0, 250.0)) < 1300                       # a full sphere needs fewer

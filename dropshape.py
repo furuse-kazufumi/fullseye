@@ -194,7 +194,10 @@ def _outline_to_depth(b, q, zmax, n_per_b=400, max_len=None):
     pts = [(0.0, 0.0, 0.0)]
     limit = max_len if max_len is not None else 50.0 * max(b, zmax) + 10.0
     s = 0.0
-    while y[1] < zmax and y[2] < math.radians(179.9) and s < limit:
+    steps = 0
+    # an outline has up to about 1300 steps; a trial of the fit with a tiny b or a q far below 0 would go on for hours
+    while y[1] < zmax and y[2] < math.radians(179.9) and s < limit and steps < 4000:
+        steps += 1
         y = _rk4(y, ds, b, q)
         if y[0] <= 0.0:
             break
