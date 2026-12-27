@@ -11,7 +11,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 - New command `fullseye count` (`fullseye.practical.count`): one photo of tablets, screws, parts or cells → the count, the sizes, good or
   bad for each object with the reason, and a report (HTML in one file, Excel, CSV, a picture per step). It chooses its own settings, says
-  why, and takes yours with `--set`. Good can be a rule (`--accept`) or a place in the photo (`--frame`). `pipeline.json` holds the ops with
+  why, and takes yours with `--set`. Good can be a rule (`--accept`) or a place in the photo (`--frame`). `--one` shows it
+  one object when all are of one kind. `pipeline.json` holds the ops with
   the values used; an AI that runs it with `fullseye_pipeline` gets the same regions. Guide with the measured limits:
   `docs/practical/count.md`, `docs/practical/count.en.md`.
 

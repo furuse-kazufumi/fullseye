@@ -163,3 +163,41 @@ def test_the_shadows_beside_bright_parts_are_not_the_parts():
             photo = np.where(away < 22, 0.85, photo)
     r = c.run(np.clip(photo + np.random.default_rng(4).normal(0, 0.01, photo.shape), 0, 1))
     assert r["values"]["objects"] == "bright" and r["count"] == 12
+
+
+def links(gap):
+    """Six parts of one kind, two lobes and a bar each; the first two are ``gap`` px apart (below 0 = they touch)."""
+    y, x = np.mgrid[:230, :300].astype(float)
+    photo = np.full(y.shape, 0.25)
+    for n in range(6):
+        row, col = 45 + 65 * (n // 2), 60 + (n % 2) * (92 + gap if n < 2 else 130)
+        lobes = np.minimum(np.hypot(y - row, x - col + 26), np.hypot(y - row, x - col - 26)) < 20
+        photo[lobes | ((abs(y - row) < 8) & (abs(x - col) < 26))] = 0.7
+    return photo
+
+
+def test_one_shown_object_keeps_parts_with_a_waist_whole():
+    shown = (10, 20, 100, 50)
+    r = c.run(links(20), one=shown)
+    assert r["count"] == 6 and not r["warnings"]
+    joined = c.run(links(-6), one=shown)                              # a contact as thick as the waist cannot be cut: it must be named
+    assert joined["count"] == 6 or [w["code"] for w in joined["warnings"]] == ["unlike"]
+    with pytest.raises(ValueError, match="no object"):
+        c.run(links(20), one=(120, 5, 10, 5))
+
+
+def test_parts_of_mixed_sizes_get_one_plain_warning():
+    y, x = np.mgrid[:260, :360].astype(float)
+    photo = np.full(y.shape, 0.2)
+    photo[(abs(y - 70) < 45) & (abs(x - 90) < 70)] = 0.7
+    photo[np.hypot(y - 70, x - 260) < 22] = 0.7
+    photo[(abs(y - 190) < 12) & (abs(x - 110) < 80)] = 0.7
+    photo[np.hypot(y - 190, x - 290) < 40] = 0.7
+    r = c.run(photo)
+    assert r["count"] == 4 and [w["code"] for w in r["warnings"]] == ["mixed"]
+
+
+@pytest.mark.parametrize("blur", [0.7, 2.0, 4.0])
+def test_a_blurred_edge_is_not_added_to_the_object(blur):
+    r = c.run(discs(radius=20.0, blur=blur))
+    assert np.median(r["table"]["area"]) == pytest.approx(np.pi * 20.0 ** 2, rel=0.06)

@@ -29,6 +29,12 @@ fullseye count photo.jpg --frame 40,30,300,250
 
 `--frame` is left, top, width, height: an object is good when at least half of its area lies in the frame. Without a rule, an object whose area is far from the others is bad.
 
+If the photo shows parts of one kind only, give a rectangle around one of them. Parts with a waist are then kept whole, and objects that differ in size from the one shown (several together, for example) are named. For inspecting parts of one kind, always give it.
+
+```
+fullseye count photo.jpg --one 120,80,60,40
+```
+
 From Python:
 
 ```python
@@ -61,7 +67,8 @@ Lengths are in pixels. Give the size of one pixel, such as `--spacing 0.05 --uni
 | `blur` `small` | out of focus, too small | focus, move closer |
 | `size` | the place of the outline is unclear, so the area is, too | the count is usable, the area is not |
 | `touching` `crowded` | pieces were cut at necks, and the count depends on it | spread the objects; `--set split=0` if one object has a waist |
-| `unequal` | sizes differ, so overlap cannot be noticed | lay the objects out without overlap |
+| `mixed` | shapes or sizes differ, so the count cannot be confirmed | count by eye in `answer.png`; avoid overlap |
+| `unlike` | differs in size from the one shown with `--one` | several together or another thing: look at these numbers |
 | `holes` | holes in objects and gaps between them are mixed | `--set holes=fill` or `keep` |
 | `dropped` | small ones were taken for dirt | lower `--set min_area` if they are objects |
 | `cut` | an object is cut by the edge | get everything in the photo |
@@ -74,15 +81,17 @@ Measured on photos with known answers (2026-12-27). "Silent" is the number of ph
 
 | Photos | Number | Objects found correctly | Photos with the right count | Silent |
 |---|---|---|---|---|
-| electrical parts, black cloth, nearly from above (T-LESS) | 108 | 86.5 % | 49 | 0 |
-| electrical parts, black cloth, oblique (T-LESS) | 36 | 30 % | 2 | 0 |
-| electrical parts, wooden board and others (T-LESS) | 33 | 44 % | 3 | 0 |
-| cell nuclei, dense (BBBC039) | 40 | 81 % | 0 | 0 |
-| one tablet on a printed surface (pills) | 45 | 23 % | 16 | 0 |
+| electrical parts, black cloth, nearly from above (T-LESS) | 108 | 86.5 % | 50 | 0 |
+| electrical parts, black cloth, oblique (T-LESS) | 36 | 31 % | 2 | 0 |
+| electrical parts, wooden board and others (T-LESS) | 33 | 42 % | 2 | 0 |
+| cell nuclei, dense (BBBC039) | 40 | 85 % | 0 | 0 |
+| one tablet on a printed surface (pills) | 45 | 26 % | 13 | 0 |
 
-On black cloth the misses are mostly parts that overlap: two parts lying on each other are counted as one. A part with a waist may also be cut into several.
+On black cloth 72 objects stayed joined to another, there were 21 pieces too many, 1 piece of dirt was counted, and nothing was missed. Parts lying on a box or on each other cannot be separated by this method, which sees only the outline.
 
-All T-LESS photos with the right count had a warning, too. With parts of mixed sizes and shapes a warning does not tell right from wrong, so always look at `answer.png`. With objects of one kind (the sample, coins) there is no warning when the answer is right.
+Photos of mixed shapes always get the `mixed` warning: 82 of the black cloth photos, of which 38 had the right count. We looked for a signal that tells right photos from wrong ones and found none that is good enough. For such photos, count by eye in `answer.png`.
+
+`--one` was checked on 54 drawn pictures of 20 equal parts with a waist. With the parts apart, the error of the count is 0 % (67 to 100 % without it). Parts joined by a contact as thick as the waist are not cut, but always named by `unlike`. It has not been checked on real photos yet.
 
 Do not use it on oblique views, patterned backgrounds or objects lying on prints.
 
@@ -96,10 +105,10 @@ Drawn discs (radius 20 pixels, 40 discs, 6 pictures each):
 | uneven light, up to 2 times the step to the objects | 0 % | 1.02 |
 | noise, standard deviation up to 0.20 | 0 % | 0.99 to 1.04 |
 | radius of 12, 7, 4 pixels | 0 % | 1.07, 1.09, 1.12 |
-| blur, sigma 2 to 8 pixels | 0 % | 1.06 to 1.22 (with a warning) |
+| blur, sigma 2, 4, 8 pixels | 0 % | 1.04, 1.01, 0.88 (with a warning at 8) |
 | sizes vary by ±40 %, some touching | 12 % (with a warning) | 1.04 |
 
-Areas come out a few percent too large. Do not use them for dimensional inspection as they are.
+The outline lies 0.2 to 0.4 pixels outside the middle of the edge. So diameters come out about 0.6 to 0.8 pixels too large, and areas 4 % too large at a radius of 20 pixels and 9 % at 7 pixels. That is fine for comparing and sorting, but not for dimensional inspection: use the ops that start with `measure_` for that.
 
 ## 6. How it works
 

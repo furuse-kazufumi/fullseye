@@ -134,7 +134,7 @@ def _best_level(s, up, down_is_background: bool) -> tuple[float, float, float, b
         pieces = fs.ledger.blob_label(front)
         return int(np.isin(pieces, np.setdiff1d(pieces[best[2]], [0])).sum()) - int((best[2] & front).sum())
     near = [x for x in seen if (x[1] < min(best[1], 0.4) if down_is_background else x[1] > max(best[1], 0.6))
-            and x[0] > 0.35 * best[0] and gain(x[2]) > 2 * best[3]]
+            and x[0] > 0.35 * best[0] and gain(x[2]) > max(2.0, step / best[0]) * best[3]]    # step / slope = the width of the edge
     if near:
         return low + max(near, key=lambda x: x[:2])[1] * step, low, high, True
     return low + best[1] * step, low, high, False
@@ -151,7 +151,7 @@ def _areas(labels):
     return n[n > 0]
 
 
-def decide(have: dict, fixed: dict) -> tuple[dict, list[dict], dict]:
+def decide(have: dict, fixed: dict, one=None) -> tuple[dict, list[dict], dict]:
     """The values for ``stages``: each measured in the picture, with the reason. ``fixed`` overrides."""
     unknown = sorted(set(fixed) - set(NAMES))
     if unknown:
@@ -275,29 +275,47 @@ def decide(have: dict, fixed: dict) -> tuple[dict, list[dict], dict]:
     best = min(tries, key=tries.get)
     alike = tries[best] < (0.35 if whole.size < 20 else 0.6)                                        # objects of one kind: the cut that makes them equal is right
     value = (usual if tries[usual] <= 1.15 * tries[best] + 0.02 else best) if alike else clear
+    if one is not None:                                               # the user showed one object: cut so that the pieces look like it
+        x, y, w, h = (int(round(q)) for q in one)
+        inside = np.where(mask, pieces, 0)[max(y, 0):max(y + h, 0), max(x, 0):max(x + w, 0)]
+        if not inside.any():
+            raise ValueError("--one: no object was found in this rectangle (x, y, width, height)")
+        most = np.bincount(inside[inside > 0]).argmax()
+        typical = shown = float((inside == most).sum())
+        radius = float(depth[max(y, 0):max(y + h, 0), max(x, 0):max(x + w, 0)][inside == most].max())
+        facts.update(radius=radius, shown=shown)
+
+        def unlike(areas):
+            a = areas[areas > 0.2 * shown]
+            return float(np.mean(np.abs(np.log(a / shown)))) if a.size else np.inf
+        tries = {0.0: unlike(whole)}
+        for part in (0.1, 0.2, 0.35):
+            h = round(max(1.0, part * radius), 2)
+            tries.setdefault(h, unlike(_areas(fs.ledger.blob_split(pieces, fs.ledger.blob_seeds(depth, h=h), depth))))
+        value, alike = min(tries, key=tries.get), True
     facts["alike"] = alike
     settle("split", value,
-           "くびれがこの深さ(画素)より深ければ割る。0 は割らない。" + ("物の大きさが一番そろう値" if alike else "大きさのそろわない物なので、はっきりしたくびれだけ")
+           "くびれがこの深さ(画素)より深ければ割る。0 は割らない。" + ("示された 1 個に一番似る値" if one is not None else "物の大きさが一番そろう値" if alike else "大きさのそろわない物なので、はっきりしたくびれだけ")
            + "(大きさのばらつき %s)" % "、".join("%g: %.2f" % x for x in tries.items()),
-           "pieces are cut at necks deeper than this (px), 0 = never; " + ("the value that makes the objects most alike" if alike else "objects of unequal size: only clear necks")
+           "pieces are cut at necks deeper than this (px), 0 = never; " + ("the value that makes them most like the one shown" if one is not None else "the value that makes the objects most alike" if alike else "objects of unequal size: only clear necks")
            + " (spread of the sizes %s)" % ", ".join("%g: %.2f" % x for x in tries.items()))
-    if v["split"] > 0:
+    if v["split"] > 0 and one is None:
         typical = _typical(_areas(fs.ledger.blob_split(pieces, fs.ledger.blob_seeds(depth, h=v["split"]), depth)))
     settle("min_area", int(round(0.1 * typical)), "ふつうの物の面積(%d 画素)の 1 割より小さい物はごみ" % typical,
            "below a tenth of the area of a typical object (%d px) it is dirt" % typical)
     return v, why, facts
 
 
-def _decide_small(have: dict, fixed: dict):
+def _decide_small(have: dict, fixed: dict, one=None):
     """``decide`` on a large photo: measured in a copy of 1.5 megapixels (means of k x k pixels), with the sizes brought back."""
     shape = next(iter(have.values())).shape
     k = int(np.ceil(np.sqrt(shape[0] * shape[1] / 1.5e6))) if shape[0] * shape[1] > 2e6 else 1
     if k == 1:
-        return decide(have, fixed)
+        return decide(have, fixed, one)
     h, w = shape[0] // k, shape[1] // k
     small = {n: x[:h * k, :w * k].reshape((h, k, w, k) + x.shape[2:]).mean((1, 3)) for n, x in have.items() if n != "have:mask"}
     given = {n: x / {"split": k, "min_area": k * k}.get(n, 1) if n in ("split", "min_area") else x for n, x in fixed.items()}
-    v, why, facts = decide(small, given)
+    v, why, facts = decide(small, given, None if one is None else [q / k for q in one])
     for n, scale in (("split", k), ("min_area", k * k)):
         v[n] = fixed.get(n, round(v[n] * scale, 2))
         for d in why:
@@ -351,10 +369,12 @@ def _frame(frame, shape):
 
 
 def run(source, accept: str | None = None, out=None, show: bool = False, spacing: float | None = None, unit: str = "mm",
-        lang: str = "ja", frame=None, **fixed) -> dict:
+        lang: str = "ja", frame=None, one=None, **fixed) -> dict:
     """Count, measure, sort; ``source`` is a file or a picture 0..1, grey or ``(H, W, 3)``. ``fixed``: the settings in ``NAMES``.
 
     ``accept`` is a condition over the features (``fs.object_items()``). Without it only objects of an unusual size are marked.
+    ``one`` (x, y, width, height) is a rectangle around one single object, when all are of one kind: touching ones are then cut so that
+    the pieces look like it, and those that do not are named.
     ``frame`` (x, y, width, height, or a mask) asks that at least half of an object lies in it; ``pattern_overlap_share`` and
     ``pattern_overlap`` can also be used in ``accept``. An object that the edge of the picture cuts is counted apart: its size is not
     known, so it is neither good nor bad.
@@ -377,7 +397,9 @@ def run(source, accept: str | None = None, out=None, show: bool = False, spacing
     have = {"have:color" if colour else "have:image": photo}
     if frame is not None:
         have["have:mask"] = _frame(frame, photo.shape[:2])
-    values, decided, facts = _decide_small(have, fixed)
+    if one is not None and not (len(one) == 4 and np.isfinite(np.asarray(one, float)).all() and min(one[2:]) > 0):
+        raise ValueError("one is (x, y, width, height) around one object, got %r" % (one,))
+    values, decided, facts = _decide_small(have, fixed, one)
     rule = accept or ("not outlier(area, 5)" if frame is None else "")
     if frame is not None and "pattern_" not in rule:
         rule = ("(%s) and " % rule if rule else "") + "pattern_overlap_share >= %g" % SHARE
@@ -409,6 +431,12 @@ def run(source, accept: str | None = None, out=None, show: bool = False, spacing
     sizes = _areas(next(np.asarray(x) for s, x in zip(reversed(steps), reversed(results)) if s["op"] in ("blob_split", "blob_label")))
     result["area"] = int((labels > 0).sum())
     result["dropped"] = int(((sizes < values["min_area"]) & (sizes > 0.2 * values["min_area"])).sum())
+    if one is not None:
+        x, y, w, h = (int(round(float(q))) for q in one)
+        inside = labels[max(y, 0):max(y + h, 0), max(x, 0):max(x + w, 0)]
+        shown = float(np.bincount(inside[inside > 0]).max()) if inside.any() else facts["shown"]
+        result["unlike"] = [int(n) for n, a in zip(table["label"], np.bincount(labels.ravel())[np.asarray(table["label"], int)])
+                            if verdict[int(n)] != "cut" and not 0.6 < a / shown < 1.5]
     result["warnings"] = warnings(result)
     if out:
         result["files"] = write(result, Path(out), lang)
@@ -436,27 +464,33 @@ def warnings(r: dict) -> list[dict]:
     if f["radius"] < 5:
         warn("small", "物が小さい(半径 %.1f 画素)。近づいて撮ってください" % f["radius"],
              "the objects are small (radius %.1f px); take the photo from nearer" % f["radius"])
-    loose = sorted((k for k, d in r["doubt"].items() if d > 0.1), key=lambda k: -r["doubt"][k])
-    if loose:
-        names = ", ".join(map(str, loose[:8])) + (" ..." if len(loose) > 8 else "")
-        warn("size", "%d 個は輪郭があいまいで、面積が 1 割より大きく動く(番号 %s)。数より先に面積を疑ってください" % (len(loose), names),
-             "%d objects have a vague outline, their area moves by more than a tenth (numbers %s); doubt the sizes first" % (len(loose), names))
-    low, high = min(n, r["low"]), None if r["high"] is None else max(n, r["high"])      # a second way of counting
-    if not f["alike"]:
-        warn("unequal", "大きさのそろわない物なので、重なった物や載った物を 1 個と数えていても気づけない。重ならないように置いてください",
-             "the objects are of unequal size, so one that lies on another cannot be noticed; lay them out without overlap")
-    elif low != high:
-        warn("touching", "くびれのあいまいな所があり、数は %s〜%s のどれか。物を離して撮ると決まります" % (low, high or "?"),
-             "some necks are ambiguous: the count is between %s and %s; spread the objects" % (low, high or "?"))
-    elif n > 1.5 * r["pieces"] or r["pieces"] < n < 20:               # with few objects the sizes cannot confirm a cut
-        warn("crowded", "%d 個のうちに、くびれで割った物がある(塊は %d つ)。くびれのある 1 個なら --set split=0。steps.png を見てください" % (n, r["pieces"]),
-             "some of the %d objects were cut apart at necks (%d pieces); if one object has a waist, --set split=0; look at steps.png" % (n, r["pieces"]))
-    if min(f["gaps"], f["rounds"]) > 0.03 * r["area"]:
-        warn("holes", "物の穴と、物どうしの隙間が混じっている。--set holes=fill か keep を試してください",
-             "holes in objects and gaps between objects are mixed; try --set holes=fill or keep")
-    if r["dropped"]:
-        warn("dropped", "小さい物を %d 個、ごみとして数えなかった。物なら --set min_area を下げてください" % r["dropped"],
-             "%d small ones were taken for dirt and not counted; if they are objects, lower --set min_area" % r["dropped"])
+    if not f["alike"]:                                               # said once: here the single warnings do not tell right from wrong
+        warn("mixed", "形や大きさのそろわない物なので、数が合っているかをこの道具では確かめられない。重なった物や載った物は 1 個と数える。answer.png を見て数えてください",
+             "the objects differ in size or shape, so this tool cannot tell whether the count is right; one that lies on another is not counted. Check answer.png by eye")
+    else:
+        loose = sorted((k for k, d in r["doubt"].items() if d > 0.1), key=lambda k: -r["doubt"][k])
+        if loose:
+            names = ", ".join(map(str, loose[:8])) + (" ..." if len(loose) > 8 else "")
+            warn("size", "%d 個は輪郭があいまいで、面積が 1 割より大きく動く(番号 %s)。数より先に面積を疑ってください" % (len(loose), names),
+                 "%d objects have a vague outline, their area moves by more than a tenth (numbers %s); doubt the sizes first" % (len(loose), names))
+        low, high = min(n, r["low"]), None if r["high"] is None else max(n, r["high"])      # a second way of counting
+        if "unlike" in r:                                                 # the one shown says more than the necks
+            if r["unlike"]:
+                names = ", ".join(map(str, r["unlike"][:8])) + (" ..." if len(r["unlike"]) > 8 else "")
+                warn("unlike", "%d 個は、示された 1 個と大きさが違う(番号 %s)。くっついているか、別の物" % (len(r["unlike"]), names),
+                     "%d differ in size from the one shown (numbers %s): several together, or another thing" % (len(r["unlike"]), names))
+        elif low != high:
+            warn("touching", "くびれのあいまいな所があり、数は %s〜%s のどれか。物を離して撮ると決まります" % (low, high or "?"),
+                 "some necks are ambiguous: the count is between %s and %s; spread the objects" % (low, high or "?"))
+        elif n > 1.5 * r["pieces"] or r["pieces"] < n < 20:               # with few objects the sizes cannot confirm a cut
+            warn("crowded", "%d 個のうちに、くびれで割った物がある(塊は %d つ)。くびれのある 1 個なら --set split=0。steps.png を見てください" % (n, r["pieces"]),
+                 "some of the %d objects were cut apart at necks (%d pieces); if one object has a waist, --set split=0; look at steps.png" % (n, r["pieces"]))
+        if min(f["gaps"], f["rounds"]) > 0.03 * r["area"]:
+            warn("holes", "物の穴と、物どうしの隙間が混じっている。--set holes=fill か keep を試してください",
+                 "holes in objects and gaps between objects are mixed; try --set holes=fill or keep")
+        if r["dropped"]:
+            warn("dropped", "小さい物を %d 個、ごみとして数えなかった。物なら --set min_area を下げてください" % r["dropped"],
+                 "%d small ones were taken for dirt and not counted; if they are objects, lower --set min_area" % r["dropped"])
     if r["cut"]:
         warn("cut", "%d 個が画像の端で切れている。数には入れ、合否は付けていない" % r["cut"],
              "%d cut by the edge of the picture: counted, but not judged" % r["cut"])
@@ -620,6 +654,16 @@ def _value(text: str):
         raise argparse.ArgumentTypeError("%s needs a number, got %r" % (name, x)) from None
 
 
+def _box_arg(text: str):
+    try:
+        box = tuple(float(q) for q in text.split(","))
+    except ValueError:
+        box = ()
+    if len(box) != 4:
+        raise argparse.ArgumentTypeError("X,Y,W,H are four numbers, got %r" % text)
+    return box
+
+
 def _frame_arg(text: str):
     try:
         x = [float(q) for q in text.split(",")]
@@ -634,6 +678,7 @@ def add_arguments(p) -> None:
     p.add_argument("photo", nargs="?", help="left out: a drawn sample with a known answer")
     p.add_argument("--accept", help="condition for a good object, e.g. \"area > 900 and circularity > 0.85\"")
     p.add_argument("--set", action="append", type=_value, default=[], metavar="NAME=VALUE", help="override a setting: %s" % ", ".join(NAMES))
+    p.add_argument("--one", type=_box_arg, metavar="X,Y,W,H", help="a rectangle around one single object, when all are of one kind")
     p.add_argument("--frame", type=_frame_arg, metavar="X,Y,W,H", help="good = at least half of it lies in this rectangle, or in the white of this mask file")
     p.add_argument("--spacing", type=float, help="size of a pixel, for sizes in --unit")
     p.add_argument("--unit", default="mm")
@@ -656,7 +701,7 @@ def command(a) -> int:
             Path(a.out).mkdir(parents=True, exist_ok=True)
             source = str(Path(a.out) / "sample.png")
             fs.imgio.save(source, sample()[0])
-        r = run(source, a.accept, a.out, a.show, a.spacing, a.unit, a.lang, a.frame, **dict(a.set))
+        r = run(source, a.accept, a.out, a.show, a.spacing, a.unit, a.lang, a.frame, a.one, **dict(a.set))
     except (ValueError, OSError) as e:
         print("count: %s" % e, file=sys.stderr)
         return 2
