@@ -5572,7 +5572,13 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
             # ops (red-team 2026-11-05: limit 5/6/7/8 gave 5/6/5/8 ops, because only
             # a limit equal to the default reserved the recipe slots).
             recipe_limit = max(0, min(get_system("find_ops_recipe_max"), total_limit - 1))
-            op_limit = total_limit - recipe_limit
+            # R087 FIND-OPS-SLOTS: the recipe slots are kept only for recipes that were found. Before, a
+            # question with no recipe still lost them, so limit=5 returned 3 operators and nothing else.
+            # The number found depends on the query alone, so a larger limit still never returns fewer ops.
+            from fullseye.recipesearch import find_recipes
+            recipes = find_recipes(a["query"], limit=recipe_limit, lang=a.get("lang"),
+                                   in_sort=a.get("in_sort"), out_sort=a.get("out_sort"), runner="mcp")
+            op_limit = total_limit - len(recipes)
             executable_only = bool(a.get("executable_only", False))
             # ★2026-11-22: 呼び手は結果を MCP で走らせる。PR #322 の heightmap_depth_camera(光線が
             #   当たらない所は NaN)が、走る binocular_disparity_ms を上位 5 件から押し出したため、MCP の
@@ -5596,11 +5602,9 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
                     r["retry_ops"] = prefer_mcp_executable(r["retry_ops"], runnable, op_limit)
         except ValueError as exc:                          # 空の問い合わせ等は引数違反(-32602)
             raise ArgError(str(exc)) from exc
-        from fullseye.recipesearch import find_recipes
         # ★2026-11-03: 索引に Python で呼ぶレシピ(台帳 op、kw 引数つき)が入った。MCP の pipeline で
         #   走らないレシピを出すと、組めない手順を勧めることになるので runner="mcp" だけを返す。
-        r["recipes"] = find_recipes(a["query"], limit=recipe_limit, lang=a.get("lang"),
-                                      in_sort=a.get("in_sort"), out_sort=a.get("out_sort"), runner="mcp")
+        r["recipes"] = recipes
         r["tuning_cards"] = tuning_cards(a["query"], [row["name"] for row in r["ops"]], limit=3)
         if executable_only:
             # 索引検索の total はフィルタ前の件数。MCP の実行可能フィルタ後は、次のツールへ渡せる候補だけを報告する。

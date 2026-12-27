@@ -653,6 +653,11 @@ clockwise on the screen, as in the other rectangle functions; with `-phi` the po
 - `tile_images_offset`: a picture partly beyond the upper or left edge was an error or landed at the wrong place; its visible part is shown now.
 - `classify_image_class_gmm`: `thresh` was accepted and ignored. Pixels whose probability under the chosen class is lower get -1 now.
 
+- `fullseye_find_ops` keeps the recipe slots of `limit` only for recipes it found. Before, up to two
+  slots went to recipes even when there were none, so `limit=5` could return three operators and
+  nothing else; now such a question gets five operators. Questions with recipes are unchanged, and
+  a larger `limit` still never returns fewer operators.
+
 ## 1.3.4 — 2026-12-26
 
 ### `lens_design_start`: from the requirements to a lens, or to the reason for a design
