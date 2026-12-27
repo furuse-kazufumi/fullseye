@@ -50,6 +50,14 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `cloud_read` of `.npz`, `.npy`, `.xyz`, `.txt` with points without coordinates | refused | left out and counted in `notes`, `index` is the row in the file; `missing="error"` refuses |
 | `cloud_read` of a text file with 4, 5 or more than 6 columns | the further columns were lost | attributes `column_4`, ... |
 | `cloud_write` to `.pcd` with normals in float64 | rounded to float32 without a word | the same, and `notes` says so; `double=True` keeps them |
+| MCP `fullseye_pipeline` that ends in a number (`otsu`, `count_obj`): `handle` | the region that was counted, beside the type and value of the count | the count, like `out_sort`, `output_ref` and `value`; the region is `last_array_handle` |
+| the same with `dry_run=true`, steps that the run would refuse | a plan without an error | an error with the reasons (`valid`, `errors`), and the plan |
+| the same with `vision="thumb"` and a good result | no preview | one preview, of the output or else of the last picture |
+| MCP pipelines: a stage without `inputs` after a stage that waits for a later one | refused, or the type of the wrong stage | it waits for the stage before it |
+| MCP `fullseye_apply(handle="window:...", channel_mode="split")` on a colour window | one number or picture, of the grey version | one per colour, as for a handle |
+| MCP `fullseye_load_stack` with colour pictures or arrays that are not (H, W) | a stack of the type for grey frames | refused, with what to do |
+| MCP `fullseye_load_image(force_color=true)` of a grey `.npy`; of an array that is neither grey nor RGB | grey; the array as it is | (H, W, 3); refused |
+| MCP: points, a mesh or a table in a window given to an operator on pictures | computed as if it were a picture, or an internal error | refused, with the type |
 
 ### Clouds, Gaussians and tiles: corrections
 
@@ -69,6 +77,16 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `neighbor_distance`, `gap`, `gs_remove_floaters`: among points at one place, a point is no longer taken for its own neighbour.
 - `group_pixels` with a mask that selects nothing gives zeros; masked pixels count as missing. `group_label_convert` takes labels up
   to 2147483647 on the way to `"cloud"`.
+
+### MCP: the parts of an answer belong together
+
+- `fullseye_show` of a coloured `.xyz`, `.ply`, ...: the handle holds the coordinates, as the operators on points take them, and the
+  colours or values are in a handle of their own (`attributes`), with the call that shows both together. The same for `window:NAME`.
+- A window with a mesh or with coloured points can be used as a source (`handle="window:NAME"`); it was an internal error.
+- An array of shape `()` keeps its shape on the way to and from the separate process, and a table with the number 3 no longer has the
+  same handle as a table with the list `[3]`.
+- `fullseye_load_image(path="window:NAME")` of a colour window says that the handle is the grey version.
+- The examples of `inspect_batch` and `judge` that the search proposes can be run as they are written.
 
 ### Finding an object that is only partly visible
 
