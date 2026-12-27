@@ -534,3 +534,29 @@ def test_r3_4_limit_does_not_hide_a_singular_branch():
                           angle_unit="rad")
     p = AK.arm_ik_pen(five, [9.0, 0, 0], [0, 0, 1])    # already a search
     assert p["try_search"] is False and p["reason_count"]["unreachable"] == 1
+
+
+def test_r3_5_the_gap_to_a_sheet_is_never_too_large():
+    """直す前: 棒を 101 点に刻んだ値で、すき間が大きめ(危ない側)に出た。"""
+    arm, rng, worst = _pen(), np.random.default_rng(3), 0.0
+    f = np.linspace(0, 1, 20001)[:, None]
+    for q in rng.uniform(-1.5, 1.5, (25, 6)):
+        H = np.eye(4)
+        H[:3, :3], H[:3, 3] = AK._z_to(AK._unit("z", rng.normal(size=3))), rng.uniform(-.4, .4, 3)
+        c = AP.arm_clearance(arm, q, sheet_pose=H, sheet_size_m=((-.02, .05), (-.01, .03)))["sheet"]
+        k = AK.arm_fk(arm, q)
+        frames = np.concatenate([np.eye(4)[None], k["link_poses"]])
+        fine = np.inf
+        for _, m, a, b, r in arm["body"]:
+            a, b = (frames[m][:3, :3] @ np.array(x) + frames[m][:3, 3] for x in (a, b))
+            p = (a + f * (b - a) - H[:3, 3]) @ H[:3, :3]
+            side = np.maximum(np.abs(p[:, :2] - [.015, .01]) - [.035, .02], 0)
+            fine = min(fine, np.sqrt((side ** 2).sum(1) + p[:, 2] ** 2).min() - r)
+        assert fine - 2.5e-5 <= c["gap_m"] <= fine + 1e-12
+    # straight through a sheet much smaller than the old distance of the places
+    T = AK.arm_fk(arm, Q)["link_poses"][2]
+    a, b = (T[:3, :3] @ np.array(x) + T[:3, 3] for x in next((v[2], v[3]) for v in arm["body"] if v[0] == "forearm"))
+    H = np.eye(4)
+    H[:3, :3], H[:3, 3] = AK._z_to((b - a) / np.linalg.norm(b - a)), a + .5037 * (b - a)
+    c = AP.arm_clearance(arm, Q, sheet_pose=H, sheet_size_m=((-.001, .001), (-.001, .001)))["sheet"]
+    assert c["gap_m"] == pytest.approx(-.06, abs=1e-12) or c["gap_m"] < -.03
