@@ -295,9 +295,14 @@ def test_grasp_carry_release_moves_a_thing_from_the_cell_to_the_arm_and_back():
     line = AC.arm_attach(AK.arm_with_tool(AK.arm_preset(), .16), "bar", {"box": (.02, .02, 1.0)}, np.eye(4))      # back through the wrist
     same = AC.arm_with_rods(AK.arm_with_tool(AK.arm_preset(), .16), {"rod": ((0, 0, -.49), (0, 0, .49), line["attached"]["bar"]["rods"][0][4])})
     assert AP.arm_clearance(line, [q, q2])["self"]["gap_m"] == pytest.approx(AP.arm_clearance(same, [q, q2])["self"]["gap_m"], abs=1e-9)
+    # on the axis of the last joint its distance to wrist 2 never changes: no gap of a motion, but it is said
+    assert any("bar: goes through wrist 2" in x for x in AP.arm_clearance(line, q)["notes"])
+    across = AC.arm_attach(AK.arm_with_tool(AK.arm_preset(), .16), "bar", {"box": (2.0, .02, .02)}, np.eye(4))
+    many = np.random.default_rng(5).uniform(-2.5, 2.5, (300, 6))
     for kw in ({}, {"radius_m": .03}):
-        c = AP.arm_clearance(line, q, floor_z_m=-5, things={"block": cell["block"]}, **kw)
-        assert c["self"]["gap_m"] < 0 and any(p.startswith("bar") for p in c["self"]["parts"]) and c["floor"]["gap_m"] < 5
+        rows = [AP.arm_clearance(across, x, floor_z_m=-5, things={"block": cell["block"]}, **kw) for x in many[:60]]
+        assert any(c["self"]["gap_m"] < 0 and any(p.startswith("bar") for p in c["self"]["parts"]) for c in rows)
+        assert all(c["floor"]["gap_m"] < 5 for c in rows)
     left = AP.arm_clearance(line, q, things={"block": cell["block"]}, leave_out=[("bar", "block")])["leave_out"]
     assert len(left) == len(line["attached"]["bar"]["rods"])
     for bad, match in (({"name": "tool"}, "taken"), ({"touch": "thumb"}, "touch"), ({"slip_m": -1}, "slip"), ({"shape": {"plane": np.eye(4)}}, "shape")):
