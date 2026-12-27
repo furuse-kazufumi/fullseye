@@ -174,6 +174,10 @@ the same direction one full turn apart is offered when that one rests.
 - `create_variation_model`, `varmodel_fit`: a pixel with the same value in every good image has spread exactly 0. Values such as
   0.1 gave 1e-17 from the rounding of their mean, so `varmodel_fit(spread="std")` built a model where it should refuse (now a
   ValueError that asks for `spread_floor`), and `create_variation_model` did not warn. Other pixels keep their spread to the last bit.
+- `compare_variation_model`, `compare_ext_variation_model`: the warning "no defect can be flagged" now comes only where the band
+  covers the whole range of brightness, black to full (the range of an integer photo's type; 0..1, 0..255 and so on for
+  floats). A dark model was said to be blind while it flagged every bright defect: 822 of 1,459 random models that can flag
+  something were warned about, now 0; all 541 blind ones are. The masks are the same.
 
 ### Sessile drops: contact angle and surface tension from the outline (`dropshape`)
 

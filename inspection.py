@@ -14,7 +14,7 @@ import numpy as np
 _ZERO_SPREAD_WARN = 0.01      # share of pixels with no spread in the good images above which create warns
 _GAIN_WARN = 0.03             # overall brightness change against the model above which compare warns
 _FLAGGED_WARN = 0.10          # share of flagged pixels above which compare warns
-_BLIND_WARN = 0.10            # share of pixels whose band is wider than the whole brightness above which compare warns
+_BLIND_WARN = 0.10            # share of pixels whose band covers the whole range of brightness above which compare warns
 _FEW_IMAGES = 10              # fewer good images than this: compare warns that k std flags good pixels too
 _WIDE_WARN = 3.0              # band widened by more than this factor over k std: compare warns (4 good images or fewer at k = 3)
 
@@ -112,13 +112,28 @@ def _threshold(model, k, widen=False):
     return _band_factor(float(k), int(n)) * std + 1e-6
 
 
-def _check_compare(img, model, flagged, op, band, k, widen):
+def _brightness_range(kind, mean, img):
+    """The darkest and the brightest value a photo of this kind can have: of its integer type (``kind``), or else of the usual scale
+    (0..1, 0..255, 10 to 16 bit) that holds the values seen."""
+    low = min(0.0, float(np.min(mean)), float(np.min(img)))
+    top = max(float(np.max(mean)), float(np.max(img)))
+    if kind == np.uint8:
+        return low, 255.0
+    scales = (255.0, 1023.0, 4095.0, 16383.0, 65535.0)
+    if not np.issubdtype(kind, np.integer):
+        scales = (1.0,) + scales
+    # noise and resampling may pass the end of a scale by a little
+    return low, next((max(s, top) for s in scales if top <= 1.2 * s), top)
+
+
+def _check_compare(img, model, flagged, op, band, k, widen, kind):
     """Warn when the band is too wide to flag a defect, and when the flagged pixels come from the whole image."""
     mean = np.asarray(model["mean"], dtype=np.float64)
     n = model.get("n")
-    blind = float(np.mean(band >= max(float(np.max(np.abs(mean))), float(np.max(np.abs(img))))))
+    low, high = _brightness_range(kind, mean, img)
+    blind = float(np.mean((mean - band <= low) & (mean + band >= high)))      # neither black nor full brightness leaves the band
     if blind > _BLIND_WARN:
-        warnings.warn("%s: at %.0f %% of the pixels the band is wider than the whole brightness, so no defect can be "
+        warnings.warn("%s: at %.0f %% of the pixels the band covers the whole range of brightness, so no defect can be "
                       "flagged there (n = %s good images, k = %g; use more good images or a smaller k)"
                       % (op, 100 * blind, "?" if n is None else n, k), RuntimeWarning, stacklevel=3)
     elif widen:
@@ -187,7 +202,8 @@ def compare_variation_model(image, model, k: float = 3.0, *, widen: bool = False
     ======  ==========================  ==========================  ==============================
 
     良品は 10 枚、できれば 30 枚から。10 枚未満は RuntimeWarning。``widen=True`` で帯が ``k × std`` の 3 倍を超える時
-    (``k = 3`` で 4 枚以下)と、帯が絵の明るさより広くて何も出ない画素が 1 割を超える時も RuntimeWarning。
+    (``k = 3`` で 4 枚以下)と、帯が明るさの範囲(整数の絵はその型、小数の絵は値の入る 0〜1・0〜255 など)を上下とも
+    覆って何も出ない画素が 1 割を超える時も RuntimeWarning。
 
     **当てにならない条件**: 雑音が正規分布でない(裾の重いラプラス・t 分布の雑音で、30 枚でも 1.5 %)、位置のずれ・回転
     (縁が出る)、明るさの違い(10 % で、部品と地の割合により画像の 4〜6 割)。明るさが 3 % を超えて違う時と、出た画素が 10 % を超える時も
@@ -204,10 +220,11 @@ def compare_variation_model(image, model, k: float = 3.0, *, widen: bool = False
     out = (dev > band).astype(np.float64)
     seen = _mark_unread(out, dev, band, "compare_variation_model")
     if seen is None:
-        _check_compare(img, model, out, "compare_variation_model", band, k, widen)
+        _check_compare(img, model, out, "compare_variation_model", band, k, widen, np.asarray(image).dtype)
     elif seen.any():                                           # the other warnings go by the pixels that were read
         part = dict(model, mean=_only(model["mean"], seen), std=_only(model["std"], seen))
-        _check_compare(_only(img, seen), part, out[seen], "compare_variation_model", _only(band, seen), k, widen)
+        _check_compare(_only(img, seen), part, out[seen], "compare_variation_model",
+                       _only(band, seen), k, widen, np.asarray(image).dtype)
     return out
 
 
@@ -223,8 +240,9 @@ def compare_ext_variation_model(image, model, k: float = 3.0, abs_thresh: float 
     out = ((dev > band) & (dev > abs_thresh)).astype(np.float64)
     seen = _mark_unread(out, dev, band, "compare_ext_variation_model")
     if seen is None:
-        _check_compare(img, model, out, "compare_ext_variation_model", band, k, widen)
+        _check_compare(img, model, out, "compare_ext_variation_model", band, k, widen, np.asarray(image).dtype)
     elif seen.any():                                           # the other warnings go by the pixels that were read
         part = dict(model, mean=_only(model["mean"], seen), std=_only(model["std"], seen))
-        _check_compare(_only(img, seen), part, out[seen], "compare_ext_variation_model", _only(band, seen), k, widen)
+        _check_compare(_only(img, seen), part, out[seen], "compare_ext_variation_model",
+                       _only(band, seen), k, widen, np.asarray(image).dtype)
     return out
