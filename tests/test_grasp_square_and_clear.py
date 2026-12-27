@@ -417,6 +417,46 @@ def test_the_pose_of_the_camera_carries_the_view_to_another_frame():
     assert all(a[k] == pytest.approx(b[k], abs=0.02) for k in a)
 
 
+def _from_above():
+    """手先のカメラが作業台を見下ろす置き方(少し傾く)。``(view, 箱の近くの点群, 把持)``、点群は台の座標。"""
+    from scipy.spatial.transform import Rotation
+
+    view, P, g = _seen_box(0.0)
+    M = np.eye(4)
+    M[:3, :3], M[:3, 3] = Rotation.from_rotvec([np.pi + 0.1, 0.25, 0.1]).as_matrix(), [20.0, -30, 990]
+    R, t = M[:3, :3], M[:3, 3]
+    h = grasp.Grasp(R @ g.center + t, R @ g.axis, R @ g.approach, g.width, 1.0, g.contacts @ R.T + t)
+    return dict(view, pose=M), P[np.abs(P[:, :2]).max(axis=1) < 200] @ R.T + t, h
+
+
+def test_an_inverted_pose_and_the_k_of_another_image_size_are_refused():
+    view, P, g = _from_above()
+    assert grasp.collision_free(g, P, view=view, **_JAW)["view_match"] == 1.0
+    small = _K * [[0.5], [0.5], [1.0]]
+    box = P[np.linalg.norm(P - g.center, axis=1) < 90]           # 箱と、まわりの台(平らな台だけなら、K が違っても面に載る)
+    for cloud, bad in ((P, dict(view, pose=np.linalg.inv(view["pose"]))), (box, dict(view, K=small))):
+        with pytest.raises(ValueError, match="not its inverse"):
+            grasp.collision_free(g, cloud, view=bad, **_JAW)
+        with pytest.raises(ValueError, match="K belongs"):
+            grasp.collision_free(g, cloud, view=bad, max_unseen=1.0, **{**_JAW, "details": False})
+
+
+def test_a_cloud_merged_from_several_views_can_still_be_used():
+    view, P, g = _from_above()
+    under = P - [0.0, 0, 150.0]                                  # この画像には写らない、別の向きからの点
+    both = np.vstack([P, under, under, under])
+    with pytest.raises(ValueError, match="min_match"):
+        grasp.collision_free(g, both, view=view, **_JAW)
+    d = grasp.collision_free(g, both, view=dict(view, min_match=0.2), **_JAW)
+    assert d["view_match"] == pytest.approx(0.25, abs=0.02) and "25 %" in d["view_note"]
+    two = np.vstack([P, under[::2]])                             # 境より上でも、低ければ知らせる
+    assert "of the cloud lies on the surface" in grasp.collision_free(g, two, view=view, **_JAW)["view_note"]
+    with pytest.warns(UserWarning, match="of the cloud lies"):
+        grasp.collision_free(g, two, view=view, max_unseen=1.0, **{**_JAW, "details": False})
+    with pytest.raises(ValueError, match="0 to 1"):
+        grasp.collision_free(g, P, view=dict(view, min_match=20), **_JAW)
+
+
 @pytest.mark.parametrize("bad,word", [
     (dict(view=(0, 0)), "position"), (dict(view=dict(depth=np.ones((4, 4)))), "depth, K"), (dict(max_unseen=0.5), "needs view"),
     (dict(view=dict(depth=np.ones((4, 4)), K=np.eye(3), Pose=1)), "Pose"),

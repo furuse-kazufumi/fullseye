@@ -59,6 +59,7 @@ References (public):
 """
 from __future__ import annotations
 
+import warnings
 from dataclasses import dataclass, field, replace
 
 import numpy as np
@@ -824,6 +825,12 @@ def _second_surface(over, tol, noise):
     return None
 
 
+# view の点群のうち、深さの画像の面に載る(深さの 2 % 以内)割合の下限。LM-O の実物 80 場面で、正しい時は全部 1.00。
+# 姿勢を逆にすると 160 回中 7 回だけ 0.5 を超え(最大 0.76)、半分の大きさの画像用の K では最大 0.37。
+# 正しくても、ほかの向きの点群を合わせると下がる: 2 枚で中央 0.6〜0.8、6 枚で 0.4〜0.55。
+MIN_VIEW_MATCH = 0.5
+
+
 def _camera_view(view, op):
     """``view`` を ``見る関数(点 (n,3)) -> (その点までの深さ, 同じ向きに見えた面の深さ, 許し)`` にする。面が無ければ深さは NaN。
 
@@ -857,11 +864,14 @@ def _camera_view(view, op):
             return look
         return make
 
-    extra = set(view) - {"depth", "K", "pose"}
+    extra = set(view) - {"depth", "K", "pose", "min_match"}
     if extra or "depth" not in view or "K" not in view:
-        raise ValueError("%s: a view dict has depth, K and optionally pose%s" % (op, "; not %s" % sorted(extra) if extra else ""))
+        raise ValueError("%s: a view dict has depth, K and optionally pose and min_match%s" % (op, "; not %s" % sorted(extra) if extra else ""))
     Z, K = np.asarray(view["depth"], dtype=np.float64), np.asarray(view["K"], dtype=np.float64)
     pose = np.eye(4) if view.get("pose") is None else np.asarray(view["pose"], dtype=np.float64)
+    least = float(view.get("min_match", MIN_VIEW_MATCH))
+    if not 0.0 <= least <= 1.0:
+        raise ValueError("%s: view['min_match'] must be a share from 0 to 1, got %r" % (op, view["min_match"]))
     if Z.ndim != 2 or K.shape != (3, 3) or not np.all(np.isfinite(K)):
         raise ValueError("%s: view needs a 2-D depth image and a 3x3 K" % op)
     if (pose.shape != (4, 4) or not np.all(np.isfinite(pose)) or not np.allclose(pose[3], [0, 0, 0, 1])
@@ -880,12 +890,16 @@ def _camera_view(view, op):
             seen[np.flatnonzero(ahead)[ok]] = np.where(np.isfinite(z) & (z > 0), z, np.nan)
             return C[:, 2], seen
 
-        # 単位や座標の取り違えを、点群が画像の面の上に無い事で見つける
+        # 単位・姿勢の向き・K の大きさの取り違えを、点群のうち画像の面に載る割合で見つける
         some = P[np.linspace(0, len(P) - 1, min(len(P), 2000)).astype(int)]
         z, seen = look(some)
-        if not np.any(np.abs(z - seen) <= 0.05 * np.abs(z)):
-            raise ValueError("%s: no point of the cloud lies on the surface in view['depth']; compare their units, and pass "
-                             "view['pose'] when the cloud is not in the frame of the camera" % op)
+        look.match = float(np.mean(np.abs(z - seen) <= 0.02 * np.abs(z)))
+        if look.match < least or look.match == 0.0:
+            raise ValueError("%s: only %.0f %% of the cloud lies on the surface in view['depth'] (at least %.0f %% is needed). "
+                             "Check: view['pose'] is the pose of the camera in the frame of the cloud, not its inverse; K "
+                             "belongs to an image of this size; the units are the same; the image is free of lens distortion. For a cloud merged from several views "
+                             "a lower share is normal: then pass view['min_match']"
+                             % (op, 100 * look.match, 100 * least))
         return look
     return make
 
@@ -922,9 +936,10 @@ def collision_free(grasp: Grasp, points, gripper_width=None, finger_len=None, *,
     (``|v| <= gripper_width/2 + finger_thickness``), within the reach of the finger along the approach axis.
 
     ``True`` means only that the fingers hit none of the points **that were measured**. A place the camera could not
-    see (behind the part, in a shadow, a hole in the depth) holds no points and is not checked. On the real depth images
-    of the ITODD dataset (54 scenes, one view each), 66 of 1393 grasps that hit something were answered ``True``, all of
-    them with a part of the finger path out of sight.
+    see (behind the part, in a shadow, a hole in the depth) holds no points and is not checked. On real depth images,
+    one view each, this many of the grasps that hit something were answered ``True``: 66 of 1393 (4.7 %) in the ITODD
+    dataset, all of them with a part of the finger path out of sight, and 148 of 1327 (11 %) in LM-O (a Kinect over a
+    cluttered table), 2 of them with the whole path seen empty.
 
     *points* may hold the grasped object, its neighbours and the table together. The object's own surface next
     to a contact always sticks out a little (noise, curvature, a normal that is slightly off); the jaw then
@@ -983,6 +998,14 @@ def collision_free(grasp: Grasp, points, gripper_width=None, finger_len=None, *,
         cut-out), or ``{"depth": (H, W) image of Z, "K": 3x3, "pose": 4x4 pose of the camera in the frame of the cloud}``
         (without ``pose`` the cloud is in the frame of the camera; 0 and NaN in the depth are holes). Prefer the depth
         image: the position alone calls more places seen (by 0.1 of the path at the median on ITODD).
+        The position is not the ``t`` of an extrinsic matrix that maps the cloud into the camera; that is ``-R.T @ t``.
+        A wrong position is not noticed. The depth image must be free of lens distortion: only ``K`` is used, and a
+        distorted image is not always refused (17 of 60 with ``k1`` = -0.3).
+        A wrong ``pose``, ``K`` or unit is found by the share of the cloud that lies on the surface in the image, within 2 %
+        of the depth. It was 1.00 in all of 80 LM-O scenes, and below 0.5 the view is refused. An inverted ``pose`` stayed
+        above 0.5 in 7 of 160 trials, a missing one in 9 of 80 when it was close to the identity; ``details["view_match"]``
+        and a note or warning below 0.9 tell. A cloud merged from several views has a lower share when all is right (0.41
+        to 0.78 at the median for 2 to 6 views): set ``"min_match"`` in the dict to accept it.
     max_unseen : float, optional
         With ``view``: answer ``None`` instead of ``True`` when more than this share (0 to 1) of the path of either finger was
         not seen. Default: the answer does not depend on ``view``; read ``details["path"]``. There is no good value for a
@@ -994,6 +1017,9 @@ def collision_free(grasp: Grasp, points, gripper_width=None, finger_len=None, *,
         wrong ``True`` (of 1393)    66    44    23    13    10    4
         right ``True`` (of 387)     233   196   140   94    55    24
         ==========================  ====  ====  ====  ====  ====  ====
+
+        LM-O, 1637 grasps, the same columns: wrong ``True`` (of 1327) 148, 27, 11, 7, 4, 3; right ``True`` (of 310) 100, 28,
+        15, 15, 14, 12.
     details : bool
         ``False`` returns ``True``/``False``/``None``. ``True`` returns a dict: ``free`` (no measured point is in the
         way), ``reason`` (empty when
@@ -1004,7 +1030,8 @@ def collision_free(grasp: Grasp, points, gripper_width=None, finger_len=None, *,
         surface normal; ``None`` when it was not needed or could not be measured), ``path`` (the shares ``seen_empty``,
         ``occupied`` and ``unseen`` of the space the finger sweeps, within ``grasp.width`` of the centre when
         ``finger_width`` is not given, for the finger with more of it unseen; ``None`` without
-        ``view``), ``path_fingers`` (the same for the finger on the ``+axis`` and the ``-axis`` side) and ``view_note``.
+        ``view``), ``path_fingers`` (the same for the finger on the ``+axis`` and the ``-axis`` side), ``view_match`` (the share of the
+        cloud on the surface in ``view["depth"]``; ``None`` without a depth image) and ``view_note``.
 
     This is an occupancy test in the grasp frame, **not** a full swept-volume collision model (no palm, no
     arm, no gripper CAD, and only points that were measured). Use it to prune obviously blocked grasps, not to
@@ -1049,8 +1076,15 @@ def collision_free(grasp: Grasp, points, gripper_width=None, finger_len=None, *,
             free, why = None, ("the whole cloud is %.3g long and the grasp is %.3g wide, so nothing was checked; compare "
                                "their units" % (small, width))
         path = None
+        match = None
         if look is not None and (details or (free and max_unseen is not None)) and P.shape[0]:
-            fingers = _path_seen(look(P), T, width, gw, ft, fl, tip, fw, min(max(tol, 0.02 * width), 0.5 * room))
+            seen_from = look(P)
+            match = getattr(seen_from, "match", None)
+            if match is not None and match < 0.9 and not details and "min_match" not in view:
+                warnings.warn("collision_free: only %.0f %% of the cloud lies on the surface in view['depth']; from one view it is "
+                              "100 %%, so view['pose'] or K may be wrong (pass view['min_match'] for a cloud merged from several "
+                              "views)" % (100 * match), stacklevel=3)
+            fingers = _path_seen(seen_from, T, width, gw, ft, fl, tip, fw, min(max(tol, 0.02 * width), 0.5 * room))
             path = max(fingers, key=lambda f: f["unseen"])
             if free and max_unseen is not None and path["unseen"] > float(max_unseen):
                 free, why = None, ("no measured point is in the way, but the camera did not see %.0f %% of the path of a finger "
@@ -1073,10 +1107,14 @@ def collision_free(grasp: Grasp, points, gripper_width=None, finger_len=None, *,
         return {"n_within": int(within.size), "note": note, "blind_within": None if noise is None else 2.2 * noise,
                 "free": free, "reason": why, "n_points": n_points, "n_hits": int(rows.size), "hits": rows, "overhang": out,
                 "contact_tol": tol, "noise": noise, "path": path, "path_fingers": None if path is None else fingers,
+                "view_match": match,
                 "view_note": ("places the camera could not see are not checked, and without view nobody knows how much of the "
                               "finger path that is" if path is None else
                               "the camera did not see %.0f %% of the path of a finger; what stands there is unknown"
-                              % (100 * path["unseen"]))}
+                              % (100 * path["unseen"])
+                              + ("" if match is None or match >= 0.9 else
+                                 "; only %.0f %% of the cloud lies on the surface in view['depth']: unless the cloud was merged from "
+                                 "several views, view['pose'] or K is wrong" % (100 * match)))}
 
     T = grasp_pose(grasp)
     local = (P - T[:3, 3]) @ T[:3, :3]               # columns: u=approach, v=axis, w=z

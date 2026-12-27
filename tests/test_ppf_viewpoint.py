@@ -3,6 +3,8 @@
 
 ITODD の実物の深さでは、渡さないと答えが中央値で 4 mm カメラの側へずれていた(真値の姿勢と CAD で照合)。
 """
+import warnings
+
 import numpy as np
 import pytest
 from scipy.spatial.transform import Rotation
@@ -77,8 +79,49 @@ def test_without_a_viewpoint_nothing_changes_and_wrong_ones_are_refused():
     assert np.array_equal(a["R"], b["R"]) and np.array_equal(a["t"], b["t"]) and a["rmse"] == b["rmse"]
     r = ppf.find_surface_pose(S, model, viewpoint=(0, 0, 0), **kw)
     assert np.isfinite(r["rmse"]) and 0 < r["inlier_fraction"] <= 1
+    assert set(r) - set(a) == {"rmse_visible", "inlier_fraction_visible", "fitted_on", "viewpoint_note"}
     for bad in ((0, 0), (0, 0, np.nan)):
         with pytest.raises(ValueError, match="viewpoint"):
             ppf.surface_match(model, S, viewpoint=bad, **kw)
     with pytest.raises(ValueError, match="refine=True"):
         ppf.surface_match(model, S, viewpoint=(0, 0, 0), refine=False, **kw)
+
+
+def test_rmse_and_inlier_fraction_keep_their_meaning_with_a_viewpoint():
+    from registration import icp
+
+    model, S, _, _ = _case(1)
+    r = ppf.surface_match(model, S, ref_fraction=0.15, viewpoint=(0, 0, 0))
+    P = model["points"]
+    d = np.sqrt((((P @ r["R"].T + r["t"])[:, None] - S) ** 2).sum(axis=2)).min(axis=1)           # 総当たりで数え直す
+    assert r["inlier_fraction"] == pytest.approx((d <= 2 * model["dist_step"]).mean(), abs=1e-12)
+    assert r["rmse"] == pytest.approx(np.sqrt(np.mean(np.sort(d)[:round(0.8 * len(d))] ** 2)), rel=1e-9)
+    same = icp(P @ r["R"].T + r["t"], S, max_iter=0, init=(np.eye(3), np.zeros(3)), trim=0.2)[3]      # 渡さない時と同じ測り方
+    assert r["rmse"] == pytest.approx(same, rel=1e-9)
+    assert r["fitted_on"] == "visible" and r["viewpoint_note"] == ""
+    assert r["rmse_visible"] < 0.6 * r["rmse"] and r["inlier_fraction_visible"] > r["inlier_fraction"]
+
+
+def test_a_viewpoint_on_the_wrong_side_is_told():
+    told = 0
+    for seed in range(6):
+        model, S, _, t = _case(seed)
+        with warnings.catch_warnings(record=True) as w:
+            warnings.simplefilter("always")
+            r = ppf.surface_match(model, S, ref_fraction=0.15, viewpoint=2 * t)
+        assert bool(r["viewpoint_note"]) == any("another side" in str(x.message) for x in w)
+        told += bool(r["viewpoint_note"])
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")                       # 正しい位置では何も言わない
+            ppf.surface_match(model, S, ref_fraction=0.15, viewpoint=(0, 0, 0))
+    assert told >= 5
+
+
+def test_it_says_when_the_viewpoint_could_not_be_used(monkeypatch):
+    model, S, _, _ = _case(0)
+    kw = dict(ref_fraction=0.05, topk=1)
+    a = ppf.surface_match(model, S, **kw)
+    monkeypatch.setattr(ppf, "_visible_rows", lambda P, N, spacing, eye: np.arange(3))
+    with pytest.warns(UserWarning, match="too few model points"):
+        r = ppf.surface_match(model, S, viewpoint=(0, 0, 0), **kw)
+    assert r["fitted_on"] == "all" and np.array_equal(r["R"], a["R"]) and r["rmse"] == a["rmse"]

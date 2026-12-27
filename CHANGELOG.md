@@ -31,10 +31,13 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   Where noise and a second surface cannot be told apart it now returns `None` with a reason. This is more often than before for noisy
   clouds: pass the new `noise=` (from the sensor) or `contact_tol=`. `nothing_there=True` answers `True` when you took the part out of the cloud.
 - `collision_free(view=...)`: give the position of the camera, or the depth image with `K`, and `details["path"]` says how much of the
-  finger path was seen empty, is occupied, or was not seen. The answer changes only with the new `max_unseen=`.
+  finger path was seen empty, is occupied, or was not seen. The answer changes only with the new `max_unseen=`. A view that less than half
+  of the cloud agrees with (an inverted `pose`, the `K` of another image size, another unit) is refused; for a cloud merged from several
+  views set `"min_match"` in the dict.
 - `find_surface_pose` and `surface_match` take `viewpoint=`, the position of the depth camera. A part seen from one side came out some
   millimetres nearer to the camera, because its hidden back was pulled to the front; with `viewpoint` only what the camera can see is
-  fitted. Without it the answer is the same as before.
+  fitted. Without it the answer is the same as before. `rmse` and `inlier_fraction` keep their meaning; `rmse_visible` and
+  `inlier_fraction_visible` are new, and `viewpoint_note` and a warning tell when another side fits the scene better.
 - `solve_pnp`, `pnp_pose` and `dlt_pose` on flat or thin models: the refinement could stop at a pose that did not fit best, tens of
   degrees off. The mirrored pose is tried too, and the better one is returned. An answer that was already the best is unchanged;
   a call takes about 3 times as long (`solve_pnp` 4.2 -> 12.2 ms, `pnp_pose` 0.95 -> 3.2 ms). The trials of `pnp_ransac` are not affected.
