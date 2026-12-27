@@ -152,7 +152,7 @@ def test_random_formulas_agree_with_python_and_the_shown_formula_with_its_answer
     rng, done = random.Random(20261227), 0
     keys = {"a": "a", "b": "b", "t": r"\theta", "fx": "f_x", "xb": r"\bar{x}", "ar": r"\mathrm{area}"}
     scale = {"": 1.0, "mm": 1.0, "deg": math.pi / 180, "%": 0.01}
-    for _ in range(1500):
+    for _ in range(3000):
         source, python, _level = _random(rng, rng.randrange(1, 5))
         given = {k: (rng.choice([rng.randrange(1, 9), -rng.randrange(1, 9), round(rng.uniform(-3, 3), 2) or 1.0, 1.5e-7]), rng.choice(list(scale)), rng.choice([None, 0.1]))
                  for k in keys if re.search(r"\b%s\b" % k, python)}
@@ -165,7 +165,8 @@ def test_random_formulas_agree_with_python_and_the_shown_formula_with_its_answer
         try:
             f = Filled("y = " + source, {keys[k]: {"value": v, "unit": u, "error": e} for k, (v, u, e) in given.items()}, digits=8)
         except FormulaError as exc:
-            assert "slope" in str(exc) or "finite" in str(exc) or "zero" in str(exc), (source, given, str(exc))
+            units = any(u == "mm" for _v, u, _e in given.values()) and re.search("adds|plain number|no name|gives", str(exc))
+            assert units or re.search("slope|finite|zero|mixed number", str(exc)), (source, given, str(exc))
             continue
         size = max([1.0, *map(abs, env.values())])
         assert f.value == pytest.approx(want, rel=1e-9, abs=1e-9 * size), (source, given)
@@ -230,7 +231,7 @@ def test_line_circle_and_plane_hold_for_their_points():
             assert _right(text, **other) == pytest.approx(left, abs=1e-7)
     a = np.linspace(0, 6, 30)
     r = formula.result_latex(measure.fit_circle(np.stack([5.125 + 3 * np.sin(a), -7 + 3 * np.cos(a)], 1)))
-    assert r == {"latex": "( x + 7 )^{2} + ( y - 5.125 )^{2} = 3^{2}", "kind": "circle", "packages": ["amsmath"]}
+    assert r == {"latex": "( x + 7 )^{2} + ( y - 5.125 )^{2} = 3^{2}", "kind": "circle", "packages": ["amsmath"], "notes": []}
     p = np.random.default_rng(0).random((30, 3))
     p[:, 2] = 0.5 * p[:, 0] - 0.25 * p[:, 1] + 1
     text = formula.result_latex(match3d.fit_plane_3d(p), digits=10)["latex"]

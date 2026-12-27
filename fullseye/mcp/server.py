@@ -4556,12 +4556,15 @@ def _show_formula(a: dict, store: HandleStore, max_structured_bytes: int | None)
     import fullseye_view
     import fullseye_view_formula_model
     try:
-        answer = fullseye_view.show(fullseye_view_formula_model.read_tex(a["text"]), title=a.get("title") or None, server=_myself(),
+        formulas, note = fullseye_view_formula_model.read_tex(a["text"])
+        answer = fullseye_view.show(formulas, title=a.get("title") or None, server=_myself(),
                                     **{k: a.get(k) for k in ("window", "place", "screen", "zoom")}, **_kind_options(a, store))
     except (OSError, TypeError, ValueError) as exc:
         raise ArgError(str(exc)) from None
+    if note:
+        answer["note"] = note
     answer.update(_shown_facts(answer, store))
-    return tool_result(str(answer), dict(answer), max_structured_bytes=max_structured_bytes)
+    return tool_result(str(answer) + (". " + note if note and note not in str(answer) else ""), dict(answer), max_structured_bytes=max_structured_bytes)
 
 
 def _show_file(a: dict, path: str, store: HandleStore, max_structured_bytes: int | None) -> dict:

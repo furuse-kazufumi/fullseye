@@ -240,10 +240,26 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 top += 34
             self.panel = QtCore.QRectF(x, y, width, top - y + 6)
             self.side_end = top + 6
-            told = self._said_of(at, self.key)
+            told = self._folded(self._said_of(at, self.key), width - 24)
             if told:
                 self.facts = QtCore.QRectF(x, self.side_end + 12, width, 20 + 24 * len(told)), told
                 self.side_end = self.facts[0].bottom()
+
+        def _folded(self, lines, width):
+            """The lines, each broken at its spaces so that nothing is cut off in a narrow window."""
+            font = QtGui.QFont(self.font())
+            font.setPixelSize(14)
+            metrics, out = QtGui.QFontMetricsF(font), []
+            for line in lines:
+                row = ""
+                for word in line.split(" "):
+                    if row and metrics.horizontalAdvance(row + " " + word) > width:
+                        out.append(row)
+                        row = "    " + word
+                    else:
+                        row = row + " " + word if row else word
+                out.append(row)
+            return out
 
         def _said_of(self, at, key):
             """Lines about the selected symbol: value, former value, where it was measured."""
@@ -323,6 +339,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
             font.setPixelSize(14)
             painter.setFont(font)
             metrics = QtGui.QFontMetricsF(font)
+            need = max((metrics.horizontalAdvance(row[2]) for _line, row, _rect in self.rows if row[3]), default=0.0)
+            columns[2] = min(columns[2], max(columns[1], columns[3] - 10 - need))         # 狭い時は、値でなく名前の方を縮める
             for line, row, rect in self.rows:
                 key, name, value, unit = row[:4]
                 painter.setPen(Qt.PenStyle.NoPen)

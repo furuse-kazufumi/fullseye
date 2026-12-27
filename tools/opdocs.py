@@ -1575,7 +1575,8 @@ def _op_md(rec, path, by_name, lang="ja", verbatim_doc=None):
         import formula_ops
         if name in formula_ops.OP_FORMULAS:                    # 式の表を持つ op: 組んだ式と、記号がどの引数か
             found = formula_ops.op_formula(name)
-            lines += ["", "$$" + found["latex"] + "$$", "", " · ".join("`%s` = `%s`" % (s.replace("\\", ""), v) for s, v in found["symbols"].items()), ""]
+            lines += ["", "$$" + found["latex"] + "$$", "", " · ".join(
+                "%s = `%s`%s" % (v["plain"], v["is"], " [%s]" % v["unit"] if v["unit"] else "") for v in found["symbols"].values()), ""]
         # **実測で確定した事実**は docstring と別枠で、読み手の言語で出す。
         # docstring に混ぜると「原文のままです」の断りに巻き込まれる。
         for _fl in render_facts(rec.get("measured"), lang):
@@ -2432,20 +2433,27 @@ def _prose_margins(lines):
     return marg
 
 
+def _math_html(source: str, math: str, lang: str) -> str:
+    """数式の段落。組めない式は原文を枠に入れる。"""
+    import formula_ops
+    found = formula_ops.formula_html(source, math)
+    return "<p>%s</p>" % found if found else _math_source(source, lang)
+
+
 def _math_source(source: str, lang: str) -> str:
     """組めない式: 原文を見出しつきの枠で出す。"""
     return (f'<p style="color:{_MUTE};font-size:11px;margin:6px 0 0 0">{_html.escape(T("数式(LaTeX)(ソース):", lang))}</p>'
             f'<pre style="background:#12141b;border:1px solid #2c313f;padding:6px;color:{_CODE}">' + _html.escape(source) + "</pre>")
 
 
-def md_to_html(md: str, lang: str = "ja", math: str = "svg") -> str:
+def md_to_html(md: str, lang: str = "ja", math: str = "latex") -> str:
     """Convert the controlled Markdown subset we emit into Studio's inline-styled HTML.
 
     ``lang`` は**枠の文言**(図の種類・ボタン・Mermaid/数式のラベル)の言語。本文は
     呼び出し側が ``lang`` で組み立てた Markdown をそのまま使う。
 
-    ``math`` は ``$$...$$`` と ```` ```math ```` の出し方: ``"svg"``(QTextBrowser でも見える線の絵)か ``"mathml"``
-    (ブラウザだけ)。組めない式と日本語の字を含む式は、今まで通り原文を枠に入れて出す。
+    ``math`` は ``$$...$$`` と ```` ```math ```` の出し方: ``"latex"``(LaTeX のまま。Studio が頁を開く時に
+    ``formula_ops.typeset_page`` で組む。書庫が 7 言語ぶん太らない)、``"svg"``(線の絵)、``"mathml"``(ブラウザだけ)。組めない式と日本語の字を含む式は、今まで通り原文を枠に入れて出す。
 
     ★段落: Markdown と同じく**空行が段落の区切り**で、段落内の改行は 1 つの ``<p>``
     につなぐ(2026-10-07 まで docstring の折り返し 1 行ごとに ``<p>`` を出しており、
@@ -2497,8 +2505,7 @@ def md_to_html(md: str, lang: str = "ja", math: str = "svg") -> str:
             dollars.append(st[:-2] if ends else st)
             if ends or idx == len(lines) - 1:
                 source, dollars = "\n".join(dollars).strip(), None
-                import formula_ops
-                out.append(formula_ops.formula_html(source, math) or _math_source(source, lang))
+                out.append(_math_html(source, math, lang))
             continue
         if st.startswith("```"):
             flush()
@@ -2525,9 +2532,8 @@ def md_to_html(md: str, lang: str = "ja", math: str = "svg") -> str:
                     code_lang = ""
                     continue
                 if code_lang == "math":
-                    import formula_ops
                     source = "\n".join(code_buf)
-                    out.append(formula_ops.formula_html(source, math) or _math_source(source, lang))
+                    out.append(_math_html(source, math, lang))
                     code_buf, in_code, code_lang = [], False, ""
                     continue
                 if code_lang == "mermaid":

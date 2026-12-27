@@ -12,7 +12,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - **Formulas (provisional: names and arguments may change).** `formula` typesets a part of LaTeX without TeX and without a font to install.
   - `formula_image`, `formula_svg`, `formula_mathml`: a picture with a transparent ground, outlines, MathML.
   - `formula_values`: the formula, the formula with the measured numbers, and the answer with unit and error. The answer comes from the values before
-    rounding; `±` appears only when an error was given.
+    rounding; `±` appears only when an error was given. Units of the values are converted (`550 nm` in, `µm` out); a sum of metres and seconds or an
+    unknown unit is refused. A formula that can be read in two ways, such as `\sin(x)^2`, has no value; the message shows the two ways to write it.
   - `annotate_formula`, `annotate_formula_layout`: a formula on a picture.
   - `result_latex`: fitted lines, circles, planes, polynomials, matrices, poses, metrology results and tables of features as LaTeX.
   - `write_formula_docx`, `write_formula_pptx`, `write_formula_html`: files with equations that can be edited.

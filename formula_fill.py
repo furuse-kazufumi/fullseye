@@ -6,7 +6,9 @@
 - 答えは丸める前の値から出す。式の中に見える数は丸めてあるので、見える数で計算し直すと最後の桁がずれる事がある。
 - ``±`` は誤差が渡された時だけ付ける。答えの誤差は 1 次の伝播(記号どうしは独立とみなす)。
 - 誤差の桁は Particle Data Group の決まり: 頭の 3 桁が 100 から 354 なら 2 桁、355 から 949 なら 1 桁、950 からは切り上げて 2 桁。1 桁で渡された誤差(0.3)は 1 桁のまま。値は誤差と同じ位まで。
-- 単位は書くだけで、換算も検算もしない。数そのものである度(``deg`` ``°`` = π/180)と ``%``(1/100)だけは計算に入る。
+- 値に単位が渡された時は換算して計算し(:mod:`formula_units`)、次元が合わない式と知らない単位は断る。どの値にも長さなどの単位が無い時は数だけで計算し、
+  ``unit=`` は書くだけ。度・mrad・``%`` は数そのものなので、いつも計算に入る。
+- 2 通りに読める式(``\\sin(x)^2`` など)は値を出さずに断る。値を入れた式は、もう一度読んで計算し、同じ答えになる時だけ出す。
 """
 from __future__ import annotations
 
@@ -16,6 +18,7 @@ import re
 from decimal import ROUND_HALF_EVEN, Decimal
 
 import formula_tree
+import formula_units
 from formula_tree import FormulaError, Node
 
 MAX_SYMBOLS = 100
@@ -133,6 +136,9 @@ def number(value, digits=4, error=None):
     m = d.scaleb(-(power or 0))
     places = max(0, digits - 1 - (_exponent(m) if m else 0))
     text = _fixed(m, places)
+    if m and places and _exponent(Decimal(text)) > _exponent(m):                          # 0.99999 -> 1.0000 でなく 1.000
+        places -= 1
+        text = _fixed(m, places)
     if power is not None and abs(Decimal(text)) >= 10:                                     # 9.9996 -> 10.00 -> 1.000 と指数 +1
         power += 1
         text = _fixed(m.scaleb(-1), places)
@@ -148,16 +154,16 @@ def number(value, digits=4, error=None):
 # --------------------------------------------------------------------------- #
 class _Dual:
     """A number and its derivative by each symbol."""
-    __slots__ = ("v", "d")
+    __slots__ = ("v", "d", "u")                                                           # u: 次元(formula_units)
 
-    def __init__(self, v, d=None):
-        self.v, self.d = float(v), d or {}
+    def __init__(self, v, d=None, u=None):
+        self.v, self.d, self.u = float(v), d or {}, u or {}
 
-    def chain(self, v, slope):
-        return _Dual(v, {k: slope * g for k, g in self.d.items()})
+    def chain(self, v, slope, u=None):
+        return _Dual(v, {k: slope * g for k, g in self.d.items()}, self.u if u is None else u)
 
-    def join(self, other, v, a, b):
-        return _Dual(v, {k: (a * self.d[k] if k in self.d else 0.0) + (b * other.d[k] if k in other.d else 0.0) for k in {**self.d, **other.d}})
+    def join(self, other, v, a, b, u):
+        return _Dual(v, {k: (a * self.d[k] if k in self.d else 0.0) + (b * other.d[k] if k in other.d else 0.0) for k in {**self.d, **other.d}}, u)
 
 
 def _sign(x):
@@ -175,6 +181,15 @@ _FUNCTIONS = {
 }
 _INVERSE = {"sin": "arcsin", "cos": "arccos", "tan": "arctan"}
 _BRACKETS = {"(": ")", "[": "]", "{": "}", "⌊": "⌋", "⌈": "⌉", "|": "|"}
+
+
+def _bare(k):
+    """The element below an exponent."""
+    return k.kids[0] if k.kind == "script" else k
+
+
+def _is_fence(k):
+    return _bare(k).kind == "fence"
 
 
 class _Eval:
@@ -204,14 +219,16 @@ class _Eval:
             elif total is not None:
                 return total, i
             term, i = self.product(kids, i, stop)
-            total = term.chain(sign * term.v, sign) if total is None else total.join(term, total.v + sign * term.v, 1, sign)
+            if total is not None and total.u != term.u:
+                self.fail(kids[i - 1], "it adds %s and %s; give every symbol a unit, or none" % (formula_units.name(total.u), formula_units.name(term.u)))
+            total = term.chain(sign * term.v, sign) if total is None else total.join(term, total.v + sign * term.v, 1, sign, total.u)
 
     def starts(self, kids, i, stop):
         """Does another factor stand at *i* without a sign between?"""
         if i >= len(kids):
             return False
         k = kids[i]
-        if stop is not None and k.kind == "sym" and k.text == stop:
+        if stop is not None and _bare(k).kind == "sym" and _bare(k).text == stop:
             return False
         return k.cls not in ("bin", "rel", "close", "punct") and not (k.kind == "sym" and k.text in "/%")
 
@@ -227,12 +244,15 @@ class _Eval:
                 if word in ("÷", "/"):
                     value, divided = self.divide(value, other, k), True
                 else:
-                    value, divided = value.join(other, value.v * other.v, other.v, value.v), False
-            elif self.starts(kids, i, stop) and not (only and (k.kind == "name" or k.kind == "script" and k.kids[0].kind == "name" or k.cls == "open")):
+                    value, divided = value.join(other, value.v * other.v, other.v, value.v, formula_units.times(value.u, other.u)), False
+            elif self.starts(kids, i, stop) and not (only and (k.kind == "name" or k.kind == "script" and k.kids[0].kind == "name" or
+                                                                       k.cls == "open" or _is_fence(k) or _bare(k).text == "|")):
                 if divided:
                     self.fail(k, "a/b c can mean two things; write \\frac{a}{b} c or a/(b c)")
+                if k.kind == "frac" and kids[i - 1].kind == "num" and all(n.kind in ("row", "num") for part in k.kids for n in part.walk()):
+                    self.fail(k, "a number before a fraction can be a product or a mixed number; write %s \\times %s or a decimal number" % (kids[i - 1].text, formula_tree.latex(k)))
                 other, i = self.factor(kids, i, stop)
-                value = value.join(other, value.v * other.v, other.v, value.v)
+                value = value.join(other, value.v * other.v, other.v, value.v, formula_units.times(value.u, other.u))
             else:
                 break
         return value, i
@@ -240,7 +260,7 @@ class _Eval:
     def divide(self, a, b, node):
         if b.v == 0:
             self.fail(node, "it divides by zero")
-        return a.join(b, a.v / b.v, 1 / b.v, -a.v / b.v / b.v)
+        return a.join(b, a.v / b.v, 1 / b.v, -a.v / b.v / b.v, formula_units.times(a.u, b.u, -1))
 
     def factor(self, kids, i, stop, signed=False):
         if i >= len(kids):
@@ -257,7 +277,7 @@ class _Eval:
             value, i = self.sum(kids, i + 1, close)
             if i >= len(kids) or (kids[i].kids[0] if kids[i].kind == "script" else kids[i]).text != close:
                 self.fail(k, "its closing bracket is missing")
-            value = self.bracket(value, k.text)
+            value = self.bracket(value, k.text, k)
             if kids[i].kind == "script":
                 value = self.power(value, kids[i])
             i += 1
@@ -267,16 +287,18 @@ class _Eval:
             if kids[i].text == "%":
                 value = value.chain(value.v / 100, 0.01)
             else:
-                if value.v < 0 or value.v != int(value.v) or value.v > 170 or any(value.d.values()):
+                if value.v < 0 or value.v != int(value.v) or value.v > 170 or any(value.d.values()) or value.u:
                     self.fail(kids[i], "a factorial needs a whole number from 0 to 170 without an error")
                 value = _Dual(math.factorial(int(value.v)))
             i += 1
         return value, i
 
-    def bracket(self, value, left):
+    def bracket(self, value, left, node):
         if left == "|":
             return value.chain(abs(value.v), _sign(value.v))
         if left in "⌊⌈":
+            if any(value.d.values()) or value.u:
+                self.fail(node, "rounding to a whole number needs a value without %s" % ("a unit" if value.u else "an error, which it would hide"))
             return _Dual(math.floor(value.v) if left == "⌊" else math.ceil(value.v))
         return value
 
@@ -290,10 +312,17 @@ class _Eval:
             self.fail(node, "\\log is read with base 10 by some and base e by others; write \\log_{10} or \\ln")
         if word not in _FUNCTIONS and word != "log" or low is not None and word != "log":
             self.fail(node, "this function is not computed; give answer= yourself")
-        if i < len(kids) and (kids[i].cls == "open" or kids[i].kind == "fence"):
+        begin = i
+        if i < len(kids) and (kids[i].cls == "open" or _is_fence(kids[i]) or _bare(kids[i]).text == "|"):
             value, i = self.factor(kids, i, stop)
+            self.one_reading(node, kids[begin:i])
         else:
             value, i = self.product(kids, i, stop, only=True)
+            if i < len(kids) and (kids[i].kind == "sym" and kids[i].text == "/" or self.starts(kids, i, stop) and _bare(kids[i]).kind != "name"):
+                call, rest = formula_tree.latex(Node("row", [node, *kids[begin:i]])), "(...)" if kids[i].cls == "open" else formula_tree.latex(Node("row", kids[i:i + 2 if kids[i].text == "/" else i + 1]))
+                self.fail(node, "%s %s can mean two things; write \\left(%s\\right) %s or put the whole argument in brackets" % (call, rest, call, rest))
+        if value.u:
+            self.fail(node, "its argument is a plain number, not %s" % formula_units.name(value.u))
         if high is not None and word in _INVERSE and [k.text for k in high.kids] == ["−", "1"]:
             word, high = _INVERSE[word], None
         f, slope = _FUNCTIONS["ln" if word == "log" else word]
@@ -308,6 +337,19 @@ class _Eval:
             result = result.chain(result.v / math.log(base.v), 1 / math.log(base.v))
         return (self.raised(result, self.row(high), node) if high is not None else result), i
 
+    def one_reading(self, node, argument):
+        """``\\sin(x)^2`` is (sin x)^2 for some and sin(x^2) for others: no value, but the two ways to write what is meant."""
+        last, f = argument[-1], formula_tree.latex(node)
+        if last.kind == "sym" and last.text in "%!":
+            self.fail(node, "%s after the bracket can belong to the function or to its argument; add brackets" % last.text)
+        if last.kind != "script" or last.kids[2] is None:
+            return
+        inside, high = formula_tree.latex(Node("row", [*argument[:-1], last.kids[0]])), formula_tree.latex(last.kids[2])
+        single = [k for k in (last.kids[0].kids[0].kids if len(argument) == 1 else argument[1:-1]) if k.kind != "space"]
+        plain = formula_tree.latex(single[0]) if len(single) == 1 and single[0].kind in ("sym", "num", "text") and _bare(argument[0]).text != "|" else inside
+        power = f + "^{%s}%s" % (high, inside) if node.kind == "name" and node.text != "exp" and high.isdigit() else "\\left(%s%s\\right)^{%s}" % (f, inside, high)
+        self.fail(node, "%s%s^{%s} can mean two things; write %s or %s\\left(%s^{%s}\\right)" % (f, inside, high, power, f, plain, high))
+
     def least(self, node, word, kids, i):
         if i < len(kids) and kids[i].kind == "fence" and kids[i].opt[0] in ("(", "{"):
             inside, i = [k for k in kids[i].kids[0].kids if k.kind not in ("space", "style")], i + 1
@@ -319,6 +361,8 @@ class _Eval:
         while True:
             value, j = self.sum(inside, j, None)
             values.append(value)
+            if value.u != values[0].u:
+                self.fail(node, "it compares %s and %s" % (formula_units.name(values[0].u), formula_units.name(value.u)))
             if j < len(inside) and inside[j].text == ",":
                 j += 1
                 continue
@@ -340,6 +384,8 @@ class _Eval:
         return self.raised(base, self.row(high), node)
 
     def raised(self, a, b, node):
+        if b.u or a.u and b.d:
+            self.fail(node, "an exponent is a plain number%s" % (", not " + formula_units.name(b.u) if b.u else " without an error when the base has a unit"))
         try:
             v = math.pow(a.v, b.v)
         except (ValueError, OverflowError, ZeroDivisionError):
@@ -350,7 +396,7 @@ class _Eval:
             by_a = 0.0 if b.v == 0 or not a.d else b.v * math.pow(a.v, b.v - 1)
         except (ValueError, OverflowError, ZeroDivisionError):
             self.fail(node, "its slope at %.6g is not finite, so the error cannot be carried over" % a.v)
-        return a.join(b, v, by_a, v * math.log(a.v) if b.d else 0.0)
+        return a.join(b, v, by_a, v * math.log(a.v) if b.d else 0.0, formula_units.times({}, a.u, b.v))
 
     def atom(self, k):
         given = self.find(k)
@@ -374,9 +420,9 @@ class _Eval:
             if value.v == 0 and any(value.d.values()) and index.v > 1:
                 self.fail(k, "the slope of a root at 0 is not finite, so the error cannot be carried over")
             root = math.sqrt(abs(value.v)) if index.v == 2 else abs(value.v) ** (1 / index.v)
-            return value.chain(-root if odd else root, root / (index.v * abs(value.v)) if value.v else 0.0)
+            return value.chain(-root if odd else root, root / (index.v * abs(value.v)) if value.v else 0.0, formula_units.times({}, value.u, 1 / index.v))
         if k.kind == "fence" and k.text != "binom" and _BRACKETS.get(k.opt[0]) == k.opt[1]:
-            return self.bracket(self.row(k.kids[0]), k.opt[0])
+            return self.bracket(self.row(k.kids[0]), k.opt[0], k)
         if k.kind == "script":
             base = k.kids[0]
             if base.kind == "big":
@@ -467,15 +513,21 @@ class Filled:
         self.equal = self._relation()
         self.left = [] if self.equal is None else self.tree.kids[:self.equal]
         self.right = Node("row", self.tree.kids if self.equal is None else self.tree.kids[self.equal + 1:])
+        self._measured = any(formula_units.size(v["unit"])[1] for v in self.symbols.values())     # 長さなどの単位が 1 つでもあるか
+        self._probe = None
         self._used = set()
         self._rounded = False
-        self.filled = self._fill(self.right)
+        self.filled = None
+        used = {found[0] for found in map(self._match, self.right.walk()) if found}
         for key in self.symbols:
-            if key not in self._used:
+            if key not in used:
                 there = [formula_tree.latex(n) for n in self.right.walk() if n.kind in ("sym", "script", "text", "accent")]
                 near = difflib.get_close_matches(key, there, 1, 0.5)
                 raise FormulaError("%s is not in the formula%s%s" % (key, " to the right of the =" if self.left else "", ", did you mean %s?" % near[0] if near else ""))
         self._answer(answer)
+        self.filled = self._fill(self.right)
+        if self.computed:
+            self._read_again()
 
     def _add(self, key, spec):
         row = formula_tree.parse(key)
@@ -527,7 +579,8 @@ class Filled:
             kids = kids[:-1] + [Node("script", [kids[-1], None, Node("row", [Node("sym", text="∘", cls="bin")])])] if not shown.compound else \
                 [Node("sym", text="(", cls="open"), *kids, Node("script", [Node("sym", text=")", cls="close"), None, Node("row", [Node("sym", text="∘", cls="bin")])], cls="close")]
         elif unit:
-            kids = kids + ([] if unit == "%" else [Node("space", opt=formula_tree.SPACES[","])]) + formula_tree.parse(unit_latex(unit)).kids
+            text = unit_latex(unit) if self._probe is None or unit == "%" else self._probe.setdefault(unit, "\\mathrm{unit%s}" % "abcdefghijklmnopqrstuvwxyz"[len(self._probe) % 26] * (1 + len(self._probe) // 26))
+            kids = kids + ([] if unit == "%" else [Node("space", opt=formula_tree.SPACES[","])]) + formula_tree.parse(text).kids
         return kids, not unit and not shown.compound, shown.negative, unit in _DEGREES
 
     def _argument(self, kids, at):
@@ -550,8 +603,10 @@ class Filled:
                 return self._fill(Node("row", [node]))
             kids = [None if k is None else [self._fill(c) for c in k] if isinstance(k, list) else self._fill(k) for k in node.kids]
             return Node(node.kind, kids, node.text, node.cls, node.opt)
-        out, last, was_value, bars = [], None, False, 0                                      # last: 直前の、空きでない元の要素
+        out, last, was_value, bars = [], None, False, 0  # bars: まだ閉じていない | の数
+                                            # last: 直前の、空きでない元の要素
         solid = [k for k in node.kids if k.kind not in ("space", "style")]
+        opening = False                                                                   # last は、開く側の | か
         inside = 0                                                                        # sin 2θ の 2θ のうち、もう書いた数
         for at, k in enumerate(node.kids):
             if inside:
@@ -560,13 +615,14 @@ class Filled:
             if k.kind in ("space", "style"):
                 out.append(self._fill(k))
                 continue
-            bar = k.kind == "sym" and k.text == "|"
-            bars += bar
-            begins = not (k.cls in ("bin", "rel", "close", "punct") or k.kind == "sym" and k.text in "/%" or bar and bars % 2 == 0)
-            ends = last is not None and not (last.cls in ("bin", "rel", "open", "punct", "op") or last.kind == "sym" and last.text == "/" or
-                                             last.kind == "sym" and last.text == "|" and (bars - bar) % 2 == 1)
+            bar = _bare(k).kind == "sym" and _bare(k).text == "|"
+            ends = last is not None and not (last.cls in ("bin", "rel", "open", "punct", "op") or last.kind == "sym" and last.text == "/" or opening)
+            closes = bar and bars > 0 and ends
+            bars += 0 if not bar else -1 if closes else 1
+            begins = not (k.cls in ("bin", "rel", "close", "punct") or k.kind == "sym" and k.text in "/%!" or closes)
             found = self._match(k)
-            if begins and ends and (found or was_value):
+            mixed = k.kind == "frac" and last is not None and last.kind == "num" and any(self._match(n) for n in k.walk())    # 2 a/b が 2 3/4 に見える
+            if begins and ends and (found or was_value or mixed):
                 out.append(Node("sym", text="×", cls="bin"))
             if found is None:
                 out.append(self._fill(k))
@@ -578,14 +634,14 @@ class Filled:
                 kids, bare, negative, degree = self._number(key)
                 following = next(iter(solid[solid.index(k) + 1:]), None)                       # Node は同じ物かで比べる
                 close = high is not None or following is not None and following.kind == "sym" and following.text == "!"
-                wrap = close and not (bare and not negative) or negative and last is not None and last.cls not in ("rel", "open", "punct") and last.text != "|" or \
+                wrap = close and not (bare and not negative) or negative and last is not None and last.cls not in ("rel", "open", "punct") and not opening or \
                     not bare and not degree and last is not None and (last.cls == "op" or last.kind == "sym" and last.text == "/")
                 if wrap:
                     kids = [Node("sym", text="(", cls="open"), *kids, Node("sym", text=")", cls="close")]
                 if high is not None:
                     kids[-1] = Node("script", [kids[-1], None, self._fill(high)], cls=kids[-1].cls)
                 out += kids
-            last, was_value = k, found is not None
+            last, was_value, opening = k, found is not None, bar and not closes
             run = self._argument(node.kids, at) if found is None else []
             if run:                                                                       # sin 2θ -> sin (2 × 30°)。括弧が無いと別の式に読める
                 out += [Node("sym", text="(", cls="open"), *self._fill(Node("row", run)).kids, Node("sym", text=")", cls="close")]
@@ -598,32 +654,97 @@ class Filled:
         if key is None:
             return None
         s = self.symbols[key]
-        scale = _SCALE.get(s["unit"], 1.0)
-        return _Dual(s["value"] * scale, {key: scale} if s["error"] else None)
+        scale, dims = formula_units.size(s["unit"])
+        return _Dual(s["value"] * scale, {key: scale} if s["error"] else None, dims)
+
+    def _hidden(self, node, value=lambda s: s["value"]):
+        """The symbol as it is written: its unit counts only when it is shown."""
+        key = self._keys.get(node.key())
+        if key is None:
+            return None
+        s = self.symbols[key]
+        scale, dims = formula_units.size(s["unit"] if self.units or s["unit"] in _SCALE else "")
+        return _Dual(value(s) * scale, None, dims)
+
+    def _read_again(self):
+        """Read the formula with its numbers once more, as a reader does, and compute it: it must give what the formula gives with the same (rounded) numbers."""
+        for digits in (self.digits, 15):
+            keep, self.digits, owner, rounded, self._probe = self.digits, digits, dict(self.owner), self._rounded, {}
+            try:
+                text = formula_tree.latex(self._fill(self.right))
+                units = {formula_tree.parse(v).kids[0].key(): formula_units.size(k) for k, v in self._probe.items()}
+                want = _Eval(lambda n: self._hidden(n, lambda s: float(self._written(s["value"], digits))), self.formula).row(self.right)
+            except (FormulaError, OverflowError):                                        # 丸めた数では計算できない(0 で割るなど)
+                continue
+            finally:
+                self.digits, self.owner, self._rounded, self._probe = keep, owner, rounded, None
+            try:
+                got = _Eval(lambda n: _Dual(units[n.key()][0], None, units[n.key()][1]) if n.key() in units else None, text).row(formula_tree.parse(text))
+            except (FormulaError, OverflowError):
+                got = None
+            if got is None or got.u != want.u or abs(got.v - want.v) > 1e-9 * max(abs(got.v), abs(want.v)):
+                raise FormulaError("the formula with the numbers in it would read differently from the formula itself: %s. Write more brackets" % self.substituted)
+            return
+
+    @staticmethod
+    def _written(value, digits):
+        shown = number(value, digits)
+        got = _Eval(lambda n: None, "").row(formula_tree.parse(shown.latex))
+        return got.v
+
+    def _hundred(self):
+        """``unit="%"`` with a factor 100 in the formula would count twice. A symbol that holds 100 may be a measured number: only a note."""
+        for row in (k for k in self.right.walk() if k.kind == "row"):
+            for i, k in enumerate(row.kids):
+                percent = i + 1 < len(row.kids) and row.kids[i + 1].text == "%"
+                ten = k.kind == "script" and k.kids[0].text == "10" and k.kids[2] is not None and [n.text for n in k.kids[2].kids] == ["2"]
+                if not percent and (ten or k.kind == "num" and float(k.text) == 100):
+                    raise FormulaError("the formula has the factor 100 and the unit is %, which is 1/100 itself: leave out the 100, or write 100\\%")
+        for key, s in self.symbols.items():
+            if s["value"] == 100 and not s["unit"]:
+                self.notes.append("%s is 100 and the unit of the answer is %%: if it stands for the factor 100, leave it out" % key)
 
     def _answer(self, answer):
         given = None if answer is None else symbol_of("the answer", answer)
         if given and given["unit"]:
             raise FormulaError("the unit of the answer is given with unit=")
-        scale = 1 / _SCALE.get(self.unit, 1.0)
         if self.unit == "%" and given is None:
-            row = [k for k in self.right.walk() if k.kind == "row"]
-            if any(k.kind == "num" and k.text == "100" and not (i + 1 < len(n.kids) and n.kids[i + 1].text == "%") for n in row for i, k in enumerate(n.kids)):
-                raise FormulaError("the formula has the factor 100 and the unit is %, which is 1/100 itself: leave out the 100, or write 100\\%")
-        carried = False
+            self._hundred()
+        carried, self.computed = False, False
         try:
             out = _Eval(self._find, self.formula).row(self.right)
+            if self._measured and out.u and not self.unit:
+                self.unit = formula_units.of_answer(out.u, [v["unit"] for v in self.symbols.values()])
+                self.notes.append("the unit of the answer follows from the units of the values")
+            try:
+                size, dims = formula_units.size(self.unit)
+            except FormulaError:
+                if self._measured:
+                    raise
+                size, dims = 1.0, {"?": 1}                                               # 数だけの計算なら、書くだけの単位は何でもよい
+            if self._measured and dims != out.u:
+                raise FormulaError("the formula gives %s with the units of the values, not %s" % (formula_units.name(out.u), self.unit or "a plain number"))
+            scale = 1 / size if self._measured or not dims else 1.0
             value = out.v * scale
             error = math.hypot(*(g * scale * self.symbols[k]["error"] for k, g in out.d.items())) if out.d else None
             if not math.isfinite(value) or error is not None and not math.isfinite(error):
                 raise FormulaError("the answer is not a finite number")
-            error, carried = error or None, bool(error)
-        except FormulaError:
+            error, carried, self.computed = error or None, bool(error), True
+        except FormulaError as exc:
             if given is None:
                 raise
             value = error = None
+            self.notes.append("the answer was given; the formula was not computed (%s)" % exc)
         except OverflowError:
             raise FormulaError("the answer is too large") from None
+        if self.computed and not self.units:                                              # 単位を書かない式は、数だけで同じ答えになる時だけ
+            try:
+                alone = _Eval(self._hidden, self.formula).row(self.right).v * (1.0 if dims else scale)
+            except (FormulaError, OverflowError):
+                alone = math.nan
+            if not abs(alone - value) <= 1e-9 * max(abs(alone), abs(value)):
+                self.units = True
+                self.notes.append("the units are shown: without them the numbers would not give the answer")
         if given is not None:
             if value is not None and abs(value - given["value"]) > 1e-6 * max(abs(value), abs(given["value"])):
                 self.notes.append("the formula gives %s with these values; the answer that is shown was given" % number(value, max(6, self.digits)).plain)
@@ -641,7 +762,7 @@ class Filled:
                 text += ("\\%" if self.unit == "%" else " \\, " + unit_latex(self.unit))
                 plain += ("" if self.unit == "%" else " ") + unit_plain(self.unit)
         self.answer, self.plain = formula_tree.latex(formula_tree.parse(text)), plain
-        if self._rounded or shown.rounded:
+        if shown.rounded or any(number(v["value"], self.digits).rounded for v in self.symbols.values()):
             self.notes.append("the answer comes from the values before rounding; the numbers that are shown are rounded")
         if carried:
             self.notes.append("the error of the answer is carried over to first order, with the symbols taken as independent")

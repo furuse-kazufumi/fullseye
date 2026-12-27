@@ -78,7 +78,7 @@ def test_a_long_formula_is_broken_and_nothing_is_lost(width):
 
 def test_breaks_are_never_inside_a_bracket_pair_or_after_a_sign():
     nodes = formula_set.parse(r"a = -b + \left(c + d\right) \times -e").kids
-    assert model._breaks(nodes) == ([1], [4])
+    assert model._breaks(nodes) == ([1], [4], [])
 
 
 def test_parts_do_not_overlap_and_the_equal_signs_are_below_each_other():

@@ -49,7 +49,7 @@ def main(folder=None):
     source = {"op": "blob_features", "region": int(features["label"][0])}
     diameter = formula.formula_values(
         r"D = 2 s \sqrt{\frac{A}{\pi}}",
-        {"A": {"value": area, "unit": "px^2", "name": "area", "error": 10.0, "from": source}, "s": {"value": PIXEL_MM, "unit": "mm", "name": "size of a pixel"}},
+        {"A": {"value": area, "unit": "px^2", "name": "area", "error": 10.0, "from": source}, "s": {"value": PIXEL_MM, "unit": "mm/px", "name": "size of a pixel"}},
         unit="mm", units=False)
     print(diameter["text"], "|", diameter["answer"])
     assert abs(diameter["value"] - 2 * RADIUS * PIXEL_MM) < 0.005 * 4.0

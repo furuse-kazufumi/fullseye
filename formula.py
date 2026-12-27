@@ -133,13 +133,14 @@ def formula_values(latex, values, unit="", digits=4, answer=None, units=True):
         記号(LaTeX)-> 値。値は数、``(値, 誤差)``、または ``{"value", "error", "unit", "name", "from"}``。``from`` は
         どこで測ったかの覚え書き ``{"op": ..., "window": ..., "region": ...}``(数式の窓が出す)。誤差は標準不確かさ(1 σ)。
     unit : str
-        答えの単位(``"mm"`` ``"px^2"`` ``"m/s"`` ``"deg"`` ``"%"``)。書くだけで換算はしない。ただし ``deg`` と ``%`` は数(π/180 と 1/100)なので計算に入る。
+        答えの単位(``"mm"`` ``"px^2"`` ``"m/s"`` ``"deg"`` ``"%"``)。値に単位があれば換算して計算し、次元の合わない式と知らない単位は断る。
+        省くと、値の単位から決める。長さなどの単位がどの値にも無い時は、数だけで計算して書くだけ(角と ``%`` は数なので計算に入る)。
     digits : int
         誤差の無い数を見せる桁数(有効数字、1 から 15)。
     answer : float or (float, float) or None
         答えを外で計算した時の値(と誤差)。None なら式を計算する。総和や行列のように、ここで計算しない式には要る。
     units : bool
-        値を入れた式の中にも単位を書くか。
+        値を入れた式の中にも単位を書くか。False でも、単位を落とすと答えと合わなくなる式には書く(``notes`` で知らせる)。
 
     Returns
     -------
@@ -197,7 +198,7 @@ def result_latex(value, kind=None, digits=4, names=("x", "y"), errors=None, colu
     Returns
     -------
     dict
-        ``latex``、``kind``、``packages``(要る package。表は LaTeX だけで足りるので空)。
+        ``latex``、``kind``、``packages``(要る package。表は LaTeX だけで足りるので空)、``notes``(数を丸めた時の知らせ)。
 
     Notes
     -----
@@ -224,8 +225,10 @@ def result_latex(value, kind=None, digits=4, names=("x", "y"), errors=None, colu
     import formula_results
     text, kind = formula_results.result(value, kind, digits, names, errors, columns, units)
     if kind == "table":
-        return {"latex": text, "kind": kind, "packages": ["CJK"] if any(ord(c) > 0x2E7F for c in text) else []}
-    return {"latex": text, "kind": kind, "packages": formula_tree.packages(formula_tree.parse(text))}
+        return {"latex": text, "kind": kind, "packages": ["CJK"] if any(ord(c) > 0x2E7F for c in text) else [], "notes": ["the numbers are rounded to %d digits" % int(digits)]}
+    rounded = int(digits) < 15 and formula_results.result(value, kind, 15, names, errors)[0] != text
+    return {"latex": text, "kind": kind, "packages": formula_tree.packages(formula_tree.parse(text)),
+            "notes": ["the numbers are rounded to %d digits (a line: to as many as it needs to stay in place)" % int(digits)] if rounded else []}
 
 
 # --------------------------------------------------------------------------- #

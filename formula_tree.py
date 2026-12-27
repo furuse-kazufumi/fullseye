@@ -130,6 +130,7 @@ _NUMBER = re.compile(r"[0-9]+(?:\.[0-9]+)?|\.[0-9]+")
 class _Reader:
     def __init__(self, source):
         self.source, self.depth, self.i, self.cells = source, 0, 0, 0
+        self.atoms = 0
         self.tokens = [(m.group(), m.start()) for m in _TOKEN.finditer(source)]
 
     # -- places ------------------------------------------------------------- #
@@ -280,7 +281,11 @@ class _Reader:
 
     def atom(self, single=False):
         token, at = self.take()
+        self.atoms += 1                                                                   # 波括弧の無い入れ子(\\sqrt\\sqrt x)も同じ上限で数える
+        if self.atoms > MAX_DEPTH:
+            self.fail("the formula is nested more than %d deep" % MAX_DEPTH)
         node = self._atom(token, at, single)
+        self.atoms -= 1
         node.span = (at, self.end())
         return node
 
@@ -404,6 +409,10 @@ class _Reader:
             return Node("text", text="".join(k.text for k in row.kids), opt="rm")
         for node in row.walk():
             if node.kind == "sym" and node.text.isalpha() or node.kind == "num":
+                if style == "bf" and "α" <= node.text <= "ϵ":                              # TeX では太字にならない
+                    self.fail("%s has no form of %s in LaTeX; write \\boldsymbol{...}" % (command, node.text), at)
+                if (style in ("cal", "bb") and node.text.islower() or style == "cal" and node.kind == "num") and node.text.isascii():  # TeX では別の印になる
+                    self.fail("%s has capital letters only in LaTeX, not %s" % (command, node.text), at)
                 if style != "rm" and any(letter(c, style) == c and not (c.isdigit() and style == "it") and c != "." for c in node.text):
                     self.fail("%s has no form of %s" % (command, node.text), at)
                 if node.kind == "sym" or style not in ("it", "rm"):                      # 数は元から立っていて、斜体は無い
@@ -636,8 +645,18 @@ def has_limits(node):
 # --------------------------------------------------------------------------- #
 def _mathml_row(node):
     kids, out = node.kids if node.kind == "row" else [node], []
+    before = None                                                                         # 直前の、空きでない要素
     for i, k in enumerate(kids):
-        out.append(_mathml(k))
+        if k.kind == "style" and i + 1 < len(kids):                                       # \\displaystyle は、この並びの終わりまで効く
+            level = {"displaystyle": 'displaystyle="true" scriptlevel="0"', "textstyle": 'displaystyle="false" scriptlevel="0"',
+                     "scriptstyle": 'displaystyle="false" scriptlevel="1"', "scriptscriptstyle": 'displaystyle="false" scriptlevel="2"'}[k.text]
+            out.append("<mstyle %s>%s</mstyle>" % (level, _mathml_row(Node("row", kids[i + 1:]))))
+            break
+        if k.kind == "sym" and k.text in "+−±∓" and k.text and (before is None or before.cls in ("bin", "rel", "open", "punct", "op")):
+            out.append('<mo form="prefix">%s</mo>' % k.text)                              # 符号。引き算の空きを付けない
+        else:
+            out.append(_mathml(k))
+        before = before if k.kind == "space" else k
         base = k.kids[0] if k.kind == "script" else k
         if base.kind == "name" and i + 1 < len(kids) and kids[i + 1].kind != "space" and kids[i + 1].cls in ("ord", "op"):
             out.append('<mspace width="0.167em"/>')                                       # sin θ の間。ブラウザーは空けてくれない
@@ -691,10 +710,11 @@ def _mathml(node):
         sides = ['<mo stretchy="true">%s</mo>' % _escape(c) if c else "" for c in opt]
         return "<mrow>%s%s%s</mrow>" % (sides[0], _mathml_row(node.kids[0]), sides[1])
     if kind == "accent":
-        sign = {"bar": "¯", "hat": "^", "tilde": "~", "dot": "˙", "ddot": "¨", "vec": "→", "overline": "‾", "underline": "_"}[text]
-        tag = "munder" if text == "underline" else "mover"
-        stretch = "true" if text in ("overline", "underline") else "false"
-        return '<%s accent%s="true">%s<mo stretchy="%s">%s</mo></%s>' % (tag, "under" if tag == "munder" else "", _mathml_row(node.kids[0]), stretch, sign, tag)
+        if text in ("overline", "underline"):                                             # Chromium は線の字を伸ばさないので、罫線で引く
+            side = "top" if text == "overline" else "bottom"
+            return '<mrow style="border-%s:0.05em solid;padding-%s:0.12em">%s</mrow>' % (side, side, _mathml_row(node.kids[0]))
+        sign = {"bar": "¯", "hat": "^", "tilde": "~", "dot": "˙", "ddot": "¨", "vec": "→"}[text]
+        return '<mover>%s<mo stretchy="false">%s</mo></mover>' % (_mathml_row(node.kids[0]), sign)     # accent="true" だと Chromium では字に重なる
     if kind == "grid":
         return _mathml_grid(node)
     base, low, high = node.kids

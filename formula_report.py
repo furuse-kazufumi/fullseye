@@ -31,6 +31,7 @@ _R = _REL
 _TYPE = "application/vnd.openxmlformats-officedocument."
 _EM = 32.0                                                               # 絵を作る時の字の大きさ(画素)
 MAX_FORMULAS = 200
+MAX_CHARACTERS = 100_000                                                              # 1 つのファイルの式の字の合計
 
 
 def png_bytes(coverage, color=(0, 0, 0)):
@@ -72,8 +73,12 @@ def _items(formulas, font_path, pictures):
     formulas = list(formulas)
     if not 1 <= len(formulas) <= MAX_FORMULAS:
         raise FormulaError("1 to %d formulas in one file, not %d" % (MAX_FORMULAS, len(formulas)))
-    out = []
+    out, total = [], 0
     for i, given in enumerate(formulas, 1):
+        text = given[-1] if isinstance(given, (tuple, list)) and given else given
+        total += len(text) if isinstance(text, str) else 0
+        if total > MAX_CHARACTERS:
+            raise FormulaError("the formulas have more than %d characters in all; write several files" % MAX_CHARACTERS)
         try:
             out.append(_Item(given, font_path, pictures))
         except FormulaError as exc:

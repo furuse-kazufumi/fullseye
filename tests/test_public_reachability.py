@@ -252,7 +252,7 @@ _INTERNAL = {
     "fullseye_time_words": 1, "fullseye_view_cube": 4,
     # ★2026-12-27(feat/formula): 数式を組む部品。利用者の入口は台帳の formula_* / annotate_formula / result_latex / op_formula、
     #   `import formula` の write_formula_docx など、fullseye.show(kind="formula")。下はその内側(読む・組む・値を入れる・書く・窓)。
-    "formula_fill": 7, "formula_report": 5, "formula_results": 1, "formula_set": 13, "formula_tree": 12,
+    "formula_fill": 7, "formula_report": 5, "formula_results": 1, "formula_set": 13, "formula_tree": 12, "formula_units": 4,
     "fullseye_view_formula_model": 11, "fullseye_view_formula_pane": 1,
 }
 
@@ -629,7 +629,9 @@ def test_pending_exposure_shrinks_when_fixed():
 #   (数式の枝の前の値) _HIDDEN_FUNCTIONS_TODAY = 2158
 # 2026-12-27 feat/formula(数式を組む・値を入れる・窓、この機械の実測): 2158 → 2212(+54)。上の _INTERNAL に足した 7 モジュールの 50、
 #   formula の write_formula_docx / pptx / html(ファイルを書くので台帳に載せず import formula で呼ぶ)の 3、formula_ops.formula_html の 1。
-_HIDDEN_FUNCTIONS_TODAY = 2212
+#   (独立の点検の直しの前の値) _HIDDEN_FUNCTIONS_TODAY = 2212
+# 2026-12-27 数式の点検の直し: +6。formula_units の 4(単位の換算の内側)、formula_ops の typeset_page(頁を開く時に組む)と plain_symbol。
+_HIDDEN_FUNCTIONS_TODAY = 2218
 
 
 def _hidden_total():

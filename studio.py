@@ -3023,7 +3023,11 @@ _HTML_HEX_RE = re.compile("|".join(re.escape(h) for h in _HTML_HEX), re.I)
 
 def _themed_html(html):
     """Help pages are generated with fixed colours (their tests pin the text); show them in the scheme."""
-    return _HTML_HEX_RE.sub(lambda m: _C(_HTML_HEX[m.group(0).lower()]), html or "")
+    html = html or ""
+    if 'class="formula"' in html:                                  # the archive holds formulas as LaTeX
+        import formula_ops   # noqa: PLC0415
+        html = formula_ops.typeset_page(html, _C("text"))
+    return _HTML_HEX_RE.sub(lambda m: _C(_HTML_HEX[m.group(0).lower()]), html)
 
 
 def _refresh_themed():

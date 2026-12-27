@@ -64,28 +64,44 @@ def word(text, lang="en"):
 # --------------------------------------------------------------------------- #
 # value -> message
 # --------------------------------------------------------------------------- #
+_READ = ("equation", "align", "alignat", "flalign", "eqnarray", "gather", "multline", "displaymath", "math")
+
+
 def read_tex(source):
-    """The formulas of a small ``.tex`` text: every ``\\[..\\]``, ``$$..$$`` and equation or align block; without any of them the whole text is one formula.
-    Nothing is run and no other file is read."""
+    """``(formulas, note)`` of a small ``.tex`` text: every ``\\[..\\]``, ``$$..$$`` and equation or align block; without any of them the whole text is one formula.
+    ``note`` names every other environment and its line, so that nothing is left out in silence.     Nothing is run and no other file is read."""
     text = re.sub(r"(?<!\\)((?:\\\\)*)%[^\n]*\n?", r"\1", source)
     body = re.search(r"\\begin\{document\}(.*?)\\end\{document\}", text, re.S)
+    first = source.count("\n", 0, source.find("\\begin{document}")) if body else 0
     text = body[1] if body else text
+    skipped, rest = [], source[source.find("\\begin{document}") + 16:] if body else source
+    taken = r"\\\[(?s:.*?)\\\]|\$\$(?s:.*?)\$\$|\\begin\{(%s)(\*?)\}(?s:.*?)\\end\{\1\2\}" % "|".join(_READ)
+    rest = re.sub(r"(?<!\\)((?:\\\\)*)%[^\n]*", r"\1", rest)
+    rest = re.sub(taken, lambda m: "\n" * m[0].count("\n"), rest)                           # 行の番号は元のファイルのまま
+    for m in re.finditer(r"\\begin\{([^{}]*)\}", rest):
+        skipped.append("%s (line %d)" % (m[1][:40], first + 1 + rest.count("\n", 0, m.start())))
+    more = " and %d more" % (len(skipped) - 20) if len(skipped) > 20 else ""
+    note = "not read from the file: " + ", ".join(skipped[:20]) + more if skipped else ""
     found = []
-    pattern = r"\\\[(.*?)\\\]|\$\$(.*?)\$\$|\\begin\{(equation|align|gather|multline|displaymath)(\*?)\}(.*?)\\end\{\3\4\}"
+    pattern = r"\\\[(.*?)\\\]|\$\$(.*?)\$\$|\\begin\{(%s)(\*?)\}(.*?)\\end\{\3\4\}" % "|".join(_READ)
     for m in re.finditer(pattern, text, re.S):
         inside = m[1] if m[1] is not None else m[2] if m[2] is not None else m[5]
         inside = re.sub(r"\\(label|tag\*?)\{[^{}]*\}|\\(nonumber|notag)(?![A-Za-z])", "", inside).strip()
-        if m[3] in ("align", "gather"):
-            name = {"align": "aligned", "gather": "gathered"}[m[3]]
+        if m[3] == "alignat":
+            inside = re.sub(r"^\s*\{\d+\}", "", inside)
+        if m[3] == "eqnarray":                                                            # a &=& b -> a &= b
+            inside = re.sub(r"&([^&\\]*)&", r"&\1", inside)
+        if m[3] in ("align", "alignat", "flalign", "eqnarray", "gather"):
+            name = "gathered" if m[3] == "gather" else "aligned"
             inside = "\\begin{%s} %s \\end{%s}" % (name, inside, name)
         if inside:
             found.append(inside)
     if not found and (body or "\\documentclass" in source):
-        raise ValueError("the file has no displayed formula: \\[ ... \\], $$ ... $$ or \\begin{equation}")
+        raise ValueError("the file has no displayed formula: \\[ ... \\], $$ ... $$ or \\begin{equation}" + ("; " + note if note else ""))
     text = text.strip()
     if not found and text.startswith("$") and text.endswith("$") and len(text) > 2:
         text = text[1:-1]
-    return found or [text]
+    return (found, note) if found else ([text], "")
 
 
 def _file(value):
@@ -143,9 +159,9 @@ def pack(value, kind=None, sort=None, labels=False, append=False, title="", **op
     if kind != "formula":
         return None
     import numpy as np
-    path, text = _file(value)
+    (path, text), note = _file(value), ""
     if path is not None:
-        value = read_tex(text)
+        value, note = read_tex(text)
     several = isinstance(value, list) or isinstance(value, tuple) and not (len(value) == 2 and all(isinstance(v, str) for v in value))
     entries = list(value) if several else [value]
     if not entries:
@@ -165,6 +181,8 @@ def pack(value, kind=None, sort=None, labels=False, append=False, title="", **op
     meta = {"lines": lines, "title": str(title or "")[:200]}
     if path is not None:
         meta["path"] = path
+    if note:
+        meta["note"] = note
     return {"kind": "formula", "label": "", "meta": meta, "arrays": [np.zeros(1)]}
 
 
@@ -215,29 +233,31 @@ class Line:
 
 
 def _breaks(nodes):
-    """Places where a long row may be broken: before a relation (first choice), else before + and - between two terms."""
-    first, second = [], []
+    """Places where a long row may be broken: before a relation (first choice), else before + and - between two terms, last of all inside brackets."""
+    first, second, last, depth = [], [], [], 0
     for i, k in enumerate(nodes):
-        if i and k.kind == "sym" and k.cls == "rel":
+        base = k.kids[0] if k.kind == "script" else k
+        depth += (base.cls == "open") - (base.cls == "close") if base.kind == "sym" else 0
+        if i and k.kind == "sym" and k.cls == "rel" and depth <= 0:
             first.append(i)
         elif i and k.kind == "sym" and k.text in "+−±∓" and nodes[i - 1].cls not in ("bin", "rel", "open", "punct") and nodes[i - 1].kind != "style":
-            second.append(i)
-    return first, second
+            (last if depth > 0 else second).append(i)                                      # f(x + 1) の中では、ほかに無い時だけ折る
+    return first, second, last
 
 
 def wrap(nodes, width, measure):
     """The row as several rows that are no wider than *width*, if there are places to break. ``measure(nodes)`` is the width of a row."""
     if measure(nodes) <= width:
         return [nodes]
-    first, second = _breaks(nodes)
-    rows, start, places = [], 0, sorted(first + second)
+    first, second, last = _breaks(nodes)
+    rows, start, places = [], 0, sorted(first + second + last)
     while start < len(nodes):
         if measure(nodes[start:]) <= width:
             rows.append(nodes[start:])
             break
         fit = [i for i in places if i > start and measure(nodes[start:i]) <= width]
         good = [i for i in fit if i in first and measure(nodes[start:i]) > 0.4 * width]
-        cut = max(good or fit, default=None)
+        cut = max(good or [i for i in fit if i not in last] or fit, default=None)
         if cut is None:                                          # not even the first piece fits: the shortest one, and the window scrolls
             cut = min((i for i in places if i > start), default=len(nodes))
         rows.append(nodes[start:cut])

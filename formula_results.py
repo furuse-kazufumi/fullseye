@@ -52,14 +52,29 @@ def _terms(pairs, digits, errors=None):
     return out.strip() or "0"
 
 
+def _plain_number(value, digits):
+    from formula_fill import Filled
+    return Filled._written(value, digits)
+
+
 def _line(r, digits, names):
     cy, cx, dy, dx = (_number(r[k], k) for k in ("cy", "cx", "dy", "dx"))
     x, y = names
+    if dx == 0 and dy == 0:
+        raise FormulaError("the line has no direction: dx and dy are both 0")
+
+    def shown(name, by, a, b, at, value):
+        """As many digits as it takes for the formula to pass through the centre of the line as it was given."""
+        for d in range(digits, 16):
+            slope, whole = (float(_plain_number(v, d)) for v in (a, b))
+            if abs(slope * at + whole - value) <= 10.0 ** -(digits + 1) * max(abs(at), abs(value)):
+                break
+        return "%s = %s" % (name, _terms([(a, by), (b, "")], d))
     if abs(dx) >= abs(dy):                                                                # 傾きの小さい方の式。縦の線も書ける
         a = dy / dx
-        return "%s = %s" % (y, _terms([(a, x), (_whole(cy - a * cx, cy, a * cx), "")], digits))
+        return shown(y, x, a, _whole(cy - a * cx, cy, a * cx), cx, cy)
     a = dx / dy
-    return "%s = %s" % (x, _terms([(a, y), (_whole(cx - a * cy, cx, a * cy), "")], digits))
+    return shown(x, y, a, _whole(cx - a * cy, cx, a * cy), cy, cx)
 
 
 def _whole(value, *parts):
@@ -74,6 +89,8 @@ def _away(name, centre, digits):
 
 
 def _circle(row, col, radius, digits, names):
+    if radius < 0:
+        raise FormulaError("the radius of the circle is negative: %g" % radius)
     shown = number(radius, digits)
     return "%s + %s = %s^{2}" % (_away(names[0], col, digits), _away(names[1], row, digits), "(%s)" % shown.latex if shown.compound else shown.latex)
 
