@@ -55,6 +55,8 @@ cumulative sums and line sums, so a compiled port is direct.
 from __future__ import annotations
 
 import math
+import os
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
@@ -125,6 +127,24 @@ def _robust(s):
     return med, max(mad, 1e-12)
 
 
+def _kth_smallest(arrays, k):
+    """The k-th smallest (1-based) of the arrays, element by element: an odd-even transposition sort of the list
+    (elementwise min and max only, exact); much faster than np.partition along a short first axis."""
+    a = list(arrays)
+    n = len(a)
+    if k == 1:
+        return np.minimum.reduce(a)
+    if n == 4 and k == 2:                    # the second smallest of four: 7 elementwise operations
+        return np.minimum(np.maximum(np.minimum(a[0], a[1]), np.minimum(a[2], a[3])),
+                          np.minimum(np.maximum(a[0], a[1]), np.maximum(a[2], a[3])))
+    for p in range(n):
+        for i in range(p % 2, n - 1, 2):
+            lo = np.minimum(a[i], a[i + 1])
+            a[i + 1] = np.maximum(a[i], a[i + 1])
+            a[i] = lo
+    return a[k - 1]
+
+
 def _one_direction(g, k, cos_, d_px, lengths, segments, kth, pols):
     """z of the line statistic for one direction; *g* has its lines along rows after a shear of slope *k*."""
     H, W = g.shape
@@ -135,12 +155,11 @@ def _one_direction(g, k, cos_, d_px, lengths, segments, kth, pols):
     inside = np.isfinite(S)
     S[~inside] = 0.0
     d = max(1, int(round(d_px / cos_)))
-    up = np.empty_like(S)
-    dn = np.empty_like(S)
-    up[d:] = S[:-d]
-    up[:d] = S[:d]
-    dn[:-d] = S[d:]
-    dn[-d:] = S[-d:]
+    # the valley across the line: a = g(-d) - g and b = g(+d) - g (rows within d of the edge are not ok)
+    a_ = np.zeros_like(S)
+    b_ = np.zeros_like(S)
+    np.subtract(S[:-d], S[d:], out=a_[d:])
+    np.subtract(S[d:], S[:-d], out=b_[:-d])
     ok = inside.copy()
     ok[d:] &= inside[:-d]
     ok[:d] = False
@@ -149,33 +168,39 @@ def _one_direction(g, k, cos_, d_px, lengths, segments, kth, pols):
     pick = np.flatnonzero(ok.ravel())
     if pick.size > 40000:
         pick = pick[::pick.size // 20000]          # about 20000 values for the median and the MAD
+    pick_r, pick_c = np.divmod(pick, W)
     zs, noise = {}, {}
     for pol in pols:
-        v = np.minimum(up - S, dn - S) if pol == "dark" else np.minimum(S - up, S - dn)
+        if pol == "dark":
+            v = np.minimum(a_, b_)
+        else:
+            v = np.maximum(a_, b_)
+            np.negative(v, out=v)
         med0, sd0 = _robust(v.ravel()[pick])
         v -= med0
         v[~ok] = 0.0
-        cs = np.cumsum(v, axis=1)
+        csp = np.zeros((v.shape[0], W + 1), v.dtype)
+        np.cumsum(v, axis=1, out=csp[:, 1:])                # csp[:, j + 1] = sum v[:, 0 .. j]
         zb = np.full(v.shape, -np.inf, np.float32)
         for L in lengths:
             n = max(1, int(round(L * cos_ / segments)))       # columns per section
             span = n * segments
             if span >= W:
                 continue
-            B = cs.copy()
-            B[:, n:] -= cs[:, :-n]                           # B[:, j] = sum v[:, j-n+1 .. j]
             m = W - span + 1                                 # lines that fit: sections end at j, j+n, ...
-            sec = np.stack([B[:, n - 1 + q * n: n - 1 + q * n + m] for q in range(segments)])
-            Tk = segments * np.partition(sec, kth - 1, axis=0)[kth - 1]
-            T = np.full(v.shape, -np.inf, np.float32)
+            B = csp[:, n:] - csp[:, :-n]                       # B[:, j] = sum v[:, j .. j + n - 1]
+            sec = [B[:, q * n: q * n + m] for q in range(segments)]
+            Tk = segments * _kth_smallest(sec, kth)
             c0 = span // 2                                    # the middle of the line
-            T[:, c0:c0 + m] = Tk
-            tt = T.ravel()[pick]
+            pc = pick_c - c0
+            sel = (pc >= 0) & (pc < m)
+            tt = Tk[pick_r[sel], pc[sel]].astype(np.float32)
             tt = tt[np.isfinite(tt)]
             if tt.size < 10:
                 continue
             med, mad = _robust(tt)
-            np.maximum(zb, (T - med) / mad, out=zb)
+            zs_ = zb[:, c0:c0 + m]
+            np.maximum(zs_, ((Tk.astype(np.float32) - med) / mad).astype(np.float32), out=zs_)
             noise[(pol, L)] = mad / sd0
         zb[~ok] = -np.inf
         zs[pol] = np.where(np.isfinite(zb), zb, -50.0).astype(np.float32)
@@ -195,22 +220,26 @@ def _z_maps(img, scales, lengths, pols, segments, kth, n_dir):
         Ls = [max(4, int(round(L / step))) for L in lengths]
         gT = np.ascontiguousarray(g.T)
         dpx = max(1.0, 2.0 * s / step)
-        for kk in range(n_dir):
+
+        def one(kk):
             th = math.pi * kk / n_dir                  # rows down: clockwise on the screen from +col
             sn, cs = math.sin(th), math.cos(th)
             if abs(cs) >= abs(sn):
-                res, nz = _one_direction(g, sn / cs, abs(cs), dpx, Ls, segments, kth, pols)
-            else:
-                res, nz = _one_direction(gT, cs / sn, abs(sn), dpx, Ls, segments, kth, pols)
-                res = {p: np.ascontiguousarray(z.T) for p, z in res.items()}
-            for p in pols:
-                z = res[p]
-                if step == 2:
-                    z = np.repeat(np.repeat(z, 2, 0), 2, 1)[:H, :W]
-                np.maximum(best[p], z, out=best[p])
-                key = (p, max(Ls))
-                if key in nz:
-                    noise[p][kk] = max(noise[p][kk], nz[key])
+                return _one_direction(g, sn / cs, abs(cs), dpx, Ls, segments, kth, pols)
+            res, nz = _one_direction(gT, cs / sn, abs(sn), dpx, Ls, segments, kth, pols)
+            return {p: np.ascontiguousarray(z.T) for p, z in res.items()}, nz
+
+        # the directions are independent and numpy lets go of the GIL in them: threads, then the maximum in order
+        with ThreadPoolExecutor(max_workers=max(1, min(n_dir, os.cpu_count() or 1, 8))) as ex:
+            for kk, (res, nz) in enumerate(ex.map(one, range(n_dir))):
+                for p in pols:
+                    z = res[p]
+                    if step == 2:
+                        z = np.repeat(np.repeat(z, 2, 0), 2, 1)[:H, :W]
+                    np.maximum(best[p], z, out=best[p])
+                    key = (p, max(Ls))
+                    if key in nz:
+                        noise[p][kk] = max(noise[p][kk], nz[key])
     return best, noise
 
 
