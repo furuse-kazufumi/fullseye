@@ -15,6 +15,21 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   drawn page with strokes 2 to 18 px thick, ink F score at `a = 1`: 91.0 with 15 px, 99.9 with `b` 0.6, 0.75 and 1 (33, 61,
   105 px), pixel for pixel what `threshold_sauvola` of scikit-image gives with that window.
 
+### The colour of the light, and white balance from a grey card (`colorconstancy`)
+
+- `illuminant_estimate`, `white_balance`: the light's colour from a grey card (0.03 degrees against a spectral calculation of
+  its own with the CIE observer), or without one from four assumptions about the scene. `card_value=` also takes a change of the
+  exposure out.
+- For a pass / fail on colour the result says itself whether it is fit (`for_pass_fail`), and `white_balance` warns when it is
+  not: without a card, when the card does not see one light all over, when a channel is clipped below 1, when 12-bit data sits in
+  a 16-bit image. `not_checked` lists what the image cannot show.
+- **A card does not undo another type of lamp.** 45 surfaces with measured reflectances, perfectly corrected by the card, still
+  differ from daylight by Delta E 2000 0.9 (D50), 1.7 (white LED), 5.6 (fluorescent FL2) and 5.7 (incandescent) in the median. Of
+  120 parts judged with a limit of 3, 114 kept their verdict under D50, 46 under incandescent light; compared with a good part
+  under the same light, 119 and 108. `examples/color_inspection_under_changing_light.py` shows how.
+- `awb_gains`, `color_correction_matrix` and `illuminant_from_dichromatic_planes` say white balance and colour constancy in their
+  text and point there; they compute what they did.
+
 ### Sessile drops: contact angle and surface tension from the outline (`dropshape`)
 
 - `drop_profile`, `drop_shape_fit`, `drop_contact_angles`, `drop_baseline_detect`, for wettability checks before bonding and

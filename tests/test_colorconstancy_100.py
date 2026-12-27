@@ -33,7 +33,7 @@ def test_a_grey_card_gives_the_light():
     r = C.illuminant_estimate(img, "reference", reference=card)
     assert C._angle_deg(r["illuminant"], WARM) < 0.2
     assert abs(r["illuminant"][1] - 1) < 1e-12 and np.allclose(r["gains"] * r["illuminant"], 1)
-    assert r["mixed"] is None and not any("assumes" in n for n in r["notes"])
+    assert r["mixed"] is None and r["notes"] == [] and r["for_pass_fail"]
 
 
 def test_white_balance_with_the_card_gives_back_the_colours():
