@@ -472,6 +472,16 @@ def parse(source):
     return tree
 
 
+def _split_lines(tree):
+    """``(formula, lines)``: a formula with lines of plain text below it (``gathered`` with only ``\\text`` from its second line on), taken apart.
+    ``lines`` holds one row for each line; it is empty for every other formula."""
+    if len(tree.kids) == 1 and tree.kids[0].kind == "grid" and tree.kids[0].text == "gathered" and len(tree.kids[0].kids) > 1:
+        first, *rest = [row[0] for row in tree.kids[0].kids]
+        if all(len(r.kids) == 1 and r.kids[0].kind == "text" for r in rest) and not all(k.kind == "text" for k in first.kids):
+            return first, rest
+    return tree, []
+
+
 # --------------------------------------------------------------------------- #
 # tree -> LaTeX
 # --------------------------------------------------------------------------- #

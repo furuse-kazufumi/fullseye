@@ -74,7 +74,7 @@ CASES = {
     "spc_xbar_r": {"subgroups": np.array([[1.0, 1.2, 0.9], [1.1, 1.4, 1.0], [0.8, 1.0, 1.3]])},
     "spc_cusum": {"signal": [11.0, 10.9], "target": 10.0, "k": 0.3},
     "spc_ewma": {"signal": [10.1, 9.8, 10.3], "target": 10.0, "lam": 0.3, "L": 2.7, "sigma": 0.2},
-    "spc_mt_distance": {"data": np.array([[3.0, 1.0]]), "mean": np.array([1.0, 2.0]), "std": np.array([0.5, 0.8]), "inv_corr": np.linalg.inv([[1.0, 0.4], [0.4, 1.0]])},
+    "spc_mt_distance": {"data": np.array([[3.0, 1.0], [2.0, 2.5], [1.5, 0.7], [2.2, 1.9]]), "mean": np.array([1.0, 2.0]), "std": np.array([0.5, 0.8]), "inv_corr": np.linalg.inv([[1.0, 0.4], [0.4, 1.0]])},
     "spc_mt_sn_ratio": {"md": np.array([3.0, 4.0, 7.0])},
     "gum_standard_uncertainty": {"table": {"halfwidth": np.array([0.5]), "distribution": ["triangular"]}},
     "gum_expanded": {"table": {"u": np.array([0.2, 0.3]), "sensitivity": np.array([1.0, 2.0]), "dof": np.array([9.0, 20.0])}},
@@ -99,8 +99,8 @@ CASES = {
     "itof_noise_budget": {"frequency_hz": 3e7, "signal_electrons": 5000.0, "demod_contrast": 0.6, "ambient_electrons": 800.0, "read_noise_e": 9.0, "n_phases": 4},
     "photon_uncertainty": {"counts": np.array([[7.0, 0.0]]), "zero_floor": 1.0},
     "fit_line3": {"points": CLOUD}, "fit_plane3": {"points": CLOUD}, "fit_sphere3": {"points": BALL},
-    "plane_flatness_error": {"points": CLOUD, "exclude_fraction": 0.0},
-    "sphere_probing_error": {"points": BALL, "calibrated_diameter": 10.02, "exclude_fraction": 0.0},
+    "plane_flatness_error": {"points": CLOUD},
+    "sphere_probing_error": {"points": BALL, "calibrated_diameter": 10.02},
     "distance_line_line": {"p1": np.zeros(3), "d1": np.array([1.0, 0.2, 0.0]), "p2": np.array([1.0, 2.0, 3.0]), "d2": np.array([0.0, 1.0, 0.5])},
     "angle_3points": {"a": np.array([1.0, 0.0, 2.0]), "b": np.array([0.0, 0.5, 0.0]), "c": np.array([-1.0, 2.0, 0.3])},
     "angle_between_lines": {"d1": np.array([1.0, 0.0, 2.0]), "d2": np.array([-1.0, 2.0, 0.3])},
@@ -136,53 +136,288 @@ HELPERS = {**{k: getattr(np, k) for k in ("mean", "arcsin", "arccos", "sqrt", "s
            "edge_distances": _edge_distances, "farthest": lambda v: _edge_distances(v).max(), "central_moment": _central_moment}
 
 
-def _agrees(name, row=0):
-    """式に、表の引数・単位で値を入れた答えが、op の返り値と合うか。"""
-    import imgmetrics
-    import opdocs as docs
-    records = docs._records()
-    module = next(r["module"] for r in (records[0] if isinstance(records[0], list) else records) if r["name"] == name)
+def _call(name):
+    """op そのものと、その引数 -> 既定値(領域の op は台帳でなく画像の op なので v・a・b)。"""
+    import fullseye
     import ops
-    op, given = getattr(__import__(module), name, None) or ops._BY_NAME[name].fn, CASES[name]
-    signature = {"v", "a", "b"} if name in ops._BY_NAME else set(inspect.signature(op).parameters)
-    helpers = {**HELPERS, "mse": imgmetrics.mse}
-    result = op(**given)
+    op = getattr(fullseye.ledger, name, None)
+    if op is None:
+        return ops._BY_NAME[name].fn, {"v": inspect.Parameter.empty, "a": 0.5, "b": 0.5}
+    return op, {k: p.default for k, p in inspect.signature(op).parameters.items()}
+
+
+def _rows(name):
+    return [(*row, "", "")[:4] for row in (formula_ops.OP_FORMULAS[name], *formula_ops.MORE_FORMULAS.get(name, ()))]
+
+
+def _biggest(v):
+    """8 近傍でつながる一番大きい塊(op の部品は使わない)。"""
+    from scipy import ndimage
+    labels, _ = ndimage.label(np.asarray(v) > 0.5, np.ones((3, 3)))
+    count = np.bincount(labels.ravel())
+    count[0] = 0
+    return labels == count.argmax()
+
+
+def _kept(name, points, fraction):
+    """最初の当てはめから遠い floor(割合 × n) 点を外した残り。当てはめは op の部品を使わない。"""
+    from scipy.optimize import least_squares
+    centre = points.mean(0)
+    if name == "plane_flatness_error":
+        away = np.abs((points - centre) @ np.linalg.svd(points - centre)[2][2])
+    else:
+        x = least_squares(lambda x: np.linalg.norm(points - x[:3], axis=1) - x[3], [*centre, 1.0], xtol=1e-15, ftol=1e-15, gtol=1e-15).x
+        away = np.abs(np.linalg.norm(points - x[:3], axis=1) - x[3])
+    return points[np.sort(np.argsort(away, kind="stable")[:len(points) - int(np.floor(fraction * len(points)))])]
+
+
+def _surface(size_mm, shape, height, z_mm):
+    """最初の画素(左上)の位置と、上向きの法線。y は上が正。"""
+    pitch = np.array([size_mm[1] / shape[1], size_mm[0] / shape[0]])
+    h = np.zeros((2, 2)) if height is None else np.asarray(height)[:2, :2]
+    n = np.array([-(h[0, 1] - h[0, 0]) / pitch[0], (h[1, 0] - h[0, 0]) / pitch[1], 1.0])
+    return np.array([(pitch[0] - size_mm[1]) / 2, (size_mm[0] - pitch[1]) / 2, z_mm + h[0, 0]]), n / np.linalg.norm(n)
+
+
+def _angle(a, b):
+    return np.arccos(np.dot(a, b) / np.linalg.norm(a) / np.linalg.norm(b))
+
+
+def _emitters(light, at, normal):
+    total = 0.0
+    for e, d in zip(light["emitters"], light["directions"]):
+        total += max(0.0, np.cos(_angle(at - e, d))) ** light["cos_exponent"] * max(0.0, np.cos(_angle(e - at, normal))) / np.sum((at - e) ** 2)
+    return total
+
+
+def _helpers(name):
+    import raytrace
+    regions = ("area", "perimeter", "hull_area", "filled_area", "half_major", "half_minor", "height", "width", "edge_distances", "farthest", "central_moment")
+    return {**HELPERS, **{k: (lambda v, *more, f=HELPERS[k]: f(_biggest(v), *more)) for k in regions},
+            **{k: getattr(np, k) for k in ("abs", "cos", "radians", "average", "corrcoef", "shape", "var")}, "inv": np.linalg.inv, "angle_of": _angle, "sum_over_emitters": _emitters,
+            "mse": lambda a, b: np.mean((np.asarray(a, float) - np.asarray(b, float)) ** 2), "kept": lambda p, f: _kept(name, p, f),
+            "type_range": lambda a: float(np.iinfo(a.dtype).max) if a.dtype.kind == "u" else 1.0,
+            "refractive_index": lambda glass, nm: raytrace.refractive_index(glass, nm / 1000) if isinstance(glass, str) else glass,
+            "hyperfocal": lambda f, n, c: f + f * f / (n * c * 1e-3), "surface_point": lambda size, shape, h, z: _surface(size, shape, h, z)[0],
+            "surface_normal": lambda size, shape, h, facing: _surface(size, shape, h, 0.0)[1] * (1 if facing == "up" else -1),
+            "parallel": lambda a, b: np.linalg.norm(np.cross(a, b)) < 1e-9 * np.linalg.norm(a) * np.linalg.norm(b)}
+
+
+def _agrees(name, row=0, given=None):
+    """式に、表の引数・単位で値を入れた答えが、op の返り値と合うか。省いた引数は **op の既定値**。条件がこの引数で成り立たない時は ``None``。"""
+    given = CASES[name] if given is None else given
+    op, defaults = _call(name)
+    whole = {k: v for k, v in {**defaults, **given}.items() if v is not inspect.Parameter.empty}
+    whole = {k: np.asarray(v) if isinstance(v, list) else v for k, v in whole.items()}
+    signature, helpers, result = set(defaults), _helpers(name), op(**given)
+    latex, symbols, when, _ = _rows(name)[row]
+    (answer, (key, unit)), *symbols = symbols.items()
 
     def read(what):
-        return eval(re.sub(r"\breturn\b", "RESULT", what), {"__builtins__": {}, **helpers, "RESULT": result, **(result if isinstance(result, dict) and what == key else {}), **given})  # noqa: S307 - この repo の表だけ
-    (answer, (key, unit)), *symbols = [formula_ops.OP_FORMULAS[name], *formula_ops.MORE_FORMULAS.get(name, ())][row][1].items()
+        return eval(re.sub(r"\breturn\b", "RESULT", what), {"__builtins__": {}, "isinstance": isinstance, "str": str, **helpers, "RESULT": result,  # noqa: S307 - この repo の表だけ
+                                                            **(result if isinstance(result, dict) and what == key else {}), **whole})
     values = {}
-    for symbol, (what, its_unit) in symbols:
+    for symbol, (what, its_unit) in [*symbols, ("when", (when or "1.0", ""))]:
         names = [n for n in ast.walk(ast.parse(re.sub(r"\breturn\b", "RESULT", what), mode="eval"))]
         called = {n.func.id for n in names if isinstance(n, ast.Call)}
         used = {n.id for n in names if isinstance(n, ast.Name)} - called
-        assert called <= set(helpers) and used <= signature | {"RESULT"} and used <= set(given) | {"RESULT"}, (name, symbol, what)
+        assert called <= set(helpers) and used <= signature | {"RESULT"}, (name, symbol, what)
         assert used or isinstance(ast.literal_eval(what), float), (name, symbol, what)          # 引数を使わない物は定数だけ
-        values[symbol] = {"value": float(np.ravel(read(what))[0]), "unit": its_unit}
+        if symbol == "when":
+            assert "RESULT" not in used, (name, what)                                           # 条件は、計算の前に分かる物だけで書く
+        else:
+            values[symbol] = (what, its_unit)
+    if when and not np.ravel(read(when))[0]:
+        return None
+    values = {symbol: {"value": float(np.ravel(read(what))[0]), "unit": its_unit} for symbol, (what, its_unit) in values.items()}
     want = result if key == "return" else result[key] if isinstance(result, dict) and key in result else read(key)
+    want = float(np.ravel(want)[0])
     found = formula.op_formula(name)
-    latex = [found, *found["more"]][row]["latex"]
-    r = formula.formula_values(latex, values, unit=unit)
-    assert r["formula"].startswith(latex.split(" = ")[0])
-    loose = getattr(want, "dtype", None) == np.float32                                             # 答えが 32 ビットの op は、その丸めまで
-    return r["value"] == pytest.approx(float(np.ravel(want)[0]), rel=1.2e-7 if loose else 1e-9)
+    shown = [found, *found["more"]][row]
+    if shown["formula"].endswith(r"\infty"):
+        return want == float("inf")
+    r = formula.formula_values(shown["latex"], values, unit=unit)
+    assert r["formula"].startswith(shown["formula"].split(" = ")[0]) and ("only when" in r["latex"]) == bool(when)
+    loose = getattr(result, "dtype", None) == np.float32                                           # 答えが 32 ビットの op は、その丸めまで
+    return r["value"] == pytest.approx(want, rel=1.2e-7 if loose else 1e-9)
+
+
+_R = np.random.default_rng(3)
+_TWO_PIECES = SHAPE.copy()
+_TWO_PIECES[:6, :9] = True
+_PLATE = _R.normal(0, 1, (700, 3)) * [30.0, 20.0, 0.01]
+_PLATE[7, 2] = 0.5
+_SPHERE = _R.normal(0, 1, (700, 3))
+_SPHERE = _SPHERE / np.linalg.norm(_SPHERE, axis=1)[:, None] * (12 + 0.01 * _R.normal(0, 1, 700))[:, None] + [1.0, 2.0, 3.0]
+_SPHERE[9] += [0.3, 0.2, 0.0]
+_LAMP = CASES["irradiance_map"]["light"]
+_LAMPS = {**_LAMP, "emitters": np.array([[30.0, -20.0, 90.0], [-10.0, 40.0, 70.0]]), "directions": np.array([[0.0, 0.0, -1.0], [0.0, -0.6, -0.8]])}
+_BYTES = {"a": np.arange(64, dtype=np.uint8).reshape(8, 8), "b": np.arange(1, 65, dtype=np.uint8).reshape(8, 8)}
+_REGIONS = ("circularity", "compactness", "convexity", "eccentricity", "roundness", "height_width_ratio", "area_holes", "moments_region_2nd")
+
+#: op -> 式の表に出てこない引数、または計算の枝を選ぶ引数を変えた呼び方。どれも、ほかの引数は op の既定値のまま。
+#: 式の表にも、ここにも無い省ける引数があると :func:`test_every_argument_is_in_the_formula_or_was_tried` が落ちる。
+VARIANTS = {
+    "fresnel_dielectric": [{"cos_i": 0.6, "polarization": p} for p in ("s", "p")] + [{"cos_i": 0.3, "n1": 1.5, "n2": 1.0, "polarization": p} for p in ("s", "unpolarized")],
+    "fresnel_reflectance": [{"cos_i": -0.6}, {"cos_i": 0.3, "eta1": 1.5, "eta2": 1.0}],
+    "scherrer_size": [{"fwhm": 0.3, "two_theta": 40.0, "wavelength": 1.54, "instrumental_fwhm": 0.1, "combine": "lorentz"}],
+    "psnr": [_BYTES, {"a": SHAPE, "b": _TWO_PIECES}, {"a": SHAPE, "b": SHAPE}],
+    "spc_capability": [{"signal": _R.normal(10, 1, 30), "lsl": 6.0, "usl": 15.0, "subgroup": 5, "within": w} for w in ("rbar", "pooled")],
+    "mtf_diffraction": [{"samples": 9}], "relative_illumination": [{"samples": 9}],
+    "mtf_tangential_sagittal": [{**CASES["mtf_tangential_sagittal"], "tangential_axis": "x"}],
+    "pixel_shift_resolution_budget": [{"pitch_um": 3.0, "f_number": 4.0, "fill_factor": 0.7, "step_px": 0.25}],
+    "fiber_numerical_aperture": [{"n_core": "N-BK7", "n_clad": 1.46, "wavelength_nm": 850.0}, {"n_core": 2.0, "n_clad": 1.2}],
+    "prism_min_deviation_deg": [{"wavelength_nm": 450.0}, {"wavelength_nm": 450.0, "glass": 1.6}],
+    "moire_magnification": [{"moving": "mask", "twist_mrad": 20.0}], "moire_talbot_gap": [{"gap_um": 14.0, "duty": 0.4, "samples": 256}],
+    "speckle_reduction": [{"n_patterns": 4, "cutoff": 0.8}],
+    "lf_disparity_to_depth": [{"slope": np.array([0.2]), "min_slope": 0.1}, {"slope": np.array([0.05]), "min_slope": 0.1, "far_depth": 77.0}],
+    "tdi_snr": [{"architecture": "digital"}, {"architecture": "digital", "stages": [16]}],
+    "tdi_sync_mtf": [{"yaw_deg": 8.0}, {"yaw_deg": -6.0, "sync_error": 0.02, "frequency_cyc_px": [0.2, 0.31]}],
+    "irradiance_map": [{"light": _LAMP, "z_mm": 12.0}, {"light": _LAMP, "size_mm": (30.0, 80.0), "shape": (6, 9), "height": np.add.outer(np.arange(6.0), 2 * np.arange(9.0))},
+                       {"light": _LAMPS}, {"light": _LAMPS, "shape": (5, 7), "z_mm": -8.0}, {"light": {**_LAMP, "emitters": -_LAMP["emitters"], "directions": -_LAMP["directions"]}, "facing": "down"}],
+    "solid_angle_light": [{"half_angle_deg": 30.0, "tilt_deg": 40.0, "azimuth_deg": 70.0, "radiance": 3.0, "distance_mm": 50.0, "n": 16}],
+    "coaxial_illumination": [{"part": "matte", "reflectance": 0.3, "shape": (5, 5), "n_panel": 8}, {"plate_thickness_mm": 2.0, "plate_index": 1.6, "panel_mm": 80.0, "panel_distance_mm": 50.0,
+                             "camera_distance_mm": 150.0, "field_mm": 15.0, "telecentric": True, "panel_radiance": np.ones((3, 3))}],
+    "illumination_uniformity": [{"irradiance": np.linspace(3.0, 5.0, 100).reshape(10, 10), "region_fraction": 0.4}],
+    "spc_cusum": [{"signal": [11.0, 10.9], "target": 10.0, "h": 1.0}],
+    "spc_mt_distance": [{"data": _R.normal(5, 1, (20, 3)), "threshold": 1.0}, {**CASES["spc_mt_distance"], "threshold": 1.0}],
+    "gum_standard_uncertainty": [{"table": {"half": np.array([0.5]), "kind": ["uniform"]}, "halfwidth": "half", "distribution": "kind"}],
+    "gum_expanded": [{**CASES["gum_expanded"], "table": {**CASES["gum_expanded"]["table"], "dof": np.array([np.inf, np.inf])}, "correlation": [[1.0, 0.8], [0.8, 1.0]], "level": 0.99},
+                     {"table": {"x": np.array([0.2, 0.3]), "c": np.array([1.0, 2.0]), "nu": np.array([9.0, 20.0])}, "u": "x", "sensitivity": "c", "dof": "nu", "estimate": 5.0,
+                      "lower_bound": 0.0, "upper_bound": 9.0}],
+    "msa_gauge_rr": [{"table": {{"part": "p", "operator": "o", "value": "x"}[k]: v for k, v in CASES["msa_gauge_rr"]["table"].items()}, "part": "p", "operator": "o", "value": "x",
+                      "tolerance": 4.0, "pool_interaction": False, "pool_alpha": 0.1}],
+    "fit_circle_geometric": [{**CASES["fit_circle_geometric"], "max_iterations": 60, "radius_limit_factor": 1e4}],
+    "profile_params": [{"p": np.abs(np.sin(np.arange(60.0))), "dx": 0.2, "n_sampling": 3}],
+    "blob_features": [{"labels": SHAPE.astype(int), "spacing": 0.05}, {"labels": SHAPE.astype(int), "only": [1]}],
+    "optical_budget": [{"na": 0.1}, {"f_number": 4.0, "coc_um": 9.0}, {"f_number": 22.0, "focal_mm": 8.0, "working_distance_mm": 3000.0}],
+    "depth_of_field": [{"subject_mm": 20000.0}],
+    "interface_budget": [{**CASES["interface_budget"], "line_scan": True}, {**CASES["interface_budget"], "links": 2, "efficiency": 0.7}],
+    "wavefront_stats": [{**CASES["wavefront_stats"], "radial": 64, "angular": 96}],
+    "speckle_statistics": [{**CASES["speckle_statistics"], "roi": (0, 16, 4, 30), "upsample": 2}],
+    "fabry_perot_response": [{"length_m": 0.3, "wavelength_nm": 1550.0, "itm_transmittance": 0.1, "etm_transmittance": 0.02, "itm_loss": 0.01, "etm_loss": 0.02}],
+    "oct_design": [{"mode": "ss", "linewidth_nm": 0.1, "n_pixels": 1024, "wl_min_nm": 780.0, "wl_max_nm": 900.0, "grid": "k", "window": "hamming", "beam_waist_um": 5.0,
+                    "photons_mirror_per_pixel": 1e6, "photons_ref_per_pixel": 1e7, "eta": 0.5, "sigma_d": 3.0, "reflectivity": 1e-3},
+                   {"spectrometer_fwhm_px": 2.0, "focal_mm": 30.0, "beam_diameter_mm": 3.0}],
+    "itof_noise_budget": [{"signal_electrons": 900.0, "demod_contrast": 0.3, "ambient_electrons": 50.0}],
+    "photon_uncertainty": [{"counts": np.array([[7.0, 3.0]]), "relative": True}],
+    "plane_flatness_error": [{"points": _PLATE}, {"points": _PLATE, "exclude_fraction": 0.02}],
+    "sphere_probing_error": [{"points": _SPHERE, "calibrated_diameter": 24.0}, {"points": _SPHERE, "calibrated_diameter": 24.0, "exclude_fraction": 0.02}],
+    "distance_line_line": [{"p1": np.zeros(3), "d1": np.array([1.0, 0.0, 0.0]), "p2": np.array([5.0, 3.0, 4.0]), "d2": np.array([-2.0, 0.0, 0.0])}],
+    **{name: [{"v": _TWO_PIECES.astype(float), "a": 0.2, "b": 0.9}] for name in _REGIONS},
+}
+
+
+def _calls(name):
+    """この op を試す呼び方: 例・省ける引数を全部省いた例・枝を選ぶ呼び方。"""
+    _, defaults = _call(name)
+    return [CASES[name], {k: v for k, v in CASES[name].items() if defaults[k] is inspect.Parameter.empty or name in _REGIONS or (name, k) in _NEEDED}, *VARIANTS.get(name, [])]
+
+
+#: 既定値では op が答えない引数(どちらか一方を渡す決まり)。
+_NEEDED = {("optical_budget", "f_number")}
 
 
 def test_every_formula_says_what_the_operation_computes():
-    assert set(CASES) == set(formula_ops.OP_FORMULAS)
+    """例でも、**op の既定値のまま**でも、枝を選ぶ引数でも。どの式もどこかで成り立ち、どの呼び方でも答えごとに 1 つの式が成り立つ。"""
+    assert set(CASES) == set(formula_ops.OP_FORMULAS) and set(formula_ops.MORE_FORMULAS) <= set(CASES) and set(VARIANTS) <= set(CASES)
     pytest.importorskip("skimage")
-    assert set(formula_ops.MORE_FORMULAS) <= set(CASES)
-    wrong = [(name, row) for name in CASES for row in range(1 + len(formula_ops.MORE_FORMULAS.get(name, ()))) if not _agrees(name, row)]
-    assert not wrong
+    wrong, never = [], []
+    for name in CASES:
+        rows = _rows(name)
+        held = set()
+        for number, given in enumerate(_calls(name)):
+            found = {row: _agrees(name, row, given) for row in range(len(rows))}
+            wrong += [(name, row, number) for row, ok in found.items() if ok is not None and not ok]
+            now = [row for row, ok in found.items() if ok is not None]
+            held.update(now)
+            answers = [next(iter(rows[row][1].values()))[0] for row in now]
+            every = {next(iter(r[1].values()))[0] for r in rows}
+            if len(set(answers)) != len(answers) or set(answers) != every:
+                wrong.append((name, "answers", number, answers))
+            chosen = formula.op_formula(name, given)
+            if [f["formula"] for f in [chosen, *chosen["more"]]] != [formula.op_formula(name)["formula"] if row == 0 else formula.op_formula(name)["more"][row - 1]["formula"] for row in now]:
+                wrong.append((name, "op_formula", number))
+        never += [(name, row) for row in range(len(rows)) if row not in held]
+    assert not wrong and not never
+
+
+def test_every_argument_is_in_the_formula_or_was_tried():
+    """省ける引数を数え直す: 式の表に出るか、変えて試したか。新しい引数が op に足されると、ここで落ちる。"""
+    silent = []
+    for name in CASES:
+        _, defaults = _call(name)
+        written = set(re.findall(r"[A-Za-z_]\w*", " ".join([w for _, symbols, when, _ in _rows(name) for w in [when, *(v for v, _ in symbols.values())]])))
+        tried = {k for given in [CASES[name], *VARIANTS.get(name, [])] for k in given}
+        silent += [(name, k) for k in defaults if k not in written | tried]
+    assert silent == []
+
+
+@pytest.mark.parametrize("name, given, says", [
+    ("fresnel_dielectric", {"polarization": "s"}, "polarization == 's'"), ("fresnel_dielectric", {"polarization": "S", "cos_i": 0.5}, "polarization == 's'"),
+    ("photon_uncertainty", {"relative": True}, "relative == True"), ("fresnel_dielectric", {"cos_i": [0.9, 0.1], "n1": 1.5, "n2": 1.0}, "polarization == 'unpolarized'")])
+def test_the_condition_stands_below_the_formula_everywhere(name, given, says, tmp_path):
+    """窓・LaTeX・報告書・MCP・ヘルプのどれでも、式のすぐ下に条件が出る。"""
+    import zipfile
+
+    import fullseye_view_formula_model as model
+    found = formula.op_formula(name, given)
+    assert found["when"].startswith(says) and found["latex"].count(r"\text{only when ") == 1
+    spoken = "only when " + says
+    line = model.Line(model.pack(found["latex"], kind="formula")["meta"]["lines"][0])
+    words = line.steps[1][3]
+    assert len(line.steps) == 2 and "".join(n.text for n in words).startswith(spoken)              # 窓
+    layout = model.Layout([line], 22, 420)
+    assert layout.width <= 420 and len({p.y for p in layout.parts if p.step == 1}) >= (2 if len(words) > 6 else 1)      # 狭い窓では折る。切れない
+    assert model.read_tex(found["latex"]) == ([found["latex"]], "")                                 # MCP の text はここを通る
+    for kind in ("docx", "pptx", "html"):
+        path = tmp_path / ("f." + kind)
+        getattr(formula, "write_formula_" + kind)(str(path), [found["latex"]])
+        if kind == "html":
+            text = path.read_text(encoding="utf-8")
+        else:
+            with zipfile.ZipFile(path) as z:
+                text = " ".join(z.read(n).decode("utf-8") for n in z.namelist() if n.endswith("document.xml") or "slides/slide" in n and n.endswith(".xml"))
+        import html
+        assert spoken in html.unescape(text).replace("\u00a0", " "), kind
+    records = opdocs._records()
+    page = opdocs._op_md(next(r for r in (records[0] if isinstance(records[0], list) else records) if r["name"] == name), name + ".md", {})
+    assert page.index("$$" + found["formula"] + "$$") < page.index("この式が成り立つのは次の時だけ: `" + found["when"])
+
+
+def test_the_condition_stays_with_the_numbers():
+    import fullseye_view_formula_model as model
+    latex = formula.op_formula("photon_uncertainty", {"relative": True})["latex"]
+    r = formula.formula_values(latex, {"n": 30.0, "n_0": 0.0})
+    assert r["value"] == pytest.approx(30 ** -0.5) and r["latex"].endswith(r"\\ \text{only when relative == True} \end{gathered}") and "only when" not in r["answer"]
+    line = model.Line(model.pack(latex, kind="formula", values={"n": 30.0, "n_0": 0.0})["meta"]["lines"][0])
+    assert [s[0] for s in line.steps] == ["formula", "with values", "answer", ""] and line.text().endswith("(only when relative == True)")
+
+
+def test_arguments_that_the_operation_does_not_have_are_refused():
+    with pytest.raises(formula.FormulaError, match="polarization"):
+        formula.op_formula("fresnel_dielectric", {"polarisation": "s"})
+    with pytest.raises(formula.FormulaError, match="dict"):
+        formula.op_formula("fresnel_dielectric", ["s"])
+    assert len(formula.op_formula("fresnel_dielectric", {})["more"]) == 1                            # cos_i が無いので、全反射かどうかは決まらない
+
+
+def test_words_and_notes_are_explained_in_every_language():
+    used = {w for name in CASES for _, symbols, when, _ in _rows(name) for w in formula_ops._words_in(" ".join([when, *(v for v, _ in symbols.values())]))}
+    assert used == set(formula_ops.WORDS)
+    assert {note for name in CASES for *_, note in _rows(name) if note} == set(formula_ops.NOTES)
+    for english, japanese in [("This formula holds only when", "この式が成り立つのは次の時だけ:"), *formula_ops.NOTES.items(), *formula_ops.WORDS.values()]:
+        assert opdocs.T(japanese, "en") == english
+        assert all(opdocs.T(japanese, lang) not in (japanese, english) for lang in ("zh", "tw", "ko", "de", "hi")), japanese
 
 
 def test_an_operation_with_several_answers_has_several_formulas():
     more = formula.op_formula("depth_of_field")["more"]
-    assert [next(iter(f["symbols"].values()))["is"] for f in more] == ["near_mm", "far_mm"] and formula.op_formula("airy_radius_um")["more"] == []
+    assert [next(iter(f["symbols"].values()))["is"] for f in more] == ["near_mm", "far_mm", "far_mm"] and formula.op_formula("airy_radius_um")["more"] == []
     records = opdocs._records()
     record = next(r for r in (records[0] if isinstance(records[0], list) else records) if r["name"] == "depth_of_field")
     page = opdocs._op_md(record, "depth_of_field.md", {})
-    assert page.count("$$") == 6 and "far_mm" in page
+    assert page.count("$$") == 8 and "far_mm" in page
 
 
 def test_a_textbook_form_is_shown_only_where_it_differs():
@@ -204,7 +439,7 @@ def test_a_wrong_name_or_unit_in_the_table_is_noticed(monkeypatch, symbol, entry
 
 def test_symbols_are_readable_without_latex():
     s = formula.op_formula("scherrer_size")["symbols"]
-    assert s[r"\theta"] == {"is": "two_theta / 2", "unit": "deg", "plain": "θ"} and s[r"\beta_{0}"]["plain"] == "β_0"
+    assert s[r"\theta"] == {"is": "two_theta / 2", "unit": "deg", "plain": "θ", "means": ""} and s[r"\beta_{0}"]["plain"] == "β_0"
     assert formula_ops.plain_symbol("C_{pk}") == "C_pk" and formula_ops.plain_symbol(r"\mathrm{PSNR}") == "PSNR"
 
 

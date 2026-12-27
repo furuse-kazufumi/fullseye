@@ -173,7 +173,7 @@ def formula_values(latex, values, unit="", digits=4, answer=None, units=True):
     first, second, third = f.lines()
     whole = f.aligned()
     return {"formula": first, "substituted": second, "answer": third, "latex": whole, "text": f.plain, "value": float(f.value), "error": f.error, "unit": f.unit,
-            "symbols": f.table(), "packages": formula_tree.packages(formula_tree.parse(whole)), "notes": list(f.notes)}
+            "symbols": f.table(), "packages": formula_tree.packages(formula_tree.parse(whole)), "notes": [*f.notes, *f.below_text]}
 
 
 def result_latex(value, kind=None, digits=4, names=("x", "y"), errors=None, columns=None, units=None):

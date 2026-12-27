@@ -1575,11 +1575,24 @@ def _op_md(rec, path, by_name, lang="ja", verbatim_doc=None):
         import formula_ops
         if name in formula_ops.OP_FORMULAS:                    # 式の表を持つ op: 組んだ式と、記号がどの引数か
             found = formula_ops.op_formula(name)
+
+            def _symbols(table):
+                return " · ".join("%s = `%s`%s" % (v["plain"], v["is"], " [%s]" % v["unit"] if v["unit"] else "") for v in table.values())
+            words = []
             for one in [found, *found["more"]]:
-                lines += ["", "$$" + one["latex"] + "$$", "", " · ".join(
-                    "%s = `%s`%s" % (v["plain"], v["is"], " [%s]" % v["unit"] if v["unit"] else "") for v in one["symbols"].values()), ""]
+                lines += ["", "$$" + one["formula"] + "$$", ""]
+                if one["when"]:                                # 引数で計算が変わる op: 成り立つ条件を式のすぐ下に
+                    lines += [T("この式が成り立つのは次の時だけ:", lang) + " `" + one["when"] + "`", ""]
+                if one["note"]:
+                    lines += [T(formula_ops.NOTES[one["note"]], lang), ""]
+                lines += [_symbols(one["symbols"]), ""]
+                words += [w for v in [*one["symbols"].values(), {"is": one["when"]}] for w in formula_ops._words_in(v["is"])]
             if found["textbook"]:                              # 教科書の式と違う計算をする op は、違いを並べて見せる
                 lines += [T("教科書の形(この op の計算とは違う):", lang), "", "$$" + found["textbook"] + "$$", ""]
+                if found["textbook_symbols"]:
+                    lines += [_symbols(found["textbook_symbols"]), ""]
+                    words += [w for v in found["textbook_symbols"].values() for w in formula_ops._words_in(v["is"])]
+            lines += ["- `%s`: %s" % (w, T(formula_ops.WORDS[w][1], lang)) for w in dict.fromkeys(words)]
         # **実測で確定した事実**は docstring と別枠で、読み手の言語で出す。
         # docstring に混ぜると「原文のままです」の断りに巻き込まれる。
         for _fl in render_facts(rec.get("measured"), lang):

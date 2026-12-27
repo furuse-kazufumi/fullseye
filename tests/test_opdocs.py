@@ -769,8 +769,9 @@ def test_chrome_translation_keys_are_real_source_strings():
     import ast
     # ★2026-10-12: 図が無い理由(``gen_op_figures.DOMAIN_MISMATCH`` の値)も ``T()`` を通すので、その表の原文もキーとして正しい
     lits = set()
-    for f in ("opdocs.py", "gen_op_figures.py"):
-        src = open(os.path.join(ROOT, "tools", f), encoding="utf-8").read()
+    # ★2026-12-27: 式の断りと言葉の説明(``formula_ops.NOTES`` / ``WORDS``)も ``T()`` を通す。使われている事は test_formula_help が見る
+    for f in ("tools/opdocs.py", "tools/gen_op_figures.py", "formula_ops.py"):
+        src = open(os.path.join(ROOT, f), encoding="utf-8").read()
         lits |= {n.value for n in ast.walk(ast.parse(src))
                  if isinstance(n, ast.Constant) and isinstance(n.value, str)}
     with open(os.path.join(ROOT, "docs", "i18n", "opdocs.json"), encoding="utf-8") as f:

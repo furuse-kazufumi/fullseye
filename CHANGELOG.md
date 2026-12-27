@@ -19,6 +19,11 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   - `write_formula_docx`, `write_formula_pptx`, `write_formula_html`: files with equations that can be edited.
   - A window: `fullseye.show(r"E = mc^2", kind="formula")`, `fullseye show "E = mc^2" --kind formula`, and the MCP tool `fullseye_show`.
   - Help pages typeset `$$...$$`; 85 operations (optics, sensors, lighting, statistics, uncertainty, fits, distances, image quality, shape features) have their formula, some of them several (`formula.op_formula`), and a test compares each with what the operation returns. Where an operation computes something else than the textbook form, the page shows both.
+    The arguments of a call select the formula: `op_formula("fresnel_dielectric", {"polarization": "s"})`; without them every branch is listed. A formula that
+    holds only for some arguments says so on the line below it, in the window, in LaTeX, in reports and over MCP. The test compares each formula at the
+    defaults of the operation, too.
+- `solid_angle_light`: the new key `part_projected_solid_angle_sr`, π sin²α cos(tilt), is what the part receives per unit radiance, as in `irradiance_map`.
+  `projected_solid_angle_sr` stays the value for a surface that faces the light.
 - Not yet tried: opening the files in Word and PowerPoint, pasting into Word, and a real TeX.
 - The glyphs come from STIX Two Math (SIL Open Font License 1.1).
 

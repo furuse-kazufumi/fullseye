@@ -207,7 +207,7 @@ class Line:
         Node = formula_tree.Node
         if "values" in entry:
             f = self.filled = formula_fill.Filled(entry["latex"], entry["values"], entry["unit"], entry["name"], entry["digits"], entry.get("answer"), entry["units"])
-            answer = formula_tree.parse(f.answer).kids
+            answer, below = formula_tree.parse(f.answer).kids, f.below
             self.owner = {**f.owner, **{id(n): "=" for k in [*f.left, *answer] for n in k.walk()}}      # "=" は答えの記号
             sign = Node("sym", text="=" if f.sign == "=" else "≈", cls="rel")
             equal = Node("sym", text="=", cls="rel")
@@ -216,12 +216,16 @@ class Line:
             else:
                 self.steps = [("formula", [], None, f.right.kids), ("with values", [], equal, f.filled.kids), ("answer", [], sign, answer)]
         else:
-            tree = formula_tree.parse(entry["latex"]).kids
+            tree, below = formula_tree._split_lines(formula_tree.parse(entry["latex"]))
+            tree = tree.kids
             at = next((i for i, k in enumerate(tree) if k.kind == "sym" and k.cls == "rel" and i), None)
             if at is None or at == len(tree) - 1:
                 self.steps = [("", [], None, tree)]
             else:
                 self.steps = [("", tree[:at], tree[at], tree[at + 1:])]
+        words = " ".join(k.text for row in below for k in row.kids).split()        # 成り立つ条件は、式のすぐ下(値があれば答えの下)に、窓の幅で折って出す
+        if words:
+            self.steps.append(("", [], None, [Node("text", text=w + " ") for w in words]))
 
     @property
     def latex(self):
@@ -229,7 +233,7 @@ class Line:
 
     def text(self):
         """One line for a list and for an AI."""
-        return self.filled.lines()[2] if self.filled else self.entry["latex"]
+        return "".join([self.filled.lines()[2], *(" (%s)" % s for s in self.filled.below_text)]) if self.filled else self.entry["latex"]
 
 
 def _breaks(nodes):
@@ -249,6 +253,13 @@ def wrap(nodes, width, measure):
     """The row as several rows that are no wider than *width*, if there are places to break. ``measure(nodes)`` is the width of a row."""
     if measure(nodes) <= width:
         return [nodes]
+    if all(n.kind == "text" for n in nodes):                      # words below a formula: between any two of them
+        rows = [[]]
+        for n in nodes:
+            if rows[-1] and measure(rows[-1] + [n]) > width:
+                rows.append([])
+            rows[-1].append(n)
+        return rows
     first, second, last = _breaks(nodes)
     rows, start, places = [], 0, sorted(first + second + last)
     while start < len(nodes):

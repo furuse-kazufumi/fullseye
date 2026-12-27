@@ -505,7 +505,8 @@ class Filled:
             raise FormulaError("digits is a whole number from 1 to 15, not %r" % (digits,))
         self.digits, self.units, self.unit, self.name, self.notes = int(digits), bool(units), str(unit or "").strip(), str(name or ""), []
         unit_latex(self.unit)
-        self.formula = formula_tree.latex(formula_tree.parse(source))
+        source, self.below = formula_tree._split_lines(formula_tree.parse(source))      # 式の下の字の行(成り立つ条件)は計算に入れず、答えの下に残す
+        self.formula = formula_tree.latex(source)
         self.tree = formula_tree.parse(self.formula)
         self.symbols, self._keys, self.owner = {}, {}, {}
         for key, spec in values.items():
@@ -769,6 +770,12 @@ class Filled:
 
     # -- out ------------------------------------------------------------------ #
     @property
+    def below_text(self):
+        """The lines below the formula as one plain sentence in a list; empty when there are none."""
+        said = " ".join(n.text for row in self.below for n in row.kids)
+        return [said] if said else []
+
+    @property
     def substituted(self):
         return formula_tree.latex(self.filled)
 
@@ -786,6 +793,7 @@ class Filled:
         else:
             rows = [right + " & = " + self.substituted]
         text = "\\begin{aligned} %s \\end{aligned}" % " \\\\ ".join([*rows, "& %s %s" % (self.sign, self.answer)])
+        text = r"\begin{gathered} %s \end{gathered}" % r" \\ ".join([text, *map(formula_tree.latex, self.below)]) if self.below else text
         return formula_tree.latex(formula_tree.parse(text))
 
     def table(self):
