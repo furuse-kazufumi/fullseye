@@ -6,7 +6,7 @@ Tablets, screws, parts, cells, grains. Give one photo of things laid out side by
 
 ## 1. Take the photo
 
-- Use a plain background that clearly differs from the objects in brightness or colour.
+- Use a plain table without scratches or paint, which can be counted as objects. It should clearly differ from the objects in brightness or colour.
 - Do not let objects lie on each other. Round ones may touch. Squares and bars that lie face to face are counted as one, so keep them apart.
 - Shoot from straight above. An oblique view mixes in side faces and objects behind.
 - Make the radius of one object at least 12 pixels.
@@ -98,7 +98,7 @@ Photos of mixed shapes always get the `mixed` warning: 82 of the black cloth pho
 
 `--one` was checked on 54 drawn pictures of 20 equal parts with a waist. With the parts apart, the error of the count is 0 % (67 to 100 % without it). Parts joined by a contact as thick as the waist are not cut, but always named by `unlike`.
 
-On real photos it helps far less. Of 27 photos with two or more equal industrial parts (ITODD), 7 had the right count without `--one` and 8 with it. Every wrong photo had some warning, but in 5 of them `unlike` was missing. The main mistakes are cutting parts at the light and dark of their surface, and counting scratches and paint on the table.
+On real photos it helps far less. Of 27 photos with two or more equal industrial parts (ITODD), 7 had the right count without `--one` and 13 with it. Every wrong photo had some warning. With `--one`, anything below 35 % of the object shown is left out as a scratch or dirt (10 % otherwise). Most of the mistakes that remain are parts cut at the light and dark of their surface.
 
 When all parts lie face to face in pairs, the sizes cannot show it and there is no warning. Keep them apart, or show a single one with `--one`.
 

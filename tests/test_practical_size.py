@@ -33,21 +33,8 @@ def test_known_sizes_lie_inside_of_the_uncertainty(blur):
     r = size.run(plate(blur), items(), SCALE)
     for name, true in {"A": 8.0, "B": 5.0, "width": 50.0, "pitch": 40.0}.items():
         c = r["items"][name]
-        assert abs(c["value"] - true) < c["U"] < 0.04 and c["verdict"] == "OK"
-    assert r["verdict"] == "OK"
-
-
-def test_near_a_limit_is_unknown_and_beyond_it_is_ng():
-    photo = plate()
-    assert size.run(photo, items(A=8.05), SCALE)["items"]["A"]["verdict"] == "unknown"
-    far = size.run(photo, items(A=8.2), SCALE)
-    assert far["items"]["A"]["verdict"] == "NG" and far["verdict"] == "NG"
-
-
-def test_a_tolerance_narrower_than_the_measurement_is_never_judged():
-    for nominal in (8.0, 8.012, 8.3):
-        c = size.run(plate(), items(tol=0.002, A=nominal), SCALE)["items"]["A"]
-        assert c["verdict"] == "unknown" and "narrower" in c["reason"]
+        assert abs(c["value"] - true) < c["U"] < 0.04 and c["verdict"] == "unknown" and "without a master" in c["reason"]
+    assert r["verdict"] == "unknown"                                  # an estimate is never OK or NG
 
 
 @pytest.mark.parametrize("scale, word", [(None, "scale is not known"), ({"mm_per_px": 0.1, "u": 0.0}, "bend of the lens")])
@@ -101,10 +88,10 @@ def test_u_covers_the_near_side_of_a_tilted_camera():
     im = _seen([(150, 300, 60), (1050, 300, 60)], tilt=5.0)
     scale = {"circle": [150, 300, 58], "diameter": 20.0, "lens": 0.0}
     r = size.run(im, [{"name": "far", "circle": [1050, 300, 62], "nominal": 20.0, "tol": 0.3}], scale)["items"]["far"]
-    assert abs(r["value"] - 20.0) > 0.5 and abs(r["value"] - 20.0) < r["U"] and r["verdict"] != "NG"
+    assert abs(r["value"] - 20.0) > 0.5 and abs(r["value"] - 20.0) < r["U"]
     flat = {**scale, "tilt": 0.05, "distance": float("inf")}           # a fixture and a telecentric lens: U is small again
     r = size.run(_seen([(150, 300, 60), (1050, 300, 60)]), [{"name": "far", "circle": [1050, 300, 62], "nominal": 20.0, "tol": 0.3}], flat)["items"]["far"]
-    assert r["verdict"] == "OK" and abs(r["value"] - 20.0) < r["U"] < 0.1
+    assert abs(r["value"] - 20.0) < r["U"] < 0.1
 
 
 def test_outer_takes_the_rim_and_not_the_pattern():
@@ -120,11 +107,86 @@ def test_outer_says_when_the_rim_is_not_clear():
     assert r["value"] is None and "rim is not clear" in r["reason"] and r["verdict"] == "unknown"
 
 
-def test_what_is_not_known_is_not_ok():
-    im = _seen([(300, 300, 100), (800, 300, 80)])
-    items = [{"name": "a", "circle": [800, 300, 80], "nominal": 16.0, "tol": 2.0}, {"name": "b", "circle": [300, 300, 100]}]
-    fixed = {"mm_per_px": 0.1, "lens": 0.0, "tilt": 0.05}
-    r = size.run(im, items, fixed)
-    assert r["verdict"] == "unknown" and "how sure" in r["items"]["a"]["reason"] and r["unit"] == "mm"
-    r = size.run(im, items, {**fixed, "u": 0.0})
-    assert r["verdict"] == "OK" and any("not part of the verdict: b" in n for n in r["notes"])
+def test_an_unknown_error_of_the_scale_is_said():
+    r = size.run(plate(), items(), {"mm_per_px": 0.1, "lens": 0.0})
+    assert r["verdict"] == "unknown" and "how sure" in r["items"]["A"]["reason"] and r["unit"] == "mm"
+
+
+# ---- against a master ----
+
+def lit(seed, hole=0.0, lamp=30.0, blur=1.0, gain=1.0, zoom=1.0, tilt=0.0, at=None):
+    """A plate with two holes (80 and 50 px) whose chamfer shines on the side of the lamp, laid down a little differently each time.
+
+    ``hole`` = how much larger both holes are, in px. The true size is the inner edge of the chamfer."""
+    rng = np.random.default_rng(seed)
+    dx, dy = rng.uniform(-6, 6, 2) if at is None else at
+    n, im, L = 4, np.zeros((360, 520)), np.radians(lamp)
+    y, x = np.mgrid[:360, :520].astype(float)
+    for sy in (np.arange(n) + 0.5) / n - 0.5:
+        for sx in (np.arange(n) + 0.5) / n - 0.5:
+            u, v = (x + sx - 260) / zoom / np.cos(np.radians(tilt)) - dx, (y + sy - 180) / zoom - dy
+            val = np.where((np.abs(u) < 220) & (np.abs(v) < 140), 0.7, 0.15)
+            for cx, d in ((-110, 80 + hole), (110, 50 + hole)):
+                r = np.hypot(u - cx, v)
+                val[r < d / 2] = 0.15
+                ring = (r >= d / 2) & (r < d / 2 + 2.5)
+                val[ring] = 0.7 * (0.6 + 0.5 * ((u[ring] - cx) * np.cos(L) + v[ring] * np.sin(L)) / r[ring])
+            im += val / n ** 2
+    return np.clip(ndimage.gaussian_filter(im, blur) * gain + rng.normal(0, 0.004, im.shape), 0, 1)
+
+
+def wanted(tol=0.06, **more):
+    return [{"name": "A", "circle": [150, 180, 42], "nominal": 8.0, "tol": tol, "master": 8.0, "u_master": 0.001, **more},
+            {"name": "B", "circle": [370, 180, 27], "nominal": 5.0, "tol": tol, "master": 5.0, "u_master": 0.001, **more}]
+
+
+@pytest.fixture(scope="module")
+def master():
+    return [lit(0, at=(0, 0))] + [lit(s) for s in range(1, 5)]
+
+
+def test_the_master_takes_away_what_light_and_chamfer_do(master):
+    photo = lit(20, hole=0.3)                                         # 0.03 mm larger than the master
+    alone = size.run(photo, [{"name": "A", "circle": [150, 180, 42]}], {"mm_per_px": 0.1, "u": 0.0, "lens": 0.0, "tilt": 0.0})["items"]["A"]
+    assert abs(alone["value"] - 8.03) > 0.05                          # the chamfer is in it
+    r = size.run(photo, wanted(), master=master)
+    for name, true in (("A", 8.03), ("B", 5.03)):
+        c = r["items"][name]
+        assert abs(c["value"] - true) < 0.012 and c["U"] < 0.025 and c["verdict"] == "OK"
+    assert r["verdict"] == "OK"
+    assert size.run(lit(21, hole=1.5), wanted(), master=master)["verdict"] == "NG"
+    near = size.run(lit(22, hole=0.6), wanted(), master=master)["items"]["A"]
+    assert near["verdict"] == "unknown" and "limit lies inside" in near["reason"]
+    assert "narrower" in size.run(photo, wanted(tol=0.001), master=master)["items"]["A"]["reason"]
+
+
+@pytest.mark.parametrize("other, word", [({"gain": 0.6}, "light"), ({"blur": 2.6}, "focus"), ({"tilt": 12.0}, "oval")])
+def test_a_part_taken_otherwise_than_the_master_is_not_judged(master, other, word):
+    r = size.run(lit(23, **other), wanted(tol=1.0), master=master)
+    assert r["verdict"] == "unknown" and any(word in c["reason"] for c in r["items"].values())
+
+
+@pytest.mark.parametrize("other", [{"zoom": 1.004}, {"zoom": 0.996}, {"tilt": 3.0}])
+def test_a_camera_that_moved_a_little_is_in_u(master, other):
+    """0.4 % nearer adds 0.03 mm to 8 mm: it must not become an NG, nor hide in a small U."""
+    r = size.run(lit(25, **other), wanted(tol=0.02), master=master)
+    for name, true in (("A", 8.0), ("B", 5.0)):
+        c = r["items"][name]
+        assert c["verdict"] != "NG" and abs(c["value"] - true) < c["U"]
+
+
+def test_what_is_not_known_of_the_master_is_not_ok(master):
+    photo = lit(24)
+    r = size.run(photo, wanted(), master=master[:1])
+    assert r["verdict"] == "unknown" and "at least 5" in r["items"]["A"]["reason"]
+    two, five = (size.run(photo, wanted(), master=master[:n])["items"]["A"]["U"] for n in (2, 5))
+    assert two > five
+    left = [{k: v for k, v in it.items() if k != "u_master"} for it in wanted()]
+    assert "how sure" in size.run(photo, left, master=master)["items"]["A"]["reason"]
+    left = [wanted()[0], {k: v for k, v in wanted()[1].items() if k not in ("nominal", "tol")}]
+    r = size.run(photo, left, master=master)
+    assert r["verdict"] == "OK" and any("not part of the verdict: B" in n for n in r["notes"])
+    with pytest.raises(ValueError, match="not both"):
+        size.run(photo, wanted(), {"mm_per_px": 0.1}, master=master)
+    with pytest.raises(ValueError, match="does not look like|not found"):
+        size.run(np.random.default_rng(0).random((360, 520)), wanted(), master=master)

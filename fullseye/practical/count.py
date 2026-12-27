@@ -301,8 +301,9 @@ def decide(have: dict, fixed: dict, one=None) -> tuple[dict, list[dict], dict]:
            + " (spread of the sizes %s)" % ", ".join("%g: %.2f" % x for x in tries.items()))
     if v["split"] > 0 and one is None:
         typical = _typical(_areas(fs.ledger.blob_split(pieces, fs.ledger.blob_seeds(depth, h=v["split"]), depth)))
-    settle("min_area", int(round(0.1 * typical)), "ふつうの物の面積(%d 画素)の 1 割より小さい物はごみ" % typical,
-           "below a tenth of the area of a typical object (%d px) it is dirt" % typical)
+    part = 0.1 if one is None else 0.35                               # shown one: scratches and paint on the table are not like it
+    settle("min_area", int(round(part * typical)), "ふつうの物の面積(%d 画素)の %d %% より小さい物はごみ" % (typical, 100 * part),
+           "below %d %% of the area of a typical object (%d px) it is dirt" % (100 * part, typical))
     return v, why, facts
 
 

@@ -1,25 +1,32 @@
-"""Practical series: measure holes, widths and distances in one photo finer than a pixel, in mm, and judge them against tolerances.
+"""Practical series: measure holes, widths and distances in photos and judge them against tolerances, by comparison with a master.
+
+Camera, lamp and fixture stay as they are. Take a photo of a part whose sizes are known (the master) at least five times, laid down again
+each time, then the parts:
 
     from fullseye.practical import size
-    r = size.run("plate.png", scale={"mm_per_px": 0.1, "u": 0.00002, "lens": 0.02}, items=[
-        {"name": "hole A", "circle": [300, 350, 40], "nominal": 8.0, "tol": 0.05},       # x, y, radius in px, roughly
-        {"name": "hole B", "circle": [700, 350, 25], "nominal": 5.0, "tol": 0.05},
-        {"name": "width", "across": [500, 100, 500, 600], "nominal": 50.0, "tol": 0.1},  # from one edge to the other, roughly
-        {"name": "pitch", "between": ["hole A", "hole B"], "nominal": 40.0, "tol": 0.05}])
+    items = [{"name": "hole A", "circle": [300, 350, 40], "master": 8.002, "u_master": 0.001, "nominal": 8.0, "tol": 0.05},
+             {"name": "hole B", "circle": [700, 350, 25], "master": 5.001, "u_master": 0.001, "nominal": 5.0, "tol": 0.05},
+             {"name": "width", "across": [500, 100, 500, 600], "master": 50.010, "u_master": 0.002, "nominal": 50.0, "tol": 0.1},
+             {"name": "pitch", "between": ["hole A", "hole B"], "master": 40.0, "u_master": 0.002, "nominal": 40.0, "tol": 0.05}]
+    r = size.run("part.png", items, master=["master1.png", "master2.png", "master3.png", "master4.png", "master5.png"])
 
-``scale`` says how px become mm: ``mm_per_px`` with its standard uncertainty ``u``; or ``circle`` with a known ``diameter`` (a gauge or a coin
-that lies in the plane of the part); or ``board``, a photo of a checkerboard in the plane of the part (``corners`` = inner corners across and
-down, ``pitch`` in mm), which also removes a tilt of the camera and the bend of the lens. Without a board give ``lens``, the largest
-distortion in percent from the data sheet (0 for a telecentric lens): one photo cannot show it, so without it nothing is judged. ``tilt`` is
-the largest tilt of the camera in degrees when a fixture keeps it small (2 when not given; it is part of U). A tilted camera shows the near
-side larger, so U grows with the way from the place of the scale (the known circle, or the middle of the photo) to the thing measured: put
-the coin next to it. ``distance`` = camera to part in mm (infinity for a telecentric lens); without it a wide phone lens is assumed. Edges are taken in the middle of the slope (the steepest point).
+``circle`` (x, y, radius) and ``across`` (from one edge to the other) are rough places in the first photo of the master, in px; they are
+followed in the others when the part is shifted or turned a little. ``master`` is the size from its certificate, ``u_master`` the standard
+uncertainty. The master must be made like the parts, with the same chamfer and surface: 0.1 mm more chamfer looks like another size, and no photo
+tells the two apart. The answer is that size plus the difference seen: what lamp, chamfer and blur do to an edge is in both photos and cancels.
 
-A circle with ``"outer": True`` is taken at the outermost edge that goes round (a coin, a stamped or printed part); otherwise at the strongest.
+Every value comes with U (95 %, ``gum_expanded``): repetition (the scatter of the photos of the master, the largest part as a rule), master,
+scale, sight (how differently the edges look), view (by how much the photo is larger or smaller somewhere than that of the master: a camera
+that came nearer or tilted, or a part that is larger as a whole; one photo cannot tell which, so then the answer is unknown). OK = all of value - U .. value + U is inside of the tolerance, NG = all of it is outside,
+otherwise unknown, with the reason. When the light, the focus or the roundness is not that of the master, nothing is judged.
 
-Every value comes with U, the expanded uncertainty (k = 2): noise, edge, light (how far other fair rules put the edge elsewhere: chamfers,
-halos), scale, tilt, lens. OK = the whole interval value - U .. value + U is inside of the tolerance,
-NG = all of it is outside, otherwise unknown, with the reason.
+Without a master there is an estimate and never OK or NG: ``size.run(photo, items, scale=...)``, where ``scale`` is ``mm_per_px`` with its
+standard uncertainty ``u``; or ``circle`` with a known ``diameter`` in the plane of the part; or ``board``, a photo of a checkerboard there
+(``corners`` = inner corners across and down, ``pitch`` in mm), which removes the tilt of the camera and the bend of the lens. Without a board
+give ``lens``, the largest distortion in percent. ``tilt`` = the largest tilt in degrees (2), ``distance`` = camera to part in mm (infinity
+for a telecentric lens; a wide phone lens is assumed): a tilted camera shows the near side larger. Its U: noise, edge, light, scale, tilt, lens.
+
+A circle with ``"outer": True`` is taken at the outermost edge that goes round (a coin, a stamped part), otherwise at the strongest.
 """
 from __future__ import annotations
 
@@ -36,16 +43,16 @@ OVAL = 0.006       # long over short axis - 1 of a circle: more is a tilt (about
 
 
 def _profile(image, points, normals, half=8.0):
-    """The mean brightness along the normals, 0.25 px apart, and the width of the edge from 10 to 90 % of the step."""
+    """The mean brightness along the normals, 0.25 px apart, the width of the edge from 10 to 90 % of the step, and the two levels."""
     from scipy import ndimage
     t = np.arange(-half, half + 0.1, 0.25)
     at = points[:, :, None] + normals[:, :, None] * t
     mean = np.nanmean(ndimage.map_coordinates(image, [at[:, 0], at[:, 1]], order=1, mode="nearest"), axis=0)
-    a, b = mean[:6].mean(), mean[-6:].mean()
+    a, b = float(mean[:6].mean()), float(mean[-6:].mean())
     if abs(b - a) < 1e-6:
-        return np.inf
+        return np.inf, a, b
     q = np.maximum.accumulate((mean - a) / (b - a))
-    return float(np.interp(0.9, q, t) - np.interp(0.1, q, t))
+    return float(np.interp(0.9, q, t) - np.interp(0.1, q, t)), a, b
 
 
 def _ways(image, points, normals, r=None):
@@ -178,10 +185,10 @@ def _circle_once(image, x, y, r, strict=True, p=None):
     if strict and seen < 0.75:
         raise ValueError("only %.0f %% of the circle has an edge" % (100 * seen))
     normals = np.stack([np.sin(a), np.cos(a)], 1)
-    width = _profile(image, p, normals, half=min(8.0, 0.8 * fit["r"]))
+    width, *levels = _profile(image, p, normals, half=min(8.0, 0.8 * fit["r"]))
     bend = min(((width / 2.563) ** 2 + 1.0) / (2 * fit["r"]), 0.2 * fit["r"])       # sigma^2 / 2r, sigma = blur of the photo and of the op
     return {"points": p + bend * normals, "centre": (float(fit["cy"]), float(fit["cx"])), "r": float(fit["r"] + bend), "rms": float(np.std(d)),
-            "normals": normals, "width": width, "n": max(3.0, 2 * np.pi * fit["r"] * seen / CORR), "bend": float(bend),
+            "normals": normals, "width": width, "levels": levels, "n": max(3.0, 2 * np.pi * fit["r"] * seen / CORR), "bend": float(bend),
             "ways": _ways(image, p, normals, fit["r"]) if strict else None}
 
 
@@ -195,13 +202,15 @@ def _line(image, at, along, length, reach):
     for _ in range(3):
         mid = p.mean(0)
         direction = np.linalg.svd(p - mid)[2][0]
+        direction = direction * (1.0 if direction @ along > 0 else -1.0)      # one side stays one side in every photo
         normal = np.array([-direction[1], direction[0]])
         d = (p - mid) @ normal
         keep = np.abs(d - np.median(d)) < max(0.3, 4 * 1.4826 * np.median(np.abs(d - np.median(d))))
         if keep.all() or keep.sum() < 6:
             break
         p = p[keep]
-    return {"points": p, "rms": float(np.std(d)), "n": max(3.0, length / CORR), "width": _profile(image, p, np.repeat(normal[None], len(p), 0)),
+    width, *levels = _profile(image, p, np.repeat(normal[None], len(p), 0))
+    return {"points": p, "rms": float(np.std(d)), "n": max(3.0, length / CORR), "width": width, "levels": levels,
             "ways": _ways(image, p, np.repeat(normal[None], len(p), 0))}
 
 
@@ -238,8 +247,17 @@ def _read(source):
     return a
 
 
-def run(source, items, scale=None) -> dict:
-    """Measure ``items`` and judge them. See the head of this module for the forms of ``items`` and ``scale``."""
+def run(source, items, scale=None, master=None) -> dict:
+    """Measure ``items``; judge them against ``master``. See the head of this module for the forms of ``items``, ``scale`` and ``master``."""
+    if master is not None:
+        if scale is not None:
+            raise ValueError("give a master or a scale, not both: the master is the scale")
+        return _against(source, items, [master] if isinstance(master, (str, Path)) or getattr(master, "ndim", 0) else list(master))
+    return _alone(source, items, scale)
+
+
+def _alone(source, items, scale=None) -> dict:
+    """One photo without a master: an estimate with its uncertainty, never OK or NG."""
     image, scale = _read(source), dict(scale or {})
     H, u_scale, plane, notes, blocked = np.diag([1.0, 1.0, 1.0]), 0.0, False, [], ""
     here = np.array(image.shape) / 2                                   # (row, col): where the scale holds
@@ -296,7 +314,7 @@ def run(source, items, scale=None) -> dict:
                 rad = np.hypot(w[:, 1] - fit["cy"], w[:, 0] - fit["cx"])
                 _, p, q = np.linalg.lstsq(np.c_[np.ones_like(a), np.cos(2 * a), np.sin(2 * a)], rad, rcond=None)[0]
                 per_px, noise = fit["r"] / c["r"], c["rms"] / np.sqrt(c["n"])
-                c.update(value=2 * fit["r"], xy=np.array([fit["cx"], fit["cy"]]), light=2 * float(np.abs(c["ways"]).max()), oval=float(2 * np.hypot(p, q) / fit["r"]), per_px=per_px,
+                c.update(value=2 * fit["r"], xy=np.array([fit["cx"], fit["cy"]]), light=2 * float(np.abs(c["ways"]).max()), oval=float(2 * np.hypot(p, q) / fit["r"]), oval_xy=np.array([p, q]) * 2 / fit["r"], per_px=per_px,
                          parts=(2 * noise, float(np.hypot(2 * EDGE / np.sqrt(3), 0.5 * c["bend"]))), noise_oval=4 * c["rms"] / np.sqrt(c["n"]) / c["r"])
                 circles[name] = c
             elif "across" in it:
@@ -352,28 +370,174 @@ def run(source, items, scale=None) -> dict:
             why = "every circle is oval (%.1f %%): the camera is tilted; put a board in the plane of the part" % (100 * max(ovals))
         if not why and c.get("skew", 0) > 1.0:
             why = "the two edges are not parallel (%.1f degrees)" % c["skew"]
-        c["verdict"], c["reason"] = "unknown", why
-        if c["spec"] and not why:
-            low, high = (judge({"v": c["value"] + s * c["U"]}, {"v": c["spec"]}) for s in (-1, 1))
-            middle = judge({"v": c["value"]}, {"v": c["spec"]})
-            sp = c["spec"]
-            room = 2 * sp["tol"] if "tol" in sp else sp.get("max", np.inf) - sp.get("min", -np.inf)
-            if 2 * c["U"] > room:                                     # both ends can lie outside on opposite sides: that is no NG
-                c["reason"] = "the tolerance is narrower than the measurement (U = %.4f %s, mostly from the %s)" % (c["U"], unit, max(c["u_parts"], key=c["u_parts"].get))
-            elif low.status == high.status == "ok":
-                c["verdict"] = "OK"
-            elif low.status == high.status == "ng":
-                c["verdict"], c["reason"] = "NG", middle.detail
-            else:
-                c["reason"] = "a limit lies inside of value +- U (U = %.4f %s, mostly from the %s)" % (c["U"], unit, max(c["u_parts"], key=c["u_parts"].get))
-        elif not why:
-            c["verdict"], c["reason"] = "not judged", "no tolerance was given"
+        c["verdict"], c["reason"] = "unknown", why or "an estimate only: without a master the light and the chamfer of the edge are part of the size"
+    return {"items": out, "verdict": "unknown", "unit": unit, "notes": notes, "H": H, "image": image}
+
+
+def _limits(c, unit="mm") -> None:
+    """OK when all of value - U .. value + U is inside of the tolerance, NG when all of it is outside, otherwise unknown."""
+    sp = c["spec"]
+    if not sp:
+        c["verdict"], c["reason"] = "not judged", "no tolerance was given"
+        return
+    low, high = (judge({"v": c["value"] + k * c["U"]}, {"v": sp}) for k in (-1, 1))
+    room, most = 2 * sp["tol"] if "tol" in sp else sp.get("max", np.inf) - sp.get("min", -np.inf), max(c["u_parts"], key=c["u_parts"].get)
+    c["verdict"], c["reason"] = "unknown", "a limit lies inside of value +- U (U = %.4f %s, mostly from the %s)" % (c["U"], unit, most)
+    if 2 * c["U"] > room:                                             # both ends can lie outside on opposite sides: that is no NG
+        c["reason"] = "the tolerance is narrower than the measurement (U = %.4f %s, mostly from the %s)" % (c["U"], unit, most)
+    elif low.status == high.status == "ok":
+        c["verdict"], c["reason"] = "OK", ""
+    elif low.status == high.status == "ng":
+        c["verdict"], c["reason"] = "NG", judge({"v": c["value"]}, {"v": sp}).detail
+
+
+# ---- against a master ----
+
+PX = {"mm_per_px": 1.0, "u": 0.0, "lens": 0.0, "tilt": 0.0, "distance": float("inf")}      # sizes in px, everything else cancels in the difference
+
+
+def _follow(first, other):
+    """The turn and shift (2 x 3, on (x, y)) that take a place in ``first`` to the same place in ``other``, how alike the two are, and
+    the mapping (3 x 3) that also lets the plane tilt and the camera come nearer."""
+    k = max(1, int(round(max(first.shape) / 400)))
+    small = [a[:a.shape[0] // k * k, :a.shape[1] // k * k].reshape(a.shape[0] // k, k, -1, k).mean((1, 3)) for a in (first, other)]
+    try:
+        t = fs.ledger.register_ecc(*small, motion="euclidean", levels=None)
+    except ValueError as e:
+        raise ValueError("the part was not found where the master lay: %s" % e) from e
+    w = np.asarray(t["warp"], float)[:2].copy()
+    w[:, 2] = w[:, 2] * k + (k - 1) / 2 * (1 - w[:, :2].sum(1))       # from the centres of the k x k pixels back to those of the photo
+    try:
+        plane = np.asarray(fs.ledger.register_ecc(*small, motion="homography", levels=1, warp_init=t["warp"])["warp"], float)
+    except ValueError:
+        return w, float(t["metric"]), None
+    up = np.array([[k, 0, (k - 1) / 2], [0, k, (k - 1) / 2], [0, 0, 1.0]])
+    return w, float(t["metric"]), up @ plane @ np.linalg.inv(up)
+
+
+def _stretch(it, plane, places) -> float:
+    """By how much (as a share) the picture is larger at this item than in the first photo of the master."""
+    def length(p, q):
+        a, b = _apply(plane, np.array([p, q], float))
+        return np.hypot(*(a - b)) / np.hypot(*np.subtract(p, q))
+    if plane is None:
+        return np.nan
+    if "circle" in it:
+        x, y, r = it["circle"]
+        return (length((x - r, y), (x + r, y)) + length((x, y - r), (x, y + r))) / 2 - 1
+    a = np.reshape(it["across"], (2, 2)) if "across" in it else [places[n] for n in it["between"]]
+    return length(*a) - 1
+
+
+def _moved(items, w):
+    out = []
+    for it in items:
+        it = {k: v for k, v in it.items() if k not in ("nominal", "tol", "min", "max")}
+        if "circle" in it:
+            x, y, r = map(float, it["circle"])
+            it["circle"] = [*(w[:, :2] @ (x, y) + w[:, 2]), r]
+        elif "across" in it:
+            a = np.reshape(np.asarray(it["across"], float), (2, 2))
+            it["across"] = list((a @ w[:, :2].T + w[:, 2]).ravel())
+        out.append(it)
+    return out
+
+
+def _sight(c):
+    """What the light and the focus make of an edge: the other places of the edge, the levels beside it, its width."""
+    v = c["sides"] if "sides" in c else [c]
+    return {"ways": np.concatenate([q["ways"] for q in v]), "levels": np.concatenate([q["levels"] for q in v]), "width": c["width"]} if "ways" in v[0] else None
+
+
+def _against(source, items, masters) -> dict:
+    """The size of the master plus what the part differs from it: what light, chamfer and blur do to an edge is in both, and cancels."""
+    if not masters:
+        raise ValueError("no photo of the master was given")
+    first, part = _read(masters[0]), _read(source)
+    seen, places, notes, planes = [], [], [], []
+    spots = {it["name"]: it["circle"][:2] for it in items if "circle" in it}
+    for a in [first] + [_read(m) for m in masters[1:]] + [part]:
+        if a.shape != first.shape:
+            raise ValueError("the photos of master and part must have one size, got %s and %s" % (first.shape, a.shape))
+        w, alike, plane = (np.eye(2, 3), 1.0, np.eye(3)) if a is first else _follow(first, a)
+        planes.append(plane)
+        if alike < 0.6:
+            raise ValueError("%s does not look like the first photo of the master (correlation %.2f)" % ("the part" if a is part else "a photo of the master", alike))
+        middle = np.array(first.shape[::-1]) / 2
+        places.append(w[:, :2] @ middle + w[:, 2] - middle)
+        seen.append(_alone(a, _moved(items, w), PX)["items"])
+    now, before, n, out = seen[-1], seen[:-1], len(masters), {}
+    if 1 < n < 5:
+        notes.append("%d photos of the master: U falls quickly up to about 5, each with the master placed again" % n)
+    spread = np.ptp(np.array(places[:-1]), axis=0)
+    if np.any(np.abs(places[-1] - np.mean(places[:-1], 0)) > np.maximum(2 * spread, 0.05 * max(first.shape))):
+        notes.append("the part lies farther away than the master ever did: place the master there, too")
+    # A camera that came nearer or tilted looks like a larger part. The largest change at any item counts for all of them: at one item a
+    # tilt can hide behind a part that is smaller by the same amount.
+    grown = np.array([[_stretch(it, h, spots) for it in items if "between" not in it or set(it["between"]) <= set(spots)] for h in planes])
+    moved = float(np.abs(grown[-1] - grown[:-1].mean(0)).max()) if grown.size else np.nan
+    for it in items:
+        name = it["name"]
+        c, old = dict(now[name]), [q[name] for q in before]
+        c["spec"] = {k: float(it[k]) for k in ("min", "max", "nominal", "tol") if k in it}
+        c["verdict"], c["reason"], c["U"], c["px"] = "unknown", c.get("why", ""), None, c["value"]
+        out[name] = c
+        if c["value"] is None:
+            continue
+        c["value"] = None
+        if "master" not in it:
+            c["reason"] = "the size of the master was not given for this item (master, and its standard uncertainty u_master)"
+            continue
+        if any(q["value"] is None for q in old):
+            c["reason"] = "in a photo of the master: " + next(q["reason"] for q in old if q["value"] is None)
+            continue
+        size, m = float(it["master"]), np.array([q["value"] for q in old])
+        k = size / m.mean()                                            # mm per px, wrong by the edge bias at most, and only used on the difference
+        c["value"], c["per_px"] = size + k * (c["px"] - m.mean()), k
+        mine, theirs = _sight(c), [_sight(q) for q in old]
+        other = 0.0
+        if mine:
+            ways = np.abs(mine["ways"] - np.mean([q["ways"] for q in theirs], 0))
+            other = float(ways.reshape(-1, len(ways) // len(c.get("sides", [0]))).max(1).sum()) * (1 if "sides" in c else 2)
+        view = moved * size
+        if not np.isfinite(view):
+            c["reason"] = "whether the camera stayed where it was could not be told from the photos"
+            continue
+        half = fs.ledger.gum_standard_uncertainty({"halfwidth": [abs(c["value"] - size) * 2 / m.mean(), other * k, view], "distribution": ["rectangular"] * 3})["u"]
+        scatter = float(m.std(ddof=1)) * k * np.sqrt(1 + 1 / n) if n > 1 else 0.0       # one reading of the part, n of the master
+        c["u_parts"] = {"repetition": scatter, "master": float(it.get("u_master", 0.0)), "scale": float(half[0]), "sight": float(half[1]), "view": float(half[2])}
+        if n < 2:
+            c["reason"] = "one photo of the master does not show how much a reading scatters: place it again for each photo, at least 5"
+            continue
+        parts = list(c["u_parts"].values())
+        c["U"] = float(np.ravel(fs.ledger.gum_expanded({"u": parts, "sensitivity": [1.0] * 5, "dof": [n - 1] + [np.inf] * 4})["expanded"])[0]) if sum(parts) else 0.0
+        if "u_master" not in it:
+            c["reason"] = "how sure the size of the master is was not given: add u_master, the standard uncertainty from its certificate"
+            continue
+        if mine:                                                       # was the photo taken as those of the master?
+            level, width = np.mean([q["levels"] for q in theirs], 0), float(np.mean([q["width"] for q in theirs]))
+            step = np.abs(np.diff(level.reshape(-1, 2), axis=1)).min()
+            # what the photos of the master differ among themselves is allowed, three times
+            usual = 3 * np.max(np.std([q["levels"] for q in theirs], 0, ddof=1))
+            if np.abs(mine["levels"] - level).max() > max(0.25 * step, usual):
+                c["reason"] = "the light is not that of the master (brightness beside the edge moved by %.0f %% of the step)" % (100 * np.abs(mine["levels"] - level).max() / step)
+                continue
+            if abs(mine["width"] - width) > max(0.7, 0.3 * width, 3 * np.std([q["width"] for q in theirs], ddof=1)):
+                c["reason"] = "the focus is not that of the master (edge %.1f px wide, master %.1f px)" % (mine["width"], width)
+                continue
+        if "oval_xy" in c:
+            usual = np.array([q["oval_xy"] for q in old])
+            turn = float(np.hypot(*(c["oval_xy"] - usual.mean(0))))
+            if turn > max(OVAL, 4 * c["noise_oval"], 3 * float(np.hypot(*usual.std(0, ddof=1)))):
+                c["reason"] = "more oval than the master by %.1f %%: the part or the camera is tilted, or it is not round" % (100 * turn)
+                continue
+        _limits(c)
     verdicts = [c["verdict"] for c in out.values()]
     whole = "NG" if "NG" in verdicts else "unknown" if "unknown" in verdicts else "OK" if "OK" in verdicts else "not judged"
     left_out = [k for k, c in out.items() if c["verdict"] == "not judged"]
     if left_out and whole != "not judged":
         notes.append("no tolerance, so not part of the verdict: " + ", ".join(left_out))
-    return {"items": out, "verdict": whole, "unit": unit, "notes": notes, "H": H, "image": image}
+    return {"items": out, "verdict": whole, "unit": "mm", "notes": notes, "image": part}
 
 
 COLOURS = {"OK": (0.0, 0.62, 0.45), "NG": (0.90, 0.35, 0.0), "unknown": (0.94, 0.78, 0.1), "not judged": (0.55, 0.55, 0.55)}
@@ -393,7 +557,7 @@ def answer_picture(r: dict, zoom: int = 1):
     for name, c in r["items"].items():
         if c["value"] is None:
             continue
-        colour, text = COLOURS[c["verdict"]], "%s  %.3f +-%.3f %s  %s" % (name, c["value"], c["U"], r["unit"], c["verdict"])
+        colour, text = COLOURS[c["verdict"]], "%s  %.3f +-%.3f %s  %s" % (name, c["value"], c["U"] or np.nan, r["unit"], c["verdict"])
         if "sides" in c:
             ends = [s["points"].mean(0) for s in c["sides"]]
             for s in c["sides"]:
