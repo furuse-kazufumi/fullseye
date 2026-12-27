@@ -135,6 +135,49 @@ def _bead_unsure(im, path, normals, corner, w, tol, light, found, near, open_end
     return (blind & ~(both >= 0.6 * level)) | (sure & ~corner & ~(one >= 0.5 * level))
 
 
+def _past_the_ends(shape, path, w, shift=0):
+    """The pixels that lie beyond an end of the path rather than beside it (none for a closed path or a single point)."""
+    out = np.zeros(shape, bool)
+    if len(path) < 2 or np.hypot(*(path[-1] - path[0])) <= w:
+        return out
+    rows, cols = np.ogrid[:shape[0], :shape[1]]
+    for ends in (path, path[::-1]):
+        k = min(len(ends) - 1, max(1, int(round(w))))          # the direction over about one width
+        d = (ends[0] - ends[k]) / np.hypot(*(ends[0] - ends[k])) if np.any(ends[0] != ends[k]) else np.zeros(2)
+        dr, dc = rows - shift - ends[0][0], cols - shift - ends[0][1]
+        out |= (dr * d[0] + dc * d[1] > 0) & (np.hypot(dr, dc) <= 2 * w + 1)
+    return out
+
+
+def _beside_path(im, m, line, dpath, ring, w):
+    """What lies on the bead side of the threshold in ``ring`` (the ground 1 to 2 widths from the path).
+
+    One entry per connected piece, the largest first: ``kind`` is ``"separate"`` (a clear edge, not joined to the bead: more
+    adhesive, another object, the edge of a shadow), ``"touching"`` (a clear edge, joined to the bead) or ``"gradual"`` (no
+    clear edge: uneven light). An edge is clear when the image changes by half of the bead's contrast within 5 pixels."""
+    from scipy.ndimage import binary_erosion, label, maximum_filter, minimum_filter
+    on = m & ring
+    if not on.any():
+        return []
+    lab, _ = label(m, structure=np.ones((3, 3)))
+    ground = im[ring & ~m & np.isfinite(im)]
+    bead = im[line & m]
+    contrast = abs(float(np.median(bead)) - float(np.median(ground))) if bead.size and ground.size else np.inf
+    flat = np.where(np.isfinite(im), im, float(np.median(ground)) if ground.size else 0.0)
+    steep = maximum_filter(flat, 5) - minimum_filter(flat, 5) >= 0.5 * contrast
+    rim = m & ~binary_erosion(m, border_value=1) & (dpath > 0.5 * w + 1.0) & (dpath <= 2.5 * w)
+    joined = set(np.unique(lab[line & m]).tolist())
+    out = []
+    for i in np.unique(lab[on]).tolist():
+        edge = rim & (lab == i)
+        clear = bool(edge.any()) and float(np.mean(steep[edge])) >= 0.5
+        rows, cols = np.nonzero(on & (lab == i))
+        j = int(np.argmin((rows - rows.mean()) ** 2 + (cols - cols.mean()) ** 2))
+        out.append({"kind": "gradual" if not clear else "touching" if i in joined else "separate",
+                    "row": float(rows[j]), "column": float(cols[j]), "area_px": int(rows.size)})
+    return sorted(out, key=lambda d: -d["area_px"])
+
+
 def _dense_path(path, step=1.0):
     """The polyline with points added so that consecutive points are at most ``step`` apart (the given points kept)."""
     out = [path[:1]]
@@ -171,7 +214,7 @@ def _path_normals(path, span):
     return np.column_stack([-t[:, 1], t[:, 0]]), corner
 
 
-def apply_bead_inspection_model(model, image, thresh=0.3, *, polarity="light", width_tol=None):
+def apply_bead_inspection_model(model, image, thresh=0.3, *, polarity="light", width_tol=None, beside_tol=None):
     """[部分対応] 基準経路に沿ってビードの断面を測り、欠け・ずれ(・細り・太り)を出す(apply_bead_inspection_model)。
 
     する: 経路を 1 画素ごとに補い、各点で法線に沿って画像を読み、``image > thresh``(``polarity="dark"`` なら
@@ -186,7 +229,18 @@ def apply_bead_inspection_model(model, image, thresh=0.3, *, polarity="light", w
     見える途切れの短さ: ``thresh`` がビードと地の中ほどなら 2 画素から(1 画素の途切れは、画素の境に掛かるか少しぼけると
     中ほどまで暗くならず見えない。``thresh`` が地に近いほど、ぼけが大きいほど長くなる)。
     経路の点がビードの中にある間は、中心から横にずれていても出さない(幅 6 なら約 3 画素まで)。
-    しない: ``width_tol`` が無い時の細り・太り、はみ出しの区別。HALCON 対応の数え方では「部分対応」で、
+    しない: ``width_tol`` が無い時の細り・太り、はみ出しの区別。
+
+    **道筋の幅の外は合否に入らない。** 道筋の横に離れた 2 本目の接着剤やたれがあっても ``ok`` になる。道筋から ``width`` の
+    1〜2 倍の帯だけは、しきい値を越えた画素の割合を ``beside_share`` に、その塊を ``beside`` に返す(``kind`` は
+    ``"separate"`` = はっきりした縁があってビードと離れている、``"touching"`` = 縁があってビードとつながっている、
+    ``"gradual"`` = 縁がなだらか、照明のむら)。5 % を超えるか、離れた塊があれば ``notes`` に書く。影の縁も ``"separate"`` に見える。
+    それより外(2 倍より遠く)は何も見ない。余分な接着剤で断るには ``beside_tol``(許す割合、0〜1)を渡す: 割合がそれを
+    超えると、縁のある塊は ``{"type": "extra", "area_px"}`` の欠陥、なだらかな所は ``unsure``。帯の一部が写真の外か
+    読めない時も ``unsure``。割合は道筋全体に対する物なので、長い道筋の小さなたれには小さい値(0 なら 1 画素でも)を渡す。
+    道筋の端より先は帯に入れない(道筋より長いビードは余分とみなさない)。
+
+    HALCON 対応の数え方では「部分対応」で、
     対応済みには数えない(``halcon_coverage.PARTIAL``)。
 
     **判定は** ``verdict``: ``"defect"``(欠陥あり)、``"unsure"``(欠陥は無いが、ビードか地か決められない点がある)、``"ok"``。
@@ -230,6 +284,8 @@ def apply_bead_inspection_model(model, image, thresh=0.3, *, polarity="light", w
         wt = float(width_tol)
         if not np.isfinite(wt) or wt < 0:
             raise ValueError("apply_bead_inspection_model: width_tol must be finite and >= 0 (got %r)" % (width_tol,))
+    if beside_tol is not None and not 0 <= float(beside_tol) <= 1:
+        raise ValueError("apply_bead_inspection_model: beside_tol must be a share from 0 to 1 (got %r)" % (beside_tol,))
     if len(path) > 1:
         normals, no_width = _path_normals(path, max(w, 4.0))
     else:
@@ -250,6 +306,9 @@ def apply_bead_inspection_model(model, image, thresh=0.3, *, polarity="light", w
     dpath = distance_transform_edt(~line)
     ring = (dpath >= w) & (dpath <= 2 * w)
     lit = float(m[ring].mean()) if ring.any() else 0.0
+    side = ring & ~_past_the_ends(im.shape, path, w)           # a bead that goes on past the path is nothing beside it
+    beside_share = float(m[side].mean()) if side.any() else 0.0
+    beside = _beside_path(im, m, line, dpath, side, w)
     # how far the point lies outside the bead (0 or less inside)
     outside = np.where(found, np.abs(np.where(found, centre, 0.0)) - width / 2, np.inf)
     blind = _bead_unsure(im, path, normals, no_width, w, tol, polarity == "light", found, outside, open_ends, lit > 0.05)
@@ -283,7 +342,28 @@ def apply_bead_inspection_model(model, image, thresh=0.3, *, polarity="light", w
             defects.append({"row": float(row), "column": float(col), "type": "narrow", "width_px": float(wd)})
         elif wt is not None and not nw and wd > w + wt:
             defects.append({"row": float(row), "column": float(col), "type": "wide", "width_px": float(wd)})
+    num_unmeasured = len(unsure)
+    if wt is not None:
+        num_unmeasured += int(np.sum(no_width & ~blind & ~unread & found & (outside <= tol)))
+    beside_hidden = 0
+    if beside_tol is not None:
+        more = int(np.ceil(2 * w)) + 1                         # the ring again, with what the image does not show of it
+        far = distance_transform_edt(~np.pad(line, more))
+        seen = np.pad(np.isfinite(im), more)
+        hidden = (far >= w) & (far <= 2 * w) & ~seen & ~_past_the_ends(far.shape, path, w, more)
+        beside_hidden = int(np.count_nonzero(hidden))
+        if beside_share > float(beside_tol):
+            clear = [b for b in beside if b["kind"] != "gradual"]
+            defects += [{"row": b["row"], "column": b["column"], "type": "extra", "area_px": b["area_px"]} for b in clear]
+            unsure += [{"row": b["row"], "column": b["column"], "reason": "bright ground beside the path without a clear edge"
+                        if polarity == "light" else "dark ground beside the path without a clear edge"}
+                       for b in beside if b["kind"] == "gradual"]
+        elif beside_hidden:
+            rows, cols = np.nonzero(hidden)
+            unsure.append({"row": float(rows[0] - more), "column": float(cols[0] - more),
+                           "reason": "the ground beside the path is not all in view"})
     checked = ["missing", "offset"] + (["narrow", "wide"] if wt is not None else [])
+    checked += ["extra"] if beside_tol is not None else []
     notes = []
     if len(given) > 1:
         apart = float(np.max(np.hypot(*np.diff(given, axis=0).T)))
@@ -293,9 +373,23 @@ def apply_bead_inspection_model(model, image, thresh=0.3, *, polarity="light", w
     if wt is not None and no_width.any():
         notes.append("the width is not judged at %d of %d points (next to a sharp corner, or a path of one point)"
                      % (int(no_width.sum()), len(path)))
-    if lit > 0.05:
-        notes.append("%.0f %% of the ground near the path (1 to 2 widths away) is on the bead side of thresh "
-                     "(uneven light, or polarity=%r is wrong)" % (100 * lit, polarity))
+    kinds = {b["kind"] for b in beside if b["area_px"] >= max(4.0, 0.25 * w * w)}
+    if lit > 0.05 or "separate" in kinds:
+        like = "bright" if polarity == "light" else "dark"
+        why = []
+        if "separate" in kinds:
+            why.append("something as %s as the bead lies beside the path, apart from the bead and with a clear edge: more "
+                       "adhesive, another object, or the edge of a shadow" % like)
+        if "touching" in kinds:
+            why.append("the bead, or something %s that touches it, reaches more than a width from the path" % like)
+        if "gradual" in kinds or not why:
+            why.append("uneven light, or polarity=%r is wrong" % polarity)
+        notes.append("%s %% of the ground near the path (1 to 2 widths away) is on the bead side of thresh (%s)%s"
+                     % ("%.0f" % (100 * lit) if lit >= 0.01 else "%.1g" % (100 * lit), "; ".join(why), "" if beside_tol is not None else
+                        ". An extra bead there is not a defect here; pass beside_tol to have it judged"))
+    if beside_hidden:
+        notes.append("%d pixels of the ground beside the path (1 to 2 widths away) are outside the image or unreadable"
+                     % beside_hidden)
     if n_cut:
         notes.append("the width cannot be measured at %d of %d points: the bead runs into the border of the image or into "
                      "unreadable pixels, so an edge is not in view (take the picture with ground on both sides)"
@@ -319,8 +413,7 @@ def apply_bead_inspection_model(model, image, thresh=0.3, *, polarity="light", w
     verdict = "defect" if defects else "unsure" if unsure else "ok"
     return {"defects": defects, "num_defects": len(defects),
             "ok": verdict == "ok", "verdict": verdict, "unsure": unsure, "checked": checked, "notes": notes,
-            "num_unmeasured": len(unsure) if wt is None else
-            len(unsure) + int(np.sum(no_width & ~blind & ~unread & found & (outside <= tol)))}
+            "num_unmeasured": num_unmeasured, "beside_share": beside_share, "beside": beside}
 
 
 def create_texture_inspection_model(reference_images, patch=8):
@@ -581,11 +674,12 @@ def do_ocv_simple(pattern, model, *, polarity="light"):
     0 = 不良)、``reason``(一番効いた量)、``measures``、``limits``(量ごとに [良の限り, 不良の限り]。間は unsure)、``notes``。
     見本が 3 枚以上なら、見本どうしの違いまでを良とする(良の限りを、不良の限りとの中ほどまで広げる。不良の限りは変えない)。見本は良品だけ、できれば 5 枚以上。
 
-    **測った数**(字の高さ約 70 画素・線 7〜9 画素の描いた字 14 種、見本 1 枚 → 5 枚、ok と答えた割合 %):
-    良品(傾き 2 度、大きさ ±10 %、太さ ±0.5 画素、濃さ 0.8〜1.1、雑音 0.03)99 → 100。欠け 20 % 以上、細り 2 画素以上、太り 3 画素、
-    濃さ 0.6 以下、別の字、白紙は 0。**見逃しうる物**: 欠け 10 % 40 → 66、細り 1 画素 60 → 59、太り 2 画素 6 → 20、
-    ぼけ 1 画素 31 → 97・2 画素 0 → 7、4 画素の点が 6 つ 1 → 3。見本を増やすほど良の幅は広がる。
-    (ここまでは ``apart`` を足す前の数。)**似た字**(0/点つき 0/斜線つき 0/O、1/I/l、8/B、5/S、6/G、2/Z、C/G、Q/O、E/F、P/R、
+    **測った数**(字の高さ約 70 画素・線 7〜9 画素の描いた字 14 種、見本 1 枚 → 5 枚、ok と答えた割合 %。良品 840 回、ほかは 210 回ずつ):
+    良品(傾き 2 度、大きさ ±10 %、太さ ±0.5 画素、濃さ 0.8〜1.1、雑音 0.03)97.3 → 100(ok でない 2.7 → 0 は全部 unsure、
+    良品を defect とした事は無い)。欠け 20 % 以上、細り 2 画素以上、太り 3 画素、ぼけ 4 画素、濃さ 0.6 以下、4 画素角の点が 6 つ、
+    別の字、白紙は 0(210 回で 0 回 = 95 % の上限 1.4 %)。**見逃しうる物**: 欠け 10 % 1.0 → 8.6、細り 1 画素 49.5 → 69.5、
+    太り 1 画素 58.1 → 89.5・2 画素 0.5 → 7.1、ぼけ 1 画素 31.4 → 98.1・2 画素 0 → 10.5。見本を増やすほど良の幅は広がる。
+    **似た字**(0/点つき 0/斜線つき 0/O、1/I/l、8/B、5/S、6/G、2/Z、C/G、Q/O、E/F、P/R、
     Windows の書体 12 種、高さ約 70 画素)で別の字を ok とした数は 736 のうち 29 → 14(3.9 → 1.9 %、95 % の上限 5.3 → 3.0 %)、
     良い字の ok は 1328 のうち 1280 → 1277。**残る 14 は書体が 2 つをほぼ同じ形に描く組**(Arial・Calibri の I と l、Georgia の 0 と O、
     Times の l と 1)で、絵からは決められない。高さ約 25 画素では 312 のうち 15 → 11 で、似た字の確かめには小さすぎる。

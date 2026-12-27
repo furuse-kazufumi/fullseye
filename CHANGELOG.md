@@ -208,6 +208,11 @@ Whoever uses one of these gets another answer from the same call. Details are be
   flags. Registered images now have more `n_valid`; `varmodel_fit` and `varmodel_calibrate` count the same way. The new key
   `n_unseen` is the number of pixels asked for but not scored. **When no pixel asked for can be scored it is a ValueError**
   (it was 0 flags with p = 1), and a mask that is partly not scored gives a RuntimeWarning.
+- `apply_bead_inspection_model`: a second bead or a drop beside the path is now named in `notes` as such, apart from uneven
+  light, and returned in `beside_share` (share of the ground 1 to 2 widths from the path) and `beside` (each piece with its kind,
+  place and area). **It still does not change `ok`: outside the bead's width nothing is judged unless `beside_tol` is given.** Then
+  a piece with a clear edge is an `extra` defect; a gradual one, or ground out of view, is `unsure`. Without `beside_tol` the
+  verdicts, defects and unsure points are the same (3,400 random calls). The edge of a shadow also looks like a piece.
 - `create_variation_model`, `varmodel_fit`: a pixel with the same value in every good image has spread exactly 0. Values such as
   0.1 gave 1e-17 from the rounding of their mean, so `varmodel_fit(spread="std")` built a model where it should refuse (now a
   ValueError that asks for `spread_floor`), and `create_variation_model` did not warn. Other pixels keep their spread to the last bit.
@@ -315,10 +320,12 @@ Whoever uses one of these gets another answer from the same call. Details are be
 
 - `do_ocv_simple(pattern, model, polarity=...)` answers `ok`, `defect` or `unsure` with the quality, the measure that decided and
   all measures: skeleton distance over the noise floor of the same print, amount of ink, overlap, largest missing or extra piece,
-  edge blur, contrast. The model of `create_ocv_proj` now also keeps its training images; `mean` and `std` are as before.
-- Share answered ok, 14 drawn characters about 70 px high, 1 / 5 training images: good prints 99 / 100 %; another character, a
-  missing square of 20 % of the height, strokes 2 px thinner or 3 px thicker, contrast 0.6 and below, no ink 0 %. **Not reliably
-  seen**: a missing square of 10 % (40 / 66 %), strokes 1 px thinner (60 / 59 %) or 2 px thicker (6 / 20 %), blur of 1 px (31 / 97 %).
+  edge blur, contrast, ink in another place, ink out of reach. The model of `create_ocv_proj` now also keeps its training images; `mean` and `std` are as before.
+- Share answered ok, 14 drawn characters about 70 px high, 1 / 5 training images (840 good prints, 210 of each defect): good
+  prints 97.3 / 100 %, the others `unsure`, none `defect`; another character, a missing square of 20 % of the height, strokes 2 px
+  thinner or 3 px thicker, contrast 0.6 and below, six specks of 4 px, no ink 0 % (95 % upper limit 1.4 %). **Not reliably seen**:
+  a missing square of 10 % (1.0 / 8.6 %), strokes 1 px thinner (49.5 / 69.5 %), 1 px thicker (58.1 / 89.5 %) or 2 px thicker
+  (0.5 / 7.1 %), blur of 1 px (31.4 / 98.1 %) or 2 px (0 / 10.5 %).
 - `do_ocv_simple` also compares two things for ink in the wrong place. `apart`: **a little ink in another place, such as the dot of a dotted 0, the foot of
   a 1 or the bar of a G, makes the character `unsure` or `defect`**. `outside`: ink too far from
   the character to be compared with it is `unsure`. Look-alike characters in 12 fonts, 70 px high: 14 of 736
