@@ -49,6 +49,7 @@ _SHUFFLES = 99
 _REPEATS = 20
 _STEADY = 0.9
 _TOGETHER = 1.0                   # dB
+_APART = 4.0
 _BINS = 24
 
 
@@ -337,7 +338,10 @@ def _build(t: _Table, g: np.ndarray, shrink, notes: list, look=True) -> _Space:
         notes.append("a part with another value of %s is not noticed by the distance; ask for it in the condition" % ", ".join(s.constant))
     lost = int((~s.used_rows).sum())
     if lost:
-        notes.append("%d good parts are not used, because a value is missing: %s" % (lost, t.labels[g][~s.used_rows][:10].tolist()))
+        holes = np.isnan(t.x[np.ix_(g, s.at)]).sum(0)
+        most = np.argsort(-holes, kind="stable")[:5]
+        notes.append("%d good parts are not used, because a value is missing: %s; one missing value leaves a part without a distance. Most are missing in %s"
+                     % (lost, t.labels[g][~s.used_rows][:10].tolist(), ", ".join("%s (%d)" % (s.names[j], holes[j]) for j in most if holes[j])))
     said = _two_kinds(s)
     if said:
         notes.append(said)
@@ -349,6 +353,8 @@ def _two_kinds(s: _Space) -> str:
 
     Each item, and the three directions of largest spread, are cut into two groups of least variance. The middle third between their centres holds
     21 % of a normal distribution and 17 % of an even one; it must hold significantly less than 15 %, and below 5 %.
+    The centres must also lie 4 or more standard deviations of the groups apart. On real tables true groups had 4.7 and more; long tails and values
+    rounded to a few steps came to 3.2.
     """
     from scipy import stats
     z = (s.rows - s.mean) / s.std
@@ -360,14 +366,20 @@ def _two_kinds(s: _Space) -> str:
     total = np.cumsum(v, 0)
     a, b = total[:-1] / left, (total[-1] - total[:-1]) / (n - left)
     k = (left * a ** 2 + (n - left) * b ** 2).argmax(0)
+    worst = (_APART, 0, 0)
     for j in range(v.shape[1]):
         low, high, share = a[k[j], j], b[k[j], j], (k[j] + 1) / n
         between = int(((v[:, j] > (2 * low + high) / 3) & (v[:, j] < (low + 2 * high) / 3)).sum())
         if (0.15 <= share <= 0.85 and between < 0.05 * n and len(np.unique(v[:, j])) >= 10
                 and stats.binom.cdf(between, n, 0.15) < 0.01 / v.shape[1]):
-            return ("the good parts form two separate groups (%s; %d and %d parts): one unit space spans both and lets pass what lies between; make one "
-                    "for each kind (group_kmeans finds them)" % ("seen in %s" % s.names[j] if j < s.p else "seen in all items together", k[j] + 1, n - k[j] - 1))
-    return ""
+            inside = math.sqrt((((v[:k[j] + 1, j] - low) ** 2).sum() + ((v[k[j] + 1:, j] - high) ** 2).sum()) / n)
+            worst = max(worst, ((high - low) / max(inside, 1e-12), j, k[j] + 1))
+    if not worst[2]:
+        return ""
+    return ("the good parts form two separate groups (%s; %d and %d parts): one unit space spans both and can let pass what lies between. If these are two "
+            "kinds of parts, try one for each (group_kmeans finds them) and compare, each then has fewer samples; if the item is a setting of the machine "
+            "and not of the part, leave it out; if there is only one kind of part, look whether the regions are cut out alike" % (
+                "clearest in %s" % s.names[worst[1]] if worst[1] < s.p else "seen in all items together", worst[2], n - worst[2]))
 
 
 def mt_space(table: dict, good: list[int] | None = None, items: str | list[str] | None = None, turned: bool | None = None, shrink: float | None = None,
@@ -520,6 +532,7 @@ def _steady(s: _Space, bad: np.ndarray, plan: np.ndarray, gain: np.ndarray, repe
     same, rng = np.zeros(s.p), np.random.default_rng(0)
     again = object.__new__(_Space)
     again.p = s.p
+    least = np.linalg.eigvalsh(s.corr)[0]
     for _ in range(repeats):
         rows = s.rows[rng.integers(0, s.n, s.n)]
         again.mean, std = rows.mean(0), rows.std(0, ddof=1)
@@ -528,6 +541,8 @@ def _steady(s: _Space, bad: np.ndarray, plan: np.ndarray, gain: np.ndarray, repe
         again.corr = z.T @ z / (s.n - 1)
         np.fill_diagonal(again.corr, 1.0)
         again.shrink = s.shrink or (0.0 if s.n >= _ENOUGH * s.p else 0.1)          # a sample drawn anew has fewer different rows
+        if not again.shrink and np.linalg.eigvalsh(again.corr)[0] < 1e-3 * least:           # and may lose what told two items apart
+            again.shrink = 0.1
         _, with_it, without = _gains(again, bad[rng.integers(0, len(bad), len(bad))], plan)
         same += (with_it > without) == (gain > 0)
     return same / repeats
@@ -680,7 +695,7 @@ def mt_limit(good: Any, bad: Any = None, miss_cost: float = 1.0, allowed: float 
     Returns
     -------
     dict
-        ``limit``; ``by``: ``"loss"``, ``"counted"`` (from the good parts themselves, when there are at least 5 beyond the limit), ``"F"`` (from the
+        ``limit``; ``by``: ``"loss"``, ``"counted"`` (from the good parts themselves, when 5 or more lie beyond the limit, or 1 or more and F does not fit), ``"F"`` (from the
         distribution that ``md_sq`` of new parts has when the items are normally distributed) or ``"largest good part"`` (a good part lies beyond
         that, or there is no such distribution); ``counted`` and ``F`` (both limits, ``nan`` when there is none); ``fit`` (does that distribution hold:
         ``p_value`` of a Kolmogorov-Smirnov test, and the ``share_beyond`` its 95 % line, which
@@ -719,7 +734,8 @@ def _limit_answer(op, d, e, cost, allowed, size) -> dict:
     counted = by_f = math.nan
     fit = {"p_value": math.nan, "share_beyond": math.nan}
     share = allowed if allowed is not None else 0.01
-    if len(d) * share >= 5:
+    beyond = len(d) * share
+    if beyond >= 1:
         counted = float(np.nextafter(np.quantile(d, 1 - share, method="higher"), np.inf))
     if size is not None and not size[2] and size[0] > size[1] + 1:
         from scipy import stats
@@ -733,19 +749,20 @@ def _limit_answer(op, d, e, cost, allowed, size) -> dict:
     if e is not None and allowed is None:
         limit, _ = _least_loss(d, e, cost)
         by = "loss"
-    elif math.isfinite(counted):
+    elif beyond >= 5 or (math.isfinite(counted) and not (math.isfinite(by_f) and fits)):
         limit, by = counted, "counted"
-    elif math.isfinite(by_f):
+        if beyond < 5:
+            notes.append("the limit is counted from the %d good parts farthest out, which is rough; %d good parts would be enough for a share of %g %%"
+                         % (math.ceil(beyond), math.ceil(5 / share), 100 * share))
+    elif math.isfinite(by_f) and (fits or d.max() <= by_f):
         limit, by = by_f, "F"
-        if not fits:
-            if d.max() > by_f:
-                limit, by = float(np.nextafter(d.max(), np.inf)), "largest good part"
-            notes.append("the good parts do not follow the distribution behind the limit (p = %.2g, %.0f %% beyond its 95 %% line): the share of %g %% is not "
-                         "to be relied on; %d good parts would allow to count it" % (fit["p_value"], 100 * fit["share_beyond"], 100 * share, math.ceil(5 / share)))
     else:
         limit, by = float(np.nextafter(d.max(), np.inf)), "largest good part"
         notes.append("%d good parts are too few to count a share of %g %% (%d are needed): the limit is the largest distance among them"
                      % (len(d), 100 * share, math.ceil(5 / share)))
+    if by != "loss" and beyond < 5 and math.isfinite(by_f) and not fits:
+        notes.append("the good parts do not follow the distribution behind F (p = %.2g, %.0f %% beyond its 95 %% line)"
+                     % (fit["p_value"], 100 * fit["share_beyond"]))
     if e is None:
         notes.append("without bad parts nothing is known about how many of them pass")
     grid = np.geomspace(max(min(d.min(), limit) / 1.5, 1e-6), max(d.max(), limit, e.max() if e is not None else 0) * 1.1, 200)

@@ -420,9 +420,35 @@ Read `o["compare"]["held_back"]`, not `["samples"]`: the first counts parts that
 | distance | 3 % / 8 % | 6 % / 13 % | 4 % / 11 % |
 | ranges | 4 % / 7 % | 7 % / 18 % | 9 % / 15 % |
 
-The best possible there is 2.3 % / 2.3 %. Limits of the method:
+The best possible there is 2.3 % / 2.3 %.
 
-- Good parts of two kinds: one unit space spans both, and a part between them passes. `notes` says so when hardly any good part lies between.
+Real parts do worse. Half of the parts gave the limits, the other half was judged, five times over; a missed bad part cost as much more as there were
+fewer of them. Dropped good / missed bad, in percent:
+
+| | steel plates, one fault against the others (mean of 6) | VisA, 6 products, 30 features of `object_table` (mean) |
+|---|---|---|
+| distance, `mt_optimize` | 15 / 13 | 18 / 18 |
+| ranges, `mt_optimize` | 19 / 9 | 17 / 21 |
+| `object_suggest` | 6 / 37 | 1 / 63 |
+| distance from good parts only, `allowed=0.05` | 6 / 39 | 5 / 45 |
+| ranges from good parts only | 7 / 38 | 4 / 61 |
+
+- The numbers held back were near the truth: 15 / 13 and 17 / 19 were told for the distance. That holds only when all choices are made inside: on SECOM
+  (590 sensor values, 104 bad of 1567) 30 features picked beforehand with the same samples told 38 / 41, and new parts gave 53 / 35.
+- SECOM as a whole: no way was of use. More than one part in three has no distance there, because one missing value is enough.
+- Features of a whole part see a broken or a burnt one; a fine scratch hardly changes them. Such faults have to be cut out as regions first.
+- A kind of fault that was not among the samples (each kind left out once; mean of the missed parts of that kind, with it / without it): distance
+  15 % / 14 % (steel), 18 % / 22 % (VisA); ranges 10 % / 15 % and 23 % / 26 %; `object_suggest` 39 % / 46 % and 61 % / 66 %. The mean hides single
+  kinds: gum with a piece missing went from 10 % to 31 %. The distance from good parts only does not depend on it, but misses more from the start.
+
+Steel Plates Faults (Buscema, Terzi, Tastle) and SECOM (McCann, Johnston): UCI Machine Learning Repository, CC BY 4.0. VisA (Zou et al. 2022): CC BY 4.0.
+The steel table has no faultless plates; one kind of fault took the place of the good parts.
+
+Limits of the method:
+
+- Good parts of two kinds: one unit space spans both, and a part between them passes. `notes` says so when hardly any good part lies between. On the real tables it
+  spoke for 7 of 15 mixtures of two steel faults, and for 3 of 13 sets of one kind: two faults whose values lie in two heaps, and boards from different picture series.
+  One unit space for each kind was not better there (each had half the samples), so compare.
 - The gains are about the bad samples given. A fault that is not among them has no say, and a feature it needs may be dropped.
 - A feature that is constant among the good parts (no holes) cannot be in the distance; `mt_ranges` can use it.
 - Some useless features get a gain: about 1 of the 8 in the trial above, more with more than about 30 features. The two that matter were always found.

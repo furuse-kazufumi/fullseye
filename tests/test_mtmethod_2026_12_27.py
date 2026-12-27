@@ -117,12 +117,43 @@ def test_the_share_of_good_parts_dropped_is_the_one_asked_for():
     for _ in range(40):
         s = mt.mt_space(_table(r.normal(size=(30, 6))))
         limit = mt.mt_limit(s, allowed=0.05)
-        assert limit["by"] in ("F", "largest good part") and limit["limit"] >= limit["F"] == pytest.approx((900 - 1) / (30 * 24) * stats.f.ppf(0.95, 6, 24), rel=1e-9)
+        assert limit["by"] in ("F", "counted") and (limit["limit"] == limit["F"] or limit["by"] == "counted")
+        assert limit["F"] == pytest.approx((900 - 1) / (30 * 24) * stats.f.ppf(0.95, 6, 24), rel=1e-9)
         lost.append((mt.mt_distance(s, _table(r.normal(size=(1000, 6))))["md_sq"] >= limit["F"]).mean())
     assert np.mean(lost) == pytest.approx(0.05, abs=0.012)
     skew = mt.mt_space(_table(np.exp(1.2 * r.normal(size=(60, 6)))))
     bad_fit = mt.mt_limit(skew)
     assert bad_fit["fit"]["p_value"] < 0.05 and any("do not follow the distribution" in n for n in bad_fit["notes"])
+
+
+def test_long_tails_do_not_undo_the_share_asked_for():
+    """Real good parts have long tails; the limit must not jump to the farthest of them then (steel plates: 5 % asked, 0 to 1 % dropped)."""
+    r, lost = np.random.default_rng(14), []
+    for _ in range(40):
+        limit = mt.mt_limit(s := mt.mt_space(_table(r.standard_t(3, size=(70, 6)))), allowed=0.05)
+        assert limit["by"] in ("counted", "F")
+        lost.append((mt.mt_distance(s, _table(r.standard_t(3, size=(1000, 6))))["md_sq"] >= limit["limit"]).mean())
+    assert np.mean(lost) == pytest.approx(0.05, abs=0.025)
+
+
+def test_a_sample_drawn_anew_may_lose_what_told_two_items_apart(monkeypatch):
+    """Found on the steel plates: two columns alike but for a few parts gave a singular correlation in one of the repeats."""
+    r = np.random.default_rng(0)
+    a = (np.arange(95) % 2).astype(float)
+    x = np.c_[a, a, r.normal(size=(95, 3))]
+    x[0, 1] = 1.0 - x[0, 1]
+    bad = r.normal(size=(20, 5)) + 2
+    seen, gains = [], mt._gains
+    monkeypatch.setattr(mt, "_gains", lambda space, *rest: seen.append(np.linalg.cond(space.shrunk())) or gains(space, *rest))
+    mt.mt_items(_table(np.r_[x, bad]), range(1, 96), range(96, 116), repeats=30)
+    assert len(seen) == 31 and max(seen) < 1e4
+
+
+def test_long_tails_and_rounded_values_are_not_two_kinds():
+    r = np.random.default_rng(15)
+    rounded = np.round(243 - r.exponential(0.8, 500)) + r.normal(0, 0.05, 500)
+    for x in (np.c_[rounded, r.normal(size=(500, 2))], np.exp(r.normal(size=(500, 3)))):
+        assert not [n for n in mt.mt_space(_table(x))["notes"] if "separate groups" in n]
 
 
 def test_the_box_is_the_best_box_or_nearly():
@@ -220,6 +251,7 @@ def test_difficult_items_leave_with_a_reason():
     t = {"a": a, "twice": 2 * a + 1e-4 * c, "c": c, "sum": a + c, "holes": np.zeros(80), "gap": gap, "one": one, "turn": r.uniform(0, 360, 80)}
     s = mt.mt_space(t, periods={"turn": 360})
     assert s["items"] == ["a", "c", "one"] and s["n"] == 79 and s["constant"] == {"holes": 0.0}
+    assert "Most are missing in one (1)" in " ".join(s["notes"])
     assert [w in s["left_out"][n] for n, w in (("twice", "same as a"), ("sum", "follows"), ("holes", "value 0"), ("gap", "40 of 80"), ("turn", "every direction"))] == [True] * 5
     d = mt.mt_distance(s, t)
     assert np.flatnonzero(np.isnan(d["md_sq"])).tolist() == [5] and d["md_item"][5] is None and d["missing"]["md_sq"][0]["labels"].tolist() == [6]

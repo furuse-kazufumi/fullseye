@@ -14,7 +14,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   many good parts each way drops and how many bad ones it misses, also on samples that were held back.
 - The steps alone: `mt_space`, `mt_distance` (adds the column `md_sq`), `mt_items`, `mt_limit`, `mt_ranges`. The names are provisional.
 - A limit of the distance and ranges are not the same: the distance sees combinations of features. `compare` shows what the ranges lose, `advice` says
-  which to take. When to use these and when `object_suggest`: `docs/OBJECT_FEATURES.md`, "Limits from samples". Example: `examples/mt_good_bad.py`.
+  which to take. When to use these and when `object_suggest`: `docs/OBJECT_FEATURES.md`, "Limits from samples", with results on three open sets of real inspection data. Example: `examples/mt_good_bad.py`.
 
 ## Unreleased (1.3.6)
 
