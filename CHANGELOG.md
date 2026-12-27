@@ -658,6 +658,13 @@ clockwise on the screen, as in the other rectangle functions; with `-phi` the po
   nothing else; now such a question gets five operators. Questions with recipes are unchanged, and
   a larger `limit` still never returns fewer operators.
 
+- A request to keep or choose regions by a shape feature (面積と円形度で領域を選ぶ, keep only round
+  particles) now puts `select_shape` first, then `blob_select`, through a new row of the task table.
+- `docs/SEARCH_TABLES.md` says how to place a new operator in the two everyday-word tables, and a
+  test fails when the search index holds an operator that is not in
+  `tools/data/op_search_reviewed_ops.json` (3,856 operators today). `tools/op_search_bench.py --new-ops`
+  lists the operators still to look at, and `--mark-reviewed` records them.
+
 ## 1.3.4 — 2026-12-26
 
 ### `lens_design_start`: from the requirements to a lens, or to the reason for a design

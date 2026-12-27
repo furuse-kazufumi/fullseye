@@ -5,6 +5,8 @@ Usage::
     python tools/op_search_bench.py                       # the open questions
     python tools/op_search_bench.py --file other.json     # another question file (for example a held-out half)
     python tools/op_search_bench.py --json out.json       # also write every answer
+    python tools/op_search_bench.py --new-ops             # operators not yet looked at for the tables
+    python tools/op_search_bench.py --mark-reviewed       # record them as looked at (docs/SEARCH_TABLES.md)
 
 A question file is JSON: ``{"questions": [{"id", "task", "lang", "q", "gold": [op names]}]}``. A question is
 answered at rank k when any of its gold names is among the first k names an entry point returns. For each entry
@@ -30,6 +32,7 @@ ROOT = os.path.dirname(HERE)
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 OPEN = os.path.join(HERE, "data", "op_search_bench_open.json")
+REVIEWED = os.path.join(HERE, "data", "op_search_reviewed_ops.json")
 RANKS = (1, 3, 5)
 
 
@@ -106,12 +109,43 @@ def _row(label, a):
         label, a["n"], 100.0 * a["top1"] / n, 100.0 * a["top3"] / n, 100.0 * a["top5"] / n, 100.0 * a["zero"] / n)
 
 
+def index_ops():
+    """The operator names of the search index."""
+    from fullseye import opsearch
+    return sorted({row["n"] for row in opsearch.load_index()["rows"]})
+
+
+def new_ops(path=REVIEWED):
+    """Operators of the index that ``path`` does not list (R087 SEARCH-TABLES)."""
+    with open(path, encoding="utf-8") as fh:
+        seen = set(json.load(fh)["ops"])
+    return [name for name in index_ops() if name not in seen]
+
+
+def mark_reviewed(path=REVIEWED):
+    with open(path, encoding="utf-8") as fh:
+        doc = json.load(fh)
+    doc["ops"] = sorted(set(doc["ops"]) | set(index_ops()))
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(json.dumps(doc, ensure_ascii=False, indent=0) + "\n")
+    return doc["ops"]
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--file", default=OPEN)
     ap.add_argument("--json", default=None)
     ap.add_argument("--only", default=None, help="comma-separated entry points")
+    ap.add_argument("--new-ops", action="store_true", help="list operators not yet looked at for the tables")
+    ap.add_argument("--mark-reviewed", action="store_true", help="record every operator of the index as looked at")
     args = ap.parse_args(argv)
+    if args.new_ops:
+        for name in new_ops():
+            print(name)
+        return 0
+    if args.mark_reviewed:
+        print("%d operators recorded in %s" % (len(mark_reviewed()), os.path.relpath(REVIEWED, ROOT)))
+        return 0
     qs = load_questions(args.file)
     fns = entry_points()
     if args.only:
