@@ -746,7 +746,7 @@ Source: [examples/poc_thermal_drift_metrology.py](https://github.com/furuse-kazu
 
 This run produced **4 figures** in total - [see them all](https://github.com/furuse-kazufumi/fullseye/tree/master/docs/articles/assets/poc/poc_thermal_drift_metrology)
 
-Ops used (notes): [`lockin_thermal_wave`](https://furuse.work/ops/optics/lockin/lockin_thermal_wave.html) · [`polygon_area`](https://furuse.work/ops/drive/japan/polygon_area.html) · [`thermo_optic_coefficient`](https://furuse.work/ops/optics/matprop/thermo_optic_coefficient.html)
+Ops used (notes): [`bos_density_from_temperature`](https://furuse.work/ops/optics/schlieren/bos_density_from_temperature.html) · [`drift_audit_check`](https://furuse.work/ops/spc/drift/drift_audit_check.html) · [`drift_baseline`](https://furuse.work/ops/spc/drift/drift_baseline.html) · [`drift_monitor`](https://furuse.work/ops/spc/drift/drift_monitor.html) · [`lockin_thermal_wave`](https://furuse.work/ops/optics/lockin/lockin_thermal_wave.html) · [`polygon_area`](https://furuse.work/ops/drive/japan/polygon_area.html) · [`thermo_optic_coefficient`](https://furuse.work/ops/optics/matprop/thermo_optic_coefficient.html)
 
 ## No.2026.047 —— Veiling Glare Breaks Contrast Measurement — MTF (modulation transfer function) Passes While Black Level Fails
 

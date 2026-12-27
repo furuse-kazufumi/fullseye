@@ -10270,7 +10270,9 @@ NONFINITE_BY_CONTRACT_LEDGER_GATE = {
 #:   * effective_z_map — 照合の範囲の外(H より軽いか Fe より重い R、L_high が小さい)の画素は NaN(docstring)。
 NONFINITE_BY_CONTRACT_DUALXRAY = {"basis_material_decompose", "r_value_map", "effective_z_map"}
 
-NONFINITE_BY_CONTRACT = {"camera_convention_find",      # error_px = inf: 点がカメラの後ろへ回る決まり(docstring)
+NONFINITE_BY_CONTRACT = {"line_defects", "scratch_regions",    # 細くて測れない線の幅と濃さは NaN(docstring どおり。0 では「測れた」に化ける)
+                         "drift_monitor",               # 不良の点数が無い時の見逃しの割合は NaN(docstring どおり)
+                         "camera_convention_find",      # error_px = inf: 点がカメラの後ろへ回る決まり(docstring)
                          "view_pixels_to_points",       # 深さの無い画素の点は NaN、理由は reason
                          "view_render",                 # 何も無い画素は depth = inf、normal と xyz = NaN
                          "view_visible_share",          # 全体の大きさが分からない物の share は NaN、理由つき

@@ -666,6 +666,8 @@ def arm_scene_read(scene, *, frame: str = "world") -> dict:
     that are there twice, a pose with other fields than position (x, y, z) and orientation (x, y, z, w). What is missing of a pose, or the frame,
     has the value of a new message (0, w 1, ``frame``); ``notes`` says so."""
     scene = _map("arm_scene_read: scene", scene)
+    if not scene:
+        raise ValueError("arm_scene_read: the scene is empty; an empty dict is not a PlanningScene message")
     if "msg" in scene:
         if scene.get("type", _SCENE) not in (_SCENE, "moveit_msgs/PlanningScene"):
             raise ValueError("arm_scene_read: the message is a %r, not a PlanningScene" % (scene["type"],))

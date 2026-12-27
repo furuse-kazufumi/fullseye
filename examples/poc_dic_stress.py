@@ -15,6 +15,7 @@ from pathlib import Path
 import numpy as np
 from scipy import ndimage as ndi
 
+import examplefig as figs
 import fullseye as fs
 from photoelastic import kirsch_plate_stress
 
@@ -88,7 +89,6 @@ def measure(photos, seed, noise):
 
 def _figure(path, photographs, part, estimate, truth, coverage, counts, load_mpa):
     """写真・推定・解析解・縁での被覆 / Photos, estimate, analytic truth and edge coverage."""
-    import examplefig as figs
     from PIL import Image
 
     sx, sy, shear = truth / 1e6
@@ -137,13 +137,15 @@ def _figure(path, photographs, part, estimate, truth, coverage, counts, load_mpa
                              font_size=font, pad=0, text_color=(0.07, 0.09, 0.13),
                              box_color=(1., 1., 1.))
     out = np.concatenate((grid, footer))
-    Image.fromarray(np.rint(np.clip(out, 0, 1) * 255).astype(np.uint8)).save(path)
-    print(f"Figure {out.shape[1]}x{out.shape[0]}, text {font} px, "
-          f"grey {estimate['near_edge'].sum()} px, interior/rim trials {counts.tolist()}: {path}")
+    figs.save("stress", np.clip(out, 0, 1), "穴あき板の写真から求めた相当応力と解析解 / von Mises stress from photographs and by Kirsch")
+    if path is not None:
+        Image.fromarray(np.rint(np.clip(out, 0, 1) * 255).astype(np.uint8)).save(path)
+        print(f"Figure {out.shape[1]}x{out.shape[0]}, text {font} px, "
+              f"grey {estimate['near_edge'].sum()} px, interior/rim trials {counts.tolist()}: {path}")
 
 
 def coverage_trial(*, seed=7, contrast=0.45, blur=0.0, noise=0.01, load_mpa=100,
-                   angle=0.0, shift=(0.0, 0.0), figure=None):
+                   angle=0.0, shift=(0.0, 0.0), figure=None, picture=False):
     """独立な荷重写真で被覆を数える / Count coverage on independently noisy loaded pairs."""
     trial = SpeckleTrial(400, seed=seed, contrast=contrast)
     x, y = trial.x, trial.y
@@ -191,7 +193,7 @@ def coverage_trial(*, seed=7, contrast=0.45, blur=0.0, noise=0.01, load_mpa=100,
     counts = 2 * np.array([interior.sum(), edge.sum()])
     assert counts.min() > 0
     coverage = hits / counts[:, None]
-    if figure is not None:
+    if figure is not None or (picture and figs.enabled()):
         assert not (first_estimate["near_edge"] & interior).any()
         assert first_estimate["near_edge"][edge].all()
         assert coverage[1].max() < coverage[0].min()
@@ -205,7 +207,7 @@ def main():
     parser.add_argument("--verify", action="store_true", help="Also check altered imaging and load conditions")
     parser.add_argument("--figure", type=Path, help="Write the baseline comparison to this PNG")
     args = parser.parse_args()
-    cases = [("Base", {"figure": args.figure})]
+    cases = [("Base", {"figure": args.figure, "picture": True})]
     if args.verify:
         cases.extend((
             ("Blur 1.5 px", dict(seed=8, blur=1.5)),
@@ -223,6 +225,8 @@ def main():
         print(f"{label:16} half-width MPa {widths.round(1)}  "
               f"interior % {(100 * coverage[0]).round(1)}  edge % {(100 * coverage[1]).round(1)}  "
               f"signed interior bias MPa {bias.round(1)}")
+    if figs.errors():
+        print("図の書き出しで失敗 / figures not written:", "; ".join(figs.errors()))
     print("PASS")
 
 

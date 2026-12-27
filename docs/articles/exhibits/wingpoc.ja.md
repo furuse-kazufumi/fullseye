@@ -738,7 +738,7 @@ py -3.11 examples/poc_thermal_drift_metrology.py
 
 この回が作った図は全部で **4 枚**あります —— [全部見る](https://github.com/furuse-kazufumi/fullseye/tree/master/docs/articles/assets/poc/poc_thermal_drift_metrology)
 
-使用 op(ノートへ): [`lockin_thermal_wave`](https://furuse.work/ops/optics/lockin/lockin_thermal_wave.html) · [`polygon_area`](https://furuse.work/ops/drive/japan/polygon_area.html) · [`thermo_optic_coefficient`](https://furuse.work/ops/optics/matprop/thermo_optic_coefficient.html)
+使用 op(ノートへ): [`bos_density_from_temperature`](https://furuse.work/ops/optics/schlieren/bos_density_from_temperature.html) · [`drift_audit_check`](https://furuse.work/ops/spc/drift/drift_audit_check.html) · [`drift_baseline`](https://furuse.work/ops/spc/drift/drift_baseline.html) · [`drift_monitor`](https://furuse.work/ops/spc/drift/drift_monitor.html) · [`lockin_thermal_wave`](https://furuse.work/ops/optics/lockin/lockin_thermal_wave.html) · [`polygon_area`](https://furuse.work/ops/drive/japan/polygon_area.html) · [`thermo_optic_coefficient`](https://furuse.work/ops/optics/matprop/thermo_optic_coefficient.html)
 
 ## No.2026.047 —— 迷光がコントラスト計測を壊す ―― MTF(変調伝達関数) 合格・黒レベル不合格は両立する
 

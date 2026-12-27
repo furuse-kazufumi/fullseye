@@ -633,7 +633,8 @@ def drift_monitor(baseline, streams, *, golden=None, lam=0.1, false_alarm_every=
     ``direction``, for level and spread also ``ewma``, ``limit_stop``, ``now_sigmas``; ``state`` None = constant in
     the baseline, not watched), ``threshold`` (``reject_rate_recent`` is COUNTED on the last ``n_recent`` parts,
     those since the change but at least ``window`` and at most 1000 or 20 windows, over the calls, with
-    ``reject_rate_if_imaging_moved`` and ``miss_rate_if_imaging_moved`` ESTIMATED under ``assumption``;
+    ``reject_rate_if_imaging_moved`` and ``miss_rate_if_imaging_moved`` ESTIMATED under ``assumption``, NaN where the
+    baseline has no ``defect_scores`` or no spread to estimate them from;
     ``estimate_agrees`` False = the count contradicts the estimate, None = too few parts to say), ``golden`` (per
     name ``shift``, ``margin``, ``sigmas``, ``moved``, of several reference parts the one that moved most, with all
     in ``parts``; None = no spread to judge by, and of several the others are judged), ``cause`` (``none`` / ``imaging`` / ``parts`` / ``unknown``),
@@ -904,6 +905,8 @@ def drift_audit_check(lines, *, last_hash=None):
     if isinstance(lines, str):
         lines = lines.splitlines()
     lines = [x for x in lines if x.strip()]
+    if not lines:
+        raise ValueError("%s: the log is empty; there is no line whose place in the chain could be checked" % op)
     prev, bad, why = "", None, ""
     for i, text in enumerate(lines):
         try:
