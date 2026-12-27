@@ -88,6 +88,12 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   (about +45 % for Arabic, +13 % for Hindi). This now warns (`RuntimeWarning`) with how to get libraqm; the picture
   and the width are the same as before, and nothing is refused.
 
+### `sk_sauvola`: the docstring gives the window limit
+
+- The window is 3 to 15 px (`a`), too small for thick strokes: on a drawn page with strokes of 2 to 18 px the F
+  score of the ink is 78.4 (window 9), 92.1 (15) and 99.9 with a window of 51. The docstring now says so; the answer
+  does not change.
+
 ## 1.3.5 — 2026-12-27
 
 ### Defaults that changed since 1.3.4
