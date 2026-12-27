@@ -29,10 +29,15 @@ import fullseye as fs
 
 NAMES = ("channel", "objects", "smooth", "flatten", "level", "holes", "split", "min_area")     # what --set can fix
 CHANNELS = ("grey", "red", "green", "blue")
+HOLE_ITEMS = {"holes", "area_holes", "euler_number"}                 # a rule that asks for these has to see the holes
 SHARE = 0.5                                                          # of an object that has to lie in the frame
 
 
 # ---- the steps: existing ops, in the form of fullseye_pipeline ----
+
+def _asks_holes(rule: str) -> bool:
+    return bool(HOLE_ITEMS & set(re.findall(r"\w+", rule)))
+
 
 def stages(v: dict, accept: str = "", spacing: float | None = None, colour: bool = False, frame: bool = False) -> list[dict]:
     """The ops with the decided values ``v``. The last but one says what is counted, the last what is good."""
@@ -57,12 +62,15 @@ def stages(v: dict, accept: str = "", spacing: float | None = None, colour: bool
     add("threshold", a=float(v["level"]))
     if side != v["objects"]:
         add("invert_region")
+    seen = "stage:%d" % len(out)                                      # with every hole, down to one pixel
     mask = add("fill_up") if v["holes"] == "fill" else add("sk_remove_holes", a=1.0)
     parts = add("blob_label", [mask])
     if v["split"] > 0:
         depth = add("blob_distance", [mask])
         seeds = add("blob_seeds", [depth], params={"h": v["split"]})
         parts = add("blob_split", [parts, seeds, depth])
+    if v.get("open"):                                                 # counted and cut without the holes, measured with them: the objects as seeds
+        parts = add("blob_split", [add("blob_label", [seen]), parts, add("blob_distance", [seen])])
     size = {"spacing": spacing} if spacing else {}
     count = "area >= %.12g" % (v["min_area"] * (spacing or 1.0) ** 2)
     add("object_select", [parts], params={"where": count, **size})
@@ -351,6 +359,87 @@ def _size_doubt(labels, facts, level) -> np.ndarray:
     return np.bincount(near[rim & band], minlength=n.size) / np.maximum(n, 1) / 2
 
 
+def _around(labels, n: int = 3):
+    """Each object with a seam of ``n`` pixels, and never into another object."""
+    near = labels.copy()
+    for _ in range(n):
+        for axis, step in ((0, 1), (0, -1), (1, 1), (1, -1)):
+            near = np.where(near == 0, np.roll(near, step, axis), near)
+    return near
+
+
+def _dents(image, labels, bright: bool, step: float) -> dict[int, int]:
+    """For each object: how many places inside it are enclosed by brighter ones and may be holes, however small and however thin their wall.
+
+    The threshold loses a hole that the blur has made shallow, and one whose thin wall has become darker than the level (it is then a notch).
+    Both still are a pit in the brightness. A wide pit whose floor is nearer to the object than to the ground is a mark or a recess.
+    """
+    from blob2d import _reconstruct_by_dilation
+    from scipy import ndimage
+    s = fs.apply(image, "gaussian", a=0.7 / 2.7)
+    s = s if bright else 1 - s
+    noise = 1.4826 * float(np.median(np.abs(s - fs.apply(s, "gaussian", a=0.7 / 2.7))))
+    least, faint = max(0.2 * step, 6 * noise), max(0.05 * step, 6 * noise)      # faint: at the edge, where a thin wall is nearly lost
+    near, st = _around(labels, 2), np.ones((3, 3), bool)
+    free = s[near == 0]
+    ground, out = float(np.median(free)) if free.size else 0.0, {}
+    for n, place in enumerate(ndimage.find_objects(near), start=1):
+        if place is None:
+            continue
+        own = np.pad(ndimage.binary_fill_holes(near[place] == n), 1)      # the middle of a wide hole belongs to it
+        low = -np.where(own, np.pad(s[place], 1), min(ground, float(s[place].min())))      # upside down: pits are peaks
+        floor = float(low.min())
+        pit = low + -_reconstruct_by_dilation(np.where(own, floor, low), low, st)
+        deep = np.pad(ndimage.distance_transform_cdt(ndimage.binary_fill_holes(np.pad(labels[place] == n, 1)), "chessboard")[1:-1, 1:-1], 1) > 2
+        found, many = ndimage.label(pit > faint, structure=st)
+        body = float(np.median(s[place][labels[place] == n])) if (labels[place] == n).any() else ground + step
+        good = 0
+        for k in range(1, many + 1):
+            here = found == k
+            if pit[here].max() <= least and (here & deep).sum() > 0.5 * here.sum():
+                continue                                              # a faint place well inside: a shade, no hole
+            deepest = float(-low[here].max())
+            wide = int((here & (pit > 0.5 * pit[here].max())).sum()) >= 30
+            good += not (wide and deepest > 0.5 * (ground + body))
+        if good:
+            out[n] = good
+    return out
+
+
+def _local_levels(labels, s, bright: bool) -> tuple[np.ndarray, float]:
+    """The objects cut at the middle between each one and the ground around it, and how unequal these levels are (share of the step).
+
+    One level for the whole photo lies high on the edge of an object in the shade and low on one in the light: equal objects then get
+    unequal areas. ``s`` is the smoothed photo before the flattening, which cuts the ground at 0.
+    """
+    from scipy import ndimage
+    s = s if bright else 1 - s
+    near, far = _around(labels, 4), _around(labels, 9)
+    out, levels, steps = np.zeros_like(labels), [], []
+    for n, place in enumerate(ndimage.find_objects(far), start=1):
+        if place is None:
+            continue
+        own, q = labels[place] == n, s[place]
+        ring = (far[place] == n) & (near[place] == 0)
+        if not own.any():
+            continue
+        ground, body = float(np.median(q[ring])) if ring.sum() >= 20 else np.inf, float(np.median(q[own]))
+        if body <= ground:                                            # no ground of its own to be seen, or no step: as it was
+            out[place][own] = n
+            continue
+        here = 0.5 * (ground + body)
+        levels.append(here)
+        steps.append(body - ground)
+        seam = _around(np.where(own, 1, 0), 3) > 0
+        cut = seam & (near[place] == n) & (q > here)
+        cut |= ndimage.binary_fill_holes(cut) & own                     # inside, the first cut decides about holes
+        cut &= own | (labels[place] == 0)
+        inside = ndimage.binary_erosion(own, iterations=3)
+        out[place][cut | inside] = n
+        out[place][(labels[place] == 0) & ndimage.binary_fill_holes(own)] = 0
+    return out, float(np.ptp(levels) / np.median(steps)) if len(levels) > 1 else 0.0
+
+
 # ---- the whole job ----
 
 def _left_out(image, labels) -> int:
@@ -469,6 +558,7 @@ def run(source, accept: str | None = None, out=None, show: bool = False, spacing
     rule = accept or ("not outlier(area, 5)" if frame is None else "")
     if frame is not None and "pattern_" not in rule:
         rule = ("(%s) and " % rule if rule else "") + "pattern_overlap_share >= %g" % SHARE
+    values["open"] = fixed.get("holes") == "keep" or _asks_holes(rule)
     steps = stages(values, rule, spacing, colour, frame is not None)
     results = execute(have, steps)
     labels, chosen = np.asarray(results[-2]["regions"]), results[-1]
@@ -487,15 +577,56 @@ def run(source, accept: str | None = None, out=None, show: bool = False, spacing
         verdict = {n: "unjudged" if w == "good" else w for n, w in verdict.items()}
     facts["scaled"] = np.asarray(results[next(i for i, x in enumerate(steps) if x["op"] == "threshold") - 1])
     doubt = _size_doubt(labels, facts, values["level"])
+    more = {k: x if not isinstance(x, dict) else have["have:mask"] if x["ref"] == "have:mask" else image
+            for k, x in steps[-1].get("params", {}).items()}
+    second, holed = {}, []                                            # what the rule says when the objects are measured another way
+    if _asks_holes(rule):
+        dents = _dents(image, labels, values["objects"] == "bright", facts["contrast"])
+        t = fs.ledger.object_table(labels, features="holes")
+        clear = {int(n): int(k) for n, k in zip(t["label"], t["holes"])}
+        for n, w in verdict.items():
+            if w == "good" and dents.get(n, 0) != clear.get(n, 0):
+                second[n] = "%d holes at this level, but %d places inside look like one: too small, too near to the edge or too faint to tell" % (clear.get(n, 0), dents.get(n, 0))
+    elif "holes" not in fixed:                                        # filled without being asked: does that hide something?
+        front = next(k for k, x in enumerate(steps) if x["op"] in ("fill_up", "sk_remove_holes")) - 1
+        seen = np.where(np.asarray(results[front]) > 0, labels, 0)
+        whole = np.bincount(labels.ravel(), minlength=labels.max() + 1)
+        gone = whole - np.bincount(seen.ravel(), minlength=whole.size)
+        share = {n: gone[n] / max(whole[n], 1) for n in verdict}
+        usual = float(np.median(list(share.values()))) if len(share) > 2 else 0.0
+        holed = [n for n in share if share[n] > max(0.01, usual + 0.01) and gone[n] >= 12]
+        if any(verdict[n] == "good" for n in holed):
+            passed = {int(n) for n in fs.ledger.object_select(seen, **more)["labels"]}
+            for n in holed:
+                if verdict[n] == "good" and n not in passed:
+                    second[n] = "good only with its holes filled (%d px are open); say --set holes=keep or fill, or ask for holes == 0" % gone[n]
+    evened, unequal = _local_levels(labels, np.asarray(results[next(k for k, x in enumerate(steps) if x["op"] == "gaussian")]), values["objects"] == "bright")
+    facts["light"] = unequal
+    if unequal > 0.1 and any(w in ("good", "bad", "unjudged") for w in verdict.values()):
+        again = fs.ledger.object_select(evened, **more)
+        passed, blank = {int(n) for n in again["labels"]}, any("not judged" in str(t) for t in again.get("notes", []))
+        for n, w in verdict.items():
+            if accept or frame is not None:
+                if w in ("good", "bad") and (n in passed) != (w == "good") and not blank:
+                    second.setdefault(n, "%s at one level for the whole photo, %s at the level of its own surroundings: the light is uneven" % (("good", "bad") if w == "good" else ("bad", "good")))
+            elif blank and w in ("good", "bad"):                      # all of one size once the light is allowed for: nothing to compare
+                verdict[n] = "unjudged"
+            elif w == "bad" and n in passed:
+                verdict[n] = "good"
+            elif w == "good" and n not in passed:
+                second.setdefault(n, "an unusual size at the level of its own surroundings: the light is uneven")
+        if blank and not accept and frame is None:
+            skipped = skipped or [str(t) for t in again["notes"] if "not judged" in str(t)]
+    verdict.update(dict.fromkeys(second, "unclear"))
 
     band = fs.ledger.blob_count_interval(labels > 0)
     values = {k: x for k, x in values.items() if k in NAMES}
     result = {"count": len(verdict), "low": band["lo"], "high": band["hi"], "labels": labels, "table": table, "verdict": verdict,
               "doubt": {int(n): float(doubt[int(n)]) for n in table["label"]},
-              "reasons": {int(k): t for k, t in chosen["reasons"].items() if verdict.get(int(k)) in ("bad", "unclear")}, "accept": rule,
+              "reasons": {**{int(k): t for k, t in chosen["reasons"].items() if verdict.get(int(k)) in ("bad", "unclear")}, **second}, "accept": rule,
               "accept_given": bool(accept) or frame is not None, "values": values, "decided": decided, "facts": facts, "stages": steps,
               "results": results, "image": image, "photo": photo, "frame": have.get("have:mask"), "spacing": spacing,
-              "skipped": skipped, "unit": unit if spacing else "px"}
+              "holed": holed, "skipped": skipped, "unit": unit if spacing else "px"}
     result["pieces"] = int(np.max(fs.ledger.blob_label((labels > 0).astype(float))))
     sizes = _areas(next(np.asarray(x) for s, x in zip(reversed(steps), reversed(results)) if s["op"] in ("blob_split", "blob_label")))
     result["area"] = int((labels > 0).sum())
@@ -576,6 +707,9 @@ def warnings(r: dict) -> list[dict]:
         if r["dropped"]:
             warn("dropped", "小さい物を %d 個、ごみとして数えなかった。物なら --set min_area を下げてください" % r["dropped"],
                  "%d small ones were taken for dirt and not counted; if they are objects, lower --set min_area" % r["dropped"])
+    if r["holed"]:
+        warn("filled", "%d 個は、ほかの物に無い穴か暗い所を、埋めて測った(番号 %s)。穴も見るなら --set holes=keep か、条件に holes == 0 を" % (len(r["holed"]), ", ".join(map(str, r["holed"][:8]))),
+             "%d have a hole or dark place that the others have not, and were measured with it filled (numbers %s); to look at holes, --set holes=keep or ask for holes == 0" % (len(r["holed"]), ", ".join(map(str, r["holed"][:8]))))
     if r["left_out"]:
         warn("left_out", "背景と違う、物くらいの大きさの所が %d か所、数に入っていない(暗めの物か影)。物なら --set level で指定するか、光を均してください" % r["left_out"],
              "%d places as large as an object differ from the background but were not counted (dimmer objects, or shadows); if they are objects, set --set level or even out the light" % r["left_out"])
