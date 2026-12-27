@@ -827,6 +827,16 @@ def _short(v):
     return s if float(s) == v else "%.10g" % v
 
 
+def _time_texts(a):
+    """Times of numpy as text, such as "2026-12-27 09:30:00" or with ".250" when they have a fraction; None for NaT."""
+    out = []
+    for v in np.datetime_as_string(a).tolist():
+        day, _, clock = v.partition("T")
+        clock, _, rest = (clock or "00:00:00").partition(".")
+        out.append(None if v == "NaT" else "%s %s%s" % (day, clock, "." + rest if rest.strip("0") else ""))
+    return out
+
+
 class _Column:
     """One column: ``v`` the values (numbers or text), ``miss`` where there is none."""
 
@@ -859,6 +869,9 @@ class _Column:
                 raise ConditionError("condition: column %r mixes text and numbers, or holds other objects" % name)
             mask = none if mask is None else mask | none
             a = np.where(mask, fill, a).astype(kind)
+        if a.dtype.kind == "M":                        # a time is compared as text: "2026-12-27 09:30:00"
+            none = np.isnat(a) if mask is None else mask | np.isnat(a)
+            a, mask = np.array([v or "" for v in _time_texts(a)], dtype=str), none
         k = a.dtype.kind
         self.eps = float(np.finfo(a.dtype).eps) if k == "f" else 0.0
         if k not in "biufU":

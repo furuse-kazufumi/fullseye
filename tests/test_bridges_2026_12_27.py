@@ -115,7 +115,7 @@ def test_table_through_pandas():
     small = table_from_frame(f[f["area"] > 0.02])
     assert small["label"].tolist() == [1, 9]
     odd = table_from_frame(pd.DataFrame({"a": pd.array([1, None], dtype="Int64"), "b": ["x", None]}))
-    assert np.isnan(odd["a"][1]) and odd["b"].tolist() == ["x", ""] and any("empty" in v for v in odd["notes"])
+    assert odd["a"].tolist() == [1, None] and odd["b"].tolist() == ["x", None]                # a gap stays a gap: not nan, not an empty text
 
 
 def test_table_changed_in_excel_still_selects(tmp_path):

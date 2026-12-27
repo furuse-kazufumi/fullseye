@@ -9,7 +9,7 @@ op 931 本で「測る」ことはできても、測った数字を **良否に�
 仕様 ``spec`` は ``{計測キー: 規則}`` で、規則は次のいずれか(組み合わせ可)::
 
     {"min": 10, "max": 15}            # 下限・上限(境界を含む。片方だけでも可)
-    {"nominal": 3.0, "tol": 0.05}     # 公称 ± 公差(境界を含む)
+    {"nominal": 3.0, "tol": 0.05}     # 公称 ± 公差(境界を含む。2**53 以上の整数と小数が混ざっても丸めない)
     {"eq": "OK"}                      # 等しい(文字列・数値・True/False。整数は桁数によらず正確に。True は 1、False は 0 と等しい)
     {"in": ["A", "B"]}                # 集合に含まれる
 
@@ -34,6 +34,7 @@ from __future__ import annotations
 import math
 import numbers
 import time
+from fractions import Fraction
 
 import numpy as np
 
@@ -58,8 +59,32 @@ def _finite(v) -> bool:
     return isinstance(v, (numbers.Integral, np.integer)) or math.isfinite(float(v))
 
 
+def _exact(*values):
+    """小数と、float が 1 刻みで持てない大きさ(2**53 以上)の整数が混ざる時だけ、丸めの無い分数にする。
+
+    ``整数 - 小数`` は整数を先に float へ丸めるので、公差より大きい差が 0 になりうる。普通の大きさの数は float の引き算のまま
+    (分数にすると、0.1 のような 2 進で割り切れない数で、最後の桁の判定が今までと変わる)。"""
+    if any(isinstance(v, int) for v in values) and any(isinstance(v, float) for v in values) and any(abs(v) >= 2 ** 53 for v in values):
+        return tuple(map(Fraction, values))
+    return values
+
+
+def nominal_limits(nominal, tol):
+    """公称 ± 公差の下限と上限。float で足し引きできない大きさの整数でも丸めず、あふれもしない(``result_table`` も使う)。"""
+    nominal, tol = _exact(_num(nominal), _num(tol))
+    return nominal - tol, nominal + tol
+
+
 def _shown(x):
     """違反の表に載せる数: 今までどおり float。float で表せない整数だけは整数のまま。"""
+    if isinstance(x, Fraction):
+        if x.denominator == 1:
+            x = int(x)
+        else:
+            try:
+                return float(x)
+            except OverflowError:
+                return int(x)
     try:
         return float(x) if float(x) == x else x
     except OverflowError:
@@ -130,13 +155,10 @@ def _check_one(key, value, rule):
         if "max" in rule and x > _num(rule["max"]):
             viol.append({"key": key, "value": _shown(x), "rule": "max", "limit": _shown(_num(rule["max"]))})
         if "nominal" in rule:
-            nom, tol = _num(rule["nominal"]), _num(rule["tol"])
-            try:
-                if abs(x - nom) > tol:
-                    viol.append({"key": key, "value": _shown(x), "rule": "nominal±tol",
-                                 "limit": [_shown(nom - tol), _shown(nom + tol)]})
-            except OverflowError:                              # float の範囲を超える整数と小数の差
-                return [], "%s is too large to compare" % (key,)
+            at, nom, tol = _exact(x, _num(rule["nominal"]), _num(rule["tol"]))
+            if abs(at - nom) > tol:
+                viol.append({"key": key, "value": _shown(x), "rule": "nominal±tol",
+                             "limit": [_shown(v) for v in nominal_limits(rule["nominal"], rule["tol"])]})
     if "eq" in rule:
         want = rule["eq"]
         if _is_number(value) and not _finite(value):

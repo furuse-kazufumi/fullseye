@@ -180,7 +180,14 @@ def test_a_confirmed_file_that_cannot_be_removed_is_not_sent_again(tmp_path, mon
         if os.path.basename(path).startswith("r_%020d" % 1):
             raise PermissionError("in use")
         remove(path)
+    rename = os.replace
+
+    def held_too(path, to):                                                                   # Windows does not rename a file in use either
+        if os.path.basename(path).startswith("r_%020d" % 1):
+            raise PermissionError("in use")
+        rename(path, to)
     monkeypatch.setattr(os, "remove", held)
+    monkeypatch.setattr(os, "replace", held_too)
     if mark_too:
         def full(name, text):
             if name == "sent.json":
@@ -199,6 +206,7 @@ def test_a_confirmed_file_that_cannot_be_removed_is_not_sent_again(tmp_path, mon
     line.close()
     assert other.parts == [0, 1]
     monkeypatch.setattr(os, "remove", remove)
+    monkeypatch.setattr(os, "replace", rename)
     line = _sender(tmp_path, other)                                                           # before: the OK came again, after the NG
     assert line.flush(5)
     line.close()
@@ -492,7 +500,7 @@ BIG = 123456789012345678
     (BIG, {"eq": BIG}, "OK"), (BIG + 1, {"eq": BIG}, "NG"), (np.int64(BIG + 1), {"eq": BIG}, "NG"), (np.int64(BIG), {"eq": BIG}, "OK"),
     (BIG + 1, {"in": [BIG, BIG + 2]}, "NG"), (BIG + 2, {"in": [BIG, BIG + 2]}, "OK"), (BIG + 1, {"max": BIG}, "NG"), (BIG - 1, {"min": BIG}, "NG"),
     (BIG + 2, {"nominal": BIG, "tol": 1}, "NG"), (BIG + 1, {"nominal": BIG, "tol": 1}, "OK"),
-    (10 ** 400, {"max": 5}, "NG"), (10 ** 400, {"eq": 10 ** 400}, "OK"), (10 ** 400, {"nominal": 0.5, "tol": 1.0}, "unknown"),
+    (10 ** 400, {"max": 5}, "NG"), (10 ** 400, {"eq": 10 ** 400}, "OK"), (10 ** 400, {"nominal": 0.5, "tol": 1.0}, "NG"),
     (4, {"eq": 4.0}, "OK"), (4.0, {"eq": 4}, "OK"), (np.float32(0.5), {"eq": 0.5}, "OK"), (3.05, {"nominal": 3.0, "tol": 0.05}, None),
     (True, {"eq": 1}, "OK"), (1, {"eq": True}, "OK"), (True, {"eq": True}, "OK"), (np.True_, {"eq": True}, "OK"), (np.True_, {"eq": 1}, "OK"),
     (False, {"eq": 0}, "OK"), (False, {"in": [0, 1]}, "OK"), (np.False_, {"in": [0]}, "OK"), (1.0, {"eq": True}, "OK"),

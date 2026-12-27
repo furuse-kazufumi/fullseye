@@ -225,7 +225,8 @@ class ResultSender:
     stays in the folder as ``bad_...``, is not counted as sent, is written to the log, and ``status()["set_aside"]`` counts it. It does not hold up the
     others. The same happens to a file whose number was already passed, for example one copied from another folder: sent now, an old result would come
     after a newer one. **A result is deleted only when the other side has confirmed this very result.** The folder also holds ``sent.json`` (the last
-    number that was confirmed) and ``address.json``: leave them there.
+    number that was confirmed) and ``address.json``: leave them there. When ``sent.json`` cannot be written (a full disk, a locked file), the file of the
+    last confirmed result stays as ``sent_...`` until it can: it keeps the number, so that a restart does not use it again.
 
     Examples
     --------
@@ -303,9 +304,11 @@ class ResultSender:
         self._lock, self._wake, self._stop = threading.Lock(), threading.Event(), threading.Event()
         self._put = threading.Lock()                                              # number and file of one result belong together
         self._done: set = set()                                                   # confirmed, and still in the folder
+        self._kept: set = set()                                                   # sent_...: confirmed, and the only trace of their number
         self._not_sent: set = set()                                               # set aside, and could not be renamed
         self._fails: dict = {}
         self._aside, self._aside_why, self._sent_at = 0, None, None
+        self._unwritten = False                                                   # said already that sent.json cannot be written
         self._held = _lock_folder(os.path.join(self.outbox, "lock"))
         if self._held is None:
             raise ValueError("%s: another sender is using the folder %s; close it first, or take another folder" % (op, self.outbox))
@@ -367,9 +370,13 @@ class ResultSender:
             self._upto, (not_sent, confirmed) = upto, lists
         except FileNotFoundError:
             pass
-        except (OSError, ValueError, KeyError, TypeError) as exc:
+        except OSError as exc:                                                    # held by another program: to start at 1 again would be wrong for good
+            raise ValueError("ResultSender: sent.json in %s cannot be read now (%s), and with it the last number; try again" % (self.outbox, exc)) from exc
+        except (ValueError, KeyError, TypeError) as exc:
             _log.warning("%s cannot be read (%s): a result that was confirmed may be sent again, and the numbers may start again", self.outbox, exc)
         names = os.listdir(self.outbox)
+        self._kept = {n for n in names if n.startswith("sent_") and _NAME.match(n[5:])}
+        self._upto = max([self._upto] + [int(_NAME.match(n[5:]).group(1)) for n in self._kept])
         numbers = [int(m.group(1)) for m in (_NAME.match(re.sub(r"^(bad_)+", "", n)) for n in names) if m]
         self._number = max([self._upto] + numbers)
         for name in sorted(names):
@@ -398,24 +405,41 @@ class ResultSender:
         self._store("sent.json", json.dumps({"sequence": self._upto, "confirmed": sorted(self._done), "not_sent": sorted(self._not_sent)}))
 
     def _tidy(self):
-        """Remove what is confirmed. Before anything later is sent, it has to be gone or written down as sent: else a restart would send it after a later one."""
-        if not self._done:
+        """Remove what is confirmed, but only once its number is written down: a restart would use the number again for another result. When that cannot be
+        written, the file is renamed to sent_..., which says the same. Before anything later is sent, one of the two has to be done: else a restart
+        would send it after a later one."""
+        if not self._done and not self._kept:
             return
         error = None
         try:
             self._mark()
         except OSError as exc:
             error = exc
-        for name in list(self._done):
+        for name in sorted(self._done):
+            path = os.path.join(self.outbox, name)
+            try:
+                if error is None:
+                    os.remove(path)
+                else:
+                    os.replace(path, os.path.join(self.outbox, "sent_" + name))
+                    self._kept.add("sent_" + name)
+            except OSError as exc:
+                if error is not None:
+                    raise OSError("a result is confirmed, but can neither be written down as sent nor renamed or removed; later ones wait: %s" % exc) from error
+                if not isinstance(exc, FileNotFoundError):
+                    continue
+            self._done.discard(name)
+        if error is not None and not self._unwritten:
+            _log.warning("%s: sent.json cannot be written (%s); the last confirmed result stays there as sent_... until it can", self.outbox, error)
+        self._unwritten = error is not None
+        for name in sorted(self._kept)[:None if error is None else -1]:           # the names sort by number: the last one is enough
             try:
                 os.remove(os.path.join(self.outbox, name))
             except FileNotFoundError:
                 pass
-            except OSError as exc:
-                if error is not None:
-                    raise OSError("a result is confirmed, but can neither be removed nor written down as sent; later ones wait: %s" % exc) from error
+            except OSError:
                 continue
-            self._done.discard(name)
+            self._kept.discard(name)
 
     def _set_aside(self, name, why):
         with self._lock:
@@ -461,11 +485,13 @@ class ResultSender:
             text = result_text({**result, "delivery": {"sequence": number, "stored": _utc(), "sent": None, "newer": 0, "quality": "old"}})
             result_read(text)                                                     # what the receiver could not read is refused here, not later
             self._number = number                                                 # also when it gets lost: the gap shows it
+            name = "r_%020d_%s.json" % (number, uuid.UUID(result["id"]))
             try:
-                self._store("r_%020d_%s.json" % (number, uuid.UUID(result["id"])), text)
+                self._store(name, text)
                 lost = None
             except OSError as exc:
-                lost = exc
+                # an error after the file was in place: it is stored, perhaps even sent. Called lost, it would be sent again under another number
+                lost = None if self._upto >= number or os.path.exists(os.path.join(self.outbox, name)) else exc
         if lost is not None:
             with self._lock:
                 self._lost += 1
