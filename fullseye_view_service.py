@@ -917,7 +917,10 @@ def serve(endpoint):
                 return
             self.heeded = now
             hidden = self.tidy or bool(there) and not any(there.values())
-            self.veil.setIcon(icon(QtGui, QtCore, "eye_off" if hidden else "eye"))
+            eye, pale = icon(QtGui, QtCore, "eye_off" if hidden else "eye"), QtGui.QColor(studio_theme.colour("muted"))
+            pale.setAlpha(110)                                   # the style alone hardly makes a light drawing paler
+            eye.addPixmap(icon(QtGui, QtCore, "eye", pale).pixmap(40, 40), QtGui.QIcon.Mode.Disabled)
+            self.veil.setIcon(eye)
             self.veil.setEnabled(bool(there) or self.tidy)
             self.veil.setText(tr("Bring everything back (Esc)" if self.tidy else "Show it again" if hidden else "Hide all that is laid over the content"))
             self.veil.setToolTip(self.veil.text() + " (H)" if self.veil.isEnabled() else tr("Nothing is laid over this content"))
@@ -948,7 +951,8 @@ def serve(endpoint):
                 return
             if on:
                 self.kept = self.pane.hidden
-            self.tidy = self.pane.tidy = on
+            self.tidy = on
+            self.pane.set_tidy(on)
             self.pane.hidden = overlays.ALL if on else self.kept
             self.listed = self.cubed = None
             self.put_row(self.side, on or service.edges["buttons"]["show"] == "near")
@@ -959,7 +963,10 @@ def serve(endpoint):
             self.show_signs()
             self.tell_mark()
             self.heed()
-            if on:
+            if not on:
+                self.note.hide()                                 # it says how to come back
+                self.turn()
+            else:
                 self.say(tr("Esc or the right mouse button brings everything back"))
 
         def overlay_words(self, words=None):
@@ -1094,7 +1101,7 @@ def serve(endpoint):
 
         def turn(self):
             """Put the buttons where they belong. A picture that somebody looks at closely stays where it is: then only a choice counts."""
-            if self.pane is None:
+            if self.pane is None or self.tidy:                   # they are away, and come back where they were
                 return
             room, choice = (self.stage.width(), self.stage.height()), dict(service.edges["buttons"])
             seen = self.pane.shown() if hasattr(self.pane, "shown") else None
@@ -1111,7 +1118,7 @@ def serve(endpoint):
             if side == "left" and choice["side"] == "auto" and not later and room[1] < self.needs[1] + (0 if self.side == "left" else rows.GAIN) and (
                     room[0] >= self.needs[0]):
                 side = "top"                                     # the column would fold buttons away that have room in a row
-            hides = choice["show"] == "near" or self.tidy
+            hides = choice["show"] == "near"
             if (side, hides) != (self.side, self.hides):
                 self.put_row(side, hides)
 
@@ -1357,7 +1364,11 @@ def serve(endpoint):
                 self.pane.release()
                 self.pane.setParent(None)
                 self.pane.deleteLater()
-            self.pane, pane.tidy, self.told_mark = pane, self.tidy, None
+            self.pane, self.told_mark = pane, None
+            if self.tidy:
+                pane.tidy = True
+                if getattr(pane, "bar", None) is not None:
+                    pane.bar.hide()
             self.halves.addWidget(pane, 1)
             pane.lower()                                         # hidden buttons come out over it
             if hasattr(pane, "set_cube"):

@@ -1191,7 +1191,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.levels.setVisible(timing)
             if timing:
                 self.levels.setFixedWidth(self.levels.wanted(max(110, self.width() * 0.34)))
-            self.times.setVisible(timing)
+            self.times.setVisible(timing and not self.tidy)
             for name, text, key in (("back", "Previous step" if steps else "Previous edge", "PgUp"), ("next", "Next step" if steps else "Next edge", "PgDn")):
                 self.actions_by_name[name].setText(tr(text))
                 self.actions_by_name[name].setToolTip("%s (%s)" % (tr(text), key))

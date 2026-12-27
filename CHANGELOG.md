@@ -13,6 +13,21 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 |---|---|---|
 | `show`, `fullseye show`: the row of buttons of a window | on top | on top or at the left, where the picture is larger; menu, View, "Buttons: on top" brings the old place back |
 | `show`, `fullseye show`: the small pictures of the last results, with one picture in the window | shown | shown from two results on; menu, View, "Always show the small pictures" brings them back |
+| picture window, menu "Copy image" / "Save image…" | without false colours: the original picture | the same, named "Copy only the original picture" / "Save only the original picture…" |
+| copy or picture of a 3-D window with a marked point | without the cross | with it, as in the window; hide the mark to leave it out |
+| "Copy what is visible" of a film | with the buttons and the time line, and the cross under the mouse | the pictures and their captions only |
+| the same of a diagram | with the outline under the mouse | without it |
+| `windows("save", ...)` of a regions window with the regions switched off | the picture had them | without them, as in the window |
+
+### Hide what lies over the content
+
+A result window lists what it lays over its content now (mark, selection, numbers and outlines of regions, colour bar, legend, scale bar, axes, names, dimensions ...), and
+each can be hidden: right mouse button, "Laid over the content", or the menu under View. The eye beside the pin, or H, hides all of it and brings the same combination back.
+"Tidy for a screenshot" (Shift+H) hides the buttons, the small pictures and the cube, too; Esc, the right mouse button or the eye bring them back. The same from
+programs: `show(x, overlays="none")`, `windows("overlays", "W1", what="legend off")`, `fullseye windows overlays W1 tidy`, and in MCP.
+
+Only the drawing changes, never a number or the original picture. A copy "as seen in the window" leaves out what is hidden, and says so in one line when that is
+the colour bar, the legend or the scale bar. Details: `docs/WINDOW_KINDS.md`.
 
 ### The buttons and the small pictures of a window
 

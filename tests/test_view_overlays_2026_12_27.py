@@ -269,6 +269,10 @@ def test_the_eye_hides_all_and_brings_back_the_same_combination(person):  # noqa
     assert not any(there(person).values()) and person.does(EYE) == [True, "Show it again"]
     do(person, "click(1, 'veil')")
     assert there(person) == {"mark": True, "colours": False}
+    side = person.does("[windows[1].resize(640, 520), %s, windows[1].side][-1]" % WAIT)
+    do(person, "windows[1].veil.trigger()")
+    assert person.does("windows[1].side") == side                # the buttons do not move away from the mouse
+    do(person, "windows[1].veil.trigger()")
     facts = view.windows("list", "W1")["windows"][0]
     assert facts["overlays"] == ["mark"] and facts["hidden"] == ["colours"] and "\nW1.hidden=colours" in str(view.windows())
     view.show(HEIGHT + 1, lut="viridis")                         # the next result keeps the choice
@@ -299,6 +303,18 @@ def test_tidy_leaves_only_the_content_and_every_way_brings_all_back(person, way)
     assert person.does(STATE) == [True, False, False, False]
     do(person, way)
     assert person.does(STATE) == before and there(person) == {"mark": True, "colours": True}
+
+
+def test_tidy_takes_the_buttons_inside_a_pane_away_and_keeps_new_results_tidy(person):  # noqa: F811
+    seen = "[%s, windows[1].tidy, windows[1].pane.kind, windows[1].pane.bar.isVisible()][1:]" % WAIT
+    view.show(TWO, kind="features", window="main", place=(0, 0, 700, 560))
+    assert person.does(seen) == [False, "features", True]
+    view.windows("overlays", "main", what="tidy")
+    assert person.does(seen) == [True, "features", False]
+    view.show(drawings.spi(), window="main")                     # another kind while the window is tidy
+    assert person.does(seen) == [True, "diagram", False]
+    view.windows("overlays", "main", what="back")
+    assert person.does(seen) == [False, "diagram", True]
 
 
 def test_the_calls_say_the_same(person):  # noqa: F811

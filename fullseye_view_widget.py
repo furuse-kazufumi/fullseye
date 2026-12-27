@@ -951,9 +951,10 @@ def pane_class(QtWidgets, QtGui, QtCore):
             return facts
 
         def shown(self):
-            """Width and height of the picture, and the pixels beside and below it that this pane needs itself."""
+            """Width and height of the picture, and the pixels beside and below it that this pane needs itself. A colour bar counts also while it is
+            hidden: the buttons do not change sides under the mouse that hides it."""
             picture = self.canvas.picture
-            return picture and (picture.width, picture.height, 0 if self.strip.isHidden() else self.strip.width(), 0)
+            return picture and (picture.width, picture.height, self.strip.width() if picture.meta.get("colours") else 0, 0)
 
         def view(self):
             if self.canvas.picture is None:

@@ -137,7 +137,10 @@ def pane_class(QtWidgets, QtGui, QtCore):
             return self
 
         def caption(self):
-            return 0 if "captions" in self.pane.hidden else self.fontMetrics().height() + 8
+            return 0 if "captions" in self.pane.hidden else self.caption_room()
+
+        def caption_room(self):
+            return self.fontMetrics().height() + 8
 
         def rooms(self):
             """``[(what, rectangle of the picture)]`` in the pixels of the widget."""
@@ -911,7 +914,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
         def shown(self):
             """Width and height of the pictures side by side, and the pixels between and below them that this pane needs itself."""
             many, (width, height) = len(self.model.panels()), self.model.size
-            return self.model.count and (many * width, height, 6 * (many - 1), self.canvas.caption() + self.height() - self.canvas.height())
+            return self.model.count and (many * width, height, 6 * (many - 1), self.canvas.caption_room() + self.height() - self.canvas.height())
 
         def view(self):
             return self.model.view()

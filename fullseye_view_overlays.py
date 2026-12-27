@@ -99,6 +99,13 @@ class Overlays:
 
     tidy = False                                                 # the window is made ready for a screenshot: no hints for the mouse either
 
+    def set_tidy(self, on):
+        """Buttons that a pane has itself, in ``bar``, go away for a screenshot, too."""
+        self.tidy = on
+        if getattr(self, "bar", None) is not None:
+            self.bar.setVisible(not on)
+        self.overlays_changed()
+
     def missed(self):
         """English, for the answer to a call: ``"; without legend"``."""
         left = [NAMES[name].lower() for name, seen in self.overlays().items() if not seen and name in MISSED]
