@@ -1220,7 +1220,7 @@ def blob_seeds(distance: Any, h: float, connectivity: int = 8) -> np.ndarray:
     h : float
         そびえの高さ。``distance`` と同じ単位で、**0 より大きいこと**。
         大きくすると種が減る(= 割りすぎが減り、割り残しが増える)。
-        いちばん高い所が ``h`` に届かない塊には種が付かない(:func:`blob_split` はそういう塊を割らずに残す)。
+        離れて立つ塊は、いちばん高い所が h に届かなくても種を 1 つ持つ(小さい物を数え落とさないため)。
     connectivity : {4, 8}
         極大の連結の取り方。
 
@@ -1249,8 +1249,6 @@ def blob_seeds(distance: Any, h: float, connectivity: int = 8) -> np.ndarray:
         pad = (slice(max(sl[0].start - 1, 0), sl[0].stop + 1),
                slice(max(sl[1].start - 1, 0), sl[1].stop + 1))
         sub = np.where(lab[pad] == idx, f[pad], 0.0)
-        if sub.max() < hh * (1.0 - 1e-9):            # nothing here stands h above the ground: no seed (the reconstruction would be flat)
-            continue
         # ★2026-12-25: h-maxima are the REGIONAL MAXIMA of the reconstruction (Soille, ch. 6). ``sub - rec > 0`` is the h-dome, which
         #   also holds every low bump: a side peak 1 above its saddle got a seed at h=3.
         #   The factor keeps a peak that stands exactly ``h`` high ("at least h").

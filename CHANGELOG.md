@@ -590,15 +590,6 @@ one (4 of 48 hard problems). `FULLSEYE_KERNELS_BACKEND=native` uses the core.
 - Readings that differ only by the rounding of the arithmetic count as equal, in a subgroup too. `[0.1, 0.1, 0.1]` gave a Ppk of 1.96e15; now it is refused,
   or with `sigma=` the Ppk is None.
 
-### `blob_seeds`: no seed for a piece that is lower than `h`
-
-- A piece whose highest value is below `h` became one large seed, all of it. It now gets none, as `h` ("stands at least `h` high") says. Two separate
-  discs of radius 4 and 16 px at `h=8`: 2 seeds before, 1 now. Whoever counts the seeds gets fewer when such pieces are in the picture; for one object
-  per piece, count the labels of `blob_split`.
-- `blob_split` cuts the pieces as before: it keeps a piece without a seed whole. Its numbers may be in another order. On 400 random pictures the seeds
-  changed in 167, all with a piece lower than `h`; the pieces after the cut were the same pixels in all 400.
-- Another watershed that gets these seeds as markers may leave such a piece without a label.
-
 ## 1.3.7 — 2027-01-01
 
 ### `patchdist_score`: a picture on another pixel scale is refused
