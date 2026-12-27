@@ -248,6 +248,7 @@ py-modules = ["partlearn", "bridge_picture", "bridge_table", "bridge_regions", "
   # fullseye_view_colours: false colours and the colour bar beside a picture.
   "fullseye_view_colours",
   # fullseye_time*: how long a computation takes: measuring, the options of the commands, the window "timing".
+  "fullseye_view_formula_model", "fullseye_view_formula_pane",
   "fullseye_time", "fullseye_time_cli", "fullseye_time_pane", "fullseye_time_widget", "fullseye_time_words",
   # realdata: 実写サンプルの取り口(2026-09-08 追加)。examples/poc_real_*.py が
   # import する。ライブラリ本体は使わないが、**wheel から落ちると PoC が
@@ -345,7 +346,7 @@ py-modules = ["partlearn", "bridge_picture", "bridge_table", "bridge_regions", "
   # flyvision: ハエ視葉の視覚処理経路(六角格子・EMD 運動・LGMD looming・水平系読み出し)。
   # 設計側(optics/visiondesign)と処理側(sceneflow)はあったが、複眼の視覚処理経路が
   # 無かった(2026-09-13 追加)。opsflyvision がレジストリ台帳。
-  "posetree", "posefit", "opsposetree",
+  "formula", "formula_tree", "formula_set", "formula_fill", "formula_results", "formula_ops", "formula_units", "formula_report", "posetree", "posefit", "opsposetree",
   "flyvision", "opsflyvision", "cavityoptics", "gwsearch", "materials", "materials_data", "materials_xray_data", "dualxray", "spectralrad", "chromconf", "gratingspec", "gratinginterf", "fiberoptics", "filmoptics", "moirealign", "telecentric", "optdraw", "lensfiledraw", "lensstart", "lensfile", "lensconfig", "lensglobal", "lensmerit", "lensrender", "lenssolve", "lockin", "watermedia", "watermedia_data", "watervision", "deflectometry", "linescan", "pixelshift", "octscan", "itof", "fourierptycho", "spc", "pod", "vialops", "opspharma", "opsspc", "graphinv", "treemorph", "segcompare", "vxcore", "opsvx", "helpstore", "opsearch", "physarum_search", "carpath", "drivecourse", "driveworld", "lidarsim", "drivettc", "rsssafety", "driveterrain", "ballistics", "balltrack", "ballworld", "racket", "roadjp", "kendama", "kendamaworld", "pegsim", "tacsim", "tacdome", "tacscalib", "tacslip", "tactorque", "puck", "pegfail", "pegtactile", "granular", "cutting", "cuttouch", "diabolo", "pegsym", "polish", "scoop", "grind", "doseunif", "ozakimm", "swarmflow", "pxrd", "roverslip", "polygrav", "braidpath", "gsplatnp", "gsviewer", "motionio", "drivehumanoid", "agvfleet", "carlabridge", "drivetown", "drivejapan", "driveplateau", "drivecommonroad", "drivelong", "driveenv", "driveinf", "drivetraffic", "drivedecide", "drivelateral", "drivecrossing", "drivepass", "opsdrive", "opsgraph", "textregion", "opstext", "residue", "opsresidue", "doe", "multivar", "sensitivity", "opsmultivar", "simcal", "simcalcheck", "opssimcal", "converge", "mcphoton", "deconvstop", "opsconverge", "codematch", "opscodematch", "cadmap", "camview", "opscamview", "planeconv", "opsplaneconv", "solidconv", "opssolidconv", "opscadmap", "volcolor", "opsvolcolor", "tomography", "opstomography", "palette", "annotate", "opsannotate", "reprconv", "opsreprconv", "imgmetrics", "iqatid", "iqafsim", "opsimgmetrics", "colortransport", "opscolortransport", "imgforensics", "opsimgforensics", "astrostack", "opsastrostack", "meshres", "videostream", "opsvideostream", "annotate3d", "contours_xld", "metriccontract", "fssystem", "illusion", "perpetual", "semsim", "temsim", "plsim", "opsgenerative", "anomeval", "anomaly_patch", "varmodel", "armkin", "armpath", "strokefont", 
   # グリフ照合(指定の字と合っているかを測り、誤字を置き換える)。annotate の
   # フォント解決と豆腐検出を使い回す。2026-09-17 追加。
@@ -481,6 +482,8 @@ py-modules = ["partlearn", "bridge_picture", "bridge_table", "bridge_regions", "
               #   tests/test_wheel_package_data_2026_11_13.py が「列挙した名前は checkout に在る」を数える。
               # device="auto" の実測の表(device_policy が読む。tools/gen_device_rules.py が生ログから作る)
               "data/DEVICE_RULES.json",
+              # 数式の字の線と寸法(formula_set が読む)と、その許諾文(SIL OFL 1.1。離して配らない)
+              "data/FORMULA_GLYPHS.npz", "data/FORMULA_GLYPHS_OFL.txt",
               # C SDK が公開する型付き op の生成台帳(tools/gen_c_api_ops.py)。
               # docs/C_API_OPS.md と同じ run から生成し、wheel でも検索・監査できるよう同梱する。
               "data/C_API_OPS.json",

@@ -737,9 +737,11 @@ def solid_angle_light(half_angle_deg=10.0, tilt_deg=0.0, azimuth_deg=0.0, radian
 
     Returns the light dict (``kind = "solid_angle"``) with ``solid_angle`` =
     ``{half_angle_deg, tilt_deg, azimuth_deg, radiance, axis, solid_angle_sr,
-    projected_solid_angle_sr}``; ``solid_angle_sr = 2π(1 − cos α)`` and the
+    projected_solid_angle_sr, part_projected_solid_angle_sr}``; ``solid_angle_sr = 2π(1 − cos α)`` and the
     projected solid angle ``π sin²α`` is the irradiance a surface facing the
-    cone receives per unit radiance. Fails closed (``ValueError``) when the
+    cone receives per unit radiance. The part itself is tilted from the cone
+    by *tilt_deg* and receives ``part_projected_solid_angle_sr = π sin²α cos(tilt)``
+    per unit radiance, the value :func:`irradiance_map` finds below the light. Fails closed (``ValueError``) when the
     cone would reach below the part plane (``half_angle + tilt > 90``).
     """
     a = _finite(half_angle_deg, "half_angle_deg", positive=True)
@@ -764,7 +766,8 @@ def solid_angle_light(half_angle_deg=10.0, tilt_deg=0.0, azimuth_deg=0.0, radian
     sa = math.radians(a)
     rec = {"half_angle_deg": a, "tilt_deg": t, "azimuth_deg": az, "radiance": L,
            "axis": [float(v) for v in axis], "solid_angle_sr": 2.0 * math.pi * (1.0 - math.cos(sa)),
-           "projected_solid_angle_sr": math.pi * math.sin(sa) ** 2}
+           "projected_solid_angle_sr": math.pi * math.sin(sa) ** 2,
+           "part_projected_solid_angle_sr": math.pi * math.sin(sa) ** 2 * math.cos(math.radians(t))}
     # intensity per emitter so that the disc's radiance equals L: I = L * area / n
     I0 = max(L, 1e-300) * math.pi * r * r / nn
     return {"kind": "solid_angle", "intensity": I0, "cos_exponent": 1.0, "emitters": E, "directions": D,

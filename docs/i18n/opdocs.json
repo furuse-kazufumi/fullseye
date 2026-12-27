@@ -10,6 +10,230 @@
   "hi": "हिन्दी"
  },
  "strings": {
+  "教科書の形(この op の計算とは違う):": {
+   "en": "Textbook form (this op computes something different):",
+   "zh": "教科书中的形式(与本 op 的计算不同):",
+   "tw": "教科書中的形式(與本 op 的計算不同):",
+   "ko": "교과서의 형태(이 op 의 계산과는 다름):",
+   "de": "Lehrbuchform (dieser Op rechnet anders):",
+   "hi": "पाठ्यपुस्तक का रूप (यह op अलग गणना करता है):"
+  },
+  "この式が成り立つのは次の時だけ:": {
+   "en": "This formula holds only when",
+   "zh": "此公式仅在以下条件下成立:",
+   "tw": "此公式僅在以下條件下成立:",
+   "ko": "이 식이 성립하는 조건:",
+   "de": "Diese Formel gilt nur, wenn",
+   "hi": "यह सूत्र केवल तब लागू है जब"
+  },
+  "σ: 渡した sigma。subgroup を渡した時は群の中の広がり。どちらも無い時は全部の値の標準偏差(n - 1)": {
+   "en": "sigma: the one passed; with subgroup, the spread inside the subgroups; with neither, the standard deviation of all values (n - 1)",
+   "zh": "σ: 传入的 sigma;给出 subgroup 时为子组内的离散;两者都没有时为全部数值的标准差(n - 1)",
+   "tw": "σ: 傳入的 sigma;給出 subgroup 時為子組內的離散;兩者都沒有時為全部數值的標準差(n - 1)",
+   "ko": "σ: 넘겨준 sigma. subgroup 을 주면 부분군 안의 산포, 둘 다 없으면 모든 값의 표준편차(n - 1)",
+   "de": "σ: das übergebene sigma; mit subgroup die Streuung innerhalb der Untergruppen; ohne beides die Standardabweichung aller Werte (n - 1)",
+   "hi": "σ: दिया गया sigma; subgroup देने पर उपसमूहों के भीतर का फैलाव; दोनों न हों तो सभी मानों का मानक विचलन (n - 1)"
+  },
+  "最初の当てはめから遠い順に floor(exclude_fraction n) 点を外し、当てはめ直した残りの点についての値": {
+   "en": "of the points that are left after the floor(exclude_fraction n) points farthest from a first fit are taken out and the fit is repeated",
+   "zh": "先去掉离首次拟合最远的 floor(exclude_fraction n) 个点并重新拟合,再对剩下的点取值",
+   "tw": "先去掉離首次擬合最遠的 floor(exclude_fraction n) 個點並重新擬合,再對剩下的點取值",
+   "ko": "첫 맞춤에서 가장 먼 floor(exclude_fraction n) 개의 점을 빼고 다시 맞춘 뒤 남은 점에 대한 값",
+   "de": "für die Punkte, die bleiben, nachdem die floor(exclude_fraction n) von der ersten Anpassung am weitesten entfernten Punkte entfernt und neu angepasst wurde",
+   "hi": "पहले फ़िट से सबसे दूर के floor(exclude_fraction n) बिंदु हटाकर दोबारा फ़िट करने के बाद बचे बिंदुओं का मान"
+  },
+  "v の中で一番大きいひと続きの塊についての値": {
+   "en": "of the largest connected piece in v",
+   "zh": "针对 v 中最大的连通块",
+   "tw": "針對 v 中最大的連通塊",
+   "ko": "v 안에서 가장 큰 연결 덩어리에 대한 값",
+   "de": "für das größte zusammenhängende Stück in v",
+   "hi": "v के सबसे बड़े जुड़े हुए टुकड़े का मान"
+  },
+  "灯に正対した面についての値": {
+   "en": "for a surface that faces the light squarely",
+   "zh": "针对正对光源的面",
+   "tw": "針對正對光源的面",
+   "ko": "조명을 똑바로 향한 면에 대한 값",
+   "de": "für eine Fläche, die dem Licht gerade zugewandt ist",
+   "hi": "प्रकाश के ठीक सामने वाली सतह का मान"
+  },
+  "部品の面についての値。面の法線は灯の軸から tilt_deg だけ傾く": {
+   "en": "for the part itself, whose normal is tilted by tilt_deg from the axis of the light",
+   "zh": "针对零件表面本身,其法线相对光轴倾斜 tilt_deg",
+   "tw": "針對零件表面本身,其法線相對光軸傾斜 tilt_deg",
+   "ko": "부품 면 자체에 대한 값. 면의 법선은 조명 축에서 tilt_deg 만큼 기울어 있음",
+   "de": "für die Teileoberfläche selbst, deren Normale um tilt_deg gegen die Achse des Lichts geneigt ist",
+   "hi": "स्वयं पुर्ज़े की सतह का मान, जिसका अभिलंब प्रकाश की अक्ष से tilt_deg झुका है"
+  },
+  "一番大きい塊の画素の数": {
+   "en": "number of pixels of the largest connected piece",
+   "zh": "最大连通块的像素数",
+   "tw": "最大連通塊的像素數",
+   "ko": "가장 큰 연결 덩어리의 화소 수",
+   "de": "Pixelzahl des größten zusammenhängenden Stücks",
+   "hi": "सबसे बड़े जुड़े टुकड़े के पिक्सेल की संख्या"
+  },
+  "その輪郭の長さ": {
+   "en": "length of its outline",
+   "zh": "其轮廓的长度",
+   "tw": "其輪廓的長度",
+   "ko": "그 윤곽의 길이",
+   "de": "Länge seines Umrisses",
+   "hi": "उसकी रूपरेखा की लंबाई"
+  },
+  "その凸包の画素の数": {
+   "en": "number of pixels of its convex hull",
+   "zh": "其凸包的像素数",
+   "tw": "其凸包的像素數",
+   "ko": "그 볼록 껍질의 화소 수",
+   "de": "Pixelzahl seiner konvexen Hülle",
+   "hi": "उसके उत्तल आवरण के पिक्सेल की संख्या"
+  },
+  "穴を埋めた時の画素の数": {
+   "en": "number of its pixels with the holes filled",
+   "zh": "填满孔洞后的像素数",
+   "tw": "填滿孔洞後的像素數",
+   "ko": "구멍을 메웠을 때의 화소 수",
+   "de": "Pixelzahl mit gefüllten Löchern",
+   "hi": "छेद भरने पर पिक्सेल की संख्या"
+  },
+  "2 次モーメントが同じ楕円の長い方の半径": {
+   "en": "long half axis of the ellipse with the same second moments",
+   "zh": "二阶矩相同的椭圆的长半轴",
+   "tw": "二階矩相同的橢圓的長半軸",
+   "ko": "2차 모멘트가 같은 타원의 긴 반지름",
+   "de": "große Halbachse der Ellipse mit gleichen zweiten Momenten",
+   "hi": "समान द्वितीय आघूर्ण वाले दीर्घवृत्त का दीर्घ अर्ध-अक्ष"
+  },
+  "2 次モーメントが同じ楕円の短い方の半径": {
+   "en": "short half axis of the ellipse with the same second moments",
+   "zh": "二阶矩相同的椭圆的短半轴",
+   "tw": "二階矩相同的橢圓的短半軸",
+   "ko": "2차 모멘트가 같은 타원의 짧은 반지름",
+   "de": "kleine Halbachse der Ellipse mit gleichen zweiten Momenten",
+   "hi": "समान द्वितीय आघूर्ण वाले दीर्घवृत्त का लघु अर्ध-अक्ष"
+  },
+  "またがる行の数": {
+   "en": "number of rows it spans",
+   "zh": "所跨的行数",
+   "tw": "所跨的列數(橫列)",
+   "ko": "걸쳐 있는 행의 수",
+   "de": "Zahl der überspannten Zeilen",
+   "hi": "जितनी पंक्तियों में वह फैला है"
+  },
+  "またがる列の数": {
+   "en": "number of columns it spans",
+   "zh": "所跨的列数",
+   "tw": "所跨的行數(直行)",
+   "ko": "걸쳐 있는 열의 수",
+   "de": "Zahl der überspannten Spalten",
+   "hi": "जितने स्तंभों में वह फैला है"
+  },
+  "重心から縁の画素それぞれまでの距離": {
+   "en": "distances from its centre of gravity to each of its edge pixels",
+   "zh": "重心到每个边缘像素的距离",
+   "tw": "重心到每個邊緣像素的距離",
+   "ko": "무게중심에서 각 가장자리 화소까지의 거리",
+   "de": "Abstände vom Schwerpunkt zu jedem Randpixel",
+   "hi": "गुरुत्व केंद्र से हर किनारे के पिक्सेल तक की दूरियाँ"
+  },
+  "重心から一番遠い縁の画素までの距離": {
+   "en": "distance from its centre of gravity to its farthest edge pixel",
+   "zh": "重心到最远边缘像素的距离",
+   "tw": "重心到最遠邊緣像素的距離",
+   "ko": "무게중심에서 가장 먼 가장자리 화소까지의 거리",
+   "de": "Abstand vom Schwerpunkt zum fernsten Randpixel",
+   "hi": "गुरुत्व केंद्र से सबसे दूर के किनारे के पिक्सेल तक की दूरी"
+  },
+  "画素ごとの (行 - 行の平均)^p (列 - 列の平均)^q の和": {
+   "en": "sum over its pixels of (row - mean row)^p (column - mean column)^q",
+   "zh": "对各像素求 (行 - 行均值)^p (列 - 列均值)^q 的和",
+   "tw": "對各像素求 (橫列 - 橫列均值)^p (直行 - 直行均值)^q 的和",
+   "ko": "화소마다 (행 - 행 평균)^p (열 - 열 평균)^q 의 합",
+   "de": "Summe über die Pixel von (Zeile - mittlere Zeile)^p (Spalte - mittlere Spalte)^q",
+   "hi": "हर पिक्सेल के (पंक्ति - औसत पंक्ति)^p (स्तंभ - औसत स्तंभ)^q का योग"
+  },
+  "差の二乗の平均": {
+   "en": "mean of the squared differences",
+   "zh": "差的平方的平均",
+   "tw": "差的平方的平均值",
+   "ko": "차의 제곱의 평균",
+   "de": "Mittel der quadrierten Differenzen",
+   "hi": "अंतरों के वर्ग का औसत"
+  },
+  "数の型の幅: uint8 は 255、uint16 は 65535、bool と 0 から 1 の実数は 1": {
+   "en": "range of the number type: 255 for uint8, 65535 for uint16, 1 for bool and for numbers from 0 to 1",
+   "zh": "数值类型的范围: uint8 为 255,uint16 为 65535,bool 和 0 到 1 的实数为 1",
+   "tw": "數值型別的範圍: uint8 為 255,uint16 為 65535,bool 和 0 到 1 的實數為 1",
+   "ko": "수 형식의 폭: uint8 은 255, uint16 은 65535, bool 과 0 에서 1 의 실수는 1",
+   "de": "Umfang des Zahlentyps: 255 für uint8, 65535 für uint16, 1 für bool und für Zahlen von 0 bis 1",
+   "hi": "संख्या प्रकार की सीमा: uint8 के लिए 255, uint16 के लिए 65535, bool और 0 से 1 की संख्याओं के लिए 1"
+  },
+  "その波長でのガラスの屈折率。数を渡した時はその数": {
+   "en": "index of the glass at that wavelength; a number is used as it is",
+   "zh": "该波长下玻璃的折射率;若传入数字则直接使用",
+   "tw": "該波長下玻璃的折射率;若傳入數字則直接使用",
+   "ko": "그 파장에서의 유리 굴절률. 수를 주면 그 수",
+   "de": "Brechzahl des Glases bei dieser Wellenlänge; eine Zahl wird direkt verwendet",
+   "hi": "उस तरंगदैर्ध्य पर काँच का अपवर्तनांक; संख्या दी हो तो वही"
+  },
+  "外した後に残った点": {
+   "en": "the points that are left after the exclusion",
+   "zh": "去掉之后剩下的点",
+   "tw": "去掉之後剩下的點",
+   "ko": "제외한 뒤 남은 점",
+   "de": "die Punkte, die nach dem Entfernen bleiben",
+   "hi": "हटाने के बाद बचे बिंदु"
+  },
+  "焦点距離(mm)・F 値・許容錯乱円(µm)から決まる過焦点距離(mm)": {
+   "en": "hyperfocal distance in mm from the focal length (mm), the f-number and the circle of confusion (µm)",
+   "zh": "由焦距(mm)、F 数和容许弥散圆(µm)决定的超焦距(mm)",
+   "tw": "由焦距(mm)、F 值和容許彌散圓(µm)決定的超焦距(mm)",
+   "ko": "초점거리(mm), F 값, 허용 착란원(µm)으로 정해지는 과초점 거리(mm)",
+   "de": "hyperfokale Distanz in mm aus Brennweite (mm), Blendenzahl und Zerstreuungskreis (µm)",
+   "hi": "फ़ोकस दूरी (mm), f-संख्या और भ्रम वृत्त (µm) से हाइपरफ़ोकल दूरी (mm)"
+  },
+  "その画素の部品の上の位置(ここでは最初の画素)": {
+   "en": "position of the pixel on the part, here the first one",
+   "zh": "该像素在零件上的位置(此处为第一个像素)",
+   "tw": "該像素在零件上的位置(此處為第一個像素)",
+   "ko": "그 화소의 부품 위 위치(여기서는 첫 화소)",
+   "de": "Ort des Pixels auf dem Teil, hier des ersten",
+   "hi": "पुर्ज़े पर उस पिक्सेल की स्थिति (यहाँ पहला पिक्सेल)"
+  },
+  "その画素での部品の法線": {
+   "en": "normal of the part at that pixel",
+   "zh": "该像素处零件的法线",
+   "tw": "該像素處零件的法線",
+   "ko": "그 화소에서의 부품 법선",
+   "de": "Normale des Teils an diesem Pixel",
+   "hi": "उस पिक्सेल पर पुर्ज़े का अभिलंब"
+  },
+  "2 つの向きのなす角": {
+   "en": "angle between two directions",
+   "zh": "两个方向之间的夹角",
+   "tw": "兩個方向之間的夾角",
+   "ko": "두 방향이 이루는 각",
+   "de": "Winkel zwischen zwei Richtungen",
+   "hi": "दो दिशाओं के बीच का कोण"
+  },
+  "光源 1 つ分の項 max(0, cos θ_e)^m max(0, cos θ_i) / d^2 の、全部の光源についての和": {
+   "en": "sum of the single-emitter term max(0, cos theta_e)^m max(0, cos theta_i) / d^2 over all emitters",
+   "zh": "单个光源的项 max(0, cos θ_e)^m max(0, cos θ_i) / d^2 对全部光源求和",
+   "tw": "單個光源的項 max(0, cos θ_e)^m max(0, cos θ_i) / d^2 對全部光源求和",
+   "ko": "광원 하나의 항 max(0, cos θ_e)^m max(0, cos θ_i) / d^2 을 모든 광원에 대해 더한 합",
+   "de": "Summe des Terms einer Quelle, max(0, cos θ_e)^m max(0, cos θ_i) / d^2, über alle Quellen",
+   "hi": "एक स्रोत के पद max(0, cos θ_e)^m max(0, cos θ_i) / d^2 का सभी स्रोतों पर योग"
+  },
+  "2 つの向きのなす角の正弦が 1e-9 より小さい": {
+   "en": "the sine of the angle between the two directions is below 1e-9",
+   "zh": "两个方向夹角的正弦小于 1e-9",
+   "tw": "兩個方向夾角的正弦小於 1e-9",
+   "ko": "두 방향이 이루는 각의 사인이 1e-9 보다 작음",
+   "de": "der Sinus des Winkels zwischen den beiden Richtungen ist kleiner als 1e-9",
+   "hi": "दोनों दिशाओं के बीच के कोण की ज्या 1e-9 से कम है"
+  },
   "## ファミリ共通の入力契約(fail-closed)": {
    "en": "## Family-wide input contract (fail-closed)",
    "zh": "## 该族通用的输入契约(fail-closed)",

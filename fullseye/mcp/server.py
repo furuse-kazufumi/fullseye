@@ -421,7 +421,7 @@ TOOLS: dict[str, dict] = {
                 "title": {"type": "string", "maxLength": 200, "description": "窓の題(省ける)"},
                 "zoom": _ZOOM, "at": _AT, "area": _AREA, "view": _VIEW,
                 "kind": {"type": "string", "maxLength": 20,
-                         "description": "値やファイルから分からない時の種類: 点群は points、高さは height、深度の絵は depth"},
+                         "description": "値やファイルから分からない時の種類: 点群は points、高さは height、深度の絵は depth。数式は formula(text に LaTeX、値は options の values {\"A\": 812.4})"},
                 "options": {"type": "object", "description": "その種類の設定。3-D: unit、up(z y x camera)、spacing \"x,y,z\"、exaggerate、origin(upper lower)。絵: lut \"turbo\"、range \"0,2.5\"、unit、steps。領域の表: labels [3,7]。どれも: overlays \"none\"(重ねた物を隠す)"},
             },
             "additionalProperties": False,
@@ -4609,6 +4609,8 @@ def _show(a: dict, store: HandleStore, max_structured_bytes: int | None = None) 
     if any(a.get(k) is not None for k in fullseye_view_text.KINDS):
         if a.get("handle") is not None or a.get("path") is not None:
             raise ArgError("fullseye_show shows one thing in one call: call it once for each, they get windows of their own")
+        if str(a.get("kind") or "").strip().casefold() == "formula" and isinstance(a.get("text"), str):
+            return _show_formula(a, store, max_structured_bytes)
         return _show_content(a, store, max_structured_bytes)
     handle, path, said = a.get("handle"), a.get("path"), []
     if path is None and handle is not None and not handle.startswith(PREFIX):
@@ -4680,6 +4682,22 @@ def _show_kind_file(a: dict, path: str, more: dict, store: HandleStore, max_stru
         raise ArgError(str(exc).replace(real, store.display_path(real))) from None
     answer.update(_shown_facts(answer, store))
     return tool_result(str(answer), dict(answer), max_structured_bytes=max_structured_bytes)
+
+
+def _show_formula(a: dict, store: HandleStore, max_structured_bytes: int | None) -> dict:
+    """``text`` の LaTeX を数式の窓に出す(kind="formula" と言われた時だけ)。並びにして渡すので、.tex で終わる字でもファイルは読まない。"""
+    import fullseye_view
+    import fullseye_view_formula_model
+    try:
+        formulas, note = fullseye_view_formula_model.read_tex(a["text"])
+        answer = fullseye_view.show(formulas, title=a.get("title") or None, server=_myself(),
+                                    **{k: a.get(k) for k in ("window", "place", "screen", "zoom")}, **_kind_options(a, store))
+    except (OSError, TypeError, ValueError) as exc:
+        raise ArgError(str(exc)) from None
+    if note:
+        answer["note"] = note
+    answer.update(_shown_facts(answer, store))
+    return tool_result(str(answer) + (". " + note if note and note not in str(answer) else ""), dict(answer), max_structured_bytes=max_structured_bytes)
 
 
 def _show_file(a: dict, path: str, store: HandleStore, max_structured_bytes: int | None) -> dict:

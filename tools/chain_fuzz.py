@@ -9172,6 +9172,11 @@ OP_ARG_BUILDERS = {
     "harmonic_rotation": _b_residue_part,
     # --- 描画: 32x32 では物理的に収まらない 13 op ---------------------------- #
     "text_box": _b_draw(["image2d", "text"]),
+    # 数式の族: 汎用の text(「ラベル 5」など)は式でも op の名前でもないので、本物の式と値を渡す。32x32 に収まる大きさで置く。
+    "formula_values": lambda pool, rng: ([r"y = a x^2 + b", {"a": {"value": 1.0 + rng.random(), "error": 0.01}, "x": 2.0, "b": 0.5}], {}),
+    "op_formula": lambda pool, rng: (["thin_lens"], {}),
+    "annotate_formula": lambda pool, rng: ([rng.random((32, 32)), "x^2", (1, 1)], {"font_size": 12, "pad": 1}),
+    "result_latex": lambda pool, rng: ([{"label": [1, 2], "area": [10.5, 7.25 + rng.random()]}], {}),
     "leader_line": _b_leader_line,
     "legend_box": _b_draw(["image2d", "entries"]),
     "scale_bar": _b_draw(["image2d"]),

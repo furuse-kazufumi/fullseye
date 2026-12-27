@@ -38,8 +38,9 @@ op 本体は :mod:`annotate`。
 import numpy as np
 
 import annotate
+import formula
 
-_MOD = {"annotate": annotate}
+_MOD = {"annotate": annotate, "formula": formula}
 
 # カテゴリ → [(op 名, module, [入力種別], 出力種別)]
 _CATALOG = {
@@ -128,6 +129,17 @@ _CATALOG = {
         ("annotate_panel_label", "annotate", ["image2d"], "image2d"),
         ("annotate_figure_grid_layout", "annotate", [], "table"),
         ("annotate_figure_grid", "annotate", ["images"], "image2d"),
+    ],
+    # 数式(1.3.8、仮)。式は LaTeX の文字列、値は {記号: 値} の表
+    "formula": [
+        ("formula_image", "formula", ["text"], "rgba"),
+        ("formula_svg", "formula", ["text"], "text"),
+        ("formula_mathml", "formula", ["text"], "text"),
+        ("op_formula", "formula", ["text"], "table"),
+        ("formula_values", "formula", ["text", "table"], "table"),
+        ("annotate_formula_layout", "formula", ["text"], "table"),
+        ("annotate_formula", "formula", ["image2d", "text"], "image2d"),
+        ("result_latex", "formula", ["table"], "table"),
     ],
 }
 

@@ -25,3 +25,14 @@ def test_tilted_cone():
     e = ID.irradiance_map(l, size_mm=(0.01, 0.01), shape=(1, 1))[0, 0]
     assert e == pytest.approx(math.pi * math.sin(math.radians(25)) ** 2 * math.cos(math.radians(40)), rel=1e-3)
 
+
+@pytest.mark.parametrize("alpha, tilt, azimuth", [(30.0, 0.0, 0.0), (30.0, 40.0, 0.0), (10.0, 75.0, 130.0), (45.0, 45.0, -60.0)])
+def test_the_key_for_the_part_is_what_the_part_receives(alpha, tilt, azimuth):
+    l = ID.solid_angle_light(alpha, tilt_deg=tilt, azimuth_deg=azimuth, radiance=2.0, n=4096)
+    e = ID.irradiance_map(l, size_mm=(0.01, 0.01), shape=(1, 1))[0, 0]
+    s = l["solid_angle"]
+    assert e == pytest.approx(2.0 * s["part_projected_solid_angle_sr"], rel=2e-3)
+    assert s["projected_solid_angle_sr"] == pytest.approx(math.pi * math.sin(math.radians(alpha)) ** 2)          # the surface that faces the light: unchanged
+    if tilt == 0.0:
+        assert s["part_projected_solid_angle_sr"] == s["projected_solid_angle_sr"]
+

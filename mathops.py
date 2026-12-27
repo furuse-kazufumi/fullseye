@@ -3390,6 +3390,10 @@ def wave_grating_orders(pitch_um=1.6, wavelength_nm=550.0, sin_in=0.0,
     ``fraunhofer_pattern`` of a real grating aperture), which knows nothing about
     the grating equation.
 
+    :func:`gratingspec.grating_dispersion` counts the angle of incidence the other way:
+    ``sin_in = -sin(alpha)`` and ``sin_out = sin(beta)`` (here both are the direction in
+    which the light travels; there both are positive on the same side of the normal).
+
     Returns a ``table``: ``order``, ``sin_out``, ``angle_deg`` (NaN when
     evanescent), ``propagates``.
 

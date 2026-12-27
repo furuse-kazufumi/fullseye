@@ -70,6 +70,26 @@ the same direction one full turn apart is offered when that one rests.
 - With good parts only, `mt_space` and `mt_limit` stay the way. When to use which, with results on 13 tables of real parts: `docs/OBJECT_FEATURES.md`,
   "Learning from good and bad samples". Example: `examples/learn_good_bad.py`.
 
+### Added
+
+- **Formulas (provisional: names and arguments may change).** `formula` typesets a part of LaTeX without TeX and without a font to install.
+  - `formula_image`, `formula_svg`, `formula_mathml`: a picture with a transparent ground, outlines, MathML.
+  - `formula_values`: the formula, the formula with the measured numbers, and the answer with unit and error. The answer comes from the values before
+    rounding; `±` appears only when an error was given. Units of the values are converted (`550 nm` in, `µm` out); a sum of metres and seconds or an
+    unknown unit is refused. A formula that can be read in two ways, such as `\sin(x)^2`, has no value; the message shows the two ways to write it.
+  - `annotate_formula`, `annotate_formula_layout`: a formula on a picture.
+  - `result_latex`: fitted lines, circles, planes, polynomials, matrices, poses, metrology results and tables of features as LaTeX.
+  - `write_formula_docx`, `write_formula_pptx`, `write_formula_html`: files with equations that can be edited.
+  - A window: `fullseye.show(r"E = mc^2", kind="formula")`, `fullseye show "E = mc^2" --kind formula`, and the MCP tool `fullseye_show`.
+  - Help pages typeset `$$...$$`; 85 operations (optics, sensors, lighting, statistics, uncertainty, fits, distances, image quality, shape features) have their formula, some of them several (`formula.op_formula`), and a test compares each with what the operation returns. Where an operation computes something else than the textbook form, the page shows both.
+    The arguments of a call select the formula: `op_formula("fresnel_dielectric", {"polarization": "s"})`; without them every branch is listed. A formula that
+    holds only for some arguments says so on the line below it, in the window, in LaTeX, in reports and over MCP. The test compares each formula at the
+    defaults of the operation, too.
+- `solid_angle_light`: the new key `part_projected_solid_angle_sr`, π sin²α cos(tilt), is what the part receives per unit radiance, as in `irradiance_map`.
+  `projected_solid_angle_sr` stays the value for a surface that faces the light.
+- Not yet tried: opening the files in Word and PowerPoint, pasting into Word, and a real TeX.
+- The glyphs come from STIX Two Math (SIL Open Font License 1.1).
+
 ## 1.3.7 — 2027-01-01
 
 ### `patchdist_score`: a picture on another pixel scale is refused
