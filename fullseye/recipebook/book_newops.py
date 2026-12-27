@@ -322,7 +322,49 @@ def nw_lane_stop(variant: int):
             "truth": {"distance": stop_s}}
 
 
+def nw_plate_region(variant: int):
+    """The picture of a rectangular plate with a rectangular hole, one pixel = 1 mm.  Truth: (outer - hole) x thickness."""
+    outer, hole = (((10, 40, 20, 70), (20, 30, 30, 45)) if variant == 0 else ((5, 45, 12, 60), (15, 25, 22, 52)))
+    region = np.zeros((60, 80), dtype=bool)
+    region[outer[0]:outer[1], outer[2]:outer[3]] = True
+    region[hole[0]:hole[1], hole[2]:hole[3]] = False
+    area = (outer[1] - outer[0]) * (outer[3] - outer[2]) - (hole[1] - hole[0]) * (hole[3] - hole[2])
+    return {"value": region, "aux": {}, "truth": {"volume": 5.0 * area}}
+
+
+def nw_half_section(variant: int):
+    """The half section of a turned ring; the axis is the middle of column 0, one pixel = 1 mm.
+
+    Truth (Pappus): area x the circle that its centroid runs.  A circle of n straight pieces holds sin(t) / t of it, t = 2 pi / n."""
+    r0, r1, c0, c1 = (5, 25, 4, 12) if variant == 0 else (8, 20, 9, 24)
+    region = np.zeros((40, 30), dtype=bool)
+    region[r0:r1, c0:c1] = True
+    centre = 0.5 * (c0 + c1 - 1)                                       # x of the centroid: pixel centres are whole numbers
+    t = 2.0 * math.pi / 128
+    return {"value": region, "aux": {},
+            "truth": {"volume": (r1 - r0) * (c1 - c0) * 2.0 * math.pi * centre * math.sin(t) / t}}
+
+
+def nw_part_seen_by_camera(variant: int):
+    """Two marks on a part at known places, and where a tilted camera (30 degrees, 0.8 m away) sees them.
+
+    Pixels and depths are written out here from x_cam = R X + t and u = fx x / z + cx; the recipe has to find X again."""
+    marks = np.array([[0.10, 0.05, 0.02], [-0.08, 0.12, 0.05]] if variant == 0 else [[0.03, -0.09, 0.01], [0.12, 0.02, 0.07]])
+    a = math.radians(30.0)
+    down = np.diag([1.0, -1.0, -1.0])                                  # looks at the table; x right, y down, z forward
+    R = np.array([[1.0, 0.0, 0.0], [0.0, math.cos(a), -math.sin(a)], [0.0, math.sin(a), math.cos(a)]]) @ down
+    pose = np.eye(4)
+    pose[:3, :3], pose[:3, 3] = R, (0.0, 0.0, 0.8)
+    K = np.array([[900.0, 0.0, 319.5], [0.0, 900.0, 239.5], [0.0, 0.0, 1.0]])
+    seen = marks @ R.T + pose[:3, 3]
+    uv = np.column_stack([900.0 * seen[:, 0] / seen[:, 2] + 319.5, 900.0 * seen[:, 1] / seen[:, 2] + 239.5])
+    return {"value": K, "aux": {"pose": pose, "uv": uv, "depth": seen[:, 2]},
+            "truth": {"x0": marks[0, 0], "y0": marks[0, 1], "z0": marks[0, 2], "x1": marks[1, 0], "z1": marks[1, 2]}}
+
+
 SAMPLES = {
+    "nw_plate_region": nw_plate_region, "nw_half_section": nw_half_section,
+    "nw_part_seen_by_camera": nw_part_seen_by_camera,
     "nw_lane_stop": nw_lane_stop,
     "nw_heightmap_camera": nw_heightmap_camera,
     "nw_road_alignment": nw_road_alignment,
@@ -339,6 +381,43 @@ SAMPLES = {
 # recipes
 # =================================================================================================
 RECIPES = [
+    # ------------------------------------------------ 1.3.6: planes, solids and calibrated views
+    {"name": "Measure — volume of a flat part from its picture (region, outline with holes, solid)",
+     "family": "planeconv", "task": "measure", "task_class": "measurement", "halcon": None,
+     "input_sort": "region", "sample": "nw_plate_region",
+     "stages": [{"op": "plane_region_to_polygon"},
+                {"op": "mesh_extrude_polygon", "args": ["$prev", 5.0]},
+                {"op": "mesh_volume"}],
+     "expect": [{"get": ["@abs", "@float"], "approx": "volume", "rtol": 1e-9}],
+     "note": "From the region of a plate (1 pixel = 1 mm here) to a solid: plane_region_to_polygon follows the pixel "
+             "borders and keeps the hole, mesh_extrude_polygon gives it the thickness (5 mm), mesh_volume measures it. "
+             "The outline goes along the pixel borders, so the volume is the number of pixels times the thickness, "
+             "exactly; lengths of slanted borders come out too long and need a smooth contour."},
+    {"name": "Measure — volume of a turned part from the picture of its half section",
+     "family": "solidconv", "task": "measure", "task_class": "measurement", "halcon": None,
+     "input_sort": "region", "sample": "nw_half_section",
+     "stages": [{"op": "plane_region_to_polygon"},
+                {"op": "mesh_revolve_polygon", "kw": {"n": 128}},
+                {"op": "mesh_volume"}],
+     "expect": [{"get": ["@abs", "@float"], "approx": "volume", "rtol": 1e-9}],
+     "note": "Turn a half section around its axis (the middle of column 0) and measure the solid. The truth is the rule of "
+             "Pappus, area times the way of the centroid, times sin(t)/t because the circle has 128 straight pieces "
+             "(0.04 % less than a round one). Take a larger n when that matters."},
+    {"name": "Locate — world position of marks seen by a calibrated camera (pixel and depth)",
+     "family": "camview", "task": "locate", "task_class": "3d", "halcon": None,
+     "input_sort": "matrix", "sample": "nw_part_seen_by_camera",
+     "stages": [{"op": "camera_model", "args": ["$in", [640, 480], "$aux.pose"],
+                 "kw": {"axes": "opencv", "direction": "world_to_camera"}},
+                {"op": "view_pixels_to_points", "args": ["$prev", "$aux.uv", "$aux.depth"]}],
+     "expect": [{"get": ["points", 0, 0], "approx": "x0", "atol": 1e-9},
+                {"get": ["points", 0, 1], "approx": "y0", "atol": 1e-9},
+                {"get": ["points", 0, 2], "approx": "z0", "atol": 1e-9},
+                {"get": ["points", 1, 0], "approx": "x1", "atol": 1e-9},
+                {"get": ["points", 1, 2], "approx": "z1", "atol": 1e-9}],
+     "note": "Where is the mark that the picture shows? camera_model holds the calibration (K, picture size, pose; say which "
+             "convention the pose has, here opencv and world_to_camera), view_pixels_to_points turns pixels (column, row) and depths along the optical axis into world "
+             "points; a pixel without a depth gets NaN and a reason. The truth is written out from the projection "
+             "equation in the sample. For a depth picture pass it in place of the depths."},
     # ------------------------------------------------ lane_center_path -> stop_line_detect (lane, 2026-11-23)
     {"name": "Detect — build a lane corridor, then measure both the stop line and Japanese crosswalk",
      "family": "drive", "task": "measure", "task_class": "measurement", "halcon": None,
@@ -579,6 +658,15 @@ FAILED_ATTEMPTS = [
 
 
 NOTES_JA = {
+    "Measure — volume of a flat part from its picture (region, outline with holes, solid)":
+        "平らな部品の体積を画像の領域から測る — plane_region_to_polygon が画素の縁をたどって穴つきの多角形にし、"
+        "mesh_extrude_polygon で厚み(5 mm)を付け、mesh_volume で体積を測る。体積は画素数 × 厚みとぴったり一致する。",
+    "Measure — volume of a turned part from the picture of its half section":
+        "旋盤の部品の体積を半断面の画像から測る — 領域を多角形にし、mesh_revolve_polygon で軸(列 0 の中央)の"
+        "まわりに回す。真値はパップスの定理(面積 × 重心の描く円周)で、128 等分の分(sin t / t)だけ小さい。",
+    "Locate — world position of marks seen by a calibrated camera (pixel and depth)":
+        "校正したカメラに写った印の、世界での位置を求める — camera_model に校正(K・画像の大きさ・姿勢)を持たせ、"
+        "view_pixels_to_points が画素(列・行)と光軸の向きの深さを世界の点に戻す。真値は投影の式を手で書いた物。",
     "Show — see the smoothed picture in a window, then measure the bore in it":
         "平滑化した画像を窓に表示してから穴の中心と半径を測る — show_image は処理の途中に置け、その時点の画像を端末の横の"
         "小さな窓に出して、同じ画像をそのまま次の op に渡す。測った値は変わらない。画面の無い所では渡すだけ。",

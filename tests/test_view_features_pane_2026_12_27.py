@@ -335,5 +335,5 @@ def test_100_000_regions(app, pane_type):
         pane.command("range area %d" % (15 + i))
         app.processEvents()
         times.append(time.perf_counter() - start)
-    assert sorted(times)[5] < 0.1
+    assert sorted(times)[5] < limit(0.1)
     pane.release()

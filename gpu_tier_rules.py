@@ -40,7 +40,7 @@ SORT_TIER = {
     "countrate": "none", "score": "none", "metrics": "none", "text": "none", "tokens": "none",
     "angle": "none", "design": "none", "file": "none", "lut": "none", "calresult": "none",
     "measurehandle": "none", "metrologymodel": "none", "simmodel": "none", "efdmodel": "none", "shapetable": "none", "cloud": "none",
-    "enum": "none", "phash": "none", "fingerprint": "none", "ctgeometry": "none",
+    "enum": "none", "phash": "none", "fingerprint": "none", "ctgeometry": "none", "camera": "none",
 }
 
 

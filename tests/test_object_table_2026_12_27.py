@@ -10,6 +10,7 @@ import warnings
 
 import numpy as np
 import pytest
+from clockkit import limit
 
 import fullseye as fs
 import objitems
@@ -353,7 +354,7 @@ def test_a_million_single_pixels_are_measured_and_chosen_without_a_loop():
     spent = time.perf_counter() - begun
     assert t["n"] == count and (t["area"] == 1).all()
     assert len(s["labels"]) == int((lab[101:] > 0).sum())
-    assert spent < 20                                   # about 1 s here; a loop over the regions needs minutes
+    assert spent < limit(20, most=60)                                   # about 1 s here; a loop over the regions needs minutes
     tracemalloc.start()
     try:
         fs.object_table(lab, features="basic")

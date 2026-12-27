@@ -1,6 +1,6 @@
 {
   "method": "Business-language queries contain no operator names. recall_at_2: the expected existing recipe is in the top 2. e2e_task_recipe_hit_at_2: one of the top-2 MCP-runnable recipes contains an op PR #224's judge expects. blind_*_hit_at_3: queries written from docs/ops without seeing the recipes; a top-3 recipe has that family / one of the listed ops.",
-  "recipes_in_index": 277,
+  "recipes_in_index": 280,
   "recipes_mcp": 132,
   "recall_at_2": 0.6666666666666666,
   "queries": [
@@ -504,7 +504,7 @@
       "top_3": [
         "Sense — sun elevation at a site over a day",
         "Sense — horizon line a camera sees from a DEM",
-        "Measure — orientation angle of an elongated part"
+        "Locate — world position of marks seen by a calibrated camera (pixel and depth)"
       ],
       "family_hit": true,
       "op_hit": true
@@ -612,8 +612,8 @@
       "family": "measure1d",
       "query": "円形の穴の縁をキャリパで何本も測って直径を求め、基準寸法からミリに換算したい",
       "top_3": [
-        "Measure — bore centre and radius from a sub-pixel contour (circle fit per XLD contour)",
         "Measure — sub-pixel edge position along a caliper line",
+        "Measure — bore centre and radius from a sub-pixel contour (circle fit per XLD contour)",
         "Measure — diameter of a bright round part"
       ],
       "family_hit": false,
@@ -746,7 +746,7 @@
       "top_3": [
         "Sense — self-rotation of a compound eye from optic flow (fly motion vision)",
         "Show — see the smoothed picture in a window, then measure the bore in it",
-        "Sense — time to collision with a wall from depth and ego motion"
+        "Measure — volume of a flat part from its picture (region, outline with holes, solid)"
       ],
       "family_hit": false,
       "op_hit": false
@@ -834,7 +834,7 @@
       "top_3": [
         "Measure — areal roughness Sq: form removal, Gaussian L-filter, ISO 25178 parameters",
         "Measure — clearance between two scanned parts (drop flying points, then the hull gap)",
-        "Inspect — dark contamination spots on a woven fabric"
+        "Measure — orientation angle of an elongated part"
       ],
       "family_hit": false,
       "op_hit": false
@@ -910,7 +910,7 @@
     "before_label": "master a8b9c1f249 (recipes.py 25 recipes), 2026-11-03",
     "recipes_in_index": {
       "before": 25,
-      "after": 277
+      "after": 280
     },
     "recipes_mcp": {
       "before": 25,
@@ -943,8 +943,8 @@
     },
     {
       "source": "fullseye/recipebook RECIPES",
-      "found": 252,
-      "included": 252,
+      "found": 255,
+      "included": 255,
       "excluded": 0,
       "reason": null
     },

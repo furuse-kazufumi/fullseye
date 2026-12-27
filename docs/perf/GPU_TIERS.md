@@ -521,5 +521,3 @@
 ## required 名簿の実在検査
 
 名簿の op が全部実在: **はい**
-
-⚠ 型表 `SORT_TIER` に無い型(none に落ちている): camera
