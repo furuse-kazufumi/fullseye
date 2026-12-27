@@ -117,8 +117,10 @@ def test_same_seed_gives_identical_records(env):
     b, _tb, _wb = mine(ops, gens, 60, 4, 11)
     assert a and len(a) == len(b)
     assert [stable_record(r) for r in a] == [stable_record(r) for r in b]
-    ra, _da = contract(a, ops, gens)
-    rb, _db = contract(b, ops, gens)
+    # 5 秒の「遅すぎる」は実測秒で決まる。混んだ CI では片方の回だけ落ちるので、ここでは外す
+    # (落とす働きそのものは、秒を渡して確かめる別の試験が見る)
+    ra, _da = contract(a, ops, gens, slow_s=float("inf"))
+    rb, _db = contract(b, ops, gens, slow_s=float("inf"))
     assert [stable_record(r) for r in ra] == [stable_record(r) for r in rb]
 
 
