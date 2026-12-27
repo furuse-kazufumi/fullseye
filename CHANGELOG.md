@@ -77,6 +77,12 @@ the same direction one full turn apart is offered when that one rests.
   - `formula_values`: the formula, the formula with the measured numbers, and the answer with unit and error. The answer comes from the values before
     rounding; `±` appears only when an error was given. Units of the values are converted (`550 nm` in, `µm` out); a sum of metres and seconds or an
     unknown unit is refused. A formula that can be read in two ways, such as `\sin(x)^2`, has no value; the message shows the two ways to write it.
+    The argument of a function without brackets is the product up to the next sign, bracket or function (`\sin 2x \cos y` is sin(2x) cos(y)), in the value, in MathML
+    and in Word and PowerPoint alike. `1\,000` is 1000; numbers beside each other that are not groups of three digits are refused. Whole numbers and
+    decimals in a formula are exact until a root, a function or a measured decimal number joins them. Braces are not drawn, so `5{-3}` is 2 and `6/{1+2}` is refused.
+    Where `|x|`, `\min` or `\max` has a corner within the errors, the error is an upper estimate and `notes` says so; when the errors cancel to first order, `notes` says that too.
+    With the unit `%`, only a 100 that multiplies the formula is refused; `\frac{30}{100}` is 30%. A `multline` in a `.tex` file is one formula.
+    Checked with random formulas read by a separate parser: value, formula with numbers, MathML and the Word and PowerPoint equations gave the same number (Word and PowerPoint were not started).
   - `annotate_formula`, `annotate_formula_layout`: a formula on a picture.
   - `result_latex`: fitted lines, circles, planes, polynomials, matrices, poses, metrology results and tables of features as LaTeX.
   - `write_formula_docx`, `write_formula_pptx`, `write_formula_html`: files with equations that can be edited.
