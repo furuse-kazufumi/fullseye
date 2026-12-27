@@ -1,0 +1,24 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">view_visible_share — CAMVIEW <code style="color:#22d3bf">to_picture</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">camera × mesh</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.view_visible_share(cam, objects) -&gt; &#x27;dict&#x27;</code> (implementation को सीधे call करना हो तो <code style="color:#22d3bf">import camview; camview.view_visible_share(cam, objects) -&gt; &#x27;dict&#x27;</code>, registry से लेना हो तो <code style="color:#22d3bf">opscamview.get(&quot;view_visible_share&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
+<p>हर object का दिखता, छिपा और image से बाहर का अनुपात, और उसे क्या छिपाता है।</p>
+<p>&gt; नीचे का विस्तृत विवरण मूल text में है — सारांश और headings का अनुवाद हो चुका है।</p>
+<p><code style="color:#22d3bf">objects</code> は <code style="color:#22d3bf">view_render</code> と同じ。物を 1 つだけで描いた時の画素(画面の外まで広げて数える)を全体とし、それを見えている・他の物に隠れている・画面の外、の 3 つに分ける。画素で数えるので「カメラから見た面積」の割合で、裏側の面は数えない。</p>
+<p>返り値: <code style="color:#22d3bf">objects</code> = dict の list(渡した順): <code style="color:#22d3bf">id</code>・<code style="color:#22d3bf">kind</code>・<code style="color:#22d3bf">name</code>・<code style="color:#22d3bf">visible</code>・<code style="color:#22d3bf">hidden</code>・<code style="color:#22d3bf">outside</code>・<code style="color:#22d3bf">total</code> (画素数)・<code style="color:#22d3bf">share</code> = visible / total(分からない時は NaN)・<code style="color:#22d3bf">hidden_by</code>({隠している物の番号: 画素数})・<code style="color:#22d3bf">state</code>・ <code style="color:#22d3bf">reason</code>。<code style="color:#22d3bf">state</code>: <code style="color:#22d3bf">&quot;visible&quot;</code>(全部)/ <code style="color:#22d3bf">&quot;partly hidden&quot;</code> / <code style="color:#22d3bf">&quot;cut by the picture edge&quot;</code> / <code style="color:#22d3bf">&quot;partly hidden and cut by the picture edge&quot;</code> / <code style="color:#22d3bf">&quot;hidden&quot;</code> / <code style="color:#22d3bf">&quot;outside the picture&quot;</code> / <code style="color:#22d3bf">&quot;behind the camera&quot;</code> / <code style="color:#22d3bf">&quot;too small&quot;</code>(1 画素にも当たらない)。ほかに <code style="color:#22d3bf">view</code>(全部を描いた <code style="color:#22d3bf">view_render</code> の返り値)。</p>
+<p><code style="color:#22d3bf">share</code> が NaN になる時: 限りない平面、3DGS、カメラの面をまたぐ物・ゆがみの式の外まで広がる物・画面の 3 倍より大きくはみ出す物(全体の画素数が決まらない)。<code style="color:#22d3bf">visible</code> と <code style="color:#22d3bf">hidden</code> はその時も正しい。3DGS は <code style="color:#22d3bf">visible</code> だけで、他は -1。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>
+<p style="margin:2px 0 2px 12px">• Sample data catalog (DL URL / license) — 2-D के लिए skimage.data (BSD/public) + synthetic, 3-D के लिए real data sources (Stanford/PDS आदि) के DL URL।</p>
+<p style="margin:2px 0 2px 12px">• Operators का स्रोत और संदर्भ — इस op family के मूल research/methods के स्रोत।</p>
+<p style="margin:2px 0 2px 12px">• Algorithm का मानक स्रोत (लेखक, वर्ष) और उपयोग ऊपर की <b>family usage guide</b> में दिए गए हैं।</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">चलाए जा सकने वाले उदाहरण (verified samples जो सच में यह op call करते हैं)</h3>
+<p style="margin:2px 0 2px 12px">• (अभी कुछ नहीं)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">वे अगले ops जिनसे type जुड़ता है (<code style="color:#22d3bf">table</code> को input के रूप में लेते हैं)</h3>
+<p><a style="color:#22d3bf" href="opcamview:view_carry_to_points">view_carry_to_points</a> · <a style="color:#22d3bf" href="opcamview:view_carry_to_faces">view_carry_to_faces</a> · <a style="color:#22d3bf" href="opcamview:view_carry_to_image">view_carry_to_image</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">इसी category के (<code style="color:#22d3bf">to_picture</code>)</h3>
+<p><a style="color:#22d3bf" href="opcamview:view_points_to_pixels">view_points_to_pixels</a> · <a style="color:#22d3bf" href="opcamview:view_render">view_render</a> · <a style="color:#22d3bf" href="opcamview:view_visible_points">view_visible_points</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: camview.py — CAMVIEW operator registry. यह per-op note <code style="color:#22d3bf">tools/opdocs.py md</code> से अपने-आप generate होता है (हाथ से edit न करें)।*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

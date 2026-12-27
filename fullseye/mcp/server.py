@@ -422,7 +422,7 @@ TOOLS: dict[str, dict] = {
                 "zoom": _ZOOM, "at": _AT, "area": _AREA, "view": _VIEW,
                 "kind": {"type": "string", "maxLength": 20,
                          "description": "値やファイルから分からない時の種類: 点群は points、高さは height、深度の絵は depth"},
-                "options": {"type": "object", "description": "その種類の設定。3-D: unit、up(z y x camera)、spacing \"x,y,z\"、exaggerate、origin(upper lower)。絵: lut \"turbo\"、range \"0,2.5\"、unit、steps。領域の表: labels [3,7]"},
+                "options": {"type": "object", "description": "その種類の設定。3-D: unit、up(z y x camera)、spacing \"x,y,z\"、exaggerate、origin(upper lower)。絵: lut \"turbo\"、range \"0,2.5\"、unit、steps。領域の表: labels [3,7]。どれも: overlays \"none\"(重ねた物を隠す)"},
             },
             "additionalProperties": False,
         },
@@ -434,21 +434,22 @@ TOOLS: dict[str, dict] = {
             "close は window の 1 枚、window=\"all\" で全部。tile は全部を横に並べる。front は隠れた窓を前に出す。save は窓の絵を path に書く。"
             "ピン留めした窓(pinned)は絵だけ替わり、動かず閉じない。外す・閉じるは人だけ。"
             "do は窓の中の操作を what の文で行う(図・グラフ・レンズ・動画など、\"help\" で一覧)。"
+            "overlays は中身に重ねた物(印・番号・凡例・色の帯・目盛の棒など)を what で出し隠し: none、back、all、tidy(画面を撮る用)、\"legend off\"。"
             "pin、front の on(いつも手前)、copy(クリップボードへ)は人に頼まれた時だけ。新しい窓は fullseye_show が開く。"),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "action": {"type": "string",
-                           "enum": ["list", "place", "front", "pin", "tile", "zoom", "copy", "save", "rename", "close", "do"]},
+                           "enum": ["list", "place", "front", "pin", "tile", "zoom", "copy", "save", "rename", "close", "do", "overlays"]},
                 "window": {"type": "string", "maxLength": 80,
                            "description": "番号(W2)、名前、題の一部、または all。窓が 1 枚だけなら省ける。"
                                           "rename で client とすると、この会話の名前(窓の題の先頭)を変える"},
                 "place": _PLACE, "screen": _SCREEN, "zoom": _ZOOM, "at": _AT, "area": _AREA, "view": _VIEW,
                 "pivot": {"type": "string", "maxLength": 60, "description": "3-D の回転の中心: view(見えている中央) object origin mark、または \"x,y,z\""},
                 "name": {"type": "string", "maxLength": 40, "description": "rename の新しい名前"},
-                "path": {"type": "string", "maxLength": 1024, "description": "save の書き先(例 result.png、表は .csv も、文字は .md .txt も)"},
+                "path": {"type": "string", "maxLength": 1024, "description": "save の書き先(例 result.png、見えているとおりなら result.seen.png、表は .csv も、文字は .md .txt も)"},
                 "what": {"type": "string", "maxLength": 4000,
-                         "description": "do の命令(窓の中でマウスでできることを文で。例 \"find camera\"、\"where area > 200\"。\"help\" で一覧)。または copy の中身。絵: picture(全体)、visible(見えている所)、value(印の画素の位置と値)。"
+                         "description": "do の命令(窓の中でマウスでできることを文で。例 \"find camera\"、\"where area > 200\"。\"help\" で一覧)。または copy の中身。絵: picture(全体)、visible(見えているとおり)、original(元の絵)、value(印の画素の位置と値)。"
                                         "表: cells(Excel)、tsv、table(Word)、markdown、csv。文字: text(色つき)、plain。どれも picture か light(明るい色の絵)"},
                 "on": {"type": "boolean", "description": "front: true でいつも手前、false でやめる"},
             },
@@ -1896,7 +1897,7 @@ def _isolated_limits() -> dict:
 _TEXT_NUMERIC_KINDS = {"text_or_number": "number", "text_or_int": "int"}
 
 #: 出力の NaN が op の説明どおりの値である台帳 op(R077-MCP)。ray_fan: ケラレた光線の行は NaN
-_NAN_IS_A_VALUE_OPS = frozenset({"ray_fan"})
+_NAN_IS_A_VALUE_OPS = frozenset({"ray_fan", "object_table", "object_select"})  # object_*: a region too small for the item, with the reason
 
 #: 台帳の kind では op が受ける形を書ききれない引数(R077-MCP)。text は知らない照準の名前を通し、text_or_list は厚みつきの
 #: 層の列と {"R": r} を断る。形はここで持ち、kind が何であっても op と引数の名前で引く。
@@ -1905,6 +1906,10 @@ _NAN_IS_A_VALUE_OPS = frozenset({"ray_fan"})
 _AIM_PARAMS = frozenset({("spot_stats", "aim"), ("spot_diagram", "aim"), ("ray_fan", "aim"), ("ray_bundle", "aim"),
                          ("opd_samples", "aim")})
 _AIM_MODES = ("paraxial", "stop")
+#: 条件の文(object_select の where)は短い名前の規則にない < > [ ] ! を使う。使える文字と長さを決め、文としても自前の読み取り
+#: (selectcond。eval は使わない)で読めた物だけを通す / A condition needs < > [ ] !: limited characters and length, and it must parse.
+_CONDITION_PARAMS = frozenset({("object_select", "where")})
+_CONDITION_RX = __import__("re").compile(r"[A-Za-z0-9_ .,+\-*%()\[\]<>=!]{1,400}")
 _COATING_PARAMS = frozenset({("surface_reflectance", "coating"), ("ghost_analysis", "coatings"),
                              ("ghost_image", "coatings")})
 _COATING_FORMS = ('None, "bare", a material name (a quarter-wave layer, e.g. "MGF2"), a layer list '
@@ -1966,6 +1971,16 @@ def _check_isolated_param(op: str, row: dict, value) -> str | None:
             return None
         return "%s must be %s%s" % (name, _COATING_FORMS,
                                     ", or {record index: one of these}" if row.get("name") == "coatings" else "")
+    if (op, row.get("name")) in _CONDITION_PARAMS:
+        if not isinstance(value, str) or not _CONDITION_RX.fullmatch(value):
+            return ('%s must be a condition as text, e.g. "area > 200 and circularity > 0.8" (names, numbers, < <= > >= == !=, in [a, b], '
+                    "and, or, not, parentheses; at most 400 characters)" % name)
+        import selectcond
+        try:
+            selectcond.condition(value)
+        except ValueError as e:
+            return "%s: %s" % (name, str(e)[:300])
+        return None
     if value is None:
         if row.get("required") or row.get("default", None) is not None:
             return "%s must not be null (omit it to use the default %r)" % (name, row.get("default"))
@@ -3566,7 +3581,8 @@ def _pipeline_dry_run(a: dict, cat: Catalog, store: HandleStore, max_structured_
     plan = fullseye.explain_pipeline([s.get("op") for s in stages], shape, device=a.get("device", "cpu"),
                                      assume_cuda=bool(a.get("assume_cuda", False)))
     assumed = None
-    if start_sort is None and not bindings:
+    if start_sort is None and not bindings and (stages[0].get("inputs") is None or any(
+            str(ref).startswith("have:") for spec in stages for ref in spec.get("inputs") or ())):
         from fullseye.opsearch import known_sorts, normalize_sort
         assumed = next((e["inputs"][0] for e in _normalized_graph_edges(cat).get(stages[0].get("op"), ()) if e["inputs"]), None)
         if assumed is not None:
@@ -5674,7 +5690,13 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
             # ops (red-team 2026-11-05: limit 5/6/7/8 gave 5/6/5/8 ops, because only
             # a limit equal to the default reserved the recipe slots).
             recipe_limit = max(0, min(get_system("find_ops_recipe_max"), total_limit - 1))
-            op_limit = total_limit - recipe_limit
+            # R087 FIND-OPS-SLOTS: the recipe slots are kept only for recipes that were found. Before, a
+            # question with no recipe still lost them, so limit=5 returned 3 operators and nothing else.
+            # The number found depends on the query alone, so a larger limit still never returns fewer ops.
+            from fullseye.recipesearch import find_recipes
+            recipes = find_recipes(a["query"], limit=recipe_limit, lang=a.get("lang"),
+                                   in_sort=a.get("in_sort"), out_sort=a.get("out_sort"), runner="mcp")
+            op_limit = total_limit - len(recipes)
             executable_only = bool(a.get("executable_only", False))
             # ★2026-11-22: 呼び手は結果を MCP で走らせる。PR #322 の heightmap_depth_camera(光線が
             #   当たらない所は NaN)が、走る binocular_disparity_ms を上位 5 件から押し出したため、MCP の
@@ -5698,11 +5720,9 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
                     r["retry_ops"] = prefer_mcp_executable(r["retry_ops"], runnable, op_limit)
         except ValueError as exc:                          # 空の問い合わせ等は引数違反(-32602)
             raise ArgError(str(exc)) from exc
-        from fullseye.recipesearch import find_recipes
         # ★2026-11-03: 索引に Python で呼ぶレシピ(台帳 op、kw 引数つき)が入った。MCP の pipeline で
         #   走らないレシピを出すと、組めない手順を勧めることになるので runner="mcp" だけを返す。
-        r["recipes"] = find_recipes(a["query"], limit=recipe_limit, lang=a.get("lang"),
-                                      in_sort=a.get("in_sort"), out_sort=a.get("out_sort"), runner="mcp")
+        r["recipes"] = recipes
         r["tuning_cards"] = tuning_cards(a["query"], [row["name"] for row in r["ops"]], limit=3)
         if executable_only:
             # 索引検索の total はフィルタ前の件数。MCP の実行可能フィルタ後は、次のツールへ渡せる候補だけを報告する。

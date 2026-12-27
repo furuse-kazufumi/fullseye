@@ -1,4 +1,4 @@
-# 3D operator help — 380 ops in 68 categories
+# 3D operator help — 400 ops in 69 categories
 
 自動生成(`tools/opdocs.py toc`)。フォルダ階層 `docs/ops/3d/<category>/<op>.md` を走査。
 
@@ -28,6 +28,10 @@
 ### bundle_adjust (3)
 
 [bundle_adjust](bundle_adjust/bundle_adjust.md) · [mean_reprojection_error](bundle_adjust/mean_reprojection_error.md) · [project](bundle_adjust/project.md)
+
+### cloud (20)
+
+[cloud_features](cloud/cloud_features.md) · [cloud_groups](cloud/cloud_groups.md) · [cloud_make](cloud/cloud_make.md) · [cloud_merge](cloud/cloud_merge.md) · [cloud_points](cloud/cloud_points.md) · [cloud_read](cloud/cloud_read.md) · [cloud_remove_outliers](cloud/cloud_remove_outliers.md) · [cloud_select](cloud/cloud_select.md) · [cloud_select_groups](cloud/cloud_select_groups.md) · [cloud_select_in](cloud/cloud_select_in.md) · [cloud_select_near](cloud/cloud_select_near.md) · [cloud_take](cloud/cloud_take.md) · [cloud_write](cloud/cloud_write.md) · [gs_features](cloud/gs_features.md) · [gs_read](cloud/gs_read.md) · [gs_remove_floaters](cloud/gs_remove_floaters.md) · [gs_select](cloud/gs_select.md) · [gs_take](cloud/gs_take.md) · [gs_to_cloud](cloud/gs_to_cloud.md) · [gs_write](cloud/gs_write.md)
 
 ### curvature (5)
 

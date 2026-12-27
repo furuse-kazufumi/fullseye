@@ -5,6 +5,7 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Reads a 3D Gaussian Splatting file and returns the Gaussians&#x27; centers, colors, opacities, scales and orientations.</p>
+<p>To keep the higher-order colour terms and the other columns, and to select and write: <code style="color:#22d3bf">gs_read</code> / <code style="color:#22d3bf">gs_select</code> / <code style="color:#22d3bf">gs_write</code>.</p>
 <p>Supported: <b>INRIA-format .ply</b> (x, y, z, f_dc_0..2, opacity (logit), scale_0..2 (log), rot_0..3 (wxyz); the output of <code style="color:#22d3bf">gsplat_train_native</code> is also this) and <b>.splat</b> (32 bytes each: position 3×f32, scale 3×f32, RGBA 4×u8, rotation 4×u8 (wxyz, (q·128)+128)).</p>
 <p>Args:</p>
 <p>path: the file.</p>

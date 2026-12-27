@@ -31,6 +31,29 @@ _OP_FIND_129_TOP3.update({
     # 1.3.5: the text of separate_touching (volumes only) sends 2-D users to blob_count by name
     # 1.3.5: separate_touching(立体用)の説明が、2-D の人に blob_count を名指しで勧めるようになった
     "blob_count": ["blob_count", "blob_count_interval", "separate_touching"],
+    # 1.3.5: contour_select selects contours by conditions; it stands before blob_select (label images)
+    "select_contours": ["select_contours", "select_contours_xld", "contour_select"],
+    # 1.3.6: group_kmeans (rows of a table) stands next to the k-means of the grey values
+    "sg_kmeans_intensity": ["sg_kmeans_intensity", "group_kmeans", "intensity"],
+    # 1.3.5: with line_parallel_pairs in the ledger, contour ops stand before car parking and radiative form factors
+    # 1.3.6: cloud_remove_outliers makes the word "remove" less rare; the hole ops with score 20 stand in name order now
+    "sk_remove_holes": ["sk_remove_holes", "area_holes", "connect_and_holes"],
+    # 1.3.6: with two more ops named "remove", "noise" is the rarer word: the noise ops with score 17 stand in name order
+    "remove_noise_region": ["remove_noise_region", "add_noise_distribution", "add_noise_white"],
+    # 1.3.6: contour_select has the same score as the two behind it, "select" being less rare now
+    "select_contours_xld": ["select_contours_xld", "contour_select", "hx_select_xld_point"],
+    "hx_gen_parallel_contour": ["hx_gen_parallel_contour", "gen_contour_region_xld", "gen_region_contour_xld"],
+    # 1.3.6: 67 new ops share the words find, region, point, select, image, contour, so each of these words counts a little
+    # less; the exact name is still first, and neighbours a point or two apart changed places.
+    # 1.3.6: 新しい 67 本が find・region・point などの語を使い、その語の重みが少し下がった。先頭は同じで、1〜2 点差の隣が入れ替わった。
+    "scale_select_std": ["scale_select_std", "select_shape_std", "local_std"],
+    "sk_find_contours": ["sk_find_contours", "sk_find_boundaries", "camera_convention_find"],
+    "sk_find_boundaries": ["sk_find_boundaries", "sk_find_contours", "camera_convention_find"],
+    "gauss_image": ["gauss_image", "gauss_filter", "crlb_gaussian"],
+    "points_harris_binomial": ["points_harris_binomial", "binomial_filter", "cv_corner_harris"],
+    "closest_point_transform": ["closest_point_transform", "dual_quat_trans_point_3d", "close_contours_xld"],
+    "zoom_region": ["zoom_region", "zoom_inset", "zoom_image_factor"],
+    "it_region_to_bin": ["it_region_to_bin", "bin_threshold", "plane_polygon_to_region"],
 })
 
 # Missing optional families may be filtered only when their backend is unavailable.

@@ -6,10 +6,10 @@ in: image
 out: image
 halcon: gauss_filter
 gpu: あり(gauss_filter)
-examples: [coherence_scanning, color_transport, ct_inspection, degenerate_inputs, example_inner_diameter_mm, gallery2d_smoothing_rank, genspark_external_review, inspection_workflow, mcp_task_score, mcp_usability, perf_pointcloud_descriptors, photon_timeresolved, poc_ai_built_inspection_scored, poc_bone_trabecular_thickness, poc_caltab_chain_truth, poc_chromatic_confocal, poc_cloth_towel_corners_synth, poc_dtof_ranging, poc_flybrain_pointcloud, poc_interferometry_step, poc_itof_multifreq, poc_leaf_disease_area, poc_nir_silicon_transmission, poc_nuclei_ploidy, poc_simcal_telecentric, poc_simcal_thin_film, poc_solar_el_inspection, poc_solar_limb_darkening, poc_star_astrometry, poc_wound_area_tracking, quickstart, typed_results_json, video_streaming]
+examples: [coherence_scanning, color_transport, ct_inspection, degenerate_inputs, example_inner_diameter_mm, gallery2d_smoothing_rank, genspark_external_review, inspection_workflow, mcp_task_score, mcp_usability, perf_pointcloud_descriptors, photon_timeresolved, poc_ai_built_inspection_scored, poc_bone_trabecular_thickness, poc_caltab_chain_truth, poc_chromatic_confocal, poc_cloth_towel_corners_synth, poc_dtof_ranging, poc_flybrain_pointcloud, poc_interferometry_step, poc_itof_multifreq, poc_leaf_disease_area, poc_nir_silicon_transmission, poc_nuclei_ploidy, poc_simcal_telecentric, poc_simcal_thin_film, poc_solar_el_inspection, poc_solar_limb_darkening, poc_star_astrometry, poc_wound_area_tracking, quickstart, select_contours_and_lines, typed_results_json, video_streaming]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.5  # fullseye lib version this note was generated for
+version: 1.3.6  # fullseye lib version this note was generated for
 ---
 
 # gaussian — 2D `smoothing` op
@@ -96,6 +96,7 @@ gaussian 0.35 0.50
 - [poc_star_astrometry](../../../../examples/poc_star_astrometry.py) — `py -3.11 examples/poc_star_astrometry.py`
 - [poc_wound_area_tracking](../../../../examples/poc_wound_area_tracking.py) — `py -3.11 examples/poc_wound_area_tracking.py`
 - [quickstart](../../../../examples/quickstart.py) — `py -3.11 examples/quickstart.py`
+- [select_contours_and_lines](../../../../examples/select_contours_and_lines.py) — `py -3.11 examples/select_contours_and_lines.py`
 - [typed_results_json](../../../../examples/typed_results_json.py) — `py -3.11 examples/typed_results_json.py`
 - [video_streaming](../../../../examples/video_streaming.py) — `py -3.11 examples/video_streaming.py`
 

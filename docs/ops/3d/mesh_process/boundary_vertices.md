@@ -8,7 +8,7 @@ gpu: なし
 examples: [mesh_decimate, mesh_props]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.5  # fullseye lib version this note was generated for
+version: 1.3.6  # fullseye lib version this note was generated for
 ---
 
 # boundary_vertices — 3D `mesh_process` op
@@ -57,7 +57,7 @@ Raises:
 
 ## 型が繋がる次の op(`indices` を入力に取れる)
 
-[fuse_to_voxel](../fusion/fuse_to_voxel.md)
+[fuse_to_voxel](../fusion/fuse_to_voxel.md) · [cloud_take](../cloud/cloud_take.md) · [gs_take](../cloud/gs_take.md)
 
 ## 同カテゴリ(`mesh_process`)
 

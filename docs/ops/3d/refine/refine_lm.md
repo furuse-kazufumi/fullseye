@@ -8,7 +8,7 @@ gpu: なし
 examples: [refinement]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.5  # fullseye lib version this note was generated for
+version: 1.3.6  # fullseye lib version this note was generated for
 ---
 
 # refine_lm — 3D `refine` op
@@ -65,7 +65,7 @@ Template axes may be 1 because only the scene is normalized.
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[ppf_pose_hypotheses](../match_pose/ppf_pose_hypotheses.md) · [pose_nms_symmetry](../match_pose/pose_nms_symmetry.md) · [fuse_to_voxel](../fusion/fuse_to_voxel.md) · [mesh_select_lod](../resolution/mesh_select_lod.md)
+[ppf_pose_hypotheses](../match_pose/ppf_pose_hypotheses.md) · [pose_nms_symmetry](../match_pose/pose_nms_symmetry.md) · [fuse_to_voxel](../fusion/fuse_to_voxel.md) · [mesh_select_lod](../resolution/mesh_select_lod.md) · [gs_write](../cloud/gs_write.md) · [gs_take](../cloud/gs_take.md) · [gs_to_cloud](../cloud/gs_to_cloud.md) · [gs_features](../cloud/gs_features.md)
 
 ## 同カテゴリ(`refine`)
 

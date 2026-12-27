@@ -6,10 +6,10 @@ in: region
 out: region
 halcon: fill_up
 gpu: あり(fill_holes)
-examples: [click_select_region, gallery2d_region, poc_cell_counting, poc_document_scan, poc_leaf_disease_area, poc_mesh_quality_repair, poc_mixed_case_depalletizing, poc_real_coin_metrology, poc_real_sem_metal_layer, poc_symmetry_restoration]
+examples: [click_select_region, gallery2d_region, object_table_select, poc_cell_counting, poc_document_scan, poc_leaf_disease_area, poc_mesh_quality_repair, poc_mixed_case_depalletizing, poc_real_coin_metrology, poc_real_sem_metal_layer, poc_symmetry_restoration]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.5  # fullseye lib version this note was generated for
+version: 1.3.6  # fullseye lib version this note was generated for
 ---
 
 # fill_holes — 2D `region` op
@@ -66,6 +66,7 @@ fill_holes 0.50 0.50
 
 - [click_select_region](../../../../examples/click_select_region.py) — `py -3.11 examples/click_select_region.py`
 - [gallery2d_region](../../../../examples/gallery2d_region.py) — `py -3.11 examples/gallery2d_region.py`
+- [object_table_select](../../../../examples/object_table_select.py) — `py -3.11 examples/object_table_select.py`
 - [poc_cell_counting](../../../../examples/poc_cell_counting.py) — `py -3.11 examples/poc_cell_counting.py`
 - [poc_document_scan](../../../../examples/poc_document_scan.py) — `py -3.11 examples/poc_document_scan.py`
 - [poc_leaf_disease_area](../../../../examples/poc_leaf_disease_area.py) — `py -3.11 examples/poc_leaf_disease_area.py`

@@ -1,0 +1,23 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">view_visible_points — CAMVIEW <code style="color:#22d3bf">to_picture</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>データ種</b>: <code style="color:#22d3bf">camera × points × depth</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>呼び出し</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.view_visible_points(cam, points, depth, *, tol=None, normals=None) -&gt; &#x27;dict&#x27;</code> (実装を直接呼ぶなら <code style="color:#22d3bf">import camview; camview.view_visible_points(cam, points, depth, *, tol=None, normals=None) -&gt; &#x27;dict&#x27;</code>、台帳から引くなら <code style="color:#22d3bf">opscamview.get(&quot;view_visible_points&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: なし(CPU 参照実装のみ)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
+<p>世界の点が、この深さ画像のカメラから見えているか。</p>
+<p><code style="color:#22d3bf">depth</code>: (H,W) の深さ画像か <code style="color:#22d3bf">view_render</code> の返り値(場面の全部の物を入れたもの)。<code style="color:#22d3bf">tol</code>: 点の深さと画像の深さの差を同じ面とみなす幅 [世界の単位]。None なら点の深さの 0.5 %。斜めの面では 1 画素の中でも深さが変わるので、隣の画素との差(上下・左右の小さい側)の分を足して比べる。</p>
+<p>返り値(N 個): <code style="color:#22d3bf">visible</code>・<code style="color:#22d3bf">state</code>(<code style="color:#22d3bf">&quot;visible&quot;</code> / <code style="color:#22d3bf">&quot;hidden&quot;</code> / <code style="color:#22d3bf">&quot;outside the picture&quot;</code> / <code style="color:#22d3bf">&quot;behind the camera&quot;</code> / <code style="color:#22d3bf">&quot;outside the lens formula&quot;</code> / <code style="color:#22d3bf">&quot;no depth there&quot;</code> / <code style="color:#22d3bf">&quot;in front of the seen surface&quot;</code> = 画像はその点の奥を見ている。物が動いたか、姿勢が合っていない)/ <code style="color:#22d3bf">&quot;facing away&quot;</code>・<code style="color:#22d3bf">uv</code>・<code style="color:#22d3bf">depth</code>・<code style="color:#22d3bf">gap</code>(点の深さ - 画像の深さ。正なら手前に何かある)。</p>
+<p><code style="color:#22d3bf">normals</code> (N,3)(世界、外向き)を渡すと、カメラに背を向けた点を <code style="color:#22d3bf">&quot;facing away&quot;</code> として除く。渡さない時、丸い物の輪郭のすぐ裏や、薄い板の裏の点は、見えている面から <code style="color:#22d3bf">tol</code> 以内なので見えていると判定される。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>
+<p style="margin:2px 0 2px 12px">• サンプルデータ カタログ(DL URL / ライセンス) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。</p>
+<p style="margin:2px 0 2px 12px">• 演算子の来歴・参考文献 — この op 族の元になった研究/手法の出典。</p>
+<p style="margin:2px 0 2px 12px">• アルゴリズムの正典(著者・年)と用途は上記<b>ファミリ使い方ガイド</b>に記載。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">実行できる例(この op を実際に呼ぶ検証済みサンプル)</h3>
+<p style="margin:2px 0 2px 12px">• (まだありません)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">型が繋がる次の op(<code style="color:#22d3bf">table</code> を入力に取れる)</h3>
+<p><a style="color:#22d3bf" href="opcamview:view_carry_to_points">view_carry_to_points</a> · <a style="color:#22d3bf" href="opcamview:view_carry_to_faces">view_carry_to_faces</a> · <a style="color:#22d3bf" href="opcamview:view_carry_to_image">view_carry_to_image</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同カテゴリ(<code style="color:#22d3bf">to_picture</code>)</h3>
+<p><a style="color:#22d3bf" href="opcamview:view_points_to_pixels">view_points_to_pixels</a> · <a style="color:#22d3bf" href="opcamview:view_render">view_render</a> · <a style="color:#22d3bf" href="opcamview:view_visible_share">view_visible_share</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: camview.py — CAMVIEW operator registry. この per-op ノートは <code style="color:#22d3bf">tools/opdocs.py md</code> が自動生成(手編集しない)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

@@ -3,9 +3,9 @@
   "source": "docs/ops/rag_benchmark.json",
   "n_queries": 40,
   "overall": {
-    "search_recall_at_10": 0.7125,
-    "plan_recall_at_10": 0.8875,
-    "executable_plan_recall_at_10": 0.8875
+    "search_recall_at_10": 0.7375,
+    "plan_recall_at_10": 0.9125,
+    "executable_plan_recall_at_10": 0.9125
   },
   "categories": {
     "fast_3d": {
@@ -16,9 +16,9 @@
     },
     "general": {
       "n_queries": 8,
-      "search_recall_at_10": 0.875,
-      "plan_recall_at_10": 0.625,
-      "executable_plan_recall_at_10": 0.625
+      "search_recall_at_10": 1.0,
+      "plan_recall_at_10": 0.75,
+      "executable_plan_recall_at_10": 0.75
     },
     "multi_product": {
       "n_queries": 8,
@@ -464,15 +464,11 @@
       "id": "ge08",
       "category": "general",
       "query": "getrennte Regionen zählen",
-      "search_recall_at_10": 0.0,
-      "plan_recall_at_10": 0.0,
-      "executable_plan_recall_at_10": 0.0,
-      "missed_by_search": [
-        "count_obj"
-      ],
-      "missed_by_plan": [
-        "count_obj"
-      ]
+      "search_recall_at_10": 1.0,
+      "plan_recall_at_10": 1.0,
+      "executable_plan_recall_at_10": 1.0,
+      "missed_by_search": [],
+      "missed_by_plan": []
     }
   ],
   "synonym_gaps": [
@@ -562,14 +558,6 @@
       "query": "구조광 프린지에서 높이 복원",
       "missed_by_search": [
         "decode_fringe"
-      ]
-    },
-    {
-      "id": "ge08",
-      "category": "general",
-      "query": "getrennte Regionen zählen",
-      "missed_by_search": [
-        "count_obj"
       ]
     }
   ]

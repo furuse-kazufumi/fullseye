@@ -83,7 +83,8 @@ def _depth_image_cloud(depth_image, focal, baseline, cx, cy, op):
         cx, cy = 0.0 if cx is None else cx, 0.0 if cy is None else cy
     d = np.asarray(depth_image, float)
     # depth を disparity とみなし点群化
-    disparity = np.where(d > 1e-6, focal * baseline / d, 0.0)
+    seen = d > 1e-6                                           # 0 = 測れなかった画素(0 で割る警告を出さない)
+    disparity = np.divide(focal * baseline, d, out=np.zeros_like(d), where=seen)
     return reconstruct_surface_stereo(disparity, focal, baseline, cx, cy)
 
 

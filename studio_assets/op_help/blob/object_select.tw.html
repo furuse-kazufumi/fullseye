@@ -1,0 +1,57 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">object_select — BLOB <code style="color:#22d3bf">select</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>資料種類</b>:<code style="color:#22d3bf">labels2d</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>呼叫</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.object_select(regions: &#x27;Any&#x27;, where: &#x27;str | dict&#x27;, image: &#x27;Any&#x27; = None, features: &#x27;str | list[str] | None&#x27; = None, spacing: &#x27;Any&#x27; = None, only: &#x27;Any&#x27; = None, sort: &#x27;str | None&#x27; = None, pattern: &#x27;Any&#x27; = None, renumber: &#x27;bool&#x27; = False, reasons: &#x27;int&#x27; = 100) -&gt; &#x27;dict&#x27;</code>(要直接呼叫實作,<code style="color:#22d3bf">import objtable; objtable.object_select(regions: &#x27;Any&#x27;, where: &#x27;str | dict&#x27;, image: &#x27;Any&#x27; = None, features: &#x27;str | list[str] | None&#x27; = None, spacing: &#x27;Any&#x27; = None, only: &#x27;Any&#x27; = None, sort: &#x27;str | None&#x27; = None, pattern: &#x27;Any&#x27; = None, renumber: &#x27;bool&#x27; = False, reasons: &#x27;int&#x27; = 100) -&gt; &#x27;dict&#x27;</code>;從台帳取用則 <code style="color:#22d3bf">opsblob.get(&quot;object_select&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>:無(僅 CPU 參考實作)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
+<p>保留滿足任意特徵條件的區域，例如 <code style="color:#22d3bf">&quot;area &gt; 200 and circularity &gt; 0.8&quot;</code>。</p>
+<p>&gt; 以下的詳細說明為原文 —— 摘要與標題已翻譯。</p>
+<p>What HALCON&#x27;s <code style="color:#22d3bf">select_shape</code>, <code style="color:#22d3bf">select_gray</code>, <code style="color:#22d3bf">select_shape_std</code> and <code style="color:#22d3bf">select_shape_proto</code> do, in one place: every feature of shape, grey value, colour and texture, ranges, and / or / not, the n largest, the most similar, in 2-D and 3-D.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>regions, image, spacing, only, pattern</p>
+<p>As in <code style="color:#22d3bf">object_table</code>: a label image, a label volume or a list of regions that may overlap.</p>
+<p>where : str or mapping</p>
+<p>The condition over the items of <code style="color:#22d3bf">object_items</code>: <code style="color:#22d3bf">&lt; &lt;= &gt; &gt;= == !=</code>, <code style="color:#22d3bf">area in [100, 500]</code>, <code style="color:#22d3bf">not in</code>, <code style="color:#22d3bf">and</code>, <code style="color:#22d3bf">or</code>,</p>
+<p><code style="color:#22d3bf">not</code>, parentheses; <code style="color:#22d3bf">area &gt; 50 then top(circularity, 3)</code> for the three best among those left; <code style="color:#22d3bf">nearest(7, 5, area, major)</code> for</p>
+<p>the five most similar to region number 7, <code style="color:#22d3bf">like(7, 10%, area)</code> for those within 10 %; <code style="color:#22d3bf">not outlier(area, 5)</code>. A mapping</p>
+<p><code style="color:#22d3bf">{&quot;area&quot;: (200, None)}</code> asks for every range. The text is read by a small parser, never run as code. HALCON&#x27;s <code style="color:#22d3bf">row1</code>,</p>
+<p><code style="color:#22d3bf">row2</code>, <code style="color:#22d3bf">column1</code>, <code style="color:#22d3bf">column2</code> and <code style="color:#22d3bf">column</code> are understood as <code style="color:#22d3bf">row_min</code>, <code style="color:#22d3bf">row_max</code>, <code style="color:#22d3bf">col_min</code>, <code style="color:#22d3bf">col_max</code>, <code style="color:#22d3bf">col</code>.</p>
+<p>features : str or list, optional</p>
+<p>Items to show in <code style="color:#22d3bf">table</code> besides <code style="color:#22d3bf">area</code> and those in the condition.</p>
+<p>sort : str, optional</p>
+<p>Order of the rows of the table and of <code style="color:#22d3bf">labels</code>: <code style="color:#22d3bf">&quot;-area&quot;</code> = largest first. Default by number.</p>
+<p>renumber : bool</p>
+<p>Give the kept regions the numbers 1, 2, 3 ... in this order. <code style="color:#22d3bf">labels</code> still holds the old numbers in the same order.</p>
+<p>reasons : int</p>
+<p>For so many of the dropped regions the reason is put into words.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
+<p>dict</p>
+<p><code style="color:#22d3bf">found</code>, <code style="color:#22d3bf">labels</code> (numbers of the kept regions, also as <code style="color:#22d3bf">chosen</code> for <code style="color:#22d3bf">only=</code>), <code style="color:#22d3bf">dropped</code> (all others), <code style="color:#22d3bf">undecided</code> (those</p>
+<p>among the dropped that went because a value is missing, a single pixel has no roundness), <code style="color:#22d3bf">reasons</code> (number to words),</p>
+<p><code style="color:#22d3bf">regions</code> (the kept ones in the form of the input: label image with the others 0, or list of masks), <code style="color:#22d3bf">table</code> (rows of the kept</p>
+<p>ones), <code style="color:#22d3bf">condition</code> (as it was understood) and <code style="color:#22d3bf">notes</code>. When nothing is kept <code style="color:#22d3bf">found</code> is False and <code style="color:#22d3bf">notes</code> says so.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Notes</h4>
+<p>Only the items in the condition are computed, the cheap ones first and the dear ones for the regions that are left; the answer does not depend on it. Empty input (<code style="color:#22d3bf">regions</code> with 0 regions) returns <code style="color:#22d3bf">found=False</code> (reason: nothing to choose from). The older ops <code style="color:#22d3bf">blob_select</code> and <code style="color:#22d3bf">select_shape</code> ask for one item at a time.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Examples</h4>
+<p>&gt;&gt;&gt; import numpy as np</p>
+<p>&gt;&gt;&gt; lab = np.zeros((40, 60), np.int32); lab[5:25, 5:15] = 1; lab[5:15, 30:40] = 2; lab[30, 30] = 5</p>
+<p>&gt;&gt;&gt; r = object_select(lab, &quot;area &gt; 50 and ratio &lt; 1.5&quot;)</p>
+<p>&gt;&gt;&gt; r[&quot;labels&quot;].tolist(), r[&quot;dropped&quot;].tolist()</p>
+<p>([2], [1, 5])</p>
+<p>&gt;&gt;&gt; r[&quot;reasons&quot;][1]</p>
+<p>&#x27;ratio = 2 (asked: ratio &lt; 1.5)&#x27;</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideblob:blob_analysis">blob_analysis 族使用指南</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
+<p style="margin:2px 0 2px 12px">• 範例資料目錄(下載 URL / 授權) —— 2-D 用 skimage.data(BSD/公有領域)加合成圖,3-D 給出真實資料源(Stanford/PDS 等)的下載 URL。</p>
+<p style="margin:2px 0 2px 12px">• 運算子來歷與參考文獻 —— 該運算子族所依據的研究/方法出處。</p>
+<p style="margin:2px 0 2px 12px">• 演算法的正典(作者、年份)與用途見上面的<b>族使用指南</b>。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">可執行的範例(實際呼叫該運算子並已驗證的樣例)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:object_table_select">object_table_select</a> — <code style="color:#22d3bf">py -3.11 examples/object_table_select.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">型別可銜接的下一個運算子(可接受 <code style="color:#22d3bf">table</code> 作為輸入)</h3>
+<p>—</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同類別(<code style="color:#22d3bf">select</code>)</h3>
+<p><a style="color:#22d3bf" href="opblob:blob_select">blob_select</a> · <a style="color:#22d3bf" href="opblob:blob_select_largest">blob_select_largest</a> · <a style="color:#22d3bf" href="opblob:blob_select_at">blob_select_at</a> · <a style="color:#22d3bf" href="opblob:region_select_at">region_select_at</a> · <a style="color:#22d3bf" href="opblob:blob_select_in">blob_select_in</a> · <a style="color:#22d3bf" href="opblob:region_select_in">region_select_in</a> · <a style="color:#22d3bf" href="opblob:object_suggest">object_suggest</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: objtable.py — BLOB 運算子登記表。本條目由 <code style="color:#22d3bf">tools/opdocs.py md</code> 自動產生(請勿手動編輯)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

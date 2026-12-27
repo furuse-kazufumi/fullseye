@@ -5129,13 +5129,13 @@
    "hi": "केवल सबसे बड़े क्षेत्रफल वाला connected region रखता है। HALCON के ``select_shape_std`` (Select regions of a given shape.) के समकक्ष है।"
   },
   "2d/select_shape": {
-   "fp": "b70ceffa1d50",
-   "en": "Removes connected components (foreground is 8-connected) whose area is below a threshold (``16+a*200`` pixels) -- i.e., removes small noise-like regions. HALCON's ``select_shape`` (Choose regions with the aid of shape features.) is a general-purpose operator that can filter by any shape feature such as area, circularity, or convexity, but here it is fixed to a single area-based cutoff (an approximation).",
-   "zh": "去除面积低于阈值（``16+a*200`` 像素）的连通成分（前景为 8 连通）（去除类似噪声的小区域）。HALCON 的 ``select_shape``（Choose regions with the aid of shape features.）是可以用面积、圆形度、凸性等任意形状特征进行筛选的通用算子，但这里固定为按面积截断这一种（近似）。",
-   "tw": "去除面積低於閾值（``16+a*200`` 像素）的連通成分（前景為 8 連通）（去除類似雜訊的小區域）。HALCON 的 ``select_shape``（Choose regions with the aid of shape features.）是可用面積、圓形度、凸性等任意形狀特徵篩選的通用運算子，但這裡固定為以面積截斷這一種（近似）。",
-   "ko": "면적이 임계값(``16+a*200`` 픽셀) 미만인 연결 성분(전경은 8 연결)을 제거한다(작은 노이즈성 영역 제거). HALCON의 ``select_shape``(Choose regions with the aid of shape features.)는 면적, 원형도, 볼록성 등 임의의 형상 특징으로 선별할 수 있는 범용 연산자지만, 여기서는 면적 기준의 컷오프 한 종류로 고정되어 있다(근사).",
-   "de": "Entfernt zusammenhängende Komponenten (Vordergrund 8-zusammenhängend), deren Fläche unter einem Schwellenwert (``16+a*200`` Pixel) liegt (Entfernung kleiner, rauschartiger Regionen). HALCONs ``select_shape`` (Choose regions with the aid of shape features.) ist ein universeller Operator, der nach beliebigen Formmerkmalen wie Fläche, Rundheit oder Konvexität filtern kann, hier jedoch fest auf einen einzigen flächenbasierten Grenzwert festgelegt ist (eine Approximation).",
-   "hi": "Threshold (``16+a*200`` pixels) से कम क्षेत्रफल वाले connected components (foreground 8-connected है) हटाता है (छोटे noise जैसे regions हटाना)। HALCON का ``select_shape`` (Choose regions with the aid of shape features.) क्षेत्रफल, circularity, convexity जैसे किसी भी shape feature से छाँट सकने वाला सामान्य operator है, लेकिन यहाँ केवल 1 प्रकार, क्षेत्रफल से कटौती, तय है (सन्निकटन)।"
+   "fp": "314b32480ac6",
+   "en": "Chooses by one lower limit of the area only. To choose by any number of features such as area, roundness and grey value, with and / or, use ``object_select``. Removes connected components (foreground is 8-connected) whose area is below a threshold (``16+a*200`` pixels) -- i.e., removes small noise-like regions. HALCON's ``select_shape`` (Choose regions with the aid of shape features.) is a general-purpose operator that can filter by any shape feature such as area, circularity, or convexity, but here it is fixed to a single area-based cutoff (an approximation).",
+   "zh": "只按面积的一个下限进行选择。要用 and / or 按面积、圆度、灰度等任意多个特征选择，请使用 ``object_select``。去除面积低于阈值（``16+a*200`` 像素）的连通成分（前景为 8 连通）（去除类似噪声的小区域）。HALCON 的 ``select_shape``（Choose regions with the aid of shape features.）是可以用面积、圆形度、凸性等任意形状特征进行筛选的通用算子，但这里固定为按面积截断这一种（近似）。",
+   "tw": "只按面積的一個下限進行選擇。要用 and / or 按面積、圓度、灰度等任意多個特徵選擇，請使用 ``object_select``。去除面積低於閾值（``16+a*200`` 像素）的連通成分（前景為 8 連通）（去除類似雜訊的小區域）。HALCON 的 ``select_shape``（Choose regions with the aid of shape features.）是可用面積、圓形度、凸性等任意形狀特徵篩選的通用運算子，但這裡固定為以面積截斷這一種（近似）。",
+   "ko": "면적의 하한 하나로만 고르는 op이다. 면적·둥근 정도·밝기 등 여러 항목을 and / or 로 묶어 고르려면 ``object_select``를 쓴다. 면적이 임계값(``16+a*200`` 픽셀) 미만인 연결 성분(전경은 8 연결)을 제거한다(작은 노이즈성 영역 제거). HALCON의 ``select_shape``(Choose regions with the aid of shape features.)는 면적, 원형도, 볼록성 등 임의의 형상 특징으로 선별할 수 있는 범용 연산자지만, 여기서는 면적 기준의 컷오프 한 종류로 고정되어 있다(근사).",
+   "de": "Wählt nur nach einer Untergrenze der Fläche. Für beliebig viele Merkmale wie Fläche, Rundheit und Grauwert, verknüpft mit and / or, dient ``object_select``. Entfernt zusammenhängende Komponenten (Vordergrund 8-zusammenhängend), deren Fläche unter einem Schwellenwert (``16+a*200`` Pixel) liegt (Entfernung kleiner, rauschartiger Regionen). HALCONs ``select_shape`` (Choose regions with the aid of shape features.) ist ein universeller Operator, der nach beliebigen Formmerkmalen wie Fläche, Rundheit oder Konvexität filtern kann, hier jedoch fest auf einen einzigen flächenbasierten Grenzwert festgelegt ist (eine Approximation).",
+   "hi": "केवल क्षेत्रफल की एक निचली सीमा से चुनता है। क्षेत्रफल, गोलाई, gray value जैसे कितने भी features को and / or से जोड़कर चुनने के लिए ``object_select`` का उपयोग करें। Threshold (``16+a*200`` pixels) से कम क्षेत्रफल वाले connected components (foreground 8-connected है) हटाता है (छोटे noise जैसे regions हटाना)। HALCON का ``select_shape`` (Choose regions with the aid of shape features.) क्षेत्रफल, circularity, convexity जैसे किसी भी shape feature से छाँट सकने वाला सामान्य operator है, लेकिन यहाँ केवल 1 प्रकार, क्षेत्रफल से कटौती, तय है (सन्निकटन)।"
   },
   "2d/select_shape_std": {
    "fp": "4d03241b3b8f",
@@ -12903,6 +12903,267 @@
    "ko": "이 카메라에서 **실제로 보이는** 면의 ID(오름차순, ``indices`` sort).",
    "de": "IDs der von dieser Kamera **tatsächlich sichtbaren** Flächen (aufsteigend, ``indices``-Sort).",
    "hi": "इस camera से **वास्तव में दिखने वाले** face के ID (आरोही क्रम, ``indices`` sort)।"
+  },
+  "camview/camera_model": {
+   "fp": "2cf8c80637f6",
+   "en": "Builds one camera from the intrinsic matrix, picture size, pose with its convention, and lens distortion.",
+   "zh": "由内参矩阵、图像尺寸、带约定的位姿和镜头畸变创建一个相机。",
+   "tw": "由內部參數矩陣、影像尺寸、帶慣例的位姿和鏡頭畸變建立一個相機。",
+   "ko": "내부 행렬·영상 크기·규약을 밝힌 자세·렌즈 왜곡으로 카메라 한 대를 만듭니다.",
+   "de": "Erzeugt eine Kamera aus Kameramatrix, Bildgröße, Pose samt Konvention und Linsenverzeichnung.",
+   "hi": "intrinsic matrix, image के आकार, convention सहित pose और lens distortion से एक camera बनाता है।"
+  },
+  "camview/camera_pose_convert": {
+   "fp": "493d0ba2496f",
+   "en": "Rewrites a camera pose (4,4) from one convention into another.",
+   "zh": "把相机位姿 (4,4) 从一种约定改写为另一种约定。",
+   "tw": "把相機位姿 (4,4) 從一種慣例改寫為另一種慣例。",
+   "ko": "카메라 자세 (4,4)를 한 규약에서 다른 규약으로 바꿔 씁니다.",
+   "de": "Schreibt eine Kamerapose (4,4) von einer Konvention in eine andere um.",
+   "hi": "camera pose (4,4) को एक convention से दूसरे convention में बदलता है।"
+  },
+  "camview/camera_convention_find": {
+   "fp": "bd6d950bbb7e",
+   "en": "Finds which convention the numbers of a pose are in, from points and their pixels.",
+   "zh": "由点与像素的对应关系找出位姿数值采用的是哪种约定。",
+   "tw": "由點與像素的對應關係找出位姿數值採用的是哪種慣例。",
+   "ko": "점과 화소의 짝으로 자세의 숫자가 어느 규약인지 찾습니다.",
+   "de": "Findet aus Punkten und ihren Pixeln heraus, in welcher Konvention die Zahlen einer Pose stehen.",
+   "hi": "points और उनके pixels की जोड़ियों से पता लगाता है कि pose के अंक किस convention में हैं।"
+  },
+  "camview/camera_conventions": {
+   "fp": "9321985a27c4",
+   "en": "Table (list of dict) of the convention each existing projection and drawing function uses.",
+   "zh": "现有投影与绘制函数各自采用哪种约定的表(dict 的 list)。",
+   "tw": "現有投影與繪製函式各自採用哪種慣例的表(dict 的 list)。",
+   "ko": "기존의 투영·그리기 함수가 각각 어느 규약을 쓰는지의 표(dict의 list).",
+   "de": "Tabelle (list von dict): welche Konvention jede vorhandene Projektions- und Zeichenfunktion benutzt.",
+   "hi": "मौजूदा projection और drawing functions कौन सा convention इस्तेमाल करते हैं, इसकी तालिका (dict की list)।"
+  },
+  "camview/view_points_to_pixels": {
+   "fp": "79dde3c7c193",
+   "en": "World points (N,3) to camera pixels.",
+   "zh": "把世界坐标点 (N,3) 投到相机像素。",
+   "tw": "把世界座標點 (N,3) 投到相機像素。",
+   "ko": "세계의 점 (N,3)을 카메라의 화소로 옮깁니다.",
+   "de": "Weltpunkte (N,3) auf Kamerapixel abbilden.",
+   "hi": "world points (N,3) को camera के pixels पर ले जाता है।"
+  },
+  "camview/view_render": {
+   "fp": "e8f6321e5e1b",
+   "en": "Looks at a list of objects with a camera and returns colour, depth, numbers, normals and 3-D coordinates on the same pixels.",
+   "zh": "用相机观察一组物体,以相同的像素排列返回颜色、深度、编号、法线和 3-D 坐标。",
+   "tw": "用相機觀察一組物體,以相同的像素排列傳回顏色、深度、編號、法線和 3-D 座標。",
+   "ko": "물체들을 카메라로 보고 색·깊이·번호·법선·3-D 좌표를 같은 화소 배열로 돌려줍니다.",
+   "de": "Betrachtet eine Liste von Objekten mit einer Kamera und liefert Farbe, Tiefe, Nummern, Normalen und 3-D-Koordinaten auf denselben Pixeln.",
+   "hi": "objects की सूची को camera से देखकर रंग, गहराई, संख्या, normal और 3-D निर्देशांक एक ही pixel क्रम में लौटाता है।"
+  },
+  "camview/view_visible_points": {
+   "fp": "91f2838d67ef",
+   "en": "Tells whether world points are seen by the camera of this depth image.",
+   "zh": "判断世界坐标点能否被该深度图的相机看到。",
+   "tw": "判斷世界座標點能否被該深度圖的相機看到。",
+   "ko": "세계의 점이 이 깊이 영상의 카메라에서 보이는지 알려줍니다.",
+   "de": "Sagt, ob Weltpunkte von der Kamera dieses Tiefenbilds gesehen werden.",
+   "hi": "बताता है कि world points इस depth image के camera से दिखते हैं या नहीं।"
+  },
+  "camview/view_visible_share": {
+   "fp": "dfe0dafca9cb",
+   "en": "For each object, the share that is seen, hidden or outside the picture, and what hides it.",
+   "zh": "对每个物体给出可见、被遮挡、画面外的比例,以及被什么遮挡。",
+   "tw": "對每個物體給出可見、被遮蔽、畫面外的比例,以及被什麼遮蔽。",
+   "ko": "물체마다 보이는·가려진·화면 밖의 비율과 무엇에 가려졌는지를 냅니다.",
+   "de": "Für jedes Objekt der sichtbare, verdeckte und außerhalb des Bildes liegende Anteil und was es verdeckt.",
+   "hi": "हर object का दिखता, छिपा और image से बाहर का अनुपात, और उसे क्या छिपाता है।"
+  },
+  "camview/view_pixels_to_rays": {
+   "fp": "7b607e5018b8",
+   "en": "Pixels (N,2) (column, row) to viewing rays in the world.",
+   "zh": "像素 (N,2)(列, 行)→ 世界坐标中的视线。",
+   "tw": "像素 (N,2)(欄, 列)→ 世界座標中的視線。",
+   "ko": "화소 (N,2)(열, 행) → 세계의 시선.",
+   "de": "Pixel (N,2) (Spalte, Zeile) zu Sehstrahlen in der Welt.",
+   "hi": "pixels (N,2) (column, row) → world में दृष्टि-किरणें।"
+  },
+  "camview/view_pixels_to_points": {
+   "fp": "67955f6fb644",
+   "en": "Finds world points from pixels and depth (a depth image or one value per pixel).",
+   "zh": "由像素和深度(深度图或逐像素的值)求世界坐标点。",
+   "tw": "由像素和深度(深度圖或逐像素的值)求世界座標點。",
+   "ko": "화소와 깊이(깊이 영상 또는 화소별 값)에서 세계 좌표의 점을 구합니다.",
+   "de": "Bestimmt Weltpunkte aus Pixeln und Tiefe (Tiefenbild oder ein Wert je Pixel).",
+   "hi": "pixels और depth (depth image या हर pixel का मान) से world points निकालता है।"
+  },
+  "camview/view_ray_hits": {
+   "fp": "6c7d24a599a4",
+   "en": "Returns **every** place the viewing ray of a pixel hits, nearest first.",
+   "zh": "按由近到远的顺序返回像素视线命中的**所有**位置。",
+   "tw": "依由近到遠的順序傳回像素視線命中的**所有**位置。",
+   "ko": "화소의 시선이 닿는 곳을 가까운 순서로 **모두** 돌려줍니다.",
+   "de": "Liefert **alle** Stellen, die der Sehstrahl eines Pixels trifft, die nächste zuerst.",
+   "hi": "pixel की दृष्टि-किरण जहाँ-जहाँ टकराती है, वे **सभी** स्थान पास से दूर के क्रम में लौटाता है।"
+  },
+  "camview/view_region_to_points": {
+   "fp": "6b44c04bbb50",
+   "en": "Region, rectangle or contour of an image to the 3-D points seen in it, with their position and direction.",
+   "zh": "图像的区域、矩形或轮廓 → 其中可见的 3-D 点集及其位置和朝向。",
+   "tw": "影像的區域、矩形或輪廓 → 其中可見的 3-D 點集及其位置和朝向。",
+   "ko": "영상의 영역·사각형·윤곽 → 그 안에 보이는 3-D 점들과 그 위치·방향.",
+   "de": "Bereich, Rechteck oder Kontur eines Bildes zu den darin sichtbaren 3-D-Punkten mit Lage und Richtung.",
+   "hi": "image का region, rectangle या contour → उसमें दिखने वाले 3-D points और उनकी स्थिति व दिशा।"
+  },
+  "camview/view_box_to_floor": {
+   "fp": "ddc1fd28483b",
+   "en": "From a detection rectangle, the place on the floor where the thing stands, and its width and height.",
+   "zh": "由检测矩形求物体在地面上的站立位置及其宽度和高度。",
+   "tw": "由偵測矩形求物體在地面上的站立位置及其寬度和高度。",
+   "ko": "검출 사각형에서 물체가 선 바닥 위의 위치와 폭·높이를 구합니다.",
+   "de": "Aus einem Erkennungsrechteck die Standposition auf dem Boden sowie Breite und Höhe.",
+   "hi": "detection rectangle से फ़र्श पर वह स्थान जहाँ वस्तु खड़ी है, और उसकी चौड़ाई व ऊँचाई।"
+  },
+  "camview/view_point_uncertainty": {
+   "fp": "69e3e838059f",
+   "en": "The error of a 3-D position made from a pixel, with its size and direction.",
+   "zh": "由像素求得的 3-D 位置的误差,给出大小和方向。",
+   "tw": "由像素求得的 3-D 位置的誤差,給出大小和方向。",
+   "ko": "화소에서 구한 3-D 위치의 오차를 크기와 방향으로 냅니다.",
+   "de": "Der Fehler einer aus einem Pixel gewonnenen 3-D-Position, mit Größe und Richtung.",
+   "hi": "pixel से निकाली गई 3-D स्थिति की त्रुटि, आकार और दिशा सहित।"
+  },
+  "camview/view_carry_to_points": {
+   "fp": "65f6b6dc5de9",
+   "en": "Carries numbers or colours of images (any number of them) to the points of a point cloud.",
+   "zh": "把图像(张数不限)的编号或颜色传到点云的点上。",
+   "tw": "把影像(張數不限)的編號或顏色傳到點雲的點上。",
+   "ko": "영상(몇 장이든)의 번호나 색을 점군의 점으로 옮깁니다.",
+   "de": "Überträgt Nummern oder Farben aus beliebig vielen Bildern auf die Punkte einer Punktwolke.",
+   "hi": "images (कितनी भी) की संख्याएँ या रंग point cloud के points तक ले जाता है।"
+  },
+  "camview/view_carry_to_faces": {
+   "fp": "ca1ed096455f",
+   "en": "Carries numbers or colours from any number of images to each face of a mesh.",
+   "zh": "把任意张图像的编号或颜色传到网格的每个面上。",
+   "tw": "把任意張影像的編號或顏色傳到網格的每個面上。",
+   "ko": "여러 장의 영상에서 번호나 색을 메시의 면 하나하나로 옮깁니다.",
+   "de": "Überträgt Nummern oder Farben aus beliebig vielen Bildern auf jede Fläche eines Netzes.",
+   "hi": "कितनी भी images से संख्याएँ या रंग mesh के हर face तक ले जाता है।"
+  },
+  "camview/view_carry_to_image": {
+   "fp": "9c9b0836462c",
+   "en": "Carries numbers or colours of other cameras' images to the pixels of this camera.",
+   "zh": "把其他相机图像的编号或颜色传到本相机的像素上。",
+   "tw": "把其他相機影像的編號或顏色傳到本相機的像素上。",
+   "ko": "다른 카메라 영상의 번호나 색을 이 카메라의 화소로 옮깁니다.",
+   "de": "Überträgt Nummern oder Farben aus Bildern anderer Kameras auf die Pixel dieser Kamera.",
+   "hi": "दूसरे cameras की images की संख्याएँ या रंग इस camera के pixels तक ले जाता है।"
+  },
+  "planeconv/plane_frame": {
+   "fp": "c97b1a6d99d9",
+   "en": "Fixes a plane and the axes on it, by fitting points or from a point and a normal.",
+   "zh": "确定一个平面及其上的坐标轴(对点云拟合,或给定点和法线)。",
+   "tw": "確定一個平面及其上的座標軸(對點雲擬合,或給定點和法線)。",
+   "ko": "평면과 그 위의 좌표축을 정합니다(점군에 맞추거나 점과 법선을 줌).",
+   "de": "Legt eine Ebene und die Achsen darauf fest, durch Einpassen von Punkten oder aus Punkt und Normale.",
+   "hi": "एक plane और उस पर axes तय करता है (points पर fit करके, या point और normal से)।"
+  },
+  "planeconv/plane_points_to_xy": {
+   "fp": "3705c1143a15",
+   "en": "Drops 3-D points straight onto a plane and returns plane coordinates and height.",
+   "zh": "把 3-D 点垂直投到平面上,得到平面坐标和高度。",
+   "tw": "把 3-D 點垂直投到平面上,得到平面座標和高度。",
+   "ko": "3-D 점을 평면에 수직으로 내려 평면 좌표와 높이로 만듭니다.",
+   "de": "Lotet 3-D-Punkte auf eine Ebene und liefert Ebenenkoordinaten und Höhe.",
+   "hi": "3-D points को सीधे plane पर उतारकर plane के निर्देशांक और ऊँचाई देता है।"
+  },
+  "planeconv/plane_xy_to_points": {
+   "fp": "90fd602b3aea",
+   "en": "Returns from plane coordinates (N,2) and height to 3-D points (N,3).",
+   "zh": "由平面坐标 (N,2) 和高度还原 3-D 点 (N,3)。",
+   "tw": "由平面座標 (N,2) 和高度還原 3-D 點 (N,3)。",
+   "ko": "평면 좌표 (N,2)와 높이에서 3-D 점 (N,3)으로 되돌립니다.",
+   "de": "Führt von Ebenenkoordinaten (N,2) und Höhe zurück zu 3-D-Punkten (N,3).",
+   "hi": "plane के निर्देशांक (N,2) और ऊँचाई से वापस 3-D points (N,3) देता है।"
+  },
+  "planeconv/plane_points_to_polygon": {
+   "fp": "bad4e92ae108",
+   "en": "Outlines a set of points on a plane with a polygon that follows notches and holes.",
+   "zh": "用能跟随凹处和孔洞的多边形包围平面上的点集。",
+   "tw": "用能跟隨凹處和孔洞的多邊形包圍平面上的點集。",
+   "ko": "평면 위의 점들을 오목한 곳과 구멍까지 따라가는 다각형으로 둘러쌉니다.",
+   "de": "Umreißt Punkte auf einer Ebene mit einem Polygon, das Einbuchtungen und Löchern folgt.",
+   "hi": "plane पर points के समूह को ऐसे polygon से घेरता है जो खाँचों और छेदों का भी अनुसरण करता है।"
+  },
+  "planeconv/plane_polygon_to_region": {
+   "fp": "2c3ff587b359",
+   "en": "Turns a polygon on a plane (with holes) into a region image.",
+   "zh": "把平面上的多边形(可带孔)变为区域图像。",
+   "tw": "把平面上的多邊形(可帶孔)變為區域影像。",
+   "ko": "평면의 다각형(구멍 포함)을 영역 영상으로 만듭니다.",
+   "de": "Macht aus einem Polygon auf einer Ebene (mit Löchern) ein Regionsbild.",
+   "hi": "plane के polygon (छेद सहित) को region image में बदलता है।"
+  },
+  "planeconv/plane_region_to_polygon": {
+   "fp": "f5aea8e44c7c",
+   "en": "Turns a region image into a polygon with holes along the pixel edges (going back changes no pixel).",
+   "zh": "沿像素边缘把区域图像变为带孔多边形(还原时一个像素也不变)。",
+   "tw": "沿像素邊緣把區域影像變為帶孔多邊形(還原時一個像素也不變)。",
+   "ko": "영역 영상을 화소의 가장자리를 따라 구멍 있는 다각형으로 만듭니다(되돌려도 한 화소도 다르지 않음).",
+   "de": "Macht aus einem Regionsbild ein Polygon mit Löchern entlang der Pixelkanten (zurück ändert sich kein Pixel).",
+   "hi": "region image को pixel के किनारों पर चलने वाले छेद सहित polygon में बदलता है (वापस करने पर एक भी pixel नहीं बदलता)।"
+  },
+  "planeconv/plane_polygon_to_points": {
+   "fp": "30035e855b92",
+   "en": "Returns a polygon on a plane to 3-D contours and a point cloud.",
+   "zh": "把平面上的多边形还原为 3-D 轮廓和点云。",
+   "tw": "把平面上的多邊形還原為 3-D 輪廓和點雲。",
+   "ko": "평면 위의 다각형을 3-D 윤곽과 점군으로 되돌립니다.",
+   "de": "Führt ein Polygon auf einer Ebene zurück zu 3-D-Konturen und einer Punktwolke.",
+   "hi": "plane के polygon को 3-D contours और point cloud में वापस लाता है।"
+  },
+  "solidconv/mesh_extrude_polygon": {
+   "fp": "62f4a0279302",
+   "en": "Gives a polygon with holes a thickness and makes it a closed mesh (extrusion).",
+   "zh": "给带孔多边形加上厚度,得到封闭网格(拉伸)。",
+   "tw": "給帶孔多邊形加上厚度,得到封閉網格(拉伸)。",
+   "ko": "구멍 있는 다각형에 두께를 주어 닫힌 메시로 만듭니다(돌출).",
+   "de": "Gibt einem Polygon mit Löchern eine Dicke und macht daraus ein geschlossenes Netz (Extrusion).",
+   "hi": "छेद सहित polygon को मोटाई देकर बंद mesh बनाता है (extrusion)।"
+  },
+  "solidconv/mesh_revolve_polygon": {
+   "fp": "4ed6d38f1e2d",
+   "en": "Turns a polygon with holes around an axis into a closed mesh (solid of revolution).",
+   "zh": "把带孔多边形绕轴旋转,得到封闭网格(旋转体)。",
+   "tw": "把帶孔多邊形繞軸旋轉,得到封閉網格(旋轉體)。",
+   "ko": "구멍 있는 다각형을 축 둘레로 돌려 닫힌 메시로 만듭니다(회전체).",
+   "de": "Dreht ein Polygon mit Löchern um eine Achse zu einem geschlossenen Netz (Rotationskörper).",
+   "hi": "छेद सहित polygon को axis के चारों ओर घुमाकर बंद mesh बनाता है (solid of revolution)।"
+  },
+  "solidconv/mesh_cut_by_plane": {
+   "fp": "13647becb29d",
+   "en": "Cuts a mesh with any plane and returns closed rings (a polygon with holes) and unclosed lines separately.",
+   "zh": "用任意平面切割网格,分别返回封闭环(带孔多边形)和未封闭的线。",
+   "tw": "用任意平面切割網格,分別傳回封閉環(帶孔多邊形)和未封閉的線。",
+   "ko": "메시를 임의의 평면으로 잘라 닫힌 고리(구멍 있는 다각형)와 닫히지 않은 선을 따로 돌려줍니다.",
+   "de": "Schneidet ein Netz mit einer beliebigen Ebene und liefert geschlossene Ringe (Polygon mit Löchern) und offene Linien getrennt.",
+   "hi": "mesh को किसी भी plane से काटकर बंद ring (छेद सहित polygon) और खुली रेखाएँ अलग-अलग देता है।"
+  },
+  "solidconv/mesh_shadow_region": {
+   "fp": "b824fbfe5b9b",
+   "en": "Drops the shadow of a mesh straight onto a plane as a region image (parallel light, either face side).",
+   "zh": "把网格的影子垂直投到平面上,得到区域图像(平行光,不论面的朝向)。",
+   "tw": "把網格的影子垂直投到平面上,得到區域影像(平行光,不論面的朝向)。",
+   "ko": "메시의 그림자를 평면에 수직으로 내려 영역 영상으로 만듭니다(평행광, 면의 방향은 무관).",
+   "de": "Wirft den Schatten eines Netzes gerade auf eine Ebene als Regionsbild (paralleles Licht, Flächenrichtung egal).",
+   "hi": "mesh की छाया को सीधे plane पर डालकर region image बनाता है (समांतर प्रकाश, face की दिशा कोई भी हो)।"
+  },
+  "solidconv/mesh_from_shape": {
+   "fp": "cd7b333fafd8",
+   "en": "Makes a mesh of a box, sphere, cylinder or flat plate at its own place and direction.",
+   "zh": "把长方体、球、圆柱或平板按其位置和朝向变为网格。",
+   "tw": "把長方體、球、圓柱或平板按其位置和朝向變為網格。",
+   "ko": "상자, 구, 원기둥, 평판을 놓인 위치와 방향 그대로 메시로 만듭니다.",
+   "de": "Macht aus Quader, Kugel, Zylinder oder ebener Platte ein Netz an ihrem Ort und in ihrer Richtung.",
+   "hi": "box, sphere, cylinder या सपाट plate को उसकी जगह और दिशा सहित mesh बनाता है।"
   },
   "colortransport/apply_transport": {
    "fp": "3662a5569575",
@@ -34085,6 +34346,42 @@
    "de": "Erzeugt aus einer Formentabelle eine bemaßte Zeichnung (das Zeichnungs-dict von optdraw, table).",
    "hi": "shape table से माप सहित drawing (optdraw की drawing dict, table) बनाता है।"
   },
+  "blob/object_table": {
+   "fp": "1bbe7aaf3760",
+   "ja": "画像や立体の全部の領域を測る: 1 行に 1 領域、1 列に 1 項目、面積からテクスチャまで。",
+   "zh": "测量图像或体数据中的每个区域：每行一个区域，每列一个项目，从面积到纹理。",
+   "tw": "測量影像或體資料中的每個區域：每列一個區域，每欄一個項目，從面積到紋理。",
+   "ko": "영상이나 볼륨의 모든 영역을 잰다: 한 행에 영역 하나, 한 열에 항목 하나, 면적부터 텍스처까지.",
+   "de": "Misst jede Region eines Bildes oder Volumens: eine Zeile je Region, eine Spalte je Merkmal, von der Fläche bis zur Textur.",
+   "hi": "चित्र या volume के हर region को मापता है: हर पंक्ति में एक region, हर स्तंभ में एक मद, क्षेत्रफल से texture तक।"
+  },
+  "blob/object_select": {
+   "fp": "e0d9bfe2b06d",
+   "ja": "どの特徴量の条件でも領域を選んで残す。例: ``\"area > 200 and circularity > 0.8\"``。",
+   "zh": "保留满足任意特征条件的区域，例如 ``\"area > 200 and circularity > 0.8\"``。",
+   "tw": "保留滿足任意特徵條件的區域，例如 ``\"area > 200 and circularity > 0.8\"``。",
+   "ko": "어떤 특징의 조건이든 만족하는 영역을 남긴다. 예: ``\"area > 200 and circularity > 0.8\"``.",
+   "de": "Behält die Regionen, die eine Bedingung an beliebige Merkmale erfüllen, etwa ``\"area > 200 and circularity > 0.8\"``.",
+   "hi": "उन regions को रखता है जो किसी भी feature की शर्त पूरी करते हैं, जैसे ``\"area > 200 and circularity > 0.8\"``।"
+  },
+  "blob/object_suggest": {
+   "fp": "bb5e92fdb6b8",
+   "ja": "良品の見本を残し不良品の見本を落とす、:func:`object_select` の条件の案を出す。",
+   "zh": "为 :func:`object_select` 提出一个保留良品样本、去除不良品样本的条件。",
+   "tw": "為 :func:`object_select` 提出一個保留良品樣本、去除不良品樣本的條件。",
+   "ko": "좋은 견본은 남기고 나쁜 견본은 버리는 :func:`object_select` 의 조건을 제안한다.",
+   "de": "Schlägt eine Bedingung für :func:`object_select` vor, die die guten Muster behält und die schlechten verwirft.",
+   "hi": ":func:`object_select` के लिए ऐसी शर्त सुझाता है जो अच्छे नमूनों को रखे और खराब नमूनों को हटाए।"
+  },
+  "blob/object_items": {
+   "fp": "e4ee5b9ab0a5",
+   "ja": ":func:`object_table` が測る項目の辞書: それぞれの意味、単位、範囲、値が出る最小の大きさ。",
+   "zh": ":func:`object_table` 所测量项目的词典：每一项的含义、单位、范围和给出数值的最小尺寸。",
+   "tw": ":func:`object_table` 所測量項目的詞典：每一項的意義、單位、範圍和給出數值的最小尺寸。",
+   "ko": ":func:`object_table` 이 재는 항목의 사전: 각 항목의 뜻, 단위, 범위, 값이 나오는 가장 작은 크기.",
+   "de": "Das Wörterbuch der Merkmale, die :func:`object_table` misst: Bedeutung, Einheit, Bereich und kleinste Größe für jedes.",
+   "hi": ":func:`object_table` द्वारा मापे जाने वाले मदों का शब्दकोश: हर एक का अर्थ, इकाई, सीमा और सबसे छोटा आकार।"
+  },
   "blob/blob_select_at": {
    "fp": "27cfa7531301",
    "ja": "点(人が窓でクリックした画素など)の下にある、ラベル画像の物体を選ぶ。",
@@ -34156,6 +34453,312 @@
    "ko": "사각형(예: 사람이 끌어 만든 범위) 안에 있거나 걸쳐 있는 다각형을 고른다.",
    "de": "Wählt die Polygone, die in einem Rechteck liegen, zum Beispiel einem aufgezogenen, oder die es berührt.",
    "hi": "वे polygons चुनता है जो किसी आयत (जैसे drag करके बनाए गए) के भीतर हैं या जिन्हें वह छूता है।"
+  },
+  "shape2d/contour_features": {
+   "fp": "933d965239d6",
+   "ja": "輪郭(XLD)を 1 本ずつ測り、長さ・面積・丸さ・向き・直線や円からのずれなどを、輪郭ごとに 1 行の表で返す。",
+   "zh": "逐条测量 XLD 轮廓，把长度、面积、圆度、方向、与直线或圆的偏差等以每条轮廓一行的表返回。",
+   "tw": "逐條測量 XLD 輪廓，把長度、面積、圓度、方向、與直線或圓的偏差等以每條輪廓一列的表傳回。",
+   "ko": "XLD 윤곽을 하나씩 측정하여 길이, 면적, 원형도, 방향, 직선이나 원에서 벗어난 정도 등을 윤곽마다 한 행인 표로 돌려준다.",
+   "de": "Misst jede Kontur einer XLD-Konturliste und liefert eine Tabelle mit einem Wert je Kontur für jedes Merkmal (Länge, Fläche, Rundheit, Richtung, Abweichung von Gerade oder Kreis).",
+   "hi": "XLD contours को एक-एक करके मापता है और लंबाई, क्षेत्रफल, गोलाई, दिशा, रेखा या वृत्त से विचलन आदि की तालिका देता है, हर contour की एक पंक्ति।"
+  },
+  "shape2d/contour_select": {
+   "fp": "e750ef42ab56",
+   "ja": "輪郭を、特徴量の条件(例 \"closed and circularity > 0.8\")で選ぶ。",
+   "zh": "按特征条件选择轮廓，例如 \"closed and circularity > 0.8\"。",
+   "tw": "依特徵條件選擇輪廓，例如 \"closed and circularity > 0.8\"。",
+   "ko": "특징 조건(예: \"closed and circularity > 0.8\")으로 윤곽을 고른다.",
+   "de": "Wählt Konturen durch Bedingungen an ihre Merkmale aus, zum Beispiel \"closed and circularity > 0.8\".",
+   "hi": "विशेषताओं की शर्त से contours चुनता है, जैसे \"closed and circularity > 0.8\"।"
+  },
+  "shape2d/line_features": {
+   "fp": "9c51e96d6afb",
+   "ja": "線分を測り、長さ・中点・向き・原点からの距離を、線分ごとに 1 つの値で返す。",
+   "zh": "测量直线段：长度、中点、方向以及到原点的距离，每条线段一个值。",
+   "tw": "測量直線段：長度、中點、方向以及到原點的距離，每條線段一個值。",
+   "ko": "선분을 측정하여 길이, 중점, 방향, 원점까지의 거리를 선분마다 하나의 값으로 돌려준다.",
+   "de": "Misst gerade Strecken: Länge, Mitte, Richtung und Abstand vom Ursprung, je Strecke ein Wert.",
+   "hi": "सीधे रेखाखंडों को मापता है: लंबाई, मध्य बिंदु, दिशा और मूल बिंदु से दूरी, हर रेखाखंड का एक मान।"
+  },
+  "shape2d/line_select": {
+   "fp": "f699639b9c0c",
+   "ja": "線分を、長さ・向き・位置の条件(例 \"length > 40 and angle_deg in [80, 100]\")で選ぶ。",
+   "zh": "按长度、方向或位置选择线段，例如 \"length > 40 and angle_deg in [80, 100]\"。",
+   "tw": "依長度、方向或位置選擇線段，例如 \"length > 40 and angle_deg in [80, 100]\"。",
+   "ko": "길이, 방향, 위치의 조건(예: \"length > 40 and angle_deg in [80, 100]\")으로 선분을 고른다.",
+   "de": "Wählt Strecken nach Länge, Richtung oder Lage aus, zum Beispiel \"length > 40 and angle_deg in [80, 100]\".",
+   "hi": "लंबाई, दिशा या स्थिति की शर्त से रेखाखंड चुनता है, जैसे \"length > 40 and angle_deg in [80, 100]\"।"
+  },
+  "shape2d/line_parallel_pairs": {
+   "fp": "f4f3bfb9e6c3",
+   "ja": "平行な線分の組を探し、間隔と、向かい合っている割合を返す。",
+   "zh": "找出相互平行的线段对，并给出间距以及并排重叠的比例。",
+   "tw": "找出相互平行的線段對，並給出間距以及並排重疊的比例。",
+   "ko": "평행한 선분의 쌍을 찾아 간격과 서로 나란히 겹치는 비율을 돌려준다.",
+   "de": "Findet die Paare paralleler Strecken mit ihrem Abstand und dem Anteil, auf dem sie nebeneinander liegen.",
+   "hi": "समानांतर रेखाखंडों के जोड़े ढूँढता है और उनकी दूरी तथा आमने-सामने होने का अनुपात देता है।"
+  },
+  "shape2d/select_rows": {
+   "fp": "6e39752c1818",
+   "ja": "表のどの行が条件を満たすか、満たさない行はなぜかを返す(領域・輪郭・点など、番号のある物なら何でも)。",
+   "zh": "返回表中哪些行满足条件，以及其余的行为什么不满足。",
+   "tw": "傳回表中哪些列滿足條件，以及其餘的列為什麼不滿足。",
+   "ko": "표의 어느 행이 조건을 만족하는지, 나머지 행은 왜 만족하지 않는지를 돌려준다.",
+   "de": "Bestimmt, welche Zeilen einer Tabelle eine Bedingung erfüllen und warum die anderen sie nicht erfüllen.",
+   "hi": "बताता है कि तालिका की कौन-सी पंक्तियाँ शर्त पूरी करती हैं और बाकी क्यों नहीं।"
+  },
+  "3d/cloud_make": {
+   "fp": "0bc3bc4ca88d",
+   "ja": "座標に、法線・色・好きな名前の点ごとの値を付けて、1 つの点群にまとめる。",
+   "zh": "把坐标与法线、颜色和任意命名的逐点数值合成一个点云。",
+   "tw": "把座標與法線、顏色和任意命名的逐點數值合成一個點雲。",
+   "ko": "좌표에 법선, 색, 원하는 이름의 점별 값을 붙여 하나의 점군으로 묶는다.",
+   "de": "Fasst Koordinaten, Normalen, Farben und beliebig benannte Werte je Punkt zu einer Punktwolke zusammen.",
+   "hi": "निर्देशांकों को normals, रंग और मनचाहे नाम वाले प्रति-बिंदु मानों के साथ एक point cloud में जोड़ता है।"
+  },
+  "3d/cloud_points": {
+   "fp": "e795f10d8cea",
+   "ja": "点群から座標だけを (N, 3) の配列で取り出す。",
+   "zh": "从点云中只取出坐标，返回 (N, 3) 数组。",
+   "tw": "從點雲中只取出座標，傳回 (N, 3) 陣列。",
+   "ko": "점군에서 좌표만 (N, 3) 배열로 꺼낸다.",
+   "de": "Liefert nur die Koordinaten einer Punktwolke als (N, 3)-Array.",
+   "hi": "point cloud से केवल निर्देशांक (N, 3) array के रूप में देता है।"
+  },
+  "3d/cloud_take": {
+   "fp": "912839ba6365",
+   "ja": "点群から指定した行を、付いている値を全部持たせたまま取り出す。",
+   "zh": "从点云中取出指定的行，并保留全部附带数值。",
+   "tw": "從點雲中取出指定的列，並保留全部附帶數值。",
+   "ko": "점군에서 지정한 행을 딸린 값을 모두 유지한 채 꺼낸다.",
+   "de": "Entnimmt einer Punktwolke bestimmte Zeilen mit allen zugehörigen Werten.",
+   "hi": "point cloud से चुनी हुई पंक्तियाँ उनके सभी मानों सहित निकालता है।"
+  },
+  "3d/cloud_merge": {
+   "fp": "34b3ebe61934",
+   "ja": "複数の点群を値ごと 1 つにまとめ、どの点群から来た点かを source に残す。",
+   "zh": "把多个点云连同数值合并为一个，并用 source 记录每个点来自哪个点云。",
+   "tw": "把多個點雲連同數值合併為一個，並用 source 記錄每個點來自哪個點雲。",
+   "ko": "여러 점군을 값과 함께 하나로 합치고, 어느 점군에서 온 점인지 source에 남긴다.",
+   "de": "Vereint mehrere Punktwolken mit allen Werten und vermerkt in source die Herkunft jedes Punktes.",
+   "hi": "कई point clouds को मानों सहित एक में मिलाता है और source में बताता है कि बिंदु कहाँ से आया।"
+  },
+  "3d/cloud_read": {
+   "fp": "f8ba3cb072ba",
+   "ja": "点群のファイル(PLY・PCD・NPZ)を、点ごとの値を 1 つも落とさずに読む。",
+   "zh": "读取点云文件（PLY、PCD、NPZ），保留每个点的全部数值。",
+   "tw": "讀取點雲檔案（PLY、PCD、NPZ），保留每個點的全部數值。",
+   "ko": "점군 파일(PLY, PCD, NPZ)을 점별 값을 하나도 빠뜨리지 않고 읽는다.",
+   "de": "Liest eine Punktwolke aus PLY, PCD oder NPZ mit allen Werten, die die Datei je Punkt enthält.",
+   "hi": "PLY, PCD या NPZ फ़ाइल से point cloud को हर बिंदु के सभी मानों सहित पढ़ता है।"
+  },
+  "3d/cloud_write": {
+   "fp": "2714f8dda853",
+   "ja": "点群を、点ごとの値を全部付けて PLY・PCD・NPZ に書く。丸まる値があれば知らせる。",
+   "zh": "把点云连同全部逐点数值写入 PLY、PCD 或 NPZ；若有数值被舍入会给出提示。",
+   "tw": "把點雲連同全部逐點數值寫入 PLY、PCD 或 NPZ；若有數值被捨入會給出提示。",
+   "ko": "점군을 점별 값과 함께 PLY, PCD, NPZ로 쓴다. 반올림되는 값이 있으면 알린다.",
+   "de": "Schreibt eine Punktwolke mit allen Werten als PLY, PCD oder NPZ und meldet, wenn dabei gerundet wird.",
+   "hi": "point cloud को सभी मानों सहित PLY, PCD या NPZ में लिखता है और कोई मान गोल हो तो बताता है।"
+  },
+  "3d/cloud_features": {
+   "fp": "ec39dd9472be",
+   "ja": "点群の点を 1 つずつ測り、高さ・傾き・曲がり・近くの点や面・物までの距離などを表で返す。",
+   "zh": "逐点测量点云，以表返回高度、坡度、曲率以及到邻点、平面或物体的距离等。",
+   "tw": "逐點測量點雲，以表傳回高度、坡度、曲率以及到鄰點、平面或物體的距離等。",
+   "ko": "점군의 점을 하나씩 측정하여 높이, 기울기, 곡률, 이웃 점이나 면, 물체까지의 거리 등을 표로 돌려준다.",
+   "de": "Misst jeden Punkt einer Punktwolke (Höhe, Neigung, Krümmung, Abstand zu Nachbarn, Flächen oder Körpern) und liefert eine Tabelle.",
+   "hi": "point cloud के हर बिंदु को मापता है और ऊँचाई, ढलान, वक्रता, पड़ोसी बिंदुओं या सतहों से दूरी आदि की तालिका देता है।"
+  },
+  "3d/cloud_select": {
+   "fp": "171baa8ea342",
+   "ja": "点群の点を、値の条件(例 \"height > 0.1 and curvature < 0.01\")で選ぶ。",
+   "zh": "按数值条件选择点云中的点，例如 \"height > 0.1 and curvature < 0.01\"。",
+   "tw": "依數值條件選擇點雲中的點，例如 \"height > 0.1 and curvature < 0.01\"。",
+   "ko": "값의 조건(예: \"height > 0.1 and curvature < 0.01\")으로 점군의 점을 고른다.",
+   "de": "Wählt Punkte durch eine Bedingung an ihre Werte aus, zum Beispiel \"height > 0.1 and curvature < 0.01\".",
+   "hi": "मानों की शर्त से बिंदु चुनता है, जैसे \"height > 0.1 and curvature < 0.01\"।"
+  },
+  "3d/cloud_remove_outliers": {
+   "fp": "f3e587d8dcd9",
+   "ja": "普通の値から大きく外れた点(浮いた点など)を、中央値と MAD で判定して取り除く。",
+   "zh": "用中位数和 MAD 判定并去除明显偏离常态的点，例如离群的孤立点。",
+   "tw": "用中位數和 MAD 判定並去除明顯偏離常態的點，例如離群的孤立點。",
+   "ko": "보통 값에서 크게 벗어난 점(떠 있는 점 등)을 중앙값과 MAD로 판정하여 제거한다.",
+   "de": "Entfernt Punkte, deren Abstand weit vom Üblichen abweicht, beurteilt nach Median und MAD.",
+   "hi": "सामान्य से बहुत अलग दूरी वाले बिंदुओं को median और MAD से पहचानकर हटाता है।"
+  },
+  "3d/cloud_select_in": {
+   "fp": "e907ecf10f88",
+   "ja": "箱・傾いた箱・球・円柱・上から見た多角形の中、または平面の片側にある点を選ぶ。",
+   "zh": "选择位于长方体、倾斜长方体、球、圆柱或俯视多边形之内，或平面一侧的点。",
+   "tw": "選擇位於長方體、傾斜長方體、球、圓柱或俯視多邊形之內，或平面一側的點。",
+   "ko": "상자, 기울어진 상자, 구, 원기둥, 위에서 본 다각형 안이나 평면의 한쪽에 있는 점을 고른다.",
+   "de": "Wählt Punkte in einem Quader, gedrehten Quader, einer Kugel, einem Zylinder oder Polygon von oben oder auf einer Seite einer Ebene.",
+   "hi": "box, झुके box, गोले, बेलन या ऊपर से देखे बहुभुज के भीतर, या समतल के एक ओर के बिंदु चुनता है।"
+  },
+  "3d/cloud_select_near": {
+   "fp": "dfd830baf9f0",
+   "ja": "点・別の点群・メッシュに近い点を、距離または個数で選ぶ。",
+   "zh": "按距离或数量选择靠近给定点、另一点云或网格的点。",
+   "tw": "依距離或數量選擇靠近給定點、另一點雲或網格的點。",
+   "ko": "주어진 점, 다른 점군, 메시에 가까운 점을 거리나 개수로 고른다.",
+   "de": "Wählt die Punkte, die gegebenen Punkten, einer anderen Punktwolke oder einem Netz nahe sind, nach Abstand oder Anzahl.",
+   "hi": "दिए गए बिंदुओं, दूसरे point cloud या mesh के पास के बिंदु दूरी या संख्या से चुनता है।"
+  },
+  "3d/cloud_groups": {
+   "fp": "1eb51f601a39",
+   "ja": "点群の塊(クラスタ)を測り、点数・大きさ・向き・平らさなどを塊ごとに 1 行の表で返す。",
+   "zh": "测量点云中的各个分组（簇），以每组一行的表返回点数、尺寸、方向、平整度等。",
+   "tw": "測量點雲中的各個分組（簇），以每組一列的表傳回點數、尺寸、方向、平整度等。",
+   "ko": "점군의 그룹(클러스터)을 측정하여 점 수, 크기, 방향, 평평함 등을 그룹마다 한 행인 표로 돌려준다.",
+   "de": "Misst die Gruppen (Cluster) einer Punktwolke und liefert eine Tabelle mit einer Zeile je Gruppe.",
+   "hi": "point cloud के समूहों (clusters) को मापता है और हर समूह की एक पंक्ति वाली तालिका देता है।"
+  },
+  "3d/cloud_select_groups": {
+   "fp": "17f6b947ab34",
+   "ja": "点群の塊(クラスタ)を、条件の文か場所の指定で丸ごと選ぶ。",
+   "zh": "按条件或指定位置整组选择点云中的分组（簇）。",
+   "tw": "依條件或指定位置整組選擇點雲中的分組（簇）。",
+   "ko": "점군의 그룹(클러스터)을 조건이나 위치 지정으로 통째로 고른다.",
+   "de": "Wählt ganze Gruppen (Cluster) einer Punktwolke durch eine Bedingung oder die Gruppen an gegebenen Orten aus.",
+   "hi": "point cloud के पूरे समूह (clusters) शर्त से या दिए गए स्थानों से चुनता है।"
+  },
+  "3d/gs_read": {
+   "fp": "d7dd6bcf89f0",
+   "ja": "3DGS のファイル(.ply / .splat)を、高次の色や回転も含めて全部の列ごと読む。",
+   "zh": "读取 3DGS 文件（.ply / .splat），保留包括高阶颜色和旋转在内的全部列。",
+   "tw": "讀取 3DGS 檔案（.ply / .splat），保留包括高階顏色和旋轉在內的全部欄位。",
+   "ko": "3DGS 파일(.ply / .splat)을 고차 색과 회전을 포함한 모든 열과 함께 읽는다.",
+   "de": "Liest eine 3DGS-Datei (.ply, .splat) mit allen Spalten, auch höheren Farbtermen und Drehungen.",
+   "hi": "3DGS फ़ाइल (.ply / .splat) को उच्च-क्रम रंग और rotation सहित सभी स्तंभों के साथ पढ़ता है।"
+  },
+  "3d/gs_write": {
+   "fp": "d2a861a676b0",
+   "ja": "3DGS を .ply(全部の列)か .splat に書く。変えていない値は同じビットで残る。",
+   "zh": "把 3DGS 写入 .ply（全部列）或 .splat；未改动的数值按原比特保留。",
+   "tw": "把 3DGS 寫入 .ply（全部欄位）或 .splat；未改動的數值按原位元保留。",
+   "ko": "3DGS를 .ply(모든 열) 또는 .splat로 쓴다. 바꾸지 않은 값은 같은 비트로 남는다.",
+   "de": "Schreibt Gaussians als .ply (alle Spalten) oder .splat; Unverändertes bleibt bitgleich.",
+   "hi": "3DGS को .ply (सभी स्तंभ) या .splat में लिखता है; न बदले मान वही bits रखते हैं।"
+  },
+  "3d/gs_take": {
+   "fp": "5f67a20b1a7d",
+   "ja": "指定したガウスを、回転・高次の色・全部の列を持たせたまま取り出す。",
+   "zh": "取出指定的高斯，并保留旋转、高阶颜色和全部列。",
+   "tw": "取出指定的高斯，並保留旋轉、高階顏色和全部欄位。",
+   "ko": "지정한 가우시안을 회전, 고차 색, 모든 열을 유지한 채 꺼낸다.",
+   "de": "Entnimmt gewählte Gaussians mit allem, was sie tragen: Drehung, höhere Farbterme, alle Spalten.",
+   "hi": "चुने हुए Gaussians को rotation, उच्च-क्रम रंग और सभी स्तंभों सहित निकालता है।"
+  },
+  "3d/gs_to_cloud": {
+   "fp": "42a6b36e6a58",
+   "ja": "3DGS の中心を、基本の色・法線・不透明度・大きさを付けた点群にする。",
+   "zh": "把 3DGS 的中心转换为带基本颜色、法线、不透明度和尺寸的点云。",
+   "tw": "把 3DGS 的中心轉換為帶基本顏色、法線、不透明度和尺寸的點雲。",
+   "ko": "3DGS의 중심을 기본 색, 법선, 불투명도, 크기가 붙은 점군으로 바꾼다.",
+   "de": "Macht aus den Mittelpunkten der Gaussians eine Punktwolke mit Grundfarbe, Normale, Deckkraft und Größe.",
+   "hi": "Gaussians के केंद्रों को मूल रंग, normal, opacity और आकार वाले point cloud में बदलता है।"
+  },
+  "3d/gs_features": {
+   "fp": "6aa4123c2cc0",
+   "ja": "ガウスを 1 個ずつ測り、大きさ・形・不透明度・色・向き・まわりとの間隔・塊を表で返す。",
+   "zh": "逐个测量高斯，以表返回尺寸、形状、不透明度、颜色、方向、间距和所属团块。",
+   "tw": "逐個測量高斯，以表傳回尺寸、形狀、不透明度、顏色、方向、間距和所屬團塊。",
+   "ko": "가우시안을 하나씩 측정하여 크기, 모양, 불투명도, 색, 방향, 간격, 덩어리를 표로 돌려준다.",
+   "de": "Misst jeden Gaussian (Größe, Form, Deckkraft, Grundfarbe, Richtung, Nachbarn, Gruppe) und liefert eine Tabelle.",
+   "hi": "हर Gaussian को मापता है: आकार, रूप, opacity, रंग, दिशा, पड़ोसी और समूह की तालिका।"
+  },
+  "3d/gs_select": {
+   "fp": "8aa15c223b29",
+   "ja": "ガウスを条件の文(例 \"opacity > 0.1 and length < 0.5 and flatness > 3\")で選ぶ。",
+   "zh": "按条件选择高斯，例如 \"opacity > 0.1 and length < 0.5 and flatness > 3\"。",
+   "tw": "依條件選擇高斯，例如 \"opacity > 0.1 and length < 0.5 and flatness > 3\"。",
+   "ko": "조건(예: \"opacity > 0.1 and length < 0.5 and flatness > 3\")으로 가우시안을 고른다.",
+   "de": "Wählt Gaussians durch eine Bedingung aus, zum Beispiel \"opacity > 0.1 and length < 0.5 and flatness > 3\".",
+   "hi": "शर्त से Gaussians चुनता है, जैसे \"opacity > 0.1 and length < 0.5 and flatness > 3\"।"
+  },
+  "3d/gs_remove_floaters": {
+   "fp": "b7aec5aa2da0",
+   "ja": "3DGS の場面に浮いたゴミ(まわりより大きすぎる物・針・孤立した粒・ほとんど見えない物)を取り除く。",
+   "zh": "去除 3DGS 场景中的漂浮物：远大于周围的、针状的、孤立的以及几乎不可见的高斯。",
+   "tw": "去除 3DGS 場景中的漂浮物：遠大於周圍的、針狀的、孤立的以及幾乎不可見的高斯。",
+   "ko": "3DGS 장면에 떠 있는 찌꺼기(주위보다 지나치게 큰 것, 바늘, 고립된 것, 거의 안 보이는 것)를 제거한다.",
+   "de": "Entfernt schwebende Gaussians: viel größer als ihre Umgebung, Nadeln, einzelne, fast unsichtbare.",
+   "hi": "दृश्य में तैरते Gaussians हटाता है: आसपास से बहुत बड़े, सुई जैसे, अकेले या लगभग अदृश्य।"
+  },
+  "shape2d/group_kmeans": {
+   "fp": "d1a31fdef1f4",
+   "ja": "表の行(点・領域・色)を、k 個の中心のまわりの k 組に分ける(k-means)。",
+   "zh": "把表的行（点、区域、颜色）按 k 个中心分成 k 组（k-means）。",
+   "tw": "把表的列（點、區域、顏色）按 k 個中心分成 k 組（k-means）。",
+   "ko": "표의 행(점, 영역, 색)을 k개의 중심 주위의 k개 그룹으로 나눈다(k-means).",
+   "de": "Teilt die Zeilen einer Tabelle (Punkte, Regionen, Farben) in k Gruppen um k Zentren (k-Means).",
+   "hi": "तालिका की पंक्तियों (बिंदु, क्षेत्र, रंग) को k केंद्रों के आसपास k समूहों में बाँटता है (k-means)।"
+  },
+  "shape2d/group_density": {
+   "fp": "d5e3c8137a03",
+   "ja": "表の行の中から、込み合っている所を形を問わず組として見つけ、離れた行は組に入れない(DBSCAN)。",
+   "zh": "在表的行中找出任意形状的密集群，把零散的行排除在外（DBSCAN）。",
+   "tw": "在表的列中找出任意形狀的密集群，把零散的列排除在外（DBSCAN）。",
+   "ko": "표의 행 가운데 모양에 상관없이 밀집된 무리를 찾고, 떨어진 행은 그룹에 넣지 않는다(DBSCAN).",
+   "de": "Findet dichte Ansammlungen beliebiger Form unter den Zeilen einer Tabelle und lässt vereinzelte Zeilen aus (DBSCAN).",
+   "hi": "तालिका की पंक्तियों में किसी भी आकार के घने समूह ढूँढता है और बिखरी पंक्तियों को बाहर रखता है (DBSCAN)।"
+  },
+  "shape2d/group_mixture": {
+   "fp": "7827adbec7a7",
+   "ja": "表の行を k 組に分ける。細長い組・傾いた組・重なる組も扱える(混合正規分布)。",
+   "zh": "把表的行分成 k 组，组可以细长、倾斜或相互重叠（混合正态分布）。",
+   "tw": "把表的列分成 k 組，組可以細長、傾斜或相互重疊（混合常態分布）。",
+   "ko": "표의 행을 k개 그룹으로 나눈다. 길쭉하거나 기울거나 겹치는 그룹도 다룬다(혼합 정규 분포).",
+   "de": "Teilt die Zeilen einer Tabelle in k Gruppen, die lang, geneigt oder überlappend sein dürfen (Mischung von Normalverteilungen).",
+   "hi": "तालिका की पंक्तियों को k समूहों में बाँटता है, जो लंबे, झुके या एक-दूसरे पर चढ़े हो सकते हैं (सामान्य बंटनों का मिश्रण)।"
+  },
+  "shape2d/group_count": {
+   "fp": "709fc8d3ac74",
+   "ja": "表の行がいくつの組に分かれるかを答える。はっきりしない時は 0 を返す。",
+   "zh": "回答表的行分成几组；不清楚时返回 0。",
+   "tw": "回答表的列分成幾組；不清楚時傳回 0。",
+   "ko": "표의 행이 몇 개의 그룹을 이루는지 답한다. 분명하지 않으면 0을 돌려준다.",
+   "de": "Wie viele Gruppen bilden die Zeilen einer Tabelle? Eine Zahl, oder 0, wenn das nicht klar ist.",
+   "hi": "तालिका की पंक्तियाँ कितने समूह बनाती हैं, यह बताता है; स्पष्ट न हो तो 0 देता है।"
+  },
+  "shape2d/group_assign": {
+   "fp": "d594136e7318",
+   "ja": "前に作った組へ、同じ中心と尺度で新しい行を割り当てる。",
+   "zh": "用同样的中心和尺度，把新的行归入先前建立的组。",
+   "tw": "用同樣的中心和尺度，把新的列歸入先前建立的組。",
+   "ko": "이전에 만든 그룹에 같은 중심과 척도로 새 행을 배정한다.",
+   "de": "Ordnet neue Zeilen früher gebildeten Gruppen zu, mit denselben Zentren und Maßstäben.",
+   "hi": "नई पंक्तियों को पहले बने समूहों में, उन्हीं केंद्रों और पैमानों से, रखता है।"
+  },
+  "shape2d/group_pixels": {
+   "fp": "7c2e9c9f9645",
+   "ja": "画像の画素を色の近さで k 組に分け、ラベル画像で返す(k-means)。",
+   "zh": "按颜色相近程度把图像像素分成 k 组，返回标签图像（k-means）。",
+   "tw": "按顏色相近程度把影像像素分成 k 組，傳回標籤影像（k-means）。",
+   "ko": "이미지의 화소를 비슷한 색끼리 k개 그룹으로 나누어 라벨 이미지로 돌려준다(k-means).",
+   "de": "Teilt die Pixel eines Bildes nach ähnlicher Farbe in k Gruppen und liefert ein Labelbild (k-Means).",
+   "hi": "चित्र के पिक्सेल को मिलते-जुलते रंग के k समूहों में बाँटकर लेबल चित्र देता है (k-means)।"
+  },
+  "shape2d/group_labelimage": {
+   "fp": "6db582c173f8",
+   "ja": "領域の組を画像へ塗り戻し、組ごとに 1 つの番号を持つラベル画像にする。",
+   "zh": "把区域的分组涂回图像，得到每组一个编号的标签图像。",
+   "tw": "把區域的分組塗回影像，得到每組一個編號的標籤影像。",
+   "ko": "영역의 그룹을 이미지에 다시 칠해 그룹마다 하나의 번호를 갖는 라벨 이미지로 만든다.",
+   "de": "Malt die Gruppen von Regionen zurück ins Bild: ein Labelbild mit einer Nummer je Gruppe.",
+   "hi": "क्षेत्रों के समूहों को चित्र में वापस भरता है: हर समूह की एक संख्या वाला लेबल चित्र।"
+  },
+  "shape2d/group_label_convert": {
+   "fp": "cc9e2af76f12",
+   "ja": "組の番号の付け方を、ラベル画像(0 = 組なし)と点群(-1 = 組なし)の間で変える。",
+   "zh": "在标签图像（0 表示无组）与点云（-1 表示无组）之间转换组的编号方式。",
+   "tw": "在標籤影像（0 表示無組）與點雲（-1 表示無組）之間轉換組的編號方式。",
+   "ko": "그룹 번호 매기는 방식을 라벨 이미지(0 = 없음)와 점군(-1 = 없음) 사이에서 바꾼다.",
+   "de": "Wechselt die Nummerierung von Gruppen zwischen Labelbildern (0 heißt keine) und Punktwolken (-1 heißt keine).",
+   "hi": "समूहों की संख्या-पद्धति को लेबल चित्र (0 = कोई नहीं) और बिंदु-मेघ (-1 = कोई नहीं) के बीच बदलता है।"
   }
  }
 }

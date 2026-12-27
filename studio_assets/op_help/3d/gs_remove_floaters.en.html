@@ -1,0 +1,45 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">gs_remove_floaters — 3D <code style="color:#22d3bf">cloud</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">table</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.gs_remove_floaters(gs: &#x27;Mapping[str, Any]&#x27;, *, large: &#x27;Optional[float]&#x27; = 10.0, needle: &#x27;Optional[float]&#x27; = 30.0, alone: &#x27;Optional[float]&#x27; = 10.0, faint: &#x27;Optional[float]&#x27; = 0.02, k: &#x27;int&#x27; = 8) -&gt; &#x27;dict&#x27;</code> (to call the implementation directly, <code style="color:#22d3bf">import gssel; gssel.gs_remove_floaters(gs: &#x27;Mapping[str, Any]&#x27;, *, large: &#x27;Optional[float]&#x27; = 10.0, needle: &#x27;Optional[float]&#x27; = 30.0, alone: &#x27;Optional[float]&#x27; = 10.0, faint: &#x27;Optional[float]&#x27; = 0.02, k: &#x27;int&#x27; = 8) -&gt; &#x27;dict&#x27;</code>; from the registry, <code style="color:#22d3bf">ops3d.get(&quot;gs_remove_floaters&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
+<p>Remove Gaussians that float in front of a scene: far larger than those around them, needles, alone, almost invisible.</p>
+<p>Each one is compared with its neighbours (first the faint, the needles and the lonely are dropped, then the large ones among those that are left, until none is found), not with the whole scene, so a coarse background or a field of stars stays although its Gaussians are larger and further apart than those of the object. Draw the result with <code style="color:#22d3bf">gs_render</code> at the same camera as before and compare.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>gs : dict</p>
+<p>From <code style="color:#22d3bf">gs_read</code>, <code style="color:#22d3bf">gs_read_file</code> or <code style="color:#22d3bf">gs_from_world</code>.</p>
+<p>large : float or None</p>
+<p>Drops a Gaussian whose <code style="color:#22d3bf">length</code> is more than <code style="color:#22d3bf">large</code> times the median length of its <code style="color:#22d3bf">k</code> nearest neighbours,</p>
+<p>and whose neighbours are further away than half its length. A large one that lies among many small ones fills a</p>
+<p>surface and stays.</p>
+<p>needle : float or None</p>
+<p>Drops one with <code style="color:#22d3bf">elongation</code> above this that is also 3 times as long as its neighbours.</p>
+<p>alone : float or None</p>
+<p>Drops one whose <code style="color:#22d3bf">gap</code> (distance to the neighbours in units of its own length) is more than <code style="color:#22d3bf">alone</code> times the</p>
+<p>median gap of the scene.</p>
+<p>faint : float or None</p>
+<p>Drops one with an <code style="color:#22d3bf">opacity</code> below this.</p>
+<p>k : int</p>
+<p>Number of neighbours. <code style="color:#22d3bf">None</code> for a limit switches that rule off.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
+<p>dict</p>
+<p>As <code style="color:#22d3bf">gs_select</code>, and <code style="color:#22d3bf">why</code>: how many Gaussians each rule dropped (one can break several).</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Examples</h4>
+<p>&gt;&gt;&gt; r = np.random.default_rng(0)</p>
+<p>&gt;&gt;&gt; gs = {&quot;xyz&quot;: np.vstack([r.random((200, 3)), [(9, 9, 9)]]), &quot;scale&quot;: np.full((201, 3), 0.02),</p>
+<p>...       &quot;rot&quot;: np.tile([1.0, 0, 0, 0], (201, 1)), &quot;rgb&quot;: np.full((201, 3), 0.5), &quot;opacity&quot;: np.full(201, 0.9)}</p>
+<p>&gt;&gt;&gt; gs_remove_floaters(gs)[&quot;dropped&quot;].tolist()</p>
+<p>[200]</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>
+<p style="margin:2px 0 2px 12px">• Sample-data catalog (download URLs / licences) — 2-D uses skimage.data (BSD/public domain) plus synthetic images; 3-D lists download URLs for real data sources (Stanford, PDS, …).</p>
+<p style="margin:2px 0 2px 12px">• Operator provenance and references — the sources of the research/methods this op family came from.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Runnable examples (verified samples that actually call this op)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example3d:select_gaussians">select_gaussians</a> — <code style="color:#22d3bf">py -3.11 examples_3d/select_gaussians.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ops the type connects to (they accept <code style="color:#22d3bf">table</code> as input)</h3>
+<p><a style="color:#22d3bf" href="op3d:ppf_pose_hypotheses">ppf_pose_hypotheses</a> · <a style="color:#22d3bf" href="op3d:pose_nms_symmetry">pose_nms_symmetry</a> · <a style="color:#22d3bf" href="op3d:fuse_to_voxel">fuse_to_voxel</a> · <a style="color:#22d3bf" href="op3d:mesh_select_lod">mesh_select_lod</a> · <a style="color:#22d3bf" href="op3d:gs_write">gs_write</a> · <a style="color:#22d3bf" href="op3d:gs_take">gs_take</a> · <a style="color:#22d3bf" href="op3d:gs_to_cloud">gs_to_cloud</a> · <a style="color:#22d3bf" href="op3d:gs_features">gs_features</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Same category (<code style="color:#22d3bf">cloud</code>)</h3>
+<p><a style="color:#22d3bf" href="op3d:cloud_make">cloud_make</a> · <a style="color:#22d3bf" href="op3d:cloud_points">cloud_points</a> · <a style="color:#22d3bf" href="op3d:cloud_take">cloud_take</a> · <a style="color:#22d3bf" href="op3d:cloud_merge">cloud_merge</a> · <a style="color:#22d3bf" href="op3d:cloud_read">cloud_read</a> · <a style="color:#22d3bf" href="op3d:cloud_write">cloud_write</a> · <a style="color:#22d3bf" href="op3d:cloud_features">cloud_features</a> · <a style="color:#22d3bf" href="op3d:cloud_select">cloud_select</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: gssel.py — 3D operator registry. This per-op note is generated by <code style="color:#22d3bf">tools/opdocs.py md</code> (do not hand-edit).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

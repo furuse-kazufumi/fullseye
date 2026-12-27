@@ -8,7 +8,7 @@ gpu: なし
 examples: [shape_recognition_redraw]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.5  # fullseye lib version this note was generated for
+version: 1.3.6  # fullseye lib version this note was generated for
 ---
 
 # shapes_image — SHAPE2D `recognition` op
@@ -40,7 +40,8 @@ Returns
 塗ってから ``stroke`` の明るさで *line_width* の線を描く。
 開いた線は面にならない。両端が画像の縁に着く線(画面からはみ出した部品)は縁で閉じて、``right`` / ``left``
 (進む向きの右手・左手の明るさ)のうち今の下地と違う方を塗る。それ以外の開いた線は細い線で描く。
-``fill`` の無い行は、外側から数えて奇数番目を ``1``、偶数番目を ``0`` で塗る。
+``fill`` の無い行は、外側から数えて奇数番目を ``1``、偶数番目を ``0`` で塗る。数えるのは、その形の輪郭全体を
+囲む形だけ(一部が重なる形は数えない)。
 
 Raises: ValueError(表でない、行の欄が足りない・有限でない、style が違う、上限を超える: 1 辺 20000 px・
 4000 万画素、行 1 万、1 行の点・区間 10 万、座標と寸法 80000 px)。

@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
-"""The cube at the top right of a 3-D window: it shows from where one looks, and a click or a drag changes that.
+"""The cube in a corner of a 3-D window: it shows from where one looks, and a click or a drag changes that.
 
 Modelled on the navigation cube of FreeCAD.  Everything about the direction is in
 one place: the cube turns with the view and its 26 faces (6 sides, 12 edges, 8 corners) are the views.  Four arrows and the
@@ -52,11 +52,30 @@ def cube_class(QtWidgets, QtGui, QtCore, camera, colour, word, tip):
     Qt = QtCore.Qt
     FACES = faces()
 
+    class Sign(QtWidgets.QWidget):
+        """What is left of a hidden cube: three edges of it that turn with the view."""
+
+        def __init__(self, parent, cube):
+            super().__init__(parent)
+            self.cube = cube
+            self.setFixedSize(26, 26)
+
+        def paintEvent(self, _event):
+            p, R = QtGui.QPainter(self), self.cube._camera()
+            p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+            corner = np.array([-1.0, -1.0, -1.0])
+            ends = np.array([corner, *(corner + 2.0 * np.eye(3))]) @ R[:2].T * 6.5 + 13.0
+            for ink, width in ((colour("bg0"), 4.0), (colour("muted"), 1.6)):
+                p.setPen(QtGui.QPen(QtGui.QColor(ink), width, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap))
+                p.drawLines([QtCore.QLineF(*ends[0], *end) for end in ends[1:]])
+            p.end()
+
     class Cube(QtWidgets.QWidget):
         look = QtCore.Signal(float, float)                                 # from there
         turn = QtCore.Signal(float, float)                                 # by so many degrees (the mouse is still down)
         home = QtCore.Signal()
         rolled = QtCore.Signal(float)                                      # the picture in its own plane, clockwise, by so many degrees
+        keep = QtCore.Signal()                                             # the small sheet with a corner: hide the cube, or show it always
 
         def __init__(self, parent):
             super().__init__(parent)
@@ -64,6 +83,8 @@ def cube_class(QtWidgets, QtGui, QtCore, camera, colour, word, tip):
             self.setFocusPolicy(Qt.FocusPolicy.NoFocus)                    # keys go on belonging to the window or the terminal
             self.yaw, self.pitch, self.roll = 0.0, 0.0, 0.0
             self.over = self._press = self._last = None
+            self.corner, self.hides = "top_right", False                   # what the small sheet shows
+            self.sign = Sign(parent, self)
             self.fit_into(1000, 1000)
 
         def fit_into(self, width, height):
@@ -77,6 +98,7 @@ def cube_class(QtWidgets, QtGui, QtCore, camera, colour, word, tip):
         def show_view(self, yaw, pitch, roll=0.0):
             self.yaw, self.pitch, self.roll = yaw, pitch, roll
             self.update()
+            self.sign.update()
 
         def unit(self):
             """Pixels for half a side of the cube."""
@@ -107,6 +129,7 @@ def cube_class(QtWidgets, QtGui, QtCore, camera, colour, word, tip):
                 r = m - 5.5 * k
                 shapes[name] = (*(on(a, r + 1.7 * k) for a in range(24, 57, 4)), on(56, r + 5.2 * k), on(71, r), on(56, r - 5.2 * k),
                                 *(on(a, r - 1.7 * k) for a in range(56, 23, -4)))
+            shapes["keep"] = tuple((x * k, y * k) for x, y in ((96, 5), (112, 5), (112, 19), (96, 19)))
             return {name: QtGui.QPolygonF([QtCore.QPointF(*p) for p in v]) for name, v in shapes.items()}
 
         def at(self, position):
@@ -121,6 +144,8 @@ def cube_class(QtWidgets, QtGui, QtCore, camera, colour, word, tip):
 
         def tip(self, what):
             """The words of the tool tip: the side, or the two or three sides that an edge or a corner joins."""
+            if what == "keep":
+                return tip("show" if self.hides else "hide")
             if what is None or isinstance(what, str):
                 return tip(what) if what else ""
             names = [SIDES[tuple(v if i == j else 0 for j in range(3))] for i, v in enumerate(what) if v]
@@ -149,6 +174,14 @@ def cube_class(QtWidgets, QtGui, QtCore, camera, colour, word, tip):
                     p.setPen(QtGui.QPen(ground, 1.0))
                     p.setBrush(accent if name == self.over else QtGui.QColor(168, 178, 190))
                     p.drawPolygon(shape)
+                    if name == "keep":                                     # a sheet with the cube in its corner; an empty one: it hides
+                        box = shape.boundingRect().adjusted(2, 2, -2, -2)
+                        p.setPen(QtGui.QPen(ground, 1.4))
+                        p.setBrush(Qt.BrushStyle.NoBrush if self.hides else ground)
+                        size = QtCore.QSizeF(box.width() * 0.5, box.height() * 0.6)
+                        down, side = self.corner.split("_")
+                        p.drawRect(QtCore.QRectF(QtCore.QPointF(box.left() if side == "left" else box.right() - size.width(),
+                                                                box.top() if down == "top" else box.bottom() - size.height()), size))
             p.end()
 
         def _draw_word(self, p, d, text, ink):
@@ -199,6 +232,8 @@ def cube_class(QtWidgets, QtGui, QtCore, camera, colour, word, tip):
             what = self.at(e.position())
             if what == "home":
                 self.home.emit()
+            elif what == "keep":
+                self.keep.emit()
             elif what in ("roll_left", "roll_right"):
                 self.rolled.emit(STEP if what == "roll_right" else -STEP)
             elif isinstance(what, str):

@@ -55,13 +55,17 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 #: 違うので名前照合では届かないが、op 経由では毎回走っている)、例の登録簿。
 #: 数字は不可視な関数の本数で、増減しても意図的なら書き換えてよい。
 _INTERNAL = {
+    # 2026-12-27 領域の特徴量の表(公開の入口は object_table / object_select / object_items / object_suggest)の内側の 2 層:
+    # objruns = 領域を行ごとの区間で持つ、objitems = 項目の辞書(object_items がそのまま返す)。
+    "objruns": 2, "objitems": 2,
     "accel_bridge": 9, "accel_vol": 3,
     # 2026-12-07 1.2.6: geometry_validation (5), accel_reflect (2), and
     # jacobian_stats (1), plus accel.prepare_host_input and
     # gpu_route.cpu_fallback_reason, are implementation-only helpers.
     "accel_reflect": 2, "geometry_validation": 5, "jacobian_stats": 1,
     # 1.3.5: 中身が同じだった内部の補助 88 個を 35 個にまとめた 2 本(引数の検査・配列の補助)。op ではない。
-    "argcheck": 25, "arrayform": 11,
+    # 1.3.6: refuse_masked and no_masked, the check for masked values that the point and camera functions share.
+    "argcheck": 25, "arrayform": 13,
     # 1.3.5: tilestat は op が画像全体の数(最大・平均・ヒストグラム)を run_tiled に聞くための内部層。
     "tilestat": 13,
     # 2026-11-25: arrayguard は op 入力の検査だけを担う内部層 3 本。
@@ -243,8 +247,8 @@ _INTERNAL = {
     "fullseye_view_terminal": 1, "fullseye_view_widget": 10, "fullseye_view_words": 3,
     # ★2026-12-27(feat/windows-135): 窓の種類(表・文字・数・グラフ、3-D の立方体、図、特徴量、分布、レンズ、動画、処理時間、色の帯)。
     #   利用者の入口は fullseye.show / windows / Drawing / as_drawing / Cycles と `fullseye show`・`windows`・`chart`。下はその内側の部品。
-    "fullseye_view_text": 47, "fullseye_view_kinds": 5, "fullseye_diagram_model": 9, "fullseye_diagram_pane": 4,
-    "fullseye_view_choice": 5, "fullseye_view_levels": 3, "fullseye_view_select": 2, "fullseye_view_features_measure": 10, "fullseye_view_features_model": 11, "fullseye_view_features_pane": 1,
+    "fullseye_view_text": 47, "fullseye_view_tools": 6, "fullseye_view_nook": 2, "fullseye_view_overlays": 2, "fullseye_view_kinds": 5, "fullseye_diagram_model": 9, "fullseye_diagram_pane": 4,
+    "fullseye_view_choice": 4, "fullseye_view_levels": 3, "fullseye_view_select": 2, "fullseye_view_conditions": 35, "fullseye_view_features_board": 2, "fullseye_view_spoken": 5, "fullseye_view_features_measure": 10, "fullseye_view_features_model": 11, "fullseye_view_features_pane": 1,
     "fullseye_view_features_words": 2, "fullseye_view_chart_pane": 3, "fullseye_view_chart_words": 4, "fullseye_view_lens_model": 3,
     "fullseye_view_lens_pane": 3, "fullseye_view_lens_result": 3, "fullseye_view_lens_trace": 8, "fullseye_view_lens_words": 2,
     "fullseye_view_video_engine": 2, "fullseye_view_video_model": 4, "fullseye_view_video_pane": 2, "fullseye_view_video_sheet": 3,
@@ -622,7 +626,17 @@ def test_pending_exposure_shrinks_when_fixed():
 #   条件の組み立ての部品。公開の入口は select_rows / condition_names / ConditionError。
 # 2026-12-27: 2148 → 2150(+2)。内側の部品 backend_safe.is_plain(平らな画像の判定)と video.gif_delay_ms(GIF の 1 コマの時間)。
 # 2026-12-27 窓の追い(項目を選ぶ・領域の道具): 2150 → 2158(+8)。内側の部品。
-_HIDDEN_FUNCTIONS_TODAY = 2158
+# 2026-12-27 領域の特徴量の表: 2158 → 2162(+4)。objruns の RegionRuns / regions_as_runs、objitems の Item / item_text(内側の層)。
+# 2026-12-27 カメラの見え方・平面・立体: 2162 → 2177(+15)。
+#   2026-12-27 opscamview 5(台帳の決まりの名前 call / get / info / missing と、facade が名前を 1 か所から読む public)。
+#   2026-12-27 opsplaneconv 5(同じ 5 つ)。
+#   2026-12-27 opssolidconv 5(同じ 5 つ)。
+# 2026-12-27 窓のボタンの列(feat/window-tool-side): 2177 → 2182(+5)。fullseye_view_tools(列の側の決まりと windows.json)。内側の部品。
+# 2026-12-27 立方体を隅へ・隠す: 2182 → 2184(+2)。fullseye_view_nook(隅に隠れる小さな物)。内側の部品。
+# 2026-12-27 重ねて出す物: 2184 → 2186(+2)。fullseye_view_overlays(read と Overlays)。入口は show(overlays=…) と windows("overlays")。内側の部品。
+# 2026-12-27 領域の表の条件を組み立てる板・名前の一覧・ヒストグラムのつまみ: 2186 → 2228(+42)。fullseye_view_conditions(窓なし)、fullseye_view_spoken(普段の言葉)と
+#   fullseye_view_features_board(描く側)。入口は show と windows("do", ..., what="where …" / "names")。内側の部品。
+_HIDDEN_FUNCTIONS_TODAY = 2228
 
 
 def _hidden_total():

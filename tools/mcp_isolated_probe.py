@@ -55,6 +55,26 @@ CPU_ONLY = ["cpu"]
 
 #: 見本の値を自動で作れない op の、手で書いた見本(物理として意味のある値)。
 EXAMPLES: dict[str, dict] = {
+    # ★2026-12-27: 条件の文と、項目の列のある表・線分の一覧が要る
+    "select_rows": {"args": [{"area": [120, 300, 250], "circularity": [0.9, 0.85, 0.4]}],
+                    "kwargs": {"condition": "area > 200 and circularity > 0.8"}},
+    "line_features": {"args": [[[0.0, 0.0, 3.0, 4.0], [10.0, 5.0, 10.0, 25.0]]]},
+    "line_select": {"args": [[[0.0, 0.0, 3.0, 4.0], [10.0, 5.0, 10.0, 25.0]]], "kwargs": {"condition": "length > 10"}},
+    "line_parallel_pairs": {"args": [[[0.0, 0.0, 0.0, 40.0], [10.0, 20.0, 10.0, 60.0]]]},
+    "contour_select": {"kwargs": {"condition": "length > 5"}},
+    "cloud_select": {"args": [{"points": [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [5.0, 5.0, 5.0], [5.0, 5.0, 6.0]], "attributes": {"label": [1, 1, 2, 2]}}], "kwargs": {"condition": "x > 0.5"}},
+    "cloud_select_in": {"args": [{"points": [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [5.0, 5.0, 5.0], [5.0, 5.0, 6.0]], "attributes": {"label": [1, 1, 2, 2]}}], "kwargs": {"box": [0, 0, 0, 2, 2, 2]}},
+    "cloud_select_groups": {"args": [{"points": [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [5.0, 5.0, 5.0], [5.0, 5.0, 6.0]], "attributes": {"label": [1, 1, 2, 2]}}], "kwargs": {"condition": "points > 1"}},
+    "cloud_groups": {"args": [{"points": [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [5.0, 5.0, 5.0], [5.0, 5.0, 6.0]], "attributes": {"label": [1, 1, 2, 2]}}], "kwargs": {}},
+    "cloud_select_near": {"args": [{"points": [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [5.0, 5.0, 5.0], [5.0, 5.0, 6.0]], "attributes": {"label": [1, 1, 2, 2]}}, [[0.0, 0.0, 0.0]]], "kwargs": {"distance": 2.0}},
+    "cloud_take": {"args": [{"points": [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [5.0, 5.0, 5.0], [5.0, 5.0, 6.0]], "attributes": {"label": [1, 1, 2, 2]}}, [0, 2]]},
+    **{op: {"args": [{"area": [120, 300, 125, 310, 118, 305], "circularity": [0.9, 0.4, 0.88, 0.42, 0.91, 0.41]}], "kwargs": kw}
+       for op, kw in (("group_kmeans", {"k": 2}), ("group_mixture", {"k": 2}), ("group_count", {}),
+                      ("group_density", {"radius": 0.3, "min_rows": 2}))},
+    "group_assign": {"args": [{"method": "kmeans", "centers": [[0.0], [10.0]], "reach": [1.0, 1.0],
+                               "form": {"names": ["area"], "scales": {"area": 1.0}, "weights": {"area": 1.0},
+                                        "periods": {"area": 0.0}, "shift": {"area": 0.0}}}, {"area": [0.4, 9.0]}]},
+    "group_labelimage": {"args": [[[1, 1, 0], [0, 2, 2], [3, 0, 0]], [1, 2, 1]]},
     "bottle_image": {"kwargs": {"radius_mm": 30.0, "wall_mm": 2.0, "height_mm": 120.0, "fill_fraction": 0.6,
                                 "n_glass": 1.52, "n_liquid": 1.333, "pixel_pitch_um": 200.0}},
     "pixel_to_world": {"args": [46.3], "kwargs": {"mm_per_px": 0.02}},
@@ -62,12 +82,20 @@ EXAMPLES: dict[str, dict] = {
     # ★2026-11-13: 見本の自動の値(数 1 個)では形が合わず落ちていた物(中心は 3 成分、絞りは f 値か NA の一方)
     # ★2026-12-25: 要求が無いと計算できない op(既定は全部 None)なので、見本の要求を渡す
     "lens_design_start": {"kwargs": {"sensor_px": [2448, 2048], "pixel_um": 3.45, "field_mm": 100.0, "working_distance_mm": 300.0, "detail_mm": 0.1}},
+    # ★2026-12-27: 既定の大きさの答え(142 MiB・180 MiB)は、途中の値の上限 128 MiB を超えて断られる。見本は小さく
+    "perpetual_loop": {"kwargs": {"frames": 12, "size": 96}},
+    "ct_scan_geometry": {"kwargs": {"n_views": 60, "n_u": 64, "n_v": 64, "vol_shape": [64, 64, 64]}},
+    "ellipsoid_projections": {"producers": ["ct_scan_geometry"]},
     # ★2026-12-27: 点は x・y(または row・col)の名前で渡す。既定は None で、無ければ名指しで断る
     "points_in_polygon": {"producers": ["phyllotaxis_pattern", "phyllotaxis_pattern"]},
     "polygon_select_at": {"args": [None], "kwargs": {"x": 1.0, "y": 1.0}},
     "blob_select_at": {"args": [None], "kwargs": {"x": 10.0, "y": 10.0}},
     "region_select_at": {"args": [None], "kwargs": {"x": 10.0, "y": 10.0}},
     "polygon_select_in": {"args": [None], "kwargs": {"area": [-10.0, -10.0, 100.0, 100.0]}},
+    # 小さい領域の決まらない値は NaN(理由つき)が答え。見本は、どの大きさでも決まる項目で確かめる
+    "object_table": {"args": [None], "kwargs": {"features": "area row col width height extent touches_border"}},
+    "object_select": {"args": [None], "kwargs": {"where": "area > 20 and extent > 0.3"}},
+    "object_suggest": {"args": [None], "kwargs": {"good": [1], "bad": [2]}},
     "blob_select_in": {"args": [None], "kwargs": {"area": [0.0, 0.0, 40.0, 40.0]}},
     "region_select_in": {"args": [None], "kwargs": {"area": [0.0, 0.0, 40.0, 40.0]}},
     "lens_spec": {"kwargs": {"focal_mm": 25.0, "f_number": 2.8}},

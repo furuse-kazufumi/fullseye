@@ -1,0 +1,16 @@
+# SOLIDCONV operator help — 5 ops in 2 categories
+
+自動生成(`tools/opdocs.py toc`)。フォルダ階層 `docs/ops/solidconv/<category>/<op>.md` を走査。
+
+## カテゴリ
+
+### section (2)
+
+[mesh_cut_by_plane](section/mesh_cut_by_plane.md) · [mesh_shadow_region](section/mesh_shadow_region.md)
+
+### solid (3)
+
+[mesh_extrude_polygon](solid/mesh_extrude_polygon.md) · [mesh_from_shape](solid/mesh_from_shape.md) · [mesh_revolve_polygon](solid/mesh_revolve_polygon.md)
+
+---
+© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.

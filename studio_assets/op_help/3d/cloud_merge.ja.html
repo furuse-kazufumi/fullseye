@@ -1,0 +1,37 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">cloud_merge — 3D <code style="color:#22d3bf">cloud</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>データ種</b>: <code style="color:#22d3bf">cloud × cloud</code> → <code style="color:#22d3bf">cloud</code></p>
+<p style="margin:2px 0 2px 12px">• <b>呼び出し</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.cloud_merge(clouds: &#x27;Any&#x27;, other: &#x27;Any&#x27; = None) -&gt; &#x27;dict&#x27;</code> (実装を直接呼ぶなら <code style="color:#22d3bf">import cloudio; cloudio.cloud_merge(clouds: &#x27;Any&#x27;, other: &#x27;Any&#x27; = None) -&gt; &#x27;dict&#x27;</code>、台帳から引くなら <code style="color:#22d3bf">ops3d.get(&quot;cloud_merge&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: なし(CPU 参照実装のみ)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
+<p>複数の点群を値ごと 1 つにまとめ、どの点群から来た点かを source に残す。</p>
+<p>&gt; 以下の詳細説明は原文のままです —— 要約と見出しは訳出済み。</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>clouds : list</p>
+<p>Clouds or (N, 3) arrays, in one coordinate system.</p>
+<p>other : cloud, optional</p>
+<p>For two clouds: <code style="color:#22d3bf">cloud_merge(a, b)</code> is <code style="color:#22d3bf">cloud_merge([a, b])</code>.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
+<p>dict</p>
+<p>The cloud. <code style="color:#22d3bf">attributes[&quot;source&quot;]</code> is the position in the list, <code style="color:#22d3bf">index</code> the number the point had there;</p>
+<p>only the two together name a point. Clouds that were merged before keep their parts apart: the parts are</p>
+<p>numbered on, and <code style="color:#22d3bf">notes</code> says which numbers they have now. Where a cloud lacks a value that another one has,</p>
+<p>it is <code style="color:#22d3bf">nan</code> (<code style="color:#22d3bf">notes</code> says so); for whole numbers, yes/no and text there is no such value and the call is</p>
+<p>refused. Different units or poses are refused.</p>
+<p>An empty list gives an empty cloud (reason: nothing to join is not an error).</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Examples</h4>
+<p>&gt;&gt;&gt; m = cloud_merge([[(0, 0, 0)], cloud_take([(1, 1, 1), (2, 2, 2)], [1])])</p>
+<p>&gt;&gt;&gt; m[&quot;attributes&quot;][&quot;source&quot;].tolist(), m[&quot;index&quot;].tolist()</p>
+<p>([0, 1], [0, 1])</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>
+<p style="margin:2px 0 2px 12px">• サンプルデータ カタログ(DL URL / ライセンス) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。</p>
+<p style="margin:2px 0 2px 12px">• 演算子の来歴・参考文献 — この op 族の元になった研究/手法の出典。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">実行できる例(この op を実際に呼ぶ検証済みサンプル)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example3d:merge_scans_and_find_dent">merge_scans_and_find_dent</a> — <code style="color:#22d3bf">py -3.11 examples_3d/merge_scans_and_find_dent.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">型が繋がる次の op(<code style="color:#22d3bf">cloud</code> を入力に取れる)</h3>
+<p><a style="color:#22d3bf" href="op3d:fuse_to_voxel">fuse_to_voxel</a> · <a style="color:#22d3bf" href="op3d:cloud_points">cloud_points</a> · <a style="color:#22d3bf" href="op3d:cloud_take">cloud_take</a> · <a style="color:#22d3bf" href="op3d:cloud_write">cloud_write</a> · <a style="color:#22d3bf" href="op3d:cloud_features">cloud_features</a> · <a style="color:#22d3bf" href="op3d:cloud_select">cloud_select</a> · <a style="color:#22d3bf" href="op3d:cloud_remove_outliers">cloud_remove_outliers</a> · <a style="color:#22d3bf" href="op3d:cloud_select_in">cloud_select_in</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同カテゴリ(<code style="color:#22d3bf">cloud</code>)</h3>
+<p><a style="color:#22d3bf" href="op3d:cloud_make">cloud_make</a> · <a style="color:#22d3bf" href="op3d:cloud_points">cloud_points</a> · <a style="color:#22d3bf" href="op3d:cloud_take">cloud_take</a> · <a style="color:#22d3bf" href="op3d:cloud_read">cloud_read</a> · <a style="color:#22d3bf" href="op3d:cloud_write">cloud_write</a> · <a style="color:#22d3bf" href="op3d:cloud_features">cloud_features</a> · <a style="color:#22d3bf" href="op3d:cloud_select">cloud_select</a> · <a style="color:#22d3bf" href="op3d:cloud_remove_outliers">cloud_remove_outliers</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: cloudio.py — 3D operator registry. この per-op ノートは <code style="color:#22d3bf">tools/opdocs.py md</code> が自動生成(手編集しない)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

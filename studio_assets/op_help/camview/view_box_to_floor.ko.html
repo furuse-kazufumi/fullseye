@@ -1,0 +1,24 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">view_box_to_floor — CAMVIEW <code style="color:#22d3bf">to_space</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>데이터 종류</b>: <code style="color:#22d3bf">camera × matrix</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>호출</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.view_box_to_floor(cam, box_xyxy, floor_point=(0.0, 0.0, 0.0), floor_normal=(0.0, 0.0, 1.0)) -&gt; &#x27;dict&#x27;</code>(구현을 직접 호출하려면 <code style="color:#22d3bf">import camview; camview.view_box_to_floor(cam, box_xyxy, floor_point=(0.0, 0.0, 0.0), floor_normal=(0.0, 0.0, 1.0)) -&gt; &#x27;dict&#x27;</code>, 원장에서 가져오려면 <code style="color:#22d3bf">opscamview.get(&quot;view_box_to_floor&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: 없음(CPU 참조 구현만)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
+<p>검출 사각형에서 물체가 선 바닥 위의 위치와 폭·높이를 구합니다.</p>
+<p>&gt; 아래 상세 설명은 원문입니다 —— 요약과 제목은 번역되어 있습니다.</p>
+<p><code style="color:#22d3bf">box_xyxy</code> (N,4) か (4,) = (列0, 行0, 列1, 行1)、物の縁の位置。床は <code style="color:#22d3bf">floor_point</code> を通り <code style="color:#22d3bf">floor_normal</code> を上とする平面。</p>
+<p>仮定(これが外れると答えも外れる): 物は床に立ち、矩形の下の辺が床との境で、画像の下は床の下の向き(カメラが横倒しでない)。<code style="color:#22d3bf">foot</code> (N,3) は下の辺の中央の視線と床の交点で、<b>カメラに近い側の接点</b>。物の中心は奥行きの半分だけ奥にある。<code style="color:#22d3bf">width</code>・<code style="color:#22d3bf">height</code> は、<code style="color:#22d3bf">foot</code> に立つカメラ向きの鉛直の板に矩形を写した幅と高さ(奥行きの無い板とみなした値)。<code style="color:#22d3bf">distance</code>: カメラの真下から <code style="color:#22d3bf">foot</code> までの、床の上の距離。</p>
+<p><code style="color:#22d3bf">ok</code> と <code style="color:#22d3bf">reason</code>: 下の辺が画像の下の縁に掛かる(足元が切れている)、視線が床に当たらない(地平線より上)、床がカメラより上にある、では値を NaN にして理由を書く。上・左右が切れている時は <code style="color:#22d3bf">foot</code> は使えるが、<code style="color:#22d3bf">height</code> / <code style="color:#22d3bf">width</code> は NaN (左右が切れると下の辺の中央もずれるので <code style="color:#22d3bf">foot</code> も NaN)。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>
+<p style="margin:2px 0 2px 12px">• 샘플 데이터 카탈로그(DL URL / 라이선스) —— 2-D 는 skimage.data(BSD/public)+ 합성, 3-D 는 실데이터 소스(Stanford/PDS 등)의 DL URL.</p>
+<p style="margin:2px 0 2px 12px">• 연산자의 내력·참고문헌 —— 이 연산자 족의 바탕이 된 연구/기법의 출처.</p>
+<p style="margin:2px 0 2px 12px">• 알고리즘의 정전(저자·연도)과 용도는 위의 <b>패밀리 사용 가이드</b>에 적혀 있습니다.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">실행 가능한 예제(이 연산자를 실제로 호출하는 검증된 샘플)</h3>
+<p style="margin:2px 0 2px 12px">• (아직 없음)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">타입이 이어지는 다음 연산자(<code style="color:#22d3bf">table</code> 를 입력으로 받는 것)</h3>
+<p><a style="color:#22d3bf" href="opcamview:view_carry_to_points">view_carry_to_points</a> · <a style="color:#22d3bf" href="opcamview:view_carry_to_faces">view_carry_to_faces</a> · <a style="color:#22d3bf" href="opcamview:view_carry_to_image">view_carry_to_image</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">같은 카테고리(<code style="color:#22d3bf">to_space</code>)</h3>
+<p><a style="color:#22d3bf" href="opcamview:view_pixels_to_rays">view_pixels_to_rays</a> · <a style="color:#22d3bf" href="opcamview:view_pixels_to_points">view_pixels_to_points</a> · <a style="color:#22d3bf" href="opcamview:view_ray_hits">view_ray_hits</a> · <a style="color:#22d3bf" href="opcamview:view_region_to_points">view_region_to_points</a> · <a style="color:#22d3bf" href="opcamview:view_point_uncertainty">view_point_uncertainty</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: camview.py — CAMVIEW 연산자 레지스트리. 이 op 노트는 <code style="color:#22d3bf">tools/opdocs.py md</code> 가 자동 생성합니다(직접 편집하지 마세요).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

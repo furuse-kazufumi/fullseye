@@ -207,6 +207,14 @@ PARAM_HINTS = {
 
 
 OP_PARAM_HINTS = {
+    # 条件の文(2026-12-27)。どの行も落とさない物でなく、項目の名前が要る
+    ("contour_select", "condition"): lambda rng: "length > 5 and points >= 3",
+    ("line_select", "condition"): lambda rng: "length > 0.5",
+    ("cloud_select", "condition"): lambda rng: "nearest_distance > 0 and not outlier(z, 5)",
+    ("gs_select", "condition"): lambda rng: "opacity > 0.1 and length < 5",
+    ("cloud_select_groups", "condition"): lambda rng: "points > 3",
+    ("select_rows", "condition"): lambda rng: "area > 200 and circularity > 0.8",
+    **{(op, "k"): lambda rng: 2 for op in ("group_kmeans", "group_mixture", "group_pixels")},
     # プレノプティック MLA の生成元。
     ("mla_surface", "pitch_mm"): lambda rng: 0.06,
     ("mla_surface", "radius_mm"): lambda rng: 0.12,
@@ -314,6 +322,9 @@ OP_PARAM_HINTS = {
     ("blob_region", "index"): lambda rng: 1,
     # 矩形で選ぶ op(2026-12-27): area は (x, y, 幅, 高さ)
     ("blob_select_in", "area"): lambda rng: (0, 0, 40, 40),
+    ("object_select", "where"): lambda rng: "area > 20 and extent > 0.3",
+    ("object_suggest", "good"): lambda rng: [1],
+    ("object_suggest", "bad"): lambda rng: [2],
     ("region_select_in", "area"): lambda rng: (0, 0, 40, 40),
     ("polygon_select_in", "area"): lambda rng: (-100, -100, 200, 200),
     # blob_seeds の `h` に既定は無い(絶対値でなければ意味を持たないので、
@@ -1049,6 +1060,12 @@ def catalog():
         # (profile_synth_naca4)が閉形式の翼型をプールへ入れるので、
         # 関数データしか無いプールでも実際に走る。
         ("opsprofile", "OPSPROFILE", "profile"),
+        # 2026-12-27: カメラと画像の往復。型 camera の作り手は camera_model だけなので、種も置く(chain_fuzz)。
+        ("opscamview", "OPSCAMVIEW", "camview"),
+        # 2026-12-27: 平面の上の行き来(点群・多角形・領域)。新しい型は無い。
+        ("opsplaneconv", "OPSPLANECONV", "planeconv"),
+        # 2026-12-27: 平らな形と立体の行き来(押し出し・回転・断面・影・基本の形)。新しい型は無い。
+        ("opssolidconv", "OPSSOLIDCONV", "solidconv"),
         # 2026-09-06: 形態統計。左右非対称性の PoC が「群で比べる層が無い」と
         # 出したので新設。族の入口 shape_synth_family が (K,N,3) をプールへ
         # 入れるので、shapeset / shapemodel のプールが空にならない。

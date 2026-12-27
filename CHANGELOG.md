@@ -5,6 +5,285 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.3.6 — 2026-12-30
+
+### Defaults that changed since 1.3.5
+
+| call | 1.3.5 | now |
+|---|---|---|
+| `max_diameter_object_model_3d`, 100,000 points on a sphere | out of memory | the exact answer, in 2 s |
+| `max_diameter_object_model_3d`, `moments_object_model_3d` with a NaN or infinite point | NaN | refused, with the number of such points |
+| `find_surface_pose`, model and scene of 2,000 points | 142 s | 2 s; above 1,000 points the vote uses a thinned cloud and the last refinement all points of the scene |
+| `curve3d_tube_mesh(closed=True)` | the last ring missed the first, and could be turned against it | the rings are the same points; the turn is spread along the curve |
+| `find_surface_pose`, object seen from one side only | mostly a wrong pose, with nothing to tell | the pose is refined and scored on the visible part only; see below |
+| `find_surface_pose`, keys of the answer | `R`, `t`, `rmse`, `votes`, `inlier_fraction` | the same, and `found`, `score`, `visible_fraction`, `reason` (not with `refine=False`) |
+| `realrun.moments_2nd_rel_invar`, `PHI2` | `(M20 + M02)**2 + M11**2`, changes when the region is turned | `(M20 - M02)**2 + 4 * M11**2`; limits on the old value have to be chosen again |
+| `show`, `fullseye show`: the row of buttons of a window | on top | on top or at the left, where the picture is larger; menu, View, "Buttons: on top" brings the old place back |
+| `show`, `fullseye show`: the small pictures of the last results, with one picture in the window | shown | shown from two results on; menu, View, "Always show the small pictures" brings them back |
+| picture window, menu "Copy image" / "Save image…" | without false colours: the original picture | the same, named "Copy only the original picture" / "Save only the original picture…" |
+| copy or picture of a 3-D window with a marked point | without the cross | with it, as in the window; hide the mark to leave it out |
+| 3-D window, place under the mouse or marked, while walking through a mesh; on a plate seen from the side | another point of the same triangle | where the ray through the pixel meets the triangle; on a plate, the nearest point of the line under the mouse |
+| the same: a triangle that reaches behind the eye | not drawn | the part before the eye is drawn and can be pointed at |
+| 3-D window: two points or triangles closer in depth than 1/65536 of the scene | the later one was in front | the nearer one; triangles closer than 32-bit coordinates tell count as one depth |
+| 3-D window, colours between the corners of a triangle while walking | spread evenly over the picture | spread evenly over the triangle |
+| `windows()`, coordinates of a marked 3-D point and of the middle of the view | 7 and 6 digits (1000000.375 became 1000000) | all digits |
+| 3-D window, a mark after new content | the value from before | the value that lies there now, none if no point is there; on a height map also the new height, and no mark where nothing was measured |
+| `show(points, values=...)` in 3-D | values as float32: 100000001 was 100000000, with one colour | float64 and whole numbers stay; so they do in what the window hands on |
+| the same with `labels=True` | numbers above 2147483647 became one, negative ones -1 | every number stays; above 64 bits: refused |
+| "Copy what is visible" of a film | with the buttons and the time line, and the cross under the mouse | the pictures and their captions only |
+| the same of a diagram | with the outline under the mouse | without it |
+| `windows("save", ...)` of a regions window with the regions switched off | the picture had them | without them, as in the window |
+| regions window, dragging inside the chosen span of a histogram | a new span | moves the span; a new one starts outside it |
+| the same, a click on a histogram | - | opens it large |
+| the same, histogram of a direction | from the smallest to the largest value | from -90 to 90 degrees |
+| the same, `range orientation_deg 80 -80` | the two numbers changed places | the span across the end of the axis |
+| the same, how a condition is written back: a span; `200 <= area <= 800` | `area >= 200 and area <= 800`; as typed | `area in [200, 800]`; `area >= 200 and area <= 800` |
+| the same, a comparison without a column (`2 > 1`), `0x10`, a comment after `#` | accepted | refused with the reason |
+| `object_select` and other conditions: `area = 3`, `area * 2 > 6` | refused | read, as `area == 3` and with `+ - * /`, `abs()` |
+| `signal_verdict`, `signal_result`: the order of the writes | from one verdict to the next, "ok" and "ng" could both be high for a moment | all lines low first, then the new one high; "ok" also goes low and high again between two good parts |
+| `signal_verdict` with a status that is not known (`"unknown"`, or not in `coils`) | `ValueError`, the "ok" of the part before stayed high | all lines low, then `ValueError` |
+| `signal_verdict`, `signal_result`: a write that fails | the error of the connection; "ok" could stay high | nothing new goes high and "ok" is set low; `DeviceError` (the first error is its `__cause__`) says when "ok" may still be high |
+| `signal_result(io, "NG")`, a Verdict, a dict, a list, NaN | the line of a good part | both lines low, then `ValueError` |
+| `signal_verdict` with another state on the line of "ok"; `signal_result` with `pass_pin == fail_pin` | accepted | all lines low, then `ValueError` |
+| `detect_shapes`, `shapes_relations`: `equal_size`, and the "same size" that grids, rows and circles of holes need | sizes up to 2 x `tol_px` apart | no two members more than `tol_px` apart |
+| the same: a grid with two shapes in one place and an empty place | a complete grid | no grid |
+| the same: `area` and centre of a polygon or a closed profile | of the traced edge | of the vertices or segments in the row (measured: up to 0.33 px2 and 0.009 px apart) |
+| `detect_shapes`, a picture whose values are far below 1 (contrast under 1e-9) | no shapes; grey levels rounded to 0 | the same shapes as at contrast 1, grey levels keep their digits; flat means a range up to 1e-9 of the largest value, or up to 1e-15 |
+| `shapes_drawing`, `shapes_text`, `annotate_shapes`: a table edited by hand | the drawing in mm still grouped unequal diameters; moved shapes kept the old pitch | a relation that no longer holds is left out, one that still holds has its present values |
+| `shapes_image` | an eighth of a pixel in height; a circle as straight pieces of 1 px; a partly overlapping shape without `fill` could erase | the exact area in every pixel; only a shape that lies wholly inside another is a hole |
+| `shapes_drawing`: origin and frame with circles, ellipses and arcs | from points on the outline, up to 0.03 px off | from the true ends of the curves |
+| `blob_features`, regions window: `solidity` of pixels on one line with gaps | 1 | pixels / places on the line between the ends |
+| functions on points, cameras and depth (`inertia_tensor`, `fit_plane`, `obb`, `project_points`, `triangulate`, ...) with masked values | the numbers under the mask were computed with | refused; a mask that hides nothing is no obstacle |
+| `run_tiled` with masked pixels; with an `out` that shares memory or file with the source | the hidden values; the result ran on from tile to tile | refused before anything is written |
+| `cloud_read` of `.npz`, `.npy`, `.xyz`, `.txt` with points without coordinates | refused | left out and counted in `notes`, `index` is the row in the file; `missing="error"` refuses |
+| `cloud_read` of a text file with 4, 5 or more than 6 columns | the further columns were lost | attributes `column_4`, ... |
+| `cloud_write` to `.pcd` with normals in float64 | rounded to float32 without a word | the same, and `notes` says so; `double=True` keeps them |
+
+### Clouds, Gaussians and tiles: corrections
+
+- `run_tiled`: the same bits as the whole picture also when a stage hands on float32, whole numbers or yes/no (`identity` before
+  `mean_box`, `std_filter`, `sk_otsu`, `sk_yen`, ...). Every operator that runs in tiles is compared for eight types.
+  A mean over a float16 picture is refused. Two channels of one array may be source and `out`.
+- `cloud_select_in` with a tilted box or a cylinder, `cloud_features`, `cloud_groups`, `gs_features` with `group`: a point far away no
+  longer changes what holds for the others. The room for rounding is worked out for each point. Clumps of equal size are numbered in
+  the order of their first Gaussian.
+- `cloud_write`, `cloud_read`: units such as `µm` survive `.pcd`; attributes called `r`, `Index` or `normal_x` come back as attributes
+  and not as colours, rows or normals; a varying or unusual fourth byte of a PCD colour is kept or named; whatever is rounded is
+  in `notes`.
+- `cloud_merge`: whole numbers of different types are joined without rounding (a label above 2^53 changed by 1), or refused if no
+  type holds them.
+- `gs_write`: a changed Gaussian no longer changes the stored values of the others. What `.splat` rounds to 8 bits, and centres that
+  float32 cannot hold exactly, are in `notes`.
+- `neighbor_distance`, `gap`, `gs_remove_floaters`: among points at one place, a point is no longer taken for its own neighbour.
+- `group_pixels` with a mask that selects nothing gives zeros; masked pixels count as missing. `group_label_convert` takes labels up
+  to 2147483647 on the way to `"cloud"`.
+
+### Finding an object that is only partly visible
+
+`find_surface_pose` takes a new optional argument `viewpoint`, the position of the camera in the coordinates of the scene
+(`(0, 0, 0)` for a cloud in camera coordinates). Pass it when you have it: normals are turned to the camera, only the part of
+the model that the camera can see is scored, and a pose is rejected when the scene shows something behind the place where the
+object should be. **Check `found` before you use the pose**: without the object in the scene, `R` and `t` are only the least bad
+guess. A different object whose visible part looks alike can still be reported as found. Example: `examples/find_pose_partial_view.py`.
+
+### Selecting points, contours, lines and Gaussians by conditions
+
+- Point clouds that carry their values: `cloud_make`, `cloud_take`, `cloud_merge`, `cloud_points`, `cloud_read`, `cloud_write`.
+  Normals, colours and any named value per point (label, intensity, time, ...) stay with the points through selecting, merging
+  and files. `cloud_read` takes PLY, PCD (ascii, binary, binary_compressed) and NPZ with every column; `cloud_write` tells when a
+  value is rounded, for example survey coordinates written as float32. New sort `cloud` in the ledger (provisional name).
+- New ops to select points: `cloud_select(cloud, "height > 0.1 and curvature < 0.01")` with 29 values per point in
+  `cloudsel.CLOUD_ITEMS`, `cloud_remove_outliers` (median and MAD, also group by group), `cloud_select_in` (box, tilted box,
+  sphere, cylinder, plane, polygon), `cloud_select_near` (points, cloud, mesh), and for clusters `cloud_groups` /
+  `cloud_select_groups` (0 or a negative number for "no group": the two ways of numbering are told apart, or asked for
+  with `none=`). Every answer has `index` (rows in the first cloud), `keep`, and what was dropped and why.
+  Examples: `examples_3d/select_points_by_condition.py`,
+  `examples_3d/merge_scans_and_find_dent.py`.
+- 3-D Gaussian Splatting: `gs_read` / `gs_write` keep every column (higher colour terms, rotation, columns of other programs;
+  what was not changed is written with the same bits). `gs_select(gs, "opacity > 0.1 and length < 0.5 and flatness > 3")` and
+  `gs_features` use opacity 0..1, sizes along the three axes, their ratios, base colour, direction, spacing and clumps.
+  `gs_remove_floaters` drops haze, needles, lonely and invisible Gaussians, each compared with its neighbours. `gs_take`,
+  `gs_to_cloud` (then every `cloud_...` op). Example: `examples_3d/select_gaussians.py`.
+- `gs_render` also draws the dict of `gs_read_file` / `gs_read` (before: KeyError). Its answer for `gs_from_world` is unchanged.
+- `read_points` and `read_pcd` now warn, once per kind of file, when a file has columns they leave out (normals, labels, ...),
+  and name `cloud_read`. What they return is unchanged. Reading compressed PCD is faster.
+- New ops `contour_select` and `line_select`: contours and line segments by conditions on their features, for example
+  `contour_select(contours, "closed and circularity > 0.8 and line_rms > 2")`. 45 features of a contour (length, area,
+  roundness, direction, distance from the fitted line or circle, enclosing circle, tilted rectangle, crossing itself, ...)
+  and 13 of a segment, each with unit, range and meaning in `contourfeat.CONTOUR_ITEMS` / `LINE_ITEMS`. The answer is a
+  contour list that goes on into every contour op, with the numbers of the input, what was dropped and why. A value that
+  does not exist is `nan`: an open contour has no area. Directions (`..._deg`) are degrees in (-90, 90], positive
+  counterclockwise on the screen (`blob_features` turns the other way). `contour_features` / `line_features` return the tables.
+- New op `line_parallel_pairs`: parallel segments in pairs, with distance and how far they lie side by side.
+- `select_rows` is in the ledger too; there it returns a plain dict. Example: `examples/select_contours_and_lines.py`.
+- The existing ops `select_contours`, `select_contours_xld` and `select_shape_xld` are unchanged (they count points).
+
+### Groups found by themselves (1.3.6; the names are provisional)
+
+- New ops that put the rows of a table into groups: points by coordinates, colour or normals, regions and contours by their
+  features, anything with numbers. `group_kmeans(table, k)` for round groups, `group_mixture(table, k)` for long, tilted or
+  overlapping ones, `group_density(table)` for crowds of any shape without saying how many (stray rows get no group; a
+  radius that is not given is found and returned). Module `grouping`, NumPy and SciPy only.
+- The answer holds one number per row, from 1 with the largest group first and 0 for none, so it goes into `select_rows`;
+  a table of the groups (size, means, spreads); how sure each row is; and why a row has no group. The order of the rows does
+  not change the answer, and `seed` fixes the random starts.
+- Columns of different units are divided by a width each. The numbers are in `scales` of the answer and can be given;
+  coordinates alone are used as they are. Angles go round; an angle whose period is not known is refused.
+- `group_count(table)`: how many groups there are, or "unclear" with the reason. `group_assign(groups, table)`: new rows into
+  groups made before. `group_pixels(image, k)`: pixels by colour as a label image. `group_labelimage(labels, groups)`:
+  groups of regions back into the picture. `group_label_convert`: between "0 is none" (label images) and "-1 is none"
+  (`euclidean_cluster`, point clouds).
+- A million points in 8 groups took 1 to 4 s with k-means and 1 to 6 s by density, with at most 0.8 GB more memory.
+  `docs/GROUPING.md` lists the older ops that make groups and what each is for. Example: `examples/group_parts.py`.
+
+### Shapes, contours and conditions: found in the review before the release
+
+- `shapes_relations` after an edit by hand: area, centre, extents, number of sides, the `segments` of a rectangle and the ends of an
+  arc follow the row. `rms_px`, `coverage`, `certainty`, the grey levels and `within` stay as they were measured.
+- `select_rows`: a column of whole numbers with a missing entry (`None` or `nan` in a list) stays whole, so labels above 2**53 are
+  told apart, also by `near`, `like` and `nearest`. At equal distance `nearest(row, n, ...)` ranks the sample row first, then the lower row.
+- `contour_features`, `contour_select`: `closed` with `close_gap=0` means the last point repeats the first; only the rounding of
+  float64 is allowed (before: a gap of up to 1e-6 of the contour's size).
+- `object_table`: `solidity` of pixels on one line counts the gaps; `hue_spread` is 1, not nan, when the hues cancel out.
+
+### Every feature of every region in one table, and the choice by any of them
+
+- New op `object_table(regions, image=..., features=...)`: one row per region, 175 items in the groups basic, shape, moments, gray, color, texture
+  and pattern, for label images, label volumes and lists of regions that may overlap. Every feature of HALCON's `select_shape`,
+  `select_gray`, `select_shape_proto` and `select_shape_std` has a counterpart; `docs/OBJECT_FEATURES.md` compares the definitions, shows
+  the errors against formulas by size, and the times.
+- Angles are in degrees, counter-clockwise, 0 to the right (`orientation_deg`, `direction_deg`, `rect_angle_deg`); the box is `row_min`, `row_max`,
+  `col_min`, `col_max`. HALCON's names in radians are there when named, and a condition understands `row1`, `column2`. `contrast_gray` is the
+  difference to the background up to 3 pixels around.
+- A value that a region cannot have (the roundness of one pixel) is missing with a reason, never 0 or 1. Without `spacing` the table says that it
+  is in pixels.
+- New op `object_select(regions, "area > 200 and circularity > 0.8")`: ranges, `and` / `or` / `not` / parentheses, steps, the n largest, the most
+  similar to a region, outliers. The numbers of the regions stay, every dropped region has its reason, unknown names are refused with the
+  closest ones. Only what the condition needs is measured.
+- New op `object_items`: name, unit, range and meaning of every item in seven languages. New op `object_suggest`: a condition from good and bad
+  samples, which says how often one as good is found by chance.
+- A million regions of one pixel: the basic items in about 0.3 s, a choice by area and place in 0.6 s, with no more than ten times the memory of
+  the label image. The default table (49 columns) takes 2 s; its peak is the answer itself plus about three times the image.
+- New command `fullseye objects labels.png --where "area > 200" --at x,y --area x,y,w,h --sort=-area --table t.csv --out kept.png`.
+- Over MCP `object_select` takes the condition as text; it is limited to 400 characters of a fixed set and must parse before the op starts. The
+  picture for the grey, colour and texture items cannot be passed there yet.
+- `polygon_select_in` looks at the boxes of the polygons first: 10,000 polygons in 0.05 s instead of about 1 s. Same answers.
+- Descriptions only: `blob_features` and
+  `vol_region_props` say what their numbers are worth for one or two pixels, `select_shape` and `blob_select` name `object_select` for several
+  features. Example: `examples/object_table_select.py`. Nothing that existed answers differently.
+- `fullseye objects`: `--table` and `--out` are both written or neither, and the files before stay. `--threshold` cuts a 16-bit colour picture on
+  its own scale.
+
+### `realrun.moments_2nd_rel_invar`: `PHI2` corrected (the answer changes)
+
+- `PHI2` is now `(M20 - M02)**2 + 4 * M11**2`, which stays the same when the region is turned, as an invariant must. It was
+  `(M20 + M02)**2 + M11**2`, the formula that HALCON's reference printed up to version 12; from version 13 on it prints the one used now.
+  Limits set on the old value have to be chosen again. `PHI1` and all other answers are unchanged. The description of `moments_3rd_invar` now says
+  that it divides by `F**2.5` (independent of the size) where HALCON's reference prints `F**3`.
+
+### The camera's view: from 3-D to the picture and back (`camview`, names provisional)
+
+- `camera_model` holds one camera: intrinsics, lens distortion, picture size and pose. A pose is only accepted together with its convention (`axes`: OpenCV, OpenGL or ROS; `direction`: world to camera or camera to world). `camera_pose_convert` rewrites a pose, `camera_convention_find` finds the convention from points and their pixels, and `camera_conventions` lists which convention 19 existing functions use.
+- `view_render` draws meshes, points, Gaussian splats and basic shapes at once and returns colour, depth, object number, face number, normal and 3-D position on the same pixels, also for a camera with lens distortion. A floor that passes under the camera is not lost.
+- `view_points_to_pixels` tells a point behind the camera, beyond the range of the distortion formula and outside the picture apart.
+- `view_pixels_to_points`, `view_pixels_to_rays`, `view_region_to_points` and `view_box_to_floor` go from pixels, regions, contours and detection boxes to 3-D. What has no answer is NaN with a reason.
+- `view_ray_hits` returns every surface a pixel looks through, nearest first, with object and face number.
+- `view_region_to_points(one_surface=True)` keeps one flat face, so the side of a part no longer widens its top, and the size is measured on the fitted plane (`extent`, with `extent_tol` = one pixel).
+  With `at_xy` it is the face at that pixel, also a small one (from 2 x 2 pixels) in front of a large one, and at its border. When the depth
+  of that pixel stands alone, the face around it is returned and `reason` says so; a face that is only one pixel wide in the picture gives no
+  points and a reason, never another face.
+- A lens whose distortion formula folds back, tangential terms included, is used up to the fold only: beyond it `in_lens` is False.
+- `view_pixels_to_points(sample="plane")` is exact on a plane for images of the distance along the ray (`depth_kind="range"`) too.
+- `radius_px` of points is a true radius: a pixel is drawn, and hit, when its centre is within it. Below 0.71 a point can fall between the
+  pixel centres; `radius_px=0` draws every point in the one pixel it falls into.
+- `view_carry_to_points`, `view_carry_to_faces` and `view_carry_to_image` carry label numbers or colours from any number of pictures to points, faces or another camera. Numbers are never renumbered, hidden points stay undecided (-1), and the number of pictures that disagree is returned. `view_visible_points` tells which points are seen and why the others are not.
+- `view_visible_share` splits every object into seen, hidden (and by which object) and outside the picture.
+- `view_point_uncertainty` turns errors of pixel, depth, focal length, image centre, rotation and position of the camera into the error of the 3-D position, with its direction and main cause, also for a camera with skew or lens distortion.
+- On a plane (`planeconv`): `plane_frame` fits or takes a plane and fixes its axes, `plane_points_to_xy` and `plane_xy_to_points` go down to it and back, `plane_points_to_polygon` outlines points with notches and holes, `plane_polygon_to_region` and `plane_region_to_polygon` go to pixels and back without losing one, and `plane_polygon_to_points` returns to 3-D contours and points.
+- Flat shapes and solids (`solidconv`): `mesh_extrude_polygon` and `mesh_revolve_polygon` turn an outline with holes into a closed mesh, `mesh_cut_by_plane` cuts a mesh with any plane and returns closed rings and lines that do not close separately, `mesh_shadow_region` drops the shadow of a mesh onto a plane, and `mesh_from_shape` builds a box, ball, cylinder or flat plate where it stands. A section is the same wherever the part lies, also 10^9 units from the origin, and thin holes are recognised as holes.
+- These operators are in the typed ledger (`opscamview`, `opsplaneconv`, `opssolidconv`) with a new kind `camera`. All these names are provisional and read from one table.
+- Example `camera_click_to_grasp.py`: click a part, get its position and direction, draw them back on the picture.
+
+### The buttons and the small pictures of a window
+
+The buttons of a result window can stand on top, at the bottom, at the left or at the right, and so can the small pictures of the last results. Each can be hidden
+like the task bar of Windows: a thin line stays, and they come over the picture when the mouse is at that edge, without moving or scaling the picture. Choose it in the
+menu under View, with the right mouse button on the buttons or the small pictures, or with the small button at their end. The choice is remembered for all windows.
+Details: `docs/WINDOW_KINDS.md`.
+
+The cube of a 3-D window can stand in each of the four corners and hide there in the same way: menu, View, the right mouse button on the cube, or the small sheet
+at its top right.
+
+### Hide what lies over the content
+
+A result window lists what it lays over its content now (mark, selection, numbers and outlines of regions, colour bar, legend, scale bar, axes, names, dimensions ...), and
+each can be hidden: right mouse button, "Laid over the content", or the menu under View. The eye beside the pin, or H, hides all of it and brings the same combination back.
+"Tidy for a screenshot" (Shift+H) hides the buttons, the small pictures and the cube, too; Esc, the right mouse button or the eye bring them back. The same from
+programs: `show(x, overlays="none")`, `windows("overlays", "W1", what="legend off")`, `fullseye windows overlays W1 tidy`, and in MCP.
+
+Only the drawing changes, never a number or the original picture. A copy "as seen in the window" leaves out what is hidden, and says so in one line when that is
+the colour bar, the legend or the scale bar. Details: `docs/WINDOW_KINDS.md`.
+
+### Which features change when a part is turned
+
+- `object_items` has new columns: `turning` (`same`: keeps its value; `turns`: gets another one, like `width`, `extent` or the texture items;
+  `follows`: a place or an angle), `instead` (what to take in place of an item that turns), `wobble_10` ... `wobble_300` (how far the pixels alone
+  move an item that keeps its value, for parts 10 to 300 pixels long), `mirrored` and `scaling`. The classes are compared with drawn parts in the tests.
+- `object_suggest(..., turned=True)` and `fullseye objects --good ... --bad ... --turned`: the parts lie in any direction, so items that change are not
+  proposed. The default proposes what it did before, and now warns when the good samples lie in different directions and the condition uses such an
+  item. `turn_risk` in the answer names these items, and those whose limit is closer to a sample than turning alone moves the value.
+- The definitions of `moments_*_invar` now say it: the same at any size (the third moments not even that), but changed by turning.
+- `docs/OBJECT_FEATURES.md`: "When the parts lie in different directions".
+
+### Conditions on regions without knowing the names
+
+The table of regions has a list of all names (Ctrl+M): heading, name, smallest and largest value, meaning; a click writes the name into the condition. "Build a
+condition" (Ctrl+B) makes one in rows with a histogram and handles, and says how many regions remain; the right mouse button on a value makes one from it. While
+typing, names and signs are offered in the language of the window, and a wrong name is put right with a click.
+
+The field takes plain words as well, `面積が200以上で、丸い順に3個` or "area at least 200 and no holes", shows how it read them and how many regions remain, and Enter takes that.
+Fixed rules on this computer, no AI model; what is not clear is asked back.
+
+The span in a histogram can be taken with the mouse: an end, or all of it. A click opens the histogram large, Esc brings back what was before, Ctrl moves it finely.
+
+The window now reads conditions with the same code as `object_select`, so `in [a, b]`, `top()`, `near()` and `then` work there, too. 217 conditions were compared:
+none gave other regions than before. Details: `docs/WINDOW_KINDS.md`.
+
+- The board shows a condition on the `number` of a region as text; it could not be opened.
+
+### The search for operators answers everyday words
+
+- `search_ops`, `op_find`, `fullseye_find_ops` and the search of Studio read everyday words in seven languages:
+  `fullseye/data/PLAIN_WORDS.json` adds the technical words to a question (ぼけた → deblur). On the 111 everyday questions that were in
+  view while the tables were written, `search_ops` puts the right operator first for 62 % (32 % in 1.3.5) and among the first five for
+  90 % (58 %). On 359 other questions, kept closed and scored once, it did not improve: first for 52 % (53 % in 1.3.5, 60 % in 1.3.4),
+  among the first five for 72 % (71 %, 72 %).
+- `op_find` no longer comes back empty when no name matches: it adds the answers of `search_ops`, marked `match = "meaning"`, and
+  every row has `next_call`, one line of Python. On the closed questions the right operator is among the first five for 46 % (20 % in
+  1.3.5), and none comes back empty (44 % did). Such a question takes about twice as long (0.13 s against 0.07 s).
+- `fullseye_find_ops` returns five operators at `limit=5` when there is no recipe (it returned three).
+- The new operators of 1.3.5 and 1.3.6 (clouds, splats, groups, tables and choice of regions, cameras, planes, solids, shapes) are in the
+  table of tasks, in English, Japanese, Chinese, Korean and German. A choice of regions by area or circularity now answers
+  `object_select` first, `select_shape` second.
+- `docs/SEARCH_TABLES.md`: how a new operator gets its words. A test names the operators that nobody has looked at.
+
+### Modbus: a late answer is no longer taken for the next one
+
+`ModbusTcpChannel` and `ModbusRtuChannel` (also behind `DigitalIO("modbus")`) took any answer for the answer to the last request.
+After a timeout a write that the device refused could count as done, and a read could return the value of another address. Now the
+answer has to fit the request. If it does not, or none comes, `CommError` is raised (after a timeout it is a `TimeoutError` too);
+over TCP the connection is closed and the next call makes a new one. The message says that a write without an answer may have been
+carried out. A read answered with too few or too many values is refused; before, it returned what there was. On a serial line the
+next call after a failure waits until the line is quiet. A device that answers with another unit number than the one asked for is
+refused now; before, its answers were taken: set `unit` to the number it answers with.
+
+### The lines to a PLC
+
+`signal_verdict` and `signal_result` never show a good part and something else at once, and a verdict that is not known or a
+write that fails no longer leaves the "ok" of the part before. **In the PLC: all lines low means no verdict, not a good part**;
+two good parts in a row cannot be told apart by these lines; and when the connection breaks the last verdict stays, so the PLC
+needs its own time limit. If your program catches `CommError` or `OSError` around these calls, catch `DeviceError` too.
+
 ## 1.3.5 — 2026-12-28
 
 ### Defaults that changed since 1.3.4
@@ -2437,7 +2716,6 @@ MinGW-w64 gcc 16.1.0 から利用例をビルド・実行して Python と照合
   MinGW-w64 gcc でビルド・実行し、Python と照合することを書いた(CI の行は版を書かない。版つきの確認は手元 1 台の
   実測の行)。
 
-
 ### 直し — Studio: Program 欄の文面を丸ごと入れ替えるときに、まれに落ちる(2026-12-02)
 
 - Program 欄の文面を丸ごと入れ替える間(Qt が文書を空にしている途中)に、エラーの印や選んだ行の色付けを
@@ -4060,7 +4338,6 @@ minor を上げる理由(CONTRIBUTING.md「Versioning」): Python 3.10 の終了
 - ViEW2026: 2-D 展示 175 本に story GIF(ja/en)。
 - MCP 経由で LLM が課題を解く e2e 測定器(20 課題 × 3 回、判定は LLM を使わない。`tools/mcp_agent_eval.py`)。
 
-
 ### 追加 — 光弾性の族(応力場 → 縞 → 偏光像 → 位相差と主軸)
 
 - 新モジュール `photoelastic`(opsoptics のカテゴリ `photoelastic`、12 op)。単位は SI、位相差は rad・nm・縞次数を並べて返し、mm を m に・nm を m に・表の ×10⁻⁷ MPa⁻¹ を Pa⁻¹ に渡す取り違えは ValueError で拒否する。
@@ -4218,12 +4495,10 @@ pyproject の制約は `kornia>=0.7`(上限なし)で、CI は最新(0.9.0)、�
 
 - `documentation checks`(docs だけの変更で全数スイートの代わりに走るジョブ、0.8.0 の CI 高速化で追加)は core だけの install で `tests/test_capabilities.py` などを走らせていたため、skimage/opencv/pywt の op・PIL・openpyxl が無い環境で「実在しない op」として落ちた。docs だけの PR が初めて来た 2026-10-23(#123)まで一度も走っておらず、赤であることに気づけなかった。全数スイートと同じ任意依存を入れる。同じ理由で CJK フォント(能力ノートの例が日本語を描く)も全数スイートと同じものを入れる。
 
-
 ### 契約変更 — 非有限な入力は入口で拒否する(fail-closed)
 
 - `fullseye.apply` と `run_pipeline` は、浮動小数の配列入力(画像・体積・点・信号、n 項 op の入力リストの各要素、XLD や表の数値の葉)に NaN か ±inf が 1 つでもあると、`on_error` に依らず `FsValueError("<op>: input contains NaN or infinity")` で止める。非有限入力の実測監査(`docs/NAN_INPUT_AUDIT.md`)で 431 op が NaN / +inf を黙って有限のもっともらしい答えに変えていたため(受け入れでも拒否でもない第 3 の状態)。整数・bool の配列は NaN を持てないので検査しない。生の実装は変えていない。知った上で op に渡すときの逃げ道は `apply(..., allow_nonfinite=True)` だけ(pipeline には無い)。
 - 監査ツール `tools/audit_nan_inputs.py` に包み紙(`fullseye.apply`)経由の結果表と、生の実測を使い回して包み紙だけ計り直す `--wrapper-only` を足した。門 `tests/test_nonfinite_input_refused_2026_10_23.py` が台帳の包み紙経路で silent_finite が 0 であること(適用可能な全 op が FsValueError で拒否)を固定する。
-
 
 - docstring/code 監査第2波の69行(68 op)を文書修正69件、コード修正0件、誤検出0件として整合した。
 - docstring と実装の食い違い(監査 2026-10-18)第 3 波: 確信度 low の 75 行(71 op)を探針で再現し、説明 58・コード 12(road_row_distance / csi_design / jitter / lateral_offset / random_dropout / random_rotation / pc_lod_chain / plateau_parse ほか: 空入力・境界値・非整数・複素入力の拒否と別名の切断)・偽陽性 2 を整理、6 言語の訳も追随。
@@ -7657,7 +7932,6 @@ PoC そのものは `examples/poc_*.py` にあり、**53 本すべてが `PASS` 
   門は `tests/test_example_figures.py`(13 件。実際の PoC を**別プロセスで
   2 回**走らせて、環境変数の有無で出力が変わり、どちらも exit 0 であることまで見る)。
 
-
 * ★**`mueller_apply` が画像に効くようになった**。``(..., 4, 4)`` と
   ``(..., 4)`` を broadcast で受ける(``(H,W,4,4) x (4,)`` も
   ``(4,4) x (H,W,4)`` も可)。それまでは 4x4 と 4 ベクトル 1 組しか通らず、
@@ -7707,7 +7981,6 @@ PoC そのものは `examples/poc_*.py` にあり、**53 本すべてが `PASS` 
   点は部分一致より必ず下なので**既存の並び順は変わらない**。
   当たらない問い合わせが空のままであることも門にしてある
   (`tests/test_opassist.py` の 6 件)。
-
 
 * **`fullseye.op`** —— 進化する 2-D op 882 個を属性で呼ぶ入口。それまで
   `dir(fullseye)` の 1092 名前と**3 つしか重ならず**、補完でも `op_find` でも

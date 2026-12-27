@@ -27,6 +27,7 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">angle</code> 은 <b>행렬 좌표계</b>의 기울기(+열 → +행 이 양 = 화면에서는 시계 방향).</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">major</code> / <code style="color:#22d3bf">minor</code> 는 <b>같은 2 차 모멘트를 갖는 타원</b>의 축 길이(<code style="color:#22d3bf">4 sqrt(lambda)</code>). 화소 나열의 외접이 아니므로, 정사각형에 대해서는변 길이보다 조금 길게 나온다 —— 이것은 정의대로이며 오차가 아니다.</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">circularity</code> 는 <code style="color:#22d3bf">4 pi A / P^2</code> 를 <b>1 로 상한 처리</b>한 값(몇 화소짜리 물체는 둘레 추정이 면적에 비해 짧게 나와 1 을 넘는다 —— 1 화소 덩어리에서 1.75 —— 하지만 원보다 둥근 모양은 없다). <b>HALCON 의 <code style="color:#22d3bf">circularity</code> 는 &quot;면적 / 최원점을 반지름으로 하는 원의 면적&quot;으로 다른 것</b>이므로, 값을 대조할때는 정의를 확인할 것.</p>
+<p style="margin:2px 0 2px 12px">• <b>1 화소나 2 화소짜리 물체의 모양 값은 의미가 없다.</b> 1 화소는 둘레 2.68, 원형도 1, 방향 0, 이심률 0, 충실도 1 을, 2 화소는 원형도 1 을 돌려준다(정할 수 없는 값임을 알리지 않는다). 정할 수 없는 값을 <code style="color:#22d3bf">nan</code> 과 이유로 돌려주는 것은 <code style="color:#22d3bf">objtable.object_table</code>.</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">touches_border</code> 가 True 인 물체는 면적도 둘레도 <b>잘린 만큼 작다</b>. 세기 전에 버리거나, 참값 쪽도 같은 규약으로 셀 것.</p>
 <h4 style="color:#17b8a6;margin:6px 0 2px 0">Examples</h4>
 <p>&gt;&gt;&gt; import numpy as np</p>
@@ -42,6 +43,7 @@
 <p style="margin:2px 0 2px 12px">• 알고리즘의 정전(저자·연도)과 용도는 위의 <b>패밀리 사용 가이드</b>에 적혀 있습니다.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">실행 가능한 예제(이 연산자를 실제로 호출하는 검증된 샘플)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:click_select_region">click_select_region</a> — <code style="color:#22d3bf">py -3.11 examples/click_select_region.py</code></p>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:group_parts">group_parts</a> — <code style="color:#22d3bf">py -3.11 examples/group_parts.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_am_thermal_to_ct">poc_am_thermal_to_ct</a> — <code style="color:#22d3bf">py -3.11 examples/poc_am_thermal_to_ct.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_bone_trabecular_thickness">poc_bone_trabecular_thickness</a> — <code style="color:#22d3bf">py -3.11 examples/poc_bone_trabecular_thickness.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_bump_coplanarity">poc_bump_coplanarity</a> — <code style="color:#22d3bf">py -3.11 examples/poc_bump_coplanarity.py</code></p>
@@ -71,7 +73,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">타입이 이어지는 다음 연산자(<code style="color:#22d3bf">table</code> 를 입력으로 받는 것)</h3>
 <p>—</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">같은 카테고리(<code style="color:#22d3bf">measure</code>)</h3>
-<p>—</p>
+<p><a style="color:#22d3bf" href="opblob:object_table">object_table</a> · <a style="color:#22d3bf" href="opblob:object_items">object_items</a></p>
 <hr style="border:0;border-top:1px solid #2c313f">
 <p>*Provenance: blob2d.py — BLOB 연산자 레지스트리. 이 op 노트는 <code style="color:#22d3bf">tools/opdocs.py md</code> 가 자동 생성합니다(직접 편집하지 마세요).*</p>
 <p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

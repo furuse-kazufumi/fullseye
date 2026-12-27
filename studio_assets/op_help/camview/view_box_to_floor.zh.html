@@ -1,0 +1,24 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">view_box_to_floor — CAMVIEW <code style="color:#22d3bf">to_space</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>数据种类</b>:<code style="color:#22d3bf">camera × matrix</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>调用</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.view_box_to_floor(cam, box_xyxy, floor_point=(0.0, 0.0, 0.0), floor_normal=(0.0, 0.0, 1.0)) -&gt; &#x27;dict&#x27;</code>(要直接调用实现,<code style="color:#22d3bf">import camview; camview.view_box_to_floor(cam, box_xyxy, floor_point=(0.0, 0.0, 0.0), floor_normal=(0.0, 0.0, 1.0)) -&gt; &#x27;dict&#x27;</code>;从台账取用则 <code style="color:#22d3bf">opscamview.get(&quot;view_box_to_floor&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>:无(仅 CPU 参考实现)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
+<p>由检测矩形求物体在地面上的站立位置及其宽度和高度。</p>
+<p>&gt; 以下的详细说明为原文 —— 摘要与标题已翻译。</p>
+<p><code style="color:#22d3bf">box_xyxy</code> (N,4) か (4,) = (列0, 行0, 列1, 行1)、物の縁の位置。床は <code style="color:#22d3bf">floor_point</code> を通り <code style="color:#22d3bf">floor_normal</code> を上とする平面。</p>
+<p>仮定(これが外れると答えも外れる): 物は床に立ち、矩形の下の辺が床との境で、画像の下は床の下の向き(カメラが横倒しでない)。<code style="color:#22d3bf">foot</code> (N,3) は下の辺の中央の視線と床の交点で、<b>カメラに近い側の接点</b>。物の中心は奥行きの半分だけ奥にある。<code style="color:#22d3bf">width</code>・<code style="color:#22d3bf">height</code> は、<code style="color:#22d3bf">foot</code> に立つカメラ向きの鉛直の板に矩形を写した幅と高さ(奥行きの無い板とみなした値)。<code style="color:#22d3bf">distance</code>: カメラの真下から <code style="color:#22d3bf">foot</code> までの、床の上の距離。</p>
+<p><code style="color:#22d3bf">ok</code> と <code style="color:#22d3bf">reason</code>: 下の辺が画像の下の縁に掛かる(足元が切れている)、視線が床に当たらない(地平線より上)、床がカメラより上にある、では値を NaN にして理由を書く。上・左右が切れている時は <code style="color:#22d3bf">foot</code> は使えるが、<code style="color:#22d3bf">height</code> / <code style="color:#22d3bf">width</code> は NaN (左右が切れると下の辺の中央もずれるので <code style="color:#22d3bf">foot</code> も NaN)。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>
+<p style="margin:2px 0 2px 12px">• 示例数据目录(下载 URL / 许可证) —— 2-D 用 skimage.data(BSD/公有领域)加合成图,3-D 给出真实数据源(Stanford/PDS 等)的下载 URL。</p>
+<p style="margin:2px 0 2px 12px">• 算子来历与参考文献 —— 该算子族所依据的研究/方法出处。</p>
+<p style="margin:2px 0 2px 12px">• 算法的正典(作者、年份)与用途见上面的<b>族使用指南</b>。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">可运行的示例(实际调用该算子并已验证的样例)</h3>
+<p style="margin:2px 0 2px 12px">• (暂无)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">类型可衔接的下一个算子(可接受 <code style="color:#22d3bf">table</code> 作为输入)</h3>
+<p><a style="color:#22d3bf" href="opcamview:view_carry_to_points">view_carry_to_points</a> · <a style="color:#22d3bf" href="opcamview:view_carry_to_faces">view_carry_to_faces</a> · <a style="color:#22d3bf" href="opcamview:view_carry_to_image">view_carry_to_image</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同类别(<code style="color:#22d3bf">to_space</code>)</h3>
+<p><a style="color:#22d3bf" href="opcamview:view_pixels_to_rays">view_pixels_to_rays</a> · <a style="color:#22d3bf" href="opcamview:view_pixels_to_points">view_pixels_to_points</a> · <a style="color:#22d3bf" href="opcamview:view_ray_hits">view_ray_hits</a> · <a style="color:#22d3bf" href="opcamview:view_region_to_points">view_region_to_points</a> · <a style="color:#22d3bf" href="opcamview:view_point_uncertainty">view_point_uncertainty</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: camview.py — CAMVIEW 算子登记表。本条目由 <code style="color:#22d3bf">tools/opdocs.py md</code> 自动生成(请勿手工编辑)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

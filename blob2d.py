@@ -317,8 +317,8 @@ def _convex_area(mask: np.ndarray) -> float:
     凸な物体の solidity が 1 にならない。分子(面積)が画素の数である以上、
     分母も画素の数で揃えるのが筋が通る。
 
-    退化(1 画素、1 画素幅の線)では凸包が作れないので、そのときは
-    **面積そのもの**を返す = solidity 1.0。線分も 1 点も凸なので正しい。
+    退化(1 画素、1 画素幅の線)では凸包が線分になるので、**線分の上の画素の数**を
+    返す。切れ目の無い線と 1 点は solidity 1.0、飛び飛びの画素は 1 より小さい。
     """
     rows = np.nonzero(mask.any(axis=1))[0]
     if rows.size == 0:
@@ -331,8 +331,9 @@ def _convex_area(mask: np.ndarray) -> float:
     pts = np.concatenate([np.stack([rows, first[rows]], 1),
                           np.stack([rows, last[rows]], 1)]).astype(np.float64)
     hull = _monotone_chain(pts)
-    if hull.shape[0] < 3:                # 1 点・共線 —— どちらも凸なので 1.0
-        return float(mask.sum())
+    if hull.shape[0] < 3:                # 1 点・共線: 両端の間の格子点の数
+        d = np.abs(hull[-1] - hull[0]).astype(np.int64)
+        return float(np.gcd(d[0], d[1]) + 1)
     gr, gc = np.mgrid[0:mask.shape[0], 0:mask.shape[1]]
     grid = np.stack([gr.ravel(), gc.ravel()], 1).astype(np.float64)
     a = hull
@@ -425,6 +426,8 @@ def blob_features(labels: Any, spacing: float = 1.0, only: Any = None) -> dict:
       **HALCON の ``circularity`` は
       「面積 / 最遠点を半径とする円の面積」で別物**なので、値を突き合わせる
       ときは定義を確かめること。
+    * **1 画素・2 画素の物体の形の値は意味を持たない。** 1 画素は周長 2.68・円形度 1・向き 0・離心率 0・充填 1、2 画素は
+      円形度 1 を返す(決まらない事を示さない)。決まらない値を ``nan`` と理由で返すのは :func:`objtable.object_table`。
     * ``touches_border`` が True の物体は、面積も周長も**切れた分だけ小さい**。
       数える前に捨てるか、真値の側も同じ規約で数えること。
 
@@ -628,6 +631,8 @@ def blob_select(labels: Any, feature: str, vmin: Optional[float] = None,
         ``int32`` のラベル画像。**残った物体は 1..k の連番**になる
         (元の番号は残さない)。元の番号が要るなら
         ``blob_features(labels)["label"]`` を先に取っておくこと。
+
+    複数の項目を and / or で組む時と、番号を変えたくない時は :func:`objtable.object_select`。
     """
     if feature not in FEATURE_KEYS:
         raise ValueError(

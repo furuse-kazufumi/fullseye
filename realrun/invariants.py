@@ -15,10 +15,13 @@ Indices follow HALCON: in ``M_ij`` the first index counts rows (``line-dependent
 second columns.  ``F`` is the area (the number of pixels with ``"pixels"``).
 
 * :func:`moments_2nd_invar`: ``M11, M20, M02`` with ``M_ij = mu_ij / F**2``.
-* :func:`moments_2nd_rel_invar`: ``PHI1 = M20 + M02``, ``PHI2 = (M20 + M02)**2 + M11**2``
-  from the ``M_ij`` of :func:`moments_2nd_invar`, as printed in HALCON's reference.
+* :func:`moments_2nd_rel_invar`: ``PHI1 = M20 + M02``, ``PHI2 = (M20 - M02)**2 + 4 * M11**2``
+  from the ``M_ij`` of :func:`moments_2nd_invar`, as printed in HALCON's reference from version 13 on.
+  (Version 12 printed ``(M20 + M02)**2 + M11**2``, which changes when the region is turned; Fullseye
+  computed that up to 1.3.5.)
 * :func:`moments_3rd_invar`: ``M21, M12, M03, M30`` scale-normalised,
-  ``M_ij = mu_ij / F**(1 + (i + j) / 2)``.
+  ``M_ij = mu_ij / F**(1 + (i + j) / 2) = mu_ij / F**2.5``.  HALCON's reference prints ``mu_ij / F**3``
+  (versions 12 to 25.11), which still changes with the size; multiply by ``F**-0.5`` for that value.
 * :func:`moments_central_invar`: ``PSI1 = I1 / F**4``, ``PSI2 = I2 / F**10``,
   ``PSI3 = I3 / F**7``, ``PSI4 = I4 / F**11`` with Flusser and Suk's affine invariants
   ``I1 .. I4`` of the central moments (invariant under moving and any regular linear map).
@@ -130,15 +133,14 @@ _KR = ("PHI1", "PHI2")
 
 def _rel(mu):
     m = _m2(mu)
-    s = m["M20"] + m["M02"]
-    return {"PHI1": s, "PHI2": s * s + m["M11"] ** 2}
+    return {"PHI1": m["M20"] + m["M02"], "PHI2": (m["M20"] - m["M02"]) ** 2 + 4 * m["M11"] ** 2}
 
 
 def moments_2nd_rel_invar(X, *, sampling="area", family=None):
-    """``{"PHI1", "PHI2"}``: ``PHI1 = M20 + M02`` and ``PHI2 = (M20 + M02)**2 + M11**2``
-    from :func:`moments_2nd_invar`, the formulas printed in HALCON's reference for
-    ``moments_region_2nd_rel_invar``.  Invariant under moving and scaling; ``PHI1`` is
-    also invariant under rotating.  NaN when empty; ``family="each"``: a dict of arrays."""
+    """``{"PHI1", "PHI2"}``: ``PHI1 = M20 + M02`` and ``PHI2 = (M20 - M02)**2 + 4 * M11**2``
+    from :func:`moments_2nd_invar`, the formulas printed in HALCON's reference (version 13 on) for
+    ``moments_region_2nd_rel_invar``: Hu's first two invariants.  Both stay the same under
+    moving, scaling and rotating.  NaN when empty; ``family="each"``: a dict of arrays."""
     return _feature(X, family, "moments_2nd_rel_invar", _rel, _KR, sampling)
 
 
@@ -156,7 +158,7 @@ def _m3(mu):
 def moments_3rd_invar(X, *, sampling="area", family=None):
     """``{"M21", "M12", "M03", "M30"}``: third-order central moments made scale-invariant,
     ``M_ij = mu_ij / F**2.5`` (first index rows, as HALCON's ``moments_region_3rd_invar``
-    names them).  NaN when empty; ``family="each"``: a dict of arrays."""
+    names them; its reference divides by ``F**3``, which still changes with the size).  NaN when empty; ``family="each"``: a dict of arrays."""
     return _feature(X, family, "moments_3rd_invar", _m3, _K3, sampling)
 
 

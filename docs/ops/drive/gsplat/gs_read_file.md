@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery_drive_world_io]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.5  # fullseye lib version this note was generated for
+version: 1.3.6  # fullseye lib version this note was generated for
 ---
 
 # gs_read_file — DRIVE `gsplat` op
@@ -20,6 +20,8 @@ version: 1.3.5  # fullseye lib version this note was generated for
 ## 使い方
 
 3D Gaussian Splatting のファイルを読み、ガウスの中心・色・不透明度・大きさ・向きを返す。
+
+高次の色とほかの欄も残して選び・書き出すには ``gs_read`` / ``gs_select`` / ``gs_write``。
 
 対応: **INRIA 形式の .ply**(x, y, z, f_dc_0..2, opacity(logit), scale_0..2(log), rot_0..3(wxyz)。
 ``gsplat_train_native`` の出力もこれ)と **.splat**(1 個 32 バイト: 位置 3×f32、大きさ 3×f32、

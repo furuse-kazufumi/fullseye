@@ -1,0 +1,99 @@
+---
+op: object_table
+dim: blob
+category: measure
+in: labels2d
+out: table
+gpu: なし
+examples: [object_table_select]
+author: Kazufumi Furuse
+license: Apache-2.0
+version: 1.3.6  # fullseye lib version this note was generated for
+---
+
+# object_table — BLOB `measure` op
+
+- **データ種**: `labels2d` → `table`
+- **呼び出し**: `import fullseye as fs; fs.ledger.object_table(regions: 'Any', image: 'Any' = None, features: 'str | list[str] | None' = None, spacing: 'Any' = None, only: 'Any' = None, sort: 'str | None' = None, pattern: 'Any' = None) -> 'dict'` (実装を直接呼ぶなら `import objtable; objtable.object_table(regions: 'Any', image: 'Any' = None, features: 'str | list[str] | None' = None, spacing: 'Any' = None, only: 'Any' = None, sort: 'str | None' = None, pattern: 'Any' = None) -> 'dict'`、台帳から引くなら `opsblob.get("object_table")`)
+- **GPU**: なし(CPU 参照実装のみ)
+
+## 使い方
+
+Measure every region of a picture or a volume: one row per region, one column per item, from area to texture.
+
+Region features as in HALCON's ``region_features`` and scikit-image's ``regionprops``, for all regions at once.
+
+Parameters
+----------
+regions : array_like
+    A label image (2-D whole numbers, 0 = background), a label volume (3-D), or regions that may overlap: a list of masks,
+    an ``(N, H, W)`` bool array or a ``realrun.RunFamily``. The number of a region is its label, or its place in the list from 1.
+image : ndarray, optional
+    The picture itself, grey or ``(H, W, 3)``, for the groups ``gray``, ``color`` and ``texture``.
+features : str or list, optional
+    Groups and single items, for example ``"basic gray circularity"``. Groups: ``basic``, ``shape``, ``moments``, ``gray``,
+    ``color``, ``texture``, ``pattern``; ``"all"`` takes all that is possible. Default ``basic`` and ``shape``. Only what is asked
+    for is computed. :func:`object_items` explains each item.
+spacing : float or tuple, optional
+    Size of a pixel, or ``(z, y, x)`` of a voxel, e.g. in mm. Lengths, areas and volumes are then in this unit; places stay in
+    pixels. Without it everything is in pixels, and ``notes`` says so.
+only : int or list, optional
+    Measure these numbers only, for example ``chosen`` of :func:`blob_select_at`.
+sort : str, optional
+    Order of the rows: ``"area"`` rising, ``"-area"`` falling. Default by number.
+pattern : ndarray, optional
+    A sample region (mask of the same size) for the group ``pattern``: distance, overlap, does it fit in.
+
+Returns
+-------
+dict
+    ``label`` and one array per item, all of length ``n``; ``columns`` (their order), ``units``, ``spacing``, ``notes`` and
+    ``missing``: for each item with values that a region cannot have (``nan`` in the column) the reason and the numbers.
+    Empty input (``regions`` with 0 regions) returns ``n = 0`` and empty columns (reason: there is nothing to measure).
+
+Notes
+-----
+A million regions of one pixel are measured in about a second (``basic``). Items that go region by region (``inner_width``,
+``inner_height``, ``thickness_mean``, ``thickness_max``, ``pattern_fits``, ``pattern_covers``) are only computed when they are named,
+and a warning tells the time beforehand when it is more than ten seconds.
+
+``width``, ``height``, ``ratio``, ``extent`` and some others change when a part is turned: see ``turning`` in :func:`object_items`.
+
+``circularity`` is ``4 pi area / perimeter**2`` as in ``blob_features``. HALCON's quantity of that name is ``circularity_farthest``.
+
+Examples
+--------
+>>> import numpy as np
+>>> lab = np.zeros((40, 60), np.int32); lab[5:25, 5:15] = 1; lab[30, 30] = 2
+>>> t = object_table(lab, features="area height circularity")
+>>> t["area"].tolist(), t["height"].tolist()
+([200.0, 1.0], [20.0, 1.0])
+>>> t["missing"]["circularity"][0]["labels"].tolist()
+[2]
+
+## 詳しい使い方ガイド
+
+- [blob_analysis ファミリ ガイド](../guides/blob_analysis.md)
+
+## 参考(サンプルデータ・文献)
+
+- [サンプルデータ カタログ(DL URL / ライセンス)](../../SAMPLES.md) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。
+- [演算子の来歴・参考文献](../../../REFERENCES.md) — この op 族の元になった研究/手法の出典。
+- アルゴリズムの正典(著者・年)と用途は上記**ファミリ使い方ガイド**に記載。
+
+## 実行できる例(この op を実際に呼ぶ検証済みサンプル)
+
+- [object_table_select](../../../../examples/object_table_select.py) — `py -3.11 examples/object_table_select.py`
+
+## 型が繋がる次の op(`table` を入力に取れる)
+
+—
+
+## 同カテゴリ(`measure`)
+
+[blob_features](blob_features.md) · [object_items](object_items.md)
+
+---
+*Provenance: objtable.py — BLOB operator registry. この per-op ノートは `tools/opdocs.py md` が自動生成(手編集しない)。*
+
+© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.

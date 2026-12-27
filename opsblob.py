@@ -46,8 +46,9 @@ docs/ops へノートを出す・連鎖ファザーに食わせる・宣言型�
   「1 個の物体の領域」を他の領域と混ぜても、それは領域として正しい。
 """
 import blob2d
+import objtable
 
-_MOD = {"blob2d": blob2d}
+_MOD = {"blob2d": blob2d, "objtable": objtable}
 
 # カテゴリ → [(op 名, module, [入力種別], 出力種別)]
 _CATALOG = {
@@ -58,6 +59,9 @@ _CATALOG = {
     # 測る —— 物体ごとの 19 項目
     "measure": [
         ("blob_features", "blob2d", ["labels2d"], "table"),
+        # 面積からテクスチャまでの全部の項目を 1 つの表に(2-D・3-D・重なる領域)。項目の意味は object_items(2026-12-27)。
+        ("object_table", "objtable", ["labels2d"], "table"),
+        ("object_items", "objtable", [], "table"),
     ],
     # 選ぶ —— 条件で残す(番号は振り直す)
     "select": [
@@ -69,6 +73,10 @@ _CATALOG = {
         # ドラッグした矩形の中の物、または矩形に掛かる物(2026-12-27)
         ("blob_select_in", "blob2d", ["labels2d"], "table"),
         ("region_select_in", "blob2d", ["mask"], "table"),
+        # どの項目でも、and / or と範囲で選ぶ。番号は変えない(2026-12-27)
+        ("object_select", "objtable", ["labels2d"], "table"),
+        # 良品と不良品の見本から条件の案
+        ("object_suggest", "objtable", ["labels2d"], "table"),
     ],
     # 割る —— 触れ合って 1 個になった塊を戻す(距離 → 種 → 分水嶺)
     # `poc_cell_counting` と `poc_particle_sizing` が**揃って**挙げた穴。

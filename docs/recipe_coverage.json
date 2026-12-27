@@ -1,17 +1,17 @@
 {
  "summary": {
-  "recipes": 277,
+  "recipes": 280,
   "recipes_py": 25,
-  "recipebook": 252,
-  "multi_stage": 226,
-  "families_total": 62,
-  "families_covered": 62,
+  "recipebook": 255,
+  "multi_stage": 229,
+  "families_total": 65,
+  "families_covered": 65,
   "families_uncovered": [],
   "task_class": {
-   "3d": 38,
+   "3d": 39,
    "analysis": 24,
    "inspection": 61,
-   "measurement": 75,
+   "measurement": 77,
    "optics": 8,
    "preprocess": 38,
    "sensing": 17,
@@ -45,12 +45,12 @@
   },
   "runner": {
    "mcp": 132,
-   "python": 145
+   "python": 148
   },
-  "truth_gated": 253,
+  "truth_gated": 256,
   "type_cuts_total": 0,
   "recipes_with_type_cuts": 0,
-  "distinct_ops": 423,
+  "distinct_ops": 428,
   "categories_2d_total": 49,
   "categories_2d_covered": 25,
   "categories_2d_uncovered": [
@@ -82,7 +82,7 @@
   "gpu": {
    "snapshot_commit": "a3f91eae72f851e870e6a45294ecfc44ded9cb10",
    "recipes_measured": 247,
-   "recipes_unmeasured": 30,
+   "recipes_unmeasured": 33,
    "recipes_with_gpu_stage": 127,
    "switches_total": 96,
    "switch_histogram": {
@@ -102,7 +102,7 @@
   },
   {
    "family": "3d",
-   "ops": 380,
+   "ops": 400,
    "recipes": 26,
    "ops_used": 38
   },
@@ -138,7 +138,7 @@
   },
   {
    "family": "blob",
-   "ops": 15,
+   "ops": 19,
    "recipes": 4,
    "ops_used": 6
   },
@@ -153,6 +153,12 @@
    "ops": 29,
    "recipes": 2,
    "ops_used": 4
+  },
+  {
+   "family": "camview",
+   "ops": 17,
+   "recipes": 1,
+   "ops_used": 2
   },
   {
    "family": "codematch",
@@ -347,6 +353,12 @@
    "ops_used": 8
   },
   {
+   "family": "planeconv",
+   "ops": 7,
+   "recipes": 1,
+   "ops_used": 1
+  },
+  {
    "family": "printpath",
    "ops": 23,
    "recipes": 1,
@@ -396,7 +408,7 @@
   },
   {
    "family": "shape2d",
-   "ops": 24,
+   "ops": 38,
    "recipes": 2,
    "ops_used": 5
   },
@@ -411,6 +423,12 @@
    "ops": 10,
    "recipes": 1,
    "ops_used": 4
+  },
+  {
+   "family": "solidconv",
+   "ops": 5,
+   "recipes": 1,
+   "ops_used": 2
   },
   {
    "family": "spc",
@@ -5170,6 +5188,71 @@
    "gpu_stages": 0,
    "gpu_unmeasured_ops": [],
    "gpu_switches": 0
+  },
+  {
+   "name": "Measure — volume of a flat part from its picture (region, outline with holes, solid)",
+   "source": "recipebook",
+   "family": "planeconv",
+   "task_class": "measurement",
+   "halcon": null,
+   "runner": "python",
+   "stages": 3,
+   "ops": [
+    "plane_region_to_polygon",
+    "mesh_extrude_polygon",
+    "mesh_volume"
+   ],
+   "type_cuts": 0,
+   "truth_gate": true,
+   "gpu_stages": null,
+   "gpu_unmeasured_ops": [
+    "plane_region_to_polygon",
+    "mesh_extrude_polygon"
+   ],
+   "gpu_switches": null
+  },
+  {
+   "name": "Measure — volume of a turned part from the picture of its half section",
+   "source": "recipebook",
+   "family": "solidconv",
+   "task_class": "measurement",
+   "halcon": null,
+   "runner": "python",
+   "stages": 3,
+   "ops": [
+    "plane_region_to_polygon",
+    "mesh_revolve_polygon",
+    "mesh_volume"
+   ],
+   "type_cuts": 0,
+   "truth_gate": true,
+   "gpu_stages": null,
+   "gpu_unmeasured_ops": [
+    "plane_region_to_polygon",
+    "mesh_revolve_polygon"
+   ],
+   "gpu_switches": null
+  },
+  {
+   "name": "Locate — world position of marks seen by a calibrated camera (pixel and depth)",
+   "source": "recipebook",
+   "family": "camview",
+   "task_class": "3d",
+   "halcon": null,
+   "runner": "python",
+   "stages": 2,
+   "ops": [
+    "camera_model",
+    "view_pixels_to_points"
+   ],
+   "type_cuts": 0,
+   "truth_gate": true,
+   "gpu_stages": null,
+   "gpu_unmeasured_ops": [
+    "camera_model",
+    "view_pixels_to_points"
+   ],
+   "gpu_switches": null
   },
   {
    "name": "Detect — build a lane corridor, then measure both the stop line and Japanese crosswalk",

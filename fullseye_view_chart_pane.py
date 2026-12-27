@@ -17,6 +17,7 @@ import studio_theme
 from fullseye_view_chart_draw import paint, qt_width
 from fullseye_view_chart_model import CHANNELS, DRAWINGS, VIEWS, Look, Model, from_item
 from fullseye_view_chart_words import LANGUAGES, word
+from fullseye_view_overlays import Overlays
 
 COUNT_AFTER = 90                                                 # milliseconds without a movement until everything is counted exactly
 
@@ -107,6 +108,12 @@ def pane_class(QtWidgets, QtGui, QtCore):
     class Overlay(QtWidgets.QGraphicsItem):
         """The selected pixels and the line of the profile, over the picture. It paints only what is visible, at the resolution of the screen."""
 
+        overlay = "selection"                                    # as the picture window calls it, which can hide it
+
+        def there(self):
+            model = self.link.pane.model
+            return model is not None and self.link.fits() and (model.view == "profile" or model.selection_table() is not None)
+
         def __init__(self, link):
             super().__init__()
             self.link, self.key, self.image, self.place = link, None, None, None
@@ -148,7 +155,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
         def paint(self, painter, _option, _widget=None):
             link = self.link
             model = link.pane.model
-            if model is None or not link.fits():
+            if model is None or not link.fits() or self.overlay in link.other.hidden:
                 return
             if model.view != "profile" and model.selection_table() is not None:
                 key, step, area = self.wanted()
@@ -397,6 +404,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     painter.setPen(QtGui.QColor(self.look().muted))
                     painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, word("empty", pane.lang))
                 else:
+                    pane.model.hidden = pane.hidden
                     painter.drawPixmap(0, 0, self.draw_still())
                     paint(pane.model.draw_over(), painter, QtGui, QtCore, self.font())
             finally:
@@ -504,7 +512,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             else:
                 super().keyPressEvent(event)
 
-    class ChartPane(QtWidgets.QWidget):
+    class ChartPane(Overlays, QtWidgets.QWidget):
         """The pane for charts; the methods are those of ``fullseye_view_service.PANE``."""
 
         kind = "chart"
@@ -889,10 +897,22 @@ def pane_class(QtWidgets, QtGui, QtCore):
             text = self.model.command() if facts.get("command") else self.model.readout(self.canvas.look())[0]
             return dict(facts, value=text)
 
+        # -- what lies over the chart ----------------------------------------------------- #
+        def present(self):
+            model = self.model
+            if model is None:
+                return ()
+            return (*["legend"] * bool((model.frame or {}).get("legend")), *["selection"] * model.is_selected())
+
+        def overlays_changed(self):
+            self.canvas.still = None
+            self.canvas.update()
+
         def copy(self, what=None):
             what = what or self.COPIES[0]
             if self.model is None:
                 raise ValueError("the window is empty")
+            self.model.hidden = self.hidden
             if what == "picture":
                 size = max(120, self.canvas.width()), max(80, self.canvas.height())
                 scale = max(2.0, self.devicePixelRatioF())
@@ -914,7 +934,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     return data
                 to_clipboard(QtGui, content)
                 self.canvas.still = None
-                return word("copied", self.lang)
+                return self.without(word("copied", self.lang))
             if what == "numbers":
                 text = self.model.finish().text_table()
             elif what == "command":
@@ -934,7 +954,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
         def save(self, path):
             if self.model is None:
                 raise ValueError("the window is empty")
-            look = self.canvas.look()
+            look, self.model.hidden = self.canvas.look(), self.hidden
             self.model.save(path, max(480, self.canvas.width()), max(300, self.canvas.height()), look.dark, self.lang, 2.0)
 
         def release(self):
@@ -971,7 +991,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             except Exception as exc:                             # noqa: BLE001 - the person gets the reason, the window stays
                 self.said.emit(word("not saved: %s", self.lang) % (str(exc) or type(exc).__name__))
             else:
-                self.said.emit(word("saved: %s", self.lang) % os.path.basename(path))
+                self.said.emit(self.saved(word("saved: %s", self.lang) % os.path.basename(path), path))
 
     _classes["pane"] = ChartPane
     return ChartPane

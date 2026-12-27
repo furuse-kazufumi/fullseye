@@ -3,60 +3,28 @@
 The list of features comes from ``fullseye_view_features_measure.COLUMNS`` alone: one more there is one more here."""
 from __future__ import annotations
 
-import json
-import os
 import re
 
 import studio_theme
 from fullseye_view_features_measure import COLUMNS
 from fullseye_view_features_words import word
-
-
-def path_of_choices():
-    """The file: ``FULLSEYE_WINDOWS``, else in the folder for data of this user. ``None`` without a screen: nothing is kept there."""
-    if os.environ.get("FULLSEYE_WINDOWS"):
-        return os.environ["FULLSEYE_WINDOWS"]
-    if os.environ.get("QT_QPA_PLATFORM", "").startswith(("offscreen", "minimal")):
-        return None
-    if os.name == "nt":
-        folder = os.environ.get("LOCALAPPDATA")
-        return os.path.join(folder, "Fullseye", "windows.json") if folder else None
-    return os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "fullseye", "windows.json")
+from fullseye_view_tools import path_of_choices, read_part, write_part  # noqa: F401 - the file is that of all windows
 
 
 def choices():
     """``{"columns": [names], "sets": {name: [names]}}``. A missing or broken file is an empty one."""
-    found = {"columns": [], "sets": {}}
+    found, kept = {"columns": [], "sets": {}}, read_part("features")
     try:
-        with open(path_of_choices() or "", encoding="utf-8") as file:
-            kept = json.load(file)["features"]
         found["columns"] = [str(k) for k in kept.get("columns", [])][:200]
         found["sets"] = {str(n): [str(k) for k in keys][:200] for n, keys in list(kept.get("sets", {}).items())[:200]}
-    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+    except (TypeError, AttributeError):
         pass
     return found
 
 
 def keep(**changed):
     """Write *columns* or *sets*, completely or not at all. False when that is not possible: a window never fails for it."""
-    path = path_of_choices()
-    if path is None:
-        return False
-    try:
-        os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-        whole = {}
-        if os.path.exists(path):
-            with open(path, encoding="utf-8") as file:
-                whole = json.load(file)
-        whole = whole if isinstance(whole, dict) else {}
-        whole["features"] = {**choices(), **changed}
-        part = "%s.%d" % (path, os.getpid())
-        with open(part, "w", encoding="utf-8") as file:
-            json.dump(whole, file, ensure_ascii=False, indent=1)
-        os.replace(part, path)
-    except (OSError, ValueError):
-        return False
-    return True
+    return write_part("features", {**choices(), **changed})
 
 
 def set_name(text):

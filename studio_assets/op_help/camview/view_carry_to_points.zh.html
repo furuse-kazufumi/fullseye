@@ -1,0 +1,24 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">view_carry_to_points — CAMVIEW <code style="color:#22d3bf">carry</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>数据种类</b>:<code style="color:#22d3bf">table × points</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>调用</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.view_carry_to_points(views, points, *, tol=None, normals=None) -&gt; &#x27;dict&#x27;</code>(要直接调用实现,<code style="color:#22d3bf">import camview; camview.view_carry_to_points(views, points, *, tol=None, normals=None) -&gt; &#x27;dict&#x27;</code>;从台账取用则 <code style="color:#22d3bf">opscamview.get(&quot;view_carry_to_points&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>:无(仅 CPU 参考实现)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
+<p>把图像(张数不限)的编号或颜色传到点云的点上。</p>
+<p>&gt; 以下的详细说明为原文 —— 摘要与标题已翻译。</p>
+<p><code style="color:#22d3bf">views</code>: <code style="color:#22d3bf">[(camera, image, depth), ...]</code>。<code style="color:#22d3bf">image</code> は番号の画像(整数 (H,W)、番号は 0 以上)か色の画像 (H,W,3) (0..1、uint8 は 255 で割る)。<code style="color:#22d3bf">depth</code> はそのカメラの深さ画像。深さが要るのは、隠れた点に手前の物の番号を付けないため(見えているかは <code style="color:#22d3bf">view_visible_points</code>、<code style="color:#22d3bf">tol</code>・<code style="color:#22d3bf">normals</code> も同じ。法線があれば渡すと、輪郭のすぐ裏の点に隣の物の番号が付かない)。</p>
+<p>番号: 点が見えている画像ごとに 1 票、多数決。番号は振り直さない。0(何も無い)も画像の答えなので 1 票に数える。返り値(N 個): <code style="color:#22d3bf">label</code>(<b>決まらない点は -1</b>: どの画像にも見えないか、同数)・<code style="color:#22d3bf">n_views</code>(見えていた画像の数)・ <code style="color:#22d3bf">n_agree</code>(選んだ番号の票)・<code style="color:#22d3bf">n_disagree</code>(食い違った票)・<code style="color:#22d3bf">ok</code>・<code style="color:#22d3bf">reason</code>・<code style="color:#22d3bf">n_hidden</code>・<code style="color:#22d3bf">n_outside</code>。</p>
+<p>色: <code style="color:#22d3bf">color</code> (N,3) は見えた画像の平均、<code style="color:#22d3bf">spread</code> は画像の間の標準偏差(3 色の最大)、見えない点は NaN。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>
+<p style="margin:2px 0 2px 12px">• 示例数据目录(下载 URL / 许可证) —— 2-D 用 skimage.data(BSD/公有领域)加合成图,3-D 给出真实数据源(Stanford/PDS 等)的下载 URL。</p>
+<p style="margin:2px 0 2px 12px">• 算子来历与参考文献 —— 该算子族所依据的研究/方法出处。</p>
+<p style="margin:2px 0 2px 12px">• 算法的正典(作者、年份)与用途见上面的<b>族使用指南</b>。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">可运行的示例(实际调用该算子并已验证的样例)</h3>
+<p style="margin:2px 0 2px 12px">• (暂无)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">类型可衔接的下一个算子(可接受 <code style="color:#22d3bf">table</code> 作为输入)</h3>
+<p><a style="color:#22d3bf" href="opcamview:view_carry_to_faces">view_carry_to_faces</a> · <a style="color:#22d3bf" href="opcamview:view_carry_to_image">view_carry_to_image</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同类别(<code style="color:#22d3bf">carry</code>)</h3>
+<p><a style="color:#22d3bf" href="opcamview:view_carry_to_faces">view_carry_to_faces</a> · <a style="color:#22d3bf" href="opcamview:view_carry_to_image">view_carry_to_image</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: camview.py — CAMVIEW 算子登记表。本条目由 <code style="color:#22d3bf">tools/opdocs.py md</code> 自动生成(请勿手工编辑)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

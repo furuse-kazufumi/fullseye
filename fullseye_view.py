@@ -24,7 +24,7 @@ import unicodedata
 PROTOCOL = 1
 #: kind of content -> (module with ``pack(value, **options)``, module with ``pane_class(QtWidgets, QtGui, QtCore)``).
 from fullseye_view_kinds import KINDS  # noqa: E402 - the table of the kinds of content, for everybody who asks here
-ACTIONS = ("list", "place", "front", "pin", "tile", "zoom", "copy", "save", "rename", "close", "do")
+ACTIONS = ("list", "place", "front", "pin", "tile", "zoom", "copy", "save", "rename", "close", "do", "overlays")
 START_SECONDS = 60.0                                             # a busy PC that starts it for the first time
 ANSWER_SECONDS = 45.0                                            # longer than a first window may take (FIRST_SECONDS of the service)
 CHANGE_SECONDS = 15.0                                            # an open window is changed, saved or read
@@ -864,6 +864,9 @@ def show(x=None, title=None, *, window=None, place=None, screen=None, zoom=None,
     view, unit, up, spacing, exaggerate, colors, values, ... : optional
         For 3-D: ``view="top"`` (oblique, front, back, left, right, top, bottom, or "30,20": turned by 30, looking down by 20 degrees),
         ``unit="mm"``; the others are listed in ``fullseye_view3d.OPTIONS``. ``at`` is x, y, z here.
+    overlays : str or list, optional
+        What the window lays over the content (mark, numbers and colours of regions, colour bar, legend, scale bar, names ...): "none", "all", names
+        ("legend scale": only these; "legend off"), "tidy" (nothing but the content, for a screenshot) or "back". Only the drawing changes, never a number.
     options : dict, optional
         The options of the kind in a dict, the same as writing them as arguments: ``options={"unit": "mm"}`` is ``unit="mm"``.
 
@@ -883,6 +886,7 @@ def show(x=None, title=None, *, window=None, place=None, screen=None, zoom=None,
         x, facts = window_data(source_window(x))
         title, source = title or facts["shows"], source or "window:W%s" % facts["window"][1:]
     words = {k: v for k, v in {**(options or {}), **words}.items() if v is not None}      # an option that was left out on the command line
+    overlays = _overlay_words(words.pop("overlays", None))
     if x is None or any(v is not None for v in (text, table, number, graph)):
         from fullseye_view_text import ready
         item, title = ready(x, title, kind, append, text=text, table=table, number=number, graph=graph, **words)
@@ -923,7 +927,7 @@ def show(x=None, title=None, *, window=None, place=None, screen=None, zoom=None,
     if not window and item["kind"] not in ("picture", "3d"):
         window = item["kind"]                                    # a table does not push the picture away that it was measured on
     header = {"do": "show", "owner": _owner(), "window": window or "main", "title": title, "place": _plain(place),
-              "screen": screen, "zoom": zoom, "at": _plain(at), "area": _plain(area), "server": server, "run": run,
+              "screen": screen, "zoom": zoom, "at": _plain(at), "area": _plain(area), "server": server, "run": run, "overlays": overlays,
               "item": {"kind": item["kind"], "label": item["label"], "meta": item["meta"],
                        "arrays": [{"dtype": a.dtype.str, "shape": list(a.shape)} for a in item["arrays"]]}}
     try:
@@ -931,6 +935,15 @@ def show(x=None, title=None, *, window=None, place=None, screen=None, zoom=None,
     except ViewError as exc:
         return Answer(facts, shown=False, reason=str(exc))
     return Answer(facts, **answer)
+
+
+def _overlay_words(words):
+    """The words for the overlays as one text, checked here: a wrong one is a mistake of the caller."""
+    if words is None:
+        return None
+    from fullseye_view_overlays import read
+    read({True: "all", False: "none"}.get(words, words) if isinstance(words, bool) else words)
+    return ("all" if words else "none") if isinstance(words, bool) else words if isinstance(words, str) else " ".join(map(str, words))
 
 
 def _plain(value):
@@ -1251,7 +1264,7 @@ def action_word(text):
             "ls": "list", "get": "list", "info": "list", "status": "list", "remove": "close", "delete": "close",
             "quit": "close", "destroy": "close", "close-all": "close", "fit": "zoom", "turn": "zoom", "rotate": "zoom", "view": "zoom", "name": "rename",
             "raise": "front", "to-front": "front", "bring-to-front": "front", "foreground": "front", "focus": "front", "activate": "front",
-            "export": "save", "write": "save", "command": "do", "tell": "do"}.get(word, word)
+            "export": "save", "write": "save", "command": "do", "tell": "do", "overlay": "overlays", "annotations": "overlays"}.get(word, word)
 
 
 def windows(action=None, window=None, place=None, *, screen=None, zoom=None, at=None, area=None, view=None, yaw=None, pitch=None, pivot=None,
@@ -1273,10 +1286,13 @@ def windows(action=None, window=None, place=None, *, screen=None, zoom=None, at=
     ``windows("do", "features", what="where area > 200")`` does in the window what the person can do there with the mouse. Every kind has
     words of its own; a wrong one is answered with the list. Such a command never reads or writes a file: that is what ``save`` is for.
 
+    ``windows("overlays", "W1", what="none")`` hides what the window lays over its content (mark, legend, scale bar ...), ``what="back"`` brings it back,
+    ``what="legend off"`` hides one thing, ``what="tidy"`` leaves nothing but the content for a screenshot; without *what* it says what there is.
+
     Parameters
     ----------
     action : str, optional
-        list, place, front, pin, tile, zoom, copy (to the clipboard, only when the person asks for it), save, rename, close or do; or the
+        list, place, front, pin, tile, zoom, copy (to the clipboard, only when the person asks for it), save, rename, close, do or overlays; or the
         number or name of a window: then its picture is returned.
     window : str, optional
         Number (W2), name or a part of the title of a window, a place ("left") or "all". Not needed when only one is open.
@@ -1286,11 +1302,12 @@ def windows(action=None, window=None, place=None, *, screen=None, zoom=None, at=
         New name for ``rename``. ``windows("rename", "client", name="inspection A")`` names the whole conversation, in front of every number.
     path : str, optional
         File for ``save``: .png, .tif, .jpg for a picture; .csv, .tsv, .md or .png for a table; .txt, .md or .png for a text;
-        a name with ``.ini`` for the list of the windows.
+        a name with ``.ini`` for the list of the windows. ``result.seen.png`` is a picture as the window shows it, ``result.png`` only the original picture.
     what : str, optional
-        For ``copy``. Picture: "picture", "visible" (the part in the window) or "value" (of the marked pixel). Table: "cells" (Excel),
+        For ``copy``. Picture: "picture", "visible" (as seen in the window, with what is laid over it), "original" (without false colours) or "value"
+        (of the marked pixel). Table: "cells" (Excel),
         "tsv", "table" (Word, PowerPoint), "markdown" or "csv". Text: "text" (with its colours), "plain" or "markdown". All of them:
-        "picture", or "light" for a picture in light colours. For ``do``: the command, as text or as a list of words.
+        "picture", or "light" for a picture in light colours. For ``do``: the command, as text or as a list of words. For ``overlays``: see above.
     on : bool, optional
         For ``front``: always in front from now on, or no longer.
     everyone : bool, optional
@@ -1331,6 +1348,8 @@ def windows(action=None, window=None, place=None, *, screen=None, zoom=None, at=
             raise ValueError('do needs a command for the window, for example what="find camera"; what="help" lists them')
         if sum(map(len, what)) > 20000:
             raise ValueError("this command is longer than 20,000 characters")
+    if action == "overlays":
+        what = _overlay_words(what)
     if place is not None:
         from fullseye_view_place import parse
         parse(place)
@@ -1423,6 +1442,7 @@ def window_lines(facts, full=True):
                 "note": facts.get("note"),
                 "source": facts.get("source") if facts.get("source") != facts.get("file") else None, "result": facts.get("result")}
         rest["sort"] = facts.get("sort")
+        rest.update(overlays=",".join(facts.get("overlays", ())), hidden=",".join(facts.get("hidden", ())), tidy="yes" if facts.get("tidy") else None)
         mark = facts.get("marked") or {}
         rest.update(marked=",".join(map(str, mark.get("area") or mark.get("point") or ())), value=mark.get("value"), selected=mark.get("words"),
                     **{"labels": ",".join(map(str, mark.get("labels", ()))), "labels_by": mark.get("by"),
@@ -1562,6 +1582,8 @@ def show_parser(prog="fullseye show"):
     parser.add_argument("--features", metavar="NAMES", help="table of features: which ones, area,circularity,mean or a set: overview, shape, position, grey, moments, all")
     parser.add_argument("--numbers", choices=("auto", "on", "off"), help="table of features: the numbers of the regions in the picture")
     parser.add_argument("--sort", metavar="COLUMN:desc", help="table of features: the order of the rows, area:desc or area:desc,rect_length:asc")
+    parser.add_argument("--overlays", metavar="WORDS", help='what is laid over the content (legend, scale bar, mark, numbers ...): none, all, tidy (for a screenshot) '
+                        'or names such as "legend off"')
     parser.add_argument("--set", action="append", default=[], metavar="NAME=VALUE", help="an option of this kind; may be repeated")
     from fullseye_view3d import OPTIONS
     add_colour_options(parser)
@@ -1638,7 +1660,7 @@ def cli_show(argv, prog="fullseye show"):
                 names.append(name)
             answer = show(file, args.title, window=name, place=None if several else args.place, screen=args.screen, zoom=args.zoom, at=args.at,
                           area=args.area, labels=args.labels, kind=args.kind or ("features" if args.features else None),
-                          **{**{k: getattr(args, k) for k in ("view", "up", "spacing", "exaggerate", "origin", "lut", "range")}, "order": args.sort, "numbers": args.numbers, **({"columns": args.features} if args.features else {}), **settings(args.set), **words})
+                          **{**{k: getattr(args, k) for k in ("view", "up", "spacing", "exaggerate", "origin", "lut", "range")}, "order": args.sort, "numbers": args.numbers, "overlays": args.overlays, **({"columns": args.features} if args.features else {}), **settings(args.set), **words})
             good = good and bool(answer)
         if several and good:
             answer = Answer(answer, **{k: v for k, v in _side_by_side(names, args.screen).items() if k != "done"})
@@ -1665,6 +1687,7 @@ def windows_parser(prog="fullseye windows"):
                "  fullseye windows save list.ini         the list of the windows as a file\n"
                "  fullseye windows copy table tsv        or: cells (Excel), table (Word), text, plain, picture, light\n"
                "  fullseye windows do plan find camera   what the mouse can do in a diagram, a chart, a lens ... (do plan help lists it)\n"
+               "  fullseye windows overlays W1 none      hide what is laid over the content (back, all, tidy, legend off ...)\n"
                "  fullseye windows rename W2 result\n"
                "  fullseye windows close before          or: close all (pinned windows stay)")
     parser.add_argument("action", nargs="?", metavar="ACTION", help=", ".join(ACTIONS))
@@ -1703,6 +1726,13 @@ def cli_windows(argv, prog="fullseye windows"):
         elif action in ("do", "command", "tell"):                # do NAME WORDS...; one word: the only window
             name = words.pop(0) if len(words) > 1 else None
             what = words[0] if len(words) == 1 else words        # in quotation marks it comes as one piece
+        elif action_word(action) == "overlays":                  # overlays NAME WORDS...; without a name: the only window
+            from fullseye_view_overlays import read
+            try:
+                read(words[:1])
+            except ValueError:
+                name = words.pop(0) if words else None
+            what = " ".join(words) or None
         elif action == "copy" and len(words) > 1:                # copy NAME cells
             name, what = words[0], " ".join(words[1:])
         elif action in ("tile", "arrange"):

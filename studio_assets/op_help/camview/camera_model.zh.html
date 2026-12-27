@@ -1,0 +1,23 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">camera_model — CAMVIEW <code style="color:#22d3bf">camera</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>数据种类</b>:<code style="color:#22d3bf">matrix</code> → <code style="color:#22d3bf">camera</code></p>
+<p style="margin:2px 0 2px 12px">• <b>调用</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.camera_model(K, size, pose=None, *, axes=None, direction=None, dist=None, pixel_center=&#x27;integer&#x27;, unit=None)</code>(要直接调用实现,<code style="color:#22d3bf">import camview; camview.camera_model(K, size, pose=None, *, axes=None, direction=None, dist=None, pixel_center=&#x27;integer&#x27;, unit=None)</code>;从台账取用则 <code style="color:#22d3bf">opscamview.get(&quot;camera_model&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>:无(仅 CPU 参考实现)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
+<p>由内参矩阵、图像尺寸、带约定的位姿和镜头畸变创建一个相机。</p>
+<p>&gt; 以下的详细说明为原文 —— 摘要与标题已翻译。</p>
+<p><code style="color:#22d3bf">K</code> (3,3) [画素]、<code style="color:#22d3bf">size = (width, height)</code>、<code style="color:#22d3bf">pose</code> = 4x4・3x4・<code style="color:#22d3bf">(R, t)</code>。姿勢を渡す時は <code style="color:#22d3bf">axes</code> (<code style="color:#22d3bf">&quot;opencv&quot;</code> / <code style="color:#22d3bf">&quot;opengl&quot;</code> / <code style="color:#22d3bf">&quot;ros&quot;</code>)と <code style="color:#22d3bf">direction</code>(<code style="color:#22d3bf">&quot;world_to_camera&quot;</code> / <code style="color:#22d3bf">&quot;camera_to_world&quot;</code>)を必ず言う。言わない姿勢は推測せず断る。<code style="color:#22d3bf">pose=None</code> はカメラの系 = 世界(OpenCV の軸: x 右・y 下・z 前)。<code style="color:#22d3bf">dist = [k1, k2, p1, p2(, k3)]</code>(OpenCV の順、<code style="color:#22d3bf">camera.distort_points</code> と同じ式)。<code style="color:#22d3bf">pixel_center=&quot;half&quot;</code>: 画素の中心を <code style="color:#22d3bf">c + 0.5</code> と数える K(COLMAP・OpenGL の流儀)。cx, cy から 0.5 を引いて持つ。<code style="color:#22d3bf">unit</code>: 世界の長さの単位の名前(<code style="color:#22d3bf">&quot;m&quot;</code>, <code style="color:#22d3bf">&quot;mm&quot;</code>)。計算には使わず、答えに載せる。</p>
+<p>返り値は <code style="color:#22d3bf">CameraModel</code>。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>
+<p style="margin:2px 0 2px 12px">• 示例数据目录(下载 URL / 许可证) —— 2-D 用 skimage.data(BSD/公有领域)加合成图,3-D 给出真实数据源(Stanford/PDS 等)的下载 URL。</p>
+<p style="margin:2px 0 2px 12px">• 算子来历与参考文献 —— 该算子族所依据的研究/方法出处。</p>
+<p style="margin:2px 0 2px 12px">• 算法的正典(作者、年份)与用途见上面的<b>族使用指南</b>。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">可运行的示例(实际调用该算子并已验证的样例)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:camera_click_to_grasp">camera_click_to_grasp</a> — <code style="color:#22d3bf">py -3.11 examples/camera_click_to_grasp.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">类型可衔接的下一个算子(可接受 <code style="color:#22d3bf">camera</code> 作为输入)</h3>
+<p><a style="color:#22d3bf" href="opcamview:view_points_to_pixels">view_points_to_pixels</a> · <a style="color:#22d3bf" href="opcamview:view_render">view_render</a> · <a style="color:#22d3bf" href="opcamview:view_visible_points">view_visible_points</a> · <a style="color:#22d3bf" href="opcamview:view_visible_share">view_visible_share</a> · <a style="color:#22d3bf" href="opcamview:view_pixels_to_rays">view_pixels_to_rays</a> · <a style="color:#22d3bf" href="opcamview:view_pixels_to_points">view_pixels_to_points</a> · <a style="color:#22d3bf" href="opcamview:view_ray_hits">view_ray_hits</a> · <a style="color:#22d3bf" href="opcamview:view_region_to_points">view_region_to_points</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同类别(<code style="color:#22d3bf">camera</code>)</h3>
+<p><a style="color:#22d3bf" href="opcamview:camera_pose_convert">camera_pose_convert</a> · <a style="color:#22d3bf" href="opcamview:camera_convention_find">camera_convention_find</a> · <a style="color:#22d3bf" href="opcamview:camera_conventions">camera_conventions</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: camview.py — CAMVIEW 算子登记表。本条目由 <code style="color:#22d3bf">tools/opdocs.py md</code> 自动生成(请勿手工编辑)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

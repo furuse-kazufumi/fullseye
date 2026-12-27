@@ -942,12 +942,16 @@ class DiagramModel:
             self.view.set_scale(factor)
 
     # -- files -------------------------------------------------------------------------------- #
+    hidden = frozenset()                                         # what the window does not show: "time", "selection", "map"
+
     def svg(self, theme="light", marks=True):
         """SVG text of the whole drawing with highlights, grey, step and time cursors as they are now."""
         return fmt.svg(self.drawing, theme, self.look(theme) if marks else None, self._cursor_svg(theme) if marks else (), self.bounds)
 
     def cursor_labels(self):
         """For pictures and files: ``[(x, words, side), ...]`` of the cursors; side says where the words are: start, middle or end."""
+        if "time" in self.hidden:
+            return []
         a, b = self.cursors
         side = ["middle", "middle"]
         if a is not None and b is not None and abs(self.x_of(a) - self.x_of(b)) < 90:

@@ -259,7 +259,8 @@ def test_find_searches_name_doc_and_category():
     assert "corrosion_mask" in [h["op"] for h in A.find("錆")]
     names = [h["op"] for h in A.find("fresnel")]
     assert names[0].startswith("fresnel")               # 名前一致が説明一致より上
-    assert A.find("zzz-nothing-matches") == []
+    # R087 SEARCH-ONE: 名前にも説明にも当たらない問いは、意味の検索の推測("meaning")だけになる
+    assert all(h["match"] == "meaning" for h in A.find("zzz-nothing-matches"))
     with pytest.raises(ValueError):
         A.find("   ")
 
@@ -355,8 +356,11 @@ def test_find_weights_rare_words_above_common_ones():
 
 
 def test_find_still_rejects_a_query_that_matches_nothing():
-    """語幹段を入れても、当たらない問い合わせは空のままであること。"""
-    assert A.find("zzz-nothing-matches") == []
+    """語幹段を入れても、当たらない問い合わせは空のままであること。
+
+    R087 SEARCH-ONE: 英語の語を含む問い("nothing", "matches")は意味の検索の推測だけを返す。どの言葉にも
+    当たらない問いは今も空。"""
+    assert all(h["match"] == "meaning" for h in A.find("zzz-nothing-matches"))
     assert A.find("qqqqxxxx") == []
 
 

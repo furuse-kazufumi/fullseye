@@ -8,7 +8,7 @@ gpu: なし
 examples: [mesh_resolution_demo]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.5  # fullseye lib version this note was generated for
+version: 1.3.6  # fullseye lib version this note was generated for
 ---
 
 # mesh_select_lod — 3D `resolution` op
@@ -41,7 +41,7 @@ units for *distance*). Returns ``{"level", "error_px", "n_faces",
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[ppf_pose_hypotheses](../match_pose/ppf_pose_hypotheses.md) · [pose_nms_symmetry](../match_pose/pose_nms_symmetry.md) · [fuse_to_voxel](../fusion/fuse_to_voxel.md)
+[ppf_pose_hypotheses](../match_pose/ppf_pose_hypotheses.md) · [pose_nms_symmetry](../match_pose/pose_nms_symmetry.md) · [fuse_to_voxel](../fusion/fuse_to_voxel.md) · [gs_write](../cloud/gs_write.md) · [gs_take](../cloud/gs_take.md) · [gs_to_cloud](../cloud/gs_to_cloud.md) · [gs_features](../cloud/gs_features.md) · [gs_select](../cloud/gs_select.md)
 
 ## 同カテゴリ(`resolution`)
 

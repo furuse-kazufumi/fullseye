@@ -1,0 +1,40 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">cloud_select_near — 3D <code style="color:#22d3bf">cloud</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>データ種</b>: <code style="color:#22d3bf">cloud × points</code> → <code style="color:#22d3bf">cloud</code></p>
+<p style="margin:2px 0 2px 12px">• <b>呼び出し</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.cloud_select_near(cloud: &#x27;Any&#x27;, to: &#x27;Any&#x27;, *, distance: &#x27;Optional[float]&#x27; = None, count: &#x27;Optional[int]&#x27; = None, outside: &#x27;bool&#x27; = False) -&gt; &#x27;dict&#x27;</code> (実装を直接呼ぶなら <code style="color:#22d3bf">import cloudsel; cloudsel.cloud_select_near(cloud: &#x27;Any&#x27;, to: &#x27;Any&#x27;, *, distance: &#x27;Optional[float]&#x27; = None, count: &#x27;Optional[int]&#x27; = None, outside: &#x27;bool&#x27; = False) -&gt; &#x27;dict&#x27;</code>、台帳から引くなら <code style="color:#22d3bf">ops3d.get(&quot;cloud_select_near&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: なし(CPU 参照実装のみ)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
+<p>Select the points nearest to something: within a distance of points, of another cloud or of a mesh, or the k nearest.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>cloud : dict or array (N, 3)</p>
+<p>A cloud (see <code style="color:#22d3bf">cloud_make</code>) or plain points.</p>
+<p>to : (x, y, z), array (M, 3), dict or tuple</p>
+<p>One point, several points, a cloud, or a mesh <code style="color:#22d3bf">(vertices, faces)</code>.</p>
+<p>distance : float</p>
+<p>The points at most this far away (from the nearest one of several).</p>
+<p>count : int</p>
+<p>The <code style="color:#22d3bf">count</code> nearest points; of equally near ones those that come first. Together with <code style="color:#22d3bf">distance</code>: at most</p>
+<p>that many.</p>
+<p>outside : bool</p>
+<p>With <code style="color:#22d3bf">distance</code>: the points further away than that.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
+<p>dict</p>
+<p>The cloud of the selected points with all their values, <code style="color:#22d3bf">distance</code> (of each selected point) and <code style="color:#22d3bf">index</code>,</p>
+<p><code style="color:#22d3bf">keep</code>, <code style="color:#22d3bf">dropped</code>, <code style="color:#22d3bf">undecided</code> (empty), <code style="color:#22d3bf">dropped_share</code> as in <code style="color:#22d3bf">cloud_select</code>.</p>
+<p>A cloud with no points gives an empty selection (reason: a selection may be empty).</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Examples</h4>
+<p>&gt;&gt;&gt; r = cloud_select_near([(0, 0, 0), (0, 0, 3), (0, 4, 0)], (0, 0, 1), count=2)</p>
+<p>&gt;&gt;&gt; r[&quot;index&quot;].tolist(), r[&quot;distance&quot;].tolist()</p>
+<p>([0, 1], [1.0, 2.0])</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>
+<p style="margin:2px 0 2px 12px">• サンプルデータ カタログ(DL URL / ライセンス) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。</p>
+<p style="margin:2px 0 2px 12px">• 演算子の来歴・参考文献 — この op 族の元になった研究/手法の出典。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">実行できる例(この op を実際に呼ぶ検証済みサンプル)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example3d:merge_scans_and_find_dent">merge_scans_and_find_dent</a> — <code style="color:#22d3bf">py -3.11 examples_3d/merge_scans_and_find_dent.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">型が繋がる次の op(<code style="color:#22d3bf">cloud</code> を入力に取れる)</h3>
+<p><a style="color:#22d3bf" href="op3d:fuse_to_voxel">fuse_to_voxel</a> · <a style="color:#22d3bf" href="op3d:cloud_points">cloud_points</a> · <a style="color:#22d3bf" href="op3d:cloud_take">cloud_take</a> · <a style="color:#22d3bf" href="op3d:cloud_merge">cloud_merge</a> · <a style="color:#22d3bf" href="op3d:cloud_write">cloud_write</a> · <a style="color:#22d3bf" href="op3d:cloud_features">cloud_features</a> · <a style="color:#22d3bf" href="op3d:cloud_select">cloud_select</a> · <a style="color:#22d3bf" href="op3d:cloud_remove_outliers">cloud_remove_outliers</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同カテゴリ(<code style="color:#22d3bf">cloud</code>)</h3>
+<p><a style="color:#22d3bf" href="op3d:cloud_make">cloud_make</a> · <a style="color:#22d3bf" href="op3d:cloud_points">cloud_points</a> · <a style="color:#22d3bf" href="op3d:cloud_take">cloud_take</a> · <a style="color:#22d3bf" href="op3d:cloud_merge">cloud_merge</a> · <a style="color:#22d3bf" href="op3d:cloud_read">cloud_read</a> · <a style="color:#22d3bf" href="op3d:cloud_write">cloud_write</a> · <a style="color:#22d3bf" href="op3d:cloud_features">cloud_features</a> · <a style="color:#22d3bf" href="op3d:cloud_select">cloud_select</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: cloudsel.py — 3D operator registry. この per-op ノートは <code style="color:#22d3bf">tools/opdocs.py md</code> が自動生成(手編集しない)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

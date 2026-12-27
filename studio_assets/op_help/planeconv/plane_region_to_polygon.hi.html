@@ -1,0 +1,23 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">plane_region_to_polygon — PLANECONV <code style="color:#22d3bf">outline</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">mask</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.plane_region_to_polygon(region, grid=None) -&gt; &#x27;dict&#x27;</code> (implementation को सीधे call करना हो तो <code style="color:#22d3bf">import planeconv; planeconv.plane_region_to_polygon(region, grid=None) -&gt; &#x27;dict&#x27;</code>, registry से लेना हो तो <code style="color:#22d3bf">opsplaneconv.get(&quot;plane_region_to_polygon&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
+<p>region image को pixel के किनारों पर चलने वाले छेद सहित polygon में बदलता है (वापस करने पर एक भी pixel नहीं बदलता)।</p>
+<p>&gt; नीचे का विस्तृत विवरण मूल text में है — सारांश और headings का अनुवाद हो चुका है।</p>
+<p><code style="color:#22d3bf">region</code> (H,W): 0 でない所が中。<code style="color:#22d3bf">grid</code>: <code style="color:#22d3bf">plane_polygon_to_region</code> の返り値の <code style="color:#22d3bf">grid</code>。None なら 1 画素 = 1、<code style="color:#22d3bf">x = 列</code>、<code style="color:#22d3bf">y = -行</code>。角だけで触れ合う画素は別の塊に分ける(4 近傍)。まっすぐ続く縁の点は省く。</p>
+<p>返り値: <code style="color:#22d3bf">rings</code>・<code style="color:#22d3bf">hole</code>・<code style="color:#22d3bf">parent</code>・<code style="color:#22d3bf">area</code>(画素数 × 画素の面積と一致)・<code style="color:#22d3bf">n_parts</code>。縁は階段なので、斜めの縁の <b>長さ</b>は最大 1.41 倍に出て、画素を細かくしても減らない(面積は正しい)。長さが要る時は、領域を <code style="color:#22d3bf">gen_contour_region_xld</code> → <code style="color:#22d3bf">smooth_contours_xld</code>(a = 1)へ通した、なめらかな輪郭で測る(半径 60 画素の円で誤差 0.1 %)。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>
+<p style="margin:2px 0 2px 12px">• Sample data catalog (DL URL / license) — 2-D के लिए skimage.data (BSD/public) + synthetic, 3-D के लिए real data sources (Stanford/PDS आदि) के DL URL।</p>
+<p style="margin:2px 0 2px 12px">• Operators का स्रोत और संदर्भ — इस op family के मूल research/methods के स्रोत।</p>
+<p style="margin:2px 0 2px 12px">• Algorithm का मानक स्रोत (लेखक, वर्ष) और उपयोग ऊपर की <b>family usage guide</b> में दिए गए हैं।</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">चलाए जा सकने वाले उदाहरण (verified samples जो सच में यह op call करते हैं)</h3>
+<p style="margin:2px 0 2px 12px">• (अभी कुछ नहीं)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">वे अगले ops जिनसे type जुड़ता है (<code style="color:#22d3bf">table</code> को input के रूप में लेते हैं)</h3>
+<p><a style="color:#22d3bf" href="opplaneconv:plane_points_to_xy">plane_points_to_xy</a> · <a style="color:#22d3bf" href="opplaneconv:plane_xy_to_points">plane_xy_to_points</a> · <a style="color:#22d3bf" href="opplaneconv:plane_polygon_to_region">plane_polygon_to_region</a> · <a style="color:#22d3bf" href="opplaneconv:plane_polygon_to_points">plane_polygon_to_points</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">इसी category के (<code style="color:#22d3bf">outline</code>)</h3>
+<p><a style="color:#22d3bf" href="opplaneconv:plane_points_to_polygon">plane_points_to_polygon</a> · <a style="color:#22d3bf" href="opplaneconv:plane_polygon_to_region">plane_polygon_to_region</a> · <a style="color:#22d3bf" href="opplaneconv:plane_polygon_to_points">plane_polygon_to_points</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: planeconv.py — PLANECONV operator registry. यह per-op note <code style="color:#22d3bf">tools/opdocs.py md</code> से अपने-आप generate होता है (हाथ से edit न करें)।*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

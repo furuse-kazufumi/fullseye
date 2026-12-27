@@ -18,6 +18,7 @@ import fullseye_diagram_format as fmt
 import studio_theme
 from fullseye_diagram_format import Line, Shape, Text
 from fullseye_diagram_model import KIND, LANGUAGES, LARGE, DiagramModel, level_word, tr as word, unpack, write
+from fullseye_view_overlays import Overlays
 
 GLIDE = 0.2                                                      # seconds in which an element goes to its new place
 QUICK = 0.022                                                    # a full drawing that takes longer is not repeated while the wheel turns
@@ -576,7 +577,7 @@ def _canvas_class(QtWidgets, QtGui, QtCore, Scene, measure):
             """The kept picture to show, and whether it is up to date."""
             model, base, more = self.model, *self._layers
             state = (id(self.scene), model.rendered)
-            marks = (*state, model.selected, model.query, model.at_found) if model.selected is not None or model.found else None
+            marks = (*state, model.selected, model.query, model.at_found) if (model.selected is not None or model.found) and "selection" not in model.hidden else None
             if not self._keep(base, state, self._paint_part, patient=False):
                 return (more if marks and more[2] and more[2][3] == marks else base), False
             if marks is None:
@@ -1059,7 +1060,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             else:
                 super().keyPressEvent(event)
 
-    class DiagramPane(QtWidgets.QWidget):
+    class DiagramPane(Overlays, QtWidgets.QWidget):
         """The pane for diagrams; the methods are those of ``fullseye_view_service.PANE``, and :meth:`command`."""
 
         kind = KIND
@@ -1074,7 +1075,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         def __init__(self, parent=None):
             super().__init__(parent)
-            self.serial, self.file_name, self.map_wanted, self.dialog = 0, "diagram.png", None, None
+            self.serial, self.file_name, self.map_wanted, self.dialog = 0, "diagram.png", False, None
             self._told = ("", None)
             self.canvas = canvas = Canvas(self)
             self.model = canvas.model
@@ -1185,12 +1186,12 @@ def pane_class(QtWidgets, QtGui, QtCore):
             drawing = self.model.drawing
             timing, steps = drawing.axis is not None and bool(drawing.signals), bool(drawing.steps)
             room = self.width() >= 640 and self.height() >= 300
-            self.map.setVisible(self.map_wanted if self.map_wanted is not None else room and len(drawing.elements) >= LARGE)
+            self.map.setVisible("map" not in self.hidden and (self.map_wanted or room and len(drawing.elements) >= LARGE))
             self.map.setFixedWidth(max(90, min(180, self.width() // 5)))
             self.levels.setVisible(timing)
             if timing:
                 self.levels.setFixedWidth(self.levels.wanted(max(110, self.width() * 0.34)))
-            self.times.setVisible(timing)
+            self.times.setVisible(timing and not self.tidy)
             for name, text, key in (("back", "Previous step" if steps else "Previous edge", "PgUp"), ("next", "Next step" if steps else "Next edge", "PgDn")):
                 self.actions_by_name[name].setText(tr(text))
                 self.actions_by_name[name].setToolTip("%s (%s)" % (tr(text), key))
@@ -1214,8 +1215,24 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self._arrange()
 
         def toggle_map(self):
-            self.map_wanted = not self.map.isVisible()
+            """Ctrl+M: the same as its entry among the things over the content."""
+            on = self.map.isHidden()
+            self.map_wanted = self.map_wanted or on
+            self.hidden = self.hidden - {"map"} if on else self.hidden | {"map"}
             self._arrange()
+
+        def present(self):
+            model = self.model
+            if self.canvas.scene is None or not model.elements:
+                return ()
+            large = self.width() >= 640 and self.height() >= 300 and len(model.elements) >= LARGE
+            return [name for name, there in (("selection", model.selected is not None or model.found), ("time", model.cursors != [None, None]),
+                                             ("map", self.map_wanted or large)) if there]
+
+        def overlays_changed(self):
+            self.model.hidden = self.hidden
+            self._arrange()
+            self.canvas.update()
 
         # -- what every pane offers ------------------------------------------------------------ #
         def set_content(self, item, serial, keep=True):
@@ -1308,6 +1325,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 return tr("copied")
             if what not in ("picture", "visible"):
                 raise ValueError("copy takes %s, not %r" % (", ".join(self.COPIES), what))
+            if what == "visible":
+                self.canvas.cursor = None                        # the outline that follows the mouse is no part of it
             image = self.canvas.grab().toImage().convertToFormat(QtGui.QImage.Format.Format_RGB32) if what == "visible" else self.image()
             png = self._png(image)
             _to_clipboard(QtGui, lambda: self._mime(image=image, png=png))

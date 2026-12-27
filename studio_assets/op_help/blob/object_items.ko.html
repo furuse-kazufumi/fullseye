@@ -1,0 +1,43 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">object_items — BLOB <code style="color:#22d3bf">measure</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>데이터 종류</b>: <code style="color:#22d3bf">없음</code> → <code style="color:#22d3bf">table</code>(인자만으로 정해지는 연산자 —— 이미지나 데이터 입력을 받지 않습니다)</p>
+<p style="margin:2px 0 2px 12px">• <b>호출</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.object_items(group: &#x27;str | None&#x27; = None, lang: &#x27;str&#x27; = &#x27;en&#x27;, ndim: &#x27;int | None&#x27; = None) -&gt; &#x27;dict&#x27;</code>(구현을 직접 호출하려면 <code style="color:#22d3bf">import objtable; objtable.object_items(group: &#x27;str | None&#x27; = None, lang: &#x27;str&#x27; = &#x27;en&#x27;, ndim: &#x27;int | None&#x27; = None) -&gt; &#x27;dict&#x27;</code>, 원장에서 가져오려면 <code style="color:#22d3bf">opsblob.get(&quot;object_items&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: 없음(CPU 참조 구현만)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
+<p><code style="color:#22d3bf">object_table</code> 이 재는 항목의 사전: 각 항목의 뜻, 단위, 범위, 값이 나오는 가장 작은 크기.</p>
+<p>&gt; 아래 상세 설명은 원문입니다 —— 요약과 제목은 번역되어 있습니다.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>group : str, optional</p>
+<p>Only this group (<code style="color:#22d3bf">basic</code>, <code style="color:#22d3bf">shape</code>, <code style="color:#22d3bf">moments</code>, <code style="color:#22d3bf">gray</code>, <code style="color:#22d3bf">color</code>, <code style="color:#22d3bf">texture</code>, <code style="color:#22d3bf">pattern</code>) or this one item.</p>
+<p>lang : str</p>
+<p>Language of the definition: <code style="color:#22d3bf">en</code>, <code style="color:#22d3bf">ja</code>, <code style="color:#22d3bf">zh</code>, <code style="color:#22d3bf">tw</code>, <code style="color:#22d3bf">ko</code>, <code style="color:#22d3bf">de</code> or <code style="color:#22d3bf">hi</code>.</p>
+<p>ndim : int, optional</p>
+<p>2 or 3: only the items for pictures or for volumes.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
+<p>dict</p>
+<p>Columns of equal length: <code style="color:#22d3bf">name</code>, <code style="color:#22d3bf">group</code>, <code style="color:#22d3bf">ndim</code> (<code style="color:#22d3bf">&quot;2&quot;</code>, <code style="color:#22d3bf">&quot;3&quot;</code> or <code style="color:#22d3bf">&quot;2 3&quot;</code>), <code style="color:#22d3bf">unit</code> ({L} is the length unit), <code style="color:#22d3bf">range</code>,</p>
+<p><code style="color:#22d3bf">period</code> (of an angle; 0 = does not repeat), <code style="color:#22d3bf">least_pixels</code> (smaller regions get no value), <code style="color:#22d3bf">halcon</code> (the name there when the</p>
+<p>definition is the same), <code style="color:#22d3bf">definition</code>, and what happens when the part lies in another direction: <code style="color:#22d3bf">turning</code> (<code style="color:#22d3bf">&quot;same&quot;</code>: only</p>
+<p>the pixels make it swing a little; <code style="color:#22d3bf">&quot;turns&quot;</code>: it gets another value, as <code style="color:#22d3bf">width</code> does; <code style="color:#22d3bf">&quot;follows&quot;</code>: a place or an angle, it</p>
+<p>moves with the part), <code style="color:#22d3bf">instead</code> (for <code style="color:#22d3bf">&quot;turns&quot;</code>: items that say nearly the same and do not turn), <code style="color:#22d3bf">wobble_10</code>, <code style="color:#22d3bf">wobble_30</code>,</p>
+<p><code style="color:#22d3bf">wobble_100</code>, <code style="color:#22d3bf">wobble_300</code> (for <code style="color:#22d3bf">&quot;same&quot;</code>: how far turning and shifting alone moves the value, as a share of it, for a part so</p>
+<p>many pixels long; the largest of seven measured parts, <code style="color:#22d3bf">nan</code> = no guide), <code style="color:#22d3bf">mirrored</code> (the same for a mirrored copy; <code style="color:#22d3bf">&quot;sign&quot;</code>:</p>
+<p>the value changes its sign) and <code style="color:#22d3bf">scaling</code> (a copy twice as large has 2 to this power times the value; <code style="color:#22d3bf">nan</code> = no such rule).</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Examples</h4>
+<p>&gt;&gt;&gt; object_items(&quot;circularity&quot;)[&quot;definition&quot;]</p>
+<p>[&#x27;4 pi area / perimeter^2, at most 1: 1 for a disc, pi/4 for a square&#x27;]</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideblob:blob_analysis">blob_analysis 패밀리 가이드</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>
+<p style="margin:2px 0 2px 12px">• 샘플 데이터 카탈로그(DL URL / 라이선스) —— 2-D 는 skimage.data(BSD/public)+ 합성, 3-D 는 실데이터 소스(Stanford/PDS 등)의 DL URL.</p>
+<p style="margin:2px 0 2px 12px">• 연산자의 내력·참고문헌 —— 이 연산자 족의 바탕이 된 연구/기법의 출처.</p>
+<p style="margin:2px 0 2px 12px">• 알고리즘의 정전(저자·연도)과 용도는 위의 <b>패밀리 사용 가이드</b>에 적혀 있습니다.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">실행 가능한 예제(이 연산자를 실제로 호출하는 검증된 샘플)</h3>
+<p style="margin:2px 0 2px 12px">• (아직 없음)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">타입이 이어지는 다음 연산자(<code style="color:#22d3bf">table</code> 를 입력으로 받는 것)</h3>
+<p>—</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">같은 카테고리(<code style="color:#22d3bf">measure</code>)</h3>
+<p><a style="color:#22d3bf" href="opblob:blob_features">blob_features</a> · <a style="color:#22d3bf" href="opblob:object_table">object_table</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: objtable.py — BLOB 연산자 레지스트리. 이 op 노트는 <code style="color:#22d3bf">tools/opdocs.py md</code> 가 자동 생성합니다(직접 편집하지 마세요).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

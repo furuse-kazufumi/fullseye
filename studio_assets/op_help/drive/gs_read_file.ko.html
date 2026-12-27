@@ -5,6 +5,7 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: 없음(CPU 참조 구현만)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>3D Gaussian Splatting 파일을 읽고, 가우스의 중심·색·불투명도·크기·방향을 반환합니다.</p>
+<p>고차 색과 다른 열까지 남겨 선택하고 저장하려면 <code style="color:#22d3bf">gs_read</code> / <code style="color:#22d3bf">gs_select</code> / <code style="color:#22d3bf">gs_write</code>.</p>
 <p>지원: <b>INRIA 형식의 .ply</b>(x, y, z, f_dc_0..2, opacity(logit), scale_0..2(log), rot_0..3(wxyz). <code style="color:#22d3bf">gsplat_train_native</code> 의 출력도 이것)와 <b>.splat</b>(1 개 32 바이트: 위치 3×f32, 크기 3×f32, RGBA 4×u8, 회전 4×u8(wxyz, (q·128)+128)).</p>
 <p>Args:</p>
 <p>path: 파일.</p>

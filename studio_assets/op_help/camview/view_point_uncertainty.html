@@ -1,0 +1,24 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">view_point_uncertainty — CAMVIEW <code style="color:#22d3bf">to_space</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>データ種</b>: <code style="color:#22d3bf">camera × keypoints</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>呼び出し</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.view_point_uncertainty(cam, uv, depth=None, *, plane=None, pixel_sd=0.0, depth_sd=0.0, focal_sd=0.0, center_sd=0.0, rotation_sd=0.0, position_sd=0.0) -&gt; &#x27;dict&#x27;</code> (実装を直接呼ぶなら <code style="color:#22d3bf">import camview; camview.view_point_uncertainty(cam, uv, depth=None, *, plane=None, pixel_sd=0.0, depth_sd=0.0, focal_sd=0.0, center_sd=0.0, rotation_sd=0.0, position_sd=0.0) -&gt; &#x27;dict&#x27;</code>、台帳から引くなら <code style="color:#22d3bf">opscamview.get(&quot;view_point_uncertainty&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: なし(CPU 参照実装のみ)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
+<p>画素から出した 3-D の位置の誤差を、大きさと向きで。</p>
+<p>点は <code style="color:#22d3bf">uv</code> (N,2) と <code style="color:#22d3bf">depth</code> (N 個、光軸の向き) から、または <code style="color:#22d3bf">plane=(point, normal)</code> との交点(床の上の位置など)から出す。どちらか 1 つを渡す。誤差はどれも標準偏差で、互いに独立とみなす:</p>
+<p><code style="color:#22d3bf">pixel_sd</code> [px] (u と v それぞれ)・<code style="color:#22d3bf">depth_sd</code> [世界の単位] (1 つか N 個。ステレオなら <code style="color:#22d3bf">z**2 * 視差の誤差 / (f * 基線)</code>)・ <code style="color:#22d3bf">focal_sd</code> [px] (fx と fy に共通)・<code style="color:#22d3bf">center_sd</code> [px] (cx, cy それぞれ)・<code style="color:#22d3bf">rotation_sd</code> [rad] (カメラの x, y, z 軸のまわりそれぞれ。1 度は 0.01745)・<code style="color:#22d3bf">position_sd</code> [世界の単位] (カメラの位置の x, y, z それぞれ)。</p>
+<p>返り値: <code style="color:#22d3bf">points</code> (N,3)・<code style="color:#22d3bf">cov</code> (N,3,3)(世界の系)・<code style="color:#22d3bf">sd</code> (N,3)(誤差の楕円体の半径、大きい順)・<code style="color:#22d3bf">axes</code> (N,3,3) (行 = その向き、世界の単位ベクトル)・<code style="color:#22d3bf">sd_xyz</code> (N,3)(世界の軸ごと)・<code style="color:#22d3bf">along_view</code> (N,)(視線に沿った標準偏差)・ <code style="color:#22d3bf">by_source</code>({原因の名前: (N,) その原因だけの時の sqrt(trace)})・<code style="color:#22d3bf">main_source</code>(N 個、一番効く原因。誤差が全部 0 なら空)・ <code style="color:#22d3bf">ok</code>・<code style="color:#22d3bf">reason</code>。</p>
+<p>一次の伝播なので、誤差が小さい時の値。視線と面がなす角が誤差と同じくらい小さい所(遠くの床)では実際より小さく出るので、面と視線のなす角の誤差が角そのものの 1/5 を超える点には <code style="color:#22d3bf">reason</code> に書く(値は返す)。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>
+<p style="margin:2px 0 2px 12px">• サンプルデータ カタログ(DL URL / ライセンス) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。</p>
+<p style="margin:2px 0 2px 12px">• 演算子の来歴・参考文献 — この op 族の元になった研究/手法の出典。</p>
+<p style="margin:2px 0 2px 12px">• アルゴリズムの正典(著者・年)と用途は上記<b>ファミリ使い方ガイド</b>に記載。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">実行できる例(この op を実際に呼ぶ検証済みサンプル)</h3>
+<p style="margin:2px 0 2px 12px">• (まだありません)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">型が繋がる次の op(<code style="color:#22d3bf">table</code> を入力に取れる)</h3>
+<p><a style="color:#22d3bf" href="opcamview:view_carry_to_points">view_carry_to_points</a> · <a style="color:#22d3bf" href="opcamview:view_carry_to_faces">view_carry_to_faces</a> · <a style="color:#22d3bf" href="opcamview:view_carry_to_image">view_carry_to_image</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同カテゴリ(<code style="color:#22d3bf">to_space</code>)</h3>
+<p><a style="color:#22d3bf" href="opcamview:view_pixels_to_rays">view_pixels_to_rays</a> · <a style="color:#22d3bf" href="opcamview:view_pixels_to_points">view_pixels_to_points</a> · <a style="color:#22d3bf" href="opcamview:view_ray_hits">view_ray_hits</a> · <a style="color:#22d3bf" href="opcamview:view_region_to_points">view_region_to_points</a> · <a style="color:#22d3bf" href="opcamview:view_box_to_floor">view_box_to_floor</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: camview.py — CAMVIEW operator registry. この per-op ノートは <code style="color:#22d3bf">tools/opdocs.py md</code> が自動生成(手編集しない)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

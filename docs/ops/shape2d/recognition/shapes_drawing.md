@@ -8,7 +8,7 @@ gpu: なし
 examples: [shape_recognition_redraw]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.5  # fullseye lib version this note was generated for
+version: 1.3.6  # fullseye lib version this note was generated for
 ---
 
 # shapes_drawing — SHAPE2D `recognition` op
@@ -60,7 +60,7 @@ Raises: ValueError(表でない、形が 1 つも無い、単位が mm に直せ
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[from_xld](../descriptor/from_xld.md)
+[from_xld](../descriptor/from_xld.md) · [select_rows](../select/select_rows.md) · [group_kmeans](../group/group_kmeans.md) · [group_density](../group/group_density.md) · [group_mixture](../group/group_mixture.md) · [group_count](../group/group_count.md) · [group_assign](../group/group_assign.md)
 
 ## 同カテゴリ(`recognition`)
 

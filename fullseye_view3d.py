@@ -1711,6 +1711,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
         p.fillPath(path, QtGui.QColor(ink))
 
     from fullseye_view_cube import cube_class
+    from fullseye_view_nook import nook_class
+    from fullseye_view_overlays import Overlays
 
     def side(name):
         """What stands on a side of the cube."""
@@ -1718,13 +1720,16 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
     def tip(names):
         """The words of the tool tip: the sides that are seen from there, or what an arrow does."""
+        if names in ("hide", "show"):
+            return tr("Always show the cube" if names == "show" else "Hide the cube (it comes in its corner)")
         if isinstance(names, str):
             return tr("First view" if names == "home" else "Turn the picture by 45°" if names.startswith("roll") else "Turn by 45°")
         return tr("Look from: %s") % " + ".join(side(n) for n in names)
 
     CUBE = cube_class(QtWidgets, QtGui, QtCore, turned, studio_theme.colour, side, tip)
+    NOOK = nook_class(QtWidgets, QtGui, QtCore)
 
-    class Pane3D(studio._viewer3d_class(QtWidgets, QtGui, QtCore)):
+    class Pane3D(Overlays, studio._viewer3d_class(QtWidgets, QtGui, QtCore)):
         """Studio's 3-D viewer with surfaces instead of dots, the view that the agent asks for, and a scale.
 
         Left drag turns, Shift + drag or the middle button moves, the wheel zooms at the mouse, a double click shows everything,
@@ -1737,6 +1742,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
         status = QtCore.Signal(str)
         view_changed = QtCore.Signal()
         said = QtCore.Signal(str)
+        cube_kept = QtCore.Signal(bool)                                    # the person wants the cube always there, or hidden
 
         file_name = "view3d.png"
         scene = fitted = None                                              # what is shown; the content to whose size "fit" belongs
@@ -1766,6 +1772,38 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self._cube.turn.connect(self._turn)
             self._cube.home.connect(self.reset_view)
             self._cube.rolled.connect(self._roll_by)
+            self._cube.keep.connect(lambda: self.cube_kept.emit(self._cube.hides))
+            self._nook = NOOK(self, self._cube, self._cube.sign, lambda: self._cube._press is not None)
+            self._aside = (0, 0, 0, 0)                                     # what may come out over the pane: left, top, right, bottom
+
+        # -- the cube in its corner ------------------------------------------------------ #
+        def set_cube(self, corner, hides, aside=(0, 0, 0, 0)):
+            """*corner*: "top_right", "top_left", "bottom_right" or "bottom_left". *hides*: it comes when the mouse is there.
+            *aside*: pixels at the left, top, right and bottom that other things of the window need for a while."""
+            self._aside = tuple(aside)
+            self._cube.corner, self._cube.hides = corner, hides
+            self._nook.choose(corner, hides)
+            self._lay_cube()
+            self._cube.update()
+            self.update()                                                  # the colour scale is below the cube, or in the middle
+
+        def _lay_cube(self):
+            strip = 6 + 26 * len(self.tool_actions()) + 10
+            self._cube.fit_into(self.width(), self.height())
+            left, top, right, bottom = self._aside
+            corner = self._nook.corner
+            if corner.startswith("bottom"):
+                bottom = max(bottom, 88)                                   # above the axes, the scale and the words for the mouse
+            if corner == "bottom_right" and self._scaled():
+                right += 74                                                # beside the colour scale
+            if corner == "top_left":
+                top = max(top, 26)                                         # below the sign of a pinned window
+            self._nook.lay((left + 4, top + 4, self.width() - right - 4, self.height() - bottom - 4),
+                           self.width() >= strip + self._cube.width() and self.height() >= 200)
+
+        def _scaled(self):
+            """Is there a colour scale at the right?"""
+            return bool(self.scene is not None and self.scene.scale and self.width() >= 340 and self.height() >= 200)
 
         # -- actions ------------------------------------------------------------------- #
         def _build_actions(self):
@@ -1788,10 +1826,10 @@ def pane_class(QtWidgets, QtGui, QtCore):
             make("fit", "Fit to window", "Fit to window", "fit", self.fit, "Ctrl+0")
             make("zoom_in", "Zoom in", "Zoom this window in", "zin", lambda: self.zoom(1.25), "Ctrl+=", "Ctrl++")
             make("zoom_out", "Zoom out", "Zoom this window out", "zout", lambda: self.zoom(0.8), "Ctrl+-")
-            make("copy", "Copy image", "Copy this window's image to the clipboard", "copy", lambda: self.said.emit(self.copy()), "Ctrl+C")
+            make("copy", "Copy as seen in the window", "Copy as seen in the window", "copy", lambda: self.said.emit(self.copy()), "Ctrl+C")
             make("copy_light", "Copy in light colours", "Copy in light colours", None, lambda: self.said.emit(self.copy("light")))
             make("copy_value", "Copy position", "Copy position", None, self._copy_position)
-            make("save", "Save image…", "Save image…", "save", self.save_dialog, "Ctrl+S")
+            make("save", "Save as seen in the window…", "Save as seen in the window…", "save", self.save_dialog, "Ctrl+S")
             views = QtWidgets.QMenu(self)
             for number, (word, text) in enumerate(_BUTTONS.items(), 1):
                 make(word, text, text, None, lambda w=word: self.look(*VIEWS[w]), str(number)).setCheckable(True)
@@ -1824,6 +1862,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 scene = scene_of(item)
             middle = None if old is None else old.data(self._center)
             self.scene, self.serial = scene, serial
+            self._lay_cube()                                               # with or without a colour scale
             self._P, self._F, self._edges = scene.P, scene.F, scene.F      # Studio's keys ask only how many and whether there is a mesh
             larger, self._radius = scene.radius / self._radius, scene.radius
             self._index, self._first, self.cursor = None, 0, None
@@ -2176,8 +2215,6 @@ def pane_class(QtWidgets, QtGui, QtCore):
             p.setRenderHint(QtGui.QPainter.RenderHint.SmoothPixmapTransform, self._shown < self.devicePixelRatioF())
             p.drawImage(QtCore.QRectF(self.rect()), self._frame)
             self._write(p)
-            if self.mark is not None:
-                self._cross(p)
             if (self._drag is not None and self._drag[0] == "orbit" or self._cube._press is not None) and not self._fp:
                 about = self.about()
                 x, y, _, _ = self.camera().project(np.asarray(self._center if about is None else about, float)[None], self.width(), self.height())
@@ -2190,9 +2227,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 p.setBrush(accent)
                 p.setPen(Qt.PenStyle.NoPen)
                 p.drawEllipse(spot, 2.6, 2.6)
-            if self._about == "origin" and not self._fp:
-                self._draw_origin(p)
-            if self._fp or self._untouched and self.underMouse():
+            if not self.tidy and (self._fp or self._untouched and self.underMouse()):
                 self._hint(p)
             p.end()
             self.painted.emit(self.serial)
@@ -2214,8 +2249,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 p.drawText(QtCore.QPointF(x[i] + 3, y[i] - 3), name)
 
         def _write(self, p, light=False):
-            """Axes, scale and colour scale. They are also part of a copied picture."""
-            w, h, m, cam = self.width(), self.height(), self.scene.meta, self.camera()
+            """Axes, scale, colour scale and the mark, as far as they are not hidden. They are also part of a copied picture."""
+            w, h, m, cam, seen = self.width(), self.height(), self.scene.meta, self.camera(), self.overlays()
             ink = QtGui.QColor("#23272e" if light else studio_theme.colour("text"))
             ground = QtGui.QColor("#ffffff" if light else studio_theme.colour("bg0"))
             metrics = QtGui.QFontMetrics(p.font())
@@ -2230,9 +2265,11 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 p.drawLines([QtCore.QLineF(*e) for e in ends])
             R = cam.turn()
             left = 10.0
-            if h > 160:                                                    # the axes of the data
+            if h > 160:
+                left = 84.0                                                # the place of the axes stays free: nothing moves when they are hidden
+            if seen.get("axes") and h > 160:                               # the axes of the data
                 axes = self.scene.axes / np.linalg.norm(self.scene.axes, axis=0)
-                x0, y0, arm, left, named = 40.0, h - 42.0, 22.0, 84.0, []
+                x0, y0, arm, named = 40.0, h - 42.0, 22.0, []
                 for i in sorted(range(3), key=lambda k: -float(R[2] @ axes[:, k])):
                     dx, dy = float(R[0] @ axes[:, i]) * arm, float(R[1] @ axes[:, i]) * arm
                     colour, far = QtGui.QColor(("#e5484d", "#30a46c", "#3e8bff")[i]), math.hypot(dx, dy)
@@ -2243,7 +2280,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                         x += 11 * any(math.dist((x, y), v) < 10 for v in named)
                         named.append((x, y))
                         text(x - 0.5 * metrics.horizontalAdvance("xyz"[i]), y + 0.3 * metrics.height(), "xyz"[i], colour)
-            if not self._fp:                                               # how long is that?
+            if seen.get("scale"):                                         # how long is that?
                 pixels, unit = self._pixels(), m.get("unit_xy", m["unit"])
                 length = _nice(min(140.0, 0.3 * w) / pixels)
                 right, y0 = left + length * pixels, h - 14.0
@@ -2254,9 +2291,10 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 if m["what"] == "height" and self.scene.stretch != 1.0:
                     words += "   ·   " + tr("heights × %s") % _number(self.scene.stretch)
                 text(left, y0 - 8, words)
-            if self.scene.scale and w >= 340 and h >= 200:                 # what the colours mean
+            if seen.get("colours"):                                       # what the colours mean
                 name, low, high, unit, beyond = self.scene.scale
-                top = 0.0 if self._cube.isHidden() else self._cube.geometry().bottom() + 32.0
+                over = self._nook.fits and self._nook.corner == "top_right"      # also while the cube hides: nothing moves when it comes
+                top = self._cube.geometry().bottom() + 32.0 if over else 0.0
                 tall = min(220.0, 0.45 * h, h - top - 40.0)
                 x0, y0 = w - 24.0, max(0.5 * (h - tall), top)
                 ramp, colours = QtGui.QLinearGradient(0, y0 + tall, 0, y0), self.scene.ramp()
@@ -2274,6 +2312,16 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     text(x0 - 7 - metrics.horizontalAdvance(words), y + 0.3 * metrics.height(), words)
                 words = " ".join(v for v in (name, "[%s]" % unit if unit else "") if v)
                 text(w - 13 - metrics.horizontalAdvance(words), y0 - 12, words)
+            if seen.get("mark"):
+                self._cross(p)
+            if seen.get("axes") and self._about == "origin" and not self._fp:
+                self._draw_origin(p)
+
+        def present(self):
+            if self.scene is None:
+                return ()
+            return [name for name, there in (("mark", self.mark is not None), ("axes", self.height() > 160 or self._about == "origin" and not self._fp),
+                                             ("scale", not self._fp), ("colours", self._scaled())) if there]
 
         def _cross(self, p):
             """The point that the person has marked."""
@@ -2452,10 +2500,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         def resizeEvent(self, e):
             super().resizeEvent(e)
-            strip = 6 + 26 * len(self.tool_actions()) + 10                 # the buttons of the window are on the left
-            self._cube.fit_into(self.width(), self.height())
-            self._cube.setVisible(self.width() >= strip + self._cube.width() and self.height() >= 200)
-            self._cube.move(self.width() - self._cube.width() - 4, 4)
+            self._lay_cube()
             if self.scene is not None:
                 self._fit() if self.mode == "fit" else self._set_middle()
                 self._say()
@@ -2494,7 +2539,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             else:
                 raise ValueError("copy takes picture, light or value, not %r" % (what,))
             QtGui.QGuiApplication.clipboard().setMimeData(data)
-            return tr("copied")
+            return tr("copied") if what == "value" else self.without(tr("copied"))
 
         def _copy_position(self):
             try:
@@ -2539,7 +2584,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
         def save_dialog(self):
             """Ask for a file name without blocking the viewer (no nested event loop)."""
             more = _DATA_FILES[self.scene.what] if self.scene is not None else ()
-            dialog = QtWidgets.QFileDialog(self.window(), tr("Save image…").rstrip("…"), self.file_name, ";;".join(
+            dialog = QtWidgets.QFileDialog(self.window(), tr("Save as seen in the window…").rstrip("…"), self.file_name, ";;".join(
                 ["PNG (*.png)", "JPEG (*.jpg *.jpeg)", "TIFF (*.tif *.tiff)"] + ["%s (*%s)" % (v[1:].upper(), v) for v in more]))
             dialog.setAcceptMode(QtWidgets.QFileDialog.AcceptMode.AcceptSave)
             dialog.setDefaultSuffix("png")
@@ -2557,7 +2602,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             except Exception as exc:                                       # noqa: BLE001 - the person gets the reason, the window stays
                 self.said.emit(tr("not saved: %s") % (str(exc) or type(exc).__name__))
             else:
-                self.said.emit(tr("saved: %s") % os.path.basename(path))
+                self.said.emit(self.saved(tr("saved: %s") % os.path.basename(path), path))
 
         @staticmethod
         def thumbnail(item, width, height):

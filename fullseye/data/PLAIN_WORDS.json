@@ -1,0 +1,742 @@
+{
+ "about": "Everyday words -> the technical words of op names and summaries, for op search (Review 087 SEARCH-PLAIN). One entry per idea: 'plain' are phrases a user may type (any language, matched as substrings after folding case and width); 'terms' are added to the query. Add words to an entry or add entries; keep whole questions out.",
+ "entries": [
+  {
+   "plain": [
+    "直径",
+    "穴の大きさ",
+    "丸の大きさ",
+    "直径",
+    "지름",
+    "Durchmesser",
+    "व्यास"
+   ],
+   "terms": [
+    "circle",
+    "diameter",
+    "fit circle",
+    "円",
+    "当てはめ"
+   ]
+  },
+  {
+   "plain": [
+    "ピント",
+    "ボケてる",
+    "ぼけてる",
+    "ボケている",
+    "对焦",
+    "對焦",
+    "초점",
+    "scharf ist"
+   ],
+   "terms": [
+    "focus",
+    "blur",
+    "sharpness",
+    "MTF",
+    "焦点"
+   ]
+  },
+  {
+   "plain": [
+    "くっきり",
+    "ぼけた",
+    "ボケた",
+    "手ブレ",
+    "手ぶれ",
+    "blurry",
+    "sharper",
+    "模糊",
+    "변하게",
+    "흐릿",
+    "선명",
+    "unscharf",
+    "schärfen",
+    "धुंधली"
+   ],
+   "terms": [
+    "deblur",
+    "deconvolution",
+    "sharpen",
+    "unsharp",
+    "Wiener"
+   ]
+  },
+  {
+   "plain": [
+    "動き",
+    "動いた",
+    "运动",
+    "移動",
+    "움직임",
+    "Bewegung"
+   ],
+   "terms": [
+    "optical flow",
+    "flow",
+    "オプティカルフロー"
+   ]
+  },
+  {
+   "plain": [
+    "レンズを設計",
+    "レンズ設計",
+    "镜头设计",
+    "렌즈 설계",
+    "Linsendesign"
+   ],
+   "terms": [
+    "optimize lens",
+    "lens optimization",
+    "merit function",
+    "レンズ 最適化"
+   ]
+  },
+  {
+   "plain": [
+    "色で",
+    "赤い",
+    "青い",
+    "緑の",
+    "by color",
+    "red parts",
+    "按颜色",
+    "색으로",
+    "nach Farbe",
+    "रंग के आधार"
+   ],
+   "terms": [
+    "color",
+    "hue",
+    "color segmentation",
+    "classify color",
+    "色"
+   ]
+  },
+  {
+   "plain": [
+    "ウェーブレット",
+    "小波",
+    "웨이블릿"
+   ],
+   "terms": [
+    "wavelet",
+    "denoise",
+    "ウェーブレット"
+   ]
+  },
+  {
+   "plain": [
+    "傷",
+    "キズ",
+    "欠陥",
+    "划痕",
+    "刮痕",
+    "흠집",
+    "Kratzer"
+   ],
+   "terms": [
+    "defect",
+    "scratch",
+    "anomaly",
+    "surface defect",
+    "欠陥"
+   ]
+  },
+  {
+   "plain": [
+    "数を数え",
+    "数える",
+    "いくつある",
+    "数一数",
+    "数量",
+    "개수",
+    "zählen",
+    "गिनना"
+   ],
+   "terms": [
+    "count",
+    "blob count",
+    "connected components",
+    "label",
+    "個数"
+   ]
+  },
+  {
+   "plain": [
+    "文字を読",
+    "文字を読み取",
+    "文字",
+    "글자",
+    "Text im Bild"
+   ],
+   "terms": [
+    "OCR",
+    "read text",
+    "character",
+    "文字認識"
+   ]
+  },
+  {
+   "plain": [
+    "回転",
+    "回す",
+    "旋转",
+    "旋轉",
+    "회전",
+    "drehen"
+   ],
+   "terms": [
+    "rotate image",
+    "rotation",
+    "回転"
+   ]
+  },
+  {
+   "plain": [
+    "ムラ",
+    "むら",
+    "uneven",
+    "不均匀",
+    "얼룩",
+    "ungleichmäßig",
+    "असमान"
+   ],
+   "terms": [
+    "shading",
+    "flat field",
+    "background",
+    "illumination",
+    "シェーディング"
+   ]
+  },
+  {
+   "plain": [
+    "バーコード",
+    "条形码",
+    "바코드",
+    "Strichcode"
+   ],
+   "terms": [
+    "barcode",
+    "decode barcode",
+    "バーコード"
+   ]
+  },
+  {
+   "plain": [
+    "二维码",
+    "QR 碼"
+   ],
+   "terms": [
+    "QR code",
+    "QR",
+    "decode"
+   ]
+  },
+  {
+   "plain": [
+    "平面",
+    "床の面",
+    "Ebene",
+    "समतल",
+    "평면"
+   ],
+   "terms": [
+    "fit plane",
+    "plane",
+    "RANSAC",
+    "平面"
+   ]
+  },
+  {
+   "plain": [
+    "点群",
+    "点云",
+    "점군",
+    "Punktwolke",
+    "पॉइंट क्लाउड"
+   ],
+   "terms": [
+    "point cloud",
+    "3D",
+    "点群"
+   ]
+  },
+  {
+   "plain": [
+    "ノイズ",
+    "雑音",
+    "ざらざら",
+    "噪声",
+    "雜訊",
+    "잡음",
+    "Rauschen"
+   ],
+   "terms": [
+    "denoise",
+    "noise",
+    "median",
+    "bilateral",
+    "smooth"
+   ]
+  },
+  {
+   "plain": [
+    "輪郭の線",
+    "エッジ",
+    "边缘",
+    "가장자리",
+    "Kanten",
+    "किनारे"
+   ],
+   "terms": [
+    "edge",
+    "edge detection",
+    "Canny",
+    "エッジ"
+   ]
+  },
+  {
+   "plain": [
+    "白黒に分け",
+    "明るい所だけ",
+    "black and white",
+    "二值化",
+    "이진화",
+    "binarisieren"
+   ],
+   "terms": [
+    "threshold",
+    "binarize",
+    "二値化"
+   ]
+  },
+  {
+   "plain": [
+    "同じ形",
+    "見本と同じ",
+    "模板",
+    "樣板",
+    "템플릿",
+    "Vorlage"
+   ],
+   "terms": [
+    "template matching",
+    "NCC",
+    "find model",
+    "パターンマッチング"
+   ]
+  },
+  {
+   "plain": [
+    "コントラスト",
+    "見やすく",
+    "直方图",
+    "대비",
+    "Kontrast"
+   ],
+   "terms": [
+    "equalize",
+    "histogram equalization",
+    "contrast",
+    "コントラスト"
+   ]
+  },
+  {
+   "plain": [
+    "線の中心",
+    "細線化",
+    "one pixel wide",
+    "骨架",
+    "골격",
+    "Skelett"
+   ],
+   "terms": [
+    "skeleton",
+    "thinning",
+    "細線化"
+   ]
+  },
+  {
+   "plain": [
+    "大きさにしたい",
+    "拡大縮小",
+    "缩放",
+    "크기 조절",
+    "Bildgröße",
+    "आकार बदलना"
+   ],
+   "terms": [
+    "zoom",
+    "resize",
+    "scale image",
+    "拡大"
+   ]
+  },
+  {
+   "plain": [
+    "周波数",
+    "フーリエ",
+    "傅里叶",
+    "푸리에",
+    "Fourier"
+   ],
+   "terms": [
+    "FFT",
+    "Fourier",
+    "frequency",
+    "周波数"
+   ]
+  },
+  {
+   "plain": [
+    "直線",
+    "まっすぐな線",
+    "直线",
+    "직선",
+    "gerade Linien"
+   ],
+   "terms": [
+    "line",
+    "Hough line",
+    "fit line",
+    "直線"
+   ]
+  },
+  {
+   "plain": [
+    "校正",
+    "キャリブレーション",
+    "标定",
+    "보정",
+    "kalibrieren"
+   ],
+   "terms": [
+    "camera calibration",
+    "calibration",
+    "校正"
+   ]
+  },
+  {
+   "plain": [
+    "奥行き",
+    "2台のカメラ",
+    "ステレオ",
+    "two cameras",
+    "双目",
+    "스테레오",
+    "zwei Kameras"
+   ],
+   "terms": [
+    "stereo",
+    "disparity",
+    "depth",
+    "視差"
+   ]
+  },
+  {
+   "plain": [
+    "重ね合わせ",
+    "位置合わせ",
+    "配准",
+    "정합",
+    "ausrichten"
+   ],
+   "terms": [
+    "registration",
+    "ICP",
+    "align",
+    "位置合わせ"
+   ]
+  },
+  {
+   "plain": [
+    "面積",
+    "面积",
+    "면적",
+    "Fläche",
+    "क्षेत्रफल"
+   ],
+   "terms": [
+    "area",
+    "area center",
+    "面積"
+   ]
+  },
+  {
+   "plain": [
+    "穴を埋め",
+    "穴をふさ",
+    "填充孔",
+    "구멍",
+    "Löcher"
+   ],
+   "terms": [
+    "fill holes",
+    "fill up",
+    "穴埋め"
+   ]
+  },
+  {
+   "plain": [
+    "ゴミ",
+    "小さい領域",
+    "specks",
+    "杂点",
+    "雜點",
+    "작은 점",
+    "kleine Objekte"
+   ],
+   "terms": [
+    "remove small",
+    "select shape",
+    "area filter",
+    "小領域除去"
+   ]
+  },
+  {
+   "plain": [
+    "切り出",
+    "トリミング",
+    "裁剪",
+    "자르기",
+    "zuschneiden"
+   ],
+   "terms": [
+    "crop",
+    "crop part",
+    "切り出し"
+   ]
+  },
+  {
+   "plain": [
+    "グレーに",
+    "白黒写真",
+    "灰度",
+    "회색조",
+    "Graustufen",
+    "ग्रे"
+   ],
+   "terms": [
+    "gray",
+    "rgb to gray",
+    "グレー"
+   ]
+  },
+  {
+   "plain": [
+    "端の位置",
+    "縁の間",
+    "between two edges",
+    "两条边",
+    "모서리 사이",
+    "zwei Kanten"
+   ],
+   "terms": [
+    "measure pairs",
+    "edge position",
+    "measure pos",
+    "エッジ位置"
+   ]
+  },
+  {
+   "plain": [
+    "反転",
+    "ネガ",
+    "反色",
+    "반전",
+    "invertieren"
+   ],
+   "terms": [
+    "invert image",
+    "invert",
+    "反転"
+   ]
+  },
+  {
+   "plain": [
+    "ガンマ",
+    "中間の明るさ",
+    "伽马",
+    "감마"
+   ],
+   "terms": [
+    "gamma",
+    "gamma correction",
+    "ガンマ"
+   ]
+  },
+  {
+   "plain": [
+    "最適化",
+    "优化",
+    "最佳化",
+    "최적화",
+    "optimieren"
+   ],
+   "terms": [
+    "optimize",
+    "optimization",
+    "最適化"
+   ]
+  },
+  {
+   "plain": [
+    "くっついた",
+    "接触して",
+    "touching",
+    "粘连",
+    "黏在一起",
+    "붙어 있는",
+    "berührende"
+   ],
+   "terms": [
+    "watershed",
+    "split touching",
+    "分離"
+   ]
+  },
+  {
+   "plain": [
+    "スキャン結果",
+    "スキャンした点",
+    "レーザースキャン",
+    "ライダー",
+    "Scandaten",
+    "扫描数据",
+    "掃描資料",
+    "스캔 데이터"
+   ],
+   "terms": [
+    "point cloud",
+    "点群"
+   ]
+  },
+  {
+   "plain": [
+    "3Dモデル",
+    "立体モデル",
+    "3D-Modell",
+    "三维模型",
+    "三維模型",
+    "3D 모델"
+   ],
+   "terms": [
+    "mesh",
+    "メッシュ"
+   ]
+  },
+  {
+   "plain": [
+    "スプラット",
+    "3DGS",
+    "スプラッティング",
+    "高斯泼溅",
+    "高斯潑濺",
+    "스플랫"
+   ],
+   "terms": [
+    "gaussian splatting",
+    "3DGS",
+    "ガウス"
+   ]
+  },
+  {
+   "plain": [
+    "かたまり",
+    "ひとかたまり",
+    "団子",
+    "一团",
+    "一團",
+    "덩어리",
+    "Haufen"
+   ],
+   "terms": [
+    "cluster",
+    "クラスタ",
+    "groups"
+   ]
+  },
+  {
+   "plain": [
+    "仲間分け",
+    "大中小に",
+    "似た物同士",
+    "種類ごとに分け",
+    "分成几类",
+    "分成幾類",
+    "끼리 나누",
+    "in Gruppen einteilen"
+   ],
+   "terms": [
+    "group",
+    "kmeans",
+    "table rows"
+   ]
+  },
+  {
+   "plain": [
+    "輪切り",
+    "切り口",
+    "切口",
+    "절단면",
+    "Schnittfläche"
+   ],
+   "terms": [
+    "cut plane",
+    "section",
+    "断面"
+   ]
+  },
+  {
+   "plain": [
+    "押し出し",
+    "押し出す",
+    "厚みを付け",
+    "厚みをつけ",
+    "拉伸成",
+    "두께를 주"
+   ],
+   "terms": [
+    "extrude",
+    "polygon",
+    "mesh"
+   ]
+  },
+  {
+   "plain": [
+    "隠れている",
+    "隠されて",
+    "陰になって",
+    "被挡住",
+    "被擋住",
+    "被遮挡",
+    "被遮擋",
+    "가려진",
+    "verdeckt"
+   ],
+   "terms": [
+    "hidden",
+    "visible",
+    "occlusion"
+   ]
+  },
+  {
+   "plain": [
+    "浮いた点",
+    "変な点",
+    "飛んだ点",
+    "杂点",
+    "雜點",
+    "튀는 점"
+   ],
+   "terms": [
+    "outlier",
+    "point cloud",
+    "外れ"
+   ]
+  }
+ ]
+}

@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_kendama]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.5  # fullseye lib version this note was generated for
+version: 1.3.6  # fullseye lib version this note was generated for
 ---
 
 # gs_render — DRIVE `gsplat` op
@@ -26,6 +26,9 @@ J = [[fx/d, 0, fx·x/d²], [0, −fy/d, −fy·y/d²]]、(3) 半径 r = ⌈3 √
 画素ごとに α = min(0.99, o · exp(−½ Δᵀ Σ'⁻¹ Δ))(α < 1/255 は捨てる)、(4) 画素ごとに深さの順で手前から
 C = Σ c_i α_i T_i、T_i = Π_{j<i}(1 − α_j)、背景 = (1 − Σ α_i T_i) · sky。色は Lambert(world_camera と同じ ambient + (1 − ambient)|n·l|、
 光はカメラ系)。すべて配列演算(ガウシアン × 窓の画素の組を平らに並べ、画素 → 深さで並べて群ごとの累積和で T を出す)。
+
+``gs_read`` / ``gs_read_file`` の dict(``xyz`` / ``scale`` / ``rot`` / ``rgb`` / ``opacity``)もそのまま描ける。写真から作った 3DGS の
+色は光を含んでいるので、``light`` と ``ambient`` は使わない(視点で変わる高次の色は描かない)。
 
 返り値: ``color`` (H,W,3)・``alpha`` (H,W)(= Σ α_i T_i)・``depth`` (H,W)(α で重みづけた深さ / alpha、alpha < 0.5 は NaN)・
 ``label`` (H,W)(重み最大のガウシアンのラベル、alpha < 0.5 は −1)・``n_pairs``・``n_visible``。

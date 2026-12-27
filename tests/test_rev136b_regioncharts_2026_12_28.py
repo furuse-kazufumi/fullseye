@@ -11,6 +11,7 @@ import numpy as np
 import pytest
 
 import fullseye_view_chart_model as charts
+import fullseye_view_conditions as conditions
 import fullseye_view_features_measure as measuring
 import fullseye_view_features_model as features
 import fullseye_view_levels as levels
@@ -98,6 +99,43 @@ def test_numbers_beyond_64_bits_are_refused():
         table_of(np.array([[0.0, 2.0 ** 64]]))
 
 
+# -- 20: Esc while dragging ---------------------------------------------------------------------------------------------------- #
+@pytest.mark.parametrize("where", ["area > 4", "area > 4 and area < 20", "area == 9", "area >= 4 then top(area, 2)", "not (area > 9)", ""])
+def test_a_drag_that_is_given_up_leaves_no_trace(pane_type, where):
+    from PySide6 import QtCore
+    pane = pane_type()
+    pane.set_content(features.pack(three(), labels=True, columns="area", where=where, limits="area 5..15"), 1)
+    table, model = pane.table, pane.model
+    before = str(model.condition), model.passing.tolist(), [r.text() for r in model.board.rows], model.board.mode, dict(model.limits)
+    box = QtCore.QRect(10, 20, 100, 30)
+    for limits in (False, True):
+        for x in (12, box.left() + round(model.part_of("area", 4) * 99), 60):
+            table._begin_drag("area", box, x, limits)
+            table._drag_to(x + 23)
+            assert table.give_back()
+            assert (str(model.condition), model.passing.tolist(), [r.text() for r in model.board.rows], model.board.mode, dict(model.limits)) == before
+    assert pane.field.text() == before[0]
+
+
+def test_a_drag_on_the_board_that_is_given_up(pane_type):
+    from PySide6 import QtCore, QtGui
+    pane = pane_type()
+    pane.resize(900, 600)
+    pane.set_content(features.pack(three(), labels=True, columns="area", where="area > 4 and area < 20"), 1)
+    pane.show_board()
+    bars = pane.board.rows[0].bars
+    kinds, left = QtCore.QEvent.Type, QtCore.Qt.MouseButton.LeftButton
+
+    def mouse(kind, x):
+        spot = QtCore.QPointF(x, bars.height() / 2)
+        return QtGui.QMouseEvent(kind, spot, spot, left, left, QtCore.Qt.KeyboardModifier.NoModifier)
+    bars.mousePressEvent(mouse(kinds.MouseButtonPress, bars.box().left() + 2))
+    bars.mouseMoveEvent(mouse(kinds.MouseMove, bars.box().left() + bars.box().width() // 2))
+    assert str(pane.model.condition) != "area > 4 and area < 20"
+    assert bars.give_back()
+    assert str(pane.model.condition) == "area > 4 and area < 20" and pane.model.numbers[pane.model.passing].tolist() == [2]
+
+
 # -- 29: what several parts for one column leave --------------------------------------------------------------------------------- #
 def bars_at(angles):
     """A line of 11 pixels for each direction."""
@@ -108,20 +146,27 @@ def bars_at(angles):
     return labels
 
 
-@pytest.mark.parametrize("text, span", [
-    ("orientation_deg >= 45 and orientation_deg <= -45", ()),
-    ("orientation_deg >= -45 and orientation_deg <= 45", (-45, 45)),
-    ("area >= 10 and area <= 5", ()),
-    ("area > 5 and area <= 5", ()),
-    ("area >= 5 and area <= 5", (5, 5)),
-    ("area > 5 and area < 9 and area >= 6", (6, 9)),
+@pytest.mark.parametrize("text, span, pieces", [
+    ("orientation_deg >= 45 and orientation_deg <= -45", (), []),
+    ("orientation_deg >= -45 and orientation_deg <= 45", (-45, 45), [(-45, 45)]),
+    ("orientation_deg in [45, -45] and orientation_deg >= 60", (60, math.inf), [(60, math.inf)]),
+    ("orientation_deg in [45, -45] and orientation_deg in [60, -30]", (60, -45), [(-math.inf, -45), (60, math.inf)]),
+    ("orientation_deg in [45, -45] and orientation_deg in [-60, 60]", (), [(-60, -45), (45, 60)]),
+    ("orientation_deg in [45, -45]", (45, -45), [(-math.inf, -45), (45, math.inf)]),
+    ("area >= 10 and area <= 5", (), []),
+    ("area > 5 and area <= 5", (), []),
+    ("area >= 5 and area <= 5", (5, 5), [(5, 5)]),
+    ("area > 5 and area < 9 and area >= 6", (6, 9), [(6, 9)]),
 ])
-def test_the_span_of_a_column_is_what_all_parts_leave(text, span):
+def test_the_span_of_a_column_is_what_all_parts_leave(text, span, pieces):
     model = table_of(bars_at([0, 30, 50, 90, -50, -30]), where=text)
     key = text.split()[0]
-    assert model.condition.span(key) == span
+    assert model.condition.span(key) == span and model.condition.pieces(key) == pieces
+    inside = [any(a <= v <= b for a, b in pieces) for v in model.value(key).tolist()]
+    if ">" not in text.replace(">=", ""):
+        assert model.passing.tolist() == inside
     if not span:
-        assert not model.passing.any()
+        assert {conditions.under(model, key, span, x, 100) for x in range(0, 100, 7)} == {conditions.NEW}
 
 
 def test_a_condition_that_leaves_nothing_is_drawn_and_can_be_dragged(pane_type):
@@ -130,10 +175,17 @@ def test_a_condition_that_leaves_nothing_is_drawn_and_can_be_dragged(pane_type):
     pane.resize(700, 400)
     pane.set_content(features.pack(bars_at([0, 90]), labels=True, columns="orientation_deg", where="orientation_deg >= 45 and orientation_deg <= -45"), 1)
     pane.grab()
-    pane.table._begin_drag("orientation_deg", QtCore.QRect(0, 0, 100, 30), 20, False)
-    pane.table._drag_to(110)
+    pane.table._begin_drag("orientation_deg", QtCore.QRect(0, 0, 100, 30), 40, False)
+    pane.table._drag_to(60)
     low, high = pane.model.condition.span("orientation_deg")
-    assert 0 < low < 90 and high == np.inf and pane.model.passing.tolist() == [False, True]
+    assert -90 < low < 0 < high < 90 and pane.model.passing.tolist() == [True, False]
+
+
+def test_about_a_direction_near_the_end_of_the_axis():
+    row = conditions.Row("orientation_deg", "near", 88, (5, False))
+    assert row.span() == (83, -87)
+    assert conditions.Row("orientation_deg", "near", 10, (5, False)).span() == (5, 15)
+    assert conditions.Row("orientation_deg", "near", 10, (95, False)).span() == (-90, 90)
 
 
 # -- 30: contrast beside regions of another layer ---------------------------------------------------------------------------------- #
@@ -272,6 +324,20 @@ def test_a_region_at_the_border_of_the_picture_keeps_its_outline(pane_type):
 def test_a_histogram_counts_nothing_beside_its_ends(values, low, high):
     counts, edges = levels.histogram(values, 7, low, high)
     assert counts.sum() == np.count_nonzero((values >= low) & (values <= high)) and len(edges) == len(counts) + 1
+
+
+# -- 66: a condition on the number of a region on the board -------------------------------------------------------------------------------------- #
+@pytest.mark.parametrize("where, stay", [("number == 2", [2]), ("number in [2, 3] and area > 9", [3]), ("number >= 2 and number <= 2", [2]),
+                                         ("number == 1 or area > 9", [1, 3]), ("top(number, 1)", [3])])
+def test_the_board_shows_a_condition_on_the_number(pane_type, where, stay):
+    pane = pane_type()
+    pane.resize(900, 600)
+    pane.set_content(features.pack(three(), labels=True, columns="area", where=where), 1)
+    pane.show_board()
+    pane.grab()
+    assert pane.model.numbers[pane.model.passing].tolist() == stay
+    text = pane.model.board.text()
+    assert conditions.Condition(text, pane.model.names).test(pane.model.value, 3, pane.model.numbers).tolist() == pane.model.passing.tolist()
 
 
 # -- 67: stacks of narrow masks -------------------------------------------------------------------------------------------------------------------- #

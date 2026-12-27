@@ -508,6 +508,9 @@ _IMAGE_REASON = ("画像・動画の書き手。PNG/GIF のバイトは Pillow �
 _SPIKE_REASON = ("スパイク(実験)の記録。spikes/out_gallery/ の図は当時の証跡として凍結してあり、"
                  "再描画(matplotlib / GUI)はバイトが変わる。")
 EXCLUDED = {
+    "tools/op_search_bench.py": (
+        "Scores the search of operators; it writes only the --json file the user names. --mark-reviewed records a review by a person "
+        "(docs/SEARCH_TABLES.md), so running it here would pass new operators unseen."),
     # ---- 2026-12-15: realrun の機種依存ベンチ / machine-dependent realrun benches ----
     "tools/bench_realrun.py": (
         "Machine- and load-dependent benchmark; optional native and first-version builds are inputs, "

@@ -27,6 +27,7 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">angle</code> <b>matrix coordinate system</b> का झुकाव है (+column → +row धनात्मक = screen पर clockwise)।</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">major</code> / <code style="color:#22d3bf">minor</code> <b>समान 2nd-order moments वाले ellipse</b> की axis लंबाई हैं (<code style="color:#22d3bf">4 sqrt(lambda)</code>)। यह pixels की व्यवस्था का बाहरी घेरा नहीं है, इसलिए square के लिए भुजा की लंबाई से थोड़ा लंबा आता है -- यह definition के अनुसार है, त्रुटि नहीं।</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">circularity</code> <code style="color:#22d3bf">4 pi A / P^2</code> को <b>1 पर सीमित</b> करके लिया गया मान है (कुछ pixels की वस्तुओं में परिधि का अनुमान क्षेत्रफल की तुलना में छोटा आता है और अनुपात 1 से ऊपर जाता है -- 1-pixel blob में 1.75 -- पर वृत्त से गोल कोई आकार नहीं)। <b>HALCON का <code style="color:#22d3bf">circularity</code> &quot;क्षेत्रफल / सबसे दूर के point को radius मानकर बने circle का क्षेत्रफल&quot; है, यानी अलग चीज़</b>, इसलिए मानों की तुलना करते समय definition जाँच लें।</p>
+<p style="margin:2px 0 2px 12px">• <b>1 या 2 pixel की वस्तु के आकार-मान का कोई अर्थ नहीं।</b> 1 pixel पर परिधि 2.68, circularity 1, दिशा 0, eccentricity 0 और solidity 1 मिलता है, 2 pixels पर circularity 1; यह नहीं बताया जाता कि मान तय नहीं हो सकते। वहाँ <code style="color:#22d3bf">nan</code> और कारण <code style="color:#22d3bf">objtable.object_table</code> देता है।</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">touches_border</code> True वाली वस्तुओं का क्षेत्रफल और परिधि दोनों <b>कटे हुए हिस्से जितने छोटे</b> होते हैं। गिनने से पहले इन्हें छोड़ दें, या ground truth की ओर भी इसी परंपरा से गिनें।</p>
 <h4 style="color:#17b8a6;margin:6px 0 2px 0">Examples</h4>
 <p>&gt;&gt;&gt; import numpy as np</p>
@@ -42,6 +43,7 @@
 <p style="margin:2px 0 2px 12px">• Algorithm का मानक स्रोत (लेखक, वर्ष) और उपयोग ऊपर की <b>family usage guide</b> में दिए गए हैं।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">चलाए जा सकने वाले उदाहरण (verified samples जो सच में यह op call करते हैं)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:click_select_region">click_select_region</a> — <code style="color:#22d3bf">py -3.11 examples/click_select_region.py</code></p>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:group_parts">group_parts</a> — <code style="color:#22d3bf">py -3.11 examples/group_parts.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_am_thermal_to_ct">poc_am_thermal_to_ct</a> — <code style="color:#22d3bf">py -3.11 examples/poc_am_thermal_to_ct.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_bone_trabecular_thickness">poc_bone_trabecular_thickness</a> — <code style="color:#22d3bf">py -3.11 examples/poc_bone_trabecular_thickness.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_bump_coplanarity">poc_bump_coplanarity</a> — <code style="color:#22d3bf">py -3.11 examples/poc_bump_coplanarity.py</code></p>
@@ -71,7 +73,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">वे अगले ops जिनसे type जुड़ता है (<code style="color:#22d3bf">table</code> को input के रूप में लेते हैं)</h3>
 <p>—</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">इसी category के (<code style="color:#22d3bf">measure</code>)</h3>
-<p>—</p>
+<p><a style="color:#22d3bf" href="opblob:object_table">object_table</a> · <a style="color:#22d3bf" href="opblob:object_items">object_items</a></p>
 <hr style="border:0;border-top:1px solid #2c313f">
 <p>*Provenance: blob2d.py — BLOB operator registry. यह per-op note <code style="color:#22d3bf">tools/opdocs.py md</code> से अपने-आप generate होता है (हाथ से edit न करें)।*</p>
 <p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

@@ -1283,6 +1283,9 @@ def _argument_parser(command="") -> argparse.ArgumentParser:
                    help="the windows of this conversation: list, place, front, tile, zoom, copy, save, rename, close, do")
     sub.add_parser("chart", add_help=False, help="histogram, hue, profile or scatter of a picture, linked with its window (fullseye chart --help)")
 
+    from fullseye.objectcmd import add_parser as add_objects
+    add_objects(sub)
+
     p = sub.add_parser("run", help="run a saved pipeline (JSON or ops string) via FullseyeEngine")
     p.add_argument("pipeline", help="a pipeline .json (Studio 'Save pipeline') or a comma-separated ops string")
     p.add_argument("inp", nargs="?", default=None, help="input image (omit with --describe / --to-python)")

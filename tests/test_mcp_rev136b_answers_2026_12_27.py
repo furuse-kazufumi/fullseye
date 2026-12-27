@@ -67,6 +67,47 @@ def test_pipeline_that_ends_in_a_picture_keeps_its_handle(cat, store):
     assert "last_array_handle" not in sc and "value" not in sc
 
 
+class _ServerThread:
+    """Stands in for the server process of the demo: the same messages through pipes, served by a thread of this process."""
+
+    def __init__(self, *_args, **_kwargs):
+        import os
+        import threading
+        down, self.stdin = (os.fdopen(fd, mode) for fd, mode in zip(os.pipe(), ("rb", "wb")))
+        self.stdout, up = (os.fdopen(fd, mode) for fd, mode in zip(os.pipe(), ("rb", "wb")))
+        self.returncode = None
+
+        def serve():
+            self.returncode = server.run_stdio_server(down, up)
+            up.close()
+
+        self.thread = threading.Thread(target=serve, daemon=True)
+        self.thread.start()
+
+    def wait(self, timeout=None):
+        self.thread.join(timeout)
+        return self.returncode
+
+    def poll(self):
+        return self.returncode
+
+    def kill(self):
+        self.stdin.close()
+
+
+def test_the_demo_looks_at_the_region_that_it_counted(monkeypatch, capsys):
+    """The demo inspected the pipeline's ``handle``; that is the count now, and a count has no preview."""
+    import subprocess
+    monkeypatch.setenv("FULLSEYE_MCP_PROFILE", "full")
+    monkeypatch.setenv("FULLSEYE_SHOW", "0")
+    monkeypatch.setattr(subprocess, "Popen", _ServerThread)
+    code = server.demo()
+    out = capsys.readouterr().out
+    assert code == 0, out[-1500:]
+    looked = out.split("--- fullseye_inspect")[1].split("\n--- ")[0]
+    assert "region" in looked and "resource_link:" in looked, looked
+
+
 # -- 71: the picture that was asked for ---------------------------------------------------- #
 @pytest.mark.parametrize("stages, named", [([{"op": "otsu"}], "otsu"), ([{"op": "gaussian"}, {"op": "otsu"}], "otsu"),
                                            ([{"op": "otsu"}, {"op": "count_obj"}], "otsu")])

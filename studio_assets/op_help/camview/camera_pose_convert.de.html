@@ -1,0 +1,23 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">camera_pose_convert — CAMVIEW <code style="color:#22d3bf">camera</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">matrix</code> → <code style="color:#22d3bf">matrix</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.camera_pose_convert(pose, from_axes=None, from_direction=None, to_axes=&#x27;opencv&#x27;, to_direction=&#x27;world_to_camera&#x27;)</code> (die Implementierung direkt: <code style="color:#22d3bf">import camview; camview.camera_pose_convert(pose, from_axes=None, from_direction=None, to_axes=&#x27;opencv&#x27;, to_direction=&#x27;world_to_camera&#x27;)</code>; aus dem Register: <code style="color:#22d3bf">opscamview.get(&quot;camera_pose_convert&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
+<p>Schreibt eine Kamerapose (4,4) von einer Konvention in eine andere um.</p>
+<p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
+<p><code style="color:#22d3bf">from_axes</code> / <code style="color:#22d3bf">to_axes</code>: <code style="color:#22d3bf">&quot;opencv&quot;</code>・<code style="color:#22d3bf">&quot;opengl&quot;</code>・<code style="color:#22d3bf">&quot;ros&quot;</code>(モジュールの説明を参照)。<code style="color:#22d3bf">from_direction</code> / <code style="color:#22d3bf">to_direction</code>: <code style="color:#22d3bf">&quot;world_to_camera&quot;</code>・<code style="color:#22d3bf">&quot;camera_to_world&quot;</code>。元の決まり 2 つは必ず言う(省くと <code style="color:#22d3bf">ValueError</code>)。鏡映を含む行列は回転ではないので断る。</p>
+<p>世界の座標系には触れない: 世界の上下や左右を変えるものではない。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
+<p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
+<p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>
+<p style="margin:2px 0 2px 12px">• Der kanonische Algorithmus (Autor, Jahr) und seine Anwendungen stehen im <b>Familienleitfaden</b> oben.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführbare Beispiele (verifizierte Samples, die diesen Operator wirklich aufrufen)</h3>
+<p style="margin:2px 0 2px 12px">• (noch keine)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Typkompatible Folge-Operatoren (nehmen <code style="color:#22d3bf">matrix</code> als Eingabe)</h3>
+<p><a style="color:#22d3bf" href="opcamview:camera_model">camera_model</a> · <a style="color:#22d3bf" href="opcamview:camera_convention_find">camera_convention_find</a> · <a style="color:#22d3bf" href="opcamview:view_box_to_floor">view_box_to_floor</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Gleiche Kategorie (<code style="color:#22d3bf">camera</code>)</h3>
+<p><a style="color:#22d3bf" href="opcamview:camera_model">camera_model</a> · <a style="color:#22d3bf" href="opcamview:camera_convention_find">camera_convention_find</a> · <a style="color:#22d3bf" href="opcamview:camera_conventions">camera_conventions</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: camview.py — CAMVIEW Operator-Registry. Diese Notiz wird von <code style="color:#22d3bf">tools/opdocs.py md</code> erzeugt (nicht von Hand bearbeiten).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

@@ -6,10 +6,10 @@ in: contour
 out: region
 halcon: gen_region_contour_xld
 gpu: なし
-examples: [gallery2d_contour_measure, quickstart]
+examples: [gallery2d_contour_measure, quickstart, select_contours_and_lines]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.5  # fullseye lib version this note was generated for
+version: 1.3.6  # fullseye lib version this note was generated for
 ---
 
 # contours_to_region — 2D `contour` op
@@ -67,6 +67,7 @@ contours_to_region 0.50 0.50
 
 - [gallery2d_contour_measure](../../../../examples/gallery2d_contour_measure.py) — `py -3.11 examples/gallery2d_contour_measure.py`
 - [quickstart](../../../../examples/quickstart.py) — `py -3.11 examples/quickstart.py`
+- [select_contours_and_lines](../../../../examples/select_contours_and_lines.py) — `py -3.11 examples/select_contours_and_lines.py`
 
 ## 型が繋がる次の op(`region` を入力に取れる)
 

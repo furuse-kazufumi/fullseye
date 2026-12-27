@@ -538,6 +538,14 @@ with warnings.catch_warnings():
         annotate3d,
         meshres, mesh_edge_stats, mesh_detail_map, mesh_split_long_edges, mesh_isotropic_remesh,
         mesh_sample_points, mesh_lod_chain, mesh_select_lod, mesh_reduction_report,
+        contourfeat, contour_features, contour_select, line_features, line_select, line_parallel_pairs,
+        cloudio, cloud_make, cloud_points, cloud_take, cloud_merge, cloud_read, cloud_write,
+        gssel, gs_read, gs_write, gs_take, gs_to_cloud, gs_features, gs_select, gs_remove_floaters,
+        cloudsel, cloud_features, cloud_select, cloud_remove_outliers, cloud_select_in, cloud_select_near,
+        cloud_groups, cloud_select_groups,
+        grouping, group_kmeans, group_density, group_mixture, group_count, group_assign, group_pixels, group_labelimage,
+        group_label_convert,
+        object_table, object_select, object_items, object_suggest,
         selectcond, select_rows, condition_names, ConditionError,
         mesh_decimate_preserving, pc_density, pc_poisson_disk, pc_fill_sparse,
         pc_density_equalize, pc_lod_chain, pc_thinning_report,
@@ -1411,6 +1419,14 @@ __all__ = [
     "meshres",
     "mesh_edge_stats", "mesh_detail_map", "mesh_split_long_edges", "mesh_isotropic_remesh",
     "mesh_sample_points", "mesh_lod_chain", "mesh_select_lod", "mesh_reduction_report",
+    "contourfeat", "contour_features", "contour_select", "line_features", "line_select", "line_parallel_pairs",
+    "cloudio", "cloud_make", "cloud_points", "cloud_take", "cloud_merge", "cloud_read", "cloud_write",
+    "gssel", "gs_read", "gs_write", "gs_take", "gs_to_cloud", "gs_features", "gs_select", "gs_remove_floaters",
+    "cloudsel", "cloud_features", "cloud_select", "cloud_remove_outliers", "cloud_select_in", "cloud_select_near",
+    "cloud_groups", "cloud_select_groups",
+    "grouping", "group_kmeans", "group_density", "group_mixture", "group_count", "group_assign", "group_pixels",
+    "group_labelimage", "group_label_convert",
+    "object_table", "object_select", "object_items", "object_suggest",
     "selectcond", "select_rows", "condition_names", "ConditionError",
     "mesh_decimate_preserving", "pc_density", "pc_poisson_disk", "pc_fill_sparse",
     "pc_density_equalize", "pc_lod_chain", "pc_thinning_report",
@@ -1579,6 +1595,25 @@ __all__ += [
     "vol_marker_watershed",
     "wet_surface_color",
 ]
+
+# What a camera sees of a 3-D scene, and back from its pixels to 3-D (camview; the conventions are written there).
+# The names are provisional and read from one place, opscamview.NAMES.
+from opscamview import public as _camview_public  # noqa: E402
+
+globals().update(_camview_public())
+__all__ += list(_camview_public())
+
+# On a plane: 3-D points, polygons with holes, regions (planeconv). Provisional names, from opsplaneconv.NAMES.
+from opsplaneconv import public as _planeconv_public  # noqa: E402
+
+globals().update(_planeconv_public())
+__all__ += list(_planeconv_public())
+
+# Flat shapes and solids: extrusion, revolution, section, shadow, basic shapes (solidconv). Provisional names, from opssolidconv.NAMES.
+from opssolidconv import public as _solidconv_public  # noqa: E402
+
+globals().update(_solidconv_public())
+__all__ += list(_solidconv_public())
 
 # The person at the screen: show(img) or show("out.png") opens a window, windows() lists, moves and closes them.
 from fullseye_view import show, show_image, windows  # noqa: E402

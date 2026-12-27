@@ -1,0 +1,24 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">mesh_revolve_polygon — SOLIDCONV <code style="color:#22d3bf">solid</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">table</code> → <code style="color:#22d3bf">mesh</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.mesh_revolve_polygon(polygon, n=64, *, axis_point=(0.0, 0.0, 0.0), axis=(0.0, 0.0, 1.0), angle_deg=360.0)</code> (implementation को सीधे call करना हो तो <code style="color:#22d3bf">import solidconv; solidconv.mesh_revolve_polygon(polygon, n=64, *, axis_point=(0.0, 0.0, 0.0), axis=(0.0, 0.0, 1.0), angle_deg=360.0)</code>, registry से लेना हो तो <code style="color:#22d3bf">opssolidconv.get(&quot;mesh_revolve_polygon&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
+<p>छेद सहित polygon को axis के चारों ओर घुमाकर बंद mesh बनाता है (solid of revolution)।</p>
+<p>&gt; नीचे का विस्तृत विवरण मूल text में है — सारांश और headings का अनुवाद हो चुका है।</p>
+<p><code style="color:#22d3bf">polygon</code> の x は軸からの距離(0 以上)、y は軸に沿った位置(<code style="color:#22d3bf">axis_point</code> が 0、<code style="color:#22d3bf">axis</code> の向きが正)。<code style="color:#22d3bf">n</code>: 1 周を何等分するか(3 以上)。<code style="color:#22d3bf">angle_deg</code>: 回す角度(0 より大きく 360 まで)。360 未満なら両端に平らなふたが付き、分割の数は <code style="color:#22d3bf">n</code> に角度の割合を掛けて切り上げる。角度は <code style="color:#22d3bf">axis</code> の側から見て反時計回り。軸の上の点は 1 点にまとめる。</p>
+<p>返り値 <code style="color:#22d3bf">(V, F)</code>。閉じている。円を n 角形にするので体積は小さめで、真の値(面積 × 重心の描く円周)の <code style="color:#22d3bf">sin(t) / t</code> 倍(t = 1 等分の角度)。n = 64 で −0.16 %、刻みを半分にすると不足は 1/4。</p>
+<p>なめらかな NURBS の断面を回した曲面の点の格子は <code style="color:#22d3bf">nurbs_revolve</code>(三角形・穴・ふたは無い)。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>
+<p style="margin:2px 0 2px 12px">• Sample data catalog (DL URL / license) — 2-D के लिए skimage.data (BSD/public) + synthetic, 3-D के लिए real data sources (Stanford/PDS आदि) के DL URL।</p>
+<p style="margin:2px 0 2px 12px">• Operators का स्रोत और संदर्भ — इस op family के मूल research/methods के स्रोत।</p>
+<p style="margin:2px 0 2px 12px">• Algorithm का मानक स्रोत (लेखक, वर्ष) और उपयोग ऊपर की <b>family usage guide</b> में दिए गए हैं।</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">चलाए जा सकने वाले उदाहरण (verified samples जो सच में यह op call करते हैं)</h3>
+<p style="margin:2px 0 2px 12px">• (अभी कुछ नहीं)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">वे अगले ops जिनसे type जुड़ता है (<code style="color:#22d3bf">mesh</code> को input के रूप में लेते हैं)</h3>
+<p><a style="color:#22d3bf" href="opsolidconv:mesh_cut_by_plane">mesh_cut_by_plane</a> · <a style="color:#22d3bf" href="opsolidconv:mesh_shadow_region">mesh_shadow_region</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">इसी category के (<code style="color:#22d3bf">solid</code>)</h3>
+<p><a style="color:#22d3bf" href="opsolidconv:mesh_extrude_polygon">mesh_extrude_polygon</a> · <a style="color:#22d3bf" href="opsolidconv:mesh_from_shape">mesh_from_shape</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: solidconv.py — SOLIDCONV operator registry. यह per-op note <code style="color:#22d3bf">tools/opdocs.py md</code> से अपने-आप generate होता है (हाथ से edit न करें)।*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

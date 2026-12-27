@@ -1,0 +1,48 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">contour_select — SHAPE2D <code style="color:#22d3bf">select</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">contour</code> → <code style="color:#22d3bf">contour</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.contour_select(contour: &#x27;dict&#x27;, condition: &#x27;Any&#x27;, *, missing: &#x27;str&#x27; = &#x27;drop&#x27;, spacing: &#x27;float&#x27; = 1.0, close_gap: &#x27;float&#x27; = 0.0) -&gt; &#x27;dict&#x27;</code> (die Implementierung direkt: <code style="color:#22d3bf">import contourfeat; contourfeat.contour_select(contour: &#x27;dict&#x27;, condition: &#x27;Any&#x27;, *, missing: &#x27;str&#x27; = &#x27;drop&#x27;, spacing: &#x27;float&#x27; = 1.0, close_gap: &#x27;float&#x27; = 0.0) -&gt; &#x27;dict&#x27;</code>; aus dem Register: <code style="color:#22d3bf">opsshape2d.get(&quot;contour_select&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
+<p>Wählt Konturen durch Bedingungen an ihre Merkmale aus, zum Beispiel &quot;closed and circularity &gt; 0.8&quot;.</p>
+<p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>contour : dict</p>
+<p>XLD contours <code style="color:#22d3bf">{&quot;shape&quot;: (H, W), &quot;cs&quot;: [(N, 2) arrays of (row, col), ...]}</code>.</p>
+<p>condition : str</p>
+<p>A condition on the names of <code style="color:#22d3bf">CONTOUR_ITEMS</code>: <code style="color:#22d3bf">&quot;length &gt; 50 and line_rms &lt; 0.5&quot;</code>,</p>
+<p><code style="color:#22d3bf">&quot;line_angle_deg in [-10, 10]&quot;</code> (nearly level; directions repeat after 180), <code style="color:#22d3bf">&quot;top(area, 3)&quot;</code>,</p>
+<p><code style="color:#22d3bf">&quot;not outlier(circle_rms, 5)&quot;</code>. The language is described in <code style="color:#22d3bf">selectcond</code>. Only the features that it</p>
+<p>names are computed. <code style="color:#22d3bf">row1, row2, column1, column2</code> are taken for <code style="color:#22d3bf">row_min, row_max, col_min, col_max</code>.</p>
+<p>missing : str</p>
+<p>A contour without a value that the condition needs is dropped (<code style="color:#22d3bf">&quot;drop&quot;</code>, default), kept (<code style="color:#22d3bf">&quot;keep&quot;</code>) or</p>
+<p>refused (<code style="color:#22d3bf">&quot;error&quot;</code>); it is listed in <code style="color:#22d3bf">undecided</code> in any case.</p>
+<p>spacing, close_gap : float</p>
+<p>As in <code style="color:#22d3bf">contour_features</code>.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
+<p>dict</p>
+<p>A contour list with the selected contours (<code style="color:#22d3bf">shape</code>, <code style="color:#22d3bf">cs</code>) that goes on into every contour op, and with it</p>
+<p><code style="color:#22d3bf">index</code> (the number of each one in the input), <code style="color:#22d3bf">dropped</code>, <code style="color:#22d3bf">undecided</code>, <code style="color:#22d3bf">reasons</code> (one text per entry</p>
+<p>of <code style="color:#22d3bf">dropped</code>), <code style="color:#22d3bf">notes</code> and <code style="color:#22d3bf">condition</code>. When the input is itself a selection, the numbers are still</p>
+<p>those of the first list. Nothing selected gives an empty <code style="color:#22d3bf">cs</code>.</p>
+<p>No contours in the input is an ordinary case, not an error.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Examples</h4>
+<p>&gt;&gt;&gt; c = {&quot;shape&quot;: (50, 50), &quot;cs&quot;: [[(0, 0), (3, 4)], [(10, 10), (10, 30), (20, 30), (20, 10), (10, 10)]]}</p>
+<p>&gt;&gt;&gt; r = contour_select(c, &quot;closed and area &gt; 100&quot;)</p>
+<p>&gt;&gt;&gt; len(r[&quot;cs&quot;]), r[&quot;index&quot;].tolist(), r[&quot;reasons&quot;]</p>
+<p>(1, [1], [&#x27;closed = false (asked: closed); area has no value (asked: area &gt; 100)&#x27;])</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideshape2d:shape_description_2d">Leitfaden zur Familie shape_description_2d</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
+<p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
+<p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>
+<p style="margin:2px 0 2px 12px">• Der kanonische Algorithmus (Autor, Jahr) und seine Anwendungen stehen im <b>Familienleitfaden</b> oben.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführbare Beispiele (verifizierte Samples, die diesen Operator wirklich aufrufen)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:select_contours_and_lines">select_contours_and_lines</a> — <code style="color:#22d3bf">py -3.11 examples/select_contours_and_lines.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Typkompatible Folge-Operatoren (nehmen <code style="color:#22d3bf">contour</code> als Eingabe)</h3>
+<p><a style="color:#22d3bf" href="opshape2d:fit_circle_xld">fit_circle_xld</a> · <a style="color:#22d3bf" href="opshape2d:contour_features">contour_features</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Gleiche Kategorie (<code style="color:#22d3bf">select</code>)</h3>
+<p><a style="color:#22d3bf" href="opshape2d:contour_features">contour_features</a> · <a style="color:#22d3bf" href="opshape2d:line_features">line_features</a> · <a style="color:#22d3bf" href="opshape2d:line_select">line_select</a> · <a style="color:#22d3bf" href="opshape2d:line_parallel_pairs">line_parallel_pairs</a> · <a style="color:#22d3bf" href="opshape2d:select_rows">select_rows</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: contourfeat.py — SHAPE2D Operator-Registry. Diese Notiz wird von <code style="color:#22d3bf">tools/opdocs.py md</code> erzeugt (nicht von Hand bearbeiten).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

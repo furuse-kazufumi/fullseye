@@ -15,7 +15,7 @@ Fullseye is a Physical-AI toolkit for explainable classical / geometric vision. 
 
 _The titles and descriptions of the worked examples are written in Japanese only. Rather than pass them off as translated, this edition lists each example by its id, the ops it calls (from the example links of the op notes; at most 12, the rest as a count) and the command that runs it. The descriptions are in the Japanese catalogue `OP_CATALOG.md`._
 
-### 2-D image / signal / geometry (503 examples)
+### 2-D image / signal / geometry (508 examples)
 
 **workflow**
 - `show_in_windows` — ops: `median`, `otsu`, `show_image` `py -3.11 examples/show_in_windows.py`
@@ -33,6 +33,7 @@ _The titles and descriptions of the worked examples are written in Japanese only
 - `precision_union_volume` — ops: (not linked from any op note) `py -3.11 examples/precision_union_volume.py`
 - `quickstart` — ops: `bilateral`, `blob_count`, `contours_to_region`, `edges_sub_pix`, `gaussian`, `median`, `otsu`, `remove_small`, `select_contours` `py -3.11 examples/quickstart.py`
 - `find_ops_by_meaning` — ops: `cv_median`, `cv_nlmeans`, `edges_image`, `gray_opening_rect`, `hx_detect_edge_segments`, `median`, `median_image`, `otsu`, `ph_total_variation_flow`, `prewitt_mag`, `remove_noise_region`, `roberts` (+16 more) `py -3.11 examples/find_ops_by_meaning.py`
+- `object_table_select` — ops: `blob_label`, `fill_holes`, `object_select`, `object_suggest`, `object_table`, `otsu` `py -3.11 examples/object_table_select.py`
 - `click_select_region` — ops: `angle_wrap`, `blob_features`, `blob_label`, `blob_select_at`, `blob_select_in`, `fill_holes`, `otsu`, `points_in_polygon`, `polygon_select_at`, `region_select_at` `py -3.11 examples/click_select_region.py`
 - `aoi_frontend_tour` — ops: `flat_field_correct`, `register_image`, `tiled_map` `py -3.11 examples/aoi_frontend_tour.py`
 
@@ -276,6 +277,8 @@ _The titles and descriptions of the worked examples are written in Japanese only
 - `poc_what_a_picture_cannot_check` — ops: `dynsys_bifurcation_map`, `dynsys_correlation_dimension`, `dynsys_lyapunov_spectrum`, `dynsys_poincare_section`, `ode_flow_states`, `ode_vector_field_grid`, `piv_divergence`, `piv_flow_magnitude`, `piv_vorticity` `py -3.11 examples/poc_what_a_picture_cannot_check.py`
 - `poc_measurement_system_analysis` — ops: `axes_frame`, `axes_transform`, `grid_lines`, `gum_expanded`, `gum_monte_carlo`, `gum_propagate`, `gum_standard_uncertainty`, `gum_validate`, `legend_box`, `msa_anova_table`, `msa_attribute_agreement`, `msa_bias_linearity` (+5 more) `py -3.11 examples/poc_measurement_system_analysis.py`
 - `poc_pod_lighting` — ops: `light_source`, `pod_ahat_fit`, `pod_decision_tradeoff`, `pod_false_call`, `pod_from_ahat`, `pod_hitmiss_fit` `py -3.11 examples/poc_pod_lighting.py`
+- `select_contours_and_lines` — ops: `circularity`, `contour_features`, `contour_select`, `contours_to_region`, `gaussian`, `line_parallel_pairs`, `line_select`, `select_rows`, `threshold_sub_pix` `py -3.11 examples/select_contours_and_lines.py`
+- `group_parts` — ops: `blob_features`, `blob_label`, `eccentricity`, `group_count`, `group_density`, `group_kmeans`, `group_labelimage` `py -3.11 examples/group_parts.py`
 - `fit_circle_xld_bore` — ops: `fit_circle_xld`, `threshold_sub_pix` `py -3.11 examples/fit_circle_xld_bore.py`
 - `wave_dominant_frequency_grating` — ops: `wave_dominant_frequency`, `wave_fringe_period` `py -3.11 examples/wave_dominant_frequency_grating.py`
 - `proportion_interval_audit` — ops: `proportion_interval`, `trials_for_all_success` `py -3.11 examples/proportion_interval_audit.py`
@@ -398,6 +401,8 @@ _The titles and descriptions of the worked examples are written in Japanese only
 
 **geometry**
 - `poc_panorama_drift` — ops: `axes_frame`, `axes_transform`, `hom_vector_to_proj_hom_mat2d`, `plot_series`, `rms`, `text_box`, `ticks` `py -3.11 examples/poc_panorama_drift.py`
+- `camera_click_to_grasp` — ops: `camera_model`, `view_points_to_pixels`, `view_ray_hits`, `view_region_to_points`, `view_render` `py -3.11 examples/camera_click_to_grasp.py`
+- `find_pose_partial_view` — ops: (not linked from any op note) `py -3.11 examples/find_pose_partial_view.py`
 - `poc_cloth_towel_corners_synth` — ops: `fill_up`, `gaussian`, `otsu`, `sk_corner_harris`, `sk_find_contours`, `xg_gen_polygons` `py -3.11 examples/poc_cloth_towel_corners_synth.py`
 - `poc_xyt_event_surface` — ops: `axes_frame`, `axes_transform`, `data_to_pixel`, `text_box`, `ticks` `py -3.11 examples/poc_xyt_event_surface.py`
 - `poc_mesh_quality_repair` — ops: `fill_holes`, `text_box` `py -3.11 examples/poc_mesh_quality_repair.py`
@@ -618,7 +623,7 @@ _The titles and descriptions of the worked examples are written in Japanese only
 **space**
 - `poc_star_tracker` — ops: (not linked from any op note) `py -3.11 examples/poc_star_tracker.py`
 
-### 3-D point cloud / volume / surface (126 examples)
+### 3-D point cloud / volume / surface (129 examples)
 
 **registration**
 - `cad_to_scan` — ops: (not linked from any op note) `py -3.11 examples_3d/cad_to_scan.py`
@@ -653,6 +658,7 @@ _The titles and descriptions of the worked examples are written in Japanese only
 - `hull_bounds` — ops: `aabb`, `convex_hull`, `mesh_volume`, `min_enclosing_sphere`, `obb` `py -3.11 examples_3d/hull_bounds.py`
 - `convex_hull_gap_clearance` — ops: `convex_hull_gap`, `distance_segment_segment`, `hausdorff_distance`, `radius_outlier_removal` `py -3.11 examples_3d/convex_hull_gap_clearance.py`
 - `gear_metrology` — ops: `box_sdf`, `grid_coords`, `sdf_intersect`, `sdf_union`, `sphere_sdf` `py -3.11 examples_3d/gear_metrology.py`
+- `merge_scans_and_find_dent` — ops: `cloud_features`, `cloud_make`, `cloud_merge`, `cloud_points`, `cloud_select`, `cloud_select_in`, `cloud_select_near`, `cloud_take` `py -3.11 examples_3d/merge_scans_and_find_dent.py`
 - `cylinder_axis_metrology` — ops: `estimate_normals` `py -3.11 examples_3d/cylinder_axis_metrology.py`
 
 **segmentation**
@@ -662,6 +668,8 @@ _The titles and descriptions of the worked examples are written in Japanese only
 - `sensor_seg` — ops: `bearing_angle_image`, `cutout`, `elastic_deform`, `inflate`, `joint_bilateral`, `link_edges`, `normal_from_reflection`, `reflect`, `region_growing` `py -3.11 examples_3d/sensor_seg.py`
 - `watershed3d` — ops: `label_components` `py -3.11 examples_3d/watershed3d.py`
 - `molecule_atom_count` — ops: `grid_coords`, `sphere_sdf`, `vol_distance_transform`, `vol_label`, `vol_local_maxima`, `vol_watershed` `py -3.11 examples_3d/molecule_atom_count.py`
+- `select_gaussians` — ops: `cloud_select_in`, `gs_features`, `gs_read`, `gs_remove_floaters`, `gs_select`, `gs_take`, `gs_to_cloud`, `gs_write` `py -3.11 examples_3d/select_gaussians.py`
+- `select_points_by_condition` — ops: `cloud_groups`, `cloud_make`, `cloud_read`, `cloud_remove_outliers`, `cloud_select`, `cloud_select_groups`, `cloud_write`, `euclidean_cluster`, `ransac_plane` `py -3.11 examples_3d/select_points_by_condition.py`
 - `lidar_scene_segmentation` — ops: (not linked from any op note) `py -3.11 examples_3d/lidar_scene_segmentation.py`
 
 **reconstruction**
@@ -871,9 +879,9 @@ Ops that do not fit the one-image pipeline (two images, point sequences, variabl
 
 ## Operators by family (family → category, all ops)
 
-_3877 ops / 62 families in total. The order and the location of the notes are the same as `docs/ops/INDEX.md` (note = `docs/ops/<family>/<category>/<op>.md`). Ops of the ledger families are called as `fs.ledger.<op>`._
+_3944 ops / 65 families in total. The order and the location of the notes are the same as `docs/ops/INDEX.md` (note = `docs/ops/<family>/<category>/<op>.md`). Ops of the ledger families are called as `fs.ledger.<op>`._
 
-Families: **2d** 964 · **3d** 380 · **fit** 4 · **math** 119 · **optics** 508 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 41 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 750 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **annotate** 51 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 29 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 11 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 24 · **piv** 29 · **blob** 15 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
+Families: **2d** 964 · **3d** 400 · **fit** 4 · **math** 119 · **optics** 508 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 41 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 750 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **annotate** 51 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 29 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 11 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 38 · **piv** 29 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
 
 ### 2d (964 ops / 49 categories)
 
@@ -977,7 +985,7 @@ Pipeline ops that take one image and return one image / region / contour / featu
 - `affine_trans_polygon_xld` (halcon: `affine_trans_polygon_xld`) `contour → contour` GPU: none — Applies an affine rotation to an XLD contour (a polygon/curve's vertex sequence). Rotates it about the image center by angle ``-20°+40a`` (no shear or translation, rotation-only, a partial affine). b is unused. · examples: `gallery2d_contour_measure`
 - `close_contours_xld` (halcon: `close_contours_xld`) `contour → contour` GPU: none — Duplicates the starting point of each contour and appends it at the end, turning an open polyline into a closed loop (only for contours with 2 or more points). Corresponds to HALCON's ``close_contours_xld`` (Close an XLD contour.). · examples: `gallery2d_contour_measure`
 - `contour_point_num_xld` (halcon: `contour_point_num_xld`) `contour → feature` GPU: none — Selects the contour with the most points among a group of XLD contours and returns its vertex count normalized by 500 into [0,1] (saturating at 1.0 for 500 or more points). a and b are unused. Returns 0 if there are no contours. · examples: `gallery2d_contour_measure`
-- `contours_to_region` (halcon: `gen_region_contour_xld`) `contour → region` GPU: none — Rasterizes XLD contours and converts them into a region. Equivalent to HALCON's ``gen_region_contour_xld`` (Create a region from an XLD contour.). · examples: `gallery2d_contour_measure`, `quickstart`
+- `contours_to_region` (halcon: `gen_region_contour_xld`) `contour → region` GPU: none — Rasterizes XLD contours and converts them into a region. Equivalent to HALCON's ``gen_region_contour_xld`` (Create a region from an XLD contour.). · examples: `gallery2d_contour_measure`, `quickstart`, `select_contours_and_lines`
 - `edges_color_sub_pix` (halcon: `edges_color_sub_pix`) `color → contour` GPU: yes (allow-list) — Extracts connected components on color edges as contours. Claimed to correspond to HALCON's ``edges_color_sub_pix`` (extracts subpixel-accurate color edges with Deriche/Shen/Canny), but **the implementation is not subpixel-accurate** -- it thresholds the gradient magnitude from ``_edges_color`` into a binary image, connects it with 8-connectivity labeling (``scipy.ndimage.label``), and returns the resulting pixel coordinates directly as contour points (all coordinates lie on the integer grid). Components with fewer than 3 pixels are discarded. · examples: `gallery2d_contour_measure`
 - `edges_sub_pix` (halcon: `edges_sub_pix`) `image → contour` GPU: yes (allow-list) — Sub-pixel-accurate edge contour extraction. Computes the gradient and its normal direction (``gradient_normals``), thins it to one pixel by non-maximum suppression (as in Canny: only pixels stronger than both neighbours along the normal), links the pixels above the threshold (``0.15+0.5*a``, strength normalised by the maximum gradient) into **contours ordered along the curve** (split into separate contours at branch points; a closed edge is closed at its start point), and refines each point along the normal to sub-pixel position by parabola fitting (``subpixel_refine_edges``, an implementation shared with the same-named op on the ``ops`` side -- a 2026-09-02 fix made it genuinely sub-pixel; the old implementation returned integer pixel coordinates). Equivalent to HALCON's ``edges_sub_pix`` (Extract sub-pixel precise edges using Deriche, Lanser, Shen, or Canny filters.). · examples: `gallery2d_contour_measure`, `quickstart`
 - `fit_line_contours` (halcon: `fit_line_contour_xld`) `contour → contour` GPU: none — Approximates each XLD contour with a single straight line. Equivalent to HALCON's ``fit_line_contour_xld`` (Approximate XLD contours by line segments.). · examples: `gallery2d_contour_measure`, `poc_screw_thread_metrology`
@@ -996,7 +1004,7 @@ Pipeline ops that take one image and return one image / region / contour / featu
 - `sk_find_contours` `image → contour` GPU: none — Contour extraction (marching squares). Traces curves that cross a specified level value on a grayscale image and returns them as a set of sub-pixel-accuracy contour coordinate sequences -- unlike binary contour extraction, this can handle continuous-valued contours, not just the outer boundary of a binary image. · examples: `gallery2d_bridge`, `gallery2d_contour_measure`, `poc_cloth_towel_corners_synth`
 - `smooth_contours` (halcon: `smooth_contours_xld`) `contour → contour` GPU: none — Smooths XLD contours using a moving average. Equivalent to HALCON's ``smooth_contours_xld`` (Smooth an XLD contour.). · examples: `gallery2d_contour_measure`
 - `smooth_contours_xld` (halcon: `smooth_contours_xld`) `contour → contour` GPU: none — Smooths a contour's coordinate sequence with a moving average (window width ``2*(1+3*a)+1``). Smooths out the jaggedness of the contour (zigzag caused by pixel boundaries). Equivalent to HALCON's ``smooth_contours_xld`` (Smooth an XLD contour.). · examples: `gallery2d_contour_measure`
-- `threshold_sub_pix` (halcon: `threshold_sub_pix`) `image → contour` GPU: none — Level-crossing (contour-line) extraction using the marching squares method (``skimage.measure.find_contours``). Returns, as a contour with sub-pixel accuracy, the positions crossing a specified gray level (``0.2+0.5*a``). Corresponds to HALCON's ``threshold_sub_pix`` (Extract level crossings from an image with subpixel accuracy.). · examples: `fit_circle_xld_bore`, `gallery2d_contour_measure`, `mcp_task_score`, `poc_peg_insertion_tactile`, `poc_screw_thread_metrology`
+- `threshold_sub_pix` (halcon: `threshold_sub_pix`) `image → contour` GPU: none — Level-crossing (contour-line) extraction using the marching squares method (``skimage.measure.find_contours``). Returns, as a contour with sub-pixel accuracy, the positions crossing a specified gray level (``0.2+0.5*a``). Corresponds to HALCON's ``threshold_sub_pix`` (Extract level crossings from an image with subpixel accuracy.). · examples: `fit_circle_xld_bore`, `gallery2d_contour_measure`, `mcp_task_score`, `poc_peg_insertion_tactile`, `poc_screw_thread_metrology`, `select_contours_and_lines`
 - `zero_crossing_sub_pix` (halcon: `zero_crossing_sub_pix`) `image → contour` GPU: none — Extracts the zero crossings of LoG (Laplacian with built-in Gaussian smoothing, sigma ``0.5+2*a``) as a sub-pixel-accuracy contour using ``find_contours``. The sub-pixel-accuracy version of the region-based ``zero_crossing`` (pixel resolution). Corresponds to HALCON's ``zero_crossing_sub_pix`` (Extract zero crossings from an image with subpixel accuracy.). · examples: `gallery2d_contour_measure`
 
 #### 2d / decomposition (7)
@@ -1100,7 +1108,7 @@ Pipeline ops that take one image and return one image / region / contour / featu
 - `area_frac` (halcon: `area_center`) `region → feature` GPU: inside a chain only (lbl_area_frac) — A feature that returns the fraction of pixels occupied by a region (area ratio). Unlike HALCON's ``area_center`` (Area and center of regions.), it returns only the area and does not compute the centroid (it corresponds to only part of that function). · examples: `gallery2d_features`, `shape_factors_closed_form`, `threshold_family_agreement`
 - `area_holes` (halcon: `area_holes`) `region → feature` GPU: inside a chain only (lbl_area_holes) — The area ratio occupied by holes inside a region: ``(area after hole-filling - original area) / area after hole-filling``. The closer to 0, the fewer holes; the closer to 1, an extreme shape where most of the area is holes. Equivalent to HALCON's ``area_holes`` (Compute the area of holes of regions.). · examples: `gallery2d_features`
 - `blob_count` (halcon: `count_obj`) `region → feature` GPU: inside a chain only (lbl_blob_count) — Number of connected components in the region (HALCON `count_obj`). · examples: `gallery2d_features`, `mcp_task_score`, `poc_real_coin_metrology`, `quickstart`
-- `circularity` (halcon: `circularity`) `region → feature` GPU: inside a chain only (lbl_circularity) — Circularity ``min(1, area / (pi * max^2))``, where ``max`` is the **largest distance from the centre of gravity to a contour pixel**. It is 1 for a circle and smaller for elongated shapes or ones with large bulges or holes. If several connected components are present, only the largest one is evaluated. **The same formula as** HALCON's ``circularity`` (Shape factor for the circularity (similarity to a circle) of a region.). · examples: `gallery2d_features`, `poc_cell_counting`, `poc_particle_sizing`, `poc_rotation_invariance_audit`, `shape_factors_closed_form`
+- `circularity` (halcon: `circularity`) `region → feature` GPU: inside a chain only (lbl_circularity) — Circularity ``min(1, area / (pi * max^2))``, where ``max`` is the **largest distance from the centre of gravity to a contour pixel**. It is 1 for a circle and smaller for elongated shapes or ones with large bulges or holes. If several connected components are present, only the largest one is evaluated. **The same formula as** HALCON's ``circularity`` (Shape factor for the circularity (similarity to a circle) of a region.). · examples: `gallery2d_features`, `poc_cell_counting`, `poc_particle_sizing`, `poc_rotation_invariance_audit`, `select_contours_and_lines`, `shape_factors_closed_form`
 - `circularity_xld` (halcon: `circularity_xld`) `contour → feature` GPU: none — For the largest contour, computes ``min(1, F/(pi * max^2))`` from the shoelace area ``F`` and the largest distance ``max`` from the **centre of gravity of the enclosed area** to a contour point (the contour counterpart of ``circularity``). **The same formula as** HALCON's ``circularity_xld`` (Shape factor for the circularity (similarity to a circle) of contours or polygons.). · examples: `gallery2d_features`
 - `compactness` (halcon: `compactness`) `region → feature` GPU: inside a chain only (lbl_compactness) — Compactness ``max(1, perimeter^2 / (4pi * area))``. It is 1 for a circle and grows with elongation, roughness and holes, with **no upper bound**. The same quantity as HALCON's ``compactness`` (Shape factor for the compactness of a region.). · examples: `gallery2d_features`, `shape_factors_closed_form`
 - `compactness_xld` (halcon: `compactness_xld`) `contour → feature` GPU: none — For the largest contour, computes the compactness ``max(1, perimeter^2/(4pi * area))`` (the contour counterpart of ``compactness``). It is 1 for a circle and grows with elongation and roughness, with **no upper bound**. **The same formula as** HALCON's ``compactness_xld`` (Shape factor for the compactness of contours or polygons.). · examples: `gallery2d_features`
@@ -1117,7 +1125,7 @@ Pipeline ops that take one image and return one image / region / contour / featu
 - `cv_hough_lines` (halcon: `hough_lines`) `image → feature` GPU: none — Line (line-segment) detection via the probabilistic Hough transform (a single scalar feature, OpenCV implementation). First creates an edge image with Canny, then uses a voting scheme to find sets of edge pixels arranged in a line and detects them as segments - here, only the number of detected segments is returned (0 if none). · examples: `gallery2d_features`
 - `diameter_region` (halcon: `diameter_region`) `region → feature` GPU: none — The diameter of a region in pixels = the maximum distance between two boundary points (the longest chord) — the same quantity in the same unit as HALCON's ``diameter_region`` (Maximal distance between two boundary points of a region.). · examples: `gallery2d_features`
 - `diameter_xld` (halcon: `diameter_xld`) `contour → feature` GPU: none — The diameter of the contour with the most points in pixels = the maximum distance between two contour points (the longest chord) — the same quantity in the same unit as HALCON's ``diameter_xld`` (Maximum distance between two contour or polygon points.). · examples: `gallery2d_features`
-- `eccentricity` (halcon: `eccentricity`) `region → match` GPU: inside a chain only (lbl_eccentricity) — Returns the three ellipse-derived shape features ``(Anisometry, Bulkiness, StructureFactor)`` as a 3-component vector of ``match`` sort (a single scalar cannot carry three values — the same shape as ``area_center``). · examples: `gallery2d_features`, `poc_rotation_invariance_audit`
+- `eccentricity` (halcon: `eccentricity`) `region → match` GPU: inside a chain only (lbl_eccentricity) — Returns the three ellipse-derived shape features ``(Anisometry, Bulkiness, StructureFactor)`` as a 3-component vector of ``match`` sort (a single scalar cannot carry three values — the same shape as ``area_center``). · examples: `gallery2d_features`, `group_parts`, `poc_rotation_invariance_audit`
 - `eccentricity_xld` (halcon: `eccentricity_xld`) `contour → match` GPU: none — Contour counterpart of ``eccentricity``. For the largest contour it returns ``(Anisometry, Bulkiness, StructureFactor)`` as a 3-component vector of ``match`` sort. **The same three values and the same formulas as** HALCON's ``eccentricity_xld`` (Shape features derived from the ellipse parameters of contours or polygons.). · examples: `gallery2d_features`
 - `effective_bit_depth` `image → feature` GPU: none — Estimates the number of bits the image **actually** uses and returns it mapped to ``[0,1]`` (feature). · examples: `gallery2d_features`
 - `elliptic_axis` (halcon: `elliptic_axis`) `region → match` GPU: yes (lbl_elliptic_axis) — Returns ``(Ra, Rb, Phi)`` of the equivalent ellipse of the region (the ellipse with the same moments of inertia) as a 3-component vector of ``match`` sort — ``Ra``/``Rb`` are the major and minor semi-axes in **pixels**, ``Phi`` is the angle of the major axis (radians, counter-clockwise from the column axis). The same three values as HALCON's ``elliptic_axis`` (Calculate the parameters of the equivalent ellipse.). · examples: `gallery2d_features`
@@ -1498,7 +1506,7 @@ Pipeline ops that take one image and return one image / region / contour / featu
 - `erosion_golay` (halcon: `erosion_golay`) `region → region` GPU: yes (erosion_golay) — Binary erosion using a circular structuring element (disk, radius ``_rad(a)``=1-4). b is unused. · examples: `gallery2d_region`
 - `erosion_rectangle1` (halcon: `erosion_rectangle1`) `region → region` GPU: inside a chain only (allow-list) — Binary erosion with a square structuring element. The only difference from ``erosion_circle`` is the shape of the structuring element (square instead of circular). Corresponds to HALCON's ``erosion_rectangle1`` (Erode a region with a rectangular structuring element). · examples: `gallery2d_region`
 - `erosion_seq` (halcon: `erosion_seq`) `region → region` GPU: yes (erosion_seq) — Sequential erosion using a fixed cross-shaped structuring element (4-connectivity), repeated 1-4 times depending on a. b is unused. More iterations produce greater erosion (each iteration corresponds to roughly a 1-pixel radius). · examples: `gallery2d_region`
-- `fill_holes` (halcon: `fill_up`) `region → region` GPU: yes (fill_holes) — Fills holes within a region. Equivalent to HALCON's ``fill_up`` (Fill up holes in regions.). · examples: `click_select_region`, `gallery2d_region`, `poc_cell_counting`, `poc_document_scan`, `poc_leaf_disease_area`, `poc_mesh_quality_repair`, `poc_mixed_case_depalletizing`, `poc_real_coin_metrology`, `poc_real_sem_metal_layer`, `poc_symmetry_restoration`
+- `fill_holes` (halcon: `fill_up`) `region → region` GPU: yes (fill_holes) — Fills holes within a region. Equivalent to HALCON's ``fill_up`` (Fill up holes in regions.). · examples: `click_select_region`, `gallery2d_region`, `object_table_select`, `poc_cell_counting`, `poc_document_scan`, `poc_leaf_disease_area`, `poc_mesh_quality_repair`, `poc_mixed_case_depalletizing`, `poc_real_coin_metrology`, `poc_real_sem_metal_layer`, `poc_symmetry_restoration`
 - `fill_up` (halcon: `fill_up`) `region → region` GPU: yes (fill_up) — Fills holes inside a region (areas completely surrounded by background) using ``ndimage.binary_fill_holes``. Only background holes that are not connected to the outer boundary are filled; indentations connected to the outer boundary are not filled. Equivalent to HALCON's ``fill_up`` (Fill up holes in regions.). · examples: `gallery2d_region`, `poc_bev_sensor_fusion`, `poc_cloth_towel_corners_synth`
 - `fill_up_shape` (halcon: `fill_up_shape`) `region → region` GPU: inside a chain only (lbl_fill_up_shape) — Fills small holes inside the region. Only fills holes with an area of ``area_threshold = 16+200a`` pixels or fewer (skimage's ``remove_small_holes``). b is unused. · examples: `gallery2d_region`
 - `get_region_contour` (halcon: `get_region_contour`) `region → region` GPU: inside a chain only (allow-list) — Extracts the contour (boundary, 1 pixel wide) of the region. Subtracts a single binary erosion of the region to leave the contour. **For a region with holes it returns the hole boundaries as well, not only the outer one** (measured 2026-09-16: on an 8x8 frame with a 4x4 hole, 16 of the 20 foreground pixels adjacent to the hole come out as contour). "region minus its erosion" leaves one pixel on the outside and on the hole side alike, so fill the holes first if you want the outer boundary only. a and b are unused. Same implementation as the ``boundary`` seed op. · examples: `gallery2d_region`, `poc_document_scan`
@@ -1539,7 +1547,7 @@ Pipeline ops that take one image and return one image / region / contour / featu
 - `remove_noise_region` (halcon: `remove_noise_region`) `region → region` GPU: yes (remove_noise_region) — Removes isolated small speck noise using binary opening (erosion followed by dilation) with a circular structuring element (radius ``_rad(a)``=1 to 4). b is unused. · examples: `find_ops_by_meaning`, `gallery2d_region`
 - `remove_small` (halcon: `select_shape`) `region → region` GPU: yes (lbl_remove_small) — Removes small connected regions based on area. Equivalent to HALCON's ``select_shape`` (Choose regions with the aid of shape features.). · examples: `gallery2d_region`, `quickstart`
 - `select_largest` (halcon: `select_shape_std`) `region → region` GPU: inside a chain only (lbl_select_largest) — Keeps only the connected region with the largest area. Equivalent to HALCON's ``select_shape_std`` (Select regions of a given shape.). · examples: `gallery2d_region`, `mcp_task_score`, `poc_document_scan`, `poc_leaf_disease_area`
-- `select_shape` (halcon: `select_shape`) `region → region` GPU: yes (lbl_select_shape) — Removes connected components (foreground is 8-connected) whose area is below a threshold (``16+a*200`` pixels) -- i.e., removes small noise-like regions. HALCON's ``select_shape`` (Choose regions with the aid of shape features.) is a general-purpose operator that can filter by any shape feature such as area, circularity, or convexity, but here it is fixed to a single area-based cutoff (an approximation). · examples: `gallery2d_region`, `poc_ai_built_inspection_scored`
+- `select_shape` (halcon: `select_shape`) `region → region` GPU: yes (lbl_select_shape) — Chooses by one lower limit of the area only. To choose by any number of features such as area, roundness and grey value, with and / or, use ``object_select``. Removes connected components (foreground is 8-connected) whose area is below a threshold (``16+a*200`` pixels) -- i.e., removes small noise-like regions. HALCON's ``select_shape`` (Choose regions with the aid of shape features.) is a general-purpose operator that can filter by any shape feature such as area, circularity, or convexity, but here it is fixed to a single area-based cutoff (an approximation). · examples: `gallery2d_region`, `poc_ai_built_inspection_scored`
 - `select_shape_std` (halcon: `select_shape_std`) `region → region` GPU: inside a chain only (lbl_select_shape_std) — Keeps only the connected component with the largest area (selected via ``_largest_label``; foreground is 8-connected). HALCON's ``select_shape_std`` (Select regions of a given shape.) is an operator that lets you choose among several standard criteria including ``max_area``, but here it is fixed to the single criterion "largest area" (an approximation). · examples: `gallery2d_region`
 - `shape_trans` (halcon: `shape_trans`) `region → region` GPU: none — Returns the convex hull of a region (``skimage.morphology.convex_hull_image``). HALCON's ``shape_trans`` (Transform the shape of a region.) is originally an operator that lets you choose among several transform modes -- convex, rectangle1, ellipse, etc. -- via the ``Type`` argument, but this stand-in is fixed to the single convex-hull mode (a limitation of the approximation). · examples: `gallery2d_region`
 - `sk_clear_border` `region → region` GPU: inside a chain only (lbl_clear_border) — Removal of components touching the image border. Drops all connected components of the foreground region that touch the image's outer edge back to background -- a standard preprocessing step for excluding objects cut off at the edge of the field of view (not fully captured) from analysis. · examples: `gallery2d_region`
@@ -1609,7 +1617,7 @@ Pipeline ops that take one image and return one image / region / contour / featu
 - `local_min` (halcon: `local_min`) `image → region` GPU: none — Detects local minima (regional minima). Takes as foreground pixels where ``x`` matches the minimum value within the window (``_k(a)``) and also satisfies ``x < 0.7-0.4*b`` — the dark-side counterpart of ``local_max``. Corresponds to HALCON's ``local_min`` (Detect all local minima in an image.). · examples: `gallery2d_segmentation`
 - `local_threshold` (halcon: `local_threshold`) `image → region` GPU: none — Thresholding via local Gaussian smoothing plus an offset (the threshold is ``gaussian_filter(x, 1+3*a)`` plus offset ``(b-0.5)*0.3``). A similar idea to ``dyn_threshold``, but differs in that the local mean is computed with a Gaussian instead of a rectangular window. Corresponds to HALCON's ``local_threshold`` (Segment an image using local thresholding). · examples: `gallery2d_segmentation`, `poc_segmentation_gauntlet`
 - `nonmax_suppression_amp` (halcon: `nonmax_suppression_amp`) `image → region` GPU: none — Non-maximum suppression that extracts local maxima. Only pixels that match the maximum value in their window and exceed the threshold ``0.3+0.4b`` are kept as foreground. a sets the window size to 3/5/7/9. · examples: `gallery2d_segmentation`
-- `otsu` (halcon: `binary_threshold`) `image → region` GPU: inside a chain only (otsu) — Automatic thresholding using Otsu's method. Equivalent to HALCON's ``binary_threshold`` (Segment an image using binary thresholding.). · examples: `click_select_region`, `ct_inspection`, `degenerate_inputs`, `example_inner_diameter_mm`, `find_ops_by_meaning`, `gallery2d_segmentation`, `genspark_external_review`, `line_handshake`, `mcp_task_score`, `poc_bone_trabecular_thickness`, `poc_cloth_towel_corners_synth`, `poc_colocalization_crosstalk`, `poc_dimensional_inspection`, `poc_document_scan`, `poc_fresco_craquelure`, `poc_matrix_code_reading`, `poc_metal_grain_size`, `poc_real_coin_metrology`, `poc_real_file_formats`, `poc_real_sem_metal_layer`, `poc_segmentation_gauntlet`, `poc_solar_el_inspection`, `poc_vegetation_cover`, `poc_water_inspection_images`, `quickstart`, `run_tiled_large_image`, `segment_and_classify`, `show_in_windows`, `threshold_family_agreement`, `typed_results_json`
+- `otsu` (halcon: `binary_threshold`) `image → region` GPU: inside a chain only (otsu) — Automatic thresholding using Otsu's method. Equivalent to HALCON's ``binary_threshold`` (Segment an image using binary thresholding.). · examples: `click_select_region`, `ct_inspection`, `degenerate_inputs`, `example_inner_diameter_mm`, `find_ops_by_meaning`, `gallery2d_segmentation`, `genspark_external_review`, `line_handshake`, `mcp_task_score`, `object_table_select`, `poc_bone_trabecular_thickness`, `poc_cloth_towel_corners_synth`, `poc_colocalization_crosstalk`, `poc_dimensional_inspection`, `poc_document_scan`, `poc_fresco_craquelure`, `poc_matrix_code_reading`, `poc_metal_grain_size`, `poc_real_coin_metrology`, `poc_real_file_formats`, `poc_real_sem_metal_layer`, `poc_segmentation_gauntlet`, `poc_solar_el_inspection`, `poc_vegetation_cover`, `poc_water_inspection_images`, `quickstart`, `run_tiled_large_image`, `segment_and_classify`, `show_in_windows`, `threshold_family_agreement`, `typed_results_json`
 - `pouring` (halcon: `pouring`) `image → region` GPU: none — Boundary extraction via watershed segmentation. Treats a gradient image (Sobel amplitude) as terrain, computes the watershed using dark regions (``x < 0.2+0.3a``) as seeds (markers), and returns the boundaries as foreground using ``skimage.segmentation.find_boundaries``. b is unused. · examples: `gallery2d_segmentation`
 - `ptile_threshold` `image → feature` GPU: none — Returns a P-tile threshold chosen by area fraction as a feature. · examples: `poc_threshold_transfer_after_normalization`
 - `regiongrowing` (halcon: `regiongrowing`) `image → region` GPU: none — A simplified approximation of region growing. First creates seed regions using a high threshold (``x > 0.5+0.3*a``), then expands them by binary dilation ``1+4*b`` times -- this is a lightweight substitute using threshold + dilation rather than true region growing (which expands by sequentially judging similarity with neighboring pixels) (a limitation of the approximation). A stand-in for HALCON's ``regiongrowing`` (Segment an image using region growing). · examples: `gallery2d_segmentation`
@@ -1665,7 +1673,7 @@ Pipeline ops that take one image and return one image / region / contour / featu
 - `f2_gauss_pyramid` (halcon: `gen_gauss_pyramid`) `image → image` GPU: yes (allow-list) — Return one level of the image's Gauss pyramid, down-sampled by 2 ``level`` times (blur + decimate) and then up-sampled back to the original HxW so the result is a band-limited (low-pass) version at reduced resolution. ``a`` selects the level (1..4); ``b`` is ignored. · examples: `gallery2d_smoothing_rank`
 - `gauss_filter` (halcon: `gauss_filter`) `image → image` GPU: yes (gauss_filter@twin) — Smoothing via Gaussian blur (``scipy.ndimage.gaussian_filter``, sigma ``0.3+2.7*a``). A stand-in for HALCON's ``gauss_filter`` (Smooth using discrete Gauss functions.) -- HALCON uses a discrete Gaussian kernel (integer arithmetic), while this uses a continuous-Gaussian scipy implementation; it is an approximation, but the results are very close. · examples: `gallery2d_smoothing_rank`, `poc_cell_counting`, `poc_document_scan`, `poc_focus_stacking`, `poc_gear_tooth_metrology`, `poc_pv_thermal_survey`, `poc_sea_ice_concentration`, `poc_search_sweep_width`, `poc_solar_limb_darkening`, `poc_vanishing_detail_and_morphing_area`, `poc_vessel_network`, `poc_white_balance`
 - `gauss_image` (halcon: `gauss_image`) `image → image` GPU: yes (gauss_image) — The implementation is identical to ``gauss_filter`` (the same ``kind: "gauss"`` branch, Gaussian blur with sigma ``0.3+2.7*a``). In HALCON, ``gauss_filter`` (discrete approximation) and ``gauss_image`` (frequency-domain/continuous Gaussian) are separate operators, but this stand-in makes no distinction and points to the same function. A stand-in for HALCON's ``gauss_image`` (Smooth an image using discrete Gaussian functions.). · examples: `gallery2d_smoothing_rank`, `poc_colocalization_crosstalk`, `poc_moire_screen`, `poc_prnu_camera_fingerprint`, `poc_weld_radiograph_porosity`
-- `gaussian` (halcon: `gauss_filter`) `image → image` GPU: yes (gauss_filter) — Isotropic Gaussian smoothing. Equivalent to HALCON's ``gauss_filter`` (Smooth using discrete Gauss functions.). · examples: `coherence_scanning`, `color_transport`, `ct_inspection`, `degenerate_inputs`, `example_inner_diameter_mm`, `gallery2d_smoothing_rank`, `genspark_external_review`, `inspection_workflow`, `mcp_task_score`, `mcp_usability`, `perf_pointcloud_descriptors`, `photon_timeresolved`, `poc_ai_built_inspection_scored`, `poc_bone_trabecular_thickness`, `poc_caltab_chain_truth`, `poc_chromatic_confocal`, `poc_cloth_towel_corners_synth`, `poc_dtof_ranging`, `poc_flybrain_pointcloud`, `poc_interferometry_step`, `poc_itof_multifreq`, `poc_leaf_disease_area`, `poc_nir_silicon_transmission`, `poc_nuclei_ploidy`, `poc_simcal_telecentric`, `poc_simcal_thin_film`, `poc_solar_el_inspection`, `poc_solar_limb_darkening`, `poc_star_astrometry`, `poc_wound_area_tracking`, `quickstart`, `typed_results_json`, `video_streaming`
+- `gaussian` (halcon: `gauss_filter`) `image → image` GPU: yes (gauss_filter) — Isotropic Gaussian smoothing. Equivalent to HALCON's ``gauss_filter`` (Smooth using discrete Gauss functions.). · examples: `coherence_scanning`, `color_transport`, `ct_inspection`, `degenerate_inputs`, `example_inner_diameter_mm`, `gallery2d_smoothing_rank`, `genspark_external_review`, `inspection_workflow`, `mcp_task_score`, `mcp_usability`, `perf_pointcloud_descriptors`, `photon_timeresolved`, `poc_ai_built_inspection_scored`, `poc_bone_trabecular_thickness`, `poc_caltab_chain_truth`, `poc_chromatic_confocal`, `poc_cloth_towel_corners_synth`, `poc_dtof_ranging`, `poc_flybrain_pointcloud`, `poc_interferometry_step`, `poc_itof_multifreq`, `poc_leaf_disease_area`, `poc_nir_silicon_transmission`, `poc_nuclei_ploidy`, `poc_simcal_telecentric`, `poc_simcal_thin_film`, `poc_solar_el_inspection`, `poc_solar_limb_darkening`, `poc_star_astrometry`, `poc_wound_area_tracking`, `quickstart`, `select_contours_and_lines`, `typed_results_json`, `video_streaming`
 - `guided_filter` (halcon: `guided_filter`) `image → image` GPU: none — The implementation is identical to ``bilateral_filter`` (``kind: "bilateral"``). The true guided filter (edge-preserving smoothing based on a local linear model) is a mathematically different algorithm, but this substitute uses the bilateral filter instead (an approximation to satisfy the similar purpose of edge-preserving smoothing; the resulting values do not match). A stand-in for HALCON's ``guided_filter`` (Guided filtering of an image). · examples: `gallery2d_smoothing_rank`
 - `isotropic_diffusion` (halcon: `isotropic_diffusion`) `image → image` GPU: yes (allow-list) — The implementation is a simple Gaussian blur (``gaussian_filter``, sigma ``0.5+2.5*a``). Since the solution of the isotropic diffusion equation is mathematically equivalent to convolution with a Gaussian kernel, this approximation is theoretically valid (it has no edge-preserving effect like anisotropic diffusion, and smooths uniformly regardless of direction). Corresponds to HALCON's ``isotropic_diffusion`` (Perform an isotropic diffusion of an image). · examples: `gallery2d_smoothing_rank`
 - `kuwahara` `image → image` GPU: yes (allow-list) — Kuwahara filter (1976): edge-preserving smoothing that outputs the mean of whichever of four overlapping windows has the smallest variance. · examples: `gallery2d_smoothing_rank`
@@ -1941,7 +1949,7 @@ Pipeline ops that take one image and return one image / region / contour / featu
 - `xg_orientation` (halcon: `orientation_points_xld`) `contour → feature` GPU: none — Principal-axis orientation in degrees, folded to [0,180) and /180 scaled. · examples: `gallery2d_geometry`
 - `xg_regress_contours` `contour → feature` GPU: none — Total-least-squares line residual RMS = sqrt(minor covariance eigenvalue). · examples: `gallery2d_geometry`, `poc_screw_thread_metrology`
 
-### 3d (380 ops / 68 categories)
+### 3d (400 ops / 69 categories)
 
 Ops for point clouds, volumes, meshes and depth (`ops3d.OPS3D`). Call them as functions.
 
@@ -1977,6 +1985,28 @@ Ops for point clouds, volumes, meshes and depth (`ops3d.OPS3D`). Call them as fu
 - `bundle_adjust` `pose × points → table` GPU: none — Optimise camera poses and 3-D points jointly by minimising the reprojection error. → dict{cameras, points, rmse, cost}. · examples: `bundle_adjust`
 - `mean_reprojection_error` `pose × points → measurement` GPU: none — Returns the RMS reprojection error (pixels) over all observations of a bundle adjustment. · examples: `bundle_adjust`
 - `project` `points → keypoints` GPU: none — Project 3-D points (n,3) to 2-D (n,2) with a camera (rvec, t, K) (perspective division). · examples: `bundle_adjust`
+
+#### 3d / cloud (20)
+- `cloud_features` `cloud → table` GPU: none — Measure every point of a cloud: a table with one value per point for each name. · examples: `merge_scans_and_find_dent`
+- `cloud_groups` `cloud → table` GPU: none — Measure the groups (clusters) of a point cloud: a table with one row per group. · examples: `select_points_by_condition`
+- `cloud_make` `points → cloud` GPU: none — Build a point cloud that carries values: normals, colours, and any named value per point. · examples: `merge_scans_and_find_dent`, `select_points_by_condition`
+- `cloud_merge` `cloud × cloud → cloud` GPU: none — Several clouds in one, with every value they have and a value ``source`` that says where a point came from. · examples: `merge_scans_and_find_dent`
+- `cloud_points` `cloud → points` GPU: none — The coordinates (N, 3) of a cloud, for every op that takes plain points. · examples: `merge_scans_and_find_dent`
+- `cloud_read` `no input → cloud` GPU: none — Read a point cloud file with every value it holds: normals, colours, labels, intensity, any other column. · examples: `select_points_by_condition`
+- `cloud_remove_outliers` `cloud → cloud` GPU: none — Remove the points whose distance is far from the usual one, judged by median and MAD. · examples: `select_points_by_condition`
+- `cloud_select` `cloud → cloud` GPU: none — Select points by a condition on their values, for example ``"height > 0.1 and curvature < 0.01"``. · examples: `merge_scans_and_find_dent`, `select_points_by_condition`
+- `cloud_select_groups` `cloud → cloud` GPU: none — Select whole groups (clusters) of a point cloud by a condition, or the groups at given places. · examples: `select_points_by_condition`
+- `cloud_select_in` `cloud → cloud` GPU: none — Select the points inside a box, a tilted box, a sphere, a cylinder or a polygon seen from above, or beside a plane. · examples: `merge_scans_and_find_dent`, `select_gaussians`
+- `cloud_select_near` `cloud × points → cloud` GPU: none — Select the points nearest to something: within a distance of points, of another cloud or of a mesh, or the k nearest. · examples: `merge_scans_and_find_dent`
+- `cloud_take` `cloud × indices → cloud` GPU: none — Some points of a cloud, with all their values and the number each had in the first cloud. · examples: `merge_scans_and_find_dent`
+- `cloud_write` `cloud → table` GPU: none — Write a point cloud with every value it carries; what a format cannot hold is refused by name, never left out. · examples: `select_points_by_condition`
+- `gs_features` `table → table` GPU: none — Measure every Gaussian: size, shape, opacity, base colour, direction, neighbours, clump. A table of one value each. · examples: `select_gaussians`
+- `gs_read` `no input → table` GPU: none — Read a 3-D Gaussian Splatting file (``.ply``, ``.splat``) with every column, ready to select, draw and write. · examples: `select_gaussians`
+- `gs_remove_floaters` `table → table` GPU: none — Remove Gaussians that float in front of a scene: far larger than those around them, needles, alone, almost invisible. · examples: `select_gaussians`
+- `gs_select` `table → table` GPU: none — Select Gaussians by a condition, for example ``"opacity > 0.1 and length < 0.5 and flatness > 3"``. · examples: `select_gaussians`
+- `gs_take` `table × indices → table` GPU: none — The chosen Gaussians with everything they carry: rotation, higher colour terms, every column of the file. · examples: `select_gaussians`
+- `gs_to_cloud` `table → cloud` GPU: none — The centres of Gaussians as a point cloud with base colour, normal, opacity and sizes. · examples: `select_gaussians`
+- `gs_write` `table → table` GPU: none — Write Gaussians to ``.ply`` (every column) or ``.splat`` (centre, size, rotation, one colour). · examples: `select_gaussians`
 
 #### 3d / curvature (5)
 - `estimate_normals` `points → normals` GPU: none — Point-cloud normals made consistently outward (pointing away from the neighbourhood centroid). → (N,3). · examples: `cylinder_axis_metrology`, `feature_register`, `oriented_normals`
@@ -2348,7 +2378,7 @@ Ops for point clouds, volumes, meshes and depth (`ops3d.OPS3D`). Call them as fu
 - `fit_torus` `points → primitive` GPU: none — Fit a torus to a point set and return ``{center, axis, R, r, residual}``. · examples: `fit_primitives_ext`
 - `ransac_cylinder` `points × normals → primitive` GPU: none — Outlier-robust RANSAC cylinder fitting (point normals are required). · examples: `ransac_prim`
 - `ransac_line` `points → primitive` GPU: none — Outlier-robust RANSAC line fitting. · examples: `geometry_metrology`
-- `ransac_plane` `points → primitive` GPU: none — Outlier-robust RANSAC plane fitting. · examples: `ransac_prim`
+- `ransac_plane` `points → primitive` GPU: none — Outlier-robust RANSAC plane fitting. · examples: `ransac_prim`, `select_points_by_condition`
 - `ransac_sphere` `points → primitive` GPU: none — Fits a sphere (centre and radius) to a point cloud with outlier-robust RANSAC. · examples: `ransac_prim`
 
 #### 3d / scene_flow3d (3)
@@ -2371,7 +2401,7 @@ Ops for point clouds, volumes, meshes and depth (`ops3d.OPS3D`). Call them as fu
 - `torus_sdf` `coordgrid → sdf` GPU: none — **Exact** signed distance field of a torus (doughnut) (negative inside, positive outside). · examples: `sdf_csg`
 
 #### 3d / segment (4)
-- `euclidean_cluster` `points → labels` GPU: none — Distance clustering by the connected components of the proximity graph at radius tol (−1 = noise). · examples: `object_segmentation`
+- `euclidean_cluster` `points → labels` GPU: none — Distance clustering by the connected components of the proximity graph at radius tol (−1 = noise). · examples: `object_segmentation`, `select_points_by_condition`
 - `plane_segmentation` `points → labels` GPU: none — Extract up to max_planes planes one after another by iterated RANSAC (leftover points get −1). · examples: `object_segmentation`
 - `region_growing` `points → labels` GPU: none — Grow regions by normal similarity and give the connected smooth regions the same label (the variant without a curvature gate). · examples: `sensor_seg`
 - `vol_watershed` `voxel → labels` GPU: none — Marker-controlled 3-D watershed segmentation (**optional — scikit-image**). · examples: `molecule_atom_count`
@@ -4802,6 +4832,57 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 #### cadmap / visibility (1)
 - `cad_visible_faces` `mesh → indices` GPU: none — IDs of the faces **actually visible** from this camera (ascending, ``indices`` sort). · examples: `defect_to_cad`
 
+### camview (17 ops / 4 categories)
+
+#### camview / camera (4)
+- `camera_convention_find` `matrix × matrix × points × keypoints → table` GPU: none — Finds which convention the numbers of a pose are in, from points and their pixels.
+- `camera_conventions` `no input → table` GPU: none — Table (list of dict) of the convention each existing projection and drawing function uses.
+- `camera_model` `matrix → camera` GPU: none — Builds one camera from the intrinsic matrix, picture size, pose with its convention, and lens distortion. · examples: `camera_click_to_grasp`
+- `camera_pose_convert` `matrix → matrix` GPU: none — Rewrites a camera pose (4,4) from one convention into another.
+
+#### camview / carry (3)
+- `view_carry_to_faces` `table × mesh → table` GPU: none — Carries numbers or colours from any number of images to each face of a mesh.
+- `view_carry_to_image` `camera × depth × table → table` GPU: none — Carries numbers or colours of other cameras' images to the pixels of this camera.
+- `view_carry_to_points` `table × points → table` GPU: none — Carries numbers or colours of images (any number of them) to the points of a point cloud.
+
+#### camview / to_picture (4)
+- `view_points_to_pixels` `camera × points → table` GPU: none — World points (N,3) to camera pixels. · examples: `camera_click_to_grasp`
+- `view_render` `camera × mesh → table` GPU: none — Looks at a list of objects with a camera and returns colour, depth, numbers, normals and 3-D coordinates on the same pixels. · examples: `camera_click_to_grasp`
+- `view_visible_points` `camera × points × depth → table` GPU: none — Tells whether world points are seen by the camera of this depth image.
+- `view_visible_share` `camera × mesh → table` GPU: none — For each object, the share that is seen, hidden or outside the picture, and what hides it.
+
+#### camview / to_space (6)
+- `view_box_to_floor` `camera × matrix → table` GPU: none — From a detection rectangle, the place on the floor where the thing stands, and its width and height.
+- `view_pixels_to_points` `camera × keypoints × depth → table` GPU: none — Finds world points from pixels and depth (a depth image or one value per pixel).
+- `view_pixels_to_rays` `camera × keypoints → table` GPU: none — Pixels (N,2) (column, row) to viewing rays in the world.
+- `view_point_uncertainty` `camera × keypoints → table` GPU: none — The error of a 3-D position made from a pixel, with its size and direction.
+- `view_ray_hits` `camera × keypoints × mesh → table` GPU: none — Returns **every** place the viewing ray of a pixel hits, nearest first. · examples: `camera_click_to_grasp`
+- `view_region_to_points` `camera × depth → table` GPU: none — Region, rectangle or contour of an image to the 3-D points seen in it, with their position and direction. · examples: `camera_click_to_grasp`
+
+### planeconv (7 ops / 2 categories)
+
+#### planeconv / frame (3)
+- `plane_frame` `points → table` GPU: none — Fixes a plane and the axes on it, by fitting points or from a point and a normal.
+- `plane_points_to_xy` `table × points → table` GPU: none — Drops 3-D points straight onto a plane and returns plane coordinates and height.
+- `plane_xy_to_points` `table × matrix → points` GPU: none — Returns from plane coordinates (N,2) and height to 3-D points (N,3).
+
+#### planeconv / outline (4)
+- `plane_points_to_polygon` `matrix → table` GPU: none — Outlines a set of points on a plane with a polygon that follows notches and holes.
+- `plane_polygon_to_points` `table × table → table` GPU: none — Returns a polygon on a plane to 3-D contours and a point cloud.
+- `plane_polygon_to_region` `table → table` GPU: none — Turns a polygon on a plane (with holes) into a region image.
+- `plane_region_to_polygon` `mask → table` GPU: none — Turns a region image into a polygon with holes along the pixel edges (going back changes no pixel).
+
+### solidconv (5 ops / 2 categories)
+
+#### solidconv / section (2)
+- `mesh_cut_by_plane` `mesh × table → table` GPU: none — Cuts a mesh with any plane and returns closed rings (a polygon with holes) and unclosed lines separately.
+- `mesh_shadow_region` `mesh × table × scalar → table` GPU: none — Drops the shadow of a mesh straight onto a plane as a region image (parallel light, either face side).
+
+#### solidconv / solid (3)
+- `mesh_extrude_polygon` `table × scalar → mesh` GPU: none — Gives a polygon with holes a thickness and makes it a closed mesh (extrusion).
+- `mesh_from_shape` `table → mesh` GPU: none — Makes a mesh of a box, sphere, cylinder or flat plate at its own place and direction.
+- `mesh_revolve_polygon` `table → mesh` GPU: none — Turns a polygon with holes around an axis into a closed mesh (solid of revolution).
+
 ### annotate (51 ops / 8 categories)
 
 #### annotate / compose (3)
@@ -5620,7 +5701,7 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 #### roughness / synth (1)
 - `surface_synth_psd` `no input → depth` GPU: none — Synthesizes a height field from a specified PSD. Returns ``(z, sq_analytic)``. · examples: `poc_polish_wipe_measure`, `poc_surface_roughness`
 
-### shape2d (24 ops / 3 categories)
+### shape2d (38 ops / 5 categories)
 
 #### shape2d / descriptor (11)
 - `contour_epicycle_chain` `matrix → pairs` GPU: none — Returns the **chain of rotating pendulums** at phase ``t`` (``pairs``). · examples: `poc_one_stroke_epicycles`
@@ -5634,6 +5715,16 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `invariants` `efdmodel → pairs` GPU: none — Shape descriptor invariant to rotation, translation, starting point and (optionally) scale ((N,2)). · examples: `shape2d_morph_descriptor_tour`
 - `normalize` `efdmodel → matrix` GPU: none — Converts EFD coefficients into the coefficients of the "canonical pose" (aligned with respect to the 1st harmonic). · examples: `piv_flow_from_particles`, `poc_exoplanet_transit`
 - `reconstruct` `efdmodel → pairs` GPU: none — Reconstructs a contour from EFD coefficients ((M,2)). · examples: `contour_fourier`
+
+#### shape2d / group (8)
+- `group_assign` `table × table → table` GPU: none — Put new rows into groups that were made before, with the same centres and scales.
+- `group_count` `table → table` GPU: none — How many groups do the rows of a table form? A number, or 0 when that is not clear. · examples: `group_parts`
+- `group_density` `table → table` GPU: none — Find the crowds among the rows of a table, of any shape, and leave stray rows out (DBSCAN). · examples: `group_parts`
+- `group_kmeans` `table → table` GPU: none — Put the rows of a table (points, regions, colours) into k groups around k centres (k-means). · examples: `group_parts`
+- `group_label_convert` `labels → labels` GPU: none — Change the numbering of groups between label images (0 is none) and point clouds (-1 is none).
+- `group_labelimage` `labels2d × labels → labels2d` GPU: none — Paint the groups of regions back into the picture: a label image with one number per group. · examples: `group_parts`
+- `group_mixture` `table → table` GPU: none — Put the rows of a table into k groups that may be long, tilted or overlap (mixture of normal distributions).
+- `group_pixels` `rgbimage → labels2d` GPU: none — Put the pixels of a picture into k groups of similar colour, as a label image (k-means).
 
 #### shape2d / morph (6)
 - `add_frame_corners` `pairs → pairs` GPU: none — Adds the four corners of the image (+ the edge midpoints) to the point set as fixed points. · examples: `shape2d_morph_descriptor_tour`
@@ -5651,6 +5742,14 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `shapes_image` `shapetable → image2d` GPU: none — Redraws the figure as an image (image2d) from the shape table alone; the original image is not needed. · examples: `shape_recognition_redraw`
 - `shapes_relations` `shapetable → shapetable` GPU: none — Recomputes the relations between the shapes of a shapetable (equal size, concentric, equal spacing, parallel, symmetry, ...) and returns the table.
 - `shapes_text` `shapetable → text` GPU: none — Turns the shape table into short text, one shape per line and the relations last, to hand to a small LLM. · examples: `shape_recognition_redraw`
+
+#### shape2d / select (6)
+- `contour_features` `contour → table` GPU: none — Measure every contour of an XLD contour list: a table with one value per contour for each feature name. · examples: `select_contours_and_lines`
+- `contour_select` `contour → contour` GPU: none — Select contours by conditions on their features, for example ``"closed and circularity > 0.8"``. · examples: `select_contours_and_lines`
+- `line_features` `matrix → table` GPU: none — Measure straight line segments: length, middle, direction and distance from the origin, one value per segment.
+- `line_parallel_pairs` `matrix → table` GPU: none — The pairs of parallel line segments, with their distance and how far they lie side by side. · examples: `select_contours_and_lines`
+- `line_select` `matrix → table` GPU: none — Select line segments by length, direction or position, for example ``"length > 40 and angle_deg in [80, 100]"``. · examples: `select_contours_and_lines`
+- `select_rows` `table → table` GPU: none — Which rows of a table satisfy a condition, and why the others do not. · examples: `select_contours_and_lines`
 
 ### piv (29 ops / 7 categories)
 
@@ -5697,24 +5796,28 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `piv_streamline_image` `flow2d → rgb` GPU: none — Streamline plot (MATLAB's ``streamslice``). Returns ``(h*upsample, w*upsample, 3)``. · examples: `piv_field_analysis_tour`
 - `piv_streamlines` `flow2d → table` GPU: none — Traces streamlines with RK4 (corresponds to MATLAB's ``stream2`` / ``streamslice``). · examples: `piv_field_analysis_tour`
 
-### blob (15 ops / 5 categories)
+### blob (19 ops / 5 categories)
 
 #### blob / connect (1)
-- `blob_label` `mask → labels2d` GPU: inside a chain only (allow-list) — Splits a binary region into connected components and returns an ``int32`` label image (background 0, objects 1..n). · examples: `blob_split_tour`, `click_select_region`, `poc_am_thermal_to_ct`, `poc_bone_trabecular_thickness`, `poc_bump_coplanarity`, `poc_compendial_particle_microscopy`, `poc_dense_bubble_count`, `poc_em_split_merge_score`, `poc_fresco_craquelure`, `poc_gear_tooth_metrology`, `poc_gravitational_lens_invariants`, `poc_leaf_disease_area`, `poc_machine_condition_fusion`, `poc_metal_grain_size`, `poc_nuclei_ploidy`, `poc_particle_sizing`, `poc_particle_tracking`, `poc_peg_insertion_tactile`, `poc_pipe_wall_loss`, `poc_powder_grinding_ae`, `poc_print_warpage_risk`, `poc_pv_thermal_survey`, `poc_real_coin_metrology`, `poc_real_sem_metal_layer`, `poc_rotation_invariance_audit`, `poc_sea_ice_concentration`, `poc_segmentation_gauntlet`, `poc_sem_wafer_defect_edge_bias`, `poc_solar_el_inspection`, `poc_solder_fillet_aoi`, `poc_timelapse_growth`, `poc_traffic_counting`, `poc_vessel_network`, `poc_weld_radiograph_porosity`, `poc_wound_area_tracking`
+- `blob_label` `mask → labels2d` GPU: inside a chain only (allow-list) — Splits a binary region into connected components and returns an ``int32`` label image (background 0, objects 1..n). · examples: `blob_split_tour`, `click_select_region`, `group_parts`, `object_table_select`, `poc_am_thermal_to_ct`, `poc_bone_trabecular_thickness`, `poc_bump_coplanarity`, `poc_compendial_particle_microscopy`, `poc_dense_bubble_count`, `poc_em_split_merge_score`, `poc_fresco_craquelure`, `poc_gear_tooth_metrology`, `poc_gravitational_lens_invariants`, `poc_leaf_disease_area`, `poc_machine_condition_fusion`, `poc_metal_grain_size`, `poc_nuclei_ploidy`, `poc_particle_sizing`, `poc_particle_tracking`, `poc_peg_insertion_tactile`, `poc_pipe_wall_loss`, `poc_powder_grinding_ae`, `poc_print_warpage_risk`, `poc_pv_thermal_survey`, `poc_real_coin_metrology`, `poc_real_sem_metal_layer`, `poc_rotation_invariance_audit`, `poc_sea_ice_concentration`, `poc_segmentation_gauntlet`, `poc_sem_wafer_defect_edge_bias`, `poc_solar_el_inspection`, `poc_solder_fillet_aoi`, `poc_timelapse_growth`, `poc_traffic_counting`, `poc_vessel_network`, `poc_weld_radiograph_porosity`, `poc_wound_area_tracking`
 
 #### blob / extract (3)
 - `blob_boundaries` `labels2d → mask` GPU: none — Object outlines (1 pixel wide, bool). **The borders between adjacent objects are kept as well**. · examples: `poc_gear_tooth_metrology`, `poc_real_sem_metal_layer`
 - `blob_overlay` `image2d × labels2d → rgb` GPU: yes (allow-list) — Overlays the objects in different colors on the original image and returns a float RGB of shape ``(H, W, 3)``. · examples: `poc_bump_coplanarity`, `poc_fresco_craquelure`, `poc_gear_tooth_metrology`, `poc_leaf_disease_area`, `poc_metal_grain_size`, `poc_nuclei_ploidy`, `poc_particle_sizing`, `poc_powder_grinding_ae`, `poc_weld_radiograph_porosity`
 - `blob_region` `labels2d → mask` GPU: none — Extracts 1 object as a binary region (bool). ``index`` is **1-based**. · examples: `poc_gear_tooth_metrology`, `poc_particle_sizing`
 
-#### blob / measure (1)
-- `blob_features` `labels2d → table` GPU: none — Returns the shape features of each object as **1 array per key**. · examples: `click_select_region`, `poc_am_thermal_to_ct`, `poc_bone_trabecular_thickness`, `poc_bump_coplanarity`, `poc_compendial_particle_microscopy`, `poc_dense_bubble_count`, `poc_fresco_craquelure`, `poc_gear_tooth_metrology`, `poc_leaf_disease_area`, `poc_metal_grain_size`, `poc_nuclei_ploidy`, `poc_particle_sizing`, `poc_particle_tracking`, `poc_peg_insertion_tactile`, `poc_print_warpage_risk`, `poc_pv_thermal_survey`, `poc_real_coin_metrology`, `poc_real_sem_metal_layer`, `poc_rotation_invariance_audit`, `poc_sea_ice_concentration`, `poc_sem_wafer_defect_edge_bias`, `poc_solar_el_inspection`, `poc_solder_fillet_aoi`, `poc_traffic_counting`, `poc_vessel_network`, `poc_weld_radiograph_porosity`, `poc_wound_area_tracking`
+#### blob / measure (3)
+- `blob_features` `labels2d → table` GPU: none — Returns the shape features of each object as **1 array per key**. · examples: `click_select_region`, `group_parts`, `poc_am_thermal_to_ct`, `poc_bone_trabecular_thickness`, `poc_bump_coplanarity`, `poc_compendial_particle_microscopy`, `poc_dense_bubble_count`, `poc_fresco_craquelure`, `poc_gear_tooth_metrology`, `poc_leaf_disease_area`, `poc_metal_grain_size`, `poc_nuclei_ploidy`, `poc_particle_sizing`, `poc_particle_tracking`, `poc_peg_insertion_tactile`, `poc_print_warpage_risk`, `poc_pv_thermal_survey`, `poc_real_coin_metrology`, `poc_real_sem_metal_layer`, `poc_rotation_invariance_audit`, `poc_sea_ice_concentration`, `poc_sem_wafer_defect_edge_bias`, `poc_solar_el_inspection`, `poc_solder_fillet_aoi`, `poc_traffic_counting`, `poc_vessel_network`, `poc_weld_radiograph_porosity`, `poc_wound_area_tracking`
+- `object_items` `no input → table` GPU: none — The dictionary of the items that :func:`object_table` measures: meaning, unit, range and smallest size of each.
+- `object_table` `labels2d → table` GPU: none — Measure every region of a picture or a volume: one row per region, one column per item, from area to texture. · examples: `object_table_select`
 
-#### blob / select (6)
+#### blob / select (8)
 - `blob_select` `labels2d → labels2d` GPU: none — Keeps only the objects whose feature value lies in ``[vmin, vmax]`` (**the numbers are reassigned starting from 1**). · examples: `poc_particle_sizing`, `poc_pipe_wall_loss`, `poc_pv_thermal_survey`, `poc_solar_el_inspection`, `poc_weld_radiograph_porosity`
 - `blob_select_at` `labels2d → table` GPU: none — Choose the object of a label image that lies under a point, for example the one a person clicked. · examples: `click_select_region`
 - `blob_select_in` `labels2d → table` GPU: none — Choose the objects of a label image that lie in a rectangle, for example the one a person dragged, or that it touches. · examples: `click_select_region`
 - `blob_select_largest` `labels2d → labels2d` GPU: none — Keeps only ``count`` objects in order of decreasing area (**the numbers are reassigned in descending order of area**). · examples: `poc_am_thermal_to_ct`, `poc_gear_tooth_metrology`, `poc_solder_fillet_aoi`, `poc_wound_area_tracking`
+- `object_select` `labels2d → table` GPU: none — Keep the regions that satisfy a condition on any of their features, such as ``"area > 200 and circularity > 0.8"``. · examples: `object_table_select`
+- `object_suggest` `labels2d → table` GPU: none — Propose a condition for :func:`object_select` that keeps the good samples and drops the bad ones. · examples: `object_table_select`
 - `region_select_at` `mask → table` GPU: none — Choose the region that lies under a point, for example the one a person clicked, from a mask or a list of regions that may overlap. · examples: `click_select_region`
 - `region_select_in` `mask → table` GPU: none — Choose the regions that lie in a rectangle, or that it touches, from a mask or a list of regions that may overlap.
 

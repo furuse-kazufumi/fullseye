@@ -8,7 +8,7 @@ gpu: なし
 examples: [vessel_metrology]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.5  # fullseye lib version this note was generated for
+version: 1.3.6  # fullseye lib version this note was generated for
 ---
 
 # vol_region_props — 3D `regionprops` op
@@ -40,6 +40,9 @@ each with:
 ``surface_area`` (voxel-face units, or mm**2 with spacing) · ``sphericity``
 (Wadell, ~1 for a sphere, lower for a slab; approximate — see module note).
 
+A component of a few voxels has no meaningful sphericity: its marching-cubes surface is too small for its volume, so the
+value passes 1 (one voxel: surface 1.73, sphericity 2.79). ``object_table`` gives ``nan`` and the reason there.
+
 ## 背景知識ガイド(この op の手前にある物理・規約)
 
 - [measurement_uncertainty](../../math/guides/measurement_uncertainty.md) — 計測の不確かさと校正の知識 — 「測れている」を主張するために
@@ -55,7 +58,7 @@ each with:
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[ppf_pose_hypotheses](../match_pose/ppf_pose_hypotheses.md) · [pose_nms_symmetry](../match_pose/pose_nms_symmetry.md) · [fuse_to_voxel](../fusion/fuse_to_voxel.md) · [mesh_select_lod](../resolution/mesh_select_lod.md)
+[ppf_pose_hypotheses](../match_pose/ppf_pose_hypotheses.md) · [pose_nms_symmetry](../match_pose/pose_nms_symmetry.md) · [fuse_to_voxel](../fusion/fuse_to_voxel.md) · [mesh_select_lod](../resolution/mesh_select_lod.md) · [gs_write](../cloud/gs_write.md) · [gs_take](../cloud/gs_take.md) · [gs_to_cloud](../cloud/gs_to_cloud.md) · [gs_features](../cloud/gs_features.md)
 
 ## 同カテゴリ(`regionprops`)
 

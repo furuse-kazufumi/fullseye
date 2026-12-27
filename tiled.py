@@ -143,7 +143,11 @@ class _Array:
 
     def read(self, y0, y1, x0, x1):
         with self.lock:
-            return np.array(self.array[y0:y1, x0:x1], self.dtype.newbyteorder("="), subok=False)
+            part = self.array[y0:y1, x0:x1]
+        if np.ma.is_masked(part):                    # netCDF4 and others return masked arrays
+            raise FsValueError("run_tiled: the input has masked values. The operators do not know masks and would use the "
+                               "hidden values; fill them with a value of your choice first")
+        return np.array(part, self.dtype.newbyteorder("="), subok=False)
 
     def write(self, y0, x0, block):
         with self.lock:
@@ -301,6 +305,78 @@ class _Output:
             os.unlink(self.temp)
 
 
+def _reach(array, shape):
+    """What ``array[...]`` covers in memory: a NumPy array over it, or None if the parts it returns are copies."""
+    if isinstance(array, np.ndarray):
+        return array
+    if not hasattr(array, "__getitem__") or len(shape) < 2 or 0 in shape:
+        return None
+    try:
+        first, down, right = (array[y:y + 1, x:x + 1] for y, x in ((0, 0), (shape[0] - 1, 0), (0, shape[1] - 1)))
+    except Exception:                                # noqa: BLE001 - an output need not be readable
+        return None
+    if not all(isinstance(v, np.ndarray) and not v.flags.owndata and v.size for v in (first, down, right)):
+        return None
+    at = [v.__array_interface__["data"][0] for v in (first, down, right)]
+    steps = [(a - at[0]) // max(n - 1, 1) for a, n in zip(at[1:], shape)]
+    return np.lib.stride_tricks.as_strided(first, tuple(shape[:2]) + first.shape[2:], (*steps, *first.strides[2:]),
+                                           writeable=False)
+
+
+def _overlap(a, b):
+    try:
+        return np.shares_memory(a, b, max_work=10**6)
+    except np.exceptions.TooHardError:
+        return True
+
+
+def _same_store(a, b, depth=3):
+    """True if two array-likes are one: the same object, equal handles (h5py, zarr) or wrappers alike around the same."""
+    if a is b:
+        return True
+    if isinstance(a, np.ndarray) and isinstance(b, np.ndarray):
+        return a.size > 0 and _overlap(a, b)
+    if type(a) is not type(b):
+        return False
+    try:
+        if bool(a == b) is True:
+            return True
+    except Exception:                                # noqa: BLE001 - "==" may mean anything here
+        pass
+    mine, other = getattr(a, "__dict__", None), getattr(b, "__dict__", None)
+    if not depth or not mine or not other or mine.keys() != other.keys():
+        return False
+    lock = (type(threading.Lock()), type(threading.RLock()))
+    return all(isinstance(v, lock) or _same_store(v, other[k], depth - 1) for k, v in mine.items())
+
+
+def _aliased(source, out):
+    """True if a write to *out* can change what is read from *source*."""
+    if _same_store(source, out):
+        return True
+    a, b = _reach(source, getattr(source, "shape", ())), _reach(out, getattr(out, "shape", ()))
+    if a is not None and b is not None:
+        return _overlap(a, b)
+    # One of them hands out copies: look at the arrays that it holds.
+    def held(x, seen):
+        return [seen] if seen is not None else [v for v in getattr(x, "__dict__", {}).values() if isinstance(v, np.ndarray)]
+    if (a is None) != (b is None):
+        return any(_overlap(v, w) for v in held(source, a) for w in held(out, b))
+    return False
+
+
+def _file_of(x):
+    """The file behind a path, a memmap, or a view or wrapper of one; else None."""
+    if _is_path(x):
+        return os.fspath(x)
+    for _ in range(64):                              # np.asarray(memmap) knows its file only by its base
+        if x is None or _is_path(getattr(x, "filename", None)):
+            break
+        inner = [v for v in getattr(x, "__dict__", {}).values() if isinstance(v, np.ndarray)]
+        x = x.base if isinstance(x, np.ndarray) else inner[0] if len(inner) == 1 else None
+    return None if x is None else getattr(x, "filename", None)
+
+
 def _check_output(source, out):
     """Refuse an output that cannot be written or that would change the source, before any work is done."""
     if out is None:
@@ -314,10 +390,13 @@ def _check_output(source, out):
         raise TypeError("run_tiled: out must be a .tif / .npy path or an array, got %s" % type(out).__name__)
     elif isinstance(out, np.ndarray) and not out.flags.writeable:
         raise TilingError("run_tiled: out is read-only")
-    files = [os.fspath(x) if _is_path(x) else getattr(x, "filename", None) for x in (source, out)]
-    if ((isinstance(source, np.ndarray) and isinstance(out, np.ndarray) and np.may_share_memory(source, out))
+    if getattr(out, "hardmask", False) and np.ma.is_masked(out):
+        raise TilingError("run_tiled: out is a masked array that refuses values where it is masked")
+    files = [_file_of(x) for x in (source, out)]
+    if (_aliased(source, out)
             or (all(_is_path(f) and os.path.exists(f) for f in files) and os.path.samefile(*files))):
-        raise TilingError("run_tiled: out is the source; tiles would read results as input")
+        raise TilingError("run_tiled: out is the source, or shares its memory or file; tiles would read results as input. "
+                          "Give another array or file, or none")
 
 
 # ---- statistics of the whole image ------------------------------------------------------------------ #
@@ -524,8 +603,10 @@ def _collect(run, cores, compute, threads, block):
             # A running sum starts from the strip above, so that pass is sequential.
             _for_each(cores, collect, 1 if kind == "running" else threads)
             if image is not None:
-                found = [float(_pairwise_sum(lambda at, n: image.file.load(at * 8, np.empty(n)), 0, H * W, block)
-                               / (H * W))]
+                store = np.dtype(signature[1])       # added and divided in the type of the image, as np.mean does
+                total = _pairwise_sum(lambda at, n: image.file.load(at * 8, np.empty(n)).astype(store, copy=False),
+                                      0, H * W, block)
+                found = [float(store.type(float(total) / (H * W)))]
         finally:
             if image is not None:
                 image.close()
@@ -658,6 +739,7 @@ def run_tiled(source, stages, a: float = 0.5, b: float = 0.5, *, out=None, memor
     if not chain:
         raise TilingError("run_tiled: no stage given")
     api._check_chain_sorts([c[0] for c in chain], where="run_tiled")
+    api._refuse_masked(source, "run_tiled")
     _check_output(source, out)
     src = _open_source(source)
     try:

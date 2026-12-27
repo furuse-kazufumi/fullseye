@@ -17683,7 +17683,7 @@
         {
           "file": "10_numbers.png",
           "reason": "crop_text_only",
-          "source_aspect": 1.725
+          "source_aspect": 1.698646
         }
       ],
       "variants": {
@@ -17744,16 +17744,16 @@
             1600,
             1600
           ],
-          "bytes": 326417,
+          "bytes": 319564,
           "color_mad": [
             0.8501,
             0.225,
             0.0785,
             0.0522,
-            0.0644
+            0.0382
           ],
           "max_color_mad": 0.8501,
-          "source_sha256": "278e18379aef6d575a4ff41caa8f905ed255ceec50fe826b4961040a453ba4fe"
+          "source_sha256": "5cb54fbd99ec756a58ab7ee3abdcc4bdc02f97f4301c22ac2a8a816f0f40a417"
         },
         "en": {
           "path": "articles/assets/poc/poc_four_dimensions_by_three_d_tools/story.en.gif",
@@ -17812,16 +17812,16 @@
             1600,
             1600
           ],
-          "bytes": 326417,
+          "bytes": 319564,
           "color_mad": [
             0.8501,
             0.225,
             0.0785,
             0.0522,
-            0.0644
+            0.0382
           ],
           "max_color_mad": 0.8501,
-          "source_sha256": "0b5c7ae42a2e34ee5d86d50c4873d8294461e34bb41d70ee2953ada2bb90cfab"
+          "source_sha256": "774a674e2127f0cb64ea5e754f722bc192028f2c3a58d17d036bb2b7ee8f5f5e"
         }
       },
       "en": {

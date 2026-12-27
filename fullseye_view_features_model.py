@@ -5,7 +5,8 @@
 the viewer (and wherever a program wants the table): it holds what the person or the AI model has chosen. Everything that the mouse does
 in the window is a method here, and ``run`` takes the same as one line of text::
 
-    where area > 200 and circularity > 0.8      condition; "where" alone removes it
+    where area > 200 and circularity > 0.8      condition; "where" alone removes it. Also: area in [200, 800], top(area, 5), area / perimeter > 3
+    names                                       all names for conditions with unit, smallest and largest value and meaning
     range area 200 800                          the part of the condition for one column ("range area" removes it)
     limits area 200..800, circularity 0.8..     pass or fail; "limits" alone removes them
     select area 10,20,300,200 touch             regions in a rectangle (x, y, width, height); without touch only whole ones; + area adds
@@ -23,7 +24,6 @@ in the window is a method here, and ``run`` takes the same as one line of text::
 """
 from __future__ import annotations
 
-import ast
 import copy
 import csv
 import difflib
@@ -37,6 +37,7 @@ import unicodedata
 import numpy as np
 
 from fullseye_view_choice import choices
+from fullseye_view_conditions import AXES, MEANT, PERIODS, ITEM_OF, Board, Condition, folded, names_table, number_text, unknown_column
 from fullseye_view_features_measure import COLOUR, COLUMNS, decode, encode, layers_of, measure, regions_at, top_of
 
 from fullseye_view_levels import bar_borders
@@ -57,8 +58,6 @@ SETS = {
 }
 OPTIONS = ("image", "scale", "unit", "where", "limits", "columns", "order", "only", "select", "numbers", "regions")
 NUMBERS, DRAWN = ("auto", "on", "off"), ("outline", "fill", "off")      # the numbers in the picture; how the regions are drawn
-#: Names that other tables give to something else (the width of the upright box, a direction in radians): never taken for a column here.
-MEANT = {"length": "rect_length", "width": "rect_width", "orientation": "orientation_deg", "rect_angle": "rect_angle_deg", "compactness": "circularity"}
 SAVES = (".csv", ".tsv", ".json", ".png")
 
 
@@ -304,183 +303,6 @@ def pack(value, kind=None, sort=None, labels=False, append=False, title="", note
 
 
 # --------------------------------------------------------------------------- #
-# conditions
-# --------------------------------------------------------------------------- #
-_COMPARE = {ast.Lt: np.less, ast.LtE: np.less_equal, ast.Gt: np.greater, ast.GtE: np.greater_equal, ast.Eq: np.equal, ast.NotEq: np.not_equal}
-_COUNT = {ast.Add: np.add, ast.Sub: np.subtract, ast.Mult: np.multiply, ast.Div: np.divide}
-_SIGNS = (("≥", ">="), ("≤", "<="), ("≠", "!="), ("&&", " and "), ("||", " or "), ("、", " and "))
-_WHERE_HELP = "a condition looks like area > 200 and circularity > 0.8; and, or, not, + - * /, abs() and brackets are possible"
-
-
-def number_text(value):
-    """A number for a condition: short, and read back as the same number."""
-    return "%d" % value if float(value).is_integer() and abs(value) < 1e15 else repr(float(value))
-
-
-class Condition:
-    """A condition on columns, checked and ready. Nothing of the text is ever executed as a program: only comparisons, and/or/not,
-    the four operations, ``abs`` and names of columns are understood."""
-
-    def __init__(self, text, names):
-        """*names*: every word that means a column -> its key."""
-        plain = unicodedata.normalize("NFKC", str(text)).strip()
-        for sign, word in _SIGNS:
-            plain = plain.replace(sign, word)
-        plain = re.sub(r"(?<![<>=!])=(?!=)", "==", plain)
-        plain = re.sub(r"\b(AND|OR|NOT|And|Or|Not)\b", lambda m: m.group().lower(), plain)
-        if len(plain) > 2000:
-            raise ValueError("this condition is longer than 2000 characters")
-        self.names, self.tree = names, None
-        if plain:
-            try:
-                self.tree = ast.parse(plain.replace("\n", " "), mode="eval").body
-                self._check(self.tree, True)
-            except SyntaxError as exc:
-                near = plain[max(0, (exc.offset or 1) - 1):][:12]
-                raise ValueError("the condition cannot be read %s: %s" % ("near '%s'" % near if near else "at its end", _WHERE_HELP)) from None
-            except (RecursionError, MemoryError):
-                raise ValueError("this condition has too many brackets") from None
-
-    def _check(self, node, truth):
-        if truth:
-            if isinstance(node, ast.BoolOp):
-                return [self._check(v, True) for v in node.values]
-            if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
-                return self._check(node.operand, True)
-            if isinstance(node, ast.Compare) and all(type(o) in _COMPARE for o in node.ops):
-                return [self._check(v, False) for v in (node.left, *node.comparators)]
-            if isinstance(node, ast.Name):
-                self._name(node)
-                raise ValueError("%s is compared with nothing: %s" % (node.id, _WHERE_HELP))
-        else:
-            if isinstance(node, ast.Name):
-                return self._name(node)
-            if isinstance(node, ast.Constant) and type(node.value) in (int, float) and abs(node.value) < 1e300:
-                return None
-            if isinstance(node, ast.BinOp) and type(node.op) in _COUNT:
-                return self._check(node.left, False), self._check(node.right, False)
-            if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd)):
-                return self._check(node.operand, False)
-            if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "abs" and len(node.args) == 1
-                    and not node.keywords):
-                return self._check(node.args[0], False)
-        raise ValueError("'%s' is not possible in a condition: %s" % (ast.unparse(node)[:40], _WHERE_HELP))
-
-    def _name(self, node):
-        key = self.names.get(node.id.casefold())
-        if key is None:
-            raise ValueError(unknown_column(node.id, self.names.values()))
-        node.id = key
-
-    def __bool__(self):
-        return self.tree is not None
-
-    def __str__(self):
-        return ast.unparse(self.tree) if self.tree is not None else ""
-
-    def test(self, value_of, count):
-        """True where the condition holds. A region that has no value for a column (NaN) never meets a comparison with it, nor its ``not``."""
-        if self.tree is None:
-            return np.ones(count, bool)
-        with np.errstate(all="ignore"):
-            return np.array(np.broadcast_to(self._truth(self.tree, value_of)[0], (count,)))
-
-    def _truth(self, node, value_of):
-        if isinstance(node, ast.BoolOp):
-            parts = [self._truth(v, value_of) for v in node.values]
-            first, second = (np.logical_and, np.logical_or) if isinstance(node.op, ast.And) else (np.logical_or, np.logical_and)
-            yes, no = parts[0]
-            for y, n in parts[1:]:
-                yes, no = first(yes, y), second(no, n)
-            return yes, no
-        if isinstance(node, ast.UnaryOp):
-            yes, no = self._truth(node.operand, value_of)
-            return no, yes
-        sides = [self._value(v, value_of) for v in (node.left, *node.comparators)]
-        yes = known = True
-        for op, a, b in zip(node.ops, sides, sides[1:]):
-            yes = yes & _COMPARE[type(op)](a, b)
-            known = known & ~(np.isnan(a) | np.isnan(b))
-        return yes & known, ~yes & known
-
-    def _value(self, node, value_of):
-        if isinstance(node, ast.Name):
-            return value_of(node.id)
-        if isinstance(node, ast.Constant):                       # the number of a region can be beyond what a float holds exactly
-            return np.uint64(node.value) if isinstance(node.value, int) and 2 ** 53 < node.value < 2 ** 64 else np.float64(node.value)
-        if isinstance(node, ast.BinOp):
-            return _COUNT[type(node.op)](*(np.asarray(self._value(v, value_of), np.float64) for v in (node.left, node.right)))
-        if isinstance(node, ast.Call):
-            return np.abs(self._value(node.args[0], value_of))
-        value = np.asarray(self._value(node.operand, value_of), np.float64)
-        return -value if isinstance(node.op, ast.USub) else value
-
-    # -- the parts that belong to one column: what is dragged in its histogram -------- #
-    def _terms(self):
-        tree = self.tree
-        return [] if tree is None else list(tree.values) if isinstance(tree, ast.BoolOp) and isinstance(tree.op, ast.And) else [tree]
-
-    @staticmethod
-    def _simple(node):
-        """``(column, low, high)`` for ``area > 200``, ``200 <= area`` and ``200 <= area <= 800``, else ``None``."""
-        if not isinstance(node, ast.Compare) or len(node.ops) > 2:
-            return None
-        sides, numbers = [node.left, *node.comparators], []
-        for side in sides:
-            sign = 1
-            if isinstance(side, ast.UnaryOp) and isinstance(side.op, ast.USub):
-                side, sign = side.operand, -1
-            numbers.append(sign * side.value if isinstance(side, ast.Constant) else None)
-        at = next((i for i, side in enumerate(sides) if isinstance(side, ast.Name)), None)
-        if at is None or sum(n is None for n in numbers) != 1 or len(sides) == 3 and at != 1:
-            return None
-        low, high = -math.inf, math.inf
-        for i, op in enumerate(node.ops):
-            right = i >= at                                      # the number stands to the right of the name
-            number = numbers[i + 1] if right else numbers[i]
-            if type(op) not in (ast.Lt, ast.LtE, ast.Gt, ast.GtE):
-                return (sides[at].id, number, number) if isinstance(op, ast.Eq) else None
-            if isinstance(op, (ast.Gt, ast.GtE)) == right:
-                low = max(low, number)
-            else:
-                high = min(high, number)
-        return sides[at].id, low, high
-
-    def span(self, key):
-        """``(low, high)`` that the condition sets for a column by itself; ``None`` when it sets none, ``()`` when its parts leave nothing."""
-        found = [(term, *s[1:]) for term, s in ((t, self._simple(t)) for t in self._terms()) if s and s[0] == key]
-        if not found:
-            return None
-        low, high = max(f[1] for f in found), min(f[2] for f in found)
-        if low > high or low == high and not all(self._truth(f[0], lambda _key: np.float64(low))[0] for f in found):
-            return ()
-        return low, high
-
-    def with_span(self, key, low, high):
-        """The text of this condition with another span for one column; everything else in it stays."""
-        rest = [t for t in self._terms() if (self._simple(t) or (None,))[0] != key]
-        texts = ["(%s)" % ast.unparse(t) if isinstance(t, ast.BoolOp) else ast.unparse(t) for t in rest]
-        low, high = (None if v is None or not math.isfinite(v) else number_text(v) for v in (low, high))
-        if low and high:
-            texts.append("%s <= %s <= %s" % (low, key, high))
-        elif low or high:
-            texts.append("%s >= %s" % (key, low) if low else "%s <= %s" % (key, high))
-        return " and ".join(texts)
-
-
-def unknown_column(name, keys):
-    keys = list(dict.fromkeys(keys))
-    if name in COLUMNS and name not in keys:
-        if COLUMNS[name].group == "grey":
-            return "%s needs a %spicture: give one with image=" % (name, "colour " if name in COLOUR else "")
-        return "%s is not in this table" % name
-    if str(name).casefold() in MEANT:
-        return "there is no column %s; did you mean %s?" % (name, MEANT[str(name).casefold()])
-    near = difflib.get_close_matches(str(name).casefold(), keys, 3, 0.5)
-    return "there is no column %s; %s" % (name, "did you mean %s?" % " or ".join(near) if near else "the columns are %s" % ", ".join(keys))
-
-
-# --------------------------------------------------------------------------- #
 # the model
 # --------------------------------------------------------------------------- #
 class FeatureModel(Picking):
@@ -517,8 +339,12 @@ class FeatureModel(Picking):
         from fullseye_view_features_words import WORDS
         for key in COLUMNS:                                      # 面積 > 200 is understood as well
             for name in WORDS[key]:
-                if name.isidentifier() and key in self._pixels and name.casefold() not in MEANT:
-                    self.names.setdefault(unicodedata.normalize("NFKC", name).casefold(), key)
+                for one in (name, name.replace(" ", "")):        # 中心 x is written 中心x
+                    if one.isidentifier() and key in self._pixels and folded(one) not in MEANT:
+                        self.names.setdefault(folded(one), key)
+        for key, item in ITEM_OF.items():                        # the names of fullseye.object_table, where they mean nothing else here
+            if key in self._pixels and folded(item) not in MEANT:
+                self.names.setdefault(folded(item), key)
         self.dropped = []                                        # what could not be kept from the old table, in words
         self.revision = 0                                        # counts every change: a drawing made for another one is old
         self.columns = [k for k in SETS["overview"] if k in self._pixels]
@@ -530,6 +356,8 @@ class FeatureModel(Picking):
         self.only, self.show_numbers, self.drawn, self.layout = False, "auto", "outline", "auto"
         self.wanted_view = "fit", None
         self.condition, self.passing = Condition("", self.names), np.ones(self.count, bool)
+        self.board = Board()                                     # the condition as rows
+        self.samples = {}                                        # number of a region -> True: one to keep, False: one to drop
         self.limits, self.good = {}, np.ones(self.count, bool)
         if old is not None:
             self._inherit(old)
@@ -543,7 +371,7 @@ class FeatureModel(Picking):
 
     def apply_options(self, options, strict=True):
         """What the call asked for: where, limits, columns, order, only, select, numbers, regions."""
-        for key, act in (("columns", self.set_columns), ("where", self.where), ("limits", self.set_limits),
+        for key, act in (("columns", self.set_columns), ("where", self.said), ("limits", self.set_limits),
                          ("order", lambda v: self.run("sort %s" % v if isinstance(v, str) else "sort %s" % " ".join(map(str, v)))),
                          ("select", lambda v: self.run("select %s" % v) if isinstance(v, str) else self.select(v)),
                          ("only", lambda v: self.set_only(_only(v))),
@@ -561,11 +389,14 @@ class FeatureModel(Picking):
         self.columns = [k for k in old.columns if k in self._pixels] or self.columns
         if old.sorting[0] in self.keys or old.sorting[0] in ("number", "verdict"):
             self.sorting = old.sorting
-        self.only, self.show_numbers, self.drawn, self.layout = old.only, old.show_numbers, old.drawn, old.layout
+        self.only, self.show_numbers, self.drawn, self.layout, self.unmarked = old.only, old.show_numbers, old.drawn, old.layout, old.unmarked
         self.by_person, self.rule, self.gather = old.by_person, old.rule, old.gather
         self.columns_by_person = old.columns_by_person
         if old.then and old.then[0] in (*self.keys, "number", "verdict"):
             self.then = old.then
+        self.board = old.board
+        there = set(self.numbers.tolist()) if old.samples else ()
+        self.samples = {n: keep for n, keep in old.samples.items() if n in there}
         chosen = old.numbers[old.selected]
         self.selected = np.isin(self.numbers, chosen) if len(chosen) else self.selected
         if (self.unit, self.scale == 1) != (old.unit, old.scale == 1) and (old.condition or old.limits):
@@ -765,14 +596,42 @@ class FeatureModel(Picking):
 
     def where(self, text=""):
         """Set the condition; an empty text removes it. ``ValueError`` says what is wrong, and the old condition stays."""
-        condition = Condition(text or "", self.names)
-        passing = condition.test(self.value, self.count)
+        condition = Condition("" if text is None else text, self.names)
+        passing = condition.test(self.value, self.count, self.numbers)
         self.condition, self.passing = condition, passing
+        self.board.follow(condition)
         self._changed(self.only)
 
+    def held(self):
+        """The condition, the limits and the board as they are, for :meth:`put_back`: a drag that is given up must leave no trace."""
+        return self.condition, dict(self.limits), list(self.board.rows), self.board.mode
+
+    def put_back(self, held):
+        """The state of :meth:`held` again, word for word: ``area > 4`` does not come back as ``area >= 4``."""
+        condition, limits, rows, mode = held
+        self.where(condition.read if condition else "")
+        self.board.rows, self.board.mode = list(rows), mode
+        if limits != self.limits:
+            self.set_limits({key: pair for key, pair in limits.items() if key in self._pixels})
+
+    def said(self, text=""):
+        """:meth:`where` that also takes plain words, "area at least 200", for commands and programs. What it read is the condition afterwards."""
+        try:
+            self.where(text)
+        except ValueError as exc:
+            from fullseye_view_spoken import condition_of, looks_spoken
+            if not looks_spoken(text):
+                raise
+            try:
+                found = condition_of(self, text)
+            except ValueError as why:
+                raise ValueError("%s. As plain words: %s" % (exc, why)) from None
+            self.where(found)
+
     def set_range(self, key, low=None, high=None):
-        """The part of the condition for one column, as dragged in its histogram; without numbers it is removed."""
-        if low is not None and high is not None and low > high:
+        """The part of the condition for one column, as dragged in its histogram; without numbers it is removed. For a direction low > high is the
+        span that goes round the end: 80 .. -80 are the 20 degrees around the vertical."""
+        if low is not None and high is not None and low > high and self._key(key) not in PERIODS:
             low, high = high, low
         self.where(self.condition.with_span(self._key(key), low, high))
 
@@ -856,11 +715,15 @@ class FeatureModel(Picking):
             used = values[good]
             low, high = (float(used.min()), float(used.max())) if len(used) else (0.0, 0.0)
             log = low > 0 and high > 50 * float(np.median(used))
+            if key in AXES and high > low:                       # a direction has the whole turn as its axis
+                log = False
             facts = {"low": low, "high": high, "log": log, "left": low, "right": high, "bars": BINS}
             steps = used / self.factor(key) if key in COLUMNS else used
             if high > low and not log and np.abs(steps - np.rint(steps)).max() < 1e-6:      # counts: each bar holds equally many whole numbers
                 edges = bar_borders(round(float(steps.min())), round(float(steps.max())), BINS) * self.factor(key)
                 facts.update(left=float(edges[0]), right=float(edges[-1]), bars=len(edges) - 1)
+            if key in AXES and high > low:
+                facts.update(left=AXES[key][0], right=AXES[key][1])
             left, right, bars = facts["left"], facts["right"], facts["bars"]
             where = np.full(self.count, BINS, np.uint8)
             if high > low:
@@ -876,17 +739,23 @@ class FeatureModel(Picking):
             facts["stamp"] = self.passing
         return facts
 
-    def value_at(self, key, part):
+    def rounded(self, key, value, part, finer=1):
+        """A value with as many digits as a place in the histogram has; *finer* = 10 for a tenth of that."""
+        facts = self.histogram(key)
+        low, high = facts["left"], facts["right"]
+        if high <= low:
+            return value
+        step = abs(low * (high / low) ** part * math.log(high / low) / 200 if facts["log"] else (high - low) / 200) / finer
+        value = round(value, -math.floor(math.log10(step)))
+        return float(round(value)) if COLUMNS[key].whole and self.factor(key) == 1 else value
+
+    def value_at(self, key, part, finer=1):
         """The value at a place 0..1 along the histogram, rounded to what a person can point at. The ends are open: ``None``."""
         facts = self.histogram(key)
         if part <= 0 or part >= 1 or facts["high"] <= facts["low"]:
             return None
         low, high = facts["left"], facts["right"]
-        value = low * (high / low) ** part if facts["log"] else low + (high - low) * part
-        step = value * math.log(high / low) / 200 if facts["log"] else (high - low) / 200
-        digits = -math.floor(math.log10(abs(step))) if step else 0
-        value = round(value, digits)
-        return float(round(value)) if COLUMNS[key].whole and self.factor(key) == 1 else value
+        return self.rounded(key, low * (high / low) ** part if facts["log"] else low + (high - low) * part, part, finer)
 
     def part_of(self, key, value):
         """The reverse of :meth:`value_at`: where a value stands, 0..1."""
@@ -916,14 +785,16 @@ class FeatureModel(Picking):
         self.wanted_view = text, at
 
     # -- one line of text ----------------------------------------------------------------- #
-    COMMANDS = ("where", "range", "limits", "select", "sort", "columns", "only", "gather", "rule", "numbers", "regions", "look", "zoom", "layout")
+    COMMANDS = ("where", "names", "range", "limits", "select", "sort", "columns", "only", "gather", "rule", "numbers", "regions", "look", "zoom", "layout")
 
     def run(self, text):
         """Do what one line says (see the top of this module) and answer with one sentence."""
         verb, _, rest = str(text).strip().partition(" ")
         verb, rest = verb.casefold(), rest.strip()
         if verb == "where":
-            self.where(rest)
+            self.said(rest)
+        elif verb == "names":
+            return names_table(self).strip()
         elif verb == "range":
             words = re.split(r"[\s,]+|\.\.", rest)
             if not words[0] or len(words) > 3:
@@ -1009,7 +880,7 @@ class FeatureModel(Picking):
 
     def without_value(self):
         """``[(key, count)]``: features of the condition that some regions do not have. These regions do not meet it."""
-        words = set(re.findall(r"[a-z_0-9]+", str(self.condition))) if self.condition else ()
+        words = self.condition.columns
         lost = [(k, int(np.count_nonzero(np.isnan(self.value(k))))) for k in self.keys if k in words]
         return [(k, n) for k, n in lost if n]
 
@@ -1164,7 +1035,10 @@ class FeatureModel(Picking):
         base = self.grey8()
         base = np.repeat(base[:, :, None], 3, 2) if base.ndim == 2 else base[:, :, :3]
         base = np.repeat(np.repeat(base, times, 0), times, 1)
-        states, chosen, marks = np.concatenate([[0], self.states()]), np.concatenate([[False], self.selected]), []
+        selected = self.seen_selection()
+        states, chosen, marks = np.concatenate([[0], self.states()]), np.concatenate([[False], selected]), []
+        if self.drawn == "off":                                  # as in the window: only what is selected is drawn
+            states[~chosen] = 0
         for layer in self.index[None] if self.layers is None else self.layers:
             index = np.repeat(np.repeat(layer, times, 0), times, 1)
             state = states[index]
@@ -1182,16 +1056,22 @@ class FeatureModel(Picking):
         for mark in marks:                                       # last: a selected region is seen whole, also below others
             base[mark] = SELECTED_COLOUR
         picture = Image.fromarray(base)
-        if self.count and (self.show_numbers != "off" or self.selected.any()):
+        if self.count and (self.show_numbers != "off" or selected.any()):
             pen, size = ImageDraw.Draw(picture), max(12, min(base.shape[:2]) // 60)
             font = ImageFont.load_default(size)
             for i in np.argsort(-self._pixels["area"], kind="stable")[:2000].tolist():
                 x, y, wide, high = (v * times for v in self.box(i))
                 text = str(self.numbers[i])
-                if (self.show_numbers != "off" or self.selected[i]) and pen.textlength(text, font) < wide and size < high:
+                if (self.show_numbers != "off" or selected[i]) and pen.textlength(text, font) < wide and size < high:
                     pen.text(((self._pixels["x"][i] + 0.5) * times, (self._pixels["y"][i] + 0.5) * times), text, "white" if self.passing[i] else "#d0d0d0",
                              font, "mm", stroke_width=2, stroke_fill="black")
         return picture
+
+    unmarked = False                                             # the window does not show what is selected
+
+    def seen_selection(self):
+        """The selected regions, as far as they are marked in the picture."""
+        return np.zeros(self.count, bool) if self.unmarked else self.selected
 
     def states(self):
         """One code per region: 1 meets the condition, 2 does not (pale), 3 meets it but lies outside of the limits."""

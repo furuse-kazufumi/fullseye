@@ -8,7 +8,7 @@ gpu: なし
 examples: [piv_flow_from_particles, poc_exoplanet_transit]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.5  # fullseye lib version this note was generated for
+version: 1.3.6  # fullseye lib version this note was generated for
 ---
 
 # normalize — SHAPE2D `descriptor` op
@@ -48,7 +48,7 @@ Kuhl–Giardina の正準化: (1) 第1高調波の位相で **始点** の任意
 
 ## 型が繋がる次の op(`matrix` を入力に取れる)
 
-[contour_epicycle_chain](contour_epicycle_chain.md) · [contour_fourier_truncation_energy](contour_fourier_truncation_energy.md)
+[contour_epicycle_chain](contour_epicycle_chain.md) · [contour_fourier_truncation_energy](contour_fourier_truncation_energy.md) · [line_features](../select/line_features.md) · [line_select](../select/line_select.md) · [line_parallel_pairs](../select/line_parallel_pairs.md)
 
 ## 同カテゴリ(`descriptor`)
 

@@ -666,6 +666,9 @@ def vol_region_props(labels, spacing=None, surface="auto", only=None):
     ``(z0, z1, y0, y1, x0, x1)`` with **exclusive** upper bounds (slice ``stop``) ·
     ``surface_area`` (voxel-face units, or mm**2 with spacing) · ``sphericity``
     (Wadell, ~1 for a sphere, lower for a slab; approximate — see module note).
+
+    A component of a few voxels has no meaningful sphericity: its marching-cubes surface is too small for its volume, so the
+    value passes 1 (one voxel: surface 1.73, sphericity 2.79). ``object_table`` gives ``nan`` and the reason there.
     """
     L = np.asarray(labels)
     if L.ndim != 3:

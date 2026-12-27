@@ -104,6 +104,7 @@ def _rows(table, op):
                 if s["id"] not in used:
                     break
             used.add(s["id"])
+        s = SF._fresh_geometry(s)                          # 手で直した行の中心・弧の両端も、今の形の値から
         B = SF._boundary(s, 1.0)
         if s.get("cx") is None or s.get("cy") is None:
             c = SF._centroid(B[:-1])[0] if t in SF.CLOSED else 0.5 * (B.min(0) + B.max(0))
@@ -191,9 +192,10 @@ def _canvas(table, rows, op, max_pixels=_MAX_PIXELS):
 
 
 def _of(rows, table):
-    """関係のうち、表に残っている形だけを指す物。形の値を手で直した行(``size`` と合わない行)を含む関係は、
-    もう成り立つか分からないので使わない(:func:`shapefeat.shapes_relations` で付け直す)。"""
+    """関係のうち、今の行でも成り立つ物(値は今の行から)。成り立たない関係は使わない
+    (:func:`shapefeat.shapes_relations` で付け直す)。寸法の単位を直す前・余白をずらす前の *rows* と *table* を渡す。"""
     upp = float(table.get("units_per_pixel") or 1.0)
+    tol = float(table.get("relation_tol_px") or 0.5)
     stale = set()
     for s in rows:
         old = s.get("size") or {}
@@ -203,36 +205,212 @@ def _of(rows, table):
                 stale.add(s["id"])
         if s.get("type") == "polygon" and s.get("regular") and "extent_x" in g and "side" not in g:
             stale.add(s["id"])                     # 頂点を直して正多角形でなくなった行(R121_SHAPE-04)
-    ids = {s["id"] for s in rows} - stale
-    return [r for r in table.get("relations") or [] if isinstance(r, dict)
-            and all(str(m).split(".")[0] in ids for m in r.get("members", []))]
+    by = {s["id"]: s for s in rows if s["id"] not in stale}
+    out = []
+    for r in table.get("relations") or []:
+        if isinstance(r, dict) and all(str(m).split(".")[0] in by for m in r.get("members", [])):
+            r = _holds(r, by, rows, upp, tol)
+            if r is not None:
+                out.append(r)
+    return out
+
+
+def _holds(r, by, rows, upp, tol):
+    """関係 *r* が今の行で成り立てば、値を今の行に合わせた *r*、成り立たなければ None。知らない型はそのまま返す。
+
+    寸法を変えずに動かした形・回した形は ``size`` を比べても見つからないので、位置と向きをここで確かめる。"""
+    t, ids, slack = r.get("type"), [str(m) for m in r.get("members", [])], 2e-3
+
+    def new(**now):
+        """今の値。1e-3 px(角度は 1e-3 度)より近い値は、表の値のまま。"""
+        out = dict(r)
+        for k, (v, unit) in now.items():
+            if not isinstance(r.get(k), (int, float)) or abs(float(r[k]) - v) > 1e-3 * unit:
+                out[k] = SF._fu(v, upp) if unit != 1.0 else SF._f(v)
+        return out
+    if t == "equal_size":
+        m = [by[i] for i in ids]
+        if not m or len({s["type"] for s in m}) > 1:
+            return None
+        g = [SF._geometry_size(s, upp) for s in m]
+        keys = SF._MAIN.get(m[0]["type"]) or [k for k in g[0] if all(k in q for q in g)]
+        if any(np.ptp([q[k] for q in g]) > (tol + slack) * upp for k in keys):
+            return None
+        out = dict(r)
+        for name, f in (("value", np.mean), ("spread", np.ptp)):
+            if isinstance(r.get(name), dict):
+                now = {k: float(f([q[k] for q in g])) for k in keys}
+                out[name] = {k: SF._fu(now[k], upp) if k in now and not (isinstance(v, (int, float)) and abs(
+                    float(v) - now[k]) <= 1e-3 * upp) else v for k, v in r[name].items()}
+        return out
+    if t in ("concentric", "same_center", "equal_spacing", "grid", "circular_pattern"):
+        P = np.array([[by[i]["cx"], by[i]["cy"]] for i in ids], float).reshape(-1, 2)
+        if len(P) < 2:
+            return None
+        if t in ("concentric", "same_center"):
+            c = P.mean(0)
+            if np.max(np.hypot(*(P - c).T)) > tol + slack:
+                return None
+            return new(cx=(c[0], 1.0), cy=(c[1], 1.0))
+        if t == "equal_spacing":
+            v = (P[-1] - P[0]) / (len(P) - 1)
+            if np.max(np.hypot(*(P - P[0] - np.outer(np.arange(len(P)), v)).T)) > 2 * tol + slack or not np.any(v):
+                return None
+            return new(pitch=(float(np.hypot(*v)) * upp, upp),
+                       angle_deg=(SF._fold(math.degrees(math.atan2(v[1], v[0]))), 1.0))
+        if t == "grid":
+            g = SF._grid(P, tol + slack)
+            if g is None or sorted((g["nx"], g["ny"])) != sorted((r.get("nx"), r.get("ny"))):
+                return None
+            out = new(pitch_x=(g["pitch_x"] * upp, upp), pitch_y=(g["pitch_y"] * upp, upp),
+                      angle_deg=(g["angle_deg"], 1.0))
+            return dict(out, nx=g["nx"], ny=g["ny"], members=[r["members"][k] for k in g["order"]])
+        c = np.array([float(r["cx"]), float(r["cy"])])
+        hub = any(math.hypot(s["cx"] - c[0], s["cy"] - c[1]) <= slack for s in rows)   # 円周の中心にほかの形がある
+        k = (SF._ring(P, c, tol + slack) if hub else None) or SF._ring(P, None, tol + slack)
+        if k is None:
+            return None
+        return new(cx=(k["cx"], 1.0), cy=(k["cy"], 1.0), pitch_diameter=(2 * k["R"] * upp, upp))
+    if t in ("parallel", "perpendicular"):
+        d = []
+        for i in ids:
+            a, _, n = i.partition(".")
+            s = by[a]
+            if "l1" in s and not n:
+                d.append((float(s.get("angle_deg") or 0.0), 2 * s["l1"], s["type"] != "slot" and s["l1"] - s["l2"] < 1.0))
+                continue
+            seg = SF._shape_segments(s)
+            k = int(n) - 1 if n.isdigit() else 0
+            if not 0 <= k < len(seg) or seg[k]["type"] != "line":
+                return None
+            e = np.subtract(seg[k]["p1"], seg[k]["p0"])
+            d.append((math.degrees(math.atan2(e[1], e[0])), float(np.hypot(*e)), False))
+        if len(d) < 2:
+            return None
+        a0, L0, sq0 = max(d, key=lambda q: q[1])
+        quarter, worst = 90.0 if t == "perpendicular" else 0.0, 0.0
+        for a, L, sq in d if t == "parallel" else [min(d, key=lambda q: q[1])]:
+            e = abs(SF._ang_diff(a, a0) - quarter)
+            e = min(e, abs(SF._ang_diff(a + 90.0, a0) - quarter)) if sq or sq0 else e
+            if e > min(2.0, math.degrees(2.0 * tol / max(min(L, L0), 1e-9))) + 0.01:
+                return None
+            worst = max(worst, e)
+        if t == "perpendicular" or "angle_deg" not in r:
+            return r
+        near = min(SF._ang_diff(a0 + q, float(r["angle_deg"])) for q in ((0.0, 90.0) if sq0 else (0.0,)))
+        return r if near <= worst + 1e-3 else dict(r, angle_deg=SF._f(a0))
+    if t == "mirror_symmetry" and isinstance(r.get("axes"), list):
+        m = [by[i] for i in ids if by[i]["type"] in SF.CLOSED]
+        axes = SF._mirror(m, [SF._boundary(s) for s in m], tol + slack)
+        if not axes:
+            return None
+        same = all(any(SF._ang_diff(a["angle_deg"], b["angle_deg"]) < 0.01 and math.hypot(
+            a["cx"] - b["cx"], a["cy"] - b["cy"]) < 2 * slack for b in axes) for a in r["axes"])
+        return r if same else dict(r, n_axes=len(axes), axes=axes[:4])
+    return r
 
 
 # --------------------------------------------------------------------------- #
 # 1. 画像 / image
 # --------------------------------------------------------------------------- #
-def _cover(P, H, W, sub=8):
-    """閉じた折れ線の内側の画素の被覆率(縦 *sub* 段、横は厳密)。"""
+def _cover(P, H, W):
+    """閉じた折れ線の内側の、画素ごとの面積の割合(厳密。画素 i は [i − 0.5, i + 0.5))。
+
+    各辺を画素の境で切り、画素の中の台形の面積を符号つきで足す。自分と交わる折れ線では、回った数の平均の絶対値を
+    1 で止めた値。"""
     acc = np.zeros((H, W + 2))
-    x0, y0, x1, y1 = P[:-1, 0], P[:-1, 1], P[1:, 0], P[1:, 1]
-    for k in range(sub):
-        off = (k + 0.5) / sub - 0.5                                   # 画素 i は [i − 0.5, i + 0.5)
-        lo = np.ceil(np.minimum(y0, y1) - off).astype(int)
-        hi = np.ceil(np.maximum(y0, y1) - off).astype(int)
-        lo, hi = np.clip(lo, 0, H), np.clip(hi, 0, H)
-        n = np.maximum(hi - lo, 0)
-        e = np.repeat(np.arange(len(n)), n)
-        if len(e) == 0:
-            continue
-        row = lo[e] + np.arange(len(e)) - np.repeat(np.cumsum(n) - n, n)
-        t = (row + off - y0[e]) / (y1[e] - y0[e])
-        x = np.clip(x0[e] + t * (x1[e] - x0[e]) + 0.5, 0.0, float(W))
-        sg = np.where(y1[e] > y0[e], 1.0, -1.0)
-        i = np.minimum(np.floor(x).astype(int), W)
-        f = x - i
-        np.add.at(acc, (row, i), sg * (1.0 - f))
-        np.add.at(acc, (row, i + 1), sg * f)
-    return np.clip(np.abs(np.cumsum(acc, 1)[:, :W]) / sub, 0.0, 1.0)
+    P = np.asarray(P, float) + 0.5
+    a, d = P[:-1], np.diff(P, axis=0)
+    keep = (d[:, 1] != 0) & (np.maximum(P[:-1, 1], P[1:, 1]) > 0) & (np.minimum(P[:-1, 1], P[1:, 1]) < H)
+    a, d = a[keep], d[keep]
+    first, count = [], []
+    for ax, n in ((0, W), (1, H)):                                     # 辺がまたぐ画素の境(画像の中だけ)
+        lo, hi = np.minimum(a[:, ax], a[:, ax] + d[:, ax]), np.maximum(a[:, ax], a[:, ax] + d[:, ax])
+        lo, hi = np.clip(np.floor(lo) + 1, 0, n + 1), np.clip(np.ceil(hi) - 1, -1, n)
+        first.append(lo.astype(np.int64))
+        count.append(np.maximum(hi - lo + 1, 0).astype(np.int64))
+    cost = np.cumsum(count[0] + count[1] + 2)
+    i = 0
+    while i < len(a):                                                  # 切った辺 200 万本ずつ
+        j = max(i + 1, int(np.searchsorted(cost, (cost[i - 1] if i else 0) + 2_000_000, "right")))
+        m = np.arange(j - i)
+        edge, at = [m, m], [np.zeros(j - i), np.ones(j - i)]
+        for ax in (0, 1):
+            c = count[ax][i:j]
+            e = np.repeat(m, c)
+            line = first[ax][i:j][e] + np.arange(len(e)) - np.repeat(np.cumsum(c) - c, c)
+            edge.append(e)
+            at.append(np.clip((line - a[i:j][e, ax]) / d[i:j][e, ax], 0.0, 1.0) if len(e) else np.zeros(0))
+        e, s = np.concatenate(edge), np.concatenate(at)
+        o = np.lexsort((s, e))
+        e, s = e[o], s[o]
+        go = np.flatnonzero((e[1:] == e[:-1]) & (s[1:] > s[:-1]))
+        e, s0, s1 = e[go], s[go], s[go + 1]
+        mid = 0.5 * (s0 + s1)
+        x, y = a[i:j][e, 0] + mid * d[i:j][e, 0], a[i:j][e, 1] + mid * d[i:j][e, 1]
+        ok = (y > 0) & (y < H)
+        x, row, h = np.clip(x[ok], 0.0, float(W)), y[ok].astype(np.int64), ((s1 - s0) * d[i:j][e, 1])[ok]
+        col = np.minimum(x.astype(np.int64), W)
+        f = x - col
+        np.add.at(acc, (row, col), h * (1.0 - f))
+        np.add.at(acc, (row, col + 1), h * f)
+        i = j
+    c = np.abs(np.cumsum(acc, 1)[:, :W])
+    c[c < 1e-11] = 0.0                                                 # 足し合わせの丸め屑
+    c[c > 1.0 - 1e-11] = 1.0
+    return c
+
+
+def _fine(s):
+    """塗りつぶす形の折れ線。円弧から弦までのずれが 1e-3 px 以下(1 px の弦では、半径 4 の円の面積が 1 % 小さい)。"""
+    r = [s["r"]] if s["type"] == "circle" else [s["rb"] ** 2 / s["ra"]] if s["type"] == "ellipse" else \
+        [g["r"] for g in SF._shape_segments(s) if g["type"] == "arc"]
+    return SF._boundary(s, min(1.0, max(0.05, math.sqrt(8e-3 * min(r))))) if r else s["_B"]
+
+
+def _all_inside(P, B, slack=0.05):
+    """輪郭 *B* の全体が閉じた折れ線 *P* の中か。*P* の線から *slack* px 以内の点は中とみなす(内側で接する穴)。"""
+    if np.any(B.min(0) < P.min(0) - slack) or np.any(B.max(0) > P.max(0) + slack):
+        return False
+    L = np.append(0.0, np.cumsum(np.hypot(*np.diff(B, axis=0).T)))
+    k = np.linspace(0.0, L[-1], int(min(L[-1], 20000)) + 2)           # 多角形の行の点は頂点だけなので 1 px ごとに
+    Q = np.column_stack([np.interp(k, L, B[:, 0]), np.interp(k, L, B[:, 1])])
+    a, b = P[:-1], P[1:]
+    for i in range(0, len(Q), 128):
+        q = Q[i:i + 128]
+        x, y = q[:, :1], q[:, 1:]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            cut = a[:, 0] + (y - a[:, 1]) * (b[:, 0] - a[:, 0]) / (b[:, 1] - a[:, 1])
+        out = np.count_nonzero(((a[:, 1] > y) != (b[:, 1] > y)) & (x < cut), 1) % 2 == 0
+        if np.any(out) and np.max(SF._dist_to_path(q[out], a, b)) > slack:
+            return False
+    return True
+
+
+def _reach(s, dirs):
+    """形の、向き *dirs*(単位ベクトルの列)ごとにいちばん遠い点 [px](円・楕円・円弧は式で)。"""
+    out = []
+    for d in dirs:
+        if s["type"] == "circle":
+            out.append([s["cx"] + s["r"] * d[0], s["cy"] + s["r"] * d[1]])
+        elif s["type"] == "ellipse":
+            e, f = _axes_of(s)
+            u, v = s["ra"] * float(e @ d), s["rb"] * float(f @ d)
+            n = max(math.hypot(u, v), 1e-300)
+            out.append((np.array([s["cx"], s["cy"]]) + s["ra"] * u / n * e + s["rb"] * v / n * f).tolist())
+        else:
+            p = []
+            for g in SF._shape_segments(s):
+                p += [list(q) for q in (g["points"] if g["type"] == "polyline" else ())]
+                if g["type"] != "polyline":
+                    g = SF._full_arc(g) if g["type"] == "arc" else g
+                    p += [list(g["p0"]), list(g["p1"])]
+                if g["type"] == "arc":
+                    turn = math.degrees(math.atan2(d[1], d[0])) - g["start_deg"]
+                    if (turn if g.get("clockwise", True) else -turn) % 360.0 <= SF._sweep(g):
+                        p.append([g["cx"] + g["r"] * d[0], g["cy"] + g["r"] * d[1]])
+            out.append(max(p, key=lambda q: q[0] * d[0] + q[1] * d[1]))
+    return np.array(out, float)
 
 
 def _stroke(H, W, paths, width):
@@ -310,7 +488,8 @@ def shapes_image(table, style="fill", line_width=1.5):
     塗ってから ``stroke`` の明るさで *line_width* の線を描く。
     開いた線は面にならない。両端が画像の縁に着く線(画面からはみ出した部品)は縁で閉じて、``right`` / ``left``
     (進む向きの右手・左手の明るさ)のうち今の下地と違う方を塗る。それ以外の開いた線は細い線で描く。
-    ``fill`` の無い行は、外側から数えて奇数番目を ``1``、偶数番目を ``0`` で塗る。
+    ``fill`` の無い行は、外側から数えて奇数番目を ``1``、偶数番目を ``0`` で塗る。数えるのは、その形の輪郭全体を
+    囲む形だけ(一部が重なる形は数えない)。
 
     Raises: ValueError(表でない、行の欄が足りない・有限でない、style が違う、上限を超える: 1 辺 20000 px・
     4000 万画素、行 1 万、1 行の点・区間 10 万、座標と寸法 80000 px)。
@@ -362,10 +541,10 @@ def shapes_image(table, style="fill", line_width=1.5):
     for s in sorted([s for s in rows if s["type"] in SF.CLOSED], key=lambda s: -abs(SF._centroid(s["_B"][:-1])[1])):
         fill = s.get("fill")
         if fill is None:
-            depth[s["id"]] = sum(SF._inside(t["_B"], s["cx"], s["cy"]) for t in rows
+            depth[s["id"]] = sum(_all_inside(t["_B"], s["_B"]) for t in rows
                                  if t["id"] in depth and t is not s)
             fill = 1.0 if depth[s["id"]] % 2 == 0 else 0.0
-        paint(_cover(s["_B"], H, W), fill)
+        paint(_cover(_fine(s), H, W), fill)
         if s.get("stroke") is not None:                   # 線で描いた形: 中を塗ってから線を描く
             paint(_stroke(H, W, [s["_B"]], lw), s["stroke"])
         depth.setdefault(s["id"], 0)
@@ -815,9 +994,9 @@ def annotate_shapes_layout(table, names=True, digits=None, font_size=12, font_pa
         # R121_SHAPE-06: 上限は余白を足した台帳に掛ける(以前は足す前に見て、margin=3000 で 2.5 GiB を確保できた)
         raise ValueError("%s: the layout with margin=%d is %d x %d px, more than %d pixels; give a smaller margin"
                          % (op, mg, W, H, _MAX_LAYOUT_PIXELS))
+    rel = _of(rows, table)
     for s in rows:                                                    # 余白の分だけ全体をずらす
         s["cx"], s["cy"], s["_B"] = s["cx"] + mg, s["cy"] + mg, s["_B"] + mg
-    rel = _of(rows, table)
     board = _Board(H, W)
     for s in rows:
         board.ink(s["_B"])
@@ -1052,6 +1231,8 @@ def shapes_drawing(table, title=None, digits=None, align=True, hole_table=True, 
         raise ValueError("%s: the table has no shapes to draw" % op)
     upp = table.get("units_per_pixel")
     unit = table.get("unit") or "px"
+    rel = _of(rows, table)                                            # 表の単位のまま、手で直した行を見分ける
+    rows = [SF._fresh_sizes(s, float(upp or 1.0)) for s in rows]
     if upp is None:
         k, unit = 1.0, "px"
     else:
@@ -1061,8 +1242,8 @@ def shapes_drawing(table, title=None, digits=None, align=True, hole_table=True, 
         k = upp * _MM[unit]
         table = dict(table, units_per_pixel=k)
         unit = "mm"
-        for s in rows:
-            s.pop("size", None)                                       # 単位を直したので、形の値から出し直す
+        for s in rows:                                                # 寸法も mm に(面積は 2 乗)
+            s["size"] = {a: v if v is None else v * (k / upp) ** (2 if a == "area" else 1) for a, v in s["size"].items()}
     nd = _digits(table, digits, op)
     title = "SHAPES FROM IMAGE" if title is None else str(title)
     if not title.isascii():
@@ -1087,11 +1268,12 @@ def shapes_drawing(table, title=None, digits=None, align=True, hole_table=True, 
     def raw(P):
         P = np.atleast_2d(np.asarray(P, float))
         return k * np.column_stack([P[:, 0] * c + P[:, 1] * z, P[:, 0] * z - P[:, 1] * c])
-    o = np.min(np.vstack([raw(s["_B"]) for s in top]), 0)
+    ways = ((c, z), (-c, -z), (z, -c), (-z, c))                       # 図の右・左・上・下の、画像での向き
+    o = np.min(np.vstack([raw(_reach(s, ways)) for s in top]), 0)
 
     def at(p):
         return raw(p)[0] - o
-    allp = np.vstack([raw(s["_B"]) - o for s in rows])
+    allp = np.vstack([raw(q) - o for s in rows for q in (s["_B"], _reach(s, ways))])
     lo, hi = allp.min(0), allp.max(0)
     ext = float(max(np.max(hi - lo), 1e-9))
     sc = _nice_scale(ext, 160.0) if scale is None else require_positive_finite(scale, "scale", op)
@@ -1132,7 +1314,6 @@ def shapes_drawing(table, title=None, digits=None, align=True, hole_table=True, 
         for r, b in ((r1, a), (r2, a + math.pi / 2)):
             v = (r * k + over) * np.array([math.cos(b), math.sin(b)])
             sh.line(q - v, q + v, "AXIS", tag="centre:" + s["id"])
-    rel = _of(rows, table)
     values = {}
     for r in rel:
         if r["type"] == "circular_pattern":

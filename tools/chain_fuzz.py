@@ -375,6 +375,7 @@ def make_generators():
         "angle": lambda rng: float(rng.uniform(0, 90)),
         "position": lambda rng: (8.0, 8.0, 8.0),
         "sdf": lambda rng: _ball_vol(rng) - 0.5,
+        "cloud": lambda rng: _cloud(np.random.default_rng(20261227)),    # 自分の乱数: 後ろの型の値をずらさない
         "gaussians": lambda rng: {"mu": _points(rng, 40), "sigma": np.full(40, 0.3),
                                   "w": np.full(40, 1.0 / 40)},
         # HALCON の complex 画像形式に対応(cx_fft の出力レイアウト = 中心 DC)
@@ -497,6 +498,8 @@ def make_generators():
         # 閉凸包 / 直方体 / 開いた平面パッチの 3 種を混ぜる(理由は _mesh の
         # docstring)
         "mesh": _mesh,
+        # カメラ 1 個(camview.CameraModel)。型の名前は仮で opscamview.CAMERA_KIND から読む。
+        __import__("opscamview").CAMERA_KIND: lambda rng: _cam_view()[0],
         # labels は **2-D 画像と 3-D volume の 2 種を混ぜる**。既存 7 producers は
         # 3-D (D,H,W) か 1-D (N,) しか産まず**2-D のラベル画像を産む op が 1 つも
         # 無い**(実測)ので 2-D の種は必須。一方 3-D を種に置かないと
@@ -3325,6 +3328,62 @@ def _fuzz_file(name, data: bytes) -> str:
     with open(p, "wb") as f:
         f.write(data)
     return p
+
+
+def _cloud(rng, n=60):
+    """値を持つ点群: 平らな群れ 2 つ、法線・色・番号・強度つき。"""
+    p = np.vstack([rng.random((n // 2, 3)) * [1.0, 1.0, 0.05], rng.random((n - n // 2, 3)) * [0.2, 0.2, 1.0] + 3.0])
+    nrm = rng.normal(size=(n, 3))
+    return {"points": p, "normals": nrm / np.linalg.norm(nrm, axis=1)[:, None], "colors": rng.random((n, 3)),
+            "attributes": {"label": np.repeat([1, 2], [n // 2, n - n // 2]), "intensity": rng.random(n)}}
+
+
+def _gaussians(rng, n=60):
+    """gs_read の形: 平たい・長いガウスと、大きい 1 個・遠い 1 個。"""
+    q = rng.normal(size=(n, 4))
+    size = np.sort(rng.uniform(0.01, 0.2, (n, 3)), axis=1)
+    p = rng.random((n, 3))
+    size[0], p[1] = 3.0, 30.0
+    return {"xyz": p, "scale": size, "rot": q / np.linalg.norm(q, axis=1)[:, None], "rgb": rng.random((n, 3)),
+            "opacity": rng.uniform(0.0, 1.0, n)}
+
+
+def _b_gs_one(pool, rng):
+    return (_gaussians(rng),), {}
+
+
+def _b_gs_take(pool, rng):
+    return (_gaussians(rng), rng.integers(0, 60, 9)), {}
+
+
+def _b_gs_write(pool, rng):
+    return (_gaussians(rng), os.path.join(tempfile.mkdtemp(prefix="fuzz_io_"), "g.ply")), {}
+
+
+def _b_gs_select(pool, rng):
+    return (_gaussians(rng), "opacity > 0.1 and length < 1"), {}
+
+
+def _b_cloud_read(pool, rng):
+    rows = np.column_stack([rng.random((12, 3)), rng.integers(0, 3, 12)])
+    text = "VERSION 0.7\nFIELDS x y z label\nSIZE 4 4 4 4\nTYPE F F F I\nCOUNT 1 1 1 1\nWIDTH 12\nHEIGHT 1\nPOINTS 12\nDATA ascii\n"
+    return (_fuzz_file("c.pcd", (text + "".join("%.6f %.6f %.6f %d\n" % tuple(r) for r in rows)).encode("ascii")),), {}
+
+
+def _b_cloud_write(pool, rng):
+    return (_cloud(rng), os.path.join(tempfile.mkdtemp(prefix="fuzz_io_"), "c.ply")), {}
+
+
+def _b_cloud_in(pool, rng):
+    return (_cloud(rng),), {"box": (0.0, 0.0, 0.0, 0.6, 0.6, 1.0)}
+
+
+def _b_cloud_take(pool, rng):
+    return (_cloud(rng), rng.integers(0, 60, 9)), {}
+
+
+def _b_cloud_near(pool, rng):
+    return (_cloud(rng), rng.random((5, 3))), {"distance": 0.4}
 
 
 def _b_gs_read_file(pool, rng):
@@ -8205,7 +8264,98 @@ def _b_vial_moving_track(pool, rng):
     return (frames,), {"threshold": 0.2, "min_area_px": 2}
 
 
+# --- camview(2026-12-27): 24x32 の小さい画像で、箱・床・深さをその場で描いて渡す --- #
+def _cam_view(eye=(3.0, -2.0, 1.5)):
+    import camview
+    import render3d
+    cam = camview.camera_model([[30.0, 0, 15.5], [0, 30.0, 11.5], [0, 0, 1.0]], (32, 24), render3d.look_at(eye, (0.0, 0.0, 0.0)),
+                               axes="opengl", direction="world_to_camera")
+    return cam, camview.view_render(cam, [{"box": {"center": (0, 0, 0), "size": (1, 1, 1)}, "id": 4}])
+
+
+def _cam_mesh():
+    V = np.array([[x, y, z] for x in (-.5, .5) for y in (-.5, .5) for z in (-.5, .5)])
+    return V, np.array([[0, 1, 3], [0, 3, 2], [4, 7, 5], [4, 6, 7], [0, 5, 1], [0, 4, 5], [2, 3, 7], [2, 7, 6]])
+
+
+def _cam_convention(pool, rng):
+    import camview
+    cam = _cam_view()[0]
+    P = rng.uniform(-0.5, 0.5, (8, 3))
+    return (cam.pose("opengl", "camera_to_world"), cam.K, P, camview.view_points_to_pixels(cam, P)["uv"]), {}
+
+
+def _cam_views():
+    return [(c, v["object_id"], v["depth"]) for c, v in (_cam_view(), _cam_view((-2.0, 3.0, 1.0)))]
+
+
+def _cam_uv(rng):
+    return rng.uniform((8, 6), (24, 18), (6, 2))
+
+
+_CAMVIEW_ENTRIES = {
+    "camera_model": lambda pool, rng: ((_cam_view()[0].K, (32, 24), np.eye(4)), {"axes": "opencv", "direction": "world_to_camera"}),
+    "camera_pose_convert": lambda pool, rng: ((_cam_view()[0].pose("opengl", "world_to_camera"), "opengl", "world_to_camera"), {}),
+    "camera_convention_find": _cam_convention,
+    "view_points_to_pixels": lambda pool, rng: ((_cam_view()[0], rng.uniform(-0.5, 0.5, (8, 3))), {}),
+    "view_render": lambda pool, rng: ((_cam_view()[0], _cam_mesh()), {}),
+    "view_visible_points": lambda pool, rng: ((_cam_view()[0], rng.uniform(-0.5, 0.5, (8, 3)), _cam_view()[1]["depth"]), {}),
+    "view_visible_share": lambda pool, rng: ((_cam_view()[0], _cam_mesh()), {}),
+    "view_pixels_to_rays": lambda pool, rng: ((_cam_view()[0], _cam_uv(rng)), {}),
+    "view_pixels_to_points": lambda pool, rng: ((_cam_view()[0], _cam_uv(rng), _cam_view()[1]["depth"]), {}),
+    "view_ray_hits": lambda pool, rng: ((_cam_view()[0], _cam_uv(rng), _cam_mesh()), {}),
+    "view_region_to_points": lambda pool, rng: ((_cam_view()[0], _cam_view()[1]["depth"]), {"box_xyxy": (8, 6, 24, 18)}),
+    "view_box_to_floor": lambda pool, rng: ((_cam_view()[0], np.array([[10.0, 6.0, 20.0, 18.0]])), {"floor_point": (0, 0, -0.5)}),
+    "view_point_uncertainty": lambda pool, rng: ((_cam_view()[0], _cam_uv(rng), 3.0), {"depth_sd": 0.01, "pixel_sd": 0.5}),
+    "view_carry_to_points": lambda pool, rng: ((_cam_views(), rng.uniform(-0.5, 0.5, (8, 3))), {}),
+    "view_carry_to_faces": lambda pool, rng: ((_cam_views(), *_cam_mesh()), {}),
+    "view_carry_to_image": lambda pool, rng: ((_cam_view()[0], _cam_view()[1]["depth"], _cam_views()[1:]), {}),
+}
+
+
+def _plane_xy():
+    """24 x 16 の格子点に穴を 1 つ。"""
+    q = np.stack(np.meshgrid(np.arange(24.0), np.arange(16.0)), -1).reshape(-1, 2)
+    return q[np.hypot(*(q - 8).T) > 3.5]
+
+
+def _plane_f(rng):
+    import planeconv
+    return planeconv.plane_frame(point=rng.normal(size=3), normal=rng.normal(size=3) + (0, 0, 4))
+
+
+def _plane_poly():
+    import planeconv
+    return planeconv.plane_points_to_polygon(_plane_xy())
+
+
+_PLANECONV_ENTRIES = {
+    "plane_points_to_xy": lambda pool, rng: ((_plane_f(rng), rng.normal(size=(20, 3))), {}),
+    "plane_xy_to_points": lambda pool, rng: ((_plane_f(rng), _plane_xy()), {}),
+    "plane_points_to_polygon": lambda pool, rng: ((_plane_xy(),), {}),
+    "plane_polygon_to_region": lambda pool, rng: ((_plane_poly(), 0.5), {}),
+    "plane_polygon_to_points": lambda pool, rng: ((_plane_f(rng), _plane_poly()), {"step": 0.5, "fill": True}),
+}
+
+
+def _solid_ball():
+    import solidconv
+    return solidconv.mesh_from_shape({"sphere": {"center": (0, 0, 0), "radius": 5}}, 24)
+
+
+_SOLIDCONV_ENTRIES = {
+    "mesh_extrude_polygon": lambda pool, rng: ((_plane_poly(), float(rng.uniform(1, 5))), {}),
+    "mesh_revolve_polygon": lambda pool, rng: ((_plane_poly()["rings"][0] + 3, 24), {}),
+    "mesh_from_shape": lambda pool, rng: (({"box": {"center": rng.normal(size=3), "size": (4, 3, 2)}},), {}),
+    "mesh_cut_by_plane": lambda pool, rng: ((_solid_ball(), _plane_f(rng)), {}),
+    "mesh_shadow_region": lambda pool, rng: ((_solid_ball(), _plane_f(rng), 0.5), {}),
+}
+
+
 OP_ARG_BUILDERS = {
+    **{__import__("opssolidconv").NAMES[k]: v for k, v in _SOLIDCONV_ENTRIES.items()},
+    **{__import__("opsplaneconv").NAMES[k]: v for k, v in _PLANECONV_ENTRIES.items()},
+    **{__import__("opscamview").NAMES[k]: v for k, v in _CAMVIEW_ENTRIES.items()},
     **_MV_BUILDERS,
     "archive_probe": lambda pool, rng: ((_archive_probe_payload(),), {}),
     "archive_list": lambda pool, rng: ((_archive_probe_payload(),), {}),
@@ -8590,6 +8740,10 @@ OP_ARG_BUILDERS = {
     "veiling_luminance": _b_veiling_luminance, "veil_chroma_limit": _b_veil_chroma_limit, "sight_stop_speed": _b_sight_stop_speed,
     "env_params": _b_env_params, "tone_map": _b_tone_map, "env_render": _b_env_render,
     "gs_from_world": _b_gs_from_world, "gs_update": _b_gs_update, "gs_render": _b_gs_render, "gs_render_fn": _b_gs_render_fn,
+    "gs_read": _b_gs_read_file, "gs_write": _b_gs_write, "gs_take": _b_gs_take, "gs_to_cloud": _b_gs_one,
+    "gs_features": _b_gs_one, "gs_remove_floaters": _b_gs_one, "gs_select": _b_gs_select,
+    "cloud_read": _b_cloud_read, "cloud_write": _b_cloud_write, "cloud_select_in": _b_cloud_in,
+    "cloud_select_near": _b_cloud_near, "cloud_take": _b_cloud_take,
     "gs_read_file": _b_gs_read_file, "gs_viewer_html": _b_gs_viewer_html, "gs_catalog_html": _b_gs_catalog_html, "read_bvh": _b_read_bvh, "read_events": _b_read_events,
     "events_to_frames": _b_events_to_frames,
     "humanoid_clip_mesh": _b_humanoid_clip_mesh, "world_pose_humanoid": _b_world_pose_humanoid,
@@ -9155,6 +9309,10 @@ def _is_lab(v):
 
 
 TYPE_CHECKS = {
+    # XLD 輪郭: {"shape", "cs": [(N, 2) の (row, col), ...]}。台帳から出るのは contour_select が最初(2026-12-27)
+    "contour": lambda v: isinstance(v, dict) and "shape" in v and isinstance(v.get("cs"), list)
+    and all(np.ndim(c) == 2 and np.shape(c)[1] == 2 for c in v["cs"]),
+    __import__("opscamview").CAMERA_KIND: lambda v: type(v).__name__ == "CameraModel",
     # --- 2026-09-02 に登録した 9 台帳が持ち込んだ型の述語 ------------------
     # 述語が無いと「宣言 out=X の op が何を返しても TYPEMISS にならない」ので、
     # 検査面を増やしたつもりで増えていない状態になる。台帳が提案を持つもの
@@ -9232,6 +9390,8 @@ TYPE_CHECKS = {
                                and float(v[:, :2].min()) >= 0.0,
     # 実測でキーは mu / sigma / w(最初 "mean" と推測して書いたら
     # points_to_gaussians が TYPEMISS になった —— op ではなく述語が誤り)
+    "cloud": lambda v: isinstance(v, dict) and isinstance(v.get("attributes"), dict) and np.ndim(v.get("points")) == 2
+    and np.shape(v["points"])[1] == 3 and all(len(a) == len(v["points"]) for a in v["attributes"].values()),
     "gaussians": lambda v: isinstance(v, dict) and {"mu", "sigma", "w"} <= set(v),
     # 形態統計(2026-09-06): shapeset は形の群 (K, N, 3)、shapemodel は shape_pca の
     # 返す辞書。voxel(3 次元配列)や table(list/dict)にも当たってしまうので、
@@ -9724,7 +9884,14 @@ NONFINITE_BY_CONTRACT_LEDGER_GATE = {
 #:   * effective_z_map — 照合の範囲の外(H より軽いか Fe より重い R、L_high が小さい)の画素は NaN(docstring)。
 NONFINITE_BY_CONTRACT_DUALXRAY = {"basis_material_decompose", "r_value_map", "effective_z_map"}
 
-NONFINITE_BY_CONTRACT = {"esdf", "register_spin", "register_fpfh",
+NONFINITE_BY_CONTRACT = {"camera_convention_find",      # error_px = inf: 点がカメラの後ろへ回る決まり(docstring)
+                         "view_pixels_to_points",       # 深さの無い画素の点は NaN、理由は reason
+                         "view_render",                 # 何も無い画素は depth = inf、normal と xyz = NaN
+                         "view_visible_share",          # 全体の大きさが分からない物の share は NaN、理由つき
+                         "group_kmeans", "group_mixture", "group_assign",   # sureness / distance of a row without a value or a second group
+                         "cloud_features", "cloud_groups", "gs_features", "gs_to_cloud",        # 無い値は NaN(近くに点が無い、向きが決まらない。docstring どおり)
+                         "contour_features", "line_features",     # 無い値は NaN(開いた輪郭の面積、長さ 0 の線分の向き。docstring どおり)
+                         "esdf", "register_spin", "register_fpfh",
                          "sdf_union", "sdf_intersect", "sdf_subtract",
                          "sdf_smooth_union", "sdf_offset", "mat_cond",
                          "warp_by_plane", "triangulate",
@@ -9732,6 +9899,8 @@ NONFINITE_BY_CONTRACT = {"esdf", "register_spin", "register_fpfh",
                          "ball_truth",          # "markers_uv" は球の裏側の模様が NaN(docstring どおり)
                          "reproject",           # カメラの後ろ(深度 ≤ 0)の点は NaN(docstring どおり)
                          "kalman_ca",           # "innovation" は観測の無いコマ(z が NaN)で NaN
+                         "object_items",        # "wobble_*" と "scaling" だけ NaN = 目安・規則が無い(docstring どおり、列と条件は test_object_turning が固定)
+                         "object_table",        # 小さすぎて決まらない値は NaN、理由は "missing"(docstring どおり)
                          "ken_truth",           # "radius_px" はカメラの後ろ(深度 ≤ 0)で NaN(docstring どおり)
                          "catch_success_rate",  # "mean_lateral" は 1 回も捕れなければ nan(docstring どおり)
                          "raster_wipe_area",    # "path" は一筆ごとの区切りが NaN の行(docstring どおり。溢れは別に ValueError)

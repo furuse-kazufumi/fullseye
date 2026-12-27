@@ -46,14 +46,17 @@ def _log_gauss(X, mean, cov):
     return -0.5 * (np.sum(z * z, axis=0) + X.shape[1] * np.log(2.0 * np.pi)) - np.log(np.diag(L)).sum()
 
 
-def _em(X, n_centers, iterations, tol, reg, rng):
-    """1 クラスの点に混合正規分布を EM で当てはめる。"""
+def _em(X, n_centers, iterations, tol, reg, rng, start=None):
+    """1 クラスの点に混合正規分布を EM で当てはめる。``start`` = (重み, 平均, 共分散) から始める(既定は乱数の行)。"""
     n, d = X.shape
     k = min(int(n_centers), n)
-    means = X[rng.choice(n, k, replace=False)].copy()
-    base = np.cov(X.T, bias=True).reshape(d, d) + np.eye(d) * reg
-    covs = np.stack([base.copy() for _ in range(k)])
-    weights = np.full(k, 1.0 / k)
+    if start is None:
+        means = X[rng.choice(n, k, replace=False)].copy()
+        base = np.cov(X.T, bias=True).reshape(d, d) + np.eye(d) * reg
+        covs = np.stack([base.copy() for _ in range(k)])
+        weights = np.full(k, 1.0 / k)
+    else:
+        weights, means, covs = (np.array(v, np.float64) for v in start)
     last = -np.inf
     for _ in range(int(iterations)):
         logp = np.stack([np.log(weights[j]) + _log_gauss(X, means[j], covs[j]) for j in range(k)], axis=1)

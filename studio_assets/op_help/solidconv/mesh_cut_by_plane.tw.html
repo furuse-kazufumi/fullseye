@@ -1,0 +1,25 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">mesh_cut_by_plane — SOLIDCONV <code style="color:#22d3bf">section</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>資料種類</b>:<code style="color:#22d3bf">mesh × table</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>呼叫</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.mesh_cut_by_plane(mesh, frame, *, side=&#x27;above&#x27;) -&gt; &#x27;dict&#x27;</code>(要直接呼叫實作,<code style="color:#22d3bf">import solidconv; solidconv.mesh_cut_by_plane(mesh, frame, *, side=&#x27;above&#x27;) -&gt; &#x27;dict&#x27;</code>;從台帳取用則 <code style="color:#22d3bf">opssolidconv.get(&quot;mesh_cut_by_plane&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>:無(僅 CPU 參考實作)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
+<p>用任意平面切割網格,分別傳回封閉環(帶孔多邊形)和未封閉的線。</p>
+<p>&gt; 以下的詳細說明為原文 —— 摘要與標題已翻譯。</p>
+<p><code style="color:#22d3bf">frame</code>: 平面の系(<code style="color:#22d3bf">planeconv.plane_frame</code>)。<code style="color:#22d3bf">side</code>: 平面に<b>ちょうど載る</b>頂点・辺・面の決まり。<code style="color:#22d3bf">&quot;above&quot;</code> (既定)は、平面から法線の側へ限りなく小さく動いた所の断面、<code style="color:#22d3bf">&quot;below&quot;</code> は反対側。だから、平面に載った箱の底の面は <code style="color:#22d3bf">&quot;above&quot;</code> で輪郭になり、上の面は何も出ない(<code style="color:#22d3bf">&quot;below&quot;</code> では逆)。平面に触れるだけの頂点や辺も出ない。</p>
+<p>ずらす計算はしない: 頂点の高さが 0 かどうかだけで決めるので、点は平面の上のまま。</p>
+<p>返り値: <code style="color:#22d3bf">rings</code>・<code style="color:#22d3bf">hole</code>・<code style="color:#22d3bf">parent</code>・<code style="color:#22d3bf">area</code>・<code style="color:#22d3bf">n_parts</code>(<code style="color:#22d3bf">planeconv</code> の多角形と同じ形で、そのまま領域や押し出しに渡せる)・<code style="color:#22d3bf">face</code>(輪ごとに、各点から次の点までの線を作った三角形の番号。色や番号を運ぶのに使う)・<code style="color:#22d3bf">lines</code>(閉じない線(N,2) の list)・<code style="color:#22d3bf">line_face</code>・<code style="color:#22d3bf">frame</code>・<code style="color:#22d3bf">inside_out</code>(面が内向きだったので輪の向きを直した時 True)・<code style="color:#22d3bf">reason</code>(閉じない線がある、内向き、何も切れない、の説明。普通は空)。</p>
+<p>場所が同じ頂点は 1 つとみなす(ばらばらの三角形のファイルでもつながる)。わずかに離れた頂点はつなげず、<code style="color:#22d3bf">lines</code> に出る(先に <code style="color:#22d3bf">weld_vertices</code> で溶接する)。立体どうしが重なっているメッシュでは輪も重なり、<code style="color:#22d3bf">area</code> は重なりを 2 度数える。平面 z = 一定を積み重ねる用途は <code style="color:#22d3bf">mesh_slice_stack</code>。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
+<p style="margin:2px 0 2px 12px">• 範例資料目錄(下載 URL / 授權) —— 2-D 用 skimage.data(BSD/公有領域)加合成圖,3-D 給出真實資料源(Stanford/PDS 等)的下載 URL。</p>
+<p style="margin:2px 0 2px 12px">• 運算子來歷與參考文獻 —— 該運算子族所依據的研究/方法出處。</p>
+<p style="margin:2px 0 2px 12px">• 演算法的正典(作者、年份)與用途見上面的<b>族使用指南</b>。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">可執行的範例(實際呼叫該運算子並已驗證的樣例)</h3>
+<p style="margin:2px 0 2px 12px">• (尚無)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">型別可銜接的下一個運算子(可接受 <code style="color:#22d3bf">table</code> 作為輸入)</h3>
+<p><a style="color:#22d3bf" href="opsolidconv:mesh_extrude_polygon">mesh_extrude_polygon</a> · <a style="color:#22d3bf" href="opsolidconv:mesh_revolve_polygon">mesh_revolve_polygon</a> · <a style="color:#22d3bf" href="opsolidconv:mesh_from_shape">mesh_from_shape</a> · <a style="color:#22d3bf" href="opsolidconv:mesh_shadow_region">mesh_shadow_region</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同類別(<code style="color:#22d3bf">section</code>)</h3>
+<p><a style="color:#22d3bf" href="opsolidconv:mesh_shadow_region">mesh_shadow_region</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: solidconv.py — SOLIDCONV 運算子登記表。本條目由 <code style="color:#22d3bf">tools/opdocs.py md</code> 自動產生(請勿手動編輯)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

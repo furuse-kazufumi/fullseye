@@ -87,5 +87,98 @@ A condition such as `x > 500` leaves all rows in the table and makes those that 
 the shape does not decide the feature: outline, box, axes and direction of fewer than 3 pixels, the circularity of fewer than 9, the direction of a square. These rows are
 last when sorted and do not meet a condition on that feature; the line at the foot says how many they are.
 
+### A condition without knowing the names
+
+| What | In the window |
+|---|---|
+| list of all names: heading, name in a condition, smallest and largest value now, meaning; a click writes the name into the field | "List of names" beside the field, Ctrl+M. Pale: not in the table now; using it adds the column |
+| the names below the headings of the table | menu, View |
+| build the condition in rows: feature, comparison, numbers, histogram with handles | "Build a condition", Ctrl+B. Every row can be switched off for a moment, and says how many regions it alone removes |
+| from a value in the table | right mouse button on the cell: at least, at most, close to this value |
+| names, signs and words while typing; a name with a mistake is put right with a click | Down in the field, Tab takes the first one |
+| condition from samples | K marks the selected regions to keep, X those to remove; then "From samples" in the board |
+
+| plain words, `面積が200以上で、丸い順に3個`, `area at least 200 and no holes` | in the field; the line below shows how it was read and how many regions remain, Enter takes it |
+
+Plain words are read by fixed rules on this computer (`fullseye_view_spoken.py`), in the seven languages of the window. A word that is not known, or a sentence with two
+meanings, is asked back and never used in part. "Large" or "round" without a number gets a border from the data, the third of the regions at that end, and says so.
+The command `where` and `show(..., where=...)` take the words, too, but no such guess: the message names the condition to use.
+
+The field, the board and the histograms show one and the same condition. What is no row, such as `area / perimeter > 2`, stays in the board as text and is not
+changed. The field also takes the headings in the language of the window, `かつ`, `and`, `&&`, `≥`, full-width signs, and `+ - * /` and `abs()`; what is copied has the
+English names. One reader, `selectcond.py`, reads the conditions of the window and of the commands, Python and MCP.
+
+### The span in a histogram
+
+| Mouse | What it does |
+|---|---|
+| on a handle (arrows to both sides) | moves that end |
+| inside the span (hand) | moves the span and keeps its width; it stops at the ends of the data. A span open on one side moves its one end |
+| outside | a new span |
+| with Ctrl | ten times finer |
+| with Shift | the same for the limits (red, dotted, hollow handles) |
+| click, or F2 | the histogram large, with two number fields; arrow keys move the end, Down goes to the next handle |
+| Esc while the button is down | everything as before |
+
+Directions go round: `orientation_deg in [80, -80]` is the span across the end of the axis. Limits cannot go round.
+
 A distribution of two pictures (`joint`) has at most 255 steps along each side. An 8-bit picture that uses all 256 values therefore has the values 0 and 1
 together in its darkest step.
+
+## Where the buttons, the small pictures and the cube are
+
+All are chosen in the menu under View, with the right mouse button on them, or (last items) with the right mouse button in the content. One choice holds for all windows
+and is remembered in `windows.json` (parts `buttons`, `list` and `cube`).
+
+| | Side | Shown |
+|---|---|---|
+| buttons | automatic (default), top, bottom, left, right | always (default), or hidden until the mouse comes to the edge |
+| small pictures of the last results | bottom (default), top, left, right | from two results on (default), always, or hidden until the mouse comes to the edge |
+| cube of a 3-D window | top right (default), top left, bottom right, bottom left | always (default), or hidden until the mouse comes to its corner |
+
+The automatic side is top or left, never bottom or right:
+
+- A picture and a film: the side where the picture becomes larger. The side changes only when that makes the longer side of the picture at least 10 pixels larger, so that it does not jump at
+  the limit. While the picture is enlarged by the person nothing moves.
+- All other kinds (`RULES` in `fullseye_view_tools.py`): the rule of the panels of Fullseye Studio, from the shape of the room.
+- Left is not taken when the column would have to fold buttons that fit into a row.
+
+What is hidden leaves a thin line at its edge. It comes over the content: size, place and scale of the content stay. It comes when the mouse stays at the edge for 0.15 s (not while a
+button of the mouse, Ctrl or Shift is held, and after a click there only when the mouse has left the edge once), with Tab for the buttons, with the arrow keys for the small pictures, and with a touch. It goes half a second after the mouse has left. At
+the same edge the small pictures are outside and the buttons inside of them, and both come together. A new result lights the line of hidden small pictures and opens
+nothing. A pin or "always in front" that is on stays visible as a small sign.
+
+The cube stands beside the axes, the scale, the colour scale and the place of hidden buttons. Hidden, it leaves three thin lines that turn with the view; it does not go
+while it is held, and does not come while the solid is turned. The part is `fullseye_view_nook.py`: any small widget over a content can use it.
+
+A new kind of window needs an entry in `RULES`, and a pane with a content of fixed proportions a method `shown()`: the size of that content.
+
+## What lies over the content
+
+Everything below can be hidden by kind. The menus list only what there is in the window at the moment.
+
+| Window | Laid over the content (`name`) |
+|---|---|
+| picture | cross or rectangle (`mark`), regions of a linked table and what is selected in a linked distribution (`selection`), borders and values of large pixels (`grid`), colour bar (`colours`) |
+| regions | colours and outlines (`regions`), numbers (`numbers`), what is selected (`selection`) |
+| 3-D | cross (`mark`), axes (`axes`), scale bar and the factor of the heights (`scale`), colour bar (`colours`) |
+| distribution | selected range (`selection`), legend (`legend`) |
+| graph | legend (`legend`), lines of the limits (`limits`) |
+| timing | legend (`legend`), lines of the limits (`limits`), selected bar (`selection`) |
+| lens | names of surfaces and glasses (`names`), dimensions (`dimensions`), scale bar (`scale`), selected surface or ray (`selection`) |
+| diagram | selected and found elements (`selection`), lines of the time (`time`), overview (`map`) |
+| film | cross or rectangle (`mark`), captions (`captions`) |
+| text, table, number | nothing |
+
+- The eye (H) hides all, and brings back the combination from before. It stands left of the pin, in the title bar or in the row, and goes first when there is little room;
+  the key and the menus stay. It is pale when there is nothing to hide.
+- The choice belongs to the window: the next result in it keeps it, a new window shows everything.
+- "Tidy for a screenshot" (Shift+H) hides the buttons, the small pictures and the cube, too, and is not remembered. Esc, the right mouse button and the eye end it.
+- "Copy as seen in the window" has what is shown, never the buttons, the cube or what follows the mouse. "Copy only the original picture" never has any of it. A file name
+  such as `result.seen.png` saves the picture as seen.
+- The numbers of the regions are the same switch as "Numbers" in that window.
+
+Calls: `show(x, overlays=...)`, `windows("overlays", "W1", what=...)`, `fullseye show --overlays ...`, `fullseye windows overlays W1 ...`, and the same in MCP. The words:
+`none`, `all`, `back`, `tidy`, names alone for only these (`"legend scale"`), or changes (`"legend off, scale on"`, `"-legend +scale"`).
+
+A new kind of window takes `fullseye_view_overlays.Overlays` as a second base class, says in `present()` what there is, and asks `name in self.hidden` where it paints.

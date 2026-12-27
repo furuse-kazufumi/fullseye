@@ -389,6 +389,19 @@ EXAMPLES = [
     {"id": "stereo_depth_scene", "task": "depth", "data": "synthetic",
      "name": "ステレオ視差からの多深度パッチ奥行き復元",
      "summary": "校正済みステレオ対(f*B=96)に近8/中16/遠32mの3テクスチャパッチを視差12/6/3pxで合成し、disparity_map→depth_from_disparityで復元。パッチ内部の相対誤差0.00%・near>mid>far順序も正。最良定数null63.9%・視差ゼロnull(∞)を判別的に上回る。"},
+    {"id": "select_gaussians", "task": "segmentation", "data": "synthetic",
+     "name": "3DGS から浮いたゴミを取り除き、条件の文で 1 つの物だけを取り出す",
+     "summary": "小さな世界の 3DGS にもや・針・孤立した粒・見えない物を混ぜ、gs_remove_floaters で落とす。同じカメラで描いた絵の、"
+                "真値との PSNR が 22 dB から 40 dB 以上に上がる。gs_select に色の条件を渡して赤い玉だけにし、全部の列を持ったまま PLY に書く。"},
+    {"id": "merge_scans_and_find_dent", "task": "metrology", "data": "synthetic",
+     "name": "2 方向のスキャンを 1 つにまとめ、CAD からの距離でへこみを見つける",
+     "summary": "cloud_merge で 2 つの点群を出どころと番号を残してまとめ、cloud_select_in(箱の中)と cloud_select_near(CAD のメッシュの近く)で"
+                "部品だけにし、cloud_features の mesh_distance で深さ 0.8 mm のへこみを測る。見つけた点が元のスキャンの何番目かまで戻れる。"},
+    {"id": "select_points_by_condition", "task": "segmentation", "data": "synthetic",
+     "name": "点群から「平らで赤い、長さ 30〜50 mm の部品」を条件の文で選ぶ",
+     "summary": "傾いたトレイのスキャンから、cloud_remove_outliers で浮いた点を落とし、cloud_select に \"height > 1.5\" と渡して部品だけにし、"
+                "塊に分けて cloud_select_groups に長さ・厚み・色の条件を渡す。落ちた塊には理由が付き、色と番号を持ったまま PLY に往復できる。"
+                "置いた物の番号を真値にして、選んだ点の正しさと取りこぼしを測る。"},
     {"id": "lidar_scene_segmentation", "task": "segmentation", "data": "procedural",
      "name": "屋外LiDARシーンの地面除去→物体分割",
      "summary": "傾斜地面(~5.4度)上の4物体(球/箱/円柱/円錐)のLiDAR点群5316点を、fit_plane_ransac+height_above_planeで地面除去→euclidean_clustersで分割。検出4==K=4・重心を真物体へ全単射(最大0.128m)。地面除去なしnullは全物体癒着で1クラスタ。"},

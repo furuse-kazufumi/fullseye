@@ -1,8 +1,8 @@
 {
- "n_ops": 3871,
+ "n_ops": 3938,
  "tiers": {
   "color": 12,
-  "ledger": 2907,
+  "ledger": 2974,
   "nary": 17,
   "registry": 935
  },
@@ -15,7 +15,9 @@
   "bspline_curve",
   "bspline_surface",
   "calresult",
+  "camera",
   "cimage",
+  "cloud",
   "color",
   "conn_graph",
   "contour",
@@ -3583,6 +3585,49 @@
    "gpu_tier": "partial"
   },
   {
+   "name": "camera_convention_find",
+   "halcon": "",
+   "in_sort": "matrix",
+   "out_sort": "table",
+   "category": "camera",
+   "tier": "ledger",
+   "ledger": "opscamview",
+   "dim": "camview",
+   "in_sorts": [
+    "matrix",
+    "matrix",
+    "points",
+    "keypoints"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
+   "name": "camera_conventions",
+   "halcon": "",
+   "in_sort": null,
+   "out_sort": "table",
+   "category": "camera",
+   "tier": "ledger",
+   "ledger": "opscamview",
+   "dim": "camview",
+   "in_sorts": [],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "camera_model",
+   "halcon": "",
+   "in_sort": "matrix",
+   "out_sort": "camera",
+   "category": "camera",
+   "tier": "ledger",
+   "ledger": "opscamview",
+   "dim": "camview",
+   "in_sorts": [
+    "matrix"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
    "name": "camera_orientation_from_skyline",
    "halcon": "",
    "in_sort": "signal",
@@ -3641,6 +3686,20 @@
     "table"
    ],
    "gpu_tier": "none"
+  },
+  {
+   "name": "camera_pose_convert",
+   "halcon": "",
+   "in_sort": "matrix",
+   "out_sort": "matrix",
+   "category": "camera",
+   "tier": "ledger",
+   "ledger": "opscamview",
+   "dim": "camview",
+   "in_sorts": [
+    "matrix"
+   ],
+   "gpu_tier": "suitable"
   },
   {
    "name": "camera_pose_to_carla",
@@ -4868,6 +4927,189 @@
    "gpu_tier": "none"
   },
   {
+   "name": "cloud_features",
+   "halcon": "",
+   "in_sort": "cloud",
+   "out_sort": "table",
+   "category": "cloud",
+   "tier": "ledger",
+   "ledger": "ops3d",
+   "dim": "3d",
+   "in_sorts": [
+    "cloud"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "cloud_groups",
+   "halcon": "",
+   "in_sort": "cloud",
+   "out_sort": "table",
+   "category": "cloud",
+   "tier": "ledger",
+   "ledger": "ops3d",
+   "dim": "3d",
+   "in_sorts": [
+    "cloud"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "cloud_make",
+   "halcon": "",
+   "in_sort": "points",
+   "out_sort": "cloud",
+   "category": "cloud",
+   "tier": "ledger",
+   "ledger": "ops3d",
+   "dim": "3d",
+   "in_sorts": [
+    "points"
+   ],
+   "gpu_tier": "partial"
+  },
+  {
+   "name": "cloud_merge",
+   "halcon": "",
+   "in_sort": "cloud",
+   "out_sort": "cloud",
+   "category": "cloud",
+   "tier": "ledger",
+   "ledger": "ops3d",
+   "dim": "3d",
+   "in_sorts": [
+    "cloud",
+    "cloud"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "cloud_points",
+   "halcon": "",
+   "in_sort": "cloud",
+   "out_sort": "points",
+   "category": "cloud",
+   "tier": "ledger",
+   "ledger": "ops3d",
+   "dim": "3d",
+   "in_sorts": [
+    "cloud"
+   ],
+   "gpu_tier": "partial"
+  },
+  {
+   "name": "cloud_read",
+   "halcon": "",
+   "in_sort": null,
+   "out_sort": "cloud",
+   "category": "cloud",
+   "tier": "ledger",
+   "ledger": "ops3d",
+   "dim": "3d",
+   "in_sorts": [],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "cloud_remove_outliers",
+   "halcon": "",
+   "in_sort": "cloud",
+   "out_sort": "cloud",
+   "category": "cloud",
+   "tier": "ledger",
+   "ledger": "ops3d",
+   "dim": "3d",
+   "in_sorts": [
+    "cloud"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "cloud_select",
+   "halcon": "",
+   "in_sort": "cloud",
+   "out_sort": "cloud",
+   "category": "cloud",
+   "tier": "ledger",
+   "ledger": "ops3d",
+   "dim": "3d",
+   "in_sorts": [
+    "cloud"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "cloud_select_groups",
+   "halcon": "",
+   "in_sort": "cloud",
+   "out_sort": "cloud",
+   "category": "cloud",
+   "tier": "ledger",
+   "ledger": "ops3d",
+   "dim": "3d",
+   "in_sorts": [
+    "cloud"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "cloud_select_in",
+   "halcon": "",
+   "in_sort": "cloud",
+   "out_sort": "cloud",
+   "category": "cloud",
+   "tier": "ledger",
+   "ledger": "ops3d",
+   "dim": "3d",
+   "in_sorts": [
+    "cloud"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "cloud_select_near",
+   "halcon": "",
+   "in_sort": "cloud",
+   "out_sort": "cloud",
+   "category": "cloud",
+   "tier": "ledger",
+   "ledger": "ops3d",
+   "dim": "3d",
+   "in_sorts": [
+    "cloud",
+    "points"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "cloud_take",
+   "halcon": "",
+   "in_sort": "cloud",
+   "out_sort": "cloud",
+   "category": "cloud",
+   "tier": "ledger",
+   "ledger": "ops3d",
+   "dim": "3d",
+   "in_sorts": [
+    "cloud",
+    "indices"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "cloud_write",
+   "halcon": "",
+   "in_sort": "cloud",
+   "out_sort": "table",
+   "category": "cloud",
+   "tier": "ledger",
+   "ledger": "ops3d",
+   "dim": "3d",
+   "in_sorts": [
+    "cloud"
+   ],
+   "gpu_tier": "none"
+  },
+  {
    "name": "coat_image",
    "halcon": "",
    "in_sort": "image",
@@ -5446,6 +5688,20 @@
    "gpu_tier": "suitable"
   },
   {
+   "name": "contour_features",
+   "halcon": "",
+   "in_sort": "contour",
+   "out_sort": "table",
+   "category": "select",
+   "tier": "ledger",
+   "ledger": "opsshape2d",
+   "dim": "shape2d",
+   "in_sorts": [
+    "contour"
+   ],
+   "gpu_tier": "partial"
+  },
+  {
    "name": "contour_fourier_complex",
    "halcon": "",
    "in_sort": "pairs",
@@ -5472,6 +5728,20 @@
     "matrix"
    ],
    "gpu_tier": "suitable"
+  },
+  {
+   "name": "contour_select",
+   "halcon": "",
+   "in_sort": "contour",
+   "out_sort": "contour",
+   "category": "select",
+   "tier": "ledger",
+   "ledger": "opsshape2d",
+   "dim": "shape2d",
+   "in_sorts": [
+    "contour"
+   ],
+   "gpu_tier": "partial"
   },
   {
    "name": "contour_to_world_plane_xld",
@@ -14540,6 +14810,120 @@
    "gpu_tier": "suitable"
   },
   {
+   "name": "group_assign",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "group",
+   "tier": "ledger",
+   "ledger": "opsshape2d",
+   "dim": "shape2d",
+   "in_sorts": [
+    "table",
+    "table"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "group_count",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "group",
+   "tier": "ledger",
+   "ledger": "opsshape2d",
+   "dim": "shape2d",
+   "in_sorts": [
+    "table"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "group_density",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "group",
+   "tier": "ledger",
+   "ledger": "opsshape2d",
+   "dim": "shape2d",
+   "in_sorts": [
+    "table"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "group_kmeans",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "group",
+   "tier": "ledger",
+   "ledger": "opsshape2d",
+   "dim": "shape2d",
+   "in_sorts": [
+    "table"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "group_label_convert",
+   "halcon": "",
+   "in_sort": "labels",
+   "out_sort": "labels",
+   "category": "group",
+   "tier": "ledger",
+   "ledger": "opsshape2d",
+   "dim": "shape2d",
+   "in_sorts": [
+    "labels"
+   ],
+   "gpu_tier": "partial"
+  },
+  {
+   "name": "group_labelimage",
+   "halcon": "",
+   "in_sort": "labels2d",
+   "out_sort": "labels2d",
+   "category": "group",
+   "tier": "ledger",
+   "ledger": "opsshape2d",
+   "dim": "shape2d",
+   "in_sorts": [
+    "labels2d",
+    "labels"
+   ],
+   "gpu_tier": "partial"
+  },
+  {
+   "name": "group_mixture",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "group",
+   "tier": "ledger",
+   "ledger": "opsshape2d",
+   "dim": "shape2d",
+   "in_sorts": [
+    "table"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "group_pixels",
+   "halcon": "",
+   "in_sort": "rgbimage",
+   "out_sort": "labels2d",
+   "category": "group",
+   "tier": "ledger",
+   "ledger": "opsshape2d",
+   "dim": "shape2d",
+   "in_sorts": [
+    "rgbimage"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
    "name": "gs_catalog_html",
    "halcon": "",
    "in_sort": "table",
@@ -14548,6 +14932,20 @@
    "tier": "ledger",
    "ledger": "opsdrive",
    "dim": "drive",
+   "in_sorts": [
+    "table"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "gs_features",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "cloud",
+   "tier": "ledger",
+   "ledger": "ops3d",
+   "dim": "3d",
    "in_sorts": [
     "table"
    ],
@@ -14568,6 +14966,18 @@
    "gpu_tier": "required"
   },
   {
+   "name": "gs_read",
+   "halcon": "",
+   "in_sort": null,
+   "out_sort": "table",
+   "category": "cloud",
+   "tier": "ledger",
+   "ledger": "ops3d",
+   "dim": "3d",
+   "in_sorts": [],
+   "gpu_tier": "none"
+  },
+  {
    "name": "gs_read_file",
    "halcon": "",
    "in_sort": null,
@@ -14577,6 +14987,20 @@
    "ledger": "opsdrive",
    "dim": "drive",
    "in_sorts": [],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "gs_remove_floaters",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "cloud",
+   "tier": "ledger",
+   "ledger": "ops3d",
+   "dim": "3d",
+   "in_sorts": [
+    "table"
+   ],
    "gpu_tier": "none"
   },
   {
@@ -14609,6 +15033,49 @@
    "gpu_tier": "required"
   },
   {
+   "name": "gs_select",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "cloud",
+   "tier": "ledger",
+   "ledger": "ops3d",
+   "dim": "3d",
+   "in_sorts": [
+    "table"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "gs_take",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "cloud",
+   "tier": "ledger",
+   "ledger": "ops3d",
+   "dim": "3d",
+   "in_sorts": [
+    "table",
+    "indices"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "gs_to_cloud",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "cloud",
+   "category": "cloud",
+   "tier": "ledger",
+   "ledger": "ops3d",
+   "dim": "3d",
+   "in_sorts": [
+    "table"
+   ],
+   "gpu_tier": "none"
+  },
+  {
    "name": "gs_update",
    "halcon": "",
    "in_sort": "table",
@@ -14632,6 +15099,20 @@
    "tier": "ledger",
    "ledger": "opsdrive",
    "dim": "drive",
+   "in_sorts": [
+    "table"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "gs_write",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "cloud",
+   "tier": "ledger",
+   "ledger": "ops3d",
+   "dim": "3d",
    "in_sorts": [
     "table"
    ],
@@ -18958,6 +19439,20 @@
    "gpu_tier": "suitable"
   },
   {
+   "name": "line_features",
+   "halcon": "",
+   "in_sort": "matrix",
+   "out_sort": "table",
+   "category": "select",
+   "tier": "ledger",
+   "ledger": "opsshape2d",
+   "dim": "shape2d",
+   "in_sorts": [
+    "matrix"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
    "name": "line_from_2points",
    "halcon": "",
    "in_sort": "points",
@@ -18970,6 +19465,34 @@
     "points"
    ],
    "gpu_tier": "partial"
+  },
+  {
+   "name": "line_parallel_pairs",
+   "halcon": "",
+   "in_sort": "matrix",
+   "out_sort": "table",
+   "category": "select",
+   "tier": "ledger",
+   "ledger": "opsshape2d",
+   "dim": "shape2d",
+   "in_sorts": [
+    "matrix"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
+   "name": "line_select",
+   "halcon": "",
+   "in_sort": "matrix",
+   "out_sort": "table",
+   "category": "select",
+   "tier": "ledger",
+   "ledger": "opsshape2d",
+   "dim": "shape2d",
+   "in_sorts": [
+    "matrix"
+   ],
+   "gpu_tier": "suitable"
   },
   {
    "name": "linear_to_srgb",
@@ -20709,6 +21232,21 @@
    "gpu_tier": "partial"
   },
   {
+   "name": "mesh_cut_by_plane",
+   "halcon": "",
+   "in_sort": "mesh",
+   "out_sort": "table",
+   "category": "section",
+   "tier": "ledger",
+   "ledger": "opssolidconv",
+   "dim": "solidconv",
+   "in_sorts": [
+    "mesh",
+    "table"
+   ],
+   "gpu_tier": "partial"
+  },
+  {
    "name": "mesh_decimate_preserving",
    "halcon": "",
    "in_sort": "mesh",
@@ -20803,6 +21341,35 @@
    "dim": "math",
    "in_sorts": [
     "mesh"
+   ],
+   "gpu_tier": "partial"
+  },
+  {
+   "name": "mesh_extrude_polygon",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "mesh",
+   "category": "solid",
+   "tier": "ledger",
+   "ledger": "opssolidconv",
+   "dim": "solidconv",
+   "in_sorts": [
+    "table",
+    "scalar"
+   ],
+   "gpu_tier": "partial"
+  },
+  {
+   "name": "mesh_from_shape",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "mesh",
+   "category": "solid",
+   "tier": "ledger",
+   "ledger": "opssolidconv",
+   "dim": "solidconv",
+   "in_sorts": [
+    "table"
    ],
    "gpu_tier": "partial"
   },
@@ -20906,6 +21473,20 @@
    "gpu_tier": "partial"
   },
   {
+   "name": "mesh_revolve_polygon",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "mesh",
+   "category": "solid",
+   "tier": "ledger",
+   "ledger": "opssolidconv",
+   "dim": "solidconv",
+   "in_sorts": [
+    "table"
+   ],
+   "gpu_tier": "partial"
+  },
+  {
    "name": "mesh_sample_points",
    "halcon": "",
    "in_sort": "mesh",
@@ -20946,6 +21527,22 @@
     "table"
    ],
    "gpu_tier": "none"
+  },
+  {
+   "name": "mesh_shadow_region",
+   "halcon": "",
+   "in_sort": "mesh",
+   "out_sort": "table",
+   "category": "section",
+   "tier": "ledger",
+   "ledger": "opssolidconv",
+   "dim": "solidconv",
+   "in_sorts": [
+    "mesh",
+    "table",
+    "scalar"
+   ],
+   "gpu_tier": "partial"
   },
   {
    "name": "mesh_signed_volume",
@@ -22855,6 +23452,60 @@
    "dim": "3d",
    "in_sorts": [
     "points"
+   ],
+   "gpu_tier": "partial"
+  },
+  {
+   "name": "object_items",
+   "halcon": "",
+   "in_sort": null,
+   "out_sort": "table",
+   "category": "measure",
+   "tier": "ledger",
+   "ledger": "opsblob",
+   "dim": "blob",
+   "in_sorts": [],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "object_select",
+   "halcon": "",
+   "in_sort": "labels2d",
+   "out_sort": "table",
+   "category": "select",
+   "tier": "ledger",
+   "ledger": "opsblob",
+   "dim": "blob",
+   "in_sorts": [
+    "labels2d"
+   ],
+   "gpu_tier": "partial"
+  },
+  {
+   "name": "object_suggest",
+   "halcon": "",
+   "in_sort": "labels2d",
+   "out_sort": "table",
+   "category": "select",
+   "tier": "ledger",
+   "ledger": "opsblob",
+   "dim": "blob",
+   "in_sorts": [
+    "labels2d"
+   ],
+   "gpu_tier": "partial"
+  },
+  {
+   "name": "object_table",
+   "halcon": "",
+   "in_sort": "labels2d",
+   "out_sort": "table",
+   "category": "measure",
+   "tier": "ledger",
+   "ledger": "opsblob",
+   "dim": "blob",
+   "in_sorts": [
+    "labels2d"
    ],
    "gpu_tier": "partial"
   },
@@ -25865,6 +26516,20 @@
    "gpu_tier": "partial"
   },
   {
+   "name": "plane_frame",
+   "halcon": "",
+   "in_sort": "points",
+   "out_sort": "table",
+   "category": "frame",
+   "tier": "ledger",
+   "ledger": "opsplaneconv",
+   "dim": "planeconv",
+   "in_sorts": [
+    "points"
+   ],
+   "gpu_tier": "partial"
+  },
+  {
    "name": "plane_from_3points",
    "halcon": "",
    "in_sort": "points",
@@ -25877,6 +26542,78 @@
     "points"
    ],
    "gpu_tier": "partial"
+  },
+  {
+   "name": "plane_points_to_polygon",
+   "halcon": "",
+   "in_sort": "matrix",
+   "out_sort": "table",
+   "category": "outline",
+   "tier": "ledger",
+   "ledger": "opsplaneconv",
+   "dim": "planeconv",
+   "in_sorts": [
+    "matrix"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
+   "name": "plane_points_to_xy",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "frame",
+   "tier": "ledger",
+   "ledger": "opsplaneconv",
+   "dim": "planeconv",
+   "in_sorts": [
+    "table",
+    "points"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "plane_polygon_to_points",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "outline",
+   "tier": "ledger",
+   "ledger": "opsplaneconv",
+   "dim": "planeconv",
+   "in_sorts": [
+    "table",
+    "table"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "plane_polygon_to_region",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "outline",
+   "tier": "ledger",
+   "ledger": "opsplaneconv",
+   "dim": "planeconv",
+   "in_sorts": [
+    "table"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "plane_region_to_polygon",
+   "halcon": "",
+   "in_sort": "region",
+   "out_sort": "table",
+   "category": "outline",
+   "tier": "ledger",
+   "ledger": "opsplaneconv",
+   "dim": "planeconv",
+   "in_sorts": [
+    "region"
+   ],
+   "gpu_tier": "suitable"
   },
   {
    "name": "plane_sdf",
@@ -25954,6 +26691,21 @@
     "signal"
    ],
    "gpu_tier": "suitable"
+  },
+  {
+   "name": "plane_xy_to_points",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "points",
+   "category": "frame",
+   "tier": "ledger",
+   "ledger": "opsplaneconv",
+   "dim": "planeconv",
+   "in_sorts": [
+    "table",
+    "matrix"
+   ],
+   "gpu_tier": "partial"
   },
   {
    "name": "plant_color_index",
@@ -31901,6 +32653,20 @@
     "indices"
    ],
    "gpu_tier": "partial"
+  },
+  {
+   "name": "select_rows",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "select",
+   "tier": "ledger",
+   "ledger": "opsshape2d",
+   "dim": "shape2d",
+   "in_sorts": [
+    "table"
+   ],
+   "gpu_tier": "none"
   },
   {
    "name": "sellmeier",
@@ -38865,6 +39631,205 @@
     "rgbvideo"
    ],
    "gpu_tier": "suitable"
+  },
+  {
+   "name": "view_box_to_floor",
+   "halcon": "",
+   "in_sort": "camera",
+   "out_sort": "table",
+   "category": "to_space",
+   "tier": "ledger",
+   "ledger": "opscamview",
+   "dim": "camview",
+   "in_sorts": [
+    "camera",
+    "matrix"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "view_carry_to_faces",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "carry",
+   "tier": "ledger",
+   "ledger": "opscamview",
+   "dim": "camview",
+   "in_sorts": [
+    "table",
+    "mesh"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "view_carry_to_image",
+   "halcon": "",
+   "in_sort": "camera",
+   "out_sort": "table",
+   "category": "carry",
+   "tier": "ledger",
+   "ledger": "opscamview",
+   "dim": "camview",
+   "in_sorts": [
+    "camera",
+    "depth",
+    "table"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "view_carry_to_points",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "carry",
+   "tier": "ledger",
+   "ledger": "opscamview",
+   "dim": "camview",
+   "in_sorts": [
+    "table",
+    "points"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "view_pixels_to_points",
+   "halcon": "",
+   "in_sort": "camera",
+   "out_sort": "table",
+   "category": "to_space",
+   "tier": "ledger",
+   "ledger": "opscamview",
+   "dim": "camview",
+   "in_sorts": [
+    "camera",
+    "keypoints",
+    "depth"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "view_pixels_to_rays",
+   "halcon": "",
+   "in_sort": "camera",
+   "out_sort": "table",
+   "category": "to_space",
+   "tier": "ledger",
+   "ledger": "opscamview",
+   "dim": "camview",
+   "in_sorts": [
+    "camera",
+    "keypoints"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "view_point_uncertainty",
+   "halcon": "",
+   "in_sort": "camera",
+   "out_sort": "table",
+   "category": "to_space",
+   "tier": "ledger",
+   "ledger": "opscamview",
+   "dim": "camview",
+   "in_sorts": [
+    "camera",
+    "keypoints"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "view_points_to_pixels",
+   "halcon": "",
+   "in_sort": "camera",
+   "out_sort": "table",
+   "category": "to_picture",
+   "tier": "ledger",
+   "ledger": "opscamview",
+   "dim": "camview",
+   "in_sorts": [
+    "camera",
+    "points"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "view_ray_hits",
+   "halcon": "",
+   "in_sort": "camera",
+   "out_sort": "table",
+   "category": "to_space",
+   "tier": "ledger",
+   "ledger": "opscamview",
+   "dim": "camview",
+   "in_sorts": [
+    "camera",
+    "keypoints",
+    "mesh"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "view_region_to_points",
+   "halcon": "",
+   "in_sort": "camera",
+   "out_sort": "table",
+   "category": "to_space",
+   "tier": "ledger",
+   "ledger": "opscamview",
+   "dim": "camview",
+   "in_sorts": [
+    "camera",
+    "depth"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "view_render",
+   "halcon": "",
+   "in_sort": "camera",
+   "out_sort": "table",
+   "category": "to_picture",
+   "tier": "ledger",
+   "ledger": "opscamview",
+   "dim": "camview",
+   "in_sorts": [
+    "camera",
+    "mesh"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "view_visible_points",
+   "halcon": "",
+   "in_sort": "camera",
+   "out_sort": "table",
+   "category": "to_picture",
+   "tier": "ledger",
+   "ledger": "opscamview",
+   "dim": "camview",
+   "in_sorts": [
+    "camera",
+    "points",
+    "depth"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "view_visible_share",
+   "halcon": "",
+   "in_sort": "camera",
+   "out_sort": "table",
+   "category": "to_picture",
+   "tier": "ledger",
+   "ledger": "opscamview",
+   "dim": "camview",
+   "in_sorts": [
+    "camera",
+    "mesh"
+   ],
+   "gpu_tier": "none"
   },
   {
    "name": "viewport",

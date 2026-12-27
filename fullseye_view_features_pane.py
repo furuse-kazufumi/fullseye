@@ -16,7 +16,11 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 
 import fullseye_view_choice
+import fullseye_view_conditions as conditions
+import fullseye_view_features_board
+import fullseye_view_spoken as spoken
 import studio_theme
+from fullseye_view_overlays import Overlays
 from fullseye_view_features_model import DRAWN, HELP, KIND, NUMBERS, SELECTED_COLOUR, SETS, FeatureModel
 from fullseye_view_features_words import word
 from fullseye_view_widget import _numbers, _with_text, _zoom, cross, eight_bit, icon, qimage, to_clipboard
@@ -81,12 +85,20 @@ def pane_class(QtWidgets, QtGui, QtCore):
         made.setAlpha(alpha)
         return made
 
+    board_parts = fullseye_view_features_board.parts(QtWidgets, QtGui, QtCore, colour)
+
     def alive(thing):
         import shiboken6
         return shiboken6.isValid(thing)
 
     class Mark(QtWidgets.QGraphicsItem):
         """The selected regions on the picture of another window: a thin colour inside and the whole outline."""
+
+        overlay = "selection"                                    # as the picture window calls it, which can hide it
+
+        def there(self):
+            model = self.link.pane.model
+            return model is not None and self.link.fits() and bool(model.selected.any())
 
         def __init__(self, link):
             super().__init__()
@@ -99,7 +111,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         def paint(self, painter, option, widget=None):
             model = self.link.pane.model
-            if model is None or not self.link.fits() or not model.selected.any():
+            if not self.there() or self.overlay in self.link.other.hidden:
                 return
             if self.made != (id(model), model.revision):
                 self.made, self.parts = (id(model), model.revision), [outline(model, row) for row in np.flatnonzero(model.selected)[:200].tolist()]
@@ -406,7 +418,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             if self._over is None or self._over[0] != model.revision:
                 x, y, layers = sample
                 state = np.zeros(model.count + 1, np.uint8)
-                state[1:] = model.states() + 4 * model.selected
+                state[1:] = model.states() + 4 * model.seen_selection()
                 if self._cells is not None:
                     pixels = self._density(state)
                     image = QtGui.QImage(pixels.data, pixels.shape[1], pixels.shape[0], pixels.strides[0], QtGui.QImage.Format.Format_ARGB32_Premultiplied)
@@ -419,7 +431,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 seen, place = layers[0]
                 code = state[seen]
                 code |= self._drawn(code, place)
-                if model.selected.any():                         # a selected region gets a thicker outline
+                if model.seen_selection().any():                 # a selected region gets a thicker outline
                     edge = (code & 12) == 12
                     thick = self._thick(edge)
                     if model.usual_side() * self.scale < 24:     # a small region must stay visible inside its outline
@@ -521,18 +533,18 @@ def pane_class(QtWidgets, QtGui, QtCore):
             return self._texts[1]
 
         def _place_numbers(self, sample):
-            model, how = self.model, self.model.show_numbers
+            model, how, selected = self.model, self.model.show_numbers, self.model.seen_selection()
             x0, y0, wide, high = self.visible()
             xs, ys = model.pixels("x"), model.pixels("y")
             here = (xs >= x0 - 0.5) & (xs <= x0 + wide - 0.5) & (ys >= y0 - 0.5) & (ys <= y0 + high - 0.5)
             total = int(np.count_nonzero(here))
-            chosen = np.flatnonzero(here & model.selected)
+            chosen = np.flatnonzero(here & selected)
             few = len(chosen) <= NUMBERS_SURE                    # so many are always shown; of more only those with room, from all over the picture
             chosen = chosen[np.linspace(0, len(chosen) - 1, min(len(chosen), NUMBERS_MOST)).astype(np.int64)]
             others = np.zeros(0, np.int64)
             if how != "off":
                 most = NUMBERS_ALL if how == "on" else NUMBERS_MOST
-                others = np.flatnonzero(here & ~model.selected)
+                others = np.flatnonzero(here & ~selected)
                 size = model.pixels("box_w")[others] * model.pixels("box_h")[others]
                 if len(others) > most:                           # the largest ones, without looking at all pairs; equal ones from all over the picture
                     limit = np.partition(size, -most)[-most]
@@ -595,6 +607,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             return row, x, y, text, wide, None
 
         left_out = (0, 0)
+        bare = False                                             # for a copy: without what follows the mouse
 
         def under(self):
             """The row under the mouse, or -1: its number is always shown."""
@@ -637,7 +650,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.painted.emit()
 
         def _draw_marks(self, pen):
-            model, rows = self.model, np.flatnonzero(self.model.selected)
+            model, selected = self.model, self.model.seen_selection()
+            rows = np.flatnonzero(selected)
             if len(rows) <= 200:                                 # small regions need a ring to be found
                 pen.setRenderHint(Antialias, True)
                 pen.setPen(QtGui.QPen(magenta, 2))
@@ -647,7 +661,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                         pen.drawEllipse(QtCore.QPointF(*self.to_widget(x + width / 2, y + height / 2)), 9, 9)
                 pen.setRenderHint(Antialias, False)
             high = self.fontMetrics().ascent() + 1
-            tags, row = self.numbers(), self._hover
+            tags, row = self.numbers(), -1 if self.bare or model.unmarked and model.show_numbers == "off" else self._hover
             if row >= 0 and all(t[0] != row for t in tags):
                 nothing = np.zeros((self.height() // 4 + 2, self.width() // 4 + 2), bool)
                 tags = [*tags, self._tag(row, nothing, nothing, True)]
@@ -655,13 +669,13 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 if line is not None:
                     pen.setPen(QtGui.QPen(QtGui.QColor(0, 0, 0, 150), 3))
                     pen.drawLine(QtCore.QLineF(*line))
-                    pen.setPen(QtGui.QPen(magenta if model.selected[row] else QtGui.QColor(235, 235, 235), 1))
+                    pen.setPen(QtGui.QPen(magenta if selected[row] else QtGui.QColor(235, 235, 235), 1))
                     pen.drawLine(QtCore.QLineF(*line))
-                box, passes, chosen = QtCore.QRectF(x - wide / 2, y - high / 2, wide, high), model.passing[row], model.selected[row]
+                box, passes, chosen = QtCore.QRectF(x - wide / 2, y - high / 2, wide, high), model.passing[row], selected[row]
                 pen.fillRect(box, magenta if chosen else QtGui.QColor(0, 0, 0, 165 if passes else 90))
                 pen.setPen(QtGui.QColor("black") if chosen else QtGui.QColor("white") if passes else QtGui.QColor(215, 215, 215))
                 pen.drawText(box, int(Align.AlignCenter), text)
-            if self._band is not None:
+            if self._band is not None and not self.bare:
                 pen.setPen(QtGui.QPen(magenta, 1, Qt.PenStyle.DashLine))
                 pen.drawRect(QtCore.QRect(self._press, self._band).normalized())
 
@@ -778,11 +792,15 @@ def pane_class(QtWidgets, QtGui, QtCore):
         sorted_by = QtCore.Signal(str, bool)                     # column; True (Shift) = the second column
         key_used = QtCore.Signal(str)
         hovered = QtCore.Signal(str)
+        opened = QtCore.Signal(str, int, int)                    # a click into a histogram: column, place in the viewport
 
         def __init__(self, parent=None):
             super().__init__(parent)
             self.model, self.current, self.meant = None, "", ""   # current: the column that the keys mean; meant: that of the last right click
+            self.meant_row = -1
+            self.keys_shown = False                              # the names for conditions below the headings
             self._drag = self._hover = None
+            self._hot = ("", "", False)                          # column, grip under the mouse, is it one of the limits
             self._end = -1                                       # the moving end of a selection made with Shift and the arrow keys
             self._widths, self._stretch = {}, 1.0
             self.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
@@ -812,7 +830,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.row_height = studio_theme.row_height(self.line)
             self.small = self.viewport().height() < 15 * self.row_height
             self.bars = 16 if self.small else 30
-            self.head = 2 * self.line + self.bars + 10
+            self.head = self.names_high + 2 * self.line + self.bars + 10
             self.foot = (2 if self.small else 4) * (self.line + 1) + 6
             self.words = not self.small and self.viewport().width() > 420      # the result as a word beside its sign
             if self.model is None:
@@ -839,17 +857,25 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 bar.setSingleStep(step)
                 bar.setRange(0, max(0, total - part))
 
+        @property
+        def names_high(self):
+            return self.line - 2 if self.keys_shown else 0
+
+        def show_keys(self, on):
+            self.keys_shown, self._widths = bool(on), {}
+            self.refresh()
+
         def _foot_names(self):
             if self.small:
                 return [word("foot_mean"), word("foot_min").rstrip(".") + "–" + word("foot_max").rstrip(".")]
             return [word(k) for k in ("foot_mean", "foot_deviation", "foot_min", "foot_max")]
 
         def column_width(self, key):
-            stamp = key, self.small
+            stamp = key, self.small, self.keys_shown
             if stamp not in self._widths:
                 facts, metrics = self.model.histogram(key), self.fontMetrics()
                 low, high = (self.model.text(key, v) for v in (facts["low"], facts["high"]))
-                texts = [low + "–" + high if self.small else max(low, high, key=len), word(key) + " ▲", self.unit(key) + (" log" if facts["log"] else "")]
+                texts = [low + "–" + high if self.small else max(low, high, key=len), word(key) + " ▲", self.unit(key) + (" log" if facts["log"] else ""), *([key] if self.keys_shown else [])]
                 self._widths[stamp] = min(210, max(64, *map(metrics.horizontalAdvance, texts)) + 14)
             return int(self._widths[stamp] * self._stretch)
 
@@ -870,7 +896,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         def bars_of(self, x, wide):
             """The rectangle of the histogram in the head of a column."""
-            return QtCore.QRect(x + 6, 2 * self.line + 5, wide - 12, self.bars)
+            return QtCore.QRect(x + 6, self.names_high + 2 * self.line + 5, wide - 12, self.bars)
 
         def resizeEvent(self, event):
             super().resizeEvent(event)
@@ -947,6 +973,10 @@ def pane_class(QtWidgets, QtGui, QtCore):
             for k, number in enumerate(model.numbers[rows].tolist()):
                 pen.setPen(ink[passing[k], chosen[k]])
                 pen.drawText(0, ys[k], self.number_width - 7, high, RIGHT, str(number))
+                if number in model.samples:                      # a sample: + to keep, - to drop
+                    keep = model.samples[number]
+                    pen.fillRect(1, ys[k] + 1, 3, high - 2, colour("ok" if keep else "err"))
+                    pen.drawText(5, ys[k], 12, high, LEFT, "+" if keep else "−")
                 if self.verdict_width:
                     tone = ink[passing[k], chosen[k]] if chosen[k] or not passing[k] else colour("ok" if good[k] else "err")
                     self._draw_sign(pen, self.number_width + 6, ys[k] + high / 2, good[k], tone)
@@ -977,31 +1007,25 @@ def pane_class(QtWidgets, QtGui, QtCore):
             model = self.model
             self._title(pen, key, x, wide)
             box, facts, condition, limit = self.bars_of(x, wide), model.histogram(key), model.condition.span(key), model.limits.get(key)
+            drag, line = self._drag if self._drag and self._drag.get("key") == key else None, self.names_high + 2 + self.line
             pen.setPen(colour("muted"))
-            pen.drawText(x + 6, 2 + self.line, wide - 12, self.line, LEFT, self.unit(key))
-            if facts["log"]:
-                pen.drawText(x + 6, 2 + self.line, wide - 12, self.line, RIGHT, "log")
-            pen.fillRect(box, colour("bg1"))
-            count, top = len(facts["all"]), max(1, int(facts["all"].max()))
-            for k, pair in enumerate(zip(facts["all"].tolist(), facts["passing"].tolist())):
-                left, end = (box.left() + i * box.width() // count for i in (k, k + 1))
-                for number, tone in zip(pair, (colour("off", 110), colour("accent"))):
-                    if number:                                   # as high as the root of the number: single regions stay visible
-                        high = max(1, round(math.sqrt(number / top) * (box.height() - 1)))
-                        pen.fillRect(left, box.bottom() + 1 - high, max(1, end - left - (end - left > 3)), high, tone)
-            if condition == ():                                  # parts that leave nothing: no bar is inside, there is no edge to show
-                pen.fillRect(box, colour("bg0", 150))
-            elif condition:
-                low, high = (box.left() + round(model.part_of(key, v) * (box.width() - 1)) for v in condition)
-                pen.fillRect(box.left(), box.top(), low - box.left(), box.height(), colour("bg0", 150))
-                pen.fillRect(high + 1, box.top(), box.right() - high, box.height(), colour("bg0", 150))
-                pen.fillRect(low, box.top() - 1, 2, box.height() + 2, colour("text"))
-                pen.fillRect(high - 1, box.top() - 1, 2, box.height() + 2, colour("text"))
-            if limit:
-                pen.setPen(QtGui.QPen(colour("err"), 2, Qt.PenStyle.DotLine))
-                for v in filter(math.isfinite, limit):
-                    at = box.left() + round(model.part_of(key, v) * (box.width() - 1))
-                    pen.drawLine(at, box.top(), at, box.bottom())
+            if self.keys_shown:
+                pen.drawText(x + 6, self.line, wide - 7, self.line, LEFT, self.fontMetrics().elidedText(key, Qt.TextElideMode.ElideRight, wide - 8))
+            if drag and drag["grip"].moved:                      # the numbers of the ends while they are moved
+                pen.setPen(colour("text"))
+                text = board_parts.span_text(model, key, drag["grip"].span)
+                pen.drawText(x + 4, line, wide - 6, self.line, LEFT, text if self.fontMetrics().horizontalAdvance(text) <= wide - 6 else text.replace(" – ", "–"))
+            else:
+                pen.drawText(x + 6, line, wide - 12, self.line, LEFT, self.unit(key))
+                if facts["log"]:
+                    pen.drawText(x + 6, line, wide - 12, self.line, RIGHT, "log")
+            board_parts.draw_bars(pen, box, facts)
+            hot, over_limits = ("", False) if self._hot[0] != key else self._hot[1:]
+            board_parts.draw_span(pen, box, model, key, condition, "" if over_limits else hot)
+            board_parts.draw_span(pen, box, model, key, limit, hot if over_limits else "", True)
+            if self._hot[0] == key and condition is None and not limit and not drag:      # nothing is chosen yet: two pale grips say that it can be
+                pen.fillRect(box.left(), box.top(), 2, box.height(), colour("accent", 190))
+                pen.fillRect(box.right() - 1, box.top(), 2, box.height(), colour("accent", 190))
             if key == self.current and self.hasFocus():
                 pen.fillRect(x + 2, 0, wide - 4, 2, colour("accent_hi"))
 
@@ -1053,6 +1077,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             key, x, wide = self.column_at(here.x())
             if event.button() == Mouse.RightButton:
                 self.meant = key if key in self.model.columns else ""
+                self.meant_row = self.row_at(here.y())
                 return
             if event.button() != Mouse.LeftButton:
                 return
@@ -1073,34 +1098,35 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 self._drag = {"rows": row} if not ctrl else None
                 self.clicked.emit(row, "span-add" if shift and ctrl else "span" if shift else "toggle" if ctrl else "set")
 
+        def _span(self, key, limits):
+            return self.model.limits.get(key) if limits else self.model.condition.span(key)
+
         def _begin_drag(self, key, box, x, limits):
-            self._drag = {"key": key, "box": box, "limits": limits, "start": x, "fixed": None}
-            span = self.model.limits.get(key) if limits else self.model.condition.span(key)
-            if span:                                             # an edge that is there already is moved, the other one stays
-                edges = [box.left() + self.model.part_of(key, v) * (box.width() - 1) for v in span]
-                near = min((0, 1), key=lambda i: abs(edges[i] - x))
-                if abs(edges[near] - x) <= 5:
-                    self._drag["fixed"] = span[1 - near], 1 - near
+            """Take hold of an end, of the whole span or of nothing yet: ``conditions.under`` decides, for the large histogram as well."""
+            span = self._span(key, limits)
+            what = conditions.under(self.model, key, span, x - box.left(), box.width())
+            self._drag = {"key": key, "box": box, "limits": limits, "held": self.model.held(), "grip": conditions.Grip(self.model, key, box.width(), span, what, x - box.left(), limits=limits)}
+            if what == conditions.MIDDLE:
+                self.viewport().setCursor(Qt.CursorShape.ClosedHandCursor)
 
-        def _drag_to(self, x):
-            """Report the span between the start of the drag and the mouse. A side at the end of the histogram stays open."""
-            drag, model = self._drag, self.model
-            key, box = drag["key"], drag["box"]
+        def _drag_to(self, x, fine=False):
+            """Report the span for this place of the mouse. A side at the end of the histogram stays open."""
+            drag = self._drag
+            self._report(drag["grip"].to(x - drag["box"].left(), fine))
 
-            def value(at):
-                part = (at - box.left() + 0.5) / box.width()
-                found = model.value_at(key, part)
-                return found if found is not None else -math.inf if part <= 0.5 else math.inf
-            if drag["fixed"] is None:
-                ends = sorted((value(drag["start"]), value(x)))
-            else:
-                other, side = drag["fixed"]
-                here = value(x)
-                ends = sorted((other, here)) if math.isfinite(other) else [here, math.inf] if side else [-math.inf, here]
-            low, high = ends
-            if low == high and math.isinf(low):                  # out at one end: nothing is left to choose there
-                low, high = -math.inf, math.inf
-            self.ranged.emit(key, None if low == -math.inf else low, None if high == math.inf else high, drag["limits"])
+        def _report(self, span):
+            low, high = span or (-math.inf, math.inf)
+            self.ranged.emit(self._drag["key"], None if low == -math.inf else low, None if high == math.inf else high, self._drag["limits"])
+
+        def give_back(self):
+            """Esc while dragging: as it was before."""
+            if not self._drag or "grip" not in self._drag:
+                return False
+            if self._drag["grip"].moved:
+                self.restored.emit(self._drag["held"])
+            self._drag = None
+            self.viewport().update()
+            return True
 
         def mouseMoveEvent(self, event):
             if self.model is None:
@@ -1112,19 +1138,29 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     if row >= 0 and row != self._drag["rows"]:
                         self._drag["rows"] = row
                         self.clicked.emit(row, "span")
-                elif "moved" in self._drag or abs(here.x() - self._drag["start"]) > 2:
-                    self._drag["moved"] = True
-                    self._drag_to(here.x())
+                elif self._drag["grip"].moved or abs(here.x() - self._drag["box"].left() - self._drag["grip"].start) > 2:
+                    self._drag_to(here.x(), bool(event.modifiers() & Mod.ControlModifier))
                 return
             key, x, wide = self.column_at(here.x()) if here.y() < self.head else ("", 0, 0)
             over = key in self.model.columns and self.in_bars(here, x, wide)
-            self.viewport().setCursor(Qt.CursorShape.SplitHCursor if over else Qt.CursorShape.ArrowCursor)
+            hot = ("", "", False)
+            if over:
+                limits, box = bool(event.modifiers() & Mod.ShiftModifier), self.bars_of(x, wide)
+                hot = key, conditions.under(self.model, key, self._span(key, limits), here.x() - box.left(), box.width()), limits
+            self.viewport().setCursor(board_parts.CURSORS[hot[1]] if over else Qt.CursorShape.ArrowCursor)
+            if hot != self._hot:
+                self._hot = hot
+                self.viewport().update()
             if key != self._hover:
                 self._hover = key
                 self.hovered.emit(key)
 
         def mouseReleaseEvent(self, event):
-            self._drag = None
+            drag, self._drag = self._drag, None
+            if drag and "grip" in drag:
+                self.viewport().update()
+                if not drag["grip"].moved and not drag["limits"] and event.button() == Mouse.LeftButton:
+                    self.opened.emit(drag["key"], drag["box"].left(), self.head)
 
         def mouseDoubleClickEvent(self, event):
             if self.model is None or event.button() != Mouse.LeftButton:
@@ -1141,7 +1177,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         def leaveEvent(self, event):
             super().leaveEvent(event)
-            self._hover = None
+            self._hover, self._hot = None, ("", "", False)
+            self.viewport().update()
             self.hovered.emit("")
 
         def wheelEvent(self, event):
@@ -1154,6 +1191,9 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         # -- keys ------------------------------------------------------------------------------------------- #
         def event(self, event):
+            if event.type() == QtCore.QEvent.Type.ShortcutOverride and event.key() == Key.Key_Escape and self._drag and "grip" in self._drag:
+                event.accept()                                   # Esc gives back what is being dragged; the window does nothing with it
+                return True
             if (event.type() == QtCore.QEvent.Type.ShortcutOverride and event.key() in (Key.Key_Left, Key.Key_Right)
                     and not event.modifiers() & (Mod.AltModifier | Mod.ControlModifier)):
                 event.accept()                                   # the window would turn to another result; Alt + arrow still does
@@ -1201,17 +1241,22 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 self.ranged.emit(self.current, *((value, high) if event.text() == "[" else (low, value)), False)
             elif key in (Key.Key_Delete, Key.Key_Backspace):
                 self.ranged.emit(self.current, None, None, False)
+            elif key == Key.Key_F2:
+                here = next(((x, w) for k, x, w in self.places() if k == self.current), None)
+                if here:
+                    self.opened.emit(self.current, here[0] + 6, self.head)
             elif key == Key.Key_Escape:
-                self.key_used.emit("escape")
+                if not self.give_back():
+                    self.key_used.emit("escape")
             else:
                 super().keyPressEvent(event)
 
-    class FeaturePane(QtWidgets.QWidget):
+    class FeaturePane(Overlays, QtWidgets.QWidget):
         """Picture and table side by side or one below the other; the methods are those of ``fullseye_view_service.PANE``."""
 
         kind = KIND
         COMMANDS = HELP or ", ".join(FeatureModel.COMMANDS)
-        COPIES = ("rows", "picture", "csv", "csv_all", "json", "command")
+        COPIES = ("rows", "picture", "csv", "csv_all", "json", "command", "condition", "names")
         painted = QtCore.Signal(int)
         status = QtCore.Signal(str)
         view_changed = QtCore.Signal()
@@ -1223,6 +1268,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             super().__init__(parent)
             self.model, self.serial, self.newest, self.file_name = None, 0, -1, "features.csv"
             self.link = None                                     # with the window that shows the picture
+            self._before_off = {}
             self._error, self._share = "", {}                    # part of the picture, as the person has set it for each direction
             self.canvas, self.table = Canvas(self), Table(self)
             self.actions_by_name = {
@@ -1249,6 +1295,12 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 "select": self._action("Select all that meet the condition", None, lambda: self._chosen(self.model.select_passing), "Ctrl+A"),
                 "clear": self._action("Remove the condition", None, lambda: self.set_where("")),
                 "find": self._action("Condition", None, self._to_field, "Ctrl+F"),
+                "board": self._action("Build a condition", self._icon("board"), lambda: self.show_board(not self.board_open), "Ctrl+B"),
+                "names": self._action("List of names", self._icon("names"), lambda: self.show_names(not self.names_open), "Ctrl+M"),
+                "head_names": self._action("Names for conditions in the headings", None, lambda: self.table.show_keys(not self.table.keys_shown)),
+                "keep_sample": self._action("Mark as: to keep", None, lambda: self.mark_samples(True), "K"),
+                "drop_sample": self._action("Mark as: to drop", None, lambda: self.mark_samples(False), "X"),
+                "no_samples": self._action("Remove the marks", None, lambda: self.mark_samples(None)),
             }
             for name in ("numbers", "regions"):
                 self.actions_by_name[name].setObjectName(name)
@@ -1273,7 +1325,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 action = self.actions_by_name[name]
                 action.setObjectName(name)                       # the window of a linked picture knows it by this
                 action.setToolTip("%s\n%s" % (action.toolTip(), word(text)))
-            for name in ("only", "only_selected", "gather", "below"):
+            for name in ("only", "only_selected", "gather", "below", "board", "names", "head_names"):
                 self.actions_by_name[name].setCheckable(True)
             self.bar = QtWidgets.QWidget(self)
             self.bar.setObjectName("feature_bar")
@@ -1294,7 +1346,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 button.setAccessibleName(self.actions_by_name[name].text())
                 row.addWidget(button)
             self.field = QtWidgets.QLineEdit(self.bar)
-            self.field.setPlaceholderText(word("condition example"))
+            self.field.setPlaceholderText(word("field hint"))
             self.field.setAccessibleName(word("Condition"))
             self.field.setMinimumWidth(80)
             self.field.textEdited.connect(self._typed)
@@ -1302,6 +1354,15 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.count = QtWidgets.QLabel(self.bar)
             self.count.setTextFormat(Qt.TextFormat.PlainText)
             row.addWidget(self.field, 1)
+            for name in ("names", "board"):
+                button = self.buttons[name] = QtWidgets.QToolButton(self.bar)
+                button.setDefaultAction(self.actions_by_name[name])
+                button.setIconSize(QtCore.QSize(16, 16))
+                button.setFixedHeight(26)
+                button.setMinimumWidth(26)                       # the words go away when the window becomes narrow
+                button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+                button.setAccessibleName(self.actions_by_name[name].text())
+                row.addWidget(button)
             row.addWidget(self.count)
             self.split = QtWidgets.QSplitter(Qt.Orientation.Horizontal, self)
             self.split.setHandleWidth(5)
@@ -1312,8 +1373,20 @@ def pane_class(QtWidgets, QtGui, QtCore):
             layout = QtWidgets.QVBoxLayout(self)
             layout.setContentsMargins(0, 0, 0, 0)
             layout.setSpacing(0)
+            self.board, self.names = board_parts.Board(self), board_parts.Names(self)
+            self.hints, self.closer = board_parts.Hints(self), board_parts.Closer(self)
+            self.board.hide()
+            self.names.hide()
+            self.beside = QtWidgets.QHBoxLayout()                # the list of names stands at the right of picture and table
+            self.beside.setContentsMargins(0, 0, 0, 0)
+            self.beside.setSpacing(0)
+            self.beside.addWidget(self.split, 1)
             layout.addWidget(self.bar)
-            layout.addWidget(self.split, 1)
+            layout.addWidget(self.board)
+            layout.addLayout(self.beside, 1)
+            self.field.cursorPositionChanged.connect(lambda *_: self._hint() if self.hints.isVisible() else None)
+            self.hints.chosen.connect(self._take_hint)
+            self.table.opened.connect(self._open_closer)
             self.setFocusProxy(self.table)
             self.table.setFocus()                                # inside of the window only; without it the field would have the keys
             self.canvas.painted.connect(lambda: self.painted.emit(self.serial))
@@ -1343,7 +1416,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             return action
 
         def _icon(self, name):
-            """Two signs that the viewer has not, on its grid of 20 x 20."""
+            """The signs that the viewer has not, on its grid of 20 x 20."""
             pixmap = QtGui.QPixmap(80, 80)
             pixmap.setDevicePixelRatio(2)
             pixmap.fill(Qt.GlobalColor.transparent)
@@ -1355,6 +1428,16 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     pen.drawRoundedRect(QtCore.QRectF(4, 4, 12, 12), 1.2, 1.2)
                     for line in ((8, 8, 8, 16), (12, 8, 12, 16), (4, 8, 16, 8)):
                         pen.drawLine(*line)
+                elif name == "board":                            # sliders
+                    for y, x in ((5, 13), (10, 7), (15, 11)):
+                        pen.drawLine(3, y, 17, y)
+                        pen.setBrush(colour("text"))
+                        pen.drawEllipse(QtCore.QPointF(x, y), 1.8, 1.8)
+                elif name == "names":                            # a list with a letter
+                    for y in (5, 10, 15):
+                        pen.drawLine(10, y, 17, y)
+                    pen.drawPolyline(QtGui.QPolygonF([QtCore.QPointF(*p) for p in ((2.5, 14), (5, 6), (7.5, 14))]))
+                    pen.drawLine(QtCore.QPointF(3.5, 11.5), QtCore.QPointF(6.5, 11.5))
                 else:
                     pen.drawPolygon(QtGui.QPolygonF([QtCore.QPointF(*p) for p in ((4, 4.5), (16, 4.5), (11.5, 10), (11.5, 16), (8.5, 14), (8.5, 10))]))
             return QtGui.QIcon(pixmap)
@@ -1491,6 +1574,12 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     found.append(action)
                 make("Sort: smallest first", lambda: self.sort_by(key, False))
                 make("Sort: largest first", lambda: self.sort_by(key, True))
+                row = self.table.meant_row
+                if row >= 0 and math.isfinite(float(model.value(key)[row])):
+                    text = model.text(key, float(model.value(key)[row]))
+                    for how, words in ((">=", "Only at least this value"), ("<=", "Only at most this value"), ("near", "Only about this value")):
+                        make("%s (%s)" % (word(words), text), lambda h=how: self._only_like(key, row, h))
+                make("Write into the condition", lambda: self.use_name(key))
                 if model.condition.span(key) is not None:
                     make("Remove the condition on this column", lambda: self._ranged(key, None, None, False))
                 if len(model.columns) > 1:
@@ -1498,8 +1587,9 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 found.append(None)
             columns = QtGui.QAction(word("Columns"), self)
             columns.setMenu(self.columns_menu())
-            return [*found, a["copy"], a["copy_picture"], a["copy_csv"], a["copy_csv_all"], a["copy_json"], a["copy_command"], None, a["select"], a["limits"], a["clear"],
-                    None, columns, a["only"], a["only_selected"], a["gather"], a["numbers"], a["regions"], a["below"], a["fit"], a["actual_size"], None, a["save"]]
+            return [*found, a["copy"], a["copy_picture"], a["copy_csv"], a["copy_csv_all"], a["copy_json"], a["copy_command"], None, a["board"], a["names"], a["select"], a["limits"], a["clear"],
+                    a["keep_sample"], a["drop_sample"], a["no_samples"],
+                    None, columns, a["head_names"], a["only"], a["only_selected"], a["gather"], a["numbers"], a["regions"], a["below"], a["fit"], a["actual_size"], None, a["save"]]
 
         def data(self):
             """The label image, as it was given."""
@@ -1508,6 +1598,41 @@ def pane_class(QtWidgets, QtGui, QtCore):
             labels = self.model.labels()
             return [labels.astype(np.int32) if labels.max(initial=0) < 2 ** 31 else labels]
 
+        # -- what lies over the picture: numbers and regions have a switch of their own, which means the same ------ #
+        _SWITCHES = {"numbers": ("show_numbers", "auto"), "regions": ("drawn", "outline")}
+
+        def present(self):
+            model = self.model
+            if model is None or not model.count:
+                return ()
+            return ("regions", "numbers", *["selection"] * bool(model.selected.any()))
+
+        @property
+        def hidden(self):
+            if self.model is None:
+                return self._hidden
+            return self._hidden - set(self._SWITCHES) | {name for name, (key, _) in self._SWITCHES.items() if getattr(self.model, key) == "off"}
+
+        @hidden.setter
+        def hidden(self, names):
+            names = frozenset(names)
+            if names == self.hidden:
+                return
+            self._hidden, model = names, self.model
+            if model is None:
+                return
+            for name, (key, usual) in self._SWITCHES.items():
+                now = getattr(model, key)
+                if name in names and now != "off":
+                    self._before_off[name] = now                 # "on" comes back as "on"
+                    setattr(model, key, "off")
+                elif name not in names and now == "off":
+                    setattr(model, key, self._before_off.get(name, usual))
+            model.unmarked = "selection" in names
+            model.revision += 1
+            self.canvas._texts = None
+            self._refresh()
+
         def marked(self):
             return self.model.marked() if self.model is not None else None
 
@@ -1515,7 +1640,11 @@ def pane_class(QtWidgets, QtGui, QtCore):
             """Write the clipboard and return the note for the person. *what*: rows (for spreadsheets), picture, csv, json or command."""
             model, what = self._need(), what or "rows"
             if what == "picture":
-                image = self.grab().toImage().convertToFormat(QtGui.QImage.Format.Format_RGB32)
+                self.canvas.bare = True
+                try:
+                    image = self.grab().toImage().convertToFormat(QtGui.QImage.Format.Format_RGB32)
+                finally:
+                    self.canvas.bare = False
                 png = QtCore.QBuffer()
                 png.open(QtCore.QIODevice.OpenModeFlag.WriteOnly)
                 image.save(png, "PNG")
@@ -1527,7 +1656,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     data.setData('application/x-qt-windows-mime;value="PNG"', png.data())
                     return data
                 to_clipboard(QtGui, content)
-                return word("copied")
+                return self.without(word("copied"))
             self._to_clipboard(what, self._text_of(what, model))
             return word("copied")
 
@@ -1542,6 +1671,10 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 return model.to_json("selected")
             if what == "command":
                 return model.repeat()
+            if what == "condition":
+                return str(model.condition)
+            if what == "names":
+                return conditions.names_table(model)
             raise ValueError("copy takes %s, not %r" % (", ".join(self.COPIES), what))
 
         def _to_clipboard(self, what, text):
@@ -1655,11 +1788,168 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 self._error = str(exc)
                 self._mark_field(True)
                 self.status.emit(self._error)
+                self._hint()
                 return
             self._error = ""
             self._mark_field(False)
             self._refresh()
+            self._hint()
             self.condition_changed.emit(str(self.model.condition))
+
+        # -- the ways to a condition --------------------------------------------------------------------------- #
+        put = set_where                                          # what the board and the lists call
+
+        @property
+        def board_open(self):
+            return self.board.isVisibleTo(self)
+
+        @property
+        def names_open(self):
+            return self.names.isVisibleTo(self)
+
+        def show_board(self, on=True):
+            self.board.setVisible(on)
+            if on and self.model is not None:
+                if not self.model.board.rows and not self.model.condition:
+                    self.model.board.add(self.model)             # a first row to begin with; it is on, and takes effect when it is changed
+                    self.model.board.rows[0].on, self.model.board.rows[0].draft = False, True
+                self.board.sync()
+                if self.board.rows:
+                    self.board.rows[0].key.setFocus(Qt.FocusReason.OtherFocusReason)
+            elif not on:
+                self.table.setFocus(Qt.FocusReason.OtherFocusReason)
+            self._refresh()
+
+        def show_names(self, on=True):
+            self.names.setVisible(on)
+            self._place_names()
+            if on:
+                self.names.fill()
+                self.names.search.setFocus(Qt.FocusReason.OtherFocusReason)
+            self._refresh()
+
+        def _place_names(self):
+            """Beside the table where there is room, else over its right part."""
+            beside = self.width() >= 900
+            there = self.beside.indexOf(self.names) >= 0
+            if beside and not there:
+                self.beside.addWidget(self.names)
+            elif not beside and there:
+                self.beside.removeWidget(self.names)
+            wide = min(440, max(240, self.width() * 2 // 5)) if beside else min(420, self.width() - 40)
+            self.names.setFixedWidth(max(180, wide))
+            if not beside and self.names_open:
+                top = self.bar.height() + (self.board.height() if self.board_open else 0)
+                self.names.setGeometry(self.width() - self.names.width(), top, self.names.width(), max(120, self.height() - top))
+                self.names.raise_()
+
+        def use_name(self, key):
+            """Write a name into the field where the cursor is. Its column comes into the table, so that the numbers are seen."""
+            if key not in self.model.columns:
+                self._do("columns + %s" % key)
+            text, at = self.field.text(), self.field.cursorPosition()
+            before, after = text[:at], text[at:]
+            join = "" if not before.strip() or conditions._state(before) == "name" else " and "
+            new = before.rstrip() + (join or (" " if before.strip() and before.rstrip()[-1] not in "([" else "")) + key + " "
+            self.field.setText(new + after.lstrip())
+            self.field.setCursorPosition(len(new))
+            self.field.setFocus(Qt.FocusReason.OtherFocusReason)
+            self._typed(self.field.text())
+
+        def _hint(self):
+            """Offer what can stand at the cursor: names, signs, words; examples in an empty field; close names after a mistake."""
+            if self.model is None or not self.field.hasFocus():
+                self.hints.hide()
+                return
+            text = self.field.text()
+            rows, start, end = self._spoken_rows(text) if self._error else [], 0, 0
+            if self._error and not rows:
+                for a, b, name, near in conditions.fixes(self.model, text):
+                    if a < self.field.cursorPosition() <= b and conditions.complete(self.model, text, self.field.cursorPosition())[2]:
+                        continue                                 # still being typed: names that begin like this are offered
+                    rows += [{"title": "%s → %s" % (name, key), "insert": key, "whole": text[:a] + key + text[b:], "unit": "", "low": None, "high": None, "meaning": "",
+                              "kind": "fix"} for key in near]
+            start, end, found = conditions.complete(self.model, text, self.field.cursorPosition())
+            if not rows and not (found and found[0]["kind"] == "between" and start == end and text[:start][-1:].strip()):      # "and" only after a space
+                rows = found
+            if not text.strip():
+                rows = [{"title": e, "insert": e, "whole": e, "unit": "", "low": None, "high": None, "meaning": "", "kind": "example"}
+                        for e in conditions.examples(self.model)] + rows
+            self.hints.offer(self.field, start, end, rows)
+
+        def _spoken_rows(self, text):
+            """Plain words in the field: how they are read, and how many regions remain. Nothing is used before the person takes it."""
+            if not spoken.looks_spoken(text):
+                return []
+            found, rows = spoken.read(self.model, text), []
+            for where in [found.where] if found.sure else found.choices:
+                try:
+                    condition = conditions.Condition(where, self.model.names)
+                    left = int(np.count_nonzero(condition.test(self.model.value, self.model.count, self.model.numbers)))
+                except ValueError:
+                    continue
+                title = "%s:  %s    (%s)" % (word("read as"), where, word("remain short").format(left, self.model.count))
+                rows.append({"title": title, "insert": where, "whole": where, "unit": "", "low": None, "high": None, "meaning": "", "kind": "example"})
+            if found.sure and found.guesses:
+                self.status.emit("%s: %s" % (", ".join(dict.fromkeys(word(k) for k, _, _ in found.guesses)), word("guessed border")))
+            elif found.problems and (rows or found.problems[0][0] != "ask word"):
+                self.status.emit(spoken.reason(found.problems[0]))
+            return rows
+
+        def _take_hint(self, start, end, text):
+            old = self.field.text()
+            new = old[:start] + text if end >= 0 else text
+            self.field.setText(new + (old[end:] if end >= 0 else ""))
+            self.field.setCursorPosition(len(new))
+            self.field.setFocus(Qt.FocusReason.OtherFocusReason)
+            self._typed(self.field.text())
+
+        def _open_closer(self, key, x, y):
+            corner = self.table.mapTo(self, QtCore.QPoint(x, y))
+            self.closer.open(key, corner.x(), corner.y())
+
+        def _only_like(self, key, row, how):
+            try:
+                self.put(conditions.cell_text(self.model, key, row, how))
+            except ValueError as exc:
+                self.said.emit(str(exc))
+
+        def mark_samples(self, keep):
+            """Mark the selected regions as samples: ``True`` to keep, ``False`` to drop, ``None`` takes the marks away (of all, when none is selected).
+            A second time the same mark takes it away."""
+            model = self.model
+            numbers = model.numbers[model.selected].tolist()
+            if keep is None:
+                for n in numbers or list(model.samples):
+                    model.samples.pop(n, None)
+            elif not numbers:
+                self.said.emit(word("select first"))
+                return
+            elif all(model.samples.get(n) is keep for n in numbers):
+                for n in numbers:
+                    del model.samples[n]
+            else:
+                model.samples.update(dict.fromkeys(numbers, keep))
+            self._refresh()
+
+        def names_dialog(self):
+            dialog = QtWidgets.QFileDialog(self.window(), word("Save as a page to print…").rstrip("…"), "names.html", "HTML (*.html)")
+            dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+            dialog.setAcceptMode(QtWidgets.QFileDialog.AcceptMode.AcceptSave)
+            dialog.setDefaultSuffix("html")
+            dialog.fileSelected.connect(self.save_names)
+            self.dialog = dialog
+            dialog.open()
+
+        def save_names(self, path):
+            """The list of names as a page to print."""
+            try:
+                with open(path, "w", encoding="utf-8") as file:
+                    file.write(conditions.names_table(self._need(), "html"))
+            except OSError as exc:
+                self.said.emit(word("not saved: %s") % exc)
+            else:
+                self.said.emit(word("saved: %s") % os.path.basename(path))
 
         def _mark_field(self, wrong):
             style = studio_theme.fill("QLineEdit {{ border: 1px solid {err}; }}") if wrong else ""
@@ -1736,11 +2026,26 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         def eventFilter(self, thing, event):
             if thing is self.field:
+                if event.type() == QtCore.QEvent.Type.KeyPress and self.hints.key(event):
+                    return True
+                if event.type() == QtCore.QEvent.Type.KeyPress and event.key() == Key.Key_Down and not self.hints.isVisible():
+                    self._hint()
+                    return True
+                if event.type() == QtCore.QEvent.Type.MouseButtonRelease and not self.field.text().strip():
+                    self._hint()
+                if event.type() == QtCore.QEvent.Type.FocusOut:
+                    self.hints.hide()
+                if event.type() == QtCore.QEvent.Type.ShortcutOverride and event.key() == Key.Key_Escape and self.hints.isVisible():
+                    event.accept()
+                    return True
                 if event.type() == QtCore.QEvent.Type.ShortcutOverride and event.key() in (Key.Key_Left, Key.Key_Right):
                     event.accept()                               # the cursor in the text, not the next result of the window
                     return True
                 if event.type() == QtCore.QEvent.Type.KeyPress and event.key() in (Key.Key_Escape, Key.Key_Return, Key.Key_Enter):
-                    if self._error and event.key() != Key.Key_Escape:
+                    if self._error and event.key() != Key.Key_Escape and self.field.text().strip():
+                        rows = self._spoken_rows(self.field.text())
+                        if len(rows) == 1:                       # read in one way: Enter takes it, and the field shows the condition
+                            self._take_hint(0, -1, rows[0]["whole"])
                         return True                              # not complete: the person stays in the field
                     if self.model is not None:
                         self._show_condition()
@@ -1917,6 +2222,11 @@ def pane_class(QtWidgets, QtGui, QtCore):
         def resizeEvent(self, event):
             super().resizeEvent(event)
             self._direct()
+            self.hints.hide()
+            self.closer.hide()
+            self._place_names()
+            for name in ("names", "board"):                      # words on the buttons where there is room for them
+                self.buttons[name].setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon if self.width() >= 640 else Qt.ToolButtonStyle.ToolButtonIconOnly)
             if self.model is not None:
                 self._show_counts()
 
@@ -1944,9 +2254,13 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 action.setIconText(word(words[now]))
                 action.setToolTip("%s (%s)\n%s" % (action.text(), action.shortcut().toString(), " → ".join(word(w) for w in words.values())))
             self.actions_by_name["unselect"].setEnabled(bool(self.model.selected.any()))
-            for name, on in (("only", self.model.only is True), ("only_selected", self.model.only == "selected"), ("gather", self.model.gather), ("below", self._is_below())):
+            for name, on in (("only", self.model.only is True), ("only_selected", self.model.only == "selected"), ("gather", self.model.gather), ("below", self._is_below()),
+                             ("board", self.board_open), ("names", self.names_open), ("head_names", self.table.keys_shown)):
                 self.actions_by_name[name].setChecked(on)
             self._show_counts()
+            self.board.sync()
+            self.names.fill(False)
+            self.closer.sync()
             self.table.refresh()
             self.canvas.update()
             if self.link is not None:
@@ -1957,7 +2271,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             if self.model is None or self._error:
                 return
             if key in self.model.keys:
-                self.status.emit("%s (%s)   ·   %s" % (word(key), key, word("head help")))
+                self.status.emit("%s   ·   %s" % (word("in a condition: {name}").format(name="%s (%s)" % (key, word(key))), word("head help")))
             else:
                 self._say_where()
 

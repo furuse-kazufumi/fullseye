@@ -5,10 +5,10 @@ category: measure
 in: labels2d
 out: table
 gpu: なし
-examples: [click_select_region, poc_am_thermal_to_ct, poc_bone_trabecular_thickness, poc_bump_coplanarity, poc_compendial_particle_microscopy, poc_dense_bubble_count, poc_fresco_craquelure, poc_gear_tooth_metrology, poc_leaf_disease_area, poc_metal_grain_size, poc_nuclei_ploidy, poc_particle_sizing, poc_particle_tracking, poc_peg_insertion_tactile, poc_print_warpage_risk, poc_pv_thermal_survey, poc_real_coin_metrology, poc_real_sem_metal_layer, poc_rotation_invariance_audit, poc_sea_ice_concentration, poc_sem_wafer_defect_edge_bias, poc_solar_el_inspection, poc_solder_fillet_aoi, poc_traffic_counting, poc_vessel_network, poc_weld_radiograph_porosity, poc_wound_area_tracking]
+examples: [click_select_region, group_parts, poc_am_thermal_to_ct, poc_bone_trabecular_thickness, poc_bump_coplanarity, poc_compendial_particle_microscopy, poc_dense_bubble_count, poc_fresco_craquelure, poc_gear_tooth_metrology, poc_leaf_disease_area, poc_metal_grain_size, poc_nuclei_ploidy, poc_particle_sizing, poc_particle_tracking, poc_peg_insertion_tactile, poc_print_warpage_risk, poc_pv_thermal_survey, poc_real_coin_metrology, poc_real_sem_metal_layer, poc_rotation_invariance_audit, poc_sea_ice_concentration, poc_sem_wafer_defect_edge_bias, poc_solar_el_inspection, poc_solder_fillet_aoi, poc_traffic_counting, poc_vessel_network, poc_weld_radiograph_porosity, poc_wound_area_tracking]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.5  # fullseye lib version this note was generated for
+version: 1.3.6  # fullseye lib version this note was generated for
 ---
 
 # blob_features — BLOB `measure` op
@@ -54,6 +54,8 @@ Notes
   **HALCON の ``circularity`` は
   「面積 / 最遠点を半径とする円の面積」で別物**なので、値を突き合わせる
   ときは定義を確かめること。
+* **1 画素・2 画素の物体の形の値は意味を持たない。** 1 画素は周長 2.68・円形度 1・向き 0・離心率 0・充填 1、2 画素は
+  円形度 1 を返す(決まらない事を示さない)。決まらない値を ``nan`` と理由で返すのは :func:`objtable.object_table`。
 * ``touches_border`` が True の物体は、面積も周長も**切れた分だけ小さい**。
   数える前に捨てるか、真値の側も同じ規約で数えること。
 
@@ -78,6 +80,7 @@ Examples
 ## 実行できる例(この op を実際に呼ぶ検証済みサンプル)
 
 - [click_select_region](../../../../examples/click_select_region.py) — `py -3.11 examples/click_select_region.py`
+- [group_parts](../../../../examples/group_parts.py) — `py -3.11 examples/group_parts.py`
 - [poc_am_thermal_to_ct](../../../../examples/poc_am_thermal_to_ct.py) — `py -3.11 examples/poc_am_thermal_to_ct.py`
 - [poc_bone_trabecular_thickness](../../../../examples/poc_bone_trabecular_thickness.py) — `py -3.11 examples/poc_bone_trabecular_thickness.py`
 - [poc_bump_coplanarity](../../../../examples/poc_bump_coplanarity.py) — `py -3.11 examples/poc_bump_coplanarity.py`
@@ -111,7 +114,7 @@ Examples
 
 ## 同カテゴリ(`measure`)
 
-—
+[object_table](object_table.md) · [object_items](object_items.md)
 
 ---
 *Provenance: blob2d.py — BLOB operator registry. この per-op ノートは `tools/opdocs.py md` が自動生成(手編集しない)。*

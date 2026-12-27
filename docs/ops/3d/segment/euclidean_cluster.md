@@ -5,10 +5,10 @@ category: segment
 in: points
 out: labels
 gpu: なし
-examples: [object_segmentation]
+examples: [object_segmentation, select_points_by_condition]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.5  # fullseye lib version this note was generated for
+version: 1.3.6  # fullseye lib version this note was generated for
 ---
 
 # euclidean_cluster — 3D `segment` op
@@ -44,6 +44,7 @@ Returns:
 ## 実行できる例(この op を実際に呼ぶ検証済みサンプル)
 
 - [object_segmentation](../../../../examples_3d/object_segmentation.py) — `py -3.11 examples_3d/object_segmentation.py`
+- [select_points_by_condition](../../../../examples_3d/select_points_by_condition.py) — `py -3.11 examples_3d/select_points_by_condition.py`
 
 ## 型が繋がる次の op(`labels` を入力に取れる)
 

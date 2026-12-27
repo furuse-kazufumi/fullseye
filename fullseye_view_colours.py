@@ -334,7 +334,6 @@ WORDS = {
     "Colours off": ("色を付けない", "关闭伪彩色", "關閉偽彩色", "색 끄기", "Farben aus", "रंग बंद"),
     "False colours": ("疑似カラー", "伪彩色", "偽彩色", "의사 색상", "Falschfarben", "कृत्रिम रंग"),
     "colours assigned: %s": ("色は割り当て: %s", "颜色为指定: %s", "顏色為指定: %s", "색은 지정됨: %s", "Farben zugeordnet: %s", "रंग निर्धारित: %s"),
-    "Save as shown…": ("表示どおりに保存…", "按显示保存…", "按顯示儲存…", "표시대로 저장…", "Wie gezeigt speichern…", "जैसा दिखता है सहेजें…"),
 }
 _GROUP_WORDS = {"even": "even steps, also without red and green", "vivid": "vivid, steps not even", "zero": "around zero", "angle": "angle, phase"}
 

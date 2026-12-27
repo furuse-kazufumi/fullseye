@@ -8,7 +8,7 @@ gpu: なし
 examples: [shape_recognition_redraw]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.5  # fullseye lib version this note was generated for
+version: 1.3.6  # fullseye lib version this note was generated for
 ---
 
 # annotate_shapes — SHAPE2D `recognition` op
@@ -56,7 +56,7 @@ Raises: ValueError(画像と表の大きさが違う、行の欄が足りない�
 
 ## 型が繋がる次の op(`rgbimage` を入力に取れる)
 
-—
+[group_pixels](../group/group_pixels.md)
 
 ## 同カテゴリ(`recognition`)
 

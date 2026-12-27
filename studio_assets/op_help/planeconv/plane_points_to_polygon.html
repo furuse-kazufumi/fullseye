@@ -1,0 +1,23 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">plane_points_to_polygon — PLANECONV <code style="color:#22d3bf">outline</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>データ種</b>: <code style="color:#22d3bf">matrix</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>呼び出し</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.plane_points_to_polygon(xy, gap=None) -&gt; &#x27;dict&#x27;</code> (実装を直接呼ぶなら <code style="color:#22d3bf">import planeconv; planeconv.plane_points_to_polygon(xy, gap=None) -&gt; &#x27;dict&#x27;</code>、台帳から引くなら <code style="color:#22d3bf">opsplaneconv.get(&quot;plane_points_to_polygon&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: なし(CPU 参照実装のみ)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
+<p>平面の上の点の集まりを、へこみと穴も追う多角形で囲む。</p>
+<p><code style="color:#22d3bf">xy</code> (N,2)(<code style="color:#22d3bf">plane_points_to_xy</code> の値)。<code style="color:#22d3bf">gap</code>: 点の無い所のうち、<b>この直径の円が入る所は外か穴</b>、入らない所は点のすき間とみなす(アルファ形状。円の直径で言う)。None なら点の間隔から決め、使った値を返す: 並んだ点なら間隔の 2.4 倍、ばらばらの点なら偶然の空きより大きい値。それより細いへこみや穴は埋まるので、大事な形があれば <code style="color:#22d3bf">gap</code> を自分で決める。</p>
+<p>返り値: <code style="color:#22d3bf">rings</code>・<code style="color:#22d3bf">hole</code>(穴の印)・<code style="color:#22d3bf">parent</code>(穴を囲む外の輪の番号、外の輪は -1)・<code style="color:#22d3bf">index</code>(輪ごとの、元の点の番号)・ <code style="color:#22d3bf">area</code>(穴を引いた面積)・<code style="color:#22d3bf">gap</code>・<code style="color:#22d3bf">n_parts</code>・<code style="color:#22d3bf">unused</code>(どの輪の中にも入らなかった点の番号: 離れた点。同じ場所の点も全部)。</p>
+<p>多角形は点そのものを通るので、点が縁まで並んでいても面積は小さめになる。間隔 h の格子では、縁の長さ × 約 h/2 だけ小さく、間隔を半分にすると不足も約半分になる(<code style="color:#22d3bf">plane_polygon_to_region</code> の画素の丸めとは別)。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>
+<p style="margin:2px 0 2px 12px">• サンプルデータ カタログ(DL URL / ライセンス) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。</p>
+<p style="margin:2px 0 2px 12px">• 演算子の来歴・参考文献 — この op 族の元になった研究/手法の出典。</p>
+<p style="margin:2px 0 2px 12px">• アルゴリズムの正典(著者・年)と用途は上記<b>ファミリ使い方ガイド</b>に記載。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">実行できる例(この op を実際に呼ぶ検証済みサンプル)</h3>
+<p style="margin:2px 0 2px 12px">• (まだありません)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">型が繋がる次の op(<code style="color:#22d3bf">table</code> を入力に取れる)</h3>
+<p><a style="color:#22d3bf" href="opplaneconv:plane_points_to_xy">plane_points_to_xy</a> · <a style="color:#22d3bf" href="opplaneconv:plane_xy_to_points">plane_xy_to_points</a> · <a style="color:#22d3bf" href="opplaneconv:plane_polygon_to_region">plane_polygon_to_region</a> · <a style="color:#22d3bf" href="opplaneconv:plane_polygon_to_points">plane_polygon_to_points</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同カテゴリ(<code style="color:#22d3bf">outline</code>)</h3>
+<p><a style="color:#22d3bf" href="opplaneconv:plane_polygon_to_region">plane_polygon_to_region</a> · <a style="color:#22d3bf" href="opplaneconv:plane_region_to_polygon">plane_region_to_polygon</a> · <a style="color:#22d3bf" href="opplaneconv:plane_polygon_to_points">plane_polygon_to_points</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: planeconv.py — PLANECONV operator registry. この per-op ノートは <code style="color:#22d3bf">tools/opdocs.py md</code> が自動生成(手編集しない)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

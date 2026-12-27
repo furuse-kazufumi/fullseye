@@ -1,0 +1,25 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">view_ray_hits — CAMVIEW <code style="color:#22d3bf">to_space</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">camera × keypoints × mesh</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.view_ray_hits(cam, uv, objects) -&gt; &#x27;dict&#x27;</code> (die Implementierung direkt: <code style="color:#22d3bf">import camview; camview.view_ray_hits(cam, uv, objects) -&gt; &#x27;dict&#x27;</code>; aus dem Register: <code style="color:#22d3bf">opscamview.get(&quot;view_ray_hits&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
+<p>Liefert <b>alle</b> Stellen, die der Sehstrahl eines Pixels trifft, die nächste zuerst.</p>
+<p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
+<p><code style="color:#22d3bf">uv</code> (N,2) = (列, 行)。<code style="color:#22d3bf">objects</code> は <code style="color:#22d3bf">view_render</code> と同じ(<code style="color:#22d3bf">&quot;gs&quot;</code> だけは面が無いので断る。描いた深さを <code style="color:#22d3bf">view_pixels_to_points</code> に渡す)。隠れた物も、裏側の面も返す。同じ所をもう一度クリックして奥の物へ移るには、<code style="color:#22d3bf">first_of_object</code> が True の行を順に使う。</p>
+<p>返り値 — 当たり 1 つに 1 行(視線の順、その中は手前から): <code style="color:#22d3bf">ray</code>(<code style="color:#22d3bf">uv</code> の何番目か)・<code style="color:#22d3bf">order</code>(その視線の中で 0, 1, 2, ...)・ <code style="color:#22d3bf">depth</code>(光軸の向き)・<code style="color:#22d3bf">range</code>(視線に沿った長さ)・<code style="color:#22d3bf">points</code> (M,3) 世界・<code style="color:#22d3bf">object_id</code>・<code style="color:#22d3bf">face_id</code>・<code style="color:#22d3bf">point_id</code> (<code style="color:#22d3bf">view_render</code> と同じ番号)・<code style="color:#22d3bf">normal</code> (M,3)(世界。面の巻き順の外向き、点は NaN)・<code style="color:#22d3bf">from_outside</code>(外側から当たった = 入る所。閉じた形では True と False が交互)・<code style="color:#22d3bf">first_of_object</code>・<code style="color:#22d3bf">n_faces</code>。</p>
+<p>視線ごと: <code style="color:#22d3bf">n_hits</code> (N,)・<code style="color:#22d3bf">reason</code>(当たりが無い理由、ある時は空)・<code style="color:#22d3bf">in_image</code>。</p>
+<p>2 つの三角形の境の辺に当たった時、同じ物・同じ向きの面で深さの差が相対 1e-9 以内のものは 1 行にまとめ(小さい番号の面)、まとめた数を <code style="color:#22d3bf">n_faces</code> に書く。点は、画素からの距離が <code style="color:#22d3bf">radius_px</code> 以内のものを当たりとする(0 なら同じ画素に入る点)。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
+<p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
+<p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>
+<p style="margin:2px 0 2px 12px">• Der kanonische Algorithmus (Autor, Jahr) und seine Anwendungen stehen im <b>Familienleitfaden</b> oben.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführbare Beispiele (verifizierte Samples, die diesen Operator wirklich aufrufen)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:camera_click_to_grasp">camera_click_to_grasp</a> — <code style="color:#22d3bf">py -3.11 examples/camera_click_to_grasp.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Typkompatible Folge-Operatoren (nehmen <code style="color:#22d3bf">table</code> als Eingabe)</h3>
+<p><a style="color:#22d3bf" href="opcamview:view_carry_to_points">view_carry_to_points</a> · <a style="color:#22d3bf" href="opcamview:view_carry_to_faces">view_carry_to_faces</a> · <a style="color:#22d3bf" href="opcamview:view_carry_to_image">view_carry_to_image</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Gleiche Kategorie (<code style="color:#22d3bf">to_space</code>)</h3>
+<p><a style="color:#22d3bf" href="opcamview:view_pixels_to_rays">view_pixels_to_rays</a> · <a style="color:#22d3bf" href="opcamview:view_pixels_to_points">view_pixels_to_points</a> · <a style="color:#22d3bf" href="opcamview:view_region_to_points">view_region_to_points</a> · <a style="color:#22d3bf" href="opcamview:view_box_to_floor">view_box_to_floor</a> · <a style="color:#22d3bf" href="opcamview:view_point_uncertainty">view_point_uncertainty</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: camview.py — CAMVIEW Operator-Registry. Diese Notiz wird von <code style="color:#22d3bf">tools/opdocs.py md</code> erzeugt (nicht von Hand bearbeiten).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

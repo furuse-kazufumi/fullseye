@@ -1,0 +1,35 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">group_label_convert — SHAPE2D <code style="color:#22d3bf">group</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>データ種</b>: <code style="color:#22d3bf">labels</code> → <code style="color:#22d3bf">labels</code></p>
+<p style="margin:2px 0 2px 12px">• <b>呼び出し</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.group_label_convert(labels: &#x27;Any&#x27;, to: &#x27;str&#x27; = &#x27;cloud&#x27;) -&gt; &#x27;np.ndarray&#x27;</code> (実装を直接呼ぶなら <code style="color:#22d3bf">import grouping; grouping.group_label_convert(labels: &#x27;Any&#x27;, to: &#x27;str&#x27; = &#x27;cloud&#x27;) -&gt; &#x27;np.ndarray&#x27;</code>、台帳から引くなら <code style="color:#22d3bf">opsshape2d.get(&quot;group_label_convert&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: なし(CPU 参照実装のみ)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
+<p>Change the numbering of groups between label images (0 is none) and point clouds (-1 is none).</p>
+<p>The <code style="color:#22d3bf">group_</code> functions and label images count groups from 1 and use 0 for none. <code style="color:#22d3bf">euclidean_cluster</code>, <code style="color:#22d3bf">region_growing</code>, <code style="color:#22d3bf">plane_segmentation</code> and the <code style="color:#22d3bf">label</code> of a cloud count from 0 and use -1 for none. Read in the wrong form, the stray points become a group, or the first group is lost. All numbers move by one, and the way back gives the same numbers.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>labels : array of int</p>
+<p>Group numbers, of any shape. An empty input (<code style="color:#22d3bf">labels</code> with no numbers) returns an empty array</p>
+<p>(reason: a cloud may be empty).</p>
+<p>to : str</p>
+<p><code style="color:#22d3bf">&quot;cloud&quot;</code>: from 0 / 1.. to -1 / 0.. . <code style="color:#22d3bf">&quot;image&quot;</code>: from -1 / 0.. to 0 / 1.. .</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
+<p>array of int32</p>
+<p>The same groups with the other numbers.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Examples</h4>
+<p>&gt;&gt;&gt; group_label_convert([0, 1, 2], &quot;cloud&quot;).tolist(), group_label_convert([-1, 0, 1], &quot;image&quot;).tolist()</p>
+<p>([-1, 0, 1], [0, 1, 2])</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideshape2d:shape_description_2d">shape_description_2d ファミリ ガイド</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>
+<p style="margin:2px 0 2px 12px">• サンプルデータ カタログ(DL URL / ライセンス) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。</p>
+<p style="margin:2px 0 2px 12px">• 演算子の来歴・参考文献 — この op 族の元になった研究/手法の出典。</p>
+<p style="margin:2px 0 2px 12px">• アルゴリズムの正典(著者・年)と用途は上記<b>ファミリ使い方ガイド</b>に記載。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">実行できる例(この op を実際に呼ぶ検証済みサンプル)</h3>
+<p style="margin:2px 0 2px 12px">• (まだありません)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">型が繋がる次の op(<code style="color:#22d3bf">labels</code> を入力に取れる)</h3>
+<p><a style="color:#22d3bf" href="opshape2d:group_labelimage">group_labelimage</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同カテゴリ(<code style="color:#22d3bf">group</code>)</h3>
+<p><a style="color:#22d3bf" href="opshape2d:group_kmeans">group_kmeans</a> · <a style="color:#22d3bf" href="opshape2d:group_density">group_density</a> · <a style="color:#22d3bf" href="opshape2d:group_mixture">group_mixture</a> · <a style="color:#22d3bf" href="opshape2d:group_count">group_count</a> · <a style="color:#22d3bf" href="opshape2d:group_assign">group_assign</a> · <a style="color:#22d3bf" href="opshape2d:group_pixels">group_pixels</a> · <a style="color:#22d3bf" href="opshape2d:group_labelimage">group_labelimage</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: grouping.py — SHAPE2D operator registry. この per-op ノートは <code style="color:#22d3bf">tools/opdocs.py md</code> が自動生成(手編集しない)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

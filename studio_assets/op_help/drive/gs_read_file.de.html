@@ -5,6 +5,7 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Liest eine 3D-Gaussian-Splatting-Datei und gibt Mittelpunkte, Farben, Deckkraft, Größen und Ausrichtungen der Gaußschen zurück.</p>
+<p>Um die höheren Farbterme und die übrigen Spalten zu behalten, auszuwählen und zu schreiben: <code style="color:#22d3bf">gs_read</code> / <code style="color:#22d3bf">gs_select</code> / <code style="color:#22d3bf">gs_write</code>.</p>
 <p>Unterstützt: <b>.ply im INRIA-Format</b> (x, y, z, f_dc_0..2, opacity (logit), scale_0..2 (log), rot_0..3 (wxyz); auch die Ausgabe von <code style="color:#22d3bf">gsplat_train_native</code>) und <b>.splat</b> (je 32 Byte: Position 3×f32, Größe 3×f32, RGBA 4×u8, Rotation 4×u8 (wxyz, (q·128)+128)).</p>
 <p>Args:</p>
 <p>path: die Datei.</p>

@@ -18,19 +18,19 @@
   "verified_through_mcp_pipeline"
  ],
  "counts": {
-  "allowed": 1561,
-  "refused": 1122,
+  "allowed": 1575,
+  "refused": 1175,
   "refused_by_reason": {
    "example_chain_too_long": 16,
    "input_count_differs_from_graph": 2,
-   "io_parameter": 166,
-   "mcp_pipeline_failed": 2,
-   "memory_limit": 7,
-   "no_sample_input": 20,
-   "nonfinite_output": 18,
+   "io_parameter": 190,
+   "mcp_pipeline_failed": 5,
+   "memory_limit": 3,
+   "no_sample_input": 31,
+   "nonfinite_output": 19,
    "output_type_differs_from_declared": 8,
-   "sample_run_failed": 860,
-   "time_limit": 7,
+   "sample_run_failed": 876,
+   "time_limit": 9,
    "unsupported_value": 16
   }
  },
@@ -5826,6 +5826,23 @@
     "stages": [
      {
       "op": "caltab_points"
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "camera_conventions": {
+   "ledger": [
+    "opscamview",
+    "OPSCAMVIEW"
+   ],
+   "key": "camera_conventions",
+   "data": [],
+   "params": [],
+   "example": {
+    "stages": [
+     {
+      "op": "camera_conventions"
      }
     ]
    },
@@ -12348,6 +12365,81 @@
    },
    "array_params": []
   },
+  "ct_adjoint_project": {
+   "ledger": [
+    "opstomography",
+    "OPSTOMOGRAPHY"
+   ],
+   "key": "ct_adjoint_project",
+   "data": [
+    {
+     "name": "projections",
+     "sort": "projstack",
+     "literal": false
+    },
+    {
+     "name": "geometry",
+     "sort": "ctgeometry",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "device",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "choices": [
+      "cpu"
+     ],
+     "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "ct_scan_geometry",
+      "params": {
+       "n_views": 60,
+       "n_u": 64,
+       "n_v": 64,
+       "vol_shape": [
+        64,
+        64,
+        64
+       ]
+      }
+     },
+     {
+      "op": "ellipsoid_projections",
+      "inputs": [
+       "stage:1"
+      ]
+     },
+     {
+      "op": "ct_scan_geometry",
+      "params": {
+       "n_views": 60,
+       "n_u": 64,
+       "n_v": 64,
+       "vol_shape": [
+        64,
+        64,
+        64
+       ]
+      }
+     },
+     {
+      "op": "ct_adjoint_project",
+      "inputs": [
+       "stage:2",
+       "stage:3"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
   "ct_scan_geometry": {
    "ledger": [
     "opstomography",
@@ -12490,7 +12582,17 @@
    "example": {
     "stages": [
      {
-      "op": "ct_scan_geometry"
+      "op": "ct_scan_geometry",
+      "params": {
+       "n_views": 60,
+       "n_u": 64,
+       "n_v": 64,
+       "vol_shape": [
+        64,
+        64,
+        64
+       ]
+      }
      }
     ]
    },
@@ -18378,6 +18480,63 @@
    },
    "array_params": []
   },
+  "ellipsoid_projections": {
+   "ledger": [
+    "opstomography",
+    "OPSTOMOGRAPHY"
+   ],
+   "key": "ellipsoid_projections",
+   "data": [
+    {
+     "name": "geometry",
+     "sort": "ctgeometry",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "ellipsoids",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "device",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "choices": [
+      "cpu"
+     ],
+     "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "ct_scan_geometry",
+      "params": {
+       "n_views": 60,
+       "n_u": 64,
+       "n_v": 64,
+       "vol_shape": [
+        64,
+        64,
+        64
+       ]
+      }
+     },
+     {
+      "op": "ellipsoid_projections",
+      "inputs": [
+       "stage:1"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
   "elliptic_fourier": {
    "ledger": [
     "opsshape2d",
@@ -21852,6 +22011,13 @@
      "required": false,
      "unit": null,
      "default": 16
+    },
+    {
+     "name": "viewpoint",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
     }
    ],
    "example": {
@@ -28259,6 +28425,140 @@
       "inputs": [
        "have:depth"
       ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "group_label_convert": {
+   "ledger": [
+    "opsshape2d",
+    "OPSSHAPE2D"
+   ],
+   "key": "group_label_convert",
+   "data": [
+    {
+     "name": "labels",
+     "sort": "labels",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "to",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "default": "cloud",
+     "choices": [
+      "image",
+      "cloud"
+     ],
+     "doc": "str"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "alpha_shape_boundary",
+      "inputs": [
+       "have:points"
+      ],
+      "params": {
+       "alpha": 1.0
+      }
+     },
+     {
+      "op": "indices_to_labels",
+      "inputs": [
+       "stage:1"
+      ]
+     },
+     {
+      "op": "group_label_convert",
+      "inputs": [
+       "stage:2"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "group_pixels": {
+   "ledger": [
+    "opsshape2d",
+    "OPSSHAPE2D"
+   ],
+   "key": "group_pixels",
+   "data": [
+    {
+     "name": "image",
+     "sort": "rgbimage",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "k",
+     "kind": "int",
+     "required": true,
+     "unit": null,
+     "default": null,
+     "doc": "int"
+    },
+    {
+     "name": "colors",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "default": "lab",
+     "choices": [
+      "lab",
+      "rgb"
+     ],
+     "doc": "str"
+    },
+    {
+     "name": "position",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.0,
+     "doc": "float"
+    },
+    {
+     "name": "mask",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null,
+     "doc": "array (H, W), optional"
+    },
+    {
+     "name": "starts",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 5
+    },
+    {
+     "name": "seed",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 0
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "group_pixels",
+      "inputs": [
+       "have:rgbimage"
+      ],
+      "params": {
+       "k": 1
+      }
      }
     ]
    },
@@ -45455,6 +45755,287 @@
    },
    "array_params": []
   },
+  "object_select": {
+   "ledger": [
+    "opsblob",
+    "OPSBLOB"
+   ],
+   "key": "object_select",
+   "data": [
+    {
+     "name": "regions",
+     "sort": "labels2d",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "where",
+     "kind": "text",
+     "required": true,
+     "unit": null,
+     "default": null,
+     "doc": "str or mapping"
+    },
+    {
+     "name": "image",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "features",
+     "kind": "text_or_list",
+     "required": false,
+     "unit": null,
+     "default": null,
+     "doc": "str or list, optional"
+    },
+    {
+     "name": "spacing",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "only",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "sort",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": null,
+     "doc": "str, optional"
+    },
+    {
+     "name": "pattern",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "renumber",
+     "kind": "bool",
+     "required": false,
+     "unit": null,
+     "default": false,
+     "doc": "bool"
+    },
+    {
+     "name": "reasons",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 100,
+     "doc": "int"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "blob_label",
+      "inputs": [
+       "have:region"
+      ]
+     },
+     {
+      "op": "object_select",
+      "inputs": [
+       "stage:1"
+      ],
+      "params": {
+       "where": "area > 20 and extent > 0.3"
+      }
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "object_suggest": {
+   "ledger": [
+    "opsblob",
+    "OPSBLOB"
+   ],
+   "key": "object_suggest",
+   "data": [
+    {
+     "name": "regions",
+     "sort": "labels2d",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "good",
+     "kind": "number",
+     "required": true,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "bad",
+     "kind": "number",
+     "required": true,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "image",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "features",
+     "kind": "text_or_list",
+     "required": false,
+     "unit": null,
+     "default": null,
+     "doc": "str or list, optional"
+    },
+    {
+     "name": "spacing",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "terms",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 3,
+     "doc": "int"
+    },
+    {
+     "name": "turned",
+     "kind": "bool",
+     "required": false,
+     "unit": null,
+     "default": null,
+     "doc": "bool, optional"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "cplx_newton_basins",
+      "inputs": [
+       "have:signal"
+      ]
+     },
+     {
+      "op": "object_suggest",
+      "inputs": [
+       "stage:1"
+      ],
+      "params": {
+       "good": [
+        1
+       ],
+       "bad": [
+        2
+       ]
+      }
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "object_table": {
+   "ledger": [
+    "opsblob",
+    "OPSBLOB"
+   ],
+   "key": "object_table",
+   "data": [
+    {
+     "name": "regions",
+     "sort": "labels2d",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "image",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null,
+     "doc": "ndarray, optional"
+    },
+    {
+     "name": "features",
+     "kind": "text_or_list",
+     "required": false,
+     "unit": null,
+     "default": null,
+     "doc": "str or list, optional"
+    },
+    {
+     "name": "spacing",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null,
+     "doc": "float or tuple, optional"
+    },
+    {
+     "name": "only",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null,
+     "doc": "int or list, optional"
+    },
+    {
+     "name": "sort",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": null,
+     "doc": "str, optional"
+    },
+    {
+     "name": "pattern",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null,
+     "doc": "ndarray, optional"
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "blob_label",
+      "inputs": [
+       "have:region"
+      ]
+     },
+     {
+      "op": "object_table",
+      "inputs": [
+       "stage:1"
+      ],
+      "params": {
+       "features": "area row col width height extent touches_border"
+      }
+     }
+    ]
+   },
+   "array_params": []
+  },
   "occlusion_edges": {
    "ledger": [
     "ops3d",
@@ -49805,6 +50386,56 @@
    },
    "array_params": []
   },
+  "perpetual_loop": {
+   "ledger": [
+    "opsgenerative",
+    "OPSGENERATIVE"
+   ],
+   "key": "perpetual_loop",
+   "data": [],
+   "params": [
+    {
+     "name": "kind",
+     "kind": "text",
+     "required": false,
+     "unit": null,
+     "default": "harmonograph"
+    },
+    {
+     "name": "frames",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 48
+    },
+    {
+     "name": "size",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 360
+    },
+    {
+     "name": "seed",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 0
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "perpetual_loop",
+      "params": {
+       "frames": 12,
+       "size": 96
+      }
+     }
+    ]
+   },
+   "array_params": []
+  },
   "perpetual_loop_seam": {
    "ledger": [
     "opsgenerative",
@@ -51810,6 +52441,199 @@
       "op": "plane_flatness_error",
       "inputs": [
        "have:points"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "plane_frame": {
+   "ledger": [
+    "opsplaneconv",
+    "OPSPLANECONV"
+   ],
+   "key": "plane_frame",
+   "data": [
+    {
+     "name": "points",
+     "sort": "points",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "point",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "normal",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "x_axis",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "toward",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "inlier_tol",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "plane_frame",
+      "inputs": [
+       "have:points"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "plane_points_to_xy": {
+   "ledger": [
+    "opsplaneconv",
+    "OPSPLANECONV"
+   ],
+   "key": "plane_points_to_xy",
+   "data": [
+    {
+     "name": "frame",
+     "sort": "table",
+     "literal": false
+    },
+    {
+     "name": "points",
+     "sort": "points",
+     "literal": false
+    }
+   ],
+   "params": [],
+   "example": {
+    "stages": [
+     {
+      "op": "plane_frame",
+      "inputs": [
+       "have:points"
+      ]
+     },
+     {
+      "op": "plane_points_to_xy",
+      "inputs": [
+       "stage:1",
+       "have:points"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "plane_polygon_to_points": {
+   "ledger": [
+    "opsplaneconv",
+    "OPSPLANECONV"
+   ],
+   "key": "plane_polygon_to_points",
+   "data": [
+    {
+     "name": "frame",
+     "sort": "table",
+     "literal": false
+    },
+    {
+     "name": "polygon",
+     "sort": "table",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "step",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "fill",
+     "kind": "bool",
+     "required": false,
+     "unit": null,
+     "default": false
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "plane_frame",
+      "inputs": [
+       "have:points"
+      ]
+     },
+     {
+      "op": "plane_region_to_polygon",
+      "inputs": [
+       "have:region"
+      ]
+     },
+     {
+      "op": "plane_polygon_to_points",
+      "inputs": [
+       "stage:1",
+       "stage:2"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "plane_region_to_polygon": {
+   "ledger": [
+    "opsplaneconv",
+    "OPSPLANECONV"
+   ],
+   "key": "plane_region_to_polygon",
+   "data": [
+    {
+     "name": "region",
+     "sort": "mask",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "grid",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "plane_region_to_polygon",
+      "inputs": [
+       "have:region"
       ]
      }
     ]
@@ -62632,6 +63456,78 @@
        "radius_mm": 10.0,
        "half_height_mm": 10.0
       }
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "scene_flow_lk": {
+   "ledger": [
+    "ops3d",
+    "OPS3D"
+   ],
+   "key": "scene_flow_lk",
+   "data": [
+    {
+     "name": "vol0",
+     "sort": "voxel",
+     "literal": false
+    },
+    {
+     "name": "vol1",
+     "sort": "voxel",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "device",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "choices": [
+      "cpu"
+     ],
+     "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)",
+     "default": "cpu"
+    },
+    {
+     "name": "win",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 3
+    },
+    {
+     "name": "levels",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 3
+    },
+    {
+     "name": "iters",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 3
+    },
+    {
+     "name": "reg",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.001
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "scene_flow_lk",
+      "inputs": [
+       "have:voxel",
+       "have:voxel"
+      ]
      }
     ]
    },
@@ -86008,9 +86904,12 @@
   "calibration_uncertainty_map": "sample_run_failed",
   "camera_calibration": "sample_run_failed",
   "camera_calibration_lm": "sample_run_failed",
+  "camera_convention_find": "sample_run_failed",
+  "camera_model": "sample_run_failed",
   "camera_orientation_from_skyline": "sample_run_failed",
   "camera_orientation_from_sun": "sample_run_failed",
   "camera_orientation_from_sun_candidates": "sample_run_failed",
+  "camera_pose_convert": "sample_run_failed",
   "camera_response_debevec": "sample_run_failed",
   "camera_response_linear": "nonfinite_output",
   "camera_response_robertson": "sample_run_failed",
@@ -86047,6 +86946,19 @@
   "classify_image_class_lut": "output_type_differs_from_declared",
   "clearcoat_shade": "sample_run_failed",
   "clothoid_design": "io_parameter",
+  "cloud_features": "io_parameter",
+  "cloud_groups": "io_parameter",
+  "cloud_make": "io_parameter",
+  "cloud_merge": "mcp_pipeline_failed",
+  "cloud_points": "mcp_pipeline_failed",
+  "cloud_read": "io_parameter",
+  "cloud_remove_outliers": "io_parameter",
+  "cloud_select": "io_parameter",
+  "cloud_select_groups": "io_parameter",
+  "cloud_select_in": "io_parameter",
+  "cloud_select_near": "io_parameter",
+  "cloud_take": "mcp_pipeline_failed",
+  "cloud_write": "io_parameter",
   "color_bar": "io_parameter",
   "color_correction_matrix": "sample_run_failed",
   "color_rule_mask": "sample_run_failed",
@@ -86063,7 +86975,9 @@
   "contact_state_from_wrench": "sample_run_failed",
   "contact_state_predict": "sample_run_failed",
   "contour_epicycle_chain": "sample_run_failed",
+  "contour_features": "io_parameter",
   "contour_fourier_truncation_energy": "sample_run_failed",
+  "contour_select": "sample_run_failed",
   "contour_to_world_plane_xld": "sample_run_failed",
   "correlation_quality": "io_parameter",
   "course_contains": "sample_run_failed",
@@ -86094,7 +87008,6 @@
   "csi_contrast_map": "no_sample_input",
   "csi_height_map": "no_sample_input",
   "csi_stack_simulate": "sample_run_failed",
-  "ct_adjoint_project": "memory_limit",
   "ct_dual_energy_reconstruct": "memory_limit",
   "ct_forward_project": "sample_run_failed",
   "cubemap_from_equirect": "sample_run_failed",
@@ -86165,7 +87078,6 @@
   "elevation_map": "output_type_differs_from_declared",
   "elevation_step_edges": "output_type_differs_from_declared",
   "ellipse": "sample_run_failed",
-  "ellipsoid_projections": "mcp_pipeline_failed",
   "elliptic_k_agm": "sample_run_failed",
   "emva_dark_current": "sample_run_failed",
   "emva_defect_pixels": "sample_run_failed",
@@ -86291,12 +87203,25 @@
   "grid_distances": "sample_run_failed",
   "grid_lines": "sample_run_failed",
   "grind_time_for_dose_cv": "io_parameter",
+  "group_assign": "io_parameter",
+  "group_count": "io_parameter",
+  "group_density": "io_parameter",
+  "group_kmeans": "io_parameter",
+  "group_labelimage": "io_parameter",
+  "group_mixture": "io_parameter",
   "gs_catalog_html": "io_parameter",
+  "gs_features": "io_parameter",
   "gs_from_world": "sample_run_failed",
+  "gs_read": "io_parameter",
   "gs_read_file": "io_parameter",
+  "gs_remove_floaters": "io_parameter",
   "gs_render": "sample_run_failed",
+  "gs_select": "io_parameter",
+  "gs_take": "sample_run_failed",
+  "gs_to_cloud": "sample_run_failed",
   "gs_update": "sample_run_failed",
   "gs_viewer_html": "io_parameter",
+  "gs_write": "io_parameter",
   "gum_expanded": "sample_run_failed",
   "gum_monte_carlo": "io_parameter",
   "gum_propagate": "sample_run_failed",
@@ -86423,7 +87348,10 @@
   "light_section_uncertainty_budget": "unsupported_value",
   "light_spec": "io_parameter",
   "lights_fit_from_sphere": "sample_run_failed",
+  "line_features": "io_parameter",
   "line_from_2points": "sample_run_failed",
+  "line_parallel_pairs": "mcp_pipeline_failed",
+  "line_select": "mcp_pipeline_failed",
   "linescan_capture": "sample_run_failed",
   "linescan_lens_columns": "sample_run_failed",
   "lockin_amplitude": "sample_run_failed",
@@ -86478,20 +87406,25 @@
   "merit_default": "io_parameter",
   "merit_evaluate": "sample_run_failed",
   "merit_function": "io_parameter",
+  "mesh_cut_by_plane": "sample_run_failed",
   "mesh_decimate_preserving": "io_parameter",
   "mesh_detail_map": "sample_run_failed",
   "mesh_displace_fbm": "sample_run_failed",
   "mesh_displace_spectrum": "sample_run_failed",
   "mesh_edge_lengths": "sample_run_failed",
   "mesh_edge_stats": "sample_run_failed",
+  "mesh_extrude_polygon": "sample_run_failed",
+  "mesh_from_shape": "sample_run_failed",
   "mesh_isotropic_remesh": "io_parameter",
   "mesh_lod_chain": "sample_run_failed",
   "mesh_read_obj": "sample_run_failed",
   "mesh_read_off": "sample_run_failed",
   "mesh_reduction_report": "sample_run_failed",
+  "mesh_revolve_polygon": "sample_run_failed",
   "mesh_sample_points": "sample_run_failed",
   "mesh_scatter_boulders": "sample_run_failed",
   "mesh_select_lod": "sample_run_failed",
+  "mesh_shadow_region": "sample_run_failed",
   "mesh_signed_volume": "sample_run_failed",
   "mesh_split_long_edges": "sample_run_failed",
   "mesh_subdivide": "io_parameter",
@@ -86530,6 +87463,7 @@
   "normal_map_shade": "sample_run_failed",
   "nurbs_revolve": "sample_run_failed",
   "nurbs_surface": "sample_run_failed",
+  "object_items": "nonfinite_output",
   "observe_surface": "time_limit",
   "obstacle_fit_doublet": "sample_run_failed",
   "ocean_height_field": "sample_run_failed",
@@ -86559,7 +87493,7 @@
   "optscene_mask": "sample_run_failed",
   "order_spectrum": "sample_run_failed",
   "orient_normals": "io_parameter",
-  "os_sart_reconstruct": "memory_limit",
+  "os_sart_reconstruct": "time_limit",
   "osm_road_graph": "sample_run_failed",
   "osm_road_loops": "sample_run_failed",
   "osm_road_mask": "sample_run_failed",
@@ -86594,7 +87528,6 @@
   "peg_wrench_to_pad_loads": "sample_run_failed",
   "percentile_level": "sample_run_failed",
   "perpetual_identities": "unsupported_value",
-  "perpetual_loop": "mcp_pipeline_failed",
   "phase_displacement": "sample_run_failed",
   "phase_fractions": "sample_run_failed",
   "phase_function_hg": "sample_run_failed",
@@ -86619,10 +87552,13 @@
   "plan_conflicts": "io_parameter",
   "plan_cost": "io_parameter",
   "plane_from_3points": "sample_run_failed",
+  "plane_points_to_polygon": "sample_run_failed",
+  "plane_polygon_to_region": "sample_run_failed",
   "plane_sdf": "sample_run_failed",
   "plane_segmentation": "sample_run_failed",
   "plane_topview": "sample_run_failed",
   "plane_topview_color": "sample_run_failed",
+  "plane_xy_to_points": "sample_run_failed",
   "plenoptic_capture": "sample_run_failed",
   "plenoptic_decode": "sample_run_failed",
   "plenoptic_mla_calibrate": "sample_run_failed",
@@ -86775,7 +87711,6 @@
   "scatter_offroad": "sample_run_failed",
   "scc_match": "sample_run_failed",
   "scene_difference": "sample_run_failed",
-  "scene_flow_lk": "time_limit",
   "scene_material": "io_parameter",
   "scene_pair_table": "sample_run_failed",
   "scene_radiance": "nonfinite_output",
@@ -86791,6 +87726,7 @@
   "seg_synapse_partners": "sample_run_failed",
   "seg_wiring_exposure": "sample_run_failed",
   "seg_wiring_variation": "sample_run_failed",
+  "select_rows": "io_parameter",
   "sellmeier": "sample_run_failed",
   "sem_image": "time_limit",
   "sens_morris": "sample_run_failed",
@@ -86818,7 +87754,7 @@
   "sinkhorn_distance": "sample_run_failed",
   "sinkhorn_divergence": "sample_run_failed",
   "siren_signal": "sample_run_failed",
-  "sirt_reconstruct": "memory_limit",
+  "sirt_reconstruct": "time_limit",
   "skeleton_graph3d": "sample_run_failed",
   "skill_test_score": "io_parameter",
   "skyline_extract": "sample_run_failed",
@@ -86945,7 +87881,7 @@
   "ttc_from_flow": "nonfinite_output",
   "ttc_truth": "sample_run_failed",
   "turn_maneuver_check": "sample_run_failed",
-  "tv_reconstruct": "memory_limit",
+  "tv_reconstruct": "time_limit",
   "two_point_depth": "sample_run_failed",
   "two_point_forces": "sample_run_failed",
   "two_view_volume": "sample_run_failed",
@@ -86964,6 +87900,19 @@
   "video360_viewport_track": "sample_run_failed",
   "video_cube_orbit": "memory_limit",
   "video_write_gif": "io_parameter",
+  "view_box_to_floor": "no_sample_input",
+  "view_carry_to_faces": "sample_run_failed",
+  "view_carry_to_image": "no_sample_input",
+  "view_carry_to_points": "sample_run_failed",
+  "view_pixels_to_points": "no_sample_input",
+  "view_pixels_to_rays": "no_sample_input",
+  "view_point_uncertainty": "no_sample_input",
+  "view_points_to_pixels": "no_sample_input",
+  "view_ray_hits": "no_sample_input",
+  "view_region_to_points": "no_sample_input",
+  "view_render": "no_sample_input",
+  "view_visible_points": "no_sample_input",
+  "view_visible_share": "no_sample_input",
   "viewport": "sample_run_failed",
   "virtual_acceptance_test": "sample_run_failed",
   "vision_boundary_flip": "sample_run_failed",
@@ -87150,7 +88099,6 @@
   "extent_signature",
   "false_color_metric",
   "feat_image_vector",
-  "features_accuracy_table",
   "features_orb",
   "features_sift",
   "find_caltab",
@@ -87273,6 +88221,8 @@
   "piv_time_statistics",
   "pl_image_simulate",
   "plane_flatness_error",
+  "plane_frame",
+  "plane_region_to_polygon",
   "plant_color_index",
   "points_lepetit",
   "points_render",

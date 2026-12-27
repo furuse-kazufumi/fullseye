@@ -1732,6 +1732,31 @@ def _fold(text: str) -> str:
     return "".join(c for c in t if not unicodedata.combining(c)).replace("ß", "ss")
 
 
+#: R087 SEARCH-PLAIN: weight of the words that the everyday-word table (``data/PLAIN_WORDS.json``) adds to a
+#: query, relative to a word of the query itself.
+_W_PLAIN = 1.0
+
+
+def _plain_word_tokens(query: str, have: set, tokenizer=tokenize) -> list[str]:
+    """R087 SEARCH-PLAIN: the search words of the technical terms that ``data/PLAIN_WORDS.json`` gives for the
+    everyday words found in *query* (``ぼけた`` -> deblur, deconvolution ...), those already in *have* left out.
+
+    The table holds words and short phrases, never whole questions; add to it without touching the code."""
+    try:
+        table = _load_json("PLAIN_WORDS.json")["entries"]
+    except (FileNotFoundError, ValueError, KeyError):
+        return []
+    fq = _fold(query)
+    out: list[str] = []
+    for entry in table:
+        if any(_fold(w) in fq for w in entry.get("plain", ())):
+            for term in entry.get("terms", ()):
+                for tok in tokenizer(term):
+                    if tok not in have and tok not in out:
+                        out.append(tok)
+    return out
+
+
 def _synonym_tokens(query: str, have: set, tokenizer=tokenize) -> list[str]:
     """問い合わせに含まれる言い換え表の語について、同じ組の他の語の検索語(既にあるものは除く)。"""
     fq = _fold(query)
@@ -1797,7 +1822,11 @@ def _query_tokens(query: str, tokenizer=tokenize) -> tuple[list[str], list[str]]
         q = [token for token in q if token not in phrase_parts and token not in _COMPOUND_STOP]
     q.extend(_phrase_tokens(query, set(q), tokenizer=tokenizer))
     q = list(dict.fromkeys(q))
-    return q, _synonym_tokens(query, set(q), tokenizer=tokenizer)
+    plain = _plain_word_tokens(query, set(q), tokenizer=tokenizer)
+    if _W_PLAIN >= 1.0:
+        q.extend(plain)
+        plain = []
+    return q, list(dict.fromkeys(_synonym_tokens(query, set(q), tokenizer=tokenizer) + plain))
 
 
 def _pick_lang(query: str, qtok: list, top_rows: list) -> str:
@@ -2161,8 +2190,13 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
     ja_cjk_evidence = False
     if lang is None and inferred_lang == "zh":
         ja_hits = sum(sum(doc.get(token, 0) for token in q) for doc in ix["ja_summary_docs"])
-        zh_hits = sum(sum(tokenize((row.get("s") or {}).get("zh", "")).count(token)
-                          for token in q) for row in rows)
+        # R087 SEARCH-SPEED: the Chinese summaries are tokenized once per process, not once per row and query
+        # word (that was two thirds of the time of a search with kanji); the counts are the same.
+        zh_docs = ix.get("_zh_summary_counts")
+        if zh_docs is None:
+            zh_docs = [Counter(tokenize((row.get("s") or {}).get("zh", ""))) for row in rows]
+            ix["_zh_summary_counts"] = zh_docs
+        zh_hits = sum(sum(doc.get(token, 0) for token in q) for doc in zh_docs)
         # Kanji-only Japanese cannot be separated from Chinese by character
         # class; choose the side whose generated language fields contain more
         # evidence.  Explicit ``lang="zh"`` remains Chinese-only.

@@ -1,0 +1,39 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">group_count — SHAPE2D <code style="color:#22d3bf">group</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">table</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.group_count(table: &#x27;Any&#x27;, *, largest: &#x27;int&#x27; = 10, names: &#x27;Union[str, Iterable[str], None]&#x27; = None, scale: &#x27;Union[str, Mapping[str, float]]&#x27; = &#x27;auto&#x27;, weights: &#x27;Optional[Mapping[str, float]]&#x27; = None, periods: &#x27;Optional[Mapping[str, float]]&#x27; = None, seed: &#x27;int&#x27; = 0) -&gt; &#x27;dict&#x27;</code> (to call the implementation directly, <code style="color:#22d3bf">import grouping; grouping.group_count(table: &#x27;Any&#x27;, *, largest: &#x27;int&#x27; = 10, names: &#x27;Union[str, Iterable[str], None]&#x27; = None, scale: &#x27;Union[str, Mapping[str, float]]&#x27; = &#x27;auto&#x27;, weights: &#x27;Optional[Mapping[str, float]]&#x27; = None, periods: &#x27;Optional[Mapping[str, float]]&#x27; = None, seed: &#x27;int&#x27; = 0) -&gt; &#x27;dict&#x27;</code>; from the registry, <code style="color:#22d3bf">opsshape2d.get(&quot;group_count&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
+<p>How many groups do the rows of a table form? A number, or 0 when that is not clear.</p>
+<p>k-means is tried with 2, 3, ... groups. For each the silhouette is computed: 1 when every row is much nearer to its own group than to the next, 0 when it is between two. The same is done with rows without any groups (spread evenly, and one normal distribution of the same shape), because k-means finds something there too. The number is clear when the best silhouette is at least 0.5, 0.1 above those, 0.02 above the other numbers, and not at <code style="color:#22d3bf">largest</code>. The answer is about round groups: for crescents and rings <code style="color:#22d3bf">group_density</code> finds the number itself.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>table, names, scale, weights, periods, seed</p>
+<p>As in <code style="color:#22d3bf">group_kmeans</code>. An empty input (no rows) is refused with ValueError. At most 3000 rows are looked at.</p>
+<p>largest : int</p>
+<p>The largest number of groups to try.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
+<p>dict</p>
+<p><code style="color:#22d3bf">k</code>: the number, or 0 when it is not clear. <code style="color:#22d3bf">clear</code>, <code style="color:#22d3bf">reason</code> (a sentence), <code style="color:#22d3bf">best</code> (the highest silhouette,</p>
+<p>clear or not) and <code style="color:#22d3bf">elbow</code> (where the curve of <code style="color:#22d3bf">within</code> bends most). <code style="color:#22d3bf">tried</code>: a table with <code style="color:#22d3bf">k</code>,</p>
+<p><code style="color:#22d3bf">silhouette</code>, <code style="color:#22d3bf">without_groups</code> (the highest silhouette of rows without groups) and <code style="color:#22d3bf">within</code>.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Examples</h4>
+<p>&gt;&gt;&gt; import numpy as np</p>
+<p>&gt;&gt;&gt; x = np.random.default_rng(0).normal(size=(300, 2))</p>
+<p>&gt;&gt;&gt; x[100:200] += 12; x[200:] += (12, -12)</p>
+<p>&gt;&gt;&gt; group_count(x)[&quot;k&quot;], group_count(x[:100])[&quot;k&quot;]</p>
+<p>(3, 0)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideshape2d:shape_description_2d">shape_description_2d family guide</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>
+<p style="margin:2px 0 2px 12px">• Sample-data catalog (download URLs / licences) — 2-D uses skimage.data (BSD/public domain) plus synthetic images; 3-D lists download URLs for real data sources (Stanford, PDS, …).</p>
+<p style="margin:2px 0 2px 12px">• Operator provenance and references — the sources of the research/methods this op family came from.</p>
+<p style="margin:2px 0 2px 12px">• The canonical algorithm (author, year) and its uses are named in the <b>family usage guide</b> above.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Runnable examples (verified samples that actually call this op)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:group_parts">group_parts</a> — <code style="color:#22d3bf">py -3.11 examples/group_parts.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ops the type connects to (they accept <code style="color:#22d3bf">table</code> as input)</h3>
+<p><a style="color:#22d3bf" href="opshape2d:from_xld">from_xld</a> · <a style="color:#22d3bf" href="opshape2d:select_rows">select_rows</a> · <a style="color:#22d3bf" href="opshape2d:group_kmeans">group_kmeans</a> · <a style="color:#22d3bf" href="opshape2d:group_density">group_density</a> · <a style="color:#22d3bf" href="opshape2d:group_mixture">group_mixture</a> · <a style="color:#22d3bf" href="opshape2d:group_assign">group_assign</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Same category (<code style="color:#22d3bf">group</code>)</h3>
+<p><a style="color:#22d3bf" href="opshape2d:group_kmeans">group_kmeans</a> · <a style="color:#22d3bf" href="opshape2d:group_density">group_density</a> · <a style="color:#22d3bf" href="opshape2d:group_mixture">group_mixture</a> · <a style="color:#22d3bf" href="opshape2d:group_assign">group_assign</a> · <a style="color:#22d3bf" href="opshape2d:group_pixels">group_pixels</a> · <a style="color:#22d3bf" href="opshape2d:group_labelimage">group_labelimage</a> · <a style="color:#22d3bf" href="opshape2d:group_label_convert">group_label_convert</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: grouping.py — SHAPE2D operator registry. This per-op note is generated by <code style="color:#22d3bf">tools/opdocs.py md</code> (do not hand-edit).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

@@ -18,6 +18,7 @@ import fullseye_view_lens_draw as draw
 import fullseye_view_lens_model as models
 from fullseye_view_lens_data import LensError, show
 from fullseye_view_lens_words import language, tr
+from fullseye_view_overlays import Overlays
 
 GAP = 1
 
@@ -607,7 +608,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             else:
                 super().keyPressEvent(event)
 
-    class LensPane(QtWidgets.QWidget):
+    class LensPane(Overlays, QtWidgets.QWidget):
         """The pane for lenses; the methods are those of ``fullseye_view_service.PANE``."""
 
         kind = "lens"
@@ -750,6 +751,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             if keep and old is not None and old is not model:
                 model.keep_from(old)
             self.model, self.item, self.serial = model, item, serial
+            model.hidden = self.hidden
             self.canvas.settled.start()                          # the first drawing comes quickly, the finest lines a moment later
             self.refresh()
             self.arrange()
@@ -993,6 +995,18 @@ def pane_class(QtWidgets, QtGui, QtCore):
         def thumbnail(item, width, height):
             return image_of(draw.section(models.unpack(item), width, height, theme(), measure), width, height, 2.0)
 
+        # -- what lies over the lens ------------------------------------------------------ #
+        def present(self):
+            if self.model is None:
+                return ()
+            frame = draw.Frame(self.model, *self.canvas.size_now())
+            return [name for name, there in (("names", frame.names), ("dimensions", frame.rows), ("scale", frame.foot), ("selection", self.model.selection)) if there]
+
+        def overlays_changed(self):
+            if self.model is not None:
+                self.model.hidden = self.hidden
+            self.canvas.update()
+
         # -- copy and save ---------------------------------------------------------------- #
         def picture(self, scale=2.0):
             """The parts as they are on the screen, without buttons: QImage and SVG text from the same shapes."""
@@ -1019,7 +1033,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     data.setData("image/svg+xml", QtCore.QByteArray(svg.encode("utf-8")))
                     return data
                 to_clipboard(QtGui, content)
-                return self.t("copied")
+                return self.without(self.t("copied"))
             if what not in self.COPIES:
                 raise ValueError("copy takes %s, not %r" % (", ".join(self.COPIES), what))
             rows = None
@@ -1078,7 +1092,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             except Exception as exc:                             # noqa: BLE001 - the person gets the reason, the window stays
                 self.said.emit(self.t("not saved: %s") % reason(exc, self.code))
             else:
-                self.said.emit(self.t("saved: %s") % os.path.basename(path))
+                self.said.emit(self.saved(self.t("saved: %s") % os.path.basename(path), path))
 
         def release(self):
             """The window closes, or another kind of content comes."""
