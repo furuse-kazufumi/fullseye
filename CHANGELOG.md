@@ -160,6 +160,12 @@ the same direction one full turn apart is offered when that one rests.
   The cost: good beads are now unsure, 24 of 24, when the light clips the image at 1 (rise 0.8), and whenever the ground is
   above `thresh` along the whole path (a 0..255 image with `thresh` 0.3, for example). In unclipped light rising by 0.3,
   0.5 or 0.8, 0 of 24 good beads are unsure, because each point is compared with the ground right beside it.
+- `apply_bead_inspection_model` with `width_tol`: **where the bead runs into the border of the image or into unreadable pixels, the
+  width is not measurable and the point is `unsure`**; before, the part in view was taken for the whole, and a 12 px bead cut
+  to 6 px passed as a 6 px bead. When the part in view is too wide already it is still `wide`. Good beads without ground in
+  view on both sides are now `unsure` too. Unreadable pixels (NaN, infinite) where the bead has to be are `unsure`, with or
+  without `width_tol`; they were `missing`. The new key `num_unmeasured` counts the points that were not decided or whose
+  width was not measured.
 
 ### Sessile drops: contact angle and surface tension from the outline (`dropshape`)
 
