@@ -1379,6 +1379,7 @@ def _mt_table(rng):
     """Good 1..30 and bad 31..40 that overlap, moved in three columns: only then do ``miss_cost`` and ``terms`` have something to decide."""
     x = rng.normal(0.0, 1.0, size=(40, 4))
     x[30:, :3] += 1.3
+    x[:2, 3] = np.nan                               # 7 % of the good ones: ``most_missing`` decides
     return dict(zip("abcd", x.T))
 
 
@@ -9918,6 +9919,7 @@ NONFINITE_BY_CONTRACT = {"camera_convention_find",      # error_px = inf: 点が
                          "ball_truth",          # "markers_uv" は球の裏側の模様が NaN(docstring どおり)
                          "reproject",           # カメラの後ろ(深度 ≤ 0)の点は NaN(docstring どおり)
                          "kalman_ca",           # "innovation" は観測の無いコマ(z が NaN)で NaN
+                         "mt_distance",         # 値の欠けた行の md_sq は NaN(docstring どおり)
                          "mt_limit",            # 当てはまる分布が無い時の "F" と "fit" は NaN(docstring どおり)
                          "mt_optimize",         # 上の答えを "limit" に持つ(docstring どおり)
                          "object_items",        # 揺れの目安が決まらない大きさは NaN(docstring どおり)

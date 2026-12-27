@@ -312,12 +312,64 @@ def test_the_way_from_a_label_image():
     assert h["good"].sum() == 28 and h["bad"].sum() == 12 and h["high"] == o["ranges"]["ranges"]["width"][1]
 
 
+def test_an_item_that_many_parts_lack_goes_and_the_rest_is_unknown():
+    x, good, bad = _parts(3, 100, 30)
+    x[:8, 9] = np.nan                               # 8 % of the good parts
+    x[[8, 9, 100], 0] = np.nan                      # 2 % of the good parts and a bad one
+    s = mt.mt_space(_table(x), good)
+    assert "8 of 100 good parts (8.0 %)" in s["left_out"]["x9"] and s["missing"] == {"x0": 0.02, "x9": 0.08} and s["n"] == 98
+    every = mt.mt_space(_table(x), good, most_missing=1)
+    assert "x9" in every["items"] and every["n"] == 90
+    o = mt.mt_optimize(_table(x), good, bad, items="x0 x1 x2")
+    assert "x0" in o["space"]["items"]
+    for w in (o["compare"]["samples"]["md"], o["compare"]["held_back"]["md"]):
+        assert set(w["unknown_good"].tolist()) <= {9, 10} and set(w["unknown_bad"].tolist()) <= {101}
+        assert not set(w["dropped_good"].tolist()) & {9, 10} and 101 not in w["missed_bad"].tolist()
+    w = o["compare"]["samples"]["md"]
+    assert w["unknown_good"].tolist() == [9, 10] and w["unknown_bad"].tolist() == [101] and "they are unknown, not good" in " ".join(o["notes"])
+    assert not select_rows(o["table"], o["where_md"]).keep[[8, 9, 100]].any()
+    one = np.random.default_rng(0).normal(size=(12, 2))
+    one[3, 1] = np.nan                              # a single gap among few parts costs the part, not the item
+    assert mt.mt_space(_table(one))["items"] == ["x0", "x1"]
+
+
+def test_too_many_items_are_refused_with_another_way():
+    r = np.random.default_rng(16)
+    x = r.normal(size=(120, 30))
+    x[80:, 0] += 3
+    t, good, bad = _table(x), np.arange(1, 81), np.arange(81, 121)
+    for call in (mt.mt_items, mt.mt_optimize):
+        with pytest.raises(ValueError, match=r"30 items are more than 20 .*seconds.*good\[::2\].*53 % and 35 %"):
+            call(t, good, bad, most_items=20)
+    f = mt.mt_items(t, good[::2], bad[::2])
+    assert f["samples"]["good"].tolist() == good[::2].tolist() and "x0" in f["use"] and len(f["use"]) <= 20
+    o = mt.mt_optimize(t, good[1::2], bad[1::2], items=f, most_items=20)
+    assert set(o["space"]["items"]) <= set(f["use"]) and not [n for n in o["notes"] if "used to choose" in n]
+    for again in (mt.mt_optimize(t, good, bad, items=f, most_items=20), mt.mt_ranges(t, good, bad, items=f)):
+        assert [n for n in again["notes"] if n.startswith("60 of these samples were also used to choose the items")]
+    with pytest.raises(ValueError, match="answer of mt_items"):
+        mt.mt_optimize(t, good, bad, items={"use": ["x0"]})
+
+
+def test_the_interval_of_one_item_is_that_of_all_items_together():
+    r = np.random.default_rng(17)
+    x = np.round(r.normal(size=(60, 5)), 1)
+    x[r.random(x.shape) < 0.05] = np.nan
+    s = mt._Sorted(x, np.arange(60) < 35, 1.5)
+    for _ in range(20):
+        keep, harder = r.random(60) < 0.7, float(r.choice([0.25, 1.0, 4.0]))
+        whole = s.best(keep, harder)
+        for j in range(5):
+            assert [float(v[0]) for v in s.best(keep, harder, item=j)] == [float(v[j]) for v in whole]
+
+
 def test_wrong_calls_are_refused():
     x, good, bad = _parts(0, 20, 5)
     t = _table(x)
     for call, word in ((lambda: mt.mt_items(t, good, [20]), "as good and as bad"), (lambda: mt.mt_items(t, good, [99]), "not in the table"),
                        (lambda: mt.mt_space(t, items="nothing"), "no column"), (lambda: mt.mt_ranges(t, good, bad, miss_cost=0), "miss_cost"),
                        (lambda: mt.mt_limit([]), "no distance"), (lambda: mt.mt_distance({}, t), "answer of mt_space"),
-                       (lambda: mt.mt_space({"a": ["x", "y"]}), "no item"), (lambda: mt.mt_optimize(t, good, []), "bad is empty")):
+                       (lambda: mt.mt_space({"a": ["x", "y"]}), "no item"), (lambda: mt.mt_optimize(t, good, []), "bad is empty"),
+                       (lambda: mt.mt_space(t, most_missing=2), "most_missing"), (lambda: mt.mt_items(t, good, bad, most_items=0), "most_items")):
         with pytest.raises(ValueError, match=word):
             call()

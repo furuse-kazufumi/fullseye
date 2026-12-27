@@ -435,8 +435,13 @@ fewer of them. Dropped good / missed bad, in percent:
 
 - The numbers held back were near the truth: 15 / 13 and 17 / 19 were told for the distance. That holds only when all choices are made inside: on SECOM
   (590 sensor values, 104 bad of 1567) 30 features picked beforehand with the same samples told 38 / 41, and new parts gave 53 / 35.
-- SECOM as a whole: no way was of use. More than one part in three has no distance there, because one missing value is enough.
-- Features of a whole part see a broken or a burnt one; a fine scratch hardly changes them. Such faults have to be cut out as regions first.
+  Choosing with half of those samples and checking with the other half (`f = mt_items(t, good[::2], bad[::2])`, `mt_optimize(t, good[1::2], bad[1::2],
+  items=f)`) told 38 / 61, and new parts gave 35 / 54. `notes` says when the samples are the same. More than 200 items are refused before the work begins.
+- SECOM as a whole: no way was of use. One missing value leaves a part without a distance: it is unknown (`unknown_good`, `unknown_bad`) and does not pass.
+  Items that more than 5 % of the good parts lack are left out (`most_missing`); that left 11 % of the good parts without a distance, instead of 38 %.
+- Features of a whole part often do not see a fine scratch, and no method can bring back what they do not hold: 59 to 89 % of the scratched parts were
+  missed by distance and ranges on two of the products (8 to 33 % on three others). Cut such a fault out as a region first (`dyn_threshold` or
+  `lines_gauss`, then `object_table` of these regions), and measure that.
 - A kind of fault that was not among the samples (each kind left out once; mean of the missed parts of that kind, with it / without it): distance
   15 % / 14 % (steel), 18 % / 22 % (VisA); ranges 10 % / 15 % and 23 % / 26 %; `object_suggest` 39 % / 46 % and 61 % / 66 %. The mean hides single
   kinds: gum with a piece missing went from 10 % to 31 %. The distance from good parts only does not depend on it, but misses more from the start.

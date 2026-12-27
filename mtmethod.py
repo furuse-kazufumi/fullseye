@@ -29,6 +29,7 @@ this module are provisional: they may change before 2.0.0.
 from __future__ import annotations
 
 import math
+import time
 from typing import Any, Mapping, Optional
 
 import numpy as np
@@ -50,7 +51,13 @@ _REPEATS = 20
 _STEADY = 0.9
 _TOGETHER = 1.0                   # dB
 _APART = 4.0
+_MOST_MISSING = 0.05
+_MOST_ITEMS = {"mt_items": 600, "mt_optimize": 200}          # about a minute and 20 s with 1300 parts
 _BINS = 24
+
+
+_HOPEFUL = ("what is told about new parts is then too good. On real data (SECOM) 38 % of the good parts dropped and 41 % of the bad ones missed were told, "
+            "and it was 53 % and 35 %; choose with one part of the samples and check with the other")
 
 
 # --------------------------------------------------------------------------------------------------------------------- #
@@ -62,7 +69,12 @@ class _Table:
     def __init__(self, op: str, table: Any, items=None, periods=None, turned=None, exact=False):
         if not isinstance(table, Mapping):
             raise ValueError("%s: the table must be a mapping name -> values, as object_table gives it, got %s" % (op, type(table).__name__))
-        self.op, self.notes = op, []
+        self.op, self.notes, self.chosen_with = op, [], np.zeros(0)
+        if isinstance(items, Mapping):
+            try:
+                self.chosen_with, items = np.concatenate([items["samples"][k] for k in ("good", "bad")]), list(items["use"])
+            except (KeyError, TypeError, ValueError):
+                raise ValueError("%s: items must be names, or the answer of mt_items" % op) from None
         listed = [n for n in table.get("columns", ()) if n in table] or [
             k for k, v in table.items() if isinstance(k, str) and isinstance(v, (list, tuple, np.ndarray)) and np.ndim(v) == 1]
         known = [n for n in listed if n not in ("label", "md_sq", "md_item")]
@@ -130,6 +142,11 @@ class _Table:
             raise ValueError("%s: bad is empty; leave it out when there are no bad samples" % self.op)
         return g, b
 
+    def choice_note(self, g, b) -> list:
+        """A word when the items were chosen with the samples that are now to judge them."""
+        twice = int(np.isin(self.labels[np.concatenate([g, b])], self.chosen_with).sum())
+        return ["%d of these samples were also used to choose the items: %s" % (twice, _HOPEFUL)] if twice else []
+
     def length(self) -> float:
         """Usual length of the parts in pixels, for the swing that turning gives; nan when the table does not say it."""
         t = self.source
@@ -169,16 +186,19 @@ def _middle_angle(v: np.ndarray, period: float) -> tuple:
 class _Space:
     """Mean, spread and (shrunk) correlation of good rows for the usable items; everything else is a note."""
 
-    def __init__(self, x: np.ndarray, names: list, periods: dict, shrink: Optional[float], op: str):
+    def __init__(self, x: np.ndarray, names: list, periods: dict, shrink: Optional[float], op: str,
+                 most_missing: float = _MOST_MISSING):
         self.op, self.left_out, self.constant, self.notes = op, {}, {}, []
         self.all_names = names
         centre = np.zeros(len(names))
+        gone = np.isnan(x).sum(0)
+        self.missing = {n: float(k) / len(x) for n, k in zip(names, gone) if k}
         keep = []
         for j, n in enumerate(names):
             v, period = x[:, j], periods[n]
             have = np.isfinite(v)
-            if have.sum() < max(_LEAST_GOOD, 0.8 * len(v)):
-                self.left_out[n] = "%d of %d good parts have no value" % (len(v) - have.sum(), len(v))
+            if have.sum() < _LEAST_GOOD or gone[j] > max(1, most_missing * len(v)):               # a single gap costs one part, not the item
+                self.left_out[n] = "%d of %d good parts (%.1f %%) have no value" % (gone[j], len(v), 100 * gone[j] / len(v))
                 continue
             if period:
                 centre[j], agree = _middle_angle(v[have], period)
@@ -308,7 +328,8 @@ class _Space:
         own = _mt_md(self.rows, self.mean, self.std, self.inv) ** 2
         return {"items": list(self.names), "n": self.n, "p": self.p, "mean": self.mean, "std": self.std, "corr": self.corr, "inv_corr": self.inv,
                 "shrink": self.shrink, "periods": {n: float(v) for n, v in zip(self.names, self.period) if v}, "md_sq": own,
-                "md_sq_mean": float(own.mean()), "md_sq_new": self.held_out(), "left_out": dict(self.left_out), "constant": dict(self.constant)}
+                "md_sq_mean": float(own.mean()), "md_sq_new": self.held_out(), "left_out": dict(self.left_out), "constant": dict(self.constant),
+                "missing": dict(self.missing)}
 
 
 def _from_answer(space: Mapping, table: _Table, op: str) -> _Space:
@@ -325,10 +346,10 @@ def _from_answer(space: Mapping, table: _Table, op: str) -> _Space:
     return s
 
 
-def _build(t: _Table, g: np.ndarray, shrink, notes: list, look=True) -> _Space:
+def _build(t: _Table, g: np.ndarray, shrink, notes: list, most_missing: float, look=True) -> _Space:
     if len(g) < _LEAST_GOOD:
         raise ValueError("%s: at least %d good parts are needed, got %d" % (t.op, _LEAST_GOOD, len(g)))
-    s = _Space(t.x[g], t.names, t.periods, shrink, t.op)
+    s = _Space(t.x[g], t.names, t.periods, shrink, t.op, most_missing)
     if not look:
         return s
     notes += s.notes
@@ -346,6 +367,33 @@ def _build(t: _Table, g: np.ndarray, shrink, notes: list, look=True) -> _Space:
     if said:
         notes.append(said)
     return s
+
+
+def _share(v, op) -> float:
+    if isinstance(v, bool) or not isinstance(v, (int, float, np.number)) or not 0 <= v <= 1:
+        raise ValueError("%s: most_missing must be a share from 0 to 1, got %r" % (op, v))
+    return float(v)
+
+
+def _not_too_many(s: _Space, bad: np.ndarray, most, op: str, times: int) -> None:
+    """Refuses before the work begins, with the time it would take here and another way."""
+    limit = _MOST_ITEMS[op] if most is None else most
+    if isinstance(limit, bool) or not isinstance(limit, (int, np.integer)) or limit < 1:
+        raise ValueError("%s: most_items must be a whole number from 1, got %r" % (op, most))
+    if s.p <= limit:
+        return
+    k = max(int(s.p - 1).bit_length() + 1, 2)
+    half, z, corr = np.arange(s.p) % 2 == 0, (bad - s.mean) / s.std, s.shrunk()
+    start = time.perf_counter()
+    for _ in range(3):
+        _sn(z, corr, half)
+    minutes = (time.perf_counter() - start) / 3 * 2 ** k * times / 60
+    raise ValueError(
+        "%s: %d items are more than %d (most_items); trying them out takes about %s here%s. Leave out what cannot matter, or choose first, with "
+        "samples of their own: f = mt_items(table, good[::2], bad[::2]%s), then mt_optimize(table, good[1::2], bad[1::2], items=f). Not with the same "
+        "samples: %s" % (op, s.p, limit, "%.0f minutes" % minutes if minutes >= 1.5 else "%.0f seconds" % max(60 * minutes, 1),
+                         "" if op == "mt_items" else ", the limits not counted",
+                         "" if s.p <= _MOST_ITEMS["mt_items"] else ", most_items=%d" % s.p, _HOPEFUL))
 
 
 def _two_kinds(s: _Space) -> str:
@@ -383,7 +431,7 @@ def _two_kinds(s: _Space) -> str:
 
 
 def mt_space(table: dict, good: list[int] | None = None, items: str | list[str] | None = None, turned: bool | None = None, shrink: float | None = None,
-             periods: dict | None = None) -> dict:
+             periods: dict | None = None, most_missing: float = 0.05) -> dict:
     """The unit space of the MT method: what good parts look like, as mean, spread and correlation of their features.
 
     Parameters
@@ -392,8 +440,8 @@ def mt_space(table: dict, good: list[int] | None = None, items: str | list[str] 
         One row per part, as :func:`object_table` gives it, or any mapping of names to columns of numbers.
     good : list of int, optional
         Numbers (``label``) of the good parts. Default: all rows are good.
-    items : str or list, optional
-        Items to use. Default: all numbers of the table without places and angles.
+    items : str, list or dict, optional
+        Items to use, or the answer of :func:`mt_items` (its ``use``). Default: all numbers of the table without places and angles.
     turned : bool, optional
         ``True``: the parts lie in any direction, leave out items that change with it. As in :func:`object_suggest`.
     shrink : float, optional
@@ -401,20 +449,24 @@ def mt_space(table: dict, good: list[int] | None = None, items: str | list[str] 
         Wolf, and a note.
     periods : dict, optional
         Period of columns that are angles, for example ``{"turn": 360}``. Those of :func:`object_table` are known.
+    most_missing : float
+        An item that a larger share of the good parts lacks is left out (never for a single part). One missing value leaves a part without a distance.
+        With 1 no item goes for that reason. On a real table (SECOM, 590 items) 0.05 left 11 % of the good parts without a distance, 0.2 left 38 %.
 
     Returns
     -------
     dict
         ``items`` (those in use), ``mean``, ``std``, ``corr``, ``inv_corr``, ``n``, ``p``, ``shrink``, ``periods``; ``md_sq`` of the good parts (mean
         ``(n - 1) / n``), ``md_sq_new`` (of each good part measured by the others: what new good parts will have, larger than 1);
-        ``left_out`` (item to reason), ``constant`` (items with a single value among the good parts) and ``notes``. An empty input or fewer than
+        ``left_out`` (item to reason), ``missing`` (item to the share of the good parts that lack it, also for items in use), ``constant`` (items with a
+        single value among the good parts) and ``notes``. An empty input or fewer than
         5 good parts raise ``ValueError``.
 
     Notes
     -----
     What happens to difficult items, always with a reason in ``left_out``: a value that is the same in all good parts has no spread; an item that
     repeats another (correlation above 0.9995) or follows from the others would make the correlation unsolvable, the first one stays;
-    an item that more than a fifth of the good parts lack goes, otherwise the parts without a value go. An angle is measured from the mean
+    an item that many good parts lack goes (*most_missing*), otherwise the parts without a value go. An angle is measured from the mean
     direction, so that -179 and 179 are 2 apart; when the good parts lie in every direction it goes.
 
     The method of the adjoint matrix (MTA) is not offered: for every solvable matrix it is the same distance times the determinant, and
@@ -430,7 +482,7 @@ def mt_space(table: dict, good: list[int] | None = None, items: str | list[str] 
     """
     t = _Table("mt_space", table, items, periods, turned)
     g = np.arange(len(t.x)) if good is None else t.rows(good, "good")
-    s = _build(t, g, shrink, t.notes)
+    s = _build(t, g, shrink, t.notes, _share(most_missing, "mt_space"))
     return {**s.answer(), "notes": t.notes + t.direction_note(g, s.names, turned)}
 
 
@@ -576,7 +628,7 @@ def _whole(s: _Space, x: np.ndarray) -> np.ndarray:
 
 
 def mt_items(table: dict, good: list[int], bad: list[int], items: str | list[str] | None = None, turned: bool | None = None, shrink: float | None = None,
-             periods: dict | None = None, repeats: int = 20) -> dict:
+             periods: dict | None = None, repeats: int = 20, most_missing: float = 0.05, most_items: int | None = None) -> dict:
     """Which features tell bad parts from good ones: gain in SN ratio of using each, from an orthogonal array.
 
     Every item is a factor with the levels *used* and *not used*. For each run of the array the distances of the bad parts are computed with the
@@ -585,12 +637,14 @@ def mt_items(table: dict, good: list[int], bad: list[int], items: str | list[str
 
     Parameters
     ----------
-    table, good, items, turned, shrink, periods
+    table, good, items, turned, shrink, periods, most_missing
         As in :func:`mt_space`.
     bad : list of int
         Numbers of the bad parts. The gains are about these; a kind of fault that is not among them has no say.
     repeats : int
         So often the gains are computed again from samples drawn anew (with repetition), to see which signs hold; 5 or more.
+    most_items : int, optional
+        With more items than this ``ValueError`` before the work begins, with the time it would take. Default 600.
 
     Returns
     -------
@@ -600,13 +654,16 @@ def mt_items(table: dict, good: list[int], bad: list[int], items: str | list[str
         ``unsure`` (those in ``drop`` that do have a gain above 0, but not
         steadily; the textbooks would use them); ``array`` (L4, L8, L16 as published, then L32, L64, ... by the
         same rule; the items stand on the columns that no pair of items disturbs), ``runs`` (yes/no table) with ``run_sn``; ``sn_all``, ``sn_use`` (all
-        items, and those in ``use``); ``left_out`` and ``notes``.
+        items, and those in ``use``); ``samples`` (numbers of the ``good`` and ``bad`` parts it is based on), ``left_out``, ``missing`` and ``notes``.
         An empty input raises ``ValueError``.
 
     Notes
     -----
     An item that is alike in good and bad parts can still have a gain, when it goes along with a useful one: it tells what the useful one should
-    have been. With many items (more than about 30) chance lets useless ones through as well; run it again with ``use`` as *items*.
+    have been. With many items (more than about 30) chance lets useless ones through as well.
+
+    To check a choice, give the whole answer to :func:`mt_optimize` as *items*, with other samples: ``f = mt_items(t, good[::2], bad[::2])``, then
+    ``mt_optimize(t, good[1::2], bad[1::2], items=f)``. With the same samples it says so in ``notes``: the numbers are too good then.
 
     Examples
     --------
@@ -621,8 +678,10 @@ def mt_items(table: dict, good: list[int], bad: list[int], items: str | list[str
     g, b = t.groups(good, bad)
     if isinstance(repeats, bool) or not 5 <= int(repeats) <= 10000:
         raise ValueError("%s: repeats must be 5 to 10000, got %r" % (op, repeats))
-    s = _build(t, g, shrink, t.notes)
-    return {**_item_answer(s, t, g, b, int(repeats)), "left_out": s.left_out, "notes": t.notes + t.direction_note(g, s.names, turned)}
+    s = _build(t, g, shrink, t.notes, _share(most_missing, op))
+    _not_too_many(s, _whole(s, t.x[b]), most_items, op, int(repeats) + 1)
+    return {**_item_answer(s, t, g, b, int(repeats)), "samples": {"good": t.labels[g], "bad": t.labels[b]}, "left_out": s.left_out, "missing": s.missing,
+            "notes": t.notes + t.direction_note(g, s.names, turned)}
 
 
 def _item_answer(s: _Space, t: _Table, g, b, repeats: int) -> dict:
@@ -792,20 +851,21 @@ class _Sorted:
         both = [_own_spread(c[is_good & np.isfinite(c)], c[~is_good & np.isfinite(c)]) if (np.isfinite(c) & is_good).any() and (np.isfinite(c) & ~is_good).any()
                 else 1.0 for c in x.T]
         self.spread = np.array(both)
+        self._by_item = [np.ascontiguousarray(a.T) for a in (self.order, have, self.new, self.last)]          # one row for each item
 
-    def best(self, keep: np.ndarray, harder: float = 1.0) -> tuple:
-        """For every item the interval with the largest (kept good - cost x kept bad) among the rows *keep*: value, first, last place."""
-        w = np.where(keep, np.where(self.good, self.weight, harder * self.weight), 0.0)[self.order] * np.isfinite(self.v)
-        total = np.cumsum(w, 0)
-        before = np.where(self.new, total - w, np.inf)
-        at = np.minimum.accumulate(before, 0)
-        gain = np.where(self.last, total - at, -np.inf)
-        end = gain.argmax(0)
+    def best(self, keep: np.ndarray, harder: float = 1.0, item: Optional[int] = None) -> tuple:
+        """For every item the interval with the largest (kept good - cost x kept bad) among the rows *keep*: value, first, last place.
+        With *item* for that one only."""
+        order, have, new, last = (a if item is None else a[item:item + 1] for a in self._by_item)
+        w = np.where(keep, np.where(self.good, self.weight, harder * self.weight), 0.0)[order] * have
+        total = np.cumsum(w, 1)
+        before = np.where(new, total - w, np.inf)
+        at = np.minimum.accumulate(before, 1)
+        gain = np.where(last, total - at, -np.inf)
         # of equally good intervals the longest: the last end, the first start
-        top = gain.max(0)
-        n = len(w)
-        end = n - 1 - (gain[::-1] >= top - 1e-9).argmax(0)
-        start = (before <= at[end, np.arange(w.shape[1])] + 1e-9).argmax(0)
+        top = gain.max(1)
+        end = w.shape[1] - 1 - (gain[:, ::-1] >= top[:, None] - 1e-9).argmax(1)
+        start = (before <= at[np.arange(len(w)), end][:, None] + 1e-9).argmax(1)
         return top, start, end
 
     def inside(self, j, start, end) -> np.ndarray:
@@ -839,8 +899,8 @@ def _box(s: _Sorted, terms: int) -> dict:
                     for i, r in trial.items():
                         if i != j and r is not None:
                             rest &= s.inside(i, *r)
-                    _, a, b = s.best(rest)
-                    trial[j] = (int(a[j]), int(b[j]))
+                    _, a, b = s.best(rest, item=j)
+                    trial[j] = (int(a[0]), int(b[0]))
                 if trial == before:
                     break
             keep = every.copy()
@@ -996,6 +1056,7 @@ def mt_ranges(table: dict, good: list[int], bad: list[int] | None = None, items:
     op = "mt_ranges"
     t = _Table(op, table, items, periods, turned)
     g, b = t.groups(good, bad)
+    t.notes += t.choice_note(g, b)
     if isinstance(terms, bool) or not 1 <= int(terms) <= 50:
         raise ValueError("%s: terms must be 1 to 50, got %r" % (op, terms))
     return _range_answer(t, g, b if bad is not None else None, _positive(miss_cost, "miss_cost", op), int(terms),
@@ -1057,9 +1118,9 @@ def _range_answer(t: _Table, g, b, cost, terms, allowed, turned) -> dict:
 # --------------------------------------------------------------------------------------------------------------------- #
 # All of it                                                                                                             #
 # --------------------------------------------------------------------------------------------------------------------- #
-def _fit_distance(t: _Table, g, b, shrink, cost, allowed) -> tuple:
+def _fit_distance(t: _Table, g, b, shrink, cost, allowed, most_missing) -> tuple:
     """Unit space with the items worth using, and the limit; what a fold of the check has to do again from the start."""
-    s = _build(t, g, shrink, [], look=False)
+    s = _build(t, g, shrink, [], most_missing, look=False)
     if len(b):
         y = _whole(s, t.x[b])
         if len(y):
@@ -1087,37 +1148,45 @@ def _narrowed(s: _Space, chosen: list, t: _Table, g, shrink) -> _Space:
     return part
 
 
-def _held_back(t, g, b, x, keep, shrink, cost, allowed, terms, folds) -> Optional[dict]:
+def _held_back(t, g, b, x, keep, shrink, cost, allowed, terms, folds, most_missing) -> Optional[dict]:
     """Everything made again without a part of the samples, and tried on that part. Which samples go wrong then, by distance and by box."""
     k = min(folds, len(g), len(b))
     if k < 2 or len(g) - math.ceil(len(g) / k) < _LEAST_GOOD:
         return None
     rng = np.random.default_rng(0)
     parts = [np.array_split(rng.permutation(v), k) for v in (g, b)]
-    by_md, by_box, score = (np.zeros(len(x), bool), np.zeros(len(x), bool), np.full(len(x), np.nan))
+    by_md, by_box, score, seen = (np.zeros(len(x), bool), np.zeros(len(x), bool), np.full(len(x), np.nan), np.zeros(len(x), bool))
     for i in range(k):
         test = np.concatenate([parts[0][i], parts[1][i]])
         tg, tb = np.setdiff1d(g, test), np.setdiff1d(b, test)
-        s, limit = _fit_distance(t, tg, tb, shrink, cost, allowed)
+        s, limit = _fit_distance(t, tg, tb, shrink, cost, allowed, most_missing)
         d = s.md_sq(t.x[test])
         score[test] = d / limit
         with np.errstate(invalid="ignore"):
             by_md[test] = d < limit
-        by_box[test] = _inside(x[test], _fit_box(x, keep, tg, tb, cost, terms))
+        ends = _fit_box(x, keep, tg, tb, cost, terms)
+        by_box[test], seen[test] = _inside(x[test], ends), _known(x[test], ends)
     from scipy import stats
     a, c = score[g], score[b]
     a, c = a[np.isfinite(a)], c[np.isfinite(c)]
     p = float(stats.mannwhitneyu(c, a, alternative="greater").pvalue) if a.size and c.size else math.nan
-    return {"folds": k, "md": by_md, "box": by_box, "p_value": p}
+    return {"folds": k, "md": by_md, "box": by_box, "p_value": p, "has_md": np.isfinite(score), "has_box": seen}
 
 
-def _wrong(t, g, b, stay) -> dict:
-    return {"dropped_good": t.labels[g[~stay[g]]], "missed_bad": t.labels[b[stay[b]]] if len(b) else None}
+def _known(x, ends) -> np.ndarray:
+    """Rows with a value for every item that has a limit."""
+    return np.isfinite(x[:, list(ends)]).all(1)
+
+
+def _wrong(t, g, b, stay, known) -> dict:
+    """The parts a condition gets wrong, and those it can say nothing about, because a value is missing: they do not pass, and are not good."""
+    return {"dropped_good": t.labels[g[~stay[g] & known[g]]], "missed_bad": t.labels[b[stay[b]]] if len(b) else None,
+            "unknown_good": t.labels[g[~known[g]]], "unknown_bad": t.labels[b[~known[b]]] if len(b) else None}
 
 
 def mt_optimize(table: dict, good: list[int], bad: list[int] | None = None, items: str | list[str] | None = None, miss_cost: float = 1.0,
                 allowed: float | None = None, terms: int = 3, turned: bool | None = None, shrink: float | None = None, periods: dict | None = None,
-                folds: int = 5) -> dict:
+                folds: int = 5, most_missing: float = 0.05, most_items: int | None = None) -> dict:
     """From good and bad samples to a condition: useful features, the limit of the distance, ranges, and what each of them gets wrong.
 
     Builds the unit space of the good parts, keeps the items with a gain (:func:`mt_items`), sets the limit of the distance (:func:`mt_limit`) and
@@ -1126,8 +1195,8 @@ def mt_optimize(table: dict, good: list[int], bad: list[int] | None = None, item
 
     Parameters
     ----------
-    table, good, items, turned, shrink, periods
-        As in :func:`mt_space`.
+    table, good, items, turned, shrink, periods, most_missing
+        As in :func:`mt_space`. When *items* is the answer of :func:`mt_items`, give other samples here than there; ``notes`` says when some are the same.
     bad : list of int, optional
         Numbers of the bad parts. Without them there is no choice of items, the limit comes from *allowed*, and nothing is said about what passes.
     miss_cost, terms
@@ -1136,13 +1205,16 @@ def mt_optimize(table: dict, good: list[int], bad: list[int] | None = None, item
         Share of the good parts that may be dropped by the limit of the distance, instead of the least loss. Without *bad*: 0.01.
     folds : int
         So many times a part of the samples is held back and everything is made again without it.
+    most_items : int, optional
+        With more items than this ``ValueError`` before the work begins, with the time it would take and another way. Default 200.
 
     Returns
     -------
     dict
         ``items`` (as from :func:`mt_items`; None without bad parts), ``space``, ``limit`` (as from :func:`mt_limit`), ``where_md`` (the condition on the column
         ``md_sq`` of ``table``), ``ranges`` (as from :func:`mt_ranges`), ``where`` (its condition for :func:`object_select`), ``table`` (with ``md_sq``),
-        ``compare``: for ``samples`` and for ``held_back`` the numbers of the ``dropped_good`` and ``missed_bad`` parts by ``md`` and by ``box``, and what the box
+        ``compare``: for ``samples`` and for ``held_back`` the numbers of the ``dropped_good`` and ``missed_bad`` parts by ``md`` and by ``box``,
+        ``unknown_good`` and ``unknown_bad`` (a value is missing: they do not pass, and are counted neither as right nor as dropped), and what the box
         gets wrong beyond the distance (``extra_dropped``, ``extra_missed``); ``held_back`` is None when there are too few samples.
         ``advice``: ``"box"`` (as good as the distance and easier to read), ``"md"`` (the box loses more), ``"none"`` (neither is better than
         keeping or dropping everything) or ``"good only"``; ``chance`` (how likely the held-back distances come out so without any
@@ -1166,11 +1238,15 @@ def mt_optimize(table: dict, good: list[int], bad: list[int] | None = None, item
     if isinstance(folds, bool) or not 2 <= int(folds) <= 100:
         raise ValueError("%s: folds must be 2 to 100, got %r" % (op, folds))
     allowed = None if allowed is None else _positive(allowed, "allowed", op, 1)
+    most_missing = _share(most_missing, op)
+    t.notes += t.choice_note(g, b)
     notes = t.notes
-    s = _build(t, g, shrink, notes)
+    s = _build(t, g, shrink, notes, most_missing)
+    missing = s.missing
     found = None
     if len(b):
-        found = {**_item_answer(s, t, g, b, _REPEATS), "left_out": s.left_out}
+        _not_too_many(s, _whole(s, t.x[b]), most_items, op, (_REPEATS + 1) * (int(folds) + 1))
+        found = {**_item_answer(s, t, g, b, _REPEATS), "samples": {"good": t.labels[g], "bad": t.labels[b]}, "left_out": s.left_out, "missing": missing}
         chosen = [s.names.index(n) for n in found["use"]]
         if len(chosen) < s.p:
             left, fixed = s.left_out, s.constant
@@ -1189,17 +1265,21 @@ def mt_optimize(table: dict, good: list[int], bad: list[int] | None = None, item
     bound = limit["limit"]
     with np.errstate(invalid="ignore"):
         by_md = shown["md_sq"] < bound
-    compare = {"samples": _side_by_side(t, g, b, by_md, _inside(x, ends)), "held_back": None}
+    compare = {"samples": _side_by_side(t, g, b, by_md, _inside(x, ends), np.isfinite(shown["md_sq"]), _known(x, ends)), "held_back": None}
+    unknown = [len(compare["samples"]["md"][k]) if len(v) else 0 for k, v in (("unknown_good", g), ("unknown_bad", b))]
+    if any(unknown):
+        notes.append("%d good and %d bad parts have no distance, because a value is missing: they are unknown, not good, and where_md does not let them pass"
+                     % tuple(unknown))
     advice, chance = "good only", math.nan
     if len(b):
-        check = _held_back(t, g, b, x, keep, shrink, cost, allowed, terms, int(folds))
+        check = _held_back(t, g, b, x, keep, shrink, cost, allowed, terms, int(folds), most_missing)
         judged = compare["samples"]
         if check is None:
             notes.append("too few samples to hold some back: how the conditions do on new parts is not known")
         else:
-            judged = compare["held_back"] = {"folds": check["folds"], **_side_by_side(t, g, b, check["md"], check["box"])}
+            judged = compare["held_back"] = {"folds": check["folds"], **_side_by_side(t, g, b, check["md"], check["box"], check["has_md"], check["has_box"])}
             chance = check["p_value"]
-        md, one = (len(judged[k]["dropped_good"]) + cost * len(judged[k]["missed_bad"]) for k in ("md", "box"))
+        md, one = (len(judged[k]["dropped_good"]) + len(judged[k]["unknown_good"]) + cost * len(judged[k]["missed_bad"]) for k in ("md", "box"))
         nothing = min(len(g), cost * len(b))
         if min(md, one) >= nothing:
             advice = "none"
@@ -1213,6 +1293,6 @@ def mt_optimize(table: dict, good: list[int], bad: list[int] | None = None, item
             "notes": list(dict.fromkeys(notes + limit["notes"] + box["notes"] + t.direction_note(g, s.names, turned)))}
 
 
-def _side_by_side(t, g, b, by_md, by_box) -> dict:
-    return {"md": _wrong(t, g, b, by_md), "box": _wrong(t, g, b, by_box), "extra_dropped": t.labels[g[by_md[g] & ~by_box[g]]],
+def _side_by_side(t, g, b, by_md, by_box, has_md, has_box) -> dict:
+    return {"md": _wrong(t, g, b, by_md, has_md), "box": _wrong(t, g, b, by_box, has_box), "extra_dropped": t.labels[g[by_md[g] & ~by_box[g]]],
             "extra_missed": t.labels[b[~by_md[b] & by_box[b]]] if len(b) else None}
