@@ -539,7 +539,7 @@ def arm_clearance(arm: dict, q_rad, *, floor_z_m=None, sheet_pose=None, sheet_si
     The rods are ``arm["body"]`` (``arm_preset``: they enclose the published surfaces of the arm) or, with ``radius_m``, the lines
     between the joints with that radius. ``floor_z_m`` is a level plane that the base stands on. ``sheet_pose`` (4 x 4, z
     out of the sheet, as in :func:`arm_writing_path`) and ``sheet_size_m`` ((x0, x1), (y0, y1)) give a flat rectangle; the
-    rod ``tool`` is left out there, since its tip has to touch it. The tool is a rod from where it starts to the tip. Where
+    tool is left out there, since its tip has to touch it (a part of the body that is only called ``tool`` is not). The tool is a rod from where it starts to the tip. Where
     :func:`armkin.arm_with_tool` was given an ``offset_m``, a second rod ``tool mount`` of the same radius goes straight from the flange
     (the origin of the last link) to that start, and is compared with everything, the sheet too: something has to hold the tool there.
     If yours is held by a thicker or bent part, the gap of that part is not in it. ``mounted`` names the rods that stand on the floor by design and are
@@ -566,6 +566,10 @@ def arm_clearance(arm: dict, q_rad, *, floor_z_m=None, sheet_pose=None, sheet_si
     an open surface nothing about its inside. Grippers are added by :func:`armcell.arm_with_rods`,
     held parts by :func:`armcell.arm_attach`; what may touch such a part is counted in ``pairs`` as ``allowed``.
 
+    A name changes no gap: parts are told apart by their place in the arm. A name in ``mounted``, ``leave_out`` or ``touch`` means every part of the body
+    that has it, or all of a held part. One that means the tool and a part of the body too is refused. The rods of a held part ``bar`` are
+    listed as ``bar 0``, ``bar 1`` ..., as ``bar 0 (held)`` where something else has that name.
+
     Returned: per check (``floor``, ``sheet``, ``self``, ``things``) a dict with ``gap_m``, ``index`` (row of ``q_rad``) and ``parts``;
     None where nothing was asked or no pair can change; ``fixed`` (list of ``parts``, ``gap_m``), ``left_out``
     (list of ``parts``, ``rows``), ``parts`` (names of all rods), ``mounted`` and ``pairs``: how many pairs were ``compared``,
@@ -577,23 +581,82 @@ def arm_clearance(arm: dict, q_rad, *, floor_z_m=None, sheet_pose=None, sheet_si
     """
     rows, out, _ = _gap_rows(arm, q_rad, floor_z_m, sheet_pose, sheet_size_m, tool_radius_m, radius_m, mounted, things,
                              leave_out)
-    del out["seams"]                                   # only for armplan
-    for key, found in rows.items():
+    del out["ids"]                                     # only for armplan
+    for key, found in _by_label(rows, out["names"]).items():
         if found:
             g, i, parts = min(((float(np.nanmin(v)), int(np.nanargmin(v)), p) for v, p in found), key=lambda x: x[0])
             out[key] = {"gap_m": g, "index": i, "parts": parts}
     for name in out["each"]:
-        found = [(v, p[0]) for v, p in rows["things"] if p[1] == name]
+        found = [(v, out["names"][p[0]]) for v, p in rows["things"] if p[1] == name]
         if found:
             g, i, part = min(((float(v.min()), int(v.argmin()), p) for v, p in found), key=lambda x: x[0])
             out["each"][name] = {"gap_m": g, "index": i, "part": part}
+    del out["names"]
     return out
+
+
+class _Part(NamedTuple):
+    """One rod of an arm. Its number in the list of :func:`_parts` is what it is known by; the name is only shown and asked for."""
+
+    name: str
+    kind: str                                          # "joint" (a line between two joints), "body", "held", "tool" or "mount"
+    of: str                                            # the held part it belongs to
+    link: int                                          # moves with this link, 0 = the base
+    a: tuple | None                                    # both ends in the frame of that link; None for "joint"
+    b: tuple | None
+    r: float
+
+
+def _parts(arm, r_tool: float, r_joint=None) -> list:
+    """All rods of an arm, always in the same order: links, held parts, tool, mount of the tool."""
+    if r_joint is not None:
+        out = [_Part("joint %d - %d" % (i + 1, i + 2), "joint", "", i + 1, None, None, r_joint) for i in range(arm["n"])]
+    else:
+        out = [_Part(name, "body", "", k, a, b, r) for name, k, a, b, r in arm.get("body") or ()]
+    at, tip = np.asarray(arm.get("tool_start", (0.0, 0.0, 0.0)), float), np.asarray(arm["tool"], float)[:3, 3]      # in the frame of the last link
+    tool = [_Part("tool", "tool", "", arm["n"], tuple(at.tolist()), tuple(tip.tolist()), r_tool)] if np.linalg.norm(tip - at) > 1e-9 else []
+    if np.linalg.norm(at) > 1e-9:
+        tool.append(_Part("tool mount", "mount", "", arm["n"], (0.0, 0.0, 0.0), tuple(at.tolist()), r_tool))
+    held = arm.get("attached", {})
+    taken = {p.name for p in (*out, *tool)} | set(held)
+    for name, x in held.items():
+        for rod, k, a, b, r in x["rods"]:
+            label, n = rod, 1
+            while label in taken:
+                label, n = "%s (held%s)" % (rod, "" if n == 1 else " %d" % n), n + 1
+            taken.add(label)
+            out.append(_Part(label, "held", name, k, a, b, r))
+    return out + tool
+
+
+def _called(parts, name, what: str, rods: bool = True) -> list:
+    """The numbers of the parts that a name given by the user means. One rod of a held part comes last (and only with ``rods``):
+    its name was made here and must not stand in the way of one that was given."""
+    ways = (("a part of the body", [i for i, p in enumerate(parts) if p.kind in ("body", "joint") and p.name == name]),
+            ("a held part", [i for i, p in enumerate(parts) if p.kind == "held" and p.of == name]),
+            ("the tool", [i for i, p in enumerate(parts) if p.kind in ("tool", "mount") and p.name == name]))
+    ways = [w for w in ways if w[1]]
+    if len(ways) > 1:
+        raise ValueError("%s names %r, which is %s; give the part of the body another name" % (what, name, " and also ".join(w[0] for w in ways)))
+    return ways[0][1] if ways else [i for i, p in enumerate(parts) if rods and p.kind == "held" and p.name == name]
+
+
+def _pairs_called(parts, pairs, what: str) -> list:
+    """Pairs (part, thing) of the user as (number, thing); those whose part does not exist come back as they were."""
+    return [x for p in pairs for x in ([(i, p[1]) for i in _called(parts, p[0], what)] or [tuple(p)])]
+
+
+def _by_label(rows, names) -> dict:
+    """The gaps of :func:`_gap_rows` with names in the place of numbers."""
+    put = {"things": lambda p: (names[p[0]], p[1]), "self": lambda p: (names[p[0]], names[p[1]])}
+    return {key: [(v, put.get(key, names.__getitem__)(p)) for v, p in found] for key, found in rows.items()}
 
 
 def _gap_rows(arm, q_rad, floor_z_m, sheet_pose, sheet_size_m, tool_radius_m, radius_m, mounted, things=None,
               leave_out=(), known=None):
     """The gaps behind :func:`arm_clearance`: per check a list of (gap in every row, what); its answer without them;
-    and the rows in which a pair of parts could not be compared. With ``known`` (the pairs with a fixed distance, the seams), as found
+    and the rows in which a pair of parts could not be compared. Parts are numbers here, those of :func:`_parts` (``names`` in the answer
+    has their names). With ``known`` (``ids`` of an answer: the pairs with a fixed distance, the seams, the parts there are), as found
     before for the whole ranges: no gap is nan; a rod shorter than its seam counts with its far end, and the third answer says for
     each pair in which rows this was so (1 = the first rod, 2 = the second, 3 = both)."""
     arm = _check_arm(arm)
@@ -612,47 +675,42 @@ def _gap_rows(arm, q_rad, floor_z_m, sheet_pose, sheet_size_m, tool_radius_m, ra
     q = np.concatenate([q, more])
     axes, links, tip = _forward(arm, q)
     frames = np.concatenate([np.tile(np.asarray(arm.get("base", np.eye(4))), (len(q), 1, 1, 1)), links], axis=1)
-    rods = []
-    if radius_m is not None:
-        r = _positive("radius_m", radius_m)
-        X = np.concatenate([axes[:, :, :3, 3], links[:, -1:, :3, 3]], axis=1)
-        for i in range(X.shape[1] - 1):
-            if np.linalg.norm(X[:, i + 1] - X[:, i], axis=1).max() > 1e-9:
-                rods.append(("joint %d - %d" % (i + 1, i + 2), X[:, i], X[:, i + 1], r))
-    elif arm.get("body"):
-        for name, k, a, b, r in arm["body"]:
-            F = frames[:, k]
-            rods.append((name, F[:, :3, :3] @ np.array(a, float) + F[:, :3, 3], F[:, :3, :3] @ np.array(b, float) + F[:, :3, 3], r))
-    else:
+    if radius_m is None and not arm.get("body"):
         raise ValueError("arm_clearance: this arm has no body; give radius_m, the thickness of its links")
+    parts = _parts(arm, r_tool, None if radius_m is None else _positive("radius_m", radius_m))
+    names, kind = [p.name for p in parts], [p.kind for p in parts]
+    X = np.concatenate([axes[:, :, :3, 3], links[:, -1:, :3, 3]], axis=1)
+    rods = []                                          # (number, start, end, radius)
+    for i, p in enumerate(parts):
+        if p.kind == "joint":                          # one that never has a length is no part; which these are does not depend on the rows
+            if i in known[2] if known is not None else np.linalg.norm(X[:, i + 1] - X[:, i], axis=1).max() > 1e-9:
+                rods.append((i, X[:, i], X[:, i + 1], p.r))
+        else:
+            F = frames[:, p.link]
+            rods.append((i, *(F[:, :3, :3] @ np.array(e, float) + F[:, :3, 3] for e in (p.a, p.b)), p.r))
+    there = {rod[0] for rod in rods}
     held = arm.get("attached", {})
     allowed = set()                                    # rods of one held part, and what may touch it
-    for x in held.values():
-        for name, k, a, b, r in x["rods"]:
-            F = frames[:, k]
-            rods.append((name, F[:, :3, :3] @ np.array(a, float) + F[:, :3, 3], F[:, :3, :3] @ np.array(b, float) + F[:, :3, 3], r))
-        mine = [r[0] for r in x["rods"]]
-        allowed |= {(a, b) for a in (*mine, *x["touch"]) for b in mine} | {(a, b) for a in mine for b in x["touch"]}
+    for name, x in held.items():
+        mine = [i for i, p in enumerate(parts) if p.kind == "held" and p.of == name]
+        touch = [i for t in x["touch"] for i in _called(parts, t, "arm_clearance: touch of %r" % name, rods=False)]
+        allowed |= {(min(i, j), max(i, j)) for i in mine for j in (*mine, *touch)}
     size = _char_length(arm)
-    at = np.asarray(arm.get("tool_start", (0.0, 0.0, 0.0)), float)      # in the frame of the last link
-    flange, bent = links[:, -1, :3, 3], np.linalg.norm(at) > 1e-9
-    begin = links[:, -1, :3, :3] @ at + flange if bent else flange
-    if np.linalg.norm(np.asarray(arm["tool"])[:3, 3] - at) > 1e-9:
-        rods.append(("tool", begin, tip[:, :3, 3], r_tool))
-    if bent:
-        rods.append(("tool mount", flange, begin, r_tool))
+    flange, bent = links[:, -1, :3, 3], "mount" in kind
+    begin = links[:, -1, :3, :3] @ np.asarray(arm["tool_start"], float) + flange if bent else flange
 
     if mounted is None or isinstance(mounted, str):
         mounted = () if mounted is None else (mounted,)
     if not isinstance(mounted, (tuple, list, set, frozenset)):
         raise ValueError("arm_clearance: mounted must be names of parts, got %r" % (mounted,))
     mounted = tuple(mounted)
-    unknown = [m for m in mounted if m not in [rod[0] for rod in rods]]
+    stands = {m: there.intersection(_called(parts, m, "arm_clearance: mounted")) for m in mounted}
+    unknown = [m for m in mounted if not stands[m]]
     if unknown:
-        raise ValueError("arm_clearance: mounted names %s; the parts are %s" % (unknown, [rod[0] for rod in rods]))
-    every, rods = rods, [(name, a[:n_q], b[:n_q], r) for name, a, b, r in rods]
+        raise ValueError("arm_clearance: mounted names %s; the parts are %s" % (unknown, [names[rod[0]] for rod in rods]))
+    every, rods = rods, [(i, a[:n_q], b[:n_q], r) for i, a, b, r in rods]
     out = {"floor": None, "sheet": None, "self": None, "self_complete": True, "fixed": [], "left_out": [], "mounted": mounted,
-           "parts": tuple(rod[0] for rod in rods), "rows_out_of_range": tuple(outside.tolist()), "notes": []}
+           "parts": tuple(names[rod[0]] for rod in rods), "rows_out_of_range": tuple(outside.tolist()), "notes": []}
     if len(outside):
         out["notes"].append(_outside(lim, q[:n_q], outside))
     found = {"floor": [], "sheet": [], "self": [], "things": []}
@@ -665,18 +723,19 @@ def _gap_rows(arm, q_rad, floor_z_m, sheet_pose, sheet_size_m, tool_radius_m, ra
             out["notes"] += said + _units(arm, things)
         if isinstance(leave_out, str) or not all(isinstance(p, (tuple, list)) and len(p) == 2 for p in leave_out):
             raise ValueError("arm_clearance: leave_out must be pairs (part, thing), got %r" % (leave_out,))
-        skip = set(_by_name(arm, leave_out))
-        wrong = [p for p in skip if p[0] not in out["parts"] or p[1] not in things]
+        skip = set(_pairs_called(parts, leave_out, "arm_clearance: leave_out"))
+        wrong = [(names[p[0]] if p[0] in there else p[0], p[1]) for p in skip if p[0] not in there or p[1] not in things]
         if wrong:
             raise ValueError("arm_clearance: leave_out names %s; the parts are %s, the things %s" % (wrong, out["parts"], tuple(things)))
-        out["leave_out"], out["each"] = tuple(sorted(skip)), dict.fromkeys(things)
-        found["things"] = [(_to_thing(a, b, x) - r, (name, key)) for key, x in things.items() for name, a, b, r in rods
-                           if (name, key) not in skip]
+        out["leave_out"], out["each"] = tuple(sorted({(names[i], key) for i, key in skip})), dict.fromkeys(things)
+        found["things"] = [(_to_thing(a, b, x) - r, (i, key)) for key, x in things.items() for i, a, b, r in rods if (i, key) not in skip]
     apart = set() if radius_m is not None else {tuple(p) for p in arm.get("apart", ())}
     out["apart"] = tuple(sorted(apart))
+    body = [p.name for p in parts if p.kind == "body"]
+    far = {(body.index(m), body.index(k)) for m, k in apart if body.count(m) == 1 == body.count(k)}      # said of two parts of the body, not of two of one name
     if floor_z_m is not None:
         z = float(_finite("floor_z_m", floor_z_m, ()))
-        found["floor"] = [(np.minimum(a[:, 2], b[:, 2]) - r - z, name) for name, a, b, r in rods if name not in mounted]
+        found["floor"] = [(np.minimum(a[:, 2], b[:, 2]) - r - z, i) for i, a, b, r in rods if not any(i in s for s in stands.values())]
     if (sheet_pose is None) != (sheet_size_m is None):
         raise ValueError("sheet_pose and sheet_size_m belong together")
     if sheet_pose is not None:
@@ -687,23 +746,24 @@ def _gap_rows(arm, q_rad, floor_z_m, sheet_pose, sheet_size_m, tool_radius_m, ra
         H = H.copy()
         H[:3, 3] += H[:3, :2] @ S.mean(axis=1)         # a box without thickness, at the centre of the sheet
         flat = np.append((S[:, 1] - S[:, 0]) / 2, 0.0)
-        found["sheet"] = [(_to_box(a, b, H, flat) - r, name) for name, a, b, r in rods if name != "tool"]
+        found["sheet"] = [(_to_box(a, b, H, flat) - r, i) for i, a, b, r in rods if kind[i] != "tool"]
     rows, cut, seams, short = found["self"], np.zeros(n_q, bool), {}, {}
-    spared = 0
+    spared, told, still, gone_in, through = 0, 0, set(), set(), set()
     for i, (m, a, b, r) in enumerate(every):
         for k, c, d, s in every[i + 1:]:
             if (m, k) in allowed:
                 spared += 1
                 continue
-            if (m, k) in apart or known is not None and (m, k) in known[0]:
+            if (m, k) in far or known is not None and (m, k) in known[0]:
+                told += (m, k) in far
                 continue
-            stiff = (m, k) == ("tool", "tool mount")   # one part, bent at the start of the tool
+            stiff = kind[m] == "tool"                  # with its mount one part, bent at the start of the tool
             if known is not None:
                 seam = known[1][m, k]
             else:
-                seam = None if stiff else _seam(a, b, flange, flange) if bent and k in ("tool", "tool mount") else _seam(a, b, c, d)
-            if bent and k in ("tool", "tool mount") and not stiff:
-                gap, few = _pair_bent(a, b, flange, begin, tip[:, :3, 3], r + s, seam)[k == "tool mount"]
+                seam = None if stiff else _seam(a, b, flange, flange) if bent and kind[k] in ("tool", "mount") else _seam(a, b, c, d)
+            if bent and kind[k] in ("tool", "mount") and not stiff:
+                gap, few = _pair_bent(a, b, flange, begin, tip[:, :3, 3], r + s, seam)[kind[k] == "mount"]
             else:
                 gap, few = _pair(a, b, c, d, r + s, seam)
             if known is not None:
@@ -716,23 +776,26 @@ def _gap_rows(arm, q_rad, floor_z_m, sheet_pose, sheet_size_m, tool_radius_m, ra
             cut |= np.isnan(gap[:n_q])
             gone = int(np.isnan(gap[:n_q]).sum())
             if gone:
-                out["left_out"].append({"parts": (m, k), "rows": gone})
+                out["left_out"].append({"parts": (names[m], names[k]), "rows": gone})
+                gone_in.add((m, k))
             if gone == n_q:
                 continue
             if np.nanmax(gap) - np.nanmin(gap) < 1e-7 * size:
-                out["fixed"].append({"parts": (m, k), "gap_m": float(np.nanmin(gap) - r - s)})
+                out["fixed"].append({"parts": (names[m], names[k]), "gap_m": float(np.nanmin(gap) - r - s)})
+                still.add((m, k))
+                if out["fixed"][-1]["gap_m"] < 0:
+                    through |= {(parts[i].of, names[j]) for i, j in ((m, k), (k, m)) if kind[i] == "held"}
             else:
                 rows.append((gap[:n_q] - r - s, (m, k)))
+    out["names"] = names
     if known is not None:
         return found, out, short
     lost = sum(x["rows"] == n_q for x in out["left_out"])
     out["self_complete"] = not out["left_out"]
-    out["pairs"] = {"compared": len(rows), "fixed": len(out["fixed"]), "apart": len(apart), "allowed": spared, "left_out": lost, "all": len(every) * (len(every) - 1) // 2,
+    out["pairs"] = {"compared": len(rows), "fixed": len(out["fixed"]), "apart": told, "allowed": spared, "left_out": lost, "all": len(every) * (len(every) - 1) // 2,
                     "left_out_in_some_rows": len(out["left_out"]) - lost}
-    out["seams"] = seams
-    of = {r[0]: name for name, x in held.items() for r in x["rods"]}
-    through = sorted({(of[p], o) for x in out["fixed"] if x["gap_m"] < 0 for p, o in (x["parts"], x["parts"][::-1]) if p in of})
-    out["notes"] += ["%s: goes through %s in the hand, which is not named in touch" % p for p in through]
+    out["ids"] = (still, seams, there, gone_in)
+    out["notes"] += ["%s: goes through %s in the hand, which is not named in touch" % p for p in sorted(through)]
     return found, out, cut
 
 
