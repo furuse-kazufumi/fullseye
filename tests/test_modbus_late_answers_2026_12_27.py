@@ -65,6 +65,10 @@ class Plc:
             c.close()
 
     def close(self):
+        try:
+            self.s.shutdown(socket.SHUT_RDWR)                             # Linux: close() alone lets the waiting accept() take one more
+        except OSError:
+            pass                                                          # Windows: not connected; there close() is enough
         self.s.close()
 
 

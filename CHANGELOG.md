@@ -213,7 +213,8 @@ After a timeout a write that the device refused could count as done, and a read 
 answer has to fit the request. If it does not, or none comes, `CommError` is raised (after a timeout it is a `TimeoutError` too);
 over TCP the connection is closed and the next call makes a new one. The message says that a write without an answer may have been
 carried out. A read answered with too few or too many values is refused; before, it returned what there was. On a serial line the
-next call after a failure waits until the line is quiet.
+next call after a failure waits until the line is quiet. A device that answers with another unit number than the one asked for is
+refused now; before, its answers were taken: set `unit` to the number it answers with.
 
 ### The lines to a PLC
 

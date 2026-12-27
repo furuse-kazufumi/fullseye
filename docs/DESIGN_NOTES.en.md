@@ -1931,12 +1931,12 @@ This repository records *why* things are the way they are in **comments in the s
 
 ## `fullseye_comm.py`
 
-- **L393** _(ja)_ — ★CRC は**公表された検査値**で裏を取る。CRC-16/MODBUS の諸元は ``width=16 poly=0x8005 init=0xffff refin=true refout=true xorout=0x0000 check=0x4b37``(CRC catalogue)—— ``check`` は ASCII ``"123456789"`` の CRC である。 自分で作った入力の往復だけで試すと、**反射入力と反射出力を同時に取り違えた実装が 緑になる**(自分で包んで自分で開けるので、向きの誤りが打ち消し合う)。 外の値と突き合わせて初めて、線の向こうの装置と話が通じることが言える。
-- **L641** _(ja)_ — ★表は 1 つに畳む —— 同じ PDU 処理を RTU の装置役 (:class:`ModbusRtuLoopback`)でも使う。2 つ書くと、FC を足した ときに片方だけ増える。
-- **L751** _(ja)_ — ★``modbus-rtu`` は 2026-09-25 まで「名簿に載るだけ」の行で、開こうとすると 「pymodbus を入れて直接使え」と断っていた。だが RTU は Modbus TCP と**同じ PDU** を別の框で包んだものにすぎず、その PDU の組み立てと解釈は**既にここに在って 単体試験も付いていた**。足りなかったのは框(アドレス + CRC)と線の口だけで、 断り続ける理由は無かった —— **名簿は「持っていないもの」だけでなく、 「持っているのに繋いでいないもの」も隠す。**
-- **L764** _(ja)_ — ★**断り文句が「install 'None'」と言っていた。** `cclink` は pure-python の master が存在しないので pip 名も import 名も持たない —— そこを場合分けせずに 書式へ流し込んだ結果、`open_channel("cclink")` は 「install 'None' and use the None client directly」と答えていた。 **入っていないものを名指しする口は、名指しできない相手で必ず崩れる。** 2026-09-25、`device.open_driver` を足すときに同じ分岐を書いて気づいた(隣の 層を直したら、元の層を読み返すこと)。
-- **L771** _(ja)_ — ★もう 1 つ: 相手が**入っている**ときに「install しろ」と言っていた。入って いるのに入れろと言う案内は、読んだ人をそこで止める。
-- **L817** _(ja)_ — ★同梱の顔ぶれを**ここで**凍らせる(名簿を全部登録し終えた後)。これより前に 呼ぶと空を覚えてしまい、``unregister`` が同梱の protocol を消せてしまう。
+- **L461** _(ja)_ — ★CRC は**公表された検査値**で裏を取る。CRC-16/MODBUS の諸元は ``width=16 poly=0x8005 init=0xffff refin=true refout=true xorout=0x0000 check=0x4b37``(CRC catalogue)—— ``check`` は ASCII ``"123456789"`` の CRC である。 自分で作った入力の往復だけで試すと、**反射入力と反射出力を同時に取り違えた実装が 緑になる**(自分で包んで自分で開けるので、向きの誤りが打ち消し合う)。 外の値と突き合わせて初めて、線の向こうの装置と話が通じることが言える。
+- **L733** _(ja)_ — ★表は 1 つに畳む —— 同じ PDU 処理を RTU の装置役 (:class:`ModbusRtuLoopback`)でも使う。2 つ書くと、FC を足した ときに片方だけ増える。
+- **L843** _(ja)_ — ★``modbus-rtu`` は 2026-09-25 まで「名簿に載るだけ」の行で、開こうとすると 「pymodbus を入れて直接使え」と断っていた。だが RTU は Modbus TCP と**同じ PDU** を別の框で包んだものにすぎず、その PDU の組み立てと解釈は**既にここに在って 単体試験も付いていた**。足りなかったのは框(アドレス + CRC)と線の口だけで、 断り続ける理由は無かった —— **名簿は「持っていないもの」だけでなく、 「持っているのに繋いでいないもの」も隠す。**
+- **L856** _(ja)_ — ★**断り文句が「install 'None'」と言っていた。** `cclink` は pure-python の master が存在しないので pip 名も import 名も持たない —— そこを場合分けせずに 書式へ流し込んだ結果、`open_channel("cclink")` は 「install 'None' and use the None client directly」と答えていた。 **入っていないものを名指しする口は、名指しできない相手で必ず崩れる。** 2026-09-25、`device.open_driver` を足すときに同じ分岐を書いて気づいた(隣の 層を直したら、元の層を読み返すこと)。
+- **L863** _(ja)_ — ★もう 1 つ: 相手が**入っている**ときに「install しろ」と言っていた。入って いるのに入れろと言う案内は、読んだ人をそこで止める。
+- **L909** _(ja)_ — ★同梱の顔ぶれを**ここで**凍らせる(名簿を全部登録し終えた後)。これより前に 呼ぶと空を覚えてしまい、``unregister`` が同梱の protocol を消せてしまう。
 
 ## `g1_policy_bridge.py`
 
@@ -3571,7 +3571,7 @@ This repository records *why* things are the way they are in **comments in the s
 - **L9826** _(ja)_ — ★2026-10-19: 最適化後の処方(R = inf)を返す
 - **L9828** _(ja)_ — ★2026-10-20: 解を解いた・解を外した・afocal の・像面を曲げた処方(R = inf、object_mm = inf)と、 その解の一覧(R = inf の行)を返す
 - **L9851** _(ja)_ — ★2026-10-11(tests/test_ledger_contracts.py が初めて全台帳 op を呼んで挙げた分のうち、 **docstring が非有限を名指ししている**もの)。どれも「無い・測れない・届かない」を 0 で埋めず nan / inf で言う設計で、実際に非有限だった欄と docstring の欄が一致する ことを 1 本ずつ確かめた。docstring に書かれていない非有限(world_camera の depth の inf など)は**載せていない** —— 台帳の負債(docs/LEDGER_CONTRACT_DEBT.json)に残る。
-- **L9985** _(ja)_ — ★2026-10-07: プロセスごとに分ける。固定名だと xdist の別ワーカーが同じ捨て場を共有し、片方の テストが「中身を消してから、何か落ちたことを確かめる」間に相手が消す/書く(Windows では開いている ファイルの unlink が PermissionError)。
+- **L9986** _(ja)_ — ★2026-10-07: プロセスごとに分ける。固定名だと xdist の別ワーカーが同じ捨て場を共有し、片方の テストが「中身を消してから、何か落ちたことを確かめる」間に相手が消す/書く(Windows では開いている ファイルの unlink が PermissionError)。
 
 ## `tools/chain_mine.py`
 
