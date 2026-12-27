@@ -51,7 +51,7 @@ class Path:
             if s["mirror"]:
                 sign = -sign
             z += sign * (s["t"] or 0.0)
-        media = [system["index_object"]] + [s["n"] for s in surf]
+        media = [RT._object_medium(system)] + [s["n"] for s in surf]
         index = np.array([[index_of(m, w) for w in waves] for m in media])
         for i, s in enumerate(surf):
             if s["mirror"]:                                      # light stays in the medium in front of a mirror
@@ -239,6 +239,17 @@ def trace(path, P, D, wave, upto=None, apertures=True, keep=True):
         out.why, out.at, out.path, out.opl, out.stub = why, at, length, opl, stub
         out.L, out.M, out.N = np.where(gone, np.nan, L), np.where(gone, np.nan, M), np.where(gone, np.nan, N)
     return out
+
+
+def _to_plane(path, got, distance, curved=True):
+    """How far along each ray (mm, negative: backwards) from the last surface to the image at *distance* behind the last vertex, wherever the
+    drawing ends. *curved*: with the curvature of the image surface, which belongs to light from the object side."""
+    z = path.z[-1] + path.end * distance
+    with np.errstate(all="ignore"):
+        if path.image_c == 0.0 or not curved:
+            return (z - got.z[-2]) / got.N
+        P = np.array([got.x[-2], got.y[-2], path.end * (got.z[-2] - z)]).T
+        return RT._intersect_conic(P, np.array([got.L, got.M, path.end * got.N]).T, path.image_c, path.image_k)
 
 
 # --------------------------------------------------------------------------- #

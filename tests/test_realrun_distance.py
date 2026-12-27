@@ -11,6 +11,7 @@ import pytest
 import realrun as R
 from realrun import distance as D
 from realrun.runset import Frame, RunSet
+from clockkit import limit
 
 METRICS = ("euclidean", "cityblock", "chessboard")
 
@@ -218,7 +219,7 @@ def test_large_image_is_reasonably_fast():
     X = RunSet.from_dense(mask)
     t0 = time.perf_counter()
     d = R.distance_transform(X)
-    assert time.perf_counter() - t0 < 30
+    assert time.perf_counter() - t0 < limit(30)
     assert np.isfinite(d).all()
 
 

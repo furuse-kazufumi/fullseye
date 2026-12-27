@@ -284,6 +284,8 @@ def _fake_demo(monkeypatch, *, failing_tool=None, final_refused=True):
             is_error = name == failing_tool or (name == "fullseye_apply" and final_refused)
             result = {"content": [{"type": "text", "text": name}], "isError": is_error,
                       "structuredContent": {"handle": "fake-handle"}}
+            if name == "fullseye_pipeline":                  # as the real server: the count, and the region that was counted
+                result["structuredContent"]["last_array_handle"] = "fake-region"
         return {"jsonrpc": "2.0", "id": request["id"], "result": result}
 
     monkeypatch.setattr(server, "write_message", write_message)

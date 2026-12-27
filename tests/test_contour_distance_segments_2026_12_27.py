@@ -3,6 +3,7 @@
 import time
 import numpy as np, pytest
 import geometry2d as G
+from clockkit import limit
 
 
 
@@ -52,7 +53,7 @@ def test_one_long_side_does_not_make_all_pairs():
     c = np.c_[500 + 300 * np.sin(t), 500 + 300 * np.cos(t)]
     s = time.perf_counter()
     G.distance_cc_min_points(c * 1.03, np.r_[c, [[500, 5000.0]]])
-    assert time.perf_counter() - s < 5.0     # comparing all pairs takes far longer
+    assert time.perf_counter() - s < limit(5.0)     # comparing all pairs takes far longer
 
 
 

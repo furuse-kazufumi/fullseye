@@ -192,17 +192,25 @@ def _track(data, trak):
     matrix = struct.unpack_from(">4i", data, head + (52 if data[head] == 1 else 40)), struct.unpack_from(">2i", data, head + (52 if data[head] == 1 else 40) + 12)
     a, b = matrix[0][0], matrix[0][1]
     turn = int(round(math.degrees(math.atan2(b, a)) / 90.0)) * 90 % 360 if a or b else 0
-    length = float(np.median(np.diff(shown))) if len(shown) > 1 else float(lengths[-1])
-    return {"times": (shown - shown[0]) / rate, "keys": np.flatnonzero(key), "turn": turn, "duration": float(shown[-1] - shown[0] + max(length, 1)) / rate}
+    length = float(lengths[order][good][-1])                     # the last frame may stay longer than the others
+    if length <= 0:
+        length = float(np.median(np.diff(shown))) if len(shown) > 1 else 1.0
+    end = float(shown[-1]) + max(length, 1.0)
+    if last is not None and abs(last - end) > rate / movie_rate:  # the edit list says it, too, in coarser steps: only a true difference counts
+        end = max(last, float(shown[-1]) + 1.0)
+    return {"times": (shown - shown[0]) / rate, "keys": np.flatnonzero(key), "turn": turn, "duration": (end - float(shown[0])) / rate}
 
 
-def _from_stamps(stamps, key):
+def _from_stamps(stamps, key, lengths=None):
+    """*lengths*: seconds of each packet, 0 where the file does not say it; only that of the last frame is needed."""
     stamps = np.asarray(stamps, np.float64)
     order = np.argsort(stamps, kind="stable")
     times = stamps[order] - stamps[order[0]]
     if len(times) > 1 and not np.all(np.diff(times) > 0):        # no usable times in the file: a constant rate takes their place
         return None
-    length = float(np.median(np.diff(times))) if len(times) > 1 else 1 / STILL_RATE
+    length = float(lengths[order[-1]]) if lengths is not None else 0.0
+    if length <= 0:
+        length = float(np.median(np.diff(times))) if len(times) > 1 else 1 / STILL_RATE
     return {"times": times, "keys": np.flatnonzero(np.asarray(key, bool)[order]), "turn": 0, "duration": float(times[-1]) + length}
 
 
@@ -232,6 +240,7 @@ class Reader:
 
     count, duration, turn, note, name = 0, 0.0, 0, "", ""
     keys = None
+    exact = True                                                 # are ``times`` and ``count`` the true ones, or an estimate until the file is indexed?
     passed = (0, 0.0)                                            # frames that the last read had to go through, and the seconds for it
 
     def _timing(self, times, duration):
@@ -241,6 +250,15 @@ class Reader:
     def _constant(self, count, rate):
         rate = rate if rate and math.isfinite(rate) and 0 < rate < 1e6 else STILL_RATE
         self._timing(np.arange(count) / rate, count / rate)
+
+    def _told(self, count, rate, times):
+        """The times that the caller gives, else a constant rate."""
+        if times is None:
+            return self._constant(count, rate)
+        times = np.asarray(times, np.float64)
+        if times.shape != (count,) or not np.isfinite(times).all() or (np.diff(times) <= 0).any():
+            raise ValueError("times needs %d rising numbers in seconds, one for each frame" % count)
+        return self._timing(times - times[0], times[-1] - times[0] + (np.median(np.diff(times)) if len(times) > 1 else 1 / STILL_RATE))
 
     def check(self, n):
         if not 0 <= n < self.count:
@@ -390,7 +408,7 @@ class FfmpegReader(Reader):
         self.lead = lead[0][0] if lead else 0.0                  # the sound may begin before the picture
         if found is None and index:
             lines = self._packets(path)
-            found = _from_stamps([t for t, _k in lines], [k for _t, k in lines]) if lines else None
+            found = _from_stamps(*zip(*lines)) if lines else None
         self.exact = found is not None
         if found:
             self._timing(found["times"], found["duration"])
@@ -408,7 +426,7 @@ class FfmpegReader(Reader):
         base = re.search(r"#tb 0: (\d+)/(\d+)", text)
         unit = int(base[1]) / int(base[2]) if base else 1.0
         lines = [line.split(",") for line in text.splitlines() if line and line[0] != "#"]
-        return [(int(p[2]) * unit, not any("F=" in q for q in p[6:])) for p in lines if len(p) >= 6]
+        return [(int(p[2]) * unit, not any("F=" in q for q in p[6:]), int(p[3]) * unit) for p in lines if len(p) >= 6]
 
     def read(self, n, cancelled=_never):
         self.check(n)
@@ -459,7 +477,15 @@ def _pillow_array(im):
     elif im.mode not in ("1", "L", "RGB", "RGBA", "F", "I") and not im.mode.startswith("I;16"):
         im = im.convert("RGB")
     array = np.array(im)
+    if im.mode == "I" and im.format == "TIFF" and (im.tag_v2.get(339) or (1,))[0] == 1:
+        return array.astype(np.uint32)                           # Pillow has no type for it and shows the upper half as negative numbers
     return array.astype(np.uint16, copy=False) if im.mode.startswith("I;16") else array
+
+
+def _moving_frames(im):
+    """``(number of frames, pictures before them)`` of a Pillow picture: an animated PNG may begin with one for programs that do not know animation."""
+    skip = int(im.format == "PNG" and bool(getattr(im, "default_image", False)))
+    return max(1, getattr(im, "n_frames", 1) - skip), skip
 
 
 class PillowReader(Reader):
@@ -467,42 +493,55 @@ class PillowReader(Reader):
 
     name = "Pillow"
 
-    def __init__(self, path, rate=None, index=True, cancelled=_never):
+    def __init__(self, path, rate=None, index=True, cancelled=_never, times=None):
         from PIL import Image
         Image.MAX_IMAGE_PIXELS = None
         self.im, self.path = Image.open(path), path
         self.size = self.im.size
-        count = getattr(self.im, "n_frames", 1)
+        count, self.skip = _moving_frames(self.im)
         first = self.read(0)
         self.kind = str(first.dtype)
-        times = None
-        if index and not rate and not path.lower().endswith((".tif", ".tiff")):
+        own = times is None and not rate and self.im.format != "TIFF"      # does the file say how long each picture stays?
+        self.exact = index or not own
+        if index and own:
             lengths = []
             for n in range(count):
                 if cancelled():
                     raise Cancelled
-                self.im.seek(n)
+                self.im.seek(n + self.skip)
                 self.im.load()                                   # WebP tells the length only then
                 lengths.append(float(self.im.info.get("duration") or 100.0) / 1000.0)
             ends = np.cumsum(lengths)
-            times = np.concatenate(([0.0], ends[:-1]))
-        if times is None:
-            self._constant(count, rate)
+            self._timing(np.concatenate(([0.0], ends[:-1])), ends[-1])
         else:
-            self._timing(times, ends[-1])
+            self._told(count, rate, times)
 
     def read(self, n, cancelled=_never):
         if self.count:
             self.check(n)
         try:
-            if n < self.im.tell() and self.im.format == "PNG":   # Pillow loses count of the parts when it goes back in an animated PNG
+            if n + self.skip < self.im.tell() and self.im.format == "PNG":   # Pillow loses count of the parts when it goes back in an animated PNG
                 from PIL import Image
                 self.im.close()
                 self.im = Image.open(self.path)
-            self.im.seek(n)
+            self.im.seek(n + self.skip)
+            if self.im.format == "TIFF" and self.im.mode in ("RGB", "RGBA") and max(self.im.tag_v2.get(258) or (8,)) == 16:
+                deep = self._deep(n)
+                if deep is not None:
+                    return deep
             return _pillow_array(self.im)
         except (EOFError, OSError, SyntaxError) as exc:
             raise ValueError("frame %d of %s cannot be read: %s" % (n, self.path, exc)) from None
+
+    def _deep(self, n):
+        """A page of 16 bit colour through OpenCV, or ``None``: Pillow would leave 8 bits of it."""
+        cv2 = _cv2()
+        if cv2 is None:
+            return None
+        good, pages = cv2.imreadmulti(self.path, start=n, count=1, flags=cv2.IMREAD_UNCHANGED)
+        if not good or pages[0].dtype != np.uint16 or pages[0].ndim != 3 or pages[0].shape[2] not in (3, 4):
+            return None
+        return cv2.cvtColor(pages[0], cv2.COLOR_BGR2RGB if pages[0].shape[2] == 3 else cv2.COLOR_BGRA2RGBA)
 
     def close(self):
         self.im.close()
@@ -513,9 +552,9 @@ class FilesReader(Reader):
 
     name = "files"
 
-    def __init__(self, paths, rate=None):
+    def __init__(self, paths, rate=None, times=None):
         self.paths = list(paths)
-        self._constant(len(self.paths), rate)
+        self._told(len(self.paths), rate, times)
         first = self._load(0)
         self.size, self.kind = (first.shape[1], first.shape[0]), str(first.dtype)
 
@@ -546,13 +585,7 @@ class ArrayReader(Reader):
 
     def __init__(self, array, rate=None, times=None):
         self.array = stack_shape(array)
-        if times is None:
-            self._constant(len(self.array), rate)
-        else:
-            times = np.asarray(times, np.float64)
-            if times.shape != (len(self.array),) or not np.isfinite(times).all() or (np.diff(times) <= 0).any():
-                raise ValueError("times needs %d rising numbers in seconds, one for each frame" % len(self.array))
-            self._timing(times - times[0], times[-1] - times[0] + (np.median(np.diff(times)) if len(times) > 1 else 1 / STILL_RATE))
+        self._told(len(self.array), rate, times)
         self.size, self.kind = (self.array.shape[2], self.array.shape[1]), str(self.array.dtype)
 
     def read(self, n, cancelled=_never):
@@ -631,15 +664,17 @@ def is_pattern(path):
 
 
 def open_source(source, index=True, cancelled=_never):
-    """The reader for ``{"sort": "video" | "moving" | "files" | "npy", "path" or "paths", "rate"}``. *index* false: only what the first
+    """The reader for ``{"sort": "video" | "moving" | "files" | "npy", "path" or "paths", "rate", "times"}``. *index* false: only what the first
     picture needs (quick); true: exact times of all frames."""
     sort, rate = source["sort"], source.get("rate")
     if sort == "files":
-        return FilesReader(source["paths"], rate)
+        return FilesReader(source["paths"], rate, source.get("times"))
     if sort == "npy":
         return NpyReader(source["path"], rate, source.get("times"))
     if sort == "moving":
-        return PillowReader(source["path"], rate, index, cancelled)
+        return PillowReader(source["path"], rate, index, cancelled, source.get("times"))
+    if source.get("times") is not None:
+        raise ValueError("a video file has its own times: times is for pictures, files and arrays")
     name, why = missing()
     if name is None:
         raise ValueError(why)
@@ -656,8 +691,8 @@ def resized(array, size):
     if wide >= width and high >= height:
         return array
     cv2 = _cv2() if "cv2" in sys.modules or os.environ.get("FULLSEYE_VIDEO_CHILD") else None
-    if array.dtype == bool:
-        array = array.astype(np.uint8) * 255
+    if array.dtype == bool:                                      # the part that is white, 0..1, as the range of bool says
+        return resized(array.astype(np.uint8) * 255, size) / np.float32(255)
     if cv2 is not None and array.dtype in (np.uint8, np.uint16, np.float32, np.float64):
         part = min(width / wide, height / high)
         if part >= 2 and part - int(part) > 0.01:      # whole steps are many times quicker; the small rest is interpolated
@@ -671,6 +706,38 @@ def resized(array, size):
     rest = np.add.reduceat(np.add.reduceat(array.astype(np.float64), rows, 0), columns, 1)
     area = np.diff(np.append(rows, height))[:, None] * np.diff(np.append(columns, width))[None, :]
     return rest / (area[..., None] if array.ndim == 3 else area)
+
+
+def _fitted(size, shape):
+    """Where a result of *shape* lies over an original of *size* (width, height): ``(x, y, width, height)`` in pixels of the original. The same
+    proportions, within 2 %: exactly over it. Turned or cut by the processing: as large as it fits, in the middle. Drawing, reading and cutting use this."""
+    (width, height), (high, wide) = size, shape[:2]
+    if abs(wide * height - high * width) <= 0.02 * wide * height:
+        return 0.0, 0.0, float(width), float(height)
+    part = min(width / wide, height / high)
+    return (width - wide * part) / 2, (height - high * part) / 2, wide * part, high * part
+
+
+def _pixel_under(size, shape, x, y):
+    """``(row, column)`` of the result under the point *x, y* of the original (pixel 0 goes from 0 to 1), or ``None`` beside the result."""
+    left, top, wide, high = _fitted(size, shape)
+    across, down = (x - left) / wide, (y - top) / high
+    if not (0 <= across < 1 and 0 <= down < 1):
+        return None
+    return min(shape[0] - 1, int(down * shape[0] + 1e-9)), min(shape[1] - 1, int(across * shape[1] + 1e-9))
+
+
+def _part_under(size, shape, area):
+    """The rows and columns, as slices, of the result under *area* (x, y, width, height) of the original."""
+    left, top, wide, high = _fitted(size, shape)
+    spans = []
+    for start, length, begin, whole, count in ((area[1], area[3], top, high, shape[0]), (area[0], area[2], left, wide, shape[1])):
+        a, b = max(0.0, (start - begin) / whole * count), min(float(count), (start + length - begin) / whole * count)
+        if b <= a:
+            raise ValueError("the marked part lies beside the result, which has %d x %d pixels" % (shape[1], shape[0]))
+        first = min(count - 1, int(a + 1e-9))
+        spans.append(slice(first, max(first + 1, int(b + 1e-9))))
+    return tuple(spans)
 
 
 def value_range(array):
@@ -742,11 +809,13 @@ def difference(array, before):
     if before is None or before.shape != array.shape:
         return math.nan
     cv2 = _cv2()
-    if array.dtype == np.uint8 and cv2 is not None:
+    if array.dtype == before.dtype == np.uint8 and cv2 is not None:
         parts = cv2.mean(cv2.absdiff(array, before))
         return float(np.mean(parts[:array.shape[2] if array.ndim == 3 else 1]))
-    if array.dtype.kind in "ub":
-        return float(np.abs(array.astype(np.int64) - before.astype(np.int64)).mean())
+    kind = np.result_type(np.uint8, array, before)
+    if kind.kind in "ui":                                        # larger minus smaller, without a sign: exact for every size of whole numbers
+        array, before, plain = array.astype(kind, copy=False), before.astype(kind, copy=False), np.dtype("u%d" % kind.itemsize)
+        return float((np.maximum(array, before).astype(plain) - np.minimum(array, before).astype(plain)).mean(dtype=np.float64))
     return float(np.abs(array.astype(np.float64) - before.astype(np.float64)).mean())
 
 

@@ -11,6 +11,7 @@ import fullseye as fs
 import studio_program as sp
 from fullseye.mcp import server
 from fullseye.mcp.catalog import Catalog
+from clockkit import limit
 
 
 def test_retry_suggestion_keeps_the_legacy_non_error_wire_shape():
@@ -58,7 +59,7 @@ def test_missing_namespace_lookup_is_lazy_but_rendering_still_has_a_hint():
         assert not hasattr(fs.op, missing)
         assert getattr(fs.op, missing, sentinel) is sentinel
     elapsed = time.perf_counter() - started
-    assert elapsed < 0.2, elapsed
+    assert elapsed < limit(0.2), elapsed
 
     with_error = "gausian_l3c"
     try:

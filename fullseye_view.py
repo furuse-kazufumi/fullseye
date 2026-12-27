@@ -1414,7 +1414,7 @@ def window_lines(facts, full=True):
     if facts.get("mode") == "free" and facts.get("area"):
         zoom["area"] = ",".join(map(str, facts["area"]))
     if facts.get("view"):                                        # 3-D: from where, and the point in the middle when it is not all of it
-        zoom.update(view=facts["view"], at=",".join("%g" % v for v in facts["at"]) if facts.get("mode") == "free" and facts.get("at") else None, pivot=facts.get("pivot"))
+        zoom.update(view=facts["view"], at=",".join("%.15g" % v for v in facts["at"]) if facts.get("mode") == "free" and facts.get("at") else None, pivot=facts.get("pivot"))
     held = {key: "yes" for key in ("pinned", "front") if facts.get(key)}
     state = [text for key, text in (("minimized", "minimized"), ("moved_by_person", "moved by the person")) if facts.get(key)]
     if full:

@@ -726,7 +726,8 @@ def serve(endpoint):
                 self.mark_line.hide()
                 return
             where = mark.get("area") or mark["point"]
-            self.mark_line.setText(tr('mark: %s. The AI knows it as "here" (Esc removes it)') % ", ".join(map(str, where)))
+            self.mark_line.setText(tr('mark: %s. The AI knows it as "here" (Esc removes it)') % ", ".join(
+                self.pane.mark_words() if hasattr(self.pane, "mark_words") else map(str, where)))
             line, body = self.mark_line, self.centralWidget()
             most = max(1, body.width() - 12)
             width = min(most, line.fontMetrics().horizontalAdvance(line.text()) + 40)

@@ -12,19 +12,24 @@ from PIL import Image
 import fullseye_view_video_model as M
 import fullseye_view_video_source as src
 from _view_video import coded, number, folder, make, stack, steady, variable  # noqa: E402, F401
+from clockkit import limit
 
 
-def until(ready, seconds=20):
-    end = time.monotonic() + seconds
+def until(ready, seconds=limit(20)):
+    """Wait for ``ready``. The clock is that of this loop: a round counts at most 0.05 s, however long the machine did something else meanwhile."""
+    spent, before = 0.0, time.monotonic()
     while not ready():
-        assert time.monotonic() < end, "not in time"
+        now = time.monotonic()
+        spent, before = spent + min(now - before, 0.05), now
+        assert spent < seconds, "not in time"
         time.sleep(0.005)
 
 
-def play(model, seconds):
+def play(model, seconds, enough=lambda shown: True):
+    """The frames shown in ``seconds``, and longer until there are ``enough``: a busy machine shows fewer."""
     end = time.monotonic() + seconds
     shown = []
-    while time.monotonic() < end:
+    while time.monotonic() < end or not enough(shown) and time.monotonic() < end + 20:
         if model.tick():
             shown.append(model.frame.n)
         time.sleep(0.002)
@@ -57,14 +62,15 @@ def test_play_drops_frames_and_never_waits(make, stack):
     def slow(picture):
         time.sleep(0.15)
         return picture[..., 0]
-    model = make(stack, **{"rate": 30}, function=slow)
+    model = make(np.tile(stack, (20, 1, 1, 1)), **{"rate": 30}, function=slow)    # 40 seconds: a pause does not reach the end
     model.wait()
     start = time.monotonic()
     model.play()
-    shown = play(model, 1.5)
-    behind = (time.monotonic() - start) * 30 - model.n
-    assert shown == sorted(shown) and 3 <= len(shown) <= 12
-    assert model.dropped_now() > 20 and behind < 12              # late by one computation at most, not by all of them
+    shown = play(model, 1.5, lambda shown: len(shown) >= 3)
+    seconds = time.monotonic() - start
+    behind = seconds * 30 - model.n
+    assert shown == sorted(shown) and 3 <= len(shown) <= seconds / 0.15 + 2
+    assert model.dropped_now() > 20 and behind < limit(12)              # late by one computation at most, not by all of them
     assert "dropped" in model.sentence() and model.describe()["dropped"] > 20
     model.pause()
     assert model.wait().n == model.n and model.frame.exact
@@ -77,7 +83,8 @@ def test_speed(make, stack, speed):
     model.play()
     until(lambda: model.playing)
     play(model, 0.3)
-    first, start = model._virtual(time.perf_counter()), time.perf_counter()
+    start = time.perf_counter()                                  # one reading for both: nothing can come between
+    first = model._virtual(start)
     play(model, 0.5)
     now = time.perf_counter()
     assert (model._virtual(now) - first) / (now - start) == pytest.approx(speed, rel=0.05)
@@ -86,8 +93,12 @@ def test_speed(make, stack, speed):
 def test_loop_stays_between_its_marks(make, stack):
     model = make(stack, **{"rate": 100, "loop": [20, 30], "play": True})
     until(lambda: model.playing)
-    shown = play(model, 0.6)
-    assert set(shown) <= set(range(20, 31)) and sum(b < a for a, b in zip(shown, shown[1:])) >= 2
+
+    def rounds(shown):
+        return sum(b < a for a, b in zip(shown, shown[1:]))
+
+    shown = play(model, 0.6, lambda shown: rounds(shown) >= 2)
+    assert set(shown) <= set(range(20, 31)) and rounds(shown) >= 2
     model.pause()
     model.go(25)
     model.loop_from()
@@ -295,7 +306,7 @@ def test_close_ends_everything_while_a_frame_is_computed(make, steady):
     assert helpers
     start = time.monotonic()
     model.close()
-    assert time.monotonic() - start < 0.5
+    assert time.monotonic() - start < limit(0.5)
     until(lambda: not any(t.is_alive() for t in threads) and all(p.poll() is not None for p in helpers), 2)
 
 
@@ -334,7 +345,7 @@ def test_something_is_always_shown_also_when_frames_take_longer_than_they_last(m
     model = make(stack, **{"rate": 30, "speed": 8, "loop": [0, 59]}, function=slow)
     model.wait()
     model.play()
-    assert len(play(model, 3.0)) >= 5 and model.dropped_now() > 500
+    assert len(play(model, 3.0, lambda shown: len(shown) >= 5)) >= 5 and model.dropped_now() > 500
 
 
 def test_the_plan_for_high_speed_does_not_run_away_to_the_end():

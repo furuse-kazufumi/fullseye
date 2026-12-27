@@ -38,7 +38,8 @@ def bar_borders(low, high, bins):
 
 
 def histogram(array, bins, low=None, high=None):
-    """``(counts, edges)`` like ``numpy.histogram``, with at most *bins* bars; the borders lie between the steps of the values."""
+    """``(counts, edges)`` like ``numpy.histogram``, with at most *bins* bars; the borders lie between the steps of the values. Only values from
+    *low* to *high* (both included) are counted, also where the first and the last bar reach beyond them."""
     values = np.asarray(array).reshape(-1)
     scale = scale_of(values)
     values = values[np.isfinite(values)].astype(np.float64) if values.dtype.kind == "f" else values.astype(np.float64)
@@ -47,6 +48,7 @@ def histogram(array, bins, low=None, high=None):
     low, high = float(values.min()) if low is None else low, float(values.max()) if high is None else high
     if scale is None or high <= low and scale != 1:
         return np.histogram(values, bins, (low, high))
-    edges = bar_borders(round(low * scale, 6), round(high * scale, 6), bins)
-    counts = np.histogram(np.rint(values * scale), edges)[0]
+    low, high = round(low * scale, 6), round(high * scale, 6)
+    edges, steps = bar_borders(low, high, bins), np.rint(values * scale)
+    counts = np.histogram(steps[(steps >= low) & (steps <= high)], edges)[0]
     return counts, edges / scale

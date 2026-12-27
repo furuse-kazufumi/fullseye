@@ -15,7 +15,8 @@ import numpy as np
 
 import studio_theme
 
-from fullseye_time import FORMAT, KINDS, Report, _round, number, parse_limit, parse_rule, shown_ms, text_limit, text_ms
+from defs_io import write_output
+from fullseye_time import FORMAT, KINDS, Report, _union, number, parse_limit, parse_rule, shown_ms, text_limit, text_ms
 from fullseye_time_widget import tr
 
 COLOURS = {"compute": "accent", "read": "ok", "write": "ok", "display": "title", "load": "off", "start": "off", "other": "off"}
@@ -56,8 +57,19 @@ class Lanes:
         return a + int(near[np.argmin((self.end[a:b] - self.start[a:b])[near])])
 
 
+def _busy(run, start, end, count):
+    """For each run the time that is covered by at least one of its steps, as ``Clock.report`` counts it."""
+    order = np.lexsort((start, run))
+    run, start, end = run[order], start[order], end[order]
+    total = np.bincount(run, end - start, count)
+    for one in np.unique(run[1:][(run[1:] == run[:-1]) & (start[1:] < end[:-1])]):      # steps of several threads at the same time
+        at = slice(*np.searchsorted(run, (one, one + 1)))
+        total[one] = _union(list(zip(start[at].tolist(), end[at].tolist())))
+    return total
+
+
 def typical_run(part, data):
-    """``(begin, end, number)`` of the run whose length is nearest to the median."""
+    """``(begin, end, number)`` of the run whose computing time (gaps between the steps do not count) is nearest to the median."""
     counted = part["run"] >= 0
     if not counted.any():
         return None
@@ -65,7 +77,7 @@ def typical_run(part, data):
     low, high = np.full(len(numbers), np.inf), np.full(len(numbers), -np.inf)
     np.minimum.at(low, index, part["start"][counted])
     np.maximum.at(high, index, part["end"][counted])
-    away = np.abs(high - low - (shown_ms(data["compute"])[0] or 0.0))
+    away = np.abs(_busy(index, part["start"][counted], part["end"][counted], len(numbers)) - (shown_ms(data["compute"])[0] or 0.0))
     if data["compute"]["median"] is not None and len(numbers) > 1 and data["compute"]["first"] is not None:
         away[0] = np.inf                                         # the cold run is not typical
     best = int(np.argmin(away))
@@ -1193,11 +1205,15 @@ def pane_class(QtWidgets, QtGui, QtCore):
             if not os.path.isdir(os.path.dirname(path)):
                 raise FileNotFoundError("no folder %s" % os.path.dirname(path))
             if end in (".png", ""):
-                if not self.image().save(path, "PNG"):
-                    raise OSError("%s cannot be written" % path)
+                picture = self.image()
+
+                def paint(temporary):
+                    if not picture.save(temporary, "PNG"):
+                        raise OSError("%s cannot be written" % path)
+                write_output(path, paint)
                 return
             if end == ".json":
-                text = json.dumps(_round(self.report().as_dict(True)), ensure_ascii=False)
+                text = json.dumps(self.report().as_dict(True), ensure_ascii=False, allow_nan=False)
             elif end in (".csv", ".tsv"):
                 import csv
                 import io
@@ -1206,8 +1222,11 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 text = "\ufeff" + space.getvalue()               # the mark lets Excel read Japanese
             else:
                 raise ValueError("%s is not a format for times: use .png, .csv, .tsv or .timing.json" % end)
-            with open(path, "w", encoding="utf-8", newline="") as file:
-                file.write(text)
+
+            def write(temporary):
+                with open(temporary, "wb") as file:
+                    file.write(text.encode("utf-8"))
+            write_output(path, write)
 
         def release(self):
             self.note.stop()

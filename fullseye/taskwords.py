@@ -23,12 +23,13 @@ FUNCTIONS = {
         {"en": "Process a whole folder of images: the same steps and measurements on every file, with verdicts, a summary and an Excel "
                "or JSON report.",
          "ja": "フォルダの画像をまとめて処理する: 全部のファイルに同じ前処理と計測を行い、良否・集計・Excel / JSON の報告書を作る。"},
-        'fullseye.inspect_batch("folder", [("otsu", 0.5, 0.5)], measure={"count": "blob_count"}, report_path="report.xlsx")'),
+        'fullseye.inspect_batch("folder", [("otsu", 0.5, 0.5)], measure=lambda region: {"count": fullseye.op.blob_count(region)}, '
+        'report_path="report.xlsx")'),
     "judge": (
         "batch", "measurements", "verdict",
         {"en": "Compare measured values with a specification (limits) and return pass or fail with the reason.",
          "ja": "計測値を仕様(上限・下限)と照らし、合否と理由を返す。"},
-        'fullseye.judge({"width_mm": 4.02}, {"width_mm": (3.9, 4.1)})'),
+        'fullseye.judge({"width_mm": 4.02}, {"width_mm": {"min": 3.9, "max": 4.1}})'),
     "compare_to_golden": (
         "compare", "image", "table",
         {"en": "Compare an image with a good reference image: align, subtract, and list the places that differ.",

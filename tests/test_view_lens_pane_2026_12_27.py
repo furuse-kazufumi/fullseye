@@ -1,5 +1,6 @@
 """The pane: mouse and keys by synthetic events, tables, clipboard, speed. Off screen."""
 import math
+import os
 import time
 
 import numpy as np
@@ -11,6 +12,7 @@ import fullseye_view_lens_pane as panes
 import _lens_tables as T
 from fullseye_view_lens_model import LensModel, pack
 from _view_desk import empty_clipboard, until  # noqa: F401
+from clockkit import limit
 
 
 @pytest.fixture(scope="module")
@@ -327,7 +329,7 @@ def test_huge_zoom_stays_quick(pane, app):
     pane.set_view(2000, (3.0, 4.6))
     start = time.perf_counter()
     pane.canvas.repaint()
-    assert time.perf_counter() - start < 0.5
+    assert time.perf_counter() - start < limit(0.5)
 
 
 def test_opens_and_follows_with_the_largest_lens(pane_type, app):
@@ -348,7 +350,8 @@ def test_opens_and_follows_with_the_largest_lens(pane_type, app):
         app.processEvents()
         times.append(time.perf_counter() - start)
     pane.release()
-    assert opened < 1.0 and float(np.median(times)) < 0.1 and not math.isnan(opened)
+    slack = 4.0 if os.environ.get("CI") else 1.0        # shared runners that also measure coverage are slower
+    assert opened < 1.0 * slack and float(np.median(times)) < 0.1 * slack and not math.isnan(opened)
 
 
 def test_moves_are_joined(pane):

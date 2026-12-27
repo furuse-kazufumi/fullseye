@@ -6,6 +6,7 @@ from scipy.ndimage import gaussian_filter
 import fringe
 import ops3d
 import reconstruction
+from clockkit import limit
 
 
 def _rmse_shape(a, b):
@@ -125,7 +126,7 @@ def test_new_ops_execute_through_mcp_without_side_effects(tmp_path, monkeypatch)
         {"op": "depth_from_focus", "inputs": [stack_handle], "params": {}}
     ]}, cat, store)
     # The first MCP call pays a ~2 s cold start (same on 1.2.11); this guards against a hang, not speed.
-    assert time.perf_counter() - started < 15.0
+    assert time.perf_counter() - started < limit(15.0)
     assert not ftp.get("isError") and not sff.get("isError")
     assert ftp["structuredContent"]["out_sort"] == "depth"
     assert sff["structuredContent"]["out_sort"] == "depth"

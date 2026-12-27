@@ -741,7 +741,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
         def set_content(self, item, serial, keep=True):
             """The lens of a message. Zoom, selection and panel stay where they make sense; the same lens again keeps its edits, too."""
             old = self.model
-            if "_lens" not in item and self.item is not None and old is not None and self.item["meta"].get("lens") == item["meta"].get("lens"):
+            if "_lens" not in item and self.item is not None and old is not None and models._same_lens(self.item, item):
                 item["_lens"] = old
             model = models.unpack(item)                          # ValueError: the old lens stays
             model.code = self.code

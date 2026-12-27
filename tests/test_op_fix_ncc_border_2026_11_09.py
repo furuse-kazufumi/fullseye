@@ -19,6 +19,7 @@ from scipy import ndimage
 import matching
 import ops
 from fslib import FsValueError
+from clockkit import ratio_holds
 
 
 def _twin_scene(shift, seed=0):
@@ -175,14 +176,16 @@ def test_ncc_map_fft_path_agrees_with_the_direct_reference_and_is_faster():
     rng = np.random.default_rng(0)
     big = rng.random((512, 512))
     T = big[100:163, 100:163].copy()
-    t0 = time.perf_counter()
-    ref = _direct_ncc_reference(big, T)
-    t_ref = time.perf_counter() - t0
-    t0 = time.perf_counter()
-    got = ops._ncc_map(big, T)
-    t_new = time.perf_counter() - t0
-    assert np.abs(got - ref).max() < 1e-9
-    assert t_new < 0.5 * t_ref, (t_new, t_ref)          # 実測 0.03 s 対 0.5 s
+    made = {}
+
+    def seconds(name, function):
+        t0 = time.perf_counter()
+        made[name] = function(big, T)
+        return time.perf_counter() - t0
+
+    fast = ratio_holds(lambda: seconds("new", ops._ncc_map) / seconds("ref", _direct_ncc_reference), 0.5)
+    assert np.abs(made["new"] - made["ref"]).max() < 1e-9
+    assert fast, ratio_holds.seen          # 実測 0.03 s 対 0.5 s
 
 
 # ── [med] shape_locate の四隅 ────────────────────────────────────────────── #

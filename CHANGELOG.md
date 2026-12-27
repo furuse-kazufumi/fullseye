@@ -5,7 +5,7 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
-## 1.3.5 — 2026-12-27
+## 1.3.5 — 2026-12-28
 
 ### Defaults that changed since 1.3.4
 
@@ -168,11 +168,18 @@ clockwise on the screen, as in the other rectangle functions; with `-phi` the po
 | `mesh_volume`, `voxelize_solid` with an open mesh | a number without a word | the same number and a warning |
 | the function behind the HALCON names `smallest_bounding_box_object_model_3d`, `register_object_model_3d_pair`, `register_object_model_3d_global`, `fit_primitives_object_model_3d` | `pcseg.obb` (not the smallest), `registration.icp` (needs a start), `registration.point_to_plane_icp` (one pair), `pcseg.fit_plane_ransac` | `measure3d.smallest_box3`, `feat_shot.register_shot`, `pose_graph.optimize_pose_graph`, `ransac_fit.ransac_plane` |
 | `voxel_to_mesh`, a solid that touches the edge of the volume | an open mesh without a word | the same mesh and a warning |
+| MCP `fullseye_pipeline` that ends in a number (`otsu`, `count_obj`): `handle` | the region that was counted, beside the type and value of the count | the count; the region is `last_array_handle` |
+| the same with `dry_run=true`, steps that the run would refuse | a plan without an error | an error with the reasons (`valid`, `errors`), and the plan |
+| the same with `vision="thumb"` and a good result | no preview | one preview |
+| MCP pipelines: a stage without `inputs` after a stage that waits for a later one | refused, or the type of the wrong stage | it waits for the stage before it |
+| MCP `fullseye_load_stack` with colour pictures or arrays that are not (H, W) | a stack of the type for grey frames | refused, with what to do |
+| MCP `fullseye_load_image(force_color=true)` of a grey `.npy`; of an array that is neither grey nor RGB | grey; the array as it is | (H, W, 3); refused |
 
 ### Windows for more than pictures
 
 - `search_ops("show the point cloud")`, and the same request for a film or a diagram, is answered with the way to show it.
-- MCP: when a call passed two or more arrays of more than 1 MiB each, some operators received the last array in place of every one of them. Each array now has its own file. The heading below a picture in an Excel report is clear of the picture.
+- MCP: when a call passed two or more arrays of more than 1 MiB each, some operators received the last array in place of every one of them. Each array now has its own file. An array of shape `()` keeps its shape on the way
+  to and from the separate process, and the examples of `inspect_batch` and `judge` that the search proposes run as they are written. The heading below a picture in an Excel report is clear of the picture.
 - `fullseye.show`, `fullseye show FILE` and the MCP tool `fullseye_show` also open text, tables, numbers with limits, graphs, 3-D content with a viewing
   cube, diagrams, lenses with their light paths, films, distributions of a picture (`--kind histogram`), regions with their features and processing
   times. All follow the same rules for name, place, copying and saving; `docs/WINDOW_KINDS.md` lists them.

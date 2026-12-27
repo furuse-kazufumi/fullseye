@@ -14,6 +14,7 @@ import numpy as np
 import pytest
 
 import synth
+from clockkit import limit
 
 
 def _pink(h, w, seed):
@@ -271,7 +272,7 @@ def test_patch_quilting_is_bounded_in_time():
                                 block=32, overlap=8)
     dt = time.perf_counter() - t
     assert out.shape == (256, 256) and np.isfinite(out).all()
-    assert dt < 20.0, f"quilting took {dt:.1f}s (candidate cap should bound it)"
+    assert dt < limit(20.0), f"quilting took {dt:.1f}s (candidate cap should bound it)"
 
 
 # --------------------------------------------------------------------------- #

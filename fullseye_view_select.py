@@ -39,7 +39,8 @@ class Picking:
 
     def find(self, number):
         """The row of a number."""
-        at = int(np.searchsorted(self.numbers, number)) if self.count else 0
+        unsigned = self.count and self.numbers.dtype.kind == "u" and number >= 0       # else both would be compared as float64
+        at = int(np.searchsorted(self.numbers, self.numbers.dtype.type(number) if unsigned else number)) if self.count else 0
         if at >= self.count or self.numbers[at] != number:
             raise ValueError("there is no region %s%s" % (number, "; the numbers go from %d to %d" % (self.numbers[0], self.numbers[-1])
                                                           if self.count else ": the picture has no regions"))

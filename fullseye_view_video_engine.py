@@ -95,6 +95,8 @@ class Engine:
         self.curves, self.version = {}, 0
         self.thumbs, self.hover, self.scan_asked, self.scanning = {}, None, False, ""
         self.range_result = None
+        self.sure = False                                        # are the times the true ones before the file is open?
+        self.late = {}                                           # places given as times before the file has told the times of its frames
 
     def busy(self):
         """Is there a processing?"""
@@ -553,12 +555,14 @@ class Engine:
         return turns * self._length() + float(self.times[first + i] - self.times[first])
 
     def _restart(self):
-        """(with the lock) The clock starts anew at frame ``n``."""
+        """(with the lock) The clock starts anew at frame ``n``. That one is read, too, unless its picture is on the screen already."""
         self.epoch += 1
         self.line = []
-        self.last_seq = self.n - self._span()[0]
+        place, frame = self.n - self._span()[0], self.frame
+        there = frame is not None and frame.n == self.n and not frame.approx and not frame.pending
+        self.last_seq = place if there else place - 1
         self.next_seq = self.last_seq + 1
-        self.v0, self.w0 = self._due(self.last_seq), time.perf_counter()
+        self.v0, self.w0 = self._due(place), time.perf_counter()
 
     def tick(self, now=None):
         """Take over what is due. True when there is another picture than before. Never waits."""

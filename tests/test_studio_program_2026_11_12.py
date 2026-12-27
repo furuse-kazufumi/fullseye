@@ -23,6 +23,7 @@ import engine
 import defs_io
 import studio
 import studio_program as sp
+from clockkit import limit
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 NAMES = sorted(sp.op_table())
@@ -368,7 +369,7 @@ def test_branch_on_a_measured_result_changes_the_picture():
 def test_time_limit_and_stop_request_stop_an_endless_loop():
     t0 = time.perf_counter()
     r = sp.run_program("k = 0\nwhile True:\n    k += 1\n", _gray(), time_limit_s=0.2)
-    assert r.stopped == "time_limit" and r.errors[0].startswith("line ") and time.perf_counter() - t0 < 5
+    assert r.stopped == "time_limit" and r.errors[0].startswith("line ") and time.perf_counter() - t0 < limit(5)
     ev = threading.Event()
     threading.Timer(0.2, ev.set).start()
     r = sp.run_program("while True:\n    pass\n", _gray(), time_limit_s=None, stop_event=ev)

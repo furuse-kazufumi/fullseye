@@ -152,7 +152,7 @@ def _hash_tree(h, value) -> None:
             key = item.key
             h.update(("K%s:%r|" % (type(key).__name__, key)).encode("utf-8", "replace"))
         elif isinstance(item, np.ndarray):
-            arr = np.ascontiguousarray(item)
+            arr = np.asarray(item, order="C")               # shape () stays (): np.ascontiguousarray gives (1,), the same name
             h.update(("A%s|%s|" % (arr.dtype.str, arr.shape)).encode())
             if arr.dtype.kind == "O":
                 h.update(repr(arr.tolist()).encode("utf-8", "replace"))      # tolist の repr は省かない
@@ -559,7 +559,18 @@ class HandleStore:
                 if not isinstance(arr, np.ndarray) or arr.dtype.kind not in "biufc":
                     raise ValueError("数値の配列でない(dtype=%s)"
                                      % getattr(arr, "dtype", type(arr).__name__))
+                if force_color and arr.ndim in (2, 3) and arr.shape[2:] in ((), (1,)):
+                    if 3 * arr.nbytes > self.max_bytes:
+                        raise HandleError("配列が大きすぎる: %s は 3 チャンネルにすると %d バイトで、置き場の上限 %d バイトを超える"
+                                          % (self.display_path(real), 3 * arr.nbytes, self.max_bytes))
+                    arr = np.repeat(arr.reshape(arr.shape[:2] + (1,)), 3, axis=2)
+                elif force_color and not (arr.ndim == 3 and arr.shape[-1] == 3):
+                    raise HandleError("force_color=true は (H,W)、(H,W,1)、(H,W,3) の配列だけ: %s の形は %s。"
+                                      "そのままの形で使うなら force_color を付けずに読む / force_color takes a grey or an RGB "
+                                      "array; load it without force_color to keep its shape" % (self.display_path(real), arr.shape))
                 sort = "image" if arr.ndim == 2 else "color" if arr.ndim == 3 and arr.shape[-1] == 3 else "any"
+                if color and not force_color and sort == "image":
+                    note = "ファイルは灰色なので image で読んだ"
             else:
                 import imgio
                 arr = imgio.load(real, color=(color or force_color))
