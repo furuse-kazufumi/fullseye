@@ -52,7 +52,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - Drawn lines on a plain and on an unevenly lit ground, 100 px long and 3 px wide or more: straight, curved, tapered, cut by
   the image border, crossing, and parallel 6 and 10 px apart all read right, 15 pictures each.
 - Weak grounds, with the numbers, are in the module text: milling marks and cast skin (7 and 10 of 120 found), rolled sheet
-  (53), shot blast (64), and scratches along the streaks of a hairline finish (103 found, about half their length read).
+  (53), shot blast (66), and scratches along the streaks of a hairline finish (103 found, about half their length read).
 - 1448 x 1448 on 3 cores: 16 good images learnt in 173 s, one image 7.3 s, 3.1 GiB.
 
 ### `scratch_regions`: counting and line score faster, results unchanged

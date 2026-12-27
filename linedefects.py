@@ -57,12 +57,17 @@ across; with the line score they are found only when ``widths_px`` reaches their
 Where it does not do well (drawn scratches 200 um long, 4 and 8 um wide and 0.5 to 2 um deep on simulated surfaces of
 256 x 256 pixels at 2 um, 16 good images, 0.1 false regions per image asked; 120 scratches per surface from two sets):
 
-* milling marks: 7 found; cast skin: 10; rolled sheet: 53; shot blast: 64 -- against 119 on polish and 120 across a
+* milling marks: 7 found; cast skin: 10; rolled sheet: 53; shot blast: 66 -- against 119 on polish and 120 across a
   hairline finish. Where no line is reported on such a surface, that does not mean there is none.
-* scratches along the streaks of a hairline finish: 103 found, but what is read is often a part of the scratch (about
-  half its length) and the note mostly says "not settled". Count them; do not judge them by their length.
+* scratches along the streaks of a hairline finish: 103 found, but what is read is often a part of the scratch (a
+  quarter to three quarters of its length) or a streak beside it, and the note does not always say so. Count them; do
+  not judge them by their length or angle.
 * shot blast and cast skin: the length read is a fifth to a half of the scratch, and now and then the line read is a
-  chain of grains, without a note on shot blast.
+  chain of grains, not always with a note.
+* rolled sheet: on 11 of the 53 the line read lies elsewhere or at another angle, without a note.
+* the length of a scratch on polish, across a hairline finish, on turning marks and on rolled sheet lies within twice
+  ``length_err_px`` in 3 of 4 cases: its ends thin out into the background.
+* a bowed line that turns into the direction of the streaks: 5 of 30 came out short or in pieces, mostly without a note.
 * two parallel lines less than about 6 px apart (centre to centre) can be read as one.
 * learning 16 good images of 1448 x 1448 takes about 3 minutes on 3 cores and 3.1 GiB, one image then 7 s. Learn once
   and keep the result of ``line_reference``.
