@@ -1596,3 +1596,27 @@ def test_whole_numbers_to_unit_range_keep_their_bits(kind):
             got = convert(a)
             assert got.dtype == np.float64 and got.shape == want.shape and got.tobytes() == want.tobytes()
             assert got.flags.f_contiguous == want.flags.f_contiguous and got.flags.writeable == want.flags.writeable
+
+
+@needs_core
+@pytest.mark.parametrize("shape", [(1, 21), (5, 25), (47, 61)])
+@pytest.mark.parametrize("sign", ["none", "seed", "random"])
+def test_flooding_takes_both_zeros_for_one_height(shape, sign, monkeypatch):
+    """-0.0 and 0.0 are one height, so the queue goes by age there; on a level map every pixel goes to the nearer seed (Chebyshev), the first at a tie."""
+    h, w = shape
+    row, col = np.indices(shape)
+    start = np.zeros(shape, np.int32)
+    mid = (h - 1) // 2
+    start[mid, 1], start[mid, w - 2] = 8, 31
+    level = np.zeros(shape)
+    if sign == "seed":
+        level[mid, 1] = -0.0
+    elif sign == "random":
+        level[np.random.default_rng(h).random(shape) > 0.5] = -0.0
+    want = np.where(np.maximum(abs(row - mid), abs(col - 1)) <= np.maximum(abs(row - mid), abs(col - w + 2)), 1, 2)
+    for backend in ("python", "auto"):
+        monkeypatch.setenv("FULLSEYE_KERNELS_BACKEND", backend)
+        native_filters.clear_native_routes()
+        got = blob2d.blob_split(np.ones(shape, np.int16), start, level)
+        assert np.array_equal(got, want), backend
+    assert "native" in [r["route"] for r in native_filters.native_routes()]
