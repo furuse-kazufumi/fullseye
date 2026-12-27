@@ -729,11 +729,13 @@ def _least_loss(good: np.ndarray, bad: np.ndarray, cost: float) -> tuple:
     drop = len(good) - np.searchsorted(np.sort(good), v, "right")          # limit just above v[i]
     miss = np.searchsorted(np.sort(bad), v, "right")
     loss = np.concatenate([[len(good)], drop + cost * miss])
-    ends = np.concatenate([[v[0] / 2], v, [v[-1] * 2]])
+    ends = np.concatenate([[v[0] / 2], v, [v[-1] * 2 or 1.0]])
     wide = np.log(np.maximum(ends[1:], 1e-300)) - np.log(np.maximum(ends[:-1], 1e-300))
     best = np.flatnonzero(loss <= loss.min() + 1e-9)
     k = int(best[wide[best].argmax()])
     low, high = float(ends[k]), float(ends[k + 1])
+    if low == high:                                                         # a distance of exactly 0 and nothing kept
+        return low, float(loss[k])
     return _limit_between(low, high, math.sqrt(low * high) if low > 0 else None), float(loss[k])
 
 

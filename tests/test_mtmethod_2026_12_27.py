@@ -363,6 +363,12 @@ def test_the_interval_of_one_item_is_that_of_all_items_together():
             assert [float(v[0]) for v in s.best(keep, harder, item=j)] == [float(v[j]) for v in whole]
 
 
+def test_a_distance_of_exactly_zero_has_a_limit():
+    assert mt.mt_limit([0.0, 0.2], [0.0, 0.1], miss_cost=5)["limit"] == 0.0                 # dropping all is cheapest
+    keep = mt.mt_limit([0.0, 0.0], [0.0], miss_cost=0.1)
+    assert keep["limit"] > 0 and keep["dropped_good"] == 0
+
+
 def test_wrong_calls_are_refused():
     x, good, bad = _parts(0, 20, 5)
     t = _table(x)
