@@ -349,3 +349,59 @@ def test_the_day_and_the_light_are_told():
     assert "all bad samples were taken after all good ones" in said and "lives on the light" in said
     said = " | ".join(_learn(x, y, taken=np.random.default_rng(0).permutation(100))["notes"])
     assert "all bad samples were taken" not in said and "lives on the light" not in said
+
+
+# ------------------------------------------------------------------------------------------------ review 2 of object_learn
+@pytest.mark.parametrize("what", ["part", "taken"])
+@pytest.mark.parametrize("by_name", [True, False])
+def test_the_column_that_says_which_or_when_is_no_item(what, by_name):
+    x, y = np.random.default_rng(0).normal(size=(120, 4)), (np.arange(120) >= 60).astype(np.int64)
+    number = np.arange(120) // (3 if what == "part" else 1)                # good ones first: the number alone tells good from bad
+    t = {**_table(x), "nr": number, "copy": number * 2.0 + 5}
+    g, b = range(1, 61), range(61, 121)
+    kw = {what: "nr" if by_name else number}
+    m = pl.object_learn({k: v for k, v in t.items() if k != "copy"}, g, b, **kw)
+    said = " | ".join(m["notes"])
+    assert "nr" not in m["order"]["item"] and "nr says w" in said and "value for value" not in said
+    assert m["held_back"]["error"] >= 40
+    assert "copy goes along with %s, value for value" % what in " | ".join(pl.object_learn(t, g, b, **kw)["notes"])
+    with pytest.raises(ValueError, match="no item left besides"):
+        pl.object_learn(t, g, b, items=["nr"], **{what: "nr"})
+
+
+def test_what_was_not_looked_at_is_said():
+    x, y = _two(40, 60, 40)
+    said = " | ".join(_learn(x, y)["notes"])
+    assert "as if each row were a part of its own" in said and "different days was not looked at" in said
+    number = np.random.default_rng(0).permutation(100)
+    a = _learn(x, y, part=number, taken=number)
+    said = " | ".join(a["notes"])
+    assert "as if each row were a part of its own" not in said and "different days was not looked at" not in said
+    named = _learn(x, y, part=["P%03d" % k for k in number], taken=[str(np.datetime64("2026-01-01") + int(k)) for k in number])
+    assert named["held_back"]["error"] == a["held_back"]["error"] and named["series"]["auc"] == a["series"]["auc"]
+    few = " | ".join(pl.object_judge(a, _table(x[:5]))["notes"])
+    many = " | ".join(pl.object_judge(a, _table(x[:60]))["notes"])
+    assert "are too few (10 are needed)" in few and "would not be told" in many
+    assert "only this table says the units of x0" in " | ".join(pl.object_judge(a, {**_table(x), "units": {"x0": "mm"}})["notes"])
+
+
+def test_5_standard_deviations_in_an_unused_item_are_mostly_unknown():
+    r, passed, lost = np.random.default_rng(1), [], []
+    for seed in range(5):
+        x, y = _two(seed, 100, 60)
+        x = np.c_[x[:, :2], r.normal(size=160)]
+        m = _learn(x, y, method="few", names=["a", "b", "noise"], repeats=1)
+        if "noise" in m["items"]:
+            continue
+        new = np.c_[_two(700 + seed, 2000, 1)[0][:2000, :2], r.normal(size=2000)]
+        lost.append(np.mean(pl.object_judge(m, _table(new, ["a", "b", "noise"]))["verdict"] == "unknown"))
+        new[:, 2] += 5
+        passed.append(np.mean(pl.object_judge(m, _table(new, ["a", "b", "noise"]))["verdict"] == "good"))
+    assert len(passed) >= 3 and np.mean(passed) < 0.3 and np.mean(lost) < 0.05
+
+
+def test_a_number_forgotten_among_the_items_is_told():
+    x, y = _two(41, 60, 40)
+    m = pl.object_learn({**_table(x), "nr": np.arange(100) // 2}, range(1, 61), range(61, 101))
+    assert "nr only grows or only falls from row to row" in " | ".join(m["notes"])
+    assert "only grows or only falls" not in " | ".join(_learn(x, y)["notes"])

@@ -41,6 +41,7 @@ _PENALTY = (0.6, 0.35, 0.2, 0.12, 0.07, 0.04, 0.025, 0.015, 0.008, 0.004, 0.002,
 _STEPS = 100
 _EXACT = 1e-6
 _MOST_ITEMS = {"normal": 400, "few": 200}
+_UNUSED = (4.0, 1.25)             # an item that is not in use: unknown beyond so many spreads, and so many times as far as the farthest sample
 _SERIES = 0.65                    # AUC from which early and late good parts count as different
 
 
@@ -176,7 +177,7 @@ class _Learned:
                     self.left_out[name] = "the parts lie in every direction: the angle has no middle"
                     continue
             straight = _unwrap(v, centre[j], periods[name]) if periods[name] else v
-            low, high = _wide(straight, name in steps)
+            low, high = _wide(straight, name in steps, *_UNUSED)
             if not (periods[name] and high - low >= periods[name]):
                 self.watch[name] = {"low": low, "high": high, "period": float(periods[name])}
             if not periods[name] and np.ptp(v) <= 1e-9 * max(np.abs(v).max(), 1e-300):
@@ -418,7 +419,7 @@ def object_learn(table: dict, good: list[int], bad: list[int], items: str | list
         When the parts were pictured: a column of the table, or one number for each row. Default: the order of the rows. See ``series``.
     part : str or list, optional
         Which rows show the same part (a column, or one number for each row), when parts were pictured more than once. They are held back together;
-        otherwise the errors told are far too good.
+        otherwise the errors told are far too good. Numbers or names. Neither this column nor *taken* is used as an item.
     tone : str or list, optional
         Items that depend on the light, for the second trial without them. Default: the grey and colour items of :func:`object_table`.
     turned, periods
@@ -479,10 +480,16 @@ def object_learn(table: dict, good: list[int], bad: list[int], items: str | list
         raise ValueError("%s: %d items are more than %d (most_items); leave out what cannot matter, choose with samples of their own (items=mt_items(table, "
                          "good[::2], bad[::2]), then the others here), or raise most_items and wait" % (op, len(t.names), most))
     place = _places(taken, table, len(t.x), op)
+    left = _not_items(t, table, {"part": part, "taken": taken}, np.concatenate([g, b]))
     rows = np.concatenate([g, b])
     same = None if part is None else _places(part, table, len(t.x), op, "part")[rows]
     x, y = t.x[rows], np.r_[np.zeros(len(g), np.int64), np.ones(len(b), np.int64)]
     notes = t.notes + t.choice_note(g, b)
+    notes += left
+    if part is None:
+        notes.append("tried as if each row were a part of its own; if parts were pictured more than once, say which rows show the same part (part=...)")
+    if taken is None:
+        notes.append("whether good and bad samples were pictured on different days was not looked at (taken=...)")
     folds = int(min(folds, len(g), len(b)))
     if same is not None:
         many = [len(np.unique(same[k])) for k in (slice(len(g)), slice(len(g), None))]
@@ -565,6 +572,38 @@ def _alike(z: np.ndarray) -> bool:
     return bool(near[0] < 0.4 * near[1])
 
 
+def _not_items(t: _Table, table: Mapping, given: Mapping, rows: np.ndarray) -> list:
+    """Takes the columns that say which part or when out of the items: they tell good from bad by how the samples were gathered. Returns the notes."""
+    notes, out = [], []
+    for what, v in given.items():
+        if v is None:
+            continue
+        name = v if isinstance(v, str) else None
+        code = _places(v, table, len(t.x), t.op, what)
+        code = np.unique(code, return_inverse=True)[1]
+        many, r = len(np.unique(code[rows])), code[rows]
+        for j, n in enumerate(t.names):
+            x = t.x[rows, j]
+            if n == name or (name is None and not isinstance(v, str) and np.asarray(v).dtype.kind in "iuf" and np.array_equal(t.x[:, j], np.asarray(v, float))):
+                out.append(j)
+                notes.append("%s says %s and is not used as an item" % (n, "which part it is" if what == "part" else "when it was pictured"))
+            elif np.isfinite(x).all() and many > 2:
+                own = np.unique(x, return_inverse=True)[1]
+                line = own.std() > 0 and abs(np.corrcoef(own, r)[0, 1]) > 0.999
+                if line or (many < len(rows) and own.max() + 1 == many == len(np.unique(own * many + r))):
+                    notes.append("%s goes along with %s, value for value: it may tell which sample it is and not what is wrong with it; leave it out (items=...)" % (n, what))
+    keep = [j for j in range(len(t.names)) if j not in out]
+    for j in keep:
+        step = np.diff(t.x[np.sort(rows), j])
+        if len(step) >= 19 and np.isfinite(step).all() and step.any() and ((step >= 0).all() or (step <= 0).all()):
+            notes.append("%s only grows or only falls from row to row, like a number or a time: then it tells which sample it is and not what is wrong with it; leave it "
+                         "out (items=...) or give it as part or taken" % t.names[j])
+    if not keep:
+        raise ValueError("%s: there is no item left besides part and taken" % t.op)
+    t.x, t.names = t.x[:, keep], [t.names[j] for j in keep]
+    return notes
+
+
 def _moved(m: _Learned, x: np.ndarray, score: np.ndarray) -> list:
     """Items in which the parts called good lie to one side of the good samples: more than half a spread, and more than chance moves a mean."""
     z = m.rows(x)[score < 0]
@@ -589,6 +628,15 @@ def _places(taken, table, n, op, what="taken") -> np.ndarray:
             raise ValueError("%s: the table has no column %r (%s)" % (op, taken, what))
         taken = table[taken]
     v = np.asarray(taken)
+    if what == "part" and v.shape == (n,) and v.dtype.kind in "OUS" and None not in v.tolist():
+        v = np.unique(v.astype(str), return_inverse=True)[1]               # names of parts
+    if what == "taken" and v.shape == (n,) and v.dtype.kind in "OUS":
+        try:
+            v = v.astype("datetime64[s]")                                  # dates as text
+        except (TypeError, ValueError):
+            pass
+        if v.dtype.kind == "M" and np.isnat(v).any():
+            raise ValueError("%s: taken has no time for some rows" % op)
     if v.shape != (n,) or v.dtype.kind not in "iufbM" or (v.dtype.kind == "f" and np.isnan(v).any()):
         raise ValueError("%s: %s needs one number or time for each of the %d rows" % (op, what, n))
     return v
@@ -620,7 +668,7 @@ def object_judge(model: dict, table: dict) -> dict:
         The table with the columns ``verdict`` (``"good"``, ``"bad"``, ``"unknown"``), ``bad_score`` (below 0 good, from 0 bad, ``nan`` when unknown, so that
         ``select_rows(answer, "bad_score < 0")`` keeps the good ones only) and ``reach`` (distance from the nearer kind as a share of the farthest one seen
         while learning; above 1 the part is unlike all samples and therefore unknown, ``nan``: a value is missing) and ``why`` (the reason for an unknown, else empty). ``notes`` tells when 10 or more parts called good are shifted as a whole
-        against the good samples. An empty input raises ``ValueError``.
+        against the good samples; a shift below half a standard deviation (more with few parts) is not told, and with fewer than 10 nothing is looked at. An empty input raises ``ValueError``.
 
     Examples
     --------
@@ -672,6 +720,16 @@ def object_judge(model: dict, table: dict) -> dict:
         out["columns"] = [c for c in out["columns"] if c not in ("verdict", "bad_score", "reach", "why")] + ["verdict", "bad_score", "reach", "why"]
     out.update(verdict=verdict, bad_score=score, reach=reach, why=m.why)
     moved = _moved(m, x, score)
+    if (score < 0).sum() < 10:
+        out["notes"] = [*out.get("notes", ()), "%d parts called good are too few (10 are needed): whether the whole table is shifted against the samples was not looked "
+                        "at" % (score < 0).sum()]
+    elif not moved:
+        out["notes"] = [*out.get("notes", ()), "no shift of the whole table against the samples is seen; one below %.1f standard deviations would not be told"
+                        % max(0.5, 4 / math.sqrt((score < 0).sum()))]
+    one = [n for n in m.at_all if n in present and (n in learned) != (n in t.units)]
+    if one:
+        out["notes"] = [*out.get("notes", ()), "only %s says the units of %s: whether they are the same was not checked"
+                        % ("the samples' table" if one[0] in learned else "this table", ", ".join(one))]
     if moved:
         out["notes"] = [*out.get("notes", ()), "the parts called good are shifted as a whole against the good samples: %s. Another light, scale or batch? Then more bad "
                         "parts may pass than told; check the set-up, or learn again" % ", ".join(moved)]

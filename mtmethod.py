@@ -213,7 +213,7 @@ def _middle_angle(v: np.ndarray, period: float) -> tuple:
 # --------------------------------------------------------------------------------------------------------------------- #
 # The unit space                                                                                                        #
 # --------------------------------------------------------------------------------------------------------------------- #
-def _wide(v: np.ndarray, whole: bool) -> tuple:
+def _wide(v: np.ndarray, whole: bool, spreads: float = 6.0, beyond: float = 1.5) -> tuple:
     """How far a value may lie before it is unlike anything the good parts showed: 6 standard deviations, or half as far again as the farthest one.
 
     One value in all of them: half a step for items that go in steps of 1, otherwise nothing but the value itself.
@@ -223,7 +223,7 @@ def _wide(v: np.ndarray, whole: bool) -> tuple:
         step = 0.5 if whole and mid == round(mid) else max(abs(mid) * 1e-6, 1e-9)
         return low - step, high + step
     sd = float(v.std(ddof=1))
-    return mid - max(6 * sd, 1.5 * (mid - low)), mid + max(6 * sd, 1.5 * (high - mid))
+    return mid - max(spreads * sd, beyond * (mid - low)), mid + max(spreads * sd, beyond * (high - mid))
 
 
 def _strange(table: "_Table", watch: Mapping) -> tuple:
