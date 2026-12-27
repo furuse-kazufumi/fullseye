@@ -25,6 +25,18 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | "Copy what is visible" of a film | with the buttons and the time line, and the cross under the mouse | the pictures and their captions only |
 | the same of a diagram | with the outline under the mouse | without it |
 | `windows("save", ...)` of a regions window with the regions switched off | the picture had them | without them, as in the window |
+| `signal_verdict`, `signal_result`: the order of the writes | from one verdict to the next, "ok" and "ng" could both be high for a moment | all lines low first, then the new one high; "ok" also goes low and high again between two good parts |
+| `signal_verdict` with a status that is not known (`"unknown"`, or not in `coils`) | `ValueError`, the "ok" of the part before stayed high | all lines low, then `ValueError` |
+| `signal_verdict`, `signal_result`: a write that fails | the error of the connection; "ok" could stay high | nothing new goes high and "ok" is set low; `DeviceError` (the first error is its `__cause__`) says when "ok" may still be high |
+| `signal_result(io, "NG")`, a Verdict, a dict, a list, NaN | the line of a good part | both lines low, then `ValueError` |
+| `signal_verdict` with another state on the line of "ok"; `signal_result` with `pass_pin == fail_pin` | accepted | all lines low, then `ValueError` |
+
+### The lines to a PLC
+
+`signal_verdict` and `signal_result` never show a good part and something else at once, and a verdict that is not known or a
+write that fails no longer leaves the "ok" of the part before. **In the PLC: all lines low means no verdict, not a good part**;
+two good parts in a row cannot be told apart by these lines; and when the connection breaks the last verdict stays, so the PLC
+needs its own time limit. If your program catches `CommError` or `OSError` around these calls, catch `DeviceError` too.
 
 ### Bridges to other tools, by data only (1.3.7; the names are provisional)
 
@@ -54,7 +66,6 @@ Changed defaults:
 
 - `save_xlsx_report` and the Markdown report write a table of `object_table` with one row per object, a row of units and the reasons for missing values. They
   wrote one row per key of the dict, with arrays as text.
-- `signal_verdict` lowers the other coils before it raises the new one. From `ng` to `ok` both coils were high between two writes.
 
 ### Finding an object that is only partly visible
 

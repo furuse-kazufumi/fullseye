@@ -329,14 +329,78 @@ def pulse(io: DigitalIO, pin: int, ms: float = 50.0):
     return io.pulse(pin, ms)
 
 
+def _switch_lines(io, op, lines, target, why=None):
+    """Set every line low, then the line of *target* high; at no moment is "ok" high together with another line.
+
+    *lines* is ``[(name, pin), ...]`` with "ok" first. *target* None: the verdict is not known, *why* says it; the lines
+    go low and :class:`ValueError` is raised. A write counts as done when ``io.set`` returns (Modbus: the PLC answered);
+    the line is not read back, because reading an output changes it into an input on some boards.
+    """
+    said = "" if why is None else why + " "
+
+    def failed(what, exc):
+        return DeviceError("%s: %s%s Do not treat this part as good. (%s: %s)" % (op, said, what, type(exc).__name__, exc))
+
+    def may_be_high(name, pin):
+        return "The line of %r (%r) could not be set low and may still be high: stop the machine or check the output." % (
+            name, pin)
+
+    first = None                                                 # the first line that did not go low: (name, pin, error)
+    for name, pin in lines:
+        try:
+            io.set(pin, False)
+        except Exception as exc:
+            first = first or (name, pin, exc)
+            if name == "ok":                                     # the dangerous one: once more, and nothing else is touched
+                try:
+                    io.set(pin, False)
+                except Exception:
+                    raise failed(may_be_high(name, pin), exc) from exc
+                raise failed("The line of 'ok' went low at the second try only; the verdict was not written.", exc) from exc
+    if first is not None:
+        raise failed(may_be_high(first[0], first[1]) + " The line of 'ok' is low; the verdict was not written.",
+                     first[2]) from first[2]
+    if target is None:
+        raise ValueError("%s: %sAll lines were set low: no verdict, not a good part." % (op, said))
+    name, pin = target
+    try:
+        io.set(pin, True)
+    except Exception as exc:                                     # it may have been carried out all the same
+        try:
+            io.set(pin, False)
+        except Exception:
+            raise failed("The line of %r could not be set high for certain. %s" % (name, may_be_high(name, pin)),
+                         exc) from exc
+        raise failed("The line of %r could not be set high; all lines are low." % (name,), exc) from exc
+
+
 def signal_result(io: DigitalIO, ok: bool, pass_pin: int = 0, fail_pin: int = 1):
     """Drive PASS/FAIL outputs from an inspection verdict.
 
-    Sets *pass_pin* = ok and *fail_pin* = not ok — the standard vision→PLC
-    handshake (the PLC reads these to route the part). Returns *ok*."""
-    io.set(pass_pin, bool(ok))
-    io.set(fail_pin, not bool(ok))
-    return bool(ok)
+    Both lines go low, then *pass_pin* goes high for a good part or *fail_pin* for a bad one (the PLC reads these to
+    route the part). The two are never high together. Returns *ok* as a bool.
+
+    *ok* is True or False, or a number (0 is bad); None is bad. Anything else is refused with :class:`ValueError` after
+    both lines went low: a text, a Verdict, a dict, a list and NaN are all "true" to Python, also when they say NG. For a
+    Verdict use :func:`signal_verdict`.
+
+    What the PLC has to know (both lines low, two good parts in a row, a broken connection) is written at
+    :func:`signal_verdict`; :class:`DeviceError` is raised in the same cases.
+    """
+    value, why = ok, None
+    try:
+        if hasattr(ok, "item"):                                  # a NumPy bool or an array with one element
+            value = ok.item()
+    except (TypeError, ValueError, RuntimeError):
+        pass
+    if value is not None and not (isinstance(value, (bool, int, float)) and value == value):
+        why = "ok must be True or False, got %.80r; for a Verdict or its status use signal_verdict." % (ok,)
+    elif str(pass_pin) == str(fail_pin):
+        why = "pass_pin and fail_pin are on the same line (%r)." % (pass_pin,)
+    good = bool(value) if why is None else False
+    lines = [("ok", pass_pin), ("ng", fail_pin)]
+    _switch_lines(io, "signal_result", lines, None if why else lines[0 if good else 1], why)
+    return good
 
 
 def signal_verdict(io: DigitalIO, verdict, coils=None) -> str:
@@ -346,32 +410,41 @@ def signal_verdict(io: DigitalIO, verdict, coils=None) -> str:
     ``{"ok","ng","error","timeout"}``, or the status string itself). Unlike
     :func:`signal_result`, which collapses everything to PASS/FAIL, this preserves
     the distinction the fail-closed Runtime exists to keep: a vision ``error`` or a
-    deadline ``timeout`` must NOT read to the PLC as a good part. Exactly the coil
-    for the verdict's status is set high and the other three low, so the PLC routes
-    on an unambiguous one-hot signal — ``ok`` alone means "good part", and both a
-    fault and a slow cycle are visibly distinct from a pass and from each other.
+    deadline ``timeout`` must NOT read to the PLC as a good part.
 
-    *coils* overrides the address map (default ``ok=0, ng=1, error=2, timeout=3``).
-    Returns the status string. Raises :class:`ValueError` on an unknown status
-    (fail-closed — an unmapped verdict never silently clears every coil, which a
-    PLC could misread as "no fault"). Register-based PLCs can map from these coils
-    or write a status code via :mod:`comm` directly.
+    All lines go low first, "ok" before the others; only when every one of these writes succeeded does the line of the
+    new verdict go high. At no moment is "ok" high together with another line.
+
+    *coils* overrides the address map (default ``ok=0, ng=1, error=2, timeout=3``); no other state may use the line of
+    "ok". Returns the status string.
+
+    What the PLC has to do:
+
+    - **All lines low = no verdict**: not yet, or not known. Never treat it as a good part; if it lasts longer than one
+      inspection takes, treat it as a fault. The lines are also all low for a moment between two verdicts.
+    - **Two good parts in a row cannot be told apart by the lines.** "ok" goes low and high again, but so quickly that a
+      PLC may not see it. Do not count parts by these lines. To know that a verdict is new, add a signal of your own, for
+      example a line that changes with every verdict, written after this call returned, or a running number in a register.
+    - **When the connection or this program stops, the last verdict stays on the lines.** Nothing here can set them low
+      then. The PLC needs its own time limit or a sign of life.
+
+    Raises :class:`ValueError` on a status that is not known, after all lines went low, and :class:`DeviceError` when a
+    write failed. "ok" is low then, except when setting it low is what failed (it is tried twice): the message says that
+    it may still be high. Register-based PLCs can map from these coils or write a status code via :mod:`fullseye_comm`.
     """
     cmap = _VERDICT_COILS if coils is None else coils
+    # "ok" first: it is the one that must not survive a failure further on
+    lines = sorted(((str(st).lower(), pin) for st, pin in cmap.items()), key=lambda line: line[0] != "ok")
+    pins, why = dict(lines), None
     status = getattr(verdict, "status", verdict)
     if not isinstance(status, str):
-        raise ValueError("verdict must be a Verdict, an object with .status, or a "
-                         "status string, got %r" % (verdict,))
-    status = status.lower()
-    if status not in cmap:
-        raise ValueError("unknown verdict status %r; expected one of %s"
-                         % (status, sorted(cmap)))
-    # The others go low first, then this one goes high.  In the order of the map, "ng" -> "ok" had both coils high between
-    # two writes, and a PLC that scanned just then read a good part.  If a write fails on the way, no coil is high.
-    for st, pin in cmap.items():
-        if st != status:
-            io.set(pin, False)
-    io.set(cmap[status], True)
+        why = "verdict must be a Verdict, an object with .status, or a status string, got %.80r." % (verdict,)
+    elif status.lower() not in pins:
+        why = "unknown verdict status %.80r; expected one of %s." % (status, sorted(pins))
+    elif "ok" in pins and any(st != "ok" and str(pin) == str(pins["ok"]) for st, pin in lines):
+        why = "coils puts another state on the same line as 'ok' (%r)." % (pins["ok"],)
+    status = status.lower() if why is None else None
+    _switch_lines(io, "signal_verdict", lines, None if why else (status, pins[status]), why)
     return status
 
 
