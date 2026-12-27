@@ -179,6 +179,23 @@ int32_t fsk_paint_labels(
     int64_t colour_count,
     uint8_t *out);
 
+/* The picture kernel name: heat_flow (settings: steps), tv_structure (weight, steps), mean_curvature (steps),
+ * tv_flow (steps, fidelity), reaction_diffusion (feed, kill), gray_scott (feed, kill, steps), curvature_flow
+ * (steps, time step), perona_malik (steps, edge sensitivity), persistence (threshold, 1 for eight neighbours; the
+ * second picture lists the pixels from bright to dark), merge_moments (window, axis; four pictures in and out),
+ * gauss_blur (parity, then the weights). FSK_E_INDEX for an unknown name.
+ *
+ * name is null or ends with a zero byte. The other pointers are null or valid for the height * width values of each
+ * picture and for setting_count settings; out does not overlap the others. */
+int32_t fsk_picture(
+    const char *name,
+    const double *values,
+    int64_t height,
+    int64_t width,
+    const double *settings,
+    int64_t setting_count,
+    double *out);
+
 #ifdef __cplusplus
 }
 #endif

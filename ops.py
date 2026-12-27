@@ -619,6 +619,10 @@ def _merge_central_moments(mean, c2, c3, c4, win, axis):
     """``win`` 個並んだ部分窓の平均と 2〜4 次中心モーメントを、1 つの窓のものにまとめる(縁は反射)。
 
     平均の差 d だけを使うので桁落ちしない: c4 = <c4_i + 4 d c3_i + 6 d^2 c2_i + d^4> など。"""
+    import native_kernels
+    done = native_kernels.try_picture("merge_moments", np.stack([mean, c2, c3, c4]), (win, axis))
+    if done is not None:
+        return tuple(done)
     pad = [(0, 0), (0, 0)]; pad[axis] = (win // 2, win // 2)
     n = mean.shape[axis]
     pm, p2, p3, p4 = (np.moveaxis(np.pad(f, pad, mode="symmetric"), axis, 0) for f in (mean, c2, c3, c4))
@@ -1048,6 +1052,10 @@ persistence とする(慣例)。**そのため背景は全体最大の値(1.0)�
     h, w = x.shape
     n = h * w
     order = np.argsort(x.reshape(-1))[::-1]
+    import native_kernels
+    done = native_kernels.try_picture("persistence", np.stack([x, order.reshape(h, w).astype(np.float64)]), (float(a), float(b) >= 0.5))
+    if done is not None:
+        return done
     parent = np.full(n, -1, np.int64)
     birth = np.zeros(n, np.float64)
     pers = np.zeros(n, np.float64)

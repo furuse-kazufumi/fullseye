@@ -717,3 +717,86 @@ def test_c_edges_and_bytes(monkeypatch):
     assert lib.fsk_paint_labels(ptr(labels), long(5000), ptr(table), long(7), ptr(shown)) == 0
     np.testing.assert_array_equal(shown, native_kernels.try_paint_labels(labels, table))
     assert lib.fsk_paint_labels(ptr(labels), long(5000), ptr(table), long(1), ptr(shown)) == -2
+
+
+def _pictures():
+    rng = np.random.default_rng(41)
+    for i, (h, w) in enumerate([(1, 1), (1, 9), (9, 1), (2, 2), (3, 2), (17, 23), (40, 31), (64, 64)] * 3):
+        yield (rng.random((h, w)), (rng.random((h, w)) > 0.5) * 1.0, rng.integers(0, 4, (h, w)) / 3.0)[i % 3], rng
+
+
+def _picture_calls():
+    import backends_alife
+    import backends_decomp
+    import backends_physics as physics
+    import ops
+    return {
+        "heat_flow": lambda x, a, b, rng: physics.ph_heat_flow(x, a, b),
+        "mean_curvature": lambda x, a, b, rng: physics.ph_mean_curvature_motion(x, a / 6, b),
+        "tv_flow": lambda x, a, b, rng: physics.ph_total_variation_flow(x, a / 4, b),
+        "perona_malik": lambda x, a, b, rng: physics.ph_perona_malik(x, a, b),
+        "reaction_diffusion": lambda x, a, b, rng: physics.ph_reaction_diffusion(x, a, b),
+        "gauss_blur": lambda x, a, b, rng: physics._gauss_blur(x, 0.2 + 3 * a, (1.0, -1.0, 0.0)[int(b * 2.99)]),
+        "gray_scott": lambda x, a, b, rng: backends_alife.alife_gray_scott(x, a, b),
+        "curvature_flow": lambda x, a, b, rng: backends_alife.alife_curvature_flow(x, a, b),
+        "tv_structure": lambda x, a, b, rng: backends_decomp._tv_structure(x, a, 12),
+        "persistence": lambda x, a, b, rng: ops._persistence_map(x, a * 0.5, b),
+        "merge_moments": lambda x, a, b, rng: np.stack(ops._merge_central_moments(x, x * 0.3, x - 0.5, x * 0.2, 1 + 2 * int(5 * a), int(b >= 0.5))),
+    }
+
+
+@needs_core
+@pytest.mark.parametrize("name", ["heat_flow", "mean_curvature", "tv_flow", "perona_malik", "reaction_diffusion", "gauss_blur", "gray_scott",
+                                  "curvature_flow", "tv_structure", "persistence", "merge_moments"])
+def test_picture_kernels_have_the_bits_of_python(name, monkeypatch):
+    call, used = _picture_calls()[name], 0
+    real = native_kernels.try_picture
+
+    def spy(kernel, *args, **kw):
+        nonlocal used
+        done = real(kernel, *args, **kw)
+        used += done is not None and kernel == name
+        return done
+    monkeypatch.setattr(native_kernels, "try_picture", spy)
+    for x, rng in _pictures():
+        a, b = rng.random(2)
+        for picture in (x, np.asfortranarray(x), x[::-1, ::-1], x.astype(np.float32).astype(np.float64)):
+            before = picture.copy()
+            monkeypatch.setenv("FULLSEYE_KERNELS_BACKEND", "python")
+            want = call(picture, a, b, rng)
+            monkeypatch.setenv("FULLSEYE_KERNELS_BACKEND", "native" if min(x.shape) > 1 else "auto")
+            got = call(picture, a, b, rng)
+            assert got.dtype == want.dtype and got.shape == want.shape
+            np.testing.assert_array_equal(got, want)
+            np.testing.assert_array_equal(picture, before)
+    assert used > 20
+
+
+@needs_core
+def test_a_picture_with_nan_is_left_to_python(monkeypatch):
+    import backends_physics as physics
+    x = np.random.default_rng(5).random((20, 20))
+    x[3, 4] = np.nan
+    monkeypatch.setenv("FULLSEYE_KERNELS_BACKEND", "auto")
+    assert native_kernels.try_picture("gauss_blur", x, (1.0, 1.0)) is None
+    got = physics._gauss_blur(x, 1.0)
+    monkeypatch.setenv("FULLSEYE_KERNELS_BACKEND", "python")
+    np.testing.assert_array_equal(got, physics._gauss_blur(x, 1.0))
+
+
+@needs_core
+def test_picture_kernel_of_the_c_interface(monkeypatch):
+    import ctypes
+    import os
+    path = os.environ.get("FULLSEYE_KERNELS_LIB")
+    if not path:
+        pytest.skip("FULLSEYE_KERNELS_LIB is not set")
+    monkeypatch.setenv("FULLSEYE_KERNELS_BACKEND", "native")
+    lib, long = ctypes.CDLL(path), ctypes.c_int64
+    ptr = lambda x: x.ctypes.data_as(ctypes.c_void_p)  # noqa: E731
+    x, settings = np.random.default_rng(6).random((4, 12, 15)), np.array([3.0, 1.0])
+    out = np.empty_like(x)
+    call = lambda name, width: lib.fsk_picture(name, ptr(x), long(12), long(width), ptr(settings), long(2), ptr(out))  # noqa: E731
+    assert call(b"merge_moments", 15) == 0
+    np.testing.assert_array_equal(out, native_kernels.try_picture("merge_moments", x, settings))
+    assert call(b"no such kernel", 15) < 0 and call(None, 15) < 0 and call(b"merge_moments", -1) < 0

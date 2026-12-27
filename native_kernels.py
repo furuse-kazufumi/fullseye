@@ -30,6 +30,7 @@ MIN_WORK = {
     "line_edges": 1,           # lines
     "stretch_bytes": 4096,     # values
     "paint_labels": 4096,      # pixels
+    "picture": 64,             # pixels
 }
 
 
@@ -256,6 +257,19 @@ def try_paint_labels(labels, table):
     return out if used else None
 
 
+def try_picture(name, picture, settings, bits=True):
+    """The kernel ``name`` for a float64 picture (rows, columns) or a stack (n, rows, columns); None = use Python.
+
+    Values that are not finite are left to Python. ``bits=False``: only within 2.3e-10 of the Python loop."""
+    function, mode = _kernel("picture", picture.size)
+    if function is None or picture.dtype != np.float64 or not picture.size:
+        return None
+    out = np.empty(picture.shape if name != "persistence" else picture.shape[1:])
+    used, _ = _run("picture", function, mode, name, np.ascontiguousarray(picture).reshape(-1), picture.shape[-2:],
+                   [float(s) for s in settings], out.reshape(-1), bits=bits)
+    return out if used else None
+
+
 __all__ = ["MIN_WORK", "ON_REQUEST", "try_ball_flight", "try_calibration_residuals", "try_label_shapes", "try_line_edges", "try_paint_labels",
-           "try_project_points",
+           "try_picture", "try_project_points",
            "try_raster_mesh", "try_run_shapes", "try_stretch_bytes", "try_undistort_points"]

@@ -6,7 +6,7 @@
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
-use fullseye_kernels::{camera, edges, flight, raster, regions, shown, Error};
+use fullseye_kernels::{camera, edges, flight, pictures, raster, regions, shown, Error};
 use numpy::ndarray::Dimension;
 use numpy::{
     Element, PyArray1, PyArray2, PyArrayMethods, PyReadonlyArray, PyReadonlyArray1,
@@ -406,6 +406,23 @@ fn stretch_bytes(
     });
 }
 
+/// The kernel `name` of `PICTURES`; `values` and `out` are flat, one picture after the other.
+#[pyfunction]
+fn picture(
+    py: Python<'_>,
+    name: &str,
+    values: PyReadonlyArray1<'_, f64>,
+    shape: (usize, usize),
+    settings: Vec<f64>,
+    out: PyReadwriteArray1<'_, f64>,
+) -> PyResult<()> {
+    let mut out = out;
+    let (values, out) = (values.rows()?, out.rows_mut()?);
+    run(py, move |_| {
+        pictures::run(name, values, shape, &settings, out)
+    })
+}
+
 /// The colour of each label from a table of (red, green, blue); `labels` is flat.
 #[pyfunction]
 fn paint_labels(
@@ -433,6 +450,8 @@ pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(line_edges, m)?)?;
     m.add_function(wrap_pyfunction!(stretch_bytes, m)?)?;
     m.add_function(wrap_pyfunction!(paint_labels, m)?)?;
+    m.add_function(wrap_pyfunction!(picture, m)?)?;
+    m.add("PICTURES", pictures::names().collect::<Vec<_>>())?;
     m.add(
         "KERNELS",
         (
@@ -446,6 +465,7 @@ pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
             "line_edges",
             "stretch_bytes",
             "paint_labels",
+            "picture",
         ),
     )
 }

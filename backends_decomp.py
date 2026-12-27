@@ -96,6 +96,11 @@ def _tv_structure(img, a, n_iter=120, tau=0.125):
         # wrapper hand back the INPUT as the "texture" (2026-09-02 review).
         return np.clip(f, 0.0, 1.0)
     weight = 0.02 + 0.28 * float(a)
+    if tau == 0.125:
+        import native_kernels
+        done = native_kernels.try_picture("tv_structure", f, (weight, n_iter))
+        if done is not None:
+            return done
     px = np.zeros_like(f)
     py = np.zeros_like(f)
     for _ in range(n_iter):

@@ -508,6 +508,10 @@ _IMAGE_REASON = ("画像・動画の書き手。PNG/GIF のバイトは Pillow �
 _SPIKE_REASON = ("スパイク(実験)の記録。spikes/out_gallery/ の図は当時の証跡として凍結してあり、"
                  "再描画(matplotlib / GUI)はバイトが変わる。")
 EXCLUDED = {
+    # ---- 2026-12-27: the C header of the kernels / 核の C の口のヘッダー ----
+    "tools/gen_kernels_header.py": (
+        "Its only input is rust/fullseye_kernels_capi/src/lib.rs, which no generator writes; "
+        "tests/test_native_kernels.py compares the header with it. Run it after a change of that file."),
     # ---- 2026-12-15: realrun の機種依存ベンチ / machine-dependent realrun benches ----
     "tools/bench_realrun.py": (
         "Machine- and load-dependent benchmark; optional native and first-version builds are inputs, "

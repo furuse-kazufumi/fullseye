@@ -202,6 +202,10 @@ def alife_gray_scott(v, a, b):
     feed = 0.02 + 0.06 * a
     kill = 0.05 + 0.02 * b
     steps = 8 + int(a * 20)
+    import native_kernels
+    done = native_kernels.try_picture("gray_scott", x, (feed, kill, steps))
+    if done is not None:
+        return np.clip(_norm01(done), 0.0, 1.0)
     u = 1.0 - 0.5 * x                       # substrate, depleted where v is seeded
     w = 0.25 + 0.5 * x                      # autocatalyst seeded from the image
     w = np.where(x > 1e-9, w, 0.0)
@@ -353,6 +357,10 @@ def alife_curvature_flow(v, a, b):
     x = _img(v)
     steps = 1 + int(_knob(a) * 29)
     dt = 0.05 + 0.2 * _knob(b)
+    import native_kernels
+    done = native_kernels.try_picture("curvature_flow", x, (steps, dt))
+    if done is not None:
+        return done
     im = x
     for _ in range(steps):
         ix = 0.5 * (_shift(im, 0, -1) - _shift(im, 0, 1))

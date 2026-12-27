@@ -10,7 +10,7 @@ from pathlib import Path
 
 CRATE = Path(__file__).resolve().parents[1] / "rust" / "fullseye_kernels_capi"
 SOURCE, HEADER = CRATE / "src" / "lib.rs", CRATE / "include" / "fullseye_kernels.h"
-TYPES = {"i32": "int32_t", "i64": "int64_t", "f64": "double", "f32": "float", "u8": "uint8_t"}
+TYPES = {"i32": "int32_t", "i64": "int64_t", "f64": "double", "f32": "float", "u8": "uint8_t", "c_char": "char"}
 
 
 def _type(rust: str) -> str:

@@ -84,7 +84,7 @@ _INTERNAL = {
     "native_gate": 6,
     # 2026-12-27: native_kernels runs single functions in Rust from inside the Python functions;
     # the applications call those functions, not this module.
-    "native_kernels": 10,
+    "native_kernels": 11,
     # 2026-12-09 1.2.10: lazy_optional の 5 本は optional dependency を遅延 import
     # する起動用の内部部品であり、利用者向け API ではない。
     # The five lazy_optional callables are startup infrastructure for optional imports,
@@ -626,7 +626,7 @@ def test_pending_exposure_shrinks_when_fixed():
 # 2026-12-27: 2148 → 2150(+2)。内側の部品 backend_safe.is_plain(平らな画像の判定)と video.gif_delay_ms(GIF の 1 コマの時間)。
 # 2026-12-27 窓の追い(項目を選ぶ・領域の道具): 2150 → 2158(+8)。内側の部品。
 # 2026-12-27 native_kernels.try_*(関数の中から呼ぶ Rust 経路 10 本): 2158 → 2168(+10)。
-_HIDDEN_FUNCTIONS_TODAY = 2168
+_HIDDEN_FUNCTIONS_TODAY = 2169
 
 
 def _hidden_total():

@@ -6,9 +6,10 @@
 //! This crate is the only place of the kernels with `unsafe`. It turns pointers and sizes
 //! into slices; no panic leaves it.
 
+use std::ffi::{c_char, CStr};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
-use fullseye_kernels::{camera, edges, flight, raster, regions, shown, Error};
+use fullseye_kernels::{camera, edges, flight, pictures, raster, regions, shown, Error};
 
 /// The function did its work.
 pub const FSK_OK: i32 = 0;
@@ -516,5 +517,52 @@ pub unsafe extern "C" fn fsk_paint_labels(
             .map(|c| [c[0], c[1], c[2]])
             .collect();
         shown::paint_labels(labels, &table, out).map_err(code)
+    })
+}
+
+/// The picture kernel `name`: heat_flow (settings: steps), tv_structure (weight, steps), mean_curvature (steps),
+/// tv_flow (steps, fidelity), reaction_diffusion (feed, kill), gray_scott (feed, kill, steps), curvature_flow
+/// (steps, time step), perona_malik (steps, edge sensitivity), persistence (threshold, 1 for eight neighbours; the
+/// second picture lists the pixels from bright to dark), merge_moments (window, axis; four pictures in and out),
+/// gauss_blur (parity, then the weights). FSK_E_INDEX for an unknown name.
+///
+/// # Safety
+/// `name` is null or ends with a zero byte. The other pointers are null or valid for the height * width values of each
+/// picture and for `setting_count` settings; `out` does not overlap the others.
+#[no_mangle]
+pub unsafe extern "C" fn fsk_picture(
+    name: *const c_char,
+    values: *const f64,
+    height: i64,
+    width: i64,
+    settings: *const f64,
+    setting_count: i64,
+    out: *mut f64,
+) -> i32 {
+    finish(|| {
+        if name.is_null() {
+            return Err(FSK_E_INDEX);
+        }
+        // SAFETY: not null, and the caller promises the zero byte at the end.
+        let name = unsafe { CStr::from_ptr(name) }
+            .to_str()
+            .map_err(|_| FSK_E_INDEX)?;
+        let (planes_in, planes_out) = pictures::planes(name).ok_or(FSK_E_INDEX)?;
+        // SAFETY: the sizes are those that the caller promises.
+        let (values, settings, out) = unsafe {
+            (
+                input(values, size(&[planes_in as i64, height, width])?)?,
+                input(settings, size(&[setting_count])?)?,
+                output(out, size(&[planes_out as i64, height, width])?)?,
+            )
+        };
+        pictures::run(
+            name,
+            values,
+            (height as usize, width as usize),
+            settings,
+            out,
+        )
+        .map_err(code)
     })
 }
