@@ -1682,7 +1682,7 @@ def find(query: str, limit: int = 20) -> list[dict]:
             known[row["name"]]["score"] = 100 - place
         else:
             hits.append({"op": row["name"], "ledger": "facade", "module": "fullseye_view", "category": "facade", "doc": row["summary"],
-                         "call": "fullseye.%s(...)" % row["name"], "score": 100 - place})
+                         "call": "fullseye.%s(...)" % row["name"].split()[0], "score": 100 - place})
     exact_name_hit = any(hit["op"].casefold() == q for hit in hits)
     near_rank = {}
     if not exact_name_hit:
@@ -1743,6 +1743,9 @@ def _with_next_call(rows: list) -> list:
     except Exception:  # noqa: BLE001 - the skeleton is a help, never a reason to fail the search
         return rows
     for h in rows:
+        if h.get("call") not in ("apply", "run"):       # a function, no operator: it is not in ``fullseye.ledger``
+            h["next_call"] = h["call"]
+            continue
         try:
             h["next_call"] = S._python_next_call_skeleton({"name": h["op"]})
         except Exception:  # noqa: BLE001
@@ -1777,7 +1780,7 @@ def _with_meaning_rows(query: str, hits: list, limit: int) -> list:
             row = ({"op": name, "ledger": mod_name, "module": entry.get("module"), "category": entry.get("category"),
                     "call": "run"} if entry is not None else
                    {"op": name, "ledger": None, "module": None, "category": r.get("category"),
-                    "call": "fullseye.%s(...)" % name})
+                    "call": r["next_call"] if r.get("kind") == "function" else "fullseye.%s(...)" % name.split()[0]})
         row.update(doc=r.get("summary") or "", score=score, match="meaning")
         out.append(row)
     return out

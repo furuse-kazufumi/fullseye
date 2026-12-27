@@ -2377,7 +2377,7 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
              "query": query, "lang": show, "total": len(hits) + total_everyday + len(functions), "n_ops_indexed": ix["n_ops"],
             "ops": out, "hint": hint_value}
     # 1.2.5 compatibility: the key is present on every surface / 1.2.5 互換: 鍵はどの面にも残す。
-    result["next_tool"] = ("fullseye_plan" if (out or retry_ops) else "fullseye_find_ops") if not everyday else _EVERYDAY_TOOLS[everyday[0]["name"]]
+    result["next_tool"] = ("fullseye_plan" if (out or retry_ops) else "fullseye_find_ops") if not everyday else _EVERYDAY_TOOLS.get(everyday[0]["name"], "fullseye_show")
     if alternatives:
         result["unfiltered_top"] = alternatives
     if conversion_paths:

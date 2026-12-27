@@ -126,7 +126,7 @@ def mark_reviewed(path=REVIEWED):
     with open(path, encoding="utf-8") as fh:
         doc = json.load(fh)
     doc["ops"] = sorted(set(doc["ops"]) | set(index_ops()))
-    with open(path, "w", encoding="utf-8") as fh:
+    with open(path, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(json.dumps(doc, ensure_ascii=False, indent=0) + "\n")
     return doc["ops"]
 
@@ -157,7 +157,7 @@ def main(argv=None):
         for lang in sorted(k for k in r["by"] if k != "all"):
             print(_row(lang, r["by"][lang]))
     if args.json:
-        with open(args.json, "w", encoding="utf-8") as fh:
+        with open(args.json, "w", encoding="utf-8", newline="\n") as fh:
             json.dump({"scores": res, "answers": answers}, fh, ensure_ascii=False, indent=1)
     return 0
 

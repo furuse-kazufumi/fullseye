@@ -7,6 +7,22 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## Unreleased (1.3.6)
 
+### The search for operators answers everyday words
+
+- `search_ops`, `op_find`, `fullseye_find_ops` and the search of Studio read everyday words in seven languages:
+  `fullseye/data/PLAIN_WORDS.json` adds the technical words to a question (ぼけた → deblur). On 111 everyday questions the right
+  operator is first for 62 % (32 % in 1.3.5, 19 % in 1.3.4) and among the first five for 90 % (58 %, 45 %). These questions were in view
+  while the table was written, so expect less on others.
+- `op_find` no longer comes back empty when no name matches: it adds the answers of `search_ops`, marked `match = "meaning"`, and
+  every row has `next_call`, one line of Python. Such a question takes longer than before.
+- `fullseye_find_ops` returns five operators at `limit=5` when there is no recipe (it returned three).
+- The new operators of 1.3.5 and 1.3.6 (clouds, splats, groups, tables and choice of regions, cameras, planes, solids, shapes) are in the
+  table of tasks, in English, Japanese, Chinese, Korean and German. A choice of regions by area or circularity now answers
+  `object_select` first, `select_shape` second.
+- Fixed: `search_ops` and `fullseye_find_ops` raised `KeyError` for a request to show 3-D data, a drawing, a film, a lens, false colours
+  or times ("show the point cloud"), since 1.3.5.
+- `docs/SEARCH_TABLES.md`: how a new operator gets its words. A test names the operators that nobody has looked at.
+
 ### Defaults that changed since 1.3.5
 
 | call | 1.3.5 | now |
@@ -652,18 +668,6 @@ clockwise on the screen, as in the other rectangle functions; with `-phi` the po
 - `sk_area_opening`, `xsk2_diameter_opening`, `xsk3_area_closing`, `xsk3_diameter_closing`: pictures one or two pixels high or wide, as from a line camera, were an error.
 - `tile_images_offset`: a picture partly beyond the upper or left edge was an error or landed at the wrong place; its visible part is shown now.
 - `classify_image_class_gmm`: `thresh` was accepted and ignored. Pixels whose probability under the chosen class is lower get -1 now.
-
-- `fullseye_find_ops` keeps the recipe slots of `limit` only for recipes it found. Before, up to two
-  slots went to recipes even when there were none, so `limit=5` could return three operators and
-  nothing else; now such a question gets five operators. Questions with recipes are unchanged, and
-  a larger `limit` still never returns fewer operators.
-
-- A request to keep or choose regions by a shape feature (面積と円形度で領域を選ぶ, keep only round
-  particles) now puts `select_shape` first, then `blob_select`, through a new row of the task table.
-- `docs/SEARCH_TABLES.md` says how to place a new operator in the two everyday-word tables, and a
-  test fails when the search index holds an operator that is not in
-  `tools/data/op_search_reviewed_ops.json` (3,856 operators today). `tools/op_search_bench.py --new-ops`
-  lists the operators still to look at, and `--mark-reviewed` records them.
 
 ## 1.3.4 — 2026-12-26
 
