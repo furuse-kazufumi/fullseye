@@ -269,3 +269,39 @@ def test_the_counts_are_those_of_a_labelling_per_level():
         assert got.tolist() == want
         total += sum(want)
     assert total > 100
+
+
+@pytest.mark.parametrize("angle", [44.0, 130.0, 151.0])
+def test_the_line_followed_does_not_cross_over_to_its_neighbour(angle):
+    th = math.radians(angle)
+    two = [dict(angle_deg=angle, length=100, width=3.0, contrast=40.0,
+                centre=(N / 2 + s * 5 * math.cos(th), N / 2 + s * 5 * math.sin(th))) for s in (-1, 1)]
+    r = L.line_defects(_scene(70, *two), score_map=_spot(9.0)(*two), threshold=0.1)
+    assert len(r["lines"]) == 2
+    for g in r["lines"]:
+        assert abs((g["angle_deg"] - angle + 90) % 180 - 90) < 1.5 and g["straightness_px"] < 0.8
+        assert g["length_px"] == pytest.approx(100, abs=5)
+
+
+def test_a_line_that_meets_a_stronger_one_ends_where_it_shows_itself():
+    strong = dict(angle_deg=38.0, length=100, width=3.0, contrast=60.0)
+    c, s = math.cos(math.radians(63.0)), math.sin(math.radians(63.0))
+    weak = dict(angle_deg=63.0, length=60, width=2.5, contrast=20.0, centre=(N / 2 + 38 * s, N / 2 - 38 * c))
+    r = L.line_defects(_scene(71, strong, weak), score_map=_spot()(strong, weak), threshold=0.1)
+    g = [q for q in r["lines"] if abs(q["angle_deg"] - 63.0) < 3]
+    assert len(g) == 1 and g[0]["length_px"] == pytest.approx(60, abs=6)
+
+
+def test_two_readings_of_one_bent_line_are_joined_where_they_overlap():
+    t = np.radians(np.arange(0, 60, 0.5))
+    arc = np.stack([150 - 110 * np.sin(t), 20 + 110 * np.cos(t)], 1)       # 115 px long
+
+    def reading(a, b):                                                     # steps a..b of the arc, as _measure keeps it
+        p = arc[a:b]
+        u = (p[-1] - p[0]) / np.hypot(*(p[-1] - p[0]))
+        n = np.array([-u[1], u[0]])
+        ts = np.arange(0.0, np.hypot(*(p[-1] - p[0])))
+        off = np.interp(ts, (p - p[0]) @ u, (p - p[0]) @ n)
+        return {"path": (ts, off), "steps": (0, ts.size - 1), "frame": (p[0], u, n)}
+    assert L._bent(reading(0, 70), reading(50, 120)) is not None
+    assert L._bent(reading(0, 40), reading(80, 120)) is None                # a hole of 38 px between them
