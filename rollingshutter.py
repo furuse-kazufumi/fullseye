@@ -630,79 +630,111 @@ def _whole_shift(a, b, moving, T, lt):
     return np.array([dr / dt, dc / dt, 0.0]) if dt > 0 else np.zeros(3)
 
 
-def rs_estimate_from_line(points_rc, line_time_s, *, true_angle_deg=None, frequencies_hz=None,
-                          reference_row=None, height=None):
-    """The motion along the columns from points on one edge that is straight in the scene -> dict.
+#: At most this many frequencies are tried on one edge.
+_MAX_FREQUENCIES = 4000
 
-    The column of the edge at row r is ``c0 + r cot(angle) + D_col(t(r))``. A sinusoid fitted to what is left after
-    a straight line (over *frequencies_hz*, default 100 frequencies from 1 to 2000 Hz) gives a vibration; with
-    *true_angle_deg* (the edge's angle in the scene, counter-clockwise from +col) the straight part gives the
-    translation along the columns too. Without it the translation along the columns cannot be told from the edge's
-    own slope, and only the vibration is returned. ``reference_row`` as in :func:`rs_correct` (default the middle
-    of *height*, or of the points)."""
+
+def rs_estimate_from_line(points_rc, line_time_s, *, true_angle_deg=None, frequencies_hz=None,
+                          reference_row=None, height=None, read_from="top", angle_error_deg=0.0):
+    """The motion along the columns from points on one edge that is straight in the scene -> dict with ``motion``
+    (for :func:`rs_correct`), ``reference_row`` (hand it to :func:`rs_correct` too), ``residual_px``, ``notes``
+    and ``checked``.
+
+    The column of the edge at row r is a straight line plus ``D_col(t(r))``. A sinusoid that stands out of the
+    scatter gives a vibration (chance of taking one from noise alone: about 1 in 1000); with *true_angle_deg* (the
+    edge's angle in the scene, counter-clockwise from +col) the straight part gives the translation along the
+    columns too. Without it the translation cannot be told from the edge's own slope, and only the vibration is
+    returned. *angle_error_deg* is the uncertainty of that angle: it goes into ``velocity_sd_px_s``, and it is
+    usually the largest part (at 20 us per row, 0.1 degree is 87 px/s). The vibration carries
+    ``displacement_sd_px``, the scatter of the fitted curve.
+
+    *frequencies_hz*: the frequencies tried; by default from a quarter of a period in the edge's time up to half a
+    period per point, close enough that no peak falls between two. ``reference_row`` as in :func:`rs_correct`
+    (default the middle of *height*, or of the points: give *height*, the picture's rows, or hand the returned
+    ``reference_row`` on). A lens that bends straight lines, or an edge that is not straight, is read as motion."""
     op = "rs_estimate_from_line"
     p = np.asarray(points_rc, dtype=np.float64)
     if p.ndim != 2 or p.shape[1] != 2 or len(p) < 8 or not np.all(np.isfinite(p)):
         raise ValueError("%s: points_rc must be 8 or more finite (row, col) points" % op)
-    lt = _pos(line_time_s, "line_time_s", op)
+    lt = _signed_line_time(line_time_s, read_from, op)
+    d_angle = _pos(angle_error_deg, "angle_error_deg", op, allow_zero=True)
+    p = p[np.argsort(p[:, 0], kind="stable")]
     r, c = p[:, 0], p[:, 1]
     if np.ptp(r) < 8:
         raise ValueError("%s: the points must span 8 rows or more (a near-horizontal edge carries nothing "
                          "about the motion along the columns)" % op)
-    if reference_row is None:
-        ref = (float(height) - 1) / 2.0 if height is not None else float(r.min() + r.max()) / 2.0
-    else:
+    notes = []
+    if reference_row is not None:
         ref = _finite(reference_row, "reference_row", op)
+    elif height is not None:
+        ref = (_pos(height, "height", op) - 1) / 2.0
+    else:
+        ref = float(r.min() + r.max()) / 2.0
+        notes.append("neither height nor reference_row given: the motion counts from row %g, the middle of the "
+                     "points. Hand reference_row=%g to rs_correct, or the correction is out of step" % (ref, ref))
     t = (r - ref) * lt
-    fr = np.geomspace(1.0, 2000.0, 100) if frequencies_hz is None else np.asarray(frequencies_hz, float)
-    if fr.ndim != 1 or len(fr) < 1 or not np.all(fr > 0):
-        raise ValueError("%s: frequencies_hz must be positive numbers" % op)
-    base = np.column_stack([np.ones_like(t), t])
-    rss0 = float(np.sum((c - base @ np.linalg.lstsq(base, c, rcond=None)[0]) ** 2))
-    best = (rss0, None, None)
+    span = float(np.ptp(t))
+    if frequencies_hz is None:
+        gaps = np.diff(np.unique(r))
+        top = 0.5 / (float(np.median(gaps)) * abs(lt))
+        low = 0.25 / span
+        fr = np.linspace(low, max(top, 2 * low), min(int(8 * span * top) + 2, _MAX_FREQUENCIES))
+    else:
+        fr = np.sort(np.atleast_1d(np.asarray(frequencies_hz, dtype=np.float64)))
+        if fr.ndim != 1 or len(fr) < 1 or not np.all(np.isfinite(fr)) or not np.all(fr > 0):
+            raise ValueError("%s: frequencies_hz must be positive numbers" % op)
+    n = len(c)
+    base = np.column_stack([np.ones_like(t), t / span])
 
     def fit(f):
-        A = np.column_stack([base, np.sin(2 * np.pi * f * t), np.cos(2 * np.pi * f * t)])
-        sol, *_ = np.linalg.lstsq(A, c, rcond=None)
-        return float(np.sum((c - A @ sol) ** 2)), sol
+        A = base if f is None else np.column_stack([base, np.sin(2 * np.pi * f * t), np.cos(2 * np.pi * f * t)])
+        sol = np.linalg.lstsq(A, c, rcond=None)[0]
+        return float(np.sum((c - A @ sol) ** 2)), sol, A
 
-    fr = np.sort(fr)
-    for f in fr:
-        rss, sol = fit(f)
-        if rss < best[0]:
-            best = (rss, f, sol)
-    if best[1] is not None and len(fr) > 1:
-        # refine between the neighbours of the best frequency of the grid
-        i = int(np.searchsorted(fr, best[1]))
-        lo, hi = fr[max(i - 1, 0)], fr[min(i + 1, len(fr) - 1)]
-        for f in np.linspace(lo, hi, 101):
-            rss, sol = fit(f)
-            if rss < best[0]:
-                best = (rss, f, sol)
-    motion, notes = [], []
-    n = len(c)
-    sl = np.linalg.lstsq(base, c, rcond=None)[0][1]
-    if best[1] is not None and best[0] < 0.5 * rss0 and rss0 / n > 0.01:
-        f, sol = best[1], best[2]
-        s, co = sol[2], sol[3]
-        amp = math.hypot(s, co)
-        ph = math.atan2(co, s)
-        motion.append({"kind": "vibration", "amplitude_px": (0.0, float(amp)), "frequency_hz": float(f),
-                       "phase_deg": float(math.degrees(ph))})
-        sl = sol[1]                                   # the straight part, with the sinusoid taken out
+    rss0, sol0, A0 = fit(None)
+    rss_f = [fit(f)[0] for f in fr]
+    k = int(np.argmin(rss_f))
+    f = float(fr[k])
+    if len(fr) > 1:
+        around = np.linspace(fr[max(k - 1, 0)], fr[min(k + 1, len(fr) - 1)], 101)
+        f = float(around[int(np.argmin([fit(q)[0] for q in around]))])
+    rss, sol, A = fit(f)
+    noise2 = max(rss / max(n - 5, 1), 1e-8)                     # 1e-4 px: below it, rounding of the points
+    # the best of len(fr) sinusoids through noise alone gains about 2 ln(len(fr)); + 2 ln 1000 is 1 in 1000
+    found = n >= 10 and rss0 - rss > noise2 * 2.0 * math.log(1000.0 * len(fr)) and (rss0 - rss) / n > 1e-6
+    motion = []
+    if found:
+        amp = math.hypot(sol[2], sol[3])
+        cov = np.linalg.pinv(A.T @ A) * noise2
+        # the curve's own scatter, with the straight part taken out: it is what the correction uses
+        curve = float(np.sqrt(np.mean(np.einsum("ij,jk,ik->i", A, cov, A))))
+        motion.append({"kind": "vibration", "amplitude_px": (0.0, float(amp)), "frequency_hz": f,
+                       "phase_deg": float(math.degrees(math.atan2(sol[3], sol[2]))),
+                       "displacement_sd_px": (0.0, curve)})
+        if f * span < 1.0:
+            notes.append("less than one period of the vibration (%.2f) lies in the points: its curve is read, but "
+                         "frequency, amplitude and the straight part share it and are not reliable one by one"
+                         % (f * span))
+        notes.append("a lens that bends straight lines, or an edge that is not straight, is read as vibration too")
+    else:
+        rss, sol, A = rss0, sol0, A0
+        cov = np.linalg.pinv(A.T @ A) * max(rss / max(n - 2, 1), 0.0)
     if true_angle_deg is not None:
         th = math.radians(_finite(true_angle_deg, "true_angle_deg", op))
         if abs(math.sin(th)) < 1e-3:
             raise ValueError("%s: a horizontal edge carries nothing about the motion along the columns" % op)
         # in the scene d(col)/d(row) = -cot(th) (rows down); the fit's slope is d(col)/dt = that / lt + v_col
         cot = -math.cos(th) / math.sin(th)
-        v_col = sl - cot / lt
-        motion.append({"kind": "translation", "velocity_px_s": (0.0, float(v_col))})
+        per_degree = math.radians(1.0) / math.sin(th) ** 2 / abs(lt)
+        sd = math.hypot(math.sqrt(cov[1, 1]) / span, per_degree * d_angle)
+        motion.append({"kind": "translation", "velocity_px_s": (0.0, float(sol[1] / span - cot / lt)),
+                       "velocity_sd_px_s": (0.0, float(sd))})
+        notes.append("an error of 0.1 degree in true_angle_deg moves the speed by %.3g px/s%s"
+                     % (0.1 * per_degree, "" if d_angle else " (give angle_error_deg to have it in the deviation)"))
     else:
         notes.append("without true_angle_deg the translation along the columns is not told from the edge's own "
                      "slope; only a vibration is read")
-    if not motion:
+    if not found:
         notes.append("no vibration found above the points' scatter")
-    resid = float(math.sqrt(best[0] / n))
-    return {"motion": motion, "residual_px": resid, "notes": notes,
+    return {"motion": motion, "reference_row": ref, "residual_px": float(math.sqrt(rss / n)), "notes": notes,
             "checked": ["%d points, straight line plus a sinusoid over %d frequencies" % (n, len(fr))]}

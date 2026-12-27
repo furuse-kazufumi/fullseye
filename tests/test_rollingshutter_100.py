@@ -310,3 +310,46 @@ def test_a_part_in_front_of_a_still_background():
     assert any("moving=" in n for n in R.rs_estimate_motion(a, b, 0.01, 3e-5, block_px=24)["notes"])
     with pytest.raises(ValueError, match="too small for block_px"):
         R.rs_estimate_motion(a, b, 0.01, 3e-5, moving=on, block_px=90)
+
+
+def _edge(seed, a=1.0, f=1230.0, v=0.0, noise=0.1, n=1080, lt=2e-5, phase=0.6):
+    r = np.arange(0.0, n, 2.0)
+    t = (r - (n - 1) / 2) * lt
+    d = a * (np.sin(2 * np.pi * f * t + phase) - np.sin(phase)) + v * t
+    return r, d, np.column_stack([r, 300 + d + np.random.default_rng(seed).normal(0, noise, r.size)])
+
+
+@pytest.mark.parametrize("f", [310.0, 1230.0, 1777.0, 4100.0])
+def test_a_vibration_on_a_tall_picture_is_not_stepped_over(f):
+    # 1080 rows of 20 us: a peak is 46 Hz wide, and 100 frequencies up to 2000 Hz stood up to 150 Hz apart
+    for seed in range(3):
+        r, d, pts = _edge(seed, a=0.4, f=f)
+        e = R.rs_estimate_from_line(pts, 2e-5, height=1080)
+        m = e["motion"][0]
+        assert m["frequency_hz"] == pytest.approx(f, abs=5) and m["amplitude_px"][1] == pytest.approx(0.4, abs=0.04)
+
+
+def test_no_vibration_is_read_from_noise():
+    assert sum(bool(R.rs_estimate_from_line(_edge(s, a=0.0, n=300)[2], 2e-5, height=300)["motion"])
+               for s in range(40)) <= 1
+
+
+def test_the_reference_row_goes_along():
+    r, d, pts = _edge(1, noise=0.0)
+    pts = pts[100:400]                                           # the edge covers part of the picture only
+    e = R.rs_estimate_from_line(pts, 2e-5)
+    assert e["reference_row"] == pytest.approx((200 + 798) / 2) and any("reference_row=" in n for n in e["notes"])
+    assert R.rs_estimate_from_line(pts, 2e-5, height=1080)["reference_row"] == pytest.approx(539.5)
+
+
+def test_the_deviation_of_the_speed_holds_the_angle():
+    hits = 0
+    for seed in range(20):
+        r, d, pts = _edge(seed, a=0.5, v=3000.0)
+        off = np.random.default_rng(100 + seed).normal(0, 0.2)
+        m = R.rs_estimate_from_line(pts, 2e-5, height=1080, true_angle_deg=90 + off, angle_error_deg=0.2)["motion"][1]
+        hits += abs(m["velocity_px_s"][1] - 3000.0) < 2 * m["velocity_sd_px_s"][1]
+    assert hits >= 17 and m["velocity_sd_px_s"][1] == pytest.approx(np.radians(0.2) / 2e-5, rel=0.05)
+    up = R.rs_estimate_from_line(_edge(1, a=0.0, v=-3000.0, noise=0)[2], 2e-5, height=1080, true_angle_deg=90,
+                                 read_from="bottom")
+    assert up["motion"][0]["velocity_px_s"][1] == pytest.approx(3000.0, rel=1e-6)
