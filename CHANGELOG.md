@@ -300,6 +300,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   photos, is now 1 in the result, like a defect, and a RuntimeWarning gives the number of pixels that were not inspected.** Before,
   it was 0: a dead patch of the sensor over a defect of 48 pixels answered "no difference" without a word.
   `create_variation_model` also warns when a good photo has such pixels. Without NaN the answers are the same to the last bit.
+
 | call | 1.3.6 | now |
 |---|---|---|
 | `physarum_search.solve_physarum(mu=2)` on open floor of 61 x 61 cells, 100 steps | tubes wrong by up to 0.39 (0.0088 at 41 x 41, 3.2e-8 at 21 x 21), with nothing to tell | agrees with the dense solver |
