@@ -77,7 +77,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ### `train_class_mlp` says whether its training had settled
 
 - The model now carries `loss`, `loss_drop_last_tenth` and `settled`, and an unsettled run warns
-  (`RuntimeWarning`). On made-up data with 10 classes, 32 features and 4000 rows, the default 300 steps end at a
+  (`RuntimeWarning`): over the last tenth of the steps the loss fell by 0.5 % or more of the loss of a guess,
+  ln(classes). On made-up data with 10 classes, 32 features and 4000 rows, the default 300 steps end at a
   loss of 0.58 to 0.62 (test accuracy 75.5 to 77.2 %), 10000 steps at 0.32 to 0.40 (82.5 to 85.8 %). The weights
   and the default number of steps are the same as before.
 
@@ -97,7 +98,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ### `varmodel_score` warns when a good image no longer fits the model as a whole
 
 - New key `z_trend`: the largest |value| at the corners of a plane fitted to z on the in-band pixels, in sigmas.
-  Above 1 the score warns (`RuntimeWarning`) that the declared false-alarm rate does not hold for this image.
+  Above 1, and with more than three times the expected pixels out of band, the score warns (`RuntimeWarning`) that the declared false-alarm rate does not hold for this image.
   Made-up images with the light changing across the part: at 5 % a model with `far` 0.1 % flags 5.44 % of a good
   image, and `z_trend` is about 2.3 (below 0.08 for noise alone; a 20 x 20 px defect leaves it at 0.10). Every other
   value is the same as before.
@@ -108,6 +109,11 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   index of its surface: the diffuse part then follows Saunderson's correction with Fresnel layers. Plastic of
   n = 1.49 at 45 degrees under 100 um of water: wet / dry 1.02 to 1.04 with `n_body=1.49`, where the formula for a
   bare surface gives 0.52 to 0.82. Without `n_body` every value is the same as before.
+
+### Docs: your own illuminant, and what is not verified in the near-infrared bands
+
+- `spectrum_to_srgb` says how far its D65 curve is from the CIE table (up to 48.5 % at 400 to 700 nm) and that `illuminant=`
+  takes a table of your own. `material_nir_absorption` says that its bands are not verified against real spectra.
 
 ## 1.3.5 — 2026-12-27
 

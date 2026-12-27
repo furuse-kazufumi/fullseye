@@ -22,7 +22,7 @@ def test_the_default_300_steps_warn_that_the_loss_still_falls():
     X, y = _data()
     with pytest.warns(RuntimeWarning, match="has not finished learning"):
         m = G.train_class_mlp(X, y)
-    assert m["settled"] is False and m["loss_drop_last_tenth"] >= 0.01 and m["loss"] > 0
+    assert m["settled"] is False and m["loss_drop_last_tenth"] >= 0.005 and m["loss"] > 0
 
 
 def test_enough_steps_settle_without_a_warning():
@@ -30,7 +30,18 @@ def test_enough_steps_settle_without_a_warning():
     with warnings.catch_warnings():
         warnings.simplefilter("error", RuntimeWarning)
         m = G.train_class_mlp(X, y, epochs=10000)
-    assert m["settled"] is True and m["loss_drop_last_tenth"] < 0.01
+    assert m["settled"] is True and m["loss_drop_last_tenth"] < 0.005
+
+
+def test_classes_that_can_be_told_apart_do_not_warn_for_ever():
+    # the loss goes to 0 like 1 / steps here: it still falls by 10 % of itself in every last tenth, but nothing is left to learn
+    rng = np.random.default_rng(0)
+    y = np.repeat([0, 1, 2], 50)
+    X = 4.0 * np.eye(3)[y] + rng.normal(0.0, 0.5, (150, 3))
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", RuntimeWarning)
+        for epochs in (300, 1000):
+            assert G.train_class_mlp(X, y, epochs=epochs)["settled"] is True
 
 
 def test_the_weights_are_the_same_as_before():

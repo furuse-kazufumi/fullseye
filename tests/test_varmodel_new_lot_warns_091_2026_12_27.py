@@ -2,7 +2,7 @@
 
 The declared false-alarm rate holds for images taken as the model's were. A light that changes by 5 % across a good part
 flags 5.4 % of its pixels against a declared 0.1 %, and the score said nothing. It now returns ``z_trend`` (a plane
-fitted to z on the in-band pixels) and warns above 1 sigma; a local defect does not move the plane.
+fitted to z on the in-band pixels) and warns above 1 sigma when the count is off too; a local defect does not move the plane.
 """
 import warnings
 
@@ -47,3 +47,13 @@ def test_a_local_defect_does_not_move_the_plane(model):
         warnings.simplefilter("error", RuntimeWarning)
         r = V.varmodel_score(img, model, align="translate")
     assert r["n_exceed"] > 300 and r["z_trend"] < 0.2
+
+
+def test_a_large_trend_with_the_declared_count_does_not_warn(model):
+    # an image that sits between 1 and 3 sigma as a whole but has no more pixels out of band than declared
+    mid = np.asarray(model["center"], float)
+    img = mid + 1.5 * np.asarray(model["spread"], float)
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", RuntimeWarning)
+        r = V.varmodel_score(img, model, align="check")
+    assert r["z_trend"] > 1.0 and r["n_exceed"] == 0

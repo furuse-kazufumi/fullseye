@@ -167,15 +167,17 @@ def _train_mlp(X, y, hidden=8, epochs=300, lr=0.5, seed=0):
         # R087 item 07: say whether the loss had settled. Plain gradient steps fall slowly, and at the default 300 the
         # network is often still learning (test accuracy 77 % where the same net reaches 84 % after 10000 steps).
         k = epochs // 10
-        drop = float((losses[-k] - losses[-1]) / max(losses[-1], 1e-300))
+        # as a share of the loss of a guess, ln(classes): on classes that can be told apart the loss itself goes to 0 like
+        # 1 / steps, so a share of the last loss would never settle (39 of 40 runs on four public tables warned)
+        drop = float((losses[-k] - losses[-1]) / np.log(max(len(classes), 2)))
         out["loss"] = float(losses[-1])
         out["loss_drop_last_tenth"] = drop
         out["settled"] = bool(drop < _MLP_SETTLED)
     return out
 
 
-#: The training loss counts as settled when it fell by less than this fraction over the last tenth of the steps.
-_MLP_SETTLED = 0.01
+#: The training loss counts as settled when, over the last tenth of the steps, it fell by less than this share of ln(classes).
+_MLP_SETTLED = 0.005
 
 
 def classify_image_class_mlp(feature_images, model):
@@ -211,7 +213,7 @@ def train_class_mlp(features, labels, hidden=8, epochs=300):
     学習は素の勾配降下で ``epochs`` 回(既定 300)。**回数が足りずに学習が終わっていないことがある**
     (R087 の 11 件の 07): 10 クラス・32 特徴・4000 行の作り物で、300 回の損失 0.58・正解率 77 %、
     10000 回で 0.35・84 %。戻り値の ``loss``(最後の損失)、``loss_drop_last_tenth``(最後の 1 割の回で
-    損失が何割下がったか)、``settled``(それが 1 % 未満なら True)で確かめられ、``settled`` が False の
+    損失が下がった量を、当てずっぽうの損失 ln(クラス数) で割った値)、``settled``(それが 0.5 % 未満なら True)で確かめられ、``settled`` が False の
     ときは RuntimeWarning で ``epochs`` を増やすよう知らせる(``epochs`` が 10 未満なら確かめない)。
     """
     X = _class_rows(features, labels, "train_class_mlp")
@@ -219,7 +221,7 @@ def train_class_mlp(features, labels, hidden=8, epochs=300):
     model = _train_mlp((X - mu) / sd, np.asarray(labels).ravel(), hidden, epochs)
     model["mu"], model["sd"] = mu, sd
     if model.get("settled") is False:
-        warnings.warn("train_class_mlp: the training loss still fell by %.1f %% over the last %d of %d steps, so the "
+        warnings.warn("train_class_mlp: the training loss still fell by %.1f %% of the loss of a guess over the last %d of %d steps, so the "
                       "network has not finished learning; pass a larger epochs (the loss is %.4g)"
                       % (100.0 * model["loss_drop_last_tenth"], epochs // 10, epochs, model["loss"]),
                       RuntimeWarning, stacklevel=2)

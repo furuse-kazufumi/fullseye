@@ -641,8 +641,9 @@ def varmodel_score(image, model, mask=None, align="check"):
     correlated noise (reported, not used to decide).
 
     The declared rate holds for images taken as the model's were. ``z_trend`` is the largest
-    |value| at the corners of a plane fitted to ``z`` on the in-band pixels: about 0 for such
-    images, and above 1 (sigma) after a change of light or of lot. Then a ``RuntimeWarning``
+    |value| at the corners of a plane fitted to ``z`` on the in-band pixels: about 0 when the
+    pixels vary independently, above 1 (sigma) after a change of light or of lot. When it is above 1
+    and more than three times the expected number of pixels is out of band, a ``RuntimeWarning``
     says that ``far`` does not hold for this image (R087 item 05: a light that changes by 5 %
     across a good part flags 5.4 % of its pixels against a declared 0.1 %). A local defect
     does not move the plane. Nothing else changes.
@@ -739,7 +740,7 @@ def varmodel_score(image, model, mask=None, align="check"):
     far = float(model["far"])
     pval = float(_stats().binom.sf(ne - 1, nv, far)) if nv else 1.0
     trend = _z_trend(z, use & ~exceed)
-    if trend > _TREND_WARN:
+    if trend > _TREND_WARN and ne > _COUNT_WARN * far * nv:
         warnings.warn("varmodel_score: the image differs from the model as a whole, by up to %.2f sigma (a plane fitted "
                       "to z on the in-band pixels), as after a change of light or of lot; the declared false-alarm "
                       "rate (far = %g) does not hold for it (%d pixels out of band, %.1f expected). Fit or calibrate "
@@ -753,7 +754,9 @@ def varmodel_score(image, model, mask=None, align="check"):
 
 #: ``varmodel_score`` warns when the plane fitted to z reaches this many sigmas (R087 item 05). With noise alone it stays
 #: below 0.08 on 64 x 64 images; a light that changes by 2 % across the part gives about 1.
+#: Good parts of one lot vary as a whole too (photographs of circuit boards: 8 of 60 above 1), so the count must be off as well.
 _TREND_WARN = 1.0
+_COUNT_WARN = 3.0
 
 
 def _z_trend(z, inband):
