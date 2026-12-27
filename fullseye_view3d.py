@@ -939,7 +939,7 @@ def _far_first(z):
     key |= np.arange(len(z), dtype=np.uint64)
     key.sort()
     key &= np.uint64(0xFFFFFFFF)
-    return key.astype(np.int64)
+    return key.view(np.int64)
 
 
 def _seen(flat, depth, size, slack, inverse):
@@ -980,9 +980,9 @@ def raster_points(x, y, z, w, h, dot=2, ok=None):
     W = w + 2 * pad
     out = np.full((h + 2 * pad) * W, -1, np.int32)
     if at.size:
-        o = at[_far_first(z[at] if ok is None else -1.0 / z[at])]                          # in perspective z is -1 / distance
-        base = (row[o].astype(np.int64) + pad) * W + col[o].astype(np.int64) + pad
-        o = o.astype(np.int32)
+        order = _far_first(z[at] if ok is None else -1.0 / z[at])           # in perspective z is -1 / distance
+        base = ((row[at] + pad) * W + col[at] + pad)[order].astype(np.int64)      # whole numbers, exact in float64
+        o = at[order].astype(np.int32)
         r = np.arange(dot) - 0.5 * (dot - 1)
         i, j = np.nonzero(r[:, None] ** 2 + r ** 2 <= 0.25 * dot * dot)
         disc = i * W + j

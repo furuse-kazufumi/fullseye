@@ -101,11 +101,14 @@ def test_a_mesh_of_a_million_units_is_named_as_exactly():
     for cam in list(cameras(scene))[:3:2]:
         _, index = scene.draw(cam, W, H)
         rows, cols = np.nonzero(index >= 0)
+        asked = 0
         for row, col in list(zip(rows, cols))[::37]:
             start, way, _ = ray(cam, scene.origin, col, row)
             t, inside = meet((V * 1e5)[F[index[row, col]]][None], start, way)
             if inside[0] > 1e-3:
+                asked += 1
                 np.testing.assert_allclose(scene.under(index, cam, W, H, 1.0, col, row)["at"], start + t[0] * way, atol=20, rtol=0)
+        assert asked > 20
 
 
 def test_the_part_before_the_eye_of_a_triangle_is_drawn_with_its_colours_and_lines():
@@ -121,10 +124,12 @@ def test_the_part_before_the_eye_of_a_triangle_is_drawn_with_its_colours_and_lin
     lined, _ = scene.draw(cam, 200, 200, wire=True)
     changed = (lined != rgb).any(axis=2)
     assert 0 < changed.sum() < 0.1 * (index >= 0).sum()          # the edges, not the cut and not the seam between the two pieces
+    off = []
     for row, col in np.argwhere(changed):
         start, way, _ = ray(cam, scene.origin, col, row, 200, 200)
         planes = [np.cross(V[i], V[j]) for i, j in ((0, 1), (1, 2), (2, 0))]
-        assert min(abs(way @ n) / math.hypot(n[0], n[2]) for n in planes) * 100 / math.tan(math.radians(35)) < 0.56
+        off.append(min(abs(way @ n) / math.hypot(n[0], n[2]) for n in planes) * 100 / math.tan(math.radians(35)))
+    assert max(off) < 0.56
 
 
 def test_colours_between_corners_are_right_in_perspective():
@@ -189,9 +194,8 @@ def test_of_two_plates_the_nearer_one_is_seen_and_two_in_one_place_are_not_speck
         assert set(np.unique(index[index >= 0])) <= {first, int(np.argmax(depths))} and index[100, 100] == first
     V, F = soup(5, 1)
     scene = v3.Scene(v3.pack((V, np.array([[0, 1, 2], [2, 1, 0]])), kind="mesh"))
-    for cam in list(cameras(scene))[:3]:
-        _, index = scene.draw(cam, W, H)
-        assert len(np.unique(index[index >= 0])) == 1
+    pictures = [scene.draw(cam, W, H)[1] for cam in list(cameras(scene))[:3]]
+    assert [len(np.unique(index[index >= 0])) for index in pictures] == [1, 1, 1]
 
 
 # --------------------------------------------------------------------------- #

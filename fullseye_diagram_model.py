@@ -280,8 +280,8 @@ class DiagramModel:
             self.parts.setdefault(e.id, []).append(i)
         boxes = [fmt.text_box(e, self.measure(e)) if self.measure and type(e) is Text else fmt.box(e) for e in self.elements]
         self.boxes = np.array(boxes, np.float64).reshape(-1, 4)
-        self.ink = np.array([fmt.ink(e) for e in self.elements], np.float64)
-        self.bounds = tuple(float(v) for v in fmt.around(boxes, self.ink.tolist()))
+        self.ink = np.array([fmt._ink(e) for e in self.elements], np.float64)
+        self.bounds = tuple(float(v) for v in fmt._around(boxes, self.ink.tolist()))
         self.view.bounds = self.bounds
         self.links = {}                                          # id -> [index of a line that begins or ends there]
         for i, e in enumerate(self.elements):
@@ -1157,7 +1157,7 @@ def _pillow(model, scale, theme, marks, most):
         paths = fmt.shape_paths(e) if type(e) is Shape else fmt.line_paths(e)
         below = None
         if e.alpha < 1:                                          # drawn on a copy, which then covers its part only
-            box, margin = fmt.box(e), fmt.ink(e) + 12
+            box, margin = fmt.box(e), fmt._ink(e) + 12
             corner = scaled([(box[0] - margin, box[1] - margin), (box[0] + box[2] + margin, box[1] + box[3] + margin)])
             area = [min(size_, max(0, int(v))) for v, size_ in zip(corner[0], image.size)] + [max(0, min(size_, int(v) + 1)) for v, size_ in zip(corner[1], image.size)]
             below = image.crop(area) if area[2] > area[0] and area[3] > area[1] else None

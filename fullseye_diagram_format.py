@@ -660,7 +660,7 @@ def _turns(p0, p1, p2, p3):
     return [(1 - t) ** 3 * p0 + 3 * (1 - t) ** 2 * t * p1 + 3 * (1 - t) * t * t * p2 + t ** 3 * p3 for t in places if 0 < t < 1]
 
 
-def ink(e):
+def _ink(e):
     """How far an element reaches beyond its :func:`box`: half its line, and the signs at the ends of a line."""
     if type(e) is Text:
         return 3.0 if e.back else 0.0
@@ -716,10 +716,10 @@ DASH = {"solid": None, "dash": (6, 4), "dot": (1.5, 3)}
 
 def bounds(drawing, margin=24):
     """(x, y, w, h) of everything with a margin around it; a small empty sheet when there is nothing."""
-    return around([box(e) for e in drawing.elements], [ink(e) for e in drawing.elements], margin)
+    return _around([box(e) for e in drawing.elements], [_ink(e) for e in drawing.elements], margin)
 
 
-def around(boxes, inks, margin=24):
+def _around(boxes, inks, margin=24):
     """:func:`bounds` from the boxes; a thick line may need more than the margin."""
     if not len(boxes):
         return 0.0, 0.0, 320.0, 200.0
