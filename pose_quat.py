@@ -190,7 +190,10 @@ def _mat_to_quat(R):
 
 # ── pose = [tx,ty,tz, rx,ry,rz] ────────────────────────────────────────────── #
 def _as_pose(pose, fn="pose"):
-    """pose を 6/7 要素ベクトル ``(tx, ty, tz, rx, ry, rz[, type])`` に揃える。
+    """pose を 6 要素ベクトル ``(tx, ty, tz, rx, ry, rz)`` に揃える。
+
+    7 要素は断る: HALCON の pose なら 7 番目は型の番号、角は度で、並び(R の作り方)も違う事がある。前は 7 番目を
+    捨ててラジアンと読んでいた。
 
     ★2026-09-19(GenSpark 第 14 報 D-1): ``pose_to_hom_mat3d_local`` が返す 4×4 を ``pose_to_quat`` に
     戻すと ``_pose_to_R`` の ``pose[4]`` で IndexError(4×4 の 5 行目を引く)—— **自分の出力を自分で
@@ -200,7 +203,7 @@ def _as_pose(pose, fn="pose"):
     try:
         p = np.asarray(pose, dtype=float)
     except (TypeError, ValueError):
-        raise ValueError("%s: pose must be a 6/7-vector (tx, ty, tz, rx, ry, rz[, type]) or a 3x3 / 4x4 matrix, "
+        raise ValueError("%s: pose must be a 6-vector (tx, ty, tz, rx, ry, rz) or a 3x3 / 4x4 matrix, "
                          "got %s" % (fn, type(pose).__name__)) from None
     if p.shape == (4, 4):
         check_rigid_pose(p, fn, proper=True)
@@ -210,9 +213,13 @@ def _as_pose(pose, fn="pose"):
         H[:3, :3] = p
         check_rigid_pose(H, fn, proper=True)
         return hom_mat3d_to_pose_local(H)
-    if p.ndim == 1 and p.size in (6, 7):
+    if p.shape == (6,):
         return p
-    raise ValueError("%s: pose must be a 6/7-vector (tx, ty, tz, rx, ry, rz[, type]) or a 3x3 / 4x4 matrix, "
+    if p.shape == (7,):
+        raise ValueError("%s: pose has 7 numbers; the 7th would be dropped, so say which pose it is. A HALCON pose (type "
+                         "code last, angles in degrees): pass convert_pose_type(pose, 'abg')['pose']. Six numbers in "
+                         "radians with something after them: pass pose[:6]" % fn)
+    raise ValueError("%s: pose must be a 6-vector (tx, ty, tz, rx, ry, rz) or a 3x3 / 4x4 matrix, "
                      "got shape %s" % (fn, p.shape))
 
 
@@ -248,13 +255,14 @@ def create_pose(tx=0.0, ty=0.0, tz=0.0, rx=0.0, ry=0.0, rz=0.0):
     """並進 ``(tx, ty, tz)`` と回転角 ``(rx, ry, rz)``(ラジアン)から pose の 6 要素ベクトルを作る。
 
     回転は ``R = Rz(rz) · Ry(ry) · Rx(rx)``(:func:`pose_to_hom_mat3d_local`)、点は
-    ``p' = R p + t``。並進の単位は呼び手の座標の単位。HALCON の 7 番目の type 要素は付けない。
+    ``p' = R p + t``。並進の単位は呼び手の座標の単位。HALCON の 7 番目の type 要素は付けない
+    (HALCON の 7 個組は :func:`convert_pose_type` で直してから使う)。
     """
     return np.array([tx, ty, tz, rx, ry, rz], float)
 
 
 def pose_to_hom_mat3d_local(pose):
-    """HALCON 流の pose ``(tx, ty, tz, rx, ry, rz[, type])`` を 4×4 同次行列に(``Rz·Ry·Rx``、角はラジアン)。
+    """pose ``(tx, ty, tz, rx, ry, rz)`` を 4×4 同次行列に(``Rz·Ry·Rx``、角はラジアン)。
     4×4 / 3×3 を渡すとそのまま行列として通る(``_as_pose``)。"""
     pose = _as_pose(pose, "pose_to_hom_mat3d_local")
     H = np.eye(4)
@@ -277,7 +285,7 @@ def hom_mat3d_to_pose_local(H):
 def pose_compose(p1, p2):
     """2 つの pose を合成する: 行列で ``H(p1) · H(p2)``(先に p2、次に p1 を当てる)。
 
-    pose は ``(tx, ty, tz, rx, ry, rz[, type])``(角はラジアン、``R = Rz·Ry·Rx``、``p' = R p + t``)。
+    pose は ``(tx, ty, tz, rx, ry, rz)``(角はラジアン、``R = Rz·Ry·Rx``、``p' = R p + t``)。
     3×3 / 4×4 の行列も受ける。返りは 6 要素の pose。
     """
     return hom_mat3d_to_pose_local(pose_to_hom_mat3d_local(p1) @ pose_to_hom_mat3d_local(p2))
@@ -312,7 +320,7 @@ def pose_invert(p):
 
 
 def pose_to_quat(pose):
-    """pose(6/7 ベクトル、または 3×3 / 4×4 行列)の回転部を単位四元数 ``(w, x, y, z)`` に。
+    """pose(6 個の数、または 3×3 / 4×4 行列)の回転部を単位四元数 ``(w, x, y, z)`` に。
 
     四元数は **w が先** の ``(w, x, y, z)``。ROS・scipy・多くの記録は w が後の ``(x, y, z, w)`` で、数からは見分けられず、
     そのまま渡すと違う回転になる。``np.roll(q, 1)`` で w を先に、``np.roll(q, -1)`` で w を後に直す。
@@ -339,7 +347,10 @@ def pose_average(poses):
     平均する(``q`` と ``−q`` は同じ回転なので、揃えないと ±179° の組が恒等に潰れる)。回転が互いに近い
     ときの近似(厳密な回転の平均ではない)。
     """
-    poses = np.asarray(poses, float).reshape(-1, 6)
+    poses = np.asarray(poses, float)
+    if poses.ndim == 2 and poses.shape[1] == 7:               # reshape が 7 個組 6 本を 6 個組 7 本に組み替えてしまう
+        _as_pose(poses[0], "pose_average")
+    poses = poses.reshape(-1, 6)
     t = poses[:, :3].mean(0)
     qs = np.array([pose_to_quat(p) for p in poses])
     # ★2026-10-07 レビュー修正: 符号を w の正負で揃えると、w≈0 をまたぐ組(yaw +179° と −179°)が
@@ -479,7 +490,7 @@ def convert_point_3d_spher_to_cart(r, lon, lat):
 
 # ── 二重四元数 ─────────────────────────────────────────────────────────────── #
 def pose_to_dual_quat(pose):
-    """pose(6/7 ベクトル、または 3×3 / 4×4 行列)を双対四元数 ``(qr[4], qd[4])`` に(qd = ½·t·qr)。"""
+    """pose(6 個の数、または 3×3 / 4×4 行列)を双対四元数 ``(qr[4], qd[4])`` に(qd = ½·t·qr)。"""
     pose = _as_pose(pose, "pose_to_dual_quat")
     qr = pose_to_quat(pose)
     t = np.concatenate([[0.0], np.asarray(pose[:3], float)])

@@ -22,6 +22,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `sample_antipodal_grasps`: a grasp narrower than 6 times the noise of the cloud | often among the best | quality 0, last |
 | `convert_pose_type(pose, "gba")` | the same numbers with another label | the numbers of that type; `"rodriguez"` too. A type it does not know, such as `"zyx"`, is refused |
 | `convert_pose_type` with 7 numbers | the 7th was ignored and the angles read as radians | read as a HALCON pose: type code 0, 2 or 4, angles in degrees; other codes are refused |
+| `pose_to_quat`, `pose_to_dual_quat`, `pose_to_hom_mat3d_local`, `pose_compose`, `pose_invert`, `pose_average` with 7 numbers | the 7th was ignored and the angles read as radians | refused. For a HALCON pose pass `convert_pose_type(pose, "abg")["pose"]`; for six numbers in radians pass `pose[:6]` |
 | `convert_pose_type` with a 4x4 matrix | the matrix came back | 6 numbers |
 | `convert_pose_type` with NaN, or with several poses at once | passed through | refused |
 | `get_pose_type` of an answer of `convert_pose_type` | always `"point_3d_and_euler_xyz"` | the type the answer names |

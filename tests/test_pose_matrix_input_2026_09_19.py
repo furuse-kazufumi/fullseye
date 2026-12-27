@@ -37,9 +37,16 @@ def test_pose_helpers_accept_a_rotation_matrix_with_zero_translation():
     assert np.allclose(dq[4:], 0.0)                                  # 並進 0 → 双対部 0
 
 
-def test_seven_element_pose_with_type_field_still_works():
+@pytest.mark.parametrize("call", [
+    fs.pose_to_quat, fs.pose_to_dual_quat, fs.pose_to_hom_mat3d_local, fs.pose_invert,
+    lambda p: fs.pose_average([p] * 6), lambda p: fs.pose_compose(p, POSE), lambda p: fs.pose_compose(POSE, p)])
+def test_seven_numbers_are_refused_with_both_ways_out(call):
+    """前は 7 番目を捨て、HALCON の gba・度の姿勢を、abg・ラジアンと読んだ(2026-12-27)。"""
     p7 = np.concatenate([POSE, [0.0]])
-    assert np.allclose(fs.pose_to_quat(p7), fs.pose_to_quat(POSE))
+    with pytest.raises(ValueError, match=r"7 numbers.*convert_pose_type\(pose, 'abg'\)\['pose'\].*pose\[:6\]"):
+        call(p7)
+    call(p7[:6])                                                     # 文の 2 つの直し方は、どちらも通る
+    call(fs.convert_pose_type(p7, "abg")["pose"])
 
 
 @pytest.mark.parametrize("bad", [np.zeros(5), np.zeros((2, 2)), np.zeros((4, 4, 1)), {"tx": 0.1}, 0.5])
