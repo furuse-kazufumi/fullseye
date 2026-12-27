@@ -734,7 +734,7 @@ def serve(endpoint):
             self.outlived = False                                # its conversation has ended while it was pinned: only the person closes it
             self.pin = self.switch("Pin: it stays here until you close it", "pin", "Pin")
             self.pin.toggled.connect(lambda _on: self.sign())
-            self.always_front = self.switch("Always in front", "front", "Front")
+            self.always_front = self.switch("Always in front", "front", "Top")
             self.always_front.toggled.connect(lambda on: desktop.keep_front(self, on))
             body = QtWidgets.QWidget(self)
             self.box = QtWidgets.QVBoxLayout(body)
@@ -761,7 +761,7 @@ def serve(endpoint):
             letters.setPixelSize(11)
             letters.setBold(True)
             letters = QtGui.QFontMetrics(letters)
-            self.word_size = max(24, max(letters.horizontalAdvance(tr(w)) for w in ("Pin", "Front")) + 8), 16 + letters.height() + 5      # in a column ON and OFF stand below the drawing
+            self.word_size = max(24, max(letters.horizontalAdvance(tr(w)) for w in ("Pin", "Top")) + 8), 16 + letters.height() + 5      # in a column ON and OFF stand below the drawing
             self.column = max(BAR, self.word_size[0] + 4)
             self.bar = QtWidgets.QWidget(self.stage)             # a row of its own: buttons cover nothing that is drawn in the picture
             self.bar.setObjectName("view_bar")
@@ -790,7 +790,7 @@ def serve(endpoint):
             self.main = self.group([self.menu_action])
             self.main.move(3, 3)
             self.keeper = self.group([self.keep_row])
-            self.switches = self.group([self.veil, self.pin, self.always_front], max(58, self.word_size[0] + 16))      # room for the name: no change of width when switched
+            self.switches = self.group([self.veil, self.pin, self.always_front], 58)      # room for a short name: no change of width when switched
             self.eye = self.switches.findChildren(QtWidgets.QToolButton)[0]        # it goes first when there is little room
             self.busy = False
             self.over = QtWidgets.QWidget(self, Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint | Qt.WindowType.NoDropShadowWindowHint

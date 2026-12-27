@@ -177,9 +177,7 @@ def test_the_buttons_stand_in_a_row_above_the_picture(person):
             "for b in w.switches.findChildren(QtWidgets.QToolButton)[1:]]] for w in [windows[1]]][0]")
     bar, pane, tools, switches = person.does(rows)
     assert bar == [0, 0, pane[2], 30] and pane[1] == 30 and len(tools) == 4
-    wide = switches[0][1]                                        # both as wide as the longer name needs, at least 58
-    assert wide >= 58 and switches[1][1] == wide
-    assert [bar[2] - x - width // 2 for x, width, _ in switches] == pytest.approx([32 + 1.5 * wide, 30 + 0.5 * wide], abs=1)      # the last one is the button of the row itself
+    assert [bar[2] - x - width // 2 for x, width, _ in switches] == pytest.approx([119, 59], abs=1)      # the last one is the button of the row itself
     assert person.does("[b.toolTip() for b in windows[1].switches.findChildren(QtWidgets.QToolButton)]") == [
         "Nothing is laid over this content", "Pin: it stays here until you close it", "Always in front"]
     assert person.does("windows[1].pane.findChildren(QtWidgets.QToolButton) == []") is True
@@ -204,18 +202,18 @@ def test_a_switch_says_whether_it_is_on(person):
     ink = ("[[[x, y] for x in range(20) for y in range(20) if a.icon().pixmap(QtCore.QSize(20, 20), QtGui.QIcon.Mode.Normal, "
            "QtGui.QIcon.State.%s).toImage().pixelColor(x, y).alpha() > 128] for a in (windows[1].pin, windows[1].always_front)]")
     off = person.does(look)
-    assert [b[0] for b in off] == ["Pin", "Front"] and all(b[3] for b in off)
+    assert [b[0] for b in off] == ["Pin", "Top"] and all(b[3] for b in off)
     for on, empty in zip(person.does(ink % "On"), person.does(ink % "Off")):                                   # 20 x 20: another shape
         on, empty = {tuple(p) for p in on}, {tuple(p) for p in empty}
         assert len(on ^ empty) > 0.3 * len(on | empty) > 10
     person.does("click(1, 'pin')")
-    assert [b[0] for b in person.does(look)] == ["Pin", "Front"]
+    assert [b[0] for b in person.does(look)] == ["Pin", "Top"]
     person.does("click(1, 'always_front')")
     on = person.does(look)
-    assert [b[0] for b in on] == ["Pin", "Front"] and [b[1:] for b in on] == [b[1:] for b in off]
+    assert [b[0] for b in on] == ["Pin", "Top"] and [b[1:] for b in on] == [b[1:] for b in off]
     assert person.does("[a.text() for a in (windows[1].pin, windows[1].always_front)]") == ["Pin: it stays here until you close it", "Always in front"]
     person.does("click(1, 'pin')")
-    assert [b[0] for b in person.does(look)] == ["Pin", "Front"]
+    assert [b[0] for b in person.does(look)] == ["Pin", "Top"]
 
 
 def test_the_row_takes_nothing_from_the_picture():
@@ -423,17 +421,17 @@ def test_the_same_switches_stand_in_the_title_bar_or_in_the_row(person):
     state = ("(lambda w: [w.over.isVisible(), w.switches.isVisible(), [b.text() for b in w.over.findChildren(QtWidgets.QToolButton)[1:]], "
              "sum(b.isVisible() for b in w.tools.findChildren(QtWidgets.QToolButton))])(windows[1])")
     room = "[setattr(service.QtDesktop, 'title_room', lambda *a: %s), setattr(service.QtDesktop, 'lay', lambda *a: None, ), windows[1].use_title()] and None"
-    assert person.does(state) == [False, True, ["Pin", "Front"], 4]
+    assert person.does(state) == [False, True, ["Pin", "Top"], 4]
     person.does(room % "(300, 0, 120, 30)")
-    assert person.does(state) == [True, False, ["Pin", "Front"], 4]
+    assert person.does(state) == [True, False, ["Pin", "Top"], 4]
     person.does("QtTest.QTest.mouseClick(windows[1].over.findChildren(QtWidgets.QToolButton)[1], QtCore.Qt.MouseButton.LeftButton)")
     facts = view.windows()["windows"][0]
-    assert facts["pinned"] is True and facts["clicked_last"] is True and person.does(state)[2] == ["Pin", "Front"]
+    assert facts["pinned"] is True and facts["clicked_last"] is True and person.does(state)[2] == ["Pin", "Top"]
     assert view.windows("close", "all")["left_pinned"] == ["W1: main"]
     person.does("windows[1].resize(200, 300)")
     narrow = person.does(state)[3]
     person.does(room % "None")
-    assert person.does(state)[:3] == [False, True, ["Pin", "Front"]] and person.does(state)[3] < narrow
+    assert person.does(state)[:3] == [False, True, ["Pin", "Top"]] and person.does(state)[3] < narrow
     person.does(room % "(300, 0, 120, 30)")
     person.does("windows[1].close()")
     assert person.does("[w for w in QtWidgets.QApplication.topLevelWidgets() if w.isVisible()] == []") is True

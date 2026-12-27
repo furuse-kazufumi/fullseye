@@ -80,7 +80,7 @@ _WORDS = {
     "Close all windows": ("すべての窓を閉じる", "关闭所有窗口", "關閉所有視窗", "모든 창 닫기", "Alle Fenster schließen", "सभी विंडो बंद करें"),
     "Rename the conversation": ("会話の名前を変える", "重命名此对话", "重新命名此對話", "대화 이름 바꾸기", "Gespräch umbenennen", "बातचीत का नाम बदलें"),
     "Pin": ("固定", "固定", "釘選", "고정", "Fest", "पिन"),
-    "Front": ("手前", "置顶", "最上層", "앞에", "Vorn", "आगे"),
+    "Top": ("手前", "置顶", "置頂", "앞에", "Vorn", "आगे"),
     "Pin: it stays here until you close it": (
         "ピン留め: 自分で閉じるまでここに残ります", "固定: 在您关闭之前一直留在这里", "釘選: 在您關閉之前一直留在這裡", "고정: 직접 닫을 때까지 여기에 남음",
         "Anheften: bleibt hier, bis Sie es schließen", "पिन: जब तक आप बंद न करें, यहीं रहेगी"),
