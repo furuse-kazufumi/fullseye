@@ -1620,6 +1620,10 @@ EXAMPLES = [
      "name": "ロボットの腕(UR5e)が 300 mm の棒を、棒より狭い門へ向きを替えて通す計算",
      "summary": "つかんだ物を arm_grasp で腕の一部にし、道を探す。手が空だと思って探した道は棒が壁に入り、棒も見た道は棒を回して通る。"
                 "つかみのずれ(位置と角度)の分も余裕に足す。重さは見ない。計算だけで、実機は動かさない。"},
+    {"id": "arm_to_moveit", "task": "workflow", "data": "synthetic",
+     "name": "ロボットの腕(UR5e)と持ち物と周りの物を、MoveIt が読む形で書き出す",
+     "summary": "腕を URDF と SRDF に、つかんだ箱・机・壁を PlanningScene の形の JSON に書き、読み戻して、同じ関節角から同じ手先の位置と"
+                "同じすき間になる事を確かめる。形で言えない事は注に出る。ROS は要らない。計算だけで、実機は動かさない。"},
     {"id": "click_select_region", "task": "workflow", "data": "synthetic",
      "name": "硬貨を 1 枚クリックして、その 1 枚だけのマスクと特徴量を出す",
      "summary": "硬貨の写真でクリックした点(marked=x,y)をそのまま blob_select_at に渡し、その硬貨だけのマスクと、"

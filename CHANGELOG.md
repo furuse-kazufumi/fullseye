@@ -5,6 +5,20 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## Unreleased (1.3.9)
+
+### Added
+
+- **The arm and its cell in the public forms that MoveIt reads** (new module `armmoveit`, provisional names). Data only, no ROS needed.
+  - `arm_urdf_write`: URDF with the thick rods as shapes, and an SRDF with the group and the pairs not to be compared. Read again, the same
+    joint angles give the same tip.
+  - `arm_scene_write`, `arm_scene_read`: things around the arm, held parts with what they may touch, allowed pairs and joint values as the fields
+    of a `PlanningScene` message. What the form cannot say is in `notes`, what was not understood in `unread`.
+  - `arm_srdf_read`: groups, named positions, end effectors, pairs that are not compared.
+  - Example: `examples/arm_to_moveit.py`.
+- `arm_from_urdf` names every element and attribute that it does not use (`unread`) and warns when lengths or angles look like mm or degrees
+  (`suspect`). It also returns `base_link` and `tip_link`.
+
 ## Unreleased (1.3.8)
 
 ### Added

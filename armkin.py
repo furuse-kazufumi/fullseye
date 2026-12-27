@@ -229,6 +229,11 @@ def arm_from_urdf(xml, *, base_link: str | None = None, tip_link: str | None = N
 
     A ``velocity`` of 0, none, or no ``<limit>`` at all (allowed for ``continuous``) is taken as "not stated": the speed of that joint is then unlimited, a
     ``UserWarning`` names it and ``speed_unknown`` lists it. Set ``arm["speed"]`` before trusting the times of a path.
+
+    ``unread`` names every element and attribute that was not used (shapes, masses, safety limits, links off the way ...), so that nothing is lost
+    without a word. ``suspect`` lists values that are hardly m or rad (more than 10 m between two joints, a turn beyond 2 pi in ``rpy``, a
+    range of more than two turns, a speed above 50 rad/s): most likely mm or degrees; a ``UserWarning`` says so, nothing is converted. Small
+    values in the wrong unit cannot be told from right ones: compare one known position of the tip.
     """
     from safe_xml import safe_xml_parse
     root = safe_xml_parse(xml, op="arm_from_urdf")
@@ -281,6 +286,8 @@ def arm_from_urdf(xml, *, base_link: str | None = None, tip_link: str | None = N
         link = up
     if base_link is not None and link != base_link:
         raise ValueError("arm_from_urdf: %r is not on the way from the root to %r" % (base_link, tip_link))
+    used, suspect = {id(j) for j in chain}, _urdf_units(chain)
+    on_way = {tip_link, *(parent_of[k][0] for k in parent_of if id(parent_of[k][1]) in used)}
     pre, post, slide, lim, spd, names, unknown = [], [], [], [], [], [], []
     held = np.eye(4)                                   # fixed joints since the last moving one
     for j in reversed(chain):
@@ -322,11 +329,64 @@ def arm_from_urdf(xml, *, base_link: str | None = None, tip_link: str | None = N
     arm = _make(root.get("name", "arm"), pre, post, slide, _limits("arm_from_urdf: limit", lim, n, one),
                 _speeds("arm_from_urdf: velocity", spd, n, one), "urdf", ignored, base_pose)
     arm["joint_names"], arm["speed_unknown"] = tuple(names), tuple(unknown)
+    arm["base_link"], arm["tip_link"] = link, tip_link
+    arm["unread"], arm["suspect"] = _urdf_unread(root, used, on_way), tuple(suspect)
+    if suspect:
+        import warnings
+        warnings.warn("arm_from_urdf: lengths are taken as m and angles as rad, but %s; is the file in mm or degrees?" % "; ".join(suspect[:4]),
+                      UserWarning, stacklevel=2)
     if unknown:
         import warnings
         warnings.warn("arm_from_urdf: joint %s states no speed limit (velocity 0 or none); its speed is taken as unlimited"
                       % ", ".join(repr(k) for k in unknown), UserWarning, stacklevel=2)
     return arm
+
+
+def _urdf_units(chain) -> list:
+    """Values of the joints on the way that are hardly m or rad."""
+    out = []
+
+    def most(j, tag, *keys):
+        e = j.find(tag)
+        try:
+            return max([abs(float(x)) for k in keys for x in ((e.get(k) if e is not None else None) or "0").split()] or [0.0])
+        except ValueError:                             # said where the value is read
+            return 0.0
+    for j in reversed(chain):
+        turns = j.get("type") in ("revolute", "continuous")
+        for what, tag, keys, top in (("origin xyz", "origin", ("xyz",), 10.0), ("origin rpy", "origin", ("rpy",), _TWO_PI * 1.0001),
+                                     ("limit", "limit", ("lower", "upper"), 2 * _TWO_PI * 1.0001 if turns else 10.0),
+                                     ("velocity", "limit", ("velocity",), 50.0 if turns else 20.0)):
+            v = most(j, tag, *keys)
+            if v > top:
+                out.append("joint %r has %s up to %g" % (j.get("name"), what, v))
+    return out
+
+
+def _urdf_unread(root, used: set, on_way: set) -> tuple:
+    """Names of all elements and attributes of a URDF that :func:`arm_from_urdf` does not use."""
+    known = {"parent": {"link"}, "child": {"link"}, "origin": {"xyz", "rpy"}, "axis": {"xyz"}, "limit": {"lower", "upper", "velocity"}}
+    out = ["robot@%s" % k for k in root.attrib if k not in ("name", "version")]
+    for e in root:
+        if not isinstance(e.tag, str):
+            continue
+        name = e.get("name", e.get("reference"))
+        what = e.tag if name is None else "%s %s" % (e.tag, name)
+        if e.tag == "link" and name in on_way:
+            out += ["%s/%s" % (what, c.tag) for c in e]
+            out += ["%s@%s" % (what, k) for k in e.attrib if k != "name"]
+        elif e.tag == "joint" and id(e) in used:
+            out += ["%s@%s" % (what, k) for k in e.attrib if k not in ("name", "type")]
+            for c in e:
+                still = e.get("type") == "fixed" and c.tag in ("axis", "limit")
+                if c.tag not in known or still:
+                    out.append("%s/%s" % (what, c.tag))
+                    continue
+                out += ["%s/%s@%s" % (what, c.tag, k) for k in c.attrib
+                        if k not in known[c.tag] or e.get("type") == "continuous" and k in ("lower", "upper")]
+        else:
+            out.append(what)
+    return tuple(dict.fromkeys(out))
 
 
 def arm_preset(model: str = "ur5e", *, elbow_deg: float = 160.0, base_pose=None) -> dict:
