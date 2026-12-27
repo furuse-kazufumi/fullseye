@@ -456,7 +456,7 @@ def arm_clearance(arm: dict, q_rad, *, floor_z_m=None, sheet_pose=None, sheet_si
                   radius_m=None, mounted=(), things=None, leave_out=()) -> dict:
     """Smallest gap between a robot arm, taken as thick rods, and a sheet, the floor and itself; negative = goes through.
 
-    The rods are ``arm["body"]`` (``arm_preset``; the radii there are provisional) or, with ``radius_m``, the lines
+    The rods are ``arm["body"]`` (``arm_preset``: they enclose the published surfaces of the arm) or, with ``radius_m``, the lines
     between the joints with that radius. ``floor_z_m`` is a level plane that the base stands on. ``sheet_pose`` (4 x 4, z
     out of the sheet, as in :func:`arm_writing_path`) and ``sheet_size_m`` ((x0, x1), (y0, y1)) give a flat rectangle; the
     tool is left out there, since its tip has to touch it. ``mounted`` names the rods that stand on the floor by design and are
@@ -465,8 +465,7 @@ def arm_clearance(arm: dict, q_rad, *, floor_z_m=None, sheet_pose=None, sheet_si
 
     ``self`` is the smallest gap between two parts whose distance changes with the position of the arm. Pairs with a
     distance that never changes (found from random positions within the ranges) cannot collide by moving; they are listed in
-    ``fixed`` with their gap. For a UR5e with the provisional radii ``self`` often reads 66 mm: that is the most the pair
-    forearm and wrist 3 can have (the end of one to the root of the other), so nothing else is nearer. Of two rods that share a joint
+    ``fixed`` with their gap; so cannot the neighbours in ``arm["apart"]``, which keep a distance at every angle (``apart``). Of two rods that share a joint
     the piece within the sum of their radii from it is left out, as they overlap there by design; the rest is compared, so
     a link that folds back onto its neighbour (less than about 60 degrees between them) shows. Where such a rod is no longer
     than that piece, nothing is left to compare in this row; the pair is then named in ``left_out`` with the number of
@@ -486,7 +485,7 @@ def arm_clearance(arm: dict, q_rad, *, floor_z_m=None, sheet_pose=None, sheet_si
     Returned: per check (``floor``, ``sheet``, ``self``, ``things``) a dict with ``gap_m``, ``index`` (row of ``q_rad``) and ``parts``;
     None where nothing was asked or no pair can change; ``fixed`` (list of ``parts``, ``gap_m``), ``left_out``
     (list of ``parts``, ``rows``), ``parts`` (names of all rods), ``mounted`` and ``pairs``: how many pairs were ``compared``,
-    ``fixed`` and ``left_out`` in every row, together ``all``; ``left_out_in_some_rows`` counts those among the first two that
+    ``fixed``, ``apart`` and ``left_out`` in every row, together ``all``; ``left_out_in_some_rows`` counts those among the first that
     were not compared everywhere. ``self_complete`` is False as soon as any pair is missing in any row: the gap in ``self`` is
     then not that of the whole arm. A coarse look with rounded rod ends, tested only at the given rows: no cables, no
     gripper, no other object than those named, nothing between the rows. It does not replace the collision check of the real cell.
@@ -565,6 +564,8 @@ def _gap_rows(arm, q_rad, floor_z_m, sheet_pose, sheet_size_m, tool_radius_m, ra
         out["leave_out"], out["each"] = tuple(sorted(skip)), dict.fromkeys(things)
         found["things"] = [(_to_thing(a, b, x) - r, (name, key)) for key, x in things.items() for name, a, b, r in rods
                            if (name, key) not in skip]
+    apart = set() if radius_m is not None else {tuple(p) for p in arm.get("apart", ())}
+    out["apart"] = tuple(sorted(apart))
     if floor_z_m is not None:
         z = float(_finite("floor_z_m", floor_z_m, ()))
         found["floor"] = [(np.minimum(a[:, 2], b[:, 2]) - r - z, name) for name, a, b, r in rods if name not in mounted]
@@ -584,6 +585,8 @@ def _gap_rows(arm, q_rad, floor_z_m, sheet_pose, sheet_size_m, tool_radius_m, ra
         for k, c, d, s in every[i + 1:]:
             if still is not None and (m, k) in still:
                 continue
+            if (m, k) in apart:
+                continue
             gap = _pair(a, b, c, d, r + s)
             cut |= np.isnan(gap[:n_q])
             gone = int(np.isnan(gap[:n_q]).sum())
@@ -597,7 +600,7 @@ def _gap_rows(arm, q_rad, floor_z_m, sheet_pose, sheet_size_m, tool_radius_m, ra
                 rows.append((gap[:n_q] - r - s, (m, k)))
     lost = sum(x["rows"] == n_q for x in out["left_out"])
     out["self_complete"] = not out["left_out"]
-    out["pairs"] = {"compared": len(rows), "fixed": len(out["fixed"]), "left_out": lost, "all": len(every) * (len(every) - 1) // 2,
+    out["pairs"] = {"compared": len(rows), "fixed": len(out["fixed"]), "apart": len(apart), "left_out": lost, "all": len(every) * (len(every) - 1) // 2,
                     "left_out_in_some_rows": len(out["left_out"]) - lost}
     return found, out, cut
 
