@@ -30,7 +30,8 @@ Details: `docs/WINDOW_KINDS.md`.
 
 Regions window, "Build a condition": mark good regions (K) and bad ones (X), then "Ranges from samples". `mt_optimize` (Mahalanobis-Taguchi) runs beside the window and can
 be stopped; the condition it proposes appears as ranges in the histograms, where the samples are marked, too. Move an end, and the line below counts at once how many good
-samples are dropped and how many bad ones are missed. The answer gives the numbers on samples that were held back; with too few of them it says that nothing is known about
+samples are dropped and how many bad ones are missed. A region outside of the ranges of the good samples, or without a value, is *unknown*: orange, with a question
+mark, counted by itself, and it does not pass. Good samples that lie far from the others are named, the farthest first; a click selects them, nothing is removed. The answer gives the numbers on samples that were held back; with too few of them it says that nothing is known about
 new parts.
 
 ### A pinned window has an arrow in its icon

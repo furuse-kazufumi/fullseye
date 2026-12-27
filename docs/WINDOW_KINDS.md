@@ -134,6 +134,11 @@ do, every region is counted with all its pixels. The numbers are those of `objec
    working; the button stops the calculation.
 3. "Use it" puts the ranges into the condition and the histograms. Move their ends with the mouse: the line below counts the good samples dropped and the bad ones missed.
    Nothing changes your ranges until you ask again.
+4. Two conditions are used together: the ranges that divide good from bad (in the field), and the ranges in which the good samples lie (`known ...`, the line with ×). Outside
+   of the second a region is unknown, whatever the first one says: a new kind of fault would pass otherwise. Unknown regions are orange with a question mark and have a count
+   of their own. "Copy the condition" and the command to repeat contain both.
+5. "Samples to look at again" are good samples far from the others, the farthest first. They may be bad, or the good parts vary that much. A click on a number selects the
+   region; press `X` or remove its mark if it is wrong, and calculate again.
 
 The numbers in the answer are those of samples that were held back from the calculation. When there are too few for that, the answer says so. "The distance divides better"
 means that single ranges are not enough here: use `mt_optimize` and its distance. Position and direction of a region are not used.

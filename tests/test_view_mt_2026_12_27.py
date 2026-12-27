@@ -11,6 +11,7 @@ import fullseye_view_conditions as conditions  # noqa: E402
 import fullseye_view_mt as mt  # noqa: E402
 from _view_features import app, pane, pane_type, scene  # noqa: E402, F401
 from fullseye_view_features_model import FeatureModel, pack  # noqa: E402
+from test_windows_134_2026_12_25 import Person, person  # noqa: E402, F401
 
 
 def parts(seed=0, good=40, bad=15):
@@ -58,6 +59,8 @@ def test_from_samples_to_ranges_and_by_hand(pane):
     assert "held back" in board.offered.text() or "取り分けた" in board.offered.text()
     board.accept()
     assert set(pane.model.numbers[pane.model.passing].tolist()) == set(good) and pane.field.text() == found.where
+    assert pane.model.known and pane.board.gate.isVisibleTo(pane.board)
+    pane.command("known off")
     span = next(k for k in pane.model.condition.columns if pane.model.condition.span(k))
     assert pane.model.condition.span(span) is not None           # the histogram has its range
     lengths = pane.model.value("rect_length")
@@ -78,6 +81,7 @@ def test_the_same_as_the_function_itself():
     whole = mt_optimize(mt.table_of(model), good, bad, miss_cost=5.0)
     assert not job.error and job.answer["held"] == tuple(len(whole["compare"]["held_back"]["box"][k]) for k in ("dropped_good", "missed_bad"))
     rows = conditions.Condition(job.answer["where"], model.names).test(model.value, model.count, model.numbers)
+    assert job.answer["known"] and sorted(job.answer["suspects"]) == sorted(int(n) for n in whole["suspects"]["label"])
     meant = np.isin(model.numbers, whole["compare"]["samples"]["box"]["dropped_good"], invert=True)[:len(good)]
     assert np.array_equal(rows[:len(good)], meant)               # the same ranges in the names and units of the window
 
@@ -153,3 +157,79 @@ def test_an_error_is_said(pane, monkeypatch):
     pane.board.best.click()
     wait(pane.board)
     assert heard == ["no column varies"]
+
+
+ANSWER = {"where": "rect_length < 27", "known": "rect_length in [18, 26] and rect_width in [6, 12]", "held": (0, 0), "order": [], "advice": "box", "sure": True,
+          "suspects": [7, 3, 9, 1, 2, 4, 5], "unknown": {"good": [6], "bad": []}, "notes": ["where does not look at <area>: a fault that shows only there passes"]}
+
+
+def test_what_is_unlike_all_good_samples_is_unknown_and_does_not_pass(pane):
+    labels, good, bad = parts()
+    labels[labels == 40] = 0
+    y, x = np.nonzero(labels == 39)
+    labels[y.min():y.min() + 16, x.min():x.min() + 22] = 39      # a new kind of fault: the right length, twice as high
+    pane.called = ""
+    pane.set_content(pack(labels), 100)
+    pane.show_board(True)
+    pane.model.samples = {**{n: True for n in good[:20]}, **{n: False for n in bad}}
+    pane.board.show_ranges(ANSWER)
+    pane.board.accept()
+    model = pane.model
+    row = model.numbers.tolist().index(39)
+    assert conditions.Condition(ANSWER["where"], model.names).test(model.value, model.count, model.numbers)[row]        # with where alone it would pass
+    assert not model.passing[row] and model.unknown[row]
+    known = conditions.Condition(ANSWER["known"], model.names).test(model.value, model.count, model.numbers)
+    assert np.array_equal(model.unknown, ~known) and str(int(model.unknown.sum())) in pane.board.known.text()
+    whole = conditions.Condition(model.whole_condition(), model.names).test(model.value, model.count, model.numbers)
+    assert np.array_equal(whole, model.passing) and "rect_width" in model.repeat()                 # also outside of the window
+    pane.command("where rect_length < 40")                       # by hand: what is unknown stays unknown
+    assert not model.passing[row]
+    counts = mt.sample_counts(model)
+    assert set(counts["unknown"]) == {n for n in good[:20] + bad if model.unknown[model.numbers.tolist().index(n)]} and not set(counts["unknown"]) & set(counts["dropped"])
+    pane.command("fit") if "fit" in model.COMMANDS else None
+    over = pane.canvas.overlay()
+    orange = 0xFFFF8C00
+    assert over is not None and (over[4] == orange).any()
+    pane.command("known off")
+    assert model.passing[row] and not model.unknown.any()
+
+
+def test_samples_to_look_at_again_can_be_clicked_and_are_not_removed(pane):
+    marked(pane)
+    before = dict(pane.model.samples)
+    pane.board.show_ranges(ANSWER)
+    text = pane.board.told.text()
+    assert [text.index(">%d<" % n) for n in ANSWER["suspects"][:5]] == sorted(text.index(">%d<" % n) for n in ANSWER["suspects"][:5])
+    assert "&lt;area&gt;" in text and ">6<" in text              # the notes and the samples without a value are there, too
+    pane.board.told.linkActivated.emit("7")
+    assert pane.model.numbers[pane.model.selected].tolist() == [7]
+    pane.board.told.linkActivated.emit("7,3,9,1,2,4,5")
+    assert pane.model.selected.sum() == 7 and pane.model.samples == before
+
+
+def test_the_unknown_goes_to_the_next_part_of_the_same_kind(pane):
+    marked(pane)
+    pane.board.show_ranges(ANSWER)
+    pane.board.accept()
+    pane.set_content(pack(parts(2)[0]), 101)
+    assert str(pane.model.known) and str(pane.model.condition)
+
+
+def test_in_the_real_viewer(person):  # noqa: F811
+    """The same in the process that holds the windows: marked, calculated, used; what is unlike all good parts does not pass."""
+    import fullseye_view as view
+    labels, good, bad = parts()
+    y, x = np.nonzero(labels == 40)
+    labels[y.min():y.min() + 18, x.min():x.min() + 22] = 40
+    view.show(labels, kind="features")
+    at = "windows[1].pane"
+    person.does("[setattr(%s.model, 'samples', %r), %s.show_board(True), %s.board.sync(), %s.board.best.click()] and None" % (
+        at, {**{n: True for n in good[:36]}, **{n: False for n in bad}}, at, at, at))
+    end = time.monotonic() + 60
+    while person.does("%s.board.job is not None" % at) and time.monotonic() < end:
+        time.sleep(0.2)
+    assert person.does("%s.board.proposal is not None" % at) is True
+    person.does("%s.board.accept()" % at)
+    passing, unknown, text = person.does("[%s.model.numbers[%s.model.passing].tolist(), %s.model.numbers[%s.model.unknown].tolist(), %s.count.text()]" % ((at,) * 5))
+    assert 40 in unknown and 40 not in passing and not set(passing) & set(bad) and set(good[:36]) <= set(passing) and str(len(unknown)) in text
+    person.does("%s.grab()  and None" % at)

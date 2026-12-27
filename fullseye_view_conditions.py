@@ -374,6 +374,7 @@ class Proposal:
     kept: list = field(default_factory=list)
     note: str = ""
     sure: bool = True
+    known: str = ""                                              # the ranges of the good samples: outside a region is unknown
 
     @property
     def wrong(self):
@@ -443,6 +444,8 @@ def judged(model, found):
     good, bad = ([n for n, keep in model.samples.items() if keep is want] for want in (True, False))
     condition = Condition(found.where, model.names)
     keep = condition.test(model.value, model.count, model.numbers)
+    if found.known:
+        keep = keep & Condition(found.known, model.names).test(model.value, model.count, model.numbers)
     stays = dict(zip(model.numbers.tolist(), keep.tolist()))
     found.where = str(condition)
     found.spans = found.spans or {k: condition.span(k) for k in condition.columns if condition.span(k)}

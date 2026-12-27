@@ -22,7 +22,7 @@ import fullseye_view_spoken as spoken
 from fullseye_view_pattern import text_of as pattern_text
 import studio_theme
 from fullseye_view_overlays import Overlays
-from fullseye_view_features_model import DRAWN, HELP, KIND, NUMBERS, SELECTED_COLOUR, SETS, FeatureModel
+from fullseye_view_features_model import DRAWN, HELP, KIND, NUMBERS, SELECTED_COLOUR, SETS, UNKNOWN_COLOUR, FeatureModel
 from fullseye_view_features_words import language, word
 from fullseye_view_widget import _numbers, _with_text, _zoom, cross, eight_bit, icon, qimage, to_clipboard
 
@@ -51,7 +51,7 @@ def _argb(rgb, alpha):
 
 def _palette(passes=(86, 182, 232)):
     """What each pixel of the overlay means: state (0..3) + 4 selected + 8 outline + 16 beside an outline + 32 region too small for an outline."""
-    table = np.zeros(64, np.uint32)
+    table = np.zeros(128, np.uint32)
     pale, fails = (176, 176, 176), (240, 100, 106)          # light colours: they are read on any picture
     for small in (0, 32):
         table[small + 1] = _argb(passes, 150) if small else 0
@@ -62,6 +62,10 @@ def _palette(passes=(86, 182, 232)):
             table[small + 8 + state] = _argb((passes, passes, pale, fails)[state], 150 if state == 2 else 255)
             table[small + 12 + state] = _argb(SELECTED_COLOUR, 255)
             table[small + 16 + state] = table[small + 20 + state] = _argb((0, 0, 0), 170)
+    table[64:] = table[:64]                                      # + 64: neither good nor bad, because nothing is known of it
+    for small in (0, 32):
+        table[64 + small + 8:64 + small + 12] = _argb(UNKNOWN_COLOUR, 255)
+        table[64 + small + 2] = _argb(UNKNOWN_COLOUR, 150 if small else 60)
     return table
 
 
@@ -435,6 +439,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     image = QtGui.QImage(pixels.data, pixels.shape[1], pixels.shape[0], pixels.strides[0], QtGui.QImage.Format.Format_ARGB32_Premultiplied)
                     self._over = model.revision, x, y, image, pixels
                     return self._over
+                if not model.in_known.all():
+                    state[1:] |= np.where(model.unknown, 64, 0).astype(np.uint8)
                 if model.layers is not None:
                     image = self._stacked(layers, state)
                     self._over = model.revision, x, y, image, None
@@ -580,7 +586,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
         def _tag(self, row, taken, full, must, beside=True):
             """The place of one number: in its region, else beside it with a line, else (when it *must* be seen) on it."""
             model, metrics = self.model, self.fontMetrics()
-            text, high = str(model.numbers[row]), metrics.ascent() + 1
+            text, high = str(model.numbers[row]) + "?" * int(not model.in_known[row]), metrics.ascent() + 1
             wide = metrics.horizontalAdvance(text) + 4
             x, y = self.to_widget(model.pixels("x")[row] + 0.5, model.pixels("y")[row] + 0.5)
             left, top, box_w, box_h = model.box(row)
@@ -1823,7 +1829,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             if what == "command":
                 return model.repeat()
             if what == "condition":
-                return str(model.condition)
+                return model.whole_condition()
             if what == "names":
                 return conditions.names_table(model)
             raise ValueError("copy takes %s, not %r" % (", ".join(self.COPIES), what))
@@ -2374,6 +2380,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
             model = self.model
             counts = model.counts()
             text = word("%s of %s") % (counts["passing"], counts["regions"])
+            if model.known:
+                text += "   ·   " + word("unknown regions").format(n=int(model.unknown.sum()))
             if model.limits and self.width() >= 720:
                 text += "   ·   " + word("%s pass, %s fail") % (counts["regions"] - counts["failed_limits"], counts["failed_limits"])
             self.count.setText(text)

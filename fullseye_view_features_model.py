@@ -342,6 +342,7 @@ class FeatureModel(Picking):
         self.only, self.show_numbers, self.drawn, self.layout = False, "auto", "outline", "auto"
         self.wanted_view = "fit", None
         self.condition, self.passing = Condition("", self.names), np.ones(self.count, bool)
+        self.known, self.in_known = Condition("", self.names), np.ones(self.count, bool)         # where the good samples lie: outside nothing is known
         self.board = Board()                                     # the condition as rows
         self.samples = {}                                        # number of a region -> True: one to keep, False: one to drop
         self.limits, self.good = {}, np.ones(self.count, bool)
@@ -377,7 +378,7 @@ class FeatureModel(Picking):
     def remains(self):
         """The choices in this table, small enough to be kept for the time when somebody goes back to it."""
         chosen = self.numbers[self.selected].copy()
-        return SimpleNamespace(**{k: getattr(self, k) for k in self.CARRIED}, condition=str(self.condition), numbers=chosen, selected=np.ones(len(chosen), bool),
+        return SimpleNamespace(**{k: getattr(self, k) for k in self.CARRIED}, condition=str(self.condition), known=str(self.known), numbers=chosen, selected=np.ones(len(chosen), bool),
                                pattern=self.pattern and {"text": self.pattern["text"]}, picture=None)
 
     def other_things(self, old):
@@ -392,7 +393,7 @@ class FeatureModel(Picking):
         """Of other things only the way of showing them is kept: a condition for screws says nothing about pills."""
         self.columns = [k for k in old.columns if k in self._pixels] or self.columns
         self.show_numbers, self.drawn, self.layout, self.columns_by_person = old.show_numbers, old.drawn, old.layout, old.columns_by_person
-        lost = [name for name, there in (("condition", str(old.condition)), ("limits", old.limits), ("area", old.pattern), ("selection", old.selected.any()),
+        lost = [name for name, there in (("condition", str(old.condition) or str(old.known)), ("limits", old.limits), ("area", old.pattern), ("selection", old.selected.any()),
                                          ("order", old.sorting != ("number", False)), ("samples", old.samples)) if there]
         if lost:
             self.set_aside = old.called, lost
@@ -431,6 +432,7 @@ class FeatureModel(Picking):
             except ValueError as exc:
                 self.dropped.append("the reference area was removed: %s" % exc)
         try:
+            self.set_known(str(old.known))
             self.where(str(old.condition))
         except ValueError as exc:
             self.dropped.append("the condition was removed: %s" % exc)
@@ -624,9 +626,30 @@ class FeatureModel(Picking):
             if key in COLUMNS and key not in self._pixels:
                 raise ValueError(unknown_column(key, self._pixels))
         passing = condition.test(self.value, self.count, self.numbers)
-        self.condition, self.passing = condition, passing
+        self.condition, self.passing = condition, passing & self.in_known
         self.board.follow(condition)
         self._changed(self.only)
+
+    def set_known(self, text=""):
+        """The ranges in which the good samples lie. A region outside of them, or without a value for one of them, is neither good nor bad but unknown; it never
+        meets the condition. An empty text removes this."""
+        known = Condition(text or "", self.names)
+        for key in known.columns:
+            if key in COLUMNS and key not in self._pixels:
+                raise ValueError(unknown_column(key, self._pixels))
+        self.in_known = known.test(self.value, self.count, self.numbers) if known else np.ones(self.count, bool)
+        self.known = known
+        self.where(str(self.condition))
+
+    @property
+    def unknown(self):
+        """The regions of which nothing is known."""
+        return ~self.in_known
+
+    def whole_condition(self):
+        """The condition for use outside of this window: with the ranges of the good samples, so that nothing unknown passes there."""
+        parts = [str(c) for c in (self.known, self.condition) if c]
+        return parts[0] if len(parts) == 1 else " and ".join("(%s)" % p for p in parts)
 
     def said(self, text=""):
         """:meth:`where` that also takes plain words, "area at least 200", for commands and programs. What it read is the condition afterwards."""
@@ -860,7 +883,7 @@ class FeatureModel(Picking):
         self.wanted_view = text, at
 
     # -- one line of text ----------------------------------------------------------------- #
-    COMMANDS = ("where", "pattern", "names", "range", "limits", "select", "sort", "columns", "only", "gather", "hold", "rule", "numbers", "regions", "look", "zoom", "layout")
+    COMMANDS = ("where", "pattern", "names", "range", "limits", "select", "sort", "columns", "only", "gather", "hold", "known", "rule", "numbers", "regions", "look", "zoom", "layout")
 
     def run(self, text):
         """Do what one line says (see the top of this module) and answer with one sentence."""
@@ -906,6 +929,8 @@ class FeatureModel(Picking):
         elif verb == "gather":
             self.gather = _switch(rest)
             self._changed(True)
+        elif verb == "known":
+            self.set_known("" if rest.casefold() in ("off", "none") else rest)
         elif verb == "hold":
             self.hold = _switch(rest)
             self._changed(False)
@@ -968,7 +993,7 @@ class FeatureModel(Picking):
         return {"size": [width, height], "room": [width + max(width, round(1.2 * height)), height], "type": "%d regions" % self.count, "note": self.sentence(), "counts": counts,
                 "columns": list(self.columns), "units": {k: self.unit_of(k) for k in self.columns if self.unit_of(k)},
                 "sort": self.sort_text(), "numbers": self.show_numbers, "regions": self.drawn,
-                **({"where": str(self.condition)} if self.condition else {}), **({"limits": self.limits_text()} if self.limits else {}),
+                **({"where": self.whole_condition()} if self.condition or self.known else {}), **({"limits": self.limits_text()} if self.limits else {}),
                 "repeat": self.repeat()}
 
     def without_value(self):
@@ -1032,7 +1057,7 @@ class FeatureModel(Picking):
         if self.pattern is not None:
             options["pattern"] = self.pattern["text"]
         if self.condition:
-            options["where"] = str(self.condition)
+            options["where"] = self.whole_condition()
         if self.limits:
             options["limits"] = self.limits_text()
         if form == "python":
@@ -1102,7 +1127,7 @@ class FeatureModel(Picking):
         columns = self._keys(columns) if columns is not None else self.columns
         chosen = self._chosen(rows)
         facts = {"kind": KIND, "picture": [self.shape[1], self.shape[0]], "scale": self.scale, "unit": self.unit, "counts": self.counts(),
-                 "where": str(self.condition), "limits": {k: [None if math.isinf(v) else v for v in pair] for k, pair in self.limits.items()},
+                 "where": self.whole_condition(), "limits": {k: [None if math.isinf(v) else v for v in pair] for k, pair in self.limits.items()},
                  "units": {k: self.unit_of(k) for k in columns}, "statistics": {k: self.statistics(k) for k in columns},
                  "regions": [self.row(i, columns) for some in self._parts(chosen) for i in some.tolist()]}
         return json.dumps(facts, ensure_ascii=False, allow_nan=False)
@@ -1151,6 +1176,8 @@ class FeatureModel(Picking):
                 base[inside] = (base[inside] * 0.8 + np.array(self.mark) * 0.2).astype(np.uint8)
             for code, colour in enumerate((STATE_COLOURS[0], self.mark, *STATE_COLOURS[2:])):
                 base[edge & (state == code) & (index > 0)] = colour
+            if not self.in_known.all() and self.drawn != "off":
+                base[edge & np.concatenate([[False], self.unknown])[index]] = UNKNOWN_COLOUR
             marks.append(edge & chosen[index])
         for mark in marks:                                       # last: a selected region is seen whole, also below others
             base[mark] = SELECTED_COLOUR
@@ -1160,7 +1187,7 @@ class FeatureModel(Picking):
             font = ImageFont.load_default(size)
             for i in np.argsort(-self._pixels["area"], kind="stable")[:2000].tolist():
                 x, y, wide, high = (v * times for v in self.box(i))
-                text = str(self.numbers[i])
+                text = str(self.numbers[i]) + "?" * int(not self.in_known[i])
                 if (self.show_numbers != "off" or selected[i]) and pen.textlength(text, font) < wide and size < high:
                     pen.text(((self._pixels["x"][i] + 0.5) * times, (self._pixels["y"][i] + 0.5) * times), text, "white" if self.passing[i] else "#d0d0d0",
                              font, "mm", stroke_width=2, stroke_fill="black")
@@ -1191,8 +1218,8 @@ class FeatureModel(Picking):
         return eight_bit(self.picture, {k: v for k, v in self.meta.items() if k != "labels"})
 
 
-#: Colours for outlines. Magenta is what is selected, red what lies outside of the limits.
-MARKS = ((86, 182, 232), (255, 214, 10), (60, 235, 90), (255, 140, 0))
+#: Colours for outlines. Magenta is what is selected, red what lies outside of the limits, orange what is unknown.
+MARKS = ((86, 182, 232), (255, 214, 10), (60, 235, 90))
 
 
 def _lab(rgb):
@@ -1216,6 +1243,7 @@ def mark_for(picture):
     return MARKS[best] if near[best] < near[0] - 0.02 else MARKS[0]
 
 
+UNKNOWN_COLOUR = (255, 140, 0)                                   # neither good nor bad: with a question mark at its number
 STATE_COLOURS = ((0, 0, 0), (86, 182, 232), (150, 150, 150), (240, 100, 106))       # background, passes, pale, outside of the limits
 SELECTED_COLOUR = (224, 64, 251)
 

@@ -25,12 +25,14 @@ def groups(model):
 
 
 def sample_counts(model):
-    """``{"good", "bad": how many, "dropped", "missed": numbers}``: good samples that the condition drops, bad ones that it keeps. ``None`` without samples."""
+    """``{"good", "bad": how many, "dropped", "missed": numbers}``: good samples that the condition drops, bad ones that it keeps, and
+    ``unknown``: samples outside of the ranges of the good ones. ``None`` without samples."""
     good, bad = groups(model)
     if not good and not bad:
         return None
-    stays = dict(zip(model.numbers.tolist(), model.passing.tolist()))
-    return {"good": len(good), "bad": len(bad), "dropped": [n for n in good if not stays[n]], "missed": [n for n in bad if stays[n]]}
+    stays, inside = (dict(zip(model.numbers.tolist(), of.tolist())) for of in (model.passing, model.in_known))
+    return {"good": len(good), "bad": len(bad), "dropped": [n for n in good if not stays[n] and inside[n]], "missed": [n for n in bad if stays[n]],
+            "unknown": [n for n in good + bad if not inside[n]]}
 
 
 def table_of(model):
@@ -43,18 +45,27 @@ def table_of(model):
     return out
 
 
+def _ours(where):
+    """A condition in the names of the window."""
+    if not where:
+        return ""
+    import selectcond
+    return str(selectcond.condition(where).renamed(lambda name: conditions._COLUMN_OF.get(name, name)))
+
+
 def _said(answer, model):
     """What the window shows of an answer of ``mt_optimize``."""
-    where = answer["where"]
-    if where:
-        import selectcond
-        where = str(selectcond.condition(where).renamed(lambda name: conditions._COLUMN_OF.get(name, name)))
+    where, known = _ours(answer["where"]), _ours(answer["where_known"])
+    who = answer["suspects"] or {"label": [], "md_sq": []}
+    far = sorted(zip(map(float, who["md_sq"]), map(int, who["label"])), reverse=True)      # the farthest first
     held = answer["compare"]["held_back"]
     box = held["box"] if held else None
     items = answer["items"]
     order = [] if items is None else [(conditions._COLUMN_OF.get(n, n), float(g)) for n, g in zip(items["item"], items["gain"]) if math.isfinite(g) and g > 0][:4]
     return {"where": where, "held": None if box is None else (len(box["dropped_good"]), len(box["missed_bad"])), "order": order, "advice": answer["advice"],
-            "sure": bool(answer["ranges"].get("sure", True)) and held is not None, "notes": list(answer["notes"])}
+            "sure": bool(answer["ranges"].get("sure", True)) and held is not None, "known": known, "suspects": [n for _, n in far],
+            "unknown": {k: [int(n) for n in answer["unknown"][k]] for k in ("good", "bad")},
+            "notes": [n for n in answer["notes"] if not (far and "lie far from the others" in n)]}
 
 
 class Stopped(BaseException):
