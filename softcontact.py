@@ -5,11 +5,16 @@ The contact pressure and the friction traction live at the corner nodes of the o
 is measured and returned.  Augmented Lagrangian method (Simo and Laursen, "An augmented Lagrangian treatment of contact problems involving
 friction", Computers & Structures 42 (1992) 97-116).  In every pass the largest friction is taken from the pressure of the pass before, which
 keeps the matrix symmetric; the passes are repeated until both agree, and what is left over is returned as ``cone_excess``.
+
+A mean gap does not see a contact that is smaller than the triangles, nor one on an edge or a corner.  So after every load step the deepest
+point of every outside triangle is looked for, and where the mean gaps left an overlap, a *point contact* holds that point.  Its force depends
+on the size of the triangles; it is returned as ``point_n`` and the contact is marked ``resolved = False``.
 """
 from __future__ import annotations
 
 import numpy as np
 
+_LEFT = 3e-3                                                       # overlap that a point contact may leave, in lengths of a triangle's side
 _SHAPES = ("plane", "sphere", "cylinder")
 
 
@@ -84,6 +89,12 @@ class _RigidShape:
         return ln - self.r, n, H
 
 
+def _shape6(L):
+    """Shape functions of a 6-node triangle at the places ``L`` (.., 3)."""
+    a, b, c = L[..., 0], L[..., 1], L[..., 2]
+    return np.stack([a * (2 * a - 1), b * (2 * b - 1), c * (2 * c - 1), 4 * a * b, 4 * b * c, 4 * c * a], axis=-1)
+
+
 class _Contact:
     """One rigid shape against the whole outside of the body: forces, matrix, multipliers."""
 
@@ -101,10 +112,139 @@ class _Contact:
         self.p = np.zeros(body.nc)
         self.tau = np.zeros((body.nc, 3))
         self.on = np.flatnonzero(self.A > 0)
+        self.hf = self.h[body.F].max(axis=1)
+        self._no_points()
+
+    def _no_points(self):
+        self.Pf, self.PL = np.zeros(0, int), np.zeros((0, 3))       # triangle and place in it
+        self.Pp, self.Pt = np.zeros(0), np.zeros((0, 3))            # normal and friction force (N), the multipliers
+        self.Ppn, self.Ptn = self.Pp, self.Pt
+
+    def deepest(self, u, t, faces=None):
+        """Smallest signed distance on each outside triangle (curved ones too) and where it is: samples, then finer ones around the best."""
+        b = self.b
+        faces = np.arange(len(b.F)) if faces is None else faces
+        X = (b.X + u)[b.F6[faces]]
+        k = 8
+        G = np.array([(i, j, k - i - j) for i in range(k + 1) for j in range(k + 1 - i)], float) / k
+        d = self.shape.distance(np.einsum("qa,fai->fqi", _shape6(G), X), t)[0]
+        q = d.argmin(axis=1)
+        best, L = d[np.arange(len(d)), q], G[q]
+        near = np.flatnonzero(best < 0.5 * self.hf[faces])          # samples are at most about h / 8 apart
+        size = 0.25
+        for _ in range(7):
+            if not len(near):
+                break
+            c = np.clip(L[near], 0.0, None)
+            low = np.clip(c - size / 3, 0.0, None)                  # a smaller triangle around the best place, inside the whole one
+            low = low * np.minimum(1.0, (1 - size) / np.maximum(low.sum(axis=1), 1e-300))[:, None]
+            Q = low[:, None] + (1 - low.sum(axis=1))[:, None, None] * G
+            d = self.shape.distance(np.einsum("fqa,fai->fqi", _shape6(Q), X[near]), t)[0]
+            q = d.argmin(axis=1)
+            r = np.arange(len(near))
+            better = d[r, q] < best[near]
+            best[near] = np.where(better, d[r, q], best[near])
+            L[near] = np.where(better[:, None], Q[r, q], L[near])
+            size *= 0.35
+        return best, L
+
+    def swallowed(self, u, t) -> bool:
+        """A sphere that lies wholly inside the body touches no triangle; the solid angle of the outside tells."""
+        if self.shape.kind != "sphere":
+            return False
+        v = (self.b.X + u)[self.b.F] - self.shape.point - self.shape.offset(t)
+        ln = np.linalg.norm(v, axis=2)
+        num = np.einsum("fi,fi->f", v[:, 0], np.cross(v[:, 1], v[:, 2]))
+        den = ln.prod(axis=1) + sum(np.einsum("fi,fi->f", v[:, i], v[:, j]) * ln[:, k] for i, j, k in ((0, 1, 2), (1, 2, 0), (2, 0, 1)))
+        return abs(np.arctan2(num, den).sum()) > np.pi              # 2 pi inside, 0 outside
+
+    def missed(self, u, t) -> str:
+        """Look for overlap that the mean gaps do not see and hold it with points: "" when there is none, else "more" or "inside"."""
+        b = self.b
+        d, L = self.deepest(u, t)
+        if d.min() > 0:
+            return "inside" if self.swallowed(u, t) else ""
+        on = self.active[b.F].any(axis=1)
+        ring = np.zeros(b.nc, bool)
+        ring[b.F[on]] = True
+        ring = ring[b.F].any(axis=1)
+        limit = np.where(ring, 0.05, _LEFT) * self.hf                # next to a patch, a little overlap between the nodes is the method's own
+        limit[self.Pf[self.Ppn > 0]] = _LEFT * self.hf[self.Pf[self.Ppn > 0]]
+        bad = np.flatnonzero(d < -limit)
+        bad = bad[np.argsort(d[bad])]
+        if not len(bad):
+            return ""
+        x = np.einsum("fa,fai->fi", _shape6(L[bad]), (b.X + u)[b.F6[bad]])
+        have = np.einsum("fa,fai->fi", _shape6(self.PL), (b.X + u)[b.F6[self.Pf]])
+        new, moved = [], False
+        for i, f in enumerate(bad):
+            old = np.flatnonzero(self.Pf == f)
+            if len(old):                                            # the deepest place moved within the triangle
+                self.PL[old[0]], moved = L[f], True
+                continue
+            if len(have) and np.linalg.norm(have - x[i], axis=1).min() < (0.02 if d[f] < -0.02 * self.hf[f] else 0.3) * self.hf[f]:
+                continue                                            # the same corner or edge from the next triangle, or a small rest beside
+            new.append(f)
+            have = np.vstack([have, x[i]])
+        if not len(new) and not moved:
+            return ""
+        self.Pf = np.concatenate([self.Pf, np.array(new, int)])
+        self.PL = np.vstack([self.PL, L[new].reshape(-1, 3)])
+        self.Pp = np.concatenate([self.Pp, np.zeros(len(new))])
+        self.Pt = np.vstack([self.Pt, np.zeros((len(new), 3))])
+        self.Ppn, self.Ptn = self.Pp.copy(), self.Pt.copy()
+        return "more"
+
+    def _points(self, u, t, want_matrix):
+        """Force and matrix of the point contacts, by the same rules as at the nodes."""
+        import scipy.sparse as sp
+        b, sh, nd = self.b, self.shape, 3 * self.b.n
+        N, F6 = _shape6(self.PL), b.F6[self.Pf]
+        x = np.einsum("pa,pai->pi", N, (b.X + u)[F6])
+        d, n, H = sh.distance(x, t, second=True)
+        k = 10.0 * b.mat["shear_mpa"] * self.hf[self.Pf]             # N per mm
+        self.Ppn = np.maximum(self.Pp - k * d, 0.0)
+        act = self.Ppn > 0
+        T = self.Ppn[:, None] * n
+        M = np.where(act, k, 0.0)[:, None, None] * n[:, :, None] * n[:, None, :] - self.Ppn[:, None, None] * H
+        self.Ptn = np.zeros_like(T)
+        if sh.mu > 0:
+            n0 = sh.distance(np.einsum("pa,pai->pi", N, (b.X + self.u0)[F6]), self.t0)[1]
+            P0 = np.eye(3) - n0[:, :, None] * n0[:, None, :]
+            ds = np.einsum("pa,pai->pi", N, (u - self.u0)[F6]) - (sh.offset(t) - sh.offset(self.t0))
+            tr = np.einsum("pij,pj->pi", P0, self.Pt - k[:, None] * ds)
+            size = np.linalg.norm(tr, axis=1)
+            lim = np.where(self.Pp > 0, sh.mu * self.Pp, np.inf)
+            slip = size > lim
+            m = tr / np.maximum(size, 1e-300)[:, None]
+            c = np.where(slip, np.where(slip, lim, 0.0) / np.maximum(size, 1e-300), 1.0) * act
+            self.Ptn = c[:, None] * tr
+            T = T + self.Ptn
+            M = M + (c * k)[:, None, None] * (P0 - np.where(slip, 1.0, 0.0)[:, None, None] * m[:, :, None] * m[:, None, :])
+        dof = (3 * F6[:, :, None] + np.arange(3)).reshape(-1, 18)
+        force = np.bincount(dof.ravel(), np.einsum("pa,pi->pai", N, T).ravel(), nd)
+        K = None
+        if want_matrix:
+            G = np.einsum("pa,pb,pij->paibj", N, N, M)
+            K = sp.csr_matrix((G.ravel(), (np.repeat(dof, 18, axis=1).ravel(), np.tile(dof, (1, 18)).ravel())), shape=(nd, nd))
+        return force, K
+
+    def evaluate(self, u, t, want_matrix=True):
+        """Force on the nodes (3 N) and the matrix ``-d force / d u``."""
+        force, K = self._spread(u, t, want_matrix)
+        if len(self.Pf):
+            f, k = self._points(u, t, want_matrix)
+            force = force + f
+            K = K + k if want_matrix else None
+        return force, K
 
     def begin(self, u, t):
         """Remember where a load step starts: friction acts against the movement since then."""
         self.u0, self.t0 = u.copy(), t
+        if len(self.Pf):                                            # a patch of nodes takes over from a point as soon as it is there
+            keep = (self.Pp > 0) & ~(self.p[self.b.F[self.Pf]] > 0).any(axis=1)
+            self.Pf, self.PL, self.Pp, self.Pt = self.Pf[keep], self.PL[keep], self.Pp[keep], self.Pt[keep]
+            self.Ppn, self.Ptn = self.Pp.copy(), self.Pt.copy()
         x = np.einsum("qa,fai->fqi", self.b.fN, (self.b.X + u)[self.b.F6])
         self.n0 = np.array(self.shape.distance(x, t)[1])
         dA = self.b.face_geometry(self.b.X + u)[1].sum(axis=1)      # only triangles turned to the shape take part: not the side walls
@@ -120,10 +260,11 @@ class _Contact:
         return np.flatnonzero(near < self.h[self.b.F].max(axis=1))
 
     def save(self):
-        return self.p.copy(), self.tau.copy()
+        return tuple(a.copy() for a in (self.p, self.tau, self.Pf, self.PL, self.Pp, self.Pt))
 
     def restore(self, s):
-        self.p, self.tau = s[0].copy(), s[1].copy()
+        self.p, self.tau, self.Pf, self.PL, self.Pp, self.Pt = (a.copy() for a in s)
+        self.Ppn, self.Ptn = self.Pp.copy(), self.Pt.copy()
 
     def _rows(self, f, V):
         """Sparse matrix (corner nodes, displacements) from values ``(faces, 3 corners, 6 nodes, 3)``."""
@@ -133,8 +274,8 @@ class _Contact:
         c = np.broadcast_to(3 * F6[:, None, :, None] + np.arange(3), V.shape)
         return sp.csr_matrix((V.ravel(), (r.ravel(), c.ravel())), shape=(self.b.nc, 3 * self.b.n))
 
-    def evaluate(self, u, t, want_matrix=True):
-        """Force on the nodes (3 N) and the matrix ``-d force / d u``."""
+    def _spread(self, u, t, want_matrix=True):
+        """The part of :meth:`evaluate` that is spread over the triangles."""
         import scipy.sparse as sp
         b, sh = self.b, self.shape
         nd = 3 * b.n
@@ -195,12 +336,21 @@ class _Contact:
                 K = K + sum(E[j].T @ sp.diags(k) @ E[j] for j in range(3)) - mE.T @ sp.diags(km) @ mE
         return force, K
 
+    def spot(self, u):
+        """Where the strongest point contact is."""
+        i = int(self.Ppn.argmax())
+        return _shape6(self.PL[i]) @ (self.b.X + u)[self.b.F6[self.Pf[i]]]
+
     def augment(self) -> float:
         """Take the tractions as the new multipliers; returns how much they changed (N) and the size of the forces (N)."""
         a = self.A
         ch = float((a * (np.abs(self.pn - self.p) + np.linalg.norm(self.tn - self.tau, axis=1))).sum())
+        # points beside each other pass their force on slowly: a change that stands for less than 1e-5 of a side of movement is settled
+        rest = 1e-4 * self.b.mat["shear_mpa"] * self.hf[self.Pf] ** 2
+        ch += float(np.maximum(np.abs(self.Ppn - self.Pp) + np.linalg.norm(self.Ptn - self.Pt, axis=1) - rest, 0.0).sum())
         self.p, self.tau = self.pn.copy(), self.tn.copy()
-        return ch, float((a * self.pn).sum())
+        self.Pp, self.Pt = self.Ppn.copy(), self.Ptn.copy()
+        return ch, float((a * self.pn).sum() + self.Ppn.sum())
 
     def report(self, u, t) -> dict:
         """What the contact looks like, measured on the shape itself and not on the unknowns."""
@@ -221,14 +371,22 @@ class _Contact:
         near = self.active[b.F].sum(axis=1) * self.facing
         fa = cur.sum(axis=1)
         N = float(np.einsum("fq,fq->", self.w, across))
+        torque = np.einsum("fq,fqj->j", self.w, np.cross(P, T))
+        single = 0.0
+        if len(self.Pf):
+            xp = np.einsum("pa,pai->pi", _shape6(self.PL), x_nodes[b.F6[self.Pf]])
+            Tp = self.Ppn[:, None] * sh.distance(xp, t)[1] + self.Ptn
+            single = float(self.Ppn.sum())
+            F, N, torque = F + Tp.sum(axis=0), N + single, torque + np.cross(xp, Tp).sum(axis=0)
+        deep = min(float(d.min()), float(self.deepest(u, t)[0].min()))
         Q = F - N * self.shape.n if sh.kind == "plane" else None
         touched = self.active
         out = {"force_n": F, "normal_n": N, "area_mm2": float((fa * near / 3).sum()),
                "area_uncertainty_mm2": float(0.5 * fa[(near > 0) & (near < 3)].sum()),
-               "penetration_mm": float(max(-d.min(), 0.0)), "mean_gap_at_nodes_mm": float(np.abs(self.gap[touched]).max()) if touched.any() else 0.0,
+               "penetration_mm": max(-deep, 0.0), "point_n": single, "resolved": single == 0.0, "mean_gap_at_nodes_mm": float(np.abs(self.gap[touched]).max()) if touched.any() else 0.0,
                "cone_excess": float(max((along - sh.mu * across).max(), 0.0) / peak),
                "stick_share": float((self.A * (touched & ~self.slip)).sum() / max((self.A * touched).sum(), 1e-300)) if sh.mu > 0 else 0.0,
-               "torque_nmm": np.einsum("fq,fqj->j", self.w, np.cross(P, T)),
+               "torque_nmm": torque,
                "nodes": np.flatnonzero(touched), "friction": sh.mu}
         ratio = np.zeros(b.nc)
         np.add.at(ratio, b.F[self.facing], np.einsum("fq,qi->fi", cur[self.facing], self.fL))

@@ -29,7 +29,7 @@ def soft_grip(mesh, material, *, squeeze_mm, friction, axis=(1.0, 0.0, 0.0), gra
 
     Returns:
         ``squeeze_curve``: table of ``squeeze_mm``, ``force_n`` (one finger), ``area_mm2`` (one finger), ``max_pressure_mpa``;
-        ``grip_force_n`` at the full squeeze, ``weight_n``, ``min_force_n`` = weight / (2 friction), the least force of one finger that holds the
+        ``grip_force_n`` at the full squeeze (both without the part at single points, ``point_n`` of ``soft_equilibrium``), ``weight_n``, ``min_force_n`` = weight / (2 friction), the least force of one finger that holds the
         object, ``min_squeeze_mm`` read from the curve (``None`` when the curve does not reach it), ``safety`` = grip force / least force,
         ``holds``, ``reason`` when it does not, ``sag_mm`` (how far the middle of the object sinks between the fingers), and ``state``: the full result
         of ``soft_equilibrium`` at the end (deformed shape, stress, overlap, friction beyond its limit, force imbalance).
@@ -83,8 +83,11 @@ def soft_grip(mesh, material, *, squeeze_mm, friction, axis=(1.0, 0.0, 0.0), gra
     weight = float(_Body(mesh, material).volume * material["density_kg_m3"] * 1e-12 * np.linalg.norm(g))
     need = weight / (2 * mu)
 
+    def press(cs):                                       # the part at single points depends on the edge length and is mostly too large: not counted
+        return 0.5 * sum(c["normal_n"] - c["point_n"] for c in cs)
+
     def strong_enough(h):                                # before the weight comes on; the force changes little after that
-        if abs(h["time"] - 0.7) < 1e-9 and 0.5 * (h["contacts"][0]["normal_n"] + h["contacts"][1]["normal_n"]) < 0.9 * need:
+        if abs(h["time"] - 0.7) < 1e-9 and press(h["contacts"]) < 0.9 * need:
             raise ValueError("the contacts press too little to hold the weight")
 
     reason = ""
@@ -100,14 +103,17 @@ def soft_grip(mesh, material, *, squeeze_mm, friction, axis=(1.0, 0.0, 0.0), gra
         end = 1.0
     rows = [h for h in r["history"] if h["time"] <= end + 1e-9]
     curve = {"squeeze_mm": np.array([0.0] + [s * h["time"] / end for h in rows]),
-             "force_n": np.array([0.0] + [0.5 * (h["contacts"][0]["normal_n"] + h["contacts"][1]["normal_n"]) for h in rows]),
+             "force_n": np.array([0.0] + [press(h["contacts"]) for h in rows]),
              "area_mm2": np.array([0.0] + [0.5 * (h["contacts"][0]["area_mm2"] + h["contacts"][1]["area_mm2"]) for h in rows]),
              "max_pressure_mpa": np.array([0.0] + [max(c["max_pressure_mpa"] for c in h["contacts"]) for h in rows])}
-    grip = float(0.5 * (r["contacts"][0]["normal_n"] + r["contacts"][1]["normal_n"]))
+    grip = float(press(r["contacts"]))
     if end == 1.0:
         reason = (f"the object slips out of the fingers: they press with {grip:.3g} N, {need:.3g} N is the least" if grip < need else
                   f"the object does not stay between the fingers although {grip:.3g} N is more than the least force of {need:.3g} N: "
                   "it turns or rolls, or too few nodes touch the fingers (use shorter edges there)")
+        if grip < need <= 0.5 * sum(c["normal_n"] for c in r["contacts"]):
+            reason = (f"not decided: the fingers touch mostly between the nodes, on edges or on corners, and only {grip:.3g} N of their force is "
+                      f"reliable ({need:.3g} N is the least); use shorter edges where they touch")
     # force grows like squeeze^p between two points of the curve (3/2 for a ball, 1 for a block)
     q, f = curve["squeeze_mm"], curve["force_n"]
     least = None

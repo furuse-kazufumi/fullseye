@@ -339,3 +339,37 @@ def test_unlikely_units_and_unknown_keys_are_refused():
         S.soft_equilibrium(m, rubber(), base, [dict(where=near(2, 10), force_n=(1, 0, 0), rampp=(0, 1))])
     with pytest.raises(ValueError, match="move_mm"):
         S.soft_equilibrium(m, rubber(), [dict(where=near(2, 0))])
+
+
+# --- points of the independent review of 1.3.8 --------------------------------------------------------------------------------------
+def _press(start, end, radius=0.5, **kw):
+    ball = dict(shape="sphere", point_mm=(5, 5, start), radius_mm=radius, friction=0.0, move=[dict(by_mm=(0, 0, end - start))])
+    return S.soft_equilibrium(M.soft_box_mesh((10, 10, 10), (2, 2, 2)), rubber(), [dict(where=near(2, 0), move_mm=(0, 0, 0))],
+                              contacts=[ball], steps=3, **kw)
+
+
+@pytest.mark.parametrize("start", [10.65, 10.40])
+def test_ball_smaller_than_a_triangle_is_not_missed(start):
+    r = _press(start, 10.40, max_stress_jump=99)
+    c = r["contacts"][0]
+    left = 0.5 - np.linalg.norm(r["nodes_mm"] - (5, 5, 10.40), axis=1).min()      # was 0.1 mm with no force
+    assert left < 0.02 and c["normal_n"] > 0.01 and c["penetration_mm"] >= left - 1e-9
+    assert c["point_n"] > 0 and c["resolved"] is False and r["reactions_n"][0, 2] == pytest.approx(c["normal_n"], rel=1e-3)
+    with pytest.raises(ValueError, match="touches it only at a point"):
+        _press(start, 10.40)
+
+
+def test_ball_that_starts_inside_or_jumps_through_is_not_called_free():
+    with pytest.raises(ValueError, match="inside"):
+        _press(5.3, 5.2, max_stress_jump=99)
+
+
+@pytest.mark.parametrize("n", [(1, 1, 1), (1, 0, 1)])                              # a corner and an edge of the box against a plate
+def test_plate_on_a_corner_and_on_an_edge(n):
+    n = np.array(n) / np.linalg.norm(n)
+    top = np.where(n > 0, 10.0, 5.0)
+    r = S.soft_equilibrium(M.soft_box_mesh((10, 10, 10), (2, 2, 2)), rubber(), [dict(where=near(2, 0), move_mm=(0, 0, 0))],
+                           contacts=[dict(shape="plane", point_mm=top + 0.1 * n, normal=-n, friction=0.0, move=[dict(by_mm=-0.3 * n)])],
+                           steps=2, max_stress_jump=99)
+    over = ((r["nodes_mm"] - (top - 0.2 * n)) @ n).max()                          # 0.2 mm when the corner is not seen
+    assert over < 0.02 and r["contacts"][0]["normal_n"] > 0.01
