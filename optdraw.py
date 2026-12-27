@@ -49,6 +49,7 @@ from __future__ import annotations
 
 import math
 import re
+import warnings
 import xml.etree.ElementTree as ET
 from safe_xml import effective_limit, safe_xml_parse
 
@@ -1237,6 +1238,8 @@ def lens_element_drawing(system, element=0, tolerances=None, outer_diameter_mm=N
     edge = ct + sag2 - sag1
     if edge <= 0.0:
         raise ValueError("%s: the edge thickness %.4g mm is not positive at the outer diameter %.4g" % (op, edge, D))
+    if ch > 0.0 and 2.0 * ch >= edge:
+        _warn_chamfer(op, element, ch, edge, 2.0)
     nd, vd = _nd_vd(s1["n"])
     # 3/ の A: 曲率の公差 → 有効径の縁での sag の差 → 縞(1 本 = λ/2)
     lam_mm = FRINGE_WL_UM * 1e-3
@@ -1453,6 +1456,16 @@ def _draw_sag_table(sh, x0, top, side, sf, tab, hrow, th):
     return y - hrow * (len(tab) + 1.0)
 
 
+def _warn_chamfer(op, element, ch, edge, n_chamfers):
+    """R087 CHAMFER: 面取りが縁の厚さに収まらないと、図の面取りの線が交わる(または接合面を越える)。図は変えずに知らせる。"""
+    warnings.warn(
+        "%s: element %s has an edge thickness of %.4g mm, too thin for %s of %.4g mm; the chamfer lines in the "
+        "drawing cross. Pass chamfer_mm below %.4g." % (op, element, edge,
+                                                         "two chamfers" if n_chamfers == 2.0 else "a chamfer",
+                                                         ch, edge / n_chamfers),
+        RuntimeWarning, stacklevel=3)
+
+
 def _cemented_drawing(system, grp, element, tolerances, outer_diameter_mm, clear_aperture_mm, chamfer_mm,
                       scale, title, op):
     """接合レンズ群の組図(断面・接合面・面ごとの R と有効径・レンズごとの材料と中心厚・sag の表)。"""
@@ -1491,6 +1504,10 @@ def _cemented_drawing(system, grp, element, tolerances, outer_diameter_mm, clear
             raise ValueError("%s: lens %d of the group has a non-positive edge thickness %.4g mm at the outer "
                              "diameter %.4g" % (op, k + 1, e, D))
         edges.append(e)
+    # 接合群では面取りは前と後ろの外側の面だけ: 端のレンズの縁の厚さが面取りより薄いと、面取りの線が接合面を越える。
+    for k, e in ((0, edges[0]), (len(edges) - 1, edges[-1])):
+        if ch > 0.0 and ch >= e:
+            _warn_chamfer(op, "%s (lens %d of the group)" % (element, k + 1), ch, e, 1.0)
     span = max(D, zv[-1] + abs(_zs(surf[grp[0]], 0.5 * D)) + abs(_zs(surf[grp[-1]], 0.5 * D)))
     s = _auto_scale(span, 110.0) if scale is None else _num(scale, "scale", op, positive=True)
     sh = _Sheet(s)

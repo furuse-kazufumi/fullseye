@@ -42,6 +42,15 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   where every disparity can be looked up, sit at `max_disp` itself; the result has that share as a
   new key `at_max_fraction`. Disparities are unchanged.
 
+### Optical drawings
+
+- `lens_element_drawing` warns (`RuntimeWarning`) when the chamfer does not fit in the edge
+  thickness: a single lens whose edge is thinner than its two chamfers, or the front or back lens
+  of a cemented group whose edge is thinner than its one chamfer. Before, the chamfer lines of the
+  drawing crossed with no word (for example the third lens of a textbook Cooke triplet, edge
+  0.137 mm against two chamfers of 0.2 mm). The warning names the edge and the largest
+  `chamfer_mm` that fits; the drawing is unchanged.
+
 ## 1.3.5 — 2026-12-27
 
 ### Defaults that changed since 1.3.4
