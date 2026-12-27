@@ -105,3 +105,156 @@ def test_properties_need_a_source_and_one_stiffness():
     for bad in (dict(source=""), dict(young_mpa=None), dict(bend_nmm2=3.0), dict(inner_diameter_mm=10), dict(young_mpa=5e6)):
         with pytest.raises(ValueError):
             R.cable_properties(**dict(dict(source="t", diameter_mm=10, young_mpa=5, mass_g_per_m=60), **bad))
+
+
+# --- contact -----------------------------------------------------------------
+W = 10e-6 * 9806.65e-3                                # 10 g/m in N/mm
+
+
+def wire(b=5e3):
+    return cab(b, 2.0, 10.0)
+
+
+def test_overhang_from_a_desk_lifts_off_behind_the_edge():
+    over = 60.0                                       # small deflections: lift-off over sqrt(2) times the overhang
+    r = R.cable_shape(wire(), 300, [dict(at_mm=0, point_mm=(over - 300, 0, 1), direction=(1, 0, 0))], elements=60, other_starts=0,
+                      surfaces=[dict(shape="desk", point_mm=(0, 0, 0), up=(0, 0, 1), out=(1, 0, 0))])
+    c = r["contacts"][0]
+    assert np.diff(c["places_mm"]).max() == pytest.approx(np.sqrt(2) * over, abs=3)
+    assert 1 - r["points_mm"][-1, 2] == pytest.approx((2 ** 1.5 / 24 + 1 / 8) * W * over ** 4 / 5e3, rel=3e-3)
+    assert c["place_force_n"][c["places_mm"] > 235].sum() == pytest.approx(W * over * (1 + 0.75 * np.sqrt(2)), rel=1e-3)
+    assert c["overlap_mm"] < 1e-4 and r["force_imbalance_n"] < 1e-3 * W * 300
+
+
+def test_wire_over_a_drum_leaves_it_where_the_elastica_says():
+    rho, q = 20.5, 0.3                                # B k^2 / 2 = P (1 - sin a) with k = 1/rho
+    P = 1e3 / (2 * q * rho ** 2)
+    r = R.cable_shape(cab(1e3, 1.0), 300, [dict(at_mm=150, point_mm=(0, 0, rho), direction=(1, 0, 0))], gravity=None, elements=160, other_starts=0,
+                      forces=[dict(at_mm=0, force_n=(0, 0, -P)), dict(at_mm=300, force_n=(0, 0, -P))],
+                      surfaces=[dict(shape="drum", point_mm=(0, 0, 0), axis=(0, 1, 0), radius_mm=20)])
+    c = r["contacts"][0]
+    assert np.degrees((c["to_mm"] - c["from_mm"]) / 2 / rho) == pytest.approx(np.degrees(np.arcsin(1 - q)), abs=2.7)
+    assert r["min_bend_radius_mm"] == pytest.approx(rho, rel=2e-3)
+
+
+def test_surfaces_are_checked():
+    with pytest.raises(ValueError, match="presses the cable"):
+        R.cable_shape(wire(), 100, [GRIP], surfaces=[dict(shape="plane", point_mm=(0, 0, 0), normal=(0, 0, 1))])
+    for bad in (dict(shape="box"), dict(shape="plane", point_mm=(0, 0, 0)), dict(shape="desk", point_mm=(0, 0, -9), up=(0, 0, 1), out=(1, 0, 1))):
+        with pytest.raises(ValueError, match="surfaces"):
+            R.cable_shape(wire(), 100, [GRIP], surfaces=[bad])
+
+
+# --- other shapes ------------------------------------------------------------
+def test_other_shapes_are_told():
+    pins = [dict(at_mm=0, point_mm=(0, 0, 0)), dict(at_mm=300, point_mm=(280, 0, 0))]
+    o = R.cable_shape(wire(), 300, pins, gravity=None, elements=20)["other_shapes"]         # a column buckles to any side
+    assert o["found"] >= 3 and o["this_is_lowest"] and set(o["extra_energy_nmm"]) == {0.0} and "ほかの形もありうる" in o["note"]
+    o = R.cable_shape(wire(), 300, [GRIP], elements=20)["other_shapes"]
+    assert (o["found"], o["tried"]) == (0, 6) and "証明ではない" in o["note"]
+    assert "調べていない" in R.cable_shape(wire(), 300, [GRIP], elements=20, other_starts=0)["other_shapes"]["note"]
+
+
+def test_slack_cable_on_a_floor_falls_to_either_side():
+    r = R.cable_shape(wire(), 600, [dict(at_mm=0, point_mm=(0, 0, 1), direction=(1, 0, 0)), dict(at_mm=600, point_mm=(500, 0, 101))], elements=40,
+                      surfaces=[dict(shape="plane", point_mm=(0, 0, 0), normal=(0, 0, 1))])
+    y = [p[len(p) // 2, 1] for p in r["other_shapes"]["points_mm"]]
+    assert any(np.sign(v) == -np.sign(r["points_mm"][len(r["points_mm"]) // 2, 1]) and abs(v) > 50 for v in y)
+
+
+def test_a_turn_held_by_the_grips_is_not_undone():
+    r = R.cable_shape(cab(5e3, 2.0), 300, [GRIP, dict(at_mm=300, point_mm=(280, 0, 0), direction=(1, 0, 0), twist_deg=360)], gravity=None, elements=20)
+    assert r["other_shapes"]["this_is_lowest"]        # the untwisted shape is lower but cannot be reached
+
+
+# --- measured by others ------------------------------------------------------
+def test_measured_steel_strip():
+    """T. Belendez et al. (2003), values as in table 1 of arXiv 2609.39443: stiffness from one load, the other six follow."""
+    load, seen = [0, 0.098, 0.196, 0.294, 0.392, 0.490, 0.588], np.array([89, 149, 195, 227, 251, 268, 281.0])
+
+    def tip(E, f):
+        c = R.cable_properties(source="Belendez", diameter_mm=0.4, bend_nmm2=E * 25 * 0.4 ** 3 / 12, mass_g_per_m=0.758 / 9.80665e-3, axial_n=E * 10)
+        return -R.cable_shape(c, 400, [GRIP], forces=[dict(at_mm=400, force_n=(0, 0, -f))], elements=20, other_starts=0)["points_mm"][-1, 2]
+    E = brentq(lambda E: tip(E, 0.294) - 227, 1.5e5, 2.5e5, rtol=1e-3)
+    assert 1.9e5 < E < 2.0e5
+    assert np.abs(np.array([tip(E, f) for f in load]) / seen - 1).max() < 0.017
+
+
+# --- the way back ------------------------------------------------------------
+def seen(r, noise=0.1, seed=0):
+    p = r["points_mm"][:, [0, 2]]
+    return p + noise * np.random.default_rng(seed).normal(size=p.shape)
+
+
+def test_stiffness_and_tension_back_from_the_line():
+    free = seen(R.cable_shape(wire(500.0), 200, [GRIP], other_starts=0))
+    m = R.cable_stiffness_from_shape(free, mass_g_per_m=10, free_end=True, end_error_mm=0)
+    assert abs(m["bend_nmm2"] - 500) < 4 * m["bend_error"] < 60
+    k = R.cable_stiffness_from_shape(free, bend_nmm2=500, free_end=True)
+    assert k["mass_g_per_m"] == pytest.approx(10, rel=0.03)
+    r = R.cable_shape(wire(500.0), 600, [GRIP, dict(at_mm=600, point_mm=(500, 0, 0), direction=(1, 0, 0))], other_starts=0)
+    m = R.cable_stiffness_from_shape(seen(r), mass_g_per_m=10)
+    assert abs(m["bend_nmm2"] - 500) < 4 * m["bend_error"] < 100
+    assert abs(m["tension_n"] + r["hold_force_n"][0][0]) < 4 * m["tension_error"]
+    tilt = np.array([[0.6, 0.8, 0], [0, 0, 1.0]])     # the same line in space
+    m3 = R.cable_stiffness_from_shape(seen(r) @ tilt, mass_g_per_m=10)
+    assert m3["bend_nmm2"] == pytest.approx(m["bend_nmm2"], rel=1e-4) and m3["out_of_plane_mm"] < 1e-9
+
+
+def test_same_shape_when_everything_is_scaled():
+    """B, H, V and w times any number: the shape alone gives ratios only."""
+    a = R.cable_shape(cab(500.0, 2.0, 10.0), 200, [GRIP], other_starts=0)
+    b = R.cable_shape(cab(1500.0, 2.0, 30.0), 200, [GRIP], other_starts=0)
+    assert np.abs(a["points_mm"] - b["points_mm"]).max() < 1e-6
+    m = R.cable_stiffness_from_shape(seen(a), free_end=True)
+    assert m["bend_nmm2"] is None and m["mass_g_per_m"] is None and "ratios" in " ".join(m["why"])
+    assert m["bend_over_weight_mm3"] == pytest.approx(500 / W, rel=0.05)
+
+
+def test_what_the_shape_does_not_tell_is_not_given():
+    rng = np.random.default_rng(1)
+    s = np.linspace(-200, 300, 101)
+    chain = np.c_[150 * np.arcsinh(s / 150), np.hypot(150, s)] + 0.1 * rng.normal(size=(101, 2))
+    m = R.cable_stiffness_from_shape(chain, mass_g_per_m=10)
+    assert m["bend_nmm2"] is None and m["bend_at_most_nmm2"] < 5 and m["tension_n"] == pytest.approx(150 * W, rel=0.01)
+    t = np.linspace(0, 1.5, 60)
+    arc = 100 * np.c_[np.sin(t), 1 - np.cos(t)] + 0.05 * rng.normal(size=(60, 2))
+    m = R.cable_stiffness_from_shape(arc, gravity=None, bend_nmm2=500)
+    assert m["tension_n"] is None and m["bend_nmm2"] is None
+    with pytest.raises(ValueError, match="straight"):
+        R.cable_stiffness_from_shape(np.c_[s, 0.1 * rng.normal(size=101)], mass_g_per_m=10)
+
+
+def test_buckled_piece_without_weight_gives_the_push():
+    r = R.cable_shape(cab(1e4), L, [dict(at_mm=0, point_mm=(0, 0, 0)), dict(at_mm=L, point_mm=(80, 0, 0))], gravity=None, other_starts=0)
+    p = r["points_mm"]
+    x = np.c_[p[:, 0], np.hypot(p[:, 1], p[:, 2])]
+    assert R.cable_stiffness_from_shape(x, gravity=None, bend_nmm2=1e4)["tension_n"] == pytest.approx(-np.linalg.norm(r["hold_force_n"][0]), rel=5e-3)
+
+
+@pytest.mark.parametrize("extra", [dict(forces=[dict(at_mm=150, force_n=(0, 0, -0.05))]), dict(natural_radius_mm=1000.0, natural_axis=(0, 1, 0))])
+def test_hidden_weight_or_natural_curve_gives_no_value(extra):
+    r = R.cable_shape(wire(), 300, [GRIP], other_starts=0, **extra)
+    m = R.cable_stiffness_from_shape(seen(r), mass_g_per_m=10, free_end=True)
+    assert m["bend_nmm2"] is None and m["bend_at_most_nmm2"] is None and m["misfit_is_smooth"]
+
+
+def test_a_line_that_leaves_its_plane_is_refused():
+    t = np.linspace(0, 6, 80)
+    with pytest.raises(ValueError, match="vertical plane"):
+        R.cable_stiffness_from_shape(np.c_[50 * np.cos(t), 50 * np.sin(t), 10 * t], mass_g_per_m=10)
+
+
+def test_straight_cable_has_no_bend_radius_and_steps_do_not_change_the_answer():
+    r = R.cable_shape(cab(min_bend_radius_mm=9.0), L, [GRIP], gravity=None, elements=8, other_starts=0)
+    assert r["min_bend_radius_mm"] is None and r["radius_kept"] is True and not r["curvature_per_mm"].any()
+    ends = [GRIP, dict(at_mm=L, point_mm=(70, 0, 20), direction=(1, 0, 0))]
+    a, b = (R.cable_shape(cab(), L, ends, gravity=None, elements=20, other_starts=0, steps=k)["points_mm"] for k in (10, 25))
+    assert np.abs(a - b).max() < 1e-5
+
+
+def test_a_stricter_limit_withholds_and_never_changes_a_value():
+    p = seen(R.cable_shape(wire(500.0), 200, [GRIP], other_starts=0))
+    a, b = (R.cable_stiffness_from_shape(p, mass_g_per_m=10, free_end=True, max_error=e)["bend_nmm2"] for e in (0.5, 0.1))
+    assert a == b
+    assert R.cable_stiffness_from_shape(p, mass_g_per_m=10, free_end=True, max_error=1e-4)["bend_nmm2"] is None

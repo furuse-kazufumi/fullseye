@@ -8110,6 +8110,26 @@ def _b_soft_grip(pool, rng):
     return _soft_block(2), {"squeeze_mm": 0.5, "friction": 0.5, "steps": 2}
 
 
+def _b_cable():
+    # 電線(2026-12-27): 太さ 2 mm、10 g/m を片端でつかむ。
+    import softrod
+    return softrod.cable_properties(source="probe", diameter_mm=2.0, bend_nmm2=5000.0, mass_g_per_m=10.0)
+
+
+def _b_cable_properties(pool, rng):
+    return (), {"source": "probe", "diameter_mm": 2.0, "young_mpa": 1000.0, "mass_g_per_m": 10.0}
+
+
+def _b_cable_shape(pool, rng):
+    return (_b_cable(), 200.0, [{"at_mm": 0, "point_mm": (0, 0, 0), "direction": (1, 0, 0)}]), {"elements": 16, "other_starts": 1}
+
+
+def _b_cable_stiffness(pool, rng):
+    import softrod
+    r = softrod.cable_shape(_b_cable(), 300.0, [{"at_mm": 0, "point_mm": (0, 0, 0), "direction": (1, 0, 0)}], elements=20, other_starts=0)
+    return (r["points_mm"],), {"mass_g_per_m": 10.0, "free_end": True}
+
+
 def _b_hull_gap(pool, rng):
     # 凸包の隙間(2026-11-15): 面が向き合う箱 2 つ(x に 0.25 離す)。tol / max_iter は止める条件だけで、
     # Wolfe の方法は数反復で厳密な点に着くので答えを動かさない(tools/ledger_gaps.KNOB_EXEMPT に理由)。
@@ -8779,6 +8799,7 @@ OP_ARG_BUILDERS = {
     "convex_hull_gap": _b_hull_gap,
     "soft_solid_mesh": _b_soft_solid, "soft_box_mesh": _b_soft_box, "soft_material": _b_soft_material,
     "soft_equilibrium": _b_soft_equilibrium, "soft_grip": _b_soft_grip,
+    "cable_properties": _b_cable_properties, "cable_shape": _b_cable_shape, "cable_stiffness_from_shape": _b_cable_stiffness,
     "road_surface_heightmap": _b_road_surface,
     "heightmap_depth_camera": _b_heightmap_camera,
     # 銀座 v2 第1段の車線・停止線(2026-11-23)

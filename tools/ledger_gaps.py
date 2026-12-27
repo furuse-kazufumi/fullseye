@@ -331,6 +331,11 @@ KNOB_EXEMPT = {
         "the probe meshes a cube, whose edges all bend by 90 degrees; tests/test_softbody.py shows it live on a cylinder",
     ("soft_solid_mesh", "max_volume_error"):
         "acceptance limit: a cube is met exactly; tests/test_softbody.py shows it refuses a coarse cylinder",
+    # cables (2026-12-27)
+    ("cable_shape", "steps"):
+        "only the way there: the holds are carried to their places in this many steps, the resting shape is the same (tests/test_softrod.py)",
+    ("cable_stiffness_from_shape", "max_error"):
+        "acceptance limit: a less certain value is not given; it never changes a given one (tests/test_softrod.py)",
     ("convex_hull_gap", "tol"):
         "stopping tolerance / contact threshold: the probe's 0.25 gap converges exactly at any tol",
     ("convex_hull_gap", "max_iter"):

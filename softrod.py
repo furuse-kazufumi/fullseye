@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import numpy as np
 
-__all__ = ["cable_properties", "cable_shape"]
+__all__ = ["cable_properties", "cable_shape", "cable_stiffness_from_shape"]
 
 _G = 9806.65                    # mm/s2
 
@@ -39,7 +39,9 @@ def _triple(value, name):
 
 def cable_properties(*, source, diameter_mm, inner_diameter_mm=0.0, young_mpa=None, poisson=0.4, bend_nmm2=None, twist_nmm2=None,
                      axial_n=None, mass_g_per_m, min_bend_radius_mm=None) -> dict:
-    """The numbers of a cable, hose or rod, with where they come from.
+    """電線・ホース・ひもの曲げ・ねじり・伸びの固さと重さを、太さと材料の値か測った値から表にまとめる。
+
+    The numbers of a cable, hose or rod, with where they come from.
 
     Args:
         source: where the numbers come from (data sheet, own test).  Required.
@@ -51,6 +53,12 @@ def cable_properties(*, source, diameter_mm, inner_diameter_mm=0.0, young_mpa=No
             this bending stiffness and diameter) go with it.
         mass_g_per_m: mass per length.  0 leaves the weight out.
         min_bend_radius_mm: the smallest radius that the maker allows; ``cable_shape`` then says whether it is kept.
+
+    呼び出し例 / call example::
+
+        import softrod
+        hose = softrod.cable_properties(source="example value", diameter_mm=4, inner_diameter_mm=2, young_mpa=350, mass_g_per_m=11, min_bend_radius_mm=30)
+        assert abs(hose["bend_nmm2"] - 350 * 3.141592653589793 / 64 * (4**4 - 2**4)) < 1e-6
     """
     if not isinstance(source, str) or not source.strip():
         raise ValueError("source is required: say where the numbers come from")
@@ -210,8 +218,115 @@ def _shortest(a, b, hint):
     return np.r_[0.0, n / np.linalg.norm(n)]
 
 
+def _read_surfaces(surfaces):
+    """Checked surfaces: every one is a convex body the cable must stay outside of."""
+    keys = {"plane": {"point_mm", "normal"}, "desk": {"point_mm", "up", "out", "edge_radius_mm"}, "drum": {"point_mm", "axis", "radius_mm"}}
+    out = []
+    for k, f in enumerate(surfaces):
+        what = f"surfaces[{k}]"
+        if not isinstance(f, dict) or f.get("shape") not in keys:
+            raise ValueError(f"{what} must be a table with shape 'plane', 'desk' or 'drum'")
+        need = keys[f["shape"]]
+        if set(f) - need - {"shape"} or need - {"edge_radius_mm"} - set(f):
+            raise ValueError(f"{what}: a {f['shape']} takes {', '.join(sorted(need))}")
+        c = {"shape": f["shape"], "p": _triple(f["point_mm"], f"{what}: point_mm"), "round": np.inf}
+        for name in ("normal", "up", "out", "axis"):
+            if name in f:
+                v = _triple(f[name], f"{what}: {name}")
+                if np.linalg.norm(v) == 0:
+                    raise ValueError(f"{what}: {name} must not be zero")
+                c[name] = v / np.linalg.norm(v)
+        if c["shape"] == "desk":
+            if abs(c["up"] @ c["out"]) > 1e-6:
+                raise ValueError(f"{what}: up and out must be at right angles")
+            c["round"] = _number(f.get("edge_radius_mm", 0.0), f"{what}: edge_radius_mm", strict=False)
+        if c["shape"] == "drum":
+            c["round"] = _number(f["radius_mm"], f"{what}: radius_mm")
+        out.append(c)
+    return out
+
+
+def _distance(c, x):
+    """Signed distance of points to a surface, the way out, and the second derivative."""
+    y = x - c["p"]
+    H = np.zeros((len(x), 3, 3))
+    if c["shape"] == "plane":
+        return y @ c["normal"], np.tile(c["normal"], (len(x), 1)), H
+    if c["shape"] == "drum":
+        a = c["axis"]
+        y = y - (y @ a)[:, None] * a
+        r = np.maximum(np.linalg.norm(y, axis=1), 1e-300)
+        n = y / r[:, None]
+        return r - c["round"], n, (np.eye(3) - np.outer(a, a) - n[:, :, None] * n[:, None, :]) / r[:, None, None]
+    e = c["round"]
+    u, v = y @ c["up"] + e, y @ c["out"] + e
+    top = u >= v
+    d, n = np.where(top, u, v) - e, np.where(top[:, None], c["up"], c["out"])
+    k = (u > 0) & (v > 0)                                  # round the edge
+    if k.any():
+        r = np.hypot(u[k], v[k])
+        d[k] = r - e
+        n[k] = (u[k, None] * c["up"] + v[k, None] * c["out"]) / r[:, None]
+        t = (u[k, None] * c["out"] - v[k, None] * c["up"]) / r[:, None]
+        H[k] = t[:, :, None] * t[:, None, :] / r[:, None, None]
+    return d, n, H
+
+
+class _Touch:
+    """Frictionless contact at places along the cable: penalty plus multipliers, so that the overlap goes to zero."""
+
+    def __init__(self, surfaces, cable, h):
+        self.s, self.rad, n = surfaces, cable["diameter_mm"] / 2, len(h)
+        rho = min(c["round"] for c in surfaces) + self.rad
+        m = 1 if not np.isfinite(rho) else int(np.clip(np.ceil(2 * h.max() / rho), 1, 8))
+        if h.max() / m > rho:
+            raise ValueError(f"pieces of {h.max():.3g} mm are too long for an edge of radius {rho:.3g} mm (edge plus half the cable): "
+                             f"use at least {int(np.ceil(h.sum() / (8 * rho)))} elements")
+        self.e = np.r_[np.repeat(np.arange(n), m), n - 1]
+        self.t = np.r_[np.tile(np.arange(m) / m, n), 1.0]
+        self.k = 300 * cable["bend_nmm2"] / np.median(h) ** 3
+        self.lam = np.zeros((len(surfaces), len(self.e)))
+
+    def at(self, x):
+        return (1 - self.t)[:, None] * x[self.e] + self.t[:, None] * x[self.e + 1]
+
+    def energy(self, x, g=None, ab=None):
+        y, W = self.at(x), 0.0
+        for c, lam in zip(self.s, self.lam):
+            d, n, H = _distance(c, y)
+            f = np.maximum(lam - self.k * (d - self.rad), 0.0)
+            W += (f * f - lam * lam).sum() / (2 * self.k)
+            j = np.flatnonzero(f > 0)
+            if g is None or not len(j):
+                continue
+            t, e = self.t[j], self.e[j]
+            w = np.stack([1 - t, t], 1)
+            F = -f[j, None] * n[j]
+            K = self.k * n[j][:, :, None] * n[j][:, None, :] - f[j, None, None] * H[j]
+            for a in range(2):
+                np.add.at(g, (e + a, slice(0, 3)), w[:, a, None] * F)
+                for b in range(a, 2):
+                    for i in range(3):
+                        for l in range(i if a == b else 0, 3):
+                            r, q = 6 * a + i, 6 * b + l
+                            np.add.at(ab, (11 + r - q, 6 * e + q), w[:, a] * w[:, b] * K[:, i, l])
+        return W
+
+    def push(self, x):
+        """Take the forces of now as multipliers; returns the largest overlap and change of force."""
+        y, over, change = self.at(x), 0.0, 0.0
+        for i, c in enumerate(self.s):
+            d = _distance(c, y)[0] - self.rad
+            f = np.maximum(self.lam[i] - self.k * d, 0.0)
+            over, change = max(over, -d.min()), max(change, np.abs(np.where(f > 0, d, 0)).max())
+            self.lam[i] = f
+        return over, change
+
+
 class _Rod:
     """Energy of the rod and its minimum for given holds."""
+
+    touch = None
 
     def __init__(self, cable, h, load, natural=None):
         self.c, self.h, self.load = cable, h, load          # load (n, 3): dead forces on the points
@@ -227,7 +342,8 @@ class _Rod:
         A, B = self.stiff(soft)
         if not matrix:
             e, k = self.plain(x, q)
-            return 0.5 * (self.h[:, None] * (A * e * e + B * (k - self.k0) ** 2)).sum() - (self.load * x).sum()
+            W = 0.5 * (self.h[:, None] * (A * e * e + B * (k - self.k0) ** 2)).sum() - (self.load * x).sum()
+            return W if self.touch is None else W + self.touch.energy(x)
         st, be = _strains(x, q, self.h)
         G, H, W = np.zeros((self.n - 1, 12)), np.zeros((self.n - 1, 12, 12)), 0.0
         for s, k, z in [(s, A[i], 0.0) for i, s in enumerate(st)] + [(s, B[i], self.k0[:, i]) for i, s in enumerate(be)]:
@@ -245,6 +361,8 @@ class _Rod:
         for a in range(12):
             for b in range(a, 12):
                 ab[11 + a - b, at + b] += H[:, a, b]
+        if self.touch is not None:
+            W += self.touch.energy(x, g, ab)
         return W - (self.load * x).sum(), g.ravel(), ab
 
     def plain(self, x, q):
@@ -281,6 +399,8 @@ class _Rod:
         shift = 0.0
         # rounding of the positions times the stiffness along the cable: no residual can be smaller
         floor = 100 * np.finfo(float).eps * self.c["axial_n"] * soft * self.L ** 2 / self.c["bend_nmm2"] * max(np.abs(x).max(), self.L) / self.h.min()
+        if self.touch is not None:
+            floor += 100 * np.finfo(float).eps * self.touch.k * max(np.abs(x).max(), self.L) / (self.c["bend_nmm2"] / self.L ** 2)
         for it in range(max_iter):
             W, g, ab = self.energy(x, q, soft)
             g = np.where(held, 0.0, g)
@@ -326,6 +446,18 @@ class _Rod:
             shift = 0.0 if shift < 1e-3 else shift
         raise ValueError("no equilibrium found: the search for the resting shape did not settle")
 
+    def settle(self, x, q, held, soft=1.0):
+        """The minimum with contact: repeat until nothing overlaps."""
+        if self.touch is None:
+            return self.minimum(x, q, held, soft)
+        for _ in range(60):
+            x, q, it = self.minimum(x, q, held, soft)
+            over, change = self.touch.push(x)
+            # overlap below 1e-4 of the half thickness, and no force changes by more than 1e-4 of the largest
+            if max(over, change) < 1e-4 * self.touch.rad and self.touch.k * change <= 1e-4 * self.touch.lam.max():
+                return x, q, it
+        raise ValueError(f"the contact did not settle: {over:.3g} mm of overlap is left")
+
     def moved(self, x, q, d):
         D = d.reshape(-1, 6)
         Q = _qm(q, _qexp(D[:, 3:]))
@@ -333,8 +465,10 @@ class _Rod:
 
 
 def cable_shape(cable, length_mm, holds, *, gravity=(0.0, 0.0, -1.0), forces=(), natural_radius_mm=None, natural_axis=(1.0, 0.0, 0.0),
-                guess_mm=None, elements=80, steps=20) -> dict:
-    """The resting shape of a cable, hose or rod that is held at some places.
+                guess_mm=None, surfaces=(), elements=80, steps=20, other_starts=6) -> dict:
+    """電線・ホース・ひもを何か所かで持った時の止まった形を求め、曲げ半径・たるみ・張力・持つ力を返す。
+
+    The resting shape of a cable, hose or rod that is held at some places.
 
     Args:
         cable: result of :func:`cable_properties`.
@@ -348,19 +482,45 @@ def cable_shape(cable, length_mm, holds, *, gravity=(0.0, 0.0, -1.0), forces=(),
         natural_radius_mm: the cable is curved with this radius when nothing holds it (from the drum); ``natural_axis`` is the axis of that curve in the
             first grip's own frame (third axis = along the cable).
         guess_mm: points of a rough shape (M, 3) from start to end.  A long loose cable can rest in several shapes; this picks the one nearby.
+        surfaces: things the cable cannot enter, without friction: ``{"shape": "plane", "point_mm", "normal"}`` (floor, wall),
+            ``{"shape": "desk", "point_mm", "up", "out", "edge_radius_mm"}`` (a table top that ends at an edge; the point is on the edge, ``out`` points away
+            from the table), ``{"shape": "drum", "point_mm", "axis", "radius_mm"}`` (pipe, reel, bending jig).  Points and holds are the middle line of
+            the cable: a cable lying on a floor has its line half a diameter above it.
         elements: pieces of the first pass; the second pass has twice as many, and the difference gives the error estimate.
         steps: steps in which the holds go to their places.
+        other_starts: from how many changed shapes (0 to 6: turned about the line between the ends, pushed sideways, with a loop) the search is
+            repeated to see whether the cable can rest in another shape too.
 
     Returns:
-        ``points_mm (N,3)``, ``along_mm`` (distance from the start), ``directions (N,3)``, ``bend_radius_mm`` (N, infinite where straight),
-        ``min_bend_radius_mm`` with ``min_bend_radius_at_mm`` and ``radius_kept`` (``None`` without a limit in ``cable``), ``max_bend_moment_nmm``,
+        ``points_mm (N,3)``, ``along_mm`` (distance from the start), ``directions (N,3)``, ``curvature_per_mm`` (N, 1 / bend radius, 0 where straight),
+        ``min_bend_radius_mm`` (``None`` for a straight cable) with ``min_bend_radius_at_mm`` and ``radius_kept`` (``None`` without a limit in ``cable``), ``max_bend_moment_nmm``,
         ``tension_n`` (one per piece, negative = pushed), ``twist_deg`` (total turn about itself), ``sag_mm`` (largest distance below the line from first to last point, along
         gravity), ``slack_mm`` (length minus the distance between the ends), ``hold_force_n`` and ``hold_moment_nmm`` (what every hold does to the cable),
-        ``force_imbalance_n``, ``shape_error_mm`` and ``min_radius_error_mm`` (estimates from the two passes), ``energy_nmm``, ``stable`` (always true: other
-        shapes are left on the way).
+        ``force_imbalance_n``, ``shape_error_mm`` and ``min_radius_error_mm`` (estimates from the two passes), ``energy_nmm``, ``stable`` (always true: shapes that
+        would jump away are left on the way).
+        ``contacts``: one table per surface with ``force_n`` (on the cable), ``from_mm`` and ``to_mm`` (first and last place that touches), ``places_mm``,
+        ``place_force_n`` and ``overlap_mm``.
+        ``other_shapes``: ``found`` (how many different resting shapes the changed starts fell into), ``tried``, ``points_mm`` and ``extra_energy_nmm`` of each (energy
+        above this shape; 0 = just as good, for example a column that buckles to the other side; negative = the other one is lower),
+        ``not_settled`` (starts without a result), ``this_is_lowest`` and ``note`` in words.
+        Not finding another shape is no proof that there is none.
 
     Raises:
         ValueError: nothing holds the cable, a hold outside it, the holds are further apart than the cable is long, or no resting shape is found.
+
+    Not in the model: friction on the surfaces, contact of the cable with itself, and the strands of a real cable, which slide on each other (a stranded
+    cable is softer when bent far, and does not spring back fully).  The point of a contact is known to about half a cable or one piece length, whichever is
+    larger.  Checked against closed formulas; a thin steel strip measured by others (Belendez et al.) is met within 1.6 %.  Not compared with a real cable.
+
+    A cable that only lies on a desk and hangs over the edge lifts off behind the edge over about 1.4 times the overhang and drops nearly twice as far as one
+    that is clamped at the edge.
+
+    呼び出し例 / call example::
+
+        import softrod
+        wire = softrod.cable_properties(source="example value", diameter_mm=2, bend_nmm2=5000, mass_g_per_m=10)
+        r = softrod.cable_shape(wire, 200, [{"at_mm": 0, "point_mm": (0, 0, 0), "direction": (1, 0, 0)}], elements=20, other_starts=2)
+        assert 0 < -r["points_mm"][-1, 2] < 200 and r["other_shapes"]["found"] == 0
     """
     if not isinstance(cable, dict) or "bend_nmm2" not in cable or "axial_n" not in cable:
         raise ValueError("cable must be the result of cable_properties")
@@ -390,18 +550,89 @@ def cable_shape(cable, length_mm, holds, *, gravity=(0.0, 0.0, -1.0), forces=(),
         a = _triple(natural_axis, "natural_axis")
         curve = a / max(np.linalg.norm(a), 1e-300) / _number(natural_radius_mm, "natural_radius_mm")
 
+    if isinstance(other_starts, bool) or int(other_starts) != other_starts or not 0 <= other_starts <= 6:
+        raise ValueError("other_starts must be a whole number from 0 to 6")
+    S = _read_surfaces(surfaces)
+    for k, c in enumerate(S):
+        for h in H:
+            if h["p"] is not None:
+                d = cable["diameter_mm"] / 2 - _distance(c, h["p"][None])[0][0]
+                if d > 1e-6 * cable["diameter_mm"]:
+                    raise ValueError(f"the hold at {h['s']:g} mm presses the cable {d:.3g} mm into surfaces[{k}]: its middle line must be half a diameter outside")
+
     marks = sorted({0.0, L} | {h["s"] for h in H} | {s for s, _ in F})
     marks = [m for i, m in enumerate(marks) if i == 0 or m - marks[i - 1] > 1e-9 * L]
     grid = np.concatenate([np.linspace(a, b, max(int(round(elements * (b - a) / L)), 2) + 1)[:-1] for a, b in zip(marks[:-1], marks[1:])] + [[L]])
-    first = _solve(cable, grid, H, F, g, curve, line, steps, None)
+    first = _solve(cable, grid, H, F, g, curve, line, steps, None, S)
     fine = np.sort(np.r_[grid, 0.5 * (grid[1:] + grid[:-1])])
-    second = _solve(cable, fine, H, F, g, curve, line, steps, first)
+    second = _solve(cable, fine, H, F, g, curve, line, steps, first, S)
     out, coarse = _report(cable, fine, H, F, g, *second), _report(cable, grid, H, F, g, *first)
     out["shape_error_mm"] = float(np.linalg.norm(out["points_mm"][::2] - coarse["points_mm"], axis=1).max() / 3)
     a, b = out["min_bend_radius_mm"], coarse["min_bend_radius_mm"]
-    out["min_radius_error_mm"] = float(abs(a - b) / 3) if np.isfinite(a) and np.isfinite(b) else 0.0
+    out["min_radius_error_mm"] = abs(a - b) / 3 if a is not None and b is not None else 0.0
     out["elements"], out["source"] = len(fine) - 1, cable["source"]
+    out["other_shapes"] = _others(cable, grid, H, F, g, curve, S, first, int(other_starts), coarse, max(1e-3 * L, 20 * out["shape_error_mm"]))
     return out
+
+
+def _others(cable, grid, H, F, g, curve, surfaces, answer, tries, own, apart):
+    """Start again from changed shapes and collect the different shapes the cable comes to rest in."""
+    x, q, L = answer[0], answer[1], grid[-1]
+    P = [k for k in H if k["p"] is not None]
+    a = P[-1]["p"] - P[0]["p"]
+    if np.linalg.norm(a) < 1e-6 * L:
+        a = next((k["d"] for k in H if k["d"] is not None), g if g.any() else np.array([0, 0, 1.0]))
+    a = a / np.linalg.norm(a)
+    y = x - P[0]["p"]
+    side = np.cross(a, g if np.linalg.norm(np.cross(a, g)) > 1e-3 else np.eye(3)[np.argmin(np.abs(a))])
+    side /= np.linalg.norm(side)
+    up = np.cross(side, a)
+    size = 0.05 * L + 0.3 * np.sqrt(max(L - np.linalg.norm(x[-1] - x[0]), 0) * L)
+    t = grid / L
+
+    def turned(deg):
+        r = np.radians(deg)
+        return P[0]["p"] + np.cos(r) * y + np.sin(r) * np.cross(a, y) + (1 - np.cos(r)) * (y @ a)[:, None] * a
+
+    loop = 0.12 * L
+    b = 2 * np.pi * np.clip((t - 0.3) / 0.4, 0, 1)
+    starts = [turned(180) + 1e-3 * L * np.sin(np.pi * t)[:, None] * side, turned(90), turned(270),
+              x + size * np.sin(np.pi * t)[:, None] * (0.8 * side + 0.6 * up), x - size * np.sin(2 * np.pi * t)[:, None] * (0.6 * side - 0.8 * up),
+              x + loop * (np.sin(b)[:, None] * a + (1 - np.cos(b))[:, None] * up) + 0.02 * L * np.sin(b / 2)[:, None] * side][:tries]
+    kept, energy, failed = [], [], 0
+    tangent = _rot(q)[:, 2]
+    fixed = [int(np.argmin(np.abs(grid - k["s"]))) for i, k in enumerate(H) if k["d"] is not None and (k["twist"] is not None or not any(h["d"] is not None for h in H[:i]))]
+
+    def lifted(Q):                                         # signs chosen so that neighbours agree: tells a full turn from none
+        n = np.sign((Q[1:] * Q[:-1]).sum(axis=1))
+        return Q * np.cumprod(np.r_[1, np.where(n == 0, 1, n)])[:, None]
+
+    for s in starts:
+        d = np.gradient(s, axis=0)
+        d /= np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-300)
+        try:                                               # the frames of the answer go along: the twist put in by the grips stays
+            X, Q, rod, _ = _solve(cable, grid, H, F, g, curve, (s, np.array([_qm(_shortest(a, b, up), k) for a, b, k in zip(tangent, d, q)])), 1, None, surfaces)
+        except ValueError:
+            failed += 1
+            continue
+        same = np.sign((lifted(q)[fixed] * lifted(Q)[fixed]).sum(axis=1))
+        if len(same) > 1 and (same != same[0]).any():      # one full turn more or less between two grips: out of reach while they hold
+            continue
+        if min(np.linalg.norm(X - k, axis=1).max() for k in [x] + kept) > apart:
+            kept.append(X)
+            energy.append(float(rod.energy(X, Q, 1.0, False)))
+    little = 1e-6 * abs(own["energy_nmm"])
+    energy = [0.0 if abs(e - own["energy_nmm"]) <= little else e - own["energy_nmm"] for e in energy]
+    if not tries:
+        note = "ほかの形は調べていない / other shapes were not looked for"
+    elif kept:
+        note = f"ほかの形もありうる: {tries} 通りの始まりから、別の形が {len(kept)} 個 / other shapes are possible: {len(kept)} found from {tries} changed starts"
+    elif failed == tries:
+        note = "ほかの形があるか分からない: 変えた始まりがどれも解けなかった / unknown: none of the changed starts came to rest"
+    else:
+        note = f"{tries - failed} 通りの始まりがどれもこの形に落ち着いた(ほかに無い証明ではない) / every start came back to this shape (no proof that it is the only one)"
+    return {"found": len(kept), "tried": tries, "not_settled": failed, "points_mm": kept, "extra_energy_nmm": energy,
+            "this_is_lowest": all(e >= 0 for e in energy), "note": note}
 
 
 def _place(s, L, what):
@@ -443,7 +674,7 @@ def _read_holds(holds, L):
     return H
 
 
-def _solve(cable, grid, H, F, g, curve, line, steps, before):
+def _solve(cable, grid, H, F, g, curve, line, steps, before, surfaces=()):
     h, n = np.diff(grid), len(grid)
     load = np.zeros((n, 3))
     w = cable["mass_g_per_m"] * 1e-6 * _G * 1e-3           # g/m -> kg/mm; kg mm/s2 -> N : N per mm
@@ -452,6 +683,8 @@ def _solve(cable, grid, H, F, g, curve, line, steps, before):
     for s, f in F:
         load[np.argmin(np.abs(grid - s))] += f
     rod = _Rod(cable, h, load, np.tile(curve, (n - 1, 1)))
+    if surfaces:
+        rod.touch = _Touch(surfaces, cable, h)
     idx = [int(np.argmin(np.abs(grid - k["s"]))) for k in H]
     grips = [k for k in H if k["d"] is not None]
     anchor = next(k for k in H if k["p"] is not None)
@@ -488,18 +721,24 @@ def _solve(cable, grid, H, F, g, curve, line, steps, before):
         m = a + b
         q[1::2] = m / np.linalg.norm(m, axis=1, keepdims=True)
         x[1::2] = 0.5 * (before[0][:-1] + before[0][1:])
-        x, q, _ = rod.minimum(x, q, held)
+        x, q, _ = rod.settle(x, q, held)
         return x, q, rod, idx
     softs = _softening(cable, rod.L, np.linalg.norm(load, axis=1).sum())
     if line is not None:
-        x, q = _along(line, grid, q0)
+        x, q = (line[0].copy(), line[1].copy()) if isinstance(line, tuple) else _along(line, grid, q0)
         for i, p, Q, _ in goal:
             if p is not None:
                 x[i] = p
             if Q is not None:
                 q[i] = Q
+        if rod.touch is not None:                          # the rough shape may lie deep inside a surface: press it out gently first
+            hard = rod.touch.k
+            for part in (1e-4, 1e-2):
+                rod.touch.k = part * hard
+                x, q, _ = rod.minimum(x, q, held, softs[0], tol=1e-6)
+            rod.touch.k = hard
         for soft in softs:
-            x, q, _ = rod.minimum(x, q, held, soft)
+            x, q, _ = rod.settle(x, q, held, soft)
         return x, q, rod, idx
     # start straight through the anchor, then carry the holds to their places
     x = anchor["p"] + (grid - anchor["s"])[:, None] * d0
@@ -528,8 +767,8 @@ def _solve(cable, grid, H, F, g, curve, line, steps, before):
                 dr.append(_qlog(_qm(want, _conj(q[i]))))
         x, q = x + _spread(grid, at, dx), _qm(_qexp(_spread(grid, at, dr)), q)
         x, q, _ = rod.minimum(x, q, held, softs[0], tol=1e-7 if k < steps else 1e-9)
-    for soft in softs[1:]:
-        x, q, _ = rod.minimum(x, q, held, soft)
+    for soft in softs[1:] if not surfaces else softs:
+        x, q, _ = rod.settle(x, q, held, soft)
     return x, q, rod, idx
 
 
@@ -582,8 +821,7 @@ def _report(cable, grid, H, F, g, x, q, rod, idx):
             kn[i] = rod.k0[0] if len(rod.k0) else 0        # a free or turning end carries no moment
     bend = norm(kn[:, :2], axis=1)
     j = int(bend.argmax())
-    with np.errstate(divide="ignore"):
-        radius = np.where(bend > 1e-12 / rod.L, 1 / np.maximum(bend, 1e-300), np.inf)
+    tight = 1 / float(bend[j]) if bend[j] > 1e-12 / rod.L else None  # None: straight
     R = _rot(q)
     push = grad[idx, :3]
     turn = np.einsum("nij,nj->ni", R[idx], grad[idx, 3:])
@@ -593,12 +831,364 @@ def _report(cable, grid, H, F, g, x, q, rod, idx):
     below = ((x - x[0]) - t[:, None] * chord) @ g
     low = cable["min_bend_radius_mm"]
     total = rod.load.sum(axis=0) + grad[pinned, :3].sum(axis=0)
-    return {"points_mm": x, "along_mm": grid, "directions": R[:, :, 2], "bend_radius_mm": radius, "min_bend_radius_mm": float(radius[j]),
-            "min_bend_radius_at_mm": float(grid[j]), "radius_kept": None if low is None else bool(radius[j] >= low),
+    touching = []
+    for c, lam in zip(rod.touch.s, rod.touch.lam) if rod.touch is not None else ():
+        y, s = rod.touch.at(x), grid[rod.touch.e] + rod.touch.t * rod.h[rod.touch.e]
+        d, n, _ = _distance(c, y)
+        f = (lam[:, None] * n).sum(axis=0)
+        total = total + f
+        on = np.flatnonzero(lam > 1e-9 * max(lam.max(), 1e-300))
+        dense = np.concatenate([x[:-1] + t * np.diff(x, axis=0) for t in np.linspace(0, 1, 17)])
+        touching.append({"shape": c["shape"], "force_n": f, "touches": bool(len(on)), "from_mm": float(s[on[0]]) if len(on) else None,
+                         "to_mm": float(s[on[-1]]) if len(on) else None, "places_mm": s[on], "place_force_n": lam[on],
+                         "overlap_mm": float(max(rod.touch.rad - _distance(c, dense)[0].min(), 0.0))})
+    return {"points_mm": x, "along_mm": grid, "directions": R[:, :, 2], "curvature_per_mm": bend, "min_bend_radius_mm": tight,
+            "min_bend_radius_at_mm": float(grid[j]), "radius_kept": None if low is None else tight is None or tight >= low,
             "max_bend_moment_nmm": float(norm((k - rod.k0)[:, :2], axis=1).max() * cable["bend_nmm2"]), "tension_n": e[:, 2] * cable["axial_n"],
             "twist_deg": float(np.degrees((k[:, 2] * rod.h).sum())), "sag_mm": float(max(below.max(), 0.0)), "slack_mm": float(grid[-1] - norm(chord)),
-            "hold_force_n": push, "hold_moment_nmm": turn, "force_imbalance_n": float(norm(total)), "energy_nmm": float(W), "stable": True}
+            "hold_force_n": push, "hold_moment_nmm": turn, "force_imbalance_n": float(norm(total)), "energy_nmm": float(W), "stable": True, "contacts": touching}
 
 
 def _gripped(H, idx, i):
     return any(j == i and h["d"] is not None for j, h in zip(idx, H))
+
+
+# --- the way back: from the seen line to stiffness and tension -------------------------------------------------------------
+def _seen_line(points_mm, gravity):
+    """Points in the vertical plane of the cable: x along, y up."""
+    P = np.asarray(points_mm, float)
+    if P.ndim != 2 or P.shape[1] not in (2, 3) or len(P) < 12 or not np.isfinite(P).all():
+        raise ValueError("points_mm must be at least 12 points in order along the cable, (N, 2) or (N, 3), in mm")
+    dim, away = P.shape[1], 0.0
+    if gravity is None:
+        up = None
+    else:
+        up = np.asarray((0.0, -1.0) if dim == 2 and gravity == "down" else (0.0, 0.0, -1.0) if gravity == "down" else gravity, float)
+        if up.shape != (dim,) or not np.isfinite(up).all() or np.linalg.norm(up) == 0:
+            raise ValueError(f"gravity must be a direction with {dim} numbers, or None if the weight does not matter")
+        up = -up / np.linalg.norm(up)
+    if dim == 3:
+        y = P - P.mean(axis=0)
+        flat = y if up is None else y - (y @ up)[:, None] * up
+        v = np.linalg.svd(flat, full_matrices=False)[2]
+        side = v[0]
+        if up is None:
+            up = v[1]
+        n = np.cross(side, up)
+        away = float(np.sqrt(np.mean((y @ n) ** 2)))
+        P = np.c_[P @ side, P @ up]
+    elif up is not None:
+        P = np.c_[P @ np.array([up[1], -up[0]]), P @ up]
+    step = np.linalg.norm(np.diff(P, axis=0), axis=1)
+    if step.min() <= 0:
+        raise ValueError("points_mm holds the same point twice in a row")
+    return P, away
+
+
+class _Seen:
+    """Plane rod between two seen ends: b t'' = h sin t - (v + s) cos t, with b = B/w, h = H/w (w = weight per mm), or w = 0 and b = 1.
+
+    Works for b going to 0 (hanging chain) as well, because the slope is solved for as a whole and not marched along."""
+
+    def __init__(self, P, weight, free, n=300):
+        self.P, self.weight, self.free = P, weight, free
+        s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
+        k = min(max(len(P) // 6, 6), 14)                   # smooth line first: noise makes the sum of small steps too long
+        u = 2 * s / s[-1] - 1
+        T = np.polynomial.chebyshev
+        fit = [T.chebfit(u, P[:, i], k) for i in (0, 1)]
+        uu = np.linspace(-1, 1, 4 * n + 1)
+        Q = np.stack([T.chebval(uu, f) for f in fit], 1)
+        ss = np.r_[0, np.cumsum(np.linalg.norm(np.diff(Q, axis=0), axis=1))]
+        self.L, self.n = ss[-1], n
+        self.s = np.linspace(0, self.L, n + 1)
+        self.h = self.s[1]
+        th = np.unwrap(np.arctan2(*np.gradient(Q, axis=0).T[::-1]))
+        self.t0, self.start = np.interp(self.s, ss, th), Q[0]
+
+    def slope(self, p, t):
+        """Solve for the angle with its derivatives by the parameters (t0, t1 or end bend, b, h, v)."""
+        from scipy.linalg import solve_banded
+        n, h2 = self.n, self.h ** 2
+        a, e, b, H, V = p
+        w = self.weight
+        f = np.zeros(n + 1)
+        ab = np.zeros((3, n + 1))
+        t = t.copy()
+        for it in range(60):
+            S, C, load = np.sin(t), np.cos(t), V + w * self.s
+            f[1:-1] = b * (t[2:] - 2 * t[1:-1] + t[:-2]) / h2 - H * S[1:-1] + load[1:-1] * C[1:-1]
+            ab[1] = -2 * b / h2 - H * C - load * S
+            ab[0], ab[2] = b / h2, b / h2
+            f[0], ab[1, 0], ab[0, 1] = t[0] - a, 1, 0
+            if self.free:                                  # no bend at the free end: mirror point
+                f[-1] = b * 2 * (t[-2] - t[-1] + self.h * e) / h2 - H * S[-1] + load[-1] * C[-1]
+                ab[2, -2] = 2 * b / h2
+            else:
+                f[-1], ab[1, -1], ab[2, -2] = t[-1] - e, 1, 0
+            if not (np.isfinite(ab).all() and np.isfinite(f).all()):
+                return None
+            d = solve_banded((1, 1), ab, -f)
+            big = np.abs(d).max()
+            if not np.isfinite(big) or big > 1e3:
+                return None
+            t = t + d * min(1.0, 0.5 / max(big, 1e-300))
+            if big < 1e-10:
+                break
+        else:
+            return None
+        S, C = np.sin(t), np.cos(t)
+        r = np.zeros((n + 1, 5))
+        r[0, 0] = 1
+        r[1:-1, 2] = -(t[2:] - 2 * t[1:-1] + t[:-2]) / h2
+        r[1:-1, 3], r[1:-1, 4] = S[1:-1], -C[1:-1]
+        if self.free:
+            r[-1] = [0, -2 * b / self.h, -2 * (t[-2] - t[-1] + self.h * e) / h2, S[-1], -C[-1]]
+        else:
+            r[-1, 1] = 1
+        r = solve_banded((1, 1), ab, r) if np.isfinite(ab).all() and np.isfinite(r).all() else np.array([np.nan])
+        return (t, r) if np.isfinite(r).all() else None
+
+    def residual(self, p, t):
+        """Distance of every seen point from the line, and its derivatives (first parameter = shift of the start)."""
+        got = self.slope(p[1:], t)
+        if got is None:
+            return None
+        t, D = got
+        c, z = np.cos(t), np.sin(t)
+        add = lambda y: np.concatenate([np.zeros((1,) + y.shape[1:]), np.cumsum(0.5 * self.h * (y[1:] + y[:-1]), axis=0)])  # noqa: E731
+        n0 = np.array([-np.sin(self.t0[0]), np.cos(self.t0[0])])
+        X = self.start + p[0] * n0 + np.stack([add(c), add(z)], 1)
+        dX, dZ = add(-z[:, None] * D), add(c[:, None] * D)
+        out, J = np.zeros(len(self.P)), np.zeros((len(self.P), 6))
+        a, seg = X[:-1], np.diff(X, axis=0)
+        ll = (seg ** 2).sum(axis=1)
+        for i, q in enumerate(self.P):
+            u = ((q - a) * seg).sum(axis=1) / ll
+            low, high = np.zeros(len(u)), np.ones(len(u))
+            low[0], high[-1] = -np.inf, np.inf             # beyond the ends the line goes on straight
+            u = np.clip(u, low, high)
+            j = int((((q - a - u[:, None] * seg)) ** 2).sum(axis=1).argmin())
+            m = np.array([-seg[j, 1], seg[j, 0]]) / np.sqrt(ll[j])
+            out[i] = (q - a[j] - u[j] * seg[j]) @ m
+            J[i, 0] = -(n0 @ m)
+            J[i, 1:] = -((1 - u[j]) * dX[j] + u[j] * dX[j + 1]) * m[0] - ((1 - u[j]) * dZ[j] + u[j] * dZ[j + 1]) * m[1]
+        return out, J, t
+
+
+def cable_stiffness_from_shape(points_mm, *, mass_g_per_m=None, bend_nmm2=None, gravity="down", free_end=False, end_load_n=0.0, noise_mm=None,
+                               scale_error=0.0, end_error_mm=None, max_error=0.25) -> dict:
+    """カメラに写った電線の線の形から、曲げの固さか張力を測り返す(形だけで決まらない時は値を出さない)。
+
+    Bending stiffness or tension of a cable, measured back from the line a camera sees.
+
+    The piece of line must hang free: nothing touches it between its first and last point.  How it is held outside the seen piece does not matter.
+
+    What a shape can tell.  With t the angle of the line, s the length along it, w the weight per length, H and V the pull at the first point::
+
+        B t'' = H sin t - (V + w s) cos t
+
+    Every term has one unknown in front, so B, H, V and w times any number give the same shape.  A shape alone therefore gives ratios only:
+
+    * ``B/w`` and ``H/w`` when weight bends the cable: with the mass known these are stiffness and tension; with B known they are mass and tension;
+    * ``H/B`` when weight does not matter (``gravity=None``): tension only with B known.  Between fixed ends the shape says nothing about B itself;
+    * a hanging chain (B t'' much smaller than the rest): ``tan t = (V + w s)/H``.  B is not in it: only an upper limit;
+    * a straight piece, or one hanging straight down: nothing at all;
+    * a circular arc without weight (t'' = 0): bent by end moments, no pull, nothing about B;
+    * a natural curve of constant radius drops out (t'' does not change), but not at a free end: with ``free_end`` the cable must be straight by itself.
+
+    Lengths enter with the third power: a scale wrong by 1 % makes B/w wrong by 3 %.
+
+    Args:
+        points_mm: points in order along the middle line, (N, 2) with the second axis up, or (N, 3), in mm (not pixels).
+        mass_g_per_m: mass per length, if known (weigh a metre).
+        bend_nmm2: bending stiffness, if known.
+        gravity: ``"down"`` = minus the last axis, a direction, or ``None`` when weight does not matter (short stiff piece).
+        free_end: the last point is the free end of the cable; ``end_load_n`` is a weight hanging there.  Far more exact than a piece with unknown ends.
+        noise_mm: known error of one point; without it, it is taken from the misfit.  A misfit above 3 times this is refused.
+        scale_error: relative error of the mm scale (0.01 = 1 %), counted into the errors.
+        end_error_mm: with ``free_end``: how exactly the last point is the true end of the cable; without it one step between the points is taken.
+            A line cut short by 1 mm of 300 makes the stiffness 1.1 % too small, so do not trim the free end.
+        max_error: a value whose relative error (1 sigma) is larger is not given (``None``).
+
+    Returns:
+        ``bend_nmm2``, ``tension_n`` (level part of the pull; along the cable it is larger where the cable is steep), ``mass_g_per_m``: ``None`` where the
+        shape does not tell, each with ``..._error`` (1 sigma); ``bend_at_most_nmm2`` (2 sigma), ``bend_over_weight_mm3``, ``tension_over_weight_mm``,
+        ``tension_over_bend_per_mm2`` (ratios, ``None`` where not told), ``why`` (reasons for every ``None``), ``fit_rms_mm``, ``out_of_plane_mm``, ``line_mm (M,2)`` (fitted
+        line in the plane of the cable), ``misfit_is_smooth`` (the misfit is a wave and not noise: something else acts, for example a
+        hidden weight or a natural curve; then no value is given, because it would look exact and be wrong).  A disturbance too small to show in the misfit
+        still falsifies the result.
+
+    Raises:
+        ValueError: too few points, a straight line, a line that is not in one vertical plane, or a line no free cable makes.
+
+    Checked on computed lines with noise, on pictures made from them, and on none of a real cable.
+
+    呼び出し例 / call example::
+
+        import softrod
+        wire = softrod.cable_properties(source="example value", diameter_mm=2, bend_nmm2=5000, mass_g_per_m=10)
+        seen = softrod.cable_shape(wire, 300, [{"at_mm": 0, "point_mm": (0, 0, 0), "direction": (1, 0, 0)}], elements=20, other_starts=0)["points_mm"]
+        r = softrod.cable_stiffness_from_shape(seen, mass_g_per_m=10, free_end=True)
+        assert abs(r["bend_nmm2"] / 5000 - 1) < 0.01
+    """
+    m = None if mass_g_per_m is None else _number(mass_g_per_m, "mass_g_per_m")
+    B = None if bend_nmm2 is None else _number(bend_nmm2, "bend_nmm2")
+    noise = None if noise_mm is None else _number(noise_mm, "noise_mm")
+    scale, limit = _number(scale_error, "scale_error", strict=False), _number(max_error, "max_error")
+    load = _number(end_load_n, "end_load_n", strict=False)
+    tail = None if end_error_mm is None else _number(end_error_mm, "end_error_mm", strict=False)
+    if load and not free_end:
+        raise ValueError("end_load_n needs free_end=True")
+    if load and m is None:
+        raise ValueError("end_load_n needs mass_g_per_m: the weight of the cable and the load act together")
+    if free_end and gravity is None:
+        raise ValueError("a free end without weight is straight and tells nothing")
+    P, away = _seen_line(points_mm, gravity)
+    heavy = 0.0 if gravity is None else 1.0
+    fit = _Seen(P, heavy, free_end)
+    L = fit.L
+    if away > 0.01 * L:
+        raise ValueError(f"the line leaves its vertical plane by {away:.3g} mm: this measurement is for a cable that bends in one plane")
+    bent = np.ptp(fit.t0)
+    chord = P[-1] - P[0]
+    off = np.abs(chord[0] * (P[:, 1] - P[0, 1]) - chord[1] * (P[:, 0] - P[0, 0])).max() / max(np.linalg.norm(chord), 1e-300)
+    rough = noise if noise is not None else 1e-3 * L
+    if off < 3 * rough or bent < 0.02:
+        raise ValueError(f"the line is straight within {off:.3g} mm: a straight cable tells neither stiffness nor tension")
+    w = None if m is None else m * 1e-6 * _G * 1e-3
+    pull = 0.0 if not load else load / w                   # in lengths of cable
+
+    def full(z):                                           # free unknowns -> (shift, t0, t1 or end bend, b, h, v)
+        if free_end:
+            return np.array([z[0], z[1], 0.0, z[2], 0.0, -(L + pull)])
+        return np.array([z[0], z[1], z[2], z[3], z[4], z[5]]) if heavy else np.array([z[0], z[1], z[2], 1.0, z[3], z[4]])
+
+    use = [0, 1, 3] if free_end else [0, 1, 2, 3, 4, 5] if heavy else [0, 1, 2, 4, 5]
+    ib = {True: 2, False: 3}[free_end] if heavy else None
+    # first guesses: for some b, the pull that fits the slope of the smoothed line best
+    s, t = fit.s[::10], fit.t0[::10]
+    curl = np.gradient(np.gradient(t, s), s)
+    best = None
+    for b in (np.array([1e-6, 1e-5, 1e-4, 1e-3, 1e-2, 1e-1, 1.0]) * L ** 3 if heavy else [1.0]):
+        A = np.c_[np.sin(t), -np.cos(t)]
+        hv = np.linalg.lstsq(A, b * curl + heavy * s * np.cos(t), rcond=None)[0]
+        tries = [[0.0, t[0], b]] if free_end else [[0.0, t[0], t[-1], b, *hv]] if heavy else [[0.0, t[0], t[-1], *hv]]
+        for z in tries:
+            got = _least(fit, np.array(z, float), full, use, ib)
+            if got is not None and (best is None or got[1] < best[1]):
+                best = got
+    if best is None:
+        raise ValueError("no resting cable fits this line: is something touching it, or are the points out of order?")
+    z, cost, r, J, line = best
+    N, k = len(r), len(z)
+    rms = float(np.sqrt(cost / N))
+    if noise is not None and rms > 3 * noise:
+        raise ValueError(f"the line of a free cable misses the points by {rms:.3g} mm, {rms / noise:.1f} times the stated error: something touches or loads the cable "
+                         "between the points, or it is bent for good")
+    if rms > 0.02 * L:
+        raise ValueError(f"no resting cable fits this line (misfit {rms:.3g} mm)")
+    c = float((r[1:] * r[:-1]).sum() / max(cost, 1e-300))  # neighbours that miss to the same side are not independent
+    c = min(max(c, 0.0), 0.95)
+    jitter = float(np.sqrt(np.mean(np.diff(r) ** 2) / 2))  # what changes from point to point is noise; the rest is a wave
+    smooth = bool(rms > 2 * jitter and rms > 2e-4 * L)
+    var = max(cost / (N - k) * (1 + c) / (1 - c), 0.0 if noise is None else noise ** 2)
+    sc = 1 / np.maximum(np.linalg.norm(J, axis=0), 1e-300)
+    u, sv, vt = np.linalg.svd(J * sc, full_matrices=False)
+    cov = (vt.T / np.maximum(sv, 1e-15 * sv[0]) ** 2) @ vt * var * sc[:, None] * sc[None, :]
+    why, out = [], {"bend_nmm2": None, "bend_error": None, "bend_at_most_nmm2": None, "tension_n": None, "tension_error": None, "mass_g_per_m": None, "mass_error": None,
+                    "bend_over_weight_mm3": None, "tension_over_weight_mm": None, "tension_over_bend_per_mm2": None}
+    if smooth:
+        why.append(f"all values: the misfit ({rms:.3g} mm) is a wave along the cable, not noise ({jitter:.2g} mm): something else shapes the line, for example a weight or "
+                   "connector, a touch, a natural curve, a cable whose stiffness changes, or a camera that is not square to it")
+    elif heavy:
+        if free_end and tail is None:
+            tail = float(np.median(np.linalg.norm(np.diff(P, axis=0), axis=1)))
+        b, eb = z[ib], np.hypot(np.sqrt(cov[ib, ib]), np.hypot(3 * scale, 3.4 * tail / L if free_end else 0.0) * z[ib])
+        h, eh = (0.0, 0.0) if free_end else (z[4], np.hypot(np.sqrt(cov[4, 4]), scale * z[4]))
+        told = eb <= limit * abs(b)
+        hold = free_end or eh <= limit * abs(h) or (told and eh <= limit * b / L ** 2 * 10)
+        if told:
+            out["bend_over_weight_mm3"] = float(b)
+        else:
+            why.append(f"bending stiffness: the weight hardly shapes this line (B/w = {b:.3g} mm3, length {L:.4g} mm)" if b > L ** 3 else f"bending stiffness: the shape is nearly that of a hanging chain or too little of it is seen (B/w = {b:.3g} +- {eb:.2g} mm3); only an upper limit is given")
+        if hold:
+            out["tension_over_weight_mm"] = float(h)
+        else:
+            why.append(f"tension: H/w = {h:.3g} +- {eh:.2g} mm is too uncertain; look at a longer piece or a free end")
+        if told and hold:
+            out["tension_over_bend_per_mm2"] = float(h / b)
+        if m is not None:
+            out["mass_g_per_m"], out["mass_error"] = m, 0.0
+            if b + 2 * eb < 1e3 * L ** 3:
+                out["bend_at_most_nmm2"] = float((b + 2 * eb) * w)
+            if told:
+                out["bend_nmm2"], out["bend_error"] = float(b * w), float(eb * w)
+            if hold:
+                out["tension_n"], out["tension_error"] = float(h * w), float(eh * w)
+        elif B is not None:
+            if told:
+                ww = B / b
+                out["mass_g_per_m"], out["mass_error"] = float(ww / (_G * 1e-9)), float(ww / (_G * 1e-9) * eb / b)
+                if hold:
+                    x = np.zeros(k)
+                    x[ib] = -h / b ** 2
+                    if not free_end:
+                        x[4] = 1 / b
+                    out["tension_n"], out["tension_error"] = float(h * ww), float(B * np.hypot(np.sqrt(x @ cov @ x), 2 * scale * abs(h) / b))
+        else:
+            why.append("newtons: a shape alone gives ratios only; give mass_g_per_m or bend_nmm2")
+        if m is not None and B is not None:
+            out["bend_given_nmm2"] = B
+    else:
+        h, eh = z[3], np.hypot(np.sqrt(cov[3, 3]), 2 * scale * z[3])
+        v, ev = z[4], np.sqrt(cov[4, 4])
+        f = np.hypot(h, v)
+        ef = np.hypot(np.hypot(h * eh, v * ev) / max(f, 1e-300), 2 * scale * f)
+        why.append("bending stiffness: without weight every stiffness gives the same shape")
+        if ef <= limit * f:
+            out["tension_over_bend_per_mm2"] = float(np.copysign(f, h * chord[0] + v * chord[1]))
+            if B is not None:
+                out["tension_n"], out["tension_error"] = float(out["tension_over_bend_per_mm2"] * B), float(ef * B)
+            else:
+                why.append("newtons: a shape alone gives ratios only; give bend_nmm2")
+        else:
+            why.append(f"pull: P/B = {f:.3g} +- {ef:.2g} per mm2 is too uncertain (an arc bent by its ends only has none)")
+    out.update(why=why, fit_rms_mm=rms, out_of_plane_mm=away, line_mm=line, misfit_is_smooth=smooth)
+    return out
+
+
+def _least(fit, z, full, use, ib):
+    """Levenberg-Marquardt; the stiffness stays positive."""
+    t, lam = fit.t0, 1e-3
+    got = fit.residual(full(z), t)
+    if got is None:
+        return None
+    r, J, t = got
+    J = J[:, use]
+    cost = r @ r
+    for _ in range(80):
+        A, g = J.T @ J, J.T @ r
+        if not np.isfinite(A).all():
+            return None
+        D = np.maximum(np.diag(A), 1e-200)
+        e = np.sqrt(D)
+        d = -np.linalg.solve(A / e[:, None] / e + lam * np.eye(len(z)), g / e) / e
+        y = z + d
+        if ib is not None and y[ib] <= 0:
+            y[ib] = 0.1 * z[ib]
+        got = fit.residual(full(y), t)
+        if got is not None and got[0] @ got[0] < cost:
+            new = got[0] @ got[0]
+            small = cost - new < 1e-10 * cost and lam < 1e-2
+            z, r, J, t, cost, lam = y, got[0], got[1][:, use], got[2], new, max(lam / 6, 1e-14)
+            if small:
+                break
+        else:
+            lam *= 5
+            if lam > 1e8:
+                break
+    c, q = np.cos(t), np.sin(t)
+    n0 = np.array([-np.sin(fit.t0[0]), np.cos(fit.t0[0])])
+    X = fit.start + z[0] * n0 + np.stack([np.r_[0, np.cumsum(0.5 * fit.h * (y[1:] + y[:-1]))] for y in (c, q)], 1)
+    return z, cost, r, J, X

@@ -253,7 +253,8 @@ def test_coarse_cylinder_is_tried_again_when_the_first_spread_loses_volume():
 
 
 # --- the public side ---------------------------------------------------------
-SOFT_OPS = ["soft_solid_mesh", "soft_box_mesh", "soft_material", "soft_equilibrium", "soft_grip"]
+SOFT_OPS = ["soft_solid_mesh", "soft_box_mesh", "soft_material", "soft_equilibrium", "soft_grip", "cable_properties", "cable_shape",
+            "cable_stiffness_from_shape"]
 
 
 @pytest.mark.parametrize("name", SOFT_OPS)

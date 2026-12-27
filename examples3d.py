@@ -329,6 +329,10 @@ EXAMPLES = [
      "name": "柔らかい球を 2 本の指でつまむ: つぶれ・握る力・落とさない最小の力(新規 soft_grip)",
      "summary": "シリコーンの球(直径 30 mm、Ecoflex 00-30 の公開値)の面を四面体で埋め、平行な 2 本の指で 3 mm つぶして重さを支える。"
                 "落とさない最小の力は 重さ/(2×摩擦)、同じつぶれでも摩擦が境の 1.25 倍なら持て、0.8 倍なら落ちる。固めた立方体の一軸の力は閉じた式と一致。"},
+    {"id": "cable_stiffness_camera", "task": "robotics", "data": "synthetic",
+     "name": "机から垂れる電線の形と、カメラの絵からの曲げの固さ(新規 cable_shape・cable_stiffness_from_shape)",
+     "summary": "机の端から垂れた電線は端の手前で張り出しの √2 倍だけ浮く(式と一致)。片持ちの電線の絵から中心線を取り、曲げの固さを測り返す。"
+                "隠れた重りがある時と、鎖のように垂れて固さが形に出ない時は、値を出さずに理由を返す。実物の鋼の板の測定(7 段)とも比べる。"},
     {"id": "mesh_smooth", "task": "mesh_process", "data": "synthetic",
      "name": "三角形メッシュの平滑化(Laplacian/Taubin・非収縮)",
      "summary": "ノイズメッシュを接続グラフ上で平滑化。RMS 0.627→Laplacian 0.306/Taubin 0.215。Taubin は平均半径ズレ0.025で Laplacian 0.298 の約1/12=非収縮。marching cubes/スキャン後処理向け。"},

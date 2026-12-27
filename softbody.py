@@ -517,9 +517,9 @@ def soft_equilibrium(mesh, material, supports=(), loads=(), *, contacts=(), grav
     a/5 the largest pressure is right within 1 % and the pressure curve within 5 %; with a/3 within 8 % and 14 %.  With friction (edges a/4) the radius
     of the part that sticks is right within 1 to 10 %, the friction curve within 9 to 17 %, and the sideways movement is 22 to 28 % larger
     than the formula (Cattaneo-Mindlin).  That formula is for an endless body; the difference shrinks with the size of the contact
-    (sideways stiffness 0.79, 0.88 and 0.93 of the formula at a/R = 0.10, 0.05 and 0.025; drawn on to a/R = 0: 0.97), so we suppose, but have not
-    proved, that the finite size is the main cause.  Some 3 % stay unexplained, and the mesh is not the reason: shorter edges (a/5 instead of
-    a/3, at a/R = 0.05) give 0.86 instead of 0.88, further from the formula.
+    (sideways stiffness 0.78, 0.86 and 0.91 of the formula at a/R = 0.10, 0.05 and 0.025 with edges of a/5; drawn on to a/R = 0: 0.95 to 0.96), so we
+    suppose, but have not proved, that the finite size is the main cause.  Some 4 to 5 % stay unexplained.  A coarser mesh hides part of it: edges of a/3
+    give 0.79, 0.88 and 0.93, drawn on to 0.97.
 
     A body much longer than thick (more than about 50 times) is slow and needs many load steps here.  For strings, cables and thin
     rods a rod model is the right tool, not a solid mesh.

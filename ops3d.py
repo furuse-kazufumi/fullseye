@@ -67,6 +67,7 @@ import hull3d
 import softbody
 import softgrip
 import softmesh
+import softrod
 import mesh_smooth
 import mesh_props
 import fit_primitives_ext
@@ -232,7 +233,7 @@ _MOD = {"match3d": match3d, "feat_harris": feat_harris, "feat_spin": feat_spin,
         "motion_seg3d": motion_seg3d,
         "plane_sweep": plane_sweep, "sdf_ops": sdf_ops,
         "depth_bilateral": depth_bilateral, "registration_eval": registration_eval,
-        "softmesh": softmesh, "softbody": softbody, "softgrip": softgrip,
+        "softmesh": softmesh, "softbody": softbody, "softgrip": softgrip, "softrod": softrod,
         "hull3d": hull3d, "mesh_smooth": mesh_smooth, "mesh_props": mesh_props,
         "fit_primitives_ext": fit_primitives_ext, "meshrepair": meshrepair,
         "meshres": meshres,
@@ -967,6 +968,9 @@ _CATALOG = {
         ("soft_material", "softbody", [], "table", False),
         ("soft_equilibrium", "softbody", ["table", "table"], "table", False),
         ("soft_grip", "softgrip", ["table", "table"], "table", False),
+        ("cable_properties", "softrod", [], "table", False),
+        ("cable_shape", "softrod", ["table"], "table", False),
+        ("cable_stiffness_from_shape", "softrod", ["points"], "table", False),
     ],
     "mesh_process": [  # 三角形メッシュの処理(平滑化/簡略化/法線・面積・曲率)
         ("laplacian_smooth", "mesh_smooth", ["mesh"], "mesh", False),

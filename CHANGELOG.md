@@ -33,6 +33,26 @@ Limits: a 30 mm ball of 646 nodes squeezed by 6 mm takes 54 s on three CPU cores
 At most 30,000 nodes. No contact of a body with itself or with another soft body. Long thin bodies are slow.
 An unstable shape, a mesh that is too coarse, or a body that slips out is refused with the reason.
 
+### New: cables, hoses and strings
+
+Three more functions in `soft_body`. The names are provisional.
+
+- `cable_properties`: stiffness and weight from thickness and material, or from measured values. The source is required.
+- `cable_shape`: the resting shape of a cable held at some places: bend radius, sag, slack, tension, holding forces, and contact with a floor, a desk edge or a
+  drum. It always says whether changed starting shapes came to rest in another shape.
+- `cable_stiffness_from_shape`: bending stiffness or tension from the line a camera sees. A shape alone gives ratios only, so the mass or the stiffness must
+  be known. Where the shape does not decide a value, or something else shapes the line, the value is `None` and the reason is given.
+
+| case | difference |
+|---|---|
+| large bending, buckling, twisted ring and two-point bend against formulas, 80 to 192 pieces | up to 0.1 % |
+| cable that lies on a desk and hangs 60 mm over the edge: drop | 0.08 % |
+| steel strip measured by Belendez et al., stiffness from one load, the other six loads | up to 1.6 % |
+| stiffness back from a drawn picture of a 300 mm cable, 0.4 mm per pixel | 0.3 % |
+
+Limits: no friction on the surfaces, no contact of a cable with itself, no sliding strands. Not compared with a real cable: we found no public data with both shape
+and stiffness. A cable with a natural curve or a hidden weight gives no stiffness, and a disturbance too small to see still falsifies it.
+
 ## 1.3.5 — 2026-12-27
 
 ### Defaults that changed since 1.3.4
