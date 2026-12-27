@@ -467,6 +467,24 @@ def _segments(a, b, c, d) -> np.ndarray:
     return np.linalg.norm(r + s[..., None] * u - t[..., None] * v, axis=-1)
 
 
+def _to_box(a, b, T, half):
+    """Distance of segments to a solid box, 0 inside. Its square is a parabola between the places where a side is crossed."""
+    a, b = ((x - T[:3, 3]) @ T[:3, :3] for x in (a, b))
+    u = b - a
+    with np.errstate(divide="ignore", invalid="ignore"):
+        cuts = np.concatenate([(half - a) / u, (-half - a) / u], axis=1)
+    cuts = np.sort(np.concatenate([np.zeros((len(a), 1)), np.clip(np.nan_to_num(cuts, nan=0.0, posinf=0.0, neginf=0.0), 0, 1),
+                                   np.ones((len(a), 1))], axis=1), axis=1)
+    t0, t1 = cuts[:, :-1], cuts[:, 1:]
+    mid = a[:, None] + (0.5 * (t0 + t1))[..., None] * u[:, None]
+    side = np.where(mid > half, 1.0, np.where(mid < -half, -1.0, 0.0))    # outside of which faces, in each piece
+    num = np.sum((side * half - np.abs(side) * a[:, None]) * u[:, None], axis=2)
+    den = np.sum(np.abs(side) * u[:, None] ** 2, axis=2)
+    t = np.clip(np.where(den > 0, num / np.where(den > 0, den, 1.0), t0), t0, t1)
+    p = a[:, None] + t[..., None] * u[:, None]
+    return np.linalg.norm(np.maximum(np.abs(p) - half, 0.0), axis=2).min(axis=1)
+
+
 def arm_clearance(arm: dict, q_rad, *, floor_z_m=None, sheet_pose=None, sheet_size_m=None, tool_radius_m: float = 0.005,
                   radius_m=None, mounted=()) -> dict:
     """Smallest gap between a robot arm, taken as thick rods, and a sheet, the floor and itself; negative = goes through.
@@ -550,14 +568,10 @@ def arm_clearance(arm: dict, q_rad, *, floor_z_m=None, sheet_pose=None, sheet_si
         S = _finite("sheet_size_m", sheet_size_m, (2, 2))
         if not (S[:, 0] < S[:, 1]).all():
             raise ValueError("sheet_size_m must be ((x0, x1), (y0, y1)) with x0 < x1 and y0 < y1")
-        rows = []
-        f = np.linspace(0, 1, 101)[None, :, None]
-        for name, a, b, r in rods[:n_arm]:
-            L = ((a[:, None] + (b - a)[:, None] * f) - H[:3, 3]) @ H[:3, :3]
-            side = np.stack([np.maximum(np.maximum(S[k, 0] - L[..., k], L[..., k] - S[k, 1]), 0) for k in (0, 1)], -1)
-            gap = np.sqrt(np.sum(side ** 2, -1) + L[..., 2] ** 2).min(axis=1)
-            through = ((side.max(-1) == 0) & (L[..., 2] < 0)).any(axis=1) & ((side.max(-1) == 0) & (L[..., 2] > 0)).any(axis=1)
-            rows.append((np.where(through, 0.0, gap) - r, name))
+        H = H.copy()
+        H[:3, 3] += H[:3, :2] @ S.mean(axis=1)         # a box without thickness, at the centre of the sheet
+        flat = np.append((S[:, 1] - S[:, 0]) / 2, 0.0)
+        rows = [(_to_box(a, b, H, flat) - r, name) for name, a, b, r in rods[:n_arm]]
         out["sheet"] = least(rows)
     rows = []
     for i, (m, a, b, r) in enumerate(every):
