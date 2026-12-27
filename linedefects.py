@@ -84,6 +84,8 @@ Where it does not do well (drawn scratches 200 um long, 4 and 8 um wide and 0.5 
 * the length of a scratch on polish, across a hairline finish, on turning marks and on rolled sheet lies within twice
   ``length_err_px`` in 3 of 4 cases: its ends thin out into the background.
 * a bowed line that turns into the direction of the streaks: 5 of 30 came out short or in pieces, mostly without a note.
+* a faint scratch 5 to 14 px beside the edge of a part: in 3 of 60 it was missed or its reading ran on along the edge,
+  mostly without a note.
 * lines that meet end to end with a turn of 60 degrees or less are read as one bent line; the note says so. Of three
   arms that meet in a Y, two are.
 * two parallel lines less than about 6 px apart (centre to centre) can be read as one.

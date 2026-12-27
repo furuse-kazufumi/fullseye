@@ -59,6 +59,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   180 drawn lines of 1.5 to 20 px every measure does. Not on textured grounds; there the text gives the numbers.
 - A line outside `region=` is not reported inside it, a line that crosses the border ends there; dark and light lines that
   cross are both read; a mark up to 24 px wide is one line; the ends of a bent line lie on it (`ends_err_px`).
+- 420 drawn scenes of those kinds (a line outside or across the border of the region, crossings, part edges, wide marks,
+  bent lines, a scratch beside an edge): 2 wrong without a note (95 % upper bound 1.5 %), 242 before these changes.
+- Images with many lines take up to twice as long to read (concrete cracks 256 x 256: 1.9 s instead of 1.3 s).
 
 ### `scratch_regions`: the edge of a part is no scratch
 

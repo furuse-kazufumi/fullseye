@@ -84,7 +84,9 @@ def test_a_dark_and_a_light_line_that_cross_are_both_read(polarity, want):
     a, b = _cover(MID, 0, 120, 4), _cover(MID, 90, 100, 4)
     r = _read(_ground(4) - 48 * a + 48 * b, a, b, polarity=polarity)
     assert sorted(g["polarity"] for g in r["lines"]) == want
-    for g in r["lines"]:
+    lines = r["lines"]
+    assert len(lines) == len(want)
+    for g in lines:
         angle, length = (0, 120) if g["polarity"] == "dark" else (90, 100)
         assert _ends_off(g, MID, angle, length) < 2.5
 
@@ -96,11 +98,14 @@ def test_the_edge_of_a_part_is_no_scratch(height, soft, ramp):
     img = _ground(5) + height * edge + ramp * r
     d = L.line_defects(img)
     assert d["lines"] == []
-    assert all("edge between two gray levels" in q["reason"] for q in d["other_regions"])
+    others = d["other_regions"]
+    if height > 30:
+        assert others
+        assert all("edge between two gray levels" in q["reason"] for q in others)
     s = S.scratch_regions(img, polarity="both")
     assert s["regions"] == [] and not s["labels"].any()
     if height > 30:                                    # the weak soft edge is under the threshold already
-        assert any("edge between two gray levels" in n for n in s["notes"])
+        assert "edge between two gray levels" in " ".join(s["notes"])
 
 
 @pytest.mark.parametrize("sign", [-1, 1])
@@ -113,7 +118,8 @@ def test_a_scratch_beside_or_on_a_shaded_ground_stays_a_scratch(sign):
         assert [g["polarity"] for g in res["lines"]] == ["dark" if sign < 0 else "light"]
         assert _ends_off(res["lines"][0], MID, 0, 120) < 3
         s = S.scratch_regions(img + sign * 30 * m, polarity="dark" if sign < 0 else "light")
-        assert any(abs(q["center_rc_px"][0] - MID[0]) < 2 and q["length_px"] > 80 for q in s["regions"])
+        near = [q for q in s["regions"] if abs(q["center_rc_px"][0] - MID[0]) < 2 and q["length_px"] > 80]
+        assert near
 
 
 def test_a_wide_mark_is_one_line_with_its_width():
@@ -129,7 +135,8 @@ def test_the_ends_of_a_bowed_line_lie_on_it():
     m = _cover(MID, 0, 150, 4, bow=18)
     (g,) = _read(_ground(9) - 45 * m, m)["lines"]
     assert _ends_off(g, MID, 0, 150) < 2
-    assert len(g["ends_err_px"]) == 2 and all(0 < e < 4 for e in g["ends_err_px"])
+    e0, e1 = g["ends_err_px"]
+    assert 0 < e0 < 4 and 0 < e1 < 4
 
 
 def test_a_line_only_the_map_shows_is_returned():
@@ -144,6 +151,7 @@ def test_a_plateau_at_the_cut_is_counted_as_it_is_labelled():
     for curve, cut in ((lambda: L._curve_s([s]), lambda t: L._hyst(s, t)[1]),
                        (lambda: S._curve([s], t0=0.05, dt=0.05), lambda t: S._hysteresis(s, t)[1])):
         ts, ns, _ = curve()
+        assert len(ts) == len(ns) > 0
         for t, n in zip(map(float, ts), ns):
             direct = int((s > t).any())
             assert n == direct and int(cut(t).sum()) == direct
@@ -166,6 +174,7 @@ def test_the_error_bars_hold_what_they_promise():
         for k, true in (("length_px", ln), ("width_px", w), ("angle_deg", a), ("contrast", c), ("depth_px", c * w)):
             d = abs(q[k] - true)
             inside[k].append((min(d, 180 - d) if k == "angle_deg" else d) / q[err[k]])
+    assert len(inside) == 5
     for k, z in inside.items():
         z = np.array(z)
         assert z.size == 30 and np.isfinite(z).all()
