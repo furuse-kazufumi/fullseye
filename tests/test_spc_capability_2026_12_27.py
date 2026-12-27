@@ -32,13 +32,13 @@ def test_the_example_of_the_nist_handbook():
     x = np.array([14.0, 18.0])                                                          # 平均 16。手引き 6.1.6 は s = 2
     r = spc.spc_capability(x, 8, 20, sigma=2)
     assert (r["cp"], round(r["cpk"], 4), r["sigma_kind"]) == (1.0, 0.6667, "given")
-    assert r["ppk"] == pytest.approx(4 / (3 * np.sqrt(8))) and np.isnan(r["std_within"])
+    assert r["ppk"] == pytest.approx(4 / (3 * np.sqrt(8))) and r["std_within"] is None
 
 
 def test_without_subgroups_the_value_named_cpk_is_ppk_and_the_answer_says_so():
     r = spc.spc_capability(PILOT, -25, 25)
     assert r["std"] == float(PILOT.std(ddof=1)) == r["std_overall"] and r["cpk"] == r["ppk"] and r["cp"] == r["pp"]            # 前の版の値のまま
-    assert r["sigma_kind"] == "overall" and "Ppk" in r["note"] and "subgroup=" in r["note"] and np.isnan(r["std_within"])
+    assert r["sigma_kind"] == "overall" and "Ppk" in r["note"] and "subgroup=" in r["note"] and r["std_within"] is None
     assert "Ppk" in spc.spc_capability.__doc__
 
 
@@ -70,7 +70,7 @@ def test_the_spread_inside_the_subgroups_is_recovered():
 
 def test_a_constant_series_with_a_given_sigma_still_answers():
     r = spc.spc_capability([5.0, 5.0], 0, 10, sigma=1)
-    assert r["cpk"] == pytest.approx(5 / 3) and np.isnan(r["ppk"])
+    assert r["cpk"] == pytest.approx(5 / 3) and r["ppk"] is None and r["pp"] is None
 
 
 @pytest.mark.parametrize("kw, words", [
