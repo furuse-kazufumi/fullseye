@@ -197,7 +197,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ### Changed
 
-- Text, boxes, legends, arrows and masks drawn on a picture: only the rows and columns under the mark are computed. Every picture stays the same to the last bit.
+- Pictures drawn with the functions of `annotate` take less time: small marks, text and dimension lines 0.4 to 0.5 times as long as before, one figure with five kinds of marks 0.43 to 0.44 times (1920 x 1080: 5.6 -> 2.4 s), arrows 0.78 times. Fills over more than half of the picture take as long as before. Every picture stays the same to the last bit.
 
 ### Defaults that changed
 
