@@ -186,6 +186,11 @@ the same direction one full turn apart is offered when that one rests.
   the character to be compared with it is `unsure`; it was ignored. Look-alike characters in 12 fonts, 70 px high: 14 of 736
   wrong ones are `ok`, before 29 (1.9 and 3.9 %; 95 % upper limits 3.0 and 5.3 %); right ones `ok` 1,277 of 1,328, before 1,280.
   The 14 are pairs that the font draws nearly alike (I and l in Arial and Calibri, 0 and O in Georgia, l and 1 in Times).
+- `apply_bead_inspection_model`: a second bead or a drop beside the path is now named in `notes` as such, apart from uneven
+  light, and returned in `beside_share` (share of the ground 1 to 2 widths from the path) and `beside` (each piece with its kind,
+  place and area). **It still does not change `ok`: outside the bead's width nothing is judged unless `beside_tol` is given.** Then
+  a piece with a clear edge is an `extra` defect; a gradual one, or ground out of view, is `unsure`. Without `beside_tol` the
+  verdicts, defects and unsure points are the same (3,400 random calls). The edge of a shadow also looks like a piece.
 
 ### Sessile drops: contact angle and surface tension from the outline (`dropshape`)
 
