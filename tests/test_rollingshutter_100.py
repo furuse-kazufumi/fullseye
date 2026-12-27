@@ -206,7 +206,7 @@ def test_the_error_of_a_wrong_motion_or_line_time_is_told(motion):
         assert np.max(np.abs(true - told)[ok]) < 0.12 * told[ok].max() + 1e-6
         assert told[ok].max() == pytest.approx(true[ok].max(), rel=0.12)
         assert c["error_per_percent_px"][key] == pytest.approx(told[both].max() / 3, rel=1e-6)
-    assert any("does not show in the picture" in n for n in R.rs_correct(img, motion, LT)["notes"])
+    assert any("does not show in the result" in n for n in R.rs_correct(img, motion, LT)["notes"])
     assert R.rs_correct(img, motion, LT)["position_error_px"] is None
 
 
@@ -364,3 +364,37 @@ def test_the_deviation_of_the_speed_holds_the_angle():
     up = R.rs_estimate_from_line(_edge(1, a=0.0, v=-3000.0, noise=0)[2], 2e-5, height=1080, true_angle_deg=90,
                                  read_from="bottom")
     assert up["motion"][0]["velocity_px_s"][1] == pytest.approx(3000.0, rel=1e-6)
+
+
+def test_a_clear_sky_does_not_stop_the_estimate():
+    # real pictures (BS-RSC, a panning camera) were refused: half their blocks are sky, sensor noise only
+    n, m, lt, T = 200, 300, 3e-5, 0.01
+    r, c = np.mgrid[0:n, 0:m].astype(float)
+    g = np.random.default_rng(4)
+
+    def read(t0):
+        t = t0 + (r - (n - 1) / 2) * lt
+        return np.where(r < 130, 0.8 + 0.1 * r / n, _cosines(7, r, c - 4000.0 * t)) + g.normal(0, 0.004, (n, m))
+
+    e = R.rs_estimate_motion(read(0.0), read(T), T, lt)
+    assert e["blocks_skipped"]["blank"] > 40
+    assert e["motion"][0]["velocity_px_s"] == pytest.approx((0.0, 4000.0), abs=12)
+
+
+@pytest.mark.parametrize("dtype, top", [(np.uint8, 255), (np.uint16, 65535), (np.float32, 1.0)])
+def test_types_and_colour_give_the_same_picture(dtype, top):
+    img = np.stack([_texture(k) for k in range(3)], axis=2)
+    a = (img * top).astype(dtype) if top > 1 else img.astype(dtype)
+    for m in MOTIONS:
+        whole = R.rs_correct(a, m, LT)
+        ref = R.rs_correct(img, m, LT)
+        assert whole["image"].shape == img.shape and np.array_equal(whole["flags"], ref["flags"])
+        ok = ref["flags"] == 0
+        assert np.max(np.abs(whole["image"][ok] / top - ref["image"][ok])) < 1.1 / min(top, 255) + 1e-6
+        one = R.rs_correct(a[:, :, 1], m, LT)["image"]
+        assert np.allclose(whole["image"][:, :, 1], one, equal_nan=True, rtol=1e-12)
+
+
+def test_the_smallest_picture_works():
+    c = R.rs_correct(np.arange(16.0).reshape(4, 4), {"kind": "translation", "velocity_px_s": (0.0, 0.0)}, LT)
+    assert np.array_equal(c["image"], np.arange(16.0).reshape(4, 4)) and not c["flags"].any()

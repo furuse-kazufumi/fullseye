@@ -27,6 +27,16 @@ from two pictures of the same scene a known time apart (block matching, least sq
 be straight: the vibration along the columns (bending of the edge, sinusoid fitted over a grid of frequencies),
 and with the edge's true angle also the translation along the columns.
 
+Where to find ``line_time_s``. In an industrial camera's data sheet it is the "line period", "row time", "line
+readout time" or "sensor readout time / rows" (some give it as the step of the exposure time). Take the value for the
+pixel format and link speed in use: a slower format or cable makes it longer. If only the frame's readout time is
+given, divide it by the number of rows *read* (with binning or a region of interest, those rows). ``1 / frame rate /
+rows`` is only right when the camera runs at its highest rate; at any lower rate it is too long. To measure it, take
+a picture of a plain surface lit by an LED driven at a known frequency f (1 kHz, exposure well below 1 ms): the bands
+are ``P`` rows apart and ``line_time_s = 1 / (f P)``. Under a global shutter every row is exposed at once: the
+picture is not distorted and none of this is needed (the data sheet says "global shutter"; no bands appear in the
+test above). A flash in a dark room, shorter than the time in which all rows are exposed together, does the same.
+
 What it does not do: motion blur within a row's exposure, lens distortion, a speed that changes faster than the
 model. The notes give the errors measured, also outside the model.
 """
@@ -388,7 +398,8 @@ def rs_correct(image, motion, line_time_s, *, reference_row=None, depth=None, de
     known = e_motion > 0 or e_time > 0 or any("sd" in m for m in ms)
     error = np.sqrt((e_motion * per_motion) ** 2 + (e_time * per_time) ** 2 + from_sd ** 2) if known else None
     if ok.any():
-        notes.append("a wrong motion or line time does not show in the picture: every 1 %% of error in the motion "
+        notes.append("a wrong motion or line time, or a speed that changes within the picture, does not show in the "
+                     "result: every 1 %% of error in the motion "
                      "leaves up to %.3g px, every 1 %% in the line time up to %.3g px%s"
                      % (percent["motion"], percent["line_time"],
                         "; with the uncertainties given, up to %.3g px (position_error_px)" % float(error[ok].max())
@@ -431,8 +442,15 @@ def _follow(p, size_hw, T, lt, ref, r, c):
 
 
 def _texture_kind(p):
-    """'' for a block that fixes a 2-D shift, else 'blank' or 'stripes'."""
+    """'' for a block that fixes a 2-D shift, else 'blank' (also: nothing but sensor noise, as in a clear sky) or
+    'stripes'."""
     if p.std() < 1e-6:
+        return "blank"
+    y, x = np.mgrid[-1:1:p.shape[0] * 1j, -1:1:p.shape[1] * 1j]
+    q = p - p.mean()
+    q = q - x * (q * x).sum() / (x * x).sum() - y * (q * y).sum() / (y * y).sum()
+    # anything seen through a lens is alike from a pixel to the next, sensor noise is not
+    if max(np.mean(q[1:] * q[:-1]), np.mean(q[:, 1:] * q[:, :-1])) < 0.3 * np.mean(q * q):
         return "blank"
     gr, gc = np.gradient(p)
     ev = np.linalg.eigvalsh([[np.mean(gr * gr), np.mean(gr * gc)], [np.mean(gr * gc), np.mean(gc * gc)]])
@@ -480,11 +498,21 @@ def _solve(centres, shifts, p, shape, T, lt, ref, turning):
         q[k] += h[k]
         r1, c1 = _follow(q, shape, T, lt, ref, r, c)
         J[:, 0, k], J[:, 1, k] = (r1 - r0) / h[k], (c1 - c0) / h[k]
-    left = shifts - np.median(shifts, axis=0)
+    # start from the motion that most blocks agree on, tried from pairs of blocks: many may hold noise only
+    pick = np.random.default_rng(0).integers(0, len(r), (300, 2))
+    JJ = J[pick].reshape(len(pick), 4, n)
+    try:
+        tries = np.linalg.solve(np.einsum("kij,kil->kjl", JJ, JJ) + 1e-9 * np.trace(J[0].T @ J[0]) * np.eye(n),
+                                np.einsum("kij,ki->kj", JJ, shifts[pick].reshape(len(pick), 4))[..., None])[..., 0]
+    except np.linalg.LinAlgError:
+        tries = np.linalg.lstsq(J.reshape(-1, n), shifts.ravel(), rcond=None)[0][None]
+    off = np.sum((shifts[None] - np.einsum("bij,kj->kbi", J, tries)) ** 2, axis=2)
+    left = shifts - J @ tries[int(np.argmax(np.sum(np.exp(-off / (2 * 0.5 ** 2)), axis=1)))]
     keep = np.ones(len(r), bool)
     for _ in range(10):
         dist = np.hypot(left[:, 0], left[:, 1])
-        new = dist <= max(3.0 * 1.4826 * float(np.median(dist)) / 1.1774, 0.2)
+        near = dist[dist <= 2.0]
+        new = dist <= max(3.0 * 1.4826 * float(np.median(near)) / 1.1774 if near.size else 0.0, 0.2)
         if new.sum() < n:
             break
         dp = np.linalg.lstsq(J[new].reshape(-1, n), shifts[new].ravel(), rcond=None)[0]
@@ -520,7 +548,7 @@ def rs_estimate_motion(image_a, image_b, frame_interval_s, line_time_s, *, model
     by phase correlation and the motion is fitted with the time at which each row was read, three times over with
     the second picture resampled along the motion found. The motion carries a standard deviation
     (``velocity_sd_px_s``, ``omega_sd_deg_s``) from the scatter of the blocks; :func:`rs_correct` turns it into
-    ``position_error_px``. It covers scatter, not a wrong *line_time_s* or a motion of another kind.
+    ``position_error_px``. It covers the scatter of the blocks kept, not a wrong *line_time_s* or a motion of another kind.
 
     *moving* (bool (H, W), True on the part in *image_a*): only blocks fully on the part are used. Give it when a
     part moves in front of a background that stands still; take *block_px* well below the part's size. *read_from*
@@ -584,10 +612,9 @@ def rs_estimate_motion(image_a, image_b, frame_interval_s, line_time_s, *, model
         p, left, keep, cov = _solve(centres, shifts, p, a.shape, T, lt, ref, turning)
     n = len(shifts)
     rms = float(np.sqrt(np.mean(np.sum(left ** 2, axis=1))))
-    typical = float(np.median(np.hypot(left[:, 0], left[:, 1])))
-    # through noise alone the matches scatter over some pixels, and many blocks have no clear peak at all
-    faint = skipped["no peak"] > 0.25 * (n + skipped["no peak"])
-    if keep.sum() < 6 or typical > size / 10.0 or (faint and typical > size / 25.0):
+    # matches of noise scatter over many pixels: hardly any block comes within half a pixel of a common motion
+    agree = int(np.sum(np.hypot(left[:, 0], left[:, 1]) < 0.5))
+    if keep.sum() < 6 or (agree < max(6, 0.15 * n) and _smooth_part(centres, left, a.shape) < 0.1 + 6.0 / n):
         raise ValueError("%s: the %d blocks agree on no motion (RMS misfit %.1f px): noise without a pattern, two "
                          "pictures of different scenes, or a shift too large to follow" % (op, n, rms))
     # neighbouring blocks share pixels, so they count for fewer; 0.01 px is what the matching itself leaves
@@ -621,14 +648,11 @@ def rs_estimate_motion(image_a, image_b, frame_interval_s, line_time_s, *, model
                      "part's. Give moving= (True on the part)" % others)
     elif others > 0.2 * n:
         notes.append("%d of %d blocks do not follow the motion given and were left out of it: parts move "
-                     "differently (a still background, depth, several objects)? Give moving= (True on the part)"
-                     % (others, n))
+                     "differently (a still background, depth, several objects)? The motion and its deviation hold for the "
+                     "blocks kept. Give moving= (True on the part)" % (others, n))
     if rms > 0.5:
         # noise scatters from block to block; a motion of another kind leaves a misfit that is smooth over the picture
-        y, x = centres[:, 0] / H - 0.5, centres[:, 1] / W - 0.5
-        Q = np.column_stack([np.ones(n), y, x, y * y, x * y, x * x])
-        smooth = Q @ np.linalg.lstsq(Q, left, rcond=None)[0]
-        if np.sum(smooth ** 2) > (0.1 + 6.0 / n) * np.sum(left ** 2):
+        if _smooth_part(centres, left, a.shape) > 0.1 + 6.0 / n:
             notes.append("the blocks do not fit one %s (RMS misfit %.2f px, changing smoothly over the picture): the "
                          "motion is not constant, or parts move differently (depth, several objects)" % (model, rms))
         elif others <= 0.2 * n:
@@ -638,6 +662,14 @@ def rs_estimate_motion(image_a, image_b, frame_interval_s, line_time_s, *, model
             "blocks_skipped": skipped, "notes": notes,
             "checked": ["%d blocks of %d px matched by phase correlation, %s by least squares with the time of each "
                         "row" % (n, size, model)]}
+
+
+def _smooth_part(centres, left, shape):
+    """The share of the misfit that a quadratic over the picture explains (about 6 / n for noise)."""
+    y, x = centres[:, 0] / shape[0] - 0.5, centres[:, 1] / shape[1] - 0.5
+    Q = np.column_stack([np.ones(len(y)), y, x, y * y, x * y, x * x])
+    fit = Q @ np.linalg.lstsq(Q, left, rcond=None)[0]
+    return float(np.sum(fit ** 2) / max(np.sum(left ** 2), 1e-30))
 
 
 def _whole_shift(a, b, moving, T, lt):
