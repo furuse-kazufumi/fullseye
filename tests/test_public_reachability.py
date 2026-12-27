@@ -653,7 +653,7 @@ def test_pending_exposure_shrinks_when_fixed():
 #   (独立の点検の直しの前の値) _HIDDEN_FUNCTIONS_TODAY = 2212
 # 2026-12-27 数式の点検の直し: +6。formula_units の 4(単位の換算の内側)、formula_ops の typeset_page(頁を開く時に組む)と plain_symbol。
 # 2026-12-27 native_kernels.try_*(関数の中から呼ぶ Rust 経路 10 本): 2158 → 2168(+10)。
-_HIDDEN_FUNCTIONS_TODAY = 2325
+_HIDDEN_FUNCTIONS_TODAY = 2330
 
 
 def _hidden_total():

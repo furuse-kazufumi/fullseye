@@ -54,7 +54,7 @@ def _terms(pairs, digits, errors=None):
 
 def _plain_number(value, digits):
     from formula_fill import Filled
-    return Filled._written(value, digits)
+    return float(Filled._written(value, digits))
 
 
 def _line(r, digits, names):

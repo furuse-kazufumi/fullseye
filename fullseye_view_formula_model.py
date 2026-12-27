@@ -67,6 +67,17 @@ def word(text, lang="en"):
 _READ = ("equation", "align", "alignat", "flalign", "eqnarray", "gather", "multline", "displaymath", "math")
 
 
+def _one_line(text):
+    """A ``multline`` as one formula: its own ``\\\\`` go, those of a matrix inside it stay."""
+    out, depth = [], 0
+    for part in re.split(r"(\\begin\{[^{}]*\}|\\end\{[^{}]*\}|\\\\(?:\*|(?=\s*\[))(?:\s*\[[^\]]*\])?|\\\\|\\shove(?:left|right)(?![A-Za-z])|\\.)", text, flags=re.S):
+        depth += part.startswith("\\begin{") - part.startswith("\\end{")
+        if depth == 0 and part.startswith("\\\\"):
+            part = " "
+        out.append("" if part.startswith("\\shove") else part)
+    return "".join(out).strip()
+
+
 def read_tex(source):
     """``(formulas, note)`` of a small ``.tex`` text: every ``\\[..\\]``, ``$$..$$`` and equation or align block; without any of them the whole text is one formula.
     ``note`` names every other environment and its line, so that nothing is left out in silence.     Nothing is run and no other file is read."""
@@ -94,6 +105,8 @@ def read_tex(source):
         if m[3] in ("align", "alignat", "flalign", "eqnarray", "gather"):
             name = "gathered" if m[3] == "gather" else "aligned"
             inside = "\\begin{%s} %s \\end{%s}" % (name, inside, name)
+        if m[3] == "multline":                                                            # 1 本の式を折っただけなので、つなぐ
+            inside = _one_line(inside)
         if inside:
             found.append(inside)
     if not found and (body or "\\documentclass" in source):
@@ -206,7 +219,7 @@ class Line:
         self.entry, self.label, self.filled, self.owner = entry, entry.get("label", ""), None, {}
         Node = formula_tree.Node
         if "values" in entry:
-            f = self.filled = formula_fill.Filled(entry["latex"], entry["values"], entry["unit"], entry["name"], entry["digits"], entry.get("answer"), entry["units"])
+            f = self.filled = formula_fill.Filled(entry["latex"], entry["values"], entry["unit"], entry["name"], entry["digits"], entry.get("answer"), entry["units"], again=True)
             answer, below = formula_tree.parse(f.answer).kids, f.below
             self.owner = {**f.owner, **{id(n): "=" for k in [*f.left, *answer] for n in k.walk()}}      # "=" は答えの記号
             sign = Node("sym", text="=" if f.sign == "=" else "≈", cls="rel")
@@ -216,7 +229,7 @@ class Line:
             else:
                 self.steps = [("formula", [], None, f.right.kids), ("with values", [], equal, f.filled.kids), ("answer", [], sign, answer)]
         else:
-            tree, below = formula_tree._split_lines(formula_tree.parse(entry["latex"]))
+            tree, below = formula_tree._split_lines(formula_tree.again(entry["latex"]))
             tree = tree.kids
             at = next((i for i, k in enumerate(tree) if k.kind == "sym" and k.cls == "rel" and i), None)
             if at is None or at == len(tree) - 1:
@@ -414,7 +427,7 @@ def write(path, lines, title=""):
 def tex(lines):
     """The formulas as a piece of LaTeX, with the packages that it needs in the first lines."""
     import formula_tree
-    need = sorted({p for line in lines for p in formula_tree.packages(formula_tree.parse(line.latex))})
+    need = sorted({p for line in lines for p in formula_tree.packages(formula_tree.again(line.latex))})
     head = "".join("%% \\usepackage{%s}\n" % p if p != "CJK" else "% Japanese and Chinese letters need XeLaTeX or LuaLaTeX with a package such as xeCJK or luatexja\n" for p in need)
     return head + "".join("\\[\n%s\n\\]\n" % line.latex for line in lines)
 

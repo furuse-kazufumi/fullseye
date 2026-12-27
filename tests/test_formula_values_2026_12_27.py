@@ -22,7 +22,7 @@ def near(x, rel=2.3e-10):
 
 def value_of(text):
     """値だけの式を計算する。"""
-    return formula_fill._Eval(lambda n: None, text).row(parse(text)).v
+    return formula_fill._Eval(lambda n: None, text).row(parse(text)).v + 0.0
 
 
 def test_three_steps_of_the_circularity():
