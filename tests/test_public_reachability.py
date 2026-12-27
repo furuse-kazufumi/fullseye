@@ -259,7 +259,7 @@ _INTERNAL = {
     "fullseye_time_words": 1, "fullseye_view_cube": 4,
     # ★2026-12-27(feat/formula): 数式を組む部品。利用者の入口は台帳の formula_* / annotate_formula / result_latex / op_formula、
     #   `import formula` の write_formula_docx など、fullseye.show(kind="formula")。下はその内側(読む・組む・値を入れる・書く・窓)。
-    "formula_fill": 7, "formula_report": 5, "formula_results": 1, "formula_set": 13, "formula_tree": 12, "formula_units": 4,
+    "formula_fill": 7, "formula_report": 5, "formula_results": 1, "formula_set": 13, "formula_tree": 17, "formula_units": 4,
     "fullseye_view_formula_model": 11, "fullseye_view_formula_pane": 1,
 }
 
@@ -653,6 +653,8 @@ def test_pending_exposure_shrinks_when_fixed():
 #   (独立の点検の直しの前の値) _HIDDEN_FUNCTIONS_TODAY = 2212
 # 2026-12-27 数式の点検の直し: +6。formula_units の 4(単位の換算の内側)、formula_ops の typeset_page(頁を開く時に組む)と plain_symbol。
 # 2026-12-27 native_kernels.try_*(関数の中から呼ぶ Rust 経路 10 本): 2158 → 2168(+10)。
+# 2026-12-28 1.3.8 の枝を合わせた木で数え直した値: 2330。数式の組み立て・Rust の核の呼び口・新しいモジュールの内側の部品で、op は台帳に載せて数から外した。
+#   formula_tree は 12 → 17(関数の引数の範囲・並んだ数の決まり。値・MathML・Office が同じ 1 つを使う内側の部品)。
 _HIDDEN_FUNCTIONS_TODAY = 2330
 
 
