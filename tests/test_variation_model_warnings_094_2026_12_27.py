@@ -26,9 +26,10 @@ def _old_mask(img, model, k=3.0):
     return (np.abs(img - model["mean"]) > k * model["std"] + 1e-6).astype(np.float64)
 
 
-def test_the_masks_are_the_same_as_before_and_the_model_counts_its_images():
+def test_a_model_without_n_gives_the_masks_of_before():
     m = I.create_variation_model(_good(10))
     assert m["n"] == 10
+    m = {"mean": m["mean"], "std": m["std"]}
     for img in (_part() + np.random.default_rng(5).normal(0, 0.01, (H, W)), _part(gain=1.1), _part(dc=1.0)):
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")

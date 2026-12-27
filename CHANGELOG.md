@@ -80,6 +80,19 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   are flagged. The docstrings give the numbers above and say to decide on the size of the flagged blobs,
   not on any flagged pixel. The masks are the same as before.
 
+### Variation model: k keeps its false rate with few good images (default answers change)
+
+- `compare_variation_model` and `compare_ext_variation_model` widen the band for a model that records how
+  many good images it was made from (`n`, from `create_variation_model`): the prediction interval
+  `t_{n-1}` quantile x sqrt(1 + 1/n) on the sample standard deviation, at the same two-sided false rate
+  as `k` standard deviations of a known normal spread. At `k = 3` the band is 27.2 / 4.53 / 3.39 times the
+  stored standard deviation for 3 / 10 / 30 images (was 3). A model without `n` gives the masks of before.
+- Before and after on the synthetic part (noise 0.01, 20 runs each): pixels flagged on a good part with
+  3 / 10 / 30 good images 16.7 / 2.36 / 0.68 % before, 0.27 / 0.26 / 0.26 % now (3 sigma is 0.27 %). A
+  2 x 2 px dark spot of 0.1 is found in 20 / 20 / 20 runs before and 13 / 20 / 20 now: with 3 good images
+  the band is wide and small defects are missed, as the statistics say. A 1 px shift of a good part flags
+  3.3 % (was 5.4 %), 10 % more light 55 % (was 64 %).
+
 ### Colour from a spectrum
 
 - The note of the default D65 curve gives its chromaticity and the colour differences against the CIE table.
