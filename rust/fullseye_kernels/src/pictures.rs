@@ -24,7 +24,6 @@ mod alife_sandpile;
 mod alife_turing;
 mod alife_wolfram1d;
 mod aug_barrel;
-mod aug_motion_blur;
 mod aug_rolling_shutter;
 mod aug_vignette;
 mod cubic_coefficients;
@@ -228,17 +227,6 @@ const KERNELS: &[Entry] = &[
     }),
     ab("alife_lenia", |w, out| {
         alife_lenia::kernel(
-            w.values,
-            w.height,
-            w.width,
-            w.settings[0],
-            w.settings[1],
-            out,
-        );
-        Ok(())
-    }),
-    ab("aug_motion_blur", |w, out| {
-        aug_motion_blur::kernel(
             w.values,
             w.height,
             w.width,

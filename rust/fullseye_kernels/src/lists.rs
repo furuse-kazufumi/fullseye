@@ -45,7 +45,6 @@ mod splat;
 mod spline_basis;
 mod text_rows;
 mod window_scores;
-mod zernike;
 
 use crate::Error;
 
@@ -579,7 +578,9 @@ const KERNELS: &[Entry] = &[
         kernel: |w, out| {
             let n = w.lists[0].len();
             need(n >= 2 && out.len() == 1 + 3 * n)?;
-            profile_edges::kernel(w.lists[0], out);
+            if !profile_edges::kernel(w.lists[0], out) {
+                return Err(Error::Number);
+            }
             Ok(())
         },
     },
@@ -646,23 +647,6 @@ const KERNELS: &[Entry] = &[
             if !point_features::kernel(w.lists[0], w.lists[1], &names, k, bins, out) {
                 return Err(Error::Number);
             }
-            Ok(())
-        },
-    },
-    // radius, angle; highest order; out: every polynomial, one after the other
-    Entry {
-        name: "zernike",
-        takes: (2, 1),
-        finite: true,
-        kernel: |w, out| {
-            let (n, order) = (w.lists[0].len(), w.count(0)?);
-            if order > 12 {
-                return Err(Error::Number);
-            }
-            need(
-                w.lists[1].len() == n && out.len() == product(&[(order + 1) * (order + 2) / 2, n])?,
-            )?;
-            zernike::kernel(w.lists[0], w.lists[1], order, out);
             Ok(())
         },
     },

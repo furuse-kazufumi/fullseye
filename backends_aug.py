@@ -256,10 +256,6 @@ def aug_motion_blur(v, a, b):
     darken. Energy-preserving (kernel sums to 1)."""
     x = _img(v)
     a, b = _k(a), _k(b)
-    import native_kernels
-    done = native_kernels.try_picture("aug_motion_blur", x, (a, b), bits=False)
-    if done is not None:
-        return done
     H, W = x.shape[:2]
     L = _odd(3 + 20.0 * a, min(H, W))
     if L <= 1:

@@ -223,7 +223,8 @@ def try_run_shapes(region, row, start, end, shape):
 
 
 def try_line_edges(image, centres, normals, half, sigma):
-    """``metrology._edge_on_profile`` for many lines: (n, 3) with row, column and grey difference, nan where there is no edge."""
+    """``metrology._edge_on_profile`` for many lines: (n, 3) with row, column and grey difference, nan where there is no edge,
+    inf where two edges are equally strong within rounding: ask ``_edge_on_profile`` there."""
     function, mode = _kernel("line_edges", len(centres))
     if function is None or not (math.isfinite(half) and math.isfinite(sigma)):
         return None
@@ -235,7 +236,7 @@ def try_line_edges(image, centres, normals, half, sigma):
     lines = np.column_stack([np.asarray(centres, np.float64), np.asarray(normals, np.float64)])
     out = np.empty((len(lines), 3))
     used, _ = _run("line_edges", function, mode, np.ascontiguousarray(image),
-                   np.ascontiguousarray(lines), max(0, math.ceil(half)), weights, out)
+                   np.ascontiguousarray(lines), max(0, math.ceil(half)), weights, out, bits=False)
     return out if used else None
 
 

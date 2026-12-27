@@ -18,6 +18,8 @@
 """
 from __future__ import annotations
 
+import math
+
 import native_kernels
 import numpy as np
 from lazy_scipy import lazy_attribute, ndimage
@@ -365,7 +367,7 @@ def apply_metrology_model(model, image, measure_length=6.0, sigma=1.0, threshold
         found = native_kernels.try_line_edges(img, ref, nrm, measure_length, sigma)
         pts, amps, side = [], [], []
         for k, ((r0, c0), (dr, dc)) in enumerate(zip(ref, nrm)):
-            if found is None:
+            if found is None or math.isinf(found[k, 2]) or abs(abs(found[k, 2]) - threshold) <= 2.3e-10 * abs(threshold):
                 e = _edge_on_profile(img, r0, c0, dr, dc, half=measure_length, sigma=sigma)
             else:
                 e = None if found[k, 2] != found[k, 2] else tuple(found[k].tolist())

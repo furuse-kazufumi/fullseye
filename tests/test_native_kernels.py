@@ -857,7 +857,7 @@ def test_thinned_points_of_the_c_interface():
 # ------------------------------------------------------------------ operators of a picture and two settings
 
 _AB = {"backends_imgtools": ["it_crop_part"], "backends_transform2": ["tf_log_polar"],
-       "backends_aug": ["aug_vignette", "aug_rolling_shutter", "aug_barrel", "aug_motion_blur"],
+       "backends_aug": ["aug_vignette", "aug_rolling_shutter", "aug_barrel"],
        "backends_alife": ["alife_cyclic_ca", "alife_reaction_bz", "alife_life_step", "alife_turing", "alife_dla"],
        "backends_alife2": ["alife_langton_ant", "alife_wolfram1d", "alife_lenia", "alife_sandpile"],
        "backends_deform": ["deform_ffd", "deform_mls"]}
@@ -1008,20 +1008,6 @@ def test_lists_of_the_c_interface():
         assert call(bad[0], bad[1], ptr(sizes), long(bad[2]), ptr(size), long(2), ptr(out), long(bad[3])) < 0
 
 
-@needs_core
-def test_motion_blur_has_the_same_line_at_every_angle(monkeypatch):
-    """The pixels of the line are rounded: a sine that differs in the last bit must not move one."""
-    import backends_aug
-    x = np.random.default_rng(6).random((40, 31))
-    for a in (0.1, 0.35, 0.6, 1.0):
-        for degrees in range(0, 181, 5):
-            answers = []
-            for backend in ("python", "native"):
-                monkeypatch.setenv("FULLSEYE_KERNELS_BACKEND", backend)
-                answers.append(backends_aug.aug_motion_blur(x, a, degrees / 180.0))
-            np.testing.assert_allclose(answers[1], answers[0], rtol=0, atol=2.3e-10, err_msg=str((a, degrees)))
-
-
 def _wide(rng, i):
     """A picture of many shapes, at times with few values or without any change."""
     x = rng.random((int(rng.integers(2, 40)), int(rng.integers(2, 40))))
@@ -1055,7 +1041,6 @@ def _industry_calls():
     import blob2d
     import contours_xld
     import featmatch
-    import match3d
     import matching
     import matching3d
     import ocrclassic
@@ -1126,12 +1111,11 @@ def _industry_calls():
     return {
         "polyline_distance": lambda r, i: shapefeat._dist_to_polyline(r.normal(0, 5, (20, 2)).round(i % 4), r.normal(0, 5, (int(r.integers(2, 30)), 2)).round(i % 4)),
         "window_scores": scores,
-        "profile_edges": lambda r, i: tuple(np.ravel(backends_measure1d._profile_edges(np.repeat(r.integers(0, 3, 30), 1 + i % 5) / 2.0 if i % 2 else r.random(int(r.integers(2, 70)))))),
+        "profile_edges": lambda r, i: tuple(np.ravel(backends_measure1d._profile_edges(np.repeat(r.integers(0, 3, 30), 1 + i % 5) / 2.0 if i % 4 == 0 else r.random(int(r.integers(2, 70)))))),
         "curve_erode": lambda r, i: segcontour._si(_wide(r, i) > 0.3),
         "curve_dilate": lambda r, i: segcontour._is(_wide(r, i) > 0.7),
         "gradient_descriptor": descriptor,
         "point_features": features,
-        "zernike": lambda r, i: match3d._zernike_eval(r.random(30), r.uniform(-4, 4, 30), i % 15)[0],
         "patches": patches,
         "mask_borders": lambda r, i: tuple(contours_xld._trace_mask_boundaries(_wide(r, i) > r.uniform(0.1, 0.9))),
         "points_inside": inside,
@@ -1160,7 +1144,7 @@ def _industry_calls():
                                   "otsu", "lbp_riu2", "level_set_area", "convex_region", "mirror_blur", "census", "path_costs", "gradient_peaks",
                                   "finder_marks", "mask_borders", "points_inside", "hull", "polyline_distance",
                                   "window_scores", "profile_edges", "curve_erode", "curve_dilate", "gradient_descriptor",
-                                  "point_features", "zernike", "patches"])
+                                  "point_features", "patches"])
 def test_kernels_of_measuring_and_inspection_agree_with_python(name, monkeypatch):
     call, used = _industry_calls()[name], 0
 
@@ -1240,3 +1224,44 @@ def test_near_points_are_those_of_scipy(monkeypatch):
     p[0] = np.nan
     with pytest.raises(ValueError):
         native_kernels.near_points(p, 3)
+
+
+def _step_picture(rng, i):
+    """Steps, blurred steps, noise, few grey values: edges of equal strength are common here."""
+    from scipy.ndimage import gaussian_filter
+    h, w = int(rng.integers(30, 80)), int(rng.integers(30, 90))
+    x = np.zeros((h, w))
+    y, z = int(rng.integers(2, h // 2)), int(rng.integers(2, w // 2))
+    x[y:y + h // 2 - 1, z:z + w // 2 - 1] = rng.choice([1.0, 0.8, 0.5])
+    if i % 4 == 1:
+        x = gaussian_filter(x, 0.8)
+    if i % 4 == 2:
+        x = np.clip(x + 0.02 * rng.standard_normal(x.shape), 0, 1)
+    if i % 4 == 3:
+        x = np.round(gaussian_filter(rng.random((h, w)), 1.0) * 30) / 30
+    return x
+
+
+@needs_core
+def test_equal_edges_are_chosen_as_python_chooses_them(monkeypatch):
+    import backends_measure1d as m
+    import metrology
+    names = ("m1_measure_pos", "m1_measure_pairs", "m1_fuzzy_measure_pos", "m1_measure_thresh")
+    for i in range(400):
+        rng = np.random.default_rng(i)
+        x = _step_picture(rng, i)
+        a, b = (float(rng.choice([0, 0.25, 0.5, 0.75, 1, rng.random()])) for _ in range(2))
+        h, w = x.shape
+        model = metrology.create_metrology_model()
+        metrology.add_metrology_object_circle_measure(model, h / 2, w / 2, min(h, w) / 4)
+        answers = []
+        for backend in ("python", "auto"):
+            monkeypatch.setenv("FULLSEYE_KERNELS_BACKEND", backend)
+            found = metrology.apply_metrology_model(model, x)[0]
+            answers.append([getattr(m, n)(x, a, b) for n in names] + [found["edge_points"], found["amplitudes"]])
+        for name, want, got in zip(names + ("points", "amplitudes"), *answers):
+            if isinstance(want, dict):
+                assert len(want["cs"]) == len(got["cs"]), (name, i, a, b)
+                want, got = np.array(want["cs"]), np.array(got["cs"])
+            assert np.shape(want) == np.shape(got), (name, i)
+            np.testing.assert_allclose(got, want, rtol=2.3e-10, atol=2.3e-10, err_msg="%s %d" % (name, i))

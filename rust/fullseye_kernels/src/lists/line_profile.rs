@@ -54,6 +54,11 @@ pub(super) fn kernel(
         return;
     }
     let length = tmax - tmin;
+    if (length - 2.0).abs() < 1e-9 || (length.fract() - 0.5).abs() < 1e-9 {
+        // rounding decides the number of samples
+        out[0] = f64::NAN;
+        return;
+    }
     if length < 2.0 {
         return;
     }

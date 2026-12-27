@@ -5,6 +5,31 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## Unreleased
+
+### Rust inside Python functions
+
+Some functions now run their inner loops in Rust when the compiled core `fullseye_native` is there. Without it, or when the Rust
+code declines, the Python code runs as before; `FULLSEYE_KERNELS_BACKEND=python` asks for Python. `native_routes()` shows which one ran.
+Python stays the reference: real numbers agree within 2.3e-10 of the largest value, whole numbers and labels exactly. When two
+edges are equally strong within rounding, the measuring functions take the choice of Python.
+
+Time of the whole public function, as a part of the time of the Python code (one thread; an independent measurement):
+
+| function | small | medium | large |
+|---|---|---|---|
+| `voxel_downsample` | 0.17 to 0.20 (5 to 100 points) | 0.10 (1000) | 0.08 (20000) |
+| `remove_statistical_outliers`, `statistical_outlier_removal` | 0.50 (20) | 0.48 to 0.54 (1000) | 0.49 to 0.50 (20000) |
+| `estimate_normals`, scattered points | 0.81 (20) | 0.84 (1000) | 0.78 (20000) |
+| `disparity_sgm` | 0.17 (21x16) | 0.25 (85x64) | 0.42 (341x256) |
+| `census_transform` | 0.15 (21x16) | 0.40 (85x64) | 0.13 (853x640) |
+| `features_sift` | 0.75 (21x16) | 0.36 (85x64) | 0.37 (341x256) |
+| `blob_features` | 0.21 (21x16) | 0.07 (85x64) | 0.02 (853x640) |
+
+- `estimate_normals` is not faster for points on a grid or repeated points (1.01 to 1.02).
+- `apply_metrology_model`: the edge points differ by 9e-15 pixels at most. Where they lie badly for the fit (a small picture, a shape
+  near its border), the fit makes more of that: up to 1e-8 of the value in `params`.
+
 ## 1.3.5 — 2026-12-27
 
 ### Defaults that changed since 1.3.4

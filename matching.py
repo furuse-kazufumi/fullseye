@@ -95,8 +95,8 @@ def _ncc_exact_windows(out, img, t0, coordinates, h, w, *, local_scale=False):
     if not len(coordinates):
         return
     import native_kernels
-    # the kernel looks at the whole picture first: not worth it for a few windows
-    if not local_scale and img.dtype == np.float64 and 2 * len(coordinates) * h * w >= img.size:
+    # the kernel looks at the whole picture first: not worth it for a few windows or a large picture
+    if not local_scale and img.dtype == np.float64 and img.size <= 2 * len(coordinates) * h * w and img.size < 65536:
         done = native_kernels.try_lists("window_scores", [img, t0, coordinates], (*img.shape, h, w), len(coordinates), bits=False)
         if done is not None:
             out[coordinates[:, 0], coordinates[:, 1]] = done
