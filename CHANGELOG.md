@@ -5,6 +5,16 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## Unreleased (1.3.7)
+
+### `sph_dam_break_1d`: the default `kappa` is 1.0 instead of 1.3
+
+- With evenly spaced particles the kernel sums to exactly 1 for a whole-number `kappa`, and to 1.0034 for 1.3. That made still
+  water 0.34 % too deep and the momentum 2.26 % too large at every number of particles, so the error stopped shrinking.
+- Before and after (h0 0.1 m, t 0.2 s, 1600 particles): mean depth error 0.377 % of h0 before, 0.028 % now; momentum +2.26 %
+  before, 0.00 % now; the first particle is 0.72 % behind `ritter_dam_break`'s `lead_particle` before, 0.88 % now (400
+  particles: 2.15 % before, 1.07 % now). Pass `kappa=1.3` for the old values.
+
 ## Unreleased (1.3.6)
 
 ### Defaults that changed since 1.3.5
