@@ -21,6 +21,7 @@ __all__ = ["soft_solid_mesh", "soft_box_mesh", "soft_mesh_quality"]
 
 _TET_FACES = np.array([[1, 2, 3], [0, 3, 2], [0, 1, 3], [0, 2, 1]])   # outward for positive volume
 _MAX_POINTS = 60_000
+_GROWTH = 0.45             # how much longer the edges get per mm of distance from a refined place
 
 
 def _positive(value, name: str) -> float:
@@ -312,34 +313,34 @@ def _size(h, refine):
     def size(P):
         out = np.full(len(P), h)
         for c, r, e in spots:
-            out = np.minimum(out, e + 0.45 * np.maximum(np.linalg.norm(P - c, axis=1) - r, 0.0))
+            out = np.minimum(out, e + _GROWTH * np.maximum(np.linalg.norm(P - c, axis=1) - r, 0.0))
         return out
 
-    return size, min([h] + [e for _, _, e in spots])
+    return size, min([h] + [e for _, _, e in spots]), spots
 
 
-def _lattice(lo, hi, h, hmin, size):
+def _lattice(lo, hi, h, hmin, size, spots):
     """Body-centred cubic points; near refined places lattices of half, a quarter ... of the edge length."""
     from scipy.spatial import cKDTree
     levels = 1 + int(np.ceil(np.log2(h / hmin) - 1e-9))
     done = np.zeros((0, 3))
     for j in reversed(range(levels)):                    # finest first
         e = max(h / 2 ** j, hmin)
-        l, u = lo, hi
-        if j:                                            # the box in which this level is wanted
-            G = _bcc(lo, hi, max(h / 2, (np.prod(hi - lo) / 2e5) ** (1 / 3)))
-            m = size(G) < 1.42 * e + 0.5 * h
-            if not m.any():
+        boxes = [(lo, hi)]
+        if j:                                            # around every place, as far as this level is wanted
+            reach = [(c, r + max(1.42 * e - f, 0.0) / _GROWTH + e) for c, r, f in spots if f < 1.42 * e]
+            boxes = [(np.maximum(lo, c - q), np.minimum(hi, c + q)) for c, q in reach]
+        for l, u in boxes:
+            if np.any(u <= l):
                 continue
-            l, u = np.maximum(lo, G[m].min(axis=0) - h), np.minimum(hi, G[m].max(axis=0) + h)
-        if np.prod((u - l) / e) > 4e6:
-            raise ValueError("the refined region holds too many points; use a smaller radius_mm or a larger edge_mm there")
-        B = _bcc(l, u, e)
-        s = size(B)
-        B = B[(s >= 0.71 * e if j < levels - 1 else True) & (s < 1.42 * e if j else np.ones(len(B), bool))]
-        if len(done) and len(B):
-            B = B[cKDTree(done).query(B)[0] > 0.7 * e]
-        done = np.concatenate([done, B])
+            if np.prod((u - l) / e) > 4e6:
+                raise ValueError("the refined region holds too many points; use a smaller radius_mm or a larger edge_mm there")
+            B = _bcc(l, u, e)
+            s = size(B)
+            B = B[((s >= 0.71 * e) | (j == levels - 1)) & ((s < 1.42 * e) | (j == 0))]
+            if len(done) and len(B):
+                B = B[cKDTree(done).query(B)[0] > 0.7 * e]
+            done = np.concatenate([done, B])
     return done
 
 
@@ -630,7 +631,7 @@ class _Unlucky(ValueError):
 
 def _fill(V, F, vol0, h, feature_angle_deg, min_dihedral_deg, max_volume_error, curved, refine, seed):
     from scipy.spatial import cKDTree
-    size, hmin = _size(h, refine)
+    size, hmin, spots = _size(h, refine)
     rng = np.random.default_rng(seed)
     fe, corners = _sharp(V, F, float(feature_angle_deg))
     fixed = _feature_points(V, fe, corners, size)
@@ -640,7 +641,7 @@ def _fill(V, F, vol0, h, feature_angle_deg, min_dihedral_deg, max_volume_error, 
         raise ValueError(f"edge_mm={h:g} is too coarse: only {len(S)} points fit on the surface")
     ns, nf = len(S), len(fixed)
     N = np.concatenate([np.zeros((nf, 3)), nfree])     # direction of the surface at the surface points
-    B = _lattice(V.min(axis=0), V.max(axis=0), h, hmin, size)
+    B = _lattice(V.min(axis=0), V.max(axis=0), h, hmin, size, spots)
     B = B[cKDTree(S).query(B)[0] > 0.66 * size(B)]
     B = B[winding_number(B, V, F) > 0.5] if len(B) else B
     P = np.concatenate([S, B])
