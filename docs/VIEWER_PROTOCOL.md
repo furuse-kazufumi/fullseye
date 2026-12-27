@@ -212,13 +212,13 @@ Words for `do`: `where CONDITION`, `range COLUMN LOW HIGH`, `limits COLUMN=LOW..
 `zoom`, `layout`, `tool`. `where`, `range` and `limits` without anything remove it. `range` is added to a condition that is already there.
 
 A condition has numbers, names of columns, `+ - * /`, `abs()`, comparisons (also `200 <= area <= 800`), `and`, `or`, `not` and brackets.
-**Finding:** today it is read by the parser of Python and then checked against a list of what is allowed. A new viewer needs a small parser of its own; errors must
-still begin with `the condition cannot be read` for a mistake in the form and must name an unknown column.
+It is read by the small parser of `selectcond.py`; a viewer in another language needs one of its own. The error for a mistake in the form begins with `condition:` and
+says at which character; an unknown column is named.
 
 Colours of the outlines: passes (86, 182, 232); does not pass (150, 150, 150); outside of the limits (240, 100, 106); selected (224, 64, 251). With a
 condition, what does not pass is paler. `only on` shortens the table; the picture stays the same.
 Regions without a value in the column are last in both directions.
-A new result in the same window keeps condition, order, columns, zoom, and what is selected as far as those numbers still exist.
+A new result in the same window keeps columns and zoom. Condition, limits, order, and what is selected as far as those numbers still exist, stay when the result is of the same kind: the names are equal without their numbers (`part_01`, `part_02`), or the picture is the same. For another name they are removed, and come again when the person goes back to the earlier result. After `hold on` they always stay.
 Files: `.csv` and `.tsv` (numbers with 10 digits, units in the head), `.json` (all digits), `.png`.
 
 A picture window that is named as the source (`meta.source` = `window:NAME`) shows the selected regions, too.

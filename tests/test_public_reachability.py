@@ -637,7 +637,8 @@ def test_pending_exposure_shrinks_when_fixed():
 #   fullseye_view_features_board(描く側)。入口は show と windows("do", ..., what="where …" / "names")。内側の部品。
 #   2026-12-27 opsposetree 5(台帳の決まりの名前 call / get / info / missing と、facade が名前を 1 か所から読む public): 2228 → 2233。
 # 2026-12-27 領域の表の窓の「重なりで選ぶ」: 2228 → 2232(+4)。fullseye_view_pattern(窓なし)。同じ日に表示の割合の書き方 percent で 2233。見本から範囲を決める(fullseye_view_mt 6、judged 1)で 2240。入口は show(pattern=…) と windows("do", …, what="pattern …")。
-_HIDDEN_FUNCTIONS_TODAY = 2240
+# 2026-12-27 1.3.7 の枝を合わせた木で数え直した値: 2244(窓の枝の 2240 と、posetree の 5 のうち重なりを除いた分)。
+_HIDDEN_FUNCTIONS_TODAY = 2244
 
 
 def _hidden_total():
