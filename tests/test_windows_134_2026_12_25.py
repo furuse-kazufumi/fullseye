@@ -30,17 +30,26 @@ from test_show_2026_12_25 import _FLAGS, Desk, mcp, picture, wait_until  # noqa:
 from test_show_review_2026_12_25 import _mouse, pane  # noqa: F401 - fixture
 
 _VIEWER = """if 1:
-    import json, os, sys, tempfile
+    import json, os, sys, tempfile, time
     import fullseye_view_service as service
     from PySide6 import QtCore, QtGui, QtTest, QtWidgets
     service.STAY_SECONDS = 4                                     # a slow PC: it must not end before the first window comes
     note = os.path.join(tempfile.gettempdir(), "person.")
     run = QtWidgets.QApplication.exec
+    def text(path):
+        with open(path, encoding="utf-8") as file:
+            return file.read()
+    def insist(action, *paths):                                  # Windows refuses it for a moment while a virus scanner holds the file
+        for _ in range(100):
+            try:
+                return action(*paths)
+            except PermissionError:
+                time.sleep(0.05)
+        return action(*paths)
     def look():
         if os.path.exists(note + "do"):
-            with open(note + "do", encoding="utf-8") as file:
-                code = file.read()
-            os.unlink(note + "do")
+            code = insist(text, note + "do")
+            insist(os.unlink, note + "do")
             windows = {w.number: w for w in QtWidgets.QApplication.topLevelWidgets() if getattr(w, "number", 0)}
             def click(number, name):
                 window = windows[number]
@@ -52,7 +61,7 @@ _VIEWER = """if 1:
                 answer = "%s: %s" % (type(exc).__name__, exc)
             with open(note + "new", "w", encoding="utf-8") as file:
                 json.dump(answer, file)
-            os.replace(note + "new", note + "done")
+            insist(os.replace, note + "new", note + "done")
     def main_loop(*_):
         timer = QtCore.QTimer(interval=20)
         timer.timeout.connect(look)
@@ -89,14 +98,24 @@ class Person(Desk):
             return False
         return True
 
+    @staticmethod
+    def read(path):
+        """The same for reading: ``[answer]``, or ``None`` while it is refused."""
+        try:
+            with open(path, encoding="utf-8") as file:
+                return [json.load(file)]
+        except PermissionError:
+            return None
+
     def does(self, code):
         done = os.path.join(self.folder, "person.done")
         with open(done[:-4] + "tmp", "w", encoding="utf-8") as file:
             file.write(code)
         assert wait_until(lambda: self.renamed(done[:-4] + "tmp", done[:-4] + "do"))
         assert wait_until(lambda: os.path.exists(done)), code
-        with open(done, encoding="utf-8") as file:
-            answer = json.load(file)
+        found = []
+        assert wait_until(lambda: found.extend(self.read(done) or []) or found), code
+        answer = found[0]
         assert wait_until(lambda: self.removed(done))
         assert not (isinstance(answer, str) and "Error:" in answer), answer
         return answer

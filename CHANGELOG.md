@@ -199,7 +199,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 - Pictures drawn with the functions of `annotate` take less time: small marks, text and dimension lines 0.4 to 0.5 times as long as before, one figure with five kinds of marks 0.43 to 0.44 times (1920 x 1080: 5.6 -> 2.4 s), arrows 0.78 times. Fills over more than half of the picture take as long as before. Every picture stays the same to the last bit.
 
-### Defaults that changed
+### Grasps and poses: defaults that changed since 1.3.6
 
 | call | before | now |
 |---|---|---|
@@ -248,6 +248,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   are refused with the reason. Good samples far from the others are named (`suspects`), with the limit without them; none is removed. A part whose
   unused item is far from all good samples is unknown (`md_sq` is nan; for ranges: `where_known`). Other units than those of the samples are refused; a
   pandas DataFrame is taken as a table. When to use these and when `object_suggest`: `docs/OBJECT_FEATURES.md`, "Limits from samples", with results on three open sets of real inspection data. Example: `examples/mt_good_bad.py`.
+
+### Process capability: Cpk and Ppk
 
 - **`spc_capability` says which standard deviation it used.** The value named `cpk` was computed from the spread of all measurements, which AIAG and Minitab call Ppk. The values of a call without the new arguments are unchanged; the answer now also has `sigma_kind` (`overall`, `within`, `given`), `sigma_method`, `std_within`, `std_overall`, `pp`, `ppk` and a `note` in words.
   - New arguments: `subgroup=5` (five consecutive measurements), `subgroup=labels` (one label per measurement) or `subgroup=1` (moving range of neighbours) gives the Cpk from the spread inside the subgroups; `within="rbar"` (mean range / d2) or `"pooled"`.
