@@ -97,7 +97,7 @@ class Contact:
         ed = np.sqrt(2.3 * self.w.sum(axis=1))                      # edge length of every outside triangle
         cnt = np.maximum(np.bincount(body.F.ravel(), minlength=body.nc), 1)
         self.h = np.maximum(np.bincount(body.F.ravel(), np.repeat(ed, 3), body.nc) / cnt, 1e-300)
-        self.eps = 400.0 * body.mat["shear_mpa"] / self.h            # MPa per mm of mean gap
+        self.eps = 30.0 * body.mat["shear_mpa"] / self.h            # MPa per mm of mean gap
         self.p = np.zeros(body.nc)
         self.tau = np.zeros((body.nc, 3))
         self.on = np.flatnonzero(self.A > 0)

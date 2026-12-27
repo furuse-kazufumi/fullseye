@@ -375,7 +375,7 @@ class _Solver:
         np.add.at(mass, body.dof_p.ravel(), np.einsum("mq,qa->ma", body.w, body.L).ravel())
         self.mass = mass[self.perm]
         self.mu = body.mat["shear_mpa"]
-        self.lu, self.n_factor, self.count = None, 0, 0
+        self.lu, self.n_factor, self.extra = None, 0, 0
 
     def load(self, A):
         """The matrix of the next solves; the factors of an earlier one stay in use while they still serve."""
@@ -388,7 +388,7 @@ class _Solver:
         self.lu = splu((self.A + reg).tocsc().astype(dtype), permc_spec="NATURAL", diag_pivot_thresh=0.0,
                        options={"SymmetricMode": True})
         self.n_factor += 1
-        self.dtype = dtype
+        self.dtype, self.extra = dtype, 0
 
     def negative_pivots(self) -> int:
         """Number of negative pivots beyond those of the pressure: 0 for a stable equilibrium; -1 when rows were exchanged."""
@@ -404,15 +404,16 @@ class _Solver:
             return x
         rhs = rhs / nrm
         for dtype in (None, np.float32, float):              # factors in use, new ones, new ones in double precision (slender bodies)
-            if dtype is None and (self.lu is None or self.count > 14):          # worn out: new factors are cheaper than long iterations
+            if dtype is None and (self.lu is None or self.extra > 70):          # new factors cost about as much as 80 solutions with the old ones
                 continue
             if dtype is not None:
                 try:
                     self.factor(dtype)
                 except RuntimeError:
                     raise _NoStep("the linear system is singular") from None
-            y, res, self.count = _gmres(self.A, rhs, lambda v: self.lu.solve(v.astype(self.dtype)).astype(float), rtol, 40)
-            if res <= 10 * rtol or (dtype is float and res <= 1e-6):
+            y, res, count = _gmres(self.A, rhs, lambda v: self.lu.solve(v.astype(self.dtype)).astype(float), rtol, 60)
+            self.extra += max(count - 4, 0)
+            if res <= max(rtol, 1e-9) or (dtype is float and res <= 1e-6):
                 x[self.perm] = y * nrm
                 return x
         raise _NoStep("the linear system is singular or nearly so")
@@ -484,7 +485,7 @@ def soft_equilibrium(mesh, material, supports=(), loads=(), *, contacts=(), grav
         ``contacts`` (one table each: ``force_n`` on the body, ``normal_n``, ``along_n``, ``area_mm2`` with ``area_uncertainty_mm2``,
         ``max_pressure_mpa``, ``pressure_mpa`` / ``traction_mpa`` / ``sticks`` at ``nodes``, ``stick_share``, ``penetration_mm`` = deepest overlap
         anywhere, ``cone_excess`` = largest friction beyond friction x pressure, as a fraction of the largest pressure),
-        ``history`` (time, and for every contact its force and area, after each load step), ``volume_ratio`` (min, mean, max), ``energy_nmm``, ``newton_iterations``, ``load_steps``, ``stable``, ``material``.
+        ``history`` (after each load step: time, deformed nodes, and force and area of every contact), ``volume_ratio`` (min, mean, max), ``energy_nmm``, ``newton_iterations``, ``load_steps``, ``stable``, ``material``.
         Measured: 4 s for 640 nodes and 30 s for 1,900 nodes (three CPU cores, 10 % compression in one step).
 
     A body much longer than thick (more than about 50 times) is slow and needs many load steps here.  For strings, cables and thin
@@ -661,14 +662,14 @@ class _Way:
         mass = np.bincount(body.dof_u.ravel(), np.repeat(np.einsum("mq,qa->ma", body.w, np.abs(body.N)), 3, axis=1).ravel(), body.nd)
         self.drag0 = mass / mass.sum() * 3 * 1e-2 * body.mat["shear_mpa"] * body.volume ** (1 / 3)       # N/mm, summed over the body
         self.drag = 1.0 if loose else 0.0
-        self.n, self.history = body.n, []
+        self.n, self.X, self.given, self.history = body.n, body.X, body.n_given, []
 
     def note(self, t, z):
         rows = []
         for c in self.touch:
             r = c.report(z[:3 * self.n].reshape(-1, 3), t)
             rows.append({k: r[k] for k in ("force_n", "normal_n", "area_mm2", "max_pressure_mpa", "stick_share")})
-        self.history.append({"time": t, "contacts": rows})
+        self.history.append({"time": t, "contacts": rows, "nodes_mm": (self.X + z[:3 * self.n].reshape(-1, 3))[:self.given]})
 
     def force(self, t):
         return sum((amount(r, t) * v for v, r in self.parts), self.zero)
@@ -683,23 +684,27 @@ def _march(body, sol, way, held, free, steps, tol):
     linear = body.mat["kind"] == "linear"
     if steps < 1:
         raise ValueError("steps must be at least 1")
-    t, dt, total, count, why = 0.0, 1.0 if linear else 1.0 / steps, 0, 0, ""
+    t, dt, total, count, why, past = 0.0, 1.0 if linear else 1.0 / steps, 0, 0, "", None
 
-    def step(t1):
+    def step(t1, guess=None):
         u = z[:3 * body.n].reshape(-1, 3)
         old = [c.save() for c in way.touch]
         for c in way.touch:
             c.begin(u, t)
-        z1, it = z, 0
+        z1, it = z if guess is None else guess, 0
         try:
             if not way.touch:
                 return _newton(body, sol, z, z, t1, way, held, free, tol)
+            end = 1e-6 if t1 >= 1 else 1e-4                # share of the contact force that may still change
+            fine = 1e-3
             for k in range(25):                            # multipliers of the contact, until they stop changing
-                z1, i = _newton(body, sol, z1, z, t1, way, held, free, max(tol, 1e-8))
+                z1, i = _newton(body, sol, z1, z, t1, way, held, free, fine)
                 it += i
                 ch, size = np.sum([c.augment() for c in way.touch], axis=0)
-                if ch <= (1e-6 if t1 >= 1 else 1e-4) * max(size, 1e-9 * body.mat["shear_mpa"] * body.volume ** (2 / 3)):
+                share = ch / max(size, 1e-9 * body.mat["shear_mpa"] * body.volume ** (2 / 3))
+                if share <= end and fine <= 0.1 * end:
                     return z1, it
+                fine = min(fine, max(0.01 * share, max(tol, 0.01 * end)))      # solve only as well as the multipliers are known
             raise _NoStep("the contact does not settle")
         except _NoStep:
             for c, o in zip(way.touch, old):
@@ -708,8 +713,18 @@ def _march(body, sol, way, held, free, steps, tol):
 
     while t < 1.0 - 1e-12:
         t1 = min(min(v for v in way.stops if v > t + 1e-12), t + dt)
+        guess = None
+        if way.touch and past is not None and past[2] == max([v for v in way.stops if v <= t + 1e-12], default=0.0):
+            guess = z + (z - past[0]) * (t1 - t) / (t - past[1])      # go on as in the step before, while the same ramps run
+            if body.evaluate(guess, False)[0] is None:
+                guess = None
         try:
-            z1, it = step(t1)
+            try:
+                z1, it = step(t1, guess)
+            except _NoStep:
+                if guess is None:
+                    raise
+                z1, it = step(t1)
         except _NoStep as e:
             why = str(e)
             dt = 0.5 * min(dt, t1 - t)
@@ -717,6 +732,7 @@ def _march(body, sol, way, held, free, steps, tol):
                 raise ValueError(f"no equilibrium found beyond {100 * t:.1f} % of the load: {why}{_slender(body)}"
                                  + (". Only contacts hold the body: it may be slipping or rolling out of them" if way.loose else "")) from None
             continue
+        past = (z, t, max([v for v in way.stops if v <= t + 1e-12], default=0.0))
         z, t = z1, t1
         way.note(t, z)
         total += it
@@ -725,7 +741,7 @@ def _march(body, sol, way, held, free, steps, tol):
             dt = min(1.5 * dt, 1.0)
     if way.loose:                                          # take the drag away: the contacts alone must hold the body
         size = body.volume ** (1 / 3)
-        for f in (0.1, 0.01, 0.0):
+        for f in (0.01, 0.0):
             way.drag = f
             before = z
             try:
@@ -783,7 +799,7 @@ def _newton(body, sol, z0, zs, t, way, held, free, tol):
         if it == 1 and np.any(first):                   # predictor: the prescribed movement with the current stiffness
             d = sol.solve(np.where(free, fext - R - A @ first, 0.0)) + first
         else:
-            d = sol.solve(np.where(free, fext - R, 0.0), 1e-6 if way.touch else 1e-10)
+            d = sol.solve(np.where(free, fext - R, 0.0), 1e-3 if way.touch else 1e-10)
         if way.touch and not (it == 1 and np.any(first)):
             z, R, A, big = _contact_search(everything, z, d, R, A, fext, free, nu3, 0.25 * size)
             r = norm(R - fext)
@@ -828,14 +844,14 @@ def _contact_search(everything, z, d, R, A, fext, free, nu3, longest):
     hi = min(1.0, longest / max(np.abs(d[:nu3]).max(), 1e-300))
     lo, glo, s, best = 0.0, g0, hi, None
     for _ in range(12):
-        R1, A1, big = everything(z + s * d)
+        R1, A1, big = everything(z + s * d, False)
         if R1 is None:
             hi, s = s, 0.5 * (lo + s)
             continue
         g = push(R1)
-        best = (z + s * d, R1, A1, big)
+        best = z + s * d
         if g0 <= 0 or abs(g) <= 0.5 * abs(g0) or (g > 0 and s >= hi):
-            return best
+            break
         if g > 0:
             lo, glo = s, g
             s = 0.5 * (lo + hi)
@@ -844,4 +860,4 @@ def _contact_search(everything, z, d, R, A, fext, free, nu3, longest):
             s = lo + (s - lo) * min(max(glo / (glo - g), 0.1), 0.9)
     if best is None:
         raise _NoStep("an element would fold")
-    return best
+    return (best,) + everything(best)

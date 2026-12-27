@@ -12,7 +12,7 @@ from softbody import soft_equilibrium
 __all__ = ["soft_grip"]
 
 
-def soft_grip(mesh, material, *, squeeze_mm, friction, axis=(1.0, 0.0, 0.0), gravity_mm_s2=(0.0, 0.0, -9806.65), steps=5, max_stress_jump=0.35) -> dict:
+def soft_grip(mesh, material, *, squeeze_mm, friction, axis=(1.0, 0.0, 0.0), gravity_mm_s2=(0.0, 0.0, -9806.65), steps=4, max_stress_jump=0.35) -> dict:
     """Squeeze a soft object between two parallel fingers, then let it hang from them.
 
     Args:
