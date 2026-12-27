@@ -16,6 +16,8 @@ fullseye size --lang en
 - **Fix** the camera, the lamp and the table. Do not move them in between.
 - The master has the same material, surface and **chamfer** as the parts, and calibrated sizes.
 - Take **at least 5 photos of the master, laid down again each time**. Then take the parts.
+- Lay the part **in the same place and the same way round as the master**; a stop helps. Farther away than 5 % of the longer side of the photo, or 15 degrees, nothing is judged (see "The lens").
+- Wipe the edges. With dirt or a chip nothing is judged.
 - Take the master again at the start and the end of a shift, and see that the answer is the same.
 
 ## 2. Say what to measure
@@ -34,6 +36,10 @@ Places are rough, in pixels of the first photo of the master. They are followed 
 ```
 fullseye size part.png --master m1.png m2.png m3.png m4.png m5.png --items items.json --edge-tol 0.02 --height-tol 0.1 --distance 300 --lang en
 ```
+
+The first line says "1 px = about 0.1 mm, the photo shows about 100 x 70 mm". See that this is true: when every number is in cm or inches, nothing else will tell. When only one item has the wrong unit, it is named and refused.
+
+The file may be UTF-8, UTF-16 or Shift-JIS. Unknown words in an item are refused.
 
 A single place needs no file:
 
@@ -73,7 +79,22 @@ Examples for D = 300 mm (pinhole camera, checked by projection as well as by the
 
 Two marks do not show a tilt, so fewer than 4 are refused. Without marks, fix the camera and the table firmly.
 
-## 5. Read the answer
+## 5. The lens
+
+A lens draws the middle and the corners of a photo in slightly different sizes. When the part lies where the master lay, both are drawn alike and it cancels. When it lies elsewhere, a part of it stays. Marks on the fixture do not move, so they do not show this.
+
+Examples of the error for a photo of 100 x 70 mm and 1 % distortion at the corner; 3 % gives about three times as much:
+
+| Size | Place | 1 mm away | 5 mm away |
+|---|---|---|---|
+| 8 mm | a third from the left | -2.5 µm | -11 µm |
+| 8 mm | near the corner | 5 µm | 27 µm |
+| 40 mm (pitch) | middle | 0.3 µm | 8 µm |
+| 50 mm | 10 mm from the middle | 3 µm | 17 µm |
+
+How far the part lies away and how far it is turned is measured in the photo, and the effect of the lens is added to U (`lens` in the table). When it is not given, 3 % at the corner is allowed for. Give the number from the data sheet, such as `--lens 0.5`. With a lens that bends more than this, U is too small.
+
+## 6. Read the answer
 
 | Verdict | Meaning |
 |---|---|
@@ -89,11 +110,12 @@ U covers 95 %. The table names its largest part:
 | `master` | calibration of the master | a better calibration |
 | `scale` | mm in a pixel | a master of nearly the size of the part |
 | `sight` | the edges look different | the same light |
-| `view` | the camera moved; a part that is larger as a whole looks the same | fix camera and table, put marks on the fixture |
+| `view` | the camera moved: the largest stretch seen anywhere in the photo; a little is added even when none is seen | fix camera and table, put marks on the fixture |
 | `edge form` | from `--edge-tol` | a narrower tolerance of the chamfer |
+| `lens` | distortion of the lens and another place | the same place as the master, `--lens` |
 | `height` | from `--height-tol`, added to U in full | a camera farther away, a telecentric lens |
 
-How far brightness, focus and tilt (roundness) are from the master is given in numbers beside their limits (a table in the report, `checks` in `result.json`). Above a limit nothing is judged, nor with a single photo of the master.
+How far brightness, focus, tilt (roundness), place, turn and the bumps of the edge are from the master is given in numbers beside their limits (a table in the report, `checks` in `result.json`). Above a limit nothing is judged, nor with a single photo of the master.
 
 `size_out` holds the report (`report.html`, `report.xlsx`), the table (`table.csv`), the answer for programs (`result.json`), the measured edges (`answer.png`) and a chart with the tolerance as a band and U as a bar (`chart.png`).
 
@@ -101,7 +123,7 @@ Without a master, `--mm-per-px 0.1` gives three digits only, such as "about 8.31
 
 An AI gets the same answer from the MCP tool `fullseye_measure_size`.
 
-## 6. How far to trust it
+## 7. How far to trust it
 
 Measured on 2026-12-27. Drawn plates (holes 8, 5, 3 mm, width 50 mm, pitch 40 mm, 0.1 mm per pixel, tolerance ±0.05 mm), against the true sizes:
 
@@ -110,17 +132,17 @@ Measured on 2026-12-27. Drawn plates (holes 8, 5, 3 mm, width 50 mm, pitch 40 mm
 | taken like the master (chamfer 0 to 0.4 mm) | 0.009 to 0.438 mm | 0.003 to 0.016 mm | 0 |
 | other light or blur for the part | 0.22 mm | 0.013 mm | 0 |
 | camera moved for the part | 0.40 mm | 0.50 mm | 0 (mostly unknown) |
-| chamfer of the part differs by 0.1 mm, no `--edge-tol` | 0.11 to 0.32 mm | 0.11 mm | **10 of 30** |
-| the same with `--edge-tol 0.1` | 0.11 to 0.32 mm | 0.11 mm (median U 0.23 mm) | 0; at ±0.05 mm all are unknown, at ±0.4 mm 11 of 30 are judged |
+| chamfer of the part differs by 0.1 mm, no `--edge-tol` | 0.11 to 0.32 mm | 0.11 mm | **7 to 8 of 30** |
+| the same with `--edge-tol 0.1` | 0.11 to 0.32 mm | 0.11 mm (median U 0.23 mm) | 0; at ±0.05 mm all are unknown, at ±0.4 mm 8 to 11 of 30 are judged |
 
 With 4 marks on the fixture (`--anchor`), 30 items each, no wrong verdict:
 
 | Camera | No marks: largest error / unknown | With marks: largest error / unknown |
 |---|---|---|
-| not moved | 0.010 mm / 10 | 0.010 mm / 1 |
-| 0.3 % nearer | 0.161 mm / 17 | 0.011 mm / 2 |
+| not moved | 0.010 mm / 16 | 0.010 mm / 3 |
+| 0.3 % nearer | 0.161 mm / 18 | 0.011 mm / 2 |
 | 1 % nearer | 0.502 mm / 28 | 0.009 mm / 0 |
-| tilted by 2 degrees | 0.061 mm / 18 | 0.010 mm / 1 |
+| tilted by 2 degrees | 0.061 mm / 22 | 0.010 mm / 1 |
 
 With marks the true size lay outside of U for 1 or 2 of 30 (U covers 95 %). The marks were drawn at the height of the measured edges; this has not been checked on a real fixture yet.
 
@@ -129,20 +151,40 @@ Parts of another thickness than the master (camera at 300 mm). Each row has 84 c
 | Thickness | Size | Marks | Not given: wrong / judged | Given: wrong / judged |
 |---|---|---|---|---|
 | +0.1 mm | 8 mm | no | 0 / 68 | 0 / 68 |
-| +0.1 mm | 8 mm | yes | 0 / 68 | 0 / 68 |
-| +0.1 mm | 50 mm | no | 0 / 27 | 0 / 25 |
-| +0.1 mm | 50 mm | yes | 0 / 60 | 0 / 49 |
-| -0.1 mm | 8 mm | no | 0 / 68 | 0 / 68 |
+| +0.1 mm | 8 mm | yes | 0 / 80 | 0 / 68 |
+| +0.1 mm | 50 mm | no | 0 / 25 | 0 / 20 |
+| +0.1 mm | 50 mm | yes | 0 / 60 | 0 / 39 |
+| -0.1 mm | 8 mm | no | 0 / 68 | 0 / 64 |
 | -0.1 mm | 8 mm | yes | 0 / 80 | 0 / 80 |
-| -0.1 mm | 50 mm | no | 0 / 25 | 0 / 25 |
-| -0.1 mm | 50 mm | yes | 0 / 60 | 0 / 43 |
-| +1.0 mm | 8 mm | no | 0 / 50 | 0 / 20 |
-| +1.0 mm | 8 mm | yes | 24 / 60 | 0 / 54 |
-| +1.0 mm | 50 mm | no | 2 / 16 | 0 / 3 |
-| +1.0 mm | 50 mm | yes | 30 / 54 | 0 / 18 |
+| -0.1 mm | 50 mm | no | 0 / 20 | 0 / 18 |
+| -0.1 mm | 50 mm | yes | 0 / 60 | 0 / 35 |
+| +1.0 mm | 8 mm | no | 0 / 48 | 0 / 18 |
+| +1.0 mm | 8 mm | yes | 12 / 60 | 0 / 54 |
+| +1.0 mm | 50 mm | no | 0 / 10 | 0 / 2 |
+| +1.0 mm | 50 mm | yes | 30 / 54 | 0 / 14 |
 | -1.0 mm | 8 mm | no | 0 / 54 | 0 / 18 |
 | -1.0 mm | 8 mm | yes | 16 / 60 | 0 / 54 |
-| -1.0 mm | 50 mm | no | 0 / 16 | 0 / 3 |
+| -1.0 mm | 50 mm | no | 0 / 10 | 0 / 1 |
 | -1.0 mm | 50 mm | yes | 30 / 54 | 0 / 16 |
 
-Real photos: circuit boards of one kind under a fixed camera (VisA). Their sizes are not known, so the check is that equal parts differ by less than U. On a board first seen after the rules were fixed, about 97 % of 2380 comparisons did. The worst, a small hole 34 pixels wide, reached 89 %.
+Measured again on parts and conditions drawn up separately by a reviewer, tolerance ±0.05 mm, sizes 0 to 0.05 mm from a limit:
+
+| Photo of the part | wrong / judged / all | true size within U |
+|---|---|---|
+| like the master | 0 / 40 / 60 | 100 % |
+| light uneven by 30 % | 0 / 16 / 60 | 100 % |
+| twice the blur | 0 / 5 / 60 | 100 % |
+| camera 0.3 % nearer | 0 / 24 / 60 | 100 % |
+| camera tilted by 2 degrees | 0 / 10 / 60 | 100 % |
+| 0.3 % nearer, with marks | 0 / 47 / 60 | 100 % |
+| tilted by 2 degrees, with marks | 0 / 45 / 60 | 100 % |
+| tilted by 5 degrees, with marks | 0 / 43 / 60 | 80 % |
+| part 3.6 mm away | 0 / 27 / 60 | 100 % |
+| part 7 mm away | 0 / 0 / 60 | 100 % |
+| lens 3 %, 3.6 mm away, with marks | 0 / 32 / 50 | 100 % |
+| dirt of 0.6 mm on the edges | 0 / 8 / 60 | 100 % |
+| dirt of 1.6 mm on the edges | 0 / 2 / 60 | 80 % |
+
+Dirt and chips are looked for in 24 pieces of the edge. What is narrower than half a piece is not found (at a hole of 8 mm a chip 0.4 mm wide was missed, one of 0.8 mm was found). Its effect on the size is small, but this is no test for chips. Rounded corners cannot be measured. When the master itself has other sizes than its certificate says, no photo shows it.
+
+Real photos: circuit boards of one kind under a fixed camera (VisA). Their sizes are not known, so the check is that equal parts differ by less than U. On a board first seen after the rules were fixed, about 97 % of 2223 comparisons did. The worst, a small hole 34 pixels wide, reached 89 %.

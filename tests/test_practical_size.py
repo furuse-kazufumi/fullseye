@@ -262,7 +262,7 @@ def test_an_estimate_shows_no_uncertainty(tmp_path, capsys):
     assert said["U"] is None and said["u_parts"] == {} and "見本がない" in said["u_reason"] and said["value"] == pytest.approx(8.31)
     assert said["value_text"] == "目安 8.31 mm(どれだけ外れるかは分からない。見本が要る)"
     long = size.run(part, [{"name": "穴の名前" * 30, "circle": [150, 180, 42]}], {"mm_per_px": 0.1})
-    assert size.answer_picture(long).shape == part.shape + (3,)       # a label wider than the photo is made smaller
+    assert size.answer_picture(long).shape[1:] == (part.shape[1], 3)  # a label wider than the photo is made smaller
     files = size.write(r, tmp_path, "ja")
     assert not any("0.114" in open(files[n], encoding="utf-8").read() for n in ("html", "json", "table")) and "±" not in said["value_text"]
 
@@ -270,7 +270,7 @@ def test_an_estimate_shows_no_uncertainty(tmp_path, capsys):
 def test_the_differences_from_the_master_are_numbers_with_a_limit(master):
     r = size.run(lit(20, hole=0.3), wanted(), master=master)
     checks = size.plain(r)["items"][0]["checks"]
-    assert set(checks) == {"light", "focus", "tilt"} and all(0 <= q["value"] < q["limit"] for q in checks.values())
+    assert set(checks) == {"light", "focus", "tilt", "place", "turn", "edge"} and all(0 <= q["value"] < q["limit"] for q in checks.values())
     row = size.check_rows(r, "ja")[0]
     assert "明るさの違い [段差の %]" in row and "限り: 傾きの違い" in row
 
@@ -310,3 +310,80 @@ def test_a_different_thickness_is_added_to_u_in_full(master):
             size.run(photo, wanted(), master=master, **k)
     with pytest.raises(ValueError, match="smaller than distance"):
         size.run(photo, wanted(), master=master, height_tol=300.0, distance=300.0)
+
+
+# ---- the independent review of 2026-12-27 ----
+
+def test_one_width_and_a_tilted_camera_is_unknown():
+    """A tilt can make a width look right; that nothing is seen at the width itself is no proof that the camera stood still."""
+    def tilted(seed, tilt=0.0):
+        im = lit(seed)
+        if not tilt:
+            return im
+        from scipy import ndimage
+        y, x = np.mgrid[:im.shape[0], :im.shape[1]].astype(float)
+        u, v = x - im.shape[1] / 2, y - im.shape[0] / 2
+        q = 1 + np.tan(np.radians(tilt)) * u / 1500
+        return ndimage.map_coordinates(im, [v * q + im.shape[0] / 2, u * q + im.shape[1] / 2], order=3, mode="nearest")
+    masters = [tilted(0)] + [tilted(i) for i in range(1, 5)]
+    item = [{"name": "w", "across": [260, 40, 260, 320], "master": 28.0, "u_master": 0.001, "nominal": 28.0, "tol": 0.06}]
+    still, moved = (size.run(tilted(30, t), item, master=masters)["items"][item[0]["name"]] for t in (0.0, 3.0))
+    assert moved["verdict"] == "unknown" and moved["u_parts"]["view"] > 3 * still["u_parts"]["view"] >= 3 * size.STILL * item[0]["master"] / 2
+
+
+def test_a_part_in_another_place_is_not_judged(master):
+    r = size.run(np.roll(lit(20, hole=0.3), 40, 1), wanted(), master=master)
+    c = r["items"]["A"]
+    assert c["verdict"] == "unknown" and "same place" in c["reason"] and c["checks"]["place"][0] > c["checks"]["place"][1]
+    near = size.run(lit(20, hole=0.3), wanted(), master=master, lens=0.0)["items"]["A"]
+    assert near["u_parts"]["lens"] == 0 and near["verdict"] == "OK"
+
+
+def test_dirt_or_a_chip_on_the_edge_is_not_judged(master):
+    photo = lit(20, hole=0.3)
+    c = size.run(photo, wanted(), master=master)["items"]["A"]
+    (cy, cx), r = c["centre"], c["r"]
+    y, x = np.mgrid[:photo.shape[0], :photo.shape[1]]
+    for angle, value in ((0.5, photo[int(cy), int(cx)]), (2.5, 1.0 - photo[int(cy), int(cx)])):
+        bad = photo.copy()
+        bad[np.hypot(y - cy - r * np.sin(angle), x - cx - r * np.cos(angle)) < 0.2 * r] = value
+        c = size.run(bad, wanted(), master=master)["items"]["A"]
+        assert c["verdict"] == "unknown" and "dirt or a chip" in c["reason"]
+
+
+def test_slips_of_the_pen_are_named(master):
+    photo = lit(20, hole=0.3)
+    with pytest.raises(ValueError, match="item A: the master .* differ by more than 10 %"):
+        size.run(photo, [{**i, "master": i["master"] / 10} if i["name"] == "A" else i for i in wanted()], master=master)
+    free = [{k: v for k, v in i.items() if k not in ("nominal", "tol")} for i in wanted()]
+    if len(free) > 1:
+        with pytest.raises(ValueError, match="do not fit together.*A"):
+            size.run(photo, [{**i, "master": i["master"] / 10} if i["name"] == "A" else i for i in free], master=master)
+    a = wanted()[0]
+    for change, said in (({"edgetol": 0.1}, "edgetol"), ({"tol": "0.05"}, "tol has to be a number"), ({"tol": -1}, "too small"), ({"across": [1, 2, 3, 4]}, "one of circle")):
+        with pytest.raises(ValueError, match=said):
+            size.run(photo, [{**a, **change}], master=master)
+    with pytest.raises(ValueError, match="go together"):
+        size.run(photo, [{k: v for k, v in a.items() if k != "tol"}], master=master)
+
+
+def test_the_same_photo_counts_once_and_the_order_of_the_items_is_free(master):
+    photo = lit(20, hole=0.3)
+    r = size.run(photo, wanted(), master=[master[0]] * 5)
+    assert r["masters"] == 1 and r["verdict"] == "unknown" and any("counts once" in n for n in r["notes"])
+    part, masters, items = size.sample()
+    pitch = {"name": "p", "between": ["A", "B"], "master": 22.0, "u_master": 0.001, "nominal": 22.0, "tol": 0.05}
+    a, b = (size.run(part, q, master=masters)["items"]["p"] for q in ([pitch, *items], [*items, pitch]))
+    assert a["value"] == pytest.approx(b["value"], rel=2.3e-10) and a["value"] == pytest.approx(22.0, abs=0.02)
+
+
+def test_items_as_windows_writes_them(tmp_path):
+    text = '[{"name": "穴", "circle": [1, 2, 3]}]'
+    for i, code in enumerate(("utf-8", "utf-8-sig", "cp932", "utf-16")):
+        (tmp_path / ("%d.json" % i)).write_bytes(text.encode(code))
+        assert size.read_items(tmp_path / ("%d.json" % i))[0]["name"] == "穴"
+    (tmp_path / "bad.json").write_text('[{"name": "A" "tol": 1}]', "utf-8")
+    with pytest.raises(ValueError, match="bad.json is not valid JSON at line 1, column 15"):
+        size.read_items(tmp_path / "bad.json")
+    with pytest.raises(ValueError, match="no such file"):
+        size.read_items(tmp_path / "none.json")

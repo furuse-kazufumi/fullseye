@@ -488,6 +488,7 @@ TOOLS: dict[str, dict] = {
                 "edge_tol": {"type": "number", "minimum": 0, "description": "面取り・縁の丸みが見本と部品で違ってよい量 mm。知らなければ人に聞く"},
                 "height_tol": {"type": "number", "minimum": 0, "description": "厚みが見本と部品で違ってよい量 mm。distance と両方要る。知らなければ人に聞く"},
                 "distance": {"type": "number", "exclusiveMinimum": 0, "description": "カメラから部品までの距離 mm"},
+                "lens": {"type": "number", "minimum": 0, "maximum": 20, "description": "写真の隅での歪み %(レンズの仕様書)。無ければ 3 と見込む"},
                 "anchor": {"type": "array", "minItems": 4, "maxItems": 20, "items": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}},
                            "description": "治具の上の動かない丸い目印 x, y, 半径(px)を 4 つ以上"},
                 "mm_per_px": {"type": "number", "description": "見本が無い時の目安に使う"},
@@ -1686,7 +1687,7 @@ def _measure_size(a: dict, store: HandleStore) -> dict:
     photo, *masters = [np.asarray(store.load(q, color=False, _register=False)["_value"]) for q in [a["path"], *a.get("masters", [])]]
     scale = {"mm_per_px": a["mm_per_px"]} if "mm_per_px" in a and not masters else None
     try:
-        r = size.run(photo, a["items"], scale, masters or None, a.get("edge_tol"), a.get("anchor"), a.get("height_tol"), a.get("distance"))
+        r = size.run(photo, a["items"], scale, masters or None, a.get("edge_tol"), a.get("anchor"), a.get("height_tol"), a.get("distance"), a.get("lens"))
     except ValueError as e:
         raise ArgError("fullseye_measure_size: %s" % size.say(e, a.get("lang", "ja"))) from e
     answer = size.plain(r, a.get("lang", "ja"))

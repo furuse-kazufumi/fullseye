@@ -20,7 +20,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - New command `fullseye size` (`fullseye.practical.size`), MCP tool `fullseye_measure_size`: holes, widths and distances in mm by comparison
   with photos of a master, with U (95 %) and OK / NG / unknown, and a report with a chart. Without a master it gives an estimate, never a
   verdict. Without `--edge-tol` and `--height-tol`
-  every verdict says that differences in chamfer and thickness were not looked at. Guide: `docs/practical/size.md`, `size.en.md`.
+  every verdict says that differences in chamfer and thickness were not looked at. A part
+  that lies in another place than the master, or has dirt or a chip on an edge, is not judged. Guide: `docs/practical/size.md`, `size.en.md`.
 
 ### Faster in 1.3.8
 
