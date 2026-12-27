@@ -1635,6 +1635,14 @@ EXAMPLES = [
      "summary": "硬貨の写真を 2 値化して番号を付け、object_table で面積・円形度・向き・明るさを 1 行 1 部品で測る。"
                 "object_select に area > 1000 and circularity > 0.85 のような文を渡して選び、落ちた部品ごとの理由を読む。"
                 "object_suggest は良品と不良品の番号から条件の案を出し、見本が少ない時は偶然かもしれないと言う。"},
+    {"id": "bridges_to_other_tools", "task": "workflow", "data": "synthetic",
+     "name": "1 回の検査を、OpenCV・Excel・注釈の道具・ロボットへ渡す",
+     "summary": "OpenCV の画像を受け取り、部品を見つけて測り、結果を Excel の表、COCO・YOLO・CVAT のファイル、ROS 2 のロボットが受け取る文にする。"
+                "書いたファイルは読み戻して、同じである事を確かめる。相手の道具は要らない。"},
+    {"id": "inspection_result_to_factory", "task": "workflow", "data": "synthetic",
+     "name": "部品を測って判定し、結果を 1 つの形で工場のシステムへ渡す",
+     "summary": "良品・穴の大きすぎる物・部品の無い画像の 3 枚を測り、判定し、同じ形の結果にして MQTT で送る。"
+                "受け手がいない間は手元にたまり、検査は止まらない。同じ結果を Excel 用の CSV にも書く。"},
     {"id": "robot_frames_error", "task": "workflow", "data": "synthetic",
      "name": "カメラで見つけた部品を、ロボットの台から見た姿勢にし、手先のずれを言う",
      "summary": "校正板からカメラと手先の関係を出し、部品の印から部品の姿勢を出し、台 → 手先 → カメラ → 部品 を木にまとめる。"

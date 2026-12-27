@@ -128,8 +128,8 @@
     {"send": {"do": "show", "title": "1"}, "picture": "huge", "expect": {"dropped": "(absent)"}}, {"send": {"do": "show", "title": "2"}, "picture": "huge", "expect": {"dropped": "(absent)"}},
     {"send": {"do": "show", "title": "3"}, "picture": "huge", "expect": {"dropped": 1, "dropped_why": {"text": "512 MB"}}}]},
   {"name": "two calls at the same time, one of them slow", "steps": [
-    {"together": [{"as": "A", "send": {"do": "show"}, "picture": "u2", "pause": 6, "expect": {"shown": true, "windows": {"count": 1}}},
-                  {"as": "B", "send": {"do": "show"}, "picture": "rgb", "before": 5, "expect": {"shown": true, "windows": {"count": 1}}}]},
+    {"together": [{"as": "A", "send": {"do": "show"}, "picture": "u2", "pause": 15, "expect": {"shown": true, "windows": {"count": 1}}},
+                  {"as": "B", "send": {"do": "show"}, "picture": "rgb", "before": 14, "expect": {"shown": true, "windows": {"count": 1}}}]},
     {"as": "A", "send": {"do": "data"}, "data": "u2"}, {"as": "B", "send": {"do": "data"}, "data": "rgb"}]},
   {"name": "many calls at the same time into one window", "steps": [
     {"send": {"do": "show", "title": "first"}, "picture": "grey"},

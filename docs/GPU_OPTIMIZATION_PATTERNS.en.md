@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: 082bd7431e41 -->
+<!-- i18n-source-sha: a3da20a007fb -->
 # GPU Optimization Design-Pattern Catalog (for RTX 5090 / Blackwell sm_120)
 
 <!-- i18n-switcher -->

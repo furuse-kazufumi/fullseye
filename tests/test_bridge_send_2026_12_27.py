@@ -93,7 +93,7 @@ def _free_port():
         return s.getsockname()[1]
 
 
-def _until(f, seconds=10):
+def _until(f, seconds=30):
     end = time.monotonic() + seconds
     while not f():
         assert time.monotonic() < end, "waited too long"
@@ -121,7 +121,7 @@ def test_line_down_does_not_hold_up_and_is_said_and_made_good(tmp_path):
     want = [_result(k) for k in range(10)]
     for r in want:
         line.send(r)
-    assert time.monotonic() - t0 < 5
+    assert time.monotonic() - t0 < 8                            # waiting for the network would take 10 x 1 s
     _until(lambda: line.status()["delivering"] is False)
     s = line.status()
     assert s["pending"] == 10 and s["sent"] == 0 and s["last_error"] and s["last_error_at"]

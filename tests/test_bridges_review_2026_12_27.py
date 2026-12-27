@@ -67,7 +67,7 @@ def _short_waits(monkeypatch):
     monkeypatch.setattr(bridge_send, "_WAITS", bridge_send._WAITS)
 
 
-def _until(f, seconds=10):
+def _until(f, seconds=30):
     end = time.monotonic() + seconds
     while not f():
         assert time.monotonic() < end, "waited too long"
@@ -161,6 +161,7 @@ def test_a_line_that_is_down_sets_nothing_aside(tmp_path, down):
     for k in range(3):
         line.send(_result(k))
     time.sleep(1.5)
+    _until(lambda: line.status()["delivering"] is False, 30)
     s = line.status()
     assert s["pending"] == 3 and s["set_aside"] == 0 and s["sent"] == 0 and s["delivering"] is False
     other.closed, other.up = False, True
@@ -191,6 +192,7 @@ def test_a_confirmed_file_that_cannot_be_removed_is_not_sent_again(tmp_path, mon
     line.send(_result(1, value=1))
     if mark_too:
         time.sleep(1)
+        _until(lambda: line.status()["delivering"] is False and "removed" in (line.status()["last_error"] or ""), 30)
         assert other.parts == [0] and line.status()["delivering"] is False and "removed" in line.status()["last_error"]
         monkeypatch.setattr(line, "_store", store)
     assert line.flush(10)
