@@ -53,8 +53,13 @@ def test_a_hidden_cube_comes_in_its_corner_and_moves_nothing(person, corner):  #
     assert person.does(SEEN) == [True, False]                    # seen for a moment, so that one knows where it went
     person.does(WAIT % 2700 + " and None")
     assert person.does(SEEN) == [False, True]
-    copy = "(lambda i: __import__('hashlib').sha1(bytes(i.constBits())).hexdigest())(windows[1].pane.picture(1.0))"
+    # The solid as drawn, to the bit. Not the finished picture: Qt letters the axes on Linux up to 4 of 255 different after it has written other text.
+    copy = "__import__('hashlib').sha1(windows[1].pane.draw(1.0, 2)[0].tobytes()).hexdigest()"
     before, look = person.does(copy), person.does(CAMERA)
+    turn = "setattr(windows[1].pane, '_yaw', windows[1].pane._yaw + %r)"
+    person.does(turn % 0.5)
+    assert person.does(copy) != before                           # half a degree is seen
+    person.does(turn % -0.5)
     x, y = middle(person)
     assert person.does("[" + MOVE % (x, y) + WAIT % 40 + ", " + MOVE % (320, 240) + WAIT % 300 + ", " + SEEN + "][-1]") == [False, True]      # only passing
     person.does("[" + MOVE % (x, y) + WAIT % 900 + "] and None")
