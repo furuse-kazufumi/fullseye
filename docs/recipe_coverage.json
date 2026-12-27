@@ -1,14 +1,12 @@
 {
  "summary": {
-  "recipes": 280,
+  "recipes": 281,
   "recipes_py": 25,
-  "recipebook": 255,
-  "multi_stage": 229,
+  "recipebook": 256,
+  "multi_stage": 230,
   "families_total": 66,
-  "families_covered": 65,
-  "families_uncovered": [
-   "posetree"
-  ],
+  "families_covered": 66,
+  "families_uncovered": [],
   "task_class": {
    "3d": 39,
    "analysis": 24,
@@ -16,7 +14,7 @@
    "measurement": 77,
    "optics": 8,
    "preprocess": 38,
-   "sensing": 17,
+   "sensing": 18,
    "simulation": 11,
    "visualization": 5
   },
@@ -47,12 +45,12 @@
   },
   "runner": {
    "mcp": 132,
-   "python": 148
+   "python": 149
   },
-  "truth_gated": 256,
+  "truth_gated": 257,
   "type_cuts_total": 0,
   "recipes_with_type_cuts": 0,
-  "distinct_ops": 428,
+  "distinct_ops": 431,
   "categories_2d_total": 49,
   "categories_2d_covered": 25,
   "categories_2d_uncovered": [
@@ -84,7 +82,7 @@
   "gpu": {
    "snapshot_commit": "a3f91eae72f851e870e6a45294ecfc44ded9cb10",
    "recipes_measured": 247,
-   "recipes_unmeasured": 33,
+   "recipes_unmeasured": 34,
    "recipes_with_gpu_stage": 127,
    "switches_total": 96,
    "switch_histogram": {
@@ -363,8 +361,8 @@
   {
    "family": "posetree",
    "ops": 6,
-   "recipes": 0,
-   "ops_used": 0
+   "recipes": 1,
+   "ops_used": 3
   },
   {
    "family": "printpath",
@@ -5196,6 +5194,31 @@
    "gpu_stages": 0,
    "gpu_unmeasured_ops": [],
    "gpu_switches": 0
+  },
+  {
+   "name": "Robot — where the camera on the hand is, seen from the robot base (tree of frames)",
+   "source": "recipebook",
+   "family": "posetree",
+   "task_class": "sensing",
+   "halcon": null,
+   "runner": "python",
+   "stages": 4,
+   "ops": [
+    "frame_pose",
+    "frame_pose",
+    "frame_tree",
+    "frame_lookup"
+   ],
+   "type_cuts": 0,
+   "truth_gate": true,
+   "gpu_stages": null,
+   "gpu_unmeasured_ops": [
+    "frame_pose",
+    "frame_pose",
+    "frame_tree",
+    "frame_lookup"
+   ],
+   "gpu_switches": null
   },
   {
    "name": "Measure — volume of a flat part from its picture (region, outline with holes, solid)",
