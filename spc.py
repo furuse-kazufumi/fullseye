@@ -300,24 +300,90 @@ def spc_ewma(signal, target, lam=0.2, L=3.0, sigma=None):
             "in_control": bool(alarms.size == 0)}
 
 
-def spc_capability(signal, lsl, usl, sigma=None):
+def _mean_range_factor(n):
+    """d2: the expected range of *n* independent values of the standard normal distribution."""
+    from scipy.special import ndtr
+    x = np.linspace(-12.0, 12.0, 4801)
+    f = ndtr(x)
+    return float(np.sum(1.0 - f ** n - (1.0 - f) ** n) * (x[1] - x[0]))
+
+
+def _within_sigma(x, subgroup, within, op):
+    """The standard deviation inside the subgroups of *x*, and how it was found."""
+    if within not in ("rbar", "pooled"):
+        raise ValueError("%s: within must be 'rbar' or 'pooled', got %r" % (op, within))
+    label = np.asarray(subgroup)
+    if label.ndim == 0:
+        n = require_int_param(subgroup, "subgroup", op, minimum=1)
+        if n == 1:
+            if within == "pooled":
+                raise ValueError("%s: subgroup=1 has no spread inside a subgroup to pool; use within='rbar' (the moving range)" % op)
+            return float(np.abs(np.diff(x)).mean()) / _mean_range_factor(2), "moving_range"
+        if x.size % n:
+            raise ValueError("%s: %d measurements do not divide into subgroups of %d; pass one label per measurement for subgroups of different sizes" % (op, x.size, n))
+        groups = list(x.reshape(-1, n))
+    else:
+        if label.shape != x.shape:
+            raise ValueError("%s: subgroup is the number of measurements in a subgroup, or one label per measurement (%d), got shape %r" % (op, x.size, label.shape))
+        if label.dtype.kind == "f" and not np.all(np.isfinite(label)):
+            raise ValueError("%s: a subgroup label is not finite" % op)
+        names, which = np.unique(label.astype(str) if label.dtype.kind == "O" else label, return_inverse=True)
+        groups = [x[which.ravel() == k] for k in range(len(names))]
+    sizes = [g.size for g in groups]
+    if within == "pooled":
+        dof = x.size - len(groups)
+        if dof < 1:
+            raise ValueError("%s: every subgroup has one measurement, so there is no spread inside a subgroup" % op)
+        return float(np.sqrt(sum(float(np.sum((g - g.mean()) ** 2)) for g in groups) / dof)), "pooled"
+    if min(sizes) < 2:
+        raise ValueError("%s: a subgroup with one measurement has no range; use within='pooled', or subgroup=1 for the moving range" % op)
+    if max(sizes) > 25:
+        raise ValueError("%s: the range is a poor measure of spread for %d measurements in a subgroup (at most 25); use within='pooled'" % (op, max(sizes)))
+    factor = {n: _mean_range_factor(n) for n in set(sizes)}
+    return float(np.mean([float(np.ptp(g)) / factor[g.size] for g in groups])), "rbar"
+
+
+def spc_capability(signal, lsl, usl, sigma=None, subgroup=None, within="rbar"):
     """Process capability indices Cp and Cpk from measurements and spec limits.
 
     ``signal`` is a 1-D series of individual measurements; ``lsl`` / ``usl`` are the
-    lower / upper specification limits (``lsl < usl``). With the sample mean ``mu``
-    and standard deviation ``sigma`` (sample std, ``ddof=1``, unless one is passed
-    in explicitly)::
+    lower / upper specification limits (``lsl < usl``). With the sample mean ``mu``::
 
-        Cp  = (USL - LSL) / (6 sigma)
-        Cpk = min(USL - mu, mu - LSL) / (3 sigma)
+        cp  = (USL - LSL) / (6 std)            cpk = min(USL - mu, mu - LSL) / (3 std)
+        pp  = (USL - LSL) / (6 std_overall)    ppk = min(USL - mu, mu - LSL) / (3 std_overall)
 
-    Returns a dict with ``mean`` / ``std`` / ``cp`` / ``cpk`` and the echoed spec
+    ``std_overall`` is the sample standard deviation of all measurements
+    (``ddof=1``). Which ``std`` stands under ``cp`` and ``cpk`` is in ``sigma_kind``:
+
+    * ``"overall"`` — neither *sigma* nor *subgroup* was given. ``std`` is
+      ``std_overall``, so **the value named ``cpk`` is what AIAG and Minitab call
+      Ppk** (and ``cp`` is Pp): one column without subgroups does not say how much
+      of the spread is short-term. ``note`` says so. (The NIST handbook calls this
+      value Cpk, so say which one a customer asks for.)
+    * ``"within"`` — *subgroup* was given: ``std`` is the spread inside the
+      subgroups, and ``cpk`` is the Cpk of AIAG.
+    * ``"given"`` — ``std`` is the *sigma* that was passed.
+
+    *subgroup* is the number of consecutive measurements in a subgroup, or one label
+    per measurement. ``within="rbar"`` takes the mean of ``range / d2`` over the
+    subgroups (sizes 2 to 25; d2 is not rounded to the three digits of the tables); ``within="pooled"`` takes
+    ``sqrt(sum((x - subgroup mean)^2) / (N - subgroups))``, without the factor c4 that
+    Minitab applies by default. ``subgroup=1`` takes the mean moving range of two
+    neighbours over ``d2 = 1.128``, so there the order of the measurements matters.
+    A Cpk well above the Ppk means that the process moves between the subgroups.
+
+    Returns a dict with ``mean`` / ``std`` / ``cp`` / ``cpk``, ``pp`` / ``ppk``,
+    ``sigma_kind``, ``sigma_method`` (``"sample_std"``, ``"rbar"``, ``"pooled"``,
+    ``"moving_range"``, ``"given"``), ``std_within`` (NaN when it cannot be known),
+    ``std_overall``, ``note`` and the echoed spec
     limits and midpoint. ``Cpk <= Cp`` always, with equality exactly when the
     process is centred (``mu`` at the spec midpoint) — pinned in the tests.
+    ``pp`` and ``ppk`` are NaN when all measurements are equal and *sigma* is given.
 
     **Raises** ``ValueError``: a non-1-D / empty *signal*, fewer than two points
-    (no spread to estimate), ``lsl >= usl``, non-finite limits, or a non-positive
-    standard deviation (a constant series has no capability to report).
+    (no spread to estimate), ``lsl >= usl``, non-finite limits, a non-positive
+    standard deviation (a constant series has no capability to report), both *sigma*
+    and *subgroup*, or subgroups from which no spread follows.
     """
     op = "spc_capability"
     x = _as_1d(signal, "signal", op)
@@ -330,21 +396,33 @@ def spc_capability(signal, lsl, usl, sigma=None):
     if not (lsl < usl):
         raise ValueError("%s: need lsl < usl, got lsl=%r usl=%r" % (op, lsl, usl))
     mu = float(x.mean())
-    if sigma is None:
-        sd = float(x.std(ddof=1))
+    overall, inside = float(x.std(ddof=1)), float("nan")
+    if sigma is not None and subgroup is not None:
+        raise ValueError("%s: pass sigma or subgroup, not both" % op)
+    if subgroup is not None:
+        inside, method = _within_sigma(x, subgroup, within, op)
+        sd, kind = inside, "within"
+        note = "cp and cpk use the spread inside the subgroups; pp and ppk use the spread of all measurements"
+    elif sigma is None:
+        sd, kind, method = overall, "overall", "sample_std"
+        note = ("cpk here is what AIAG and Minitab call Ppk: without subgroups the spread inside a subgroup is not known, "
+                "so the spread of all measurements is used; pass subgroup= for Cpk")
     else:
         if not np.isfinite(sigma):
             raise ValueError("%s: sigma must be finite, got %r" % (op, sigma))
-        sd = float(sigma)
+        sd, kind, method = float(sigma), "given", "given"
+        note = "cp and cpk use the sigma that was passed; pp and ppk use the spread of all measurements"
     if sd <= 0:
         raise ValueError("%s: standard deviation is %r — a constant process has no "
                          "capability to report (Cp/Cpk would divide by zero)"
                          % (op, sd))
-    cp = (usl - lsl) / (6.0 * sd)
-    cpk = min(usl - mu, mu - lsl) / (3.0 * sd)
-    return {"mean": mu, "std": sd, "cp": cp, "cpk": cpk,
+    room = min(usl - mu, mu - lsl)
+    return {"mean": mu, "std": sd, "cp": (usl - lsl) / (6.0 * sd), "cpk": room / (3.0 * sd),
             "lsl": float(lsl), "usl": float(usl),
-            "midpoint": 0.5 * (float(lsl) + float(usl))}
+            "midpoint": 0.5 * (float(lsl) + float(usl)),
+            "pp": (usl - lsl) / (6.0 * overall) if overall > 0 else float("nan"),
+            "ppk": room / (3.0 * overall) if overall > 0 else float("nan"),
+            "sigma_kind": kind, "sigma_method": method, "std_within": inside, "std_overall": overall, "note": note}
 
 
 def spc_hotelling_t2(data, alpha=0.0027, mean=None, cov=None):
