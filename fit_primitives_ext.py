@@ -35,7 +35,8 @@
 
 限界(honest):
   * 円錐 / トーラスの ``least_squares`` は局所最適器。PCA 初期化が外れる病的配置
-    (点が軸方向に薄い/角度被覆が半周未満)では収束しないことがある。半角 ~0 の円錐は
+    (点が軸方向に薄い/角度被覆が半周未満)では収束しないことがある。``fit_cone`` は
+    軸の位置も解く線形の初期値を足してあり、全角 168°・被覆 90° の 9 点でも軸を外さない。半角 ~0 の円錐は
     円柱に縮退するので ``fit_cone`` は fail-closed(``ValueError``)。
   * 楕円体の代数フィットは外れ値に無防備(全点最小二乗)。外れ値があれば ``ransac_fit`` で
     inlier を選別してから渡す。点配置が縮退(平面状・軸不足)で正定値解が無ければ
@@ -112,7 +113,10 @@ def fit_cone(points) -> dict:
     子午面での点-母線直交距離 ``a·sinα − ρ·cosα``(``a``=軸成分, ``ρ``=半径,
     ``α``=半角)を ``scipy.optimize.least_squares`` で最小化する。初期値は PCA の 3 主軸を
     それぞれ軸候補にし、半径 ρ の軸成分 t に対する線形回帰 ``ρ = m·t + b`` から取る
-    (半角 = ``atan(m)``、頂点 = ρ が 0 になる軸上の点 ``t = -b/m``)。残差最小の候補を採る。
+    (半角 = ``atan(m)``、頂点 = ρ が 0 になる軸上の点 ``t = -b/m``)。同じ 3 本の向きで、
+    軸の位置も解く線形式 ``|x⊥|² = 2c·x⊥ + A t² + B t + K`` からの初期値も試す
+    (点が円周の一部にしか無いと、重心を通る軸からの ρ は本当の半径ではないため)。
+    6 候補のうち残差最小を採る。
     軸の向きは「頂点から離れるほど ρ が増える(+方向に開く)」に正規化する。
 
     Args:
@@ -147,6 +151,17 @@ def fit_cone(points) -> dict:
     # 高々 3 本なので全部当てて選ぶ方が頑健で、コストも 3 倍止まり。
     _, evecs = np.linalg.eigh(Q.T @ Q)
     best = None
+
+    def _try(p0):
+        nonlocal best
+        sol = least_squares(resid, p0, bounds=(lb, ub), method="trf",
+                            xtol=1e-12, ftol=1e-12, max_nfev=8000)
+        if not np.all(np.isfinite(sol.x)):
+            return
+        cost = float(np.mean(sol.fun ** 2))
+        if best is None or cost < best[0]:
+            best = (cost, sol)
+
     for k in range(3):
         d0 = _unit(evecs[:, k])
         t = Q @ d0
@@ -161,14 +176,26 @@ def fit_cone(points) -> dict:
         t_apex = -b / m
         apex0 = centroid + t_apex * d0
         alpha0 = float(np.clip(np.arctan(abs(m)), 1e-3, np.pi / 2 - 1e-3))
-        p0 = np.concatenate([apex0, d0, [alpha0]])
-        sol = least_squares(resid, p0, bounds=(lb, ub), method="trf",
-                            xtol=1e-12, ftol=1e-12, max_nfev=8000)
-        if not np.all(np.isfinite(sol.x)):
-            continue
-        cost = float(np.mean(sol.fun ** 2))
-        if best is None or cost < best[0]:
-            best = (cost, sol)
+        _try(np.concatenate([apex0, d0, [alpha0]]))
+    # R087 FIT-CONE: 同じ 3 本の向きごとに、軸の位置 c も解く線形式 |x⊥|² = 2c·x⊥ + A t² + B t + K
+    # (ρ² = tan²α (t − t0)² を展開した物)から頂点・半角を取って試す。上の初期値は重心を通る軸からの
+    # ρ を使うので、点が円周の 1/4 しか無い平たい円錐(全角 168°)では軸が 7〜10° ずれた所に落ちていた。
+    for k in range(3):
+        d0 = _unit(evecs[:, k])
+        e1 = _unit(np.cross(d0, [1.0, 0.0, 0.0] if abs(d0[0]) < 0.9 else [0.0, 1.0, 0.0]))
+        e2 = np.cross(d0, e1)
+        t, x, y = Q @ d0, Q @ e1, Q @ e2
+        M = np.column_stack([2.0 * x, 2.0 * y, t * t, t, np.ones_like(t)])
+        coef = np.linalg.lstsq(M, x * x + y * y, rcond=None)[0]
+        A, B = float(coef[2]), float(coef[3])
+        if not (np.isfinite(coef).all() and A > 1e-12):
+            continue                            # この向きでは開く円錐にならない → 次の候補
+        t0 = -B / (2.0 * A)
+        if float(np.mean(t)) < t0:              # 点は頂点より +軸側に置く
+            d0 = -d0
+        apex0 = centroid + coef[0] * e1 + coef[1] * e2 + t0 * _unit(evecs[:, k])
+        alpha0 = float(np.clip(np.arctan(np.sqrt(A)), 1e-3, np.pi / 2 - 1e-3))
+        _try(np.concatenate([apex0, d0, [alpha0]]))
     if best is None:
         raise ValueError("fit_cone: cannot detect cone spread (half-angle ~0, degenerates to cylinder)")
     sol = best[1]
