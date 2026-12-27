@@ -27,6 +27,21 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   window cut at `ap * clip_scale`; every configuration of a zoom file has its own `clip_scale`; the pupil, `aim="stop"` and the drawings use `ap` as before.
 - The scale is found on the axis. A field in which the real beam at the stop is wider still loses rays there.
 
+### Lens files: the cut at the stop for near objects, for float by stop size and after an optimisation
+
+- `lens_file_read` finds the real marginal height also when the object is at a finite distance (`ENPD`, `FNUM`). Singlet with
+  the stop on its flat back, object at 80 mm, F/2.5, on axis: RMS 2.1534 mm with 91 of 127 rays before, 2.4605 mm with 127 now.
+- With `FLOA` (the size of the stop is the system aperture) and ray aiming (`RAIM`) on in the file, the real rays are now aimed
+  at the stop (`aim="stop"`). The stop keeps its size. The same singlet, stop radius 9 mm, distant object: RMS 0.2206 mm with
+  91 rays before, 0.3721 mm with 127 now. When a field of the file, or one configuration, cannot be aimed, the rays are
+  launched as before and `report["notes"]` says so. Files with ray aiming off are read as before.
+- `optimize_lens` and `optimize_lens_operands` keep `clip_scale` while the lens moves and find it again for the final shape; an
+  aperture of the stop's own is kept. The bundled example with the default variables, on axis: 36 of 127 rays lost and RMS
+  0.000481 mm before, none lost and 0.000450 mm now. `optimize_lens_operands` also returns `rms_by_field` and
+  `rays_lost_by_field`.
+- `lens_file_write` keeps the number of the active configuration (`MNUM n active`; it was always 1, so the file opened in another
+  zoom position), and writes a `CLAP` for a stop that cuts the axial beam, so that reading it back gives the same rays.
+
 ### Lens files: older vignetting rows are read
 
 - `lens_file_read` now reads the older names of the per-field vignetting factors (`ZVDX`, `ZVDY`,

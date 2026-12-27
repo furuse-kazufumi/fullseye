@@ -1466,6 +1466,46 @@ def _start_at_object(system, field, tr, opl0):
         opl0[moved] = 0.0
 
 
+def _real_marginal_at_stop(system):
+    """実の周辺光線(軸上、近軸入射瞳の縁)が絞りに当たる高さ。 / Height at which the real axial marginal ray meets the stop.
+
+    The stop and the other apertures cut nothing here. ``nan`` when the ray does not reach the stop."""
+    stop = system["stop"]
+    free = _no_apertures(system)
+    free["surfaces"][stop] = dict(system["surfaces"][stop], clip_scale=2.0 ** 20)
+    P, D, _ = _launch(free, np.array([0.0]), np.array([1.0]), 0.0, paraxial_trace(system))
+    tr = trace_rays(free, P, D)
+    return float(abs(_stop_xy(free, tr)[0, 1])) if tr["valid"][0] else float("nan")
+
+
+def _refit_clip_scale(start, system):
+    """レンズの形を変えた後、絞りの ``clip_scale`` を新しい形で決め直す。
+
+    Returns *system* with the stop's ``clip_scale`` found again for its new shape, or *system* itself. Only a scale that is
+    the real marginal height of *start* is found again; a stop that cuts at an aperture of its own keeps that size."""
+    stop = system["stop"]
+    old = start["surfaces"][start["stop"]].get("clip_scale")
+    rec = system["surfaces"][stop]
+    if old is None or rec.get("clip_scale") is None:
+        return system
+    try:
+        h0 = _real_marginal_at_stop(start)
+        h = _real_marginal_at_stop(system)
+    except (ValueError, ArithmeticError):
+        return system
+    ap0 = start["surfaces"][start["stop"]]["ap"]
+    if not math.isfinite(h0) or not math.isfinite(h) or abs(ap0 * old - h0) > 1e-6 * h0:
+        return system
+    new = dict(rec, clip_scale=max(1.0, h * (1.0 + 1e-9) / rec["ap"]))
+    if new["clip_scale"] == rec["clip_scale"]:
+        return system
+    if new["clip_scale"] == 1.0:
+        del new["clip_scale"]
+    surfaces = list(system["surfaces"])
+    surfaces[stop] = new
+    return dict(system, surfaces=surfaces)
+
+
 def _launch_shift(hit, xp):
     """旧始点の背後にある交点の手前へ戻す距離 / Signed launch shift to just before a hit behind the old origin."""
     return xp.where(xp.isfinite(hit) & (hit < -1e-9), hit - 1.0, 0.0)

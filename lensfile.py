@@ -118,7 +118,7 @@ as sparse overrides in ``system["configurations"]``; resolve them with ``lenscon
 other operand is unsupported (``allow_partial=True`` drops it and marks the result approximate). A row must
 list every configuration (a partial row is refused). The file can declare up to 1000 configurations
 (最大構成数は 1000)。 ``lens_file_write`` of a system that carries
-``configurations`` writes configuration 1 as the surface blocks, ``MNUM n 1`` and the rows of every operand
+``configurations`` writes the active configuration as the surface blocks, ``MNUM n active`` and the rows of every operand
 that varies; it refuses (``ValueError``) what these lines cannot carry: a different aperture, field,
 wavelength, stop, conic constant, clear aperture or surface type in a later configuration, a model glass in a
 glass row, and (for a file with an F/# aperture) a stop aperture that does not follow the F/#. Curvature,
@@ -1238,7 +1238,7 @@ def _build(top, surfs, rep, op, allow_partial, glass_dir):
     if not math.isfinite(stop_r):
         raise ValueError("%s: %s gives a non-finite stop radius" % (op, kind))
     if stop_given is not None and abs(stop_given - stop_r) > 1e-9 * max(1.0, stop_r) and kind != "FLOA" and not (
-            kind in ("ENPD", "FNUM") and object_mm == INF and stop_given > stop_r):
+            kind in ("ENPD", "FNUM") and stop_given > stop_r):
         rep.notes.append("the stop's own aperture (%.6g mm) is replaced by the system aperture (%.6g mm)" %
                          (stop_given, stop_r))
     lens[stop]["ap"] = float(stop_r)
@@ -1278,7 +1278,7 @@ def _build(top, surfs, rep, op, allow_partial, glass_dir):
         if bad:
             raise ValueError("%s: surface %d: its solve %r gives %s — stale or corrupted file" %
                              (op, j + 1, rule["kind"], bad))
-    if kind in ("ENPD", "FNUM") and object_mm == INF:
+    if kind in ("ENPD", "FNUM"):
         if stop_given is None:
             system = _clip_at_real_marginal(system, rep, op)
         elif stop_given > stop_r * (1.0 + 1e-9):           # the file says where the stop cuts: neither narrower nor wider
@@ -1298,6 +1298,8 @@ def _build(top, surfs, rep, op, allow_partial, glass_dir):
                 angular_scale if obj_inf else para["magnification"]) < 0.0:
             f["inverted"] = True                       # +y in the image comes from -y in object space
     _attach_vignetting(system, fields, rep)
+    if kind == "FLOA" and _raim_on(top) and top.get("aim_stop", True):
+        system = _aim_floating_stop(system, fields, rep)
     if fields_type == "real_image_height":
         rep.u("system", "FTYP", "real-image-height fields converted through the paraxial chief ray", approximable=True)
         if not allow_partial:
@@ -1309,6 +1311,34 @@ def _build(top, surfs, rep, op, allow_partial, glass_dir):
     approx = bool(rep.unsupported)
     return {"system": system, "fields": fields, "field_type": fields_type, "wavelengths": wls, "primary": primary,
             "solves": solves, "approximate": approx, "glass_dir": gdir}
+
+
+def _raim_on(top):
+    return bool(top["raim"]) and len(top["raim"]) > 1 and top["raim"][1] != "0"
+
+
+def _aim_floating_stop(system, fields, rep):
+    """``FLOA`` (the stop's size is the system aperture) with ray aiming on: aim the real rays at the stop.
+
+    The beam is then the one that fills the stop; rays launched on the paraxial entrance pupil miss its edge by the pupil
+    aberration (median 0.9 % of the radius in public files) and the outer ring was cut. The stop keeps its size. A field
+    that can be traced on the paraxial pupil but not aimed leaves the system as it was, with a note.
+    """
+    aimed = dict(system, aim="stop")
+    for f in fields:
+        try:
+            RT.spot_stats(system, field=f["field"], rings=2)
+        except (ValueError, ArithmeticError):
+            continue
+        try:
+            RT.spot_stats(aimed, field=f["field"], rings=2)
+        except (ValueError, ArithmeticError) as e:
+            rep.notes.append("the rays of field %g could not be aimed at the stop (%s); they are launched on the paraxial "
+                             "entrance pupil" % (f["field"], e))
+            return system
+    rep.notes[:] = [n for n in rep.notes if not n.startswith("ray aiming (RAIM) is on")]
+    rep.notes.append("float by stop size with ray aiming (RAIM) on: the real rays are aimed at the stop (aim = 'stop')")
+    return aimed
 
 
 def _clip_at_real_marginal(system, rep, op):
@@ -1726,14 +1756,26 @@ def lens_file_read(source=None, allow_partial: bool = False, glass_dir=None) -> 
         for k in range(top["mnum"]):
             _mce_apply(spare[k], top["mce"], k + 1, op)
         surfs[:] = spare[top["mcur"] - 1]                                    # the stored prescription = active config
+    clean, parsed = (copy.deepcopy(spare), copy.deepcopy(rep)) if top["mce_ok"] else (None, None)   # _build changes both
     built = _build(top, surfs, rep, op, bool(allow_partial), glass_dir)
     if top["mce_ok"]:
+        def others():
+            return [built["system"] if k == top["mcur"] - 1 else
+                    _build(top, spare[k], _Report(), op, bool(allow_partial), glass_dir)["system"]
+                    for k in range(top["mnum"])]
+        systems = others()
+        if len({q.get("aim", "paraxial") for q in systems}) > 1:
+            # one way of launching for the whole file: a configuration whose rays cannot be aimed leaves all as they were
+            top["aim_stop"] = False
+            spare = clean
+            surfs[:] = spare[top["mcur"] - 1]
+            rep = parsed
+            built = _build(top, surfs, rep, op, bool(allow_partial), glass_dir)
+            rep.notes.append("the rays of one configuration could not be aimed at the stop; all configurations are launched "
+                             "on the paraxial entrance pupil")
+            systems = others()
         configs = []
-        for k in range(top["mnum"]):
-            if k == top["mcur"] - 1:
-                other = built["system"]
-            else:
-                other = _build(top, spare[k], _Report(), op, bool(allow_partial), glass_dir)["system"]
+        for k, other in enumerate(systems):
             configs.append(_config_diff(built["system"], other, "config %d" % (k + 1), k + 1, op))
         built["system"]["configurations"] = configs
     ap = top["aperture"]
@@ -2148,7 +2190,18 @@ def _prescription_from_system(system):
             "surfaces": None, "system": system, "solves": [], "approximate": False, "noncoaxial": False}
 
 
-def _surfaces_from_system(system, template, op, *, float_by_stop_size, wls=()):
+def _stop_cuts_beam(system):
+    """True when the stop cuts real rays of the axial beam that the reader would let through (no ``clip_scale``)."""
+    rec = system["surfaces"][system["stop"]]
+    if rec["ap"] is None or "clip_scale" in rec:
+        return False
+    try:
+        return RT._real_marginal_at_stop(system) > rec["ap"] * (1.0 + 1e-9)
+    except (ValueError, ArithmeticError):
+        return False
+
+
+def _surfaces_from_system(system, template, op, *, float_by_stop_size, wls=(), stop_clap=None):
     """Geometry of an (edited) lens_system -> file-level surfaces, keeping the template's extras."""
     if _is_nc(system):
         return _surfaces_from_nc(system, template, op, wls)
@@ -2232,6 +2285,9 @@ def _surfaces_from_system(system, template, op, *, float_by_stop_size, wls=()):
                     ap = {"kind": ap.get("kind", "CLAP"), "r": cut}
             elif ap is not None and ap["r"] > cut:
                 ap = None
+            if ap is None and not float_by_stop_size and "clip_scale" not in s and (
+                    _stop_cuts_beam(system) if stop_clap is None else stop_clap):
+                ap = {"kind": "CLAP", "r": cut}                  # without it a reader widens the stop to the real beam
         elif s["ap"] is not None:
             ap = {"kind": (ap or {}).get("kind", "CLAP"), "r": float(s["ap"])}
         else:
@@ -2315,7 +2371,7 @@ def _write_multi(p, sysd, path, encoding, op):
             seen.add((j + 1, "solve"))
     resolved = [dict(r_, surfaces=[{k: v for k, v in s_.items() if k != "solve"} for s_ in r_["surfaces"]])
                 for r_ in resolved]
-    p0 = dict(p, surfaces=frozen)
+    p0 = dict(p, surfaces=frozen, _stop_clap=any(_stop_cuts_beam(r) for r in resolved))
     for k, r in enumerate(resolved[1:], 2):
         for key in ("wavelength_um", "field", "aim", "vignetting"):
             if not _same(resolved[0].get(key), r.get(key)):
@@ -2323,6 +2379,11 @@ def _write_multi(p, sysd, path, encoding, op):
                                  "lines verified for this format carry only thickness, curvature, glass and "
                                  "surface parameters" % (op, k, key))
     texts = [lens_file_write(p0, system=r, encoding="ascii")["text"] for r in resolved]
+    enpd0 = re.search(r"(?m)^ENPD (.*)$", texts[0])
+    for k, t in enumerate(texts):                                    # one pupil, found again from each stop: rounding only
+        m = re.search(r"(?m)^ENPD (.*)$", t)
+        if enpd0 and m and m[1] != enpd0[1] and abs(float(m[1]) - float(enpd0[1])) <= 1e-13 * float(enpd0[1]):
+            texts[k] = t[:m.start()] + enpd0[0] + t[m.end():]
     ap0 = p["aperture"]
     if ap0["type"] == "FNUM" and ap0["kind"] == 0:
         # an F/# file keeps the F/# fixed and lets the pupil follow the focal length: check that every
@@ -2382,7 +2443,12 @@ def _write_multi(p, sysd, path, encoding, op):
             pv = [v["parm"].get(q, 0.0) for v in vals]
             if len(set(pv)) > 1:
                 rows["PRAM"].append((i, q, pv))
-    lines = [texts[0].rstrip("\n"), "MNUM %d 1" % n]
+    # the surface blocks are those of the active configuration: the one without overrides (configuration 1 when none is)
+    active = p.get("active_configuration", 0)
+    cfg = sysd["configurations"]
+    if not (isinstance(active, int) and 0 <= active < n and not cfg[active].get("surfaces") and not cfg[active].get("system")):
+        active = 0
+    lines = [texts[active].rstrip("\n"), "MNUM %d %d" % (n, active + 1)]
     for kw in ("GLSS", "THIC", "CRVT", "PRAM"):
         for (i, q, vs) in rows[kw]:
             for k, v in enumerate(vs, 1):
@@ -2447,7 +2513,7 @@ def lens_file_write(prescription=None, system=None, path=None, encoding: str = "
     ``raytrace.lens_system`` with tilted / decentred surfaces or a surface irregularity (``zernike_sag``) is refused.
 
     A *system* (or a prescription's system) that carries ``configurations`` is written as a multi-
-    configuration file: configuration 1 as the surface blocks, then ``MNUM`` and one row per varying
+    configuration file: the active configuration as the surface blocks, then ``MNUM`` and one row per varying
     thickness / curvature / glass / aspheric parameter and configuration (see the module help for what is
     refused); the result then also has ``n_configurations`` and ``rows`` (row counts per operand).
 
@@ -2478,6 +2544,7 @@ def lens_file_write(prescription=None, system=None, path=None, encoding: str = "
     dropped = []
     if system is not None:
         surfs = _surfaces_from_system(system, p["surfaces"], op, float_by_stop_size=p["aperture"]["type"] == "FLOA",
+                                      stop_clap=p.get("_stop_clap"),
                                       wls=[w["um"] for w in p["wavelengths"]])
         for a, b in zip(p["surfaces"] or [], surfs):
             if a.get("curv_solve") and not b.get("curv_solve"):
@@ -2504,6 +2571,8 @@ def lens_file_write(prescription=None, system=None, path=None, encoding: str = "
     lines.append("UNIT MM X W X CM MR CPMM")
     if ap["type"] == "FLOA":
         lines.append("FLOA")
+        if not nc and sysd.get("aim") == "stop":
+            lines.append("RAIM 0 2 1 1 0 0 0 0 0")
     elif ap["type"] == "FNUM" and system is None:
         lines.append("FNUM %s %d" % (_g(ap["value"]), ap["kind"]))
     elif ap["type"] == "OBNA" and system is None:
