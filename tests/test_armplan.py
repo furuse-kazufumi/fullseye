@@ -157,3 +157,31 @@ def test_the_sheet_is_measured_exactly():
         thin = {"s": {"box": (.07, .04, 1e-12), "pose": H @ _at(.015, .01, 0)}}
         c = AP.arm_clearance(arm, q, sheet_pose=H, sheet_size_m=size, things=thin, leave_out=[("tool", "s")])
         assert c["sheet"]["gap_m"] == pytest.approx(c["things"]["gap_m"], abs=1e-11)
+
+
+def test_the_example_with_boxes_holds_at_every_place(monkeypatch):
+    """見本の動きの全部を、道筋の計算を通らない細かい刻みで見直す。"""
+    from pathlib import Path
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "examples"))
+    import arm_picks_box as E
+    p = E.plan(1)
+    names = ["box %d" % i for i in range(len(p["boxes"]))]
+    every = {**p["cell"], **{n: {"box": s, "pose": T} for n, (s, T) in zip(names, p["boxes"])}}
+    mine = names[p["box"]]
+    rest = {n: x for n, x in every.items() if n != mine}
+    put = {**rest, mine: {"box": p["boxes"][p["box"]][0], "pose": p["put"]}}
+    base, tool = [("base", "table")], [("tool", n) for n in names]
+    for arm, q, things, skip, r in ((p["wide"], p["there"]["q_rad"], every, base, p["there"]), (p["wide"], p["down"], every, base + tool, p["near"]),
+                                    (p["full"], p["up"], rest, base + p["touch"], p["lift"]), (p["full"], p["carry"]["q_rad"], rest, base, p["carry"]),
+                                    (p["full"], p["drop"], rest, base, p["into"]), (p["wide"], p["drop"], put, base + [("tool", mine)], p["away"])):
+        least = _least(arm, _dense(q, .01), things=things, leave_out=skip, tool_radius_m=1e-4)
+        assert least >= r["proved_m"] > 0 and least >= r["gap_m"] - 1e-3
+    # the legs follow each other without a jump, and the box is wholly inside its rods and in the tray
+    for a, b in ((p["there"]["q_rad"], p["down"]), (p["up"], p["carry"]["q_rad"]), (p["carry"]["q_rad"], p["drop"])):
+        assert np.allclose(a[-1], b[0], atol=1e-9)
+    size, B = p["boxes"][p["box"]]
+    corner = (np.stack(np.meshgrid(*[[-.5, .5]] * 3), -1).reshape(-1, 3) * size) @ B[:3, :3].T + B[:3, 3]
+    cover = AP.arm_clearance(p["full"], p["up"][0], things={"corner %d" % k: {"points": c[None]} for k, c in enumerate(corner)})
+    assert all(x["gap_m"] <= 2e-5 and x["part"].startswith("part") for x in cover["each"].values())
+    at = corner @ (p["put"] @ np.linalg.inv(B))[:3, :3].T + (p["put"] @ np.linalg.inv(B))[:3, 3]
+    assert (np.abs(at[:, :2] - E.TRAY) < np.array(E.TRAY_SIZE[:2]) / 2).all() and at[:, 2].min() == pytest.approx(0, abs=1e-9)

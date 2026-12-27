@@ -316,7 +316,7 @@ def arm_reach(arm: dict, tip_pose, where=None, *, task: str = "pose", sort: str 
     if not body:
         notes.append("gaps were not looked at: the arm has no body; give radius_m")
     else:
-        if floor_z_m is None:
+        if floor_z_m is None and not any(x["kind"] == "plane" for x in (things or {}).values()):
             notes.append("no floor was given (floor_z_m)")
         cut = has & (table["gap_complete"] == False)                    # noqa: E712 (an object column)
         if cut.any():

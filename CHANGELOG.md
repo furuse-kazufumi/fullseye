@@ -22,6 +22,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
     between the rows: what the parts can still move between two places that were asked is taken off.
   - `arm_free_path`: joint values from where the arm stands to a goal, or the cheapest of several, round the things in the way.
     What is found holds between the rows too; `not_found` is no proof that there is none. The same `seed` gives the same path.
+  - Example: `examples/arm_picks_box.py`, a UR5e takes one box out of a jumble and carries it over a wall into a tray.
 
 ### Fixed
 

@@ -140,7 +140,7 @@ def _cell(arm, q, floor_z_m, things, leave_out, mounted, tool_radius_m, radius_m
 
 def _said(cell, floor_z_m, things, leave_out):
     notes = []
-    if floor_z_m is None:
+    if floor_z_m is None and not any("plane" in x for x in (things or {}).values()):
         notes.append("no floor was given (floor_z_m)")
     if things is None:
         notes.append("no other things in the cell were given (things)")
