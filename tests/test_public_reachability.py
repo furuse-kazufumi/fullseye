@@ -64,7 +64,8 @@ _INTERNAL = {
     # gpu_route.cpu_fallback_reason, are implementation-only helpers.
     "accel_reflect": 2, "geometry_validation": 5, "jacobian_stats": 1,
     # 1.3.5: 中身が同じだった内部の補助 88 個を 35 個にまとめた 2 本(引数の検査・配列の補助)。op ではない。
-    "argcheck": 25, "arrayform": 11,
+    # 1.3.6: refuse_masked and no_masked, the check for masked values that the point and camera functions share.
+    "argcheck": 25, "arrayform": 13,
     # 1.3.5: tilestat は op が画像全体の数(最大・平均・ヒストグラム)を run_tiled に聞くための内部層。
     "tilestat": 13,
     # 2026-11-25: arrayguard は op 入力の検査だけを担う内部層 3 本。

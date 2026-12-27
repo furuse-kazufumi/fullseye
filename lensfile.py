@@ -2220,7 +2220,7 @@ def _surfaces_from_system(system, template, op, *, float_by_stop_size, wls=(), s
     out = []
     obj = {"index": 0, "type": "STANDARD", "curv": 0.0, "disz": system["object_mm"], "conic": 0.0, "diam": 0.0,
            "diam_type": 0, "stop": False, "comment": "", "parm": {}, "aperture": None, "curv_solve": None,
-           "pzup": None, "glass": _glass_from_medium(system["index_object"], op, "object", wls)}
+           "pzup": None, "glass": _glass_from_medium(RT._object_medium(system), op, "object", wls)}
     if tpl:
         obj = dict(tpl[0], disz=system["object_mm"])
     out.append(obj)

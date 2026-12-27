@@ -90,7 +90,7 @@ def _source(value, asked):
             return {"sort": "npy", "path": path} if (asked and src.stack_shape(stack) is not None) or stack.ndim == 4 and stack.shape[0] > 1 else None
         from PIL import Image
         with Image.open(path) as im:
-            return {"sort": "moving", "path": path} if asked or getattr(im, "n_frames", 1) > 1 else None
+            return {"sort": "moving", "path": path} if asked or src._moving_frames(im)[0] > 1 else None
     except Exception as exc:                                     # noqa: BLE001 - damaged: the kind for pictures says it, unless a sequence was asked for
         if asked:
             raise ValueError("%s cannot be read as a sequence: %s" % (path, exc)) from None
@@ -144,8 +144,8 @@ def pack(value, kind=None, sort=None, labels=False, append=False, title="", **vi
             meta.update(path=path, written=[facts.st_size, facts.st_mtime_ns])
         else:
             meta["folder"] = source.get("folder") or os.path.dirname(source["paths"][0])
-    meta.update(type=kind, frames=reader.count, duration=reader.duration, size=list(reader.size))
-    told = np.frombuffer(json.dumps([steps, settings], sort_keys=True, default=str).encode("utf-8"), np.uint8)
+    meta.update(type=kind, frames=reader.count, duration=reader.duration, size=list(reader.size), exact=reader.exact)
+    told = np.frombuffer(json.dumps([steps, settings], default=str).encode("utf-8"), np.uint8)
     # The second array only makes two orders for one film different: the window compares the arrays to see whether a result is a new one.
     return {"kind": "video", "label": "", "meta": meta, "arrays": [first, told]}
 
@@ -222,6 +222,9 @@ class Model(Engine):
         self.size, self.kind = tuple(int(v) for v in meta["size"]), str(meta.get("type") or "")
         self.count, self.duration = max(1, int(meta["frames"])), max(float(meta["duration"]), 1e-9)
         self.times = np.arange(self.count) * (self.duration / self.count)      # until the file has told the true ones
+        self.sure = bool(meta.get("exact")) and source["sort"] != "video"      # then these are the true ones
+        if source.get("times") is not None and len(source["times"]) == self.count:
+            self.times = np.asarray(source["times"], np.float64) - source["times"][0]
         self.marks, self.loop, self.looping, self.window = {}, None, False, None
         if before is None or before[2] != self.size:
             self.mode, self.centre, self.point = "fit", None, None
@@ -246,9 +249,21 @@ class Model(Engine):
         self.changed()
 
     def _opened(self):
-        """(engine, with the lock) The file has told its true number of frames."""
+        """(engine, with the lock) The file has told its true number of frames and their times: a place that was given as a time is looked up again."""
+        late, self.late, marks = self.late, {}, {}
+        for n, text in self.marks.items():
+            for seconds, words in late.get(("mark", n), {None: text}).items():
+                if seconds is not None and self.duration + 1e-6 < seconds < math.inf:
+                    self.said.append(("%s", "no mark at %g s: the film ends at %.3f s" % (seconds, self.duration)))
+                elif seconds is not None or n < self.count:
+                    marks[n if seconds is None else self.at_time(seconds)] = words
+        self.marks = marks
+        if "go" in late:
+            self.n = self.at_time(late["go"])
+        if "loop" in late and self.loop:
+            first, last = sorted(self.at_time(p) if isinstance(p, float) else p for p in late["loop"])
+            self.loop, self.looping = ((first, last), self.looping) if first < last else (None, False)
         self.n = min(self.n, self.count - 1)
-        self.marks = {n: t for n, t in self.marks.items() if n < self.count}
         if self.loop and self.loop[1] >= self.count:
             self.loop, self.looping = None, False
 
@@ -264,7 +279,7 @@ class Model(Engine):
         if settings.get("loop") is not None:
             self.set_loop(*settings["loop"])
         if "frame" in settings:
-            self.go(self._place(settings["frame"]))
+            self.go(settings["frame"])
         if settings.get("play"):
             self.play()
 
@@ -310,10 +325,13 @@ class Model(Engine):
         self.pause() if self.playing or self.play_later else self.play()
 
     def go(self, n):
-        """Show frame *n* (from 0; negative: from the end). While playing it goes on from there."""
+        """Show frame *n* (from 0; negative: from the end) or the one at a time such as "12.5s". While playing it goes on from there."""
         self._need()
-        n, host = self._place(n), None
         with self.c:
+            seconds, n, host = self._late(n), self._place(n), None
+            self.late.pop("go", None)
+            if seconds is not None:
+                self.late["go"] = seconds
             self.n = n
             if self.playing:
                 first, last = self._span()
@@ -338,9 +356,9 @@ class Model(Engine):
     def go_time(self, seconds):
         """Show the frame that is on the screen at this time (seconds from the beginning)."""
         self._need()
-        if isinstance(seconds, bool) or not isinstance(seconds, (int, float)) or not 0 <= seconds <= self.duration + 1e-6:
+        if isinstance(seconds, bool) or not isinstance(seconds, (int, float)) or not 0 <= seconds < math.inf:
             raise ValueError("the time goes from 0 to %.3f seconds, not %s" % (self.duration, seconds))
-        self.go(self.at_time(seconds))
+        self.go("%.9fs" % seconds)
 
     def at_time(self, seconds):
         return max(0, min(self.count - 1, int(np.searchsorted(self.times, seconds + 1e-7, side="right")) - 1))
@@ -363,12 +381,17 @@ class Model(Engine):
     def set_loop(self, first=None, last=None, on=True):
         """Repeat from *first* to *last* (both are shown). Without numbers: the part set before, else everything."""
         self._need()
-        if first is not None or last is not None:
-            first, last = sorted((self._place(0 if first is None else first), self._place(self.count - 1 if last is None else last)))
-            if last == first:
-                raise ValueError("a loop needs two different frames")
-            self.loop = (first, last)
         with self.c:
+            if first is not None or last is not None:
+                places = [0 if first is None else first, -1 if last is None else last]
+                seconds, (first, last) = [self._late(p) for p in places], [self._place(p) for p in places]
+                late = seconds != [None, None]
+                if last == first and not (late and seconds[0] != seconds[1]):
+                    raise ValueError("a loop needs two different frames")
+                self.late.pop("loop", None)
+                if late:
+                    self.late["loop"] = [n if s is None else s for n, s in zip((first, last), seconds)]
+                self.loop = (min(first, last), max(first, last))
             self.looping = bool(on)
             if self.playing:
                 first, last = self._span()
@@ -378,24 +401,41 @@ class Model(Engine):
         self.changed()
 
     def loop_from(self, n=None):
-        n = self.n if n is None else n
-        self.set_loop(n, self.loop[1] if self.loop and self.loop[1] > n else self.count - 1)
+        place, n = (self._here(), self.n) if n is None else (n, n)
+        self.set_loop(place, self.loop[1] if self.loop and self.loop[1] > n else self.count - 1)
 
     def loop_to(self, n=None):
-        n = self.n if n is None else n
-        self.set_loop(self.loop[0] if self.loop and self.loop[0] < n else 0, n)
+        place, n = (self._here(), self.n) if n is None else (n, n)
+        self.set_loop(self.loop[0] if self.loop and self.loop[0] < n else 0, place)
 
     def clear_loop(self):
         self.loop = None
         self.set_loop(on=False)
 
     # -- marks for events ------------------------------------------------------------------ #
+    def there(self):
+        """The frame on the screen when it is the one at the position ``n``, else ``None``: its numbers must not stand beside the new position."""
+        frame = self.frame
+        return frame if frame is not None and frame.n == self.n and not frame.approx else None
+
+    def _here(self):
+        """The position as a place: ``n``, or the time that was asked for as long as nobody knows which frame that is."""
+        seconds = self.late.get("go")
+        return self.n if seconds is None else -1 if seconds == math.inf else "%.9fs" % seconds
+
+    def _late(self, value):
+        """The seconds of a place given as a time (infinite: the last frame) while the file has not told the times of its frames yet; it is looked up
+        again then. ``None`` for a place that is certain now."""
+        if self.ready_file or self.sure:
+            return None
+        return math.inf if str(value).strip() == "-1" else seconds_of(value) if isinstance(value, str) else None
+
     def _place(self, value):
         """A frame from a number, or from a time as text ("12.5s", "1:02")."""
         if isinstance(value, str):
             seconds = seconds_of(value)
             if seconds is not None:
-                if seconds > self.duration + 1e-6:
+                if seconds > self.duration + 1e-6 and (self.ready_file or self.meta.get("exact", True)):
                     raise ValueError("the time goes from 0 to %.3f seconds, not %g" % (self.duration, seconds))
                 return self.at_time(seconds)
             if not re.fullmatch(r"-?\d+", value.strip()):
@@ -409,19 +449,27 @@ class Model(Engine):
         return n
 
     def mark(self, n=None, text=""):
-        """Mark an event at frame *n* (the one that is shown)."""
+        """Mark an event at frame *n*; without a number at the position: the frame that is shown, or after a jump the one that is being read."""
         self._need()
-        n = self.n if n is None else self._place(n)
-        self.marks = {**self.marks, n: " ".join(str(text).split())[:80]}
+        with self.c:
+            n = self._here() if n is None else n
+            seconds, n, text = self._late(n), self._place(n), " ".join(str(text).split())[:80]
+            if seconds is not None or ("mark", n) in self.late:  # several may meet in one frame as long as the times are an estimate
+                first = {None: self.marks[n]} if n in self.marks else {}
+                self.late[("mark", n)] = {**self.late.get(("mark", n), first), seconds: text}
+            self.marks = {**self.marks, n: text}
         self.changed()
         return n
 
     def unmark(self, n=None):
-        """Remove the mark at frame *n* (the one that is shown); ``"all"`` removes all."""
+        """Remove the mark at frame *n* (without a number: at the position); ``"all"`` removes all."""
         if n != "all":
             n = self.n if n is None else self._place(n)
             if n not in self.marks:
                 raise ValueError("there is no mark at frame %d; marks: %s" % (n, ", ".join(map(str, sorted(self.marks))) or "none"))
+        with self.c:
+            for key in [k for k in self.late if k[0] == "mark" and n in ("all", k[1])]:
+                del self.late[key]
         self.marks = {} if n == "all" else {k: t for k, t in self.marks.items() if k != n}
         self.changed()
 
@@ -674,32 +722,40 @@ class Model(Engine):
         self.point = point
         self.changed()
 
-    def values(self, x, y):
-        """``{"original": "(12, 40, 33)", "result": "0.53"}`` at a pixel of the shown frame; empty while playing (nobody could read them)."""
-        frame, found = self.frame, {}
+    def values(self, x, y, at=None):
+        """``{"original": "(12, 40, 33)", "result": "0.53"}`` at a pixel of the shown frame; empty while playing (nobody could read them) and while the
+        frame at the position is still being read. A result of another size is read where it is drawn: under the middle of the pixel, or under the
+        point *at* of the original; beside it there is no "result"."""
+        frame, found = self.there(), {}
         if frame is None or not frame.exact or not (0 <= x < self.size[0] and 0 <= y < self.size[1]):
             return {}
         for what in ("original", "result"):
             array = getattr(frame, what)
             if array is not None:
-                numbers = np.atleast_1d(array[int(y) * array.shape[0] // self.size[1], int(x) * array.shape[1] // self.size[0]])
+                place = (int(y), int(x)) if what == "original" else src._pixel_under(self.size, array.shape, *(at or (int(x) + 0.5, int(y) + 0.5)))
+                if place is None:
+                    continue
+                numbers = np.atleast_1d(array[place])
                 texts = [str(bool(v)).lower() if array.dtype == bool else "%d" % v if array.dtype.kind in "ui" else "%.5g" % float(v) for v in numbers]
                 found[what] = texts[0] if len(texts) == 1 else "(%s)" % ", ".join(texts)
         return found
 
     # -- facts ------------------------------------------------------------------------------------- #
     def describe(self):
-        """Plain facts for the list of windows and for an AI model."""
+        """Plain facts for the list of windows and for an AI model. ``frame`` is the position; ``picture_of`` is there only while another frame is still
+        on the screen, and then the numbers of that one are left out."""
         if self.error:
             return {"error": self.error}
         if not self.count:
             return {}
-        frame = self.frame
+        frame = self.there()
         facts = {"size": list(self.size), "type": self.kind, "frames": self.count, "seconds": round(self.duration, 3), "frame": self.n,
                  "time": round(float(self.times[self.n]), 4), "playing": self.playing or self.play_later, "speed": self.speed, "drawn": self.shown_count,
                  "dropped": self.dropped_now()}
         if self.busy():
             facts["op"] = self.process_text()
+        if frame is None and self.frame is not None:
+            facts["picture_of"] = self.frame.n
         if frame is not None and frame.failed:
             facts["failed"] = frame.failed
         if frame is not None and frame.number is not None:
@@ -737,7 +793,9 @@ class Model(Engine):
         parts = ["Frame %d of %d (counted from 0) at %.3f s of %.3f s of %s, %d x %d pixels, %.4g frames per second%s" % (
             self.n, self.count, self.times[self.n], self.duration, self.name, *self.size, self.count / self.duration, " on average (variable)" if self.variable() else "")]
         parts.append("playing at speed %g, %d frames shown and %d dropped" % (self.speed, self.shown_count, self.dropped_now()) if self.playing else "playing begins when the file is open" if self.play_later else "paused")
-        frame = self.frame
+        frame = self.there()
+        if frame is None and self.frame is not None:
+            parts.append("the picture on the screen is still that of frame %d" % self.frame.n)
         if self.busy():
             parts.append("processing %s" % self.process_text())
             if frame is not None and frame.failed:
@@ -854,11 +912,9 @@ class Model(Engine):
             return self.report(path)
         array = self.picture(what)
         if self._area():
-            x, y, width, height = self._area()
-            fx, fy = array.shape[1] / self.size[0], array.shape[0] / self.size[1]
-            array = array[int(y * fy):max(int(y * fy) + 1, int((y + height) * fy)), int(x * fx):max(int(x * fx) + 1, int((x + width) * fx))]
+            array = array[src._part_under(self.size, array.shape, self._area())]
         limits = (self.low, self.high) if self._what(what) == "original" else src.value_range(self.picture(what))
-        return _write(path, _picture_bytes(array, ext, *limits))
+        return _write(path, work._picture_bytes(array, ext, *limits))
 
     def save_part(self, path, first=None, last=None):
         """The frames of the loop (or all), with the processing, as GIF, WebP, TIFF, NPY, MP4, AVI or pictures (``name_%04d.png``), in the
@@ -884,8 +940,8 @@ class Model(Engine):
             try:
                 host = self._host("both" if ask["steps"] else "read", calm=True)
                 host.ask({"do": "open", "source": self.meta["sequence"]})
-                host.ask(ask, progress)
-                told = ("saved: %s", os.path.basename(path))
+                reply, _arrays = host.ask(ask, progress)
+                told = ("saved: %s", os.path.basename(path) + ("; " + reply["note"] if reply.get("note") else ""))
             except (src.Cancelled, work.HostGone):
                 told = ("not saved: %s", "stopped")
             except Exception as exc:                             # noqa: BLE001 - the person gets the reason
@@ -920,6 +976,8 @@ class Model(Engine):
         ext = os.path.splitext(path)[1].lower()
         if ext not in (".svg", ".png"):
             raise ValueError("a report is written as .svg or .png, not %s" % (ext or path))
+        if self.there() is None:
+            raise ValueError("frame %d is not ready: ask again in a moment" % self.n)
         return _write(os.path.abspath(path), sheet.draw(self, ext == ".svg"))
 
 
@@ -934,24 +992,6 @@ def _speed(value):
     if not 0.1 <= number <= 8:
         raise ValueError("speed goes from 0.1 to 8, not %s" % (value,))
     return number
-
-
-def _picture_bytes(array, ext, low, high):
-    from PIL import Image
-    kind = {".png": "PNG", ".jpg": "JPEG", ".jpeg": "JPEG", ".tif": "TIFF", ".tiff": "TIFF", ".bmp": "BMP", ".webp": "WEBP"}.get(ext)
-    if kind is None:
-        raise ValueError("%s is not a format for saving a frame: use .png, .tif, .jpg, .bmp, .webp; .csv or .svg for the curve; .gif, .mp4, .npy for a part"
-                         % (ext or "a name without ending"))
-    array = np.ascontiguousarray(array)
-    if array.ndim == 2 and array.dtype == np.uint16 and kind in ("PNG", "TIFF"):
-        image = Image.fromarray(array)
-    elif array.ndim == 2 and array.dtype.kind == "f" and kind == "TIFF":
-        image = Image.fromarray(array.astype(np.float32))
-    else:
-        image = Image.fromarray(array if array.dtype == np.uint8 and kind in ("PNG", "TIFF", "WEBP") else src.eight_bit(array, low, high))
-    space = io.BytesIO()
-    image.save(space, kind, **{"JPEG": {"quality": 95}, "WEBP": {"lossless": True}, "PNG": {"compress_level": 3}}.get(kind, {}))
-    return space.getvalue()
 
 
 def _write(path, data):

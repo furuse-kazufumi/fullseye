@@ -22,8 +22,9 @@ import numpy as np
 
 import fullseye_view_lens_trace as tracing
 from fullseye_view_lens_data import (INF, LARGEST, MAX_FIELDS, MAX_RAYS, MAX_WAVES, LensError, check_glasses, from_json, glass_name, is_lens,
-                                     medium, number, number_list, numbers, read, rebuild, show, table_of, to_json)
-from fullseye_view_lens_result import compute, sag
+                                     medium, number, number_list, numbers, _object_medium, _pack_template, read, rebuild, show, _shown_fields,
+                                     _shown_waves, table_of, to_json)
+from fullseye_view_lens_result import compute, _goal_distance, sag
 from fullseye_view_lens_words import language, tr
 
 PANELS = ("values", "table", "spots", "curves")
@@ -47,7 +48,8 @@ def pack(value, kind=None, sort=None, labels=False, append=False, title="", fiel
         data = read(value, fields, wavelengths)
     else:
         return None
-    meta = {"type": "lens", "note": data["note"].rstrip("."), "lens": to_json({k: data[k] for k in ("system", "fields", "waves", "primary", "name", "note")})}
+    lens = {**{k: data[k] for k in ("system", "fields", "waves", "primary", "name", "note")}, "template": _pack_template(data["template"])}
+    meta = {"type": "lens", "note": data["note"].rstrip("."), "lens": to_json(lens)}
     if data["source"]:
         meta["path"] = data["source"]
         try:
@@ -58,6 +60,12 @@ def pack(value, kind=None, sort=None, labels=False, append=False, title="", fiel
     return {"kind": "lens", "label": "", "meta": meta, "arrays": [table_of(data["system"])]}
 
 
+def _same_lens(one, two):
+    """Do two messages bring the same lens from the same place? Equal lenses from two files are two lenses: each has its own original."""
+    a, b = (item.get("meta") or {} for item in (one, two))
+    return a.get("lens") is not None and a["lens"] == b.get("lens") and (a.get("path") or "") == (b.get("path") or "")
+
+
 def unpack(item):
     """The model for a message of :func:`pack`. It stays with the message: the edits are still there when the person comes back to it."""
     if "_lens" not in item:
@@ -65,7 +73,7 @@ def unpack(item):
         if not isinstance(lens, dict):
             raise ValueError("this message holds no lens")
         model = LensModel({"system": lens["system"], "fields": lens["fields"], "wavelengths": lens["waves"], "primary": lens["primary"],
-                           "name": lens.get("name") or item.get("label") or "", "note": lens.get("note") or ""})
+                           "name": lens.get("name") or item.get("label") or "", "note": lens.get("note") or "", "template": lens.get("template")})
         model.source = item["meta"].get("path") or ""
         item["_lens"] = model
     return item["_lens"]
@@ -95,7 +103,7 @@ class LensModel:
             value = lensfile.lens_file_read(None)
         elif isinstance(value, LensModel):
             value = value.state()
-            value["wavelengths"] = value["waves"]
+            value.update(wavelengths=value["waves"], template=_pack_template(value["template"]))
         if isinstance(rays, bool) or not isinstance(rays, int) or not 3 <= rays <= MAX_RAYS:
             raise ValueError("rays is the number of rays per field and wavelength, 3 to %d, not %r" % (MAX_RAYS, rays))
         data = read(value, fields, wavelengths)
@@ -636,9 +644,13 @@ class LensModel:
                          "angle_after": None if broken else _plain(got.deg[row + 1, at]),
                          "incidence": None if missed else _degrees(got.cos_i[row, at]),
                          "refraction": None if missed or broken and why == tracing.TOTAL else _degrees(got.cos_t[row, at])})
-        end, to_image = 0.0, math.isfinite(r.goal) and abs(r.path.image_z - (r.path.z[-1] + r.path.end * r.goal)) < 1e-9
-        if not why and not to_image:                             # the drawing ends somewhere behind the lens: that piece is no part of the path
-            end = float((got.z[-1, at] - got.z[-2, at]) / got.N[at])
+        end, to_image, height = 0.0, math.isfinite(r.goal) and r.goal >= 0.0, float(got.y[-1, at])
+        if not why and not (to_image and abs(r.path.image_z - (r.path.z[-1] + r.path.end * r.goal)) < 1e-9):
+            end = float((got.z[-1, at] - got.z[-2, at]) / got.N[at])                 # the drawing ends somewhere else: that piece is no part of the path
+            if to_image:                                         # but the way to the real end is
+                rest = float(_goal_distance(r, got)[at])
+                to_image = math.isfinite(rest)
+                end, height = (end - rest, float(got.y[-2, at] + rest * got.M[at])) if to_image else (end, height)
         begin = 0.0
         if math.isinf(r.path.object_mm):
             slope = math.radians(got.deg[0, at])
@@ -648,7 +660,7 @@ class LensModel:
                "optical_path": float(got.opl[at]) + float(r.path.index[0][w]) * begin - float(r.path.index[-1][w]) * end, "path_to_image": bool(to_image), "image_height": None,
                "critical_angle": None, "exit_angle": None if why else _plain(got.deg[-1, at])}
         if not why and to_image:
-            out["image_height"] = float(got.y[-1, at])
+            out["image_height"] = height
         elif why == tracing.TOTAL:
             out["critical_angle"] = math.degrees(math.asin(min(1.0, r.path.index[ends + 1][w] / r.path.index[ends][w])))
         return out
@@ -662,7 +674,7 @@ class LensModel:
         head = ["", t("Radius"), t("Thickness"), t("Glass"), t("Free Ø")]
         nothing = ("", False, False)
         rows = [[(t("Object"), False, False), nothing, (show(now["object_mm"]), now["object_mm"] != was["object_mm"], True),
-                 (glass_name(now["index_object"]), False, False), nothing]]
+                 (glass_name(_object_medium(now)), False, False), nothing]]
         for i, (s, old) in enumerate(zip(now["surfaces"], was["surfaces"])):
             last, ideal = i == self.count - 1, s.get("f") is not None
             distance = r.image_mm if last else s["t"]
@@ -888,7 +900,7 @@ class LensModel:
         unit = "arcmin" if math.isinf(r.goal) else "mm"
         if what == "surfaces":
             write(["surface", "radius_mm", "thickness_mm", "glass", "index", "conic", "free_diameter_mm", "diameter_given", "stop"])
-            write(["object", "", r.system["object_mm"], "", r.system["index_object"], "", "", "", ""])
+            write(["object", "", r.system["object_mm"], glass_name(_object_medium(r.system)), r.system["index_object"], "", "", "", ""])
             for i, s in enumerate(r.system["surfaces"]):
                 write(["S%d" % (i + 1), s["R"], r.image_mm if i == self.count - 1 else s["t"], glass_name(s["n"]) or "air", s["n_value"], s["k"],
                        2 * r.semi[i], int(s["ap"] is not None), int(i == r.system["stop"])])
@@ -937,7 +949,8 @@ class LensModel:
         folder, lower = os.path.dirname(path), path.lower()
         if not os.path.isdir(folder):
             raise ValueError("there is no folder %s" % folder)
-        if self.source and os.path.exists(path) and os.path.realpath(path) == os.path.realpath(self.source):
+        if self.source and os.path.exists(path) and (os.path.realpath(path) == os.path.realpath(self.source)
+                                                     or os.path.exists(self.source) and os.path.samefile(path, self.source)):
             raise ValueError("%s is the file from which this lens was read; give another name, the original stays as it is" % path)
         if lower.endswith(".svg"):
             data = self.picture("svg", size, theme).encode("utf-8")
@@ -949,6 +962,8 @@ class LensModel:
             data = self.to_drawing(size, theme).to_json(indent=1).encode("utf-8")
         elif lower.endswith(".json"):
             keep = {**self.now, "name": self.name, "note": self.note}
+            if self.template is not None:
+                keep["template"] = _pack_template(self.template)
             data = json.dumps({"fullseye_lens": 1, "wavelengths": keep.pop("waves"), **to_json(keep)}, ensure_ascii=False, indent=1).encode("utf-8")
         elif lower.endswith(".zmx"):
             data = self._zmx().encode("ascii", "replace")
@@ -974,15 +989,31 @@ class LensModel:
     def _zmx(self):
         """The lens as text for ``lensfile.lens_file_read``, with the fields and wavelengths of the window."""
         import lensfile
-        system = self.now["system"]
-        template = copy.deepcopy(self.template)
-        if template is None or [f["field"] for f in template["fields"]] != self.now["fields"] or template["system"]["object_mm"] != system["object_mm"]:
+        system, old = self.now["system"], self.template
+        template, moved = copy.deepcopy(old), old is not None and old["system"]["object_mm"] != system["object_mm"]
+        if template is None or moved or _shown_fields(old["fields"]) != self.now["fields"]:
             template = lensfile._prescription_from_system(system)        # there is no file, or its header does not fit any more
             blank = {"x": 0.0, "weight": 1.0, "vdx": 0.0, "vdy": 0.0, "vcx": 0.0, "vcy": 0.0, "van": 0.0}
             template["fields"] = [{**blank, "y": f, "field": f} for f in self.now["fields"]]
             template["name"] = self.name
-        template["wavelengths"] = [{"um": w, "weight": 1.0} for w in self.now["waves"]]
-        template["primary"] = self.now["primary"]
+            if old is not None:                                  # a field that was in the file keeps its weight
+                names = self.now["fields"]
+                if moved and len(self.start["fields"]) == len(names):        # they went with the object
+                    names = self.start["fields"]
+                weights = {f["field"]: f["weight"] for f in reversed(old["fields"])}
+                for record, name in zip(template["fields"], names):
+                    record["weight"] = weights.get(name, 1.0)
+        waves, primary, records = self.now["waves"], self.now["primary"], old["wavelengths"] if old is not None else []
+        if records and _shown_waves(records, old["primary"])[0] == waves:         # nothing changed: every record of the file, also those not shown
+            template["wavelengths"] = copy.deepcopy(records)
+            if records[old["primary"]]["um"] != waves[primary]:
+                template["primary"] = next(i for i, w in enumerate(records) if w["um"] == waves[primary])
+            else:
+                template["primary"] = old["primary"]
+        else:
+            weights = {w["um"]: w["weight"] for w in reversed(records)}
+            template["wavelengths"] = [{"um": w, "weight": weights.get(w, 1.0)} for w in waves]
+            template["primary"] = primary
         return lensfile.lens_file_write(template, system=system)["text"]
 
 

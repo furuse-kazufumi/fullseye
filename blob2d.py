@@ -317,8 +317,8 @@ def _convex_area(mask: np.ndarray) -> float:
     凸な物体の solidity が 1 にならない。分子(面積)が画素の数である以上、
     分母も画素の数で揃えるのが筋が通る。
 
-    退化(1 画素、1 画素幅の線)では凸包が作れないので、そのときは
-    **面積そのもの**を返す = solidity 1.0。線分も 1 点も凸なので正しい。
+    退化(1 画素、1 画素幅の線)では凸包が線分になるので、**線分の上の画素の数**を
+    返す。切れ目の無い線と 1 点は solidity 1.0、飛び飛びの画素は 1 より小さい。
     """
     rows = np.nonzero(mask.any(axis=1))[0]
     if rows.size == 0:
@@ -331,8 +331,9 @@ def _convex_area(mask: np.ndarray) -> float:
     pts = np.concatenate([np.stack([rows, first[rows]], 1),
                           np.stack([rows, last[rows]], 1)]).astype(np.float64)
     hull = _monotone_chain(pts)
-    if hull.shape[0] < 3:                # 1 点・共線 —— どちらも凸なので 1.0
-        return float(mask.sum())
+    if hull.shape[0] < 3:                # 1 点・共線: 両端の間の格子点の数
+        d = np.abs(hull[-1] - hull[0]).astype(np.int64)
+        return float(np.gcd(d[0], d[1]) + 1)
     gr, gc = np.mgrid[0:mask.shape[0], 0:mask.shape[1]]
     grid = np.stack([gr.ravel(), gc.ravel()], 1).astype(np.float64)
     a = hull

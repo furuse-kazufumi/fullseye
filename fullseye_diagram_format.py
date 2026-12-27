@@ -69,6 +69,7 @@ class Shape:
     of: str = ""                                                 # the element that this one is a part of
     alpha: float = 1.0                                           # how much of the fill covers what is below it, 0 ... 1
     image: str = ""                                              # a picture in the box of a rect: a PNG file as base64 text
+    extra: dict = field(default_factory=dict)                    # fields of your own, x-...: kept as they are
 
 
 @dataclass(slots=True)
@@ -87,6 +88,7 @@ class Line:
     dash: str = "solid"
     of: str = ""
     alpha: float = 1.0
+    extra: dict = field(default_factory=dict)                    # fields of your own, x-...: kept as they are
 
 
 @dataclass(slots=True)
@@ -106,6 +108,7 @@ class Text:
     back: bool = False                                           # with the colour of the paper behind it (a word on a line)
     of: str = ""
     turn: bool = False                                           # read upwards, as beside an upright axis
+    extra: dict = field(default_factory=dict)                    # fields of your own, x-...: kept as they are
 
 
 @dataclass(slots=True)
@@ -113,6 +116,7 @@ class Step:
     """One step of a sequence or a state chart: the elements that belong to it, and one line about it."""
     ids: list
     text: str = ""
+    extra: dict = field(default_factory=dict)                    # fields of your own, x-...: kept as they are
 
 
 @dataclass(slots=True)
@@ -125,6 +129,7 @@ class Axis:
     y0: float
     y1: float
     unit: str = ""
+    extra: dict = field(default_factory=dict)                    # fields of your own, x-...: kept as they are
 
 
 @dataclass(slots=True)
@@ -134,6 +139,7 @@ class Signal:
     name: str = ""
     times: list = field(default_factory=list)
     levels: list = field(default_factory=list)
+    extra: dict = field(default_factory=dict)                    # fields of your own, x-...: kept as they are
 
 
 TYPES = {"shape": Shape, "line": Line, "text": Text}
@@ -149,6 +155,7 @@ class Drawing:
     steps: list = field(default_factory=list)
     axis: Axis | None = None
     signals: list = field(default_factory=list)
+    extra: dict = field(default_factory=dict)                    # fields of your own, x-...: kept as they are
 
     # -- JSON ------------------------------------------------------------------------- #
     def to_dict(self):
@@ -163,11 +170,14 @@ class Drawing:
             out["axis"] = _plain(self.axis)
         if self.signals:
             out["signals"] = [_plain(s) for s in self.signals]
-        return out
+        return {**out, **self.extra}
 
     def to_json(self, indent=None):
         check(self)
-        return json.dumps(self.to_dict(), ensure_ascii=False, allow_nan=False, indent=indent, separators=None if indent else (",", ":"))
+        try:                                                     # check has seen all numbers; NaN in a field of your own stays, as it was read
+            return json.dumps(self.to_dict(), ensure_ascii=False, indent=indent, separators=None if indent else (",", ":"))
+        except (TypeError, ValueError, RecursionError) as exc:
+            raise DrawingError("a field of your own (x-...) cannot be written as JSON: %s" % exc) from None
 
     @classmethod
     def from_dict(cls, data):
@@ -188,7 +198,8 @@ class Drawing:
         return check(cls(kind=data.get("kind", "other"), title=data.get("title", ""), elements=elements,
                          steps=[_make(Step, s, "step %d" % (i + 1)) for i, s in enumerate(_list(data.get("steps", []), "steps"))],
                          axis=None if axis is None else _make(Axis, axis, "axis"),
-                         signals=[_make(Signal, s, "signal %d" % (i + 1)) for i, s in enumerate(_list(data.get("signals", []), "signals"))]))
+                         signals=[_make(Signal, s, "signal %d" % (i + 1)) for i, s in enumerate(_list(data.get("signals", []), "signals"))],
+                         extra=_own(data)))
 
     @classmethod
     def from_json(cls, text):
@@ -221,7 +232,7 @@ def _called(value):
 _FIELDS = {}
 for _cls in (Shape, Line, Text, Step, Axis, Signal):
     _FIELDS[_cls] = {f.name: (f.default if f.default is not dataclasses.MISSING else [] if f.default_factory is list else dataclasses.MISSING)
-                     for f in dataclasses.fields(_cls)}
+                     for f in dataclasses.fields(_cls) if f.name != "extra"}
 _NEEDED = {c: [n for n, d in fields.items() if d is dataclasses.MISSING] for c, fields in _FIELDS.items()}
 
 
@@ -231,7 +242,14 @@ def _plain(thing):
         value = getattr(thing, name)
         if usual is dataclasses.MISSING or value != usual:
             out[name] = value
+    if thing.extra:
+        out.update(thing.extra)
     return out
+
+
+def _own(data):
+    """The fields that a program has added for itself."""
+    return {k: v for k, v in data.items() if str(k).startswith("x-")}
 
 
 def _known(data, names, where):
@@ -253,6 +271,7 @@ def _make(cls, data, where, more=()):
     given = {k: v for k, v in data.items() if k in fields}
     if len(given) + len(more) != len(data):
         _known(data, (*more, *fields), where)
+        given["extra"] = _own(data)
     for name in _NEEDED[cls]:
         if name not in given:
             raise DrawingError("%s: the field \"%s\" is missing" % (where, name))
@@ -269,6 +288,12 @@ def _number(value, where, name, least=-MAX_NUMBER):
     if not least <= number <= MAX_NUMBER:                        # false for NaN, too
         raise DrawingError("%s: %s must be a number from %g to %g, got %s" % (where, name, least, MAX_NUMBER, _called(value)))
     return number
+
+
+def _extra(thing, where):
+    if thing.extra and not (isinstance(thing.extra, dict) and all(isinstance(k, str) and k.startswith("x-") for k in thing.extra)):
+        raise DrawingError("%s: extra must be a dict whose names begin with x-, got %s" % (where, _called(thing.extra if not isinstance(thing.extra, dict) else next(
+            k for k in thing.extra if not (isinstance(k, str) and k.startswith("x-"))))))
 
 
 def _choice(value, allowed, where, name):
@@ -312,6 +337,7 @@ def check(drawing):
         raise DrawingError("a Drawing is expected, got %s" % _called(drawing))
     _choice(drawing.kind, KINDS, "the drawing", "kind")
     _string(drawing.title, "the drawing", "title", 300)
+    _extra(drawing, "the drawing")
     if len(_list(drawing.elements, "elements")) > MAX_ELEMENTS:
         raise DrawingError("%d elements are too many for one drawing (at most %d): draw a part of it" % (len(drawing.elements), MAX_ELEMENTS))
     ids = {}
@@ -326,6 +352,8 @@ def check(drawing):
             raise DrawingError("%s: the id is used twice; each element needs one of its own" % where)
         ids[e.id] = e
         _choice(e.role, ROLES, where, "role")
+        if e.extra:
+            _extra(e, where)
         if cls is Text:
             e.x, e.y = _number(e.x, where, "x"), _number(e.y, where, "y")
             e.size, e.width = _number(e.size, where, "size", 0.1), _number(e.width, where, "width", 0)
@@ -375,6 +403,7 @@ def check(drawing):
         if not isinstance(step, Step):
             raise DrawingError("%s must be a Step, got %s" % (where, _called(step)))
         _string(step.text, where, "text")
+        _extra(step, where)
         for one in _list(step.ids, where + ": ids"):
             if not isinstance(one, str) or one not in ids:
                 raise DrawingError("%s names %s, which is no element of this drawing" % (where, _called(one)))
@@ -385,6 +414,7 @@ def check(drawing):
         for name in ("t0", "t1", "x0", "x1", "y0", "y1"):
             setattr(a, name, _number(getattr(a, name), "axis", name))
         _string(a.unit, "axis", "unit", 20)
+        _extra(a, "axis")
         if not a.t1 > a.t0 or not a.x1 > a.x0 or not a.y1 >= a.y0:
             raise DrawingError("axis: t1 must be larger than t0, x1 than x0, and y1 not smaller than y0")
     if drawing.signals and a is None:
@@ -396,6 +426,7 @@ def check(drawing):
         if not isinstance(s.id, str) or s.id not in ids:
             raise DrawingError("%s names %s, which is no element of this drawing" % (where, _called(s.id)))
         _string(s.name, where, "name", 200)
+        _extra(s, where)
         s.times = [_number(t, where, "a time") for t in _list(s.times, where + ": times")]
         if len(_list(s.levels, where + ": levels")) != len(s.times):
             raise DrawingError("%s (%s): as many levels as times are needed, got %d and %d" % (where, s.id, len(s.levels), len(s.times)))
@@ -596,14 +627,46 @@ def text_level(e, width=None):
 
 
 def box(e):
-    """(x, y, w, h) of any element, without the thickness of its line."""
+    """(x, y, w, h) of any element as it is drawn, without the thickness of its line."""
     if type(e) is Text:
         return text_box(e)
     if type(e) is Shape:
         return e.x, e.y, e.w, e.h
     xs, ys = [p[0] for p in e.points], [p[1] for p in e.points]
+    if e.curve == "smooth" and len(e.points) > 2:                # it swings out beyond its points
+        at = None
+        for c in line_paths(e)[0][1]:
+            if c[0] == "C":
+                xs += _turns(at[0], c[1], c[3], c[5])
+                ys += _turns(at[1], c[2], c[4], c[6])
+            at = c[-2:]
     x, y = min(xs), min(ys)
     return x, y, max(xs) - x, max(ys) - y
+
+
+def _turns(p0, p1, p2, p3):
+    """One coordinate of a cubic curve at the places where it turns back."""
+    if min(p0, p3) <= min(p1, p2) and max(p1, p2) <= max(p0, p3):
+        return []
+    a, b, c = p3 - 3 * p2 + 3 * p1 - p0, 2 * (p2 - 2 * p1 + p0), p1 - p0      # a t^2 + b t + c = 0
+    if abs(a) <= 1e-12 * (abs(b) + abs(c)):
+        places = [-c / b] if b else []
+    else:
+        root = b * b - 4 * a * c
+        if root < 0:
+            return []
+        q = -0.5 * (b + math.copysign(math.sqrt(root), b))
+        places = [q / a] + ([c / q] if q else [])
+    return [(1 - t) ** 3 * p0 + 3 * (1 - t) ** 2 * t * p1 + 3 * (1 - t) * t * t * p2 + t ** 3 * p3 for t in places if 0 < t < 1]
+
+
+def _ink(e):
+    """How far an element reaches beyond its :func:`box`: half its line, and the signs at the ends of a line."""
+    if type(e) is Text:
+        return 3.0 if e.back else 0.0
+    if type(e) is Line and (e.head != "none" or e.tail != "none"):
+        return 5.0 + 1.8 * e.width                               # the cross has the longest arms
+    return e.width / 2
 
 
 def mix(color, ground, part):
@@ -653,12 +716,17 @@ DASH = {"solid": None, "dash": (6, 4), "dot": (1.5, 3)}
 
 def bounds(drawing, margin=24):
     """(x, y, w, h) of everything with a margin around it; a small empty sheet when there is nothing."""
-    boxes = [box(e) for e in drawing.elements]
-    if not boxes:
+    return _around([box(e) for e in drawing.elements], [_ink(e) for e in drawing.elements], margin)
+
+
+def _around(boxes, inks, margin=24):
+    """:func:`bounds` from the boxes; a thick line may need more than the margin."""
+    if not len(boxes):
         return 0.0, 0.0, 320.0, 200.0
-    x, y = min(b[0] for b in boxes), min(b[1] for b in boxes)
-    right, bottom = max(b[0] + b[2] for b in boxes), max(b[1] + b[3] for b in boxes)
-    return x - margin, y - margin, right - x + 2 * margin, bottom - y + 2 * margin
+    more = [max(margin, v + 4) for v in inks]                      # 4: the edge of a highlight
+    x, y = min(b[0] - m for b, m in zip(boxes, more)), min(b[1] - m for b, m in zip(boxes, more))
+    right, bottom = max(b[0] + b[2] + m for b, m in zip(boxes, more)), max(b[1] + b[3] + m for b, m in zip(boxes, more))
+    return x, y, right - x, bottom - y
 
 
 def svg(drawing, theme="light", look=None, extra=(), size=None):

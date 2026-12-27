@@ -114,11 +114,29 @@ class Condition:
         return steps[:-1], steps[-1][1] if steps[-1][0] == "and" else steps[-1:]
 
     def span(self, key):
-        """``(low, high)`` that the condition sets for a column by itself; ``None`` when it sets none. low > high: a direction round the end."""
+        """``(low, high)`` that the condition sets for a column by itself; ``None`` when it sets none. low > high: a direction round the end.
+        ``()``: what it leaves is no span, but nothing at all or several pieces (:meth:`pieces`)."""
         found = [s[1:] for s in map(span_of, self._steps()[1]) if s and s[0] == key]
-        if len(found) == 1:
-            return found[0]
-        return (max(f[0] for f in found), min(f[1] for f in found)) if found else None
+        if len(found) < 2:
+            return found[0] if found else None
+        left = self.pieces(key)
+        if len(left) == 2 and key in AXES and left[0][0] <= AXES[key][0] and left[1][1] >= AXES[key][1]:
+            return left[1][0], left[0][1]                        # both ends of the axis are the same direction
+        return left[0] if len(left) == 1 else ()
+
+    def pieces(self, key):
+        """``[(low, high)]`` in rising order: what all parts of the condition for one column leave of its axis. Empty when they exclude each other."""
+        left = [((-math.inf, False), (math.inf, False))]         # each end: the number, and whether it is itself left out
+        for part in self._steps()[1]:
+            found = span_of(part)
+            if not found or found[0] != key:
+                continue
+            strict = part[0] == "cmp" and part[2] in (">", "<")
+            low, high = (found[1], strict and part[2] == ">"), (found[2], strict and part[2] == "<")
+            new = [(low, high)] if low[0] <= high[0] else [((-math.inf, False), high), (low, (math.inf, False))]
+            left = [(max(a, c), min(b, d, key=lambda end: (end[0], not end[1]))) for a, b in left for c, d in new]
+            left = [(a, b) for a, b in left if a[0] < b[0] or a[0] == b[0] and not (a[1] or b[1])]
+        return sorted((a[0], b[0]) for a, b in left)
 
     def with_span(self, key, low, high):
         """The text of this condition with another span for one column; everything else in it stays, and stays where it is."""
@@ -195,13 +213,20 @@ class Row:
         """What the histogram of the row shows as taken."""
         if self.how == "near":
             room = abs(self.a) * self.b[0] / 100 if self.b[1] else self.b[0]
+            if self.key in PERIODS:                              # over the end of the axis it goes on at the other one
+                turn = PERIODS[self.key]
+                return AXES[self.key] if 2 * room >= turn else tuple(v if -turn / 2 <= v <= turn / 2 else (v + turn / 2) % turn - turn / 2
+                                                                     for v in (self.a - room, self.a + room))
             return self.a - room, self.a + room
         found = span_of(self.tree()) if self.how != "text" else None
         return found[1:] if found else None
 
 
 def row_of(node):
-    """The row for one part of a condition; what a row cannot say becomes a row of text."""
+    """The row for one part of a condition; what a row cannot say becomes a row of text, also a question about the number of a region: it is a
+    name and no measure, without a histogram."""
+    if node[0] in ("cmp", "in", "near", "top", "bottom") and node[1] not in COLUMNS:
+        return Row(how="text", node=node)
     if node[0] == "cmp" and node[3][0] == "num" and not isinstance(node[3][1], bool) and math.isfinite(node[3][1]):
         return Row(node[1], node[2], node[3][1])
     if node[0] == "in" and not node[4] and any(map(math.isfinite, node[2:4])):
@@ -402,7 +427,7 @@ def by_samples(model, good, bad):
     from objtable import object_suggest
     if model.layers is not None:
         raise ValueError("regions that lie on top of each other cannot be proposed for yet")
-    labels = np.concatenate([np.zeros(1, np.int64), model.numbers])[model.index]
+    labels = np.concatenate([np.zeros(1, model.numbers.dtype), model.numbers])[model.index]
     items = [ITEM_OF[k] for k in model.keys if k in ITEM_OF and k not in _PLACES]
     found = object_suggest(labels, good, bad, image=model.picture, features=items, spacing=None if model.scale == 1 else model.scale)
     if not found["where"]:
@@ -658,7 +683,7 @@ def part_at(model, key, value):
 
 def under(model, key, span, x, width):
     """What the mouse at *x* (pixels from the left of a histogram that is *width* wide) would take hold of: ``low``, ``high``, ``middle`` or ``new``."""
-    if span is None or span == (-math.inf, math.inf):
+    if not span or span == (-math.inf, math.inf):
         return NEW
     a, b = (model.part_of(key, v) * (width - 1) for v in span)
     open_low, open_high = math.isinf(span[0]), math.isinf(span[1])

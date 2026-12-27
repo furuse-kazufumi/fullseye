@@ -29,6 +29,7 @@ from typing import Any, Iterable, Mapping, Optional, Sequence, Union
 
 import numpy as np
 
+from arrayform import refuse_masked as _refuse_masked
 __all__ = ["group_kmeans", "group_density", "group_mixture", "group_count", "group_assign", "group_pixels",
            "group_labelimage", "group_label_convert", "PIXEL_COLORS", "LABEL_FORMS"]
 
@@ -1126,12 +1127,16 @@ def group_pixels(image: Any, k: int, *, colors: str = "lab", position: float = 0
     h, w = a.shape[:2]
     use = np.ones((h, w), bool)
     if mask is not None:
+        _refuse_masked(mask, "%s: mask" % op)
         use = np.asarray(mask).astype(bool)
         if use.shape != (h, w):
             raise ValueError("%s: mask must have the shape %s of the picture, got %s" % (op, (h, w), use.shape))
         use = use.copy()
     if a.dtype.kind == "f":
         use &= np.isfinite(a if a.ndim == 2 else a.sum(2))
+    if np.ma.is_masked(image):                         # a missing value like nan
+        hidden = np.ma.getmaskarray(image)
+        use &= ~(hidden if a.ndim == 2 else hidden.any(2))
     v = a[use]
     if v.ndim == 1:
         v = v[:, None].astype(np.float64)
@@ -1143,12 +1148,8 @@ def group_pixels(image: Any, k: int, *, colors: str = "lab", position: float = 0
         wide = max(_width(v[:, j]) for j in range(v.shape[1])) or 1.0
         v = np.c_[v, np.argwhere(use) * (position * wide / max(h, w))]
     out = np.zeros((h, w), np.int32)
-    out[use] = group_kmeans(v, k, starts=starts, seed=seed)["label"] if len(v) else _enough(op, _Nothing, 1)
+    out[use] = group_kmeans(v, k, starts=starts, seed=seed)["label"] if len(v) else 0
     return out
-
-
-class _Nothing:
-    x = np.zeros((0, 1))
 
 
 def group_labelimage(labels: Any, groups: Any, *, ids: Optional[Sequence[int]] = None) -> np.ndarray:
@@ -1178,6 +1179,7 @@ def group_labelimage(labels: Any, groups: Any, *, ids: Optional[Sequence[int]] =
         [[5, 0, 6], [5, 0, 0]]
     """
     op = "group_labelimage"
+    _refuse_masked(labels, "%s: labels" % op)
     lab = np.asarray(labels)
     if lab.ndim != 2 or lab.dtype.kind not in "biu":
         raise ValueError("%s: labels must be a 2-D array of whole numbers, got %s of shape %s" % (op, lab.dtype, lab.shape))
@@ -1236,10 +1238,12 @@ def group_label_convert(labels: Any, to: str = "cloud") -> np.ndarray:
     op = "group_label_convert"
     if to not in LABEL_FORMS:
         raise ValueError("%s: to must be one of %s, got %r" % (op, ", ".join(LABEL_FORMS), to))
+    _refuse_masked(labels, "%s: labels" % op)
     a = np.asarray(labels)
     if a.size and a.dtype.kind not in "iu":
         raise ValueError("%s: labels must be whole numbers, got %s" % (op, a.dtype))
-    low = 0 if to == "cloud" else -1
-    if a.size and (int(a.min()) < low or int(a.max()) >= np.iinfo(np.int32).max):
-        raise ValueError("%s: to=%r expects numbers from %d, got %d..%d" % (op, to, low, a.min(), a.max()))
-    return a.astype(np.int32) + (1 if to == "image" else -1)
+    low, step = (0, -1) if to == "cloud" else (-1, 1)
+    high = np.iinfo(np.int32).max - max(step, 0)       # the answer must fit into int32 as well
+    if a.size and (int(a.min()) < low or int(a.max()) > high):
+        raise ValueError("%s: to=%r expects numbers from %d to %d, got %d..%d" % (op, to, low, high, a.min(), a.max()))
+    return a.astype(np.int32) + np.int32(step)

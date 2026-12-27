@@ -433,7 +433,8 @@ def nearest(sample, n: int, *names: str) -> Condition:
     """The ``n`` rows most similar to the sample.
 
     The difference in each column is divided by the standard deviation of that column, and the squares are added.
-    When the sample is a row number, that row is itself one of the ``n``.
+    When the sample is a row number, that row is itself one of the ``n``. At equal distance the sample row comes
+    first, then the lower row number.
     """
     node, names = _sample(sample, names, "nearest")
     return Condition(("nearest", node, _count(n, "nearest"), names))
@@ -837,6 +838,18 @@ def _time_texts(a):
     return out
 
 
+def _whole_type(values):
+    """int64 or uint64, whichever holds all these whole numbers; None when neither does."""
+    lo, hi = int(min(values)), int(max(values))
+    return np.int64 if -2 ** 63 <= lo and hi < 2 ** 63 else np.uint64 if lo >= 0 and hi < 2 ** 64 else None
+
+
+def _whole_with_gaps(data, a):
+    """Whether a list that NumPy made float64 is whole numbers and nan, with numbers float64 may have rounded."""
+    big = np.abs(a) >= 2.0 ** 53
+    return bool(big.any()) and all(isinstance(v, (int, np.integer)) or v != v for v in data)
+
+
 class _Column:
     """One column: ``v`` the values (numbers or text), ``miss`` where there is none."""
 
@@ -852,7 +865,8 @@ class _Column:
             a = np.empty((0, 0))
         if a.ndim != 1:
             raise ConditionError("condition: column %r must be a list with one value per row" % name)
-        if a.dtype.kind == "O" or (a.dtype.kind in "US" and not isinstance(data, np.ndarray)):
+        gap = a.dtype.kind == "f" and not isinstance(data, np.ndarray) and _whole_with_gaps(data, a)
+        if a.dtype.kind == "O" or gap or (a.dtype.kind in "US" and not isinstance(data, np.ndarray)):
             # a list that mixes text and numbers becomes text in NumPy: look at the elements themselves
             a = np.empty(len(data), object)
             a[:] = data if not isinstance(data, np.ma.MaskedArray) else np.ma.getdata(data)
@@ -863,6 +877,10 @@ class _Column:
                 fill, kind = "", str
             elif real and all(issubclass(t, (bool, np.bool_)) for t in real):
                 fill, kind = False, bool
+            elif real and all(issubclass(t, (int, np.integer)) and not issubclass(t, bool) for t in real) \
+                    and _whole_type(a[~none] if mask is None else a[~none & ~mask]):
+                # whole numbers with gaps stay whole: float64 cannot tell 2**53 from 2**53 + 1
+                fill, kind = 0, _whole_type(a[~none] if mask is None else a[~none & ~mask])
             elif all(issubclass(t, (int, float, np.integer, np.floating, np.bool_)) for t in types - {type(None)}):
                 fill, kind = math.nan, np.float64
             else:
@@ -910,6 +928,11 @@ class _Column:
 _OPS = {"<": np.less, "<=": np.less_equal, ">": np.greater, ">=": np.greater_equal,
         "==": np.equal, "!=": np.not_equal}
 _T, _F, _U = 1, 0, -1                                  # true, false, cannot be told
+
+
+def _far_from_zero(v, w):
+    """Whether whole numbers reach the size from which float64 rounds them."""
+    return abs(w) > 2 ** 53 or bool(v.size) and (int(v.max()) > 2 ** 53 or int(v.min()) < -2 ** 53)
 
 
 def _allowed(value, tol):
@@ -1041,15 +1064,20 @@ class _Eval:
     @staticmethod
     def gap(c, v, w):
         with np.errstate(invalid="ignore"):
-            d = np.abs(v - w)
+            if c.kind == "number" and c.v.dtype.kind in "iu" and isinstance(w, int) and _far_from_zero(c.v, w):
+                d = np.array([abs(int(x) - w) for x in c.v.tolist()], np.float64)     # the difference first, then float64
+            else:
+                d = np.abs(v - w)
             if c.period is not None:
                 d = np.mod(d, c.period)
                 d = np.minimum(d, c.period - d)
         return np.where(np.isnan(d), np.inf, d)
 
-    def take(self, node, key, miss, alive, n):
-        """The n rows with the smallest key among the alive ones; equal keys: lower row number first."""
+    def take(self, node, key, miss, alive, n, first=None):
+        """The n rows with the smallest key among the alive ones; equal keys: row *first*, then the lower row number."""
         rows = np.flatnonzero(alive & ~miss)
+        if first is not None and alive[first] and not miss[first]:
+            rows = np.append(first, rows[rows != first])
         order = rows[np.argsort(key[rows], kind="stable")]
         place = np.zeros(self.n, np.int64)
         place[order] = np.arange(1, order.size + 1)
@@ -1080,7 +1108,7 @@ class _Eval:
             if how == "row":
                 if c.miss[s] or np.isinf(v[s]):
                     raise ConditionError("condition: the sample row %d has no finite value for %s" % (s, n))
-                w = float(v[s])
+                w = int(c.v[s]) if c.kind == "number" and c.v.dtype.kind in "iu" and _far_from_zero(c.v, 0) else float(v[s])
             else:
                 w = given[n]
             values[n] = w
@@ -1104,7 +1132,7 @@ class _Eval:
                     total += (d / sd) ** 2 if sd > 0 else np.where(d > 0, np.inf, 0.0)
         if kind == "like":
             return self.tri(ok, miss & ok)             # a known value too far away decides, whatever is missing
-        return self.take(node, total, miss, alive, arg)
+        return self.take(node, total, miss, alive, arg, s if how == "row" else None)
 
     def outliers(self, node, alive):
         _, name, k, side, by = node

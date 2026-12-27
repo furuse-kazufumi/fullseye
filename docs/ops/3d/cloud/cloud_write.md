@@ -28,7 +28,7 @@ cloud : dict or array (N, 3)
 path : str
     ``.ply`` (binary), ``.pcd`` (binary) or ``.npz`` (everything exactly as it is).
 double : bool, optional
-    Coordinates as float64 (``True``) or float32 (``False``). Without it ``.ply`` and ``.npz`` get float64 and
+    Coordinates, and in ``.pcd`` the normals, as float64 (``True``) or float32 (``False``). Without it ``.ply`` and ``.npz`` get float64 and
     ``.pcd`` float32, which is what programs built on PCL expect. Rounding that moves a coordinate by more than a
     millionth of the size of the cloud gives a warning: that happens with survey coordinates far from the origin.
 

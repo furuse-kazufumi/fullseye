@@ -167,7 +167,7 @@ def _scene_class(QtGui, QtCore):
                            for e in model.elements]
             self.corners, self.pictures = {}, {}                 # index -> polygon of such a line; index -> picture in a shape
             b = model.boxes                                      # for "what is in this part": with thick lines, arrow heads and marks
-            more = np.array([(0 if type(e) is Text else e.width) + 12 for e in model.elements], float).reshape(-1, 1)
+            more = model.ink.reshape(-1, 1) + 12
             self.low, self.high = b[:, :2] - more, b[:, :2] + b[:, 2:] + more
 
         def item(self, i):

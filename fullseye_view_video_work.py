@@ -9,12 +9,18 @@ functions as processing.
 """
 from __future__ import annotations
 
+import io
 import json
+import math
 import os
 import queue
+import re
+import struct
 import subprocess
 import sys
+import tempfile
 import threading
+import zlib
 
 import numpy as np
 
@@ -181,12 +187,12 @@ class Host:
         reply["values"], reply["passed"] = values, list(self.reader.passed)
         return reply, arrays
 
-    def _shown(self, what, array, ask, low, high):
+    def _shown(self, what, array, ask, low, high, sizes=None):
         parts, arrays = [], []
         if ask.get("full"):
             parts.append([what, "full"])
             arrays.append(array)
-        for size in ask.get("sizes") or []:
+        for size in ask.get("sizes") or [] if sizes is None else sizes:
             parts.append([what, "level"])
             arrays.append(np.ascontiguousarray(src.eight_bit(src.resized(array, size), low, high)))
         return {"parts": parts, "shape_" + what: list(array.shape)}, arrays
@@ -213,7 +219,11 @@ class Host:
         low, high = src.value_range(picture)
         if ask.get("range") and (low, high) not in ((0.0, 1.0), (0.0, 255.0)):
             low, high = min(low, ask["range"][0]), max(high, ask["range"][1])
-        reply, arrays = self._shown("result", picture, ask, low, high)
+        sizes, (tall, broad) = ask.get("sizes") or [], picture.shape[:2]
+        if picture.shape[:2] != frame.shape[:2] and sizes:       # another size: the copies as large as the result lies over the original
+            sizes = [tuple(max(1, round(v)) for v in src._fitted(size, picture.shape)[2:]) for size in sizes]
+            sizes = ([(broad, tall)] if ask.get("full") else []) + [s for s in sizes if s[0] < broad or s[1] < tall or not ask.get("full")]
+        reply, arrays = self._shown("result", picture, ask, low, high, sizes)
         values = {"result": src.mean_grey(picture)} if "result" in names else {}
         if "objects" in names:
             values["objects"] = src.objects(picture, low, high)
@@ -241,14 +251,13 @@ class Host:
                         raise ValueError("the processing returns a number (%g) and no picture: save the curve as .csv" % number)
                     low, high = src.value_range(frame)
                 if ask.get("area"):
-                    x, y, width, height = ask["area"]
-                    frame = frame[y:y + height, x:x + width]
+                    frame = frame[src._part_under(self.reader.size, frame.shape, ask["area"])]
                 if say:
                     say({"progress": i + 1, "of": count})
                 yield n, frame, low, high
-        lengths = [max(10, round(1000 * float((times[n + 1] if n + 1 < len(times) else self.reader.duration) - times[n]))) for n in range(first, last + 1)]
-        write_moving(path, pictures(), lengths, count)
-        return {"saved": path}, []
+        end = float(times[last + 1] if last + 1 < len(times) else self.reader.duration)
+        note = write_moving(path, pictures(), np.append(times[first:last + 1], end) - times[first])
+        return {"saved": path, "note": note}, []
 
     def block(self, name):
         if name not in self.blocks:
@@ -256,49 +265,328 @@ class Host:
         return self.blocks[name]
 
 
-def write_moving(path, pictures, lengths, count):
-    """GIF, WebP, TIFF, NPY, MP4 or AVI; a name with ``%04d`` gives one picture file per frame. Completely or not at all (single files)."""
-    from PIL import Image
-    ext = os.path.splitext(path)[1].lower()
-    if "%" in os.path.basename(path):
-        for n, frame, low, high in pictures:
-            Image.fromarray(src.eight_bit(frame, low, high)).save(path % n)
-        return
-    part = path + ".part" + ext
+NUMBERED = re.compile(r"%(0?\d*)d")                              # name_%04d.png: one file per frame
+
+
+def write_moving(path, pictures, starts):
+    """GIF, WebP, TIFF, NPY, MP4 or AVI; a name with ``%04d`` gives one picture file per frame. *starts*: seconds at which each frame begins, from 0,
+    and the end of the last one. NPY keeps the numbers as they are, TIFF, too, but float with 32 bits. Everything is written beside its place first: what stood there before is
+    replaced only when all of it is complete. Returns a note for the person, mostly empty."""
+    folder, name = os.path.split(path)
+    ext, parts, note = os.path.splitext(name)[1].lower(), [], ""
+
+    def part():
+        handle, new = tempfile.mkstemp(prefix=".fullseye-", suffix=ext, dir=folder or ".")
+        os.close(handle)
+        parts.append(new)
+        return new
     try:
-        if ext in (".gif", ".webp", ".tif", ".tiff"):
-            images = (Image.fromarray(src.eight_bit(f, low, high)).convert("RGB") for _n, f, low, high in pictures)
-            more = {} if ext in (".tif", ".tiff") else {"duration": lengths if count > 1 else lengths[0], "loop": 0}
-            next(images).save(part, save_all=True, append_images=images, **more)
-        elif ext == ".npy":
-            stack = None
-            for i, (_n, frame, _low, _high) in enumerate(pictures):
-                if stack is None:
-                    stack = np.lib.format.open_memmap(part, "w+", frame.dtype, (count, *frame.shape))
-                stack[i] = frame
-            stack.flush()
-            del stack
-        elif ext in (".mp4", ".avi"):
-            cv2, film = src._cv2(), None
-            if cv2 is None:
-                raise ValueError("writing %s needs OpenCV (pip install opencv-python-headless); .gif, .webp, .tif and .npy work without it" % ext)
-            for _n, frame, low, high in pictures:
-                shown = src.eight_bit(frame, low, high)
-                shown = cv2.cvtColor(shown, cv2.COLOR_GRAY2BGR if shown.ndim == 2 else cv2.COLOR_RGB2BGR)
-                shown = shown[:shown.shape[0] // 2 * 2, :shown.shape[1] // 2 * 2]
-                if film is None:
-                    film = cv2.VideoWriter(part, cv2.VideoWriter_fourcc(*("mp4v" if ext == ".mp4" else "MJPG")), 1000.0 * count / sum(lengths),
-                                           (shown.shape[1], shown.shape[0]))
-                    if not film.isOpened():
-                        raise ValueError("OpenCV cannot write %s here" % ext)
-                film.write(shown)
-            film.release()
+        if NUMBERED.search(name):
+            targets = []
+            for n, frame, low, high in pictures:
+                data = _picture_bytes(frame, ext, low, high)
+                targets.append(os.path.join(folder, NUMBERED.sub(lambda m: ("%" + m[1] + "d") % n, name, count=1)))
+                with open(part(), "wb") as file:
+                    file.write(data)
         else:
-            raise ValueError("%s is not a format for a sequence: use .gif, .webp, .tif, .npy, .mp4, .avi or a name with %%04d and .png" % (ext or path))
-        os.replace(part, path)
+            targets = [path]
+            if ext in (".gif", ".webp"):
+                note = _write_animation(part(), pictures, starts, 10 if ext == ".gif" else 1)
+            elif ext in (".tif", ".tiff"):
+                note = _write_pages(part, pictures, len(starts) - 1)
+            elif ext == ".npy":
+                _write_stack(part(), part, pictures, len(starts) - 1)
+            elif ext in (".mp4", ".avi"):
+                _write_film(part(), pictures, np.asarray(starts, np.float64), ext)
+            else:
+                raise ValueError("%s is not a format for a sequence: use .gif, .webp, .tif, .npy, .mp4, .avi or a name with %%04d and .png" % (ext or path))
+            parts[:], unused = parts[-1:], parts[:-1]            # a further part takes the place of the one before
+            for old in unused:
+                os.unlink(old)
+        for new, target in zip(list(parts), targets):
+            if os.name != "nt":                                  # a temporary file is private; this one gets the usual rights
+                mask = os.umask(0)
+                os.umask(mask)
+                os.chmod(new, 0o666 & ~mask)
+            os.replace(new, target)
+            parts.remove(new)
+        return note
     finally:
-        if os.path.exists(part):
-            os.unlink(part)
+        for new in parts:
+            try:
+                os.unlink(new)
+            except OSError:
+                pass
+
+
+def _write_animation(part, pictures, starts, unit):
+    """GIF (*unit* 10 ms) or WebP (1 ms). The beginnings are rounded and not the lengths, so that the error does not grow from frame to frame."""
+    from PIL import Image
+    count = len(starts) - 1
+    rise = np.arange(count + 1)
+    ticks = np.maximum.accumulate(np.rint(np.asarray(starts) * 1000 / unit).astype(np.int64) - rise) + rise      # every frame needs one unit
+    lengths = [int(v) * unit for v in np.diff(ticks)]
+    images = (Image.fromarray(src.eight_bit(f, low, high)).convert("RGB") for _n, f, low, high in pictures)
+    next(images).save(part, save_all=True, append_images=images, duration=lengths if count > 1 else lengths[0], loop=0)
+    slower = ticks[-1] * unit / 1000 / starts[-1]
+    return "" if slower < 1.02 or ticks[-1] * unit / 1000 - starts[-1] < 0.02 else (
+        "it plays %.3g times slower: this format holds at most %d pictures per second" % (slower, 1000 // unit))
+
+
+# -- numbers as they are ------------------------------------------------------------------ #
+def _as_type(array, kind, n):
+    """*array* as *kind*, or ``ValueError`` when a number would change."""
+    if array.dtype != kind and kind.kind == "f" and array.dtype.kind in "ui" and array.size:
+        if max(abs(int(array.min())), abs(int(array.max()))) > 2 ** (np.finfo(kind).nmant + 1):
+            raise ValueError("frame %d is %s, others are of another type, and no type holds the numbers of both exactly: save them separately" % (n, array.dtype))
+    return array.astype(kind, copy=False)
+
+
+def _write_stack(part, another, pictures, count):
+    """An .npy file. When a later frame has a wider type, what is written already is copied into a file of that type."""
+    stack, shape = None, None
+
+    def shut():
+        stack.flush()
+        stack._mmap.close()                                      # Windows neither removes nor replaces a file that is mapped
+    try:
+        for i, (n, frame, _low, _high) in enumerate(pictures):
+            if stack is None:
+                shape = frame.shape
+                stack = np.lib.format.open_memmap(part, "w+", frame.dtype.newbyteorder("="), (count, *shape))
+            if frame.shape != shape:
+                raise ValueError("frame %d is %s, the first one %s: an .npy file holds one size" % (
+                    n, "x".join(map(str, frame.shape)), "x".join(map(str, shape))))
+            both = np.result_type(stack.dtype, frame.dtype)
+            if both != stack.dtype:
+                old, part = stack, another()
+                stack = np.lib.format.open_memmap(part, "w+", both, old.shape)
+                try:
+                    for k in range(i):
+                        stack[k] = _as_type(old[k], both, n - i + k)
+                finally:
+                    old._mmap.close()
+            stack[i] = _as_type(frame, both, n)
+    finally:
+        if stack is not None:
+            shut()
+
+
+def _page(array):
+    """*array* in the type in which most programs can read a TIFF page: float as 32 bits as long as nothing gets infinite, 64 bit whole numbers as 32
+    bits when they fit. Everything else as it is."""
+    if array.dtype.kind == "f" and array.dtype != np.float32:
+        with np.errstate(over="ignore"):
+            short = array.astype(np.float32)
+        return short if np.array_equal(np.isfinite(short), np.isfinite(array)) else array
+    if array.dtype.kind in "ui" and array.dtype.itemsize == 8 and array.size and array.min() >= -1 << 31 and array.max() < 1 << 31:
+        return array.astype(np.int32)
+    return array
+
+
+def _write_pages(another, pictures, count):
+    """A TIFF with one page per frame. All pages get one type: other programs take pages of different types for different pictures."""
+    part, rounded = another(), []
+
+    def pages():
+        for _n, frame, _low, _high in pictures:
+            page = _page(frame)
+            if not rounded and page.dtype == np.float32 and frame.dtype.itemsize > 4 and not np.array_equal(page, frame, equal_nan=True):
+                rounded.append("rounded to float32; .npy keeps every digit")
+            yield page
+    with open(part, "wb") as file:
+        found = _write_tiff(file, pages(), count)
+    kinds = {kind for _at, kind, _shape in found}
+    if len(kinds) > 1:
+        both = np.result_type(*kinds)
+
+        def again():
+            with open(part, "rb") as file:
+                for n, (at, kind, shape) in enumerate(found):
+                    file.seek(at)
+                    if kind == bool and len(shape) == 2:
+                        rows = np.frombuffer(file.read(shape[0] * ((shape[1] + 7) // 8)), np.uint8).reshape(shape[0], -1)
+                        array = np.unpackbits(rows, axis=1, count=shape[1]).astype(bool)
+                    else:
+                        array = np.frombuffer(file.read(math.prod(shape) * kind.itemsize), kind.newbyteorder("<")).reshape(shape)
+                    yield _as_type(array, both, n)
+        with open(another(), "wb") as file:
+            _write_tiff(file, again(), count)
+    return "".join(rounded)
+
+
+def _write_tiff(file, pages, count=1):
+    """Write *pages* (height, width) or (height, width, 3 or 4) of any number type into *file*, uncompressed, every number as it is; bool: one bit per
+    pixel. Pillow writes neither 16 bit colour nor float64. Returns ``[(place of the numbers, type, shape)]``."""
+    found, link, big, at = [], None, False, 0
+
+    def put(data):
+        nonlocal at
+        file.write(data)
+        at += len(data)
+    for array in pages:
+        kind = np.dtype(np.float64) if array.dtype.kind == "f" and array.dtype.itemsize > 8 else array.dtype.newbyteorder("=")
+        if link is None:
+            big = count * (array.size * kind.itemsize + 1024) >= 1 << 32
+            put(struct.pack("<2sHHHQ", b"II", 43, 8, 0, 16) if big else struct.pack("<2sHI", b"II", 42, 8))
+            link = at - (8 if big else 4)                        # where the place of the next page is written
+        height, width, depth = *array.shape[:2], array.shape[2] if array.ndim == 3 else 1
+        if kind == bool and depth == 1:
+            data, bits, sign = np.packbits(array, axis=1), 1, 1
+        else:                                                    # bool with colours: 0 or 1 in 8 bits
+            data, bits = np.ascontiguousarray(array, kind.newbyteorder("<")), 8 * kind.itemsize
+            sign = {"f": 3, "i": 2}.get(kind.kind, 1)
+        put(b"\0" * (-at % 16))
+        found.append((at, kind, array.shape))
+        put(memoryview(data).cast("B") if data.size else b"")
+        long = "Q" if big else "I"
+        tags = [(256, "I", [width]), (257, "I", [height]), (258, "H", [bits] * depth), (259, "H", [1]), (262, "H", [2 if depth > 1 else 1]),
+                (273, long, [found[-1][0]]), (277, "H", [depth]), (278, "I", [height]), (279, long, [data.nbytes]), (284, "H", [1])]
+        tags += [(338, "H", [2])] if depth == 4 else []          # the fourth channel is transparency, not multiplied into the colours
+        tags += [(339, "H", [sign] * depth)]
+        put(b"\0" * (-at % 16))
+        room, more, rows = 8 if big else 4, b"", b""
+        size = (8 if big else 2) + len(tags) * (20 if big else 12) + room
+        for number, code, values in tags:
+            packed = struct.pack("<%d%s" % (len(values), code), *values)
+            if len(packed) > room:
+                packed, more = struct.pack("<" + long, at + size + len(more)), more + packed
+            rows += struct.pack("<HH" + long, number, {"H": 3, "I": 4, "Q": 16}[code], len(values)) + packed.ljust(room, b"\0")
+        here = file.tell()
+        file.seek(here - at + link)
+        file.write(struct.pack("<" + long, at))
+        file.seek(here)
+        link = at + size - room
+        put(struct.pack("<Q" if big else "<H", len(tags)) + rows + b"\0" * room + more)
+    return found
+
+
+def _png_of_16_bits(array):
+    """A PNG of 16 bit colour (with transparency), which Pillow cannot write."""
+    def chunk(name, data):
+        return struct.pack(">I", len(data)) + name + data + struct.pack(">I", zlib.crc32(name + data))
+    height, width, depth = array.shape
+    rows = np.ascontiguousarray(array, ">u2").reshape(height, -1).view(np.uint8)
+    lines = np.concatenate((np.zeros((height, 1), np.uint8), rows), 1)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 16, {3: 2, 4: 6}[depth], 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(lines.tobytes(), 3)) + chunk(b"IEND", b""))
+
+
+def _picture_bytes(array, ext, low, high):
+    """One picture as a file. TIFF keeps every number (float with 32 bits); PNG keeps 8 and 16 bit; everything else is drawn in 8 bits, *low* black and *high* white."""
+    from PIL import Image
+    kind = {".png": "PNG", ".jpg": "JPEG", ".jpeg": "JPEG", ".tif": "TIFF", ".tiff": "TIFF", ".bmp": "BMP", ".webp": "WEBP"}.get(ext)
+    if kind is None:
+        raise ValueError("%s is not a format for saving a frame: use .png, .tif, .jpg, .bmp, .webp; .csv or .svg for the curve; .gif, .mp4, .npy for a part"
+                         % (ext or "a name without ending"))
+    array, space = np.ascontiguousarray(array), io.BytesIO()
+    if kind == "TIFF":
+        _write_tiff(space, [_page(array)])
+        return space.getvalue()
+    if kind == "PNG" and array.dtype == np.uint16 and array.ndim == 3:
+        return _png_of_16_bits(array)
+    if array.ndim == 2 and array.dtype == np.uint16 and kind == "PNG":
+        image = Image.fromarray(array.astype(np.uint16, copy=False))
+    else:
+        image = Image.fromarray(array if array.dtype == np.uint8 and kind in ("PNG", "WEBP") else src.eight_bit(array, low, high))
+    image.save(space, kind, **{"JPEG": {"quality": 95}, "WEBP": {"lossless": True}, "PNG": {"compress_level": 3}}.get(kind, {}))
+    return space.getvalue()
+
+
+# -- films -------------------------------------------------------------------------------- #
+def _write_film(part, pictures, starts, ext):
+    """MP4 or AVI through OpenCV, which writes one constant rate. An MP4 then gets the true times into its table; an AVI cannot hold them."""
+    cv2, film, size, count = src._cv2(), None, None, len(starts) - 1
+    if cv2 is None:
+        raise ValueError("writing %s needs OpenCV (pip install opencv-python-headless); .gif, .webp, .tif and .npy work without it" % ext)
+    rate, steps = count / float(starts[-1]), np.diff(starts)
+    if ext == ".avi" and np.abs(starts - np.arange(count + 1) / rate).max() > 0.0021 + 0.02 * float(np.median(steps)):
+        raise ValueError("an .avi film has one constant rate, and these frames stay for %.4g to %.4g seconds: save it as .mp4, .webp or .gif, which "
+                         "keep the times" % (steps.min(), steps.max()))
+    if ext == ".mp4":                                            # OpenCV cannot write every rate; the table is written anew below anyway
+        rate = min(max(rate, 1.0), 1000.0)
+    try:
+        for n, frame, low, high in pictures:
+            shown = src.eight_bit(frame, low, high)
+            shown = cv2.cvtColor(shown, cv2.COLOR_GRAY2BGR if shown.ndim == 2 else cv2.COLOR_RGB2BGR)
+            shown = shown[:shown.shape[0] // 2 * 2, :shown.shape[1] // 2 * 2]
+            if film is None:
+                size, code = (shown.shape[1], shown.shape[0]), cv2.VideoWriter_fourcc(*("mp4v" if ext == ".mp4" else "MJPG"))
+                film = cv2.VideoWriter(part, code, rate, size)
+                if not film.isOpened() and ext == ".mp4":
+                    film = cv2.VideoWriter(part, code, float(round(rate)), size)
+                if not film.isOpened():
+                    raise ValueError("OpenCV cannot write %s here" % ext)
+            if (shown.shape[1], shown.shape[0]) != size:         # OpenCV would leave it out without a word
+                raise ValueError("frame %d has %d x %d pixels, the first one %d x %d: a film holds one size" % (n, shown.shape[1], shown.shape[0], *size))
+            film.write(np.ascontiguousarray(shown))
+    finally:
+        if film is not None:
+            film.release()
+
+    def true():
+        found = src.mp4_index(part)
+        return found is not None and len(found["times"]) == count and np.abs(np.append(found["times"], found["duration"]) - starts).max() < 0.0005
+    if ext == ".mp4" and not true():
+        _set_times(part, starts)
+        if not true():
+            raise ValueError("this OpenCV writes an .mp4 whose times cannot be set: save it as .webp or .gif, which keep the times")
+
+
+def _set_times(path, starts):
+    """Write the beginnings of the frames (and the end) into the table of an MP4 that OpenCV has just written. Nothing happens when the file is built
+    in another way than expected: the caller looks at the result."""
+    table, whole = src._movie_table(path), os.path.getsize(path)
+    if table is None:
+        return
+    place = whole - len(table) - 8
+    with open(path, "rb") as file:
+        file.seek(max(0, place))
+        if file.read(8) != struct.pack(">I4s", len(table) + 8, b"moov"):      # not at the end: the pictures after it would move
+            return
+    longest = float(np.diff(starts).max())
+    for scale in [s for s in (1000, 30000, 24000, 60000, 90000, 1000000) if longest * s < 1 << 31]:      # units per second: the first one that hits
+        ticks = np.rint(starts * scale).astype(np.int64)         # every time, else the finest
+        if np.abs(starts * scale - ticks).max() < 1e-3:
+            break
+    else:
+        if longest * 1000 >= 1 << 31:
+            return
+    steps, movie = np.diff(ticks), src._child(table, (0, len(table)), b"mvhd")
+    if steps.min() < 1 or movie is None or table[movie[0]] != 0:
+        return
+    runs = np.flatnonzero(np.diff(steps, prepend=-1))            # equal lengths one after the other are one line
+    lines = np.stack([np.diff(np.append(runs, len(steps))), steps[runs]], 1).astype(">u4").tobytes()
+    lasts = min((1 << 32) - 1, round(float(starts[-1]) * struct.unpack_from(">I", table, movie[0] + 12)[0]))      # in units of the whole film
+
+    def box(name, data):
+        return struct.pack(">I4s", len(data) + 8, name) + data
+
+    def anew(a, b):
+        parts = []
+        for name, start, end in src._boxes(table, a, b):
+            data = table[start:end]
+            if name in (b"trak", b"mdia", b"minf", b"stbl"):
+                data = anew(start, end)
+            elif name == b"edts":                                # says from where to where to play: all of it
+                continue
+            elif name == b"ctts":                                # frames in another order than shown: not what this writer makes
+                raise ValueError("the film is built in an unexpected way")
+            elif name == b"stts":
+                data = data[:4] + struct.pack(">I", len(runs)) + lines
+            elif name == b"mdhd" and data[0] == 0:               # with room for 64 bits
+                made, changed = struct.unpack_from(">II", data, 4)
+                data = b"\x01" + data[1:4] + struct.pack(">QQIQ", made, changed, scale, int(ticks[-1])) + data[20:24]
+            elif name in (b"mvhd", b"tkhd") and data[0] == 0:
+                at = 16 if name == b"mvhd" else 20
+                data = data[:at] + struct.pack(">I", lasts) + data[at + 4:]
+            parts.append(box(name, data))
+        return b"".join(parts)
+    new = box(b"moov", anew(0, len(table)))
+    with open(path, "r+b") as file:
+        file.seek(place)
+        file.write(new)
+        file.truncate()
 
 
 # --------------------------------------------------------------------------- #

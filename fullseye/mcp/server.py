@@ -1601,12 +1601,17 @@ _GREY_NOTE = ("the file is in colour; this handle is its grey version, with whic
 
 
 def _load_image(a: dict, store: HandleStore, course=None) -> dict:
-    handle = _window_handle(a["path"], store, "color" if a.get("color") else "image")
+    said = []
+    handle = _window_handle(a["path"], store, "color" if a.get("color") or a.get("force_color") else "image", said)
     if handle != a["path"]:                                      # path="window:before": その窓の絵
         meta, arr = store.get(handle)
-        if meta["sort"] in ("signal", "matrix"):
-            raise ArgError("%s shows no picture. Its numbers have the handle %s (%s, %s)" % (a["path"], handle, meta["sort"], " x ".join(map(str, arr.shape))))
+        if meta["sort"] in ("signal", "matrix") or meta["sort"] in _WINDOW_3D:
+            size = " and ".join(" x ".join(map(str, np.shape(part))) for part in (arr if isinstance(arr, tuple) else (arr,)))
+            raise ArgError("%s shows no picture. Its numbers have the handle %s (%s, %s)" % (a["path"], handle, meta["sort"], size))
         result = _image_result(a, store, meta, arr, *_describe(meta, arr))
+        if said:
+            result["structuredContent"]["note"] = "; ".join(said)
+            result["content"][0]["text"] += "\nNote: %s." % "; ".join(said)
         view = arr
     else:
         try:
@@ -1657,6 +1662,10 @@ def _load_stack(a: dict, store: HandleStore) -> dict:
         meta = store.load(path, color=bool(a.get("color", False)),
                           force_color=bool(a.get("force_color", False)), _register=False)
         arr = meta["_value"]
+        if np.ndim(arr) != 2:                                    # every sort of this tool is a list of (H,W) frames
+            raise ArgError("load_stack: %s has the shape %s, but every frame of %s is one grey picture (H,W). For a picture file leave out "
+                           "color and force_color; for a .npy with colours save one (H,W) array per frame, for example its grey version"
+                           % (path, list(np.shape(arr)), a["sort"]))
         arrays.append(arr); provenance.extend(meta["provenance"])
         shapes.append((path, tuple(np.asarray(arr).shape)))
         if meta.get("note"):
@@ -2707,6 +2716,21 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
                   {v["ref"] for v in spec.get("params",{}).values()
                    if isinstance(v,dict) and isinstance(v.get("ref"),str) and v["ref"].startswith("stage:")})
             for ref,(_i,spec) in indexed.items()}
+    def takes_data(spec):
+        # 入力を書いていない段が前の段の出力を受けるか(入力の無い op と、数を params に書いた op は受けない)
+        for edge in graph_edges.get(spec.get("op"), ()):
+            executor = edge.get("executor") or {}
+            if not _is_isolated(edge):
+                if edge["inputs"]:
+                    return True
+            elif any(n not in executor.get("literal_inputs", []) or n not in spec.get("params", {})
+                     for n, _sort in zip(executor.get("data_names", []), edge["inputs"])):
+                return True
+        return False
+
+    for ref, (i, spec) in indexed.items():
+        if i > 1 and spec.get("inputs") is None and takes_data(spec):
+            deps[ref].add("stage:%d" % (i - 1))
     ordered=[]; pending=dict(indexed)
     while pending:
         ready=sorted((ref for ref in pending if deps[ref].isdisjoint(pending)), key=lambda x:int(x.split(":")[1]))
@@ -2721,6 +2745,8 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
         refs = spec.get("inputs")
         if refs is not None:
             refs = [_normalize_pipeline_ref(ref) for ref in refs]
+        else:                                                    # 受け取るのは番号が 1 つ前の段の出力(直前に走った段とは限らない)
+            cur = start_sort if i == 1 else stage_sorts.get("stage:%d" % (i - 1), cur)
         input_sorts = None
         if refs is not None:
             # Resolve explicit handles/stage references before selecting an overloaded
@@ -2962,7 +2988,8 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
         except (ArgError,HandleError) as exc:
             errors.append({"layer":"pipeline","stage":0,"reason":"unknown_output_ref",
                            "value":ref,"detail":str(exc),"candidates":[]})
-    result = {"valid": not errors, "start_sort": start_sort, "bindings": bindings, "out_sort": cur,
+    result = {"valid": not errors, "start_sort": start_sort, "bindings": bindings,
+              "out_sort": stage_sorts.get("stage:%d" % len(stages), cur),
               "stages": normalized, "outputs": normalized_outputs,
               "execution_order": [x[0] for x in ordered], "errors": errors}
     cautions = _unused_knob_cautions_for_stages(stages)
@@ -3538,23 +3565,60 @@ def _pipeline(a: dict, cat: Catalog, store: HandleStore, *,
     return _pipeline_dag(a,cat,store,max_structured_bytes=max_structured_bytes,course=course)
 
 
-def _pipeline_dry_run(a: dict, store: HandleStore, max_structured_bytes: int) -> dict:
-    """``dry_run``: 走らせずに経路を検査する(:func:`fullseye.explain_pipeline`)。"""
+def _pipeline_dry_run(a: dict, cat: Catalog, store: HandleStore, max_structured_bytes: int) -> dict:
+    """``dry_run``: 走らせずに経路を検査する(:func:`fullseye.explain_pipeline`)。
+
+    つながりは実行の前と同じ検査(:func:`validate_pipeline`)に通し、実行が断る並びは dry_run でも断る。入力を渡していない時は、
+    最初の段が受ける型の入力があるものとして検査し、そう書く(``assumed_input``)。"""
     import fullseye
-    shape = None
+    shape = start_sort = None
+    bindings = dict(a.get("bindings") or {})
     if a.get("handle"):
-        _meta, value = store.get(a["handle"])
-        shape = getattr(np.asarray(value), "shape", None)
-    plan = fullseye.explain_pipeline([s.get("op") for s in a["stages"]], shape, device=a.get("device", "cpu"),
+        meta, value = store.get(a["handle"])
+        shape, start_sort = getattr(np.asarray(value), "shape", None) if not isinstance(value, (tuple, dict)) else None, meta["sort"]
+        bindings.setdefault("have:%s" % start_sort, a["handle"])
+    stages = a["stages"]
+    plan = fullseye.explain_pipeline([s.get("op") for s in stages], shape, device=a.get("device", "cpu"),
                                      assume_cuda=bool(a.get("assume_cuda", False)))
+    assumed = None
+    if start_sort is None and not bindings and (stages[0].get("inputs") is None or any(
+            str(ref).startswith("have:") for spec in stages for ref in spec.get("inputs") or ())):
+        from fullseye.opsearch import known_sorts, normalize_sort
+        assumed = next((e["inputs"][0] for e in _normalized_graph_edges(cat).get(stages[0].get("op"), ()) if e["inputs"]), None)
+        if assumed is not None:
+            assumed = normalize_sort(assumed) if normalize_sort(assumed) in known_sorts() and assumed not in ("any", "poly") else "image"
+    checked = validate_pipeline(stages, start_sort or assumed, cat, bindings=bindings, store=store, outputs=a.get("outputs"),
+                                available_tools=_profile_tool_names(os.environ.get("FULLSEYE_MCP_PROFILE", "full")))
+    errors = list(checked["errors"])
+    template_detail, _ = _template_gate(stages, a.get("template_handle"), store)
+    if template_detail is not None:
+        errors.append(dict(template_detail, layer="pipeline", stage=0, candidates=[]))
+        checked = dict(checked, valid=False, errors=errors)
+    # explain_pipeline は段を 1 列とみなし、registry の op だけを知る。切れ目は、検査でもその段が断られた時だけ残す
+    wrong = {e.get("stage"): e for e in errors if e.get("reason") in ("sort_mismatch", "unknown_op")}
+    refused = {e.get("stage") for e in errors}
+    breaks = [br for br in plan["type_breaks"] if br["index"] + 1 in refused]
+    seen = {br["index"] + 1 for br in breaks}
+    breaks += [{"index": i - 1, "op": stages[i - 1].get("op"), "reason": e["reason"],
+                "expected": (e.get("expected") or [None])[0], "got": (e.get("actual") or [None])[0]}
+               for i, e in wrong.items() if i and i not in seen]
+    plan = dict(plan, type_breaks=sorted(breaks, key=lambda br: br["index"]))
     lines = ["dry_run: %d 段 / GPU %d 段 / 切り替わり %d / 往復の見込み %d" % (
         len(plan["stages"]), plan["n_gpu_stages"], plan["n_switches"], plan["n_transfers"])]
     for sw in plan["switches"]:
         lines.append("  段 %d %s: %s -> %s (%s)" % (sw["at"] + 1, sw["op"], sw["from"], sw["to"], sw["reason"]))
     for br in plan["type_breaks"]:
         lines.append("  型の切れ目 段 %d %s: %s" % (br["index"] + 1, br["op"], br["reason"]))
-    return tool_result("\n".join(lines), {"dry_run": True, "plan": plan},
-                       max_structured_bytes=max_structured_bytes)
+    result = {"dry_run": True, "valid": bool(checked["valid"]), "errors": errors, "execution_order": checked["execution_order"], "plan": plan}
+    if assumed is not None:
+        result["assumed_input"] = assumed
+        lines.append("  入力の handle が無いので、型 %s の入力があるものとして検査した" % assumed)
+    if not checked["valid"]:
+        lines += ["この並びは走らない / this pipeline would be refused:"] + [
+            _error_line(e, stages) if e is not errors[-1] or template_detail is None else json.dumps(template_detail, ensure_ascii=False)
+            for e in errors]
+        return _tool_error("\n".join(lines), result, max_structured_bytes=max_structured_bytes)
+    return tool_result("\n".join(lines), result, max_structured_bytes=max_structured_bytes)
 
 
 def _pipeline_dag(a: dict, cat: Catalog, store: HandleStore, *, max_structured_bytes: int, course=None) -> dict:
@@ -3570,7 +3634,7 @@ def _pipeline_dag(a: dict, cat: Catalog, store: HandleStore, *, max_structured_b
         structured = result.get("structuredContent")
         if isinstance(structured, dict):
             structured["outputs"] = []
-            for key in ("handle", "out_sort", "output_ref", "value"):
+            for key in ("handle", "last_array_handle", "out_sort", "output_ref", "value"):
                 structured.pop(key, None)
             for row in structured.get("stages", []):
                 if isinstance(row, dict):
@@ -3593,7 +3657,7 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
     import importlib
     import fullseye
     if a.get("dry_run"):
-        return _pipeline_dry_run(a, store, max_structured_bytes)
+        return _pipeline_dry_run(a, cat, store, max_structured_bytes)
     from fullseye.opsearch import _graph
     edges={e["op"]:e for e in _graph()["edges"]}
     policy=_execution_policy()
@@ -3649,6 +3713,7 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
         start_meta, start_value = store.get(a["handle"])
         course.add(start_value, "input", source=start_meta["handle"], labels=start_meta["sort"] in _LABEL_SORTS, sort=start_meta["sort"])
     narrow_wedges = []
+    forced = {}                                                   # vision="thumb": 見せる絵の候補(出力の段、無ければ最後の配列の段)
     intermediate_bytes=0
     intermediate_limit=int(get_system("mcp_pipeline_max_intermediate_bytes"))
 
@@ -3869,6 +3934,8 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
             links=_maybe_thumb(store,meta,args[0] if args else None,out,vision=a.get("vision","auto"),
                                escalate=True,quantity=False,tag="stage%d_%s"%(i,edge["op"]))
             for link in links: link["description"]="段 %d(%s): "% (i,edge["op"])+link["description"]
+        if isinstance(out,np.ndarray) and a.get("vision") == "thumb" and not links:
+            forced["output" if ref in outputs else "stage"]=(meta,args[0] if args else None,out,i,edge["op"])
         if isolated_info is not None:
             rec["isolated"] = {"elapsed_s": round(isolated_info.get("elapsed_s", 0.0), 3),
                                "time_limit_s": isolated_info["time_limit_s"],
@@ -3912,6 +3979,14 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
         release(refs + param_refs)
         if remaining[ref] <= 0:
             values.pop(ref,None)
+    if not links and not failed:                                  # どの段も割れていなくても、頼まれた小図は付ける
+        import ops as runtime_ops
+        for key in ("output","stage"):
+            if key in forced and not links:
+                meta,shown_in,out,i,op_name=forced[key]
+                links=_maybe_thumb(store,meta,shown_in,out,vision="thumb",escalate=False,
+                                   quantity=op_name in runtime_ops.UNIT_RANGE_IS_NOT_THE_CONTRACT,tag="stage%d_%s"%(i,op_name))
+                for link in links: link["description"]="段 %d(%s): "% (i,op_name)+link["description"]
     output_rows=[{"ref":ref,"handle":values[ref][0]["handle"],"sort":values[ref][0]["sort"]}
                  for ref in outputs if ref in values]
     first_failed=next((r["stage"] for r in records if r.get("status")=="failed"),None)
@@ -3950,19 +4025,20 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
         result.update({"handle":output_rows[0]["handle"],"out_sort":output_rows[0]["sort"],
                        "output_ref":output_rows[0]["ref"]})
     if not explicit and records:
-        last_value_record=next((r for r in reversed(records)
-                                if r.get("status")=="ok" and r.get("value_handle")),None)
-        last_value=None
-        if last_value_record is not None:
-            try: last_value=store.get(last_value_record["value_handle"])[1]
-            except HandleError: pass
+        # handle・out_sort・output_ref・value・json は全部、同じ 1 つの出力(最後の段)の物。値が数なら handle もその数で、
+        # 最後の配列(数えた領域など)は last_array_handle に別に書く。
+        final=next((r for r in records if r.get("status")=="ok" and r.get("ref")==outputs[0]),None)
         last_array=next((r["handle"] for r in reversed(records)
                          if r.get("status")=="ok" and r.get("handle")),None)
-        result["handle"]=last_array
-        if last_value_record is not None and "value" in last_value_record:
-            result["value"]=last_value_record["value"]
-        addon=_typed_json_addon(last_value,records[-1].get("out_sort"),max_structured_bytes) if last_value is not None else None
-        if addon is not None: result["json"]=addon[0]
+        if last_array is not None and last_array != result.get("handle"):
+            result["last_array_handle"]=last_array
+        if final is not None and final.get("value_handle"):
+            if "value" in final:
+                result["value"]=final["value"]
+            try: last_value=store.get(final["value_handle"])[1]
+            except HandleError: last_value=None
+            addon=_typed_json_addon(last_value,final.get("out_sort"),max_structured_bytes) if last_value is not None else None
+            if addon is not None: result["json"]=addon[0]
     if failed:
         for r in records:
             r.pop("_lines", None)
@@ -4004,7 +4080,7 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
           " -> ".join(r["op"] for r in records if r.get("status")=="ok"))
     table_lines = []
     # 配列の結果に書く handle は、応答の後も残る物だけ(最後の出力と、名指しした outputs)。途中の段の handle は捨てられる
-    kept = {row["handle"] for row in output_rows} | {result.get("handle")}
+    kept = {row["handle"] for row in output_rows} | {result.get("handle"), result.get("last_array_handle")}
     last_ok = next((r for r in reversed(records) if r.get("status") == "ok"), None)
     summarized_last = bool(last_ok and last_ok.get("_lines"))       # 最後の段が表・数の要約(本文に全部出る)
     for r in records:
@@ -4358,7 +4434,7 @@ def _with_shown(result: dict, course, store: HandleStore) -> dict:
         return result
     answer = course.done()
     structured = result.get("structuredContent")
-    handle = structured.get("handle") if isinstance(structured, dict) else None
+    handle = structured.get("last_array_handle") or structured.get("handle") if isinstance(structured, dict) else None
     if not answer.get("shown") and handle:
         answer["hint"] = 'fullseye_inspect(handle="%s", vision="thumb") gives a small PNG' % handle
     answer.update(_shown_facts(answer, store))
@@ -4381,7 +4457,8 @@ def _shown_part(answer: dict) -> dict:
 def _tell_unseen(result: dict, store: HandleStore) -> dict:
     """新しい絵を返したが見せていない: 人にはまだ見えていないことと、見せる呼び出しを 1 行で書く(窓を開けない所では書かない)。"""
     structured = result.get("structuredContent")
-    handle = structured.get("handle") if isinstance(structured, dict) and not result.get("isError") else None
+    handle = (structured.get("last_array_handle") or structured.get("handle")
+              if isinstance(structured, dict) and not result.get("isError") else None)
     if isinstance(handle, str) and handle in store._meta:
         import fullseye_view
         if not fullseye_view.why_not() and fullseye_view.picture_rank(store._arr[handle], store._meta[handle].get("sort")) == 2:
@@ -4390,26 +4467,56 @@ def _tell_unseen(result: dict, store: HandleStore) -> dict:
     return result
 
 
-def _window_handle(value, store: HandleStore, want: str | None = None, said: list | None = None):
+#: 窓の中身のうち、絵でない 3-D の型と、表・グラフの窓。絵を受ける op には、絵に直さずその型のまま渡す(op が型で断る)。
+_WINDOW_3D = frozenset({"points", "mesh"})
+_WINDOW_NUMBERS = frozenset({"text", "table", "number", "graph"})
+
+
+def _put_3d(value, sort: str, provenance: list, store: HandleStore) -> tuple[dict, str]:
+    """点群・メッシュ・高さをハンドルにする。返り値は (meta, 言い添える文)。
+
+    points / mesh を受ける op は座標(と面)だけを取るので、色や値は別のハンドルにして ``meta["attributes"]`` に書く。黙って捨てない。"""
+    parts = value if isinstance(value, tuple) else (value,)
+    n = 2 if sort == "mesh" else 1
+    more = {}
+    for part in parts[n:]:
+        key, kind = ("values", "signal") if part.ndim == 1 else ("colors", "matrix")
+        more[key] = store.put(part, sort=kind, provenance=provenance + [{"attribute": key}])["handle"]
+    meta = store.put(parts[:2] if sort == "mesh" else parts[0], sort=sort, provenance=provenance)
+    more = {key: handle for key, handle in more.items() if handle in store._meta}
+    if len(parts) == n:
+        return meta, ""
+    if not more:
+        return meta, "the handle holds the coordinates only: there was no room for the colours or values"
+    meta["attributes"] = more
+    return meta, ("the handle %s holds the coordinates only; %s. To show them together: fullseye_show(handle=\"%s\", options=%s)" % (
+        meta["handle"], " and ".join("the %s are in %s, in the same order" % (key, handle) for key, handle in more.items()),
+        meta["handle"], json.dumps(more)))
+
+
+def _window_handle(value, store: HandleStore, want: str | None = None, said: list | None = None, split: bool = False):
     """``window:before`` / ``window:W2`` をその窓の絵のハンドルにする。ほかの値はそのまま。
 
     *want* は受け手の op の入力の型。値はファイルから読んだ時と同じ(``fullseye_view.window_image``)。色の窓から灰色を作った時は
-    *said* に書く(黙って変えない)。"""
+    *said* に書く(黙って変えない)。*split*(``channel_mode="split"``): op は 1 色ずつ受けるので、色の窓は色のまま渡す。"""
     import fullseye_view
     name = fullseye_view.source_window(value)
     if name is None:
         return value
     try:
         array, facts = fullseye_view.window_data(name, _myself())
-        called, colour = "%s: %s" % (facts["window"], facts["name"]), array.ndim == 3
+        called, colour = "%s: %s" % (facts["window"], facts["name"]), not isinstance(array, tuple) and array.ndim == 3
+        if split and colour and want in ("image", "region"):
+            want = "color"
         turned = "%s shows a colour picture; it was computed with its grey version" % called
         own = store._meta.get(facts.get("source"))
-        if own is not None and (want not in ("image", "color") or own["sort"] == want or own["sort"] not in ("image", "color", "rgba")
+        if own is not None and (want not in ("image", "color") or split and own["sort"] in _COLOUR_SORTS or own["sort"] == want or own["sort"] not in ("image", "color", "rgba")
                                 or want == "color" and not colour):
             if colour and own["sort"] == "image" and said is not None:
                 said.append(turned)
             return own["handle"]                                # このサーバの結果: 型も来歴もそのまま
-        if want in ("image", "color", "region") and not facts.get("labels") and (colour or array.dtype.kind != "b" or want != "region"):
+        numbers = facts.get("sort") in _WINDOW_3D or facts.get("kind") in _WINDOW_NUMBERS and np.ndim(array) == 2
+        if want in ("image", "color", "region") and not numbers and not facts.get("labels") and (colour or array.dtype.kind != "b" or want != "region"):
             value, facts = fullseye_view.window_image(name, want, _myself(), readable=store._inside_roots)
             if facts["grey_from_colour"] and said is not None:
                 said.append(turned)
@@ -4417,8 +4524,10 @@ def _window_handle(value, store: HandleStore, want: str | None = None, said: lis
     except (ValueError, fullseye_view.ViewError) as exc:
         raise ArgError(str(exc)) from None
     if facts.get("sort"):                                        # 3-D: 点群、メッシュ(頂点と面)、高さ
-        array = array[:2] if facts["sort"] == "mesh" else array[0] if isinstance(array, tuple) else array
-        return store.put(array, sort=facts["sort"], provenance=[{"window": "%s %s" % (facts["window"], facts["name"])}])["handle"]
+        meta, note = _put_3d(array, facts["sort"], [{"window": "%s %s" % (facts["window"], facts["name"])}], store)
+        if note and said is not None:
+            said.append(note)
+        return meta["handle"]
     if facts.get("kind") in ("text", "table", "number", "graph"):   # the numbers of a table or a graph are no picture
         return store.put(array, sort="signal" if array.ndim == 1 else "matrix", provenance=[{"window": "%s %s" % (facts["window"], facts["name"])}])["handle"]
     if array.ndim < 2:
@@ -4426,6 +4535,15 @@ def _window_handle(value, store: HandleStore, want: str | None = None, said: lis
     sort = ("labels" if facts.get("labels") else "region" if array.dtype.kind == "b" else "image" if array.ndim == 2
             else {3: "color", 4: "rgba"}.get(array.shape[2], "any"))
     return store.put(array, sort=sort, provenance=[{"window": "%s %s" % (facts["window"], facts["name"])}])["handle"]
+
+
+def _with_said(result: dict, said: list, envelope: bool = False) -> dict:
+    """窓から入力を作った時の言い添え(灰色にした、色は別のハンドル)を答えに足す。*envelope*: 構造の側は封筒そのものなので本文だけ。"""
+    if said:
+        result["content"][0]["text"] += "\nNote: %s." % "; ".join(said)
+        if isinstance(result.get("structuredContent"), dict) and not envelope:
+            result["structuredContent"]["input_note"] = "; ".join(said)
+    return result
 
 
 def _input_sort(name, index: int = 0) -> str | None:
@@ -4459,7 +4577,8 @@ def _windows_as_handles(a: dict, store: HandleStore, name: str = "") -> tuple[di
     want = _input_sort(first) if name in ("fullseye_apply", "fullseye_pipeline") else None
     for key in ("handle", "template_handle"):
         if key in a:
-            a[key] = _window_handle(a[key], store, want if key == "handle" else "image", said)
+            a[key] = _window_handle(a[key], store, want if key == "handle" else "image", said,
+                                    split=key == "handle" and name == "fullseye_apply" and a.get("channel_mode") == "split")
     if isinstance(a.get("bindings"), dict):
         a["bindings"] = {k: _window_handle(v, store, k if k in ("image", "color", "region") else want, said) for k, v in a["bindings"].items()}
     if stages:
@@ -4469,7 +4588,7 @@ def _windows_as_handles(a: dict, store: HandleStore, name: str = "") -> tuple[di
 
 
 def _load_3d(path: str, store: HandleStore, more: dict):
-    """3-D のファイル(読める場所は絵と同じ)を窓に出す物と、続きの処理に使えるハンドルにする。"""
+    """3-D のファイル(読める場所は絵と同じ)を窓に出す物と、続きの処理に使えるハンドルにする。3 つ目は言い添える文。"""
     import fullseye_view
     import fullseye_view3d
     real = store._check_path(path, fullseye_view3d.FILES)
@@ -4477,9 +4596,8 @@ def _load_3d(path: str, store: HandleStore, more: dict):
         item = fullseye_view.pack(real, **more)
     except (TypeError, ValueError, OSError) as exc:
         raise ArgError(str(exc).replace(real, store.display_path(real))) from None
-    value, what = fullseye_view3d.unpack(item), item["meta"]["what"]
-    value = value[:2] if what == "mesh" else value[0] if isinstance(value, tuple) else value
-    return item, store.put(value, sort={"height": "depth"}.get(what, what), provenance=[{"load": store.display_path(real)}])
+    what = item["meta"]["what"]
+    return (item, *_put_3d(fullseye_view3d.unpack(item), {"height": "depth"}.get(what, what), [{"load": store.display_path(real)}], store))
 
 
 def _show(a: dict, store: HandleStore, max_structured_bytes: int | None = None) -> dict:
@@ -4492,11 +4610,11 @@ def _show(a: dict, store: HandleStore, max_structured_bytes: int | None = None) 
         if a.get("handle") is not None or a.get("path") is not None:
             raise ArgError("fullseye_show shows one thing in one call: call it once for each, they get windows of their own")
         return _show_content(a, store, max_structured_bytes)
-    handle, path = a.get("handle"), a.get("path")
+    handle, path, said = a.get("handle"), a.get("path"), []
     if path is None and handle is not None and not handle.startswith(PREFIX):
         handle, path = None, handle                             # 小さい模型は handle と path を取り違える
     elif handle is None and path is not None:
-        path = _window_handle(path, store, "any")
+        path = _window_handle(path, store, "any", said)
         if path.startswith(PREFIX):
             handle, path = path, None
     if (handle is None) == (path is None):
@@ -4507,10 +4625,10 @@ def _show(a: dict, store: HandleStore, max_structured_bytes: int | None = None) 
     ending = os.path.splitext(path)[1].lower() if path is not None else ""
     if ending in fullseye_view_text.TABLE_FILES + fullseye_view_text.TEXT_FILES and a.get("kind") in (None, "table", "text"):
         return _show_content(dict(a, path=None, **{"table" if ending in fullseye_view_text.TABLE_FILES else "text": path}), store, max_structured_bytes)
-    note, more = "", _kind_options(a, store)
+    note, more = "; ".join(said), _kind_options(a, store)
     if path is not None:
         if path.lower().endswith(fullseye_view3d.FILES):
-            value, meta = _load_3d(path, store, more)
+            value, meta, note = _load_3d(path, store, more)
             more = {}
         elif more or ending not in IMAGE_EXT and any(ending in fullseye_view_kinds.files_of(k) for k in fullseye_view.KINDS):
             return _show_kind_file(a, path, more, store, max_structured_bytes)
@@ -4604,7 +4722,7 @@ def _show_result(answer, meta: dict | None, note: str, store: HandleStore, max_s
         structured["note"] = note
     if meta:
         text += "\nhandle=%s  sort=%s" % (meta["handle"], meta["sort"])
-        structured.update(handle=meta["handle"], sort=meta["sort"])
+        structured.update(handle=meta["handle"], sort=meta["sort"], **{k: meta[k] for k in ("attributes",) if k in meta})
     return tool_result(text, structured, max_structured_bytes=max_structured_bytes)
 
 
@@ -5816,13 +5934,9 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
                     result = call.attach(run(a, cat, store, max_structured_bytes=max_structured_bytes, course=course),
                                          picture=_timed_picture(a, store), room=max_structured_bytes)
             result = _tell_unseen(result, store) if course is None else _with_shown(result, course, store)
-            if said:
-                result["content"][0]["text"] += "\nNote: %s." % "; ".join(said)
-                if isinstance(result.get("structuredContent"), dict):
-                    result["structuredContent"]["input_note"] = "; ".join(said)
-            return result
+            return _with_said(result, said)
         if name == "fullseye_show":
-            return _show(a, store, max_structured_bytes)
+            return _with_said(_show(a, store, max_structured_bytes), said)
         if name == "fullseye_windows":
             return _windows(a, store, max_structured_bytes)
         if name == "fullseye_load_template":
@@ -5830,7 +5944,7 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
         if name == "fullseye_load_stack":
             return _load_stack(a, store)
         if name == "fullseye_inspect":
-            return _inspect(a, store, max_structured_bytes=max_structured_bytes)
+            return _with_said(_inspect(a, store, max_structured_bytes=max_structured_bytes), said)
         if name == "fullseye_run_tiled":
             return _run_tiled(a, store)
         if name == "fullseye_fix_text":
@@ -5838,7 +5952,7 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
         if name == "fullseye_import_json":
             return _tell_unseen(_import_json(a, store), store)
         if name == "fullseye_export_json":
-            return _export_json(a, store, max_structured_bytes=max_structured_bytes)
+            return _with_said(_export_json(a, store, max_structured_bytes=max_structured_bytes), said, envelope=True)
         if name == "fullseye_estimate_distortion":
             return _estimate_distortion(a)
         if name == "fullseye_write_viewer":
@@ -6034,7 +6148,7 @@ def demo() -> int:
         h = tool("fullseye_load_image", path=coins)["structuredContent"]["handle"]
         pipe = tool("fullseye_pipeline", handle=h,
                     stages=[{"op": "gaussian", "a": 0.3}, {"op": "otsu"}, {"op": "count_obj"}])
-        seg = pipe["structuredContent"]["handle"]
+        seg = pipe["structuredContent"]["last_array_handle"]                    # 数えた領域。handle は個数の方
         tool("fullseye_inspect", handle=seg, vision="thumb")
         # JSON で値を注入 → ハンドル → JSON で取り出す(引数で JSON / MCP でも使う)。
         env = {"fullseye_sort": "points", "version": 1,

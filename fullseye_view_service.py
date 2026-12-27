@@ -1040,7 +1040,8 @@ def serve(endpoint):
                 if where and where != told and "labels" not in mark and "mark" in self.pane.present():
                     self.say(tr("the mark is set, but marks are hidden"))
                 return
-            self.mark_line.setText(tr('mark: %s. The AI knows it as "here" (Esc removes it)') % ", ".join(map(str, where)))
+            self.mark_line.setText(tr('mark: %s. The AI knows it as "here" (Esc removes it)') % ", ".join(
+                self.pane.mark_words() if hasattr(self.pane, "mark_words") else map(str, where)))
             line, body = self.mark_line, self.centralWidget()
             most = max(1, body.width() - 12)
             width = min(most, line.fontMetrics().horizontalAdvance(line.text()) + 40)

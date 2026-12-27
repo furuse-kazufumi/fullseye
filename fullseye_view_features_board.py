@@ -73,6 +73,13 @@ def parts(QtWidgets, QtGui, QtCore, colour):
         top. *hot*: the grip under the mouse is drawn thicker."""
         if span is None:
             return
+        if not span:                                             # nothing is left, or several pieces: a veil over the rest, and no grip
+            at = box.left()
+            for low, high in model.condition.pieces(key):
+                pen.fillRect(at, box.top(), place(model, key, box, low) - at, box.height(), colour("bg0", 150))
+                at = place(model, key, box, high) + 1
+            pen.fillRect(at, box.top(), box.right() + 1 - at, box.height(), colour("bg0", 150))
+            return
         low, high = (place(model, key, box, v) for v in span)
         round_ = span[0] > span[1]
         if not limits:
@@ -117,12 +124,13 @@ def parts(QtWidgets, QtGui, QtCore, colour):
         """The large histogram of one column. The same rules as in the heading of the table (``conditions.under`` and ``Grip``)."""
 
         ranged = QtCore.Signal(object, object)                   # low, high; None = open. None, None: no span
+        restored = QtCore.Signal(object)                         # a drag was given up: what ``model.held()`` said before it
         let_go = QtCore.Signal()
 
         def __init__(self, parent, model_of, high=44):
             super().__init__(parent)
             self.model_of, self.key, self.span, self.limits = model_of, "", None, False
-            self.grip, self.hot, self.active = None, "", LOW
+            self.grip, self.held, self.hot, self.active = None, None, "", LOW
             self.setMinimumSize(90, high)
             self.setFixedHeight(high)
             self.setMouseTracking(True)
@@ -166,6 +174,7 @@ def parts(QtWidgets, QtGui, QtCore, colour):
                 return
             self.setFocus(Qt.FocusReason.MouseFocusReason)
             what = conditions.under(model, self.key, self.span, x, box.width())
+            self.held = model.held()
             self.grip, self.active = Grip(model, self.key, box.width(), self.span, what, x, limits=self.limits), LOW if what == NEW else what
             if what == MIDDLE:
                 self.setCursor(Cursor.ClosedHandCursor)
@@ -197,11 +206,12 @@ def parts(QtWidgets, QtGui, QtCore, colour):
             self.update()
 
         def give_back(self):
-            """Esc while dragging: the span from before."""
+            """Esc while dragging: the condition from before."""
             if self.grip is None:
                 return False
-            self.span, self.grip = self.grip.before, None
-            self._hand_on()
+            moved, self.span, self.grip = self.grip.moved, self.grip.before, None
+            if moved:
+                self.restored.emit(self.held)
             self.update()
             return True
 
@@ -279,6 +289,7 @@ def parts(QtWidgets, QtGui, QtCore, colour):
             self.key.activated.connect(lambda _: self._set(key=self.key.currentData()))
             self.how.activated.connect(lambda _: self._set(how=self.how.currentData()))
             self.bars.ranged.connect(self._ranged)
+            self.bars.restored.connect(lambda held: board.pane._put_back(held))
             self.lay(False)
 
         def lay(self, narrow):
@@ -321,7 +332,8 @@ def parts(QtWidgets, QtGui, QtCore, colour):
             if low is not None and high is not None:
                 new = {"how": "in", "a": low, "b": high}
                 if row.how == "near" and self.bars.grip is not None and self.bars.grip.what == MIDDLE:
-                    new = {"a": conditions._number(float("%.12g" % ((low + high) / 2)))}
+                    middle = (low + high) / 2 if low <= high else (low + high + 180) / 2      # a direction round the end of the axis
+                    new = {"a": conditions._number(float("%.12g" % (middle if middle <= 90 or row.key not in conditions.PERIODS else middle - 180)))}
             elif low is not None:
                 new = {"how": row.how if row.how in (">=", ">") else ">=", "a": low}
             elif high is not None:
@@ -914,6 +926,7 @@ def parts(QtWidgets, QtGui, QtCore, colour):
             box.addLayout(line)
             self.bars = Bars(self, lambda: pane.model, 84)
             self.bars.ranged.connect(lambda low, high: pane._ranged(self.key, low, high, False))
+            self.bars.restored.connect(lambda held: pane._put_back(held))
             box.addWidget(self.bars)
             line = QtWidgets.QHBoxLayout()
             self.low, self.high = QtWidgets.QLineEdit(self), QtWidgets.QLineEdit(self)

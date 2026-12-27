@@ -692,12 +692,14 @@ def cmd_apply(a):
             idx = np.clip(np.round(c).astype(int), [0, 0], [H - 1, W - 1])
             mask[idx[:, 0], idx[:, 1]] = 1.0
         if a.out:
-            _imwrite(a.out, mask)
+            with clock.step("write", "write"):
+                _imwrite(a.out, mask)
         print("contour %s: %d contours%s (rasterised)" % (op.halcon or op.name, len(out["cs"]), _where(a)))
         _tell(course, a)
         return 0
     if a.out:
-        _imwrite(a.out, out)
+        with clock.step("write", "write"):
+            _imwrite(a.out, out)
     print("applied %s (%s->%s)%s" % (op.halcon or op.name, op.in_sort, op.out_sort, _where(a)))
     _tell(course, a)
     return 0
@@ -741,7 +743,8 @@ def cmd_pipeline(a):
         v = _in_one_line("this pipeline", _api.run_pipeline, v, stages, on_error="raise", show=course, channel_mode=a.channel_mode)
     if isinstance(v, np.ndarray):
         if a.out:
-            _imwrite(a.out, v)
+            with clock.step("write", "write"):
+                _imwrite(a.out, v)
         print("pipeline %s%s %s" % (" -> ".join(names), _where(a), getattr(v, "shape", "")))
     else:
         print("pipeline %s -> %s" % (" -> ".join(names), _channel_values(v) if a.channel_mode and isinstance(v, list)

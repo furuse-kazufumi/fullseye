@@ -32,7 +32,7 @@ from __future__ import annotations
 
 import numpy as np
 from backend_safe import require_positive_finite
-from arrayform import max_all_ones_rect as _max_all_ones_rect
+from arrayform import no_masked as _no_masked, max_all_ones_rect as _max_all_ones_rect
 
 try:
     from lazy_scipy import lazy_attribute
@@ -134,6 +134,7 @@ def _principal_analysis(coords: np.ndarray):
 # --------------------------------------------------------------------------- #
 # 公開 API                                                                      #
 # --------------------------------------------------------------------------- #
+@_no_masked
 def label_components(vol, connectivity: int = 26):
     """3D 二値ボリュームを連結成分にラベリングする。
 
@@ -169,6 +170,7 @@ def label_components(vol, connectivity: int = 26):
     return labels, int(n)
 
 
+@_no_masked
 def region_props(vol, connectivity: int = 26) -> list[dict]:
     """各連結成分のリージョンプロパティ一覧を返す。
 
@@ -262,6 +264,7 @@ def region_props(vol, connectivity: int = 26) -> list[dict]:
     return props
 
 
+@_no_masked
 def largest_component(vol, connectivity: int = 26) -> np.ndarray:
     """最大(最多ボクセル)連結成分の bool マスクを返す。
 
@@ -289,6 +292,7 @@ def largest_component(vol, connectivity: int = 26) -> np.ndarray:
     return labels == winner
 
 
+@_no_masked
 def filter_by_volume(vol, min_voxels: float, connectivity: int = 26) -> np.ndarray:
     """min_voxels 未満の連結成分を除去した bool マスクを返す。
 
@@ -338,6 +342,7 @@ def filter_by_volume(vol, min_voxels: float, connectivity: int = 26) -> np.ndarr
 # --------------------------------------------------------------------------- #
 
 
+@_no_masked
 def inner_box3(vol) -> dict:
     """二値ボクセル領域に完全に内接する最大の軸平行ボックス(2-D ``inner_rectangle1`` の 3-D 版)。
 

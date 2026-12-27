@@ -165,11 +165,17 @@ def is_lens(value):
         isinstance(r, dict) and ("R" in r or "f" in r) or isinstance(r, (tuple, list)) and 3 <= len(r) <= 5 for r in rows)
 
 
+def _object_medium(system):
+    """What the light comes through: the glass itself when the system knows it, so that every wavelength has its own index there."""
+    value = system.get("index_object_medium", system.get("index_object", 1.0))
+    return tuple(value) if isinstance(value, list) else value
+
+
 def rebuild(system, surfaces=None, **changes):
     """The checked ``lens_system`` with other surfaces or settings; its messages count the surfaces from 1, as the window does."""
     import raytrace as RT
     options = {"stop": system.get("stop"), "object_mm": system.get("object_mm", INF), "wavelength_um": system.get("wavelength_um") or D_LINE,
-               "index_object": system.get("index_object", 1.0), "image_mm": system.get("image_mm"), "field": system.get("field") or 0.0,
+               "index_object": _object_medium(system), "image_mm": system.get("image_mm"), "field": system.get("field") or 0.0,
                "aim": system.get("aim") or "paraxial", "vignetting": system.get("vignetting") or None,
                "image_R": system.get("image_R", INF), "image_k": system.get("image_k", 0.0), "afocal": system.get("afocal", False), **changes}
     rows = [dict(s) if isinstance(s, dict) else tuple(s) for s in (system["surfaces"] if surfaces is None else surfaces)]
@@ -236,6 +242,53 @@ def _spread(values, most):
     return values if len(values) <= most else [values[round(i * (len(values) - 1) / (most - 1))] for i in range(most)]
 
 
+def _shown_fields(records):
+    """The fields of a file that the window shows, from the records of the file."""
+    return _spread(list(dict.fromkeys(float(f["field"]) for f in records if f.get("field") is not None)), MAX_FIELDS)
+
+
+def _shown_waves(records, primary=None):
+    """The same for the wavelengths: ``(um, ...)`` and the place of the main one."""
+    given = [float(w["um"]) for w in records]
+    main = given[primary] if primary is not None and 0 <= int(primary) < len(given) else given[len(given) // 2]
+    waves = list(dict.fromkeys(given))
+    if len(waves) > MAX_WAVES:
+        waves = sorted({*_spread([w for w in waves if w != main], MAX_WAVES - 1), main})
+    return waves, waves.index(main)
+
+
+_HEADER = ("name", "notes", "aperture", "field_type", "fields", "wavelengths", "primary")
+
+
+def _pack_template(template):
+    """What a file says beside the surfaces (weights, comments, kinds of aperture and field), as plain JSON; ``None`` without a file."""
+    if template is None:
+        return None
+    rows = template.get("surfaces")
+    return {**{k: template[k] for k in _HEADER if k in template}, "object_mm": template["system"]["object_mm"],
+            "surfaces": rows and [{**s, "parm": sorted((s.get("parm") or {}).items())} for s in rows]}
+
+
+def _unpack_template(kept):
+    """The way back from :func:`_pack_template`; the words of JSON for infinity are numbers again (:func:`from_json`)."""
+    if kept is None:
+        return None
+    try:
+        if "object_mm" not in kept and "system" in kept:         # as LensModel.state gives it
+            kept = _pack_template(kept)
+        rows = kept.get("surfaces")
+        template = {**{k: kept[k] for k in _HEADER if k in kept or k not in ("name", "notes")}, "system": {"object_mm": float(kept["object_mm"])},
+                    "surfaces": rows and [{**s, "parm": {int(k): float(v) for k, v in s["parm"]}} for s in rows]}
+        for record in template["fields"] + template["wavelengths"]:
+            if not all(math.isfinite(float(v)) for v in record.values() if v is not None) or "weight" not in record:
+                raise ValueError("a weight or a coordinate is no number")
+        _shown_fields(template["fields"])
+        _shown_waves(template["wavelengths"], template["primary"])
+    except (KeyError, IndexError, TypeError, ValueError, AttributeError) as exc:
+        raise ValueError("what this lens says about its file is damaged (%s: %s)" % (type(exc).__name__, exc)) from None
+    return template
+
+
 def read(value, fields=None, wavelengths=None):
     """A lens from a file, a ``raytrace.lens_system`` table, the result of ``lensfile.lens_file_read``, a dict with ``surfaces`` or an array.
 
@@ -261,8 +314,10 @@ def read(value, fields=None, wavelengths=None):
         if value.get("approximate"):
             notes.append("read with approximations")
         notes += [str(n) for n in (value.get("notes") or [])[:1]]
-    elif isinstance(value.get("note"), str) and value["note"]:
-        notes.append(value["note"])
+    else:
+        template = _unpack_template(value.get("template"))
+        if isinstance(value.get("note"), str) and value["note"]:
+            notes.append(value["note"])
     if system.get("kind") == "noncoaxial_system" or system.get("elements"):
         raise ValueError("this system is folded or has coordinate breaks (raytrace3d); this window shows lenses along one axis. "
                          "optdraw.noncoaxial_drawing draws it")
@@ -274,24 +329,21 @@ def read(value, fields=None, wavelengths=None):
     clean = [_surface(i, row) for i, row in enumerate(rows)]
     far = isinstance(system.get("object_mm", INF), (int, float)) and math.isinf(system.get("object_mm", INF))
     if fields is not None and not isinstance(fields, (int, float, str)) and len(fields) and isinstance(fields[0], dict):
-        got = list(dict.fromkeys(float(f["field"]) for f in fields if f.get("field") is not None))
-        if len(got) > MAX_FIELDS:
-            notes.insert(0, "%d of %d fields shown" % (MAX_FIELDS, len(got)))
-        fields = _spread(got, MAX_FIELDS)
+        count = len({float(f["field"]) for f in fields if f.get("field") is not None})
+        if count > MAX_FIELDS:
+            notes.insert(0, "%d of %d fields shown" % (MAX_FIELDS, count))
+        fields = _shown_fields(fields)
     size = number(system.get("field") or 0.0, "field", "10")
     fields = number_list(fields, "fields", MAX_FIELDS, "10", low=-89.0 if far else -LARGEST, high=89.0 if far else LARGEST) if fields is not None else (
         [0.0] if size == 0.0 else [0.0, 0.7 * size, size])
     if wavelengths is not None and not isinstance(wavelengths, (int, float, str)) and len(wavelengths) and isinstance(wavelengths[0], dict):
-        given = [float(w["um"]) for w in wavelengths]
-        main = given[primary] if primary is not None and 0 <= int(primary) < len(given) else given[len(given) // 2]
-        waves = list(dict.fromkeys(given))
-        if len(waves) > MAX_WAVES:
-            notes.insert(0, "%d of %d wavelengths shown" % (MAX_WAVES, len(waves)))
-            waves = sorted({*_spread([w for w in waves if w != main], MAX_WAVES - 1), main})
-        wavelengths, primary = waves, waves.index(main)
+        count = len({float(w["um"]) for w in wavelengths})
+        if count > MAX_WAVES:
+            notes.insert(0, "%d of %d wavelengths shown" % (MAX_WAVES, count))
+        wavelengths, primary = _shown_waves(wavelengths, primary)
     if wavelengths is None:
         own = number(system.get("wavelength_um") or D_LINE, "wavelength", "0.5876")
-        glassy = any(not isinstance(r.get("n", 1.0), (int, float)) for r in clean)
+        glassy = any(not isinstance(n, (int, float)) for n in [_object_medium(system), *(r.get("n", 1.0) for r in clean)])
         wavelengths, primary = (list(FDC), 1) if glassy and abs(own - D_LINE) < 2e-3 else ([own], 0)
     waves = number_list(wavelengths, "wavelengths", MAX_WAVES, "0.5876", low=0.1, high=20.0)
     primary = len(waves) // 2 if primary is None else int(primary)
@@ -305,12 +357,12 @@ def read(value, fields=None, wavelengths=None):
 
 def check_glasses(system, waves):
     """A wavelength outside the range of a glass is refused here, with the name of the glass."""
-    for i, row in enumerate(system["surfaces"]):
+    for place, glass in [("object", _object_medium(system))] + [("S%d" % i, row["n"]) for i, row in enumerate(system["surfaces"], 1)]:
         for w in waves:
             try:
-                tracing.index_of(row["n"], w)
+                tracing.index_of(glass, w)
             except ValueError as exc:
-                raise ValueError("S%d, glass %s at %g um: %s" % (i + 1, glass_name(row["n"]) or "air", w, exc)) from None
+                raise ValueError("%s, glass %s at %g um: %s" % (place, glass_name(glass) or "air", w, exc)) from None
 
 
 def to_json(value):

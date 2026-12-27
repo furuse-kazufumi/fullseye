@@ -47,7 +47,7 @@ from __future__ import annotations
 import numpy as np
 
 from geometry_validation import check_rotation, integral_value
-from arrayform import points_n3 as _pts3
+from arrayform import no_masked as _no_masked, points_n3 as _pts3
 
 __all__ = [
     "intrinsic_matrix", "decompose_intrinsics", "projection_matrix",
@@ -76,6 +76,7 @@ def _K3(K) -> np.ndarray:
     return K
 
 
+@_no_masked
 def rodrigues(rvec) -> np.ndarray:
     """Axis-angle rotation vector (3,) -> rotation matrix (3, 3) (Rodrigues 1840).
 
@@ -93,6 +94,7 @@ def rodrigues(rvec) -> np.ndarray:
     return np.eye(3) + np.sin(theta) * K + (1.0 - np.cos(theta)) * (K @ K)
 
 
+@_no_masked
 def rotation_log(R) -> np.ndarray:
     """Rotation matrix (3, 3) -> axis-angle vector (3,). Inverse of :func:`rodrigues`."""
     R = check_rotation(R, "rotation_log", proper=True)
@@ -135,6 +137,7 @@ def _project_camframe(Xc: np.ndarray, K: np.ndarray):
 
 
 # --- intrinsics / projection matrices --------------------------------------- #
+@_no_masked
 def intrinsic_matrix(fx, fy=None, cx=0.0, cy=0.0, skew=0.0) -> np.ndarray:
     """Assemble a pinhole intrinsic matrix K (3, 3).
 
@@ -147,6 +150,7 @@ def intrinsic_matrix(fx, fy=None, cx=0.0, cy=0.0, skew=0.0) -> np.ndarray:
                      [0.0, 0.0, 1.0]])
 
 
+@_no_masked
 def decompose_intrinsics(K) -> dict:
     """Pull ``fx, fy, cx, cy, skew`` back out of a K (3, 3)."""
     K = _K3(K)
@@ -154,6 +158,7 @@ def decompose_intrinsics(K) -> dict:
             "cx": float(K[0, 2]), "cy": float(K[1, 2]), "skew": float(K[0, 1])}
 
 
+@_no_masked
 def projection_matrix(K, R=None, t=None) -> np.ndarray:
     """Build ``P = K @ [R | t]`` from a finite orthonormal ``R``.
 
@@ -184,6 +189,7 @@ def _project_points_impl(points, K, R=None, t=None):
     return _project_camframe(Xc, K)
 
 
+@_no_masked
 def project_points(points, K, R=None, t=None):
     """Project world points (N, 3) to pixels. Returns ``(uv (N,2), depth (N,))``.
 
@@ -195,6 +201,7 @@ def project_points(points, K, R=None, t=None):
     return _project_points_impl(points, K, R, t)
 
 
+@_no_masked
 def backproject(pixels, depth, K) -> np.ndarray:
     """Lift pixels (N, 2) at camera-frame ``depth`` (scalar or (N,)) to camera-frame
     points (N, 3). Inverse of :func:`project_points` at the identity pose."""
@@ -207,6 +214,7 @@ def backproject(pixels, depth, K) -> np.ndarray:
     return rays * z[:, None]
 
 
+@_no_masked
 def depth_to_points(depth, K, organized: bool = False):
     """Back-project a full depth map (H, W) to a camera-frame point cloud.
 
@@ -245,6 +253,7 @@ def depth_to_points(depth, K, organized: bool = False):
     return grid[valid]
 
 
+@_no_masked
 def normals_from_depth(depth, K, smooth: int = 0) -> np.ndarray:
     """Per-pixel surface normal (H, W, 3) from an organized depth map.
 
@@ -299,6 +308,7 @@ def normals_from_depth(depth, K, smooth: int = 0) -> np.ndarray:
     return n
 
 
+@_no_masked
 def normals_from_depth_edgeaware(depth, K, max_jump_rel: float = 0.02) -> np.ndarray:
     """Per-pixel surface normal (H, W, 3) that does not straddle depth steps.
 
@@ -389,6 +399,7 @@ def normals_from_depth_edgeaware(depth, K, max_jump_rel: float = 0.02) -> np.nda
 _TRIANGULATION_REL_TOL = 1e-12
 
 
+@_no_masked
 def triangulate(uv1, uv2, P1, P2, return_mask=False) -> np.ndarray:
     """Linear (DLT) triangulation of matched pixels from two views (H&Z §12.2).
 
@@ -446,6 +457,7 @@ def triangulate(uv1, uv2, P1, P2, return_mask=False) -> np.ndarray:
     return (out, degenerate) if return_mask else out
 
 
+@_no_masked
 def reprojection_error(points3d, uv, K, R=None, t=None) -> np.ndarray:
     """Per-point reprojection error in pixels: ``||project(X; R,t) - uv||`` (N,).
 
@@ -679,6 +691,7 @@ def _pnp_deepest(X, R, t, cost, refine_from):
     return R, t, cost
 
 
+@_no_masked
 def solve_pnp(points3d, uv, K, iters: int = 30, refine: bool = True):
     """Recover object/camera 6-DoF pose ``(R, t)`` from >=6 3-D<->2-D matches.
 
@@ -762,6 +775,7 @@ def _normalize_2d(pts: np.ndarray):
     return ph, T
 
 
+@_no_masked
 def fundamental_matrix(uv1, uv2) -> np.ndarray:
     """Fundamental matrix F (3, 3) from >=8 correspondences by the normalized
     eight-point algorithm (Hartley 1997), with the rank-2 constraint enforced.
@@ -797,6 +811,7 @@ def fundamental_matrix(uv1, uv2) -> np.ndarray:
     return F / scale
 
 
+@_no_masked
 def essential_matrix(uv1, uv2, K, K2=None) -> np.ndarray:
     """Essential matrix E (3, 3) from >=8 correspondences of a *calibrated* pair.
 
@@ -837,6 +852,7 @@ def essential_matrix(uv1, uv2, K, K2=None) -> np.ndarray:
     return E
 
 
+@_no_masked
 def essential_from_fundamental(F, K, K2=None) -> np.ndarray:
     """``E = K2^T @ F @ K`` — convert a fundamental matrix to essential given the
     intrinsics of both cameras (``K2`` defaults to ``K``)."""
@@ -851,6 +867,7 @@ def essential_from_fundamental(F, K, K2=None) -> np.ndarray:
     return K2.T @ F @ K
 
 
+@_no_masked
 def decompose_essential(E):
     """Factor an essential matrix into the four possible relative poses (H&Z §9.6.2).
 
@@ -870,6 +887,7 @@ def decompose_essential(E):
     return R1, R2, t / max(np.linalg.norm(t), 1e-12)
 
 
+@_no_masked
 def recover_pose(E, uv1, uv2, K, K2=None):
     """Select the physically valid relative pose from an essential matrix.
 
@@ -951,6 +969,7 @@ def recover_pose(E, uv1, uv2, K, K2=None):
     return best[1], best[2], best[3]
 
 
+@_no_masked
 def epipolar_lines(F, uv, which: int = 2) -> np.ndarray:
     """Epipolar lines induced by points through a fundamental matrix.
 
@@ -1013,6 +1032,7 @@ def _normalized_to_pixels(x, y, K):
     return q[:, :2] / q[:, 2:3]
 
 
+@_no_masked
 def distort_points(uv, K, dist) -> np.ndarray:
     """Apply radial-tangential lens distortion to ideal pixels (Brown 1971).
 
@@ -1032,6 +1052,7 @@ def distort_points(uv, K, dist) -> np.ndarray:
     return _normalized_to_pixels(xd, yd, K)
 
 
+@_no_masked
 def undistort_points(uv, K, dist, iters: int = 10) -> np.ndarray:
     """Remove radial-tangential distortion — the inverse of :func:`distort_points`.
 
@@ -1127,6 +1148,7 @@ def _distortion_field(shape, K, dist, *, forward):
     return fx, fy
 
 
+@_no_masked
 def undistort_image(image, K, dist):
     """Remove radial-tangential lens distortion from a whole IMAGE (Brown 1971).
 
@@ -1144,6 +1166,7 @@ def undistort_image(image, K, dist):
     return warp_by_field(a, fx, fy)
 
 
+@_no_masked
 def distort_image(image, K, dist):
     """Apply radial-tangential lens distortion to a whole IMAGE (Brown 1971) — make a
     distorted picture from an ideal one (e.g. synthetic test data, or to preview a
@@ -1157,6 +1180,7 @@ def distort_image(image, K, dist):
     return warp_by_field(a, fx, fy)
 
 
+@_no_masked
 def estimate_distortion(lines, K, *, radial=2, tangential=True, iters=200):
     """Estimate Brown-Conrady distortion coefficients from lines that are straight
     in the world (the plumb-line method: Brown 1971; Devernay-Faugeras 2001).
@@ -1225,6 +1249,7 @@ def estimate_distortion(lines, K, *, radial=2, tangential=True, iters=200):
 
 
 # --- calibrated stereo rectification (Fusiello et al. 2000) ----------------- #
+@_no_masked
 def stereo_rectify(K1, K2, R, t):
     """Compute rectifying rotations for a calibrated stereo pair (Fusiello 2000).
 

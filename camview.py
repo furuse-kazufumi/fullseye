@@ -281,8 +281,20 @@ def camera_conventions() -> list:
 # --------------------------------------------------------------------------- #
 # 共通の部品 / shared parts                                                    #
 # --------------------------------------------------------------------------- #
+def _numbers(a) -> np.ndarray:
+    """float64 の配列に。マスクの下の値は読まずに NaN にする。"""
+    if isinstance(a, np.ma.MaskedArray):
+        return a.astype(np.float64).filled(np.nan)
+    return np.asarray(a, np.float64)
+
+
+def _pixel_of(uv) -> np.ndarray:
+    """小数の画素 -> それが入る画素の番号。ちょうど境 (.5) は必ず大きい側なので、画像の原点を動かしても変わらない。"""
+    return np.floor(uv + 0.5).astype(np.int64)
+
+
 def _points(a, name, op) -> np.ndarray:
-    P = np.asarray(a, np.float64)
+    P = _numbers(a)
     if P.shape == (3,):
         P = P[None]
     if P.ndim != 2 or P.shape[1] != 3:
@@ -293,7 +305,7 @@ def _points(a, name, op) -> np.ndarray:
 
 
 def _pixels(a, op) -> np.ndarray:
-    q = np.asarray(a, np.float64)
+    q = _numbers(a)
     if q.shape == (2,):
         q = q[None]
     if q.ndim != 2 or q.shape[1] != 2:
@@ -309,15 +321,73 @@ def _unit(v, name, op) -> np.ndarray:
     return a / n
 
 
-def _lens_limit(cam) -> float:
-    """ゆがみの式が折り返す所の半径の 2 乗(正規化した座標)。その外の点は式では内側へ戻って写ってしまう。"""
-    if cam.dist is None:
-        return np.inf
-    k1, k2, _, _, k3 = cam.dist
-    s = np.roots([7 * k3, 5 * k2, 3 * k1, 1.0])
+def _first_root(coef) -> float:
+    """多項式(高い次数から)の一番小さい正の根。無ければ inf。"""
+    s = np.roots(coef)
     s = s[np.abs(s.imag) < 1e-12 * (1 + np.abs(s.real))].real
     s = s[s > 0]
     return float(s.min()) if s.size else np.inf
+
+
+def _fold_radius(k1, k2, k3, P, c) -> np.ndarray:
+    """ゆがみの式が折り返す半径。``P`` = |(p2, p1)|、``c`` (N,) = 向きと (p2, p1) のなす角の余弦。
+
+    動径と接線の向きで書いたヤコビ行列は [[A + 6Pcr, 2Psr], [2Psr, B + 2Pcr]](A = 1 + 3k1 r^2 + 5k2 r^4 + 7k3 r^6、
+    B = 1 + k1 r^2 + k2 r^4 + k3 r^6)。中心では単位行列で、行列式が初めて 0 になる半径が折り返し。行列式は r の 12 次式。
+    1/r の多項式にすると最高次の係数が必ず 1 になるので、係数が 0 のレンズでも同じ式で解ける。
+    """
+    A = np.array([1, 0, 3 * k1, 0, 5 * k2, 0, 7 * k3])
+    B = np.array([1, 0, k1, 0, k2, 0, k3])
+    fixed = np.convolve(A, B)
+    out = np.empty(len(c))
+    for i in range(0, len(c), 20000):
+        e = c[i:i + 20000]
+        co = np.repeat(fixed[None], len(e), 0)                     # r の低い次数から
+        co[:, 1:8] += 2 * P * e[:, None] * (A + 3 * B)
+        co[:, 2] += (16 * e * e - 4) * P * P
+        M = np.zeros((len(e), 12, 12))
+        M[:, 0] = -co[:, 1:]
+        M[:, np.arange(1, 12), np.arange(11)] = 1.0
+        u = np.linalg.eigvals(M)
+        u = np.where((np.abs(u.imag) <= 1e-7 * np.abs(u)) & (u.real > 0), u.real, 0.0).max(1)
+        with np.errstate(divide="ignore"):
+            out[i:i + 20000] = 1 / u
+    return out
+
+
+def _in_lens(cam, xy, slack=0.0) -> np.ndarray:
+    """正規化した座標 (N,2) が、ゆがみの式の折り返しより内側か。その外の点は、式では内側へ戻って写ってしまう。"""
+    if cam.dist is None:
+        return np.isfinite(xy).all(1)
+    k1, k2, p1, p2, k3 = cam.dist
+    r2 = (xy ** 2).sum(1)
+    P = float(np.hypot(p1, p2))
+    if P == 0:
+        return r2 <= _first_root([7 * k3, 5 * k2, 3 * k1, 1.0]) * (1 + slack)
+    # どの向きでもまだ折り返さない半径と、どの向きでももう折り返した半径。間にある点だけ、その向きの折り返しを解く
+    A, B = np.array([7 * k3, 0, 5 * k2, 0, 3 * k1, 0, 1.0]), np.array([k3, 0, k2, 0, k1, 0, 1.0])
+    e = np.array([0, 0, 0, 0, 0, 6 * P, 0])
+    safe, gone = min(_first_root(A - e), _first_root(B - e)), _first_root(A + e)
+    r = np.sqrt(r2)
+    ok = r <= safe * (1 - 1e-9)
+    k = np.flatnonzero(~ok & (r <= gone * (1 + 1e-6)))
+    if len(k):
+        c = np.clip((xy[k, 0] * p2 + xy[k, 1] * p1) / (r[k] * P), -1, 1)
+        ok[k] = r[k] <= _fold_radius(k1, k2, k3, P, c) * (1 + slack)
+    return ok
+
+
+def _distortion_jacobian(cam, xy) -> tuple:
+    """ゆがんだ正規化座標を、ゆがみの無い正規化座標で微分した対称行列 ``(a, b, d)`` = [[a, b], [b, d]]。"""
+    x, y = xy.T
+    if cam.dist is None:
+        return np.ones(len(x)), np.zeros(len(x)), np.ones(len(x))
+    k1, k2, p1, p2, k3 = cam.dist
+    r2 = x * x + y * y
+    rad = 1 + r2 * (k1 + r2 * (k2 + r2 * k3))
+    g = 2 * k1 + r2 * (4 * k2 + 6 * k3 * r2)
+    return (rad + g * x * x + 2 * p1 * y + 6 * p2 * x, g * x * y + 2 * p1 * x + 2 * p2 * y,
+            rad + g * y * y + 6 * p1 * y + 2 * p2 * x)
 
 
 def _camera_rays(cam, uv):
@@ -334,7 +404,7 @@ def _camera_rays(cam, uv):
     y = (q[:, 1] - cam.K[1, 2]) / cam.K[1, 1]
     x = (q[:, 0] - cam.K[0, 2] - cam.K[0, 1] * y) / cam.K[0, 0]
     d = np.stack([x, y, np.ones(len(x))], 1)
-    d[~(x * x + y * y <= _lens_limit(cam) * (1 + 1e-9))] = np.nan
+    d[~_in_lens(cam, d[:, :2], 1e-9)] = np.nan
     return d
 
 
@@ -474,19 +544,18 @@ def _cast_faces(xy, Q, first_only):
         return none
     xy0 = xy[ok]
     z = Q[:, :, 2]
-    eps = 1e-9 * float(np.abs(z).max())
-    if not eps > 0:
-        return none
+    eps = 1e-9 * np.abs(z).max(1)                            # 三角形ごと: 遠い三角形が 1 枚あっても、近い面は消えない
     lo, hi = np.full((len(Q), 2), np.inf), np.full((len(Q), 2), -np.inf)
-    front = z > eps
+    front = z > eps[:, None]
     p = np.where(front[..., None], Q[:, :, :2] / np.where(front, z, 1.0)[..., None], np.nan)
     lo, hi = np.fmin(lo, np.fmin.reduce(p, axis=1)), np.fmax(hi, np.fmax.reduce(p, axis=1))
     cr = np.flatnonzero(front.any(1) & ~front.all(1))
+    ec = eps[cr]
     for i, j in ((0, 1), (1, 2), (2, 0)):                    # z = eps の面で切った辺の点も箱に入れる
         a, b = Q[cr, i], Q[cr, j]
         cut = front[cr, i] != front[cr, j]
-        w = np.where(cut, (eps - a[:, 2]) / np.where(cut, b[:, 2] - a[:, 2], 1.0), 0.0)[:, None]
-        e = np.where(cut[:, None], (a + w * (b - a))[:, :2] / eps, np.nan)
+        w = np.where(cut, (ec - a[:, 2]) / np.where(cut, b[:, 2] - a[:, 2], 1.0), 0.0)[:, None]
+        e = np.where(cut[:, None], (a + w * (b - a))[:, :2] / np.where(cut, ec, 1.0)[:, None], np.nan)
         lo[cr], hi[cr] = np.fmin(lo[cr], e), np.fmax(hi[cr], e)
     lo[~front.any(1)] = hi[~front.any(1)] = 0.0
     pad = 1e-8 * (hi - lo) + 1e-12 * (1 + np.abs(hi))
@@ -516,7 +585,7 @@ def _cast_faces(xy, Q, first_only):
     some = e > s
     f, s, n = f[some], s[some], (e - s)[some]
     cum = np.cumsum(n)
-    A = Q[keep, 0]
+    A, near = Q[keep, 0], eps[keep]
     e1, e2 = Q[keep, 1] - A, Q[keep, 2] - A
     q = np.cross(-A, e1)
     tn = np.einsum("ij,ij->i", e2, q)
@@ -542,7 +611,7 @@ def _cast_faces(xy, Q, first_only):
         u = (a[:, 0] * px + a[:, 1] * py + a[:, 2] * pz) * inv
         v = (x * q[t, 0] + y * q[t, 1] + q[t, 2]) * inv
         zz = tn[t] * inv
-        hit &= (u >= -_BARY) & (v >= -_BARY) & (u + v <= 1 + _BARY) & (zz > eps)
+        hit &= (u >= -_BARY) & (v >= -_BARY) & (u + v <= 1 + _BARY) & (zz > near[t])
         r, t, zz = r[hit], keep[t[hit]], zz[hit]
         if first_only and len(r):
             o = np.lexsort((t, zz, r))
@@ -630,7 +699,7 @@ def view_points_to_pixels(cam, points) -> dict:
     front = z > 1e-12 * np.maximum(np.abs(c).max(1, initial=0), 1e-300)
     uv = np.full((len(P), 2), np.nan)
     xy = c[:, :2] / np.where(front, z, 1.0)[:, None]
-    lens = front & ((xy ** 2).sum(1) <= _lens_limit(cam))
+    lens = front & _in_lens(cam, xy)
     if lens.any():
         q = xy[lens] @ cam.K[:2, :2].T + cam.K[:2, 2]
         uv[lens] = q if cam.dist is None else camera.distort_points(q, cam.K, cam.dist)
@@ -639,24 +708,29 @@ def view_points_to_pixels(cam, points) -> dict:
     return {"uv": uv, "depth": z, "in_front": front, "in_lens": lens, "in_image": inside}
 
 
-def _splat(cam, r):
-    """点の組 -> (画素の番号, 点の番号)。画素ごとに一番手前の点。"""
+def _splat(cam, r, lo=(0, 0), hi=None):
+    """点の組 -> (画素の番号, 点の番号, 深さ)。画素ごとに一番手前の点。
+
+    ``lo``, ``hi`` = (列, 行): 画像の代わりに、同じ格子の窓 [lo, hi) へ描く。画素の番号は窓の中で数える。
+    """
+    lo = np.asarray(lo)
+    hi = np.array([cam.width, cam.height]) if hi is None else np.asarray(hi)
     q = view_points_to_pixels(cam, r["P"])
     i = np.flatnonzero(q["in_lens"])
     R = r["radius_px"]
     m = int(np.ceil(R))
     uv, z = q["uv"][i], q["depth"][i]
-    near = (np.abs(uv - [(cam.width - 1) / 2, (cam.height - 1) / 2]) <= [cam.width / 2 + m + 1, cam.height / 2 + m + 1]).all(1)
+    near = ((uv >= lo - m - 1) & (uv <= hi + m)).all(1)
     i, uv, z = i[near], uv[near], z[near]
-    base = np.rint(uv).astype(np.int64)
+    base = _pixel_of(uv)
     pix, who = [], []
     for dy in range(-m, m + 1):
         for dx in range(-m, m + 1):
             c = base + [dx, dy]
-            ok = ((c >= 0) & (c < [cam.width, cam.height])).all(1)
-            if dx or dy:
+            ok = ((c >= lo) & (c < hi)).all(1)
+            if R > 0:                                        # 半径 0 は、点が入る 1 画素
                 ok &= np.hypot(*(c - uv).T) <= R
-            pix.append(c[ok, 1] * cam.width + c[ok, 0])
+            pix.append((c[ok, 1] - lo[1]) * (hi[0] - lo[0]) + c[ok, 0] - lo[0])
             who.append(np.flatnonzero(ok))
     pix, who = np.concatenate(pix), np.concatenate(who)
     o = np.lexsort((i[who], z[who], pix))
@@ -683,7 +757,8 @@ def view_render(cam, objects, *, light=None, ambient=0.35, background=(0.0, 0.0,
     ``ambient + (1 - ambient) |n・l|`` を掛ける。3DGS の色には掛けない。
 
     三角形は :func:`render3d.render_mesh` で描く(ゆがみ・skew のあるカメラと、カメラの面をまたぐ三角形は、画素ごとの視線との
-    交点で解く)。基本の形は式で解くので、縁も滑らか。点は半径 ``radius_px`` の円で、深さは点の深さ。3DGS は
+    交点で解く)。基本の形は式で解くので、縁も滑らか。点は半径 ``radius_px`` の円(中心が円の中にある画素を塗る。0.7 より小さい
+    半径では 1 画素も塗らない点がある。0 は特別で、どの点もそれが入る 1 画素を塗る)で、深さは点の深さ。3DGS は
     :func:`gsplatnp.gs_render`(不透明度 0.5 以上の画素だけ)で、ゆがみのあるカメラでは断る。
     """
     op = "view_render"
@@ -813,7 +888,7 @@ def view_pixels_to_rays(cam, uv) -> dict:
 
 
 def _depth_image(cam, depth, op):
-    D = np.asarray(depth["depth"] if isinstance(depth, dict) else depth, np.float64)
+    D = _numbers(depth["depth"] if isinstance(depth, dict) else depth)
     if D.shape != cam.shape:
         raise ValueError("%s: the depth image is %r but the camera makes %r (rows, columns)" % (op, D.shape, cam.shape))
     return np.where(np.isfinite(D) & (D > 0), D, np.nan)
@@ -826,8 +901,8 @@ def view_pixels_to_points(cam, uv, depth, *, depth_kind="z", sample="nearest") -
     0・負・NaN・inf の深さは「測れていない」。``depth_kind``: ``"z"``(光軸の向きの距離、深度カメラと描画の決まり)か
     ``"range"``(視線に沿った長さ、レーザー・ToF の生の値)。
 
-    深さ画像の読み方 ``sample``: ``"nearest"`` は一番近い画素の深さ。``"plane"`` は 4 画素の 1/深さを一次で補間する
-    (ゆがみの無いカメラなら平面の上で厳密)。4 画素のどれかが欠ける所、最大と最小が 5 % を超えて違う所(物の縁)では、2 つの面の
+    深さ画像の読み方 ``sample``: ``"nearest"`` は一番近い画素の深さ。``"plane"`` は 4 画素の 1/z を一次で補間する
+    (ゆがみの無いカメラなら平面の上で厳密。``"range"`` の画像も、画素ごとに z に直してから補間する)。4 画素のどれかが欠ける所、最大と最小が 5 % を超えて違う所(物の縁)では、2 つの面の
     間の点を作らないよう ``"nearest"`` に戻す。
 
     返り値: ``points`` (N,3)(決まらない所は NaN)、``ok``、``reason``(N 個の文字列、決まった所は空)、``depth`` (z)。
@@ -843,24 +918,29 @@ def view_pixels_to_points(cam, uv, depth, *, depth_kind="z", sample="nearest") -
     if isinstance(depth, dict) or np.ndim(depth) == 2:
         D = _depth_image(cam, depth, op)
         outside = ~r["in_image"]
+        ranged = np.full(n, depth_kind == "range")
         g = np.where(outside[:, None], 0.0, q)
-        c, w = np.clip(np.rint(g).astype(np.int64), 0, [cam.width - 1, cam.height - 1]).T
+        c, w = np.clip(_pixel_of(g), 0, [cam.width - 1, cam.height - 1]).T
         z = D[w, c]
         if sample == "plane" and min(cam.shape) > 1:
             c0, w0 = np.clip(np.floor(g).astype(np.int64), 0, [cam.width - 2, cam.height - 2]).T
             a, b = np.clip(g[:, 0] - c0, 0, 1), np.clip(g[:, 1] - w0, 0, 1)
-            s = np.stack([1 / D[w0, c0], 1 / D[w0, c0 + 1], 1 / D[w0 + 1, c0], 1 / D[w0 + 1, c0 + 1]])
+            s = np.stack([1 / D[w0 + j, c0 + i] for j in (0, 1) for i in (0, 1)])
+            if depth_kind == "range":                              # 平面の上で一次式なのは 1/z。4 画素それぞれの視線で z に直す
+                s = s * np.stack([np.linalg.norm(_camera_rays(cam, np.stack([c0 + i, w0 + j], 1).astype(np.float64)), axis=1)
+                                  for j in (0, 1) for i in (0, 1)])
             smooth = np.isfinite(s).all(0) & (s.max(0) <= 1.05 * s.min(0))
             m = (1 - b) * ((1 - a) * s[0] + a * s[1]) + b * ((1 - a) * s[2] + a * s[3])
             z = np.where(smooth, 1 / np.where(smooth, m, 1.0), z)
+            ranged &= ~smooth
     else:
-        z = np.asarray(depth, np.float64).ravel()
+        z = _numbers(depth).ravel()
         if len(z) not in (1, n):
             raise ValueError("%s: %d depths for %d pixels" % (op, len(z), n))
         z = np.broadcast_to(z, (n,))
+        ranged = np.full(n, depth_kind == "range")
     z = np.where(np.isfinite(z) & (z > 0) & ~outside, z, np.nan)
-    if depth_kind == "range":
-        z = z / np.linalg.norm(r["per_depth"], axis=1)
+    z = np.where(ranged, z / np.linalg.norm(r["per_depth"], axis=1), z)
     X = r["origin"] + z[:, None] * r["per_depth"]
     ok = np.isfinite(X).all(1)
     why = np.where(ok, "", np.where(outside, "outside the picture",
@@ -882,7 +962,7 @@ def view_ray_hits(cam, uv, objects) -> dict:
     視線ごと: ``n_hits`` (N,)・``reason``(当たりが無い理由、ある時は空)・``in_image``。
 
     2 つの三角形の境の辺に当たった時、同じ物・同じ向きの面で深さの差が相対 1e-9 以内のものは 1 行にまとめ(小さい番号の面)、
-    まとめた数を ``n_faces`` に書く。点は、画素からの距離が ``radius_px`` 以内のものを当たりとする。
+    まとめた数を ``n_faces`` に書く。点は、画素からの距離が ``radius_px`` 以内のものを当たりとする(0 なら同じ画素に入る点)。
     """
     op = "view_ray_hits"
     cam = _need_cam(cam, op)
@@ -912,8 +992,8 @@ def view_ray_hits(cam, uv, objects) -> dict:
             i, f = [np.zeros(0, np.int64)], [np.zeros(0, np.int64)]
             for a in np.flatnonzero(ry["ok"]):
                 with np.errstate(invalid="ignore"):
-                    near = np.flatnonzero((np.hypot(*(p["uv"] - q[a]).T) <= r["radius_px"])
-                                          | (np.rint(p["uv"]) == np.rint(q[a])).all(1))
+                    near = np.flatnonzero(np.hypot(*(p["uv"] - q[a]).T) <= r["radius_px"] if r["radius_px"] > 0 else
+                                          (np.floor(p["uv"] + 0.5) == np.floor(q[a] + 0.5)).all(1))
                 i.append(np.full(len(near), a))
                 f.append(near)
             i, f = np.concatenate(i), np.concatenate(f)
@@ -981,10 +1061,14 @@ def view_region_to_points(cam, view, *, mask=None, box_xyxy=None, contour_xy=Non
 
     返り値: ``points`` (M,3) 世界、``uv`` (M,2)、``object_id`` (M,)(番号の無い ``view`` では None)、``n_pixels``(範囲の画素)、
     ``n_missing``(深さが無くて落とした画素。``fill=False`` では落とさず NaN のまま残す)、``n_other``(他の番号で落とした画素)、
-    ``n_off_surface``(別の面として落とした画素)、``objects``(中に見えた番号 → 画素数)、``frame``、``reason``(点が無い時の理由)。
+    ``n_off_surface``(別の面として落とした画素)、``objects``(中に見えた番号 → 画素数)、``frame``、``reason``(点が無い時の理由、
+    または ``at_xy`` の画素が返した面に載っていない時の説明。普通は空)。
 
     ``one_surface=True``: 範囲の中の平らな面 1 枚だけを残す。箱の上の面と側面のように、同じ物の 2 つの面を分けるのに使う。
-    ``at_xy`` = (列, 行) を渡すとその画素を含む面、渡さなければ一番広い面。1/深さは平らな面の上で画素の一次式になる事を使い、
+    ``at_xy`` = (列, 行) を渡すとその画素を含む面(まわりの面より小さくてもよい。2x2 画素から)、渡さなければ一番広い面。
+    その画素に深さが無ければ隣の画素の面。その画素だけ深さが飛んでいる時は、まわりの面を返して
+    ``reason`` に書く。1 画素の幅にしか見えない面は平面が決まらないので、別の面で代わりにせず、点は無しで ``reason`` に書く。
+    1/深さは平らな面の上で画素の一次式になる事を使い、
     3x3 画素の平均のずれで分けるので、雑音より小さい段差の縁の画素も落とせる。``depth_sd``: 深さの雑音の標準偏差。None なら
     隣の画素との差から見積もる。雑音が隣の面との 1 画素あたりの段差より大きい時は、縁で 1〜2 画素ぶん広く残る。段差の 3 倍ほどに
     なると面を取り違える事がある(``frame`` の ``extent``・``flatness`` で気づける)。
@@ -1029,7 +1113,7 @@ def view_region_to_points(cam, view, *, mask=None, box_xyxy=None, contour_xy=Non
         z = D[r, c]
     else:
         uv = line
-        g = np.rint(uv).astype(np.int64)
+        g = _pixel_of(uv)
         inside = ((g >= 0) & (g < [cam.width, cam.height])).all(1)
         c, r = np.where(inside[:, None], g, 0).T
         z = np.where(inside, D[r, c], np.nan)
@@ -1038,12 +1122,12 @@ def view_region_to_points(cam, view, *, mask=None, box_xyxy=None, contour_xy=Non
     other = np.zeros(n, bool) if object_id is None else (num != object_id) & np.isfinite(z)
     seen = {} if num is None else {int(i): int(k) for i, k in zip(*np.unique(num[np.isfinite(z)], return_counts=True))}
     z = np.where(other, np.nan, z)
-    n_off = 0
+    n_off, note = 0, ""
     if one_surface:
         if line is not None:
             raise ValueError("%s: one_surface needs an area, not a contour with fill=False" % op)
         had = np.isfinite(z)
-        keep = _one_plane(cam, uv, z, at_xy, depth_sd, op)
+        keep, note = _one_plane(cam, uv, z, at_xy, depth_sd, op)
         n_off = int((had & ~keep).sum())
         z = np.where(keep, z, np.nan)
     elif at_xy is not None or depth_sd is not None:
@@ -1051,8 +1135,8 @@ def view_region_to_points(cam, view, *, mask=None, box_xyxy=None, contour_xy=Non
     p = view_pixels_to_points(cam, uv, z)
     ok = p["ok"]
     X, d = p["points"], _camera_rays(cam, uv) @ cam.R if n else np.zeros((0, 3))
-    why = ""
-    if not ok.any():
+    why = note
+    if not ok.any() and not note:
         why = ("the region has no pixels in the picture" if n == 0 else
                "object %s is not seen in the region" % object_id if other.any() else "no pixel of the region has a depth")
     out = {"n_pixels": n, "n_missing": int((~ok & ~other).sum()) - n_off, "n_other": int(other.sum()),
@@ -1062,31 +1146,88 @@ def view_region_to_points(cam, view, *, mask=None, box_xyxy=None, contour_xy=Non
     return {"points": X[s], "uv": uv[s], "object_id": None if num is None else num[s], **out}
 
 
-def _one_plane(cam, uv, z, at, sd, op) -> np.ndarray:
-    """深さのある画素のうち、1 枚の平面に乗るもの(bool)。平面の上では 1/z が正規化した座標の一次式。"""
+def _seed_plane(px, A, y, seed, s, shape):
+    """指した画素 ``seed`` が載る面を、その画素から育てて求める。-> ``(平面, 面の画素 (bool), 雑音)`` か None。
+
+    ``px`` (N,2) = (列, 行)、``A`` = (x, y, 1)、``y`` = 1/深さ。まず、その画素を含む小さい窓のうち 1 枚の平面に一番よく合うものを
+    選ぶ。面の縁の画素でも、自分の面の側に寄った窓がある。次に、平面の予測の誤差の範囲で、つながった画素だけを足して広げる。
+    """
+    from scipy import ndimage
+    H, W = shape
+    at = np.full(shape, -1)
+    at[px[:, 1], px[:, 0]] = np.arange(len(px))
+    u, v = px[seed]
+    B = A - A[seed] * [1, 1, 0]                              # 指した画素を原点に(遠い画素への外挿の誤差が正しく出る)
+    best = None
+    # とがった角や 1 画素の幅の所では、その画素を含む窓が無い。2 画素までずれた窓の平面が、その画素の深さを言い当てればよい
+    for w, out in ((5, 0), (3, 0), (2, 0), (5, 2), (3, 2)):
+        for i in range(-out, w + out):
+            for j in range(-out, w + out):
+                k = at[max(v - i, 0):max(v - i + w, 0), max(u - j, 0):max(u - j + w, 0)].ravel()
+                k = k[k >= 0]
+                if len(k) < max(4, 0.6 * w * w):
+                    continue
+                span = float(np.ptp(y[k]))
+                # 2 行(2 列)だけの窓では、段差をまたぐ急な平面もぴったり合う
+                if (len(np.unique(px[k, 0])) < 3 or len(np.unique(px[k, 1])) < 3) and span > 0.05 * float(y[k].max()):
+                    continue
+                U, d, Vt = np.linalg.svd(B[k], full_matrices=False)
+                if d[2] <= 1e-10 * d[0]:
+                    continue
+                p = Vt.T @ ((U.T @ y[k]) / d)
+                rms = float(np.sqrt(((B[k] @ p - y[k]) ** 2).sum() / (len(k) - 3)))
+                off = 5 * s if not out else 4 * max(rms, s) * np.sqrt(1 + ((Vt[:, 2] / d) ** 2).sum())
+                if rms <= 3 * s and abs(p[2] - y[seed]) <= off and (best is None or (max(rms, s), span) < best[0]):
+                    best = (max(rms, s), span), k
+        if best is not None:
+            break
+    if best is None:
+        return None
+    s = best[0][0]
+    good = np.zeros(len(px), bool)
+    good[best[1]] = True
+    far = np.abs(px - px[seed]).max(1)
+    rho = 3.0
+    while True:
+        near = np.flatnonzero(far <= rho)
+        for _ in range(5):
+            U, d, Vt = np.linalg.svd(B[good], full_matrices=False)
+            if d[2] <= 1e-10 * d[0]:
+                return None
+            p = Vt.T @ ((U.T @ y[good]) / d)
+            tol = 4 * s * np.sqrt(1 + ((B[near] @ Vt.T / d) ** 2).sum(1))
+            g = np.zeros(shape, bool)
+            i = near[np.abs(B[near] @ p - y[near]) <= tol]
+            g[px[i, 1], px[i, 0]] = True
+            g[v, u] = True
+            lab = ndimage.label(g, np.ones((3, 3)))[0]
+            new = lab[px[:, 1], px[:, 0]] == lab[v, u]
+            if new.sum() < 4 or np.linalg.matrix_rank(B[new]) < 3:
+                return None
+            if np.array_equal(new, good):
+                break
+            good = new
+        if rho >= far.max():
+            break
+        rho *= 1.5
+    p = np.linalg.lstsq(B[good], y[good], rcond=None)[0]
+    return np.array([p[0], p[1], p[2] - p[0] * A[seed, 0] - p[1] * A[seed, 1]]), good, s
+
+
+def _one_plane(cam, uv, z, at, sd, op) -> tuple:
+    """深さのある画素のうち、1 枚の平面に乗るもの(bool)と説明。平面の上では 1/z が正規化した座標の一次式。"""
     from scipy import ndimage
     shape = cam.shape
     c, r = uv.astype(np.int64).T
     ok = np.isfinite(z)
     keep = np.zeros(len(z), bool)
-    if ok.sum() < 9:
-        return keep
-    ray = _camera_rays(cam, uv)
+    ray = _camera_rays(cam, uv) if len(uv) else np.zeros((0, 3))
     ok &= np.isfinite(ray).all(1)
-    img = np.full(shape, np.nan)
-    img[r[ok], c[ok]] = 1.0 / z[ok]
-    if sd is None:                                       # 2 階の差は平面の上で 0、雑音では sqrt(6) 倍
-        dd = np.concatenate([(img[:, 2:] - 2 * img[:, 1:-1] + img[:, :-2]).ravel(), (img[2:] - 2 * img[1:-1] + img[:-2]).ravel()])
-        dd = dd[np.isfinite(dd)]
-        s = 1.4826 * float(np.median(np.abs(dd))) / np.sqrt(6) if len(dd) else 0.0
-    else:
-        s = float(sd) / float(np.median(z[ok])) ** 2
-        if not (np.isfinite(s) and s >= 0):
-            raise ValueError("%s: depth_sd must be >= 0" % op)
-    s = max(s, 1e-7 * float(np.nanmedian(img)))
+    if ok.sum() < 9:
+        return keep, "one_surface needs at least 9 pixels with a depth, the region has %d" % ok.sum() if ok.any() else ""
     idx = np.flatnonzero(ok)
     A, y = np.stack([ray[idx, 0], ray[idx, 1], np.ones(len(idx))], 1), 1.0 / z[idx]
-    pool = idx
+    pool = np.arange(len(idx))
     seed = None
     if at is not None:
         q = _pixels(at, op)
@@ -1096,10 +1237,21 @@ def _one_plane(cam, uv, z, at, sd, op) -> np.ndarray:
         seed = int(np.argmin(gap))
         if gap[seed] > 1.5:
             raise ValueError("%s: at_xy (%g, %g) is not on a pixel of the region with a depth" % (op, *q[0]))
-        pool = idx[gap <= max(6.0, np.sort(gap)[min(len(gap), 60) - 1])]
-    where = np.full(len(z), -1)
-    where[idx] = np.arange(len(idx))
-    pool = where[pool]
+        if (uv[idx[seed]] != _pixel_of(q[0])).any():         # その画素に深さが無い: 隣の画素のうち、多い方の面のもの
+            k = np.flatnonzero(gap <= 1.5)
+            seed = int(k[np.argsort(y[k], kind="stable")[len(k) // 2]])
+        pool = pool[gap <= max(6.0, np.sort(gap)[min(len(gap), 60) - 1])]
+    img = np.full(shape, np.nan)
+    img[r[idx], c[idx]] = y
+    if sd is None:                                       # 2 階の差は平面の上で 0、雑音では sqrt(6) 倍
+        dd = np.concatenate([(img[:, 2:] - 2 * img[:, 1:-1] + img[:, :-2]).ravel(), (img[2:] - 2 * img[1:-1] + img[:-2]).ravel()])
+        dd = dd[np.isfinite(dd)]
+        s = 1.4826 * float(np.median(np.abs(dd))) / np.sqrt(6) if len(dd) else 0.0
+    else:
+        s = float(sd) / float(np.median(z[ok])) ** 2
+        if not (np.isfinite(s) and s >= 0):
+            raise ValueError("%s: depth_sd must be >= 0" % op)
+    s = max(s, 1e-7 * float(np.median(y)))
     rng = np.random.default_rng(0)
     sub = np.arange(len(idx)) if len(idx) <= 4000 else np.sort(rng.choice(len(idx), 4000, replace=False))
     if at is not None:
@@ -1113,38 +1265,68 @@ def _one_plane(cam, uv, z, at, sd, op) -> np.ndarray:
         k = int((np.abs(A[sub] @ p - y[sub]) < 2.5 * s).sum())
         if k > best:
             best, plane = k, p
-    if plane is None:
-        return keep
     weight = np.zeros(shape)
     weight[r[idx], c[idx]] = 1.0
-    cnt = ndimage.uniform_filter(weight, 3, mode="constant") * 9
-    good = np.zeros(len(idx), bool)
-    for _ in range(15):
-        e = np.zeros(shape)
-        e[r[idx], c[idx]] = A @ plane - y
-        m = ndimage.uniform_filter(e, 3, mode="constant") * 9 / np.maximum(cnt, 1)
-        g = np.zeros(shape, bool)
-        # 平均のずれは雑音の 3 倍 / sqrt(画素数) まで、1 画素だけのずれは 5 倍まで
-        g[r[idx], c[idx]] = ((np.abs(m) <= 3 * s / np.sqrt(np.maximum(cnt, 1))) & (np.abs(e) <= 5 * s))[r[idx], c[idx]]
-        # 雑音で落ちた穴を埋め、面から離れてたまたま合った画素を落とす
-        g = (ndimage.uniform_filter(g.astype(np.float64), 3, mode="constant") * 9 >= 0.5 * cnt + 0.25) & (weight > 0)
-        lab, k = ndimage.label(g)
-        if not k:
-            return keep
-        n = lab[r[idx[seed]], c[idx[seed]]] if seed is not None else 0
-        if n == 0:
-            if seed is not None:
-                near = lab[r[idx[pool]], c[idx[pool]]]
-                near = near[near > 0]
-                n = int(np.bincount(near).argmax()) if len(near) else 0
-            n = n or int(np.bincount(lab.ravel())[1:].argmax()) + 1
-        new = (lab == n)[r[idx], c[idx]]
-        if new.sum() < 3 or np.array_equal(new, good):
-            break
-        good = new
-        plane = np.linalg.lstsq(A[good], y[good], rcond=None)[0]
+
+    def nine(a):
+        return ndimage.uniform_filter(a, 3, mode="constant") * 9
+
+    def settle(plane, s):
+        """平面 -> それに載る、つながった画素。画素で平面を解き直すのをくり返す。"""
+        good = np.zeros(len(idx), bool)
+        for _ in range(15):
+            e = np.zeros(shape)
+            e[r[idx], c[idx]] = A @ plane - y
+            here = weight * (np.abs(e) <= 25 * s)        # はっきり別の面にある画素は、縁の画素の平均にも多数決にも入れない
+            cnt = nine(here)
+            m = nine(e * here) / np.maximum(cnt, 1)
+            # 平均のずれは雑音の 3 倍 / sqrt(画素数) まで、1 画素だけのずれは 5 倍まで
+            g = (np.abs(m) <= 3 * s / np.sqrt(np.maximum(cnt, 1))) & (np.abs(e) <= 5 * s) & (weight > 0)
+            # 雑音で落ちた穴を埋め、面から離れてたまたま合った画素を落とす
+            g = (nine(g.astype(np.float64)) >= 0.5 * cnt + 0.25) & (here > 0)
+            lab, k = ndimage.label(g)
+            if not k:
+                break
+            n = lab[r[idx[seed]], c[idx[seed]]] if seed is not None else 0
+            if n == 0:
+                if seed is not None:
+                    near = lab[r[idx[pool]], c[idx[pool]]]
+                    near = near[near > 0]
+                    n = int(np.bincount(near).argmax()) if len(near) else 0
+                n = n or int(np.bincount(lab.ravel())[1:].argmax()) + 1
+            new = (lab == n)[r[idx], c[idx]]
+            if new.sum() < 3 or np.array_equal(new, good):
+                break
+            good = new
+            plane = np.linalg.lstsq(A[good], y[good], rcond=None)[0]
+        return good, plane
+
+    good, note = np.zeros(len(idx), bool), ""
+    if plane is not None:
+        good, plane = settle(plane, s)
+    if seed is not None and not (good[seed] and abs(A[seed] @ plane - y[seed]) <= 5 * s):
+        # 広い面に引かれた。深さの雑音は、指した画素の深さで 1/z に直す
+        k = float((y[seed] / np.median(y)) ** 2)
+        grown = _seed_plane(np.stack([c[idx], r[idx]], 1), A, y, seed,
+                            max(s * (k if sd is not None else max(k, 1.0)), 1e-7 * float(y[seed])), shape)
+        if grown is not None:
+            good, _ = settle(grown[0], grown[2])
+            if (good & grown[1]).sum() < 0.5 * grown[1].sum():
+                good = grown[1]                          # 小さい面: 多数決で痩せる前のもの
+            good[seed] = True
+        elif good.any():
+            # 深さの近い隣が、返そうとしている面の外にもある: 飛んだ 1 画素ではなく、1 画素の幅の別の面
+            alone = np.abs(np.stack([c[idx], r[idx]], 1) - [c[idx[seed]], r[idx[seed]]]).max(1) == 1
+            alone = not (alone & ~good & (np.abs(y - y[seed]) <= max(5 * s, 0.05 * y[seed]))).any()
+            if alone:
+                note = "the depth at at_xy stands alone; this is the surface around it"
+            else:
+                good[:] = False
+                note = "the surface at at_xy is too narrow in the picture to tell its plane"
+    if not good.any() and not note:
+        note = "no flat surface was found in the region"
     keep[idx[good]] = True
-    return keep
+    return keep, note
 
 
 def _surface_frame(X, d, depth, cam):
@@ -1279,7 +1461,7 @@ def view_visible_points(cam, points, depth, *, tol=None, normals=None) -> dict:
     n = len(p["depth"])
     ins = p["in_image"]
     g = np.where(ins[:, None], p["uv"], 0.0)
-    c, r = np.clip(np.rint(g).astype(np.int64), 0, [cam.width - 1, cam.height - 1]).T
+    c, r = np.clip(_pixel_of(g), 0, [cam.width - 1, cam.height - 1]).T
     E = np.pad(D, 1, constant_values=np.nan)
     d = D[r, c]
 
@@ -1318,6 +1500,8 @@ def _view_list(views, op) -> list:
                              "told from a seen one" % (op, i))
         cam, img, dep = v
         _need_cam(cam, op)
+        if np.ma.is_masked(img):
+            raise ValueError("%s: image %d has masked pixels; give them a number of their own" % (op, i))
         a = np.asarray(img)
         if a.shape[:2] != cam.shape or a.ndim not in (2, 3) or (a.ndim == 3 and a.shape[2] != 3):
             raise ValueError("%s: image %d is %r but the camera makes %r" % (op, i, a.shape, cam.shape))
@@ -1393,7 +1577,7 @@ def view_carry_to_points(views, points, *, tol=None, normals=None) -> dict:
     for cam, img, dep in vs:
         s = view_visible_points(cam, P, dep, tol=tol, normals=normals)
         k = np.flatnonzero(s["visible"])
-        c, r = np.clip(np.rint(s["uv"][k]).astype(np.int64), 0, [cam.width - 1, cam.height - 1]).T
+        c, r = np.clip(_pixel_of(s["uv"][k]), 0, [cam.width - 1, cam.height - 1]).T
         if kind == "label" and len(k) and img[r, c].min() < 0:
             raise ValueError("%s: a label image holds negative numbers; -1 is kept for 'undecided'" % op)
         item.append(k)
@@ -1445,7 +1629,7 @@ def view_carry_to_faces(views, V, F, *, tol=None) -> dict:
         near = np.full(len(k), np.inf)
         near[i] = z
         s[k[near < q["depth"][k] * (1 - 1e-6)]] = False
-        c, r = np.clip(np.rint(np.where(s[:, None], q["uv"], 0)).astype(np.int64), 0, [cam.width - 1, cam.height - 1]).T
+        c, r = np.clip(_pixel_of(np.where(s[:, None], q["uv"], 0)), 0, [cam.width - 1, cam.height - 1]).T
         pix, f = np.concatenate([pix, (r * cam.width + c)[s]]), np.concatenate([f, rest[s]])
         npx += np.bincount(f, minlength=n)
         got = np.unique(f)
@@ -1583,11 +1767,14 @@ def view_visible_share(cam, objects) -> dict:
         K = cam.K.copy()
         K[:2, 2] -= lo
         w = CameraModel(K, int(hi[0] - lo[0]), int(hi[1] - lo[1]), cam.R, cam.t, cam.dist, cam.unit, cam.given)
-        rr, cc = np.nonzero(view_render(w, [{**o, "id": 1}])["object_id"])
+        if r["kind"] == "points":                                 # 画素は同じ格子で選ぶ(境の点が隣の画素へ移らない)
+            rr, cc = np.divmod(_splat(cam, r, lo, hi)[0], w.width)
+        else:
+            rr, cc = np.nonzero(view_render(w, [{**o, "id": 1}])["object_id"])
         rr, cc = rr + lo[1], cc + lo[0]
         ins = (rr >= 0) & (cc >= 0) & (rr < cam.height) & (cc < cam.width)
         got = ids[rr[ins], cc[ins]]
-        over = got[got != i]
+        over = got[(got != i) & (got > 0)]                        # 何も無い画素に隠される事は無い
         row["hidden"], row["outside"] = len(over), int((~ins).sum())
         row["hidden_by"] = {int(a): int(b) for a, b in zip(*np.unique(over, return_counts=True))}
         row["total"] = row["visible"] + row["hidden"] + row["outside"]
@@ -1645,7 +1832,7 @@ def view_point_uncertainty(cam, uv, depth=None, *, plane=None, pixel_sd=0.0, dep
     d = ry["per_depth"]
     why = np.where(ry["ok"], "", "no viewing ray for this pixel").astype(object)
     if plane is None:
-        z = np.asarray(depth, np.float64).ravel()
+        z = _numbers(depth).ravel()
         if len(z) not in (1, n):
             raise ValueError("%s: %d depths for %d pixels" % (op, len(z), n))
         z = np.where(np.isfinite(z) & (z > 0), z, np.nan) * np.ones(n)
@@ -1666,16 +1853,23 @@ def view_point_uncertainty(cam, uv, depth=None, *, plane=None, pixel_sd=0.0, dep
         cols.append(v * (np.ones(n) * s)[:, None])
         name.append(what)
 
-    h = 0.25                                                       # [px] 中心差分
-    for k in range(2):
-        e = np.eye(2)[k] * h
-        a, b = _camera_rays(cam, q + e), _camera_rays(cam, q - e)
-        g = z[:, None] * ((a - b) @ cam.R) / (2 * h)
-        add("pixel", g, pixel_sd)
-        add("image centre", g, center_sd)
     xc = _camera_rays(cam, q)
-    f = z[:, None] * np.stack([-xc[:, 0] / cam.K[0, 0], -xc[:, 1] / cam.K[1, 1], np.zeros(n)], 1)
-    add("focal length", f @ cam.R, focal_sd)
+    ja, jb, jd = _distortion_jacobian(cam, xc[:, :2])
+    fx, fy, skew = cam.K[0, 0], cam.K[1, 1], cam.K[0, 1]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        det = ja * jd - jb * jb
+        det = np.where(det > 0, det, np.nan)                       # 折り返しの上では画素の誤差が限りなく大きくなる
+        inv = np.array([[jd, -jb], [-jb, ja]]) / det               # d(ゆがみの無い x, y) / d(ゆがんだ x, y)
+    grad = []
+    for e in ((1 / fx, 0.0), (-skew / (fx * fy), 1 / fy)):         # d(ゆがんだ x, y) / du, dv
+        t = np.stack([inv[0, 0] * e[0] + inv[0, 1] * e[1], inv[1, 0] * e[0] + inv[1, 1] * e[1], np.zeros(n)], 1)
+        grad.append(z[:, None] * (t @ cam.R))
+        add("pixel", grad[-1], pixel_sd)
+        add("image centre", grad[-1], center_sd)
+    # 焦点距離が df 伸びると、同じ画素は、もとのカメラの画素で -(ゆがんだ x, y) df だけずれた所と同じ視線になる(skew があっても)
+    yd = (q[:, 1] - cam.K[1, 2]) / fy
+    xd = (q[:, 0] - cam.K[0, 2] - skew * yd) / fx
+    add("focal length", -(xd[:, None] * grad[0] + yd[:, None] * grad[1]), focal_sd)
     add("depth", d, sz)
     for k in range(3):
         add("rotation", np.cross(np.eye(3)[k], z[:, None] * xc) @ cam.R, rotation_sd)

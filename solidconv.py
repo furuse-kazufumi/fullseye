@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from planeconv import (_area, _array, _frame, _grid, _link, _polygon, _positive, _rings, plane_frame, plane_points_to_xy,
+from planeconv import (_area, _array, _frame, _grid, _inner_point, _inside, _link, _polygon, _positive, _rings, plane_frame, plane_points_to_xy,
                        plane_xy_to_points)
 
 __all__ = ["mesh_extrude_polygon", "mesh_revolve_polygon", "mesh_cut_by_plane", "mesh_shadow_region", "mesh_from_shape"]
@@ -163,13 +163,11 @@ def _triangulate(rings, hole, parent):
 
 
 def _depth(R, ar):
-    """輪ごとに、その輪のすぐ内側の点を囲む、より大きい輪の数。"""
-    from planeconv import _inside
+    """輪ごとに、その輪の内側の点を囲む、より大きい輪の数。輪どうしは突き抜けないので、内側のどの点で調べても同じ。"""
     lo, hi = np.array([r.min(0) for r in R]), np.array([r.max(0) for r in R])
     out = np.zeros(len(R), np.int64)
     for i, r in enumerate(R):
-        d = r[1] - r[0]
-        q = (r[0] + r[1]) / 2 + 1e-6 * np.sign(ar[i]) * np.array([-d[1], d[0]])
+        q = _inner_point(r)
         near = (np.abs(ar) > abs(ar[i])) & (lo <= q).all(1) & (q <= hi).all(1)
         out[i] = sum(bool(np.all(_inside(R[j], q))) for j in np.flatnonzero(near))
     return out
@@ -363,6 +361,17 @@ def mesh_revolve_polygon(polygon, n=64, *, axis_point=(0.0, 0.0, 0.0), axis=(0.0
 # --------------------------------------------------------------------------- #
 # 立体 -> 断面・影                                                              #
 # --------------------------------------------------------------------------- #
+def _height_error(V, frame) -> np.ndarray:
+    """頂点ごとの、平面からの高さの丸めの幅。これより小さい高さは「平面に載っている」とみなす。
+
+    高さは ``sum(n_i (V_i - o_i))``。法線の成分が 0 の向きの座標は、いくら大きくても高さの誤差にならない。だから成分ごとに
+    足す: 座標そのものの丸め(数回分)、差と積の丸め、法線の丸め(平面に沿って遠い頂点ほど効く)。
+    """
+    o, n = np.asarray(frame["origin"], np.float64), np.abs(np.asarray(frame["axes"], np.float64)[2])
+    d, eps = np.abs(V - o), np.finfo(np.float64).eps
+    return 8 * eps * ((np.abs(V) + np.abs(o)) @ n) + 1e-13 * (d @ n) + 4 * eps * d.sum(1)
+
+
 def mesh_cut_by_plane(mesh, frame, *, side="above") -> dict:
     """メッシュを好きな平面で切り、閉じた輪(穴つきの多角形)と、閉じない線を分けて返す。
 
@@ -387,8 +396,7 @@ def mesh_cut_by_plane(mesh, frame, *, side="above") -> dict:
     V, F = _mesh(mesh, op)
     q = plane_points_to_xy(frame, V)
     h, P = q["height"], q["xy"]
-    size = float(np.abs(V).max(initial=0)) + float(np.abs(np.asarray(frame["origin"])).max())
-    h = np.where(np.abs(h) <= 1e-13 * size, 0.0, h)                # 平面の計算の丸め
+    h = np.where(np.abs(h) <= _height_error(V, frame), 0.0, h)
     U, same = np.unique(V, axis=0, return_inverse=True)
     G = same.ravel()[F]
     keep = np.flatnonzero((G[:, 0] != G[:, 1]) & (G[:, 1] != G[:, 2]) & (G[:, 2] != G[:, 0]))

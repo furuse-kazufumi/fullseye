@@ -5,7 +5,7 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
-## Unreleased (1.3.7)
+## 1.3.7 — 2027-01-01
 
 ### `patchdist_score`: a picture on another pixel scale is refused
 
@@ -470,7 +470,7 @@ The target of Fullseye in the title bar and in the task bar gets a red arrow whi
 - A question that names a purpose (measure, detect, ...) folded the text of every operator again each time. It is done once per process:
   "measure the width of a scratch" takes 0.04 s from the second question on, 0.66 s before. The answers are the same.
 
-## 1.3.6 — 2026-12-28
+## 1.3.6 — 2026-12-30
 
 ### Defaults that changed since 1.3.5
 
@@ -487,6 +487,14 @@ The target of Fullseye in the title bar and in the task bar gets a red arrow whi
 | `show`, `fullseye show`: the small pictures of the last results, with one picture in the window | shown | shown from two results on; menu, View, "Always show the small pictures" brings them back |
 | picture window, menu "Copy image" / "Save image…" | without false colours: the original picture | the same, named "Copy only the original picture" / "Save only the original picture…" |
 | copy or picture of a 3-D window with a marked point | without the cross | with it, as in the window; hide the mark to leave it out |
+| 3-D window, place under the mouse or marked, while walking through a mesh; on a plate seen from the side | another point of the same triangle | where the ray through the pixel meets the triangle; on a plate, the nearest point of the line under the mouse |
+| the same: a triangle that reaches behind the eye | not drawn | the part before the eye is drawn and can be pointed at |
+| 3-D window: two points or triangles closer in depth than 1/65536 of the scene | the later one was in front | the nearer one; triangles closer than 32-bit coordinates tell count as one depth |
+| 3-D window, colours between the corners of a triangle while walking | spread evenly over the picture | spread evenly over the triangle |
+| `windows()`, coordinates of a marked 3-D point and of the middle of the view | 7 and 6 digits (1000000.375 became 1000000) | all digits |
+| 3-D window, a mark after new content | the value from before | the value that lies there now, none if no point is there; on a height map also the new height, and no mark where nothing was measured |
+| `show(points, values=...)` in 3-D | values as float32: 100000001 was 100000000, with one colour | float64 and whole numbers stay; so they do in what the window hands on |
+| the same with `labels=True` | numbers above 2147483647 became one, negative ones -1 | every number stays; above 64 bits: refused |
 | "Copy what is visible" of a film | with the buttons and the time line, and the cross under the mouse | the pictures and their captions only |
 | the same of a diagram | with the outline under the mouse | without it |
 | `windows("save", ...)` of a regions window with the regions switched off | the picture had them | without them, as in the window |
@@ -502,6 +510,38 @@ The target of Fullseye in the title bar and in the task bar gets a red arrow whi
 | `signal_verdict`, `signal_result`: a write that fails | the error of the connection; "ok" could stay high | nothing new goes high and "ok" is set low; `DeviceError` (the first error is its `__cause__`) says when "ok" may still be high |
 | `signal_result(io, "NG")`, a Verdict, a dict, a list, NaN | the line of a good part | both lines low, then `ValueError` |
 | `signal_verdict` with another state on the line of "ok"; `signal_result` with `pass_pin == fail_pin` | accepted | all lines low, then `ValueError` |
+| `detect_shapes`, `shapes_relations`: `equal_size`, and the "same size" that grids, rows and circles of holes need | sizes up to 2 x `tol_px` apart | no two members more than `tol_px` apart |
+| the same: a grid with two shapes in one place and an empty place | a complete grid | no grid |
+| the same: `area` and centre of a polygon or a closed profile | of the traced edge | of the vertices or segments in the row (measured: up to 0.33 px2 and 0.009 px apart) |
+| `detect_shapes`, a picture whose values are far below 1 (contrast under 1e-9) | no shapes; grey levels rounded to 0 | the same shapes as at contrast 1, grey levels keep their digits; flat means a range up to 1e-9 of the largest value, or up to 1e-15 |
+| `shapes_drawing`, `shapes_text`, `annotate_shapes`: a table edited by hand | the drawing in mm still grouped unequal diameters; moved shapes kept the old pitch | a relation that no longer holds is left out, one that still holds has its present values |
+| `shapes_image` | an eighth of a pixel in height; a circle as straight pieces of 1 px; a partly overlapping shape without `fill` could erase | the exact area in every pixel; only a shape that lies wholly inside another is a hole |
+| `shapes_drawing`: origin and frame with circles, ellipses and arcs | from points on the outline, up to 0.03 px off | from the true ends of the curves |
+| `blob_features`, regions window: `solidity` of pixels on one line with gaps | 1 | pixels / places on the line between the ends |
+| functions on points, cameras and depth (`inertia_tensor`, `fit_plane`, `obb`, `project_points`, `triangulate`, ...) with masked values | the numbers under the mask were computed with | refused; a mask that hides nothing is no obstacle |
+| `run_tiled` with masked pixels; with an `out` that shares memory or file with the source | the hidden values; the result ran on from tile to tile | refused before anything is written |
+| `cloud_read` of `.npz`, `.npy`, `.xyz`, `.txt` with points without coordinates | refused | left out and counted in `notes`, `index` is the row in the file; `missing="error"` refuses |
+| `cloud_read` of a text file with 4, 5 or more than 6 columns | the further columns were lost | attributes `column_4`, ... |
+| `cloud_write` to `.pcd` with normals in float64 | rounded to float32 without a word | the same, and `notes` says so; `double=True` keeps them |
+
+### Clouds, Gaussians and tiles: corrections
+
+- `run_tiled`: the same bits as the whole picture also when a stage hands on float32, whole numbers or yes/no (`identity` before
+  `mean_box`, `std_filter`, `sk_otsu`, `sk_yen`, ...). Every operator that runs in tiles is compared for eight types.
+  A mean over a float16 picture is refused. Two channels of one array may be source and `out`.
+- `cloud_select_in` with a tilted box or a cylinder, `cloud_features`, `cloud_groups`, `gs_features` with `group`: a point far away no
+  longer changes what holds for the others. The room for rounding is worked out for each point. Clumps of equal size are numbered in
+  the order of their first Gaussian.
+- `cloud_write`, `cloud_read`: units such as `µm` survive `.pcd`; attributes called `r`, `Index` or `normal_x` come back as attributes
+  and not as colours, rows or normals; a varying or unusual fourth byte of a PCD colour is kept or named; whatever is rounded is
+  in `notes`.
+- `cloud_merge`: whole numbers of different types are joined without rounding (a label above 2^53 changed by 1), or refused if no
+  type holds them.
+- `gs_write`: a changed Gaussian no longer changes the stored values of the others. What `.splat` rounds to 8 bits, and centres that
+  float32 cannot hold exactly, are in `notes`.
+- `neighbor_distance`, `gap`, `gs_remove_floaters`: among points at one place, a point is no longer taken for its own neighbour.
+- `group_pixels` with a mask that selects nothing gives zeros; masked pixels count as missing. `group_label_convert` takes labels up
+  to 2147483647 on the way to `"cloud"`.
 
 ### Finding an object that is only partly visible
 
@@ -561,6 +601,16 @@ guess. A different object whose visible part looks alike can still be reported a
 - A million points in 8 groups took 1 to 4 s with k-means and 1 to 6 s by density, with at most 0.8 GB more memory.
   `docs/GROUPING.md` lists the older ops that make groups and what each is for. Example: `examples/group_parts.py`.
 
+### Shapes, contours and conditions: found in the review before the release
+
+- `shapes_relations` after an edit by hand: area, centre, extents, number of sides, the `segments` of a rectangle and the ends of an
+  arc follow the row. `rms_px`, `coverage`, `certainty`, the grey levels and `within` stay as they were measured.
+- `select_rows`: a column of whole numbers with a missing entry (`None` or `nan` in a list) stays whole, so labels above 2**53 are
+  told apart, also by `near`, `like` and `nearest`. At equal distance `nearest(row, n, ...)` ranks the sample row first, then the lower row.
+- `contour_features`, `contour_select`: `closed` with `close_gap=0` means the last point repeats the first; only the rounding of
+  float64 is allowed (before: a gap of up to 1e-6 of the contour's size).
+- `object_table`: `solidity` of pixels on one line counts the gaps; `hue_spread` is 1, not nan, when the hues cancel out.
+
 ### Every feature of every region in one table, and the choice by any of them
 
 - New op `object_table(regions, image=..., features=...)`: one row per region, 175 items in the groups basic, shape, moments, gray, color, texture
@@ -586,6 +636,8 @@ guess. A different object whose visible part looks alike can still be reported a
 - Descriptions only: `blob_features` and
   `vol_region_props` say what their numbers are worth for one or two pixels, `select_shape` and `blob_select` name `object_select` for several
   features. Example: `examples/object_table_select.py`. Nothing that existed answers differently.
+- `fullseye objects`: `--table` and `--out` are both written or neither, and the files before stay. `--threshold` cuts a 16-bit colour picture on
+  its own scale.
 
 ### `realrun.moments_2nd_rel_invar`: `PHI2` corrected (the answer changes)
 
@@ -602,11 +654,18 @@ guess. A different object whose visible part looks alike can still be reported a
 - `view_pixels_to_points`, `view_pixels_to_rays`, `view_region_to_points` and `view_box_to_floor` go from pixels, regions, contours and detection boxes to 3-D. What has no answer is NaN with a reason.
 - `view_ray_hits` returns every surface a pixel looks through, nearest first, with object and face number.
 - `view_region_to_points(one_surface=True)` keeps one flat face, so the side of a part no longer widens its top, and the size is measured on the fitted plane (`extent`, with `extent_tol` = one pixel).
+  With `at_xy` it is the face at that pixel, also a small one (from 2 x 2 pixels) in front of a large one, and at its border. When the depth
+  of that pixel stands alone, the face around it is returned and `reason` says so; a face that is only one pixel wide in the picture gives no
+  points and a reason, never another face.
+- A lens whose distortion formula folds back, tangential terms included, is used up to the fold only: beyond it `in_lens` is False.
+- `view_pixels_to_points(sample="plane")` is exact on a plane for images of the distance along the ray (`depth_kind="range"`) too.
+- `radius_px` of points is a true radius: a pixel is drawn, and hit, when its centre is within it. Below 0.71 a point can fall between the
+  pixel centres; `radius_px=0` draws every point in the one pixel it falls into.
 - `view_carry_to_points`, `view_carry_to_faces` and `view_carry_to_image` carry label numbers or colours from any number of pictures to points, faces or another camera. Numbers are never renumbered, hidden points stay undecided (-1), and the number of pictures that disagree is returned. `view_visible_points` tells which points are seen and why the others are not.
 - `view_visible_share` splits every object into seen, hidden (and by which object) and outside the picture.
-- `view_point_uncertainty` turns errors of pixel, depth, focal length, image centre, rotation and position of the camera into the error of the 3-D position, with its direction and main cause.
+- `view_point_uncertainty` turns errors of pixel, depth, focal length, image centre, rotation and position of the camera into the error of the 3-D position, with its direction and main cause, also for a camera with skew or lens distortion.
 - On a plane (`planeconv`): `plane_frame` fits or takes a plane and fixes its axes, `plane_points_to_xy` and `plane_xy_to_points` go down to it and back, `plane_points_to_polygon` outlines points with notches and holes, `plane_polygon_to_region` and `plane_region_to_polygon` go to pixels and back without losing one, and `plane_polygon_to_points` returns to 3-D contours and points.
-- Flat shapes and solids (`solidconv`): `mesh_extrude_polygon` and `mesh_revolve_polygon` turn an outline with holes into a closed mesh, `mesh_cut_by_plane` cuts a mesh with any plane and returns closed rings and lines that do not close separately, `mesh_shadow_region` drops the shadow of a mesh onto a plane, and `mesh_from_shape` builds a box, ball, cylinder or flat plate where it stands.
+- Flat shapes and solids (`solidconv`): `mesh_extrude_polygon` and `mesh_revolve_polygon` turn an outline with holes into a closed mesh, `mesh_cut_by_plane` cuts a mesh with any plane and returns closed rings and lines that do not close separately, `mesh_shadow_region` drops the shadow of a mesh onto a plane, and `mesh_from_shape` builds a box, ball, cylinder or flat plate where it stands. A section is the same wherever the part lies, also 10^9 units from the origin, and thin holes are recognised as holes.
 - These operators are in the typed ledger (`opscamview`, `opsplaneconv`, `opssolidconv`) with a new kind `camera`. All these names are provisional and read from one table.
 - Example `camera_click_to_grasp.py`: click a part, get its position and direction, draw them back on the picture.
 
@@ -655,6 +714,8 @@ The span in a histogram can be taken with the mouse: an end, or all of it. A cli
 The window now reads conditions with the same code as `object_select`, so `in [a, b]`, `top()`, `near()` and `then` work there, too. 217 conditions were compared:
 none gave other regions than before. Details: `docs/WINDOW_KINDS.md`.
 
+- The board shows a condition on the `number` of a region as text; it could not be opened.
+
 ### The search for operators answers everyday words
 
 - `search_ops`, `op_find`, `fullseye_find_ops` and the search of Studio read everyday words in seven languages:
@@ -688,7 +749,7 @@ write that fails no longer leaves the "ok" of the part before. **In the PLC: all
 two good parts in a row cannot be told apart by these lines; and when the connection breaks the last verdict stays, so the PLC
 needs its own time limit. If your program catches `CommError` or `OSError` around these calls, catch `DeviceError` too.
 
-## 1.3.5 — 2026-12-27
+## 1.3.5 — 2026-12-28
 
 ### Defaults that changed since 1.3.4
 
@@ -851,11 +912,18 @@ clockwise on the screen, as in the other rectangle functions; with `-phi` the po
 | `mesh_volume`, `voxelize_solid` with an open mesh | a number without a word | the same number and a warning |
 | the function behind the HALCON names `smallest_bounding_box_object_model_3d`, `register_object_model_3d_pair`, `register_object_model_3d_global`, `fit_primitives_object_model_3d` | `pcseg.obb` (not the smallest), `registration.icp` (needs a start), `registration.point_to_plane_icp` (one pair), `pcseg.fit_plane_ransac` | `measure3d.smallest_box3`, `feat_shot.register_shot`, `pose_graph.optimize_pose_graph`, `ransac_fit.ransac_plane` |
 | `voxel_to_mesh`, a solid that touches the edge of the volume | an open mesh without a word | the same mesh and a warning |
+| MCP `fullseye_pipeline` that ends in a number (`otsu`, `count_obj`): `handle` | the region that was counted, beside the type and value of the count | the count; the region is `last_array_handle` |
+| the same with `dry_run=true`, steps that the run would refuse | a plan without an error | an error with the reasons (`valid`, `errors`), and the plan |
+| the same with `vision="thumb"` and a good result | no preview | one preview |
+| MCP pipelines: a stage without `inputs` after a stage that waits for a later one | refused, or the type of the wrong stage | it waits for the stage before it |
+| MCP `fullseye_load_stack` with colour pictures or arrays that are not (H, W) | a stack of the type for grey frames | refused, with what to do |
+| MCP `fullseye_load_image(force_color=true)` of a grey `.npy`; of an array that is neither grey nor RGB | grey; the array as it is | (H, W, 3); refused |
 
 ### Windows for more than pictures
 
 - `search_ops("show the point cloud")`, and the same request for a film or a diagram, is answered with the way to show it.
-- MCP: when a call passed two or more arrays of more than 1 MiB each, some operators received the last array in place of every one of them. Each array now has its own file. The heading below a picture in an Excel report is clear of the picture.
+- MCP: when a call passed two or more arrays of more than 1 MiB each, some operators received the last array in place of every one of them. Each array now has its own file. An array of shape `()` keeps its shape on the way
+  to and from the separate process, and the examples of `inspect_batch` and `judge` that the search proposes run as they are written. The heading below a picture in an Excel report is clear of the picture.
 - `fullseye.show`, `fullseye show FILE` and the MCP tool `fullseye_show` also open text, tables, numbers with limits, graphs, 3-D content with a viewing
   cube, diagrams, lenses with their light paths, films, distributions of a picture (`--kind histogram`), regions with their features and processing
   times. All follow the same rules for name, place, copying and saving; `docs/WINDOW_KINDS.md` lists them.
@@ -3113,7 +3181,6 @@ MinGW-w64 gcc 16.1.0 から利用例をビルド・実行して Python と照合
   MinGW-w64 gcc でビルド・実行し、Python と照合することを書いた(CI の行は版を書かない。版つきの確認は手元 1 台の
   実測の行)。
 
-
 ### 直し — Studio: Program 欄の文面を丸ごと入れ替えるときに、まれに落ちる(2026-12-02)
 
 - Program 欄の文面を丸ごと入れ替える間(Qt が文書を空にしている途中)に、エラーの印や選んだ行の色付けを
@@ -4736,7 +4803,6 @@ minor を上げる理由(CONTRIBUTING.md「Versioning」): Python 3.10 の終了
 - ViEW2026: 2-D 展示 175 本に story GIF(ja/en)。
 - MCP 経由で LLM が課題を解く e2e 測定器(20 課題 × 3 回、判定は LLM を使わない。`tools/mcp_agent_eval.py`)。
 
-
 ### 追加 — 光弾性の族(応力場 → 縞 → 偏光像 → 位相差と主軸)
 
 - 新モジュール `photoelastic`(opsoptics のカテゴリ `photoelastic`、12 op)。単位は SI、位相差は rad・nm・縞次数を並べて返し、mm を m に・nm を m に・表の ×10⁻⁷ MPa⁻¹ を Pa⁻¹ に渡す取り違えは ValueError で拒否する。
@@ -4894,12 +4960,10 @@ pyproject の制約は `kornia>=0.7`(上限なし)で、CI は最新(0.9.0)、�
 
 - `documentation checks`(docs だけの変更で全数スイートの代わりに走るジョブ、0.8.0 の CI 高速化で追加)は core だけの install で `tests/test_capabilities.py` などを走らせていたため、skimage/opencv/pywt の op・PIL・openpyxl が無い環境で「実在しない op」として落ちた。docs だけの PR が初めて来た 2026-10-23(#123)まで一度も走っておらず、赤であることに気づけなかった。全数スイートと同じ任意依存を入れる。同じ理由で CJK フォント(能力ノートの例が日本語を描く)も全数スイートと同じものを入れる。
 
-
 ### 契約変更 — 非有限な入力は入口で拒否する(fail-closed)
 
 - `fullseye.apply` と `run_pipeline` は、浮動小数の配列入力(画像・体積・点・信号、n 項 op の入力リストの各要素、XLD や表の数値の葉)に NaN か ±inf が 1 つでもあると、`on_error` に依らず `FsValueError("<op>: input contains NaN or infinity")` で止める。非有限入力の実測監査(`docs/NAN_INPUT_AUDIT.md`)で 431 op が NaN / +inf を黙って有限のもっともらしい答えに変えていたため(受け入れでも拒否でもない第 3 の状態)。整数・bool の配列は NaN を持てないので検査しない。生の実装は変えていない。知った上で op に渡すときの逃げ道は `apply(..., allow_nonfinite=True)` だけ(pipeline には無い)。
 - 監査ツール `tools/audit_nan_inputs.py` に包み紙(`fullseye.apply`)経由の結果表と、生の実測を使い回して包み紙だけ計り直す `--wrapper-only` を足した。門 `tests/test_nonfinite_input_refused_2026_10_23.py` が台帳の包み紙経路で silent_finite が 0 であること(適用可能な全 op が FsValueError で拒否)を固定する。
-
 
 - docstring/code 監査第2波の69行(68 op)を文書修正69件、コード修正0件、誤検出0件として整合した。
 - docstring と実装の食い違い(監査 2026-10-18)第 3 波: 確信度 low の 75 行(71 op)を探針で再現し、説明 58・コード 12(road_row_distance / csi_design / jitter / lateral_offset / random_dropout / random_rotation / pc_lod_chain / plateau_parse ほか: 空入力・境界値・非整数・複素入力の拒否と別名の切断)・偽陽性 2 を整理、6 言語の訳も追随。
@@ -8333,7 +8397,6 @@ PoC そのものは `examples/poc_*.py` にあり、**53 本すべてが `PASS` 
   門は `tests/test_example_figures.py`(13 件。実際の PoC を**別プロセスで
   2 回**走らせて、環境変数の有無で出力が変わり、どちらも exit 0 であることまで見る)。
 
-
 * ★**`mueller_apply` が画像に効くようになった**。``(..., 4, 4)`` と
   ``(..., 4)`` を broadcast で受ける(``(H,W,4,4) x (4,)`` も
   ``(4,4) x (H,W,4)`` も可)。それまでは 4x4 と 4 ベクトル 1 組しか通らず、
@@ -8383,7 +8446,6 @@ PoC そのものは `examples/poc_*.py` にあり、**53 本すべてが `PASS` 
   点は部分一致より必ず下なので**既存の並び順は変わらない**。
   当たらない問い合わせが空のままであることも門にしてある
   (`tests/test_opassist.py` の 6 件)。
-
 
 * **`fullseye.op`** —— 進化する 2-D op 882 個を属性で呼ぶ入口。それまで
   `dir(fullseye)` の 1092 名前と**3 つしか重ならず**、補完でも `op_find` でも

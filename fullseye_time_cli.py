@@ -7,6 +7,7 @@ that no window counts into the time.
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 
 import fullseye_time as times
@@ -51,8 +52,33 @@ def start(args):
         raise ValueError("the times are switched off (--no-time or FULLSEYE_TIME=off), but an option asks for them")
     if args.rule and not args.limit:
         raise ValueError("--rule needs --limit, for example --limit 20ms")
+    _check_files(args)
     args.earlier = times.Report.load(args.compare) if args.compare else None
     return times.Clock.of_process()
+
+
+def _same_file(one, two):
+    """Do both names lead to one file? Also through links, and before either of them exists."""
+    try:
+        if os.path.samefile(one, two):
+            return True
+    except (OSError, ValueError):
+        pass
+    return os.path.normcase(os.path.realpath(one)) == os.path.normcase(os.path.realpath(two))
+
+
+def _check_files(args):
+    """Before anything is computed: the times get a file of their own, and there is a folder for it."""
+    files = [(getattr(args, "inp", None), "the picture that is read"), (getattr(args, "input2", None), "the second picture that is read"),
+             (getattr(args, "out", None), "the picture that is written")]
+    for option, path in (("--timing", args.timing_file), ("--compare", args.compare)):
+        for other, what in files if path else ():
+            if other and _same_file(path, other) and (option == "--timing" or other is args.out):
+                raise ValueError("%s %s is also %s: give the times a file of their own, for example name.timing.json" % (option, path, what))
+    if args.timing_file:
+        folder = os.path.dirname(os.path.abspath(args.timing_file))
+        if os.path.isdir(args.timing_file) or not (os.path.isdir(folder) or os.path.exists(args.timing_file)):
+            raise ValueError("--timing %s: %s" % (args.timing_file, "this is a folder" if os.path.isdir(args.timing_file) else "there is no folder %s" % folder))
 
 
 def run(args, clock, picture, stages, compute, course=None, single=False):
@@ -101,7 +127,10 @@ def finish(args):
         return 0
     final = args.report()
     if args.timing_file:
-        final.save(args.timing_file)
+        try:
+            final.save(args.timing_file)
+        except OSError as exc:
+            raise SystemExit("cannot write the times to %s (%s)" % (args.timing_file, exc)) from None
     if args.timeline:
         import fullseye_view
         print("fullseye: %s" % fullseye_view.show(final, "times", window="timing", screen=args.screen), file=sys.stderr)
