@@ -13,11 +13,11 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 |---|---|---|
 | `sample_antipodal_grasps`, `grasps_from_mesh`: closing axis | the line through two points of the cloud, tilted against the faces | square to the two faces; the second contact lies between points of the cloud |
 | `collision_free` on the grasps of a plain 100 x 40 x 30 mm box (2000 points, exact normals): number that pass | 0 of 244 | 233 of 244 |
-| `collision_free`: a point that sticks out beyond a contact by up to 2 % of the grasp width | a collision | part of the contact (`contact_tol=0` for the old answer) |
-| `collision_free` on a cloud with noise: the same, up to 5 times the measured noise | a collision | part of the contact; too much noise for the opening is `False` with the reason |
+| `collision_free`: a point that sticks out beyond a contact by up to 2 % of the grasp width | a collision | part of the contact when it lies on one smooth surface with it; `None` when it may be another surface (`contact_tol=0` for the old answer) |
+| `collision_free` on a cloud with noise: the same, up to 5 times the noise | a collision | part of the contact; `None` with the reason when the noise is too large for the grasp |
 | `collision_free` with a `gripper_width` smaller than the grasp | `True` | `False` |
 | `collision_free` when no point of the cloud is in the space of the hand (an empty cloud too), or the cloud is in another unit | `True` | `None`: nothing was checked |
-| `collision_free`: another surface nearer to a contact than `contact_tol`, when you gave no `contact_tol` | not seen | in the way |
+| `collision_free`: another surface beside a contact, when you gave no `contact_tol` | not seen | `False`, or `None` when it is too near to tell from the part |
 | `sample_antipodal_grasps`: rows that repeat a point | used as they are | used once |
 | `sample_antipodal_grasps`: a grasp narrower than 6 times the noise of the cloud | often among the best | quality 0, last |
 | `convert_pose_type(pose, "gba")` | the same numbers with another label | the numbers of that type; `"rodriguez"` too. A type it does not know, such as `"zyx"`, is refused |
@@ -32,7 +32,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   clouds: pass the new `noise=` (from the sensor) or `contact_tol=`. `nothing_there=True` answers `True` when you took the part out of the cloud.
 - `solve_pnp`, `pnp_pose` and `dlt_pose` on flat or thin models: the refinement could stop at a pose that did not fit best, tens of
   degrees off. The mirrored pose is tried too, and the better one is returned. An answer that was already the best is unchanged;
-  a call on a flat model takes about 3 times as long (some milliseconds).
+  a call takes about 3 times as long (`solve_pnp` 4.2 -> 12.2 ms, `pnp_pose` 0.95 -> 3.2 ms). The trials of `pnp_ransac` are not affected.
 - `quat_interpolate` and `dual_quat_interpolate` warn when `t` is outside 0 to 1; the answer is the same as before.
 - `collision_free` takes `finger_width`, `finger_thickness`, `tip_len` and `contact_tol`, and tells the reason with `details=True`.
 
