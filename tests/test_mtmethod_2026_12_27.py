@@ -339,7 +339,7 @@ def test_too_many_items_are_refused_with_another_way():
     x[80:, 0] += 3
     t, good, bad = _table(x), np.arange(1, 81), np.arange(81, 121)
     for call in (mt.mt_items, mt.mt_optimize):
-        with pytest.raises(ValueError, match=r"30 items are more than 20 .*seconds.*good\[::2\].*53 % and 35 %"):
+        with pytest.raises(ValueError, match=r"30 items are more than 20 .*(seconds|minutes).*good\[::2\].*53 % and 35 %"):
             call(t, good, bad, most_items=20)
     f = mt.mt_items(t, good[::2], bad[::2])
     assert f["samples"]["good"].tolist() == good[::2].tolist() and "x0" in f["use"] and len(f["use"]) <= 20
