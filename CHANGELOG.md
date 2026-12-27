@@ -283,6 +283,38 @@ the same direction one full turn apart is offered when that one rests.
 - `awb_gains`, `color_correction_matrix` and `illuminant_from_dichromatic_planes` say white balance and colour constancy in their
   text and point there; they compute what they did.
 
+### Drift of an inspection run at a fixed threshold (new module `inspectdrift`)
+
+- New module `inspectdrift` (numpy only). Not yet in the op ledger. `drift_baseline` learns a period accepted as good
+  (the score, and streams such as brightness or focus); `drift_monitor` says `stable` / `drifting` / `stop` per part,
+  since when, in which stream, what the threshold now does, the cause where it can be told, and an audit line;
+  `drift_audit_check` checks a log of such lines.
+  - The false alarms are asked for as an interval: `false_alarm_every=100000` parts by default, shared among all that
+    is watched (level and spread of each stream, the reject rate, a frozen signal). Scores need not be normal: they
+    are followed as normal scores of their ranks, with limits simulated from the baseline itself.
+  - Measured on lines that did not change (baseline 500 and 2000, 60 runs of 20 000 parts each): 55 in 13.9 million parts for
+    independent scores (normal, heavy-tailed, skewed, 40 % and 70 % exactly 0, 2 % defects); autocorrelation 0.5:
+    11 in 2.3 million parts; 0.8: 15 in 2.3 million parts; 0.95: 56 in 1.7 million parts (the baseline's `notes` say it is less sure).
+  - A day's swing or shift change that the baseline does not contain whole stops the line; learn whole cycles.
+  - Steps at autocorrelation 0 are stopped after a median of 364 (0.5 sigma), 29 (1 sigma) and 7 parts (2 sigma), at
+    0.5 after 229 (1 sigma) and 17 (2 sigma). A drift of 0.1 sigma per 1000 parts takes about 4200 parts, with
+    `lam=0.02` about 2400. The start is right for a step and late for a slow drift.
+  - Scores of independent sign whose size comes in calm and restless stretches: 225 stops in 2.4 million unchanged
+    parts at one asked in 10 000 (240 allowed; 17 226 before this was simulated). `lam` near 1 leaves the EWMA without
+    memory: it cannot stop at a rare interval then, and `notes` says so.
+  - The cause is `imaging` or `parts` only with golden shots that carry the score, are precise enough and, for `parts`,
+    reach near the threshold: shoot a usual part and one near the threshold (`golden={"score": 2-D, one row per part}`).
+    Otherwise `unknown`. In simulated changes of one known cause, the imaging was blamed on the parts in 0 of 1920 and
+    the parts on the imaging in 5 of 1960 runs. With one golden part far from the threshold a change of the parts is
+    `unknown`. The reject rate estimated for a moved imaging stands beside the counted one, and a contradiction is
+    said (`estimate_agrees`).
+  - A log cut off at its end is a valid chain: keep the last hash elsewhere and pass `last_hash`.
+  - Alarms more than 1000 parts apart are told as separate changes, the latest one: a drift so small that it alarms only
+    now and then is dated late (0.5 sigma at autocorrelation 0.5: median 1000 parts late).
+  - `previous=` goes on from the last call, also from its `carry` and `audit` kept as JSON: lots of any size give the
+    same answer as one long series (state, since when, cause, counted rejects). Another threshold or version is refused.
+  - A constant stream beside the score is named and not watched; the score is.
+
 ## 1.3.7 — 2027-01-01
 
 ### `patchdist_score`: a picture on another pixel scale is refused
