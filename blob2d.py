@@ -1107,71 +1107,34 @@ def blob_distance(region: Any, spacing: float = 1.0) -> np.ndarray:
 
 def _reconstruct_by_dilation(seed: np.ndarray, mask: np.ndarray,
                              structure: np.ndarray | None = None) -> np.ndarray:
-    """測地膨張による再構成(seed <= mask)。``mask`` の外へは広がらない。"""
-    from collections import deque
+    """測地膨張による再構成(seed <= mask)。``mask`` の外へは広がらない。
 
+    答えは「隣の最大と mask の小さい方」を変わらなくなるまで繰り返した不動点で、値は入力の値のどれかなので、
+    順番に依らず同じビットになる。Whole rows and columns are swept at once (down, up, right, left) until nothing
+    changes: a blob needs a few rounds, a spiral one round per turn.
+    """
     if structure is None:
         structure = ndimage.generate_binary_structure(2, 2)
+    corners = bool(structure[0, 0])
     out = np.minimum(seed, mask).copy()
-    h, w = out.shape
-    offsets = tuple(
-        (dr, dc)
-        for dr, dc in ((-1, -1), (-1, 0), (-1, 1), (0, -1),
-                       (0, 1), (1, -1), (1, 0), (1, 1))
-        if structure[dr + 1, dc + 1]
-    )
-    before = tuple((dr, dc) for dr, dc in offsets if dr < 0 or (dr == 0 and dc < 0))
-    after = tuple((dr, dc) for dr, dc in offsets if dr > 0 or (dr == 0 and dc > 0))
 
-    # Hybrid reconstruction: the two raster scans perform the cheap directed
-    # propagation first. The FIFO then visits only pixels on a still-growing
-    # front instead of dilating and comparing the complete image each round.
-    for row in range(h):
-        for col in range(w):
-            value = out[row, col]
-            for dr, dc in before:
-                rr, cc = row + dr, col + dc
-                if 0 <= rr < h and 0 <= cc < w and out[rr, cc] > value:
-                    value = out[rr, cc]
-            if value > out[row, col]:
-                out[row, col] = min(value, mask[row, col])
-    for row in range(h - 1, -1, -1):
-        for col in range(w - 1, -1, -1):
-            value = out[row, col]
-            for dr, dc in after:
-                rr, cc = row + dr, col + dc
-                if 0 <= rr < h and 0 <= cc < w and out[rr, cc] > value:
-                    value = out[rr, cc]
-            if value > out[row, col]:
-                out[row, col] = min(value, mask[row, col])
+    def sweep(f, m):
+        for order in (range(1, f.shape[0]), range(f.shape[0] - 2, -1, -1)):
+            step = -1 if order.step == 1 else 1
+            for k in order:
+                line = f[k + step]
+                grown = np.maximum(f[k], line)
+                if corners:
+                    np.maximum(grown[1:], line[:-1], out=grown[1:])
+                    np.maximum(grown[:-1], line[1:], out=grown[:-1])
+                np.minimum(grown, m[k], out=f[k])
 
-    queued = np.zeros((h, w), bool)
-    queue = deque()
-    for row in range(h):
-        for col in range(w):
-            value = out[row, col]
-            for dr, dc in before + after:
-                rr, cc = row + dr, col + dc
-                if (0 <= rr < h and 0 <= cc < w
-                        and out[rr, cc] < value and out[rr, cc] < mask[rr, cc]):
-                    queue.append((row, col))
-                    queued[row, col] = True
-                    break
-    while queue:
-        row, col = queue.popleft()
-        queued[row, col] = False
-        value = out[row, col]
-        for dr, dc in before + after:
-            rr, cc = row + dr, col + dc
-            if not (0 <= rr < h and 0 <= cc < w):
-                continue
-            grown = min(value, mask[rr, cc])
-            if grown > out[rr, cc]:
-                out[rr, cc] = grown
-                if not queued[rr, cc]:
-                    queue.append((rr, cc))
-                    queued[rr, cc] = True
-    return out
+    while True:
+        before = out.copy()
+        sweep(out, mask)
+        sweep(out.T, mask.T)
+        if np.array_equal(out, before):
+            return out
 
 
 def blob_seeds(distance: Any, h: float, connectivity: int = 8) -> np.ndarray:
@@ -1244,6 +1207,22 @@ def _flood_from_the_top(local: np.ndarray, allowed: np.ndarray, f: np.ndarray) -
     filter instead let the higher label number win every tie: two equal discs were cut into 2284 and 2569 pixels.
     同じ高さでは先に届いた順。番号の大きいラベルが境界を取り続ける偏りを無くす。
     """
+    pieces, n = ndimage.label(allowed, structure=np.ones((3, 3), bool))
+    if n:                                            # a piece with one seed goes to it whole: only the others need the order
+        inside = local > 0
+        first = np.full(n + 1, np.iinfo(np.int64).max)
+        last = np.zeros(n + 1, np.int64)
+        np.minimum.at(first, pieces[inside], local[inside])
+        np.maximum.at(last, pieces[inside], local[inside])
+        single = first == last
+        single[0] = False
+        given = np.where(single, last, 0)[pieces]
+        if single.any():
+            allowed = allowed & ~single[pieces]
+            if not (allowed & inside).any():
+                return np.where(given > 0, given, local)
+            grown = _flood_from_the_top(np.where(given > 0, 0, local), allowed, f)
+            return np.where(given > 0, given, grown)
     height, width = local.shape
     row = width + 2                                  # one pixel of border, so that no neighbour needs a range check
     free = (np.pad(allowed, 1) & (np.pad(local, 1) == 0)).ravel().tolist()

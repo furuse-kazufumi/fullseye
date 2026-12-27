@@ -1,0 +1,152 @@
+"""Practical series 1 (fullseye/practical/count.py): the known answer, the same answer from every way in, and no silent mistake on a bad photo."""
+import json
+
+import numpy as np
+import pytest
+
+from fullseye.practical import count as c
+
+RULE = "circularity > 0.9"
+
+
+@pytest.fixture(scope="module")
+def job(tmp_path_factory):
+    folder = tmp_path_factory.mktemp("count")
+    assert c.main(["--out", str(folder), "--accept", RULE]) == 0
+    return folder, c.sample()[1]
+
+
+def test_the_known_answer(job):
+    folder, truth = job
+    r = c.run(folder / "sample.png", accept=RULE)
+    assert (r["count"], r["bad"], r["cut"], r["unclear"]) == (truth["count"], truth["broken"], truth["cut"], 0)
+    for n, word in r["verdict"].items():                              # each object is one drawn tablet, and the broken ones are the bad ones
+        under = truth["labels"][r["labels"] == n]
+        tablet = np.bincount(under[under > 0]).argmax()
+        assert (under == tablet).mean() > 0.95
+        assert (word == "bad") == (tablet in (4, 13, 21))
+        assert (r["labels"] == n).sum() == pytest.approx((truth["labels"] == tablet).sum(), rel=0.08)
+
+
+def test_the_files_say_the_same(job):
+    folder, truth = job
+    assert len((folder / "table.csv").read_text("utf-8-sig").splitlines()) == 1 + truth["count"]
+    page = (folder / "report.html").read_text("utf-8")
+    assert "<b>%d</b>" % truth["count"] in page and "src='http" not in page
+    openpyxl = pytest.importorskip("openpyxl")
+    cells = [row for row in openpyxl.load_workbook(folder / "report.xlsx").active.iter_rows(values_only=True)]
+    assert truth["count"] in [x for row in cells for x in row]
+
+
+def test_an_ai_gets_the_same_regions(job):
+    from fullseye.mcp import server
+    from fullseye.mcp.catalog import Catalog
+    from fullseye.mcp.handles import HandleStore
+    folder, _ = job
+    store, catalog = HandleStore(roots=[str(folder)]), Catalog.load()
+    stages = json.loads((folder / "pipeline.json").read_text("utf-8"))["stages"]
+    handle = server.call_tool("fullseye_load_image", {"path": "sample.png"}, catalog, store)["structuredContent"]["handle"]
+    ends = ["stage:%d" % (len(stages) - 1), "stage:%d" % len(stages)]
+    answer = server.call_tool("fullseye_pipeline", {"handle": handle, "stages": stages, "outputs": ends}, catalog, store)
+    assert not answer.get("isError"), answer["content"][0]["text"]
+    ours = c.run(folder / "sample.png", accept=RULE)["results"][-2:]
+    for end, mine in zip(answer["structuredContent"]["outputs"], ours):
+        theirs = next(x for x in store.get(end["handle"]) if isinstance(x, dict) and "chosen" in x)
+        assert np.array_equal(theirs["regions"], mine["regions"]) and np.array_equal(theirs["labels"], mine["labels"])
+
+
+def test_settings_can_be_fixed_and_say_so(job):
+    folder, _ = job
+    r = c.run(folder / "sample.png", min_area=1800)
+    assert r["count"] == 21 and [d["given"] for d in r["decided"] if d["name"] == "min_area"] == [True]
+    dark = c.run(1 - c.sample()[0], accept=RULE)
+    assert dark["values"]["objects"] == "dark" and dark["count"] == 24
+    with pytest.raises(ValueError, match="unknown setting"):
+        c.run(folder / "sample.png", min_aera=3)
+
+
+def test_an_empty_picture_is_refused():
+    with pytest.raises(ValueError):
+        c.run(np.full((80, 90), 0.5))
+
+
+def test_a_place_can_be_the_rule(job):
+    folder, _ = job
+    r = c.run(folder / "sample.png", frame=(40, 30, 300, 250))        # x, y, width, height
+    share = {n: (r["labels"][30:280, 40:340] == n).sum() / (r["labels"] == n).sum() for n in r["verdict"]}
+    assert {"good", "bad"} <= set(r["verdict"].values())
+    for n, word in r["verdict"].items():
+        assert word == "cut" or (word == "good") == (share[n] >= 0.5)
+
+
+def test_the_command_of_the_package(tmp_path, capsys, monkeypatch):
+    import sys
+
+    import imgevolve
+    monkeypatch.setattr(sys, "argv", ["fullseye", "count", "--out", str(tmp_path), "--accept", RULE])
+    assert not imgevolve._main()
+    assert "24" in capsys.readouterr().out and (tmp_path / "report.html").exists()
+
+
+# --- bad photos: the right count, a refusal, or a warning; never a wrong count without a word ---
+
+def discs(radius=16., gap=3.2, rows=4, cols=6, blur=0.7, noise=0.01, step=0.45, touch=0.0):
+    rng = np.random.default_rng(2)
+    pitch = gap * radius
+    y, x = np.mgrid[:int(pitch * (rows + 1)), :int(pitch * (cols + 1))].astype(float)
+    picture = np.zeros(y.shape)
+    for i in range(rows):
+        for j in range(cols):
+            middle = pitch * (j + 1) + (touch if j % 2 else 0.0)
+            picture = np.maximum(picture, np.clip(radius + 0.5 - np.hypot(y - pitch * (i + 1), x - middle), 0, 1))
+    from scipy import ndimage
+    return np.clip(ndimage.gaussian_filter(0.25 + step * picture, blur) + rng.normal(0, noise, y.shape), 0, 1)
+
+
+def shadow(p):
+    p = p.copy()
+    p[:, 120:210] *= 0.25
+    return p
+
+
+def glare(p):
+    y, x = np.mgrid[:p.shape[0], :p.shape[1]]
+    return np.clip(p + 0.8 * np.exp(-((y - 120) ** 2 + (x - 180) ** 2) / 5000.0), 0, 1)
+
+
+BAD = {"out of focus": lambda: discs(blur=11.0), "hardly any contrast": lambda: discs(step=0.03, noise=0.03),
+       "a hard shadow": lambda: shadow(discs()), "glare": lambda: glare(discs()), "far too small": lambda: discs(radius=1.5),
+       "lying on each other": lambda: discs(touch=0.9 * 16 - 3.2 * 16)}
+
+
+@pytest.mark.parametrize("name", BAD)
+def test_a_bad_photo_is_not_counted_wrongly_in_silence(name):
+    r = c.run(BAD[name]())
+    said = {w["code"] for w in r["warnings"]} - {"cut"}
+    assert said, (name, r["count"])
+
+
+def test_a_good_photo_has_no_warning():
+    r = c.run(discs())
+    assert r["count"] == 24 and not r["warnings"]
+
+
+def test_paper_with_noise_only_is_refused():
+    with pytest.raises(ValueError, match="no object"):
+        c.run(np.clip(0.6 + np.random.default_rng(1).normal(0, 0.03, (200, 260)), 0, 1))
+
+
+def test_a_waist_that_was_cut_is_told():
+    y, x = np.mgrid[:200, :300].astype(float)
+    clover = np.max([np.hypot(y - 100, x - q) < 34 for q in (90, 145, 200)], axis=0)
+    r = c.run(0.2 + 0.5 * clover)
+    assert r["count"] == 1 or "crowded" in {w["code"] for w in r["warnings"]} or "touching" in {w["code"] for w in r["warnings"]}
+
+
+def test_a_large_photo_gives_the_same_answer():
+    picture = c.sample()[0]
+    k = 4
+    large = np.kron(picture, np.ones((k, k) + (1,) * (picture.ndim - 2)))
+    small, big = c.run(picture, accept=RULE), c.run(large, accept=RULE)
+    assert big["count"] == small["count"] == 24
+    assert sum(big["table"]["area"]) == pytest.approx(k * k * sum(small["table"]["area"]), rel=0.03)

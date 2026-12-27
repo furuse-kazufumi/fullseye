@@ -9,10 +9,16 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ### The practical series: one job, from the photo to the report
 
-- New `examples/practical/count_and_sort.py`: one photo of tablets, screws, cells or grains → the count, the sizes, good or bad for each
-  object with the reason, and a report (HTML in one file, Excel, CSV, a picture per step). It chooses its own settings, says why, and takes
-  yours with `--set`. `pipeline.json` holds the ops with the values used; an AI that runs it with `fullseye_pipeline` gets the same regions.
-  First version: checked on drawn pictures, not yet measured on real ones.
+- New command `fullseye count` (`fullseye.practical.count`): one photo of tablets, screws, parts or cells → the count, the sizes, good or
+  bad for each object with the reason, and a report (HTML in one file, Excel, CSV, a picture per step). It chooses its own settings, says
+  why, and takes yours with `--set`. Good can be a rule (`--accept`) or a place in the photo (`--frame`). `pipeline.json` holds the ops with
+  the values used; an AI that runs it with `fullseye_pipeline` gets the same regions. Guide with the measured limits:
+  `docs/practical/count.md`, `docs/practical/count.en.md`.
+
+### Faster
+
+- `blob_seeds` and `blob_split`: the same bits, `blob_seeds` 4.15 s → 0.11 s on a 900×900 picture with 49 touching discs. Rows and columns
+  are swept whole, and a piece with one seed no longer goes through the ordered flooding.
 
 ### Fixed
 
@@ -20,6 +26,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   last of them for all. `seg_object_counts_match` of two different label images said that everything matches; `blob_split` on a 640×480
   photo was refused. Answers of such calls on large pictures should be computed again.
 - `save_xlsx_report`: the heading after a picture no longer lies under the picture.
+- `sk_remove_holes` no longer prints a deprecation warning at every call with scikit-image 0.26 (same answer).
 
 ## Unreleased (1.3.6)
 

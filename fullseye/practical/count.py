@@ -1,0 +1,673 @@
+"""Practical series: count the things in one photo, measure them, sort good from bad, write the report.
+
+    fullseye count photo.jpg
+    fullseye count                                                   # a drawn sample with a known answer
+    fullseye count photo.jpg --accept "area > 900 and circularity > 0.85" --set min_area=80
+    fullseye count photo.jpg --frame 40,30,200,120                   # good = lies in this place
+
+    from fullseye.practical import count
+    r = count.run("photo.jpg", accept="circularity > 0.85")
+    r["count"], r["good"], r["bad"], r["cut"], r["warnings"], r["decided"]
+
+Nothing here is a new algorithm: ``stages()`` is a list of existing ops in the form of the MCP tool ``fullseye_pipeline``, and
+``pipeline.json`` in the output folder is that list with the values that were used. An AI that runs it gets the same regions.
+The guide is docs/practical/count.md. The studies behind it: examples/poc_cell_counting.py, examples/poc_particle_sizing.py.
+"""
+from __future__ import annotations
+
+import argparse
+import base64
+import html
+import json
+import re
+import sys
+from pathlib import Path
+
+import numpy as np
+
+import fullseye as fs
+
+NAMES = ("channel", "objects", "smooth", "flatten", "level", "holes", "split", "min_area")     # what --set can fix
+CHANNELS = ("grey", "red", "green", "blue")
+SHARE = 0.5                                                          # of an object that has to lie in the frame
+
+
+# ---- the steps: existing ops, in the form of fullseye_pipeline ----
+
+def stages(v: dict, accept: str = "", spacing: float | None = None, colour: bool = False, frame: bool = False) -> list[dict]:
+    """The ops with the decided values ``v``. The last but one says what is counted, the last what is good."""
+    out = []
+
+    def add(op, inputs=None, **params):
+        first = "have:color" if colour else "have:image"
+        out.append({"op": op, "inputs": inputs or ["stage:%d" % len(out) if out else first], **params})
+        return "stage:%d" % len(out)
+
+    grey = "have:image"
+    if colour:
+        grey = add("rgb1_to_gray") if v["channel"] == "grey" else add("access_channel", a=(0.0, 0.5, 1.0)[CHANNELS.index(v["channel"]) - 1])
+    add("gaussian", params={"sigma_px": v["smooth"]})
+    # the threshold looks for the rarer side: after the flattening only what is brighter than the average is left (the rest is cut at 0)
+    side = v["side"] if v["flatten"] else "bright"
+    if side == "dark":
+        add("invert_image")
+    if v["flatten"]:
+        add("background_flatten", params={"degree": 2})
+        add("scale_image_max")
+    add("threshold", a=float(v["level"]))
+    if side != v["objects"]:
+        add("invert_region")
+    mask = add("fill_up") if v["holes"] == "fill" else add("sk_remove_holes", a=1.0)
+    parts = add("blob_label", [mask])
+    if v["split"] > 0:
+        depth = add("blob_distance", [mask])
+        seeds = add("blob_seeds", [depth], params={"h": v["split"]})
+        parts = add("blob_split", [parts, seeds, depth])
+    size = {"spacing": spacing} if spacing else {}
+    count = "area >= %.12g" % (v["min_area"] * (spacing or 1.0) ** 2)
+    add("object_select", [parts], params={"where": count, **size})
+    if accept:                                                        # what the edge cuts is no measure for the others: left out first
+        items = fs.object_items(ndim=2)
+        used = {g for n, g in zip(items["name"], items["group"]) if n in set(re.findall(r"\w+", accept))}
+        if used & {"gray", "texture"}:
+            size["image"] = {"ref": grey}
+        if frame:
+            size["pattern"] = {"ref": "have:mask"}
+        add("object_select", [parts], params={"where": "%s and not touches_border then %s" % (count, accept), **size})
+    return out
+
+
+def execute(have: dict, steps: list[dict]) -> list:
+    """Run the list; every intermediate result is kept, so that one can see where it went wrong."""
+    got = dict(have)
+    for k, s in enumerate(steps, 1):
+        args = [got[name] for name in s["inputs"]]
+        p = {name: got[x["ref"]] if isinstance(x, dict) and "ref" in x else x for name, x in s.get("params", {}).items()}
+        if s["op"] in fs.op:
+            a = (p["sigma_px"] - 0.3) / 2.7 if "sigma_px" in p else s.get("a", 0.5)
+            got["stage:%d" % k] = fs.apply(args[0], s["op"], a=a, device="cpu")
+        else:
+            got["stage:%d" % k] = getattr(fs.ledger, s["op"])(*args, **p)
+    return [got["stage:%d" % k] for k in range(1, len(steps) + 1)]
+
+
+# ---- what a person would otherwise have to guess ----
+
+def _separation(g) -> float:
+    """How far apart the two halves of the picture are: the share of the variance that a cut in two explains (Otsu), 0..1."""
+    m = fs.apply(g, "otsu") > 0
+    p, var = m.mean(), g.var()
+    return float(p * (1 - p) * (g[m].mean() - g[~m].mean()) ** 2 / var) if 0 < p < 1 and var > 1e-12 else 0.0
+
+
+def _rim(mask):
+    """The pixels of ``mask`` that have a neighbour outside (the edge of the picture is no outside)."""
+    q = np.pad(mask, 1, mode="edge")
+    return mask & ~(q[:-2, 1:-1] & q[2:, 1:-1] & q[1:-1, :-2] & q[1:-1, 2:])
+
+
+def _best_level(s, up, down_is_background: bool) -> tuple[float, float, float, bool]:
+    """The threshold whose outline lies on the steepest edges, the levels of the two sides, and whether it was moved to the background.
+
+    An object with bright and dark faces has steep edges inside, too. So when a level nearer to the background takes in much more than
+    the seam that any blurred edge gains, that level is the outline of the object, and the first one was the outline of a face.
+    """
+    low, high = float(np.median(s[~up])), float(np.median(s[up]))
+    step, base = high - low, s[~up] if down_is_background else s[up]
+    calm = 1.4826 * float(np.median(np.abs(base - np.median(base)))) / step      # the texture of the background, as a share of the step
+    dy, dx = np.gradient(s)
+    steep, seen = np.hypot(dy, dx), []
+    for part in np.linspace(0.08, 0.92, 43):
+        if (part if down_is_background else 1 - part) < 4 * calm:
+            continue
+        t = low + part * step
+        front = s > t if down_is_background else s <= t
+        front = fs.apply(front.astype(float), "fill_up") > 0
+        rim = _rim(front)
+        if rim.sum() >= 12:
+            seen.append((float(steep[rim].mean()), part, front, int(rim.sum())))
+    if not seen:
+        return low + 0.5 * step, low, high, False
+    best = max(seen, key=lambda x: x[:2])
+
+    def gain(front):                                                  # only what grows on the objects: a glow elsewhere is none of them
+        pieces = fs.ledger.blob_label(front)
+        return int(np.isin(pieces, np.setdiff1d(pieces[best[2]], [0])).sum()) - int((best[2] & front).sum())
+    near = [x for x in seen if (x[1] < min(best[1], 0.4) if down_is_background else x[1] > max(best[1], 0.6))
+            and x[0] > 0.35 * best[0] and gain(x[2]) > 2 * best[3]]
+    if near:
+        return low + max(near, key=lambda x: x[:2])[1] * step, low, high, True
+    return low + best[1] * step, low, high, False
+
+
+def _typical(areas) -> float:
+    """The size where half of the whole area lies in smaller ones: many specks do not pull it down."""
+    a = np.sort(np.asarray(areas, float))
+    return float(a[np.searchsorted(np.cumsum(a), 0.5 * a.sum())])
+
+
+def _areas(labels):
+    n = np.bincount(np.asarray(labels).ravel())[1:]
+    return n[n > 0]
+
+
+def decide(have: dict, fixed: dict) -> tuple[dict, list[dict], dict]:
+    """The values for ``stages``: each measured in the picture, with the reason. ``fixed`` overrides."""
+    unknown = sorted(set(fixed) - set(NAMES))
+    if unknown:
+        raise ValueError("unknown setting %s: use %s" % (", ".join(unknown), ", ".join(NAMES)))
+    for name, words in (("objects", ("bright", "dark")), ("holes", ("fill", "keep")), ("channel", CHANNELS)):
+        if fixed.get(name, words[0]) not in words:
+            raise ValueError("%s is one of %s, got %r" % (name, ", ".join(words), fixed[name]))
+    v, why, facts = {}, [], {}
+    colour = "have:color" in have
+
+    def settle(name, value, ja, en):
+        v[name] = fixed.get(name, value)
+        why.append({"name": name, "value": v[name], "auto": value, "given": name in fixed, "ja": ja, "en": en})
+
+    if colour:
+        rgb = have["have:color"]
+        views = {"grey": fs.apply(rgb, "rgb1_to_gray"), **{c: rgb[..., k] for k, c in enumerate(CHANNELS[1:])}}
+        parts = {c: _separation(fs.apply(x, "gaussian", a=1.0)) for c, x in views.items()}
+        best = max(parts, key=parts.get)
+        settle("channel", best if parts[best] > parts["grey"] + 0.05 else "grey",
+               "物と背景がよく分かれる色を使う(%s)" % "、".join("%s %.2f" % p for p in parts.items()),
+               "the channel that separates object and background (%s)" % ", ".join("%s %.2f" % p for p in parts.items()))
+        image = views[v["channel"]]
+    else:
+        v["channel"], image = "grey", have["have:image"]
+
+    settle("smooth", 1.0, "1 画素の雑音を消す小さなぼかし(σ、画素)", "a small blur that removes single-pixel noise (sigma, px)")
+    g = fs.apply(image, "gaussian", a=(v["smooth"] - 0.3) / 2.7)
+    first = fs.apply(g, "otsu") > 0
+    contrast = abs(float(np.median(g[first])) - float(np.median(g[~first]))) if first.any() and not first.all() else 0.0
+    if contrast < 0.02:
+        raise ValueError("no object found: the picture is the same brightness everywhere (step %.3f of 1)" % contrast)
+
+    # is the light uneven? asked of the background: the faces of the objects may well differ in brightness
+    def drift(side):
+        b = [np.median(x[m]) for r_, q in zip(np.array_split(g, 6), np.array_split(side, 6))
+             for x, m in zip(np.array_split(r_, 6, 1), np.array_split(q, 6, 1)) if m.mean() > 0.2]
+        return float(np.ptp(b) / contrast) if len(b) > 3 else 0.0
+    edge = np.ones(image.shape, bool)
+    edge[2:-2, 2:-2] = False
+    uneven = drift(~first if first[edge].mean() < 0.5 else first)
+    def flattened(x):
+        return fs.apply(fs.ledger.background_flatten(x, degree=2), "scale_image_max")
+
+    def flat(x):
+        return flattened(x) if v["flatten"] else x
+    as_is, after = _separation(g), max(_separation(flattened(g)), _separation(flattened(1 - g)))
+    settle("flatten", uneven > 0.15 and after > as_is + 0.02,
+           "背景の明るさは場所で、物と背景の差の %.0f %% 動く。物と背景の分かれ方は、そのまま %.2f、均すと %.2f(よくなる時だけ均す)" % (100 * uneven, as_is, after),
+           "the background drifts by %.0f %% of the step to the objects; the two are apart by %.2f as it is, %.2f flattened (done only if better)" % (100 * uneven, as_is, after))
+    v["side"] = "bright"
+    s = flat(g)
+    up = fs.apply(s, "otsu") > 0
+    if v["flatten"]:
+        s2 = flat(1 - g)
+        up2 = fs.apply(s2, "otsu") > 0
+        if up2.mean() < up.mean():
+            v["side"], s, up = "dark", s2, up2
+    level, low, high, moved = _best_level(s, up, (up[edge].mean() < 0.5) if "objects" not in fixed else fixed["objects"] == v["side"])
+    settle("level", round(float(level), 4), "輪郭が一番はっきりする明るさ(均した後の 0〜1)" + ("。物の中の濃淡でなく外形に合わせて背景寄りに取った" if moved else ""),
+           "the level where the outline lies on the steepest edges (0 to 1, after the flattening)" + (
+               "; nearer to the background, for the outer shape and not for a face of the objects" if moved else ""))
+    above = s > v["level"]
+    facts.update(contrast=contrast, unevenness=uneven, low=low, high=high, scaled=s, separation=_separation(s))
+    rough = np.abs(g - fs.apply(g, "gaussian", a=1.0))[~above]            # what is left of the noise, in the background
+    noise = 1.4826 * float(np.median(rough)) if rough.size else 0.0
+    dy, dx = np.gradient(s)
+    rim = _rim(above)
+    facts["snr"] = contrast / max(noise, 1e-4)
+    facts["edge_px"] = float((high - low) / max(np.median(np.hypot(dy, dx)[rim]), 1e-6)) if rim.any() else float("inf")
+
+    share = float(above[edge].mean())                                 # of the rim, on the side above the level
+    up_is = v["side"]                                                 # what "above the level" means in the photo
+    down_is = "dark" if up_is == "bright" else "bright"
+    settle("objects", up_is if share < 0.5 else down_is,
+           "画像の縁は背景と考える。縁の %.0f %% が%s側" % (100 * max(share, 1 - share), "暗い" if (share < 0.5) == (up_is == "bright") else "明るい"),
+           "the rim of the picture is taken as background: %.0f %% of it is %s" % (100 * max(share, 1 - share), down_is if share < 0.5 else up_is))
+    facts["rim_share"] = min(share, 1 - share)
+    front = above if v["objects"] == up_is else ~above
+    if not front.any() or front.all():
+        raise ValueError("no object found at this level: give --set objects=bright or dark, or another --set level")
+
+    filled = fs.apply(front.astype(float), "fill_up") > 0
+    inside = fs.ledger.blob_label(filled & ~front)
+    gaps = rounds = 0.0
+    if inside.max():
+        t = fs.ledger.object_table(inside, features="area solidity")
+        big = np.asarray(t["area"], float) > 68
+        concave = np.nan_to_num(np.asarray(t["solidity"], float), nan=1.0) < 0.85
+        ground = np.median(s[~filled]) if (~filled).any() else 0.0      # a gap shows the background, a recess in a part need not
+        as_ground = np.array([abs(np.median(s[inside == n]) - ground) < 0.15 * (high - low) for n in t["label"]], bool)
+        concave &= as_ground
+        gaps, rounds = float(np.asarray(t["area"], float)[big & concave].sum()), float(np.asarray(t["area"], float)[big & ~concave].sum())
+    facts.update(gaps=gaps, rounds=rounds)
+    settle("holes", "keep" if gaps > rounds and gaps > 0.03 * filled.sum() else "fill",
+           "囲まれた所のうち、物どうしの隙間らしい形 %d 画素、物の穴らしい形 %d 画素" % (gaps, rounds),
+           "of the enclosed places %d px look like gaps between objects, %d px like holes in an object" % (gaps, rounds))
+    mask = filled if v["holes"] == "fill" else fs.apply(front.astype(float), "sk_remove_holes", a=1.0) > 0
+
+    pieces, depth = fs.ledger.blob_label(mask), fs.ledger.blob_distance(mask)
+    whole = _areas(pieces)
+    typical = _typical(whole)
+    peaks = fs.ledger.blob_count_interval(mask)["peaks"]
+    tall = np.sort(np.asarray(peaks["height"], float)[np.asarray(peaks["status"]) == 2])
+    radius = float(tall[np.searchsorted(np.cumsum(tall ** 2), 0.5 * np.sum(tall ** 2))]) if tall.size else float(depth.max())
+    facts["radius"] = radius
+
+    def spread(areas):                                                # how unequal the objects are, dirt left aside
+        a = areas[areas > 0.1 * _typical(areas)]
+        a = np.log(a)
+        if a.size >= 20:                                             # with many, a few clumps or halves do not decide
+            return 1.4826 * float(np.median(np.abs(a - np.median(a))))
+        return float(np.std(a)) if a.size > 1 else 0.0
+    tries = {0.0: spread(whole)}
+    for part in (0.1, 0.2, 0.35):
+        h = round(max(1.0, part * radius), 2)
+        tries.setdefault(h, spread(_areas(fs.ledger.blob_split(pieces, fs.ledger.blob_seeds(depth, h=h), depth))))
+    usual, clear = (round(max(1.0, part * radius), 2) for part in (0.1, 0.35))
+    best = min(tries, key=tries.get)
+    alike = tries[best] < (0.35 if whole.size < 20 else 0.6)                                        # objects of one kind: the cut that makes them equal is right
+    value = (usual if tries[usual] <= 1.15 * tries[best] + 0.02 else best) if alike else clear
+    facts["alike"] = alike
+    settle("split", value,
+           "くびれがこの深さ(画素)より深ければ割る。0 は割らない。" + ("物の大きさが一番そろう値" if alike else "大きさのそろわない物なので、はっきりしたくびれだけ")
+           + "(大きさのばらつき %s)" % "、".join("%g: %.2f" % x for x in tries.items()),
+           "pieces are cut at necks deeper than this (px), 0 = never; " + ("the value that makes the objects most alike" if alike else "objects of unequal size: only clear necks")
+           + " (spread of the sizes %s)" % ", ".join("%g: %.2f" % x for x in tries.items()))
+    if v["split"] > 0:
+        typical = _typical(_areas(fs.ledger.blob_split(pieces, fs.ledger.blob_seeds(depth, h=v["split"]), depth)))
+    settle("min_area", int(round(0.1 * typical)), "ふつうの物の面積(%d 画素)の 1 割より小さい物はごみ" % typical,
+           "below a tenth of the area of a typical object (%d px) it is dirt" % typical)
+    return v, why, facts
+
+
+def _decide_small(have: dict, fixed: dict):
+    """``decide`` on a large photo: measured in a copy of 1.5 megapixels (means of k x k pixels), with the sizes brought back."""
+    shape = next(iter(have.values())).shape
+    k = int(np.ceil(np.sqrt(shape[0] * shape[1] / 1.5e6))) if shape[0] * shape[1] > 2e6 else 1
+    if k == 1:
+        return decide(have, fixed)
+    h, w = shape[0] // k, shape[1] // k
+    small = {n: x[:h * k, :w * k].reshape((h, k, w, k) + x.shape[2:]).mean((1, 3)) for n, x in have.items() if n != "have:mask"}
+    given = {n: x / {"split": k, "min_area": k * k}.get(n, 1) if n in ("split", "min_area") else x for n, x in fixed.items()}
+    v, why, facts = decide(small, given)
+    for n, scale in (("split", k), ("min_area", k * k)):
+        v[n] = fixed.get(n, round(v[n] * scale, 2))
+        for d in why:
+            if d["name"] == n:
+                d.update(value=v[n], auto=round(d["auto"] * scale, 2), ja=d["ja"] + "(%d 分の 1 に縮めた写しで測り、元の大きさに直した)" % k,
+                         en=d["en"] + " (measured in a copy reduced %d times, given in the pixels of the photo)" % k)
+    if "smooth" not in fixed:                                         # the same blur as in the copy, up to what the op offers
+        v["smooth"] = min(3.0, float(k))
+        next(d for d in why if d["name"] == "smooth").update(value=v["smooth"], auto=v["smooth"])
+    if v["flatten"] and "level" not in fixed:                         # 0..1 is counted from the brightest pixel, which the copy has not
+        def top(pictures, values):
+            steps = stages(values, colour="have:color" in pictures)
+            n = next(i for i, x in enumerate(steps) if x["op"] == "background_flatten")
+            return float(np.max(execute(pictures, steps[:n + 1])[-1]))
+        v["level"] = round(v["level"] * top(small, {**v, "smooth": 1.0}) / top(have, v), 4)
+        next(d for d in why if d["name"] == "level").update(value=v["level"], auto=v["level"])
+    for n in ("radius", "edge_px"):
+        facts[n] *= k
+    return v, why, facts
+
+
+def _size_doubt(labels, facts, level) -> np.ndarray:
+    """For each object: by how much its area changes (half the range, as a share) when the level moves by 15 % of the step."""
+    s, move = facts["scaled"], 0.15 * (facts["high"] - facts["low"])
+    n = np.bincount(labels.ravel())
+    near = labels.copy()                                              # each object and a seam of 3 pixels around it
+    for _ in range(3):
+        for axis, step in ((0, 1), (0, -1), (1, 1), (1, -1)):
+            near = np.where(near == 0, np.roll(near, step, axis), near)
+    rim = near != 0
+    band = (s > level - move) != (s > level + move)
+    return np.bincount(near[rim & band], minlength=n.size) / np.maximum(n, 1) / 2
+
+
+# ---- the whole job ----
+
+def _frame(frame, shape):
+    """A mask, a mask file, or (x, y, width, height)."""
+    if isinstance(frame, (str, Path)):
+        frame = fs.imgio.load(str(frame)) > 0.5
+    a = np.asarray(frame)
+    if a.shape == (4,):
+        x, y, w, h = (int(round(float(q))) for q in a)
+        a = np.zeros(shape, bool)
+        a[max(y, 0):max(y + h, 0), max(x, 0):max(x + w, 0)] = True
+    if a.shape != shape:
+        raise ValueError("the frame is x,y,width,height or a mask of the size of the photo %s, got shape %s" % (shape, a.shape))
+    if not (a != 0).any():
+        raise ValueError("the frame is empty or lies outside of the photo %s" % (shape,))
+    return a != 0
+
+
+def run(source, accept: str | None = None, out=None, show: bool = False, spacing: float | None = None, unit: str = "mm",
+        lang: str = "ja", frame=None, **fixed) -> dict:
+    """Count, measure, sort; ``source`` is a file or a picture 0..1, grey or ``(H, W, 3)``. ``fixed``: the settings in ``NAMES``.
+
+    ``accept`` is a condition over the features (``fs.object_items()``). Without it only objects of an unusual size are marked.
+    ``frame`` (x, y, width, height, or a mask) asks that at least half of an object lies in it; ``pattern_overlap_share`` and
+    ``pattern_overlap`` can also be used in ``accept``. An object that the edge of the picture cuts is counted apart: its size is not
+    known, so it is neither good nor bad.
+    """
+    if spacing is not None and not (np.isfinite(spacing) and spacing > 0):
+        raise ValueError("spacing is the size of a pixel, above 0, got %r" % (spacing,))
+    photo = np.asarray(fs.imgio.load(str(source), color=True) if isinstance(source, (str, Path)) else source)
+    if photo.dtype.kind in "iub":
+        photo = photo / float(np.iinfo(photo.dtype).max if photo.dtype.kind != "b" else 1)
+    photo = np.asarray(photo, float)
+    if photo.ndim == 3 and photo.shape[2] == 4:
+        photo = photo[..., :3]
+    if not (photo.ndim == 2 or photo.ndim == 3 and photo.shape[2] == 3) or min(photo.shape[:2]) < 16:
+        raise ValueError("a photo (H, W) or (H, W, 3) of at least 16 x 16 pixels is needed, got shape %s" % (photo.shape,))
+    if not np.isfinite(photo).all() or photo.min() < 0 or photo.max() > 1:
+        raise ValueError("the values of the photo must lie in 0..1 (or be whole numbers of 8 or 16 bit)")
+    colour = photo.ndim == 3 and not (photo[..., :1] == photo[..., 1:]).all()
+    if photo.ndim == 3 and not colour:
+        photo = photo[..., 0]
+    have = {"have:color" if colour else "have:image": photo}
+    if frame is not None:
+        have["have:mask"] = _frame(frame, photo.shape[:2])
+    values, decided, facts = _decide_small(have, fixed)
+    rule = accept or ("not outlier(area, 5)" if frame is None else "")
+    if frame is not None and "pattern_" not in rule:
+        rule = ("(%s) and " % rule if rule else "") + "pattern_overlap_share >= %g" % SHARE
+    steps = stages(values, rule, spacing, colour, frame is not None)
+    results = execute(have, steps)
+    labels, chosen = np.asarray(results[-2]["regions"]), results[-1]
+    if not labels.any():
+        raise ValueError("no object of at least %g pixels found: give a smaller --set min_area" % values["min_area"])
+    image = np.asarray(results[0]) if colour else photo
+
+    extra = {"pattern": have["have:mask"]} if frame is not None else {}
+    table = fs.ledger.object_table(labels, image=image, spacing=spacing, **extra,
+                                   features="basic equiv_diameter circularity major minor mean_gray touches_border" + (" pattern_overlap_share" if extra else ""))
+    good, undecided = {int(n) for n in chosen["labels"]}, {int(n) for n in chosen["undecided"]}
+    verdict = {int(n): "cut" if cut else "good" if n in good else "unclear" if n in undecided else "bad"
+               for n, cut in zip(table["label"], table["touches_border"])}
+    facts["scaled"] = np.asarray(results[next(i for i, x in enumerate(steps) if x["op"] == "threshold") - 1])
+    doubt = _size_doubt(labels, facts, values["level"])
+
+    band = fs.ledger.blob_count_interval(labels > 0)
+    values = {k: x for k, x in values.items() if k in NAMES}
+    result = {"count": len(verdict), "low": band["lo"], "high": band["hi"], "labels": labels, "table": table, "verdict": verdict,
+              "doubt": {int(n): float(doubt[int(n)]) for n in table["label"]},
+              "reasons": {int(k): t for k, t in chosen["reasons"].items() if verdict.get(int(k)) in ("bad", "unclear")}, "accept": rule,
+              "accept_given": bool(accept) or frame is not None, "values": values, "decided": decided, "facts": facts, "stages": steps,
+              "results": results, "image": image, "photo": photo, "frame": have.get("have:mask"), "spacing": spacing,
+              "unit": unit if spacing else "px", **{k: sum(x == k for x in verdict.values()) for k in ("good", "bad", "cut", "unclear")}}
+    result["pieces"] = int(np.max(fs.ledger.blob_label((labels > 0).astype(float))))
+    sizes = _areas(next(np.asarray(x) for s, x in zip(reversed(steps), reversed(results)) if s["op"] in ("blob_split", "blob_label")))
+    result["area"] = int((labels > 0).sum())
+    result["dropped"] = int(((sizes < values["min_area"]) & (sizes > 0.2 * values["min_area"])).sum())
+    result["warnings"] = warnings(result)
+    if out:
+        result["files"] = write(result, Path(out), lang)
+    if show:
+        view = {"image": image, "where": steps[-1]["params"]["where"]} if frame is None else {"image": image}
+        fs.show(labels, "count", kind="features", options={**view, **({"scale": spacing, "unit": unit} if spacing else {})})
+    return result
+
+
+def warnings(r: dict) -> list[dict]:
+    """When the answer should not simply be believed. The limits come from the tables in docs/practical/count.md."""
+    out, n, f = [], r["count"], r["facts"]
+
+    def warn(code, ja, en):
+        out.append({"code": code, "ja": ja, "en": en})
+    if f["rim_share"] > 0.25:
+        warn("background", "画像の縁に背景と物が混じり、どちらが物か決めにくい。--set objects=bright か dark で指定してください",
+             "the rim shows background and objects mixed; say which is the object with --set objects=bright or dark")
+    if f["snr"] < 6 or f["separation"] < 0.6:
+        warn("contrast", "物と背景がはっきり分かれない(差は雑音の %.1f 倍、分かれ方 %.2f)。背景の色か光を変えて撮り直してください" % (f["snr"], f["separation"]),
+             "object and background are not clearly apart (step %.1f times the noise, separation %.2f); change the background or the light" % (f["snr"], f["separation"]))
+    if f["edge_px"] > max(6.0, 0.5 * f["radius"]):
+        warn("blur", "輪郭がぼけている(幅 %.0f 画素、物の半径 %.0f 画素)。ピントを合わせて撮り直してください" % (f["edge_px"], f["radius"]),
+             "the outlines are blurred (%.0f px wide, objects of radius %.0f px); focus and take it again" % (f["edge_px"], f["radius"]))
+    if f["radius"] < 5:
+        warn("small", "物が小さい(半径 %.1f 画素)。近づいて撮ってください" % f["radius"],
+             "the objects are small (radius %.1f px); take the photo from nearer" % f["radius"])
+    loose = sorted((k for k, d in r["doubt"].items() if d > 0.1), key=lambda k: -r["doubt"][k])
+    if loose:
+        names = ", ".join(map(str, loose[:8])) + (" ..." if len(loose) > 8 else "")
+        warn("size", "%d 個は輪郭があいまいで、面積が 1 割より大きく動く(番号 %s)。数より先に面積を疑ってください" % (len(loose), names),
+             "%d objects have a vague outline, their area moves by more than a tenth (numbers %s); doubt the sizes first" % (len(loose), names))
+    low, high = min(n, r["low"]), None if r["high"] is None else max(n, r["high"])      # a second way of counting
+    if not f["alike"]:
+        warn("unequal", "大きさのそろわない物なので、重なった物や載った物を 1 個と数えていても気づけない。重ならないように置いてください",
+             "the objects are of unequal size, so one that lies on another cannot be noticed; lay them out without overlap")
+    elif low != high:
+        warn("touching", "くびれのあいまいな所があり、数は %s〜%s のどれか。物を離して撮ると決まります" % (low, high or "?"),
+             "some necks are ambiguous: the count is between %s and %s; spread the objects" % (low, high or "?"))
+    elif n > 1.5 * r["pieces"] or r["pieces"] < n < 20:               # with few objects the sizes cannot confirm a cut
+        warn("crowded", "%d 個のうちに、くびれで割った物がある(塊は %d つ)。くびれのある 1 個なら --set split=0。steps.png を見てください" % (n, r["pieces"]),
+             "some of the %d objects were cut apart at necks (%d pieces); if one object has a waist, --set split=0; look at steps.png" % (n, r["pieces"]))
+    if min(f["gaps"], f["rounds"]) > 0.03 * r["area"]:
+        warn("holes", "物の穴と、物どうしの隙間が混じっている。--set holes=fill か keep を試してください",
+             "holes in objects and gaps between objects are mixed; try --set holes=fill or keep")
+    if r["dropped"]:
+        warn("dropped", "小さい物を %d 個、ごみとして数えなかった。物なら --set min_area を下げてください" % r["dropped"],
+             "%d small ones were taken for dirt and not counted; if they are objects, lower --set min_area" % r["dropped"])
+    if r["cut"]:
+        warn("cut", "%d 個が画像の端で切れている。数には入れ、合否は付けていない" % r["cut"],
+             "%d cut by the edge of the picture: counted, but not judged" % r["cut"])
+    return out
+
+
+# ---- pictures and files ----
+
+COLOURS = {"good": (0.0, 0.62, 0.45), "bad": (0.90, 0.35, 0.0), "cut": (0.55, 0.55, 0.55), "unclear": (0.94, 0.78, 0.1)}
+WORDS = {"good": ("合格", "good"), "bad": ("不合格", "bad"), "cut": ("端で切れた", "cut by the edge"), "unclear": ("決められない", "unclear")}
+TITLES = {"photo": ("入力", "input"), "rgb1_to_gray": ("明るさだけにする", "grey"), "access_channel": ("よく分かれる色", "best channel"), "invert_image": ("明暗を反転", "inverted"), "gaussian": ("雑音を消す", "smoothed"),
+          "scale_image_max": ("背景を均す", "background flattened"), "fill_up": ("物と背景", "object or background"), "sk_remove_holes": ("物と背景", "object or background"),
+          "blob_label": ("つながった塊", "connected pieces"), "blob_split": ("触れ合いを割る", "touching ones cut"),
+          "object_select": ("ごみを除く", "dirt removed")}
+
+
+TINTS = [(0.0, 0.45, 0.7), (0.9, 0.62, 0.0), (0.0, 0.62, 0.45), (0.8, 0.47, 0.65), (0.34, 0.71, 0.91), (0.84, 0.37, 0.0), (0.94, 0.89, 0.26)]
+
+
+def _rgb(a):
+    a = np.clip(np.asarray(a, float), 0, 1)
+    return a.copy() if a.ndim == 3 else np.repeat(a[..., None], 3, 2)
+
+
+def answer_picture(r: dict) -> np.ndarray:
+    """The photo with every object outlined in the colour of its verdict, and its number."""
+    pic, t = _rgb(r["photo"]), r["table"]
+    for word, colour in COLOURS.items():
+        mask = np.isin(r["labels"], [n for n, w in r["verdict"].items() if w == word])
+        if mask.any():
+            line = fs.ledger.blob_boundaries(np.where(mask, r["labels"], 0)) > 0
+            pic[np.maximum.reduce([np.roll(line, (i, j), (0, 1)) for i in (0, 1) for j in (0, 1)]) & mask] = colour
+    if r["frame"] is not None:
+        pic[_rim(r["frame"])] = (0.0, 0.45, 0.9)
+    size = max(10, min(18, int(r["facts"]["radius"] * 0.6)))
+    for n, y, x in zip(t["label"], t["row"], t["col"]):
+        half_w, half_h = 0.4 * size * len(str(int(n))) + 4, 0.9 * size + 4     # the plate stays inside of the picture
+        x, y = (min(max(float(q), half), side - half) if side > 2 * half else side / 2
+                for q, half, side in ((x, half_w, pic.shape[1]), (y, half_h, pic.shape[0])))
+        pic = fs.annotate.text_box(pic, str(int(n)), (x, y), anchor="cm", font_size=size, pad=2, box_alpha=0.6)
+    return pic
+
+
+def step_picture(r: dict, lang: str = "ja") -> np.ndarray:
+    """One small picture per step: the first one that looks wrong is the step to correct."""
+    k, panels, captions = lang != "ja", [_rgb(r["photo"])], [TITLES["photo"][lang != "ja"]]
+    for i, (s, x) in enumerate(zip(r["stages"], r["results"]), 1):
+        if s["op"] in TITLES:
+            x = x["regions"] if s["op"] == "object_select" else x
+            if i == len(r["stages"]):
+                panels.append(answer_picture(r))
+                captions.append("%d %s: %s" % (i, ("合否", "good or bad")[k], s["op"]))
+                break
+            panels.append(fs.annotate.overlay_labels(_rgb(r["photo"]), np.asarray(x), alpha=0.6, colors=TINTS) if s["op"] in ("blob_label", "blob_split", "object_select") else _rgb(x))
+            captions.append("%d %s: %s" % (i, TITLES[s["op"]][k], s["op"]))
+    return fs.annotate.annotate_figure_grid(panels, captions, ncols=3, letters=False)
+
+
+def rows(r: dict, lang: str = "ja") -> list[dict]:
+    """The table as a person reads it: one row per object, the verdict and the reason."""
+    k, t, u = lang != "ja", r["table"], r["unit"]
+    return [{("番号", "number")[k]: int(n), ("判定", "verdict")[k]: WORDS[r["verdict"][int(n)]][k],
+             ("面積", "area")[k] + " [%s²]" % u: round(float(t["area"][i]), 3),
+             ("直径", "diameter")[k] + " [%s]" % u: round(float(t["equiv_diameter"][i]), 3),
+             ("面積の幅 ±%", "area ±%")[k]: round(100 * r["doubt"][int(n)], 1),
+             ("円形度", "circularity")[k]: round(float(t["circularity"][i]), 3), ("明るさ", "brightness")[k]: round(float(t["mean_gray"][i]), 3),
+             ("理由", "reason")[k]: str(r["reasons"].get(int(n), ""))} for i, n in enumerate(t["label"])]
+
+
+def write(r: dict, folder: Path, lang: str = "ja") -> dict:
+    """report.html (one file, pictures inside), report.xlsx, table.csv, pipeline.json, answer.png and steps.png."""
+    import csv
+    folder.mkdir(parents=True, exist_ok=True)
+    k, files = lang != "ja", {n: folder / f for n, f in (("answer", "answer.png"), ("steps", "steps.png"), ("table", "table.csv"),
+                                                        ("pipeline", "pipeline.json"), ("html", "report.html"))}
+    answer, table = answer_picture(r), rows(r, lang)
+    fs.imgio.save(str(files["answer"]), answer)
+    fs.imgio.save(str(files["steps"]), step_picture(r, lang))
+    with open(files["table"], "w", newline="", encoding="utf-8-sig") as f:
+        w = csv.DictWriter(f, list(table[0]))
+        w.writeheader()
+        w.writerows(table)
+    files["pipeline"].write_text(json.dumps({"stages": r["stages"]}, ensure_ascii=False, indent=1), "utf-8")
+    decided = [{("値の名前", "setting")[k]: d["name"], ("値", "value")[k]: str(d["value"]),
+                ("決め方", "how")[k]: ("指定", "given")[k] if d["given"] else ("自動", "automatic")[k], ("理由", "why")[k]: d["en" if k else "ja"]}
+               for d in r["decided"]]
+    head = {("数", "count")[k]: r["count"], **{WORDS[w][k]: r[w] for w in WORDS if r[w] or w in ("good", "bad")}}
+    title = ("数えて分ける", "Count and sort")[k]
+    files["html"].write_text(_html(title, head, r, table, decided, files, k), "utf-8")
+    try:
+        from fullseye.xlsxio import save_xlsx_report
+        files["xlsx"] = folder / "report.xlsx"
+        save_xlsx_report([(("結果", "result")[k], [head], "table"), (("注意", "warnings")[k], [{"": w["en" if k else "ja"]} for w in r["warnings"]] or [{"": "-"}], "table"),
+                          (("絵", "picture")[k], answer, "color"), (("1 個ずつ", "each object")[k], table, "table"),
+                          (("決めた値", "settings")[k], decided, "table")], str(files["xlsx"]), title=title, max_rows=10 ** 6)
+    except ImportError:
+        files.pop("xlsx", None)
+        print(("Excel は書いていません: pip install \"fullseye[xlsx]\"", "no Excel file: pip install \"fullseye[xlsx]\"")[k], file=sys.stderr)
+    return {n: str(p) for n, p in files.items()}
+
+
+def _html(title, head, r, table, decided, files, k) -> str:
+    def cells(data):
+        names = list(data[0])
+        return "<table><tr>%s</tr>%s</table>" % ("".join("<th>%s</th>" % html.escape(n) for n in names),
+                                                "".join("<tr>%s</tr>" % "".join("<td>%s</td>" % html.escape(str(x)) for x in d.values()) for d in data))
+
+    def picture(name):
+        return "<img alt='%s' src='data:image/png;base64,%s'>" % (name, base64.b64encode(files[name].read_bytes()).decode())
+    notes = "".join("<li>%s</li>" % html.escape(w["en" if k else "ja"]) for w in r["warnings"])
+    rule = r["accept"] + ("" if r["accept_given"] else ("(指定なし: 大きさが他と違う物だけを不合格にした)", " (none given: only an unusual size is bad)")[k])
+    return ("<!doctype html><html lang='%s'><meta charset='utf-8'><title>%s</title><style>body{font:15px/1.6 'Yu Gothic UI',sans-serif;max-width:1000px;"
+            "margin:2em auto;padding:0 1em;color:#222}img{max-width:100%%}table{border-collapse:collapse;margin:.6em 0}td,th{border-bottom:1px solid #ccc;"
+            "padding:.2em .8em;text-align:left}.n{display:inline-block;margin-right:2em}.n b{display:block;font-size:2.2em;line-height:1.2}"
+            ".w{background:#fff4d6;padding:.5em 1em .5em 2em}</style><h1>%s</h1><p>%s</p>%s<p>%s: <code>%s</code></p>%s<h2>%s</h2>%s<h2>%s</h2>%s<h2>%s</h2>%s</html>" % (
+                ("ja", "en")[k], title, title, "".join("<span class='n'><b>%s</b>%s</span>" % (x, html.escape(n)) for n, x in head.items()),
+                "<ul class='w'>%s</ul>" % notes if notes else "", ("合格の条件", "accepted if")[k], html.escape(rule), picture("answer"),
+                ("1 個ずつ", "Each object")[k], cells(table), ("自動で決めた値", "Settings")[k], cells(decided),
+                ("途中の絵(おかしくなった最初の段を直す)", "Step by step (correct the first one that looks wrong)")[k], picture("steps")))
+
+
+# ---- the sample, and the command ----
+
+def sample(seed: int = 1) -> tuple[np.ndarray, dict]:
+    """Drawn tablets under uneven light: (picture, truth). 24 tablets, 3 of them broken, some touching, one cut by the edge."""
+    rng = np.random.default_rng(seed)
+    h, w, rad = 480, 640, 27.0
+    yy, xx = np.mgrid[0:h, 0:w].astype(float)
+    centres = [(70 + 95 * i + rng.uniform(-9, 9), 75 + 98 * j + rng.uniform(-9, 9)) for i in range(4) for j in range(6)]
+    for a, b in ((0, 1), (8, 14), (16, 17)):                          # these three pairs touch
+        d = np.subtract(centres[b], centres[a])
+        centres[b] = tuple(np.add(centres[a], d / np.hypot(*d) * 2 * rad * 0.97))
+    centres[18] = (centres[18][0], 14.0)                              # cut by the left edge
+    pic = 0.30 + 0.16 * xx / w + 0.10 * yy / h                        # light from the lower right
+    truth = np.zeros((h, w), int)
+    for n, (cy, cx) in enumerate(centres, 1):
+        d = np.hypot(yy - cy, xx - cx)
+        cover = np.clip(rad - d + 0.5, 0, 1)
+        if n in (4, 13, 21):                                          # broken: a piece is missing
+            cover = np.minimum(cover, np.clip((xx - cx) * np.cos(n) + (yy - cy) * np.sin(n) + 8, 0, 1))
+        shade = 0.80 + 0.10 * xx / w - 0.08 * np.clip(d / rad, 0, 1) ** 4
+        pic = pic * (1 - cover) + shade * cover
+        truth[(cover > 0.5) & (truth == 0)] = n
+    pic = fs.apply(np.clip(pic, 0, 1), "gaussian", a=0.2)
+    return np.clip(pic + rng.normal(0, 0.012, pic.shape), 0, 1), {"count": len(centres), "broken": 3, "cut": 1, "labels": truth}
+
+
+def _value(text: str):
+    name, _, x = text.partition("=")
+    if name not in NAMES or not x:
+        raise argparse.ArgumentTypeError("write NAME=VALUE with one of %s, got %r" % (", ".join(NAMES), text))
+    if name in ("objects", "holes", "channel"):
+        return name, x
+    if name == "flatten":
+        if x.lower() not in ("yes", "no", "true", "false"):
+            raise argparse.ArgumentTypeError("flatten is yes or no, got %r" % x)
+        return name, x.lower() in ("yes", "true")
+    try:
+        return name, float(x)
+    except ValueError:
+        raise argparse.ArgumentTypeError("%s needs a number, got %r" % (name, x)) from None
+
+
+def _frame_arg(text: str):
+    try:
+        x = [float(q) for q in text.split(",")]
+    except ValueError:
+        return text                                                   # a file
+    if len(x) != 4:
+        raise argparse.ArgumentTypeError("the frame is X,Y,W,H or a mask file, got %r" % text)
+    return x
+
+
+def add_arguments(p) -> None:
+    p.add_argument("photo", nargs="?", help="left out: a drawn sample with a known answer")
+    p.add_argument("--accept", help="condition for a good object, e.g. \"area > 900 and circularity > 0.85\"")
+    p.add_argument("--set", action="append", type=_value, default=[], metavar="NAME=VALUE", help="override a setting: %s" % ", ".join(NAMES))
+    p.add_argument("--frame", type=_frame_arg, metavar="X,Y,W,H", help="good = at least half of it lies in this rectangle, or in the white of this mask file")
+    p.add_argument("--spacing", type=float, help="size of a pixel, for sizes in --unit")
+    p.add_argument("--unit", default="mm")
+    p.add_argument("--out", default="count_out", help="folder for the report (default: count_out)")
+    p.add_argument("--show", action="store_true", help="also open the picture and its table in a window")
+    p.add_argument("--lang", choices=("ja", "en"), default="ja")
+
+
+def main(argv=None) -> int:
+    p = argparse.ArgumentParser(prog="fullseye count", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    add_arguments(p)
+    return command(p.parse_args(argv))
+
+
+def command(a) -> int:
+    """What ``fullseye count`` does with its arguments."""
+    try:
+        source = a.photo
+        if source is None:
+            Path(a.out).mkdir(parents=True, exist_ok=True)
+            source = str(Path(a.out) / "sample.png")
+            fs.imgio.save(source, sample()[0])
+        r = run(source, a.accept, a.out, a.show, a.spacing, a.unit, a.lang, a.frame, **dict(a.set))
+    except (ValueError, OSError) as e:
+        print("count: %s" % e, file=sys.stderr)
+        return 2
+    k = a.lang != "ja"
+    print(("数 %d(合格 %d、不合格 %d、端で切れた %d、決められない %d)", "count %d (good %d, bad %d, cut by the edge %d, unclear %d)")[k]
+          % (r["count"], r["good"], r["bad"], r["cut"], r["unclear"]))
+    for w in r["warnings"]:
+        print(("注意: ", "note: ")[k] + w["en" if k else "ja"])
+    for d in r["decided"]:
+        print("  %s = %s  (%s)" % (d["name"], d["value"], d["en" if k else "ja"]))
+    print(("報告書: ", "report: ")[k] + r["files"]["html"])
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

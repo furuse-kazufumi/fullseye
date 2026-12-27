@@ -1,0 +1,110 @@
+# Count and sort: from one photo to the count, the sizes, good or bad, and a report
+
+[日本語](count.md)
+
+Tablets, screws, parts, cells, grains. Give one photo of things laid out side by side. Fullseye counts them, measures each one, sorts good from bad and writes a report. It chooses the settings from the photo and tells you each value and the reason.
+
+## 1. Take the photo
+
+- Use a plain background that clearly differs from the objects in brightness or colour.
+- Do not let objects lie on each other. Touching is allowed, but apart is safer.
+- Shoot from straight above. An oblique view mixes in side faces and objects behind.
+- Make the radius of one object at least 12 pixels.
+- Focus, and avoid shadows and strong reflections.
+
+## 2. Type one command
+
+```
+pip install fullseye
+fullseye count                      # try it on a drawn sample with a known answer
+fullseye count photo.jpg --out result
+```
+
+To sort, write the rule for a good one.
+
+```
+fullseye count photo.jpg --accept "area > 900 and circularity > 0.85"
+fullseye count photo.jpg --frame 40,30,300,250
+```
+
+`--frame` is left, top, width, height: an object is good when at least half of its area lies in the frame. Without a rule, an object whose area is far from the others is bad.
+
+From Python:
+
+```python
+from fullseye.practical import count
+r = count.run("photo.jpg", accept="circularity > 0.85", out="result")
+print(r["count"], r["good"], r["bad"], r["cut"], [w["code"] for w in r["warnings"]])
+```
+
+For an AI, pass the stages in `pipeline.json` to the MCP tool `fullseye_pipeline`. It gets the same regions and the same verdicts. Only the `--frame` rule cannot be passed through MCP yet.
+
+## 3. Read the result
+
+| File | Content |
+|---|---|
+| `report.html` | pictures, count, warnings, settings with reasons, table, all in one file |
+| `report.xlsx`, `table.csv` | one row per object |
+| `answer.png` | outlines and numbers on the photo |
+| `steps.png` | the steps in between, to see where it went wrong |
+| `pipeline.json` | the ops and values that were used |
+
+Look at `answer.png` first and check that the outlines lie on the objects. Objects cut by the edge of the photo are counted but not judged. The ±% beside each area says how much the area changes when the threshold moves a little.
+
+Lengths are in pixels. Give the size of one pixel, such as `--spacing 0.05 --unit mm`, to get real units.
+
+## 4. If there is a warning
+
+| Warning | Meaning | What to do |
+|---|---|---|
+| `background` `contrast` | objects and background are hard to tell apart | plain background, better light |
+| `blur` `small` | out of focus, too small | focus, move closer |
+| `size` | the place of the outline is unclear, so the area is, too | the count is usable, the area is not |
+| `touching` `crowded` | pieces were cut at necks, and the count depends on it | spread the objects; `--set split=0` if one object has a waist |
+| `unequal` | sizes differ, so overlap cannot be noticed | lay the objects out without overlap |
+| `holes` | holes in objects and gaps between them are mixed | `--set holes=fill` or `keep` |
+| `dropped` | small ones were taken for dirt | lower `--set min_area` if they are objects |
+| `cut` | an object is cut by the edge | get everything in the photo |
+
+Any setting can be fixed with `--set name=value`.
+
+## 5. How far to trust it
+
+Measured on photos with known answers (2026-12-27). "Silent" is the number of photos with a wrong count and no warning.
+
+| Photos | Number | Objects found correctly | Photos with the right count | Silent |
+|---|---|---|---|---|
+| electrical parts, black cloth, nearly from above (T-LESS) | 108 | 86.5 % | 49 | 0 |
+| electrical parts, black cloth, oblique (T-LESS) | 36 | 31 % | 1 | 0 |
+| electrical parts, wooden board and others (T-LESS) | 33 | 37 % | 1 | 0 |
+| cell nuclei, dense (BBBC039) | 40 | 81 % | 0 | 0 |
+| one tablet on a printed surface (pills) | 45 | 23 % | 16 | 0 |
+
+On black cloth the misses are mostly parts that overlap: two parts lying on each other are counted as one. A part with a waist may also be cut into several.
+
+All 49 photos with the right count had a warning, too. With parts of mixed sizes and shapes a warning does not tell right from wrong, so always look at `answer.png`. With objects of one kind (the sample, coins) there is no warning when the answer is right.
+
+Do not use it on oblique views, patterned backgrounds or objects lying on prints.
+
+Drawn discs (radius 20 pixels, 40 discs, 6 pictures each):
+
+| Condition | Error of the count | Area ratio (median) |
+|---|---|---|
+| none touching, up to all touching in pairs | 0 % | 1.04 |
+| overlap up to 30 % of the radius sum | 0 % | 1.03 to 1.04 |
+| overlap of 40 %, 50 % | 2.9 %, 42 % (with a warning) | 1.22, 1.66 |
+| uneven light, up to 2 times the step to the objects | 0 % | 1.02 |
+| noise, standard deviation up to 0.20 | 0 % | 0.99 to 1.04 |
+| radius of 12, 7, 4 pixels | 0 % | 1.07, 1.09, 1.12 |
+| blur, sigma 2 to 8 pixels | 0 % | 1.06 to 1.22 (with a warning) |
+| sizes vary by ±40 %, some touching | 12 % (with a warning) | 1.04 |
+
+Areas come out a few percent too large. Do not use them for dimensional inspection as they are.
+
+## 6. How it works
+
+Smooth, flatten the background (only if that helps), threshold, fill holes, cut at necks, measure, judge. All of these are existing Fullseye ops; there is no new algorithm. The threshold is the level whose outline lies on the steepest edges. The depth of the cuts is the one that makes the objects most alike in size; if they are not alike, only clear necks are cut.
+
+For photos above 2 megapixels the settings are chosen on a reduced copy and the measurement is made at full size. A 12 megapixel photo takes about 30 seconds.
+
+The studies behind it are `examples/poc_cell_counting.py` and `examples/poc_particle_sizing.py`.
