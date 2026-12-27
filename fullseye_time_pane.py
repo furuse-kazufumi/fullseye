@@ -62,9 +62,9 @@ def _busy(run, start, end, count):
     order = np.lexsort((start, run))
     run, start, end = run[order], start[order], end[order]
     total = np.bincount(run, end - start, count)
-    for number in np.unique(run[1:][(run[1:] == run[:-1]) & (start[1:] < end[:-1])]):      # steps of several threads at the same time
-        at = slice(*np.searchsorted(run, (number, number + 1)))
-        total[number] = _union(list(zip(start[at].tolist(), end[at].tolist())))
+    for one in np.unique(run[1:][(run[1:] == run[:-1]) & (start[1:] < end[:-1])]):      # steps of several threads at the same time
+        at = slice(*np.searchsorted(run, (one, one + 1)))
+        total[one] = _union(list(zip(start[at].tolist(), end[at].tolist())))
     return total
 
 
