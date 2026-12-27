@@ -25,6 +25,7 @@ import numpy as np
 
 import cloudsel
 import selectcond
+from arrayform import refuse_masked as _refuse_masked
 
 __all__ = ["GS_ITEMS", "gs_read", "gs_write", "gs_take", "gs_to_cloud", "gs_features", "gs_select", "gs_remove_floaters"]
 
@@ -61,17 +62,20 @@ GS_ITEMS["slope_deg"] = {**cloudsel.CLOUD_ITEMS["slope_deg"], "missing": _ROUND,
 # The parts                                                                    #
 # --------------------------------------------------------------------------- #
 def _turns(q):
-    """Unit quaternions; those that are already of length 1 keep their bits."""
+    """Unit quaternions; each one that is already of length 1 keeps its bits, whatever the others are."""
     q = np.asarray(q, np.float64)
     if q.ndim != 2 or q.shape[1] != 4:
         return q
-    return q if (np.abs(np.linalg.norm(q, axis=1) - 1) < 1e-12).all() else _unit(q)
+    done = np.abs(np.linalg.norm(q, axis=1) - 1) < 1e-12
+    return q if done.all() else np.where(done[:, None], q, _unit(q))
 
 
 def _parts(op, gs):
     """(centres, sizes (N, 3), axes (N, 3, 3) as columns, base colour, opacity) of any form of a gs dict."""
     if not isinstance(gs, Mapping) or not gs:
         raise ValueError("%s: gs must be the dict of gs_read, gs_read_file or gs_from_world" % op)
+    for k, v in gs.items():
+        _refuse_masked(v, "%s: %s" % (op, k))
     try:
         opacity = np.asarray(gs["opacity"], np.float64)
         p = np.asarray(gs["xyz"] if "xyz" in gs else gs["mu"], np.float64)
@@ -229,7 +233,14 @@ def gs_read(path: str) -> dict:
         with open(src, "rb") as f:
             blob = f.read()
         c, kinds = dict((mesh._ply_data(blob, src).get("vertex") or {}).get("scalars", {})), _stored_types(blob)
-        c = {k: np.asarray(v).astype(kinds.get(k, np.asarray(v).dtype)) for k, v in c.items()}
+        for k, v in c.items():
+            a, kind = np.asarray(v), np.dtype(kinds.get(k, np.asarray(v).dtype))
+            if kind.kind in "iu" and not ((a == np.floor(a)) & (a >= np.iinfo(kind).min) & (a <= np.iinfo(kind).max)).all():
+                raise ValueError("%s: column %s of %s holds a value that is not of its type %s" % (op, k, src, kind))
+            c[k] = a.astype(kind)
+        for name, el in mesh._ply_data(blob, src).items():
+            left = list(el["lists"]) if name == "vertex" else ["%d rows of %s" % (el["count"], name)] if el["count"] else []
+            notes += ["%s left out: only the columns with one value per Gaussian are read" % t for t in left]
         lost = [k for names in _RAW.values() for k in names if k not in c]
         if lost:
             raise ValueError("%s: %s is not a 3-D Gaussian Splatting PLY: no column %s" % (op, src, ", ".join(lost)))
@@ -306,28 +317,44 @@ def gs_write(gs: Mapping[str, Any], path: str) -> dict:
         raise ValueError("%s: columns do not have one value for each of the %d Gaussians; select with gs_take" % (op, n))
     from_ply = "f_dc_0" in raw
     if ext == ".ply":
-        c = {k: v for k, v in raw.items()} if from_ply else {}
+        c, far = dict(raw) if from_ply else {}, 0.0
         for what, names in _RAW.items():
             if from_ply:
                 with np.errstate(over="ignore"):
-                    if np.array_equal(_decode(what, raw), now[what]):
-                        continue                       # as it was read
+                    new = _decode(what, raw) != now[what]
+                new = new.reshape(n, -1)
+                if what == "rot":
+                    new |= new.any(1, keepdims=True)   # the four parts are one value
+                if not new.any():
+                    continue                           # as it was read
                 if gs.get("sh_degree") and what == "rot":
                     notes.append("rotations were changed, the higher colour terms were not turned with them")
-            v = now[what]
+            else:
+                new = np.ones((n, len(names)), bool)
+            v = now[what].reshape(n, -1)
             if what == "rgb":
                 v = (v - 0.5) / _C0
             elif what == "opacity":
                 edge = 1.0 / 1024                      # 0 and 1 have no logit; this is below one step of 8 bits
-                if ((v < edge) | (v > 1 - edge)).any():
+                if (((v < edge) | (v > 1 - edge)) & new).any():
                     notes.append("opacity is limited to %g..%g: the format stores its logit" % (edge, 1 - edge))
                 v = np.clip(v, edge, 1 - edge)
-                v = np.log(v / (1 - v))[:, None]
+                v = np.log(v / (1 - v))
             elif what == "scale":
-                if (v <= 0).any():
+                if ((v <= 0) & new).any():
                     notes.append("sizes of 0 became 1e-12: the format stores the logarithm")
                 v = np.log(np.maximum(v, 1e-12))
-            c.update({k: v[:, j].astype("<f4") for j, k in enumerate(names)})
+            for j, k in enumerate(names):              # what was not changed keeps the bits of the file
+                kind = np.result_type(raw[k], np.float32) if from_ply else np.dtype(np.float32)
+                with np.errstate(over="ignore"):
+                    col = v[:, j].astype(kind)
+                if not np.isfinite(col).all():
+                    raise ValueError("%s: %s holds values that float32 cannot hold" % (op, what))
+                if what == "xyz":
+                    far = max(far, float(np.abs(col - v[:, j])[new[:, j]].max(initial=0.0)))
+                c[k] = np.where(new[:, j], col, raw[k]).astype(kind) if from_ply else col
+        if far:
+            notes.append("centres were rounded to float32, by up to %.2g" % far)
         order = [k for k in raw] if from_ply else [k for names in _RAW.values() for k in names]
         rec = np.zeros(n, [(k, np.asarray(c[k]).dtype.newbyteorder("<")) for k in order])
         for k in order:
@@ -340,16 +367,25 @@ def gs_write(gs: Mapping[str, Any], path: str) -> dict:
         if gs.get("sh_degree"):
             notes.append("a .splat holds one colour per Gaussian: the terms that change with the direction of view are left out")
         more = [k for k in raw if from_ply and not k.startswith("f_rest_") and k not in sum(_RAW.values(), ())
-                and k not in ("nx", "ny", "nz")]
+                and not (k in ("nx", "ny", "nz") and not np.any(raw[k]))]
         if more:
             notes.append("columns left out: " + ", ".join(more))
         rec = np.zeros((n, 32), np.uint8)
-        f = np.hstack([p, size]).astype("<f4")
+        with np.errstate(over="ignore"):
+            f = np.hstack([p, size]).astype("<f4")
+        if not np.isfinite(f).all():
+            raise ValueError("%s: centres or sizes do not fit into float32" % op)
+        if not np.array_equal(f, np.hstack([p, size])):
+            notes.append("centres and sizes were rounded to float32")
         rec[:, :24] = f.view(np.uint8).reshape(n, 24) if n else 0
         rec[:, 24:28] = np.rint(np.column_stack([color, opacity]) * 255)
         rec[:, 28:] = np.clip(np.rint(rot * 128 + 128), 0, 255)
-        if "rgba" in raw and np.array_equal(_splat_values(raw)["rot"], rot):
-            rec[:, 28:] = raw["rot"]
+        old = _splat_values(raw) if "rgba" in raw else None
+        if old is not None:
+            same = (old["rot"] == rot).all(1)
+            rec[same, 28:] = raw["rot"][same]
+        if old is None or not (same.all() and np.array_equal(np.c_[old["rgb"], old["opacity"]], np.c_[color, opacity])):
+            notes.append("a .splat holds colour, opacity and rotation in 8 bits each: they were rounded")
         blob = rec.tobytes()
     with open(src, "wb") as f:
         f.write(blob)
@@ -419,18 +455,27 @@ def _clumps(p, radius):
     from scipy.sparse.csgraph import connected_components
     from scipy.spatial import cKDTree
     # All points of one small cell are linked, so only one link per pair of cells has to be found.
-    cell = np.floor((p - p.min(0)) / (radius / np.sqrt(3) * (1 - 1e-9))).astype(np.int64)
+    # Counted from 0 and not from the smallest coordinate, so that a far point does not blur the others.
+    cell = np.floor(p / (radius / np.sqrt(3) * (1 - 1e-9))) + 0.0
     _, of = np.unique(cell, axis=0, return_inverse=True)
     of = of.reshape(-1)
+    order = np.argsort(of, kind="stable")
+    start = np.r_[0, np.cumsum(np.bincount(of))[:-1]]
+    q = p[order]
+    wide = np.linalg.norm(np.maximum.reduceat(q, start, 0) - np.minimum.reduceat(q, start, 0), axis=1) > radius
+    if wide.any():                                     # so far out that a cell is no more than rounding: point by point
+        of = np.unique(np.where(wide[of], len(wide) + np.arange(len(of)), of), return_inverse=True)[1].reshape(-1)
     order = np.argsort(of, kind="stable")
     count = np.bincount(of)
     start = np.r_[0, np.cumsum(count)[:-1]]
     q, m = p[order], len(count)
     middle = np.add.reduceat(q, start, 0) / count[:, None]
     far = np.sqrt(np.maximum.reduceat(((q - middle[of[order]]) ** 2).sum(1), start))
-    pairs = cKDTree(middle).query_pairs(radius + 2 * float(far.max()), output_type="ndarray")
+    blur = 16 * np.finfo(np.float64).eps * np.abs(middle).max(1)       # of the middles; these two steps only sort out
+    far = far + blur
+    pairs = cKDTree(middle).query_pairs((radius + 2 * float(far.max())) * (1 + 1e-12), output_type="ndarray")
     gap = np.linalg.norm(middle[pairs[:, 0]] - middle[pairs[:, 1]], axis=1)
-    pairs, gap = pairs[gap <= radius + far[pairs[:, 0]] + far[pairs[:, 1]]], None
+    pairs, gap = pairs[gap <= (radius + far[pairs[:, 0]] + far[pairs[:, 1]]) * (1 + 1e-12)], None
     link = np.zeros(len(pairs), bool)
     a, b = q[start[pairs[:, 0]]], q[start[pairs[:, 1]]]
     link |= np.linalg.norm(a - b, axis=1) <= radius
@@ -442,7 +487,8 @@ def _clumps(p, radius):
     group = connected_components(coo_matrix((np.ones(link.sum()), pairs[link].T), (m, m)), directed=False)[1][of]
     size = np.bincount(group)
     rank = np.empty(len(size), np.int64)
-    rank[np.lexsort((np.arange(len(size)), -size))] = np.arange(1, len(size) + 1)
+    first = np.unique(group, return_index=True)[1]       # of equally large ones the one that comes first in the rows
+    rank[np.lexsort((first, -size))] = np.arange(1, len(size) + 1)
     return rank[group], size[group]
 
 

@@ -34,7 +34,7 @@ import warnings
 import numpy as np
 from lazy_scipy import ndimage
 from backend_safe import require_finite
-from arrayform import points_n3 as _as_pts3
+from arrayform import no_masked as _no_masked, points_n3 as _as_pts3
 
 __all__ = ["synthesize_silhouette", "carve", "visual_hull", "look_at",
            "carve_look_at"]
@@ -76,6 +76,7 @@ def _project(points: np.ndarray, K: np.ndarray, R: np.ndarray,
 
 
 # --- public API ------------------------------------------------------------- #
+@_no_masked
 def synthesize_silhouette(points, K, R, t, size: Tuple[int, int],
                           *, fill: bool = True, dilate: int = 1) -> np.ndarray:
     """3-D 点群を (K,R,t) カメラへ射影し占有画素 True のシルエット(H,W bool)を返す。
@@ -149,6 +150,7 @@ def synthesize_silhouette(points, K, R, t, size: Tuple[int, int],
     return sil
 
 
+@_no_masked
 def carve(silhouettes: Sequence[np.ndarray], Ks: Sequence[np.ndarray],
           Rs: Sequence[np.ndarray], ts: Sequence[np.ndarray],
           bounds: Bounds, res: int) -> np.ndarray:
@@ -221,6 +223,7 @@ def carve(silhouettes: Sequence[np.ndarray], Ks: Sequence[np.ndarray],
     return occ.reshape(res, res, res)
 
 
+@_no_masked
 def visual_hull(silhouettes: Sequence[np.ndarray], Ks: Sequence[np.ndarray],
                 Rs: Sequence[np.ndarray], ts: Sequence[np.ndarray],
                 bounds: Bounds, res: int) -> np.ndarray:
@@ -251,6 +254,7 @@ def visual_hull(silhouettes: Sequence[np.ndarray], Ks: Sequence[np.ndarray],
 
 
 # --- convenience: multi-view GT 生成用のカメラ姿勢 --------------------------- #
+@_no_masked
 def look_at(eye, target=(0.0, 0.0, 0.0), up=(0.0, 0.0, 1.0)) -> Tuple[np.ndarray, np.ndarray]:
     """視点 eye から target を見る OpenCV カメラの (R, t) を作る(X_cam = R X + t)。
 
@@ -282,6 +286,7 @@ def look_at(eye, target=(0.0, 0.0, 0.0), up=(0.0, 0.0, 1.0)) -> Tuple[np.ndarray
     t = -R @ eye
     return R, t
 
+@_no_masked
 def carve_look_at(eye, target=(0.0, 0.0, 0.0), up=(0.0, 0.0, 1.0)):
     """``carve`` / ``synthesize_silhouette`` に渡せるカメラ姿勢 ``(R, t)`` を作る。
 

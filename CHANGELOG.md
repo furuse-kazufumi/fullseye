@@ -37,6 +37,30 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `signal_verdict`, `signal_result`: a write that fails | the error of the connection; "ok" could stay high | nothing new goes high and "ok" is set low; `DeviceError` (the first error is its `__cause__`) says when "ok" may still be high |
 | `signal_result(io, "NG")`, a Verdict, a dict, a list, NaN | the line of a good part | both lines low, then `ValueError` |
 | `signal_verdict` with another state on the line of "ok"; `signal_result` with `pass_pin == fail_pin` | accepted | all lines low, then `ValueError` |
+| functions on points, cameras and depth (`inertia_tensor`, `fit_plane`, `obb`, `project_points`, `triangulate`, ...) with masked values | the numbers under the mask were computed with | refused; a mask that hides nothing is no obstacle |
+| `run_tiled` with masked pixels; with an `out` that shares memory or file with the source | the hidden values; the result ran on from tile to tile | refused before anything is written |
+| `cloud_read` of `.npz`, `.npy`, `.xyz`, `.txt` with points without coordinates | refused | left out and counted in `notes`, `index` is the row in the file; `missing="error"` refuses |
+| `cloud_read` of a text file with 4, 5 or more than 6 columns | the further columns were lost | attributes `column_4`, ... |
+| `cloud_write` to `.pcd` with normals in float64 | rounded to float32 without a word | the same, and `notes` says so; `double=True` keeps them |
+
+### Clouds, Gaussians and tiles: corrections
+
+- `run_tiled`: the same bits as the whole picture also when a stage hands on float32, whole numbers or yes/no (`identity` before
+  `mean_box`, `std_filter`, `sk_otsu`, `sk_yen`, ...). Every operator that runs in tiles is compared for eight types.
+  A mean over a float16 picture is refused. Two channels of one array may be source and `out`.
+- `cloud_select_in` with a tilted box or a cylinder, `cloud_features`, `cloud_groups`, `gs_features` with `group`: a point far away no
+  longer changes what holds for the others. The room for rounding is worked out for each point. Clumps of equal size are numbered in
+  the order of their first Gaussian.
+- `cloud_write`, `cloud_read`: units such as `µm` survive `.pcd`; attributes called `r`, `Index` or `normal_x` come back as attributes
+  and not as colours, rows or normals; a varying or unusual fourth byte of a PCD colour is kept or named; whatever is rounded is
+  in `notes`.
+- `cloud_merge`: whole numbers of different types are joined without rounding (a label above 2^53 changed by 1), or refused if no
+  type holds them.
+- `gs_write`: a changed Gaussian no longer changes the stored values of the others. What `.splat` rounds to 8 bits, and centres that
+  float32 cannot hold exactly, are in `notes`.
+- `neighbor_distance`, `gap`, `gs_remove_floaters`: among points at one place, a point is no longer taken for its own neighbour.
+- `group_pixels` with a mask that selects nothing gives zeros; masked pixels count as missing. `group_label_convert` takes labels up
+  to 2147483647 on the way to `"cloud"`.
 
 ### Finding an object that is only partly visible
 

@@ -24,7 +24,7 @@ References (public literature — reimplemented, not derived from any product):
 from __future__ import annotations
 
 import numpy as np
-from arrayform import points_n3 as _pts3
+from arrayform import no_masked as _no_masked, points_n3 as _pts3
 
 __all__ = [
     "fit_plane", "fit_plane_ransac", "fit_sphere_ransac", "fit_cylinder_ransac",
@@ -74,6 +74,7 @@ def _consensus_floor(n: int, k: int, min_inliers, min_inlier_frac) -> int:
 
 
 # --- plane / primitive fitting ---------------------------------------------- #
+@_no_masked
 def fit_plane(points) -> np.ndarray:
     """Total-least-squares plane through all points (PCA).
 
@@ -89,6 +90,7 @@ def fit_plane(points) -> np.ndarray:
     return np.append(n, -n @ c)
 
 
+@_no_masked
 def fit_plane_ransac(points, thresh: float = 0.01, iters: int = 200, seed: int = 0):
     """Robust dominant-plane fit by RANSAC (Fischler & Bolles 1981).
 
@@ -124,6 +126,7 @@ def fit_plane_ransac(points, thresh: float = 0.01, iters: int = 200, seed: int =
     return plane, inliers
 
 
+@_no_masked
 def fit_sphere_ransac(points, thresh: float = 0.01, iters: int = 200, seed: int = 0,
                       min_inliers: int | None = None,
                       min_inlier_frac: float | None = None):
@@ -195,6 +198,7 @@ def fit_sphere_ransac(points, thresh: float = 0.01, iters: int = 200, seed: int 
     return best[1], float(best[2]), best[3]
 
 
+@_no_masked
 def fit_cylinder_ransac(points, normals=None, thresh: float = 0.01,
                         iters: int = 300, seed: int = 0,
                         min_inliers: int | None = None,
@@ -283,6 +287,7 @@ def fit_cylinder_ransac(points, normals=None, thresh: float = 0.01,
 
 
 # --- distances / ground removal --------------------------------------------- #
+@_no_masked
 def plane_distance(points, plane) -> np.ndarray:
     """Signed distance of each point to a plane ``[a,b,c,d]`` (unit normal assumed)."""
     P = _pts3(points)
@@ -292,6 +297,7 @@ def plane_distance(points, plane) -> np.ndarray:
     return P @ pl[:3] + pl[3]
 
 
+@_no_masked
 def height_above_plane(points, plane) -> np.ndarray:
     """Height of each point above a plane = signed distance along the plane's own
     (given) normal. The **caller** controls which way is 'up' by the orientation of
@@ -303,6 +309,7 @@ def height_above_plane(points, plane) -> np.ndarray:
     return plane_distance(points, plane)
 
 
+@_no_masked
 def remove_ground(points, thresh: float = 0.02, iters: int = 200,
                   max_slope_deg: float = 45.0, seed: int = 0):
     """Split a cloud into ground and non-ground by RANSAC-fitting the dominant
@@ -322,6 +329,7 @@ def remove_ground(points, thresh: float = 0.02, iters: int = 200,
 
 
 # --- clustering / region growing -------------------------------------------- #
+@_no_masked
 def euclidean_clusters(points, tol: float = 0.05, min_size: int = 10,
                        max_size: int | None = None, method: str = "exact"):
     """Euclidean cluster extraction (Rusu 2009): group points that are within
@@ -400,6 +408,7 @@ def euclidean_clusters(points, tol: float = 0.05, min_size: int = 10,
     return [order[starts[c]:starts[c + 1]] for c in components]
 
 
+@_no_masked
 def region_growing(points, normals=None, angle_deg: float = 15.0,
                    curv_thresh: float = 0.1, k: int = 16):
     """Smoothness-constraint region growing (Rabbani 2006).
@@ -452,6 +461,7 @@ def region_growing(points, normals=None, angle_deg: float = 15.0,
 
 
 # --- bounding volumes / sampling / filtering -------------------------------- #
+@_no_masked
 def aabb(points):
     """Axis-aligned bounding box. Returns ``(min (3,), max (3,))``.
 
@@ -472,6 +482,7 @@ def aabb(points):
     return P.min(0), P.max(0)
 
 
+@_no_masked
 def obb(points) -> dict:
     """Oriented bounding box by PCA.
 
@@ -509,6 +520,7 @@ def obb(points) -> dict:
     return {"center": center, "axes": axes, "extents": extents, "corners": corners}
 
 
+@_no_masked
 def crop_box(points, lo, hi):
     """Keep points inside the axis-aligned box ``[lo, hi]``. Returns
     ``(kept_points, mask)`` — a "passthrough"/region-of-interest crop of the cloud."""
@@ -521,6 +533,7 @@ def crop_box(points, lo, hi):
     return P[mask], mask
 
 
+@_no_masked
 def crop_sphere(points, center, radius: float):
     """Keep points within *radius* of *center*. Returns ``(kept_points, mask)``."""
     P = _pts3(points)
@@ -531,6 +544,7 @@ def crop_sphere(points, center, radius: float):
     return P[mask], mask
 
 
+@_no_masked
 def farthest_point_sampling(points, k: int, seed: int = 0) -> np.ndarray:
     """Farthest-point sampling (Eldar 1994): pick *k* points that spread out to
     cover the cloud, each maximally far from those already chosen.
@@ -589,6 +603,7 @@ def _farthest_point_sampling_norm(P, k, seed):
     return chosen
 
 
+@_no_masked
 def curvature(points, k: int = 16) -> np.ndarray:
     """Per-point surface variation ``lambda0 / (lambda0+lambda1+lambda2)`` over the
     ``k`` nearest neighbours (Pauly 2002) — a curvature estimate in [0, 1/3].
@@ -617,11 +632,13 @@ def curvature(points, k: int = 16) -> np.ndarray:
     return np.where(ok, ev[:, 0] / np.where(ok, tot, 1.0), 0.0)
 
 
+@_no_masked
 def centroid(points) -> np.ndarray:
     """Mean position of the cloud (3,)."""
     return _pts3(points).mean(0)
 
 
+@_no_masked
 def principal_axes(points):
     """PCA of the cloud. Returns ``(eigvals (3, descending), eigvecs (3,3 columns))``
     — the object's principal directions and their spread, e.g. for coarse pose."""

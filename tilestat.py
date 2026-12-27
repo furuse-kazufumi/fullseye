@@ -65,6 +65,12 @@ class active:
         return False
 
 
+def _like(x, *values):
+    """Numbers in the decimal type of *x*, in which NumPy computes when it has the whole image."""
+    kind = np.asarray(x).dtype
+    return tuple(kind.type(v) for v in values) if kind.kind == "f" else values
+
+
 def absmax(x) -> float:
     """``float(np.max(np.abs(x)))`` of the whole image."""
     c = _ctx()
@@ -100,8 +106,8 @@ def ptp(x) -> float:
     """``float(np.ptp(x))`` of the whole image."""
     if _ctx() is None:
         return float(np.ptp(x))
-    lo, hi = minmax(x)
-    return hi - lo
+    lo, hi = _like(x, *minmax(x))
+    return float(hi - lo)
 
 
 def mean(x) -> float:
@@ -113,7 +119,12 @@ def mean(x) -> float:
     c = _ctx()
     if c is None:
         return float(np.mean(x))
-    return c.stat("mean", (), x, None)
+    kind = np.asarray(x).dtype
+    if kind.kind == "f" and kind.itemsize not in (4, 8):
+        from tiled import TilingError
+        raise TilingError("run_tiled: the mean of a %s image cannot be repeated in tiles bit for bit; convert the image to "
+                          "float32 or float64 first" % kind)
+    return c.stat("mean", ("f4" if kind == np.float32 else "f8",), x, None)
 
 
 def std(x) -> float:
@@ -121,7 +132,7 @@ def std(x) -> float:
     if _ctx() is None:
         return float(np.std(x))
     d = x - mean(x)
-    return float(np.sqrt(mean(d * d)))           # the steps of ``np.std``
+    return float(np.sqrt(_like(x, mean(d * d))[0]))          # the steps of ``np.std``, in its type
 
 
 def histogram(x, bins: int, span):
@@ -129,10 +140,9 @@ def histogram(x, bins: int, span):
     c = _ctx()
     if c is None:
         return np.histogram(x, bins, span)
-    span = (float(span[0]), float(span[1]))
-    counts = c.stat("sum", (int(bins),) + span, x,
+    counts = c.stat("sum", (int(bins), float(span[0]), float(span[1])), x,
                     lambda core: np.histogram(core, bins, span)[0])
-    return counts, np.histogram_bin_edges(np.zeros(0), bins, span)
+    return counts, np.histogram_bin_edges(np.zeros(0, np.asarray(x).dtype), bins, span)
 
 
 def histogram_threshold(method, x) -> float:
@@ -144,9 +154,19 @@ def histogram_threshold(method, x) -> float:
     if _ctx() is None:
         return method(x)
     lo, hi = minmax(x)
+    if np.asarray(x).dtype.kind in "iu":                     # there scikit-image counts every level, without 256 bins
+        lo, n = int(lo), int(hi) - int(lo) + 1
+        if n > 2 ** 22:
+            from tiled import TilingError
+            raise TilingError("run_tiled: a threshold over %d whole-number levels would need a count for each; convert the "
+                              "image to float64 first" % n)
+        if n > 1:
+            counts = _ctx().stat("sum", ("levels", lo, n), x,
+                                 lambda core: np.bincount(core.ravel().astype(np.int64) - lo, minlength=n))
+            return method(hist=(counts, np.arange(lo, lo + n)))
     if lo == hi:
-        return method(np.full((1, 1), lo))
-    counts, edges = histogram(x, 256, (lo, hi))
+        return method(np.full((1, 1), lo, np.asarray(x).dtype))
+    counts, edges = histogram(x, 256, _like(x, lo, hi))      # NumPy takes the limits from x, in the type of x
     return method(hist=(counts, (edges[:-1] + edges[1:]) / 2.0))
 
 
@@ -157,12 +177,15 @@ def uniform_filter(x, size=3, mode="reflect"):
     bits of a pixel depend on every sample before it on the line.  A tile that restarts
     the sum differs by about 1e-16, which breaks bit identity.  In a tiled run the tiles
     are full-width strips; the vertical sum starts from the state of the strip above.
+    SciPy sums in float64 and stores each axis in the type of the image; so does this.
     """
     c = _ctx()
     if c is None:
         return ndimage.uniform_filter(x, size=size, mode=mode)
     sizes = tuple(int(s) for s in size) if np.iterable(size) else (int(size),) * 2
-    y = np.asarray(x, np.float64)
+    y = np.asarray(x)
     if sizes[0] > 1:
-        y = c.running_sum(y, sizes[0], mode)
+        total = c.running_sum(y.astype(np.float64, copy=False), sizes[0], mode)
+        # SciPy cuts the decimals off for yes/no as for whole numbers; NumPy would make every value above 0 a yes.
+        y = total.astype(np.uint8).astype(bool) if y.dtype == bool else total.astype(y.dtype, copy=False)
     return c.row_sum(y, sizes[1], mode) if sizes[1] > 1 else y
