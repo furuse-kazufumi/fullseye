@@ -85,6 +85,12 @@ def symbol_scene(symbol, *, quiet=None, bar_height=None, ink_gain=0.0, dot=None)
     ``dot`` (2-D only) draws each dark module as a disc of diameter ``dot`` modules
     (dot-peen / ink-jet marks) instead of a square.
     """
+    width, height, table = _symbol_table(symbol, quiet, bar_height, ink_gain, dot)
+    return width, height, lambda u, v: _is_dark(table, u, v)
+
+
+def _symbol_table(symbol, quiet, bar_height, ink_gain, dot):
+    """The symbol as plain arrays and numbers: ``(width, height, table)``; ``_is_dark(table, u, v)`` reads it."""
     op = "symbol_scene"
     kind, m = _symbol_kind(symbol, op)
     g = _num(ink_gain, "ink_gain", op, -0.9, 0.9)
@@ -99,20 +105,7 @@ def symbol_scene(symbol, *, quiet=None, bar_height=None, ink_gain=0.0, dot=None)
         q = 2.0 if quiet is None else _num(quiet, "quiet", op, 0.0)   # 縦の余白 / vertical margin
         Ht = Hb + 2.0 * q
         starts, ends = edges[0:-1:2], edges[1::2]
-
-        def dark(u, v):
-            inside_v = (v >= q) & (v <= q + Hb)
-            if g >= 0:
-                lo_u, hi_u = u + r, u - r       # 区間 [u-r, u+r] がバーに触れる
-                k = np.searchsorted(starts, lo_u, side="right") - 1
-                kk = np.clip(k, 0, starts.size - 1)
-                hit = (k >= 0) & (ends[kk] >= hi_u)
-            else:
-                k = np.searchsorted(starts, u - r, side="right") - 1
-                kk = np.clip(k, 0, starts.size - 1)
-                hit = (k >= 0) & (starts[kk] <= u - r) & (ends[kk] >= u + r)
-            return hit & inside_v
-        return W, Ht, dark
+        return W, Ht, ("bars", starts, ends, (q, Hb, g, r))
 
     mods = (np.asarray(m) != 0)
     R, C = mods.shape
@@ -122,38 +115,77 @@ def symbol_scene(symbol, *, quiet=None, bar_height=None, ink_gain=0.0, dot=None)
     pad = np.zeros((R + 4, C + 4), bool)
     pad[2:-2, 2:-2] = mods
     dd = _num(dot, "dot", op, 0.05, 2.0, allow_none=True)
+    return C + 2 * q, R + 2 * q, ("cells", pad, (q, g, r, dd))
+
+
+def _is_dark(table, u, v):
+    return _dark_bars(*table[1:], u, v) if table[0] == "bars" else _dark_cells(*table[1:], u, v)
+
+
+def _dark_bars(starts, ends, numbers, u, v):
+    q, Hb, g, r = numbers
+    inside_v = (v >= q) & (v <= q + Hb)
+    if g >= 0:
+        lo_u, hi_u = u + r, u - r       # 区間 [u-r, u+r] がバーに触れる
+        k = np.searchsorted(starts, lo_u, side="right") - 1
+        kk = np.clip(k, 0, starts.size - 1)
+        hit = (k >= 0) & (ends[kk] >= hi_u)
+    else:
+        k = np.searchsorted(starts, u - r, side="right") - 1
+        kk = np.clip(k, 0, starts.size - 1)
+        hit = (k >= 0) & (starts[kk] <= u - r) & (ends[kk] >= u + r)
+    return hit & inside_v
+
+
+def _dark_cells(pad, numbers, u, v):
+    q, g, r, dd = numbers
+    R, C = pad.shape[0] - 4, pad.shape[1] - 4
 
     def lookup(ii, jj):
         return pad[np.clip(ii + 2, 0, R + 3), np.clip(jj + 2, 0, C + 3)]
 
-    def dark(u, v):
-        x, y = u - q, v - q
-        if dd is not None:
-            rad = 0.5 * dd + 0.5 * g
-            i0, j0 = np.floor(y).astype(int), np.floor(x).astype(int)
-            out = np.zeros(np.shape(u), bool)
-            for di in (-1, 0, 1):
-                for dj in (-1, 0, 1):
-                    ii, jj = i0 + di, j0 + dj
-                    cy, cx = ii + 0.5, jj + 0.5
-                    out |= lookup(ii, jj) & ((x - cx) ** 2 + (y - cy) ** 2 <= rad * rad)
-            return out
-        if r == 0:
-            return lookup(np.floor(y).astype(int), np.floor(x).astype(int))
-        ia, ib = np.floor(y - r).astype(int), np.floor(y + r - 1e-12).astype(int)
-        ja, jb = np.floor(x - r).astype(int), np.floor(x + r - 1e-12).astype(int)
-        if g > 0:
-            out = np.zeros(np.shape(u), bool)
-            for ii in (ia, ib):
-                for jj in (ja, jb):
-                    out |= lookup(ii, jj)
-        else:
-            out = np.ones(np.shape(u), bool)
-            for ii in (ia, ib):
-                for jj in (ja, jb):
-                    out &= lookup(ii, jj)
+    x, y = u - q, v - q
+    if dd is not None:
+        rad = 0.5 * dd + 0.5 * g
+        i0, j0 = np.floor(y).astype(int), np.floor(x).astype(int)
+        out = np.zeros(np.shape(u), bool)
+        for di in (-1, 0, 1):
+            for dj in (-1, 0, 1):
+                ii, jj = i0 + di, j0 + dj
+                cy, cx = ii + 0.5, jj + 0.5
+                out |= lookup(ii, jj) & ((x - cx) ** 2 + (y - cy) ** 2 <= rad * rad)
         return out
-    return C + 2 * q, R + 2 * q, dark
+    if r == 0:
+        return lookup(np.floor(y).astype(int), np.floor(x).astype(int))
+    ia, ib = np.floor(y - r).astype(int), np.floor(y + r - 1e-12).astype(int)
+    ja, jb = np.floor(x - r).astype(int), np.floor(x + r - 1e-12).astype(int)
+    if g > 0:
+        out = np.zeros(np.shape(u), bool)
+        for ii in (ia, ib):
+            for jj in (ja, jb):
+                out |= lookup(ii, jj)
+    else:
+        out = np.ones(np.shape(u), bool)
+        for ii in (ia, ib):
+            for jj in (ja, jb):
+                out &= lookup(ii, jj)
+    return out
+
+
+def _coverage(table, Hinv, height, width, ss):
+    """Dark part of each pixel: ``ss`` x ``ss`` places in it, sent through ``Hinv`` to the plane of the symbol.
+
+    A few rows at a time: the picture as a whole needs many large arrays."""
+    sub = (np.arange(ss) + 0.5) / ss - 0.5
+    x = (np.arange(width)[:, None] + sub).reshape(1, -1)
+    out = np.empty((height, width))
+    rows = max(1, 60000 // (width * ss * ss))
+    for top in range(0, height, rows):
+        y = (np.arange(top, min(top + rows, height))[:, None] + sub).reshape(-1, 1)
+        u, v = _apply_h(Hinv, *np.broadcast_arrays(x, y))
+        dark = _is_dark(table, u, v).reshape(-1, ss, width, ss)
+        out[top:top + rows] = dark.sum(axis=(1, 3)) / (ss * ss)
+    return out
 
 
 def _homography(Wm, Hm, module_px, rotate_deg, tilt_deg, tilt_axis_deg, distance_ratio, offset):
@@ -230,7 +262,7 @@ def render_symbol(symbol, module_px=4.0, *, quiet=None, bar_height=None, rotate_
         ox, oy = (float(offset_px[0]), float(offset_px[1]))
     except (TypeError, IndexError, ValueError) as exc:
         raise ValueError("%s: offset_px must be (dx, dy)" % op) from exc
-    Wm, Hm, darkfn = symbol_scene(symbol, quiet=quiet, bar_height=bar_height, ink_gain=ink_gain, dot=dot)
+    Wm, Hm, table = _symbol_table(symbol, quiet, bar_height, ink_gain, dot)
     H = _homography(Wm, Hm, mpx, rot, tilt, tax, dr, (ox, oy))
     # キャンバス: 余白込みの四隅を写した外接箱 / canvas = bbox of the margin-expanded corners
     cu = np.array([-mm, Wm + mm, Wm + mm, -mm])
@@ -246,13 +278,7 @@ def render_symbol(symbol, module_px=4.0, *, quiet=None, bar_height=None, rotate_
     H = S @ H
     Hinv = np.linalg.inv(H)
     ss = int(supersample)
-    sub = (np.arange(ss) + 0.5) / ss - 0.5
-    cols = (np.arange(Wc)[None, :, None, None] + sub[None, None, None, :])
-    rows = (np.arange(Hc)[:, None, None, None] + sub[None, None, :, None])
-    X = np.broadcast_to(cols, (Hc, Wc, ss, ss))
-    Y = np.broadcast_to(rows, (Hc, Wc, ss, ss))
-    u, v = _apply_h(Hinv, X, Y)
-    cov = darkfn(u, v).mean(axis=(2, 3))
+    cov = _coverage(table, Hinv, Hc, Wc, ss)
     img = lt - (lt - dk) * cov
     if return_geometry:
         return {"image": img, "homography": H, "plane_size": (float(Wm), float(Hm)),
