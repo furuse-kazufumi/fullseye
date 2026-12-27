@@ -16,6 +16,23 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   the old start values too and returns the one with the lowest residual, so its residual is never
   larger than before; it makes six starts instead of three, so it can take up to twice as long.
 
+### Documentation
+
+- The colour capability page (`docs/capabilities/colour-and-delta-e.md`) told readers to pass linear
+  RGB to `rgb_to_lab`. `rgb_to_lab` (like `rgb_to_xyz` and `delta_e_map`) removes the sRGB transfer
+  curve itself and wants gamma-encoded sRGB; linear values have the curve removed twice (on real
+  photographs, a median colour difference of 15 and a largest of 28). The page now asks for
+  gamma-encoded sRGB and offers `linear_to_srgb` for linear values. `docs/CAPABILITIES.md` and
+  `docs/CAPABILITIES.en.md` need regenerating with `tools/gen_capabilities_index.py`.
+- `fiber_v_number` says that `na` is the theoretical NA from the refractive indices. A datasheet NA,
+  measured where the far field falls to 1 %, is larger: a standard single-mode fibre with its
+  datasheet NA of 0.14 came out multimode at 1310 nm (cutoff 1500 nm against a specified 1260 nm or
+  less). No value changes.
+- `envelope_spectrum` says that a large `local_prominence` shows a real periodic line, not a fault:
+  a healthy motor gave 85.5 (noise stays at 2.2-3.3) from a line at four times the shaft rate. Its
+  docstring asks to compare `peak_freq` with the bearing's defect frequencies and the shaft
+  harmonics. No value changes.
+
 ## 1.3.5 — 2026-12-27
 
 ### Defaults that changed since 1.3.4
