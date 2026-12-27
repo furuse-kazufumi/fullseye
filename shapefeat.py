@@ -2201,6 +2201,10 @@ def _corner_of(s):
 
 def _dist_to_polyline(Q, B):
     """The distance of each point of *Q* to the closed polyline *B* (its last point repeats the first)."""
+    import native_kernels
+    done = native_kernels.try_lists("polyline_distance", [Q, B], (), len(Q), bits=False)
+    if done is not None:
+        return done
     A, D = B[:-1], B[1:] - B[:-1]
     L2 = np.maximum(np.sum(D * D, 1), 1e-18)
     out = np.empty(len(Q))

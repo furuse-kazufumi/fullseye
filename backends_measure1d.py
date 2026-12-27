@@ -195,6 +195,10 @@ def _profile_edges(prof):
     ``sign`` = +1 rising (dark->bright), -1 falling (bright->dark).
     """
     p = np.asarray(prof, np.float64)
+    import native_kernels
+    done = native_kernels.try_lists("profile_edges", [p], (), 1 + 3 * p.size, bits=False) if p.size > 1 else None
+    if done is not None:
+        return [tuple(e) for e in done[1:1 + 3 * int(done[0])].reshape(-1, 3).tolist()]
     if p.size >= 3:
         p = ndimage.gaussian_filter1d(p, _SMOOTH_SIGMA, mode="nearest")
     g = np.gradient(p)

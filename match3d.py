@@ -3503,6 +3503,10 @@ def _zernike_eval(rho, theta, n_max):
     from math import factorial
     R = np.asarray(rho, dtype=np.float64).ravel()
     T = np.asarray(theta, dtype=np.float64).ravel()
+    import native_kernels
+    done = native_kernels.try_lists("zernike", [R, T], (n_max,), ((n_max + 1) * (n_max + 2) // 2, R.size), bits=False)
+    if done is not None:
+        return done, [(n, m) for n in range(n_max + 1) for m in range(-n, n + 1, 2)]
     rows, idx = [], []
     for n in range(n_max + 1):
         for m in range(-n, n + 1, 2):

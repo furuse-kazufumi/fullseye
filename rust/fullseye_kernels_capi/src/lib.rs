@@ -611,7 +611,10 @@ pub unsafe extern "C" fn fsk_thin_points(
 /// sigma), census (picture; height, width, window), path_costs (costs; height, width, depth, paths, two
 /// penalties), gradient_peaks (picture; height, width, row, column, scale), finder_marks (picture; height, width),
 /// group_marks (marks), mask_borders (mask; height, width), points_inside (points, sizes; row, column), hull (points),
-/// near_points (points; k).
+/// near_points (points; k), polyline_distance (points, line), window_scores (picture, template, corners; height, width
+/// of both), profile_edges (profile), curve_erode, curve_dilate (mask; height, width), gradient_descriptor (picture;
+/// height, width, row, column, angle, scale), point_features (points, normals, numbers; neighbours, bins), zernike
+/// (radius, angle; order), patches (picture, points; height, width, side).
 /// What `out` holds is written in `src/lists.rs` of the kernels. FSK_E_INDEX for an unknown name, FSK_E_SIZE when the sizes do
 /// not fit together.
 ///

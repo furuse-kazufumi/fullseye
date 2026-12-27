@@ -156,6 +156,10 @@ def _spfh(P, N, idx, bins):
     """Simplified Point Feature Histogram per point: bin the Darboux-frame angles
     (alpha, phi, theta) between a point and each neighbour into ``bins`` bins each."""
     M = P.shape[0]
+    import native_kernels
+    done = native_kernels.try_lists("point_features", [P, N, idx], (idx.shape[1], bins), (M, 3 * bins))
+    if done is not None:
+        return done
     out = np.zeros((M, 3 * bins))
     ea = np.linspace(-1.0, 1.0, bins + 1)
     et = np.linspace(-np.pi, np.pi, bins + 1)

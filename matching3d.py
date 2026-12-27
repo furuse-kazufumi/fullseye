@@ -167,6 +167,14 @@ def _harris_keypoints(img, k=0.04, thresh_rel=0.002, max_pts=400):
 
 
 def _descriptors(img, kps, patch=7):
+    import native_kernels
+    side, places = patch // 2 * 2 + 1, np.asarray(kps)
+    # the kernel looks at the whole picture first: not worth it for a few points
+    if 4 * len(places) * side * side >= img.size and img.dtype == np.float64 and places.ndim == 2 and places.shape[1] == 2 and places.dtype.kind == "i":
+        done = native_kernels.try_lists("patches", [img, places], (*img.shape, patch), 1 + len(places) * side * side, bits=False)
+        if done is not None and done[0]:
+            kept = np.all((places >= side // 2) & (places < np.array(img.shape) - side // 2), axis=1)
+            return done[1:1 + int(done[0]) * side * side].reshape(-1, side * side).copy(), places[kept]
     h = patch // 2; desc = []; valid = []
     for r, c in kps:
         if h <= r < img.shape[0] - h and h <= c < img.shape[1] - h:

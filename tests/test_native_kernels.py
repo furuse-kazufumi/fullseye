@@ -1055,8 +1055,12 @@ def _industry_calls():
     import blob2d
     import contours_xld
     import featmatch
+    import match3d
+    import matching
+    import matching3d
     import ocrclassic
     import optscene
+    import pointcloud
     import qrsym
     import segcontour
     import shapefeat
@@ -1099,7 +1103,36 @@ def _industry_calls():
         closed = [np.r_[p, p[:1] + (1e-9 if i % 4 == 0 else 0.0)] for p in parts[:4]]
         return tuple(contours_xld.test_xld_point({"cs": closed + parts[4:]}, *r.normal(0, 2, 2).round(i % 3)))
 
+    def scores(r, i):
+        x = _wide(r, i) + (0, 1e3, 0, 1e6)[i % 4]
+        h, w = (int(r.integers(1, n + 1)) for n in x.shape)
+        t, out = r.normal(0, 1, (h, w)), np.zeros(x.shape)
+        matching._ncc_exact_windows(out, x, t / np.linalg.norm(t), np.argwhere(np.ones((x.shape[0] - h + 1, x.shape[1] - w + 1)))[::3], h, w)
+        return out
+
+    def features(r, i):
+        p = r.normal(0, 1, (int(r.integers(3, 40)), 3)).round((0, 1, 9)[i % 3])
+        v = r.normal(0, 1, p.shape) if i % 2 else np.tile([0.0, 0.0, 1.0], (len(p), 1))
+        return pointcloud._spfh(p, v / np.linalg.norm(v, axis=1)[:, None], r.integers(0, len(p), (len(p), 6)), (11, 8, 1)[i % 3])
+
+    def descriptor(r, i):
+        x = _wide(r, i)
+        return featmatch._sift_descriptor(x, *(int(r.integers(0, n)) for n in x.shape), float(r.uniform(-7, 7)), float(r.uniform(0.5, 4)))
+
+    def patches(r, i):
+        x = _wide(r, i) + (0, 1e9)[i % 5 == 0]
+        return matching3d._descriptors(x, np.c_[r.integers(0, x.shape[0], 12), r.integers(0, x.shape[1], 12)], 1 + i % 6)
+
     return {
+        "polyline_distance": lambda r, i: shapefeat._dist_to_polyline(r.normal(0, 5, (20, 2)).round(i % 4), r.normal(0, 5, (int(r.integers(2, 30)), 2)).round(i % 4)),
+        "window_scores": scores,
+        "profile_edges": lambda r, i: tuple(np.ravel(backends_measure1d._profile_edges(np.repeat(r.integers(0, 3, 30), 1 + i % 5) / 2.0 if i % 2 else r.random(int(r.integers(2, 70)))))),
+        "curve_erode": lambda r, i: segcontour._si(_wide(r, i) > 0.3),
+        "curve_dilate": lambda r, i: segcontour._is(_wide(r, i) > 0.7),
+        "gradient_descriptor": descriptor,
+        "point_features": features,
+        "zernike": lambda r, i: match3d._zernike_eval(r.random(30), r.uniform(-4, 4, 30), i % 15)[0],
+        "patches": patches,
         "mask_borders": lambda r, i: tuple(contours_xld._trace_mask_boundaries(_wide(r, i) > r.uniform(0.1, 0.9))),
         "points_inside": inside,
         "hull": lambda r, i: blob2d._monotone_chain(r.normal(0, 2, (int(r.integers(1, 60)), 2)).round(i % 4)),
@@ -1125,7 +1158,9 @@ def _industry_calls():
 @needs_core
 @pytest.mark.parametrize("name", ["line_filter", "ellipse_feet", "polyline_thin", "map_median", "line_profile", "text_rows", "capsules",
                                   "otsu", "lbp_riu2", "level_set_area", "convex_region", "mirror_blur", "census", "path_costs", "gradient_peaks",
-                                  "finder_marks", "mask_borders", "points_inside", "hull"])
+                                  "finder_marks", "mask_borders", "points_inside", "hull", "polyline_distance",
+                                  "window_scores", "profile_edges", "curve_erode", "curve_dilate", "gradient_descriptor",
+                                  "point_features", "zernike", "patches"])
 def test_kernels_of_measuring_and_inspection_agree_with_python(name, monkeypatch):
     call, used = _industry_calls()[name], 0
 

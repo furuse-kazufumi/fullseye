@@ -13,8 +13,11 @@ mod capsules;
 mod census;
 mod co_occurrence;
 mod convex_region;
+mod curve_dilate;
+mod curve_erode;
 mod ellipse_feet;
 mod finder_marks;
+mod gradient_descriptor;
 mod gradient_peaks;
 mod grid_query;
 mod group_marks;
@@ -28,15 +31,21 @@ mod mask_borders;
 mod mirror_blur;
 mod near_points;
 mod otsu;
+mod patches;
 mod path_costs;
 mod piv_outliers;
+mod point_features;
 mod points_inside;
 mod polyline_crosses;
+mod polyline_distance;
 mod polyline_thin;
+mod profile_edges;
 mod profile_minima;
 mod splat;
 mod spline_basis;
 mod text_rows;
+mod window_scores;
+mod zernike;
 
 use crate::Error;
 
@@ -516,6 +525,158 @@ const KERNELS: &[Entry] = &[
             let one = product(&[n, k, 2])? / 2;
             need(out.len() == one || out.len() == 2 * one)?;
             if !near_points::kernel(w.lists[0], k, out) || !out.iter().all(|x| x.is_finite()) {
+                return Err(Error::Number);
+            }
+            Ok(())
+        },
+    },
+    // points, corners of a line; out: the distance of each point
+    Entry {
+        name: "polyline_distance",
+        takes: (2, 0),
+        finite: true,
+        kernel: |w, out| {
+            let (n, m) = (w.lists[0].len() / 2, w.lists[1].len() / 2);
+            need(
+                w.lists[0].len() == 2 * n && w.lists[1].len() == 2 * m && m >= 2 && out.len() == n,
+            )?;
+            polyline_distance::kernel(w.lists[0], w.lists[1], out);
+            Ok(())
+        },
+    },
+    // picture, template, corners (row, column) of windows; height, width of both; out: the score of each window
+    Entry {
+        name: "window_scores",
+        takes: (3, 4),
+        finite: true,
+        kernel: |w, out| {
+            let (height, width) = w.picture(0, w.lists[0].len())?;
+            let (h, wide, n) = (w.count(2)?, w.count(3)?, out.len());
+            need(h > 0 && wide > 0 && h <= height && wide <= width)?;
+            need(
+                w.lists[1].len() == product(&[h, wide])? && w.lists[2].len() == product(&[2, n])?,
+            )?;
+            let places: Vec<i64> = w.lists[2].iter().map(|&x| x as i64).collect();
+            let inside = |p: &[i64]| {
+                p[0] >= 0
+                    && p[1] >= 0
+                    && p[0] as usize <= height - h
+                    && p[1] as usize <= width - wide
+            };
+            need(places.chunks_exact(2).all(inside))?;
+            if !window_scores::kernel(w.lists[0], height, width, w.lists[1], h, wide, &places, out)
+            {
+                return Err(Error::Number);
+            }
+            Ok(())
+        },
+    },
+    // profile; out: the number of edges, then place, height and sign of each
+    Entry {
+        name: "profile_edges",
+        takes: (1, 0),
+        finite: true,
+        kernel: |w, out| {
+            let n = w.lists[0].len();
+            need(n >= 2 && out.len() == 1 + 3 * n)?;
+            profile_edges::kernel(w.lists[0], out);
+            Ok(())
+        },
+    },
+    // mask; height, width
+    Entry {
+        name: "curve_erode",
+        takes: (1, 2),
+        finite: true,
+        kernel: |w, out| {
+            let (height, width) = w.picture(0, w.lists[0].len())?;
+            need(out.len() == w.lists[0].len())?;
+            curve_erode::kernel(w.lists[0], height, width, out);
+            Ok(())
+        },
+    },
+    // mask; height, width
+    Entry {
+        name: "curve_dilate",
+        takes: (1, 2),
+        finite: true,
+        kernel: |w, out| {
+            let (height, width) = w.picture(0, w.lists[0].len())?;
+            need(out.len() == w.lists[0].len())?;
+            curve_dilate::kernel(w.lists[0], height, width, out);
+            Ok(())
+        },
+    },
+    // picture; height, width, row, column, angle, scale; out: 128 values, all 0 without any gradient
+    Entry {
+        name: "gradient_descriptor",
+        takes: (1, 6),
+        finite: true,
+        kernel: |w, out| {
+            let (height, width) = w.picture(0, w.lists[0].len())?;
+            let (y, x) = (w.count(2)?, w.count(3)?);
+            need(out.len() == 128 && y < height && x < width)?;
+            if !(1e-3..=1e4).contains(&w.settings[5]) {
+                return Err(Error::Number);
+            }
+            gradient_descriptor::kernel(
+                w.lists[0],
+                height,
+                width,
+                y,
+                x,
+                w.settings[4],
+                w.settings[5],
+                out,
+            );
+            Ok(())
+        },
+    },
+    // points, normals, numbers of the neighbours; neighbours of each point, bins; out: 3 * bins values of each point
+    Entry {
+        name: "point_features",
+        takes: (3, 2),
+        finite: true,
+        kernel: |w, out| {
+            let (n, k, bins) = (w.lists[0].len() / 3, w.count(0)?, w.count(1)?);
+            need(n > 0 && w.lists[0].len() == 3 * n && w.lists[1].len() == 3 * n && bins > 0)?;
+            need(w.lists[2].len() == product(&[n, k])? && out.len() == product(&[n, 3, bins])?)?;
+            need(w.lists[2].iter().all(|&i| (0.0..n as f64).contains(&i)))?;
+            let names: Vec<i64> = w.lists[2].iter().map(|&i| i as i64).collect();
+            if !point_features::kernel(w.lists[0], w.lists[1], &names, k, bins, out) {
+                return Err(Error::Number);
+            }
+            Ok(())
+        },
+    },
+    // radius, angle; highest order; out: every polynomial, one after the other
+    Entry {
+        name: "zernike",
+        takes: (2, 1),
+        finite: true,
+        kernel: |w, out| {
+            let (n, order) = (w.lists[0].len(), w.count(0)?);
+            if order > 12 {
+                return Err(Error::Number);
+            }
+            need(
+                w.lists[1].len() == n && out.len() == product(&[(order + 1) * (order + 2) / 2, n])?,
+            )?;
+            zernike::kernel(w.lists[0], w.lists[1], order, out);
+            Ok(())
+        },
+    },
+    // picture, points (row, column); height, width, side; out: the number of patches, then their values
+    Entry {
+        name: "patches",
+        takes: (2, 3),
+        finite: true,
+        kernel: |w, out| {
+            let (height, width) = w.picture(0, w.lists[0].len())?;
+            let (side, n) = (w.count(2)? / 2 * 2 + 1, w.lists[1].len() / 2);
+            need(w.lists[1].len() == 2 * n && out.len() == 1 + product(&[n, side, side])?)?;
+            let points: Vec<i64> = w.lists[1].iter().map(|&x| x as i64).collect();
+            if !patches::kernel(w.lists[0], height, width, &points, side, out) {
                 return Err(Error::Number);
             }
             Ok(())

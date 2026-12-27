@@ -774,6 +774,10 @@ _P2 = [np.eye(3, dtype=bool), np.array([[0, 1, 0]] * 3, dtype=bool), np.flipud(n
 
 def _si(u: np.ndarray) -> np.ndarray:
     """SI 作用素 = 4 本の線分の構造要素での収縮の最大(sup of inf)。"""
+    import native_kernels
+    done = native_kernels.try_lists("curve_erode", [u], u.shape, u.shape)
+    if done is not None:
+        return done != 0
     out = np.zeros(u.shape, bool)
     assert len(_P2) > 0
     for P in _P2:
@@ -783,6 +787,10 @@ def _si(u: np.ndarray) -> np.ndarray:
 
 def _is(u: np.ndarray) -> np.ndarray:
     """IS 作用素 = 4 本の線分の構造要素での膨張の最小(inf of sup)。"""
+    import native_kernels
+    done = native_kernels.try_lists("curve_dilate", [u], u.shape, u.shape)
+    if done is not None:
+        return done != 0
     out = np.ones(u.shape, bool)
     assert len(_P2) > 0
     for P in _P2:
