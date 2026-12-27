@@ -24,6 +24,16 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   not: without a card, when the card does not see one light all over, when a channel is clipped below 1, when 12-bit data sits in
   a 16-bit image. `not_checked` lists what the image cannot show. Mixed light that several cards show is refused; without cards it
   is only a warning, for 6 to 30 of 120 photographs under one light looked mixed too (Cube++, CC BY 4.0).
+- **Clipped parts are said.** A well read light does not bring back a colour that was cut off: the result counts and places the
+  pixels clipped in the picture and those that go above 1 (`clipped`), `white_balance` warns above 0.1 % of the pixels, and
+  `return_info=True` gives their mask.
+- The card itself is checked for a second light in a pattern as fine as the shadows of slats, for a channel that stops at one
+  value below full scale, and for being too dark to read; a black card among several no longer hides that the others disagree,
+  in any order of the labels. On 600 drawn pictures each: a low cap passed without a word 0 times, fine shadows 9 times (each time
+  the light was right to 0.1 degrees); a good card in plain noise was turned down 0 times, after a JPEG 26, after strong noise
+  reduction 83 (its coloured blotches look like a second light).
+- `full_scale=` says which value stands for 1: 4095 for 12-bit data in a 16-bit image, 65535 for a 16-bit picture that is only
+  dark. Without it such an sRGB picture is not fit for a pass / fail, as the values do not tell the two apart; a linear one is.
 - **A card does not undo another type of lamp.** 42 surfaces with measured reflectances, perfectly corrected by the card, still
   differ from daylight by Delta E 2000 0.9 (D50), 1.7 (white LED), 5.6 (fluorescent FL2) and 5.7 (incandescent) in the median. Of
   120 parts judged with a limit of 3, 114 kept their verdict under D50, 46 under incandescent light; compared with a good part

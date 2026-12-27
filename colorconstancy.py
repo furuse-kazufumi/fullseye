@@ -29,8 +29,19 @@ It refuses or warns where a single colour of light cannot be read:
   under one light (Cube++) 6 to 30 were taken for mixed, depending on the method, so ``white_balance`` warns there
   and goes on;
 * a card that does not see one light all over (another light's shadow, a reflection of the part, a mask that is off
-  the card), a flat top below ``saturation`` (a picture that clips at 235 of 255), 10 to 14 bit data in a 16-bit
-  image: a note, and ``for_pass_fail`` False. What the image cannot show is listed in ``not_checked``.
+  the card), also in a pattern as fine as the shadows of slats; a flat top below ``saturation`` (a picture that clips at
+  235 of 255); a card too dark to read, which is left out of the comparison of several: a note, and ``for_pass_fail``
+  False. What the image cannot show is listed in ``not_checked``;
+* an integer image whose values would fit a smaller scale (12-bit data in 16 bit, or a dark 16-bit picture: the values do
+  not tell). ``full_scale=`` settles it: 4095, or 65535. Without it an sRGB image is not fit for a pass / fail, because
+  the wrong scale bends its colours; in linear data the scale cancels, and only a card near the smaller scale's end is.
+
+Of 600 drawn pictures of a good card each, 0 were turned down with plain noise, 26 after a JPEG (quality 75 to 97) and 83
+after strong noise reduction: its coloured blotches look like a second light. Use the camera's raw or lightly processed
+picture.
+
+``for_pass_fail`` is about the light. A part can be clipped under a well read light: ``clipped`` counts such pixels and
+says where they are, and ``white_balance`` warns.
 
 ``white_balance(rgb, illuminant)`` applies the correction, and with ``card_value=`` also brings the card to a fixed
 brightness, so that a change of the exposure goes too.
@@ -58,14 +69,32 @@ _MIXED_P = 0.002
 #: under one light. One degree is about 0.4 Delta E 2000 (D65 against D50: 11 degrees, 4.3).
 _CARD_DEG = 1.0
 
+#: A channel of a grey card is clipped when the others scatter by this many times what its own pile-up allows.
+_WIDER = 3.0
+
+#: Codes by which the mean colour of a group of pixels may be off: rounding does 0.5 at most, a JPEG more (quality 75: 2.5).
+_ROUNDING = 2.5
+
 _METHODS = ("reference", "gray_world", "shades_of_gray", "gray_edge", "white_patch")
 
 
-def _rgb(a, op, name="rgb"):
+#: The full scales that pictures come in, 8 to 16 bit.
+_SCALES = (255, 1023, 4095, 16383, 65535)
+
+
+def _rgb(a, op, name="rgb", full_scale=None):
     x = np.asarray(a)
     if x.ndim != 3 or x.shape[2] != 3 or x.shape[0] < 2 or x.shape[1] < 2:
         raise ValueError("%s: %s must be an (H, W, 3) image (got shape %s)" % (op, name, getattr(x, "shape", None)))
-    if np.issubdtype(x.dtype, np.integer):
+    if full_scale is not None:
+        if isinstance(full_scale, bool) or not (isinstance(full_scale, (int, float, np.integer, np.floating))
+                                                and 0 < full_scale < math.inf):
+            raise ValueError("%s: full_scale must be a positive number, the value that stands for 1 (got %r)"
+                             % (op, full_scale))
+        if x.max() > full_scale:
+            raise ValueError("%s: the largest value of %s is %g, above full_scale=%g" % (op, name, x.max(), full_scale))
+        x = x.astype(np.float64) / float(full_scale)
+    elif np.issubdtype(x.dtype, np.integer):
         x = x.astype(np.float64) / np.iinfo(x.dtype).max
     x = np.asarray(x, dtype=np.float64)
     if not np.all(np.isfinite(x)) or x.min() < -1e-6 or x.max() > 1 + 1e-6:
@@ -87,6 +116,34 @@ def _from_linear(x, encoding):
         return x
     import gfx2d                                                          # noqa: PLC0415
     return gfx2d.linear_to_srgb(np.clip(x, 0.0, 1.0))
+
+
+def _code_step(raw, x, full_scale):
+    """The distance of two neighbouring codes in *x* (0: not rounded, as far as the values show)."""
+    if np.issubdtype(raw.dtype, np.integer):
+        return 1.0 / float(np.iinfo(raw.dtype).max if full_scale is None else full_scale)
+    for t in _SCALES:
+        if np.all(np.abs(x * t - np.rint(x * t)) < 1e-6 * max(1.0, t / 255.0)):
+            return 1.0 / t
+    return 0.0
+
+
+def _lin_step(level, step, encoding):
+    """What one code *step* is in linear light at the linear *level* (array)."""
+    if encoding == "linear" or step == 0:
+        return np.full(np.shape(level), float(step))
+    v = np.asarray(level, float)
+    v = _from_linear(np.repeat(v.reshape(1, -1, 1), 3, axis=2), encoding)[0, :, 0].reshape(v.shape)
+    return step * np.where(v <= 0.04045, 1 / 12.92, 2.4 / 1.055 * ((v + 0.055) / 1.055) ** 1.4)
+
+
+def _where(bad):
+    """How many pixels, which channels and where, of an (H, W, 3) boolean image."""
+    any_ = bad.any(axis=2)
+    n = int(any_.sum())
+    r, c = np.nonzero(any_)
+    return {"count": n, "share": n / any_.size, "by_channel": [int(v) for v in bad.sum(axis=(0, 1))],
+            "box": (int(r.min()), int(c.min()), int(r.max()) + 1, int(c.max()) + 1) if n else None}
 
 
 def _gauss_grad(ch, sigma):
@@ -170,7 +227,7 @@ def _card_check(lin, sel):
     k = [min(3, (v.max() - v.min() + 1) // 3) for v in (r, c)]
     pid = ((r - r0) * k[0] // (r.max() - r0 + 1)) * k[1] + (c - c0) * k[1] // (c.max() - c0 + 1)
     pc = [px[pid == i] for i in range(k[0] * k[1])]
-    pc = [(q.mean(0), err(q)) for q in pc if len(q) >= 9 and np.all(q.mean(0) > 0)]
+    pc = [(q.mean(0), err(q)) for q in pc if len(q) >= 9 and np.any(q.mean(0) > 0)]     # a channel may be dark
     best, noise = float("nan"), float("nan")
     for i in range(len(pc)):
         for j in range(i + 1, len(pc)):
@@ -178,6 +235,68 @@ def _card_check(lin, sel):
             if not d <= best:
                 best, noise = d, 3.0 * (pc[i][1] + pc[j][1])
     return best, noise, err(px), m
+
+
+def _no_light(px):
+    """Is there no light to read on these linear pixels: none, or the brightest channel is at 0 on over 30 % of them
+    (noise around black, cut off at 0, reads as a light of its own)?"""
+    return len(px) == 0 or float((px[:, int(np.argmax(px.mean(0)))] <= 0).mean()) > 0.3
+
+
+def _two_lights(lin, sel, step, encoding):
+    """Do the pixels of one card fall into two groups of different light, however finely they are interleaved?
+    -> (found, angle_deg, limit_deg).
+
+    The pieces of ``_card_check`` each average a fine pattern (the shadows of slats) to the same mixture. Here the
+    chromaticities of small blocks (1 x 1, 2 x 2, 4 x 4, 1 x 8, 8 x 1) are split in two along their main axis where the
+    groups are best separated. Noise splits too, but the two halves of one hump lie about 2.7 times their inner scatter
+    apart, whatever the noise's size and reach; two groups count from ``3 + 16 / sqrt(blocks)`` times on (above the
+    99.9 % point of Gaussian, heavy-tailed and blurred noise), more than ``_CARD_DEG`` apart, more than the rounding to
+    codes can do, and when they move the card's light by more than 0.1 degrees. ``limit_deg``: two lights closer than
+    this do not show in the card's noise."""
+    r, c = np.nonzero(sel)
+    box = (slice(r.min(), r.max() + 1), slice(c.min(), c.max() + 1))
+    q, s = lin[box], sel[box]
+    whole = lin[sel].mean(0)
+    axis = whole / np.linalg.norm(whole)
+    best, limit = 0.0, float("nan")
+    for a, b in ((1, 1), (2, 2), (4, 4), (1, 8), (8, 1)):
+        h, w = q.shape[0] // a, q.shape[1] // b
+        if h * w < 24:
+            continue
+        ok = s[:h * a, :w * b].reshape(h, a, w, b).all(axis=(1, 3))
+        m = q[:h * a, :w * b].reshape(h, a, w, b, 3).mean(axis=(1, 3))[ok]
+        nrm = np.linalg.norm(m, axis=1)
+        m, nrm = m[nrm > 0], nrm[nrm > 0]
+        if len(m) > 40000:
+            pick = np.random.default_rng(0).choice(len(m), 40000, replace=False)
+            m, nrm = m[pick], nrm[pick]
+        n = len(m)
+        if n < 24:
+            continue
+        u = m / nrm[:, None]
+        u = u - (u @ axis)[:, None] * axis                                # across the card's light: radians, nearly
+        u = u - u.mean(0)
+        t = u @ np.linalg.eigh(u.T @ u)[1][:, -1]
+        o = np.argsort(t, kind="stable")
+        t, m = t[o], m[o]
+        k = np.arange(1, n)
+        low = np.cumsum(t)[:-1]                                           # t sums to 0
+        i = int(np.argmax(low ** 2 / (k * (n - k)))) + 1                  # the split with the least scatter inside
+        inner = math.sqrt(max(float(np.sum((t[:i] - t[:i].mean()) ** 2) + np.sum((t[i:] - t[i:].mean()) ** 2)), 0.0)
+                          / (n - 2))
+        need = (3.0 + 16.0 / math.sqrt(n)) * math.degrees(inner)
+        limit = np.fmin(limit, max(need, _CARD_DEG))
+        if min(i, n - i) < max(4, 0.05 * n):
+            continue
+        g = [m[:i].mean(0), m[i:].mean(0)]
+        d = _angle_deg(g[0], g[1])
+        rounding = sum(_ROUNDING * math.degrees(float(np.linalg.norm(_lin_step(v, step, encoding)) / np.linalg.norm(v)))
+                       for v in g)
+        shift = _angle_deg(m.mean(0), g[int(n - i > i)])
+        if d > max(_CARD_DEG, need, rounding) and shift > 0.1:
+            best = max(best, d)
+    return best > 0, best, float(limit)
 
 
 def _mixed_trend(lin, use, method, p, percentile, tiles, mixed_deg):
@@ -223,38 +342,96 @@ def _mixed_trend(lin, use, method, p, percentile, tiles, mixed_deg):
     return out
 
 
-def _flat_top(x, look, saturation):
+def _flat_top(x, lin, look, saturation, step, encoding, levels):
     """The channels that clip below *saturation* on the looked-at pixels: over a fifth of them sit at exactly the
-    image's largest value of that channel while the other channels still vary there."""
+    image's largest value of that channel while the others still vary there.
+
+    With *levels* (``_clip_levels``) the pixels are of one grey card, and its channels should scatter alike. A Gaussian
+    that has a share f of n pixels on its top code and none above is narrower than ``1 / (z(1 - 1 / n) + z(f))`` codes: it
+    is clipped when both others scatter by what would be 3 times that here, or brighten together by it, or when a second
+    channel stops at the same value and the third does. The count of distinct codes does not enter: three are enough. A value where the whole image is
+    clipped counts as well. On a scene (*levels* None) nothing ties the channels; the others must show 4 values or more."""
+    from statistics import NormalDist                                     # noqa: PLC0415
     out = []
     top = x.max(axis=(0, 1))
-    px = x[look]
-    for c in range(3):
-        at = px[:, c] >= top[c]
-        if 0 < top[c] < saturation and at.mean() > 0.2:
-            others = px[at][:, [i for i in range(3) if i != c]]
-            if min(len(np.unique(others[:, 0])), len(np.unique(others[:, 1]))) >= 4:
+    px, li = x[look], lin[look]
+    at = px >= top
+    share = at.mean(0)
+    pinned = (top > 0) & (top < saturation) & (share > 0.2)
+    for c in np.nonzero(pinned)[0]:
+        o = [i for i in range(3) if i != c]
+        q = li[at[:, c]]
+        if levels is None:
+            if min(len(np.unique(q[:, i])) for i in o) >= 4:
                 out.append("RGB"[c])
+            continue
+        n, level = len(px), float(q[0, c])
+        z = NormalDist().inv_cdf
+        most = 1.0 / (z(1 - 1 / n) + z(min(share[c], 1 - 1 / n)))         # codes
+        mean = np.maximum(q.mean(0), 1e-300)
+        var = np.maximum(q.var(0) - _lin_step(mean, step, encoding) ** 2 / 12, 0)            # without the rounding's own
+        code = max(float(_lin_step(level, step, encoding)), 1e-3 * level)
+        here = np.sqrt(var) * np.minimum(1.0, level / mean) / code
+        u, v = q[:, o[0]] / mean[o[0]] - 1, q[:, o[1]] / mean[o[1]] - 1
+        shade = math.sqrt(max(float(np.mean(u * v)), 0.0)) * level / code              # what both others do together
+        twin = [i for i in o if pinned[i] and top[i] == top[c]]
+        seen = max(here[[i for i in o if i not in twin[:1]]].min(), shade)
+        if levels[c] < saturation or (len(q) >= 9 and seen >= _WIDER * most):
+            out.append("RGB"[c])
     return out
 
 
+def _clip_levels(x, saturation, step):
+    """The value at which each channel of the image counts as clipped: *saturation*, or below it the channel's largest
+    value when many pixels (0.1 %, 9 or more) of different colours pile up there, 4 times what a code holds on average on
+    the 4 codes below it: no surface does that."""
+    out = np.full(3, float(saturation))
+    for c in range(3):
+        top = x[..., c].max()
+        if 0 < top < saturation:
+            q = x[x[..., c] >= top]
+            below = 0 if step == 0 else np.count_nonzero(x[..., c] >= top - 4.5 * step) - len(q)
+            if len(q) >= max(9, 1e-3 * x.shape[0] * x.shape[1], below):
+                if min(len(np.unique(q[:, i])) for i in range(3) if i != c) >= 4:
+                    out[c] = top
+    return out
+
+
+def _clip_info(x, lin, light, k, levels):
+    """What clipping takes from the picture *x* when *light* is divided out -> (dict, (H, W) mask, uncut output)."""
+    out = lin * (k / np.asarray(light))[None, None, :]
+    was, over = x >= levels, out > 1.0 + 1e-9
+    d = _where(was | over)
+    d.update(input=_where(was), output=_where(over))
+    return d, (was | over).any(axis=2), out
+
+
 def illuminant_estimate(rgb, method=None, *, reference=None, encoding="srgb", p=6.0, sigma=1.0,
-                        percentile=99.0, saturation=0.98, mask=None, tiles=4, mixed_deg=3.0):
+                        percentile=99.0, saturation=0.98, mask=None, tiles=4, mixed_deg=3.0, full_scale=None):
     """The colour of the light in *rgb* -> dict (see the module text).
 
     ``method`` defaults to ``"reference"`` when ``reference=`` is given and to ``"gray_world"`` otherwise.
 
     Returns ``illuminant`` (linear RGB, green = 1), ``gains`` (``1 / illuminant``), ``method``, ``encoding``,
     ``for_pass_fail`` (True only from a card with nothing wrong found: False means for looks, not for judging a
-    part's colour; the first of the ``notes`` says why), ``card`` (from a reference: ``level``, the mean linear RGB;
-    ``uncertainty_deg``, one standard error of the light; ``spread_deg``, how far apart the lights on pieces of one
-    card are), ``saturated_share`` (of the pixels looked at), ``mixed`` (``detected``, ``spread_deg`` and, without a
+    part's colour; the first of the ``notes`` says why, or what cannot be told), ``card`` (from a reference: ``level``, the
+    mean linear RGB; ``unreadable``, the labels of cards too dark to read; ``uncertainty_deg``, one standard error of the
+    light; ``spread_deg``, how far apart the lights on pieces of one card are; ``two_lights_deg``, how far apart two lights
+    in a fine pattern on it are, 0 when none is found, and ``two_lights_limit_deg``, what the noise would hide),
+    ``clipped`` (the pixels of the whole image that lose their colour: ``count``, ``share``, ``by_channel``, ``box`` = first
+    row, first column, last row + 1, last column + 1, or None; the same under ``input``, clipped in the picture, and
+    ``output``, above 1 once the light is taken out), ``clip_levels`` (per channel, where the picture counts as clipped),
+    ``full_scale``, ``saturated_share`` (of the pixels looked at), ``mixed`` (``detected``, ``spread_deg`` and, without a
     reference, ``p_value`` and ``map``: the pieces' lights, NaN where a piece had nothing; with several references
-    ``lights`` in the order of ``labels``; None with one reference or ``tiles=1``), ``notes``, ``checked`` and
+    ``lights`` in the order of ``labels``, NaN for an unreadable card; None with one reference or ``tiles=1``), ``notes``, ``checked`` and
     ``not_checked`` (what this image cannot show).
+
+    ``full_scale`` is the pixel value that stands for 1, the sensor's upper limit: 4095 for 12-bit data in a 16-bit image,
+    65535 to say that a dark 16-bit picture uses the whole scale. Default: the dtype's largest value; floats are in [0, 1].
+    For an sRGB picture that stops at 235 of 255 the curve still belongs to 255: use ``saturation=235 / 255`` there.
     """
     op = "illuminant_estimate"
-    x = _rgb(rgb, op)
+    x = _rgb(rgb, op, full_scale=full_scale)
     if method is None:
         method = "gray_world" if reference is None else "reference"
     if method not in _METHODS:
@@ -301,18 +478,36 @@ def illuminant_estimate(rgb, method=None, *, reference=None, encoding="srgb", p=
             raise ValueError("%s: %.0f %% of the reference%s is saturated (a channel at %g or more): its colour is "
                              "lost; lower the exposure"
                              % (op, 100 * sv, "" if n_ref == 1 else " (card %d)" % v, saturation))
-    flat = _flat_top(x, look, float(saturation))
+    raw = np.asarray(rgb)
+    step = _code_step(raw, x, full_scale)
+    grey = method == "reference"                         # each card by itself: two cards may be under two lights
+    levels = _clip_levels(x, float(saturation), step)
+    seen = [_flat_top(x, lin, look & (ref_lab == v), float(saturation), step, encoding, levels) for v in labels] if grey \
+        else [_flat_top(x, lin, look, float(saturation), step, encoding, None)]
+    flat = [c for c in "RGB" if any(c in f for f in seen)]
     if flat:
         bad.append("channel %s stops at one value below saturation=%g on over a fifth of the pixels looked at: it looks "
                    "clipped there and the light's colour is wrong; lower the exposure, or saturation= to just below "
                    "that value (%s)" % (" and ".join(flat), saturation,
                                         ", ".join("%.3f" % x[..., "RGB".index(c)].max() for c in flat)))
-    raw = np.asarray(rgb)
-    if np.issubdtype(raw.dtype, np.integer) and np.iinfo(raw.dtype).max >= 32767 and raw.max() <= 16383:
-        top = next(t for t in (1023, 4095, 16383) if raw.max() <= t)
-        bad.append("the largest value of this %s image is %d: if it holds %d-bit data, divide by %d yourself, for "
-                   "it was scaled by %d here, which hides saturation and bends sRGB values"
-                   % (raw.dtype, raw.max(), int(math.log2(top + 1)), top, np.iinfo(raw.dtype).max))
+    unsure = None
+    if full_scale is None and np.issubdtype(raw.dtype, np.integer):
+        most, full = int(raw.max()), int(np.iinfo(raw.dtype).max)
+        fits = [t for t in _SCALES if most <= t and t <= full // 2]       # a smaller scale that would hold it all
+        if fits and (full > 65535 or most <= 16383):
+            unsure = "the largest value of this %s image is %d, and it was scaled by %d here" % (raw.dtype, most, full)
+            say = ("if it holds %d-bit data, divide by %d or give full_scale=%d; if it is only dark, full_scale=%d says so"
+                   % (int(math.log2(fits[0] + 1)), fits[0], fits[0], full))
+            near = float(np.any(raw[look] >= saturation * fits[0], axis=1).mean())
+            if encoding != "linear":                    # the wrong scale bends the sRGB curve
+                bad.append("cannot tell whether the light's colour is right: %s; %s. A wrong scale bends sRGB values"
+                           % (unsure, say))
+            elif near > 0.01:                           # linear: the scale cancels, unless it hides a saturation
+                bad.append("cannot tell whether the light's colour is right: %s; %.0f %% of the pixels looked at would be "
+                           "saturated at %d; %s" % (unsure, 100 * near, fits[0], say))
+            else:
+                unsure += ", which does not change the light's colour, but saturation at a lower value would go unseen: " \
+                          + say
     if share > 0.05:
         notes.append("%.0f %% of the pixels looked at are saturated and were left out; the light's colour rests on "
                      "the rest" % (100 * share))
@@ -320,27 +515,53 @@ def illuminant_estimate(rgb, method=None, *, reference=None, encoding="srgb", p=
     if method == "gray_edge":
         fld, clean = _edge_field(lin, sat, float(sigma))
         use = use & clean
+    if method == "reference":
+        dark = [v for v in labels if _no_light(lin[use & (ref_lab == v)])]
+        for v in dark:
+            bad.append("%s is too dark to read a light from it (black, or lost in the noise at 0)%s"
+                       % ("the card" if n_ref == 1 else "card %d" % v,
+                          "" if n_ref == len(dark) else "; it was left out and compared with no other card"))
+        if 0 < len(dark) < n_ref:
+            use = use & ~np.isin(ref_lab, dark)
     e = _estimate(fld, use, method, float(p), float(percentile))
     if e is None:
         raise ValueError("%s: no unsaturated pixel with all three channels above 0 is left to read the light from"
                          % op)
     mixed = card = None
     if method == "reference":
-        per = [_card_check(lin, use & (ref_lab == v)) for v in labels]
-        card = {"labels": labels, "level": lin[use].mean(0), "uncertainty_deg": max(q[2] for q in per),
-                "spread_deg": max((q[0] for q in per if q[0] == q[0]), default=float("nan"))}
-        for v, (sp, noise, se, _) in zip(labels, per):
+        read = [v for v in labels if v not in dark] or labels
+        per = {v: _card_check(lin, use & (ref_lab == v)) for v in read}
+        two = {v: _two_lights(lin, use & (ref_lab == v), step, encoding) for v in read}
+        card = {"labels": labels, "unreadable": dark, "level": lin[use].mean(0),
+                "uncertainty_deg": max(q[2] for q in per.values()),
+                "spread_deg": max((q[0] for q in per.values() if q[0] == q[0]), default=float("nan")),
+                "two_lights_deg": max(q[1] for q in two.values()),
+                "two_lights_limit_deg": max((q[2] if q[2] == q[2] else math.inf) for q in two.values())}
+        for v, (sp, noise, se, m) in per.items():
             who = "the card" if n_ref == 1 else "card %d" % v
             if sp > _CARD_DEG and sp > noise:
                 bad.append("%s does not see one light: its pieces read lights %.1f degrees apart. A shadow or a second "
                            "light on it, a reflection of the part, or a mask that is partly off the card" % (who, sp))
+            elif two[v][0] and not flat:                 # a clipped channel makes two groups as well
+                bad.append("%s does not see one light: its pixels fall into two groups %.1f degrees apart. The fine shadow "
+                           "of a grid or slats under a second light, a pattern, or something on the card"
+                           % (who, two[v][1]))
             if se > 0.5:
                 bad.append("%s is small or noisy: one standard error of the light is %.1f degrees; more pixels or more "
                            "light" % (who, se))
+            zero = lin[use & (ref_lab == v)] <= 0
+            if v not in dark and zero.mean(0).max() > 0.05:
+                bad.append("%s is too dark in channel %s: %.0f %% of its pixels are at 0 there and pull the light's colour; "
+                           "more light" % (who, "RGB"[int(zero.mean(0).argmax())], 100 * zero.mean(0).max()))
     if method == "reference" and n_ref >= 2:
-        lights = np.array([q[3] / q[3][1] for q in per])
-        spread = max(_angle_deg(lights[i], lights[j]) for i in range(n_ref) for j in range(i + 1, n_ref))
-        det = bool(spread > mixed_deg)
+        lights = np.full((n_ref, 3), np.nan)             # in the order of labels; NaN: nothing to read there
+        for i, v in enumerate(labels):
+            if v in per and per[v][3][1] > 0:
+                lights[i] = per[v][3] / per[v][3][1]
+        pairs = [(_angle_deg(per[a][3], per[b][3]), 3.0 * (per[a][2] + per[b][2]))
+                 for i, a in enumerate(read) for b in read[i + 1:] if a not in dark and b not in dark]
+        spread = max((d for d, _ in pairs), default=float("nan"))
+        det = any(d > mixed_deg and d > noise for d, noise in pairs)      # more than the cards' own noise
         if det:
             bad.append("the references see light of different colours (%.1f degrees apart, more than %g): the "
                          "scene has mixed light and one gain cannot fit all of it; white_balance refuses this "
@@ -371,16 +592,36 @@ def illuminant_estimate(rgb, method=None, *, reference=None, encoding="srgb", p=
         if n_ref == 1:
             not_checked.append("mixed light: one card sees only the light at its own place; put a second one where the "
                                "light may differ")
+        for v in read:
+            q = x[use & (ref_lab == v)]
+            if np.all(q == q[0]) and np.any(q[0] >= x.max(axis=(0, 1))):
+                not_checked.append("whether %s is clipped below saturation=%g: all its pixels have one and the same value, "
+                                   "the image's largest" % ("the card" if n_ref == 1 else "card %d" % v, saturation))
+        if card["two_lights_limit_deg"] > 3:
+            not_checked.append("a second light in a fine pattern on a card%s"
+                               % (": too few pixels to see one" if math.isinf(card["two_lights_limit_deg"]) else
+                                  ", unless it is more than %.0f degrees off: the noise hides it"
+                                  % card["two_lights_limit_deg"]))
     elif not (mixed and mixed["detected"]):
         not_checked.append("mixed light: without cards most of it goes unnoticed")
+    if unsure and encoding == "linear" and not any(unsure in b for b in bad):
+        not_checked.append("the full scale: " + unsure)
+    for c in flat:
+        levels["RGB".index(c)] = x[..., "RGB".index(c)].max()
+    clip = _clip_info(x, lin, e, 1.0, levels)[0]
+    if clip["input"]["count"] or clip["output"]["count"]:
+        not_checked.append("the parts' own colours: %d pixels of the image are clipped (%d in the picture, %d go above 1 "
+                           "when this light is taken out); see clipped, a part there is not right"
+                           % (clip["count"], clip["input"]["count"], clip["output"]["count"]))
     return {"illuminant": e, "gains": 1.0 / e, "method": method, "encoding": encoding, "for_pass_fail": not bad,
+            "clipped": clip, "clip_levels": levels, "full_scale": full_scale,
             "card": card, "saturated_share": share, "mixed": mixed, "notes": bad + notes,
             "checked": ["%s, linear RGB (%s input), %d pixels used, %d saturated left out"
                         % (method, encoding, int(use.sum()), int((look & sat).sum()))],
             "not_checked": not_checked}
 
 
-def white_balance(rgb, illuminant, *, encoding=None, card_value=None):
+def white_balance(rgb, illuminant, *, encoding=None, card_value=None, full_scale=None, return_info=False):
     """*rgb* with the light *illuminant* (linear RGB, or ``illuminant_estimate``'s dict) taken out: each channel of
     the linear image divided by the light scaled to green = 1, clipped to [0, 1], encoded back.
 
@@ -388,15 +629,21 @@ def white_balance(rgb, illuminant, *, encoding=None, card_value=None):
 
     The green channel is left as it is, so a change of the exposure stays (0.7 times the light: Delta E 2000 about 8).
     ``card_value=`` (linear, the card's reflectance, 0.18 for an 18 % card) takes it out as well: the image is scaled so
-    that the card of the estimate comes out at that value. It needs an estimate from a reference, and warns when over
-    1 % of the pixels go above 1 and are clipped.
+    that the card of the estimate comes out at that value. It needs an estimate from a reference.
+
+    **Clipped pixels** have lost their colour, however good the card is: those at the sensor's end in the picture (0.98, or
+    the ``saturation=`` and ``clip_levels`` of the estimate) and those that go above 1 when the light is taken out. Over
+    0.1 % of the pixels give a UserWarning with their number and place. ``return_info=True`` returns ``(image, info)``:
+    ``info["clipped"]`` as in ``illuminant_estimate`` (any number of pixels) and ``info["clipped_mask"]``, (H, W), so that
+    ``info["clipped_mask"][part].any()`` says whether a part can be judged.
+
+    ``full_scale`` is the value that stands for 1 (see ``illuminant_estimate``); it goes along with the estimate.
 
     An estimate whose ``for_pass_fail`` is False gives a UserWarning with the reason: the picture may look right, a
     part's colour cannot be judged on it. Mixed light found by several cards is refused.
     """
     op = "white_balance"
-    x = _rgb(rgb, op)
-    level = None
+    level, levels = None, np.full(3, 0.98)
     if isinstance(illuminant, dict):
         if illuminant.get("method") == "reference" and (illuminant.get("mixed") or {}).get("detected"):
             raise ValueError("%s: the estimate found mixed light (see its notes): one gain cannot fit all of the "
@@ -411,8 +658,15 @@ def white_balance(rgb, illuminant, *, encoding=None, card_value=None):
             warnings.warn("%s: not for a pass / fail on colour: %s" % (op, "; ".join(illuminant["notes"])), UserWarning,
                           stacklevel=2)
         level = (illuminant.get("card") or {}).get("level")
+        levels = np.asarray(illuminant.get("clip_levels", levels), dtype=np.float64)
+        told = illuminant.get("full_scale")
+        if full_scale is None:
+            full_scale = told
+        elif told is not None and told != full_scale:
+            raise ValueError("%s: the light was estimated with full_scale=%r, this call says %r" % (op, told, full_scale))
     else:
         e = illuminant
+    x = _rgb(rgb, op, full_scale=full_scale)
     encoding = "srgb" if encoding is None else encoding
     e = np.asarray(e, dtype=np.float64)
     if e.shape != (3,) or not np.all(np.isfinite(e)) or not np.all(e > 0):
@@ -424,10 +678,13 @@ def white_balance(rgb, illuminant, *, encoding=None, card_value=None):
         if isinstance(card_value, bool) or not (isinstance(card_value, (int, float)) and 0 < card_value <= 1):
             raise ValueError("%s: card_value must be in (0, 1] (got %r)" % (op, card_value))
         k = float(card_value) / float(level[1])
-    out = _to_linear(x, encoding, op) * (k / (e / e[1]))[None, None, :]
-    if card_value is not None:
-        over = float(np.any(out > 1.0, axis=2).mean())
-        if over > 0.01:
-            warnings.warn("%s: %.0f %% of the pixels go above 1 at card_value=%g and are clipped; their colour is not "
-                          "right" % (op, 100 * over, card_value), UserWarning, stacklevel=2)
-    return _from_linear(np.clip(out, 0.0, 1.0), encoding)
+    clip, where, out = _clip_info(x, _to_linear(x, encoding, op), e / e[1], k, levels)
+    if clip["share"] > 1e-3:
+        warnings.warn("%s: %.2g %% of the pixels are clipped (%d in the picture, %d go above 1%s), in rows %d to %d, columns "
+                      "%d to %d; their colour is not right. return_info=True gives the mask"
+                      % (op, 100 * clip["share"], clip["input"]["count"], clip["output"]["count"],
+                         "" if card_value is None else " at card_value=%g" % card_value,
+                         clip["box"][0], clip["box"][2] - 1, clip["box"][1], clip["box"][3] - 1),
+                      UserWarning, stacklevel=2)
+    out = _from_linear(np.clip(out, 0.0, 1.0), encoding)
+    return (out, {"clipped": clip, "clipped_mask": where}) if return_info else out

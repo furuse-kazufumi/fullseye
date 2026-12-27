@@ -49,7 +49,8 @@ def test_a_card_free_light_is_not_for_pass_fail_and_white_balance_says_it(method
         C.white_balance(img, r)
     with warnings.catch_warnings():
         warnings.simplefilter("error")
-        C.white_balance(img, r["illuminant"])            # three values by hand: no word
+        warnings.filterwarnings("ignore", message=".*are clipped")   # true of this picture, and another matter
+        C.white_balance(img, r["illuminant"])            # three values by hand: no word about the light
 
 
 def test_a_second_light_on_part_of_the_card_is_said():
