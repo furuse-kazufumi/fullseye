@@ -374,11 +374,11 @@ def spc_capability(signal, lsl, usl, sigma=None, subgroup=None, within="rbar"):
 
     Returns a dict with ``mean`` / ``std`` / ``cp`` / ``cpk``, ``pp`` / ``ppk``,
     ``sigma_kind``, ``sigma_method`` (``"sample_std"``, ``"rbar"``, ``"pooled"``,
-    ``"moving_range"``, ``"given"``), ``std_within`` (NaN when it cannot be known),
+    ``"moving_range"``, ``"given"``), ``std_within`` (None when it cannot be known),
     ``std_overall``, ``note`` and the echoed spec
     limits and midpoint. ``Cpk <= Cp`` always, with equality exactly when the
     process is centred (``mu`` at the spec midpoint) — pinned in the tests.
-    ``pp`` and ``ppk`` are NaN when all measurements are equal and *sigma* is given.
+    ``pp`` and ``ppk`` are None when all measurements are equal and *sigma* is given.
 
     **Raises** ``ValueError``: a non-1-D / empty *signal*, fewer than two points
     (no spread to estimate), ``lsl >= usl``, non-finite limits, a non-positive
@@ -396,7 +396,7 @@ def spc_capability(signal, lsl, usl, sigma=None, subgroup=None, within="rbar"):
     if not (lsl < usl):
         raise ValueError("%s: need lsl < usl, got lsl=%r usl=%r" % (op, lsl, usl))
     mu = float(x.mean())
-    overall, inside = float(x.std(ddof=1)), float("nan")
+    overall, inside = float(x.std(ddof=1)), None
     if sigma is not None and subgroup is not None:
         raise ValueError("%s: pass sigma or subgroup, not both" % op)
     if subgroup is not None:
@@ -420,8 +420,8 @@ def spc_capability(signal, lsl, usl, sigma=None, subgroup=None, within="rbar"):
     return {"mean": mu, "std": sd, "cp": (usl - lsl) / (6.0 * sd), "cpk": room / (3.0 * sd),
             "lsl": float(lsl), "usl": float(usl),
             "midpoint": 0.5 * (float(lsl) + float(usl)),
-            "pp": (usl - lsl) / (6.0 * overall) if overall > 0 else float("nan"),
-            "ppk": room / (3.0 * overall) if overall > 0 else float("nan"),
+            "pp": (usl - lsl) / (6.0 * overall) if overall > 0 else None,
+            "ppk": room / (3.0 * overall) if overall > 0 else None,
             "sigma_kind": kind, "sigma_method": method, "std_within": inside, "std_overall": overall, "note": note}
 
 
