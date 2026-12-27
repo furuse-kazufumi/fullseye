@@ -146,6 +146,7 @@ def test_the_baseline_is_found_at_the_corners_between_the_drop_and_its_reflectio
     a = math.radians(tilt)
     u = np.array([-math.sin(a), math.cos(a)])
     base = r["base_radius_mm"] / 0.01
+    assert len(b["baseline_rc_px"]) == 2
     for got, sgn in zip(b["baseline_rc_px"], (-1.0, 1.0)):
         assert np.hypot(*(np.array(got) - (o + sgn * base * u))) < 0.5
     assert b["baseline_angle_deg"] == pytest.approx(tilt, abs=0.3)

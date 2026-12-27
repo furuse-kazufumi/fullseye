@@ -56,7 +56,7 @@ def test_card_free_methods_find_a_strong_cast_and_say_what_they_assume(method):
     r = C.illuminant_estimate(img, method)
     assert C._angle_deg(r["illuminant"], WARM) < 15
     assert C._angle_deg(r["illuminant"], (1, 1, 1)) > 15
-    assert any("assumes" in n for n in r["notes"])
+    assert "assumes" in r["notes"][0]
 
 
 def test_gray_world_on_a_linear_image_is_the_channel_means():
