@@ -451,11 +451,16 @@ The steel table has no faultless plates; one kind of fault took the place of the
 
 Limits of the method:
 
+- A bad part among the good samples widens the limit: 1 of 60 moved it from 4.4 to 117, and all parts like it passed. `suspects` names such samples, up to about a
+  quarter of them; nothing is removed, look at them and call again without the bad ones. Real good parts vary with long tails: 7 of 72 to 47 of 1004 were named.
+- Items that are not used have no say. A value far from all good samples (6 standard deviations) makes the part unknown in `mt_distance`; with ranges ask for
+  `where_known and where`. A fault that moves an unused item less than that still passes; `notes` names these items.
 - Good parts of two kinds: one unit space spans both, and a part between them passes. `notes` says so when hardly any good part lies between. On the real tables it
   spoke for 7 of 15 mixtures of two steel faults, and for 3 of 13 sets of one kind: two faults whose values lie in two heaps, and boards from different picture series.
   One unit space for each kind was not better there (each had half the samples), so compare.
 - The gains are about the bad samples given. A fault that is not among them has no say, and a feature it needs may be dropped.
-- A feature that is constant among the good parts (no holes) cannot be in the distance; `mt_ranges` can use it.
+- A feature that is constant among the good parts (no holes) cannot be in the distance; `mt_ranges` can use it when there are bad samples, or when it is
+  counted in whole steps (holes). Otherwise no range is made up: another value is unknown.
 - Some useless features get a gain: about 1 of the 8 in the trial above, more with more than about 30 features. The two that matter were always found.
 - With good samples only, the share of good parts dropped can be set. Which features matter and what passes cannot be known.
 

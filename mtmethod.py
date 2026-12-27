@@ -66,15 +66,31 @@ _HOPEFUL = ("what is told about new parts is then too good. On real data (SECOM)
 # --------------------------------------------------------------------------------------------------------------------- #
 # Reading a table                                                                                                       #
 # --------------------------------------------------------------------------------------------------------------------- #
+def _as_mapping(table, op) -> Mapping:
+    """The table as names and arrays; a pandas DataFrame, or a mapping of its columns, is taken as it is."""
+    if not isinstance(table, Mapping):
+        if not (hasattr(table, "columns") and hasattr(table, "iloc")):
+            raise ValueError("%s: the table must be a mapping name -> values, as object_table gives it, got %s; give dict(name=[...], ...)"
+                             % (op, type(table).__name__))
+        table = {str(n): table[n] for n in table.columns}
+    return {k: v.to_numpy() if hasattr(v, "to_numpy") and hasattr(v, "iloc") else v for k, v in table.items()}
+
+
+def _same_units(op, learned: Mapping, now: Mapping) -> None:
+    other = ["%s in %s, now in %s" % (n, u, now[n]) for n, u in learned.items() if n in now and now[n] != u]
+    if other:
+        raise ValueError("%s: the units are not those of the samples: %s; measure both with the same spacing" % (op, "; ".join(other)))
+
+
 class _Table:
     """Numbers of a table: ``x`` (rows x items), their names and periods, the numbers of the rows."""
 
     def __init__(self, op: str, table: Any, items=None, periods=None, turned=None, exact=False):
-        if not isinstance(table, Mapping):
-            raise ValueError("%s: the table must be a mapping name -> values, as object_table gives it, got %s" % (op, type(table).__name__))
-        self.op, self.notes, self.chosen_with = op, [], np.zeros(0)
+        table = _as_mapping(table, op)
+        self.op, self.notes, self.chosen_with, self.chosen_units = op, [], np.zeros(0), None
         if isinstance(items, Mapping):
             try:
+                self.chosen_units = items.get("units")
                 self.chosen_with, items = np.concatenate([items["samples"][k] for k in ("good", "bad")]), list(items["use"])
             except (KeyError, TypeError, ValueError):
                 raise ValueError("%s: items must be names, or the answer of mt_items" % op) from None
@@ -91,8 +107,17 @@ class _Table:
         if turned and not exact:
             names = _unturned([n for n in names if n in ITEMS], self.notes) + [n for n in names if n not in ITEMS]
         cols, self.names, text = [], [], []
+        units = table.get("units")
+        self.units = {n: str(units[n]) for n in names if n in units} if isinstance(units, Mapping) else {}
+        if self.chosen_units is not None:
+            _same_units(op, self.chosen_units, self.units)
+        self.whole = set()                                                 # items that go in steps of 1
         for n in names:
             v = np.asarray(table[n])
+            if v.dtype.kind in "iub" or (n in ITEMS and ITEMS[n].unit in ("count", "yes/no")):
+                self.whole.add(n)
+            elif self.units.get(n, "").startswith(("px", "voxel")) and n in ITEMS and ITEMS[n].unit in ("{L}", "{L}^2", "{L}^3"):
+                self.whole.add(n)
             if v.dtype.kind in "OUSM":
                 try:
                     v = np.array([math.nan if q is None else float(q) for q in v.tolist()])
@@ -186,11 +211,120 @@ def _middle_angle(v: np.ndarray, period: float) -> tuple:
 # --------------------------------------------------------------------------------------------------------------------- #
 # The unit space                                                                                                        #
 # --------------------------------------------------------------------------------------------------------------------- #
+def _wide(v: np.ndarray, whole: bool) -> tuple:
+    """How far a value may lie before it is unlike anything the good parts showed: 6 standard deviations, or half as far again as the farthest one.
+
+    One value in all of them: half a step for items that go in steps of 1, otherwise nothing but the value itself.
+    """
+    low, high, mid = float(v.min()), float(v.max()), float(v.mean())
+    if high - low <= 1e-9 * max(abs(low), abs(high), 1e-300):
+        step = 0.5 if whole and mid == round(mid) else max(abs(mid) * 1e-6, 1e-9)
+        return low - step, high + step
+    sd = float(v.std(ddof=1))
+    return mid - max(6 * sd, 1.5 * (mid - low)), mid + max(6 * sd, 1.5 * (high - mid))
+
+
+def _strange(table: "_Table", watch: Mapping) -> tuple:
+    """Rows with a value of an item in *watch* far from what the good parts showed, and which items it is for each row."""
+    far, why = np.zeros(len(table.x), bool), [[] for _ in range(len(table.x))]
+    for n, w in watch.items():
+        if n not in table.names:
+            continue
+        v = table.x[:, table.names.index(n)]
+        if w["period"]:
+            v = _unwrap(v, (w["low"] + w["high"]) / 2, w["period"])
+        with np.errstate(invalid="ignore"):
+            out = (v < w["low"]) | (v > w["high"])
+        far |= out
+        for k in np.flatnonzero(out):
+            why[k].append(n)
+    return far, why
+
+
+def _suspects(y: np.ndarray, labels: np.ndarray, names: list) -> dict:
+    """Good samples that lie far from most of the others, measured with a middle and a spread that a quarter of wrong ones cannot move.
+
+    Starts from the three quarters that lie closest together (concentration steps from three starts, after Rousseeuw and Van Driessen), then takes in every
+    part that a new part of these would not surpass with probability 0.01 / n, until nothing changes. Nobody is removed: a person has to look.
+    """
+    from scipy import stats
+    none = {"label": labels[:0], "md_sq": np.zeros(0), "item": [], "checked": True}
+    unclear = {**none, "checked": False}
+    n = len(y)
+    mid = np.median(y, 0)
+    spread = np.subtract(*np.percentile(y, (75, 25), axis=0)) / 1.349
+    use = spread > 1e-9 * np.maximum(np.abs(y).max(0), 1e-300)
+    if n < 8 or not use.any():
+        return unclear
+    z = (y[:, use] - mid[use]) / spread[use]
+    p, names = z.shape[1], [n_ for n_, u in zip(names, use) if u]
+    if n < 5 * p:                                                          # too few for all together: each item for itself
+        far = np.abs(z)
+        d, limit = far.max(1) ** 2, stats.t.ppf(1 - 0.005 / (n * p), max(int(0.75 * n) - 1, 3)) ** 2 * 1.3
+        bad = np.flatnonzero(d > limit)
+        return {"label": labels[bad], "md_sq": d[bad], "item": [names[j] for j in far[bad].argmax(1)], "checked": True} if len(bad) <= n // 4 else unclear
+
+    def fit(rows):
+        c = np.atleast_2d(np.cov(z[rows], rowvar=False)) + 1e-6 * np.eye(p)
+        m = z[rows].mean(0)
+        return m, c, np.einsum("ij,ij->i", z - m, np.linalg.solve(c, (z - m).T).T)
+    h, best = math.ceil(0.75 * n), None
+    length = np.sqrt((z ** 2).sum(1))
+    for w in (np.tanh(z), stats.norm.ppf((stats.rankdata(z, axis=0) - 1 / 3) / (n + 1 / 3)), z / np.maximum(length, 1e-9)[:, None]):
+        c = np.atleast_2d(np.cov(w, rowvar=False)) + 1e-6 * np.eye(p)
+        rows = np.argsort(np.einsum("ij,ij->i", z, np.linalg.solve(c, z.T).T), kind="stable")[:h]
+        for _ in range(50):
+            m, c, d = fit(rows)
+            new = np.argsort(d, kind="stable")[:h]
+            if set(new) == set(rows):
+                break
+            rows = new
+        size = np.linalg.slogdet(c)[1]
+        if best is None or size < best[0] - 1e-9:
+            best = size, d
+    d = best[1] * stats.chi2.ppf(0.5, p) / max(float(np.median(best[1])), 1e-300)
+    rows = np.flatnonzero(d <= stats.chi2.ppf(1 - 0.01 / n, p))
+    m, c = z[rows].mean(0), None
+    for _ in range(50):
+        if len(rows) < p + 3:
+            return unclear
+        m, c, d = fit(rows)
+        k = len(rows)
+        inside = np.isin(np.arange(n), rows)
+        own = d * k * (k - p) / (p * (k * k - 1))
+        q = d / (k - 1) * k / (k - 1)                                      # those inside: measured without themselves
+        left = (k * (k - 2) * k / (k - 1) ** 2) * (d / (k - 1)) / np.maximum(1 - q, 1e-12)
+        own = np.where(inside, left * (k - 1) * (k - 1 - p) / (p * ((k - 1) ** 2 - 1)), own)
+        new = np.flatnonzero(own <= stats.f.ppf(1 - 0.01 / n, p, k - 1 - p))
+        if np.array_equal(new, rows):
+            break
+        rows = new
+    bad = np.setdiff1d(np.arange(n), rows)
+    if not len(bad):
+        return none
+    if len(bad) > n // 4:
+        return unclear
+    share = (z[bad] - m) * np.linalg.solve(c, (z[bad] - m).T).T
+    order = np.argsort(-d[bad], kind="stable")
+    return {"label": labels[bad][order], "md_sq": d[bad][order] / p, "item": [names[j] for j in share.argmax(1)[order]], "checked": True}
+
+
+def _said_of_suspects(who: Mapping, n: int, limit: str = "") -> list:
+    if not who["checked"]:
+        return ["whether bad parts are among the %d good samples cannot be told: they are too few, or more than a quarter lie far from the rest" % n]
+    if not len(who["label"]):
+        return []
+    first = ", ".join("%s (%s)" % (a, i) for a, i in list(zip(who["label"].tolist(), who["item"]))[:12])
+    return ["%d of the %d good samples lie far from the others: %s%s. They may be bad, or good parts may vary that much. If one is bad, bad parts like it will pass%s. Nothing was removed: look at them and call "
+            "again without those that are not good. More than a quarter of wrong samples cannot be noticed"
+            % (len(who["label"]), n, first, ", ..." if len(who["label"]) > 12 else "", limit)]
+
+
 class _Space:
     """Mean, spread and (shrunk) correlation of good rows for the usable items; everything else is a note."""
 
     def __init__(self, x: np.ndarray, names: list, periods: dict, shrink: Optional[float], op: str,
-                 most_missing: float = _MOST_MISSING):
+                 most_missing: float = _MOST_MISSING, whole_items=()):
         self.op, self.left_out, self.constant, self.notes = op, {}, {}, []
         self.all_names = names
         centre = np.zeros(len(names))
@@ -222,6 +356,12 @@ class _Space:
                 self.left_out[names[j]] = "all good parts have the value %.6g: no spread to measure against" % v[0]
             else:
                 usable.append(j)
+        self.wide = {}
+        for j in keep:
+            v = y[np.isfinite(y[:, j]), j]
+            low, high = _wide(v, names[j] in whole_items)
+            if not (periods[names[j]] and high - low >= periods[names[j]]):
+                self.wide[names[j]] = {"low": low, "high": high, "period": float(periods[names[j]])}
         usable = self._without_repeats(y[whole], usable, names)
         if not usable:
             told = ["%s (%s)" % i for i in self.left_out.items()]
@@ -347,7 +487,8 @@ class _Space:
         return {"items": list(self.names), "n": self.n, "p": self.p, "mean": self.mean, "std": self.std, "corr": self.corr, "inv_corr": self.inv,
                 "shrink": self.shrink, "periods": {n: float(v) for n, v in zip(self.names, self.period) if v}, "md_sq": own,
                 "md_sq_mean": float(own.mean()), "md_sq_new": self.held_out(), "left_out": dict(self.left_out), "constant": dict(self.constant),
-                "missing": dict(self.missing)}
+                "missing": dict(self.missing), "watch": {n: w for n, w in self.wide.items() if n not in self.names}, "units": dict(self.units),
+                "suspects": self.suspects}
 
 
 def _from_answer(space: Mapping, table: _Table, op: str) -> _Space:
@@ -367,20 +508,33 @@ def _from_answer(space: Mapping, table: _Table, op: str) -> _Space:
 def _build(t: _Table, g: np.ndarray, shrink, notes: list, most_missing: float, look=True) -> _Space:
     if len(g) < _LEAST_GOOD:
         raise ValueError("%s: at least %d good parts are needed, got %d" % (t.op, _LEAST_GOOD, len(g)))
-    s = _Space(t.x[g], t.names, t.periods, shrink, t.op, most_missing)
+    s = _Space(t.x[g], t.names, t.periods, shrink, t.op, most_missing, t.whole)
+    s.units = {n: t.units[n] for n in s.names + list(s.left_out) if n in t.units}
     if not look:
         return s
     notes += s.notes
     if s.left_out:
         notes.append("left out: " + "; ".join("%s: %s" % i for i in s.left_out.items()))
     if s.constant:
-        notes.append("a part with another value of %s is not noticed by the distance; ask for it in the condition" % ", ".join(s.constant))
+        notes.append("%s: the same in all good parts, so how much it may differ is not known; mt_distance calls a part with another value unknown"
+                     % ", ".join(s.constant))
     lost = int((~s.used_rows).sum())
     if lost:
         holes = np.isnan(t.x[np.ix_(g, s.at)]).sum(0)
         most = np.argsort(-holes, kind="stable")[:5]
         notes.append("%d good parts are not used, because a value is missing: %s; one missing value leaves a part without a distance. Most are missing in %s"
                      % (lost, t.labels[g][~s.used_rows][:10].tolist(), ", ".join("%s (%d)" % (s.names[j], holes[j]) for j in most if holes[j])))
+    s.suspects = _suspects(s.rows, t.labels[g][s.used_rows], s.names)
+    notes += _said_of_suspects(s.suspects, len(g))
+    if len(s.suspects["label"]):
+        rest = g[~np.isin(t.labels[g], s.suspects["label"])]
+        s.suspects["md_sq_new_without"] = np.zeros(0)
+        try:
+            again = _Space(t.x[rest], t.names, t.periods, shrink, t.op, most_missing, t.whole)
+            if again.names == s.names:
+                s.suspects["md_sq_new_without"] = again.held_out()
+        except ValueError:                                                 # too few or too much alike without them
+            pass
     said = _two_kinds(s)
     if said:
         notes.append(said)
@@ -476,6 +630,8 @@ def mt_space(table: dict, good: list[int] | None = None, items: str | list[str] 
     dict
         ``items`` (those in use), ``mean``, ``std``, ``corr``, ``inv_corr``, ``n``, ``p``, ``shrink``, ``periods``; ``md_sq`` of the good parts (mean
         ``(n - 1) / n``), ``md_sq_new`` (of each good part measured by the others: what new good parts will have, larger than 1);
+        ``suspects`` (good samples far from most others, perhaps bad ones: ``label``, ``md_sq``, ``item``; ``checked`` False: could not be told; nothing is removed), ``watch`` (items that are not
+        in the distance, and from where on a value is unlike all good parts), ``units``,
         ``left_out`` (item to reason), ``missing`` (item to the share of the good parts that lack it, also for items in use), ``constant`` (items with a
         single value among the good parts) and ``notes``. An empty input or fewer than
         5 good parts raise ``ValueError``.
@@ -517,7 +673,8 @@ def mt_distance(space: dict, table: dict) -> dict:
     Returns
     -------
     dict
-        The table with two more columns: ``md_sq`` (squared distance / number of items, about 1 for good parts; ``nan`` when a value is missing) and
+        The table with two more columns: ``md_sq`` (squared distance / number of items, about 1 for good parts; ``nan`` = unknown: a value
+        is missing, or an item that the distance does not use is far from all good samples, ``missing`` tells which) and
         ``md_item`` (the item with the largest share in it). Keep or drop with ``select_rows(answer, "md_sq < 2.4")``. An empty input (no
         rows) gives empty columns.
 
@@ -533,13 +690,22 @@ def mt_distance(space: dict, table: dict) -> dict:
     op = "mt_distance"
     if not isinstance(space, Mapping) or "items" not in space:
         raise ValueError("%s: the first argument must be the answer of mt_space" % op)
-    t = _Table(op, table, list(space["items"]), space.get("periods"), exact=True)
-    s = _from_answer(space, t, op)
-    return _with_distance(s, t)
+    table, watch = _as_mapping(table, op), space.get("watch") or {}
+    seen = [n for n in watch if n in table and n not in space["items"]]
+    t = _Table(op, table, [*space["items"], *seen], {**{n: watch[n]["period"] for n in seen if watch[n]["period"]}, **(space.get("periods") or {})}, exact=True)
+    _same_units(op, space.get("units") or {}, t.units)
+    out = _with_distance(_from_answer(space, t, op), t, watch)
+    blind = [n for n in watch if n not in table]
+    if blind:
+        out["notes"] = [*out.get("notes", ()), "not in this table, so nobody looks whether they are far off: %s" % ", ".join(blind)]
+    return out
 
 
-def _with_distance(s: _Space, t: _Table) -> dict:
+def _with_distance(s: _Space, t: _Table, watch: Mapping) -> dict:
     d = s.md_sq(t.x)
+    gap = np.isnan(d)
+    far, why = _strange(t, watch)
+    d[far] = np.nan
     none = np.isnan(d)
     weight = np.where(none[:, None], -np.inf, s.parts(t.x)) if len(d) else np.zeros((0, s.p))
     worst = np.array(s.names, dtype=object)[weight.argmax(1)] if len(d) else np.zeros(0, object)
@@ -550,7 +716,9 @@ def _with_distance(s: _Space, t: _Table) -> dict:
     if "units" in out:
         out["units"] = {**out["units"], "md_sq": "-", "md_item": "-"}
     if none.any():
-        out["missing"] = {**dict(out.get("missing", {})), "md_sq": [{"reason": "an item of the unit space has no value", "labels": t.labels[none]}]}
+        out["missing"] = {**dict(out.get("missing", {})), "md_sq": [
+            {"reason": r, "labels": q} for r, q in [("an item of the unit space has no value", t.labels[gap])] + [
+                ("%s is far from all good samples, and the distance does not look at it" % n, t.labels[[n in w for w in why]]) for n in watch] if len(q)]}
     return out
 
 
@@ -699,7 +867,7 @@ def mt_items(table: dict, good: list[int], bad: list[int], items: str | list[str
     s = _build(t, g, shrink, t.notes, _share(most_missing, op))
     _not_too_many(s, _whole(s, t.x[b]), most_items, op, int(repeats) + 1)
     return {**_item_answer(s, t, g, b, int(repeats)), "samples": {"good": t.labels[g], "bad": t.labels[b]}, "left_out": s.left_out, "missing": s.missing,
-            "notes": t.notes + t.direction_note(g, s.names, turned)}
+            "units": s.units, "suspects": s.suspects, "notes": t.notes + t.direction_note(g, s.names, turned)}
 
 
 def _item_answer(s: _Space, t: _Table, g, b, repeats: int) -> dict:
@@ -785,7 +953,7 @@ def mt_limit(good: Any, bad: Any = None, miss_cost: float = 1.0, allowed: float 
         that, or there is no such distribution); ``counted`` and ``F`` (both limits, ``nan`` when there is none); ``fit`` (does that distribution hold:
         ``p_value`` of a Kolmogorov-Smirnov test, and the ``share_beyond`` its 95 % line, which
         should be 0.05); ``dropped_good``, ``missed_bad`` (shares among the samples given, ``nan`` without bad ones), ``curve`` (``limit``, ``dropped``,
-        ``missed``, to draw) and ``notes``. An empty input raises ``ValueError``.
+        ``missed``, to draw), ``suspects`` (as in :func:`mt_space`, None for bare distances), ``limit_without_suspects`` (``nan``: none, or not known) and ``notes``. An empty input raises ``ValueError``.
 
     Examples
     --------
@@ -800,8 +968,21 @@ def mt_limit(good: Any, bad: Any = None, miss_cost: float = 1.0, allowed: float 
         raise ValueError("%s: good must be the answer of mt_space or distances" % op)
     d = np.asarray(space["md_sq_new"] if space is not None else good, np.float64).reshape(-1)
     e = None if bad is None else np.asarray(bad, np.float64).reshape(-1)
-    return _limit_answer(op, d, e, _positive(miss_cost, "miss_cost", op), None if allowed is None else _positive(allowed, "allowed", op, 1),
-                         None if space is None else (int(space["n"]), int(space["p"]), float(space["shrink"])))
+    cost, allowed = _positive(miss_cost, "miss_cost", op), None if allowed is None else _positive(allowed, "allowed", op, 1)
+    size = None if space is None else (int(space["n"]), int(space["p"]), float(space["shrink"]))
+    out = _limit_answer(op, d, e, cost, allowed, size)
+    who = (space or {}).get("suspects")
+    out["suspects"], out["limit_without_suspects"] = who, math.nan
+    if who and len(who["label"]):
+        rest = who["md_sq_new_without"]
+        if e is None and len(rest):
+            out["limit_without_suspects"] = _limit_answer(op, rest, None, cost, allowed, (len(rest), *size[1:]))["limit"]
+        out["notes"] += _said_of_suspects(who, size[0], _moved(out["limit"], out["limit_without_suspects"]))
+    return out
+
+
+def _moved(limit: float, without: float) -> str:
+    return "; the limit is %.3g, without them %.3g" % (limit, without) if math.isfinite(without) else ""
 
 
 def _limit_answer(op, d, e, cost, allowed, size) -> dict:
@@ -990,7 +1171,7 @@ def _condition(names, periods, centre, ends) -> tuple:
     return " and ".join(parts), ranges
 
 
-def _box_from_good(x: np.ndarray, allowed: float) -> dict:
+def _box_from_good(x: np.ndarray, allowed: float, whole=()) -> dict:
     """Without bad parts: for every item the range that a new good part leaves with probability allowed / items (normal distribution), at least that of the samples."""
     from scipy import stats
     out, p = {}, x.shape[1]
@@ -1003,9 +1184,8 @@ def _box_from_good(x: np.ndarray, allowed: float) -> dict:
             wide = float(v.std(ddof=1) * math.sqrt(1 + 1 / len(v)) * stats.t.ppf(1 - allowed / (2 * p), len(v) - 1))
             step = (high - low) * 1e-3
             out[j] = (_limit_between(min(low, v.mean() - wide) - step, min(low, v.mean() - wide)), _limit_between(max(high, v.mean() + wide), max(high, v.mean() + wide) + step))
-        else:
-            step = max(abs(low) * 1e-6, 1e-9) if low != round(low) else 0.5
-            out[j] = (low - step, high + step)
+        elif j in whole and low == round(low):                              # a width for other items would be made up
+            out[j] = (low - 0.5, high + 0.5)
     return out
 
 
@@ -1094,6 +1274,28 @@ def _fit_box(x, keep, g, b, cost, terms) -> dict:
     return {keep[j]: r for j, r in _ends(s, _box(s, terms)).items()}
 
 
+def _known_ends(t: _Table, x: np.ndarray, g, keep) -> dict:
+    """Ends beyond which a value is unlike all good samples *g*, for every item that has one."""
+    out = {}
+    for j in keep:
+        v = x[g, j]
+        v = v[np.isfinite(v)]
+        if len(v) >= _LEAST_GOOD and len(v) >= (1 - _MOST_MISSING) * len(g):
+            low, high = _wide(v, t.names[j] in t.whole)
+            if not (t.periods[t.names[j]] and high - low >= t.periods[t.names[j]]):
+                out[j] = (low, high)
+    return out
+
+
+def _far(x: np.ndarray, ends: dict) -> np.ndarray:
+    """Rows with a value outside *ends*; a missing value is not outside."""
+    out = np.zeros(len(x), bool)
+    with np.errstate(invalid="ignore"):
+        for j, (low, high) in ends.items():
+            out |= (x[:, j] < low) | (x[:, j] > high)
+    return out
+
+
 def _range_answer(t: _Table, g, b, cost, terms, allowed, turned) -> dict:
     shuffles = _SHUFFLES if t.x.size <= 20000 else 39
     if not len(g):
@@ -1103,7 +1305,8 @@ def _range_answer(t: _Table, g, b, cost, terms, allowed, turned) -> dict:
     if b is None:
         if len(g) < _LEAST_GOOD:
             raise ValueError("%s: at least %d good parts are needed when there are no bad ones, got %d" % (t.op, _LEAST_GOOD, len(g)))
-        ends = {keep[j]: r for j, r in _box_from_good(x[np.ix_(g, keep)], 0.01 if allowed is None else allowed).items()}
+        steps = [k for k, j in enumerate(keep) if t.names[j] in t.whole]
+        ends = {keep[j]: r for j, r in _box_from_good(x[np.ix_(g, keep)], 0.01 if allowed is None else allowed, steps).items()}
         notes.append("only good parts: the ranges say what is usual. Which items matter and how many bad parts pass is not known")
         b = np.zeros(0, np.int64)
     else:
@@ -1111,6 +1314,12 @@ def _range_answer(t: _Table, g, b, cost, terms, allowed, turned) -> dict:
             notes.append("allowed is not used for the ranges when there are bad parts: the least loss decides (miss_cost)")
         ends = _fit_box(x, keep, g, b, cost, terms)
     where, ranges = _condition(t.names, t.periods, centre, ends)
+    known = _known_ends(t, x, g, keep)
+    where_known = _condition(t.names, t.periods, centre, known)[0]
+    unseen = [t.names[j] for j in keep if j not in ends]
+    if unseen:
+        notes.append("where does not look at %s: a fault that shows only there passes. Parts outside where_known are unlike all good samples: call them unknown "
+                     "(where_known and where)" % ", ".join(unseen))
     stay = _inside(x, ends)
     dropped, missed = t.labels[g[~stay[g]]], t.labels[b[stay[b]]]
     loss = len(dropped) + cost * len(missed)
@@ -1135,7 +1344,8 @@ def _range_answer(t: _Table, g, b, cost, terms, allowed, turned) -> dict:
         notes += ["%s: %s" % (n, why) for n, why in risk.items() if ITEMS[n].turning == "same"]
     notes += t.direction_note(g, [t.names[j] for j in ends], turned)
     good, bad = (np.isin(np.arange(len(x)), q) for q in (g, b))
-    return {"where": where, "ranges": ranges, "dropped_good": dropped, "missed_bad": missed if len(b) else None, "loss": float(loss) if len(b) else math.nan,
+    return {"where": where, "where_known": where_known, "unseen": unseen, "ranges": ranges, "dropped_good": dropped,
+            "missed_bad": missed if len(b) else None, "loss": float(loss) if len(b) else math.nan,
             "chance": chance, "sure": bool(where) and chance < 0.05, "turn_risk": risk,
             "histograms": {t.names[j]: _histogram(x[:, j], good, bad, *ends.get(j, (None, None))) for j in keep},
             "periods": {n: v for n, v in t.periods.items() if v and n in ranges}, "notes": notes, "_ends": ends}
@@ -1187,11 +1397,13 @@ def _held_back(t, g, b, x, keep, shrink, cost, allowed, terms, folds, most_missi
         tg, tb = np.setdiff1d(g, test), np.setdiff1d(b, test)
         s, limit = _fit_distance(t, tg, tb, shrink, cost, allowed, most_missing)
         d = s.md_sq(t.x[test])
+        d[_strange(t, {n: w for n, w in s.wide.items() if n not in s.names})[0][test]] = np.nan
         score[test] = d / limit
         with np.errstate(invalid="ignore"):
             by_md[test] = d < limit
         ends = _fit_box(x, keep, tg, tb, cost, terms)
-        by_box[test], seen[test] = _inside(x[test], ends), _known(x[test], ends)
+        by_box[test], seen[test] = _inside(x[test], ends), _known(x[test], ends) & ~_far(x[test], _known_ends(t, x, tg, keep))
+        by_box[test] &= seen[test]
     from scipy import stats
     a, c = score[g], score[b]
     a, c = a[np.isfinite(a)], c[np.isfinite(c)]
@@ -1282,19 +1494,36 @@ def mt_optimize(table: dict, good: list[int], bad: list[int] | None = None, item
     space = {**s.answer(), "notes": []}
     e = s.md_sq(t.x[b]) if len(b) else None
     limit = _limit_answer(op, space["md_sq_new"], e, cost, allowed, (s.n, s.p, s.shrink))
-    shown = _with_distance(s, t)
+    who = space["suspects"]
+    limit["suspects"], limit["limit_without_suspects"] = who, math.nan
+    if len(who["label"]):
+        rest = g[~np.isin(t.labels[g], who["label"])]
+        if len(rest) >= _LEAST_GOOD:
+            try:
+                limit["limit_without_suspects"] = float(_fit_distance(t, rest, b, shrink, cost, allowed, most_missing)[1])
+            except ValueError:                                             # too few or too much alike without them
+                pass
+        notes[:] = [n for n in notes if "good samples lie far from the others" not in n] + _said_of_suspects(
+            who, len(g), _moved(limit["limit"], limit["limit_without_suspects"]))
+    shown = _with_distance(s, t, space["watch"])
+    gone = [n for n in space["watch"] if n not in s.constant]
+    if gone:
+        notes.append("the distance does not use %s: a fault that shows only there is noticed only when the value is far from all good samples (then md_sq is nan, "
+                     "unknown)" % ", ".join(gone))
     quiet = _Table(op, table, items, periods, turned)
     quiet.notes = []
     box = _range_answer(quiet, g, b if len(b) else None, cost, terms, allowed, turned)
     ends = box.pop("_ends")
     x, _, keep = _usual(t, g)
+    in_reach = ~_far(x, _known_ends(t, x, g, keep))
     bound = limit["limit"]
     with np.errstate(invalid="ignore"):
         by_md = shown["md_sq"] < bound
-    compare = {"samples": _side_by_side(t, g, b, by_md, _inside(x, ends), np.isfinite(shown["md_sq"]), _known(x, ends)), "held_back": None}
+    compare = {"samples": _side_by_side(t, g, b, by_md, _inside(x, ends) & in_reach, np.isfinite(shown["md_sq"]), _known(x, ends) & in_reach), "held_back": None}
+    lost = np.isnan(shown["md_sq"])
     unknown = [len(compare["samples"]["md"][k]) if len(v) else 0 for k, v in (("unknown_good", g), ("unknown_bad", b))]
     if any(unknown):
-        notes.append("%d good and %d bad parts have no distance, because a value is missing: they are unknown, not good, and where_md does not let them pass"
+        notes.append("%d good and %d bad parts have no distance, because a value is missing or an item is far from all good samples: they are unknown, not good, and where_md does not let them pass"
                      % tuple(unknown))
     advice, chance = "good only", math.nan
     if len(b):
@@ -1312,9 +1541,13 @@ def mt_optimize(table: dict, good: list[int], bad: list[int] | None = None, item
             notes.append("neither way does better than keeping or dropping every part: these features do not tell the samples apart")
         else:
             advice = "box" if one <= md and box["where"] else "md"
+        if min(len(g), len(b)) <= 30 and check is not None:
+            notes.append("with 30 samples or fewer of a kind the errors told for parts held back can be too good by 0.2 to 0.4 (share of good dropped + share of bad "
+                         "missed) in a single case; on average they are right")
         if min(len(g), len(b)) < 10:
             notes.append("%d good and %d bad samples are few: a single other sample can move the limits" % (len(g), len(b)))
-    return {"items": found, "space": space, "limit": limit, "where_md": "md_sq < %s" % repr(bound), "ranges": box, "where": box["where"], "table": shown,
+    return {"items": found, "space": space, "limit": limit, "where_md": "md_sq < %s" % repr(bound), "ranges": box, "where": box["where"],
+            "where_known": box["where_known"], "suspects": who, "unknown": {"good": t.labels[g[lost[g]]], "bad": t.labels[b[lost[b]]]}, "table": shown,
             "compare": compare, "advice": advice, "chance": chance,
             "notes": list(dict.fromkeys(notes + limit["notes"] + box["notes"] + t.direction_note(g, s.names, turned)))}
 
