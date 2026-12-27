@@ -464,6 +464,37 @@ TOOLS: dict[str, dict] = {
             "type":"object","properties":{"path":{"type":"string","maxLength":1024},
             "vision":_VISION},"required":["path"],"additionalProperties":False},
     },
+    "fullseye_measure_size": {
+        "description": (
+            "写真の部品の穴の径・幅・間隔(mm)を、寸法の分かっている見本(マスター)の写真と比べて測り、公差と比べて OK / NG / unknown を返す。"
+            "見本は置き直して撮った 5 枚以上。items の場所は見本の 1 枚目の画素。人へ伝える時は verdict でなく verdict_text をそのまま使う"
+            "(edge_tol や height_tol が無い時の『面取りと厚みの違いは見ていない』を落とさない)。masters が無ければ目安だけで、合否は出ない。"),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "path": {"type": "string", "maxLength": 1024, "description": "部品の写真(作業場所の中)"},
+                "masters": {"type": "array", "maxItems": 50, "items": {"type": "string"}, "description": "見本の写真。5 枚以上"},
+                "items": {"type": "array", "minItems": 1, "maxItems": 100, "items": {
+                    "type": "object",
+                    "properties": {
+                        "name": {"type": "string"},
+                        "circle": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}, "description": "だいたいの x, y, 半径(px)"},
+                        "across": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number"}, "description": "端から端 x1, y1, x2, y2(px)"},
+                        "between": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "string"}, "description": "2 つの穴の name"},
+                        "outer": {"type": "boolean"}, "master": {"type": "number", "description": "見本の校正値 mm"},
+                        "u_master": {"type": "number", "description": "その標準不確かさ mm"}, "nominal": {"type": "number"}, "tol": {"type": "number"},
+                        "min": {"type": "number"}, "max": {"type": "number"}},
+                    "required": ["name"], "additionalProperties": False}},
+                "edge_tol": {"type": "number", "minimum": 0, "description": "面取り・縁の丸みが見本と部品で違ってよい量 mm。知らなければ人に聞く"},
+                "height_tol": {"type": "number", "minimum": 0, "description": "厚みが見本と部品で違ってよい量 mm。distance と両方要る。知らなければ人に聞く"},
+                "distance": {"type": "number", "exclusiveMinimum": 0, "description": "カメラから部品までの距離 mm"},
+                "lens": {"type": "number", "minimum": 0, "maximum": 20, "description": "写真の隅での歪み %(レンズの仕様書)。無ければ 3 と見込む"},
+                "anchor": {"type": "array", "minItems": 4, "maxItems": 20, "items": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}},
+                           "description": "治具の上の動かない丸い目印 x, y, 半径(px)を 4 つ以上"},
+                "mm_per_px": {"type": "number", "description": "見本が無い時の目安に使う"},
+                "lang": {"type": "string", "enum": ["ja", "en"]}},
+            "required": ["path", "items"], "additionalProperties": False},
+    },
     "fullseye_load_stack": {
         "description": "作業場所の画像を何枚か読み、多フレームの op が受ける列のハンドル(seq<image> など)にする。",
         "inputSchema": {"type":"object","properties":{
@@ -1654,6 +1685,20 @@ def _load_template(a: dict, store: HandleStore) -> dict:
                                structured["handle"])
     result["content"][0]["text"] += "\nrole=template; pass this handle as pipeline.template_handle"
     return result
+
+def _measure_size(a: dict, store: HandleStore) -> dict:
+    """The practical job ``fullseye size``: the same answer as the command, as JSON."""
+    from fullseye.practical import size
+    photo, *masters = [np.asarray(store.load(q, color=False, _register=False)["_value"]) for q in [a["path"], *a.get("masters", [])]]
+    scale = {"mm_per_px": a["mm_per_px"]} if "mm_per_px" in a and not masters else None
+    try:
+        r = size.run(photo, a["items"], scale, masters or None, a.get("edge_tol"), a.get("anchor"), a.get("height_tol"), a.get("distance"), a.get("lens"))
+    except ValueError as e:
+        raise ArgError("fullseye_measure_size: %s" % size.say(e, a.get("lang", "ja"))) from e
+    answer = size.plain(r, a.get("lang", "ja"))
+    lines = [answer["verdict_text"]] + ["%s: %s  %s  %s" % (i["name"], i["value_text"], i["verdict_text"], i["reason"]) for i in answer["items"]] + answer["notes"]
+    return {"content": [{"type": "text", "text": "\n".join(lines)}], "structuredContent": answer, "isError": False}
+
 
 def _load_stack(a: dict, store: HandleStore) -> dict:
     arrays, provenance, notes, shapes = [], [], [], []
@@ -5961,6 +6006,8 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
             return _load_template(a, store)
         if name == "fullseye_load_stack":
             return _load_stack(a, store)
+        if name == "fullseye_measure_size":
+            return _measure_size(a, store)
         if name == "fullseye_inspect":
             return _with_said(_inspect(a, store, max_structured_bytes=max_structured_bytes), said)
         if name == "fullseye_run_tiled":

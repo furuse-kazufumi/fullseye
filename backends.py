@@ -45,6 +45,14 @@ from backend_safe import is_strict, set_strict, strict_mode  # noqa: F401  (re-e
 _ERR_MAX = _bs._EVENT_MAX
 
 
+def _small_holes(morphology, mask, size):
+    """``remove_small_holes``: the argument has a new name since scikit-image 0.26, and the old one warns at every call."""
+    try:
+        return morphology.remove_small_holes(mask, max_size=size)
+    except TypeError:
+        return morphology.remove_small_holes(mask, area_threshold=size)
+
+
 def swallowed_errors() -> list[dict]:
     """Copy of the recorded fallback events (oldest first, bounded ring).
 
@@ -1035,7 +1043,7 @@ def build(Op, IMAGE, REGION, FEATURE, CONTOUR, norm, binm):
             ("sk_thin", "region", "thinning", REGION, REGION,
              lambda v, a, b: morphology.thin(binm(v)).astype(np.float64)),
             ("sk_remove_holes", "region", "fill_up", REGION, REGION,
-             lambda v, a, b: morphology.remove_small_holes(binm(v), area_threshold=int(8 + a * 60)).astype(np.float64)),
+             lambda v, a, b: _small_holes(morphology, binm(v), int(8 + a * 60)).astype(np.float64)),
             ("sk_euler", "features", "euler_number", REGION, FEATURE,
              lambda v, a, b: np.float64(measure.euler_number(binm(v)))),
             ("sk_find_contours", "contour", "", IMAGE, CONTOUR,

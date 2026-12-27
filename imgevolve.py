@@ -1285,6 +1285,9 @@ def _argument_parser(command="") -> argparse.ArgumentParser:
 
     from fullseye.objectcmd import add_parser as add_objects
     add_objects(sub)
+    from fullseye.practical import JOBS
+    for word, line in JOBS.items():                                 # one job each, from the photo to the report; _main hands over
+        sub.add_parser(word, add_help=False, help="%s (fullseye %s --help)" % (line, word))
 
     p = sub.add_parser("run", help="run a saved pipeline (JSON or ops string) via FullseyeEngine")
     p.add_argument("pipeline", help="a pipeline .json (Studio 'Save pipeline') or a comma-separated ops string")
@@ -1386,6 +1389,10 @@ def _main() -> int:
         from fullseye import doctor
 
         return doctor.main(argv[1:])
+    from fullseye.practical import JOBS
+    if argv[0] in JOBS:
+        import importlib
+        return importlib.import_module("fullseye.practical." + argv[0]).main(argv[1:])
     # `--show` alone means the result, so a file name after it stays a file name (argparse would take it as the value).
     argv = ["--show=result" if w == "--show" and argv[i + 1:i + 2] not in (["steps"], ["result"]) else w for i, w in enumerate(argv)]
     a = _argument_parser(argv[0]).parse_args(argv)

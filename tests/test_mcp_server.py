@@ -358,7 +358,7 @@ def test_every_declared_tool_has_a_body(cat, tmp_path):
              "fullseye_plan", "fullseye_describe", "fullseye_choose",
              "fullseye_validate_pipeline", "fullseye_op_help", "fullseye_catalog_coverage",
              "fullseye_list_samples", "fullseye_load_image", "fullseye_load_template",
-             "fullseye_load_stack", "fullseye_apply", "fullseye_inspect",
+             "fullseye_load_stack", "fullseye_measure_size", "fullseye_apply", "fullseye_inspect",
              "fullseye_pipeline", "fullseye_fix_text",
              "fullseye_import_json", "fullseye_export_json", "fullseye_estimate_distortion",
              "fullseye_write_viewer", "fullseye_make_task", "fullseye_score_pipeline", "fullseye_run_tiled",
@@ -402,6 +402,8 @@ def test_every_declared_tool_has_a_body(cat, tmp_path):
             a = {"path": ctx["sample_path"]}
         elif n == "fullseye_load_template":
             a = {"path": ctx["sample_path"], "vision": "none"}
+        elif n == "fullseye_measure_size":
+            a = {"path": ctx["sample_path"], "items": [{"name": "w", "across": [10, 30, 50, 30]}], "mm_per_px": 0.1}
         elif n == "fullseye_load_stack":
             a = {"paths": [ctx["sample_path"], ctx["sample_path"]], "sort": "images"}
         elif n == "fullseye_apply":

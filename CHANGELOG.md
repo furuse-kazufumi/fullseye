@@ -348,6 +348,41 @@ the same direction one full turn apart is offered when that one rests.
 - The regions of a good image are counted for all thresholds in one pass, and the line score runs over bands of rows. The
   counts and the line score are the same to the last bit; the whitened image differs by rounding only (scipy.fft).
 
+### The practical series: one job, from the photo to the report
+
+- New command `fullseye count` (`fullseye.practical.count`): one photo of tablets, screws, parts or cells → the count, the sizes, good or
+  bad for each object with the reason, and a report (HTML in one file, Excel, CSV, a picture per step). It chooses its own settings, says
+  why, and takes yours with `--set`. Good can be a rule (`--accept`) or a place in the photo (`--frame`). `--one` shows it
+  one object when all are of one kind. `pipeline.json` holds the ops with
+  the values used; an AI that runs it with `fullseye_pipeline` gets the same regions. Guide with the measured limits:
+  `docs/practical/count.md`, `docs/practical/count.en.md`.
+- What it did not judge it does not call good: with fewer than five objects, or sizes too equal to compare, the verdict is "not judged".
+  It warns of parts joined face to face, dimmer parts left out, and one object cut in two by a line.
+- New command `fullseye size` (`fullseye.practical.size`), MCP tool `fullseye_measure_size`: holes, widths and distances in mm by comparison
+  with photos of a master, with U (95 %) and OK / NG / unknown, and a report with a chart. Without a master it gives an estimate, never a
+  verdict. Without `--edge-tol` and `--height-tol`
+  every verdict says that differences in chamfer and thickness were not looked at. A part
+  that lies in another place than the master, or has dirt or a chip on an edge, is not judged.
+  An edge whose brightness profile is not that of the master (chamfer, finish, light from one side) widens U, or is not judged. Guide: `docs/practical/size.md`, `size.en.md`.
+- `fullseye size`: an edge that is a little blunter or sharper than that of the master (chamfer, focus or movement, a photo cannot tell which)
+  makes U larger and is named in the reason or a note. A chamfer 0.05 mm wider went through as a little blur before: of 450 new drawn photos
+  with another chamfer 126 had a wrong verdict, now 8. Parts like the master are judged as before (359 of 1260 items, 365 before); blurred photos
+  are more often unknown. `checks` in `result.json` has a new entry `blunt`.
+- `fullseye size` with marks on the fixture (`--anchor`): the marks show what the camera did, not a part that leans, and a part tilted by 4.8 degrees
+  whose holes are 18.064 mm apart passed as 18.001. The tilt of the part is now seen (it narrows to one side, its holes are oval), goes into U
+  as `tilt`, and is named in a note. The edge points are laid on the plane of the marks before a circle is fitted; the centre of a hole seen at an
+  angle was off by 0.03 mm from 45 mm away. Of 1300 sizes in new drawn photos tilted by 0 to 8 degrees, 58.9 % lay within U before and 98.5 % now;
+  185 of 702 verdicts were wrong before, 2 of 369 now. U is a little larger for flat parts too.
+- `fullseye size`: value ± U is compared with the one interval that `tol`, `min` and `max` leave together. A second, wider tolerance no longer turns
+  unknown into NG, and a size that lies outside with all of its U is NG also when U is wider than the tolerance. Limits that leave no size are refused.
+
+### Faster in 1.3.8
+
+- `overlay_labels`: painted once per colour instead of once per label, the same values.
+- `blob_seeds` and `blob_split`: the same bits, `blob_seeds` 4.15 s → 0.11 s on a 900×900 picture with 49 touching discs. Rows and columns
+  are swept whole, and a piece with one seed no longer goes through the ordered flooding.
+- `sk_remove_holes` no longer prints a deprecation warning at every call with scikit-image 0.26 (same answer).
+
 ## 1.3.7 — 2027-01-01
 
 ### `patchdist_score`: a picture on another pixel scale is refused
