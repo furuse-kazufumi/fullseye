@@ -230,6 +230,8 @@ format is read into it and written from it.
 | regions for COCO, YOLO, CVAT | `annotation_make`, `annotations_write`, `annotations_read`, `annotation_labels` | holes, pieces, overlaps, numbers of classes |
 | a ROS 2 robot | `ros_message`, `ros_value`, `ros_text`, `ros_from_text` | metres, radians, x y z w, frame, time |
 | a point cloud, a mesh, a volume | `cloud_read`, `cloud_write`, `mesh_read_*`, `mesh_write_*`, `nifti_*`, `ome_tiff_*` | see `docs/FILE_FORMATS.md` |
+| the result of an inspection for a factory system | `result_make`, `result_read`, `result_table` | OK / NG / unknown, units, limits, reasons, versions |
+| MQTT, OPC UA | `ResultSender` | keeps results until they are confirmed; this PC only unless you say otherwise |
 | a PLC, a camera | `fullseye_comm`, `acquire` | see `docs/CONNECTIVITY.md` |
 
 Where the promises differ, and a result would be wrong without any message:
@@ -244,3 +246,37 @@ Where the promises differ, and a result would be wrong without any message:
 | angles in a picture | counter-clockwise on the screen | clockwise (OpenCV, as y goes down) |
 | lengths | the unit that you gave, usually mm | metres (ROS, glTF, VRM) |
 | turns | matrix; four numbers as w, x, y, z | x, y, z, w (ROS, glTF, SciPy, VMC); w, x, y, z (MuJoCo, Blender) |
+
+### The result of an inspection
+
+`result_make` gives one JSON form for one part; `result_schema()` describes it for other languages. Runnable: `examples/inspection_result_to_factory.py`.
+`unknown` is never a good part: treat every verdict but `OK` as not good.
+
+How it lies next to two published models (it is not a file of either; the names are given so that a program can translate):
+
+| Fullseye | QIF 3 (ISO 23952) | OPC UA for Machine Vision (OPC 40100-1, VDMA 40100) |
+|---|---|---|
+| item verdict `OK` / `NG` / `unknown` | `CharacteristicStatusEnum`: `PASS` / `FAIL` / `INDETERMINATE`, or `NOT_ANALYZED` when nothing was measured | inside `resultContent`, which the standard leaves open |
+| the inspection ran / was refused | - | `resultState`: 1 Completed / 4 Failed. `NG` is a completed inspection |
+| `id` | - | `resultId` |
+| `part.number` / `serial` | - | `productId` / `partId` |
+| `pipeline.name` and `version` | - | `internalRecipeId` |
+| `pipeline.settings_sha256` | - | `internalConfigurationId` |
+| `time.finished` | - | `creationTime` |
+| `items`, `images`, `lot`, `reasons`, `device` | - | no field of its own; `resultContent` |
+
+A `-` means that the place in QIF was not looked up, not that there is none.
+
+### Sending results
+
+```python
+with fullseye.ResultSender("mqtt://127.0.0.1:1883/line1/results", outbox="outbox") as line:
+    line.send(result)              # comes back at once
+    if line.status()["pending"] > 100:
+        ...                        # the line has been down for a while: tell somebody
+```
+
+- Another PC: `allow_remote=True` with `mqtts://` (`ca_file=` for a certificate of your own), or OPC UA with `cert_file=`, `key_file=`, `ca_file=`.
+- Read `username=` and `password=` from where your company keeps them, not from the program text.
+- A result can arrive twice; compare the `id`.
+- Do not steer a machine with these messages. Use the signals of `signal_verdict`, and the safety circuits of the machine.

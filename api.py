@@ -1186,6 +1186,11 @@ import bridge_regions  # noqa: E402  (regions and classes as COCO, YOLO, CVAT)
 from bridge_regions import annotation_make, annotation_labels, annotations_write, annotations_read  # noqa: E402,F401
 import bridge_ros  # noqa: E402  (ROS 2 messages as dicts and rosbridge text)
 from bridge_ros import ros_message, ros_value, ros_text, ros_from_text  # noqa: E402,F401
+import bridge_result  # noqa: E402  (the result of an inspection as one JSON form)
+from bridge_result import (  # noqa: E402,F401
+    result_make, result_check, result_text, result_read, result_table, result_schema)
+import bridge_send  # noqa: E402  (results over MQTT and OPC UA, kept until confirmed)
+from bridge_send import ResultSender  # noqa: E402,F401
 import cloudio  # noqa: E402  (point clouds that carry their values; files with every column)
 from cloudio import (  # noqa: E402,F401
     cloud_make, cloud_points, cloud_take, cloud_merge, cloud_read, cloud_write,
@@ -1228,6 +1233,8 @@ __all__ = [
     "bridge_table", "table_save", "table_open", "table_frame", "table_from_frame",
     "bridge_regions", "annotation_make", "annotation_labels", "annotations_write", "annotations_read",
     "bridge_ros", "ros_message", "ros_value", "ros_text", "ros_from_text",
+    "bridge_result", "result_make", "result_check", "result_text", "result_read", "result_table", "result_schema",
+    "bridge_send", "ResultSender",
     "cloudio", "cloud_make", "cloud_points", "cloud_take", "cloud_merge", "cloud_read", "cloud_write",
     "gssel", "gs_read", "gs_write", "gs_take", "gs_to_cloud", "gs_features", "gs_select", "gs_remove_floaters",
     "cloudsel", "cloud_features", "cloud_select", "cloud_remove_outliers", "cloud_select_in", "cloud_select_near",

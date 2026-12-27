@@ -366,8 +366,12 @@ def signal_verdict(io: DigitalIO, verdict, coils=None) -> str:
     if status not in cmap:
         raise ValueError("unknown verdict status %r; expected one of %s"
                          % (status, sorted(cmap)))
+    # The others go low first, then this one goes high.  In the order of the map, "ng" -> "ok" had both coils high between
+    # two writes, and a PLC that scanned just then read a good part.  If a write fails on the way, no coil is high.
     for st, pin in cmap.items():
-        io.set(pin, st == status)                    # one-hot: exactly this coil high
+        if st != status:
+            io.set(pin, False)
+    io.set(cmap[status], True)
     return status
 
 

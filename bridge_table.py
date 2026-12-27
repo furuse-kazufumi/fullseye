@@ -66,6 +66,24 @@ def _parts(table: Any, op: str) -> tuple:
     return cols, units, missing, spacing, list(dict.fromkeys(notes))
 
 
+def _is_measured(value: Any) -> bool:
+    """Is this a table as :func:`object_table` returns it: arrays under the names in ``columns``, with ``units``?"""
+    return (isinstance(value, Mapping) and isinstance(value.get("units"), Mapping) and isinstance(value.get("columns"), (list, tuple))
+            and len(value["columns"]) > 0 and all(isinstance(n, str) and n in value for n in value["columns"]))
+
+
+def _report_rows(table: Any, op: str) -> tuple:
+    """``(names, units, rows, remarks)`` of a measured table, for the reports; a missing value is None, its reason is in the remarks."""
+    cols, units, missing, _, notes = _parts(table, op)
+    values = [[None if isinstance(v, float) and v != v else v for v in a.tolist()] for a in cols.values()]
+    remarks = []
+    for name, why in missing.items():
+        for w in why:
+            some = ", ".join(map(str, w["labels"][:10])) + (", ... (%d)" % len(w["labels"]) if len(w["labels"]) > 10 else "")
+            remarks.append("%s: no value for %s: %s" % (name, some, w["reason"]))
+    return list(cols), [units[n] for n in cols], [list(v) for v in zip(*values)], remarks + list(notes)
+
+
 def _together(cols, units, missing, spacing, notes) -> dict:
     n = len(next(iter(cols.values()))) if cols else 0
     clash = [k for k in cols if k in _KEYS]

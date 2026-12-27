@@ -42,6 +42,20 @@ middle there is always one form of Fullseye. What a format cannot hold is refuse
   dicts and as the text of `rosbridge_server`. Units have to be said and become metres and radians (compared with the binary form of `rosbags`).
 - `examples/bridges_to_other_tools.py`; the table of conventions is in `docs/INTEGRATION.md`.
 
+### Results of an inspection for the factory's systems (1.3.7; the names are provisional)
+
+- `result_make`, `result_check`, `result_text`, `result_read`, `result_table`, `result_schema`: one JSON form for the result of one part, with part, lot, time,
+  device, pictures (name and SHA-256), every value with unit, limits and verdict, the version and settings of the pipeline, and the reasons where nothing could
+  be decided. The verdicts are `OK`, `NG` and `unknown`, always those of `judge`.
+- `ResultSender`: sends them over MQTT or OPC UA. They are written to a folder first and leave it only when the other side has confirmed; `send` does not wait
+  for the network, `status()` says what is not delivered. This PC only unless `allow_remote=True`; no unencrypted sending to another PC unless `allow_plain=True`.
+
+Changed defaults:
+
+- `save_xlsx_report` and the Markdown report write a table of `object_table` with one row per object, a row of units and the reasons for missing values. They
+  wrote one row per key of the dict, with arrays as text.
+- `signal_verdict` lowers the other coils before it raises the new one. From `ng` to `ok` both coils were high between two writes.
+
 ### Finding an object that is only partly visible
 
 `find_surface_pose` takes a new optional argument `viewpoint`, the position of the camera in the coordinates of the scene
