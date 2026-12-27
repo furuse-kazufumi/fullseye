@@ -68,6 +68,12 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   defaults. The docstring now says so and points to `edges_image` or `sk_canny` for a one-pixel line. The answer
   does not change.
 
+### `dist_transform_abs`: the docstring warns about the defaults
+
+- At the defaults of `apply` (`a = b = 0.5`) the op returns the city-block distance from the background to the
+  foreground, so the inside of a region is all 0 (the middle of a 9 x 9 square: 0). For the distance inside (5 there)
+  pass `b < 0.5`, and `a < 1/3` for the Euclidean one. The docstring now says so; the answer does not change.
+
 ## 1.3.5 — 2026-12-27
 
 ### Defaults that changed since 1.3.4

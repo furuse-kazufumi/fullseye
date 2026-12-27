@@ -1789,6 +1789,11 @@ def _dist_transform_abs(v, a, b):
     HALCON の参照 op は ``int4`` の近似を返す。この op は厳密な float64 距離を返し、
     互換 API ではない。
 
+    **既定の引数に注意**（R087 の 11 件の 10）: ``fullseye.apply`` の既定 ``a = b = 0.5`` は市街地（L1）距離で、
+    **背景の各画素から前景まで**の距離を返す —— 前景の中は全部 0 になる。HALCON の ``distance_transform`` や
+    ``dist_transform`` と同じく前景の中の距離（9×9 の正方形の中心で 5）が要るときは ``b < 0.5`` を、
+    ユークリッド距離なら ``a < 1/3`` も渡す（``a = 0, b = 0``）。
+
     Raises:
         FsValueError: NaN / inf を含む画像。
     """
