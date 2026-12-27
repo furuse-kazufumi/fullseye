@@ -76,19 +76,6 @@ the same direction one full turn apart is offered when that one rests.
 
 ### Added
 
-- **Formulas (provisional: names and arguments may change).** `formula` typesets a part of LaTeX without TeX and without a font to install.
-  - `formula_image`, `formula_svg`, `formula_mathml`: a picture with a transparent ground, outlines, MathML.
-  - `formula_values`: the formula, the formula with the measured numbers, and the answer with unit and error. The answer comes from the values before
-    rounding; `±` appears only when an error was given. Units of the values are converted (`550 nm` in, `µm` out); a sum of metres and seconds or an
-    unknown unit is refused. A formula that can be read in two ways, such as `\sin(x)^2`, has no value; the message shows the two ways to write it.
-  - `annotate_formula`, `annotate_formula_layout`: a formula on a picture.
-  - `result_latex`: fitted lines, circles, planes, polynomials, matrices, poses, metrology results and tables of features as LaTeX.
-  - `write_formula_docx`, `write_formula_pptx`, `write_formula_html`: files with equations that can be edited.
-  - A window: `fullseye.show(r"E = mc^2", kind="formula")`, `fullseye show "E = mc^2" --kind formula`, and the MCP tool `fullseye_show`.
-  - Help pages typeset `$$...$$`; 85 operations (optics, sensors, lighting, statistics, uncertainty, fits, distances, image quality, shape features) have their formula, some of them several (`formula.op_formula`), and a test compares each with what the operation returns. Where an operation computes something else than the textbook form, the page shows both.
-    The arguments of a call select the formula: `op_formula("fresnel_dielectric", {"polarization": "s"})`; without them every branch is listed. A formula that
-    holds only for some arguments says so on the line below it, in the window, in LaTeX, in reports and over MCP. The test compares each formula at the
-    defaults of the operation, too.
 - `solid_angle_light`: the new key `part_projected_solid_angle_sr`, π sin²α cos(tilt), is what the part receives per unit radiance, as in `irradiance_map`.
   `projected_solid_angle_sr` stays the value for a surface that faces the light.
 - Not yet tried: opening the files in Word and PowerPoint, pasting into Word, and a real TeX.
@@ -196,13 +183,6 @@ the same direction one full turn apart is offered when that one rests.
 
 ### Background-oriented schlieren (`bos`) and liquid in a vessel (`liquidvessel`)
 
-- `bos_synth`, `bos_measure`, `bos_density_from_temperature`: the shift of a background seen through air of uneven density, and
-  the density back from the shift. `shift_response` tells how much of a known shift the pattern and the method read back, with
-  a warning when it is off: a pattern of 1 to 2 px reads up to 43 % too small with optical flow (Lucas-Kanade). The method
-  `"hs"` gives the same answer for pictures of 0..1 and 0..255 (within `bos_measure`). 30 K over room air, 0.12 px largest shift: the dip of -0.1118 kg/m^3 is measured back within
-  2 % with optical flow and within 15 % with PIV (16 px windows smooth it).
-- `tank_drain`, `pour_from_tilt`, `slosh_modes`, `slosh_period_fit`: against scipy, the level to 3e-10 m, the poured volume to
-  4e-9, the zeros of J_m' to 1e-10 up to the 100th.
 - `bos_synth`, `bos_measure`, `bos_density_from_temperature`: the shift of a background seen through air of uneven density, and
   the density back from the shift. `shift_response` tells how much of a known shift the pattern and the method read back, with
   a warning when it is off: a pattern of 1 to 2 px reads up to 43 % too small with optical flow (Lucas-Kanade). The method
@@ -368,7 +348,7 @@ the same direction one full turn apart is offered when that one rests.
 
 ### Drift of an inspection run at a fixed threshold (new module `inspectdrift`)
 
-- New module `inspectdrift` (numpy only). Not yet in the op ledger. `drift_baseline` learns a period accepted as good
+- New module `inspectdrift` (numpy only). `drift_baseline` learns a period accepted as good
   (the score, and streams such as brightness or focus); `drift_monitor` says `stable` / `drifting` / `stop` per part,
   since when, in which stream, what the threshold now does, the cause where it can be told, and an audit line;
   `drift_audit_check` checks a log of such lines.
@@ -403,7 +383,7 @@ the same direction one full turn apart is offered when that one rests.
 - `line_defects(image, false_per_image=0.1, *, reference=None, score_map=None, threshold=None, ...)`: scratches, cracks and
   fibres as lines with their ends, length, width, depth (contrast times width), contrast, angle, straightness and gaps, each
   measure with an error; `read_on` and `note` say where a line was read and when the image does not settle which line it is.
-  `line_reference(images)`: 3 or more good images learnt once. Not yet in the op ledger.
+  `line_reference(images)`: 3 or more good images learnt once.
 - With good images two maps are joined, the patch anomaly map and the line score on the image whitened by the good images'
   spectrum, and the threshold is counted on good images left out for the two together.
 - 960 drawn scratches on eight simulated surfaces, every method cut at 0.1 false regions per image: 575 found, the patch
