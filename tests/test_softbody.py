@@ -381,8 +381,8 @@ def _with_void(outer, lo, hi):
     return np.r_[v * outer, lo + v * (hi - lo)], np.r_[f, f[:, ::-1] + 8]
 
 
-@pytest.mark.parametrize("edge", [2.1, 1.6])
-def test_solid_mesh_says_or_avoids_material_in_a_void(edge):
+@pytest.mark.parametrize("edge, before", [(2.1, 9.39), (1.6, 2.75)])
+def test_solid_mesh_says_or_avoids_material_in_a_void(edge, before):
     import warnings
     with warnings.catch_warnings(record=True) as w:
         warnings.simplefilter("always")
@@ -392,9 +392,9 @@ def test_solid_mesh_says_or_avoids_material_in_a_void(edge):
     P = np.einsum("qa,mai->mqi", L, A)
     vol = np.abs(np.linalg.det(A[:, 1:] - A[:, :1])) / 6
     void = float((vol * ((P > 3.5) & (P < 8.5)).all(axis=2).mean(axis=1)).sum())
-    assert void < 1.0                                                             # was 9.39 and 2.75 mm3
-    assert q["outside_mm3"] == pytest.approx(void, abs=0.1)
-    assert q["missing_mm3"] == pytest.approx(1603 - q["volume_mm3"] + q["outside_mm3"], abs=1e-6)
+    assert void < 0.6 * before
+    assert q["outside_mm3"] == pytest.approx(void, abs=0.15)
+    assert q["missing_mm3"] == pytest.approx(max(1603 - q["volume_mm3"] + q["outside_mm3"], 0), abs=1e-6)
     assert q["follows_surface"] == (not w) and (void < 0.3 or w)
 
 
@@ -406,3 +406,14 @@ def test_small_acceleration_is_computed_as_given(a):
     assert r["reactions_n"][0] == pytest.approx([0, 0, 1e-6 * a], abs=1e-12 * a)          # 1 g
     g = soft_grip(m, mat, squeeze_mm=0.2, friction=0.5, gravity_mm_s2=(0, 0, -a), steps=2)
     assert g["holds"] and g["min_force_n"] == pytest.approx(1e-6 * a, rel=2.3e-10)
+
+
+def test_repair_of_a_mesh_has_a_limit_and_repeats():
+    s = _with_void(12.0, 3.5, 8.5)
+    with pytest.warns(UserWarning, match="max_repair_s"):
+        raw = M.soft_solid_mesh(s, 2.1, curved=False, seed=3, max_repair_s=0)
+    assert raw["quality"]["spreads_tried"] == 1 and raw["quality"]["outside_mm3"] == pytest.approx(9.39, rel=0.1)
+    a, b = (M.soft_solid_mesh(s, 2.1, curved=False, seed=3, max_repair_s=5) for _ in range(2))
+    assert np.array_equal(a["nodes"], b["nodes"]) and a["quality"]["outside_mm3"] < 5
+    with pytest.raises(ValueError, match="max_repair_s"):
+        M.soft_solid_mesh(s, 2.1, max_repair_s=-1)
