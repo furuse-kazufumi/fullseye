@@ -16,7 +16,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - A limit of the distance and ranges are not the same: the distance sees combinations of features. `compare` shows what the ranges lose, `advice` says
   which to take. Items with many missing values are left out by name and share, a part without a value is unknown and never passes, and too many items
   are refused with another way before the work begins. Items that follow from others, as in exact rectangles, are left out by name; copies of one good part
-  are refused with the reason. When to use these and when `object_suggest`: `docs/OBJECT_FEATURES.md`, "Limits from samples", with results on three open sets of real inspection data. Example: `examples/mt_good_bad.py`.
+  are refused with the reason. Good samples far from the others are named (`suspects`), with the limit without them; none is removed. A part whose
+  unused item is far from all good samples is unknown (`md_sq` is nan; for ranges: `where_known`). Other units than those of the samples are refused; a
+  pandas DataFrame is taken as a table. When to use these and when `object_suggest`: `docs/OBJECT_FEATURES.md`, "Limits from samples", with results on three open sets of real inspection data. Example: `examples/mt_good_bad.py`.
 
 ## Unreleased (1.3.6)
 
