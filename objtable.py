@@ -812,6 +812,13 @@ def _lacks(name: str, job: _Job) -> Optional[str]:
 _ALIASES = {"row1": "row_min", "row2": "row_max", "column1": "col_min", "column2": "col_max", "column": "col"}
 
 
+#: How the window with the table of regions calls the same items (``fullseye_view_conditions.ITEM_OF``): a condition copied there is read here.
+_WINDOW_NAMES = {
+    "euler": "euler_number", "x": "col", "y": "row", "box_x": "col_min", "box_y": "row_min", "box_w": "width", "box_h": "height", "rect_x":
+    "rect_col", "rect_y": "rect_row", "border": "touches_border", "mean": "mean_gray", "min": "min_gray", "max": "max_gray", "deviation":
+    "deviation_gray", "contrast": "contrast_gray", "red": "mean_r", "green": "mean_g", "blue": "mean_b"}
+
+
 def _ours(name: str) -> str:
     return _ALIASES.get(name, name)
 
@@ -1211,6 +1218,8 @@ def object_select(regions: Any, where: str | dict, image: Any = None, features: 
     if limit < 0:
         raise ValueError(f"{op}: reasons must be 0 or more, got {reasons!r}")
     cond = selectcond.condition(where)
+    if job.r.ndim == 2:
+        cond = cond.renamed(lambda n: _WINDOW_NAMES.get(n, n))
     for n in cond.names:
         if n != "label":
             _check_name(_ours(n), job)
