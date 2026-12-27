@@ -29,6 +29,9 @@ __all__ = ["frame_from_marks", "frame_hand_eye"]
 TELL_APART = 16.0
 #: 決まり方の弱い向きの情報が、姿勢の雑音だけから生まれる情報の何倍要るか。10 倍で、偏りがおよそ 1 割。
 OVER_NOISE = 10.0
+#: 細長い 4・5 点の印で、線からの出っ張りが画像の上で雑音の何倍見えれば測れるとするか。作った場面 4,000 回で、64 倍以上なら
+#: 違う姿勢(20 度以上)は 0、誤差が言った標準偏差の 4.5 倍を超えたのも 0。32〜64 倍では 1.5 %、8〜16 倍では 8 % が超えた。
+SEEN_OFF_LINE = 64.0
 
 
 def _exp(x):
@@ -154,8 +157,25 @@ def _wide_covariance(T, cov, miss, used, P, q, K):
     return 0.5 * (C + C.T)
 
 
-def _few_marks(P, q, K, op):
-    """4・5 点の平らな印の、始めの姿勢(面から画像への射影)。詰めるのと、もう 1 つの答えを探すのは :func:`_valleys`。"""
+def _refitted_covariance(T, cov, used, P, q, K):
+    """細長い印の共分散: 答えの姿勢の画像に雑音を足しては詰め直した、答えからのずれの 2 乗の平均。
+
+    細長い印では谷が曲がっていて、1 次の式も、そこから取った点(:func:`_wide_covariance`)も谷底に乗らない。
+    標準偏差は 1 次の式より小さくしない。
+    """
+    seen = q + _picture_error(T, P, q, K)
+    noise = np.random.default_rng(0).normal(0.0, used, (400,) + q.shape)
+    near, cost = _descend(np.repeat(T[None], 400, axis=0), P, seen + noise, K)
+    near = near[np.isfinite(cost)]
+    x = np.concatenate([near[:, :3, 3] - T[:3, 3], Rotation.from_matrix(near[:, :3, :3] @ T[:3, :3].T).as_rotvec()], axis=1)
+    C = x.T @ x / len(x)
+    sd = np.sqrt(np.diag(C))
+    grow = np.maximum(np.sqrt(np.diag(cov)) / sd, 1.0)
+    return C * np.outer(grow, grow)
+
+
+def _few_marks(P, q, K, op, pixel_sd):
+    """4・5 点の平らな印の、始めの姿勢(面から画像への射影)と、細長い印か。詰めるのと、もう 1 つの答えを探すのは :func:`_valleys`。"""
     import camera
 
     n = P.shape[0]
@@ -174,10 +194,22 @@ def _few_marks(P, q, K, op):
         u, v = b - a, c - a
         return abs(u[0] * v[1] - u[1] * v[0]) / max(np.linalg.norm(x) for x in (u, v, c - b)) if len({*map(tuple, (a, b, c))}) == 3 else 0.0
 
-    if max(min(height(*three) for three in combinations(four, 3)) for four in combinations(flat, 4)) < 0.01 * np.ptp(flat, axis=0).max():
-        raise ValueError("%s: three of these %d marks are on one line (or in one place), and then more than two poses can fit; use four "
-                         "marks of which no three are on a line, such as the corners of a board, or 6 or more" % (op, n))
-    return camera._pnp_planar(P, q, K)
+    def off_line(p, four):
+        return min(height(*p[list(three)]) for three in combinations(four, 3))
+
+    size, fours = np.ptp(flat, axis=0).max(), list(combinations(range(n), 4))
+    thin = max(off_line(flat, four) for four in fours) < 0.01 * size
+    if thin:                                                   # 細長い: 形の比でなく、画像の上で雑音よりはっきり線から出ているか
+        fours = [four for four in fours if off_line(flat, four) > 1e-6 * size]
+        if not fours:
+            raise ValueError("%s: three of these %d marks are on one line (or in one place), and then more than two poses can fit; use four "
+                             "marks of which no three are on a line, such as the corners of a board, or 6 or more" % (op, n))
+        seen = max(off_line(q, four) for four in fours)
+        if seen < SEEN_OFF_LINE * pixel_sd:
+            raise ValueError("%s: three of these %d marks are nearly on one line: in the picture they are off it by %.3g pixels, and with an "
+                             "error of %.3g pixels (pixel_sd) at least %.3g are needed to fix the pose; use a wider target, a closer view or 6 or "
+                             "more marks" % (op, n, seen, pixel_sd, SEEN_OFF_LINE * pixel_sd))
+    return (*camera._pnp_planar(P, q, K), thin)
 
 
 def frame_from_marks(points3d, uv, K, *, uv_order=None, of=None, seen_from=None, unit=None, pixel_sd=None):
@@ -189,6 +221,7 @@ def frame_from_marks(points3d, uv, K, *, uv_order=None, of=None, seen_from=None,
     ``K``: 内部パラメータ 3×3。
 
     印は 6 点以上。同じ平面にあるなら 4 点(板の四隅など。どの 3 点も一直線に並ばない事)か 5 点でもよい。その時は残差から雑音を測れないので ``pixel_sd`` が要る。
+    幅が長さの 1 % ほどしかない細長い印は、画像の上で線からの出っ張りが ``pixel_sd`` の 64 倍以上見えていれば受ける。
 
     ``of`` は部品、``seen_from`` はカメラの座標の名前。OpenCV の ``solvePnP`` の (rvec, tvec) と同じ向き。
 
@@ -225,8 +258,9 @@ def frame_from_marks(points3d, uv, K, *, uv_order=None, of=None, seen_from=None,
     elif P.shape[0] < 7:
         raise ValueError("%s: %d marks leave too little to measure the error of the picture points; use 7 or more, or "
                          "say pixel_sd" % (op, P.shape[0]))
+    thin = False
     if P.shape[0] < 6:
-        R, t = _few_marks(P, q, K, op)
+        R, t, thin = _few_marks(P, q, K, op, pixel_sd)
     else:
         R, t, _ = camera.solve_pnp(P, q, K)
     first = _rigid(np.asarray(R), np.asarray(t).ravel())
@@ -258,7 +292,9 @@ def frame_from_marks(points3d, uv, K, *, uv_order=None, of=None, seen_from=None,
             raise ValueError("%s: these marks do not fix the pose (they are on one line, or all in one place)" % op)
         N = J / size
         cov = np.zeros((6, 6)) if exact else used ** 2 * np.linalg.inv(N.T @ N) / np.outer(size, size)
-        if not exact:                                          # 2 標準偏差動かした時、残差は 4 増えるはず
+        if thin and not exact:
+            cov = _refitted_covariance(T, cov, used, P, q, K)
+        elif not exact:                                        # 2 標準偏差動かした時、残差は 4 増えるはず
             s = np.sqrt(np.diag(cov))
             lam, V = np.linalg.eigh(cov / np.outer(s, s))
             step = 2.0 * (np.sqrt(np.maximum(lam, 0.0)) * V).T * s

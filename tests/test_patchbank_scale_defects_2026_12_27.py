@@ -108,7 +108,11 @@ def test_a_defect_of_any_size_is_scored(models, dists, kind, level, area, value)
     im = _ground(60, level)
     im.ravel()[:max(1, int(round(area * im.size)))] = value
     r = _score(kind, im, models, dists, level)
-    assert np.isfinite(r["image_score"]) and r["scale_checked"] is True
+    assert np.isfinite(r["image_score"])
+    if area <= 0.3 or 0.6 < value / level < 1.8:                          # more than half of it as in the good ones
+        assert r["scale_checked"] is True
+    elif value == 0.0 or not 0.2 < value / level < 5:                     # most of it is off: the values cannot tell
+        assert r["scale_checked"] is False
 
 
 @pytest.mark.parametrize("kind", ["bank", "dist"])

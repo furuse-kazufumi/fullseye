@@ -11,12 +11,29 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 - **`patchdist_score` refuses a picture on another pixel scale** with a ValueError; before it gave a score without a word.
   Good images of 0..255 and a picture of the same part divided by 255: 8.3, close to the 5.5 of a good one; good images of
-  0..255 and the picture times 255 (or 16-bit against 8-bit): 2989. Bring the picture to the scale of the good images. A
-  defect of any size and contrast and light of half to twice the strength are scored as before, to the last bit. What
-  cannot be told from a mix-up is refused too: a float picture on 0..255 with nothing above 1.5 (the light is off; pass it
-  as uint8 and it is scored).
-- `patchdist_score` and `patchbank_score` return `scale_checked`. It is False for a model saved before this version, which
-  does not hold the scale: a `patchdist` model of that age still scores every picture as before.
+  0..255 and the picture times 255 (or 16-bit against 8-bit): 2989. Bring the picture to the scale of the good images. Whole
+  numbers against 0..1, and 8 against 10, 12 or 16 bit integers, are refused as well. A picture on the right scale is scored
+  as before, to the last bit. Two kinds of picture are refused although they may be on it: a float picture on 0..255 with nothing
+  above 1.5 (the light is off; pass it as uint8 and it is scored), and one that is nearly white all over when the good ones are so dark
+  that they look like fewer bits.
+- `patchdist_score` and `patchbank_score` return `scale_checked`. True: at least half of the gray levels (100 quantiles) are within half
+  to twice those of the good images, or both are uint8. False: the values cannot tell, and the picture is scored: 12 against 8 bit as
+  floats, a defect over most of the picture or over the whole bright part of a dark field, or a model saved before this version, which
+  does not hold the scale. Look at the scale yourself then.
+
+### Robot arm, MT method, pose from marks
+
+- `arm_clearance`: a part of the body that is called `tool` is compared with the sheet like any other; only the tool that
+  `arm_with_tool` attached is left out there. A name in `mounted` that means both a part of the body and the tool is refused, and `apart` is about parts of the
+  body only.
+- MT method, distances of good parts from the others (`md_sq_new`) and the limits made from them: with shrinking too, a part that differs
+  where a sum of items is constant in all the others has none (`nan`) and sets no limit (example: limit 31.5 before, 1.63 now); this needs more different parts than
+  items, and not `shrink=1`, which looks at every item on its own. A part very far away no longer hides a true spread of the others: it has its distance
+  instead of `nan`.
+- `mt_items`, `mt_optimize`: bad parts that are unknown whatever is chosen (far from all good ones in an item without a spread) have no say in the choice of the
+  items; if all are, all items are kept. `mt_optimize`: with a limit of 0 the parts held back count as dropped, not as unknown.
+- `frame_from_marks` takes a long and narrow target of 4 or 5 marks (140 x 0.92 mm) when it is seen at least 64 times `pixel_sd` off a line. Before, less than 1 % of
+  the length was refused whatever the picture showed.
 
 ### `sph_dam_break_1d`: the default `kappa` is 1.0 instead of 1.3
 
@@ -30,7 +47,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 - The check for a wrong pixel scale looked at the minimum and maximum, so one white scratch on a quiet surface was refused
   as "a different pixel scale". It now compares the image as a whole with the good ones: 100 quantiles of the absolute
-  value, refused when more than half are over 8 times, or a quarter under 1/64, of theirs and the picture cannot be on their scale. Defects of any area at any
+  value, refused when more than half are over 8 times, or a quarter under 1/64, of theirs and the picture cannot be on their scale (see `patchdist_score` above). Defects of any area at any
   8-bit value are scored; 0..1 against 0..255 and 8 against 12 or 16 bit are refused, with a defect in the image too.
 - Newly refused: a float picture divided by 255 when the good ones reach down to 0 (it was scored without a word).
 - `patchbank_fit` keeps `input_quantiles` in the model. A model saved before has only its range: there, more than half of the

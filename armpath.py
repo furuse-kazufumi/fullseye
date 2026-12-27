@@ -538,7 +538,7 @@ def arm_clearance(arm: dict, q_rad, *, floor_z_m=None, sheet_pose=None, sheet_si
     The rods are ``arm["body"]`` (``arm_preset``: they enclose the published surfaces of the arm) or, with ``radius_m``, the lines
     between the joints with that radius. ``floor_z_m`` is a level plane that the base stands on. ``sheet_pose`` (4 x 4, z
     out of the sheet, as in :func:`arm_writing_path`) and ``sheet_size_m`` ((x0, x1), (y0, y1)) give a flat rectangle; the
-    rod ``tool`` is left out there, since its tip has to touch it. The tool is a rod from where it starts to the tip. Where
+    tool is left out there, since its tip has to touch it (a part of the body that is only called ``tool`` is not). The tool is a rod from where it starts to the tip. Where
     :func:`armkin.arm_with_tool` was given an ``offset_m``, a second rod ``tool mount`` of the same radius goes straight from the flange
     (the origin of the last link) to that start, and is compared with everything, the sheet too: something has to hold the tool there.
     If yours is held by a thicker or bent part, the gap of that part is not in it. ``mounted`` names the rods that stand on the floor by design and are
@@ -593,11 +593,15 @@ def arm_clearance(arm: dict, q_rad, *, floor_z_m=None, sheet_pose=None, sheet_si
         raise ValueError("arm_clearance: this arm has no body; give radius_m, the thickness of its links")
     size = _char_length(arm)
     at = np.asarray(arm.get("tool_start", (0.0, 0.0, 0.0)), float)      # in the frame of the last link
-    flange, held = links[:, -1, :3, 3], np.linalg.norm(at) > 1e-9
-    begin = links[:, -1, :3, :3] @ at + flange if held else flange
+    flange, bent = links[:, -1, :3, 3], np.linalg.norm(at) > 1e-9
+    begin = links[:, -1, :3, :3] @ at + flange if bent else flange
+    # which rods are the tool and its mount is known by their place in the list: a part of the body may have the same name
+    n_body, at_tool, at_mount = len(rods), -1, -1
     if np.linalg.norm(np.asarray(arm["tool"])[:3, 3] - at) > 1e-9:
+        at_tool = len(rods)
         rods.append(("tool", begin, tip[:, :3, 3], r_tool))
-    if held:
+    if bent:
+        at_mount = len(rods)
         rods.append(("tool mount", flange, begin, r_tool))
 
     def least(rows):
@@ -611,6 +615,9 @@ def arm_clearance(arm: dict, q_rad, *, floor_z_m=None, sheet_pose=None, sheet_si
     unknown = [m for m in mounted if m not in [rod[0] for rod in rods]]
     if unknown:
         raise ValueError("arm_clearance: mounted names %s; the parts are %s" % (unknown, [rod[0] for rod in rods]))
+    twice = [m for m in mounted if m in [rod[0] for rod in rods[:n_body]] and m in [rod[0] for rod in rods[n_body:]]]
+    if twice:
+        raise ValueError("arm_clearance: mounted names %s, which is a part of the body and also the tool; give the part of the body another name" % twice)
     every, rods = rods, [(name, a[:n_q], b[:n_q], r) for name, a, b, r in rods]
     out = {"floor": None, "sheet": None, "self": None, "self_complete": True, "fixed": [], "left_out": [], "mounted": mounted,
            "parts": tuple(rod[0] for rod in rods), "rows_out_of_range": tuple(outside.tolist()), "notes": []}
@@ -632,17 +639,17 @@ def arm_clearance(arm: dict, q_rad, *, floor_z_m=None, sheet_pose=None, sheet_si
         H = H.copy()
         H[:3, 3] += H[:3, :2] @ S.mean(axis=1)         # a box without thickness, at the centre of the sheet
         flat = np.append((S[:, 1] - S[:, 0]) / 2, 0.0)
-        rows = [(_to_box(a, b, H, flat) - r, name) for name, a, b, r in rods if name != "tool"]
+        rows = [(_to_box(a, b, H, flat) - r, name) for i, (name, a, b, r) in enumerate(rods) if i != at_tool]
         out["sheet"] = least(rows)
     rows = []
     for i, (m, a, b, r) in enumerate(every):
-        for k, c, d, s in every[i + 1:]:
-            if (m, k) in apart:
+        for j, (k, c, d, s) in enumerate(every[i + 1:], i + 1):
+            if j < n_body and (m, k) in apart:         # said of parts of the body only
                 continue
-            if (m, k) == ("tool", "tool mount"):       # one stiff part, bent at the start of the tool
+            if (i, j) == (at_tool, at_mount):          # one stiff part, bent at the start of the tool
                 gap = _segments(a, b, c, d)
-            elif held and k in ("tool", "tool mount"):
-                gap = _pair_bent(a, b, flange, begin, tip[:, :3, 3], r + s)[k == "tool mount"]
+            elif bent and j in (at_tool, at_mount):
+                gap = _pair_bent(a, b, flange, begin, tip[:, :3, 3], r + s)[j == at_mount]
             else:
                 gap = _pair(a, b, c, d, r + s)
             gone = int(np.isnan(gap[:n_q]).sum())
