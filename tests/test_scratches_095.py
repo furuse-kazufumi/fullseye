@@ -127,9 +127,61 @@ def test_streaks_give_a_note_with_their_angle():
     {"lengths_px": (2,)},
     {"widths_px": (-1.0,)},
     {"background_px": 0},
+    {"segments": 1},
+    {"kth": 5},
+    {"reference": np.zeros((10, 10))},
 ])
 def test_refusals(kw):
     args = {"image": _scene(6)[0], "false_per_image": 0.1}
     args.update(kw)
     with pytest.raises(ValueError):
         S.scratch_regions(**args)
+
+
+def test_a_strong_spot_is_not_a_scratch():
+    rng = np.random.default_rng(7)
+    img = _blur(np.full((N, N), 100.0)) + rng.normal(0, 1, (N, N))
+    rr, cc = np.mgrid[0:N, 0:N]
+    for r0, c0 in ((50, 60), (120, 140), (150, 40)):
+        img -= 40.0 * np.exp(-((rr - r0) ** 2 + (cc - c0) ** 2) / (2 * 2.0 ** 2))      # deep dark spots
+    res = S.scratch_regions(img, 0.1, lengths_px=(32, 64),
+                            reference=S.scratch_reference([_scene(30 + i)[0] for i in range(3)], lengths_px=(32, 64)))
+    assert len(res["regions"]) == 0
+
+
+def test_a_deep_scratch_keeps_its_strength():
+    img, truth = _scene(8, (45.0, 100, 2.0, 30.0))                 # 30 gray levels deep: far above the noise
+    res = S.scratch_regions(img, 0.1, reference=[_scene(40 + i)[0] for i in range(3)])
+    hit = _hits(res, truth)
+    assert hit
+    reg = res["regions"][hit[0] - 1]
+    assert reg["score_z"] > 3 * res["threshold_z"] and reg["strength_vs_background"] > 3
+
+
+def test_reference_learnt_once_gives_the_same_answer():
+    goods = [_scene(50 + i)[0] for i in range(3)]
+    img, truth = _scene(9, (10.0, 100, 1.0, 3.0))
+    ref = S.scratch_reference(goods)
+    a = S.scratch_regions(img, 0.1, reference=goods)
+    b = S.scratch_regions(img, 0.1, reference=ref)
+    assert a["threshold_z"] == b["threshold_z"] and np.array_equal(a["labels"], b["labels"])
+    assert _hits(b, truth)
+    with pytest.raises(ValueError, match="other settings"):
+        S.scratch_regions(img, 0.1, reference=ref, segments=6)
+    with pytest.raises(ValueError, match="learnt on images"):
+        S.scratch_regions(img[:150, :150], 0.1, reference=ref)
+
+
+def test_good_images_keep_the_false_count():
+    ref = S.scratch_reference([_scene(60 + i)[0] for i in range(4)])
+    found = [len(S.scratch_regions(_scene(70 + i)[0], 0.1, reference=ref)["regions"]) for i in range(4)]
+    assert sum(found) <= 2
+
+
+def test_glints_without_good_images_give_a_note():
+    import surfacegrow
+    surf = surfacegrow.grow_surface("shot_blast", (192, 192), 2.0, seed=1)
+    im = surfacegrow.surface_image(surf, light_zenith_deg=75.0, light_azimuth_deg=30.0).mean(-1)
+    img = 128 * im / np.median(im) + np.random.default_rng(1).normal(0, 2, im.shape)
+    res = S.scratch_regions(img, 0.1, polarity="dark")
+    assert any("light and dark sides" in n for n in res["notes"])
