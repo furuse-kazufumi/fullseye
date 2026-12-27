@@ -426,10 +426,10 @@ def _golden_test(v, base, p):
 
 def _golden_result(rows, learnt):
     """All reference parts of one stream -> the one that moved most, with ``parts`` if there are several."""
-    if any(b is None for b in learnt):
-        return {"shift": None, "margin": None, "sigmas": None, "moved": None}
-    each = [_golden_test(v, b, _GOLDEN_P / len(rows)) for v, b in zip(rows, learnt)]
-    top = dict(max(each, key=lambda g: abs(g["sigmas"])))
+    usable = sum(b is not None for b in learnt)
+    none = {"shift": None, "margin": None, "sigmas": None, "moved": None}
+    each = [dict(none) if b is None else _golden_test(v, b, _GOLDEN_P / usable) for v, b in zip(rows, learnt)]
+    top = dict(max((g for g in each if g["moved"] is not None), key=lambda g: abs(g["sigmas"]), default=none))
     if len(each) > 1:
         top["parts"] = each
     return top
@@ -510,9 +510,10 @@ def drift_baseline(streams, threshold, *, version="", golden=None, defect_scores
         gold = {}
         for k, rows in _golden_shots(golden, op).items():
             gold[k] = [_golden_learn(v) if float(np.std(v)) > 0 else None for v in rows]
-            if None in gold[k]:
-                notes.append("golden stream %r does not vary between the shots: it cannot tell a shift from chance and "
-                             "is not used" % k)
+            still = [str(i + 1) for i, g in enumerate(gold[k]) if g is None]
+            if still:
+                notes.append("golden stream %r does not vary between the shots%s: it cannot tell a shift from chance and "
+                             "is not used" % (k, "" if len(still) == len(gold[k]) else " of part " + ", ".join(still)))
     defects = None
     if defect_scores is not None:
         defects = np.sort(_series(defect_scores, "defect_scores", op, 1))
@@ -547,11 +548,13 @@ def _cause(baseline, incident, gres, recent, frozen):
                       "'score'")
     each, needs = [], []
     if gs is not None:
-        each = gs.get("parts", [gs])
+        # a part whose shots never varied has nothing to test a shift by; the others are judged without it
+        learnt = [g for g in baseline["golden"][_SCORE] if g is not None]
+        each = [g for g in gs.get("parts", [gs]) if g["moved"] is not None]
         share = baseline["streams"][_SCORE]["level"]["n_eff"] / baseline["n"]
-        needs = [_needed_shift(g["values"], baseline["scores"], recent, share) for g in baseline["golden"][_SCORE]]
+        needs = [_needed_shift(g["values"], baseline["scores"], recent, share) for g in learnt]
     if gs is not None and gs["moved"]:
-        shots = [(g, b, w) for g, b, w in zip(each, baseline["golden"][_SCORE], needs) if g["moved"]]
+        shots = [(g, b, w) for g, b, w in zip(each, learnt, needs) if g["moved"]]
         can.append("the imaging changed: %s, so the score and the threshold no longer mean what they meant at the "
                    "baseline; fix the imaging, or learn a new baseline"
                    % ", ".join("a golden part that scored %.4g now scores %.4g" % (b["mean"], b["mean"] + g["shift"])
@@ -590,7 +593,7 @@ def _cause(baseline, incident, gres, recent, frozen):
     # the golden part did not move. That speaks for the parts only where an imaging change would have moved it
     t, base = baseline["threshold"], baseline["streams"][_SCORE]
     near = max(base["scale"], abs(t - base["centre"]) / 4)
-    shots = [float(q) for g in baseline["golden"][_SCORE] for q in np.quantile(g["values"], (0.05, 0.95))]
+    shots = [float(q) for g in learnt for q in np.quantile(g["values"], (0.05, 0.95))]
     covered = min(shots) - near <= t <= max(shots) + near
     out = [min(w[0] - g["shift"], w[0]) > g["margin"] or min(g["shift"] - w[1], -w[1]) > g["margin"]
            for g, w in zip(each, needs)]
@@ -633,7 +636,7 @@ def drift_monitor(baseline, streams, *, golden=None, lam=0.1, false_alarm_every=
     ``reject_rate_if_imaging_moved`` and ``miss_rate_if_imaging_moved`` ESTIMATED under ``assumption``;
     ``estimate_agrees`` False = the count contradicts the estimate, None = too few parts to say), ``golden`` (per
     name ``shift``, ``margin``, ``sigmas``, ``moved``, of several reference parts the one that moved most, with all
-    in ``parts``; None = no spread to judge by), ``cause`` (``none`` / ``imaging`` / ``parts`` / ``unknown``),
+    in ``parts``; None = no spread to judge by, and of several the others are judged), ``cause`` (``none`` / ``imaging`` / ``parts`` / ``unknown``),
     ``can_say``, ``cannot_say``, ``notes``, ``missing``, ``audit``, ``audit_line`` and ``carry`` (for ``previous``).
     """
     op = "drift_monitor"

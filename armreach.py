@@ -188,6 +188,12 @@ def _sort_key(name, cols, n):
     return np.where(np.isnan(v), np.inf, -v if down else v)
 
 
+def _sort_keys(name, cols, n):
+    """The same for ``lexsort``, with a second key that puts a missing value after an infinite one."""
+    v = np.zeros(n) if name is None else np.asarray(cols[name.lstrip("-")])
+    return _sort_key(name, cols, n), _missing(v) if v.dtype.kind == "O" else v != v
+
+
 def arm_reach(arm: dict, tip_pose, where=None, *, task: str = "pose", sort: str = "-smallest", values=None, start_rad=None,
               rolls: int = 12, floor_z_m=None, sheet_pose=None, sheet_size_m=None, tool_radius_m: float = 0.005,
               radius_m=None, mounted=(), things=None, leave_out=(), reasons: int = 100) -> dict:
@@ -310,7 +316,7 @@ def arm_reach(arm: dict, tip_pose, where=None, *, task: str = "pose", sort: str 
         fits = sel.keep
         open_[sel.missing] = True
     through = np.nan_to_num(cols["gap_m"], nan=0.0) < 0 if "gap_m" in cols else np.zeros(m, bool)
-    order = np.lexsort((np.arange(m), _sort_key(sort, wide, m), through, ~fits, pose))
+    order = np.lexsort((np.arange(m), *_sort_keys(sort, wide, m), through, ~fits, pose))
     head = order[np.unique(pose[order], return_index=True)[1]]
     row = np.full(N, -1)
     row[pose[head]] = head
@@ -358,7 +364,7 @@ def arm_reach(arm: dict, tip_pose, where=None, *, task: str = "pose", sort: str 
     through = np.zeros(N, bool)
     if "gap_m" in table:
         through = np.nan_to_num(table["gap_m"], nan=0.0) < 0
-    kept = np.lexsort((np.arange(N), _sort_key(sort, table, N), through))
+    kept = np.lexsort((np.arange(N), *_sort_keys(sort, table, N), through))
     kept = kept[keep[kept]]
 
     if things is None:

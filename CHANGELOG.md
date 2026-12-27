@@ -103,6 +103,25 @@ the same direction one full turn apart is offered when that one rests.
   - Example: `examples/arm_to_moveit.py`.
 - `arm_from_urdf` names every element and attribute that it does not use (`unread`) and warns when lengths or angles look like mm or degrees
   (`suspect`). It also returns `base_link`, `tip_link` and `link_names`, and refuses names and elements that are there twice.
+- **Formulas (provisional: names and arguments may change).** `formula` typesets a part of LaTeX without TeX and without a font to install.
+  - `formula_image`, `formula_svg`, `formula_mathml`: a picture with a transparent ground, outlines, MathML.
+  - `formula_values`: the formula, the formula with the measured numbers, and the answer with unit and error. The answer comes from the values before
+    rounding; `±` appears only when an error was given. Units of the values are converted (`550 nm` in, `µm` out); a sum of metres and seconds or an
+    unknown unit is refused. A formula that can be read in two ways, such as `\sin(x)^2`, has no value; the message shows the two ways to write it.
+    The argument of a function without brackets is the product up to the next sign, bracket or function (`\sin 2x \cos y` is sin(2x) cos(y)), in the value, in MathML
+    and in Word and PowerPoint alike. `1\,000` is 1000; numbers beside each other that are not groups of three digits are refused. Whole numbers and
+    decimals in a formula are exact until a root, a function or a measured decimal number joins them. Braces are not drawn, so `5{-3}` is 2 and `6/{1+2}` is refused.
+    Where `|x|`, `\min` or `\max` has a corner within the errors, the error is an upper estimate and `notes` says so; when the errors cancel to first order, `notes` says that too.
+    With the unit `%`, only a 100 that multiplies the formula is refused; `\frac{30}{100}` is 30%. A `multline` in a `.tex` file is one formula.
+    Checked with random formulas read by a separate parser: value, formula with numbers, MathML and the Word and PowerPoint equations gave the same number (Word and PowerPoint were not started).
+  - `annotate_formula`, `annotate_formula_layout`: a formula on a picture.
+  - `result_latex`: fitted lines, circles, planes, polynomials, matrices, poses, metrology results and tables of features as LaTeX.
+  - `write_formula_docx`, `write_formula_pptx`, `write_formula_html`: files with equations that can be edited.
+  - A window: `fullseye.show(r"E = mc^2", kind="formula")`, `fullseye show "E = mc^2" --kind formula`, and the MCP tool `fullseye_show`.
+  - Help pages typeset `$$...$$`; 85 operations (optics, sensors, lighting, statistics, uncertainty, fits, distances, image quality, shape features) have their formula, some of them several (`formula.op_formula`), and a test compares each with what the operation returns. Where an operation computes something else than the textbook form, the page shows both.
+    The arguments of a call select the formula: `op_formula("fresnel_dielectric", {"polarization": "s"})`; without them every branch is listed. A formula that
+    holds only for some arguments says so on the line below it, in the window, in LaTeX, in reports and over MCP. The test compares each formula at the
+    defaults of the operation, too.
 - **Which poses can the arm take up** (new module `armreach`, provisional name).
   - `arm_reach`: many wanted poses (places to grip, for example) in one table: reachable or why not, nearness to a singular
     position, room to the ends of the joint ranges, gaps to the floor, a sheet and the arm itself. Conditions as in
@@ -117,6 +136,9 @@ the same direction one full turn apart is offered when that one rests.
     rods of a held part `bar` are listed as `bar 0`, `bar 1` ..., as `bar 0 (held)` where another part has that name. A name in `mounted`,
     `leave_out`, `leaving` or `touch` that means the tool and a part of the body too is refused.
   - `arm_reach` sorts whole numbers in `values` (times in ns, for example) as whole numbers, also above 2**53 and with gaps.
+    Conditions do too: `top(rank, 1)`, `rank > ...` and `near(...)` compare whole numbers exactly beyond 64 bits, among fractions, and
+    against a fraction (all users of `object_select`'s conditions; 9000 answers on ordinary tables are unchanged). A missing value goes
+    after an infinite one.
   - `arm_attach`: the arm holds a part, given as a box, points or triangles; it is enclosed by rods, never taken too small, and
     `oversize_m` says how much larger they are. `slip_m` and `slip_deg` leave room for a part that sits a little off its place: a long
     one needs more. `arm_grasp` and `arm_release` turn a thing in the cell into a part of the arm and back. Weight is not looked at.
@@ -139,25 +161,6 @@ the same direction one full turn apart is offered when that one rests.
     shown to 0.02 mm, and a note says so.
   - Example: `examples/arm_picks_box.py`, a UR5e with a Robotiq 2F-85 takes one box out of a jumble and carries it
     over a wall into a tray; `examples/arm_carries_bar.py`, a 300 mm bar goes through a gate narrower than it is long.
-- **Formulas (provisional: names and arguments may change).** `formula` typesets a part of LaTeX without TeX and without a font to install.
-  - `formula_image`, `formula_svg`, `formula_mathml`: a picture with a transparent ground, outlines, MathML.
-  - `formula_values`: the formula, the formula with the measured numbers, and the answer with unit and error. The answer comes from the values before
-    rounding; `±` appears only when an error was given. Units of the values are converted (`550 nm` in, `µm` out); a sum of metres and seconds or an
-    unknown unit is refused. A formula that can be read in two ways, such as `\sin(x)^2`, has no value; the message shows the two ways to write it.
-    The argument of a function without brackets is the product up to the next sign, bracket or function (`\sin 2x \cos y` is sin(2x) cos(y)), in the value, in MathML
-    and in Word and PowerPoint alike. `1\,000` is 1000; numbers beside each other that are not groups of three digits are refused. Whole numbers and
-    decimals in a formula are exact until a root, a function or a measured decimal number joins them. Braces are not drawn, so `5{-3}` is 2 and `6/{1+2}` is refused.
-    Where `|x|`, `\min` or `\max` has a corner within the errors, the error is an upper estimate and `notes` says so; when the errors cancel to first order, `notes` says that too.
-    With the unit `%`, only a 100 that multiplies the formula is refused; `\frac{30}{100}` is 30%. A `multline` in a `.tex` file is one formula.
-    Checked with random formulas read by a separate parser: value, formula with numbers, MathML and the Word and PowerPoint equations gave the same number (Word and PowerPoint were not started).
-  - `annotate_formula`, `annotate_formula_layout`: a formula on a picture.
-  - `result_latex`: fitted lines, circles, planes, polynomials, matrices, poses, metrology results and tables of features as LaTeX.
-  - `write_formula_docx`, `write_formula_pptx`, `write_formula_html`: files with equations that can be edited.
-  - A window: `fullseye.show(r"E = mc^2", kind="formula")`, `fullseye show "E = mc^2" --kind formula`, and the MCP tool `fullseye_show`.
-  - Help pages typeset `$$...$$`; 85 operations (optics, sensors, lighting, statistics, uncertainty, fits, distances, image quality, shape features) have their formula, some of them several (`formula.op_formula`), and a test compares each with what the operation returns. Where an operation computes something else than the textbook form, the page shows both.
-    The arguments of a call select the formula: `op_formula("fresnel_dielectric", {"polarization": "s"})`; without them every branch is listed. A formula that
-    holds only for some arguments says so on the line below it, in the window, in LaTeX, in reports and over MCP. The test compares each formula at the
-    defaults of the operation, too.
 
 ### Defaults that changed since 1.3.7
 
@@ -339,9 +342,6 @@ the same direction one full turn apart is offered when that one rests.
   not: without a card, when the card does not see one light all over, when a channel is clipped below 1, when 12-bit data sits in
   a 16-bit image. `not_checked` lists what the image cannot show. Mixed light that several cards show is refused; without cards it
   is only a warning, for 6 to 30 of 120 photographs under one light looked mixed too (Cube++, CC BY 4.0).
-- **Clipped parts are said.** A well read light does not bring back a colour that was cut off: the result counts and places the
-  pixels clipped in the picture and those that go above 1 (`clipped`), `white_balance` warns above 0.1 % of the pixels, and
-  `return_info=True` gives their mask.
 - The card itself is checked for a second light in a pattern as fine as the shadows of slats, for a channel that stops at one
   value below full scale, and for being too dark to read; a black card among several no longer hides that the others disagree,
   in any order of the labels. On 600 drawn pictures each: a low cap passed without a word 0 times, fine shadows 9 times (each time
@@ -355,6 +355,11 @@ the same direction one full turn apart is offered when that one rests.
   under the same light, 119 and 108. `examples/color_inspection_under_changing_light.py` shows how.
 - `awb_gains`, `color_correction_matrix` and `illuminant_from_dichromatic_planes` say white balance and colour constancy in their
   text and point there; they compute what they did.
+- **Clipped parts are said.** A well read light does not bring back a colour that was cut off: the result counts and places the
+  pixels clipped in the picture and those that go above 1 (`clipped`), `white_balance` warns above 0.1 % of the pixels, and
+  `return_info=True` gives their mask.
+  Below full scale a pile at the largest value counts as clipped when other pixels come up close to it or another channel stops at the
+  same value; else it may be one even surface, is not counted, and `not_checked` names the value and the number of pixels.
 
 ### Drift of an inspection run at a fixed threshold (new module `inspectdrift`)
 
@@ -387,6 +392,37 @@ the same direction one full turn apart is offered when that one rests.
   - `previous=` goes on from the last call, also from its `carry` and `audit` kept as JSON: lots of any size give the
     same answer as one long series (state, since when, cause, counted rejects). Another threshold or version is refused.
   - A constant stream beside the score is named and not watched; the score is.
+- New module `inspectdrift` (numpy only). Not yet in the op ledger. `drift_baseline` learns a period accepted as good
+  (the score, and streams such as brightness or focus); `drift_monitor` says `stable` / `drifting` / `stop` per part,
+  since when, in which stream, what the threshold now does, the cause where it can be told, and an audit line;
+  `drift_audit_check` checks a log of such lines.
+  - The false alarms are asked for as an interval: `false_alarm_every=100000` parts by default, shared among all that
+    is watched (level and spread of each stream, the reject rate, a frozen signal). Scores need not be normal: they
+    are followed as normal scores of their ranks, with limits simulated from the baseline itself.
+  - Measured on lines that did not change (baseline 500 and 2000, 60 runs of 20 000 parts each): 55 in 13.9 million parts for
+    independent scores (normal, heavy-tailed, skewed, 40 % and 70 % exactly 0, 2 % defects); autocorrelation 0.5:
+    11 in 2.3 million parts; 0.8: 15 in 2.3 million parts; 0.95: 56 in 1.7 million parts (the baseline's `notes` say it is less sure).
+  - A day's swing or shift change that the baseline does not contain whole stops the line; learn whole cycles.
+  - Steps at autocorrelation 0 are stopped after a median of 364 (0.5 sigma), 29 (1 sigma) and 7 parts (2 sigma), at
+    0.5 after 229 (1 sigma) and 17 (2 sigma). A drift of 0.1 sigma per 1000 parts takes about 4200 parts, with
+    `lam=0.02` about 2400. The start is right for a step and late for a slow drift.
+  - Scores of independent sign whose size comes in calm and restless stretches: 225 stops in 2.4 million unchanged
+    parts at one asked in 10 000 (240 allowed; 17 226 before this was simulated). `lam` near 1 leaves the EWMA without
+    memory: it cannot stop at a rare interval then, and `notes` says so.
+  - The cause is `imaging` or `parts` only with golden shots that carry the score, are precise enough and, for `parts`,
+    reach near the threshold: shoot a usual part and one near the threshold (`golden={"score": 2-D, one row per part}`).
+    Otherwise `unknown`. In simulated changes of one known cause, the imaging was blamed on the parts in 0 of 1920 and
+    the parts on the imaging in 5 of 1960 runs. With one golden part far from the threshold a change of the parts is
+    `unknown`. The reject rate estimated for a moved imaging stands beside the counted one, and a contradiction is
+    said (`estimate_agrees`).
+  - A log cut off at its end is a valid chain: keep the last hash elsewhere and pass `last_hash`.
+  - Alarms more than 1000 parts apart are told as separate changes, the latest one: a drift so small that it alarms only
+    now and then is dated late (0.5 sigma at autocorrelation 0.5: median 1000 parts late).
+  - `previous=` goes on from the last call, also from its `carry` and `audit` kept as JSON: lots of any size give the
+    same answer as one long series (state, since when, cause, counted rejects). Another threshold or version is refused.
+  - A constant stream beside the score is named and not watched; the score is.
+  - One of several golden parts whose shots never varied is named and left out; the shifts of the others are told, and `parts` has
+    None at its place. Before, it took the shift and the cause of all of them away.
 
 ### Line defects found and measured in the image (new module `linedefects`)
 
@@ -410,6 +446,10 @@ the same direction one full turn apart is offered when that one rests.
 - 420 drawn scenes of those kinds (a line outside or across the border of the region, crossings, part edges, wide marks,
   bent lines, a scratch beside an edge): 2 wrong without a note (95 % upper bound 1.5 %), 242 before these changes.
 - Images with many lines take up to twice as long to read (concrete cracks 256 x 256: 1.9 s instead of 1.3 s).
+- A dark and a light line side by side, with the ground visible between them, are two lines, and neither counts in the depth of the
+  other. Of 120 new drawn pairs one line was missing in 112 before and in 0 now; the depth of the first line was outside twice its error in 90 of
+  180 (pairs, and pairs of which one polarity was asked for), now in 1. A rim that touches the line is still taken off its depth; the module text gives
+  the numbers.
 
 ### `scratch_regions`: the edge of a part is no scratch
 
@@ -441,11 +481,6 @@ the same direction one full turn apart is offered when that one rests.
   makes U larger and is named in the reason or a note. A chamfer 0.05 mm wider went through as a little blur before: of 450 new drawn photos
   with another chamfer 126 had a wrong verdict, now 8. Parts like the master are judged as before (359 of 1260 items, 365 before); blurred photos
   are more often unknown. `checks` in `result.json` has a new entry `blunt`.
-- `fullseye size` with marks on the fixture (`--anchor`): the marks show what the camera did, not a part that leans, and a part tilted by 4.8 degrees
-  whose holes are 18.064 mm apart passed as 18.001. The tilt of the part is now seen (it narrows to one side, its holes are oval), goes into U
-  as `tilt`, and is named in a note. The edge points are laid on the plane of the marks before a circle is fitted; the centre of a hole seen at an
-  angle was off by 0.03 mm from 45 mm away. Of 1300 sizes in new drawn photos tilted by 0 to 8 degrees, 58.9 % lay within U before and 98.5 % now;
-  185 of 702 verdicts were wrong before, 2 of 369 now. U is a little larger for flat parts too.
 - `fullseye size`: value ± U is compared with the one interval that `tol`, `min` and `max` leave together. A second, wider tolerance no longer turns
   unknown into NG, and a size that lies outside with all of its U is NG also when U is wider than the tolerance. Limits that leave no size are refused.
 - A condition on `holes`, `area_holes` or `euler_number`, or `--set holes=keep`, sees every hole. A part with a dark place that may be a small hole or one
@@ -453,6 +488,12 @@ the same direction one full turn apart is offered when that one rests.
   at the brightness of its surroundings as well. Drawn parts, bad ones that passed and the limits: `docs/practical/count.md`, section 5.
 - `pipeline.json` has the step that sorts good from bad only where that step alone gives the answer of `fullseye count` (`judged`). Otherwise it ends
   with counting and measuring, and the answers stand in `verdict`.
+- `fullseye size` with marks on the fixture (`--anchor`): the marks show what the camera did, not a part that leans, and a part tilted by 4.8 degrees
+  whose holes are 18.064 mm apart passed as 18.001. The tilt of the part is now seen (it narrows to one side, its holes are oval), goes into U
+  as `tilt`, and is named in a note. The edge points are laid on the plane of the marks before a circle is fitted; the centre of a hole seen at an
+  angle was off by 0.03 mm from 45 mm away. Of 1300 sizes in new drawn photos tilted by 0 to 8 degrees, 58.9 % lay within U before and all 1300 now;
+  185 of 702 verdicts were wrong before, 0 of 302 now. That holds when the camera leans as well: a slot of 3.842 mm passed a minimum of 3.844 mm with
+  the part at 2.5 and the camera at 3.3 degrees, and is unknown now. The price is fewer verdicts and a U that is larger for flat parts too.
 
 ### Faster in 1.3.8
 
@@ -481,11 +522,6 @@ the same direction one full turn apart is offered when that one rests.
 Three functions in the 3-D ledger, category `part_stress`. Lengths in mm, forces in N, stresses in MPa. The names are provisional.
 
 - `cad_read_step`: reads a part from a STEP file, with the unit that the file declares and the outer size. Needs the optional package `cascadio` (`pip install fullseye[step]`).
-- `cad_solve_stress`: stress and displacement from shape, supports and loads. A flat part of one thickness is calculated as a plate that is loaded in its plane,
-  every other shape as a solid; the result says which. A flat part whose loads or supports would bend it (a moment across the thickness, a pull on one face,
-  a support on one side of the middle that carries force) is calculated as a solid; an outline without a solid is refused. It is solved with two mesh sizes. The result has the change between them, how far the elements
-  disagree at the place that is read, the reaction forces and the outer size. A load acts on exactly the chosen part of the surface, also when that is a strip of 0.1 mm or ends in the middle of
-  an element; when the loads of a plate cover only a part of the thickness, a warning says that the stress close to them is higher than the mean that a plate gives. At a sharp inner corner or a clamped end the largest stress has no limit: the value is `None`, with the reason.
 - `cad_compare_photo`: moves the photograph without load by the calculated displacement, measures it like the real photograph under load, and says whether a difference can be
   seen. The limit comes from the noise and is fixed before the difference is looked at. It measures with `dic_displacement`: a turn and a shift of the part
   are taken out first and the light is matched. The limit holds for squares of about 100 pixels that overlap by half. The result says how much of the part was not compared, because
@@ -508,6 +544,13 @@ Limits: not checked: yielding, buckling, fatigue, contact and bolts, heat. No re
 A support holds nodes of the mesh, so its ends can lie half an edge length off. When the place of a load is given as a function, a strip thinner than 1/133 of the thickness
 of a plate or 1/24 of an edge of a solid can be missed; a box has no such limit. Thin sheet as a solid needs very many elements. Places within 20 pixels of an edge of the part or of the picture are not compared with the photograph; the largest stress is often there. Without a measured load the
 size of the stress is not checked, and the result says so. Compared with simulated photographs only.
+
+- `cad_solve_stress`: stress and displacement from shape, supports and loads. A flat part of one thickness is calculated as a plate that is loaded in its plane,
+  every other shape as a solid; the result says which. A flat part whose loads or supports would bend it (a moment across the thickness, a pull on one face,
+  a support on one side of the middle that carries force) is calculated as a solid; an outline without a solid is refused. It is solved with two mesh sizes. The result has the change between them, how far the elements
+  disagree at the place that is read, the reaction forces and the outer size. A load acts on exactly the chosen part of the surface, also when that is a strip of 0.1 mm or ends in the middle of
+  an element; when the loads of a plate cover only a part of the thickness, a warning says that the stress close to them is higher than the mean that a plate gives. At a sharp inner corner or a clamped end the largest stress has no limit: the value is `None`, with the reason.
+  One support may select several separate places: each of them holds, also one that lies between the nodes of the mesh beside a held node.
 
 ### Rust inside Python functions
 

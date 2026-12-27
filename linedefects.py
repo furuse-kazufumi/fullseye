@@ -48,9 +48,13 @@ on plain, blotchy and unevenly lit grounds). It does not hold on the textured gr
 The centre of a mark 5 px wide or more is the middle between its two edges, and two lines beside each other are kept as
 two only when the image comes back toward the ground between them; a wide mark is one line. A line must have two sides:
 where the raw image returns to the ground on one side only, what was found is the edge between two gray levels (a part's
-step), and the region goes to ``other_regions`` with that ``reason``. Dark and light lines that cross are both read; a
-light rim beside a dark line (or the other way round) is not a line of its own, nor is a line of the other polarity
-with less than 0.15 of its contrast in the same region of the map.
+step), and the region goes to ``other_regions`` with that ``reason``. Dark and light lines that cross are both read, and
+so are a dark and a light line side by side with 2 px or more of the ground to be seen between them, when the weaker has
+0.35 or more of the other's contrast. Each is measured without the other, also when ``polarity`` asks for one of them
+only. A light rim that touches a dark line (or the other way round) is not a line of its own, nor is a line of the other
+polarity with less than 0.15 of its contrast in the same region of the map. Such a rim is taken off ``depth_px``: with a
+rim of 0.46 to 0.87 of the line's contrast the depth read was 0.41 to 0.96 of the line's own, outside its error bar in 54
+of 60 drawn lines.
 ``length_px`` is the distance between the ends (of a bent line too); ``straightness_px`` is the RMS distance of the
 centre from the fitted line, ``continuity`` the share of steps between the ends where the line is present and ``gaps``
 the number of breaks of 2 px or more.
@@ -910,6 +914,7 @@ _Z_WEAK = 7.0            # under this the image hardly shows the line
 _RIVAL = 0.75            # another direction this strong leaves the direction open
 _TWIN = 0.7              # a parallel line close beside a stronger one: the lip of the same groove unless this strong
 _FAINT = 0.15            # under this share of the contrast of a line of the other polarity: its echo in the background
+_BESIDE = 0.35           # a mark of the other polarity beside a line is a line too from this share of its contrast
 _MAX_LINES = 16          # lines read in one region
 
 
@@ -976,6 +981,116 @@ def _apart(m, n, seen, sgn):
     base = float(np.mean(ground))
     peak = min(base - v[:7].min(), base - v[-7:].min())
     return bool(base - v[4:-4].max() < 0.6 * peak)
+
+
+def _neighbours(m, img, sgn):
+    """Marks of the other polarity that run beside the line *m* with the ground visible between them -> [(offset of its
+    centre from that of *m*, depth of its peak)], at most one on each side.
+
+    A scratch has a lit or dark lip that touches it: the gray level runs from one straight into the other. Another
+    line is one when the mean profile stays at the ground (within a fifth of the shallower peak) for 2 px between the
+    two, and when it stands out of what the profile does farther out. A part of the length is enough for it."""
+    ts, sm = m["path"]
+    a, b = m["steps"]
+    ctr, u, nrm = m["frame"]
+    w = m["width_px"] if np.isfinite(m["width_px"]) else 2.0
+    near = max(8.0 + 2.0 * w, m["half_window"] + 3.0)              # as far as _beside looks, and what the profile takes in
+    ds = np.arange(-near - 14.0, near + 14.25, 0.5)
+    p = ctr + ts[a:b + 1, None] * u + sm[a:b + 1, None] * nrm
+    r, c = p[:, :1] + ds * nrm[0], p[:, 1:] + ds * nrm[1]
+    ok = (r >= 0) & (r <= img.shape[0] - 1) & (c >= 0) & (c <= img.shape[1] - 1)
+    P = np.where(ok, sgn * _bilinear(img, r, c), np.nan)           # low inside *m*, high inside a neighbour
+    best = {}
+    n = b + 1 - a
+    for part in [slice(0, n)] + ([slice(k * n // 3, (k + 1) * n // 3) for k in range(3)] if n >= 36 else []):
+        use = ok[part].sum(0) >= max(5, 0.8 * len(P[part]))
+        if use.sum() < 40:
+            continue
+        x, y = ds[use], np.nanmean(P[part][:, use], 0)
+        free = np.abs(x) > 0.5 * w + 2.0
+        for _ in range(6):                                         # the ground: a straight line through what is no mark
+            if free.sum() < 12:
+                break
+            fit = np.polyfit(x[free], y[free], 1)
+            res = y - np.polyval(fit, x)
+            mid = float(np.median(res[free]))
+            sd = 1.4826 * float(np.median(np.abs(res[free] - mid))) + 1e-12
+            again = (np.abs(x) > 0.5 * w + 2.0) & (np.abs(res - mid) <= 3.0 * sd + 0.05 * abs(m["contrast"]))
+            if again.sum() < 12 or (again == free).all():
+                break
+            free = again
+        if free.sum() < 12:
+            continue
+        res = res - mid
+        i0 = int(np.argmin(np.abs(x)))
+        own = -float(res[max(0, i0 - 3):i0 + 4].min())
+        for side in (-1, 1):
+            at = np.flatnonzero((side * x > 0.5 * w + 1.0) & (np.abs(x) <= near))
+            if own <= 0 or at.size < 5:
+                continue
+            j = int(at[np.argmax(res[at])])
+            top = float(res[j])
+            if top < max(_BESIDE * own, 6.0 * sd):
+                continue
+            lo, hi = sorted((i0, j))
+            still = np.abs(res[lo:hi + 1]) <= 0.2 * min(top, own)
+            run = max((len(q) for q in "".join("x" if q else " " for q in still).split()), default=0)
+            if run * 0.5 >= 2.0 and top > best.get(side, (0.0, 0.0))[1]:
+                best[side] = (float(x[j]), top)
+    return list(best.values())
+
+
+def _read_neighbours(out, pols, on_map, seen, looks, min_len, mw, inside, least, also):
+    """The lines of the other polarity beside those of *out* (``_neighbours``), measured with those left out ->
+    (those to report, those that only stay out of the profile of the line they lie beside)."""
+    more, silent = [], []
+    H, W = seen.shape
+    _nm, im, mean, sd, follow = next(q for q in looks if q[0] == "image")
+    for pol, m in out:
+        if "path" not in m or not m["is_line"]:
+            continue
+        sgn, other = (1.0, "light") if pol == "dark" else (-1.0, "dark")
+        ctr, u, nrm = m["frame"]
+        ts, sm = m["path"]
+        a, b = m["steps"]
+        for off, _top in _neighbours(m, seen, sgn):
+            q = ctr + ts[a:b + 1, None] * u + (sm[a:b + 1] + off)[:, None] * nrm
+            r, c = np.round(q).astype(np.int64).T
+            ok = (r >= 0) & (r < H) & (c >= 0) & (c < W)
+            known = [k[1] for k in out + more + silent if k[0] == other and "path" in k[1]]
+            if ok.sum() < 5 or any(np.mean(_band(k, (H, W), 2.0)[r[ok], c[ok]]) >= 0.3 for k in known):
+                continue
+            # where along the line it shows: the longest stretch of the smoothed image
+            v = np.where(ok, sgn * (im[np.clip(r, 0, H - 1), np.clip(c, 0, W - 1)] - mean) / sd, 0.0)
+            lit = np.convolve(np.pad(v, 4, mode="edge"), np.ones(9) / 9.0, mode="valid") > 1.0
+            edge = np.flatnonzero(np.diff(np.concatenate([[0], lit.astype(int), [0]])))
+            if not edge.size:
+                continue
+            k = int(np.argmax(edge[1::2] - edge[::2]))
+            t0, t1 = float(ts[a + edge[2 * k]]), float(ts[a + edge[2 * k + 1] - 1])
+            taken = _band(m, (H, W), 0.75)
+            got, path, hw = None, (ts, sm + off), 7.0
+            for _ in range(2):
+                again = _measure(seen, (math.atan2(u[0], u[1]), 0.0, t0, t1, ctr), (t0, t1), -sgn, min_len, mw,
+                                 find=follow, half=hw, path=path, taken=taken, blank=True, also=also, inside=inside)
+                if again is None or again.get("outside"):
+                    break
+                got, path = again, again["path"]
+                hw = min(max(5.0, 1.5 * (got["width_px"] if np.isfinite(got["width_px"]) else 2.0) + 3.0), mw)
+            if got is None or not got["is_line"]:
+                continue
+            x = got["frame"][0] + got["path"][0][:, None] * got["frame"][1] + got["path"][1][:, None] * got["frame"][2]
+            r, c = np.round(x[got["steps"][0]:got["steps"][1] + 1]).astype(np.int64).T
+            ok = (r >= 0) & (r < H) & (c >= 0) & (c < W)
+            v = _clipped(sgn * (im[r[ok], c[ok]] - mean) / sd)
+            z = float(np.sum(v) / math.sqrt(max(ok.sum(), 1)))
+            got.update({"line_z": z, "rival": 0.0, "parts": 1, "read_on": "image", "agrees": True, "open": False})
+            here = np.mean(on_map[r[ok], c[ok]]) >= 0.5            # on this region of the map, not on the next one
+            if other in pols and here and z >= least:
+                more.append((other, got))
+            else:
+                silent.append((other, got))
+    return more, silent
 
 
 def _beyond(m):
@@ -1158,12 +1273,19 @@ def _read_region(mask, pols, seen, looks, min_len, mw, weak_z=_Z_WEAK, inside=No
             break
         taken = bnd if taken is None else (taken | bnd)
         lined = bnd.copy() if lined is None else (lined | bnd)
-    if len(out) > 1:                                   # read again with the other lines left out of the background
-        bands = [_band(q[1], (H, W), 0.75) for q in out]
+    silent = []
+    if out and out[0][1]["is_line"]:
+        on_map = np.zeros((H, W), bool)
+        on_map[rr, cc] = True
+        more, silent = _read_neighbours(out, pols, on_map, seen, looks, min_len, mw, inside,
+                                        max(_Z_MORE, weak_z, _MORE * top), white)
+        out += more[:max(0, _MAX_LINES - len(out))]
+    if len(out) + len(silent) > 1:                     # read again with the other lines left out of the background
+        bands = [_band(q[1], (H, W), 0.75) for q in out + silent]
         for i, (p, m) in enumerate(out):
             ctr, u, _nrm = m["frame"]
             ts, (a, b) = m["path"][0], m["steps"]
-            others = np.logical_or.reduce([bands[k] & ~bands[i] for k in range(len(out)) if k != i])
+            others = np.logical_or.reduce([bands[k] & ~bands[i] for k in range(len(bands)) if k != i])
             again = _measure(seen, (math.atan2(u[0], u[1]), 0.0, ts[a], ts[b], ctr), (ts[a], ts[b]),
                              1.0 if p == "dark" else -1.0, min_len, mw,
                              find=[q[4] for q in looks if q[0] == m["read_on"]][0], half=m["half_window"],

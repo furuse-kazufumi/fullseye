@@ -59,7 +59,9 @@ pub(super) fn kernel(
             let k = (r + 1) * row + (c + 1);
             let v = local[src];
             lab[k] = v;
-            level[k] = -f[src];
+            // + 0.0 turns -0.0 into 0.0: Python's tuples hold the two for one height, `total_cmp` does not,
+            // and then the queue would not go by age.
+            level[k] = -f[src] + 0.0;
             free[k] = allowed[src] != 0 && v == 0;
         }
     }
