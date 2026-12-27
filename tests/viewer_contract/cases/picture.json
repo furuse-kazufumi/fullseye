@@ -109,13 +109,15 @@
   {"name": "saved files hold the numbers, or what is seen", "steps": [
     {"send": {"do": "show", "place": [0, 0, 700, 600], "zoom": 8}, "picture": "rgb"},
     {"send": {"do": "windows", "action": "save", "window": "main", "path": "${tmp}/a.png"}, "expect": {"done": {"text": "^saved .*a.png \\(W1: main"}}, "file": {"path": "${tmp}/a.png", "is": "rgb"}},
-    {"send": {"do": "windows", "action": "save", "window": "main", "path": "${tmp}/a.tif"}, "file": {"path": "${tmp}/a.tif", "is": "rgb"}},
     {"send": {"do": "windows", "action": "save", "window": "main", "path": "${tmp}/a.seen.png"}, "file": {"path": "${tmp}/a.seen.png", "zoom": 8, "area": [0, 0, 30, 20], "size": [30, 20], "canvas": [{"pixels": "rgb", "within": 2}]}},
     {"send": {"do": "windows", "action": "save", "window": "main", "path": "${tmp}/a.xyz"}, "error": "not a format", "file": {"path": "${tmp}/a.xyz", "missing": true}},
     {"send": {"do": "windows", "action": "save", "window": "main", "path": "${tmp}/none/a.png"}, "error": "no folder"},
     {"send": {"do": "show"}, "picture": "deep"}, {"send": {"do": "windows", "action": "save", "window": "main", "path": "${tmp}/d.png"}, "file": {"path": "${tmp}/d.png", "is": "deep"}},
     {"send": {"do": "show"}, "picture": "real"}, {"send": {"do": "windows", "action": "save", "window": "main", "path": "${tmp}/r.png"}, "file": {"path": "${tmp}/r.png", "is": "real_seen"}},
     {"send": {"do": "show"}, "picture": "bool"}, {"send": {"do": "windows", "action": "save", "window": "main", "path": "${tmp}/b.npy"}, "file": {"path": "${tmp}/b.npy", "is": "bool"}}]},
+  {"name": "a TIFF file holds the numbers", "steps": [
+    {"send": {"do": "show"}, "picture": "rgb"},
+    {"send": {"do": "windows", "action": "save", "window": "main", "path": "${tmp}/a.tif"}, "file": {"path": "${tmp}/a.tif", "is": "rgb"}}]},
   {"name": "a click marks a point, a second one there takes it away", "needs": ["input"], "steps": [
     {"send": {"do": "show", "place": [0, 0, 700, 600], "zoom": 8}, "picture": "flat"}, {"send": {"do": "windows", "action": "save", "window": "main", "path": "${tmp}/m0.seen.png"}, "file": {"path": "${tmp}/m0.seen.png", "zoom": 8, "area": [0, 0, 30, 20], "size": [30, 20], "keep": "bare"}},
     {"send": {"do": "input", "token": "${token}", "at": [12, 7]}},
@@ -127,6 +129,13 @@
     {"send": {"do": "windows", "action": "save", "window": "main", "path": "${tmp}/m1.seen.png"}, "file": {"path": "${tmp}/m1.seen.png", "zoom": 8, "area": [0, 0, 30, 20], "size": [30, 20], "canvas": [{"changed": "bare"}]}},
     {"send": {"do": "windows", "action": "overlays", "window": "main", "what": "all"}},
     {"send": {"do": "input", "token": "${token}", "at": [12, 7]}}, {"send": {"do": "windows", "action": "save", "window": "main", "path": "${tmp}/m2.seen.png"}, "expect": {"windows": [{"marked": "(absent)"}]}, "file": {"path": "${tmp}/m2.seen.png", "zoom": 8, "area": [0, 0, 30, 20], "size": [30, 20], "canvas": [{"changed": "bare"}]}}]},
+  {"name": "a mark says the number there; it stays for the next picture of this size and goes with another size", "needs": ["input"], "steps": [
+    {"send": {"do": "show"}, "picture": "grey"}, {"send": {"do": "input", "token": "${token}", "at": [12, 7]}},
+    {"send": {"do": "windows", "action": "list"}, "expect": {"windows": [{"marked": {"point": [12, 7], "value": "84"}}]}},
+    {"send": {"do": "show"}, "picture": "rgb"},
+    {"send": {"do": "windows", "action": "list"}, "expect": {"windows": [{"marked": {"point": [12, 7], "value": "(84, 155, 226)"}}]}},
+    {"send": {"do": "show"}, "picture": "wide"},
+    {"send": {"do": "windows", "action": "list"}, "expect": {"windows": [{"marked": "(absent)"}]}}]},
   {"name": "Shift and drag marks a part, and \"here\" is its middle", "needs": ["input"], "steps": [
     {"send": {"do": "show", "place": [0, 0, 700, 600], "zoom": 8}, "picture": "grey"},
     {"send": {"do": "input", "token": "${token}", "what": "drag", "keys": ["shift"], "at": [4, 3], "to": [11, 8]}},
