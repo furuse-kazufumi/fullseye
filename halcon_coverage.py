@@ -69,8 +69,8 @@ PARTIAL = {
         "no bead appearance model"),
     "apply_bead_inspection_model": (
         "final_genuine.apply_bead_inspection_model",
-        "flags reference-path points farther than width/2 + tol from the bead mask (distance transform)",
-        "does not tell too narrow / too wide / left-right offset / overflow apart; reports only 'missing'"),
+        "reads the bead across the path at every pixel: 'missing', 'offset' (the path point lies outside the bead), and 'narrow' / 'wide' with width_tol",
+        "no overflow class; the width is not judged next to sharp corners; a bead off centre by less than half its width is not reported"),
     "find_box_3d": (
         "objmodel3d.find_box_3d",
         "one PCA-oriented bounding box of the whole point cloud",

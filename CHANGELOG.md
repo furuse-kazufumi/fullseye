@@ -15,6 +15,14 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   drawn page with strokes 2 to 18 px thick, ink F score at `a = 1`: 91.0 with 15 px, 99.9 with `b` 0.6, 0.75 and 1 (33, 61,
   105 px), pixel for pixel what `threshold_sauvola` of scikit-image gives with that window.
 
+- `apply_bead_inspection_model`: the bead is now read across the path at every pixel. **Gaps from 2 px (with `thresh` halfway
+  between bead and ground), gaps between sparse path points and a bead beside the path are now defects**; before, a 4 px gap
+  in a 6 px bead passed. Between path points the line is straight, so a curved bead given by a few far points may now read
+  as missing (`notes` says so). A path without points is a ValueError; it answered "ok".
+- `compare_variation_model`, `compare_ext_variation_model`: the band is wider when the model has few good images, so that `k`
+  keeps its rate of false pixels. **Small defects are missed more often in exchange**: with 3 good images the band is 27 times
+  the stored deviation at `k = 3` (was 3), with 10 it is 4.5, with 30 it is 3.4. `widen=False` gives the masks of before.
+
 ### Sessile drops: contact angle and surface tension from the outline (`dropshape`)
 
 - `drop_profile`, `drop_shape_fit`, `drop_contact_angles`, `drop_baseline_detect`, for wettability checks before bonding and
@@ -92,6 +100,26 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   2 x 2 px dark spot of 0.1 is found in 20 / 20 / 20 runs before and 13 / 20 / 20 now: with 3 good images
   the band is wide and small defects are missed, as the statistics say. A 1 px shift of a good part flags
   3.3 % (was 5.4 %), 10 % more light 55 % (was 64 %).
+
+### Bead inspection and variation model: checked again on other drawings and on photographs
+
+- Bead, drawn another way (straight, slanted, arc and S; noise to 0.2, blur 1 px, uneven light 0.3; `thresh` 0.5, path
+  every pixel): good beads flagged 0 % before, 0 to 4 % now (4 % at noise 0.2 with the path 1 px off); 2 px gaps found 0 %
+  before, 96 to 100 % now; 4 px gaps 0 and 100 %; a bead beside the path by 4 px 0 and 100 %. **A 1 px gap is not reliably
+  found**: 100 % when sharp and free of noise, about 80 to 90 % with noise, 12 to 25 % in uneven light, 0 % with 1 px
+  blur, and at most a quarter at the default `thresh` 0.3.
+- `width_tol` called good beads "wide" on a path in whole pixels (up to 9 points of an arc at `width_tol=1`), next to a
+  right-angled corner and at repeated points. The direction is now taken over one bead width, repeated points are dropped, and
+  next to a sharp corner the width is not judged (`notes` gives the number of points).
+- Variation model with few images or a large `k` (2 images at `k = 3`, 3 at `k = 5`, 10 at `k = 10`): the band was wider than the
+  whole brightness, and a hole through the part passed without a word. Both compare functions now warn, and also when the
+  band is more than 3 times `k` std (4 images or fewer at `k = 3`). New `widen=False`. `python -OO` could not import the module.
+- Photographs with real defects (VisA, 3 products, a sixth of the size, shifted into place, 60 defective and 40 good each),
+  before and now: pixels flagged on good parts with 3 / 10 / 30 good images 16 to 29 / 2.9 to 15 / 1.2 to 13 % and 0.3 to 2.3 /
+  0.7 to 9.0 / 0.7 to 11 %; defects covered to a fifth or more 77 to 98 / 58 to 87 / 57 to 86 % and 1 to 42 / 34 to 84 / 50 to 84 %.
+  **With 3 good images most real defects are now missed**; take 10, better 30.
+- Noise with heavy tails keeps more false pixels than `k` says (Laplace and t with 4 degrees of freedom: 1.5 % with 30 images,
+  where 0.27 % is meant).
 
 ### Colour from a spectrum
 

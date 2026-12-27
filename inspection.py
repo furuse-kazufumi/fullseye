@@ -14,6 +14,8 @@ import numpy as np
 _ZERO_SPREAD_WARN = 0.01      # share of pixels with no spread in the good images above which create warns
 _GAIN_WARN = 0.03             # overall brightness change against the model above which compare warns
 _FLAGGED_WARN = 0.10          # share of flagged pixels above which compare warns
+_BLIND_WARN = 0.10            # share of pixels whose band is wider than the whole brightness above which compare warns
+_WIDE_WARN = 3.0              # band widened by more than this factor over k std: compare warns (4 good images or fewer at k = 3)
 
 
 def create_variation_model(images) -> dict:
@@ -78,7 +80,7 @@ def _band_factor(k, n):
     tail = 0.5 * math.erfc(k / math.sqrt(2.0))              # one side of the normal at k
     nu = n - 1.0
     lo, hi = 0.0, max(2.0 * k, 1.0)
-    while _t_sf(hi, nu) > tail:
+    while hi < 1e150 and _t_sf(hi, nu) > tail:                  # beyond that no image reaches the band anyway
         hi *= 2.0
     for _ in range(200):
         mid = 0.5 * (lo + hi)
@@ -90,18 +92,31 @@ def _band_factor(k, n):
     return q * math.sqrt(1.0 + 1.0 / n) * math.sqrt(n / (n - 1.0))
 
 
-def _threshold(model, k):
-    """k std of the model, widened for a model of few images (when it records n >= 2)."""
+def _threshold(model, k, widen=True):
+    """k std of the model, widened for a model of few images (when it records n >= 2 and ``widen``)."""
     n = model.get("n")
     std = np.asarray(model["std"], dtype=np.float64)
-    if n is None or int(n) < 2 or not math.isfinite(float(k)) or float(k) <= 0.0:
+    if not widen or n is None or int(n) < 2 or not math.isfinite(float(k)) or float(k) <= 0.0:
         return k * std + 1e-6
     return _band_factor(float(k), int(n)) * std + 1e-6
 
 
-def _check_compare(img, model, flagged, op):
-    """Warn when the flagged pixels come from the whole image rather than from defects."""
+def _check_compare(img, model, flagged, op, band, k):
+    """Warn when the band is too wide to flag a defect, and when the flagged pixels come from the whole image."""
     mean = np.asarray(model["mean"], dtype=np.float64)
+    n = model.get("n")
+    blind = float(np.mean(band >= max(float(np.max(np.abs(mean))), float(np.max(np.abs(img))))))
+    if blind > _BLIND_WARN:
+        warnings.warn("%s: at %.0f %% of the pixels the band is wider than the whole brightness, so no defect can be "
+                      "flagged there (n = %s good images, k = %g; use more good images or a smaller k)"
+                      % (op, 100 * blind, "?" if n is None else n, k), RuntimeWarning, stacklevel=3)
+    else:
+        std = np.asarray(model["std"], dtype=np.float64)
+        ratio = float(np.max(band)) / max(abs(k) * float(np.max(std)) + 1e-6, 1e-300)
+        if ratio > _WIDE_WARN:
+            warnings.warn("%s: with only %s good images the band is %.1f times k std; defects inside it are not flagged "
+                          "(use more good images, or widen=False for k std with more false pixels)" % (op, n, ratio),
+                          RuntimeWarning, stacklevel=3)
     lit = mean > 0.1 * max(float(np.max(mean)), 1e-12)
     if np.any(lit):
         gain = float(np.median(img[lit] / mean[lit]))
@@ -117,37 +132,42 @@ def _check_compare(img, model, flagged, op):
                       RuntimeWarning, stacklevel=3)
 
 
-_COMPARE_NOTE = """
+def compare_variation_model(image, model, k: float = 3.0, *, widen: bool = True):
+    """画像を variation model と比較し |image-mean| が帯(k と良品の数から)を超える欠陥領域を返す(compare_variation_model)。
 
-    **誤検出率**: ``k`` は画素ごとの両側の幅で、既知の正規分布の ``k`` σ と同じ誤検出率(``k = 3`` で
-    0.27 %)になるよう、モデルの良品の枚数 ``n`` に合わせて帯を広げる(予測区間: 標本標準偏差に
-    ``t_{n−1}`` の分位点 × √(1 + 1/n)、``k = 3`` で n = 3・10・30 なら母標準偏差の 27.2・4.53・3.39 倍)。
-    ``n`` を持たない古いモデルは前のまま ``k × std``。画像全体ではほぼ必ずどこかの画素が出る(4 万画素で
-    約 100 画素)ので、「1 画素でも出たら不良」とせず、出た画素の塊の大きさで決める。良品が少ないと帯が
-    広く、小さい傷は見えにくい(作り物の部品、雑音 0.01、2 × 2 画素で濃さ 0.1 の点を、3・10・30 枚の
-    モデルで 20 回中 13・20・20 回)。位置のずれ・回転は縁を出し(10 枚のモデルで、ずれ無し 0.3 %、
-    1 px のずれ 3.3 %、1 度 2.8 %)、明るさが 10 % 違うと全体の約 55 % が出る。明るさが 3 % を超えて違う時と、
-    出た画素が 10 % を超える時は RuntimeWarning。誤検出率を宣言して使う形は ``varmodel``。
+    ``k`` は画素ごとの両側の幅。既知の正規分布の ``k`` σ と同じ誤検出率(``k = 3`` で 0.27 %)になるよう、モデルの
+    良品の枚数 ``n`` に合わせて帯を広げる(予測区間: 標本標準偏差に ``t_{n−1}`` の分位点 × √(1 + 1/n)。``k = 3`` で
+    n = 3・10・30 なら母標準偏差の 27.2・4.53・3.39 倍)。``widen=False`` は広げずに ``k × std``(1.3.7 までの動き。
+    ``n`` を持たない古いモデルも同じ)。
+
+    **代償**: 良品が少ないと帯が広く、傷を見逃す。作り物の部品(雑音 0.01)で濃さ 0.1 の 6 × 6 画素の傷が出る割合は、
+    3 枚のモデルで 100 % → 19 %、10 枚からは 100 % のまま。実写(VisA の 3 品種、1/6 に縮小、位置合わせあり)で
+    傷の 2 割以上が出た割合は、広げない時 → 広げた時で 3 枚 77〜98 → 1〜42 %、10 枚 58〜87 → 34〜84 %、30 枚
+    57〜86 → 50〜84 %(良品で出る画素は 3 枚 16〜29 → 0.3〜2.3 %、30 枚 1.2〜12.9 → 0.7〜11.0 %)。良品は 10 枚、
+    できれば 30 枚から。帯が ``k × std`` の 3 倍を超える時(``k = 3`` で 4 枚以下)と、帯が絵の明るさより広くて何も出ない
+    画素が 1 割を超える時(少ない良品に大きい ``k``)は RuntimeWarning。
+
+    **当てにならない条件**: 雑音が正規分布でない(裾の重いラプラス・t 分布の雑音で、30 枚でも 1.5 %)、位置のずれ・回転
+    (縁が出る)、明るさの違い(10 % で、部品と地の割合により画像の 3〜5 割)。明るさが 3 % を超えて違う時と、出た画素が 10 % を超える時も
+    RuntimeWarning。画像全体ではほぼ必ずどこかの画素が出る(4 万画素で約 100 画素)ので、出た画素の塊の大きさで決める。
+    誤検出率を宣言して使う形は ``varmodel``。
     """
-
-
-def compare_variation_model(image, model, k: float = 3.0):
-    """画像を variation model と比較し |image-mean| が帯(k と良品の数から)を超える欠陥領域を返す(compare_variation_model)。"""
     img = np.asarray(image, dtype=np.float64)
     dev = np.abs(img - model["mean"])
-    out = (dev > _threshold(model, k)).astype(np.float64)
-    _check_compare(img, model, out, "compare_variation_model")
+    band = _threshold(model, k, widen)
+    out = (dev > band).astype(np.float64)
+    _check_compare(img, model, out, "compare_variation_model", band, k)
     return out
 
 
-def compare_ext_variation_model(image, model, k: float = 3.0, abs_thresh: float = 0.05):
-    """拡張比較: 相対(k と良品の数からの帯)と絶対(abs_thresh)の両閾値を満たす画素を欠陥に(compare_ext_variation_model)。"""
+def compare_ext_variation_model(image, model, k: float = 3.0, abs_thresh: float = 0.05, *, widen: bool = True):
+    """拡張比較: 相対(k と良品の数からの帯)と絶対(abs_thresh)の両閾値を満たす画素を欠陥に(compare_ext_variation_model)。
+
+    帯の広げ方、``widen=False``、良品が少ない時の見逃し、警告は ``compare_variation_model`` と同じ。
+    """
     img = np.asarray(image, dtype=np.float64)
     dev = np.abs(img - model["mean"])
-    out = ((dev > _threshold(model, k)) & (dev > abs_thresh)).astype(np.float64)
-    _check_compare(img, model, out, "compare_ext_variation_model")
+    band = _threshold(model, k, widen)
+    out = ((dev > band) & (dev > abs_thresh)).astype(np.float64)
+    _check_compare(img, model, out, "compare_ext_variation_model", band, k)
     return out
-
-
-compare_variation_model.__doc__ += _COMPARE_NOTE
-compare_ext_variation_model.__doc__ += _COMPARE_NOTE

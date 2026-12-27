@@ -20,7 +20,8 @@ def create_bead_inspection_model(reference_path, width=5.0, tol=0.3):
     """[部分対応] 接着ビード検査のモデル = 基準経路 + 幅 + 公差を入れるだけ(create_bead_inspection_model)。
     reference_path: ビード中心線の (row,col) 点列。
 
-    しない: ビードの見え方のモデルは作らない。判定は ``apply_bead_inspection_model`` の距離変換だけ。
+    しない: ビードの見え方のモデルは作らない。判定は ``apply_bead_inspection_model`` が断面で行う。
+    点の間は直線で結ぶので、曲がったビードは弦がビードの外へ出ない細かさで点を渡す。
     HALCON 対応の数え方では「部分対応」で、対応済みには数えない(``halcon_coverage.PARTIAL``)。
 
     [Partial HALCON analogue] Stores path, width and tolerance only.
@@ -80,17 +81,31 @@ def _dense_path(path, step=1.0):
     return np.vstack(out)
 
 
-def _path_normals(path):
-    """Unit normals (row, col) of a polyline at its points (the mean of the two segment directions at a vertex)."""
-    d = np.diff(path, axis=0)
-    n = np.hypot(d[:, 0], d[:, 1])
-    d = d / np.where(n > 0, n, 1.0)[:, None]
-    t = np.zeros_like(path)
-    t[:-1] += d
-    t[1:] += d
+def _path_normals(path, span):
+    """Unit normals (row, col) of a polyline without repeated points, and the points next to a sharp corner.
+
+    The direction is that of the chord from ``span / 2`` before to ``span / 2`` after the point, so a path in whole
+    pixels (a staircase) does not tilt the cross-sections. ``corner`` marks the points within ``span`` of a place where
+    the path turns by more than 40 degrees over ``span``: a cross-section there cuts the other leg of the bead."""
+    seg = np.diff(path, axis=0)
+    s = np.concatenate([[0.0], np.cumsum(np.hypot(seg[:, 0], seg[:, 1]))])
+
+    def at(q):
+        return np.column_stack([np.interp(q, s, path[:, 0]), np.interp(q, s, path[:, 1])])
+
+    t = at(s + 0.5 * span) - at(s - 0.5 * span)
     tn = np.hypot(t[:, 0], t[:, 1])
-    t = t / np.where(tn > 0, tn, 1.0)[:, None]
-    return np.column_stack([-t[:, 1], t[:, 0]])
+    back = tn < 1e-9                                           # the path turns back on itself: take the next segment
+    t[back] = np.vstack([seg, seg[-1:]])[back]
+    t /= np.hypot(t[:, 0], t[:, 1])[:, None]
+    before, after = path - at(s - span), at(s + span) - path
+    turn = np.abs(np.arctan2(before[:, 0] * after[:, 1] - before[:, 1] * after[:, 0], np.sum(before * after, axis=1)))
+    sharp = s[turn > np.deg2rad(40.0)]
+    corner = np.zeros(len(path), bool)
+    if sharp.size:
+        k = np.clip(np.searchsorted(sharp, s), 1, max(sharp.size - 1, 1))
+        corner = np.minimum(np.abs(s - sharp[k - 1]), np.abs(s - sharp[np.minimum(k, sharp.size - 1)])) <= span
+    return np.column_stack([-t[:, 1], t[:, 0]]), corner
 
 
 def apply_bead_inspection_model(model, image, thresh=0.3, *, polarity="light", width_tol=None):
@@ -104,11 +119,16 @@ def apply_bead_inspection_model(model, image, thresh=0.3, *, polarity="light", w
     渡すと、幅が ``width ± width_tol`` を外れた点を ``{"type": "narrow"}`` / ``{"type": "wide"}`` に
     (``width_px`` つき)。幅はしきい値を切る所で測るので、``thresh`` はビードと地の明るさの中ほどに置く
     (地 0.1・ビード 0.9 で 0.3 にすると 1 画素ほど太く出る)。
+    直角のような角の近く(``width`` 以内)では断面が隣の辺を切るので、幅は決めず ``notes`` に数を書く。
+    見える途切れの短さ: ``thresh`` がビードと地の中ほどなら 2 画素から(1 画素の途切れは、画素の境に掛かるか少しぼけると
+    中ほどまで暗くならず見えない。``thresh`` が地に近いほど、ぼけが大きいほど長くなる)。
+    経路の点がビードの中にある間は、中心から横にずれていても出さない(幅 6 なら約 3 画素まで)。
     しない: ``width_tol`` が無い時の細り・太り、はみ出しの区別。HALCON 対応の数え方では「部分対応」で、
     対応済みには数えない(``halcon_coverage.PARTIAL``)。
 
     **当てにならない条件は** ``notes`` **に書く**: 経路の近くの地がしきい値を越えている(照明のむらか明暗の
-    逆で、途切れがビードに見える)、幅を測っていない。``checked`` は確かめた種類の一覧。
+    逆で、途切れがビードに見える)、経路の点の間が ``width`` より広い(直線で結んだ所を見る。曲がったビードでは
+    良品でも欠けに出る)、幅を測っていない。``checked`` は確かめた種類の一覧。点の無い経路は ValueError。
 
     1.3.x の途中まで: 点からマスクまでの距離だけを見ていたので、経路を角の点だけで渡すと点の間の途切れを、
     ``width + 2 tol`` より短い途切れを、``width + tol`` までの横のずれを見逃していた(CHANGELOG)。
@@ -122,30 +142,45 @@ def apply_bead_inspection_model(model, image, thresh=0.3, *, polarity="light", w
     m = im > thresh if polarity == "light" else im < thresh
     from scipy.ndimage import distance_transform_edt
     w = model["width"]; tol = model["tol"]
-    given = model["path"]
+    given = np.asarray(model["path"], dtype=np.float64).reshape(-1, 2)
+    if len(given) == 0 or not np.all(np.isfinite(given)):
+        raise ValueError("apply_bead_inspection_model: the path must have at least one point, all finite (got %d points); "
+                         "nothing would be checked" % len(given))
+    given = given[np.concatenate([[True], np.any(np.diff(given, axis=0) != 0, axis=1)])]       # repeated points
     path = _dense_path(given, 1.0) if len(given) > 1 else given
     wt = None
     if width_tol is not None:
         wt = float(width_tol)
         if not np.isfinite(wt) or wt < 0:
             raise ValueError("apply_bead_inspection_model: width_tol must be finite and >= 0 (got %r)" % (width_tol,))
-    normals = _path_normals(path) if len(path) > 1 else np.array([[1.0, 0.0]])
+    if len(path) > 1:
+        normals, no_width = _path_normals(path, max(w, 4.0))
+    else:
+        normals, no_width = np.array([[1.0, 0.0]]), np.array([True])        # one point has no direction
     # far enough to see the whole of a bead whose near edge is just within reach (w/2 + tol) of the point
     found, centre, width = _bead_cross_sections(im, path, normals, 1.5 * w + tol + (wt or 0.0), float(thresh),
                                                 polarity == "light")
     defects = []
-    for (row, col), f, ce, wd in zip(path, found, centre, width):
+    for (row, col), f, ce, wd, nw in zip(path, found, centre, width, no_width):
         near = abs(ce) - wd / 2 if f else np.inf              # how far the point lies outside the bead (0 inside)
         if not f or near > w / 2 + tol:
             defects.append({"row": float(row), "column": float(col), "type": "missing"})
         elif near > tol:
             defects.append({"row": float(row), "column": float(col), "type": "offset", "offset_px": float(ce)})
-        elif wt is not None and wd < w - wt:
+        elif wt is not None and not nw and wd < w - wt:
             defects.append({"row": float(row), "column": float(col), "type": "narrow", "width_px": float(wd)})
-        elif wt is not None and wd > w + wt:
+        elif wt is not None and not nw and wd > w + wt:
             defects.append({"row": float(row), "column": float(col), "type": "wide", "width_px": float(wd)})
     checked = ["missing", "offset"] + (["narrow", "wide"] if wt is not None else [])
     notes = []
+    if len(given) > 1:
+        apart = float(np.max(np.hypot(*np.diff(given, axis=0).T)))
+        if apart > w and len(given) > 2:
+            notes.append("the points of the path are up to %.3g px apart and are joined by straight lines; a curved bead "
+                         "leaves such a line and then reads as missing or offset (give more points)" % apart)
+    if wt is not None and no_width.any():
+        notes.append("the width is not judged at %d of %d points (next to a sharp corner, or a path of one point)"
+                     % (int(no_width.sum()), len(path)))
     # the ground near the path: pixels between 1 and 2 widths from the path
     line = np.zeros(im.shape, bool)
     on_line = _dense_path(path, 0.5) if len(path) > 1 else path
