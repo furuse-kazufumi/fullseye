@@ -5,8 +5,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "fullseye"
-version = "1.3.4"
-description = "Image inspection, 3-D measurement and physics simulation in Python: a numpy-native library of typed operators (3,856 typed ops in the machine-readable index: imaging, point clouds, optics, metrology), checked against simulated ground truth and handed to AI assistants through MCP and RAG, with an evolutionary pipeline designer and honest holdout gating"
+version = "1.3.5"
+description = "Image inspection, 3-D measurement and physics simulation in Python: a numpy-native library of typed operators (3,871 typed ops in the machine-readable index: imaging, point clouds, optics, metrology), checked against simulated ground truth and handed to AI assistants through MCP and RAG, with an evolutionary pipeline designer and honest holdout gating"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "Apache-2.0" }
@@ -192,7 +192,7 @@ fullseye-mcp = "fullseye.mcp.server:main"      # cwd-safe MCP stdio server entry
 # テストは緑、wheel からは丸ごと消える —— root モジュールが落ちた事故 3 回と同じ族。
 # サブパッケージを足したらここにも足す(tests/test_packaging_subpackages.py が数える)。
 packages = ["fullseye", "fullseye.sdk", "fullseye.mcp", "fullseye.evaluation", "fullseye.recipebook", "realrun", "studio_assets", "examples_3d", "examples"]
-py-modules = ["numpy_compat", "pharmaparticle", "splinecoef", 
+py-modules = ["selectcond", "argcheck", "arrayform", "tiled", "tile_data", "tilestat", "numpy_compat", "pharmaparticle", "splinecoef", 
   # `torch_lazy` is the lazy torch/torch.nn.functional shim imported by
   # accel_match / match3d / feat_* — it MUST ship or those modules ImportError
   # on a pip install (it keeps `import torch`, ~700 ms, off every start-up).
@@ -228,9 +228,25 @@ py-modules = ["numpy_compat", "pharmaparticle", "splinecoef",
   # root モジュールが py-modules から落ちると wheel から黙って消える(2026-09-05 / 09-14 の事故と同じ族)。
   "pocviewer",
   # fullseye_view*: the window that shows a picture or result (fullseye.show, fullseye show FILE, MCP fullseye_show).
-  "fullseye_view", "fullseye_view_owner", "fullseye_view_place", "fullseye_view_source", "fullseye_view_widget", "fullseye_view_service",
-  "fullseye_view_terminal",
+  "fullseye_view", "fullseye_view_owner", "fullseye_view_place", "fullseye_view_source", "fullseye_view_widget", "fullseye_view_choice", "fullseye_view_levels", "fullseye_view_select", "fullseye_view_service",
+  "fullseye_view_terminal", "fullseye_view_text", "fullseye_view_kinds",
   "fullseye_view_words", "opsdisplay",
+  # fullseye_diagram_*: the one drawing type (JSON, SVG) and the window for it.
+  "fullseye_diagram_format", "fullseye_diagram_model", "fullseye_diagram_pane",
+  # fullseye_view_features_*: the window with the regions of a mask and the table of their features.
+  "fullseye_view_features_measure", "fullseye_view_features_model", "fullseye_view_features_pane", "fullseye_view_features_words",
+  # fullseye_view_chart_*: histogram, hue, profile and scatter, linked with the picture window.
+  "fullseye_view_chart_draw", "fullseye_view_chart_model", "fullseye_view_chart_pane", "fullseye_view_chart_words",
+  # fullseye_view_lens_*: a lens with its light paths, whose surfaces can be moved and bent.
+  "fullseye_view_lens_data", "fullseye_view_lens_draw", "fullseye_view_lens_model", "fullseye_view_lens_pane", "fullseye_view_lens_result",
+  "fullseye_view_lens_trace", "fullseye_view_lens_words",
+  # fullseye_view_video_*: films and sequences; fullseye_view_video_work is also started as a process of its own.
+  "fullseye_view_video_engine", "fullseye_view_video_model", "fullseye_view_video_pane", "fullseye_view_video_sheet", "fullseye_view_video_source",
+  "fullseye_view_video_words", "fullseye_view_video_work",
+  # fullseye_view_colours: false colours and the colour bar beside a picture.
+  "fullseye_view_colours",
+  # fullseye_time*: how long a computation takes: measuring, the options of the commands, the window "timing".
+  "fullseye_time", "fullseye_time_cli", "fullseye_time_pane", "fullseye_time_widget", "fullseye_time_words",
   # realdata: 実写サンプルの取り口(2026-09-08 追加)。examples/poc_real_*.py が
   # import する。ライブラリ本体は使わないが、**wheel から落ちると PoC が
   # 動かない** —— core CI の packaging 門が実際に捕まえた。
@@ -252,7 +268,7 @@ py-modules = ["numpy_compat", "pharmaparticle", "splinecoef",
   "profileops", "opsprofile",
   # shapestats: 形態統計(Procrustes / GPA / 形態 PCA / 左右対称性)。比較形態学と
   # 「設計 CAD の無い部品を個体群と比べる」検査の両方に効く(2026-09-06 追加)。
-  "shapestats", "opsshapestat", "opsshape2d", "roughness", "opsroughness", "opsmeasure1d",
+  "shapestats", "opsshapestat", "opsshape2d", "shapefeat", "shapedraw", "roughness", "opsroughness", "opsmeasure1d",
   # blob2d: 2-D の連結成分解析。閾値のあとの定番の連鎖(切る→測る→選ぶ)が
   # 3 層のどこにも無かった(3-D 版だけ在った)ため新設(2026-09-06)。
   "blob2d", "opsblob",
@@ -294,6 +310,8 @@ py-modules = ["numpy_compat", "pharmaparticle", "splinecoef",
   # `gsplat_torch` / `gsplat_train` / `fullseye_3dgs` は torch/gsplat 依存(optional
   # extra の話であって、ファイルが無いのとは別の失敗なので同梱する)。
   "fullseye_3dgs", "gaits", "gsplat_torch", "gsplat_train", "scene_registry",
+  # fullseye_view3d: 3-D content (points, meshes, height maps) for the windows of fullseye_view.
+  "fullseye_view3d", "fullseye_view_cube",
   # 第 3 層。1 段塞ぐごとに次の段が見える = 門が**配布物の側から**数えている証拠
   # ([[feedback_gate_must_stand_where_the_accident_happens]])。
   "gsplat_animate", "gsplat_cli",

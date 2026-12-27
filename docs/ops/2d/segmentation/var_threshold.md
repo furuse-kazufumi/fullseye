@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_segmentation, poc_document_scan]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # var_threshold — 2D `segmentation` op
@@ -44,8 +44,8 @@ HALCON の ``var_threshold``（Threshold an image by local mean and standard
 deviation analysis.）に相当する近似(定式化は似た発想だが Sauvola の式と
 HALCON の式は係数が異なる ―― 同一の数値結果にはならない)。
 
-``a`` が局所窓のサイズを振る。``b`` は未使用(Sauvola の k, r は skimage の
-既定値に固定)。
+``a`` が局所窓のサイズを振る。``b`` は未使用(k は skimage の既定値 0.2、
+R は階調幅 [0,1] の半分 0.5 = 8 bit の 128 に固定)。
 
 **端の扱い**: 端画素を重複させずに折り返す (d c b | a b c d、OpenCV の ``BORDER_REFLECT_101``)(実測。`tools/impl2/border_probe.py`)。
 

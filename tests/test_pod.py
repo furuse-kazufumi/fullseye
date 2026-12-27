@@ -199,7 +199,7 @@ def test_the_lr_bound_sits_where_the_profile_deviance_hits_chi2():
         return 2.0 * (r.fun + g["loglik"])
 
     t = math.log(g["a90_95_lr"])
-    assert abs(prof(t) - stats.chi2.ppf(0.90, 1)) < 1e-4, prof(t)
+    assert abs(prof(t) - stats.chi2.ppf(0.95, 1)) < 1e-4, prof(t)      # R080 POD-A9095: χ²₁(level)
     assert abs(prof(math.log(g["a90"]))) < 1e-8          # 最尤点では 0
 
 

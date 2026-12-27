@@ -1,0 +1,50 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">points_in_polygon — MATH <code style="color:#22d3bf">geometry</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">pairs × pairs</code> → <code style="color:#22d3bf">signal</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.points_in_polygon(points_xy, polygon_xy, rule: &#x27;str&#x27; = &#x27;evenodd&#x27;, tol: &#x27;float&#x27; = 0.0)</code> (die Implementierung direkt: <code style="color:#22d3bf">import geompred; geompred.points_in_polygon(points_xy, polygon_xy, rule: &#x27;str&#x27; = &#x27;evenodd&#x27;, tol: &#x27;float&#x27; = 0.0)</code>; aus dem Register: <code style="color:#22d3bf">opsmath.get(&quot;points_in_polygon&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
+<p>Sagt für jeden Punkt, ob er in einem Polygon (+1), auf seinem Rand (0) oder außerhalb (-1) liegt.</p>
+<p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
+<p>Works for concave outlines, holes, several outlines and outlines that cross themselves. The direction in which the corners are listed does not matter for one outline. The sign of every side test is exact, so a point on an edge is never pushed to one side by rounding.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>points_xy : array_like</p>
+<p>One point <code style="color:#22d3bf">(x, y)</code> or many <code style="color:#22d3bf">(N, 2)</code>. <b>x is the column and y the row</b> of an image; the centre of the pixel in column 3</p>
+<p>and row 5 is <code style="color:#22d3bf">(3, 5)</code>. The point that a person clicked in a window (<code style="color:#22d3bf">marked=x,y</code>) goes in as it is.</p>
+<p>polygon_xy : array_like</p>
+<p>Corners <code style="color:#22d3bf">(M, 2)</code> as <code style="color:#22d3bf">(x, y)</code>, closed by itself. A list of such arrays is one shape of several outlines: with</p>
+<p><code style="color:#22d3bf">&quot;evenodd&quot;</code> an outline inside another one is a hole. A contour (<code style="color:#22d3bf">{&quot;cs&quot;: ...}</code>, points as row, column) is accepted too.</p>
+<p>rule : str</p>
+<p><code style="color:#22d3bf">&quot;evenodd&quot;</code>: inside when a ray from the point meets the outline an odd number of times. <code style="color:#22d3bf">&quot;winding&quot;</code>: inside when the</p>
+<p>outline runs around the point at least once. They differ where an outline crosses or covers itself: the middle of a</p>
+<p>five-pointed star is outside by the first and inside by the second. With <code style="color:#22d3bf">&quot;winding&quot;</code> a hole must run the other way round.</p>
+<p>tol : float</p>
+<p>Width of the border: points no farther than this from an edge answer 0. <code style="color:#22d3bf">0</code> means exactly on the edge.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
+<p>int or ndarray</p>
+<p>+1, 0 or -1; an <code style="color:#22d3bf">int</code> for one point, an integer array <code style="color:#22d3bf">(N,)</code> for many. <code style="color:#22d3bf">result &gt;= 0</code> counts the border as inside.</p>
+<p>Empty input (<code style="color:#22d3bf">points_xy</code> with 0 points) returns an empty array (reason: no point was asked about).</p>
+<p>The same answer comes from adding up the angles from corner to corner as seen from the point, each brought to ±180 degrees</p>
+<p>with <code style="color:#22d3bf">angle_wrap</code>: ±360 inside, 0 outside. This op needs no angles and is therefore faster and exact. To choose the polygons inside a rectangle use <code style="color:#22d3bf">polygon_select_in</code>. To choose one of several polygons with a click use <code style="color:#22d3bf">polygon_select_at</code>; for a label image or a mask <code style="color:#22d3bf">blob_select_at</code> and <code style="color:#22d3bf">region_select_at</code>.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Familienweiter Eingabevertrag (fail-closed)</h3>
+<p>Jeder mathops-Operator prüft seine Eingabe vor der Berechnung (nichts rutscht stillschweigend durch):</p>
+<p style="margin:2px 0 2px 12px">• <b>Komplexe Eingaben lösen <code style="color:#22d3bf">ValueError</code> aus</b> — die Umwandlung nach float64 verwirft den Imaginärteil stillschweigend (numpy meldet nur eine ComplexWarning und liefert eine plausibel aussehende, falsche reelle Zahl). Schreiben Sie <code style="color:#22d3bf">.real</code>/<code style="color:#22d3bf">.imag</code>/<code style="color:#22d3bf">abs()</code> explizit oder nutzen Sie complexops.</p>
+<p style="margin:2px 0 2px 12px">• <b>Masked Arrays mit maskierten Elementen lösen <code style="color:#22d3bf">ValueError</code> aus</b> — die implizite Umwandlung, die die Maske abstreift und die Rohwerte darunter verwendet, wird abgelehnt. Geben Sie explizit an, ob gefüllt oder verworfen wird.</p>
+<p style="margin:2px 0 2px 12px">• <b>NaN/Inf löst bei jeder Eingabe <code style="color:#22d3bf">ValueError</code> aus</b> (mit Anzahl abgelehnt — es pflanzt sich durch das gesamte Ergebnis fort).</p>
+<p style="margin:2px 0 2px 12px">• <b>Formen sind strikt</b>: 1-D und 2-D werden nie implizit hochgestuft oder gebroadcastet (eine Matrix im Vektor-Slot oder ein Vektor im Matrix-Slot löst <code style="color:#22d3bf">ValueError</code> aus; reshapen Sie explizit).</p>
+<p style="margin:2px 0 2px 12px">• <b>Größenobergrenze</b>: Operatoren, die eine Matrix nehmen, sowie die <code style="color:#22d3bf">stat_histogram</code>-Bins lösen jenseits von <code style="color:#22d3bf">mathops.MAX_ELEMENTS</code> (2^26 ≈ 67 Mio. Elemente) <code style="color:#22d3bf">ValueError</code> aus.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidemath:math_metrology">Leitfaden zur Familie math_metrology</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
+<p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
+<p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>
+<p style="margin:2px 0 2px 12px">• Der kanonische Algorithmus (Autor, Jahr) und seine Anwendungen stehen im <b>Familienleitfaden</b> oben.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführbare Beispiele (verifizierte Samples, die diesen Operator wirklich aufrufen)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:click_select_region">click_select_region</a> — <code style="color:#22d3bf">py -3.11 examples/click_select_region.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Typkompatible Folge-Operatoren (nehmen <code style="color:#22d3bf">signal</code> als Eingabe)</h3>
+<p><a style="color:#22d3bf" href="opmath:mat_solve">mat_solve</a> · <a style="color:#22d3bf" href="opmath:mat_lstsq">mat_lstsq</a> · <a style="color:#22d3bf" href="opmath:stat_describe">stat_describe</a> · <a style="color:#22d3bf" href="opmath:stat_histogram">stat_histogram</a> · <a style="color:#22d3bf" href="opmath:stat_zscore">stat_zscore</a> · <a style="color:#22d3bf" href="opmath:interp_linear">interp_linear</a> · <a style="color:#22d3bf" href="opmath:interp_cubic">interp_cubic</a> · <a style="color:#22d3bf" href="opmath:interp_scattered">interp_scattered</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Gleiche Kategorie (<code style="color:#22d3bf">geometry</code>)</h3>
+<p><a style="color:#22d3bf" href="opmath:mesh_euler_characteristic">mesh_euler_characteristic</a> · <a style="color:#22d3bf" href="opmath:angle_defect">angle_defect</a> · <a style="color:#22d3bf" href="opmath:delaunay_triangulate">delaunay_triangulate</a> · <a style="color:#22d3bf" href="opmath:geodesic_heat">geodesic_heat</a> · <a style="color:#22d3bf" href="opmath:geodesic_heat_grid">geodesic_heat_grid</a> · <a style="color:#22d3bf" href="opmath:mesh_torus">mesh_torus</a> · <a style="color:#22d3bf" href="opmath:nurbs_curve">nurbs_curve</a> · <a style="color:#22d3bf" href="opmath:nurbs_circle">nurbs_circle</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: geompred.py — MATH Operator-Registry. Diese Notiz wird von <code style="color:#22d3bf">tools/opdocs.py md</code> erzeugt (nicht von Hand bearbeiten).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

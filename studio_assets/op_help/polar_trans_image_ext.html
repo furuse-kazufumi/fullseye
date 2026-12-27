@@ -12,7 +12,7 @@
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/polar_trans_image_ext.inputs.jpg">polar_trans_image_ext: 別の画像での出力</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
 <p>*4 列目はカラー (H,W,3) の入力。この op は色を跨がずに扱える(色チャネルを 3 本目の空間軸として畳み込まない)。*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
-<p>画像全体を極座標（半径・角度）表現へ変換する（<code style="color:#22d3bf">cv2.warpPolar</code>、順方向・線形補間）。中心は画像中心固定、半径の最大値は <code style="color:#22d3bf">min(h,w)/2</code>。a, b は未使用（同じ <code style="color:#22d3bf">_sh_geom</code> の <code style="color:#22d3bf">polar</code> 分岐を <code style="color:#22d3bf">polar_trans_image</code> と共有）。</p>
+<p>画像全体を極座標表現（行 = 角度、画面上で時計回り。列 = 半径）へ変換する（<code style="color:#22d3bf">cv2.warpPolar</code>、順方向・線形補間）。中心は画像中心固定、半径の最大値は <code style="color:#22d3bf">min(h,w)/2</code>。a, b は未使用（同じ <code style="color:#22d3bf">_sh_geom</code> の <code style="color:#22d3bf">polar</code> 分岐を <code style="color:#22d3bf">polar_trans_image</code> と共有）。</p>
 <p>HALCON の <code style="color:#22d3bf">polar_trans_image_ext</code>（中心・半径範囲・角度範囲などを個別指定できる、環状の一部だけを切り出して極座標変換する拡張版演算）とは異なり、この実装は画像全体を固定パラメータで変換する簡略近似 —— 環状領域や角度範囲の指定はできない。</p>
 <p><b>何も写っていないフレーム(実測)</b>: 明るさが一様な画像を入れると、<b>明るさに関係なく空(全画素が背景 0)</b>になる。真っ白でも真っ黒でも同じで、明るさそのものでは何も検出しない。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>

@@ -1074,11 +1074,18 @@ def read_glass_catalog_agf(source: str | None = None) -> list:
     out = []
     for label, text in texts:
         cur = None
-        for line in text.splitlines():
+        for number, line in enumerate(text.splitlines(), 1):
             parts = line.split()
             if not parts:
                 continue
             tag = parts[0].upper()
+            if tag in ("NM", "CD", "TD", "ED", "LD") or tag == "IT" and len(parts) >= 4:
+                values = {"NM": parts[2:3] + (parts[4:6] if len(parts) >= 6 else []), "LD": parts[1:3], "IT": parts[1:4]}
+                for value in values.get(tag, parts[1:]):
+                    try:
+                        float(value)
+                    except ValueError:
+                        raise ValueError("%s: %s: line %d: %r is not a number: %r" % (op, label, number, value, line)) from None
             if tag == "NM":
                 if cur is not None:
                     out.append(_agf_finish(cur, label, op))
@@ -1110,7 +1117,7 @@ def read_glass_catalog_agf(source: str | None = None) -> list:
 def _agf_finish(g: dict, label: str, op: str) -> dict:
     if g["cd"] is None:
         raise ValueError("%s: %s: glass %s has no CD (coefficient) line" % (op, label, g["name"]))
-    if g["ld"] is None or not (0.0 < g["ld"][0] < g["ld"][1]):
+    if g["ld"] is None or len(g["ld"]) < 2 or not (0.0 < g["ld"][0] < g["ld"][1]):
         raise ValueError("%s: %s: glass %s has no usable LD (wavelength range) line" % (op, label, g["name"]))
     k, coef = _agf_formula(g["code"], g["cd"], g["name"])
     ds = {"type": "formula", "formula": k, "range_um": (g["ld"][0], g["ld"][1]), "coefficients": coef,

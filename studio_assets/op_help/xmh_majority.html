@@ -13,8 +13,8 @@
 <p><b>別の画像でも</b>(合成シーン / 写真 / 硬貨。上段が入力、下段がその出力。つまみは既定):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/xmh_majority.inputs.jpg">xmh_majority: 別の画像での出力</a> <span style="color:#8b91a0;font-size:11px">(docs サイト)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
-<p>多数決フィルタ(<code style="color:#22d3bf">mahotas.majority_filter</code>)。二値領域に対し、正方近傍内で 1 が過半数を占める画素だけを 1 に残す平滑化。孤立ノイズの除去や領域境界のギザギザ均しに使う。</p>
-<p><code style="color:#22d3bf">a</code> は窓サイズ(<code style="color:#22d3bf">2*int(1+a*4)+1</code> で 3〜17 の奇数)を振る。<code style="color:#22d3bf">b</code> は未使用。</p>
+<p>多数決フィルタ(<code style="color:#22d3bf">scipy.ndimage.uniform_filter</code> &gt; 0.5)。二値領域に対し、正方近傍内で 1 が過半数を占める画素だけを 1 に残す平滑化。孤立ノイズの除去や領域境界のギザギザ均しに使う。</p>
+<p><code style="color:#22d3bf">a</code> は窓サイズ(<code style="color:#22d3bf">2*int(1+a*4)+1</code> で 3〜17 の奇数)を振る。<code style="color:#22d3bf">b</code> は未使用。画像の外は鏡映で補う(二値の中央値フィルタと同じ結果)。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_region">gallery2d_region ファミリ ガイド</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>

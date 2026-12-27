@@ -1,0 +1,43 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">blob_select_at — BLOB <code style="color:#22d3bf">select</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>資料種類</b>:<code style="color:#22d3bf">labels2d</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>呼叫</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.blob_select_at(labels: &#x27;Any&#x27;, *, x: &#x27;float | None&#x27; = None, y: &#x27;float | None&#x27; = None, row: &#x27;float | None&#x27; = None, col: &#x27;float | None&#x27; = None, tol: &#x27;float&#x27; = 0.0, pick: &#x27;Any&#x27; = &#x27;smallest&#x27;) -&gt; &#x27;dict&#x27;</code>(要直接呼叫實作,<code style="color:#22d3bf">import blob2d; blob2d.blob_select_at(labels: &#x27;Any&#x27;, *, x: &#x27;float | None&#x27; = None, y: &#x27;float | None&#x27; = None, row: &#x27;float | None&#x27; = None, col: &#x27;float | None&#x27; = None, tol: &#x27;float&#x27; = 0.0, pick: &#x27;Any&#x27; = &#x27;smallest&#x27;) -&gt; &#x27;dict&#x27;</code>;從台帳取用則 <code style="color:#22d3bf">opsblob.get(&quot;blob_select_at&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>:無(僅 CPU 參考實作)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
+<p>選擇標籤影像中位於某一點(例如人在視窗中點擊的像素)之下的物體。</p>
+<p>&gt; 以下的詳細說明為原文 —— 摘要與標題已翻譯。</p>
+<p>A point on the background gives <code style="color:#22d3bf">found=False</code> and an empty mask: the nearest object is not guessed, unless *tol* allows a distance.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>labels : ndarray</p>
+<p>2-D integer label image, 0 = background (<code style="color:#22d3bf">blob_label</code>). A mask is refused; use <code style="color:#22d3bf">region_select_at</code> for it.</p>
+<p>x, y : float, optional</p>
+<p>The point: x = column, y = row, as in <code style="color:#22d3bf">marked=x,y</code> of a window. A whole number is the centre of a pixel.</p>
+<p>row, col : float, optional</p>
+<p>The same point the other way round. Give one pair or the other, always by name, so that they cannot be mixed up.</p>
+<p>A point outside the picture is refused.</p>
+<p>tol : float</p>
+<p>When the point is on the background, objects with a pixel at most this far away count too, the nearest one first.</p>
+<p>pick : str or int</p>
+<p>Which of the matching ones is chosen: <code style="color:#22d3bf">&quot;smallest&quot;</code>, <code style="color:#22d3bf">&quot;largest&quot;</code>, <code style="color:#22d3bf">&quot;all&quot;</code>, or its position in <code style="color:#22d3bf">labels</code>, from 1.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
+<p>dict</p>
+<p><code style="color:#22d3bf">found</code>; <code style="color:#22d3bf">labels</code>, the numbers of all that match, the smallest area first and the smaller number first among equals</p>
+<p>(with *tol*: the nearest first); <code style="color:#22d3bf">chosen</code>, the list of the picked numbers, ready for <code style="color:#22d3bf">blob_features(..., only=...)</code>;</p>
+<p><code style="color:#22d3bf">label</code>, the first of them (<code style="color:#22d3bf">None</code> when there is none); <code style="color:#22d3bf">mask</code>, a bool image of the picked ones; <code style="color:#22d3bf">area</code>, its</p>
+<p>pixels; <code style="color:#22d3bf">distance</code> of <code style="color:#22d3bf">label</code> in pixels, 0 when the point is on it.</p>
+<p><code style="color:#22d3bf">blob_region(labels, label)</code> cuts out the same mask when only the number is at hand. A label image holds one number per pixel and cannot show objects that overlap: for those give a list of masks to <code style="color:#22d3bf">region_select_at</code>.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideblob:blob_analysis">blob_analysis 族使用指南</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
+<p style="margin:2px 0 2px 12px">• 範例資料目錄(下載 URL / 授權) —— 2-D 用 skimage.data(BSD/公有領域)加合成圖,3-D 給出真實資料源(Stanford/PDS 等)的下載 URL。</p>
+<p style="margin:2px 0 2px 12px">• 運算子來歷與參考文獻 —— 該運算子族所依據的研究/方法出處。</p>
+<p style="margin:2px 0 2px 12px">• 演算法的正典(作者、年份)與用途見上面的<b>族使用指南</b>。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">可執行的範例(實際呼叫該運算子並已驗證的樣例)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:click_select_region">click_select_region</a> — <code style="color:#22d3bf">py -3.11 examples/click_select_region.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">型別可銜接的下一個運算子(可接受 <code style="color:#22d3bf">table</code> 作為輸入)</h3>
+<p>—</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同類別(<code style="color:#22d3bf">select</code>)</h3>
+<p><a style="color:#22d3bf" href="opblob:blob_select">blob_select</a> · <a style="color:#22d3bf" href="opblob:blob_select_largest">blob_select_largest</a> · <a style="color:#22d3bf" href="opblob:region_select_at">region_select_at</a> · <a style="color:#22d3bf" href="opblob:blob_select_in">blob_select_in</a> · <a style="color:#22d3bf" href="opblob:region_select_in">region_select_in</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: blob2d.py — BLOB 運算子登記表。本條目由 <code style="color:#22d3bf">tools/opdocs.py md</code> 自動產生(請勿手動編輯)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

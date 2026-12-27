@@ -8,7 +8,7 @@ gpu: なし
 examples: [estimation_tour]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # crlb_gaussian — MATH `estimation` op
@@ -23,6 +23,7 @@ version: 1.3.4  # fullseye lib version this note was generated for
 
 y_i = f(x_i; θ) + ε_i、ε ~ N(0, σ²) のとき Fisher 情報行列 I = JᵀJ / σ²(J = ∂f/∂θ、中心差分)、
 **どんな不偏推定量の共分散も I⁻¹ 以上**。``std`` は各パラメータの標準偏差の下限 √diag(I⁻¹)。
+x の単位(m か µm か)を変えても、下界は同じ比で換算されるだけ(差分の幅をモデルの長さに合わせる)。
 ``model``: ``constant``(c)/ ``line``(a + bx)/ ``gaussian_peak``(A, μ, s)/ ``exp_decay``(A, k)/ ``sinusoid``(A, f, φ)。
 門: 定数の平均なら σ²/n。直線の最小二乗(効率的な推定量)のモンテカルロ分散が下界に一致する。
 

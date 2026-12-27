@@ -127,7 +127,8 @@ def _gauss_psf(sigma, radius=None):
 
 def _motion_psf(length, angle_deg):
     """A normalised linear-motion-blur PSF: a unit line of ``length`` pixels
-    through the kernel centre at ``angle_deg`` (0 deg = horizontal)."""
+    through the kernel centre at ``angle_deg`` (0 deg = horizontal). Uniform motion:
+    every pixel is weighted by the length of line in it (horizontal, odd: 1/length)."""
     length = max(1, int(round(length)))
     rad = np.deg2rad(float(angle_deg))
     dx, dy = np.cos(rad), np.sin(rad)
@@ -135,8 +136,9 @@ def _motion_psf(length, angle_deg):
     ksize = max(3, ksize)
     k = np.zeros((ksize, ksize), np.float64)
     c = ksize // 2
-    n = max(2, length * 4)
-    for t in np.linspace(-(length - 1) / 2.0, (length - 1) / 2.0, n):
+    # midpoints of quarter-pixel steps over the WHOLE line [-length/2, length/2]; from
+    # end-pixel centre to end-pixel centre the two end pixels would get half their weight
+    for t in (np.arange(length * 4) + 0.5) / 4.0 - length / 2.0:
         ix = int(round(c + t * dx))
         iy = int(round(c + t * dy))
         if 0 <= iy < ksize and 0 <= ix < ksize:
@@ -300,6 +302,9 @@ def iv_gradient_inpaint(v, a, b):
             + np.roll(u, 1, axis=1) + np.roll(u, -1, axis=1)
         ) * 0.25
         u = np.where(mask, lap, x)              # Dirichlet: keep known pixels fixed
+    # The sweeps needed grow with the SQUARE of the window side; finish what is left.
+    from filters_freq import _finish_harmonic
+    u = _finish_harmonic(u, mask, "iv_gradient_inpaint")
     return _clip01(u)
 
 

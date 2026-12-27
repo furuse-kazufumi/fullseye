@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import numpy as np
 from backend_safe import require_positive_finite
+from arrayform import max_all_ones_rect as _max_all_ones_rect
 
 try:
     from lazy_scipy import lazy_attribute
@@ -335,30 +336,6 @@ def filter_by_volume(vol, min_voxels: float, connectivity: int = 26) -> np.ndarr
 # --------------------------------------------------------------------------- #
 # 最大内接ボックス(inner_rectangle1 の 3-D 版)                                #
 # --------------------------------------------------------------------------- #
-def _max_all_ones_rect(m: np.ndarray):
-    """2-D bool 配列の中で全 True の最大軸平行長方形を返す (top,left,bottom,right)。
-    ヒストグラム/スタック法 = 2-D ``inner_rectangle1`` と同じコア(O(H*W))。前景無しは None。"""
-    h, w = m.shape
-    if not m.any():
-        return None
-    height = np.zeros(w, dtype=np.int64)
-    best = None                                           # (area, top, left, bottom, right)
-    for r in range(h):
-        height = np.where(m[r], height + 1, 0)
-        stack = []                                        # (start_col, bar_height)
-        for i in range(w + 1):
-            cur = int(height[i]) if i < w else 0
-            start = i
-            while stack and stack[-1][1] > cur:
-                idx, hgt = stack.pop()
-                area = hgt * (i - idx)
-                if hgt > 0 and (best is None or area > best[0]):
-                    best = (area, r - hgt + 1, idx, r, i - 1)
-                start = idx
-            stack.append((start, cur))
-    if best is None:
-        return None
-    return (best[1], best[2], best[3], best[4])
 
 
 def inner_box3(vol) -> dict:

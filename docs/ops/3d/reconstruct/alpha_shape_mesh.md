@@ -8,7 +8,7 @@ gpu: なし
 examples: [alpha_shape_topology]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # alpha_shape_mesh — 3D `reconstruct` op
@@ -35,7 +35,8 @@ Returns
 vertices : numpy.ndarray (V,3) float64
     境界に使われた入力点(詰め直し済み)。
 faces : numpy.ndarray (F,3) int64
-    vertices を参照する三角形インデックス。境界が無ければ (0,3)/(0,3)。
+    vertices を参照する三角形インデックス。境界が無ければ (0,3)/(0,3)。巻き順は外向き
+    (閉じた面の符号つき体積は正)。
 
 ## 背景知識ガイド(この op の手前にある物理・規約)
 

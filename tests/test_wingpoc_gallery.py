@@ -69,7 +69,8 @@ def test_generated_articles_are_up_to_date(cap):
         for path, text in want:
             assert os.path.exists(path), path
             cur = io.open(path, encoding="utf-8").read()
-            assert cur == text, ("%s が古い —— py -3.11 tools/gen_wingpoc_gallery.py"
+            # the generator writes its text through this last step (prose that would turn into a link)
+            assert cur == G.escape_prose_links(text), ("%s が古い —— py -3.11 tools/gen_wingpoc_gallery.py"
                                  % os.path.basename(path))
 
 

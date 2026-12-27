@@ -48,7 +48,7 @@ Roll-driven periodic marks, rail corrugation, bearing faults: defects that repea
 
 ## 実寸校正
 
-**標本間隔**が校正。時系列なら `rate` [Hz]、走査線なら 1 標本あたりの長さ [mm](画像から取った断面なら `mm_per_px_from_reference` の mm/px がそれ)。周期 [mm] = 1 / 空間周波数 [1/mm]。
+**標本間隔**が校正。時系列なら `rate` [Hz]、走査線なら 1 標本あたりの長さ [mm]\(画像から取った断面なら `mm_per_px_from_reference` の mm/px がそれ)。周期 [mm] = 1 / 空間周波数 [1/mm]。
 
 ## 最初の 1 本
 

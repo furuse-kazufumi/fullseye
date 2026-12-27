@@ -13,7 +13,7 @@
 <p>*컬러 (H,W,3) 입력은 싣지 않았다: 이 op는 색 채널을 세 번째 공간축으로 다룬다(채널을 넘나듦). 채널별로 나눠 호출할 것.*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>롤링볼(rolling ball)법에 의한 배경 차감. 이미지의 밝기를 지형으로 간주하여, 지정한 반지름의 공을 그 아래에서 굴려 얻어지는 포락면을 배경으로 추정하고 원본 이미지에서 빼는 방식이다 —— 조명 불균일(완만한 밝기 구배)의 제거에 사용한다.</p>
-<p>HALCON에는 직접 대응하는 것이 없다. 구현은 <code style="color:#22d3bf">v - restoration.rolling_ball(v, radius=5+int(a*20))</code>를 <code style="color:#22d3bf">[0,1]</code>로 clip한 것 —— a는 공의 반경을 5~25로 바꾼다(클수록 완만한 조명 불균일만 배경으로 간주하고 세밀한 구조는 남는다). b는 사용하지 않는다.</p>
+<p>HALCON에는 직접 대응하는 것이 없다. 구현은 <code style="color:#22d3bf">v - restoration.rolling_ball(v, kernel=ball_kernel(r, 2)/255)</code>(<code style="color:#22d3bf">r = 5+int(a*20)</code>)를 <code style="color:#22d3bf">[0,1]</code>로 clip한 것(공의 높이는 8 bit 계조 = 1/255 단위로 잰다) —— a는 공의 반경을 5~25로 바꾼다(클수록 완만한 조명 불균일만 배경으로 간주하고 세밀한 구조는 남는다). b는 사용하지 않는다.</p>
 <p><b>아무것도 찍히지 않은 프레임(실측)</b>: 밝기가 균일한 이미지를 넣으면 <b>밝기와 무관하게 결과가 비어 있다(모든 화소가 배경 0)</b>. 순백이든 순흑이든 같으며, 밝기 자체로는 아무것도 검출하지 않는다.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_smoothing_rank">gallery2d_smoothing_rank 패밀리 가이드</a></p>
@@ -26,6 +26,7 @@
 <pre style="background:#12141b;border:1px solid #2c313f;padding:6px;color:#22d3bf">sk_rolling_ball 0.35 0.50</pre><p><a style="color:#f5a524" href="sample:sk_rolling_ball%200.35%200.50">▸ 이 파이프라인 불러오기</a> &nbsp;·&nbsp; <a style="color:#f5a524" href="run:sk_rolling_ball%200.35%200.50">불러와서 실행</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">실행 가능한 예제(이 연산자를 실제로 호출하는 검증된 샘플)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:gallery2d_smoothing_rank">gallery2d_smoothing_rank</a> — <code style="color:#22d3bf">py -3.11 examples/gallery2d_smoothing_rank.py</code></p>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_ai_built_inspection_scored">poc_ai_built_inspection_scored</a> — <code style="color:#22d3bf">py -3.11 examples/poc_ai_built_inspection_scored.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_weld_radiograph_porosity">poc_weld_radiograph_porosity</a> — <code style="color:#22d3bf">py -3.11 examples/poc_weld_radiograph_porosity.py</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">타입이 이어지는 다음 연산자(<code style="color:#22d3bf">image</code> 를 입력으로 받는 것)</h3>
 <p><a style="color:#22d3bf" href="op:identity">identity</a> · <a style="color:#22d3bf" href="op:gaussian">gaussian</a> · <a style="color:#22d3bf" href="op:mean_box">mean_box</a> · <a style="color:#22d3bf" href="op:mean_box_wh">mean_box_wh</a> · <a style="color:#22d3bf" href="op:bilateral">bilateral</a> · <a style="color:#22d3bf" href="op:kuwahara">kuwahara</a> · <a style="color:#22d3bf" href="op:unsharp">unsharp</a> · <a style="color:#22d3bf" href="op:median">median</a></p>

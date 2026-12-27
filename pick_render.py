@@ -19,6 +19,7 @@ from __future__ import annotations
 import os
 
 import numpy as np
+from video import gif_delay_ms
 
 #: MuJoCo Menagerie の置き場。**配布物にローカル絶対パスを焼き込まない**。
 #: `MUJOCO_MENAGERIE` 環境変数で指す(未設定なら呼び出し時に明示する)。
@@ -113,7 +114,7 @@ def render_pick_gif(out_gif, *, width=640, height=480, fps=30, max_gif_frames=12
     lift = peak_z - rest_z
     grasped = lift > 0.10                                          # cube clearly cleared the table
     frames[0].save(out_gif, save_all=True, append_images=frames[1:],
-                   duration=int(1000 / max(1, fps)), loop=0)
+                   duration=gif_delay_ms(max(1, fps)), loop=0)
     log(f"pick GIF: {len(frames)} frames -> {out_gif} | "
         f"lift={lift*100:.1f}cm peak_z={peak_z:.3f} placed_z={placed_z:.3f} "
         f"grasped={'yes' if grasped else 'no'}")

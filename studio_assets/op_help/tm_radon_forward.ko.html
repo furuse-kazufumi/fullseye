@@ -14,6 +14,8 @@
 <p>*4열은 컬러 (H,W,3) 입력. 이 op는 채널을 넘나들지 않고 컬러를 다룰 수 있다(색 채널을 세 번째 공간축으로 컨볼루션하지 않음).*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>정방향 Radon 투영: <code style="color:#22d3bf">v</code>를 단면 이미지로 취급하여 평행 광선을 따라 적분함으로써 사이노그램(행 = 각도, 열 = 검출기)을 만들고, 원래의 HxW로 다시 맞춘다. <code style="color:#22d3bf">a</code>는 획득할 각도 수를 설정하며(<code style="color:#22d3bf">n = round(H*a)</code>, 8..360으로 제한 — 희소 뷰(sparse-view) 조절값), <code style="color:#22d3bf">b</code>는 각도 범위를 설정한다(<code style="color:#22d3bf">span = 180*min(1, 0.5+b)</code> 도: b &lt; 0.5는 제한각(limited-angle) CT이고, b &gt;= 0.5 — 기본값 b = 0.5를 포함 — 는 <code style="color:#22d3bf">tm_fbp_reconstruct</code>/<code style="color:#22d3bf">tm_sart_reconstruct</code>/<code style="color:#22d3bf">tm_backproject_unfiltered</code>가 가정하는 전체 [0,180) 범위이므로, 기본 조절값에서는 정방향 -&gt; 역방향의 자연스러운 체인이 왕복 일치한다). 가능하면 <code style="color:#22d3bf">skimage.transform.radon</code>을 사용하고, 그렇지 않으면 NumPy의 회전-합산 Radon 변환을 사용한다.</p>
+<p>&gt; 아래 상세 설명은 원문입니다 —— 요약과 제목은 번역되어 있습니다.</p>
+<p>For H != W the diagonal of the slice is squeezed into the W columns. The inverse ops cannot see that (they read one column as one pixel), so the object would come back at another place and size. Pad the slice to a square first when the sinogram is to be reconstructed.</p>
 <p><b>아무것도 찍히지 않은 프레임(실측)</b>: 밝기가 균일한 이미지를 넣으면 <b>밝기와 무관하게 결과가 비어 있다(모든 화소가 배경 0)</b>. 순백이든 순흑이든 같으며, 밝기 자체로는 아무것도 검출하지 않는다.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_physics_alife_3d">gallery2d_physics_alife_3d 패밀리 가이드</a></p>

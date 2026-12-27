@@ -71,6 +71,11 @@ EXAMPLES = [
      "summary": "作業者が与えた対応点(目・鼻・口)で特徴を中間形状へワープしてからディゾルブし、"
                 "単純αブレンドの二重像(ゴースト)を避けて『本物の中間顔』を作る。区分アフィン/TPS。"},
     # -- numerical performance ---------------------------------------------------- #
+    {"id": "run_tiled_large_image", "task": "math", "data": "synthetic",
+     "name": "メモリに載らない画像を分けて処理する(run_tiled)",
+     "summary": "TIFF を帯ごとに作り、run_tiled が tophat → otsu を 64 MiB の中でファイルからファイルへ走らせる。"
+                "答えは画像全体を 1 度に処理したときと同じビット。マスクの粒を帯ごとに数えて、置いた数と合うことを確かめる。"
+                "画像全体が要る watersheds は、書く前に理由と代わりを添えて断られる。"},
     {"id": "blas_thread_budget", "task": "math", "data": "synthetic",
      "name": "分解が遅いのはアルゴリズムのせいではない(BLAS スレッド上限)",
      "summary": "多コア機で SVD 系が遅くなる原因(スレッド過剰割り当て)を自分の機械で測り、"
@@ -896,7 +901,7 @@ EXAMPLES = [
      "summary": "既知の回転列から 36 枚を切り出して 360 度で閉じ、閉ループ誤差で測る。ドリフトの"
                 "伸びは log-log の傾き **0.894**(√N の予想は外れ、1 段あたりの偏りが効く)。"
                 "**純回転 3 自由度で当てはめると 8 自由度より 2.3 倍良い**(0.275 → 0.118 px)。"
-                "既存の `bundle_adjust_mosaic` は 36 枚中 30 枚を単位行列のまま返す。"},
+                "既存の `bundle_adjust_mosaic` は対をつなぐだけで、残差を配り直さない。"},
     {"id": "poc_dehazing", "task": "restoration", "data": "synthetic",
      "name": "霞除去(律速は大気光ではなく透過率。薄い霞では除霞が害になる)",
      "summary": "大気散乱モデルで合成するので透過率もシーンも真値が既知。大気光を真値に"
@@ -1602,6 +1607,13 @@ EXAMPLES = [
      "summary": "fullseye.search_ops で「エッジ検出 / edge detection / 边缘检测 / 에지 검출 / Kantenerkennung / 邊緣」"
                 "と「ノイズ除去」を 6 言語で引き、全言語で意味の合う op が上位 8 件に入ること、返った op を呼んで"
                 "段差で応答が最大・雑音の標準偏差が下がることを確かめる(grep では 0 件の言葉でも引ける)。"},
+    # -- 窓でクリックした点から領域を選ぶ(2026-12-27) ------------------------------- #
+    {"id": "click_select_region", "task": "workflow", "data": "synthetic",
+     "name": "硬貨を 1 枚クリックして、その 1 枚だけのマスクと特徴量を出す",
+     "summary": "硬貨の写真でクリックした点(marked=x,y)をそのまま blob_select_at に渡し、その硬貨だけのマスクと、"
+                "blob_features(only=...) で 1 行だけの特徴量の表を得る。向きは angle_wrap(period=180) で ±90 度に直す。"
+                "マスクからは region_select_at、枠の一覧からは polygon_select_at と points_in_polygon でも同じ答えになる。"
+                "--show --wait 60 で写真を窓に出し、本物のクリックを待つ。"},
     # -- machine-vision layout / optics ------------------------------------------ #
     {"id": "lens_design_start", "task": "optics_layout", "data": "synthetic",
      "name": "カメラと部品だけから、買うレンズと「設計が要るか」を決める",
@@ -1699,6 +1711,11 @@ EXAMPLES = [
      "summary": "from_xld で (row,col) 点列を取り、invariants の回転/拡大/移動/始点不変を 1e-9 で確かめ、"
                 "add_frame_corners + 2 種のワープで恒等・平行移動・1 点の着地・面積比 1.25^2 を検算する。"
                 "(row,col) のまま渡す座標順の事故が例外なく黙って外れることも示す。"},
+    {"id": "shape_recognition_redraw", "task": "shape_descriptors", "data": "synthetic",
+     "name": "画像から形と関係を読み、その表だけから同じ図・注記・図面(SVG/DXF)を作る",
+     "summary": "1 枚の帯板(穴 5・長穴 2)から detect_shapes で寸法を 0.01 mm、ピッチを 0.005 mm 以内で戻し、"
+                "shapes_image で描き直して元の画像と引き算し、shapes_text・annotate_shapes・shapes_drawing へ"
+                "同じ表を渡す。注記の重なり 0 と、DXF から読み戻した穴の位置まで検算する。"},
     {"id": "blob_split_tour", "task": "blob_analysis", "data": "synthetic",
      "name": "融合した 2 円板を距離変換 → h-maxima の種 → 分水嶺で割る(閉形式で検算)",
      "summary": "blob_distance の中心値=半径、blob_seeds の種を h-maxima 閉形式と画素単位で照合、"

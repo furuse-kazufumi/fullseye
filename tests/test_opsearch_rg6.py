@@ -53,6 +53,7 @@ def test_search_normalization_is_shared_by_long_and_small_kana_spellings():
 
 
 def test_english_ranking_keeps_rg5_order():
-    assert [row["name"] for row in opsearch.search_ops("remove noise", k=5)["ops"]] == [
-        "remove_noise_region", "xcv3_denoise_tvl1", "sk_nlm", "tb_mls_smooth", "median_image"
-    ]
+    # 1.3.5: the operators of the recognised task come first; behind them the ranking by words is as before.
+    names = [row["name"] for row in opsearch.search_ops("remove noise", k=7)["ops"]]
+    assert names == ["median_image", "bilateral", "macro_denoise",
+                     "remove_noise_region", "xcv3_denoise_tvl1", "sk_nlm", "tb_mls_smooth"]

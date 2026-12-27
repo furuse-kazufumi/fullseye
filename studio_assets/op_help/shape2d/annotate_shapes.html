@@ -1,0 +1,33 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">annotate_shapes — SHAPE2D <code style="color:#22d3bf">recognition</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>データ種</b>: <code style="color:#22d3bf">image2d × shapetable</code> → <code style="color:#22d3bf">rgbimage</code></p>
+<p style="margin:2px 0 2px 12px">• <b>呼び出し</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.annotate_shapes(img, table, names=True, digits=None, font_size=12, font_path=None, margin=0, outline=True, color=&#x27;emphasis&#x27;, dim_color=&#x27;reference&#x27;, scheme=&#x27;okabe_ito&#x27;)</code> (実装を直接呼ぶなら <code style="color:#22d3bf">import shapedraw; shapedraw.annotate_shapes(img, table, names=True, digits=None, font_size=12, font_path=None, margin=0, outline=True, color=&#x27;emphasis&#x27;, dim_color=&#x27;reference&#x27;, scheme=&#x27;okabe_ito&#x27;)</code>、台帳から引くなら <code style="color:#22d3bf">opsshape2d.get(&quot;annotate_shapes&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: なし(CPU 参照実装のみ)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
+<p>画像(image2d)に、形の表の名前と寸法を、互いに重ならない位置へ描く。</p>
+<p>Draw names and dimensions of a shape table over the image, without overlaps. 使い方は 2 行::</p>
+<p>t = detect_shapes(img)</p>
+<p>out = annotate_shapes(img, t)</p>
+<p>置き場所は <code style="color:#22d3bf">annotate_shapes_layout</code> が決める(何を書くかもそちらの説明)。寸法の単位は表の <code style="color:#22d3bf">unit</code> で、縮尺の無い表なら画素。単位は左下に 1 度だけ書く。<code style="color:#22d3bf">outline</code> なら認識した形も線で重ねるので、ずれが目で</p>
+<p>分かる: 実線は確かさ <code style="color:#22d3bf">high</code>、<b>破線は <code style="color:#22d3bf">low</code></b>。返る画像は、灰色の入力でも (H, W, 3) の [0, 1]。</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>img : (H, W) か (H, W, 3)、[0, 1] の float か整数型。大きさは表の <code style="color:#22d3bf">image_shape</code> と同じ。</p>
+<p>table, names, digits, font_size, font_path, margin : <code style="color:#22d3bf">annotate_shapes_layout</code> と同じ。</p>
+<p>outline : 認識した形の線を重ねるか。</p>
+<p>color, dim_color, scheme : 認識した形の線と、寸法・引き出し線の色(<code style="color:#22d3bf">palette</code> の役割名か RGB)。</p>
+<p>Raises: ValueError(画像と表の大きさが違う、行の欄が足りない、<b>文字を置く場所が無い</b> —— その時は文に出る <code style="color:#22d3bf">margin</code> を渡すか <code style="color:#22d3bf">font_size</code> を下げる。黙って省くことはしない)。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideshape2d:shape_description_2d">shape_description_2d ファミリ ガイド</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>
+<p style="margin:2px 0 2px 12px">• サンプルデータ カタログ(DL URL / ライセンス) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。</p>
+<p style="margin:2px 0 2px 12px">• 演算子の来歴・参考文献 — この op 族の元になった研究/手法の出典。</p>
+<p style="margin:2px 0 2px 12px">• アルゴリズムの正典(著者・年)と用途は上記<b>ファミリ使い方ガイド</b>に記載。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">実行できる例(この op を実際に呼ぶ検証済みサンプル)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:shape_recognition_redraw">shape_recognition_redraw</a> — <code style="color:#22d3bf">py -3.11 examples/shape_recognition_redraw.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">型が繋がる次の op(<code style="color:#22d3bf">rgbimage</code> を入力に取れる)</h3>
+<p>—</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同カテゴリ(<code style="color:#22d3bf">recognition</code>)</h3>
+<p><a style="color:#22d3bf" href="opshape2d:detect_shapes">detect_shapes</a> · <a style="color:#22d3bf" href="opshape2d:shapes_relations">shapes_relations</a> · <a style="color:#22d3bf" href="opshape2d:shapes_image">shapes_image</a> · <a style="color:#22d3bf" href="opshape2d:shapes_text">shapes_text</a> · <a style="color:#22d3bf" href="opshape2d:annotate_shapes_layout">annotate_shapes_layout</a> · <a style="color:#22d3bf" href="opshape2d:shapes_drawing">shapes_drawing</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: shapedraw.py — SHAPE2D operator registry. この per-op ノートは <code style="color:#22d3bf">tools/opdocs.py md</code> が自動生成(手編集しない)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

@@ -47,6 +47,7 @@ import math
 
 import numpy as np
 from backend_safe import require_finite, require_int_param
+from argcheck import positive_or_zero as _pos
 
 __all__ = [
     "preston_pressure_kernel", "preston_removal_map", "preston_track_profile", "wipe_band_width", "raster_wipe_area",
@@ -61,14 +62,6 @@ _KINDS = ("flat", "hertz")
 
 # ======================================================================================================================
 # 0. 検査の小道具
-def _pos(x, name: str, op: str, allow_zero: bool = False) -> float:
-    try:
-        v = float(x)
-    except (TypeError, ValueError):
-        raise ValueError("%s: %s must be a number, got %r" % (op, name, x)) from None
-    if not math.isfinite(v) or v < 0.0 or (v == 0.0 and not allow_zero):
-        raise ValueError("%s: %s must be finite and %s 0, got %r" % (op, name, ">=" if allow_zero else ">", x))
-    return v
 
 
 def _kind(kind, op: str) -> str:

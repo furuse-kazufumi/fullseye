@@ -8,7 +8,7 @@ gpu: なし
 examples: [acoustic_condition_monitoring]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # stft — ACOUSTICS `transform` op
@@ -80,7 +80,10 @@ coefficient, recorded as ``scale`` and divided out again by :func:`istft`:
   DC and Nyquist read twice their amplitude under this convention (they are
   not two-sided), which is the standard caveat and is not corrected for.
 * ``"density"`` — ``sqrt(2 / (rate * sum(w**2)))``, so ``|Z|**2`` is a
-  single-sided power spectral density in units^2/Hz. Measured on 16384
+  single-sided power spectral density in units^2/Hz. DC and (for an even
+  ``nfft``) Nyquist have no mirrored partner, so those two rows carry
+  ``sqrt(1 / (rate * sum(w**2)))``; the dict then has a key ``edge_scale``
+  = ``1/sqrt(2)`` and :func:`istft` undoes it. Measured on 16384
   samples of white noise at 16 kHz (win 1024, hop 512): the PSD integrates
   to 0.9933 over the interior frames against the record's own variance
   0.9923, and to 0.9073 if the pad frames are included — see ``interior``.

@@ -760,7 +760,7 @@ def solid_angle_light(half_angle_deg=10.0, tilt_deg=0.0, azimuth_deg=0.0, radian
     rr = r * np.sqrt((k + 0.5) / nn)
     ph = k * math.pi * (3.0 - math.sqrt(5.0))
     E = dist * axis[None, :] + rr[:, None] * (np.cos(ph)[:, None] * u[None, :] + np.sin(ph)[:, None] * w[None, :])
-    D = -E / np.linalg.norm(E, axis=1, keepdims=True)
+    D = np.tile(-axis, (nn, 1))                    # a flat disc: every element faces along the axis, not the origin
     sa = math.radians(a)
     rec = {"half_angle_deg": a, "tilt_deg": t, "azimuth_deg": az, "radiance": L,
            "axis": [float(v) for v in axis], "solid_angle_sr": 2.0 * math.pi * (1.0 - math.cos(sa)),

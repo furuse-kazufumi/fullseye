@@ -1,8 +1,8 @@
 {
- "n_ops": 3856,
+ "n_ops": 3871,
  "tiers": {
   "color": 12,
-  "ledger": 2892,
+  "ledger": 2907,
   "nary": 17,
   "registry": 935
  },
@@ -91,6 +91,7 @@
   "sdf",
   "shapemodel",
   "shapeset",
+  "shapetable",
   "shift",
   "signal",
   "simmodel",
@@ -1107,6 +1108,20 @@
    "gpu_tier": "suitable"
   },
   {
+   "name": "angle_wrap",
+   "halcon": "",
+   "in_sort": "signal",
+   "out_sort": "signal",
+   "category": "geometry",
+   "tier": "ledger",
+   "ledger": "opsmath",
+   "dim": "math",
+   "in_sorts": [
+    "signal"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
    "name": "angles_to_normals",
    "halcon": "",
    "in_sort": "pairs",
@@ -1546,6 +1561,35 @@
    "ledger": "opsannotate",
    "dim": "annotate",
    "in_sorts": [],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "annotate_shapes",
+   "halcon": "",
+   "in_sort": "image2d",
+   "out_sort": "rgbimage",
+   "category": "recognition",
+   "tier": "ledger",
+   "ledger": "opsshape2d",
+   "dim": "shape2d",
+   "in_sorts": [
+    "image2d",
+    "shapetable"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
+   "name": "annotate_shapes_layout",
+   "halcon": "",
+   "in_sort": "shapetable",
+   "out_sort": "table",
+   "category": "recognition",
+   "tier": "ledger",
+   "ledger": "opsshape2d",
+   "dim": "shape2d",
+   "in_sorts": [
+    "shapetable"
+   ],
    "gpu_tier": "none"
   },
   {
@@ -2868,6 +2912,34 @@
    "halcon": "",
    "in_sort": "labels2d",
    "out_sort": "labels2d",
+   "category": "select",
+   "tier": "ledger",
+   "ledger": "opsblob",
+   "dim": "blob",
+   "in_sorts": [
+    "labels2d"
+   ],
+   "gpu_tier": "partial"
+  },
+  {
+   "name": "blob_select_at",
+   "halcon": "",
+   "in_sort": "labels2d",
+   "out_sort": "table",
+   "category": "select",
+   "tier": "ledger",
+   "ledger": "opsblob",
+   "dim": "blob",
+   "in_sorts": [
+    "labels2d"
+   ],
+   "gpu_tier": "partial"
+  },
+  {
+   "name": "blob_select_in",
+   "halcon": "",
+   "in_sort": "labels2d",
+   "out_sort": "table",
    "category": "select",
    "tier": "ledger",
    "ledger": "opsblob",
@@ -8037,6 +8109,20 @@
     "points"
    ],
    "gpu_tier": "partial"
+  },
+  {
+   "name": "detect_shapes",
+   "halcon": "",
+   "in_sort": "image2d",
+   "out_sort": "shapetable",
+   "category": "recognition",
+   "tier": "ledger",
+   "ledger": "opsshape2d",
+   "dim": "shape2d",
+   "in_sorts": [
+    "image2d"
+   ],
+   "gpu_tier": "suitable"
   },
   {
    "name": "detector_calibrate",
@@ -26162,6 +26248,21 @@
    "gpu_tier": "suitable"
   },
   {
+   "name": "points_in_polygon",
+   "halcon": "",
+   "in_sort": "pairs",
+   "out_sort": "signal",
+   "category": "geometry",
+   "tier": "ledger",
+   "ledger": "opsmath",
+   "dim": "math",
+   "in_sorts": [
+    "pairs",
+    "pairs"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
    "name": "points_lepetit",
    "halcon": "points_lepetit",
    "in_sort": "image2d",
@@ -26617,6 +26718,34 @@
     "scalar"
    ],
    "gpu_tier": "none"
+  },
+  {
+   "name": "polygon_select_at",
+   "halcon": "",
+   "in_sort": "pairs",
+   "out_sort": "table",
+   "category": "geometry",
+   "tier": "ledger",
+   "ledger": "opsmath",
+   "dim": "math",
+   "in_sorts": [
+    "pairs"
+   ],
+   "gpu_tier": "partial"
+  },
+  {
+   "name": "polygon_select_in",
+   "halcon": "",
+   "in_sort": "pairs",
+   "out_sort": "table",
+   "category": "geometry",
+   "tier": "ledger",
+   "ledger": "opsmath",
+   "dim": "math",
+   "in_sorts": [
+    "pairs"
+   ],
+   "gpu_tier": "partial"
   },
   {
    "name": "polygon_two_point_depth",
@@ -29140,6 +29269,34 @@
    "dim": "3d",
    "in_sorts": [
     "voxel"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
+   "name": "region_select_at",
+   "halcon": "",
+   "in_sort": "mask",
+   "out_sort": "table",
+   "category": "select",
+   "tier": "ledger",
+   "ledger": "opsblob",
+   "dim": "blob",
+   "in_sorts": [
+    "mask"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
+   "name": "region_select_in",
+   "halcon": "",
+   "in_sort": "mask",
+   "out_sort": "table",
+   "category": "select",
+   "tier": "ledger",
+   "ledger": "opsblob",
+   "dim": "blob",
+   "in_sorts": [
+    "mask"
    ],
    "gpu_tier": "suitable"
   },
@@ -32325,6 +32482,62 @@
     "shapemodel"
    ],
    "gpu_tier": "partial"
+  },
+  {
+   "name": "shapes_drawing",
+   "halcon": "",
+   "in_sort": "shapetable",
+   "out_sort": "table",
+   "category": "recognition",
+   "tier": "ledger",
+   "ledger": "opsshape2d",
+   "dim": "shape2d",
+   "in_sorts": [
+    "shapetable"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "shapes_image",
+   "halcon": "",
+   "in_sort": "shapetable",
+   "out_sort": "image2d",
+   "category": "recognition",
+   "tier": "ledger",
+   "ledger": "opsshape2d",
+   "dim": "shape2d",
+   "in_sorts": [
+    "shapetable"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
+   "name": "shapes_relations",
+   "halcon": "",
+   "in_sort": "shapetable",
+   "out_sort": "shapetable",
+   "category": "recognition",
+   "tier": "ledger",
+   "ledger": "opsshape2d",
+   "dim": "shape2d",
+   "in_sorts": [
+    "shapetable"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "shapes_text",
+   "halcon": "",
+   "in_sort": "shapetable",
+   "out_sort": "text",
+   "category": "recognition",
+   "tier": "ledger",
+   "ledger": "opsshape2d",
+   "dim": "shape2d",
+   "in_sorts": [
+    "shapetable"
+   ],
+   "gpu_tier": "none"
   },
   {
    "name": "sheen_shade",

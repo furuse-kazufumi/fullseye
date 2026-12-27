@@ -207,7 +207,9 @@ What the workflow does on every push to `master` that touches `docs/**`, `tools/
 `.github/workflows/pages.yml` (and, without deploying, on pull requests that touch them): build `docs/`
 with `actions/jekyll-build-pages` (the `github-pages` gem; whether its version matches the legacy build
 is not verified, so compare the build sample in the job summary) → `tools/pages_site.py prune --apply` removes the files under `articles/assets/` that no page,
-stylesheet, script or data file of the built site refers to → `tools/pages_site.py check` → upload and
+stylesheet, script or data file of the built site refers to → `tools/pages_site.py links --apply` points links to repository files that the site does not have
+(`examples/*.py`, ...) at `https://github.com/furuse-kazufumi/fullseye/blob/master/...` (in the built HTML only;
+keep relative links in the Markdown) → `tools/pages_site.py check` → upload and
 deploy. The assets stay in the repository: Qiita articles read them through `raw.githubusercontent.com`
 URLs, so only the deployed copy is smaller.
 
@@ -256,8 +258,15 @@ or environment error (for example, no clone).
    summary lists the count and the first pages → references). Each reference is counted once: removed
    by `prune` → gate 1; in `docs/` but never built → listed only; in neither → gate 5.
 
-Other broken internal links (outside `articles/assets/`) are counted in the summary but do not fail the
-job. Not covered: URLs that JavaScript assembles from strings or builds
+6. any other internal link that the site cannot resolve is left (limit 0 since 2026-12-27).
+7. the "ask an AI" box is missing from a page that should have it, or is on another page.
+8. an internal link points to something that is neither in the site nor in the repository (limit 0). If only
+   gate 6 fails, the target is in the repository but `links` does not rewrite it (an image `src`, for example).
+
+Text such as `[mm](width of the line)` becomes a link to nowhere on the site. Write `[mm]\(width of the line)`;
+`python3 tools/md_prose_links.py` lists such places, and the generators pass their output through its `escape`.
+
+Not covered: URLs that JavaScript assembles from strings or builds
 from fetched JSON; `prune` keeps most of them because it reads JS and JSON loosely, but `check` does not
 verify them.
 

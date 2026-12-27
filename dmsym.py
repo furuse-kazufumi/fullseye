@@ -951,7 +951,13 @@ def _fit_line_outer(E, nrm, tol=0.8):
 
 
 def _refine_quad(img, t, quad, passes=2, ns=48):
-    """濃淡の閾値横断で 4 辺を直線当てし、その交点を角にする / sub-pixel edge lines -> corners."""
+    """4 辺の縁を最大勾配の位置で測って直線当てし、その交点を角にする / sub-pixel edge lines -> corners.
+
+    大域閾値 ``t`` の横断は縁を**探す**ためだけに使う。横断の位置そのものは縁ではない:
+    ぼけると暗側の平均が上がって ``t`` が半値より高くなり、実線の 2 辺は外へずれる。半値に
+    直しても、点線の 2 辺(クロック)は隣の明 module とのぼけで浅くなり内へずれる。
+    対称なぼけで動かないのは勾配の最大の位置だけ。
+    """
     for _ in range(passes):
         cen = quad.mean(0)
         lines = []
@@ -978,9 +984,34 @@ def _refine_quad(img, t, quad, passes=2, ns=48):
                 return None
             r = np.nonzero(ok)[0]
             f = first[r]
+            # どの点が外側の縁に載るか(クロックの明 module の所は 1 module 内側へ入る)は、閾値の横断で決める。
+            # 勾配の位置だけで選ぶと、ぼけと雑音のある短い辺で線が傾いたまま止まることがある。
             va, vb = v[r, f - 1], v[r, f]
-            frac = np.clip((va - t) / np.maximum(va - vb, 1e-12), 0, 1)
-            sc = s[f - 1] + frac * (s[f] - s[f - 1])
+            cross = s[f - 1] + np.clip((va - t) / np.maximum(va - vb, 1e-12), 0, 1) * (s[f] - s[f - 1])
+            E = base[r] + cross[:, None] * nrm
+            fit = _fit_line_outer(E, nrm)
+            if fit is None:
+                return None
+            n = np.array([-fit[1][1], fit[1][0]])
+            on = (E - fit[0]) @ (n if n @ nrm > 0 else -n) > -0.8
+            r, f = r[on], f[on]
+            # 平滑化の幅は縁のぼけに合わせる(整合フィルタ)。固定 1 px では、鋭い像の小さい module で隣の
+            # 縁が混ざり、広くぼけた像では雑音の山を拾う。ぼけ σ = 段差 / (最大勾配 sqrt(2 pi)) を、
+            # 横断で揃えた平均プロファイル(±6 px)から測る。
+            near = np.clip(f[:, None] + np.arange(-24, 25), 0, len(s) - 1)
+            mean = np.convolve(v[r[:, None], near].mean(0), np.ones(3) / 3.0, mode="valid")
+            fall = float(np.max(mean[:-1] - mean[1:]))
+            wide = float(np.ptp(mean)) / (2.5066 * fall) if fall > 0 else 4.0      # [標本 = 0.25 px]
+            wide = float(np.clip(0.8 * wide, 2.0, 16.0))
+            g = -ndimage.gaussian_filter1d(v[r], wide, axis=1, order=1, mode="nearest")
+            far = np.abs(np.arange(len(s)) - f[:, None]) > max(12, 2.0 * wide)
+            far[:, [0, -1]] = True
+            j = np.argmax(np.where(far, -np.inf, g), axis=1)
+            k_ = np.arange(len(j))
+            ga, gb, gc = g[k_, j - 1], g[k_, j], g[k_, j + 1]
+            den = ga - 2.0 * gb + gc
+            frac = np.where(den < 0, 0.5 * (ga - gc) / np.where(den < 0, den, -1.0), 0.0)
+            sc = s[j] + np.clip(frac, -1.0, 1.0) * (s[1] - s[0])
             E = base[r] + sc[:, None] * nrm
             fit = _fit_line_outer(E, nrm)
             if fit is None:
@@ -1086,7 +1117,8 @@ def dm_locate(image) -> dict:
     Locate a dark-on-light ECC200 symbol (quiet zone >= 1 module). Global
     binarisation (Otsu start, then the midpoint of the dark/light means), dark pixels grouped after a distance-based closing at several
     radii (so separated dot-peen dots join), near max-area quadrilateral in the
-    convex hull, sub-pixel edge lines (grey-level threshold crossings, inward
+    convex hull, sub-pixel edge lines (position of the steepest grey-level change near
+    the threshold crossing, which a symmetric blur does not move; inward
     outliers from the clock gaps trimmed), corners = line intersections, then the
     size and which corner is the L corner are chosen by the agreement of the
     sampled function pattern (finder + clock + alignment) for every supported size

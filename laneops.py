@@ -28,6 +28,7 @@ WHITE_MAX_SATURATION = 0.22
 WHITE_MIN_VALUE = 0.28
 WHITE_MIN_LOCAL_CONTRAST = 0.025
 WHITE_LOCAL_WINDOW_PIXELS = 15
+HUE_CIRCLE = 180.0 / 255.0          # 色相 1 周 / one full turn of the hue scale (OpenCV 0..179)
 YELLOW_HUE_CENTER = 30.0 / 255.0
 YELLOW_HUE_HALF_WIDTH = 10.0 / 255.0
 YELLOW_MIN_SATURATION = 0.30
@@ -352,7 +353,7 @@ def color_rule_mask(image, rules=None):
         1.0 - cfg["white_min_local_contrast"])
     white_score = np.clip(np.minimum.reduce([white_sat, white_val, white_contrast]), 0.0, 1.0)
     hue_delta = np.abs(hue - cfg["yellow_hue_center"])
-    hue_delta = np.minimum(hue_delta, 1.0 - hue_delta)
+    hue_delta = np.minimum(hue_delta, np.abs(HUE_CIRCLE - hue_delta))
     yellow_hue = (cfg["yellow_hue_half_width"] - hue_delta) / cfg["yellow_hue_half_width"]
     yellow_sat = (sat - cfg["yellow_min_saturation"]) / (1.0 - cfg["yellow_min_saturation"])
     yellow_val = (val - cfg["yellow_min_value"]) / (1.0 - cfg["yellow_min_value"])

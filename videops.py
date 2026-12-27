@@ -207,10 +207,14 @@ def moving_average(video, window: int = 3) -> np.ndarray:
 
     Averages each pixel over a centred temporal window of *window* frames
     (edge-replicated at the ends), suppressing per-frame noise while preserving
-    spatial detail. *window* is clamped to ``[1, T]``; ``window == 1`` is a no-op.
+    spatial detail. *window* is clamped to ``[1, T]`` (an odd one to the largest odd
+    length that fits); ``window == 1`` is a no-op. An even *window* has no centre
+    frame: the result is half a frame late.
     Uses :func:`scipy.ndimage.uniform_filter1d` along the time axis."""
     vid = _as_video(video)
     w = int(np.clip(int(window), 1, vid.shape[0]))
+    if int(window) % 2 and w % 2 == 0:
+        w -= 1                                             # clamping must not undo the centring
     if w <= 1:
         return vid.copy()
     return ndimage.uniform_filter1d(vid, size=w, axis=0, mode="nearest")

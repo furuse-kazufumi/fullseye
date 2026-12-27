@@ -40,6 +40,9 @@ import sys
 _REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if _REPO not in sys.path:
     sys.path.insert(0, _REPO)
+if os.path.join(_REPO, "tools") not in sys.path:
+    sys.path.insert(1, os.path.join(_REPO, "tools"))
+from md_prose_links import escape as escape_prose_links  # noqa: E402
 
 #: 書く言語。``ja`` が原文。
 LANGS = ("ja", "en", "zh")
@@ -347,6 +350,8 @@ def _examples_section(lang: str = "ja", missing: list | None = None) -> list[str
 _STANDALONE = [
     ("imagemorph", "対応点駆動の2D画像ワープ・顔モーフ"),
     ("fourierdesc", "閉輪郭の楕円フーリエ記述子・平滑化"),
+    ("shapefeat", "画像から形と関係を読んで表にする"),
+    ("shapedraw", "形の表だけから画像・文字・注記・図面を描く"),
     ("imagedraw", "画像へのラスタ描画(マーカー/線/円/輪郭)"),
     ("signal1d", "点列の多項式/FFT/フィルタ/スプライン(開閉・2D/3D)"),
 ]
@@ -582,7 +587,8 @@ def build_catalog(lang: str = "ja") -> str:
         raise CatalogTranslationError(
             "gen_op_catalog: %s 版に出せない訳が %d 件(指紋が古い/訳が無い)—— 日本語を混ぜて書かずに止める: %s%s"
             % (lang, len(missing), ", ".join(missing[:20]), " …" if len(missing) > 20 else ""))
-    return "\n".join(lines) + "\n"
+    # ``[eV](線の幅)`` のような地の文がサイトでリンクに化けないようにする
+    return escape_prose_links("\n".join(lines) + "\n")
 
 
 def catalog_paths(ja_out: str | None = None) -> dict[str, list[str]]:

@@ -55,6 +55,7 @@ import math
 import numpy as np
 
 import ballistics as B
+from arrayform import finite_vec3 as _v3
 
 __all__ = [
     "kendama_params", "elliptic_k_agm", "pendulum_period_exact", "pendulum_launch_speed", "pendulum_rod_simulate",
@@ -64,13 +65,6 @@ __all__ = [
 ]
 
 G = B.G
-
-
-def _v3(x, name="vector"):
-    a = np.asarray(x, np.float64).reshape(-1)
-    if a.shape != (3,) or not np.all(np.isfinite(a)):
-        raise ValueError("%s must be a finite (3,) vector" % name)
-    return a
 
 
 def _unit(x, name="axis"):

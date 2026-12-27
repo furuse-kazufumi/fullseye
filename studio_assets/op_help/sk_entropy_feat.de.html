@@ -10,7 +10,7 @@
 <p>*Regler b ändert die Ausgabe nicht (gemessen: identisch bei 0,1 / 0,5 / 0,9).*</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Shannon-Entropie des gesamten Bildes (ein skalares Merkmal). Fasst die Streuung/den Informationsgehalt des Helligkeitshistogramms in einer einzigen Zahl zusammen -- ein höherer Wert zeigt an, dass die Helligkeitsverteilung gleichmäßiger gestreut ist (mehr Information / reicherer Kontrast).</p>
-<p>Entspricht HALCONs <code style="color:#22d3bf">entropy_gray</code>(Determine the entropy and anisotropy of images.) (Näherung; die Anisotropie wird nicht berechnet). Die Implementierung ist <code style="color:#22d3bf">measure.shannon_entropy(v)</code> (Standardbasis 2, Einheit Bit). a, b werden nicht verwendet.</p>
+<p>Entspricht HALCONs <code style="color:#22d3bf">entropy_gray</code>(Determine the entropy and anisotropy of images.) (Näherung; die Anisotropie wird nicht berechnet). Die Implementierung ist <code style="color:#22d3bf">measure.shannon_entropy</code> des auf 256 Graustufen (8 Bit) gebrachten Bildes (Basis 2, in Bit, 0 bis 8). <code style="color:#22d3bf">entropy_gray</code> zählt 64 Stufen und teilt durch den Höchstwert 6 Bit. a, b werden nicht verwendet.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">Leitfaden zur Familie gallery2d_features</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

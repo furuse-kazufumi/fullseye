@@ -51,6 +51,7 @@ import threading
 import numpy as np
 from lazy_scipy import ndimage as _ndi
 from backend_safe import require_int_param
+from argcheck import positive_finite as _positive
 
 __all__ = ["sem_render", "sem_electron_mc", "sem_se_universal_curve", "sem_yield_curve",
            "sem_line_profile", "sem_cd_measure", "sem_image", "sem_se_escape_fraction",
@@ -67,13 +68,6 @@ def _as_height(height, op: str) -> np.ndarray:
     if not np.isfinite(h).all():
         raise ValueError("%s: height has non-finite values (NaN/Inf)" % op)
     return h
-
-
-def _positive(v, name: str, op: str) -> float:
-    f = float(v)
-    if not np.isfinite(f) or f <= 0.0:
-        raise ValueError("%s: %s must be a positive finite number, got %r" % (op, name, v))
-    return f
 
 
 def sem_render(height, *, pixel_nm: float = 1.0, psf_px: float = 1.5,

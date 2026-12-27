@@ -34,8 +34,8 @@ def _old_inpainting_ced(image, region, iterations=300, sigma=1.0):
     mask = np.asarray(region, bool)
     for _ in range(int(iterations)):
         np.gradient(gaussian_filter(im, sigma))
-        lap_perp = (np.roll(im, 1, 0) + np.roll(im, -1, 0)
-                    + np.roll(im, 1, 1) + np.roll(im, -1, 1) - 4 * im)
+        p = np.pad(im, 1, mode="edge")                  # outside the picture: the border pixel
+        lap_perp = 4 * (0.25 * (p[:-2, 1:-1] + p[2:, 1:-1] + p[1:-1, :-2] + p[1:-1, 2:])) - 4 * im
         im = np.where(mask, im + 0.2 * lap_perp, im)
     return im
 

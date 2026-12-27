@@ -41,6 +41,10 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT / "tools") not in sys.path:
+    sys.path.insert(0, str(ROOT / "tools"))
+from md_prose_links import escape as escape_prose_links  # noqa: E402
+
 OP_INDEX = ROOT / "docs" / "OP_INDEX.json"
 ROLES = ROOT / "docs" / "TYPE_ROLES.json"
 OUT_MD = ROOT / "docs" / "TYPE_CONNECTIVITY.md"
@@ -232,7 +236,8 @@ def render_md(a: dict, roles: dict) -> str:
             _cell(r.get("action") or r.get("status", "")), _cell(r.get("why")),
             _cell(r.get("evidence"))))
     L.append("")
-    return "\n".join(L)
+    # ``[eV](線の幅)`` のような地の文がサイトでリンクに化けないようにする
+    return escape_prose_links("\n".join(L))
 
 
 def build() -> tuple[dict, dict, str]:

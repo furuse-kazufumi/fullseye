@@ -24,6 +24,7 @@ from __future__ import annotations
 import numpy as np
 
 from fslib import check_count
+from video import gif_delay_ms
 import walk_physics as WP
 
 # ------------------------------------------------------------------ policy (numpy MLP)
@@ -448,7 +449,7 @@ def eval_figure8(out_gif="out/fig8_learned.gif", weights="out/fig8_policy.npz", 
     ren.close()
     if frames:
         frames[0].save(out_gif, save_all=True, append_images=frames[1:],
-                       duration=int(1000 / max(1, fps)), loop=0)
+                       duration=gif_delay_ms(max(1, fps)), loop=0)
 
     # 4) analysis figure: tracks (with target curves) | generalisation bar + fan inset
     png = os.path.splitext(out_gif)[0] + "_analysis.png"

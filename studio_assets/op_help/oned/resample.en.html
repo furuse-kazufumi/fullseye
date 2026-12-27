@@ -7,6 +7,8 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: yes (mechanical GPU path from the allow-list, CuPy). <code style="color:#22d3bf">device=&quot;auto&quot;</code> chooses the GPU from the measured size (1,048,576 pixels) up</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Resample a signal to *new_rate* (Fourier method).</p>
+<p>Returns <code style="color:#22d3bf">(samples, new_rate)</code>.</p>
+<p>Sample <code style="color:#22d3bf">k</code> is the band-limited signal at time <code style="color:#22d3bf">k / new_rate</code>, also when <code style="color:#22d3bf">len(x) * new_rate / rate</code> is not a whole number (the length is then rounded). The record is treated as periodic, so its two ends influence each other.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>
 <p style="margin:2px 0 2px 12px">• Sample-data catalog (download URLs / licences) — 2-D uses skimage.data (BSD/public domain) plus synthetic images; 3-D lists download URLs for real data sources (Stanford, PDS, …).</p>
 <p style="margin:2px 0 2px 12px">• Operator provenance and references — the sources of the research/methods this op family came from.</p>

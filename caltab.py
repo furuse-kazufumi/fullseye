@@ -129,7 +129,14 @@ def disp_caltab(caltab):
 
 
 def find_caltab(image, thresh=0.5):
-    """画像から校正板の円マーク中心を検出(連結成分の重心)(find_caltab)。"""
+    """画像から校正板の円マーク中心を検出(連結成分の重心)(find_caltab)。
+
+    ``image > thresh`` で 2 値化した連結成分の、**画素数の** 重心(画素の明るさは使わない)。
+    縁の画素が入るか入らないかで中心が動くので、雑音の無い円でも誤差が残る(半径 2 / 3 / 5 / 8 px で
+    最大 0.25 / 0.29 / 0.26 / 0.12 px、rms 0.05〜0.10 px、一定の偏りは無い)。精度が要るときは、返った
+    中心のまわりの窓で背景を引いた明るさの重心を取り直す(同じ画像で 0.01 px 以下)か、マークを大きく写す。
+    ``find_calib_object`` / ``find_marks_and_pose`` もこの中心を使う。
+    Centres are centroids of the binary components; grey values are not used."""
     from scipy import ndimage
     op = "find_caltab"
     img = _finite_array(image, "image", op)

@@ -706,6 +706,35 @@ def _scale_rgb(channels: list, src: str) -> np.ndarray:
     return np.clip(C, 0.0, 1.0)
 
 
+def _check_las_header(src: str) -> None:
+    """Refuse a LAS / LAZ file whose header declares more records than the file can hold, before laspy reads them.
+
+    laspy reads one record after the other up to the declared number: a 2 kB file with a damaged count ran for hours or took gigabytes.
+    Sizes from the ASPRS LAS specification 1.0 to 1.4: 54 bytes for the header of a variable length record, 60 for an extended one.
+    Anything that is not a LAS header is left to laspy.
+    """
+    size = os.path.getsize(src)
+    with open(src, "rb") as fh:
+        head = fh.read(375)
+    if head[:4] != b"LASF" or len(head) < 111:
+        return
+    header_size, start, n_vlr, point_format, record_length, n_points = struct.unpack_from("<HIIBHI", head, 94)
+    extended = head[24] == 1 and head[25] >= 4 and len(head) >= 255
+    if header_size + 54 * n_vlr > size:
+        raise ValueError("%s: the header declares %d variable length records, but the file (%d bytes) has room for %d at most; the file is "
+                         "damaged or cut off" % (src, n_vlr, size, max(0, (size - header_size) // 54)))
+    if extended:
+        first, n_evlr, n_points = struct.unpack_from("<QIQ", head, 235)
+        if n_evlr and first + 60 * n_evlr > size:
+            raise ValueError("%s: the header declares %d extended variable length records from byte %d, but the file has %d bytes; the file "
+                             "is damaged or cut off" % (src, n_evlr, first, size))
+    _check_count(n_points, "points", MAX_POINTS, "MAX_POINTS", src)
+    if not point_format & 0xC0 and start + n_points * record_length > size:      # the top bits mark compressed points (LAZ)
+        raise ValueError("%s: the header declares %d points of %d bytes from byte %d, but the file has only %d bytes (%d points); the file "
+                         "is damaged or cut off" % (src, n_points, record_length, start, size,
+                                                    max(0, (size - start) // record_length) if record_length else 0))
+
+
 def read_las(path: str):
     """Read a LAS / LAZ point cloud -> ``(P, attrs)``.
 
@@ -729,6 +758,7 @@ def read_las(path: str):
     src = str(path)
     _stat_or_raise(src)
     laspy = _need("laspy", "read_las", "laspy lazrs")
+    _check_las_header(src)
     try:
         with laspy.open(src) as reader:                 # header first: check count before reading
             n = int(reader.header.point_count)

@@ -77,6 +77,9 @@ from pathlib import Path
 from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
+from argcheck import finite_or_not_number as _finite
+
+from geompred import _wrap_low, points_in_polygon
 
 __all__ = [
     "cr_read", "cr_route", "ks_step", "cr_drive", "cr_drive_sweep", "cr_feasible", "cr_collision", "cr_solution_xml",
@@ -107,14 +110,6 @@ _INPUT_TOL = 1e-9
 
 # ----------------------------------------------------------------------------------------------------------------------
 # 検査(fail-closed)
-def _finite(v, name: str, op: str) -> float:
-    try:
-        f = float(v)
-    except (TypeError, ValueError):
-        raise ValueError("%s: %s must be a finite number, got %r" % (op, name, v))
-    if not math.isfinite(f):
-        raise ValueError("%s: %s must be finite, got %r" % (op, name, v))
-    return f
 
 
 def _positive(v, name: str, op: str) -> float:
@@ -177,7 +172,7 @@ def _check_run(run, op: str) -> dict:
 # ----------------------------------------------------------------------------------------------------------------------
 # 幾何の小道具
 def _wrap(x: float) -> float:
-    return (x + math.pi) % _TWO_PI - math.pi
+    return _wrap_low(x, _TWO_PI)
 
 
 def _polyline_cum(P: np.ndarray) -> np.ndarray:
@@ -215,27 +210,7 @@ def _project(P: np.ndarray, cum: np.ndarray, pt) -> Tuple[float, float]:
 
 def _point_in_polygon(poly: np.ndarray, pt, margin: float = 1e-9) -> bool:
     """ray casting + 境界からの距離 ≤ margin も内側(共有境界の上に乗る点を落とさないため)。"""
-    x, y = float(pt[0]), float(pt[1])
-    n = len(poly)
-    inside = False
-    j = n - 1
-    for i in range(n):
-        xi, yi = poly[i]
-        xj, yj = poly[j]
-        if (yi > y) != (yj > y):
-            xs = (xj - xi) * (y - yi) / (yj - yi) + xi
-            if x < xs:
-                inside = not inside
-        j = i
-    if inside:
-        return True
-    A = poly
-    B = np.roll(poly, -1, axis=0)
-    D = B - A
-    L2 = np.maximum(np.einsum("ij,ij->i", D, D), 1e-18)
-    t = np.clip(((x - A[:, 0]) * D[:, 0] + (y - A[:, 1]) * D[:, 1]) / L2, 0.0, 1.0)
-    Q = A + t[:, None] * D
-    return bool(np.min(np.hypot(Q[:, 0] - x, Q[:, 1] - y)) <= margin)
+    return points_in_polygon((float(pt[0]), float(pt[1])), poly, tol=margin) >= 0
 
 
 def _rect_corners(cx: float, cy: float, psi: float, length: float, width: float) -> np.ndarray:

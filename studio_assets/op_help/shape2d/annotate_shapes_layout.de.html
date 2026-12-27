@@ -1,0 +1,33 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">annotate_shapes_layout — SHAPE2D <code style="color:#22d3bf">recognition</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">shapetable</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.annotate_shapes_layout(table, names=True, digits=None, font_size=12, font_path=None, margin=0)</code> (die Implementierung direkt: <code style="color:#22d3bf">import shapedraw; shapedraw.annotate_shapes_layout(table, names=True, digits=None, font_size=12, font_path=None, margin=0)</code>; aus dem Register: <code style="color:#22d3bf">opsshape2d.get(&quot;annotate_shapes_layout&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
+<p>Legt nur fest, wo Namen und Maße einer Formentabelle stehen (table); gezeichnet wird mit annotate_shapes.</p>
+<p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
+<p>Decide where every name, size, leader and dimension line goes; nothing is drawn. 文字の枠は互いに重ならず、引き出し線は文字と他の引き出し線を横切らない。形の線は、避けられる限り避ける。</p>
+<p>何を書くか: 同じ寸法の組は代表の 1 つに <code style="color:#22d3bf">4x Ø30.0</code> と書き、残りは名前だけにする。いちばん外側の長方形・輪郭は縦横を寸法線で、格子と等間隔の並びはピッチを寸法線で書く。確かさが <code style="color:#22d3bf">low</code> の形は名前に <code style="color:#22d3bf">?</code> を付ける。</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>names : False なら名前(C1 …)を書かず、寸法だけにする。</p>
+<p>digits : 寸法の小数の桁。None なら 1 画素の 1/10 が見える桁。</p>
+<p>font_size, font_path : 文字(<code style="color:#22d3bf">annotate.measure_text</code> と同じ)。</p>
+<p>margin : 画像の外側に足す余白 [px]。部品が画面いっぱいで置き場が無い時に増やす。</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
+<p>dict: <code style="color:#22d3bf">image_shape</code>(余白を含む)、<code style="color:#22d3bf">margin</code>、<code style="color:#22d3bf">labels</code>(<code style="color:#22d3bf">id</code>・<code style="color:#22d3bf">text</code>・<code style="color:#22d3bf">box</code> = [x, y, 幅, 高さ]・ <code style="color:#22d3bf">leader</code> = [始点, 終点] か None)、<code style="color:#22d3bf">dimensions</code>(<code style="color:#22d3bf">id</code>・<code style="color:#22d3bf">text</code>・<code style="color:#22d3bf">value</code>・<code style="color:#22d3bf">box</code>・<code style="color:#22d3bf">p0</code>・<code style="color:#22d3bf">p1</code>・ <code style="color:#22d3bf">line</code>)、<code style="color:#22d3bf">rings</code>(円周に並ぶ組のピッチ円)、<code style="color:#22d3bf">unplaced</code>(置けなかった物の <code style="color:#22d3bf">id</code> と <code style="color:#22d3bf">text</code>)、<code style="color:#22d3bf">font_size</code>。座標は余白を足した後の画像の画素。</p>
+<p>Raises: ValueError(表でない、行の欄が足りない、margin が負、文字の部品が無い)。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideshape2d:shape_description_2d">Leitfaden zur Familie shape_description_2d</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
+<p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
+<p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>
+<p style="margin:2px 0 2px 12px">• Der kanonische Algorithmus (Autor, Jahr) und seine Anwendungen stehen im <b>Familienleitfaden</b> oben.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführbare Beispiele (verifizierte Samples, die diesen Operator wirklich aufrufen)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:shape_recognition_redraw">shape_recognition_redraw</a> — <code style="color:#22d3bf">py -3.11 examples/shape_recognition_redraw.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Typkompatible Folge-Operatoren (nehmen <code style="color:#22d3bf">table</code> als Eingabe)</h3>
+<p><a style="color:#22d3bf" href="opshape2d:from_xld">from_xld</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Gleiche Kategorie (<code style="color:#22d3bf">recognition</code>)</h3>
+<p><a style="color:#22d3bf" href="opshape2d:detect_shapes">detect_shapes</a> · <a style="color:#22d3bf" href="opshape2d:shapes_relations">shapes_relations</a> · <a style="color:#22d3bf" href="opshape2d:shapes_image">shapes_image</a> · <a style="color:#22d3bf" href="opshape2d:shapes_text">shapes_text</a> · <a style="color:#22d3bf" href="opshape2d:annotate_shapes">annotate_shapes</a> · <a style="color:#22d3bf" href="opshape2d:shapes_drawing">shapes_drawing</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: shapedraw.py — SHAPE2D Operator-Registry. Diese Notiz wird von <code style="color:#22d3bf">tools/opdocs.py md</code> erzeugt (nicht von Hand bearbeiten).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

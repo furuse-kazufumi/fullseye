@@ -76,6 +76,7 @@ from typing import Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 import drivecourse as _DC
+from argcheck import finite_or_not_number as _finite
 
 __all__ = [
     "town_chain", "town_layout", "town_world", "town_crossing_state", "town_centerline", "town_stop_lines",
@@ -130,14 +131,6 @@ _BOOM_L = 3.5
 
 # ----------------------------------------------------------------------------------------------------------------------
 # 検査(fail-closed)
-def _finite(v, name: str, op: str) -> float:
-    try:
-        f = float(v)
-    except (TypeError, ValueError):
-        raise ValueError("%s: %s must be a finite number, got %r" % (op, name, v))
-    if not math.isfinite(f):
-        raise ValueError("%s: %s must be finite, got %r" % (op, name, v))
-    return f
 
 
 def _positive(v, name: str, op: str) -> float:

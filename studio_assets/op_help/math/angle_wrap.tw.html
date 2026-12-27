@@ -1,0 +1,46 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">angle_wrap — MATH <code style="color:#22d3bf">geometry</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>資料種類</b>:<code style="color:#22d3bf">signal</code> → <code style="color:#22d3bf">signal</code></p>
+<p style="margin:2px 0 2px 12px">• <b>呼叫</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.angle_wrap(angle, ref: &#x27;float&#x27; = 0.0, period: &#x27;float | None&#x27; = None, unit: &#x27;str&#x27; = &#x27;deg&#x27;)</code>(要直接呼叫實作,<code style="color:#22d3bf">import geompred; geompred.angle_wrap(angle, ref: &#x27;float&#x27; = 0.0, period: &#x27;float | None&#x27; = None, unit: &#x27;str&#x27; = &#x27;deg&#x27;)</code>;從台帳取用則 <code style="color:#22d3bf">opsmath.get(&quot;angle_wrap&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>:無(僅 CPU 參考實作)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
+<p>將角度換算到以基準角為中心、兩側各半圈的範圍內。</p>
+<p>&gt; 以下的詳細說明為原文 —— 摘要與標題已翻譯。</p>
+<p>The result differs from the input by whole turns only and lies in <code style="color:#22d3bf">[ref - period/2, ref + period/2)</code>: <b>the lower limit belongs to the range, the upper one does not</b>, so with <code style="color:#22d3bf">ref=0</code> both 180 and -180 give -180. An angle that is already in the range comes back unchanged.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>angle : float or array_like</p>
+<p>One angle, an array of any shape or a column of a table.</p>
+<p>ref : float or array_like</p>
+<p>The reference, the middle of the range; an array is matched to *angle* element by element.</p>
+<p>period : float, optional</p>
+<p>What counts as the same direction, in *unit*. Left out: one full turn (360 degrees). For a line or the main axis of an</p>
+<p>ellipse, which has no front end, give 180 (pi in radians): the range is then 90 on either side.</p>
+<p>unit : str</p>
+<p><code style="color:#22d3bf">&quot;deg&quot;</code> or <code style="color:#22d3bf">&quot;rad&quot;</code>, for *angle*, *ref*, *period* and the result.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
+<p>float or ndarray</p>
+<p>A <code style="color:#22d3bf">float</code> for one angle, otherwise a float64 array. NaN and infinity are refused.</p>
+<p>Empty input (<code style="color:#22d3bf">angle</code> with 0 elements) returns an empty array (reason: a column of a table may have no rows).</p>
+<p>The signed shortest way from angle *a* to angle *b* is <code style="color:#22d3bf">angle_wrap(b - a)</code>: from 350 to 10 degrees it is 20, not -340. Added up from corner to corner of a polygon as seen from a point, these differences give ±360 inside and 0 outside; <code style="color:#22d3bf">points_in_polygon</code> answers that without angles.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">該族通用的輸入契約(fail-closed)</h3>
+<p>mathops 的每個運算子都先檢驗輸入再計算(不讓任何東西無聲通過):</p>
+<p style="margin:2px 0 2px 12px">• <b>complex 輸入一律 <code style="color:#22d3bf">ValueError</code></b> —— 強制轉成 float64 會無聲丟掉虛部(numpy 只發一個 ComplexWarning,然後回傳一個「看似合理卻是錯的」實數)。請明確寫出 <code style="color:#22d3bf">.real</code>/<code style="color:#22d3bf">.imag</code>/<code style="color:#22d3bf">abs()</code>,或改用支援複數的 complexops。</p>
+<p style="margin:2px 0 2px 12px">• <b>含被遮罩元素的 masked array 一律 <code style="color:#22d3bf">ValueError</code></b> —— 拒絕「剝掉遮罩直接使用下面原值」的隱式轉換。請明確選擇填補還是丟棄。</p>
+<p style="margin:2px 0 2px 12px">• <b>所有輸入中的 NaN/Inf 一律 <code style="color:#22d3bf">ValueError</code></b>(明確給出個數後拒絕 —— 它會汙染整個結果)。</p>
+<p style="margin:2px 0 2px 12px">• <b>形狀嚴格</b>:不對 1-D 與 2-D 做隱式提升或廣播(向量槽位收到矩陣、矩陣槽位收到向量都是 <code style="color:#22d3bf">ValueError</code>;請明確 reshape)。</p>
+<p style="margin:2px 0 2px 12px">• <b>尺寸上限</b>:接受矩陣的運算子與 <code style="color:#22d3bf">stat_histogram</code> 的 bins,超過 <code style="color:#22d3bf">mathops.MAX_ELEMENTS</code>(2^26 ≈ 6700 萬個元素)即 <code style="color:#22d3bf">ValueError</code>。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidemath:math_metrology">math_metrology 族使用指南</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
+<p style="margin:2px 0 2px 12px">• 範例資料目錄(下載 URL / 授權) —— 2-D 用 skimage.data(BSD/公有領域)加合成圖,3-D 給出真實資料源(Stanford/PDS 等)的下載 URL。</p>
+<p style="margin:2px 0 2px 12px">• 運算子來歷與參考文獻 —— 該運算子族所依據的研究/方法出處。</p>
+<p style="margin:2px 0 2px 12px">• 演算法的正典(作者、年份)與用途見上面的<b>族使用指南</b>。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">可執行的範例(實際呼叫該運算子並已驗證的樣例)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:click_select_region">click_select_region</a> — <code style="color:#22d3bf">py -3.11 examples/click_select_region.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">型別可銜接的下一個運算子(可接受 <code style="color:#22d3bf">signal</code> 作為輸入)</h3>
+<p><a style="color:#22d3bf" href="opmath:mat_solve">mat_solve</a> · <a style="color:#22d3bf" href="opmath:mat_lstsq">mat_lstsq</a> · <a style="color:#22d3bf" href="opmath:stat_describe">stat_describe</a> · <a style="color:#22d3bf" href="opmath:stat_histogram">stat_histogram</a> · <a style="color:#22d3bf" href="opmath:stat_zscore">stat_zscore</a> · <a style="color:#22d3bf" href="opmath:interp_linear">interp_linear</a> · <a style="color:#22d3bf" href="opmath:interp_cubic">interp_cubic</a> · <a style="color:#22d3bf" href="opmath:interp_scattered">interp_scattered</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同類別(<code style="color:#22d3bf">geometry</code>)</h3>
+<p><a style="color:#22d3bf" href="opmath:mesh_euler_characteristic">mesh_euler_characteristic</a> · <a style="color:#22d3bf" href="opmath:angle_defect">angle_defect</a> · <a style="color:#22d3bf" href="opmath:delaunay_triangulate">delaunay_triangulate</a> · <a style="color:#22d3bf" href="opmath:geodesic_heat">geodesic_heat</a> · <a style="color:#22d3bf" href="opmath:geodesic_heat_grid">geodesic_heat_grid</a> · <a style="color:#22d3bf" href="opmath:mesh_torus">mesh_torus</a> · <a style="color:#22d3bf" href="opmath:nurbs_curve">nurbs_curve</a> · <a style="color:#22d3bf" href="opmath:nurbs_circle">nurbs_circle</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: geompred.py — MATH 運算子登記表。本條目由 <code style="color:#22d3bf">tools/opdocs.py md</code> 自動產生(請勿手動編輯)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

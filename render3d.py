@@ -626,7 +626,7 @@ def voxelize_solid(V, F, pitch: float, fill_axis: int = 2):
     per axis) so the two are directly comparable.
 
     Assumes a **watertight** mesh — for an open or self-intersecting mesh the
-    odd-crossing interior is ill-defined. Sample rays are nudged off the grid
+    odd-crossing interior is ill-defined, and an open mesh gives a ``UserWarning``. Sample rays are nudged off the grid
     lattice so a shared edge / vertex is not double-counted, but a coincidental
     exact feature hit can still misclassify a lone voxel. Raises ``ValueError`` on
     a bad mesh, a non-positive pitch, an out-of-range *fill_axis*, or a grid over
@@ -637,6 +637,8 @@ def voxelize_solid(V, F, pitch: float, fill_axis: int = 2):
         raise ValueError("pitch must be > 0, got %r" % (pitch,))
     if int(fill_axis) not in (0, 1, 2):
         raise ValueError("fill_axis must be 0, 1 or 2 (x, y, z), got %r" % (fill_axis,))
+    from mesh_props import _warn_if_open
+    _warn_if_open(Vv, Ff, "voxelize_solid", "inside and outside are not defined and cells can be missing")
     A, B, C = Vv[Ff[:, 0]], Vv[Ff[:, 1]], Vv[Ff[:, 2]]
     lo = np.minimum(np.minimum(A.min(0), B.min(0)), C.min(0))
     hi = np.maximum(np.maximum(A.max(0), B.max(0)), C.max(0))

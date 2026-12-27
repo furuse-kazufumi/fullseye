@@ -8,7 +8,7 @@ gpu: なし
 examples: [aoi_frontend_tour, poc_multimodal_mi_registration]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # register_image — AOI `geometric` op
@@ -22,7 +22,9 @@ version: 1.3.4  # fullseye lib version this note was generated for
 検査画像を基準画像へ合わせる平行移動を、合っていないと分かる量つきで返す。→ dict。
 
 相関面(既定は位相相関)の山を整数画素で見つけ、その近傍を上標本 DFT で
-``1/upsample`` 画素まで詰める。返りは dict 1 つで、**並進だけでなく「その答えが
+``1/upsample`` 画素まで詰める。``method="phase"`` では、そのあと白色化を弱めた相関で
+残りのずれを測り直す(全白色化のままだと実写の副画素のずれで最大 1/4 px 偏る)。
+返りは dict 1 つで、**並進だけでなく「その答えが
 どれくらい当てになるか」を必ず一緒に返す**。
 
 符号の約束: ``moving(y, x) ≈ reference(y - dy, x - dx)``。つまり ``moving`` は
@@ -45,7 +47,9 @@ version: 1.3.4  # fullseye lib version this note was generated for
 倍率 1.10               0.6767      0.5205        0.0968    **False**
 =====================  ==========  ============  ========  ============
 
-副画素の並進は ``upsample=20`` で**誤差 0.0000 px**(上の 2 例とも真値と一致)。
+副画素の並進は ``upsample=20`` で**誤差 0.0000 px**(上の 2 例とも真値と一致)。ただし
+これは Fourier 補間でずらした画像の話で、物体が本当に動いた画像では刻み 1/20 px 前後の
+誤差が残る(面積積分で描いた矩形の 20 通りのずれで最大 0.03 px)。
 数字は ``tests/test_aoi.py`` が固定している。**黙って「いちばん近い平行移動」を
 成功として返さない**ための量がこの ``residual`` で、返り値を見ずに ``dy``/``dx`` だけ
 使うと回転 2 度を「ずれ 0.14 px」として飲み込む(上の表の 4 行目)。

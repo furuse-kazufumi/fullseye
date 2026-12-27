@@ -21,14 +21,14 @@
     "fail_closed": 16,
     "documented_fallback": 12,
     "silent_fallback": 3,
-    "legitimate_empty": 22,
+    "legitimate_empty": 15,
     "undecided": 1
   },
   "sites": [
     {
       "module": "backend_safe.py",
       "function": "which_outside_cwd",
-      "line": 105,
+      "line": 107,
       "exception_types": [],
       "returned_or_assigned": "None",
       "classification": "legitimate_empty",
@@ -37,7 +37,7 @@
     {
       "module": "backend_safe.py",
       "function": "missing_dependency",
-      "line": 134,
+      "line": 136,
       "exception_types": [
         "Exception"
       ],
@@ -48,7 +48,7 @@
     {
       "module": "backend_safe.py",
       "function": "_fmt_exc",
-      "line": 213,
+      "line": 215,
       "exception_types": [
         "Exception"
       ],
@@ -58,8 +58,17 @@
     },
     {
       "module": "backend_safe.py",
+      "function": "_warn_if_0_255",
+      "line": 316,
+      "exception_types": [],
+      "returned_or_assigned": "None",
+      "classification": "legitimate_empty",
+      "reason": "空入力を明示的に検査して空の値を返す経路"
+    },
+    {
+      "module": "backend_safe.py",
       "function": "guard.w",
-      "line": 383,
+      "line": 420,
       "exception_types": [
         "MissingDependencyError"
       ],
@@ -70,7 +79,7 @@
     {
       "module": "backend_safe.py",
       "function": "guard.w",
-      "line": 385,
+      "line": 422,
       "exception_types": [
         "Exception"
       ],
@@ -81,7 +90,7 @@
     {
       "module": "backend_safe.py",
       "function": "_finite",
-      "line": 680,
+      "line": 763,
       "exception_types": [],
       "returned_or_assigned": "np.nan_to_num(real, nan=0.0, posinf=1.0, neginf=0.0)",
       "classification": "documented_fallback",
@@ -90,7 +99,7 @@
     {
       "module": "backend_safe.py",
       "function": "_normal_degeneracy",
-      "line": 714,
+      "line": 797,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -101,7 +110,7 @@
     {
       "module": "backend_safe.py",
       "function": "_mark_undefined_normals",
-      "line": 734,
+      "line": 817,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -112,7 +121,7 @@
     {
       "module": "backend_safe.py",
       "function": "require_int_param",
-      "line": 770,
+      "line": 853,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -123,7 +132,7 @@
     {
       "module": "backend_safe.py",
       "function": "require_positive_finite",
-      "line": 784,
+      "line": 867,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -134,7 +143,7 @@
     {
       "module": "blob2d.py",
       "function": "_convex_area",
-      "line": 322,
+      "line": 325,
       "exception_types": [],
       "returned_or_assigned": "0.0",
       "classification": "legitimate_empty",
@@ -143,7 +152,7 @@
     {
       "module": "blob2d.py",
       "function": "blob_select",
-      "line": 606,
+      "line": 644,
       "exception_types": [],
       "returned_or_assigned": "np.zeros_like(lab)",
       "classification": "legitimate_empty",
@@ -152,7 +161,7 @@
     {
       "module": "blob2d.py",
       "function": "blob_select_largest",
-      "line": 630,
+      "line": 668,
       "exception_types": [],
       "returned_or_assigned": "np.zeros_like(lab)",
       "classification": "legitimate_empty",
@@ -258,7 +267,7 @@
     {
       "module": "geometry2d.py",
       "function": "_cs_pts",
-      "line": 210,
+      "line": 212,
       "exception_types": [],
       "returned_or_assigned": "np.concatenate([np.asarray(c, float) for c in cs], 0) if cs else np.zeros((0, 2))",
       "classification": "legitimate_empty",
@@ -266,35 +275,8 @@
     },
     {
       "module": "geometry2d.py",
-      "function": "distance_cc_min",
-      "line": 219,
-      "exception_types": [],
-      "returned_or_assigned": "0.0",
-      "classification": "legitimate_empty",
-      "reason": "空入力を明示的に検査して空の値を返す経路"
-    },
-    {
-      "module": "geometry2d.py",
-      "function": "distance_cc",
-      "line": 228,
-      "exception_types": [],
-      "returned_or_assigned": "0.0",
-      "classification": "legitimate_empty",
-      "reason": "空入力を明示的に検査して空の値を返す経路"
-    },
-    {
-      "module": "geometry2d.py",
-      "function": "distance_contours_xld",
-      "line": 237,
-      "exception_types": [],
-      "returned_or_assigned": "0.0",
-      "classification": "legitimate_empty",
-      "reason": "空入力を明示的に検査して空の値を返す経路"
-    },
-    {
-      "module": "geometry2d.py",
       "function": "_distance_lc_fragments",
-      "line": 452,
+      "line": 560,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -305,45 +287,9 @@
     {
       "module": "geometry2d.py",
       "function": "_distance_lc_fragments",
-      "line": 455,
+      "line": 563,
       "exception_types": [],
       "returned_or_assigned": "[]",
-      "classification": "legitimate_empty",
-      "reason": "空入力を明示的に検査して空の値を返す経路"
-    },
-    {
-      "module": "geometry2d.py",
-      "function": "distance_lc",
-      "line": 486,
-      "exception_types": [],
-      "returned_or_assigned": "0.0",
-      "classification": "legitimate_empty",
-      "reason": "空入力を明示的に検査して空の値を返す経路"
-    },
-    {
-      "module": "geometry2d.py",
-      "function": "distance_lr",
-      "line": 511,
-      "exception_types": [],
-      "returned_or_assigned": "0.0",
-      "classification": "legitimate_empty",
-      "reason": "空入力を明示的に検査して空の値を返す経路"
-    },
-    {
-      "module": "geometry2d.py",
-      "function": "distance_sr",
-      "line": 520,
-      "exception_types": [],
-      "returned_or_assigned": "0.0",
-      "classification": "legitimate_empty",
-      "reason": "空入力を明示的に検査して空の値を返す経路"
-    },
-    {
-      "module": "geometry2d.py",
-      "function": "distance_cc_min_points",
-      "line": 529,
-      "exception_types": [],
-      "returned_or_assigned": "{'distance': 0.0}",
       "classification": "legitimate_empty",
       "reason": "空入力を明示的に検査して空の値を返す経路"
     },
@@ -372,7 +318,7 @@
     {
       "module": "ops.py",
       "function": "_MatchCtx.__getitem__",
-      "line": 112,
+      "line": 114,
       "exception_types": [
         "AttributeError"
       ],
@@ -383,7 +329,7 @@
     {
       "module": "ops.py",
       "function": "_effective_bit_depth",
-      "line": 1347,
+      "line": 1387,
       "exception_types": [],
       "returned_or_assigned": "1.0 / 16.0",
       "classification": "legitimate_empty",
@@ -392,7 +338,7 @@
     {
       "module": "ops.py",
       "function": "_ncc_locate",
-      "line": 1995,
+      "line": 2034,
       "exception_types": [],
       "returned_or_assigned": "np.array([0.0, 0.0, 0.0])",
       "classification": "legitimate_empty",
@@ -401,7 +347,7 @@
     {
       "module": "ops.py",
       "function": "_shape_locate",
-      "line": 2331,
+      "line": 2370,
       "exception_types": [],
       "returned_or_assigned": "np.array([0.0, 0.0, 0.0, 0.0])",
       "classification": "legitimate_empty",
@@ -410,7 +356,7 @@
     {
       "module": "ops.py",
       "function": "_shape_locate",
-      "line": 2338,
+      "line": 2377,
       "exception_types": [],
       "returned_or_assigned": "np.array([0.0, 0.0, 0.0, 0.0])",
       "classification": "legitimate_empty",
@@ -419,7 +365,7 @@
     {
       "module": "ops.py",
       "function": "module_requirements",
-      "line": 2758,
+      "line": 2797,
       "exception_types": [
         "Exception"
       ],
@@ -430,7 +376,7 @@
     {
       "module": "ops.py",
       "function": "module_requirements",
-      "line": 2773,
+      "line": 2812,
       "exception_types": [
         "ValueError, TypeError, SyntaxError"
       ],
@@ -441,7 +387,7 @@
     {
       "module": "ops.py",
       "function": "<module>",
-      "line": 2852,
+      "line": 2891,
       "exception_types": [
         "Exception"
       ],
@@ -452,7 +398,7 @@
     {
       "module": "ops.py",
       "function": "<module>",
-      "line": 2860,
+      "line": 2899,
       "exception_types": [
         "Exception"
       ],
@@ -463,7 +409,7 @@
     {
       "module": "ops.py",
       "function": "_label_guarded_functions_with_their_op_name",
-      "line": 3148,
+      "line": 3187,
       "exception_types": [
         "AttributeError, TypeError"
       ],
@@ -474,7 +420,7 @@
     {
       "module": "ops.py",
       "function": "mark_runtime_unavailable",
-      "line": 3211,
+      "line": 3250,
       "exception_types": [],
       "returned_or_assigned": "None",
       "classification": "legitimate_empty",
@@ -483,7 +429,7 @@
     {
       "module": "ops.py",
       "function": "_probe_missing_dependencies",
-      "line": 3271,
+      "line": 3310,
       "exception_types": [
         "backend_safe.MissingDependencyError"
       ],
@@ -494,7 +440,7 @@
     {
       "module": "ops.py",
       "function": "_probe_missing_dependencies",
-      "line": 3273,
+      "line": 3312,
       "exception_types": [
         "Exception"
       ],
@@ -505,7 +451,7 @@
     {
       "module": "ops.py",
       "function": "op_available",
-      "line": 3318,
+      "line": 3357,
       "exception_types": [
         "ImportError, ModuleNotFoundError, ValueError"
       ],
@@ -516,7 +462,7 @@
     {
       "module": "ops.py",
       "function": "decode",
-      "line": 3345,
+      "line": 3384,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -527,7 +473,7 @@
     {
       "module": "ops.py",
       "function": "apply_genome",
-      "line": 3424,
+      "line": 3463,
       "exception_types": [
         "Exception"
       ],
@@ -561,15 +507,6 @@
       "line": 141,
       "exception_types": [],
       "returned_or_assigned": "[]",
-      "classification": "legitimate_empty",
-      "reason": "空入力を明示的に検査して空の値を返す経路"
-    },
-    {
-      "module": "regions_setops.py",
-      "function": "get_region_polygon",
-      "line": 219,
-      "exception_types": [],
-      "returned_or_assigned": "np.zeros((0, 2))",
       "classification": "legitimate_empty",
       "reason": "空入力を明示的に検査して空の値を返す経路"
     }

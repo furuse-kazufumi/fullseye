@@ -29,6 +29,8 @@ def union2_closed_polygons_xld(c1, c2):
     Loops that are not nested are filled whatever their orientation.  The closing point
     matches the first point within 1e-6 of the adjacent-edge or extent scale, so
     float32 round-off stays closed.
+    結果は画素に丸められる(1 辺あたり最大 0.5 px)。詳しくは ``contours_xld`` の同名の閉輪郭版。
+    The result is rasterised to whole pixels (up to 0.5 px per edge), see the closed-contour version.
     """
     _require_closed_contours(c1, "union2_closed_polygons_xld")
     _require_closed_contours(c2, "union2_closed_polygons_xld")
@@ -47,6 +49,8 @@ def intersection_closed_polygons_xld(c1, c2):
     Loops that are not nested are filled whatever their orientation.  The closing point
     matches the first point within 1e-6 of the adjacent-edge or extent scale, so
     float32 round-off stays closed.
+    結果は画素に丸められる(1 辺あたり最大 0.5 px)。詳しくは ``contours_xld`` の同名の閉輪郭版。
+    The result is rasterised to whole pixels (up to 0.5 px per edge), see the closed-contour version.
     """
     _require_closed_contours(c1, "intersection_closed_polygons_xld")
     _require_closed_contours(c2, "intersection_closed_polygons_xld")
@@ -65,6 +69,8 @@ def difference_closed_polygons_xld(c1, c2):
     Loops that are not nested are filled whatever their orientation.  The closing point
     matches the first point within 1e-6 of the adjacent-edge or extent scale, so
     float32 round-off stays closed.
+    結果は画素に丸められる(1 辺あたり最大 0.5 px)。詳しくは ``contours_xld`` の同名の閉輪郭版。
+    The result is rasterised to whole pixels (up to 0.5 px per edge), see the closed-contour version.
     """
     _require_closed_contours(c1, "difference_closed_polygons_xld")
     _require_closed_contours(c2, "difference_closed_polygons_xld")
@@ -83,6 +89,8 @@ def symm_difference_closed_polygons_xld(c1, c2):
     Loops that are not nested are filled whatever their orientation.  The closing point
     matches the first point within 1e-6 of the adjacent-edge or extent scale, so
     float32 round-off stays closed.
+    結果は画素に丸められる(1 辺あたり最大 0.5 px)。詳しくは ``contours_xld`` の同名の閉輪郭版。
+    The result is rasterised to whole pixels (up to 0.5 px per edge), see the closed-contour version.
     """
     _require_closed_contours(c1, "symm_difference_closed_polygons_xld")
     _require_closed_contours(c2, "symm_difference_closed_polygons_xld")
@@ -101,6 +109,8 @@ def intersection_region_contour_xld(region, contour):
     Loops that are not nested are filled whatever their orientation.  The closing point
     matches the first point within 1e-6 of the adjacent-edge or extent scale, so
     float32 round-off stays closed.
+    結果は画素に丸められる(1 辺あたり最大 0.5 px)。詳しくは ``contours_xld`` の同名の閉輪郭版。
+    The result is rasterised to whole pixels (up to 0.5 px per edge), see the closed-contour version.
     """
     shape = contour.get("shape", np.asarray(region).shape)
     m = _closed_contours_to_mask(contour, shape, "intersection_region_contour_xld")

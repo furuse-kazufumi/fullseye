@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery2d_texture_freq, poc_fresco_craquelure]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # xsk_sato — 2D `texture` op
@@ -40,6 +40,7 @@ Sato tubeness フィルタ。skimage.filters.sato をスケール sigma=1,2,3 �
 らしさを計算する点は ``xsk_meijering`` と同系だが、応答の重み付けが異なり
 分岐点には Meijering ほど強く応答しない。
 
+**暗い線だけ**に応答する(``black_ridges=True``)。明るい線は先に ``invert`` で反転する。
 ``a``, ``b`` は未使用(sigma は固定)。出力は ``_norm`` で正規化した符号なし
 強度画像。
 

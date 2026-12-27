@@ -14,7 +14,8 @@
 <p>vertices : numpy.ndarray (V,3) float64</p>
 <p>Input points used on the boundary (repacked).</p>
 <p>faces : numpy.ndarray (F,3) int64</p>
-<p>Triangle indices referring to vertices. If there is no boundary, (0,3)/(0,3).</p>
+<p>Triangle indices referring to vertices. If there is no boundary, (0,3)/(0,3). The winding is outwards</p>
+<p>(the signed volume of a closed surface is positive).</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Background guides (the physics and conventions behind this op)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:blender_interop">blender_interop</a> — Using Blender alongside — build the shape, measure it with fullseye (pitfalls: axes, units, ground truth)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

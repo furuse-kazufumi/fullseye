@@ -9,7 +9,7 @@ gpu: なし
 examples: [heightmap_depth_camera_tour, machine_vision_tour, poc_mixed_case_depalletizing, poc_real_stereo_multiscanline, road_surface_tour]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # crop_rectangle2 — MV `resample` op
@@ -25,7 +25,8 @@ version: 1.3.4  # fullseye lib version this note was generated for
 
 矩形は中心 ``(row, col)``、長軸の半分 ``length1``、短軸の半分 ``length2``、向き ``phi``
 [rad]。向きはこの repo の矩形(``gen_rectangle2_contour_xld``)と同じで、``phi`` が正だと
-長軸は右へ進むほど行が増える。出力は (2 length2 + 1, 2 length1 + 1)。
+長軸は右へ進むほど行が増える。出力は (2 length2 + 1, 2 length1 + 1) の
+端数を切り捨てた画素数で、画素の並びの中央が ``(row, col)`` に重なる。
 空の入力(``image`` が 0 要素)は ValueError。
 
 ## 詳しい使い方ガイド

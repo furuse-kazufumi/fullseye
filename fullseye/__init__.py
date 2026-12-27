@@ -28,7 +28,7 @@ def _show_command() -> None:
     import sys
 
     words = list(getattr(sys, "orig_argv", None) or [])
-    if sys.argv[:1] != ["-m"] or sys.argv[1:2] not in (["show"], ["view"], ["windows"]) or "-m" not in words:
+    if sys.argv[:1] != ["-m"] or sys.argv[1:2] not in (["show"], ["view"], ["windows"], ["chart"]) or "-m" not in words:
         return
     if words[words.index("-m") + 1:] != ["fullseye"] + sys.argv[1:]:
         return                                             # a script of its own that only has these words as arguments
@@ -198,6 +198,7 @@ if _ROOT not in sys.path:
 with warnings.catch_warnings():
     warnings.simplefilter("ignore")
     from api import (  # noqa: E402,F401
+        run_tiled, tile_info, TilingError,
         apply, run_pipeline, resolve_device, explain_device, explain_pipeline, last_device_decision, cuda_available, find_op, near_op_names, list_ops, op_names, categories, knob_summary,
         fallbacks, fallback_counts, fallback_overflow, clear_fallbacks, FullseyeFallbackWarning, strict_mode,
         set_match_template, FAILED_BACKENDS, ambiguous_aliases, reset_gpu, gpu_open_ops,
@@ -329,6 +330,7 @@ with warnings.catch_warnings():
         orient2d, orient3d, incircle, insphere, grid_axes,
         orient2d_exact, orient3d_exact, incircle_exact, insphere_exact,
         point_in_polygon, point_in_convex_polygon, is_convex_polygon,
+        points_in_polygon, polygon_select_at, polygon_select_in, angle_wrap,
         point_in_tetrahedron, point_in_convex_polytope,
         is_delaunay_2d, mesh_orientation_consistent,
         PrecisionUnion,
@@ -536,6 +538,7 @@ with warnings.catch_warnings():
         annotate3d,
         meshres, mesh_edge_stats, mesh_detail_map, mesh_split_long_edges, mesh_isotropic_remesh,
         mesh_sample_points, mesh_lod_chain, mesh_select_lod, mesh_reduction_report,
+        selectcond, select_rows, condition_names, ConditionError,
         mesh_decimate_preserving, pc_density, pc_poisson_disk, pc_fill_sparse,
         pc_density_equalize, pc_lod_chain, pc_thinning_report,
         videostream, opsvideostream,
@@ -1097,6 +1100,7 @@ __all__ = [
     "orient2d", "orient3d", "incircle", "insphere",
     "orient2d_exact", "orient3d_exact", "incircle_exact", "insphere_exact",
     "point_in_polygon", "point_in_convex_polygon", "is_convex_polygon",
+    "points_in_polygon", "polygon_select_at", "polygon_select_in", "angle_wrap",
     "point_in_tetrahedron", "point_in_convex_polytope",
     "is_delaunay_2d", "mesh_orientation_consistent",
     "PrecisionUnion",
@@ -1111,6 +1115,7 @@ __all__ = [
     "subsurface_approx", "rough_transmission",
     "op_find", "op_run", "op_path", "op_assist", "op_presets", "op_producers",
     "op_consumers", "op_accepts", "op_sorts",
+    "run_tiled", "tile_info", "TilingError",
     "apply", "run_pipeline", "find_op", "list_ops", "op_names", "categories", "knob_summary",
     "load_pipeline", "load_pipeline_text", "pipeline_interface", "PipelineFile", "pipeline_from_dict",
     "read_def", "write_def", "DefinitionError",
@@ -1406,6 +1411,7 @@ __all__ = [
     "meshres",
     "mesh_edge_stats", "mesh_detail_map", "mesh_split_long_edges", "mesh_isotropic_remesh",
     "mesh_sample_points", "mesh_lod_chain", "mesh_select_lod", "mesh_reduction_report",
+    "selectcond", "select_rows", "condition_names", "ConditionError",
     "mesh_decimate_preserving", "pc_density", "pc_poisson_disk", "pc_fill_sparse",
     "pc_density_equalize", "pc_lod_chain", "pc_thinning_report",
     "videostream", "opsvideostream",
@@ -1578,6 +1584,13 @@ __all__ += [
 from fullseye_view import show, show_image, windows  # noqa: E402
 
 __all__ += ["show", "show_image", "windows"]
+
+# What a window can take beside arrays and files: one type for every drawing (diagrams, charts, light paths, colour bars; docs/DRAWING_FORMAT.md),
+# and the clock of live processing (show(cycles) opens the times, show(img, timing=cycles) puts them below the picture).
+from fullseye_diagram_format import Drawing, as_drawing  # noqa: E402
+from fullseye_time import Cycles  # noqa: E402
+
+__all__ += ["Cycles", "Drawing", "as_drawing"]
 
 # 名前の当て推量への案内(外部 AI レビュー N223): `fullseye.Engine` / `fullseye.Graph` / `fullseye.op_info` は
 #   存在したことがない(公開名は FullseyeEngine / FullseyeGraph、op の情報は op_assist / op_find)。

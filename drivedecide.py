@@ -97,6 +97,7 @@ from typing import Dict, List, Optional, Sequence
 
 import numpy as np
 from backend_safe import require_int_param
+from argcheck import finite_number_loose as _finite, nonneg_loose as _nonneg, positive_loose as _positive
 
 __all__ = [
     "SOURCES", "CHECK_DEDUCTIONS", "PASS_SCORE", "WALK_SPEED_SIGNAL", "SIREN_HIGH_HZ", "SIREN_LOW_HZ", "SIREN_PERIOD_S",
@@ -193,28 +194,6 @@ _MANEUVERS = ("lane_change", "left_turn", "right_turn", "u_turn")
 
 
 # ---- 引数検査(fail-closed) ------------------------------------------------------------------------
-def _finite(v, name: str, op: str) -> float:
-    try:
-        v = float(v)
-    except (TypeError, ValueError):
-        raise ValueError("%s: %s must be a finite number, got %r" % (op, name, v))
-    if not math.isfinite(v):
-        raise ValueError("%s: %s must be a finite number, got %r" % (op, name, v))
-    return v
-
-
-def _positive(v, name: str, op: str) -> float:
-    v = _finite(v, name, op)
-    if not v > 0:
-        raise ValueError("%s: %s must be a positive finite number, got %r" % (op, name, v))
-    return v
-
-
-def _nonneg(v, name: str, op: str) -> float:
-    v = _finite(v, name, op)
-    if not v >= 0:
-        raise ValueError("%s: %s must be a non-negative finite number, got %r" % (op, name, v))
-    return v
 
 
 def _array(v, name: str, op: str) -> np.ndarray:

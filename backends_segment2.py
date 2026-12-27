@@ -38,6 +38,7 @@ from lazy_optional import lazy_attribute, module_available
 OPTIONAL_DEPENDENCIES = ("skimage",)
 
 from lazy_scipy import linalg as _sla  # scipy は必須依存 —— skimage と同じ try に入れていたせいで、skimage が無いだけで
+from arrayform import knob01 as _knob
 #                                  ``sg_normalized_cut_2``(skimage を使わない)まで全零に落ちていた(2026-10-25)
 
 try:  # optional: scikit-image. 無ければ、それを使う 3 op は MissingDependencyError で止まる(全零は返さない)
@@ -81,16 +82,6 @@ def _as_gray(v) -> np.ndarray:
 
 def _clip01(a: np.ndarray) -> np.ndarray:
     return np.clip(np.nan_to_num(a, nan=0.0, posinf=1.0, neginf=0.0), 0.0, 1.0)
-
-
-def _knob(x) -> float:
-    try:
-        x = float(x)
-    except (TypeError, ValueError):
-        return 0.5
-    if not np.isfinite(x):
-        return 0.5
-    return min(1.0, max(0.0, x))
 
 
 # --------------------------------------------------------------------------- #

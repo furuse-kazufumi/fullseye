@@ -1,0 +1,33 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">shapes_text — SHAPE2D <code style="color:#22d3bf">recognition</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>資料種類</b>:<code style="color:#22d3bf">shapetable</code> → <code style="color:#22d3bf">text</code></p>
+<p style="margin:2px 0 2px 12px">• <b>呼叫</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.shapes_text(table, digits=2)</code>(要直接呼叫實作,<code style="color:#22d3bf">import shapedraw; shapedraw.shapes_text(table, digits=2)</code>;從台帳取用則 <code style="color:#22d3bf">opsshape2d.get(&quot;shapes_text&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>:無(僅 CPU 參考實作)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
+<p>把形狀表變成簡短的文字(text)：每行一個形狀，最後是關係，供小型 LLM 使用。</p>
+<p>&gt; 以下的詳細說明為原文 —— 摘要與標題已翻譯。</p>
+<p>One line per shape, then the relations; the coordinates needed to redraw the figure are all kept. 位置は画素、<code style="color:#22d3bf">size</code> 相当の寸法は表の単位で、先頭の行に座標の約束と縮尺を書く。確かさや残差は、<code style="color:#22d3bf">low</code> の行の理由だけを <code style="color:#22d3bf">?</code> の後に残し、ほかは省く。</p>
+<p>書き方 / grammar::</p>
+<p>C1 circle c=110.35,72.99 r=15.00 in=R1 fill=0.15</p>
+<p>R1 rounded_rectangle c=300.00,200.00 half=250.00,150.00 angle=5.00 corner=12.00 fill=0.8</p>
+<p>R2 rectangle c=139.50,99.50 half=99.50,59.50 angle=0.00 fill=1 stroke=0</p>
+<p>P1 polygon 200.00,100.00 260.00,100.00 230.00,150.00</p>
+<p>F1 profile M 100.00,34.17 L 100.00,125.83 A r=50.00 c=80.00,80.00 cw 100.00,34.17 Z</p>
+<p>= grid C1 C2 C3 C4 nx=2 ny=2 pitch_x=400.00 pitch_y=220.00</p>
+<p><code style="color:#22d3bf">stroke</code> は線で描いた形・線の線の明るさ(位置と寸法は線の中心)。<code style="color:#22d3bf">M</code> は始点、<code style="color:#22d3bf">L</code> は直線の終点、<code style="color:#22d3bf">A</code> は円弧(半径・中心・cw = 画面で時計回り / ccw・終点)、<code style="color:#22d3bf">P</code> は折れ線の点、<code style="color:#22d3bf">Z</code> は閉じる。*digits* は小数の桁(明るさは有効 3 桁)。</p>
+<p>Raises: ValueError(表でない、行の欄が足りない、digits が負)。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideshape2d:shape_description_2d">shape_description_2d 族使用指南</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
+<p style="margin:2px 0 2px 12px">• 範例資料目錄(下載 URL / 授權) —— 2-D 用 skimage.data(BSD/公有領域)加合成圖,3-D 給出真實資料源(Stanford/PDS 等)的下載 URL。</p>
+<p style="margin:2px 0 2px 12px">• 運算子來歷與參考文獻 —— 該運算子族所依據的研究/方法出處。</p>
+<p style="margin:2px 0 2px 12px">• 演算法的正典(作者、年份)與用途見上面的<b>族使用指南</b>。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">可執行的範例(實際呼叫該運算子並已驗證的樣例)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:shape_recognition_redraw">shape_recognition_redraw</a> — <code style="color:#22d3bf">py -3.11 examples/shape_recognition_redraw.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">型別可銜接的下一個運算子(可接受 <code style="color:#22d3bf">text</code> 作為輸入)</h3>
+<p>—</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同類別(<code style="color:#22d3bf">recognition</code>)</h3>
+<p><a style="color:#22d3bf" href="opshape2d:detect_shapes">detect_shapes</a> · <a style="color:#22d3bf" href="opshape2d:shapes_relations">shapes_relations</a> · <a style="color:#22d3bf" href="opshape2d:shapes_image">shapes_image</a> · <a style="color:#22d3bf" href="opshape2d:annotate_shapes_layout">annotate_shapes_layout</a> · <a style="color:#22d3bf" href="opshape2d:annotate_shapes">annotate_shapes</a> · <a style="color:#22d3bf" href="opshape2d:shapes_drawing">shapes_drawing</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: shapedraw.py — SHAPE2D 運算子登記表。本條目由 <code style="color:#22d3bf">tools/opdocs.py md</code> 自動產生(請勿手動編輯)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

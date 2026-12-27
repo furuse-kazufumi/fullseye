@@ -3,6 +3,7 @@ geometry, the "measure" tools a vision IDE provides. Points are (row, col)."""
 from __future__ import annotations
 
 import numpy as np
+from geompred import angle_wrap
 from backend_safe import require_int_param
 
 __all__ = ["line_profile", "distance", "angle", "profile_stats",
@@ -32,9 +33,13 @@ def distance(p0, p1) -> float:
     return float(np.hypot(p1[0] - p0[0], p1[1] - p0[1]))
 
 
-def angle(p0, p1) -> float:
-    """Angle of the segment p0 -> p1 in degrees (image y downward), in (-180, 180]."""
-    return float(np.degrees(np.arctan2(p1[0] - p0[0], p1[1] - p0[1])))
+def angle(p0, p1, ref=None) -> float:
+    """Angle of the segment p0 -> p1 in degrees (image y downward), in (-180, 180].
+
+    With *ref*, a reference angle in degrees, the same direction is given in ``[ref - 180, ref + 180)`` (``angle_wrap``).
+    """
+    a = float(np.degrees(np.arctan2(p1[0] - p0[0], p1[1] - p0[1])))
+    return a if ref is None else angle_wrap(a, ref)
 
 
 def profile_stats(prof) -> dict:
@@ -173,6 +178,14 @@ def _centre_and_scale(p: np.ndarray, what: str):
     return mx, my, xc, yc, scale
 
 
+def _plus_90(ang: float) -> float:
+    """[-90, 90) に畳んだ軸の角の下端だけを +90 に移し、(-90, 90] にする。
+
+    垂直な軸が丸めで -90 と +90 に分かれないよう、:func:`_half_turn_angle` と同じ 1e-9 度の幅で
+    寄せる。それ以外の角は 1 ビットも変えない(_half_turn_angle に替えると最後の桁が動く)。"""
+    return 90.0 if ang + 90.0 < 1e-9 else ang
+
+
 def fit_line(points) -> dict:
     """Total-least-squares line fit to (row, col) points — orthogonal regression via
     SVD, minimising the perpendicular distance (unlike y-on-x regression, it is
@@ -190,7 +203,7 @@ def fit_line(points) -> dict:
     dx, dy = float(vt[0, 0]), float(vt[0, 1])          # unit direction (col, row)
     resid = (x - mx) * (-dy) + (y - my) * dx           # signed perpendicular distance
     ang = np.degrees(np.arctan2(dy, dx))
-    ang = ((ang + 90.0) % 180.0) - 90.0                # direction is a line, not a ray
+    ang = _plus_90(((ang + 90.0) % 180.0) - 90.0)      # direction is a line, not a ray
     return {"cy": my, "cx": mx, "dy": dy, "dx": dx,
             "angle_deg": float(ang), "rms": float(np.sqrt(np.mean(resid ** 2)))}
 
@@ -303,7 +316,7 @@ def fit_curve_principal_axis(points, degree: int = 2,
     fitted_xy = center + fitted_local @ vt
     slope = np.polyval(np.polyder(coef), local[:, 0])
     geometric = (local[:, 1] - fitted_local[:, 1]) / np.sqrt(1.0 + slope * slope)
-    angle = float(((np.degrees(np.arctan2(vt[0, 1], vt[0, 0])) + 90) % 180) - 90)
+    angle = _plus_90(float(((np.degrees(np.arctan2(vt[0, 1], vt[0, 0])) + 90) % 180) - 90))
     return {"angle_deg": angle, "centroid": center[::-1].copy(),
             "coefficients": coef, "axes": vt, "local_points": local,
             "fitted_points": fitted_xy[:, ::-1],
@@ -365,7 +378,7 @@ def fit_ellipse(points) -> dict:
     ra, rb = float(axes[imaj]), float(axes[1 - imaj])
     vmaj = vec[:, imaj]                                # (x, y) direction of the major axis
     ang = np.degrees(np.arctan2(float(vmaj[1]), float(vmaj[0])))
-    ang = ((ang + 90.0) % 180.0) - 90.0
+    ang = _plus_90(((ang + 90.0) % 180.0) - 90.0)
     x0, y0 = mx + sc * float(u0), my + sc * float(v0)
     # (u, v) = ((x-mx)/sc, (y-my)/sc) の 2 次曲線を sc² 倍して元の座標の係数へ戻す。
     coef = np.array([
@@ -391,6 +404,17 @@ def _half_turn_angle(ang: float) -> float:
     if abs(abs(a) - 90.0) < 1e-9:
         a = 90.0
     return a
+
+
+def _rectangle_rms(pts, centre, long_axis, a_half, b_half) -> float:
+    """RMS distance of (x, y) points to a rectangle outline (signed box SDF, Quilez)."""
+    u2 = long_axis
+    v2 = np.array([-u2[1], u2[0]])
+    rel = pts - centre
+    qu = np.abs(rel @ u2) - a_half
+    qv = np.abs(rel @ v2) - b_half
+    sdf = np.hypot(np.maximum(qu, 0.0), np.maximum(qv, 0.0)) + np.minimum(np.maximum(qu, qv), 0.0)
+    return float(np.sqrt(np.mean(sdf ** 2)))
 
 
 def fit_rectangle2(points) -> dict:
@@ -449,18 +473,11 @@ def fit_rectangle2(points) -> dict:
     long_axis = u if w >= ht else np.array([-u[1], u[0]])
     a_half, b_half = max(w, ht) / 2.0, min(w, ht) / 2.0
     ang = _half_turn_angle(np.degrees(np.arctan2(float(long_axis[1]), float(long_axis[0]))))
-    # RMS point-to-boundary distance in the rectangle frame (signed box SDF, Quilez).
-    u2 = long_axis
-    v2 = np.array([-u2[1], u2[0]])
-    rel = pts - centre
-    qu = np.abs(rel @ u2) - a_half
-    qv = np.abs(rel @ v2) - b_half
-    sdf = np.hypot(np.maximum(qu, 0.0), np.maximum(qv, 0.0)) + np.minimum(np.maximum(qu, qv), 0.0)
     return {"cy": float(centre[1]), "cx": float(centre[0]), "l1": a_half, "l2": b_half,
-            "angle_deg": float(ang), "rms": float(np.sqrt(np.mean(sdf ** 2)))}
+            "angle_deg": float(ang), "rms": _rectangle_rms(pts, centre, long_axis, a_half, b_half)}
 
 
-def fit_rectangle2_lsq(points, max_iter: int = 50, tukey_c: float = 4.685) -> dict:
+def fit_rectangle2_lsq(points, max_iter: int = 50, tukey_c: float = 4.685, *, init=None) -> dict:
     """Robust least-squares rectangle fitted to outline points (row, col).
 
     Starts from :func:`fit_rectangle2` (min-area rectangle) of the points that
@@ -472,6 +489,11 @@ def fit_rectangle2_lsq(points, max_iter: int = 50, tukey_c: float = 4.685) -> di
     1e-9 of the point span so an exact outline converges). This is the
     counterpart of HALCON ``fit_rectangle2_contour_xld`` (least squares with
     robust weights), which :func:`fit_rectangle2` is *not*.
+
+    ``init`` (optional): a start rectangle as a dict with ``cy, cx, l1, l2,
+    angle_deg`` (e.g. a nominal shape or an earlier fit). It replaces the
+    min-area start, which is ambiguous for few points per side (two points on
+    each side of a square also lie on a square turned by 45 deg).
 
     Measured (2026-11-09, half sides 40x20 at 25 deg, 2000 outline points,
     sigma 1 px): min-area l1/l2 = 43.18/23.05, this function within 0.1 px and
@@ -499,14 +521,15 @@ def fit_rectangle2_lsq(points, max_iter: int = 50, tukey_c: float = 4.685) -> di
         raise ValueError(f"tukey_c must be a finite positive number; got {tukey_c!r}")
     # 外接矩形は孤立した点 1 個で辺が伸びる(40 -> 170)。初期値だけは孤立点を除いて作る:
     # 8 番目の近傍までの距離が中央値の 3 倍を超える点(輪郭は密、孤立点は疎)。
-    from scipy.spatial import cKDTree
-    kk = int(min(8, len(p) - 1))
-    dk = cKDTree(p).query(p, k=kk + 1)[0][:, -1]
-    dense = dk <= 3.0 * float(np.median(dk))
-    try:
-        init = fit_rectangle2(p[dense]) if dense.sum() >= 3 else fit_rectangle2(p)
-    except ValueError:
-        init = fit_rectangle2(p)
+    if init is None:
+        from scipy.spatial import cKDTree
+        kk = int(min(8, len(p) - 1))
+        dk = cKDTree(p).query(p, k=kk + 1)[0][:, -1]
+        dense = dk <= 3.0 * float(np.median(dk))
+        try:
+            init = fit_rectangle2(p[dense]) if dense.sum() >= 3 else fit_rectangle2(p)
+        except ValueError:
+            init = fit_rectangle2(p)
     pts = np.column_stack([p[:, 1], p[:, 0]])                # (x, y)
     span = float(np.ptp(pts, axis=0).max()) or 1.0
     c = np.array([init["cx"], init["cy"]], np.float64)

@@ -8,7 +8,7 @@ gpu: なし
 examples: [optimized_lens_tolerance_sensitivity, poc_lens_tolerancing]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # tolerance_sensitivity — OPTICS `tolerancing` op
@@ -19,7 +19,19 @@ version: 1.3.4  # fullseye lib version this note was generated for
 
 ## 使い方
 
-Central differences, distribution-aware linear RSS, and inverse tolerances.
+Central differences, distribution-aware RSS, and inverse tolerances.
+
+``derivative`` is the central difference. It cancels for a criterion that changes the same way on both sides (a
+tilt or decentre on axis, any parameter at best focus). Where that common change is the larger part, the criterion
+is listed in the row's ``quadratic``, its ``std_contribution`` is that of ``y = a x^2`` with ``a`` the coefficient
+given there (plus the linear part) and ``inverse_is_linear_estimate`` is False.
+
+``inverse_sensitivity`` (with *allowed_degradation*) is the tolerance at which the criterion changes by the allowed
+amount. A linear row gives ``allowed / |derivative|``; it is kept when the lens at that tolerance changes by no more
+than 5 % over the allowed amount. Otherwise, and for every row in ``quadratic``, the tolerance is searched with
+lenses that really have it (at most 24 pairs), so the lens at the returned value holds the limit on both sides.
+``inverse_note`` names, per criterion, the reason when that could not be done: rays are lost before the limit is
+reached (the value is then extrapolated), or the search ended early.
 
 ## ファミリ共通の入力契約(fail-closed)
 

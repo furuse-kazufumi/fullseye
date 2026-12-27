@@ -30,6 +30,7 @@ finite, and fail-soft (never raises on the canonical battery).
 from __future__ import annotations
 
 import numpy as np
+import tilestat as _tilestat
 from lazy_scipy import ndimage
 from lazy_optional import lazy_attribute, lazy_module, module_available
 
@@ -222,8 +223,8 @@ def f2_topographic(v, a, b):
     disc = np.sqrt(np.maximum(tr * tr / 4.0 - (hxx * hyy - off * off), 0.0))
     l1 = tr / 2.0 + disc            # larger eigenvalue
     l2 = tr / 2.0 - disc            # smaller eigenvalue
-    gt = (0.02 + 0.08 * float(b)) * (float(gmag.max()) + 1e-12)
-    emax = float(np.maximum(np.abs(l1), np.abs(l2)).max()) + 1e-12
+    gt = (0.02 + 0.08 * float(b)) * (_tilestat.amax(gmag) + 1e-12)
+    emax = _tilestat.amax(np.maximum(np.abs(l1), np.abs(l2))) + 1e-12
     et = 0.05 * emax
     flat_g = gmag < gt
     code = np.full(x.shape, 0.55)                       # hillside default
@@ -276,7 +277,7 @@ def f2_symmetry(v, a, b):
         wsum += w
     if wsum > 0:
         asym /= wsum
-    m = float(asym.max())
+    m = _tilestat.amax(asym)
     return np.clip(asym / m, 0.0, 1.0) if m > 1e-8 else np.zeros_like(x)
 
 

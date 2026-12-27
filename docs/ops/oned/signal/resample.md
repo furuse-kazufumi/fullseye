@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: [poc_driving_school]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # resample — ONED `signal` op
@@ -22,6 +22,12 @@ version: 1.3.4  # fullseye lib version this note was generated for
 ## 使い方
 
 Resample a signal to *new_rate* (Fourier method).
+
+Returns ``(samples, new_rate)``.
+
+Sample ``k`` is the band-limited signal at time ``k / new_rate``, also when
+``len(x) * new_rate / rate`` is not a whole number (the length is then rounded).
+The record is treated as periodic, so its two ends influence each other.
 
 ## 参考(サンプルデータ・文献)
 

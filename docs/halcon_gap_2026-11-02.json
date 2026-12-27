@@ -5138,7 +5138,7 @@
    "chapter": "3D Object Model",
    "klass": "covered",
    "surface": "function",
-   "target": "pcseg.fit_plane_ransac"
+   "target": "ransac_fit.ransac_plane"
   },
   {
    "name": "fit_rectangle2_contour_xld",
@@ -10822,14 +10822,14 @@
    "chapter": "3D Object Model",
    "klass": "covered",
    "surface": "function",
-   "target": "registration.point_to_plane_icp"
+   "target": "pose_graph.optimize_pose_graph"
   },
   {
    "name": "register_object_model_3d_pair",
    "chapter": "3D Object Model",
    "klass": "covered",
    "surface": "function",
-   "target": "registration.icp"
+   "target": "feat_shot.register_shot"
   },
   {
    "name": "regress_contours_xld",
@@ -12658,7 +12658,7 @@
    "chapter": "3D Object Model",
    "klass": "covered",
    "surface": "function",
-   "target": "pcseg.obb"
+   "target": "measure3d.smallest_box3"
   },
   {
    "name": "smallest_circle",

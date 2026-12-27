@@ -43,6 +43,7 @@ import math
 import re
 
 import numpy as np
+from argcheck import choice_text as _choice
 
 __all__ = [
     "FORM_FACTORS", "ATOMIC_MASS", "LATTICES", "PROTOTYPES",
@@ -144,12 +145,6 @@ def _num(v, name, positive=False, nonneg=False, allow_inf=False):
     if nonneg and f < 0:
         raise ValueError("%s must be >= 0, got %r" % (name, v))
     return f
-
-
-def _choice(v, name, allowed):
-    if not isinstance(v, str) or v not in allowed:
-        raise ValueError("%s must be one of %r, got %r" % (name, tuple(allowed), v))
-    return v
 
 
 def _vec(a, name, min_len=1):

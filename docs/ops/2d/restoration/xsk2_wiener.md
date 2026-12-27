@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery2d_smoothing_rank]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # xsk2_wiener — 2D `restoration` op
@@ -41,9 +41,11 @@ version: 1.3.4  # fullseye lib version this note was generated for
 ``skimage.restoration.wiener`` を呼ぶ。
 
 PSF はガウシアン形状を仮定して自前生成し、a が PSF の広がり
-（標準偏差 ``0.5 + 1.5*a``、5x5 窓）を振る。b がバランス項
-（``0.05 + 0.5*b``。ノイズ対信号比の逆数に相当し、大きいほどノイズ
-抑制寄りになる）を振る。**入力画像のボケが実際にこの想定ガウシアン
+（標準偏差 ``0.5 + 1.5*a``、5x5 窓）を振る。窓は a に依らず 5x5 で切るので、
+**実際の PSF の標準偏差は a が大きいほど名目より小さい**（a = 0 / 0.5 / 1 で
+名目 0.50 / 1.25 / 2.00 に対し 0.46 / 1.10 / 1.29）。1.3 を超えるボケには
+PSF が足りない。b がバランス項（``0.05 + 0.5*b``。正則化の重みで、大きいほど
+ノイズ抑制寄り = 滑らかになる）を振る。**入力画像のボケが実際にこの想定ガウシアン
 PSF と一致している場合にのみ有効**で、PSF の形が違うとリンギングや
 復元失敗が出る。
 

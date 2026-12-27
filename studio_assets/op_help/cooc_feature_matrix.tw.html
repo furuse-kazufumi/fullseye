@@ -11,13 +11,14 @@
 <p><b>掃描旋鈕 b</b>(0.1 / 0.5 / 0.9，另一旋鈕取預設):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/cooc_feature_matrix.b.jpg">cooc_feature_matrix: 旋鈕 b 掃描</a> <span style="color:#8b91a0;font-size:11px">(文件網站)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
-<p>從灰階共生矩陣(GLCM,<code style="color:#22d3bf">skimage.feature.graycomatrix</code>,量化為 16 階,距離 <code style="color:#22d3bf">1+3*a</code>,角度 0°)計算 Haralick 紋理特徵 <code style="color:#22d3bf">energy</code>(角二次矩,即矩陣值的集中程度=紋理均勻性)。相當於 HALCON 的 <code style="color:#22d3bf">cooc_feature_matrix</code>(Calculate gray value features from a co-occurrence matrix.)(HALCON 可同時回傳多個特徵、多個角度,但這裡簡化為固定 energy、角度 0°)。</p>
-<p><code style="color:#22d3bf">a</code> 在 1～4 的範圍內調整取共生的像素間距。★<code style="color:#22d3bf">b &gt;= 0.75</code> 時<b>對 0/45/90/135 度 4 個方向取平均</b>(預設 <code style="color:#22d3bf">b=0.5</code> 仍與以往一樣只用 0 度,因此現有結果連 1 個位元都不會變)。</p>
+<p>從灰階共生矩陣(GLCM,<code style="color:#22d3bf">skimage.feature.graycomatrix</code>,量化為 16 階,距離 <code style="color:#22d3bf">1+3*a</code>,角度 0°)計算 Haralick 紋理特徵 <code style="color:#22d3bf">energy</code>(角二次矩 Σ P²,即矩陣值的集中程度=紋理均勻性)。相當於 HALCON 的 <code style="color:#22d3bf">cooc_feature_matrix</code>(Calculate gray value features from a co-occurrence matrix.)(HALCON 可同時回傳多個特徵、多個角度,但這裡簡化為固定 energy、角度 0°)。</p>
+<p>該值與 HALCON 的 Energy 相同,是平方和,而不是 <code style="color:#22d3bf">skimage</code> 的 <code style="color:#22d3bf">graycoprops</code> 的 <code style="color:#22d3bf">energy</code>(它是該值的平方根)。直到 1.3.4 回傳的是平方根。</p>
+<p><code style="color:#22d3bf">a</code> 在 1～4 的範圍內調整取共生的像素間距。★<code style="color:#22d3bf">b &gt;= 0.75</code> 時<b>對 0/45/90/135 度 4 個方向取平均</b>(預設 <code style="color:#22d3bf">b=0.5</code> 只用 0 度)。</p>
 <p>旋轉實拍紋理(brick / grass / gravel)進行測量(<code style="color:#22d3bf">poc_real_texture_invariance</code> 的第 6 節)可知,<b>是否有效取決於距離 <code style="color:#22d3bf">a</code></b>:</p>
-<p style="margin:2px 0 2px 12px">• 首先,增大 <code style="color:#22d3bf">a</code> 會<b>使材質之間的解析度本身崩潰</b>(0.0328 -&gt; 0.0122,降為 2.7 分之 1)。異向性的 brick 的波動幅度膨脹到解析度的 <b>0.30 -&gt; 3.13 倍</b>。</p>
-<p style="margin:2px 0 2px 12px">• 4 方向平均<b>對等向性的材質在短中距離上有效</b>(grass 0.23 -&gt; 0.12,gravel 0.20 -&gt; 0.11)。</p>
-<p style="margin:2px 0 2px 12px">• 對異向性的 brick <b>只在距離 4 時有效</b>(3.13 -&gt; 1.54),<b>在距離 1 時反而變差</b>(0.30 -&gt; 0.56)。</p>
-<p style="margin:2px 0 2px 12px">• 到了距離 4,連等向性的 grass 也不再改善(0.17 -&gt; 0.19)—— 解析度崩潰之後,即使平均也無法挽回。</p>
+<p style="margin:2px 0 2px 12px">• 首先,增大 <code style="color:#22d3bf">a</code> 會<b>使材質之間的解析度本身崩潰</b>(0.0119 -&gt; 0.0033,降為 3.7 分之 1)。異向性的 brick 的波動幅度膨脹到解析度的 <b>0.98 -&gt; 13.78 倍</b>。</p>
+<p style="margin:2px 0 2px 12px">• 4 方向平均<b>對等向性的材質在短中距離上有效</b>(grass 0.21 -&gt; 0.11,gravel 0.22 -&gt; 0.12)。</p>
+<p style="margin:2px 0 2px 12px">• 對異向性的 brick <b>只在距離 4 時有效</b>(13.78 -&gt; 6.18),<b>在距離 1 時反而變差</b>(0.98 -&gt; 1.90)。</p>
+<p style="margin:2px 0 2px 12px">• 到了距離 4,連等向性的 grass 也不再改善(0.16 -&gt; 0.18)—— 解析度崩潰之後,即使平均也無法挽回。</p>
 <p><b>在長距離下使用時,應在施加平均之前確認材質是否仍能區分。</b>另外,用「混淆次數」來衡量會對步驟(內插階數、裁切方式、角度步長)敏感,比值(波動幅度 / 解析度)較穩定。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_texture_freq">gallery2d_texture_freq 族使用指南</a></p>

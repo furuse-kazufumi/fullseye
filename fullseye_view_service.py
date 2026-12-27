@@ -32,16 +32,23 @@ view_changed = Signal()               zoom or visible part changed, by the perso
 said = Signal(str)                    a short note for the person ("copied"), shown for two seconds
 set_content(item, serial, keep=True)  show an item {"kind", "label", "meta", "arrays"}; with keep the zoom and the position stay when
                                       the new content fits the old one; ValueError with one plain sentence when it cannot be shown
-describe() -> dict                    short facts for the list of windows, plain JSON: {"size": [w, h], "type": "uint8", "note": ...}
+describe() -> dict                    short facts for the list of windows, plain JSON: {"size": [w, h], "type": "uint8", "note": ...};
+                                      content without a size in pixels says itself what it holds, in one line: {"data": "2,032 triangles, ..."}
 view() -> dict                        {"zoom": 2.0, "mode": "fit" | "1:1" | "free", "area": [x, y, width, height]}
-set_view(zoom=None, at=None, area=None)   ValueError names the right words
+set_view(zoom=None, at=None, area=None)   ValueError names the right words; 3-D also takes view, yaw and pitch
 thumbnail(item, width, height)        static; a small QImage for the strip of results
 tool_actions() -> [QAction]           buttons at the top left; menu_actions() -> [QAction or None] the right-click menu (None = line)
 copy(what=None) -> str                write the clipboard, return the note for the person ("copied"); only called when somebody asks for it.
                                       ``COPIES`` (class attribute) lists the words for *what*, the usual one first: ("picture", "visible",
                                       "value"); a table has ("cells", "tsv", "picture"), a text ("text", "picture")
 save(path)                            write what is shown
-data() -> [array, ...]                what was given to the window, at full depth (``window:NAME`` as a source hands on the first one)
+command(words) -> str or dict         optional: a text, or a list of words, does what the mouse can do; the answer is one sentence, or facts with
+                                      the sentence in "done". ValueError says what was expected. It must not read or write files.
+                                      ``COMMANDS`` (class attribute or of the pane): the text that "help" gives
+wish() -> (width, height)             optional: the size in which the content is seen well, for a new window
+follow(pane or None)                  optional: the content was made from the window with this pane (a chart of a picture); link the two
+data() -> [array, ...]                what was given to the window, at full depth (``window:NAME`` as a source hands on all of them);
+                                      ``sort`` (optional attribute) is the type that Fullseye's operations have for it
 marked() -> dict or None              what the person has marked: {"point": [x, y], "value": ...} or {"area": [x, y, width, height]}
 release()                             the window closes: free memory, stop timers
 
@@ -58,6 +65,13 @@ WRAPPER_SECONDS = 20                                             # an unknown pr
 GRACE_SECONDS = 10 * 60                                          # an MCP server has ended, its AI client goes on: it may start the server again
 EMPTY_SECONDS = 20                                               # no window is open: a next picture soon meets a running process
 STAY_SECONDS = 1                                                 # the process waits this long after the last conversation
+#: The menu of a window, by the names of the actions of its pane: (title, names). Names that start with copy or save stand under "Copy and save", all
+#: others under the word for the kind of window. A new action of a pane is in the menu by itself.
+MENU = (("View", ("fit", "actual_size", "actual", "zoom_in", "zoom_out", "larger", "smaller", "wrap", "numbers", "regions", "below", "wireframe", "first_person")),
+        ("Select", ("tool_move", "tool_pick", "tool_frame", "rule", "select", "unselect")))
+OWN = {"features": "Table", "table": "Table", "chart": "Chart", "3d": "3-D view", "text": "Text", "graph": "Chart", "video": "Film", "lens": "Lens"}
+#: Not in the row of buttons: the wheel does it, or it is used seldom. They are in the menu.
+SELDOM = ("zoom_in", "zoom_out", "unselect", "log", "cumulative", "threshold")
 BAR = 30                                                         # height of the row with the buttons, above the picture
 FIRST_SECONDS = 30                                               # a window may take this long to draw (busy PC, first start, fonts)
 HIDDEN_SECONDS = 4                                               # it has drawn, but Windows does not show it: then the answer says so
@@ -116,6 +130,17 @@ class QtDesktop:
     def keep_front(self, window, on):
         """Always in front of other windows, or no longer. The window itself is told, not the widget: Qt would make that one anew."""
         window.windowHandle().setFlag(type(window.windowType()).WindowStaysOnTopHint, on)
+
+    def title_changes(self, message):
+        """Does this message of the system mean that buttons in the title bar have to follow? Only on Windows."""
+        return False
+
+    def title_room(self, window, wide):
+        """Where *wide* pixels (at 100 %) of buttons fit into the title bar, left of the buttons of the system; ``None`` = nowhere."""
+        return None
+
+    def lay(self, window, rect, below):
+        """Put the buttons of the title bar at *rect*, directly in front of the window *below*. Only on Windows."""
 
     def covered(self, window):
         """Do other windows cover (nearly) all of it? Only Windows tells."""
@@ -236,6 +261,42 @@ class WindowsDesktop(QtDesktop):
     def keep_front(self, window, on):
         self.user.SetWindowPos(int(window.winId()), self.w.HWND(-1 if on else -2), 0, 0, 0, 0, 0x0013)      # without activating it
 
+    def title_changes(self, message):
+        return self.w.MSG.from_address(int(message)).message in (0x0047, 0x001A, 0x031A, 0x02E0)     # placed; settings; theme; scaling
+
+    def title_room(self, window, wide):
+        """The title bar stays that of Windows. It gets the colour of the row below it; where that is refused (Windows 10) or not wanted
+        (high contrast) the buttons stay in the row."""
+        import studio_theme
+        c, handle = self.c, self.w.HWND(int(window.winId()))
+        contrast = (c.c_void_p * 2)()                            # HIGHCONTRASTW: size, flags, name of the scheme
+        head = c.cast(contrast, c.POINTER(c.c_uint32))
+        head[0] = c.sizeof(contrast)
+        self.user.SystemParametersInfoW(0x0042, c.sizeof(contrast), contrast, 0)
+        if head[1] & 1 or not self.user.IsWindowVisible(handle) or self.user.IsIconic(handle):
+            return None
+        for number, name in ((35, "chrome"), (36, "text")):
+            red, green, blue = self.QtGui.QColor(studio_theme.colour(name)).getRgb()[:3]
+            if self.dwm.DwmSetWindowAttribute(handle, self.w.DWORD(number), c.byref(self.w.DWORD(red | green << 8 | blue << 16)), 4) != 0:
+                return None
+        own, whole = self.w.RECT(), self._frame(handle)[0]
+        if self.dwm.DwmGetWindowAttribute(handle, 5, c.byref(own), c.sizeof(own)) != 0 or own.right <= own.left:
+            return None
+        dpi = self.user.GetDpiForWindow(handle)
+        width = round(wide * dpi / 96)
+        if own.left - width < 120 * dpi / 96:                    # the title keeps some room
+            return None
+        edge = sum(self.user.GetSystemMetricsForDpi(n, dpi) for n in (33, 92)) if self.user.IsZoomed(handle) else 0     # off the screen
+        return whole.left + own.left - width, whole.top + own.top + edge, width, own.bottom - own.top - edge
+
+    def lay(self, window, rect, below):
+        """Directly in front of the window *below*, without activating it and without changing the order of the others."""
+        own, base = int(window.winId()), self.w.HWND(int(below.winId()))
+        self.user.GetWindow.argtypes, self.user.GetWindow.restype = (self.w.HWND, self.w.UINT), self.w.HWND
+        before = self.user.GetWindow(base, 3)
+        after = before or (-1 if self.user.GetWindowLongW(base, -20) & 8 else 0)
+        self.user.SetWindowPos(own, None if before == own else self.w.HWND(after), *rect, 0x0214 if before == own else 0x0210)
+
     def covered(self, window):
         """Looks at 25 points of the window. Whoever has clicked on a maximized terminal has it in front of the pictures."""
         own, (x, y, width, height) = int(window.winId()), self.rect(window)
@@ -308,6 +369,17 @@ class WindowsDesktop(QtDesktop):
 # --------------------------------------------------------------------------- #
 # the service
 # --------------------------------------------------------------------------- #
+def shortened(text, end):
+    """The first *end* characters of a line and "...", never half of a number: "column: 18" for 186.5 would be wrong."""
+    start = text.rfind(" ", 0, max(end, 0)) + 1                  # the word in which it ends
+    word = text[start:].split(" ")[0]
+    if start < end < start + len(word):                          # inside of it
+        if not any(c.isdigit() for c in word):
+            return text[:end] + "\u2026"
+        end = start
+    return text[:max(end, 0)].rstrip(" \u00b7") + " \u2026"
+
+
 def same_item(one, other):
     """The same picture with the same words."""
     import numpy as np
@@ -403,6 +475,7 @@ def serve(endpoint):
         os.environ["QT_QPA_PLATFORM"] = "xcb;wayland"            # only through XWayland can a program say where its windows go
     from PySide6 import QtCore, QtGui, QtNetwork, QtWidgets
 
+    import fullseye_time_widget
     import fullseye_view
     import studio_theme
     from fullseye_view import CLIENT_WORDS, RESERVED, good_client, good_name, plain, window_number, window_words
@@ -437,8 +510,28 @@ def serve(endpoint):
             if kind not in fullseye_view.KINDS:
                 raise ValueError("this viewer does not know content of the kind %r" % (kind,))
             module = __import__(fullseye_view.KINDS[kind][1])
-            pane_classes[kind] = module.pane_class(QtWidgets, QtGui, QtCore)
+            make = getattr(module, kind + "_pane", None) or module.pane_class      # a module with several kinds has text_pane, table_pane ...
+            pane_classes[kind] = make(QtWidgets, QtGui, QtCore)
         return pane_classes[kind]
+
+    class Line(QtWidgets.QLabel):
+        """The line at the bottom of a window; when it is too long, the end is left out and the whole is in the tooltip."""
+        whole = ""
+
+        def setText(self, text):
+            self.whole = text
+            self.fit()
+
+        def resizeEvent(self, event):
+            super().resizeEvent(event)
+            self.fit()
+
+        def fit(self):
+            text, room, metrics = self.whole, max(1, self.width() - 16), self.fontMetrics()
+            if metrics.horizontalAdvance(text) > room:
+                text = shortened(text, len(metrics.elidedText(text, Qt.TextElideMode.ElideRight, room)) - 1)
+            self.setToolTip(self.whole if text != self.whole else "")
+            super().setText(text)
 
     class Strip(QtWidgets.QListWidget):
         """The last results as small pictures: click one, or use the arrow keys."""
@@ -448,6 +541,7 @@ def serve(endpoint):
 
         def __init__(self, parent):
             super().__init__(parent)
+            self.timed = False
             self.setViewMode(QtWidgets.QListView.ViewMode.IconMode)
             self.setFlow(QtWidgets.QListView.Flow.LeftToRight)
             self.setMovement(QtWidgets.QListView.Movement.Static)
@@ -471,8 +565,17 @@ def serve(endpoint):
                 "QListWidget::item:selected {{ background: {hover}; color: {text}; border: 1px solid {accent}; }}").replace("@", str(grid.height() - 4)))
             self.itemClicked.connect(lambda item: self.chosen.emit(self.row(item)))
 
-        def add_result(self, icon, label):
-            """One more small picture with its label on at most two lines. What does not fit is cut in the middle: steps differ at the end."""
+        def add_result(self, icon, label, time=""):
+            """One more small picture with its label on at most two lines. What does not fit is cut in the middle: steps differ at the end.
+            *time*: how long this step took, on a line of its own; the strip grows by it once."""
+            if time and not self.timed:
+                self.timed, more = True, self.fontMetrics().lineSpacing()
+                self.setGridSize(self.gridSize() + QtCore.QSize(0, more))
+                self.setFixedHeight(self.height() + more)
+                self.setStyleSheet(self.styleSheet().replace("height: %dpx" % (self.gridSize().height() - more - 4),
+                                                             "height: %dpx" % (self.gridSize().height() - 4)))
+                for index in range(self.count()):
+                    self.item(index).setSizeHint(self.gridSize() - QtCore.QSize(4, 2))
             metrics, width = self.fontMetrics(), self.gridSize().width() - 14
             first, rest = "", label
             if metrics.horizontalAdvance(label) > width:
@@ -480,7 +583,7 @@ def serve(endpoint):
                 fits = [n for n in range(1, len(pieces)) if metrics.horizontalAdvance(glue.join(pieces[:n])) <= width]
                 if fits:
                     first, rest = glue.join(pieces[:fits[-1]]) + "\n", glue.join(pieces[fits[-1]:])
-            entry = QtWidgets.QListWidgetItem(icon, first + metrics.elidedText(rest, Qt.TextElideMode.ElideMiddle, width))
+            entry = QtWidgets.QListWidgetItem(icon, first + metrics.elidedText(rest, Qt.TextElideMode.ElideMiddle, width) + (time and "\n" + time))
             entry.setToolTip(label)
             entry.setTextAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop)
             entry.setSizeHint(self.gridSize() - QtCore.QSize(4, 2))
@@ -501,7 +604,7 @@ def serve(endpoint):
             self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
             self.results, self.index = [], -1
             self.former = []                                     # names that the person has replaced: the AI still says them
-            self.pane, self.tools = None, None
+            self.pane, self.tools, self.selectors = None, None, None
             self.serial_shown = 0                                # last serial that has really been drawn
             self.asked, self.aim = None, None                    # rectangle after the last change made by a call; the one it aims at
             self.wish = (None, None)                             # place (parsed) and screen that the last call asked for
@@ -528,7 +631,23 @@ def serve(endpoint):
                 " QToolButton:checked:hover {{ background: {accent_hi}; border-color: {accent_hi}; color: {chrome}; }}"))
             self.bar.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
             self.bar.customContextMenuRequested.connect(lambda at: self.menu_at(self.pane.mapFromGlobal(self.bar.mapToGlobal(at))))
+            self.menu_action = QtGui.QAction(icon(QtGui, QtCore, "menu"), tr("Menu"), self)
+            self.menu_action.setToolTip("%s (F10)\n%s" % (tr("Menu"), tr("Everything that this window can do, with names and keys")))
+            self.menu_action.setShortcut(QtGui.QKeySequence("F10"))
+            self.menu_action.triggered.connect(self.open_menu)
+            self.addAction(self.menu_action)
+            self.main = self.group([self.menu_action])
+            self.main.move(3, 3)
             self.switches = self.group([self.pin, self.always_front], 58)      # room for the word OFF: no change of width when switched
+            self.busy = False
+            self.over = QtWidgets.QWidget(self, Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint | Qt.WindowType.NoDropShadowWindowHint
+                                          | Qt.WindowType.WindowDoesNotAcceptFocus)          # the same two switches in the title bar
+            self.over.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+            self.over.setObjectName("view_bar")
+            self.over.setStyleSheet(self.bar.styleSheet())
+            line = QtWidgets.QHBoxLayout(self.over)
+            line.setContentsMargins(0, 0, 0, 0)
+            line.addWidget(self.group([self.pin, self.always_front], 58, 22), 0, Qt.AlignmentFlag.AlignCenter)
             self.bar.installEventFilter(self)
             self.box.addWidget(self.bar)
             self.number_line = QtWidgets.QLabel(body)            # what was counted or measured in the picture that is shown
@@ -548,7 +667,7 @@ def serve(endpoint):
             self.mark_line.hide()
             self.strip = Strip(body)
             self.strip.chosen.connect(self.turn_to)
-            self.line = QtWidgets.QLabel(body)
+            self.line = Line(body)
             self.line.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
             self.line.setMinimumWidth(1)
             self.badge = QtWidgets.QLabel(body)
@@ -563,6 +682,9 @@ def serve(endpoint):
             row.setSpacing(0)
             row.addWidget(self.badge)
             row.addWidget(self.line, 1)
+            self.times = fullseye_time_widget.row_class(QtWidgets, QtGui, QtCore)(body)
+            self.times.chosen.connect(self.turn_to_step)
+            self.box.addWidget(self.times)
             self.box.addWidget(self.strip)
             self.box.addWidget(foot)
             self.setCentralWidget(body)
@@ -600,7 +722,7 @@ def serve(endpoint):
         def tell_mark(self):
             """The line that says what the cross is for. It gives way when the mark is where it stands."""
             mark = self.pane.marked() if self.pane is not None else None
-            if not mark:
+            if not mark or "labels" in mark or not (mark.get("area") or mark.get("point")):      # a chart and a table say themselves what is selected
                 self.mark_line.hide()
                 return
             where = mark.get("area") or mark["point"]
@@ -612,7 +734,7 @@ def serve(endpoint):
             left, top = self.pane.mapTo(body, QtCore.QPoint(6, 0)).toTuple()
             line.move(left, top + self.pane.height() - line.height() - 6)
             canvas = getattr(self.pane, "canvas", None)
-            if canvas is not None:
+            if hasattr(canvas, "mapFromScene"):                  # a picture; other kinds mark in their own way
                 x, y = where[0] + (where[2] if len(where) == 4 else 1) / 2, where[1] + (where[3] if len(where) == 4 else 1) / 2
                 spot = canvas.viewport().mapTo(body, canvas.mapFromScene(QtCore.QPointF(x, y)))
                 if line.geometry().adjusted(-14, -14, 14, 14).contains(spot):
@@ -643,30 +765,59 @@ def serve(endpoint):
             pane.status.connect(self.line.setText)
             pane.said.connect(self.say)
             pane.view_changed.connect(self.tell_mark)
+            if hasattr(pane, "recoloured"):                      # the title says that the colours are assigned
+                pane.recoloured.connect(lambda: self.name_it(self.name))
             pane.installEventFilter(self)
             pane.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
             pane.customContextMenuRequested.connect(self.menu_at)
             for child in pane.findChildren(QtWidgets.QWidget):
                 child.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
             pane.show()
+            self.build_row()
+
+        def check_row(self):
+            """Has a link with a table of regions begun or ended?"""
+            if self.pane is not None:
+                wanted = bool(self.pane.select_actions()) if hasattr(self.pane, "select_actions") else False
+                if wanted != bool(self.selectors.findChildren(QtWidgets.QToolButton)):
+                    self.build_row()
+
+        def build_row(self):
+            """The buttons for what is in the window now. A picture that is linked with a table of its regions gets the tools for them, too."""
+            pane = self.pane
             if self.tools is not None:
                 self.tools.deleteLater()
-            self.tools = self.group(pane.tool_actions())
+                self.selectors.deleteLater()
+            choices = pane.select_actions() if hasattr(pane, "select_actions") else []       # only where there are regions
+            self.tools = self.group([a for a in pane.tool_actions() if self.name_of(a) not in SELDOM])
+            self.selectors = self.group([a for a in choices if self.name_of(a) not in SELDOM], line=True)
+            self.selectors_width = self.selectors.sizeHint().width()
+            for action in choices:
+                if action.actionGroup() is not None:             # a narrow window shows only the tool in use
+                    action.toggled.connect(self.arrange_bar)
             self.arrange_bar()
 
-        def group(self, actions, width=24):
-            """Buttons in the row above the picture. One that is on is filled."""
+        def group(self, actions, width=24, height=24, line=False):
+            """Buttons in the row above the picture. One that is on is filled. *line*: a thin line before the first one."""
             plate = QtWidgets.QWidget(self.bar)
             row = QtWidgets.QHBoxLayout(plate)
             row.setContentsMargins(1, 0, 1, 0)
             row.setSpacing(2)
+            if line:
+                rule = QtWidgets.QFrame(plate)
+                rule.setFixedSize(1, height - 6)
+                rule.setStyleSheet(studio_theme.fill("background: {muted};"))
+                row.addWidget(rule)
             for action in actions:
                 button = QtWidgets.QToolButton(plate)
                 button.setDefaultAction(action)
-                words = action.isCheckable()                     # ON or OFF beside the drawing
+                words = action.property("words") or action.isCheckable() and action.actionGroup() is None      # ON or OFF beside the drawing
                 button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon if words else Qt.ToolButtonStyle.ToolButtonIconOnly)
                 button.setIconSize(QtCore.QSize(16, 16))
-                button.setFixedSize(width, 24)
+                if action.property("words"):                     # its word changes: room for the longest one
+                    button.setFixedSize(button.fontMetrics().horizontalAdvance(action.property("words")) + 36, height)
+                else:
+                    button.setFixedSize(width, height)
                 button.setProperty("iconOnly", not words)
                 button.setAccessibleName(action.text())
                 button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -676,18 +827,49 @@ def serve(endpoint):
             plate.show()
             return plate
 
-        def arrange_bar(self):
-            """What acts on the picture stands at the left, what acts on the window at the right: the pin and "always in
-            front", below the buttons of the system. In a narrow window the last tools go; they are in the menu, too."""
-            left = max(0, self.bar.width() - self.switches.width())
+        def nativeEvent(self, kind, message):
+            if getattr(self, "over", None) is not None and self.isVisible() and not self.busy and desktop.title_changes(message):
+                self.busy = True                                 # what is done here sends such messages, too
+                try:
+                    self.use_title()
+                finally:
+                    self.busy = False
+            return False, 0
+
+        def use_title(self):
+            """The switches stand in the title bar where the system lets them, else in the row."""
+            room = desktop.title_room(self, self.switches.width())
+            if self.over.isHidden() != (room is None):
+                self.over.setVisible(room is not None)
+                self.switches.setVisible(room is None)
+                self.arrange_bar()
+            if room is not None:
+                desktop.lay(self.over, room, self)
+
+        def arrange_bar(self, _on=None):
+            """The menu first, in every window; then what acts on the picture; at the right what acts on the window: the pin and "always in
+            front", below the buttons of the system. What has no room in a narrow window is in the menu. The tool that dragging uses now is
+            seen as long as anything is."""
+            left = max(0, self.bar.width() - (0 if self.switches.isHidden() else self.switches.width()))
             self.switches.move(left, 3)
-            if self.tools is not None:
-                buttons = self.tools.findChildren(QtWidgets.QToolButton)
-                room = max(0, min(len(buttons), (left - 9) // 26))         # one is 24 wide, with 2 between two of them
-                for number, button in enumerate(buttons):
-                    button.setVisible(number < room)
-                self.tools.setGeometry(3, 3, 26 * room, 24)
-                self.tools.setVisible(room > 0)
+            if self.tools is None:
+                return
+            self.main.setVisible(left >= 30)
+            free, x = left - 34, 31
+            chosen = self.selectors.findChildren(QtWidgets.QToolButton)
+            buttons = self.tools.findChildren(QtWidgets.QToolButton)
+            whole = bool(chosen) and self.selectors_width + 26 * len(buttons) + 2 <= free
+            now = [b for b in chosen if b.isChecked() and b.defaultAction().actionGroup() is not None]
+            rest = 32 if now and not whole and free >= 32 else 0
+            room = max(0, min(len(buttons), (free - rest - (self.selectors_width if whole else 0)) // 26))      # one is 24 wide, with 2 between two of them
+            for number, button in enumerate(buttons):
+                button.setVisible(number < room)
+            self.tools.setGeometry(x, 3, 26 * room, 24)
+            self.tools.setVisible(room > 0)
+            for button in chosen:
+                button.setVisible(whole or bool(rest) and button in now)
+            self.selectors.setGeometry(x + 2 + 26 * room, 3, self.selectors_width if whole else 34, 24)
+            self.selectors.setVisible(whole or bool(rest))
 
         def painted(self, serial):
             self.serial_shown = serial
@@ -698,6 +880,9 @@ def serve(endpoint):
             had to go for it, and why."""
             old = self.pane
             self.use_pane(item["kind"])
+            grows = bool(item["meta"].get("append") and self.results and self.results[-1]["item"]["kind"] == item["kind"])
+            if grows:                                            # added to the last result, which stays one result
+                item = self.pane.join(self.results[-1]["item"], item)
             try:
                 self.pane.set_content(item, serial, keep=old is self.pane)
             except Exception:
@@ -705,6 +890,10 @@ def serve(endpoint):
                     self.turn_to(self.index)
                 raise
             size = sum(a.nbytes for a in item["arrays"])
+            if grows:
+                last = self.results.pop()
+                title = title or last["title"]
+                self.strip.takeItem(len(self.results))
             for index, old in enumerate(self.results):           # the same picture with the same title stays one: it moves to the end
                 if old["title"] == title and same_item(old["item"], item):
                     del self.results[index]
@@ -715,7 +904,8 @@ def serve(endpoint):
             small = QtGui.QPixmap.fromImage(picture)
             look = QtGui.QIcon(small)
             look.addPixmap(small, QtGui.QIcon.Mode.Selected)     # the chosen one keeps its own colours
-            self.strip.add_result(look, item["label"] or title or "")
+            self.strip.add_result(look, item["label"] or title or "", fullseye_time_widget.step_text(item["meta"].get("timing")))
+            self.fit_strip()
             dropped, why = 0, ""
             while len(self.results) > 1 and (len(self.results) > KEEP or sum(r["bytes"] for r in self.results) > KEEP_BYTES):
                 why = ("a window keeps the last %d pictures" % KEEP if len(self.results) > KEEP
@@ -742,6 +932,16 @@ def serve(endpoint):
             if result["title"] and label and label != result["title"]:
                 self.what = "%s - %s" % (result["title"], label)
             self.name_it(self.name)
+            timing = result["item"]["meta"].get("timing") or {}  # the last picture of a run knows the times of all its steps
+            last = next((r for r in reversed(self.results) if r["run"] and r["run"] == result["run"]), result)
+            self.times.set(last["item"]["meta"].get("timing"), timing.get("step"))
+
+        def turn_to_step(self, step):
+            """A click on the bar of the times: the picture of this step, when the window still has it."""
+            run = self.results[self.index]["run"] if self.results else None
+            for index, result in enumerate(self.results):
+                if run and result["run"] == run and (result["item"]["meta"].get("timing") or {}).get("step") == step:
+                    self.turn_to(index)
 
         def measured(self):
             """The number that was counted in the picture in the window ("blob_count = 17"), or ``""``."""
@@ -756,7 +956,8 @@ def serve(endpoint):
 
         def words(self):
             """What the title says after the number: "before - scene.png"."""
-            return window_words({"name": self.name, "shows": self.what})
+            words, note = window_words({"name": self.name, "shows": self.what}), getattr(self.pane, "title_note", None)
+            return "%s (%s)" % (words, note()) if note is not None and note() else words
 
         def called(self):
             return "[%s] W%d: %s" % (self.conversation.name, self.number, self.words())
@@ -794,16 +995,112 @@ def serve(endpoint):
             for action in self.pane.menu_actions():
                 menu.addSeparator() if action is None else menu.addAction(action)
             menu.addSeparator()
+            self.window_menu(menu)
+            self.menu = menu
+            menu.popup(self.pane.mapToGlobal(position))
+
+        def name_of(self, action):
+            """The name under which a pane knows its action, or ""."""
+            for table in (getattr(self.pane, "actions_by_name", None), getattr(self.pane, "actions", None)):
+                for name, one in table.items() if isinstance(table, dict) else ():
+                    if one is action:
+                        return name
+            return action.objectName()                           # a tool that belongs to a linked window
+
+        def sections(self):
+            """``[(title, [action or None])]``: all that the pane offers in its row, its tools and the menu of the right mouse button, each once."""
+            pane, seen = self.pane, set()
+            own, groups, saving = OWN.get(pane.kind, "More"), {title: [] for title, _ in MENU}, []
+            groups[own] = []
+            given = [*pane.tool_actions(), None, *(pane.select_actions() if hasattr(pane, "select_actions") else ()), None, *pane.menu_actions()]
+            for action in given:
+                if action is None:
+                    if groups[own] and groups[own][-1] is not None:
+                        groups[own].append(None)
+                    continue
+                if id(action) in seen or action.isSeparator():
+                    continue
+                seen.add(id(action))
+                name = self.name_of(action)
+                title = next((t for t, names in MENU if name in names), own)
+                (saving if name.startswith(("copy", "save")) else groups[title]).append(action)
+            found = [(title, actions) for title, actions in (*groups.items(), ("Copy and save", saving))]
+            return [(t, a[:-1] if a and a[-1] is None else a) for t, a in found if any(x is not None for x in a)]
+
+        def window_menu(self, menu):
+            """What every window can do with itself."""
             menu.addAction(self.pin)
             menu.addAction(self.always_front)
+            if len(self.conversation.windows) > 1:
+                menu.addAction(tr("Arrange the windows side by side"), self.side_by_side)
             menu.addSeparator()
             menu.addAction(tr("Rename"), self.rename_dialog)
             menu.addAction(tr("Rename the conversation"), lambda: self.rename_dialog(True))
             menu.addAction(tr("Close"), self.close)
             if len(self.conversation.windows) > 1:
                 menu.addAction(tr("Close all windows"), lambda: [w.close() for w in list(self.conversation.windows.values())])
+
+        def side_by_side(self):
+            """What the AI model gets with "tile". What it has not been told yet about closed windows stays for its next call."""
+            told = self.conversation.closed
+            self.conversation.closed = []
+            try:
+                service.change(self.conversation, {"action": "tile", "window": "all"})
+            except ValueError as exc:
+                self.say(str(exc))
+            self.conversation.closed = told
+
+        def open_menu(self):
+            """The menu behind the three lines: the same actions as the buttons and the right mouse button, with names, keys and checks."""
+            if self.pane is None:
+                return
+            menu = QtWidgets.QMenu(self)
+            menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+            menu.setAccessibleName(tr("Menu"))
+            menu.setStyleSheet(studio_theme.fill("QMenu::icon:checked {{ background: {accent}; border-radius: 3px; }}"))      # on: as on the button
+            deep = []
+            for title, actions in self.sections():
+                part = menu.addMenu(tr(title))
+                for action in actions:
+                    if action is None:
+                        part.addSeparator()
+                    elif action.menu() is not None:              # not a third level: it stands in the menu itself
+                        deep.append(action)
+                    else:
+                        part.addAction(action)
+                if part.isEmpty():
+                    menu.removeAction(part.menuAction())
+            menu.addActions(deep)
+            menu.addSeparator()
+            self.window_menu(menu.addMenu(tr("Window")))
+            menu.addAction(tr("Keys and mouse"), self.show_keys)
+            menu.popup(self.main.mapToGlobal(QtCore.QPoint(0, self.main.height() + 2)))
+            menu.setActiveAction(menu.actions()[0])
             self.menu = menu
-            menu.popup(self.pane.mapToGlobal(position))
+
+        def show_keys(self):
+            """A sheet over the window with all its keys. Esc or a click closes it."""
+            rows = [(a.shortcut().toString(QtGui.QKeySequence.SequenceFormat.NativeText), a.text()) for _, actions in self.sections() for a in actions
+                    if a is not None and not a.shortcut().isEmpty()]
+            rows += [("F10", tr("Menu")), (tr("wheel"), tr("Zoom in") + " / " + tr("Zoom out"))]
+            sheet = QtWidgets.QFrame(self, Qt.WindowType.Popup)
+            sheet.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+            sheet.setObjectName("keys")
+            sheet.setAccessibleName(tr("Keys and mouse"))
+            sheet.setStyleSheet(studio_theme.fill("#keys {{ background: {chrome}; border: 1px solid {line}; }} QLabel {{ background: transparent; }}"))
+            grid = QtWidgets.QGridLayout(sheet)
+            grid.setHorizontalSpacing(14)
+            grid.setVerticalSpacing(3)
+            half = max(12, (len(rows) + 1) // 2)
+            for i, (key, text) in enumerate(rows):
+                for column, words in enumerate((key, text)):
+                    label = QtWidgets.QLabel(words)
+                    label.setTextFormat(Qt.TextFormat.PlainText)
+                    grid.addWidget(label, i % half, column + 2 * (i // half))
+            sheet.adjustSize()
+            sheet.move(self.main.mapToGlobal(QtCore.QPoint(0, self.main.height() + 2)))
+            sheet.show()
+            self.sheet = sheet
 
         def rename_dialog(self, client=False):
             """The person gives the window (*client*: the whole conversation) another name. No nested event loop: the agent may close
@@ -824,9 +1121,24 @@ def serve(endpoint):
             self.dialog = dialog
             dialog.open()
 
+        def fit_strip(self):
+            """The strip needs a tall window; anything but a picture needs none as long as it is alone in its window."""
+            alone = len(self.results) < 2 and getattr(self.pane, "kind", "picture") != "picture"
+            self.strip.setVisible(self.height() >= 330 + BAR and not alone)
+
+        def changeEvent(self, event):
+            super().changeEvent(event)
+            if event.type() == QtCore.QEvent.Type.WindowStateChange:           # back from the task bar: Windows has not finished here
+                for pause in (0, 200):
+                    QtCore.QTimer.singleShot(pause, self, self.use_title)
+
+        def showEvent(self, event):
+            super().showEvent(event)
+            QtCore.QTimer.singleShot(0, self, self.use_title)
+
         def resizeEvent(self, event):
             super().resizeEvent(event)
-            self.strip.setVisible(self.height() >= 330 + BAR)
+            self.fit_strip()
 
         def closeEvent(self, event):
             event.accept()
@@ -840,11 +1152,13 @@ def serve(endpoint):
                 if self.pane is not None:
                     self.pane.release()
                 self.results.clear()
+                for other in self.conversation.windows.values():
+                    other.check_row()
 
         # -- facts ---------------------------------------------------------------------- #
         def size_seen(self):
             """Width and height of what it shows, for a window in which that is seen large."""
-            return self.pane.describe().get("size")
+            return self.pane.wish() if hasattr(self.pane, "wish") else self.pane.describe().get("size")
 
         def moved(self):
             """Has the person moved or resized the window since the last call that placed it? (*asked* is ``None`` while it settles.)"""
@@ -1137,12 +1451,18 @@ def serve(endpoint):
                 if header.get("exact") and not any(plain(w.name) == plain(name) for w in conversation.windows.values()):
                     raise ValueError("no window is called %s" % name)
                 window = conversation.named(name) if header.get("exact") else self.pick(conversation, name, single=True)[0]
-                array = window.pane.data()[0]
+                arrays, sort = window.pane.data(), getattr(window.pane, "sort", None)      # a method of this name is not a type
                 meta = window.results[window.index]["item"]["meta"]
-                return {"dtype": array.dtype.str, "shape": list(array.shape), "bytes": array.nbytes, "bool": bool(meta.get("bool")),
+                return {"arrays": [[a.dtype.str, list(a.shape)] for a in arrays], "bytes": sum(a.nbytes for a in arrays),
+                        "bool": bool(meta.get("bool")), "sort": sort if isinstance(sort, str) else None,
                         "window": "W%d" % window.number, "name": window.name, "shows": window.what, "source": meta.get("source"),
-                        "file": meta.get("path"), "stamp": meta.get("stamp"),
-                        "labels": bool(meta.get("labels")), "body": array.tobytes()}
+                        "file": meta.get("path"), "stamp": meta.get("stamp"), "kind": window.pane.kind,
+                        "labels": bool(meta.get("labels")), "body": b"".join(a.tobytes() for a in arrays)}
+            if action == "busy":                                 # long work of the caller: its time runs in the open window
+                window, worker = conversation.find(header.get("window") or "main"), header.get("worker")
+                if window is not None:
+                    window.times.busy(header.get("work") or {}, (lambda: owners.alive(worker)) if worker else None)
+                return {"ok": window is not None}
             if action == "ready":
                 conversation.keepers.add(header)
                 QtCore.QTimer.singleShot(0, self.warm_up)
@@ -1284,6 +1604,17 @@ def serve(endpoint):
             try:
                 if any(header.get(k) is not None for k in ("zoom", "at", "area")):
                     window.pane.set_view(header.get("zoom"), header.get("at"), header.get("area"))
+                source = fullseye_view.source_window(item["meta"].get("source"))
+                if source and hasattr(window.pane, "follow"):
+                    window.pane.follow(getattr(conversation.find(source), "pane", None))
+                elif item["kind"] == "features" and item["meta"].get("image_path"):      # the window that shows the same file
+                    wanted = os.path.normcase(item["meta"]["image_path"])
+                    for other in conversation.windows.values():
+                        shown = getattr(getattr(other.pane, "canvas", None), "picture", None) if other is not window else None
+                        if shown is not None and os.path.normcase(str(getattr(shown, "meta", {}).get("path") or "")) == wanted:
+                            window.pane.follow(other.pane)
+                for other in conversation.windows.values():
+                    other.check_row()
             except ValueError as exc:
                 job["remark"] = str(exc)
             self.waiting.append(job)
@@ -1314,6 +1645,8 @@ def serve(endpoint):
                 self.waiting.remove(job)
                 if "error" not in answer:
                     answer.update(window="W%d" % window.number, name=window.name, new_window=job["fresh"])
+                    if answer.get("shown") and window.pane is not None and window.pane.describe().get("content"):
+                        answer["content"] = window.pane.describe()["content"]      # after append=True: the whole, not the piece that came
                     if job.get("remark"):
                         answer["remark"] = job["remark"]
                     answer.update(job["left"])
@@ -1480,11 +1813,10 @@ def serve(endpoint):
 
         def change(self, conversation, header):
             action, name = header.get("action") or "", header.get("window")
-            view = {k: header.get(k) for k in ("zoom", "at", "area")}
+            view = {k: header[k] for k in ("zoom", "at", "area", "view", "yaw", "pitch", "pivot") if header.get(k) is not None}
             place = places.parse(header.get("place"))
             if not action:
-                action = ("place" if place is not None or name and header.get("screen") is not None
-                          else "zoom" if any(v is not None for v in view.values()) else "list")
+                action = "place" if place is not None or name and header.get("screen") is not None else "zoom" if view else "list"
             if action == "rename" and isinstance(name, str) and plain(name) in CLIENT_WORDS:
                 self.rename_client(conversation, header.get("name") or "")
                 conversation.keepers.add(header)
@@ -1562,10 +1894,12 @@ def serve(endpoint):
                 done.append("placed %s" % conversation.titles(chosen) if free else "nothing was moved")
             elif action == "place":
                 raise ValueError("where? %s" % places.HELP)
-            if any(v is not None for v in view.values()):
+            if view:
                 for window in chosen:
+                    if window.pane.kind != "3d" and set(view) & {"view", "yaw", "pitch", "pivot"}:
+                        raise ValueError("%s shows a %s; view, yaw, pitch and pivot are for 3-D" % (conversation.titles([window]), window.pane.kind))
                     window.pane.set_view(**view)
-                done.append("changed the zoom of %s" % conversation.titles(chosen))
+                done.append("changed the %s of %s" % ("view" if set(view) & {"view", "yaw", "pitch", "pivot"} else "zoom", conversation.titles(chosen)))
             elif action == "zoom":
                 raise ValueError('zoom is "fit", "1:1" or a factor such as 4; at is x, y; area is x, y, width, height in pixels of the picture')
             if action == "copy":
@@ -1576,7 +1910,21 @@ def serve(endpoint):
             if action == "save":
                 chosen[0].pane.save(header["path"])
                 done.append("saved %s (%s)" % (header["path"], chosen[0].seen()))
-            if action not in ("place", "front", "pin", "zoom", "copy", "save"):
+            if action == "do":
+                window = chosen[0]
+                if not hasattr(window.pane, "command"):
+                    raise ValueError("%s shows a %s, which has no commands of its own" % (conversation.titles([window]), window.pane.kind))
+                words = header.get("what")
+                if (words if isinstance(words, str) else " ".join(words)).strip().lower() in ("help", "?"):
+                    known = window.pane.COMMANDS
+                    answer = {"commands": known if isinstance(known, (str, dict)) else ", ".join(known), "done": "the commands of a %s" % window.pane.kind}
+                else:
+                    answer = window.pane.command(words)
+                answer = dict(answer) if isinstance(answer, dict) else {"done": str(answer or "").rstrip(".")}
+                done.append("%s: %s" % (window.seen(), str(answer.pop("done", "") or "done").rstrip(".")))
+                if answer:
+                    left["answer"] = answer
+            if action not in ("place", "front", "pin", "zoom", "copy", "save", "do"):
                 raise ValueError("unknown action %r: use %s" % (action, ", ".join(fullseye_view.ACTIONS)))
             app.processEvents()
             return {"done": "; ".join(done), **left, **self.short(conversation, chosen + moved if action in ("place", "zoom") else ())}
@@ -1598,7 +1946,7 @@ def serve(endpoint):
             """The windows that are open now, for the end of every answer; *changed*: those whose place or zoom this call has set."""
             screens = desktop.screens()
             keep = ("window", "name", "title", "shows", "place", "word", "screen", "zoom", "mode", "area", "minimized", "moved_by_person",
-                    "clicked_last", "marked", "pinned", "front", "number")
+                    "clicked_last", "marked", "pinned", "front", "number", "data", "view", "at", "pivot")
             facts = [{**{k: v for k, v in w.facts(screens).items() if k in keep}, **({"changed": True} if w in changed else {})}
                      for w in conversation.windows.values()]
             if len(screens) == 1:
@@ -1639,6 +1987,8 @@ def serve(endpoint):
             if self.warm or any(c.windows for c in self.conversations.values()):
                 return
             self.warm = True
+            for kind in fullseye_view.KINDS:                     # their modules are then there when the first content comes
+                pane_class(kind)
             import numpy as np
             from PIL import PngImagePlugin  # noqa: F401 - for save and copy
             window = Window(Conversation("", "Fullseye", COLORS[0]), "main", 0)
@@ -1709,6 +2059,8 @@ def serve(endpoint):
         def eventFilter(self, thing, event):
             if event.type() in (QtCore.QEvent.Type.MouseButtonPress, QtCore.QEvent.Type.KeyPress, QtCore.QEvent.Type.Wheel):
                 window = thing.window() if isinstance(thing, QtWidgets.QWidget) else None
+                if window is not None and window.objectName() == "view_bar":       # the switches in the title bar
+                    window = window.parent()
                 if isinstance(window, Window):
                     window.keepers.used = time.monotonic()
                     window.conversation.clicked = window

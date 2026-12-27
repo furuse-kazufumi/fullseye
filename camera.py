@@ -47,6 +47,7 @@ from __future__ import annotations
 import numpy as np
 
 from geometry_validation import check_rotation, integral_value
+from arrayform import points_n3 as _pts3
 
 __all__ = [
     "intrinsic_matrix", "decompose_intrinsics", "projection_matrix",
@@ -65,13 +66,6 @@ def _pts2(a) -> np.ndarray:
     a = np.asarray(a, np.float64)
     if a.ndim != 2 or a.shape[1] != 2:
         raise ValueError("expected (N, 2) pixel coordinates, got shape %r" % (a.shape,))
-    return a
-
-
-def _pts3(a) -> np.ndarray:
-    a = np.asarray(a, np.float64)
-    if a.ndim != 2 or a.shape[1] != 3:
-        raise ValueError("expected (N, 3) points, got shape %r" % (a.shape,))
     return a
 
 

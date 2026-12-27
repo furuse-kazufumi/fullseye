@@ -9,7 +9,7 @@ gpu: なし
 examples: [example_inner_diameter_mm, poc_calipers_under_illusion, poc_dimensional_inspection, poc_telecentric_metrology]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # apply_metrology_model — MEASURE1D `apply` op
@@ -29,7 +29,8 @@ version: 1.3.4  # fullseye lib version this note was generated for
 各結果 dict: ``type`` / ``edge_points`` (M,2) / ``amplitudes`` (M,) 符号つきグレー差 /
 ``score`` = 平均 |振幅| / ``centroid`` / ``params``(再フィット形状; 直線は
 row1,col1,row2,col2,angle_deg / 円は row,col,radius / 楕円は row,col,phi,ra>=rb /
-矩形は row,col,phi,l1>=l2)/ ``rms`` = フィット残差 [px]。エッジ点が足りず
+矩形は row,col,phi,l1>=l2)/ ``rms`` = フィット残差 [px]。矩形は参照矩形から始める
+最小二乗(``fit_rectangle2_lsq``)で、4 辺すべてにエッジ点が要る。エッジ点が足りず
 フィットできない場合は ``params=None``, ``rms=inf``, ``error`` に理由を入れる
 (他オブジェクトの計測は続行)。楕円・矩形の ``phi`` は長軸(ra / l1)の向き。
 

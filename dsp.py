@@ -118,6 +118,43 @@ def _require_path(path, fn: str):
     return path
 
 
+def _check_wav_complete(path, op):
+    """Refuse a WAV file that holds fewer sample bytes than its header declares.
+
+    A program that writes WAV into a pipe does not know the length and declares about 2 or 4 GB instead; such a file is read to its end.
+    Other formats, and WAV files in which the chunks cannot be followed, are left to the decoder.
+    """
+    size = os.path.getsize(path)
+    if size == 0:
+        raise ValueError("%s: %s is empty (0 bytes)" % (op, path))
+    with open(path, "rb") as f:
+        head = f.read(24)
+        declared = None
+        if head[:4] == b"FORM" and head[8:12] in (b"AIFF", b"AIFC"):
+            declared = 8 + int.from_bytes(head[4:8], "big")
+        elif head[:4] == b".snd" and head[8:12] != b"\xff" * 4:
+            declared = int.from_bytes(head[4:8], "big") + int.from_bytes(head[8:12], "big")
+        elif head[:4] == b"riff" and head[4:16] == bytes.fromhex("2e91cf11a5d628db04c10000"):       # Sony Wave64
+            declared = int.from_bytes(head[16:24], "little")
+        if declared is not None and declared < 0x7FFFF000 and size < declared - 1:                  # - 1: a missing pad byte
+            raise ValueError("%s: %s is cut off: the header declares %d bytes, the file holds %d" % (op, path, declared, size))
+        if head[:4] != b"RIFF" or head[8:12] != b"WAVE":
+            return
+        f.seek(12)
+        while True:
+            chunk = f.read(8)
+            if len(chunk) < 8:
+                raise ValueError("%s: %s is a WAV file without sample data; it is damaged or cut off" % (op, path))
+            declared = int.from_bytes(chunk[4:], "little")
+            if chunk[:4] == b"data":
+                there = size - f.tell()
+                if there < declared < 0x7FFFF000:
+                    raise ValueError("%s: %s is cut off: the header declares %d bytes of samples, the file holds %d"
+                                     % (op, path, declared, there))
+                return
+            f.seek(declared + declared % 2, 1)
+
+
 def read_wav(path):
     """Read a WAV file (stdlib) -> ``(x float64 [-1,1], rate)``. Multi-channel is
     averaged to mono. Handles 8/16/32-bit PCM.
@@ -127,12 +164,19 @@ def read_wav(path):
     if isinstance(path, (str, bytes)) and len(path) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
         raise ValueError("read_wav: path is empty — pass a file path")
     path = _require_path(path, "read_wav")
-    with wave.open(path, "rb") as w:
-        rate = w.getframerate()
-        n = w.getnframes()
-        ch = w.getnchannels()
-        width = w.getsampwidth()
-        raw = w.readframes(n)
+    _check_wav_complete(path, "read_wav")
+    try:
+        with wave.open(path, "rb") as w:
+            rate = w.getframerate()
+            n = w.getnframes()
+            ch = w.getnchannels()
+            width = w.getsampwidth()
+            # wave reserves the declared length at once: not more than the file has
+            raw = w.readframes(min(n, os.path.getsize(path) // max(1, ch * width)))
+    except (wave.Error, EOFError) as exc:
+        raise ValueError("read_wav: %s cannot be read as a WAV file (%s)" % (path, exc or "it ends too early")) from exc
+    if width * ch:
+        raw = raw[:len(raw) - len(raw) % (width * ch)]       # a recording of unknown length can end inside a frame
     if width == 1:                                   # 8-bit PCM is unsigned
         a = (np.frombuffer(raw, np.uint8).astype(np.float64) - 128.0) / 128.0
     elif width == 2:
@@ -180,6 +224,7 @@ def read_audio(path):
     if isinstance(path, (str, bytes)) and len(path) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
         raise ValueError("read_audio: path is empty — pass a file path")
     path = _require_path(path, "read_audio")
+    _check_wav_complete(path, "read_audio")
     try:
         import soundfile as sf
         x, rate = sf.read(path, always_2d=False)
@@ -642,13 +687,31 @@ def point_spectrum(positions, extent=None, n_freq=2048, f_max=None,
 
 
 def resample(x, rate, new_rate):
-    """Resample a signal to *new_rate* (Fourier method)."""
-    from scipy.signal import resample as _rs
+    """Resample a signal to *new_rate* (Fourier method).
+
+    Returns ``(samples, new_rate)``.
+
+    Sample ``k`` is the band-limited signal at time ``k / new_rate``, also when
+    ``len(x) * new_rate / rate`` is not a whole number (the length is then rounded).
+    The record is treated as periodic, so its two ends influence each other.
+    """
+    from scipy.signal import czt, resample as _rs
     rate = require_positive_finite(rate, "rate", "resample")
     new_rate = require_positive_finite(new_rate, "new_rate", "resample")
     x = _require_finite(x)
-    n = int(round(len(x) * new_rate / rate))
-    return _rs(x, max(1, n)), new_rate
+    exact = len(x) * new_rate / rate
+    n = max(1, int(round(exact)))
+    if abs(exact - n) <= 1e-12 * n:                  # n samples span the record exactly
+        return _rs(x, n), new_rate
+    # scipy's resample spreads n samples over the whole record, i.e. at the rate
+    # n * rate / len(x). Evaluate the same Fourier series at k / new_rate instead.
+    X = np.fft.rfft(x)
+    X = X[:np.searchsorted(np.arange(X.size) * (rate / len(x)), 0.5 * new_rate)]
+    X[1:] *= 2.0
+    if len(x) % 2 == 0 and X.size == len(x) // 2 + 1:
+        X[-1] *= 0.5                                 # Nyquist has no mirrored partner
+    y = czt(X, m=n, w=np.exp(2j * np.pi * rate / (new_rate * len(x))))
+    return y.real / len(x), new_rate
 
 
 def _round_keep(v, decimals, sig):

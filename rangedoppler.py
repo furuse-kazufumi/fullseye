@@ -162,6 +162,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
+from argcheck import mode_in as _check_mode, seed_int as _seed
 
 __all__ = [
     "fmcw_design", "fmcw_beat_simulate", "fmcw_window_apply",
@@ -285,19 +286,6 @@ def _count(v, name: str, lo: int, hi: int) -> int:
         raise ValueError("%s must be in [%d, %d], got %d (the cap is there so a "
                          "mistyped exponent fails instead of allocating "
                          "gigabytes)" % (name, lo, hi, n))
-    return n
-
-
-def _seed(v, name: str = "seed") -> int:
-    """A non-negative integer seed. There is no ``None`` — determinism is a rule
-    here (the chain fuzzer rejects non-deterministic ops)."""
-    if isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, np.integer)):
-        raise ValueError("%s must be a non-negative int (determinism is a "
-                         "contract in this module — there is no seed=None), got "
-                         "%r" % (name, type(v).__name__))
-    n = int(v)
-    if n < 0:
-        raise ValueError("%s must be >= 0, got %d" % (name, n))
     return n
 
 
@@ -474,17 +462,6 @@ def _as_map(a, name: str, op: str) -> np.ndarray:
                          "a magnitude; convert it explicitly."
                          % (op, name, neg, float(arr.min())))
     return arr
-
-
-def _check_mode(mode, allowed, name: str, op: str) -> str:
-    if not isinstance(mode, str):
-        raise ValueError("%s: %s must be one of %r, got %r"
-                         % (op, name, list(allowed), type(mode).__name__))
-    m = mode.strip().lower()
-    if m not in allowed:
-        raise ValueError("%s: %s must be one of %r, got %r"
-                         % (op, name, list(allowed), mode))
-    return m
 
 
 def _window_1d(name: str, n: int) -> np.ndarray:

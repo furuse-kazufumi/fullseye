@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "fullseye-native"
-version = "1.3.4"
+version = "1.3.5"
 description = "Rust + SIMD + rayon image kernels for Fullseye"
 requires-python = ">=3.11"
 license = { text = "Apache-2.0" }

@@ -7,6 +7,8 @@ correlation はここ)を集約する。GPU=torch cu128 / RTX5090。cv2/HALCON �
 """
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 from backend_safe import (_mark_undefined_normals, require_finite,
                           require_int_param, require_positive_finite)
@@ -2284,8 +2286,39 @@ def icp_point2plane(src, dst, dst_normals, iters=30, tol=1e-9,
             break
         prev = rmse
 
+    if trim is None:
+        _warn_partial_overlap(tree, Q, cur)
     # 中心化座標 → 世界座標(x' = x − c なので t = t' + c − R·c、aligned = cur + c)
     return R_tot, t_tot + _c - R_tot @ _c, cur + _c, rmse, n_iter
+
+
+#: R080 ICP-TRIM: share of source points farther than this many destination sample spacings from the destination,
+#: after the fit, above which icp_point2plane warns that the clouds overlap only in part and ``trim`` is needed.
+_ICP_FAR_SPACINGS = 3.0
+_ICP_FAR_SHARE = 0.05
+
+
+def _warn_partial_overlap(tree, Q, cur):
+    """R080 ICP-TRIM: without ``trim`` every source point pulls on the fit; points with no counterpart in the
+    destination (partial overlap) pull it off (1.1 degrees on two surfaces overlapping by 60 %, 11.6 degrees on two
+    public scans 45 degrees apart) while the RMSE looks normal. Warn when the share of source points far from the
+    destination after the fit shows it. It cannot see a fit that slid the whole source onto the destination (on two
+    surfaces overlapping by 40 % the untrimmed fit moved the source by 7 units and left no point far away)."""
+    k = min(2, len(Q))
+    if k < 2:
+        return
+    d_q, _ = tree.query(Q, k=2)
+    spacing = float(np.median(d_q[:, 1]))
+    if not np.isfinite(spacing) or spacing <= 0.0:
+        return
+    d, _ = tree.query(cur, k=1)
+    share = float(np.mean(d > _ICP_FAR_SPACINGS * spacing))
+    if share > _ICP_FAR_SHARE:
+        warnings.warn(
+            "icp_point2plane: %.0f %% of the source points end farther than %g sample spacings from the "
+            "destination, so the clouds overlap only in part and those points pull the pose off; pass "
+            "trim=%.2f (about that share) or more" % (100.0 * share, _ICP_FAR_SPACINGS, min(0.95, share + 0.05)),
+            RuntimeWarning, stacklevel=3)
 
 
 # ═══════════════════════════════════════════════════════════════════════════
@@ -2566,7 +2599,8 @@ def voxel_to_mesh(vol, iso=0.5):
 
     - ``iso``: 等値面のレベル。**入力の値域の外だと skimage が ValueError** を出す(全 0 の
     volume で iso=0.5 など)。個数密度なら 0.5、SDF なら 0.0 を渡す。
-    - 境界に接する等値面は開いたまま(端で閉じない)。
+    - 境界に接する等値面は開いたまま(端で閉じない)。負の値の無い volume(占有・密度)で中身が端に触れていれば
+      ``UserWarning`` で知らせる。閉じた面が要るなら ``np.pad(vol, 1)`` を渡し、頂点から 1 を引く。
     - ★**巻き順は内向き**。そのまま ``mesh_volume`` に渡すと**普通の中身のある形でも
     負**になる(実測: 1000 voxel の立方体で -985.67)。体積が欲しいだけなら
     ``abs()``、向きを揃えたいなら ``faces[:, ::-1]`` で巻き直す。
@@ -2575,7 +2609,13 @@ def voxel_to_mesh(vol, iso=0.5):
     ``boundary_vertices`` / ``mesh_edge_stats`` で計測。
     """
     from skimage import measure
-    v, f, n, _ = measure.marching_cubes(np.asarray(vol, np.float64), level=iso)
+    a = np.asarray(vol, np.float64)
+    v, f, n, _ = measure.marching_cubes(a, level=iso)
+    if a.min() >= 0 and any((np.take(a, k, axis=ax) > iso).any() for ax in range(3) for k in (0, -1)):
+        import warnings
+        warnings.warn("voxel_to_mesh: the solid touches the edge of the volume, so the mesh is open there and its "
+                      "area and volume are too small. For a closed mesh pass np.pad(vol, 1) and subtract 1 from "
+                      "the vertices.", UserWarning, stacklevel=2)
     return v, f, n
 
 

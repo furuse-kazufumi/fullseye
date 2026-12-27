@@ -66,6 +66,7 @@ import heapq
 
 import numpy as np
 from backend_safe import require_int_param, require_positive_finite
+from argcheck import choice_in as _choice
 
 __all__ = [
     "SLOPE_METHODS", "ASPECT_FLAT", "NODATA_POLICIES",
@@ -188,12 +189,6 @@ def _angle(v, name, lo=0.0, hi=360.0):
     if not (lo <= a <= hi):
         raise ValueError(f"{name} must be within [{lo}, {hi}] degrees, got {a}")
     return a
-
-
-def _choice(v, name, allowed):
-    if v not in allowed:
-        raise ValueError(f"{name} must be one of {allowed}, got {v!r}")
-    return v
 
 
 # =========================================================================

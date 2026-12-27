@@ -9,6 +9,8 @@
 <p>&gt; 以下的詳細說明為原文 —— 摘要與標題已翻譯。</p>
 <p>fail-closed: 姿勢が 3 未満・組の数が合わない・非有限・相対運動の回転軸が 1 方向にしか散っていない(X の回転が決まらない)ときは <code style="color:#22d3bf">ValueError</code>。</p>
 <p>poses_a/poses_b: 4x4 剛体変換のリスト。隣接運動から相対運動を構成。</p>
+<p><b>向き</b>(カメラを手先に付けた場合): <code style="color:#22d3bf">poses_a[i]</code> は手先 → ベース(手先座標の点をベース座標へ写す)、<code style="color:#22d3bf">poses_b[i]</code> は <b>カメラ → 校正板</b>。返る X はカメラ → 手先。<code style="color:#22d3bf">solve_pnp</code> や OpenCV が返すのは逆向きの校正板 → カメラなので、<code style="color:#22d3bf">np.linalg.inv</code> で反転して渡す。With the camera on the gripper: <code style="color:#22d3bf">poses_a</code> = gripper to base, <code style="color:#22d3bf">poses_b</code> = camera to target (the inverse of what a PnP solver returns), X = camera to gripper.</p>
+<p>AX=XB の回転の残差が運動の回転の 10 % を超えると <code style="color:#22d3bf">RuntimeWarning</code> を出す(X は返す)。向きの取り違え・組の順番違い・大きな雑音のどれか。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidecalib:camera_calibration">camera_calibration 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

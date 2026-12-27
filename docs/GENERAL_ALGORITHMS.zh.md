@@ -511,7 +511,7 @@ oracle tol 0。
   oracle=`sympy.isprime`。★能正确判定 Carmichael 数(561/1105/1729/2465…)为合数。/
   `modular_inverse`(KIND_REDUCE):用**扩展欧几里得算法**求 a^−1 mod m(gcd≠1 则 −1.0)。域为
   a≤2^53 · m≤2^53(Bezout 系数的不变量 |q·s|=|old_s−new_s|≤2m 能放入 long long)· m=1→0。将 C 的
-  截断取模正规化到 [0,m−1](+m)使其与 Python 的向下取整取模一致。oracle=内置 `pow(a,−1,m)`。
+  截断取模正规化到 [0,m−1]\(+m)使其与 Python 的向下取整取模一致。oracle=内置 `pow(a,−1,m)`。
 - **honest gate 实测**:两个 op 均为 passed=True · python exact / C 按位一致 / c_verified。已事先
   用 **is_prime 与 sympy 在 8000 组随机 + 2000 组穷举(含 561 等 Carmichael 数)上核对不一致数为
   0 / modular_inverse 与 pow 在 8000 组上核对不一致数为 0** 实测。全部 algo op 达到 30 个 ·

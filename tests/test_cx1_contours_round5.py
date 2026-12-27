@@ -103,7 +103,7 @@ def test_distance_lc_detects_edges_and_preserves_point_distance_behavior():
     fragments = np.array([[[0.0, 0.0], [0.0, 4.0]],
                           [[10.0, 4.0], [10.0, 0.0]]])
     assert g2.distance_lc(5, 0, 5, 1, fragments) == pytest.approx(5.0)
-    assert g2.distance_lc(0, 0, 1, 0, {"cs": []}) == 0.0
+    assert g2.distance_lc(0, 0, 1, 0, {"cs": []}) == math.inf     # 0.0 until 1.3.4, which reads as contact
     assert math.isnan(g2.distance_lc(0, 0, 1, 0, {"cs": [np.array([[np.nan, 0]])]}))
     assert math.isnan(g2.distance_lc(np.nan, 0, 1, 0, np.array([[0.0, 0.0]])))
     with pytest.raises(ValueError, match="coincide"):

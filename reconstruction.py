@@ -213,28 +213,45 @@ def uncalibrated_photometric_stereo(images, method="exact"):
 
 
 def sfs_pentland(image, slant=0.0, tilt=0.0):
-    """Pentland の線形化 Shape-from-Shading で高さ場を復元(sfs_pentland)。"""
+    """Pentland の線形化 Shape-from-Shading で高さ場を復元(sfs_pentland)。
+
+    ``slant`` は光源の天頂角、``tilt`` は光源のある方位角 [rad](0 = +列、pi/2 = +行。``hx_shade_height_field`` と
+    同じ)。高さは観察側が正。線形化した像 ``I = cos(slant) - sin(slant)*(cos(tilt)*dz/dx + sin(tilt)*dz/dy)`` を
+    解く。Pentland の論文は勾配の符号が逆の式で書くので、その式で作った像には符号を反転する。
+    光に直交する向きの起伏は像に現れないので 0 に近づける(その近くでは雑音だけが大きくなる)。``slant`` = 0(既定)では像が高さの 1 次を
+    含まず解けない: RuntimeWarning を出し、平均を引いた像をそのまま返す(高さではない)。
+    """
     im = np.asarray(image, float)
     H, W = im.shape
     wx = 2 * np.pi * np.fft.fftfreq(W)[None, :]
     wy = 2 * np.pi * np.fft.fftfreq(H)[:, None]
+    ss = np.sin(slant)
+    if not abs(ss) > 1e-6:
+        import warnings
+        warnings.warn("sfs_pentland: slant=%r (light along the viewing axis) leaves no first-order shading to "
+                      "invert; the result is the picture and no height. Pass the slant of the light source in "
+                      "radians" % (slant,), RuntimeWarning, stacklevel=2)
     F = np.fft.fft2(im)
-    cs, ss = np.cos(slant), np.sin(slant)
-    denom = (-1j * wx * ss * np.cos(tilt) - 1j * wy * ss * np.sin(tilt) + cs)
-    denom = np.where(np.abs(denom) < 1e-6, 1e-6, denom)
-    Z = F / denom
-    Z[0, 0] = 0.0
+    # cos(slant) は像の平均(直流)にだけ入る定数で、分母の項ではない
+    denom = -1j * wx * ss * np.cos(tilt) - 1j * wy * ss * np.sin(tilt)
+    if abs(ss) > 1e-6:
+        # 光に直交する向きの近くで分母が 0 に近づき、わずかな雑音が何百倍にもなる。画像の最低の空間周波数の
+        # 1/8 を下限として抑える(画像の大きさ・光の角度・明るさの単位が変わっても効き方は同じ)。
+        floor = ss * 2 * np.pi / max(H, W) / 8
+        Z = F * np.conj(denom) / (np.abs(denom) ** 2 + floor ** 2)
+    else:
+        Z = F / np.cos(slant); Z[0, 0] = 0.0                                   # the picture without its mean
     z = np.fft.ifft2(Z).real
     return z - z.min()
 
 
 def sfs_orig_lr(image, **kw):
-    """Shape-from-Shading(原法 linear、sfs_orig_lr)。Pentland 実装を共用。"""
+    """Shape-from-Shading(原法 linear、sfs_orig_lr)。Pentland 実装を共用(``slant`` は必須)。"""
     return sfs_pentland(image, kw.get("slant", 0.0), kw.get("tilt", 0.0))
 
 
 def sfs_mod_lr(image, **kw):
-    """Shape-from-Shading(改良 linear、sfs_mod_lr)。Pentland 実装を共用。"""
+    """Shape-from-Shading(改良 linear、sfs_mod_lr)。Pentland 実装を共用(``slant`` は必須)。"""
     return sfs_pentland(image, kw.get("slant", 0.0), kw.get("tilt", 0.0))
 
 
@@ -312,8 +329,37 @@ def reconstruct_points_stereo(pts_left, pts_right, focal=500.0, baseline=0.1, cx
     return np.column_stack([X, Y, Z])
 
 
+def _pose_in_front(E, pts1, pts2, K, op):
+    """本質行列 E の 4 つの候補 (R, ±t) から、点が両カメラの前に来る姿勢を選ぶ。
+
+    E だけでは 4 候補を区別できない(Hartley & Zisserman 9.6.3)。対応点を三角測量し、両カメラで
+    深度 > 0 になる点が最も多い候補を採る(同数なら先の候補)。1 点も前に来なければ ``ValueError``。
+    """
+    U, _, Vt = np.linalg.svd(E)
+    if np.linalg.det(U) < 0: U[:, -1] *= -1
+    if np.linalg.det(Vt) < 0: Vt[-1] *= -1
+    W = np.array([[0, -1, 0], [1, 0, 0], [0, 0, 1.0]])
+    P1 = K @ np.hstack([np.eye(3), np.zeros((3, 1))])
+    best_n, best = 0, None
+    for R in (U @ W @ Vt, U @ W.T @ Vt):
+        for t in (U[:, 2], -U[:, 2]):
+            with np.errstate(divide="ignore", invalid="ignore"):      # 無限遠の点は数えない
+                X = triangulate_points(P1, K @ np.hstack([R, t.reshape(3, 1)]), pts1, pts2)
+                n = int(((X[:, 2] > 0) & (X @ R[2] + t[2] > 0)).sum())
+            if n > best_n:
+                best_n, best = n, (R, t)
+    if best is None:
+        raise ValueError(f"{op}: no relative pose puts any point in front of both cameras "
+                         "(no baseline / pure rotation, or wrong correspondences)")
+    return best
+
+
 def reconst3d_from_fundamental_matrix(pts1, pts2, K):
-    """基礎行列経由で相対姿勢を分解し対応点を三角測量(reconst3d_from_fundamental_matrix)。"""
+    """基礎行列経由で相対姿勢を分解し対応点を三角測量(reconst3d_from_fundamental_matrix)。
+
+    点はカメラ 1 の座標系で、長さの単位は 2 台のカメラの間隔(``|t| = 1``)。4 つの分解のうち、
+    内れ値の点が両カメラの前に来るものを使う。
+    """
     pts1 = np.asarray(pts1, float); pts2 = np.asarray(pts2, float)
     if pts1.ndim != 2 or pts1.shape[1] != 2 or pts2.ndim != 2 or pts2.shape[1] != 2:
         raise ValueError("reconst3d_from_fundamental_matrix: point arrays must have shape (N, 2)")
@@ -322,11 +368,8 @@ def reconst3d_from_fundamental_matrix(pts1, pts2, K):
     K = np.asarray(K, float)
     r = match_fundamental_matrix_ransac(pts1, pts2)
     F = r["F"]; E = K.T @ F @ K
-    U, _, Vt = np.linalg.svd(E)
-    if np.linalg.det(U) < 0: U[:, -1] *= -1
-    if np.linalg.det(Vt) < 0: Vt[-1] *= -1
-    W = np.array([[0, -1, 0], [1, 0, 0], [0, 0, 1.0]])
-    R = U @ W @ Vt; t = U[:, 2]
+    R, t = _pose_in_front(E, pts1[r["inliers"]], pts2[r["inliers"]], K,
+                          "reconst3d_from_fundamental_matrix")
     P1 = K @ np.hstack([np.eye(3), np.zeros((3, 1))])
     P2 = K @ np.hstack([R, t.reshape(3, 1)])
     X = triangulate_points(P1, P2, pts1, pts2)
@@ -334,8 +377,13 @@ def reconst3d_from_fundamental_matrix(pts1, pts2, K):
 
 
 def decode_structured_light_pattern(phase_images, periods):
-    """位相シフト構造化光の画像列から絶対位相(=対応)を復号(decode_structured_light_pattern)。
-    phase_images: N 枚の等間隔位相シフト画像。"""
+    """位相シフト構造化光の画像列から**折り返した位相** [-π, π] を復号(decode_structured_light_pattern)。
+
+    phase_images: N 枚の等間隔位相シフト画像。返る位相は縞 1 本ごとに同じ値へ戻るので、**絶対位相
+    (=対応)ではない**: 1 つの周期の縞だけからは、何本目の縞かは決まらない。``periods`` は計算に使わない
+    (呼び出しの互換のため残す)。絶対位相が要るときは ``fringe`` の位相接続か、複数周期の撮影を使う。
+
+    Returns the **wrapped** phase; the fringe number cannot be known from one period."""
     imgs = np.stack([np.asarray(im, float) for im in phase_images], axis=0)
     N = imgs.shape[0]
     k = np.arange(N)
@@ -347,14 +395,16 @@ def decode_structured_light_pattern(phase_images, periods):
 
 # ── 相対姿勢 / 歪み F / ステレオ面復元 ─────────────────────────────────────────── #
 def vector_to_rel_pose(points1, points2, K, thresh=1.0, iters=200, seed=0):
-    """点対応と内部行列から相対姿勢 (R,t) を推定(本質行列分解)(vector_to_rel_pose)。"""
+    """点対応と内部行列から相対姿勢 (R,t) を推定(本質行列分解)(vector_to_rel_pose)。
+
+    ``X2 = R @ X1 + t``、``t`` は単位長(長さは画像だけでは決まらない)。4 つの分解のうち、内れ値の点が
+    両カメラの前に来るものを返す。どの分解でも 1 点も前に来なければ ``ValueError``。
+    """
     K = np.asarray(K, float)
     r = match_essential_matrix_ransac(points1, points2, K, thresh, iters, seed)
-    U, _, Vt = np.linalg.svd(r["E"])
-    if np.linalg.det(U) < 0: U[:, -1] *= -1
-    if np.linalg.det(Vt) < 0: Vt[-1] *= -1
-    W = np.array([[0, -1, 0], [1, 0, 0], [0, 0, 1.0]])
-    R = U @ W @ Vt; t = U[:, 2]
+    inl = r["inliers"]
+    R, t = _pose_in_front(r["E"], np.asarray(points1, float).reshape(-1, 2)[inl],
+                          np.asarray(points2, float).reshape(-1, 2)[inl], K, "vector_to_rel_pose")
     return {"R": R, "t": t, "E": r["E"], "inliers": r["inliers"]}
 
 
@@ -437,8 +487,23 @@ def select_grayvalues_from_channels(image_stack, index_image):
 
 
 def reconstruct_surface_structured_light(phase_images, periods, focal=500.0, baseline=0.1):
-    """構造化光の位相復号 → 視差 → 3D サーフェス復元(reconstruct_surface_structured_light)。"""
+    """構造化光の位相復号 → 視差 → 3D サーフェス復元(reconstruct_surface_structured_light)。
+
+    ``視差 = 位相 / 2π × 周期``(位相は [0, 2π) で読む)。位相は折り返しているので、**位相がそのまま視差を表し、
+    視差が全画素で 1 周期より小さい**ときだけ正しい。隣の画素との差が半周期を超える所があれば、折り返しか深さの
+    段差なので ``UserWarning`` を出す(画像全体が同じ縞の番号だけずれた場合は検出できない)。縞の本数をまたぐ
+    場合は、位相接続した視差を ``reconstruct_surface_stereo`` に渡す。
+    """
     phase = decode_structured_light_pattern(phase_images, periods)
     period = periods if np.isscalar(periods) else periods[0]
     disparity = phase / (2 * np.pi) * period
+    # 視差は正なので、負の位相(π を超えた分)は 1 周期を足した値。0 とみなす幅は reconstruct_surface_stereo と同じ
+    disparity = np.where(disparity < -1e-6, disparity + period, disparity)
+    jumps = sum(int((np.abs(np.diff(disparity, axis=k)) > 0.5 * abs(period)).sum()) for k in (0, 1))
+    if jumps:
+        import warnings
+        warnings.warn("reconstruct_surface_structured_light: the disparity jumps by more than half a period "
+                      "between neighbouring pixels at %d places. If it exceeds one period the phase is wrapped "
+                      "and these depths are wrong: unwrap it and pass the disparity to "
+                      "reconstruct_surface_stereo" % jumps, UserWarning, stacklevel=2)
     return reconstruct_surface_stereo(disparity, focal, baseline)

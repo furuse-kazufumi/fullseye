@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery2d_texture_freq]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # xwt_mra_component — 2D `frequency` op
@@ -37,7 +37,7 @@ version: 1.3.4  # fullseye lib version this note was generated for
 
 多重解像度解析(MRA、``pywt.mra2``)の 1 段分の詳細成分。``db2`` で 3 段の MRA 分解を行うと、各段の水平/垂直/対角成分が元画像と同じ解像度の画像として得られる(通常のウェーブレット分解と違い縮小されない)。ここではそのうち 1 段を選び、水平+垂直+対角を足し合わせた合成ディテール画像を min-max 正規化して返す。
 
-``a`` はどの段を見るか(1〜3 段目、``min(3,1+int(a*3))``。近似成分[0 段目]は選ばれない)を振る。``b`` は未使用。段が大きいほど粗いスケールのディテールになる。
+``a`` はどの段を見るか(1〜3 段目、``min(3,1+int(a*3))``。近似成分[0 段目]は選ばれない)を振る。``b`` は未使用。``pywt`` の並びどおり 1 段目が最も粗く、3 段目が最も細かいディテール。辺が 8 の倍数でない画像は鏡映で広げて計算し、元の大きさに切り戻す。
 
 **端の扱い**: 反対側へ巻き付ける(周期)(実測。`tools/impl2/border_probe.py`)。
 

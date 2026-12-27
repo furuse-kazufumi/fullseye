@@ -112,7 +112,13 @@ def create_ocv_proj(training_images):
 # ── Segmentation: GMM 分類 ──────────────────────────────────────────────────── #
 def classify_image_class_gmm(feature_images, means, covs, weights=None, thresh=None):
     """ガウス混合モデルで多チャネル特徴画像を画素分類(classify_image_class_gmm)。
-    means: (K,D)、covs: (K,D,D)。最尤クラスのラベル画像を返す。"""
+    means: (K,D)、covs: (K,D,D)。最尤クラスのラベル画像を返す。
+
+    ``thresh``(0〜1、None で棄却しない): k-sigma 確率 = 選ばれたクラスの分布で、その画素より中心から遠い
+    標本が出る確率。``thresh`` を下回る画素はどのクラスにも入れず -1 にする(HALCON の RejectionThreshold)。
+    """
+    if thresh is not None and not 0.0 <= float(thresh) <= 1.0:
+        raise ValueError("classify_image_class_gmm: thresh must be a probability in [0, 1], got %r" % (thresh,))
     F = feature_images
     if isinstance(F, (list, tuple)):
         F = np.stack([_img(f) for f in F], axis=-1)
@@ -122,13 +128,18 @@ def classify_image_class_gmm(feature_images, means, covs, weights=None, thresh=N
     K = len(means)
     if weights is None:
         weights = np.ones(K) / K
-    logp = np.zeros((len(X), K))
+    logp = np.zeros((len(X), K)); dist2 = np.zeros((len(X), K))
     for k in range(K):
         inv = np.linalg.inv(covs[k]); det = np.linalg.det(covs[k])
         d = X - means[k]
+        dist2[:, k] = np.einsum("ij,jk,ik->i", d, inv, d)
         logp[:, k] = (np.log(weights[k] + 1e-12) - 0.5 * np.log(det + 1e-12)
-                      - 0.5 * np.einsum("ij,jk,ik->i", d, inv, d))
+                      - 0.5 * dist2[:, k])
     lab = logp.argmax(1)
+    if thresh is not None:
+        from scipy.special import gammaincc                 # 自由度 D のカイ 2 乗分布の上側確率
+        nearest = dist2[np.arange(len(X)), lab]
+        lab[gammaincc(D / 2.0, nearest / 2.0) < float(thresh)] = -1
     return lab.reshape(H, W)
 
 

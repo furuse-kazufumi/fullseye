@@ -9,7 +9,7 @@
 <p><code style="color:#22d3bf">skimage.measure.marching_cubes(vol, level=iso)</code> का पतला wrapper (spacing नहीं दिया = 1 voxel इकाई)। <code style="color:#22d3bf">verts</code> (V,3) float <b>voxel index coordinates</b> हैं, columns input के axis क्रम में हैं (<code style="color:#22d3bf">vol</code> (D,H,W) हो तो (z,y,x))। <code style="color:#22d3bf">faces</code> (F,3) int verts के index हैं, <code style="color:#22d3bf">normals</code> (V,3) वे vertex normal हैं जो skimage gradient से देता है। 4था return value (values) छोड़ दिया जाता है।</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">iso</code>: isosurface का level। <b>Input की value range से बाहर हो तो skimage ValueError देता है</b> (जैसे पूरी तरह 0 वाले</p>
 <p>volume पर iso=0.5)। Count density के लिए 0.5, SDF के लिए 0.0 दें।</p>
-<p style="margin:2px 0 2px 12px">• Boundary को छूने वाली isosurface खुली रहती है (किनारे पर बंद नहीं होती)।</p>
+<p style="margin:2px 0 2px 12px">• Boundary को छूने वाली isosurface खुली रहती है (किनारे पर बंद नहीं होती)। अगर बिना negative मान वाले volume (occupancy, density) की सामग्री किनारे को छूती है, तो <code style="color:#22d3bf">UserWarning</code> से बताया जाता है। बंद सतह चाहिए तो <code style="color:#22d3bf">np.pad(vol, 1)</code> दें और vertices से 1 घटाएँ।</p>
 <p style="margin:2px 0 2px 12px">• ★<b>Winding order अंदर की ओर है</b>। सीधे <code style="color:#22d3bf">mesh_volume</code> को देने पर <b>सामान्य ठोस आकार भी negative</b> आता है (मापा गया: 1000 voxel के cube पर -985.67)। सिर्फ़ volume चाहिए तो</p>
 <p><code style="color:#22d3bf">abs()</code>, दिशा ठीक करनी हो तो <code style="color:#22d3bf">faces[:, ::-1]</code> से फिर से wind करें।</p>
 <p style="margin:2px 0 2px 12px">• skimage call के समय import होता है (install न हो तो ImportError)।</p>

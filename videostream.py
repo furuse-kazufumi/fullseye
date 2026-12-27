@@ -1099,7 +1099,7 @@ def motion_energy_image(video, tau: int = 15, threshold: float = 0.1) -> np.ndar
 def three_frame_difference(video, threshold: float = 0.1) -> np.ndarray:
     """Collins three-frame-difference motion mask per frame → 0/1 ``(T, H, W)`` (``video``).
 
-    ``(|f_t−f_{t−1}|>T) AND (|f_{t−1}−f_{t−2}|>T)``; zeros for the first two
+    ``(|f_t−f_{t−1}|>T) AND (|f_t−f_{t−2}|>T)``; zeros for the first two
     frames. Ghost-free compared with :func:`frame_difference_causal`."""
     return stream_replay(video, ThreeFrameDifference(threshold))
 

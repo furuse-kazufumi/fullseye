@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery2d_morphology]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # xsk3_diameter_closing — 2D `morphology` op
@@ -35,9 +35,9 @@ version: 1.3.4  # fullseye lib version this note was generated for
 
 ## 使い方
 
-直径クロージング(skimage ``morphology.diameter_closing``)。xsk3_area_closing の面積の代わりに、連結成分の外接矩形の対角線長(直径)で対象を選ぶクロージング —— 細長い構造には直径基準、丸い構造には面積基準が向く、と使い分けられる。
+直径クロージング(skimage ``morphology.diameter_closing``)。xsk3_area_closing の面積の代わりに、連結成分の外接矩形の長い方の辺で対象を選ぶクロージング —— 細長い構造には直径基準、丸い構造には面積基準が向く、と使い分けられる。
 
-``a`` は直径閾値(``4+int(a*30)`` で 4〜34 画素)を振る。``b`` は未使用。
+``a`` は直径閾値(``4+int(a*30)`` で 4〜34 画素、これ未満の窪みを埋める)を振る。``b`` は未使用。
 
 ## 詳しい使い方ガイド
 

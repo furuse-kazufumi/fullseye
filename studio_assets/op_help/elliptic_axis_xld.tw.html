@@ -15,7 +15,7 @@
 <p>★直到 2026-11-03,Phi 的<b>符號是反的</b>(<code style="color:#22d3bf">cv2.fitEllipse</code> 的角在螢幕上順時針;逆時針轉 20 度的棒得到 -0.3505 rad)。</p>
 <p>與區域版 <code style="color:#22d3bf">elliptic_axis</code> 形式相同。由於是對輪廓點的最小平方擬合,與由區域矩得到的值不一致(30x70 矩形:region (40.41, 17.31, 0.0) 對 xld (44.53, 16.99, 0.0018))。</p>
 <p>★直到 2026-09-26 回傳的是短軸/長軸之比這 1 個純量(<code style="color:#22d3bf">docs/hardening/dimensional-features-were-normalised.md</code>)。</p>
-<p><code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。沒有點數 5 個以上的輪廓時回傳 0(純量)。需要 cv2。</p>
+<p><code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。沒有點數 5 個以上的輪廓時回傳 0(純量)。擬合只使用<b>頂點</b>(不看邊的中間),所以直線邊的中間也要放點。不同的點少於 5 個的輪廓(例如只有 4 個角的矩形)無法確定橢圓,因此改由所圍面積的矩(HALCON 的定義)求得:半邊長 l1 的矩形為 Ra = 2 l1 / sqrt(3)。需要 cv2。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

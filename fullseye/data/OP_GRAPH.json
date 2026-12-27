@@ -61,9 +61,9 @@
     "reason": "docs/op_knob.json measured no output effect"
   },
   "execution_summary": {
-    "executable": 3645,
+    "executable": 3660,
     "reasons": {
-      "python_signature": 2680,
+      "python_signature": 2695,
       "registry": 964
     },
     "not_executable_reasons": {
@@ -394,10 +394,10 @@
     }
   },
   "counts": {
-    "nodes": 103,
-    "edges": 3860,
-    "conversion_pairs": 427,
-    "conversion_edge_incidence": 2543
+    "nodes": 104,
+    "edges": 3875,
+    "conversion_pairs": 432,
+    "conversion_edge_incidence": 2558
   },
   "nodes": [
     {
@@ -800,8 +800,8 @@
       "sort": "image",
       "container": "dense_array",
       "size_hint": "input-dependent",
-      "produced_by": 738,
-      "consumed_by": 1114,
+      "produced_by": 739,
+      "consumed_by": 1116,
       "generator": true,
       "type_check": true,
       "choose_when": "undocumented",
@@ -867,7 +867,7 @@
       "container": "structured_value",
       "size_hint": "input-dependent",
       "produced_by": 15,
-      "consumed_by": 49,
+      "consumed_by": 51,
       "generator": true,
       "type_check": true,
       "choose_when": "undocumented",
@@ -999,7 +999,7 @@
       "container": "structured_value",
       "size_hint": "input-dependent",
       "produced_by": 85,
-      "consumed_by": 68,
+      "consumed_by": 72,
       "generator": false,
       "type_check": true,
       "choose_when": "undocumented",
@@ -1142,7 +1142,7 @@
       "container": "sparse_set",
       "size_hint": "input-dependent",
       "produced_by": 197,
-      "consumed_by": 176,
+      "consumed_by": 178,
       "generator": true,
       "type_check": true,
       "choose_when": "undocumented",
@@ -1185,7 +1185,7 @@
       "sort": "rgbimage",
       "container": "dense_array",
       "size_hint": "input-dependent",
-      "produced_by": 42,
+      "produced_by": 43,
       "consumed_by": 50,
       "generator": true,
       "type_check": true,
@@ -1325,6 +1325,17 @@
       "source": "chain_fuzz catalog"
     },
     {
+      "sort": "shapetable",
+      "container": "sequence",
+      "size_hint": "input-dependent",
+      "produced_by": 2,
+      "consumed_by": 6,
+      "generator": true,
+      "type_check": true,
+      "choose_when": "undocumented",
+      "source": "chain_fuzz catalog"
+    },
+    {
       "sort": "shift",
       "container": "structured_value",
       "size_hint": "input-dependent",
@@ -1339,8 +1350,8 @@
       "sort": "signal",
       "container": "structured_value",
       "size_hint": "input-dependent",
-      "produced_by": 164,
-      "consumed_by": 429,
+      "produced_by": 166,
+      "consumed_by": 430,
       "generator": true,
       "type_check": true,
       "choose_when": "undocumented",
@@ -1427,7 +1438,7 @@
       "sort": "table",
       "container": "sequence",
       "size_hint": "input-dependent",
-      "produced_by": 1288,
+      "produced_by": 1296,
       "consumed_by": 610,
       "generator": true,
       "type_check": true,
@@ -1438,7 +1449,7 @@
       "sort": "text",
       "container": "structured_value",
       "size_hint": "input-dependent",
-      "produced_by": 13,
+      "produced_by": 14,
       "consumed_by": 28,
       "generator": true,
       "type_check": true,
@@ -9530,36 +9541,20 @@
       "executor": {
         "kind": "python",
         "module": "match3d",
-        "callable": "scene_flow_lk",
-        "isolation": "worker",
-        "ledger_module": "ops3d",
-        "ledger_table": "OPS3D",
-        "key": "scene_flow_lk",
-        "data_names": [
-          "vol0",
-          "vol1"
-        ],
-        "literal_inputs": [],
-        "array_params": []
+        "callable": "scene_flow_lk"
       },
       "parameter_schema": [
         {
           "name": "device",
-          "type": "choice",
-          "kind": "choice",
+          "type": "unannotated",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": "cpu",
-          "choices": [
-            "cpu"
-          ],
-          "doc": "MCP runs this op on the CPU only (GPU memory is not bounded by the worker's limit)"
+          "default": "cpu"
         },
         {
           "name": "win",
-          "type": "int",
-          "kind": "int",
+          "type": "unannotated",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -9567,8 +9562,7 @@
         },
         {
           "name": "levels",
-          "type": "int",
-          "kind": "int",
+          "type": "unannotated",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -9576,8 +9570,7 @@
         },
         {
           "name": "iters",
-          "type": "int",
-          "kind": "int",
+          "type": "unannotated",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -9585,40 +9578,16 @@
         },
         {
           "name": "reg",
-          "type": "number",
-          "kind": "number",
+          "type": "unannotated",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": 0.001
         }
       ],
-      "verified_executable": true,
-      "example": {
-        "stages": [
-          {
-            "op": "scene_flow_lk",
-            "inputs": [
-              "have:voxel",
-              "have:voxel"
-            ]
-          }
-        ]
-      },
-      "verification": {
-        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
-        "status": "ok",
-        "checks": [
-          "ran_in_the_mcp_worker",
-          "no_file_outside_scratch",
-          "no_network",
-          "declared_output_type",
-          "finite",
-          "json_tree_and_numeric_arrays_only",
-          "within_time_and_memory",
-          "verified_through_mcp_pipeline"
-        ]
-      },
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "time_limit",
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -25267,6 +25236,15 @@
           "range": "undocumented",
           "unit": "undocumented",
           "default": "auto"
+        },
+        {
+          "name": "only",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
         }
       ],
       "verified_executable": true,
@@ -50252,6 +50230,495 @@
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
       "mcp_probe": "sample_run_failed",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00005"
+    },
+    {
+      "op": "points_in_polygon",
+      "inputs": [
+        "pairs",
+        "pairs"
+      ],
+      "output": "signal",
+      "category": "math",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00005"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00005"
+        }
+      ],
+      "input_roles": [
+        "points_xy",
+        "polygon_xy"
+      ],
+      "runtime_target": {
+        "module": "geompred",
+        "callable": "points_in_polygon"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "geompred",
+        "callable": "points_in_polygon",
+        "isolation": "worker",
+        "ledger_module": "opsmath",
+        "ledger_table": "OPSMATH",
+        "key": "points_in_polygon",
+        "data_names": [
+          "points_xy",
+          "polygon_xy"
+        ],
+        "literal_inputs": [],
+        "array_params": []
+      },
+      "parameter_schema": [
+        {
+          "name": "rule",
+          "type": "choice",
+          "kind": "choice",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "evenodd",
+          "choices": [
+            "evenodd",
+            "winding"
+          ],
+          "doc": "str"
+        },
+        {
+          "name": "tol",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.0,
+          "doc": "float"
+        }
+      ],
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "phyllotaxis_pattern"
+          },
+          {
+            "op": "phyllotaxis_pattern"
+          },
+          {
+            "op": "points_in_polygon",
+            "inputs": [
+              "stage:1",
+              "stage:2"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
+      "bundle_semantics": "unknown",
+      "source_ref": "S00005"
+    },
+    {
+      "op": "polygon_select_at",
+      "inputs": [
+        "pairs"
+      ],
+      "output": "table",
+      "category": "math",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00005"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00005"
+        }
+      ],
+      "runtime_target": {
+        "module": "geompred",
+        "callable": "polygon_select_at"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "geompred",
+        "callable": "polygon_select_at",
+        "isolation": "worker",
+        "ledger_module": "opsmath",
+        "ledger_table": "OPSMATH",
+        "key": "polygon_select_at",
+        "data_names": [
+          "polygons_xy"
+        ],
+        "literal_inputs": [],
+        "array_params": []
+      },
+      "parameter_schema": [
+        {
+          "name": "x",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "y",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "row",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "col",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "tol",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.0,
+          "doc": "float"
+        },
+        {
+          "name": "rule",
+          "type": "choice",
+          "kind": "choice",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "evenodd",
+          "choices": [
+            "evenodd",
+            "winding"
+          ],
+          "doc": "str"
+        },
+        {
+          "name": "pick",
+          "type": "text",
+          "kind": "text",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "smallest",
+          "doc": "str or int"
+        }
+      ],
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "dynsys_bifurcation_map"
+          },
+          {
+            "op": "polygon_select_at",
+            "inputs": [
+              "stage:1"
+            ],
+            "params": {
+              "x": 1.0,
+              "y": 1.0
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
+      "bundle_semantics": "unknown",
+      "source_ref": "S00005"
+    },
+    {
+      "op": "polygon_select_in",
+      "inputs": [
+        "pairs"
+      ],
+      "output": "table",
+      "category": "math",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00005"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00005"
+        }
+      ],
+      "runtime_target": {
+        "module": "geompred",
+        "callable": "polygon_select_in"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "geompred",
+        "callable": "polygon_select_in",
+        "isolation": "worker",
+        "ledger_module": "opsmath",
+        "ledger_table": "OPSMATH",
+        "key": "polygon_select_in",
+        "data_names": [
+          "polygons_xy"
+        ],
+        "literal_inputs": [],
+        "array_params": []
+      },
+      "parameter_schema": [
+        {
+          "name": "area",
+          "type": "number",
+          "kind": "number",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null,
+          "doc": "array_like"
+        },
+        {
+          "name": "how",
+          "type": "choice",
+          "kind": "choice",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "inside",
+          "choices": [
+            "inside",
+            "touch"
+          ],
+          "doc": "str"
+        },
+        {
+          "name": "rule",
+          "type": "choice",
+          "kind": "choice",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "evenodd",
+          "choices": [
+            "evenodd",
+            "winding"
+          ],
+          "doc": "str"
+        }
+      ],
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "dynsys_bifurcation_map"
+          },
+          {
+            "op": "polygon_select_in",
+            "inputs": [
+              "stage:1"
+            ],
+            "params": {
+              "area": [
+                -10.0,
+                -10.0,
+                100.0,
+                100.0
+              ]
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
+      "bundle_semantics": "unknown",
+      "source_ref": "S00005"
+    },
+    {
+      "op": "angle_wrap",
+      "inputs": [
+        "signal"
+      ],
+      "output": "signal",
+      "category": "math",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00005"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00005"
+        }
+      ],
+      "runtime_target": {
+        "module": "geompred",
+        "callable": "angle_wrap"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "geompred",
+        "callable": "angle_wrap",
+        "isolation": "worker",
+        "ledger_module": "opsmath",
+        "ledger_table": "OPSMATH",
+        "key": "angle_wrap",
+        "data_names": [
+          "angle"
+        ],
+        "literal_inputs": [],
+        "array_params": []
+      },
+      "parameter_schema": [
+        {
+          "name": "ref",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.0,
+          "doc": "float or array_like"
+        },
+        {
+          "name": "period",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null,
+          "doc": "float, optional"
+        },
+        {
+          "name": "unit",
+          "type": "choice",
+          "kind": "choice",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "deg",
+          "choices": [
+            "deg",
+            "rad"
+          ],
+          "doc": "str"
+        }
+      ],
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "angle_wrap",
+            "inputs": [
+              "have:signal"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00005"
     },
@@ -84087,19 +84554,32 @@
       "executor": {
         "kind": "python",
         "module": "watervision",
-        "callable": "underwater_inspection_image"
+        "callable": "underwater_inspection_image",
+        "isolation": "worker",
+        "ledger_module": "opsoptics",
+        "ledger_table": "OPSOPTICS",
+        "key": "underwater_inspection_image",
+        "data_names": [
+          "scene_albedo",
+          "distance_map_m"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "water_type",
-          "type": "str",
+          "type": "text",
+          "kind": "text",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "undocumented",
+          "default": null
         },
         {
           "name": "light",
-          "type": "unannotated",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -84107,7 +84587,8 @@
         },
         {
           "name": "lamp_power",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -84115,7 +84596,8 @@
         },
         {
           "name": "camera_distance_m",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -84123,7 +84605,8 @@
         },
         {
           "name": "depth_m",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -84131,7 +84614,8 @@
         },
         {
           "name": "exposure_photons",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -84139,24 +84623,52 @@
         },
         {
           "name": "fov_deg",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "°",
           "default": 60.0
         },
         {
           "name": "beam_exponent",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": 6.0
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "underwater_inspection_image",
+            "inputs": [
+              "have:rgbimage",
+              "have:image"
+            ],
+            "params": {
+              "water_type": "pure"
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00006"
     },
@@ -85593,7 +86105,7 @@
           "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "dB/m",
           "default": 0.3
         },
         {
@@ -91197,7 +91709,7 @@
           "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "px",
+          "unit": "1/px",
           "default": 4.0
         },
         {
@@ -109441,20 +109953,58 @@
       "executor": {
         "kind": "python",
         "module": "quatimage",
-        "callable": "quat_image_multiply"
+        "callable": "quat_image_multiply",
+        "isolation": "worker",
+        "ledger_module": "opsquat",
+        "ledger_table": "OPSQUAT",
+        "key": "quat_image_multiply",
+        "data_names": [
+          "qimage",
+          "other"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "side",
-          "type": "str",
+          "type": "text",
+          "kind": "text",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "undocumented",
+          "default": null
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "quat_image_multiply",
+            "inputs": [
+              "have:qimage",
+              "have:qimage"
+            ],
+            "params": {
+              "side": "left"
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00011"
     },
@@ -110029,28 +110579,65 @@
       "executor": {
         "kind": "python",
         "module": "quatimage",
-        "callable": "qft2"
+        "callable": "qft2",
+        "isolation": "worker",
+        "ledger_module": "opsquat",
+        "ledger_table": "OPSQUAT",
+        "key": "qft2",
+        "data_names": [
+          "qimage"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "side",
-          "type": "str",
+          "type": "text",
+          "kind": "text",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "undocumented",
+          "default": null
         },
         {
           "name": "mu",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": null
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "qft2",
+            "inputs": [
+              "have:qimage"
+            ],
+            "params": {
+              "side": "left"
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00011"
     },
@@ -110086,28 +110673,65 @@
       "executor": {
         "kind": "python",
         "module": "quatimage",
-        "callable": "iqft2"
+        "callable": "iqft2",
+        "isolation": "worker",
+        "ledger_module": "opsquat",
+        "ledger_table": "OPSQUAT",
+        "key": "iqft2",
+        "data_names": [
+          "spectrum"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "side",
-          "type": "str",
+          "type": "text",
+          "kind": "text",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "undocumented",
+          "default": null
         },
         {
           "name": "mu",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": null
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "iqft2",
+            "inputs": [
+              "have:qimage"
+            ],
+            "params": {
+              "side": "left"
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00011"
     },
@@ -110395,16 +111019,22 @@
       "example": {
         "stages": [
           {
-            "op": "monogenic_signal",
+            "op": "iqft2",
             "inputs": [
-              "have:image"
-            ]
+              "have:qimage"
+            ],
+            "params": {
+              "side": "left"
+            }
           },
           {
-            "op": "monogenic_signal",
+            "op": "iqft2",
             "inputs": [
-              "have:image"
-            ]
+              "have:qimage"
+            ],
+            "params": {
+              "side": "left"
+            }
           },
           {
             "op": "quat_correlate",
@@ -110505,7 +111135,7 @@
           "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "s",
+          "unit": "Hz/s",
           "default": 20000000000000.0
         },
         {
@@ -110692,7 +111322,7 @@
           "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "s",
+          "unit": "Hz/s",
           "default": 20000000000000.0
         },
         {
@@ -123673,35 +124303,77 @@
       "executor": {
         "kind": "python",
         "module": "vxcore",
-        "callable": "vx_warp_affine"
+        "callable": "vx_warp_affine",
+        "isolation": "worker",
+        "ledger_module": "opsvx",
+        "ledger_table": "OPSVX",
+        "key": "vx_warp_affine",
+        "data_names": [
+          "image",
+          "matrix"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "interpolation",
-          "type": "str",
+          "type": "text",
+          "kind": "text",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "undocumented",
+          "default": null
         },
         {
           "name": "border",
-          "type": "str",
+          "type": "text",
+          "kind": "text",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "undocumented",
+          "default": null
         },
         {
           "name": "constant_value",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": 0
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "vx_warp_affine",
+            "inputs": [
+              "have:image",
+              "have:matrix"
+            ],
+            "params": {
+              "interpolation": "nearest",
+              "border": "constant"
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00021"
     },
@@ -123738,35 +124410,77 @@
       "executor": {
         "kind": "python",
         "module": "vxcore",
-        "callable": "vx_warp_perspective"
+        "callable": "vx_warp_perspective",
+        "isolation": "worker",
+        "ledger_module": "opsvx",
+        "ledger_table": "OPSVX",
+        "key": "vx_warp_perspective",
+        "data_names": [
+          "image",
+          "matrix"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "interpolation",
-          "type": "str",
+          "type": "text",
+          "kind": "text",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "undocumented",
+          "default": null
         },
         {
           "name": "border",
-          "type": "str",
+          "type": "text",
+          "kind": "text",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "undocumented",
+          "default": null
         },
         {
           "name": "constant_value",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": 0
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "vx_warp_perspective",
+            "inputs": [
+              "have:image",
+              "have:matrix"
+            ],
+            "params": {
+              "interpolation": "nearest",
+              "border": "constant"
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00021"
     },
@@ -123809,35 +124523,79 @@
       "executor": {
         "kind": "python",
         "module": "vxcore",
-        "callable": "vx_remap"
+        "callable": "vx_remap",
+        "isolation": "worker",
+        "ledger_module": "opsvx",
+        "ledger_table": "OPSVX",
+        "key": "vx_remap",
+        "data_names": [
+          "image",
+          "map_x",
+          "map_y"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "interpolation",
-          "type": "str",
+          "type": "text",
+          "kind": "text",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "undocumented",
+          "default": null
         },
         {
           "name": "border",
-          "type": "str",
+          "type": "text",
+          "kind": "text",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "undocumented",
+          "default": null
         },
         {
           "name": "constant_value",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": 0
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "vx_remap",
+            "inputs": [
+              "have:image",
+              "have:matrix",
+              "have:matrix"
+            ],
+            "params": {
+              "interpolation": "nearest",
+              "border": "constant"
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00021"
     },
@@ -129075,45 +129833,12 @@
       "executor": {
         "kind": "python",
         "module": "driveterrain",
-        "callable": "mesh_signed_volume",
-        "isolation": "worker",
-        "ledger_module": "opsdrive",
-        "ledger_table": "OPSDRIVE",
-        "key": "mesh_signed_volume",
-        "data_names": [
-          "V",
-          "F"
-        ],
-        "literal_inputs": [],
-        "array_params": []
+        "callable": "mesh_signed_volume"
       },
       "parameter_schema": [],
-      "verified_executable": true,
-      "example": {
-        "stages": [
-          {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
-          }
-        ]
-      },
-      "verification": {
-        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
-        "status": "ok",
-        "checks": [
-          "ran_in_the_mcp_worker",
-          "no_file_outside_scratch",
-          "no_network",
-          "declared_output_type",
-          "finite",
-          "json_tree_and_numeric_arrays_only",
-          "within_time_and_memory",
-          "verified_through_mcp_pipeline"
-        ]
-      },
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "sample_run_failed",
       "bundle_semantics": "unknown",
       "source_ref": "S00022"
     },
@@ -145080,11 +145805,11 @@
       "example": {
         "stages": [
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -145150,12 +145875,28 @@
       "executor": {
         "kind": "python",
         "module": "drivelong",
-        "callable": "hill_start_rollback"
+        "callable": "hill_start_rollback",
+        "isolation": "worker",
+        "ledger_module": "opsdrive",
+        "ledger_table": "OPSDRIVE",
+        "key": "hill_start_rollback",
+        "data_names": [
+          "theta",
+          "tau",
+          "a_drive"
+        ],
+        "literal_inputs": [
+          "theta",
+          "tau",
+          "a_drive"
+        ],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "c_rr",
-          "type": "float",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -145163,7 +145904,8 @@
         },
         {
           "name": "a_creep",
-          "type": "float",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -145171,16 +145913,80 @@
         },
         {
           "name": "g",
-          "type": "float",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": 9.80665
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
+          },
+          {
+            "op": "hill_hold_brake_min",
+            "inputs": [
+              "stage:1"
+            ]
+          },
+          {
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
+          },
+          {
+            "op": "hill_hold_brake_min",
+            "inputs": [
+              "stage:3"
+            ]
+          },
+          {
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
+          },
+          {
+            "op": "hill_hold_brake_min",
+            "inputs": [
+              "stage:5"
+            ]
+          },
+          {
+            "op": "hill_start_rollback",
+            "inputs": [
+              "stage:2",
+              "stage:4",
+              "stage:6"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00022"
     },
@@ -145653,11 +146459,11 @@
       "example": {
         "stages": [
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -145808,11 +146614,11 @@
       "example": {
         "stages": [
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -145905,11 +146711,11 @@
       "example": {
         "stages": [
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -146268,11 +147074,11 @@
       "example": {
         "stages": [
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -146293,11 +147099,11 @@
             ]
           },
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -146318,11 +147124,11 @@
             ]
           },
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -155926,11 +156732,11 @@
       "example": {
         "stages": [
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -155951,16 +156757,35 @@
             ]
           },
           {
-            "op": "incline_slip_angle",
+            "op": "mu_from_stop_distance",
             "params": {
-              "mu": 1.0
+              "v0": 1.0,
+              "distance": 1.0
             }
+          },
+          {
+            "op": "hill_hold_brake_min",
+            "inputs": [
+              "stage:5"
+            ]
+          },
+          {
+            "op": "mor_from_beta",
+            "inputs": [
+              "stage:6"
+            ]
+          },
+          {
+            "op": "beta_from_mor",
+            "inputs": [
+              "stage:7"
+            ]
           },
           {
             "op": "combined_modulus",
             "inputs": [
               "stage:4",
-              "stage:5"
+              "stage:8"
             ]
           }
         ]
@@ -156251,11 +157076,11 @@
       "example": {
         "stages": [
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -156276,49 +157101,56 @@
             ]
           },
           {
-            "op": "incline_slip_angle",
+            "op": "mu_from_stop_distance",
             "params": {
-              "mu": 1.0
+              "v0": 1.0,
+              "distance": 1.0
             }
-          },
-          {
-            "op": "combined_modulus",
-            "inputs": [
-              "stage:4",
-              "stage:5"
-            ]
-          },
-          {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
           },
           {
             "op": "hill_hold_brake_min",
             "inputs": [
-              "stage:7"
+              "stage:5"
             ]
           },
           {
             "op": "mor_from_beta",
             "inputs": [
-              "stage:8"
+              "stage:6"
             ]
           },
           {
             "op": "beta_from_mor",
             "inputs": [
-              "stage:9"
+              "stage:7"
+            ]
+          },
+          {
+            "op": "combined_modulus",
+            "inputs": [
+              "stage:4",
+              "stage:8"
+            ]
+          },
+          {
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
+          },
+          {
+            "op": "hill_hold_brake_min",
+            "inputs": [
+              "stage:10"
             ]
           },
           {
             "op": "hertz_pressure",
             "inputs": [
               "have:matrix",
-              "stage:6",
-              "stage:10"
+              "stage:9",
+              "stage:11"
             ]
           }
         ]
@@ -156553,11 +157385,11 @@
       "example": {
         "stages": [
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -156578,22 +157410,41 @@
             ]
           },
           {
-            "op": "incline_slip_angle",
+            "op": "mu_from_stop_distance",
             "params": {
-              "mu": 1.0
+              "v0": 1.0,
+              "distance": 1.0
             }
+          },
+          {
+            "op": "hill_hold_brake_min",
+            "inputs": [
+              "stage:5"
+            ]
+          },
+          {
+            "op": "mor_from_beta",
+            "inputs": [
+              "stage:6"
+            ]
+          },
+          {
+            "op": "beta_from_mor",
+            "inputs": [
+              "stage:7"
+            ]
           },
           {
             "op": "combined_modulus",
             "inputs": [
               "stage:4",
-              "stage:5"
+              "stage:8"
             ]
           },
           {
             "op": "membrane_lights",
             "inputs": [
-              "stage:6"
+              "stage:9"
             ]
           }
         ]
@@ -157676,21 +158527,110 @@
       "executor": {
         "kind": "python",
         "module": "tacslip",
-        "callable": "marker_detect"
+        "callable": "marker_detect",
+        "isolation": "worker",
+        "ledger_module": "opsdrive",
+        "ledger_table": "OPSDRIVE",
+        "key": "marker_detect",
+        "data_names": [
+          "m",
+          "dark",
+          "r_px"
+        ],
+        "literal_inputs": [
+          "dark",
+          "r_px"
+        ],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "binary",
           "type": "bool",
+          "kind": "bool",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": false
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
+          },
+          {
+            "op": "hill_hold_brake_min",
+            "inputs": [
+              "stage:1"
+            ]
+          },
+          {
+            "op": "mor_from_beta",
+            "inputs": [
+              "stage:2"
+            ]
+          },
+          {
+            "op": "beta_from_mor",
+            "inputs": [
+              "stage:3"
+            ]
+          },
+          {
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
+          },
+          {
+            "op": "hill_hold_brake_min",
+            "inputs": [
+              "stage:5"
+            ]
+          },
+          {
+            "op": "mor_from_beta",
+            "inputs": [
+              "stage:6"
+            ]
+          },
+          {
+            "op": "beta_from_mor",
+            "inputs": [
+              "stage:7"
+            ]
+          },
+          {
+            "op": "marker_detect",
+            "inputs": [
+              "have:image",
+              "stage:4",
+              "stage:8"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00022"
     },
@@ -158380,11 +159320,11 @@
       "example": {
         "stages": [
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -158405,11 +159345,11 @@
             ]
           },
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -158649,11 +159589,11 @@
       "example": {
         "stages": [
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -158674,11 +159614,11 @@
             ]
           },
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -158699,11 +159639,11 @@
             ]
           },
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -158802,11 +159742,11 @@
       "example": {
         "stages": [
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -159023,11 +159963,11 @@
       "example": {
         "stages": [
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -159048,11 +159988,11 @@
             ]
           },
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -160299,11 +161239,11 @@
       "example": {
         "stages": [
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -161505,11 +162445,11 @@
             "op": "fivebar_link"
           },
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -162664,11 +163604,11 @@
       "example": {
         "stages": [
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -162689,11 +163629,11 @@
             ]
           },
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -162796,11 +163736,11 @@
       "example": {
         "stages": [
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -162821,11 +163761,11 @@
             ]
           },
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -162933,11 +163873,11 @@
       "example": {
         "stages": [
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -162958,11 +163898,11 @@
             ]
           },
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -163394,11 +164334,11 @@
       "example": {
         "stages": [
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -163419,11 +164359,11 @@
             ]
           },
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -163651,11 +164591,11 @@
       "example": {
         "stages": [
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -163676,11 +164616,11 @@
             ]
           },
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -163769,12 +164709,26 @@
       "executor": {
         "kind": "python",
         "module": "granular",
-        "callable": "heap_synth_cone"
+        "callable": "heap_synth_cone",
+        "isolation": "worker",
+        "ledger_module": "opsdrive",
+        "ledger_table": "OPSDRIVE",
+        "key": "heap_synth_cone",
+        "data_names": [
+          "phi_deg",
+          "radius_px"
+        ],
+        "literal_inputs": [
+          "phi_deg",
+          "radius_px"
+        ],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "pitch",
-          "type": "float",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -163782,39 +164736,44 @@
         },
         {
           "name": "toe_round_px",
-          "type": "float",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "px",
           "default": 0.0
         },
         {
           "name": "apex_blunt_px",
-          "type": "float",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "px",
           "default": 0.0
         },
         {
           "name": "ground_tilt_deg",
-          "type": "float",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "°",
           "default": 0.0
         },
         {
           "name": "margin_px",
           "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "px",
           "default": 12
         },
         {
           "name": "supersample",
           "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -163822,7 +164781,8 @@
         },
         {
           "name": "noise",
-          "type": "float",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -163830,16 +164790,110 @@
         },
         {
           "name": "seed",
-          "type": "int | None",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": null
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "memory_limit",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
+          },
+          {
+            "op": "hill_hold_brake_min",
+            "inputs": [
+              "stage:1"
+            ]
+          },
+          {
+            "op": "mor_from_beta",
+            "inputs": [
+              "stage:2"
+            ]
+          },
+          {
+            "op": "beta_from_mor",
+            "inputs": [
+              "stage:3"
+            ]
+          },
+          {
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
+          },
+          {
+            "op": "hill_hold_brake_min",
+            "inputs": [
+              "stage:5"
+            ]
+          },
+          {
+            "op": "mor_from_beta",
+            "inputs": [
+              "stage:6"
+            ]
+          },
+          {
+            "op": "beta_from_mor",
+            "inputs": [
+              "stage:7"
+            ]
+          },
+          {
+            "op": "heap_mass",
+            "inputs": [
+              "stage:4",
+              "stage:8"
+            ]
+          },
+          {
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
+          },
+          {
+            "op": "hill_hold_brake_min",
+            "inputs": [
+              "stage:10"
+            ]
+          },
+          {
+            "op": "heap_synth_cone",
+            "inputs": [
+              "stage:9",
+              "stage:11"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00022"
     },
@@ -163922,11 +164976,11 @@
       "example": {
         "stages": [
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -163947,11 +165001,11 @@
             ]
           },
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -163979,11 +165033,11 @@
             ]
           },
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -164215,11 +165269,11 @@
       "example": {
         "stages": [
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -164240,11 +165294,11 @@
             ]
           },
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -164434,15 +165488,66 @@
       "example": {
         "stages": [
           {
-            "op": "incline_slip_angle",
+            "op": "mu_from_stop_distance",
             "params": {
-              "mu": 1.0
+              "v0": 1.0,
+              "distance": 1.0
             }
+          },
+          {
+            "op": "hill_hold_brake_min",
+            "inputs": [
+              "stage:1"
+            ]
+          },
+          {
+            "op": "mor_from_beta",
+            "inputs": [
+              "stage:2"
+            ]
+          },
+          {
+            "op": "beta_from_mor",
+            "inputs": [
+              "stage:3"
+            ]
+          },
+          {
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
+          },
+          {
+            "op": "hill_hold_brake_min",
+            "inputs": [
+              "stage:5"
+            ]
+          },
+          {
+            "op": "mor_from_beta",
+            "inputs": [
+              "stage:6"
+            ]
+          },
+          {
+            "op": "beta_from_mor",
+            "inputs": [
+              "stage:7"
+            ]
+          },
+          {
+            "op": "heap_mass",
+            "inputs": [
+              "stage:4",
+              "stage:8"
+            ]
           },
           {
             "op": "container_synth",
             "inputs": [
-              "stage:1"
+              "stage:9"
             ]
           }
         ]
@@ -167778,11 +168883,11 @@
       "example": {
         "stages": [
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -167923,11 +169028,11 @@
       "example": {
         "stages": [
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -167948,11 +169053,11 @@
             ]
           },
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -168059,11 +169164,11 @@
       "example": {
         "stages": [
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -168084,11 +169189,11 @@
             ]
           },
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -168109,11 +169214,11 @@
             ]
           },
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -168207,11 +169312,11 @@
       "example": {
         "stages": [
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -168232,11 +169337,11 @@
             ]
           },
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -168257,11 +169362,11 @@
             ]
           },
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -168423,11 +169528,11 @@
       "example": {
         "stages": [
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -168448,11 +169553,11 @@
             ]
           },
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -168473,11 +169578,11 @@
             ]
           },
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -169057,11 +170162,11 @@
       "example": {
         "stages": [
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -169689,11 +170794,11 @@
       "example": {
         "stages": [
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -169714,11 +170819,11 @@
             ]
           },
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -170501,11 +171606,11 @@
       "example": {
         "stages": [
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -170526,11 +171631,11 @@
             ]
           },
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -170687,34 +171792,15 @@
       "example": {
         "stages": [
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
-          },
-          {
-            "op": "hill_hold_brake_min",
-            "inputs": [
-              "stage:1"
-            ]
-          },
-          {
-            "op": "mor_from_beta",
-            "inputs": [
-              "stage:2"
-            ]
-          },
-          {
-            "op": "beta_from_mor",
-            "inputs": [
-              "stage:3"
-            ]
+            "op": "pendulum_period",
+            "params": {
+              "L": 1.0
+            }
           },
           {
             "op": "largedef_c1_coefficient",
             "inputs": [
-              "stage:4"
+              "stage:1"
             ]
           }
         ]
@@ -170826,11 +171912,11 @@
       "example": {
         "stages": [
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -170851,22 +171937,48 @@
             ]
           },
           {
-            "op": "incline_slip_angle",
+            "op": "mu_from_stop_distance",
             "params": {
-              "mu": 1.0
+              "v0": 1.0,
+              "distance": 1.0
             }
           },
           {
-            "op": "combined_modulus",
+            "op": "hill_hold_brake_min",
+            "inputs": [
+              "stage:5"
+            ]
+          },
+          {
+            "op": "mor_from_beta",
+            "inputs": [
+              "stage:6"
+            ]
+          },
+          {
+            "op": "beta_from_mor",
+            "inputs": [
+              "stage:7"
+            ]
+          },
+          {
+            "op": "heap_mass",
             "inputs": [
               "stage:4",
-              "stage:5"
+              "stage:8"
+            ]
+          },
+          {
+            "op": "heap_volume_heightmap",
+            "inputs": [
+              "have:image",
+              "stage:9"
             ]
           },
           {
             "op": "polygon_peg",
             "inputs": [
-              "stage:6"
+              "stage:10"
             ]
           }
         ]
@@ -171015,28 +172127,12 @@
       "executor": {
         "kind": "python",
         "module": "pegsym",
-        "callable": "rotation_window",
-        "isolation": "worker",
-        "ledger_module": "opsdrive",
-        "ledger_table": "OPSDRIVE",
-        "key": "rotation_window",
-        "data_names": [
-          "n",
-          "apothem",
-          "clearance"
-        ],
-        "literal_inputs": [
-          "n",
-          "apothem",
-          "clearance"
-        ],
-        "array_params": []
+        "callable": "rotation_window"
       },
       "parameter_schema": [
         {
           "name": "chamfer",
-          "type": "number",
-          "kind": "number",
+          "type": "float",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -171044,8 +172140,7 @@
         },
         {
           "name": "peg_vertices",
-          "type": "number",
-          "kind": "number",
+          "type": "unannotated",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -171053,8 +172148,7 @@
         },
         {
           "name": "hole_vertices",
-          "type": "number",
-          "kind": "number",
+          "type": "unannotated",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -171062,8 +172156,7 @@
         },
         {
           "name": "tol",
-          "type": "number",
-          "kind": "number",
+          "type": "float",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -171071,104 +172164,16 @@
         },
         {
           "name": "mu",
-          "type": "number",
-          "kind": "number",
+          "type": "float | None",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": null
         }
       ],
-      "verified_executable": true,
-      "example": {
-        "stages": [
-          {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
-          },
-          {
-            "op": "hill_hold_brake_min",
-            "inputs": [
-              "stage:1"
-            ]
-          },
-          {
-            "op": "mor_from_beta",
-            "inputs": [
-              "stage:2"
-            ]
-          },
-          {
-            "op": "beta_from_mor",
-            "inputs": [
-              "stage:3"
-            ]
-          },
-          {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
-          },
-          {
-            "op": "hill_hold_brake_min",
-            "inputs": [
-              "stage:5"
-            ]
-          },
-          {
-            "op": "mor_from_beta",
-            "inputs": [
-              "stage:6"
-            ]
-          },
-          {
-            "op": "beta_from_mor",
-            "inputs": [
-              "stage:7"
-            ]
-          },
-          {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
-          },
-          {
-            "op": "hill_hold_brake_min",
-            "inputs": [
-              "stage:9"
-            ]
-          },
-          {
-            "op": "rotation_window",
-            "inputs": [
-              "stage:4",
-              "stage:8",
-              "stage:10"
-            ]
-          }
-        ]
-      },
-      "verification": {
-        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
-        "status": "ok",
-        "checks": [
-          "ran_in_the_mcp_worker",
-          "no_file_outside_scratch",
-          "no_network",
-          "declared_output_type",
-          "finite",
-          "json_tree_and_numeric_arrays_only",
-          "within_time_and_memory",
-          "verified_through_mcp_pipeline"
-        ]
-      },
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "sample_run_failed",
       "bundle_semantics": "unknown",
       "source_ref": "S00022"
     },
@@ -171602,36 +172607,14 @@
       "example": {
         "stages": [
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
-          },
-          {
-            "op": "hill_hold_brake_min",
-            "inputs": [
-              "stage:1"
-            ]
-          },
-          {
-            "op": "mor_from_beta",
-            "inputs": [
-              "stage:2"
-            ]
-          },
-          {
-            "op": "beta_from_mor",
-            "inputs": [
-              "stage:3"
-            ]
+            "op": "jp_stop_marking_length"
           },
           {
             "op": "relative_yaw_from_images",
             "inputs": [
               "have:image",
               "have:image",
-              "stage:4"
+              "stage:1"
             ]
           }
         ]
@@ -171710,11 +172693,11 @@
       "example": {
         "stages": [
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -171735,11 +172718,11 @@
             ]
           },
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -171861,11 +172844,11 @@
       "example": {
         "stages": [
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -171886,11 +172869,11 @@
             ]
           },
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -171918,11 +172901,11 @@
             ]
           },
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -171993,26 +172976,12 @@
       "executor": {
         "kind": "python",
         "module": "pegsym",
-        "callable": "search_expected_tries",
-        "isolation": "worker",
-        "ledger_module": "opsdrive",
-        "ledger_table": "OPSDRIVE",
-        "key": "search_expected_tries",
-        "data_names": [
-          "n_sym",
-          "phi_cap"
-        ],
-        "literal_inputs": [
-          "n_sym",
-          "phi_cap"
-        ],
-        "array_params": []
+        "callable": "search_expected_tries"
       },
       "parameter_schema": [
         {
           "name": "order",
-          "type": "text",
-          "kind": "text",
+          "type": "str",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -172020,110 +172989,16 @@
         },
         {
           "name": "estimate_sigma",
-          "type": "number",
-          "kind": "number",
+          "type": "float | None",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": null
         }
       ],
-      "verified_executable": true,
-      "example": {
-        "stages": [
-          {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
-          },
-          {
-            "op": "hill_hold_brake_min",
-            "inputs": [
-              "stage:1"
-            ]
-          },
-          {
-            "op": "mor_from_beta",
-            "inputs": [
-              "stage:2"
-            ]
-          },
-          {
-            "op": "beta_from_mor",
-            "inputs": [
-              "stage:3"
-            ]
-          },
-          {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
-          },
-          {
-            "op": "hill_hold_brake_min",
-            "inputs": [
-              "stage:5"
-            ]
-          },
-          {
-            "op": "mor_from_beta",
-            "inputs": [
-              "stage:6"
-            ]
-          },
-          {
-            "op": "beta_from_mor",
-            "inputs": [
-              "stage:7"
-            ]
-          },
-          {
-            "op": "symmetry_fold",
-            "inputs": [
-              "stage:4",
-              "stage:8"
-            ]
-          },
-          {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
-          },
-          {
-            "op": "hill_hold_brake_min",
-            "inputs": [
-              "stage:10"
-            ]
-          },
-          {
-            "op": "search_expected_tries",
-            "inputs": [
-              "stage:9",
-              "stage:11"
-            ]
-          }
-        ]
-      },
-      "verification": {
-        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
-        "status": "ok",
-        "checks": [
-          "ran_in_the_mcp_worker",
-          "no_file_outside_scratch",
-          "no_network",
-          "declared_output_type",
-          "finite",
-          "json_tree_and_numeric_arrays_only",
-          "within_time_and_memory",
-          "verified_through_mcp_pipeline"
-        ]
-      },
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "sample_run_failed",
       "bundle_semantics": "unknown",
       "source_ref": "S00022"
     },
@@ -172183,7 +173058,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "example_chain_too_long",
+      "mcp_probe": "sample_run_failed",
       "bundle_semantics": "unknown",
       "source_ref": "S00022"
     },
@@ -172387,11 +173262,11 @@
       "example": {
         "stages": [
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -172412,11 +173287,11 @@
             ]
           },
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -172437,11 +173312,11 @@
             ]
           },
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -172704,11 +173579,11 @@
       "example": {
         "stages": [
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -172729,11 +173604,11 @@
             ]
           },
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -172754,11 +173629,11 @@
             ]
           },
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -173020,11 +173895,11 @@
       "example": {
         "stages": [
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -173141,11 +174016,11 @@
       "example": {
         "stages": [
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -173289,11 +174164,11 @@
       "example": {
         "stages": [
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -173650,7 +174525,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "time_limit",
+      "mcp_probe": "example_chain_too_long",
       "bundle_semantics": "unknown",
       "source_ref": "S00022"
     },
@@ -173779,11 +174654,11 @@
       "example": {
         "stages": [
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -173804,11 +174679,11 @@
             ]
           },
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -173984,11 +174859,11 @@
       "example": {
         "stages": [
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -174009,11 +174884,11 @@
             ]
           },
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -174347,11 +175222,11 @@
       "example": {
         "stages": [
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -174372,11 +175247,11 @@
             ]
           },
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -174397,17 +175272,24 @@
             ]
           },
           {
-            "op": "incline_slip_angle",
+            "op": "mu_from_stop_distance",
             "params": {
-              "mu": 1.0
+              "v0": 1.0,
+              "distance": 1.0
             }
+          },
+          {
+            "op": "hill_hold_brake_min",
+            "inputs": [
+              "stage:9"
+            ]
           },
           {
             "op": "scoop_count",
             "inputs": [
               "stage:4",
               "stage:8",
-              "stage:9"
+              "stage:10"
             ]
           }
         ]
@@ -175512,11 +176394,11 @@
       "example": {
         "stages": [
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -175663,11 +176545,11 @@
       "example": {
         "stages": [
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -175688,9 +176570,10 @@
             ]
           },
           {
-            "op": "incline_slip_angle",
+            "op": "mu_from_stop_distance",
             "params": {
-              "mu": 1.0
+              "v0": 1.0,
+              "distance": 1.0
             }
           },
           {
@@ -176824,11 +177707,11 @@
       "example": {
         "stages": [
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -177655,11 +178538,11 @@
       "example": {
         "stages": [
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -177680,11 +178563,11 @@
             ]
           },
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -178146,11 +179029,11 @@
       "example": {
         "stages": [
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -178171,11 +179054,11 @@
             ]
           },
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -178196,11 +179079,11 @@
             ]
           },
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -180311,17 +181194,36 @@
             ]
           },
           {
-            "op": "incline_slip_angle",
+            "op": "mu_from_stop_distance",
             "params": {
-              "mu": 1.0
+              "v0": 1.0,
+              "distance": 1.0
             }
+          },
+          {
+            "op": "hill_hold_brake_min",
+            "inputs": [
+              "stage:2"
+            ]
+          },
+          {
+            "op": "mor_from_beta",
+            "inputs": [
+              "stage:3"
+            ]
+          },
+          {
+            "op": "beta_from_mor",
+            "inputs": [
+              "stage:4"
+            ]
           },
           {
             "op": "slip_cvar",
             "inputs": [
               "stage:1",
               "have:signal",
-              "stage:2"
+              "stage:5"
             ]
           }
         ]
@@ -182969,11 +183871,11 @@
       "example": {
         "stages": [
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -183126,11 +184028,11 @@
             }
           },
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -183486,11 +184388,11 @@
             }
           },
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -183511,11 +184413,11 @@
             ]
           },
           {
-            "op": "mesh_signed_volume",
-            "inputs": [
-              "have:points",
-              "have:matrix"
-            ]
+            "op": "mu_from_stop_distance",
+            "params": {
+              "v0": 1.0,
+              "distance": 1.0
+            }
           },
           {
             "op": "hill_hold_brake_min",
@@ -203826,10 +204728,13 @@
       "example": {
         "stages": [
           {
-            "op": "convex_hull",
+            "op": "alpha_shape_mesh",
             "inputs": [
               "have:points"
-            ]
+            ],
+            "params": {
+              "alpha": 1.0
+            }
           },
           {
             "op": "cad_visible_faces",
@@ -206407,7 +207312,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "time_limit",
+      "mcp_probe": "mcp_pipeline_failed",
       "bundle_semantics": "unknown",
       "source_ref": "S00035"
     },
@@ -206509,7 +207414,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "no_sample_input",
+      "mcp_probe": "memory_limit",
       "bundle_semantics": "unknown",
       "source_ref": "S00035"
     },
@@ -206584,7 +207489,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "no_sample_input",
+      "mcp_probe": "memory_limit",
       "bundle_semantics": "unknown",
       "source_ref": "S00035"
     },
@@ -206675,7 +207580,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "no_sample_input",
+      "mcp_probe": "memory_limit",
       "bundle_semantics": "unknown",
       "source_ref": "S00035"
     },
@@ -206774,7 +207679,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "no_sample_input",
+      "mcp_probe": "memory_limit",
       "bundle_semantics": "unknown",
       "source_ref": "S00035"
     },
@@ -206865,7 +207770,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "no_sample_input",
+      "mcp_probe": "memory_limit",
       "bundle_semantics": "unknown",
       "source_ref": "S00035"
     },
@@ -206952,7 +207857,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "no_sample_input",
+      "mcp_probe": "memory_limit",
       "bundle_semantics": "unknown",
       "source_ref": "S00035"
     },
@@ -234985,21 +235890,30 @@
       "example": {
         "stages": [
           {
-            "op": "principal_curvatures",
-            "inputs": [
-              "have:points"
-            ]
+            "op": "profile_synth_naca4"
           },
           {
-            "op": "curvature_to_shape_index",
+            "op": "profile_perturb",
             "inputs": [
               "stage:1"
             ]
           },
           {
-            "op": "profile_sides",
+            "op": "profile_normalise",
             "inputs": [
               "stage:2"
+            ]
+          },
+          {
+            "op": "profile_resample",
+            "inputs": [
+              "stage:3"
+            ]
+          },
+          {
+            "op": "profile_sides",
+            "inputs": [
+              "stage:4"
             ]
           }
         ]
@@ -239089,6 +240003,703 @@
         ]
       },
       "bundle_semantics": "stack_global",
+      "source_ref": "S00047"
+    },
+    {
+      "op": "detect_shapes",
+      "inputs": [
+        "image"
+      ],
+      "output": "shapetable",
+      "category": "shape2d",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00047"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00047"
+        }
+      ],
+      "runtime_target": {
+        "module": "shapefeat",
+        "callable": "detect_shapes"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "shapefeat",
+        "callable": "detect_shapes",
+        "isolation": "worker",
+        "ledger_module": "opsshape2d",
+        "ledger_table": "OPSSHAPE2D",
+        "key": "detect_shapes",
+        "data_names": [
+          "img"
+        ],
+        "literal_inputs": [],
+        "array_params": []
+      },
+      "parameter_schema": [
+        {
+          "name": "units_per_pixel",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "unit",
+          "type": "text",
+          "kind": "text",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "mm"
+        },
+        {
+          "name": "tol_px",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "px",
+          "default": 0.5,
+          "doc": "形からのずれの許容差 [px]。これに収まる、いちばん単純な形を採る。関係の許容差にも使う。"
+        },
+        {
+          "name": "min_size_px",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "px",
+          "default": 10.0,
+          "doc": "これより小さい閉じた形と、この 2 倍より短い直線・円弧は表に入れない。"
+        },
+        {
+          "name": "min_contrast",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.1,
+          "doc": "端の明暗の差の下限(画像の明暗の幅(軽くならした画像の 0.5–99.5 %)に対する割合)。"
+        },
+        {
+          "name": "sigma",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null,
+          "doc": "端を探すガウス微分の σ [px](0.5–10)。None なら 1.2 で、雑音の標準偏差が明暗の幅の 1/4 を超える時だけ、"
+        },
+        {
+          "name": "max_shapes",
+          "type": "int",
+          "kind": "int",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 200,
+          "doc": "表に入れる数の上限(大きい順)。入れなかった数は ``dropped`` に書く。"
+        }
+      ],
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "detect_shapes",
+            "inputs": [
+              "have:image"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
+      "bundle_semantics": "unknown",
+      "source_ref": "S00047"
+    },
+    {
+      "op": "shapes_relations",
+      "inputs": [
+        "shapetable"
+      ],
+      "output": "shapetable",
+      "category": "shape2d",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00047"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00047"
+        }
+      ],
+      "runtime_target": {
+        "module": "shapefeat",
+        "callable": "shapes_relations"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "shapefeat",
+        "callable": "shapes_relations",
+        "isolation": "worker",
+        "ledger_module": "opsshape2d",
+        "ledger_table": "OPSSHAPE2D",
+        "key": "shapes_relations",
+        "data_names": [
+          "table"
+        ],
+        "literal_inputs": [],
+        "array_params": []
+      },
+      "parameter_schema": [
+        {
+          "name": "tol_px",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "px",
+          "default": 0.5
+        }
+      ],
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "detect_shapes",
+            "inputs": [
+              "have:image"
+            ]
+          },
+          {
+            "op": "shapes_relations",
+            "inputs": [
+              "stage:1"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
+      "bundle_semantics": "unknown",
+      "source_ref": "S00047"
+    },
+    {
+      "op": "shapes_image",
+      "inputs": [
+        "shapetable"
+      ],
+      "output": "image",
+      "category": "shape2d",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00047"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00047"
+        }
+      ],
+      "runtime_target": {
+        "module": "shapedraw",
+        "callable": "shapes_image"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "shapedraw",
+        "callable": "shapes_image",
+        "isolation": "worker",
+        "ledger_module": "opsshape2d",
+        "ledger_table": "OPSSHAPE2D",
+        "key": "shapes_image",
+        "data_names": [
+          "table"
+        ],
+        "literal_inputs": [],
+        "array_params": []
+      },
+      "parameter_schema": [
+        {
+          "name": "style",
+          "type": "text",
+          "kind": "text",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "fill",
+          "doc": "``\"fill\"`` か ``\"outline\"``。"
+        },
+        {
+          "name": "line_width",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 1.5,
+          "doc": "線の太さ [px](outline の全部と、fill で塗れない開いた線)。"
+        }
+      ],
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "detect_shapes",
+            "inputs": [
+              "have:image"
+            ]
+          },
+          {
+            "op": "shapes_image",
+            "inputs": [
+              "stage:1"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
+      "bundle_semantics": "unknown",
+      "source_ref": "S00047"
+    },
+    {
+      "op": "shapes_text",
+      "inputs": [
+        "shapetable"
+      ],
+      "output": "text",
+      "category": "shape2d",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00047"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00047"
+        }
+      ],
+      "runtime_target": {
+        "module": "shapedraw",
+        "callable": "shapes_text"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "shapedraw",
+        "callable": "shapes_text",
+        "isolation": "worker",
+        "ledger_module": "opsshape2d",
+        "ledger_table": "OPSSHAPE2D",
+        "key": "shapes_text",
+        "data_names": [
+          "table"
+        ],
+        "literal_inputs": [],
+        "array_params": []
+      },
+      "parameter_schema": [
+        {
+          "name": "digits",
+          "type": "int",
+          "kind": "int",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 2
+        }
+      ],
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "detect_shapes",
+            "inputs": [
+              "have:image"
+            ]
+          },
+          {
+            "op": "shapes_text",
+            "inputs": [
+              "stage:1"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
+      "bundle_semantics": "unknown",
+      "source_ref": "S00047"
+    },
+    {
+      "op": "annotate_shapes_layout",
+      "inputs": [
+        "shapetable"
+      ],
+      "output": "table",
+      "category": "shape2d",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00047"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00047"
+        }
+      ],
+      "runtime_target": {
+        "module": "shapedraw",
+        "callable": "annotate_shapes_layout"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "shapedraw",
+        "callable": "annotate_shapes_layout"
+      },
+      "parameter_schema": [
+        {
+          "name": "names",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": true
+        },
+        {
+          "name": "digits",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "font_size",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 12
+        },
+        {
+          "name": "font_path",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "margin",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "io_side_effect",
+      "mcp_rejection_detail": "unsafe parameter: font_path",
+      "mcp_probe": "io_parameter",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00047"
+    },
+    {
+      "op": "annotate_shapes",
+      "inputs": [
+        "image",
+        "shapetable"
+      ],
+      "output": "rgbimage",
+      "category": "shape2d",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00047"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00047"
+        }
+      ],
+      "runtime_target": {
+        "module": "shapedraw",
+        "callable": "annotate_shapes"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "shapedraw",
+        "callable": "annotate_shapes"
+      },
+      "parameter_schema": [
+        {
+          "name": "names",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": true
+        },
+        {
+          "name": "digits",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "font_size",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 12
+        },
+        {
+          "name": "font_path",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "margin",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0
+        },
+        {
+          "name": "outline",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": true
+        },
+        {
+          "name": "color",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "emphasis"
+        },
+        {
+          "name": "dim_color",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "reference"
+        },
+        {
+          "name": "scheme",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "okabe_ito"
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "io_side_effect",
+      "mcp_rejection_detail": "unsafe parameter: font_path",
+      "mcp_probe": "io_parameter",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00047"
+    },
+    {
+      "op": "shapes_drawing",
+      "inputs": [
+        "shapetable"
+      ],
+      "output": "table",
+      "category": "shape2d",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00047"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00047"
+        }
+      ],
+      "runtime_target": {
+        "module": "shapedraw",
+        "callable": "shapes_drawing"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "shapedraw",
+        "callable": "shapes_drawing"
+      },
+      "parameter_schema": [
+        {
+          "name": "title",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "digits",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "align",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": true
+        },
+        {
+          "name": "hole_table",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": true
+        },
+        {
+          "name": "scale",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "sample_run_failed",
+      "bundle_semantics": "unknown",
       "source_ref": "S00047"
     },
     {
@@ -247161,6 +248772,16 @@
           "unit": "undocumented",
           "default": 1.0,
           "doc": "float"
+        },
+        {
+          "name": "only",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null,
+          "doc": "int or array_like, optional"
         }
       ],
       "verified_executable": true,
@@ -247326,6 +248947,526 @@
             "inputs": [
               "have:labels2d"
             ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
+      "bundle_semantics": "unknown",
+      "source_ref": "S00052"
+    },
+    {
+      "op": "blob_select_at",
+      "inputs": [
+        "labels2d"
+      ],
+      "output": "table",
+      "category": "blob",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00052"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00052"
+        }
+      ],
+      "runtime_target": {
+        "module": "blob2d",
+        "callable": "blob_select_at"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "blob2d",
+        "callable": "blob_select_at",
+        "isolation": "worker",
+        "ledger_module": "opsblob",
+        "ledger_table": "OPSBLOB",
+        "key": "blob_select_at",
+        "data_names": [
+          "labels"
+        ],
+        "literal_inputs": [],
+        "array_params": []
+      },
+      "parameter_schema": [
+        {
+          "name": "x",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "y",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "row",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "col",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "tol",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.0,
+          "doc": "float"
+        },
+        {
+          "name": "pick",
+          "type": "text",
+          "kind": "text",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "smallest",
+          "doc": "str or int"
+        }
+      ],
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "blob_label",
+            "inputs": [
+              "have:region"
+            ]
+          },
+          {
+            "op": "blob_select_at",
+            "inputs": [
+              "stage:1"
+            ],
+            "params": {
+              "x": 10.0,
+              "y": 10.0
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
+      "bundle_semantics": "unknown",
+      "source_ref": "S00052"
+    },
+    {
+      "op": "region_select_at",
+      "inputs": [
+        "region"
+      ],
+      "output": "table",
+      "category": "blob",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00052"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00052"
+        }
+      ],
+      "runtime_target": {
+        "module": "blob2d",
+        "callable": "region_select_at"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "blob2d",
+        "callable": "region_select_at",
+        "isolation": "worker",
+        "ledger_module": "opsblob",
+        "ledger_table": "OPSBLOB",
+        "key": "region_select_at",
+        "data_names": [
+          "region"
+        ],
+        "literal_inputs": [],
+        "array_params": []
+      },
+      "parameter_schema": [
+        {
+          "name": "x",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "y",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "row",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "col",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "tol",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.0,
+          "doc": "float"
+        },
+        {
+          "name": "pick",
+          "type": "text",
+          "kind": "text",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "smallest",
+          "doc": "str or int"
+        },
+        {
+          "name": "connectivity",
+          "type": "int",
+          "kind": "int",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 8,
+          "doc": "int"
+        }
+      ],
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "elevation_traversability",
+            "inputs": [
+              "have:depth"
+            ]
+          },
+          {
+            "op": "region_select_at",
+            "inputs": [
+              "stage:1"
+            ],
+            "params": {
+              "x": 10.0,
+              "y": 10.0
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
+      "bundle_semantics": "unknown",
+      "source_ref": "S00052"
+    },
+    {
+      "op": "blob_select_in",
+      "inputs": [
+        "labels2d"
+      ],
+      "output": "table",
+      "category": "blob",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00052"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00052"
+        }
+      ],
+      "runtime_target": {
+        "module": "blob2d",
+        "callable": "blob_select_in"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "blob2d",
+        "callable": "blob_select_in",
+        "isolation": "worker",
+        "ledger_module": "opsblob",
+        "ledger_table": "OPSBLOB",
+        "key": "blob_select_in",
+        "data_names": [
+          "labels"
+        ],
+        "literal_inputs": [],
+        "array_params": []
+      },
+      "parameter_schema": [
+        {
+          "name": "area",
+          "type": "number",
+          "kind": "number",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null,
+          "doc": "array_like"
+        },
+        {
+          "name": "how",
+          "type": "choice",
+          "kind": "choice",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "inside",
+          "choices": [
+            "inside",
+            "touch"
+          ],
+          "doc": "str"
+        }
+      ],
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "blob_label",
+            "inputs": [
+              "have:region"
+            ]
+          },
+          {
+            "op": "blob_select_in",
+            "inputs": [
+              "stage:1"
+            ],
+            "params": {
+              "area": [
+                0.0,
+                0.0,
+                40.0,
+                40.0
+              ]
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
+      "bundle_semantics": "unknown",
+      "source_ref": "S00052"
+    },
+    {
+      "op": "region_select_in",
+      "inputs": [
+        "region"
+      ],
+      "output": "table",
+      "category": "blob",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00052"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00052"
+        }
+      ],
+      "runtime_target": {
+        "module": "blob2d",
+        "callable": "region_select_in"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "blob2d",
+        "callable": "region_select_in",
+        "isolation": "worker",
+        "ledger_module": "opsblob",
+        "ledger_table": "OPSBLOB",
+        "key": "region_select_in",
+        "data_names": [
+          "region"
+        ],
+        "literal_inputs": [],
+        "array_params": []
+      },
+      "parameter_schema": [
+        {
+          "name": "area",
+          "type": "number",
+          "kind": "number",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null,
+          "doc": "array_like"
+        },
+        {
+          "name": "how",
+          "type": "choice",
+          "kind": "choice",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "inside",
+          "choices": [
+            "inside",
+            "touch"
+          ],
+          "doc": "str"
+        },
+        {
+          "name": "connectivity",
+          "type": "int",
+          "kind": "int",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 8,
+          "doc": "int"
+        }
+      ],
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "elevation_traversability",
+            "inputs": [
+              "have:depth"
+            ]
+          },
+          {
+            "op": "region_select_in",
+            "inputs": [
+              "stage:1"
+            ],
+            "params": {
+              "area": [
+                0.0,
+                0.0,
+                40.0,
+                40.0
+              ]
+            }
           }
         ]
       },

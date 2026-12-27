@@ -71,6 +71,7 @@ import math
 from typing import Callable, Dict, Optional
 
 import numpy as np
+from argcheck import finite_number_loose as _finite, nonneg_loose as _nonneg, positive_loose as _positive
 
 __all__ = [
     "WALK_SPEED", "DRIVER_KINDS", "PEDESTRIAN_INTENTS",
@@ -89,28 +90,6 @@ _IDM_KEYS = ("v0", "T", "a", "b", "s0", "delta")
 
 
 # ---- 引数検査(fail-closed) ------------------------------------------------------------------------
-def _finite(v, name: str, op: str) -> float:
-    try:
-        v = float(v)
-    except (TypeError, ValueError):
-        raise ValueError("%s: %s must be a finite number, got %r" % (op, name, v))
-    if not math.isfinite(v):
-        raise ValueError("%s: %s must be a finite number, got %r" % (op, name, v))
-    return v
-
-
-def _positive(v, name: str, op: str) -> float:
-    v = _finite(v, name, op)
-    if not v > 0:
-        raise ValueError("%s: %s must be a positive finite number, got %r" % (op, name, v))
-    return v
-
-
-def _nonneg(v, name: str, op: str) -> float:
-    v = _finite(v, name, op)
-    if not v >= 0:
-        raise ValueError("%s: %s must be a non-negative finite number, got %r" % (op, name, v))
-    return v
 
 
 def _array(v, name: str, op: str, allow_inf: bool = False) -> np.ndarray:

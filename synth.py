@@ -78,7 +78,10 @@ def _gray01(img) -> np.ndarray:
 # feature extraction ("learning" the signature)
 # --------------------------------------------------------------------------- #
 def radial_power_spectrum(img, nbins: int | None = None):
-    """Rotationally-averaged power spectrum: (freqs[0..0.5], power) per radial bin.
+    """Rotationally-averaged power spectrum: (freqs, power) per radial bin.
+
+    ``freqs`` is in cycles/pixel for any image shape: 0.5 is Nyquist along an axis,
+    the last bin is the diagonal corner (about 0.707).
 
     The DC term is removed (mean-subtracted) so the curve describes structure, not
     brightness. This is the isotropic 2nd-order signature — spectral slope encodes
@@ -91,18 +94,20 @@ def radial_power_spectrum(img, nbins: int | None = None):
     h, w = a.shape
     cy, cx = h // 2, w // 2
     y, x = np.ogrid[:h, :w]
-    r = np.hypot(y - cy, x - cx)
+    # One DFT step is 1/h cycles/pixel along y and 1/w along x: express both in steps
+    # of the longer side (the finer one) before taking the radius. Square: factor 1.
+    ref = float(max(1, h, w))
+    r = np.hypot((y - cy) * (ref / max(1, h)), (x - cx) * (ref / max(1, w)))
     rmax = float(r.max()) if r.size else 0.0
     nb = nbins or (int(rmax) + 1)
     nb = max(2, nb)
-    rb = np.zeros_like(r, dtype=np.int64) if rmax <= 0 else (r / rmax * (nb - 1)).astype(np.int64)
+    rb = np.zeros_like(r, dtype=np.int64) if rmax <= 0 else np.rint(r / rmax * (nb - 1)).astype(np.int64)   # nearest: `freqs` are bin centres
     power = np.bincount(rb.ravel(), P.ravel(), minlength=nb)[:nb]
     count = np.bincount(rb.ravel(), minlength=nb)[:nb]
     power = power / np.maximum(count, 1)
-    # cycles/pixel: a radius of N/2 (Nyquist along the short axis) is 0.5; the
+    # cycles/pixel: a radius of ref/2 (Nyquist along either axis) is 0.5; the
     # diagonal corner is ~0.707. (Earlier this wrongly pinned 0.5 to the diagonal,
-    # compressing every reported frequency by ~1/sqrt(2).) Non-square is approximate.
-    ref = float(max(1, min(h, w)))
+    # compressing every reported frequency by ~1/sqrt(2).)
     freqs = np.linspace(0.0, rmax, nb) / ref
     return freqs, power
 

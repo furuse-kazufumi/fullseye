@@ -20,6 +20,7 @@ funct1d に既存で、ここでは重複させない。
 import numpy as np
 
 import mathops
+import geompred
 import mathestimation
 import mathgeometry
 import mathnumerics
@@ -28,7 +29,7 @@ import mathtransforms
 
 _MOD = {"mathops": mathops, "mathtransforms": mathtransforms, "mathnumerics": mathnumerics, "mathspectral": mathspectral,
         "mathestimation": mathestimation,
-        "mathgeometry": mathgeometry}
+        "mathgeometry": mathgeometry, "geompred": geompred}
 
 # カテゴリ → [(op 名, module, [入力種別], 出力種別)]
 #   種別語彙: matrix(2-D)/ signal(1-D array)/ measurement / table(dict)/
@@ -236,6 +237,11 @@ _CATALOG = {
         ("nurbs_circle", "mathgeometry", [], "table"),
         ("nurbs_surface", "mathgeometry", [], "table"),
         ("nurbs_revolve", "mathgeometry", ["matrix"], "table"),
+        # 点と多角形・角度の範囲(2026-12-27)。点も頂点も (N, 2) の (x, y)。
+        ("points_in_polygon", "geompred", ["pairs", "pairs"], "signal"),
+        ("polygon_select_at", "geompred", ["pairs"], "table"),
+        ("polygon_select_in", "geompred", ["pairs"], "table"),
+        ("angle_wrap", "geompred", ["signal"], "signal"),
     ],
 }
 

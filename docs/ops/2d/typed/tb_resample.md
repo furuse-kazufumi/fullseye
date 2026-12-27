@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: []
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # tb_resample — 2D `typed` op
@@ -36,6 +36,12 @@ version: 1.3.4  # fullseye lib version this note was generated for
 ## 使い方
 
 Resample a signal to *new_rate* (Fourier method).
+
+Returns ``(samples, new_rate)``.
+
+Sample ``k`` is the band-limited signal at time ``k / new_rate``, also when
+``len(x) * new_rate / rate`` is not a whole number (the length is then rounded).
+The record is treated as periodic, so its two ends influence each other.
 
 Typed bridge of the 1d op ``resample`` into the 2-D evolution registry: the same implementation, called under the ``op(v, a, b)`` convention. This op has no tunable parameter; ``a`` and ``b`` are unused.
 

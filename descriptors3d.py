@@ -34,6 +34,7 @@ match3d.sh_descriptor(球面調和 = 周波数空間の帯域エネルギー)と
 from __future__ import annotations
 
 import numpy as np
+from arrayform import point_cloud_checked as _check_points
 
 # D2 の正規化距離ヒストグラムの上限。距離を平均距離で割った値の範囲。
 # 一様な線分(最も細長い形状)の pairwise 距離は 平均 = L/3、最大 = L なので
@@ -46,25 +47,6 @@ _EPS = 1e-12
 # --------------------------------------------------------------------------- #
 # 入力検証                                                                     #
 # --------------------------------------------------------------------------- #
-def _check_points(points, min_points: int, name: str = "points") -> np.ndarray:
-    """(N,3) の実数点群であることを検証し、float64 の連続配列にして返す。
-
-    点数不足・次元違い・非有限値を明示的な ValueError で弾く(黙って NaN を
-    下流に流さない)。
-    """
-    arr = np.asarray(points, dtype=np.float64)
-    if arr.ndim != 2 or arr.shape[1] != 3:
-        raise ValueError(
-            f"{name} must be a point cloud of shape (N,3): shape={arr.shape}"
-        )
-    n = arr.shape[0]
-    if n < min_points:
-        raise ValueError(
-            f"{name} has too few points: N={n} (this metric needs at least {min_points} points)"
-        )
-    if not np.all(np.isfinite(arr)):
-        raise ValueError(f"{name} contains NaN/Inf; remove them during preprocessing")
-    return np.ascontiguousarray(arr)
 
 
 def _normalized_hist(values: np.ndarray, bins: int, lo: float, hi: float) -> np.ndarray:

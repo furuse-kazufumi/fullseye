@@ -36,7 +36,7 @@ GPU の切り替わり = 隣り合う 2 段で、片方だけが pipeline 文脈
 | annotate | 51 | 2 | 4 |
 | aoi | 8 | 1 | 2 |
 | astrostack | 14 | 4 | 9 |
-| blob | 11 | 4 | 6 |
+| blob | 15 | 4 | 6 |
 | cadmap | 4 | 1 | 1 |
 | calib | 29 | 2 | 4 |
 | codematch | 6 | 1 | 1 |
@@ -61,7 +61,7 @@ GPU の切り替わり = 隣り合う 2 段で、片方だけが pipeline 文脈
 | live4d | 14 | 1 | 2 |
 | llmcore | 10 | 1 | 4 |
 | matchreg | 12 | 1 | 1 |
-| math | 115 | 5 | 9 |
+| math | 119 | 5 | 9 |
 | measure1d | 17 | 3 | 7 |
 | motionmag | 9 | 3 | 4 |
 | multivar | 18 | 3 | 5 |
@@ -79,7 +79,7 @@ GPU の切り替わり = 隣り合う 2 段で、片方だけが pipeline 文脈
 | residue | 5 | 1 | 1 |
 | roughness | 9 | 5 | 8 |
 | segmentation | 59 | 4 | 4 |
-| shape2d | 17 | 2 | 5 |
+| shape2d | 24 | 2 | 5 |
 | shapestat | 16 | 2 | 5 |
 | simcal | 10 | 1 | 4 |
 | spc | 41 | 4 | 6 |

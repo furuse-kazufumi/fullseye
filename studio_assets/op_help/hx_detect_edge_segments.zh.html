@@ -19,7 +19,7 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">a</code> → 细化阶段的弱边缘阈值（与 <code style="color:#22d3bf">hx_nonmax_dir</code> 的 <code style="color:#22d3bf">a</code> 相同。舍弃归一化振幅小于 <code style="color:#22d3bf">a*0.3</code> 者）。</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">b</code> → 细长度阈值 <code style="color:#22d3bf">min_ratio = 3 + b*12</code>（3〜15）。越大越只剩笔直的片段。</p>
 <p style="margin:2px 0 2px 12px">• 像素数少于 5 的分量无条件舍弃。<code style="color:#22d3bf">λmin</code> 几乎为 0（完美直线）时把比值视为无穷大而采用。</p>
-<p>注意：直线性的判定是“点云的扩展是否偏向 1 个轴”，因此曲线只要足够细长也会通过。由于细化阶段几乎不细化斜向边缘（参见 <code style="color:#22d3bf">hx_nonmax_dir</code> 的注记），斜向边缘会成为有宽度的块，特征值比下降而容易被删掉。由于以连通分量为单位，交叉的线会作为 1 个分量而比值下降。若要在后续按线段处理，用 <code style="color:#22d3bf">hx_region_to_label</code> 或 <code style="color:#22d3bf">hough_line_trans</code>。</p>
+<p>注意：直线性的判定是“点云的扩展是否偏向 1 个轴”，因此曲线只要足够细长也会通过。由于以连通分量为单位，交叉的线会作为 1 个分量而比值下降。若要在后续按线段处理，用 <code style="color:#22d3bf">hx_region_to_label</code> 或 <code style="color:#22d3bf">hough_line_trans</code>。</p>
 <p><b>空帧（实测）</b>：输入亮度均匀的图像时，<b>无论亮度如何，结果都为空（全部像素为背景 0）</b>。纯白与纯黑表现相同；仅凭亮度检测不到任何东西。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_halcon_ext">gallery2d_halcon_ext 族使用指南</a></p>

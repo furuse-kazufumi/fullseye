@@ -15,7 +15,7 @@
 <p>★Until 2026-11-03 the <b>sign of Phi was reversed</b> (<code style="color:#22d3bf">cv2.fitEllipse</code>&#x27;s angle turns clockwise on screen; a bar turned 20 degrees counter-clockwise gave -0.3505 rad).</p>
 <p>The same form as the region version <code style="color:#22d3bf">elliptic_axis</code>. Because it is a least-squares fit to the contour points, it does not match the values from the region&#x27;s moments (30x70 rectangle: region (40.41, 17.31, 0.0) vs xld (44.53, 16.99, 0.0018)).</p>
 <p>★Until 2026-09-26 it returned a single scalar, the minor/major axis ratio (<code style="color:#22d3bf">docs/hardening/dimensional-features-were-normalised.md</code>).</p>
-<p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> are unused. Returns 0 (a scalar) when no contour has 5 or more points. Requires cv2.</p>
+<p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> are unused. Returns 0 (a scalar) when no contour has 5 or more points. The fit uses the <b>vertices</b> only (not the points along an edge), so put points along straight edges too. An outline with fewer than 5 different points (such as a rectangle given by its 4 corners) does not determine an ellipse, so the moments of the enclosed area are used (HALCON&#x27;s definition): Ra = 2 l1 / sqrt(3) for a rectangle with half side l1. Requires cv2.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

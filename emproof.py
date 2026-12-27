@@ -26,6 +26,7 @@ from typing import Any
 
 import numpy as np
 from lazy_scipy import ndimage as ndi
+from argcheck import number_in as _finite
 
 __all__ = [
     "seg_membrane_response", "seg_membrane_chord_score", "seg_boundary_membrane_gap",
@@ -69,19 +70,6 @@ def _image(x: Any, op: str, name: str, shape=None) -> np.ndarray:
     if not np.isfinite(a).all():
         raise ValueError(f"{op}: {name} must be finite (NaN/Inf would be read as membrane)")
     return a
-
-
-def _finite(x: Any, op: str, name: str, lo=None, hi=None) -> float:
-    if isinstance(x, (bool, np.bool_, str)) or x is None:
-        raise ValueError(f"{op}: {name} must be a number, got {x!r}")
-    v = float(x)
-    if not np.isfinite(v):
-        raise ValueError(f"{op}: {name} must be finite, got {v}")
-    if lo is not None and v < lo:
-        raise ValueError(f"{op}: {name} must be >= {lo}, got {v}")
-    if hi is not None and v > hi:
-        raise ValueError(f"{op}: {name} must be <= {hi}, got {v}")
-    return v
 
 
 def _count(x: Any, op: str, name: str, lo: int = 0) -> int:

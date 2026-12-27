@@ -8,7 +8,7 @@ gpu: なし
 examples: [show_in_windows]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # show_image — DISPLAY `window` op

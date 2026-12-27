@@ -375,7 +375,14 @@ def refractive_index(medium, wavelength_um=WL_D):
 
 
 def _dispersion(medium):
-    """``n_F - n_C`` of *medium* (0 for a dispersion-free index)."""
+    """``n_F - n_C`` of *medium* (0 for a dispersion-free index, None when its data do not reach the F and C lines)."""
+    if isinstance(medium, str):
+        medium = glass_catalog(medium)
+    if isinstance(medium, dict) and "material" in medium:
+        try:
+            return refractive_index(medium, WL_F) - refractive_index(medium, WL_C)
+        except ValueError:
+            return None                                      # an infrared material: the lens itself needs no F / C index
     if isinstance(medium, str) or (isinstance(medium, dict) and ("sellmeier" in medium or "material" in medium)):
         return refractive_index(medium, WL_F) - refractive_index(medium, WL_C)
     if isinstance(medium, dict) and "A" in medium:
@@ -2350,7 +2357,8 @@ def seidel_coefficients(system, field=None):
         if surf[i]["mirror"]:
             ddn = math.copysign(0.0, n[i + 1])
         else:
-            next_ratio = surf[i]["dn"] / abs(n[i + 1])
+            # 可視の F・C 線の屈折率が無い赤外材料: 色の項だけ NaN にする。 / No F/C data: only C_L and C_T are NaN.
+            next_ratio = (math.nan if surf[i]["dn"] is None else surf[i]["dn"]) / abs(n[i + 1])
             ddn = next_ratio - dispersion_ratio
             dispersion_ratio = next_ratio
         SI = -A * A * ym[i] * dun
@@ -2414,6 +2422,21 @@ def _perturbed(system, rng, tol):
                        vignetting=system.get("vignetting"), **_system_extras(system))
 
 
+def _two_sided_change(minus, nominal, plus):
+    """Change of a figure per one full tolerance from its values at -tol, 0 and +tol: ``(change, quadratic)``.
+
+    Normally the central difference ``(plus - minus)/2``. A figure that is an even function of the parameter (the spot
+    on axis against a tilt or a decentre, or any parameter at best focus) changes the same way on both sides and the
+    central difference cancels; when the common part ``(plus + minus)/2 - nominal`` is the larger one, it is the change
+    and *quadratic* is True. Common parts at rounding level are ignored.
+    """
+    odd = (plus - minus) / 2.0
+    even = (plus - nominal + (minus - nominal)) / 2.0
+    if abs(even) > abs(odd) and abs(even) > 1e-12 * max(abs(minus), abs(nominal), abs(plus)):
+        return even, True
+    return odd, False
+
+
 def tolerance_analysis(system, tolerances=None, trials=100, seed=0, field=None, rings=6, compensator="auto"):
     """Monte-Carlo manufacturing tolerances + per-parameter sensitivities (``table``).
 
@@ -2422,9 +2445,11 @@ def tolerance_analysis(system, tolerances=None, trials=100, seed=0, field=None, 
     uniformly in ``±tol`` for every surface independently, *trials* times.
     Returns the distribution of ``efl`` and ``rms_spot`` (mean, std, p5, p95,
     worst), the nominal values, and ``sensitivity``: the change of EFL and RMS
-    spot per **one full tolerance** of each parameter on each surface (central
-    finite difference), so you can see which surface's radius or tilt drives
-    the yield. Deterministic for a given *seed*. Spots are sampled to 99 % of the
+    spot per **one full tolerance** of each parameter on each surface, so you can
+    see which surface's radius or tilt drives the yield: the central finite
+    difference, or — where the spot grows on both sides and that difference
+    cancels, as for a tilt or decentre on axis — the mean change of the two
+    sides (the row then has ``quadratic`` = True). Deterministic for a given *seed*. Spots are sampled to 99 % of the
     pupil radius so that edge vignetting by a tilt cannot masquerade as an
     improvement (``n_vignetted`` would otherwise jump on the nominal design).
 
@@ -2483,7 +2508,9 @@ def tolerance_analysis(system, tolerances=None, trials=100, seed=0, field=None, 
         if len(a) == 0:
             return {"mean": INF, "std": INF, "p5": INF, "p95": INF, "worst": INF}
         return {"mean": float(a.mean()), "std": float(a.std()), "p5": float(np.percentile(a, 5)),
-                "p95": float(np.percentile(a, 95)), "worst": float(a.max())}
+                "p95": float(np.percentile(a, 95)),
+                # a focal length has no good direction: its worst value is the one farthest from nominal
+                "worst": float(a[int(np.argmax(np.abs(a - efl0)))] if a is efls else a.max())}
     # sensitivities: one parameter, one surface, +/- one tolerance
     sens = []
     for i, s in enumerate(system["surfaces"]):
@@ -2521,9 +2548,9 @@ def tolerance_analysis(system, tolerances=None, trials=100, seed=0, field=None, 
                 except ValueError:
                     vals.append((np.nan, np.nan))
             d_efl = (vals[1][0] - vals[0][0]) / 2.0
-            d_rms = (vals[1][1] - vals[0][1]) / 2.0
+            d_rms, quadratic = _two_sided_change(vals[0][1], rms0, vals[1][1])
             sens.append({"surface": i, "parameter": key, "tolerance": tol[tname],
-                         "d_efl": float(d_efl), "d_rms_spot": float(d_rms)})
+                         "d_efl": float(d_efl), "d_rms_spot": float(d_rms), "quadratic": quadratic})
     sens.sort(key=lambda r: -abs(r["d_rms_spot"]) if math.isfinite(r["d_rms_spot"]) else 0.0)
     return {"nominal": {"efl": efl0, "rms_spot": rms0}, "efl": dist(efls), "rms_spot": dist(rmss),
             "trials": trials, "failed": n_fail, "tolerances": tol, "sensitivity": sens, "seed": int(seed),

@@ -3886,7 +3886,7 @@ A synthetic pipe carries a pit, a full-circumference thinning band, invert corro
 
 [![figure](https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/docs/articles/assets/poc/poc_pipe_wall_loss/03_map_truth_720.jpg)](https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/docs/articles/assets/poc/poc_pipe_wall_loss/03_map_truth.png)
 
-*↑ Figure from this exhibit ―― 真の減肉 [mm](縦 = z 0..300 mm、横 = θ 0..360 度。±1.6 mm で切って塗った。正 = 肉が減った、溶接ビードは負) (figure labels are in Japanese; the numbers are the same)*
+*↑ Figure from this exhibit ―― 真の減肉 [mm]\(縦 = z 0..300 mm、横 = θ 0..360 度。±1.6 mm で切って塗った。正 = 肉が減った、溶接ビードは負) (figure labels are in Japanese; the numbers are the same)*
 
 [![figure](https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/docs/articles/assets/poc/poc_pipe_wall_loss/07_map_false_flag_720.jpg)](https://raw.githubusercontent.com/furuse-kazufumi/fullseye/master/docs/articles/assets/poc/poc_pipe_wall_loss/07_map_false_flag.png)
 

@@ -8,7 +8,7 @@
 <p>&gt; 아래 상세 설명은 원문입니다 —— 요약과 제목은 번역되어 있습니다.</p>
 <p>厳密: LP01 の固有値 (u, w) から場 E(r) = J0(ur/a)/J0(u)(r ≤ a)、K0(wr/a)/K0(w)(r &gt; a)を作り、ガウス exp(−r²/w₀²) との重なり |∫E·G r dr|² / (∫E² r dr ∫G² r dr) を最大にする w₀ を黄金分割で探す(MFD = 2w₀)。</p>
 <p>近似: Marcuse 1977 の w₀/a = 0.65 + 1.619 V^{−3/2} + 2.879 V^{−6}(この同じ定義への当てはめ式)。もう 1 つの定義 Petermann I(2 次モーメント、w² = 2∫E² r³ dr / ∫E² r dr)は裾の指数関数を重く数えるので大きく出る —— 定義が違えば MFD は 10 % 違う(V = 1.2)ことを隠さないため両方返す。</p>
-<p>返り値: dict(mfd_um, mfd_marcuse_um, relative_difference, mfd_petermann1_um, overlap, u, w)。</p>
+<p>返り値: dict(mfd_um, mfd_marcuse_um, relative_difference, mfd_petermann1_um, overlap, u, w)。V が 0.45 をおよそ下回ると LP01 の束縛を倍精度で解けないので <code style="color:#22d3bf">ValueError</code>。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">패밀리 공통 입력 계약(fail-closed)</h3>
 <p>optics 의 모든 연산자는 입력을 검증한 뒤에 계산합니다(조용히 통과시키지 않습니다):</p>
 <p style="margin:2px 0 2px 12px">• <b>단위는 인자 이름에 넣습니다</b> — <code style="color:#22d3bf">_mm</code> / <code style="color:#22d3bf">_um</code> / <code style="color:#22d3bf">_deg</code> / <code style="color:#22d3bf">_mrad</code>. mm 와 µm 를 혼동하면 crash 가 아니라 「그럴듯하게 틀린 답」이 나오므로 이름으로 막습니다. 크기로 단위를 추측하는 처리는 일절 하지 않습니다.</p>

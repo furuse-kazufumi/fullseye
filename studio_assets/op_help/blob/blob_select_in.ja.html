@@ -1,0 +1,39 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">blob_select_in — BLOB <code style="color:#22d3bf">select</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>データ種</b>: <code style="color:#22d3bf">labels2d</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>呼び出し</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.blob_select_in(labels: &#x27;Any&#x27;, area: &#x27;Any&#x27;, how: &#x27;str&#x27; = &#x27;inside&#x27;) -&gt; &#x27;dict&#x27;</code> (実装を直接呼ぶなら <code style="color:#22d3bf">import blob2d; blob2d.blob_select_in(labels: &#x27;Any&#x27;, area: &#x27;Any&#x27;, how: &#x27;str&#x27; = &#x27;inside&#x27;) -&gt; &#x27;dict&#x27;</code>、台帳から引くなら <code style="color:#22d3bf">opsblob.get(&quot;blob_select_in&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: なし(CPU 参照実装のみ)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
+<p>矩形(人がドラッグした範囲など)に入っている、または掛かっている、ラベル画像の物体を選ぶ。</p>
+<p>&gt; 以下の詳細説明は原文のままです —— 要約と見出しは訳出済み。</p>
+<p>The pixels themselves are compared, not the box around an object: a rectangle in the empty corner of an L touches nothing.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>labels : ndarray</p>
+<p>2-D integer label image, 0 = background (<code style="color:#22d3bf">blob_label</code>). A mask is refused; use <code style="color:#22d3bf">region_select_in</code> for it.</p>
+<p>area : array_like</p>
+<p><code style="color:#22d3bf">(x, y, width, height)</code> in whole pixels, as in <code style="color:#22d3bf">marked=x,y,width,height</code> of a window; with a width or height of 0 it</p>
+<p>holds nothing. Or two opposite corners <code style="color:#22d3bf">[(x, y), (x, y)]</code>, in any order, or an outline <code style="color:#22d3bf">(N, 2)</code> with at least 3</p>
+<p>corners: these take the pixels whose centre lies in them or on their border. It may reach beyond the picture.</p>
+<p>how : str</p>
+<p><code style="color:#22d3bf">&quot;inside&quot;</code>: every pixel of the object lies in the area. <code style="color:#22d3bf">&quot;touch&quot;</code>: at least one does; so it is when the area lies</p>
+<p>completely within the object.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
+<p>dict</p>
+<p><code style="color:#22d3bf">found</code>; <code style="color:#22d3bf">labels</code> and <code style="color:#22d3bf">chosen</code>, the same list of numbers in rising order, ready for <code style="color:#22d3bf">blob_features(..., only=...)</code>;</p>
+<p><code style="color:#22d3bf">mask</code>, a bool image of all of them.</p>
+<p><code style="color:#22d3bf">blob_select(labels, &quot;bbox_r0&quot;, ...)</code> compares the box around the object with limits and numbers the rest anew; here the numbers stay as they are.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideblob:blob_analysis">blob_analysis ファミリ ガイド</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>
+<p style="margin:2px 0 2px 12px">• サンプルデータ カタログ(DL URL / ライセンス) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。</p>
+<p style="margin:2px 0 2px 12px">• 演算子の来歴・参考文献 — この op 族の元になった研究/手法の出典。</p>
+<p style="margin:2px 0 2px 12px">• アルゴリズムの正典(著者・年)と用途は上記<b>ファミリ使い方ガイド</b>に記載。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">実行できる例(この op を実際に呼ぶ検証済みサンプル)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:click_select_region">click_select_region</a> — <code style="color:#22d3bf">py -3.11 examples/click_select_region.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">型が繋がる次の op(<code style="color:#22d3bf">table</code> を入力に取れる)</h3>
+<p>—</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同カテゴリ(<code style="color:#22d3bf">select</code>)</h3>
+<p><a style="color:#22d3bf" href="opblob:blob_select">blob_select</a> · <a style="color:#22d3bf" href="opblob:blob_select_largest">blob_select_largest</a> · <a style="color:#22d3bf" href="opblob:blob_select_at">blob_select_at</a> · <a style="color:#22d3bf" href="opblob:region_select_at">region_select_at</a> · <a style="color:#22d3bf" href="opblob:region_select_in">region_select_in</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: blob2d.py — BLOB operator registry. この per-op ノートは <code style="color:#22d3bf">tools/opdocs.py md</code> が自動生成(手編集しない)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

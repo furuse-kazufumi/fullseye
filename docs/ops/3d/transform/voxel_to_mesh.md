@@ -8,7 +8,7 @@ gpu: なし
 examples: [mesh_smooth]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # voxel_to_mesh — 3D `transform` op
@@ -29,7 +29,8 @@ voxel → mesh(marching cubes、skimage)。返り値 (verts, faces, normals)。v
 
 - ``iso``: 等値面のレベル。**入力の値域の外だと skimage が ValueError** を出す(全 0 の
 volume で iso=0.5 など)。個数密度なら 0.5、SDF なら 0.0 を渡す。
-- 境界に接する等値面は開いたまま(端で閉じない)。
+- 境界に接する等値面は開いたまま(端で閉じない)。負の値の無い volume(占有・密度)で中身が端に触れていれば
+  ``UserWarning`` で知らせる。閉じた面が要るなら ``np.pad(vol, 1)`` を渡し、頂点から 1 を引く。
 - ★**巻き順は内向き**。そのまま ``mesh_volume`` に渡すと**普通の中身のある形でも
 負**になる(実測: 1000 voxel の立方体で -985.67)。体積が欲しいだけなら
 ``abs()``、向きを揃えたいなら ``faces[:, ::-1]`` で巻き直す。

@@ -8,7 +8,7 @@ gpu: なし
 examples: [lens_defect_dataset_demo, poc_zmx_public_verify]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # render_through_lens — OPTICS `imaging_sim` op
@@ -32,7 +32,7 @@ each with its own pixel-integrated :func:`psf_from_opd` (the +y-field PSF
 rotated to the tile azimuth), blended with bilinear (tent) weights so
 seams vanish; (c) relative illumination: ``"traced"`` = fraction of the
 field's ray bundle that reaches the image (vignetting, from
-:func:`raytrace.ray_bundle`) normalised to the axis, times cos⁴ (obliquity,
+:func:`raytrace.ray_bundle`; within 0.03 for a lens that cuts the beam) normalised to the axis, times cos⁴ (obliquity,
 objects at infinity only), ``"cos4"`` = the classic law alone, ``"none"``;
 (d) sensor, when *noise* is ``True`` or a dict ``{"full_well": 20000,
 "read_e": 3.0, "bits": 12, "exposure": 1.0, "dark_e": 0.0}``: electrons =

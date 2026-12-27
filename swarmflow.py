@@ -36,6 +36,7 @@ import math
 
 import numpy as np
 from backend_safe import require_int_param
+from argcheck import positive_or_zero as _pos
 
 __all__ = [
     "sph_kernel", "sph_density_pressure", "swarm_simulate", "swarm_render_overhead", "swarm_field_from_tracks",
@@ -48,14 +49,6 @@ _SIGMA = {1: 2.0 / 3.0, 2: 10.0 / (7.0 * math.pi), 3: 1.0 / math.pi}
 
 # ======================================================================================================================
 # 0. 検査の小道具
-def _pos(x, name: str, op: str, allow_zero: bool = False) -> float:
-    try:
-        v = float(x)
-    except (TypeError, ValueError):
-        raise ValueError("%s: %s must be a number, got %r" % (op, name, x)) from None
-    if not math.isfinite(v) or v < 0.0 or (v == 0.0 and not allow_zero):
-        raise ValueError("%s: %s must be finite and %s 0, got %r" % (op, name, ">=" if allow_zero else ">", x))
-    return v
 
 
 def _num(x, name: str, op: str) -> float:

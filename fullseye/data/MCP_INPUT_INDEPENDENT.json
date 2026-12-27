@@ -136,6 +136,10 @@
    "judged_by": "tools/mcp_isolated_probe.py --verify-mcp",
    "out_sort": "pairs"
   },
+  "xsk3_is_low_contrast": {
+   "in_sort": "image",
+   "out_sort": "feature"
+  },
   "zero_crossing_rate": {
    "in_sort": "signal",
    "judged_by": "tools/mcp_isolated_probe.py --verify-mcp",

@@ -421,6 +421,11 @@ def _stft_geometry(n: int, win: int, hop: int, op: str):
     return pad_left, padded, starts
 
 
+def _one_sided_rows(n_fft: int) -> list:
+    """Rows of an ``rfft`` without a mirrored partner: DC, and Nyquist for even n."""
+    return [0, n_fft // 2] if n_fft % 2 == 0 else [0]
+
+
 def stft(x, rate, win=256, hop=None, window="hann", nfft=None, scaling="none"):
     """Short-time Fourier transform that keeps the phase and can be inverted.
 
@@ -483,7 +488,10 @@ def stft(x, rate, win=256, hop=None, window="hann", nfft=None, scaling="none"):
       DC and Nyquist read twice their amplitude under this convention (they are
       not two-sided), which is the standard caveat and is not corrected for.
     * ``"density"`` — ``sqrt(2 / (rate * sum(w**2)))``, so ``|Z|**2`` is a
-      single-sided power spectral density in units^2/Hz. Measured on 16384
+      single-sided power spectral density in units^2/Hz. DC and (for an even
+      ``nfft``) Nyquist have no mirrored partner, so those two rows carry
+      ``sqrt(1 / (rate * sum(w**2)))``; the dict then has a key ``edge_scale``
+      = ``1/sqrt(2)`` and :func:`istft` undoes it. Measured on 16384
       samples of white noise at 16 kHz (win 1024, hop 512): the PSD integrates
       to 0.9933 over the interior frames against the record's own variance
       0.9923, and to 0.9073 if the pad frames are included — see ``interior``.
@@ -558,6 +566,10 @@ def stft(x, rate, win=256, hop=None, window="hann", nfft=None, scaling="none"):
         scale = 1.0
     if scale != 1.0:
         spec = spec * scale
+    extra_keys = {}
+    if mode == "density":                    # DC / Nyquist are not two-sided
+        extra_keys["edge_scale"] = float(np.sqrt(0.5))
+        spec[_one_sided_rows(n_fft)] *= extra_keys["edge_scale"]
 
     freqs = np.fft.rfftfreq(n_fft, d=1.0 / fs)
     times = (starts.astype(np.float64) - pad_left) / fs
@@ -574,6 +586,7 @@ def stft(x, rate, win=256, hop=None, window="hann", nfft=None, scaling="none"):
         "window_values": w,
         "nola_min": nola_min,
         "n_frames": int(starts.size),
+        **extra_keys,
     }
 
 
@@ -657,7 +670,10 @@ def istft(transform):
                          "(padded=%d, win=%d, hop=%d) implies %d"
                          % (op, spec.shape[1], padded, w_len, h, starts.size))
 
-    frames = np.fft.irfft(spec.T / scale, n=n_fft, axis=1)[:, :w_len]
+    spec = spec / scale
+    if "edge_scale" in transform:            # absent in a transform without it
+        spec[_one_sided_rows(n_fft)] /= float(transform["edge_scale"])
+    frames = np.fft.irfft(spec.T, n=n_fft, axis=1)[:, :w_len]
     acc = np.zeros(padded, np.float64)
     wsum = np.zeros(padded, np.float64)
     w2 = w * w
@@ -1069,8 +1085,8 @@ def envelope_spectrum(x, rate, low, high, order=4, n_peaks=5):
     candidate band when there is no prior knowledge of the resonance.
 
     The envelope's mean is removed before the transform (otherwise a large DC
-    line dominates every plot), amplitudes are single-sided (``2/N``), and DC is
-    excluded from peak picking.
+    line dominates every plot), amplitudes are single-sided (``2/N``; ``1/N`` for the
+    Nyquist bin of an even record), and DC is excluded from peak picking.
 
     Returns a dict: ``freqs``, ``magnitude``, ``peak_freq``, ``peak_amplitude``,
     ``peak_freqs`` / ``peak_amplitudes`` (the ``n_peaks`` largest, descending),
@@ -1161,6 +1177,8 @@ def envelope_spectrum(x, rate, low, high, order=4, n_peaks=5):
     e = env - env_mean
     n = e.size
     mag = np.abs(np.fft.rfft(e)) * (2.0 / n)
+    if n % 2 == 0:
+        mag[-1] *= 0.5                           # Nyquist has no mirrored partner: 1/N
     freqs = np.fft.rfftfreq(n, d=1.0 / fs)
     body = mag.copy()
     body[0] = 0.0                                # DC removed already; never a peak
@@ -1281,6 +1299,26 @@ def bearing_defect_frequencies(rpm=1800.0, n_elements=9, element_diameter=8.0,
     }
 
 
+def _sk_noise_sigma(w, hop: int, n_frames: int) -> float:
+    """Standard deviation of the spectral kurtosis of stationary Gaussian noise.
+
+    For K independent frames the variance is ``4/K``. Overlapping frames are
+    correlated by ``r_k = sum w[n] w[n + k hop] / sum w^2``, and to first order the
+    statistic is a sum of second Laguerre polynomials of ``|Z|^2``, whose covariance
+    is ``r_k^4``. That gives ``(4/K) s`` with ``s = 1 + 2 sum_k (1 - k/K) r_k^4``, i.e.
+    ``Ke = K/s`` independent frames. ``4/Ke`` holds for many frames only; the exact
+    variance for Ke independent frames (Nita & Gary, PASP 122:595, 2010, eq. 53) is
+    ``4 Ke^2 / ((Ke-1)(Ke+2)(Ke+3))`` for their estimator, which is ``(Ke+1)/(Ke-1)``
+    times the ratio used here. At 10 frames 4/Ke is 47 % too large, this 1 %.
+    """
+    lags = range(1, min(n_frames, (w.size - 1) // hop + 1))
+    e = float((w * w).sum())
+    s = 1.0 + 2.0 * sum((1.0 - k / n_frames) * (float((w[k * hop:] * w[:-k * hop]).sum()) / e) ** 4
+                        for k in lags)
+    ke = n_frames / s
+    return float(2.0 * ke / (ke + 1.0) * np.sqrt(max(ke - 1.0, 0.0) / ((ke + 2.0) * (ke + 3.0))))
+
+
 def spectral_kurtosis(x, rate, win=None, hop=None, window="hann"):
     """Which frequency band is impulsive — i.e. where to demodulate.
 
@@ -1300,7 +1338,7 @@ def spectral_kurtosis(x, rate, win=None, hop=None, window="hann"):
     Measured over 8192 samples at 16 kHz at the default window (64, 509 interior
     frames): white Gaussian noise gives a mean SK of **-0.0444** over the
     interior bins, against the estimator's own standard deviation
-    ``4/sqrt(509) = 0.1773``, so it is zero; and a 2 kHz tone gives **-1.0000**
+    ``noise_sigma`` = **0.1041** for one bin, so it is zero; and a 2 kHz tone gives **-1.0000**
     in its bin. Both reference cases land on their closed forms.
 
     **The answer is a band, and it depends on the window — measured, not
@@ -1356,7 +1394,7 @@ def spectral_kurtosis(x, rate, win=None, hop=None, window="hann"):
     ===========================  =====================  ==============================
 
     Returning is not the same as finding something, and this row is the honest
-    case: ``max_kurtosis`` is **-0.2725** against ``noise_sigma`` **0.1001**, so
+    case: ``max_kurtosis`` is **-0.2725** against ``noise_sigma`` **0.0588**, so
     there was never a band to find — an amplitude-modulated tone is stationary in
     every bin, which is exactly what a negative SK says. Demodulating the band
     anyway gives ``peak_freq`` **1.0000** Hz at ``band_fraction``
@@ -1388,7 +1426,9 @@ def spectral_kurtosis(x, rate, win=None, hop=None, window="hann"):
     ``band_lo``, ``band_hi`` (the demodulation band, ready for
     :func:`envelope_spectrum`), ``n_frames``, ``win``, ``hop``, ``real_bins``,
     ``window_seconds``, ``bin_hz``, ``noise_sigma`` (the estimator's own standard
-    deviation, ``4/sqrt(n_frames)`` — a peak below this is not a finding).
+    deviation for one bin of Gaussian noise: about ``2/sqrt(n_frames)`` for many
+    independent frames, raised for the overlap of the frames — a peak below this is not a finding, and the
+    maximum over many bins of pure noise reaches a few times it).
 
     **Raises** ``ValueError``: everything :func:`stft` refuses, plus a signal too
     short for 8 frames at the chosen window.
@@ -1463,7 +1503,7 @@ def spectral_kurtosis(x, rate, win=None, hop=None, window="hann"):
         "real_bins": real_bins,
         "window_seconds": float(w_len) / fs,
         "bin_hz": df,
-        "noise_sigma": 4.0 / np.sqrt(float(n_frames)),
+        "noise_sigma": _sk_noise_sigma(tr["window_values"], h, n_frames),
     }
 
 
@@ -1717,7 +1757,8 @@ def order_spectrum(x, rate, rpm, samples_per_rev=64, revolutions=None,
     on a bin. The default is the largest whole number available; pass
     ``revolutions`` when the order you care about is fractional.
 
-    Returns a dict: ``orders``, ``magnitude`` (single-sided, ``2/N``),
+    Returns a dict: ``orders``, ``magnitude`` (single-sided, ``2/N``; ``1/N``
+    at the angular Nyquist ``samples_per_rev/2``),
     ``peak_order``, ``peak_amplitude``, ``peak_orders`` / ``peak_amplitudes``,
     ``resolution_order``, ``whole_revolutions``, ``samples_per_rev``,
     ``mean_rpm``, ``max_order``.
@@ -1770,6 +1811,8 @@ def order_spectrum(x, rate, rpm, samples_per_rev=64, revolutions=None,
     y = ang["signal"][:n]
     y = y - y.mean()
     mag = np.abs(np.fft.rfft(y)) * (2.0 / n)
+    if n % 2 == 0:
+        mag[-1] *= 0.5                           # Nyquist has no mirrored partner: 1/N
     orders = np.arange(mag.size, dtype=np.float64) / float(whole)
     if max_order is not None:
         mo = _positive(max_order, "max_order")
@@ -1993,9 +2036,10 @@ def octave_spectrum(x, rate, fraction=3, f_min=22.0, f_max=None, ref=1.0,
     idx = np.searchsorted(bands["lower"], freqs, side="right") - 1
     powers = np.zeros(bands["centers"].size, np.float64)
     counts = np.zeros(bands["centers"].size, np.int64)
-    valid = (idx >= 0) & (idx < powers.size)
-    valid &= freqs <= np.where(valid, bands["upper"][np.clip(idx, 0, powers.size - 1)],
-                               -1.0)
+    # Neighbouring bands share one edge: `lower[i + 1]` closes band i. `upper[i]` is
+    # the same number rounded separately, and a bin between the two was in no band.
+    # Only the last band has no successor and needs its own upper edge.
+    valid = (idx >= 0) & ((idx < powers.size - 1) | (freqs <= bands["upper"][-1]))
     np.add.at(powers, idx[valid], ms[valid])
     np.add.at(counts, idx[valid], 1)
     levels, clamped = _db_power(powers, r * r, fd)

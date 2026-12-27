@@ -4166,7 +4166,7 @@ op は **931**(レジストリ実測)まで来ましたが、この回で増や�
 | **strict_mode が経路の一部しか厳密にしていない**(第 55 報 = 0.2.1 の再測定、0.2.2) | `with strict_mode(): apply(gray, "access_channel")` が例外にならず台帳に記録して素通り(`on_error="raise"` なら止まる)。`op_run(img, name)` が unhashable、`python -m fullseye` が無い、wheel の `fullseye index` が site-packages に 3 つ目の索引を書く | strict は `on_error=None` のとき raise と同じ(全経路)。`op_run` は引数順と `apply` を案内、`python -m fullseye` = CLI、`index` は同梱索引との差を理由つきで言い wheel の中に書かない |
 | **器・入力不足・空列の成功**(残り候補の再現、0.2.2) | `apply(Image(img), …)` が「scalar Image」で止まる。`op_run("blend_mode", rgb)` が生の TypeError。`fullseye algo run quicksort` が `--seq` 無しで `[]` を印字して rc 0。`op_find` の `doc` が空 | `Image` は `.array` に剥がす。入力不足は「missing input(s) top (rgb) — this op takes base, top」。`--seq` 無しは例文つきで拒む。`doc` はノートの 1 行目で埋める |
 
-**変えなかった設計**(理由つきで残したもの、20 件超): 既定の `on_error="fallback"`(産業ラインでは 1 枚の失敗でバッチを止めない。厳格にするなら `FULLSEYE_ON_ERROR=raise`)/ 警告は op ごとに 1 度(台帳 `fullseye.fallbacks()` が全件)/ ノブ `a`,`b` は [0,1](進化のゲノム表現。範囲外は記録して clamp)/ 3-D 入力を 2-D op が受ける件は既知の課題として台帳に / 索引の段の合算(登録 931 + n-ary 17 + 台帳 1048)/ `op_names()` の既定に n-ary を混ぜない / `apply2` を足さない ―― など。
+**変えなかった設計**(理由つきで残したもの、20 件超): 既定の `on_error="fallback"`(産業ラインでは 1 枚の失敗でバッチを止めない。厳格にするなら `FULLSEYE_ON_ERROR=raise`)/ 警告は op ごとに 1 度(台帳 `fullseye.fallbacks()` が全件)/ ノブ `a`,`b` は [0,1]\(進化のゲノム表現。範囲外は記録して clamp)/ 3-D 入力を 2-D op が受ける件は既知の課題として台帳に / 索引の段の合算(登録 931 + n-ary 17 + 台帳 1048)/ `op_names()` の既定に n-ary を混ぜない / `apply2` を足さない ―― など。
 
 落とし穴を 1 つ。手元(Windows)で全部緑にして push した最初の CI が Linux で赤になりました。原因は `os.path.basename` が **実行 OS の区切りしか知らない**こと ―― テストに書いた Windows 形のパス(`...\Scripts\fullseye.exe`) が Linux では丸ごと 1 要素になり、「fullseye で始まらない」と判定された。**OS が解釈する文字列(区切り・大小文字)をテストに埋めるときは、その解釈が両 OS で同じかを push 前に問う**、が教訓です。
 

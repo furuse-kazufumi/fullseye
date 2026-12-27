@@ -67,6 +67,7 @@ import warnings
 import numpy as np
 from backend_safe import require_finite, require_int_param, require_positive_finite
 
+import backend_safe as _bs
 import imagedraw
 import palette
 
@@ -180,6 +181,7 @@ def _prep(img):
         require_finite(img, "annotate: img")
     except ValueError as exc:
         raise ValueError("annotate: img contains non-finite values") from exc
+    img = _bs._picture_0_1(img)                   # ★2026-12-25: a camera picture of 0..255 was clipped to white
     a = np.array(img, dtype=np.float64)
     if a.ndim not in (2, 3):
         raise ValueError(f"img must be (H,W) or (H,W,C) (got: {a.shape})")
@@ -192,6 +194,7 @@ def _prep(img):
         raise ValueError(
             f"img holds {n} non-finite value(s); NaN drawn as black looks like a dark "
             "region in the figure and nobody notices — fix the data, not the picture")
+    _bs._warn_if_0_255("drawing on a picture", img)
     return np.clip(a, 0.0, 1.0)
 
 

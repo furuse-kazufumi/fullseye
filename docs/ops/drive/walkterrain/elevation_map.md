@@ -8,7 +8,7 @@ gpu: なし
 examples: [heightmap_depth_camera_tour, perception_pipeline, physical_ai_perception, poc_lidar_terrain_change, walking_ops_tour]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # elevation_map — DRIVE `walkterrain` op
@@ -27,7 +27,9 @@ Parameters
 points : (N, 3) array of (x, y, z), z = height.
 cell   : grid resolution in world units.
 agg    : 'max' (canopy / obstacle-safe, default), 'min' (ground), or 'mean'.
-bounds : optional (xmin, xmax, ymin, ymax); defaults to the data extent.
+bounds : optional (xmin, xmax, ymin, ymax); defaults to the data extent. Points
+         outside are left out (points on the edge, up to the rounding of the
+         input type, belong to the border cells).
 
 Returns ``(grid, extent)`` where ``grid[i, j]`` is the aggregated height of
 cell (row i = y, col j = x) and empty cells are ``nan``. ``extent`` is

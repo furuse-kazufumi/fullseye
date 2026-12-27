@@ -211,6 +211,8 @@ from __future__ import annotations
 import numpy as np
 
 import accel_seam
+from argcheck import seed_int as _seed
+from arrayform import size_of as _size_of
 
 __all__ = [
     "projection_angles", "ellipse_phantom", "ellipse_sinogram",
@@ -371,36 +373,6 @@ def _count(v, name: str, lo: int, hi: int) -> int:
                          "mistyped exponent fails instead of allocating gigabytes)"
                          % (name, lo, hi, n))
     return n
-
-
-def _seed(v, name: str = "seed") -> int:
-    """A non-negative integer seed. There is no ``None`` — determinism is a rule
-    here (the chain fuzzer rejects non-deterministic ops)."""
-    if isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, np.integer)):
-        raise ValueError("%s must be a non-negative int (determinism is a contract "
-                         "in this module — there is no seed=None), got %r"
-                         % (name, type(v).__name__))
-    n = int(v)
-    if n < 0:
-        raise ValueError("%s must be >= 0, got %d" % (name, n))
-    return n
-
-
-def _size_of(a) -> int:
-    """Element count of *a* **without** promoting it to float64 first.
-
-    The order matters: checking a cap *after* ``np.ascontiguousarray(a, float64)``
-    does not prevent the allocation the cap exists to prevent — promoting a
-    2^25-element uint8 array has already claimed 256 MB by the time the cap is
-    consulted. Same helper, same reason, as :func:`interferometry._size_of`.
-    """
-    shp = getattr(a, "shape", None)
-    if shp is None:
-        shp = np.shape(a)
-    n = 1
-    for d in shp:
-        n *= int(d)
-    return n if shp else 1
 
 
 def _as_float_array(a, name: str, cap: int, op: str) -> np.ndarray:

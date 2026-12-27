@@ -14,8 +14,8 @@
 <p><b>On other images</b> (synthetic scene / photo / coins. Top row: inputs, bottom row: their outputs. Knobs at default):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sk_remove_holes.inputs.jpg">sk_remove_holes: other inputs</a> <span style="color:#8b91a0;font-size:11px">(docs site)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
-<p>Small hole filling. Fills only the background holes inside the foreground region whose area is below a threshold -- larger holes (intentional openings) are left as is.</p>
-<p>Corresponds to HALCON&#x27;s <code style="color:#22d3bf">fill_up</code>(Fill up holes in regions.) (approximation; the HALCON version fills all holes, while this one has an area filter). The implementation is <code style="color:#22d3bf">morphology.remove_small_holes(binm(v), area_threshold=int(8+a*60))</code> — a sweeps the upper area limit of holes to fill over 8-68 pixels. b is unused.</p>
+<p>Small hole filling. Fills only the background holes inside the foreground region whose area is at most a threshold (the threshold itself included) -- larger holes (intentional openings) are left as is.</p>
+<p>Corresponds to HALCON&#x27;s <code style="color:#22d3bf">fill_up</code>(Fill up holes in regions.) (approximation; the HALCON version fills all holes, while this one has an area filter). The implementation is <code style="color:#22d3bf">morphology.remove_small_holes(binm(v), area_threshold=int(8+a*60))</code> — a sweeps the upper area limit of holes to fill over 8-68 pixels. b is unused. With scikit-image 0.25 or older a hole of exactly the limit stays.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_region">gallery2d_region family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

@@ -55,7 +55,7 @@ NOTES_JA = {
     "Measure — convex-hull area of a C-shaped part": "凸包面積 — C 形クリップの凸包の面積を求め、包装やグリッパの外形寸法に使う",
     "Inspect — convexity of a C-shaped clip (gap detection)": "凸性検査 — 面積/凸包面積でクリップの開き・欠け・へこみを判定する",
     "Measure — length of a thin wire or scratch": "長さ計測 — 細い線材や傷の長さを最大径(px)として測る",
-    "Measure — wall thickness of a bar-shaped part": "厚み計測 — 棒状部品の主軸に沿った太さ(px)を測り、リブ幅・溶接ビード幅の検査に使う",
+    "Measure — wall thickness of a bar-shaped part": "厚み計測 — 棒状部品の太さを、中に入る最大の円の直径(px)で測る。幅が奇数画素なら 1 px 大きい。1 px の差が問題にならないリブ幅・溶接ビード幅の検査に使う",
     "Inspect — count the arms of a branched part (skeleton end points)": "形状検査 — 星形ブラケット・コネクタの腕の本数を細線化の端点数で数える",
     "Preprocess — remove dust specks, then count the real parts": "前処理 — 二値画像の小さなゴミ・ほこりを除去してから、本物の部品だけを数える",
     "Inspect — dark pits on a bright surface (black top-hat)": "欠陥検査 — 明るい表面の黒い凹み・ピンホールをブラックトップハットで抽出し個数を数える",

@@ -4321,10 +4321,9 @@ def _static_stage_sort_problem(stages, lines, where):
         if not compatible and current_sort not in extra_inputs:
             message = (
                 "%s: type mismatch at stage %d (%s): it takes %r but stage %d (%s) outputs %r "
-                "-- the chain was refused before any stage ran; insert an op that converts "
-                "%s -> %s between them"
+                "-- the chain was refused before any stage ran; %s"
                 % (where, stage_number, op.name, op.in_sort, previous_stage, previous_name,
-                   current_sort, current_sort, op.in_sort)
+                   current_sort, engine._chain_remedy(current_sort, op.in_sort, op.name))
             )
             return int(line), message
         current_sort = engine._thread_sort(current_sort, op)

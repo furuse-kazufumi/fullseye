@@ -329,16 +329,61 @@ def orient_consistent(V, F):
 # hole filling                                                                #
 # --------------------------------------------------------------------------- #
 def _boundary_loops(F: np.ndarray):
-    """Chain the directed boundary half-edges into ordered vertex loops."""
+    """Chain the directed boundary half-edges into ordered vertex loops.
+
+    Holes may touch: a vertex then has several outgoing boundary edges. Every edge is walked
+    once, and a loop is split off whenever the walk returns to a vertex already on its path.
+    Where two holes touch, a hole lies between two fans of faces, so its rim leaves the vertex
+    along the *other* fan than the one it came in on (the same fan leads into the next hole).
+    """
     uniq, counts = _edge_counts(F)
     boundary = set(map(tuple, uniq[counts == 1].tolist()))
-    nxt = {}
+    nxt, balance = {}, {}
+    pinched = False
     for fi in range(F.shape[0]):
         a, b, c = int(F[fi, 0]), int(F[fi, 1]), int(F[fi, 2])
         for u, v in ((a, b), (b, c), (c, a)):
             if ((u, v) if u < v else (v, u)) in boundary:
-                nxt[u] = v                    # the one face owning this edge sets direction
+                pinched |= u in nxt
+                nxt.setdefault(u, []).append(v)   # the one face owning this edge sets direction
+                balance[u] = balance.get(u, 0) + 1
+                balance[v] = balance.get(v, 0) - 1
     loops, seen = [], set()
+    if pinched and not any(balance.values()):
+        third = {}                            # directed edge -> the vertex opposite in its face
+        for a, b, c in F.tolist():
+            third[a, b], third[b, c], third[c, a] = c, a, b
+
+        def leave(w, p):
+            """Take the next rim edge out of ``p`` after arriving along ``w -> p``."""
+            out = nxt[p]
+            if len(out) > 1:
+                x = third.get((w, p))         # turn round p inside the fan of the arriving edge
+                for _ in range(len(F)):       # bounded: a non-manifold fan may never end
+                    if x is None or ((p, x) if p < x else (x, p)) in boundary:
+                        break
+                    x = third.get((x, p))
+                for i, v in enumerate(out):
+                    if v != x:
+                        return out.pop(i)
+            return out.pop(0)
+
+        for start in nxt:
+            while nxt[start]:                 # every vertex is left as often as it is entered,
+                path, at, cur, prev = [start], {start: 0}, start, None  # so it ends at ``start``
+                while nxt[cur]:
+                    prev, cur = cur, nxt[cur].pop(0) if prev is None else leave(prev, cur)
+                    if cur in at:             # back on the path: split this loop off
+                        i = at[cur]
+                        loops.append(path[i:])
+                        for u in path[i + 1:]:
+                            del at[u]
+                        del path[i + 1:]
+                    else:
+                        at[cur] = len(path)
+                        path.append(cur)
+        return loops
+    nxt = {u: vs[-1] for u, vs in nxt.items()}
     for start in list(nxt.keys()):
         if start in seen:
             continue

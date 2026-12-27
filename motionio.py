@@ -65,6 +65,17 @@ def read_bvh(path) -> dict:
     """
     with open(os.fspath(path), "r", encoding="utf-8", errors="replace") as f:
         text = f.read()
+    try:
+        return _bvh_from_text(text)
+    except (IndexError, ValueError) as exc:
+        reason = str(exc)
+        if reason.startswith("read_bvh: "):
+            raise
+        raise ValueError("read_bvh: %s is damaged or cut off (%s)" % (os.fspath(path), reason)) from exc
+
+
+def _bvh_from_text(text: str) -> dict:
+    """:func:`read_bvh` for the text of the file."""
     head, sep, motion = text.partition("MOTION")
     if "HIERARCHY" not in head or not sep:
         raise ValueError("read_bvh: HIERARCHY と MOTION の両方が要る")
@@ -74,6 +85,8 @@ def read_bvh(path) -> dict:
     i = tok.index("HIERARCHY") + 1
     while i < len(tok):
         t = tok[i]
+        if t in ("{", "End", "OFFSET", "CHANNELS") and not names or t in ("OFFSET", "CHANNELS") and not stack:
+            raise ValueError("read_bvh: %r before the first ROOT or outside of its braces" % t)
         if t in ("ROOT", "JOINT"):
             names.append(tok[i + 1]); parents.append(stack[-1] if stack else -1)
             offsets.append(np.zeros(3)); channels.append([]); channel_specs.append([])
@@ -89,7 +102,10 @@ def read_bvh(path) -> dict:
                 raise ValueError("read_bvh: '}' が多い(括弧の対応が崩れている)")
             stack.pop(); i += 1
         elif t == "OFFSET":
-            offsets[stack[-1]] = np.array([float(v) for v in tok[i + 1:i + 4]])   # 開いている節(End Site も)
+            offset = np.array([float(v) for v in tok[i + 1:i + 4]])
+            if offset.size != 3:
+                raise ValueError("read_bvh: OFFSET of joint %r has %d numbers, not 3" % (names[stack[-1]], offset.size))
+            offsets[stack[-1]] = offset                              # 開いている節(End Site も)
             i += 4
         elif t == "CHANNELS":
             joint = names[stack[-1]]
@@ -330,9 +346,15 @@ def read_events(path) -> dict:
             first = f.readline()
         delim = "," if "," in first else None
         has_head = any(ch.isalpha() for ch in first.replace("e-", "").replace("e+", ""))
-        A = np.loadtxt(p_, delimiter=delim, skiprows=1 if has_head else 0, ndmin=2)
+        try:
+            A = np.loadtxt(p_, delimiter=delim, skiprows=1 if has_head else 0, ndmin=2)
+        except ValueError as exc:
+            raise ValueError("read_events: %s: %s" % (p_, exc)) from None
         if has_head:
             hdr = [h.strip().lower() for h in (first.split(",") if delim else first.split())]
+            if A.shape[1] < len(hdr):
+                raise ValueError("read_events: %s: the header names %d columns, but the rows have %d; the file is damaged or cut off"
+                                 % (p_, len(hdr), A.shape[1]))
             try:
                 named = {k: A[:, next(hdr.index(a) for a in al if a in hdr)] for k, al in _ALIASES.items()}
             except StopIteration:

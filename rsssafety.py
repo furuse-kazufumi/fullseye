@@ -81,6 +81,7 @@ import math
 from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
+from argcheck import finite_number_loose as _finite, nonneg_loose as _nonneg, positive_loose as _positive
 
 __all__ = [
     "rss_params", "rss_stopping_distance",
@@ -94,28 +95,6 @@ _PARAM_KEYS = ("rho", "accel_max", "brake_min", "brake_max", "brake_min_correct"
 
 
 # ---- 引数検査(fail-closed) ------------------------------------------------------------------------
-def _finite(v, name: str, op: str) -> float:
-    try:
-        v = float(v)
-    except (TypeError, ValueError):
-        raise ValueError("%s: %s must be a finite number, got %r" % (op, name, v))
-    if not math.isfinite(v):
-        raise ValueError("%s: %s must be a finite number, got %r" % (op, name, v))
-    return v
-
-
-def _positive(v, name: str, op: str) -> float:
-    v = _finite(v, name, op)
-    if not v > 0:
-        raise ValueError("%s: %s must be a positive finite number, got %r" % (op, name, v))
-    return v
-
-
-def _nonneg(v, name: str, op: str) -> float:
-    v = _finite(v, name, op)
-    if not v >= 0:
-        raise ValueError("%s: %s must be a non-negative finite number, got %r" % (op, name, v))
-    return v
 
 
 def _check_params(p, op: str) -> Dict[str, Optional[float]]:

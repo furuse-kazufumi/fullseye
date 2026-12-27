@@ -128,11 +128,14 @@ def test_a_small_picture_is_smoothed(shape):
         assert got.shape == shape and got == pytest.approx(want, abs=0.01)
 
 
-def test_a_picture_that_worked_before_gives_the_same_bits():
+def test_a_large_picture_gives_the_values_of_the_spline():
     sig = pytest.importorskip("scipy.signal")
     x = np.random.default_rng(8).random((120, 130))
     got = api.apply(x, "xsp_cspline_smooth", 0.5, 0.5, on_error="raise")
-    assert np.array_equal(got, np.clip(sig.cspline2d(x, 6.0), 0, 1))
+    c = np.pad(sig.cspline2d(x, 6.0), 1, mode="symmetric")               # coefficients; the values are [1 4 1]/6 of them
+    c = (c[:-2] + 4 * c[1:-1] + c[2:]) / 6
+    c = (c[:, :-2] + 4 * c[:, 1:-1] + c[:, 2:]) / 6
+    assert got == pytest.approx(np.clip(c, 0, 1), rel=2.3e-10, abs=1e-12)
 
 
 # --- xsk_orb_count: nothing found is 0 ----------------------------------------------------------------------------------- #

@@ -154,6 +154,8 @@ from __future__ import annotations
 
 import numpy as np
 from lazy_scipy import lazy_attribute
+from argcheck import mode_in as _check_mode, seed_int as _seed
+from arrayform import float_array_unmasked as _as_float_array
 erf = lazy_attribute("scipy.special", "erf")
 
 __all__ = [
@@ -273,19 +275,6 @@ def _count(v, name: str, lo: int, hi: int) -> int:
     return n
 
 
-def _seed(v, name: str = "seed") -> int:
-    """A non-negative integer seed. There is no ``None`` — determinism is a rule
-    here (the chain fuzzer rejects non-deterministic ops)."""
-    if isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, np.integer)):
-        raise ValueError("%s must be a non-negative int (determinism is a "
-                         "contract in this module — there is no seed=None), "
-                         "got %r" % (name, type(v).__name__))
-    n = int(v)
-    if n < 0:
-        raise ValueError("%s must be >= 0, got %d" % (name, n))
-    return n
-
-
 def _precheck_elements(a, name: str, op: str, cap: int) -> None:
     """要素数の上限を **float64 へ昇格する前**に当てる。
 
@@ -304,24 +293,6 @@ def _precheck_elements(a, name: str, op: str, cap: int) -> None:
         raise ValueError("%s: %s has %d elements, over the %d cap "
                          "(refused before coercion, so nothing was allocated)"
                          % (op, name, n, cap))
-
-
-def _as_float_array(a, name: str) -> np.ndarray:
-    """Coerce to float64, refusing the two silent-truncation traps."""
-    if np.ma.is_masked(a):
-        raise ValueError("%s is a masked array with masked (invalid) entries — "
-                         "coercion would strip the mask and use the raw values "
-                         "underneath; fill or drop them explicitly" % (name,))
-    if np.iscomplexobj(a):
-        raise ValueError("%s is complex — coercion to float64 would silently "
-                         "discard the imaginary part; take .real/.imag/abs() "
-                         "explicitly" % (name,))
-    arr = np.ascontiguousarray(a, dtype=np.float64)
-    if not np.isfinite(arr).all():
-        n = int((~np.isfinite(arr)).sum())
-        raise ValueError("%s has %d non-finite value(s) (NaN/Inf) — refusing"
-                         % (name, n))
-    return arr
 
 
 def _require_counts(a, name: str, op: str) -> np.ndarray:
@@ -395,17 +366,6 @@ def _require_cube(a, name: str, op: str) -> np.ndarray:
                          "count cannot be negative"
                          % (op, name, neg, float(arr.min())))
     return arr
-
-
-def _check_mode(mode, allowed, name: str, op: str) -> str:
-    if not isinstance(mode, str):
-        raise ValueError("%s: %s must be one of %r, got %r"
-                         % (op, name, list(allowed), type(mode).__name__))
-    m = mode.strip().lower()
-    if m not in allowed:
-        raise ValueError("%s: %s must be one of %r, got %r"
-                         % (op, name, list(allowed), mode))
-    return m
 
 
 def _pulse_sigma(fwhm_ps, op: str) -> float:

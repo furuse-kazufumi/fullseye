@@ -1001,6 +1001,11 @@ class Camera:
                 return None, {}
             path = self._dir_files[self._dir_pos % len(self._dir_files)]
             self._dir_pos += 1
+            import imgio
+            if imgio._deep_planar_file(path) is not None:    # OpenCV returns memory it never wrote for these
+                import raster
+                im = raster.read_raster(path)[0]
+                return np.moveaxis(im.reshape((-1,) + im.shape[-2:])[:3], 0, -1), {"frame_id": self._dir_pos - 1}
             cv2 = _cv2()
             if cv2 is not None:
                 im = cv2.imread(path, cv2.IMREAD_UNCHANGED)

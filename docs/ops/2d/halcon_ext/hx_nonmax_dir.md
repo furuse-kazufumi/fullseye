@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_halcon_ext]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # hx_nonmax_dir — 2D `halcon_ext` op
@@ -49,10 +49,7 @@ Sobel で ``gx``(列方向)・``gy``(行方向)を取り、振幅 ``hypot(gx, gy
 注意点:
 - 隣接比較は ``np.roll`` なので画像端では反対側の画素と比較される(端 1 画素は信用しない)。
 - 比較が ``>=`` のため、同じ振幅が並ぶ理想的なステップエッジは 2 画素幅で残る(1 画素にはならない)。
-- 現状の実装では 45° と 135° の区分で比較する隣接画素の対が入れ替わっており、斜めのエッジは勾配方向でなく
-エッジに沿った方向で比較される。そのため水平・垂直エッジは細線化されるが、斜めエッジはほとんど細線化されない
-(ぼかした対角ステップエッジで 1400 画素前後がそのまま残る実測)。斜めエッジの細線化が要る場合は ``canny`` や
-``skeleton`` を検討する。
+- 1.3.4 までは 45° と 135° の区分で比較する隣接画素の対が入れ替わっており、斜めのエッジが細線化されなかった。
 
 ``sobel_amp`` のような振幅画像ではなく元の gray 画像を渡す(内部で微分する)。後段は ``hx_close_edges`` /
 ``hx_detect_edge_segments`` / ``threshold``。

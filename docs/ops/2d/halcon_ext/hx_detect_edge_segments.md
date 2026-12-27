@@ -9,7 +9,7 @@ gpu: なし
 examples: [find_ops_by_meaning, gallery2d_halcon_ext]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # hx_detect_edge_segments — 2D `halcon_ext` op
@@ -48,9 +48,7 @@ version: 1.3.4  # fullseye lib version this note was generated for
 - ``b`` → 細長さのしきい値 ``min_ratio = 3 + b*12``(3〜15)。大きいほど真っ直ぐな断片だけ残る。
 - 画素数 5 未満の成分は無条件に捨てる。``λmin`` がほぼ 0(完全な直線)なら比を無限大として採用する。
 
-注意: 直線性の判定は「点群の広がりが 1 軸に偏っているか」であり、曲線でも十分細長ければ通る。細線化段が斜め
-エッジをほとんど細線化しない(``hx_nonmax_dir`` の注記参照)ため、斜めのエッジは幅を持った塊になり固有値比が
-下がって落とされやすい。連結成分単位なので、交差した線は 1 つの成分として比が下がる。後段で線分ごとに扱うなら
+注意: 直線性の判定は「点群の広がりが 1 軸に偏っているか」であり、曲線でも十分細長ければ通る。連結成分単位なので、交差した線は 1 つの成分として比が下がる。後段で線分ごとに扱うなら
 ``hx_region_to_label`` や ``hough_line_trans``。
 
 **何も写っていないフレーム(実測)**: 明るさが一様な画像を入れると、**明るさに関係なく空(全画素が背景 0)**になる。真っ白でも真っ黒でも同じで、明るさそのものでは何も検出しない。

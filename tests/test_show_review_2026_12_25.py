@@ -676,3 +676,15 @@ def test_two_threads_open_one_viewer(alone):
     for one in threads:
         one.join(60)
     assert len(answers) == 3 and all(answers) and len(view.windows()["windows"]) == 3
+
+
+def test_the_path_of_the_socket_fits_with_a_long_temporary_folder():
+    """107 bytes on Linux, 103 on macOS: with a longer path the viewer was started and never answered."""
+    import fullseye_view
+    name = "fullseye-view-" + "a" * 20
+    near = fullseye_view._socket_path("/tmp", 1001, name)
+    assert near == "/tmp/fullseye-1001/" + name
+    long = "/tmp/pytest-of-runner/pytest-0/test_3d_content_in_the_windows0"
+    assert len(long + "/fullseye-1001/" + name) > 107
+    for folder in (long, "/home/" + "\u3042" * 30, "/var/folders/zz/zyxvpxvq6csfxvn_n0000000000000/T"):
+        assert len(os.fsencode(fullseye_view._socket_path(folder, 1001, name))) <= 103

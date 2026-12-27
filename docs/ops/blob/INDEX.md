@@ -1,4 +1,4 @@
-# BLOB operator help — 11 ops in 5 categories
+# BLOB operator help — 15 ops in 5 categories
 
 自動生成(`tools/opdocs.py toc`)。フォルダ階層 `docs/ops/blob/<category>/<op>.md` を走査。
 
@@ -20,9 +20,9 @@
 
 [blob_features](measure/blob_features.md)
 
-### select (2)
+### select (6)
 
-[blob_select](select/blob_select.md) · [blob_select_largest](select/blob_select_largest.md)
+[blob_select](select/blob_select.md) · [blob_select_at](select/blob_select_at.md) · [blob_select_in](select/blob_select_in.md) · [blob_select_largest](select/blob_select_largest.md) · [region_select_at](select/region_select_at.md) · [region_select_in](select/region_select_in.md)
 
 ### split (4)
 

@@ -245,15 +245,18 @@ def fiber_mode_field_diameter(core_radius_um=4.1, v_number=2.2):
     もう 1 つの定義 Petermann I(2 次モーメント、w² = 2∫E² r³ dr / ∫E² r dr)は裾の指数関数を重く数えるので大きく出る
     —— 定義が違えば MFD は 10 % 違う(V = 1.2)ことを隠さないため両方返す。
     返り値: dict(mfd_um, mfd_marcuse_um, relative_difference, mfd_petermann1_um, overlap, u, w)。
+    V が 0.45 をおよそ下回ると LP01 の束縛を倍精度で解けないので ``ValueError``。
     """
     op = "fiber_mode_field_diameter"
     a = _pos(core_radius_um, "core_radius_um", op)
     V = _pos(v_number, "v_number", op)
-    lp = fiber_lp_modes(V, max_modes=1)["modes"]
-    m0 = [d for d in lp if d["l"] == 0 and d["m"] == 1][0]
-    u, w = m0["u"], m0["w"]
+    lp = [d for d in fiber_lp_modes(V, max_modes=1)["modes"] if d["l"] == 0 and d["m"] == 1]
+    if not lp or lp[0]["w"] < 5e-5:                          # V − u ≈ w²/(2V) が倍精度と二分法の端に埋もれる
+        raise ValueError("%s: V = %.4g guides LP01 too weakly for this solver (the field reaches more than 1e4 core "
+                         "radii); use V >= 0.45" % (op, V))
+    u, w = lp[0]["u"], lp[0]["w"]
     r_in = np.linspace(0.0, 1.0, 4001)
-    r_out = 1.0 + np.geomspace(1e-6, 40.0 / max(w, 1e-3), 8001)
+    r_out = 1.0 + np.geomspace(1e-6, 40.0 / w, 8001)
     e = np.concatenate([special.jv(0, u * r_in) / special.jv(0, u), special.kv(0, w * r_out) / special.kv(0, w)])
     r = np.concatenate([r_in, r_out])
     # Use the NumPy 2.0 trapezoidal rule / NumPy 2.0 の台形則を使う。
@@ -263,20 +266,25 @@ def fiber_mode_field_diameter(core_radius_um=4.1, v_number=2.2):
         g = np.exp(-(r / w0) ** 2)
         return trapezoid(e * g * r, r) ** 2 / (ee * trapezoid(g * g * r, r))
 
-    lo, hi = 0.2, 20.0
     gr = (math.sqrt(5.0) - 1.0) / 2.0
-    x1, x2 = hi - gr * (hi - lo), lo + gr * (hi - lo)
-    f1, f2 = overlap(x1), overlap(x2)
-    for _ in range(120):
-        if f1 > f2:
-            hi, x2, f2 = x2, x1, f1
-            x1 = hi - gr * (hi - lo)
-            f1 = overlap(x1)
-        else:
-            lo, x1, f1 = x1, x2, f2
-            x2 = lo + gr * (hi - lo)
-            f2 = overlap(x2)
-    w_best = 0.5 * (lo + hi)
+
+    def search(lo, hi):
+        x1, x2 = hi - gr * (hi - lo), lo + gr * (hi - lo)
+        f1, f2 = overlap(x1), overlap(x2)
+        for _ in range(120):
+            if f1 > f2:
+                hi, x2, f2 = x2, x1, f1
+                x1 = hi - gr * (hi - lo)
+                f1 = overlap(x1)
+            else:
+                lo, x1, f1 = x1, x2, f2
+                x2 = lo + gr * (hi - lo)
+                f2 = overlap(x2)
+        return 0.5 * (lo + hi)
+
+    w_best = search(0.2, 20.0)
+    if w_best > 19.99:                                       # 山が探索範囲の外(弱い導波): 場の広がり 1/w まで探す
+        w_best = search(10.0, 40.0 / w)
     p1 = math.sqrt(2.0 * trapezoid(e * e * r ** 3, r) / ee)
     marc = 2.0 * a * (0.65 + 1.619 * V ** -1.5 + 2.879 * V ** -6)
     mfd = 2.0 * w_best * a

@@ -1077,7 +1077,8 @@ def histogram_data(a: np.ndarray, bins: int = 64) -> tuple:
     x = x[np.isfinite(x)]
     if x.size == 0:
         return np.zeros(bins, int), np.linspace(0.0, 1.0, bins + 1), sampled
-    counts, edges = np.histogram(x, bins=bins)
+    from fullseye_view_levels import histogram
+    counts, edges = histogram(samp, bins)                        # 整数と 8 bit を 0..1 にした値は、境界を値と値の間に置く(偽の穴を作らない)
     return counts, edges, sampled
 
 

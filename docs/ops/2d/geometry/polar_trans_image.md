@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_geometry, poc_allsky_cloud_cover, poc_gear_tooth_metrology]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # polar_trans_image — 2D `geometry` op
@@ -36,7 +36,10 @@ version: 1.3.4  # fullseye lib version this note was generated for
 ## 使い方
 
 直交座標→極座標変換(``cv2.warpPolar``)。画像中心を極の中心、
-``min(H,W)/2`` を最大半径として、円環状の内容を横長の展開図に変換する。
+``min(H,W)/2`` を最大半径として、円環状の内容を展開する。
+**出力の行 = 角度**(0〜2π を H 行、画面上で時計回り)、**列 = 半径**(0〜``min(H,W)/2`` を W 列)
+= OpenCV の並び。中心まわりの輪は**縦の帯**になる。HALCON は幅 = 角度・高さ = 半径
+(半径は 1 行 1 画素)なので、並びを合わせるには転置する。
 未マッピングの画素は 0 埋め(``dst`` を事前ゼロクリアしてから、cv2 が返す
 戻り値を読む ―― ``dst`` バッファ自体を読むと空になることがある実装上の
 注意点がコードコメントに詳しい)。HALCON の ``polar_trans_image``

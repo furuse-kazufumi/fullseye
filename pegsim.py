@@ -59,6 +59,7 @@ import camera
 import imagedraw
 import measure as _fsmeasure
 import render3d
+from arrayform import quat_mul_wxyz as _quat_mul
 
 __all__ = [
     "peg_params", "whitney_clearance", "two_point_depth", "wedging_check", "jamming_diagram", "chamfer_capture",
@@ -766,13 +767,6 @@ def _quat_axis(axis, ang):
     ax = np.asarray(axis, np.float64)
     ax = ax / np.linalg.norm(ax)
     return np.array([math.cos(ang / 2), *(math.sin(ang / 2) * ax)])
-
-
-def _quat_mul(a, b):
-    w1, x1, y1, z1 = a
-    w2, x2, y2, z2 = b
-    return np.array([w1 * w2 - x1 * x2 - y1 * y2 - z1 * z2, w1 * x2 + x1 * w2 + y1 * z2 - z1 * y2,
-                     w1 * y2 - x1 * z2 + y1 * w2 + z1 * x2, w1 * z2 + x1 * y2 - y1 * x2 + z1 * w2])
 
 
 def peg_scene_mjcf(kp=None, lg: float | None = None, offsamples: int = 4, timestep: float = 5e-4) -> str:

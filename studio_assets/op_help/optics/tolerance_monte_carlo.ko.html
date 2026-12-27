@@ -6,7 +6,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>결정적 fail-closed Monte Carlo와 Wilson 95% 수율 구간을 보고한다 -&gt; dict.</p>
 <p>&gt; 아래 상세 설명은 원문입니다 —— 요약과 제목은 번역되어 있습니다.</p>
-<p><code style="color:#22d3bf">histogram_bins</code> is the exact number of bins used for every non-empty sample set.</p>
+<p><code style="color:#22d3bf">histogram_bins</code> is the exact number of bins used for every non-empty sample set. <code style="color:#22d3bf">worst</code> of a criterion is the value farthest outside its limits (or closest to them); without limits the largest spot / wavefront error / absolute distortion, the lowest MTF, the focal length or back focus farthest from nominal. <code style="color:#22d3bf">worst</code> of a compensator is the longest travel, with its sign.</p>
 <p>Raises: ValueError if <code style="color:#22d3bf">histogram_bins</code> is not an integer in 1..10000.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">패밀리 공통 입력 계약(fail-closed)</h3>
 <p>optics 의 모든 연산자는 입력을 검증한 뒤에 계산합니다(조용히 통과시키지 않습니다):</p>

@@ -14,8 +14,8 @@
 <p><b>Auf anderen Bildern</b> (synthetische Szene / Foto / Münzen. Obere Reihe: Eingaben, untere Reihe: deren Ausgaben. Regler auf Standard):</p>
 <p>▸ <a style="color:#17b8a6" href="https://furuse.work/ops/_fig/sk_remove_holes.inputs.jpg">sk_remove_holes: andere Eingaben</a> <span style="color:#8b91a0;font-size:11px">(Doku-Website)</span></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
-<p>Kleine Löcher füllen. Füllt nur die Hintergrundlöcher innerhalb der Vordergrundregion, deren Fläche unter einem Schwellenwert liegt -- größere Löcher (beabsichtigte Öffnungen) bleiben erhalten.</p>
-<p>Entspricht HALCONs <code style="color:#22d3bf">fill_up</code>(Fill up holes in regions.) (Näherung; die HALCON-Version füllt alle Löcher, diese hat einen Flächenfilter). Die Implementierung ist <code style="color:#22d3bf">morphology.remove_small_holes(binm(v), area_threshold=int(8+a*60))</code> - a variiert die Flächenobergrenze der zu füllenden Löcher über 8-68 Pixel. b wird nicht verwendet.</p>
+<p>Kleine Löcher füllen. Füllt nur die Hintergrundlöcher innerhalb der Vordergrundregion, deren Fläche höchstens einen Schwellenwert erreicht (der Wert selbst eingeschlossen) -- größere Löcher (beabsichtigte Öffnungen) bleiben erhalten.</p>
+<p>Entspricht HALCONs <code style="color:#22d3bf">fill_up</code>(Fill up holes in regions.) (Näherung; die HALCON-Version füllt alle Löcher, diese hat einen Flächenfilter). Die Implementierung ist <code style="color:#22d3bf">morphology.remove_small_holes(binm(v), area_threshold=int(8+a*60))</code> - a variiert die Flächenobergrenze der zu füllenden Löcher über 8-68 Pixel. b wird nicht verwendet. Mit scikit-image 0.25 oder älter bleibt ein Loch von genau der Grenzfläche stehen.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_region">Leitfaden zur Familie gallery2d_region</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

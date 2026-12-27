@@ -3,9 +3,9 @@
   "source": "docs/ops/rag_benchmark.json",
   "n_queries": 40,
   "overall": {
-    "search_recall_at_10": 0.6875,
-    "plan_recall_at_10": 0.8625,
-    "executable_plan_recall_at_10": 0.8625
+    "search_recall_at_10": 0.7125,
+    "plan_recall_at_10": 0.8875,
+    "executable_plan_recall_at_10": 0.8875
   },
   "categories": {
     "fast_3d": {
@@ -16,9 +16,9 @@
     },
     "general": {
       "n_queries": 8,
-      "search_recall_at_10": 0.75,
-      "plan_recall_at_10": 0.5,
-      "executable_plan_recall_at_10": 0.5
+      "search_recall_at_10": 0.875,
+      "plan_recall_at_10": 0.625,
+      "executable_plan_recall_at_10": 0.625
     },
     "multi_product": {
       "n_queries": 8,
@@ -400,15 +400,11 @@
       "id": "ge02",
       "category": "general",
       "query": "画像を大津法で二値領域にする",
-      "search_recall_at_10": 0.0,
-      "plan_recall_at_10": 0.0,
-      "executable_plan_recall_at_10": 0.0,
-      "missed_by_search": [
-        "otsu"
-      ],
-      "missed_by_plan": [
-        "otsu"
-      ]
+      "search_recall_at_10": 1.0,
+      "plan_recall_at_10": 1.0,
+      "executable_plan_recall_at_10": 1.0,
+      "missed_by_search": [],
+      "missed_by_plan": []
     },
     {
       "id": "ge03",
@@ -566,14 +562,6 @@
       "query": "구조광 프린지에서 높이 복원",
       "missed_by_search": [
         "decode_fringe"
-      ]
-    },
-    {
-      "id": "ge02",
-      "category": "general",
-      "query": "画像を大津法で二値領域にする",
-      "missed_by_search": [
-        "otsu"
       ]
     },
     {

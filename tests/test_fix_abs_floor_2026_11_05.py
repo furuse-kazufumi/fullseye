@@ -159,11 +159,11 @@ def test_gen_contour_polygon_rounded_xld_scale_equivariant(k):
 
 
 def test_gen_contour_polygon_rounded_xld_repeated_vertex_stays_finite():
-    """重なった頂点(辺の長さ 0)は以前どおり有限(床を外しても 0/0 の NaN を出さない)。"""
+    """重なった頂点(辺の長さ 0)でも有限(0/0 の NaN を出さない)。続けて同じ頂点は 1 つの角として数える。"""
     import contours_xld
     p = np.array([[0.0, 0.0], [0.0, 0.0], [0.0, 10.0], [10.0, 10.0]])
     out = contours_xld.gen_contour_polygon_rounded_xld(p, radius=2.0, n=3)
-    assert out["cs"][0].shape[0] == 4 * 3 + 1
+    assert out["cs"][0].shape[0] == 3 * 3 + 1
     assert np.isfinite(out["cs"][0]).all()
 
 

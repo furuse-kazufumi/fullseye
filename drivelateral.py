@@ -80,6 +80,8 @@ from typing import Dict, Optional
 
 import numpy as np
 
+from geompred import _wrap_low
+
 __all__ = [
     "SOURCES", "G", "ROAD_MIN_RADIUS", "TRANSITION_LENGTH", "MAX_SUPERELEVATION",
     "friction_circle_usage", "curve_speed_limit", "design_min_radius",
@@ -1233,8 +1235,8 @@ ROAD_SURFACE_BATCH_CELLS = 65_536           # [cell] 作業配列の一回の上
 
 
 def _wrap_angle(a):
-    """角を (−π, π] へ。"""
-    return (np.asarray(a, np.float64) + np.pi) % (2.0 * np.pi) - np.pi
+    """角を [−π, π) へ。"""
+    return _wrap_low(np.asarray(a, np.float64), 2.0 * np.pi)
 
 
 def _check_alignment_columns(col, s, chord, op):

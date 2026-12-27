@@ -1,0 +1,33 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">annotate_shapes_layout — SHAPE2D <code style="color:#22d3bf">recognition</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>数据种类</b>:<code style="color:#22d3bf">shapetable</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>调用</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.annotate_shapes_layout(table, names=True, digits=None, font_size=12, font_path=None, margin=0)</code>(要直接调用实现,<code style="color:#22d3bf">import shapedraw; shapedraw.annotate_shapes_layout(table, names=True, digits=None, font_size=12, font_path=None, margin=0)</code>;从台账取用则 <code style="color:#22d3bf">opsshape2d.get(&quot;annotate_shapes_layout&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>:无(仅 CPU 参考实现)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
+<p>只决定形状表的名称和尺寸放在何处(table)；绘制由 annotate_shapes 完成。</p>
+<p>&gt; 以下的详细说明为原文 —— 摘要与标题已翻译。</p>
+<p>Decide where every name, size, leader and dimension line goes; nothing is drawn. 文字の枠は互いに重ならず、引き出し線は文字と他の引き出し線を横切らない。形の線は、避けられる限り避ける。</p>
+<p>何を書くか: 同じ寸法の組は代表の 1 つに <code style="color:#22d3bf">4x Ø30.0</code> と書き、残りは名前だけにする。いちばん外側の長方形・輪郭は縦横を寸法線で、格子と等間隔の並びはピッチを寸法線で書く。確かさが <code style="color:#22d3bf">low</code> の形は名前に <code style="color:#22d3bf">?</code> を付ける。</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>names : False なら名前(C1 …)を書かず、寸法だけにする。</p>
+<p>digits : 寸法の小数の桁。None なら 1 画素の 1/10 が見える桁。</p>
+<p>font_size, font_path : 文字(<code style="color:#22d3bf">annotate.measure_text</code> と同じ)。</p>
+<p>margin : 画像の外側に足す余白 [px]。部品が画面いっぱいで置き場が無い時に増やす。</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
+<p>dict: <code style="color:#22d3bf">image_shape</code>(余白を含む)、<code style="color:#22d3bf">margin</code>、<code style="color:#22d3bf">labels</code>(<code style="color:#22d3bf">id</code>・<code style="color:#22d3bf">text</code>・<code style="color:#22d3bf">box</code> = [x, y, 幅, 高さ]・ <code style="color:#22d3bf">leader</code> = [始点, 終点] か None)、<code style="color:#22d3bf">dimensions</code>(<code style="color:#22d3bf">id</code>・<code style="color:#22d3bf">text</code>・<code style="color:#22d3bf">value</code>・<code style="color:#22d3bf">box</code>・<code style="color:#22d3bf">p0</code>・<code style="color:#22d3bf">p1</code>・ <code style="color:#22d3bf">line</code>)、<code style="color:#22d3bf">rings</code>(円周に並ぶ組のピッチ円)、<code style="color:#22d3bf">unplaced</code>(置けなかった物の <code style="color:#22d3bf">id</code> と <code style="color:#22d3bf">text</code>)、<code style="color:#22d3bf">font_size</code>。座標は余白を足した後の画像の画素。</p>
+<p>Raises: ValueError(表でない、行の欄が足りない、margin が負、文字の部品が無い)。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideshape2d:shape_description_2d">shape_description_2d 族使用指南</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>
+<p style="margin:2px 0 2px 12px">• 示例数据目录(下载 URL / 许可证) —— 2-D 用 skimage.data(BSD/公有领域)加合成图,3-D 给出真实数据源(Stanford/PDS 等)的下载 URL。</p>
+<p style="margin:2px 0 2px 12px">• 算子来历与参考文献 —— 该算子族所依据的研究/方法出处。</p>
+<p style="margin:2px 0 2px 12px">• 算法的正典(作者、年份)与用途见上面的<b>族使用指南</b>。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">可运行的示例(实际调用该算子并已验证的样例)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:shape_recognition_redraw">shape_recognition_redraw</a> — <code style="color:#22d3bf">py -3.11 examples/shape_recognition_redraw.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">类型可衔接的下一个算子(可接受 <code style="color:#22d3bf">table</code> 作为输入)</h3>
+<p><a style="color:#22d3bf" href="opshape2d:from_xld">from_xld</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同类别(<code style="color:#22d3bf">recognition</code>)</h3>
+<p><a style="color:#22d3bf" href="opshape2d:detect_shapes">detect_shapes</a> · <a style="color:#22d3bf" href="opshape2d:shapes_relations">shapes_relations</a> · <a style="color:#22d3bf" href="opshape2d:shapes_image">shapes_image</a> · <a style="color:#22d3bf" href="opshape2d:shapes_text">shapes_text</a> · <a style="color:#22d3bf" href="opshape2d:annotate_shapes">annotate_shapes</a> · <a style="color:#22d3bf" href="opshape2d:shapes_drawing">shapes_drawing</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: shapedraw.py — SHAPE2D 算子登记表。本条目由 <code style="color:#22d3bf">tools/opdocs.py md</code> 自动生成(请勿手工编辑)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

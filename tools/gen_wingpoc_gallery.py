@@ -40,6 +40,7 @@ _ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, _ROOT)
 sys.path.insert(0, os.path.join(_ROOT, "tools"))
 from exhibit_glossary import glossary_line, load_glossary
+from md_prose_links import escape as escape_prose_links
 import share_alike
 
 EXHIBITS = os.path.join(_ROOT, "docs", "articles", "exhibits")
@@ -765,7 +766,9 @@ def main() -> int:
             if p["kind"] != "generated":
                 continue
             out.append((part_path(p["slug"], lang), build_part(p, lang, cap, byid, nos)))
-        for path, text in out:
+        for path, raw in out:
+            # ``真の減肉 [mm](縦 = …)`` がサイトでリンクに化けないようにする
+            text = escape_prose_links(raw)
             if _LOCAL.search(text):
                 raise BuildError("ローカルパスが混ざっている: %s" % path)
             cur = io.open(path, encoding="utf-8").read() if os.path.exists(path) else None

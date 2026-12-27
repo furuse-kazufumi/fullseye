@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_lens_file_roundtrip, poc_lens_solves_afocal, poc_zoom_configurations]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # lens_file_write — OPTICS `lensfile` op
@@ -38,14 +38,16 @@ text that diffs well) or ``"utf-16"`` (with byte-order mark, what current
 design programs save). Media: an ``(n_d, V_d)`` pair or a plain index becomes
 a model glass, a catalogue name or ``.agf`` record its name with n_d / V_d
 on the line; a custom Sellmeier medium without a catalogue name is refused
-(a reader could not resolve it). *system* may also be a
+(a reader could not resolve it). A named glass whose index was altered (an offset, other Sellmeier
+constants) is written as the model glass of its n_d / V_d, or refused when both that model and the
+unaltered catalogue glass miss its index by more than 1e-4 at a wavelength of the file. *system* may also be a
 ``raytrace3d.noncoaxial_system`` (the prescription is then optional): its break
 and return elements become ``COORDBRK`` surfaces (order flag 0 / 1 for the
 tracer's "xyz" / "zyx" breaks), an entrance-pupil diameter is recomputed from the stop radius.
 Refused: a beamsplitter surface, a per-surface decenter / tilt (put a break
 around it), a tilted image or object plane, a return across an odd number of
 reflections or one that would need a negative thickness. A coaxial
-``raytrace.lens_system`` with tilted / decentred surfaces is still refused.
+``raytrace.lens_system`` with tilted / decentred surfaces or a surface irregularity (``zernike_sag``) is refused.
 
 A *system* (or a prescription's system) that carries ``configurations`` is written as a multi-
 configuration file: configuration 1 as the surface blocks, then ``MNUM`` and one row per varying

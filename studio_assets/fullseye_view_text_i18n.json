@@ -1,0 +1,541 @@
+{
+ "_note": "Words of the text, table, number and graph windows (fullseye_view_text.py). The English text is the key; a missing key falls back to the picture window and then to English.",
+ "strings": {
+  "OK": {
+   "ja": "OK",
+   "zh": "合格",
+   "tw": "合格",
+   "ko": "합격",
+   "de": "i. O.",
+   "hi": "ठीक"
+  },
+  "not OK": {
+   "ja": "NG",
+   "zh": "不合格",
+   "tw": "不合格",
+   "ko": "불합격",
+   "de": "n. i. O.",
+   "hi": "ठीक नहीं"
+  },
+  "warning": {
+   "ja": "注意",
+   "zh": "警告",
+   "tw": "警告",
+   "ko": "주의",
+   "de": "Warnung",
+   "hi": "चेतावनी"
+  },
+  "error": {
+   "ja": "エラー",
+   "zh": "错误",
+   "tw": "錯誤",
+   "ko": "오류",
+   "de": "Fehler",
+   "hi": "त्रुटि"
+  },
+  "Result": {
+   "ja": "判定",
+   "zh": "判定",
+   "tw": "判定",
+   "ko": "판정",
+   "de": "Ergebnis",
+   "hi": "परिणाम"
+  },
+  "Name": {
+   "ja": "名前",
+   "zh": "名称",
+   "tw": "名稱",
+   "ko": "이름",
+   "de": "Name",
+   "hi": "नाम"
+  },
+  "Value": {
+   "ja": "値",
+   "zh": "数值",
+   "tw": "數值",
+   "ko": "값",
+   "de": "Wert",
+   "hi": "मान"
+  },
+  "Unit": {
+   "ja": "単位",
+   "zh": "单位",
+   "tw": "單位",
+   "ko": "단위",
+   "de": "Einheit",
+   "hi": "इकाई"
+  },
+  "Minimum": {
+   "ja": "下限",
+   "zh": "下限",
+   "tw": "下限",
+   "ko": "하한",
+   "de": "Minimum",
+   "hi": "न्यूनतम"
+  },
+  "Maximum": {
+   "ja": "上限",
+   "zh": "上限",
+   "tw": "上限",
+   "ko": "상한",
+   "de": "Maximum",
+   "hi": "अधिकतम"
+  },
+  "Larger text": {
+   "ja": "文字を大きく",
+   "zh": "放大文字",
+   "tw": "放大文字",
+   "ko": "글자 크게",
+   "de": "Größere Schrift",
+   "hi": "अक्षर बड़े करें"
+  },
+  "Smaller text": {
+   "ja": "文字を小さく",
+   "zh": "缩小文字",
+   "tw": "縮小文字",
+   "ko": "글자 작게",
+   "de": "Kleinere Schrift",
+   "hi": "अक्षर छोटे करें"
+  },
+  "Normal text size": {
+   "ja": "文字を標準の大きさに",
+   "zh": "恢复标准文字大小",
+   "tw": "恢復標準文字大小",
+   "ko": "글자 크기 원래대로",
+   "de": "Normale Schriftgröße",
+   "hi": "सामान्य अक्षर आकार"
+  },
+  "Select all": {
+   "ja": "すべて選択",
+   "zh": "全选",
+   "tw": "全選",
+   "ko": "모두 선택",
+   "de": "Alles auswählen",
+   "hi": "सब चुनें"
+  },
+  "Select column": {
+   "ja": "列を選択",
+   "zh": "选择列",
+   "tw": "選取欄",
+   "ko": "열 선택",
+   "de": "Spalte auswählen",
+   "hi": "कॉलम चुनें"
+  },
+  "Original order": {
+   "ja": "元の順に戻す",
+   "zh": "恢复原始顺序",
+   "tw": "恢復原始順序",
+   "ko": "원래 순서로",
+   "de": "Ursprüngliche Reihenfolge",
+   "hi": "मूल क्रम"
+  },
+  "Copy text with its colours": {
+   "ja": "色つきの文字としてコピー",
+   "zh": "复制带颜色的文字",
+   "tw": "複製帶顏色的文字",
+   "ko": "색이 있는 글자로 복사",
+   "de": "Text mit Farben kopieren",
+   "hi": "रंगों सहित पाठ कॉपी करें"
+  },
+  "Copy the text, or the selected part of it": {
+   "ja": "文字をコピー(選択があればその部分)",
+   "zh": "复制文字(有选择时只复制所选部分)",
+   "tw": "複製文字(有選取時只複製選取部分)",
+   "ko": "글자 복사(선택한 부분이 있으면 그 부분)",
+   "de": "Den Text oder den ausgewählten Teil kopieren",
+   "hi": "पाठ या उसका चुना हुआ भाग कॉपी करें"
+  },
+  "Copy as plain text": {
+   "ja": "文字だけをコピー",
+   "zh": "复制为纯文本",
+   "tw": "複製為純文字",
+   "ko": "글자만 복사",
+   "de": "Als reinen Text kopieren",
+   "hi": "केवल सादा पाठ कॉपी करें"
+  },
+  "Copy as text": {
+   "ja": "文字としてコピー",
+   "zh": "复制为文字",
+   "tw": "複製為文字",
+   "ko": "글자로 복사",
+   "de": "Als Text kopieren",
+   "hi": "पाठ के रूप में कॉपी करें"
+  },
+  "Copy names, values and units as text and as cells": {
+   "ja": "名前・値・単位を文字とセルでコピー",
+   "zh": "将名称、数值和单位复制为文字和单元格",
+   "tw": "將名稱、數值與單位複製為文字和儲存格",
+   "ko": "이름·값·단위를 글자와 셀로 복사",
+   "de": "Namen, Werte und Einheiten als Text und als Zellen kopieren",
+   "hi": "नाम, मान और इकाइयाँ पाठ और सेल के रूप में कॉपी करें"
+  },
+  "Copy as cells (Excel)": {
+   "ja": "セルとしてコピー(Excel)",
+   "zh": "复制为单元格(Excel)",
+   "tw": "複製為儲存格(Excel)",
+   "ko": "셀로 복사(Excel)",
+   "de": "Als Zellen kopieren (Excel)",
+   "hi": "सेल के रूप में कॉपी करें (Excel)"
+  },
+  "Copy the table, or the selected cells, for Excel": {
+   "ja": "表をExcel用にコピー(選択があればそのセル)",
+   "zh": "复制表格供 Excel 使用(有选择时只复制所选单元格)",
+   "tw": "複製表格供 Excel 使用(有選取時只複製選取的儲存格)",
+   "ko": "표를 Excel용으로 복사(선택한 셀이 있으면 그 셀)",
+   "de": "Die Tabelle oder die ausgewählten Zellen für Excel kopieren",
+   "hi": "तालिका या चुने हुए सेल Excel के लिए कॉपी करें"
+  },
+  "Copy the values as cells (Excel)": {
+   "ja": "値をセルとしてコピー(Excel)",
+   "zh": "将数值复制为单元格(Excel)",
+   "tw": "將數值複製為儲存格(Excel)",
+   "ko": "값을 셀로 복사(Excel)",
+   "de": "Die Werte als Zellen kopieren (Excel)",
+   "hi": "मान सेल के रूप में कॉपी करें (Excel)"
+  },
+  "Copy as TSV": {
+   "ja": "TSVとしてコピー",
+   "zh": "复制为 TSV",
+   "tw": "複製為 TSV",
+   "ko": "TSV로 복사",
+   "de": "Als TSV kopieren",
+   "hi": "TSV के रूप में कॉपी करें"
+  },
+  "Copy as table (Word, PowerPoint)": {
+   "ja": "表としてコピー(Word・PowerPoint)",
+   "zh": "复制为表格(Word、PowerPoint)",
+   "tw": "複製為表格(Word、PowerPoint)",
+   "ko": "표로 복사(Word, PowerPoint)",
+   "de": "Als Tabelle kopieren (Word, PowerPoint)",
+   "hi": "तालिका के रूप में कॉपी करें (Word, PowerPoint)"
+  },
+  "Copy as picture": {
+   "ja": "画像としてコピー",
+   "zh": "复制为图片",
+   "tw": "複製為圖片",
+   "ko": "그림으로 복사",
+   "de": "Als Bild kopieren",
+   "hi": "चित्र के रूप में कॉपी करें"
+  },
+  "Copy as picture, light colours": {
+   "ja": "明るい配色の画像としてコピー",
+   "zh": "复制为浅色图片",
+   "tw": "複製為淺色圖片",
+   "ko": "밝은 색 그림으로 복사",
+   "de": "Als Bild in hellen Farben kopieren",
+   "hi": "हल्के रंगों वाले चित्र के रूप में कॉपी करें"
+  },
+  "Copy graph as picture": {
+   "ja": "グラフを画像としてコピー",
+   "zh": "将图表复制为图片",
+   "tw": "將圖表複製為圖片",
+   "ko": "그래프를 그림으로 복사",
+   "de": "Diagramm als Bild kopieren",
+   "hi": "ग्राफ़ को चित्र के रूप में कॉपी करें"
+  },
+  "Copy the graph as a picture": {
+   "ja": "グラフを画像としてコピー",
+   "zh": "将图表复制为图片",
+   "tw": "將圖表複製為圖片",
+   "ko": "그래프를 그림으로 복사",
+   "de": "Das Diagramm als Bild kopieren",
+   "hi": "ग्राफ़ को चित्र के रूप में कॉपी करें"
+  },
+  "Save text…": {
+   "ja": "文字を保存…",
+   "zh": "保存文字…",
+   "tw": "儲存文字…",
+   "ko": "글자 저장…",
+   "de": "Text speichern…",
+   "hi": "पाठ सहेजें…"
+  },
+  "Save table…": {
+   "ja": "表を保存…",
+   "zh": "保存表格…",
+   "tw": "儲存表格…",
+   "ko": "표 저장…",
+   "de": "Tabelle speichern…",
+   "hi": "तालिका सहेजें…"
+  },
+  "Save picture…": {
+   "ja": "画像を保存…",
+   "zh": "保存图片…",
+   "tw": "儲存圖片…",
+   "ko": "그림 저장…",
+   "de": "Bild speichern…",
+   "hi": "चित्र सहेजें…"
+  },
+  "Save graph…": {
+   "ja": "グラフを保存…",
+   "zh": "保存图表…",
+   "tw": "儲存圖表…",
+   "ko": "그래프 저장…",
+   "de": "Diagramm speichern…",
+   "hi": "ग्राफ़ सहेजें…"
+  },
+  "copied": {
+   "ja": "コピーしました",
+   "zh": "已复制",
+   "tw": "已複製",
+   "ko": "복사했습니다",
+   "de": "kopiert",
+   "hi": "कॉपी किया गया"
+  },
+  "copied as plain text": {
+   "ja": "文字だけをコピーしました",
+   "zh": "已复制为纯文本",
+   "tw": "已複製為純文字",
+   "ko": "글자만 복사했습니다",
+   "de": "als reiner Text kopiert",
+   "hi": "सादे पाठ के रूप में कॉपी किया गया"
+  },
+  "copied as Markdown": {
+   "ja": "Markdownでコピーしました",
+   "zh": "已复制为 Markdown",
+   "tw": "已複製為 Markdown",
+   "ko": "Markdown으로 복사했습니다",
+   "de": "als Markdown kopiert",
+   "hi": "Markdown के रूप में कॉपी किया गया"
+  },
+  "copied as a picture": {
+   "ja": "画像としてコピーしました",
+   "zh": "已复制为图片",
+   "tw": "已複製為圖片",
+   "ko": "그림으로 복사했습니다",
+   "de": "als Bild kopiert",
+   "hi": "चित्र के रूप में कॉपी किया गया"
+  },
+  "only the visible part, the whole is too long": {
+   "ja": "長すぎるため、見えている範囲だけです",
+   "zh": "内容过长,仅复制可见部分",
+   "tw": "內容過長,僅複製可見部分",
+   "ko": "너무 길어서 보이는 부분만입니다",
+   "de": "nur der sichtbare Teil, das Ganze ist zu lang",
+   "hi": "केवल दिख रहा भाग, पूरा बहुत लंबा है"
+  },
+  "the selected part": {
+   "ja": "選択した部分",
+   "zh": "所选部分",
+   "tw": "選取部分",
+   "ko": "선택한 부분",
+   "de": "der ausgewählte Teil",
+   "hi": "चुना हुआ भाग"
+  },
+  "not copied: %s": {
+   "ja": "コピーできませんでした: %s",
+   "zh": "未能复制: %s",
+   "tw": "無法複製: %s",
+   "ko": "복사하지 못했습니다: %s",
+   "de": "nicht kopiert: %s",
+   "hi": "कॉपी नहीं हुआ: %s"
+  },
+  "saved: %s": {
+   "ja": "保存しました: %s",
+   "zh": "已保存: %s",
+   "tw": "已儲存: %s",
+   "ko": "저장했습니다: %s",
+   "de": "gespeichert: %s",
+   "hi": "सहेजा गया: %s"
+  },
+  "not saved: %s": {
+   "ja": "保存できませんでした: %s",
+   "zh": "未能保存: %s",
+   "tw": "無法儲存: %s",
+   "ko": "저장하지 못했습니다: %s",
+   "de": "nicht gespeichert: %s",
+   "hi": "सहेजा नहीं गया: %s"
+  },
+  "%s lines": {
+   "ja": "%s 行",
+   "zh": "%s 行",
+   "tw": "%s 行",
+   "ko": "%s줄",
+   "de": "%s Zeilen",
+   "hi": "%s पंक्तियाँ"
+  },
+  "the first %s lines were left out": {
+   "ja": "最初の %s 行は省きました",
+   "zh": "已省略前 %s 行",
+   "tw": "已省略前 %s 行",
+   "ko": "앞의 %s줄은 생략했습니다",
+   "de": "die ersten %s Zeilen fehlen",
+   "hi": "पहली %s पंक्तियाँ छोड़ दी गईं"
+  },
+  "%s characters selected": {
+   "ja": "%s 文字を選択",
+   "zh": "已选 %s 个字符",
+   "tw": "已選 %s 個字元",
+   "ko": "%s자 선택",
+   "de": "%s Zeichen ausgewählt",
+   "hi": "%s अक्षर चुने गए"
+  },
+  "no rows": {
+   "ja": "行がありません",
+   "zh": "没有行",
+   "tw": "沒有列",
+   "ko": "행이 없습니다",
+   "de": "keine Zeilen",
+   "hi": "कोई पंक्ति नहीं"
+  },
+  "%s rows × %s columns": {
+   "ja": "%s 行 × %s 列",
+   "zh": "%s 行 × %s 列",
+   "tw": "%s 列 × %s 欄",
+   "ko": "%s행 × %s열",
+   "de": "%s Zeilen × %s Spalten",
+   "hi": "%s पंक्तियाँ × %s कॉलम"
+  },
+  "%s cells selected": {
+   "ja": "%s セルを選択",
+   "zh": "已选 %s 个单元格",
+   "tw": "已選 %s 個儲存格",
+   "ko": "셀 %s개 선택",
+   "de": "%s Zellen ausgewählt",
+   "hi": "%s सेल चुने गए"
+  },
+  "%s cells": {
+   "ja": "%s セル",
+   "zh": "%s 个单元格",
+   "tw": "%s 個儲存格",
+   "ko": "셀 %s개",
+   "de": "%s Zellen",
+   "hi": "%s सेल"
+  },
+  "sum %s": {
+   "ja": "合計 %s",
+   "zh": "总和 %s",
+   "tw": "總和 %s",
+   "ko": "합계 %s",
+   "de": "Summe %s",
+   "hi": "योग %s"
+  },
+  "mean %s": {
+   "ja": "平均 %s",
+   "zh": "平均 %s",
+   "tw": "平均 %s",
+   "ko": "평균 %s",
+   "de": "Mittel %s",
+   "hi": "औसत %s"
+  },
+  "sorted by %s": {
+   "ja": "%s の順",
+   "zh": "按 %s 排序",
+   "tw": "依 %s 排序",
+   "ko": "%s 순",
+   "de": "sortiert nach %s",
+   "hi": "%s के क्रम में"
+  },
+  "%s cells are too many for a table in a document: select a part": {
+   "ja": "%s セルは文書の表には多すぎます。一部を選んでください",
+   "zh": "%s 个单元格对文档表格来说太多,请选择一部分",
+   "tw": "%s 個儲存格對文件表格來說太多,請選取一部分",
+   "ko": "셀 %s개는 문서의 표로는 너무 많습니다. 일부를 선택하세요",
+   "de": "%s Zellen sind zu viele für eine Tabelle im Dokument: bitte einen Teil auswählen",
+   "hi": "दस्तावेज़ की तालिका के लिए %s सेल बहुत अधिक हैं: एक भाग चुनें"
+  },
+  "there is no number to judge": {
+   "ja": "判定できる数値がありません",
+   "zh": "没有可判定的数值",
+   "tw": "沒有可判定的數值",
+   "ko": "판정할 수치가 없습니다",
+   "de": "keine Zahl zum Beurteilen",
+   "hi": "जाँचने के लिए कोई संख्या नहीं है"
+  },
+  "%s is below the limit %s": {
+   "ja": "%s は下限 %s より小さい",
+   "zh": "%s 低于下限 %s",
+   "tw": "%s 低於下限 %s",
+   "ko": "%s: 하한 %s보다 작음",
+   "de": "%s liegt unter der Grenze %s",
+   "hi": "%s निचली सीमा %s से कम है"
+  },
+  "%s is above the limit %s": {
+   "ja": "%s は上限 %s より大きい",
+   "zh": "%s 高于上限 %s",
+   "tw": "%s 高於上限 %s",
+   "ko": "%s: 상한 %s보다 큼",
+   "de": "%s liegt über der Grenze %s",
+   "hi": "%s ऊपरी सीमा %s से अधिक है"
+  },
+  "%s values": {
+   "ja": "値 %s 個",
+   "zh": "%s 个数值",
+   "tw": "%s 個數值",
+   "ko": "값 %s개",
+   "de": "%s Werte",
+   "hi": "%s मान"
+  },
+  "no finite values": {
+   "ja": "有限の値がありません",
+   "zh": "没有有限数值",
+   "tw": "沒有有限數值",
+   "ko": "유한한 값이 없습니다",
+   "de": "keine endlichen Werte",
+   "hi": "कोई परिमित मान नहीं"
+  },
+  "drawn against the row number": {
+   "ja": "横軸は行番号",
+   "zh": "横轴为行号",
+   "tw": "橫軸為列號",
+   "ko": "가로축은 행 번호",
+   "de": "über der Zeilennummer gezeichnet",
+   "hi": "क्षैतिज अक्ष पंक्ति संख्या है"
+  },
+  "not drawn: %s": {
+   "ja": "描いていない列: %s",
+   "zh": "未绘制: %s",
+   "tw": "未繪製: %s",
+   "ko": "그리지 않음: %s",
+   "de": "nicht gezeichnet: %s",
+   "hi": "नहीं बनाया गया: %s"
+  },
+  "rows without a readable time: %s": {
+   "ja": "時刻を読めない行: %s",
+   "zh": "时间无法读取的行: %s",
+   "tw": "時間無法讀取的列: %s",
+   "ko": "시각을 읽을 수 없는 행: %s",
+   "de": "Zeilen ohne lesbare Zeit: %s",
+   "hi": "बिना पढ़े जा सकने वाले समय की पंक्तियाँ: %s"
+  },
+  "%s values in %s bins": {
+   "ja": "値 %s 個を %s 区間に",
+   "zh": "%s 个数值, 分为 %s 组",
+   "tw": "%s 個數值, 分為 %s 組",
+   "ko": "값 %s개, 구간 %s개",
+   "de": "%s Werte in %s Klassen",
+   "hi": "%s मान, %s वर्गों में"
+  },
+  "values outside of the bins: %s": {
+   "ja": "区間の外の値: %s",
+   "zh": "分组之外的数值: %s",
+   "tw": "分組之外的數值: %s",
+   "ko": "구간 밖의 값: %s",
+   "de": "Werte außerhalb der Klassen: %s",
+   "hi": "वर्गों के बाहर के मान: %s"
+  },
+  "row": {
+   "ja": "行",
+   "zh": "行",
+   "tw": "列",
+   "ko": "행",
+   "de": "Zeile",
+   "hi": "पंक्ति"
+  },
+  "cells without a number: %s (%s)": {
+   "ja": "数値のないセル: %s (%s)",
+   "zh": "没有数值的单元格: %s (%s)",
+   "tw": "沒有數值的儲存格: %s (%s)",
+   "ko": "수치가 없는 셀: %s (%s)",
+   "de": "Zellen ohne Zahl: %s (%s)",
+   "hi": "बिना संख्या वाले सेल: %s (%s)"
+  },
+  "times not understood, drawn at equal distances": {
+   "ja": "時刻を読めないため等間隔で描画",
+   "zh": "无法识别时间,按等间距绘制",
+   "tw": "無法辨識時間,以等間距繪製",
+   "ko": "시각을 알 수 없어 같은 간격으로 그림",
+   "de": "Zeiten nicht verstanden, in gleichen Abständen gezeichnet",
+   "hi": "समय समझ में नहीं आया, समान दूरी पर बनाया गया"
+  }
+ }
+}

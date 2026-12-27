@@ -333,7 +333,8 @@ class HandleStore:
             return False
         return any(real == r or real.startswith(r + os.sep) for r in self.roots)
 
-    def _check_path(self, path: str) -> str:
+    def _check_path(self, path: str, endings: tuple[str, ...] = IMAGE_EXT) -> str:
+        """The real path of a file under the roots with one of the *endings* (those of pictures, or for showing only others)."""
         if not isinstance(path, str) or not path.strip():
             raise HandleError("path が空")
         try:
@@ -349,10 +350,10 @@ class HandleStore:
             raise HandleError(
                 "根の外のパスは読まない: %s(読めるのは <root> の下だけ。"
                 "FULLSEYE_MCP_ROOT で根を足せる)" % self.display_path(real))
-        if os.path.splitext(real)[1].lower() not in IMAGE_EXT:
-            raise HandleError("読める拡張子は %s: %s%s" % (IMAGE_EXT, self.display_path(real), self._nearby(path)))
+        if not real.lower().endswith(tuple(endings)):
+            raise HandleError("読める拡張子は %s: %s%s" % (endings, self.display_path(real), self._nearby(path)))
         if not os.path.isfile(real):
-            raise HandleError("ファイルが無い: %s%s" % (self.display_path(real), self._nearby(path)))
+            raise HandleError("ファイルが無い: %s%s" % (self.display_path(real), self._nearby(path) if endings is IMAGE_EXT else ""))
         return real
 
     def root_files(self, limit: int = 200) -> list[str]:

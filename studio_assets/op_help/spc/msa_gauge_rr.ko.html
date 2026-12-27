@@ -6,7 +6,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>분산분석법에 의한 게이지 반복성·재현성(R&amp;R) (<code style="color:#22d3bf">table</code>).</p>
 <p>반복성 EV(같은 사람이 같은 물건을 다시 측정했을 때의 흩어짐), 재현성 AV(사람이바뀌었을 때의 흩어짐. 교호작용 포함), 그 합성 GRR, 부품 간 PV, 총변동 TV, <code style="color:#22d3bf">%GRR = 100 GRR/TV</code>, 구별 가능한 계급 수 <code style="color:#22d3bf">ndc = 1.41 PV/GRR</code>.</p>
-<p>*tolerance* 를 넘기면 공차에 대한 비 <code style="color:#22d3bf">%tolerance = 100 GRR/tolerance</code> 도 반환한다.</p>
+<p>*tolerance*(공차의 전체 폭 = 상한 − 하한)를 넘기면 측정의 퍼짐 6 GRR 의 공차에 대한 비 <code style="color:#22d3bf">%tolerance = 100 · 6 GRR/tolerance</code> 도 반환한다(GRR 은 표준편차). 흔히 쓰는 10 % / 30 % 기준은 이 값에 대한 것이다. ★1.3.4 까지는 6 이 빠져 6 분의 1 의 값이었다.</p>
 <p>★분산 성분은 <b>균형 교차 설계의 기대 평균제곱</b>으로부터 구한다:</p>
 <p>var_repeat = MS_err</p>
 <p>var_inter  = (MS_inter - MS_err) / r</p>

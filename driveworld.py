@@ -399,8 +399,9 @@ def _empty_world() -> dict:
 
 def world_add(world: dict, V, F, label: int, color, *, name: str = "", pose=None, extra=None) -> int:
     """世界に三角形の束を足す(索引をずらして連結)。返り値 = objects の索引。color は (3,) か (M, 3)。"""
+    from mesh import _integer_faces
     V = np.asarray(V, np.float64)
-    F = np.asarray(F, np.int64)
+    F = _integer_faces(F, "F", "world_add")               # 1.9 を黙って 1 にしない
     if V.ndim != 2 or V.shape[1] != 3 or F.ndim != 2 or F.shape[1] != 3:
         raise ValueError("V は (N,3)、F は (M,3)")
     if len(F) and (F.min() < 0 or F.max() >= len(V)):

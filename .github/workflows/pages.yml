@@ -73,19 +73,27 @@ jobs:
         run: >
           python3 tools/pages_site.py prune --site _site --apply
           --report-json pages-prune.json --summary-md "$GITHUB_STEP_SUMMARY"
+      # examples/ などリポジトリには在ってサイトに無い物へのリンク(2026-12-27 に 6,519 本)を、サイトの html の中でだけ
+      # GitHub の URL に書き換える。md は相対リンクのまま。取り出しは docs と tools だけなので、全体の一覧は git の木から取る。
+      - name: Point links to repository files at GitHub
+        run: |
+          git ls-tree -r -z --name-only HEAD > repo-files.txt
+          python3 tools/pages_site.py links --site _site --apply --built-list pages-built.txt \
+            --repo-list repo-files.txt --report-json pages-links.json --summary-md "$GITHUB_STEP_SUMMARY"
+      # 門 6: 切れた内部リンクが 0 本。門 8: そのうちリポジトリにも無い所へのリンクが 0 本。
       # 門 4: サイト内を指す stylesheet・script・アイコン(rel=icon / apple-touch-icon)が全部在り、
       # /fullseye/ 前置のページが 0(baseurl が倒れた印)。
-      # 門 5: repo にも無い assets への参照が 0 件(PR #303 の run の実物で 0 件。assets 以外の切れた内部リンクは報告だけ)。
+      # 門 5: repo にも無い assets への参照が 0 件(PR #303 の run の実物で 0 件。assets 以外は門 6 と門 8)。
       # 要約に index.html と view2026/index.html の組み方の見本(CSS とアイコンの href・canonical・og:url・title・generator)。
       # 門 1: repo にある assets への参照が全部サイトに在る(repo にあっても組んだ直後の一覧に無いもの =
       # Jekyll が配信しない _ 始まりの名前は報告だけ。実物で 7 件、articles/index.html の _*_snippet.md)。門 2: 総量が GitHub の上限 1 GB 以下
       # (この数は上限から決めた。結果を見て動かさない。tar の見出しの見積もり = ファイル数 × 1024 B を足して比べる)。門 3: 空を通さない床 = 2026-11-11 に実物
       # (8bc7ab22f7 を GitHub が組んだ _site)で測った値のおよそ半分(html 4,456 ページ →
       # 2200、残った assets 800 本 → 400)。実物での余裕は 1 GB まで 99.2 MiB(896,000,530 B)。
-      - name: Check the pruned site (gates 1-5)
+      - name: Check the pruned site (gates 1-8)
         run: >
           python3 tools/pages_site.py check --site _site --source-docs docs --built-list pages-built.txt
-          --max-bytes 1000000000 --min-pages 2200 --min-kept-assets 400
+          --repo-list repo-files.txt --max-bytes 1000000000 --min-pages 2200 --min-kept-assets 400
           --report-json pages-check.json --summary-md "$GITHUB_STEP_SUMMARY"
       # 消した一覧と門の結果(JSON)を残す。門が落ちた run でも見られるように always()。
       - name: Upload the prune/check reports
@@ -96,6 +104,7 @@ jobs:
           path: |
             pages-built.txt
             pages-prune.json
+            pages-links.json
             pages-check.json
           if-no-files-found: ignore
           retention-days: 14

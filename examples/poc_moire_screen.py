@@ -614,11 +614,12 @@ def section8_tool_gaps():
     assert rp_h.ndim == 2 and rp_h.shape[0] == 2, rp_h.shape        # (freqs, power)
     peak_h = float(rp_h[0, int(np.argmax(rp_h[1]))])
     peak_d = float(rp_d[0, int(np.argmax(rp_d[1]))])
-    assert abs(peak_h - peak_d) < 1e-12, (peak_h, peak_d)
+    # 0.05 cyc/px は 512 px の DFT では 25.6 本目で、2 つのビンの間。向きで隣のビンに分かれうる
+    assert max(abs(peak_h - f0), abs(peak_d - f0)) < rp_h[0, 1], (peak_h, peak_d)
     print("  (c) `radial_power_spectrum` は**放射平均**で、返り値は (周波数, パワー)")
     print("      の 2 行だけ —— **角度の軸が型として存在しない**。同じ周波数 %.2f の" % f0)
-    print("      縞を 0 度と 45 度で作ると、読み取るピークはどちらも %.4f cyc/px で"
-          % peak_h)
+    print("      縞を 0 度と 45 度で作ると、読み取るピークは %.4f と %.4f cyc/px(1 ビン以内)で"
+          % (peak_h, peak_d))
     print("      区別が付かない(曲線の形は放射ビンの都合で違うが、向きは読めない)。")
     print("      6 節のとおり治具の傾きがモアレの向きを変えるので、モアレの診断では")
     print("      向きが原因の手がかりになる。方向別(角度ビン)のスペクトルが要る。")

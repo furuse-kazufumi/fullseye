@@ -158,6 +158,8 @@ import functools
 
 import numpy as np
 from backend_safe import require_int_param
+from argcheck import bool_flag as _bool, seed_int as _seed
+from arrayform import size_of as _size_of
 
 __all__ = [
     "fly_hex_lattice", "fly_hex_resample", "fly_hex_quantize",
@@ -301,27 +303,6 @@ def _count(v, name: str, lo: int, hi: int) -> int:
     return n
 
 
-def _seed(v, name: str = "seed") -> int:
-    """A non-negative integer seed. There is no ``None`` — determinism is a
-    contract here (the chain fuzzer rejects non-deterministic ops)."""
-    if isinstance(v, (bool, np.bool_)) or not isinstance(v, (int, np.integer)):
-        raise ValueError("%s must be a non-negative int (determinism is a "
-                         "contract in this module — there is no seed=None), "
-                         "got %r" % (name, type(v).__name__))
-    n = int(v)
-    if n < 0:
-        raise ValueError("%s must be >= 0, got %d" % (name, n))
-    return n
-
-
-def _bool(v, name: str) -> bool:
-    if not isinstance(v, (bool, np.bool_)):
-        raise ValueError("%s must be a bool, got %r (a truthy string or a 0/1 "
-                         "int would hide a mis-wired flag)"
-                         % (name, type(v).__name__))
-    return bool(v)
-
-
 def _one_of(v, name: str, choices, op: str) -> str:
     if not isinstance(v, str):
         raise ValueError("%s: %s must be one of %r, got %r"
@@ -330,17 +311,6 @@ def _one_of(v, name: str, choices, op: str) -> str:
         raise ValueError("%s: %s must be one of %r, got %r"
                          % (op, name, list(choices), v))
     return v
-
-
-def _size_of(a) -> int:
-    """Element count of *a* without promoting it to float64 first."""
-    shp = getattr(a, "shape", None)
-    if shp is None:
-        shp = np.shape(a)
-    n = 1
-    for d in shp:
-        n *= int(d)
-    return n if shp else 1
 
 
 def _as_float_array(a, name: str, cap: int, op: str) -> np.ndarray:

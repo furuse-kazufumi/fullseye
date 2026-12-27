@@ -5,7 +5,7 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:無(僅 CPU 參考實作)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>白高斯雜訊(標準差 sigma)下的 Cramér–Rao 下界。</p>
-<p>y_i = f(x_i; θ) + ε_i、ε ~ N(0, σ²) 時，Fisher 資訊矩陣 I = JᵀJ / σ²(J = ∂f/∂θ，中心差分)，<b>任何不偏估計量的共變異數都不小於 I⁻¹</b>。<code style="color:#22d3bf">std</code> 是各參數標準差的下限 √diag(I⁻¹)。<code style="color:#22d3bf">model</code>：<code style="color:#22d3bf">constant</code>(c)/ <code style="color:#22d3bf">line</code>(a + bx)/ <code style="color:#22d3bf">gaussian_peak</code>(A, μ, s)/ <code style="color:#22d3bf">exp_decay</code>(A, k)/ <code style="color:#22d3bf">sinusoid</code>(A, f, φ)。</p>
+<p>y_i = f(x_i; θ) + ε_i、ε ~ N(0, σ²) 時，Fisher 資訊矩陣 I = JᵀJ / σ²(J = ∂f/∂θ，中心差分)，<b>任何不偏估計量的共變異數都不小於 I⁻¹</b>。<code style="color:#22d3bf">std</code> 是各參數標準差的下限 √diag(I⁻¹)。改變 x 的單位(m 或 µm)時，下界只按同樣的比例換算(差分步長隨模型的長度而定)。<code style="color:#22d3bf">model</code>：<code style="color:#22d3bf">constant</code>(c)/ <code style="color:#22d3bf">line</code>(a + bx)/ <code style="color:#22d3bf">gaussian_peak</code>(A, μ, s)/ <code style="color:#22d3bf">exp_decay</code>(A, k)/ <code style="color:#22d3bf">sinusoid</code>(A, f, φ)。</p>
 <p>門檻：常數的平均為 σ²/n。直線最小平方(有效估計量)的蒙地卡羅變異數與下界一致。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">該族通用的輸入契約(fail-closed)</h3>
 <p>mathops 的每個運算子都先檢驗輸入再計算(不讓任何東西無聲通過):</p>

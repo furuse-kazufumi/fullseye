@@ -50,6 +50,7 @@ import math
 import numpy as np
 import calib
 from backend_safe import require_int_param, require_positive_finite
+from arrayform import quat_mul_wxyz as _quat_mul
 
 __all__ = [
     "polygon_peg", "polygon_offset", "polygon_fit_check", "rotation_window", "polygon_two_point_depth",
@@ -611,13 +612,6 @@ def spiral_expected_tries(points, capture: float, rho: float, grid: int = 161) -
 # 4. MJCF(numpy だけ)
 def _quat_z(phi):
     return np.array([math.cos(phi / 2), 0.0, 0.0, math.sin(phi / 2)])
-
-
-def _quat_mul(a, b):
-    w1, x1, y1, z1 = a
-    w2, x2, y2, z2 = b
-    return np.array([w1 * w2 - x1 * x2 - y1 * y2 - z1 * z2, w1 * x2 + x1 * w2 + y1 * z2 - z1 * y2,
-                     w1 * y2 - x1 * z2 + y1 * w2 + z1 * x2, w1 * z2 + x1 * y2 - y1 * x2 + z1 * w2])
 
 
 def pegsym_scene_mjcf(peg_vertices, hole_vertices, chamfer: float = 0.5e-3, hole_depth: float = 20.0e-3, peg_length: float = 40.0e-3,

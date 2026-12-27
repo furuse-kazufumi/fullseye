@@ -409,7 +409,11 @@ def carla_scene_save(scene, path) -> str:
     out["meta"] = np.asarray(json.dumps(meta if isinstance(meta, dict) else json.loads(str(meta)), ensure_ascii=False))
     p = Path(str(path))
     p.parent.mkdir(parents=True, exist_ok=True)
-    np.savez_compressed(str(p), **out)
+    if p.suffix.lower() == ".npz":              # 開いたファイルへ: numpy は "a.NPZ" を "a.NPZ.npz" にする
+        with open(p, "wb") as fh:
+            np.savez_compressed(fh, **out)
+    else:
+        np.savez_compressed(str(p), **out)
     return str(p)
 
 

@@ -23,16 +23,10 @@ import numpy as np
 from backend_safe import require_positive_finite
 
 import ballistics as B
+from arrayform import finite_vec3 as _v3
 
 __all__ = ["racket_params", "racket_impact", "racket_hit_check", "aim_velocity", "racket_plan", "racket_move", "rally_simulate",
            "strategy_attacker", "strategy_feeder", "shot_is_legal"]
-
-
-def _v3(x, name="vector"):
-    a = np.asarray(x, np.float64).reshape(-1)
-    if a.shape != (3,) or not np.all(np.isfinite(a)):
-        raise ValueError("%s must be a finite (3,) vector" % name)
-    return a
 
 
 def _unit(x, name="normal"):

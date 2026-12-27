@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_vial_particle_pod]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # track_moving_particles — PHARMA `track` op
@@ -34,6 +34,10 @@ not an identity-preserving multi-object tracker through overlap/occlusion.
 
 動く軌跡は常に保守的に ``"moving"`` とし、速度符号だけで粒子/気泡を
 推定しない。残留旋回では沈降粒子も画像上向きに見えるためである。
+
+Stationary parts of more than 300 pixels are taken for the outline of the
+vial and are **not reported**, so a scratch longer than about 300 pixels is
+missing as well. 300 画素を超える静止成分は容器の輪郭とみなし、報告しない。
 
 Returns a table with one row per detection: ``frame``, ``track_id``,
 ``object_class``, centroid, area, and row velocity.  Input must be a finite

@@ -8,7 +8,7 @@ gpu: なし
 examples: [gallery2d_physics_alife_3d]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # tm_radon_forward — 2D `tomography` op
@@ -47,6 +47,11 @@ b >= 0.5 -- including the default b = 0.5 -- is the full [0,180) span that
 assume, so the natural chain forward -> inverse round-trips at default knobs).
 Uses ``skimage.transform.radon`` when available, else the NumPy
 rotate-and-sum Radon transform.
+
+For H != W the diagonal of the slice is squeezed into the W columns. The
+inverse ops cannot see that (they read one column as one pixel), so the object
+would come back at another place and size. Pad the slice to a square first
+when the sinogram is to be reconstructed.
 
 **何も写っていないフレーム(実測)**: 明るさが一様な画像を入れると、**明るさに関係なく空(全画素が背景 0)**になる。真っ白でも真っ黒でも同じで、明るさそのものでは何も検出しない。
 

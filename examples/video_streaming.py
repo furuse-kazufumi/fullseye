@@ -20,7 +20,7 @@
    ``running_mean_std`` / ``optical_flow_magnitude_stream``)。
 4. 第 2 波 op を既知の真値で確認: ``motion_history_image``(値 1 の前線が円盤上、
    後ろに減衰する軌跡)/ ``motion_energy_image``(= MHI>0)/
-   ``three_frame_difference``(二連続差分の AND = 二フレーム差分の部分集合 =
+   ``three_frame_difference``(現フレームと 1 つ前・2 つ前の差分の AND = 二フレーム差分の部分集合 =
    ゴースト除去)/ ``running_gaussian_foreground``(画素ごとの k-σ で円盤を切り出し、
    静止背景は静か)/ ``temporal_bilateral``(静止シーンをノイズ除去、動きは残す)/
    ``deflicker``(輝度脈動を打ち消す)/ ``scene_cut_detection``(ヒストグラム距離で
@@ -124,8 +124,8 @@ def main():
     assert front.any() and abs(xx.mean() - centres[12, 0]) < 8.0 and abs(yy.mean() - centres[12, 1]) < 8.0
     mei = VS.motion_energy_image(f64, tau=8, threshold=0.25)
     assert np.array_equal(mei, (mhi > 0).astype(np.float64))
-    # three-frame difference is the AND of two consecutive frame differences, so it is
-    # always a subset of the two-frame difference — that is exactly how it drops the
+    # three-frame difference is the AND of the current frame's differences to the previous
+    # frame and to the one before that, so it is always a subset of the two-frame difference — that is exactly how it drops the
     # "ghost" a plain difference leaves behind a moving object.
     fd = VS.frame_difference_causal(f64) > 0.25
     tfd = VS.three_frame_difference(f64, threshold=0.25) > 0

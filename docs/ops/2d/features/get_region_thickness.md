@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_features, poc_bone_trabecular_thickness]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # get_region_thickness — 2D `features` op
@@ -33,7 +33,8 @@ version: 1.3.4  # fullseye lib version this note was generated for
 
 ## 使い方
 
-領域の太さ [px] の近似値 ``2 × 最大内接円半径``(``distance_transform_edt`` の最大値の 2 倍)。
+領域の太さ [px] の近似値 ``2 × 最大内接円半径``(縦横 2 倍に
+拡大した領域の ``distance_transform_edt`` の最大値)。軸に平行な帯では幅の画素数に一致する(奇数でも偶数でも)。
 画像の外は背景とみなす(縁に接する領域も、画像を広げたときと同じ太さ。全面の 60x80 は 60)。
 
 HALCON の ``get_region_thickness``（Access the thickness of a region along the main axis.）が定義する

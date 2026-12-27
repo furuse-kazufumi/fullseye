@@ -290,6 +290,31 @@ def _parabolic_offset(before, peak, after):
     return float(np.clip(0.5 * (before - after) / denominator, -0.5, 0.5))
 
 
+def _quadratic_offset(score_map, r0, c0):
+    """得点の山の副画素位置 (dr, dc)。3x3 の得点に交差項つきの 2 次曲面を通す。
+
+    軸別の放物線は、斜めに伸びた山(斜めの模様)では行と列のずれが互いに混ざるぶん偏る。
+    交差項が無い(丸めの大きさしかない)山、縁の山、山の形をしていない 3x3 は軸別のまま。
+    """
+    rows, cols = score_map.shape
+    s = float(score_map[r0, c0])
+    inner_r, inner_c = 0 < r0 < rows - 1, 0 < c0 < cols - 1
+    dr = _parabolic_offset(score_map[r0 - 1, c0], s, score_map[r0 + 1, c0]) if inner_r else 0.0
+    dc = _parabolic_offset(score_map[r0, c0 - 1], s, score_map[r0, c0 + 1]) if inner_c else 0.0
+    if not (inner_r and inner_c):
+        return dr, dc
+    w = score_map[r0 - 1:r0 + 2, c0 - 1:c0 + 2]
+    hrc = float(w[2, 2] - w[2, 0] - w[0, 2] + w[0, 0]) / 4.0
+    hrr, hcc = float(w[0, 1] - 2.0 * s + w[2, 1]), float(w[1, 0] - 2.0 * s + w[1, 2])
+    det = hrr * hcc - hrc * hrc
+    if abs(hrc) <= 1e-12 or not (hrr < 0.0 and det > 0.0):
+        return dr, dc
+    gr, gc = float(w[2, 1] - w[0, 1]) / 2.0, float(w[1, 2] - w[1, 0]) / 2.0
+    # 斜めの尾根では整数の最大が真の山から 1 軸で 0.5 px 以上離れうるので、範囲は隣の画素まで
+    return (float(np.clip((hrc * gc - hcc * gr) / det, -1.0, 1.0)),
+            float(np.clip((hrc * gr - hrr * gc) / det, -1.0, 1.0)))
+
+
 def _ncc_candidates(score_map, shape, min_score, num_matches, max_overlap,
                     min_distance, subpixel, origin):
     h, w = shape
@@ -324,13 +349,7 @@ def _ncc_candidates(score_map, shape, min_score, num_matches, max_overlap,
         match = {"row": row, "col": col, "column": col, "row_tl": r0,
                  "col_tl": c0, "score": score}
         if subpixel == "interpolation":
-            dr = dc = 0.0
-            if 0 < r0 < score_map.shape[0] - 1:
-                dr = _parabolic_offset(score_map[r0 - 1, c0], score,
-                                       score_map[r0 + 1, c0])
-            if 0 < c0 < score_map.shape[1] - 1:
-                dc = _parabolic_offset(score_map[r0, c0 - 1], score,
-                                       score_map[r0, c0 + 1])
+            dr, dc = _quadratic_offset(score_map, r0, c0)
             match["row_sub"] = float(row + dr)
             match["col_sub"] = float(col + dc)
         yield match
@@ -352,8 +371,8 @@ def find_ncc_model(model, image, min_score: float = 0.5, *, num_matches=1,
         num_matches: 返す候補の最大数。既定は1。
         max_overlap: テンプレート矩形間のIoUがこの値を超える候補を抑制する。
             既定の0.5はHALCONの``MaxOverlap``既定値と同じ。
-        subpixel: ``"none"``、または軸別3点放物線補間を行う
-            ``"interpolation"``。
+        subpixel: ``"none"``、または 3x3 の得点に交差項つき2次曲面を通す
+            ``"interpolation"``(得点マップの縁では軸別3点放物線)。
         angle_start: 未対応。HALCONの既定角度探索は0。
         angle_extent: 未対応。HALCONの既定角度探索は0。
         num_levels: 未対応の画像ピラミッド設定。

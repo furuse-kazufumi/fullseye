@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_measurement_system_analysis]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # msa_gauge_rr — SPC `msa` op
@@ -25,7 +25,9 @@ version: 1.3.4  # fullseye lib version this note was generated for
 変わったときの散らばり。交互作用を含む)、その合成 GRR、部品間 PV、総変動 TV、
 ``%GRR = 100 GRR/TV``、区別できる階級数 ``ndc = 1.41 PV/GRR``。
 
-*tolerance* を渡すと公差に対する比 ``%tolerance = 100 GRR/tolerance`` も返す。
+*tolerance*(公差の全幅 = 上限 - 下限)を渡すと、測定の広がり 6 GRR の公差に対する比
+``%tolerance = 100 * 6 GRR/tolerance`` も返す(GRR は標準偏差)。目安の 10 % / 30 % は
+この値に対するもの。★1.3.4 までは 6 が抜けていて、6 分の 1 の値だった。
 
 ★分散成分は**釣り合った交差計画の期待平均平方**から出す:
 

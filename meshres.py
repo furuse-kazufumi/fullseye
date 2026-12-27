@@ -782,6 +782,12 @@ def pc_fill_sparse(points, spacing, k=8):
     tree = cKDTree(P)
     d, idx = tree.query(P, k=kk + 1)
     sparse = np.where(d[:, -1] > sp)[0]
+    long_edges = d[sparse, 1:]
+    long_edges = long_edges[long_edges > sp]
+    total = P.shape[0] + float(np.sum(np.ceil(long_edges / sp) - 1.0))
+    if total > MAX_POINTS:                       # before the points are made: one outlier asked for hundreds of gigabytes
+        raise ValueError("filling would exceed MAX_POINTS (%.3g points for spacing %g, limit %d; the longest gap is %g); raise spacing, or "
+                         "remove outliers first" % (total, sp, MAX_POINTS, long_edges.max()))
     new = []
     for i in sparse:
         nb = idx[i, 1:]
@@ -802,10 +808,7 @@ def pc_fill_sparse(points, spacing, k=8):
             new.append(seg)
     if not new:
         return P.copy()
-    out = np.concatenate([P] + new, 0)
-    if out.shape[0] > MAX_POINTS:
-        raise ValueError("filling would exceed MAX_POINTS; raise spacing")
-    return out
+    return np.concatenate([P] + new, 0)
 
 
 def pc_density_equalize(points, spacing, k=8, seed=0):

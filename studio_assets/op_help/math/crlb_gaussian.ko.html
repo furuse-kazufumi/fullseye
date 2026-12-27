@@ -5,7 +5,7 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: 없음(CPU 참조 구현만)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>백색 가우스 잡음(표준편차 sigma) 하에서의 Cramér–Rao 하한.</p>
-<p>y_i = f(x_i; θ) + ε_i, ε ~ N(0, σ²)일 때 Fisher 정보 행렬 I = JᵀJ / σ²(J = ∂f/∂θ, 중심 차분), <b>어떤 불편 추정량의 공분산도 I⁻¹ 이상</b>. <code style="color:#22d3bf">std</code>는 각 파라미터의 표준편차의 하한 √diag(I⁻¹). <code style="color:#22d3bf">model</code>: <code style="color:#22d3bf">constant</code>(c)/ <code style="color:#22d3bf">line</code>(a + bx)/ <code style="color:#22d3bf">gaussian_peak</code>(A, μ, s)/ <code style="color:#22d3bf">exp_decay</code>(A, k)/ <code style="color:#22d3bf">sinusoid</code>(A, f, φ).</p>
+<p>y_i = f(x_i; θ) + ε_i, ε ~ N(0, σ²)일 때 Fisher 정보 행렬 I = JᵀJ / σ²(J = ∂f/∂θ, 중심 차분), <b>어떤 불편 추정량의 공분산도 I⁻¹ 이상</b>. <code style="color:#22d3bf">std</code>는 각 파라미터의 표준편차의 하한 √diag(I⁻¹). x의 단위(m인지 µm인지)를 바꿔도 하계는 같은 비율로 환산될 뿐이다(차분 폭을 모델의 길이에 맞춘다). <code style="color:#22d3bf">model</code>: <code style="color:#22d3bf">constant</code>(c)/ <code style="color:#22d3bf">line</code>(a + bx)/ <code style="color:#22d3bf">gaussian_peak</code>(A, μ, s)/ <code style="color:#22d3bf">exp_decay</code>(A, k)/ <code style="color:#22d3bf">sinusoid</code>(A, f, φ).</p>
 <p>게이트: 상수의 평균이면 σ²/n. 직선의 최소제곱(효율적 추정량)의 몬테카를로 분산이 하계와 일치한다.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">패밀리 공통 입력 계약(fail-closed)</h3>
 <p>mathops 의 모든 연산자는 입력을 검증한 뒤에 계산합니다(조용히 통과시키지 않습니다):</p>

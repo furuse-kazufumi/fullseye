@@ -6,6 +6,7 @@ contour = dict {shape:(H,W), cs:[Nx2 (row,col) float 配列, ...]}。
 """
 from __future__ import annotations
 
+import warnings
 from functools import lru_cache
 
 import numpy as np
@@ -86,9 +87,20 @@ def _unit_or_zero(v):
 def gen_contour_polygon_rounded_xld(points, radius=2.0, n=8, shape=(256, 256)):
     """角を丸めた多角形輪郭を生成(gen_contour_polygon_rounded_xld)。
 
+    各角を半径 ``radius`` の円弧(両隣の辺に接する)で置き換え、1 つの角に ``n`` 点を置く。
+    ``radius > 0`` では続けて同じ頂点(閉じた点列の終点を含む)を 1 点とみなす。円弧の接点までの長さは
+    ``radius / tan(内角 / 2)`` で、隣の角の接点と重なる(辺が短すぎる)ときは ``ValueError``。
+
     Generate a rounded polygon contour. At least three vertices are required.
+    Each corner becomes a circular arc of ``radius`` tangent to both edges, sampled
+    with ``n`` points; ``ValueError`` when an edge is too short for its two arcs.
     """
     p = np.asarray(points, float).reshape(-1, 2)
+    if not (np.isfinite(radius) and radius >= 0):
+        raise ValueError("gen_contour_polygon_rounded_xld: radius must be finite and >= 0, "
+                         f"got {radius!r}")
+    if radius > 0:                                          # 重複した頂点には角が無い(0 なら以前の点列のまま)
+        p = p[np.any(p != np.roll(p, -1, axis=0), axis=1)]
     out = []
     m = len(p)
     if m < 3:
@@ -96,15 +108,34 @@ def gen_contour_polygon_rounded_xld(points, radius=2.0, n=8, shape=(256, 256)):
             "gen_contour_polygon_rounded_xld: points needs at least 3 vertices "
             f"(got {m})"
         )
+    used = np.zeros(m)                                      # 各角が辺の上で使う長さ
     for i in range(m):
         prev = p[(i - 1) % m]; cur = p[i]; nxt = p[(i + 1) % m]
         v1 = prev - cur; v2 = nxt - cur
         # ★1.0 前の修正 2026-11-05 abs-floor: 以前は長さに + 1e-12(座標 1e-6 で丸めの位置が相対 1e-6 ずれた)。長さ 0 の辺は
         #   以前どおり 0 ベクトル。
         v1 = _unit_or_zero(v1); v2 = _unit_or_zero(v2)
-        a = cur + v1 * radius; b = cur + v2 * radius
+        # 接点までの長さ = radius / tan(内角/2) = radius * (1 + cos) / sin。直角では radius。
+        cos, sin = float(v1 @ v2), abs(float(_cross2d(v1, v2)))
+        if radius == 0 or (sin < 1e-12 and cos < 0):        # 丸めない角・まっすぐな頂点
+            out.extend((1 - t) * cur + t * cur for t in np.linspace(0, 1, int(n)))
+            continue
+        used[i] = radius * (1.0 + cos) / sin if sin >= 1e-12 else np.inf   # inf: 折り返し
+        if not np.isfinite(used[i]):
+            break
+        a = cur + v1 * used[i]; b = cur + v2 * used[i]
+        centre = cur + (v1 + v2) * (radius / sin)           # 二等分線上、両辺から radius
+        sweep = np.arctan2(sin, -cos)                       # 円弧の開き = pi - 内角
         for t in np.linspace(0, 1, int(n)):
-            out.append((1 - t) * a + t * b)
+            if t == 0.0 or t == 1.0:                        # 接点は辺の上の点そのもの
+                out.append(a if t == 0.0 else b)
+                continue
+            out.append(centre + (np.sin((1 - t) * sweep) * (a - centre)
+                                 + np.sin(t * sweep) * (b - centre)) / np.sin(sweep))
+    edge = np.hypot(*(np.roll(p, -1, axis=0) - p).T)
+    if np.any(used + np.roll(used, -1) > edge * (1 + 1e-9)):
+        raise ValueError(f"gen_contour_polygon_rounded_xld: radius {radius!r} is too large for "
+                         "the edge lengths and angles of this polygon")
     out.append(out[0])
     return _contour(shape, [np.asarray(out)])
 
@@ -285,6 +316,19 @@ def _signed_area(arr):
                        - np.dot(np.roll(x, -1), y))
 
 
+def _warn_raster_loss(arr, mask, op):
+    """画素に丸めて面積が 10 % を超えて変わった loop を警告する(値は変えない)。
+
+    細い loop は画素中心を 1 つも含まずに消え、答えが「重なり無し」に見える。黙って返さない。
+    """
+    area, count = abs(_signed_area(arr)), int(np.count_nonzero(mask))
+    if abs(count - area) > 0.1 * area:
+        warnings.warn(
+            f"{op}: a closed contour of area {area:.4g} px^2 covers {count} pixel centres; this "
+            "operation works on whole pixels, so thin parts (or parts outside 'shape') are lost. "
+            "Scale the contours up before the call if this matters.", RuntimeWarning, stacklevel=5)
+
+
 def _closed_contours_to_mask(contour, shape, op):
     """明示閉輪郭の集合を、向き付きの入れ子を保って mask にする。
 
@@ -297,18 +341,23 @@ def _closed_contours_to_mask(contour, shape, op):
     if not arrays:
         return np.zeros(shape, dtype=bool)
     if len(arrays) == 1:
-        return _rasterize(arrays[0], shape)
+        mask = _rasterize(arrays[0], shape)
+        _warn_raster_loss(arrays[0], mask, op)
+        return mask
 
     areas = [_signed_area(a) for a in arrays]
     if all(np.signbit(area) == np.signbit(areas[0]) for area in areas[1:]):
         result = np.zeros(shape, dtype=bool)
         for a in arrays:
-            result |= _rasterize(a, shape)
+            mask = _rasterize(a, shape)
+            _warn_raster_loss(a, mask, op)
+            result |= mask
         return result
 
     entries = []
     for a, area in zip(arrays, areas):
         mask = _rasterize(a, shape)
+        _warn_raster_loss(a, mask, op)
         rr, cc = np.nonzero(mask)
         if not len(rr):
             continue
@@ -432,6 +481,10 @@ def union2_closed_contours_xld(contour1, contour2):
     Loops that are not nested are filled whatever their orientation.  The closing point
     matches the first point within 1e-6 of the adjacent-edge or extent scale, so
     float32 round-off stays closed.
+    結果は画素に丸められる: 画素中心の内外で塗ってから境界を画素の辺に沿って追う(1 辺あたり最大
+    0.5 px、``shape`` の外は切り捨て)。1 px より細い部分は消えうる。面積が大きく変わる輪郭は警告する。
+    The result is rasterised to whole pixels (up to 0.5 px per edge; parts outside ``shape``
+    are cut and slivers can vanish); a warning is issued when a loop changes much.
     """
     return _binop_closed(contour1, contour2, lambda a, b: a | b,
                          "union2_closed_contours_xld")
@@ -449,6 +502,10 @@ def intersection_closed_contours_xld(contour1, contour2):
     Loops that are not nested are filled whatever their orientation.  The closing point
     matches the first point within 1e-6 of the adjacent-edge or extent scale, so
     float32 round-off stays closed.
+    結果は画素に丸められる: 画素中心の内外で塗ってから境界を画素の辺に沿って追う(1 辺あたり最大
+    0.5 px、``shape`` の外は切り捨て)。1 px より細い部分は消えうる。面積が大きく変わる輪郭は警告する。
+    The result is rasterised to whole pixels (up to 0.5 px per edge; parts outside ``shape``
+    are cut and slivers can vanish); a warning is issued when a loop changes much.
     """
     return _binop_closed(contour1, contour2, lambda a, b: a & b,
                          "intersection_closed_contours_xld")
@@ -466,6 +523,10 @@ def difference_closed_contours_xld(contour1, contour2):
     Loops that are not nested are filled whatever their orientation.  The closing point
     matches the first point within 1e-6 of the adjacent-edge or extent scale, so
     float32 round-off stays closed.
+    結果は画素に丸められる: 画素中心の内外で塗ってから境界を画素の辺に沿って追う(1 辺あたり最大
+    0.5 px、``shape`` の外は切り捨て)。1 px より細い部分は消えうる。面積が大きく変わる輪郭は警告する。
+    The result is rasterised to whole pixels (up to 0.5 px per edge; parts outside ``shape``
+    are cut and slivers can vanish); a warning is issued when a loop changes much.
     """
     return _binop_closed(contour1, contour2, lambda a, b: a & ~b,
                          "difference_closed_contours_xld")
@@ -483,6 +544,10 @@ def symm_difference_closed_contours_xld(contour1, contour2):
     Loops that are not nested are filled whatever their orientation.  The closing point
     matches the first point within 1e-6 of the adjacent-edge or extent scale, so
     float32 round-off stays closed.
+    結果は画素に丸められる: 画素中心の内外で塗ってから境界を画素の辺に沿って追う(1 辺あたり最大
+    0.5 px、``shape`` の外は切り捨て)。1 px より細い部分は消えうる。面積が大きく変わる輪郭は警告する。
+    The result is rasterised to whole pixels (up to 0.5 px per edge; parts outside ``shape``
+    are cut and slivers can vanish); a warning is issued when a loop changes much.
     """
     return _binop_closed(contour1, contour2, lambda a, b: a ^ b,
                          "symm_difference_closed_contours_xld")

@@ -8,7 +8,7 @@ gpu: なし
 examples: [acoustic_condition_monitoring, poc_bearing_diagnosis]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # envelope_spectrum — ACOUSTICS `bearing` op
@@ -34,8 +34,8 @@ one decision that has to be made. :func:`spectral_kurtosis` finds a
 candidate band when there is no prior knowledge of the resonance.
 
 The envelope's mean is removed before the transform (otherwise a large DC
-line dominates every plot), amplitudes are single-sided (``2/N``), and DC is
-excluded from peak picking.
+line dominates every plot), amplitudes are single-sided (``2/N``; ``1/N`` for the
+Nyquist bin of an even record), and DC is excluded from peak picking.
 
 Returns a dict: ``freqs``, ``magnitude``, ``peak_freq``, ``peak_amplitude``,
 ``peak_freqs`` / ``peak_amplitudes`` (the ``n_peaks`` largest, descending),

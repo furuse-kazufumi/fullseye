@@ -18,18 +18,18 @@
 | tier | 件数 |
 |---|---:|
 | `required` | 49 |
-| `suitable` | 2210 |
-| `partial` | 653 |
-| `none` | 944 |
-| **合計** | **3856** |
+| `suitable` | 2217 |
+| `partial` | 657 |
+| `none` | 948 |
+| **合計** | **3871** |
 
 ## GPU 対応率
 
 指標 = `gpu_status=あり` の件数 ÷ (`required` + `suitable`) の件数(件数÷全体ではない)。現状値をそのまま書く(低くてよい)。
 
 - gpu 経路あり: **161**
-- `required` + `suitable`: **2259**
-- **GPU 対応率 = 7.1%** (161 / 2259)
+- `required` + `suitable`: **2266**
+- **GPU 対応率 = 7.1%** (161 / 2266)
 
 正直な内訳: gpu 経路を持つ op のうち 49 件は `partial`(領域モルフォロジ等)、0 件は `none` で、分母には入らない(分子にのみ計上)。
 
@@ -41,7 +41,7 @@
 | halcon_ext | 0 | 43 | 38 | 0 | 81 |
 | region | 0 | 6 | 73 | 0 | 79 |
 | features | 0 | 33 | 41 | 0 | 74 |
-| geometry | 0 | 32 | 35 | 2 | 69 |
+| geometry | 0 | 34 | 37 | 2 | 73 |
 | edges | 0 | 64 | 0 | 0 | 64 |
 | gray | 0 | 58 | 0 | 0 | 58 |
 | segmentation | 0 | 56 | 0 | 0 | 56 |
@@ -200,9 +200,11 @@
 | pod | 0 | 1 | 0 | 6 | 7 |
 | prepare | 2 | 3 | 0 | 2 | 7 |
 | radiosity | 1 | 1 | 3 | 2 | 7 |
+| recognition | 0 | 3 | 0 | 4 | 7 |
 | regionprops | 0 | 6 | 1 | 0 | 7 |
 | roadjp | 0 | 2 | 0 | 5 | 7 |
 | robust_fit | 0 | 0 | 7 | 0 | 7 |
+| select | 0 | 2 | 5 | 0 | 7 |
 | stroke | 0 | 4 | 3 | 0 | 7 |
 | telecentric | 0 | 0 | 3 | 4 | 7 |
 | ultrasonic | 0 | 0 | 1 | 6 | 7 |
@@ -381,7 +383,6 @@
 | reflectance | 0 | 3 | 0 | 0 | 3 |
 | scale | 0 | 0 | 2 | 1 | 3 |
 | scene_flow3d | 0 | 0 | 3 | 0 | 3 |
-| select | 0 | 0 | 3 | 0 | 3 |
 | selfmotion | 0 | 2 | 0 | 1 | 3 |
 | sensor | 0 | 3 | 0 | 0 | 3 |
 | sensorgeneral | 0 | 3 | 0 | 0 | 3 |

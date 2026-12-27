@@ -227,6 +227,140 @@ def to01(arr, meta=None) -> np.ndarray:
 
 
 # ---- TIFF ------------------------------------------------------------------ #
+def _check_tiff_page(page, src, number):
+    """One page of :func:`_check_tiff_complete`."""
+    key = getattr(page, "keyframe", None) or page
+    size = page.parent.filehandle.size
+    offsets, counts = tuple(page.dataoffsets), tuple(page.databytecounts)
+    width, length, depth = int(key.imagewidth), int(key.imagelength), int(getattr(key, "imagedepth", 1) or 1)
+    samples, planes = int(key.samplesperpixel), 1
+    if samples > 1 and int(key.planarconfig or 1) == 2:
+        samples, planes = 1, samples
+    bits = key.bitspersample
+    # An uncompressed page says by itself how many bytes each strip or tile needs. Reduced colour resolution (YCbCr) does not.
+    plain = int(key.compression) == 1 and isinstance(bits, int) and int(key.photometric or 0) != 6
+    if key.is_tiled:
+        tile_w, tile_l, tile_d = int(key.tilewidth), int(key.tilelength), int(getattr(key, "tiledepth", 1) or 1)
+        expected = -(-width // tile_w) * -(-length // tile_l) * -(-depth // tile_d) * planes
+        whole = (tile_w * samples * bits + 7) // 8 * tile_l * tile_d if plain else 0
+
+        def need(_i):
+            return whole
+    else:
+        rows = min(int(key.rowsperstrip or length), length) or 1
+        per_plane = -(-length // rows)
+        expected = per_plane * depth * planes
+        plain = plain and depth == 1
+        row = (width * samples * bits + 7) // 8 if plain else 0
+
+        def need(i):
+            return row * min(rows, length - i % per_plane * rows)
+    if len(offsets) < expected or len(counts) < len(offsets):
+        raise ValueError("cannot decode TIFF: %s: page %d lists %d of its %d strips or tiles; the file is damaged"
+                         % (src, number, min(len(offsets), len(counts)), expected))
+    for i, (offset, count) in enumerate(zip(offsets, counts)):
+        if count <= 0:                                   # a sparse file leaves out empty tiles on purpose: offset 0, length 0
+            continue
+        there = min(count, max(0, size - offset))
+        wanted = need(i) if plain and i < expected else count
+        if there < wanted:
+            raise ValueError("cannot decode TIFF: %s: page %d needs %d bytes at byte %d for strip or tile %d of %d, but %d are there "
+                             "(file size %d); the file is damaged or cut off" % (src, number, wanted, offset, i + 1, len(offsets), there, size))
+
+
+def _check_tiff_complete(tif, src) -> None:
+    """Refuse an open ``tifffile.TiffFile`` when pixel data of its first series are missing from the file.
+
+    Newer ``tifffile`` versions fill missing strips and tiles with zeros and only write a log line, so a file that was cut off came back as
+    a complete picture with black parts. Tiles that a sparse file leaves out on purpose are accepted.
+    新しい tifffile は欠けた部分を 0 で埋めて返すので、読む前に標本がファイルに在るかを確かめる。
+    """
+    if not len(tif.pages) or not tif.series:
+        raise ValueError("cannot decode TIFF: %s: the file has no picture in it; it is damaged or cut off" % src)
+    series = tif.series[0]
+    if series.dataoffset is not None:                    # one block for the whole series (ImageJ writes one page for all of them)
+        size = series.pages[0].parent.filehandle.size
+        if series.dataoffset + series.nbytes > size:
+            raise ValueError("cannot decode TIFF: %s: the samples need %d bytes from byte %d, but the file has %d bytes; it is damaged or "
+                             "cut off" % (src, series.nbytes, series.dataoffset, size))
+        return                                           # ImageJ lists only the first of the strips
+    for number, page in enumerate(series.pages, 1):
+        if page is not None:                             # None: a picture that the metadata names but the file does not hold
+            _check_tiff_page(page, src, number)
+
+
+def _tiff_first_page(data) -> dict:
+    """The whole-number tags of the first page of a TIFF given as bytes: ``{tag: first value}``; empty when it is no TIFF."""
+    import struct
+    head = bytes(data[:16])
+    order = {b"II": "<", b"MM": ">"}.get(head[:2])
+    if order is None or len(head) < 16:
+        return {}
+    version = struct.unpack_from(order + "H", head, 2)[0]
+    if version not in (42, 43):
+        return {}
+    big = version == 43
+    at = struct.unpack_from(order + ("Q" if big else "I"), head, 8 if big else 4)[0]
+    count_size, entry_size, value_at = (8, 20, 12) if big else (2, 12, 8)
+    if at + count_size > len(data):
+        return {}
+    n = struct.unpack_from(order + ("Q" if big else "H"), data, at)[0]
+    tags = {}
+    for k in range(min(n, 4096)):
+        entry = at + count_size + k * entry_size
+        if entry + entry_size > len(data):
+            break
+        tag, kind = struct.unpack_from(order + "HH", data, entry)
+        code, size = {3: ("H", 2), 4: ("I", 4)}.get(kind, (None, 0))
+        if code is None:
+            continue
+        number = struct.unpack_from(order + ("Q" if big else "I"), data, entry + 4)[0]
+        place = entry + value_at
+        if number * size > entry_size - value_at:                        # too long for the entry: it holds the place of the values
+            place = struct.unpack_from(order + ("Q" if big else "I"), data, place)[0]
+        if number and place + size <= len(data):
+            tags[tag] = struct.unpack_from(order + code, data, place)[0]
+    return tags
+
+
+def _deep_planar_tiff(data, src):
+    """Samples (H, W, channels) in ``[0, 1]`` of a colour TIFF that stores its channels one after another with more than 8 bits; else ``None``.
+
+    OpenCV 5.1 returns such a file without an error, but with memory that it never wrote: every read gave another picture. *data* are the bytes
+    of the file, *src* its name for messages.
+    OpenCV は「チャンネルごとに分けて格納した 16 bit/float の TIFF」に未初期化の値を返すので、そこだけ tifffile で読む。
+    """
+    tags = _tiff_first_page(data)
+    if tags.get(284) != 2 or tags.get(277, 1) < 2 or tags.get(258, 1) <= 8:
+        return None
+    try:
+        import tifffile
+    except ImportError as e:
+        raise ValueError("cannot decode TIFF: %s stores its colour channels one after another with %d bits; this needs the package tifffile "
+                         "(pip install tifffile)" % (src, tags[258])) from e
+    import io
+    try:
+        with tifffile.TiffFile(io.BytesIO(bytes(data))) as tf:
+            _check_tiff_complete(tf, src)
+            page = tf.pages[0]
+            height, width, samples = int(page.imagelength), int(page.imagewidth), int(page.samplesperpixel)
+            _check_pixels((height, width), src)
+            if int(page.photometric) not in (1, 2):
+                raise ValueError("cannot decode TIFF: %s: colour model %s with separate channels is not supported" % (src, page.photometric))
+            arr = np.asarray(page.asarray())
+            bits = page.bitspersample
+    except ValueError as e:
+        if str(src) in str(e):
+            raise
+        raise ValueError("cannot decode TIFF: %s (%s)" % (src, e)) from e
+    except Exception as e:
+        raise ValueError("cannot decode TIFF: %s (%s: %s)" % (src, type(e).__name__, e)) from e
+    arr = np.moveaxis(arr.reshape(samples, height, width), 0, -1)
+    if arr.dtype.kind == "u" and isinstance(bits, int) and bits < 8 * arr.dtype.itemsize:      # 10, 12 or 14 bits in a 16-bit box
+        return arr.astype(np.float64) / float(2 ** bits - 1)
+    return to01(arr)
+
+
 def _read_tiff(path: str):
     import tifffile
     try:
@@ -234,6 +368,12 @@ def _read_tiff(path: str):
     except Exception as e:
         raise ValueError("cannot open TIFF: %s (%s)" % (path, e))
     try:
+        try:
+            _check_tiff_complete(tf, path)
+        except ValueError:
+            raise
+        except Exception as e:
+            raise ValueError("cannot decode TIFF: %s (%s: %s)" % (path, type(e).__name__, e)) from e
         series = tf.series[0]
         _check_pixels(series.shape, path)          # ValueError on oversize
         page = tf.pages[0]

@@ -1,12 +1,15 @@
 # Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
 """opsshape2d —— 2-D の形を**記述して写す** op の統一レジストリ。
 
-実体は 2 モジュール(17 op / 2 カテゴリ):
+実体は 4 モジュール:
 
 * ``fourierdesc.py`` —— 閉輪郭の楕円フーリエ記述子(EFD)。形を有限個の係数に
   畳んで、回転・平行移動・始点・(任意で)大きさに不変な形で比べる。
 * ``imagemorph.py`` —— 対応点(ランドマーク)で駆動する 2-D ワープとモーフ。
   薄板スプラインと区分アフィン。
+* ``shapefeat.py`` / ``shapedraw.py`` —— 画像から形(円・長方形・長穴・直線・円弧…)と
+  その関係を読んで 1 つの表(``shapetable``)にし、その表だけから画像・文字・寸法つきの
+  注記・図面を描く(2026-12-24)。
 
 ## なぜ台帳を足したか(2026-09-06)
 
@@ -28,11 +31,13 @@
 """
 import fourierdesc
 import imagemorph
+import shapedraw
+import shapefeat
 
-_MOD = {"fourierdesc": fourierdesc, "imagemorph": imagemorph}
+_MOD = {"fourierdesc": fourierdesc, "imagemorph": imagemorph, "shapefeat": shapefeat, "shapedraw": shapedraw}
 
 # --------------------------------------------------------------------------- #
-# 型語彙: **新語は 1 つだけ**(``efdmodel``)。その判断の記録。
+# 型語彙: 新語は 2 つ(``efdmodel``、``shapetable``)。その判断の記録。
 # --------------------------------------------------------------------------- #
 # 基準はこの repo 共通の 1 つ ——「混ぜたときに例外ではなく、もっともらしく
 # 間違った数値が出るか」。加えて**生産者と消費者が族の中に両方いるか**。
@@ -46,6 +51,11 @@ _MOD = {"fourierdesc": fourierdesc, "imagemorph": imagemorph}
 #     だけでなく「実際に走らせる」でもある**(``shapemodel`` と同じ理由)。
 #     生産者 ``elliptic_fourier``、消費者 ``reconstruct`` / ``invariants`` /
 #     ``normalize`` / ``descriptor_distance`` が族内に揃っている。
+#
+#   * ``shapetable``(2026-12-24)= ``detect_shapes`` の返す辞書
+#     ``{"kind": "shapetable", "shapes", "relations", …}``。描く側の 5 op はこの表だけを
+#     読む。``table`` のままだと Zernike の係数表などが来て毎回 ValueError で終わり、
+#     描く側が一度も走らない(``efdmodel`` と同じ理由)。
 #
 #   * 輪郭とランドマークは ``pairs``((N,2))で足りる。**わざと分けていない**:
 #     この族では輪郭点とランドマーク点を混ぜて渡しても、それは「別の点の
@@ -85,6 +95,17 @@ _CATALOG = {
         ("blend", "imagemorph", ["image2d", "image2d"], "image2d"),
         ("morph", "imagemorph", ["image2d", "image2d", "pairs", "pairs"], "image2d"),
         ("morph_sequence", "imagemorph", ["image2d", "image2d", "pairs", "pairs"], "images"),
+    ],
+    # 認識と作図(2026-12-24) —— 画像 → 形の表 → 画像・文字・注記・図面。図面の dict は
+    # opsoptics の drawing_svg / drawing_dxf / drawing_raster がそのまま受け取る。
+    "recognition": [
+        ("detect_shapes", "shapefeat", ["image2d"], "shapetable"),
+        ("shapes_relations", "shapefeat", ["shapetable"], "shapetable"),
+        ("shapes_image", "shapedraw", ["shapetable"], "image2d"),
+        ("shapes_text", "shapedraw", ["shapetable"], "text"),
+        ("annotate_shapes_layout", "shapedraw", ["shapetable"], "table"),
+        ("annotate_shapes", "shapedraw", ["image2d", "shapetable"], "rgbimage"),
+        ("shapes_drawing", "shapedraw", ["shapetable"], "table"),
     ],
 }
 

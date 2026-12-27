@@ -8,7 +8,7 @@ gpu: なし
 examples: [lensfile_tolerance_worst_mtf, poc_lens_tolerancing]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # tolerance_monte_carlo — OPTICS `tolerancing` op
@@ -22,6 +22,9 @@ version: 1.3.4  # fullseye lib version this note was generated for
 Run deterministic fail-closed Monte Carlo and report yield with Wilson 95 % bounds.
 
 ``histogram_bins`` is the exact number of bins used for every non-empty sample set.
+``worst`` of a criterion is the value farthest outside its limits (or closest to them); without limits the largest
+spot / wavefront error / absolute distortion, the lowest MTF, the focal length or back focus farthest from nominal. ``worst``
+of a compensator is the longest travel, with its sign.
 Raises: ValueError if ``histogram_bins`` is not an integer in 1..10000.
 
 ## ファミリ共通の入力契約(fail-closed)

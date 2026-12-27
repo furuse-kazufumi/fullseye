@@ -24,6 +24,7 @@ References (public literature — reimplemented, not derived from any product):
 from __future__ import annotations
 
 import numpy as np
+from arrayform import points_n3 as _pts3
 
 __all__ = [
     "fit_plane", "fit_plane_ransac", "fit_sphere_ransac", "fit_cylinder_ransac",
@@ -32,13 +33,6 @@ __all__ = [
     "aabb", "obb", "crop_box", "crop_sphere", "farthest_point_sampling",
     "curvature", "centroid", "principal_axes",
 ]
-
-
-def _pts3(a) -> np.ndarray:
-    a = np.asarray(a, np.float64)
-    if a.ndim != 2 or a.shape[1] != 3:
-        raise ValueError("expected (N, 3) points, got shape %r" % (a.shape,))
-    return a
 
 
 #: Default minimum fraction of the cloud a RANSAC hypothesis must explain. This is a

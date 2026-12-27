@@ -738,6 +738,8 @@ def test_dsp_is_reused_not_reimplemented():
     env = dsp.envelope(dsp.bandpass(x, fs, 2000.0, 4000.0, order=4))
     e = env - env.mean()
     mag = np.abs(np.fft.rfft(e)) * (2.0 / e.size)
+    if e.size % 2 == 0:
+        mag[-1] /= 2.0                       # the Nyquist bin has no mirrored partner
     assert np.abs(mag - r["magnitude"]).max() < 1e-12
 
 

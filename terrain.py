@@ -74,7 +74,9 @@ def elevation_map(points, cell: float = 0.05, agg: str = "max",
     points : (N, 3) array of (x, y, z), z = height.
     cell   : grid resolution in world units.
     agg    : 'max' (canopy / obstacle-safe, default), 'min' (ground), or 'mean'.
-    bounds : optional (xmin, xmax, ymin, ymax); defaults to the data extent.
+    bounds : optional (xmin, xmax, ymin, ymax); defaults to the data extent. Points
+             outside are left out (points on the edge, up to the rounding of the
+             input type, belong to the border cells).
 
     Returns ``(grid, extent)`` where ``grid[i, j]`` is the aggregated height of
     cell (row i = y, col j = x) and empty cells are ``nan``. ``extent`` is
@@ -92,6 +94,12 @@ def elevation_map(points, cell: float = 0.05, agg: str = "max",
         xmin, xmax, ymin, ymax = x.min(), x.max(), y.min(), y.max()
     else:
         xmin, xmax, ymin, ymax = bounds
+        # drop, as occupancy_grid_2d does: the clip below would move them into the border cells
+        # float32(1.1) is 1.10000002: a point on the edge must not fall out by its own rounding
+        dt = np.asarray(points).dtype
+        tol = 2 * np.finfo(dt if dt.kind == "f" else np.float64).eps * float(np.abs(bounds).max())
+        inb = (x >= xmin - tol) & (x <= xmax + tol) & (y >= ymin - tol) & (y <= ymax + tol)
+        x, y, z = x[inb], y[inb], z[inb]
     nx = max(1, int(np.ceil((xmax - xmin) / cell)))
     ny = max(1, int(np.ceil((ymax - ymin) / cell)))
     jx = np.clip(((x - xmin) / cell).astype(int), 0, nx - 1)

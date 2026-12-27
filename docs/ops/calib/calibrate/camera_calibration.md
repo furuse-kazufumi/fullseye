@@ -9,7 +9,7 @@ gpu: なし
 examples: [camera_intrinsics_calibration, lens_calibration_loop_demo, poc_calibration_truth_map, poc_camera_calibration]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.4  # fullseye lib version this note was generated for
+version: 1.3.5  # fullseye lib version this note was generated for
 ---
 
 # camera_calibration — CALIB `calibrate` op
@@ -73,6 +73,12 @@ fail-closed: 視点が 3 未満、すべての視点が正面平行(回転不足
 自由度が 0 で雑音を見積もれず、``intrinsics_rel_std`` は nan で門は効かない(``reproj_rms``
 も 0 になり健全性を映さない)。(3) 閉形式を 33 回解くぶん遅い(10 視点 54 点で門の前
 2.4 ms、門の後 13〜80 ms。計算機の混み具合で振れる)。
+
+**歪みの警告(R080 CALIB-DIST)**: 各視点のホモグラフィ残差を標的の座標の 3 次式で当てはめ、
+式で表せる滑らかな部分(歪みなど)を雑音と分けて ``systematic_residual_px`` に返す。これが
+0.05 px を超え、かつ雑音の半分を超えたら ``RuntimeWarning`` を出す(K の偏りは
+``intrinsics_rel_std`` に入らないため)。歪みなしでは雑音 0.05 px で 0.013 px 以下、
+k1=−0.05 で 0.09〜0.12 px(10 視点の組 20 個)。
 
 **スキューは自由に推定する**(5 自由度)。cv2.calibrateCamera はスキューを 0 に固定する。
 歪みのあるレンズでは、歪みを無視した閉形式のしわ寄せがスキューと主点に出る: 傾き 30 度・

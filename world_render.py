@@ -13,6 +13,7 @@ from __future__ import annotations
 import re
 
 import numpy as np
+from video import gif_delay_ms
 
 _GEOM_T = {"box": "mjGEOM_BOX", "ellipsoid": "mjGEOM_ELLIPSOID", "sphere": "mjGEOM_SPHERE",
            "capsule": "mjGEOM_CAPSULE", "cylinder": "mjGEOM_CYLINDER", "plane": "mjGEOM_PLANE"}
@@ -189,7 +190,7 @@ def render_walk_gif(out_gif, *, walker="go2", terrain="rolling", motion=None, ga
         frames.append(Image.fromarray(ren.render()))
     ren.close()
     frames[0].save(out_gif, save_all=True, append_images=frames[1:],
-                   duration=int(1000 / max(1, fps)), loop=0)
+                   duration=gif_delay_ms(max(1, fps)), loop=0)
     log(f"headless GIF: {len(frames)} frames ({walker} on {terrain}) -> {out_gif}")
     return {"gif": out_gif, "frames": len(frames), "n_geom": int(m.ngeom), "nq": int(m.nq)}
 

@@ -28,6 +28,13 @@ _OPTIONAL_FAMILY_REQUIREMENTS = {
 }
 
 
+_NEW_IN_1_3_5 = frozenset((
+    "angle_wrap", "annotate_shapes", "annotate_shapes_layout", "blob_select_at", "blob_select_in", "detect_shapes",
+    "points_in_polygon", "polygon_select_at", "polygon_select_in", "region_select_at", "region_select_in",
+    "shapes_drawing", "shapes_image", "shapes_relations", "shapes_text",
+))
+
+
 def _requires_fingerprint(rows):
     payload = "\n".join(
         "%s\t%s" % (row["name"], json.dumps(row.get("requires", []), separators=(",", ":")))
@@ -79,8 +86,14 @@ def test_lazy_import_preserves_all_operator_requires():
     _assert_missing_ops_need_an_unavailable_backend(missing)
     if not missing:
         # Retain the measured full-install pins. 完全環境では従来の固定値も守る。
-        assert len(rows) == 3856
+        assert len(rows) == 3871
         assert sum(bool(row.get("requires")) for row in rows) == 469
         assert _requires_fingerprint(rows) == (
+            "8c6ce7739c050f86365b034309174680ae5925b6559dcecb1bf891db1bdac791"
+        )
+        # The operators of 1.3.4 without the 15 of 1.3.5: still what was measured then. 1.3.4 までの分は前の値のまま。
+        before = [row for row in rows if row["name"] not in _NEW_IN_1_3_5]
+        assert len(before) == 3856
+        assert _requires_fingerprint(before) == (
             "a0789b57734e9ec20d7cdca2f71f07bff1c16efe4abf0b3b3eb3b717f68d3f92"
         )

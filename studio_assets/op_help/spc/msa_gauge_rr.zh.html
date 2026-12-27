@@ -6,7 +6,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>基于方差分析法的量具重复性与再现性(<code style="color:#22d3bf">table</code>)。</p>
 <p>重复性 EV(同一人重新测量同一物体时的离散)、再现性 AV(换人时的离散。含交互作用)、两者合成的 GRR、部件间 PV、总变差 TV、<code style="color:#22d3bf">%GRR = 100 GRR/TV</code>、可区分的类别数 <code style="color:#22d3bf">ndc = 1.41 PV/GRR</code>。</p>
-<p>传入 *tolerance* 时还返回相对于公差的比 <code style="color:#22d3bf">%tolerance = 100 GRR/tolerance</code>。</p>
+<p>传入 *tolerance*(公差全宽 = 上限 − 下限)时还返回测量散布 6 GRR 相对于公差的比 <code style="color:#22d3bf">%tolerance = 100 · 6 GRR/tolerance</code>(GRR 是标准差)。通常的 10 % / 30 % 界限针对的是这个值。★1.3.4 及以前漏掉了 6,只有六分之一。</p>
 <p>★方差分量由<b>均衡交叉设计的期望均方</b>求得:</p>
 <p>var_repeat = MS_err</p>
 <p>var_inter  = (MS_inter - MS_err) / r</p>

@@ -6,7 +6,8 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Wiederhol- und Vergleichpräzision eines Messmittels nach dem Varianzanalyseverfahren (<code style="color:#22d3bf">table</code>).</p>
 <p>Wiederholpräzision EV (die Streuung, wenn dieselbe Person dasselbe Teil erneut misst), Vergleichspräzision AV (die Streuung, wenn die Person wechselt; enthält die Wechselwirkung), deren Kombination GRR, Teil-zu-Teil PV, Gesamtstreuung TV, <code style="color:#22d3bf">%GRR = 100 GRR/TV</code> und die Anzahl unterscheidbarer Klassen <code style="color:#22d3bf">ndc = 1.41 PV/GRR</code>.</p>
-<p>Wird *tolerance* übergeben, kommt auch das Verhältnis zur Toleranz <code style="color:#22d3bf">%tolerance = 100 GRR/tolerance</code> zurück.</p>
+<p>Wird *tolerance* (die volle Breite, obere minus untere Grenze) übergeben, kommt auch die Streubreite der Messung, 6 GRR, im Verhältnis zur Toleranz zurück:</p>
+<p><code style="color:#22d3bf">%tolerance = 100 · 6 GRR/tolerance</code> (GRR ist eine Standardabweichung). Die üblichen Grenzen von 10 % und 30 % gelten für diesen Wert. ★Bis 1.3.4 fehlte die 6, der Wert war ein Sechstel davon.</p>
 <p>★ Die Varianzkomponenten stammen aus den <b>erwarteten mittleren Quadraten eines balancierten gekreuzten Designs</b>:</p>
 <p>var_repeat = MS_err</p>
 <p>var_inter  = (MS_inter - MS_err) / r</p>

@@ -1,0 +1,65 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">detect_shapes — SHAPE2D <code style="color:#22d3bf">recognition</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">image2d</code> → <code style="color:#22d3bf">shapetable</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.detect_shapes(img, units_per_pixel=None, unit=&#x27;mm&#x27;, tol_px=0.5, min_size_px=10.0, min_contrast=0.1, sigma=None, max_shapes=200)</code> (to call the implementation directly, <code style="color:#22d3bf">import shapefeat; shapefeat.detect_shapes(img, units_per_pixel=None, unit=&#x27;mm&#x27;, tol_px=0.5, min_size_px=10.0, min_contrast=0.1, sigma=None, max_shapes=200)</code>; from the registry, <code style="color:#22d3bf">opsshape2d.get(&quot;detect_shapes&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
+<p>Finds circles, ellipses, rectangles, slots, polygons, lines and arcs in an image and returns a table (shapetable) of their sizes and relations.</p>
+<p>&gt; The detailed description below is the original text — the summary and the headings are translated.</p>
+<p>Find circles, ellipses, rectangles, slots, polygons, lines and arcs in one image and return a JSON-ready table with their sizes and relations. 引数なしで動く: <code style="color:#22d3bf">detect_shapes(img)</code>。返る表はそのまま <code style="color:#22d3bf">annotate_shapes(img, table)</code>(画像の上の寸法)と <code style="color:#22d3bf">shapes_drawing(table)</code>(図面)に渡せる。</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>img : (H, W) か (H, W, 3)。値の範囲は問わない(明暗の差は画像の幅に対する割合で見る)。</p>
+<p>units_per_pixel, unit : 1 画素の実寸とその単位。<b>None(既定)なら寸法は画素のまま</b>で <code style="color:#22d3bf">unit</code> は <code style="color:#22d3bf">&quot;px&quot;</code> になる。</p>
+<p>縮尺を画像から推測することはしない。</p>
+<p>tol_px : 形からのずれの許容差 [px]。これに収まる、いちばん単純な形を採る。関係の許容差にも使う。</p>
+<p>min_size_px : これより小さい閉じた形と、この 2 倍より短い直線・円弧は表に入れない。</p>
+<p>min_contrast : 端の明暗の差の下限(画像の明暗の幅(軽くならした画像の 0.5–99.5 %)に対する割合)。</p>
+<p>sigma : 端を探すガウス微分の σ [px] (0.5–10)。None なら 1.2 で、雑音の標準偏差が明暗の幅の 1/4 を超える時だけ、</p>
+<p>それに比例して 3 まで広げる。使った値は <code style="color:#22d3bf">sigma_px</code>。</p>
+<p>max_shapes : 表に入れる数の上限(大きい順)。入れなかった数は <code style="color:#22d3bf">dropped</code> に書く。</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
+<p>dict(そのまま <code style="color:#22d3bf">json.dumps</code> できる): <code style="color:#22d3bf">kind</code> = <code style="color:#22d3bf">&quot;shapetable&quot;</code>、<code style="color:#22d3bf">image_shape</code>、<code style="color:#22d3bf">coordinates</code>(座標と角度の約束を文で)、<code style="color:#22d3bf">unit</code>、<code style="color:#22d3bf">units_per_pixel</code>、<code style="color:#22d3bf">background</code>(下地の明るさ)、<code style="color:#22d3bf">edge_noise_px</code>(端の点の位置の雑音の見積もり)、<code style="color:#22d3bf">shapes</code>、<code style="color:#22d3bf">relations</code>(<code style="color:#22d3bf">shapes_relations</code>)、<code style="color:#22d3bf">edges_explained</code>(見つけた端のうち表のどれかの線に乗った割合。端の幅が画像の短辺の 1/8(と 8 px)を超えて形にしなかった閉じた鎖、つまりぼけすぎた物の輪郭も分母に入る)、<code style="color:#22d3bf">missed</code>(どの線にも乗らなかった端のまとまりの位置。そういう輪郭も入る)、<code style="color:#22d3bf">dropped</code>。<b>この表だけで同じ図が描ける</b>(<code style="color:#22d3bf">shapedraw.shapes_image</code>、<code style="color:#22d3bf">shapedraw.shapes_drawing</code>)。<code style="color:#22d3bf">shapes</code> の 1 行:</p>
+<p><code style="color:#22d3bf">id</code>(C1, R1, S1, …)・<code style="color:#22d3bf">type</code>・位置と形(<b>画素</b>、画素中心 = 整数、角度は画面で時計回り):</p>
+<p>circle <code style="color:#22d3bf">cx cy r</code> / ellipse <code style="color:#22d3bf">cx cy ra rb angle_deg</code> / rectangle・rounded_rectangle・slot</p>
+<p><code style="color:#22d3bf">cx cy l1 l2 angle_deg</code>(半分の長さ、l1 ≥ l2)+ <code style="color:#22d3bf">corner_r</code> / polygon <code style="color:#22d3bf">vertices</code> / profile <code style="color:#22d3bf">segments</code></p>
+<p>/ line <code style="color:#22d3bf">p0 p1 angle_deg</code> / arc <code style="color:#22d3bf">cx cy r p0 p1 start_deg end_deg sweep_deg</code>。</p>
+<p><code style="color:#22d3bf">closed</code> と <code style="color:#22d3bf">segments</code>: 描く順に並んだ線分(<code style="color:#22d3bf">p0 p1</code>)・円弧(<code style="color:#22d3bf">p0 p1 cx cy r start_deg end_deg clockwise</code>)・折れ線(<code style="color:#22d3bf">p0 p1 points</code>)。前の終点が次の始点で、閉じた形は最後の終点が最初の始点に戻る。</p>
+<p><code style="color:#22d3bf">size</code>(<b>unit の単位</b>: diameter、length、width、center_distance、corner_radius、radius、across_flats、</p>
+<p>extent_x …)と <code style="color:#22d3bf">size_sd</code>(雑音だけから出した標準偏差。系統誤差は含まない。出せない時は None)</p>
+<p><code style="color:#22d3bf">rms_px</code>・<code style="color:#22d3bf">max_dev_px</code>(この行だけで描き直した線から、実際の端の点までの最大のずれ)・<code style="color:#22d3bf">coverage</code>(輪郭のうち実際に見えて形に乗った割合 0–1)・<code style="color:#22d3bf">contrast</code>・</p>
+<p><code style="color:#22d3bf">inside</code>(&quot;dark&quot; = 中が暗い / &quot;bright&quot; / 直線と円弧は None)・<code style="color:#22d3bf">within</code>(すぐ外側の形の id か None)</p>
+<p><code style="color:#22d3bf">certainty</code>(&quot;high&quot; / &quot;low&quot;)と <code style="color:#22d3bf">reasons</code>(low の理由): <code style="color:#22d3bf">gap_bridged</code>(切れ目をつないだ)、</p>
+<p><code style="color:#22d3bf">part_of_outline_off_the_shape</code>(輪郭の 3 % 超が形から外れる)、<code style="color:#22d3bf">could_be_&lt;型&gt;</code>(別の形とも区別が</p>
+<p>つかない)、<code style="color:#22d3bf">part_kept_as_polyline</code>(直線にも円弧にも乗らない所を折れ線で残した)、<code style="color:#22d3bf">outline_incomplete</code>、<code style="color:#22d3bf">touches_image_border</code>、</p>
+<p><code style="color:#22d3bf">short_arc_radius_uncertain</code>(40° 未満の円弧)、<code style="color:#22d3bf">detail_lost</code>(描き直した線から外れる細かい形がある)、</p>
+<p><code style="color:#22d3bf">thin_line_ends_blurred</code>(細い線の両端はぼけで少しずつ外へ出る)、<code style="color:#22d3bf">narrow_length_blurred</code>(幅の狭い長穴・棒の</p>
+<p>長さはぼけで少し長く出る。4〜5 px の棒で 0.7 px)、<code style="color:#22d3bf">thin_line_or_thin_ring</code>(両側の端の間隔が 3.5 px 未満で、</p>
+<p>線で描いた形か本物の細い輪かを見分けられない。線の中心の 1 つの形にした)。</p>
+<p>線で描いた形と線は <code style="color:#22d3bf">line_drawing</code> = True で、位置と寸法は<b>線の中心</b>、<code style="color:#22d3bf">stroke</code> は線の明るさ、<code style="color:#22d3bf">line_edges_px</code></p>
+<p>は線の両側の端の間隔(細い線では、ぼけで実際の線の幅より広い。1 px の線で約 3 px)。</p>
+<p>限界 / Limits:</p>
+<p style="margin:2px 0 2px 12px">• 端は明暗の段として測る。線の両側の端の間隔が 3.5 px 未満か、端のぼけの 3.15 倍未満(ぼけが線の幅より大きく、間隔が線の幅でなくぼけで決まる)の時は、両側の端の平均で線の中心の 1 つの形にし、certainty を low にする(<code style="color:#22d3bf">thin_line_or_thin_ring</code>。1〜2 px の線の 200 × 120 の長方形で 0.001 px、直径 59 の円で 0.06 px。ぼけ 1.5 の 1 px の線も 1 つの形)。間隔がぼけの 3.15〜3.4 倍の時は両側の端を返すが、ぼけた細い線かもしれないので low にする。それより広い細い輪・穴の中のピン・溝の中のキーと、線で描いた太い線は、両側が別々の形になる(同心の関係が付く)。細い線で描いた直線は <code style="color:#22d3bf">line</code> になる(ぼけていても。長さが自分の端の点の 2 倍を超える楕円などにはしない)。ぼけはその 2 本の端そのもののぼけで見る(画像の中ほかの形のぼけではない)。円・楕円・箱(正方形は 90 度回った当てはめも)のほか、多角形(三角形・六角形・L 形など、辺の数が同じで、どの辺も平行に同じ間隔)の 2 本の端も 1 つの形にする。角の短い辺(線の太さで欠けた角)は、隣の辺の交わる角として見る。円弧の混じる輪郭(D の形など) と、辺が 1 対 1 に対応しない多角形(先の鋭い星)も、内側の端がどこでも外側から同じ距離なら、外側の端を半分の間隔だけ内へ移した線の中心の 1 つの形にする。内側の端が線の太さの内に収まるが同じ距離でない時は、両側を返して low にする。棒などが細い線かどうかも、その形自身の端のぼけで見る。</p>
+<p style="margin:2px 0 2px 12px">• 切れ目は、同じ直線・同じ円の続きで、隙間が両側の長さの和の半分以下の時だけつなぐ。雑音とぼけで切れた鎖は、順につなぐと輪になり(切れ目の合計が周の 1/4 以下)、円・楕円・箱に乗る時だけ 1 つの形にする(<code style="color:#22d3bf">gap_bridged</code>)。閉じた形の線に沿う開いた線の切れ端は <code style="color:#22d3bf">along_outline_of_&lt;id&gt;</code> で low にする。角が欠けた長方形は直線 4 本のまま返す。重なった形・影でつながった形は <code style="color:#22d3bf">profile</code> になる。</p>
+<p style="margin:2px 0 2px 12px">• レンズのひずみと傾いた視点は直さない(先に補正する)。傾きがあれば円は楕円になる。</p>
+<p style="margin:2px 0 2px 12px">• 角の丸みがぼけの幅(σ と画像のぼけ)の 3 倍より小さいと、丸みは測れず rectangle になる。</p>
+<p style="margin:2px 0 2px 12px">• 雑音・ぼけ・傾きで外れ始める所(合成画像の 10 個の形、実測 2026-12-24)。雑音の標準偏差 ÷ 明暗の差:</p>
+<p>0.3 まで全部、0.4 で 97 %、0.5–0.75 で約 9 割。中心のずれの最大は 0.1 で 0.14 px、0.3 で 0.40 px、0.75 で 1.1 px。画像のぼけ σ: 2 px まで全部、3–4 px で 96–98 %、5 px で 70 %(寸法のずれは σ 2 で 0.08 px、4 で 1.1 px)。</p>
+<p>視点の傾き: 1° は全部同じ型、3–5° で角丸の外形が <code style="color:#22d3bf">profile</code> になり、10° で 7 個、20° で 3 個だけが元の型。</p>
+<p style="margin:2px 0 2px 12px">• 時間は端の点の数で決まる。部品の画像は 640×260 で 0.3 秒、300 万画素に穴 96 個で 1.3 秒。ものの多い写真は遅く、636×472 の実写で約 6 秒(2026-12-24、4 コアの計算機)。</p>
+<p>Raises: ValueError(2-D でない、16 画素未満、NaN・無限大、引数が範囲の外)。</p>
+<p>来歴: Canny (1986) の非極大の抑制 / Devernay (1995) のサブピクセルの端とつなぎ方 / 区間の当てはめの費用を最小にする分割は Bellman の動的計画法 / Halir &amp; Flusser (1998) の楕円の初期値 / Immerkær (1996) の雑音の見積もり。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideshape2d:shape_description_2d">shape_description_2d family guide</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>
+<p style="margin:2px 0 2px 12px">• Sample-data catalog (download URLs / licences) — 2-D uses skimage.data (BSD/public domain) plus synthetic images; 3-D lists download URLs for real data sources (Stanford, PDS, …).</p>
+<p style="margin:2px 0 2px 12px">• Operator provenance and references — the sources of the research/methods this op family came from.</p>
+<p style="margin:2px 0 2px 12px">• The canonical algorithm (author, year) and its uses are named in the <b>family usage guide</b> above.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Runnable examples (verified samples that actually call this op)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:shape_recognition_redraw">shape_recognition_redraw</a> — <code style="color:#22d3bf">py -3.11 examples/shape_recognition_redraw.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ops the type connects to (they accept <code style="color:#22d3bf">shapetable</code> as input)</h3>
+<p><a style="color:#22d3bf" href="opshape2d:shapes_relations">shapes_relations</a> · <a style="color:#22d3bf" href="opshape2d:shapes_image">shapes_image</a> · <a style="color:#22d3bf" href="opshape2d:shapes_text">shapes_text</a> · <a style="color:#22d3bf" href="opshape2d:annotate_shapes_layout">annotate_shapes_layout</a> · <a style="color:#22d3bf" href="opshape2d:annotate_shapes">annotate_shapes</a> · <a style="color:#22d3bf" href="opshape2d:shapes_drawing">shapes_drawing</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Same category (<code style="color:#22d3bf">recognition</code>)</h3>
+<p><a style="color:#22d3bf" href="opshape2d:shapes_relations">shapes_relations</a> · <a style="color:#22d3bf" href="opshape2d:shapes_image">shapes_image</a> · <a style="color:#22d3bf" href="opshape2d:shapes_text">shapes_text</a> · <a style="color:#22d3bf" href="opshape2d:annotate_shapes_layout">annotate_shapes_layout</a> · <a style="color:#22d3bf" href="opshape2d:annotate_shapes">annotate_shapes</a> · <a style="color:#22d3bf" href="opshape2d:shapes_drawing">shapes_drawing</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: shapefeat.py — SHAPE2D operator registry. This per-op note is generated by <code style="color:#22d3bf">tools/opdocs.py md</code> (do not hand-edit).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

@@ -37,6 +37,7 @@
 from __future__ import annotations
 
 import numpy as np
+from arrayform import pixel_centre_grid as _grid
 
 __all__ = [
     "illusion_cafe_wall",
@@ -60,11 +61,6 @@ __all__ = [
 # --------------------------------------------------------------------------- #
 # 下請け —— 陰関数の被覆率で描く(線も円も「符号つき距離 < 0」の面積)             #
 # --------------------------------------------------------------------------- #
-def _grid(h, w):
-    """画素**中心**の座標 (y, x)。左上画素の中心が (0.5, 0.5)。"""
-    y = np.arange(h, dtype=np.float64)[:, None] + 0.5
-    x = np.arange(w, dtype=np.float64)[None, :] + 0.5
-    return y, x
 
 
 def _coverage(sdf, aa=1.0):

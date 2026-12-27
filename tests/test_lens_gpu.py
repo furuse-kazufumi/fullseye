@@ -468,8 +468,10 @@ def test_spectral_transmission_fresnel_matches_lensrender():
 
 def test_spectral_transmission_counts_lost_rays_as_zero():
     s = RT.example_system("catalog_doublet")
-    r = G.spectral_transmission(G.compile_lens(s, device="cpu"), field=1.0, rings=6)
-    b = RT.ray_bundle(s, field=1.0, rings=6)
+    # 1.2: some rays miss the stop. The rays stand for the middle of their rings, so the last ring is at 6 / 6.5.
+    r = G.spectral_transmission(G.compile_lens(s, device="cpu"), field=1.0, rings=6, pupil_fill=1.2)
+    b = RT.ray_bundle(s, field=1.0, rings=6, pupil_fill=1.2 * 6 / 6.5)
+    assert 0.5 < b["valid"].mean() < 1.0
     assert abs(float(r["valid_fraction"][0, 0]) - b["valid"].mean()) < 1e-12
     assert float(r["T"][0, 0]) <= float(r["valid_fraction"][0, 0])
 

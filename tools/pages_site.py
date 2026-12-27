@@ -7,7 +7,7 @@
 ``docs/articles/assets`` の大半は Qiita の記事が raw URL で読むためにあり、Pages からは参照されない。
 repo からは消さない(Qiita が読む)。配備物からだけ外す。
 
-二つの働きを、**別々の読み方**で実装する(同じ読み方で消して同じ読み方で検めると検算にならない)。
+三つの働きのうち、消す側と検める側を**別々の読み方**で実装する(同じ読み方で消して同じ読み方で検めると検算にならない)。
 
 ``prune``(緩い字句の読み方)
     サイトの下の全テキスト(html/css/js/json/svg/xml/txt/md …)を字句に切り、相対・ルート相対・
@@ -16,6 +16,12 @@ repo からは消さない(Qiita が読む)。配備物からだけ外す。
     (迷ったら残す側に倒す)。サイトに実在するファイルに解決できたものを「参照されている」とし、
     ``articles/assets/`` の下で参照されていないファイルを消す(``--apply`` が無ければ数えるだけ)。
     ``articles/assets/`` の外は、参照されていなくても触らない。
+
+``links``(正規表現で ``<a>`` の開始タグだけを読む)
+    リポジトリに在ってサイトに無い物(``examples/*.py`` など)への ``<a href>`` を、サイトの html の中でだけ
+    ``https://github.com/…/blob/master/<path>``(フォルダは ``tree``)に書き換える。元の md は、GitHub と手元で
+    読む人のために相対リンクのまま。リポジトリの中身は ``git ls-tree`` の一覧(``--repo-list``)で知る。
+    書き換えた結果は ``check`` が別の読み方で数え直す。
 
 ``check``(``html.parser`` で属性を読む厳密な読み方)
     門 1: 厳密に読んだ参照のうち、解決先が ``articles/assets/`` の下で ``--source-docs``(repo の docs)に
@@ -36,8 +42,10 @@ repo からは消さない(Qiita が読む)。配備物からだけ外す。
           足したときから)のうちサイト内を指すものが全部実在し、ルート相対の参照が ``/fullseye/`` で
           始まるページが 0(baseurl が repo 名に倒れた印)。サイト内の stylesheet が 0 本のサイトも落とす
           (空を通さない)。アイコンには床を置かない(本数と見本のページの href を要約に出す)。
-    門 6: assets 以外で解決できない内部リンクが、2026-11-27 の応急修正後の実測 6,554 件以下。
-          残件は生成器を直す 1.2.2 の作業まで許すが、1 本でも増えれば落とす。
+    門 6: assets 以外で解決できない内部リンクが ``MAX_BROKEN_INTERNAL_LINKS`` 件以下(2026-12-27 から 0)。
+    門 8: そのうち、サイトにもリポジトリ(``--repo-list``)にも無い所へのリンクが
+          ``MAX_BROKEN_NOWHERE_LINKS`` 件以下(0)。門 6 だけが落ちたら、リポジトリには在るのに
+          ``links`` が書き換えなかった物(画像の ``src`` など)。``--repo-list`` が無ければ全部を数える。
     門 7: 相談の欄(右下の「?」= ``<details class="vask" id="vask">``)が、入るべきページにだけ入っている。
           トップページ 6 本(``index.html`` = ja と ``README.<en|zh|tw|ko|de>.html``)にちょうど 1 個ずつ在り、
           その見出し(欄の ``<summary>`` の ``title``・``aria-label`` と ``<p><b>…</b>``)が、``--source-docs`` の
@@ -80,7 +88,7 @@ import re
 import sys
 import time
 from html.parser import HTMLParser
-from urllib.parse import unquote
+from urllib.parse import quote, unquote
 
 #: prune の対象。この下だけを消す。
 ASSETS_PREFIX = "articles/assets/"
@@ -89,9 +97,13 @@ ASSETS_PREFIX = "articles/assets/"
 #: の平均 512 B)。GitHub の 1 GB の上限は tar の大きさに掛かるので、中身の合計だけでは甘い。
 TAR_HEADER_BYTES = 1024
 
-#: 2026-11-27 の Pages 成果物で 6,582 件を実測し、GALLERY 2ページの28件を絶対URLへ直した後の上限。
-#: Measured ratchet after replacing the 28 broken GALLERY image references.
-MAX_BROKEN_INTERNAL_LINKS = 6554
+#: 門 6 の上限。2026-12-27 の Pages の成果物では 6,566 件で、内訳は「リポジトリに在ってサイトに無い物」
+#: 6,519 件(``links`` が GitHub の URL に書き換える)と「どこにも無い物」47 件(角括弧の直後の丸括弧が
+#: リンクに化けた地の文。``tools/md_prose_links.py`` で元を直した)。どちらも 0 になるので 0。
+MAX_BROKEN_INTERNAL_LINKS = 0
+
+#: 門 8 の上限: 門 6 のうち、サイトにもリポジトリにも無い所へのリンク。
+MAX_BROKEN_NOWHERE_LINKS = 0
 
 #: 緩い読み方で読むテキストの拡張子。
 TEXT_EXT = (".html", ".htm", ".css", ".js", ".mjs", ".cjs", ".json", ".jsonl", ".svg", ".xml",
@@ -603,6 +615,145 @@ def _resolves_in(tgt: str, files, dirs) -> bool:
 
 
 # ---------------------------------------------------------------------------
+# リポジトリに在ってサイトに無い物へのリンクを、GitHub の URL に書き換える
+# ---------------------------------------------------------------------------
+
+#: サイトに無い物の行き先(ファイルは blob、フォルダは tree)。
+REPO_WEB = "https://github.com/furuse-kazufumi/fullseye"
+REPO_BRANCH = "master"
+#: リポジトリの中でサイトの根になるフォルダ(``jekyll-build-pages`` の ``source``)。
+DOCS_PREFIX = "docs/"
+
+#: html の字句: コメント・中身が文字の要素は丸ごと飛ばし、``<a>`` の開始タグだけを拾う。
+_LINK_TOKEN = re.compile(
+    r"""<!--.*?-->|<(script|style|textarea|title)\b.*?</\1\s*>|(?P<a><a(?=[\s/])(?:[^>"']|"[^"]*"|'[^']*')*>)""",
+    re.IGNORECASE | re.DOTALL)
+_ATTR = re.compile(r"""([^\s=>"'/]+)(?:\s*=\s*("[^"]*"|'[^']*'|[^\s"'>]+))?""")
+
+
+def read_repo_list(path: str) -> set[str]:
+    """``git ls-tree -r -z --name-only HEAD`` の一覧(NUL 区切り。改行区切りも可)。
+
+    サイトの組み立ては docs と tools しか取り出さないので、手元のファイルでなく git の木から数える。
+    docs だけの一覧では「サイトに無い物」を見分けられないので、docs の中と外の両方が在ることを求める。
+    """
+    try:
+        with open(path, encoding="utf-8", newline="") as f:
+            text = f.read()
+    except OSError as e:
+        raise SiteError(f"リポジトリの一覧が読めない: {path}: {e}") from e
+    out = {p for p in (text.split("\0") if "\0" in text else text.splitlines()) if p}
+    inside = sum(p.startswith(DOCS_PREFIX) for p in out)
+    if not inside or inside == len(out):
+        raise SiteError(f"リポジトリ全体の一覧でない(docs の中 {inside} 本 / 全部で {len(out)} 本): {path}")
+    return out
+
+
+def repo_path(page: str, url: str) -> str | None:
+    """``page`` のリンク ``url`` が指す、リポジトリの根からのパス。リポジトリの外・外のサイトなら None。
+
+    サイトの URL の読み方(``strict_resolve``)は根を越える ``../`` を根で止めるが、元の md は
+    ``docs/`` の下に在るので、ここでは止めずに ``docs/`` の外まで解く。
+    """
+    r = strip_site_host(_slashes(url.strip()))
+    if r is None:
+        return None
+    path = unquote(r[0].split("#", 1)[0].split("?", 1)[0])
+    if not path or path.startswith("//"):
+        return None
+    start = DOCS_PREFIX if path.startswith("/") else posixpath.dirname(DOCS_PREFIX + page)
+    p = posixpath.normpath(posixpath.join(start, path.lstrip("/")))
+    return None if p == "." or p == ".." or p.startswith("../") else p
+
+
+def github_url(page: str, url: str, repo_files, repo_dirs) -> str | None:
+    """リポジトリに在る物へのリンクなら GitHub の URL(``?`` ``#`` の後ろは保つ)。無ければ None。"""
+    p = repo_path(page, url)
+    if p in repo_files:
+        kind = "blob"
+    elif p in repo_dirs:
+        kind = "tree"
+    else:
+        return None
+    cut = re.search(r"[?#]", url.strip())
+    return f"{REPO_WEB}/{kind}/{REPO_BRANCH}/{quote(p)}" + (url.strip()[cut.start():] if cut else "")
+
+
+def rewrite_page(page: str, text: str, files, dirs, built, repo_files, repo_dirs) -> tuple[str, list[dict]]:
+    """1 ページの ``<a href>`` を書き換える。(新しい本文, 書き換えた物の一覧)。
+
+    変えない物: サイトに在る物・外の URL・同じページの ``#``・どこにも無い物(門 8 が数える)・
+    組んだ直後には在った物(prune が消した assets。門 1 が数える)・``<a>`` でない参照(画像を blob の
+    ページに向けても絵は出ない)・``<base>`` のあるページの相対 URL。
+    """
+    done: list[dict] = []
+    has_base = "<base" in text.lower()
+
+    def new_url(url: str) -> str | None:
+        r = strip_site_host(_slashes(url.strip()))
+        if r is None or (has_base and not r[0].startswith("/")):
+            return None
+        tgt = strict_resolve(page, url)
+        if tgt is None or _resolves_in(tgt, files, dirs) or tgt in built:
+            return None
+        return github_url(page, url, repo_files, repo_dirs)
+
+    def on_token(m: re.Match) -> str:
+        tag = m.group("a")
+        if tag is None:
+            return m.group(0)
+        for a in _ATTR.finditer(tag, 2):
+            if a.group(1).lower() != "href":
+                continue
+            if a.group(2) is None:
+                break
+            raw = a.group(2)
+            url = html.unescape(raw[1:-1] if raw[0] in "\"'" else raw)
+            new = new_url(url)
+            if new is None:
+                break
+            done.append({"page": page, "url": url, "to": new})
+            return tag[:a.start(2)] + '"' + html.escape(new, quote=True) + '"' + tag[a.end(2):]
+        return tag
+
+    return _LINK_TOKEN.sub(on_token, text), done
+
+
+def rewrite_links(site: str, built: set[str], repo_files: set[str], apply: bool) -> dict:
+    """サイトの全 html で、リポジトリに在ってサイトに無い物へのリンクを GitHub の URL にする。"""
+    files = walk_files(site)
+    dirs = dirs_of(files)
+    repo_dirs = dirs_of(repo_files) - {""}
+    done: list[dict] = []
+    n_html = 0
+    for rel in files:
+        if not rel.lower().endswith(HTML_EXT):
+            continue
+        n_html += 1
+        full = os.path.join(site, *rel.split("/"))
+        with open(full, "rb") as f:
+            text = f.read().decode("utf-8", "surrogateescape")  # 読めないバイトも元のまま書き戻す
+        new, hits = rewrite_page(rel, text, files, dirs, built, repo_files, repo_dirs)
+        done += hits
+        if hits and apply:
+            with open(full, "wb") as f:
+                f.write(new.encode("utf-8", "surrogateescape"))
+    by_top: dict[str, int] = {}
+    for d in done:
+        top = d["to"][len(REPO_WEB) + 1:].split("/")[2]
+        by_top[top] = by_top.get(top, 0) + 1
+    return {
+        "site": os.path.abspath(site),
+        "applied": apply,
+        "html_pages": n_html,
+        "pages_changed": len({d["page"] for d in done}),
+        "rewritten_count": len(done),
+        "rewritten_by_top": dict(sorted(by_top.items(), key=lambda kv: (-kv[1], kv[0]))),
+        "rewritten": done,
+    }
+
+
+# ---------------------------------------------------------------------------
 # 門 4: ページの組み方(stylesheet・script・baseurl)
 # ---------------------------------------------------------------------------
 
@@ -1024,7 +1175,7 @@ def _refuse_nested(site: str, source_docs: str) -> None:
 
 
 def run_check(site: str, source_docs: str, max_bytes: int, min_pages: int, min_kept_assets: int,
-              built: set[str] | None = None) -> dict:
+              built: set[str] | None = None, repo_files: set[str] | None = None) -> dict:
     """``built`` = 組んだ直後(prune の前)のサイトのファイル一覧(``snapshot``)。
 
     門 1 の真値は repo(``source_docs``)。ただし ``built`` を渡すと、repo にあっても Jekyll が
@@ -1036,7 +1187,10 @@ def run_check(site: str, source_docs: str, max_bytes: int, min_pages: int, min_k
     PR #303 の Pages の run の実物で 0 件と確かめてから門に上げた)。切り分けは 1 本の参照につき 1 か所:
     repo にある assets を prune が消したもの(組んだ直後には在った)は門 1、repo にあるが組んだ直後の
     サイトにも無いもの(Jekyll が配信しない ``_`` 始まりの名前)は ``not_built_assets``(報告だけ)、
-    どこにも無いものだけが門 5。二重には数えない。assets 以外の解決できない内部リンクは報告だけ。
+    どこにも無いものだけが門 5。二重には数えない。
+
+    門 6 は assets 以外の解決できない内部リンクの全部、門 8 はそのうち ``repo_files``(リポジトリの全ファイル)にも無い物。
+    ``repo_files`` が無ければ見分けられないので、全部を門 8 にも数える。
 
     門 7(相談の欄がどのページに入るか)は ``ask_placement``。見出しの真値は ``source_docs`` の
     ``_includes/ask/<lang>.html``(組んだサイトの側には無い。Jekyll は ``_includes`` を配信しない)。
@@ -1095,7 +1249,11 @@ def run_check(site: str, source_docs: str, max_bytes: int, min_pages: int, min_k
     gates["gate4_page_wiring"] = wiring.pop("ok")
     broken_assets = [b for b in broken if b["target"].startswith(ASSETS_PREFIX)]
     gates["gate5_no_broken_asset_links"] = not broken_assets
-    gates["gate6_internal_link_ratchet"] = len(broken) <= MAX_BROKEN_INTERNAL_LINKS
+    others = [b for b in broken if not b["target"].startswith(ASSETS_PREFIX)]  # assets の分は門 5 が数える
+    gates["gate6_internal_link_ratchet"] = len(others) <= MAX_BROKEN_INTERNAL_LINKS
+    in_repo = (repo_files | dirs_of(repo_files)) if repo_files is not None else set()
+    nowhere = [b for b in others if repo_path(b["page"], b["url"]) not in in_repo]
+    gates["gate8_no_links_to_nowhere"] = len(nowhere) <= MAX_BROKEN_NOWHERE_LINKS
     ask = ask_placement(site, files, source_docs, src_files)
     gates["gate7_ask_placement"] = ask.pop("ok")
     return {
@@ -1121,6 +1279,9 @@ def run_check(site: str, source_docs: str, max_bytes: int, min_pages: int, min_k
         "broken_internal_links_count": len(broken),
         "broken_asset_links_count": sum(1 for b in broken if b["target"].startswith(ASSETS_PREFIX)),
         "broken_internal_links": broken,
+        "repo_list_used": repo_files is not None,
+        "broken_nowhere_links_count": len(nowhere),
+        "broken_nowhere_links": nowhere,
         "broken_asset_links": broken_assets[:200],
         "gates": gates,
         "ok": all(gates.values()),
@@ -1149,6 +1310,17 @@ def prune_summary(rep: dict) -> str:
     ])
 
 
+def links_summary(rep: dict) -> str:
+    by = "、".join(f"`{k}` {v:,}" for k, v in rep["rewritten_by_top"].items())
+    return "\n".join([
+        "## Pages: サイトに無い物へのリンクを GitHub の URL に" + ("書き換えた" if rep["applied"] else "書き換える計画"),
+        "",
+        f"- {rep['rewritten_count']:,} 本({rep['pages_changed']:,} / {rep['html_pages']:,} ページ): {by or 'なし'}",
+        f"- 所要 {rep['seconds']:.1f} 秒",
+        "",
+    ])
+
+
 def check_summary(rep: dict) -> str:
     g = rep["gates"]
     mark = {True: "通過", False: "**落ちた**"}
@@ -1170,8 +1342,11 @@ def check_summary(rep: dict) -> str:
         f"- 門 5 repo にも無い assets への参照が 0 件: {mark[g['gate5_no_broken_asset_links']]}"
         f"({rep['broken_asset_links_count']:,} 件"
         + "".join(f"、`{b['page']}` → `{b['url']}`" for b in rep["broken_asset_links"][:3]) + ")",
-        f"- 門 6 解決できない内部リンク {rep['broken_internal_links_count']:,} 件 ≤ "
+        f"- 門 6 assets 以外の解決できない内部リンク {rep['broken_internal_links_count'] - rep['broken_asset_links_count']:,} 件 ≤ "
         f"{MAX_BROKEN_INTERNAL_LINKS:,} 件: {mark[g['gate6_internal_link_ratchet']]}",
+        f"- 門 8 そのうちリポジトリにも無い所へのリンク {rep['broken_nowhere_links_count']:,} 件 ≤ "
+        f"{MAX_BROKEN_NOWHERE_LINKS:,} 件: {mark[g['gate8_no_links_to_nowhere']]}"
+        + "".join(f"、`{b['page']}` → `{b['url']}`" for b in rep["broken_nowhere_links"][:3]),
         f"- 門 7 相談の欄がトップページ {len(ASK_TOP_PAGES)} 本(その言語の見出し・head の様式つき)と ViEW の "
         f"{len(ASK_VIEW_PAGES)} ページにちょうど 1 個ずつ、ほかのページに 0 個(head の様式もトップページだけ): "
         f"{mark[g['gate7_ask_placement']]}"
@@ -1257,13 +1432,22 @@ def main(argv=None) -> int:
     n.add_argument("--site", required=True)
     n.add_argument("--out", required=True)
 
-    c = sub.add_parser("check", help="外した後のサイトを検める(厳密な読み方、門 1〜7)")
+    k = sub.add_parser("links", help="リポジトリに在ってサイトに無い物へのリンクを GitHub の URL にする")
+    k.add_argument("--site", required=True)
+    k.add_argument("--built-list", required=True, help="snapshot の一覧(prune が消した物を書き換えないため)")
+    k.add_argument("--repo-list", required=True, help="git ls-tree -r -z --name-only HEAD の出力")
+    k.add_argument("--apply", action="store_true", help="実際に書き換える(無ければ数えるだけ)")
+    k.add_argument("--report-json")
+    k.add_argument("--summary-md")
+
+    c = sub.add_parser("check", help="外した後のサイトを検める(厳密な読み方、門 1〜8)")
     c.add_argument("--site", required=True)
     c.add_argument("--source-docs", required=True, help="repo の docs(門 1 の真値)")
     c.add_argument("--max-bytes", required=True, type=_positive_int)
     c.add_argument("--min-pages", required=True, type=_positive_int)
     c.add_argument("--min-kept-assets", required=True, type=_positive_int)
     c.add_argument("--built-list", help="snapshot の一覧(prune の前)。元から配信されない assets を門 1 から分ける")
+    c.add_argument("--repo-list", help="git ls-tree -r -z --name-only HEAD の出力(門 8 でリポジトリに在る物を分ける)")
     c.add_argument("--report-json")
     c.add_argument("--summary-md")
 
@@ -1291,8 +1475,15 @@ def main(argv=None) -> int:
                 f.write("".join(p + "\n" for p in listing))
             print(f"snapshot: {len(listing):,} files -> {args.out}")
             return 0
+        if args.cmd == "links":
+            rep = rewrite_links(args.site, read_list(args.built_list), read_repo_list(args.repo_list), args.apply)
+            rep["seconds"] = time.monotonic() - t0
+            _write_reports(rep, links_summary(rep), args)
+            return 0
         built = read_list(args.built_list) if args.built_list else None
-        rep = run_check(args.site, args.source_docs, args.max_bytes, args.min_pages, args.min_kept_assets, built)
+        repo_files = read_repo_list(args.repo_list) if args.repo_list else None
+        rep = run_check(args.site, args.source_docs, args.max_bytes, args.min_pages, args.min_kept_assets, built,
+                        repo_files)
         rep["seconds"] = time.monotonic() - t0
         _write_reports(rep, check_summary(rep), args)
         if not rep["ok"]:
@@ -1300,6 +1491,9 @@ def main(argv=None) -> int:
                 print(f"MISSING {m['page']} -> {m['url']} ({m['target']})", file=sys.stderr)
             for b in rep["broken_asset_links"]:
                 print(f"BROKEN_ASSET {b['page']} -> {b['url']} ({b['target']})", file=sys.stderr)
+            if not (rep["gates"]["gate6_internal_link_ratchet"] and rep["gates"]["gate8_no_links_to_nowhere"]):
+                for b in rep["broken_internal_links"][:50]:
+                    print(f"BROKEN_LINK {b['page']} -> {b['url']} ({b['target']})", file=sys.stderr)
             for m in rep["wiring_missing"]:
                 print(f"WIRING {m['page']} {m['kind']} -> {m['url']} ({m['target']})", file=sys.stderr)
             for m in rep["baseurl_prefixed_pages"]:
