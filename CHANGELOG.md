@@ -185,6 +185,24 @@ The span in a histogram can be taken with the mouse: an end, or all of it. A cli
 The window now reads conditions with the same code as `object_select`, so `in [a, b]`, `top()`, `near()` and `then` work there, too. 217 conditions were compared:
 none gave other regions than before. Details: `docs/WINDOW_KINDS.md`.
 
+### The search for operators answers everyday words
+
+- `search_ops`, `op_find`, `fullseye_find_ops` and the search of Studio read everyday words in seven languages:
+  `fullseye/data/PLAIN_WORDS.json` adds the technical words to a question (ぼけた → deblur). On the 111 everyday questions that were in
+  view while the tables were written, `search_ops` puts the right operator first for 62 % (32 % in 1.3.5) and among the first five for
+  90 % (58 %). On 359 other questions, kept closed and scored once, it did not improve: first for 52 % (53 % in 1.3.5, 60 % in 1.3.4),
+  among the first five for 72 % (71 %, 72 %).
+- `op_find` no longer comes back empty when no name matches: it adds the answers of `search_ops`, marked `match = "meaning"`, and
+  every row has `next_call`, one line of Python. On the closed questions the right operator is among the first five for 46 % (20 % in
+  1.3.5), and none comes back empty (44 % did). Such a question takes about twice as long (0.13 s against 0.07 s).
+- `fullseye_find_ops` returns five operators at `limit=5` when there is no recipe (it returned three).
+- The new operators of 1.3.5 and 1.3.6 (clouds, splats, groups, tables and choice of regions, cameras, planes, solids, shapes) are in the
+  table of tasks, in English, Japanese, Chinese, Korean and German. A choice of regions by area or circularity now answers
+  `object_select` first, `select_shape` second.
+- Fixed: `search_ops` and `fullseye_find_ops` raised `KeyError` for a request to show 3-D data, a drawing, a film, a lens, false colours
+  or times ("show the point cloud"), since 1.3.5.
+- `docs/SEARCH_TABLES.md`: how a new operator gets its words. A test names the operators that nobody has looked at.
+
 ## 1.3.5 — 2026-12-27
 
 ### Defaults that changed since 1.3.4

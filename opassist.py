@@ -1520,7 +1520,11 @@ def find(query: str, limit: int = 20) -> list[dict]:
     * ``"call": "apply"`` —— ``fullseye.apply(image, 名前)`` か
       ``fullseye.op.<名前>(image)``。つまみは ``a``/``b`` の 2 つだけ。
 
-    返り値: ``[{"op", "ledger", "module", "category", "doc", "call", "score"}, ...]``
+    返り値: ``[{"op", "ledger", "module", "category", "doc", "call", "score", "next_call"}, ...]``(``next_call`` は
+    そのまま走る 1 行の Python の呼び出し。検索の索引に無い op には付かない、R087 SEARCH-CALL)
+
+    名前で当たらない時(R087 SEARCH-ONE)は ``fullseye.search_ops`` と同じ意味の検索も引き、その行を
+    ``match`` = ``"meaning"``(言葉からの推測で、名前の一致ではない)として説明の一致の後に並べる。
     """
     q = str(query).strip().lower()
     if not q:
@@ -1678,7 +1682,7 @@ def find(query: str, limit: int = 20) -> list[dict]:
             known[row["name"]]["score"] = 100 - place
         else:
             hits.append({"op": row["name"], "ledger": "facade", "module": "fullseye_view", "category": "facade", "doc": row["summary"],
-                         "call": "fullseye.%s(...)" % row["name"], "score": 100 - place})
+                         "call": "fullseye.%s(...)" % row["name"].split()[0], "score": 100 - place})
     exact_name_hit = any(hit["op"].casefold() == q for hit in hits)
     near_rank = {}
     if not exact_name_hit:
@@ -1723,8 +1727,63 @@ def find(query: str, limit: int = 20) -> list[dict]:
         sc = h["score"]
         h["match"] = ("exact" if h["op"].casefold() == q else
                       "name" if sc >= 59 else "stem" if sc >= 40 else "doc")
+    if not any(h["match"] in ("exact", "name", "stem") or h.get("near") for h in hits):
+        hits = _with_meaning_rows(query, hits, max(int(limit), 1))
     hits.sort(key=lambda h: (h["op"].casefold() != q, -h["score"], h["op"]))
-    return hits[: max(int(limit), 1)]
+    return _with_next_call(hits[: max(int(limit), 1)])
+
+
+def _with_next_call(rows: list) -> list:
+    """R087 SEARCH-CALL: give each row ``next_call``, a one-line Python call that runs the op (``fullseye.apply(img,
+    'median_image')``), the same skeleton that ``fullseye.search_ops`` gives, so a caller can run an answer without
+    reading the op's card first. The skeleton comes from the op graph and cards alone (R087 SEARCH-FAST: reading
+    the search index for it made the first ``op_find`` of a process take 2.5 s instead of 0.5 s)."""
+    try:
+        from fullseye import opsearch as S
+    except Exception:  # noqa: BLE001 - the skeleton is a help, never a reason to fail the search
+        return rows
+    for h in rows:
+        if h.get("call") not in ("apply", "run"):       # a function, no operator: it is not in ``fullseye.ledger``
+            h["next_call"] = h["call"]
+            continue
+        try:
+            h["next_call"] = S._python_next_call_skeleton({"name": h["op"]})
+        except Exception:  # noqa: BLE001
+            continue
+    return rows
+
+
+def _with_meaning_rows(query: str, hits: list, limit: int) -> list:
+    """R087 SEARCH-ONE: when no name matches, ``find`` also asks the meaning search that ``fullseye.search_ops``
+    and the MCP tool ``fullseye_find_ops`` use, so a question in everyday words gets the same ops there and here
+    instead of nothing (half of 111 everyday questions came back empty before). Those rows come after the rows
+    found in the descriptions, so a question that already found something keeps its order, with ``match`` =
+    ``"meaning"``: a guess from the words, not a name match."""
+    try:
+        from fullseye.opsearch import search_ops
+        rows = search_ops(query, k=limit)["ops"]
+    except Exception:  # noqa: BLE001 - the meaning search must never break the name search
+        return hits
+    known = {h["op"]: h for h in hits}
+    registry = {op.name: op for op in _registry_ops()}
+    out = list(hits)
+    for rank, r in enumerate(rows):
+        name = r["name"]
+        score = 0.5 - 0.001 * rank                      # after every row found by name or description
+        if name in known:
+            continue
+        if name in registry:
+            op = registry[name]
+            row = {"op": name, "ledger": _REGISTRY_LEDGER, "module": "ops", "category": op.category, "call": "apply"}
+        else:
+            mod_name, entry = _ledger_entry(name)
+            row = ({"op": name, "ledger": mod_name, "module": entry.get("module"), "category": entry.get("category"),
+                    "call": "run"} if entry is not None else
+                   {"op": name, "ledger": None, "module": None, "category": r.get("category"),
+                    "call": r["next_call"] if r.get("kind") == "function" else "fullseye.%s(...)" % name.split()[0]})
+        row.update(doc=r.get("summary") or "", score=score, match="meaning")
+        out.append(row)
+    return out
 
 
 def _facade_callables():

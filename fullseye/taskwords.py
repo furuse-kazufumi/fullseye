@@ -87,8 +87,118 @@ _TOUCH = (r"\b(touch\w*|stuck|stick\w*|overlap\w*|joined|joining|clump\w*|merged
 _SPLIT = r"\b(separat\w*|split\w*|divid\w*|cut\w* apart|take\w* apart|tell\w* apart|individual\w*)\b|分け|分離|離す|離し|切り離|ばらばら|1つずつ|一つずつ|1個ずつ|一個ずつ"
 _3D = r"\b(3-?d|volumes?|voxels?|ct|point clouds?)\b|3次元|三次元|体積|点群|ボリューム"
 
+#: Words of the rows below, in English, Japanese, Chinese (both scripts), Korean and German. / 下の行で使う語(6 言語)。
+_CLOUD = (r"\bpoint ?clouds?\b|\bpoints? (?:of|in|from) (?:the|a) cloud\b|\bpunktwolken?\b|\blidar\b|\blaser scans?\b|\b3-?d scans?\b"
+          r"|\bscan points?\b|\bpoints? (?:of|in|from) (?:the|a|my) scan\b|スキャン(?:の|した|に混じった)?.{0,3}点|点群|点云|點雲|점군")
+_GS = r"\bsplats?\b|\bsplatting\b|3dgs|高斯泼溅|高斯潑濺|스플랫|スプラット|ガウシアンスプラ|ガウススプラ|\bgauß-splats?\b"
+_KEEP = (r"\b(select\w*|keep\w*|pick\w*|filter\w*|choos\w*|only|crop\w*|cut out|nur|behalten|auswähl\w*|wähl\w*|zuschneid\w*)\b"
+         r"|選|残|だけ|抜き出|取り出|切り出|絞り|选|只留|只保留|保留|裁剪|裁切|고르|골라|남기|잘라")
+_OPEN = r"\b(open\w*|read\w*|load\w*|import\w*|öffnen|laden|lesen|einlesen)\b|開[きくい]|読[みむ]|打开|打開|读取|讀取|열[기고]|읽"
+_SAVE = r"\b(sav(?:e|ing)|writ(?:e|ing)|export\w*|stor(?:e|ing)|speichern|schreiben)\b|保存|書き出|写入|寫入|存成|저장"
+_GROUPS = r"\b(groups?|clusters?|gruppen?|gruppieren)\b|グループ|クラスタ|分组|分組|[几幾两兩二三四五0-9]\s*[组組]|按[组組]|组里|組裡|一[组組]|그룹"
+_PHOTO = r"\b(photos?|pictures?|images?|fotos?|bilder\w*)\b|写真|画像|照片|图像|影像|사진|이미지"
+_COLOUR = r"\b(colou?r\w*|farbe\w*|einfärb\w*)\b|色|색"
+_CAMERA = r"\bcameras?\b|\bkamera\w*|カメラ|相机|相機|카메라"
+_CONVENTION = r"\bconventions?\b|\bkonvention\w*|決まり|規約|约定|約定|규약"
+_THING = r"\b(objects?|regions?|blobs?|parts?|particles?|objekte?n?|teile?|bereiche?)\b|物|部品|領域|区域|區域|粒子|물체|영역|부품"
+_MESH = r"\bmesh\w*\b|\b3-?d[- ]mode(?:ls?|lle?)\b|メッシュ|3dモデル|三维模型|三維模型|3d ?모델|网格|網格|메시|메쉬"
+_POLYGON = r"\bpolygon\w*\b|多角形|多边形|多邊形|다각형"
+_POINT3 = r"\b3-?d[- ](?:points?|positions?|punkte?)\b|(?:3|三)次元の点|3dの点|三维点|三維點|3차원 점"
+_CLUMP = r"\b(clusters?|clumps?|lumps?|haufens?)\b|かたまり|塊|クラスタ|团|團|덩어리"
+_HIDDEN = r"\b(hid(?:den|es?)|occlu\w*|verdeckt)\b|隠れ|隠さ|遮挡|遮擋|가려"
+
+#: The operators of 1.3.6 (clouds, splats, groups, tables of regions, cameras, planes, solids) and the choice at a place of 1.3.5. Each row
+#: names its kind of data, so it stands in front of the general rows of :data:`TASKS`.
+_TASKS_NAMED_DATA = (
+    ((_GS, _OPEN), _CLOUD, ("gs_read",)),
+    ((_GS, _CLOUD), None, ("gs_to_cloud",)),
+    ((_GS, _SAVE), _CLOUD, ("gs_write",)),
+    ((_GS, r"\b(floaters?|floating|haze|junk)\b|浮い|ゴミ|ごみ|もやもや|掃除|漂浮|떠다니|찌꺼기"), None, ("gs_remove_floaters",)),
+    ((_GS, r"\b(index|indices|numbers?)\b|番号|编号|編號|번호"), None, ("gs_take",)),
+    ((_GS + r"|不透明的高斯", _KEEP + r"|除い"), r"\bfloaters?\b|番号|\bindex\b", ("gs_select",)),
+    ((_GS + r"|每个高斯|每個高斯", r"\b(measur\w*|sizes?|opacit\w*|messen)\b|大きさ|濃さ|調べ|大小|크기"), _KEEP, ("gs_features",)),
+    ((_CLOUD, _PHOTO, _COLOUR), _GS, ("view_carry_to_points",)),
+    ((_CLOUD, _COLOUR + r"|\bnormals?\b|法線|法线", r"\b(coordinates?|koordinaten)\b|座標|坐标|좌표"), _GS + "|" + _PHOTO, ("cloud_make",)),
+    ((_CLOUD, r"\b(merg\w*|join\w*|combin\w*|zusammenfüg\w*|vereinig\w*)\b|(?:1|一|ひと)つに|合并|合併|합치|합쳐"),
+     r"\b(align\w*|regist\w*|colou?rs?|koordinaten)\b|位置合わせ|座標|坐标|좌표|" + _GS, ("cloud_merge",)),
+    ((_CLOUD, r"\b(stray|outliers?|nois[ey]|ausreißer|flying|wrong)\b|変な点|おかしな点|飛んだ点|浮いた|外れた点|外れ値|ノイズ|ゴミ|ごみ|杂点|雜點|噪点|噪點|튀는"), _GS,
+     ("cloud_remove_outliers", "statistical_outlier_removal")),
+    ((_CLOUD, _CLUMP, _KEEP + r"|捨て|\b(remov\w*|drop\w*)\b"), _GS, ("cloud_select_groups",)),
+    ((_CLOUD, _CLUMP, r"\b(sizes?|numbers?|largest|measur\w*|größe|anzahl|punktzahl)\b|大きさ|点の数|点数|大小|點數|크기|개수"), _KEEP, ("cloud_groups",)),
+    ((_CLOUD, _KEEP, r"\b(box|cub(?:e|oid)|sphere|cylinder|quader|kugel)\b|箱|直方体|球|円柱|盒|상자"), _CLUMP, ("cloud_select_in",)),
+    ((_CLOUD, _KEEP, r"\b(near|close to|around|nähe|within \d+)\b|近く|周り|まわり|靠近|附近|가까"), _CLUMP, ("cloud_select_near",)),
+    ((_CLOUD, _KEEP + r"|\b(take|get)\b", r"\b(index|indices|row numbers?)\b|番号|编号|編號|번호"), None, ("cloud_take",)),
+    ((_CLOUD, _KEEP + r"|\b(get|extract)\b", r"\b(only|just) the coordinates\b|座標だけ|只要坐标|只要座標|좌표만|\bnur die koordinaten\b"), None, ("cloud_points",)),
+    ((_CLOUD, _KEEP, r"\b(high\w*|above|below|lower|height|curvature|slope|höher|höhe)\b|高さ|傾き|曲が|より上|より下|高い所|低い所|高于|高於|高度|높이|\bunder \d+|\bover \d+"),
+     _CLUMP + r"|近く|靠近|箱|\bbox\b", ("cloud_select",)),
+    ((_CLOUD, r"\b(every|each|per) point\b|点ごと|1点ずつ|每个点|每個點|점마다|\bjedem punkt\b"), _KEEP, ("cloud_features",)),
+    ((_CLOUD, _OPEN, r"\b(files?|ply|pcd|datei\w*)\b|ファイル|文件|檔案|파일"), _GS + r"|\b(show|window)\b|見せ|窓", ("cloud_read",)),
+    ((_CLOUD, _SAVE), _GS, ("cloud_write",)),
+    ((_MESH, _PHOTO, _COLOUR), None, ("view_carry_to_faces",)),
+    ((r"\bcontours?\b|\bkonturen?\b|輪郭|轮廓|輪廓|윤곽", _KEEP + r"|\b(drop|remov\w*|discard|throw away)\b|除|捨て|拾", r"\b(long\w*|short\w*|round\w*|closed|length|lange?n?|kurzen?|runden?)\b|長[いさ的]|短い|丸|閉じ|长的|圆|圓|긴 |짧은|둥근"),
+     r"\b(crop\w*|draw\w*)\b", ("contour_select", "select_contours_xld")),
+    ((r"\bcontours?\b|\bkontur\w*|輪郭|轮廓|輪廓|윤곽", r"\b(each|every|jeder)\b|1本ずつ|一本ずつ|ごと|每条|每條|마다"), _KEEP, ("contour_features", "length_xld")),
+    ((r"\bline segments?\b|\b(?:vertical|horizontal) lines\b|\blinien\b|\b(?:long|short|straight) lines?\b|線分|[縦横]の線|[長短]い(?:直線|線)|斜めの線|线段|線段|선분", _KEEP + r"|\b(drop|remov\w*|discard)\b|除|捨て",
+      r"\b(vertical|horizontal|long\w*|short\w*|angle|senkrechte|waagerechte)\b|縦|横|斜め|長い|短い|竖直|水平|垂直|세로|가로|긴"),
+     r"\bscan\b|走査|" + _CLOUD, ("line_select",)),
+    ((r"\bparallele?n?\b|平行|평행", r"\b(lines?|linien|edges?)\b|線|线|선", r"\b(distances?|gaps?|spacing|abstand)\b|間隔|距離|间距|間距|간격"),
+     r"\bplanes?\b|平面|平行平板|光|\blight\b", ("line_parallel_pairs",)),
+    ((r"\bline segments?\b|\bstrecken?\b|線分|线段|線段|선분", r"\b(length|angle|länge|winkel)\b|長さ|角度|长度|長度|길이|각도"), _KEEP + r"|平行|\bparallel\b", ("line_features",)),
+    ((r"\btables?\b|\btabellen?\b|の表|表[のか]|表格|표에서", r"\brows?\b|\bzeilen?\b|行|列|행", r"\b(conditions?|bedingung\w*)\b|条件|條件|조건"), None, ("select_rows",)),
+    ((_GROUPS, r"\b(new|neue)\b|新しい|新零件|新的|새 ", r"\b(assign\w*|put|into|zuordnen)\b|振り分け|割り当て|分到|배정"), None, ("group_assign",)),
+    ((_GROUPS + r"|何種類", r"\b(how many|wie ?viele)\b|何種類|いくつ|何グループ|几[组組]|幾[组組]|몇 그룹", r"\b(data|values?|rows?|daten|there)\b|データ|分かれ|分け|数据|資料|데이터|나뉘"),
+     r"\b(images?|objects?)\b|画像|個数", ("group_count",)),
+    ((_GROUPS + r"|まとめ|归为|歸為|묶", r"\bclose together\b|\bnah(?:e)? beieinander\w*|近くに集ま|近い物同士|靠近的|가까이 모인"), _CLOUD, ("group_density",)),
+    ((_GROUPS, r"\b(paint\w*|colou?r\w*|einfärben)\b|塗|涂色|칠하", _THING), None, ("group_labelimage",)),
+    ((_GROUPS, r"\b(overlap\w*|überlapp\w*)\b|重な|重叠|重疊|겹치", r"\b(elongated|long|längliche?)\b|細長|细长|길쭉"), None, ("group_mixture",)),
+    ((_GROUPS, r"\b(numbers?|numbering)\b|番号", _CLOUD, r"\b(convert\w*|chang\w*)\b|変え|変換|直"), None, ("group_label_convert",)),
+    ((_COLOUR, r"\b(similar|alike|same|ähnlich\w*)\b|似[たてい]|同じ色|按颜色|按顏色|비슷한", r"\b(split\w*|parts|segment\w*|group\w*|divid\w*|aufteilen)\b|分け|分割|まとめ|分成|나누"),
+     _CLOUD, ("group_pixels",)),
+    ((_GROUPS, r"\b(split\w*|divid\w*|group|sort|aufteilen)\b|分け|分割|分成|나누", r"\b(data|values?|rows?|measurements?|daten)\b|データ|計測値|測定値|数据|資料|데이터"),
+     r"\bhow many\b|何種類|" + _CLOUD, ("group_kmeans", "group_density", "group_mixture")),
+    ((r"\bclick\w*|\bmausklick\b|\bat this (?:pixel|point|place)\b|クリック|指定した(?:座標|点|場所)|点击|點擊|클릭", _POLYGON), None, ("polygon_select_at",)),
+    ((r"\bclick\w*|\bmausklick\b|\bat this (?:pixel|point|place)\b|クリック|指定した(?:座標|点|場所)|点击|點擊|클릭", _THING), r"\b(window|button|menu)\b|窓|ボタン", ("blob_select_at", "region_select_at")),
+    ((r"\b(rectangle|box|frame|rechteck)\b|四角|矩形|框选|框選|사각형", r"\b(inside|within|in an?|in the|in einem|dragged|drew|touch\w*)\b|の中|ドラッグ|囲|範囲|范围|範圍|안에", _KEEP, _POLYGON), None,
+     ("polygon_select_in",)),
+    ((r"\b(rectangle|box|frame|rechteck)\b|四角|矩形|框选|框選|사각형", r"\b(inside|within|in an?|in the|in einem|dragged|drew|touch\w*)\b|の中|ドラッグ|囲|範囲|范围|範圍|안에", _KEEP, _THING),
+     r"\b(crop\w*|draw\w*|detect\w*|3-?d)\b|切り|描|検出|" + _CLOUD, ("blob_select_in", "region_select_in")),
+    ((r"\bgood\b|\bguten\b|良品|良い部品|양품", r"\b(bad|faulty|defective|defects?|schlechten)\b|不良|悪い部品|불량", r"\b(conditions?|criteri\w*|rules?|bedingung)\b|条件|條件|基準|決まり|見分け|조건"), None, ("object_suggest",)),
+    ((r"\b(what|which)\b.*\b(measured|features)\b|何が測れ|測れる(?:物|もの|項目)|能测什么|能測什麼", _THING), r"\bselect\w*\b", ("object_items",)),
+    ((_THING, r"\btables?\b|\btabelle\b|表に|一覧に|成表|표로", r"\b(area|size|roundness|circularity|measur\w*|features|fläche)\b|面積|大きさ|丸さ|面积|면적|測|量"),
+     _KEEP + r"|" + _CLOUD, ("object_table", "blob_features")),
+    ((_CAMERA, _CONVENTION, r"\b(which|unknown|not know|welche)\b|どの|どれ|分から|哪种|哪種|모르"), None, ("camera_convention_find",)),
+    ((_CAMERA, _CONVENTION, r"\b(list|table|liste)\b|一覧|表|목록"), None, ("camera_conventions",)),
+    ((_CAMERA, r"opengl|blender|colmap|\bconventions?\b", r"\b(convert\w*|chang\w*|from|umrechnen)\b|直す|直し|変換|変え|转成|轉成|바꾸"), r"\b(which|list)\b",
+     ("camera_pose_convert", "camera_world_to_cv")),
+    ((_CAMERA, r"\bintrinsics?\b|\bkameramatrix\b|内部行列|内部パラメータ|内参|內參|내부 행렬", r"\bpose\b|姿勢|姿态|姿態|자세"),
+     r"\b(calibrat\w*|estimat\w*|find|refine)\b|校正|標定|标定|推定|求め", ("camera_model",)),
+    ((r"\b(floor|boden)\b|床|地面|바닥", r"\b(detect\w*|persons?|people|pedestrians?|box|erkannte?)\b|検出|人|枠|检测|檢測|검출", r"\b(where|position|place|wo)\b|どこ|位置|哪里|哪裡|어디"),
+     _CLOUD, ("view_box_to_floor",)),
+    ((r"\bpixels?\b|画素|像素|픽셀", r"\b(depth|tiefe)\b|奥行|深さ|深度|깊이", r"\b3-?d\b|次元|三维|三維|3차원"), r"\bfocus\b|焦点|ずれ|\b(error|wrong)\b|误差|誤差|" + _CLOUD, ("view_pixels_to_points",)),
+    ((r"\bpixels?\b|画素|像素|픽셀", r"\b(looks?|viewing ray|rays?|blickrichtung)\b|向いている方向|視線|视线|바라보"), r"\b(gradient|edges?)\b|勾配|手前|\bbehind\b", ("view_pixels_to_rays",)),
+    ((_POINT3, _HIDDEN), r"\bhow much\b|割合|多少", ("view_visible_points",)),
+    ((_CAMERA, r"\b(points?|punkte?)\b|点|點|점", _HIDDEN), r"\bhow much\b|割合|パーセント|" + _CLOUD, ("view_visible_points",)),
+    ((_THING, _HIDDEN, r"\b(how much|share|percent\w*|wie ?viel)\b|割合|どれだけ|どれくらい|パーセント|%|多少|얼마"), None, ("view_visible_share",)),
+    ((_POINT3, _PHOTO + r"|\bbild\w*", r"\b(where|appears?|wo|project\w*|overlay)\b|どこ|写る|重ね|哪里|哪裡|어디"), _HIDDEN, ("view_points_to_pixels", "project_points")),
+    ((_POINT3, _PHOTO + r"|\bbild\w*", r"\b(regions?|marked|markiert\w*)\b|囲んだ|領域|区域|區域|영역"), r"\bwhere\b|どこ", ("view_region_to_points",)),
+    ((_CAMERA + r"|相机视角|相機視角", r"\b3-?d[- ](?:objects?|objekte|scene)\b|次元の物|三维物|三維物|3차원 물체", r"\b(draw\w*|render\w*|zeichnen)\b|描|渲染|算繪|그리"), None, ("view_render",)),
+    ((r"\bangles?\b|\bwinkel\b|角度|각도", r"-\s*180|0\D{1,8}360"), r"\brotat\w*\b|回転", ("angle_wrap",)),
+    ((_POLYGON, r"\b(points?|punkte?)\b|点|點|점", r"\b(inside|within|in the|liegt)\b|の中|内側|内|內|안에"), _KEEP + r"|平面|集まり|\bplane\b|" + _CLOUD, ("points_in_polygon",)),
+    ((_POLYGON, r"\b(regions?|masks?|bereich)\b|領域|区域|區域|영역", r"\b(?:in|into|to) (?:an? |ein )?polygons?\b|多角形に|成多边形|成多邊形|다각형으로"), None, ("plane_region_to_polygon",)),
+    ((r"\bcircles?\b|\bkreise?\b|円|丸|圆|圓|원", r"\brectangles?\b|\brechtecke?\b|四角|長方形|矩形|사각형", r"\b(find|detect\w*|finden|recogni[sz]\w*)\b|見つけ|検出|認識|找出|찾"), None, ("detect_shapes",)),
+    ((r"\b(detected|found) shapes\b|図形|形の表", r"\b(text|describe\w*|words)\b|文章|文字|言葉"), r"\b(write|label)\b|画像に", ("shapes_text",)),
+    ((r"\b(thick\w*|extru\w*)\b|厚み|厚さ|押し出|拉伸|두께", r"\b(flat|shapes?|polygons?|outline|flache?|form)\b|平ら|平面|多角形|図形|輪郭|形|평평", r"\b(solid|mesh|3-?d|body|körper|extru\w*)\b|立体|立體|メッシュ|3dモデル|입체"),
+     r"\bmeasur\w*\b|測", ("mesh_extrude_polygon",)),
+    ((r"\b(profile|cross.?section|outline|profil)\b|断面|截面|단면", r"\b(spin\w*|revolv\w*|rotat\w*|turn\w*|around|drehen)\b|回して|回転|旋转|旋轉|돌려", r"\b(solid|mesh|body|\w*körper)\b|立体|立體|メッシュ|입체"),
+     None, ("mesh_revolve_polygon",)),
+    ((r"\bsolids? of revolution\b|回転体|回转体|迴轉體|회전체|\brotationskörper\b",), r"\b(area|volume|measur\w*)\b|体積|測", ("mesh_revolve_polygon",)),
+    ((_MESH, r"\b(slic\w*|cut\w*|section|schneiden|schnitt)\b|輪切り|切る|切った|断面|切开|切開|截面|잘라|단면"), r"\b(profile|spin\w*|slic\w* thickness|gcode|print\w*)\b|回し|印刷", ("mesh_cut_by_plane",)),
+    ((_MESH, r"\b(box|cube|sphere|cylinder|quader|kugel)\b|箱|球|円柱|盒|상자", r"\b(make|making|create|generate|build|erzeugen)\b|作[りるっ]|用意|生成|產生|만들"), r"\bfit\w*\b|当てはめ", ("mesh_from_shape",)),
+    ((_MESH + r"|\bsolid\b|立体|立體", r"\b(shadows?|schatten)\b|影(?!像)|그림자"), r"\bremov\w*\b|消|除", ("mesh_shadow_region",)),
+)
+
 #: (all of these must be named, none of these may be named, the operators, the best one first).
-TASKS = (
+TASKS = _TASKS_NAMED_DATA + (
     # touching objects before plain counting: the first task that matches wins the first places
     ((_TOUCH, _SPLIT + "|" + _COUNT + "|" + _OBJ), r"\b(pads?|screen|sensor|force|tactile|robot|graph|lens|points?|noise)\b|力|センサ|触覚|パッド|" + _3D,
      ("blob_count_interval", "xsk2_h_maxima", "blob_split")),
@@ -183,17 +293,23 @@ TASKS = (
     # whole tasks
     ((r"\b(folders?|director(?:y|ies)|(?:all|many|every|multiple|hundreds? of|thousands? of|lots of)(?: \w+){0,2} (?:files?|images?|pictures?|photos?)|batch\w*|each (?:file|image|photo|picture))\b"
       r"|フォルダ|まとめて|一括|(?:全部|全て|すべて|たくさん|大量|多数|複数|何枚も|何百枚も)の?(?:の)?(?:画像|写真|ファイル|枚)|画像を全部|写真を全部",),
-     r"\b(open\w*|point|align\w*|stack\w*|averag\w*|merg\w*|normali[sz]\w*|gradient|window\w*|stitch\w*|sources?|adversarial)\b|開く|重ね|平均|合成|窓|つなぎ|繋ぎ|並べ|位置合わせ", ("inspect_batch",)),
+     r"\b(open\w*|point|align\w*|stack\w*|averag\w*|merg\w*|normali[sz]\w*|gradient|window\w*|stitch\w*|sources?|adversarial|clouds?)\b|(?:1|一|ひと)つの|グループ|開く|重ね|平均|合成|窓|つなぎ|繋ぎ|並べ|位置合わせ", ("inspect_batch",)),
     ((r"\b(why|reason|cause|wrong|strange|odd|weird|incorrect|unexpected|debug\w*|troubleshoot\w*)\b|なぜ|どうして|おかし|原因|変な|変だ|合わない|間違って",
       r"\b(results?|counts?|measure\w*|answers?|values?|numbers?|outputs?|pipelines?|steps?|processing|empty)\b|結果|数|値|測定|計測|処理|手順|出力"),
      r"\b(fault|fract\w*|machine|vibration|camera shake|bearing)\b|故障|破壊|振動|軸受", ("diagnose_stages", "fallbacks", "explain_pipeline")),
     ((r"\b(lens(?:es)?|focal length|cameras?)\b|レンズ|焦点距離|カメラ", r"\b(which|choos\w*|need|select\w*|suitable|pick\w*|buy|right|enough|recommend\w*)\b|どの|どれ|選|必要|決め|何ミリ|買|足り|見える"),
-     r"\b(diffraction|sharp|distort\w*|calibrat\w*|drawings?|sign\w*|glass|coating|robot|mtf|surfaces?|design|optimi[sz]\w*|glasses|align|polari\w*|2d)\b|歪|校正|図面|ガラス|設計|最適化|被写界深度|姿勢|位置|回折|偏光|面を",
+     r"\b(diffraction|sharp|distort\w*|calibrat\w*|drawings?|sign\w*|glass|coating|robot|mtf|surfaces?|design|optimi[sz]\w*|glasses|align|polari\w*|2d|pose|conventions?)\b|歪|校正|図面|ガラス|設計|最適化|被写界深度|姿勢|位置|回折|偏光|面を",
      ("system_feasibility", "system_geometry", "optical_budget")),
     ((r"\b(distort\w*|barrel|bent lines|fish-?eye)\b|歪み|ゆがみ|歪ん|ゆがん", _FIX + r"|\b(undo\w*|undistort\w*|straight\w*)\b|まっすぐ", r"\b(lens|camera|image|picture|photo|barrel|fish-?eye)\b|レンズ|カメラ|" + _IMG),
      r"\b(harmonic|calibrat\w*|points|perspective)\b|校正|点の|台形", ("undistort_image", "change_radial_distortion_image")),
     ((r"\b(calibrat\w*)\b|校正|較正|キャリブレーション|キャリブ", r"\bcameras?\b|カメラ"), r"\b(stereo|hand|eye|plenoptic|two|photon|photometric|colou?r|radiometric|light)\b|ステレオ|ハンド|ロボット|色|光|2台|二台|不確か|次の",
      ("camera_calibration", "camera_calibration_lm")),
+    # R087 SELECT-SHAPE: keep or choose regions by a feature. object_select (1.3.6) takes every feature and joined conditions, so it is first.
+    ((_KEEP,
+      r"\b(area|size|circular\w*|round\w*|compact\w*|elongat\w*|aspect|shapes?|rectangular\w*|convex\w*|(?:big|large|small|bright|dark) (?:\w+ )?(?:objects?|parts?|regions?|particles?)|fläche|rundheit|großen objekte)\b"
+      r"|面積|大きさ|サイズ|円形|丸い|丸さ|真円|細長|形状|形で|矩形|凸|(?:大きい|大きくて明るい|明るい|暗い)(?:物|部品|領域)|面积|圆度|圓度|大的物[体體]|면적|원형도|큰 물체"),
+     r"\b(lens|contours?|konturen?|xld|3-?d|points?|colou?rs?|images?|pictures?|how|measur\w*|largest|biggest|font|file|tables?|gaussians?|clouds?)\b|輪郭|轮廓|輪廓|윤곽|レンズ|点群|点云|點雲|점군|色|画像|写真|图像|影像|知り|測|計|一番|最大|ファイル|表に|成表|표로",
+     ("object_select", "select_shape", "blob_select")),
 )
 
 _COMPILED = None
