@@ -34,6 +34,8 @@ def create_variation_model(images) -> dict:
                       % (unread, stack[0].size), RuntimeWarning, stacklevel=2)
     with np.errstate(invalid="ignore"):
         std = stack.std(0)
+    same = np.all(stack == stack[0], axis=0)                   # equal samples: the rounding of their mean is no spread
+    std = np.where(same, 0.0, std)
     zero = float(np.mean(std == 0.0))
     if zero > _ZERO_SPREAD_WARN:
         warnings.warn("create_variation_model: %.0f %% of the pixels do not vary across the %d good images; "
@@ -41,7 +43,7 @@ def create_variation_model(images) -> dict:
                       "noise, or compare_ext_variation_model with abs_thresh)" % (100 * zero, len(stack)),
                       RuntimeWarning, stacklevel=2)
     with np.errstate(invalid="ignore"):
-        mean = stack.mean(0)
+        mean = np.where(same, stack[0], stack.mean(0))
     return {"mean": mean, "std": std, "n": int(len(stack))}
 
 

@@ -61,6 +61,7 @@ _MAD_MIN_N = 5
 _MAD_MIN_FAR = 1e-3                        # これより小さい far はモンテカルロが重すぎる
 _MIN_FAR = 1e-9
 _MAX_PIXELS = 1 << 26                      # 1 回の呼び出しで受け付ける画素の上限(メモリの防壁)
+_ROUNDING = 64 * np.finfo(np.float64).eps   # differences between images below this share of the largest value are rounding
 _MIN_PRIOR_PIXELS = 50                     # moderated の事前分布を推定するのに要る画素数
 
 
@@ -574,6 +575,11 @@ def varmodel_fit(stack, spread="moderated", far=1e-3, align="check", max_misalig
     else:
         center = a.mean(axis=0)
         s2 = a.var(axis=0, ddof=1)
+        # equal samples have no spread; the rounding of their mean (or of the Fourier shift) would show as 1e-17 and pass
+        # for a measured one
+        same = np.ptp(a, axis=0) <= _ROUNDING * np.abs(a).max()
+        s2[same] = 0.0
+        center[same] = a[0][same]
         if sp == "std":
             spread_map = np.sqrt(s2)
         elif sp == "pooled":

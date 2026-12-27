@@ -171,6 +171,9 @@ the same direction one full turn apart is offered when that one rests.
   flags. Registered images now have more `n_valid`; `varmodel_fit` and `varmodel_calibrate` count the same way. The new key
   `n_unseen` is the number of pixels asked for but not scored. **When no pixel asked for can be scored it is a ValueError**
   (it was 0 flags with p = 1), and a mask that is partly not scored gives a RuntimeWarning.
+- `create_variation_model`, `varmodel_fit`: a pixel with the same value in every good image has spread exactly 0. Values such as
+  0.1 gave 1e-17 from the rounding of their mean, so `varmodel_fit(spread="std")` built a model where it should refuse (now a
+  ValueError that asks for `spread_floor`), and `create_variation_model` did not warn. Other pixels keep their spread to the last bit.
 
 ### Sessile drops: contact angle and surface tension from the outline (`dropshape`)
 
