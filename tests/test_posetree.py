@@ -380,3 +380,16 @@ def test_a_loop_that_closes_exactly_is_not_a_disagreement():
 def test_a_tolerance_that_checks_nothing_is_refused(tol):
     with pytest.raises(ValueError, match="rotation_tol"):
         pt.frame_pose(np.diag([1.5, 1.5, 1.5, 1]), of="a", seen_from="b", layout="matrix", unit="mm", rotation_tol=tol)
+
+
+@pytest.mark.parametrize("sd", [(0, 0.1), (0.1, 0), (0, 0), (0.001, 5), ((0, 1, 0), (0, 0, 0.1))])
+def test_the_other_way_round_with_no_error_in_one_part(sd):
+    """直す前: 位置の誤差 0・角の誤差ありで、必ず「違う誤差」と断った。"""
+    rng = np.random.default_rng(1)
+    for _ in range(30):
+        p = link(T(rng.uniform(-80, 80, 3), rng.normal(size=3) * 500), "a", "b", sd_axis_length=sd[0], sd_axis_deg=sd[1])
+        q = pt.frame_lookup(pt.frame_tree([p], unit="mm"), of="b", seen_from="a")
+        assert len(pt.frame_tree([p, q], unit="mm")["links"]) == 1
+    if sd == (0, 0.1):
+        with pytest.raises(ValueError, match="different errors"):
+            pt.frame_tree([q, link(p["matrix"], "a", "b", sd_axis_length=0.001, sd_axis_deg=0.1)], unit="mm")

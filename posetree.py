@@ -342,11 +342,15 @@ def _same_place(A, B):
     return length <= 1e-9 * max(1.0, float(np.linalg.norm(A[:3, 3]))) and deg <= 1e-6
 
 
-def _same_error(C, D):
-    """2 つの共分散が、丸めの差だけか。成分の大きさは標準偏差の積で量る(0 の成分に出る丸めを差と読まない)。"""
+def _same_error(C, D, reach):
+    """2 つの共分散が、丸めの差だけか。成分の大きさは標準偏差の積で量る(0 の成分に出る丸めを差と読まない)。
+
+    向きを逆にすると、角の誤差 × 距離 ``reach`` が位置に入って打ち消し合い、その大きさの丸めが残る。
+    """
     d = np.sqrt(np.maximum(np.maximum(np.diag(C), np.diag(D)), 0.0))
     d = np.maximum(d, 1e-6 * np.repeat([d[:3].max(), d[3:].max()], 3))
-    return bool(np.all(np.abs(C - D) <= 1e-6 * np.outer(d, d)))
+    turned = np.r_[np.full(3, d[:3].max() + reach * d[3:].max()), np.full(3, d[3:].max())]
+    return bool(np.all(np.abs(C - D) <= 1e-6 * np.outer(d, d) + 1e-12 * np.outer(turned, turned)))
 
 
 def _path(links, start, goal):
@@ -460,7 +464,8 @@ def frame_tree(poses, *, unit=None, root=None, max_gap=None, on_mismatch="refuse
                     differs(of, seen_from, [seen_from, of], keep["matrix"], s["matrix"], "%s is given twice" % pair)
                 elif keep["covariance"] is None:
                     keep = s
-                elif s["covariance"] is not None and not _same_error(keep["covariance"], s["covariance"]):
+                elif s["covariance"] is not None and not _same_error(
+                        keep["covariance"], s["covariance"], float(np.linalg.norm(keep["matrix"][:3, 3]))):
                     raise ValueError("%s: %s is given twice with different errors" % (op, pair))
             samples = [keep]
         around = _path(links, seen_from, of)

@@ -300,3 +300,73 @@ def test_a_residual_far_above_the_stated_error_is_said():
     assert pf.frame_hand_eye(say(hands, 1), say(boards, 1), **kw)["note"] == ""
     with pytest.warns(RuntimeWarning, match="more than 3 times the error the poses say"):
         pf.frame_hand_eye(say(hands, 0.1), say(boards, 0.1), **kw)
+
+
+# --- 2 回目の点検(12/27) --------------------------------------------------------------- #
+def tilted(size, distance, tilt, seed, sd=0.2):
+    """正方形の印 9 点を、向きを変えて見る。"""
+    rng = np.random.default_rng(seed)
+    turn = [Rotation.from_euler(a, v, degrees=True) for a, v in
+            (("z", rng.uniform(0, 360)), ("x", 180 - tilt), ("z", rng.uniform(0, 360)))]
+    M = np.eye(4)
+    M[:3, :3], M[:3, 3] = (turn[0] * turn[1] * turn[2]).as_matrix(), [20, 10, distance]
+    P = FLAT * size / 30
+    return P, M, flat_uv(M, rng, sd, P)
+
+
+@pytest.mark.filterwarnings("ignore:frame_from_marks")
+@pytest.mark.parametrize("sd", [None, 0.2])
+def test_every_valley_is_looked_at_before_an_answer_is_given(sd):
+    """直す前: 種 117 で、向きの誤差 37 度の答えを、標準偏差 1.2 度と言って返した(正しい谷を見ていなかった)。"""
+    for seed in (117, 288, *range(60)):
+        P, M, uv = tilted(30, 1000, 20, seed)
+        r = pf.frame_from_marks(P, uv, K, pixel_sd=sd, **KW)
+        turns = [np.degrees(np.linalg.norm(off(c["matrix"], M)[3:])) for c in r["candidates"]]
+        assert min(turns) < 15
+        if r["covariance"] is not None:
+            assert turns[0] < 4 * np.degrees(np.sqrt(np.trace(r["covariance"][3:, 3:])))
+
+
+@pytest.mark.filterwarnings("ignore:frame_from_marks")
+@pytest.mark.parametrize("size,distance,tilt", [(30, 600, 0), (60, 1000, 0), (60, 1000, 5)])
+def test_the_error_near_a_face_on_view_is_not_too_small(size, distance, tilt):
+    """直す前: 正面に近いと、実際の誤差が言った値の 1.5〜2.1 倍。"""
+    real, said = [], []
+    for seed in range(120):
+        P, M, uv = tilted(size, distance, tilt, seed)
+        r = pf.frame_from_marks(P, uv, K, pixel_sd=0.2, **KW)
+        if r["covariance"] is not None:
+            real.append(np.sum(off(r["matrix"], M)[3:] ** 2))
+            said.append(np.trace(r["covariance"][3:, 3:]))
+    assert len(real) > 30 and np.sqrt(np.mean(real) / np.mean(said)) < 1.3
+
+
+@pytest.mark.parametrize("points", [MARKS, FLAT])
+@pytest.mark.parametrize("distance", [300, 1500])
+def test_a_computed_picture_fits_exactly(points, distance):
+    """直す前: 雑音 0 で共分散が「不明」になり、立体の印にも「平らでない印を使え」と言った。"""
+    import warnings
+
+    M = T([160, 10, 30], [5, 5, distance])
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        r = pf.frame_from_marks(points, flat_uv(M, points=points), K, **KW)
+    assert not r["covariance"].any() and "pass pixel_sd" in r["note"] and r["matrix"] == pytest.approx(M, abs=1e-6)
+    if distance == 300:
+        assert np.all(np.diag(pf.frame_from_marks(points, flat_uv(M, points=points), K, pixel_sd=0.1, **KW)["covariance"]) > 0)
+
+
+def test_times_that_differ_by_rounding_are_one_moment():
+    hands, boards = turned(8, 30, (1, 1, 1), np.random.default_rng(0))
+    kw = dict(camera="camera", mounted_on="hand", unit="mm")
+
+    def ask(start, late, **more):
+        return pf.frame_hand_eye([dict(p, time=start + i) for i, p in enumerate(hands)],
+                                 [dict(p, time=start + i + late) for i, p in enumerate(boards)], **kw, **more)
+
+    ask(0.0, 1e-12)
+    ask(1.79e9, 2.4e-7)                                        # 1970 年からの秒: 1 目盛りが 2.4e-7 秒
+    ask(0.1, 1e-3, time_tol=1e-3)
+    for start, late, more in ((0.0, 1e-12, dict(time_tol=0)), (0.0, 1e-6, {}), (0.1, 1.1e-3, dict(time_tol=1e-3))):
+        with pytest.raises(ValueError, match="not of one moment"):
+            ask(start, late, **more)

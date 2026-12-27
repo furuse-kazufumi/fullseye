@@ -20,8 +20,9 @@ from posetree import UNITS, _check_pose, _choice, _hat, _inverse, _name, _number
 
 __all__ = ["frame_from_marks", "frame_hand_eye"]
 
-#: 2 つの答えの、合い方の差(対数尤度の 2 倍)がこれより小さければ、どちらとも言えない(exp(-10) = 1/20000。雑音も残差から測るので広めに)。
-TELL_APART = 20.0
+#: 2 つの答えの、合い方の差(対数尤度の 2 倍)がこれより小さければ、どちらとも言えない。
+#: 作った場面 4,300 回で、よく合う方が違う側だったのは、差 8〜12 で 1 %、12 以上で 0(512 回中)。
+TELL_APART = 16.0
 #: 決まり方の弱い向きの情報が、姿勢の雑音だけから生まれる情報の何倍要るか。10 倍で、偏りがおよそ 1 割。
 OVER_NOISE = 10.0
 
@@ -55,22 +56,98 @@ def _picture_jacobian(T, P, K):
     return np.concatenate([d_h, d_h @ turn], axis=2).reshape(-1, 6)
 
 
-def _other_answer(T, P, q, K):
-    """2 つ目の答え: 印のいちばん薄い向きを、視線について裏返した姿勢から詰め直す(無ければ ``None``)。"""
+def _descend(T, P, q, K, steps=60):
+    """姿勢の組 ``T`` (m,4,4) を、それぞれ残差の一番低い所まで詰める(LM、解析の微分、いちどに計算)。(T, 残差の2乗和)"""
+    T, lam = T.copy(), np.full(len(T), 1e-3)
+
+    def look(T):
+        X = np.einsum("mij,nj->mni", T[:, :3, :3], P)
+        h = (X + T[:, None, :3, 3]) @ K.T
+        e = h[..., :2] / h[..., 2:] - q
+        cost = (e ** 2).sum(axis=(1, 2))
+        return X, h, e, np.where(np.all(h[..., 2] > 0, axis=1) & np.isfinite(cost), cost, np.inf)
+
+    X, h, e, cost = look(T)
+    for _ in range(steps):
+        d = (K[None, None, :2] * h[..., 2, None, None] - h[..., :2, None] * K[None, None, 2:]) / h[..., 2, None, None] ** 2
+        turn = np.zeros(X.shape[:2] + (3, 3))
+        turn[..., 0, 1], turn[..., 0, 2], turn[..., 1, 2] = X[..., 2], -X[..., 1], X[..., 0]
+        turn -= np.swapaxes(turn, 2, 3)
+        J = np.concatenate([d, d @ turn], axis=3).reshape(len(T), -1, 6)
+        J = np.where(np.isfinite(J), J, 0.0)
+        H = np.swapaxes(J, 1, 2) @ J
+        grow = np.einsum("mii->mi", H)
+        H = H + np.einsum("mi,ij->mij", lam[:, None] * grow + 1e-12 * grow.max(axis=1, keepdims=True) + 1e-300, np.eye(6))
+        r = np.where(np.isfinite(e), e, 0.0).reshape(len(T), -1)
+        x = -np.linalg.solve(H, np.einsum("mri,mr->mi", J, r)[..., None])[..., 0]
+        N = T.copy()
+        N[:, :3, :3] = Rotation.from_rotvec(x[:, 3:]).as_matrix() @ T[:, :3, :3]
+        N[:, :3, 3] += x[:, :3]
+        X1, h1, e1, c1 = look(N)
+        ok = c1 < cost
+        lam = np.where(ok, np.maximum(lam * 0.3, 1e-12), np.minimum(lam * 5.0, 1e8))
+        T[ok], X[ok], h[ok], e[ok], cost[ok] = N[ok], X1[ok], h1[ok], e1[ok], c1[ok]
+    return T, cost
+
+
+def _valleys(first, P, q, K):
+    """よく合う姿勢を全部(残差の低い順)。``[(姿勢, 残差の2乗和)]``
+
+    平らな印は、視線について裏返した 2 つの向きにほぼ同じだけ合い、その間に浅い谷もある。1 つの答えから裏返すだけでは
+    浅い谷を拾うので、印の面の向きを視線のまわりに散らして、全部を詰めてから比べる。
+    """
     middle = P.mean(axis=0)
     m = np.linalg.svd(P - middle, full_matrices=False)[2][2]
-    c = T[:3, :3] @ middle + T[:3, 3]
+    c = first[:3, :3] @ middle + first[:3, 3]
     sight = c / np.linalg.norm(c)
-    R = (np.eye(3) - 2 * np.outer(sight, sight)) @ T[:3, :3] @ (np.eye(3) - 2 * np.outer(m, m))
-    start = _rigid(R, c - R @ middle)
-    scale = np.r_[np.full(3, np.linalg.norm(c)), np.ones(3)]
-    fit = least_squares(lambda x: _picture_error(_moved(start, x), P, q, K).ravel(), np.zeros(6), x_scale=scale,
-                        method="lm", xtol=1e-14, ftol=1e-14, gtol=1e-14)
-    other = _moved(start, fit.x)
-    if np.any(P @ other[2, :3] + other[2, 3] <= 0):
+    normal = first[:3, :3] @ m
+    if normal @ sight < 0:
+        m, normal = -m, -normal
+    side = np.cross(sight, np.eye(3)[np.argmin(np.abs(sight))])
+    side /= np.linalg.norm(side)
+    up = np.cross(sight, side)
+    mirror = (np.eye(3) - 2 * np.outer(sight, sight)) @ first[:3, :3] @ (np.eye(3) - 2 * np.outer(m, m))
+    turns = [first[:3, :3], mirror]
+    for lean, count in ((0.0, 1), (0.3, 6), (0.8, 6), (1.2, 6)):
+        for k in range(count):
+            way = np.cos(lean) * sight + np.sin(lean) * (np.cos(2 * np.pi * k / count) * side
+                                                         + np.sin(2 * np.pi * k / count) * up)
+            v, w = np.cross(normal, way), 1.0 + float(normal @ way)
+            if w > 1e-9:                                       # normal を way へ運ぶ一番小さい回転
+                turns.append((np.eye(3) + _hat(v) + _hat(v) @ _hat(v) / w) @ first[:3, :3])
+    T, cost = _descend(np.array([_rigid(R, c - R @ middle) for R in turns]), P, q, K)
+    out = []
+    for i in np.argsort(cost, kind="stable"):
+        if np.isfinite(cost[i]) and all(Rotation.from_matrix(T[i, :3, :3] @ o[:3, :3].T).magnitude() > 1e-3
+                                        for o, _ in out):
+            out.append((T[i], float(cost[i])))
+    return out
+
+
+def _wide_covariance(T, cov, miss, used, P, q, K):
+    """残差が 2 次に増えない所の共分散: 残差から決まる起こりやすさで重みをつけた、答えからのずれの 2 乗の平均。
+
+    点の数が少なく正面に近い平らな印では、谷の底が平らで長く、1 次の式は小さすぎる。元の共分散を広げた分布から点を取り、
+    ``exp(-残差の増えた分 / 2σ²)`` で重みをつける。重みが一部の点に片寄ったら ``None``。
+    """
+    s = np.sqrt(np.diag(cov))
+    lam, V = np.linalg.eigh(cov / np.outer(s, s))
+    A = s[:, None] * V * np.sqrt(np.maximum(lam, 0.0))
+    wide, dof = 2.0, 5.0
+    rng = np.random.default_rng(0)
+    z = rng.normal(size=(4000, 6)) / np.sqrt(rng.chisquare(dof, (4000, 1)) / dof)
+    x = wide * z @ A.T
+    X = np.einsum("mij,nj->mni", Rotation.from_rotvec(x[:, 3:]).as_matrix(), P @ T[:3, :3].T)
+    h = (X + (T[:3, 3] + x[:, :3])[:, None]) @ K.T
+    rise = ((h[..., :2] / h[..., 2:] - q) ** 2).sum(axis=(1, 2)) - miss
+    rise = np.where(np.all(h[..., 2] > 0, axis=1), rise, np.inf)
+    w = -0.5 * rise / used ** 2 + 0.5 * (dof + 6) * np.log1p((z ** 2).sum(axis=1) / dof)
+    w = np.exp(w - w.max())
+    w /= w.sum()
+    if 1.0 / (w ** 2).sum() < 100:
         return None
-    apart = Rotation.from_matrix(other[:3, :3] @ T[:3, :3].T).magnitude()
-    return other if apart > 1e-3 else None
+    C = np.einsum("m,mi,mj->ij", w, x, x)
+    return 0.5 * (C + C.T)
 
 
 def frame_from_marks(points3d, uv, K, *, uv_order=None, of=None, seen_from=None, unit=None, pixel_sd=None):
@@ -84,7 +161,8 @@ def frame_from_marks(points3d, uv, K, *, uv_order=None, of=None, seen_from=None,
     ``of`` は部品、``seen_from`` はカメラの座標の名前。OpenCV の ``solvePnP`` の (rvec, tvec) と同じ向き。
 
     ``pixel_sd``: 画像の点の誤差(1 軸の標準偏差、画素)。分かっていれば渡す。省くと残差から測るので、7 点以上が要る。
-    測った値は点が少ないほど当てにならない(8 点で ±22 % ほど)。残差が渡した値の 3 倍を超えれば断る。
+    測った値は点が少ないほど当てにならない(8 点で ±22 % ほど)ので、渡した方が 2 つの答えを見分けやすい。残差が渡した値の
+    3 倍を超えれば断る。残差が丸めだけ(計算で作った点)なら共分散は 0 で、``note`` に書く。
 
     **平らな印には答えが 2 つある**(遠い・小さい・正面に近いほど見分けにくい)。2 つとも ``candidates`` に入れ、残差で
     分けられない時は ``ambiguous=True``、``covariance=None``(不明)にして ``RuntimeWarning`` を出す。ほかの手がかり(置き方など)
@@ -119,11 +197,10 @@ def frame_from_marks(points3d, uv, K, *, uv_order=None, of=None, seen_from=None,
     first = _rigid(np.asarray(R), np.asarray(t).ravel())
     if np.any(P @ first[2, :3] + first[2, 3] <= 0):
         raise ValueError("%s: the pose puts marks behind the camera; check uv_order and the pairs" % op)
-    second = _other_answer(first, P, q, K)
-    answers = [first] if second is None else [first, second]
-    misses = [float((_picture_error(T, P, q, K) ** 2).sum()) for T in answers]
-    if len(answers) == 2 and misses[1] < misses[0]:
-        answers, misses = answers[::-1], misses[::-1]
+    found = _valleys(first, P, q, K)
+    if not found or (_picture_error(first, P, q, K) ** 2).sum() <= found[0][1] * (1 + 1e-9) + 1e-18:
+        found = [(first, float((_picture_error(first, P, q, K) ** 2).sum()))] + found[1:]        # solve_pnp の答えのまま
+    answers, misses = [T for T, _ in found[:2]], [c for _, c in found[:2]]
 
     away = np.linalg.norm(_picture_error(answers[0], P, q, K), axis=1)
     measured = float(np.sqrt(misses[0] / n_free))
@@ -137,6 +214,7 @@ def frame_from_marks(points3d, uv, K, *, uv_order=None, of=None, seen_from=None,
                      % (measured, pixel_sd))
         used = measured
 
+    exact = used < 1e-8                                        # 計算で作った点: 丸めだけが残る
     candidates, bent = [], False
     for T, miss in zip(answers, misses):
         J = _picture_jacobian(T, P, K)
@@ -144,19 +222,23 @@ def frame_from_marks(points3d, uv, K, *, uv_order=None, of=None, seen_from=None,
         if np.any(size == 0) or np.linalg.cond(J / size) > 1e8:
             raise ValueError("%s: these marks do not fix the pose (they are on one line, or all in one place)" % op)
         N = J / size
-        cov = used ** 2 * np.linalg.inv(N.T @ N) / np.outer(size, size)
+        cov = np.zeros((6, 6)) if exact else used ** 2 * np.linalg.inv(N.T @ N) / np.outer(size, size)
+        if not exact:                                          # 2 標準偏差動かした時、残差は 4 増えるはず
+            s = np.sqrt(np.diag(cov))
+            lam, V = np.linalg.eigh(cov / np.outer(s, s))
+            step = 2.0 * (np.sqrt(np.maximum(lam, 0.0)) * V).T * s
+            rise = [((_picture_error(_moved(T, x), P, q, K) ** 2).sum() - miss) / used ** 2 for x in (*step, *-step)]
+            if min(rise) < 3.6 or max(rise) > 4.4:
+                wide = _wide_covariance(T, cov, miss, used, P, q, K)
+                if wide is None:
+                    bent |= T is answers[0]
+                else:                                          # 1 次の式より小さくはしない
+                    grow = np.maximum(np.sqrt(np.diag(wide)) / s, 1.0) * s / np.sqrt(np.diag(wide))
+                    cov = wide * np.outer(grow, grow)
         c = frame_pose(T, of=of, seen_from=seen_from, layout="matrix", unit=unit, covariance=cov,
                        covariance_axes="seen_from")
         c["residual_rms"] = float(np.sqrt(miss / P.shape[0]))
         candidates.append(c)
-        if T is answers[0] and used > 0:                       # 2 標準偏差動かした時、残差は 4 増えるはず
-            s = np.sqrt(np.diag(cov))
-            lam, V = np.linalg.eigh(cov / np.outer(s, s))
-            for k in range(6):
-                for sign in (-2.0, 2.0):
-                    step = sign * np.sqrt(max(lam[k], 0.0)) * V[:, k] * s
-                    rise = float((_picture_error(_moved(T, step), P, q, K) ** 2).sum() - miss) / used ** 2
-                    bent |= not 2.7 < rise < 6.0
     ambiguous = False
     if len(answers) == 2:
         if pixel_sd is None:
@@ -167,9 +249,10 @@ def frame_from_marks(points3d, uv, K, *, uv_order=None, of=None, seen_from=None,
     if ambiguous:
         notes.append("two poses fit the marks about equally well (%.3g and %.3g pixels), %.3g deg apart, so neither can "
                      "be called right; see candidates. Marks that are not in one plane, a closer or a more slanted view, "
-                     "or a second camera tell them apart"
+                     "or a second camera tell them apart%s"
                      % (candidates[0]["residual_rms"], candidates[1]["residual_rms"],
-                        np.degrees(Rotation.from_matrix(answers[0][:3, :3].T @ answers[1][:3, :3]).magnitude())))
+                        np.degrees(Rotation.from_matrix(answers[0][:3, :3].T @ answers[1][:3, :3]).magnitude()),
+                        "" if pixel_sd is not None else "; so can pixel_sd, when you know the error of the points"))
     elif bent:
         notes.append("the error of this pose is too uneven for a covariance, so it is left unknown; use marks that are "
                      "not in one plane, or a closer or a more slanted view")
@@ -180,6 +263,9 @@ def frame_from_marks(points3d, uv, K, *, uv_order=None, of=None, seen_from=None,
         out["covariance"] = None
     if notes:
         warnings.warn("%s: %s" % (op, out["note"]), RuntimeWarning, stacklevel=2)
+    if exact:
+        out["note"] = ("the marks fit exactly, as in a computed picture, so the covariance is 0; pass pixel_sd to get the "
+                       "error a real picture would give")
     return out
 
 
@@ -300,7 +386,7 @@ def _say_weak(weak, fit, camera, mounted_on, noise, op):
                                              moved[0].upper() + moved[1:], do, mounted_on))
 
 
-def frame_hand_eye(hands, boards, *, camera=None, mounted_on=None, unit=None, time_tol=0.0):
+def frame_hand_eye(hands, boards, *, camera=None, mounted_on=None, unit=None, time_tol=None):
     """カメラの取り付け位置(手目校正)を、残差と共分散つきで出す。手先のカメラにも、据え置きのカメラにも使う。
 
     ``hands``: 腕の姿勢の並び(手先と台の間)。``boards``: 同じ時に撮った校正板の姿勢の並び(板とカメラの間)。どちらも
@@ -320,6 +406,7 @@ def frame_hand_eye(hands, boards, *, camera=None, mounted_on=None, unit=None, ti
 
     ``camera``: カメラの座標の名前。``mounted_on``: カメラが付いている座標の名前。手先に付けたなら手先(板は台の側に固定)、
     据え置きなら台(板は手先に固定)。``unit``: 答えの長さの単位。``time_tol`` [秒]: 組の 2 つが ``time`` を持つ時に許す差。
+    省くと丸めの差だけ(1e-9 秒か、時刻の桁に対する丸めの大きい方)を許す。別々の時計の時刻なら幅を言う。0 なら厳密。
 
     ``hand_eye_calibration`` の答えから始め、「カメラから見た板」のずれが全部の組で一番小さくなるように詰める。位置と回転の
     重みは、ずれの大きさから決める。5 組以上。
@@ -350,7 +437,8 @@ def frame_hand_eye(hands, boards, *, camera=None, mounted_on=None, unit=None, ti
     op = "frame_hand_eye"
     camera, mounted_on = _name(camera, "camera", op), _name(mounted_on, "mounted_on", op)
     _choice(unit, tuple(UNITS), "unit", op)
-    time_tol = float(_numbers(time_tol, (), "time_tol", op))
+    strict = time_tol is not None and float(_numbers(time_tol, (), "time_tol", op)) == 0.0
+    time_tol = 0.0 if time_tol is None else float(time_tol)
     if time_tol < 0:
         raise ValueError("%s: time_tol must be >= 0 seconds" % op)
     hands, arm = _same_pair(hands, "hands", op)
@@ -367,7 +455,9 @@ def frame_hand_eye(hands, boards, *, camera=None, mounted_on=None, unit=None, ti
     if n < 5:
         raise ValueError("%s: needs 5 or more pairs to say how large the error is, got %d" % (op, n))
     late = [abs(h["time"] - b["time"]) if None not in (h["time"], b["time"]) else 0.0 for h, b in zip(hands, boards)]
-    if max(late) > time_tol:
+    longest = max([abs(p["time"]) for p in hands + boards if p["time"] is not None], default=0.0)
+    rounding = 0.0 if strict else max(1e-9, 8 * np.finfo(float).eps * longest)
+    if max(late) > time_tol + rounding:
         i = int(np.argmax(late))
         raise ValueError("%s: pair %d is not of one moment: the hand is at %r s and the board at %r s, %.6g s apart "
                          "(time_tol %.6g). Pair the poses by time, or ask frame_lookup for the hand at the time of the "
