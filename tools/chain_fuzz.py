@@ -4449,6 +4449,30 @@ def _b_arm(kind):
                 return [arm, w["points_m"], w["direction"]], {"rolls": 4}
             qs = AP.arm_path(arm, w["points_m"], w["direction"], rolls=4)["q_rad"]
             return ([arm, qs, w["points_m"]], {}) if kind == "error" else ([arm, qs], {"floor_z_m": 0.0})
+        if kind == "motion":
+            return [arm, np.stack([q, q + 0.1])], {"floor_z_m": 0.0, "mounted": ("base",)}
+        if kind in ("attach", "grasp", "release"):
+            import armcell as AC
+            if kind == "attach":
+                return [arm, "part", {"box": (0.05, 0.2, 0.05)}, np.eye(4)], {"slip_m": 0.002}
+            cell = {"part": {"box": (0.05, 0.2, 0.05), "pose": tip}}
+            return [arm, cell, "part", q] if kind == "grasp" else [AC.arm_grasp(arm, cell, "part", q)["arm"], {}, "part", q], {}
+        if kind in ("urdf_write", "srdf", "scene", "scene_read"):
+            import armmoveit as AM
+            if kind == "srdf":
+                return [AM.arm_urdf_write(arm)["srdf"]], {}
+            cell = {"part": {"box": (0.05, 0.2, 0.05), "pose": tip}}
+            return ([arm], {}) if kind == "urdf_write" else ([arm, cell, q], {}) if kind == "scene" else ([AM.arm_scene_write(arm, cell, q)["msg"]], {})
+        if kind == "fingers":
+            stages = [{"finger": ((x, 0, -0.08), (x, 0, 0), 0.01)} for x in (0.05, 0.02)]
+            return [arm, q, stages], {"floor_z_m": 0.0}
+        if kind == "free":
+            return [arm, q, q + 0.1], {"max_nodes": 200}
+        if kind == "rods":
+            return [arm, {"finger": ((0.04, 0, -0.08), (0.04, 0, 0), 0.01)}], {}
+        if kind == "reach":
+            many = AK.arm_fk(arm, q + rng.uniform(-0.3, 0.3, (5, 6)))["tip"]
+            return [arm, many, "margin_deg > 5 then top(smallest, 3)"], {"floor_z_m": 0.0, "mounted": ("base",)}
         return {"urdf": ([_ARM_URDF], {}), "text": (["Fe", 0.02], {}), "preset": ([], {}), "tool": ([AK.arm_preset("ur5e"), 0.12], {}),
                 "q": ([arm, q], {}), "pose": ([arm, tip], {}),
                 "pen": ([arm, tip[None, :3, 3], tip[:3, 2]], {})}[kind]
@@ -8918,6 +8942,10 @@ OP_ARG_BUILDERS = {
     "arm_fk": _b_arm("q"), "arm_jacobian": _b_arm("q"), "arm_manipulability": _b_arm("q"), "arm_ik": _b_arm("pose"),
     "arm_ik_numeric": _b_arm("pose"), "arm_ik_pen": _b_arm("pen"), "text_strokes": _b_arm("text"), "arm_writing_path": _b_arm("sheet"),
     "arm_path": _b_arm("path"), "arm_path_error": _b_arm("error"), "arm_clearance": _b_arm("clear"),
+    "arm_reach": _b_arm("reach"), "arm_with_rods": _b_arm("rods"),
+    "arm_motion_clearance": _b_arm("motion"), "arm_free_path": _b_arm("free"), "arm_gripper_clearance": _b_arm("fingers"),
+    "arm_attach": _b_arm("attach"), "arm_grasp": _b_arm("grasp"), "arm_release": _b_arm("release"),
+    "arm_urdf_write": _b_arm("urdf_write"), "arm_srdf_read": _b_arm("srdf"), "arm_scene_write": _b_arm("scene"), "arm_scene_read": _b_arm("scene_read"),
     "fivebar_trajectory": _b_pk_traj, "puck_scene_mjcf": _b_pk_mjcf,
     "insertion_failure_table": _b_pf_none, "insertion_failure_validate": _b_pf_validate, "insertion_signature": _b_pf_signature,
     "insertion_failure_classify": _b_pf_classify, "insertion_recovery_primitive": _b_pf_primitive, "jamming_parallelogram_planar": _b_pf_parallelogram,

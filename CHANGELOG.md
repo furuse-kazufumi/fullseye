@@ -5,6 +5,58 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## Unreleased (1.3.9)
+
+### Added
+
+- **The arm and its cell in the public forms that MoveIt reads** (new module `armmoveit`, provisional names). Data only, no ROS needed.
+  - `arm_urdf_write`: URDF with the thick rods as shapes, and an SRDF with the group and the pairs not to be compared. Read again, the same
+    joint angles give the same tip.
+  - `arm_scene_write`, `arm_scene_read`: things around the arm, held parts with what they may touch, allowed pairs and joint values as the fields
+    of a `PlanningScene` message. What the form cannot say is in `notes`, what was not understood in `unread`; what could be read in two ways
+    ("false" as text, names that are there twice, a pose with other fields) is refused. Names of a file are kept.
+  - `arm_srdf_read`: groups, named positions, end effectors, pairs that are not compared.
+  - Example: `examples/arm_to_moveit.py`.
+- `arm_from_urdf` names every element and attribute that it does not use (`unread`) and warns when lengths or angles look like mm or degrees
+  (`suspect`). It also returns `base_link`, `tip_link` and `link_names`, and refuses names and elements that are there twice.
+
+## Unreleased (1.3.8)
+
+### Added
+
+- **Which poses can the arm take up** (new module `armreach`, provisional name).
+  - `arm_reach`: many wanted poses (places to grip, for example) in one table: reachable or why not, nearness to a singular
+    position, room to the ends of the joint ranges, gaps to the floor, a sheet and the arm itself. Conditions as in
+    `object_select`: `"gap_m > 0.02 and margin_deg > 10 then top(score, 5)"`. The condition is asked of every answer of a pose
+    (elbow up, elbow down), not only of the first one. The numbers of the poses stay, and what was not looked at is said.
+  - `arm_clearance` and `arm_reach` take `things=`: boxes, planes, clouds of points and triangles around the arm (new module
+    `armcell`). The gaps are exact for boxes, planes and triangles; a rod wholly inside a closed surface counts as inside. What a
+    cloud or an open surface does not tell is in `notes`, pairs that may touch are named in `leave_out`.
+  - `arm_with_rods`: a gripper or a carried part as thick rods that move with the tip. Put the tool on first (`arm_with_tool`).
+  - Things much larger or further away than the arm are named in `notes`: most likely they are in mm.
+  - `arm_attach`: the arm holds a part, given as a box, points or triangles; it is enclosed by rods, never taken too small, and
+    `oversize_m` says how much larger they are. `slip_m` and `slip_deg` leave room for a part that sits a little off its place: a long
+    one needs more. `arm_grasp` and `arm_release` turn a thing in the cell into a part of the arm and back. Weight is not looked at.
+    A tool that is put on while the arm holds something does not move the part.
+  - A tool that starts beside the flange (`offset_m`) is compared with all things, and along a motion, from its true start;
+    `tool mount`, the piece that holds it, can be named in `touch` and `leave_out` like any other part.
+  - `arm_motion_clearance` (new module `armplan`): the smallest gap along a whole motion and a value it cannot fall below, also
+    between the rows: what the parts can still move between two places that were asked is taken off.
+    `leaving=` names pairs that touch at the start, a box and what it lies on: they are compared from the place where they have come
+    apart, and the answer says where that was and whether they were pressed closer before.
+    A pair that never comes apart makes `complete` False. One that is pushed in while it touches makes `gap_m` and `proved_m` negative, also a pen
+    that starts with its point on the surface: the depth of the middle line counts. `pressed_capped` says that the depth is only the least
+    it can be, `slid_m` how far a pair moved while it stayed in touch; further than a
+    straight lift needs is not judged, `complete` is then False.
+  - `arm_gripper_clearance`: the same for fingers that open or close while the arm stands still.
+  - `arm_free_path`: joint values from where the arm stands to a goal, or the cheapest of several, round the things in the way.
+    What is found holds between the rows too; `not_found` is no proof that there is none. The same `seed` gives the same path.
+    `max_rows` limits the search, `max_s` is a safety net; `why` says which of them stopped it. An arm that stands too near to
+    something may leave it, but only away from it: `start_gap_m`, `clear_from`. An end that just has the clearance is accepted; the path is then
+    shown to 0.02 mm, and a note says so.
+  - Example: `examples/arm_picks_box.py`, a UR5e with a Robotiq 2F-85 takes one box out of a jumble and carries it
+    over a wall into a tray; `examples/arm_carries_bar.py`, a 300 mm bar goes through a gate narrower than it is long.
+
 ## Unreleased (1.3.7)
 
 ### `sph_dam_break_1d`: the default `kappa` is 1.0 instead of 1.3
