@@ -38,6 +38,15 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `signal_result(io, "NG")`, a Verdict, a dict, a list, NaN | the line of a good part | both lines low, then `ValueError` |
 | `signal_verdict` with another state on the line of "ok"; `signal_result` with `pass_pin == fail_pin` | accepted | all lines low, then `ValueError` |
 
+### Modbus: a late answer is no longer taken for the next one
+
+`ModbusTcpChannel` and `ModbusRtuChannel` (also behind `DigitalIO("modbus")`) took any answer for the answer to the last request.
+After a timeout a write that the device refused could count as done, and a read could return the value of another address. Now the
+answer has to fit the request. If it does not, or none comes, `CommError` is raised (after a timeout it is a `TimeoutError` too);
+over TCP the connection is closed and the next call makes a new one. The message says that a write without an answer may have been
+carried out. A read answered with too few or too many values is refused; before, it returned what there was. On a serial line the
+next call after a failure waits until the line is quiet.
+
 ### The lines to a PLC
 
 `signal_verdict` and `signal_result` never show a good part and something else at once, and a verdict that is not known or a

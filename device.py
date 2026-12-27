@@ -371,7 +371,7 @@ def _switch_lines(io, op, lines, target, why=None):
         except Exception:
             raise failed("The line of %r could not be set high for certain. %s" % (name, may_be_high(name, pin)),
                          exc) from exc
-        raise failed("The line of %r could not be set high; all lines are low." % (name,), exc) from exc
+        raise failed("The line of %r could not be set high for certain; it was set low again." % (name,), exc) from exc
 
 
 def signal_result(io: DigitalIO, ok: bool, pass_pin: int = 0, fail_pin: int = 1):
