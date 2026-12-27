@@ -292,7 +292,7 @@ class _Values:
         return v if n is None else _vector(self.op, "reference %r" % kind, v, n, _REFERENCES[kind])
 
     def _neighbours(self):
-        """(distances, rows) of the k nearest other points."""
+        """Distances (N, k) of the k nearest other points, and rows (N, k + 1): the point itself, then those."""
         if self._near is None:
             from scipy.spatial import cKDTree
             n = len(self.p)
@@ -303,7 +303,11 @@ class _Values:
                 self._near = np.zeros((n, 0)), np.zeros((n, 0), np.int64)
             else:
                 d, at = cKDTree(self.p).query(self.p, k + 1, workers=_THREADS)
-                self._near = d[:, 1:], at              # among points at one place "itself" may be another one: same 0
+                # Among points at one place the tree may give another one first, or leave the point itself out.
+                me = np.arange(n)[:, None]
+                own = at == me
+                own[~own.any(1), -1] = True            # not there: k + 1 others at distance 0, one is too many
+                self._near = d[~own].reshape(n, k), np.hstack([me, at[~own].reshape(n, k)])
         return self._near
 
     def own(self):
@@ -344,10 +348,9 @@ class _Values:
             at = self._neighbours()[1]
             e, up = np.full((n, 3), np.nan), np.full(n, np.nan)
             if at.shape[1] >= 4:
-                floor = (1e-12 * float(np.abs(self.p).max())) ** 2
-
                 def work(s):
                     nb = self.p[at[s]]
+                    floor = (1e-12 * np.abs(nb).max((1, 2))) ** 2          # of these points: a far one elsewhere is no reason
                     nb = nb - nb.mean(1, keepdims=True)
                     cov = np.einsum("nki,nkj->nij", nb, nb)
                     if self.sloping:
@@ -613,6 +616,10 @@ def cloud_remove_outliers(cloud: Any, limit: float = 5.0, *, measure: str = "nei
                    condition=sel.condition, groups=groups)
 
 
+#: Share of the coordinates that take part in a value by which that value may be off (64 roundings).
+_ROUNDING = 64 * float(np.finfo(np.float64).eps)
+
+
 def _in_polygon(p, poly):
     """Even-odd rule for (N, 2) points; the border counts as inside."""
     odd, edge = np.zeros(len(p), bool), np.zeros(len(p), bool)
@@ -639,8 +646,22 @@ def _tilted(op, box, p):
         _vector(op, "the extents of tilted_box", parts[2], 3, "(half lengths)")
     if axes.shape != (3, 3) or not np.allclose(axes.T @ axes, np.eye(3), atol=1e-6) or (half < 0).any():
         raise ValueError("%s: tilted_box needs three axes of length 1 at right angles and half lengths of 0 or more" % op)
-    slack = 1e-12 * max(float(np.abs(p).max(initial=0.0)), float(np.abs(c).max()), float(half.max()))
+    slack = _ROUNDING * ((np.abs(p) + np.abs(c)) @ np.abs(axes) + half)
     return (np.abs((p - c) @ axes) <= half + slack).all(1)
+
+
+def _in_cylinder(p, s, way, long, radius):
+    q = p - s[:3]
+    along = q @ way
+    off = q - along[:, None] * way
+    size = _length(off)
+    # Rounding of each part, for this point only; what lies along the axis does not blur the distance from it.
+    part = np.abs(p) + np.abs(s[:3]) + np.abs(along)[:, None] * np.abs(way)
+    turn = float(np.abs(s[:6]).max()) / long           # the ends are rounded too, which tilts the axis
+    end = _ROUNDING * (part @ np.abs(way) + long + turn * size)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        side = np.where(size > 0, np.einsum("ij,ij->i", np.abs(off), part) / size, 0.0)
+    return (along >= -end) & (along <= long + end) & (size <= radius + _ROUNDING * (side + radius + turn * np.abs(along)))
 
 
 def cloud_select_in(cloud: Any, *, box: Optional[Sequence[float]] = None, tilted_box: Optional[Mapping[str, Any]] = None,
@@ -709,11 +730,7 @@ def cloud_select_in(cloud: Any, *, box: Optional[Sequence[float]] = None, tilted
     elif cylinder is not None:
         s = _vector(op, "cylinder", cylinder, 7, "(x1, y1, z1, x2, y2, z2, radius)")
         way, long = _direction(op, "cylinder", s[3:6] - s[:3]), float(np.linalg.norm(s[3:6] - s[:3]))
-        q = p - s[:3]
-        along = q @ way
-        slack = 1e-12 * max(float(np.abs(p).max(initial=0.0)), float(np.abs(s).max()))
-        keep = ((along >= -slack) & (along <= long + slack)
-                & (_length(q - along[:, None] * way) <= _size(op, "the radius of the cylinder", float(s[6])) + slack))
+        keep = _in_cylinder(p, s, way, long, _size(op, "the radius of the cylinder", float(s[6])))
     elif plane is not None:
         s = _vector(op, "plane", plane, 4, "(a, b, c, d)")
         _direction(op, "plane", s[:3])
@@ -898,7 +915,7 @@ class _Groups:
         q = self.p - self.centre[self.of]
         cov = np.add.reduceat(np.einsum("ni,nj->nij", q, q), self.start, 0)
         e, v = np.linalg.eigh(cov)
-        floor = (1e-12 * float(np.abs(self.p).max())) ** 2
+        floor = (1e-12 * np.maximum.reduceat(np.abs(self.p).max(1), self.start)) ** 2
         e = np.maximum(e, 0.0)
         none = ~(e.sum(1) > floor)
         s = np.einsum("nj,njk->nk", q, v[self.of])

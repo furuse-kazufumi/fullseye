@@ -34,7 +34,7 @@ match3d.sh_descriptor(球面調和 = 周波数空間の帯域エネルギー)と
 from __future__ import annotations
 
 import numpy as np
-from arrayform import point_cloud_checked as _check_points
+from arrayform import no_masked as _no_masked, point_cloud_checked as _check_points
 
 # D2 の正規化距離ヒストグラムの上限。距離を平均距離で割った値の範囲。
 # 一様な線分(最も細長い形状)の pairwise 距離は 平均 = L/3、最大 = L なので
@@ -74,6 +74,7 @@ def _normalized_hist(values: np.ndarray, bins: int, lo: float, hi: float) -> np.
 # --------------------------------------------------------------------------- #
 # 1. D2 — ランダム 2 点対の距離分布                                            #
 # --------------------------------------------------------------------------- #
+@_no_masked
 def d2_distribution(points, bins: int = 64, samples: int = 100_000, seed: int = 0) -> np.ndarray:
     """ランダムな 2 点対のユークリッド距離分布(Osada 2002 の D2)。
 
@@ -120,6 +121,7 @@ def d2_distribution(points, bins: int = 64, samples: int = 100_000, seed: int = 
 # --------------------------------------------------------------------------- #
 # 2. A3 — ランダム 3 点のなす角分布                                            #
 # --------------------------------------------------------------------------- #
+@_no_masked
 def a3_distribution(points, bins: int = 64, samples: int = 100_000, seed: int = 0) -> np.ndarray:
     """ランダムな 3 点 (A, B, C) が頂点 B で作る角の分布(Osada 2002 の A3)。
 
@@ -170,6 +172,7 @@ def a3_distribution(points, bins: int = 64, samples: int = 100_000, seed: int = 
 # --------------------------------------------------------------------------- #
 # 3. extent — PCA 主軸に沿った広がり比                                         #
 # --------------------------------------------------------------------------- #
+@_no_masked
 def extent_signature(points) -> np.ndarray:
     """PCA 主軸(共分散の固有ベクトル)方向の広がりの比を返す。
 
@@ -210,6 +213,7 @@ def extent_signature(points) -> np.ndarray:
 # --------------------------------------------------------------------------- #
 # 4. describe — 連結記述子                                                     #
 # --------------------------------------------------------------------------- #
+@_no_masked
 def describe(points, bins: int = 64, seed: int = 0) -> np.ndarray:
     """D2 + A3 + extent を連結した大域形状記述子を返す。
 
@@ -239,6 +243,7 @@ def describe(points, bins: int = 64, seed: int = 0) -> np.ndarray:
 # --------------------------------------------------------------------------- #
 # 5. shape_distance — 記述子間距離                                             #
 # --------------------------------------------------------------------------- #
+@_no_masked
 def shape_distance(desc_a, desc_b, metric: str = "l1") -> float:
     """2 つの記述子間の距離。小さいほど同形状。
 

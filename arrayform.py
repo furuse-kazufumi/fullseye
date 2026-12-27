@@ -5,7 +5,30 @@ Internal: not part of the public interface.
 """
 from __future__ import annotations
 
+import functools
+import inspect
+
 import numpy as np
+
+
+def refuse_masked(a, name: str) -> None:
+    """Raise if *a* (or an entry of a list) has masked values: ``np.asarray`` would use what lies under the mask."""
+    for x in a if isinstance(a, (list, tuple)) else (a,):
+        if isinstance(x, np.ma.MaskedArray) and np.ma.is_masked(x):
+            raise ValueError("%s: %d values are masked, and the numbers under a mask must not be computed with. Leave these "
+                             "rows out, or fill them with x.filled(value)" % (name, int(np.ma.count_masked(x))))
+
+
+def no_masked(func):
+    """Decorator: a call with a masked value in any argument raises instead of computing with the number under the mask."""
+    names = tuple(inspect.signature(func).parameters)
+
+    @functools.wraps(func)
+    def checked(*args, **kwargs):
+        for name, value in [*zip(names, args), *kwargs.items()]:
+            refuse_masked(value, "%s: %s" % (func.__name__, name))
+        return func(*args, **kwargs)
+    return checked
 
 
 def knob01(x) -> float:
@@ -46,6 +69,7 @@ def max_all_ones_rect(m: np.ndarray):
 
 def gray01(v):
     """Coerce input to a finite 2-D float64 image in [0,1] (fail-soft)."""
+    refuse_masked(v, "image")
     x = np.asarray(v, np.float64)
     if x.ndim == 3:                       # accidental colour -> luma
         x = x.mean(axis=-1)
@@ -92,6 +116,7 @@ def point_cloud_checked(points, min_points: int, name: str = "points") -> np.nda
     点数不足・次元違い・非有限値を明示的な ValueError で弾く(黙って NaN を
     下流に流さない)。
     """
+    refuse_masked(points, name)
     arr = np.asarray(points, dtype=np.float64)
     if arr.ndim != 2 or arr.shape[1] != 3:
         raise ValueError(
@@ -109,6 +134,7 @@ def point_cloud_checked(points, min_points: int, name: str = "points") -> np.nda
 
 def mask_2d(v) -> np.ndarray:
     """Coerce any region-ish input to a 2-D boolean foreground mask (fail-soft)."""
+    refuse_masked(v, "region")
     a = np.asarray(v, dtype=np.float64)
     if a.ndim == 0:
         a = a.reshape(1, 1)
@@ -120,6 +146,7 @@ def mask_2d(v) -> np.ndarray:
 
 
 def finite_vec3(x, name="vector"):
+    refuse_masked(x, name)
     a = np.asarray(x, np.float64).reshape(-1)
     if a.shape != (3,) or not np.all(np.isfinite(a)):
         raise ValueError("%s must be a finite (3,) vector" % name)
@@ -127,6 +154,7 @@ def finite_vec3(x, name="vector"):
 
 
 def points_n3(a) -> np.ndarray:
+    refuse_masked(a, "points")
     a = np.asarray(a, np.float64)
     if a.ndim != 2 or a.shape[1] != 3:
         raise ValueError("expected (N, 3) points, got shape %r" % (a.shape,))

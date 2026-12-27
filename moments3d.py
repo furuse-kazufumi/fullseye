@@ -44,7 +44,7 @@ descriptors3d(Osada 流の統計 shape distribution)とは**別系統**:
 from __future__ import annotations
 
 import numpy as np
-from arrayform import point_cloud_checked as _check_points
+from arrayform import no_masked as _no_masked, point_cloud_checked as _check_points
 
 _EPS = 1e-12
 
@@ -69,6 +69,7 @@ def _second_moment_matrix(centered: np.ndarray) -> np.ndarray:
 # --------------------------------------------------------------------------- #
 # 中心モーメント                                                               #
 # --------------------------------------------------------------------------- #
+@_no_masked
 def central_moments(points, max_order: int = 3) -> dict:
     """重心中心化した中心モーメント μ_{pqr}(並進不変、キー=(p,q,r))を返す。
 
@@ -114,6 +115,7 @@ def central_moments(points, max_order: int = 3) -> dict:
 # --------------------------------------------------------------------------- #
 # 慣性テンソルと主モーメント                                                   #
 # --------------------------------------------------------------------------- #
+@_no_masked
 def inertia_tensor(points) -> np.ndarray:
     """点群の慣性テンソル (3,3)(中心 2 次モーメントから、等質量・総質量 1)。
 
@@ -140,6 +142,7 @@ def inertia_tensor(points) -> np.ndarray:
     return 0.5 * (inertia + inertia.T)
 
 
+@_no_masked
 def principal_moments(points) -> np.ndarray:
     """慣性テンソルの固有値(主慣性モーメント、降順ソート、回転不変)。
 
@@ -167,6 +170,7 @@ def principal_moments(points) -> np.ndarray:
 # --------------------------------------------------------------------------- #
 # 並進+回転+スケール不変な特徴ベクトル                                        #
 # --------------------------------------------------------------------------- #
+@_no_masked
 def moment_invariants(points) -> np.ndarray:
     """並進+回転+スケール不変な形状特徴ベクトル(Sadjadi–Hall 流 + 高次半径分布)。
 
@@ -251,6 +255,7 @@ def moment_invariants(points) -> np.ndarray:
 # --------------------------------------------------------------------------- #
 # 不変量ベクトル間の距離                                                       #
 # --------------------------------------------------------------------------- #
+@_no_masked
 def shape_distance(inv_a, inv_b) -> float:
     """2 つの不変量ベクトル間の L2 距離(小さいほど同形状)。
 
