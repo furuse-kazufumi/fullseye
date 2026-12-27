@@ -58,6 +58,18 @@ weight above about a third of the cable's own can still make the range wrong; th
 many neighbours look like a hidden weight: state them as `noise_mm`. A cable twisted so far that it would lose full turns by passing through itself is refused, and
 the same direction one full turn apart is offered when that one rests.
 
+### Learning to tell good parts from bad ones, with the errors to expect
+
+- `object_learn(table, good, bad)` learns from both kinds of samples: discriminant analysis with shrunk covariances (`method="normal"`), or a logistic
+  regression that keeps only the items it needs (`method="few"`). All settings and the limit are chosen inside the samples; the errors told are from parts
+  that were held back from every choice, with their width. `object_judge(model, table)` answers `good`, `bad` or `unknown`: a part with a missing value, or
+  unlike all samples (also in an item the model does not use), is unknown with the reason (`why`) and does not pass. Samples far from their kind are named. The names are provisional.
+- It warns when the good parts can be told apart by when they were pictured: the model may then have learned the light instead of the fault. The errors
+  without grey and colour items stand beside it.
+- `part=` keeps pictures of the same part together in the trials. `object_judge` tells when a whole table is shifted against the samples.
+- With good parts only, `mt_space` and `mt_limit` stay the way. When to use which, with results on 13 tables of real parts: `docs/OBJECT_FEATURES.md`,
+  "Learning from good and bad samples". Example: `examples/learn_good_bad.py`.
+
 ## 1.3.7 — 2027-01-01
 
 ### `patchdist_score`: a picture on another pixel scale is refused
