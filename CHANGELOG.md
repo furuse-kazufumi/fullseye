@@ -33,6 +33,31 @@ Limits: a 30 mm ball of 646 nodes squeezed by 6 mm takes 54 s on three CPU cores
 At most 30,000 nodes. No contact of a body with itself or with another soft body. Long thin bodies are slow.
 An unstable shape, a mesh that is too coarse, or a body that slips out is refused with the reason.
 
+### New: stress of a part from its shape, and a check with photographs
+
+Three functions in the 3-D ledger, category `part_stress`. Lengths in mm, forces in N, stresses in MPa. The names are provisional.
+
+- `cad_read_step`: reads a part from a STEP file, with the unit that the file declares and the outer size. Needs the optional package `cascadio` (`pip install fullseye[step]`).
+- `cad_solve_stress`: stress and displacement from shape, supports and loads. A flat part of one thickness is calculated as a plate that is loaded in its plane,
+  every other shape as a solid; the result says which. It is solved with two mesh sizes. The result has the change between them, how far the elements
+  disagree at the place that is read, the reaction forces and the outer size. At a sharp inner corner or a clamped end the largest stress has no limit: the value is `None`, with the reason.
+- `cad_compare_photo`: moves the photograph without load by the calculated displacement, measures it like the real photograph under load, and says whether a difference can be
+  seen. The limit comes from the noise and is fixed before the difference is looked at. It also reads the result of another program (CSV with x, y, ux, uy).
+
+| case, default edge length | difference from the exact stress |
+|---|---|
+| plate with a hole, 40 mm wide, hole 10 mm: stress at the hole | 0.8 % |
+| NAFEMS LE1 | 0.6 % |
+| thick cylinder under inner pressure | 0.1 % |
+| bending beam, as a plate / as a solid | below 0.1 % |
+| the plate with a hole as a solid | 5.8 % with a warning; 2.5 % with a finer mesh at the hole |
+| 12 simulated pairs of photographs with a right calculation | no difference reported |
+| the same plate held at half of one end only | reported, 3.5 times the limit |
+
+Limits: bending of a plate out of its plane is refused, unless it is asked for as a solid. Not checked: yielding, buckling, fatigue, contact and bolts, heat. No result says that a part is safe.
+Thin sheet as a solid needs very many elements. Places within 31 pixels of an edge of the part are not compared with the photograph; the largest stress is often there. Without a measured load the
+size of the stress is not checked, and the result says so. Compared with simulated photographs only.
+
 ### New: cables, hoses and strings
 
 Three more functions in `soft_body`. The names are provisional.
