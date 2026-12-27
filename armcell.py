@@ -123,6 +123,7 @@ def arm_grasp(arm: dict, things, name: str, q_rad, *, touch=(), slip_m: float = 
     ``things`` as for ``arm_clearance``, ``name`` the one that is gripped, ``q_rad`` (n) where the arm stands. The other arguments are those of
     :func:`arm_attach`. Returned: ``arm`` (now holding it) and ``things`` (without it), for the motions that follow."""
     from armkin import arm_fk
+    _check_arm(arm)
     if not isinstance(things, Mapping) or name not in things:
         raise ValueError("arm_grasp: there is no thing %r; there are %s" % (name, tuple(things) if isinstance(things, Mapping) else things))
     q = _finite("q_rad", q_rad, (arm["n"],))
@@ -139,6 +140,7 @@ def arm_release(arm: dict, things, name: str, q_rad) -> dict:
     Returned: ``arm`` (without it) and ``things`` (with it, at the place it has with the arm at ``q_rad``), for the motions that follow. It
     is taken to stay there: nothing falls or tips over in this calculation."""
     from armkin import arm_fk
+    _check_arm(arm)
     if name not in arm.get("attached", {}):
         raise ValueError("arm_release: the arm does not hold %r; it holds %s" % (name, tuple(arm.get("attached", ()))))
     if name in (things or {}):
