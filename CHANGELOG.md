@@ -26,6 +26,31 @@ Time of the whole public function, as a part of the time of the Python code (one
 | `features_sift` | 0.75 (21x16) | 0.36 (85x64) | 0.37 (341x256) |
 | `blob_features` | 0.21 (21x16) | 0.07 (85x64) | 0.02 (853x640) |
 
+The same for functions of codes, contours, blobs, meshes and pictures (medians of an independent measurement; 8-bit and real input):
+
+| function | small | medium | large |
+|---|---|---|---|
+| `xg_gen_polygons` | 0.42 to 0.57 | 0.23 to 0.87 | 0.32 to 1.05 |
+| `hough_line_trans_dir` | 0.18 to 0.22 | 0.07 | 0.09 (real input) |
+| `mesh_displace_fbm` | 0.83 | 0.67 | 0.69 |
+| `voxelize_solid` | 0.11 | 0.17 | 0.06 |
+| `level_set_reinit` | 0.34 to 0.36 | 0.41 to 0.51 | 0.32 to 0.33 |
+| `nurbs_surface` | 0.67 | 0.37 | 0.83 |
+| `blob_split` | 0.51 to 0.52 | 0.32 to 0.37 | 0.11 to 0.12 |
+| `blob_seeds` | 0.36 to 0.39 | 0.27 to 0.29 | 0.02 |
+| `qr_encode` | 0.28 | 0.37 | 0.69 |
+| `opening_seg` | 1.03 to 1.22 | 0.56 to 0.62 | 0.55 to 0.58 |
+| `dither_floyd_steinberg` | 0.09 to 0.11 | 0.01 to 0.02 | 0.01 |
+| `sg_kmeans_intensity` | 0.21 to 0.22 | 0.15 to 0.17 | 0.12 to 0.20 |
+| `phase_unwrap` | 0.05 | 0.04 | 0.13 |
+| `deform_tps` | 0.69 to 0.71 | 0.17 to 0.20 | 0.14 to 0.16 |
+| `r2_inner_rectangle1` | 0.56 to 0.58 | 0.15 to 0.16 | 0.14 to 0.15 |
+| `f2_shock` | 0.30 to 0.37 | 0.36 to 0.37 | 0.26 to 0.28 |
+
+- `render_symbol`: 0.14 to 0.22 for large symbols, and the peak of memory falls from 115 to 184 MB to 4 to 7 MB; the same picture bit by bit.
+- `xg_gen_polygons` is not faster for dense points with whole-number
+  coordinates, and `opening_seg` is not faster for very small pictures.
+- A compiled core that is installed but does not fit (another version) gives one `RuntimeWarning`; `fullseye doctor` names the reason.
 - `estimate_normals` is not faster for points on a grid or repeated points (1.01 to 1.02).
 - `apply_metrology_model`: the edge points differ by 9e-15 pixels at most. Where they lie badly for the fit (a small picture, a shape
   near its border), the fit makes more of that: up to 1e-8 of the value in `params`.

@@ -1409,3 +1409,62 @@ def test_symbols_are_drawn_bit_by_bit_as_in_python(monkeypatch):
         used += "native" in [r["route"] for r in native_filters.native_routes()]
         np.testing.assert_array_equal(answers[1], answers[0], err_msg=str(i))
     assert used > 80
+
+
+@needs_core
+def test_eight_bit_pictures_use_the_native_line_table(monkeypatch):
+    """Whole-number gradients put many pixels between two cells: these alone are counted in Python."""
+    import tools_geom
+    for i in range(40):
+        rng = np.random.default_rng(i)
+        shape = tuple(int(k) for k in rng.integers(20, 160, 2))
+        row, col = rng.integers(-9, 10, shape).astype(float), rng.integers(-9, 10, shape).astype(float)
+        answers = []
+        for backend in ("python", "auto"):
+            monkeypatch.setenv("FULLSEYE_KERNELS_BACKEND", backend)
+            native_filters.clear_native_routes()
+            answers.append(tools_geom.hough_line_trans_dir(row > 0, row, col))
+        assert native_filters.native_routes()[-1]["route"] == "native"
+        np.testing.assert_array_equal(answers[1], answers[0], err_msg=str(i))
+
+
+@needs_core
+def test_huge_phases_are_left_to_python(monkeypatch):
+    import complexops
+    for size in (1e18, 1e200):
+        x = np.random.default_rng(0).normal(0, size, (8, 9))
+        answers = []
+        for backend in ("python", "auto"):
+            monkeypatch.setenv("FULLSEYE_KERNELS_BACKEND", backend)
+            try:
+                answers.append(complexops.phase_unwrap(x).tobytes())
+            except Exception as error:  # noqa: BLE001 - the same error is the answer
+                answers.append((type(error), str(error)))
+        assert answers[0] == answers[1]
+
+
+def test_a_core_of_another_version_is_named_once(monkeypatch):
+    import types
+    import warnings
+
+    import native_gate
+    monkeypatch.setattr(native_gate, "_native_result", None)
+    monkeypatch.setattr(native_gate, "_native_discoverable", lambda: True)
+    monkeypatch.setattr(native_gate, "import_module", lambda name: types.SimpleNamespace(__version__="0.0.1", CONTRACT_VERSION=1))
+    with pytest.warns(RuntimeWarning, match="installed but not used.*0.0.1"):
+        assert native_gate._load_native()[0] is None
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        native_gate._load_native()
+        refused, reason = native_gate._core_in_use()
+    assert refused and "0.0.1" in reason
+
+
+def test_the_doctor_says_why_the_core_is_not_used(monkeypatch):
+    import native_gate
+    from fullseye import doctor
+    for refused in (True, False):
+        monkeypatch.setattr(native_gate, "_core_in_use", lambda refused=refused: (refused, "version_mismatch: 0.0.1"))
+        row = next(r for r in doctor.collect(include_sdk=False)["findings"] if r["id"] == "native_dll")
+        assert ("compiled core not used: version_mismatch: 0.0.1" in row["checked"]) == refused
+        assert row["status"] == "warning" or not refused

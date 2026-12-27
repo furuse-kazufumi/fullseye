@@ -699,7 +699,7 @@ const KERNELS: &[Entry] = &[
             Ok(())
         },
     },
-    // rows, columns, angles of edge pixels; height, width, angles, distances; out: distances x angles counts
+    // rows, columns, angles of edge pixels; height, width, angles, distances; out: distances x angles counts, then 1 for each pixel that is left to the caller
     Entry {
         name: "directed_lines",
         takes: (3, 4),
@@ -707,7 +707,7 @@ const KERNELS: &[Entry] = &[
         kernel: |w, out| {
             let (l, n, m) = (w.lists, w.count(2)?, w.count(3)?);
             need(l[0].len() == l[1].len() && l[0].len() == l[2].len() && n > 0 && m > 0)?;
-            need(out.len() == product(&[n, m])? && w.count(0)?.max(w.count(1)?) > 0)?;
+            need(out.len() == product(&[n, m])? + l[0].len() && w.count(0)?.max(w.count(1)?) > 0)?;
             if !directed_lines::kernel(l[0], l[1], l[2], w.count(0)?, w.count(1)?, n, m, out) {
                 return Err(Error::Number);
             }
@@ -904,6 +904,8 @@ const KERNELS: &[Entry] = &[
             let (height, width) = w.picture(0, w.lists[0].len())?;
             need(w.lists.iter().all(|l| l.len() == height * width))?;
             need(out.len() == height * width)?;
+            // whole turns are counted in 64 bits: Python has its own answer for larger values
+            need(w.lists[0].iter().all(|x| x.abs() < 1e15))?;
             unwrap_phase::kernel(w.lists[0], height, width, out);
             Ok(())
         },
