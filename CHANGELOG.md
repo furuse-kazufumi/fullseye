@@ -178,6 +178,9 @@ the same direction one full turn apart is offered when that one rests.
   covers the whole range of brightness, black to full (the range of an integer photo's type; 0..1, 0..255 and so on for
   floats). A dark model was said to be blind while it flagged every bright defect: 822 of 1,459 random models that can flag
   something were warned about, now 0; all 541 blind ones are. The masks are the same.
+- `apply_texture_inspection_model`: a pixel that is NaN or infinite, or has one in its window, is True in `defects` and NaN in
+  `anomaly_map`; `num_unseen` and a RuntimeWarning give the number. Before, one such pixel turned the map to NaN far around it and
+  all of that came back clean. `create_texture_inspection_model` refuses a reference image with such pixels.
 
 ### Sessile drops: contact angle and surface tension from the outline (`dropshape`)
 

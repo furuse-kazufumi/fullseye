@@ -6,6 +6,8 @@ image = 2D float64、region = bool 2D、点群 = (N,3)。
 """
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 
 from backend_safe import require_int_param
@@ -342,6 +344,8 @@ def create_texture_inspection_model(reference_images, patch=8):
         var = uniform_filter(g * g, patch) - mean ** 2
         feats.append(np.stack([mean.ravel(), var.ravel()], axis=-1))
     F = np.vstack(feats)
+    if not np.all(np.isfinite(F)):                             # the model would be NaN and every photo clean
+        raise ValueError("create_texture_inspection_model: a reference image has NaN or infinite values")
     return {"mean": F.mean(0), "cov": np.cov(F.T) + 1e-6 * np.eye(2),
             "patch": patch}
 
@@ -352,16 +356,29 @@ def apply_texture_inspection_model(model, image, thresh=3.0):
     する: 2 特徴の Mahalanobis 距離の図と、``thresh`` を超えた画素のマスクを返す。
     しない: 多尺度のテクスチャ特徴。平均と分散が変わらない模様の乱れは見えない。HALCON 対応の数え方では
     「部分対応」で、対応済みには数えない(``halcon_coverage.PARTIAL``)。
+    読めない画素(NaN・無限大)と、窓にそれが入る画素は調べられないので、``defects`` では True、``anomaly_map`` では NaN にし、
+    数を ``num_unseen`` と RuntimeWarning で返す。
 
     [Partial HALCON analogue] Mahalanobis on two local features; no multi-scale texture model.
     """
     from scipy.ndimage import uniform_filter
     g = _img(image); patch = model["patch"]
+    unread = ~np.isfinite(g)
+    n_unread = int(np.count_nonzero(unread))
+    unseen = np.zeros(g.shape, bool)
+    if n_unread:                                               # a window with an unreadable pixel tells nothing
+        unseen = uniform_filter(unread.astype(np.float64), patch) > 0.5 / patch ** g.ndim
+        g = np.where(unread, 0.0, g)
     mean = uniform_filter(g, patch); var = uniform_filter(g * g, patch) - mean ** 2
     F = np.stack([mean.ravel(), var.ravel()], axis=-1) - model["mean"]
     inv = np.linalg.inv(model["cov"])
     md = np.sqrt(np.einsum("ij,jk,ik->i", F, inv, F)).reshape(g.shape)
-    return {"anomaly_map": md, "defects": md > thresh}
+    if n_unread:
+        md[unseen] = np.nan
+        warnings.warn("apply_texture_inspection_model: %d of %d pixels were not inspected (%d are NaN or infinite, the others "
+                      "have one in their window); they are True in defects" % (int(unseen.sum()), g.size, n_unread),
+                      RuntimeWarning, stacklevel=2)
+    return {"anomaly_map": md, "defects": (md > thresh) | unseen, "num_unseen": int(np.count_nonzero(unseen))}
 
 
 def create_ocv_proj(training_images):
