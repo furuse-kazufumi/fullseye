@@ -735,7 +735,9 @@ def _hue(j):
         length = np.hypot(a, b)
         clear = length > 1e-9 * np.maximum(np.bincount(e, most, s.n), 1e-300)
         out["hue"][part] = np.where(clear, np.degrees(np.arctan2(b, a)) % 360.0, np.nan)
-        out["hue_spread"][part] = np.where(clear, 1 - _ratio(length, strength), np.nan)
+        # hues that cancel out have no mean hue but the largest spread; only a grey region has neither
+        coloured = strength > 1e-9 * np.maximum(np.bincount(e, most, s.n), 1e-300)
+        out["hue_spread"][part] = np.where(coloured, 1 - _ratio(length, strength), np.nan)
         out["saturation"][part] = np.bincount(e, np.where(most > 0, (most - least) / np.where(most > 0, most, 1), 0.0), s.n) / s.area
     return out
 

@@ -1013,10 +1013,26 @@ def _fu(v, upp, power=1):
     return _f(v, nd)
 
 
-def _tidy(o):
-    """数を 0.0001 で丸め、素の JSON の型にする(``size``・``size_sd`` は丸め済みなのでそのまま)。"""
+#: 画像の明るさの単位の欄 / fields in the grey levels of the image.
+_LEVEL_FIELDS = ("fill", "around", "right", "left", "stroke")
+
+
+def _level_digits(rng):
+    """明るさを丸める小数の桁。明暗の幅が 0.01 より小さい画像では増やす(1e-12 の画像の明るさが 0 に丸まった)。"""
+    return 4 if not 0.0 < rng < 0.01 else max(4, 3 + int(math.floor(-math.log10(rng))))
+
+
+def _is_flat(rng, top):
+    """明暗の幅 *rng* が丸め屑か: 値の大きさ *top* の 1e-9 以下、または 1e-15 以下(0..1 の画像の丸め屑)。"""
+    return rng <= max(1e-9 * top, 1e-15)
+
+
+def _tidy(o, digits=4):
+    """数を 0.0001 で(明るさは *digits* 桁で)丸め、素の JSON の型にする(``size``・``size_sd`` は丸め済み)。"""
     if isinstance(o, dict):
-        return {k: (v if k in ("size", "size_sd") else _tidy(v)) for k, v in o.items()}
+        return {k: v if k in ("size", "size_sd") else ([_f(x, digits) for x in v] if isinstance(v, (list, tuple))
+                                                       else v if v is None else _f(v, digits)) if k in _LEVEL_FIELDS
+                else _tidy(v) for k, v in o.items()}
     if isinstance(o, (list, tuple)):
         return [_tidy(v) for v in o]
     return _f(o) if isinstance(o, (float, np.floating)) else o
@@ -1218,7 +1234,7 @@ def _record(sh, ctx, upp, level):
         reasons.append("short_arc_radius_uncertain")
     rec["certainty"] = "low" if reasons else "high"
     rec["reasons"] = reasons
-    return _tidy(rec)
+    return _tidy(rec, getattr(ctx, "digits", 4))
 
 
 def _path_devs(P, B, limit=np.inf):
@@ -1331,14 +1347,21 @@ _MAIN = {"circle": ("diameter",), "ellipse": ("major", "minor"), "rectangle": ("
          "rounded_rectangle": ("length", "width"), "slot": ("length", "width"), "arc": ("radius",)}
 
 
+def _ends(g, keys):
+    """組の中で、どれかの寸法が最小か最大の行(ほかの行とは比べなくてよい)。"""
+    return [f(g, key=lambda s: s["size"][k]) for k in keys for f in (min, max)] if g else []
+
+
 def _equal_groups(shapes, upp, tol):
     """同じ型・同じ寸法の組(1 個だけの組も含む)。"""
     out = []
     for t, keys in _MAIN.items():
         rest = sorted([s for s in shapes if s["type"] == t], key=lambda s: tuple(s["size"][k] for k in keys))
         while rest:
-            a = rest[0]
-            g = [s for s in rest if all(abs(s["size"][k] - a["size"][k]) <= tol * upp for k in keys)]
+            g = []
+            for s in rest:                                             # 組のどの 2 つも許容差の中
+                if all(abs(s["size"][k] - m["size"][k]) <= tol * upp * (1 + 1e-9) for m in _ends(g, keys) for k in keys):
+                    g.append(s)
             rest = [s for s in rest if s not in g]
             out.append(sorted(g, key=lambda s: _idkey(s["id"])))
     return out
@@ -1368,7 +1391,11 @@ def _grid(C, tol):
         (lu, eu), (lv, ev) = _levels(U, tol), _levels(V, tol)
         if (len(lu) >= 2 and len(lv) >= 2 and len(lu) * len(lv) == n and max(eu, ev) <= 2 * tol
                 and _steps_equal(lu, tol) and _steps_equal(lv, tol)):
-            o = np.lexsort((U, np.round((V - V.min()) / max(np.diff(lv).mean(), 1e-9))))
+            iu = np.argmin(np.abs(U[:, None] - np.array(lu)), 1)
+            iv = np.argmin(np.abs(V[:, None] - np.array(lv)), 1)
+            if len(np.unique(iv * len(lu) + iu)) != n:                 # 2 個が 1 つの升に入り、空いた升がある
+                continue
+            o = np.lexsort((iu, iv))
             return {"nx": len(lu), "ny": len(lv), "pitch_x": float(np.diff(lu).mean()),
                     "pitch_y": float(np.diff(lv).mean()), "angle_deg": math.degrees(th), "order": o}
     return None
@@ -1529,6 +1556,9 @@ def _geometry_size(s, upp):
                     out["side"] = float(np.hypot(*(np.roll(V, -1, 0) - V).T).mean())
                     if m % 2 == 0:
                         out["across_flats"] = float(2 * np.hypot(*(V - V.mean(0)).T).mean() * math.cos(math.pi / m))
+        elif t in ("profile", "path"):
+            X = np.vstack([_seg_path(g, 1.0) for g in s["segments"]])
+            out["extent_x"], out["extent_y"] = float(np.ptp(X[:, 0])), float(np.ptp(X[:, 1]))
     except (KeyError, TypeError, ValueError, IndexError):
         return {}
     return {k: _fu(v * upp, upp) for k, v in out.items()}
@@ -1567,8 +1597,56 @@ def _vertices_edited(s, V, upp):
                          for k, v in now.items())
 
 
+def _outline_centroid(s):
+    """多角形・閉じた輪郭の今の形の (重心, 符号つきの面積) [px]。"""
+    P = np.asarray(s["vertices"], np.float64) if s["type"] == "polygon" else _boundary(s, 0.25)[:-1]
+    return _centroid(P)
+
+
+def _fresh_geometry(s):
+    """形の値から決まるほかの欄(中心・向き・区間・辺の数・弧の両端)を、今の形の値に合わせた行(元の行は変えない)。
+
+    直していない行の欄は、丸めの差(0.002 px)の中なのでそのまま残る。多角形と閉じた輪郭の中心はいつも重心。
+    弧は、両端と角度が食い違えば角度を採る(角度が無ければ両端の向き)。
+    """
+    t, new = s["type"], {}
+    if t in ("polygon", "profile"):
+        c = _outline_centroid(s)[0]
+        new.update(cx=_f(c[0]), cy=_f(c[1]))
+        if t == "polygon" and "n_sides" in s:
+            new["n_sides"] = len(s["vertices"])
+    elif t in ("path", "line"):
+        X = np.vstack([_seg_path(g, 1.0) for g in _shape_segments(s)])
+        c = 0.5 * (X.min(0) + X.max(0))
+        new.update(cx=_f(c[0]), cy=_f(c[1]))
+        if t == "line" and "angle_deg" in s:
+            d = X[-1] - X[0]
+            a = _f(_fold(math.degrees(math.atan2(d[1], d[0]))))
+            if _ang_diff(a, float(s["angle_deg"] or 0.0)) * math.pi / 180.0 * float(np.hypot(*d)) > 0.01:
+                new["angle_deg"] = a
+    elif t == "arc":
+        g = _full_arc({k: v for k, v in s.items() if v is not None})
+        for p, d in (("p0", "start_deg"), ("p1", "end_deg")):
+            k = math.radians(g[d])
+            q = [_f(g["cx"] + g["r"] * math.cos(k)), _f(g["cy"] + g["r"] * math.sin(k))]
+            if math.hypot(q[0] - g[p][0], q[1] - g[p][1]) > 0.02 + 1e-5 * g["r"]:
+                new[p] = q
+        if "sweep_deg" in s and abs(_sweep(g) - float(s["sweep_deg"] or 0.0)) > 1e-3:
+            new["sweep_deg"] = _f(_sweep(g))
+    elif t in ("rectangle", "rounded_rectangle", "slot") and "segments" in s:
+        now, old = _tidy(_shape_segments(s)), s["segments"]
+        if len(now) != len(old) or any(a["type"] != b.get("type") or b.get(k) is None or math.dist(a[k], b[k]) > 2e-3
+                                       for a, b in zip(now, old) for k in ("p0", "p1")):
+            new["segments"] = now
+    for k in ("cx", "cy"):
+        if k in new and _is_num(s.get(k)) and abs(new[k] - float(s[k])) <= 2e-3:
+            del new[k]
+    return dict(s, **new) if new else s
+
+
 def _fresh_sizes(s, upp):
     """形の値を手で直した行は、``size`` を形の値から出し直す(変わった寸法の ``size_sd`` は None)。"""
+    s = _fresh_geometry(s)
     g = _geometry_size(s, upp)
     size, sd = dict(s.get("size") or {}), dict(s.get("size_sd") or {})
     for k, v in g.items():
@@ -1576,14 +1654,9 @@ def _fresh_sizes(s, upp):
         if old is None or not isinstance(old, (int, float)) or abs(float(old) - v) > 1e-3 * upp + 1e-12:
             sd[k] = None
         size[k] = v
-    if s.get("type") == "polygon" and "extent_x" in g and "area" in size:
-        # R121_SHAPE-08: 頂点を手で直した多角形の面積は、検出した輪郭の面積のまま残さず頂点から出し直す
-        V = np.asarray(s["vertices"], dtype=np.float64)
-        if _vertices_edited(s, V, upp):
-            x, y = V[:, 0], V[:, 1]
-            size["area"] = _fu(0.5 * abs(float(np.dot(x, np.roll(y, -1)) - np.dot(y, np.roll(x, -1)))) * upp * upp,
-                               upp, 2)
-            sd["area"] = None
+    if s.get("type") in ("polygon", "profile") and "extent_x" in g and "area" in size:
+        # 面積はいつも今の頂点・区間から(外形・周の長さ・頂点の数が同じままの直しは、寸法を比べても見つからない)
+        size["area"], sd["area"] = _fu(abs(_outline_centroid(s)[1]) * upp * upp, upp, 2), None
     out = dict(s, size=size, size_sd=sd)
     if s.get("type") == "polygon" and s.get("regular") and "extent_x" in g:
         for k in ("side", "across_flats"):
@@ -1720,6 +1793,8 @@ def shapes_relations(table, tol_px=0.5):
     Re-derive the relations between the shapes of a table and return a new table. ``detect_shapes`` calls this
     already; call it again to change the tolerance or after editing rows by hand. 行の ``size`` は形の値(``r``・
     ``l1`` …)から出し直す(手で直した寸法は ``size_sd`` が None になる)。
+    多角形と閉じた輪郭の面積・中心、長方形の ``segments``、線と弧の両端・向き・角も、今の形の値に合わせる。
+    ``rms_px``・``max_dev_px``・``coverage``・``certainty``・明るさ・``within`` は検出した時の測定のまま残る。
 
     関係 / relations (``table["relations"]``、長さは表の ``unit``、位置は画素):
       ``equal_size``        同じ型で寸法が等しい組。``value``(平均)・``spread``(最大 − 最小)
@@ -1731,7 +1806,7 @@ def shapes_relations(table, tol_px=0.5):
       ``mirror_symmetry``   閉じた形の全部が互いに写る軸。``axes``(cx, cy, angle_deg, max_dev_px)
 
     許容差は画素で 1 つだけ: 位置と寸法は ``tol_px`` 以内、向きは短い方の長さの両端のずれが ``tol_px`` 以内
-    (上限 2°)。格子・等間隔・対称は位置の誤差が両側から入るので 2 倍まで許す。表の ``edge_noise_px`` が大きい
+    (上限 2°)。同じ寸法の組は、どの 2 つの差も ``tol_px`` 以内。格子・等間隔・対称は位置の誤差が両側から入るので 2 倍まで許す。表の ``edge_noise_px`` が大きい
     時は許容差をその 4 倍まで広げ、使った値を ``relation_tol_px`` に書く。**関係は許容差の中で一致したという
     測定であって、設計の意図ではない** —— 差は ``spread``・``max_dev_*`` で確かめられる。``profile`` と
     ``polygon`` の辺は平行・直交の対象にしない(辺は ``segments`` にある)。
@@ -1745,7 +1820,7 @@ def shapes_relations(table, tol_px=0.5):
     upp = float(table.get("units_per_pixel") or 1.0)
     shapes = [_fresh_sizes(s, upp) for s in table["shapes"]]     # 手で直した形の値に寸法を合わせる
     rel = []
-    groups = _equal_groups(shapes, upp, 2 * tol)
+    groups = _equal_groups(shapes, upp, tol)
     for g in groups:
         if len(g) < 2:
             continue
@@ -1758,6 +1833,12 @@ def shapes_relations(table, tol_px=0.5):
     while rest:
         a = rest[0]
         g = [s for s in rest if math.hypot(s["cx"] - a["cx"], s["cy"] - a["cy"]) <= tol]
+        while len(g) > 2:                                             # 平均の中心からも許容差の中に
+            C = np.array([[s["cx"], s["cy"]] for s in g])
+            far = np.hypot(*(C - C.mean(0)).T)
+            if far.max() <= tol * (1 + 1e-9):
+                break
+            g.pop(1 + int(np.argmax(far[1:])))
         rest = [s for s in rest if s not in g]
         if len(g) > 1:
             C = np.array([[s["cx"], s["cy"]] for s in g])
@@ -1888,7 +1969,7 @@ def detect_shapes(img, units_per_pixel=None, unit="mm", tol_px=0.5, min_size_px=
       - 時間は端の点の数で決まる。部品の画像は 640×260 で 0.3 秒、300 万画素に穴 96 個で 1.3 秒。ものの多い写真は遅く、
         636×472 の実写で約 6 秒(2026-12-24、4 コアの計算機)。
 
-    Raises: ValueError(2-D でない、16 画素未満、NaN・無限大、引数が範囲の外)。
+    Raises: ValueError(2-D でない、16 画素未満、NaN・無限大、引数が範囲の外)。明暗の幅が値の大きさの 1e-9 以下か 1e-15 以下の画像は、丸め屑とみなして一様(形は無い)とする。
 
     来歴: Canny (1986) の非極大の抑制 / Devernay (1995) のサブピクセルの端とつなぎ方 / 区間の当てはめの費用を最小に
     する分割は Bellman の動的計画法 / Halir & Flusser (1998) の楕円の初期値 / Immerkær (1996) の雑音の見積もり。
@@ -1917,12 +1998,15 @@ def detect_shapes(img, units_per_pixel=None, unit="mm", tol_px=0.5, min_size_px=
     k = np.exp(-0.5 * (np.arange(-4, 5) / 1.5) ** 2)
     lo, hi = np.percentile(_conv1(_conv1(a, k / k.sum(), 0), k / k.sum(), 1), [0.5, 99.5])   # 雑音で幅が広がらないように
     rng = float(hi - lo)
-    if rng <= 1e-9 * max(1.0, abs(float(hi))):
+    top = float(np.max(np.abs(a)))
+    if _is_flat(rng, top):
         lo, hi = float(a.min()), float(a.max())
         rng = hi - lo
+    ctx_digits = _level_digits(rng)
     ring = np.concatenate([src[0], src[-1], src[1:-1, 0], src[1:-1, -1]])
-    out["background"] = _tidy(np.median(ring, axis=0).tolist())       # 画像の縁の明るさの中央値
-    if rng <= 1e-9 * max(1.0, abs(float(hi))):
+    bg = np.median(ring, axis=0).tolist()                             # 画像の縁の明るさの中央値
+    out["background"] = [_f(v, ctx_digits) for v in bg] if isinstance(bg, list) else _f(bg, ctx_digits)
+    if _is_flat(rng, top):
         return shapes_relations(out, tol)                             # 一様な画像: 形は無い
     a = (a - lo) / rng
     noise = _noise_sd(a)
@@ -1964,6 +2048,7 @@ def detect_shapes(img, units_per_pixel=None, unit="mm", tol_px=0.5, min_size_px=
     s_noise = _EDGE_SD * noise / c * (b / sg) ** 3
     ctx = _Ctx(shape, tol, b, s_noise, small, sg)
     ctx.base = (tol, s_noise, small, sg)
+    ctx.digits = ctx_digits
     # R127 IMAGEOPS-03/-04: the blur of each edge point, so that two edges are judged by their own blur, not by the
     #   median of the whole image (a soft neighbour merged a sharp washer into one centre circle)
     ctx.blurmap = np.full(shape, np.nan)
@@ -2001,7 +2086,7 @@ def _own_ctx(P, ctx):
         return ctx
     tol, s_noise, small, sg = base
     out = _Ctx(ctx.shape, tol, own, s_noise * (own / ctx.blur) ** 3, small, sg)
-    out.blurmap, out.base = ctx.blurmap, base
+    out.blurmap, out.base, out.digits = ctx.blurmap, base, getattr(ctx, "digits", 4)
     return out
 
 
@@ -2488,7 +2573,7 @@ def _thin_line(s, ctx, upp, img, P):
     rec["reasons"] = sorted((set(s.get("reasons", [])) & {"gap_bridged", "touches_image_border"})
                             | {"thin_line_ends_blurred"})
     rec["certainty"] = "low"
-    return _tidy(rec)
+    return _tidy(rec, getattr(ctx, "digits", 4))
 
 
 def _stroke_record(a, b, d, ctx, upp, img):
@@ -2586,7 +2671,7 @@ def _stroke_record(a, b, d, ctx, upp, img):
     # 端の間隔が _SEPARABLE_PX 未満では、線で描いた形か、本物の細い輪かを端から見分けられない
     rec["reasons"] = sorted(set(a["reasons"]) | set(b["reasons"]) | {"thin_line_or_thin_ring"})
     rec["certainty"] = "low"
-    return _tidy(rec)
+    return _tidy(rec, getattr(ctx, "digits", 4))
 
 
 def _shape_size(P):

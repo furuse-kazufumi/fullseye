@@ -395,13 +395,15 @@ def _shape_all(index, runs, joined):
     hull = _trapezoids(*solid[1], n) - _trapezoids(*solid[0], n)
     dots = _chain(reg, rows, lo, True), _chain(reg, rows, hi - 1, False)
     flat = _trapezoids(*dots[1], n) - _trapezoids(*dots[0], n) == 0           # all pixels on one line
+    tail = np.append(np.flatnonzero(np.diff(reg)), len(reg) - 1)               # last row of each region
+    span = np.gcd(rows[tail], np.abs(np.where(rows[tail] == 0, hi[tail] - 1 - lo[tail], lo[tail] - lo[np.append(0, tail[:-1] + 1)]))) + 1
     which, begin = _row_ends(*dots[0], True)
     inside = np.bincount(which, np.maximum(_row_ends(*dots[1], False)[1] - begin + 1, 0), minlength=n)
     height, width = index.shape
     out = {
         "area": area, "perimeter": perimeter, "circularity": np.minimum(round_, 1),
         "orientation_deg": np.where(root > 1e-9 * np.maximum(big - 1 / 12, 1e-300), _half_turn(np.degrees(0.5 * np.arctan2(-2 * vxy, vxx - vyy))), np.nan),
-        "convexity": area / hull, "solidity": np.where(flat, 1.0, area / np.maximum(inside, 1)), "holes": parts - euler, "euler": euler,
+        "convexity": area / hull, "solidity": area / np.where(flat, span, np.maximum(inside, 1)), "holes": parts - euler, "euler": euler,
         "major": 4 * np.sqrt(big), "minor": 4 * np.sqrt(small), "eccentricity": np.sqrt(np.maximum(1 - small / big, 0)),
         "extent": area / ((bottom - top + 1) * (right - left)), "equiv_diameter": 2 * np.sqrt(area / math.pi),
         "x": cx + left, "y": cy + top, "box_x": left, "box_y": top, "box_w": right - left, "box_h": bottom - top + 1,
