@@ -249,7 +249,7 @@ def cad_compare_photo(photo_before, photo_after, calculation, *, mm_per_px, orig
 
     The photograph without load is moved by the calculated displacement and then measured like the real one (:func:`fullseye.dic_displacement`), so that the errors
     of the measurement are on both sides.  Shift and turn of the camera or the part are taken out first, as a real turn; brightness and contrast are matched.  The
-    limit above which a difference counts as seen comes from unloaded photographs or from repeated noise **before** the real difference is looked at; it cannot
+    limit above which a difference counts as seen comes from repeated noise, and from unloaded photographs where they are noisier, **before** the real difference is looked at; it cannot
     be set by the caller.  Of 126 simulated pairs with a right calculation (turned up to 5 degrees, shifted by up to 12 pixels, other light and patterns) none was
     reported, so the rate of false reports is below about 2.4 %; ``strain_ratio`` was off by up to 1.5 %.
 
@@ -266,11 +266,14 @@ def cad_compare_photo(photo_before, photo_after, calculation, *, mm_per_px, orig
         region: true where the part is in ``photo_before``.  Default: everywhere inside the calculation; when that comes without ``elements``, holes are filled, so give it
             when there are holes.  Without it a part that is larger than the calculation is not noticed.
             Where the part is in ``photo_after`` is found from the calculation and the movement.
-        still_photos: at least 3 more pictures without load; the best source of the limit, because they hold the real noise.  Without them noise of the
-            strength found in the pictures is added ``noise_pairs`` times.
+        still_photos: at least 3 more pictures without load.  They widen the limit where the camera is noisier than the even noise that is added
+            ``noise_pairs`` times in the strength found in the pictures; they never narrow it.  The part does not move between them, so the error of reading
+            between the pixels is not in them (0 without movement, 14 to 21 microstrain at a quarter of a pixel): alone they blamed a right calculation in one of
+            four cases.  In 240 simulated pairs with a right calculation 3, 5 and 10 pictures, and none, blamed 0 (below 1.3 %).
+            荷重なしの写真(3 枚以上)。カメラの雑音が、写真から求めた一様な雑音より大きい所でだけ限りを広げる。狭めることはない。枚数を増やしても見つけやすくはならない。
         measured_load_n: the force read from the machine.  Without it the size of the stress is not checked, whatever the picture shows.
         y_up: true when y of the calculation runs up in the picture.
-        noise_pairs: repetitions for the limit without still photographs, at least 4.
+        noise_pairs: repetitions for the limit, at least 4.
         seed: start of the random numbers.
 
     Returns:
@@ -353,38 +356,39 @@ def cad_compare_photo(photo_before, photo_after, calculation, *, mm_per_px, orig
 
     # the limit: pairs that differ by noise only
     from scipy.stats import norm
-    null, ratio = [], []
+    noise = float(np.sqrt(np.mean(rest[ok] ** 2)))         # noise of both photographs together, after the light was matched; the measured movement is used, not the calculated one
+    levels = np.iinfo(np.asarray(photo_before).dtype).max if np.asarray(photo_before).dtype.kind in "ui" else 1.0
+    source = f"{int(noise_pairs)} repetitions with noise of {noise * levels:.3g} grey levels, found in the photographs"
+    rng = np.random.default_rng(seed)
+    groups = [[_measure(A, np.where(hard, C, C + noise * rng.standard_normal(A.shape)), part, target, (uc, vc))[2] - ec for _ in range(int(noise_pairs))]]
     if stills is not None:
-        source = f"{len(stills)} photographs without load"
-        for s in stills:
-            d = _measure(A, s, part, part, (0.0, 0.0))[2]
-            null.append(d)
-            ratio.append(_ratio(ec + d, ec, ok))
-    else:
-        noise = float(np.sqrt(np.mean(rest[ok] ** 2)))     # noise of both photographs together, after the light was matched; the measured movement is used, not the calculated one
-        levels = np.iinfo(np.asarray(photo_before).dtype).max if np.asarray(photo_before).dtype.kind in "ui" else 1.0
-        source = f"{int(noise_pairs)} repetitions with noise of {noise * levels:.3g} grey levels, found in the photographs"
-        rng = np.random.default_rng(seed)
-        for _ in range(int(noise_pairs)):
-            d = _measure(A, np.where(hard, C, C + noise * rng.standard_normal(A.shape)), part, target, (uc, vc))[2] - ec
-            null.append(d)
-            ratio.append(_ratio(ec + d, ec, ok))
-    null = np.array(null)
-    sig = np.sqrt(np.nanmean(null[:, :, ok] ** 2, axis=(0, 2)))
-    B0 = np.array([_blocks(d, ok, cuts) for d in null])
-    if not np.isfinite(B0).any(axis=(1, 2, 3)).all():
-        raise ValueError("the pictures for the limit could not be measured; the photographs without load must show the same part in the same place, and the noise must be small against the pattern")
-    sigb = np.sqrt(np.nanmean(B0 ** 2, axis=(0, 2, 3)))
-    if not (sigb > 0).all():
+        # Pictures without load do not move, so the error of reading between the pixels is not in them (0 without movement, about 20
+        # microstrain at a quarter of a pixel). They count where they are noisier than the repetitions, for each strain and square.
+        source = f"{len(stills)} photographs without load and " + source
+        groups.append([_measure(A, s, part, part, (0.0, 0.0))[2] for s in stills])
+    limits = []
+    for null in map(np.array, groups):
+        B0 = np.array([_blocks(e, ok, cuts) for e in null])
+        if not np.isfinite(B0).any(axis=(1, 2, 3)).all():
+            raise ValueError("the pictures for the limit could not be measured; the photographs without load must show the same part in the same place, and the noise must be small against the pattern")
+        strength = np.sqrt(np.nanmean(B0 ** 2, axis=(0, 2, 3)))
+        if not (strength > 0).all():
+            continue
+        Z = B0 / strength[:, None, None]
+        top = np.array([np.nanmax(abs(z / _uneven(np.delete(Z, k, 0)))) for k, z in enumerate(Z)])     # each pair is judged by the others, as the real one will be by all
+        # The mean of the largest values of the noise pairs + _ABOVE, and at least the value that even noise of one strength passes once in 100 times among so many squares.
+        limit = float(max(norm.isf(0.005 / np.isfinite(B0).any(0).sum()), top.mean() + _ABOVE))
+        limits.append((limit, top, strength, _uneven(Z), np.sqrt(np.nanmean(null[:, :, ok] ** 2, axis=(0, 2))), [_ratio(ec + e, ec, ok) for e in null]))
+    if not limits:
         raise ValueError("the noise of the photographs is exactly 0; give photographs from a camera, or still_photos")
-    Z = B0 / sigb[:, None, None]
-    top = np.array([np.nanmax(abs(z / _uneven(np.delete(Z, k, 0)))) for k, z in enumerate(Z)])         # each pair is judged by the others, as the real one will be by all
-    # The mean of the largest values of the noise pairs + _ABOVE, and at least the value that even noise of one strength passes once in 100 times among so many squares.
-    limit = float(max(norm.isf(0.005 / np.isfinite(B0).any(0).sum()), top.mean() + _ABOVE))
+    limit, top = max((x[:2] for x in limits), key=lambda x: x[0])
+    sigb, sig = (np.max([x[k] for x in limits], axis=0) for k in (2, 4))
+    ratio = max((x[5] for x in limits), key=lambda x: np.std(x, ddof=1))
 
     # only now the real difference
     d = em - ec
-    squares = _blocks(d, ok, cuts) / sigb[:, None, None] / _uneven(Z)
+    each = np.array([_blocks(d, ok, cuts) / x[2][:, None, None] / x[3] for x in limits])
+    squares = np.take_along_axis(each, np.where(np.isfinite(each), abs(each), np.inf).argmin(0)[None], 0)[0]   # measured with the stronger noise
     big = float(np.nanmax(abs(squares)))
     seen = big > limit
     outside = inner & ~_usable(part)                       # no calculation there, or too near to its end

@@ -526,6 +526,10 @@ Three functions in the 3-D ledger, category `part_stress`. Lengths in mm, forces
   seen. The limit comes from the noise and is fixed before the difference is looked at. It measures with `dic_displacement`: a turn and a shift of the part
   are taken out first and the light is matched. The limit holds for squares of about 100 pixels that overlap by half. The result says how much of the part was not compared, because
   the calculation does not reach it or because it could not be measured, and what no photograph can show. It also reads the result of another program (CSV with x, y, ux, uy).
+  More pictures without load (`still_photos`) widen the limit where the camera is noisier than the noise found in the pair, and never narrow it: the part does not move between them, so the
+  error of reading between the pixels is missing in them. As the only source of the limit they blamed 50 to 54 of 200 right calculations; now 3, 5 and 10 pictures blame 0 of 240 (below 1.3 %),
+  as without them. Of 240 comparisons with a wrong calculation (supports, load direction, thickness, Young's modulus, Poisson's ratio, hole; many of them small) 98 are seen without such
+  pictures and 88 with 5 of them.
 
 | case, default edge length | difference from the exact stress |
 |---|---|

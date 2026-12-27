@@ -57,6 +57,19 @@ def test_right_and_wrong_calculation(pair):
     assert sheared["difference_seen"] and "3 photographs" in sheared["limit_from"] and np.nanmax(abs(sheared["squares"][2])) == sheared["largest_difference"]
 
 
+def test_photographs_without_load_can_only_widen_what_counts_as_noise(pair):
+    """Pictures of a part that did not move lack the error of reading between the pixels; 1 of 5 right calculations was blamed (2026-12-28)."""
+    a, b, stills = pair
+    plain = Q.cad_compare_photo(a, b, field(TRUE), **KW)
+    quiet = Q.cad_compare_photo(a, b, field(TRUE), **KW, still_photos=stills)
+    rng = np.random.default_rng(5)
+    loud = Q.cad_compare_photo(a, b, field(TRUE), **KW, still_photos=[s + 0.04 * rng.standard_normal(s.shape) for s in stills])
+    for r in (quiet, loud):
+        assert (r["smallest_strain"] / r["limit"] >= plain["smallest_strain"] / plain["limit"] * (1 - 2.3e-10)).all()
+        assert (abs(r["squares"]) <= abs(plain["squares"]) * (1 + 2.3e-10))[np.isfinite(plain["squares"])].all()
+    assert (loud["smallest_strain"] > 1.5 * plain["smallest_strain"]).all()             # noisy pictures without load do count
+
+
 def test_size_of_the_stress_needs_the_load(pair):
     a, b, _ = pair
     calc = dict(field(TRUE), young_mpa=70e3, poisson=0.33, load_n=np.array([1000.0, 0, 0]))
