@@ -486,7 +486,7 @@ def soft_equilibrium(mesh, material, supports=(), loads=(), *, contacts=(), grav
         ``max_pressure_mpa``, ``pressure_mpa`` / ``traction_mpa`` / ``sticks`` at ``nodes``, ``stick_share``, ``penetration_mm`` = deepest overlap
         anywhere, ``cone_excess`` = largest friction beyond friction x pressure, as a fraction of the largest pressure),
         ``history`` (after each load step: time, deformed nodes, and force and area of every contact), ``volume_ratio`` (min, mean, max), ``energy_nmm``, ``newton_iterations``, ``load_steps``, ``stable``, ``material``.
-        Measured: 4 s for 640 nodes and 30 s for 1,900 nodes (three CPU cores, 10 % compression in one step).
+        Measured: 3 s for 650 nodes and 18 s for 1,900 nodes (10 % compression in one step, no contact).
 
     A body much longer than thick (more than about 50 times) is slow and needs many load steps here.  For strings, cables and thin
     rods a rod model is the right tool, not a solid mesh.
