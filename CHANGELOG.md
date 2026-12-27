@@ -179,6 +179,36 @@ the same direction one full turn apart is offered when that one rests.
   The cost: good beads are now unsure, 24 of 24, when the light clips the image at 1 (rise 0.8), and whenever the ground is
   above `thresh` along the whole path (a 0..255 image with `thresh` 0.3, for example). In unclipped light rising by 0.3,
   0.5 or 0.8, 0 of 24 good beads are unsure, because each point is compared with the ground right beside it.
+- `compare_variation_model`, `compare_ext_variation_model`: **a pixel that is NaN or infinite, in the photo or in one of the good
+  photos, is now 1 in the result, like a defect, and a RuntimeWarning gives the number of pixels that were not inspected.** Before,
+  it was 0: a dead patch of the sensor over a defect of 48 pixels answered "no difference" without a word.
+  `create_variation_model` also warns when a good photo has such pixels. Without NaN the answers are the same to the last bit.
+- `apply_bead_inspection_model` with `width_tol`: **where the bead runs into the border of the image or into unreadable pixels, the
+  width is not measurable and the point is `unsure`**; before, the part in view was taken for the whole, and a 12 px bead cut
+  to 6 px passed as a 6 px bead. When the part in view is too wide already it is still `wide`. Good beads without ground in
+  view on both sides are now `unsure` too. Unreadable pixels (NaN, infinite) where the bead has to be are `unsure`, with or
+  without `width_tol`; they were `missing`. The new key `num_unmeasured` counts the points that were not decided or whose
+  width was not measured.
+- `varmodel_score` with `align="translate"`: **every pixel in the overlap of image and model is scored.** Before, the largest
+  shift was cut off on all four sides, so a mask near the border lost its pixels and a real defect there came back as 0
+  flags. Registered images now have more `n_valid`; `varmodel_fit` and `varmodel_calibrate` count the same way. The new key
+  `n_unseen` is the number of pixels asked for but not scored. **When no pixel asked for can be scored it is a ValueError**
+  (it was 0 flags with p = 1), and a mask that is partly not scored gives a RuntimeWarning.
+- `create_variation_model`, `varmodel_fit`: a pixel with the same value in every good image has spread exactly 0. Values such as
+  0.1 gave 1e-17 from the rounding of their mean, so `varmodel_fit(spread="std")` built a model where it should refuse (now a
+  ValueError that asks for `spread_floor`), and `create_variation_model` did not warn. Other pixels keep their spread to the last bit.
+- `compare_variation_model`, `compare_ext_variation_model`: the warning "no defect can be flagged" now comes only where the band
+  covers the whole range of brightness, black to full (the range of an integer photo's type; 0..1, 0..255 and so on for
+  floats). A dark model was said to be blind while it flagged every bright defect: 822 of 1,459 random models that can flag
+  something were warned about, now 0; all 541 blind ones are. The masks are the same.
+- `apply_texture_inspection_model`: a pixel that is NaN or infinite, or has one in its window, is True in `defects` and NaN in
+  `anomaly_map`; `num_unseen` and a RuntimeWarning give the number. Before, one such pixel turned the map to NaN far around it and
+  all of that came back clean. `create_texture_inspection_model` refuses a reference image with such pixels.
+- `do_ocv_simple` compares two more things. `apart`: **a little ink in another place, such as the dot of a dotted 0, the foot of
+  a 1 or the bar of a G, now makes the character `unsure` or `defect`**; an O passed for a dotted 0. `outside`: ink too far from
+  the character to be compared with it is `unsure`; it was ignored. Look-alike characters in 12 fonts, 70 px high: 14 of 736
+  wrong ones are `ok`, before 29 (1.9 and 3.9 %; 95 % upper limits 3.0 and 5.3 %); right ones `ok` 1,277 of 1,328, before 1,280.
+  The 14 are pairs that the font draws nearly alike (I and l in Arial and Calibri, 0 and O in Georgia, l and 1 in Times).
 
 ### Sessile drops: contact angle and surface tension from the outline (`dropshape`)
 
@@ -555,6 +585,10 @@ size of the stress is not checked, and the result says so. Compared with simulat
   disagree at the place that is read, the reaction forces and the outer size. A load acts on exactly the chosen part of the surface, also when that is a strip of 0.1 mm or ends in the middle of
   an element; when the loads of a plate cover only a part of the thickness, a warning says that the stress close to them is higher than the mean that a plate gives. At a sharp inner corner or a clamped end the largest stress has no limit: the value is `None`, with the reason.
   One support may select several separate places: each of them holds, also one that lies between the nodes of the mesh beside a held node.
+- `cad_compare_photo`: moves the photograph without load by the calculated displacement, measures it like the real photograph under load, and says whether a difference can be
+  seen. The limit comes from the noise and is fixed before the difference is looked at. It measures with `dic_displacement`: a turn and a shift of the part
+  are taken out first and the light is matched. The limit holds for squares of about 100 pixels that overlap by half. The result says how much of the part was not compared, because
+  the calculation does not reach it or because it could not be measured, and what no photograph can show. It also reads the result of another program (CSV with x, y, ux, uy).
 
 ### Rust inside Python functions
 

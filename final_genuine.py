@@ -6,6 +6,8 @@ image = 2D float64、region = bool 2D、点群 = (N,3)。
 """
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 
 from backend_safe import require_int_param
@@ -66,10 +68,12 @@ def _bead_cross_sections(im, pts, normals, reach, thresh, light):
     """Bead runs across the path: for each point, the run of ``inside`` samples along the normal that comes nearest to
     the point (within ``reach``), as (found, centre offset, width) with the edges placed where the intensity crosses the
     threshold (linear between samples, 0.25 px apart). The fourth answer is the number of ends of the section (0, 1, 2)
-    that the run reaches without an edge."""
+    that the run reaches without an edge; the fifth tells whether the run ends at the border of the image or at an
+    unreadable (NaN) pixel: the bead may go on there, so its width is only a lower bound."""
     off = np.arange(-reach, reach + 1e-9, 0.25)
     v, outside_img = _section_samples(im, pts, normals, off)
-    s = (v > thresh if light else v < thresh) & ~outside_img
+    hidden = outside_img | np.isnan(v)
+    s = (v > thresh if light else v < thresh) & ~hidden
 
     def edge(o0, o1, v0, v1):                                  # where the intensity crosses thresh between two samples
         return 0.5 * (o0 + o1) if v1 == v0 else o0 + (o1 - o0) * (thresh - v0) / (v1 - v0)
@@ -78,6 +82,7 @@ def _bead_cross_sections(im, pts, normals, reach, thresh, light):
     centre = np.full(len(pts), np.nan)
     width = np.zeros(len(pts))
     open_ends = np.zeros(len(pts), int)
+    cut_off = np.zeros(len(pts), bool)
     for i in range(len(pts)):
         idx = np.flatnonzero(s[i])
         if idx.size == 0:
@@ -89,13 +94,16 @@ def _bead_cross_sections(im, pts, normals, reach, thresh, light):
         dist = np.where((off[starts] <= 0) & (off[ends] >= 0), 0.0, np.minimum(np.abs(off[starts]), np.abs(off[ends])))
         k = int(np.argmin(dist))
         a, b = int(starts[k]), int(ends[k])
-        lo = off[a] if a == 0 else edge(off[a - 1], off[a], v[i, a - 1], v[i, a])
-        hi = off[b] if b == len(off) - 1 else edge(off[b], off[b + 1], v[i, b], v[i, b + 1])
+        no_lo = a > 0 and bool(hidden[i, a - 1])
+        no_hi = b < len(off) - 1 and bool(hidden[i, b + 1])
+        lo = off[a] if a == 0 or no_lo else edge(off[a - 1], off[a], v[i, a - 1], v[i, a])
+        hi = off[b] if b == len(off) - 1 or no_hi else edge(off[b], off[b + 1], v[i, b], v[i, b + 1])
         found[i] = True
         centre[i] = 0.5 * (lo + hi)
         width[i] = hi - lo
         open_ends[i] = int(a == 0) + int(b == len(off) - 1)
-    return found, centre, width, open_ends
+        cut_off[i] = no_lo or no_hi
+    return found, centre, width, open_ends, cut_off
 
 
 def _bead_unsure(im, path, normals, corner, w, tol, light, found, near, open_ends, lit_ground):
@@ -186,6 +194,9 @@ def apply_bead_inspection_model(model, image, thresh=0.3, *, polarity="light", w
     断面の端までしきい値を越えたままでビードの端が見えない点か、経路の近くの地がしきい値を越えている時に、すぐ両脇の地より
     十分に明るく(暗く)ない点。両端の見える点と比べて両脇の地から十分に浮いていれば、照明のむらがあっても ``ok`` にする。
     ビードのすぐ脇(``width`` の 1.5 倍以内)に同じ明るさの物がある所も ``unsure`` になりうる。
+    ``width_tol`` を渡した時、ビードが写真の端か読めない画素(NaN)に掛かって片側の縁が見えない点も ``unsure``
+    (見えている所だけで太すぎれば ``wide``)。ビードのあるはずの所に読めない画素がある点は ``width_tol`` が無くても ``unsure``。
+    ``num_unmeasured`` は、決められなかった点と、``width_tol`` があるのに幅を測らなかった点(角の近くなど)の合計。
 
     確かめたのは作り物の絵(影の縁が経路に沿う場合も、途切れを ok とは言わない)。公開の溶接の写真 2 枚では、溶接の線と地の
     明るさの差が小さく、続いた線でも ``defect`` になった。**地より一様に明るいか暗い線(接着剤など)のための op** で、
@@ -204,6 +215,7 @@ def apply_bead_inspection_model(model, image, thresh=0.3, *, polarity="light", w
     if polarity not in ("light", "dark"):
         raise ValueError("apply_bead_inspection_model: polarity must be 'light' or 'dark' (got %r)" % (polarity,))
     im = _img(image)
+    im = np.where(np.isfinite(im), im, np.nan)                  # an infinite value is no more a reading than NaN
     m = im > thresh if polarity == "light" else im < thresh
     from scipy.ndimage import distance_transform_edt
     w = model["width"]; tol = model["tol"]
@@ -227,7 +239,7 @@ def apply_bead_inspection_model(model, image, thresh=0.3, *, polarity="light", w
         if trial[1][0][0] and (not trial[0][0][0] or trial[1][2][0] < trial[0][2][0]):
             normals = normals[:, ::-1]
     # far enough to see the whole of a bead whose near edge is just within reach (w/2 + tol) of the point
-    found, centre, width, open_ends = _bead_cross_sections(im, path, normals, 1.5 * w + tol + (wt or 0.0), float(thresh),
+    found, centre, width, open_ends, cut_off = _bead_cross_sections(im, path, normals, 1.5 * w + tol + (wt or 0.0), float(thresh),
                                                 polarity == "light")
     # the ground near the path: pixels between 1 and 2 widths from the path
     line = np.zeros(im.shape, bool)
@@ -242,10 +254,20 @@ def apply_bead_inspection_model(model, image, thresh=0.3, *, polarity="light", w
     outside = np.where(found, np.abs(np.where(found, centre, 0.0)) - width / 2, np.inf)
     blind = _bead_unsure(im, path, normals, no_width, w, tol, polarity == "light", found, outside, open_ends, lit > 0.05)
     no_width = no_width | (open_ends > 0) & (found & (width < 2 * w))        # an end of the bead is not seen
+    # an unreadable pixel where the bead has to be: neither its presence nor its absence is known
+    near_off = np.arange(-(w / 2 + tol), w / 2 + tol + 1e-9, 0.25)
+    near_v, near_out = _section_samples(im, path, normals, near_off)
+    unread = np.any(np.isnan(near_v) & ~near_out, axis=1)
     defects = []
     unsure = []
-    for (row, col), f, ce, wd, nw, near, bl, oe in zip(path, found, centre, width, no_width, outside, blind, open_ends):
-        if bl:
+    n_cut = 0
+    for (row, col), f, ce, wd, nw, near, bl, oe, cut, un in zip(path, found, centre, width, no_width, outside, blind,
+                                                                open_ends, cut_off, unread):
+        if wt is not None and not nw and cut and near <= tol and wd > w + wt:           # the part in view is too wide already
+            defects.append({"row": float(row), "column": float(col), "type": "wide", "width_px": float(wd)})
+        elif un:
+            unsure.append({"row": float(row), "column": float(col), "reason": "unreadable pixels (NaN) on the bead"})
+        elif bl:
             unsure.append({"row": float(row), "column": float(col),
                            "reason": "no edge of the bead in the section" if oe else "ground as bright as the bead"
                            if polarity == "light" else "ground as dark as the bead"})
@@ -253,6 +275,10 @@ def apply_bead_inspection_model(model, image, thresh=0.3, *, polarity="light", w
             defects.append({"row": float(row), "column": float(col), "type": "missing"})
         elif near > tol:
             defects.append({"row": float(row), "column": float(col), "type": "offset", "offset_px": float(ce)})
+        elif wt is not None and not nw and cut:
+            n_cut += 1
+            unsure.append({"row": float(row), "column": float(col),
+                           "reason": "the bead runs into the border of the image or unreadable pixels: width not measurable"})
         elif wt is not None and not nw and wd < w - wt:
             defects.append({"row": float(row), "column": float(col), "type": "narrow", "width_px": float(wd)})
         elif wt is not None and not nw and wd > w + wt:
@@ -270,22 +296,31 @@ def apply_bead_inspection_model(model, image, thresh=0.3, *, polarity="light", w
     if lit > 0.05:
         notes.append("%.0f %% of the ground near the path (1 to 2 widths away) is on the bead side of thresh "
                      "(uneven light, or polarity=%r is wrong)" % (100 * lit, polarity))
-    if unsure:
-        a, b = unsure[0], unsure[-1]
+    if n_cut:
+        notes.append("the width cannot be measured at %d of %d points: the bead runs into the border of the image or into "
+                     "unreadable pixels, so an edge is not in view (take the picture with ground on both sides)"
+                     % (n_cut, len(path)))
+    if unread.any():
+        notes.append("%d of %d points have unreadable pixels (NaN) where the bead has to be" % (int(unread.sum()), len(path)))
+    dim = [u for u in unsure if "ground as" in u["reason"] or "no edge" in u["reason"]]
+    if dim:
+        a, b = dim[0], dim[-1]
         notes.append("bead and ground cannot be told apart at %d of %d points, from (%.0f, %.0f) to (%.0f, %.0f): %s; a gap "
                      "there would not be seen. Make the light even, or put thresh halfway between the bead and the "
                      "brightest ground beside it (now %g)"
-                     % (len(unsure), len(path), a["row"], a["column"], b["row"], b["column"], a["reason"], thresh)
+                     % (len(dim), len(path), a["row"], a["column"], b["row"], b["column"], a["reason"], thresh)
                      if polarity == "light" else
                      "bead and ground cannot be told apart at %d of %d points, from (%.0f, %.0f) to (%.0f, %.0f): %s; a gap "
                      "there would not be seen. Make the light even, or put thresh halfway between the bead and the "
                      "darkest ground beside it (now %g)"
-                     % (len(unsure), len(path), a["row"], a["column"], b["row"], b["column"], a["reason"], thresh))
+                     % (len(dim), len(path), a["row"], a["column"], b["row"], b["column"], a["reason"], thresh))
     if wt is None:
         notes.append("the width is not measured (pass width_tol to report narrow and wide)")
     verdict = "defect" if defects else "unsure" if unsure else "ok"
     return {"defects": defects, "num_defects": len(defects),
-            "ok": verdict == "ok", "verdict": verdict, "unsure": unsure, "checked": checked, "notes": notes}
+            "ok": verdict == "ok", "verdict": verdict, "unsure": unsure, "checked": checked, "notes": notes,
+            "num_unmeasured": len(unsure) if wt is None else
+            len(unsure) + int(np.sum(no_width & ~blind & ~unread & found & (outside <= tol)))}
 
 
 def create_texture_inspection_model(reference_images, patch=8):
@@ -309,6 +344,8 @@ def create_texture_inspection_model(reference_images, patch=8):
         var = uniform_filter(g * g, patch) - mean ** 2
         feats.append(np.stack([mean.ravel(), var.ravel()], axis=-1))
     F = np.vstack(feats)
+    if not np.all(np.isfinite(F)):                             # the model would be NaN and every photo clean
+        raise ValueError("create_texture_inspection_model: a reference image has NaN or infinite values")
     return {"mean": F.mean(0), "cov": np.cov(F.T) + 1e-6 * np.eye(2),
             "patch": patch}
 
@@ -319,16 +356,29 @@ def apply_texture_inspection_model(model, image, thresh=3.0):
     する: 2 特徴の Mahalanobis 距離の図と、``thresh`` を超えた画素のマスクを返す。
     しない: 多尺度のテクスチャ特徴。平均と分散が変わらない模様の乱れは見えない。HALCON 対応の数え方では
     「部分対応」で、対応済みには数えない(``halcon_coverage.PARTIAL``)。
+    読めない画素(NaN・無限大)と、窓にそれが入る画素は調べられないので、``defects`` では True、``anomaly_map`` では NaN にし、
+    数を ``num_unseen`` と RuntimeWarning で返す。
 
     [Partial HALCON analogue] Mahalanobis on two local features; no multi-scale texture model.
     """
     from scipy.ndimage import uniform_filter
     g = _img(image); patch = model["patch"]
+    unread = ~np.isfinite(g)
+    n_unread = int(np.count_nonzero(unread))
+    unseen = np.zeros(g.shape, bool)
+    if n_unread:                                               # a window with an unreadable pixel tells nothing
+        unseen = uniform_filter(unread.astype(np.float64), patch) > 0.5 / patch ** g.ndim
+        g = np.where(unread, 0.0, g)
     mean = uniform_filter(g, patch); var = uniform_filter(g * g, patch) - mean ** 2
     F = np.stack([mean.ravel(), var.ravel()], axis=-1) - model["mean"]
     inv = np.linalg.inv(model["cov"])
     md = np.sqrt(np.einsum("ij,jk,ik->i", F, inv, F)).reshape(g.shape)
-    return {"anomaly_map": md, "defects": md > thresh}
+    if n_unread:
+        md[unseen] = np.nan
+        warnings.warn("apply_texture_inspection_model: %d of %d pixels were not inspected (%d are NaN or infinite, the others "
+                      "have one in their window); they are True in defects" % (int(unseen.sum()), g.size, n_unread),
+                      RuntimeWarning, stacklevel=2)
+    return {"anomaly_map": md, "defects": (md > thresh) | unseen, "num_unseen": int(np.count_nonzero(unseen))}
 
 
 def create_ocv_proj(training_images):
@@ -352,6 +402,10 @@ _OCV_LIMITS = {
     "blur": (float(np.log(1.7)), float(np.log(2.5))),          # width of the edges
     "contrast": (float(np.log(1.35)), float(np.log(2.0))),     # ink against ground
     "piece": (0.35, 0.8),                                      # largest missing or extra piece, in stroke widths squared
+    "apart": (0.04, 0.10),                                     # how far a missing or extra bit of ink lies from the
+                                                               # other character's ink, in character heights (50 px at least)
+    "outside": (1.0, 1e6),                                     # ink too far from the character to be compared with it, in
+                                                               # smallest areas that count (4 px at least): never ok
 }
 
 
@@ -401,7 +455,7 @@ def _ocv_edge_width(a):
 def _ocv_compare(pat, ref, contrast_ratio, floor):
     """The deviations of ``_OCV_LIMITS`` between two characters (scaled to 0 .. 1), the pattern aligned to ``ref``."""
     from glyphops import glyph_distance, stroke_thickness
-    from scipy.ndimage import distance_transform_edt, label
+    from scipy.ndimage import distance_transform_edt, label, maximum
     a0, a1, b0, b1 = _ocv_box(ref)
     h, w = a1 - a0, b1 - b0
     pad = max(4, int(round(0.15 * max(h, w))))
@@ -444,18 +498,35 @@ def _ocv_compare(pat, ref, contrast_ratio, floor):
     union = float(np.sum(mp | mr))
     stroke = max(stroke_thickness(mr), 1.0)
     reach = max(1.0, 0.25 * stroke)                            # differences along an edge are weight, not pieces
-    piece = 0.0
+    # ink of the pattern that the frame of the comparison does not show
+    lab, n = label(pat > 0.5)
+    q = np.argwhere(lab) - mid
+    s, k = np.sin(np.deg2rad(best[1])), np.cos(np.deg2rad(best[1]))
+    q = np.column_stack([k * q[:, 0] + s * q[:, 1], k * q[:, 1] - s * q[:, 0]]) / best[2]
+    q += 0.5 * (np.array(shape) - 1) + [rm[0] + best[3], rm[1] + best[4]]
+    out = np.any((q < 0) | (q > np.array(shape) - 1), axis=1)
+    outside = float(np.bincount(lab[lab > 0][out]).max()) / best[2] ** 2 if out.any() else 0.0
+    piece = apart = 0.0
+    speck = max(4.0, 0.0008 * h * h)                           # smaller than this is noise of the print
     for x, y in ((mr, mp), (mp, mr)):
-        far = x & (distance_transform_edt(~y) > reach) if y.any() else x
+        away = distance_transform_edt(~y) if y.any() else np.full(y.shape, float(h))
+        far = x & (away > reach)
         lab, n = label(far)
         if n:
             piece = max(piece, float(np.bincount(lab.ravel())[1:].max()) / stroke ** 2)
+        # a dot inside a 0, the foot of a 1, the bar of a G: little ink, but far from any ink of the other character
+        lab, n = label(x & (away > 1.0))
+        if n:
+            area = np.bincount(lab.ravel())[1:]
+            depth = np.asarray(maximum(away, lab, np.arange(1, n + 1)))
+            if (area >= speck).any():
+                apart = max(apart, float(depth[area >= speck].max()) / max(h, 50.0))
     return {"shape": glyph_distance(R, P) / floor if mp.any() else np.inf,
             "ink": abs(float(np.log(max(float(mp.sum()), 1.0) / float(mr.sum())))),
             "overlap": 1.0 - both / max(union, 1.0),
             "blur": max(0.0, float(np.log(_ocv_edge_width(P) * best[2] / _ocv_edge_width(R)))),
             "contrast": abs(float(np.log(contrast_ratio))),
-            "piece": piece}
+            "piece": piece, "apart": apart, "outside": outside / speck}
 
 
 def _ocv_against(glyph, value, prints, contrast, limits):
@@ -496,11 +567,14 @@ def _ocv_prepare(images, light):
 def do_ocv_simple(pattern, model, *, polarity="light"):
     """[部分対応] 印字 1 文字を ``create_ocv_proj`` の見本と比べ、良・不良・分からない を返す(do_ocv_simple)。
 
-    する: 切り出した 1 文字を見本に合わせ、6 つの量で比べる。``pattern`` は 1 文字だけを切り出した 2-D の絵(8 × 8 以上、縁は地)。``polarity`` は字が地より明るければ ``"light"``、
-    暗ければ ``"dark"``。位置・6 度までの傾き・大きさ(0.75〜1.35 倍)を合わせてから、最も近い見本との違いを 6 つ測る:
+    する: 切り出した 1 文字を見本に合わせ、8 つの量で比べる。``pattern`` は 1 文字だけを切り出した 2-D の絵(8 × 8 以上、縁は地)。``polarity`` は字が地より明るければ ``"light"``、
+    暗ければ ``"dark"``。位置・6 度までの傾き・大きさ(0.75〜1.35 倍)を合わせてから、最も近い見本との違いを 8 つ測る:
 
     - ``shape``: 骨格どうしの距離(``glyphops.glyph_distance``)を、同じ見本を軽くぼかし・太らせ・細らせ・傾けた時の床で割った値
     - ``ink``: インクの量の比、``overlap``: 重ならない割合、``piece``: 欠けた(余った)一番大きい塊、線の太さの 2 乗が 1
+    - ``outside``: 字から離れすぎていて比べられないインク(隣の字の切れ端・汚れ)。1 を超えると unsure
+    - ``apart``: 余った(欠けた)インクが相手のインクからどれだけ離れているか、字の高さ(50 画素以上)が 1。点つきの 0 の点、
+      1 の足、G の横棒のように、小さくても別の所にあるインクを見る(4 画素か高さの 2 乗の 0.08 % より小さい点は雑音とみなす)
     - ``blur``: 縁のぼけ幅の比、``contrast``: 地に対する濃さの比(比は対数で持つ)
 
     返り値は ``verdict``(``"ok"``・``"defect"``・``"unsure"``)、``ok``(verdict が ok の時だけ True)、``quality``(1 = 見本どおり、
@@ -511,6 +585,10 @@ def do_ocv_simple(pattern, model, *, polarity="light"):
     良品(傾き 2 度、大きさ ±10 %、太さ ±0.5 画素、濃さ 0.8〜1.1、雑音 0.03)99 → 100。欠け 20 % 以上、細り 2 画素以上、太り 3 画素、
     濃さ 0.6 以下、別の字、白紙は 0。**見逃しうる物**: 欠け 10 % 40 → 66、細り 1 画素 60 → 59、太り 2 画素 6 → 20、
     ぼけ 1 画素 31 → 97・2 画素 0 → 7、4 画素の点が 6 つ 1 → 3。見本を増やすほど良の幅は広がる。
+    (ここまでは ``apart`` を足す前の数。)**似た字**(0/点つき 0/斜線つき 0/O、1/I/l、8/B、5/S、6/G、2/Z、C/G、Q/O、E/F、P/R、
+    Windows の書体 12 種、高さ約 70 画素)で別の字を ok とした数は 736 のうち 29 → 14(3.9 → 1.9 %、95 % の上限 5.3 → 3.0 %)、
+    良い字の ok は 1328 のうち 1280 → 1277。**残る 14 は書体が 2 つをほぼ同じ形に描く組**(Arial・Calibri の I と l、Georgia の 0 と O、
+    Times の l と 1)で、絵からは決められない。高さ約 25 画素では 312 のうち 15 → 11 で、似た字の確かめには小さすぎる。
     実物の印字の写真 2 枚で 1 回: ラベルの良い字は ok、別の字は defect か unsure。点の集まりで書く印字は点の位置が
     ずれるので良い字も unsure になりやすく、かすれて薄く残った字や細い白い筋は ok になることがあった。
     しない: 文字の切り出し、字の読み取り、HALCON の射影のモデルと適応の指定。HALCON 対応の数え方では「部分対応」(``halcon_coverage.PARTIAL``)。
@@ -540,8 +618,11 @@ def do_ocv_simple(pattern, model, *, polarity="light"):
         share = {k: d[k] / limits[k][0] for k in names}
     else:
         verdict = "ok"
+    reason = max(names, key=lambda k: share[k])
+    if reason == "apart" and share["piece"] > 1.0:
+        reason = "piece"                                       # a large piece lies apart as well; say the plainer thing
     return {"verdict": verdict, "ok": verdict == "ok", "quality": max(0.0, 1.0 - max(d[k] / limits[k][1] for k in names)),
-            "reason": max(names, key=lambda k: share[k]), "measures": d, "limits": limits, "notes": notes}
+            "reason": reason, "measures": d, "limits": limits, "notes": notes}
 
 
 # ── Segmentation: GMM 分類 ──────────────────────────────────────────────────── #
