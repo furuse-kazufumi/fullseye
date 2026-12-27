@@ -381,45 +381,97 @@ def rs_correct(image, motion, line_time_s, *, reference_row=None, depth=None, de
 _MIN_TEXTURE_RATIO = 0.05
 
 
-def _blocks(a, b, size, step):
-    """Block shifts from *a* to *b*: first the whole picture's shift (whole pixels), then each block of *a* against
-    the block of *b* that far away, so that a motion larger than a block still matches."""
+#: At most this many blocks, spread over the picture: more take time and add little.
+_MAX_BLOCKS = 300
+
+
+def _follow(p, size_hw, T, lt, ref, r, c):
+    """Where the points seen at (r, c) of the first picture are in the second, both read row by row.
+
+    *p* = (v_row, v_col, turn in rad/s). The scene point is found from the time its row was read, and its place in
+    the second picture from the time *that* row is read: with a motion along the rows the two are not T apart."""
+    ms = [{"kind": "translation", "v": np.array([p[0], p[1]])},
+          {"kind": "rotation", "w": p[2], "c": ((size_hw[0] - 1) / 2.0, (size_hw[1] - 1) / 2.0)}]
+    t = (r - ref) * lt
+    y, x = r, c
+    for _ in range(25):
+        dr, dc = _disp(ms, t, y, x, 1.0)
+        y, x = r - dr, c - dc
+    r2, c2 = r, c
+    for _ in range(25):
+        dr, dc = _disp(ms, T + (r2 - ref) * lt, y, x, 1.0)
+        r2, c2 = y + dr, x + dc
+    return r2, c2
+
+
+def _texture_kind(p):
+    """'' for a block that fixes a 2-D shift, else 'blank' or 'stripes'."""
+    if p.std() < 1e-6:
+        return "blank"
+    gr, gc = np.gradient(p)
+    ev = np.linalg.eigvalsh([[np.mean(gr * gr), np.mean(gr * gc)], [np.mean(gr * gc), np.mean(gc * gc)]])
+    if ev[1] <= 1e-12:
+        return "blank"
+    return "stripes" if ev[0] / ev[1] < _MIN_TEXTURE_RATIO else ""
+
+
+def _match(a, b, corners, size, p, T, lt, ref):
+    """Shift of each block of *a* in *b* beyond what the motion *p* already says -> (centres, shifts, no peak).
+    The block of *b* is resampled along *p*, so near the answer the two overlap fully and the match has no pull
+    towards 0."""
     from filters_freq import phase_correlation_shift                        # noqa: PLC0415
-    H, W = a.shape
-    try:
-        g = phase_correlation_shift(a, b)
-        g0 = (-int(round(g["row_shift"])), -int(round(g["col_shift"])))
-    except ValueError:
-        g0 = (0, 0)
-    pts, d = [], []
-    skipped = {"blank": 0, "stripes": 0, "no peak": 0}
-    for r0 in range(0, H - size + 1, step):
-        for c0 in range(0, W - size + 1, step):
-            pa = a[r0:r0 + size, c0:c0 + size]
-            r1, c1 = r0 + g0[0], c0 + g0[1]
-            if r1 < 0 or c1 < 0 or r1 + size > H or c1 + size > W:
-                continue
-            pb = b[r1:r1 + size, c1:c1 + size]
-            if pa.std() < 1e-6 or pb.std() < 1e-6:
-                skipped["blank"] += 1
-                continue
-            gr, gc = np.gradient(pa)
-            j = np.array([[np.mean(gr * gr), np.mean(gr * gc)], [np.mean(gr * gc), np.mean(gc * gc)]])
-            ev = np.linalg.eigvalsh(j)
-            if ev[1] <= 1e-12 or ev[0] / ev[1] < _MIN_TEXTURE_RATIO:
-                skipped["stripes" if ev[1] > 1e-12 else "blank"] += 1
-                continue
-            try:
-                s = phase_correlation_shift(pa, pb)
-            except ValueError:
-                continue
-            if s.get("peak_ratio", 0) < 1.1:
-                skipped["no peak"] += 1
-                continue
-            # image2 = shift(image1, d) gives -d
-            pts.append((r0 + (size - 1) / 2.0, c0 + (size - 1) / 2.0))
-            d.append((g0[0] - s["row_shift"], g0[1] - s["col_shift"]))
-    return np.array(pts, float).reshape(-1, 2), np.array(d, float).reshape(-1, 2), skipped
+    centres, shifts, lost = [], [], 0
+    g = np.arange(size, dtype=np.float64)
+    for r0, c0 in corners:
+        r2, c2 = _follow(p, a.shape, T, lt, ref, r0 + g[:, None], c0 + g[None, :])
+        pb, inside = _sample(b, r2, c2)
+        if not inside.all() or not np.isfinite(pb).all():
+            continue
+        try:
+            m = phase_correlation_shift(a[r0:r0 + size, c0:c0 + size], pb)
+        except ValueError:
+            lost += 1
+            continue
+        if m.get("peak_ratio", 0) < 1.1:
+            lost += 1
+            continue
+        centres.append((r0 + (size - 1) / 2.0, c0 + (size - 1) / 2.0))
+        shifts.append((-m["row_shift"], -m["col_shift"]))                   # image2 = shift(image1, d) gives -d
+    return np.array(centres, float).reshape(-1, 2), np.array(shifts, float).reshape(-1, 2), lost
+
+
+def _solve(centres, shifts, p, shape, T, lt, ref, turning):
+    """One Gauss-Newton step from *p* to the shifts left -> (p, misfit (n, 2), kept, covariance).
+
+    Blocks far from the rest (3 robust deviations, 0.2 px at least) do not take part; they stay in the misfit."""
+    n = 3 if turning else 2
+    h = (1.0 / T, 1.0 / T, 0.01 / T)
+    r, c = centres[:, 0], centres[:, 1]
+    r0, c0 = _follow(p, shape, T, lt, ref, r, c)
+    J = np.empty((len(r), 2, n))
+    for k in range(n):
+        q = np.array(p, float)
+        q[k] += h[k]
+        r1, c1 = _follow(q, shape, T, lt, ref, r, c)
+        J[:, 0, k], J[:, 1, k] = (r1 - r0) / h[k], (c1 - c0) / h[k]
+    left = shifts - np.median(shifts, axis=0)
+    keep = np.ones(len(r), bool)
+    for _ in range(10):
+        dist = np.hypot(left[:, 0], left[:, 1])
+        new = dist <= max(3.0 * 1.4826 * float(np.median(dist)) / 1.1774, 0.2)
+        if new.sum() < n:
+            break
+        dp = np.linalg.lstsq(J[new].reshape(-1, n), shifts[new].ravel(), rcond=None)[0]
+        left = shifts - J @ dp
+        if np.array_equal(new, keep):
+            break
+        keep = new
+    A = J[keep].reshape(-1, n)
+    dof = max(2 * int(keep.sum()) - n, 1)
+    cov = np.linalg.pinv(A.T @ A) * float(np.sum(left[keep] ** 2)) / dof
+    out = np.array(p, float)
+    out[:n] += dp
+    return out, left, keep, cov
 
 
 def _periodic(a):
@@ -432,16 +484,26 @@ def _periodic(a):
 
 
 def rs_estimate_motion(image_a, image_b, frame_interval_s, line_time_s, *, model="translation", block_px=32,
-                       reference_row=None):
+                       reference_row=None, read_from="top", moving=None):
     """A constant motion from two pictures of the same scene, *frame_interval_s* apart, both rolling-shutter
-    -> dict with ``motion`` (for :func:`rs_correct`), ``residual_px`` (RMS of the blocks' misfit), ``blocks``
-    (number used), ``notes`` and ``checked``.
+    -> dict with ``motion`` (for :func:`rs_correct` of *image_a*), ``residual_px`` (RMS of all blocks' misfit),
+    ``blocks`` (number matched), ``blocks_left_out`` (of these, far from the rest and not in the fit),
+    ``blocks_skipped``, ``notes`` and ``checked``.
 
-    *model*: ``"translation"`` or ``"translation+rotation"`` (rotation about the image centre). Each block's shift
-    between the pictures is the motion over ``frame_interval_s`` (the rows are read the same way in both), fitted
-    by least squares; small angles. A block that is blank or stripes (structure tensor ratio below 0.05) or whose
-    correlation has no clear peak is skipped; refused below 6 blocks left, noted when half or more are skipped, and
-    noted for a repeating pattern, which can match a period off in every block alike."""
+    *model*: ``"translation"`` or ``"translation+rotation"`` (rotation about the image centre). Blocks are matched
+    by phase correlation and the motion is fitted with the time at which each row was read, three times over with
+    the second picture resampled along the motion found. The motion carries a standard deviation
+    (``velocity_sd_px_s``, ``omega_sd_deg_s``) from the scatter of the blocks; :func:`rs_correct` turns it into
+    ``position_error_px``. It covers scatter, not a wrong *line_time_s* or a motion of another kind.
+
+    *moving* (bool (H, W), True on the part in *image_a*): only blocks fully on the part are used. Give it when a
+    part moves in front of a background that stands still; take *block_px* well below the part's size. *read_from*
+    and *reference_row* as in :func:`rs_correct`. NaN marks pixels that were not read; blocks with NaN are not used.
+
+    Refused: fewer than 6 blocks that fix a shift (blank or striped blocks, structure tensor ratio below 0.05, and
+    blocks without a clear peak do not), and blocks that agree on no motion (noise alone). Noted: half or more
+    skipped, a repeating pattern (it can match a period off in every block alike), blocks that stand still while
+    others move, and a misfit above 0.5 px."""
     op = "rs_estimate_motion"
     a = _image(image_a, op)
     b = _image(image_b, op)
@@ -449,51 +511,123 @@ def rs_estimate_motion(image_a, image_b, frame_interval_s, line_time_s, *, model
         raise ValueError("%s: the two pictures must have the same shape" % op)
     if a.ndim == 3:
         a, b = a.mean(2), b.mean(2)
+    H, W = a.shape
     T = _pos(frame_interval_s, "frame_interval_s", op)
-    _pos(line_time_s, "line_time_s", op)
+    lt = _signed_line_time(line_time_s, read_from, op)
+    ref = (H - 1) / 2.0 if reference_row is None else _finite(reference_row, "reference_row", op)
     if model not in ("translation", "translation+rotation"):
         raise ValueError("%s: model must be 'translation' or 'translation+rotation' (got %r)" % (op, model))
     size = int(block_px)
     if size < 8 or size > min(a.shape):
         raise ValueError("%s: block_px must be from 8 to the smaller side (got %r)" % (op, block_px))
-    pts, d, skipped = _blocks(a, b, size, max(size // 2, 4))
-    if len(d) < 6:
+    if moving is not None:
+        moving = np.asarray(moving)
+        if moving.shape != (H, W) or moving.dtype != bool:
+            raise ValueError("%s: moving must be a bool array (H, W), the image's shape (got %s %s)"
+                             % (op, moving.dtype, moving.shape))
+    step = max(size // 2, 4)
+    spread = max(1.0, math.sqrt(((H - size) // step + 1) * ((W - size) // step + 1) / _MAX_BLOCKS))
+    step = int(round(step * spread))
+    skipped = {"blank": 0, "stripes": 0, "no peak": 0}
+    corners = []
+    for r0 in range(0, H - size + 1, step):
+        for c0 in range(0, W - size + 1, step):
+            cut = (slice(r0, r0 + size), slice(c0, c0 + size))
+            if not np.isfinite(a[cut]).all() or (moving is not None and not moving[cut].all()):
+                continue
+            why = _texture_kind(a[cut])
+            if why:
+                skipped[why] += 1
+            else:
+                corners.append((r0, c0))
+
+    def refuse(n):
         raise ValueError("%s: only %d blocks fix a shift (%s); the motion cannot be read from a blank picture or "
-                         "from stripes alone" % (op, len(d), ", ".join("%d %s" % (v, k) for k, v in skipped.items()
-                                                                        if v)))
-    H, W = a.shape
-    cy, cx = (H - 1) / 2.0, (W - 1) / 2.0
-    y, x = pts[:, 0] - cy, pts[:, 1] - cx
-    if model == "translation":
-        v = d.mean(0) / T
-        res = d - v * T
-        motion = [{"kind": "translation", "velocity_px_s": (float(v[0]), float(v[1]))}]
-    else:
-        # small angle: dc = vc T + w T y, dr = vr T - w T x
-        A = np.zeros((2 * len(d), 3))
-        A[0::2, 0], A[0::2, 2] = 1.0, -x
-        A[1::2, 1], A[1::2, 2] = 1.0, y
-        rhs = np.empty(2 * len(d))
-        rhs[0::2], rhs[1::2] = d[:, 0], d[:, 1]
-        sol, *_ = np.linalg.lstsq(A, rhs, rcond=None)
-        res = (rhs - A @ sol).reshape(-1, 2)
-        motion = [{"kind": "translation", "velocity_px_s": (float(sol[0] / T), float(sol[1] / T))},
-                  {"kind": "rotation", "omega_deg_s": float(math.degrees(sol[2] / T)), "center_rc": (cy, cx)}]
-    rms = float(np.sqrt(np.mean(np.sum(res ** 2, axis=1))))
+                         "from stripes alone%s"
+                         % (op, n, ", ".join("%d %s" % (v, k) for k, v in skipped.items() if v) or "none skipped",
+                            "; or the part is too small for block_px" if moving is not None else ""))
+
+    if len(corners) < 6:
+        refuse(len(corners))
+    p = _whole_shift(a, b, moving, T, lt)
+    turning = model != "translation"
+    for _ in range(3):
+        centres, shifts, skipped["no peak"] = _match(a, b, corners, size, p, T, lt, ref)
+        if len(shifts) < 6:
+            refuse(len(shifts))
+        p, left, keep, cov = _solve(centres, shifts, p, a.shape, T, lt, ref, turning)
+    n = len(shifts)
+    rms = float(np.sqrt(np.mean(np.sum(left ** 2, axis=1))))
+    if keep.sum() < 6 or float(np.median(np.hypot(left[:, 0], left[:, 1]))) > size / 10.0:
+        raise ValueError("%s: the %d blocks agree on no motion (RMS misfit %.1f px): noise without a pattern, two "
+                         "pictures of different scenes, or a shift too large to follow" % (op, n, rms))
+    # neighbouring blocks share pixels, so they count for fewer; 0.01 px is what the matching itself leaves
+    share = min(1.0, (step / size)) ** 2
+    sd = np.sqrt(np.diag(cov) / share + 0.0)
+    sd[:2] = np.hypot(sd[:2], 0.01 / T)
+    motion = [{"kind": "translation", "velocity_px_s": (float(p[0]), float(p[1])),
+               "velocity_sd_px_s": (float(sd[0]), float(sd[1]))}]
+    if turning:
+        motion.append({"kind": "rotation", "omega_deg_s": float(math.degrees(p[2])),
+                       "omega_sd_deg_s": float(math.degrees(math.hypot(sd[2], 0.02 / T / math.hypot(H, W)))),
+                       "center_rc": ((H - 1) / 2.0, (W - 1) / 2.0)})
     notes = []
-    n_all = len(d) + sum(skipped.values())
-    if len(d) < 0.5 * n_all:
+    n_all = n + sum(skipped.values())
+    if n < 0.5 * n_all:
         notes.append("only %d of %d blocks fix a shift (%s): the motion rests on part of the picture"
-                     % (len(d), n_all, ", ".join("%d %s" % (v, k) for k, v in skipped.items() if v)))
-    notes.append("a repeating pattern (a grid, a mesh) can match one period off in every block alike; this is not "
-                 "seen in the misfit. Check the speed against the line's own" if _periodic(a) else "")
-    notes = [n for n in notes if n]
+                     % (n, n_all, ", ".join("%d %s" % (v, k) for k, v in skipped.items() if v)))
+    if _periodic(np.where(np.isfinite(a), a, np.nanmean(a))):
+        notes.append("a repeating pattern (a grid, a mesh) can match one period off in every block alike; this is "
+                     "not seen in the misfit. Check the speed against the line's own")
+    r2, c2 = _follow(p, a.shape, T, lt, ref, centres[:, 0], centres[:, 1])
+    total = np.hypot(r2 - centres[:, 0] + left[:, 0], c2 - centres[:, 1] + left[:, 1])
+    still = int(np.sum(total < 0.3))
+    fitted = float(np.median(np.hypot(r2 - centres[:, 0], c2 - centres[:, 1])))
+    others = int(np.sum(~keep))
+    if still and fitted >= 1.0:
+        notes.append("%d of %d blocks stand still while the motion given is %.1f px between the pictures: a still "
+                     "background? Give moving= (True on the part)" % (still, n, fitted))
+    elif fitted < 0.3 and others:
+        notes.append("most blocks stand still and %d move otherwise: the motion given is the background's, not the "
+                     "part's. Give moving= (True on the part)" % others)
+    elif others > 0.2 * n:
+        notes.append("%d of %d blocks do not follow the motion given and were left out of it: parts move "
+                     "differently (a still background, depth, several objects)? Give moving= (True on the part)"
+                     % (others, n))
     if rms > 0.5:
-        notes.append("the blocks do not fit one %s (RMS misfit %.2f px): the motion is not constant, or parts move "
-                     "differently (depth, several objects)" % (model, rms))
-    return {"motion": motion, "residual_px": rms, "blocks": int(len(d)), "blocks_skipped": skipped, "notes": notes,
-            "checked": ["%d blocks of %d px matched by phase correlation, %s by least squares" % (len(d), size,
-                                                                                                    model)]}
+        # noise scatters from block to block; a motion of another kind leaves a misfit that is smooth over the picture
+        y, x = centres[:, 0] / H - 0.5, centres[:, 1] / W - 0.5
+        Q = np.column_stack([np.ones(n), y, x, y * y, x * y, x * x])
+        smooth = Q @ np.linalg.lstsq(Q, left, rcond=None)[0]
+        if np.sum(smooth ** 2) > (0.1 + 6.0 / n) * np.sum(left ** 2):
+            notes.append("the blocks do not fit one %s (RMS misfit %.2f px, changing smoothly over the picture): the "
+                         "motion is not constant, or parts move differently (depth, several objects)" % (model, rms))
+        elif others <= 0.2 * n:
+            notes.append("the blocks scatter (RMS misfit %.2f px) without a pattern: noise or weak texture; the "
+                         "standard deviation given covers it" % rms)
+    return {"motion": motion, "residual_px": rms, "blocks": n, "blocks_left_out": others,
+            "blocks_skipped": skipped, "notes": notes,
+            "checked": ["%d blocks of %d px matched by phase correlation, %s by least squares with the time of each "
+                        "row" % (n, size, model)]}
+
+
+def _whole_shift(a, b, moving, T, lt):
+    """A first motion from the shift of the whole picture (of the part, with *moving*)."""
+    from filters_freq import phase_correlation_shift                        # noqa: PLC0415
+    fa, fb = (np.where(np.isfinite(v), v, np.nanmean(v)) if np.isfinite(v).any() else np.zeros_like(v)
+              for v in (a, b))
+    if moving is not None:
+        # the background is what is the same in both pictures: level it, so that the part gives the peak
+        fa = np.where(moving, fa, fa[moving].mean())
+        changed = np.abs(fb - np.where(np.isfinite(a), a, np.nanmean(a))) > 0.1 * np.nanstd(a)
+        fb = np.where(changed | moving, fb, fa.mean())
+    try:
+        g = phase_correlation_shift(fa, fb)
+    except ValueError:
+        return np.zeros(3)
+    dr, dc = -float(g["row_shift"]), -float(g["col_shift"])
+    dt = T + dr * lt
+    return np.array([dr / dt, dc / dt, 0.0]) if dt > 0 else np.zeros(3)
 
 
 def rs_estimate_from_line(points_rc, line_time_s, *, true_angle_deg=None, frequencies_hz=None,

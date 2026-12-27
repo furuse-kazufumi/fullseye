@@ -238,3 +238,75 @@ def test_a_part_moving_over_a_still_background():
     for bad, why in ((on.astype(float), "bool"), (on[1:], "bool"), (np.zeros_like(on), "False everywhere")):
         with pytest.raises(ValueError, match=why):
             R.rs_correct(read, m, LT, moving=bad)
+
+
+def _cosines(seed, r, c, n=120, fmax=0.11):
+    """A texture that can be drawn at any point without resampling: a sum of cosines."""
+    g = np.random.default_rng(seed)
+    th, f = g.uniform(0, np.pi, n), fmax * np.sqrt(g.uniform(0.01, 1, n))
+    ph = g.uniform(0, 2 * np.pi, n)
+    out = np.zeros(r.shape)
+    for a, b, p in zip(2 * np.pi * f * np.cos(th), 2 * np.pi * f * np.sin(th), ph):
+        out += np.cos(a * c + b * r + p)
+    return 0.5 + 0.18 * out / np.sqrt(n / 2)
+
+
+def _read(seed, t0, *, v=(0.0, 0.0), turn=0.0, acc=0.0, shape=(140, 180), lt=3e-5, noise=0.01, up=False, scale=1.0):
+    """The picture as read, drawn with this file's own geometry (a turn of a complex number, up = +i)."""
+    n, m = shape
+    r, c = np.mgrid[0:n, 0:m].astype(float)
+    cy, cx = (n - 1) / 2, (m - 1) / 2
+    t = t0 + (cy - r if up else r - cy) * lt
+    z = (c - v[1] * scale * t - 0.5 * acc * t * t - cx) - 1j * (r - v[0] * scale * t - cy)
+    z = z * np.exp(-1j * np.radians(turn) * t)
+    return _cosines(seed, cy - z.imag, cx + z.real) + np.random.default_rng([seed, int(t0 * 1e6)]).normal(0, noise, shape)
+
+
+@pytest.mark.parametrize("v, turn, up", [((-1500.0, 0.0), 0.0, False), ((800.0, 2500.0), 0.0, False),
+                                         ((800.0, 2500.0), 0.0, True), ((0.0, 0.0), 300.0, False),
+                                         ((0.0, 1500.0), -120.0, False)])
+def test_the_motion_from_two_pictures_has_no_pull(v, turn, up):
+    # the rows move between the pictures, so a point is not read frame_interval_s apart (-1500 came out as -1430),
+    # and blocks matched in place pull a turn towards 0 (300 came out as 252)
+    model = "translation+rotation" if turn else "translation"
+    e = R.rs_estimate_motion(_read(1, 0.0, v=v, turn=turn, up=up), _read(1, 0.01, v=v, turn=turn, up=up), 0.01, 3e-5,
+                             model=model, read_from="bottom" if up else "top")
+    m = e["motion"][0]
+    for got, sd, true in zip(m["velocity_px_s"], m["velocity_sd_px_s"], v):
+        assert 0 < sd < 15 and abs(got - true) < 4 * sd
+    if turn:
+        assert abs(e["motion"][1]["omega_deg_s"] - turn) < 4 * e["motion"][1]["omega_sd_deg_s"] < 0.15 * abs(turn)
+    c = R.rs_correct(_read(1, 0.0, v=v, turn=turn, up=up), e["motion"], 3e-5, read_from="bottom" if up else "top")
+    assert c["position_error_px"][c["flags"] == 0].max() < 0.1       # the deviation goes along
+
+
+def test_a_speed_that_changes_is_told_from_noise():
+    acc = _read(2, 0.0, v=(0, 2000), acc=5e5), _read(2, 0.006, v=(0, 2000), acc=5e5)
+    e = R.rs_estimate_motion(*acc, 0.006, 3e-5)
+    assert any("not constant" in n for n in e["notes"])
+    noisy = _read(2, 0.0, v=(0, 2000), noise=0.09), _read(2, 0.006, v=(0, 2000), noise=0.09)
+    e = R.rs_estimate_motion(*noisy, 0.006, 3e-5)
+    assert not any("not constant" in n for n in e["notes"])
+
+
+def test_noise_alone_is_refused():
+    g = np.random.default_rng(3)
+    for _ in range(4):
+        with pytest.raises(ValueError, match="agree on no motion|fix a shift"):
+            R.rs_estimate_motion(0.5 + g.normal(0, 0.01, (140, 180)), 0.5 + g.normal(0, 0.01, (140, 180)), 0.01, 3e-5)
+
+
+def test_a_part_in_front_of_a_still_background():
+    v = 2500.0
+    r, c = np.mgrid[0:140, 0:180].astype(float)
+
+    def scene(t0):
+        x = c - v * (t0 + (r - 69.5) * 3e-5)
+        on = (np.abs(r - 69.5) < 50) & (np.abs(x - 60) < 45)
+        return np.where(on, _read(4, t0, v=(0, v)), _read(5, 0.0, lt=1e-12)), on
+    (a, on), (b, _) = scene(0.0), scene(0.01)
+    e = R.rs_estimate_motion(a, b, 0.01, 3e-5, moving=on, block_px=24)
+    assert e["motion"][0]["velocity_px_s"] == pytest.approx((0, v), abs=15)
+    assert any("moving=" in n for n in R.rs_estimate_motion(a, b, 0.01, 3e-5, block_px=24)["notes"])
+    with pytest.raises(ValueError, match="too small for block_px"):
+        R.rs_estimate_motion(a, b, 0.01, 3e-5, moving=on, block_px=90)
