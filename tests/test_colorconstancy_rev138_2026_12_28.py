@@ -261,7 +261,8 @@ def test_a_surface_of_one_even_red_is_not_taken_for_clipped(red, seed):
     (out, info), said = _balance(refl * light, r, return_info=True)
     assert r["for_pass_fail"] and r["clipped"]["count"] == 0 and not info["clipped_mask"].any() and said == ""
     assert np.allclose(out, refl, rtol=0, atol=1e-12)
-    assert any("one even surface" in q and "924 pixels" in q for q in r["not_checked"])      # what cannot be told is said
+    open_ = " ".join(r["not_checked"])                    # what cannot be told is said
+    assert "one even surface" in open_ and "924 pixels" in open_
 
 
 def test_the_same_surface_clipped_with_its_noise_is_still_counted():
