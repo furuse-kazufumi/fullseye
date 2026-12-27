@@ -229,7 +229,7 @@
 - **L342** — ★符号に注意: 頂点は (row, col) の順で並んでいるので、``_monotone_chain`` が返す向きは (row を x と見た) 反時計回り = 画面では時計回り。内側は 外積が**非負**の側になる(``<= 0`` と書いて全物体 solidity 0 を出した)。
 - **L548** — ★2026-11-09 点検: 以前は n = labels.max() を返し、ラベル 2 を消した像で n = 5・配列の長さ 4 と 食い違った(docstring は「長さ n の配列」)。n は実際に返す物体の数にする。
 - **L1041** — ★収縮だけでは**片側しか出ない**。番号の小さい物体は、隣に番号の大きい 物体が来ても近傍の最小値が自分のままなので「内部」と判定される (2026-09-06 実測: 1 と 2 が接する列で 1 の側の輪郭が消えた)。 膨張と両方見れば「近傍に自分と違う番号がある」の対称な判定になる。
-- **L1235** — ★2026-12-25: h-maxima are the REGIONAL MAXIMA of the reconstruction (Soille, ch. 6). ``sub - rec > 0`` is the h-dome, which also holds every low bump: a side peak 1 above its saddle got a seed at h=3. The factor keeps a peak that stands exactly ``h`` high ("at least h").
+- **L1233** — ★2026-12-25: h-maxima are the REGIONAL MAXIMA of the reconstruction (Soille, ch. 6). ``sub - rec > 0`` is the h-dome, which also holds every low bump: a side peak 1 above its saddle got a seed at h=3. The factor keeps a peak that stands exactly ``h`` high ("at least h").
 
 ## `calib.py`
 
@@ -379,8 +379,9 @@
 
 ## `examples/blob_split_tour.py`
 
-- **L113** — ★種番号を入れ替えても割れ目は動かない(番号でなく形で決まる)。
-- **L133** — ★低いほうの山のそびえ(16 - くびれ 10.07 = 5.93)を h が超えた時点で種が 1 つに融合する。
+- **L94** — ★実測(honest): 高さ 2 < h の棒にも種が立つ。blob_seeds は残差 ``f - R > 0`` を種にするが、 成分ごとに背景 0 で再構成すると山の高さ M < h の成分は R = M - h < 0 になり、成分の 全画素と背景 1 px の縁まで残差が正になる(skimage の h_maxima は ``残差 >= h`` で弾く)。 実装は直さず報告する。ここでは棒の種を外して「種の無い塊」の経路を検算する。
+- **L125** — ★種番号を入れ替えても割れ目は動かない(番号でなく形で決まる)。
+- **L145** — ★低いほうの山のそびえ(16 - くびれ 10.07 = 5.93)を h が超えた時点で種が 1 つに融合する。
 
 ## `examples/coherence_scanning.py`
 

@@ -5,7 +5,7 @@
 
 This repository records *why* things are the way they are in **comments in the source**. The ones marked `★` are the load-bearing ones — what was measured, what went wrong, why it is built this way. This page is collected from them mechanically; the source is the single copy of record, so the two cannot drift apart.
 
-**Translation status**: 663 of 2130. Untranslated entries are shown in the original Japanese — falling back silently would look like a translation, so a missing translation is shown as missing.
+**Translation status**: 664 of 2131. Untranslated entries are shown in the original Japanese — falling back silently would look like a translation, so a missing translation is shown as missing.
 
 
 ## `_archive_tarxz.py`
@@ -231,7 +231,7 @@ This repository records *why* things are the way they are in **comments in the s
 - **L342** — ★Mind the sign: vertices are ordered as (row, col), so the orientation returned by ``_monotone_chain`` is counter-clockwise (viewing row as x) = clockwise on screen. The inside is the side where the cross product is **non-negative** (writing ``<= 0`` produced solidity 0 for all objects).
 - **L548** _(ja)_ — ★2026-11-09 点検: 以前は n = labels.max() を返し、ラベル 2 を消した像で n = 5・配列の長さ 4 と 食い違った(docstring は「長さ n の配列」)。n は実際に返す物体の数にする。
 - **L1041** — ★Erosion alone **produces only one side**. An object with a smaller label, even when a larger-labelled object is adjacent, keeps itself as the neighbourhood minimum and is judged "interior" (2026-09-06 measured: at the column where 1 and 2 touch, the contour on the 1 side disappeared). Looking at both erosion and dilation gives the symmetric judgment of "there is a different label in the neighbourhood".
-- **L1235** — ★2026-12-25: h-maxima are the REGIONAL MAXIMA of the reconstruction (Soille, ch. 6). ``sub - rec > 0`` is the h-dome, which also holds every low bump: a side peak 1 above its saddle got a seed at h=3. The factor keeps a peak that stands exactly ``h`` high ("at least h").
+- **L1233** — ★2026-12-25: h-maxima are the REGIONAL MAXIMA of the reconstruction (Soille, ch. 6). ``sub - rec > 0`` is the h-dome, which also holds every low bump: a side peak 1 above its saddle got a seed at h=3. The factor keeps a peak that stands exactly ``h`` high ("at least h").
 
 ## `calib.py`
 
@@ -381,8 +381,9 @@ This repository records *why* things are the way they are in **comments in the s
 
 ## `examples/blob_split_tour.py`
 
-- **L113** — ★Exchanging the numbers of the seeds does not move the cut (the shape decides, not the number).
-- **L133** — ★Once h exceeds the height of the lower peak above the neck (16 - 10.07 = 5.93), the two seeds merge into one.
+- **L94** — ★Measured (honest): a seed also stands on a bar of height 2 < h. blob_seeds uses the residual ``f - R > 0`` as the seed, but when each component is reconstructed with background 0, a component whose peak height M < h gives R = M - h < 0, so the residual is positive across all pixels of the component and even a 1 px border of background (skimage's h_maxima rejects with ``residual >= h``). We report without fixing the implementation. Here we drop the bar's seed and check the "seedless blob" path.
+- **L125** — ★Exchanging the numbers of the seeds does not move the cut (the shape decides, not the number).
+- **L145** — ★Once h exceeds the height of the lower peak above the neck (16 - 10.07 = 5.93), the two seeds merge into one.
 
 ## `examples/coherence_scanning.py`
 
