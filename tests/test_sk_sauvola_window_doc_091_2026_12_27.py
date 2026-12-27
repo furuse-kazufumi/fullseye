@@ -1,6 +1,7 @@
 """R087, 11 findings, item 06: sk_sauvola's window stops at 15 px, too small for thick strokes; the docstring says so.
 
-The mapping of ``a`` to the window (3..15) and the unused ``b`` stay as they are, so the answers do not change.
+The mapping of ``a`` to the window (3..15) stays as it is; ``b`` above 0.5 widens the window
+(tests/test_sk_sauvola_wide_window_091_2026_12_27.py).
 """
 import backends
 

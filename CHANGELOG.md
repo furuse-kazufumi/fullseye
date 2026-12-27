@@ -90,6 +90,52 @@ the same direction one full turn apart is offered when that one rests.
 - Not yet tried: opening the files in Word and PowerPoint, pasting into Word, and a real TeX.
 - The glyphs come from STIX Two Math (SIL Open Font License 1.1).
 
+### Defaults that changed since 1.3.7
+
+- `sk_sauvola`: `b` was unused; above 0.5 it now widens the window of `a` by `1 + 12 (b - 0.5)`, odd, up to 105 px. **Whoever
+  passed `b` above 0.5 gets another answer**, and on a picture whose shorter side is below the window a ValueError with the
+  sizes (`a = 1, b = 1` needs 105 px). At or below 0.5, the default included, the answer is the same to the last bit. A
+  drawn page with strokes 2 to 18 px thick, ink F score at `a = 1`: 91.0 with 15 px, 99.9 with `b` 0.6, 0.75 and 1 (33, 61,
+  105 px), pixel for pixel what `threshold_sauvola` of scikit-image gives with that window.
+
+### Sessile drops: contact angle and surface tension from the outline (`dropshape`)
+
+- `drop_profile`, `drop_shape_fit`, `drop_contact_angles`, `drop_baseline_detect`, for wettability checks before bonding and
+  coating. The outline agrees with the numbers printed by Bashforth and Adams (1883) to their last digit but one and with a
+  second formulation (the angle as the variable, the volume from the balance of forces) to 1e-8 from 0.01 to 200 uL.
+- On 198 drawn pictures by other authors with known angles (Zenodo 24686695; 150 to 500 px wide drops, 20 to 155 degrees, the
+  baseline from the edge of the stage): `drop_shape_fit` within 0.7 degrees, median at most 0.23; at 170 degrees up to 2.4. `drop_contact_angles`: 2.2 degrees up to
+  155 degrees, 5.8 at 170.
+- On 58 photographs with an instrument's own angles (Zenodo 24289314, needle in the drop, read from the reflection with
+  `drop_contact_angles` over 80 px): single sides differ by 3.7 degrees in the median, up to 17; the means of the 19 pairs of
+  liquid and surface by 2.2 degrees on average, from 24 to 107 degrees.
+- A shape that is no axisymmetric drop is said with a warning (ellipses came out up to 28 degrees wrong), an outline that runs
+  on along a dark stage is refused.
+
+### Background-oriented schlieren (`bos`) and liquid in a vessel (`liquidvessel`)
+
+- `bos_synth`, `bos_measure`, `bos_density_from_temperature`: the shift of a background seen through air of uneven density, and
+  the density back from the shift. `shift_response` tells how much of a known shift the pattern and the method read back, with
+  a warning when it is off: a pattern of 1 to 2 px reads up to 43 % too small with optical flow (Lucas-Kanade). The method
+  `"hs"` gives the same answer for pictures of 0..1 and 0..255 (within `bos_measure`). 30 K over room air, 0.12 px largest shift: the dip of -0.1118 kg/m^3 is measured back within
+  2 % with optical flow and within 15 % with PIV (16 px windows smooth it).
+- `tank_drain`, `pour_from_tilt`, `slosh_modes`, `slosh_period_fit`: against scipy, the level to 3e-10 m, the poured volume to
+  4e-9, the zeros of J_m' to 1e-10 up to the 100th.
+
+### Smoke, gas and mist in a flow (`scalartransport`)
+
+- `scalar_transport_2d`, `scalar_transport_3d`: a concentration carried by a given flow and spread by diffusion, with sources and
+  closed or open borders; `gaussian_puff`: the exact answer for a released amount. Checked against closed forms (diagonal flow,
+  a flow with divergence, a point leak in wind: within 2 % at 3 m), and random walkers in a shear flow and a vortex (spread
+  within 0.6 %; 3.3 % in the small mixed term of the vortex). What leaves equals what is lost to rounding.
+- Smoke only a few cells wide is smeared by the grid: a puff 1.6 cells wide (sigma) came out 28 % too low. The answer tells it as
+  `peak_loss_estimate`, with a warning above 10 %. Warnings also for a flow into a closed wall, for smoke an open border holds
+  back, and for a flow that is not free of divergence. Example: `examples/gas_leak_ventilation.py`.
+
+### Colour from a spectrum
+
+- The note of the default D65 curve gives its chromaticity and the colour differences against the CIE table.
+
 ## 1.3.7 — 2027-01-01
 
 ### `patchdist_score`: a picture on another pixel scale is refused

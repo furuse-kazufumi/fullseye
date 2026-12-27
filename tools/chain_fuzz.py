@@ -6937,6 +6937,84 @@ def _b_sw_dam(pool, rng):
     return (), {"n_particles": int(rng.integers(40, 80)), "t_end": float(rng.uniform(0.02, 0.06)), "n_out": 2}
 
 
+def _b_ds_profile(pool, rng):
+    return (float(rng.uniform(1.0, 20.0)), float(rng.uniform(20.0, 150.0))), {"n_steps": 200}
+
+
+def _b_ds_points(pool, rng):
+    """滴の輪郭(円、接触角 40〜140°)と台の行。"""
+    e = np.radians(float(rng.uniform(40.0, 140.0)))
+    t = np.linspace(-e, e, 200)
+    return np.column_stack([300.0 - 100.0 * (np.cos(t) - np.cos(e)), 200.0 + 100.0 * np.sin(t)])
+
+
+def _b_ds_fit(pool, rng):
+    return (_b_ds_points(pool, rng), 300.0, 0.01), {}
+
+
+def _b_ds_angles(pool, rng):
+    return (_b_ds_points(pool, rng), 300.0), {}
+
+
+def _b_ds_base(pool, rng):
+    t = np.radians(np.linspace(-60.0, 60.0, 200))
+    up, col = 100.0 * (np.cos(t) - 0.5), 200.0 + 100.0 * np.sin(t)
+    return (np.vstack([np.column_stack([300.0 - up, col]), np.column_stack([300.0 + up, col])[::-1]]),), {}
+
+
+def _b_bos(pool, rng):
+    """点の背景と、中央の温かい所の密度。計測にも同じ形で渡せる(ゆがみの無い 2 枚)。"""
+    r, c = np.mgrid[0:48, 0:48] - 24.0
+    import pivops
+    a = np.asarray(pivops.piv_synth_particles((48, 48), density=0.08, diameter_px=2.5, seed=int(rng.integers(1000)))[0])
+    return a, 1.2 - 0.1 * np.exp(-(r ** 2 + c ** 2) / 98.0)
+
+
+def _b_bos_synth(pool, rng):
+    a, rho = _b_bos(pool, rng)
+    return (a, rho, 1e-3, 0.05, 0.5, 1e-3), {}
+
+
+def _b_bos_measure(pool, rng):
+    import bos
+    a, rho = _b_bos(pool, rng)
+    return (a, bos.bos_synth(a, rho, 1e-3, 0.05, 0.5, 1e-3)["image"], 1e-3, 0.05, 0.5, 1e-3), {}
+
+
+def _b_bos_temp(pool, rng):
+    return (rng.uniform(280.0, 330.0, (16, 16)),), {}
+
+
+def _b_smoke(nd, n):
+    """やわらかい煙の塊(幅 = 升 6〜8 個の約 1/3)を、弱い一様な流れで少し運ぶ。"""
+    def build(pool, rng):
+        import scalartransport
+        c = scalartransport.gaussian_puff((n,) * nd, 0.01, (0.005 * (n - 1),) * nd, 0.04)
+        return (c, tuple(rng.uniform(-0.01, 0.01, nd)), 1e-5, 0.01, 0.5), {"boundary": "open", "n_frames": 2}
+    return build
+
+
+def _b_puff(pool, rng):
+    return ((24, 24), 0.01, (0.12, 0.12), float(rng.uniform(0.01, 0.04))), {}
+
+
+def _b_lv_drain(pool, rng):
+    return (np.linspace(0.0, 30.0, 16), float(rng.uniform(0.1, 0.5)), 1e-4, 0.01), {}
+
+
+def _b_lv_pour(pool, rng):
+    return (np.linspace(0.0, 10.0, 11), 0.3, 0.1, 0.1, 0.06, float(rng.uniform(1.0, 6.0))), {"max_step_s": 0.05}
+
+
+def _b_lv_modes(pool, rng):
+    return (float(rng.uniform(0.02, 0.5)),), {"length_m": 0.5}
+
+
+def _b_lv_fit(pool, rng):
+    t = np.arange(200) * 0.02
+    return (0.01 * np.exp(-0.1 * t) * np.cos(2 * np.pi * t / float(rng.uniform(0.6, 1.2))), 0.02), {}
+
+
 _FUZZ_PX = {}
 
 
@@ -9041,6 +9119,10 @@ OP_ARG_BUILDERS = {
     "swarm_render_overhead": _b_sw_render, "swarm_field_from_tracks": _b_sw_tracks, "swarm_field_from_piv": _b_sw_piv,
     "potential_flow_cylinder": _b_sw_pf, "velocity_deficit_map": _b_sw_field, "stagnation_from_centerline": _b_sw_field,
     "obstacle_fit_doublet": _b_sw_field, "ritter_dam_break": _b_sw_ritter, "sph_dam_break_1d": _b_sw_dam,
+    "drop_profile": _b_ds_profile, "drop_shape_fit": _b_ds_fit, "drop_contact_angles": _b_ds_angles, "drop_baseline_detect": _b_ds_base,
+    "bos_synth": _b_bos_synth, "bos_measure": _b_bos_measure, "bos_density_from_temperature": _b_bos_temp,
+    "scalar_transport_2d": _b_smoke(2, 32), "scalar_transport_3d": _b_smoke(3, 16), "gaussian_puff": _b_puff,
+    "tank_drain": _b_lv_drain, "pour_from_tilt": _b_lv_pour, "slosh_modes": _b_lv_modes, "slosh_period_fit": _b_lv_fit,
     "cif_read": _b_px_cif, "cubic_prototype": _b_px_proto, "powder_reflections": _b_px_refl,
     "scherrer_size": _b_px_scherrer, "debye_ring_image": _b_px_ring, "detector_two_theta": _b_px_tth,
     "detector_calibrate": _b_px_calib, "azimuthal_integrate": _b_px_integ, "diffraction_peaks": _b_px_peaks,

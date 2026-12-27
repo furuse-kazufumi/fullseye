@@ -25693,6 +25693,135 @@
    "de": "Passt die Potentialströmung um einen Zylinder u − i v = U (1 − R²/(z − z_c)²) an das Geschwindigkeitsfeld an (Implementierung 2, 2-D nichtlineare kleinste Quadrate).",
    "hi": "velocity field पर cylinder के चारों ओर potential flow u − i v = U (1 − R²/(z − z_c)²) fit करता है (implementation 2, 2-D nonlinear least squares)।"
   },
+  "optics/drop_profile": {
+   "fp": "1b31a68d9695",
+   "en": "Outline of a drop on a flat surface for a given volume and contact angle (Young–Laplace equation with gravity).",
+   "zh": "给定体积和接触角时平面上液滴的轮廓(含重力的 Young–Laplace 方程)。",
+   "tw": "給定體積和接觸角時平面上液滴的輪廓(含重力的 Young–Laplace 方程式)。",
+   "ko": "부피와 접촉각을 정한 평면 위 액적의 윤곽(중력을 포함한 Young–Laplace 방정식).",
+   "de": "Umriss eines Tropfens auf ebener Fläche bei gegebenem Volumen und Kontaktwinkel (Young-Laplace-Gleichung mit Schwerkraft).",
+   "hi": "दिए गए आयतन और संपर्क कोण के लिए सपाट सतह पर बूंद की रूपरेखा (गुरुत्वाकर्षण सहित Young–Laplace समीकरण)।"
+  },
+  "optics/drop_shape_fit": {
+   "fp": "aed6752dcb4e",
+   "en": "Contact angle and surface tension from points on the outline of a drop (fit of the axisymmetric drop shape).",
+   "zh": "由液滴轮廓上的点求接触角和表面张力(拟合轴对称液滴形状)。",
+   "tw": "由液滴輪廓上的點求接觸角和表面張力(擬合軸對稱液滴形狀)。",
+   "ko": "액적 윤곽의 점에서 접촉각과 표면장력을 구한다(축대칭 액적 형상 맞춤).",
+   "de": "Kontaktwinkel und Oberflächenspannung aus Punkten auf dem Tropfenumriss (Anpassung der achsensymmetrischen Tropfenform).",
+   "hi": "बूंद की रूपरेखा के बिंदुओं से संपर्क कोण और पृष्ठ तनाव (अक्ष-सममित बूंद आकार का फिट)।"
+  },
+  "optics/drop_contact_angles": {
+   "fp": "07891cc8ca29",
+   "en": "Left and right contact angles of a drop, each from its own side of the outline (tangent method).",
+   "zh": "分别由液滴轮廓的左侧和右侧求左右接触角(切线法)。",
+   "tw": "分別由液滴輪廓的左側和右側求左右接觸角(切線法)。",
+   "ko": "액적의 좌우 접촉각을 각각 그쪽 윤곽만으로 구한다(접선법).",
+   "de": "Linker und rechter Kontaktwinkel eines Tropfens, jeder nur aus seiner Seite des Umrisses (Tangentenmethode).",
+   "hi": "बूंद के बाएँ और दाएँ संपर्क कोण, हर एक केवल अपनी ओर की रूपरेखा से (स्पर्शरेखा विधि)।"
+  },
+  "optics/drop_baseline_detect": {
+   "fp": "f7c222f4b92f",
+   "en": "Line of the surface under a drop, found from the two corners between the drop and its reflection.",
+   "zh": "由液滴与其倒影之间的两个角点找出台面线(基线)。",
+   "tw": "由液滴與其倒影之間的兩個角點找出台面線(基線)。",
+   "ko": "액적과 그 반사상 사이의 두 모서리에서 바닥면의 선(기준선)을 찾는다.",
+   "de": "Linie der Auflagefläche, gefunden aus den zwei Ecken zwischen Tropfen und Spiegelbild.",
+   "hi": "बूंद और उसके प्रतिबिंब के बीच के दो कोनों से सतह की रेखा (आधार रेखा) खोजता है।"
+  },
+  "optics/bos_synth": {
+   "fp": "4ef3c99d18cb",
+   "en": "Picture of a background seen through air of uneven density, with the apparent shift of the background (synthetic BOS).",
+   "zh": "生成透过密度不均匀的空气看到的背景图像及背景的表观位移(BOS 合成)。",
+   "tw": "生成透過密度不均勻的空氣看到的背景影像及背景的表觀位移(BOS 合成)。",
+   "ko": "밀도가 고르지 않은 공기를 통해 본 배경 영상과 배경의 겉보기 이동을 만든다(BOS 합성).",
+   "de": "Bild eines Hintergrunds durch Luft ungleicher Dichte, mit seiner scheinbaren Verschiebung (synthetisches BOS).",
+   "hi": "असमान घनत्व वाली हवा से दिखती पृष्ठभूमि की छवि और उसका आभासी विस्थापन बनाता है (BOS संश्लेषण)।"
+  },
+  "optics/bos_measure": {
+   "fp": "333ca9c946e1",
+   "en": "Density change of the air in between, from the plain and the distorted picture of a background (BOS measurement).",
+   "zh": "由背景的原始图像和变形图像求其间空气的密度变化(BOS 测量)。",
+   "tw": "由背景的原始影像和變形影像求其間空氣的密度變化(BOS 量測)。",
+   "ko": "배경의 원래 영상과 일그러진 영상에서 그 사이 공기의 밀도 변화를 구한다(BOS 계측).",
+   "de": "Dichteänderung der Luft dazwischen aus dem unverzerrten und dem verzerrten Bild eines Hintergrunds (BOS-Messung).",
+   "hi": "पृष्ठभूमि की मूल और विकृत छवि से बीच की हवा के घनत्व का परिवर्तन (BOS मापन)।"
+  },
+  "optics/bos_density_from_temperature": {
+   "fp": "3e76910c9b92",
+   "en": "Density of air from its temperature (ideal gas).",
+   "zh": "由温度分布求空气密度(理想气体)。",
+   "tw": "由溫度分布求空氣密度(理想氣體)。",
+   "ko": "온도 분포에서 공기의 밀도를 구한다(이상기체).",
+   "de": "Dichte der Luft aus ihrer Temperatur (ideales Gas).",
+   "hi": "तापमान से हवा का घनत्व (आदर्श गैस)।"
+  },
+  "drive/tank_drain": {
+   "fp": "d3612c8e6778",
+   "en": "Level and outflow over time of a vessel draining through a hole in its bottom (Torricelli).",
+   "zh": "容器经底部小孔排液时液面高度和流量随时间的变化(Torricelli 公式)。",
+   "tw": "容器經底部小孔排液時液面高度和流量隨時間的變化(Torricelli 公式)。",
+   "ko": "바닥 구멍으로 빠지는 용기의 액면 높이와 유출량의 시간 변화(Torricelli 식).",
+   "de": "Füllstand und Ausfluss eines Gefäßes mit Bodenloch über der Zeit (Torricelli).",
+   "hi": "तल के छेद से खाली होते बर्तन का स्तर और बहाव समय के साथ (Torricelli)।"
+  },
+  "drive/pour_from_tilt": {
+   "fp": "fdf50726ba8e",
+   "en": "Flow over the lip of a rectangular box as it is tilted to pour (weir formula).",
+   "zh": "倾斜矩形容器倾倒时越过边缘的流量随时间的变化(堰流公式)。",
+   "tw": "傾斜矩形容器傾倒時越過邊緣的流量隨時間的變化(堰流公式)。",
+   "ko": "직사각형 용기를 기울여 따를 때 가장자리를 넘는 유량의 시간 변화(위어 공식).",
+   "de": "Ausfluss über die Kante eines rechteckigen Behälters beim Kippen (Wehrformel).",
+   "hi": "आयताकार बर्तन को झुकाकर उड़ेलते समय किनारे से बहाव (वियर सूत्र)।"
+  },
+  "drive/scalar_transport_2d": {
+   "fp": "65fe8513c31d",
+   "en": "Smoke, gas or mist carried by a given flow and spread by diffusion on a 2-D grid, with sources and an open or closed border.",
+   "zh": "二维网格上由给定流动携带并因扩散而散开的烟、气体或雾,可设源和开放或封闭的边界。",
+   "tw": "二維網格上由給定流動攜帶並因擴散而散開的煙、氣體或霧,可設源和開放或封閉的邊界。",
+   "ko": "주어진 흐름에 실려 가며 확산으로 퍼지는 연기·가스·안개를 2차원 격자에서 계산(발생원, 열린 경계 또는 닫힌 경계).",
+   "de": "Rauch, Gas oder Nebel, von einer gegebenen Strömung getragen und durch Diffusion verteilt, auf einem 2D-Gitter mit Quellen und offenem oder geschlossenem Rand.",
+   "hi": "दिए गए प्रवाह के साथ बहता और विसरण से फैलता धुआँ, गैस या धुंध, 2-D ग्रिड पर, स्रोतों और खुली या बंद सीमा के साथ।",
+   "ja": "与えた流れに運ばれ、拡散で広がる煙・ガス・霧の濃さを 2 次元の格子で計算する(発生源、開いた縁か閉じた壁)。"
+  },
+  "drive/scalar_transport_3d": {
+   "fp": "430d94f8d7a0",
+   "en": "Smoke, gas or mist carried by a given flow and spread by diffusion on a 3-D grid, with sources and an open or closed border.",
+   "zh": "三维网格上由给定流动携带并因扩散而散开的烟、气体或雾,可设源和开放或封闭的边界。",
+   "tw": "三維網格上由給定流動攜帶並因擴散而散開的煙、氣體或霧,可設源和開放或封閉的邊界。",
+   "ko": "주어진 흐름에 실려 가며 확산으로 퍼지는 연기·가스·안개를 3차원 격자에서 계산(발생원, 열린 경계 또는 닫힌 경계).",
+   "de": "Rauch, Gas oder Nebel, von einer gegebenen Strömung getragen und durch Diffusion verteilt, auf einem 3D-Gitter mit Quellen und offenem oder geschlossenem Rand.",
+   "hi": "दिए गए प्रवाह के साथ बहता और विसरण से फैलता धुआँ, गैस या धुंध, 3-D ग्रिड पर, स्रोतों और खुली या बंद सीमा के साथ।",
+   "ja": "与えた流れに運ばれ、拡散で広がる煙・ガス・霧の濃さを 3 次元の格子で計算する(発生源、開いた縁か閉じた壁)。"
+  },
+  "drive/gaussian_puff": {
+   "fp": "84ae84f05021",
+   "en": "Gaussian puff on a 2-D or 3-D grid: the exact spread of a released amount, as a start or as the truth.",
+   "zh": "二维或三维网格上的高斯烟团:一次释放量扩散后的精确分布,可作初始状态或真值。",
+   "tw": "二維或三維網格上的高斯煙團:一次釋放量擴散後的精確分布,可作初始狀態或真值。",
+   "ko": "2차원 또는 3차원 격자 위의 가우스 덩어리: 한 번에 방출된 양이 퍼진 정확한 분포(초기 상태나 참값으로 사용).",
+   "de": "Gauß-Wolke auf einem 2D- oder 3D-Gitter: die exakte Ausbreitung einer freigesetzten Menge, als Anfang oder als Referenz.",
+   "hi": "2-D या 3-D ग्रिड पर गाउसीय गुबार: एक बार छोड़ी गई मात्रा का सटीक फैलाव, आरंभ या सही मान के रूप में।",
+   "ja": "2 次元か 3 次元の格子の上のガウスの塊。一度に放した量が広がった時の厳密な分布で、始まりの状態や真値に使う。"
+  },
+  "drive/slosh_modes": {
+   "fp": "9c530962a5e2",
+   "en": "Natural sloshing periods of the liquid in a rectangular tank or an upright cylinder (linear theory).",
+   "zh": "矩形槽或直立圆筒中液体晃动的固有周期(线性理论)。",
+   "tw": "矩形槽或直立圓筒中液體晃動的固有週期(線性理論)。",
+   "ko": "직사각형 탱크나 원통 속 액체의 슬로싱 고유 주기(선형 이론).",
+   "de": "Eigenperioden des Schwappens in einem Rechtecktank oder stehenden Zylinder (lineare Theorie).",
+   "hi": "आयताकार टंकी या खड़े बेलन में द्रव के डोलने के प्राकृतिक आवर्तकाल (रैखिक सिद्धांत)।"
+  },
+  "drive/slosh_period_fit": {
+   "fp": "46cdd6d6f298",
+   "en": "Period, damping and amplitude of a sloshing surface from its height sampled in time.",
+   "zh": "由液面高度的时间序列求晃动的周期、阻尼和振幅。",
+   "tw": "由液面高度的時間序列求晃動的週期、阻尼和振幅。",
+   "ko": "액면 높이의 시계열에서 슬로싱의 주기, 감쇠, 진폭을 구한다.",
+   "de": "Periode, Dämpfung und Amplitude des Schwappens aus der zeitlich abgetasteten Oberflächenhöhe.",
+   "hi": "समय में मापी गई सतह की ऊँचाई से डोलने का आवर्तकाल, अवमंदन और आयाम।"
+  },
   "drive/ritter_dam_break": {
    "fp": "7fd7dabb8ef0",
    "en": "Ritter's dam-break solution (shallow-water equations, dry bed, dam at x = 0, water at x < 0).",
