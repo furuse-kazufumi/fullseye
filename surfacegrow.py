@@ -628,10 +628,17 @@ def _p_tool_marks(S, ctx, rng, p):
         S["height"] -= _draw_mixed(ctx, paths, widths)
 
 
-def _caps(S, ctx, rng, n, R, depth, depth_sigma, bumps, margin=0.0):
-    """Spherical dents (or bumps) of a ball of radius R, *depth* deep, at random places, added to the surface."""
+def _caps(S, ctx, rng, n, R, depth, depth_sigma, bumps, margin=0.0, envelope=False):
+    """Spherical dents (or bumps) of a ball of radius R, *depth* deep, at random places.
+
+    ``envelope=False``: the ball's profile is added to the surface it meets (one pore). ``envelope=True``: what a
+    stream of balls leaves: each ball's surface sits *depth* below (bumps: above) the surface before the first ball,
+    at its centre, and the surface takes the lower (bumps: the higher) of itself and the ball. Overlapping dents cut
+    each other with a sharp ridge between them and do not add up, so the depth stays near *depth* as the coverage
+    goes to 1 (shot blasting, peening; for bumps, the grains of a sand mould printed on a casting)."""
     H, W = ctx.H, ctx.W
     h = S["height"]
+    base = h.copy() if envelope else None
     covered = np.zeros((H, W), bool)
     area_sum = 0.0
     for _ in range(n):
@@ -657,9 +664,19 @@ def _caps(S, ctx, rng, n, R, depth, depth_sigma, bumps, margin=0.0):
         dist2 = dr * dr + dc * dc
         inside = dist2 < a * a
         cap = R - np.sqrt(np.maximum(R * R - dist2, 0.0))          # 0 at the centre, d at the rim
-        # the ball's profile is added to the surface it meets: continuous at the rim (no step where dents overlap)
-        dz = np.where(inside, d - cap, 0.0)
-        h[np.ix_(ri, ci)] += dz if bumps else -dz
+        if envelope:
+            r0 = int(math.floor(rc)) % H if ctx.tileable else min(max(int(math.floor(rc)), 0), H - 1)
+            c0 = int(math.floor(cc)) % W if ctx.tileable else min(max(int(math.floor(cc)), 0), W - 1)
+            lvl = base[r0, c0]
+            blk = h[np.ix_(ri, ci)]
+            ball = np.where(inside, lvl + d - cap if bumps else lvl - d + cap, np.inf if not bumps else -np.inf)
+            new = np.maximum(blk, ball) if bumps else np.minimum(blk, ball)
+            inside = new != blk
+            h[np.ix_(ri, ci)] = new
+        else:
+            # the ball's profile is added to the surface it meets: continuous at the rim (no step where dents overlap)
+            dz = np.where(inside, d - cap, 0.0)
+            h[np.ix_(ri, ci)] += dz if bumps else -dz
         cv = covered[np.ix_(ri, ci)] | inside
         covered[np.ix_(ri, ci)] = cv
     return covered, area_sum
@@ -685,7 +702,7 @@ def _p_impacts(S, ctx, rng, p):
         raise ValueError("%s: %.3g impacts are needed for this coverage, more than can be drawn; use larger balls, deeper "
                          "dents or a smaller surface" % (op, expect))
     n = int(rng.poisson(expect)) if cov > 0 else 0
-    covered, area_sum = _caps(S, ctx, rng, n, R, d, ds, _flag(p["bumps"], "bumps", op), margin)
+    covered, area_sum = _caps(S, ctx, rng, n, R, d, ds, _flag(p["bumps"], "bumps", op), margin, envelope=True)
     ro = _num(p["roughen"], "roughen", op, 0, 1)
     S["roughness"] = np.clip(S["roughness"] + ro * covered, 0.02, 1.0)
     S["checks"].append({"part": op, "quantity": "coverage", "formula": 1 - math.exp(-area_sum / A),

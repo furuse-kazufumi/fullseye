@@ -64,3 +64,30 @@ def test_no_dots_under_grazing_light(recipe):
     s = G.grow_surface(steps, (256, 256), 2.0, seed=3)
     for az in (0.0, 90.0, 180.0):
         assert _dots(G.surface_image(s, light_azimuth_deg=az)) <= 4    # at most the ends of a shadow line
+@pytest.mark.parametrize("bumps", [False, True])
+def test_impacts_take_the_lower_or_higher_and_do_not_add_up(bumps):
+    step = {"part": "impacts", "ball_radius_um": 150.0, "depth_um": 4.0, "depth_sigma": 0.0, "bumps": bumps,
+            "roughen": 0.0}
+    sq = []
+    for cov in (0.9, 0.999):
+        h = G.grow_surface([dict(step, coverage=cov)], (192, 192), 2.0, seed=1)["height_um"]
+        assert (h.max() if bumps else -h.min()) <= 4.0 + 1e-9      # never deeper than one ball
+        assert (h.min() if bumps else -h.max()) >= -1e-9
+        sq.append(h.std())
+    assert sq[1] < 1.1 * sq[0]                         # near full coverage the depth does not grow
+
+
+def test_shot_coverage_still_meets_the_formula():
+    s = G.grow_surface([{"part": "impacts", "coverage": 0.6, "ball_radius_um": 100.0, "depth_um": 3.0}],
+                       (256, 256), 2.0, seed=4)
+    c = [x for x in s["checks"] if x["part"] == "impacts"][0]
+    assert abs(c["measured"] - c["formula"]) < 0.03
+
+
+def _bead_width_cv(h):
+    w = []
+    for c in range(h.shape[1]):
+        col = h[:, c] - np.median(h[:20, c])
+        on = np.nonzero(col > 0.15 * col.max())[0]
+        w.append(on.max() - on.min())
+    return float(np.std(w) / np.mean(w))
