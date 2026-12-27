@@ -23,6 +23,10 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   every verdict says that differences in chamfer and thickness were not looked at. A part
   that lies in another place than the master, or has dirt or a chip on an edge, is not judged.
   An edge whose brightness profile is not that of the master (chamfer, finish, light from one side) widens U, or is not judged. Guide: `docs/practical/size.md`, `size.en.md`.
+- `fullseye size`: an edge that is a little blunter or sharper than that of the master (chamfer, focus or movement, a photo cannot tell which)
+  makes U larger and is named in the reason or a note. A chamfer 0.05 mm wider went through as a little blur before: of 450 new drawn photos
+  with another chamfer 126 had a wrong verdict, now 8. Parts like the master are judged as before (359 of 1260 items, 365 before); blurred photos
+  are more often unknown. `checks` in `result.json` has a new entry `blunt`.
 
 ### Faster in 1.3.8
 

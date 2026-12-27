@@ -43,6 +43,10 @@ LENS = 3.0         # %: distortion at the corner of the photo that is allowed fo
 SHIFT, TURN = 0.05, 15.0                   # share of the longer side, degrees: a part that lies farther from the place of the master is not judged
 FORM = 0.03        # share of the step: when the brightness across an edge differs more from that of the master, the edge is not judged
 SLIP = 60.0        # px: an edge whose form differs by a share d of the step may lie up to 60 d elsewhere (345 drawn edges with other chamfers)
+BLUNT = 0.02       # px^2: a smaller change of the width of an edge (its variance) from the master is not seen for sure; twice that in a piece of it
+ALIKE = 0.1        # px: the chamfers of two good parts are never more alike than this; ``edge_tol`` when that is larger
+BARE = 0.003       # share of the step: an edge nearer than this to a blurred step has no chamfer (drawn: 0.0009 without, 0.007 and more with one)
+CHAMFER = 2.5      # px: a chamfer that changes the width of an edge by v px^2 moves it by up to CHAMFER * sqrt(v) (765 drawn photos, guide section 7)
 NEAR = 9.0         # px: once an edge is found, only this far beside it is searched, so that the next edge is not taken for dirt
 RIM = 0.5          # px: a stretch of an edge that lies farther off its circle or line than that of the master is dirt or a chip
 CORR = 3.0         # px: neighbouring edge points share the noise of the blur, so only one point in this length counts
@@ -145,11 +149,40 @@ def _shape(image, points, normals, where, groups, r=None):
     return out
 
 
+def _lay(moved, f) -> tuple:
+    """Lay a form, given at all whole shifts (``moved``), on the form ``f``: what is left, the slope and the bend of ``f``, and how much of each it takes."""
+    from scipy import ndimage
+    near = moved[((moved - f) ** 2).sum(1).argmin()] - f
+    slope, bend = ndimage.gaussian_filter1d(f, 2.0, order=1), ndimage.gaussian_filter1d(f, 2.0, order=2)          # a little shift, a little blur
+    return near, slope, bend, np.linalg.lstsq(np.c_[slope, bend], near, rcond=None)[0]
+
+
+def _shifts(p) -> np.ndarray:
+    return np.array([p[np.clip(np.arange(len(p)) + d, 0, len(p) - 1)] for d in range(-25, 26)])
+
+
+def _wider(p, q) -> float:
+    """By how much (px^2, variance) the edge ``p`` is wider than ``q``: blunter above 0, sharper below. Blur, a movement and a chamfer all do it."""
+    return 0.02 * float(_lay(_shifts(p), q)[3][1]) if np.isfinite(p).all() and np.isfinite(q).all() else np.nan
+
+
+def _bare(p) -> bool:
+    """Whether the form ``p`` is that of a step and a round blur, nothing else: an edge without a chamfer that can be seen."""
+    from scipy import ndimage, optimize, special
+    if not np.isfinite(p).all():
+        return False
+    t = np.arange(len(p)) * 0.1
+
+    def off(q):                                                        # place, blur, height, level; smoothed as in _shape
+        return ndimage.gaussian_filter1d(special.ndtr((t - q[0]) / q[1]), 1.0) * q[2] + q[3] - p
+    fit = optimize.least_squares(off, [t[-1] / 2, 1.0, 1.0, 0.0], bounds=([0, 0.05, 0.5, -0.5], [t[-1], 5, 2, 0.5]))
+    return bool(np.abs(fit.fun).max() < BARE)
+
+
 def _unlike(p, q, more=0.0) -> float:
     """How far the form ``p`` of an edge is from ``q`` (share of the step) once they lie on each other: 0 = the same edge. Blur is made alike
     only as far as the focus wanders from photo to photo (0.45 px), for a chamfer that vanishes looks just like a better focus.
     ``more`` (px): a chamfer that much wider or narrower is still the same: ``q`` is pulled apart, or pushed together, at any one place."""
-    from scipy import ndimage
     if not (np.isfinite(p).all() and np.isfinite(q).all()):
         return np.nan
     t = np.arange(len(p), dtype=float)
@@ -158,12 +191,9 @@ def _unlike(p, q, more=0.0) -> float:
         for cut in range(30, 111, 8):
             for wide in np.linspace(-10 * more, 10 * more, 7):
                 forms.append(np.interp(np.where(t < cut, t, np.maximum(t - wide, cut)), t, q))
-    best, at = np.inf, np.arange(len(t))
-    moved = np.array([p[np.clip(at + d, 0, len(t) - 1)] for d in range(-25, 26)])
+    best, moved = np.inf, _shifts(p)
     for f in forms:
-        near = moved[((moved - f) ** 2).sum(1).argmin()] - f
-        slope, bend = ndimage.gaussian_filter1d(f, 2.0, order=1), ndimage.gaussian_filter1d(f, 2.0, order=2)      # a little shift, a little blur
-        c = np.linalg.lstsq(np.c_[slope, bend], near, rcond=None)[0]
+        near, slope, bend, c = _lay(moved, f)
         blur = float(np.clip(c[1], -10.0, 10.0))                       # half of (4.5 x 0.1 px) squared
         shift = c[0] if blur == c[1] else slope @ (near - blur * bend) / (slope @ slope)
         best = min(best, float(np.abs(near - shift * slope - blur * bend).max()))
@@ -635,6 +665,33 @@ def _form_change(c, now, olds, more) -> tuple:
     return worst, limit, px
 
 
+def _blunt_change(c, now, olds, more) -> tuple:
+    """(largest change of the width of the edges, px^2, its limit, how many px the size may be wrong by it, in words).
+
+    What ``_unlike`` takes for a little blur can just as well be another chamfer, and that moves the edge. The limit is what one more photo of
+    the master would show (95 %), or the most that the chamfer allowed for (``more`` px) can do: a chamfer w px wide adds at most w^2 / 4 to the
+    variance s^2 of the edge, so e px more add at most e s + e^2 / 4, and only e^2 / 4 when the master has none."""
+    from scipy.stats import t as student
+    mine, theirs = _forms(c, now), [_forms(q, b) for q, b in olds]
+    n, px, seen, e = len(theirs), 0.0, [], max(more, ALIKE)
+    wide = float(np.mean([q["width"] for q, _ in olds])) / 2.563      # sigma of the edge of the master
+    for i, part in enumerate(mine):
+        forms = np.array([q[i] for q in theirs])
+        mean, groups = forms.mean(0), range(len(part))
+        wider = np.nan_to_num([_wider(part[g], mean[g]) for g in groups])
+        own = np.nan_to_num([[_wider(f[g], mean[g]) for g in groups] for f in forms])
+        given = e ** 2 / 4 + (0.0 if all(_bare(q) for q in mean) else e * wide)
+        limit = np.maximum(BLUNT * np.r_[1.0, np.full(len(part) - 1, 2.0)], given)           # the whole edge, then its pieces, which are noisier
+        if n > 1:
+            limit = np.maximum(limit, student.ppf(0.975, n - 1) * np.sqrt(1 + 1 / n) * own.std(0, ddof=1))
+        off = np.where(np.abs(wider) > limit, CHAMFER * np.sqrt(np.abs(wider)), 0.0)
+        px += (1 if "sides" in c or "of" in c else 2) * max(float(off[0]), float(off[1:].mean()))
+        seen += list(zip(wider, limit))
+    worst = max(seen, key=lambda q: abs(q[0]) / q[1])
+    ways = {bool(v > 0) for v, limit in seen if abs(v) > limit}
+    return abs(float(worst[0])), float(worst[1]), px, "" if not ways else "blunter in places and sharper in others" if len(ways) == 2 else "blunter" if True in ways else "sharper"
+
+
 def known_px(before, name) -> float:
     return float(np.mean([q[name]["value"] for q in before]))
 
@@ -684,7 +741,7 @@ def _against(source, items, masters, edge_tol=None, anchor=None, height_tol=None
         middle = np.array(first.shape[::-1]) / 2
         places.append(w[:, :2] @ middle + w[:, 2] - middle)
         seen.append(_alone(a, _moved(items, w), PX)["items"])
-    now, before, n, out = seen[-1], seen[:-1], len(photos), {}
+    now, before, n, out, wide_edges = seen[-1], seen[:-1], len(photos), {}, {}
     if 1 < n < 5:
         notes.append("%d photos of the master: U falls quickly up to about 5, each with the master placed again" % n)
     # A camera that came nearer or tilted looks like a larger part. The largest change anywhere in the photo, along and across, counts for
@@ -756,8 +813,8 @@ def _against(source, items, masters, edge_tol=None, anchor=None, height_tol=None
         if mine:
             ways = np.abs(mine["ways"] - np.mean([q["ways"] for q in theirs], 0))
             other = float(ways.reshape(-1, len(ways) // len(c.get("sides", [0]))).max(1).sum()) * (1 if "sides" in c else 2)
-        form = _form_change(c, now, [(q, b) for q, b in zip(old, before)], 0.0 if edge_tol is None else float(edge_tol) / k)
-        other = max(other, form[2])
+        form, blunt = (g(c, now, list(zip(old, before)), 0.0 if edge_tol is None else float(edge_tol) / k) for g in (_form_change, _blunt_change))
+        other = max(other, form[2], blunt[2])
         view = moved * size
         if not np.isfinite(view):
             c["reason"] = "whether the camera stayed where it was could not be told from the photos"
@@ -780,7 +837,7 @@ def _against(source, items, masters, edge_tol=None, anchor=None, height_tol=None
         if height_tol is not None:                                     # all parts of a lot may be thicker: this goes one way, so it is added in full
             c["u_parts"]["height"] = c["value"] * float(height_tol) / (float(distance) - float(height_tol))
             c["U"] += c["u_parts"]["height"]
-        c["checks"], why = {"place": off[0], "turn": off[1], "form": (100 * form[0], 100 * form[1])}, ""
+        c["checks"], why = {"place": off[0], "turn": off[1], "form": (100 * form[0], 100 * form[1]), "blunt": blunt[:2]}, ""
         if off[0][0] > off[0][1] or off[1][0] > off[1][1]:
             why = "the part does not lie where the master lay (%.0f px, %.1f degrees away): put it in the same place" % (off[0][0], off[1][0])
         if mine:                                                       # was the photo taken as those of the master?
@@ -818,6 +875,12 @@ def _against(source, items, masters, edge_tol=None, anchor=None, height_tol=None
             c["reason"] = why
             continue
         _limits(c)
+        if blunt[3]:
+            wide_edges.setdefault(blunt[3], []).append(name)
+            if c["verdict"] == "unknown" and _most(c["u_parts"]) == "sight":
+                c["reason"] = "the edge is %s than that of the master: chamfer, focus or movement may be the cause. The size may be wrong by it, so U is larger (U = %.4f mm), too large for a verdict" % (blunt[3], c["U"])
+    for how, names in wide_edges.items():
+        notes.append("%s: the edge is %s than that of the master, U was made larger for it. Chamfer, focus or movement may be the cause: look at the part" % (", ".join(names), how))
     verdicts = [c["verdict"] for c in out.values()]
     whole = "NG" if "NG" in verdicts else "unknown" if "unknown" in verdicts else "OK" if "OK" in verdicts else "not judged"
     if edge_tol is None and any(v in ("OK", "NG") for v in verdicts):
@@ -838,9 +901,10 @@ UNSEEN = {"edgeheight": ("面取りと厚みの違いは見ていない", "diffe
 WORDS = {"OK": ("OK", "OK"), "NG": ("NG", "NG"), "unknown": ("決められない", "unknown"), "not judged": ("判定していない", "not judged")}
 
 
-CHECKS = {"form": ("縁の見え方の違い [段差の %]", "form of the edge [% of the step]"), "place": ("置き場所の違い [px]", "place [px]"), "turn": ("回りの違い [度]", "turn [degrees]"), "edge": ("縁のでこぼこ [px]", "bumps of the edge [px]"), "light": ("明るさの違い [段差の %]", "light [% of the step]"), "focus": ("ピントの違い [縁の幅 px]", "focus [px of edge width]"), "tilt": ("傾きの違い [丸さ %]", "tilt [% oval]")}
+CHECKS = {"form": ("縁の見え方の違い [段差の %]", "form of the edge [% of the step]"), "blunt": ("縁の鈍さ・鋭さの違い(超えたら U を広げる) [px²]", "blunter or sharper edge (above the limit U is larger) [px²]"), "place": ("置き場所の違い [px]", "place [px]"), "turn": ("回りの違い [度]", "turn [degrees]"), "edge": ("縁のでこぼこ [px]", "bumps of the edge [px]"), "light": ("明るさの違い [段差の %]", "light [% of the step]"), "focus": ("ピントの違い [縁の幅 px]", "focus [px of edge width]"), "tilt": ("傾きの違い [丸さ %]", "tilt [% oval]")}
 PARTS = {"repetition": "置き直しのばらつき", "master": "見本の校正", "scale": "1 画素の mm", "sight": "縁の見え方", "view": "カメラの動き", "edge form": "面取りの公差", "height": "厚みの公差",
-         "noise": "ノイズ", "edge": "縁の位置", "light": "光", "tilt": "傾き", "lens": "レンズの歪み", "the part": "部品の写真", "a photo of the master": "見本の写真"}
+         "noise": "ノイズ", "edge": "縁の位置", "light": "光", "tilt": "傾き", "lens": "レンズの歪み", "the part": "部品の写真", "a photo of the master": "見本の写真",
+         "blunter": "鈍い", "sharper": "鋭い", "blunter in places and sharper in others": "所により鈍く、所により鋭い"}
 #: what is said while measuring -> the same in Japanese; a test looks that no sentence is missing
 JA = {
     "no closed edge was found near the given circle":
@@ -975,6 +1039,10 @@ JA = {
         "見本 1 枚では、読みのばらつきが分からない。置き直して 5 枚以上撮る",
     "the edge does not look like that of the master (%.1f %% of the step, allowed %.1f): other light, focus, finish or chamfer. Take master and part under the same light, or give the tolerance of the chamfer (edge_tol)":
         "縁の見え方が見本と違う(照明・ピント・仕上げ・面取り。違い {0} %、限り {1} %)。見本と部品を同じ照明で撮り直す。面取りの公差があれば --edge-tol で渡す",
+    "the edge is %s than that of the master: chamfer, focus or movement may be the cause. The size may be wrong by it, so U is larger (U = %.4f mm), too large for a verdict":
+        "縁が見本より{0}。面取り・ピント・動きの可能性。その分だけ寸法が外れているかもしれないので U を広げた(U = {1} mm)。この幅では合否を決められない",
+    "%s: the edge is %s than that of the master, U was made larger for it. Chamfer, focus or movement may be the cause: look at the part":
+        "{0}: 縁が見本より{1}ので U を広げた。面取り・ピント・動きの可能性。部品を見て確かめる",
     "without edge_tol a wider or narrower chamfer can give a wrong OK or NG: give its tolerance (--edge-tol 0.1)":
         "面取りの幅が見本と違うと、OK / NG を間違える事がある。図面の公差を --edge-tol 0.1 のように渡す",
     "%s: longer than 25 mm with a tolerance of 0.1 mm or less needs marks on the fixture (anchor)":
@@ -1159,7 +1227,7 @@ def write(r: dict, folder, lang: str = "ja") -> dict:
     files["html"].write_text("<!doctype html><html lang='%s'><meta charset='utf-8'><title>%s</title><style>body{font:15px/1.6 'Yu Gothic UI',sans-serif;max-width:1000px;margin:2em auto;"
                              "padding:0 1em}img{max-width:100%%}table{border-collapse:collapse;margin:.6em 0}td,th{border-bottom:1px solid #ccc;padding:.2em .8em;text-align:left}</style>"
                              "<h1>%s: %s</h1>%s<p>%s</p>%s%s%s</html>" % (("ja", "en")[k], title, title, html.escape(whole), cells(table), (
-                                 "帯は公差、棒は 値 ± U。棒がすべて帯の中なら OK、すべて外なら NG", "band = tolerance, bar = value ± U; OK when all of the bar lies in the band, NG when all of it lies outside")[k], pictures, "<h2>%s</h2>%s" % (("見本の写真との違い(限りを超えると判定しない)", "Difference from the photos of the master (above the limit nothing is judged)")[k], cells(checks)) if checks else "", cells(facts)), "utf-8")
+                                 "帯は公差、棒は 値 ± U。棒がすべて帯の中なら OK、すべて外なら NG", "band = tolerance, bar = value ± U; OK when all of the bar lies in the band, NG when all of it lies outside")[k], pictures, "<h2>%s</h2>%s" % (("見本の写真との違い(限りを超えると判定しない。鈍さ・鋭さは U を広げる)", "Difference from the photos of the master (above the limit nothing is judged; for a blunter or sharper edge U is larger)")[k], cells(checks)) if checks else "", cells(facts)), "utf-8")
     try:
         from fullseye.xlsxio import save_xlsx_report
         save_xlsx_report([(("結果", "result")[k], table, "table"), (("線図", "chart")[k], bars, "color"), (("絵", "picture")[k], answer, "color"), (("条件", "conditions")[k], facts, "table")] + ([(("見本との違い", "difference")[k], checks, "table")] if checks else []),

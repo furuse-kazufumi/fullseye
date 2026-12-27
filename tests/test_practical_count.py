@@ -50,7 +50,9 @@ def test_an_ai_gets_the_same_regions(job):
     answer = server.call_tool("fullseye_pipeline", {"handle": handle, "stages": stages, "outputs": ends}, catalog, store)
     assert not answer.get("isError"), answer["content"][0]["text"]
     ours = c.run(folder / "sample.png", accept=RULE)["results"][-2:]
-    for end, mine in zip(answer["structuredContent"]["outputs"], ours):
+    outputs = answer["structuredContent"]["outputs"]
+    assert len(ours) == len(outputs) == 2
+    for end, mine in zip(outputs, ours):
         theirs = next(x for x in store.get(end["handle"]) if isinstance(x, dict) and "chosen" in x)
         assert np.array_equal(theirs["regions"], mine["regions"]) and np.array_equal(theirs["labels"], mine["labels"])
 
@@ -74,8 +76,9 @@ def test_a_place_can_be_the_rule(job):
     folder, _ = job
     r = c.run(folder / "sample.png", frame=(40, 30, 300, 250))        # x, y, width, height
     share = {n: (r["labels"][30:280, 40:340] == n).sum() / (r["labels"] == n).sum() for n in r["verdict"]}
-    assert {"good", "bad"} <= set(r["verdict"].values())
-    for n, word in r["verdict"].items():
+    verdict = r["verdict"]
+    assert len(verdict) >= 2 and {"good", "bad"} <= set(verdict.values())
+    for n, word in verdict.items():
         assert word == "cut" or (word == "good") == (share[n] >= 0.5)
 
 

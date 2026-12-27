@@ -114,7 +114,7 @@ def test_an_unknown_error_of_the_scale_is_said():
 
 # ---- against a master ----
 
-def lit(seed, hole=0.0, lamp=30.0, blur=1.0, gain=1.0, zoom=1.0, tilt=0.0, at=None):
+def lit(seed, hole=0.0, lamp=30.0, blur=1.0, gain=1.0, zoom=1.0, tilt=0.0, at=None, chamfer=2.5):
     """A plate with two holes (80 and 50 px) whose chamfer shines on the side of the lamp, laid down a little differently each time.
 
     ``hole`` = how much larger both holes are, in px. The true size is the inner edge of the chamfer."""
@@ -130,7 +130,7 @@ def lit(seed, hole=0.0, lamp=30.0, blur=1.0, gain=1.0, zoom=1.0, tilt=0.0, at=No
             for cx, d in ((-110, 80 + hole), (110, 50 + hole)):
                 r = np.hypot(u - cx, v)
                 val[r < d / 2] = 0.15
-                ring = (r >= d / 2) & (r < d / 2 + 2.5)
+                ring = (r >= d / 2) & (r < d / 2 + chamfer)
                 val[ring] = 0.7 * (0.6 + 0.5 * ((u[ring] - cx) * np.cos(L) + v[ring] * np.sin(L)) / r[ring])
             im += val / n ** 2
     return np.clip(ndimage.gaussian_filter(im, blur) * gain + rng.normal(0, 0.004, im.shape), 0, 1)
@@ -271,7 +271,7 @@ def test_an_estimate_shows_no_uncertainty(tmp_path, capsys):
 def test_the_differences_from_the_master_are_numbers_with_a_limit(master):
     r = size.run(lit(20, hole=0.3), wanted(), master=master)
     checks = size.plain(r)["items"][0]["checks"]
-    assert set(checks) == {"light", "focus", "tilt", "place", "turn", "edge", "form"} and all(0 <= q["value"] < q["limit"] for q in checks.values())
+    assert set(checks) == {"light", "focus", "tilt", "place", "turn", "edge", "form", "blunt"} and all(0 <= q["value"] < q["limit"] for q in checks.values())
     row = size.check_rows(r, "ja")[0]
     assert "明るさの違い [段差の %]" in row and "限り: 傾きの違い" in row
 
@@ -447,3 +447,61 @@ def test_the_form_of_an_edge_with_a_wider_chamfer_is_allowed_by_its_tolerance():
     plain, allowed = size._unlike(edge(3.5), edge(2.0)), size._unlike(edge(3.5), edge(2.0), 1.6)
     assert allowed < 0.5 * plain                                       # the width is allowed for
     assert size._unlike(edge(2.0, 0.6), edge(2.0), 0.3) > 0.5 * size._unlike(edge(2.0, 0.6), edge(2.0))      # another brightness is not
+
+
+# ---- the edge of the part is blunter or sharper than that of the master ----
+
+@pytest.mark.parametrize("chamfer, how", [(2.9, "blunter"), (3.0, "blunter"), (2.0, "sharper")])
+def test_a_chamfer_a_little_wider_or_narrower_is_not_silent(master, chamfer, how):
+    """0.05 mm more chamfer looks like a hole 0.05 mm larger. It was taken for a little blur, and U stayed at 0.03 mm (21 of 64 drawn photos)."""
+    r = size.run(lit(40, chamfer=chamfer), wanted(tol=0.05), master=master, edge_tol=0.01)
+    for name, true in (("A", 8.0), ("B", 5.0)):
+        c = r["items"][name]
+        assert 0.03 < abs(c["value"] - true) < c["U"] and c["verdict"] == "unknown"
+        assert how in c["reason"] and "chamfer, focus or movement may be the cause" in c["reason"]
+        assert c["checks"]["blunt"][0] > c["checks"]["blunt"][1]
+    assert "見本より" in size.say(r["items"]["A"]["reason"]) and "面取り・ピント・動きの可能性" in size.say(r["items"]["A"]["reason"])
+
+
+def test_a_blunter_edge_is_judged_when_the_tolerance_is_wide_and_said_in_a_note(master):
+    r = size.run(lit(41, blur=1.12), wanted(tol=0.4), master=master, edge_tol=0.01)
+    assert r["verdict"] == "OK" and all(0.05 < c["U"] < 0.4 for c in r["items"].values())
+    note = [size.say(n) for n in r["notes"] if "blunter" in n]
+    assert note == ["A, B: 縁が見本より鈍いので U を広げた。面取り・ピント・動きの可能性。部品を見て確かめる"]
+
+
+def test_photos_like_the_master_are_not_called_blunt(master):
+    """Another place, light within 10 % and three times the noise: U stays small."""
+    rng = np.random.default_rng(5)
+    for seed in range(50, 55):
+        photo = lit(seed, gain=0.92 + 0.04 * (seed - 50), hole=0.2)
+        photo = np.clip(photo + rng.normal(0, 0.008, photo.shape), 0, 1)
+        r = size.run(photo, wanted(tol=0.08), master=master, edge_tol=0.01)
+        assert r["verdict"] == "OK" and not [n for n in r["notes"] if "than that of the master" in n]
+
+
+def test_the_change_of_the_edge_width_is_measured_in_px2_and_the_masters_set_its_limit():
+    from scipy.special import erf
+    t = np.arange(-70, 71) * 0.1
+
+    def edge(var):
+        return (1 + erf(t / np.sqrt(2 * var))) / 2
+    assert size._wider(edge(1.6), edge(1.5)) == pytest.approx(0.1, abs=0.01) and size._wider(edge(1.4), edge(1.5)) == pytest.approx(-0.1, abs=0.01)
+
+    def item(*forms):
+        return {"form": np.array(forms), "width": 2.563 * 1.3}
+
+    def two(var, w):                                                   # a chamfer w px wide, half as bright as the plate
+        return (edge(var) + (1 + erf((t - w) / np.sqrt(2 * var))) / 2) / 2
+    still, wander = ([(item(*[edge(1.5 + d)] * 5), {}) for d in q] for q in ((0, 0, 0, 0, 0), (-0.1, 0.1, 0, -0.05, 0.05)))
+    part = item(*[edge(1.6)] * 5)
+    seen, limit, px, how = size._blunt_change(part, {}, still, 0.0)
+    assert seen == pytest.approx(0.1, abs=0.01) and limit == size.BLUNT and px == pytest.approx(2 * size.CHAMFER * np.sqrt(0.1), rel=0.05) and how == "blunter"
+    assert size._blunt_change(part, {}, wander, 0.0)[2:] == (0.0, "")  # the focus of the masters wandered as much
+    assert size._blunt_change(part, {}, still, 0.7)[2:] == (0.0, "")   # a chamfer 0.7 px wide was allowed for
+    mixed = size._blunt_change(item(*map(edge, (1.5, 1.7, 1.3, 1.5, 1.5))), {}, still, 0.0)
+    assert mixed[3] == "blunter in places and sharper in others" and mixed[2] > 0.5
+    assert size._bare(edge(0.8)) and not size._bare(two(0.8, 2.0))
+    with_chamfer = [(item(*[two(0.8, 2.0)] * 5), {})] * 5
+    assert size._blunt_change(item(*[two(0.8, 2.1)] * 5), {}, with_chamfer, 0.0)[2:] == (0.0, "")     # good parts are not all alike: 0.1 px
+    assert size._blunt_change(item(*[two(0.8, 2.4)] * 5), {}, with_chamfer, 0.0)[3] == "blunter"

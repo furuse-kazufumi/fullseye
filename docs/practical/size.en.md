@@ -123,9 +123,19 @@ U covers 95 %. The table names its largest part:
 2. Focus as for the master.
 3. When finish or chamfer of the part differ, use a master with the finish of the part. When only the width of the chamfer differs, give its tolerance with `--edge-tol`.
 
-On parts whose chamfer shines, a small difference of its width (about 0.04 mm) is not found. Give it with `--edge-tol`.
+**When it says "the edge is blunter (sharper) than that of the master".** A chamfer 0.05 mm wider makes the edge a little blunter and the size wrong by about 0.05 mm. A focus that is a little off, or a movement, makes the edge blunter in the same way, and the photo cannot tell which it was. So U is made larger by what another chamfer would do. When that U still fits the tolerance, the part is judged and a note is added; otherwise the answer is unknown.
 
-How far brightness, focus, tilt (roundness), place, turn and the bumps of the edge are from the master is given in numbers beside their limits (a table in the report, `checks` in `result.json`). Above a limit nothing is judged, nor with a single photo of the master.
+```
+note: A, B: the edge is blunter than that of the master, U was made larger for it. Chamfer, focus or movement may be the cause: look at the part
+```
+
+1. Look at the chamfer of the part beside the master. When it differs, use a master with the same chamfer, or give its tolerance with `--edge-tol`.
+2. When it is the same, check the focus and the table, and take the photo again.
+3. Take 5 photos of the master, laid down again each time. A change smaller than the masters show among themselves does not count.
+
+Some differences are still not found: at 0.1 mm per pixel, up to about 0.04 mm in the width of the chamfer, and up to about 0.06 mm when the master has no chamfer. With a dark chamfer (as dark as the hole), or when a flat chamfer became a rounded edge, larger ones (0.09 mm) were missed too (section 7). Give them with `--edge-tol`.
+
+How far brightness, focus, tilt (roundness), place, turn and the bumps of the edge are from the master is given in numbers beside their limits (a table in the report, `checks` in `result.json`). Only for a blunter or sharper edge (`blunt`) U is made larger instead. Above any other limit nothing is judged, nor with a single photo of the master.
 
 `size_out` holds the report (`report.html`, `report.xlsx`), the table (`table.csv`), the answer for programs (`result.json`), the measured edges (`answer.png`) and a chart with the tolerance as a band and U as a bar (`chart.png`).
 
@@ -194,6 +204,23 @@ Measured again on parts and conditions drawn up separately by a reviewer, tolera
 | lens 3 %, 3.6 mm away, with marks | 0 / 32 / 50 | 100 % |
 | dirt of 0.6 mm on the edges | 0 / 8 / 60 | 100 % |
 | dirt of 1.6 mm on the edges | 0 / 2 / 60 | 80 % |
+
+Before and after U was made larger for blunter and sharper edges: 1221 new photos, drawn with other lamps, plates, random numbers and chamfers than those that set the limits, with `--edge-tol 0.01`; 3 items each, tolerance ±0.05 mm, sizes up to twice the tolerance away. All tables above were measured before it was added.
+
+| Part | Items | Judged: before → after | Judged and wrong (outside U, or OK and NG swapped): before → after | Upper limit of the rate after (95 %) |
+|---|---|---|---|---|
+| like the master (light, place, turn, noise; chamfer within ±0.01 mm) | 1260 | 365 → 359 | 0 → 0 | 0.2 % |
+| light uneven by 8 to 25 % | 288 | 26 → 26 | 0 → 0 | 1.0 % |
+| 0.1 to 0.6 px more blur (four forms) | 720 | 185 → 106 | 0 → 0 | 0.4 % |
+| chamfer differs by 0.03 to 0.15 mm | 975 | 102 → 1 | 93 → 0 | 0.3 % |
+| the same, the edge of the part is rounded (0.055 to 0.09 mm) | 225 | 34 → 7 | 33 → 7 | 5.8 % |
+| master without a chamfer, part with 0.03 to 0.15 mm | 150 | 47 → 8 | 36 → 2 | 4.1 % |
+
+Of the 450 photos with another chamfer, 126 had a wrong verdict before and 8 after (upper limit 3.2 %); 7 of the 8 were not called blunter or sharper either. OK and NG were swapped in 58 photos before and 5 after. The price: blurred photos are more often unknown although they were measured correctly. With ±0.2 mm 443 of the 720 blurred items are judged (669 before).
+
+The table counts verdicts. Values outside of U, judged or not: 259 of 975 before and 10 after with a flat chamfer (by up to 0.015 mm), 68 of 225 before and 20 after with a rounded edge (by up to 0.05 mm). All 10 are widths under a lamp from the side, where one chamfer is as dark as the ground.
+
+On a steady table 3 photos of the master do nearly as well as 5. When the focus wanders from photo to photo, 2 photos left 22 of 153 items silently wrong, 3 left 12, 4 left 4, and 5 left 2: take 5.
 
 Dirt and chips are looked for in 24 pieces of the edge. What is narrower than half a piece is not found (at a hole of 8 mm a chip 0.4 mm wide was missed, one of 0.8 mm was found). Its effect on the size is small, but this is no test for chips. Rounded corners cannot be measured. When the master itself has other sizes than its certificate says, no photo shows it.
 
