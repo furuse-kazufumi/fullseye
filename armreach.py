@@ -173,9 +173,10 @@ def _column(v, gone=None):
 
 
 def _sort_key(name, cols, n):
-    """Numbers to sort by, small = good, missing last. Anything but floats is put in order exactly and counted from there."""
+    """Two keys for ``lexsort``: numbers, small = good, then whether there is none (it goes last, also after an infinity). Anything but
+    floats is put in order exactly and counted from there."""
     if name is None:
-        return np.zeros(n)
+        return np.zeros(n), np.zeros(n, bool)
     down = name.startswith("-")
     v = np.asarray(cols[name.lstrip("-")])
     if v.dtype.kind == "O":
@@ -185,7 +186,8 @@ def _sort_key(name, cols, n):
         v = np.array([math.nan if m else at[x] for x, m in zip(plain, miss)], float)
     elif v.dtype.kind != "f":
         v = np.unique(v, return_inverse=True)[1].reshape(-1).astype(float)
-    return np.where(np.isnan(v), np.inf, -v if down else v)
+    none = np.isnan(v)
+    return np.where(none, 0.0, -v if down else v), none
 
 
 def arm_reach(arm: dict, tip_pose, where=None, *, task: str = "pose", sort: str = "-smallest", values=None, start_rad=None,
@@ -310,7 +312,7 @@ def arm_reach(arm: dict, tip_pose, where=None, *, task: str = "pose", sort: str 
         fits = sel.keep
         open_[sel.missing] = True
     through = np.nan_to_num(cols["gap_m"], nan=0.0) < 0 if "gap_m" in cols else np.zeros(m, bool)
-    order = np.lexsort((np.arange(m), _sort_key(sort, wide, m), through, ~fits, pose))
+    order = np.lexsort((np.arange(m), *_sort_key(sort, wide, m), through, ~fits, pose))
     head = order[np.unique(pose[order], return_index=True)[1]]
     row = np.full(N, -1)
     row[pose[head]] = head
@@ -358,7 +360,7 @@ def arm_reach(arm: dict, tip_pose, where=None, *, task: str = "pose", sort: str 
     through = np.zeros(N, bool)
     if "gap_m" in table:
         through = np.nan_to_num(table["gap_m"], nan=0.0) < 0
-    kept = np.lexsort((np.arange(N), _sort_key(sort, table, N), through))
+    kept = np.lexsort((np.arange(N), *_sort_key(sort, table, N), through))
     kept = kept[keep[kept]]
 
     if things is None:

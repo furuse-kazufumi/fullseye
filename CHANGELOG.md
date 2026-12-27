@@ -116,6 +116,9 @@ the same direction one full turn apart is offered when that one rests.
     rods of a held part `bar` are listed as `bar 0`, `bar 1` ..., as `bar 0 (held)` where another part has that name. A name in `mounted`,
     `leave_out`, `leaving` or `touch` that means the tool and a part of the body too is refused.
   - `arm_reach` sorts whole numbers in `values` (times in ns, for example) as whole numbers, also above 2**53 and with gaps.
+    Conditions do too: `top(rank, 1)`, `rank > ...` and `near(...)` compare whole numbers exactly beyond 64 bits, among fractions, and
+    against a fraction (all users of `object_select`'s conditions; 9000 answers on ordinary tables are unchanged). A missing value goes
+    after an infinite one.
   - `arm_attach`: the arm holds a part, given as a box, points or triangles; it is enclosed by rods, never taken too small, and
     `oversize_m` says how much larger they are. `slip_m` and `slip_deg` leave room for a part that sits a little off its place: a long
     one needs more. `arm_grasp` and `arm_release` turn a thing in the cell into a part of the arm and back. Weight is not looked at.
