@@ -80,13 +80,13 @@ def test_a_larger_and_a_mirrored_copy_follow_the_columns():
 def test_the_dictionary_says_it_and_offers_items_that_do_not_turn():
     d = object_items()
     row = {n: k for k, n in enumerate(d["name"])}
-    assert set(d["turning"]) == {"same", "turns", "follows"} and all(len(d[c]) == d["n"] for c in d if c != "n")
+    assert set(d["turning"]) == {"same", "turns", "follows"} and {len(d[c]) for c in d if c != "n"} == {d["n"]}
     assert (d["turning"][row["width"]], d["instead"][row["width"]]) == ("turns", "rect_length rect_width")
     assert (d["turning"][row["area"]], d["turning"][row["row"]], d["turning"][row["hue"]]) == ("same", "follows", "same")
     assert len(d["name"]) == d["n"] > 60
     for n, kind, other in zip(d["name"], d["turning"], d["instead"]):
         assert bool(other) == (kind == "turns"), n
-        assert all(objitems.ITEMS[o].turning == "same" for o in other.split())
+        assert [o for o in other.split() if objitems.ITEMS[o].turning != "same"] == []
         assert (n in objitems.WOBBLE) == (kind == "same" and objitems.ITEMS[n].unit != "text"), n
     for lang in objitems.LANGUAGES:
         two, three, phi = (objitems.item_text(n, lang) for n in ("moments_m20_invar", "moments_m30_invar", "moments_phi1"))
@@ -120,10 +120,25 @@ def test_a_proposal_for_parts_in_any_direction_leaves_out_what_turns():
     r = object_suggest(lab, GOOD, BAD, features="width height extent row rect_length orientation_deg", turned=True)
     assert r["where"].startswith("rect_length <") and r["separable"] and r["turn_risk"] == {}
     said = [n for n in r["notes"] if n.startswith("left out, because they change")]
-    assert len(said) == 1 and all(n in said[0] for n in ("width", "height", "extent", "row", "orientation_deg", "rect_fill"))
+    assert len(said) == 1 and [n for n in ("width", "height", "extent", "row", "orientation_deg", "rect_fill") if n not in said[0]] == []
     assert object_select(lab, r["where"])["labels"].tolist() == GOOD
     none = object_suggest(lab, GOOD, BAD, features="width height", turned=True)
     assert none["where"] == "" and not none["separable"]
+
+
+def test_nan_stands_only_where_the_description_says_there_is_no_value():
+    """The contract check lets object_items answer nan; this says where: "no guide" (wobble_*) and "no such rule" (scaling), nowhere else."""
+    d = object_items()
+    assert "``nan`` = no guide" in object_items.__doc__ and "``nan`` = no such rule" in object_items.__doc__
+    numbers = {c: np.asarray(v) for c, v in d.items() if c != "n" and np.asarray(v).dtype.kind == "f"}
+    with_nan = {c for c, v in numbers.items() if np.isnan(v).any()}
+    assert with_nan == {"wobble_10", "wobble_30", "wobble_100", "wobble_300", "scaling"}
+    assert [c for c, v in numbers.items() if np.isinf(v).any()] == []
+    same = np.asarray(d["turning"]) == "same"
+    assert same.sum() > 20 and (~same).sum() > 20
+    for c in ("wobble_10", "wobble_30", "wobble_100", "wobble_300"):       # a value that changes with the direction has no swing of its own
+        assert np.isnan(numbers[c][~same]).all() and np.isfinite(numbers[c][same]).sum() > 20, c
+    assert np.isfinite(numbers["scaling"][same]).all()                     # what keeps its value when turned has a rule for the size
 
 
 def test_samples_in_different_directions_are_noticed():
