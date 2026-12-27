@@ -17,6 +17,13 @@ def _result(k=0):
     return fs.result_make({"n": k}, {"n": {"min": 0}}, {"n": "1"}, part="A-%d" % k, device="s", pipeline="p", pipeline_version="1")
 
 
+def _read(text):
+    """What arrived, without the part that the sender adds."""
+    r = fs.result_read(text)
+    assert set(r.pop("delivery")) == {"sequence", "stored", "sent", "newer", "quality"}
+    return r
+
+
 class Broker:
     """The part of an MQTT 3.1.1 broker that takes results: CONNECT, PUBLISH QoS 1, PINGREQ. Written from the public standard."""
 
@@ -103,7 +110,7 @@ def test_mqtt_delivers_in_order_and_empties_the_outbox(tmp_path):
         s = line.status()
     assert s["delivering"] is True and s["pending"] == 0 and s["sent"] == 20 and s["last_error"] is None
     assert [t for t, _ in b.got] == ["line 1/results"] * 20
-    assert [fs.result_read(x) for _, x in b.got] == want
+    assert [_read(x) for _, x in b.got] == want
     b.close()
 
 
@@ -289,13 +296,13 @@ def test_opcua_variable_and_method(tmp_path):
         with fs.ResultSender(url, outbox=tmp_path / "v", node=var.nodeid.to_string()) as line:
             line.send(r)
             assert line.flush(20), line.status()
-        assert fs.result_read(var.read_value()) == r
+        assert _read(var.read_value()) == r
         want = [_result(k) for k in range(5)]
         with fs.ResultSender(url, outbox=tmp_path / "m", node=thing.nodeid.to_string(), method=m.nodeid.to_string()) as line:
             for x in want:
                 line.send(x)
             assert line.flush(20), line.status()
-        assert [fs.result_read(x) for x in got] == want
+        assert [_read(x) for x in got] == want
         line = fs.ResultSender(url, outbox=tmp_path / "w", node=locked.nodeid.to_string())
         line.send(r)
         _until(lambda: line.status()["delivering"] is False)

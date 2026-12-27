@@ -9,7 +9,11 @@ verdict; the verdict of the part; the reasons where there is none. There are thr
 * ``"unknown"`` — something could not be measured or decided. It is never a good part. ``reasons`` says what happened.
 
 The items are judged by :func:`fullseye.judge.judge` and by nothing else, so a result and a signal to the PLC (``signal_verdict``) cannot differ:
-``ok`` is ``OK``, ``ng`` is ``NG``, ``error`` and ``timeout`` are ``unknown``.
+``ok`` is ``OK``, ``ng`` is ``NG``, ``error`` and ``timeout`` are ``unknown``. ``signal_verdict(io, result["verdict"])`` with ``unknown`` sets all lines
+low and raises ``ValueError``; no line high is not a good part.
+
+Give a serial number or an order number as a text, not as a number: Fullseye compares whole numbers of any length exactly, but many programs that
+read JSON keep only about 16 digits.
 
 * :func:`result_make`, :func:`result_check` — make one, check one that came from outside.
 * :func:`result_text`, :func:`result_read` — to and from JSON.
@@ -24,6 +28,7 @@ import json
 import math
 import os
 import re
+import unicodedata
 import uuid
 from typing import Any, Mapping, Optional
 
@@ -38,10 +43,23 @@ _LIMITS = {"min", "max", "nominal", "tol", "eq", "in"}
 _SHA = re.compile(r"[0-9a-f]{64}\Z")
 
 
+def _shows(c):
+    return c.isprintable() or unicodedata.category(c) == "Zs"                     # the wide space of Japanese is a letter like any other
+
+
+def _free(op, what, v):
+    """A reason or a remark, often the text of an error: line breaks and tabs become spaces, so that no result is lost for them."""
+    if isinstance(v, BaseException):
+        v = "%s: %s" % (type(v).__name__, v)
+    if not isinstance(v, str):
+        raise ValueError("%s: %s must be a text, got %r" % (op, what, v))
+    return " ".join("".join(c if _shows(c) else " " for c in v).split()) or "no reason given"
+
+
 def _text(op, what, v, empty=False):
     if v is None and empty:
         return None
-    if not isinstance(v, str) or not v.strip() or not v.isprintable():
+    if not isinstance(v, str) or not v.strip() or not all(map(_shows, v)):
         raise ValueError("%s: %s must be a text, got %r" % (op, what, v))
     return v
 
@@ -50,6 +68,8 @@ def _plain(op, what, v):
     """A value that JSON holds: numbers of numpy become plain, NaN and infinity become None."""
     if isinstance(v, np.generic) or (isinstance(v, np.ndarray) and v.ndim == 0):
         v = v.item()
+    if isinstance(v, str) and any("\ud800" <= c <= "\udfff" for c in v):
+        raise ValueError("%s: %s has a character that cannot be written (half of a pair)" % (op, what))
     if v is None or isinstance(v, (bool, str)):
         return v
     if isinstance(v, int):
@@ -143,7 +163,8 @@ def result_make(values: Mapping[str, Any], limits: Mapping[str, Mapping[str, Any
     reasons : dict, optional
         ``{item: why it has no value}``, for example from ``missing`` of :func:`object_table`.
     refused : str or list, optional
-        Why the whole inspection was refused (too dark, no part found). The result is then ``unknown`` whatever the values.
+        Why the whole inspection was refused (too dark, no part found), also an exception. The result is then ``unknown`` whatever the values, also
+        with an empty text or True. None, False and an empty list mean: not refused.
     started, finished : datetime or str, optional
         With their time zone. ``finished`` is now by default.
     notes : list of str, optional
@@ -173,7 +194,13 @@ def result_make(values: Mapping[str, Any], limits: Mapping[str, Mapping[str, Any
     stray = [n for n in list(units) + list(why) if n not in names]
     if stray:
         raise ValueError("%s: %r has a unit or a reason, but neither a value nor limits" % (op, stray[0]))
-    refused = [refused] if isinstance(refused, str) else list(refused or [])
+    if refused is None or refused is False:
+        refused = []
+    elif refused is True:
+        refused = [""]
+    elif not isinstance(refused, (list, tuple)):
+        refused = [refused]
+    refused = [_free(op, "refused", v) for v in refused]
     items = []
     for name in names:
         value, rule = _plain(op, "the value of %r" % name, values.get(name)), limits.get(name)
@@ -189,7 +216,7 @@ def result_make(values: Mapping[str, Any], limits: Mapping[str, Mapping[str, Any
             i["verdict"], text = each[i["name"]]
             i["reason"] = None if i["verdict"] == "OK" else text
         if i["value"] is None:
-            i["reason"] = _text(op, "the reason for %r" % i["name"], why.get(i["name"], "not measured"))
+            i["reason"] = _free(op, "the reason for %r" % i["name"], why.get(i["name"], "not measured"))
         elif i["name"] in why:
             raise ValueError("%s: %r has a value and a reason why it has none" % (op, i["name"]))
     end = _dt.datetime.now(_dt.timezone.utc) if finished is None else _moment(op, "finished", finished)
@@ -202,7 +229,7 @@ def result_make(values: Mapping[str, Any], limits: Mapping[str, Mapping[str, Any
         version = _fullseye_version()
     except Exception:                                              # noqa: BLE001 (a copy without its metadata still inspects)
         version = "unknown"
-    why_not = [_text(op, "refused", v) for v in refused]
+    why_not = list(refused)
     why_not += ["%s: %s" % (i["name"], i["reason"]) for i in items if i["verdict"] == "unknown"]
     if verdict == "unknown" and not why_not:
         why_not = ["no item has limits, so nothing was judged"]
@@ -212,7 +239,18 @@ def result_make(values: Mapping[str, Any], limits: Mapping[str, Mapping[str, Any
             "images": [_image(op, v) for v in images], "items": items, "verdict": verdict, "reasons": why_not,
             "pipeline": {"name": _text(op, "pipeline", pipeline), "version": _text(op, "pipeline_version", pipeline_version), "settings": settings,
                          "settings_sha256": _settings_sha(settings)},
-            "software": {"name": "fullseye", "version": version}, "notes": [_text(op, "a note", v) for v in notes]}
+            "software": {"name": "fullseye", "version": version}, "notes": [_free(op, "a note", v) for v in ([notes] if isinstance(notes, str) else notes)]}
+
+
+def _delivery(op, d):
+    """What :class:`ResultSender` adds, so that a reader knows an old result from the newest one."""
+    whole = [isinstance(d[k], int) and not isinstance(d[k], bool) and d[k] >= low for k, low in (("sequence", 1), ("newer", 0))]
+    if set(d) != {"sequence", "stored", "sent", "newer", "quality"} or not all(whole) or d["quality"] not in ("latest", "old") \
+            or (d["quality"] == "latest") != (d["newer"] == 0 and d["sent"] is not None):
+        raise ValueError("%s: 'delivery' is not one: %.300r" % (op, d))
+    _moment(op, "delivery.stored", d["stored"])
+    if d["sent"] is not None:
+        _moment(op, "delivery.sent", d["sent"])
 
 
 def result_check(result: Any) -> dict:
@@ -227,7 +265,7 @@ def result_check(result: Any) -> dict:
     -------
     dict
         The same result. Raises ``ValueError`` when a part is missing or has the wrong kind, when the settings do not fit their SHA-256, and when a
-        verdict is not the one that the values and limits give. A later version 1.x may have more keys at the top; they are kept.
+        verdict is not the one that the values and limits give, or ``OK`` / ``NG`` although a reason says that nothing could be decided. A later version 1.x may have more keys at the top; they are kept.
 
     Examples
     --------
@@ -243,7 +281,7 @@ def result_check(result: Any) -> dict:
     v = re.fullmatch(r"(\d+)\.(\d+)", str(result.get("format_version")))
     if not v or v.group(1) != "1":
         raise ValueError("%s: version %r is not read; 1.x is" % (op, result.get("format_version")))
-    lack, more = _KEYS - set(result), set(result) - _KEYS
+    lack, more = _KEYS - set(result), set(result) - _KEYS - {"delivery"}
     if lack or (more and v.group(2) == "0"):
         raise ValueError("%s: %s" % (op, "it lacks " + ", ".join(sorted(lack)) if lack else "unknown: " + ", ".join(sorted(map(str, more)))))
     try:
@@ -281,6 +319,8 @@ def result_check(result: Any) -> dict:
                 raise ValueError("%s: the limits of %r are empty; without limits it is null" % (op, i["name"]))
             if i["value"] is None:
                 _text(op, "the reason why %r has no value" % i["name"], i["reason"])
+            elif i["verdict"] == "OK" and i["reason"] is not None:
+                raise ValueError("%s: %r is 'OK', but has a reason why not: %.200r" % (op, i["name"], i["reason"]))
         each, verdict = _judged(items, False)
         for i in items:
             want = each.get(i["name"], (None,))[0]
@@ -290,7 +330,11 @@ def result_check(result: Any) -> dict:
             raise ValueError("%s: the verdict is %r, but the values and limits give %r" % (op, result["verdict"], verdict))
         if result["verdict"] == "unknown" and not result["reasons"]:
             raise ValueError("%s: the verdict is unknown, and no reason is given" % op)
-    except (KeyError, TypeError, AttributeError) as exc:
+        if result["verdict"] != "unknown" and result["reasons"]:
+            raise ValueError("%s: the verdict is %r, but a reason says that it is unknown: %.200r" % (op, result["verdict"], result["reasons"][0]))
+        if "delivery" in result:
+            _delivery(op, result["delivery"])
+    except (KeyError, TypeError, AttributeError, OverflowError) as exc:
         raise ValueError("%s: a part of the result is missing or of the wrong kind: %s %s" % (op, type(exc).__name__, exc)) from exc
     return dict(result)
 
@@ -337,7 +381,16 @@ def result_read(text: Any) -> dict:
         'OK'
     """
     from json_strict import loads_untrusted
+    if not isinstance(text, (str, bytes)):
+        raise ValueError("result_read: a text or bytes are needed, got %s" % type(text).__name__)
     return result_check(loads_untrusted(text))
+
+
+def _float(v):
+    try:
+        return float(v)
+    except OverflowError:
+        return math.nan
 
 
 def result_table(results: Any) -> dict:
@@ -352,7 +405,7 @@ def result_table(results: Any) -> dict:
     -------
     dict
         Columns ``id``, ``finished``, ``part``, ``lot``, ``serial``, ``device``, ``item``, ``value`` (``nan`` when it is not a number), ``text`` (a value that is not a
-        number), ``unit``, ``lower``, ``upper``, ``verdict``, ``part_verdict``, ``reason``. A result without items has one row with an empty ``item``, so no
+        number, and a whole number too long for the column ``value``), ``unit``, ``lower``, ``upper``, ``verdict``, ``part_verdict``, ``reason``. A result without items has one row with an empty ``item``, so no
         refused part gets lost.
 
     Examples
@@ -369,12 +422,13 @@ def result_table(results: Any) -> dict:
         for i in r["items"] or [nothing]:
             v, rule = i["value"], i["limits"] or {}
             number = isinstance(v, (int, float)) and not isinstance(v, bool)
+            long = isinstance(v, int) and number and _float(v) != v
             mid, tol = rule.get("nominal"), rule.get("tol")
             lower = [x for x in (rule.get("min"), None if mid is None else mid - tol) if x is not None]
             upper = [x for x in (rule.get("max"), None if mid is None else mid + tol) if x is not None]
             rows.append((r["id"], r["time"]["finished"], r["part"]["number"], r["part"]["lot"] or "", r["part"]["serial"] or "", r["device"], i["name"],
-                         float(v) if number else math.nan, "" if number or v is None else str(v), i["unit"] or "",
-                         max(lower) if lower else math.nan, min(upper) if upper else math.nan, i["verdict"] or "", r["verdict"], i["reason"] or ""))
+                         _float(v) if number else math.nan, "" if v is None or (number and not long) else str(v), i["unit"] or "",
+                         _float(max(lower)) if lower else math.nan, _float(min(upper)) if upper else math.nan, i["verdict"] or "", r["verdict"], i["reason"] or ""))
     cols = {n: np.array([row[k] for row in rows], float if n in ("value", "lower", "upper") else str) for k, n in enumerate(names)}
     units = {n: "see unit" if n in ("value", "lower", "upper") else "-" for n in names}
     return {"n": len(rows), "columns": list(names), "units": units, "spacing": None, **cols, "missing": {}, "notes": []}
@@ -412,5 +466,7 @@ def result_schema() -> dict:
                 "device": text, "images": {"type": "array", "items": thing({"name": text, "sha256": sha})}, "items": {"type": "array", "items": item},
                 "verdict": {"enum": ["OK", "NG", "unknown"]}, "reasons": {"type": "array", "items": {"type": "string"}},
                 "pipeline": thing({"name": text, "version": text, "settings": {"type": "object"}, "settings_sha256": sha}),
+                "delivery": thing({"sequence": {"type": "integer", "minimum": 1}, "stored": time, "sent": {"anyOf": [time, {"type": "null"}]},
+                                   "newer": {"type": "integer", "minimum": 0}, "quality": {"enum": ["latest", "old"]}}),
                 "software": thing({"name": text, "version": text}), "notes": {"type": "array", "items": {"type": "string"}}},
-            "if": {"properties": {"verdict": {"const": "unknown"}}}, "then": {"properties": {"reasons": {"minItems": 1}}}}
+            "if": {"properties": {"verdict": {"const": "unknown"}}}, "then": {"properties": {"reasons": {"minItems": 1}}}, "else": {"properties": {"reasons": {"maxItems": 0}}}}

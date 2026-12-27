@@ -21,5 +21,4 @@ def test_never_two_coils_high(before, after):
     pin = {"ok": 0, "ng": 1, "error": 2, "timeout": 3}
     assert all(len(s) <= 1 for s in seen)
     assert seen[-1] == {pin[after]}
-    if before == after:
-        assert all(s == {pin[after]} for s in seen)              # the same verdict again does not flicker
+    assert set() in seen                                         # all low in between, also when the verdict is the same

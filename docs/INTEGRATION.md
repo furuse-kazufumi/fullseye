@@ -278,5 +278,15 @@ with fullseye.ResultSender("mqtt://127.0.0.1:1883/line1/results", outbox="outbox
 
 - Another PC: `allow_remote=True` with `mqtts://` (`ca_file=` for a certificate of your own), or OPC UA with `cert_file=`, `key_file=`, `ca_file=`.
 - Read `username=` and `password=` from where your company keeps them, not from the program text.
-- A result can arrive twice; compare the `id`.
+- Results arrive in the order of `send`, by a running number, never by the clock. Each has `delivery`: `sequence`, `stored`, `sent`, `newer` (later results
+  that were already waiting) and `quality`: `latest` or `old`.
+- **While the line is down, a variable of OPC UA keeps the result of an earlier part, also an `OK`.** Nothing on the sending side can change that. Use a result
+  for a part only when `part.serial` is that of the part (without serial numbers: when `sequence` is not the one of the part before) and `quality` is `latest`.
+  When that does not come in time, there is no verdict: treat the part as not good.
+- A result can arrive twice; compare the `id`. A gap in `sequence` is a result that was lost or set aside.
+- A stored file that is damaged, or that the other side does not take while it takes the next one, is set aside as `bad_...` in the folder. It is not counted as
+  sent; `status()["set_aside"]` and the log say so. Look at it: it may be an `NG`.
+- One folder, one sender at a time; a second one is refused. A method of OPC UA counts as done when the call succeeds, whatever it returns.
+- `signal_verdict(io, result["verdict"])` with `unknown` sets all lines low and raises `ValueError`. All lines low is not a good part.
+- Give serial and order numbers as text: many programs keep only about 16 digits of a number in JSON.
 - Do not steer a machine with these messages. Use the signals of `signal_verdict`, and the safety circuits of the machine.

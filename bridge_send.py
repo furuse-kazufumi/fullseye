@@ -8,11 +8,22 @@ the outbox only when the other side has confirmed it. When the line is down, res
 Safe by default: the address has to be written by you, only this PC (127.0.0.1) is allowed until you say ``allow_remote=True``, and a remote address needs
 encryption until you say ``allow_plain=True``. Passwords are never written to the outbox, to messages or to the log.
 
-A result can arrive twice, when the confirmation got lost. Its ``id`` tells the receiver.
+Results are delivered in the order of :meth:`ResultSender.send`, by a running number and never by the clock. Every delivered result has a part
+``delivery``: ``sequence`` (the running number), ``stored`` and ``sent`` (times), ``newer`` (how many later results were already waiting when it was sent)
+and ``quality``: ``"latest"``, or ``"old"`` when there are later ones.
+
+What a receiver has to do:
+
+* A result can arrive twice, when the confirmation got lost: compare the ``id``.
+* **While the line is down, a variable of OPC UA keeps the result of an earlier part**, and nothing on this side can change that. A result counts for a
+  part only when its ``part.serial`` is that of the part (or, without serial numbers, its ``sequence`` is not the one of the part before) and its
+  ``quality`` is ``"latest"``. When that does not come in time, there is no verdict: not a good part.
+* A gap in ``sequence`` means that a result was lost or set aside.
 """
 from __future__ import annotations
 
 import datetime as _dt
+import errno
 import ipaddress
 import json
 import logging
@@ -29,6 +40,31 @@ __all__ = ["ResultSender"]
 _log = logging.getLogger("fullseye.send")
 _PORTS = {"mqtt": 1883, "mqtts": 8883, "opc.tcp": 4840}
 _WAITS = (0.5, 1, 2, 5, 10, 30, 60)
+_NAME = re.compile(r"r_(\d{20})_\w+\.json\Z")
+_TRIES = 3                                                                    # so often the first in the row may fail before the next one is tried
+
+
+def _utc():
+    return _dt.datetime.now(_dt.timezone.utc).isoformat()
+
+
+def _lock_folder(path):
+    """An open file that nobody else can lock, or None when somebody has it. The lock ends with the process, also when it is killed."""
+    f = open(path, "a+b")
+    try:
+        if os.name == "nt":
+            import msvcrt
+            f.seek(1 << 30)                                                   # far behind the end: the file stays readable
+            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError as exc:
+        if exc.errno in (errno.EACCES, errno.EAGAIN, errno.EDEADLK, getattr(errno, "EDEADLOCK", errno.EDEADLK)):
+            f.close()
+            return None
+        _log.warning("the folder of %s cannot be locked (%s): make sure that only one sender uses it", path, exc)
+    return f
 
 
 def _here(host: str) -> bool:
@@ -166,7 +202,12 @@ class ResultSender:
     Notes
     -----
     :meth:`send` takes the time of writing one small file. MQTT is sent with QoS 1, not retained. A broker of MQTT 3.1.1 has no way to say that
-    it threw a result away because the topic is forbidden: look once at the receiving end after setting up. Use one sender per folder at a time.
+    it threw a result away because the topic is forbidden: look once at the receiving end after setting up. A method of OPC UA counts as done when the
+    call succeeds (status Good); a ``False`` that it returns is not looked at. One sender per folder at a time; a second one is refused.
+
+    A stored result that cannot be read any more (a damaged file), or that the other side does not take while it takes the next one, is **set aside**: it
+    stays in the folder as ``bad_...``, is not counted as sent, is written to the log, and ``status()["set_aside"]`` counts it. It does not hold up the
+    others. The folder also holds ``sent.json`` (the last number that was confirmed) and ``address.json``: leave them there.
 
     Examples
     --------
@@ -188,7 +229,14 @@ class ResultSender:
                  cert_file: Optional[str] = None, key_file: Optional[str] = None, allow_remote: bool = False, allow_plain: bool = False,
                  node: Optional[str] = None, method: Optional[str] = None, timeout: float = 5.0):
         op = "ResultSender"
-        u = urlsplit(address) if isinstance(address, str) else None
+        try:                                                                      # errors of urlsplit show parts of the address, perhaps a password
+            u = urlsplit(address) if isinstance(address, str) else None
+            port = u.port if u is not None else None
+        except ValueError:
+            raise ValueError("%s: the host or the port of the address cannot be read (the address is not shown, in case it has a password); give "
+                             "username= and password= apart from it" % op) from None
+        if u is not None and "@" in u.path:
+            raise ValueError("%s: an @ after the host. Give username= and password= apart from the address; an @ in a topic is written %%40" % op)
         if u is None or u.scheme not in _PORTS or not u.hostname:
             raise ValueError("%s: the address must be mqtt://, mqtts:// or opc.tcp:// with a host" % op)
         if u.username is not None or u.password is not None or u.query or u.fragment:
@@ -217,7 +265,7 @@ class ResultSender:
                                  % (op, "cert_file and key_file" if opc else "mqtts://"))
         o = {"username": username, "password": password, "ca_file": ca_file, "cert_file": cert_file, "key_file": key_file, "secure": secure,
              "timeout": float(timeout), "node": node, "method": method, "client_id": "fullseye-%d-%s" % (os.getpid(), os.urandom(4).hex())}
-        port = u.port or _PORTS[u.scheme]
+        port = port or _PORTS[u.scheme]
         host = "[%s]" % u.hostname if ":" in u.hostname else u.hostname
         if opc:
             if not node:
@@ -234,13 +282,25 @@ class ResultSender:
             self.address = "%s://%s:%d/%s" % (u.scheme, host, port, topic)
         self.outbox = os.path.abspath(os.fspath(outbox))
         os.makedirs(self.outbox, exist_ok=True)
-        self._claim(op)
         self._lock, self._wake, self._stop = threading.Lock(), threading.Event(), threading.Event()
+        self._put = threading.Lock()                                              # number and file of one result belong together
+        self._done: set = set()                                                   # confirmed, and still in the folder
+        self._not_sent: set = set()                                               # set aside, and could not be renamed
+        self._fails: dict = {}
+        self._aside, self._aside_why, self._sent_at = 0, None, None
+        self._held = _lock_folder(os.path.join(self.outbox, "lock"))
+        if self._held is None:
+            raise ValueError("%s: another sender is using the folder %s; close it first, or take another folder" % (op, self.outbox))
+        try:
+            self._claim(op)
+            self._recover()
+        except BaseException:
+            self._held.close()
+            raise
         self._sent = self._lost = self._tries = 0
         self._good: Optional[bool] = None
         self._error: Optional[str] = None
         self._error_at: Optional[str] = None
-        self._count = 0
         self._thread = threading.Thread(target=self._run, name="fullseye-send", daemon=True)
         self._thread.start()
         if self._waiting():
@@ -275,8 +335,91 @@ class ResultSender:
                 os.fsync(f.fileno())
         atomic_write(os.path.join(self.outbox, name), put, suffix=".json")
 
+    def _recover(self):
+        """Go on where the last sender with this folder stopped: the next number, and what is confirmed but still there."""
+        self._upto = 0
+        not_sent: list = []
+        try:
+            with open(os.path.join(self.outbox, "sent.json"), encoding="utf-8") as f:
+                mark = json.load(f)
+            self._upto, not_sent = int(mark["sequence"]), [str(n) for n in mark["not_sent"]]
+        except FileNotFoundError:
+            pass
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            _log.warning("%s cannot be read (%s): a result that was confirmed may be sent again, and the numbers may start again", self.outbox, exc)
+        names = os.listdir(self.outbox)
+        numbers = [int(m.group(1)) for m in (_NAME.match(n[4:] if n.startswith("bad_") else n) for n in names) if m]
+        self._number = max([self._upto] + numbers)
+        for name in sorted(names):
+            m = _NAME.match(name)
+            if not m or (int(m.group(1)) > self._upto and name not in not_sent):
+                continue
+            why = "it was set aside before" if name in not_sent else None
+            if why is None:
+                try:
+                    self._load(name)
+                except (OSError, ValueError) as exc:
+                    why = str(exc)
+            if why:
+                self._set_aside(name, why)
+            else:
+                self._done.add(name)
+        try:
+            self._tidy()
+        except OSError as exc:
+            _log.warning("%s: %s", self.outbox, exc)
+
     def _waiting(self):
-        return sorted(f for f in os.listdir(self.outbox) if f.startswith("r_") and f.endswith(".json"))
+        return sorted(f for f in os.listdir(self.outbox) if f.startswith("r_") and f.endswith(".json") and f not in self._done and f not in self._not_sent)
+
+    def _mark(self):
+        self._store("sent.json", json.dumps({"sequence": self._upto, "not_sent": sorted(self._not_sent)}))
+
+    def _tidy(self):
+        """Remove what is confirmed. Before anything later is sent, it has to be gone or written down as sent: else a restart would send it after a later one."""
+        if not self._done:
+            return
+        error = None
+        try:
+            self._mark()
+        except OSError as exc:
+            error = exc
+        for name in list(self._done):
+            try:
+                os.remove(os.path.join(self.outbox, name))
+            except FileNotFoundError:
+                pass
+            except OSError as exc:
+                if error is not None:
+                    raise OSError("a result is confirmed, but can neither be removed nor written down as sent; later ones wait: %s" % exc) from error
+                continue
+            self._done.discard(name)
+
+    def _set_aside(self, name, why):
+        with self._lock:
+            self._aside += 1
+            self._aside_why = "%s: %s" % (name, self._clean(str(why)))
+        self._not_sent.add(name)
+        try:
+            os.replace(os.path.join(self.outbox, name), os.path.join(self.outbox, "bad_" + name))
+            self._not_sent.discard(name)
+        except OSError:
+            try:
+                self._mark()                                                      # it keeps its name: write down that it was not sent
+            except OSError as exc:
+                _log.warning("%s: %s", self.outbox, exc)
+        self._fails.pop(name, None)
+        _log.error("a result was NOT sent to %s and is set aside in %s: %s", self.address, self.outbox, self._aside_why)
+
+    def _load(self, name):
+        from bridge_result import result_read
+        if not _NAME.match(name):
+            raise ValueError("not a file of this sender")
+        with open(os.path.join(self.outbox, name), "rb") as f:
+            result = result_read(f.read())
+        if "delivery" not in result:
+            raise ValueError("not a file of this sender")
+        return result
 
     def send(self, result: Any) -> dict:
         """Hand over one result (:func:`result_make`); comes back at once, whether the line is up or not.
@@ -284,43 +427,54 @@ class ResultSender:
         Raises ``ValueError`` when it is not a valid result, which is a fault of the program. A line that is down or a full disk raises
         nothing: the answer is :meth:`status` with ``state`` ``"stored"``, or ``"lost"`` when even the folder could not be written.
         """
-        from bridge_result import result_text
-        text = result_text(result)
+        from bridge_result import result_check, result_read, result_text
+        result = result_check(result)
         if self._stop.is_set():
             raise ValueError("ResultSender: it is closed")
-        with self._lock:
-            self._count += 1
-            name = "r_%020d_%06d_%s.json" % (time.time_ns(), self._count, result["id"][:8])
-        try:
-            self._store(name, text)
-        except OSError as exc:
+        with self._put:
+            number = self._number + 1
+            text = result_text({**result, "delivery": {"sequence": number, "stored": _utc(), "sent": None, "newer": 0, "quality": "old"}})
+            result_read(text)                                                     # what the receiver could not read is refused here, not later
+            self._number = number                                                 # also when it gets lost: the gap shows it
+            try:
+                self._store("r_%020d_%s.json" % (number, result["id"][:8]), text)
+                lost = None
+            except OSError as exc:
+                lost = exc
+        if lost is not None:
             with self._lock:
                 self._lost += 1
-            self._failed("the outbox cannot be written: %s" % exc)
-            warnings.warn("a result was NOT stored and will not be sent: %s" % exc, RuntimeWarning, stacklevel=2)
+            self._failed("the outbox cannot be written: %s" % lost)
+            warnings.warn("a result was NOT stored and will not be sent: %s" % lost, RuntimeWarning, stacklevel=2)
             return {"state": "lost", "id": result["id"], **self.status()}
         self._wake.set()
         return {"state": "stored", "id": result["id"], **self.status()}
 
     def status(self) -> dict:
-        """What the line does: ``delivering`` (True after a confirmation, False after a failed try, None before the first), ``pending`` (not confirmed yet), ``sent``, ``lost``, ``last_error``,
-        ``last_error_at``, ``address``, ``outbox``."""
+        """What the line does: ``delivering`` (True after a confirmation, False after a failed try, None before the first; it says how the
+        last try went, not whether the line is up now), ``pending`` (not confirmed yet), ``sent``, ``lost``, ``set_aside`` (files in
+        the folder that could not be sent, see the class) and ``set_aside_why`` (the last one), ``last_sent_at``, ``last_error``, ``last_error_at``, ``address``, ``outbox``."""
         try:
             pending = len(self._waiting())
-        except OSError:
-            pending = -1
+            aside = sum(n.startswith("bad_") or n in self._not_sent for n in os.listdir(self.outbox))
+        except OSError:                                                           # the folder is gone
+            pending = aside = -1
         with self._lock:
-            return {"delivering": self._good, "pending": pending, "sent": self._sent, "lost": self._lost,
+            return {"delivering": self._good, "pending": pending, "sent": self._sent, "lost": self._lost, "set_aside": aside, "set_aside_why": self._aside_why, "last_sent_at": self._sent_at,
                     "last_error": self._error, "last_error_at": self._error_at, "address": self.address, "outbox": self.outbox}
 
     def flush(self, timeout: float = 10.0) -> bool:
-        """Wait until everything is confirmed, at most *timeout* seconds. True when nothing is waiting any more."""
+        """Wait until everything is confirmed, at most *timeout* seconds. True when nothing is waiting any more; what was set aside does not wait,
+        see ``set_aside`` in :meth:`status`."""
         end = time.monotonic() + timeout
         self._wake.set()
-        while self._waiting():
-            if time.monotonic() > end or not self._thread.is_alive():
-                return False
-            time.sleep(0.02)
+        try:
+            while self._waiting():
+                if time.monotonic() > end or not self._thread.is_alive():
+                    return False
+                time.sleep(0.02)
+        except OSError:                                                           # the folder is gone, and what waited in it
+            return False
         return True
 
     def close(self, timeout: float = 5.0) -> dict:
@@ -331,7 +485,12 @@ class ResultSender:
             self._wake.set()
             self._thread.join(self._line.o["timeout"] + 5)
             left = self.status()
-            if left["pending"]:
+            if left["pending"] < 0:
+                warnings.warn("the folder %s is gone; whether results were left in it is not known" % self.outbox, RuntimeWarning, stacklevel=2)
+            if self._aside:
+                warnings.warn("%d results could not be sent to %s and were set aside in %s (%s)"
+                              % (self._aside, self.address, self.outbox, left["set_aside_why"]), RuntimeWarning, stacklevel=2)
+            if left["pending"] > 0:
                 warnings.warn("%d results were NOT sent to %s and wait in %s (%s)"
                               % (left["pending"], self.address, self.outbox, left["last_error"]), RuntimeWarning, stacklevel=2)
         return self.status()
@@ -342,9 +501,12 @@ class ResultSender:
     def __exit__(self, *_):
         self.close()
 
-    def _failed(self, text):
+    def _clean(self, text):
         secret = self._line.o["password"]
-        text = text.replace(secret, "***") if secret else text
+        return text.replace(secret, "***") if secret else text
+
+    def _failed(self, text):
+        text = self._clean(text)
         with self._lock:
             first, self._error, self._good = self._error is None, text, False
             self._error_at = _dt.datetime.now(_dt.timezone.utc).isoformat(timespec="seconds")
@@ -363,26 +525,70 @@ class ResultSender:
                 self._hang_up()
                 self._stop.wait(min(0.2, _WAITS[0]))                                # a call of send() does not make it hammer the other side
         self._hang_up()
+        self._held.close()                                                        # the next sender may have the folder
 
     def _deliver_all(self):
+        self._tidy()
         while not self._stop.is_set():
             names = self._waiting()
             if not names:
                 break
-            for name in names:
+            for k, name in enumerate(names):
                 if self._stop.is_set():
                     return
-                path = os.path.join(self.outbox, name)
-                with open(path, encoding="utf-8") as f:
-                    text = f.read()
-                self._line.deliver(text)
-                os.remove(path)
-                self._tries = 0
-                with self._lock:
-                    back, self._error, self._good = self._error is not None, None, True
-                    self._sent += 1
-                if back:
-                    _log.warning("results are being sent to %s again", self.address)
+                if name in self._not_sent:                                        # set aside a moment ago
+                    continue
+                try:
+                    self._deliver(name)
+                except Exception as exc:                                          # noqa: BLE001 (whatever the library raises)
+                    if not self._only_this_one(name, names[k + 1:], exc):
+                        raise
+                    self._tidy()
+                    break                                                         # the next one is delivered already: look again what waits
+                self._tidy()
+
+    def _deliver(self, name):
+        from bridge_result import result_text
+        try:
+            result = self._load(name)
+        except ValueError as exc:
+            self._set_aside(name, exc)
+            return
+        number = int(_NAME.match(name).group(1))
+        newer = self._number - number
+        result["delivery"].update(sequence=number, sent=_utc(), newer=newer, quality="old" if newer else "latest")
+        self._line.deliver(result_text(result))
+        self._done.add(name)
+        self._upto = max(self._upto, number)
+        self._fails.pop(name, None)
+        self._tries = 0
+        with self._lock:
+            back, self._error, self._good = self._error is not None, None, True
+            self._sent += 1
+            self._sent_at = _utc()
+        if back:
+            _log.warning("results are being sent to %s again", self.address)
+
+    def _only_this_one(self, name, later, exc):
+        """Is it this result that does not go through, and not the line? It failed several times with the line up, and the next one is taken."""
+        if self._line.client is None and not isinstance(exc, PermissionError):    # not even connected: the line
+            return False
+        self._fails[name] = self._fails.get(name, 0) + 1
+        if self._fails[name] < _TRIES or not later:
+            return False
+        self._hang_up()
+        self._not_sent.add(name)                                                  # first: a stop right after the next one must not take it for sent
+        try:
+            sent = self._sent
+            self._deliver(later[0])
+            taken = self._sent > sent
+        except Exception:                                                         # noqa: BLE001
+            taken = False
+        if not taken:
+            self._not_sent.discard(name)
+            return False
+        self._set_aside(name, "it failed %d times, and the next result was taken: %s: %s" % (_TRIES, type(exc).__name__, exc))
+        return True
 
     def _hang_up(self):
         try:

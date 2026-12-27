@@ -70,9 +70,15 @@ middle there is always one form of Fullseye. What a format cannot hold is refuse
   be decided. The verdicts are `OK`, `NG` and `unknown`, always those of `judge`.
 - `ResultSender`: sends them over MQTT or OPC UA. They are written to a folder first and leave it only when the other side has confirmed; `send` does not wait
   for the network, `status()` says what is not delivered. This PC only unless `allow_remote=True`; no unencrypted sending to another PC unless `allow_plain=True`.
+- Results are delivered in the order of `send`, by a running number that goes on after a restart, not by the clock. Each delivered result says whether later
+  ones were already waiting (`delivery.quality`: `latest` or `old`). What a receiver has to check is in `docs/INTEGRATION.md`: while the line is down, a
+  variable of OPC UA keeps the result of an earlier part.
+- A damaged file, or a result that the other side never takes, is set aside and said (`status()["set_aside"]`); it does not hold up the others.
 
 Changed defaults:
 
+- `judge`: whole numbers are compared exactly, also above 2**53. `{"eq": 123456789012345678}` took `...679` as ok. A whole number too large for a float was an
+  `OverflowError`. `True` is no longer equal to 1, nor `False` to 0: write `{"eq": True}` for a yes/no value.
 - `save_xlsx_report` and the Markdown report write a table of `object_table` with one row per object, a row of units and the reasons for missing values. They
   wrote one row per key of the dict, with arrays as text.
 
