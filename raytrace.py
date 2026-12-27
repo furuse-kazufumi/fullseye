@@ -416,7 +416,7 @@ def _index_offset(medium, delta):
 #: 面の dict が受ける鍵。後ろの 2 つ(n_value / dn)は lens_system 自身が書き足す値で、
 #: ``with_wavelength`` などが出力の面をそのまま入力に戻すので受ける(読み直して上書きする)。
 _SURFACE_KEYS = frozenset(("R", "t", "n", "k", "ap", "mirror", "decenter", "tilt", "asph", "n_value", "dn", "f",
-                           "a2", "odd", "zernike_sag", "solve"))
+                           "a2", "odd", "zernike_sag", "solve", "clip_scale"))
 
 
 def lens_system(surfaces=None, stop=None, object_mm=INF, wavelength_um=WL_D,
@@ -546,6 +546,15 @@ def lens_system(surfaces=None, stop=None, object_mm=INF, wavelength_um=WL_D,
         k = _finite(s.get("k", 0.0), "surface %d k" % i)
         ap = s.get("ap", None)
         ap = None if ap is None else _finite(ap, "surface %d ap" % i, positive=True)
+        # R087 ZMX-RIM: real rays are cut at ``ap * clip_scale`` (>= 1). ``ap`` of the stop also sets the paraxial pupil
+        # (the beam's size); a lens file reader sets the scale so that the cut lies at the height of the real marginal
+        # ray when that is outside the paraxial stop radius, so the declared beam is not cut at the stop. As a scale it
+        # follows a stop radius that a solve or a configuration changes.
+        clip_scale = s.get("clip_scale", None)
+        if clip_scale is not None:
+            clip_scale = _finite(clip_scale, "surface %d clip_scale" % i, positive=True)
+            if ap is None or clip_scale < 1.0:
+                raise ValueError("surface %d: clip_scale %.6g needs an ap and must be >= 1" % (i, clip_scale))
         mirror = s.get("mirror", False)
         if not isinstance(mirror, (bool, np.bool_)):
             raise ValueError("surface %d: mirror must be True/False, got %r" % (i, mirror))
@@ -608,6 +617,8 @@ def lens_system(surfaces=None, stop=None, object_mm=INF, wavelength_um=WL_D,
             rec["odd"] = odd
         if zernike_sag:
             rec["zernike_sag"] = zernike_sag
+        if clip_scale is not None:
+            rec["clip_scale"] = clip_scale
         if rule is not None:
             rec["solve"] = rule
         out.append(rec)
@@ -1272,7 +1283,7 @@ def trace_rays(system, origins, directions, wavelength_um=None, image_mm=None):
         Q = Pl + t[:, None] * Dl
         if s["ap"] is not None:
             r = np.hypot(Q[:, 0], Q[:, 1])
-            bad |= r > s["ap"] * (1.0 + 1e-12)
+            bad |= r > s["ap"] * s.get("clip_scale", 1.0) * (1.0 + 1e-12)
         nrm = _surface_normal(Q, c, k, s["asph"], _xtra(s), astig)
         # orient the normal against the incoming ray
         flip = np.sum(nrm * Dl, axis=1) > 0
@@ -1640,8 +1651,9 @@ def _no_apertures(system):
     """
     wide = 2.0 ** 20
     return dict(system, surfaces=[
-        dict(s, ap=None) if "zernike_sag" not in s else
-        dict(s, ap=s["ap"] * wide, zernike_sag=tuple(a * wide * wide for a in s["zernike_sag"]))
+        {k: v for k, v in (dict(s, ap=None) if "zernike_sag" not in s else
+                           dict(s, ap=s["ap"] * wide, zernike_sag=tuple(a * wide * wide for a in s["zernike_sag"]))).items()
+         if k != "clip_scale"}
         for s in system["surfaces"]])
 
 

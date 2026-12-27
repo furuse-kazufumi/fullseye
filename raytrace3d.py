@@ -387,6 +387,8 @@ def _from_lens_system(system, op):
                      "n_value": s["n_value"], "ap": s["ap"], "mirror": bool(s["mirror"]), "beamsplitter": None,
                      "reflect": bool(s["mirror"]), "decenter": dec, "tilt": tilt, "coating": None,
                      "t": s["t"], "label": ""})
+        if s.get("clip_scale") is not None:                # R087 ZMX-RIM: real rays are cut at ap * clip_scale
+            recs[-1]["clip_scale"] = s["clip_scale"]
         if s.get("f") is not None:
             recs[-1]["f"] = s["f"]
         if "zernike_sag" in s:
@@ -675,7 +677,7 @@ def _trace(sysd, P, D, path=None, wavelength_um=None, image_mm=None, layout=None
         Q = Pl + t[:, None] * Dl
         if apertures and r["ap"] is not None:
             rr = np.hypot(Q[:, 0], Q[:, 1])
-            bad |= rr > r["ap"] * _APERTURE_EDGE
+            bad |= rr > r["ap"] * r.get("clip_scale", 1.0) * _APERTURE_EDGE
         nrm = RT._surface_normal(Q, c, r["k"], r["asph"], astig=astig)
         flip = np.sum(nrm * Dl, axis=1) > 0
         nrm[flip] *= -1.0

@@ -1272,6 +1272,8 @@ def _build(top, surfs, rep, op, allow_partial, glass_dir):
         if bad:
             raise ValueError("%s: surface %d: its solve %r gives %s — stale or corrupted file" %
                              (op, j + 1, rule["kind"], bad))
+    if kind in ("ENPD", "FNUM") and object_mm == INF and stop_given is None:
+        system = _clip_at_real_marginal(system, rep, op)
     para = RT.paraxial_trace(system)
     obj_inf = object_mm == INF
     angular_scale = para["efl"]
@@ -1291,6 +1293,44 @@ def _build(top, surfs, rep, op, allow_partial, glass_dir):
     approx = bool(rep.unsupported)
     return {"system": system, "fields": fields, "field_type": fields_type, "wavelengths": wls, "primary": primary,
             "solves": solves, "approximate": approx, "glass_dir": gdir}
+
+
+def _clip_at_real_marginal(system, rep, op):
+    """R087 ZMX-RIM: do not cut the declared beam at a stop that lies behind a lens.
+
+    The stop radius comes from the entrance-pupil diameter through the paraxial pupil, and the same ``ap`` sets the
+    beam's size. Behind a lens the real marginal ray of that beam meets the stop farther out than the paraxial one, so
+    the outer ring of the beam was cut there (a singlet with ENPD 20 and the stop on its flat back: 9.14821 mm against
+    9.55931 mm, 48 of 217 axial rays lost). The design program's floating stop takes the real height. The beam stays as
+    declared (``ap``); the stop only cuts at the real marginal height (``ap * clip_scale``). Only a wider cut is made, never a
+    narrower one, and a stop with its own aperture in the file keeps it. When the marginal ray does not reach the stop,
+    nothing changes and the reason goes in ``notes``.
+    """
+    stop = system["stop"]
+    ap = system["surfaces"][stop]["ap"]
+    try:
+        para = RT.paraxial_trace(system)
+        free = RT._no_apertures(system)
+        # the stop keeps its radius (solves and the pupil need it) but cuts nothing
+        free["surfaces"][stop] = dict(system["surfaces"][stop], clip_scale=2.0 ** 20)
+        P, D, _ = RT._launch(free, np.array([0.0]), np.array([1.0]), 0.0, para)
+        tr = RT.trace_rays(free, P, D)
+        h = float(abs(RT._stop_xy(free, tr)[0, 1])) if tr["valid"][0] else float("nan")
+    except (ValueError, ArithmeticError) as e:
+        rep.notes.append("the real marginal ray could not be traced to the stop (%s); the stop cuts at its paraxial "
+                         "radius %.6g mm" % (e, ap))
+        return system
+    if not math.isfinite(h):
+        rep.notes.append("the real marginal ray does not reach the stop (it misses a surface or is totally reflected); "
+                         "the stop cuts at its paraxial radius %.6g mm" % ap)
+        return system
+    if h <= ap * (1.0 + 1e-9):
+        return system
+    rec = [dict(sf) for sf in system["surfaces"]]
+    rec[stop]["clip_scale"] = h * (1.0 + 1e-9) / ap
+    rep.notes.append("the real marginal ray meets the stop at %.6g mm, outside its paraxial radius %.6g mm; the stop "
+                     "cuts at the real height, the beam keeps the declared size" % (h, ap))
+    return dict(system, surfaces=rec)
 
 
 _VIG_FIELD_KEYS = ("vdx", "vdy", "vcx", "vcy", "van")

@@ -5,6 +5,26 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.3.7 — unreleased
+
+### Lens files: a stop behind a lens no longer cuts the outer ring of the beam
+
+- `lens_file_read` with an entrance-pupil diameter (`ENPD`) or an F-number (`FNUM`) and the object at
+  infinity sets the stop radius through the paraxial pupil, and that radius also sets the size of the
+  beam. Behind a lens the real marginal ray meets the stop farther out, so the stop cut the outer ring
+  of the declared beam. The stop now cuts at the real marginal height (new surface key `clip_scale`,
+  the cut as a multiple of `ap`, never below 1); the beam keeps its declared size. A stop with its own
+  aperture in the file keeps it, and when the marginal ray does not reach the stop nothing changes and
+  the reason is in `report["notes"]`.
+- Before and after, on axis, 127 rays (`spot_stats(..., rings=6)`): a singlet with ENPD 20 and the
+  stop on its flat back, RMS 0.2351 mm with 91 rays before and 0.4546 mm with all 127 now, the
+  same as with the stop on the front. The bundled example (`ZMX_EXAMPLE`, stop cut 1.5 % wider):
+  on axis 0.005183 mm with 91 rays before, 0.004695 mm with 127 now; at 14 degrees 0.017139 mm with
+  119 rays before, 0.017300 mm with 127 now; at 20 degrees unchanged. Spot values of lens files read
+  this way change; lenses without `clip_scale` give the
+  same answers to the last bit. `trace_rays`, `lens_gpu`, `lensrender` and `raytrace3d` cut at
+  `ap * clip_scale`; the pupil, `aim="stop"` and the drawings use `ap` as before.
+
 ## 1.3.5 — 2026-12-27
 
 ### Defaults that changed since 1.3.4

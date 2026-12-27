@@ -32,7 +32,10 @@ FIELDS = (0.0, 14.0, 20.0)
 
 
 def _triplet():
-    return LF.lens_file_read(None)["system"]
+    s = LF.lens_file_read(None)["system"]
+    # Since R087 ZMX-RIM the reader cuts the stop at the real marginal height (clip_scale). These tests are about how the
+    # rays are launched against a stop that cuts at its paraxial radius, so that cut is taken off again.
+    return dict(s, surfaces=[{k: v for k, v in sf.items() if k != "clip_scale"} for sf in s["surfaces"]])
 
 
 def _clipped_triplet():
