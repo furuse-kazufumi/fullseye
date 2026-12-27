@@ -89,7 +89,7 @@ def test_region_and_refusals(pair):
     region = np.ones((H, W), bool)
     region[180:220, 230:270] = False
     ok = Q._usable(region)
-    assert not ok[180 - 31, 250] and ok[180 - 32, 250] and not ok[39, 100] and ok[40, 100]
+    assert not ok[180 - 20, 250] and ok[180 - 21, 250] and not ok[19, 100] and ok[20, 100]          # the band that stress_from_strain marks
     with pytest.raises(ValueError, match="at least 3"):
         Q.cad_compare_photo(a, b, field(TRUE), **KW, still_photos=stills[:2])
     with pytest.raises(ValueError, match="no place is left"):
@@ -97,3 +97,77 @@ def test_region_and_refusals(pair):
     with pytest.raises(ValueError, match="has the size"):
         Q.cad_compare_photo(a, b[:-1], field(TRUE), **KW)
     assert ndi.label(ok)[1] == 1
+
+
+# --------------------------------------------------------------------------- #
+# movement, light, places without a value
+# --------------------------------------------------------------------------- #
+N = 280
+
+
+def pattern(seed=67):
+    t = ndi.gaussian_filter(np.random.default_rng(seed).standard_normal((N, N)), 1.6)
+    return 0.45 + 0.3 * np.tanh(1.5 * t / t.std())
+
+
+def affine(img, M, shift=(0.0, 0.0)):
+    """The picture moved by position -> M position + shift about its middle; looked up, not measured."""
+    y, x = np.indices(img.shape, dtype=float) - (N - 1) / 2
+    q = np.stack([x - shift[0], y - shift[1]], -1) @ np.linalg.inv(M).T + (N - 1) / 2
+    return ndi.map_coordinates(img, [q[..., 1], q[..., 0]], order=5, mode="mirror")
+
+
+def even(gradient):
+    x, y = np.meshgrid(np.linspace(-16, 16, 9), np.linspace(-16, 16, 9))
+    P = np.column_stack([x.ravel(), y.ravel()])
+    return {"nodes_mm": P, "displacement_mm": P @ np.asarray(gradient).T}
+
+
+def noisy(img, seed, size=0.002):
+    return img + size * np.random.default_rng(seed).standard_normal(img.shape)
+
+
+MID = dict(mm_per_px=0.1, origin_px=((N - 1) / 2,) * 2, noise_pairs=4)
+
+
+@pytest.mark.parametrize("degrees", (-5.0, 1.0, 2.5))
+def test_a_turned_part_is_not_a_strained_one(degrees):
+    """A turn has no strain; a stretch of cos(turn) - 1, which adding a small turn needs to look right, is wrong and is seen (review REV138A, 5)."""
+    a = np.radians(degrees)
+    R = np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]])
+    img = pattern()
+    first, second = noisy(img, 1), noisy(affine(img, R, (3.0, -2.0)), 2)
+    r = Q.cad_compare_photo(first, second, even(np.zeros((2, 2))), **MID)
+    assert not r["difference_seen"] and r["turn_deg"] == pytest.approx(degrees, abs=0.005) and r["shift_px"] == pytest.approx((3, -2), abs=0.03)
+    assert np.nanmedian(r["strain_photo"], axis=(1, 2)) == pytest.approx([0, 0, 0], abs=3e-5)
+    assert Q.cad_compare_photo(first, second, even((np.cos(a) - 1) * np.eye(2)), **MID)["difference_seen"]
+
+
+def test_other_light_is_not_a_strain_and_other_strain_is_seen():
+    G = np.array([[1.4e-3, 0], [0, -0.45e-3]])
+    img = pattern()
+    x = np.linspace(-0.5, 0.5, N)
+    first = np.uint8(np.rint(255 * noisy(img, 1)))
+    second = np.uint8(np.rint(255 * noisy(0.8 * (1 + 0.2 * x) * affine(img, np.eye(2) + G, (2, 1)) + 0.05, 2)))
+    calc = dict(even(G), young_mpa=70e3, poisson=0.33, load_n=np.array([1000.0, 0, 0]))
+    r = Q.cad_compare_photo(first, second, calc, **MID, measured_load_n=1000)
+    assert not r["difference_seen"] and r["measured_share"] > 0.98 and r["strain_ratio"] == pytest.approx(1, abs=0.03)
+    assert r["stress_size_checked"] and "thickness" in r["stress_size_reason"]
+    text = " ".join(r["notes"])
+    assert "factors that cancel" in text and "far from the picture" in text and "microstrain" in text and "times the calculated" not in text
+    assert (r["smallest_strain"] > 1e-6).all() and (r["smallest_strain"] < 0.3 * 1.4e-3).all()                                     # below the error of the wrong one
+    wrong = Q.cad_compare_photo(first, second, dict(calc, displacement_mm=1.3 * calc["displacement_mm"]), **MID, measured_load_n=1000)
+    text = " ".join(wrong["notes"])
+    assert wrong["difference_seen"] and "times the calculated" in text and "warmer" in text
+    assert not wrong["stress_size_checked"] and "another strain" in wrong["stress_size_reason"]
+
+
+def test_what_could_not_be_measured_is_said():
+    img = pattern()
+    second = noisy(affine(img, np.eye(2), (0.4, 0.3)), 2)
+    second[95:200, 90:190] = noisy(pattern(5), 3)[95:200, 90:190]          # the pattern came off there
+    r = Q.cad_compare_photo(noisy(img, 1), second, even(np.zeros((2, 2))), **MID)
+    assert r["measured_share"] < 0.9 and not r["usable"][120:175, 115:165].any()
+    assert any("could not be measured" in n and "not ruled out" in n for n in r["notes"])
+    with pytest.raises(ValueError, match="same part"):
+        Q.cad_compare_photo(noisy(img, 1), noisy(pattern(6), 2), even(np.zeros((2, 2))), **MID)
