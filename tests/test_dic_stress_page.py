@@ -78,7 +78,10 @@ def test_unmatched_light_removes_stress_where_flagged(tension, change):
     assert flow["lighting_failed"][affected].all()
     assert np.isnan(flow["u"][affected]).all() and np.isnan(flow["v"][affected]).all()
     assert np.isnan(stress["von_mises"][affected]).all()
-    assert "Lighting could not be matched" in " ".join(flow["notes"])
+    share = 100 * flow["lighting_failed"].mean()
+    text = [n for n in flow["notes"] if "lighting_failed" in n]
+    assert len(text) == (share > 1) and all(f"{share:.1f} %" in n and "out of focus" in n for n in text)
+    assert share > 1 or change != "gamma"
     if change != "gamma":
         distant = core & (np.hypot(x - 20, y + 15) > 60)
         assert stress["valid"][distant].sum() > 20_000
@@ -101,6 +104,51 @@ def test_uniform_tension_marks_hole_mask_and_image_edges():
     assert good.sum() > 2_000
     np.testing.assert_allclose(s["sx"][good] / 1e6, 70, rtol=0, atol=1e-9)
     assert "uniform tension" in " ".join(s["notes"])
+
+
+def test_sound_photographs_bring_no_lighting_note(tension):
+    """正常な写真の 1 % 以下の印では文を出さない / A few flagged windows are normal and not worth a note."""
+    a, b, x, y, *_ = tension
+    b = b + 0.6 * ((np.abs(x - 20) < 2) & (np.abs(y) < 2))      # ほこり 1 粒 / One speck of dust
+    flow = fs.dic_displacement(a, b, region=np.ones_like(a, dtype=bool))
+    assert 0 < flow["lighting_failed"].mean() < 0.01
+    assert not any("lighting_failed" in n for n in flow["notes"])
+
+
+def test_edge_band_follows_the_larger_window():
+    zero, region = np.zeros((90, 90)), np.ones((90, 90), dtype=bool)
+
+    def band(**windows):
+        s = fs.stress_from_strain(zero, zero, zero, 70e9, 0.3, "plane_stress", 1e8, region=region, **windows)
+        return int(s["near_edge"][45].argmin()), " ".join(s["notes"])
+
+    assert band(strain_window=21, displacement_window=41)[0] == 20
+    assert band(strain_window=41, displacement_window=21)[0] == 20
+    width, notes = band(strain_window=21)
+    assert width == 10 and "Pass displacement_window too" in notes
+    with pytest.raises(ValueError, match="needs region"):
+        fs.stress_from_strain(0.0, 0.0, 0.0, 70e9, 0.3, "plane_stress", 1e8, displacement_window=21)
+
+
+def test_page_code_runs_on_png_files(tension, tmp_path, monkeypatch):
+    """手順書のコードを、自分の PNG で文字どおり動かす / The code of the page, word for word, on PNG files."""
+    a, b, x, y, *_ = tension
+    region = np.hypot(x, y) >= 40
+    for name, picture in (("reference", a), ("loaded", b), ("reference-mask", region)):
+        Image.fromarray(np.rint(255 * np.clip(picture, 0, 1)).astype(np.uint8)).save(tmp_path / f"{name}.png")
+    code = PAGE.read_text(encoding="utf-8").split("```python\n")
+    monkeypatch.chdir(tmp_path)
+    space = {}
+    for block in code[1:3]:
+        exec(block.split("```")[0], space)
+    assert np.median(space["maps"]["sx_mpa"][space["shown"]]) == pytest.approx(100, abs=6)
+    picture = np.asarray(Image.open(tmp_path / "stress-map.png").convert("RGB")).astype(int)
+    assert picture.shape == (280, 390, 3)
+    grey = np.abs(picture[:, :280] - (166, 171, 181)).max(axis=2) <= 1
+    np.testing.assert_array_equal(grey, space["s"]["near_edge"])
+    assert (picture[130:150, 130:150] == 255).all()
+    coloured = picture[:, :280][space["shown"]]
+    assert np.ptp(coloured, axis=0).max() > 60 and (np.ptp(coloured, axis=1) > 20).mean() > 0.95
 
 
 def test_page_reports_real_no_load_floor_and_requires_matched_handling():

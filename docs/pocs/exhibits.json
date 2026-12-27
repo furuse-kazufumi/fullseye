@@ -28,8 +28,8 @@
         "en": "Measure surface stress change from a photo pair"
       },
       "summary": {
-        "ja": "穴あき板のスペックル像から応力を推定し、Kirsch 解、雑音による区間、無荷重回転と照合する。",
-        "en": "Estimate stress from speckle images of a plate with a hole, check it against Kirsch’s solution, and test uncertainty and rigid rotation."
+        "ja": "穴あき板のスペックル像から応力を推定し、Kirsch 解、無荷重の写真から求めた誤差の幅と照合する。",
+        "en": "Estimate stress from speckle images of a plate with a hole, and check it against Kirsch’s solution and the error width found from photographs without load."
       },
       "media_path": "articles/assets/poc/poc_dic_stress/stress.png"
     }

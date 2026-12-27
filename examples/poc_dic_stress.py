@@ -83,7 +83,7 @@ def measure(photos, seed, noise):
     flow = fs.dic_displacement(ref, cur, FLOW_WINDOW, region=part, next_region=target)
     strain = fs.strain_from_displacement(flow["u"], flow["v"], STRAIN_WINDOW, "green", region=part)
     return fs.stress_from_strain(*strain, YOUNG_PA, POISSON, "plane_stress", YIELD_PA,
-                                 region=part, strain_window=STRAIN_WINDOW)
+                                 region=part, strain_window=STRAIN_WINDOW, displacement_window=FLOW_WINDOW)
 
 
 def _figure(path, photographs, part, estimate, truth, coverage, counts, load_mpa):

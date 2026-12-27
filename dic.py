@@ -450,9 +450,10 @@ def dic_displacement(prev, nxt, window=21, *, region=None, next_region=None,
 
     With a reference region, local brightness and contrast matching is on by
     default, RGB is converted to luminance, and residual is measured after light
-    matching. The boolean lighting_failed field marks windows rejected for an
-    incompatible photometric match, including changed clipping. Such windows
-    return NaN displacement. Without a region the original grayscale path and
+    matching. The boolean lighting_failed field marks windows whose brightness
+    pattern does not match after that, including changed clipping. Blur, noise,
+    a large movement or a different part set it too. Such windows return NaN
+    displacement. A note gives the share when it exceeds 1 % of the part. Without a region the original grayscale path and
     raw brightness residual apply.
 
     Invalid shapes, masks or controls raise ValueError. Assumes small, smooth
@@ -464,8 +465,9 @@ def dic_displacement(prev, nxt, window=21, *, region=None, next_region=None,
     変位で元の像を戻して再計測する。回転と一様な伸びを含むので Green ひずみ
     を使う。移動する輪郭には両方のマスクを渡す。細すぎる帯、模様不足、未収束
     の点は NaN。領域指定時は RGB を輝度に変換し、窓ごとに平均輝度と濃淡を
-    合わせる。補正後の輝度残差は元画像と同じ単位。照明が合わない窓は
-    lighting_failed に印を付ける。領域省略時は従来どおり無補正。
+    合わせる。補正後の輝度残差は元画像と同じ単位。その後も明暗が合わない窓は
+    lighting_failed に印を付ける(ぼけ・雑音・大きな動き・別の部品でも付く)。
+    部品の 1 % を超えたら割合を notes に書く。領域省略時は従来どおり無補正。
     焦点を固定し、カメラ倍率や面外運動は別に調べる。
     """
     p, n = (np.asarray(a) for a in (prev, nxt))
@@ -537,9 +539,13 @@ def dic_displacement(prev, nxt, window=21, *, region=None, next_region=None,
                 out["lighting_failed"][roi][rp] = light_failed[rp]
     else:
         notes.append("No part available in one or both masks.")
-    if clipping is not None and out["lighting_failed"].any():
-        notes.append("Lighting could not be matched in flagged windows. Check shadows, glare, "
-                     "clipping, or a mismatch between photos.")
+    # 正常な写真でも 0.1〜0.4 % には印が付く。1 % を超えた時だけ割合つきで知らせる。
+    # Sound photographs flag 0.1-0.4 % too; speak up only above 1 %, with the share.
+    failed = 0.0 if clipping is None else np.count_nonzero(out["lighting_failed"]) / max(part.sum(), 1)
+    if failed > 0.01:
+        notes.append(f"In {100 * failed:.1f} % of the part the two photographs could not be matched "
+                     "(lighting_failed). The reason is not known. Check for shadows, glare or clipping, "
+                     "a photograph out of focus, too large a movement, noise, or a different part.")
     if np.any(part & ~out["valid"]):
         notes.append("Invalid displacements are NaN. Check mask overlap, window support, texture, "
                      "remaining motion and the brightness residual.")
@@ -796,7 +802,7 @@ def _material_scalar(value, name):
 
 def stress_from_strain(exx, eyy, exy, young_pa, poisson, mode, yield_stress_pa, *,
                        delta_temperature_k=None, thermal_expansion_per_k=None,
-                       region=None, strain_window=None):
+                       region=None, strain_window=None, displacement_window=None):
     """等方線形弾性のひずみから応力変化 [Pa] と降伏超過マスクを返す。
 
     Use dimensionless strains and a finite positive Young's modulus and yield
@@ -823,9 +829,9 @@ def stress_from_strain(exx, eyy, exy, young_pa, poisson, mode, yield_stress_pa, 
     stress can come from load, camera magnification or thermal expansion, and
     flag a Young's modulus that might have been entered in MPa or GPa.
     For 2-D maps, pass the same binary region and odd strain_window (in grid
-    nodes) used to fit the strain. The returned near_edge mask flags material
-    points within half that window of an excluded sample (including outside
-    the image). These estimates have less window support even in uniform
+    nodes) used to fit the strain, and the displacement_window in the same
+    units. The returned near_edge mask flags material points within half the
+    larger window of an excluded sample (including outside the image). These estimates have less window support even in uniform
     tension. Use nominal repeatability coverage only outside the marked band.
 
     NaN and masked inputs propagate pointwise. Empty, infinite, complex or
@@ -840,8 +846,8 @@ def stress_from_strain(exx, eyy, exy, young_pa, poisson, mode, yield_stress_pa, 
     深さ方向の分布、塑性域の応力は得られない。
     有効点の (sx + sy) / 2 の中央値を MPa で別に返す。倍率変化・熱膨張・等二軸
     荷重は写真対だけでは区別できず、一様成分は応力分布にも残る。
-    ひずみの計算と同じ領域と窓を渡すと、画像端・穴・マスク境界から窓の
-    半幅以内に near_edge の印を返す。一様な引張でも窓内の標本が減るため、
+    ひずみの計算と同じ領域と窓、変位の窓を渡すと、画像端・穴・マスク境界から
+    大きい方の窓の半幅以内に near_edge の印を返す。一様な引張でも窓内の標本が減るため、
     公称被覆率の半幅は印の外で使う。
     """
     if mode not in ("plane_stress", "plane_strain"):
@@ -867,11 +873,15 @@ def stress_from_strain(exx, eyy, exy, young_pa, poisson, mode, yield_stress_pa, 
         raise ValueError("strain and temperature shapes must broadcast") from exc
     if (region is None) != (strain_window is None):
         raise ValueError("supply both region and strain_window for the edge mask")
+    if displacement_window is not None and region is None:
+        raise ValueError("displacement_window needs region and strain_window")
     edge_map = {}
     if region is not None:
         window = _odd_positive(strain_window, "stress_from_strain", "strain_window")
         if exx.ndim != 2 or window > min(exx.shape):
             raise ValueError("strain_window must fit the 2-D stress map")
+        if displacement_window is not None:
+            window = max(window, _odd_positive(displacement_window, "stress_from_strain", "displacement_window"))
         part = _dic_mask(region, exx.shape, "region")
         edge_map["near_edge"] = part & (_distance_to_edge(part) <= window // 2)
     known = np.isfinite(exx) & np.isfinite(eyy) & np.isfinite(exy) & np.isfinite(dt)
@@ -909,6 +919,9 @@ def stress_from_strain(exx, eyy, exy, young_pa, poisson, mode, yield_stress_pa, 
     if edge_map:
         notes.append("Near-edge points have fewer samples in the strain window, even under uniform "
                      "tension. Apply nominal uncertainty coverage only outside near_edge.")
+        if displacement_window is None:
+            notes.append("near_edge follows strain_window only. Pass displacement_window too; when it "
+                         "is the larger one, the marked band is too narrow without it.")
     result = dict(sx=sx, sy=sy, sz=sz, txy=txy, s1=s1, s2=s2, angle_deg=p["angle_deg"],
                   von_mises=vm, tresca=tresca)
     return {**{name: np.where(known, val, np.nan) for name, val in result.items()},
