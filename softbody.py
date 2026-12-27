@@ -364,13 +364,14 @@ class _Solver:
         """The matrix of the next solves; the factors of an earlier one stay in use while they still serve."""
         self.A = A[self.perm][:, self.perm].tocsc()
 
-    def factor(self):
+    def factor(self, dtype=np.float32):
         import scipy.sparse as sp
         from scipy.sparse.linalg import splu
         reg = sp.diags(np.where(self.isp, -1e-4 / self.mu * self.mass, 0.0))
-        self.lu = splu((self.A + reg).tocsc().astype(np.float32), permc_spec="NATURAL", diag_pivot_thresh=0.0,
+        self.lu = splu((self.A + reg).tocsc().astype(dtype), permc_spec="NATURAL", diag_pivot_thresh=0.0,
                        options={"SymmetricMode": True})
         self.n_factor += 1
+        self.dtype = dtype
 
     def negative_pivots(self) -> int:
         """Number of negative pivots beyond those of the pressure: 0 for a stable equilibrium; -1 when rows were exchanged."""
@@ -385,14 +386,16 @@ class _Solver:
         if nrm == 0:
             return x
         rhs = rhs / nrm
-        for fresh in (False, True):
-            if fresh or self.lu is None:
+        for dtype in (None, np.float32, float):              # factors in use, new ones, new ones in double precision (slender bodies)
+            if dtype is None and self.lu is None:
+                continue
+            if dtype is not None:
                 try:
-                    self.factor()
+                    self.factor(dtype)
                 except RuntimeError:
                     raise _NoStep("the linear system is singular") from None
-            y, res = _gmres(self.A, rhs, lambda v: self.lu.solve(v.astype(np.float32)).astype(float), rtol, 40)
-            if res <= 10 * rtol or (fresh and res <= 1e-6):
+            y, res = _gmres(self.A, rhs, lambda v: self.lu.solve(v.astype(self.dtype)).astype(float), rtol, 40)
+            if res <= 10 * rtol or (dtype is float and res <= 1e-6):
                 x[self.perm] = y * nrm
                 return x
         raise _NoStep("the linear system is singular or nearly so")
@@ -534,7 +537,8 @@ def soft_equilibrium(mesh, material, supports, loads=(), *, gravity_mm_s2=None, 
     u = z[:3 * body.n].reshape(-1, 3)
     x = body.X + u
     fr = np.where(held, react, 0.0)[:3 * body.n].reshape(-1, 3) + fext[:3 * body.n].reshape(-1, 3)
-    sol.factor()                                             # at the equilibrium itself: its pivots tell whether it is stable
+    sol.lu = None
+    sol.factor(float)                                        # at the equilibrium itself: its pivots tell whether it is stable
     neg = sol.negative_pivots()
     if neg > 0:
         raise ValueError(f"the equilibrium is unstable ({neg} direction(s) in which the body would jump, as a buckling column does); "
