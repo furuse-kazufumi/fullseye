@@ -94,6 +94,14 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   score of the ink is 78.4 (window 9), 92.1 (15) and 99.9 with a window of 51. The docstring now says so; the answer
   does not change.
 
+### `varmodel_score` warns when a good image no longer fits the model as a whole
+
+- New key `z_trend`: the largest |value| at the corners of a plane fitted to z on the in-band pixels, in sigmas.
+  Above 1 the score warns (`RuntimeWarning`) that the declared false-alarm rate does not hold for this image.
+  Made-up images with the light changing across the part: at 5 % a model with `far` 0.1 % flags 5.44 % of a good
+  image, and `z_trend` is about 2.3 (below 0.08 for noise alone; a 20 x 20 px defect leaves it at 0.10). Every other
+  value is the same as before.
+
 ## 1.3.5 — 2026-12-27
 
 ### Defaults that changed since 1.3.4

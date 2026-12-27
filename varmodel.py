@@ -44,6 +44,7 @@ from __future__ import annotations
 
 import functools
 import math
+import warnings
 
 import numpy as np
 from backend_safe import require_int_param
@@ -639,6 +640,13 @@ def varmodel_score(image, model, mask=None, align="check"):
     n_exceed) — that p-value assumes independent pixels and is optimistic for spatially
     correlated noise (reported, not used to decide).
 
+    The declared rate holds for images taken as the model's were. ``z_trend`` is the largest
+    |value| at the corners of a plane fitted to ``z`` on the in-band pixels: about 0 for such
+    images, and above 1 (sigma) after a change of light or of lot. Then a ``RuntimeWarning``
+    says that ``far`` does not hold for this image (R087 item 05: a light that changes by 5 %
+    across a good part flags 5.4 % of its pixels against a declared 0.1 %). A local defect
+    does not move the plane. Nothing else changes.
+
     Alignment: the image's translation against the model centre is measured as in
     ``varmodel_alignment`` and returned as ``offset``. ``align="check"`` REFUSES an image
     displaced by more than the model's ``max_misalign_px``; ``align="translate"`` registers it
@@ -730,10 +738,33 @@ def varmodel_score(image, model, mask=None, align="check"):
     ne = int(exceed.sum())
     far = float(model["far"])
     pval = float(_stats().binom.sf(ne - 1, nv, far)) if nv else 1.0
+    trend = _z_trend(z, use & ~exceed)
+    if trend > _TREND_WARN:
+        warnings.warn("varmodel_score: the image differs from the model as a whole, by up to %.2f sigma (a plane fitted "
+                      "to z on the in-band pixels), as after a change of light or of lot; the declared false-alarm "
+                      "rate (far = %g) does not hold for it (%d pixels out of band, %.1f expected). Fit or calibrate "
+                      "the model on images taken in these conditions." % (trend, far, ne, far * nv),
+                      RuntimeWarning, stacklevel=2)
     return {"z": z, "exceed": exceed, "regions": regions, "n_regions": int(nreg),
             "n_exceed": ne, "n_valid": nv, "k": k, "far": far,
             "expected_false": far * nv, "count_pvalue": pval, "offset": off, "align": align, "valid": use,
-            "max_abs_z": float(np.abs(z).max()) if nv else 0.0}
+            "max_abs_z": float(np.abs(z).max()) if nv else 0.0, "z_trend": trend}
+
+
+#: ``varmodel_score`` warns when the plane fitted to z reaches this many sigmas (R087 item 05). With noise alone it stays
+#: below 0.08 on 64 x 64 images; a light that changes by 2 % across the part gives about 1.
+_TREND_WARN = 1.0
+
+
+def _z_trend(z, inband):
+    """Largest |value| at the four corners of the plane fitted to ``z`` on the in-band pixels (0 with fewer than 3)."""
+    r, c = np.nonzero(inband)
+    if r.size < 3:
+        return 0.0
+    h, w = z.shape
+    A = np.column_stack([np.ones(r.size), r / max(h - 1, 1) - 0.5, c / max(w - 1, 1) - 0.5])
+    co = np.linalg.lstsq(A, z[r, c], rcond=None)[0]
+    return float(max(abs(co[0] + co[1] * u + co[2] * v) for u in (-0.5, 0.5) for v in (-0.5, 0.5)))
 
 
 def _calibration_z_valid(image, model):
