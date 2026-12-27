@@ -179,17 +179,25 @@ def test_what_is_unlike_all_good_samples_is_unknown_and_does_not_pass(pane):
     assert conditions.Condition(ANSWER["where"], model.names).test(model.value, model.count, model.numbers)[row]        # with where alone it would pass
     assert not model.passing[row] and model.unknown[row]
     known = conditions.Condition(ANSWER["known"], model.names).test(model.value, model.count, model.numbers)
-    assert np.array_equal(model.unknown, ~known) and str(int(model.unknown.sum())) in pane.board.known.text()
+    marked_bad = np.isin(model.numbers, bad)
+    assert (~known & marked_bad).any() and np.array_equal(model.unknown, ~known & ~marked_bad) and not model.passing[~known].any() and str(int(model.unknown.sum())) in pane.board.known.text()
     whole = conditions.Condition(model.whole_condition(), model.names).test(model.value, model.count, model.numbers)
     assert np.array_equal(whole, model.passing) and "rect_width" in model.repeat()                 # also outside of the window
     pane.command("where rect_length < 40")                       # by hand: what is unknown stays unknown
     assert not model.passing[row]
     counts = mt.sample_counts(model)
-    assert set(counts["unknown"]) == {n for n in good[:20] + bad if model.unknown[model.numbers.tolist().index(n)]} and not set(counts["unknown"]) & set(counts["dropped"])
+    assert counts["outside"] and set(counts["outside"]) <= set(bad) and "%d" % len(counts["outside"]) in pane.board.count.text()
+    assert set(counts["unknown"]) == {n for n in good[:20] if model.unknown[model.numbers.tolist().index(n)]} and not set(counts["unknown"]) & set(counts["dropped"])
     pane.command("fit") if "fit" in model.COMMANDS else None
     over = pane.canvas.overlay()
     orange = 0xFFFF8C00
     assert over is not None and (over[4] == orange).any()
+    model.select([39])
+    pane.canvas.overlay()
+    pane.mark_samples(False)                                     # marked as bad: no longer unknown, and still it does not pass
+    model.select([])
+    assert not (pane.canvas.overlay()[4] == orange).any() or model.unknown.any()
+    assert not model.unknown[row] and not model.passing[row]
     pane.command("known off")
     assert model.passing[row] and not model.unknown.any()
 
@@ -231,5 +239,18 @@ def test_in_the_real_viewer(person):  # noqa: F811
     assert person.does("%s.board.proposal is not None" % at) is True
     person.does("%s.board.accept()" % at)
     passing, unknown, text = person.does("[%s.model.numbers[%s.model.passing].tolist(), %s.model.numbers[%s.model.unknown].tolist(), %s.count.text()]" % ((at,) * 5))
-    assert 40 in unknown and 40 not in passing and not set(passing) & set(bad) and set(good[:36]) <= set(passing) and str(len(unknown)) in text
+    assert 40 in unknown and not set(unknown) & set(bad) and 40 not in passing and not set(passing) & set(bad) and set(good[:36]) <= set(passing) and str(len(unknown)) in text
     person.does("%s.grab()  and None" % at)
+
+
+def test_a_mark_changes_the_colour_at_once(pane):
+    marked(pane)
+    pane.board.show_ranges({**ANSWER, "known": "rect_length in [18, 26] and number != 39"})
+    pane.model.samples = {n: k for n, k in pane.model.samples.items() if n != 39}
+    pane.board.accept()
+    assert pane.model.numbers[pane.model.unknown].tolist() == [39]
+    assert (pane.canvas.overlay()[4] == 0xFFFF8C00).any()
+    pane.model.select([39])
+    pane.mark_samples(False)
+    pane.model.selected[:] = False
+    assert not (pane.canvas.overlay()[4] == 0xFFFF8C00).any() and not pane.model.passing[38]

@@ -136,7 +136,7 @@ do, every region is counted with all its pixels. The numbers are those of `objec
    Nothing changes your ranges until you ask again.
 4. Two conditions are used together: the ranges that divide good from bad (in the field), and the ranges in which the good samples lie (`known ...`, the line with ×). Outside
    of the second a region is unknown, whatever the first one says: a new kind of fault would pass otherwise. Unknown regions are orange with a question mark and have a count
-   of their own. "Copy the condition" and the command to repeat contain both.
+   of their own; one that you have marked with `X` is bad, not unknown. Neither passes. "Copy the condition" and the command to repeat contain both.
 5. "Samples to look at again" are good samples far from the others, the farthest first. They may be bad, or the good parts vary that much. A click on a number selects the
    region; press `X` or remove its mark if it is wrong, and calculate again.
 

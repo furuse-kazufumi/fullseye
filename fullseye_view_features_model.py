@@ -643,8 +643,11 @@ class FeatureModel(Picking):
 
     @property
     def unknown(self):
-        """The regions of which nothing is known."""
-        return ~self.in_known
+        """The regions of which nothing is known. One that the person has marked as bad is bad, also where no good sample lies."""
+        return ~self.in_known & ~self.marked_bad()
+
+    def marked_bad(self):
+        return np.isin(self.numbers, [n for n, keep in self.samples.items() if not keep])
 
     def whole_condition(self):
         """The condition for use outside of this window: with the ranges of the good samples, so that nothing unknown passes there."""
@@ -1176,7 +1179,7 @@ class FeatureModel(Picking):
                 base[inside] = (base[inside] * 0.8 + np.array(self.mark) * 0.2).astype(np.uint8)
             for code, colour in enumerate((STATE_COLOURS[0], self.mark, *STATE_COLOURS[2:])):
                 base[edge & (state == code) & (index > 0)] = colour
-            if not self.in_known.all() and self.drawn != "off":
+            if self.unknown.any() and self.drawn != "off":
                 base[edge & np.concatenate([[False], self.unknown])[index]] = UNKNOWN_COLOUR
             marks.append(edge & chosen[index])
         for mark in marks:                                       # last: a selected region is seen whole, also below others
@@ -1185,9 +1188,10 @@ class FeatureModel(Picking):
         if self.count and (self.show_numbers != "off" or selected.any()):
             pen, size = ImageDraw.Draw(picture), max(12, min(base.shape[:2]) // 60)
             font = ImageFont.load_default(size)
+            unknown = self.unknown
             for i in np.argsort(-self._pixels["area"], kind="stable")[:2000].tolist():
                 x, y, wide, high = (v * times for v in self.box(i))
-                text = str(self.numbers[i]) + "?" * int(not self.in_known[i])
+                text = str(self.numbers[i]) + "?" * int(unknown[i])
                 if (self.show_numbers != "off" or selected[i]) and pen.textlength(text, font) < wide and size < high:
                     pen.text(((self._pixels["x"][i] + 0.5) * times, (self._pixels["y"][i] + 0.5) * times), text, "white" if self.passing[i] else "#d0d0d0",
                              font, "mm", stroke_width=2, stroke_fill="black")

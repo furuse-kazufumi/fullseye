@@ -439,7 +439,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     image = QtGui.QImage(pixels.data, pixels.shape[1], pixels.shape[0], pixels.strides[0], QtGui.QImage.Format.Format_ARGB32_Premultiplied)
                     self._over = model.revision, x, y, image, pixels
                     return self._over
-                if not model.in_known.all():
+                if model.unknown.any():
                     state[1:] |= np.where(model.unknown, 64, 0).astype(np.uint8)
                 if model.layers is not None:
                     image = self._stacked(layers, state)
@@ -586,7 +586,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
         def _tag(self, row, taken, full, must, beside=True):
             """The place of one number: in its region, else beside it with a line, else (when it *must* be seen) on it."""
             model, metrics = self.model, self.fontMetrics()
-            text, high = str(model.numbers[row]) + "?" * int(not model.in_known[row]), metrics.ascent() + 1
+            text, high = str(model.numbers[row]) + "?" * int(not model.in_known[row] and model.samples.get(int(model.numbers[row])) is not False), metrics.ascent() + 1
             wide = metrics.horizontalAdvance(text) + 4
             x, y = self.to_widget(model.pixels("x")[row] + 0.5, model.pixels("y")[row] + 0.5)
             left, top, box_w, box_h = model.box(row)
@@ -2087,6 +2087,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     del model.samples[n]
             else:
                 model.samples.update(dict.fromkeys(numbers, keep))
+            model.revision += 1                                  # marked as bad: no longer unknown, so another colour
             self._refresh()
 
         def names_dialog(self):

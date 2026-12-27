@@ -26,13 +26,14 @@ def groups(model):
 
 def sample_counts(model):
     """``{"good", "bad": how many, "dropped", "missed": numbers}``: good samples that the condition drops, bad ones that it keeps, and
-    ``unknown``: samples outside of the ranges of the good ones. ``None`` without samples."""
+    ``unknown``: good ones outside of the ranges of the good samples; ``outside``: bad ones there, which are bad and
+    not unknown. ``None`` without samples."""
     good, bad = groups(model)
     if not good and not bad:
         return None
     stays, inside = (dict(zip(model.numbers.tolist(), of.tolist())) for of in (model.passing, model.in_known))
     return {"good": len(good), "bad": len(bad), "dropped": [n for n in good if not stays[n] and inside[n]], "missed": [n for n in bad if stays[n]],
-            "unknown": [n for n in good + bad if not inside[n]]}
+            "unknown": [n for n in good if not inside[n]], "outside": [n for n in bad if not inside[n]]}
 
 
 def table_of(model):
@@ -65,7 +66,7 @@ def _said(answer, model):
     return {"where": where, "held": None if box is None else (len(box["dropped_good"]), len(box["missed_bad"])), "order": order, "advice": answer["advice"],
             "sure": bool(answer["ranges"].get("sure", True)) and held is not None, "known": known, "suspects": [n for _, n in far],
             "unknown": {k: [int(n) for n in answer["unknown"][k]] for k in ("good", "bad")},
-            "notes": [n for n in answer["notes"] if not (far and "lie far from the others" in n)]}
+            "notes": list(answer["notes"])}
 
 
 class Stopped(BaseException):

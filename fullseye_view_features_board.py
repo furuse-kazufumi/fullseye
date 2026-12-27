@@ -565,7 +565,8 @@ def parts(QtWidgets, QtGui, QtCore, colour):
             self.count.setVisible(counts is not None)
             if counts is not None:
                 self.count.setText(word("samples now").format(dropped=len(counts["dropped"]), good=counts["good"], missed=len(counts["missed"]), bad=counts["bad"])
-                                   + (" · " + word("unknown samples").format(n=len(counts["unknown"])) if counts["unknown"] else ""))
+                                   + (" · " + word("unknown samples").format(n=len(counts["unknown"])) if counts["unknown"] else "")
+                                   + (" · " + word("bad outside").format(n=len(counts["outside"])) if counts["outside"] else ""))
             self.fit()
 
         def narrow_below(self):
