@@ -15,6 +15,63 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   before, 0.00 % now; the first particle is 0.72 % behind `ritter_dam_break`'s `lead_particle` before, 0.88 % now (400
   particles: 2.15 % before, 1.07 % now). Pass `kappa=1.3` for the old values.
 
+### Fitting
+
+- `fit_cone` also tries start values that solve for the position of the axis, not only its
+  direction. Before: on a very flat cone (full angle 168 degrees) with nine points covering a
+  quarter of the circle, the axis was more than 1 degree off (typically 7 to 10) in 142 of 200
+  trials, with a residual far above that of the true cone. After: in none. The fit keeps the
+  old start values too and returns the one with the lowest residual, so its residual is never larger
+  than before. Some cones that were refused with "half-angle is ~0" are now fitted. The time grows by about
+  a fifth on average, and by up to 2.5 times for a typical cloud of 2000 points.
+
+### Documentation
+
+- The colour capability page (`docs/capabilities/colour-and-delta-e.md`) told readers to pass linear
+  RGB to `rgb_to_lab`. `rgb_to_lab` (like `rgb_to_xyz` and `delta_e_map`) removes the sRGB transfer
+  curve itself and wants gamma-encoded sRGB; linear values have the curve removed twice (on real
+  photographs, a median colour difference of 15 and a largest of 28). The page now asks for
+  gamma-encoded sRGB and offers `linear_to_srgb` for linear values. `docs/CAPABILITIES.md` and
+  `docs/CAPABILITIES.en.md` need regenerating with `tools/gen_capabilities_index.py`.
+- `fiber_v_number` says that `na` is the theoretical NA from the refractive indices. A datasheet NA,
+  measured where the far field falls to 1 %, is larger: a standard single-mode fibre with its
+  datasheet NA of 0.14 came out multimode at 1310 nm (cutoff 1500 nm against a specified 1260 nm or
+  less). No value changes.
+- `envelope_spectrum` says that a large `local_prominence` shows a real periodic line, not a fault:
+  a healthy motor gave 85.5 (noise stays at 2.2-3.3) from a line at four times the shaft rate. Its
+  docstring asks to compare `peak_freq` with the bearing's defect frequencies and the shaft
+  harmonics. No value changes.
+- `ring_artifact_remove` states a third limit: only the part of a detector's gain error that is the
+  same at every angle is removed, so a ring whose strength changes during the scan stays (measured:
+  a constant ring 0.00144 to 0.00096, a changing ring 0.00098 unchanged). No value changes.
+
+### Stereo
+
+- `binocular_disparity_ms` (and `binocular_distance_ms` through it) warns (`RuntimeWarning`) when the
+  scene may reach past `max_disp`. Pixels with a larger disparity get a wrong disparity or none,
+  with no error: on a real pair, 63 % of the pixels were more than 2 px off at the default of 32
+  and 14 % at 80. The warning fires when more than 0.5 % of the left disparities, in the columns
+  where every disparity can be looked up, sit at `max_disp` itself; the result has that share as a
+  new key `at_max_fraction`. Disparities are unchanged.
+
+### Optical drawings
+
+- `lens_element_drawing` warns (`RuntimeWarning`) when the chamfer does not fit in the edge
+  thickness: a single lens whose edge is thinner than its two chamfers, or the front or back lens
+  of a cemented group whose edge is thinner than its one chamfer. Before, the chamfer lines of the
+  drawing crossed with no word (for example the third lens of a textbook Cooke triplet, edge
+  0.137 mm against two chamfers of 0.2 mm). The warning names the edge and the largest
+  `chamfer_mm` that fits; the drawing is unchanged.
+
+### Maturity ledger
+
+- The "validated on public real data" stage now also needs the real-data example to call at least
+  one of the capability's operators. Before, an example that read real data was enough: the
+  inner-diameter capability got the stage from the coin example, which uses none of its four
+  operators. Each real-data example in `docs/maturity.json` gains `capability_ops_used`. The
+  inner-diameter capability moves down to `verified-synthetic`; the other nine stay.
+  `docs/MATURITY.md` and `docs/maturity.json` need regenerating with `tools/gen_maturity.py`.
+
 ## Unreleased (1.3.6)
 
 ### Defaults that changed since 1.3.5
