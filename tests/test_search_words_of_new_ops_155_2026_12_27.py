@@ -1,4 +1,4 @@
-"""The operators of 1.3.6 and 1.3.7 answer a request in everyday words, and a question about 3-D files does not fail."""
+"""The operators of 1.3.6 to 1.3.8 answer a request in everyday words, and a question about 3-D files does not fail."""
 import json
 import os
 
@@ -8,7 +8,7 @@ import fullseye
 import fullseye_view_words
 
 ASKED = []
-for _name in ("search_words_new_ops_136.json", "search_words_new_ops_137.json"):
+for _name in ("search_words_new_ops_136.json", "search_words_new_ops_137.json", "search_words_new_ops_138.json"):
     with open(os.path.join(os.path.dirname(__file__), "data", _name), encoding="utf-8") as _fh:
         ASKED += json.load(_fh)["asked"]
 
