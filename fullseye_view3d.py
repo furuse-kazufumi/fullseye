@@ -107,6 +107,25 @@ def _number(v, digits=4):
     return f"{v:.{digits}g}" if abs(v) >= 1e-4 else f"{v:.{digits - 2}e}"
 
 
+def _digits(values, least, parts=1000):
+    """So many digits tell *parts* steps between the smallest and the largest of *values*: 100000001 of 100000000 to 100000002 is not 1e+08."""
+    low, high = min(map(float, values)), max(map(float, values))
+    top, span = max(abs(low), abs(high)), high - low
+    if not (math.isfinite(top) and span > 0):
+        return least
+    return min(max(least, math.ceil(math.log10(top / span) + math.log10(parts))), 17)
+
+
+def _shortest(value, storage):
+    """The number with the fewest decimals that cannot be told from *value*, which is known to within *storage*: 12.3 and not
+    12.300000190734863, but all digits of 1000000.375."""
+    value = float(value)
+    for n in range(0, 16):
+        if abs(round(value, n) - value) <= 0.5 * storage:
+            return round(value, n) + 0.0
+    return value
+
+
 def _numeric(a, name):
     """*a* as an array of real numbers; ValueError for text, objects and complex numbers."""
     try:
@@ -530,8 +549,9 @@ def _told(m):
     """What an item holds in one line, and what was left out or thinned (the agent passes this on to the person)."""
     unit, note = " " + m["unit"] if m["unit"] else "", []
     if m["what"] == "height":
-        text = "%s %d x %d, %.5g to %.5g%s" % ("depth map" if m.get("down") else "height map", m["shape"][1], m["shape"][0],
-                                               *m["heights"], unit)
+        n = _digits(m["heights"], 5)
+        text = "%s %d x %d, %.*g to %.*g%s" % ("depth map" if m.get("down") else "height map", m["shape"][1], m["shape"][0],
+                                               n, m["heights"][0], n, m["heights"][1], unit)
         if m["every"] > 1:
             note.append("1 of %d rows and columns is drawn" % m["every"])
     else:
@@ -575,17 +595,32 @@ def _colour_arrays(parts, options, meta, rows, what, at=None):
         if options.get("labels") and not (np.isfinite(v).all() and (v == np.rint(v)).all()):
             raise ValueError("labels: the values are not whole numbers, so they cannot be the numbers of groups")
         if v.dtype.kind in "biu" or options.get("labels"):
-            v = v.astype(np.int64)
+            v = _whole(v)
             names = np.unique(v)
             if options.get("labels") or len(names) <= 256 and "limits" not in options and "cmap" not in options:
                 meta.update(colour="groups", groups=int((names >= 0).sum()))
-                return {"values": np.clip(v, -1, 2 ** 31 - 1).astype(np.int32)}
-        meta.update(colour="values", limits=_span(v.astype(np.float64), options.get("limits")))
-        return {"values": v.astype(np.float32)}
+                small = not len(names) or -2 ** 31 <= int(names[0]) and int(names[-1]) < 2 ** 31
+                return {"values": v.astype(np.int32) if small else v}
+        numbers = v.astype(np.float64)
+        meta.update(colour="values", limits=_span(numbers, options.get("limits")))
+        if v.dtype.kind in "iu" and len(v) and max(abs(int(v.min())), abs(int(v.max()))) > 2 ** 53:
+            return {"values": v}                                           # float64 cannot hold these numbers
+        return {"values": v.astype(np.float32) if v.dtype.kind == "f" and v.dtype.itemsize <= 4 else numbers}
     meta["colour"] = "plain" if what == "a mesh" else "height"
     if "limits" in options:
         meta["limits"] = _span(np.zeros(0), options["limits"])
     return {}
+
+
+def _whole(v):
+    """Numbers of groups as whole numbers of 64 bits, none of them changed."""
+    if v.dtype.kind == "f" and v.size:
+        if float(v.min()) < -2.0 ** 63 or float(v.max()) >= 2.0 ** 64 or float(v.min()) < 0 and float(v.max()) >= 2.0 ** 63:
+            raise ValueError("labels: the numbers of groups must fit into 64 bits; these go from %g to %g" % (v.min(), v.max()))
+        return v.astype(np.uint64 if float(v.max()) >= 2.0 ** 63 else np.int64)
+    if v.dtype.kind == "u" and v.size and int(v.max()) >= 2 ** 63:
+        return v.astype(np.uint64)
+    return v.astype(np.int64)
 
 
 def _bounds(P, meta):
@@ -808,7 +843,7 @@ def check(item):
         if ok and "rgb" in a:
             ok = a["rgb"].dtype == np.uint8 and a["rgb"].shape == (first.shape + (3,) if what == "height" else (n, 3))
         if ok and "values" in a:
-            ok = a["values"].shape == (n,) and a["values"].dtype.kind in "if"
+            ok = a["values"].shape == (n,) and a["values"].dtype.kind in "iuf"
     except (KeyError, TypeError, ValueError, AttributeError, IndexError):
         ok = False
     if not ok:
@@ -866,7 +901,7 @@ class Camera(NamedTuple):
                                             (self.pan[0] * ratio, self.pan[1] * ratio), m)
             ok = None
         else:
-            xy, z, ok = studio.viewer3d_project_persp(P, self.turn(), self.eye, self.fov, m, near=1e-3 * self.radius)
+            xy, z, ok = studio.viewer3d_project_persp(P, self.turn(), self.eye, self.fov, m, near=self.near())
             z = -1.0 / np.where(ok, z, 1.0)              # straight lines stay straight in 1/z, not in z
         return xy[:, 0] + 0.5 * (w - m), xy[:, 1] + 0.5 * (h - m), z, ok
 
@@ -874,13 +909,62 @@ class Camera(NamedTuple):
         """Pixels for one unit of the scene (parallel view)."""
         return 0.45 * min(w, h) * self.zoom / self.radius
 
+    def near(self):
+        """Nearer than this to the eye nothing is drawn."""
+        return 1e-3 * self.radius
+
+    def focal(self, w, h):
+        """Distance of the picture from the eye, in its pixels."""
+        return 0.5 * min(w, h) / math.tan(0.5 * math.radians(self.fov))
+
+    def beside(self, P, px, py, w, h, ratio=1.0):
+        """``(right, down, away)``: how far points lie beside the ray through the places *px*, *py* of the picture, in units of the scene.
+        All three are linear in the point, also behind the eye, so the ray meets a triangle where the first two are 0."""
+        R = self.turn()
+        if self.eye is None:
+            v, s = (P - np.asarray(self.center, np.float64)) @ R.T, self.scale(w, h)
+            return v[..., 0] - (px - 0.5 * w - self.pan[0] * ratio) / s, v[..., 1] - (py - 0.5 * h - self.pan[1] * ratio) / s, v[..., 2]
+        v, f = (P - np.asarray(self.eye, np.float64)) @ R.T, self.focal(w, h)
+        return v[..., 0] - (px - 0.5 * w) / f * v[..., 2], v[..., 1] - (py - 0.5 * h) / f * v[..., 2], v[..., 2]
+
 
 def _far_first(z):
-    """Order from far to near. 16 bits tell well enough what is in front, and numpy sorts them in linear time."""
+    """Order from far to near; at the same depth the later one is last. The depth is told to 1 part in 2^32, as finely as 32-bit
+    coordinates are known. Depth and number are sorted as one whole number of 64 bits: three times as quick as a stable argsort."""
     lo, hi = float(z.min()), float(z.max())
     if not hi > lo:
         return np.arange(len(z))
-    return np.argsort(((hi - z) * (65535.0 / (hi - lo))).astype(np.uint16), kind="stable")
+    key = ((hi - z) * (4294967295.0 / (hi - lo))).astype(np.uint64)
+    key <<= np.uint64(32)
+    key |= np.arange(len(z), dtype=np.uint64)
+    key.sort()
+    key &= np.uint64(0xFFFFFFFF)
+    return key.view(np.int64)
+
+
+def _seen(flat, depth, size, slack, inverse):
+    """Which fragment is seen at each of *size* pixels, -1 where there is none.
+
+    First an order in 16 bits, which numpy sorts in linear time. Where that has put something in front that is farther away than
+    another fragment, by more than *slack*, the depth itself decides. Within *slack* (what is lost by 32-bit coordinates) the later
+    triangle wins as a whole; two triangles in one place would be speckled otherwise. *inverse*: depth is -1 / distance."""
+    out = np.full(size, -1, np.int32)
+    lo, hi = float(depth.min()), float(depth.max())
+    if not hi > lo:
+        out[flat] = np.arange(len(flat), dtype=np.int32)
+        return out
+    o = np.argsort(((hi - depth) * (65535.0 / (hi - lo))).astype(np.uint16), kind="stable").astype(np.int32)
+    out[flat[o]] = o
+    shown = depth[out[flat]]
+    if inverse:
+        hidden = np.flatnonzero(depth < shown)
+        hidden = hidden[depth[hidden] < shown[hidden] - slack * shown[hidden] ** 2]
+    else:
+        hidden = np.flatnonzero(depth < shown - slack)
+    if hidden.size:
+        hidden = hidden[np.argsort(-depth[hidden], kind="stable")]
+        out[flat[hidden]] = hidden
+    return out
 
 
 def raster_points(x, y, z, w, h, dot=2, ok=None):
@@ -896,23 +980,23 @@ def raster_points(x, y, z, w, h, dot=2, ok=None):
     W = w + 2 * pad
     out = np.full((h + 2 * pad) * W, -1, np.int32)
     if at.size:
-        o = at[_far_first(z[at])]
-        base = (row[o].astype(np.int64) + pad) * W + col[o].astype(np.int64) + pad
-        o = o.astype(np.int32)
+        order = _far_first(z[at] if ok is None else -1.0 / z[at])           # in perspective z is -1 / distance
+        base = ((row[at] + pad) * W + col[at] + pad)[order].astype(np.int64)      # whole numbers, exact in float64
+        o = at[order].astype(np.int32)
         r = np.arange(dot) - 0.5 * (dot - 1)
         i, j = np.nonzero(r[:, None] ** 2 + r ** 2 <= 0.25 * dot * dot)
         disc = i * W + j
         for s in range(0, len(o), 400_000):               # whole dots from far to near: the last one written is the nearest
-            out[(base[s:s + 400_000, None] + disc).ravel()] = np.repeat(o[s:s + 400_000], len(disc))
+            out[base[s:s + 400_000, None] + disc] = o[s:s + 400_000, None]
     return out.reshape(h + 2 * pad, W)[pad:pad + h, pad:pad + w]
 
 
-def raster_faces(x, y, z, F, w, h, chunk=2_000_000):
+def raster_faces(x, y, z, F, w, h, chunk=2_000_000, slack=0.0, inverse=False):
     """Which triangle is seen at every pixel: (h, w) row numbers of F, -1 where there is none; and the numbers of the triangles
     that are seen exactly from the side.
 
     A pixel belongs to a triangle when its centre lies inside or on the edge. Every row of a triangle is one run of pixels,
-    whose two ends follow from the edges; nothing outside a triangle is looked at."""
+    whose two ends follow from the edges; nothing outside a triangle is looked at. *slack*, *inverse*: see :func:`_seen`."""
     out = np.full(h * w, -1, np.int32)
     ax, bx, cx = (x[F[:, i]] - 0.5 for i in range(3))
     ay, by, cy = (y[F[:, i]] - 0.5 for i in range(3))
@@ -959,13 +1043,11 @@ def raster_faces(x, y, z, F, w, h, chunk=2_000_000):
         depth = first[run] + ((last - first) / np.maximum(m - 1, 1))[run] * along
         flat = (row.astype(np.int64) * w + i0)[run] + along
         t = t[run]
-        o = _far_first(depth)
-        if nearest is None:
-            out[flat[o]] = t[o]
-            continue
-        winner = np.full(h * w, -1, np.int64)
-        winner[flat[o]] = o
+        winner = _seen(flat, depth, h * w, slack, inverse)
         pix = np.flatnonzero(winner >= 0)
+        if nearest is None:
+            out[pix] = t[winner[pix]]
+            continue
         pix = pix[depth[winner[pix]] < nearest[pix]]
         nearest[pix], out[pix] = depth[winner[pix]], t[winner[pix]]
     return out.reshape(h, w), np.flatnonzero(~seen)
@@ -984,6 +1066,13 @@ def raster_lines(x, y, z, F, at, index, dot):
     t = np.repeat(row, n)
     f = (np.arange(len(t)) - np.repeat(np.cumsum(n) - n, n)) / np.maximum(n[t] - 1, 1)
     x, y, z = (v[row, a][t] + (v[row, b] - v[row, a])[t] * f for v in (X, Y, Z))
+    c = 3 - a - b                                                          # the way over the third corner may be nearer
+    c = np.where((c == a) | (c == b) | (c > 2), a, c)
+    whole = along[row, b] - along[row, a]
+    part = np.where(whole > 0, (along[row, c] - along[row, a]) / np.where(whole > 0, whole, 1.0), 0.0)[t]
+    first, second = f <= part, (f - part) / np.where(part < 1, 1 - part, 1.0)
+    za, zb, zc = (Z[row, i][t] for i in (a, b, c))
+    z = np.minimum(z, np.where(first, za + (zc - za) * f / np.where(part > 0, part, 1.0), zc + (zb - zc) * second))
     lines = raster_points(x, y, z, w, h, dot)
     solid, r = index >= 0, dot + 1
     for axis in (0, 1):                                                    # r pixels larger on all sides
@@ -1228,11 +1317,17 @@ class Scene:
 
     def _draw_faces(self, rgb, cam, w, h, ratio, wire, plain):
         x, y, z, ok = cam.project(self.P, w, h, ratio)
-        F, number = self.F, None
-        if ok is not None:                                                  # walking: a triangle that reaches behind the eye is left out
-            number = np.flatnonzero(ok[F].all(axis=1))
+        F, number, slack = self.F, None, 2.0 ** -22 * self.radius            # 32-bit coordinates tell no smaller difference in depth
+        if ok is not None:                                                  # walking: of a triangle that reaches behind the eye, the part before it
+            front = ok[F]
+            number = np.flatnonzero(front.all(axis=1))
+            part = np.flatnonzero(front.any(axis=1) & ~front.all(axis=1))
             F = F[number]
-        index, edge_on = raster_faces(x, y, z, F, w, h)
+            if part.size:
+                (u, v, d), which = self._before_eye(cam, part, front[part], w, h)
+                F = np.concatenate([F, np.arange(len(x), len(x) + len(u)).reshape(-1, 3)])
+                x, y, z, number = np.concatenate([x, u]), np.concatenate([y, v]), np.concatenate([z, d]), np.concatenate([number, which])
+        index, edge_on = raster_faces(x, y, z, F, w, h, slack=slack, inverse=ok is not None)
         if ok is None and edge_on.size:
             raster_lines(x, y, z, F, edge_on, index, max(1, round(1.6 * ratio)))
         flat = np.flatnonzero(index >= 0)
@@ -1247,7 +1342,10 @@ class Scene:
             colour = self.rgb[f].astype(np.float32)
         if by_corner or wire or self.smooth is not None:
             tri = self.F[f]
-            b, edge = _inside(x, y, tri, flat % w + 0.5, flat // w + 0.5)
+            if ok is None:
+                b, edge = _inside(x, y, tri, flat % w + 0.5, flat // w + 0.5)
+            else:
+                b, edge = self._inside_walk(cam, tri, flat % w + 0.5, flat // w + 0.5, w, h, wire)
             if by_corner:
                 colour = sum(b[i][:, None] * self.rgb[tri[:, i]] for i in range(3))
             if self.smooth is not None:
@@ -1258,6 +1356,126 @@ class Scene:
             bright = bright * np.where(edge < 0.55 * ratio, 0.45, 1.0)
         rgb.reshape(-1, 3)[flat] = np.clip(colour * bright[:, None], 0, 255)
         return index
+
+    def _before_eye(self, cam, part, front, w, h):
+        """The triangles *part* cut off just before the eye: ``(x, y, z)`` of the new corners, three for each piece, and the number of
+        the triangle of each piece. *front*: which corners lie before the eye."""
+        near, f = cam.near(), cam.focal(w, h)
+        V = (self.P[self.F[part]] - np.asarray(cam.eye, np.float64)) @ cam.turn().T
+        one = front.sum(axis=1) == 1
+        first = np.where(one, front.argmax(axis=1), (~front).argmax(axis=1))      # the corner that is alone on its side of the cut
+        row = np.arange(len(part))
+        a, b, c = (V[row, (first + i) % 3] for i in range(3))
+
+        def cut(p, q):
+            t = (near - p[:, 2]) / (q[:, 2] - p[:, 2])
+            out = p + t[:, None] * (q - p)
+            out[:, 2] = near
+            return out
+        ab, ac = cut(a, b), cut(a, c)
+        two = ~one
+        pieces = np.concatenate([np.stack([a, ab, ac], 1)[one], np.stack([ab, b, c], 1)[two], np.stack([ab, c, ac], 1)[two]]).reshape(-1, 3)
+        z = pieces[:, 2]
+        return ((pieces[:, 0] * f / z + 0.5 * w, pieces[:, 1] * f / z + 0.5 * h, -1.0 / z),
+                np.concatenate([part[one], part[two], part[two]]))
+
+    def _inside_walk(self, cam, tri, px, py, w, h, wire):
+        """:func:`_inside` in perspective, where the weights on the picture are not those in space; also right for a triangle that
+        reaches behind the eye."""
+        V, f = (self.P - np.asarray(cam.eye, np.float64)) @ cam.turn().T, cam.focal(w, h)
+        dx, dy = (px - 0.5 * w) / f, (py - 0.5 * h) / f
+        X, Y, Z = ([V[:, k][tri[:, i]] for i in range(3)] for k in range(3))
+        gx, gy = [u - dx * d for u, d in zip(X, Z)], [v - dy * d for v, d in zip(Y, Z)]
+        b = [gx[i] * gy[j] - gx[j] * gy[i] for i, j in ((1, 2), (2, 0), (0, 1))]
+        edge = None
+        if wire:                                                            # b = 0 is the edge opposite to a corner: a line in the picture
+            edge = np.min([np.abs(v) * f / np.maximum(np.hypot(Y[i] * Z[j] - Y[j] * Z[i], X[j] * Z[i] - X[i] * Z[j]), 1e-300)
+                           for v, (i, j) in zip(b, ((1, 2), (2, 0), (0, 1)))], axis=0)
+        total = b[0] + b[1] + b[2]
+        total = np.where(total != 0, total, 1.0)
+        return [np.clip(v / total, 0.0, 1.0).astype(np.float32) for v in b], edge
+
+    def _on_triangle(self, i, cam, w, h, ratio, px, py):
+        """The place in the scene where the ray through a place of the picture meets triangle *i*. Of a triangle that is seen from the
+        side, the nearest point of it on the line that is drawn."""
+        C = self.P[self.F[i]].astype(np.float64)
+        gx, gy, away = cam.beside(C, px, py, w, h, ratio)
+        b = np.array([gx[j] * gy[k] - gx[k] * gy[j] for j, k in ((1, 2), (2, 0), (0, 1))])
+        total, near = b.sum(), -math.inf if cam.eye is None else cam.near()
+        if total != 0 and np.abs(b).sum() > 1e-12 * float(np.hypot(gx, gy).max()) ** 2:
+            b = b / total
+            if b.min() >= -1e-9 and b @ away >= near * (1 - 1e-6):
+                b = np.maximum(b, 0.0)
+                return b / b.sum() @ C
+        found = []                                                          # (how far beside, how far away, point) on the edges
+        for one, other in ((gx, gy), (gy, gx)):
+            for j, k in ((0, 1), (1, 2), (2, 0)):
+                if one[j] != one[k] and min(one[j], one[k]) <= 0 <= max(one[j], one[k]):
+                    t = one[j] / (one[j] - one[k])
+                    far = away[j] + t * (away[k] - away[j])
+                    if far >= near:
+                        off = abs(other[j] + t * (other[k] - other[j]))
+                        found.append((off if cam.eye is None else off / far, far, C[j] + t * (C[k] - C[j])))
+        if not found:                                                       # beside the end of the line, or the line is a point
+            found = [(math.hypot(gx[j], gy[j]) / (1.0 if cam.eye is None else away[j]), away[j], C[j]) for j in range(3) if away[j] > near]
+        pixel = 1.0 / cam.scale(w, h) if cam.eye is None else 1.0 / cam.focal(w, h)
+        least = min(v[0] for v in found)
+        return min((v for v in found if v[0] <= least + 1e-3 * pixel), key=lambda v: v[1])[2]
+
+    def again(self, hit):
+        """A place that was marked in an earlier content, with what this content has there; None where a height map has nothing.
+
+        The place stays. A value is told only when a point, or a triangle with a value of its own, lies exactly there."""
+        at, out = [float(v) for v in hit["at"]], {}
+        if self.what == "height":
+            z, k, (dx, dy, _) = self.arrays["z"], self.meta["every"], self.meta["spacing"]
+            q, r = at[0] / (dx * k), at[1] / (dy * k)
+            rows, cols = z.shape
+            if not (-1e-6 <= q <= cols - 1 + 1e-6 and -1e-6 <= r <= rows - 1 + 1e-6):
+                return None
+            i, j = min(max(int(r), 0), rows - 2), min(max(int(q), 0), cols - 2)
+            u, v = min(max(q - j, 0.0), 1.0), min(max(r - i, 0.0), 1.0)
+            a, b, c, d = (float(n) for n in (z[i, j], z[i, j + 1], z[i + 1, j + 1], z[i + 1, j]))
+            parts = ((1 - v, a), (v - u, d), (u, c)) if v >= u else ((1 - u, a), (u - v, b), (v, c))       # as in _height_mesh
+            height = sum(n * m for n, m in parts if n > 1e-9)
+            if not math.isfinite(height):
+                return None
+            at[2] = float(self.origin[2] + height)
+            r, c = self._sample(at[0], at[1])
+            out.update(column=c * self.meta["every"], row=r * self.meta["every"])
+        p = self.place(at)
+        out.update(at=at, scene=p)
+        if self.what != "height" and "values" in self.arrays and (self.F is None or self.meta.get("by_face")):
+            i = self._sample_at(p, hit.get("point", hit.get("triangle", -1)))
+            if i >= 0:
+                out["point" if self.F is None else "triangle"] = i
+                out["value"] = self.arrays["values"][i].item()
+        return out
+
+    def _sample_at(self, p, hint):
+        """The point, or the triangle, that lies exactly at *p* (as exactly as 32-bit coordinates tell); -1 for none. *hint* is asked first."""
+        near, n = 2.0 ** -21 * max(self.radius, float(np.linalg.norm(p))), len(self.P if self.F is None else self.F)
+
+        def away(rows):
+            if self.F is None:
+                return np.linalg.norm(self.P[rows] - p, axis=1)
+            a, b, c = (self.P[self.F[rows, i]].astype(np.float64) for i in range(3))
+            u, v, q = b - a, c - a, p - a
+            m = np.cross(u, v)
+            size = np.maximum(np.einsum("ij,ij->i", m, m), 1e-300)
+            s, t = np.einsum("ij,ij->i", np.cross(q, v), m) / size, np.einsum("ij,ij->i", np.cross(u, q), m) / size
+            s, t = np.clip(s, 0, 1), np.clip(t, 0, 1)
+            over = np.maximum(s + t, 1.0)
+            return np.linalg.norm(q - (s / over)[:, None] * u - (t / over)[:, None] * v, axis=1)
+        if 0 <= hint < n and away(np.array([hint]))[0] <= near:
+            return int(hint)
+        best, at = near, -1
+        for s in range(0, n, 500_000):
+            d = away(np.arange(s, min(s + 500_000, n)))
+            i = int(d.argmin())
+            if d[i] <= best and (at < 0 or d[i] < best):
+                best, at = float(d[i]), s + i
+        return at
 
     def data(self, p):
         """Numbers of the user for a point in the axes of the picture."""
@@ -1297,11 +1515,7 @@ class Scene:
         if self.F is None:
             p, out["point"] = self.P[i].astype(np.float64), i
         else:
-            tri = self.F[i]
-            x, y, _, _ = cam.project(self.P[tri], w, h, ratio)
-            b, _ = _inside(x, y, np.arange(3)[None], np.array([col + 0.5]), np.array([row + 0.5]))
-            p = sum(float(b[k][0]) * self.P[tri[k]].astype(np.float64) for k in range(3))
-            out["triangle"] = i
+            p, out["triangle"] = self._on_triangle(i, cam, w, h, ratio, int(col) + 0.5, int(row) + 0.5), i
         at = self.data(p)
         out["at"], out["scene"] = [float(v) for v in at], p
         if self.what == "height":
@@ -1470,7 +1684,7 @@ def _between(value, low, high):
     """A number of a scale with as many digits as its steps need."""
     step = abs(high - low) / 4
     digits = max(0, 1 - math.floor(math.log10(step))) if step > 0 else 3
-    return "%.*f" % (digits, value) if abs(value) < 1e7 and digits < 7 else "%.4g" % value
+    return "%.*f" % (digits, value) if abs(value) < 1e7 and digits < 7 else "%.*g" % (_digits((low, high), 4, 40), value)
 
 
 def pane_class(QtWidgets, QtGui, QtCore):
@@ -1657,8 +1871,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 self._center = scene.place(middle)
                 self._zoom, self._one = self._zoom * larger, self._one * larger      # the same number of pixels per unit
                 self._set_middle()
-                if self.mark is not None:
-                    self.mark = {**self.mark, "scene": scene.place(self.mark["at"])}
+                self.mark, self._before = (None if v is None else scene.again(v) for v in (self.mark, self._before))
             else:
                 self.fitted, self.mark, self.mode, self._fp = scene, None, "fit", False
                 self._bar = bool(scene.scale)                              # a step without a colour scale must not move the others
@@ -1675,11 +1888,12 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 return {}
             m = self.scene.meta
 
-            def short(values):
-                return [float("%.6g" % v) for v in values]
+            def short(values, apart=False):
+                n = _digits(values, 6) if apart else 6
+                return [float("%.*g" % (n, v)) for v in values]
             if m["what"] == "height":
                 out = {"content": "depth map" if m.get("down") else "height map", "samples": [m["shape"][1], m["shape"][0]],
-                       "heights": short(m["heights"]), "exaggerated": float("%.6g" % self.scene.stretch),
+                       "heights": short(m["heights"], True), "exaggerated": float("%.6g" % self.scene.stretch),
                        **({"origin": "lower"} if m.get("rows_up") else {})}
             else:
                 out = {"content": m["what"], "points": m["points"]}
@@ -1691,7 +1905,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             out["colour"] = {"given": "as given", "groups": "%d groups" % m.get("groups", 0), "values": "values",
                              "height": "height"}.get(m["colour"], "one colour")
             if self.scene.scale:
-                out["scale"] = short(sorted(self.scene.scale[1:3]))
+                out["scale"] = short(sorted(self.scene.scale[1:3]), True)
             if m.get("left_out"):
                 out["left_out"] = m["left_out"]
             if m.get("volume"):
@@ -1715,8 +1929,16 @@ def pane_class(QtWidgets, QtGui, QtCore):
         def marked(self):
             if self.mark is None:
                 return None
-            return {"point": [float("%.7g" % v) for v in self.mark["at"]],
+            return {"point": [float(v) for v in self.mark["at"]],
                     **{k: self.mark[k] for k in ("value", "column", "row") if k in self.mark}}
+
+        def mark_words(self):
+            """The marked place for the person: only digits that the content really has."""
+            return ["%.15g" % v for v in self._short_place(self.mark["at"])]
+
+        def _short_place(self, at):
+            half = [0.5 * v for v in self.scene.meta["size"]]
+            return [_shortest(v, 2.0 ** -23 * max(h, 1e-300)) for v, h in zip(at, half)]
 
         def release(self):
             for timer in (self._fine_timer, self._wheel_timer, self._move_timer):
@@ -1802,9 +2024,9 @@ def pane_class(QtWidgets, QtGui, QtCore):
             out = {"mode": "walk" if self._fp else self.mode, "view": "%g,%g,%g" % (round(yaw, 1), round(pitch, 1), roll) if roll else view_word(yaw, pitch),
                    **({"roll": roll} if roll else {}), "yaw": round(yaw, 1) % 360.0,
                    "pitch": round(pitch, 1) + 0.0,
-                   "at": [float("%.6g" % v) for v in self.scene.data(self._eye if self._fp else self._center)]}
+                   "at": [_shortest(v, 2e-6 * self._radius) for v in self.scene.data(self._eye if self._fp else self._center)]}
             if self._about is not None:
-                out["pivot"] = self._about if isinstance(self._about, str) else ",".join("%g" % v for v in self._about)
+                out["pivot"] = self._about if isinstance(self._about, str) else ",".join("%.15g" % v for v in self._about)
             if not self._fp:
                 out["zoom"] = float("%.3g" % (self._zoom / self._one))
             return {k: v for k, v in out.items() if v is not None}
@@ -2157,7 +2379,11 @@ def pane_class(QtWidgets, QtGui, QtCore):
             words = ", ".join("%s=%.*f" % (n, min(max(0, -math.floor(math.log10(step))), 9), v) for n, v in zip("xyz", hit["at"]))
             if m["unit"] and m.get("unit_xy") != "px":
                 words += " " + m["unit"]
-            return words + (": %.5g" % hit["value"] if "value" in hit else "")
+            return words + (": " + self._value_words(hit["value"]) if "value" in hit else "")
+
+        def _value_words(self, value, least=5):
+            """A value with as many digits as tell it from its neighbours on the colour scale; whole numbers complete."""
+            return "%d" % value if isinstance(value, int) else "%.*g" % (_digits(self.scene.meta.get("limits") or (value, value), least), value)
 
         # -- mouse and keys ------------------------------------------------------------ #
         def _under(self, x, y):
@@ -2301,7 +2527,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 hit = self.cursor or self.mark
                 if hit is None:
                     raise ValueError("no position: point at the object or click a point first")
-                data.setText("x=%.7g y=%.7g z=%.7g" % tuple(hit["at"]) + (" value=%.7g" % hit["value"] if "value" in hit else ""))
+                data.setText("x=%.15g y=%.15g z=%.15g" % tuple(self._short_place(hit["at"]))
+                             + (" value=" + self._value_words(hit["value"], 7) if "value" in hit else ""))
             elif what in ("picture", "visible", "light"):
                 out, space = self.picture(light=what == "light"), QtCore.QBuffer()
                 data.setImageData(out)

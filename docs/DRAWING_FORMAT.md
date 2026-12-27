@@ -32,7 +32,8 @@ Roles give the colours for light and dark: node, group, accent, ok, warn, error,
 is the same in both. Steps: elements of later steps are grey, those of the present step marked, elements in no step stay (a line in no step waits for its ends).
 
 Limits: 50,000 elements, numbers within ±10,000,000 and finite, a text up to 4,000 characters. Unknown fields are an error, so that a wrong name is
-noticed; a field of your own begins with `x-`. A reader refuses another `version`.
+noticed; a field of your own begins with `x-`. Such fields may stand in the drawing itself, in an element, a step, the axis and a signal; they are kept
+(`extra` in Python) and written again. A reader refuses another `version`.
 
 `text_width(text, size, bold, mono)` estimates a width without a font, for layouts.
 
