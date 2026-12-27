@@ -1,8 +1,8 @@
 # Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
-"""formula_report — 測った値を式に入れ、画像に置き、Word・PowerPoint・HTML に編集できる式で書き出す。
+"""measured_formula_report — 測った値を式に入れ、画像に置き、Word・PowerPoint・HTML に編集できる式で書き出す。
 Put measured values into formulas, place them on the picture and write Word, PowerPoint and HTML files with editable equations.
 
-    py -3.11 examples/formula_report.py [OUTPUT_FOLDER]
+    py -3.11 examples/measured_formula_report.py [OUTPUT_FOLDER]
 
 【この例が示すこと / What it shows】
   1. 部品の画像から穴の面積と円の当てはめを測る(``blob_features``、``fit_circle``)
@@ -41,7 +41,7 @@ def part(size=(260, 420), centre=(130.0, 90.0)):
 
 
 def main(folder=None):
-    folder = folder or tempfile.mkdtemp(prefix="formula_report_")
+    folder = folder or tempfile.mkdtemp(prefix="measured_formula_")
     os.makedirs(folder, exist_ok=True)
     img, hole = part()
     features = blob2d.blob_features((hole > 0.5).astype(int))

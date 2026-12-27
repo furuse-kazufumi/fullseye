@@ -132,7 +132,7 @@ _CATALOG = {
     ],
     # 数式(1.3.8、仮)。式は LaTeX の文字列、値は {記号: 値} の表
     "formula": [
-        ("formula_image", "formula", ["text"], "image2d"),
+        ("formula_image", "formula", ["text"], "rgba"),
         ("formula_svg", "formula", ["text"], "text"),
         ("formula_mathml", "formula", ["text"], "text"),
         ("op_formula", "formula", ["text"], "table"),
