@@ -327,6 +327,34 @@ def _said_of_suspects(who: Mapping, n: int, limit: str = "") -> list:
                else "look at them and call again without those that are not good")]
 
 
+def _unmeasured(rest: np.ndarray, own: np.ndarray, shrink: float) -> tuple:
+    """Items without any spread in the rows *rest*, and which of the rows *own* differ from these where they do not vary at all.
+
+    Whether the others vary is asked of the others alone. How far off the row is must not decide it: next to a reading of 18230 a true spread of 0.08
+    around 10 looks like none. "None" means for an item: within the rounding of its values, as for an item that is constant in all good parts; for a
+    sum of items (``y - 4 x``): less than the share _EXACT of the variance, as for an item that is computed from the others.
+
+    With shrinking, sums are looked at only when there are enough different rows to have a spread in every direction; with fewer, some sum is always
+    constant by chance, and that is what the shrinking is for. With ``shrink`` 1 every item is measured on its own and no sum counts.
+    """
+    scale = 1e-9 * np.maximum(np.abs(rest).max(0), np.abs(own).max(0))
+    mean, sd = rest.mean(0), rest.std(0, ddof=1)
+    flat = sd <= scale
+    lost = (flat & (np.abs(own - mean) > scale)).any(1)
+    p = int((~flat).sum())
+    if p > 1 and shrink < 1 and (not shrink or len(np.unique(rest, axis=0)) > p):
+        z, u = ((x[:, ~flat] - mean[~flat]) / sd[~flat] for x in (rest, own))
+        _, size, way = np.linalg.svd(z, full_matrices=len(z) < p)
+        squares = np.zeros(p)
+        squares[:len(size)] = size ** 2
+        none = squares < _EXACT * (len(z) - 1)
+        if none.any():
+            off = (u @ way[none].T) ** 2
+            least = np.maximum(squares[none] / _EXACT, np.maximum(_EXACT, 1e-12 * (u ** 2).sum(1))[:, None])      # more than the rounding of the row
+            lost |= (off > least).any(1)
+    return flat, lost
+
+
 class _Space:
     """Mean, spread and (shrunk) correlation of good rows for the usable items; everything else is a note."""
 
@@ -474,8 +502,8 @@ class _Space:
         """``md_sq`` of every good row from the unit space of the *other* good rows: what a new good part will have.
 
         Without shrinking this follows from the distance itself, no matrix is inverted again (Sherman and Morrison); otherwise in ten parts.
-        ``nan`` where the others do not vary in some direction in which the row differs from them: there is nothing to measure it against, and
-        what a division by the rounding gives (4.8e12) must not become a limit.
+        ``nan`` where the others do not vary in some direction in which the row differs from them (see :func:`_unmeasured`): there is nothing to
+        measure it against, and neither what a division by the rounding gives (4.8e12) nor the share of the shrinking may become a limit.
         """
         n, y = self.n, self.rows
         if not self.shrink and (n > self.p + 2 or n == self.p + 2 > 10):          # as few rows as that, and in parts: no inverse is left
@@ -483,20 +511,29 @@ class _Space:
             c = n / (n - 1)
             left = 1 - c * q                                               # share of the variance in the direction of the row that the others have
             out = c * c * (n - 2) * q / np.maximum(left, 1e-12) / self.p
-            out[left < _EXACT] = np.nan
+            for i in np.flatnonzero(left < 1e-6):                          # hardly anything left of the difference: straight from the others
+                out[i] = self._by_others(np.array([i]))[0]
             return out
         out = np.empty(n)
         order = np.random.default_rng(0).permutation(n)
         for part in np.array_split(order, min(n, 10)):
-            rest = np.setdiff1d(order, part)
-            mean, std, corr, _, _, _ = _mt_unit_space(y[rest], self.op)
-            inv = np.linalg.inv((1 - self.shrink) * corr + self.shrink * np.eye(self.p)) if self.shrink else np.linalg.pinv(corr)
-            out[part] = _mt_md(y[part], mean, np.asarray(std).reshape(-1), inv) ** 2
-            m, off = len(rest), np.abs(y[part] - mean)
-            own, all_ = off ** 2 * m / (m + 1), y[rest].var(0) * m         # what the row adds to the squares of an item, and what the others have
-            lost = (all_ < _EXACT * (all_ + own)) | (y[rest].std(0) <= 1e-9 * np.abs(y[rest]).max(0))
-            out[part[(lost & (off > 1e-9 * np.abs(y[rest]).max(0))).any(1)]] = np.nan
+            out[part] = self._by_others(part)
+            if len(part) > 1:                                              # the rows held back together may be the ones that can measure each other
+                for i in part[np.isnan(out[part])]:
+                    out[i] = self._by_others(np.array([i]))[0]
         return out
+
+    def _by_others(self, part) -> np.ndarray:
+        """``md_sq`` of the good rows *part* from the unit space of all the others; nan where these cannot measure it."""
+        rest, own = np.delete(self.rows, part, 0), self.rows[part]
+        flat, lost = _unmeasured(rest, own, self.shrink)
+        if flat.any():                                                     # an item without a spread has no say, whatever its unit
+            rest, own = np.where(flat, 0.0, rest), np.where(flat, 0.0, own)
+        mean, std, corr, _, _, _ = _mt_unit_space(rest, self.op)
+        inv = np.linalg.inv((1 - self.shrink) * corr + self.shrink * np.eye(self.p)) if self.shrink else np.linalg.pinv(corr)
+        d = _mt_md(own, mean, np.asarray(std).reshape(-1), inv) ** 2
+        d[lost] = np.nan
+        return d
 
     def answer(self) -> dict:
         own = _mt_md(self.rows, self.mean, self.std, self.inv) ** 2
@@ -839,6 +876,15 @@ def _choose(s: _Space, bad: np.ndarray, repeats: int) -> list:
     return np.flatnonzero(_pick(s, bad, a - b, _steady(s, bad, plan, a - b, repeats))).tolist()
 
 
+def _with_a_say(s: _Space, t: "_Table", b) -> tuple:
+    """Bad parts that choose the items: those with a value for every item that are not unknown whatever is chosen, being far from all good
+    samples in an item that the distance cannot use. The second answer is False when none is left; the first then has the unknown ones."""
+    y, far = s.straight(t.x[b]), _beyond(s, t)[b]
+    whole = np.isfinite(y).all(1)
+    some = bool((whole & ~far).any())
+    return y[whole & ~far] if some else y[whole], some
+
+
 def _whole(s: _Space, x: np.ndarray) -> np.ndarray:
     y = s.straight(x)
     return y[np.isfinite(y).all(1)]
@@ -857,7 +903,8 @@ def mt_items(table: dict, good: list[int], bad: list[int], items: str | list[str
     table, good, items, turned, shrink, periods, most_missing
         As in :func:`mt_space`.
     bad : list of int
-        Numbers of the bad parts. The gains are about these; a kind of fault that is not among them has no say.
+        Numbers of the bad parts. The gains are about these; a kind of fault that is not among them has no say, nor has a part that is far from all
+        good ones in an item without a spread: it is unknown whatever is chosen (``notes`` says how many).
     repeats : int
         So often the gains are computed again from samples drawn anew (with repetition), to see which signs hold; 5 or more.
     most_items : int, optional
@@ -902,11 +949,18 @@ def mt_items(table: dict, good: list[int], bad: list[int], items: str | list[str
 
 
 def _item_answer(s: _Space, t: _Table, g, b, repeats: int) -> dict:
-    y = _whole(s, t.x[b])
+    y, some = _with_a_say(s, t, b)
     if not len(y):
         raise ValueError("%s: no bad part has a value for every item" % t.op)
-    if len(y) < len(b):
-        t.notes.append("%d bad parts are not used, because a value is missing" % (len(b) - len(y)))
+    whole = len(_whole(s, t.x[b]))
+    if whole < len(b):
+        t.notes.append("%d bad parts are not used, because a value is missing" % (len(b) - whole))
+    if not some:
+        t.notes.append("every bad part is unknown already (far from all good samples in an item that the distance cannot use), so there is nothing to choose "
+                       "the items by: all are kept")
+    elif len(y) < whole:
+        t.notes.append("%d bad parts have no say in the choice of the items: they are far from all good samples in an item that the distance cannot use, and "
+                       "so unknown whatever is chosen" % (whole - len(y)))
     name, plan = _two_level(s.p)
     if s.p == 1:
         name, plan = "none", np.array([[True], [False]])
@@ -915,8 +969,10 @@ def _item_answer(s: _Space, t: _Table, g, b, repeats: int) -> dict:
     gain = a - c
     steady = _steady(s, y, plan, gain, repeats) if s.p > 1 else np.ones(1)
     order = np.argsort(-gain, kind="stable")
-    use = _pick(s, y, gain, steady)
-    if use.all() and not ((gain > 0) & (steady >= _STEADY)).all() and s.p > 1:
+    use = _pick(s, y, gain, steady) if some else np.ones(s.p, bool)
+    if not some:
+        pass
+    elif use.all() and not ((gain > 0) & (steady >= _STEADY)).all() and s.p > 1:
         t.notes.append("all items are kept, also those without a gain: together they set the bad parts farther apart than the ones with a gain do; "
                        "some tell something only as a pair")
     elif gain.max() <= 0:
@@ -1406,8 +1462,8 @@ def _fit_distance(t: _Table, g, b, shrink, cost, allowed, most_missing) -> tuple
     """Unit space with the items worth using, and the limit; what a fold of the check has to do again from the start."""
     s = _build(t, g, shrink, [], most_missing, look=False)
     if len(b):
-        y = _whole(s, t.x[b])
-        if len(y):
+        y, some = _with_a_say(s, t, b)
+        if some:
             chosen = _choose(s, y, _REPEATS)
             if len(chosen) < s.p:
                 s = _narrowed(s, chosen, t, g, shrink)
@@ -1437,15 +1493,16 @@ def _held_back(t, g, b, x, keep, shrink, cost, allowed, terms, folds, most_missi
         return None
     rng = np.random.default_rng(0)
     parts = [np.array_split(rng.permutation(v), k) for v in (g, b)]
-    by_md, by_box, score, seen = (np.zeros(len(x), bool), np.zeros(len(x), bool), np.full(len(x), np.nan), np.zeros(len(x), bool))
+    by_md, by_box, seen = (np.zeros(len(x), bool) for _ in range(3))
+    score = np.full(len(x), np.nan)                                        # nan = no distance; inf = far beyond, or beyond a limit of 0
     for i in range(k):
         test = np.concatenate([parts[0][i], parts[1][i]])
         tg, tb = np.setdiff1d(g, test), np.setdiff1d(b, test)
         s, limit = _fit_distance(t, tg, tb, shrink, cost, allowed, most_missing)
         d = s.md_sq(t.x[test])
         d[_beyond(s, t)[test]] = np.nan
-        score[test] = d / limit
-        with np.errstate(invalid="ignore"):
+        with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+            score[test] = np.where((limit == 0) & (d == 0), 1.0, d / limit)          # a limit of 0 keeps nothing, not even a distance of 0
             by_md[test] = d < limit
         ends = _fit_box(x, keep, tg, tb, cost, terms)
         by_box[test], seen[test] = _inside(x[test], ends), _known(x[test], ends) & ~_far(x[test], _known_ends(t, x, tg, keep))
@@ -1455,9 +1512,9 @@ def _held_back(t, g, b, x, keep, shrink, cost, allowed, terms, folds, most_missi
         by_box[beyond], seen[beyond] = False, False
     from scipy import stats
     a, c = score[g], score[b]
-    a, c = a[np.isfinite(a)], c[np.isfinite(c)]
+    a, c = a[~np.isnan(a)], c[~np.isnan(c)]
     p = float(stats.mannwhitneyu(c, a, alternative="greater").pvalue) if a.size and c.size else math.nan
-    return {"folds": k, "md": by_md, "box": by_box, "p_value": p, "has_md": np.isfinite(score), "has_box": seen}
+    return {"folds": k, "md": by_md, "box": by_box, "p_value": p, "has_md": ~np.isnan(score), "has_box": seen}
 
 
 def _known(x, ends) -> np.ndarray:

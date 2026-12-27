@@ -469,7 +469,7 @@ def patchdist_fit(stack, patch=8, stride=4, scales=(1.0, 2.0, 4.0), groups=("gra
             "dim": int(feats.shape[-1]), "dims": dims, "names": [names[i] for i in dims],
             "grid": mean.shape[:2], "image_shape": tuple(st.shape[1:3]), "colour": st.ndim == 4,
             "patch": spec["patch"], "stride": spec["stride"], "scales": spec["scales"],
-            "groups": spec["groups"], "n_orient": spec["n_orient"], **_scale_of(st, _integer_input(stack))}
+            "groups": spec["groups"], "n_orient": spec["n_orient"], **_scale_of(st, stack)}
 
 
 def patchdist_score(image, model, smooth=4.0):
@@ -479,13 +479,14 @@ def patchdist_score(image, model, smooth=4.0):
     grid of distances ``sqrt((x - mu)' P (x - mu))`` is interpolated (bilinear, between patch
     centres) to the image size and smoothed by a Gaussian of ``smooth`` px (0 = no smoothing).
     Returns ``map`` (H, W; higher = more anomalous), ``grid`` (the raw distances),
-    ``image_score`` (the maximum of the smoothed map), ``smooth`` and ``scale_checked``: whether the
-    pixel scale could be compared with the good images (False for a model saved before 1.3.7, which
-    does not hold it: such a model scores a picture on another scale without a word).
+    ``image_score`` (the maximum of the smoothed map), ``smooth`` and ``scale_checked``: True when the
+    image is seen to be on the pixel scale of the good images. **False = this cannot be told**, so make
+    sure of it yourself: most of the picture is far brighter or darker (the light, a large defect, or
+    12 bit against 8 bit as floats), or the model was saved before 1.3.7 and does not hold the scale.
 
     Raises ``ValueError`` for a model that is not a ``patchdist_fit`` result, a different image
     shape, a negative / non-finite ``smooth``, or an image on another pixel scale than the good ones
-    (as 0..1 against 0..255, or 8 against 16 bit); a defect of any size and contrast is scored.
+    (as 0..1 against 0..255, or 8 against 12 or 16 bit integers); a defect within that scale is scored.
     """
     op = "patchdist_score"
     spec = _spec_of(model, op, "patchdist")
@@ -542,14 +543,13 @@ def patchbank_fit(stack, patch=8, stride=4, scales=(1.0, 2.0, 4.0), groups=("gra
     Returns the model: ``bank`` (m, D'), ``mean`` / ``std`` (D), ``n_total`` patches, ``n_memory``,
     ``fraction``, ``covering_radius``, the feature parameters, ``image_shape`` and the pixel scale
     of the good images: ``input_range`` (min, max), ``input_quantiles`` (100 quantiles of the absolute
-    value) and ``input_integer`` (integer dtype or not).
+    value), ``input_integer`` (integer dtype or not) and ``input_dtype``.
     ``patchbank_score`` refuses an image on another scale (see there).
 
     Raises ``ValueError`` for invalid parameters, a feature that is constant over all good patches,
     or a stack that would exceed the memory guard.
     """
     op = "patchbank_fit"
-    integer_in = _integer_input(stack)
     st = _images(stack, "stack", op, min_n=1)
     spec = _spec(patch, stride, scales, groups, n_orient, op)
     frac = _num(coreset, "coreset", op, 0.0, 1.0, lo_open=True)
@@ -585,7 +585,7 @@ def patchbank_fit(stack, patch=8, stride=4, scales=(1.0, 2.0, 4.0), groups=("gra
             "position_weight": pw, "names": names, "grid": (gh, gw), "image_shape": tuple(st.shape[1:3]),
             "colour": st.ndim == 4, "patch": spec["patch"], "stride": spec["stride"],
             "scales": spec["scales"], "groups": spec["groups"], "n_orient": spec["n_orient"],
-            **_scale_of(st, integer_in)}
+            **_scale_of(st, stack)}
 
 
 def _integer_input(x):
@@ -600,58 +600,73 @@ def _magnitudes(x):
     return np.quantile(v[::max(1, v.size // 1000000)], (np.arange(100) + 0.5) / 100.0)
 
 
-def _scale_of(st, integer_in):
+def _scale_of(st, images):
     """What a model keeps of the pixel scale of its good images, for :func:`_check_scale`."""
-    return {"input_range": (float(st.min()), float(st.max())), "input_integer": integer_in,
-            "input_quantiles": tuple(float(q) for q in _magnitudes(st))}
+    first = images[0] if isinstance(images, (list, tuple)) else images
+    return {"input_range": (float(st.min()), float(st.max())), "input_integer": _integer_input(images),
+            "input_dtype": str(np.asarray(first).dtype), "input_quantiles": tuple(float(q) for q in _magnitudes(st))}
 
 
 def _check_scale(image, img, model, op, same_dtype_family=True):
-    """Refuse an image whose pixel scale differs from the good images the model was fitted on.
+    """Refuse an image on another pixel scale than the good images; True when it is seen to be on theirs, False when that cannot be told.
 
-    ★2026-11-09 audit: the model did not remember the scale. Fitted on float [0, 1] and scored on
-    the same good image as uint8, ``image_score`` went 8.08 -> 4366 with no error (every image an
-    anomaly). The dtype family must match, and the image as a whole must not be a multiple of the good ones.
+    A mix-up multiplies every pixel; a defect moves some. So 100 quantiles of the absolute value are compared one by one with those of the good images
+    (one that is 0 there says nothing), never only the extremes: one bright scratch on a quiet ground is the very thing to be found.
 
-    ★2026-12-27: the limits were on the minimum and maximum, so one bright scratch on a quiet ground was refused, the very
-    thing to be found. A mix-up multiplies every pixel; a defect moves some. So the quantiles of the absolute value are
-    compared one by one, and the image is refused only when more than half of them are over 8 times (8 bit against 12
-    or 16 bit, [0, 1] against 0..255), or a quarter under 1/64, of the good ones AND the image as a whole cannot be on the scale of
-    the good ones (its maximum is beyond their full scale, or below 1/170 of it; or 95 % of the quantiles are over 8
-    times). A defect that covers most of the picture keeps to the scale and is scored. Quantiles that are 0 say nothing.
+    * **True**: half of them or more are within half to twice those of the good ones (no two usual scales are closer than 4 times), or both are uint8.
+    * **Refused**: most are far off *and* the values cannot be on the scale of the good ones: above its full scale (1, 255, 1023, 4095, 65535),
+      all below 1/170 of it, whole numbers against 0..1, or a dtype that cannot hold the values of the other (12 bit in uint16 against uint8).
+      Where the pixels that are off are the smaller part of the picture (a dark field), a defect there looks much the same, so they must also all be
+      off by one and the same large factor.
+    * **False**: anything else, such as 12 bit against 8 bit as floats, which a sixteenth of the light gives too. The image is scored.
 
-    ``same_dtype_family=False`` leaves the dtypes out and looks at the values only. Returns True when the check was made
-    in full, False for a model that does not hold the quantiles (saved before 2026-12-27).
+    ``same_dtype_family=False`` accepts the same values as integers or floats. A model saved before 1.3.7 holds no quantiles: False.
     """
     if "input_range" not in model:                      # an older model: nothing to compare
         return False
-    integer_in = _integer_input(image)
-    if same_dtype_family and bool(model.get("input_integer")) != integer_in:
+    integer_in, integer_was = _integer_input(image), bool(model.get("input_integer"))
+    dtype = np.asarray(image).dtype
+    if same_dtype_family and integer_was != integer_in:
         raise ValueError("%s: the model was fitted on %s images but this image is %s — convert it to the "
                          "training scale first (e.g. uint8 -> float: / 255)"
-                         % (op, "integer" if model.get("input_integer") else "float",
-                            np.asarray(image).dtype))
+                         % (op, "integer" if integer_was else "float", dtype))
     lo, hi = (float(v) for v in model["input_range"])
     span = max(hi - lo, 1e-12)
     vlo, vhi = float(img.min()), float(img.max())
+    sure = False
     if "input_quantiles" in model:
-        good = np.asarray(model["input_quantiles"], dtype=np.float64)
-        here = _magnitudes(img)
-        both = (good > 0) & (here > 0)
-        ratio = here[both] / good[both]
+        good, here = np.asarray(model["input_quantiles"], dtype=np.float64), _magnitudes(img)
+        ratio = here[good > 0] / good[good > 0]
+        n = max(ratio.size, 1)
         top, was = float(np.abs(img).max()), max(abs(lo), abs(hi))
         full = next((f for f in (1.0, 255.0, 1023.0, 4095.0, 65535.0) if was <= 1.5 * f), was)
-        eight_bit = integer_in and was <= 255 and top <= 255       # bytes against bytes: bright or dark, no mix-up
-        n_up, n_down = int((ratio > 8.0).sum()), int((ratio < 1.0 / 64.0).sum())
-        up = not eight_bit and (2 * n_up > ratio.size and top > 1.5 * full or n_up > 0.95 * ratio.size > 0)
-        down = not eight_bit and 4 * n_down > ratio.size and top <= 1.5 * full / 255.0
+        dtype_was = np.dtype(model["input_dtype"]) if "input_dtype" in model else None
+        unit = not integer_was and was <= 1.5 and bool((good % 1 != 0).any())             # 0..1, not a few grey levels as floats
+        eight_bit = integer_in and was <= 255 and top <= 255 and not unit                 # bytes against bytes: bright or dark, no mix-up
+        sure = 2 * int(((ratio >= 0.5) & (ratio <= 2.0)).sum()) >= n and ratio.size > 0
+        sure = (sure or dtype == dtype_was == np.uint8 and top > 1) and not (unit and integer_in and top > 1)
+        n_up, n_down = int((ratio > 8.0).sum()), int(((ratio < 1.0 / 64.0) & (ratio > 0)).sum())
+        some = ratio[ratio > 0]
+        steady = some.size > 0 and float(np.quantile(some, 0.9)) < 4.0 * float(np.quantile(some, 0.1))
+        most = 2 * n >= good.size                       # the pixels that tell something are most of the picture
+        one_factor = steady and not (integer_in and dtype == dtype_was)
+        up = (2 * n_up > n and top > 1.5 * full and (2 * n_up > good.size or one_factor and 2 * int((ratio > 64.0).sum()) > n)
+              or n_up > 0.95 * n and top > full and most)
+        down = 4 * n_down > some.size and top <= 1.5 * full / 255.0 and (most or one_factor)
+        up, down = up and not eight_bit, down and not eight_bit
+        up |= unit and integer_in and top > 1
+        # a dtype that cannot hold what the other one held
+        if integer_in and was > 1.5 * np.iinfo(dtype).max:
+            down |= 2 * int((ratio < 0.5).sum()) > n
+        if integer_in and dtype_was is not None and dtype_was.kind in "iu" and top > np.iinfo(dtype_was).max:
+            up |= 2 * int((ratio > 2.0).sum()) > n
     else:                                               # model from before 2026-12-27: only its range is known
         up, down = 2 * int(((img < lo - span) | (img > hi + span)).sum()) > img.size, False
     if up or down:
         raise ValueError("%s: image values span [%g, %g] but the good images spanned [%g, %g] — a different "
                          "pixel scale (dtype or normalisation) would make every image an anomaly; rescale "
                          "the image to the training scale" % (op, vlo, vhi, lo, hi))
-    return "input_quantiles" in model
+    return bool(sure)
 
 
 def _knn_dist(q, bank, k, chunk=256):
@@ -695,12 +710,13 @@ def patchbank_score(image, model, k=1, smooth=4.0):
     distance (Euclidean, in standardised feature space; the mean over the k nearest) is computed
     exactly by brute force, interpolated to the image size and smoothed by a Gaussian of
     ``smooth`` px. Returns ``map`` (H, W), ``grid`` (raw distances), ``image_score`` (maximum of
-    the smoothed map), ``k`` and ``smooth``.
+    the smoothed map), ``k``, ``smooth`` and ``scale_checked`` (True: the image is seen to be on the
+    pixel scale of the good images; False: this cannot be told, see ``patchdist_score``).
 
     Raises ``ValueError`` for a model that is not a ``patchbank_fit`` result, a different image
     shape, ``k`` larger than the bank, a negative / non-finite ``smooth``, or an image on another
     pixel scale than the good images (integer vs float dtype, or most of the image many times brighter
-    or darker, as 0..1 against 0..255); a defect of any contrast on part of the image is scored.
+    or darker and beyond their scale, as 0..1 against 0..255); a defect within that scale is scored.
     """
     op = "patchbank_score"
     spec = _spec_of(model, op, "patchbank")
