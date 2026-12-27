@@ -248,6 +248,7 @@ The span in a histogram can be taken with the mouse: an end, or all of it. A cli
 
 The window now reads conditions with the same code as `object_select`, so `in [a, b]`, `top()`, `near()` and `then` work there, too. 217 conditions were compared:
 none gave other regions than before. Details: `docs/WINDOW_KINDS.md`.
+
 - The board shows a condition on the `number` of a region as text; it could not be opened.
 
 ### The search for operators answers everyday words
