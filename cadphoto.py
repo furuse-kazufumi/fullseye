@@ -16,7 +16,7 @@ _FLOW, _STRAIN = 21, 41                                    # windows of the meas
 _KEEP_OFF = max(_FLOW, _STRAIN) // 2                       # nearer to an edge the windows are not full: the band that stress_from_strain marks as near_edge
 _BLOCK = 100                                               # squares over which the difference is averaged, about this many pixels
 _ISLAND = 0.2                                              # pixels; the noise of a displacement is 0.01 to 0.05
-_ABOVE = 1.5                                               # chosen on 60 pairs of simulated photographs, checked on 116 others: none blamed (spikes/cad_stress/join_check.py)
+_ABOVE = 1.5                                               # chosen on 36 pairs of simulated photographs, checked on 126 others: none blamed (spikes/cad_stress/join_check.py)
 _SMALLEST = 124                                            # smallest side of a picture
 
 
@@ -215,7 +215,7 @@ def _cuts(ok):
 
 def _blocks(d, ok, cuts):
     """Means over squares that are at least half usable, (3, rows, columns).  Neighbours overlap by half, so that a difference on the border of two squares lies in the middle of a
-    third.  Pixels that are NaN do not count."""
+    third.  What was not measured counts as no difference: a square with a gap is not judged by a few pixels beside the gap, where the measurement is worst."""
     (r, c) = cuts
     ok = ok & np.isfinite(d).all(0)
     two = lambda a: a[..., 1:, 1:] + a[..., 1:, :-1] + a[..., :-1, 1:] + a[..., :-1, :-1]            # noqa: E731
@@ -223,7 +223,15 @@ def _blocks(d, ok, cuts):
     n = add(ok.astype(float))
     full = np.outer(r[2:] - r[:-2], c[2:] - c[:-2])
     with np.errstate(invalid="ignore", divide="ignore"):
-        return np.where(n >= 0.5 * full, add(np.where(ok, d, 0.0)) / n, np.nan)
+        return np.where(n >= 0.5 * full, add(np.where(ok, d, 0.0)) / full, np.nan)
+
+
+def _uneven(z):
+    """How many times noisier than the others each square is, at least 1, from pairs that differ by noise only, (pairs, 3, rows, columns) in units of the common noise.
+    Beside a gap at an edge it is up to twice as much."""
+    with np.errstate(all="ignore"), warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)    # squares without a value
+        return np.maximum(1.0, np.sqrt(np.nanmean(z ** 2, axis=(0, 1))))
 
 
 def _ratio(em, el, ok):
@@ -242,8 +250,8 @@ def cad_compare_photo(photo_before, photo_after, calculation, *, mm_per_px, orig
     The photograph without load is moved by the calculated displacement and then measured like the real one (:func:`fullseye.dic_displacement`), so that the errors
     of the measurement are on both sides.  Shift and turn of the camera or the part are taken out first, as a real turn; brightness and contrast are matched.  The
     limit above which a difference counts as seen comes from unloaded photographs or from repeated noise **before** the real difference is looked at; it cannot
-    be set by the caller.  Of 116 simulated pairs with a right calculation (turned up to 5 degrees, shifted by up to 12 pixels, other light and patterns) none was
-    reported, so the rate of false reports is below about 3 %; ``strain_ratio`` was off by up to 1.5 %.
+    be set by the caller.  Of 126 simulated pairs with a right calculation (turned up to 5 degrees, shifted by up to 12 pixels, other light and patterns) none was
+    reported, so the rate of false reports is below about 2.4 %; ``strain_ratio`` was off by up to 1.5 %.
 
     ★A difference that is not seen is not a proof: wrong supports far from the picture leave no trace in it, factors of load, Young's modulus and thickness can
     cancel, and the largest stress at an edge lies where the measurement cannot look (20 pixels from the edge of the part and of the picture).
@@ -369,13 +377,14 @@ def cad_compare_photo(photo_before, photo_after, calculation, *, mm_per_px, orig
     sigb = np.sqrt(np.nanmean(B0 ** 2, axis=(0, 2, 3)))
     if not (sigb > 0).all():
         raise ValueError("the noise of the photographs is exactly 0; give photographs from a camera, or still_photos")
-    top = np.nanmax(abs(B0) / sigb[:, None, None], axis=(1, 2, 3))
+    Z = B0 / sigb[:, None, None]
+    top = np.array([np.nanmax(abs(z / _uneven(np.delete(Z, k, 0)))) for k, z in enumerate(Z)])         # each pair is judged by the others, as the real one will be by all
     # The mean of the largest values of the noise pairs + _ABOVE, and at least the value that even noise of one strength passes once in 100 times among so many squares.
     limit = float(max(norm.isf(0.005 / np.isfinite(B0).any(0).sum()), top.mean() + _ABOVE))
 
     # only now the real difference
     d = em - ec
-    squares = _blocks(d, ok, cuts) / sigb[:, None, None]
+    squares = _blocks(d, ok, cuts) / sigb[:, None, None] / _uneven(Z)
     big = float(np.nanmax(abs(squares)))
     seen = big > limit
     outside = inner & ~_usable(part)                       # no calculation there, or too near to its end
