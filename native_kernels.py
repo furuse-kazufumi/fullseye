@@ -302,6 +302,17 @@ def try_lists(name, lists, settings, shape, bits=True):
     return out if used else None
 
 
+def histogram(values, bins, low, high):
+    """``numpy.histogram(values, bins, (low, high))`` with the same counts and borders / 同じ度数と境。"""
+    values = np.asarray(values)
+    if values.dtype == np.float64 and type(bins) is int and bins <= 4096:
+        edges = np.histogram_bin_edges(np.empty(0), bins, (low, high))       # checks bins and range
+        counts = try_lists("histogram", [values.ravel("K"), edges], (), bins)
+        if counts is not None:
+            return counts.astype(np.intp), edges
+    return np.histogram(values, bins, (low, high))
+
+
 def try_thin_points(points, origin, side):
     """The mean of the (n, 3) points of every occupied cell ``floor((points - origin) / side)``, in the order of the cells."""
     function, mode = _kernel("thin_points", len(points))
@@ -331,6 +342,6 @@ def near_points(points, k, numbers=True):
     return done[0], names
 
 
-__all__ = ["MIN_WORK", "ON_REQUEST", "asked_for", "near_points", "try_ball_flight", "try_calibration_residuals", "try_label_shapes", "try_line_edges", "try_paint_labels",
+__all__ = ["MIN_WORK", "ON_REQUEST", "asked_for", "histogram", "near_points", "try_ball_flight", "try_calibration_residuals", "try_label_shapes", "try_line_edges", "try_paint_labels",
            "try_picture", "try_project_points",
            "try_raster_mesh", "try_run_shapes", "try_stretch_bytes", "try_lists", "try_thin_points", "try_undistort_points"]

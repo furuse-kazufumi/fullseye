@@ -5,6 +5,7 @@ image = 2D float64 [0,1]、region = bool 2D(省略時は全域)。
 """
 from __future__ import annotations
 
+import native_kernels
 import numpy as np
 from backend_safe import require_int_param
 
@@ -100,7 +101,7 @@ def gray_histo(image, region=None, bins=256):
     vals = im[m]
     _require_unit_range(vals, "gray_histo")
     bins = require_int_param(bins, "bins", "gray_histo", minimum=1)
-    hist, edges = np.histogram(vals, bins=bins, range=(0.0, 1.0))
+    hist, edges = native_kernels.histogram(vals, bins, 0.0, 1.0)
     rel = hist / max(1, hist.sum())
     return {"absolute": hist, "relative": rel, "edges": edges}
 
@@ -108,7 +109,7 @@ def gray_histo(image, region=None, bins=256):
 def gray_histo_range(image, region=None, minv=0.0, maxv=1.0, bins=256):
     """指定レンジのグレーヒストグラム(gray_histo_range)。"""
     im = _checked(image, region, "gray_histo_range"); m = _mask(region, im.shape)
-    hist, edges = np.histogram(im[m], bins=int(bins), range=(float(minv), float(maxv)))
+    hist, edges = native_kernels.histogram(im[m], int(bins), float(minv), float(maxv))
     return {"absolute": hist, "edges": edges, "min": float(minv), "max": float(maxv)}
 
 

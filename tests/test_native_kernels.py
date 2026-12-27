@@ -1,6 +1,7 @@
 """Rust versions of single functions: the bits of the Python function, and the way back to it."""
 from __future__ import annotations
 
+import re
 import sys
 
 import numpy as np
@@ -378,6 +379,57 @@ def test_a_calibration_that_the_data_hardly_determine_is_left_to_python(monkeypa
         assert got == want
     else:
         for k in ("K", "dist", "residuals", "covariance"):
+            np.testing.assert_array_equal(got[k], want[k], err_msg=k)
+
+
+@needs_core
+def test_a_histogram_counts_as_numpy(monkeypatch):
+    monkeypatch.setenv("FULLSEYE_KERNELS_BACKEND", "auto")
+    rng = np.random.default_rng(5)
+    seen = set()
+
+    def check(values, bins, low, high, route=None):
+        native_filters.clear_native_routes()
+        try:
+            want = np.histogram(values, bins, (low, high))
+        except ValueError as error:
+            with pytest.raises(ValueError, match=re.escape(str(error))):
+                native_kernels.histogram(values, bins, low, high)
+            return
+        got = native_kernels.histogram(values, bins, low, high)
+        for a, b in zip(got, want):
+            assert a.dtype == b.dtype and a.tobytes() == b.tobytes()
+        seen.add(_last()[1] if native_filters.native_routes() else "python")
+        if route:
+            assert _last()[1] == route
+
+    for bins in (1, 2, 7, 10, 64, 255, 256, 1000, 4096):
+        for low, high in ((0.0, 1.0), (0.1, 0.9), (-3.0, 1e-3), (1e5, 1e5 + 1), (0.0, 255.0), (-1e300, 1e300), (0.3, 0.3)):
+            edges = np.histogram_bin_edges(np.zeros(0), bins, (low, high))
+            on = np.concatenate([edges, np.nextafter(edges, np.inf), np.nextafter(edges, -np.inf)])      # the borders and their neighbours
+            check(np.concatenate([on, rng.uniform(low, high, 501), [np.nan, np.inf, -np.inf, -0.0]]), bins, low, high,
+                  "native" if (low, high) in ((0.0, 1.0), (0.1, 0.9)) else None)
+    picture = rng.random((37, 53))
+    for values in (picture, picture[::2, ::3], picture[::-1], picture.T, np.asfortranarray(picture), picture.astype(np.float32),
+                   np.round(picture * 255) / 255, (picture * 255).astype(np.uint8), (picture * 65535).astype(np.uint16),
+                   picture > 0.5, np.zeros(0), np.zeros((0, 4)), np.full(40, np.nan), np.full(40, 1.0), 0.5):
+        for low, high in ((0.0, 1.0), (0.0, 255.0)):
+            check(values, 256, low, high)
+    check(picture, 0, 0.0, 1.0)
+    check(picture, 9, 1.0, 0.0)
+    check(picture, 9, 0.0, np.nan)
+    check(picture, 9, 1.0, 1.0 + 1e-12, "python")                     # bars too narrow to be told apart safely
+    assert seen == {"native", "python"}
+
+
+@needs_core
+def test_the_grey_histograms_use_the_core(monkeypatch):
+    import image_gray
+    picture = np.random.default_rng(6).random((40, 50))
+    for call in (lambda: image_gray.gray_histo(picture, picture > 0.3), lambda: image_gray.gray_histo_range(picture, None, 0.2, 0.7, 31)):
+        got, route, want, _ = _both(monkeypatch, call)
+        assert route == "native"
+        for k in want:
             np.testing.assert_array_equal(got[k], want[k], err_msg=k)
 
 
@@ -1527,3 +1579,20 @@ def test_the_doctor_says_why_the_core_is_not_used(monkeypatch):
         row = next(r for r in doctor.collect(include_sdk=False)["findings"] if r["id"] == "native_dll")
         assert ("compiled core not used: version_mismatch: 0.0.1" in row["checked"]) == refused
         assert row["status"] == "warning" or not refused
+
+
+# ------------------------------------------------------------------ whole numbers of a file to 0..1 (NumPy, one array fewer)
+@pytest.mark.parametrize("kind", [np.uint8, np.uint16, np.uint32, np.uint64, np.int8, np.int16, np.int32, np.int64])
+def test_whole_numbers_to_unit_range_keep_their_bits(kind):
+    import imgio
+    info = np.iinfo(kind)
+    some = np.random.default_rng(7).integers(info.min, info.max, (31, 22, 3), dtype=kind, endpoint=True)
+    some[0, 0], some[0, 1] = info.min, info.max
+    low = 0.0 if info.min == 0 else float(info.min)
+    for a in (some, some[:, :, 0], some[::-1, ::2], some.T, np.asfortranarray(some), some[:0], some[0, 0, 0], some.astype(some.dtype.newbyteorder())):
+        want = np.asarray(a).astype(np.float64)
+        want = want / float(info.max) if info.min == 0 else (want - low) / (float(info.max) - low)
+        for convert in (imgio.to_float01, imgio._to01_by_depth):
+            got = convert(a)
+            assert got.dtype == np.float64 and got.shape == want.shape and got.tobytes() == want.tobytes()
+            assert got.flags.f_contiguous == want.flags.f_contiguous and got.flags.writeable == want.flags.writeable

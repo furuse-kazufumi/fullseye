@@ -31,6 +31,7 @@ mod graph_edges;
 mod grey_classes;
 mod grid_query;
 mod group_marks;
+mod histogram;
 mod hull;
 mod lbp_riu2;
 mod level_set_area;
@@ -1020,6 +1021,20 @@ const KERNELS: &[Entry] = &[
             need(l[0].len() % 3 == 0 && l[1].len() == 3 && l[2].len() == 3)?;
             need(out.len() == l[0].len() / 3 * 2)?;
             along_axis::kernel(l[0], l[1], l[2], out);
+            Ok(())
+        },
+    },
+    // values (not finite is allowed), borders of the bars; out: how many values are in each bar
+    Entry {
+        name: "histogram",
+        takes: (2, 0),
+        finite: false,
+        kernel: |w, out| {
+            let l = w.lists;
+            need(!out.is_empty() && l[1].len() == out.len() + 1)?;
+            if !histogram::kernel(l[0], l[1], out) {
+                return Err(Error::Number);
+            }
             Ok(())
         },
     },

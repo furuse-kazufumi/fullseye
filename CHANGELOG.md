@@ -47,6 +47,10 @@ The same for functions of codes, contours, blobs, meshes and pictures (medians o
 | `r2_inner_rectangle1` | 0.56 to 0.58 | 0.15 to 0.16 | 0.14 to 0.15 |
 | `f2_shock` | 0.30 to 0.37 | 0.36 to 0.37 | 0.26 to 0.28 |
 
+- `gray_histo` and `gray_histo_range` (not measured independently yet): 0.5 for small pictures, 0.33 for 341x256, 0.68 for 1280x960 and 4000x3000; the same counts and borders.
+- `camera_calibration_lm` and `stereo_calibration_lm` (not measured independently yet): 0.21 to 0.28 for up to 8 views of 63 points, 0.65 to 0.73 for 20 views of 140 or 40 of 63.
+- Without the core too (not measured independently yet): whole numbers become 0..1 with one array fewer, bit by bit as before. `load` takes 0.65 to 0.89 of its time for
+  pictures of 1280x960 and more, about the same for small ones.
 - `render_symbol`: 0.14 to 0.22 for large symbols, and the peak of memory falls from 115 to 184 MB to 4 to 7 MB; the same picture bit by bit.
 - `xg_gen_polygons` is not faster for dense points with whole-number
   coordinates, and `opening_seg` is not faster for very small pictures.
