@@ -57,6 +57,7 @@ def test_what_show_sends_is_taken(kind):
     head, body = sent(item)
     back = source._received(head, body, len(body), fullseye_view.KINDS)
     assert back["kind"] == item["kind"] and len(back["arrays"]) == len(item["arrays"]) >= 1
+    assert len(back["arrays"]) > 0
     for a, b in zip(back["arrays"], item["arrays"], strict=True):
         assert a.dtype == b.dtype and a.shape == b.shape and a.tobytes() == np.ascontiguousarray(b).tobytes()
 

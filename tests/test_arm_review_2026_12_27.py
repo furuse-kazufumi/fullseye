@@ -453,6 +453,7 @@ def test_r3_1_the_pen_answer_says_how_near_a_singular_position_is():
     for start in (None, Q):
         k = AK.arm_ik_pen(arm, P, d, near_rad=start)
         assert k["smallest"].shape == (len(P),) and np.isnan(k["smallest"][-1])
+        assert len(k["q_rad"]) == len(P) > 1
         for q, s in zip(k["q_rad"][:-1], k["smallest"][:-1]):    # independently: the pen direction and the tip, by differences
             def task(x):
                 T = AK.arm_fk(arm, x)["tip"]
@@ -519,6 +520,7 @@ def test_r3_4_limit_does_not_hide_a_singular_branch():
     assert AK.arm_ik_numeric(arm, T)["ok"]             # the hint is true here
     many = AK.arm_ik(arm, np.stack([T, far, AK.arm_fk(arm, D([20, -70, 90, -110, -90, 10]))["tip"]]))
     assert many["try_search"].tolist() == [True, False, False]
+    assert len(many["reason_count"]) == 5
     for word, count in many["reason_count"].items():
         assert count.tolist() == [sum(x == word for x in row) for row in many["reason"]]
     # the pen: one turn, along the same singular direction

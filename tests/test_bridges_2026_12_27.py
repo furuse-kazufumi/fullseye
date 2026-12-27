@@ -133,6 +133,7 @@ def test_table_changed_in_excel_still_selects(tmp_path):
     t = table_open(path)
     assert t["label"].tolist() == [1, 9] and t["label"].dtype.kind == "i" and t["verdict"].tolist() == ["ok", "=1+1"]
     assert t["units"]["verdict"] == "unknown" and t["units"]["area"] == _table()["units"]["area"]
+    assert len(t["notes"]) >= 1
     assert any("verdict" in v for v in t["notes"])
     assert select_rows(t, "width > 1.5") is not None
 
@@ -210,6 +211,7 @@ def test_pycocotools_sees_the_same(tmp_path, seed):
     annotations_write(annotation_make(masks, "dent", image="a.png", scores=[.1, .2, .3, .4, .5, 1]), path, format="coco")
     c = COCO(path)
     rows = c.loadAnns(c.getAnnIds())
+    assert len(rows) == len(masks) > 0
     for r, m in zip(rows, masks):
         assert np.array_equal(c.annToMask(r).astype(bool), m) and r["area"] == m.sum()
         assert r["bbox"] == cm.toBbox(cm.encode(np.asfortranarray(m.astype(np.uint8)))).tolist()
@@ -238,6 +240,7 @@ def test_outlines_without_holes_are_exact(tmp_path, seed):
     pytest.importorskip("pycocotools")
     from pycocotools.coco import COCO
     c = COCO(path)
+    assert len(c.getAnnIds()) == len(masks) > 0
     for r, m in zip(c.loadAnns(c.getAnnIds()), masks):
         assert np.array_equal(c.annToMask(r).astype(bool), m)
 
@@ -262,6 +265,7 @@ def test_yolo_round_trip_and_what_it_loses(tmp_path):
     assert any("1 holes were filled" in v for v in done["notes"]) and any("size" in v for v in done["notes"])
     first = (tmp_path / "labels" / "part.txt").read_text().splitlines()[0].split()
     assert first[0] == "2" and float(first[1]) == 3 / 47 and float(first[2]) == 2 / 31
+    assert len(done["notes"]) >= 2
     assert any("OpenCV" in v for v in done["notes"])                                 # fillPoly paints the line, too
     with pytest.raises(ValueError, match="how large"):
         annotations_read(str(tmp_path), format="yolo")
@@ -287,6 +291,7 @@ def test_cvat_mask_code_is_that_of_the_cvat_sdk(tmp_path):
     masks = _blobs(3)
     path = str(tmp_path / "a.xml")
     annotations_write(annotation_make(masks, "dent", image="a.png"), path, format="cvat")
+    assert len(list(ET.parse(path).iter("mask"))) == len(masks) > 0
     for e, m in zip(ET.parse(path).iter("mask"), masks):
         code, left, top = encode_mask(m)
         assert [int(v) for v in e.attrib["rle"].split(",")] == code and (int(e.attrib["left"]), int(e.attrib["top"])) == (left, top)
@@ -413,6 +418,7 @@ def _messages():
 @pytest.mark.parametrize("name", ["grey", "bgr", "mono16", "cloud", "pose", "path"])
 def test_ros_messages_come_back(name):
     m, right = _messages()[name]
+    assert len(list(_ways(m))) > 1
     for got in _ways(m):
         v = ros_value(got)
         assert right(v) and v["frame_id"] == "base_link" and v["stamp_ns"] == 1_700_000_000_123_456_789
@@ -427,6 +433,7 @@ def test_ros_binary_form_of_rosbags(name):
 def test_ros_depth_units_and_missing_values():
     mm = np.array([[500.0, np.nan], [1234.4, 65535.0]])
     a = ros_message(mm, "Image", frame_id="cam", unit="mm", encoding="16UC1")
+    assert len(a["notes"]) >= 1
     assert any("rounded" in v for v in a["notes"])
     d = ros_value(a)
     assert d["unit"] == "m" and np.allclose(d["depth"], [[.5, np.nan], [1.234, 65.535]], equal_nan=True)

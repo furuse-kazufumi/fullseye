@@ -76,6 +76,7 @@ def test_the_bundled_example_keeps_every_axial_ray():
 
 def test_a_lens_without_clip_scale_has_no_such_key_and_a_narrower_clip_is_refused():
     s = RT.lens_system([{"R": 20.0, "t": 5.0, "n": 1.5168}, {"R": RT.INF, "t": 35.0, "n": 1.0, "ap": 9.0}], stop=1)
+    assert len(s["surfaces"]) == 2
     assert all("clip_scale" not in sf for sf in s["surfaces"])
     with pytest.raises(ValueError, match="clip_scale"):
         RT.lens_system([{"R": 20.0, "t": 5.0, "n": 1.5168}, {"R": RT.INF, "t": 35.0, "n": 1.0, "ap": 9.0, "clip_scale": 0.9}],
