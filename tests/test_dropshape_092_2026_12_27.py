@@ -19,6 +19,7 @@ def test_a_small_drop_is_a_spherical_cap():
         r = D.drop_profile(vol, 60.0)
         cap = r["apex_radius_mm"] * (1.0 - math.cos(math.radians(60.0)))
         errs.append((abs(r["height_mm"] / cap - 1.0), r["bond_number"]))
+    assert len(errs) == 2
     for err, bo in errs:
         assert err < 0.3 * bo                       # the cap is the limit as the Bond number goes to 0
     assert errs[1][0] < errs[0][0] / 4.0
