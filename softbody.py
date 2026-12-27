@@ -669,7 +669,8 @@ class _Way:
         for c in self.touch:
             r = c.report(z[:3 * self.n].reshape(-1, 3), t)
             rows.append({k: r[k] for k in ("force_n", "normal_n", "area_mm2", "max_pressure_mpa", "stick_share")})
-        self.history.append({"time": t, "contacts": rows, "nodes_mm": (self.X + z[:3 * self.n].reshape(-1, 3))[:self.given]})
+        self.history.append({"time": t, "contacts": rows, "nodes_mm": (self.X + z[:3 * self.n].reshape(-1, 3))[:self.given],
+                             "nodes10_mm": self.X + z[:3 * self.n].reshape(-1, 3)})
 
     def force(self, t):
         return sum((amount(r, t) * v for v, r in self.parts), self.zero)

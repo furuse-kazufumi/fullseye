@@ -144,3 +144,87 @@ def test_refusals():
     ends[1]["move_mm"] = (0, 0, -9.9)
     with pytest.raises(ValueError, match="no equilibrium|unstable"):
         S.soft_equilibrium(m, rubber(), ends)
+
+
+# --- contact -----------------------------------------------------------------
+TABLE = dict(shape="plane", point_mm=(0, 0, 0), normal=(0, 0, 1))
+
+
+@pytest.mark.parametrize("shape", ["plane", "sphere", "cylinder"])
+@pytest.mark.parametrize("slide", [0.01, 0.4])
+def test_contact_matrix_is_the_derivative_of_its_force(shape, slide):
+    import softcontact
+    B = S._Body(M.soft_box_mesh((10, 10, 10), (2, 2, 2)), rubber())
+    spec = {"plane": dict(TABLE, point_mm=(0, 0, 0.3)), "sphere": dict(shape=shape, point_mm=(5, 5, -20), radius_mm=20.4),
+            "cylinder": dict(shape=shape, point_mm=(5, 5, -20), axis=(0, 1, 0), radius_mm=20.4)}[shape]
+    c = softcontact.Contact(B, dict(spec, friction=0.3, move=[dict(by_mm=(0.2, 0.1, 0))]), 0)
+    c.begin(np.zeros((B.n, 3)), 0.0)
+    rng = np.random.default_rng(1)
+    c.p = (B.X[:B.nc, 2] < 1e-9) * (0.1 + rng.random(B.nc))
+    u = 0.003 * rng.normal(size=(B.n, 3)) + [0.2 - slide, 0.1, 0]
+    d = rng.normal(size=(B.n, 3))
+    _, K = c.evaluate(u, 1.0)
+    assert c.active.any() and (slide < 0.1 or c.slip.any())
+    fd = -(c.evaluate(u + 1e-7 * d, 1.0)[0] - c.evaluate(u - 1e-7 * d, 1.0)[0]) / 2e-7
+    assert np.abs(K @ d.ravel() - fd).max() < 1e-6 * np.abs(fd).max()
+
+
+def test_block_starts_to_slide_at_the_friction_angle():
+    m = M.soft_box_mesh((10, 10, 10), (2, 2, 2))
+    mat, g = rubber(0.5, 1.0, density_kg_m3=1000.0), 9806.65
+
+    def on_slope(deg):
+        a = np.radians(deg)
+        return S.soft_equilibrium(m, mat, contacts=[dict(TABLE, friction=0.4)], gravity_mm_s2=(g * np.sin(a), 0, -g * np.cos(a)))["contacts"][0]
+
+    c = on_slope(21.7)                                   # atan 0.4 = 21.80 degrees
+    assert -c["along_n"][0] / c["normal_n"] == pytest.approx(np.tan(np.radians(21.7)), rel=1e-5)
+    assert c["normal_n"] == pytest.approx(9.80665e-3 * np.cos(np.radians(21.7)), rel=1e-5)
+    assert c["cone_excess"] < 1e-5 and 0 <= c["penetration_mm"] < 1e-3
+    with pytest.raises(ValueError, match="do not hold"):
+        on_slope(21.9)
+
+
+def test_smooth_plate_gives_the_uniaxial_force():
+    m = M.soft_box_mesh((10, 10, 10), (2, 2, 2))
+    r = S.soft_equilibrium(m, rubber(), SLIDE[:2] + [dict(where=near(2, 0), move_mm=(None, None, 0))],
+                           contacts=[dict(shape="plane", point_mm=(0, 0, 10), normal=(0, 0, -1), friction=0, move=[dict(by_mm=(0, 0, -2))])], steps=2)
+    c = r["contacts"][0]
+    assert c["normal_n"] == pytest.approx(tacdome.neohookean_cylinder_exact(0.2, mu=1.0, area=100.0)["F"], rel=1e-5)
+    assert c["area_mm2"] == pytest.approx(125.0, rel=1e-5) and c["area_uncertainty_mm2"] == 0
+    assert np.ptp(c["pressure_mpa"]) < 1e-4 * c["max_pressure_mpa"] and c["penetration_mm"] < 1e-5
+
+
+def test_grip_needs_weight_over_twice_the_friction():
+    from softgrip import soft_grip
+    m = M.soft_box_mesh((10, 10, 10), (2, 2, 2))
+    mat = rubber(0.45, 0.05, density_kg_m3=2000.0)
+    r = soft_grip(m, mat, squeeze_mm=0.5, friction=0.5, steps=2)
+    assert r["holds"] and r["safety"] > 1
+    assert r["min_force_n"] == pytest.approx(2e-6 * 1000 * 9.80665 / (2 * 0.5), rel=1e-9)
+    s = r["min_squeeze_mm"]
+    assert 0 < s < 0.5
+    assert soft_grip(m, mat, squeeze_mm=1.1 * s, friction=0.5, steps=2)["holds"]
+    loose = soft_grip(m, mat, squeeze_mm=0.9 * s, friction=0.5, steps=2)
+    assert not loose["holds"] and "slips" in loose["reason"] and loose["safety"] < 1
+
+
+def test_contact_and_grip_refusals():
+    from softgrip import soft_grip
+    m = M.soft_box_mesh((10, 10, 10), (1, 1, 1))
+    with pytest.raises(ValueError, match="friction is required"):
+        S.soft_equilibrium(m, rubber(), contacts=[TABLE])
+    with pytest.raises(ValueError, match="unknown"):
+        S.soft_equilibrium(m, rubber(), contacts=[dict(TABLE, friction=0, radius=3)])
+    with pytest.raises(ValueError, match="density"):
+        soft_grip(m, rubber(), squeeze_mm=1, friction=0.5)
+    with pytest.raises(ValueError, match="level"):
+        soft_grip(m, rubber(density_kg_m3=1000.0), squeeze_mm=1, friction=0.5, axis=(0, 0, 1))
+
+
+def test_refined_mesh_is_finer_where_asked():
+    m = M.soft_solid_mesh(BOX, 5.0, refine=[dict(center_mm=(0, 10, 10), radius_mm=3, edge_mm=1.2)])
+    X = m["nodes"]
+    d = np.linalg.norm(X - [0, 10, 10], axis=1)
+    assert m["quality"]["volume_mm3"] == pytest.approx(8000.0, rel=1e-9) and m["quality"]["min_dihedral_deg"] >= 5
+    assert (d < 3).sum() > 20 and len(X) < 1500
