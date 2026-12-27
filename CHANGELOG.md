@@ -31,7 +31,7 @@ The same for functions of codes, contours, blobs, meshes and pictures (medians o
 | function | small | medium | large |
 |---|---|---|---|
 | `xg_gen_polygons` | 0.42 to 0.57 | 0.23 to 0.87 | 0.32 to 1.05 |
-| `hough_line_trans_dir` | 0.18 to 0.22 | 0.07 | 0.09 (real input) |
+| `hough_line_trans_dir` | 0.24 to 0.25 | 0.08 | 0.10 |
 | `mesh_displace_fbm` | 0.83 | 0.67 | 0.69 |
 | `voxelize_solid` | 0.11 | 0.17 | 0.06 |
 | `level_set_reinit` | 0.34 to 0.36 | 0.41 to 0.51 | 0.32 to 0.33 |
@@ -42,15 +42,20 @@ The same for functions of codes, contours, blobs, meshes and pictures (medians o
 | `opening_seg` | 1.03 to 1.22 | 0.56 to 0.62 | 0.55 to 0.58 |
 | `dither_floyd_steinberg` | 0.09 to 0.11 | 0.01 to 0.02 | 0.01 |
 | `sg_kmeans_intensity` | 0.21 to 0.22 | 0.15 to 0.17 | 0.12 to 0.20 |
-| `phase_unwrap` | 0.05 | 0.04 | 0.13 |
+| `phase_unwrap` | 0.05 | 0.05 | 0.12 |
+| `tf_radon_sinogram` | 0.44 | 0.29 | 0.38 to 0.39 |
+| `signal_to_img` | 0.71 to 0.76 | 0.34 to 0.36 | 0.03 to 0.04 |
+| `draw_polyline` | Python (5 points) | 0.04 to 0.05 (200) | 0.07 (3000) |
+| `r2_smallest_circle` | 0.40 | 0.09 to 0.10 | 0.01 |
+| `r2_smallest_rectangle2` | 0.41 to 0.42 | 0.10 | 0.01 |
 | `deform_tps` | 0.69 to 0.71 | 0.17 to 0.20 | 0.14 to 0.16 |
 | `r2_inner_rectangle1` | 0.56 to 0.58 | 0.15 to 0.16 | 0.14 to 0.15 |
 | `f2_shock` | 0.30 to 0.37 | 0.36 to 0.37 | 0.26 to 0.28 |
 
-- `gray_histo` and `gray_histo_range` (not measured independently yet): 0.5 for small pictures, 0.33 for 341x256, 0.68 for 1280x960 and 4000x3000; the same counts and borders.
-- `camera_calibration_lm` and `stereo_calibration_lm` (not measured independently yet): 0.21 to 0.28 for up to 8 views of 63 points, 0.65 to 0.73 for 20 views of 140 or 40 of 63.
-- Without the core too (not measured independently yet): whole numbers become 0..1 with one array fewer, bit by bit as before. `load` takes 0.65 to 0.89 of its time for
-  pictures of 1280x960 and more, about the same for small ones.
+- `optimize_pose_graph`: 0.02 to 0.12. `fit_cone`: 0.47 to 0.93.
+- `gray_histo`, `gray_histo_range`, `camera_calibration_lm` and `stereo_calibration_lm` use the core too; their times are not measured
+  independently yet. The counts and borders of the histograms are the same.
+- Without the core too: whole numbers of a file become 0..1 with one array fewer, bit by bit as before.
 - `render_symbol`: 0.14 to 0.22 for large symbols, and the peak of memory falls from 115 to 184 MB to 4 to 7 MB; the same picture bit by bit.
 - `xg_gen_polygons` is not faster for dense points with whole-number
   coordinates, and `opening_seg` is not faster for very small pictures.
@@ -61,8 +66,8 @@ The same for functions of codes, contours, blobs, meshes and pictures (medians o
 
 ### Defaults that changed: fits
 
-`optimize_pose_graph`, `pose_graph_residuals`, `mean_edge_error`, `fit_cone`, `camera_calibration_lm` and `stereo_calibration_lm` use the compiled core when it is there. A solver stops where the error no longer falls, so the last digits of the answer
-move, about as much as when the points or edges are given in another order. The rule is now: at most 1/1024 of the spread that the noise
+`optimize_pose_graph`, `pose_graph_residuals`, `mean_edge_error`, `fit_cone`, `camera_calibration_lm` and `stereo_calibration_lm` use the
+compiled core when it is there. A solver stops where the error no longer falls, so the last digits of the answer move, about as much as when the points or edges are given in another order. The rule is now: at most 1/1024 of the spread that the noise
 of the data gives the answer, and no larger residual (`tests/fit_agreement.py`). `FULLSEYE_KERNELS_BACKEND=python` gives the digits of
 before. Examples:
 
@@ -76,10 +81,10 @@ before. Examples:
 | cone seen over 0.6 rad, a coordinate of the tip | 0.983873 | 0.983878 | 0.16 |
 
 Calibration: `iterations` can differ too (29 before, 24 now in the second row). Views that hardly determine the camera (nearly flat to
-the picture) are fitted again in Python from the start, so the same problems are refused as before, with the same digits, in about 1.2
-times the time.
+the picture) are fitted again in Python from the start, so the same problems are refused as before, with the same digits, but a little
+slower.
 
-`fit_torus` keeps Python: the core takes 0.71 to 0.75 of its time only, and where the points allow two answers it can end in the other
+`fit_torus` keeps Python: the core saves about a quarter of the time only, and where the points allow two answers it can end in the other
 one (4 of 48 hard problems). `FULLSEYE_KERNELS_BACKEND=native` uses the core.
 
 ## 1.3.5 — 2026-12-27

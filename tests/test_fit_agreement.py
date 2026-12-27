@@ -24,8 +24,41 @@ def test_without_noise_rounding_of_the_value_or_of_its_group_is_allowed():
 
 def test_a_larger_residual_or_an_undecided_answer_is_not_the_same():
     assert not compare_fits([1.0], [1.0], [1.0], size=1, cost_reference=1.0, cost_other=1.0 + 2e-9, cost_floor=0.0)["same"]
-    assert compare_fits([1.0], [1.0], [1.0], size=1, cost_reference=0.0, cost_other=1e-30, cost_floor=1e-28)["same"]
+    assert compare_fits([1.0], [1.0], [1.0], size=1, cost_reference=0.0, cost_other=1e-30, cost_floor=1e-20)["same"]
     assert not compare_fits([1.0], [1.0], [np.nan], size=1, **COSTS)["same"]
+
+
+def test_no_answer_and_answers_of_another_shape_are_not_the_same():
+    assert not compare_fits([], [], [], size=1, **COSTS)["same"]
+    assert not compare_fits([1.0, 1.0], [1.0], [1.0, 1.0], size=1, **COSTS)["same"]
+    assert not compare_fits([1.0], [1.0, 1.0], [1.0], size=1, **COSTS)["same"]
+    assert not compare_fits([[1.0, 1.0]], [1.0, 1.0], [1.0, 1.0], size=1, **COSTS)["same"]
+    with pytest.raises(ValueError, match="do not fit"):
+        compare_fits([1.0, 1.0], [1.0, 1.0], 1.0, size=1, **COSTS)
+
+
+def test_the_floor_of_the_cost_cannot_hide_a_larger_residual():
+    costs = {"cost_reference": 1e-6, "cost_other": 1.0}
+    with pytest.raises(ValueError, match="rounding"):
+        compare_fits([1.0], [1.0], [1.0], size=1, cost_floor=2.0, **costs)
+    assert not compare_fits([1.0], [1.0], [1.0], size=1, cost_floor=5e-20, **costs)["same"]
+    assert not compare_fits([1.0], [1.0], [1.0], size=1, cost_reference=1e-26, cost_other=6e-20, cost_floor=5e-20)["same"]
+    for bad in (np.nan, np.inf):
+        assert not compare_fits([1.0], [1.0], [1.0], size=1, cost_reference=bad, cost_other=1.0, cost_floor=0.0)["same"]
+        assert not compare_fits([1.0], [1.0], [1.0], size=1, cost_reference=1.0, cost_other=bad, cost_floor=0.0)["same"]
+
+
+def test_one_fit_that_ended_elsewhere_does_not_widen_the_spread():
+    runs = 5.0 + np.random.default_rng(4).normal(0, 0.01, (20, 1))
+    calm = spread_of_runs(runs)
+    assert 0.005 < calm[0] <= np.std(runs, ddof=1)
+    runs[7] += 9.0
+    spread = spread_of_runs(runs)
+    assert np.std(runs, ddof=1) > 100 * calm[0] and spread[0] < 1.5 * calm[0]
+    assert not compare_fits([5.0], [5.001], spread, size=1, **COSTS)["same"]
+    for wrong in (runs[:2], runs[:, 0], runs[:, :0]):
+        with pytest.raises(ValueError, match="table"):
+            spread_of_runs(wrong)
 
 
 def test_the_spread_from_the_jacobian_is_that_of_many_runs():
@@ -69,6 +102,9 @@ def test_pose_graphs_from_the_native_residuals_agree(monkeypatch, bad):
         spread = spread_of_runs([fit(k)[0] for k in range(1, 16)])
         verdict = compare_fits(reference, other, spread, size=3, cost_reference=cost, cost_other=cost_other, cost_floor=1e-20)
         assert verdict["same"], verdict
+        moved = reference.copy()
+        moved[-1] += 0.01 * spread[-1]
+        assert not compare_fits(reference, moved, spread, size=3, cost_reference=cost, cost_other=cost, cost_floor=1e-20)["same"]
 
 
 def test_pose_graph_edges_keep_their_python_meaning(monkeypatch):
