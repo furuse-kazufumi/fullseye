@@ -1293,6 +1293,9 @@ def _flood_from_the_top(local: np.ndarray, allowed: np.ndarray, f: np.ndarray) -
     同じ高さでは先に届いた順。番号の大きいラベルが境界を取り続ける偏りを無くす。
     """
     height, width = local.shape
+    found = native_kernels.try_lists("flood_down", [local, allowed, f], [height, width], (height, width))
+    if found is not None:
+        return found.astype(np.int64)
     row = width + 2                                  # one pixel of border, so that no neighbour needs a range check
     free = (np.pad(allowed, 1) & (np.pad(local, 1) == 0)).ravel().tolist()
     lab = np.pad(local, 1).ravel().tolist()

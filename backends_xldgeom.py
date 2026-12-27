@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import math
 
+import native_kernels
 import numpy as np
 
 from contours_xld import _closing_point_repeated
@@ -360,6 +361,10 @@ def _dp(pts, eps):
     n = len(pts)
     if n < 3:
         return pts.copy()
+    if pts.dtype == np.float64 and pts.shape == (n, 2):
+        found = native_kernels.try_lists("simplify_line", [pts], [eps], (1 + 2 * n,))
+        if found is not None:
+            return found[1:1 + 2 * int(found[0])].reshape(-1, 2).copy()
     keep = np.zeros(n, dtype=bool)
     keep[0] = keep[-1] = True
     stack = [(0, n - 1)]

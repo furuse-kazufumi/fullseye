@@ -12,11 +12,15 @@ mod best_matches;
 mod capsules;
 mod census;
 mod co_occurrence;
+mod code_penalty;
 mod convex_region;
 mod curve_dilate;
 mod curve_erode;
+mod directed_lines;
 mod ellipse_feet;
+mod equal_parts;
 mod finder_marks;
+mod flood_down;
 mod gradient_descriptor;
 mod gradient_peaks;
 mod grid_query;
@@ -30,6 +34,7 @@ mod map_median;
 mod mask_borders;
 mod mirror_blur;
 mod near_points;
+mod nurbs_basis;
 mod otsu;
 mod patches;
 mod path_costs;
@@ -41,9 +46,13 @@ mod polyline_distance;
 mod polyline_thin;
 mod profile_edges;
 mod profile_minima;
+mod simplify_line;
+mod solid_cells;
 mod splat;
 mod spline_basis;
 mod text_rows;
+mod upwind_slope;
+mod vertex_normals;
 mod window_scores;
 
 use crate::Error;
@@ -661,6 +670,136 @@ const KERNELS: &[Entry] = &[
             need(w.lists[1].len() == 2 * n && out.len() == 1 + product(&[n, side, side])?)?;
             let points: Vec<i64> = w.lists[1].iter().map(|&x| x as i64).collect();
             if !patches::kernel(w.lists[0], height, width, &points, side, out) {
+                return Err(Error::Number);
+            }
+            Ok(())
+        },
+    },
+    // points; tolerance; out: the number of kept points, then the points
+    Entry {
+        name: "simplify_line",
+        takes: (1, 1),
+        finite: true,
+        kernel: |w, out| {
+            need(w.lists[0].len() % 2 == 0 && out.len() == 1 + w.lists[0].len())?;
+            if !simplify_line::kernel(w.lists[0], w.settings[0], out) {
+                return Err(Error::Number);
+            }
+            Ok(())
+        },
+    },
+    // rows, columns, angles of edge pixels; height, width, angles, distances; out: distances x angles counts
+    Entry {
+        name: "directed_lines",
+        takes: (3, 4),
+        finite: true,
+        kernel: |w, out| {
+            let (l, n, m) = (w.lists, w.count(2)?, w.count(3)?);
+            need(l[0].len() == l[1].len() && l[0].len() == l[2].len() && n > 0 && m > 0)?;
+            need(out.len() == product(&[n, m])? && w.count(0)?.max(w.count(1)?) > 0)?;
+            if !directed_lines::kernel(l[0], l[1], l[2], w.count(0)?, w.count(1)?, n, m, out) {
+                return Err(Error::Number);
+            }
+            Ok(())
+        },
+    },
+    // corners, corner numbers of the triangles; out: the unit normal of each corner
+    Entry {
+        name: "vertex_normals",
+        takes: (2, 0),
+        finite: true,
+        kernel: |w, out| {
+            let n = w.lists[0].len() / 3;
+            need(w.lists[0].len() == 3 * n && out.len() == 3 * n && w.lists[1].len() % 3 == 0)?;
+            need(w.lists[1].iter().all(|&i| (0.0..n as f64).contains(&i)))?;
+            let faces: Vec<i64> = w.lists[1].iter().map(|&i| i as i64).collect();
+            vertex_normals::kernel(w.lists[0], &faces, out);
+            Ok(())
+        },
+    },
+    // level set, signs; height, width
+    Entry {
+        name: "upwind_slope",
+        takes: (2, 2),
+        finite: true,
+        kernel: |w, out| {
+            let (height, width) = w.picture(0, w.lists[0].len())?;
+            need(w.lists[1].len() == out.len() && out.len() == w.lists[0].len())?;
+            upwind_slope::kernel(w.lists[0], w.lists[1], height, width, out);
+            Ok(())
+        },
+    },
+    // knots, places; degree, control points; out: the column numbers, then the values
+    Entry {
+        name: "nurbs_basis",
+        takes: (2, 2),
+        finite: true,
+        kernel: |w, out| {
+            let (p, n) = (w.count(0)?, w.count(1)?);
+            need(p < 64 && n > p && w.lists[0].len() == n + p + 1)?;
+            need(out.len() == product(&[w.lists[1].len(), p + 1, 2])?)?;
+            nurbs_basis::kernel(w.lists[0], p, n, w.lists[1], out);
+            Ok(())
+        },
+    },
+    // labels, allowed pixels, heights; height, width
+    Entry {
+        name: "flood_down",
+        takes: (3, 2),
+        finite: true,
+        kernel: |w, out| {
+            let (height, width) = w.picture(0, w.lists[0].len())?;
+            let whole = |l: &[f64]| -> Vec<i64> { l.iter().map(|&x| x as i64).collect() };
+            need(w.lists.iter().all(|l| l.len() == out.len()))?;
+            flood_down::kernel(
+                &whole(w.lists[0]),
+                &whole(w.lists[1]),
+                w.lists[2],
+                height,
+                width,
+                out,
+            );
+            Ok(())
+        },
+    },
+    // modules 0 and 1; size
+    Entry {
+        name: "code_penalty",
+        takes: (1, 1),
+        finite: true,
+        kernel: |w, out| {
+            let whole = |l: &[f64]| -> Vec<i64> { l.iter().map(|&x| x as i64).collect() };
+            let n = w.count(0)?;
+            need(n > 0 && w.lists[0].len() == product(&[n, n])? && out.len() == 1)?;
+            code_penalty::kernel(&whole(w.lists[0]), n, out);
+            Ok(())
+        },
+    },
+    // labels, mask; height, width
+    Entry {
+        name: "equal_parts",
+        takes: (2, 2),
+        finite: true,
+        kernel: |w, out| {
+            let (height, width) = w.picture(0, w.lists[0].len())?;
+            let whole = |l: &[f64]| -> Vec<i64> { l.iter().map(|&x| x as i64).collect() };
+            need(w.lists.iter().all(|l| l.len() == out.len()))?;
+            equal_parts::kernel(&whole(w.lists[0]), &whole(w.lists[1]), height, width, out);
+            Ok(())
+        },
+    },
+    // three corners of each triangle, origin; cells along three axes, side, axis; out: 1 inside
+    Entry {
+        name: "solid_cells",
+        takes: (4, 5),
+        finite: true,
+        kernel: |w, out| {
+            let dims = [w.count(0)?, w.count(1)?, w.count(2)?];
+            let (l, axis) = (w.lists, w.count(4)?);
+            need(l[0].len() % 3 == 0 && l[1].len() == l[0].len() && l[2].len() == l[0].len())?;
+            need(l[3].len() == 3 && axis < 3 && out.len() == product(&dims)?)?;
+            let dims = dims.map(|n| n as i64);
+            if !solid_cells::kernel(l[0], l[1], l[2], l[3], &dims, w.settings[3], axis, out) {
                 return Err(Error::Number);
             }
             Ok(())

@@ -135,7 +135,8 @@ struct Scratch {
     high: Vec<(i64, i64)>,
 }
 
-fn root(parent: &mut [usize], mut i: usize) -> usize {
+/// The first member of the set of `i`; shortens the way for the next search.
+pub(crate) fn root(parent: &mut [usize], mut i: usize) -> usize {
     while parent[i] != i {
         parent[i] = parent[parent[i]];
         i = parent[i];

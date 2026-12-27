@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import math
 
+import native_kernels
 import numpy as np
 from backend_safe import require_finite, require_int_param
 from lazy_scipy import sparse
@@ -418,6 +419,9 @@ def _bspline_basis(U: np.ndarray, p: int, n_ctrl: int, u: np.ndarray) -> np.ndar
 def _bspline_basis_local(U: np.ndarray, p: int, n_ctrl: int, u: np.ndarray):
     """Return indices and values of the ``p + 1`` locally supported bases."""
     u = np.asarray(u, dtype=np.float64).ravel()
+    found = native_kernels.try_lists("nurbs_basis", [U, u], [p, n_ctrl], (2, u.size, p + 1), bits=False)
+    if found is not None:
+        return found[0].astype(np.int64), found[1]
     spans = np.searchsorted(U, u, side="right") - 1
     spans = np.clip(spans, p, n_ctrl - 1)
     values = np.ones((u.size, p + 1), dtype=np.float64)

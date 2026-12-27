@@ -613,7 +613,11 @@ pub unsafe extern "C" fn fsk_thin_points(
 /// group_marks (marks), mask_borders (mask; height, width), points_inside (points, sizes; row, column), hull (points),
 /// near_points (points; k), polyline_distance (points, line), window_scores (picture, template, corners; height, width
 /// of both), profile_edges (profile), curve_erode, curve_dilate (mask; height, width), gradient_descriptor (picture;
-/// height, width, row, column, angle, scale), point_features (points, normals, numbers; neighbours, bins), patches (picture, points; height, width, side).
+/// height, width, row, column, angle, scale), point_features (points, normals, numbers; neighbours, bins), patches (picture, points; height, width, side),
+/// simplify_line (points; tolerance), directed_lines (rows, columns, angles; height, width, angles, distances),
+/// vertex_normals (corners, triangles), upwind_slope (level set, signs; height, width), nurbs_basis (knots, places; degree, control
+/// points), flood_down (labels, allowed, heights; height, width), code_penalty (modules; size), equal_parts (labels, mask; height,
+/// width), solid_cells (three corners of each triangle, origin; cells along three axes, side, axis).
 /// What `out` holds is written in `src/lists.rs` of the kernels. FSK_E_INDEX for an unknown name, FSK_E_SIZE when the sizes do
 /// not fit together.
 ///

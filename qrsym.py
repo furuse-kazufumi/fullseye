@@ -57,6 +57,7 @@ from __future__ import annotations
 from functools import lru_cache
 import math
 
+import native_kernels
 import numpy as np
 
 from symrs import QR_FIELD, RSDecodeError, rs_decode, rs_encode
@@ -336,6 +337,9 @@ def _check_mode_fits(text: str, mode: str):
 def _penalty(m: np.ndarray) -> int:
     """マスク評価の 4 規則(公開記述の重み 3/3/40/10)/ the 4 mask penalty rules."""
     n = m.shape[0]
+    found = native_kernels.try_lists("code_penalty", [m], [n], (1,))
+    if found is not None:
+        return int(found[0])
     score = 0
     for a in (m, m.T):
         # 規則 1: 同色 5 連以上 / runs >= 5

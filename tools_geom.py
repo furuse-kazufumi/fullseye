@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import math
 
+import native_kernels
 import numpy as np
 import predicates
 
@@ -338,6 +339,9 @@ def hough_line_trans_dir(edge_mask, dir_row, dir_col, n_angle=180, n_rho=None):
     H, W = m.shape
     rho_max = np.hypot(H, W)
     nr = int(n_rho) if n_rho else int(2 * rho_max)
+    found = native_kernels.try_lists("directed_lines", [ys, xs, theta_g], [H, W, int(n_angle), nr], (nr, int(n_angle)))
+    if found is not None:
+        return found
     acc = np.zeros((nr, int(n_angle)))
     for y, x, tg in zip(ys, xs, theta_g):
         ang = tg % np.pi

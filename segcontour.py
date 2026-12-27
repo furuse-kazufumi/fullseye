@@ -68,6 +68,7 @@ from __future__ import annotations
 import math
 from typing import Dict, List, Optional, Tuple
 
+import native_kernels
 import numpy as np
 
 import arrayguard as _arrayguard
@@ -915,6 +916,9 @@ def morph_geodesic_ac(gimage, init, *, n_iter: int = 100, smoothing: int = 1, th
 # ───────────────────────────── 6. 再初期化 ─────────────────────────────
 def _godunov(phi: np.ndarray, sgn: np.ndarray) -> np.ndarray:
     """Godunov の風上で |∇φ|(h = 1、縁は複製)。sgn > 0 と < 0 で風上の向きが逆。"""
+    found = native_kernels.try_lists("upwind_slope", [phi, sgn], phi.shape, phi.shape, bits=False)
+    if found is not None:
+        return found
     p = np.pad(phi, 1, mode="edge")
     a = phi - p[1:-1, :-2]      # D−x
     b = p[1:-1, 2:] - phi       # D+x

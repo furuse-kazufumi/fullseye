@@ -1108,6 +1108,62 @@ def _industry_calls():
         x = _wide(r, i) + (0, 1e9)[i % 5 == 0]
         return matching3d._descriptors(x, np.c_[r.integers(0, x.shape[0], 12), r.integers(0, x.shape[1], 12)], 1 + i % 6)
 
+    import backends_xldgeom
+    import mathgeometry
+    import mvmorph
+    import qrsym
+    import render3d
+    import segcontour
+    import tools_geom
+
+    def simplify(r, i):
+        points = np.cumsum(r.normal(0, 1, (int(r.integers(3, 120)), 2)), 0)
+        points = points.round(i % 3) if i % 2 else points
+        if i % 5 == 0:
+            points[-1] = points[0]
+        return backends_xldgeom._dp(points, float(r.choice([0, 0.5, 1, r.random()])))
+
+    def directed(r, i):
+        x = _wide(r, i)
+        row, col = r.normal(0, 1, x.shape), r.normal(0, 1, x.shape)
+        if i % 2:
+            row, col = row.round(), col.round()
+        return tools_geom.hough_line_trans_dir(x > 0.5, row, col, int(r.integers(1, 200)))
+
+    def triangles(r, i):
+        n = int(r.integers(4, 60))
+        points = r.normal(0, 1, (n, 3))
+        return points.round(i % 2) if i % 3 else points, r.integers(0, n, (int(r.integers(1, 90)), 3))
+
+    def basis(r, i):
+        degree = int(r.integers(1, 5))
+        n = degree + 1 + int(r.integers(0, 9))
+        inner = np.sort(r.random(n - degree - 1).round(1 + i % 4))
+        knots = np.r_[np.zeros(degree + 1), inner, np.ones(degree + 1)]
+        return mathgeometry._bspline_basis_local(knots, degree, n, r.random(int(r.integers(8, 50))).round(1 + i % 3))
+
+    def flood(r, i):
+        x = _wide(r, i)
+        x = x.round(1) if i % 2 else x
+        seeds = np.where(r.random(x.shape) > 0.95, r.integers(1, 9, x.shape), 0)
+        return blob2d._flood_from_the_top(seeds, x > 0.3, x)
+
+    def parts(r, i):
+        x = _wide(r, i)
+        return mvmorph._same_value_components((x * 3).astype(np.int64), r.random(x.shape) > 0.2)
+
+    def slope(r, i):
+        x = _wide(r, i) - 0.4
+        return segcontour._godunov(x, np.sign(r.integers(-1, 2, x.shape)).astype(float))
+
+    def solid(r, i):
+        n = int(r.integers(1, 30))
+        a, b, c = r.normal(0, 1, (3, n, 3))
+        if i % 3 == 0:
+            a, b, c = a.round(), b.round(), c.round()
+        dims = tuple(int(k) for k in r.integers(1, 9, 3))
+        return render3d._interior_mask(a, b, c, np.full(3, -1.0), dims, 0.25 + 0.25 * (i % 2), i % 3)
+
     return {
         "polyline_distance": lambda r, i: shapefeat._dist_to_polyline(r.normal(0, 5, (20, 2)).round(i % 4), r.normal(0, 5, (int(r.integers(2, 30)), 2)).round(i % 4)),
         "window_scores": scores,
@@ -1116,6 +1172,15 @@ def _industry_calls():
         "curve_dilate": lambda r, i: segcontour._is(_wide(r, i) > 0.7),
         "gradient_descriptor": descriptor,
         "point_features": features,
+        "simplify_line": simplify,
+        "directed_lines": directed,
+        "vertex_normals": lambda r, i: render3d._vertex_normals(*triangles(r, i)),
+        "upwind_slope": slope,
+        "nurbs_basis": basis,
+        "flood_down": flood,
+        "code_penalty": lambda r, i: qrsym._penalty((r.random((11 + i % 30,) * 2) > r.uniform(0.1, 0.9)).astype(np.uint8)),
+        "equal_parts": parts,
+        "solid_cells": solid,
         "patches": patches,
         "mask_borders": lambda r, i: tuple(contours_xld._trace_mask_boundaries(_wide(r, i) > r.uniform(0.1, 0.9))),
         "points_inside": inside,
@@ -1144,7 +1209,8 @@ def _industry_calls():
                                   "otsu", "lbp_riu2", "level_set_area", "convex_region", "mirror_blur", "census", "path_costs", "gradient_peaks",
                                   "finder_marks", "mask_borders", "points_inside", "hull", "polyline_distance",
                                   "window_scores", "profile_edges", "curve_erode", "curve_dilate", "gradient_descriptor",
-                                  "point_features", "patches"])
+                                  "point_features", "patches", "simplify_line", "directed_lines", "vertex_normals",
+                                  "upwind_slope", "nurbs_basis", "flood_down", "code_penalty", "equal_parts", "solid_cells"])
 def test_kernels_of_measuring_and_inspection_agree_with_python(name, monkeypatch):
     call, used = _industry_calls()[name], 0
 

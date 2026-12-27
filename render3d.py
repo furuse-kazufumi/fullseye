@@ -115,6 +115,7 @@ from __future__ import annotations
 
 import math
 
+import native_kernels
 import numpy as np
 
 import mesh
@@ -571,6 +572,9 @@ def _interior_mask(A, B, C, origin, dims, pitch: float, axis: int) -> np.ndarray
     the ``(D, H, W)`` volume layout). Rays are nudged off the lattice by a
     sub-pitch epsilon so they never strike a shared edge / vertex exactly."""
     n = (int(dims[0]), int(dims[1]), int(dims[2]))
+    found = native_kernels.try_lists("solid_cells", [A, B, C, origin], [*n, pitch, int(axis)], n)
+    if found is not None:
+        return found != 0
     occ = np.zeros(n, bool)
     a = int(axis)
     p, q = [ax for ax in (0, 1, 2) if ax != a]
@@ -780,6 +784,10 @@ def _mesh_check(V, F):
 
 def _vertex_normals(Vv, Ff):
     """Area-weighted outward vertex normals (unit; zero-area fallback = +Z)."""
+    if Vv.dtype == np.float64 and Vv.ndim == 2 and Vv.shape[1] == 3 and Ff.ndim == 2 and Ff.shape[1] == 3:
+        found = native_kernels.try_lists("vertex_normals", [Vv, Ff], [], Vv.shape, bits=False)
+        if found is not None:
+            return found
     tri = Vv[Ff]
     fn = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
     vn = np.zeros_like(Vv)
