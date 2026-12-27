@@ -121,6 +121,8 @@ def soft_grip(mesh, material, *, squeeze_mm, friction, axis=(1.0, 0.0, 0.0), gra
         if k <= 1:
             p = np.clip(np.log(f[2] / f[1]) / np.log(q[2] / q[1]), 1.0, 2.0) if len(f) > 2 and f[1] > 0 else 1.0
             least = float(q[1] * (need / f[1]) ** (1 / p))
+        elif f[k - 1] <= 0:                              # no reliable force before this row: the row itself, which is enough for sure
+            least = float(q[k])
         else:
             least = float(np.exp(np.interp(np.log(need), np.log(f[k - 1:k + 1]), np.log(q[k - 1:k + 1]))))
     down = g / np.linalg.norm(g)

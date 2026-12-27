@@ -15,6 +15,7 @@ from __future__ import annotations
 import numpy as np
 
 _LEFT = 3e-3                                                       # overlap that a point contact may leave, in lengths of a triangle's side
+_BESIDE = 0.2                                                      # the same next to a patch of nodes: more than this, and points help the patch
 _SHAPES = ("plane", "sphere", "cylinder")
 
 
@@ -158,7 +159,7 @@ class _Contact:
         den = ln.prod(axis=1) + sum(np.einsum("fi,fi->f", v[:, i], v[:, j]) * ln[:, k] for i, j, k in ((0, 1, 2), (1, 2, 0), (2, 0, 1)))
         return abs(np.arctan2(num, den).sum()) > np.pi              # 2 pi inside, 0 outside
 
-    def missed(self, u, t) -> str:
+    def missed(self, u, t, tries=0) -> str:
         """Look for overlap that the mean gaps do not see and hold it with points: "" when there is none, else "more" or "inside"."""
         b = self.b
         d, L = self.deepest(u, t)
@@ -168,8 +169,9 @@ class _Contact:
         ring = np.zeros(b.nc, bool)
         ring[b.F[on]] = True
         ring = ring[b.F].any(axis=1)
-        limit = np.where(ring, 0.05, _LEFT) * self.hf                # next to a patch, a little overlap between the nodes is the method's own
-        limit[self.Pf[self.Ppn > 0]] = _LEFT * self.hf[self.Pf[self.Ppn > 0]]
+        left = min(_LEFT * 1.5 ** max(tries - 3, 0), 0.03)          # a flat spot on a round body never settles on single points: ask for less
+        limit = np.where(ring, _BESIDE, left) * self.hf                # next to a patch, a little overlap between the nodes is the method's own
+        limit[self.Pf[self.Ppn > 0]] = left * self.hf[self.Pf[self.Ppn > 0]]
         bad = np.flatnonzero(d < -limit)
         bad = bad[np.argsort(d[bad])]
         if not len(bad):
@@ -179,6 +181,7 @@ class _Contact:
         new, moved = [], False
         for i, f in enumerate(bad):
             old = np.flatnonzero(self.Pf == f)
+            old = old[np.linalg.norm(have[old] - x[i], axis=1) < 0.15 * self.hf[f]]
             if len(old):                                            # the deepest place moved within the triangle
                 self.PL[old[0]], moved = L[f], True
                 continue
@@ -237,6 +240,12 @@ class _Contact:
             force = force + f
             K = K + k if want_matrix else None
         return force, K
+
+    def let_go(self) -> bool:
+        """Take the points away, to see whether the nodes can carry the contact by now."""
+        had = len(self.Pf) > 0
+        self._no_points()
+        return had
 
     def begin(self, u, t):
         """Remember where a load step starts: friction acts against the movement since then."""
@@ -383,7 +392,7 @@ class _Contact:
         touched = self.active
         out = {"force_n": F, "normal_n": N, "area_mm2": float((fa * near / 3).sum()),
                "area_uncertainty_mm2": float(0.5 * fa[(near > 0) & (near < 3)].sum()),
-               "penetration_mm": max(-deep, 0.0), "point_n": single, "resolved": single == 0.0, "mean_gap_at_nodes_mm": float(np.abs(self.gap[touched]).max()) if touched.any() else 0.0,
+               "penetration_mm": max(-deep, 0.0), "point_n": single, "resolved": bool(single == 0.0 and (deep >= 0 or not touched.any() or -deep < 0.1 * self.h[touched].max())), "mean_gap_at_nodes_mm": float(np.abs(self.gap[touched]).max()) if touched.any() else 0.0,
                "cone_excess": float(max((along - sh.mu * across).max(), 0.0) / peak),
                "stick_share": float((self.A * (touched & ~self.slip)).sum() / max((self.A * touched).sum(), 1e-300)) if sh.mu > 0 else 0.0,
                "torque_nmm": torque,

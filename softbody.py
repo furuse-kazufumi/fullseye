@@ -766,6 +766,22 @@ def _march(body, sol, way, held, free, steps, tol):
     t, dt, total, count, why, past = 0.0, 1.0 if linear else 1.0 / steps, 0, 0, "", None
 
     def step(t1, guess=None):
+        """Where points held the body so far, let the nodes try first: once a patch is large enough, their force is the better one."""
+        if not any(len(c.Pf) for c in way.touch):
+            return solve(t1, guess)
+        old = [c.save() for c in way.touch]
+        had = [c.let_go() for c in way.touch]
+        try:
+            z1, it = solve(t1, guess, False)
+            if all(c.pn.any() for c, h in zip(way.touch, had) if h):
+                return z1, it
+        except _NoStep:
+            pass
+        for c, o in zip(way.touch, old):
+            c.restore(o)
+        return solve(t1, guess)
+
+    def solve(t1, guess, points=True):
         u = z[:3 * body.n].reshape(-1, 3)
         old = [c.save() for c in way.touch]
         for c in way.touch:
@@ -786,11 +802,13 @@ def _march(body, sol, way, held, free, steps, tol):
                     end = 1e-4                             # points beside each other pass their force on slowly; the sum is settled
                 if share <= end and fine <= 0.1 * end:
                     u1 = z1[:3 * body.n].reshape(-1, 3)
-                    found = [c.missed(u1, t1) for c in way.touch]          # smaller than a triangle, or on an edge or a corner
-                    if "inside" in found or _passed(way.touch, u, u1, t, t1):
+                    found = [c.missed(u1, t1, seen) for c in way.touch]          # smaller than a triangle, or on an edge or a corner
+                    if "inside" in found or ("more" not in found and _passed(way.touch, u, u1, t, t1)):
                         raise _NoStep("a contact shape goes into or through the body without touching its outside; does it start inside?")
                     if "more" not in found:
                         return z1, it
+                    if not points:
+                        raise _NoStep("the nodes alone do not carry the contact")
                     seen += 1
                     if seen > 15:
                         raise _NoStep("a contact shape stays inside the body")

@@ -417,3 +417,22 @@ def test_repair_of_a_mesh_has_a_limit_and_repeats():
     assert np.array_equal(a["nodes"], b["nodes"]) and a["quality"]["outside_mm3"] < 5
     with pytest.raises(ValueError, match="max_repair_s"):
         M.soft_solid_mesh(s, 2.1, max_repair_s=-1)
+
+
+def test_grip_of_a_ball_on_a_coarse_mesh_still_answers_and_does_not_ask_too_little():
+    from softgrip import soft_grip
+    t, p = np.meshgrid(np.linspace(0, np.pi, 13)[1:-1], np.linspace(0, 2 * np.pi, 25)[:-1], indexing="ij")
+    v = np.r_[np.c_[(np.sin(t) * np.cos(p)).ravel(), (np.sin(t) * np.sin(p)).ravel(), np.cos(t).ravel()], [[0, 0, 1], [0, 0, -1]]] * 7
+    f = []
+    for j in range(24):
+        n = (j + 1) % 24
+        f += [(264, j, n), (265, 240 + n, 240 + j)]
+        for i in range(10):
+            f += [(24 * i + j, 24 * i + 24 + j, 24 * i + 24 + n), (24 * i + j, 24 * i + 24 + n, 24 * i + n)]
+    ball = M.soft_solid_mesh((v, np.array(f)), 3.5)
+    mat = S.soft_material("neo_hookean", source="example", young_mpa=0.05, poisson=0.45, density_kg_m3=1100.0)
+    r = soft_grip(ball, mat, squeeze_mm=1.5, friction=0.5, steps=3, max_stress_jump=0.6)
+    hertz = 4 / 3 * 0.05 / (1 - 0.45 ** 2) * np.sqrt(7) * 0.75 ** 1.5
+    assert r["holds"] and r["grip_force_n"] == pytest.approx(hertz, rel=0.3)
+    q, n = r["squeeze_curve"]["squeeze_mm"], r["squeeze_curve"]["force_n"]
+    assert np.interp(r["min_squeeze_mm"], q, n) >= 0.5 * r["min_force_n"]                
