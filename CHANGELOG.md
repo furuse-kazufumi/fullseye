@@ -50,6 +50,30 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `cloud_read` of `.npz`, `.npy`, `.xyz`, `.txt` with points without coordinates | refused | left out and counted in `notes`, `index` is the row in the file; `missing="error"` refuses |
 | `cloud_read` of a text file with 4, 5 or more than 6 columns | the further columns were lost | attributes `column_4`, ... |
 | `cloud_write` to `.pcd` with normals in float64 | rounded to float32 without a word | the same, and `notes` says so; `double=True` keeps them |
+| film window, saving the sequence as `.tif` | 8 bit RGB | the numbers as they are, grey stays grey (float as float32, and the message says so when that rounds) |
+| the same as `.npy`, frames of different number types | the type of the first frame, larger values wrapped (1000 became 232) | one type that holds them all, or refused |
+| the same as `.mp4`, frames of different length | one constant rate | every frame at its time; also exact for 30 or 29.97 per second (before: whole milliseconds) |
+| the same as `.avi`, frames of different length | one constant rate | refused: this format has one rate; `.mp4`, `.webp`, `.gif` keep the times |
+| the same as `.gif`, `.webp` | every length rounded by itself, 30 per second ran 10 % fast as GIF; WebP at most 100 per second | the starts are rounded; WebP up to 1000 per second; the message says when a GIF is too slow |
+| the same as `name_%04d.png`, 16 bit | 8 bit | 16 bit, also in colour |
+| film window, saving one frame as `.tif` | 16 bit colour and whole numbers other than uint8 and uint16 were drawn in 8 bit | the numbers as they are |
+| film window, saving a marked part of a result of another size | the part of a stretched result, or the same pixel numbers | the part that lies under the mark |
+| the same, number under the mouse on such a result | of another pixel; also beside the result | of the pixel that is drawn there; beside it none |
+| film window, animated PNG with a poster | the poster was frame 0 | not a frame |
+| film window, length of an `.mp4` whose last frame stays long | as if the last frame were like the others | to the end of the last frame |
+| film window, `times=` with picture files or a TIFF / with a video file | ignored | used / refused, a video file has its own times |
+| the same, `describe` during a jump | number and failure of the frame before | left out, `picture_of` names the frame still on the screen |
+| the same, 16 bit colour TIFF; uint32 TIFF above 2147483647 | 8 bit; negative | 16 bit (with OpenCV); the numbers as they are |
+
+### Films: corrections
+
+- A place given as a time (`frame="0.05s"`, marks, loop, the command `time`) before the file is open is looked up again when the
+  times of its frames are known. With a variable rate it was taken from the mean rate and hit another frame.
+- Play at the end of a film begins with its first frame; it was left out and not counted as dropped.
+- After a jump the caption says which frame is still on the screen; copying waits for the right one, a report is refused until then.
+- A yes/no picture made smaller for drawing is as grey as its white part; every pixel with any white in it was white.
+- Difference from the previous frame: exact for uint64, int64 and frames of two types.
+- Saving many files (`name_%04d.png`) replaces them only when all are complete.
 
 ### Clouds, Gaussians and tiles: corrections
 
