@@ -21,7 +21,7 @@ import numpy as np
 
 import studio_theme
 from fullseye_view_video_model import CURVES, SHOWS, SPEEDS, Model, clock_text
-from fullseye_view_video_source import eight_bit, resized, value_range
+from fullseye_view_video_source import eight_bit, _fitted, _part_under, resized, value_range
 from fullseye_view_video_words import tr
 
 FULL_SECONDS = 60.0                                              # a frame that is to be saved may take this long to compute
@@ -126,6 +126,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             super().__init__(pane)
             self.pane, self.model = pane, pane.model
             self.cursor, self.meant = None, None                 # picture pixel under the mouse; of the right click whose menu is open
+            self.exact = None                                    # the very point under the mouse: a result may have more pixels than the original
             self._press, self._last, self._corner, self._band, self._moved, self._before = None, None, None, None, False, None
             self.setMouseTracking(True)
             self.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent)
@@ -198,7 +199,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         def _caption(self, p, what, room, frame):
             model, metrics, tall, notes = self.model, p.fontMetrics(), self.caption(), []
-            if frame.approx:
+            if frame.approx or frame.n != model.n:               # the picture before a jump stays until the new one is read
                 notes.append(tr("preview of frame %s", frame.n))
             if what == "result" and frame.pending:
                 notes.append(tr("computing") + "…")
@@ -219,20 +220,15 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         def _picture(self, p, what, room, frame):
             model, ratio, scale = self.model, self.devicePixelRatioF(), self.model.pixel_scale()
-            image = level_image(frame, what, model.size[0] * scale)
+            shape = frame.shape_result if what == "result" and frame.shape_result else model.size[::-1]
+            box = _fitted(model.size, shape)                     # where the picture lies, in pixels of the original
+            image = level_image(frame, what, box[2] * scale)
             if frame.failed and (what == "result" or image is None):
                 return self._words(p, Rect(room), tr("This frame cannot be computed"), frame.failed)
             if image is None:
                 if what == "result" and frame.number is not None:
                     return self._words(p, Rect(room), "%.6g" % frame.number, model.process_text())
                 return self._words(p, Rect(room), tr("computing") + "…") if frame.pending else None
-            width, height = model.size
-            box = (0.0, 0.0, float(width), float(height))        # where the picture lies, in pixels of the original
-            if what == "result" and frame.shape_result:
-                high, wide = frame.shape_result[:2]
-                if abs(wide * height - high * width) > 0.02 * wide * height:      # turned or cut by the processing: as large as it fits
-                    part = min(width / wide, height / high)
-                    box = ((width - wide * part) / 2, (height - high * part) / 2, wide * part, high * part)
             (cx, cy), wide, high = model.middle(), room.width() * ratio, room.height() * ratio
             base = wide / 2 - cx * scale, high / 2 - cy * scale   # screen position of the corner of the original
             left, top = base[0] + box[0] * scale, base[1] + box[1] * scale
@@ -270,7 +266,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
             position, self.cursor = Point(position), None
             room = self.room_at(position)
             if room is not None:
-                x, y = map(math.floor, self.model.picture_point(*self.in_room(position, room)))
+                self.exact = self.model.picture_point(*self.in_room(position, room))
+                x, y = map(math.floor, self.exact)
                 if 0 <= x < self.model.size[0] and 0 <= y < self.model.size[1]:
                     self.cursor = (x, y)
             self.setCursor(Qt.CursorShape.ArrowCursor if self.cursor is None else Qt.CursorShape.CrossCursor)
@@ -860,7 +857,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             if not model.count or model.error:
                 return self.status.emit(model.error)
             if self.canvas.cursor is not None:
-                values = model.values(*self.canvas.cursor)
+                values = model.values(*self.canvas.cursor, self.canvas.exact)
                 parts.append("x=%d, y=%d" % self.canvas.cursor + (": " + " → ".join(values.values()) if values else ""))
             elif self.axis.low and self.axis.hover is not None:
                 parts.append("%s: %s" % (tr("frame %s", self.axis.hover), clock_text(float(model.times[min(self.axis.hover, model.count - 1)]))))
@@ -943,7 +940,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
         def set_time(self, seconds):
             """The shared time cursor of several windows."""
             if self.model.count and not self.model.error:
-                self.model.go(self.model.at_time(seconds))
+                self.model.go_time(min(max(0.0, seconds), self.model.duration))
                 self.refresh()
 
         def data(self):
@@ -971,11 +968,14 @@ def pane_class(QtWidgets, QtGui, QtCore):
             if what not in self.COPIES:
                 raise ValueError("copy takes %s, not %r" % (", ".join(self.COPIES), what))
             model._need()
+            if what != "curve" and not model.playing and not model.complete():
+                self._apart(self._exactly(lambda: None))         # not the picture or the numbers of the frame before a jump
             if what == "value":
                 point = self.canvas.cursor or self.canvas.meant or model.point
                 if point is None or len(point) == 4:
                     raise ValueError("which value? Click on the point in the picture first")
-                text = "frame=%d time=%.6f x=%d y=%d" % (model.n, model.times[model.n], *point) + "".join(" %s=%s" % v for v in model.values(*point).items())
+                text = "frame=%d time=%.6f x=%d y=%d" % (model.n, model.times[model.n], *point) + "".join(
+                    " %s=%s" % v for v in model.values(*point, self.canvas.exact if point == self.canvas.cursor else None).items())
                 data.setText(text)
                 note = "%s: %s" % (note, text)
             elif what == "curve":                                # what a spreadsheet takes
@@ -988,7 +988,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     if image is None:
                         raise ValueError("this frame has no picture")
                     if model._area():
-                        image = image.copy(*(round(v * image.width() / model.size[0]) for v in model.point))
+                        rows, columns = _part_under(model.size, (image.height(), image.width()), model.point)
+                        image = image.copy(columns.start, rows.start, columns.stop - columns.start, rows.stop - rows.start)
                 data.setImageData(image.convertToFormat(QtGui.QImage.Format.Format_RGB32))
             board = QtGui.QGuiApplication.clipboard()
             board.setMimeData(data)

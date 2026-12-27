@@ -15,10 +15,13 @@ from _view_video import coded, number, folder, make, stack, steady, variable  # 
 from clockkit import limit
 
 
-def until(ready, seconds=20):
-    end = time.monotonic() + seconds
+def until(ready, seconds=limit(20)):
+    """Wait for ``ready``. The clock is that of this loop: a round counts at most 0.05 s, however long the machine did something else meanwhile."""
+    spent, before = 0.0, time.monotonic()
     while not ready():
-        assert time.monotonic() < end, "not in time"
+        now = time.monotonic()
+        spent, before = spent + min(now - before, 0.05), now
+        assert spent < seconds, "not in time"
         time.sleep(0.005)
 
 
