@@ -18,7 +18,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   - `result_latex`: fitted lines, circles, planes, polynomials, matrices, poses, metrology results and tables of features as LaTeX.
   - `write_formula_docx`, `write_formula_pptx`, `write_formula_html`: files with equations that can be edited.
   - A window: `fullseye.show(r"E = mc^2", kind="formula")`, `fullseye show "E = mc^2" --kind formula`, and the MCP tool `fullseye_show`.
-  - Help pages typeset `$$...$$`; 64 operations (optics, sensors, lighting, statistics, uncertainty, fits, shape features) have their formula (`formula.op_formula`), and a test compares each with what the operation returns. Where an operation computes something else than the textbook form, the page shows both.
+  - Help pages typeset `$$...$$`; 85 operations (optics, sensors, lighting, statistics, uncertainty, fits, distances, image quality, shape features) have their formula, some of them several (`formula.op_formula`), and a test compares each with what the operation returns. Where an operation computes something else than the textbook form, the page shows both.
 - Not yet tried: opening the files in Word and PowerPoint, pasting into Word, and a real TeX.
 - The glyphs come from STIX Two Math (SIL Open Font License 1.1).
 

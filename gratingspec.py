@@ -159,6 +159,8 @@ def grating_dispersion(groove_density_per_mm=1200.0, wavelength_nm=550.0, incide
 
     groove_density_per_mm: 溝の密度 G [本/mm]。溝の間隔は d = 1/G。
     wavelength_nm: 波長 λ。incidence_deg: 入射角 α(法線から、Palmer の符号)。order: 次数 m(0 は拒否)。
+    :func:`mathops.wave_grating_orders` とは入射角の符号が逆: ``sin_in = −sin α``、``sin_out = sin β``(あちらは光の進む向き、
+    こちらは法線から同じ側が正)。
     focal_length_mm: カメラ(結像側)の焦点距離 f(線分散に使う)。
     illuminated_width_mm: 照らされた格子の幅 W(分散方向)。溝の数 N = W/d。
 

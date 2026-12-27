@@ -107,6 +107,81 @@ OP_FORMULAS = {
     "moments_region_2nd": (r"\eta = \frac{\mu_{20} + \mu_{02}}{A^2}",
                            {r"\eta": ("return", ""), r"\mu_{20}": ("central_moment(v, 2, 0)", "px^4"), r"\mu_{02}": ("central_moment(v, 0, 2)", "px^4"), "A": ("area(v)", "px^2")}),
     "blob_features": (r"C = \min\left(1, \frac{4 \pi A}{P^2}\right)", {"C": ("circularity", ""), "A": ("return['area']", ""), "P": ("return['perimeter']", "")}),
+    # --- 撮像系の設計・光学(2 便目)
+    "optical_budget": (r"m = \frac{f}{s - f}", {"m": ("magnification", ""), "f": ("focal_mm", "mm"), "s": ("working_distance_mm", "mm")}),
+    "interface_budget": (r"F = \frac{G}{w h b}", {"F": ("max_fps", ""), "G": ("return['gbps'] * 1e9", ""), "w": ("sensor['width']", ""), "h": ("sensor['height']", ""), "b": ("sensor['bit_depth']", "")}),
+    "fresnel_reflectance": (r"R = \frac{1}{2} \left(\left(\frac{n_1 c_i - n_2 c_t}{n_1 c_i + n_2 c_t}\right)^2 + \left(\frac{n_1 c_t - n_2 c_i}{n_1 c_t + n_2 c_i}\right)^2\right)",
+                            {"R": ("return", ""), "n_1": ("eta1", ""), "n_2": ("eta2", ""), "c_i": ("cos_i", ""), "c_t": ("sqrt(1 - (eta1 / eta2)**2 * (1 - cos_i**2))", "")}),
+    "abcd_trace": (r"y_2 = A y_1 + B \theta_1", {"y_2": ("height_mm", "mm"), "A": ("matrix[0][0]", ""), "y_1": ("height_mm", "mm"), "B": ("matrix[0][1]", "mm"), r"\theta_1": ("angle_mrad", "mrad")}),
+    "wavefront_stats": (r"S = e^{-(2 \pi \sigma)^2}", {"S": ("strehl", ""), r"\sigma": ("return['rms_waves']", "")}),
+    "stokes_analyze": (r"p = \frac{\sqrt{s_1^2 + s_2^2 + s_3^2}}{s_0}", {"p": ("dop", ""), **{"s_%d" % i: ("stokes[%d]" % i, "") for i in range(4)}}),
+    "speckle_statistics": (r"C = \frac{\sigma}{\mu}", {"C": ("contrast", ""), r"\sigma": ("std(image)", ""), r"\mu": ("mean(image)", "")}),
+    "fabry_perot_response": (r"F = \frac{\pi \sqrt{r_1 r_2}}{1 - r_1 r_2}", {"F": ("finesse", ""), "r_1": ("return['r1']", ""), "r_2": ("return['r2']", "")}),
+    "oct_design": (r"l = \frac{2 \ln 2}{\pi} \frac{\lambda^2}{n w}",
+                   {"l": ("axial_resolution_um", "µm"), r"\lambda": ("center_nm", "nm"), "n": ("n_group", ""), "w": ("bandwidth_nm", "nm")}),
+    "itof_noise_budget": (r"\sigma_d = \frac{c}{4 \pi f A} \sqrt{\frac{2 (B + r^2)}{K}}",
+                          {r"\sigma_d": ("depth_sigma", "m"), "c": ("299792458.0", "m/s"), "f": ("frequency_hz", "Hz"), "A": ("return['amplitude']", ""), "B": ("return['offset']", ""),
+                           "r": ("read_noise_e", ""), "K": ("n_phases", "")}),
+    "photon_uncertainty": (r"u = \sqrt{\max(n, n_0)}", {"u": ("return", ""), "n": ("counts", ""), "n_0": ("zero_floor", "")}),
+    # --- 直線・平面・3-D の当てはめと、間の距離・角(2 便目)
+    "fit_line3": (r"s = \sqrt{\frac{S}{n}}", {"s": ("rms", ""), "S": ("sum(cross(points - return['center'], return['direction'])**2)", ""), "n": ("len(points)", "")}),
+    "fit_plane3": (r"s = \sqrt{\frac{S}{n}}", {"s": ("rms", ""), "S": ("sum(((points - return['center']) @ return['normal'])**2)", ""), "n": ("len(points)", "")}),
+    "fit_sphere3": (r"s = \sqrt{\frac{S}{n}}", {"s": ("rms", ""), "S": ("sum((sqrt(sum((points - return['center'])**2, axis=1)) - return['r'])**2)", ""), "n": ("len(points)", "")}),
+    "plane_flatness_error": (r"F = d_{max} - d_{min}", {"F": ("f", ""), "d_{max}": ("amax((points - return['center']) @ return['normal'])", ""),
+                                                        "d_{min}": ("amin((points - return['center']) @ return['normal'])", "")}),
+    "sphere_probing_error": (r"P_F = r_{max} - r_{min}", {"P_F": ("pf", ""), "r_{max}": ("amax(sqrt(sum((points - return['center'])**2, axis=1)))", ""),
+                                                          "r_{min}": ("amin(sqrt(sum((points - return['center'])**2, axis=1)))", "")}),
+    "distance_line_line": (r"h = \frac{\left|s\right|}{c}", {"h": ("return", ""), "s": ("dot(p2 - p1, cross(d1, d2))", ""), "c": ("norm(cross(d1, d2))", "")}),
+    "angle_3points": (r"\varphi = \arccos\frac{s}{l_1 l_2}", {r"\varphi": ("return", "deg"), "s": ("dot(a - b, c - b)", ""), "l_1": ("norm(a - b)", ""), "l_2": ("norm(c - b)", "")}),
+    "angle_between_lines": (r"\varphi = \arccos\frac{\left|s\right|}{l_1 l_2}", {r"\varphi": ("return", "deg"), "s": ("dot(d1, d2)", ""), "l_1": ("norm(d1)", ""), "l_2": ("norm(d2)", "")}),
+    # --- 画質・色(2 便目)
+    "mse": (r"E = \frac{S}{n}", {"E": ("return", ""), "S": ("sum((a - b)**2)", ""), "n": ("size(a)", "")}),
+    "delta_e_76": (r"E = \sqrt{(L_1 - L_2)^2 + (a_1 - a_2)^2 + (b_1 - b_2)^2}",
+                   {"E": ("return", ""), **{"%s_%d" % (c, k): ("lab%d[%d]" % (k, i), "") for i, c in enumerate("Lab") for k in (1, 2)}}),
+}
+
+#: op -> 2 つめからの式。1 つの op がいくつも答えを返す時に使う。書き方は :data:`OP_FORMULAS` の 1 行と同じ。
+MORE_FORMULAS = {
+    "optical_budget": [
+        (r"p_o = \frac{p}{m}", {"p_o": ("pixel_object_um", "µm"), "p": ("pixel_um", "µm"), "m": ("return['magnification']", "")}),
+        (r"d = 2.44 \lambda N (1 + m)", {"d": ("airy_diameter_um", "µm"), r"\lambda": ("wavelength_nm", "nm"), "N": ("f_number", ""), "m": ("return['magnification']", "")}),
+        (r"D = \frac{2 s (H - f) (s - f)}{(H + s - 2 f) (H - s)} + \frac{4 \lambda N^2 (1 + m)^2}{m^2}",
+         {"D": ("dof_um", "µm"), "s": ("working_distance_mm", "mm"), "H": ("focal_mm**2 / (f_number * coc_um * 0.001) + focal_mm", "mm"), "f": ("focal_mm", "mm"),
+          r"\lambda": ("wavelength_nm", "nm"), "N": ("f_number", ""), "m": ("return['magnification']", "")})],
+    "abcd_trace": [(r"\theta_2 = C y_1 + D \theta_1", {r"\theta_2": ("angle_mrad", "mrad"), "C": ("matrix[1][0]", "1/mm"), "y_1": ("height_mm", "mm"), "D": ("matrix[1][1]", ""), r"\theta_1": ("angle_mrad", "mrad")})],
+    "stokes_analyze": [(r"p_l = \frac{\sqrt{s_1^2 + s_2^2}}{s_0}", {"p_l": ("dolp", ""), **{"s_%d" % i: ("stokes[%d]" % i, "") for i in range(3)}})],
+    "fabry_perot_response": [(r"\nu_F = \frac{c}{2 L}", {r"\nu_F": ("fsr_hz", "Hz"), "c": ("299792458.0", "m/s"), "L": ("length_m", "m")})],
+    "itof_noise_budget": [(r"d_{max} = \frac{c}{2 f}", {"d_{max}": ("ambiguity_range", "m"), "c": ("299792458.0", "m/s"), "f": ("frequency_hz", "Hz")})],
+    "sphere_probing_error": [(r"P_S = D - D_c", {"P_S": ("ps", ""), "D": ("return['diameter']", ""), "D_c": ("calibrated_diameter", "")})],
+    "thin_lens": [(r"m = \frac{f}{f - a}", {"m": ("magnification", ""), "f": ("focal_mm", "mm"), "a": ("object_mm", "mm")})],
+    "depth_of_field": [
+        (r"s_n = \frac{s (H - f)}{H + s - 2 f}", {"s_n": ("near_mm", "mm"), "s": ("subject_mm", "mm"), "H": ("return['hyperfocal_mm']", "mm"), "f": ("focal_mm", "mm")}),
+        (r"s_f = \frac{s (H - f)}{H - s}", {"s_f": ("far_mm", "mm"), "s": ("subject_mm", "mm"), "H": ("return['hyperfocal_mm']", "mm"), "f": ("focal_mm", "mm")})],
+    "gaussian_beam": [
+        (r"z_R = \frac{\pi n w_0^2}{\lambda}", {"z_R": ("rayleigh_mm", "mm"), "n": ("n_medium", ""), "w_0": ("waist_um", "µm"), r"\lambda": ("wavelength_um", "µm")}),
+        (r"\theta = \frac{\lambda}{\pi n w_0}", {r"\theta": ("divergence_mrad", "mrad"), r"\lambda": ("wavelength_um", "µm"), "n": ("n_medium", ""), "w_0": ("waist_um", "µm")})],
+    "fiber_numerical_aperture": [(r"\alpha = \arcsin A", {r"\alpha": ("acceptance_half_angle_deg", "deg"), "A": ("return['na']", "")})],
+    "grating_dispersion": [
+        (r"P = \frac{\cos\beta}{\left|m\right| G f}", {"P": ("reciprocal_linear_dispersion_nm_per_mm", "nm/mm"), r"\beta": ("return['beta_deg']", "deg"), "m": ("order", ""),
+                                                      "G": ("groove_density_per_mm", "1/mm"), "f": ("focal_length_mm", "mm")}),
+        (r"R = \left|m\right| G W", {"R": ("resolving_power", ""), "m": ("order", ""), "G": ("groove_density_per_mm", "1/mm"), "W": ("illuminated_width_mm", "mm")})],
+    "moire_magnification": [(r"M = \frac{p_1}{\left|p_2 - p_1\right|}", {"M": ("magnification_wafer", ""), "p_1": ("p_mask_um", "µm"), "p_2": ("p_wafer_um", "µm")})],
+    "solid_angle_light": [(r"\Omega_p = \pi (\sin\alpha)^2", {r"\Omega_p": ("solid_angle['projected_solid_angle_sr']", "sr"), r"\alpha": ("half_angle_deg", "deg")})],
+    "coaxial_illumination": [(r"g = \frac{(1 - R - A)^2 r}{R}", {"g": ("ghost_ratio", ""), "R": ("reflectance", ""), "A": ("absorptance", ""), "r": ("back_reflectance", "")})],
+    "spc_capability": [
+        (r"C_p = \frac{U - L}{6 \sigma}", {"C_p": ("cp", ""), "U": ("usl", ""), "L": ("lsl", ""), r"\sigma": ("return['std']", "")}),
+        (r"P_{pk} = \min\left(\frac{U - \mu}{3 s}, \frac{\mu - L}{3 s}\right)",
+         {"P_{pk}": ("ppk", ""), "U": ("usl", ""), "L": ("lsl", ""), r"\mu": ("mean(signal)", ""), "s": ("std(signal, ddof=1)", "")}),
+        (r"P_p = \frac{U - L}{6 s}", {"P_p": ("pp", ""), "U": ("usl", ""), "L": ("lsl", ""), "s": ("std(signal, ddof=1)", "")})],
+    "spc_xbar_r": [
+        (r"L = m - A_2 R", {"L": ("xbar_lcl", ""), "m": ("mean(subgroups)", ""), "A_2": ("return['a2']", ""), "R": ("mean(ptp(subgroups, axis=1))", "")}),
+        (r"U_R = D_4 R", {"U_R": ("r_ucl", ""), "D_4": ("return['d4']", ""), "R": ("mean(ptp(subgroups, axis=1))", "")})],
+    "msa_gauge_rr": [(r"g = \frac{G}{T}", {"g": ("pct_grr", "%"), "G": ("return['sigma'][2]", ""), "T": ("return['sigma'][4]", "")})],
+    "profile_params": [(r"R_{ku} = \frac{m_4}{R_q^4}", {"R_{ku}": ("Rku", ""), "m_4": ("mean((p - mean(p))**4)", ""), "R_q": ("return['Rq']", "")})],
+    "eccentricity": [
+        (r"A_n = \frac{a}{b}", {"A_n": ("return[0]", ""), "a": ("half_major(v)", "px"), "b": ("half_minor(v)", "px")}),
+        (r"B = \frac{\pi a b}{A}", {"B": ("return[1]", ""), "a": ("half_major(v)", "px"), "b": ("half_minor(v)", "px"), "A": ("area(v)", "px^2")})],
+    "blob_features": [(r"D = 2 \sqrt{\frac{A}{\pi}}", {"D": ("equiv_diameter", ""), "A": ("return['area']", "")})],
 }
 
 #: op -> 教科書でよく見る形(LaTeX)。op の計算がそれと違う物だけ。ヘルプでは op の式の下に「教科書の形」として並べる。
@@ -117,6 +192,9 @@ TEXTBOOK = {
     "spc_mt_distance": r"D = \sqrt{Q}",
     "msa_gauge_rr": r"n = \left\lfloor\sqrt{2} \frac{V}{G}\right\rfloor",
     "fit_circle_geometric": r"s = \sqrt{\frac{S}{n - 3}}",
+    "fit_plane3": r"s = \sqrt{\frac{S}{n - 3}}",
+    "fit_line3": r"s = \sqrt{\frac{S}{2 n - 4}}",
+    "fit_sphere3": r"s = \sqrt{\frac{S}{n - 4}}",
     "circularity": r"C = \frac{4 \pi A}{P^2}",
     "blob_features": r"C = \frac{4 \pi A}{P^2}",
 }
@@ -133,7 +211,8 @@ def op_formula(op):
     Returns
     -------
     dict
-        ``latex``、``symbols``(記号 -> ``{"is", "unit", "plain"}``: 引数か返り値の名前、その単位、字だけの記号)、``packages``(要る package)、``textbook``(op の計算が教科書の式と違う時だけ、教科書の形。同じなら空の字)。
+        ``latex``、``symbols``(記号 -> ``{"is", "unit", "plain"}``: 引数か返り値の名前、その単位、字だけの記号)、``packages``(要る package)、``textbook``(op の計算が教科書の式と違う時だけ、教科書の形。同じなら空の字)、
+        ``more``(同じ op のほかの答えの式。``latex``・``symbols``・``packages`` の表の並び。無ければ空)。
 
     Examples
     --------
@@ -144,11 +223,13 @@ def op_formula(op):
     import formula_tree
     if op not in OP_FORMULAS:
         raise formula_tree.FormulaError("there is no formula for %r%s; there is one for %s" % (op, formula_tree.close_names(str(op), list(OP_FORMULAS), ""), ", ".join(OP_FORMULAS)))
-    source, symbols = OP_FORMULAS[op]
-    tree = formula_tree.parse(source)
-    return {"latex": formula_tree.latex(tree), "symbols": {formula_tree.latex(formula_tree.parse(k)): {"is": v, "unit": unit, "plain": plain_symbol(k)}
-                                                             for k, (v, unit) in symbols.items()}, "packages": formula_tree.packages(tree),
-            "textbook": formula_tree.latex(formula_tree.parse(TEXTBOOK[op])) if op in TEXTBOOK else ""}
+
+    def one(source, symbols):
+        tree = formula_tree.parse(source)
+        return {"latex": formula_tree.latex(tree), "symbols": {formula_tree.latex(formula_tree.parse(k)): {"is": v, "unit": unit, "plain": plain_symbol(k)}
+                                                                 for k, (v, unit) in symbols.items()}, "packages": formula_tree.packages(tree)}
+    return {**one(*OP_FORMULAS[op]), "textbook": formula_tree.latex(formula_tree.parse(TEXTBOOK[op])) if op in TEXTBOOK else "",
+            "more": [one(*row) for row in MORE_FORMULAS.get(op, ())]}
 
 
 def plain_symbol(source):
