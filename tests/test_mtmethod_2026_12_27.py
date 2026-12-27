@@ -557,3 +557,88 @@ def test_an_empty_list_of_suspects_is_no_proof_and_a_long_one_no_order():
     assert "does not mean that all are good" in " | ".join(mt.mt_limit(s)["notes"])
     assert "do not leave them all out; look at the first 10 only" in " | ".join(mt.mt_space(_bars(0, 60, 6))["notes"])
     assert "do not leave them all out" not in " | ".join(mt.mt_space(_bars(0, 60, 1))["notes"])
+
+
+# ------------------------------------------------------------------------------------------------ what the review of 1.3.7 found
+def _one_out(x, i):
+    y = np.delete(x, i, 0)
+    d = x[i] - y.mean(0)
+    return d @ np.linalg.solve(np.atleast_2d(np.cov(y, rowvar=False)), d) / x.shape[1]
+
+
+@pytest.mark.parametrize("level,far", [(0.0, 100.0), (4.2, 5.0), (1e-12, 3e-12), (7.0, -900.0)])
+def test_a_part_that_the_others_cannot_measure_sets_no_limit(level, far):
+    """Before: 4.8e12 came out of the rounding, became the limit, and a reading of 10000 passed."""
+    x = np.array([level] * 5 + [far])
+    s = mt.mt_space({"reading": x})
+    assert np.isnan(s["md_sq_new"]).tolist() == [False] * 5 + [True] and "[6] have no md_sq_new" in " | ".join(s["notes"])
+    assert s["md_sq_new"][:5] == pytest.approx([_one_out(x[:, None], i) for i in range(5)], rel=1e-9)
+    limit = mt.mt_limit(s)["limit"]
+    assert limit < 100
+    assert mt.mt_distance(s, {"reading": [level + 100 * (far - level)]})["md_sq"][0] > limit
+
+
+def test_what_cannot_be_measured_does_not_depend_on_the_unit_with_shrinking_either():
+    for shrink in (0.3, 1):
+        got = [mt.mt_space({"a": [0, 0, 0, 0, 0, k], "b": [1, 2, 4, 3, 5, 1]}, shrink=shrink)["md_sq_new"] for k in (1, 1000)]
+        assert np.isnan(got[0]).tolist() == [False] * 5 + [True] and got[0][:5] == pytest.approx(got[1][:5], rel=1e-9)
+
+
+def test_two_items_that_only_one_part_tells_apart_leave_that_part_unmeasured():
+    x = np.random.default_rng(0).normal(size=(30, 2))
+    x[:, 1] = x[:, 0]
+    x[4, 1] += 2.0
+    s = mt.mt_space(_table(x))
+    assert s["items"] == ["x0", "x1"] and np.flatnonzero(np.isnan(s["md_sq_new"])).tolist() == [4]
+
+
+def test_a_far_good_part_that_can_be_measured_keeps_its_distance():
+    x = np.r_[np.random.default_rng(0).normal(size=30), 1e3][:, None]
+    s = mt.mt_space(_table(x))
+    assert s["md_sq_new"][30] == pytest.approx(_one_out(x, 30), rel=1e-6) and s["md_sq_new"][30] > 1e5
+    few = np.random.default_rng(1).normal(size=(14, 12))                    # as few as shrink=0 allows; in ten parts it was up to 50 times too small
+    assert mt.mt_space(_table(few), shrink=0)["md_sq_new"] == pytest.approx([_one_out(few, i) for i in range(14)], rel=1e-6)
+
+
+def test_a_bad_part_that_is_unknown_anyway_does_not_move_the_limit():
+    """Before: the limit was 0 and dropped all good parts, to catch a bad one that no limit lets pass."""
+    t = {"reading": [0, 1, 2, 3, 4, 2], "holes": [0, 0, 0, 0, 0, 1]}
+    o = mt.mt_optimize(t, good=[1, 2, 3, 4, 5], bad=[6], miss_cost=10)
+    w = o["compare"]["samples"]["md"]
+    assert w["unknown_bad"].tolist() == [6] and w["dropped_good"].tolist() == [] and w["missed_bad"].tolist() == [] and o["limit"]["limit"] > 0
+    assert "made from the good parts alone" in " | ".join(o["notes"])
+    r = np.random.default_rng(3)                                            # known and unknown bad parts together: as if the unknown ones were not there
+    x = np.c_[r.normal(size=(70, 3)), np.zeros(70)]
+    x[50:60, 0] += 6
+    x[60:, 3] = 1
+    names, good = ["a", "b", "c", "holes"], range(1, 51)
+    both = mt.mt_optimize(_table(x, names), good, range(51, 71), items=names, miss_cost=5)
+    s = both["space"]
+    want = mt.mt_limit(s["md_sq_new"], mt.mt_distance(s, _table(x[50:60], names))["md_sq"], miss_cost=5)["limit"]
+    assert both["limit"]["limit"] == want and both["compare"]["samples"]["md"]["unknown_bad"].tolist() == list(range(61, 71))
+    assert len(both["compare"]["held_back"]["md"]["dropped_good"]) <= 5
+
+
+def test_the_space_measures_an_angle_as_it_was_learned():
+    """Before: the angle was cut open around the mean of the values, not the mean direction: 12.2 while learning, 10.9 when used again."""
+    values, query = [0, 1, 2, 3, 120], -160
+    want = (query - np.mean(values)) ** 2 / np.var(values, ddof=1)
+    o = mt.mt_optimize({"turn": [*values, query]}, good=[1, 2, 3, 4, 5], periods={"turn": 360})
+    s = o["space"]
+    saved = json.loads(json.dumps({k: np.asarray(s[k]).tolist() if k in ("mean", "std", "inv_corr") else s[k]
+                                   for k in ("items", "n", "p", "shrink", "mean", "std", "inv_corr", "periods", "centres", "watch", "units")}))
+    for space in (s, saved):
+        assert mt.mt_distance(space, {"turn": [query, query + 360]})["md_sq"] == pytest.approx([want, want], rel=1e-9)
+    assert o["table"]["md_sq"][5] == pytest.approx(want, rel=1e-9)
+    older = {k: v for k, v in s.items() if k != "centres"}
+    assert np.isfinite(mt.mt_distance(older, {"turn": [2.0]})["md_sq"][0])
+    with pytest.raises(ValueError, match="damaged"):
+        mt.mt_distance({**s, "centres": {"turn": math.nan}}, {"turn": [2.0]})
+
+
+def test_a_turn_of_the_check_that_fails_does_not_throw_the_answer_away():
+    t = {"reading": [0, 0, 0, 0, 0, 0, 0, 2, 10, 10, 10, 10]}
+    o = mt.mt_optimize(t, range(1, 9), range(9, 13))
+    assert o["space"]["md_sq"][7] == pytest.approx(6.125, rel=REL) and o["compare"]["held_back"] is None and math.isnan(o["chance"])
+    assert "could not be made" in " | ".join(o["notes"]) and "no item is left" in " | ".join(o["notes"])
+    assert select_rows(o["table"], o["where_md"]).kept.tolist()[:7] == list(range(7)) and not o["compare"]["samples"]["md"]["missed_bad"].size
