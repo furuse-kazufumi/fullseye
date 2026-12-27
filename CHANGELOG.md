@@ -33,6 +33,16 @@ Limits: a 30 mm ball of 646 nodes squeezed by 6 mm takes 54 s on three CPU cores
 At most 30,000 nodes. No contact of a body with itself or with another soft body. Long thin bodies are slow.
 An unstable shape, a mesh that is too coarse, or a body that slips out is refused with the reason.
 
+A contact between the nodes, on an edge or on a corner is held by single points. In 600 random poses of a ball, a cylinder or a plate against a box, a plate and a
+plate with a hole, on very coarse meshes, no answer had overlap without force (0 of 580, below 0.52 % at 95 %; 20 were refused). The force of such points depends
+on the edge length and is mostly too large: it is returned as `point_n` with `resolved` = `False`, and `soft_grip` does not count it.
+
+`soft_solid_mesh` measures how much of the solid lies outside the surface (`outside_mm3`) or is missing (`missing_mm3`), makes the mesh again with shorter edges there
+for about 10 s (`max_repair_s`), and warns about the rest. A 12 mm box with a 5 mm void: 9.39 mm3 in the void become 0.83 with 2.1 mm edges and 2.75 become 1.26 with
+1.6 mm; at 1.1 mm the 1.69 mm3 stay, also with 60 s. A 1 mm slot with 3 mm edges keeps 13.5 mm3 of its 42 mm3 filled. Sharp edges of holes are not forced into the mesh.
+
+Accelerations below 100 mm/s2 are computed as given; only 9.7 to 9.9 is refused as the earth's value in m/s2.
+
 ### New: cables, hoses and strings
 
 Three more functions in `soft_body`. The names are provisional.

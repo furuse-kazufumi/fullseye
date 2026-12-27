@@ -940,6 +940,14 @@ def _report(cable, grid, H, F, g, x, q, rod, idx):
     R = _rot(q)
     push = grad[idx, :3]
     turn = np.einsum("nij,nj->ni", R[idx], grad[idx, 3:])
+    for j, (i, h) in enumerate(zip(idx, H)):               # two holds at one place: each answers only for what it holds
+        if h["p"] is None:
+            push[j] = 0.0
+        mates = [m for n, m in zip(idx, H) if n == i and m["d"] is not None]
+        if h["d"] is None:
+            turn[j] = 0.0
+        elif len(mates) > 1:                               # the same direction held twice: nothing tells the shares, so equal ones
+            turn[j] /= len(mates)
     pinned = [i for i, h in zip(idx, H) if h["p"] is not None]
     chord = x[-1] - x[0]
     t = np.clip(((x - x[0]) @ chord) / max(chord @ chord, 1e-300), 0, 1)

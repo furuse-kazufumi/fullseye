@@ -330,3 +330,18 @@ def test_a_stricter_limit_withholds_and_never_changes_a_value():
     a, b = (R.cable_stiffness_from_shape(p, mass_g_per_m=10, free_end=True, checked_plain=True, max_error=e)["bend_nmm2"] for e in (0.5, 0.1))
     assert a == b
     assert R.cable_stiffness_from_shape(p, mass_g_per_m=10, free_end=True, max_error=1e-4)["bend_nmm2"] is None
+
+
+def test_two_holds_at_one_place_answer_only_for_what_they_hold():
+    """Weight at the tip of a held wire: force to the hold of the place, moment to the hold of the direction (was given to both)."""
+    import numpy as np
+    import softrod
+    wire = softrod.cable_properties(source="example", diameter_mm=0.26, young_mpa=190000.0, poisson=0.29, mass_g_per_m=0.42)
+    place, way = {"at_mm": 0.0, "point_mm": (0, 0, 0)}, {"at_mm": 0.0, "direction": (1, 0, 0)}
+    load = [{"at_mm": 80.0, "force_n": (0, 0, -0.003)}]
+    one = softrod.cable_shape(wire, 80.0, [{**place, **way}], forces=load, gravity=None, elements=20, other_starts=0)
+    two = softrod.cable_shape(wire, 80.0, [place, way], forces=load, gravity=None, elements=20, other_starts=0)
+    np.testing.assert_allclose(two["hold_force_n"], [[0, 0, 0.003], [0, 0, 0]], atol=1e-9)
+    np.testing.assert_allclose(two["hold_moment_nmm"], [[0, 0, 0], one["hold_moment_nmm"][0]], atol=1e-6)
+    twice = softrod.cable_shape(wire, 80.0, [place, way, way], forces=load, gravity=None, elements=20, other_starts=0)
+    np.testing.assert_allclose(twice["hold_moment_nmm"].sum(axis=0), one["hold_moment_nmm"][0], atol=1e-6)

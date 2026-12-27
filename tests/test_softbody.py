@@ -339,3 +339,100 @@ def test_unlikely_units_and_unknown_keys_are_refused():
         S.soft_equilibrium(m, rubber(), base, [dict(where=near(2, 10), force_n=(1, 0, 0), rampp=(0, 1))])
     with pytest.raises(ValueError, match="move_mm"):
         S.soft_equilibrium(m, rubber(), [dict(where=near(2, 0))])
+
+
+# --- points of the independent review of 1.3.8 --------------------------------------------------------------------------------------
+def _press(start, end, radius=0.5, **kw):
+    ball = dict(shape="sphere", point_mm=(5, 5, start), radius_mm=radius, friction=0.0, move=[dict(by_mm=(0, 0, end - start))])
+    return S.soft_equilibrium(M.soft_box_mesh((10, 10, 10), (2, 2, 2)), rubber(), [dict(where=near(2, 0), move_mm=(0, 0, 0))],
+                              contacts=[ball], steps=3, **kw)
+
+
+@pytest.mark.parametrize("start", [10.65, 10.40])
+def test_ball_smaller_than_a_triangle_is_not_missed(start):
+    r = _press(start, 10.40, max_stress_jump=99)
+    c = r["contacts"][0]
+    left = 0.5 - np.linalg.norm(r["nodes_mm"] - (5, 5, 10.40), axis=1).min()      # was 0.1 mm with no force
+    assert left < 0.02 and c["normal_n"] > 0.01 and c["penetration_mm"] >= left - 1e-9
+    assert c["point_n"] > 0 and c["resolved"] is False and r["reactions_n"][0, 2] == pytest.approx(c["normal_n"], rel=1e-3)
+    with pytest.raises(ValueError, match="touches it only at a point"):
+        _press(start, 10.40)
+
+
+def test_ball_that_starts_inside_or_jumps_through_is_not_called_free():
+    with pytest.raises(ValueError, match="inside"):
+        _press(5.3, 5.2, max_stress_jump=99)
+
+
+@pytest.mark.parametrize("n", [(1, 1, 1), (1, 0, 1)])                              # a corner and an edge of the box against a plate
+def test_plate_on_a_corner_and_on_an_edge(n):
+    n = np.array(n) / np.linalg.norm(n)
+    top = np.where(n > 0, 10.0, 5.0)
+    r = S.soft_equilibrium(M.soft_box_mesh((10, 10, 10), (2, 2, 2)), rubber(), [dict(where=near(2, 0), move_mm=(0, 0, 0))],
+                           contacts=[dict(shape="plane", point_mm=top + 0.1 * n, normal=-n, friction=0.0, move=[dict(by_mm=-0.3 * n)])],
+                           steps=2, max_stress_jump=99)
+    over = ((r["nodes_mm"] - (top - 0.2 * n)) @ n).max()                          # 0.2 mm when the corner is not seen
+    assert over < 0.02 and r["contacts"][0]["normal_n"] > 0.01
+
+
+def _with_void(outer, lo, hi):
+    f = np.array([[0, 1, 3], [0, 3, 2], [4, 6, 7], [4, 7, 5], [0, 4, 5], [0, 5, 1], [2, 3, 7], [2, 7, 6], [0, 2, 6], [0, 6, 4], [1, 5, 7], [1, 7, 3]])
+    v = np.array([[x, y, z] for x in (0, 1) for y in (0, 1) for z in (0, 1)], float)
+    return np.r_[v * outer, lo + v * (hi - lo)], np.r_[f, f[:, ::-1] + 8]
+
+
+@pytest.mark.parametrize("edge, before", [(2.1, 9.39), (1.6, 2.75)])
+def test_solid_mesh_says_or_avoids_material_in_a_void(edge, before):
+    import warnings
+    with warnings.catch_warnings(record=True) as w:
+        warnings.simplefilter("always")
+        m = M.soft_solid_mesh(_with_void(12.0, 3.5, 8.5), edge, curved=False, seed=3)
+    A, q = m["nodes"][m["tets"]], m["quality"]
+    L = np.random.default_rng(1).dirichlet(np.ones(4), 400)                       # places drawn evenly in every tetrahedron
+    P = np.einsum("qa,mai->mqi", L, A)
+    vol = np.abs(np.linalg.det(A[:, 1:] - A[:, :1])) / 6
+    void = float((vol * ((P > 3.5) & (P < 8.5)).all(axis=2).mean(axis=1)).sum())
+    assert void < 0.6 * before
+    assert q["outside_mm3"] == pytest.approx(void, abs=0.15)
+    assert q["missing_mm3"] == pytest.approx(max(1603 - q["volume_mm3"] + q["outside_mm3"], 0), abs=1e-6)
+    assert q["follows_surface"] == (not w) and (void < 0.3 or w)
+
+
+@pytest.mark.parametrize("a", [50.0, 1.0])
+def test_small_acceleration_is_computed_as_given(a):
+    from softgrip import soft_grip
+    m, mat = M.soft_box_mesh((10, 10, 10), (2, 2, 2)), rubber(density_kg_m3=1000.0)
+    r = S.soft_equilibrium(m, mat, [dict(where=near(2, 0), move_mm=(0, 0, 0))], gravity_mm_s2=(0, 0, -a))
+    assert r["reactions_n"][0] == pytest.approx([0, 0, 1e-6 * a], abs=1e-12 * a)          # 1 g
+    g = soft_grip(m, mat, squeeze_mm=0.2, friction=0.5, gravity_mm_s2=(0, 0, -a), steps=2)
+    assert g["holds"] and g["min_force_n"] == pytest.approx(1e-6 * a, rel=2.3e-10)
+
+
+def test_repair_of_a_mesh_has_a_limit_and_repeats():
+    s = _with_void(12.0, 3.5, 8.5)
+    with pytest.warns(UserWarning, match="max_repair_s"):
+        raw = M.soft_solid_mesh(s, 2.1, curved=False, seed=3, max_repair_s=0)
+    assert raw["quality"]["spreads_tried"] == 1 and raw["quality"]["outside_mm3"] == pytest.approx(9.39, rel=0.1)
+    a, b = (M.soft_solid_mesh(s, 2.1, curved=False, seed=3, max_repair_s=5) for _ in range(2))
+    assert np.array_equal(a["nodes"], b["nodes"]) and a["quality"]["outside_mm3"] < 5
+    with pytest.raises(ValueError, match="max_repair_s"):
+        M.soft_solid_mesh(s, 2.1, max_repair_s=-1)
+
+
+def test_grip_of_a_ball_on_a_coarse_mesh_still_answers_and_does_not_ask_too_little():
+    from softgrip import soft_grip
+    t, p = np.meshgrid(np.linspace(0, np.pi, 13)[1:-1], np.linspace(0, 2 * np.pi, 25)[:-1], indexing="ij")
+    v = np.r_[np.c_[(np.sin(t) * np.cos(p)).ravel(), (np.sin(t) * np.sin(p)).ravel(), np.cos(t).ravel()], [[0, 0, 1], [0, 0, -1]]] * 7
+    f = []
+    for j in range(24):
+        n = (j + 1) % 24
+        f += [(264, j, n), (265, 240 + n, 240 + j)]
+        for i in range(10):
+            f += [(24 * i + j, 24 * i + 24 + j, 24 * i + 24 + n), (24 * i + j, 24 * i + 24 + n, 24 * i + n)]
+    ball = M.soft_solid_mesh((v, np.array(f)), 3.5)
+    mat = S.soft_material("neo_hookean", source="example", young_mpa=0.05, poisson=0.45, density_kg_m3=1100.0)
+    r = soft_grip(ball, mat, squeeze_mm=1.5, friction=0.5, steps=3, max_stress_jump=0.6)
+    hertz = 4 / 3 * 0.05 / (1 - 0.45 ** 2) * np.sqrt(7) * 0.75 ** 1.5
+    assert r["holds"] and r["grip_force_n"] == pytest.approx(hertz, rel=0.3)
+    q, n = r["squeeze_curve"]["squeeze_mm"], r["squeeze_curve"]["force_n"]
+    assert np.interp(r["min_squeeze_mm"], q, n) >= 0.5 * r["min_force_n"]                

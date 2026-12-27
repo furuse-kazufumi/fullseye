@@ -12,6 +12,8 @@ volume of the surface, and no tetrahedron is flatter than ``min_dihedral_deg``. 
 """
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 
 import meshrepair
@@ -286,6 +288,15 @@ class _Skin:
         j = self.tree.query(P)[1]
         same = np.einsum("ij,ij->i", self.N[j], np.broadcast_to(normal, P.shape)) > 0.8
         return self.S[j], self.N[j], same
+
+    def surely_inside(self, P):
+        """Behind all of the 8 nearest samples.  The rest has to be asked exactly."""
+        inside = np.zeros(len(P), bool)
+        for i in range(0, len(P), 200_000):
+            Q = P[i:i + 200_000]
+            j = self.tree.query(Q, k=8)[1]
+            inside[i:i + 200_000] = (np.einsum("nki,nki->nk", Q[:, None] - self.S[j], self.N[j]) < 0).all(axis=1)
+        return inside
 
     def deep(self, P):
         """Is the point inside, at least 0.3 edge lengths below the surface?"""
@@ -589,7 +600,7 @@ def soft_box_mesh(size_mm, divisions) -> dict:
     return {"nodes": X, "tets": T, "surface": (X, _outside_faces(T)), "quality": _mesh_quality(X, T)}
 
 
-def soft_solid_mesh(mesh, edge_mm, *, feature_angle_deg=30.0, min_dihedral_deg=5.0, max_volume_error=0.03, curved=True, refine=(),
+def soft_solid_mesh(mesh, edge_mm, *, feature_angle_deg=30.0, min_dihedral_deg=5.0, max_volume_error=0.03, curved=True, refine=(), max_repair_s=10.0,
                     seed=0) -> dict:
     """閉じた三角形の面の中を四面体で埋め、質の数字と一緒に返す(柔らかい物の計算の網)。
 
@@ -604,11 +615,17 @@ def soft_solid_mesh(mesh, edge_mm, *, feature_angle_deg=30.0, min_dihedral_deg=5
         refine: places with shorter edges, ``[{"center_mm": (x, y, z), "radius_mm": r, "edge_mm": e}]``, for example where a contact is expected;
             the edges grow back to ``edge_mm`` outside the radius.
         curved: also return the middles of the outside edges on the true surface; :mod:`softbody` then uses curved elements.
-        seed: the points are spread at random; the same seed gives the same mesh.  Up to five spreads are tried.
+        seed: the points are spread at random; the same seed gives the same mesh.  Up to five spreads are tried; where the solid leaves the surface
+            by more than a tenth of the edge length it is made again with shorter edges there.
+        max_repair_s: about how long that repair may take.  It is counted in work, not by the clock, so the same call gives the same mesh.  0 = no
+            repair.  Sharp edges of holes are not forced into the mesh, so the repair does not always succeed (12 mm box with a 5 mm void:
+            9.39 mm3 in the void become 0.83 at 2.1 mm edges and 2.75 become 1.26 at 1.6 mm; with 17 instead of 10, 0.12 and 0.17.  At 1.1 mm the
+            1.69 mm3 stay even with 60: none of 18 further tries closes the skin better).  A body that follows its surface costs no repair.  What is still wrong at the end is in ``quality`` and in a warning.
 
     Returns:
         ``nodes (N,3)``, ``tets (M,4)`` (positive volume), ``surface`` = ``(nodes, triangles)`` outward, and ``quality``: a table with
-        ``min_dihedral_deg`` (smallest angle between two faces), ``n_inverted``, ``surface_closed``, ``volume_mm3``, ``edge_mm``, ``volume_error`` (fraction, signed; of the curved elements with ``curved``), ``surface_volume_mm3``, ``surface_distance_mm`` (largest distance of a
+        ``min_dihedral_deg`` (smallest angle between two faces), ``n_inverted``, ``surface_closed``, ``outside_mm3`` / ``outside_depth_mm`` (material outside the surface, in a hole or a
+        groove, and how deep), ``missing_mm3`` (room inside the surface that is not filled), ``follows_surface`` (False comes with a warning), ``volume_mm3``, ``edge_mm``, ``volume_error`` (fraction, signed; of the curved elements with ``curved``), ``surface_volume_mm3``, ``surface_distance_mm`` (largest distance of a
         vertex of the input from the nearest outside node: a coarse mesh leaves out details of that size).
 
     With ``curved``: ``curved_edges (K,2)`` and ``curved_points (K,3)``.
@@ -632,23 +649,133 @@ def soft_solid_mesh(mesh, edge_mm, *, feature_angle_deg=30.0, min_dihedral_deg=5
     if guess > _MAX_POINTS:
         raise ValueError(f"edge_mm={h:g} needs about {guess:.0f} nodes, more than the limit of {_MAX_POINTS}; "
                          f"use at least {(vol0 / (0.7 * _MAX_POINTS)) ** (1 / 3):.3g} mm")
-    why = None
-    for k in range(5):                                # another spread of the points when the first one does not work out
+    why, best, spots, tries, stuck = None, None, list(refine), 0, 0
+    work = _Work(_seconds(max_repair_s))
+    for k in range(60):                               # another spread of the points when the first one does not work out
+        if k >= 5 and best is None:
+            break
+        tries += 1
         try:
-            out = _fill(V, F, vol0, h, float(feature_angle_deg), float(min_dihedral_deg), max_volume_error, curved, refine, [int(seed), k])
+            out = _fill(V, F, vol0, h, float(feature_angle_deg), float(min_dihedral_deg), max_volume_error, curved, spots, [int(seed), k],
+                        None if best is None else work)
         except _Unlucky as e:
             why = why or e
-            continue
-        out["quality"]["spreads_tried"] = k + 1
-        return out
-    raise ValueError(str(why))
+            if best is None:
+                continue
+            out = None
+        except ValueError:
+            if best is None:
+                raise
+            break                                     # the finer places ask for too many points: keep what there is
+        better = False
+        if out is not None:
+            Q, places = out["quality"], out.pop("_places")
+            off = Q["outside_mm3"] + Q["missing_mm3"]
+            better = best is None or off < best["quality"]["outside_mm3"] + best["quality"]["missing_mm3"]
+        if better:
+            best, stuck, start = out, 0, _finer(spots, places, h)
+            if not len(places):
+                break
+        else:
+            stuck += 1
+        if work.left <= 0:
+            break
+        # from the best mesh on with shorter edges where it is wrong; now and then only another spread of the points
+        spots = list(refine) if stuck % 3 == 2 else start
+    if best is None:
+        raise ValueError(str(why))
+    Q = best["quality"]
+    Q["spreads_tried"] = tries
+    if max(Q["outside_mm3"], Q["missing_mm3"]) > max_volume_error * vol0:
+        raise ValueError(f"edge_mm={h:g}: {Q['outside_mm3']:.3g} mm3 of the solid lie outside the surface and {Q['missing_mm3']:.3g} mm3 inside it "
+                         f"are not filled (limit {100 * max_volume_error:g} % of {vol0:.4g} mm3 each); use a smaller edge_mm")
+    if not Q["follows_surface"]:
+        warnings.warn(f"the solid leaves the surface by more than {100 * _OFF:g} % of the edge length: {Q['outside_mm3']:.3g} mm3 of it lie outside, up to {Q['outside_depth_mm']:.3g} mm "
+                      f"deep, and {Q['missing_mm3']:.3g} mm3 are not filled (a hole, a groove or a thin wall near the edge length?); "
+                      "use a smaller edge_mm there or a larger max_repair_s", UserWarning, stacklevel=2)
+    return best
+
+
+def _seconds(v) -> float:
+    v = float(v)
+    if not v >= 0:
+        raise ValueError("max_repair_s must be 0 (no repair) or more")
+    return v
+
+
+_OFF = 0.1                                            # a solid may lie this share of the edge length outside its surface
+
+
+def _finer(spots, places, h):
+    """Shorter edges around the places where the solid left the surface."""
+    out = list(spots)
+    for c, e in places:
+        near = [s for s in out if np.linalg.norm(np.asarray(s["center_mm"], float) - c) < 0.5 * s["radius_mm"]]
+        now = min([e] + [float(s["edge_mm"]) for s in near])
+        out.append({"center_mm": tuple(float(v) for v in c), "radius_mm": 1.2 * e, "edge_mm": max(0.65 * now, 0.2 * h)})
+    return out
+
+
+def _astray(X, T, extra, V, F, size, dense):
+    """Volume of the solid outside the input surface (mm3), how deep it lies there, and the places: counted at 56 places per tetrahedron.
+
+    Independent of how the tetrahedra were chosen (that asks for their centres only)."""
+    m2 = _p2_mesh({"nodes": X, "tets": T, **extra})
+    k = 6                                             # centres of the cells of a regular division, all inside the tetrahedron
+    G = np.array([(a, b, c, k - 1 - a - b - c) for a in range(k) for b in range(k - a) for c in range(k - a - b)], float)
+    G = (G + 0.25) / k
+    W, dW = _p2_shape(G)
+    skin = np.zeros(len(X), bool)
+    skin[np.unique(_outside_faces(T))] = True
+    near = np.flatnonzero(skin[T].sum(axis=1) >= 2)   # an inner corner on every edge: it stays away from the surface
+    A = m2["X"][m2["T10"][near]]
+    P = np.einsum("qa,mai->mqi", W, A)
+    vol = np.abs(np.linalg.det(np.einsum("mai,qaj->mqij", A, dW))) / 6 / len(G)
+    out = np.zeros(P.shape[0] * P.shape[1], bool)
+    ask = np.flatnonzero(~dense.surely_inside(P.reshape(-1, 3)))
+    out[ask] = _winding_number(P.reshape(-1, 3)[ask], V, F) < 0.5
+    out = out.reshape(P.shape[:2])
+    m, q = np.nonzero(out)
+    B = P[m, q]                                       # and the places on the skin itself, which show dents too
+    tri, x2, ed, n = _outside_faces(T), m2["X"], m2["edges"], len(X)
+    f6 = np.column_stack([tri] + [n + np.searchsorted(ed[:, 0] * n + ed[:, 1], np.minimum(tri[:, i], tri[:, j]) * n + np.maximum(tri[:, i], tri[:, j]))
+                                  for i, j in ((0, 1), (1, 2), (2, 0))])
+    L = np.array([(1, 1, 1), (4, 1, 1), (1, 4, 1), (1, 1, 4), (3, 3, 0), (0, 3, 3), (3, 0, 3)], float)
+    L /= L.sum(axis=1, keepdims=True)
+    a, b, c = L.T
+    N6 = np.stack([a * (2 * a - 1), b * (2 * b - 1), c * (2 * c - 1), 4 * a * b, 4 * b * c, 4 * c * a], axis=1)
+    K = np.einsum("qa,fai->fqi", N6, x2[f6]).reshape(-1, 3)
+    B = np.concatenate([B, K[dense.tree.query(K)[0] > _OFF * size(K)]])      # a sample is never nearer than the surface itself
+    if not len(B):
+        return 0.0, 0.0, []
+    deep = np.linalg.norm(B - _nearest_on_surface(B, V, F), axis=1)
+    places = []
+    for i in np.argsort(-deep):
+        e = float(size(B[i][None])[0])
+        if deep[i] <= _OFF * e or len(places) >= 40:
+            break
+        if all(np.linalg.norm(B[i] - c) > 0.7 * e for c, _ in places):
+            places.append((B[i], e))
+    return float((vol * out).sum()), float(deep[:len(m)].max()) if len(m) else 0.0, places
 
 
 class _Unlucky(ValueError):
     """A failure that another random spread of the points may avoid."""
 
 
-def _fill(V, F, vol0, h, feature_angle_deg, min_dihedral_deg, max_volume_error, curved, refine, seed):
+class _Work:
+    """What the repair of a mesh may cost, in points connected and not in seconds: the same seed gives the same mesh on every computer."""
+
+    def __init__(self, seconds):
+        self.left = seconds * 6_000                   # points connected in a second on one core, with everything around it
+
+    def spend(self, n):
+        if self.left <= 0:
+            raise _Unlucky("the repair reached its limit")
+        self.left -= n
+
+
+def _fill(V, F, vol0, h, feature_angle_deg, min_dihedral_deg, max_volume_error, curved, refine, seed, work=None):
     from scipy.spatial import cKDTree
     size, hmin, spots = _size(h, refine)
     rng = np.random.default_rng(seed)
@@ -677,11 +804,15 @@ def _fill(V, F, vol0, h, feature_angle_deg, min_dihedral_deg, max_volume_error, 
         q = _worst(P, T)
         return len(_bad_edges(T)) + len(bare(T)), int((q < target).sum()), -float(q.min())
 
+    if work is not None:
+        work.spend(2 * len(P))
     T = _connect(P, ns, inside, hmin)
     best = rate(P, T)
-    for it in range(24):                              # move the corners of bad tetrahedra, connect again, keep what helps
+    for it in range(24 if work is None else 4):                              # move the corners of bad tetrahedra, connect again, keep what helps
         if best[0] == 0 and (best[1] == 0 or (it >= 6 and -best[2] >= min_dihedral_deg)):
             break
+        if work is not None:
+            work.spend(2 * len(P))
         P1 = _polish(P, T, nf, ns, N, dense, size(P), target, rng)
         for cand in ((P1, T), (P1, None)):
             T1 = _connect(cand[0], ns, inside, hmin) if cand[1] is None else cand[1]
@@ -741,8 +872,10 @@ def _fill(V, F, vol0, h, feature_angle_deg, min_dihedral_deg, max_volume_error, 
     if Q["min_dihedral_deg"] < min_dihedral_deg:
         raise _Unlucky(f"the flattest tetrahedron has an angle of {Q['min_dihedral_deg']:.2f} degrees (limit {min_dihedral_deg:g}); "
                          "try another seed or edge_mm")
-    out = {"nodes": X, "tets": T, "surface": (X, tri), "quality": Q, **extra}
-    return out
+    Q["outside_mm3"], Q["outside_depth_mm"], places = _astray(X, T, extra, V, F, size, dense)
+    Q["missing_mm3"] = max(vol0 - Q["volume_mm3"] + Q["outside_mm3"], 0.0)
+    Q["follows_surface"] = not places
+    return {"nodes": X, "tets": T, "surface": (X, tri), "quality": Q, "_places": places, **extra}
 
 
 def _folded(X, tri, dense):

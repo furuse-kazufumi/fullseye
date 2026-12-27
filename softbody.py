@@ -510,7 +510,9 @@ def soft_equilibrium(mesh, material, supports=(), loads=(), *, contacts=(), grav
         ``force_imbalance_n`` (supports + loads + weight, should be 0), ``torque_imbalance_nmm``, ``stress_jump`` (fraction),
         ``contacts`` (one table each: ``force_n`` on the body, ``normal_n``, ``along_n``, ``area_mm2`` with ``area_uncertainty_mm2``,
         ``max_pressure_mpa``, ``pressure_mpa`` / ``traction_mpa`` / ``sticks`` at ``nodes``, ``stick_share``, ``penetration_mm`` = deepest overlap
-        anywhere, ``cone_excess`` = largest friction beyond friction x pressure, as a fraction of the largest pressure),
+        anywhere on the outside, ``resolved`` and ``point_n``: where a shape touches between the nodes, on an edge or on a corner, single points
+        hold it; ``point_n`` is their part of ``normal_n``.  It depends on the edge length and is mostly too large, so with ``resolved`` = False use
+        shorter edges there before you trust the force, ``cone_excess`` = largest friction beyond friction x pressure, as a fraction of the largest pressure),
         ``history`` (after each load step: time, deformed nodes, and force and area of every contact), ``volume_ratio`` (min, mean, max), ``energy_nmm``, ``newton_iterations``, ``load_steps``, ``stable``, ``material``.
         Measured: 3 s for 650 nodes and 18 s for 1,900 nodes (10 % compression in one step, no contact).
 
@@ -611,8 +613,7 @@ def _equilibrium(mesh, material, supports, loads, contacts, gravity_mm_s2, gravi
         g = np.asarray(gravity_mm_s2, float)
         if g.shape != (3,) or not np.all(np.isfinite(g)):
             raise ValueError("gravity_mm_s2 must be 3 finite numbers in mm/s2")
-        if 0 < np.linalg.norm(g) < 100:
-            raise ValueError(f"gravity_mm_s2 of {np.linalg.norm(g):g} mm/s2 is 1/100 of the earth's or less; was it given in m/s2? 9.81 m/s2 = 9810 mm/s2")
+        _check_gravity_unit(g)
         rho_g = material["density_kg_m3"] * 1e-9 * g * 1e-3      # kg/mm3 * mm/s2 = 1e-3 N/mm3
         f = np.einsum("mq,qa->ma", body.w, body.N)[..., None] * rho_g
         v = np.zeros(body.nd)
@@ -666,7 +667,9 @@ def _equilibrium(mesh, material, supports, loads, contacts, gravity_mm_s2, gravi
     den = np.einsum("mq,mqij->", body.w, sq ** 2)
     jump = float(np.sqrt(num / den)) if den > 0 else 0.0
     if jump > max_stress_jump:
-        raise ValueError(f"the mesh is too coarse: the stress jumps by {100 * jump:.0f} % between elements (limit {100 * max_stress_jump:.0f} %)")
+        spot = [c.spot(u) for c in touch if c.Ppn.any()]
+        raise ValueError(f"the mesh is too coarse: the stress jumps by {100 * jump:.0f} % between elements (limit {100 * max_stress_jump:.0f} %)"
+                         + (f"; a contact shape touches it only at a point near ({', '.join(f'{v:.3g}' for v in spot[0])}) mm: refine there" if spot else ""))
     dev = S - np.trace(S, axis1=1, axis2=2)[:, None, None] / 3 * np.eye(3)
     ratio = dq * body.w
     ng = body.n_given                                          # the nodes of the given mesh; added centres stay inside
@@ -681,6 +684,13 @@ def _equilibrium(mesh, material, supports, loads, contacts, gravity_mm_s2, gravi
             "stable": neg == 0, "material": material,
             "volume_mm3": body.volume, "mean_displacement_mm": np.einsum("mq,qa,mai->i", body.w, body.N, u[body.T]) / body.volume,
             "nodes10_mm": x, "nodes10_rest_mm": body.X, "tets10": body.T, "pressure_unknown_mpa": z[3 * body.n:]}
+
+
+def _check_gravity_unit(g):
+    """Refuse only the earth's own value in m/s2; other small accelerations (a drop tower, a slow lift) are computed as given."""
+    size = float(np.linalg.norm(g))
+    if 9.7 <= size <= 9.9:
+        raise ValueError(f"gravity_mm_s2 of {size:g} mm/s2 is the value of the earth in m/s2; 9.81 m/s2 = 9810 mm/s2")
 
 
 def _check_held(body, held):
@@ -723,7 +733,7 @@ class _Way:
         rows = []
         for c in self.touch:
             r = c.report(z[:3 * self.n].reshape(-1, 3), t)
-            rows.append({k: r[k] for k in ("force_n", "normal_n", "area_mm2", "max_pressure_mpa", "stick_share")})
+            rows.append({k: r[k] for k in ("force_n", "normal_n", "area_mm2", "max_pressure_mpa", "stick_share", "point_n")})
         self.history.append({"time": t, "contacts": rows, "nodes_mm": (self.X + z[:3 * self.n].reshape(-1, 3))[:self.given],
                              "nodes10_mm": self.X + z[:3 * self.n].reshape(-1, 3)})
 
@@ -735,6 +745,18 @@ class _Way:
         return self.val * np.clip((t - a) / (b - a), 0, 1)
 
 
+def _passed(touch, u0, u1, t0, t1) -> bool:
+    """A shape that touches nothing at the end of a step but overlapped the body on the way there."""
+    for c in touch:
+        if c.pn.any() or c.Ppn.any() or not np.any(c.shape.offset(t1) - c.shape.offset(t0)):
+            continue
+        for s in np.linspace(0, 1, 9)[1:-1]:
+            u, t = u0 + s * (u1 - u0), t0 + s * (t1 - t0)
+            if (c.deepest(u, t)[0] < -1e-2 * c.hf).any() or c.swallowed(u, t):
+                return True
+    return False
+
+
 def _march(body, sol, way, held, free, steps, tol):
     z = np.zeros(body.nd)
     linear = body.mat["kind"] == "linear"
@@ -743,6 +765,22 @@ def _march(body, sol, way, held, free, steps, tol):
     t, dt, total, count, why, past = 0.0, 1.0 if linear else 1.0 / steps, 0, 0, "", None
 
     def step(t1, guess=None):
+        """Where points held the body so far, let the nodes try first: once a patch is large enough, their force is the better one."""
+        if not any(len(c.Pf) for c in way.touch):
+            return solve(t1, guess)
+        old = [c.save() for c in way.touch]
+        had = [c.let_go() for c in way.touch]
+        try:
+            z1, it = solve(t1, guess, False)
+            if all(c.pn.any() for c, h in zip(way.touch, had) if h):
+                return z1, it
+        except _NoStep:
+            pass
+        for c, o in zip(way.touch, old):
+            c.restore(o)
+        return solve(t1, guess)
+
+    def solve(t1, guess, points=True):
         u = z[:3 * body.n].reshape(-1, 3)
         old = [c.save() for c in way.touch]
         for c in way.touch:
@@ -753,13 +791,30 @@ def _march(body, sol, way, held, free, steps, tol):
                 return _newton(body, sol, z, z, t1, way, held, free, tol)
             end = 1e-6 if t1 >= 1 else 1e-4                # share of the contact force that may still change
             fine = 1e-3
-            for k in range(25):                            # multipliers of the contact, until they stop changing
+            seen, last = 0, -1
+            for k in range(120):                           # multipliers of the contact, until they stop changing
                 z1, i = _newton(body, sol, z1, z, t1, way, held, free, fine)
                 it += i
                 ch, size = np.sum([c.augment() for c in way.touch], axis=0)
                 share = ch / max(size, 1e-9 * body.mat["shear_mpa"] * body.volume ** (2 / 3))
+                if any(len(c.Pf) for c in way.touch):
+                    end = 1e-4                             # points beside each other pass their force on slowly; the sum is settled
                 if share <= end and fine <= 0.1 * end:
-                    return z1, it
+                    u1 = z1[:3 * body.n].reshape(-1, 3)
+                    found = [c.missed(u1, t1, seen) for c in way.touch]          # smaller than a triangle, or on an edge or a corner
+                    if "inside" in found or ("more" not in found and _passed(way.touch, u, u1, t, t1)):
+                        raise _NoStep("a contact shape goes into or through the body without touching its outside; does it start inside?")
+                    if "more" not in found:
+                        return z1, it
+                    if not points:
+                        raise _NoStep("the nodes alone do not carry the contact")
+                    seen += 1
+                    if seen > 15:
+                        raise _NoStep("a contact shape stays inside the body")
+                    fine, last = 1e-3, k
+                    continue
+                if k - last >= 25:
+                    break
                 fine = min(fine, max(0.01 * share, max(tol, 0.01 * end)))      # solve only as well as the multipliers are known
             raise _NoStep("the contact does not settle")
         except _NoStep:
@@ -872,7 +927,7 @@ def _newton(body, sol, z0, zs, t, way, held, free, tol):
             ok = R1 is not None
             if ok:
                 r = norm(R1 - fext)
-                ref1 = max(ref, big, np.linalg.norm(R1[:nu3][held[:nu3]]))
+                ref1 = max(ref, big, np.linalg.norm(R1[:nu3][held[:nu3]]), 1e-14 * mu * size ** 2 / tol)     # a tiny load: down to the rounding
                 if it == 1 or r < (1 - 1e-4 * s) * last or r <= tol * ref1:
                     break
             if it == 1 and np.any(first):
@@ -884,7 +939,7 @@ def _newton(body, sol, z0, zs, t, way, held, free, tol):
         ref1 = max(ref, big, np.linalg.norm(R[:nu3][held[:nu3]]))
         if not way.touch:
             ref = ref1
-        if r <= tol * ref1:
+        if r <= max(tol * ref1, 1e-14 * mu * size ** 2):
             sol.load(A)
             return z, it
     raise _NoStep(f"Newton's method did not converge in {it} iterations")
