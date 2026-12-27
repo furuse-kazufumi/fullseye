@@ -16,6 +16,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
     of a `PlanningScene` message. What the form cannot say is in `notes`, what was not understood in `unread`; what could be read in two ways
     ("false" as text, names that are there twice, a pose with other fields) is refused. Names of a file are kept.
   - `arm_srdf_read`: groups, named positions, end effectors, pairs that are not compared.
+  - The tool and its mount are written as shapes of the link `tip`, as thick as `tool_radius_m` (5 mm if not given). Links that are no neighbours
+    but share a joint or overlap in every position are not compared there, and `notes` names them. For an arm that was read from a file,
+    `arm_scene_write` names the tool and the hand in `notes`: that file does not have them.
   - Example: `examples/arm_to_moveit.py`.
 - `arm_from_urdf` names every element and attribute that it does not use (`unread`) and warns when lengths or angles look like mm or degrees
   (`suspect`). It also returns `base_link`, `tip_link` and `link_names`, and refuses names and elements that are there twice.
@@ -34,6 +37,10 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
     cloud or an open surface does not tell is in `notes`, pairs that may touch are named in `leave_out`.
   - `arm_with_rods`: a gripper or a carried part as thick rods that move with the tip. Put the tool on first (`arm_with_tool`).
   - Things much larger or further away than the arm are named in `notes`: most likely they are in mm.
+  - A name changes no gap: `arm_clearance`, `arm_motion_clearance`, `arm_free_path` and `arm_reach` know the parts by their place in the arm. The
+    rods of a held part `bar` are listed as `bar 0`, `bar 1` ..., as `bar 0 (held)` where another part has that name. A name in `mounted`,
+    `leave_out`, `leaving` or `touch` that means the tool and a part of the body too is refused.
+  - `arm_reach` sorts whole numbers in `values` (times in ns, for example) as whole numbers, also above 2**53 and with gaps.
   - `arm_attach`: the arm holds a part, given as a box, points or triangles; it is enclosed by rods, never taken too small, and
     `oversize_m` says how much larger they are. `slip_m` and `slip_deg` leave room for a part that sits a little off its place: a long
     one needs more. `arm_grasp` and `arm_release` turn a thing in the cell into a part of the arm and back. Weight is not looked at.
@@ -59,6 +66,34 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## Unreleased (1.3.7)
 
+### `patchdist_score`: a picture on another pixel scale is refused
+
+- **`patchdist_score` refuses a picture on another pixel scale** with a ValueError; before it gave a score without a word.
+  Good images of 0..255 and a picture of the same part divided by 255: 8.3, close to the 5.5 of a good one; good images of
+  0..255 and the picture times 255 (or 16-bit against 8-bit): 2989. Bring the picture to the scale of the good images. Whole
+  numbers against 0..1, and 8 against 10, 12 or 16 bit integers, are refused as well. A picture on the right scale is scored
+  as before, to the last bit. Two kinds of picture are refused although they may be on it: a float picture on 0..255 with nothing
+  above 1.5 (the light is off; pass it as uint8 and it is scored), and one that is nearly white all over when the good ones are so dark
+  that they look like fewer bits.
+- `patchdist_score` and `patchbank_score` return `scale_checked`. True: at least half of the gray levels (100 quantiles) are within half
+  to twice those of the good images, or both are uint8. False: the values cannot tell, and the picture is scored: 12 against 8 bit as
+  floats, a defect over most of the picture or over the whole bright part of a dark field, or a model saved before this version, which
+  does not hold the scale. Look at the scale yourself then.
+
+### Robot arm, MT method, pose from marks
+
+- `arm_clearance`: a part of the body that is called `tool` is compared with the sheet like any other; only the tool that
+  `arm_with_tool` attached is left out there. A name in `mounted` that means both a part of the body and the tool is refused, and `apart` is about parts of the
+  body only.
+- MT method, distances of good parts from the others (`md_sq_new`) and the limits made from them: with shrinking too, a part that differs
+  where a sum of items is constant in all the others has none (`nan`) and sets no limit (example: limit 31.5 before, 1.63 now); this needs more different parts than
+  items, and not `shrink=1`, which looks at every item on its own. A part very far away no longer hides a true spread of the others: it has its distance
+  instead of `nan`.
+- `mt_items`, `mt_optimize`: bad parts that are unknown whatever is chosen (far from all good ones in an item without a spread) have no say in the choice of the
+  items; if all are, all items are kept. `mt_optimize`: with a limit of 0 the parts held back count as dropped, not as unknown.
+- `frame_from_marks` takes a long and narrow target of 4 or 5 marks (140 x 0.92 mm) when it is seen at least 64 times `pixel_sd` off a line. Before, less than 1 % of
+  the length was refused whatever the picture showed.
+
 ### `sph_dam_break_1d`: the default `kappa` is 1.0 instead of 1.3
 
 - With evenly spaced particles the kernel sums to exactly 1 for a whole-number `kappa`, and to 1.0034 for 1.3. That made still
@@ -66,6 +101,16 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - Before and after (h0 0.1 m, t 0.2 s, 1600 particles): mean depth error 0.377 % of h0 before, 0.028 % now; momentum +2.26 %
   before, 0.00 % now; the first particle is 0.72 % behind `ritter_dam_break`'s `lead_particle` before, 0.88 % now (400
   particles: 2.15 % before, 1.07 % now). Pass `kappa=1.3` for the old values.
+
+### `patchbank_score`: a bright or dark defect is scored, not refused
+
+- The check for a wrong pixel scale looked at the minimum and maximum, so one white scratch on a quiet surface was refused
+  as "a different pixel scale". It now compares the image as a whole with the good ones: 100 quantiles of the absolute
+  value, refused when more than half are over 8 times, or a quarter under 1/64, of theirs and the picture cannot be on their scale (see `patchdist_score` above). Defects of any area at any
+  8-bit value are scored; 0..1 against 0..255 and 8 against 12 or 16 bit are refused, with a defect in the image too.
+- Newly refused: a float picture divided by 255 when the good ones reach down to 0 (it was scored without a word).
+- `patchbank_fit` keeps `input_quantiles` in the model. A model saved before has only its range: there, more than half of the
+  pixels must lie outside it.
 
 ### Fitting
 
@@ -300,6 +345,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   are refused with the reason. Good samples far from the others are named (`suspects`), with the limit without them; none is removed. A part whose
   unused item is far from all good samples is unknown (`md_sq` is nan; for ranges: `where_known`). Other units than those of the samples are refused; a
   pandas DataFrame is taken as a table. When to use these and when `object_suggest`: `docs/OBJECT_FEATURES.md`, "Limits from samples", with results on three open sets of real inspection data. Example: `examples/mt_good_bad.py`.
+- A good part that the others cannot measure, because without it they are all alike in some feature, has no `md_sq_new` (nan), is named in `notes` and does
+  not count for the limit. Bad parts that are unknown anyway do not move the limit. When the check on parts held back cannot be made, `mt_optimize` still
+  gives its answer and `notes` says why there is no check. A space keeps the middle of each angle (`centres`), so it can be saved and used again.
 
 ### Process capability: Cpk and Ppk
 
@@ -343,11 +391,16 @@ middle there is always one form of Fullseye. What a format cannot hold is refuse
   numbers have to be said; a picture that came in with 8, 12 or 16 bits goes out with the same values.
 - `table_save`, `table_open`, `table_frame`, `table_from_frame`: the table of `object_table` as `.xlsx`, `.csv` and pandas, and back,
   with units and the reasons for missing values. Until now `table_write_csv` and `pandas.DataFrame` refused that table, and
-  `save_xlsx_report` wrote it as a list of keys.
+  `save_xlsx_report` wrote it as a list of keys. Values, types and gaps come back as they were: serial numbers such as `0007` stay text, whole numbers of
+  64 bits with gaps are not rounded, a missing yes/no is not 0, an empty text is not a missing one, a row without any value stays a row, and times
+  (`datetime64`) and all digits of a number are kept in Excel as well. A gap in a column of whole numbers, yes/no or text is a masked value
+  (`None` in `tolist()`). In a CSV file of another program, numbers with zeros in front are read as text, and a note says so.
 - `annotation_make`, `annotation_labels`, `annotations_write`, `annotations_read`: regions with classes as COCO, YOLO and CVAT files.
   COCO and CVAT keep every pixel, holes and overlaps included (compared with `pycocotools` and the mask code of the CVAT SDK).
+  For YOLO, pictures whose names are one file on this disk (`part.png` and `PART.png` on Windows) are refused; one would overwrite the other.
 - `ros_message`, `ros_value`, `ros_text`, `ros_from_text`: Image, depth, PointCloud2, PoseStamped and JointTrajectory without ROS, as
   dicts and as the text of `rosbridge_server`. Units have to be said and become metres and radians (compared with the binary form of `rosbags`).
+  A depth below 0 is read as "no value" and counted in `notes`; a time whose `nanosec` is a second or more is refused.
 - `examples/bridges_to_other_tools.py`; the table of conventions is in `docs/INTEGRATION.md`.
 
 ### Results of an inspection for the factory's systems (the names are provisional)
@@ -363,6 +416,7 @@ middle there is always one form of Fullseye. What a format cannot hold is refuse
 - A damaged file, or a result that the other side never takes, is set aside and said (`status()["set_aside"]`); it does not hold up the others.
 - A stored result is deleted only when it was confirmed itself. One with a number that was already passed, for example copied from the folder of another
   PC, is set aside and said, not taken for sent.
+- A failed write (full disk, locked file) does not turn the numbers back after a restart, and no result is confirmed under two numbers.
 - `ResultSender` connects to the address that you gave and to nothing else: a proxy from the environment (`mqtt_proxy`, `all_proxy`, ...) or a default of
   PySocks is not used, and there is no argument for one.
 
@@ -372,7 +426,11 @@ Changed defaults:
 - `signal_verdict`, `signal_result`: when the PLC had closed an idle connection, the next verdict was a `DeviceError`. Now this is
   seen before anything is sent, and the verdict goes out on a new connection. After a timeout nothing goes on: `DeviceError`, as in 1.3.6.
 - `judge`: whole numbers are compared exactly, also above 2**53. `{"eq": 123456789012345678}` took `...679` as ok. A whole number too large for a float was an
-  `OverflowError`.
+  `OverflowError`. `{"nominal", "tol"}` is exact too when whole numbers of 2**53 or more meet numbers with a point: 9007199254740993 against
+  9007199254740992.0 with a tolerance of 0.5 was ok and is ng. For smaller numbers nothing changes (400,000 random cases, the same answers as 1.3.6).
+- `table_write_csv`, `table_read_csv`: a text with a lone carriage return broke its row, and U+2028 or U+0085 in the units or remarks broke the head of the
+  file; both come back now. A unit with a line break is refused, as the file could not be read again.
+- `select_rows` takes columns of times (`datetime64`) and compares them as text, such as `"2026-12-27 09:30:00"`; they were refused.
 - `save_xlsx_report` and the Markdown report write a table of `object_table` with one row per object, a row of units and the reasons for missing values. They
   wrote one row per key of the dict, with arrays as text.
 
@@ -420,7 +478,11 @@ Changed defaults:
   than half of that of `hand_eye_calibration`, whose answers are unchanged.
   They refuse what the data cannot tell: a hand turned about one direction only, `of` and `seen_from` swapped in one of the two
   lists, pairs of different moments. Flat marks can have two answers; both are given, and when the picture cannot decide, the
-  covariance is left unknown.
+  covariance is left unknown. Four or five marks are enough when they are in one plane, such as the corners of a board, no three on a
+  line, and `pixel_sd` is given; otherwise six.
+- `frame_pose` refuses a covariance that has a negative variance in some direction. What rounding leaves (also that of single
+  precision) passes and is set to zero. `frame_pose_as` gives three angles up to 0.00003 degrees from the gimbal lock and refuses only closer than
+  that; it warns when the error of the pose makes the first and the last angle uncertain by more than 10 degrees.
 
 ### Choose regions by overlap
 

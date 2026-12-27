@@ -20,6 +20,8 @@
 """
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 
 from lazy_scipy import lazy_attribute
@@ -105,17 +107,45 @@ def _inverse_jacobian(T):
     return J
 
 
+def _least_variance(C):
+    """``(一番小さい固有値, 固有値, 固有ベクトル, ならした大きさ)``。どの軸の標準偏差も 1 にならして見る。
+
+    長さと角の大きさの違いを消すため。同じ種類(位置・回転)の一番大きい軸の 1/1000 より小さい軸は、1/1000 の物として量る
+    (誤差の無い軸の 0 に出た丸めを、負の分散と読まない)。
+    """
+    d = np.sqrt(np.maximum(np.diag(C), 0.0))
+    s = np.maximum(d, 1e-3 * np.repeat([d[:3].max(), d[3:].max()], 3))
+    s[s == 0] = 1.0
+    w, V = np.linalg.eigh(C / np.outer(s, s))
+    return float(w[0]), w, V, s
+
+
+def _no_negative(C, dust=np.inf):
+    """丸めで負に落ちた向きの分散を 0 に直した共分散。負の向きが無ければ(1e-14 まで)そのまま。
+
+    ``dust`` より大きい負は丸めではないので触らない(:func:`_covariance` が断る)。
+    """
+    least, w, V, s = _least_variance(C)
+    if least >= -1e-14 or least < -dust:
+        return C
+    C = (V * np.maximum(w, 0.0)) @ V.T * np.outer(s, s)
+    return 0.5 * (C + C.T)
+
+
 def _covariance(C, op):
     C = _numbers(C, (6, 6), "covariance", op)
+    # 丸めの屑だけを通す。単精度で持っていた数は、その桁の丸めまで
+    dust = 1e-6 if np.array_equal(C, C.astype(np.float32)) else 1e-9
     size = float(np.abs(C).max())
     if float(np.abs(C - C.T).max()) > 1e-6 * size:
         raise ValueError("%s: covariance must be symmetric" % op)
     C = 0.5 * (C + C.T)
-    d = np.sqrt(np.maximum(np.diag(C), 0.0))
-    s = np.where(d > 0, d, 1.0)                               # 長さと角の大きさの違いをならしてから正定値を見る
-    if np.any(np.diag(C) < 0) or np.linalg.eigvalsh(C / np.outer(s, s))[0] < -1e-6:
-        raise ValueError("%s: covariance has a negative variance in some direction" % op)
-    return C
+    least = _least_variance(C)[0]
+    if least < -dust:
+        raise ValueError("%s: covariance has a negative variance in some direction (%.3g, when every axis is scaled to 1), "
+                         "so no error can have it. If the numbers were rounded for printing, give all their digits"
+                         % (op, least))
+    return _no_negative(C)
 
 
 def _euler_args(order, angle_unit, op):
@@ -271,6 +301,20 @@ def _check_pose(p, op):
     return p
 
 
+#: 特異な所からの角 [rad]。単精度で持った回転(丸め 6e-8 の数)でも、これより外なら本当に離れている
+_LOCKED = 5e-7
+
+
+def _euler_sd(k, angles, C):
+    """固定の軸 ``k`` の順の角 3 つの標準偏差 [度](1 次)。回転ベクトルの誤差 = 角の変化 × それぞれの軸の向き。"""
+    axes, turn = np.empty((3, 3)), np.eye(3)
+    for i in (2, 1, 0):                                       # 後から掛けた回転だけが、前の軸の向きを変える
+        axes[:, i] = turn[:, "xyz".index(k[i])]
+        turn = turn @ Rotation.from_euler(k[i], angles[i]).as_matrix()
+    J = np.linalg.inv(axes)
+    return np.degrees(np.sqrt(np.maximum(np.diag(J @ C[3:, 3:] @ J.T), 0.0)))
+
+
 def frame_pose_as(pose, layout=None, *, unit=None, quaternion=None, order=None, angle_unit=None):
     """姿勢の辞書を、よその書き方(行列・四元数・6 要素)の数に書き出す。
 
@@ -278,6 +322,9 @@ def frame_pose_as(pose, layout=None, *, unit=None, quaternion=None, order=None, 
     返り値は ``"matrix"`` が (4,4)、``"rotation_translation"`` が ``(R, t)``、ほかは 6 か 7 個の数。
 
     四元数は w ≥ 0 の側で返す。角 3 つの書き方では、真ん中の角が特異な所(``xyz`` なら ±90°)だと残りの 2 つが決まらないので断る。
+    断るのは特異な所から 5e-7 rad(0.00003°)以内だけ: 単精度の丸めでもそれだけずれるので、残りの 2 つは丸めを読んだ数になる。
+    その外でも、近いほど最初と最後の角は姿勢の誤差に敏感になる(誤差 ÷ 特異な所からの角)。共分散のある姿勢で、その標準偏差が
+    10° を超える時は ``RuntimeWarning``。3 つを合わせた向きは、その時も正しい。
     """
     op = "frame_pose_as"
     pose = _check_pose(pose, op)
@@ -302,12 +349,21 @@ def frame_pose_as(pose, layout=None, *, unit=None, quaternion=None, order=None, 
         k = order.lower()
         if order.isupper():                                   # 動く軸の xyz = 固定の軸の zyx
             k = k[::-1]
-        a, b, c = ("xyz".index(x) for x in k)
-        # 真ん中の角の sin(3 軸が別)か cos(最初と最後が同じ軸)が ±1 に近い所は決まらない
-        if abs(R[c, a]) > 1.0 - 1e-12:
+        a, _, c = ("xyz".index(x) for x in k)
+        # 特異な所からの角の sin。R[c, a] は ±1 に近いと 2 乗でしか動かないので、同じ行の残りの 2 つから取る
+        away = float(np.linalg.norm(np.delete(R[c], a)))
+        if away < _LOCKED:
             raise ValueError("%s: at this pose the first and the last angle of order=%r are not determined "
-                             "(gimbal lock); use a quaternion or a matrix" % (op, order))
+                             "(gimbal lock, %.2g rad away); use a quaternion or a matrix" % (op, order, away))
         r = rot.as_euler(order, degrees=angle_unit == "deg")
+        if pose.get("covariance") is not None and away < 0.1:
+            sd = _euler_sd(k, rot.as_euler(k), pose["covariance"])
+            if max(sd[0], sd[2]) > 10.0:
+                warnings.warn("%s: this pose is %.2g deg from the gimbal lock of order=%r, so its error makes the first and "
+                              "the last angle uncertain by %.3g deg (standard deviation); only the three together are right. "
+                              "A quaternion or a matrix has no such place"
+                              % (op, np.degrees(np.arcsin(min(away, 1.0))), order, max(sd[0], sd[2])),
+                              RuntimeWarning, stacklevel=2)
     else:
         _unused(layout, op, quaternion=quaternion, order=order)
         _choice(angle_unit, ("deg", "rad"), "angle_unit", op)
@@ -628,7 +684,7 @@ def frame_lookup(tree, of=None, seen_from=None, time=None):
             wide |= deg > 10.0
             by_link.append({"of": who[0], "seen_from": who[1], "sd_total_length": length, "sd_total_deg": deg})
         before = here
-    known = 0.5 * (known + known.T)
+    known = _no_negative(0.5 * (known + known.T))             # 逆向きの打ち消しで残る丸め
     k_length, k_deg = _sizes(known)
 
     def largest(key):

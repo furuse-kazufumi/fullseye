@@ -143,6 +143,7 @@ def test_singular_positions_are_named_or_avoided_with_the_free_turn():
     P = T[:3, 3] + np.linspace(-0.02, 0.02, 21)[:, None] * [0, 0, 1.0]
     r = AP.arm_path(straight, P, T[:3, 2], rolls=8)
     assert not r["ok"] and [p["index"] for p in r["problems"]] == list(range(21))
+    assert len(r["problems"]) == 21
     assert all("singular" in p["reasons"] for p in r["problems"])
     bent = dict(_pen(direction=(1, 0, 1)), **one_side)
     r2 = AP.arm_path(bent, P, T[:3, 2])
@@ -187,6 +188,7 @@ def test_error_by_hand():
 def test_distance_of_two_rods():
     a = np.random.default_rng(0).uniform(-1, 1, (200, 4, 3))
     f = np.linspace(0, 1, 201)
+    assert len(a) == 200
     for p in a[:40]:
         x, y = (p[k] + (p[k + 1] - p[k]) * f[:, None] for k in (0, 2))
         brute = np.linalg.norm(x[:, None] - y[None], axis=2).min()

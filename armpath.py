@@ -14,10 +14,11 @@ The names in this module are provisional (:data:`PROVISIONAL`).
 from __future__ import annotations
 
 import math
+from typing import NamedTuple
 
 import numpy as np
 
-from armcell import _by_name, _units, _check_things, _to_thing
+from armcell import _units, _check_things, _to_thing
 from armkin import (_TWO_PI, _char_length, _check_arm, _check_poses, _check_q, _finite, _forward, _hom, _jacobian,
                     _nearest_turns, _positive, _rank, _roll_at, _rz, _structure, _unit, _z_to, arm_ik, arm_ik_numeric)
 
@@ -642,8 +643,9 @@ def _called(parts, name, what: str, rods: bool = True) -> list:
 
 
 def _pairs_called(parts, pairs, what: str) -> list:
-    """Pairs (part, thing) of the user as (number, thing); those whose part does not exist come back as they were."""
-    return [x for p in pairs for x in ([(i, p[1]) for i in _called(parts, p[0], what)] or [tuple(p)])]
+    """Pairs (part, thing) of the user as (number, thing), and those whose part does not exist."""
+    named = [(_called(parts, p[0], what), p) for p in pairs]
+    return [(i, p[1]) for some, p in named for i in some], [tuple(p) for some, p in named if not some]
 
 
 def _by_label(rows, names) -> dict:
@@ -723,8 +725,9 @@ def _gap_rows(arm, q_rad, floor_z_m, sheet_pose, sheet_size_m, tool_radius_m, ra
             out["notes"] += said + _units(arm, things)
         if isinstance(leave_out, str) or not all(isinstance(p, (tuple, list)) and len(p) == 2 for p in leave_out):
             raise ValueError("arm_clearance: leave_out must be pairs (part, thing), got %r" % (leave_out,))
-        skip = set(_pairs_called(parts, leave_out, "arm_clearance: leave_out"))
-        wrong = [(names[p[0]] if p[0] in there else p[0], p[1]) for p in skip if p[0] not in there or p[1] not in things]
+        skip, wrong = _pairs_called(parts, leave_out, "arm_clearance: leave_out")
+        skip = set(skip)
+        wrong += [(names[i], key) for i, key in skip if i not in there or key not in things]
         if wrong:
             raise ValueError("arm_clearance: leave_out names %s; the parts are %s, the things %s" % (wrong, out["parts"], tuple(things)))
         out["leave_out"], out["each"] = tuple(sorted({(names[i], key) for i, key in skip})), dict.fromkeys(things)
@@ -748,7 +751,7 @@ def _gap_rows(arm, q_rad, floor_z_m, sheet_pose, sheet_size_m, tool_radius_m, ra
         flat = np.append((S[:, 1] - S[:, 0]) / 2, 0.0)
         found["sheet"] = [(_to_box(a, b, H, flat) - r, i) for i, a, b, r in rods if kind[i] != "tool"]
     rows, cut, seams, short = found["self"], np.zeros(n_q, bool), {}, {}
-    spared, told, still, gone_in, through = 0, 0, set(), set(), set()
+    spared, told, still, gone_in, through = 0, 0, {}, set(), set()
     for i, (m, a, b, r) in enumerate(every):
         for k, c, d, s in every[i + 1:]:
             if (m, k) in allowed:
@@ -782,8 +785,8 @@ def _gap_rows(arm, q_rad, floor_z_m, sheet_pose, sheet_size_m, tool_radius_m, ra
                 continue
             if np.nanmax(gap) - np.nanmin(gap) < 1e-7 * size:
                 out["fixed"].append({"parts": (names[m], names[k]), "gap_m": float(np.nanmin(gap) - r - s)})
-                still.add((m, k))
-                if out["fixed"][-1]["gap_m"] < 0:
+                still[m, k] = out["fixed"][-1]["gap_m"]
+                if still[m, k] < 0:
                     through |= {(parts[i].of, names[j]) for i, j in ((m, k), (k, m)) if kind[i] == "held"}
             else:
                 rows.append((gap[:n_q] - r - s, (m, k)))

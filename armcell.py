@@ -42,9 +42,14 @@ def arm_with_rods(arm: dict, rods) -> dict:
     _check_arm(arm)
     if not arm.get("body"):
         raise ValueError("arm_with_rods: this arm has no body (see arm_preset); its links have no thickness")
+    taken = {b[0] for b in arm["body"]} | {"tool", "tool mount", "floor", "sheet"} | set(arm.get("attached", ()))
+    return {**arm, "body": [*arm["body"], *_hand_rods(arm, rods, taken)], "rods": (*arm.get("rods", ()), *rods)}
+
+
+def _hand_rods(arm, rods, taken=()) -> list:
+    """Checked rods that move with the tip, as entries of ``arm["body"]``."""
     if not isinstance(rods, Mapping) or not rods:
         raise ValueError("arm_with_rods: rods must be a mapping name -> (start, end, radius_m)")
-    taken = {b[0] for b in arm["body"]} | {"tool", "tool mount", "floor", "sheet"} | set(arm.get("attached", ()))
     more = []
     for name, rod in rods.items():
         if not isinstance(name, str) or name in taken:
@@ -54,7 +59,7 @@ def arm_with_rods(arm: dict, rods) -> dict:
         ends = np.stack([_finite("the ends of %r" % name, x, (3,)) for x in rod[:2]])
         ends = ends @ arm["tool"][:3, :3].T + arm["tool"][:3, 3]
         more.append((name, arm["n"], tuple(ends[0].tolist()), tuple(ends[1].tolist()), _positive("the radius of %r" % name, rod[2])))
-    return {**arm, "body": [*arm["body"], *more], "rods": (*arm.get("rods", ()), *rods)}
+    return more
 
 
 # ---------------------------------------------------------------- distances of rods (their middle lines a-b)
@@ -95,6 +100,9 @@ def arm_attach(arm: dict, name: str, shape, pose, *, touch=(), slip_m: float = 0
         raise ValueError("arm_attach: slip_m must not be negative and slip_deg must be from 0 to 180")
     checked = _check_things({name: {**shape, "pose": np.eye(4)} if "box" in shape else shape})[0][name]
     rods, over = _enclose(checked, _positive("fit_m", fit_m))
+    from armpath import _called, _parts
+    for t in touch:                                    # a name that means two parts is refused here, not later
+        _called(_parts(arm, 1.0), t, "arm_attach: touch", rods=False)
     out, most = [], 0.0
     for a, b, r in rods:
         a, b = a @ T[:3, :3].T + T[:3, 3], b @ T[:3, :3].T + T[:3, 3]
@@ -254,12 +262,6 @@ def _ball() -> np.ndarray:
     k = np.arange(1200) + .5
     z, t = 1 - 2 * k / 1200, math.pi * (1 + math.sqrt(5)) * k
     return np.stack([np.sqrt(1 - z * z) * np.cos(t), np.sqrt(1 - z * z) * np.sin(t), z], axis=1)
-
-
-def _by_name(arm, pairs) -> list:
-    """Pairs (part, thing), with the name of a held part standing for all of its rods."""
-    held = arm.get("attached", {})
-    return [(r[0], p[1]) for p in pairs for r in (held[p[0]]["rods"] if p[0] in held else ((p[0],),))]
 
 
 def _workers(n):

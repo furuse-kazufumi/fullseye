@@ -21,7 +21,7 @@ import selectcond
 from armkin import (_char_length, _check_arm, _check_poses, _finite, _forward, _jacobian, _nearest_turns, _rank,
                     _structure, _task_rows, arm_ik, arm_ik_numeric, arm_ik_pen)
 from armcell import _check_things, _units
-from armpath import _gap_rows
+from armpath import _by_label, _gap_rows
 
 __all__ = ["arm_reach"]
 PROVISIONAL = tuple(__all__)
@@ -83,7 +83,8 @@ def _measure(arm, q, task, near, gaps):
             cols["move_" + name], units["move_" + name] = np.abs(q - near)[:, sel].max(axis=1) * scale, unit
     if gaps is None:
         return cols, units, []
-    rows, _, cut = gaps(q)
+    rows, info, cut = gaps(q)
+    rows = _by_label(rows, info["names"])
     stuck = [p for v, p in rows["floor"] if np.ptp(v) < 1e-9 and v[0] < 0]
     every, parts = [], []
     for key, found in rows.items():
@@ -125,12 +126,65 @@ def _steps(where):
     return cond, join(parts[:k]), join(parts[k:])
 
 
+def _own(v) -> np.ndarray:
+    """A column of the user as an array. Whole numbers stay whole: NumPy makes floats of them where one value is missing or they
+    fit no integer type together, and two neighbours above 2**53 are then the same."""
+    if isinstance(v, np.ma.MaskedArray):
+        v = v.tolist()                                 # None where it is masked
+    a = np.asarray(v)
+    if not isinstance(v, np.ndarray) and a.dtype.kind == "f" and a.ndim == 1:
+        v = list(v)
+        if any(isinstance(x, (int, np.integer)) and abs(int(x)) > 2 ** 53 for x in v):
+            a = np.empty(len(v), object)
+            a[:] = v
+    return a
+
+
+def _missing(v) -> np.ndarray:
+    """Where a column of objects has None or nan."""
+    return np.array([x is None or x != x for x in v], bool)
+
+
+def _is_number(v) -> bool:
+    if v.dtype.kind != "O":
+        return v.dtype.kind in "biuf"
+    real = v[~_missing(v)]
+    return bool(len(real)) and all(isinstance(x, (int, float, np.integer, np.floating, np.bool_)) for x in real)
+
+
+def _column(v, gone=None):
+    """A column for a condition, without the rows ``gone``. Whole numbers stay whole, also with gaps."""
+    v = np.asarray(v)
+    if v.dtype.kind == "O":
+        miss = _missing(v)
+        real = v[~miss]
+        if len(real) and all(isinstance(x, (int, np.integer)) and not isinstance(x, bool) for x in real):
+            for kind, lo, hi in ((np.int64, -2 ** 63, 2 ** 63), (np.uint64, 0, 2 ** 64)):
+                if all(lo <= int(x) < hi for x in real):
+                    v = np.ma.MaskedArray(np.array([0 if m else int(x) for x, m in zip(v, miss)], kind), miss)
+                    break
+    if gone is None:
+        return v
+    if v.dtype.kind in "biu":
+        return np.ma.MaskedArray(np.ma.getdata(v), np.ma.getmaskarray(v) | gone)
+    v = np.asarray(v, object).copy()
+    v[gone] = None
+    return v
+
+
 def _sort_key(name, cols, n):
-    """Numbers to sort by, small = good, missing last."""
+    """Numbers to sort by, small = good, missing last. Anything but floats is put in order exactly and counted from there."""
     if name is None:
         return np.zeros(n)
     down = name.startswith("-")
-    v = np.asarray(cols[name.lstrip("-")], float)
+    v = np.asarray(cols[name.lstrip("-")])
+    if v.dtype.kind == "O":
+        miss = _missing(v)
+        plain = [x.item() if isinstance(x, np.generic) else x for x in v]
+        at = {x: i for i, x in enumerate(sorted({x for x, m in zip(plain, miss) if not m}))}      # Python compares 2**60 and 1.5 exactly
+        v = np.array([math.nan if m else at[x] for x, m in zip(plain, miss)], float)
+    elif v.dtype.kind != "f":
+        v = np.unique(v, return_inverse=True)[1].reshape(-1).astype(float)
     return np.where(np.isnan(v), np.inf, -v if down else v)
 
 
@@ -215,7 +269,7 @@ def arm_reach(arm: dict, tip_pose, where=None, *, task: str = "pose", sort: str 
     if values is not None and not isinstance(values, Mapping):
         raise ValueError("%s: values must be a mapping name -> one value per pose, got %s" % (op, type(values).__name__))
     for k, v in (values or {}).items():
-        a = np.asarray(v)
+        a = _own(v)
         if not isinstance(k, str) or a.shape != (N,):
             raise ValueError("%s: values[%r] must hold one value per pose (%d), got shape %s" % (op, k, N, a.shape))
         own[k] = a
@@ -242,7 +296,7 @@ def arm_reach(arm: dict, tip_pose, where=None, *, task: str = "pose", sort: str 
     count = np.bincount(pose, minlength=N)
     wide = {"pose": pose, "reachable": np.ones(len(pose), bool), "why": np.full(len(pose), "ok", object),
             "answers": count[pose], **cols, **{k: v[pose] for k, v in own.items()}}
-    numeric = [k for k, v in wide.items() if np.asarray(v).dtype.kind in "biuf"]
+    numeric = [k for k, v in wide.items() if _is_number(np.asarray(v))]
     if not isinstance(sort, str) or sort.lstrip("-") not in numeric or sort.startswith("--"):
         raise ValueError("%s: sort must be one of the columns %s, with '-' in front for large first, got %r" % (op, ", ".join(numeric), sort))
     if cond is not None:
@@ -252,7 +306,7 @@ def arm_reach(arm: dict, tip_pose, where=None, *, task: str = "pose", sort: str 
     m = len(pose)
     fits, open_, sel = np.ones(m, bool), np.zeros(m, bool), None
     if first is not None and m:
-        sel = selectcond.select_rows(wide, first)
+        sel = selectcond.select_rows({k: _column(v) if k in own else v for k, v in wide.items()}, first)
         fits = sel.keep
         open_[sel.missing] = True
     through = np.nan_to_num(cols["gap_m"], nan=0.0) < 0 if "gap_m" in cols else np.zeros(m, bool)
@@ -291,9 +345,7 @@ def arm_reach(arm: dict, tip_pose, where=None, *, task: str = "pose", sort: str 
             words[i] = "%s: %s" % (why[i], _WORDS.get(why[i], ""))
     if later is not None and keep.any():
         # all poses stay in the table, so that like(7, ...) means pose 7; those dropped so far have no values to rank
-        view = {k: np.asarray(v, object).copy() for k, v in table.items() if k in later.names}
-        for v in view.values():
-            v[~keep] = None
+        view = {k: _column(v, ~keep) for k, v in table.items() if k in later.names}
         sel = selectcond.select_rows(view, later)
         lost = np.flatnonzero(keep & ~sel.keep)
         for i, text in zip(lost.tolist(), sel.reasons(lost)):

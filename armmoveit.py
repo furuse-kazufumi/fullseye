@@ -18,7 +18,7 @@ from html import escape
 
 import numpy as np
 
-from armkin import _TWO_PI, _check_arm, _finite, _hom
+from armkin import _TWO_PI, _check_arm, _finite, _hom, _positive
 
 __all__ = ["arm_urdf_write", "arm_srdf_read", "arm_scene_write", "arm_scene_read"]
 PROVISIONAL = tuple(__all__)
@@ -158,9 +158,11 @@ def _list(what: str, x) -> Sequence:
 
 
 # ---------------------------------------------------------------- the arm as links and joints
-def _links(arm: dict) -> dict:
+def _links(arm: dict, r_tool: float) -> dict:
     """Link names: ``frames`` base, one per joint, flange, tip; ``parts`` part -> link; ``joints``; ``fixed`` = never compared pairs;
-    ``renamed`` = names that had to be changed."""
+    ``renamed`` = names that had to be changed. ``rods`` are the parts of ``armpath._parts`` and ``at`` the link of each (None: held), since
+    two parts can have one name."""
+    from armpath import _parts
     read = "tip_link" in arm                           # its names are those of a file and stay; what is added gives way
     name, joint, renamed = _namer(), _namer(), {}
     base, flange = name(arm.get("base_link", "base_link"), read), name(arm.get("tip_link", "flange"), read)
@@ -173,30 +175,54 @@ def _links(arm: dict) -> dict:
     world = new("world", "world around the base")
     moving = [new("link_%d" % (i + 1), "link %d" % (i + 1)) for i in range(arm["n"])]
     tip = new("tip", "tip of the tool")
-    mine = {base: [], **{k: [] for k in moving}}
-    parts, hand = {"tool": tip, "tool mount": tip}, []
-    for rod in arm.get("body") or ():
-        if rod[0] in arm.get("rods", ()):
-            parts[rod[0]] = new(rod[0], rod[0])
-            hand.append(parts[rod[0]])
-            mine[parts[rod[0]]] = [rod]
+    mine, rods = {base: [], **{k: [] for k in moving}, tip: []}, _parts(arm, r_tool)
+    parts, hand, at, notes = {}, [], [], []
+    for p in rods:
+        if p.kind == "held":
+            at.append(None)
+            continue
+        if p.kind in ("tool", "mount"):
+            link = tip
+        elif p.name in arm.get("rods", ()) and p.link == arm["n"]:
+            link = new(p.name, p.name)
+            hand.append(link)
         else:
-            parts[rod[0]] = (base, *moving)[rod[1]]
-            mine[parts[rod[0]]].append(rod)
+            link = (base, *moving)[p.link]
+        at.append(link)
+        if parts.get(p.name, link) != link:
+            notes.append("several parts are called %r: one is on the link %s, one on %s" % (p.name, parts[p.name], link))
+        parts[p.name] = link
+        mine.setdefault(link, []).append(p)
+    parts = {"tool": tip, "tool mount": tip, **parts}
     row = [base, *moving]
     fixed = [(a, b, "Adjacent") for a, b in zip(row, row[1:])]
-    last = [moving[-1], *hand]
+    last = [moving[-1], *hand, *([tip] if mine[tip] else [])]
     fixed += [(a, b, "Adjacent") for i, a in enumerate(last) for b in last[i + 1:]]
+    if arm.get("body"):                                # what always overlaps by design is no collision here; there it would be one for ever
+        from armpath import _gap_rows
+        lim = np.where(np.isfinite(arm["limits"]), arm["limits"], 0.0)
+        _, info, _ = _gap_rows({**arm, "attached": {}}, lim.mean(axis=1), None, None, None, r_tool, None, None)
+        some = {**{pair: "share a joint" for pair, seam in info["ids"][1].items() if seam is not None},
+                **{pair: "overlap in every position" for pair, x in info["ids"][0].items() if x < 0}}
+        at_own = [x for x in at if x is not None]      # the numbers without held parts
+        done = {frozenset(p[:2]) for p in fixed}
+        for (i, j), why in sorted(some.items()):
+            a, b = at_own[i], at_own[j]
+            if a != b and frozenset((a, b)) not in done:
+                done.add(frozenset((a, b)))
+                fixed.append((a, b, "Default"))
+                notes.append("%s and %s %s: the links %s and %s are never compared there" % (info["names"][i], info["names"][j], why, a, b))
     joints = [joint(k, True) for k in _once("the joint names of the arm", tuple(map(str, arm["joint_names"])))]
-    return {"world": world, "base": base, "moving": moving, "flange": flange, "tip": tip, "parts": parts, "mine": mine, "hand": hand,
+    return {"world": world, "base": base, "moving": moving, "flange": flange, "tip": tip, "parts": parts, "mine": mine, "hand": hand, "rods": rods, "at": at, "notes": notes,
             "fixed": fixed, "joints": joints, "joint_namer": joint, "renamed": renamed}
 
 
 def _geometry(rods, place: np.ndarray) -> list:
     """A rod with round ends = a cylinder and two balls, as ``collision`` and ``visual``."""
     out = []
-    for name, _, a, b, r in rods:
-        a, b = (place[:3, :3] @ np.asarray(p, float) + place[:3, 3] for p in (a, b))
+    for rod in rods:
+        r = rod.r
+        a, b = (place[:3, :3] @ np.asarray(p, float) + place[:3, 3] for p in (rod.a, rod.b))
         long = float(np.linalg.norm(b - a))
         some = [(a, None, '<sphere radius="%r"/>' % float(r))]
         if long > 1e-9:
@@ -212,16 +238,23 @@ def _renamed(k: dict) -> list:
     return ["%s: its link is called %s" % x for x in k["renamed"].items()]
 
 
-def arm_urdf_write(arm: dict, *, states=None) -> dict:
+def _tool_words(k: dict, r_tool: float, what: str) -> list:
+    some = [p for p in k["rods"] if p.kind in ("tool", "mount")]
+    return [what % (" and ".join(p.name for p in some), r_tool * 1e3)] if some else []
+
+
+def arm_urdf_write(arm: dict, *, states=None, tool_radius_m: float = 0.005) -> dict:
     """The arm as the text of a URDF, with an SRDF that names the group and the pairs of links not to be compared.
 
     ``urdf`` has the links ``world``, ``base_link``, ``link_1`` ..., ``flange`` and ``tip``; the frame of ``flange`` is that of the last
     link (``link_poses[-1]`` of :func:`armkin.arm_fk`), that of ``tip`` is the tip with its tool. The thick rods of ``arm["body"]`` become
-    cylinders and balls that fill the same space, those of a gripper (``arm_with_rods``) a link of their own each. Read it again with
+    cylinders and balls that fill the same space, those of a gripper (``arm_with_rods``) a link of their own each. The tool, from where it starts to
+    its tip, and what holds it (``tool mount``) are shapes of ``tip``, as thick as ``tool_radius_m`` says (as in ``arm_clearance``). Read it again with
     ``arm_from_urdf(text, tip_link="tip")``: the same joint angles give the same tip.
 
     ``srdf`` has the group ``arm`` from the base to the tip and ``disable_collisions`` for neighbours and for what is fixed to each other.
-    MoveIt knows only whole links, so pairs of rods on neighbours that ``arm_clearance`` does compare are lost there. ``states`` is a mapping
+    MoveIt knows only whole links, so pairs of rods on neighbours that ``arm_clearance`` does compare are lost there. So are links that are no
+    neighbours but share a joint or overlap in every position, as a tool at a wrist; ``notes`` names those. ``states`` is a mapping
     name -> joint values in rad (named positions such as "home").
 
     Returned: ``urdf``, ``srdf``, ``links`` (part -> link), ``joint_names``, ``notes`` (what the files do not say) and ``renamed``. Joint names, and the base and
@@ -229,12 +262,12 @@ def arm_urdf_write(arm: dict, *, states=None) -> dict:
     name it had, ``renamed`` has both. What the arm holds is no part of them; see :func:`arm_scene_write`. They describe where things are, not the
     dynamics (no masses), and carry no safety function; a real arm needs the files of its maker and its own calibration."""
     arm = _check_arm(arm)
-    k = _links(arm)
+    r_tool = _positive("tool_radius_m", tool_radius_m)
+    k = _links(arm, r_tool)
     notes = ["no masses and no efforts are known: effort is written as 0, there is no <inertial>"]
     if not arm.get("body"):
-        notes.append("the arm has no thickness (body): the links have no collision shape, so everything looks free")
-    if np.any(arm.get("tool_start", 0)):
-        notes.append("the tool starts beside the flange (tool_start): only its tip is written, neither the tool nor its mount has a shape there")
+        notes.append("the arm has no thickness (body): the links have no collision shape, so everything looks free" + (" but the tool" if k["mine"][k["tip"]] else ""))
+    notes += _tool_words(k, r_tool, "%s: written as straight rods of radius %g mm (tool_radius_m); a thicker or bent one is not known here") + k["notes"]
     if arm.get("attached"):
         notes.append("held, not written here: %s (arm_scene_write)" % ", ".join(arm["attached"]))
     notes += _renamed(k)
@@ -275,7 +308,7 @@ def arm_urdf_write(arm: dict, *, states=None) -> dict:
     for name in k["hand"]:
         link(name, k["mine"][name])
         joint(fix("to_" + name), "fixed", k["flange"], name, np.eye(4))
-    link(k["tip"])
+    link(k["tip"], k["mine"][k["tip"]], np.linalg.inv(arm["tool"]))
     joint(fix("to_tip"), "fixed", k["flange"], k["tip"], arm["tool"])
     out.append("</robot>")
 
@@ -406,12 +439,12 @@ def _object(name: str, x: Mapping, frame: str, pose=None) -> tuple[dict, list]:
     return o, notes
 
 
-def arm_scene_write(arm: dict, things=None, q_rad=None, *, leave_out=(), frame: str = "world") -> dict:
+def arm_scene_write(arm: dict, things=None, q_rad=None, *, leave_out=(), frame: str = "world", tool_radius_m: float = 0.005) -> dict:
     """The things around the arm and what it holds, in the fields of MoveIt's ``PlanningScene`` message (a dict of plain numbers).
 
     ``json.dumps`` of ``msg`` is also YAML, for example for ``ros2 topic pub --once /planning_scene moveit_msgs/msg/PlanningScene``. ``things`` as in
     ``arm_clearance``; ``frame`` is the frame they are given in. ``q_rad`` is where the arm stands. ``leave_out``: pairs (part, thing) that may touch.
-    It belongs to the URDF of :func:`arm_urdf_write`, whose links it names; for an arm of ``arm_from_urdf`` to the original file, of which only the tip
+    It belongs to the URDF of :func:`arm_urdf_write` (with the same ``tool_radius_m``), whose links it names; for an arm of ``arm_from_urdf`` to the original file, of which only the tip
     link is known here.
 
     A held part (``arm_attach``) becomes an attached object at the flange with ``touch_links``: what it was allowed to touch. The scene is a change
@@ -420,22 +453,29 @@ def arm_scene_write(arm: dict, things=None, q_rad=None, *, leave_out=(), frame: 
     Returned: ``type``, ``msg`` (the message) and ``notes`` with what the message does not say (room for slip, for example): the form of ``ros_message``, so
     ``ros_text`` sends it on. A path of joint angles is a message of its own: ``ros_message(..., "JointTrajectory")`` with the ``joint_names`` of
     :func:`arm_urdf_write`."""
-    from armcell import _by_name
+    from armpath import _called
     arm = _check_arm(arm)
+    r_tool = _positive("tool_radius_m", tool_radius_m)
     things = {} if things is None else things
     if not isinstance(things, Mapping):
         raise ValueError("arm_scene_write: things must be a mapping name -> thing, got %s" % type(things).__name__)
     if not isinstance(frame, str) or not frame:
         raise ValueError("arm_scene_write: frame must be the name of a frame, got %r" % (frame,))
-    k, own = _links(arm), "tip_link" not in arm
+    k, own = _links(arm, r_tool), "tip_link" not in arm
+    twice = [n for n in arm.get("attached", ()) if n in things]
+    if twice:
+        raise ValueError("arm_scene_write: %s: held and also a thing in the cell; MoveIt cannot tell them apart" % ", ".join(twice))
     notes, objects, held, pairs = [], [], [], set()
-    all_links = [*k["mine"], k["flange"], k["tip"]] if own else list(arm.get("link_names", (k["base"], k["flange"])))
+    all_links = [*(m for m in k["mine"] if m != k["tip"]), k["flange"], k["tip"]] if own else list(arm.get("link_names", (k["base"], k["flange"])))
     clash = [n for n in (*things, *arm.get("attached", ())) if n in (*all_links, k["world"] if own else "world", frame)]
     if own:
         notes += _renamed(k)
         if frame not in (*all_links, k["world"]):
             notes.append("the frame %r is no link of arm_urdf_write; MoveIt has to know where it is" % frame)
     else:
+        notes += _tool_words(k, r_tool, "%s (radius %g mm): no part of the file that this scene belongs to, so it is not seen there; arm_urdf_write writes it")
+        if k["hand"]:
+            notes.append("%s: put on with arm_with_rods, no part of the file that this scene belongs to" % ", ".join(p.name for p, a in zip(k["rods"], k["at"]) if a in k["hand"]))
         placed = not np.allclose(arm.get("base", np.eye(4)), np.eye(4), rtol=0, atol=1e-12)
         if frame == k["base"] and placed:
             raise ValueError("arm_scene_write: the arm has a base_pose, so its things are given in the world and not as seen from %r" % frame)
@@ -456,9 +496,11 @@ def arm_scene_write(arm: dict, things=None, q_rad=None, *, leave_out=(), frame: 
             if t in things or t in arm["attached"]:
                 pairs.add((name, t))
             elif t in k["parts"]:
-                links.append(k["parts"][t])
-                if t not in ("tool", "tool mount") and k["parts"][t] not in k["hand"]:
-                    notes.append("%s may touch %s here, but all of the link %s there" % (name, t, k["parts"][t]))
+                some = _called(k["rods"], t, "arm_scene_write: touch of %r" % name, rods=False)
+                for link in dict.fromkeys([k["at"][i] for i in some] or [k["parts"][t]]):
+                    links.append(link)
+                    if link not in k["hand"] and _more(k, link, [(name, x) for x in x["touch"]], name):
+                        notes.append("%s may touch %s here, but all of the link %s there" % (name, t, link))
             else:
                 notes.append("%s: %r, which it may touch, is not in this scene" % (name, t))
         held.append({"link_name": k["flange"], "object": o, "touch_links": list(dict.fromkeys(links)), "weight": 0.0})
@@ -468,14 +510,17 @@ def arm_scene_write(arm: dict, things=None, q_rad=None, *, leave_out=(), frame: 
     wrong = [p for p in leave_out if len(p) != 2 or p[1] not in things] if not isinstance(leave_out, str) else [leave_out]
     if wrong:
         raise ValueError("arm_scene_write: leave_out must be pairs (part, thing), got %s" % (wrong,))
-    rods = {r[0]: n for n, x in arm.get("attached", {}).items() for r in x["rods"]}
-    for p, t in _by_name(arm, leave_out):
-        link = rods.get(p, k["parts"].get(p))
-        if link is None:
+    for p, t in leave_out:
+        some = _called(k["rods"], p, "arm_scene_write: leave_out")
+        links = dict.fromkeys(k["rods"][i].of if k["at"][i] is None else k["at"][i] for i in some)
+        if not links and p in ("tool", "tool mount"):  # an arm without a tool: there is no such part, but the link is there
+            links = [k["tip"]]
+        if not links:
             raise ValueError("arm_scene_write: leave_out names %r; the parts are %s" % (p, tuple(k["parts"])))
-        pairs.add((link, t))
-        if link not in k["hand"] and link not in rods.values() and p not in ("tool", "tool mount"):
-            notes.append("%s and %s: MoveIt allows it to all of the link %s" % (p, t, link))
+        for link in links:
+            pairs.add((link, t))
+            if link not in k["hand"] and link not in arm.get("attached", ()) and _more(k, link, [(x[1], x[0]) for x in leave_out], t):
+                notes.append("%s and %s: MoveIt allows it to all of the link %s" % (p, t, link))
     acm = {"entry_names": [], "entry_values": [], "default_entry_names": [], "default_entry_values": []}
     if own:
         pairs |= {p[:2] for p in k["fixed"]}
@@ -496,6 +541,11 @@ def arm_scene_write(arm: dict, things=None, q_rad=None, *, leave_out=(), frame: 
         notes.append("no q_rad: the held part goes to wherever the robot stands")
     return {"type": _SCENE, "msg": {"name": "fullseye", "robot_model_name": str(arm.get("name", "arm")), "robot_state": state,
                       "allowed_collision_matrix": acm, "world": {"collision_objects": objects}, "is_diff": True}, "notes": notes}
+
+
+def _more(k: dict, link: str, pairs, other: str) -> bool:
+    """Has a link parts that were not named together with ``other``? The tip has the tool and its mount only: both may be named."""
+    return link != k["tip"] or any(p.name not in [b for a, b in pairs if a == other] for p in k["mine"][link])
 
 
 def _prism(what: str, dims) -> dict:

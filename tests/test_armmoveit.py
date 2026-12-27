@@ -118,7 +118,7 @@ def test_the_shapes_in_the_file_fill_the_rods():
     q = np.radians([10, -70, 80, -50, -90, 30])
     F = np.concatenate([arm["base"][None], AK.arm_fk(arm, q)["link_poses"]])
     n = {t: sum(1 for _ in r.iter(t)) for t in ("cylinder", "sphere", "collision")}
-    assert 2 * n["collision"] == n["cylinder"] + n["sphere"] and n["cylinder"] == 2 * sum(np.ptp([a, b], axis=0).max() > 0 for _, _, a, b, _ in arm["body"])      # each also as visual
+    assert 2 * n["collision"] == n["cylinder"] + n["sphere"] and n["cylinder"] == 2 * sum(np.ptp([a, b], axis=0).max() > 0 for _, _, a, b, _ in arm["body"]) + 4      # each also as visual; the tool and its mount
     for name, k, a, b, rad in arm["body"]:
         want = [F[k][:3, :3] @ np.array(p) + F[k][:3, 3] for p in (a, b)]
         H = _independent_fk(w["urdf"], w["links"][name], q)

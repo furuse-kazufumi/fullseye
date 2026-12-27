@@ -83,6 +83,7 @@ def test_a_thin_plate_between_two_free_rows():
     assert _least(arm, q, things=plate) > .05
     r = PL.arm_motion_clearance(arm, q, things=plate)
     assert r["gap_m"] < 0 and 0 < r["at"] < 1 and r["parts"][1] == "plate"
+    assert len(r["notes"]) > 0
     assert any("no floor" in x for x in r["notes"])
 
 
@@ -187,7 +188,9 @@ def test_the_example_with_boxes_holds_at_every_place(monkeypatch):
         k = int(np.argmax(far >= .003 + 1e-3))
         assert k > 0 and far[k:].min() >= r["proved_m"] and far[:k].min() >= far[0] - 1e-3
     for q, r, things in ((p["down"][-1], p["close"], every), (p["drop"][0], p["let_go"], put)):
-        for w in np.linspace(E.OPENING, p["width"], 12):       # exact shapes on the way, not the straight pieces between eight
+        some_ = np.linspace(E.OPENING, p["width"], 12)
+        assert len(some_) > 0
+        for w in some_:       # exact shapes on the way, not the straight pieces between eight
             c = AP.arm_clearance(AC.arm_with_rods(p["arm"], E.gripper(w)), q, things=things, tool_radius_m=1e-4, leave_out=base + tool + [
                 (n, mine) for n in E.gripper(w) if "pad" in n])
             assert c["things"]["gap_m"] >= r["proved_m"] - 1e-4 and c["self"]["gap_m"] > 0
@@ -197,7 +200,9 @@ def test_the_example_with_boxes_holds_at_every_place(monkeypatch):
     size, B = p["boxes"][p["box"]]
     corner = (np.stack(np.meshgrid(*[[-.5, .5]] * 3), -1).reshape(-1, 3) * size) @ B[:3, :3].T + B[:3, 3]
     cover = AP.arm_clearance(p["full"], p["up"][0], things={"corner %d" % k: {"points": c[None]} for k, c in enumerate(corner)})
-    assert all(x["gap_m"] <= 2e-5 and x["part"].startswith("part") for x in cover["each"].values())
+    some_ = cover["each"].values()
+    assert len(some_) > 0
+    assert all(x["gap_m"] <= 2e-5 and x["part"].startswith("part") for x in some_)
     at = corner @ (p["put"] @ np.linalg.inv(B))[:3, :3].T + (p["put"] @ np.linalg.inv(B))[:3, 3]
     assert (np.abs(at[:, :2] - E.TRAY) < np.array(E.TRAY_SIZE[:2]) / 2).all() and at[:, 2].min() == pytest.approx(0, abs=1e-9)
 
@@ -407,6 +412,7 @@ def test_a_held_part_is_looked_at_all_along_the_motion():
     r = PL.arm_motion_clearance(held, way, things=post)
     assert r["gap_m"] < 0 and r["parts"][0].startswith("bar") and PL.arm_motion_clearance(arm, way, things=post)["gap_m"] > .05
     assert _least(held, _dense(way), things=post) >= r["proved_m"]
+    assert len(r["notes"]) > 0
     assert not any("arm holds" in n for n in r["notes"])
     for x in (PL.arm_motion_clearance(arm, way, things=post), PL.arm_free_path(arm, way[0], way[-1], things=post)):
         assert any("what the arm holds was not looked at" in n for n in x["notes"])

@@ -130,6 +130,7 @@ def test_a_carried_part_moves_with_the_tip():
     wall[:3, 3] = [0, 0, -1]
     c = AP.arm_clearance(held, Q, things={"low": {"plane": wall}}, leave_out=[(p, "low") for p in AP.arm_clearance(held, Q)["parts"] if p != "part"])
     assert c["each"]["low"]["gap_m"] == pytest.approx(ends[:, 2].min() + 1 - .03)
+    assert len(c["fixed"]) > 0
     assert any("part" in x["parts"] and "wrist 3" in x["parts"] for x in c["fixed"])
 
 
@@ -142,6 +143,7 @@ def test_the_table_of_poses_sees_the_things():
     r = arm_reach(arm, T, "things_m > 0.1", things=things)
     free = arm_reach(arm, T)
     assert 0 < len(r["poses"]) < len(free["poses"])
+    assert len(r["poses"]) > 0
     for i in r["poses"]:
         assert AP.arm_clearance(arm, r["q_rad"][i], things=things)["things"]["gap_m"] == pytest.approx(r["table"]["things_m"][i], abs=1e-9)
     assert any("scan" in x and "between" in x for x in r["notes"]) and any("no other things" in x for x in free["notes"])
@@ -296,7 +298,9 @@ def test_grasp_carry_release_moves_a_thing_from_the_cell_to_the_arm_and_back():
     same = AC.arm_with_rods(AK.arm_with_tool(AK.arm_preset(), .16), {"rod": ((0, 0, -.49), (0, 0, .49), line["attached"]["bar"]["rods"][0][4])})
     assert AP.arm_clearance(line, [q, q2])["self"]["gap_m"] == pytest.approx(AP.arm_clearance(same, [q, q2])["self"]["gap_m"], abs=1e-9)
     # on the axis of the last joint its distance to wrist 2 never changes: no gap of a motion, but it is said
-    assert any("bar: goes through wrist 2" in x for x in AP.arm_clearance(line, q)["notes"])
+    some_ = AP.arm_clearance(line, q)["notes"]
+    assert len(some_) > 0
+    assert any("bar: goes through wrist 2" in x for x in some_)
     across = AC.arm_attach(AK.arm_with_tool(AK.arm_preset(), .16), "bar", {"box": (2.0, .02, .02)}, np.eye(4))
     many = np.random.default_rng(5).uniform(-2.5, 2.5, (300, 6))
     for kw in ({}, {"radius_m": .03}):

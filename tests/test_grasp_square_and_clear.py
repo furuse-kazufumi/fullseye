@@ -155,6 +155,7 @@ def test_the_default_tolerance_follows_the_noise_and_still_sees_a_neighbour(name
     assert len(free) >= share[name != "L"] * len(g)
     if noise_mm == 0.0:                                        # 雑音が無ければ、許しを 2 % と渡した時と同じ答え
         assert [y["free"] for y in d] == [grasp.collision_free(x, P, contact_tol=0.02 * x.width, **_REAL) for x in g]
+        assert len(g) == len(d) > 0
         assert all(y["contact_tol"] <= 0.02 * x.width for x, y in zip(g, d))
     for x in free:                                             # すき間 3 mm の隣の箱は 1 つも見逃さない
         B, _ = _box([0, x.width / 2 + 0.013, 0], [0.03, 0.02, 0.03], 600, np.random.default_rng(2))
@@ -247,6 +248,7 @@ def test_two_points_of_one_noisy_face_come_last(name):
     g = grasp.sample_antipodal_grasps(P, n_samples=800, width_max=0.06)
     narrow = np.array([x.width < 0.002 for x in g])            # どの形も 6 mm より薄い所は無い
     assert narrow.any() and not narrow[: len(g) // 2].any()
+    assert len(g) == len(narrow) > 0
     assert all(x.quality == 0 for x, y in zip(g, narrow) if y)
 
 

@@ -79,6 +79,7 @@ def test_leaving(thing, start, move):
     if move in ("away", "sideways"):
         assert x["pressed_m"] == 0 and x["pressed_capped"] is False and r["proved_m"] > 0
         assert r["gap_m"] == pytest.approx(g0, abs=fuzz) if apart else r["gap_m"] >= LEAVE - 1e-9
+        assert len(r["notes"]) > 0
         assert not any("pushed" in n or "cannot be told" in n for n in r["notes"])
     elif apart:                                        # compared from the start on, like any other pair
         assert x["pressed_m"] == 0
@@ -94,6 +95,7 @@ def test_leaving(thing, start, move):
             assert x["pressed_m"] == pytest.approx(.0015, abs=TOL)
     else:
         assert r["gap_m"] < -5e-4 and r["proved_m"] < -5e-4 and x["pressed_m"] > 5e-4 and x["pressed_capped"] is True
+        assert len(r["notes"]) > 0
         assert any("at least" in n for n in r["notes"])
 
 

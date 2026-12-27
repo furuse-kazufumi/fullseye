@@ -39,6 +39,7 @@ def test_a_thin_edge_warns_and_its_chamfer_lines_cross():
     edge = d["values"]["edge_thickness"]
     assert 0.0 < edge < 0.4
     lines = _segments(d, "chamfer")
+    assert len(lines) > 1
     assert any(_crosses(a, b) for i, a in enumerate(lines) for b in lines[i + 1:])
     assert len(caught) == 1 and "chamfer_mm below" in str(caught[0].message)
 

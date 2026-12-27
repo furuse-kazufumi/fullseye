@@ -18,9 +18,9 @@ from collections.abc import Mapping
 
 import numpy as np
 
-from armcell import _by_name, _check_things, _sunk, _to_thing, arm_with_rods
+from armcell import _check_things, _hand_rods, _sunk, _to_thing
 from armkin import _char_length, _check_arm, _check_q, _finite, _forward, _positive
-from armpath import _gap_rows, _outside, _spread
+from armpath import _gap_rows, _outside, _pairs_called, _parts, _spread
 
 __all__ = ["arm_motion_clearance", "arm_gripper_clearance", "arm_free_path"]
 PROVISIONAL = tuple(__all__)
@@ -40,6 +40,7 @@ class _Cell:
     When joint j moves by dq, no place on a rod moves further than its largest distance from the axis times dq. Summed over the
     joints between the two partners this is the most the gap can change; ``rate`` (pairs x joints) holds these distances. A joint
     that slides between the two moves the rod away from the axis: this is added from where the motion really goes (``slides``).
+    In ``pairs`` a part is its number in ``parts`` (``armpath._parts``); :meth:`name` gives the words.
     """
 
     def __init__(self, arm, floor_z_m, things, leave_out, mounted, tool_radius_m, radius_m, q):
@@ -50,11 +51,11 @@ class _Cell:
         hi = np.where(np.isfinite(lim[:, 1]), lim[:, 1], np.where(slide, L, math.pi))
         lo, hi = np.minimum(np.minimum(lo, hi), q.min(axis=0)), np.maximum(np.maximum(lo, hi), q.max(axis=0))
         rows, info, _ = _gap_rows(arm, np.concatenate([q[:1], _spread(lo, hi, 50)]), *self.args)
-        self.still = {x["parts"] for x in info["fixed"]}
-        self.known = (self.still, info["seams"])
+        self.parts = _parts(arm, tool_radius_m, radius_m)
+        self.names = info["names"]
+        self.known = info["ids"][:3]
         self.pairs = [(key, p) for key in ("floor", "things", "self") for _, p in rows[key]]
-        self.pairs += [("self", x["parts"]) for x in info["left_out"] if ("self", x["parts"]) not in self.pairs
-                       and x["parts"] not in self.still]
+        self.pairs += [("self", p) for p in sorted(info["ids"][3] - set(self.known[0])) if ("self", p) not in self.pairs]
         self.loose = bool(slide.any() or info["left_out"])      # may a rod be too short to be compared?
         self.limits, self.unseen = (np.inf, np.inf), {}
         self.asked = 0
@@ -66,7 +67,7 @@ class _Cell:
             self.notes.append(_outside(lim, q, rows_out))
         if info["mounted"]:
             self.notes.append("not compared with the floor, as asked (mounted): " + ", ".join(info["mounted"]))
-        lever, link = self._levers(radius_m)
+        lever, link = self._levers(), [p.link for p in self.parts]
         near = 1 if radius_m is not None else 0        # there the root of a rod belongs to the link before
         n = arm["n"]
         self.rate, self.slides = np.zeros((len(self.pairs), n)), np.zeros((len(self.pairs), n, n))
@@ -82,32 +83,22 @@ class _Cell:
                     self.slides[i, j, j + 1:link[far]] = slide[j + 1:link[far]]
         self.slides = self.slides if self.slides.any() else None
 
-    def _levers(self, radius_m):
+    def _levers(self) -> list:
+        """For each part and joint: how far a place on the part can be from the axis, at most."""
         arm, n = self.arm, self.arm["n"]
         pre, post = (np.stack([np.asarray(x) for x in arm[k]])[:, :3, 3] for k in ("pre", "post"))
         size = np.linalg.norm
-        ends = {}                                      # rod -> (link it moves with, furthest place in the frame of that link)
-        if radius_m is not None:
-            for i in range(n):
-                ends["joint %d - %d" % (i + 1, i + 2)] = (i + 1, float(size(pre[i + 1])) if i + 1 < n else 0.0)
-        else:
-            for name, k, a, b, _ in arm["body"]:
-                ends[name] = (k, max(float(size(a)), float(size(b))))
-        for x in arm.get("attached", {}).values():
-            for name, k, a, b, _ in x["rods"]:
-                ends[name] = (k, max(float(size(a)), float(size(b))))
-        begin = float(size(np.asarray(arm.get("tool_start", np.zeros(3)), float)))      # a tool may start further out than its tip
-        ends["tool"], ends["tool mount"] = (n, max(begin, float(size(arm["tool"][:3, 3])))), (n, begin)
-        lever = {}
-        for name, (k, x) in ends.items():
-            r = np.zeros(n)
+        lever = []
+        for p in self.parts:                           # x: the furthest place in the frame of its link; a tool may start further out than its tip
+            k, r = p.link, np.zeros(n)
+            x = (float(size(pre[k])) if k < n else 0.0) if p.kind == "joint" else max(float(size(p.a)), float(size(p.b)))
             for j in range(k):
                 if arm["prismatic"][j]:
                     r[j] = 1.0
                     continue
                 r[j] = x + size(post[j, :2]) + sum(size(post[i]) + size(pre[i]) for i in range(j + 1, k))
-            lever[name] = r
-        return lever, {name: k for name, (k, _) in ends.items()}
+            lever.append(r)
+        return lever
 
     def full(self, q):
         """(rows x pairs) gaps, and where a rod was too short (0 = nowhere, 1 / 2 = the first / second rod, 3 = both)."""
@@ -134,19 +125,13 @@ class _Cell:
 
     def axes(self, c, q):
         """Both ends of the middle line of the part in pair ``c``, a pair with a thing, and its radius."""
-        name, arm = self.pairs[c][1][0], self.arm
-        axes, links, tip = _forward(arm, q)
-        if self.args[4] is not None and name.startswith("joint "):
+        p, arm = self.parts[self.pairs[c][1][0]], self.arm
+        axes, links, _ = _forward(arm, q)
+        if p.kind == "joint":
             X = np.concatenate([axes[:, :, :3, 3], links[:, -1:, :3, 3]], axis=1)
-            i = int(name.split()[1]) - 1
-            return X[:, i], X[:, i + 1], self.args[4]
-        if name in ("tool", "tool mount"):
-            flange = links[:, -1, :3, 3]
-            begin = links[:, -1, :3, :3] @ np.asarray(arm.get("tool_start", np.zeros(3)), float) + flange
-            return (begin, tip[:, :3, 3], self.args[3]) if name == "tool" else (flange, begin, self.args[3])
-        k, a, b, r = next(x[1:] for x in (*(arm.get("body") or ()), *(r for h in arm.get("attached", {}).values() for r in h["rods"])) if x[0] == name)
-        F = links[:, k - 1] if k else np.broadcast_to(arm.get("base", np.eye(4)), (len(q), 4, 4))
-        return *(F[:, :3, :3] @ np.array(p, float) + F[:, :3, 3] for p in (a, b)), r
+            return X[:, p.link - 1], X[:, p.link], p.r
+        F = links[:, p.link - 1] if p.link else np.broadcast_to(arm.get("base", np.eye(4)), (len(q), 4, 4))
+        return *(F[:, :3, :3] @ np.array(e, float) + F[:, :3, 3] for e in (p.a, p.b)), p.r
 
     def move(self, A, B):
         """The most each gap can change on the straight motions A -> B."""
@@ -212,7 +197,7 @@ class _Cell:
 
     def name(self, i):
         key, p = self.pairs[i]
-        return p if isinstance(p, tuple) else (p, key)
+        return (self.names[p], key) if key == "floor" else (self.names[p[0]], p[1] if key == "things" else self.names[p[1]])
 
 
 def _cell(arm, q, floor_z_m, things, leave_out, mounted, tool_radius_m, radius_m):
@@ -301,9 +286,9 @@ def arm_motion_clearance(arm: dict, q_rad, *, floor_z_m=None, things=None, leave
     cell = _cell(arm, q, floor_z_m, things, leave_out, mounted, tool_radius_m, radius_m)
     if not cell.pairs:
         raise ValueError("arm_motion_clearance: there is nothing to compare")
-    leaving = _by_name(arm, leaving)
+    leaving, wrong = _pairs_called(cell.parts, leaving, "arm_motion_clearance: leaving")
     gap = _positive("leave_gap_m", leave_gap_m)
-    wrong = [p for p in leaving if ("things", p) not in cell.place]
+    wrong += [(cell.names[p[0]], p[1]) for p in leaving if ("things", p) not in cell.place]
     if wrong:
         raise ValueError("arm_motion_clearance: leaving names %s; it must be pairs (part, thing) that are compared" % (wrong,))
     own = [cell.place["things", p] for p in leaving]
@@ -405,11 +390,11 @@ class _Fingers(_Cell):
     """Rods that change their shape at the tip of an arm that stands still. A row holds (start, end, radius) of every rod."""
 
     def __init__(self, T, names, floor_z_m, things, leave_out):
-        self.T, self.floor, self.things = T, floor_z_m, things
+        self.T, self.floor, self.things, self.names = T, floor_z_m, things, names
         self.loose, self.unseen = False, {}
-        self.pairs = [("floor", n) for n in names] if floor_z_m is not None else []
-        self.pairs += [("things", (n, k)) for k in things for n in names if (n, k) not in leave_out]
-        self.rod = [names.index(p if key == "floor" else p[0]) for key, p in self.pairs]
+        self.pairs = [("floor", i) for i in range(len(names))] if floor_z_m is not None else []
+        self.pairs += [("things", (i, k)) for k in things for i, n in enumerate(names) if (n, k) not in leave_out]
+        self.rod = [p if key == "floor" else p[0] for key, p in self.pairs]
 
     def full(self, q):
         X = q.reshape(len(q), -1, 7)
@@ -445,10 +430,10 @@ def arm_gripper_clearance(arm: dict, q_rad, stages, *, floor_z_m=None, things=No
     tol = _positive("tol_m", tol_m)
     if isinstance(stages, Mapping) or len(stages) < 2:
         raise ValueError("arm_gripper_clearance: stages must be at least two shapes of the gripper, one after another")
-    plain = {**arm, "body": [("base", 0, (0, 0, 0), (0, 0, 0), 1.0)], "tool": np.eye(4), "tool_start": np.zeros(3)}      # only to check the rods
+    plain = {**arm, "tool": np.eye(4)}                 # the rods as seen from the tip
     names, rows = None, []
     for k, stage in enumerate(stages):
-        body = arm_with_rods(plain, stage)["body"][1:]
+        body = _hand_rods(plain, stage)
         names = [b[0] for b in body] if names is None else names
         if {b[0] for b in body} != set(names):
             raise ValueError("arm_gripper_clearance: stage %d has other rods than the first" % k)

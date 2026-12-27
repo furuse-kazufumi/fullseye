@@ -4,7 +4,7 @@
 **前** = 領域の解析の族(`accel_label.ADOPTED`、34 op)を経路から外した場合、**後** = 今の経路。
 `assume_cuda=True` は CUDA・CuPy・空き VRAM のある機械として経路表だけで決める(GPU の無い CI でも同じ表)。
 
-| 2 段以上のレシピ 226 本・593 段 | GPU の段 | 全段 GPU | 切り替わり | 往復の見込み |
+| 2 段以上のレシピ 229 本・601 段 | GPU の段 | 全段 GPU | 切り替わり | 往復の見込み |
 |---|---:|---:|---:|---:|
 | 前 | 161 | 7 | 139 | 128 |
 | 後 | 198 | 30 | 108 | 129 |
@@ -266,6 +266,9 @@
 | Analyze — attention as a key-value lookup (RMSNorm → scores → softmax → mix) | 0 / 0 | 0 / 0 | rms_norm[CPU:not_listed] → attention_scores[CPU:not_listed] → attention_weights[CPU:not_listed] → attention_apply[CPU:not_listed] |
 | Measure — observed order of convergence of a grid study (GCI) | 0 / 0 | 0 / 0 | conv_observed_order[CPU:not_listed] |
 | Measure — fixed point of an iteration with convergence proof (Anderson) | 0 / 0 | 0 / 0 | iterate_fixed_point[CPU:not_listed] |
+| Measure — volume of a flat part from its picture (region, outline with holes, solid) | 0 / 0 | 0 / 0 | plane_region_to_polygon[CPU:not_listed] → mesh_extrude_polygon[CPU:not_listed] → mesh_volume[CPU:not_listed] |
+| Measure — volume of a turned part from the picture of its half section | 0 / 0 | 0 / 0 | plane_region_to_polygon[CPU:not_listed] → mesh_revolve_polygon[CPU:not_listed] → mesh_volume[CPU:not_listed] |
+| Locate — world position of marks seen by a calibrated camera (pixel and depth) | 0 / 0 | 0 / 0 | camera_model[CPU:not_listed] → view_pixels_to_points[CPU:not_listed] |
 | Detect — build a lane corridor, then measure both the stop line and Japanese crosswalk | 0 / 0 | 0 / 0 | lane_center_path[CPU:not_listed] → stop_line_detect[CPU:not_listed] |
 | Simulate — a depth camera over a height map, then the plane back from its point cloud | 0 / 0 | 0 / 0 | heightmap_depth_camera[CPU:not_listed] → depth_to_points[CPU:not_listed] → fit_plane_3d[CPU:not_listed] |
 | Simulate — a crowned road lane from its alignment, then its slope as a DEM | 1 / 1 | 1 / 1 | road_surface_heightmap[CPU:not_listed] → dem_slope[GPU] |

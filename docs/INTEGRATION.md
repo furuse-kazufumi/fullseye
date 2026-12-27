@@ -226,7 +226,7 @@ format is read into it and written from it.
 | you have or need | call | what it takes care of |
 |---|---|---|
 | a picture of OpenCV, Pillow, PyTorch, a camera | `picture_from`, `picture_to` | order of colours, value of white, axis of the colours |
-| a table in Excel, Power BI, pandas, CSV | `table_save`, `table_open`, `table_frame`, `table_from_frame` | units, reasons for missing values, types |
+| a table in Excel, Power BI, pandas, CSV | `table_save`, `table_open`, `table_frame`, `table_from_frame` | units, types, gaps and the reasons for them; zeros in front of a serial number |
 | regions for COCO, YOLO, CVAT | `annotation_make`, `annotations_write`, `annotations_read`, `annotation_labels` | holes, pieces, overlaps, numbers of classes |
 | a ROS 2 robot | `ros_message`, `ros_value`, `ros_text`, `ros_from_text` | metres, radians, x y z w, frame, time |
 | a point cloud, a mesh, a volume | `cloud_read`, `cloud_write`, `mesh_read_*`, `mesh_write_*`, `nifti_*`, `ome_tiff_*` | see `docs/FILE_FORMATS.md` |

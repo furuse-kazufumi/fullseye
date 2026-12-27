@@ -124,6 +124,7 @@ def test_every_field_of_a_scene(n):
     if how == "same":
         assert r["unread"] == () and r["allowed"] == (() if value is GONE and path.startswith("allowed") else good["allowed"])
     elif how == "unread":
+        assert len(r["unread"]) > 0
         assert any(what in u for u in r["unread"]), r["unread"]
     else:
         assert any(what in x for x in r["notes"]) and r["unread"] == (), (r["notes"], r["unread"])
@@ -212,7 +213,9 @@ def test_a_name_that_has_to_change_is_told():
     w = M.arm_urdf_write(arm)
     assert w["renamed"] == {"left finger": "left_finger"} == {k: v for k, v in w["links"].items() if k == "left finger"}
     arm = AC.arm_attach(arm, "p", {"box": (.1, .1, .1)}, np.eye(4), touch="left finger")
-    assert any("left_finger" in n for n in M.arm_scene_write(arm)["notes"])
+    some_ = M.arm_scene_write(arm)["notes"]
+    assert len(some_) > 0
+    assert any("left_finger" in n for n in some_)
     twice = {**AK.arm_preset(), "joint_names": ("a", "a", "b", "c", "d", "e")}
     with pytest.raises(ValueError, match="joint"):
         M.arm_urdf_write(twice)
@@ -236,7 +239,9 @@ def test_a_frame_that_the_file_does_not_have_is_said():
     base = AK._hom(None, (0, 0, .5))
     with pytest.raises(ValueError, match="base_pose"):   # given in the world, but said to be seen from the base
         M.arm_scene_write(_file_arm(base_pose=base), box, frame="b")
-    assert any("base_pose" in n for n in M.arm_scene_write(_file_arm(base_pose=base), box)["notes"])
+    some_ = M.arm_scene_write(_file_arm(base_pose=base), box)["notes"]
+    assert len(some_) > 0
+    assert any("base_pose" in n for n in some_)
     assert not any("is no link" in n for n in M.arm_scene_write(AK.arm_preset(), box)["notes"])
 
 

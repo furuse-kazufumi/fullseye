@@ -55,7 +55,9 @@ def test_the_condition_is_asked_of_every_answer_and_the_best_that_fits_is_shown(
         clear = [a for a in every if a["gap_m"] >= 0]
         best = max(fit or clear or every, key=lambda a: a["smallest"])
         differs += bool(fit) and best["smallest"] < max(a["smallest"] for a in every) - 1e-9
-        for k, v in _by_hand(arm, pose, r["q_rad"][i]).items():
+        some_ = _by_hand(arm, pose, r["q_rad"][i]).items()
+        assert len(some_) > 0
+        for k, v in some_:
             assert t[k][i] == pytest.approx(v, rel=1e-9, abs=1e-12)
         assert t["smallest"][i] == pytest.approx(best["smallest"], rel=1e-7)
         assert np.allclose(AK.arm_fk(arm, r["q_rad"][i])["tip"], pose, atol=1e-9)
@@ -112,6 +114,7 @@ def test_turning_about_the_tool_reaches_more():
     a, b = arm_reach(arm, T), arm_reach(arm, T, task="axis", rolls=36)
     assert set(a["poses"].tolist()) < set(b["poses"].tolist())
     lost = [a["reasons"][i] for i in a["dropped"].tolist() if a["table"]["why"][i] == "limit"]
+    assert len(lost) > 0
     assert any("joint6" in x for x in lost)
     tip = AK.arm_fk(arm, b["q_rad"][b["poses"]])["tip"]
     assert np.allclose(tip[:, :3, 2:], T[b["poses"], :3, 2:], atol=1e-9)
@@ -146,8 +149,10 @@ def test_what_was_not_looked_at_is_said():
     arm = _arm()
     T = _poses(arm, 5)
     r = arm_reach(arm, T)
+    assert len(r["notes"]) > 0
     assert any("no floor" in x for x in r["notes"])
     r = arm_reach(arm, T, floor_z_m=0.0)              # the base stands on the floor and was not named
+    assert len(r["notes"]) > 0
     assert any(x.startswith("base:") and "mounted" in x for x in r["notes"])
     assert all(r["table"]["gap_m"] < 0) and any("go through" in x for x in r["notes"])
 

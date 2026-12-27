@@ -27,6 +27,7 @@ def test_excel_has_a_row_per_object_with_units_and_reasons(tmp_path):
     assert list(rows[1][:len(names)]) == names
     assert list(rows[2][:len(names)]) == [t["units"][n] for n in names]
     for k in range(t["n"]):
+        assert len(names) > 1
         for j, n in enumerate(names):
             v, want = rows[3 + k][j], t[n][k]
             assert v is None if want != want else v == pytest.approx(want, rel=1e-15)
@@ -38,6 +39,7 @@ def test_excel_has_a_row_per_object_with_units_and_reasons(tmp_path):
 def test_excel_says_when_it_cuts(tmp_path):
     p = str(tmp_path / "r.xlsx")
     fs.save_xlsx_report([("parts", _table(5), "table")], p, max_rows=2)
+    assert len(_cells(p)) > 2
     assert any("6" in str(r[0]) and "2" in str(r[0]) and "…" in str(r[0]) for r in _cells(p))
 
 

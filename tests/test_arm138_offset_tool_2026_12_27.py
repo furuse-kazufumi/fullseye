@@ -61,7 +61,7 @@ def test_a_thing_passed_on_the_way_is_seen(off, u, L):
     """始点が先端より遠い工具: 先端の届く長さで動きを見積もると、途中で始点がぶつかる物を見落とす。"""
     arm, rng, hits = _tooled(off, u, L), np.random.default_rng(8), 0
     reach = PL._cell(AK._check_arm(arm), np.zeros((1, 6)), None, {"p": {"points": [[9, 9, 9]], "radius_m": 0.01}}, (), (), 0.005, None)
-    lever, _ = reach._levers(None)
+    lever = dict(zip(reach.names, reach._levers()))
     assert lever["tool"][5] >= np.linalg.norm(off) - 1e-12 and lever["tool mount"][5] >= np.linalg.norm(off) - 1e-12
     for _ in range(12):
         a = rng.uniform(-2.5, 2.5, 6)
@@ -98,7 +98,7 @@ def test_moveit_there_and_back_with_an_offset_tool():
     part[:3, 3] = 0.01, 0.02, 0.03
     held = AC.arm_attach(arm, "part", {"box": (0.02, 0.04, 0.03)}, part, touch=("tool", "tool mount"))
     w = M.arm_urdf_write(held)
-    assert w["links"]["tool mount"] == w["links"]["tool"] and any("tool_start" in n for n in w["notes"])
+    assert w["links"]["tool mount"] == w["links"]["tool"] and any(n.startswith("tool and tool mount: written") for n in w["notes"])
     back = AK.arm_from_urdf(w["urdf"], tip_link=w["links"]["tool"])
     q = np.random.default_rng(1).uniform(-2.5, 2.5, (200, 6))
     assert np.abs(AK.arm_fk(back, q)["tip"] - AK.arm_fk(arm, q)["tip"]).max() < 1e-12
@@ -149,5 +149,5 @@ def test_the_lever_is_never_too_short():
         P = _lines(arm, np.stack([a, a + d]), 50)
         way = np.linalg.norm(P[1] - P[0], axis=1)
         for name, part in (("tool", way[:50]), ("tool mount", way[50:])):
-            ratio.append(part.max() / float(np.abs(d) @ cell._levers(None)[0][name]))
+            ratio.append(part.max() / float(np.abs(d) @ cell._levers()[cell.names.index(name)]))
     assert len(ratio) == 80 and max(ratio) <= 1
