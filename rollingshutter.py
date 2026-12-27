@@ -1,0 +1,440 @@
+"""Rolling shutter: the distortion from rows read one after another while things move, and taking it out.
+
+A rolling-shutter sensor reads row ``r`` at time ``t(r) = (r - reference_row) * line_time_s``. Whatever moves in
+the image plane meanwhile lands on each row where it was at that row's time: a conveyor shears the picture, a turn
+bends straight lines, a vibration makes them wavy.
+
+Motion is a dict, or a list of them (their displacements add):
+
+* ``{"kind": "translation", "velocity_px_s": (v_row, v_col)}``: a conveyor or a panning camera;
+* ``{"kind": "rotation", "omega_deg_s": w, "center_rc": (r, c)}``: turning in the image plane, counter-clockwise
+  as seen (rows down), about ``center_rc`` (default the image centre);
+* ``{"kind": "vibration", "amplitude_px": (a_row, a_col), "frequency_hz": f, "phase_deg": p}``: displacement
+  ``a (sin(2 pi f t + p) - sin p)``.
+
+``rs_distort(image, motion, line_time_s)`` makes the rolling-shutter picture of an image taken all at once at
+``t = 0`` (to test with); ``rs_correct(image, motion, line_time_s)`` takes the distortion out and says per pixel
+whether it could: ``flags`` 0 corrected, 1 not seen (the point was outside the frame at its row's time, or rows
+fold over: the motion along the columns of rows is near one row per row time), 2 the correction there depends on
+depth (``depth=`` given and the motion changes by more than ``depth_tolerance_px`` within 1 px: a depth step, where
+points may hide each other). Without ``depth`` every point is taken to move alike, which holds for a part on a
+conveyor seen face on, and for a camera rotation; a camera moving past a scene of different depths breaks it,
+and the result says so.
+
+``rs_estimate_motion(image_a, image_b, frame_interval_s, line_time_s)`` reads a constant translation and rotation
+from two pictures of the same scene a known time apart (block matching, least squares).
+``rs_estimate_from_line(points_rc, line_time_s, true_angle_deg=None)`` reads it from points on one edge known to
+be straight: the vibration along the columns (bending of the edge, sinusoid fitted over a grid of frequencies),
+and with the edge's true angle also the translation along the columns.
+
+What it does not do: motion blur within a row's exposure, lens distortion, a speed that changes faster than the
+model. The notes give the errors measured, also outside the model.
+"""
+from __future__ import annotations
+
+import math
+
+import numpy as np
+
+_KINDS = ("translation", "rotation", "vibration")
+
+
+def _image(a, op):
+    x = np.asarray(a, dtype=np.float64)
+    if x.ndim not in (2, 3) or x.shape[0] < 4 or x.shape[1] < 4 or (x.ndim == 3 and x.shape[2] > 4):
+        raise ValueError("%s: image must be (H, W) or (H, W, C) with C <= 4 and H, W >= 4 (got shape %s)"
+                         % (op, x.shape))
+    if not np.all(np.isfinite(x)):
+        raise ValueError("%s: image must be finite" % op)
+    return x
+
+
+def _pos(v, name, op, allow_zero=False):
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        raise ValueError("%s: %s must be a number (got %r)" % (op, name, v)) from None
+    if not math.isfinite(f) or f < 0 or (f == 0 and not allow_zero):
+        raise ValueError("%s: %s must be a finite number above 0 (got %r)" % (op, name, v))
+    return f
+
+
+def _motions(motion, shape, op):
+    ms = [motion] if isinstance(motion, dict) else list(motion) if isinstance(motion, (list, tuple)) else None
+    if not ms:
+        raise ValueError("%s: motion must be a dict or a list of dicts with kind %s" % (op, ", ".join(_KINDS)))
+    out = []
+    H, W = shape
+    for m in ms:
+        if not isinstance(m, dict) or m.get("kind") not in _KINDS:
+            raise ValueError("%s: each motion needs kind %s (got %r)" % (op, " / ".join(_KINDS), m))
+        k = m["kind"]
+        need = {"translation": {"velocity_px_s"}, "rotation": {"omega_deg_s"},
+                "vibration": {"amplitude_px", "frequency_hz"}}[k]
+        allowed = need | {"kind"} | ({"center_rc"} if k == "rotation" else set()) | (
+            {"phase_deg"} if k == "vibration" else set())
+        if not need <= set(m) or not set(m) <= allowed:
+            raise ValueError("%s: %s takes %s (got %s)" % (op, k, ", ".join(sorted(allowed - {"kind"})),
+                                                           ", ".join(sorted(set(m) - {"kind"}))))
+        q = {"kind": k}
+        if k == "translation":
+            q["v"] = _pair(m["velocity_px_s"], "velocity_px_s", op)
+        elif k == "rotation":
+            q["w"] = math.radians(_finite(m["omega_deg_s"], "omega_deg_s", op))
+            q["c"] = _pair(m.get("center_rc", ((H - 1) / 2.0, (W - 1) / 2.0)), "center_rc", op)
+        else:
+            q["a"] = _pair(m["amplitude_px"], "amplitude_px", op)
+            q["f"] = _pos(m["frequency_hz"], "frequency_hz", op)
+            q["p"] = math.radians(_finite(m.get("phase_deg", 0.0), "phase_deg", op))
+        out.append(q)
+    return out
+
+
+def _finite(v, name, op):
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        raise ValueError("%s: %s must be a number (got %r)" % (op, name, v)) from None
+    if not math.isfinite(f):
+        raise ValueError("%s: %s must be finite (got %r)" % (op, name, v))
+    return f
+
+
+def _pair(v, name, op):
+    a = np.asarray(v, dtype=np.float64)
+    if a.shape != (2,) or not np.all(np.isfinite(a)):
+        raise ValueError("%s: %s must be two finite numbers (row, col) (got %r)" % (op, name, v))
+    return a
+
+
+def _disp(ms, t, r, c, scale):
+    """Displacement (row, col) at time t of the points (r, c) of the frame at t = 0; *scale* multiplies the
+    translation and vibration (depth)."""
+    dr = np.zeros(np.broadcast(t, r, c).shape)
+    dc = np.zeros_like(dr)
+    for m in ms:
+        if m["kind"] == "translation":
+            dr = dr + scale * m["v"][0] * t
+            dc = dc + scale * m["v"][1] * t
+        elif m["kind"] == "vibration":
+            s = np.sin(2 * np.pi * m["f"] * t + m["p"]) - math.sin(m["p"])
+            dr = dr + scale * m["a"][0] * s
+            dc = dc + scale * m["a"][1] * s
+        else:
+            th = m["w"] * t
+            y, x = r - m["c"][0], c - m["c"][1]
+            # counter-clockwise as seen with rows down
+            dc = dc + (x * np.cos(th) + y * np.sin(th) - x)
+            dr = dr + (-x * np.sin(th) + y * np.cos(th) - y)
+    return dr, dc
+
+
+def _sample(img, r, c):
+    """Bilinear sample at (r, c); NaN outside [0, H-1] x [0, W-1]."""
+    H, W = img.shape[:2]
+    inside = (r >= 0) & (r <= H - 1) & (c >= 0) & (c <= W - 1)
+    rr = np.clip(r, 0, H - 1)
+    cc = np.clip(c, 0, W - 1)
+    r0 = np.minimum(np.floor(rr).astype(np.int64), H - 2)
+    c0 = np.minimum(np.floor(cc).astype(np.int64), W - 2)
+    fr, fc = rr - r0, cc - c0
+    if img.ndim == 3:
+        fr, fc, inside_ = fr[..., None], fc[..., None], inside[..., None]
+    else:
+        inside_ = inside
+    v = (img[r0, c0] * (1 - fr) * (1 - fc) + img[r0 + 1, c0] * fr * (1 - fc) + img[r0, c0 + 1] * (1 - fr) * fc
+         + img[r0 + 1, c0 + 1] * fr * fc)
+    return np.where(inside_, v, np.nan), inside
+
+
+def _setup(image, motion, line_time_s, reference_row, depth, depth_ref, op):
+    x = _image(image, op)
+    H, W = x.shape[:2]
+    lt = _pos(line_time_s, "line_time_s", op)
+    ref = (H - 1) / 2.0 if reference_row is None else _finite(reference_row, "reference_row", op)
+    ms = _motions(motion, (H, W), op)
+    scale = 1.0
+    if depth is not None:
+        z = np.asarray(depth, dtype=np.float64)
+        if z.shape != (H, W) or not np.all(np.isfinite(z)) or np.any(z <= 0):
+            raise ValueError("%s: depth must be (H, W), finite and above 0 (the image's shape)" % op)
+        zr = float(np.median(z)) if depth_ref is None else _pos(depth_ref, "depth_ref", op)
+        scale = zr / z
+    return x, H, W, lt, ref, ms, scale
+
+
+def rs_distort(image, motion, line_time_s, *, reference_row=None, depth=None, depth_ref=None, iterations=20):
+    """The rolling-shutter picture of *image* (taken all at once at t = 0) -> (H, W[, C]), NaN where nothing was
+    seen. Row r is read at ``(r - reference_row) * line_time_s`` (default reference: the middle row); with *depth*
+    the translation and vibration of a point scale with ``depth_ref / depth`` (a camera moving past the scene;
+    default ``depth_ref``: the median depth), the depth being that of the picture taken all at once."""
+    op = "rs_distort"
+    x, H, W, lt, ref, ms, scale = _setup(image, motion, line_time_s, reference_row, depth, depth_ref, op)
+    rr, cc = np.mgrid[0:H, 0:W].astype(np.float64)
+    t = (rr - ref) * lt
+    pr, pc = rr.copy(), cc.copy()
+    for _ in range(int(iterations)):
+        sc = scale if np.isscalar(scale) else _sample(scale, pr, pc)[0]
+        sc = np.where(np.isfinite(sc), sc, 1.0) if not np.isscalar(sc) else sc
+        dr, dc = _disp(ms, t, pr, pc, sc)
+        pr, pc = rr - dr, cc - dc
+    out, _ = _sample(x, pr, pc)
+    return out
+
+
+def rs_correct(image, motion, line_time_s, *, reference_row=None, depth=None, depth_ref=None,
+               depth_tolerance_px=0.5, iterations=30):
+    """Take the rolling-shutter distortion of *motion* out of *image* -> dict.
+
+    ``image``: the picture as read, row r at ``(r - reference_row) * line_time_s``. ``depth`` (optional, the
+    picture's own pixels): the translation and vibration of a point scale with ``depth_ref / depth``.
+    Returns ``image`` (the picture as if taken all at once at the reference row's time; NaN where flags is 1),
+    ``flags`` (0 corrected, 1 not seen, 2 depends on depth, see the module), ``row_read`` (the row each pixel came
+    from), ``displacement_px`` (row, col: how far each pixel was moved back), ``notes`` and ``checked``.
+    """
+    op = "rs_correct"
+    x, H, W, lt, ref, ms, scale = _setup(image, motion, line_time_s, reference_row, depth, depth_ref, op)
+    tol = _pos(depth_tolerance_px, "depth_tolerance_px", op)
+    pr, pc = np.mgrid[0:H, 0:W].astype(np.float64)
+    r = pr.copy()
+    sc = scale
+    for _ in range(int(iterations)):
+        t = (r - ref) * lt
+        dr, dc = _disp(ms, t, pr, pc, sc)
+        r_new = pr + dr
+        if not np.isscalar(scale):
+            s_now = _sample(scale, r_new, pc + dc)[0]
+            sc = np.where(np.isfinite(s_now), s_now, sc if not np.isscalar(sc) else 1.0)
+        r = r_new
+    t = (r - ref) * lt
+    dr, dc = _disp(ms, t, pr, pc, sc)
+    resid = np.abs(pr + dr - r)
+    # rows fold where a point's row moves about one row per row time: d(row)/d(row read) = 1 - d(dr)/dt * lt
+    eps = 1e-3
+    dr2, _ = _disp(ms, t + eps, pr, pc, sc)
+    fold = 1.0 - (dr2 - dr) / eps * lt
+    out, seen = _sample(x, pr + dr, pc + dc)
+    flags = np.zeros((H, W), np.uint8)
+    bad = ~seen | (resid > 0.05) | (fold < 0.2)
+    flags[bad] = 1
+    notes = []
+    if bad.any():
+        notes.append("%d pixels were not seen (outside the frame at their row's time, or rows fold over)"
+                     % int(bad.sum()))
+    if depth is not None:
+        mag = np.hypot(dr, dc)
+        pad = np.pad(mag, 1, mode="edge")
+        nb = np.stack([pad[i:i + H, j:j + W] for i in range(3) for j in range(3)])
+        dep = (nb.max(0) - nb.min(0) > tol) & ~bad
+        flags[dep] = 2
+        if dep.any():
+            notes.append("%d pixels sit where the motion changes with depth by more than %g px within 1 px (a "
+                         "depth step): points there may hide each other, the correction is not trusted"
+                         % (int(dep.sum()), tol))
+    elif any(m["kind"] in ("translation", "vibration") for m in ms):
+        notes.append("without depth every point is taken to move alike: true for a part moving on a conveyor seen "
+                     "face on; a camera moving past things at different depths moves near ones more")
+    out = np.where((flags == 1)[..., None] if out.ndim == 3 else flags == 1, np.nan, out)
+    return {"image": out, "flags": flags, "row_read": np.where(bad, np.nan, r),
+            "displacement_px": np.stack([dr, dc]), "notes": notes,
+            "checked": ["row r read at (r - %g) * %g s; %s; fixed point, largest misfit of the row read %.2g px"
+                        % (ref, lt, ", ".join(m["kind"] for m in ms), float(resid[~bad].max()) if (~bad).any()
+                           else float("nan"))]}
+
+
+#: Smallest share of the weaker texture direction (structure tensor eigenvalues) for a block to fix a 2-D shift:
+#: below it the block is blank or stripes, and only the shift across the stripes is known.
+_MIN_TEXTURE_RATIO = 0.05
+
+
+def _blocks(a, b, size, step):
+    """Block shifts from *a* to *b*: first the whole picture's shift (whole pixels), then each block of *a* against
+    the block of *b* that far away, so that a motion larger than a block still matches."""
+    from filters_freq import phase_correlation_shift                        # noqa: PLC0415
+    H, W = a.shape
+    try:
+        g = phase_correlation_shift(a, b)
+        g0 = (-int(round(g["row_shift"])), -int(round(g["col_shift"])))
+    except ValueError:
+        g0 = (0, 0)
+    pts, d = [], []
+    skipped = {"blank": 0, "stripes": 0, "no peak": 0}
+    for r0 in range(0, H - size + 1, step):
+        for c0 in range(0, W - size + 1, step):
+            pa = a[r0:r0 + size, c0:c0 + size]
+            r1, c1 = r0 + g0[0], c0 + g0[1]
+            if r1 < 0 or c1 < 0 or r1 + size > H or c1 + size > W:
+                continue
+            pb = b[r1:r1 + size, c1:c1 + size]
+            if pa.std() < 1e-6 or pb.std() < 1e-6:
+                skipped["blank"] += 1
+                continue
+            gr, gc = np.gradient(pa)
+            j = np.array([[np.mean(gr * gr), np.mean(gr * gc)], [np.mean(gr * gc), np.mean(gc * gc)]])
+            ev = np.linalg.eigvalsh(j)
+            if ev[1] <= 1e-12 or ev[0] / ev[1] < _MIN_TEXTURE_RATIO:
+                skipped["stripes" if ev[1] > 1e-12 else "blank"] += 1
+                continue
+            try:
+                s = phase_correlation_shift(pa, pb)
+            except ValueError:
+                continue
+            if s.get("peak_ratio", 0) < 1.1:
+                skipped["no peak"] += 1
+                continue
+            # image2 = shift(image1, d) gives -d
+            pts.append((r0 + (size - 1) / 2.0, c0 + (size - 1) / 2.0))
+            d.append((g0[0] - s["row_shift"], g0[1] - s["col_shift"]))
+    return np.array(pts, float).reshape(-1, 2), np.array(d, float).reshape(-1, 2), skipped
+
+
+def _periodic(a):
+    """True when the picture's spectrum has a strong isolated peak away from 0 (a grid, a mesh, a woven part)."""
+    f = np.abs(np.fft.fft2(a - a.mean()))
+    f[0, 0] = 0.0
+    H, W = a.shape
+    f[:3, :3] = f[:3, -3:] = f[-3:, :3] = f[-3:, -3:] = 0.0                # the slow shading
+    return bool(f.max() > 25.0 * np.median(f) and f.max() > 0.2 * np.sqrt(np.sum(f * f)))
+
+
+def rs_estimate_motion(image_a, image_b, frame_interval_s, line_time_s, *, model="translation", block_px=32,
+                       reference_row=None):
+    """A constant motion from two pictures of the same scene, *frame_interval_s* apart, both rolling-shutter
+    -> dict with ``motion`` (for :func:`rs_correct`), ``residual_px`` (RMS of the blocks' misfit), ``blocks``
+    (number used), ``notes`` and ``checked``.
+
+    *model*: ``"translation"`` or ``"translation+rotation"`` (rotation about the image centre). Each block's shift
+    between the pictures is the motion over ``frame_interval_s`` (the rows are read the same way in both), fitted
+    by least squares; small angles. A block that is blank or stripes (structure tensor ratio below 0.05) or whose
+    correlation has no clear peak is skipped; refused below 6 blocks left, noted when half or more are skipped, and
+    noted for a repeating pattern, which can match a period off in every block alike."""
+    op = "rs_estimate_motion"
+    a = _image(image_a, op)
+    b = _image(image_b, op)
+    if a.shape != b.shape:
+        raise ValueError("%s: the two pictures must have the same shape" % op)
+    if a.ndim == 3:
+        a, b = a.mean(2), b.mean(2)
+    T = _pos(frame_interval_s, "frame_interval_s", op)
+    _pos(line_time_s, "line_time_s", op)
+    if model not in ("translation", "translation+rotation"):
+        raise ValueError("%s: model must be 'translation' or 'translation+rotation' (got %r)" % (op, model))
+    size = int(block_px)
+    if size < 8 or size > min(a.shape):
+        raise ValueError("%s: block_px must be from 8 to the smaller side (got %r)" % (op, block_px))
+    pts, d, skipped = _blocks(a, b, size, max(size // 2, 4))
+    if len(d) < 6:
+        raise ValueError("%s: only %d blocks fix a shift (%s); the motion cannot be read from a blank picture or "
+                         "from stripes alone" % (op, len(d), ", ".join("%d %s" % (v, k) for k, v in skipped.items()
+                                                                        if v)))
+    H, W = a.shape
+    cy, cx = (H - 1) / 2.0, (W - 1) / 2.0
+    y, x = pts[:, 0] - cy, pts[:, 1] - cx
+    if model == "translation":
+        v = d.mean(0) / T
+        res = d - v * T
+        motion = [{"kind": "translation", "velocity_px_s": (float(v[0]), float(v[1]))}]
+    else:
+        # small angle: dc = vc T + w T y, dr = vr T - w T x
+        A = np.zeros((2 * len(d), 3))
+        A[0::2, 0], A[0::2, 2] = 1.0, -x
+        A[1::2, 1], A[1::2, 2] = 1.0, y
+        rhs = np.empty(2 * len(d))
+        rhs[0::2], rhs[1::2] = d[:, 0], d[:, 1]
+        sol, *_ = np.linalg.lstsq(A, rhs, rcond=None)
+        res = (rhs - A @ sol).reshape(-1, 2)
+        motion = [{"kind": "translation", "velocity_px_s": (float(sol[0] / T), float(sol[1] / T))},
+                  {"kind": "rotation", "omega_deg_s": float(math.degrees(sol[2] / T)), "center_rc": (cy, cx)}]
+    rms = float(np.sqrt(np.mean(np.sum(res ** 2, axis=1))))
+    notes = []
+    n_all = len(d) + sum(skipped.values())
+    if len(d) < 0.5 * n_all:
+        notes.append("only %d of %d blocks fix a shift (%s): the motion rests on part of the picture"
+                     % (len(d), n_all, ", ".join("%d %s" % (v, k) for k, v in skipped.items() if v)))
+    notes.append("a repeating pattern (a grid, a mesh) can match one period off in every block alike; this is not "
+                 "seen in the misfit. Check the speed against the line's own" if _periodic(a) else "")
+    notes = [n for n in notes if n]
+    if rms > 0.5:
+        notes.append("the blocks do not fit one %s (RMS misfit %.2f px): the motion is not constant, or parts move "
+                     "differently (depth, several objects)" % (model, rms))
+    return {"motion": motion, "residual_px": rms, "blocks": int(len(d)), "blocks_skipped": skipped, "notes": notes,
+            "checked": ["%d blocks of %d px matched by phase correlation, %s by least squares" % (len(d), size,
+                                                                                                    model)]}
+
+
+def rs_estimate_from_line(points_rc, line_time_s, *, true_angle_deg=None, frequencies_hz=None,
+                          reference_row=None, height=None):
+    """The motion along the columns from points on one edge that is straight in the scene -> dict.
+
+    The column of the edge at row r is ``c0 + r cot(angle) + D_col(t(r))``. A sinusoid fitted to what is left after
+    a straight line (over *frequencies_hz*, default 100 frequencies from 1 to 2000 Hz) gives a vibration; with
+    *true_angle_deg* (the edge's angle in the scene, counter-clockwise from +col) the straight part gives the
+    translation along the columns too. Without it the translation along the columns cannot be told from the edge's
+    own slope, and only the vibration is returned. ``reference_row`` as in :func:`rs_correct` (default the middle
+    of *height*, or of the points)."""
+    op = "rs_estimate_from_line"
+    p = np.asarray(points_rc, dtype=np.float64)
+    if p.ndim != 2 or p.shape[1] != 2 or len(p) < 8 or not np.all(np.isfinite(p)):
+        raise ValueError("%s: points_rc must be 8 or more finite (row, col) points" % op)
+    lt = _pos(line_time_s, "line_time_s", op)
+    r, c = p[:, 0], p[:, 1]
+    if np.ptp(r) < 8:
+        raise ValueError("%s: the points must span 8 rows or more (a near-horizontal edge carries nothing "
+                         "about the motion along the columns)" % op)
+    if reference_row is None:
+        ref = (float(height) - 1) / 2.0 if height is not None else float(r.min() + r.max()) / 2.0
+    else:
+        ref = _finite(reference_row, "reference_row", op)
+    t = (r - ref) * lt
+    fr = np.geomspace(1.0, 2000.0, 100) if frequencies_hz is None else np.asarray(frequencies_hz, float)
+    if fr.ndim != 1 or len(fr) < 1 or not np.all(fr > 0):
+        raise ValueError("%s: frequencies_hz must be positive numbers" % op)
+    base = np.column_stack([np.ones_like(t), t])
+    rss0 = float(np.sum((c - base @ np.linalg.lstsq(base, c, rcond=None)[0]) ** 2))
+    best = (rss0, None, None)
+
+    def fit(f):
+        A = np.column_stack([base, np.sin(2 * np.pi * f * t), np.cos(2 * np.pi * f * t)])
+        sol, *_ = np.linalg.lstsq(A, c, rcond=None)
+        return float(np.sum((c - A @ sol) ** 2)), sol
+
+    fr = np.sort(fr)
+    for f in fr:
+        rss, sol = fit(f)
+        if rss < best[0]:
+            best = (rss, f, sol)
+    if best[1] is not None and len(fr) > 1:
+        # refine between the neighbours of the best frequency of the grid
+        i = int(np.searchsorted(fr, best[1]))
+        lo, hi = fr[max(i - 1, 0)], fr[min(i + 1, len(fr) - 1)]
+        for f in np.linspace(lo, hi, 101):
+            rss, sol = fit(f)
+            if rss < best[0]:
+                best = (rss, f, sol)
+    motion, notes = [], []
+    n = len(c)
+    sl = np.linalg.lstsq(base, c, rcond=None)[0][1]
+    if best[1] is not None and best[0] < 0.5 * rss0 and rss0 / n > 0.01:
+        f, sol = best[1], best[2]
+        s, co = sol[2], sol[3]
+        amp = math.hypot(s, co)
+        ph = math.atan2(co, s)
+        motion.append({"kind": "vibration", "amplitude_px": (0.0, float(amp)), "frequency_hz": float(f),
+                       "phase_deg": float(math.degrees(ph))})
+        sl = sol[1]                                   # the straight part, with the sinusoid taken out
+    if true_angle_deg is not None:
+        th = math.radians(_finite(true_angle_deg, "true_angle_deg", op))
+        if abs(math.sin(th)) < 1e-3:
+            raise ValueError("%s: a horizontal edge carries nothing about the motion along the columns" % op)
+        # in the scene d(col)/d(row) = -cot(th) (rows down); the fit's slope is d(col)/dt = that / lt + v_col
+        cot = -math.cos(th) / math.sin(th)
+        v_col = sl - cot / lt
+        motion.append({"kind": "translation", "velocity_px_s": (0.0, float(v_col))})
+    else:
+        notes.append("without true_angle_deg the translation along the columns is not told from the edge's own "
+                     "slope; only a vibration is read")
+    if not motion:
+        notes.append("no vibration found above the points' scatter")
+    resid = float(math.sqrt(best[0] / n))
+    return {"motion": motion, "residual_px": resid, "notes": notes,
+            "checked": ["%d points, straight line plus a sinusoid over %d frequencies" % (n, len(fr))]}

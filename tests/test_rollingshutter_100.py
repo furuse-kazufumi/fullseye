@@ -1,0 +1,136 @@
+"""rollingshutter: distort and correct for translation, rotation and vibration, flags, estimates, refusals."""
+import math
+
+import numpy as np
+import pytest
+
+import rollingshutter as R
+
+H = W = 96
+LT = 4e-5
+
+
+def _texture(seed=0, n=H):
+    rng = np.random.default_rng(seed)
+    k = np.hypot(*np.meshgrid(np.fft.fftfreq(n), np.fft.fftfreq(n), indexing="ij"))
+    z = np.real(np.fft.ifft2(np.fft.fft2(rng.normal(size=(n, n))) * np.exp(-(k / 0.08) ** 2)))
+    return (z - z.min()) / np.ptp(z)
+
+
+MOTIONS = [{"kind": "translation", "velocity_px_s": (0.0, 1500.0)},
+           {"kind": "translation", "velocity_px_s": (800.0, 0.0)},
+           {"kind": "rotation", "omega_deg_s": 400.0},
+           {"kind": "vibration", "amplitude_px": (0.5, 1.5), "frequency_hz": 300.0, "phase_deg": 20.0}]
+
+
+@pytest.mark.parametrize("motion", MOTIONS)
+def test_correct_undoes_distort(motion):
+    img = _texture()
+    d = R.rs_distort(img, motion, LT)
+    assert np.nanmax(np.abs(d - img)) > 0.02                      # it did distort
+    c = R.rs_correct(np.nan_to_num(d), motion, LT)
+    ok = (c["flags"] == 0)
+    ok[:6], ok[-6:], ok[:, :6], ok[:, -6:] = False, False, False, False
+    assert np.max(np.abs(c["image"] - img)[ok]) < 0.03
+    assert np.all(np.isnan(c["image"][c["flags"] == 1]))
+
+
+def test_the_reference_row_does_not_move():
+    img = _texture(1)
+    m = {"kind": "translation", "velocity_px_s": (0.0, 2000.0)}
+    d = R.rs_distort(img, m, LT, reference_row=40)
+    assert np.allclose(d[40, 10:-10], img[40, 10:-10], atol=1e-9)
+    assert not np.allclose(d[80, 10:-10], img[80, 10:-10], atol=1e-3)
+
+
+def test_a_dot_moves_back_to_where_it_was():
+    yy, xx = np.mgrid[0:H, 0:W].astype(float)
+    img = np.exp(-((yy - 70) ** 2 + (xx - 40) ** 2) / 8.0)
+    m = {"kind": "translation", "velocity_px_s": (0.0, 3000.0)}
+    d = R.rs_distort(img, m, LT)
+    shift = 3000.0 * (70 - (H - 1) / 2) * LT
+    cen = lambda a: ((a * xx).sum() / a.sum())
+    assert cen(np.nan_to_num(d)) == pytest.approx(40 + shift, abs=0.05)
+    assert cen(np.nan_to_num(R.rs_correct(np.nan_to_num(d), m, LT)["image"])) == pytest.approx(40, abs=0.05)
+
+
+def test_rows_that_fold_are_not_seen():
+    img = _texture(2)
+    m = {"kind": "translation", "velocity_px_s": (0.97 / LT, 0.0)}      # near one row per row time
+    c = R.rs_correct(img, m, LT)
+    assert (c["flags"] == 1).mean() > 0.5 and c["notes"]
+
+
+def test_depth_steps_are_flagged_and_without_depth_it_is_said():
+    img = _texture(3)
+    z = np.where(np.arange(W)[None, :] < W // 2, 1.0, 1.5) * np.ones((H, 1))
+    m = {"kind": "translation", "velocity_px_s": (0.0, 3000.0)}
+    c = R.rs_correct(img, m, LT, depth=z, depth_ref=1.25)
+    f2 = c["flags"] == 2
+    assert f2.any() and np.all(np.abs(np.nonzero(f2)[1] - W // 2) < 8)    # the step moved by up to 6 px
+    plain = R.rs_correct(img, m, LT)
+    assert any("every point is taken to move alike" in n for n in plain["notes"])
+
+
+def test_two_pictures_give_the_translation():
+    S = _texture(4, 320)
+    m = R._motions({"kind": "translation", "velocity_px_s": (500.0, 2500.0)}, (H, W), "t")
+    T = 0.004
+
+    def frame(t0):
+        rr, cc = np.mgrid[0:H, 0:W].astype(float)
+        t = t0 + (rr - (H - 1) / 2) * LT
+        dr, dc = R._disp(m, t, rr, cc, 1.0)
+        return R._sample(S, rr - dr + 100, cc - dc + 100)[0]
+
+    est = R.rs_estimate_motion(frame(0.0), frame(T), T, LT, block_px=24)
+    v = est["motion"][0]["velocity_px_s"]
+    assert v[0] == pytest.approx(500.0, abs=40) and v[1] == pytest.approx(2500.0, abs=60)
+    assert est["residual_px"] < 0.3
+
+
+@pytest.mark.parametrize("kind", ["blank", "stripes"])
+def test_no_clue_is_refused(kind):
+    yy, xx = np.mgrid[0:H, 0:W].astype(float)
+    img = np.full((H, W), 0.5) if kind == "blank" else 0.5 + 0.4 * np.sin(2 * np.pi * xx / 9.0)
+    with pytest.raises(ValueError, match="blank picture or from stripes"):
+        R.rs_estimate_motion(img, np.roll(img, 3, axis=1), 0.01, LT, block_px=24)
+
+
+def test_a_grid_is_noted():
+    yy, xx = np.mgrid[0:H, 0:W].astype(float)
+    img = 0.5 + 0.2 * np.sin(2 * np.pi * xx / 12.0) + 0.2 * np.sin(2 * np.pi * yy / 12.0)
+    est = R.rs_estimate_motion(img, np.roll(img, (2, 5), axis=(0, 1)), 0.01, LT, block_px=24)
+    assert any("repeating pattern" in n for n in est["notes"])
+
+
+def test_a_bent_edge_gives_the_vibration_and_the_angle_gives_the_speed():
+    r = np.arange(0, 200, 2.0)
+    t = (r - 99.5) * 2e-5
+    c = 50 + 1.5 * np.sin(2 * np.pi * 700 * t)
+    est = R.rs_estimate_from_line(np.column_stack([r, c]), 2e-5, height=200)
+    vib = [m for m in est["motion"] if m["kind"] == "vibration"][0]
+    assert vib["frequency_hz"] == pytest.approx(700, rel=0.05) and vib["amplitude_px"][1] == pytest.approx(1.5, rel=0.1)
+    assert any("true_angle_deg" in n for n in est["notes"])
+    c2 = 50 + 3000 * t
+    est2 = R.rs_estimate_from_line(np.column_stack([r, c2]), 2e-5, true_angle_deg=90.0, height=200)
+    tr = [m for m in est2["motion"] if m["kind"] == "translation"][0]
+    assert tr["velocity_px_s"][1] == pytest.approx(3000, rel=1e-6)
+
+
+@pytest.mark.parametrize("call, msg", [
+    (lambda: R.rs_correct(np.zeros((3, 3)), MOTIONS[0], LT), "must be"),
+    (lambda: R.rs_correct(np.zeros((8, 8)), MOTIONS[0], 0.0), "line_time_s"),
+    (lambda: R.rs_correct(np.zeros((8, 8)), {"kind": "spin"}, LT), "kind"),
+    (lambda: R.rs_correct(np.zeros((8, 8)), {"kind": "translation"}, LT), "takes"),
+    (lambda: R.rs_correct(np.zeros((8, 8)), {"kind": "translation", "velocity_px_s": (1, 2), "x": 1}, LT), "takes"),
+    (lambda: R.rs_correct(np.zeros((8, 8)), MOTIONS[0], LT, depth=np.zeros((8, 8))), "depth"),
+    (lambda: R.rs_correct(np.full((8, 8), np.nan), MOTIONS[0], LT), "finite"),
+    (lambda: R.rs_estimate_motion(np.zeros((8, 8)), np.zeros((9, 9)), 0.01, LT), "same shape"),
+    (lambda: R.rs_estimate_motion(np.zeros((32, 32)), np.zeros((32, 32)), 0.01, LT, model="affine"), "model"),
+    (lambda: R.rs_estimate_from_line(np.zeros((5, 2)), LT), "8 or more"),
+    (lambda: R.rs_estimate_from_line(np.column_stack([np.zeros(10), np.arange(10)]), LT), "8 rows"),
+])
+def test_refusals(call, msg):
+    with pytest.raises(ValueError, match=msg):
+        call()
