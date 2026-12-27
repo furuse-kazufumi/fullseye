@@ -8,6 +8,7 @@ model can do it, too. The pane (``fullseye_diagram_pane``) only draws and hands 
 from __future__ import annotations
 
 import bisect
+import collections
 import csv
 import difflib
 import fnmatch
@@ -279,11 +280,8 @@ class DiagramModel:
             self.parts.setdefault(e.id, []).append(i)
         boxes = [fmt.text_box(e, self.measure(e)) if self.measure and type(e) is Text else fmt.box(e) for e in self.elements]
         self.boxes = np.array(boxes, np.float64).reshape(-1, 4)
-        if len(boxes):
-            low, high = self.boxes[:, :2].min(0) - 24, (self.boxes[:, :2] + self.boxes[:, 2:]).max(0) + 24
-            self.bounds = (float(low[0]), float(low[1]), float(high[0] - low[0]), float(high[1] - low[1]))
-        else:
-            self.bounds = fmt.bounds(drawing)
+        self.ink = np.array([fmt._ink(e) for e in self.elements], np.float64)
+        self.bounds = tuple(float(v) for v in fmt._around(boxes, self.ink.tolist()))
         self.view.bounds = self.bounds
         self.links = {}                                          # id -> [index of a line that begins or ends there]
         for i, e in enumerate(self.elements):
@@ -375,20 +373,23 @@ class DiagramModel:
         """The id of the element at a point of the drawing, or ``None``. *tolerance*: how far beside a line still counts."""
         if not self.elements:
             return None
-        b = self.boxes
-        near = np.nonzero((b[:, 0] - tolerance <= x) & (x <= b[:, 0] + b[:, 2] + tolerance)
-                          & (b[:, 1] - tolerance <= y) & (y <= b[:, 1] + b[:, 3] + tolerance))[0][::-1]
+        b, more = self.boxes, tolerance + self.ink
+        near = np.nonzero((b[:, 0] - more <= x) & (x <= b[:, 0] + b[:, 2] + more)
+                          & (b[:, 1] - more <= y) & (y <= b[:, 1] + b[:, 3] + more))[0][::-1]
         behind = None
         for i in near:
             e = self.elements[i]
             if type(e) is Text:
                 return self.roots[i]
             if type(e) is Line:
-                if _distance(fmt.flat(fmt.line_paths(e)[0][1]), x, y) <= tolerance + e.width / 2:
-                    return self.roots[i]
+                for sort, commands in fmt.line_paths(e):         # the line, then the signs at its ends
+                    way = fmt.flat(commands)
+                    if _distance(way, x, y) <= tolerance + (0 if sort == "solid" else e.width / 2) or sort != "line" and _inside(way[0], x, y):
+                        return self.roots[i]
                 continue
             outline = fmt.flat(fmt.shape_paths(e)[0][1])
-            if not _inside(outline[0], x, y) and _distance(outline, x, y) > tolerance:
+            half = 0 if fmt.colors(e, fmt.LOOKS["light"])[1] == "none" else e.width / 2
+            if not _inside(outline[0], x, y) and _distance(outline, x, y) > tolerance + half:
                 continue
             if e.role == "group" or fmt.colors(e, fmt.LOOKS["light"])[0] == "none":         # what stands in the group comes first
                 behind = behind or self.roots[i]
@@ -614,6 +615,23 @@ class DiagramModel:
             out.append((s.name or s.id, s.levels[i] if i >= 0 else None))
         return out
 
+    def signal_names(self):
+        """A name for each signal that no other one has: "CLK", or "CLK (left.clock)" when two are called CLK."""
+        signals = self.drawing.signals
+        names = [s.name or s.id for s in signals]
+        count = collections.Counter(names)
+        names = [n if count[n] == 1 else "%s (%s)" % (n, s.id) for n, s in zip(names, signals)]
+        count = collections.Counter(names)                       # one element may draw two signals of the same name
+        return [n if count[n] == 1 else "%s #%d" % (n, i + 1) for i, n in enumerate(names)]
+
+    def _level_facts(self, t):
+        """``{"time", "levels": {id: level}, "names": {id: name}}``. Two signals may have one name, so the identifier tells them apart."""
+        signals, levels, names = self.drawing.signals, {}, {}
+        for i, (s, (name, level)) in enumerate(zip(signals, self.levels(t))):
+            key = s.id if s.id not in levels else "%s #%d" % (s.id, i + 1)      # one element may draw several signals
+            levels[key], names[key] = level, name
+        return {"time": t, "levels": levels, "names": names}
+
     def distance(self):
         """Time from the first to the second cursor, or ``None``."""
         a, b = self.cursors
@@ -689,7 +707,7 @@ class DiagramModel:
         parts = []
         for name, t in zip("AB", self.cursors):
             if t is not None:
-                levels = self.levels(t)
+                levels = [(name, level) for name, (_n, level) in zip(self.signal_names(), self.levels(t))]
                 more = " and %d more" % (len(levels) - most) if len(levels) > most else ""
                 parts.append("cursor %s at %s: %s%s" % (name, self.time_words(t), ", ".join("%s=%s" % (n, level_word(v)) for n, v in levels[:most]), more))
         if self.distance() is not None:
@@ -714,7 +732,7 @@ class DiagramModel:
             out["step"] = {"number": self.step + 1, "text": d.steps[self.step].text, "ids": list(d.steps[self.step].ids)}
         for name, t in zip("AB", self.cursors):
             if t is not None:
-                out["cursor " + name] = {"time": t, "levels": dict(self.levels(t))}
+                out["cursor " + name] = self._level_facts(t)
         if self.distance() is not None:
             out["distance"] = self.distance()
         return out
@@ -950,7 +968,7 @@ class DiagramModel:
         """Rows for CSV: the levels at every change of a timing chart, else one row per element."""
         d = self.drawing
         if d.signals:
-            rows = [["time" + (" (%s)" % d.axis.unit if d.axis.unit else ""), *(s.name or s.id for s in d.signals)]]
+            rows = [["time" + (" (%s)" % d.axis.unit if d.axis.unit else ""), *self.signal_names()]]
             for t in sorted({t for s in d.signals for t in s.times}):
                 rows.append([t, *("" if v is None else v for _n, v in self.levels(t))])
             return rows
@@ -1135,7 +1153,7 @@ def _pillow(model, scale, theme, marks, most):
         paths = fmt.shape_paths(e) if type(e) is Shape else fmt.line_paths(e)
         below = None
         if e.alpha < 1:                                          # drawn on a copy, which then covers its part only
-            box, margin = fmt.box(e), 2 * e.width + 12
+            box, margin = fmt.box(e), fmt._ink(e) + 12
             corner = scaled([(box[0] - margin, box[1] - margin), (box[0] + box[2] + margin, box[1] + box[3] + margin)])
             area = [min(size_, max(0, int(v))) for v, size_ in zip(corner[0], image.size)] + [max(0, min(size_, int(v) + 1)) for v, size_ in zip(corner[1], image.size)]
             below = image.crop(area) if area[2] > area[0] and area[3] > area[1] else None
