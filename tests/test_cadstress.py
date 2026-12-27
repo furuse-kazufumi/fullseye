@@ -214,3 +214,104 @@ def test_step_units_and_size(tmp_path):
     write(str(tmp_path / "p.step"), unit="m", scale=1.0)   # says m, the numbers are mm
     p = C.cad_read_step(tmp_path / "p.step")
     assert p["size_mm"][0] == pytest.approx(1e5, rel=1e-5) and "is the unit" in p["warnings"][0]
+
+
+# --------------------------------------------------------------------------- #
+# what a plate cannot show
+# --------------------------------------------------------------------------- #
+def block(l=24.0, w=8.0, t=2.0):
+    """A closed box 0..l, 0..w, -t/2..t/2."""
+    V = np.array([(x, y, z) for z in (-t / 2, t / 2) for x, y in ((0, 0), (l, 0), (l, w), (0, w))])
+    F = [(0, 2, 1), (0, 3, 2), (4, 5, 6), (4, 6, 7)]
+    for a, b in ((0, 1), (1, 2), (2, 3), (3, 0)):
+        F += [(a, b, b + 4), (a, b + 4, a + 4)]
+    return V, np.array(F)
+
+
+ROOT_END = [{"where": box(high=(0, None, None)), "move_mm": (0, 0, 0)}]
+TIP = box(low=(24, None, None))
+ALU = {"young_mpa": 70e3, "poisson": 0.0}
+
+
+def test_a_moment_across_the_thickness_is_not_dropped():
+    """End traction 30 z MPa: +-30 MPa at the two faces and a drop of 0.12343 mm; the resultant force is 0 (review REV138A, 2)."""
+    bend = [{"where": TIP, "traction_mpa": lambda P, n: np.column_stack([30.0 * P[:, 2], 0 * P[:, 0], 0 * P[:, 0]])}]
+    r = C.cad_solve_stress(block(), **ALU, supports=ROOT_END, loads=bend, edge_mm=2.4, read_at_mm=[(12, 4, 1), (12, 4, -1)])
+    assert r["method"] == "solid" and "middle of the thickness" in r["method_reason"]
+    assert [q["stress_mpa"][0, 0] for q in r["read"]] == pytest.approx([30, -30], rel=1e-4)
+    assert r["largest_displacement_mm"] == pytest.approx(30 / 70e3 * 24 ** 2 / 2, rel=0.01)
+    with pytest.raises(ValueError, match="bending"):
+        C.cad_solve_stress(block(), **ALU, supports=ROOT_END, loads=bend, method="plane")
+    flat = {"outline_mm": [(0, 0), (24, 0), (24, 8), (0, 8)], "thickness_mm": 2}         # no solid to fall back to
+    with pytest.raises(ValueError, match="bending"):
+        C.cad_solve_stress(flat, **ALU, supports=ROOT_END, loads=[{"where": TIP, "traction_mpa": lambda P, n: np.column_stack([30.0 * (P[:, 2] - 1), 0 * P[:, 0], 0 * P[:, 0]])}])
+
+
+def upper(x):
+    return lambda P: (P[:, 0] > x) & (P[:, 2] > -1e-9)
+
+
+BENT = {
+    "two ends with opposite moments": (ROOT_END, [{"where": box(), "traction_mpa": lambda P, n: np.column_stack([30.0 * P[:, 2] * n[:, 0], 0 * P[:, 0], 0 * P[:, 0]])}]),
+    "pull on the upper half of the end": (ROOT_END, [{"where": upper(23.999), "traction_mpa": (10.0, 0, 0)}]),
+    "shear on the upper face": (ROOT_END, [{"where": box(low=(None, None, 1)), "traction_mpa": (1.0, 0, 0)}]),
+    "push on the upper face": (ROOT_END, [{"where": box(low=(None, None, 1)), "pressure_mpa": 0.1}]),
+    "held at the lower edge only": ([{"where": box(high=(0, None, -1)), "move_mm": (0, 0, 0)}, {"where": box(high=(0, None, None)), "move_mm": (None, None, 0)}, {"where": TIP, "move_mm": (None, None, 0)}],
+                                    [{"where": TIP, "force_n": (160, 0, 0)}]),
+    "end turned by the support": (ROOT_END + [{"where": TIP, "move_mm": lambda P: np.column_stack([0.01 * P[:, 2], np.full((len(P), 2), np.nan)])}], []),
+    "faces moved apart": (ROOT_END + [{"where": box(low=(24, None, 1)), "move_mm": (0.01, None, None)}, {"where": box(low=(24, None, None), high=(None, None, -1)), "move_mm": (-0.01, None, None)}], []),
+}
+
+
+@pytest.mark.parametrize("case", BENT)
+def test_whatever_bends_a_plate_is_no_plate(case):
+    supports, loads = BENT[case]
+    with pytest.raises(ValueError, match="bending"):
+        C.cad_solve_stress(block(), **ALU, supports=supports, loads=loads, method="plane")
+    r = C.cad_solve_stress(block(), **ALU, supports=supports, loads=loads, edge_mm=4.0)
+    assert r["method"] == "solid" and "calculated as a solid" in r["method_reason"]
+    assert abs(r["displacement_mm"][:, 2]).max() > 1e-4                    # it does bend
+
+
+def test_what_does_not_bend_stays_a_plate():
+    pull = [{"where": TIP, "force_n": (160, 0, 0)}]
+    halves = [{"where": upper(23.999), "force_n": (80, 0, 0)}, {"where": lambda P: (P[:, 0] > 23.999) & (P[:, 2] < 1e-9), "force_n": (80, 0, 0)}]
+    slide = [{"where": box(high=(0, None, None)), "move_mm": (0, None, None)}, {"where": box(high=(0, 0, -1)), "move_mm": (None, 0, None)}]      # the pin at one corner point carries nothing
+    for loads in (pull, halves):
+        r = C.cad_solve_stress(block(), **ALU, supports=slide, loads=loads)
+        assert r["method"] == "plane_stress" and r["stress_mpa"][:, 0, 0] == pytest.approx(10.0, rel=1e-6)
+    r = C.cad_solve_stress(block(), **ALU, supports=slide, loads=[{"where": lambda P: abs(P[:, 2]) > 0.999, "traction_mpa": (0.1, 0, 0)}], read_at_mm=[(0, 4, 0), (12, 4, 0)])
+    assert r["method"] == "plane_stress" and r["load_n"] == pytest.approx([2 * 0.1 * 24 * 8, 0, 0])         # both flat faces pulled alike
+    assert [q["stress_mpa"][0, 0] for q in r["read"]] == pytest.approx([2.4, 1.2], rel=0.02)
+    with pytest.raises(ValueError, match="through the thickness"):
+        C.cad_solve_stress(block(), **ALU, supports=slide, loads=[{"where": box(), "pressure_mpa": 5.0}], method="plane")
+
+
+def test_a_point_outside_goes_to_the_nearest_place():
+    """Bending in the plane, sx = 6 y: the nearest place of (-4, 4.375) is (0, 4.375) with 26.25 MPa, not a lower stress further on (review REV138A, 4)."""
+    beam = {"outline_mm": [(0, -5), (24, -5), (24, 5), (0, 5)], "thickness_mm": 2}
+    exact = lambda P: 6 / 70e3 * np.column_stack([P[:, 0] * P[:, 1], -0.5 * (P[:, 0] ** 2 + 0.25 * P[:, 1] ** 2), 0 * P[:, 0]])      # noqa: E731
+    Q = np.array([(x, y, 1.0) for x in (-4.0, 28.0) for y in np.linspace(-4.75, 4.75, 39)] + [(-3, 9, 1), (12, 2.5, 100), (12, 2.5, 0.3)])
+    r = C.cad_solve_stress(beam, young_mpa=70e3, poisson=0.25, supports=[{"where": box(high=(0, None, None)), "move_mm": exact}], edge_mm=4.0, read_at_mm=Q,
+                           loads=[{"where": box(low=(24, None, None)), "traction_mpa": lambda P, n: np.column_stack([6 * P[:, 1], 0 * P[:, 0], 0 * P[:, 0]])}])
+    near = np.clip(Q, [0, -5, 0], [24, 5, 2])
+    assert np.array([q["at_mm"] for q in r["read"]]) == pytest.approx(near, abs=1e-9)
+    assert [q["distance_mm"] for q in r["read"]] == pytest.approx(np.linalg.norm(near - Q, axis=1), abs=1e-9)
+    assert [q["stress_mpa"][0, 0] for q in r["read"]] == pytest.approx(6 * near[:, 1], abs=1e-6)
+
+
+def test_nearest_place_on_tetrahedra():
+    """Against a dense search on the faces of a small mesh."""
+    from scipy.spatial import Delaunay
+    rng = np.random.default_rng(3)
+    X = rng.random((40, 3))
+    T = Delaunay(X).simplices
+    r = {"X": X, "T": T, "S": np.einsum("ni,jk->njk", X[:, :1], np.eye(3)), "gap": X[:, 1]}
+    hull = Delaunay(X).convex_hull
+    W = rng.dirichlet(np.ones(3) * 0.5, 4000)
+    for q in np.r_[rng.random((10, 3)) * 3 - 1, X.mean(0)[None]]:
+        at, S, gap = C._read_at(r, q, (0, 1, 2), None)
+        dense = np.linalg.norm(np.einsum("wa,fai->fwi", W, X[hull]) - q, axis=2).min()
+        inside = Delaunay(X).find_simplex(q) >= 0
+        assert np.linalg.norm(at - q) <= (1e-12 if inside else dense) and (inside or np.linalg.norm(at - q) > dense - 0.05)
+        assert S[0, 0] == pytest.approx(at[0]) and gap == pytest.approx(at[1])

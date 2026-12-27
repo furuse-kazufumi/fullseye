@@ -271,24 +271,124 @@ def _edge_length(T, P):
 # --------------------------------------------------------------------------- #
 # plate
 # --------------------------------------------------------------------------- #
+class _NotPlane(ValueError):
+    """The supports or loads do something that a calculation in the plane cannot show."""
+
+
+_BENDS = "that is bending, which the plate calculation does not do. method='solid' calculates it as a solid"
+_CELLS = 8                                                 # layers through the thickness in which the loads are added up
+_LEVELS = np.sort(np.r_[0, 0.5, 1, (np.arange(_CELLS) + 0.5) / _CELLS])
+
+
 class _Plate:
     def __init__(self, g, supports, loads):
         self.g, self.supports, self.loads = g, supports, loads
+        self.body = "V" in g                               # a real surface: a place may hold for one face or a part of the thickness only
         self.loops = _plane._loops(*g["loops"])
         self.lo = np.min(self.loops[0].P, axis=0)
         self.size2 = np.ptp(self.loops[0].P, axis=0)
         self.h0 = float(np.sqrt(np.prod(self.size2)) / 14)
 
-    def place(self, P):
-        """2-D positions -> 3-D positions on the lower face, in the middle and on the upper face."""
-        out = np.empty((3, len(P), 3))
+    def place(self, P, levels=(0, 0.5, 1.0)):
+        """2-D positions -> 3-D positions at parts of the thickness: on the lower face, in the middle and on the upper face."""
+        out = np.empty((len(levels), len(P), 3))
         out[:, :, list(self.g["axes"][:2])] = P
-        out[:, :, self.g["axes"][2]] = self.g["z0"] + self.g["t"] * np.array([0, 0.5, 1.0])[:, None]
+        out[:, :, self.g["axes"][2]] = self.g["z0"] + self.g["t"] * np.asarray(levels, float)[:, None]
         return out
 
     def select(self, where, P, what):
+        """(levels, points).  An outline or a picture has no faces above and below: what is chosen at one level is chosen through the thickness."""
         from softbody import _select
-        return _select(where, self.place(P).reshape(-1, 3), what).reshape(3, -1).any(0)
+        on = _select(where, self.place(P, _LEVELS).reshape(-1, 3), what).reshape(len(_LEVELS), -1)
+        return on if self.body else np.broadcast_to(on.any(0), on.shape)
+
+    def _forces(self, X, T, ends):
+        """Loads at the nodes, their sum, and warnings.  Every load is added up on the real surface, through the thickness too.  What would bend the plate or press on its
+        flat faces is not dropped but reported, and force and moment of the nodes are compared with those of the surface."""
+        t, (i, j, k) = self.g["t"], self.g["axes"]
+        f3, w3 = np.array([0.5 - np.sqrt(0.15), 0.5, 0.5 + np.sqrt(0.15)]), np.array([5, 8, 5]) / 18
+        N = np.column_stack([(1 - f3) * (1 - 2 * f3), f3 * (2 * f3 - 1), 4 * f3 * (1 - f3)])
+        D = np.column_stack([4 * f3 - 3, 4 * f3 - 1, 4 - 8 * f3])
+        p, tan = np.einsum("qa,eai->eqi", N, X[ends]), np.einsum("qa,eai->eqi", D, X[ends])
+        ds = np.linalg.norm(tan, axis=2)
+        g = 0.5 / np.sqrt(3)
+        lv = ((np.arange(_CELLS)[:, None] + 0.5 + np.array([-g, g])) / _CELLS).ravel()                 # two points in every layer
+        n = np.zeros((len(lv),) + p.shape[:2] + (3,))
+        n[..., i], n[..., j] = tan[..., 1] / ds, -tan[..., 0] / ds
+        P3 = self.place(p.reshape(-1, 2), lv).reshape(n.shape)
+        N6, _, det = _plane._gradients(X, T, _plane._L6)
+        pc, dc = np.einsum("qa,mai->mqi", N6, X[T]), 0.5 * _plane._W6 * det
+        Pc = self.place(pc.reshape(-1, 2), (0.0, 1.0)).reshape((2,) + pc.shape[:2] + (3,))
+        nc = np.zeros_like(Pc)
+        nc[0, ..., k], nc[1, ..., k] = -1, 1
+        layer = [int(np.argmin(abs(_LEVELS - (c + 0.5) / _CELLS))) for c in range(_CELLS)]
+        fe, big, bad, squeeze = np.zeros((len(X), 2)), 1e-300, [], 0.0
+        line, face = np.zeros((2,) + p.shape[:2] + (3,)), np.zeros((2,) + pc.shape[:2] + (3,))         # stress x thickness, and its moment about the middle
+        for q, ld in enumerate(self.loads):
+            what = f"loads[{q}]"
+            on = self.select(ld["where"], X, what)
+            side = np.repeat(on[layer][:, ends].all(2), 2, axis=0)
+            top = on[[0, -1]][:, T].all(2) if self.body else np.zeros((2, len(T)), bool)
+            if not side.any() and not top.any():
+                text = f"{what} selects no piece of the rim of the plate. A plate can only be loaded at its rim and in its holes; a load on one single point has no finite stress"
+                raise (_NotPlane if on[:, ends].all(2).any() else ValueError)(text)
+            da, db = (ds * w3 * t / len(lv))[None] * side[..., None], dc[None] * top[..., None]
+            if "force_n" in ld:
+                F = _triple(ld["force_n"], what + ".force_n") / (da.sum() + db.sum())
+                F, Fc = np.broadcast_to(F, n.shape), np.broadcast_to(F, nc.shape)
+            elif "pressure_mpa" in ld:
+                F, Fc = -float(ld["pressure_mpa"]) * n, -float(ld["pressure_mpa"]) * nc
+            elif callable(ld["traction_mpa"]):
+                F, Fc = np.zeros(n.shape), np.zeros(nc.shape)
+                for out, at, m, use in ((F, P3, n, side), (Fc, Pc, nc, top)):
+                    if use.any():
+                        out[use] = np.asarray(ld["traction_mpa"](at[use].reshape(-1, 3), m[use].reshape(-1, 3)), float).reshape(-1, at.shape[2], 3)
+            else:
+                F = _triple(ld["traction_mpa"], what + ".traction_mpa")
+                F, Fc = np.broadcast_to(F, n.shape), np.broadcast_to(F, nc.shape)
+            F, Fc = F * side[..., None, None], Fc * top[..., None, None]
+            if not (np.isfinite(F).all() and np.isfinite(Fc).all()):
+                raise ValueError(f"{what} gives a value that is not finite")
+            size = max(abs(F).max(), abs(Fc).max(initial=0))
+            big = max(big, size)
+            arm = lv - 0.5
+            one = np.stack([F.mean(0) * t, np.einsum("l,leqi->eqi", arm, F) * t * t / len(lv)])
+            two = np.stack([Fc.sum(0), 0.5 * t * (Fc[1] - Fc[0])])
+            if max(abs(one[0][..., k]).max() / t, abs(two[0][..., k]).max(initial=0)) > 1e-7 * size:
+                bad.append(f"{what} pushes along {'xyz'[k]}, out of the plane of the plate")
+            elif max(abs(one[1][..., [i, j]]).max() / t ** 2, abs(two[1][..., [i, j]]).max(initial=0) / t) > 1e-7 * size:
+                bad.append(f"{what} acts on one side of the middle of the thickness, or changes through it")
+            squeeze = max(squeeze, 0.5 * abs(Fc[1] - Fc[0])[..., k].max(initial=0))
+            line += one
+            face += two
+            np.add.at(fe, ends, np.einsum("eqi,eq,qa->eai", one[0][..., [i, j]], ds * w3, N))
+            if top.any():
+                np.add.at(fe, T, np.einsum("mqi,mq,qa->mai", two[0][..., [i, j]], dc, N6))
+        # together the loads may balance through the thickness (one on the upper half, the same one on the lower half); what is left bends the plate
+        left = max(abs(line[0][..., k]).max() / t, abs(face[0][..., k]).max(initial=0), abs(line[1][..., [i, j]]).max() / t ** 2, abs(face[1][..., [i, j]]).max(initial=0) / t)
+        if left > 1e-7 * big:
+            raise _NotPlane((bad[0] if bad else "the loads do not balance through the thickness") + ": " + _BENDS)
+        c = np.append(X.mean(0), 0.0)
+        w, sums = ds * w3, []
+        for (f, m), at, da in ((line, p, w), (face, pc, dc)):
+            r, f, m = np.zeros(f.shape), f[..., [i, j, k]], m[..., [i, j, k]]
+            r[..., :2] = at - c[:2]
+            turn = np.stack([-m[..., 1], m[..., 0], 0 * m[..., 0]], -1)            # the arm along the thickness, crossed with the force
+            sums.append((np.einsum("abi,ab->i", f, da), np.einsum("abi,ab->i", np.cross(r, f) + turn, da)))
+        total, moment = sums[0][0] + sums[1][0], sums[0][1] + sums[1][1]
+        have = np.append(fe, np.zeros((len(fe), 1)), axis=1)
+        reach = big * t * (w.sum() + dc.sum() / t)
+        if abs(have.sum(0) - total).max() > 1e-6 * reach or abs(np.cross(np.append(X, np.zeros((len(X), 1)), axis=1) - c, have).sum(0) - moment).max() > 1e-6 * reach * self.size2.max():
+            raise _NotPlane("force or moment of the loads changed when they were put into the plane of the plate: " + _BENDS)
+        warn = []
+        if squeeze > 1e-7 * big:
+            text = f"a load presses on both flat faces of the plate with {squeeze:.3g} MPa"
+            if self.body:
+                raise _NotPlane(f"{text}, through the thickness; the plate calculation has no such stress. Choose the rim more narrowly, or use method='solid'")
+            warn.append(text)
+        F3 = np.zeros(3)
+        F3[[i, j, k]] = total
+        return fe, F3, warn
 
     def solve(self, h, per_turn, refine, E, nu):
         X, T, edges = _plane.triangulate(self.loops, h, per_turn, refine)
@@ -297,25 +397,36 @@ class _Plate:
         rim = np.unique(ends)
         held, value, owner = np.zeros((len(X), 2), bool), np.zeros((len(X), 2)), np.full((len(X), 2), -1)
         spots, both = [], np.zeros(len(X), bool)
+        hold = np.zeros((len(_LEVELS), len(X), 2), bool)   # at which levels of the thickness
         for q, s in enumerate(self.supports):
             what = f"supports[{q}]"
-            on = np.zeros(len(X), bool)
-            on[self.select(s["where"], X, what)] = True
+            lay = self.select(s["where"], X, what)
             mv = s["move_mm"]
             if callable(mv):
-                M = np.full((len(X), 3), np.nan)
-                M[on] = np.asarray(mv(self.place(X[on])[1]), float).reshape(-1, 3)
+                A = np.full(lay.shape + (3,), np.nan)
+                A[lay] = np.asarray(mv(self.place(X, _LEVELS)[lay]), float).reshape(-1, 3)
             else:
-                M = np.tile(_triple(mv, what + ".move_mm", True), (len(X), 1))
-            if np.nanmax(np.abs(np.where(on, M[:, k], np.nan)), initial=0) > 0:
-                raise ValueError(f"{what} moves the plate along {'xyz'[k]}, out of its plane: that is bending, which the plate calculation does not do. method='solid' calculates it as a solid")
+                A = np.where(lay[..., None], _triple(mv, what + ".move_mm", True), np.nan)
+            if np.nanmax(np.abs(A[..., k]), initial=0) > 0:
+                raise _NotPlane(f"{what} moves the plate along {'xyz'[k]}, out of its plane: {_BENDS}")
+            on, known = lay.any(0), np.isfinite(A)
+            hi, lo = np.where(known, A, -np.inf).max(0), np.where(known, A, np.inf).min(0)
+            some = known.any(0)
+            hi, lo = np.where(some, hi, np.nan), np.where(some, lo, np.nan)
+            M, wide = 0.5 * (hi + lo), np.nan_to_num(hi - lo)[:, [i, j]]
+            if wide.max() > 1e-12 + 1e-9 * np.nanmax(np.abs(A), initial=0):
+                raise _NotPlane(f"{what} moves the two faces of the plate differently: {_BENDS}")
             for c, ax in enumerate((i, j)):
-                new = on & np.isfinite(M[:, ax])
-                clash = new & held[:, c] & (abs(value[:, c] - M[:, ax]) > 1e-12)
+                new = known[..., ax].any(0)
+                clash = new & held[:, c] & (abs(value[:, c] - np.nan_to_num(M[:, ax])) > 1e-12 + 1e-9 * np.nanmax(np.abs(A), initial=0))
                 if clash.any():
+                    same = (known[..., ax] & hold[..., c]).any(0)
+                    if (clash & ~same).any() and not (clash & same).any():
+                        raise _NotPlane(f"{what} and an earlier support move the two faces of the plate differently: {_BENDS}")
                     raise ValueError(f"{what} and an earlier support move the same place differently")
                 first = new & ~held[:, c]
                 held[:, c] |= new
+                hold[..., c] |= known[..., ax]
                 value[first, c], owner[first, c] = M[first, ax], q
             fixed = on & np.isfinite(M[:, [i, j]]).any(1)
             both |= on & np.isfinite(M[:, [i, j]]).all(1)
@@ -336,38 +447,12 @@ class _Plate:
             w = W[sv < 1e-6 * max(1.0, sv.max())]
             free = [n for n, m in ((f"move along {'xyz'[i]}", abs(w[:, 0]).max()), (f"move along {'xyz'[j]}", abs(w[:, 1]).max()), ("turn in its plane", abs(w[:, 2]).max())) if m > 1e-3]
             raise ValueError(f"the supports leave the part free to {' and '.join(free)}; hold it there too")
-        fe, total = np.zeros((len(X), 2)), np.zeros(3)
-        f3, w3 = np.array([0.5 - np.sqrt(0.15), 0.5, 0.5 + np.sqrt(0.15)]), np.array([5, 8, 5]) / 18
-        for q, ld in enumerate(self.loads):
-            what = f"loads[{q}]"
-            on = self.select(ld["where"], X, what)
-            e = ends[on[ends].all(1)]
-            if not len(e):
-                raise ValueError(f"{what} selects no piece of the rim of the plate. A plate can only be loaded at its rim and in its holes; a load on one single point has no finite stress")
-            N = np.column_stack([(1 - f3) * (1 - 2 * f3), f3 * (2 * f3 - 1), 4 * f3 * (1 - f3)])
-            D = np.column_stack([4 * f3 - 3, 4 * f3 - 1, 4 - 8 * f3])
-            p, tan = np.einsum("qa,eai->eqi", N, X[e]), np.einsum("qa,eai->eqi", D, X[e])
-            ds = np.linalg.norm(tan, axis=2)
-            n2 = np.stack([tan[..., 1], -tan[..., 0]], -1) / ds[..., None]
-            da = ds * w3 * t
-            n = np.zeros(p.shape[:2] + (3,))
-            n[..., i], n[..., j] = n2[..., 0], n2[..., 1]
-            if "force_n" in ld:
-                F = np.broadcast_to(_triple(ld["force_n"], what + ".force_n") / da.sum(), n.shape)
-            elif "pressure_mpa" in ld:
-                F = -float(ld["pressure_mpa"]) * n
-            elif callable(ld["traction_mpa"]):
-                F = np.asarray(ld["traction_mpa"](self.place(p.reshape(-1, 2))[1], n.reshape(-1, 3)), float).reshape(n.shape)
-            else:
-                F = np.broadcast_to(_triple(ld["traction_mpa"], what + ".traction_mpa"), n.shape)
-            if not np.isfinite(F).all():
-                raise ValueError(f"{what} gives a value that is not finite")
-            if abs(F[..., k]).max() > 1e-9 * max(abs(F).max(), 1e-300):
-                raise ValueError(f"{what} pushes along {'xyz'[k]}, out of the plane of the plate: that is bending, which the plate calculation does not do. method='solid' calculates it as a solid")
-            total += np.einsum("eqi,eq->i", F, da)
-            g = np.einsum("eqi,eq,qa->eai", F[..., [i, j]], da, N)
-            np.add.at(fe, e, g)
+        fe, total, warn = self._forces(X, T, ends)
         u, R, S, area = _plane.solve(X, T, t, E, nu, held, value, fe)
+        lop = (hold != hold[::-1]).any(0)                  # held more on one side of the middle: harmless only while no force passes there
+        if lop.any() and abs(R[lop]).max() > 1e-6 * max(abs(R[held]).sum(), abs(fe).sum()):
+            q = int(owner[lop & (abs(R) > 1e-6 * abs(R[held]).sum())][0])
+            raise _NotPlane(f"supports[{q}] holds the plate on one side of the middle of its thickness and carries force there: {_BENDS}")
         s, gap = _plane.nodal(T, S, area, len(X))
         P3 = self.place(X)[1]
         U3, s3 = np.zeros_like(P3), np.zeros((len(X), 3, 3))
@@ -387,7 +472,7 @@ class _Plate:
             np.maximum.at(local, T[:, a], d)
         P2 = [(self.place(np.asarray(p)[None])[1][0], w) for p, w in spots]
         return dict(X=P3, U=U3, S=s3, gap=gap, T=T, reactions=re, load=total, moment=abs(moment), spots=P2, both=both, rim=rim, local=local, edge=_edge_length(T, X),
-                    strain=float(abs(s).max() / E))
+                    strain=float(abs(s).max() / E), warnings=warn)
 
 
 # --------------------------------------------------------------------------- #
@@ -464,7 +549,7 @@ class _Solid:
             for f in np.linspace(0, 1, max(2, int(np.linalg.norm(b - a) / h) + 2)):
                 spots.append((a + f * (b - a), "a sharp inner edge"))
         re = np.asarray(r["reactions_n"], float).reshape(-1, 3)
-        return dict(X=X, U=r["nodes10_mm"][:m] - X, S=mean, gap=hi - lo, T=T, reactions=re, load=None, spots=spots, both=both, rim=None, local=local,
+        return dict(X=X, U=r["nodes10_mm"][:m] - X, S=mean, gap=hi - lo, T=T, reactions=re, load=None, spots=spots, both=both, rim=None, local=local, warnings=[],
                     moment=float(np.linalg.norm(r["torque_imbalance_nmm"])), imbalance=float(np.linalg.norm(r["force_imbalance_n"])), edge=float(mesh["quality"]["edge_mm"][0]) if "edge_mm" in mesh.get("quality", {}) else h, strain=0.0)
 
 
@@ -488,20 +573,81 @@ def _peak(r, spots, keep_off):
     return vm, i, why
 
 
-def _read_at(r, q, flat):
-    """Position, stress and disagreement at the point of the mesh nearest to ``q`` (linear between the corners of its element)."""
-    X, T = r["X"], r["T"][:, :3 if flat else 4]
-    near = np.argsort(np.linalg.norm(X - q, axis=1))[:12]
-    el = np.flatnonzero(np.isin(r["T"], near).any(1))
-    A = X[T[el]]
+def _border(T):
+    """Edges of triangles, or faces of tetrahedra, that belong to one element only."""
+    d = T.shape[1]
+    sides = [[a for a in range(d) if a != b] for b in range(d)]
+    E = np.concatenate([T[:, s] for s in sides])
+    _, first, cnt = np.unique(np.sort(E, axis=1), axis=0, return_index=True, return_counts=True)
+    return E[first[cnt == 1]]
+
+
+def _closest(A, q):
+    """Weights of the corners of the point nearest to ``q`` in every segment (n, 2, d) or triangle (n, 3, d)."""
+    if A.shape[1] == 2:
+        d = A[:, 1] - A[:, 0]
+        f = np.clip(np.einsum("ni,ni->n", q - A[:, 0], d) / np.einsum("ni,ni->n", d, d), 0, 1)
+        return np.column_stack([1 - f, f])
+    D = A[:, 1:] - A[:, :1]
+    b = np.linalg.solve(D @ D.transpose(0, 2, 1), np.einsum("nai,ni->na", D, q - A[:, 0])[..., None])[..., 0]
+    best = np.column_stack([1 - b.sum(1), b])
+    out = best.min(1) < 0                                  # its foot is outside the triangle: the nearest point is on one of the edges
+    far = np.where(out, np.inf, 0.0)
+    for x, y in ((0, 1), (1, 2), (2, 0)):
+        w = _closest(A[:, [x, y]], q)
+        d = np.linalg.norm(w[:, :1] * A[:, x] + w[:, 1:] * A[:, y] - q, axis=1)
+        use = out & (d < far)
+        best[use] = 0
+        best[use, x], best[use, y], far[use] = w[use, 0], w[use, 1], d[use]
+    return best
+
+
+def _read_at(r, q, axes, z):
+    """Position, stress and disagreement at the point of the mesh that is nearest to ``q`` (linear between the corners of its element).
+
+    ``axes``: the two directions of a plate, or all three.  ``z``: lower and upper face of a plate, in which the stress is the same through the thickness.
+    """
+    axes = list(axes)
+    X, T, p = r["X"][:, axes], r["T"][:, :len(axes) + 1], q[axes]
+    A = X[T]
     D = np.swapaxes(A[:, 1:] - A[:, :1], 1, 2)
-    b = np.einsum("mij,mj->mi", np.linalg.pinv(D), q - A[:, 0])
-    b = np.maximum(np.column_stack([1 - b.sum(1), b]), 0)
-    b /= b.sum(1, keepdims=True)
-    at = np.einsum("ma,mai->mi", b, A)
-    m = int(np.linalg.norm(at - q, axis=1).argmin())
-    n = T[el[m]]
-    return at[m], np.einsum("a,aij->ij", b[m], r["S"][n]), float(b[m] @ r["gap"][n])
+    b = np.linalg.solve(D, (p - A[:, 0])[..., None])[..., 0]
+    b = np.column_stack([1 - b.sum(1), b])
+    m = int(b.min(1).argmax())
+    if b[m].min() >= -1e-12:
+        n, w = T[m], np.maximum(b[m], 0)
+    else:
+        E = _border(T)
+        w = _closest(X[E], p)
+        m = int(np.linalg.norm(np.einsum("na,nai->ni", w, X[E]) - p, axis=1).argmin())
+        n, w = E[m], w[m]
+    w = w / w.sum()
+    at = q.copy()
+    at[axes] = w @ X[n]
+    if z is not None:
+        k = 3 - sum(axes)
+        at[k] = np.clip(q[k], *z)
+    return at, np.einsum("a,aij->ij", w, r["S"][n]), float(w @ r["gap"][n])
+
+
+def _calculate(g, supports, loads, flat, edge_mm, refine, E, nu):
+    """The coarse and the fine calculation, as a plate or as a solid."""
+    todo = (_Plate if flat else _Solid)(g, supports, loads)
+    h = todo.h0 if edge_mm is None else _positive(edge_mm, "edge_mm")
+    fine_at = []
+    for k, q in enumerate(refine):
+        if not isinstance(q, dict) or set(q) != {"center_mm", "radius_mm", "edge_mm"}:
+            raise ValueError(f"refine[{k}] has the keys center_mm, radius_mm and edge_mm")
+        c = _triple(q["center_mm"], f"refine[{k}].center_mm")
+        fine_at.append((c[list(g["axes"][:2])] if flat else c, _positive(q["radius_mm"], "radius_mm"), _positive(q["edge_mm"], "edge_mm")))
+    runs = []
+    for f, turn in ((1.0, 36), (0.6, 72)):
+        extra = [(c, r, e * f) for c, r, e in fine_at]
+        if not flat and runs:                              # a solid is refined where the coarse answer has its peak
+            i = int(_mises(runs[0]["S"]).argmax())
+            extra.append((runs[0]["X"][i], 1.5 * h, 0.45 * min(h, float(runs[0]["local"][i]))))
+        runs.append(todo.solve(h * (f if flat else 1.0), turn, extra, E, nu))
+    return todo, runs, h
 
 
 def cad_solve_stress(shape, *, young_mpa, poisson, supports, loads=(), thickness_mm=None, mm_per_px=None, method="auto", edge_mm=None, refine=(), read_at_mm=None) -> dict:
@@ -510,7 +656,8 @@ def cad_solve_stress(shape, *, young_mpa, poisson, supports, loads=(), thickness
     Calculate stress and displacement of an elastic part from its shape, supports and loads, with the numbers to judge the result by.
 
     A flat part of one thickness (up to a quarter of its width) that is loaded in its plane is calculated as a plate (plane stress); every other shape
-    as a solid.  ``method`` and ``method_reason`` in the result say which.  Loads out of the plane of a plate are refused, not ignored.  The part is
+    as a solid.  ``method`` and ``method_reason`` in the result say which.  A flat part whose loads or supports would bend it (a push out of its plane, a pull on
+    one face, a moment across the thickness) is calculated as a solid too; an outline or a picture, which has no solid, is refused then.  The part is
     calculated twice, coarse and fine; the answer is the fine one, and ``change_percent`` says how far it moved.
 
     Args:
@@ -522,13 +669,15 @@ def cad_solve_stress(shape, *, young_mpa, poisson, supports, loads=(), thickness
         supports: a list of ``{"where": place, "move_mm": (x, y, z)}``; ``None`` leaves a direction free.  ``place`` is a box ``{"low_mm": (x, y, z),
             "high_mm": (x, y, z)}`` (``None`` = no limit) or a function of the positions ``(n, 3)`` that returns true or false.
         loads: a list of ``{"where": place}`` with one of ``"force_n": (x, y, z)`` (total, spread evenly), ``"traction_mpa": (x, y, z)`` or
-            ``"pressure_mpa": p`` (pushes against the surface).  A plate is loaded at its rim and in its holes.
+            ``"pressure_mpa": p`` (pushes against the surface).  A plate is loaded at its rim and in its holes; when a
+            closed surface was given, also on its flat faces, if both are pulled alike.
         thickness_mm: thickness, for an outline or a picture.
         mm_per_px: size of a pixel, for a picture.
         method: ``"auto"``, ``"plane"`` or ``"solid"``.
         edge_mm: edge length of the coarse mesh; the fine one has 0.6 of it (a plate) or is finer around the largest stress (a solid).  Default from the size of the part.
         refine: places with shorter edges, ``[{"center_mm": (x, y, z), "radius_mm": r, "edge_mm": e}]``.
-        read_at_mm: ``(k, 3)`` points where the stress is wanted; a point outside the part is moved to the nearest place of the mesh (``distance_mm``).
+        read_at_mm: ``(k, 3)`` points where the stress is wanted; a point outside the part is moved to the nearest place of the mesh
+            (``at_mm``, ``distance_mm`` from the point that was asked for).
 
     Returns:
         ``method``, ``method_reason``; ``size_mm``, ``volume_mm3``, ``thickness_mm``; ``nodes_mm (n,3)``, ``elements``, ``displacement_mm (n,3)``, ``stress_mpa
@@ -570,21 +719,17 @@ def cad_solve_stress(shape, *, young_mpa, poisson, supports, loads=(), thickness
         raise ValueError("method='solid' needs a closed surface (vertices, triangles); an outline or a picture is calculated as a plate")
     if isinstance(shape, dict) and shape.get("bodies", 1) > 1:
         raise ValueError(f"the shape has {shape['bodies']} separate bodies; a stress calculation needs one connected part")
-    todo = (_Plate if flat else _Solid)(g, supports, loads)
-    h = todo.h0 if edge_mm is None else _positive(edge_mm, "edge_mm")
-    fine_at = []
-    for k, q in enumerate(refine):
-        if not isinstance(q, dict) or set(q) != {"center_mm", "radius_mm", "edge_mm"}:
-            raise ValueError(f"refine[{k}] has the keys center_mm, radius_mm and edge_mm")
-        c = _triple(q["center_mm"], f"refine[{k}].center_mm")
-        fine_at.append((c[list(g["axes"][:2])] if flat else c, _positive(q["radius_mm"], "radius_mm"), _positive(q["edge_mm"], "edge_mm")))
-    runs = []
-    for f, turn in ((1.0, 36), (0.6, 72)):
-        extra = [(c, r, e * f) for c, r, e in fine_at]
-        if not flat and runs:                              # a solid is refined where the coarse answer has its peak
-            i = int(_mises(runs[0]["S"]).argmax())
-            extra.append((runs[0]["X"][i], 1.5 * h, 0.45 * min(h, float(runs[0]["local"][i]))))
-        runs.append(todo.solve(h * (f if flat else 1.0), turn, extra, E, nu))
+    try:
+        todo, runs, h = _calculate(g, supports, loads, flat, edge_mm, refine, E, nu)
+    except _NotPlane as e:
+        if method != "auto" or "V" not in g:
+            raise
+        flat, why = False, str(e).split(": that is bending")[0].split("; the plate calculation")[0]
+        g["why"] = f"{why}: calculated as a solid"
+        try:
+            todo, runs, h = _calculate(g, supports, loads, flat, edge_mm, refine, E, nu)
+        except ValueError as e2:
+            raise ValueError(f"{e2}. It was calculated as a solid because {why}") from None
     a, b = runs
     if b["strain"] > 0.05:
         raise ValueError(f"the largest strain is {100 * b['strain']:.0f} %; this calculation holds up to about 5 %. Check the units of the size, the load and Young's modulus")
@@ -609,14 +754,14 @@ def cad_solve_stress(shape, *, young_mpa, poisson, supports, loads=(), thickness
         if Q.ndim != 2 or Q.shape[1:] != (3,) or not np.isfinite(Q).all():
             raise ValueError("read_at_mm must be a (k, 3) table of points in mm")
         for q in Q:
-            if flat:                                       # the stress is the same through the thickness
-                q = np.where(np.arange(3) == g["axes"][2], b["X"][0], q)
-            (p, s, gap), (_, sa, _) = _read_at(b, q, flat), _read_at(a, q, flat)
+            where = (g["axes"][:2], (g["z0"], g["z0"] + g["t"])) if flat else ((0, 1, 2), None)
+            (p, s, gap), (_, sa, _) = _read_at(b, q, *where), _read_at(a, q, *where)
             m = float(_mises(s))
             read.append({"at_mm": p, "distance_mm": float(np.linalg.norm(p - q)), "stress_mpa": s, "von_mises_mpa": m, "disagreement_percent": 100 * gap / max(m, 1e-300),
                          "change_percent": percent(m, float(_mises(sa))), "coarse_stress_mpa": sa})
     load = b["load"] if b["load"] is not None else -b["reactions"].sum(0)
     warn = list(shape.get("warnings", ())) if isinstance(shape, dict) else []
+    warn += b["warnings"]
     if peak["undetermined"]:
         warn.append(f"the largest stress is not determined: {why}. A finer mesh makes it larger and larger; give the real radius there, or read the stress elsewhere")
     elif peak["disagreement_percent"] > 10 or abs(grow) > 5:
