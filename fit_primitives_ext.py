@@ -152,15 +152,32 @@ def fit_cone(points) -> dict:
     _, evecs = np.linalg.eigh(Q.T @ Q)
     best = None
 
-    def _try(p0):
+    def _keep(x, fun):
         nonlocal best
+        if not np.all(np.isfinite(x)):
+            return
+        cost = float(np.mean(fun ** 2))
+        if best is None or cost < best[0]:
+            best = (cost, x, fun)
+
+    def _try(p0):
         sol = least_squares(resid, p0, bounds=(lb, ub), method="trf",
                             xtol=1e-12, ftol=1e-12, max_nfev=8000)
-        if not np.all(np.isfinite(sol.x)):
-            return
-        cost = float(np.mean(sol.fun ** 2))
-        if best is None or cost < best[0]:
-            best = (cost, sol)
+        _keep(sol.x, sol.fun)
+
+    def _try_tilt(apex0, d0, alpha0):
+        # 軸を d0 からの 2 つの傾きで表す。3 ベクトルで表すと長さという答えに効かない自由度が残り、良い初期値
+        # からでも最初の一歩で別の谷へ飛ぶことがあった(平たい円錐 200 個のうち 13 個)。傾きなら 0 個で、評価の回数も少ない。
+        f1 = _unit(np.cross(d0, [1.0, 0.0, 0.0] if abs(d0[0]) < 0.9 else [0.0, 1.0, 0.0]))
+        f2 = np.cross(d0, f1)
+
+        def full(q):
+            return np.concatenate([q[0:3], _unit(d0 + q[3] * f1 + q[4] * f2), q[5:6]])
+
+        sol = least_squares(lambda q: resid(full(q)), np.concatenate([apex0, [0.0, 0.0, alpha0]]),
+                            bounds=(lb[1:], ub[1:]), method="trf", x_scale="jac",
+                            xtol=1e-12, ftol=1e-12, max_nfev=8000)
+        _keep(full(sol.x), sol.fun)
 
     for k in range(3):
         d0 = _unit(evecs[:, k])
@@ -195,14 +212,14 @@ def fit_cone(points) -> dict:
             d0 = -d0
         apex0 = centroid + coef[0] * e1 + coef[1] * e2 + t0 * _unit(evecs[:, k])
         alpha0 = float(np.clip(np.arctan(np.sqrt(A)), 1e-3, np.pi / 2 - 1e-3))
-        _try(np.concatenate([apex0, d0, [alpha0]]))
+        _try_tilt(apex0, d0, alpha0)
     if best is None:
         raise ValueError("fit_cone: cannot detect cone spread (half-angle ~0, degenerates to cylinder)")
-    sol = best[1]
+    _, x, fun = best
 
-    apex = np.asarray(sol.x[0:3], dtype=np.float64)
-    axis = _unit(sol.x[3:6])
-    half_angle = float(sol.x[6])
+    apex = np.asarray(x[0:3], dtype=np.float64)
+    axis = _unit(x[3:6])
+    half_angle = float(x[6])
     # 縮退ガード(honest): 半角 ~0 の円錐は円柱/直線と区別できず頂点も定まらない → 拒否。
     if half_angle < np.deg2rad(0.5):
         raise ValueError(
@@ -213,7 +230,7 @@ def fit_cone(points) -> dict:
     if float(np.mean(a)) < 0.0:
         axis = -axis                            # 幾何は同一(頂点は不変、向きだけ反転)
 
-    residual = float(np.sqrt(np.mean(sol.fun ** 2)))
+    residual = float(np.sqrt(np.mean(fun ** 2)))
     return {"apex": apex, "axis": axis, "half_angle": half_angle,
             "residual": residual}
 

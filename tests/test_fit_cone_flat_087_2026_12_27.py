@@ -31,7 +31,9 @@ def _flat_quarter_cone(seed, full_angle=168.0, cover=90.0, noise=2e-5):
     return np.array(points), axis, apex, h
 
 
-@pytest.mark.parametrize("seed", range(12))
+# 14 to 130: the linear start was right, but the first step of the fit left it for another valley (13 of 200
+# seeds, axis 7 to 10 degrees off) while the axis was three free numbers instead of two tilts.
+@pytest.mark.parametrize("seed", [*range(6), 14, 67, 74, 87, 96, 98, 116, 130])
 def test_flat_quarter_cone_keeps_its_axis(seed):
     P, axis, apex, h = _flat_quarter_cone(seed)
     q = FE.fit_cone(P)

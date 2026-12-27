@@ -11,10 +11,11 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 - `fit_cone` also tries start values that solve for the position of the axis, not only its
   direction. Before: on a very flat cone (full angle 168 degrees) with nine points covering a
-  quarter of the circle, the fit often settled with the axis 7 to 10 degrees off and a residual
-  far above that of the true cone. After: the axis is found to within 0.05 degrees. The fit keeps
-  the old start values too and returns the one with the lowest residual, so its residual is never
-  larger than before; it makes six starts instead of three, so it can take up to twice as long.
+  quarter of the circle, the axis was more than 1 degree off (typically 7 to 10) in 142 of 200
+  trials, with a residual far above that of the true cone. After: in none. The fit keeps the
+  old start values too and returns the one with the lowest residual, so its residual is never larger
+  than before. Some cones that were refused with "half-angle is ~0" are now fitted. The time grows by about
+  a fifth on average, and by up to 2.5 times for a typical cloud of 2000 points.
 
 ### Documentation
 
