@@ -300,8 +300,8 @@ def test_knobs_shown_as_unused_really_do_nothing():
             if sp[letter].get("kind") == "unused":
                 claims.setdefault(name, set()).add(letter)
     assert len(claims) >= 50
-    # 2026-11-15(PR #316 の独立レビュー): 定番の op の 49 本(param_specs.UNUSED_KNOBS)も同じ測り方で確かめる
-    assert sum(len(v) for v in param_specs.UNUSED_KNOBS.values()) == 49
+    # 2026-11-15(PR #316 の独立レビュー): 定番の op(param_specs.UNUSED_KNOBS)も同じ測り方で確かめる。49 → 48 本: sk_sauvola の b は窓を広げるつまみになった(2026-12-27)
+    assert sum(len(v) for v in param_specs.UNUSED_KNOBS.values()) == 48
     assert all(set(v) <= claims.get(n, set()) for n, v in param_specs.UNUSED_KNOBS.items())
     assert not set(param_specs.UNUSED_KNOBS) & set(param_specs.PARAM_SPECS), "手書きの行がある op は PARAM_SPECS の側に書く"
     checked, moved = 0, []

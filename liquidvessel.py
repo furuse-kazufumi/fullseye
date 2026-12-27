@@ -252,8 +252,9 @@ def pour_from_tilt(time_s, length_m, width_m, lip_height_m, initial_depth_m, ome
             "first_pour_s": first}
 
 
-def _bessel_j(m, x, n=128):
-    """J_m(x) from its integral with the trapezoid rule on n points (spectrally accurate for x below about n / 2)."""
+def _bessel_j(m, x):
+    """J_m(x) from its integral with the trapezoid rule; the points grow with x and m, so the error stays at rounding."""
+    n = 128 + int(np.max(np.abs(x))) + int(m)
     t = (np.arange(n) + 0.5) * (math.pi / n)
     x = np.asarray(x, dtype=np.float64)
     return np.mean(np.cos(m * t - x[..., None] * np.sin(t)), axis=-1)
@@ -269,7 +270,8 @@ def _jp_zeros(m, count):
     """The first ``count`` positive zeros of J_m' (bracketed on a grid, then bisected to the last bit)."""
     zeros = []
     step = 0.05
-    x0 = 1e-6 if m > 0 else 0.5        # J_0'(0) = 0 is not a sloshing mode
+    # J_0'(0) = 0 is not a sloshing mode; for m > 0 the first zero lies above m, and nearer 0 J_m' is only rounding
+    x0 = float(m) if m > 0 else 0.5
     f0 = float(_bessel_jp(m, np.array(x0)))
     while len(zeros) < count:
         x1 = x0 + step

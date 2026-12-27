@@ -32,6 +32,7 @@ them. numpy only.
 from __future__ import annotations
 
 import math
+import warnings
 
 import numpy as np
 
@@ -54,25 +55,29 @@ def _finite(v, name, op, lo=None, hi=None, lo_open=False, hi_open=False):
     return x
 
 
-def _rhs(y, b, inv_lc2):
-    x, z, phi, _v = y
+def _rhs(x, z, phi, b, inv_lc2):
     sp = math.sin(phi)
     curv = 2.0 / b + z * inv_lc2 - (sp / x if x > 0.0 else 1.0 / b)   # on the axis sin(phi)/x -> 1/b
-    return np.array([math.cos(phi), sp, curv, math.pi * x * x * sp])  # the 4th is the volume above the depth z
+    return math.cos(phi), sp, curv, math.pi * x * x * sp  # the 4th is the volume above the depth z
 
 
 def _rk4(y, h, b, inv_lc2):
-    k1 = _rhs(y, b, inv_lc2)
-    k2 = _rhs(y + 0.5 * h * k1, b, inv_lc2)
-    k3 = _rhs(y + 0.5 * h * k2, b, inv_lc2)
-    k4 = _rhs(y + h * k3, b, inv_lc2)
-    return y + h / 6.0 * (k1 + 2.0 * k2 + 2.0 * k3 + k4)
+    """One Runge-Kutta step of (x, z, phi, volume); plain floats, about ten times faster here than arrays of four."""
+    x, z, phi, v = y
+    q = 0.5 * h
+    a1, b1, c1, d1 = _rhs(x, z, phi, b, inv_lc2)
+    a2, b2, c2, d2 = _rhs(x + q * a1, z + q * b1, phi + q * c1, b, inv_lc2)
+    a3, b3, c3, d3 = _rhs(x + q * a2, z + q * b2, phi + q * c2, b, inv_lc2)
+    a4, b4, c4, d4 = _rhs(x + h * a3, z + h * b3, phi + h * c3, b, inv_lc2)
+    w = h / 6.0
+    return (x + w * (a1 + 2.0 * a2 + 2.0 * a3 + a4), z + w * (b1 + 2.0 * b2 + 2.0 * b3 + b4),
+            phi + w * (c1 + 2.0 * c2 + 2.0 * c3 + c4), v + w * (d1 + 2.0 * d2 + 2.0 * d3 + d4))
 
 
 def _outline(b, lc, theta, ds, max_steps=2_000_000):
     """Points (s, x, z, phi, volume) from the apex to the contact angle ``theta`` (radians), lengths in the units of ``b``."""
     inv = 0.0 if not math.isfinite(lc) else 1.0 / (lc * lc)
-    y = np.zeros(4)
+    y = (0.0, 0.0, 0.0, 0.0)
     out = [(0.0, 0.0, 0.0, 0.0, 0.0)]
     s = 0.0
     for _ in range(max_steps):
@@ -128,7 +133,8 @@ def drop_profile(volume_ul, contact_angle_deg, surface_tension_mn_m=72.8, delta_
     lc = math.sqrt(gam * 1e-3 / (drho * g)) * 1e3        # mm
 
     def vol_of(b):
-        prof = _outline(b, lc, th, _arc_guess(b, th) / n)
+        # a wide puddle is far shorter than the arc of its apex circle: there the capillary length sizes the step
+        prof = _outline(b, lc, th, min(_arc_guess(b, th), 10.0 * lc) / n)
         return _volume_height_base(prof)[0], prof
 
     # the volume grows with b; bracket it from the cap of the same contact angle, then a safeguarded secant in log-log
@@ -138,7 +144,7 @@ def drop_profile(volume_ul, contact_angle_deg, surface_tension_mn_m=72.8, delta_
     while fhi < 0.0:
         lo, flo, hi = hi, fhi, hi * 2.0
         fhi = math.log(vol_of(hi)[0] / vol)
-        if hi > 1e6 * b_cap:
+        if hi > 1e100 * b_cap:
             raise ValueError("%s: no outline holds %g uL" % (op, vol))
     while flo > 0.0:
         hi, fhi, lo = lo, flo, lo * 0.5
@@ -174,7 +180,7 @@ def _outline_to_depth(b, q, zmax, n_per_b=400, max_len=None):
 
     ``q = 1 / l_c**2`` (0 for no gravity). The step is ``b / n_per_b``."""
     ds = b / n_per_b
-    y = np.zeros(4)
+    y = (0.0, 0.0, 0.0, 0.0)
     pts = [(0.0, 0.0, 0.0)]
     limit = max_len if max_len is not None else 50.0 * max(b, zmax) + 10.0
     s = 0.0
@@ -201,6 +207,14 @@ def _residuals(params, X, Z, zmax):
     return (px - fx) * np.sin(ph) - (pz - fz) * np.cos(ph)
 
 
+def _misfit(params, X, Z, res):
+    """The largest mean residual over a twelfth of the points that follow each other round the drop."""
+    order = np.argsort(np.arctan2(X - params[1], -Z))
+    k = max(4, len(res) // 12)
+    c = np.concatenate([[0.0], np.cumsum(res[order])])
+    return float(np.max(np.abs(c[k:] - c[:-k])) / k)
+
+
 def drop_shape_fit(points_rc_px, baseline, pixel_size_mm, delta_rho_kg_m3=997.0, g_m_s2=_G,
                    max_iterations=50):
     """Contact angle, apex radius and surface tension of a sessile drop from points of its outline in an image -> dict.
@@ -219,7 +233,12 @@ def drop_shape_fit(points_rc_px, baseline, pixel_size_mm, delta_rho_kg_m3=997.0,
     ``surface_tension_interval_mn_m`` (about 95 %, from the covariance of the fit; the upper end can be inf) and
     ``surface_tension_determined`` (the half-width of the interval below 25 % of the value; when False the value is NaN:
     a small drop is a spherical cap whatever its surface tension), ``rms_residual_px``, ``n_points``, ``iterations``.
-    The uncertainties assume independent errors of the points.
+    ``misfit_px`` is the largest mean distance to the fitted outline over a twelfth of the points next to each other: near
+    0 when only noise is left, larger when the drop has another shape.
+    The uncertainties assume independent errors of the points and an exact baseline; a baseline off by a pixel is not in them.
+    Warns when the points do not follow the outline of an axisymmetric drop: ``misfit_px`` above 0.1 px and 0.8 of the RMS, an
+    RMS above 1 px and 2 % of the drop's height, or a Bond number clearly below 0. The angle can then be wrong by tens of
+    degrees (a pinned, tilted or dirty drop): use :func:`drop_contact_angles`.
 
     Raises ValueError for fewer than 8 points, points that are not finite, a baseline above the apex, a pixel size or a
     density difference that is not positive, or an outline that does not reach the baseline.
@@ -301,7 +320,8 @@ def drop_shape_fit(points_rc_px, baseline, pixel_size_mm, delta_rho_kg_m3=997.0,
         return math.degrees(prof[k - 1, 2] + t * (prof[k, 2] - prof[k - 1, 2]))
     theta = angle(p)
     if not math.isfinite(theta):
-        raise ValueError("%s: the fitted outline does not reach the baseline" % op)
+        raise ValueError("%s: the fitted outline does not reach the baseline; is the baseline right, and are points inside "
+                         "the drop (the edge of a highlight) or on the stage among the points?" % op)
     grad = np.zeros(4)
     for k in range(4):
         h = steps[k] * (max(abs(p[k]), 1.0) if k < 3 else 1.0)
@@ -312,6 +332,13 @@ def drop_shape_fit(points_rc_px, baseline, pixel_size_mm, delta_rho_kg_m3=997.0,
     theta_std = float(math.sqrt(max(grad @ cov @ grad, 0.0)))
     sq = float(math.sqrt(max(cov[3, 3], 0.0)))
     # gamma = delta_rho g l_c^2 = delta_rho g pix^2 / q (q in 1/px^2); about 95 % from q +- 1.96 sigma
+    rms = math.sqrt(cost / n)
+    misfit = _misfit(p, X, Z, res)
+    if misfit > max(0.1, 0.8 * rms) or rms > max(1.0, 0.02 * (zb - r0)) or b * b * (q + 1.96 * sq) < -0.05:
+        warnings.warn("%s: the points do not follow the outline of an axisymmetric drop (off by %.2f px along a twelfth of it, "
+                      "%.2f px RMS, Bond number %.3g), so the angle and the surface tension are not to be trusted. Is the "
+                      "baseline right, are all points on the drop, is the stage level? drop_contact_angles needs no such "
+                      "shape" % (op, misfit, rms, b * b * q), stacklevel=2)
     scale = drho * g * (pix * 1e-3) ** 2 * 1e3              # mN/m per (1/q in px^2)
     lo_q, hi_q = q - 1.96 * sq, q + 1.96 * sq
     interval = (scale / hi_q if hi_q > 0 else float("inf"), scale / lo_q if lo_q > 0 else float("inf"))
@@ -323,7 +350,7 @@ def drop_shape_fit(points_rc_px, baseline, pixel_size_mm, delta_rho_kg_m3=997.0,
             "baseline_angle_deg": tilt,
             "apex_radius_mm": b * pix, "bond_number": b * b * q, "capillary_length_mm": lc,
             "surface_tension_mn_m": gamma, "surface_tension_interval_mn_m": (min(interval), max(interval)),
-            "surface_tension_determined": bool(determined), "rms_residual_px": float(math.sqrt(cost / n)),
+            "surface_tension_determined": bool(determined), "rms_residual_px": float(rms), "misfit_px": misfit,
             "n_points": int(n), "iterations": int(it)}
 
 
@@ -359,7 +386,7 @@ def drop_contact_angles(points_rc_px, baseline, fit_height_px=None, method="circ
 
     For a drop that is not axially symmetric (a tilted stage, an uneven or contaminated surface) the two sides differ, and
     an axisymmetric fit cannot show it. Here each side is fitted on its own, on its points within ``fit_height_px`` above
-    the baseline (default: a fifth of the drop's height, at least 6 px). ``method="circle"`` (default) fits a circle to
+    the baseline (default: a fifth of the drop's height, at least 15 px). ``method="circle"`` (default) fits a circle to
     them (it follows a side that bulges out above 90 deg) and takes its tangent where it meets the baseline;
     ``method="polynomial"`` writes the position along the baseline as a polynomial of the height (``order`` 1 to 3; above
     90 deg the band stops at 0.6 of the height of the widest point) and takes the slope at height 0. The angle is
@@ -391,8 +418,10 @@ def drop_contact_angles(points_rc_px, baseline, fit_height_px=None, method="circ
     if len(h) < 8:
         raise ValueError("%s: fewer than 8 points lie above the baseline" % op)
     top = float(h.max())
-    band = _finite(fit_height_px, "fit_height_px", op, lo=0.0, lo_open=True) if fit_height_px is not None else max(0.2 * top, 6.0)
-    axis = float(a[np.argmax(h)])                      # the apex splits the sides
+    band = _finite(fit_height_px, "fit_height_px", op, lo=0.0, lo_open=True) if fit_height_px is not None else max(0.2 * top, 15.0)
+    # the middle of the drop splits the sides; the highest point would not do with a needle in the drop, on one side of it,
+    # or when only the lower part of the outline is given
+    axis = 0.5 * float(a.min() + a.max())
     out = {"baseline_angle_deg": tilt}
     res_all = []
     for side, sel in (("left", a < axis), ("right", a > axis)):
@@ -449,7 +478,8 @@ def drop_baseline_detect(outline_rc_px, min_turn_deg=20.0):
 
     Returns ``baseline_rc_px`` (the two contact points, left first, usable as ``baseline`` in :func:`drop_contact_angles`
     and :func:`drop_shape_fit`), ``baseline_angle_deg`` (counterclockwise on the screen) and ``turn_deg`` (the two
-    corners). Raises ValueError for fewer than 20 points, points that are not finite, or when a side has no corner that
+    corners). Raises ValueError for fewer than 20 points, points that are not finite, an open curve
+    (an outline that runs on along a dark stage), or when a side has no corner that
     turns by ``min_turn_deg``.
     """
     op = "drop_baseline_detect"
@@ -458,6 +488,10 @@ def drop_baseline_detect(outline_rc_px, min_turn_deg=20.0):
         raise ValueError("%s: outline_rc_px must be a finite ordered closed curve (N, 2) with N >= 20" % op)
     n = len(P)
     seg = np.hypot(*np.diff(np.vstack([P, P[:1]]), axis=0).T)
+    if seg[-1] > max(5.0 * float(np.median(seg)), 0.02 * float(seg.sum())):
+        raise ValueError("%s: the outline is open (its ends are %.1f px apart); a stage as dark as the drop joins it, and the "
+                         "outline runs on along the stage. Take a level between the drop and the stage, or pass the baseline "
+                         "yourself" % (op, float(seg[-1])))
     reach = max(4.0, 0.015 * float(seg.sum()))         # look 1.5 % of the outline (at least 4 px) back and forth
     step = max(3, int(round(reach / max(float(np.median(seg)), 1e-9))))
     step = min(step, n // 6)

@@ -5,6 +5,41 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.3.8 — unreleased
+
+### Defaults that changed since 1.3.7
+
+- `sk_sauvola`: `b` was unused; above 0.5 it now widens the window of `a` by `1 + 12 (b - 0.5)`, odd, up to 105 px. **Whoever
+  passed `b` above 0.5 gets another answer**, and on a picture whose shorter side is below the window a ValueError with the
+  sizes (`a = 1, b = 1` needs 105 px). At or below 0.5, the default included, the answer is the same to the last bit. A
+  drawn page with strokes 2 to 18 px thick, ink F score at `a = 1`: 91.0 with 15 px, 99.9 with `b` 0.6, 0.75 and 1 (33, 61,
+  105 px), pixel for pixel what `threshold_sauvola` of scikit-image gives with that window.
+
+### Sessile drops: contact angle and surface tension from the outline (`dropshape`)
+
+- `drop_profile`, `drop_shape_fit`, `drop_contact_angles`, `drop_baseline_detect`, for wettability checks before bonding and
+  coating. The outline agrees with the numbers printed by Bashforth and Adams (1883) to their last digit but one and with a
+  second formulation (the angle as the variable, the volume from the balance of forces) to 1e-8 from 0.01 to 200 uL.
+- On 198 drawn pictures by other authors with known angles (Zenodo 24686695; 150 to 500 px wide drops, 20 to 155 degrees, the
+  baseline from the edge of the stage): `drop_shape_fit` within 0.7 degrees, median at most 0.23; at 170 degrees up to 2.4.
+- On 58 photographs with an instrument's own angles (Zenodo 24289314, needle in the drop, read from the reflection with
+  `drop_contact_angles` over 80 px): single sides differ by 3.7 degrees in the median, up to 17; the means of the 19 pairs of
+  liquid and surface by 2.2 degrees on average, from 24 to 107 degrees.
+- A shape that is no axisymmetric drop is said with a warning (ellipses came out up to 28 degrees wrong), an outline that runs
+  on along a dark stage is refused.
+
+### Background-oriented schlieren (`bos`) and liquid in a vessel (`liquidvessel`)
+
+- `bos_synth`, `bos_measure`, `bos_density_from_temperature`: the shift of a background seen through air of uneven density, and
+  the density back from the shift. 30 K over room air, 0.12 px largest shift: the dip of -0.1118 kg/m^3 is measured back within
+  2 % with optical flow and within 15 % with PIV (16 px windows smooth it).
+- `tank_drain`, `pour_from_tilt`, `slosh_modes`, `slosh_period_fit`: against scipy, the level to 3e-10 m, the poured volume to
+  4e-9, the zeros of J_m' to 1e-10 up to the 100th.
+
+### Colour from a spectrum
+
+- The note of the default D65 curve gives its chromaticity and the colour differences against the CIE table.
+
 ## 1.3.7 — unreleased
 
 ### Lens files: a stop behind a lens no longer cuts the outer ring of the beam

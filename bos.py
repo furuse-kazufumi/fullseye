@@ -29,6 +29,7 @@ numpy only here; the measurement uses the existing flow and PIV functions.
 from __future__ import annotations
 
 import math
+import warnings
 
 import numpy as np
 
@@ -194,6 +195,7 @@ def bos_measure(reference, distorted, object_pixel_size_m, depth_m, background_d
     on the edge of the field, which is taken as the surrounding air; a BOS image fixes the density only up to a
     constant), ``rows_px`` / ``cols_px`` (the centres of the measured grid) and ``method``. The integration assumes the
     field reaches the surrounding air at the edge; a flow that leaves the field makes the edge values wrong.
+    Warns when a patch of the reference has no pattern: the shift there is taken as 0.
     Raises ValueError for images of different shape, values that are not finite, lengths not above 0 or an unknown
     method.
     """
@@ -230,7 +232,15 @@ def bos_measure(reference, distorted, object_pixel_size_m, depth_m, background_d
         rows = np.arange(H, dtype=np.float64)
         cols = np.arange(W, dtype=np.float64)
         h_grid = pix_o
-    if not np.all(np.isfinite(shift)):
+    lost = ~np.all(np.isfinite(shift), axis=0)
+    # no pattern, no measurement: a flat patch of the background gives a shift of 0, which would read as still air
+    k = win if method == "piv" else int(window)
+    small = A[: H // k * k, : W // k * k].reshape(H // k, k, W // k, k)
+    flat = float(np.mean(np.ptp(small, axis=(1, 3)) <= 0.02 * np.ptp(A))) if np.ptp(A) > 0 else 1.0
+    if flat > 0.0 or np.any(lost):
+        warnings.warn("%s: %.0f %% of the %d px patches of the reference have no pattern and %.0f %% of the shifts are not finite; "
+                      "the shift there is taken as 0 (still air), which is a guess. Use a background with dots everywhere"
+                      % (op, 100.0 * flat, k, 100.0 * float(np.mean(lost))), stacklevel=2)
         shift = np.where(np.isfinite(shift), shift, 0.0)
     eps = -shift * pix_b / zd
     g = eps / (depth * K)
