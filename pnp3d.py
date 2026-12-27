@@ -318,6 +318,8 @@ def pnp_pose(points_3d, points_2d, K, refine=True, iters=30):
     再投影 RMS 誤差 [px](小さいほど当てはまりが良い; 対応が正しく K が合っていれば
     画素ノイズ程度)。``refine=False`` で初期姿勢のみ(RANSAC の最小標本など速度優先時)。
 
+    平らな物は、裏返した向きもほぼ同じだけ合い、``rms`` では見分けられない。見分けと誤差が要るなら ``frame_from_marks``。
+
     Raises ValueError: 形状不正 / 6 点未満 / 点数不一致 / 非有限 / 全点が一直線か
         一点(姿勢が定まらない)。
     """

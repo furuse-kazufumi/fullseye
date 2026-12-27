@@ -852,7 +852,14 @@ def collision_free(grasp: Grasp, points, gripper_width=None, finger_len=None, *,
     trials (part 40 to 300 mm wide, sheet 0.5 to 3 mm, gap 0.3 to 2 mm) 50 were answered ``True``, all of them inside
     it: 0 of 2304 with a noise of 0.1 mm or less, 2 of 768 with 0.2 mm, 8 with 0.3 mm and 40 with 0.6 mm, and never a sheet
     of 2 mm or more. A part that is itself a sheet not much thicker than the noise makes the measured noise, and so this
-    length, larger. A neighbour with fewer than about 8 points near the finger, such as a wire, can be missed as well.
+    length, larger. 
+    A rod or wire of 1 mm or less can be missed farther out too, even with many points on it (up to 54 in the
+    trials): with its middle 2.25 to 5 times the noise away, 55 of 312 rods of 0.5 mm and 2 of 192 of 1 mm were
+    missed, none of 120 of 2 or 3 mm. Do not rely on this check for thin wires.
+
+    Pass ``noise`` for thin parts and noisy clouds. Without it the answer is nearly always ``None`` once the noise is more
+    than about 1.1 % of the grasp width (0.033 mm on a plate of 3 mm). With the true noise passed, the same 4608 trials
+    gave 25 wrong ``True``: none with a noise of 0.3 mm or less, 25 of 768 with 0.6 mm.
 
     When no point of the cloud lies in the space of the hand, nothing was checked, and the answer is ``None``
     (unknown), not ``True``: a wrong unit or frame looks the same as a cloud without the part. Pass

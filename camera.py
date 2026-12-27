@@ -707,7 +707,8 @@ def solve_pnp(points3d, uv, K, iters: int = 30, refine: bool = True):
     Flat models: the picture of a small, distant or nearly face-on plane fits two
     poses about equally well (mirrored about the line of sight). Both are refined
     and the one with the lower error is returned; with noise that can still be the
-    wrong one, and ``rms`` does not tell.
+    wrong one, and ``rms`` does not tell. ``frame_from_marks`` gives both poses, says when
+    they cannot be told apart, and adds the error of the pose: use it for flat marks.
 
     Limits (read ``rms``):
 
