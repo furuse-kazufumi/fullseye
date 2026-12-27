@@ -163,3 +163,13 @@ def test_pose_graph_edges_keep_their_python_meaning(monkeypatch):
             assert answers[0] == answers[1]
         else:
             np.testing.assert_allclose(answers[1], answers[0], rtol=2.3e-10, atol=2.3e-10)
+
+
+@pytest.mark.parametrize("size", [1.0, 1e12, 1e161, 1e167])
+@pytest.mark.parametrize("floor", [np.inf, np.nan])
+def test_a_floor_that_is_not_finite_is_refused(size, floor):
+    """Above 1e163 the square of the size overflows, and an infinite floor passed any cost."""
+    kw = dict(size=size, cost_reference=1e299, cost_other=2e299)
+    with pytest.raises(ValueError, match="cost_floor"):
+        compare_fits(np.array([size]), np.array([size]), np.array([0.0]), cost_floor=floor, **kw)
+    assert not compare_fits(np.array([size]), np.array([size]), np.array([0.0]), cost_floor=0.0, **kw)["same"]

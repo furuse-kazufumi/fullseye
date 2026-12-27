@@ -78,6 +78,8 @@ def compare_fits(reference, other, spread, *, size, cost_reference, cost_other, 
         raise ValueError("size must be finite, not negative and at most 1000 times the largest answer (or 1000)")
     size = np.broadcast_to(size, reference.shape)
     limit = float(((ROUNDING * size) ** 2).sum()) if finite else 0.0
+    if not np.isfinite(cost_floor):                     # the limit itself overflows to infinity for sizes above 1e163
+        raise ValueError("cost_floor must be finite, got %g" % cost_floor)
     if finite and not 0.0 <= cost_floor <= limit:
         raise ValueError("cost_floor %g is above what rounding explains, %g" % (cost_floor, limit))
     costs = np.asarray([cost_reference, cost_other], float)
