@@ -22,6 +22,14 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `show`, `fullseye show`: the small pictures of the last results, with one picture in the window | shown | shown from two results on; menu, View, "Always show the small pictures" brings them back |
 | picture window, menu "Copy image" / "Save image…" | without false colours: the original picture | the same, named "Copy only the original picture" / "Save only the original picture…" |
 | copy or picture of a 3-D window with a marked point | without the cross | with it, as in the window; hide the mark to leave it out |
+| 3-D window, place under the mouse or marked, while walking through a mesh; on a plate seen from the side | another point of the same triangle | where the ray through the pixel meets the triangle; on a plate, the nearest point of the line under the mouse |
+| the same: a triangle that reaches behind the eye | not drawn | the part before the eye is drawn and can be pointed at |
+| 3-D window: two points or triangles closer in depth than 1/65536 of the scene | the later one was in front | the nearer one; triangles closer than 32-bit coordinates tell count as one depth |
+| 3-D window, colours between the corners of a triangle while walking | spread evenly over the picture | spread evenly over the triangle |
+| `windows()`, coordinates of a marked 3-D point and of the middle of the view | 7 and 6 digits (1000000.375 became 1000000) | all digits |
+| 3-D window, a mark after new content | the value from before | the value that lies there now, none if no point is there; on a height map also the new height, and no mark where nothing was measured |
+| `show(points, values=...)` in 3-D | values as float32: 100000001 was 100000000, with one colour | float64 and whole numbers stay; so they do in what the window hands on |
+| the same with `labels=True` | numbers above 2147483647 became one, negative ones -1 | every number stays; above 64 bits: refused |
 | "Copy what is visible" of a film | with the buttons and the time line, and the cross under the mouse | the pictures and their captions only |
 | the same of a diagram | with the outline under the mouse | without it |
 | `windows("save", ...)` of a regions window with the regions switched off | the picture had them | without them, as in the window |
