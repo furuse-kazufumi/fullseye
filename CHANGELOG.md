@@ -448,6 +448,8 @@ clockwise on the screen, as in the other rectangle functions; with `-phi` the po
 
 ### Fixed
 
+- Linux and macOS: with a long temporary folder (`TMPDIR`) no window opened, and the caller waited 60 seconds: the path of the socket was longer than the system takes. It is under `/tmp` then.
+- The picture follows while the ends of the colour strip are moving; it was drawn again only when the hand stopped.
 - The public site: about 6,500 links from the pages of the operators to their example programs were broken; they open the file on GitHub now.
 - `xsitk_curv_aniso_diff` could end the whole Python process on a picture without pixels, such as an empty crop. The 14
   `xsitk_*` operators now report an empty picture like other failed calls and do not pass it to SimpleITK.
