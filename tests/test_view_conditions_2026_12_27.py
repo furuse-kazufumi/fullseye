@@ -558,3 +558,26 @@ def test_a_million_regions_answer_while_a_grip_is_dragged():
 def test_the_state_goes_into_json(many):
     json.dumps(C.names(many))
     json.dumps(C.complete(many, "ar"))
+
+
+def test_the_same_regions_as_the_window_of_1_3_5():
+    """217 conditions, answered by the reader the window had before: who is accepted now is answered the same. Refused now, on purpose: a part that
+    compares no column, a number in base 16, a comment. The empty text is no condition, and the window handles it itself."""
+    from pathlib import Path
+    data = json.loads((Path(__file__).parent / "data" / "view_conditions_1_3_5.json").read_text(encoding="utf-8"))
+    table = {k: np.array([math.nan if v is None else v for v in column]) for k, column in data["table"].items()}
+    count, read, now_refused, now_read = len(table["area"]), 0, [], 0
+    with np.errstate(all="ignore"):
+        for text, bits in data["kept"].items():
+            try:
+                kept = C.Condition(text, data["names"]).test(table.__getitem__, count)
+            except ValueError:
+                now_refused += [text] if bits is not None else []
+                continue
+            if bits is None:
+                now_read += 1
+            else:
+                read += 1
+                assert np.array_equal(kept, np.unpackbits(np.frombuffer(bytes.fromhex(bits), np.uint8))[:count].astype(bool)), text
+    assert read >= 170 and now_read >= 15
+    assert set(now_refused) <= {"1 < 2 < area", "area < 300 > 100", "2 * 3 > 5", "area > 0x10", "area > 200 # big", ""}, now_refused
