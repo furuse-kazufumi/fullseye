@@ -265,9 +265,13 @@ def try_picture(name, picture, settings, bits=True):
     function, mode = _kernel("picture", picture.size)
     if function is None or picture.dtype != np.float64 or not picture.size:
         return None
+    try:
+        settings = [float(s) for s in settings]
+    except (TypeError, ValueError):                              # Python words the error, or has a rule for it
+        return None
     out = np.empty(picture.shape if name != "persistence" else picture.shape[1:])
     used, _ = _run("picture", function, mode, name, np.ascontiguousarray(picture).reshape(-1), picture.shape[-2:],
-                   [float(s) for s in settings], out.reshape(-1), bits=bits)
+                   settings, out.reshape(-1), bits=bits)
     return out if used else None
 
 

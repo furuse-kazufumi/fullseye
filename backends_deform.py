@@ -335,6 +335,10 @@ def deform_ffd(v, a, b):
     x = _img(v)
     a = _knob(a)
     b = _knob(b)
+    import native_kernels
+    done = native_kernels.try_picture("deform_ffd", x, (a, b), bits=False)
+    if done is not None:
+        return done
     h, w = x.shape[:2]
     if h < 2 or w < 2:
         return x
@@ -443,6 +447,10 @@ def deform_mls(v, a, b):
     x = _img(v)
     a = _knob(a)
     b = _knob(b)
+    import native_kernels
+    done = native_kernels.try_picture("deform_mls", x, (a, b), bits=False)
+    if done is not None:
+        return done
     h, w = x.shape[:2]
     if h < 2 or w < 2:
         return x

@@ -87,6 +87,10 @@ def tf_log_polar(v, a, b):
     ``b`` adds a rotation offset (an angular shift) to demonstrate rotation ->
     column-shift."""
     x = _img(v)
+    import native_kernels
+    done = native_kernels.try_picture("tf_log_polar", x, (a, b), bits=False)
+    if done is not None:
+        return done
     H, W = x.shape[:2]
     if H < 3 or W < 3:
         return x

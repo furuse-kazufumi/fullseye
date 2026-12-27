@@ -4,17 +4,43 @@
 //! of them: a new kernel is a file in `pictures/` and an entry in [`KERNELS`]. Most were
 //! first written by a local language model and accepted after the same tests as the rest.
 
-#![allow(clippy::needless_range_loop, clippy::too_many_arguments)]
+// The kernels keep the shape of the Python loops that they are compared with.
+#![allow(
+    clippy::if_same_then_else,
+    clippy::manual_clamp,
+    clippy::manual_memcpy,
+    clippy::needless_range_loop,
+    clippy::neg_cmp_op_on_partial_ord,
+    clippy::too_many_arguments
+)]
 
+mod alife_cyclic_ca;
+mod alife_dla;
+mod alife_langton_ant;
+mod alife_lenia;
+mod alife_life_step;
+mod alife_reaction_bz;
+mod alife_sandpile;
+mod alife_turing;
+mod alife_wolfram1d;
+mod aug_barrel;
+mod aug_motion_blur;
+mod aug_rolling_shutter;
+mod aug_vignette;
 mod curvature_flow;
+mod deform_ffd;
+mod deform_mls;
 mod gauss_blur;
 mod gray_scott;
 mod heat_flow;
+mod it_crop_part;
 mod mean_curvature;
 mod merge_moments;
+mod ndimage;
 mod perona_malik;
 mod persistence;
 mod reaction_diffusion;
+mod tf_log_polar;
 mod tv_flow;
 mod tv_structure;
 
@@ -69,8 +95,200 @@ const fn entry(name: &'static str, settings: usize, kernel: Kernel) -> Entry {
     }
 }
 
+/// The settings `a` and `b` of an operator, both 0..1.
+const fn ab(name: &'static str, kernel: Kernel) -> Entry {
+    entry(name, 2, kernel)
+}
+
 /// Every kernel of this form. The settings, in order, stand beside each.
 const KERNELS: &[Entry] = &[
+    ab("aug_vignette", |w, out| {
+        aug_vignette::kernel(
+            w.values,
+            w.height,
+            w.width,
+            w.settings[0],
+            w.settings[1],
+            out,
+        );
+        Ok(())
+    }),
+    ab("alife_cyclic_ca", |w, out| {
+        alife_cyclic_ca::kernel(
+            w.values,
+            w.height,
+            w.width,
+            w.settings[0],
+            w.settings[1],
+            out,
+        );
+        Ok(())
+    }),
+    ab("alife_reaction_bz", |w, out| {
+        alife_reaction_bz::kernel(
+            w.values,
+            w.height,
+            w.width,
+            w.settings[0],
+            w.settings[1],
+            out,
+        );
+        Ok(())
+    }),
+    ab("alife_langton_ant", |w, out| {
+        alife_langton_ant::kernel(
+            w.values,
+            w.height,
+            w.width,
+            w.settings[0],
+            w.settings[1],
+            out,
+        );
+        Ok(())
+    }),
+    ab("alife_life_step", |w, out| {
+        alife_life_step::kernel(
+            w.values,
+            w.height,
+            w.width,
+            w.settings[0],
+            w.settings[1],
+            out,
+        );
+        Ok(())
+    }),
+    ab("alife_wolfram1d", |w, out| {
+        alife_wolfram1d::kernel(
+            w.values,
+            w.height,
+            w.width,
+            w.settings[0],
+            w.settings[1],
+            out,
+        );
+        Ok(())
+    }),
+    ab("alife_turing", |w, out| {
+        alife_turing::kernel(
+            w.values,
+            w.height,
+            w.width,
+            w.settings[0],
+            w.settings[1],
+            out,
+        );
+        Ok(())
+    }),
+    ab("it_crop_part", |w, out| {
+        it_crop_part::kernel(
+            w.values,
+            w.height,
+            w.width,
+            w.settings[0],
+            w.settings[1],
+            out,
+        );
+        Ok(())
+    }),
+    ab("tf_log_polar", |w, out| {
+        tf_log_polar::kernel(
+            w.values,
+            w.height,
+            w.width,
+            w.settings[0],
+            w.settings[1],
+            out,
+        );
+        Ok(())
+    }),
+    ab("aug_rolling_shutter", |w, out| {
+        aug_rolling_shutter::kernel(
+            w.values,
+            w.height,
+            w.width,
+            w.settings[0],
+            w.settings[1],
+            out,
+        );
+        Ok(())
+    }),
+    ab("aug_barrel", |w, out| {
+        aug_barrel::kernel(
+            w.values,
+            w.height,
+            w.width,
+            w.settings[0],
+            w.settings[1],
+            out,
+        );
+        Ok(())
+    }),
+    ab("alife_lenia", |w, out| {
+        alife_lenia::kernel(
+            w.values,
+            w.height,
+            w.width,
+            w.settings[0],
+            w.settings[1],
+            out,
+        );
+        Ok(())
+    }),
+    ab("aug_motion_blur", |w, out| {
+        aug_motion_blur::kernel(
+            w.values,
+            w.height,
+            w.width,
+            w.settings[0],
+            w.settings[1],
+            out,
+        );
+        Ok(())
+    }),
+    ab("alife_dla", |w, out| {
+        alife_dla::kernel(
+            w.values,
+            w.height,
+            w.width,
+            w.settings[0],
+            w.settings[1],
+            out,
+        );
+        Ok(())
+    }),
+    ab("alife_sandpile", |w, out| {
+        alife_sandpile::kernel(
+            w.values,
+            w.height,
+            w.width,
+            w.settings[0],
+            w.settings[1],
+            out,
+        );
+        Ok(())
+    }),
+    ab("deform_ffd", |w, out| {
+        deform_ffd::kernel(
+            w.values,
+            w.height,
+            w.width,
+            w.settings[0],
+            w.settings[1],
+            out,
+        );
+        Ok(())
+    }),
+    ab("deform_mls", |w, out| {
+        deform_mls::kernel(
+            w.values,
+            w.height,
+            w.width,
+            w.settings[0],
+            w.settings[1],
+            out,
+        );
+        Ok(())
+    }),
     // steps
     entry("heat_flow", 1, |w, out| {
         heat_flow::kernel(w.values, w.height, w.width, w.count(0)?, out);

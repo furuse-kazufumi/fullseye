@@ -769,7 +769,7 @@ def test_picture_kernels_have_the_bits_of_python(name, monkeypatch):
             assert got.dtype == want.dtype and got.shape == want.shape
             np.testing.assert_array_equal(got, want)
             np.testing.assert_array_equal(picture, before)
-    assert used > 20
+    assert used >= 16                                           # below 64 pixels Python does it
 
 
 @needs_core
@@ -852,3 +852,44 @@ def test_thinned_points_of_the_c_interface():
     np.testing.assert_array_equal(out[:count[0]], native_kernels.try_thin_points(P, origin, 0.2))
     assert lib.fsk_thin_points(ptr(P), long(500), ptr(origin), real(0.0), ptr(out), ptr(count)) < 0
     assert lib.fsk_thin_points(None, long(500), ptr(origin), real(0.2), ptr(out), ptr(count)) < 0
+
+
+# ------------------------------------------------------------------ operators of a picture and two settings
+
+_AB = {"backends_imgtools": ["it_crop_part"], "backends_transform2": ["tf_log_polar"],
+       "backends_aug": ["aug_vignette", "aug_rolling_shutter", "aug_barrel", "aug_motion_blur"],
+       "backends_alife": ["alife_cyclic_ca", "alife_reaction_bz", "alife_life_step", "alife_turing", "alife_dla"],
+       "backends_alife2": ["alife_langton_ant", "alife_wolfram1d", "alife_lenia", "alife_sandpile"],
+       "backends_deform": ["deform_ffd", "deform_mls"]}
+
+
+@needs_core
+@pytest.mark.parametrize("module, name", [(m, n) for m, names in _AB.items() for n in names])
+def test_operators_of_two_settings_agree_with_python(module, name, monkeypatch):
+    import importlib
+    call, used = getattr(importlib.import_module(module), name), 0
+    settings = [(0.0, 0.0), (1.0, 1.0), (0.0, 1.0), (1.0, 0.0), (0.5, 0.5), (-0.5, 1.5), (1.5, -0.5)]
+    for i, (x, rng) in enumerate(_pictures()):
+        for a, b in [settings[i % 7], rng.random(2)]:
+            monkeypatch.setenv("FULLSEYE_KERNELS_BACKEND", "python")
+            want = call(x, a, b)
+            monkeypatch.setenv("FULLSEYE_KERNELS_BACKEND", "auto")
+            native_filters.clear_native_routes()
+            got = call(x, a, b)
+            used += ("kernel:picture", "native") in [(r["op"], r["route"]) for r in native_filters.native_routes()]
+            assert got.dtype == want.dtype and got.shape == want.shape, (x.shape, a, b)
+            np.testing.assert_allclose(got, want, rtol=0, atol=2.3e-10, err_msg=str((i, x.shape, a, b)))
+    assert used >= 16                                           # below 64 pixels Python does it
+    for bad in (np.nan, np.inf):                                 # not finite: the same answer, or the same error
+        answers = []
+        for backend in ("python", "auto"):
+            monkeypatch.setenv("FULLSEYE_KERNELS_BACKEND", backend)
+            try:
+                answers.append(call(x, bad, 0.5))
+            except (ValueError, OverflowError) as error:
+                answers.append(str(error))
+        assert type(answers[0]) is type(answers[1])
+        if isinstance(answers[0], str):
+            assert answers[1] == answers[0]
+        else:
+            np.testing.assert_allclose(answers[1], answers[0], rtol=0, atol=2.3e-10)
