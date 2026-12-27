@@ -1,0 +1,30 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">frame_tree — POSETREE <code style="color:#22d3bf">tree</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>データ種</b>: <code style="color:#22d3bf">table</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>呼び出し</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.frame_tree(poses, *, unit=None, root=None, max_gap=None, on_mismatch=&#x27;refuse&#x27;)</code> (実装を直接呼ぶなら <code style="color:#22d3bf">import posetree; posetree.frame_tree(poses, *, unit=None, root=None, max_gap=None, on_mismatch=&#x27;refuse&#x27;)</code>、台帳から引くなら <code style="color:#22d3bf">opsposetree.get(&quot;frame_tree&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: なし(CPU 参照実装のみ)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
+<p>姿勢の組を、名前でたどれる座標の木にまとめる。</p>
+<p><code style="color:#22d3bf">poses</code>: <code style="color:#22d3bf">frame_pose</code> で作った姿勢の並び。<code style="color:#22d3bf">unit</code>: 木の長さの単位(省けない。姿勢ごとの単位から直す)。向きはどちらで渡してもよい(「カメラを手先から」と「手先をカメラから」は同じつなぎ)。</p>
+<p><b>動く座標</b>は、同じ組を <code style="color:#22d3bf">time</code> つきで 2 つ以上渡す。時刻は組ごとに全部違う事。その時は <code style="color:#22d3bf">root</code>(動かない座標の名前、例 <code style="color:#22d3bf">&quot;base&quot;</code>)も必ず言う。時刻の間は、<code style="color:#22d3bf">root</code> に近い方の座標から見た遠い方の座標の、位置を直線・回転を球面で補間する。見る側で道すじが変わる(台から見て真っすぐな動きは、手先から見ると曲がる)ので、姿勢を渡す向きや順番では決めない。<code style="color:#22d3bf">max_gap</code> [秒] を超えて空いた所は <code style="color:#22d3bf">frame_lookup</code> が補間を断る。</p>
+<p>木にならない時:</p>
+<p style="margin:2px 0 2px 12px">• 同じ組を 2 回(時刻なし)入れて食い違う、または輪になる → <code style="color:#22d3bf">on_mismatch=&quot;refuse&quot;</code>(既定)は、食い違いの大きさを書いた <code style="color:#22d3bf">ValueError</code>。<code style="color:#22d3bf">&quot;report&quot;</code> は、後から来た方を道に使わず、<code style="color:#22d3bf">mismatches</code> に <code style="color:#22d3bf">{of, seen_from, through, length, deg}</code> を入れて返す(平均はしない)。丸めの差で合う輪は食い違いに数えない</p>
+<p style="margin:2px 0 2px 12px">• 同じ組で、同じ値(丸めの差だけ)なら 1 つにまとめる。ただし誤差は、言っている方を取る</p>
+<p style="margin:2px 0 2px 12px">• つながっていない座標があってもよい。その間をたずねた時に <code style="color:#22d3bf">frame_lookup</code> が断る</p>
+<p>返り値: <code style="color:#22d3bf">{kind, unit, root, frames, links, mismatches, max_gap}</code>。<code style="color:#22d3bf">links</code> は <code style="color:#22d3bf">{of, seen_from, samples}</code> の並び。</p>
+<p>Example::</p>
+<p>tree = frame_tree([base_hand, hand_camera, camera_part], unit=&quot;mm&quot;)</p>
+<p>part = frame_lookup(tree, of=&quot;part&quot;, seen_from=&quot;base&quot;)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>
+<p style="margin:2px 0 2px 12px">• サンプルデータ カタログ(DL URL / ライセンス) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。</p>
+<p style="margin:2px 0 2px 12px">• 演算子の来歴・参考文献 — この op 族の元になった研究/手法の出典。</p>
+<p style="margin:2px 0 2px 12px">• アルゴリズムの正典(著者・年)と用途は上記<b>ファミリ使い方ガイド</b>に記載。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">実行できる例(この op を実際に呼ぶ検証済みサンプル)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:robot_frames_error">robot_frames_error</a> — <code style="color:#22d3bf">py -3.11 examples/robot_frames_error.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">型が繋がる次の op(<code style="color:#22d3bf">table</code> を入力に取れる)</h3>
+<p><a style="color:#22d3bf" href="opposetree:frame_pose_as">frame_pose_as</a> · <a style="color:#22d3bf" href="opposetree:frame_lookup">frame_lookup</a> · <a style="color:#22d3bf" href="opposetree:frame_hand_eye">frame_hand_eye</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同カテゴリ(<code style="color:#22d3bf">tree</code>)</h3>
+<p><a style="color:#22d3bf" href="opposetree:frame_lookup">frame_lookup</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: posetree.py — POSETREE operator registry. この per-op ノートは <code style="color:#22d3bf">tools/opdocs.py md</code> が自動生成(手編集しない)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

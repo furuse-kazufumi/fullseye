@@ -1,0 +1,49 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">mt_items — SPC <code style="color:#22d3bf">mt</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">table</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.mt_items(table: &#x27;dict&#x27;, good: &#x27;list[int]&#x27;, bad: &#x27;list[int]&#x27;, items: &#x27;str | list[str] | None&#x27; = None, turned: &#x27;bool | None&#x27; = None, shrink: &#x27;float | None&#x27; = None, periods: &#x27;dict | None&#x27; = None, repeats: &#x27;int&#x27; = 20, most_missing: &#x27;float&#x27; = 0.05, most_items: &#x27;int | None&#x27; = None) -&gt; &#x27;dict&#x27;</code> (to call the implementation directly, <code style="color:#22d3bf">import mtmethod; mtmethod.mt_items(table: &#x27;dict&#x27;, good: &#x27;list[int]&#x27;, bad: &#x27;list[int]&#x27;, items: &#x27;str | list[str] | None&#x27; = None, turned: &#x27;bool | None&#x27; = None, shrink: &#x27;float | None&#x27; = None, periods: &#x27;dict | None&#x27; = None, repeats: &#x27;int&#x27; = 20, most_missing: &#x27;float&#x27; = 0.05, most_items: &#x27;int | None&#x27; = None) -&gt; &#x27;dict&#x27;</code>; from the registry, <code style="color:#22d3bf">opsspc.get(&quot;mt_items&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
+<p>Which features tell bad parts from good ones: gain in SN ratio of using each, from an orthogonal array.</p>
+<p>Every item is a factor with the levels *used* and *not used*. For each run of the array the distances of the bad parts are computed with the items of that run and put into the larger-the-better SN ratio; the gain of an item is the mean with it minus the mean without it. A positive gain says that the bad parts stand out more when the item is used.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>table, good, items, turned, shrink, periods, most_missing</p>
+<p>As in <code style="color:#22d3bf">mt_space</code>.</p>
+<p>bad : list of int</p>
+<p>Numbers of the bad parts. The gains are about these; a kind of fault that is not among them has no say, nor has a part that is far from all</p>
+<p>good ones in an item without a spread: it is unknown whatever is chosen (<code style="color:#22d3bf">notes</code> says how many).</p>
+<p>repeats : int</p>
+<p>So often the gains are computed again from samples drawn anew (with repetition), to see which signs hold; 5 or more.</p>
+<p>most_items : int, optional</p>
+<p>With more items than this <code style="color:#22d3bf">ValueError</code> before the work begins, with the time it would take. Default 600.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
+<p>dict</p>
+<p><code style="color:#22d3bf">item</code>, <code style="color:#22d3bf">gain</code> (dB, largest first), <code style="color:#22d3bf">sn_used</code>, <code style="color:#22d3bf">sn_unused</code> and <code style="color:#22d3bf">steady</code> (share of the repeats with the same sign of the gain); <code style="color:#22d3bf">use</code></p>
+<p>(a gain above 0 in at least 9 of 10 repeats; or all items, when these together have an SN ratio more than 1 dB higher) and <code style="color:#22d3bf">drop</code> (the others),</p>
+<p><code style="color:#22d3bf">unsure</code> (those in <code style="color:#22d3bf">drop</code> that do have a gain above 0, but not</p>
+<p>steadily; the textbooks would use them); <code style="color:#22d3bf">array</code> (L4, L8, L16 as published, then L32, L64, ... by the</p>
+<p>same rule; the items stand on the columns that no pair of items disturbs), <code style="color:#22d3bf">runs</code> (yes/no table) with <code style="color:#22d3bf">run_sn</code>; <code style="color:#22d3bf">sn_all</code>, <code style="color:#22d3bf">sn_use</code> (all</p>
+<p>items, and those in <code style="color:#22d3bf">use</code>); <code style="color:#22d3bf">samples</code> (numbers of the <code style="color:#22d3bf">good</code> and <code style="color:#22d3bf">bad</code> parts it is based on), <code style="color:#22d3bf">left_out</code>, <code style="color:#22d3bf">missing</code> and <code style="color:#22d3bf">notes</code>.</p>
+<p>An empty input raises <code style="color:#22d3bf">ValueError</code>.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Notes</h4>
+<p>An item that is alike in good and bad parts can still have a gain, when it goes along with a useful one: it tells what the useful one should have been. With many items (more than about 30) chance lets useless ones through as well.</p>
+<p>To check a choice, give the whole answer to <code style="color:#22d3bf">mt_optimize</code> as *items*, with other samples: <code style="color:#22d3bf">f = mt_items(t, good[::2], bad[::2])</code>, then <code style="color:#22d3bf">mt_optimize(t, good[1::2], bad[1::2], items=f)</code>. With the same samples it says so in <code style="color:#22d3bf">notes</code>: the numbers are too good then.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Examples</h4>
+<p>&gt;&gt;&gt; import numpy as np</p>
+<p>&gt;&gt;&gt; r = np.random.default_rng(1); x = r.normal(size=(60, 4)); x[50:, 0] += 5</p>
+<p>&gt;&gt;&gt; f = mt_items({k: x[:, j] for j, k in enumerate(&quot;abcd&quot;)}, good=range(1, 51), bad=range(51, 61))</p>
+<p>&gt;&gt;&gt; f[&quot;use&quot;], f[&quot;array&quot;]</p>
+<p>([&#x27;a&#x27;], &#x27;L8&#x27;)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>
+<p style="margin:2px 0 2px 12px">• Sample-data catalog (download URLs / licences) — 2-D uses skimage.data (BSD/public domain) plus synthetic images; 3-D lists download URLs for real data sources (Stanford, PDS, …).</p>
+<p style="margin:2px 0 2px 12px">• Operator provenance and references — the sources of the research/methods this op family came from.</p>
+<p style="margin:2px 0 2px 12px">• The canonical algorithm (author, year) and its uses are named in the <b>family usage guide</b> above.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Runnable examples (verified samples that actually call this op)</h3>
+<p style="margin:2px 0 2px 12px">• (none yet)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ops the type connects to (they accept <code style="color:#22d3bf">table</code> as input)</h3>
+<p><a style="color:#22d3bf" href="opspc:mt_space">mt_space</a> · <a style="color:#22d3bf" href="opspc:mt_distance">mt_distance</a> · <a style="color:#22d3bf" href="opspc:mt_limit">mt_limit</a> · <a style="color:#22d3bf" href="opspc:mt_ranges">mt_ranges</a> · <a style="color:#22d3bf" href="opspc:mt_optimize">mt_optimize</a> · <a style="color:#22d3bf" href="opspc:msa_anova_table">msa_anova_table</a> · <a style="color:#22d3bf" href="opspc:msa_gauge_rr">msa_gauge_rr</a> · <a style="color:#22d3bf" href="opspc:msa_bias_linearity">msa_bias_linearity</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Same category (<code style="color:#22d3bf">mt</code>)</h3>
+<p><a style="color:#22d3bf" href="opspc:spc_mt_unit_space">spc_mt_unit_space</a> · <a style="color:#22d3bf" href="opspc:spc_mt_distance">spc_mt_distance</a> · <a style="color:#22d3bf" href="opspc:spc_mt_sn_ratio">spc_mt_sn_ratio</a> · <a style="color:#22d3bf" href="opspc:mt_space">mt_space</a> · <a style="color:#22d3bf" href="opspc:mt_distance">mt_distance</a> · <a style="color:#22d3bf" href="opspc:mt_limit">mt_limit</a> · <a style="color:#22d3bf" href="opspc:mt_ranges">mt_ranges</a> · <a style="color:#22d3bf" href="opspc:mt_optimize">mt_optimize</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: mtmethod.py — SPC operator registry. This per-op note is generated by <code style="color:#22d3bf">tools/opdocs.py md</code> (do not hand-edit).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

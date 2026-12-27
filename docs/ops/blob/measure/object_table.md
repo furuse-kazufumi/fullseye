@@ -5,10 +5,10 @@ category: measure
 in: labels2d
 out: table
 gpu: なし
-examples: [object_table_select]
+examples: [bridges_to_other_tools, mt_good_bad, object_table_select]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.6  # fullseye lib version this note was generated for
+version: 1.3.7  # fullseye lib version this note was generated for
 ---
 
 # object_table — BLOB `measure` op
@@ -83,6 +83,8 @@ Examples
 
 ## 実行できる例(この op を実際に呼ぶ検証済みサンプル)
 
+- [bridges_to_other_tools](../../../../examples/bridges_to_other_tools.py) — `py -3.11 examples/bridges_to_other_tools.py`
+- [mt_good_bad](../../../../examples/mt_good_bad.py) — `py -3.11 examples/mt_good_bad.py`
 - [object_table_select](../../../../examples/object_table_select.py) — `py -3.11 examples/object_table_select.py`
 
 ## 型が繋がる次の op(`table` を入力に取れる)

@@ -17,6 +17,7 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">visible_fraction</code>: その姿勢で場面の点と合った所の割合。<code style="color:#22d3bf">viewpoint</code> を渡した時はカメラから見えるはずの面のうち、渡さない時はモデルの全部の点のうち(片側だけなら多くて半分ほど)</p>
 <p><code style="color:#22d3bf">found</code> は間違う事がある: 同じ太さの円柱や同じ大きさの箱など、見える所がよく似た別の物は見分けられない。<code style="color:#22d3bf">refine=False</code> では 4 つとも入らない(投票だけの前からの答え)。</p>
 <p>★回転対称な物体(球・円柱・平板)は姿勢が一意に決まらない —— 対称の分だけ別の答えが同じ票を取る。照合が外れたとき(仮説が 1 つも立たない)は <code style="color:#22d3bf">rmse</code> が inf、<code style="color:#22d3bf">votes</code> が 0。</p>
+<p><code style="color:#22d3bf">viewpoint</code> は場面の座標でのカメラの位置で、外部パラメータの t ではない。<code style="color:#22d3bf">ppf_model</code> の答えを渡す 2 段の形(<code style="color:#22d3bf">find_surface_pose(scene, model, viewpoint=...)</code>)では <code style="color:#22d3bf">surface_match</code> の <code style="color:#22d3bf">viewpoint</code> として効き、答えに入る物もそちらの説明による。</p>
 <p>空の入力(<code style="color:#22d3bf">model_points</code> が 0 要素)は <code style="color:#22d3bf">ValueError</code>。拒否(<code style="color:#22d3bf">ValueError</code>): 点群が (N, 3) でない、モデル点が 5 個未満、場面の点群が空。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>
 <p style="margin:2px 0 2px 12px">• Sample-data catalog (download URLs / licences) — 2-D uses skimage.data (BSD/public domain) plus synthetic images; 3-D lists download URLs for real data sources (Stanford, PDS, …).</p>

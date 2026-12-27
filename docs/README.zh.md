@@ -82,7 +82,7 @@ lang: zh-CN
 
 这里的数字都不是手写的: `tools/gen_trust_block.py` 根据 `docs/` 中的测量数据(`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`)生成本节,若本节与数据不一致,`tests/test_trust_block.py` 就会失败。每个数字都附有测量时的版本和日期。
 
-**回归测试 47,694 个** — 包含在 1.3.6 中,commit `196acc7d75`,2026-12-27 用 `pytest --collect-only` 统计。数量取决于环境中安装的可选后端。
+**回归测试 50,382 个** — 包含在 1.3.7 中,commit `0aebbbd940`,2026-12-28 用 `pytest --collect-only` 统计。数量取决于环境中安装的可选后端。
 
 ### 新增一个算子时,有哪些检查会验证它
 
@@ -106,16 +106,16 @@ lang: zh-CN
 
 ### 验证阶段
 
-102 项能力按验证方式分类的数量(`docs/maturity.json`,由 `tools/gen_maturity.py` 从当前代码树(pyproject 版本 1.3.6)生成;阶段定义见 [MATURITY.md](MATURITY.md))。
+102 项能力按验证方式分类的数量(`docs/maturity.json`,由 `tools/gen_maturity.py` 从当前代码树(pyproject 版本 1.3.7)生成;阶段定义见 [MATURITY.md](MATURITY.md))。
 
 | 阶段 | 含义 | 能力 |
 |---|---|---|
 | `research-prototype` | 已实现,但测试或可运行的示例尚不齐全 | 0 |
-| `verified-synthetic` | 已用合成真值自动验证 | 92 |
-| `validated-public-real-data` | 使用公开实测数据的示例在检查中实际运行 | 10 |
+| `verified-synthetic` | 已用合成真值自动验证 | 93 |
+| `validated-public-real-data` | 使用公开实测数据的示例在检查中实际运行 | 9 |
 | `validated-hardware` | 已在实机上验证(仅在接受外部报告时) | 0 |
 
-517 个示例中,检查实际运行的有 512 个。
+522 个示例中,检查实际运行的有 517 个。
 
 ### 各版本的算子数
 
@@ -137,9 +137,9 @@ lang: zh-CN
 | 1.1.0 | 2026-11-12 | 3,838 | 2,874 | 1,017 | 315 | 28,758 |
 | 1.2.0 | 2026-11-26 | 3,853 | 2,889 | 1,017 | 318 | 32,138 |
 | 1.3.0 | 2026-12-17 | 3,853 | 2,889 | 1,017 | 318 | 38,162 |
-| 1.3.4 | 2026-12-26 | 3,856 | 2,892 | 1,017 | 318 | 41,714 |
 | 1.3.5 | 2026-12-28 | 3,871 | 2,907 | 1,017 | 318 | 45,352 |
 | 1.3.6 | 2026-12-30 | 3,938 | 2,974 | 1,017 | 318 | 47,694 |
+| 1.3.7 | 2027-01-01 | 3,965 | 3,001 | 1,017 | 318 | 50,382 |
 
 - 0.1.0–0.1.8 的 HALCON 对应数 323 是当时的记录值;自 0.1.9 起按修订后的计数方法为 979(并非新增了 656 个实现)。
 - 0.2.0 首次将类型化台账纳入索引: 918 → 1,942 是计数口径的变化,并非新的实现(台账自 0.1.6 起就存在,但在索引之外)。
@@ -562,16 +562,16 @@ lang: zh-CN
 
 ## 查找算子
 
-共有 **3,944 篇算子说明**(调用形式、类型契约、HALCON 对应、参考文献、来源)与 **73 篇族指南**。按维度的入口:
+共有 **3,971 篇算子说明**(调用形式、类型契约、HALCON 对应、参考文献、来源)与 **73 篇族指南**。按维度的入口:
 
-**实测覆盖**: 演化算子 947/947、类型化台账 2974/2974、单行门面 `fullseye.<名称>` 846/1720 —— **门面侧仅覆盖一半**。
+**实测覆盖**: 演化算子 947/947、类型化台账 3001/3001、单行门面 `fullseye.<名称>` 858/1759 —— **门面侧仅覆盖一半**。
 
-**内容实测**: 3944 篇中，附有可运行示例的 **3872** 篇(72 篇没有)，用法说明 120 字以上的 **3754** 篇(190 篇仅一行)。结构(调用形式、类型、可衔接算子)3944 篇全有。
+**内容实测**: 3971 篇中，附有可运行示例的 **3888** 篇(83 篇没有)，用法说明 120 字以上的 **3781** 篇(190 篇仅一行)。结构(调用形式、类型、可衔接算子)3971 篇全有。
 
 | 维度 | 算子数 | 入口 |
 |---|---:|---|
 | `2d` | 964 | [INDEX](ops/2d/INDEX.md) |
-| `drive` | 750 | [INDEX](ops/drive/INDEX.md) |
+| `drive` | 765 | [INDEX](ops/drive/INDEX.md) |
 | `optics` | 508 | [INDEX](ops/optics/INDEX.md) · [guide](ops/optics/guides/optics_imaging.md) |
 | `3d` | 400 | [INDEX](ops/3d/INDEX.md) |
 | `math` | 119 | [INDEX](ops/math/INDEX.md) · [guide](ops/math/guides/math_metrology.md) |
@@ -580,11 +580,11 @@ lang: zh-CN
 | `annotate` | 51 | [INDEX](ops/annotate/INDEX.md) · [guide](ops/annotate/guides/figure_annotation.md) |
 | `oned` | 49 | [INDEX](ops/oned/INDEX.md) |
 | `mv` | 47 | [INDEX](ops/mv/INDEX.md) · [guide](ops/mv/guides/machine_vision_classics.md) |
+| `spc` | 47 | [INDEX](ops/spc/INDEX.md) |
 | `gfx2d` | 44 | [INDEX](ops/gfx2d/INDEX.md) |
 | `tomography` | 44 | [INDEX](ops/tomography/INDEX.md) |
 | `generative` | 42 | [INDEX](ops/generative/INDEX.md) · [guide](ops/generative/guides/generative_art.md) |
 | `imgmetrics` | 42 | [INDEX](ops/imgmetrics/INDEX.md) · [guide](ops/imgmetrics/guides/image_difference_metrics.md) |
-| `spc` | 41 | [INDEX](ops/spc/INDEX.md) |
 | `shape2d` | 38 | [INDEX](ops/shape2d/INDEX.md) · [guide](ops/shape2d/guides/shape_description_2d.md) |
 | `symbol` | 33 | [INDEX](ops/symbol/INDEX.md) · [guide](ops/symbol/guides/symbol_reading.md) |
 | `calib` | 29 | [INDEX](ops/calib/INDEX.md) · [guide](ops/calib/guides/camera_calibration.md) |
@@ -627,6 +627,7 @@ lang: zh-CN
 | `planeconv` | 7 | [INDEX](ops/planeconv/INDEX.md) |
 | `codematch` | 6 | [INDEX](ops/codematch/INDEX.md) · [guide](ops/codematch/guides/robust_code_matching.md) |
 | `converge` | 6 | [INDEX](ops/converge/INDEX.md) · [guide](ops/converge/guides/convergent_computation.md) |
+| `posetree` | 6 | [INDEX](ops/posetree/INDEX.md) |
 | `videocube` | 6 | [INDEX](ops/videocube/INDEX.md) · [guide](ops/videocube/guides/videocube.md) |
 | `residue` | 5 | [INDEX](ops/residue/INDEX.md) |
 | `solidconv` | 5 | [INDEX](ops/solidconv/INDEX.md) |
@@ -892,9 +893,9 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 
 <!-- docmap:start -->
 
-## 文档地图 — 共 365 篇
+## 文档地图 — 共 366 篇
 
-完整地图，确保**没有任何文档无法从索引到达**(`docs/ops/` 下的 3,944 篇算子说明与 73 篇族群指南从上面的「查找算子」进入; 文章见 [articles/](articles/README.md))。**正文多为日语。**
+完整地图，确保**没有任何文档无法从索引到达**(`docs/ops/` 下的 3,971 篇算子说明与 73 篇族群指南从上面的「查找算子」进入; 文章见 [articles/](articles/README.md))。**正文多为日语。**
 
 **Getting started**(13)
 
@@ -1037,7 +1038,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 | [`ARTICLE_GPU_SHAPEMATCH.md`](ARTICLE_GPU_SHAPEMATCH.md) | 記事材料: 形状マッチングを GPU に載せる —— 勾配方向スコアの conv2d 定式化 _(ja)_ |
 | [`FULLSEYE_OP_ARTICLE_SPEC.md`](FULLSEYE_OP_ARTICLE_SPEC.md) | Fullseye op カタログ画像・専用記事 仕様書(第 2 陣企画書) _(ja)_ |
 
-**Other**(279)
+**Other**(280)
 
 | 文档 | 内容 |
 |---|---|
@@ -1142,6 +1143,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 | [`TYPE_CONNECTIVITY.md`](TYPE_CONNECTIVITY.md) | 型のつながり ―― 全型の役割と処置 _(ja)_ |
 | [`UNIFIED_API_REQUIREMENTS.en.md`](UNIFIED_API_REQUIREMENTS.en.md) | Fullseye Unified Interface — Requirements Specification (v0.1, 2026-08-18) |
 | [`VALIDATION_CONTRIBUTING.en.md`](VALIDATION_CONTRIBUTING.en.md) | Reporting validation on real hardware or real data |
+| [`VIEWER_PROTOCOL.md`](VIEWER_PROTOCOL.md) | How one talks to the result windows |
 | [`WINDOW_KINDS.md`](WINDOW_KINDS.md) | The kinds of windows, and how to add one |
 | [`capabilities/align-and-stack.md`](capabilities/align-and-stack.md) | 位置を合わせて重ねる _(ja)_ |
 | [`capabilities/beamforming-and-range-doppler.md`](capabilities/beamforming-and-range-doppler.md) | 配列で方向を測り、距離と速度を分ける _(ja)_ |

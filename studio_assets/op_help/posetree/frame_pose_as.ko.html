@@ -1,0 +1,23 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">frame_pose_as — POSETREE <code style="color:#22d3bf">pose</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>데이터 종류</b>: <code style="color:#22d3bf">table</code> → <code style="color:#22d3bf">matrix</code></p>
+<p style="margin:2px 0 2px 12px">• <b>호출</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.frame_pose_as(pose, layout=None, *, unit=None, quaternion=None, order=None, angle_unit=None)</code>(구현을 직접 호출하려면 <code style="color:#22d3bf">import posetree; posetree.frame_pose_as(pose, layout=None, *, unit=None, quaternion=None, order=None, angle_unit=None)</code>, 원장에서 가져오려면 <code style="color:#22d3bf">opsposetree.get(&quot;frame_pose_as&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: 없음(CPU 참조 구현만)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
+<p>자세를 다른 프로그램이 쓰는 숫자(행렬, 쿼터니언, 6개 값)로 씁니다.</p>
+<p>&gt; 아래 상세 설명은 원문입니다 —— 요약과 제목은 번역되어 있습니다.</p>
+<p><code style="color:#22d3bf">frame_pose</code> の逆。<code style="color:#22d3bf">layout</code>・<code style="color:#22d3bf">unit</code>・<code style="color:#22d3bf">quaternion</code>・<code style="color:#22d3bf">order</code>・<code style="color:#22d3bf">angle_unit</code> の意味も同じで、要る物は必ず言う。返り値は <code style="color:#22d3bf">&quot;matrix&quot;</code> が (4,4)、<code style="color:#22d3bf">&quot;rotation_translation&quot;</code> が <code style="color:#22d3bf">(R, t)</code>、ほかは 6 か 7 個の数。</p>
+<p>四元数は w ≥ 0 の側で返す。角 3 つの書き方では、真ん中の角が特異な所(<code style="color:#22d3bf">xyz</code> なら ±90°)だと残りの 2 つが決まらないので断る。断るのは特異な所から 5e-7 rad(0.00003°)以内だけ: 単精度の丸めでもそれだけずれるので、残りの 2 つは丸めを読んだ数になる。その外でも、近いほど最初と最後の角は姿勢の誤差に敏感になる(誤差 ÷ 特異な所からの角)。共分散のある姿勢で、その標準偏差が 10° を超える時は <code style="color:#22d3bf">RuntimeWarning</code>。3 つを合わせた向きは、その時も正しい。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>
+<p style="margin:2px 0 2px 12px">• 샘플 데이터 카탈로그(DL URL / 라이선스) —— 2-D 는 skimage.data(BSD/public)+ 합성, 3-D 는 실데이터 소스(Stanford/PDS 등)의 DL URL.</p>
+<p style="margin:2px 0 2px 12px">• 연산자의 내력·참고문헌 —— 이 연산자 족의 바탕이 된 연구/기법의 출처.</p>
+<p style="margin:2px 0 2px 12px">• 알고리즘의 정전(저자·연도)과 용도는 위의 <b>패밀리 사용 가이드</b>에 적혀 있습니다.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">실행 가능한 예제(이 연산자를 실제로 호출하는 검증된 샘플)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:robot_frames_error">robot_frames_error</a> — <code style="color:#22d3bf">py -3.11 examples/robot_frames_error.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">타입이 이어지는 다음 연산자(<code style="color:#22d3bf">matrix</code> 를 입력으로 받는 것)</h3>
+<p><a style="color:#22d3bf" href="opposetree:frame_pose">frame_pose</a> · <a style="color:#22d3bf" href="opposetree:frame_from_marks">frame_from_marks</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">같은 카테고리(<code style="color:#22d3bf">pose</code>)</h3>
+<p><a style="color:#22d3bf" href="opposetree:frame_pose">frame_pose</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: posetree.py — POSETREE 연산자 레지스트리. 이 op 노트는 <code style="color:#22d3bf">tools/opdocs.py md</code> 가 자동 생성합니다(직접 편집하지 마세요).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

@@ -1,4 +1,4 @@
-# SPC operator help — 41 ops in 11 categories
+# SPC operator help — 47 ops in 11 categories
 
 自動生成(`tools/opdocs.py toc`)。フォルダ階層 `docs/ops/spc/<category>/<op>.md` を走査。
 
@@ -28,9 +28,9 @@
 
 [msa_anova_table](msa/msa_anova_table.md) · [msa_attribute_agreement](msa/msa_attribute_agreement.md) · [msa_bias_linearity](msa/msa_bias_linearity.md) · [msa_gauge_rr](msa/msa_gauge_rr.md)
 
-### mt (3)
+### mt (9)
 
-[spc_mt_distance](mt/spc_mt_distance.md) · [spc_mt_sn_ratio](mt/spc_mt_sn_ratio.md) · [spc_mt_unit_space](mt/spc_mt_unit_space.md)
+[mt_distance](mt/mt_distance.md) · [mt_items](mt/mt_items.md) · [mt_limit](mt/mt_limit.md) · [mt_optimize](mt/mt_optimize.md) · [mt_ranges](mt/mt_ranges.md) · [mt_space](mt/mt_space.md) · [spc_mt_distance](mt/spc_mt_distance.md) · [spc_mt_sn_ratio](mt/spc_mt_sn_ratio.md) · [spc_mt_unit_space](mt/spc_mt_unit_space.md)
 
 ### multivariate (1)
 

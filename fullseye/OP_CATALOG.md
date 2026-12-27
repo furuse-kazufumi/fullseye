@@ -13,7 +13,7 @@ Fullseye は説明可能な古典/幾何ビジョンの Physical-AI ツールキ
 
 ## Worked examples(用途 → 使う op の実例=推奨組合せの手本)
 
-### 2-D 画像/信号/幾何(508 例)
+### 2-D 画像/信号/幾何(513 例)
 
 **workflow**
 - **結果を窓に出して見せる(PNG・途中の段・2 枚を左右に並べる)** — 画像や結果を窓に出し、次の結果で入れ替え、名前と場所をつけた 2 つの窓を左右に並べ、パイプラインの途中の段を見せて、まとめて閉じる。画面の無い所では何も開かず、画像がそのまま渡ることを自己検査する。 `py -3.11 examples/show_in_windows.py`
@@ -31,7 +31,12 @@ Fullseye は説明可能な古典/幾何ビジョンの Physical-AI ツールキ
 - **精度ユニオン型ストレージ(PrecisionUnion)を N-D の実データ様式で使う** — ラベルボリューム(無損失)と深度ボリューム(atol 量子化)をタイル別最小ビット深さで保持し、メモリ比・save/load のファイル比・遅延アフィン連鎖の一致を数値で確かめる。高エントロピー画像では勝たないことも同じ場で示す(honest な境界)。 `py -3.11 examples/precision_union_volume.py`
 - **imgevolve quickstart — 全ワークフローを 1 ファイルで** — レジストリ→型付き手組みパイプライン→ゲノム復号→タスク採点→進化ドライバ→codegen + 差分テスト(約 1.5 分、repo root から実行)。 `py -3.11 examples/quickstart.py`
 - **やりたいことを 6 言語で書いて同じ op にたどり着く(RAG の入口)** — fullseye.search_ops で「エッジ検出 / edge detection / 边缘检测 / 에지 검출 / Kantenerkennung / 邊緣」と「ノイズ除去」を 6 言語で引き、全言語で意味の合う op が上位 8 件に入ること、返った op を呼んで段差で応答が最大・雑音の標準偏差が下がることを確かめる(grep では 0 件の言葉でも引ける)。 `py -3.11 examples/find_ops_by_meaning.py`
+- **良品と不良品の見本から、効く特徴量と合否の範囲を決める(MT 法)** — 長さと幅の釣り合いが崩れた部品を混ぜた絵を作り、object_table で測って mt_optimize に良品と不良品の番号を渡す。効いた特徴量の順、距離の境、列ごとの範囲と、取り分けた見本で落とした良品・見逃した不良の数を並べて読む。 `py -3.11 examples/mt_good_bad.py`
 - **写真の全部の部品を 1 つの表に測り、条件の文で選び、見本から条件の案を出す** — 硬貨の写真を 2 値化して番号を付け、object_table で面積・円形度・向き・明るさを 1 行 1 部品で測る。object_select に area > 1000 and circularity > 0.85 のような文を渡して選び、落ちた部品ごとの理由を読む。object_suggest は良品と不良品の番号から条件の案を出し、見本が少ない時は偶然かもしれないと言う。 `py -3.11 examples/object_table_select.py`
+- **1 回の検査を、OpenCV・Excel・注釈の道具・ロボットへ渡す** — OpenCV の画像を受け取り、部品を見つけて測り、結果を Excel の表、COCO・YOLO・CVAT のファイル、ROS 2 のロボットが受け取る文にする。書いたファイルは読み戻して、同じである事を確かめる。相手の道具は要らない。 `py -3.11 examples/bridges_to_other_tools.py`
+- **部品を測って判定し、結果を 1 つの形で工場のシステムへ渡す** — 良品・穴の大きすぎる物・部品の無い画像の 3 枚を測り、判定し、同じ形の結果にして MQTT で送る。受け手がいない間は手元にたまり、検査は止まらない。同じ結果を Excel 用の CSV にも書く。 `py -3.11 examples/inspection_result_to_factory.py`
+- **カメラで見つけた部品を、ロボットの台から見た姿勢にし、手先のずれを言う** — 校正板からカメラと手先の関係を出し、部品の印から部品の姿勢を出し、台 → 手先 → カメラ → 部品 を木にまとめる。部品を台から見た姿勢と誤差の合計、一番効く姿勢を答え、真値と 20,000 回のふらしで確かめる。計算だけで、実機は動かさない。 `py -3.11 examples/robot_frames_error.py`
+- **ロボットの腕(UR5e)が傾いた紙に文字を書く計算** — 文字を線にし、傾いた紙に置き、ペンを持つ 6 軸の腕の関節角を道筋全体で選ぶ。関節角から戻した線と元の線のずれ、紙からの浮き、関節の速さ、紙・床・腕自身とのすき間を測る。計算だけで、実機は動かさない。 `py -3.11 examples/arm_writes_text.py`
 - **硬貨を 1 枚クリックして、その 1 枚だけのマスクと特徴量を出す** — 硬貨の写真でクリックした点(marked=x,y)をそのまま blob_select_at に渡し、その硬貨だけのマスクと、blob_features(only=...) で 1 行だけの特徴量の表を得る。向きは angle_wrap(period=180) で ±90 度に直す。マスクからは region_select_at、枠の一覧からは polygon_select_at と points_in_polygon でも同じ答えになる。--show --wait 60 で写真を窓に出し、本物のクリックを待つ。 `py -3.11 examples/click_select_region.py`
 - **外観検査の「測る前」の 3 段(照明を戻す / 位置を合わせる / タイルの地図にする)** — 検査ラインが寸法や欠陥を測る手前に必ず入る 3 段(aoi 族 3 op)を、真値を植えた合成ラインで一巡する。★既知の cos⁴ ビネット(隅が中心の 0.196 倍)+ 暗電流 0.05 は flat_field_correct で 最大相対誤差 1.8e-16 まで戻るが、**dark を省くと 2.3e-01 までしか戻らず**隅/中心の比は 真値 0.1209 に対し 0.4867 のまま —— 絵は破綻しないので目では合格に見えて数字だけ狂う。★register_image は整数 (3,5) px を残差 0.000000 で、副画素 (2.5,-1.5) px を誤差 0.0000 px で 回収する一方、回転 5 度では残差 0.6537 で **consistent=False** を返す(小さい並進として 返りはするが、合っていないと分かる量が一緒に出る)。★周期 8 px の市松は peak_ratio 1.0000 で ambiguous=True になるが、**縞は ambiguous=False のまま** —— peak_ratio は離れた 2 番目の『山』を見る量で、縞が作るのは『尾根』だから数えられない(正直な限界として門に固定)。★tiled_map は分解可能な平均をタイル統計から全体平均へ誤差 0.0e+00 で戻し、70px を 16px 角で 割った端数 9 枚を黙って捨てない。捨てる指定をしたときだけ dropped_tiles=9 / covered_fraction=0.8359 として返り値に残る。 `py -3.11 examples/aoi_frontend_tour.py`
 
@@ -877,9 +882,9 @@ Fullseye は説明可能な古典/幾何ビジョンの Physical-AI ツールキ
 
 ## Operators by family(族 → カテゴリ、全 op)
 
-_計 3944 ops / 65 families。並びとノートの在り処は `docs/ops/INDEX.md` と同じ(ノート = `docs/ops/<族>/<カテゴリ>/<op>.md`)。台帳族の op は `fs.ledger.<op>` で呼ぶ。_
+_計 3971 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.md` と同じ(ノート = `docs/ops/<族>/<カテゴリ>/<op>.md`)。台帳族の op は `fs.ledger.<op>` で呼ぶ。_
 
-族の一覧: **2d** 964 · **3d** 400 · **fit** 4 · **math** 119 · **optics** 508 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 41 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 750 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **annotate** 51 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 29 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 11 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 38 · **piv** 29 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
+族の一覧: **2d** 964 · **3d** 400 · **fit** 4 · **math** 119 · **optics** 508 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 47 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 765 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 51 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 29 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 11 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 38 · **piv** 29 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
 
 ### 2d(964 ops / 49 categories)
 
@@ -3550,7 +3555,7 @@ _計 3944 ops / 65 families。並びとノートの在り処は `docs/ops/INDEX.
 #### flyvision / tuning(1)
 - `fly_dsi` `signal → table` GPU: なし — Direction-selectivity index and preferred direction from tuning responses. · 例: `poc_fly_vision`
 
-### spc(41 ops / 11 categories)
+### spc(47 ops / 11 categories)
 
 #### spc / anomaly_eval(7)
 - `anomaly_image_auroc` `signal × signal → table` GPU: なし — Image-level AUROC from one anomaly score per image and a good/defective label per image (``table``). · 例: `anomaly_eval_metrics`, `poc_ai_built_inspection_scored`, `poc_good_sample_variation_model`, `poc_patch_anomaly`
@@ -3584,7 +3589,13 @@ _計 3944 ops / 65 families。並びとノートの在り処は `docs/ops/INDEX.
 - `msa_bias_linearity` `table → table` GPU: なし — 基準値に対する偏りと、その基準値依存(直線性)(``table``)。 · 例: `poc_measurement_system_analysis`
 - `msa_gauge_rr` `table → table` GPU: なし — 分散分析法によるゲージ R&R(``table``)。 · 例: `poc_measurement_system_analysis`
 
-#### spc / mt(3)
+#### spc / mt(9)
+- `mt_distance` `table × table → table` GPU: なし — The table with the Mahalanobis distance of every part from the unit space as a further column, ``md_sq``. · 例: `mt_good_bad`
+- `mt_items` `table → table` GPU: なし — Which features tell bad parts from good ones: gain in SN ratio of using each, from an orthogonal array.
+- `mt_limit` `table → table` GPU: なし — The limit of ``md_sq`` above which a part is dropped, from the cost of a missed bad part or the share of good parts to lose.
+- `mt_optimize` `table → table` GPU: なし — From good and bad samples to a condition: useful features, the limit of the distance, ranges, and what each of them gets wrong. · 例: `mt_good_bad`
+- `mt_ranges` `table → table` GPU: なし — A low and a high limit for single features with the least loss on good and bad samples, as a condition for :func:`object_select`.
+- `mt_space` `table → table` GPU: なし — The unit space of the MT method: what good parts look like, as mean, spread and correlation of their features.
 - `spc_mt_distance` `matrix → table` GPU: なし — Score observations against an MT-method unit space. · 例: `poc_mt_hidden_fault`, `poc_spc`
 - `spc_mt_sn_ratio` `signal → table` GPU: なし — Larger-the-better SN ratio of abnormal-sample distances, in decibels. · 例: `poc_spc`
 - `spc_mt_unit_space` `matrix → table` GPU: なし — Build an MT-method unit space from known-good observations. · 例: `poc_mt_hidden_fault`, `poc_spc`
@@ -3709,7 +3720,7 @@ _計 3944 ops / 65 families。並びとノートの在り処は `docs/ops/INDEX.
 #### vx / suppress(1)
 - `vx_nonmax_suppression` `image2d → image2d` GPU: なし — 非極大の抑制(3.39 節)。画素 (x, y) は、窓の中で**自分より前(上の行と、同じ行の左)の隣には ≥、後ろの隣には >** の ときだけ残る(REQ-0337)。平らな頂上が 1 画素だけ残るのはこの非対称のため。*mask* の非ゼロ画素は比べず、そのまま残す (他の画素の比較にも使わない、REQ-0336)。抑制した画素は U8 なら 0、S16 なら INT16_MIN(REQ-0335)。窓の外にはみ出す隣は比べない。 · 例: `gallery_openvx_spec_values`
 
-### drive(750 ops / 57 categories)
+### drive(765 ops / 58 categories)
 
 名前は運転だが、中身は**物理シミュレーションとロボットの PoC の台帳**: 運転(コース・交通・判断・CARLA / CommonRoad)に加え、触覚(tac*)・peg-in-hole(peg*)・研磨(polish)・研削(grind)・切削(cutting)・粉体(granular / scoop)・粉末 X 線回折(pxrd)・球技(ball / puck)などがカテゴリとして同居している。カテゴリ名で引くこと。
 
@@ -3727,6 +3738,23 @@ _計 3944 ops / 65 families。並びとノートの在り処は `docs/ops/INDEX.
 - `vda5050_check` `table → table` GPU: なし — VDA 5050 の order の**構造の規則**を検査する(公式 JSON スキーマとは別の、自前の第 2 実装)。 · 例: `poc_agv_fleet`
 - `vda5050_order` `table → table` GPU: なし — 1 台の計画(マスの列)を VDA 5050 の order(dict)にする。待ちは除き、マスの中心をノードにする。 · 例: `poc_agv_fleet`
 - `warehouse_grid` `入力なし → any` GPU: なし — 棚の列と通路でできた倉庫の格子(True = 走れる)。 · 例: `poc_agv_fleet`
+
+#### drive / armkin(15)
+- `arm_clearance` `table × matrix → table` GPU: なし — Smallest gap between a robot arm, taken as thick rods, and a sheet, the floor and itself; negative = goes through. · 例: `arm_writes_text`
+- `arm_fk` `table × signal → table` GPU: なし — Forward kinematics of a robot arm: position and orientation of every joint and of the tool tip. · 例: `arm_writes_text`
+- `arm_from_dh` `matrix → table` GPU: なし — Robot arm from a table of Denavit-Hartenberg parameters, one row ``(theta_offset, d, a, alpha)`` per joint.
+- `arm_from_urdf` `any → table` GPU: なし — Robot arm from a URDF: the joints in a row between two links (``revolute``, ``continuous``, ``prismatic``, ``fixed``).
+- `arm_ik` `table × matrix → table` GPU: なし — Inverse kinematics in closed form: all joint angles (up to 8 sets) that bring the tool tip to a pose.
+- `arm_ik_numeric` `table × matrix → table` GPU: なし — Inverse kinematics by search, for any robot arm in a row (7 joints, sliding joints): one set of joint values, or none.
+- `arm_ik_pen` `table × points × vector → table` GPU: なし — Inverse kinematics for a pen: the tip at each point, the pen along ``direction``, turned about itself as it likes.
+- `arm_jacobian` `table × signal → matrix` GPU: なし — Jacobian of the tool tip, 6 x n: joint speeds to the speed of the tip (rows 0-2, m/s) and its turning (3-5, rad/s).
+- `arm_manipulability` `table × signal → table` GPU: なし — How close a robot arm is to a singular position, where some direction of motion is lost.
+- `arm_path` `table × points × vector → table` GPU: なし — Joint angles over time for a pen along a path: the branch of the inverse is chosen for the whole path at once. · 例: `arm_writes_text`
+- `arm_path_error` `table × matrix × points → table` GPU: なし — How far the drawn line is from the wanted one, in mm: joint angles put back through the forward kinematics. · 例: `arm_writes_text`
+- `arm_preset` `入力なし → table` GPU: なし — Robot arm of a real type from the published figures of its maker: ``"ur5e"`` (Universal Robots, 6 joints). · 例: `arm_writes_text`
+- `arm_with_tool` `table × scalar → table` GPU: なし — The same arm with a pen or another straight tool: the tip moves to ``offset_m + length_m * direction``. · 例: `arm_writes_text`
+- `arm_writing_path` `any × matrix → table` GPU: なし — Path of a pen tip in space for strokes on a sheet of paper, with the pen lifted between the strokes. · 例: `arm_writes_text`
+- `text_strokes` `any × scalar → table` GPU: なし — A line of text as strokes for a pen: polylines in metres, x to the right, y up from the base line. · 例: `arm_writes_text`
 
 #### drive / ball(33)
 - `aic_from_rss` `入力なし → scalar` GPU: なし — 最小二乗の残差平方和から赤池情報量規準 AIC = n ln(RSS/n) + 2k(ガウス雑音、分散は最尤で推定、定数項は落とす)。 同じデータに当てた模型どうしの**差**だけに意味がある(絶対値は尺度と n に依る)。n ≤ k・RSS ≤ 0・非有限は ValueError (RSS = 0 は AIC = −∞ で、模型選択の問いが立たない)。 · 例: `poc_video_physics_consistency`
@@ -4881,6 +4909,20 @@ _計 3944 ops / 65 families。並びとノートの在り処は `docs/ops/INDEX.
 - `mesh_from_shape` `table → mesh` GPU: なし — 箱・球・円柱・平面の板を、置いた場所と向きのままメッシュにする。
 - `mesh_revolve_polygon` `table → mesh` GPU: なし — 穴つきの多角形を軸のまわりに回して、閉じたメッシュにする(回転体)。
 
+### posetree(6 ops / 3 categories)
+
+#### posetree / measure(2)
+- `frame_from_marks` `points × keypoints × matrix → table` GPU: なし — 形の分かる印の点と、その画像の点から、部品の姿勢を残差と共分散つきで出す。 · 例: `robot_frames_error`
+- `frame_hand_eye` `table × table → table` GPU: なし — カメラの取り付け位置(手目校正)を、残差と共分散つきで出す。手先のカメラにも、据え置きのカメラにも使う。 · 例: `robot_frames_error`
+
+#### posetree / pose(2)
+- `frame_pose` `matrix → table` GPU: なし — 姿勢を 1 つ、どの座標をどこから見た物か・書き方・単位を言って、決まった形の辞書にする。 · 例: `robot_frames_error`
+- `frame_pose_as` `table → matrix` GPU: なし — 姿勢の辞書を、よその書き方(行列・四元数・6 要素)の数に書き出す。 · 例: `robot_frames_error`
+
+#### posetree / tree(2)
+- `frame_lookup` `table → table` GPU: なし — 座標 ``of`` を座標 ``seen_from`` から見た姿勢を、木の道をたどって答える。誤差の合計と、一番効く姿勢も。 · 例: `robot_frames_error`
+- `frame_tree` `table → table` GPU: なし — 姿勢の組を、名前でたどれる座標の木にまとめる。 · 例: `robot_frames_error`
+
 ### annotate(51 ops / 8 categories)
 
 #### annotate / compose(3)
@@ -5482,7 +5524,7 @@ _計 3944 ops / 65 families。並びとノートの在り処は `docs/ops/INDEX.
 - `lowpass` `signal → signal` GPU: なし — Butterworth low-pass (scipy, zero-phase, in second-order sections). *cutoff* must be inside ``(0, rate/2)``; an out-of-Nyquist cutoff raises instead of passing the signal through. A signal too short for zero-phase filtfilt also raises (the message names the exact minimum) instead of silently coming back unfiltered. · 例: `degenerate_inputs`, `gallery2d_texture_freq`, `optics_four_f_processor`, `signal_filter`
 - `peak_subbin` `signal × indices → signal` GPU: なし — Peak position **between** samples — the vertex of a fit through 3 points. · 例: `poc_multibeam_bathymetry`, `poc_print_registration`, `poc_web_roll_periodicity`
 - `point_spectrum` `positions → table` GPU: なし — Periodogram of **event positions** — defects, impacts, counts, arrivals. · 例: `poc_web_roll_periodicity`, `type_connectivity_tour`
-- `quantize` `signal → signal` GPU: なし — Scalar quantiser with the error model stated, plus optional dither. · 例: `poc_cold_chain_excursion`, `poc_solar_el_inspection`
+- `quantize` `signal → signal` GPU: なし — Scalar quantiser with the error model stated, plus optional dither. · 例: `arm_writes_text`, `poc_cold_chain_excursion`, `poc_solar_el_inspection`
 - `resample` `signal → signal` GPU: あり(許可リスト) — Resample a signal to *new_rate* (Fourier method). · 例: `poc_driving_school`
 - `rms` `signal → measurement` GPU: なし — RMS level. Scalar for the whole signal, or a framewise array when *frame* is given (a vibration/energy envelope over time). · 例: `lens_design_demo`, `lightfield_depth`, `poc_battery_electrode_breathing`, `poc_bilateral_asymmetry`, `poc_bump_coplanarity`, `poc_cad_scan_deviation`, `poc_calipers_under_illusion`, `poc_camera_calibration`, `poc_cd_spin_joint`, `poc_dimensional_inspection`, `poc_exoplanet_transit`, `poc_fabric_defect`, `poc_focus_stacking`, `poc_fourier_ptychography`, `poc_lens_solves_afocal`, `poc_panorama_drift`, `poc_print_registration`, `poc_river_surface_velocity`, `poc_screw_thread_metrology`, `poc_shape_from_polarization`, `poc_solar_limb_darkening`, `poc_strain_history`, `poc_surface_roughness`, `poc_symmetry_restoration`, `poc_table_tennis_bounce`, `poc_tacscalib_sphere_lut`, `poc_tacsim_elastic_membrane`, `poc_tacsim_marker_shear`, `poc_thermal_radiometry`, `poc_weld_bead_profile`, `profile_shape_inspection`
 - `signal_features` `signal → table` GPU: なし — A compact acoustic/vibration feature vector for anomaly detection: ``rms``, ``peak``, ``crest_factor``, ``zcr``, ``spectral_centroid`` (Hz), ``peak_freq`` (Hz), ``bandwidth`` (Hz). All finite — a NaN / Inf sample raises ``ValueError`` rather than producing NaN features (an empty signal too, since 2026-10-12; it used to give zeros). · 例: `gallery_oned_audio_funct`
@@ -5747,7 +5789,7 @@ _計 3944 ops / 65 families。並びとノートの在り処は `docs/ops/INDEX.
 - `line_features` `matrix → table` GPU: なし — Measure straight line segments: length, middle, direction and distance from the origin, one value per segment.
 - `line_parallel_pairs` `matrix → table` GPU: なし — The pairs of parallel line segments, with their distance and how far they lie side by side. · 例: `select_contours_and_lines`
 - `line_select` `matrix → table` GPU: なし — Select line segments by length, direction or position, for example ``"length > 40 and angle_deg in [80, 100]"``. · 例: `select_contours_and_lines`
-- `select_rows` `table → table` GPU: なし — Which rows of a table satisfy a condition, and why the others do not. · 例: `select_contours_and_lines`
+- `select_rows` `table → table` GPU: なし — Which rows of a table satisfy a condition, and why the others do not. · 例: `mt_good_bad`, `select_contours_and_lines`
 
 ### piv(29 ops / 7 categories)
 
@@ -5807,7 +5849,7 @@ _計 3944 ops / 65 families。並びとノートの在り処は `docs/ops/INDEX.
 #### blob / measure(3)
 - `blob_features` `labels2d → table` GPU: なし — 物体ごとの形の特徴量を、**鍵ごとに 1 本の配列**で返す。 · 例: `click_select_region`, `group_parts`, `poc_am_thermal_to_ct`, `poc_bone_trabecular_thickness`, `poc_bump_coplanarity`, `poc_compendial_particle_microscopy`, `poc_dense_bubble_count`, `poc_fresco_craquelure`, `poc_gear_tooth_metrology`, `poc_leaf_disease_area`, `poc_metal_grain_size`, `poc_nuclei_ploidy`, `poc_particle_sizing`, `poc_particle_tracking`, `poc_peg_insertion_tactile`, `poc_print_warpage_risk`, `poc_pv_thermal_survey`, `poc_real_coin_metrology`, `poc_real_sem_metal_layer`, `poc_rotation_invariance_audit`, `poc_sea_ice_concentration`, `poc_sem_wafer_defect_edge_bias`, `poc_solar_el_inspection`, `poc_solder_fillet_aoi`, `poc_traffic_counting`, `poc_vessel_network`, `poc_weld_radiograph_porosity`, `poc_wound_area_tracking`
 - `object_items` `入力なし → table` GPU: なし — The dictionary of the items that :func:`object_table` measures: meaning, unit, range and smallest size of each.
-- `object_table` `labels2d → table` GPU: なし — Measure every region of a picture or a volume: one row per region, one column per item, from area to texture. · 例: `object_table_select`
+- `object_table` `labels2d → table` GPU: なし — Measure every region of a picture or a volume: one row per region, one column per item, from area to texture. · 例: `bridges_to_other_tools`, `mt_good_bad`, `object_table_select`
 
 #### blob / select(8)
 - `blob_select` `labels2d → labels2d` GPU: なし — 特徴量が ``[vmin, vmax]`` に入る物体だけ残す(**番号は 1 から振り直す**)。 · 例: `poc_particle_sizing`, `poc_pipe_wall_loss`, `poc_pv_thermal_survey`, `poc_solar_el_inspection`, `poc_weld_radiograph_porosity`

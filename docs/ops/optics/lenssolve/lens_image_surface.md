@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_lens_solves_afocal]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.6  # fullseye lib version this note was generated for
+version: 1.3.7  # fullseye lib version this note was generated for
 ---
 
 # lens_image_surface — OPTICS `lenssolve` op
@@ -21,8 +21,8 @@ version: 1.3.6  # fullseye lib version this note was generated for
 
 像面を曲面にした処方を返す: 光線はこの面と交わり、スポット・OPD・MTF はこの面で測る(``table``)。
 
-*R* is the radius of the image surface (mm; ``inf`` flat; positive: centre of curvature to the right, in the
-direction the light travels) or the string ``"petzval"`` for :func:`lens_petzval_radius`; *k* its conic constant. The
+*R* is the radius of the image surface (mm; ``inf`` flat; positive: centre of curvature farther along the
+light, which is to the right unless the light has met an odd number of mirrors) or the string ``"petzval"`` for :func:`lens_petzval_radius`; *k* its conic constant. The
 paraxial image (its position on the axis, its height) does not depend on it. A flat ``R`` with ``k != 0`` is refused.
 
 Example::

@@ -1,0 +1,57 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">mt_space — SPC <code style="color:#22d3bf">mt</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">table</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.mt_space(table: &#x27;dict&#x27;, good: &#x27;list[int] | None&#x27; = None, items: &#x27;str | list[str] | None&#x27; = None, turned: &#x27;bool | None&#x27; = None, shrink: &#x27;float | None&#x27; = None, periods: &#x27;dict | None&#x27; = None, most_missing: &#x27;float&#x27; = 0.05) -&gt; &#x27;dict&#x27;</code> (die Implementierung direkt: <code style="color:#22d3bf">import mtmethod; mtmethod.mt_space(table: &#x27;dict&#x27;, good: &#x27;list[int] | None&#x27; = None, items: &#x27;str | list[str] | None&#x27; = None, turned: &#x27;bool | None&#x27; = None, shrink: &#x27;float | None&#x27; = None, periods: &#x27;dict | None&#x27; = None, most_missing: &#x27;float&#x27; = 0.05) -&gt; &#x27;dict&#x27;</code>; aus dem Register: <code style="color:#22d3bf">opsspc.get(&quot;mt_space&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
+<p>Der Einheitsraum der MT-Methode: Mittelwert, Streuung und Korrelation der Merkmale guter Teile.</p>
+<p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>table : dict</p>
+<p>One row per part, as <code style="color:#22d3bf">object_table</code> gives it, or any mapping of names to columns of numbers.</p>
+<p>good : list of int, optional</p>
+<p>Numbers (<code style="color:#22d3bf">label</code>) of the good parts. Default: all rows are good.</p>
+<p>items : str, list or dict, optional</p>
+<p>Items to use, or the answer of <code style="color:#22d3bf">mt_items</code> (its <code style="color:#22d3bf">use</code>). Default: all numbers of the table without places and angles.</p>
+<p>turned : bool, optional</p>
+<p><code style="color:#22d3bf">True</code>: the parts lie in any direction, leave out items that change with it. As in <code style="color:#22d3bf">object_suggest</code>.</p>
+<p>shrink : float, optional</p>
+<p>How far the correlation is drawn towards none, 0 to 1. Default 0 with at least three good parts per item, otherwise the share by Ledoit and</p>
+<p>Wolf, and a note.</p>
+<p>periods : dict, optional</p>
+<p>Period of columns that are angles, for example <code style="color:#22d3bf">{&quot;turn&quot;: 360}</code>. Those of <code style="color:#22d3bf">object_table</code> are known.</p>
+<p>most_missing : float</p>
+<p>An item that a larger share of the good parts lacks is left out (never for a single part). One missing value leaves a part without a distance.</p>
+<p>With 1 no item goes for that reason. On a real table (SECOM, 590 items) 0.05 left 11 % of the good parts without a distance, 0.2 left 38 %.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
+<p>dict</p>
+<p><code style="color:#22d3bf">items</code> (those in use), <code style="color:#22d3bf">mean</code>, <code style="color:#22d3bf">std</code>, <code style="color:#22d3bf">corr</code>, <code style="color:#22d3bf">inv_corr</code>, <code style="color:#22d3bf">n</code>, <code style="color:#22d3bf">p</code>, <code style="color:#22d3bf">shrink</code>, <code style="color:#22d3bf">periods</code>, <code style="color:#22d3bf">centres</code> (mean direction of each angle: it is measured from there);</p>
+<p><code style="color:#22d3bf">md_sq</code> of the good parts (mean <code style="color:#22d3bf">(n - 1) / n</code>), <code style="color:#22d3bf">md_sq_new</code> (of each good part measured by the others: what new good parts will have,</p>
+<p>larger than 1; <code style="color:#22d3bf">nan</code> when the others are all alike there, so that nothing measures it);</p>
+<p><code style="color:#22d3bf">suspects</code> (good samples far from most others, perhaps bad ones: <code style="color:#22d3bf">label</code>, <code style="color:#22d3bf">md_sq</code>, <code style="color:#22d3bf">item</code>; <code style="color:#22d3bf">checked</code> False: could not be told; nothing is removed), <code style="color:#22d3bf">watch</code> (items that are not</p>
+<p>in the distance, and from where on a value is unlike all good parts), <code style="color:#22d3bf">units</code>,</p>
+<p><code style="color:#22d3bf">left_out</code> (item to reason), <code style="color:#22d3bf">missing</code> (item to the share of the good parts that lack it, also for items in use), <code style="color:#22d3bf">constant</code> (items with a</p>
+<p>single value among the good parts) and <code style="color:#22d3bf">notes</code>. An empty input or fewer than</p>
+<p>5 good parts raise <code style="color:#22d3bf">ValueError</code>.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Notes</h4>
+<p>What happens to difficult items, always with a reason in <code style="color:#22d3bf">left_out</code>: a value that is the same in all good parts has no spread; an item that repeats another (correlation above 0.9995) or follows from the others would make the correlation unsolvable, the first one stays; an item that many good parts lack goes (*most_missing*), otherwise the parts without a value go. An angle is measured from the mean direction, so that -179 and 179 are 2 apart; when the good parts lie in every direction it goes.</p>
+<p>The method of the adjoint matrix (MTA) is not offered: for every solvable matrix it is the same distance times the determinant, and for a matrix that lacks two or more ranks the adjoint is zero.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Examples</h4>
+<p>&gt;&gt;&gt; import numpy as np</p>
+<p>&gt;&gt;&gt; r = np.random.default_rng(0); a = r.normal(size=60)</p>
+<p>&gt;&gt;&gt; s = mt_space({&quot;length&quot;: 50 + a, &quot;weight&quot;: 9 + 0.2 * a + 0.05 * r.normal(size=60), &quot;holes&quot;: np.zeros(60)})</p>
+<p>&gt;&gt;&gt; s[&quot;items&quot;], round(s[&quot;md_sq_mean&quot;] * 60, 6), list(s[&quot;left_out&quot;])</p>
+<p>([&#x27;length&#x27;, &#x27;weight&#x27;], 59.0, [&#x27;holes&#x27;])</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
+<p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
+<p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>
+<p style="margin:2px 0 2px 12px">• Der kanonische Algorithmus (Autor, Jahr) und seine Anwendungen stehen im <b>Familienleitfaden</b> oben.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführbare Beispiele (verifizierte Samples, die diesen Operator wirklich aufrufen)</h3>
+<p style="margin:2px 0 2px 12px">• (noch keine)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Typkompatible Folge-Operatoren (nehmen <code style="color:#22d3bf">table</code> als Eingabe)</h3>
+<p><a style="color:#22d3bf" href="opspc:mt_distance">mt_distance</a> · <a style="color:#22d3bf" href="opspc:mt_items">mt_items</a> · <a style="color:#22d3bf" href="opspc:mt_limit">mt_limit</a> · <a style="color:#22d3bf" href="opspc:mt_ranges">mt_ranges</a> · <a style="color:#22d3bf" href="opspc:mt_optimize">mt_optimize</a> · <a style="color:#22d3bf" href="opspc:msa_anova_table">msa_anova_table</a> · <a style="color:#22d3bf" href="opspc:msa_gauge_rr">msa_gauge_rr</a> · <a style="color:#22d3bf" href="opspc:msa_bias_linearity">msa_bias_linearity</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Gleiche Kategorie (<code style="color:#22d3bf">mt</code>)</h3>
+<p><a style="color:#22d3bf" href="opspc:spc_mt_unit_space">spc_mt_unit_space</a> · <a style="color:#22d3bf" href="opspc:spc_mt_distance">spc_mt_distance</a> · <a style="color:#22d3bf" href="opspc:spc_mt_sn_ratio">spc_mt_sn_ratio</a> · <a style="color:#22d3bf" href="opspc:mt_distance">mt_distance</a> · <a style="color:#22d3bf" href="opspc:mt_items">mt_items</a> · <a style="color:#22d3bf" href="opspc:mt_limit">mt_limit</a> · <a style="color:#22d3bf" href="opspc:mt_ranges">mt_ranges</a> · <a style="color:#22d3bf" href="opspc:mt_optimize">mt_optimize</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: mtmethod.py — SPC Operator-Registry. Diese Notiz wird von <code style="color:#22d3bf">tools/opdocs.py md</code> erzeugt (nicht von Hand bearbeiten).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

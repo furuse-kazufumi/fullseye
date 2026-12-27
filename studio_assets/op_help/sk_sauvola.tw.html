@@ -15,6 +15,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>Sauvola 局部自適應閾值法。根據每個像素周圍的局部平均值與標準差來局部決定閾值,專為照明不均的文件影像二值化(文字擷取)所設計。</p>
 <p>相當於 HALCON 的 <code style="color:#22d3bf">var_threshold</code>(Threshold an image by local mean and standard deviation analysis.)。實作為 <code style="color:#22d3bf">v &gt; filters.threshold_sauvola(v, window_size=2*int(a*6)+3, r=0.5)</code> —— a 將局部視窗的大小在 3～15(奇數)範圍內調整(越小越能抵抗照明不均，但計算更細，對雜訊也更敏感)。b 未使用。k 維持 skimage 的預設值 0.2。R 為灰階範圍的一半(0.5,相當於 8 bit 的 128)—— skimage 的預設會把 float 視為 -1〜1,得到 1.0。</p>
+<p><b>視窗最大 15 px</b>(R087 的 11 項中的 06)：Sauvola 與 Pietikäinen(2000)的前提是視窗比線條粗細大得多。在畫有 2〜18 px 粗線條的人造頁面(帶有照明梯度和雜訊)上，墨跡的 F 值在視窗 9(a = 0.5)時為 78.4，視窗 15(a = 1)時為 92.1，視窗 51 時為 99.9。18 px 的線條會缺失 35〜60 % 的墨跡。它不適合粗線條和大字——若線條粗細超過視窗的一半，請先用 <code style="color:#22d3bf">clahe</code> 等使照明均勻，再用全域閾值，或直接以較大的 <code style="color:#22d3bf">window_size</code> 使用 scikit-image 的 <code style="color:#22d3bf">threshold_sauvola</code>。</p>
 <p><b>邊界處理</b>：不重複端點的鏡像折返 (d c b | a b c d，OpenCV 的 <code style="color:#22d3bf">BORDER_REFLECT_101</code>)（實測。<code style="color:#22d3bf">tools/impl2/border_probe.py</code>）。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_segmentation">gallery2d_segmentation 族使用指南</a></p>

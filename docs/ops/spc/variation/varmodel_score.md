@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_good_sample_variation_model, poc_patch_anomaly]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.6  # fullseye lib version this note was generated for
+version: 1.3.7  # fullseye lib version this note was generated for
 ---
 
 # varmodel_score — SPC `variation` op
@@ -30,6 +30,14 @@ label order). Also returns ``z``, ``exceed``, ``valid`` (scored pixels, image gr
 ``expected_false`` = far * n_valid and ``count_pvalue`` = P(Binomial(n_valid, far) >=
 n_exceed) — that p-value assumes independent pixels and is optimistic for spatially
 correlated noise (reported, not used to decide).
+
+The declared rate holds for images taken as the model's were. ``z_trend`` is the largest
+|value| at the corners of a plane fitted to ``z`` on the in-band pixels: about 0 when the
+pixels vary independently, above 1 (sigma) after a change of light or of lot. When it is above 1
+and more than three times the expected number of pixels is out of band, a ``RuntimeWarning``
+says that ``far`` does not hold for this image (R087 item 05: a light that changes by 5 %
+across a good part flags 5.4 % of its pixels against a declared 0.1 %). A local defect
+does not move the plane. Nothing else changes.
 
 Alignment: the image's translation against the model centre is measured as in
 ``varmodel_alignment`` and returned as ``offset``. ``align="check"`` REFUSES an image
@@ -56,7 +64,7 @@ image (``translate``).
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[msa_anova_table](../msa/msa_anova_table.md) · [msa_gauge_rr](../msa/msa_gauge_rr.md) · [msa_bias_linearity](../msa/msa_bias_linearity.md) · [msa_attribute_agreement](../msa/msa_attribute_agreement.md) · [gum_standard_uncertainty](../uncertainty/gum_standard_uncertainty.md) · [gum_propagate](../uncertainty/gum_propagate.md) · [gum_expanded](../uncertainty/gum_expanded.md) · [gum_monte_carlo](../uncertainty/gum_monte_carlo.md)
+[mt_space](../mt/mt_space.md) · [mt_distance](../mt/mt_distance.md) · [mt_items](../mt/mt_items.md) · [mt_limit](../mt/mt_limit.md) · [mt_ranges](../mt/mt_ranges.md) · [mt_optimize](../mt/mt_optimize.md) · [msa_anova_table](../msa/msa_anova_table.md) · [msa_gauge_rr](../msa/msa_gauge_rr.md)
 
 ## 同カテゴリ(`variation`)
 

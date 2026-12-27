@@ -5,10 +5,10 @@ category: select
 in: table
 out: table
 gpu: なし
-examples: [select_contours_and_lines]
+examples: [mt_good_bad, select_contours_and_lines]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.6  # fullseye lib version this note was generated for
+version: 1.3.7  # fullseye lib version this note was generated for
 ---
 
 # select_rows — SHAPE2D `select` op
@@ -67,6 +67,7 @@ Examples
 
 ## 実行できる例(この op を実際に呼ぶ検証済みサンプル)
 
+- [mt_good_bad](../../../../examples/mt_good_bad.py) — `py -3.11 examples/mt_good_bad.py`
 - [select_contours_and_lines](../../../../examples/select_contours_and_lines.py) — `py -3.11 examples/select_contours_and_lines.py`
 
 ## 型が繋がる次の op(`table` を入力に取れる)

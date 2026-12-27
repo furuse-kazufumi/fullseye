@@ -7,6 +7,8 @@
 <p>Normierte Frequenz V = 2π a NA / λ und ob die Faser einmodig ist (V &lt; 2.4048, die erste Nullstelle von J0).</p>
 <p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
 <p>返り値: dict(v, single_mode, cutoff_wavelength_nm) —— cutoff は V = 2.4048 になる波長(これより長い波長で単一モード)。</p>
+<p><code style="color:#22d3bf">na</code> は屈折率から求める<b>理論の NA</b> <code style="color:#22d3bf">√(n_core² − n_clad²)</code>。データシートの NA は遠視野の強さが 1 % に落ちる角度で測った値で、理論の値より大きい。それをそのまま入れると V が大きく出て、単一モードの</p>
+<p>ファイバが多モードと出る: 標準の単一モードファイバ(ITU-T G.652、コア直径約 8.2 µm)でデータシートの NA 0.14 を入れると cutoff は 1500 nm になり、仕様の 1260 nm 以下と合わず、1310 nm で多モードと出る。0.12 なら cutoff は 1285 nm で、1310 nm でも単一モード。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Familienweiter Eingabevertrag (fail-closed)</h3>
 <p>Jeder optics-Operator prüft seine Eingabe vor der Berechnung (nichts rutscht stillschweigend durch):</p>
 <p style="margin:2px 0 2px 12px">• <b>Einheiten stecken im Argumentnamen</b> — <code style="color:#22d3bf">_mm</code> / <code style="color:#22d3bf">_um</code> / <code style="color:#22d3bf">_deg</code> / <code style="color:#22d3bf">_mrad</code>. Eine Verwechslung von mm und µm stürzt nicht ab, sondern liefert eine plausibel aussehende falsche Antwort; der Name verhindert das. Aus der Größenordnung wird nie auf die Einheit geschlossen.</p>

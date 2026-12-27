@@ -338,18 +338,9 @@
     {
       "module": "ops.py",
       "function": "_ncc_locate",
-      "line": 2034,
+      "line": 2041,
       "exception_types": [],
       "returned_or_assigned": "np.array([0.0, 0.0, 0.0])",
-      "classification": "legitimate_empty",
-      "reason": "空入力を明示的に検査して空の値を返す経路"
-    },
-    {
-      "module": "ops.py",
-      "function": "_shape_locate",
-      "line": 2370,
-      "exception_types": [],
-      "returned_or_assigned": "np.array([0.0, 0.0, 0.0, 0.0])",
       "classification": "legitimate_empty",
       "reason": "空入力を明示的に検査して空の値を返す経路"
     },
@@ -364,8 +355,17 @@
     },
     {
       "module": "ops.py",
+      "function": "_shape_locate",
+      "line": 2384,
+      "exception_types": [],
+      "returned_or_assigned": "np.array([0.0, 0.0, 0.0, 0.0])",
+      "classification": "legitimate_empty",
+      "reason": "空入力を明示的に検査して空の値を返す経路"
+    },
+    {
+      "module": "ops.py",
       "function": "module_requirements",
-      "line": 2797,
+      "line": 2804,
       "exception_types": [
         "Exception"
       ],
@@ -376,7 +376,7 @@
     {
       "module": "ops.py",
       "function": "module_requirements",
-      "line": 2812,
+      "line": 2819,
       "exception_types": [
         "ValueError, TypeError, SyntaxError"
       ],
@@ -387,7 +387,7 @@
     {
       "module": "ops.py",
       "function": "<module>",
-      "line": 2891,
+      "line": 2898,
       "exception_types": [
         "Exception"
       ],
@@ -398,7 +398,7 @@
     {
       "module": "ops.py",
       "function": "<module>",
-      "line": 2899,
+      "line": 2906,
       "exception_types": [
         "Exception"
       ],
@@ -409,7 +409,7 @@
     {
       "module": "ops.py",
       "function": "_label_guarded_functions_with_their_op_name",
-      "line": 3187,
+      "line": 3194,
       "exception_types": [
         "AttributeError, TypeError"
       ],
@@ -420,7 +420,7 @@
     {
       "module": "ops.py",
       "function": "mark_runtime_unavailable",
-      "line": 3250,
+      "line": 3257,
       "exception_types": [],
       "returned_or_assigned": "None",
       "classification": "legitimate_empty",
@@ -429,7 +429,7 @@
     {
       "module": "ops.py",
       "function": "_probe_missing_dependencies",
-      "line": 3310,
+      "line": 3317,
       "exception_types": [
         "backend_safe.MissingDependencyError"
       ],
@@ -440,7 +440,7 @@
     {
       "module": "ops.py",
       "function": "_probe_missing_dependencies",
-      "line": 3312,
+      "line": 3319,
       "exception_types": [
         "Exception"
       ],
@@ -451,7 +451,7 @@
     {
       "module": "ops.py",
       "function": "op_available",
-      "line": 3357,
+      "line": 3364,
       "exception_types": [
         "ImportError, ModuleNotFoundError, ValueError"
       ],
@@ -462,7 +462,7 @@
     {
       "module": "ops.py",
       "function": "decode",
-      "line": 3384,
+      "line": 3391,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -473,7 +473,7 @@
     {
       "module": "ops.py",
       "function": "apply_genome",
-      "line": 3463,
+      "line": 3470,
       "exception_types": [
         "Exception"
       ],

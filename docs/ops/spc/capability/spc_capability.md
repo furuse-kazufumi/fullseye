@@ -8,13 +8,13 @@ gpu: なし
 examples: [poc_spc]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.6  # fullseye lib version this note was generated for
+version: 1.3.7  # fullseye lib version this note was generated for
 ---
 
 # spc_capability — SPC `capability` op
 
 - **データ種**: `signal` → `table`
-- **呼び出し**: `import fullseye as fs; fs.ledger.spc_capability(signal, lsl, usl, sigma=None)` (実装を直接呼ぶなら `import spc; spc.spc_capability(signal, lsl, usl, sigma=None)`、台帳から引くなら `opsspc.get("spc_capability")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.spc_capability(signal, lsl, usl, sigma=None, subgroup=None, within='rbar')` (実装を直接呼ぶなら `import spc; spc.spc_capability(signal, lsl, usl, sigma=None, subgroup=None, within='rbar')`、台帳から引くなら `opsspc.get("spc_capability")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方
@@ -22,20 +22,43 @@ version: 1.3.6  # fullseye lib version this note was generated for
 Process capability indices Cp and Cpk from measurements and spec limits.
 
 ``signal`` is a 1-D series of individual measurements; ``lsl`` / ``usl`` are the
-lower / upper specification limits (``lsl < usl``). With the sample mean ``mu``
-and standard deviation ``sigma`` (sample std, ``ddof=1``, unless one is passed
-in explicitly)::
+lower / upper specification limits (``lsl < usl``). With the sample mean ``mu``::
 
-    Cp  = (USL - LSL) / (6 sigma)
-    Cpk = min(USL - mu, mu - LSL) / (3 sigma)
+    cp  = (USL - LSL) / (6 std)            cpk = min(USL - mu, mu - LSL) / (3 std)
+    pp  = (USL - LSL) / (6 std_overall)    ppk = min(USL - mu, mu - LSL) / (3 std_overall)
 
-Returns a dict with ``mean`` / ``std`` / ``cp`` / ``cpk`` and the echoed spec
+``std_overall`` is the sample standard deviation of all measurements
+(``ddof=1``). Which ``std`` stands under ``cp`` and ``cpk`` is in ``sigma_kind``:
+
+* ``"overall"`` — neither *sigma* nor *subgroup* was given. ``std`` is
+  ``std_overall``, so **the value named ``cpk`` is what AIAG and Minitab call
+  Ppk** (and ``cp`` is Pp): one column without subgroups does not say how much
+  of the spread is short-term. ``note`` says so. (The NIST handbook calls this
+  value Cpk, so say which one a customer asks for.)
+* ``"within"`` — *subgroup* was given: ``std`` is the spread inside the
+  subgroups, and ``cpk`` is the Cpk of AIAG.
+* ``"given"`` — ``std`` is the *sigma* that was passed.
+
+*subgroup* is the number of consecutive measurements in a subgroup, or one label
+per measurement. ``within="rbar"`` takes the mean of ``range / d2`` over the
+subgroups (sizes 2 to 25; d2 is not rounded to the three digits of the tables); ``within="pooled"`` takes
+``sqrt(sum((x - subgroup mean)^2) / (N - subgroups))``, without the factor c4 that
+Minitab applies by default. ``subgroup=1`` takes the mean moving range of two
+neighbours over ``d2 = 1.128``, so there the order of the measurements matters.
+A Cpk well above the Ppk means that the process moves between the subgroups.
+
+Returns a dict with ``mean`` / ``std`` / ``cp`` / ``cpk``, ``pp`` / ``ppk``,
+``sigma_kind``, ``sigma_method`` (``"sample_std"``, ``"rbar"``, ``"pooled"``,
+``"moving_range"``, ``"given"``), ``std_within`` (None when it cannot be known),
+``std_overall``, ``note`` and the echoed spec
 limits and midpoint. ``Cpk <= Cp`` always, with equality exactly when the
 process is centred (``mu`` at the spec midpoint) — pinned in the tests.
+``pp`` and ``ppk`` are None when all measurements are equal and *sigma* is given.
 
 **Raises** ``ValueError``: a non-1-D / empty *signal*, fewer than two points
-(no spread to estimate), ``lsl >= usl``, non-finite limits, or a non-positive
-standard deviation (a constant series has no capability to report).
+(no spread to estimate), ``lsl >= usl``, non-finite limits, a non-positive
+standard deviation (a constant series has no capability to report), both *sigma*
+and *subgroup*, or subgroups from which no spread follows.
 
 ## 参考(サンプルデータ・文献)
 
@@ -49,7 +72,7 @@ standard deviation (a constant series has no capability to report).
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[msa_anova_table](../msa/msa_anova_table.md) · [msa_gauge_rr](../msa/msa_gauge_rr.md) · [msa_bias_linearity](../msa/msa_bias_linearity.md) · [msa_attribute_agreement](../msa/msa_attribute_agreement.md) · [gum_standard_uncertainty](../uncertainty/gum_standard_uncertainty.md) · [gum_propagate](../uncertainty/gum_propagate.md) · [gum_expanded](../uncertainty/gum_expanded.md) · [gum_monte_carlo](../uncertainty/gum_monte_carlo.md)
+[mt_space](../mt/mt_space.md) · [mt_distance](../mt/mt_distance.md) · [mt_items](../mt/mt_items.md) · [mt_limit](../mt/mt_limit.md) · [mt_ranges](../mt/mt_ranges.md) · [mt_optimize](../mt/mt_optimize.md) · [msa_anova_table](../msa/msa_anova_table.md) · [msa_gauge_rr](../msa/msa_gauge_rr.md)
 
 ## 同カテゴリ(`capability`)
 

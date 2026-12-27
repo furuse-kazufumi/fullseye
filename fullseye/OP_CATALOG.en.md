@@ -15,7 +15,7 @@ Fullseye is a Physical-AI toolkit for explainable classical / geometric vision. 
 
 _The titles and descriptions of the worked examples are written in Japanese only. Rather than pass them off as translated, this edition lists each example by its id, the ops it calls (from the example links of the op notes; at most 12, the rest as a count) and the command that runs it. The descriptions are in the Japanese catalogue `OP_CATALOG.md`._
 
-### 2-D image / signal / geometry (508 examples)
+### 2-D image / signal / geometry (513 examples)
 
 **workflow**
 - `show_in_windows` — ops: `median`, `otsu`, `show_image` `py -3.11 examples/show_in_windows.py`
@@ -33,7 +33,12 @@ _The titles and descriptions of the worked examples are written in Japanese only
 - `precision_union_volume` — ops: (not linked from any op note) `py -3.11 examples/precision_union_volume.py`
 - `quickstart` — ops: `bilateral`, `blob_count`, `contours_to_region`, `edges_sub_pix`, `gaussian`, `median`, `otsu`, `remove_small`, `select_contours` `py -3.11 examples/quickstart.py`
 - `find_ops_by_meaning` — ops: `cv_median`, `cv_nlmeans`, `edges_image`, `gray_opening_rect`, `hx_detect_edge_segments`, `median`, `median_image`, `otsu`, `ph_total_variation_flow`, `prewitt_mag`, `remove_noise_region`, `roberts` (+16 more) `py -3.11 examples/find_ops_by_meaning.py`
+- `mt_good_bad` — ops: `mt_distance`, `mt_optimize`, `object_table`, `select_rows` `py -3.11 examples/mt_good_bad.py`
 - `object_table_select` — ops: `blob_label`, `fill_holes`, `object_select`, `object_suggest`, `object_table`, `otsu` `py -3.11 examples/object_table_select.py`
+- `bridges_to_other_tools` — ops: `object_table` `py -3.11 examples/bridges_to_other_tools.py`
+- `inspection_result_to_factory` — ops: (not linked from any op note) `py -3.11 examples/inspection_result_to_factory.py`
+- `robot_frames_error` — ops: `frame_from_marks`, `frame_hand_eye`, `frame_lookup`, `frame_pose`, `frame_pose_as`, `frame_tree` `py -3.11 examples/robot_frames_error.py`
+- `arm_writes_text` — ops: `arm_clearance`, `arm_fk`, `arm_path`, `arm_path_error`, `arm_preset`, `arm_with_tool`, `arm_writing_path`, `quantize`, `text_strokes` `py -3.11 examples/arm_writes_text.py`
 - `click_select_region` — ops: `angle_wrap`, `blob_features`, `blob_label`, `blob_select_at`, `blob_select_in`, `fill_holes`, `otsu`, `points_in_polygon`, `polygon_select_at`, `region_select_at` `py -3.11 examples/click_select_region.py`
 - `aoi_frontend_tour` — ops: `flat_field_correct`, `register_image`, `tiled_map` `py -3.11 examples/aoi_frontend_tour.py`
 
@@ -879,9 +884,9 @@ Ops that do not fit the one-image pipeline (two images, point sequences, variabl
 
 ## Operators by family (family → category, all ops)
 
-_3944 ops / 65 families in total. The order and the location of the notes are the same as `docs/ops/INDEX.md` (note = `docs/ops/<family>/<category>/<op>.md`). Ops of the ledger families are called as `fs.ledger.<op>`._
+_3971 ops / 66 families in total. The order and the location of the notes are the same as `docs/ops/INDEX.md` (note = `docs/ops/<family>/<category>/<op>.md`). Ops of the ledger families are called as `fs.ledger.<op>`._
 
-Families: **2d** 964 · **3d** 400 · **fit** 4 · **math** 119 · **optics** 508 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 41 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 750 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **annotate** 51 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 29 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 11 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 38 · **piv** 29 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
+Families: **2d** 964 · **3d** 400 · **fit** 4 · **math** 119 · **optics** 508 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 47 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 765 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 51 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 29 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 11 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 38 · **piv** 29 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
 
 ### 2d (964 ops / 49 categories)
 
@@ -3552,7 +3557,7 @@ The layer above the lens and below the pixel. Geometric optics (thin-lens imagin
 #### flyvision / tuning (1)
 - `fly_dsi` `signal → table` GPU: none — Direction-selectivity index and preferred direction from tuning responses. · examples: `poc_fly_vision`
 
-### spc (41 ops / 11 categories)
+### spc (47 ops / 11 categories)
 
 #### spc / anomaly_eval (7)
 - `anomaly_image_auroc` `signal × signal → table` GPU: none — Image-level AUROC from one anomaly score per image and a good/defective label per image (``table``). · examples: `anomaly_eval_metrics`, `poc_ai_built_inspection_scored`, `poc_good_sample_variation_model`, `poc_patch_anomaly`
@@ -3586,7 +3591,13 @@ The layer above the lens and below the pixel. Geometric optics (thin-lens imagin
 - `msa_bias_linearity` `table → table` GPU: none — Bias against a reference value and how that bias depends on the reference (linearity) (``table``). · examples: `poc_measurement_system_analysis`
 - `msa_gauge_rr` `table → table` GPU: none — Gauge repeatability and reproducibility by the analysis-of-variance method (``table``). · examples: `poc_measurement_system_analysis`
 
-#### spc / mt (3)
+#### spc / mt (9)
+- `mt_distance` `table × table → table` GPU: none — The table with the Mahalanobis distance of every part from the unit space as a further column, ``md_sq``. · examples: `mt_good_bad`
+- `mt_items` `table → table` GPU: none — Which features tell bad parts from good ones: gain in SN ratio of using each, from an orthogonal array.
+- `mt_limit` `table → table` GPU: none — The limit of ``md_sq`` above which a part is dropped, from the cost of a missed bad part or the share of good parts to lose.
+- `mt_optimize` `table → table` GPU: none — From good and bad samples to a condition: useful features, the limit of the distance, ranges, and what each of them gets wrong. · examples: `mt_good_bad`
+- `mt_ranges` `table → table` GPU: none — A low and a high limit for single features with the least loss on good and bad samples, as a condition for :func:`object_select`.
+- `mt_space` `table → table` GPU: none — The unit space of the MT method: what good parts look like, as mean, spread and correlation of their features.
 - `spc_mt_distance` `matrix → table` GPU: none — Score observations against an MT-method unit space. · examples: `poc_mt_hidden_fault`, `poc_spc`
 - `spc_mt_sn_ratio` `signal → table` GPU: none — Larger-the-better SN ratio of abnormal-sample distances, in decibels. · examples: `poc_spc`
 - `spc_mt_unit_space` `matrix → table` GPU: none — Build an MT-method unit space from known-good observations. · examples: `poc_mt_hidden_fault`, `poc_spc`
@@ -3711,7 +3722,7 @@ The layer above the lens and below the pixel. Geometric optics (thin-lens imagin
 #### vx / suppress (1)
 - `vx_nonmax_suppression` `image2d → image2d` GPU: none — Non-maximum suppression (Section 3.39). A pixel (x, y) survives only if, within the window, it is **≥ its preceding neighbors (the row above and the left in the same row) and > its following neighbors** (REQ-0337). This asymmetry is why exactly 1 pixel survives on a flat peak. Nonzero pixels of *mask* are not compared and are kept as is (nor are they used in comparisons for other pixels, REQ-0336). Suppressed pixels become 0 for U8 and INT16_MIN for S16 (REQ-0335). Neighbors that fall outside the window are not compared. · examples: `gallery_openvx_spec_values`
 
-### drive (750 ops / 57 categories)
+### drive (765 ops / 58 categories)
 
 The name says driving, but the content is a **ledger of physics-simulation and robot PoCs**: besides driving (courses, traffic, decisions, CARLA / CommonRoad), categories such as touch (tac*), peg-in-hole (peg*), polishing (polish), grinding (grind), cutting (cutting), granular media (granular / scoop), powder X-ray diffraction (pxrd) and ball games (ball / puck) live side by side. Look things up by category name.
 
@@ -3729,6 +3740,23 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `vda5050_check` `table → table` GPU: none — Checks the **structural rules** of a VDA 5050 order (our own second (independent) implementation, separate from the official JSON schema). · examples: `poc_agv_fleet`
 - `vda5050_order` `table → table` GPU: none — Turns the plan of 1 vehicle (sequence of cells) into a VDA 5050 order (dict). Waits are removed, and the cell centers become nodes. · examples: `poc_agv_fleet`
 - `warehouse_grid` `no input → any` GPU: none — Warehouse grid made of shelf rows and aisles (True = drivable). · examples: `poc_agv_fleet`
+
+#### drive / armkin (15)
+- `arm_clearance` `table × matrix → table` GPU: none — Smallest gap between a robot arm, taken as thick rods, and a sheet, the floor and itself; negative = goes through. · examples: `arm_writes_text`
+- `arm_fk` `table × signal → table` GPU: none — Forward kinematics of a robot arm: position and orientation of every joint and of the tool tip. · examples: `arm_writes_text`
+- `arm_from_dh` `matrix → table` GPU: none — Robot arm from a table of Denavit-Hartenberg parameters, one row ``(theta_offset, d, a, alpha)`` per joint.
+- `arm_from_urdf` `any → table` GPU: none — Robot arm from a URDF: the joints in a row between two links (``revolute``, ``continuous``, ``prismatic``, ``fixed``).
+- `arm_ik` `table × matrix → table` GPU: none — Inverse kinematics in closed form: all joint angles (up to 8 sets) that bring the tool tip to a pose.
+- `arm_ik_numeric` `table × matrix → table` GPU: none — Inverse kinematics by search, for any robot arm in a row (7 joints, sliding joints): one set of joint values, or none.
+- `arm_ik_pen` `table × points × vector → table` GPU: none — Inverse kinematics for a pen: the tip at each point, the pen along ``direction``, turned about itself as it likes.
+- `arm_jacobian` `table × signal → matrix` GPU: none — Jacobian of the tool tip, 6 x n: joint speeds to the speed of the tip (rows 0-2, m/s) and its turning (3-5, rad/s).
+- `arm_manipulability` `table × signal → table` GPU: none — How close a robot arm is to a singular position, where some direction of motion is lost.
+- `arm_path` `table × points × vector → table` GPU: none — Joint angles over time for a pen along a path: the branch of the inverse is chosen for the whole path at once. · examples: `arm_writes_text`
+- `arm_path_error` `table × matrix × points → table` GPU: none — How far the drawn line is from the wanted one, in mm: joint angles put back through the forward kinematics. · examples: `arm_writes_text`
+- `arm_preset` `no input → table` GPU: none — Robot arm of a real type from the published figures of its maker: ``"ur5e"`` (Universal Robots, 6 joints). · examples: `arm_writes_text`
+- `arm_with_tool` `table × scalar → table` GPU: none — The same arm with a pen or another straight tool: the tip moves to ``offset_m + length_m * direction``. · examples: `arm_writes_text`
+- `arm_writing_path` `any × matrix → table` GPU: none — Path of a pen tip in space for strokes on a sheet of paper, with the pen lifted between the strokes. · examples: `arm_writes_text`
+- `text_strokes` `any × scalar → table` GPU: none — A line of text as strokes for a pen: polylines in metres, x to the right, y up from the base line. · examples: `arm_writes_text`
 
 #### drive / ball (33)
 - `aic_from_rss` `no input → scalar` GPU: none — Akaike information criterion from a least-squares residual sum of squares: AIC = n ln(RSS/n) + 2k (Gaussian noise, variance estimated by maximum likelihood, constant term dropped). Only **differences** between models fitted to the same data are meaningful (the absolute value depends on scale and n). n ≤ k, RSS ≤ 0 and non-finite values raise ValueError (RSS = 0 is AIC = −∞ and the model-selection question does not arise). · examples: `poc_video_physics_consistency`
@@ -4883,6 +4911,20 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `mesh_from_shape` `table → mesh` GPU: none — Makes a mesh of a box, sphere, cylinder or flat plate at its own place and direction.
 - `mesh_revolve_polygon` `table → mesh` GPU: none — Turns a polygon with holes around an axis into a closed mesh (solid of revolution).
 
+### posetree (6 ops / 3 categories)
+
+#### posetree / measure (2)
+- `frame_from_marks` `points × keypoints × matrix → table` GPU: none — Finds the pose of a part from marks of known shape and their points in one picture, with the residual and the covariance. · examples: `robot_frames_error`
+- `frame_hand_eye` `table × table → table` GPU: none — Finds where the camera is mounted (hand-eye calibration) with the residuals and the covariance, for a camera on the hand or a fixed one. · examples: `robot_frames_error`
+
+#### posetree / pose (2)
+- `frame_pose` `matrix → table` GPU: none — Turns one pose into a dict of fixed form, once you say which frame it is seen from, how the numbers are written and in which unit. · examples: `robot_frames_error`
+- `frame_pose_as` `table → matrix` GPU: none — Writes a pose out as the numbers another program expects (matrix, quaternion or six values). · examples: `robot_frames_error`
+
+#### posetree / tree (2)
+- `frame_lookup` `table → table` GPU: none — Gives the pose of frame `of` seen from frame `seen_from` by following the tree, with the total error and the pose that adds most to it. · examples: `robot_frames_error`
+- `frame_tree` `table → table` GPU: none — Joins poses into a tree of coordinate frames that can be followed by name. · examples: `robot_frames_error`
+
 ### annotate (51 ops / 8 categories)
 
 #### annotate / compose (3)
@@ -5484,7 +5526,7 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `lowpass` `signal → signal` GPU: none — Butterworth low-pass (scipy, zero-phase, in second-order sections). *cutoff* must be inside ``(0, rate/2)``; an out-of-Nyquist cutoff raises instead of passing the signal through. A signal too short for zero-phase filtfilt also raises (the message names the exact minimum) instead of silently coming back unfiltered. · examples: `degenerate_inputs`, `gallery2d_texture_freq`, `optics_four_f_processor`, `signal_filter`
 - `peak_subbin` `signal × indices → signal` GPU: none — Peak position **between** samples — the vertex of a fit through 3 points. · examples: `poc_multibeam_bathymetry`, `poc_print_registration`, `poc_web_roll_periodicity`
 - `point_spectrum` `positions → table` GPU: none — Periodogram of **event positions** — defects, impacts, counts, arrivals. · examples: `poc_web_roll_periodicity`, `type_connectivity_tour`
-- `quantize` `signal → signal` GPU: none — Scalar quantiser with the error model stated, plus optional dither. · examples: `poc_cold_chain_excursion`, `poc_solar_el_inspection`
+- `quantize` `signal → signal` GPU: none — Scalar quantiser with the error model stated, plus optional dither. · examples: `arm_writes_text`, `poc_cold_chain_excursion`, `poc_solar_el_inspection`
 - `resample` `signal → signal` GPU: yes (allow-list) — Resample a signal to *new_rate* (Fourier method). · examples: `poc_driving_school`
 - `rms` `signal → measurement` GPU: none — RMS level. Scalar for the whole signal, or a framewise array when *frame* is given (a vibration/energy envelope over time). · examples: `lens_design_demo`, `lightfield_depth`, `poc_battery_electrode_breathing`, `poc_bilateral_asymmetry`, `poc_bump_coplanarity`, `poc_cad_scan_deviation`, `poc_calipers_under_illusion`, `poc_camera_calibration`, `poc_cd_spin_joint`, `poc_dimensional_inspection`, `poc_exoplanet_transit`, `poc_fabric_defect`, `poc_focus_stacking`, `poc_fourier_ptychography`, `poc_lens_solves_afocal`, `poc_panorama_drift`, `poc_print_registration`, `poc_river_surface_velocity`, `poc_screw_thread_metrology`, `poc_shape_from_polarization`, `poc_solar_limb_darkening`, `poc_strain_history`, `poc_surface_roughness`, `poc_symmetry_restoration`, `poc_table_tennis_bounce`, `poc_tacscalib_sphere_lut`, `poc_tacsim_elastic_membrane`, `poc_tacsim_marker_shear`, `poc_thermal_radiometry`, `poc_weld_bead_profile`, `profile_shape_inspection`
 - `signal_features` `signal → table` GPU: none — A compact acoustic/vibration feature vector for anomaly detection: ``rms``, ``peak``, ``crest_factor``, ``zcr``, ``spectral_centroid`` (Hz), ``peak_freq`` (Hz), ``bandwidth`` (Hz). All finite — a NaN / Inf sample raises ``ValueError`` rather than producing NaN features (an empty signal too, since 2026-10-12; it used to give zeros). · examples: `gallery_oned_audio_funct`
@@ -5749,7 +5791,7 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `line_features` `matrix → table` GPU: none — Measure straight line segments: length, middle, direction and distance from the origin, one value per segment.
 - `line_parallel_pairs` `matrix → table` GPU: none — The pairs of parallel line segments, with their distance and how far they lie side by side. · examples: `select_contours_and_lines`
 - `line_select` `matrix → table` GPU: none — Select line segments by length, direction or position, for example ``"length > 40 and angle_deg in [80, 100]"``. · examples: `select_contours_and_lines`
-- `select_rows` `table → table` GPU: none — Which rows of a table satisfy a condition, and why the others do not. · examples: `select_contours_and_lines`
+- `select_rows` `table → table` GPU: none — Which rows of a table satisfy a condition, and why the others do not. · examples: `mt_good_bad`, `select_contours_and_lines`
 
 ### piv (29 ops / 7 categories)
 
@@ -5809,7 +5851,7 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 #### blob / measure (3)
 - `blob_features` `labels2d → table` GPU: none — Returns the shape features of each object as **1 array per key**. · examples: `click_select_region`, `group_parts`, `poc_am_thermal_to_ct`, `poc_bone_trabecular_thickness`, `poc_bump_coplanarity`, `poc_compendial_particle_microscopy`, `poc_dense_bubble_count`, `poc_fresco_craquelure`, `poc_gear_tooth_metrology`, `poc_leaf_disease_area`, `poc_metal_grain_size`, `poc_nuclei_ploidy`, `poc_particle_sizing`, `poc_particle_tracking`, `poc_peg_insertion_tactile`, `poc_print_warpage_risk`, `poc_pv_thermal_survey`, `poc_real_coin_metrology`, `poc_real_sem_metal_layer`, `poc_rotation_invariance_audit`, `poc_sea_ice_concentration`, `poc_sem_wafer_defect_edge_bias`, `poc_solar_el_inspection`, `poc_solder_fillet_aoi`, `poc_traffic_counting`, `poc_vessel_network`, `poc_weld_radiograph_porosity`, `poc_wound_area_tracking`
 - `object_items` `no input → table` GPU: none — The dictionary of the items that :func:`object_table` measures: meaning, unit, range and smallest size of each.
-- `object_table` `labels2d → table` GPU: none — Measure every region of a picture or a volume: one row per region, one column per item, from area to texture. · examples: `object_table_select`
+- `object_table` `labels2d → table` GPU: none — Measure every region of a picture or a volume: one row per region, one column per item, from area to texture. · examples: `bridges_to_other_tools`, `mt_good_bad`, `object_table_select`
 
 #### blob / select (8)
 - `blob_select` `labels2d → labels2d` GPU: none — Keeps only the objects whose feature value lies in ``[vmin, vmax]`` (**the numbers are reassigned starting from 1**). · examples: `poc_particle_sizing`, `poc_pipe_wall_loss`, `poc_pv_thermal_survey`, `poc_solar_el_inspection`, `poc_weld_radiograph_porosity`

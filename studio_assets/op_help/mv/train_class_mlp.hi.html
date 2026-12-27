@@ -8,6 +8,7 @@
 <p>MLP वर्गीकारक को प्रशिक्षित करता है।</p>
 <p>&gt; नीचे का विस्तृत विवरण मूल text में है — सारांश और headings का अनुवाद हो चुका है।</p>
 <p><code style="color:#22d3bf">features</code> は (N, D)、<code style="color:#22d3bf">labels</code> は (N,)。特徴は学習データの平均・標準偏差で標準化し、その値をモデル(<code style="color:#22d3bf">mu</code> / <code style="color:#22d3bf">sd</code>)に残す —— <code style="color:#22d3bf">classify_image_class_mlp</code> が同じ変換をかける。戻り値は <code style="color:#22d3bf">classify_image_class_mlp</code> にそのまま渡せる dict。空の入力(<code style="color:#22d3bf">features</code> が 0 要素)は ValueError。</p>
+<p>学習は素の勾配降下で <code style="color:#22d3bf">epochs</code> 回(既定 300)。<b>回数が足りずに学習が終わっていないことがある</b> (R087 の 11 件の 07): 10 クラス・32 特徴・4000 行の作り物で、300 回の損失 0.58・正解率 77 %、10000 回で 0.35・84 %。戻り値の <code style="color:#22d3bf">loss</code>(最後の損失)、<code style="color:#22d3bf">loss_drop_last_tenth</code>(最後の 1 割の回で損失が下がった量を、当てずっぽうの損失 ln(クラス数) で割った値)、<code style="color:#22d3bf">settled</code>(それが 0.5 % 未満なら True)で確かめられ、<code style="color:#22d3bf">settled</code> が False のときは RuntimeWarning で <code style="color:#22d3bf">epochs</code> を増やすよう知らせる(<code style="color:#22d3bf">epochs</code> が 10 未満なら確かめない)。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidemv:machine_vision_classics">machine_vision_classics family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

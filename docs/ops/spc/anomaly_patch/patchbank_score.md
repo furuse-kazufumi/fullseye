@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_ai_built_inspection_scored, poc_patch_anomaly]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.6  # fullseye lib version this note was generated for
+version: 1.3.7  # fullseye lib version this note was generated for
 ---
 
 # patchbank_score — SPC `anomaly_patch` op
@@ -25,12 +25,13 @@ Score one image by the distance of each patch to its ``k`` nearest good patches 
 distance (Euclidean, in standardised feature space; the mean over the k nearest) is computed
 exactly by brute force, interpolated to the image size and smoothed by a Gaussian of
 ``smooth`` px. Returns ``map`` (H, W), ``grid`` (raw distances), ``image_score`` (maximum of
-the smoothed map), ``k`` and ``smooth``.
+the smoothed map), ``k``, ``smooth`` and ``scale_checked`` (True: the image is seen to be on the
+pixel scale of the good images; False: this cannot be told, see ``patchdist_score``).
 
 Raises ``ValueError`` for a model that is not a ``patchbank_fit`` result, a different image
 shape, ``k`` larger than the bank, a negative / non-finite ``smooth``, or an image on another
-pixel scale than the good images (integer vs float dtype, or values outside the training range
-widened by one training span on each side).
+pixel scale than the good images (integer vs float dtype, or most of the image many times brighter
+or darker and beyond their scale, as 0..1 against 0..255); a defect within that scale is scored.
 
 ## 参考(サンプルデータ・文献)
 
@@ -45,7 +46,7 @@ widened by one training span on each side).
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[msa_anova_table](../msa/msa_anova_table.md) · [msa_gauge_rr](../msa/msa_gauge_rr.md) · [msa_bias_linearity](../msa/msa_bias_linearity.md) · [msa_attribute_agreement](../msa/msa_attribute_agreement.md) · [gum_standard_uncertainty](../uncertainty/gum_standard_uncertainty.md) · [gum_propagate](../uncertainty/gum_propagate.md) · [gum_expanded](../uncertainty/gum_expanded.md) · [gum_monte_carlo](../uncertainty/gum_monte_carlo.md)
+[mt_space](../mt/mt_space.md) · [mt_distance](../mt/mt_distance.md) · [mt_items](../mt/mt_items.md) · [mt_limit](../mt/mt_limit.md) · [mt_ranges](../mt/mt_ranges.md) · [mt_optimize](../mt/mt_optimize.md) · [msa_anova_table](../msa/msa_anova_table.md) · [msa_gauge_rr](../msa/msa_gauge_rr.md)
 
 ## 同カテゴリ(`anomaly_patch`)
 

@@ -69,8 +69,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   RGB to `rgb_to_lab`. `rgb_to_lab` (like `rgb_to_xyz` and `delta_e_map`) removes the sRGB transfer
   curve itself and wants gamma-encoded sRGB; linear values have the curve removed twice (on real
   photographs, a median colour difference of 15 and a largest of 28). The page now asks for
-  gamma-encoded sRGB and offers `linear_to_srgb` for linear values. `docs/CAPABILITIES.md` and
-  `docs/CAPABILITIES.en.md` need regenerating with `tools/gen_capabilities_index.py`.
+  gamma-encoded sRGB and offers `linear_to_srgb` for linear values.
 - `fiber_v_number` says that `na` is the theoretical NA from the refractive indices. A datasheet NA,
   measured where the far field falls to 1 %, is larger: a standard single-mode fibre with its
   datasheet NA of 0.14 came out multimode at 1310 nm (cutoff 1500 nm against a specified 1260 nm or
@@ -108,7 +107,6 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   inner-diameter capability got the stage from the coin example, which uses none of its four
   operators. Each real-data example in `docs/maturity.json` gains `capability_ops_used`. The
   inner-diameter capability moves down to `verified-synthetic`; the other nine stay.
-  `docs/MATURITY.md` and `docs/maturity.json` need regenerating with `tools/gen_maturity.py`.
 
 ### Lens files: a stop behind a lens no longer cuts the outer ring of the beam
 

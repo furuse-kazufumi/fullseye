@@ -1,0 +1,43 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">mt_limit — SPC <code style="color:#22d3bf">mt</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">table</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.mt_limit(good: &#x27;Any&#x27;, bad: &#x27;Any&#x27; = None, miss_cost: &#x27;float&#x27; = 1.0, allowed: &#x27;float | None&#x27; = None) -&gt; &#x27;dict&#x27;</code> (die Implementierung direkt: <code style="color:#22d3bf">import mtmethod; mtmethod.mt_limit(good: &#x27;Any&#x27;, bad: &#x27;Any&#x27; = None, miss_cost: &#x27;float&#x27; = 1.0, allowed: &#x27;float | None&#x27; = None) -&gt; &#x27;dict&#x27;</code>; aus dem Register: <code style="color:#22d3bf">opsspc.get(&quot;mt_limit&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
+<p>Die Grenze von <code style="color:#22d3bf">md_sq</code>, ab der ein Teil verworfen wird, aus den Kosten eines übersehenen schlechten Teils oder dem erlaubten Anteil guter.</p>
+<p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>good : dict or array_like</p>
+<p>Answer of <code style="color:#22d3bf">mt_space</code>, or <code style="color:#22d3bf">md_sq</code> of good parts that were *not* used for the unit space (those that were look closer than new ones).</p>
+<p>bad : array_like, optional</p>
+<p><code style="color:#22d3bf">md_sq</code> of bad parts. Then, without *allowed*, the limit is where <code style="color:#22d3bf">dropped good parts + miss_cost x missed bad parts</code> is least.</p>
+<p>miss_cost : float</p>
+<p>What a missed bad part costs, when a good part dropped costs 1.</p>
+<p>allowed : float, optional</p>
+<p>Share of the good parts that may be dropped, for example 0.01. Default without *bad*: 0.01.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
+<p>dict</p>
+<p><code style="color:#22d3bf">limit</code>; <code style="color:#22d3bf">by</code>: <code style="color:#22d3bf">&quot;loss&quot;</code>, <code style="color:#22d3bf">&quot;counted&quot;</code> (from the good parts themselves, when 5 or more lie beyond the limit, or 1 or more and F does not fit), <code style="color:#22d3bf">&quot;F&quot;</code> (from the</p>
+<p>distribution that <code style="color:#22d3bf">md_sq</code> of new parts has when the items are normally distributed) or <code style="color:#22d3bf">&quot;largest good part&quot;</code> (a good part lies beyond</p>
+<p>that, or there is no such distribution); <code style="color:#22d3bf">counted</code> and <code style="color:#22d3bf">F</code> (both limits, <code style="color:#22d3bf">nan</code> when there is none); <code style="color:#22d3bf">fit</code> (does that distribution hold:</p>
+<p><code style="color:#22d3bf">p_value</code> of a Kolmogorov-Smirnov test, and the <code style="color:#22d3bf">share_beyond</code> its 95 % line, which</p>
+<p>should be 0.05); <code style="color:#22d3bf">dropped_good</code>, <code style="color:#22d3bf">missed_bad</code> (shares among the samples given, <code style="color:#22d3bf">nan</code> without bad ones), <code style="color:#22d3bf">curve</code> (<code style="color:#22d3bf">limit</code>, <code style="color:#22d3bf">dropped</code>,</p>
+<p><code style="color:#22d3bf">missed</code>, to draw), <code style="color:#22d3bf">suspects</code> (as in <code style="color:#22d3bf">mt_space</code>, None for bare distances), <code style="color:#22d3bf">limit_without_suspects</code> (<code style="color:#22d3bf">nan</code>: none, or not known) and <code style="color:#22d3bf">notes</code>. An empty input raises <code style="color:#22d3bf">ValueError</code>.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Examples</h4>
+<p>&gt;&gt;&gt; mt_limit([0.4, 0.8, 1.1, 1.9, 0.7], bad=[1.5, 6.0, 9.0], miss_cost=5)[&quot;limit&quot;]</p>
+<p>1.28</p>
+<p>&gt;&gt;&gt; mt_limit([0.4, 0.8, 1.1, 1.9, 0.7], bad=[1.5, 6.0, 9.0], miss_cost=0.5)[&quot;limit&quot;]</p>
+<p>3.4</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
+<p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
+<p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>
+<p style="margin:2px 0 2px 12px">• Der kanonische Algorithmus (Autor, Jahr) und seine Anwendungen stehen im <b>Familienleitfaden</b> oben.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführbare Beispiele (verifizierte Samples, die diesen Operator wirklich aufrufen)</h3>
+<p style="margin:2px 0 2px 12px">• (noch keine)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Typkompatible Folge-Operatoren (nehmen <code style="color:#22d3bf">table</code> als Eingabe)</h3>
+<p><a style="color:#22d3bf" href="opspc:mt_space">mt_space</a> · <a style="color:#22d3bf" href="opspc:mt_distance">mt_distance</a> · <a style="color:#22d3bf" href="opspc:mt_items">mt_items</a> · <a style="color:#22d3bf" href="opspc:mt_ranges">mt_ranges</a> · <a style="color:#22d3bf" href="opspc:mt_optimize">mt_optimize</a> · <a style="color:#22d3bf" href="opspc:msa_anova_table">msa_anova_table</a> · <a style="color:#22d3bf" href="opspc:msa_gauge_rr">msa_gauge_rr</a> · <a style="color:#22d3bf" href="opspc:msa_bias_linearity">msa_bias_linearity</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Gleiche Kategorie (<code style="color:#22d3bf">mt</code>)</h3>
+<p><a style="color:#22d3bf" href="opspc:spc_mt_unit_space">spc_mt_unit_space</a> · <a style="color:#22d3bf" href="opspc:spc_mt_distance">spc_mt_distance</a> · <a style="color:#22d3bf" href="opspc:spc_mt_sn_ratio">spc_mt_sn_ratio</a> · <a style="color:#22d3bf" href="opspc:mt_space">mt_space</a> · <a style="color:#22d3bf" href="opspc:mt_distance">mt_distance</a> · <a style="color:#22d3bf" href="opspc:mt_items">mt_items</a> · <a style="color:#22d3bf" href="opspc:mt_ranges">mt_ranges</a> · <a style="color:#22d3bf" href="opspc:mt_optimize">mt_optimize</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: mtmethod.py — SPC Operator-Registry. Diese Notiz wird von <code style="color:#22d3bf">tools/opdocs.py md</code> erzeugt (nicht von Hand bearbeiten).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

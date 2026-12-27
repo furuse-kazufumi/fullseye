@@ -11,8 +11,8 @@
   "speed",
   "path"
  ],
- "n_ops": 3938,
- "n_notes": 3944,
+ "n_ops": 3965,
+ "n_notes": 3971,
  "notes": {
   "vol_dilate": [
    {
@@ -5446,8 +5446,8 @@
       "id": "native-bothat",
       "classification": "explicit",
       "summary": {
-       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.6. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
-       "ja": "Fullseye 1.3.0 から 1.3.6 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
+       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.7. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
+       "ja": "Fullseye 1.3.0 から 1.3.7 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
       },
       "conditions": {
        "size": {
@@ -5710,8 +5710,8 @@
       "id": "native-gclose",
       "classification": "explicit",
       "summary": {
-       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.6. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
-       "ja": "Fullseye 1.3.0 から 1.3.6 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
+       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.7. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
+       "ja": "Fullseye 1.3.0 から 1.3.7 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
       },
       "conditions": {
        "size": {
@@ -5875,8 +5875,8 @@
       "id": "native-gdilate",
       "classification": "explicit",
       "summary": {
-       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.6. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
-       "ja": "Fullseye 1.3.0 から 1.3.6 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
+       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.7. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
+       "ja": "Fullseye 1.3.0 から 1.3.7 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
       },
       "conditions": {
        "size": {
@@ -6040,8 +6040,8 @@
       "id": "native-gerode",
       "classification": "explicit",
       "summary": {
-       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.6. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
-       "ja": "Fullseye 1.3.0 から 1.3.6 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
+       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.7. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
+       "ja": "Fullseye 1.3.0 から 1.3.7 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
       },
       "conditions": {
        "size": {
@@ -6205,8 +6205,8 @@
       "id": "native-gopen",
       "classification": "explicit",
       "summary": {
-       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.6. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
-       "ja": "Fullseye 1.3.0 から 1.3.6 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
+       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.7. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
+       "ja": "Fullseye 1.3.0 から 1.3.7 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
       },
       "conditions": {
        "size": {
@@ -6553,8 +6553,8 @@
       "id": "native-tophat",
       "classification": "explicit",
       "summary": {
-       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.6. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
-       "ja": "Fullseye 1.3.0 から 1.3.6 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
+       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.7. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
+       "ja": "Fullseye 1.3.0 から 1.3.7 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
       },
       "conditions": {
        "size": {
@@ -7367,8 +7367,8 @@
       "id": "native-median",
       "classification": "default_auto",
       "summary": {
-       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.6. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
-       "ja": "Fullseye 1.3.0 から 1.3.6 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
+       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.7. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
+       "ja": "Fullseye 1.3.0 から 1.3.7 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
       },
       "conditions": {
        "size": {
@@ -9810,8 +9810,8 @@
       "id": "native-bilateral",
       "classification": "explicit",
       "summary": {
-       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.6. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
-       "ja": "Fullseye 1.3.0 から 1.3.6 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
+       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.7. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
+       "ja": "Fullseye 1.3.0 から 1.3.7 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
       },
       "conditions": {
        "size": {
@@ -10156,8 +10156,8 @@
       "id": "native-gauss_filter",
       "classification": "explicit",
       "summary": {
-       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.6. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
-       "ja": "Fullseye 1.3.0 から 1.3.6 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
+       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.7. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
+       "ja": "Fullseye 1.3.0 から 1.3.7 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
       },
       "conditions": {
        "size": {
@@ -10491,8 +10491,8 @@
       "id": "native-mean_box",
       "classification": "explicit",
       "summary": {
-       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.6. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
-       "ja": "Fullseye 1.3.0 から 1.3.6 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
+       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.7. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
+       "ja": "Fullseye 1.3.0 から 1.3.7 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
       },
       "conditions": {
        "size": {
@@ -10783,8 +10783,8 @@
       "id": "native-unsharp",
       "classification": "explicit",
       "summary": {
-       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.6. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
-       "ja": "Fullseye 1.3.0 から 1.3.6 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
+       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.7. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
+       "ja": "Fullseye 1.3.0 から 1.3.7 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
       },
       "conditions": {
        "size": {
@@ -20000,6 +20000,155 @@
     "category": "agv",
     "out": "any",
     "path": "docs/ops/drive/agv/warehouse_grid.md"
+   }
+  ],
+  "arm_clearance": [
+   {
+    "op": "arm_clearance",
+    "dim": "drive",
+    "category": "armkin",
+    "in": "table × matrix",
+    "out": "table",
+    "path": "docs/ops/drive/armkin/arm_clearance.md"
+   }
+  ],
+  "arm_fk": [
+   {
+    "op": "arm_fk",
+    "dim": "drive",
+    "category": "armkin",
+    "in": "table × signal",
+    "out": "table",
+    "path": "docs/ops/drive/armkin/arm_fk.md"
+   }
+  ],
+  "arm_from_dh": [
+   {
+    "op": "arm_from_dh",
+    "dim": "drive",
+    "category": "armkin",
+    "in": "matrix",
+    "out": "table",
+    "path": "docs/ops/drive/armkin/arm_from_dh.md"
+   }
+  ],
+  "arm_from_urdf": [
+   {
+    "op": "arm_from_urdf",
+    "dim": "drive",
+    "category": "armkin",
+    "in": "any",
+    "out": "table",
+    "path": "docs/ops/drive/armkin/arm_from_urdf.md"
+   }
+  ],
+  "arm_ik": [
+   {
+    "op": "arm_ik",
+    "dim": "drive",
+    "category": "armkin",
+    "in": "table × matrix",
+    "out": "table",
+    "path": "docs/ops/drive/armkin/arm_ik.md"
+   }
+  ],
+  "arm_ik_numeric": [
+   {
+    "op": "arm_ik_numeric",
+    "dim": "drive",
+    "category": "armkin",
+    "in": "table × matrix",
+    "out": "table",
+    "path": "docs/ops/drive/armkin/arm_ik_numeric.md"
+   }
+  ],
+  "arm_ik_pen": [
+   {
+    "op": "arm_ik_pen",
+    "dim": "drive",
+    "category": "armkin",
+    "in": "table × points × vector",
+    "out": "table",
+    "path": "docs/ops/drive/armkin/arm_ik_pen.md"
+   }
+  ],
+  "arm_jacobian": [
+   {
+    "op": "arm_jacobian",
+    "dim": "drive",
+    "category": "armkin",
+    "in": "table × signal",
+    "out": "matrix",
+    "path": "docs/ops/drive/armkin/arm_jacobian.md"
+   }
+  ],
+  "arm_manipulability": [
+   {
+    "op": "arm_manipulability",
+    "dim": "drive",
+    "category": "armkin",
+    "in": "table × signal",
+    "out": "table",
+    "path": "docs/ops/drive/armkin/arm_manipulability.md"
+   }
+  ],
+  "arm_path": [
+   {
+    "op": "arm_path",
+    "dim": "drive",
+    "category": "armkin",
+    "in": "table × points × vector",
+    "out": "table",
+    "path": "docs/ops/drive/armkin/arm_path.md"
+   }
+  ],
+  "arm_path_error": [
+   {
+    "op": "arm_path_error",
+    "dim": "drive",
+    "category": "armkin",
+    "in": "table × matrix × points",
+    "out": "table",
+    "path": "docs/ops/drive/armkin/arm_path_error.md"
+   }
+  ],
+  "arm_preset": [
+   {
+    "op": "arm_preset",
+    "dim": "drive",
+    "category": "armkin",
+    "out": "table",
+    "path": "docs/ops/drive/armkin/arm_preset.md"
+   }
+  ],
+  "arm_with_tool": [
+   {
+    "op": "arm_with_tool",
+    "dim": "drive",
+    "category": "armkin",
+    "in": "table × scalar",
+    "out": "table",
+    "path": "docs/ops/drive/armkin/arm_with_tool.md"
+   }
+  ],
+  "arm_writing_path": [
+   {
+    "op": "arm_writing_path",
+    "dim": "drive",
+    "category": "armkin",
+    "in": "any × matrix",
+    "out": "table",
+    "path": "docs/ops/drive/armkin/arm_writing_path.md"
+   }
+  ],
+  "text_strokes": [
+   {
+    "op": "text_strokes",
+    "dim": "drive",
+    "category": "armkin",
+    "in": "any × scalar",
+    "out": "table",
+    "path": "docs/ops/drive/armkin/text_strokes.md"
    }
   ],
   "aic_from_rss": [
@@ -30130,8 +30279,8 @@
       "id": "native-features_match",
       "classification": "not_adopted",
       "summary": {
-       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.6. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
-       "ja": "Fullseye 1.3.0 から 1.3.6 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
+       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.7. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
+       "ja": "Fullseye 1.3.0 から 1.3.7 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
       },
       "conditions": {
        "size": {
@@ -30509,8 +30658,8 @@
       "id": "native-features_orb",
       "classification": "explicit",
       "summary": {
-       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.6. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
-       "ja": "Fullseye 1.3.0 から 1.3.6 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
+       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.7. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
+       "ja": "Fullseye 1.3.0 から 1.3.7 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
       },
       "conditions": {
        "size": {
@@ -30858,8 +31007,8 @@
       "id": "native-features_sift",
       "classification": "explicit",
       "summary": {
-       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.6. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
-       "ja": "Fullseye 1.3.0 から 1.3.6 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
+       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.7. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
+       "ja": "Fullseye 1.3.0 から 1.3.7 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
       },
       "conditions": {
        "size": {
@@ -39304,6 +39453,66 @@
     "path": "docs/ops/planeconv/outline/plane_region_to_polygon.md"
    }
   ],
+  "frame_from_marks": [
+   {
+    "op": "frame_from_marks",
+    "dim": "posetree",
+    "category": "measure",
+    "in": "points × keypoints × matrix",
+    "out": "table",
+    "path": "docs/ops/posetree/measure/frame_from_marks.md"
+   }
+  ],
+  "frame_hand_eye": [
+   {
+    "op": "frame_hand_eye",
+    "dim": "posetree",
+    "category": "measure",
+    "in": "table × table",
+    "out": "table",
+    "path": "docs/ops/posetree/measure/frame_hand_eye.md"
+   }
+  ],
+  "frame_pose": [
+   {
+    "op": "frame_pose",
+    "dim": "posetree",
+    "category": "pose",
+    "in": "matrix",
+    "out": "table",
+    "path": "docs/ops/posetree/pose/frame_pose.md"
+   }
+  ],
+  "frame_pose_as": [
+   {
+    "op": "frame_pose_as",
+    "dim": "posetree",
+    "category": "pose",
+    "in": "table",
+    "out": "matrix",
+    "path": "docs/ops/posetree/pose/frame_pose_as.md"
+   }
+  ],
+  "frame_lookup": [
+   {
+    "op": "frame_lookup",
+    "dim": "posetree",
+    "category": "tree",
+    "in": "table",
+    "out": "table",
+    "path": "docs/ops/posetree/tree/frame_lookup.md"
+   }
+  ],
+  "frame_tree": [
+   {
+    "op": "frame_tree",
+    "dim": "posetree",
+    "category": "tree",
+    "in": "table",
+    "out": "table",
+    "path": "docs/ops/posetree/tree/frame_tree.md"
+   }
+  ],
   "read_3mf": [
    {
     "op": "read_3mf",
@@ -42156,6 +42365,66 @@
     "in": "table",
     "out": "table",
     "path": "docs/ops/spc/msa/msa_gauge_rr.md"
+   }
+  ],
+  "mt_distance": [
+   {
+    "op": "mt_distance",
+    "dim": "spc",
+    "category": "mt",
+    "in": "table × table",
+    "out": "table",
+    "path": "docs/ops/spc/mt/mt_distance.md"
+   }
+  ],
+  "mt_items": [
+   {
+    "op": "mt_items",
+    "dim": "spc",
+    "category": "mt",
+    "in": "table",
+    "out": "table",
+    "path": "docs/ops/spc/mt/mt_items.md"
+   }
+  ],
+  "mt_limit": [
+   {
+    "op": "mt_limit",
+    "dim": "spc",
+    "category": "mt",
+    "in": "table",
+    "out": "table",
+    "path": "docs/ops/spc/mt/mt_limit.md"
+   }
+  ],
+  "mt_optimize": [
+   {
+    "op": "mt_optimize",
+    "dim": "spc",
+    "category": "mt",
+    "in": "table",
+    "out": "table",
+    "path": "docs/ops/spc/mt/mt_optimize.md"
+   }
+  ],
+  "mt_ranges": [
+   {
+    "op": "mt_ranges",
+    "dim": "spc",
+    "category": "mt",
+    "in": "table",
+    "out": "table",
+    "path": "docs/ops/spc/mt/mt_ranges.md"
+   }
+  ],
+  "mt_space": [
+   {
+    "op": "mt_space",
+    "dim": "spc",
+    "category": "mt",
+    "in": "table",
+    "out": "table",
+    "path": "docs/ops/spc/mt/mt_space.md"
    }
   ],
   "spc_mt_distance": [

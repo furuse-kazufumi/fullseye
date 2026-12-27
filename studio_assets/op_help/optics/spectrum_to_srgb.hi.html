@@ -7,7 +7,8 @@
 <p>spectral reflectance → <b>linear sRGB</b> (gamma से पहले)। normalisation ऐसा कि सफ़ेद surface (reflectance 1) (1,1,1) बने।</p>
 <p>nm:           wavelength grid (K,) [nm]। एकदिष्ट रूप से बढ़ता हुआ।</p>
 <p>reflectance:  spectral reflectance (..., K) (0–1 माना गया; उस range के बाहर के मान भी गणना में चलते हैं)।</p>
-<p>illuminant:   light source का spectral वितरण (K,)। Default, D65 का smoothed approximation है।</p>
+<p>illuminant:   light source का spectral वितरण (K,)। Default, D65 का smoothed approximation है (400–700 nm में CIE की 10 nm तालिका से अधिकतम 48.5 % अलग)।</p>
+<p>CIE की तालिका या नापे हुए light source के लिए, <code style="color:#22d3bf">nm</code> की wavelengths पर interpolate किए मान यहाँ दें।</p>
 <p>Returns: linear sRGB (..., 3)। <b>ऋणात्मक मान clip नहीं किए जाते</b> — gamut से बाहर के रंगों को ऋणात्मक लौटाना ईमानदार विकल्प है, और जिसे clipping चाहिए वह caller इसे स्पष्ट रूप से करता है (चुपचाप rounding &quot;जो रंग दर्शाए नहीं जा सकते&quot; उन्हें छिपा देती)।</p>
 <p>Normalization: ताकि reflectance 1 वाली पूर्ण diffuse surface sRGB reference white D65 पर आए, उसी light source और उसी grid से गणना किए गए white के XYZ से <b>हर घटक के अनुसार</b> भाग दें (von Kries-प्रकार white adaptation का न्यूनतम रूप)। मापा गया:</p>
 <p>reflectance 1 → (1.000000, 1.000000, 0.999999), 0.5 → 0.5। इसलिए ये <b>सापेक्ष मान हैं, absolute luminance नहीं</b>, जिन्हें renderer के exposure से गुणा करना होता है।</p>

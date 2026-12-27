@@ -8,7 +8,7 @@ gpu: なし
 examples: [ct_reconstruction]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.6  # fullseye lib version this note was generated for
+version: 1.3.7  # fullseye lib version this note was generated for
 ---
 
 # ring_artifact_remove — TOMOGRAPHY `artifact` op
@@ -62,6 +62,14 @@ same phantom left in raw pixel units (peak line integral 70.9 rather than
 1.18) the identical 2 % gain error changes the reconstruction's error by less
 than 0.0001 and this operator has nothing to do. That is not a bug in either
 place — it is what "2 % of the signal" means when the signal is 60x larger.
+
+A third limit follows from the method: only the part of a gain error that is
+the same at every angle is removed. A detector bin whose gain drifts during
+the scan leaves the drifting part in place. In one measurement, a
+constant ring went from an error of 0.00144 to 0.00096, while a ring whose
+strength changed during the scan stayed at 0.00098. Such rings need a
+correction that varies with the angle (for example, the same flattening on
+blocks of angles), which this operator does not do.
 
 :param sinogram: ``(n_angles, n_detectors)``.
 :param window: smoothing width in detector bins, an **odd** int ``3 .. n_det``.

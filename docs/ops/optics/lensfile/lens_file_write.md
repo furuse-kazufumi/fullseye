@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_lens_file_roundtrip, poc_lens_solves_afocal, poc_zoom_configurations]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.6  # fullseye lib version this note was generated for
+version: 1.3.7  # fullseye lib version this note was generated for
 ---
 
 # lens_file_write — OPTICS `lensfile` op
@@ -50,7 +50,7 @@ reflections or one that would need a negative thickness. A coaxial
 ``raytrace.lens_system`` with tilted / decentred surfaces or a surface irregularity (``zernike_sag``) is refused.
 
 A *system* (or a prescription's system) that carries ``configurations`` is written as a multi-
-configuration file: configuration 1 as the surface blocks, then ``MNUM`` and one row per varying
+configuration file: the active configuration as the surface blocks, then ``MNUM`` and one row per varying
 thickness / curvature / glass / aspheric parameter and configuration (see the module help for what is
 refused); the result then also has ``n_configurations`` and ``rows`` (row counts per operand).
 

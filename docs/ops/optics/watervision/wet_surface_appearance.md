@@ -8,13 +8,13 @@ gpu: なし
 examples: [poc_water_inspection_images]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.6  # fullseye lib version this note was generated for
+version: 1.3.7  # fullseye lib version this note was generated for
 ---
 
 # wet_surface_appearance — OPTICS `watervision` op
 
 - **データ種**: `なし` → `table`(引数だけで決まる op —— 画像やデータの入力を取らない)
-- **呼び出し**: `import fullseye as fs; fs.ledger.wet_surface_appearance(albedo, roughness, water_film_um, view_deg, light_deg, n_water=None) -> 'dict'` (実装を直接呼ぶなら `import watervision; watervision.wet_surface_appearance(albedo, roughness, water_film_um, view_deg, light_deg, n_water=None) -> 'dict'`、台帳から引くなら `opsoptics.get("wet_surface_appearance")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.wet_surface_appearance(albedo, roughness, water_film_um, view_deg, light_deg, n_water=None, *, n_body=None) -> 'dict'` (実装を直接呼ぶなら `import watervision; watervision.wet_surface_appearance(albedo, roughness, water_film_um, view_deg, light_deg, n_water=None, *, n_body=None) -> 'dict'`、台帳から引くなら `opsoptics.get("wet_surface_appearance")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方
@@ -42,6 +42,16 @@ fully wet value), ``coverage``, ``internal_reflectance_mean`` (r), ``fresnel_lig
 (shape + (3,), with the index of water at 0.61 / 0.54 / 0.465 um), ``n_water_rgb``, ``n_water`` and ``darker`` (all wet albedos
 below the dry ones where the film is thick). Albedos or roughness outside [0, 1], a negative film and angles outside [0, 90)
 are refused.
+
+The formula above is for a bare, porous or rough surface with no boundary of its own (soil, cloth, paper). A body with a
+**smooth** surface of its own (plastic, glazed ceramic, paint) already traps light by total reflection when dry, and a
+water film on top does not change the critical angle to air (``n sin(t)`` is the same in every layer), so it hardly
+darkens: for a plastic of n = 1.49 at 45 degrees wet / dry is 1.02 to 1.04, where the formula above gives 0.52 to 0.82
+(R087, 11 findings, item 03: the op had no input for it). Pass ``n_body`` (the index of that surface) for such a body: the diffuse
+part then follows Saunderson's correction (J. Opt. Soc. Am. 32, 727, 1942) with the Fresnel reflectances of the layers
+body / air and body / water / air, the dry albedo giving the body below the boundary. An albedo above what such a body
+can return (one minus its own surface reflection at ``light_deg``) is refused. The gloss is computed as without it.
+``n_body=None`` (the default) leaves every value as it was.
 
 ## ファミリ共通の入力契約(fail-closed)
 

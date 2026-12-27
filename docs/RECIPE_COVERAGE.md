@@ -9,7 +9,7 @@ MCP の検索(`fullseye_find_ops`)は runner = mcp(MCP の pipeline でそのま
 | 項目 | 値 |
 |---|---|
 | レシピ | 280(2 段以上 229) |
-| 族(docs/ops)の網羅 | 65 / 65 |
+| 族(docs/ops)の網羅 | 65 / 66 |
 | 2-D の category の網羅 | 25 / 49 |
 | 使った op(重複なし) | 428 |
 | 真値の門つき | 256 |
@@ -20,6 +20,8 @@ MCP の検索(`fullseye_find_ops`)は runner = mcp(MCP の pipeline でそのま
 課題の分類: 3d 39, analysis 24, inspection 61, measurement 77, optics 8, preprocess 38, sensing 17, simulation 11, visualization 5
 
 HALCON の章: 1D Measuring 7, 2D Metrology 6, 3D Matching 8, 3D Object Model 18, 3D Reconstruction 15, Bar Code 1, Calibration 4, Color 8, Features 2, Filters 10, Frequency 1, Graphics 1, Identification 1, Inspection 4, Matching 6, Morphology 3, OCR 4, Regions 19, Restoration 2, Segmentation 10, Texture 3, Transformations 7, XLD 10
+
+**レシピの無い族**: posetree
 
 2-D でレシピの無い category: arithmetic, artificial_life, artistic, augmentation, classification, decomposition, deformation, domain, extra, filtering, intensity_transform, macro, misc, morphology_markers, noise, physics, region_morphology, region_transform, self_similarity, tactile, texture_feature, texture_shape_feature, tomography, transform
 
@@ -46,7 +48,7 @@ GPU の切り替わり = 隣り合う 2 段で、片方だけが pipeline 文脈
 | converge | 6 | 2 | 2 |
 | dem | 25 | 2 | 3 |
 | display | 1 | 1 | 1 |
-| drive | 750 | 10 | 15 |
+| drive | 765 | 10 | 15 |
 | emproof | 14 | 1 | 2 |
 | fileio | 28 | 2 | 4 |
 | fit | 4 | 2 | 2 |
@@ -73,6 +75,7 @@ GPU の切り替わり = 隣り合う 2 段で、片方だけが pipeline 文脈
 | photon | 17 | 3 | 7 |
 | piv | 29 | 4 | 8 |
 | planeconv | 7 | 1 | 1 |
+| posetree | 6 | 0 | 0 |
 | printpath | 23 | 1 | 3 |
 | profile | 12 | 2 | 5 |
 | quat | 19 | 2 | 5 |
@@ -85,7 +88,7 @@ GPU の切り替わり = 隣り合う 2 段で、片方だけが pipeline 文脈
 | shapestat | 16 | 2 | 5 |
 | simcal | 10 | 1 | 4 |
 | solidconv | 5 | 1 | 2 |
-| spc | 41 | 4 | 6 |
+| spc | 47 | 4 | 6 |
 | specular | 20 | 6 | 6 |
 | symbol | 33 | 1 | 1 |
 | text | 3 | 3 | 3 |

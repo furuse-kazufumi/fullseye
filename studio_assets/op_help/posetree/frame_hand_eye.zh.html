@@ -1,0 +1,42 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">frame_hand_eye — POSETREE <code style="color:#22d3bf">measure</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>数据种类</b>:<code style="color:#22d3bf">table × table</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>调用</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.frame_hand_eye(hands, boards, *, camera=None, mounted_on=None, unit=None, time_tol=None)</code>(要直接调用实现,<code style="color:#22d3bf">import posefit; posefit.frame_hand_eye(hands, boards, *, camera=None, mounted_on=None, unit=None, time_tol=None)</code>;从台账取用则 <code style="color:#22d3bf">opsposetree.get(&quot;frame_hand_eye&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>:无(仅 CPU 参考实现)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
+<p>求出相机的安装位置(手眼标定),并给出残差和协方差;相机装在手上或固定均可。</p>
+<p>&gt; 以下的详细说明为原文 —— 摘要与标题已翻译。</p>
+<p><code style="color:#22d3bf">hands</code>: 腕の姿勢の並び(手先と台の間)。<code style="color:#22d3bf">boards</code>: 同じ時に撮った校正板の姿勢の並び(板とカメラの間)。どちらも <code style="color:#22d3bf">frame_pose</code> で作った物で、向きと単位は姿勢が自分で言うので、逆向きで渡してもよい。i 番目どうしが同じ時刻。</p>
+<p>ほかの道具の名前との対応(<code style="color:#22d3bf">frame_pose</code> に付ける札):</p>
+<p style="margin:2px 0 2px 12px">• OpenCV <code style="color:#22d3bf">R_gripper2base, t_gripper2base</code> / ロボットの表示する手先の位置 — <code style="color:#22d3bf">of=&quot;hand&quot;, seen_from=&quot;base&quot;</code></p>
+<p style="margin:2px 0 2px 12px">• OpenCV <code style="color:#22d3bf">R_target2cam, t_target2cam</code> / <code style="color:#22d3bf">solvePnP</code> の rvec, tvec / <code style="color:#22d3bf">frame_from_marks</code> — <code style="color:#22d3bf">of=&quot;board&quot;, seen_from=&quot;camera&quot;</code></p>
+<p style="margin:2px 0 2px 12px">• OpenCV の答え <code style="color:#22d3bf">R_cam2gripper</code> — <code style="color:#22d3bf">of=&quot;camera&quot;, seen_from=&quot;hand&quot;</code>(この関数の答えと同じ向き)</p>
+<p style="margin:2px 0 2px 12px">• HALCON <code style="color:#22d3bf">calibrate_hand_eye</code> の <code style="color:#22d3bf">tool_in_base_pose</code> — <code style="color:#22d3bf">of=&quot;hand&quot;, seen_from=&quot;base&quot;</code>、<code style="color:#22d3bf">obj_in_cam_pose</code> — <code style="color:#22d3bf">of=&quot;board&quot;, seen_from=&quot;camera&quot;</code>。HALCON の答え <code style="color:#22d3bf">tool_in_cam_pose</code>・<code style="color:#22d3bf">base_in_cam_pose</code> は、この関数の答えの逆(<code style="color:#22d3bf">of=&quot;hand&quot;</code> か <code style="color:#22d3bf">&quot;base&quot;</code>、<code style="color:#22d3bf">seen_from=&quot;camera&quot;</code>)</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">hand_eye_calibration</code> の <code style="color:#22d3bf">poses_a</code> — <code style="color:#22d3bf">of=&quot;hand&quot;, seen_from=&quot;base&quot;</code>、<code style="color:#22d3bf">poses_b</code> — <code style="color:#22d3bf">of=&quot;camera&quot;, seen_from=&quot;board&quot;</code></p>
+<p><code style="color:#22d3bf">camera</code>: カメラの座標の名前。<code style="color:#22d3bf">mounted_on</code>: カメラが付いている座標の名前。手先に付けたなら手先(板は台の側に固定)、据え置きなら台(板は手先に固定)。<code style="color:#22d3bf">unit</code>: 答えの長さの単位。<code style="color:#22d3bf">time_tol</code> [秒]: 組の 2 つが <code style="color:#22d3bf">time</code> を持つ時に許す差。省くと丸めの差だけ(1e-9 秒か、時刻の桁に対する丸めの大きい方)を許す。別々の時計の時刻なら幅を言う。0 なら厳密。</p>
+<p><code style="color:#22d3bf">hand_eye_calibration</code> の答えから始め、「カメラから見た板」のずれが全部の組で一番小さくなるように詰める。位置と回転の重みは、ずれの大きさから決める。5 組以上。</p>
+<p>断る時(<code style="color:#22d3bf">ValueError</code>):</p>
+<p style="margin:2px 0 2px 12px">• 時刻が <code style="color:#22d3bf">time_tol</code> より違う組がある</p>
+<p style="margin:2px 0 2px 12px">• 残差が板の動きの 3 割を超える。<code style="color:#22d3bf">hands</code> か <code style="color:#22d3bf">boards</code> の片方の札を逆にすると合う時は、そう言う。<b>両方とも逆だとぴったり合ってしまい、数からは分からない</b>(答えが、カメラでなく板の姿勢になる)</p>
+<p style="margin:2px 0 2px 12px">• 決まらない向きがある。手先を 1 方向にしか回していないと、その軸に沿った位置は決まらない(雑音で決まったように見えるだけ)。どの向きが決まらないか、どう動かして撮り足すかを言う。2 方向以上に 20〜40° ほど傾けると良い</p>
+<p>残差が板の動きの 1 割を超える時と、姿勢の言う誤差の 3 倍を超える時は、<code style="color:#22d3bf">note</code> に書いて <code style="color:#22d3bf">RuntimeWarning</code> を出す。</p>
+<p>返り値は <code style="color:#22d3bf">camera</code> を <code style="color:#22d3bf">mounted_on</code> から見た <code style="color:#22d3bf">frame_pose</code> の辞書(共分散つき)に、次を足した物:</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">residual_rms_length</code>・<code style="color:#22d3bf">residual_max_length</code>(<code style="color:#22d3bf">unit</code>)、<code style="color:#22d3bf">residual_rms_deg</code>・<code style="color:#22d3bf">residual_max_deg</code> — 組ごとの、予想した板と測った板のずれ</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">worst</code> — 位置か回転のずれが、ふつうの組に比べて一番大きい組の番号</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">board</code> — 板の姿勢(4×4)。<code style="color:#22d3bf">board_seen_from</code> から見た物</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">n_free</code> — 残差の自由度を組の数で数えた物(組の数 − 2)。共分散の標準偏差の当てになり方は、およそ ±100/√(2·n_free) %</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">note</code> — 注意(無ければ空)</p>
+<p>共分散は、組ごとの雑音が独立で、どの組も同じ大きさとみなす。板の寸法や <code style="color:#22d3bf">K</code> の誤り、腕の寸法の誤りのような、全部の組に同じように入る誤りは出ない。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>
+<p style="margin:2px 0 2px 12px">• 示例数据目录(下载 URL / 许可证) —— 2-D 用 skimage.data(BSD/公有领域)加合成图,3-D 给出真实数据源(Stanford/PDS 等)的下载 URL。</p>
+<p style="margin:2px 0 2px 12px">• 算子来历与参考文献 —— 该算子族所依据的研究/方法出处。</p>
+<p style="margin:2px 0 2px 12px">• 算法的正典(作者、年份)与用途见上面的<b>族使用指南</b>。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">可运行的示例(实际调用该算子并已验证的样例)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:robot_frames_error">robot_frames_error</a> — <code style="color:#22d3bf">py -3.11 examples/robot_frames_error.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">类型可衔接的下一个算子(可接受 <code style="color:#22d3bf">table</code> 作为输入)</h3>
+<p><a style="color:#22d3bf" href="opposetree:frame_pose_as">frame_pose_as</a> · <a style="color:#22d3bf" href="opposetree:frame_tree">frame_tree</a> · <a style="color:#22d3bf" href="opposetree:frame_lookup">frame_lookup</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同类别(<code style="color:#22d3bf">measure</code>)</h3>
+<p><a style="color:#22d3bf" href="opposetree:frame_from_marks">frame_from_marks</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: posefit.py — POSETREE 算子登记表。本条目由 <code style="color:#22d3bf">tools/opdocs.py md</code> 自动生成(请勿手工编辑)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

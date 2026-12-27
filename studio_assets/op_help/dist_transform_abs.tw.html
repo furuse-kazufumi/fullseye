@@ -22,6 +22,7 @@
 <p>當<b>影像中不存在要量測距離的對象</b>(<code style="color:#22d3bf">b &lt; 0.5</code> 時沒有任何背景像素,<code style="color:#22d3bf">b &gt;= 0.5</code> 時沒有前景)時, 距離沒有定義(無限大)。此時回傳<b>全為 0</b>(「沒有距離場」)——空區域是合法的輸入(<code style="color:#22d3bf">b &gt;= 0.5</code> 的全背景以及 <code style="color:#22d3bf">b &lt; 0.5</code> 的全前景都是),因此不視為例外。不要把這個 0 當作距離來讀:</p>
 <p>對象是否存在,請在輸入端以 <code style="color:#22d3bf">region.any()</code> / <code style="color:#22d3bf">(~region).any()</code> 確認。兩個方向都是常數,因此與影像的翻轉、旋轉可交換。2026-11-05(對抗性驗證 第 2 輪 P4)之前,<code style="color:#22d3bf">distance_transform_edt</code> 回傳的是彷彿對象位於影像外 (-1, 0) 處的斜坡(3×3 上為 1〜3.6),<code style="color:#22d3bf">cdt</code> 回傳全為 -1 的值。</p>
 <p>HALCON 的參考運算子回傳 <code style="color:#22d3bf">int4</code> 近似值。本 op 回傳精確的 float64 距離，不是相容 API。</p>
+<p><b>請注意預設參數</b>(R087 的 11 項中的 10)：<code style="color:#22d3bf">fullseye.apply</code> 的預設值 <code style="color:#22d3bf">a = b = 0.5</code> 是城區(L1)距離，回傳的是<b>從背景的每個像素到前景</b>的距離——前景內部全部為 0。若需要與 HALCON 的 <code style="color:#22d3bf">distance_transform</code> 和 <code style="color:#22d3bf">dist_transform</code> 相同的前景內部距離(9×9 正方形的中心為 5)，請傳入 <code style="color:#22d3bf">b &lt; 0.5</code>；若需要歐氏距離，再傳入 <code style="color:#22d3bf">a &lt; 1/3</code>(<code style="color:#22d3bf">a = 0, b = 0</code>)。</p>
 <p>例外:</p>
 <p>FsValueError: 影像含有 NaN / inf。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>

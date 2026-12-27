@@ -18,18 +18,18 @@
 | tier | 件数 |
 |---|---:|
 | `required` | 49 |
-| `suitable` | 2226 |
-| `partial` | 673 |
-| `none` | 990 |
-| **合計** | **3938** |
+| `suitable` | 2230 |
+| `partial` | 674 |
+| `none` | 1012 |
+| **合計** | **3965** |
 
 ## GPU 対応率
 
 指標 = `gpu_status=あり` の件数 ÷ (`required` + `suitable`) の件数(件数÷全体ではない)。現状値をそのまま書く(低くてよい)。
 
 - gpu 経路あり: **161**
-- `required` + `suitable`: **2275**
-- **GPU 対応率 = 7.1%** (161 / 2275)
+- `required` + `suitable`: **2279**
+- **GPU 対応率 = 7.1%** (161 / 2279)
 
 正直な内訳: gpu 経路を持つ op のうち 49 件は `partial`(領域モルフォロジ等)、0 件は `none` で、分母には入らない(分子にのみ計上)。
 
@@ -79,6 +79,7 @@
 | pegsim | 0 | 7 | 1 | 10 | 18 |
 | traffic | 0 | 3 | 1 | 14 | 18 |
 | crossing | 0 | 2 | 0 | 15 | 17 |
+| measure | 0 | 5 | 10 | 2 | 17 |
 | nary | 0 | 13 | 4 | 0 | 17 |
 | pass | 0 | 1 | 1 | 15 | 17 |
 | score | 0 | 5 | 12 | 0 | 17 |
@@ -90,8 +91,8 @@
 | pegfail | 0 | 1 | 0 | 15 | 16 |
 | polarization | 0 | 16 | 0 | 0 | 16 |
 | wave | 0 | 13 | 1 | 2 | 16 |
+| armkin | 0 | 2 | 0 | 13 | 15 |
 | feature | 0 | 15 | 0 | 0 | 15 |
-| measure | 0 | 5 | 9 | 1 | 15 |
 | model | 0 | 3 | 4 | 8 | 15 |
 | pegsym | 0 | 9 | 0 | 6 | 15 |
 | resolution | 0 | 0 | 14 | 1 | 15 |
@@ -166,6 +167,7 @@
 | fit | 0 | 5 | 2 | 2 | 9 |
 | lenssolve | 0 | 0 | 0 | 9 | 9 |
 | lockin | 0 | 7 | 0 | 2 | 9 |
+| mt | 0 | 3 | 0 | 6 | 9 |
 | ocr | 0 | 4 | 0 | 5 | 9 |
 | rle_region | 0 | 3 | 6 | 0 | 9 |
 | sem | 0 | 5 | 1 | 3 | 9 |
@@ -247,6 +249,7 @@
 | target | 0 | 2 | 1 | 3 | 6 |
 | text | 0 | 4 | 1 | 1 | 6 |
 | to_space | 0 | 0 | 0 | 6 | 6 |
+| tree | 0 | 0 | 0 | 6 | 6 |
 | analysis | 0 | 3 | 0 | 2 | 5 |
 | anomaly_patch | 0 | 5 | 0 | 0 | 5 |
 | artifact | 0 | 5 | 0 | 0 | 5 |
@@ -334,7 +337,6 @@
 | tcspc | 0 | 0 | 0 | 4 | 4 |
 | threshold | 0 | 4 | 0 | 0 | 4 |
 | to_picture | 0 | 0 | 0 | 4 | 4 |
-| tree | 0 | 0 | 0 | 4 | 4 |
 | views | 0 | 4 | 0 | 0 | 4 |
 | visibility | 0 | 3 | 1 | 0 | 4 |
 | window | 0 | 4 | 0 | 0 | 4 |
@@ -372,7 +374,6 @@
 | looming | 0 | 3 | 0 | 0 | 3 |
 | motion_io | 0 | 1 | 0 | 2 | 3 |
 | motion_segment | 0 | 0 | 3 | 0 | 3 |
-| mt | 0 | 3 | 0 | 0 | 3 |
 | noise | 0 | 3 | 0 | 0 | 3 |
 | optimization | 0 | 0 | 0 | 3 | 3 |
 | pairs | 0 | 2 | 1 | 0 | 3 |
@@ -382,6 +383,7 @@
 | pl | 0 | 2 | 0 | 1 | 3 |
 | plant | 0 | 3 | 0 | 0 | 3 |
 | population | 0 | 1 | 0 | 2 | 3 |
+| pose | 0 | 2 | 1 | 0 | 3 |
 | pose_estimation | 0 | 0 | 3 | 0 | 3 |
 | pose_graph | 0 | 0 | 3 | 0 | 3 |
 | print_quality | 0 | 3 | 0 | 0 | 3 |
@@ -497,7 +499,6 @@
 | palette | 0 | 1 | 0 | 0 | 1 |
 | pharma | 0 | 0 | 0 | 1 | 1 |
 | polyhedron | 0 | 0 | 1 | 0 | 1 |
-| pose | 0 | 0 | 1 | 0 | 1 |
 | raycast | 0 | 0 | 1 | 0 | 1 |
 | region-morphology | 0 | 0 | 1 | 0 | 1 |
 | region-transform | 0 | 0 | 1 | 0 | 1 |

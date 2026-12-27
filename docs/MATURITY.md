@@ -14,7 +14,7 @@
 |---|---|---|
 | `research-prototype` | 実装はあるが、名指しの op に試験が揃っておらず、走る例も無い | Implemented, but not every named operator is exercised by a test and no linked example is executed by a gate. |
 | `verified-synthetic` | 真値を持つ合成データで自動検証済み(名指しの op 全部に試験があるか、走る例がある) | Automatically verified against ground truth that is synthesised or computed in closed form. |
-| `validated-public-real-data` | 公開された実写・実測データを使う例が、門で実際に走っている | At least one linked example that runs in CI is driven by real, publicly available measured data. |
+| `validated-public-real-data` | 公開された実写・実測データを使う例が、門で実際に走っていて、その能力の op を 1 つ以上使っている | At least one linked example that runs in CI is driven by real, publicly available measured data and calls at least one of the capability's operators. |
 | `validated-hardware` | 実機センサ・装置で検証済み(★CI に実機は無い。外部の実機検証報告を保守者が受理し、昇格規則を満たしたときだけ出る) | Validated against physical sensors or instruments. CI has no hardware, so this is emitted only from accepted external reports that meet the promotion rules (docs/VALIDATION_CONTRIBUTING.en.md). |
 
 ★ **`validated-hardware` は repo の中の事実からは出ません。** CI に実機センサが
@@ -56,7 +56,7 @@
 | [干渉計の共振器・量子雑音の予算・色つき雑音の中の既知波形を閉形式で設計する(重力波望遠鏡の式を検査装置の干渉計・振動計・AE に)](capabilities/gw-interferometer-quantum-noise-and-matched-filter.md) | Cavity optics, the quantum-noise budget and a known waveform in coloured noise, in closed form (the gravitational-wave detector's equations for inspection interferometers, vibrometers and AE) | 波と信号 | `verified-synthetic` | 12/12 | `poc_gw_detector_pseudo_simulation` real(**門の実行では実データを読まない**) → tests/test_poc_scripts_run.py |
 | [照明の円錐と観察の NA で、鏡面の小さな傾きを出す・消す(球冠の交わり → 傾きの帯 → 打痕・傷・梨地)](capabilities/illumination-cone-vs-na.md) | Illumination cone versus imaging NA on specular parts (cap intersection, slope bands, dents, scratches and satin) | 光と色 | `verified-synthetic` | 5/5 | `poc_illumination_cone_vs_na` synthetic → tests/test_poc_scripts_run.py |
 | [工業用 OCT(干渉スペクトル → k 線形化 → 分散補償 → A / B スキャン → 群屈折率で層厚)](capabilities/industrial-oct.md) | Industrial OCT (spectral interferogram, k-linearisation, dispersion compensation, A/B-scans, layer thickness via the group index) | 測る | `validated-public-real-data` | 12/13 | `poc_industrial_oct` real(門の実行で実データを読む) → tests/test_poc_scripts_run.py |
-| [円形部品の内径を mm まで測る](capabilities/inner-diameter-in-mm.md) | Inner diameter of a round part, all the way to millimetres | 測る | `validated-public-real-data` | 4/4 | `example_inner_diameter_mm` synthetic → tests/test_example_scripts_run.py<br>`poc_dimensional_inspection` synthetic → tests/test_poc_scripts_run.py<br>`poc_real_coin_metrology` real(門の実行で実データを読む) → tests/test_poc_scripts_run.py |
+| [円形部品の内径を mm まで測る](capabilities/inner-diameter-in-mm.md) | Inner diameter of a round part, all the way to millimetres | 測る | `verified-synthetic` | 4/4 | `example_inner_diameter_mm` synthetic → tests/test_example_scripts_run.py<br>`poc_dimensional_inspection` synthetic → tests/test_poc_scripts_run.py<br>`poc_real_coin_metrology` real(門の実行で実データを読む) → tests/test_poc_scripts_run.py |
 | [既知の良品/不良品セットで検査レシピと仕様を配備前に検定し、余裕を測る](capabilities/inspection-fixture.md) | Validate a recipe and spec on known good/bad sets before deployment, and measure the margins | 組み立てる | `verified-synthetic` | 4/4 | `inspection_fixture` synthetic → tests/test_example_scripts_run.py |
 | [フォルダを一括検査し、仕様で判定し、集計・SPC・レポート・監査ログまで出す](capabilities/inspection-workflow.md) | Inspect a folder in one call — batch, judge against a spec, aggregate, SPC, report, audit log | 組み立てる | `verified-synthetic` | 8/8 | `inspection_workflow` synthetic → tests/test_example_scripts_run.py |
 | [結果を、触って見られる 1 枚の HTML にする(タブ・バッジ・3-D・動画・多言語)](capabilities/interactive-poc-viewer.md) | Turn results into one self-contained page you can touch (tabs, badges, 3-D, video, languages) | 見せる | `verified-synthetic` | 7/7 | `interactive_poc_viewer` synthetic → tests/test_example_scripts_run.py<br>`interactive_anim3d_viewer` synthetic → tests/test_example_scripts_run.py |
@@ -140,10 +140,10 @@
 
 | | 件数 |
 |---|---|
-| 2-D 台帳の例 | 508 |
+| 2-D 台帳の例 | 513 |
 | `tests/test_poc_scripts_run.py` が走らせる | 318 |
-| `tests/test_example_scripts_run.py` が走らせる | 190 |
-| ディスク上の例のスクリプト(`examples/*.py`) | 517 |
+| `tests/test_example_scripts_run.py` が走らせる | 195 |
+| ディスク上の例のスクリプト(`examples/*.py`) | 522 |
 | うち 2-D 台帳の外(`examples2d.EXCLUDED`) | 9 |
 | 台帳の外だが、名指しの試験が走らせる | 4 |
 | **どの門も走らせていない** | **5** |

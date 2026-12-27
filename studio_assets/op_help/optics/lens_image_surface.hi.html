@@ -6,7 +6,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>curved image surface वाली prescription लौटाता है: किरणें इसी सतह से मिलती हैं, और spot, OPD तथा MTF इसी पर मापे जाते हैं (<code style="color:#22d3bf">table</code>)।</p>
 <p>&gt; नीचे का विस्तृत विवरण मूल text में है — सारांश और headings का अनुवाद हो चुका है।</p>
-<p>*R* is the radius of the image surface (mm; <code style="color:#22d3bf">inf</code> flat; positive: centre of curvature to the right, in the direction the light travels) or the string <code style="color:#22d3bf">&quot;petzval&quot;</code> for <code style="color:#22d3bf">lens_petzval_radius</code>; *k* its conic constant. The paraxial image (its position on the axis, its height) does not depend on it. A flat <code style="color:#22d3bf">R</code> with <code style="color:#22d3bf">k != 0</code> is refused.</p>
+<p>*R* is the radius of the image surface (mm; <code style="color:#22d3bf">inf</code> flat; positive: centre of curvature farther along the light, which is to the right unless the light has met an odd number of mirrors) or the string <code style="color:#22d3bf">&quot;petzval&quot;</code> for <code style="color:#22d3bf">lens_petzval_radius</code>; *k* its conic constant. The paraxial image (its position on the axis, its height) does not depend on it. A flat <code style="color:#22d3bf">R</code> with <code style="color:#22d3bf">k != 0</code> is refused.</p>
 <p>Example::</p>
 <p>flat = lens_image_surface(lens)                    # flat again</p>
 <p>curved = lens_image_surface(lens, R=&quot;petzval&quot;)</p>

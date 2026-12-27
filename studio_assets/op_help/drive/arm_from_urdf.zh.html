@@ -1,0 +1,23 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">arm_from_urdf — DRIVE <code style="color:#22d3bf">armkin</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>数据种类</b>:<code style="color:#22d3bf">any</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>调用</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.arm_from_urdf(xml, *, base_link: &#x27;str | None&#x27; = None, tip_link: &#x27;str | None&#x27; = None, base_pose=None) -&gt; &#x27;dict&#x27;</code>(要直接调用实现,<code style="color:#22d3bf">import armkin; armkin.arm_from_urdf(xml, *, base_link: &#x27;str | None&#x27; = None, tip_link: &#x27;str | None&#x27; = None, base_pose=None) -&gt; &#x27;dict&#x27;</code>;从台账取用则 <code style="color:#22d3bf">opsdrive.get(&quot;arm_from_urdf&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>:无(仅 CPU 参考实现)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
+<p>从 URDF 读取机械臂：两个连杆之间依次相连的关节（<code style="color:#22d3bf">revolute</code>、<code style="color:#22d3bf">continuous</code>、<code style="color:#22d3bf">prismatic</code>、<code style="color:#22d3bf">fixed</code>）。</p>
+<p>&gt; 以下的详细说明为原文 —— 摘要与标题已翻译。</p>
+<p>A <code style="color:#22d3bf">str</code> is the XML text itself; pass <code style="color:#22d3bf">pathlib.Path</code> for a file. DOCTYPE and entities are refused, and nothing the file refers to is opened: mesh and texture names are only listed under <code style="color:#22d3bf">ignored</code>, and a file with <code style="color:#22d3bf">xacro</code> or <code style="color:#22d3bf">include</code> elements is refused (expand it first). Lengths are metres and angles radians, as URDF defines them. Without <code style="color:#22d3bf">base_link</code> the root is used; without <code style="color:#22d3bf">tip_link</code> the tree must have a single end, otherwise the ends are named in the error. Mimic, planar and floating joints on the way are refused. <code style="color:#22d3bf">base_pose</code> places the base link in the world.</p>
+<p>A <code style="color:#22d3bf">velocity</code> of 0, none, or no <code style="color:#22d3bf">&lt;limit&gt;</code> at all (allowed for <code style="color:#22d3bf">continuous</code>) is taken as &quot;not stated&quot;: the speed of that joint is then unlimited (None), a <code style="color:#22d3bf">UserWarning</code> names it and <code style="color:#22d3bf">speed_unknown</code> lists it. Set <code style="color:#22d3bf">arm[&quot;speed&quot;]</code> before trusting the times of a path.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>
+<p style="margin:2px 0 2px 12px">• 示例数据目录(下载 URL / 许可证) —— 2-D 用 skimage.data(BSD/公有领域)加合成图,3-D 给出真实数据源(Stanford/PDS 等)的下载 URL。</p>
+<p style="margin:2px 0 2px 12px">• 算子来历与参考文献 —— 该算子族所依据的研究/方法出处。</p>
+<p style="margin:2px 0 2px 12px">• 算法的正典(作者、年份)与用途见上面的<b>族使用指南</b>。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">可运行的示例(实际调用该算子并已验证的样例)</h3>
+<p style="margin:2px 0 2px 12px">• (暂无)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">类型可衔接的下一个算子(可接受 <code style="color:#22d3bf">table</code> 作为输入)</h3>
+<p><a style="color:#22d3bf" href="opdrive:course_layout">course_layout</a> · <a style="color:#22d3bf" href="opdrive:course_occupancy">course_occupancy</a> · <a style="color:#22d3bf" href="opdrive:course_contains">course_contains</a> · <a style="color:#22d3bf" href="opdrive:world_build">world_build</a> · <a style="color:#22d3bf" href="opdrive:world_camera">world_camera</a> · <a style="color:#22d3bf" href="opdrive:world_move">world_move</a> · <a style="color:#22d3bf" href="opdrive:lidar_scan">lidar_scan</a> · <a style="color:#22d3bf" href="opdrive:rss_longitudinal_same">rss_longitudinal_same</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同类别(<code style="color:#22d3bf">armkin</code>)</h3>
+<p><a style="color:#22d3bf" href="opdrive:arm_from_dh">arm_from_dh</a> · <a style="color:#22d3bf" href="opdrive:arm_preset">arm_preset</a> · <a style="color:#22d3bf" href="opdrive:arm_with_tool">arm_with_tool</a> · <a style="color:#22d3bf" href="opdrive:arm_fk">arm_fk</a> · <a style="color:#22d3bf" href="opdrive:arm_jacobian">arm_jacobian</a> · <a style="color:#22d3bf" href="opdrive:arm_manipulability">arm_manipulability</a> · <a style="color:#22d3bf" href="opdrive:arm_ik">arm_ik</a> · <a style="color:#22d3bf" href="opdrive:arm_ik_numeric">arm_ik_numeric</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: armkin.py — DRIVE 算子登记表。本条目由 <code style="color:#22d3bf">tools/opdocs.py md</code> 自动生成(请勿手工编辑)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

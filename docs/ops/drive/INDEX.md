@@ -1,4 +1,4 @@
-# DRIVE operator help — 750 ops in 57 categories
+# DRIVE operator help — 765 ops in 58 categories
 
 自動生成(`tools/opdocs.py toc`)。フォルダ階層 `docs/ops/drive/<category>/<op>.md` を走査。
 
@@ -7,6 +7,10 @@
 ### agv (13)
 
 [adg_build](agv/adg_build.md) · [adg_execute](agv/adg_execute.md) · [grid_distances](agv/grid_distances.md) · [mapf_cbs](agv/mapf_cbs.md) · [mapf_ecbs](agv/mapf_ecbs.md) · [mapf_joint_astar](agv/mapf_joint_astar.md) · [mapf_prioritized](agv/mapf_prioritized.md) · [naive_execute](agv/naive_execute.md) · [plan_conflicts](agv/plan_conflicts.md) · [plan_cost](agv/plan_cost.md) · [vda5050_check](agv/vda5050_check.md) · [vda5050_order](agv/vda5050_order.md) · [warehouse_grid](agv/warehouse_grid.md)
+
+### armkin (15)
+
+[arm_clearance](armkin/arm_clearance.md) · [arm_fk](armkin/arm_fk.md) · [arm_from_dh](armkin/arm_from_dh.md) · [arm_from_urdf](armkin/arm_from_urdf.md) · [arm_ik](armkin/arm_ik.md) · [arm_ik_numeric](armkin/arm_ik_numeric.md) · [arm_ik_pen](armkin/arm_ik_pen.md) · [arm_jacobian](armkin/arm_jacobian.md) · [arm_manipulability](armkin/arm_manipulability.md) · [arm_path](armkin/arm_path.md) · [arm_path_error](armkin/arm_path_error.md) · [arm_preset](armkin/arm_preset.md) · [arm_with_tool](armkin/arm_with_tool.md) · [arm_writing_path](armkin/arm_writing_path.md) · [text_strokes](armkin/text_strokes.md)
 
 ### ball (33)
 

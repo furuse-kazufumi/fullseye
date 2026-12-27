@@ -5,7 +5,7 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:无(仅 CPU 参考实现)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>对点群拟合无限圆锥,返回 <code style="color:#22d3bf">{apex, axis, half_angle, residual}</code>。</p>
-<p>用 <code style="color:#22d3bf">scipy.optimize.least_squares</code> 最小化子午面内点到母线的正交距离 <code style="color:#22d3bf">a·sinα − ρ·cosα</code>(<code style="color:#22d3bf">a</code>=轴向分量, <code style="color:#22d3bf">ρ</code>=半径, <code style="color:#22d3bf">α</code>=半角)。初值把 PCA 的 3 条主轴分别作为轴候选，由半径 ρ 对轴向分量 t 的线性回归 <code style="color:#22d3bf">ρ = m·t + b</code> 取得(半角 = <code style="color:#22d3bf">atan(m)</code>，顶点 = ρ 为 0 的轴上点 <code style="color:#22d3bf">t = -b/m</code>)。采用残差最小的候选。轴的朝向归一化为“离顶点越远 ρ 越大(向 + 方向张开)”。</p>
+<p>用 <code style="color:#22d3bf">scipy.optimize.least_squares</code> 最小化子午面内点到母线的正交距离 <code style="color:#22d3bf">a·sinα − ρ·cosα</code>(<code style="color:#22d3bf">a</code>=轴向分量, <code style="color:#22d3bf">ρ</code>=半径, <code style="color:#22d3bf">α</code>=半角)。初值把 PCA 的 3 条主轴分别作为轴候选，由半径 ρ 对轴向分量 t 的线性回归 <code style="color:#22d3bf">ρ = m·t + b</code> 取得(半角 = <code style="color:#22d3bf">atan(m)</code>，顶点 = ρ 为 0 的轴上点 <code style="color:#22d3bf">t = -b/m</code>)。对同样的 3 个方向，还尝试由同时求解轴位置的线性式 <code style="color:#22d3bf">|x⊥|² = 2c·x⊥ + A t² + B t + K</code> 得到的初值(当点只覆盖圆周的一部分时，相对于过重心的轴的 ρ 并不是真正的半径)。在 6 个候选中采用残差最小的一个。轴的朝向归一化为“离顶点越远 ρ 越大(向 + 方向张开)”。</p>
 <p>Args:</p>
 <p>points: (N,3) 点云(至少 6 点)。</p>
 <p>Returns:</p>
