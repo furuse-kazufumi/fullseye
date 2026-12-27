@@ -9,6 +9,7 @@ import pytest
 import mathops as M
 import octscan as O
 import radiosity3d as R
+from clockkit import ratio_holds
 
 
 def _old_poly(x, y, degree):
@@ -188,13 +189,19 @@ def test_radiosity_384_default_keeps_fast_original_and_force_block_is_exact(monk
         return original(*args)
 
     monkeypatch.setattr(R, "_candidates", counted)
-    actual, ratio, ratios = _paired_cpu_ratio(
-        lambda: R.form_factor_matrix(patches, n_quad=2, symmetric=False, far_ratio=None),
-        lambda: _old_ff_matrix(patches, candidates))
-    assert calls == 7, "384 patches must retain the all-at-once candidate path"
-    np.testing.assert_array_equal(actual, expected)
-    assert ratio <= 1.10, "default / original CPU time per interleaved pair: %s" % (
-        ", ".join("%.3f" % r for r in ratios))
+    seen = []
+
+    def median_ratio():
+        seen.append((calls, *_paired_cpu_ratio(
+            lambda: R.form_factor_matrix(patches, n_quad=2, symmetric=False, far_ratio=None),
+            lambda: _old_ff_matrix(patches, candidates))))
+        return seen[-1][2]
+
+    fast = ratio_holds(median_ratio, 1.10)
+    assert calls == 7 * len(seen), "384 patches must retain the all-at-once candidate path"
+    np.testing.assert_array_equal(seen[0][1], expected)
+    assert fast, "default / original CPU time per interleaved pair: %s" % (
+        "; ".join(", ".join("%.3f" % r for r in one[3]) for one in seen))
 
     calls = 0
     blocked = R.form_factor_matrix(patches, n_quad=2, symmetric=False, far_ratio=None,

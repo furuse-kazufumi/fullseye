@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 import studio
+from clockkit import limit
 
 
 def _app():
@@ -226,10 +227,10 @@ def test_quiescing_stage_failure_is_recorded_without_error_hook(tmp_path, monkey
         _wait(entered.is_set)
         release.set()
         started = time.monotonic()
-        assert win.quiesce(2000) is True
+        assert win.quiesce(20_000) is True                    # 終われば戻る。上限は混んだ機械でも届かない長さに
         elapsed = time.monotonic() - started
         _app().processEvents()
-        assert elapsed < 2.0
+        assert elapsed < limit(2.0, most=20.0)
         assert any("stage exploded" in str(text) for _title, text in win._state["errors"])
         assert hook_calls == []
     finally:

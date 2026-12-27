@@ -21,6 +21,7 @@ import studio_program as sp
 import studio_program_i18n as spi
 import studio_pyedit_i18n as pi
 import studio_pymode as pm_mod
+from clockkit import limit, rounds_until
 
 IMG = np.zeros((16, 16))
 ROOT = os.path.dirname(os.path.abspath(studio.__file__))
@@ -89,17 +90,19 @@ def test_a_hook_that_ignores_the_stop_request_is_still_stopped():
         return "continue"
     t0 = time.perf_counter()
     r = sp.run_program("a = 1\nb = 2\n", IMG, breakpoints=[2], pause_hook=deaf, stop_event=stop)
-    assert time.perf_counter() - t0 < 5.0
+    assert time.perf_counter() - t0 < limit(5.0, most=15)
     assert r.stopped == "stop_requested"
 
 
 def test_the_time_spent_waiting_does_not_count_toward_the_time_limit():
+    allowed = limit(0.5)
+
     def slow(_snap):
-        time.sleep(1.0)                                   # 上限(0.5 s)より長く止まっている
+        time.sleep(2 * allowed)                           # 上限より長く止まっている
         return "continue"
-    r = sp.run_program("a = 1\nb = 2\nc = 3\n", IMG, breakpoints=[2], pause_hook=slow, time_limit_s=0.5)
+    r = sp.run_program("a = 1\nb = 2\nc = 3\n", IMG, breakpoints=[2], pause_hook=slow, time_limit_s=allowed)
     assert r.ok, r.errors
-    assert r.elapsed_s < 0.5
+    assert r.elapsed_s < allowed
 
 
 def test_locals_of_the_stopped_frame_and_the_stack():
@@ -327,7 +330,7 @@ def _app():
 def _pump(sec=0.3):
     from PySide6 import QtWidgets
     end = time.monotonic() + sec
-    while time.monotonic() < end:
+    for _ in rounds_until(end):
         QtWidgets.QApplication.processEvents()
         time.sleep(0.01)
 

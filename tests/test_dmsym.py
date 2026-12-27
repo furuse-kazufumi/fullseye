@@ -18,6 +18,7 @@ from scipy import ndimage
 
 import dmsym
 from dmsym import DMDecodeError, DM_SIZES, dm_decode_modules, dm_encode, dm_locate, dm_read, dm_sample
+from clockkit import limit
 
 SQUARE = [s for s in DM_SIZES if s[0] == s[1]]
 RECT = [s for s in DM_SIZES if s[0] != s[1]]
@@ -443,7 +444,7 @@ def test_dm_read_speed():
     dm_read(img)
     best = min(_timed(dm_read, img) for _ in range(3))
     print("dm_read on %s: %.1f ms" % (img.shape, 1000 * best))
-    assert best < 0.2
+    assert best < limit(0.2)
 
 
 def _timed(f, x):

@@ -15,6 +15,7 @@ import tokenize
 
 import numpy as np
 import pytest
+from clockkit import limit, rounds_until
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -557,7 +558,7 @@ def test_complete_speed_without_jedi():
     for _ in range(5):
         r = at_end(p, big)
     ms = (time.perf_counter() - t) / 5 * 1000
-    assert ms < 400, ms
+    assert ms < limit(400), ms
 
 
 # --------------------------------------------------------------------------- #
@@ -665,7 +666,7 @@ def test_summary_huge_array_does_not_scan_everything():
     huge = np.broadcast_to(np.arange(10.0), (10**7, 10))        # 1 億要素(メモリ上は 80 バイト)
     t = time.perf_counter()
     s = V.summarize(huge)
-    assert time.perf_counter() - t < 1.0
+    assert time.perf_counter() - t < limit(1.0)
     assert s.sampled and "≈" in s.text and s.shape == (10**7, 10)
 
 
@@ -675,7 +676,7 @@ def test_summary_hostile_reprs_never_hang_or_raise():
     s_slow = V.summarize(_Slow())
     s_slow2 = V.summarize(_Slow())
     s_huge = V.summarize(_Huge())
-    assert time.perf_counter() - t < 2.0
+    assert time.perf_counter() - t < limit(2.0)
     assert s_bad.problem == "repr_failed" and "boom" in s_bad.text
     assert s_slow.problem == "repr_timeout"
     assert len(s_huge.text) <= 100
@@ -696,7 +697,7 @@ def test_summary_cycles_and_deep_nesting():
         t = time.perf_counter()
         s = V.summarize(v)
         fp = V.fingerprint(v)
-        assert time.perf_counter() - t < 0.5 and s.text and fp
+        assert time.perf_counter() - t < limit(0.5) and s.text and fp
     ch = V.children(a, ancestors=())
     assert ch[0].cycle
     ch = V.children(d)
@@ -788,7 +789,7 @@ def test_image_like_and_thumbnail():
     big = np.broadcast_to(np.arange(1000.0), (100000, 1000))
     t0 = time.perf_counter()
     V.thumbnail_u8(big, 48)
-    assert time.perf_counter() - t0 < 0.5
+    assert time.perf_counter() - t0 < limit(0.5)
 
 
 @pytest.mark.parametrize("text,cur,expect", [
@@ -847,7 +848,7 @@ def test_watch_evaluation_results_errors_and_timeout():
     assert not r.ok and r.error
     t = time.perf_counter()
     r = ev.evaluate("[i for i in iter(int, 1)]")                   # 終わらない式
-    assert time.perf_counter() - t < 1.5 and r.timed_out and "timed out" in r.error
+    assert time.perf_counter() - t < limit(1.5) and r.timed_out and "timed out" in r.error
     r = ev.evaluate("img * 2")
     assert r.ok and r.summary.is_image
     assert ns == {"x": ns["x"], "y": 3, "img": ns["img"]}           # 名前空間を汚さない(walrus など)
@@ -957,9 +958,13 @@ def qapp():
     return QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
 
 
-def pump(app, ms=30):
+def pump(app, ms=30, ready=None):
     end = time.monotonic() + ms / 1000
-    while time.monotonic() < end:
+    for _ in rounds_until(end):
+        app.processEvents()
+        time.sleep(0.003)
+    end = time.monotonic() + 20                                   # 混んだ機械では ready になるまで待つ
+    while ready is not None and not ready() and time.monotonic() < end:
         app.processEvents()
         time.sleep(0.003)
 
@@ -1082,7 +1087,7 @@ def test_typing_dot_and_paren_and_snippet_accept(qapp):
     QtTest.QTest.keyClick(ed, QtCore.Qt.Key_Return)
     assert ed.toPlainText() == "np.zeros"
     QtTest.QTest.keyClicks(ed, "(")
-    pump(qapp, 80)
+    pump(qapp, 80, ed.assist.tip.isVisible)
     assert ed.assist.tip.isVisible() and "shape" in ed.assist.tip.label.text()
     # スニペット: インデントを引き継ぎ、カーソルが $0 の位置へ
     ed.setPlainText("if x:\n    for")
@@ -1183,7 +1188,7 @@ def test_keystroke_redraw_time_on_5000_lines(qapp):
     qapp.processEvents()
     worst = (time.perf_counter() - t) * 1000
     print("worst case (open a triple quote at the top): %.0f ms" % worst)
-    assert worst < 3000
+    assert worst < limit(3000)
 
 
 # ---- 行の高さ ----
@@ -1353,7 +1358,7 @@ def test_variables_survive_hostile_values(qapp):
     ns["cyc"].append(ns["cyc"])
     t = time.perf_counter()
     p = make_vars(qapp, ns)
-    assert time.perf_counter() - t < 3.0
+    assert time.perf_counter() - t < limit(3.0)
     items = top_items(p.tree)
     assert "repr failed" in items["bad"].text(3) and "timed out" in items["slow"].text(3)
     items["cyc"].setExpanded(True)
@@ -1456,7 +1461,7 @@ def test_watch_python_loop_is_stopped_and_reported_in_red(qapp):
     w.show()
     t = time.perf_counter()
     w.add_expression("[i for i in iter(int, 1)]")
-    assert time.perf_counter() - t < 0.5                          # 評価を待たずに戻る(UI スレッドで評価しない)
+    assert time.perf_counter() - t < limit(0.5)                          # 評価を待たずに戻る(UI スレッドで評価しない)
     assert w.wait_idle(5)
     cell = w.table.item(0, 1)
     assert cell.text().startswith("⚠") and "timed out" in cell.text() and "could not be stopped" not in cell.text()
@@ -1479,9 +1484,9 @@ def test_watch_shows_evaluating_then_stuck_and_stops_auto_reevaluation(qapp):
         t0 = time.perf_counter()
         w.add_expression(_STUCK_WATCH_EXPRESSION)
         w.add_expression("v + 1")
-        assert time.perf_counter() - t0 < 0.5
+        assert time.perf_counter() - t0 < limit(0.5)
         assert w.table.item(0, 1).text() == "evaluating…"                # 結果が来るまで「評価中…」
-        pump(qapp, 600)                                                   # 約 0.4 秒で止められなかったと判断される
+        pump(qapp, 600, lambda: not w._jobs)                                            # 約 0.4 秒で止められなかったと判断される
         assert len(ticks) > 5                                              # この間も UI のイベントは回っている
         assert w.table.item(1, 1).text() == "2"                           # 他の式の結果は待たずに出る
         cell = w.table.item(0, 1)

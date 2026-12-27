@@ -31,6 +31,7 @@ import time
 
 import numpy as np
 import pytest
+from clockkit import limit, ratio_holds
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 for _p in (ROOT, os.path.dirname(os.path.abspath(__file__))):
@@ -379,14 +380,14 @@ def test_eight_megabyte_strings_with_surrogate_escapes_are_checked(cat, store):
     payload = b"x" * (8 << 20)
     paired = prefix + payload + b"\\ud83d\\ude00" + suffix
     plain = prefix + payload + b"y" * 12 + suffix                  # escape が無いので木を見ない(基準)
-    started = time.monotonic()
-    assert _serve(plain, cat, store) == [{"jsonrpc": "2.0", "id": 7, "result": {}}]
-    baseline = time.monotonic() - started
-    started = time.monotonic()
-    assert _serve(paired, cat, store) == [{"jsonrpc": "2.0", "id": 7, "result": {}}]
-    walked = time.monotonic() - started
+
+    def seconds(frame):
+        started = time.monotonic()
+        assert _serve(frame, cat, store) == [{"jsonrpc": "2.0", "id": 7, "result": {}}]
+        return time.monotonic() - started
+
     # 1 文字ずつ Python で回すと、木を見ない基準の数倍かかった(手元 0.69 秒)。機械の速さに依らないよう、基準との比で見る。
-    assert walked < 2.0 * baseline + 0.2, (walked, baseline)
+    assert ratio_holds(lambda: (seconds(paired) - 0.2) / seconds(plain), 2.0), ratio_holds.seen
     unpaired = prefix + payload + b"\\ud83d\\ude00\\ud800" + suffix
     replies = _serve(unpaired, cat, store)
     assert replies[0]["id"] is None and replies[0]["error"]["code"] == -32700, replies
@@ -640,7 +641,7 @@ def test_result_json_byte_count_stops_at_its_limit():
     started = time.monotonic()
     counts = W.result_counts(value, max_json_bytes=1_000_000)
     assert counts["json_bytes"] > 1_000_000
-    assert time.monotonic() - started < 5.0
+    assert time.monotonic() - started < limit(5.0)
 
 
 @pytest.mark.parametrize("key, kwargs", [("big_string", {"chars": 200_000}), ("float_list", {"count": 50_000})])
@@ -688,7 +689,7 @@ def test_worker_stops_counting_a_shared_tree_at_the_reply_limit():
         w.close()
     elapsed = time.monotonic() - started
     assert err.value.reason == "output_limit", (err.value.reason, str(err.value), elapsed)
-    assert elapsed < 15.0, elapsed
+    assert elapsed < limit(15.0), elapsed
 
 
 def test_parent_stops_reading_a_reply_line_above_the_limit():

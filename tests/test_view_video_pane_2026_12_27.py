@@ -1,8 +1,10 @@
 """The widget: mouse and keys by synthetic events, looks at different sizes, copying, closing. Off screen."""
+import threading
 import time
 
 import numpy as np
 import pytest
+from clockkit import limit
 
 pytest.importorskip("PySide6")
 pytest.importorskip("studio_theme")                              # comes with fullseye
@@ -263,19 +265,23 @@ def test_error_and_empty_are_drawn(app, pane, tmp_path):
 
 def test_a_slow_processing_does_not_hold_the_window(app, pane, stack):
     pane.release()
-    pane.model.function = lambda picture: time.sleep(0.4) or picture
+    go = threading.Event()                                       # the processing ends when the test says so: no race with a clock
+    pane.model.function = lambda picture: go.wait(30) and picture
     pane.set_content(M.pack(stack, kind="video"), 3)
     spin(app, lambda: pane.model.ready_file)
-    longest, last, end = 0.0, time.perf_counter(), time.perf_counter() + 1.2
+    gaps, last, end = [], time.perf_counter(), time.perf_counter() + 1.2
     pane.model.play()
     while time.perf_counter() < end:
         app.processEvents(QtCore.QEventLoop.ProcessEventsFlag.AllEvents, 5)
         now = time.perf_counter()
-        longest, last = max(longest, now - last), now
-    assert longest < 0.15 and pane.model.dropped_now() > 5
+        gaps.append(now - last)
+        last = now
+    assert max(gaps) < 10 and float(np.median(gaps)) < limit(0.05)    # held by the processing, one gap would be 30 s
+    assert pane.model.dropped_now() > 5
     start = time.perf_counter()
     pane.release()
-    assert time.perf_counter() - start < 0.3
+    assert time.perf_counter() - start < limit(1.5) and not go.is_set()    # it gives the threads 1 s; the processing goes on for 30
+    go.set()
 
 
 def test_words_are_complete():

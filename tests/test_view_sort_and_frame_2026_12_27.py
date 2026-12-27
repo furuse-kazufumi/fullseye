@@ -10,6 +10,7 @@ from PySide6.QtTest import QTest
 
 import fullseye_view as view
 from fullseye_view_features_model import FeatureModel, pack
+from clockkit import limit
 
 Left, No = QtCore.Qt.MouseButton.LeftButton, QtCore.Qt.KeyboardModifier.NoModifier
 Shift, Ctrl = QtCore.Qt.KeyboardModifier.ShiftModifier, QtCore.Qt.KeyboardModifier.ControlModifier
@@ -69,7 +70,7 @@ def test_ten_thousand_rows_are_quick():
     model = FeatureModel.from_labels(labels)
     start = time.perf_counter()
     model.sort_step("x")
-    assert len(model.order) == 10000 and time.perf_counter() - start < 1
+    assert len(model.order) == 10000 and time.perf_counter() - start < limit(1)
 
 
 def test_rectangle_whole_or_touched():

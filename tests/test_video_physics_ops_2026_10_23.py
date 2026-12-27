@@ -24,6 +24,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from clockkit import limit
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import ballistics as B  # noqa: E402
@@ -198,7 +199,7 @@ def test_review_findings_are_value_errors_not_silent_answers():
         t0 = time.time()
         with pytest.raises(ValueError, match="units"):
             fn(T * 1000.0, P, bp)                       # ms で渡した t: 歩数の上限で止まる
-        assert time.time() - t0 < 2.0
+        assert time.time() - t0 < limit(2.0)
         with pytest.raises(ValueError, match="dt"):
             fn(T, P, bp, dt=float("inf"))
     for bad_t in (float("inf"), float("nan"), "1"):

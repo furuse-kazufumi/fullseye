@@ -32,6 +32,7 @@ import studio_pyedit_safe as safe
 import studio_pyedit_values as V
 import studio_pymode as pm_mod
 import studio_timingkit as timing
+from clockkit import limit, rounds_until
 
 IMG = np.zeros((16, 16))
 
@@ -48,7 +49,7 @@ def _app():
 def _pump(sec=0.3):
     from PySide6 import QtWidgets
     end = time.monotonic() + sec
-    while time.monotonic() < end:
+    for _ in rounds_until(end):
         QtWidgets.QApplication.processEvents()
         time.sleep(0.01)
 
@@ -142,7 +143,7 @@ _LOOPING = {
 def test_r1_user_code_that_never_returns_cannot_keep_the_run_from_ending(name, config):
     """探針 q02: 6 つの入口(+2)。どれも実行は終わる(時間の上限 2 s、結果を文字にする段の上限 2 s)。"""
     r, dt = _bounded(lambda: sp.run_program("# python\n" + _LOOPING[name], IMG, time_limit_s=2.0, config=config))
-    assert dt < 9.0, dt
+    assert dt < limit(9.0), dt
     assert r.ran and r.stopped is None, (r.stopped, r.errors)             # プログラムの本体は時間切れではない
     if "exception" in name:
         assert len(r.errors) == 1 and r.error_line and r.errors[0].startswith("line %d: " % r.error_line)
@@ -318,7 +319,7 @@ def test_r2_completion_and_summaries_do_not_go_through_the_metaclass(use_jedi):
     V.candidate_attributes(ns["m"])
     assert sp.describe_value(ns["m"])[2] == "WithMeta"
     assert CALLED == [], CALLED
-    assert time.perf_counter() - t0 < 5.0
+    assert time.perf_counter() - t0 < limit(5.0)
     assert s.kind == "object" and s.type_name.endswith("WithMeta")        # 名前は type 自身の記述子から
 
 

@@ -6,6 +6,7 @@ from _view_desk import ai, desk  # noqa: F401
 from _view_video import folder, number, steady  # noqa: F401
 
 import fullseye_view as V
+from clockkit import limit
 
 pytestmark = pytest.mark.usefixtures("desk")
 
@@ -39,7 +40,7 @@ def test_opens_quickly(steady):
     time.sleep(2)                                                # the helper of the warm-up has ended
     start = time.monotonic()
     V.show(steady, window="quick")
-    assert time.monotonic() - start < 5
+    assert time.monotonic() - start < limit(5)
 
 
 def test_film_as_a_file_and_the_folder_rule(ai):
