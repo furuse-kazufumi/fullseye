@@ -2177,6 +2177,9 @@ def _named_op_stays_first(query: str, own_hits: list, word_hits: list, hits: lis
     first = own_hits[0][2]
     if hits and hits[0][2] == first and not (functions and functions[0][0] == 0):
         return hits, functions
+    from fullseye import taskwords
+    if rows[first]["n"] in taskwords.ops_for(query):                # the table knows this operator, too, and orders its own answers
+        return hits, functions
     tokens = list(dict.fromkeys(tokenize(query)))
     share, held = _own_word_share(tokens, rows[first], ix["idf"], lang)
     if share < _NAMED_SHARE or held < _NAMED_INFORMATION:

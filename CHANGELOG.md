@@ -13,6 +13,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   "moment-preserving threshold" answered `otsu`. Now that operator stays first and the general ones follow. The rule counts words, there
   is no list of questions: the name and the summary of the operator must hold at least half of what the question says, and enough of it.
   Short and everyday questions are answered as before.
+- `op_find` gives a request of three words or more the first three answers of `search_ops` before the operators whose description shares a
+  word with it. In English those took every place: of 130 questions in view while this was written, the right operator is now among the
+  first five for 79 (53 before), in English 27 of 40 (9 before). Key words ("strain measurement") are answered as before.
 
 ## Unreleased (1.3.6)
 
