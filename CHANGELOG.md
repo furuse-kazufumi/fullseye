@@ -74,6 +74,13 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   foreground, so the inside of a region is all 0 (the middle of a 9 x 9 square: 0). For the distance inside (5 there)
   pass `b < 0.5`, and `a < 1/3` for the Euclidean one. The docstring now says so; the answer does not change.
 
+### `train_class_mlp` says whether its training had settled
+
+- The model now carries `loss`, `loss_drop_last_tenth` and `settled`, and an unsettled run warns
+  (`RuntimeWarning`). On made-up data with 10 classes, 32 features and 4000 rows, the default 300 steps end at a
+  loss of 0.58 to 0.62 (test accuracy 75.5 to 77.2 %), 10000 steps at 0.32 to 0.40 (82.5 to 85.8 %). The weights
+  and the default number of steps are the same as before.
+
 ## 1.3.5 — 2026-12-27
 
 ### Defaults that changed since 1.3.4

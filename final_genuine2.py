@@ -5,6 +5,8 @@
 """
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 
 
@@ -148,16 +150,32 @@ def _train_mlp(X, y, hidden=8, epochs=300, lr=0.5, seed=0):
     D = X.shape[1]
     W1 = rng.normal(0, 0.5, (D, hidden)); b1 = np.zeros(hidden)
     W2 = rng.normal(0, 0.5, (hidden, K)); b2 = np.zeros(K)
-    for _ in range(epochs):
+    losses = np.empty(epochs)
+    rows = np.arange(len(X)); cols = np.searchsorted(classes, y)
+    for it in range(epochs):
         h = np.tanh(X @ W1 + b1)
         o = h @ W2 + b2
         p = np.exp(o - o.max(1, keepdims=True)); p /= p.sum(1, keepdims=True)
+        losses[it] = -np.mean(np.log(np.maximum(p[rows, cols], 1e-300)))   # loss before this step (R087 item 07)
         dO = (p - Y) / len(X)
         dW2 = h.T @ dO; db2 = dO.sum(0)
         dh = (dO @ W2.T) * (1 - h ** 2)
         dW1 = X.T @ dh; db1 = dh.sum(0)
         W1 -= lr * dW1; b1 -= lr * db1; W2 -= lr * dW2; b2 -= lr * db2
-    return {"W1": W1, "b1": b1, "W2": W2, "b2": b2, "classes": classes}
+    out = {"W1": W1, "b1": b1, "W2": W2, "b2": b2, "classes": classes}
+    if epochs >= 10:
+        # R087 item 07: say whether the loss had settled. Plain gradient steps fall slowly, and at the default 300 the
+        # network is often still learning (test accuracy 77 % where the same net reaches 84 % after 10000 steps).
+        k = epochs // 10
+        drop = float((losses[-k] - losses[-1]) / max(losses[-1], 1e-300))
+        out["loss"] = float(losses[-1])
+        out["loss_drop_last_tenth"] = drop
+        out["settled"] = bool(drop < _MLP_SETTLED)
+    return out
+
+
+#: The training loss counts as settled when it fell by less than this fraction over the last tenth of the steps.
+_MLP_SETTLED = 0.01
 
 
 def classify_image_class_mlp(feature_images, model):
@@ -189,11 +207,22 @@ def train_class_mlp(features, labels, hidden=8, epochs=300):
     その値をモデル(``mu`` / ``sd``)に残す —— ``classify_image_class_mlp`` が同じ変換をかける。
     戻り値は ``classify_image_class_mlp`` にそのまま渡せる dict。
     空の入力(``features`` が 0 要素)は ValueError。
+
+    学習は素の勾配降下で ``epochs`` 回(既定 300)。**回数が足りずに学習が終わっていないことがある**
+    (R087 の 11 件の 07): 10 クラス・32 特徴・4000 行の作り物で、300 回の損失 0.58・正解率 77 %、
+    10000 回で 0.35・84 %。戻り値の ``loss``(最後の損失)、``loss_drop_last_tenth``(最後の 1 割の回で
+    損失が何割下がったか)、``settled``(それが 1 % 未満なら True)で確かめられ、``settled`` が False の
+    ときは RuntimeWarning で ``epochs`` を増やすよう知らせる(``epochs`` が 10 未満なら確かめない)。
     """
     X = _class_rows(features, labels, "train_class_mlp")
     mu, sd = _standardise_fit(X)
     model = _train_mlp((X - mu) / sd, np.asarray(labels).ravel(), hidden, epochs)
     model["mu"], model["sd"] = mu, sd
+    if model.get("settled") is False:
+        warnings.warn("train_class_mlp: the training loss still fell by %.1f %% over the last %d of %d steps, so the "
+                      "network has not finished learning; pass a larger epochs (the loss is %.4g)"
+                      % (100.0 * model["loss_drop_last_tenth"], epochs // 10, epochs, model["loss"]),
+                      RuntimeWarning, stacklevel=2)
     return model
 
 
