@@ -33,6 +33,7 @@ from typing import NamedTuple
 import numpy as np
 
 import studio_theme
+from fullseye_view_overlays import Overlays
 
 KINDS = ("text", "table", "number", "graph")
 #: The words that belong to each kind, besides ``title`` and ``append``.
@@ -3318,8 +3319,8 @@ def _range(graph):
     return float(x0), float(x1), float(y0), float(y1)
 
 
-def draw_graph(p, QtGui, QtCore, width, height, graph, look, font, bare=False):
-    """Draw the graph into *width* x *height* and return the :class:`Plot` that turns values into places."""
+def draw_graph(p, QtGui, QtCore, width, height, graph, look, font, bare=False, hidden=()):
+    """Draw the graph into *width* x *height* and return the :class:`Plot` that turns values into places. *hidden*: "legend", "limits"."""
     Qt, R, F, Colour = QtCore.Qt, QtCore.QRectF, QtCore.QPointF, QtGui.QColor
     Align = Qt.AlignmentFlag
     span = _range(graph)
@@ -3366,7 +3367,7 @@ def draw_graph(p, QtGui, QtCore, width, height, graph, look, font, bare=False):
 
     # -- room for the texts ---------------------------------------------------- #
     named = [s for s in graph.series if s["name"]]
-    legend = _legend(named, metrics, width - 24, line) if len(graph.series) > 1 and named and height > 95 and not bare else []
+    legend = _legend(named, metrics, width - 24, line) if len(graph.series) > 1 and named and height > 95 and not bare and "legend" not in hidden else []
     titles = height > 150 and width > 200 and not bare
     top = 8 + (line * 1.5 if graph.title and titles else 0) + (len(legend) * line * 1.35 + 4 if legend else 0)
     ticks_y, labels_y, factor_y = _axis(y0, y1, int(max(2, (height - top) / max(34, 2.6 * line))), logy, _whole([s["y"] for s in graph.series]))
@@ -3445,7 +3446,7 @@ def draw_graph(p, QtGui, QtCore, width, height, graph, look, font, bare=False):
         else:
             _draw_line(p, QtGui, QtCore, plot, one, colour, look, i, kind == "steps", bare)
     p.restore()
-    if graph.limits:
+    if graph.limits and "limits" not in hidden:
         pen = QtGui.QPen(Colour(look.muted), 1.5)
         pen.setDashPattern([4, 3])
         for value, sign in zip(graph.limits, ("\u2265 ", "\u2264 ")):
@@ -3819,7 +3820,7 @@ def _base(QtWidgets, QtGui, QtCore):
             self.counts = [(s, "%d %s" % (counts[s], words[s])) for s in (BAD, ERROR, WARN, GOOD) if counts and counts[s]]
             self.update()
 
-    class Pane(QtWidgets.QWidget):
+    class Pane(Overlays, QtWidgets.QWidget):
         """What the four panes have in common: buttons, menu, clipboard, files, size of the text."""
 
         kind = ""
@@ -3991,7 +3992,7 @@ def _base(QtWidgets, QtGui, QtCore):
             if image.save(space, "PNG", 80):
                 data.setData("image/png", space.data())
                 data.setData('application/x-qt-windows-mime;value="PNG"', space.data())
-            return tr("copied as a picture") + ("" if whole else ": " + tr("only the visible part, the whole is too long"))
+            return self.without(tr("copied as a picture")) + ("" if whole else ": " + tr("only the visible part, the whole is too long"))
 
         def copy_and_say(self, what):
             try:
@@ -4038,7 +4039,7 @@ def _base(QtWidgets, QtGui, QtCore):
             except Exception as exc:                             # noqa: BLE001
                 self.said.emit(tr("not saved: %s") % (str(exc) or type(exc).__name__))
             else:
-                self.said.emit(tr("saved: %s") % os.path.basename(path))
+                self.said.emit(self.saved(tr("saved: %s") % os.path.basename(path), path))
 
         # -- for the window ---------------------------------------------------------------- #
         def data(self):
@@ -5120,6 +5121,8 @@ def _drawn(QtWidgets, QtGui, QtCore):
             self.canvas.kept = None
             self.canvas.update()
 
+        overlays_changed = resized_text
+
         def paint_mouse(self, p, mouse):
             pass
 
@@ -5254,9 +5257,15 @@ def graph_pane(QtWidgets, QtGui, QtCore):
             return 620, 400 + self.HEAD, 1.0
 
         def paint_all(self, p, width, height, look, live):
-            plot = draw_graph(p, QtGui, QtCore, width, height, self.graph, look, self.font())
+            plot = draw_graph(p, QtGui, QtCore, width, height, self.graph, look, self.font(), hidden=self.hidden)
             if live:
                 self.plot = plot
+
+        def present(self):
+            graph = self.graph
+            if graph is None:
+                return ()
+            return [name for name, there in (("legend", len(graph.series) > 1 and any(s["name"] for s in graph.series)), ("limits", graph.limits)) if there]
 
         def paint_mouse(self, p, mouse):
             """The values at this place of the horizontal axis, or of the nearest point."""

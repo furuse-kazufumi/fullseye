@@ -20,6 +20,7 @@ import sys
 import time
 import types
 
+import fullseye_view_overlays as overlays
 import fullseye_view_owner as owners
 import fullseye_view_place as places
 import fullseye_view_terminal as terminals
@@ -50,6 +51,9 @@ command(words) -> str or dict         optional: a text, or a list of words, does
 shown() -> (width, height, beside, below)   optional, for a kind that decides by its picture in ``fullseye_view_tools.RULES``: the size of the picture
                                       and the pixels beside and below it that the pane needs itself; the buttons then stand where it is seen larger
 wish() -> (width, height)             optional: the size in which the content is seen well, for a new window
+overlays, hidden, tidy                 every pane has ``fullseye_view_overlays.Overlays`` as a second base: ``present()`` names what it lays over the content now,
+                                      ``name in self.hidden`` is asked where that is painted (also for a copy), ``tidy`` is on while the window is made ready
+                                      for a screenshot; ``overlays_changed()`` paints again
 follow(pane or None)                  optional: the content was made from the window with this pane (a chart of a picture); link the two
 data() -> [array, ...]                what was given to the window, at full depth (``window:NAME`` as a source hands on all of them);
                                       ``sort`` (optional attribute) is the type that Fullseye's operations have for it
@@ -648,12 +652,12 @@ def serve(endpoint):
             began, self.side, self.hides = hides and not self.hides, side, hides
             self.box.removeWidget(one)
             self.box.setDirection({"top": Way.TopToBottom, "bottom": Way.BottomToTop, "left": Way.LeftToRight, "right": Way.RightToLeft}[side])
-            self.box.setContentsMargins(*(rows.LINE if hides and side == edge else 0 for edge in ("left", "top", "right", "bottom")))
+            self.box.setContentsMargins(*(rows.LINE if hides and side == edge and not self.window.tidy else 0 for edge in ("left", "top", "right", "bottom")))
             one.setMinimumSize(0, 0)
             one.setMaximumSize(16777215, 16777215)
             one.setFixedWidth(widths[1]) if down else one.setFixedHeight(widths[0])
             self.thick = widths[down]
-            self.trace.setVisible(hides)
+            self.trace.setVisible(hides and not self.window.tidy)
             if not hides:
                 self.box.insertWidget(0, one)
                 self.leaving.stop()
@@ -664,7 +668,7 @@ def serve(endpoint):
 
         def come(self, stay=0):
             """It comes out and stays at least *stay* ms."""
-            if not self.hides:
+            if not self.hides or self.window.tidy:
                 return
             self.until = max(self.until, time.monotonic() + stay / 1000)
             if self.thing.isHidden():
@@ -719,7 +723,7 @@ def serve(endpoint):
             self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
             self.results, self.index = [], -1
             self.former = []                                     # names that the person has replaced: the AI still says them
-            self.pane, self.tools, self.selectors = None, None, None
+            self.pane, self.tools, self.selectors, self.told_mark = None, None, None, None
             self.serial_shown = 0                                # last serial that has really been drawn
             self.asked, self.aim = None, None                    # rectangle after the last change made by a call; the one it aims at
             self.wish = (None, None)                             # place (parsed) and screen that the last call asked for
@@ -736,6 +740,9 @@ def serve(endpoint):
             self.box.setContentsMargins(0, 0, 0, 0)
             self.box.setSpacing(0)
             self.menu = None
+            self.tidy, self.kept = False, frozenset()            # ready for a screenshot; what was hidden before that
+            self.before, self.carried, self.heeded = None, frozenset(), None       # hidden before "hide all"; from the last pane; what the eye shows
+            self.make_eye()
             self.hall = QtWidgets.QWidget(body)                  # the small pictures at the outer side, and all the rest but the line at the foot
             self.wings = QtWidgets.QBoxLayout(QtWidgets.QBoxLayout.Direction.BottomToTop, self.hall)
             self.core = QtWidgets.QWidget(self.hall)
@@ -782,16 +789,18 @@ def serve(endpoint):
             self.main = self.group([self.menu_action])
             self.main.move(3, 3)
             self.keeper = self.group([self.keep_row])
-            self.switches = self.group([self.pin, self.always_front], 58)      # room for the word OFF: no change of width when switched
+            self.switches = self.group([self.veil, self.pin, self.always_front], 58)      # room for the word OFF: no change of width when switched
+            self.eye = self.switches.findChildren(QtWidgets.QToolButton)[0]        # it goes first when there is little room
             self.busy = False
             self.over = QtWidgets.QWidget(self, Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint | Qt.WindowType.NoDropShadowWindowHint
-                                          | Qt.WindowType.WindowDoesNotAcceptFocus)          # the same two switches in the title bar
+                                          | Qt.WindowType.WindowDoesNotAcceptFocus)          # the same switches in the title bar
             self.over.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
             self.over.setObjectName("view_bar")
             self.over.setStyleSheet(self.bar.styleSheet())
             line = QtWidgets.QHBoxLayout(self.over)
             line.setContentsMargins(0, 0, 0, 0)
-            line.addWidget(self.group([self.pin, self.always_front], 58, 22), 0, Qt.AlignmentFlag.AlignCenter)
+            line.addWidget(self.group([self.veil, self.pin, self.always_front], 58, 22), 0, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            self.over_eye = self.over.findChildren(QtWidgets.QToolButton)[0]
             for button in self.over.findChildren(QtWidgets.QToolButton):
                 button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             for switch in (self.pin, self.always_front):
@@ -880,6 +889,114 @@ def serve(endpoint):
             action.toggled.connect(lambda on: action.setIconText("ON" if on else "OFF"))
             return action
 
+        # -- what lies over the content --------------------------------------------------- #
+        def make_eye(self):
+            """The eye hides all that is laid over the content, and brings back what was seen before; the same action on the buttons, in the menus, on H."""
+            self.veil, self.tidy_action = QtGui.QAction(self), QtGui.QAction(self)
+            for action, name, key, run in ((self.veil, "veil", "H", self.turn_eye), (self.tidy_action, "tidy", "Shift+H", lambda: self.set_tidy(not self.tidy))):
+                action.setObjectName(name)
+                action.setShortcut(QtGui.QKeySequence(key))
+                action.setIconVisibleInMenu(False)
+                action.triggered.connect(lambda _checked=False, r=run: r())
+                self.addAction(action)
+            self.layers = {}
+            for name, text in overlays.NAMES.items():
+                action = self.layers[name] = QtGui.QAction(tr(text), self, checkable=True)
+                action.setObjectName("overlay_" + name)
+                action.triggered.connect(lambda on, n=name: self.hide_overlays(self.pane.hidden - {n} if on else self.pane.hidden | {n}))
+            self.heeding = QtCore.QTimer(self, singleShot=True, interval=0)      # a paint, a click, a zoom: is there something else now?
+            self.heeding.timeout.connect(self.heed)
+
+        def heed(self):
+            """The eye says whether anything is seen over the content; pale: there is nothing."""
+            if self.pane is None:
+                return
+            there = self.pane.overlays()
+            now = bool(there), any(there.values()), self.tidy
+            if now == self.heeded:
+                return
+            self.heeded = now
+            hidden = self.tidy or bool(there) and not any(there.values())
+            self.veil.setIcon(icon(QtGui, QtCore, "eye_off" if hidden else "eye"))
+            self.veil.setEnabled(bool(there) or self.tidy)
+            self.veil.setText(tr("Bring everything back (Esc)" if self.tidy else "Show it again" if hidden else "Hide all that is laid over the content"))
+            self.veil.setToolTip(self.veil.text() + " (H)" if self.veil.isEnabled() else tr("Nothing is laid over this content"))
+            self.tidy_action.setText(tr("Bring everything back (Esc)" if self.tidy else "Tidy for a screenshot"))
+            for button in (self.eye, self.over_eye):
+                button.setAccessibleName(self.veil.text())
+
+        def hide_overlays(self, names):
+            self.pane.hidden = names
+            self.tell_mark()
+            self.heed()
+
+        def turn_eye(self):
+            """Hide all of it, or bring back what was seen before."""
+            there = self.pane.overlays()
+            if self.tidy:
+                self.set_tidy(False)
+            elif any(there.values()):
+                self.before = self.pane.hidden
+                self.hide_overlays(overlays.ALL)
+            else:
+                before = self.before or frozenset()
+                self.hide_overlays(before if set(there) - before else frozenset())
+
+        def set_tidy(self, on):
+            """Ready for a screenshot: only the content. Esc, the right mouse button and the eye in the title bar bring everything back."""
+            if on == self.tidy or self.pane is None:
+                return
+            if on:
+                self.kept = self.pane.hidden
+            self.tidy = self.pane.tidy = on
+            self.pane.hidden = overlays.ALL if on else self.kept
+            self.listed = self.cubed = None
+            self.put_row(self.side, on or service.edges["buttons"]["show"] == "near")
+            self.fit_strip()
+            self.set_cube()
+            for slide in self.slides if on else ():
+                slide.go()
+            self.show_signs()
+            self.tell_mark()
+            self.heed()
+            if on:
+                self.say(tr("Esc or the right mouse button brings everything back"))
+
+        def overlay_words(self, words=None):
+            """What a call asks for, in the words of ``fullseye_view_overlays.read``; the answer says what is seen now."""
+            if words:
+                wish = overlays.read(words, self.pane.hidden)
+                if wish == "tidy":
+                    self.set_tidy(True)
+                elif wish == "back":
+                    if self.tidy or not any(self.pane.overlays().values()):
+                        self.turn_eye()
+                else:
+                    if wish == overlays.ALL and any(self.pane.overlays().values()):
+                        self.before = self.pane.hidden
+                    self.hide_overlays(wish)
+            there = self.pane.overlays()
+            parts = ["%s: %s" % (word, ", ".join(names)) for word, names in (
+                ("shown", [n for n, seen in there.items() if seen]), ("hidden", [n for n, seen in there.items() if not seen])) if names]
+            return ("tidy for a screenshot, " if self.tidy else "") + ("; ".join(parts) or "nothing is laid over the content now")
+
+        def overlay_actions(self):
+            """For the menus: all of it, then each thing that there is now with a check, then the screenshot."""
+            self.heed()
+            line = QtGui.QAction(self)
+            line.setSeparator(True)
+            there = self.pane.overlays()
+            for name, seen in there.items():
+                self.layers[name].setChecked(seen)
+            return [self.veil, *(self.layers[name] for name in there), line, self.tidy_action]
+
+        def carry(self):
+            """Another kind of content has come into the window: what is hidden stays hidden."""
+            carried, self.carried = self.carried, frozenset()
+            if carried:
+                self.pane.hidden = self.pane.hidden | carried
+            self.heed()
+
         def pinned(self):
             return self.pin.isChecked()
 
@@ -890,10 +1007,13 @@ def serve(endpoint):
         def tell_mark(self):
             """The line that says what the cross is for. It gives way when the mark is where it stands."""
             mark = self.pane.marked() if self.pane is not None else None
-            if not mark or "labels" in mark or not (mark.get("area") or mark.get("point")):      # a chart and a table say themselves what is selected
+            told, where = self.told_mark, mark and (mark.get("area") or mark.get("point"))
+            self.told_mark = where
+            if not where or "labels" in mark or "mark" in self.pane.hidden:      # a chart and a table say themselves what is selected
                 self.mark_line.hide()
+                if where and where != told and "labels" not in mark and "mark" in self.pane.present():
+                    self.say(tr("the mark is set, but marks are hidden"))
                 return
-            where = mark.get("area") or mark["point"]
             self.mark_line.setText(tr('mark: %s. The AI knows it as "here" (Esc removes it)') % ", ".join(map(str, where)))
             line, body = self.mark_line, self.centralWidget()
             most = max(1, body.width() - 12)
@@ -991,7 +1111,7 @@ def serve(endpoint):
             if side == "left" and choice["side"] == "auto" and not later and room[1] < self.needs[1] + (0 if self.side == "left" else rows.GAIN) and (
                     room[0] >= self.needs[0]):
                 side = "top"                                     # the column would fold buttons away that have room in a row
-            hides = choice["show"] == "near"
+            hides = choice["show"] == "near" or self.tidy
             if (side, hides) != (self.side, self.hides):
                 self.put_row(side, hides)
 
@@ -1044,7 +1164,7 @@ def serve(endpoint):
             """The small pictures: where the person wants them, and by themselves only when there are two. They need a large window."""
             look, down = service.edges["list"], service.edges["list"]["side"] in ("left", "right")
             hides, room = look["show"] == "near", self.width() >= 420 if down else self.height() >= 330 + BAR
-            seen = room and (look["show"] != "auto" or len(self.results) > 1)
+            seen = not self.tidy and room and (look["show"] != "auto" or len(self.results) > 1)
             now = look["side"], hides, seen, self.strip.across(down)
             if now == self.listed:
                 return
@@ -1125,7 +1245,7 @@ def serve(endpoint):
         def show_signs(self, _on=None):
             """Hidden buttons and no room in the title bar: small signs say that the window is pinned or always in front."""
             on = [name for name, action in (("pin", self.pin), ("front", self.always_front)) if action.isChecked()]
-            seen = bool(on) and self.hides and self.bar.isHidden() and self.over.isHidden()
+            seen = bool(on) and not self.tidy and self.hides and self.bar.isHidden() and self.over.isHidden()
             if seen:
                 ratio, side = self.devicePixelRatioF(), 14
                 look = QtGui.QPixmap(round(side * len(on) * ratio), round(side * ratio))
@@ -1230,12 +1350,14 @@ def serve(endpoint):
         def use_pane(self, kind):
             if self.pane is not None and self.pane.kind == kind:
                 return
+            if self.pane is not None:
+                self.carried |= self.pane.hidden
             pane = pane_class(kind)(self.stage)                  # a parent from the start: a pane that was hidden once stays dark
             if self.pane is not None:
                 self.pane.release()
                 self.pane.setParent(None)
                 self.pane.deleteLater()
-            self.pane = pane
+            self.pane, pane.tidy, self.told_mark = pane, self.tidy, None
             self.halves.addWidget(pane, 1)
             pane.lower()                                         # hidden buttons come out over it
             if hasattr(pane, "set_cube"):
@@ -1250,6 +1372,8 @@ def serve(endpoint):
             pane.view_changed.connect(self.tell_mark)
             for news in (pane.view_changed, pane.status):        # a film says so when it has been read
                 news.connect(self.turn)
+            for news in (pane.painted, pane.view_changed, pane.status):
+                news.connect(lambda *_: self.heeding.start())
             if hasattr(pane, "recoloured"):                      # the title says that the colours are assigned
                 pane.recoloured.connect(lambda: self.name_it(self.name))
             pane.installEventFilter(self)
@@ -1329,8 +1453,8 @@ def serve(endpoint):
                     button.setFixedSize(*(self.word_size if switch else (24, 24)))
                 elif action.property("words"):                   # its word changes: room for the longest one
                     button.setFixedSize(button.fontMetrics().horizontalAdvance(action.property("words")) + 36, height)
-                else:
-                    button.setFixedSize(width, height)
+                else:                                            # the eye has no word beside it
+                    button.setFixedSize(width if switch else 24, height)
                 row.setAlignment(button, Qt.AlignmentFlag.AlignCenter)
                 if button.property("iconOnly") is not (not words):
                     button.setProperty("iconOnly", not words)
@@ -1351,9 +1475,9 @@ def serve(endpoint):
             self.needs = tuple(long if down else long[::-1])
 
         def long(self, plate, down=None):
-            """How much of the row a group needs with all of its buttons."""
+            """How much of the row a group needs with all of its buttons. The eye does not count: it is there where there is room."""
             down = self.side in ("left", "right") if down is None else down
-            parts = [(b.height() if down else b.width()) for b in plate.findChildren(QtWidgets.QToolButton)] + ([1] if plate.rule is not None else [])
+            parts = [(b.height() if down else b.width()) for b in plate.findChildren(QtWidgets.QToolButton) if b is not self.eye] + ([1] if plate.rule is not None else [])
             return sum(parts) + 2 * max(0, len(parts) - 1) + 2
 
         def nativeEvent(self, kind, message):
@@ -1366,8 +1490,10 @@ def serve(endpoint):
             return False, 0
 
         def use_title(self):
-            """The switches stand in the title bar where the system lets them, else in the row."""
-            room = desktop.title_room(self, 2 * 58 + 4)
+            """The switches stand in the title bar where the system lets them, else in the row. In a narrow window the eye goes first."""
+            room = desktop.title_room(self, 2 * 58 + 4 + 26)
+            self.over_eye.setVisible(room is not None)
+            room = room or desktop.title_room(self, 2 * 58 + 4)
             if self.over.isHidden() != (room is None):
                 self.over.setVisible(room is not None)
                 self.switches.setVisible(room is None)
@@ -1390,10 +1516,12 @@ def serve(endpoint):
             def put(plate, at, length):
                 thick = plate.sizeHint().width() if down else 24
                 plate.setGeometry(*(((across - thick) // 2, at, thick, length) if down else (at, 3, length, 24)))
-            switches = 0 if self.switches.isHidden() else self.long(self.switches)
+            eye = whole_length >= self.needs[down] + 26          # it goes before any other button
+            self.eye.setVisible(eye)
+            switches = 0 if self.switches.isHidden() else self.long(self.switches) + 26 * eye
             keeper = 26 if whole_length >= switches + 26 + 30 else 0
             left = max(0, whole_length - switches - keeper - (3 if keeper else 0))
-            put(self.switches, left, self.long(self.switches))
+            put(self.switches, left, self.long(self.switches) + 26 * eye)
             put(self.keeper, whole_length - keeper - 3, 26)
             self.keeper.setVisible(keeper > 0)
             put(self.main, 3, 26)
@@ -1432,6 +1560,7 @@ def serve(endpoint):
                 if self.results:
                     self.turn_to(self.index)
                 raise
+            self.carry()
             size = sum(a.nbytes for a in item["arrays"])
             if grows:
                 last = self.results.pop()
@@ -1514,6 +1643,7 @@ def serve(endpoint):
             result = self.results[index]
             self.use_pane(result["item"]["kind"])
             self.pane.set_content(result["item"], result["serial"], keep=True)
+            self.carry()
             self._now(index)
 
         # -- person --------------------------------------------------------------------- #
@@ -1537,10 +1667,14 @@ def serve(endpoint):
                 canvas.meant = canvas.cursor                     # the menu takes the mouse away from the picture
                 menu.aboutToHide.connect(lambda: QtCore.QTimer.singleShot(0, lambda: setattr(canvas, "meant", None)))
             menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+            if self.tidy:                                        # first of all: the way back
+                menu.addAction(self.tidy_action)
+                menu.addSeparator()
             for action in self.pane.menu_actions():
                 menu.addSeparator() if action is None else menu.addAction(action)
             menu.addSeparator()
             self.window_menu(menu)
+            menu.addMenu(tr("Laid over the content")).addActions(self.overlay_actions())
             menu.addMenu(tr("Buttons")).addActions(self.row_actions())
             menu.addMenu(tr("Small pictures")).addActions(self.row_actions("list"))
             if hasattr(self.pane, "set_cube"):
@@ -1573,6 +1707,7 @@ def serve(endpoint):
                 name = self.name_of(action)
                 title = next((t for t, names in MENU if name in names), own)
                 (saving if name.startswith(("copy", "save")) else groups[title]).append(action)
+            groups["View"] += [None] * bool(groups["View"]) + [a if not a.isSeparator() else None for a in self.overlay_actions()]
             for part in ("buttons", "list", *["cube"] * hasattr(pane, "set_cube")):
                 groups["View"] += [None] * bool(groups["View"]) + [a if not a.isSeparator() else None for a in self.row_actions(part)]
             found = [(title, actions) for title, actions in (*groups.items(), ("Copy and save", saving))]
@@ -1742,6 +1877,10 @@ def serve(endpoint):
                     facts["file"] = meta.get("path") or meta["file"]
                 facts.update(("picture" if k == "size" else k, v) for k, v in self.pane.describe().items())
                 facts.update(self.pane.view())
+                there = self.pane.overlays()
+                facts.update((key, names) for key, names in (("overlays", [n for n, seen in there.items() if seen]),
+                                                             ("hidden", [n for n, seen in there.items() if not seen])) if names)
+                facts.update({"tidy": True} if self.tidy else {})
             facts["place"] = list(rect)
             word = self.word if self.word and not self.moved() else places.word_for(rect, screens)
             if word:
@@ -2159,6 +2298,8 @@ def serve(endpoint):
             try:
                 if any(header.get(k) is not None for k in ("zoom", "at", "area")):
                     window.pane.set_view(header.get("zoom"), header.get("at"), header.get("area"))
+                if header.get("overlays"):
+                    window.overlay_words(header["overlays"])
                 source = fullseye_view.source_window(item["meta"].get("source"))
                 if source and hasattr(window.pane, "follow"):
                     window.pane.follow(getattr(conversation.find(source), "pane", None))
@@ -2458,13 +2599,19 @@ def serve(endpoint):
             elif action == "zoom":
                 raise ValueError('zoom is "fit", "1:1" or a factor such as 4; at is x, y; area is x, y, width, height in pixels of the picture')
             if action == "copy":
-                note = chosen[0].pane.copy(header.get("what"))
+                pane = chosen[0].pane
+                note, missed = pane.copy(header.get("what")), pane.without("")
                 chosen[0].say(note)
-                value = note.partition(": ")[2]
-                done.append("copied %s%s to the clipboard" % (value and value + " of ", chosen[0].seen()))
+                missed = missed if missed and missed in note else ""
+                value = (note.replace(missed, "") if missed else note).partition(": ")[2].strip()
+                done.append("copied %s%s to the clipboard%s" % (value and value + " of ", chosen[0].seen(), pane.missed() if missed else ""))
             if action == "save":
                 chosen[0].pane.save(header["path"])
-                done.append("saved %s (%s)" % (header["path"], chosen[0].seen()))
+                pane = chosen[0].pane
+                done.append("saved %s (%s)%s" % (header["path"], chosen[0].seen(), pane.missed() if pane.saved("", header["path"]) else ""))
+            if action == "overlays":
+                for window in chosen:
+                    done.append("%s: %s" % (window.seen(), window.overlay_words(header.get("what"))))
             if action == "do":
                 window = chosen[0]
                 if not hasattr(window.pane, "command"):
@@ -2479,7 +2626,7 @@ def serve(endpoint):
                 done.append("%s: %s" % (window.seen(), str(answer.pop("done", "") or "done").rstrip(".")))
                 if answer:
                     left["answer"] = answer
-            if action not in ("place", "front", "pin", "zoom", "copy", "save", "do"):
+            if action not in ("place", "front", "pin", "zoom", "copy", "save", "do", "overlays"):
                 raise ValueError("unknown action %r: use %s" % (action, ", ".join(fullseye_view.ACTIONS)))
             app.processEvents()
             return {"done": "; ".join(done), **left, **self.short(conversation, chosen + moved if action in ("place", "zoom") else ())}
@@ -2501,7 +2648,7 @@ def serve(endpoint):
             """The windows that are open now, for the end of every answer; *changed*: those whose place or zoom this call has set."""
             screens = desktop.screens()
             keep = ("window", "name", "title", "shows", "place", "word", "screen", "zoom", "mode", "area", "minimized", "moved_by_person",
-                    "clicked_last", "marked", "pinned", "front", "number", "data", "view", "at", "pivot")
+                    "clicked_last", "marked", "pinned", "front", "hidden", "tidy", "number", "data", "view", "at", "pivot")
             facts = [{**{k: v for k, v in w.facts(screens).items() if k in keep}, **({"changed": True} if w in changed else {})}
                      for w in conversation.windows.values()]
             if len(screens) == 1:
@@ -2625,6 +2772,13 @@ def serve(endpoint):
                 self.quit_timer.start(STAY_SECONDS * 1000)
 
         def eventFilter(self, thing, event):
+            if event.type() in (QtCore.QEvent.Type.ShortcutOverride, QtCore.QEvent.Type.KeyPress) and event.key() == Qt.Key.Key_Escape:
+                window = thing.window() if isinstance(thing, QtWidgets.QWidget) else None
+                if isinstance(window, Window) and window.tidy:   # before a pane takes Esc for something of its own
+                    if event.type() == QtCore.QEvent.Type.KeyPress:
+                        window.set_tidy(False)
+                    event.accept()
+                    return True
             if event.type() in (QtCore.QEvent.Type.MouseButtonPress, QtCore.QEvent.Type.KeyPress, QtCore.QEvent.Type.Wheel):
                 window = thing.window() if isinstance(thing, QtWidgets.QWidget) else None
                 if window is not None and window.objectName() == "view_bar":       # the switches in the title bar

@@ -653,6 +653,8 @@ class LensModel:
         return out
 
     # -- tables for the panels ------------------------------------------------------- #
+    hidden = frozenset()                                         # what the window does not show: "names", "dimensions", "scale", "selection"
+
     def surface_table(self):
         """``(head, rows)``: the object, every surface, the image. A cell is ``(text, changed, editable)``."""
         r, t, now, was = self.result, self.t, self.now["system"], self.start["system"]

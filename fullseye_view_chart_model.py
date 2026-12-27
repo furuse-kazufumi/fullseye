@@ -1386,6 +1386,12 @@ class Model:
             group *= 2
         return group
 
+    hidden = frozenset()                                         # what the window does not show: "legend", "selection"
+
+    def is_selected(self):
+        """Is something chosen that is marked in the chart and in the picture?"""
+        return self._choice() is not None or self.view == "profile" and bool(self.own_line or self.along)
+
     def draw(self, width, height, look=None, band=0.0, left=0.0, ratio=1.0, quiet=False):
         """The chart without what moves. ``self.frame`` then knows where everything is. *band*: height that stays free at the top for the
         buttons of the window, *left* their width; *ratio*: pixels of the screen per unit (for the density pictures);
@@ -1416,7 +1422,8 @@ class Model:
             self.frame.pop("plot", None)
             legend = None
             self._message(scene, look, look.w("failed: %s", " ".join(str(exc).split())[:200] or type(exc).__name__))
-        self._title(scene, look, room, bool(band), legend)
+        self.frame["legend"] = bool(legend)
+        self._title(scene, look, room, bool(band), None if "legend" in self.hidden else legend)
         return scene
 
     def _message(self, scene, look, text):
@@ -1877,8 +1884,12 @@ class Model:
         if self.view != frame["view"] or self.levels is None or self.view in DRAWINGS or self.view == "hue" and "centre" not in frame or (
                 self.view != "hue" and "plot" not in frame):
             return scene
-        {"histogram": self._over_histogram, "hue": self._over_hue, "profile": self._over_profile}.get(self.view, self._over_joint)(scene, look, frame)
+        marks = {"histogram": self._over_histogram, "hue": self._over_hue, "profile": self._over_profile}.get(self.view, self._over_joint)
         left, hint = self.readout(look, exact_regions)
+        if "selection" in self.hidden and not hint:
+            left = ""
+        else:
+            marks(scene, look, frame)
         right = self.hover_text(look)
         room = width - em * 1.6
         if right and not hint and look.measure(left, em) + look.measure(right, em) + 2 * em > room:

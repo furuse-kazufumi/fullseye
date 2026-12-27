@@ -21,6 +21,9 @@ import fullseye_time_widget
 import fullseye_view_colours
 import studio_theme
 from argcheck import finite_numbers as _numbers
+from fullseye_view_overlays import Overlays
+
+PIXELS_FROM = 12                                                 # pixels of the screen for one of the picture: then their borders are drawn
 
 # --------------------------------------------------------------------------- #
 # words
@@ -32,8 +35,46 @@ _WORDS = {
     "Actual size (1:1)": ("実寸 (1:1)", "实际大小 (1:1)", "實際大小 (1:1)", "실제 크기 (1:1)", "Originalgröße (1:1)", "वास्तविक आकार (1:1)"),
     "Zoom in": ("拡大", "放大", "放大", "확대", "Vergrößern", "ज़ूम इन"),
     "Zoom out": ("縮小", "缩小", "縮小", "축소", "Verkleinern", "ज़ूम आउट"),
-    "Copy what is visible": ("見えている範囲をコピー", "复制可见部分", "複製可見範圍", "보이는 부분 복사", "Sichtbaren Ausschnitt kopieren",
-                             "दिख रहा भाग कॉपी करें"),
+    "Copy only the original picture": ("元の画像だけをコピー", "仅复制原始图像", "僅複製原始影像", "원본 이미지만 복사", "Nur das Originalbild kopieren", "केवल मूल छवि कॉपी करें"),
+    "Copy in these colours": ("この色のままコピー(色の帯つき)", "按当前颜色复制(含颜色条)", "按目前顏色複製(含色條)", "이 색 그대로 복사(색 막대 포함)",
+                              "In diesen Farben kopieren (mit Farbskala)", "इन्हीं रंगों में कॉपी करें (रंग पट्टी सहित)"),
+    "Copy as seen in the window": ("見えているとおりにコピー", "按窗口所见复制", "按視窗所見複製", "창에 보이는 그대로 복사", "Wie im Fenster zu sehen kopieren",
+                                   "विंडो में जैसा दिखता है वैसा कॉपी करें"),
+    "Save only the original picture…": ("元の画像だけを保存…", "仅保存原始图像…", "僅儲存原始影像…", "원본 이미지만 저장…", "Nur das Originalbild speichern…", "केवल मूल छवि सहेजें…"),
+    "Save in these colours…": ("この色のまま保存(色の帯つき)…", "按当前颜色保存(含颜色条)…", "按目前顏色儲存(含色條)…", "이 색 그대로 저장(색 막대 포함)…",
+                               "In diesen Farben speichern (mit Farbskala)…", "इन्हीं रंगों में सहेजें (रंग पट्टी सहित)…"),
+    "Save as seen in the window…": ("見えているとおりに保存…", "按窗口所见保存…", "按視窗所見儲存…", "창에 보이는 그대로 저장…", "Wie im Fenster zu sehen speichern…",
+                                    "विंडो में जैसा दिखता है वैसा सहेजें…"),
+    "Laid over the content": ("重ねて出す物", "叠加显示的内容", "疊加顯示的內容", "겹쳐 표시하는 것", "Einblendungen", "ऊपर दिखने वाली चीज़ें"),
+    "Hide all that is laid over the content": ("重ねた物を全部隠す", "隐藏全部叠加内容", "隱藏全部疊加內容", "겹친 것을 모두 숨기기", "Alle Einblendungen ausblenden",
+                                               "ऊपर की सभी चीज़ें छिपाएँ"),
+    "Show it again": ("隠した物を戻す", "恢复隐藏的内容", "恢復隱藏的內容", "숨긴 것을 되돌리기", "Einblendungen wieder zeigen", "छिपाई हुई चीज़ें फिर दिखाएँ"),
+    "Nothing is laid over this content": ("この窓には重ねた物がありません", "此窗口没有叠加内容", "此視窗沒有疊加內容", "이 창에는 겹친 것이 없습니다", "Hier gibt es keine Einblendungen",
+                                          "इस विंडो में ऊपर कुछ नहीं है"),
+    "Tidy for a screenshot": ("画面を撮る用にすっきりさせる", "整理画面以便截图", "整理畫面以便截圖", "화면 캡처용으로 깔끔하게", "Für ein Bildschirmfoto aufräumen",
+                              "स्क्रीनशॉट के लिए साफ़ करें"),
+    "Bring everything back (Esc)": ("全部を元に戻す (Esc)", "全部恢复 (Esc)", "全部恢復 (Esc)", "모두 되돌리기 (Esc)", "Alles wieder zeigen (Esc)", "सब कुछ वापस लाएँ (Esc)"),
+    "Esc or the right mouse button brings everything back": (
+        "Esc か右クリックで元に戻ります", "按 Esc 或点击右键即可恢复", "按 Esc 或按右鍵即可恢復", "Esc 또는 마우스 오른쪽 버튼으로 되돌립니다", "Esc oder die rechte Maustaste bringt alles zurück",
+        "Esc या दायाँ क्लिक सब कुछ वापस लाता है"),
+    "the mark is set, but marks are hidden": ("印を付けました(印は隠してあります)", "已做标记(标记处于隐藏状态)", "已做標記(標記處於隱藏狀態)", "표시했습니다(표시는 숨겨져 있음)",
+                                              "Markierung gesetzt (Markierungen sind ausgeblendet)", "चिह्न लगा दिया (चिह्न छिपे हुए हैं)"),
+    "without: %s": ("隠してある物: %s", "未包含: %s", "未包含: %s", "빠진 것: %s", "ohne: %s", "इसके बिना: %s"),
+    "Mark (cross, rectangle)": ("付けた印(十字・矩形)", "标记(十字、矩形)", "標記(十字、矩形)", "표시(십자, 사각형)", "Markierung (Kreuz, Rechteck)", "चिह्न (क्रॉस, आयत)"),
+    "What is selected": ("選んだ所", "所选内容", "所選內容", "선택한 것", "Auswahl", "चुना हुआ"),
+    "Colours and outlines of the regions": ("領域の色と輪郭", "区域的颜色和轮廓", "區域的顏色和輪廓", "영역의 색과 윤곽", "Farben und Umrisse der Regionen", "क्षेत्रों के रंग और रूपरेखा"),
+    "Numbers of the regions": ("領域の番号", "区域编号", "區域編號", "영역 번호", "Nummern der Regionen", "क्षेत्रों की संख्याएँ"),
+    "Borders and values of the pixels": ("画素の境目と値", "像素边界和数值", "像素邊界和數值", "픽셀 경계와 값", "Pixelgrenzen und -werte", "पिक्सेल की सीमाएँ और मान"),
+    "Names": ("名前", "名称", "名稱", "이름", "Namen", "नाम"),
+    "Dimensions": ("寸法", "尺寸", "尺寸", "치수", "Maße", "माप"),
+    "Axes": ("軸", "坐标轴", "座標軸", "축", "Achsen", "अक्ष"),
+    "Lines of the limits": ("限界の線", "限值线", "限值線", "한계선", "Grenzlinien", "सीमा रेखाएँ"),
+    "Lines of the time": ("時刻の線", "时间线", "時間線", "시각 선", "Zeitlinien", "समय रेखाएँ"),
+    "Captions": ("説明の字", "说明文字", "說明文字", "설명 글자", "Beschriftungen", "विवरण"),
+    "Colour bar": ("色の帯", "颜色条", "色條", "색 막대", "Farbskala", "रंग पट्टी"),
+    "Legend": ("凡例", "图例", "圖例", "범례", "Legende", "संकेत सूची"),
+    "Scale bar": ("目盛の棒", "比例尺", "比例尺", "눈금 막대", "Maßstab", "पैमाना"),
+    "Overview": ("全体図", "全览图", "全覽圖", "전체 그림", "Übersicht", "पूरा दृश्य"),
     "Copy position and value": ("位置と値をコピー", "复制位置和数值", "複製位置與數值", "위치와 값 복사", "Position und Wert kopieren",
                                 "स्थिति और मान कॉपी करें"),
     "Close all windows": ("すべての窓を閉じる", "关闭所有窗口", "關閉所有視窗", "모든 창 닫기", "Alle Fenster schließen", "सभी विंडो बंद करें"),
@@ -182,7 +223,7 @@ def tr_note(note):
 # --------------------------------------------------------------------------- #
 def icon(QtGui, QtCore, name, colour=None, px=40):
     """A line icon in the style of Studio: fit, actual, zin, zout, save, copy, pin, pin_off, front, front_off, left, right;
-    for regions move, pick, frame (each with _on: filled), whole, touch, clear."""
+    for regions move, pick, frame (each with _on: filled), whole, touch, clear; eye, eye_off (crossed out)."""
     pm = QtGui.QPixmap(px * 2, px * 2)
     pm.setDevicePixelRatio(2)
     pm.fill(QtCore.Qt.GlobalColor.transparent)
@@ -245,6 +286,14 @@ def icon(QtGui, QtCore, name, colour=None, px=40):
             for c in ((10, 7, 10, 16.5), (10, 7, 5.5, 11.5), (10, 7, 14.5, 11.5)):
                 line(*c)
         p.setBrush(QtCore.Qt.BrushStyle.NoBrush)
+    elif name in ("eye", "eye_off"):                             # what is laid over the content is seen; crossed out: hidden
+        path = QtGui.QPainterPath(QtCore.QPointF(2.5 * s, 10 * s))
+        path.quadTo(10 * s, 1.5 * s, 17.5 * s, 10 * s)
+        path.quadTo(10 * s, 18.5 * s, 2.5 * s, 10 * s)
+        p.drawPath(path)
+        ring(7.8, 7.8, 4.4, 4.4, name == "eye")
+        if name == "eye_off":
+            line(4, 16.5, 16, 3.5)
     elif name in ("move", "move_on"):                            # four arrows
         p.setBrush(ink if name == "move_on" else QtCore.Qt.BrushStyle.NoBrush)
         for turn in range(4):
@@ -444,6 +493,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.mode = "fit"                                    # "fit", "1:1" or "free"
             self.cursor = None                                   # (x, y) under the mouse
             self.meant = None                                    # (x, y) of the right click whose menu is open
+            self.hidden = frozenset()                            # what the pane does not show of the things over the picture
             self.mark = None                                     # (x, y) or (x, y, width, height) marked by the person
             self._before, self._press, self._band = None, None, None
             self._at, self._dragged, self._cross = None, False, (0, None)          # where the mouse is; is the picture being dragged?
@@ -600,7 +650,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             """The mark; from 12 pixels of the screen per picture pixel on the borders of the pixels; from 44 on their values."""
             scale = self.transform().m11()
             visible = area.intersected(self.sceneRect())
-            if self.mark is not None and self.picture is not None:
+            if self.mark is not None and self.picture is not None and "mark" not in self.hidden:
                 pen = QtGui.QPen(QtGui.QColor(studio_theme.colour("annot")))
                 pen.setCosmetic(True)
                 pen.setWidth(2)
@@ -613,7 +663,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     painter.setPen(pen)
                     painter.drawLines([QtCore.QLineF(x - arm, y, x - arm / 3, y), QtCore.QLineF(x + arm / 3, y, x + arm, y),
                                        QtCore.QLineF(x, y - arm, x, y - arm / 3), QtCore.QLineF(x, y + arm / 3, x, y + arm)])
-            if self.picture is None or self.pixel_scale() < 12 or visible.isEmpty():
+            if self.picture is None or self.pixel_scale() < PIXELS_FROM or visible.isEmpty() or "grid" in self.hidden:
                 return
             left, right = math.floor(visible.left()), math.ceil(visible.right())
             top, bottom = math.floor(visible.top()), math.ceil(visible.bottom())
@@ -745,11 +795,11 @@ def pane_class(QtWidgets, QtGui, QtCore):
             else:
                 super().keyPressEvent(event)
 
-    class RasterPane(QtWidgets.QWidget):
+    class RasterPane(Overlays, QtWidgets.QWidget):
         """The pane for pictures; the methods are those of ``fullseye_view_service.PANE``."""
 
         kind = "picture"
-        COPIES = ("picture", "visible", "value")
+        COPIES = ("picture", "visible", "value", "original")
         painted = QtCore.Signal(int)
         status = QtCore.Signal(str)
         view_changed = QtCore.Signal()
@@ -778,16 +828,17 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 "actual_size": self._action("Actual size (1:1)", "Actual size (1:1)", "actual", self.canvas.reset_zoom, "Ctrl+Alt+1"),
                 "zoom_in": self._action("Zoom in", "Zoom this window in", "zin", lambda: self.canvas.zoom(1.25), "Ctrl+=", "Ctrl++"),
                 "zoom_out": self._action("Zoom out", "Zoom this window out", "zout", lambda: self.canvas.zoom(0.8), "Ctrl+-"),
-                "copy": self._action("Copy image", "Copy this window's image to the clipboard", "copy", self._copy_and_say, "Ctrl+C"),
-                "save": self._action("Save image…", "Save image…", "save", self.save_dialog, "Ctrl+S"),
-                "copy_visible": self._action("Copy what is visible", "Copy what is visible", None, lambda: self._copy_and_say("visible")),
+                "copy": self._action("Copy only the original picture", "Copy only the original picture", "copy", self._copy_and_say, "Ctrl+C"),
+                "save": self._action("Save only the original picture…", "Save only the original picture…", "save", self.save_dialog, "Ctrl+S"),
+                "copy_visible": self._action("Copy as seen in the window", "Copy as seen in the window", None, lambda: self._copy_and_say("visible")),
+                "copy_original": self._action("Copy only the original picture", "Copy only the original picture", None, lambda: self._copy_and_say("original")),
                 "copy_value": self._action("Copy position and value", "Copy position and value", None, lambda: self._copy_and_say("value")),
                 "rate": fullseye_time_widget.rate_action(self, QtGui),
                 "colours": self._action("False colours", "False colours", None, lambda: None),
-                "save_shown": self._action("Save as shown…", "Save as shown…", None, lambda: self.save_dialog(shown=True)),
+                "save_shown": self._action("Save in these colours…", "Save in these colours…", None, lambda: self.save_dialog(".shown")),
+                "save_seen": self._action("Save as seen in the window…", "Save as seen in the window…", None, lambda: self.save_dialog(".seen")),
             }
-            for name, words in (("colours", "False colours"), ("save_shown", "Save as shown…")):
-                self.actions_by_name[name].setText(fullseye_view_colours.tr(words))
+            self.actions_by_name["colours"].setText(fullseye_view_colours.tr("False colours"))
             self.colour_menu = QtWidgets.QMenu(self)
             self.colour_menu.aboutToShow.connect(self._fill_colours)
             self.actions_by_name["colours"].setMenu(self.colour_menu)
@@ -811,7 +862,32 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 item = dict(item, meta=dict(item["meta"], colours=self.chosen))
             self.canvas.set_picture(Picture(item), keep)
             self.strip.set(item["arrays"][0], item["meta"].get("colours"))
+            self.name_copies()
             self._view_changed()
+
+        def name_copies(self):
+            """What the button for copying gives, in words: with false colours these, and then the original picture has an entry of its own."""
+            coloured = bool(self.canvas.picture.meta.get("colours"))
+            action = self.actions_by_name["copy"]
+            action.setText(tr("Copy in these colours" if coloured else "Copy only the original picture"))
+            action.setToolTip("%s (Ctrl+C)" % action.text())
+            if "colours" in self.hidden:
+                self.strip.hide()
+
+        # -- what lies over the picture ---------------------------------------------------- #
+        def present(self):
+            canvas, picture = self.canvas, self.canvas.picture
+            if picture is None:
+                return ()
+            laid = any(item.there() for item in canvas.scene().items() if hasattr(item, "there"))      # of a linked table or chart
+            return [name for name, there in (("mark", canvas.mark is not None), ("selection", laid), ("grid", canvas.pixel_scale() >= PIXELS_FROM),
+                                             ("colours", bool(picture.meta.get("colours")))) if there]
+
+        def overlays_changed(self):
+            self.canvas.hidden = self.hidden
+            picture = self.canvas.picture
+            self.strip.setVisible(picture is not None and bool(picture.meta.get("colours")) and "colours" not in self.hidden)
+            self.canvas.viewport().update()
 
         # -- false colours --------------------------------------------------------------- #
         COMMANDS = fullseye_view_colours.COMMANDS
@@ -833,6 +909,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             picture.meta = dict(picture.meta, colours=how)
             picture.item = dict(picture.item, meta=picture.meta)
             self.strip.set(picture.array, how)
+            self.name_copies()
             self.recoloured.emit()
 
         def title_note(self):
@@ -941,9 +1018,9 @@ def pane_class(QtWidgets, QtGui, QtCore):
             a = self.actions_by_name
             picture = self.canvas.picture
             false = [None, a["colours"]] if picture is not None and picture.array.ndim == 2 else []
-            shown = [a["save_shown"]] if picture is not None and picture.meta.get("colours") else []
-            return [a["fit"], a["actual_size"], a["zoom_in"], a["zoom_out"], *false, None, a["copy"], a["copy_visible"], a["copy_value"],
-                    None, a["save"], *shown] + ([None, a["rate"]] if self.canvas.picture is not None and self.canvas.picture.meta.get("timing") else [])
+            coloured = picture is not None and picture.meta.get("colours")
+            return [a["fit"], a["actual_size"], a["zoom_in"], a["zoom_out"], *false, None, *[a["copy_original"]] * bool(coloured), a["copy"], a["copy_visible"], a["copy_value"],
+                    None, a["save"], *[a["save_shown"]] * bool(coloured), a["save_seen"]] + ([None, a["rate"]] if self.canvas.picture is not None and self.canvas.picture.meta.get("timing") else [])
 
         def data(self):
             return [self.canvas.picture.array] if self.canvas.picture is not None else []
@@ -958,7 +1035,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         def copy(self, what=None):
             """Write the clipboard and return the note for the person. Only called when somebody asks for it."""
-            what = what or "picture"
+            what = {"seen": "visible", "as seen": "visible", "shown": "picture", "image": "picture"}.get(what, what) or "picture"
             picture = self.canvas.picture
             if picture is None:
                 raise ValueError("the window is empty")
@@ -966,12 +1043,14 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 text = self._value_text(picture)
                 to_clipboard(QtGui, lambda: _with_text(QtCore, text))
                 return "%s: %s" % (tr("copied"), text)
-            if what in ("picture", "visible"):
-                image = picture.levels[0]
+            if what in ("picture", "visible", "original"):
+                image, coloured = picture.levels[0], picture.meta.get("colours")
                 if what == "visible":
-                    image = (self if picture.meta.get("colours") else self.canvas.viewport()).grab().toImage()
-                elif picture.meta.get("colours"):                # colours mean nothing without their bar
-                    image = qimage(QtGui, fullseye_view_colours.with_bar(picture.array, picture.meta["colours"]))
+                    image = self.seen()
+                elif what == "original":
+                    image = qimage(QtGui, eight_bit(picture.array, {k: v for k, v in picture.meta.items() if k != "colours"})) if coloured else image
+                elif coloured and "colours" not in self.hidden:  # colours mean nothing without their bar; whoever hides it is told so
+                    image = qimage(QtGui, fullseye_view_colours.with_bar(picture.array, coloured))
                 flat = image
                 if image.hasAlphaChannel():                      # programs that know no transparency get white, not black
                     flat = QtGui.QImage(image.size(), QtGui.QImage.Format.Format_RGB32)
@@ -990,8 +1069,13 @@ def pane_class(QtWidgets, QtGui, QtCore):
                         data.setData('application/x-qt-windows-mime;value="PNG"', png.data())
                     return data
                 to_clipboard(QtGui, content)
-                return tr("copied")
-            raise ValueError("copy takes picture, visible or value, not %r" % (what,))
+                return self.without(tr("copied")) if coloured and what != "original" else tr("copied")
+            raise ValueError("copy takes picture, visible, value or original, not %r" % (what,))
+
+        def seen(self):
+            """What the window shows of the picture: what is laid over it as far as it is not hidden, never a button, a hint or a sign of the mouse."""
+            self.strip.mark(None)
+            return (self if self.canvas.picture.meta.get("colours") else self.canvas.viewport()).grab().toImage()
 
         def _value_text(self, picture):
             """The value that the person means: at the mark, else under the mouse. Never one that nobody has pointed at."""
@@ -1013,13 +1097,19 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         def save(self, path):
             """Write the picture: the numbers themselves where the format can hold them, else as shown. False colours belong to the window and not to
-            the numbers: only a name such as ``height.shown.png`` writes them, together with their bar."""
+            the numbers: only a name such as ``height.shown.png`` writes them, together with their bar. ``height.seen.png`` writes what the window
+            shows: the visible part with what is laid over it."""
             picture = self.canvas.picture
             if picture is None:
                 raise ValueError("the window is empty")
-            colours = picture.meta.get("colours")
-            if colours and os.path.splitext(os.fspath(path))[0].lower().endswith(".shown"):
-                save_picture(fullseye_view_colours.with_bar(picture.array, colours), {"low": 0, "high": 255}, path)
+            colours, stem = picture.meta.get("colours"), os.path.splitext(os.fspath(path))[0].lower()
+            if stem.endswith(".seen"):
+                image = self.seen().convertToFormat(QtGui.QImage.Format.Format_RGB888)
+                rows = np.frombuffer(image.constBits(), np.uint8).reshape(image.height(), image.bytesPerLine())
+                save_picture(rows[:, :3 * image.width()].reshape(image.height(), image.width(), 3).copy(), {"low": 0, "high": 255}, path)
+                return
+            if colours and stem.endswith(".shown"):
+                save_picture(eight_bit(picture.array, picture.meta) if "colours" in self.hidden else fullseye_view_colours.with_bar(picture.array, colours), {"low": 0, "high": 255}, path)
                 return
             save_picture(picture.array, {k: v for k, v in picture.meta.items() if k != "colours"}, path)
 
@@ -1027,10 +1117,10 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.canvas.picture = None
 
         # -- for the window ------------------------------------------------------------- #
-        def save_dialog(self, shown=False):
+        def save_dialog(self, shown=""):
             """Ask for a file name without blocking the viewer (no nested event loop)."""
-            dialog = QtWidgets.QFileDialog(self.window(), tr("Save image…").rstrip("…"),
-                                           ".shown".join(os.path.splitext(self.file_name)) if shown else self.file_name,
+            dialog = QtWidgets.QFileDialog(self.window(), tr({".shown": "Save in these colours…", ".seen": "Save as seen in the window…"}.get(
+                shown, "Save only the original picture…")).rstrip("…"), shown.join(os.path.splitext(self.file_name)),
                                            "PNG (*.png);;TIFF (*.tif *.tiff);;JPEG (*.jpg *.jpeg);;BMP (*.bmp);;WebP (*.webp);;NumPy (*.npy)")
             dialog.setAcceptMode(QtWidgets.QFileDialog.AcceptMode.AcceptSave)
             dialog.setDefaultSuffix("png")
@@ -1051,7 +1141,11 @@ def pane_class(QtWidgets, QtGui, QtCore):
             except Exception as exc:                             # noqa: BLE001 - the person gets the reason, the window stays
                 self.said.emit(tr("not saved: %s") % (str(exc) or type(exc).__name__))
             else:
-                self.said.emit(tr("saved: %s") % os.path.basename(path))
+                self.said.emit(self.saved(tr("saved: %s") % os.path.basename(path), path))
+
+        def saved(self, note, path):
+            """The original picture misses nothing: only what was saved in colours or as seen can."""
+            return super().saved(note, path) if os.path.splitext(os.fspath(path))[0].lower().endswith((".shown", ".seen")) else note
 
         def _view_changed(self):
             picture = self.canvas.picture
