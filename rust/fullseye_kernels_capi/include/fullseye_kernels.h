@@ -232,7 +232,8 @@ int32_t fsk_thin_points(
  * shock (picture; height, width, a),
  * symbol (starts and ends of bars or cells and one value, homography, four numbers; height, width, places, width of the cells),
  * polyline (points; height, width), turned_sums (picture, six numbers for each angle; height, width),
- * fill_hole (picture; height, width, row, column, rows, columns, rounds).
+ * fill_hole (picture; height, width, row, column, rows, columns, rounds),
+ * graph_edges (poses, first, second, measured, weights).
  * What out holds is written in src/lists.rs of the kernels. FSK_E_INDEX for an unknown name, FSK_E_SIZE when the sizes do
  * not fit together.
  *

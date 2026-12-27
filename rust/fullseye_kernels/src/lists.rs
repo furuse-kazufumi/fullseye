@@ -26,6 +26,7 @@ mod flood_down;
 mod full_rectangle;
 mod gradient_descriptor;
 mod gradient_peaks;
+mod graph_edges;
 mod grey_classes;
 mod grid_query;
 mod group_marks;
@@ -987,6 +988,24 @@ const KERNELS: &[Entry] = &[
             )?;
             need(rows < height - top && cols < width - left)?;
             fill_hole::kernel(w.lists[0], width, hole, w.count(6)?, out);
+            Ok(())
+        },
+    },
+    // six numbers of each pose; first and second pose of each edge; its six measured numbers; its two weights; out: six for each edge
+    Entry {
+        name: "graph_edges",
+        takes: (5, 0),
+        finite: true,
+        kernel: |w, out| {
+            let (l, n) = (w.lists, w.lists[1].len());
+            need(l[0].len() % 6 == 0 && l[2].len() == n && l[3].len() == 6 * n)?;
+            need(l[4].len() == 2 * n && out.len() == 6 * n && l[4].iter().all(|&x| x >= 0.0))?;
+            let poses = 0.0..(l[0].len() / 6) as f64;
+            need(l[1].iter().chain(l[2]).all(|i| poses.contains(i)))?;
+            let whole = |l: &[f64]| -> Vec<i64> { l.iter().map(|&x| x as i64).collect() };
+            if !graph_edges::kernel(l[0], &whole(l[1]), &whole(l[2]), l[3], l[4], out) {
+                return Err(Error::Number);
+            }
             Ok(())
         },
     },
