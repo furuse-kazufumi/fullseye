@@ -1577,6 +1577,8 @@ def _op_md(rec, path, by_name, lang="ja", verbatim_doc=None):
             found = formula_ops.op_formula(name)
             lines += ["", "$$" + found["latex"] + "$$", "", " · ".join(
                 "%s = `%s`%s" % (v["plain"], v["is"], " [%s]" % v["unit"] if v["unit"] else "") for v in found["symbols"].values()), ""]
+            if found["textbook"]:                              # 教科書の式と違う計算をする op は、違いを並べて見せる
+                lines += [T("教科書の形(この op の計算とは違う):", lang), "", "$$" + found["textbook"] + "$$", ""]
         # **実測で確定した事実**は docstring と別枠で、読み手の言語で出す。
         # docstring に混ぜると「原文のままです」の断りに巻き込まれる。
         for _fl in render_facts(rec.get("measured"), lang):

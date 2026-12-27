@@ -10,6 +10,14 @@
   "hi": "हिन्दी"
  },
  "strings": {
+  "教科書の形(この op の計算とは違う):": {
+   "en": "Textbook form (this op computes something different):",
+   "zh": "教科书中的形式(与本 op 的计算不同):",
+   "tw": "教科書中的形式(與本 op 的計算不同):",
+   "ko": "교과서의 형태(이 op 의 계산과는 다름):",
+   "de": "Lehrbuchform (dieser Op rechnet anders):",
+   "hi": "पाठ्यपुस्तक का रूप (यह op अलग गणना करता है):"
+  },
   "## ファミリ共通の入力契約(fail-closed)": {
    "en": "## Family-wide input contract (fail-closed)",
    "zh": "## 该族通用的输入契约(fail-closed)",
