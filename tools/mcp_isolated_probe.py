@@ -202,6 +202,24 @@ def _json_default(value):
     return None, False
 
 
+def _is_json(value) -> bool:
+    """Whether a sample can be sent as JSON: finite numbers, texts, and lists and tables (text keys) of them."""
+    if isinstance(value, dict):
+        return all(isinstance(k, str) and _is_json(v) for k, v in value.items())
+    if isinstance(value, (list, tuple)):
+        return all(_is_json(v) for v in value)
+    return _json_default(value)[1]
+
+
+def _plain(value):
+    """A sample for which :func:`_is_json` is true, as JSON writes it."""
+    if isinstance(value, dict):
+        return {k: _plain(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_plain(v) for v in value]
+    return _json_default(value)[0]
+
+
 def _unit(name: str, unit):
     """``mm_per_px`` のような名前は接尾辞だけで単位を決めない(px ではなく mm/px)。"""
     if "_per_" in name:
@@ -359,7 +377,7 @@ def probe(only: set[str] | None = None, verbose: bool = False) -> dict:
         if any(v is None for v in kwargs.values()):
             refused[name] = "no_sample_input"
             return True
-        if any(not _json_default(v)[1] for v in kwargs.values()):
+        if any(not _is_json(v) for v in kwargs.values()):
             refused[name] = "sample_argument_not_json"
             return True
         missing = [i for i, a in enumerate(args) if a is None]
@@ -437,7 +455,7 @@ def probe(only: set[str] | None = None, verbose: bool = False) -> dict:
             stage = {"op": name}
             if refs:
                 stage["inputs"] = refs
-            params = dict(literal, **{k: _json_default(v)[0] for k, v in kwargs.items()})
+            params = dict(literal, **{k: _plain(v) for k, v in kwargs.items()})
             if params:
                 stage["params"] = params
             stages.append(stage)

@@ -44,3 +44,10 @@ def test_lists_become_the_arrays_that_a_stage_hands_on():
     got = probe._as_array({"points": [[0, 1, 2], [3, 4, 5]], "names": ["a", "b"], "one": 3})
     assert got["points"].shape == (2, 3) and got["names"] == ["a", "b"] and got["one"] == 3
     assert isinstance(probe._as_array([1.0, 2.0]), np.ndarray)
+
+
+def test_a_sample_must_be_plain_json():
+    assert probe._is_json([{"where": {"low_mm": (40, None, None)}, "force_n": (4000, 0.0, 0)}])
+    for bad in ([{"a": float("nan")}], {1: "a"}, {"a": object()}, {"f": len}):
+        assert not probe._is_json(bad)
+    assert probe._plain([{"at": (1, None), "x": np.arange(2)}]) == [{"at": [1, None], "x": [0, 1]}]
