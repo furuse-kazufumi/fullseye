@@ -55,14 +55,19 @@ The same for functions of codes, contours, blobs, meshes and pictures (medians o
 - `apply_metrology_model`: the edge points differ by 9e-15 pixels at most. Where they lie badly for the fit (a small picture, a shape
   near its border), the fit makes more of that: up to 1e-8 of the value in `params`.
 
-### A default that changed: the residuals of pose graphs
+### Defaults that changed: fits
 
-`optimize_pose_graph`, `pose_graph_residuals` and `mean_edge_error` use the compiled core when it is there. The solver stops where the
-error no longer falls, so the last digits of the poses move, about as much as when the edges are given in another order. Example, one
-coordinate of a graph of 12 poses with loops: 1.013165187 before, 1.013165226 now; the noise of its edges moves it by about 0.09.
-The rule for a fit is now: at most 1/1024 of the spread that the noise of the data gives the answer, and no larger residual
-(`tests/fit_agreement.py`). `FULLSEYE_KERNELS_BACKEND=python` gives the digits of before.
+`optimize_pose_graph`, `pose_graph_residuals`, `mean_edge_error`, `fit_cone` and `fit_torus` use the compiled core when it is there. A solver stops where the error no longer falls, so the last digits of the answer
+move, about as much as when the points or edges are given in another order. The rule is now: at most 1/1024 of the spread that the noise
+of the data gives the answer, and no larger residual (`tests/fit_agreement.py`). `FULLSEYE_KERNELS_BACKEND=python` gives the digits of
+before. Examples:
 
+| fit | before | now | spread from the noise |
+|---|---|---|---|
+| pose graph with loops, one coordinate | 0.02579213395 | 0.02579213703 | 0.007 |
+| cone, a coordinate of the tip | 3.001897005 | 3.001897006 | 0.004 |
+| cone seen over 0.6 rad, a coordinate of the tip | 0.983873 | 0.983878 | 0.16 |
+| torus, a coordinate of the centre | 0.99994947808 | 0.99994947810 | 0.0007 |
 ## 1.3.5 — 2026-12-27
 
 ### Defaults that changed since 1.3.4

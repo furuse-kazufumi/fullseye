@@ -48,6 +48,7 @@ Reference (public):
 """
 from __future__ import annotations
 
+import native_kernels
 import numpy as np
 from lazy_scipy import linalg as sla
 from lazy_optional import lazy_attribute
@@ -96,6 +97,9 @@ def _symmetry_axis(Q: np.ndarray) -> np.ndarray:
 
 def _axial_radial(P: np.ndarray, v: np.ndarray, d: np.ndarray):
     """点群を軸 ``(v, d)`` に対する (軸成分 a, 半径 ρ) へ分解。d は単位前提。"""
+    found = native_kernels.try_lists("along_axis", [P, v, d], [], (2, len(P)), bits=False)
+    if found is not None:
+        return found[0], found[1]
     w = P - v
     a = w @ d
     perp = w - np.outer(a, d)

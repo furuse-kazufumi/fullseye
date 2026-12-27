@@ -37,10 +37,11 @@ MIN_WORK = {
 
 
 #: Kernels that only ``FULLSEYE_KERNELS_BACKEND=native`` uses, with the reason / 明示した時だけ使う核。
+#: Fits stop at the level of rounding; ``tests/fit_agreement.py`` says when their answers are the same.
 ON_REQUEST = {
-    # The fit stops where the cost no longer falls, at the level of rounding: distortion coefficients then
-    # differ by about 1e-6 of their value. The Python fit differs as much between two BLAS kernels.
-    "calibration_residuals": "a fit on these residuals ends up to 2e-6 away from the Python fit",
+    # Boards that are almost flat to the picture: whether the covariance is singular depends on rounding, so the native fit
+    # refuses other problems than the Python fit. The answers themselves agree.
+    "calibration_residuals": "a fit of nearly flat boards may be refused where the Python fit is not, and the other way round",
 }
 
 

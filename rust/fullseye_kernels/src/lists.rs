@@ -8,6 +8,7 @@
     clippy::too_many_arguments
 )]
 
+mod along_axis;
 mod best_matches;
 mod capsules;
 mod census;
@@ -1006,6 +1007,19 @@ const KERNELS: &[Entry] = &[
             if !graph_edges::kernel(l[0], &whole(l[1]), &whole(l[2]), l[3], l[4], out) {
                 return Err(Error::Number);
             }
+            Ok(())
+        },
+    },
+    // x, y, z of each point; a point on the axis; its unit direction; out: places along the axis, then distances from it
+    Entry {
+        name: "along_axis",
+        takes: (3, 0),
+        finite: true,
+        kernel: |w, out| {
+            let l = w.lists;
+            need(l[0].len() % 3 == 0 && l[1].len() == 3 && l[2].len() == 3)?;
+            need(out.len() == l[0].len() / 3 * 2)?;
+            along_axis::kernel(l[0], l[1], l[2], out);
             Ok(())
         },
     },

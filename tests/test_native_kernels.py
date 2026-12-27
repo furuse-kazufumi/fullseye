@@ -300,26 +300,37 @@ def test_residuals_of_a_calibration(monkeypatch, cameras, fixed, free):
 
 
 @needs_core
-def test_a_calibration_keeps_its_bits_unless_asked(monkeypatch):
-    rng = np.random.default_rng(3)
+@pytest.mark.parametrize("cameras", [1, 2])
+@pytest.mark.parametrize("tilt", [0.3, 0.05])
+def test_a_calibration_agrees_within_the_rule_for_fits(monkeypatch, cameras, tilt):
+    from fit_agreement import compare_fits, spread_of_runs
     obj = calib_lm.checkerboard_points((7, 5), 0.03)[:, :2]
     K, lens = (800.0, 805.0, 320.0, 240.0), (-0.1, 0.02, 0.001, 0.0, 0.0)
-    views = [calib_lm._proj(np.column_stack([obj, np.zeros(len(obj))]) @ calib_lm._exp(rng.normal(0, 0.3, 3)).T
-                            + [-0.09, -0.06, 0.5], K, lens, jac=False) + rng.normal(0, 0.1, (len(obj), 2))
-             for _ in range(5)]
 
-    def fit():
-        return calib_lm.camera_calibration_lm(obj, views, image_shape=(480, 640))
-    same, _, want, _ = _both(monkeypatch, fit)
-    for k in ("K", "dist", "residuals", "covariance"):
-        np.testing.assert_array_equal(same[k], want[k], err_msg=k)
-    assert same["iterations"] == want["iterations"]
-    asked, _, _, _ = _both(monkeypatch, fit, "native")
-    assert asked["reproj_rms"] == pytest.approx(want["reproj_rms"], rel=2.3e-10)
-    # The end of a fit moves with rounding; what counts is that it moves far less than the fit is uncertain.
-    std = np.sqrt(np.diag(want["covariance"]))[4:9]
-    assert np.all(np.abs(asked["dist"] - want["dist"]) < 1e-4 * std)
-    np.testing.assert_allclose(asked["K"], want["K"], rtol=1e-7)
+    def fit(noise):
+        rng, r = np.random.default_rng(3), np.random.default_rng(100 + noise)
+        left, right = [], []
+        for _ in range(6):
+            place = np.column_stack([obj, np.zeros(len(obj))]) @ calib_lm._exp(rng.normal(0, tilt, 3)).T + [-0.09, -0.06, 0.5]
+            for shift, views in ((0.0, left), (-0.06, right)):
+                views.append(calib_lm._proj(place + [shift, 0, 0], K, lens, jac=False) + r.normal(0, 0.1, (len(obj), 2)))
+        if cameras == 1:
+            found = calib_lm.camera_calibration_lm(obj, left, image_shape=(480, 640))
+            answer = [np.r_[found["fx"], found["fy"], found["cx"], found["cy"]], found["dist"]]
+        else:
+            found = calib_lm.stereo_calibration_lm(obj, left, right, image_shape=(480, 640))
+            answer = [np.r_[found["K1"][[0, 1, 0, 1], [0, 1, 2, 2]], found["K2"][[0, 1, 0, 1], [0, 1, 2, 2]]],
+                      np.r_[found["dist1"], found["dist2"], np.ravel(found["R"]), np.ravel(found["T"])]]
+        return np.concatenate(answer), np.r_[np.full(len(answer[0]), 800.0), np.ones(len(answer[1]))], found["reproj_rms"] ** 2
+    monkeypatch.setenv("FULLSEYE_KERNELS_BACKEND", "python")
+    want, size, cost = fit(0)
+    monkeypatch.setenv("FULLSEYE_KERNELS_BACKEND", "native")
+    native_filters.clear_native_routes()
+    got, _, cost_got = fit(0)
+    assert {"op": "kernel:calibration_residuals", "route": "native"}.items() <= native_filters.native_routes()[-1].items()
+    spread = spread_of_runs([fit(k)[0] for k in range(1, 13)])
+    verdict = compare_fits(want, got, spread, size=size, cost_reference=cost, cost_other=cost_got, cost_floor=0.0)
+    assert verdict["same"], verdict
 
 
 # ------------------------------------------------------------------ the shape of regions
