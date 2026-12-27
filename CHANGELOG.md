@@ -97,6 +97,16 @@ the same direction one full turn apart is offered when that one rests.
   sizes (`a = 1, b = 1` needs 105 px). At or below 0.5, the default included, the answer is the same to the last bit. A
   drawn page with strokes 2 to 18 px thick, ink F score at `a = 1`: 91.0 with 15 px, 99.9 with `b` 0.6, 0.75 and 1 (33, 61,
   105 px), pixel for pixel what `threshold_sauvola` of scikit-image gives with that window.
+- `apply_bead_inspection_model`: the bead is now read across the path at every pixel. **Gaps from 2 px (with `thresh` halfway
+  between bead and ground), gaps between sparse path points and a bead beside the path are now defects**; before, a 4 px gap
+  in a 6 px bead passed. Between path points the line is straight, so a curved bead given by a few far points may now read
+  as missing (`notes` says so). A path without points is a ValueError; it answered "ok".
+- `apply_bead_inspection_model` now also returns `verdict` (`"ok"`, `"defect"`, `"unsure"`), and **`ok` is False when bead and
+  ground cannot be told apart** at some point; `unsure` lists those points with the reason, `notes` says what to do. Before,
+  a 12 px gap in light rising by 0.5 or 0.8 across the image passed (24 of 24 drawn beads, `thresh` 0.3); none does now.
+  The cost: good beads are now unsure, 24 of 24, when the light clips the image at 1 (rise 0.8), and whenever the ground is
+  above `thresh` along the whole path (a 0..255 image with `thresh` 0.3, for example). In unclipped light rising by 0.3,
+  0.5 or 0.8, 0 of 24 good beads are unsure, because each point is compared with the ground right beside it.
 
 ### Sessile drops: contact angle and surface tension from the outline (`dropshape`)
 
@@ -135,6 +145,94 @@ the same direction one full turn apart is offered when that one rests.
 ### Colour from a spectrum
 
 - The note of the default D65 curve gives its chromaticity and the colour differences against the CIE table.
+
+### Bead inspection: the conditions under which a defect goes unseen are named
+
+- `apply_bead_inspection_model` now returns `notes` and `checked`. On synthetic beads with known defects
+  (6 px wide, `tol` 0.3) it answered "ok" for: any gap when the path is given by its corners only (only the
+  points are checked; a 12 px gap between two points passes), a gap shorter than `width + 2 tol` (4 px
+  passes, 6 px is found), a gap where the ground near the path is above `thresh` (a lighting slope of 0.3
+  across the image hides a 12 px gap), a dark bead on a light ground (the ground is taken as bead), and a
+  bead narrowed to 0.5 px or widened 3 times. Each of these, except the last, now has a line in `notes`
+  (path points more than 1 px apart; the shortest gap that can be seen; the share of the ground near the
+  path that is on the bead side of `thresh`; the width not measured).
+- New keywords: `polarity="dark"` for a dark bead, and `width_tol` to measure the width across the path
+  and report `narrow` and `wide` points (with `width_px`; a 2 px stretch of a 6 px bead measures 2.00 px
+  with `thresh` halfway between bead and ground).
+- The defects found by default are the same as before (checked on 10 cases against the old code).
+
+### Bead inspection: gaps are found from the bead's cross-section (default answers change)
+
+- `apply_bead_inspection_model` now fills the path in to every pixel and reads the bead across the path at
+  each point, instead of measuring the distance from the given points to the thresholded bead. A point is
+  `missing` when no bead reaches within `width/2 + tol` of it, and the new type `offset` (with `offset_px`,
+  positive to the left of the path direction) when the point lies more than `tol` outside the bead.
+- Before and after, synthetic 6 px bead, `tol` 0.3, path along every pixel / by its two end points:
+  gap 1, 2 and 4 px: ok / ok before, found / found now; gap 12 px: found / ok before, found / found now;
+  bead beside the path by 4 px: ok before, `offset` now (by 7 px: `missing` both); bead ending 5 px short of
+  the path's end: ok before, found now; a crossing bead over a 10 px gap: ok before, found now. A good bead
+  passes both ways. Defect lists are longer (one entry per pixel of the path).
+- A gap on ground lit above `thresh` gives the verdict `unsure` (a `thresh` above the lit ground finds it).
+
+### Variation model: the cases that flag the whole image are warned about
+
+- Measured on a synthetic part (noise 0.01, 20 runs each), `compare_variation_model` at `k = 3` flags
+  16.7 / 2.36 / 0.68 % of the pixels of a good part with 3 / 10 / 30 good images, where 3 sigma means 0.27 %
+  (the spread of few images comes out small); every good image has flagged pixels; a part 10 % brighter has
+  64 % of its pixels flagged; a model from images without noise flags all of a noisy good part.
+- `create_variation_model` now also returns `n` and warns (RuntimeWarning) when more than 1 % of the pixels
+  do not vary across the good images. `compare_variation_model` and `compare_ext_variation_model` warn when
+  the image is more than 3 % brighter or darker than the model overall, or when more than 10 % of the pixels
+  are flagged. The docstrings give the numbers above and say to decide on the size of the flagged blobs,
+  not on any flagged pixel. The masks are the same as before.
+
+### Variation model: `widen=True` keeps the false rate of k with few good images
+
+- `compare_variation_model` and `compare_ext_variation_model` take `widen=True`: for a model that records how many good images
+  it was made from (`n`, from `create_variation_model`), the band becomes the prediction interval, `t_{n-1}` quantile x
+  sqrt(1 + 1/n) on the sample standard deviation, at the two-sided false rate of `k` standard deviations of a known normal
+  spread. At `k = 3` it is 27.2 / 4.53 / 3.39 times the stored standard deviation for 3 / 10 / 30 images. Good parts with
+  normal noise are then flagged at 0.27 % of the pixels instead of 16.8 / 2.4 / 0.7 %.
+- **The default stays `k` std, with the same masks as before**, because the wider band misses real defects (next section). With
+  fewer than 10 good images the default now gives a RuntimeWarning.
+
+### Print verification: `do_ocv_simple` compares a character with `create_ocv_proj`
+
+- `do_ocv_simple(pattern, model, polarity=...)` answers `ok`, `defect` or `unsure` with the quality, the measure that decided and
+  all measures: skeleton distance over the noise floor of the same print, amount of ink, overlap, largest missing or extra piece,
+  edge blur, contrast. The model of `create_ocv_proj` now also keeps its training images; `mean` and `std` are as before.
+- Share answered ok, 14 drawn characters about 70 px high, 1 / 5 training images: good prints 99 / 100 %; another character, a
+  missing square of 20 % of the height, strokes 2 px thinner or 3 px thicker, contrast 0.6 and below, no ink 0 %. **Not reliably
+  seen**: a missing square of 10 % (40 / 66 %), strokes 1 px thinner (60 / 59 %) or 2 px thicker (6 / 20 %), blur of 1 px (31 / 97 %).
+- On photographs of real prints: good label digits are ok, other digits are not; good dot-matrix characters come out unsure as
+  often as ok, and a worn digit with thin white streaks and a partly faded one passed as ok.
+- `apply_bead_inspection_model` on two photographs of sound welds answers `defect`: the welds are hardly brighter than the metal.
+  It is for beads that differ from the ground in brightness.
+
+### Bead inspection and variation model: checked again on other drawings and on photographs
+
+- Bead, drawn another way (straight, slanted, arc and S; noise to 0.2, blur 1 px, uneven light 0.3; `thresh` 0.5, path
+  every pixel): good beads flagged 0 % before, 0 to 4 % now (4 % at noise 0.2 with the path 1 px off); 2 px gaps found 0 %
+  before, 96 to 100 % now; 4 px gaps 0 and 100 %; a bead beside the path by 4 px 0 and 100 %. **A 1 px gap is not reliably
+  found**: 100 % when sharp and free of noise, about 80 to 90 % with noise, 12 to 25 % in uneven light, 0 % with 1 px
+  blur, and at most a quarter at the default `thresh` 0.3.
+- `width_tol` called good beads "wide" on a path in whole pixels (up to 9 points of an arc at `width_tol=1`), next to a
+  right-angled corner and at repeated points. The direction is now taken over one bead width, repeated points are dropped, and
+  next to a sharp corner the width is not judged (`notes` gives the number of points).
+- `widen=True` with few images or a large `k` (2 images at `k = 3`, 3 at `k = 5`, 10 at `k = 10`) gives a band wider than the whole
+  brightness, and a hole through the part passes: both compare functions warn, and also when the band is more than 3 times
+  `k` std (4 images or fewer at `k = 3`). `python -OO` imports the module.
+- Photographs with real defects (VisA: pcb1, pcb4, cashew; a sixth of the size, shifted into place, 60 defective and 40 good
+  each, `k = 3`; lowest to highest of the three products, in %):
+
+  | good images | flagged on good parts, default / `widen=True` | defects covered to a fifth | defective parts missed (no blob of 20 px) |
+  |---|---|---|---|
+  | 3 | 16 to 29 / 0.3 to 2.3 | 77 to 98 / 1 to 42 | 0 / 0 to 79 |
+  | 10 | 2.9 to 15 / 0.7 to 9.0 | 58 to 87 / 34 to 84 | 0 / 0 to 16 |
+  | 30 | 1.2 to 13 / 0.7 to 11 | 57 to 86 / 50 to 84 | 0 to 7 / 0 to 16 |
+
+- With `widen=True`, noise with heavy tails keeps more false pixels than `k` says (Laplace and t with 4 degrees of freedom: 1.5 % with 30 images,
+  where 0.27 % is meant).
 
 ## 1.3.7 — 2027-01-01
 
