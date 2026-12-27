@@ -21,6 +21,7 @@ from __future__ import annotations
 import ast
 import csv
 import difflib
+import contextlib
 import functools
 import html
 import io
@@ -2366,7 +2367,7 @@ class Graph:
         for one in head["series"]:
             y = item["arrays"][one["y"]]
             x = item["arrays"][one["x"]] if "x" in one else np.arange(len(y))
-            if y.ndim != 1 or x.shape != y.shape:
+            if y.ndim != 1 or x.ndim != 1 or len(x) != len(y) + (one["style"] == "edges" and "x" in one):      # bins have one edge more
                 raise ValueError("this is not a graph: x and y of a series do not have the same length")
             self.series.append({"name": one["name"], "style": one["style"], "x": x, "y": y})
 
@@ -4420,20 +4421,19 @@ def text_pane(QtWidgets, QtGui, QtCore):
         @staticmethod
         def thumbnail(item, width, height):
             """The first lines as strokes in their colours, as in the margin of an editor."""
-            image, p, look = _small(QtGui, width, height)
-            y = 4.0
-            for indent, bold, line in _strokes(item):
-                x = 5.0 + indent
-                for text, style in line:
-                    size = min(len(text.expandtabs(4)) * 0.95, width - 5 - x)
-                    if size > 0 and text.strip():
-                        colour = readable(style.colour, look.ground, 2.5) if style.colour else look.text if bold or style.bold else look.muted
-                        p.fillRect(QtCore.QRectF(x, y, size, 2.6 if bold else 1.7), QtGui.QColor(colour))
-                    x += size + 0.8
-                y += 5.2 if bold else 3.9
-                if y > height - 3:
-                    break
-            p.end()
+            with _small(QtGui, width, height) as (image, p, look):
+                y = 4.0
+                for indent, bold, line in _strokes(item):
+                    x = 5.0 + indent
+                    for text, style in line:
+                        size = min(len(text.expandtabs(4)) * 0.95, width - 5 - x)
+                        if size > 0 and text.strip():
+                            colour = readable(style.colour, look.ground, 2.5) if style.colour else look.text if bold or style.bold else look.muted
+                            p.fillRect(QtCore.QRectF(x, y, size, 2.6 if bold else 1.7), QtGui.QColor(colour))
+                        x += size + 0.8
+                    y += 5.2 if bold else 3.9
+                    if y > height - 3:
+                        break
             return image
 
     return TextPane
@@ -4494,15 +4494,16 @@ def _char_format(QtGui, style, look):
     return form
 
 
+@contextlib.contextmanager
 def _small(QtGui, width, height):
-    """An empty small picture for the strip of results: ``(image, painter, look)``."""
+    """An empty small picture for the strip of results: ``(image, painter, look)``. The painter ends in any case: left open, it ends the viewer."""
     look = Look()
     image = QtGui.QImage(2 * width, 2 * height, QtGui.QImage.Format.Format_RGB32)
     image.setDevicePixelRatio(2)
     image.fill(QtGui.QColor(look.ground))
-    p = QtGui.QPainter(image)
-    p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
-    return image, p, look
+    with QtGui.QPainter(image) as p:
+        p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+        yield image, p, look
 
 
 # -- table ------------------------------------------------------------------------------ #
@@ -5020,25 +5021,24 @@ def table_pane(QtWidgets, QtGui, QtCore):
         @staticmethod
         def thumbnail(item, width, height):
             """Heading and rows as strokes, marked rows with their colour."""
-            image, p, look = _small(QtGui, width, height)
-            table = Table(item)
-            count = max(1, min(5, len(table.columns) + table.result))
-            wide = (width - 6) / count
-            p.fillRect(QtCore.QRectF(3, 3, width - 6, 7), QtGui.QColor(look.head))
-            for c in range(count):
-                p.fillRect(QtCore.QRectF(5 + c * wide, 5.6, wide * 0.6, 1.8), QtGui.QColor(look.text))
-            for r in range(min(table.rows, int((height - 13) / 5.5))):
-                y, state = 13 + r * 5.5, table.state(r)
+            with _small(QtGui, width, height) as (image, p, look):
+                table = Table(item)
+                count = max(1, min(5, len(table.columns) + table.result))
+                wide = (width - 6) / count
+                p.fillRect(QtCore.QRectF(3, 3, width - 6, 7), QtGui.QColor(look.head))
                 for c in range(count):
-                    column = c - int(table.result)
-                    if column < 0:
-                        p.fillRect(QtCore.QRectF(5, y, 5, 2.6), QtGui.QColor(look.states[state] if state else look.line))
-                        continue
-                    size = min(1.0, max(0.12, len(table.shown(r, column)) / 9)) * wide * 0.8
-                    left = 5 + c * wide + (wide - 6 - size if table.is_number(r, column) else 0)
-                    mark = table.mark(r, column)
-                    p.fillRect(QtCore.QRectF(left, y, size, 1.9), QtGui.QColor(look.states[mark] if mark in (WARN, BAD) else look.muted))
-            p.end()
+                    p.fillRect(QtCore.QRectF(5 + c * wide, 5.6, wide * 0.6, 1.8), QtGui.QColor(look.text))
+                for r in range(min(table.rows, int((height - 13) / 5.5))):
+                    y, state = 13 + r * 5.5, table.state(r)
+                    for c in range(count):
+                        column = c - int(table.result)
+                        if column < 0:
+                            p.fillRect(QtCore.QRectF(5, y, 5, 2.6), QtGui.QColor(look.states[state] if state else look.line))
+                            continue
+                        size = min(1.0, max(0.12, len(table.shown(r, column)) / 9)) * wide * 0.8
+                        left = 5 + c * wide + (wide - 6 - size if table.is_number(r, column) else 0)
+                        mark = table.mark(r, column)
+                        p.fillRect(QtCore.QRectF(left, y, size, 1.9), QtGui.QColor(look.states[mark] if mark in (WARN, BAD) else look.muted))
             return image
 
     return TablePane
@@ -5086,18 +5086,16 @@ def _drawn(QtWidgets, QtGui, QtCore):
                 kept = QtGui.QPixmap(size)
                 kept.setDevicePixelRatio(ratio)
                 kept.fill(QtGui.QColor(self.pane.look.ground))
-                p = QtGui.QPainter(kept)
-                p.setRenderHints(QtGui.QPainter.RenderHint.Antialiasing | QtGui.QPainter.RenderHint.TextAntialiasing)
-                if self.pane.item is not None:
-                    self.pane.paint_all(p, self.width(), self.height(), self.pane.look, True)
-                p.end()
+                with QtGui.QPainter(kept) as p:                  # "with": when a value cannot be drawn, a painter left open would end the viewer
+                    p.setRenderHints(QtGui.QPainter.RenderHint.Antialiasing | QtGui.QPainter.RenderHint.TextAntialiasing)
+                    if self.pane.item is not None:
+                        self.pane.paint_all(p, self.width(), self.height(), self.pane.look, True)
                 self.kept = kept
-            p = QtGui.QPainter(self)
-            p.drawPixmap(0, 0, self.kept)
-            if self.mouse is not None and self.pane.item is not None:
-                p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
-                self.pane.paint_mouse(p, self.mouse)
-            p.end()
+            with QtGui.QPainter(self) as p:
+                p.drawPixmap(0, 0, self.kept)
+                if self.mouse is not None and self.pane.item is not None:
+                    p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
+                    self.pane.paint_mouse(p, self.mouse)
             self.pane.was_drawn()
 
         def mouseMoveEvent(self, event):
@@ -5213,22 +5211,21 @@ def number_pane(QtWidgets, QtGui, QtCore):
 
         @staticmethod
         def thumbnail(item, width, height):
-            image, p, look = _small(QtGui, width, height)
-            tiles = json.loads(item["arrays"][0].tobytes().decode("utf-8"))
-            across, down = _grid(min(len(tiles), 4), width, height)
-            for i, tile in enumerate(tiles[:4]):
-                rect = QtCore.QRectF(3 + i % across * (width - 4) / across, 3 + i // across * (height - 4) / down, (width - 4) / across - 2, (height - 4) / down - 2)
-                state = tile["state"]
-                p.setPen(QtCore.Qt.PenStyle.NoPen)
-                p.setBrush(QtGui.QColor(_mix(look.ground, look.states[state], 0.2) if state else look.block))
-                p.drawRoundedRect(rect, 3, 3)
-                size = min(rect.height() * 0.5, 1.7 * rect.width() / max(1, len(tile["text"]) + (2 if state else 0)))
-                if state:
-                    draw_sign(p, QtGui, QtCore, rect.left() + 3, rect.center().y() - size * 0.45, size * 0.9, state, look)
-                p.setFont(_font(QtGui, QtGui.QFont(), size, True))
-                p.setPen(QtGui.QColor(look.text))
-                p.drawText(rect.adjusted(size * 1.1 if state else 0, 0, 0, 0), QtCore.Qt.AlignmentFlag.AlignCenter, tile["text"])
-            p.end()
+            with _small(QtGui, width, height) as (image, p, look):
+                tiles = json.loads(item["arrays"][0].tobytes().decode("utf-8"))
+                across, down = _grid(min(len(tiles), 4), width, height)
+                for i, tile in enumerate(tiles[:4]):
+                    rect = QtCore.QRectF(3 + i % across * (width - 4) / across, 3 + i // across * (height - 4) / down, (width - 4) / across - 2, (height - 4) / down - 2)
+                    state = tile["state"]
+                    p.setPen(QtCore.Qt.PenStyle.NoPen)
+                    p.setBrush(QtGui.QColor(_mix(look.ground, look.states[state], 0.2) if state else look.block))
+                    p.drawRoundedRect(rect, 3, 3)
+                    size = min(rect.height() * 0.5, 1.7 * rect.width() / max(1, len(tile["text"]) + (2 if state else 0)))
+                    if state:
+                        draw_sign(p, QtGui, QtCore, rect.left() + 3, rect.center().y() - size * 0.45, size * 0.9, state, look)
+                    p.setFont(_font(QtGui, QtGui.QFont(), size, True))
+                    p.setPen(QtGui.QColor(look.text))
+                    p.drawText(rect.adjusted(size * 1.1 if state else 0, 0, 0, 0), QtCore.Qt.AlignmentFlag.AlignCenter, tile["text"])
             return image
 
     return NumberPane
@@ -5364,9 +5361,8 @@ def graph_pane(QtWidgets, QtGui, QtCore):
 
         @staticmethod
         def thumbnail(item, width, height):
-            image, p, look = _small(QtGui, width, height)
-            draw_graph(p, QtGui, QtCore, width, height, Graph(item), look, QtGui.QFont(), bare=True)
-            p.end()
+            with _small(QtGui, width, height) as (image, p, look):
+                draw_graph(p, QtGui, QtCore, width, height, Graph(item), look, QtGui.QFont(), bare=True)
             return image
 
     return GraphPane

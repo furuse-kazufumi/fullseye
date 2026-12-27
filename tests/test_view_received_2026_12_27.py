@@ -47,6 +47,7 @@ def samples():
             "3d": lambda: fullseye_view3d.pack(np.random.default_rng(1).random((40, 3)), kind="3d"),
             "table": lambda: text.pack([{"a": 1, "b": 2.5}, {"a": 3, "b": 4.5}], kind="table"), "text": lambda: text.pack("hello\nworld", kind="text"),
             "number": lambda: text.pack(3.5, kind="number"), "graph": lambda: text.pack([1.0, 3.0, 2.0], kind="graph"),
+            "histogram": lambda: text.pack(np.histogram([1, 1, 2, 5], 4), kind="graph"),
             "timing": lambda: fullseye_time.pack(clock.report("test")), "diagram": lambda: fullseye_diagram_model.pack(Drawing(kind="flow", elements=[Shape("a", x=0, y=0, w=60, h=30)]), kind="diagram"), "lens": lambda: fullseye_view_lens_model.pack(lens, kind="lens")}
 
 
@@ -54,7 +55,7 @@ def samples():
 def test_what_show_sends_is_taken(kind):
     item = samples()[kind]()
     head, body = sent(item)
-    back = source.received(head, body, len(body), fullseye_view.KINDS)
+    back = source._received(head, body, len(body), fullseye_view.KINDS)
     assert back["kind"] == item["kind"] and len(back["arrays"]) == len(item["arrays"]) >= 1
     for a, b in zip(back["arrays"], item["arrays"], strict=True):
         assert a.dtype == b.dtype and a.shape == b.shape and a.tobytes() == np.ascontiguousarray(b).tobytes()
@@ -65,7 +66,7 @@ def test_what_show_sends_is_taken(kind):
 def test_every_picture_of_the_protocol_is_taken(dtype, shape):
     body = bytes(int(np.prod(shape)) * np.dtype(dtype).itemsize)
     head = {"kind": "picture", "arrays": [{"dtype": dtype, "shape": shape}]}
-    assert source.received(head, body, len(body), fullseye_view.KINDS)["arrays"][0].shape == tuple(shape)
+    assert source._received(head, body, len(body), fullseye_view.KINDS)["arrays"][0].shape == tuple(shape)
 
 
 @pytest.mark.parametrize("shape", [(2, 2, 2, 2), (4, 4, 2), (4, 4, 5), (4, 4, 1), (4,), (0, 4), ()])
@@ -110,7 +111,7 @@ def test_no_content_ends_the_viewer(kind):
             head, body = sent({**item, "meta": meta, "arrays": arrays})
             line = contract.Line(viewer.endpoint)
             try:
-                line.send(json.dumps({"do": "show", "window": kind, "owner": owner, "item": head, "bytes": len(body)}).encode() + b"\n" + body)
+                line.send(json.dumps({"do": "show", "window": "content", "owner": owner, "item": head, "bytes": len(body)}).encode() + b"\n" + body)
                 answer, _ = line.answer()
             finally:
                 line.close()

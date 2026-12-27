@@ -2247,8 +2247,8 @@ def serve(endpoint):
 
         # -- show ----------------------------------------------------------------------- #
         def item(self, header, body):
-            from fullseye_view_source import received
-            return received(header.get("item"), body, header.get("bytes", 0), fullseye_view.KINDS)
+            from fullseye_view_source import _received
+            return _received(header.get("item"), body, header.get("bytes", 0), fullseye_view.KINDS)
 
         def show(self, conversation, header, body, socket):
             name = self.own(conversation, header.get("window") or "main")

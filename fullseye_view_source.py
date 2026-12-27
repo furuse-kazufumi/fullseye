@@ -340,12 +340,12 @@ def as_loaded(array, colour):
     return np.repeat(array[:, :, None], 3, axis=2) if colour and array.ndim == 2 else array
 
 
-def picture_shape(shape):
+def _picture_shape(shape):
     """Can these sides be a picture: (H, W), (H, W, 3) or (H, W, 4), nothing empty?"""
     return len(shape) in (2, 3) and all(side > 0 for side in shape) and (len(shape) == 2 or shape[2] in (3, 4))
 
 
-def received(one, body, announced, kinds):
+def _received(one, body, announced, kinds):
     """The other end of :func:`_wire`: the item of a message with its arrays, or ``ValueError`` in one sentence.
 
     Everything here comes from another process. Type, sides and length are compared before one byte is read as a number: the drawing below takes
@@ -373,7 +373,7 @@ def received(one, body, announced, kinds):
         at += size
     if at != announced:
         raise ValueError("%s: %d bytes were announced, and the arrays have %d" % (wrong, announced, at))
-    if one["kind"] == "picture" and (len(arrays) != 1 or not picture_shape(arrays[0].shape)):
+    if one["kind"] == "picture" and (len(arrays) != 1 or not _picture_shape(arrays[0].shape)):
         raise ValueError("a picture is one array with height and width, and 3 or 4 colours at most, not %s"
                          % (" and ".join("x".join(map(str, a.shape)) for a in arrays[:3]) or "nothing"))
     return {"kind": one["kind"], "label": str(one.get("label") or "")[:200], "meta": one.get("meta") or {}, "arrays": arrays}

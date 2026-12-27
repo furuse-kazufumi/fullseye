@@ -1988,11 +1988,14 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 self._frame = image(self.frame_rgb(), self._shown)
 
         def paintEvent(self, _event):
-            p = QtGui.QPainter(self)
-            p.fillRect(self.rect(), QtGui.QColor(studio_theme.colour("bg0")))
-            if self.scene is None:
-                p.end()
-                return
+            with QtGui.QPainter(self) as p:                      # "with": a painter that an error leaves open would end the viewer
+                p.fillRect(self.rect(), QtGui.QColor(studio_theme.colour("bg0")))
+                if self.scene is None:
+                    return
+                self._paint(p)
+            self.painted.emit(self.serial)
+
+        def _paint(self, p):
             self._now()
             p.setRenderHint(QtGui.QPainter.RenderHint.SmoothPixmapTransform, self._shown < self.devicePixelRatioF())
             p.drawImage(QtCore.QRectF(self.rect()), self._frame)
@@ -2011,8 +2014,6 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 p.drawEllipse(spot, 2.6, 2.6)
             if not self.tidy and (self._fp or self._untouched and self.underMouse()):
                 self._hint(p)
-            p.end()
-            self.painted.emit(self.serial)
 
         def _draw_origin(self, p):
             """The axes at the place where 0, 0, 0 really is, when that is the centre of rotation."""

@@ -66,7 +66,7 @@ refused with `numbers of the type ... are not accepted`. The client sends `bool`
 There is no shared memory and no pickle: every byte goes through the pipe. (One helper process of the film window uses shared memory. That is
 inside the viewer and no part of this protocol.)
 
-Shape and type come from outside, so the viewer checks them before one byte is read as a number (`received` in `fullseye_view_source.py`):
+Shape and type come from outside, so the viewer checks them before one byte is read as a number (`_received` in `fullseye_view_source.py`):
 
 * `dtype` is a text and one of the types above, each number at most 8 bytes: `numbers of the type ... are not accepted`;
 * `shape` is a list of 1 to 8 whole numbers above 0. The size is computed without overflow. The arrays together have exactly `bytes` bytes:
