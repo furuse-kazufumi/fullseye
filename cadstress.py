@@ -269,6 +269,294 @@ def _edge_length(T, P):
 
 
 # --------------------------------------------------------------------------- #
+# the chosen part of a surface
+# --------------------------------------------------------------------------- #
+_SLIVER = 1e-3                                             # of the size of the part: a strip this narrow beside a chosen side is the tolerance of the caller
+_A, _B = np.array([0.5 - np.sqrt(0.15), 0.5, 0.5 + np.sqrt(0.15)]), np.array([5, 8, 5]) / 18          # Gauss, 3 points from 0 to 1
+_AE, _BE = np.array([0, 0.5 - np.sqrt(0.05), 0.5 + np.sqrt(0.05), 1]), np.array([1, 5, 5, 1]) / 12      # Lobatto, 4 points with both ends: a step beside an end cannot hide
+_LINE = (np.arange(128) + 0.5) / 128
+_LINE = np.sort(np.r_[0, 0.5, 1, _LINE + 1e-4 * np.sign(_LINE - 0.5)])      # off the round numbers, and the same from both ends
+
+
+class _Skin:
+    """Pieces of the surface of a part, and which share of each a place selects.
+
+    A piece is a strip of the rim of a plate (a curved line with 3 nodes, times the thickness; parameters: along, through) or a triangle with 6 nodes (parameters L1, L2).
+    What a place selects is added up on the pieces themselves, not on whole elements: a box is cut out of a flat piece exactly, the limits of a function are found by
+    halving.  A function is asked at 131 places through the thickness and at least 17 along a piece; what is finer than that can be missed."""
+
+    def __init__(self, X, size, ends, through=None, all_through=False, grid=17):
+        self.grid, self.line = grid, np.array([0, 0.5, 1]) if all_through else _LINE
+        self.X, self.size, self.ends, self.through, self.all_through = X, size, ends, through, all_through
+        a, b, c = X[:, 0], X[:, 1], X[:, 2]
+        if through is None:
+            off = np.linalg.norm(X[:, 3:] - 0.5 * np.stack([a + b, b + c, c + a], 1), axis=2).max(1)
+            self.corner = X[:, :3]
+        else:
+            off = np.linalg.norm(c - 0.5 * (a + b), axis=1)
+            self.corner = np.stack([a, b, b + through, a + through], 1)
+        self.flat = off < 1e-9 * size
+        self.unit = np.array([[0, 0], [1, 0], [0, 1.0]] if through is None else [[0, 0], [1, 0], [1, 1], [0, 1.0]])
+
+    def at(self, i, q):
+        """Positions, area vectors for one unit of the parameters, and the values of the functions of the nodes."""
+        if self.through is None:
+            N, d = _plane._shape(np.column_stack([1 - q.sum(1), q]))
+            t = np.einsum("nca,nax->cnx", d, self.X[i])
+            return np.einsum("na,nax->nx", N, self.X[i]), np.cross(t[0], t[1]), N
+        f = q[:, 0]
+        N, d = np.column_stack([(1 - f) * (1 - 2 * f), f * (2 * f - 1), 4 * f * (1 - f)]), np.column_stack([4 * f - 3, 4 * f - 1, 4 - 8 * f])
+        return np.einsum("na,nax->nx", N, self.X[i]) + q[:, 1:] * self.through, np.cross(np.einsum("na,nax->nx", d, self.X[i]), self.through), N
+
+    def places(self, i, q):
+        """Positions only."""
+        if self.through is None:
+            a, b, c = 1 - q[:, 0] - q[:, 1], q[:, 0], q[:, 1]
+            N = (a * (2 * a - 1), b * (2 * b - 1), c * (2 * c - 1), 4 * a * b, 4 * b * c, 4 * c * a)
+        else:
+            f = q[:, 0]
+            N = ((1 - f) * (1 - 2 * f), f * (2 * f - 1), 4 * f * (1 - f))
+        out = np.empty((len(q), 3))
+        for ax in range(3):
+            out[:, ax] = sum(n * self.X[:, k, ax][i] for k, n in enumerate(N))
+            if self.through is not None and self.through[ax]:
+                out[:, ax] += q[:, 1] * self.through[ax]
+        return out
+
+    def chosen(self, where, P, what):
+        """True / false for positions.  The outermost points of the part are always asked too, for functions that look for the largest x themselves."""
+        from softbody import _select
+        try:
+            return _select(where, np.concatenate([P, self.ends]), what)[:len(P)]
+        except ValueError as e:
+            if "selects nothing" in str(e):
+                return np.zeros(len(P), bool)
+            raise
+
+    def push(self, traction, P, n):
+        """Values of a function of positions and normals, with the outermost points asked too."""
+        m = len(self.ends)
+        return np.asarray(traction(np.concatenate([P, self.ends]), np.concatenate([n, np.repeat(n[:1], m, 0)])), float).reshape(-1, 3)[:len(P)]
+
+    def cover(self, where, what, traction=None):
+        """Points of the chosen surface: piece, parameters, weight (to be multiplied with the area vector)."""
+        if self.through is None:
+            full = np.array(_plane._L6)[:, 1:], 0.5 * _plane._W6
+        else:
+            r = (np.arange(4)[:, None] + _A).ravel() / 4
+            full = np.array([(a, b) for a in _A for b in r]), np.outer(_B, np.tile(_B, 4) / 4).ravel()
+        rule = lambda i: (np.repeat(i, len(full[1])), np.tile(full[0], (len(i), 1)), np.tile(full[1], len(i)))         # noqa: E731
+        if isinstance(where, dict) and not callable(traction):
+            self.chosen(where, self.ends, what)            # refuses a box that is none
+            box = np.array([[s * np.inf if v is None else float(v) for v in where.get(key, (None,) * 3)] for key, s in (("low_mm", -1), ("high_mm", 1))])
+            if self.all_through:
+                k = int(np.argmax(abs(self.through)))
+                z = self.X[0, 0, k] + np.array([0, self.through[k]])
+                if box[0, k] <= z[1] + 1e-6 * self.size and box[1, k] >= z[0] - 1e-6 * self.size:
+                    box[:, k] = -np.inf, np.inf
+            eps = 1e-6 * self.size
+            C = self.corner if self.through is None else np.concatenate([self.corner, self.X[:, 2:], self.X[:, 2:] + self.through], 1)
+            C = C if self.through is not None else self.X
+            lo, hi = C.min(1), C.max(1)
+            inside = ((lo >= box[0] - eps) & (hi <= box[1] + eps)).all(1)
+            some = ~inside & ((hi >= box[0] - eps) & (lo <= box[1] + eps)).all(1)
+            thin = hi - lo < 4 * eps                        # a side at right angles to a limit lies on it or not; a side along it is cut exactly there
+            parts = [rule(np.flatnonzero(inside))] + [self._cut(e, box + np.array([[-1], [1]]) * eps * thin[e]) for e in np.flatnonzero(some & self.flat)]
+            rest = np.flatnonzero(some & ~self.flat)
+        else:
+            parts, rest = [], np.arange(len(self.X))
+        if len(rest):
+            if callable(traction):                         # against rounding: 1e-17 is nothing too
+                c = np.repeat(np.arange(len(self.X)), 4), np.tile([[0.31, 0.27], [0.05, 0.03], [0.93, 0.04], [0.04, 0.93]], (len(self.X), 1))
+                P, A, _ = self.at(*c)
+                least = 1e-9 * np.nanmax(abs(self.push(traction, P, A / np.linalg.norm(A, axis=1)[:, None])), initial=0)
+
+            def on(i, q):
+                if self.all_through:
+                    Z = self.places(np.repeat(i, 33), np.column_stack([np.repeat(q[:, 0], 33), np.tile(np.linspace(0, 1, 33), len(q))]))
+                    m = self.chosen(where, Z, what).reshape(-1, 33).any(1)
+                else:
+                    m = self.chosen(where, self.places(i, q), what)
+                if callable(traction) and m.any():          # where a function gives nothing, there is no load
+                    P, A, _ = self.at(i[m], q[m])
+                    m[m] = ~(abs(self.push(traction, P, A / np.linalg.norm(A, axis=1)[:, None])) <= least).all(1)
+                return m
+            a = np.linspace(0, 1, self.grid)
+            grid = np.array([(x, y) for x in a for y in (self.line if self.through is not None else a[a <= 1 - x + 1e-9])])
+            grid[:, 1] = np.minimum(grid[:, 1], 1 - grid[:, 0]) if self.through is None else grid[:, 1]
+            n = len(grid)
+            step = max(1, 400_000 // n)
+            hit = np.concatenate([on(np.repeat(rest[k:k + step], n), np.tile(grid, (len(rest[k:k + step]), 1))).reshape(-1, n) for k in range(0, len(rest), step)])
+            every, near = hit.all(1), np.zeros(len(rest), bool)
+            if hit.any():                                   # a neighbour of a chosen piece may hold a strip that the grid stepped over
+                from scipy.spatial import cKDTree
+                P = self.X[rest]
+                d = cKDTree(P[hit.any(1)][:, :2 if self.through is not None else 3].reshape(-1, 3)).query(P[:, :2 if self.through is not None else 3].reshape(-1, 3))[0]
+                near = (d.reshape(len(rest), -1) < 1e-9 * self.size).any(1)
+            parts += [rule(rest[every]), self._lines(on, rest[near & ~every])]
+        i, q, w = (np.concatenate(c) for c in zip(*parts))
+        return i, q, w
+
+    def _cut(self, e, box):
+        """A flat piece cut by a box (Sutherland and Hodgman), as triangles with 6 points each."""
+        P, Q = self.corner[e], self.unit
+        for ax in range(3):
+            for lim, s in ((box[0, ax], 1.0), (box[1, ax], -1.0)):
+                if not np.isfinite(lim) or not len(P):
+                    continue
+                d = s * (P[:, ax] - lim)
+                if (d >= 0).all():
+                    continue
+                a, b = [], []
+                for k in range(len(P)):
+                    m = (k + 1) % len(P)
+                    if d[k] >= 0:
+                        a.append(P[k])
+                        b.append(Q[k])
+                    if (d[k] >= 0) != (d[m] >= 0):
+                        f = d[k] / (d[k] - d[m])
+                        a.append(P[k] + f * (P[m] - P[k]))
+                        b.append(Q[k] + f * (Q[m] - Q[k]))
+                P, Q = np.array(a).reshape(-1, 3), np.array(b).reshape(-1, 2)
+        q, w = [np.zeros((0, 2))], [np.zeros(0)]
+        for k in range(1, len(Q) - 1):
+            t = Q[[0, k, k + 1]]
+            q.append(_plane._L6 @ t)
+            w.append(0.5 * abs(_plane._cross(t[1] - t[0], t[2] - t[0])) * _plane._W6)
+        q, w = np.concatenate(q), np.concatenate(w)
+        return np.full(len(q), e), q, w
+
+    def _lines(self, on, ids):
+        """Pieces that are chosen in part: lines through the piece, on each the ends of the chosen stretches, and more lines wherever half the lines give another sum."""
+        if not len(ids):
+            return np.zeros(0, int), np.zeros((0, 2)), np.zeros(0)
+        tri, line = self.through is None, self.line
+
+        def put(s, r):
+            return np.column_stack([s * (1 - r), s * r]) if tri else np.column_stack([s, r])
+
+        def stretches(i, a, b):
+            """For panels: the chosen stretches (panel, s, weight, from, to) on 4 lines each, and two sums."""
+            out, tot = [], np.zeros((len(i), 2))
+            for k in range(0, len(i), 1000):
+                ii, wide = np.repeat(i[k:k + 1000], 4), np.repeat((b - a)[k:k + 1000], 4)
+                s, g = np.repeat(a[k:k + 1000], 4) + wide * np.tile(_AE, len(ii) // 4), wide * np.tile(_BE, len(ii) // 4)
+                m = on(np.repeat(ii, len(line)), put(np.repeat(s, len(line)), np.tile(line, len(s)))).reshape(len(s), -1)
+                row, col = np.nonzero(m[:, 1:] != m[:, :-1])
+                x, y, first = line[col], line[col + 1], m[row, col]
+                for _ in range(36 if len(row) else 0):
+                    c = 0.5 * (x + y)
+                    same = on(ii[row], put(s[row], c)) == first
+                    x, y = np.where(same, c, x), np.where(same, y, c)
+                x = 0.5 * (x + y)
+                start, end = np.flatnonzero(m[:, 0]), np.flatnonzero(m[:, -1])
+                r0, r1 = np.r_[start, row[~first]], np.r_[row[first], end]
+                v0, v1 = np.r_[np.zeros(len(start)), x[~first]], np.r_[x[first], np.ones(len(end))]
+                o0, o1 = np.lexsort((v0, r0)), np.lexsort((v1, r1))
+                r0, v0, v1 = r0[o0], v0[o0], v1[o1]
+                jac = g[r0] * (s[r0] if tri else 1.0)
+                out.append((k + r0 // 4, s[r0], jac, v0, v1))
+                np.add.at(tot, k + r0 // 4, np.column_stack([jac * (v1 - v0), 0.5 * jac * (v1 ** 2 - v0 ** 2)]))
+            return tuple(np.concatenate(c) for c in zip(*out)), tot
+
+        n = 8
+        i, a = np.repeat(ids, n), np.tile(np.arange(n) / n, len(ids))
+        b, done = a + 1 / n, []
+        _, whole = stretches(i, a, b)
+        for depth in range(22):
+            c = 0.5 * (a + b)
+            i2, a2, b2 = np.repeat(i, 2), np.column_stack([a, c]).ravel(), np.column_stack([c, b]).ravel()
+            piece, tot = stretches(i2, a2, b2)
+            good = (abs(tot.reshape(-1, 2, 2).sum(1) - whole).max(1) < 1e-8) | (depth == 21 or len(i) > 40_000)          # a function that jumps everywhere is not followed for ever
+            keep = np.repeat(good, 2)
+            use = keep[piece[0]]
+            done.append((i2[piece[0][use]],) + tuple(c[use] for c in piece[1:]))
+            i, a, b, whole = i2[~keep], a2[~keep], b2[~keep], tot[~keep]
+            if not len(i):
+                break
+        i, s, g, x, y = (np.concatenate(c) for c in zip(*done))
+        few = 4                                             # panels along a stretch
+        f, h = ((np.arange(few)[:, None] + _A) / few).ravel(), np.tile(_B / few, few)
+        m = len(f)
+        r = x[:, None] + (y - x)[:, None] * f
+        return np.repeat(i, m), put(np.repeat(s, m), r.ravel()), ((g * (y - x))[:, None] * h).ravel()
+
+
+def _sides(pairs, n):
+    """Numbers of the smooth sides: pieces that are joined by ``pairs``."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    pairs = np.asarray(pairs, int).reshape(-1, 2)
+    return connected_components(coo_matrix((np.ones(len(pairs)), pairs.T), shape=(n, n)), directed=False)[1]
+
+
+def _loaded(skins, sides, ld, what, size):
+    """One load on the surface: for every skin the pieces, parameters, positions, values of the node functions, and force of every point (N), and the largest stress.  None: nothing is selected.
+
+    A strip of at most _SLIVER of the size, with under 1 % of the area of a chosen side, is left out: ``x > 99.999`` means the end of the part, not the edges beside it."""
+    traction = ld.get("traction_mpa")
+    parts = []
+    for skin, side in zip(skins, sides):
+        i, q, w = skin.cover(ld["where"], what, traction)
+        if callable(traction) and not len(i):
+            i, q, w = skin.cover(ld["where"], what)
+        P, A, N = skin.at(i, q)
+        parts.append([i, q, P, A * w[:, None], N, side[i]])
+    da = [np.linalg.norm(p[3], axis=1) for p in parts]
+    s, P, a = np.concatenate([p[5] for p in parts]), np.concatenate([p[2] for p in parts]), np.concatenate(da)
+    if not a.sum() > 0:
+        return None
+    k, s = np.unique(s, return_inverse=True)
+    area, lo, hi = np.bincount(s, a), np.full((len(k), 3), np.inf), np.full((len(k), 3), -np.inf)
+    np.minimum.at(lo, s, P)
+    np.maximum.at(hi, s, P)
+    narrow = area / np.maximum(np.linalg.norm(hi - lo, axis=1), 1e-300)
+    good = (narrow > _SLIVER * size) | (area > 0.01 * area.max())
+    if narrow[good].max() < 1e-7 * size:
+        return None
+    out, total, use = [], area[good].sum(), np.split(good[s], np.cumsum([len(d) for d in da])[:-1])
+    big = 0.0
+    for skin, p, d, m in zip(skins, parts, da, use):
+        i, q, P, A, N = (c[m] for c in p[:5])
+        d = d[m]
+        n = A / np.maximum(d, 1e-300)[:, None]
+        if "force_n" in ld:
+            F = np.broadcast_to(_triple(ld["force_n"], what + ".force_n") / total, P.shape)
+        elif "pressure_mpa" in ld:
+            F = -float(ld["pressure_mpa"]) * n
+        elif callable(traction):
+            F = skin.push(traction, P, n) if len(P) else np.zeros(P.shape)
+        else:
+            F = np.broadcast_to(_triple(traction, what + ".traction_mpa"), P.shape)
+        if not np.isfinite(F).all():
+            raise ValueError(f"{what} gives a value that is not finite")
+        big = max(big, abs(F).max(initial=0))
+        out.append((i, q, P, N, F * d[:, None], d))
+    return out, big
+
+
+def _missed(skin, where, what, nodes, on):
+    """Nodes to hold where a support lies between the nodes: for every separate chosen place of the surface without a chosen node the nearest one.  Returns nodes and positions."""
+    i, q, w = skin.cover(where, what)
+    if not len(i):
+        return np.zeros(0, int), np.zeros((0, 3))
+    P = skin.at(i, q)[0]
+    e, back = np.unique(i, return_inverse=True)
+    flat = nodes[e].ravel()
+    pairs = np.column_stack([np.repeat(np.arange(len(e)), nodes.shape[1]), len(e) + flat])
+    group = _sides(pairs, len(e) + len(on))
+    have = np.zeros(group.max() + 1, bool)
+    have[group[len(e):][on]] = True
+    lost = np.flatnonzero(~have[group[:len(e)]][back])
+    if not len(lost):
+        return np.zeros(0, int), np.zeros((0, 3))
+    d = np.linalg.norm(skin.X[i[lost]] - P[lost][:, None] + (0 if skin.through is None else q[lost, 1][:, None, None] * skin.through), axis=2)
+    v = nodes[i[lost], d.argmin(1)]
+    v, first = np.unique(v, return_index=True)
+    return v, P[lost][first]
+
+
+# --------------------------------------------------------------------------- #
 # plate
 # --------------------------------------------------------------------------- #
 class _NotPlane(ValueError):
@@ -276,8 +564,6 @@ class _NotPlane(ValueError):
 
 
 _BENDS = "that is bending, which the plate calculation does not do. method='solid' calculates it as a solid"
-_CELLS = 8                                                 # layers through the thickness in which the loads are added up
-_LEVELS = np.sort(np.r_[0, 0.5, 1, (np.arange(_CELLS) + 0.5) / _CELLS])
 
 
 class _Plate:
@@ -288,6 +574,12 @@ class _Plate:
         self.lo = np.min(self.loops[0].P, axis=0)
         self.size2 = np.ptp(self.loops[0].P, axis=0)
         self.h0 = float(np.sqrt(np.prod(self.size2)) / 14)
+        lim = [s["where"].get(key) for s in supports if isinstance(s["where"], dict) for key in ("low_mm", "high_mm")]
+        z = np.array([float(v[g["axes"][2]]) for v in lim if v is not None and len(v) == 3 and v[g["axes"][2]] is not None])
+        z = z[(z > g["z0"]) & (z < g["z0"] + g["t"])]                  # a support may be thinner than the levels are apart
+        z = (z - g["z0"]) / g["t"]
+        z = np.r_[z, 0.5 * (z[:, None] + z).ravel()]
+        self.levels = np.sort(np.r_[_LINE, z, 1 - z])
 
     def place(self, P, levels=(0, 0.5, 1.0)):
         """2-D positions -> 3-D positions at parts of the thickness: on the lower face, in the middle and on the upper face."""
@@ -298,113 +590,130 @@ class _Plate:
 
     def select(self, where, P, what):
         """(levels, points).  An outline or a picture has no faces above and below: what is chosen at one level is chosen through the thickness."""
-        from softbody import _select
-        on = _select(where, self.place(P, _LEVELS).reshape(-1, 3), what).reshape(len(_LEVELS), -1)
+        on = self.skin.chosen(where, self.place(P, self.levels).reshape(-1, 3), what).reshape(len(self.levels), -1)
         return on if self.body else np.broadcast_to(on.any(0), on.shape)
 
     def _forces(self, X, T, ends):
         """Loads at the nodes, their sum, and warnings.  Every load is added up on the real surface, through the thickness too.  What would bend the plate or press on its
         flat faces is not dropped but reported, and force and moment of the nodes are compared with those of the surface."""
         t, (i, j, k) = self.g["t"], self.g["axes"]
-        f3, w3 = np.array([0.5 - np.sqrt(0.15), 0.5, 0.5 + np.sqrt(0.15)]), np.array([5, 8, 5]) / 18
-        N = np.column_stack([(1 - f3) * (1 - 2 * f3), f3 * (2 * f3 - 1), 4 * f3 * (1 - f3)])
-        D = np.column_stack([4 * f3 - 3, 4 * f3 - 1, 4 - 8 * f3])
-        p, tan = np.einsum("qa,eai->eqi", N, X[ends]), np.einsum("qa,eai->eqi", D, X[ends])
-        ds = np.linalg.norm(tan, axis=2)
-        g = 0.5 / np.sqrt(3)
-        lv = ((np.arange(_CELLS)[:, None] + 0.5 + np.array([-g, g])) / _CELLS).ravel()                 # two points in every layer
-        n = np.zeros((len(lv),) + p.shape[:2] + (3,))
-        n[..., i], n[..., j] = tan[..., 1] / ds, -tan[..., 0] / ds
-        P3 = self.place(p.reshape(-1, 2), lv).reshape(n.shape)
-        N6, _, det = _plane._gradients(X, T, _plane._L6)
-        pc, dc = np.einsum("qa,mai->mqi", N6, X[T]), 0.5 * _plane._W6 * det
-        Pc = self.place(pc.reshape(-1, 2), (0.0, 1.0)).reshape((2,) + pc.shape[:2] + (3,))
-        nc = np.zeros_like(Pc)
-        nc[0, ..., k], nc[1, ..., k] = -1, 1
-        layer = [int(np.argmin(abs(_LEVELS - (c + 0.5) / _CELLS))) for c in range(_CELLS)]
-        fe, big, bad, squeeze = np.zeros((len(X), 2)), 1e-300, [], 0.0
-        line, face = np.zeros((2,) + p.shape[:2] + (3,)), np.zeros((2,) + pc.shape[:2] + (3,))         # stress x thickness, and its moment about the middle
+        skins, nodes, sides = [self.skin], [ends], [self._rim_sides(X, ends)]
+        if self.body:
+            low, up = self.place(X, (0.0, 1.0))
+            flip = T[:, [0, 2, 1, 5, 4, 3]]
+            skins.append(_Skin(np.concatenate([low[flip], up[T]]), self.size, self.ends3))
+            nodes.append(np.concatenate([flip, T]))
+            sides.append(sides[0].max() + 1 + np.repeat([0, 1], len(T)))
+        mid = self.g["z0"] + 0.5 * t
+        n, m = len(X), len(T)
+        fe, big, bad, pushed, places = np.zeros((n, 2)), 1e-300, [], 0.0, []
+        out_of, turn = np.zeros((2, n)), np.zeros((2, n, 2))        # at the nodes, for the rim and for the flat faces: force along the thickness, and moment about the middle
+        size = np.zeros((2, n)) + 1e-300                             # area at the nodes
+        press, total, moment, c = np.zeros((2, m)), np.zeros(3), np.zeros(3), self.place(X.mean(0)[None], (0.5,))[0, 0]
         for q, ld in enumerate(self.loads):
             what = f"loads[{q}]"
-            on = self.select(ld["where"], X, what)
-            side = np.repeat(on[layer][:, ends].all(2), 2, axis=0)
-            top = on[[0, -1]][:, T].all(2) if self.body else np.zeros((2, len(T)), bool)
-            if not side.any() and not top.any():
+            got = _loaded(skins, sides, ld, what, self.size)
+            wide = 0.0
+            if got is not None and len(got[0][0][0]):            # length along the rim; through the thickness a strip may be as narrow as it likes
+                z = got[0][0][1][:, 1]
+                wide = got[0][0][5].sum() / (t * max(np.ptp(z), 1e-6))
+            if got is None or (wide < 1e-5 * self.size and not (len(got[0]) > 1 and len(got[0][1][0]))):
                 text = f"{what} selects no piece of the rim of the plate. A plate can only be loaded at its rim and in its holes; a load on one single point has no finite stress"
-                raise (_NotPlane if on[:, ends].all(2).any() else ValueError)(text)
-            da, db = (ds * w3 * t / len(lv))[None] * side[..., None], dc[None] * top[..., None]
-            if "force_n" in ld:
-                F = _triple(ld["force_n"], what + ".force_n") / (da.sum() + db.sum())
-                F, Fc = np.broadcast_to(F, n.shape), np.broadcast_to(F, nc.shape)
-            elif "pressure_mpa" in ld:
-                F, Fc = -float(ld["pressure_mpa"]) * n, -float(ld["pressure_mpa"]) * nc
-            elif callable(ld["traction_mpa"]):
-                F, Fc = np.zeros(n.shape), np.zeros(nc.shape)
-                for out, at, m, use in ((F, P3, n, side), (Fc, Pc, nc, top)):
-                    if use.any():
-                        out[use] = np.asarray(ld["traction_mpa"](at[use].reshape(-1, 3), m[use].reshape(-1, 3)), float).reshape(-1, at.shape[2], 3)
-            else:
-                F = _triple(ld["traction_mpa"], what + ".traction_mpa")
-                F, Fc = np.broadcast_to(F, n.shape), np.broadcast_to(F, nc.shape)
-            F, Fc = F * side[..., None, None], Fc * top[..., None, None]
-            if not (np.isfinite(F).all() and np.isfinite(Fc).all()):
-                raise ValueError(f"{what} gives a value that is not finite")
-            size = max(abs(F).max(), abs(Fc).max(initial=0))
-            big = max(big, size)
-            arm = lv - 0.5
-            one = np.stack([F.mean(0) * t, np.einsum("l,leqi->eqi", arm, F) * t * t / len(lv)])
-            two = np.stack([Fc.sum(0), 0.5 * t * (Fc[1] - Fc[0])])
-            if max(abs(one[0][..., k]).max() / t, abs(two[0][..., k]).max(initial=0)) > 1e-7 * size:
-                bad.append(f"{what} pushes along {'xyz'[k]}, out of the plane of the plate")
-            elif max(abs(one[1][..., [i, j]]).max() / t ** 2, abs(two[1][..., [i, j]]).max(initial=0) / t) > 1e-7 * size:
-                bad.append(f"{what} acts on one side of the middle of the thickness, or changes through it")
-            squeeze = max(squeeze, 0.5 * abs(Fc[1] - Fc[0])[..., k].max(initial=0))
-            line += one
-            face += two
-            np.add.at(fe, ends, np.einsum("eqi,eq,qa->eai", one[0][..., [i, j]], ds * w3, N))
-            if top.any():
-                np.add.at(fe, T, np.einsum("mqi,mq,qa->mai", two[0][..., [i, j]], dc, N6))
+                if not self.select(ld["where"], X, what).any():
+                    raise ValueError(f"{what}: 'where' selects nothing")
+                raise (_NotPlane if self.body else ValueError)(text)
+            parts, high = got
+            big, reach = max(big, high), 1e-6 * high
+            for r, (e, par, P, N, F, d) in enumerate(parts):
+                at = nodes[r][e]
+                one, two, a = np.zeros(n), np.zeros((n, 2)), np.zeros(n)
+                np.add.at(one, at, N * F[:, k:k + 1])
+                np.add.at(two, at, N[..., None] * (F[:, [i, j]] * (P[:, k] - mid)[:, None])[:, None])
+                np.add.at(a, at, abs(N) * d[:, None])
+                np.add.at(fe, at, N[..., None] * F[:, None][..., [i, j]])
+                if (abs(one) > reach * np.maximum(a, 1e-300)).any():
+                    bad.append(f"{what} pushes along {'xyz'[k]}, out of the plane of the plate")
+                elif (abs(two).max(1) > reach * t * np.maximum(a, 1e-300)).any():
+                    bad.append(f"{what} acts on one side of the middle of the thickness, or changes through it")
+                out_of[r] += one
+                turn[r] += two
+                size[r] += a
+                pushed += float(np.linalg.norm(F, axis=1).sum())
+                total += F.sum(0)
+                moment += np.cross(P - c, F).sum(0)
+                if r:
+                    np.add.at(press, (e // m, e % m), F[:, k])
+                elif len(e):
+                    few = np.linspace(0, len(e) - 1, min(len(e), 60)).astype(int)
+                    places.append(np.column_stack([e[few], par[few, 0]]))
         # together the loads may balance through the thickness (one on the upper half, the same one on the lower half); what is left bends the plate
-        left = max(abs(line[0][..., k]).max() / t, abs(face[0][..., k]).max(initial=0), abs(line[1][..., [i, j]]).max() / t ** 2, abs(face[1][..., [i, j]]).max(initial=0) / t)
-        if left > 1e-7 * big:
+        if (abs(out_of) > 1e-6 * big * size).any() or (abs(turn).max(2) > 1e-6 * big * t * size).any():
             raise _NotPlane((bad[0] if bad else "the loads do not balance through the thickness") + ": " + _BENDS)
-        c = np.append(X.mean(0), 0.0)
-        w, sums = ds * w3, []
-        for (f, m), at, da in ((line, p, w), (face, pc, dc)):
-            r, f, m = np.zeros(f.shape), f[..., [i, j, k]], m[..., [i, j, k]]
-            r[..., :2] = at - c[:2]
-            turn = np.stack([-m[..., 1], m[..., 0], 0 * m[..., 0]], -1)            # the arm along the thickness, crossed with the force
-            sums.append((np.einsum("abi,ab->i", f, da), np.einsum("abi,ab->i", np.cross(r, f) + turn, da)))
-        total, moment = sums[0][0] + sums[1][0], sums[0][1] + sums[1][1]
-        have = np.append(fe, np.zeros((len(fe), 1)), axis=1)
-        reach = big * t * (w.sum() + dc.sum() / t)
-        if abs(have.sum(0) - total).max() > 1e-6 * reach or abs(np.cross(np.append(X, np.zeros((len(X), 1)), axis=1) - c, have).sum(0) - moment).max() > 1e-6 * reach * self.size2.max():
+        have = np.zeros((n, 3))
+        have[:, [i, j]] = fe
+        P = self.place(X, (0.5,))[0]
+        if abs(have.sum(0) - total).max() > 1e-6 * pushed or abs(np.cross(P - c, have).sum(0) - moment).max() > 1e-6 * pushed * self.size:
             raise _NotPlane("force or moment of the loads changed when they were put into the plane of the plate: " + _BENDS)
+        area = 0.5 * abs(_plane._cross(X[T[:, 1]] - X[T[:, 0]], X[T[:, 2]] - X[T[:, 0]]))
+        squeeze = float((0.5 * abs(press[1] - press[0]) / area).max())
         warn = []
         if squeeze > 1e-7 * big:
             text = f"a load presses on both flat faces of the plate with {squeeze:.3g} MPa"
             if self.body:
                 raise _NotPlane(f"{text}, through the thickness; the plate calculation has no such stress. Choose the rim more narrowly, or use method='solid'")
             warn.append(text)
-        F3 = np.zeros(3)
-        F3[[i, j, k]] = total
-        return fe, F3, warn
+        if self.body and places:
+            at = np.concatenate(places)
+            Z = self.skin.at(np.repeat(at[:, 0].astype(int), len(_LINE)), np.column_stack([np.repeat(at[:, 1], len(_LINE)), np.tile(_LINE, len(at))]))[0]
+            on = np.zeros(len(Z), bool)
+            for q, ld in enumerate(self.loads):
+                on |= self.skin.chosen(ld["where"], Z, f"loads[{q}]")
+            share = on.reshape(len(at), -1).mean(1).min()
+            if share < 0.97:
+                warn.append(f"the loads cover only {100 * share:.2g} % of the thickness in places: the plate calculation gives the mean through the thickness. Within about one "
+                            f"thickness ({t:.3g} mm) of the load the real stress is higher, at least the {big:.3g} MPa of the load itself; method='solid' with a fine mesh shows it")
+        return fe, total, warn, pushed
+
+    @staticmethod
+    def _rim_sides(X, ends):
+        """The rim from corner to corner."""
+        a, b, m = X[ends].transpose(1, 0, 2)
+        into, out = 4 * m - 3 * a - b, a + 3 * b - 4 * m           # directions at the start and at the end of an edge
+        first = {int(v): e for e, v in enumerate(ends[:, 0])}
+        pairs = []
+        for e, v in enumerate(ends[:, 1]):
+            f = first[int(v)]
+            if out[e] @ into[f] > np.cos(_plane._CORNER) * np.linalg.norm(out[e]) * np.linalg.norm(into[f]):
+                pairs.append((e, f))
+        return _sides(pairs, len(ends))
 
     def solve(self, h, per_turn, refine, E, nu):
         X, T, edges = _plane.triangulate(self.loops, h, per_turn, refine)
         t, (i, j, k) = self.g["t"], self.g["axes"]
         ends = np.array([(a, b, m) for a, b, m, *_ in edges])
         rim = np.unique(ends)
+        through = np.zeros(3)
+        through[k] = t
+        P0, P1 = self.place(X, (0.0, 1.0))
+        P3 = np.concatenate([P0, P1])
+        self.size, self.ends3 = float(np.ptp(P3, axis=0).max()), P3[np.r_[P3.argmin(0), P3.argmax(0)]]
+        self.skin = _Skin(P0[ends], self.size, self.ends3, through, not self.body)
         held, value, owner = np.zeros((len(X), 2), bool), np.zeros((len(X), 2)), np.full((len(X), 2), -1)
         spots, both = [], np.zeros(len(X), bool)
-        hold = np.zeros((len(_LEVELS), len(X), 2), bool)   # at which levels of the thickness
+        hold = np.zeros((len(self.levels), len(X), 2), bool)   # at which levels of the thickness
         for q, s in enumerate(self.supports):
             what = f"supports[{q}]"
-            lay = self.select(s["where"], X, what)
+            lay = np.array(self.select(s["where"], X, what))
+            more, at = _missed(self.skin, s["where"], what, ends, lay.any(0))
+            if len(more):                                  # a support between the nodes
+                lay[:, more] |= self.select(s["where"], at[:, [i, j]], what)
+                lay[:, more[~lay[:, more].any(0)]] = True
+            if not lay.any():
+                raise ValueError(f"{what}: 'where' selects nothing")
             mv = s["move_mm"]
             if callable(mv):
                 A = np.full(lay.shape + (3,), np.nan)
-                A[lay] = np.asarray(mv(self.place(X, _LEVELS)[lay]), float).reshape(-1, 3)
+                A[lay] = np.asarray(mv(self.place(X, self.levels)[lay]), float).reshape(-1, 3)
             else:
                 A = np.where(lay[..., None], _triple(mv, what + ".move_mm", True), np.nan)
             if np.nanmax(np.abs(A[..., k]), initial=0) > 0:
@@ -447,7 +756,7 @@ class _Plate:
             w = W[sv < 1e-6 * max(1.0, sv.max())]
             free = [n for n, m in ((f"move along {'xyz'[i]}", abs(w[:, 0]).max()), (f"move along {'xyz'[j]}", abs(w[:, 1]).max()), ("turn in its plane", abs(w[:, 2]).max())) if m > 1e-3]
             raise ValueError(f"the supports leave the part free to {' and '.join(free)}; hold it there too")
-        fe, total, warn = self._forces(X, T, ends)
+        fe, total, warn, pushed = self._forces(X, T, ends)
         u, R, S, area = _plane.solve(X, T, t, E, nu, held, value, fe)
         lop = (hold != hold[::-1]).any(0)                  # held more on one side of the middle: harmless only while no force passes there
         if lop.any() and abs(R[lop]).max() > 1e-6 * max(abs(R[held]).sum(), abs(fe).sum()):
@@ -472,7 +781,7 @@ class _Plate:
             np.maximum.at(local, T[:, a], d)
         P2 = [(self.place(np.asarray(p)[None])[1][0], w) for p, w in spots]
         return dict(X=P3, U=U3, S=s3, gap=gap, T=T, reactions=re, load=total, moment=abs(moment), spots=P2, both=both, rim=rim, local=local, edge=_edge_length(T, X),
-                    strain=float(abs(s).max() / E), warnings=warn)
+                    strain=float(abs(s).max() / E), warnings=warn, pushed=pushed)
 
 
 # --------------------------------------------------------------------------- #
@@ -480,8 +789,7 @@ class _Plate:
 # --------------------------------------------------------------------------- #
 class _Solid:
     def __init__(self, g, supports, loads):
-        from softbody import _select
-        self.V, self.F, self.supports = g["V"], g["F"], supports
+        self.V, self.F, self.supports, self.loads = g["V"], g["F"], supports, loads
         V, F = self.V, self.F
         n = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
         area = 0.5 * np.linalg.norm(n, axis=1)
@@ -489,13 +797,6 @@ class _Solid:
         if vol <= 0:
             raise ValueError("the surface is not closed, or its triangles are turned inside out; a stress calculation needs a closed solid")
         self.h0 = float(min((vol / 200) ** (1 / 3), 1.6 * vol / area.sum()))
-        self.loads = []
-        for k, ld in enumerate(loads):
-            if "pressure_mpa" in ld:
-                p = float(ld["pressure_mpa"])
-                ld = {"where": ld["where"], "traction_mpa": lambda P, m, p=p: -p * m}
-            self.loads.append(ld)
-        self.select = _select
         n = n / np.maximum(2 * area[:, None], 1e-300)
         side = {}
         for t, f in enumerate(F.tolist()):
@@ -509,6 +810,48 @@ class _Solid:
             if a < b and n[t] @ n[o] < np.cos(_plane._CORNER) and np.cross(n[t], n[o]) @ (V[b] - V[a]) < 0:
                 self.inner.append((V[a], V[b]))
 
+    def _on_faces(self, body):
+        """Supports and loads for exactly this mesh.  ``softbody`` takes a load for whole outside triangles, by their centres; here the chosen part of every triangle is added up, and the
+        triangle gets the stress that gives its six nodes the same forces."""
+        P3 = body.X
+        size, ends = float(np.ptp(P3, axis=0).max()), P3[np.r_[P3.argmin(0), P3.argmax(0)]]
+        F6 = np.asarray(body.F6)
+        skin = _Skin(P3[F6], size, ends, grid=33)
+        supports, held = [], []
+        for q, s in enumerate(self.supports):
+            what = f"supports[{q}]"
+            on = np.array(skin.chosen(s["where"], P3, what))
+            on[_missed(skin, s["where"], what, F6, on)[0]] = True
+            if not on.any():
+                raise ValueError(f"{what}: 'where' selects nothing")
+            held.append(on)
+            supports.append(dict(s, where=on))
+        n = np.cross(P3[F6[:, 1]] - P3[F6[:, 0]], P3[F6[:, 2]] - P3[F6[:, 0]])
+        n /= np.linalg.norm(n, axis=1)[:, None]
+        e = np.sort(F6[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2), axis=1)
+        o = np.lexsort(e.T)
+        same = (e[o[1:]] == e[o[:-1]]).all(1)
+        pairs = np.column_stack([o[1:][same], o[:-1][same]]) // 3
+        side = _sides(pairs[(n[pairs[:, 0]] * n[pairs[:, 1]]).sum(1) > np.cos(_plane._CORNER)], len(F6))
+        dA = np.linalg.norm(body.face_geometry(P3)[1], axis=2)
+        G = np.einsum("fq,qa,qb->fab", dA, body.fN, body.fN)
+        loads, total, pushed = [], np.zeros(3), 0.0
+        for q, ld in enumerate(self.loads):
+            what = f"loads[{q}]"
+            got = _loaded([skin], [side], ld, what, size)
+            if got is None:
+                raise ValueError(f"{what}: 'where' selects nothing of the surface that has an area; a load on a line or a point has no finite stress")
+            i, _, _, N, F, _ = got[0][0]
+            f = np.zeros((len(F6), 6, 3))
+            np.add.at(f, i, N[..., None] * F[:, None])
+            on = np.zeros(len(F6), bool)
+            on[i] = True
+            v = np.einsum("qa,fai->fqi", body.fN, np.linalg.solve(G[on], f[on])).reshape(-1, 3)
+            loads.append({"where": on, "traction_mpa": lambda P, m, v=v: v})
+            total += F.sum(0)
+            pushed += float(np.linalg.norm(F, axis=1).sum())
+        return supports, held, loads, total, pushed
+
     def solve(self, h, per_turn, refine, E, nu):
         import softbody
         import softmesh
@@ -521,8 +864,9 @@ class _Solid:
                 if seed == 3 or "another seed" not in str(e):
                     raise ValueError(f"{e}. As a solid, edge_mm was {h:.3g}") from None
         mat = softbody.soft_material("linear", young_mpa=E, poisson=nu, source="given by the caller")
-        r = softbody.soft_equilibrium(mesh, mat, self.supports, self.loads, max_stress_jump=1.0)
         body = softbody._Body(mesh, mat)
+        supports, held, loads, total, pushed = self._on_faces(body)
+        r = softbody.soft_equilibrium(mesh, mat, supports, loads, max_stress_jump=1.0)
         z = np.concatenate([(r["nodes10_mm"] - r["nodes10_rest_mm"]).ravel(), r["pressure_unknown_mpa"]])
         S = body.stress(z, np.eye(4))[0]
         vm = _mises(S)
@@ -540,7 +884,7 @@ class _Solid:
             np.maximum.at(local, T[:, a], d)
         both, spots = np.zeros(m, bool), []
         for q, s in enumerate(self.supports):
-            on = self.select(s["where"], X, f"supports[{q}]")
+            on = held[q][:m]
             if callable(s["move_mm"]):
                 both |= on
             elif np.isfinite(_triple(s["move_mm"], f"supports[{q}].move_mm", True)).sum() > 1:
@@ -549,7 +893,7 @@ class _Solid:
             for f in np.linspace(0, 1, max(2, int(np.linalg.norm(b - a) / h) + 2)):
                 spots.append((a + f * (b - a), "a sharp inner edge"))
         re = np.asarray(r["reactions_n"], float).reshape(-1, 3)
-        return dict(X=X, U=r["nodes10_mm"][:m] - X, S=mean, gap=hi - lo, T=T, reactions=re, load=None, spots=spots, both=both, rim=None, local=local, warnings=[],
+        return dict(X=X, U=r["nodes10_mm"][:m] - X, S=mean, gap=hi - lo, T=T, reactions=re, load=total, pushed=pushed, spots=spots, both=both, rim=None, local=local, warnings=[],
                     moment=float(np.linalg.norm(r["torque_imbalance_nmm"])), imbalance=float(np.linalg.norm(r["force_imbalance_n"])), edge=float(mesh["quality"]["edge_mm"][0]) if "edge_mm" in mesh.get("quality", {}) else h, strain=0.0)
 
 
@@ -727,6 +1071,10 @@ def cad_solve_stress(shape, *, young_mpa, poisson, supports, loads=(), thickness
         flat, why = False, str(e).split(": that is bending")[0].split("; the plate calculation")[0]
         g["why"] = f"{why}: calculated as a solid"
         try:
+            own = _Solid(g, supports, loads).h0            # an edge length meant for the plane may be longer than the plate is thick
+            if edge_mm is not None and float(edge_mm) > own:
+                edge_mm = own
+                g["why"] += f" (with edges of {own:.3g} mm, because the given ones do not fit into the thickness)"
             todo, runs, h = _calculate(g, supports, loads, flat, edge_mm, refine, E, nu)
         except ValueError as e2:
             raise ValueError(f"{e2}. It was calculated as a solid because {why}") from None
@@ -759,9 +1107,11 @@ def cad_solve_stress(shape, *, young_mpa, poisson, supports, loads=(), thickness
             m = float(_mises(s))
             read.append({"at_mm": p, "distance_mm": float(np.linalg.norm(p - q)), "stress_mpa": s, "von_mises_mpa": m, "disagreement_percent": 100 * gap / max(m, 1e-300),
                          "change_percent": percent(m, float(_mises(sa))), "coarse_stress_mpa": sa})
-    load = b["load"] if b["load"] is not None else -b["reactions"].sum(0)
+    load = b["load"]
     warn = list(shape.get("warnings", ())) if isinstance(shape, dict) else []
     warn += b["warnings"]
+    if abs(a["pushed"] - b["pushed"]) > 0.02 * max(a["pushed"], b["pushed"]):
+        warn.append(f"the loads add up to {a['pushed']:.4g} N on the coarse mesh and to {b['pushed']:.4g} N on the fine one: a chosen place is too small or too intricate to be found; use a smaller edge_mm or a box")
     if peak["undetermined"]:
         warn.append(f"the largest stress is not determined: {why}. A finer mesh makes it larger and larger; give the real radius there, or read the stress elsewhere")
     elif peak["disagreement_percent"] > 10 or abs(grow) > 5:

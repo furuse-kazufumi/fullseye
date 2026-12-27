@@ -315,3 +315,84 @@ def test_nearest_place_on_tetrahedra():
         inside = Delaunay(X).find_simplex(q) >= 0
         assert np.linalg.norm(at - q) <= (1e-12 if inside else dense) and (inside or np.linalg.norm(at - q) > dense - 0.05)
         assert S[0, 0] == pytest.approx(at[0]) and gap == pytest.approx(at[1])
+
+
+# --------------------------------------------------------------------------- #
+# the chosen part of a surface is added up as it is, not in whole elements (review REV138C, 1)
+# --------------------------------------------------------------------------- #
+GLIDE = [{"where": box(high=(0, None, None)), "move_mm": (0, None, None)}, {"where": box(high=(0, 0, None)), "move_mm": (None, 0, None)}]
+
+
+def strips(*zs, y=(0, 8), pull=8.0):
+    """Strips of the end x = 24, between two heights and two sides; the traction is along x."""
+    return [{"where": lambda P: (P[:, 0] > 24 - 1e-7) & (P[:, 1] >= y[0]) & (P[:, 1] <= y[1]) & np.any([(P[:, 2] >= a) & (P[:, 2] <= b) for a, b in zs], axis=0), "traction_mpa": (pull, 0, 0)}]
+
+
+@pytest.mark.parametrize("zs", ([(-1, 1)], [(-1, -0.75), (0.75, 1)], [(-1, -0.64), (0.64, 1)], [(-0.05, 0.05)], [(-0.5, -0.47), (0.47, 0.5)]))
+def test_strips_through_the_thickness_keep_their_force(zs):
+    force = 8.0 * 8 * sum(b - a for a, b in zs)
+    boxes = [{"where": box(low=(24, None, a), high=(None, None, b)), "traction_mpa": (8.0, 0, 0)} for a, b in zs]
+    for loads in (strips(*zs), boxes):
+        r = C.cad_solve_stress(block(), **ALU, supports=GLIDE, loads=loads, edge_mm=4.0, read_at_mm=[(12, 4, 0)])
+        assert r["method"] == "plane_stress" and r["load_n"] == pytest.approx([force, 0, 0], rel=1e-6, abs=1e-6) and r["reactions_n"].sum(0) == pytest.approx([-force, 0, 0], rel=1e-6, abs=1e-6)
+        assert r["read"][0]["stress_mpa"][0, 0] == pytest.approx(force / 16, rel=1e-5)
+        assert any("% of the thickness" in w for w in r["warnings"]) == (zs != [(-1, 1)])
+
+
+def test_uneven_strips_bend_and_are_calculated_as_a_solid():
+    """0.20 mm at the lower and 0.36 mm at the upper edge: 35.84 N and 7.37 Nmm about the middle; both halves look alike from a few levels."""
+    held = [{"where": box(high=(0, None, None)), "move_mm": (0, 0, 0)}]
+    loads = strips((-1, -0.8), (0.64, 1))
+    with pytest.raises(ValueError, match="bending"):
+        C.cad_solve_stress(block(), **ALU, supports=held, loads=loads, method="plane")
+    r = C.cad_solve_stress(block(), **ALU, supports=held, loads=loads, edge_mm=4.0, read_at_mm=[(12, 4, 1), (12, 4, -1)])
+    force, moment = 8 * 8 * 0.56, 8 * 8 * (0.36 * 0.82 - 0.2 * 0.9)
+    assert r["method"] == "solid" and "do not fit into the thickness" in r["method_reason"]
+    assert r["load_n"] == pytest.approx([force, 0, 0], rel=1e-5, abs=1e-5) and r["reactions_n"].sum(0) == pytest.approx([-force, 0, 0], rel=1e-5, abs=1e-5)
+    assert [q["stress_mpa"][0, 0] for q in r["read"]] == pytest.approx([force / 16 + moment * 6 / (8 * 4), force / 16 - moment * 6 / (8 * 4)], rel=0.03)
+
+
+def test_a_piece_of_the_end_that_no_edge_ends_at():
+    """From y = 1.3 to 2.9 of 8 mm: force and moment in the plane do not depend on the mesh."""
+    y = (1.3, 2.9)
+    force = 8.0 * 1.6 * 2
+    exact = lambda at: force / 16 - force * (2.1 - 4) * (4 - at) * 12 / (2 * 8 ** 3)          # noqa: E731
+    for edge in (1.7, 4.0, 7.0):
+        for loads in (strips((-1, 1), y=y), [{"where": box(low=(24, y[0], None), high=(None, y[1], None)), "traction_mpa": (8.0, 0, 0)}]):
+            r = C.cad_solve_stress(block(), **ALU, supports=ROOT_END, loads=loads, edge_mm=edge, read_at_mm=[(11, 1, 0), (11, 7, 0)], method="plane")
+            assert r["load_n"][0] == pytest.approx(force, rel=1e-6)
+            assert [q["stress_mpa"][0, 0] for q in r["read"]] == pytest.approx([exact(1), exact(7)], rel=0.02)
+
+
+def test_places_that_look_for_the_end_themselves_and_loose_limits():
+    """``x > x.max() - ...`` sees the outermost points in every call, and the 0.001 mm of the sides beside the end are not a load."""
+    for where in (lambda P: P[:, 0] > P[:, 0].max() - 1e-6, lambda P: P[:, 0] > 23.999, box(low=(23.999, None, None))):
+        r = C.cad_solve_stress(block(), **ALU, supports=GLIDE, loads=[{"where": where, "traction_mpa": (10.0, 0, 0)}])
+        assert r["load_n"] == pytest.approx([160, 0, 0], rel=1e-9, abs=1e-6) and r["stress_mpa"][:, 0, 0] == pytest.approx(10.0, rel=1e-6)
+
+
+def test_a_function_that_is_zero_on_a_part():
+    pull = lambda P, n: np.column_stack([np.where(abs(P[:, 2]) >= 0.64, 8.0, 0.0), 0 * P[:, 0], 0 * P[:, 0]])          # noqa: E731
+    r = C.cad_solve_stress(block(), **ALU, supports=GLIDE, loads=[{"where": TIP, "traction_mpa": pull}])
+    assert r["method"] == "plane_stress" and r["load_n"][0] == pytest.approx(8 * 8 * 0.72, rel=1e-6)
+
+
+def test_a_solid_takes_the_chosen_part_of_its_triangles():
+    """A 0.3 mm strip across the end of a bar with 2 mm triangles, and a round patch: force and pressure from their area."""
+    held = [{"where": box(high=(0, None, None)), "move_mm": (0, 0, 0)}]
+    disc = lambda P: (P[:, 2] > 3 - 1e-6) & (np.hypot(P[:, 0] - 15, P[:, 1] - 4) <= 1.7)          # noqa: E731
+    loads = [{"where": box(low=(24, None, 1.0), high=(None, None, 1.3)), "traction_mpa": (50.0, 0, 0)}, {"where": disc, "pressure_mpa": 3.0}]
+    r = C.cad_solve_stress(block(t=6.0), **ALU, supports=held, loads=loads, edge_mm=2.5)
+    want = [50 * 8 * 0.3, 0, -3 * np.pi * 1.7 ** 2]
+    assert r["method"] == "solid" and r["load_n"] == pytest.approx(want, rel=1e-4, abs=1e-6) and -r["reactions_n"].sum(0) == pytest.approx(want, rel=1e-4, abs=1e-3)
+
+
+def test_a_support_between_the_nodes_holds():
+    """Two narrow supports, one of them between two nodes of the end: left out, the part would lean on the other alone."""
+    end = lambda a, b: {"where": box(low=(None, a, None), high=(0, b, None)), "move_mm": (0, None, None)}          # noqa: E731
+    pin = {"where": box(high=(0, 0, None)), "move_mm": (None, 0, None)}
+    both = {"where": lambda P: (P[:, 0] < 1e-6) & ((P[:, 1] < 1e-6) | (abs(P[:, 1] - 6.71) < 0.05)), "move_mm": (0, None, None)}
+    for supports in ([both, pin], [end(0, 0), end(6.66, 6.76), pin]):
+        r = C.cad_solve_stress(block(), **ALU, supports=supports, loads=[{"where": TIP, "force_n": (160, 0, 0)}], edge_mm=4.0)
+        assert r["reactions_n"][:, 0].sum() == pytest.approx(-160)
+    assert r["reactions_n"][1, 0] == pytest.approx(-160 * 4 / 6.71, rel=0.12)

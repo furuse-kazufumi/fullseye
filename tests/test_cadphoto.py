@@ -172,3 +172,65 @@ def test_what_could_not_be_measured_is_said():
     assert "could not be measured" in text and "not ruled out" in text
     with pytest.raises(ValueError, match="same part"):
         Q.cad_compare_photo(noisy(img, 1), noisy(pattern(6), 2), even(np.zeros((2, 2))), **MID)
+
+
+# --------------------------------------------------------------------------- #
+# where nothing was compared, differences between two squares, factors that cannot be told (review REV138C, 2, 6, 10)
+# --------------------------------------------------------------------------- #
+def sheared(img, shift_of_row):
+    """Every row moved along x by a given number of pixels."""
+    y, x = np.indices(img.shape, dtype=float)
+    return ndi.map_coordinates(img, [y, x - shift_of_row(y)], order=5, mode="mirror")
+
+
+def rows_only(last_row):
+    """A calculation without strain that ends at a row of the picture."""
+    x, y = np.meshgrid(np.linspace(-16, 16, 9), np.linspace(-16, (last_row - (N - 1) / 2) * 0.1, 9))
+    return {"nodes_mm": np.column_stack([x.ravel(), y.ravel()]), "displacement_mm": np.zeros((x.size, 2))}
+
+
+def test_a_part_beyond_the_calculation_is_said_not_to_be_compared():
+    img = pattern()
+    first, second = noisy(img, 1), noisy(sheared(img, lambda y: 0.008 * np.maximum(y - 175, 0)), 2)      # +4000 microstrain below row 175
+    whole = np.ones((N, N), bool)
+    r = Q.cad_compare_photo(first, second, rows_only(172), **MID, region=whole)
+    assert r["measured_share"] == pytest.approx((172 - 40) / (N - 40), abs=0.03) and r["outside_share"] == pytest.approx(1 - r["measured_share"], abs=0.02)
+    assert r["not_compared"][200:250, 50:200].all() and not r["difference_seen"] and "nothing can be said about the rest" in r["answer"]
+    assert any("no calculation" in n and "nothing is known" in n for n in r["notes"])
+    r = Q.cad_compare_photo(first, second, rows_only(172), **MID)
+    assert any("no region was given" in n and "covers 62 %" in n for n in r["notes"])
+    r = Q.cad_compare_photo(first, second, rows_only(300), **MID, region=whole)
+    assert r["difference_seen"] and r["outside_share"] == 0 and not any("no calculation" in n for n in r["notes"])
+
+
+def test_a_hole_of_the_calculation_is_not_filled():
+    """The nodes go round a hole; the elements say that nothing was calculated in it, although the photograph shows material there."""
+    img = pattern()
+    x, y = np.meshgrid(np.linspace(-16, 16, 17), np.linspace(-16, 16, 17))
+    T = np.array([t for k in range(16) for i in range(16) for a in [17 * k + i] if not (5 <= k < 11 and 5 <= i < 11) for t in ((a, a + 1, a + 18), (a, a + 18, a + 17))])
+    calc = {"nodes_mm": np.column_stack([x.ravel(), y.ravel()]), "displacement_mm": np.zeros((x.size, 2)), "elements": T}
+    r = Q.cad_compare_photo(noisy(img, 1), noisy(img, 2), calc, **MID, region=np.ones((N, N), bool))
+    assert not r["usable"][100:180, 100:180].any() and r["outside_share"] == pytest.approx(160 ** 2 / 240 ** 2, abs=0.04)
+
+
+def test_a_difference_across_the_border_of_two_squares():
+    img = pattern()
+    first = noisy(img, 1)
+    half = (N - 40) / 2
+    for turn in (0.0, 0.25, 0.5, 0.75):                    # the squares are laid over rows 20 to 259; at 0 a wave of shear has its nodes in the middle of the first ones
+        second = noisy(sheared(img, lambda y: 0.03 * np.sin(np.pi * ((y - 20) / half + turn))), 2)
+        r = Q.cad_compare_photo(first, second, even(np.zeros((2, 2))), **MID)
+        assert r["difference_seen"] and r["largest_difference"] > 5 * r["limit"]
+    n = np.array(r["squares"].shape[1:])
+    assert (n % 2 == 1).all() and (n >= 3).all()
+
+
+def test_no_factor_without_a_calculated_strain():
+    a = np.radians(2)
+    R = np.array([[np.cos(a), -np.sin(a)], [np.sin(a), np.cos(a)]])
+    img = pattern()
+    still = dict(even(np.zeros((2, 2))), young_mpa=70e3, poisson=0.33, load_n=np.array([100.0, 0, 0]))
+    r = Q.cad_compare_photo(noisy(img, 1), noisy(affine(img, R, (2, -1)), 2), still, **MID, measured_load_n=100)
+    text = " ".join(r["notes"])
+    assert np.isnan(r["strain_ratio"]) and "times the calculated" not in text and "no factor" in text
+    assert not r["stress_size_checked"] and "too small" in r["stress_size_reason"]

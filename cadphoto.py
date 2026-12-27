@@ -176,22 +176,52 @@ def _moved(ref, region, at):
     return out, ndi.map_coordinates(region.astype(float), at, order=1, mode="constant") >= 0.5, hard[0] | hard[1]
 
 
+def _drawn(P, own, shape, mm, origin, y_up):
+    """Pixels inside the elements of the calculation, or None when it has none.  The nodes alone do not say where the calculation has a hole or ends in a bay."""
+    T = own.get("elements")
+    if T is None:
+        return None
+    T, n = np.asarray(T), len(P)
+    if T.ndim != 2 or T.dtype.kind not in "iu" or T.shape[1] not in (3, 4, 6, 10) or not len(T) or T.min() < 0 or T.max() >= n:
+        return None
+    if T.shape[1] in (3, 6):
+        F = T[:, :3]
+    else:                                                  # tetrahedra: their sides in the seen face
+        F = np.concatenate([T[:, [a, b, c]] for a, b, c in ((0, 1, 2), (0, 1, 3), (0, 2, 3), (1, 2, 3))])
+        F = F[(P[F, 2] > P[:, 2].max() - 1e-6 * np.ptp(P, axis=0).max()).all(1)]
+    q = np.column_stack([P[:, 0] / mm + origin[0], (-1.0 if y_up else 1.0) * P[:, 1] / mm + origin[1]])[F]
+    out = np.zeros(shape, bool)
+    lo, hi = np.floor(q.min(1)).astype(int), np.ceil(q.max(1)).astype(int) + 1
+    for t, (x0, y0), (x1, y1) in zip(q, np.maximum(lo, 0), np.minimum(hi, [shape[1], shape[0]])):
+        if x0 < x1 and y0 < y1:
+            x, y = np.arange(x0, x1) - t[0, 0], np.arange(y0, y1)[:, None] - t[0, 1]
+            (a, b), (c, d) = t[1:] - t[0]
+            det = a * d - b * c
+            if det:
+                f, g = (x * d - y * c) / det, (y * a - x * b) / det
+                out[y0:y1, x0:x1] |= (f >= -1e-9) & (g >= -1e-9) & (f + g <= 1 + 1e-9)
+    from scipy import ndimage as ndi
+    return ndi.binary_dilation(out, np.ones((3, 3)))       # curved edges are drawn straight: one pixel more
+
+
 def _cuts(ok):
-    """First rows and columns of the squares, laid over the usable part of the picture."""
+    """Rows and columns at half the squares, laid over the usable part of the picture."""
     out = []
     for ax in (1, 0):
         i = np.flatnonzero(ok.any(ax))
-        out.append(np.linspace(i[0], i[-1] + 1, max(int(round((i[-1] + 1 - i[0]) / _BLOCK)), 1) + 1).round().astype(int))
+        out.append(np.linspace(i[0], i[-1] + 1, max(int(round((i[-1] + 1 - i[0]) / _BLOCK)), 1) * 2 + 1).round().astype(int))
     return out
 
 
 def _blocks(d, ok, cuts):
-    """Means over squares that are at least half usable, (3, rows, columns).  Pixels that are NaN do not count."""
+    """Means over squares that are at least half usable, (3, rows, columns).  Neighbours overlap by half, so that a difference on the border of two squares lies in the middle of a
+    third.  Pixels that are NaN do not count."""
     (r, c) = cuts
     ok = ok & np.isfinite(d).all(0)
-    add = lambda a: np.add.reduceat(np.add.reduceat(a[..., r[0]:r[-1], c[0]:c[-1]], r[:-1] - r[0], axis=-2), c[:-1] - c[0], axis=-1)            # noqa: E731
+    two = lambda a: a[..., 1:, 1:] + a[..., 1:, :-1] + a[..., :-1, 1:] + a[..., :-1, :-1]            # noqa: E731
+    add = lambda a: two(np.add.reduceat(np.add.reduceat(a[..., r[0]:r[-1], c[0]:c[-1]], r[:-1] - r[0], axis=-2), c[:-1] - c[0], axis=-1))       # noqa: E731
     n = add(ok.astype(float))
-    full = np.outer(np.diff(r), np.diff(c))
+    full = np.outer(r[2:] - r[:-2], c[2:] - c[:-2])
     with np.errstate(invalid="ignore", divide="ignore"):
         return np.where(n >= 0.5 * full, add(np.where(ok, d, 0.0)) / n, np.nan)
 
@@ -225,7 +255,8 @@ def cad_compare_photo(photo_before, photo_after, calculation, *, mm_per_px, orig
             with the columns ``x, y, ux, uy`` (``z`` too for a solid: the face with the largest z is the seen one), in mm.
         mm_per_px: size of a pixel on the part.
         origin_px: ``(column, row)`` of the calculation's point (0, 0) in the picture.
-        region: true where the part is in ``photo_before``.  Default: everywhere inside the nodes of the calculation; that fills holes, so give it when there are holes.
+        region: true where the part is in ``photo_before``.  Default: everywhere inside the calculation; when that comes without ``elements``, holes are filled, so give it
+            when there are holes.  Without it a part that is larger than the calculation is not noticed.
             Where the part is in ``photo_after`` is found from the calculation and the movement.
         still_photos: at least 3 more pictures without load; the best source of the limit, because they hold the real noise.  Without them noise of the
             strength found in the pictures is added ``noise_pairs`` times.
@@ -235,10 +266,11 @@ def cad_compare_photo(photo_before, photo_after, calculation, *, mm_per_px, orig
         seed: start of the random numbers.
 
     Returns:
-        ``difference_seen`` (bool); ``largest_difference`` and ``limit`` (in units of the noise of a square of about 100 x 100 pixels), ``limit_from``, ``limit_samples``; ``squares`` (3, rows,
-        columns: xx, yy, xy); ``strain_photo``, ``strain_calculation``, ``strain_difference`` (3, rows, columns; NaN where ``usable`` is false), ``usable`` (pixels that may be
-        compared), ``measured_share`` (how much of the places inside the edges could be measured), ``noise_strain`` (3, for one pixel), ``smallest_strain`` (3: the
-        mean difference over one square that reaches the limit); ``strain_ratio`` (photo / calculation) with ``strain_ratio_noise``; ``stress_photo_mpa``, ``stress_calculation_mpa``
+        ``difference_seen`` (bool) and ``answer`` (the same in words, with the share of the part it holds for); ``largest_difference`` and ``limit`` (in units of the noise of a square of about 100 x 100 pixels), ``limit_from``, ``limit_samples``; ``squares`` (3, rows,
+        columns: xx, yy, xy; each is half a square further than the one before); ``strain_photo``, ``strain_calculation``, ``strain_difference`` (3, rows, columns; NaN where ``usable`` is false), ``usable`` (pixels that may be
+        compared), ``measured_share`` (how much of the part inside its edges was compared; the part is ``region``, whether the calculation reaches it or not),
+        ``outside_share`` (how much of it has no calculation), ``not_compared`` (those pixels), ``noise_strain`` (3, for one pixel), ``smallest_strain`` (3: the
+        mean difference over one square that reaches the limit); ``strain_ratio`` (photo / calculation; NaN when the calculated strain is too small to tell) with ``strain_ratio_noise``; ``stress_photo_mpa``, ``stress_calculation_mpa``
         and ``stress_difference_mpa`` (von Mises in plane stress, when the calculation brings ``young_mpa`` and ``poisson``); ``stress_size_checked`` and ``stress_size_reason``;
         ``load_ratio``; ``shift_px``, ``turn_deg``; ``notes``.
 
@@ -274,12 +306,16 @@ def cad_compare_photo(photo_before, photo_after, calculation, *, mm_per_px, orig
         raise ValueError("origin_px must be (column, row)")
     P, U, own = _table(calculation)
     u, v = _on_pixels(P, U, A.shape, mm, o, y_up)
-    part = np.isfinite(u)
+    part, drawn = np.isfinite(u), _drawn(P, own, A.shape, mm, o, y_up)
+    if drawn is not None:
+        part &= drawn
+    whole = part
     if region is not None:
-        R = np.asarray(region)
-        if R.shape != A.shape or R.dtype != bool:
+        whole = np.asarray(region)
+        if whole.shape != A.shape or whole.dtype != bool:
             raise ValueError("region must be a true/false picture of the same size as the photographs")
-        part &= R
+        part = part & whole
+    inner = _usable(whole)                                 # everything that should be compared, whether the calculation reaches it or not
     where = _usable(part)
     if where.sum() < _BLOCK ** 2 or not np.isfinite(_blocks(np.zeros((3,) + A.shape), where, _cuts(where))).any():
         raise ValueError(f"no place is left to compare: the calculation covers {100 * part.mean():.0f} % of the picture, and {_KEEP_OFF} pixels at every edge of the part and of the picture do not count. Check mm_per_px, origin_px and y_up")
@@ -342,11 +378,19 @@ def cad_compare_photo(photo_before, photo_after, calculation, *, mm_per_px, orig
     squares = _blocks(d, ok, cuts) / sigb[:, None, None]
     big = float(np.nanmax(abs(squares)))
     seen = big > limit
+    outside = inner & ~_usable(part)                       # no calculation there, or too near to its end
+    # how much the calculation itself stretches the part, against what the measurement makes of a movement without strain
+    from dic import strain_from_displacement
+    pure = np.array(strain_from_displacement(np.where(part, uc, np.nan), np.where(part, vc, np.nan), _STRAIN, "green", region=part))
+    both = ok & np.isfinite(pure).all(0)
+    rms = lambda e: float(np.sqrt(np.mean(e[:, both] ** 2))) if both.any() else 0.0            # noqa: E731
+    told, floor = rms(pure), 3 * rms(ec - pure)
+    known = told > floor
     hide = lambda e: np.where(ok, e, np.nan)               # noqa: E731
     out = {"difference_seen": bool(seen), "largest_difference": big, "limit": limit, "limit_from": source, "limit_samples": top, "squares": squares,
            "strain_photo": hide(em), "strain_calculation": hide(ec), "strain_difference": hide(d), "usable": ok, "noise_strain": sig,
-           "strain_ratio": _ratio(em, ec, ok), "strain_ratio_noise": float(np.std(ratio, ddof=1)), "shift_px": shift, "turn_deg": float(np.degrees(turn)),
-           "measured_share": float(ok.sum() / where.sum()), "smallest_strain": limit * sigb}
+           "strain_ratio": _ratio(em, ec, ok) if known else float("nan"), "strain_ratio_noise": float(np.std(ratio, ddof=1)) if known else float("nan"), "shift_px": shift, "turn_deg": float(np.degrees(turn)),
+           "measured_share": float(ok.sum() / inner.sum()), "outside_share": float(outside.sum() / inner.sum()), "not_compared": inner & ~ok, "smallest_strain": limit * sigb}
     E, nu = own.get("young_mpa"), own.get("poisson")
     out["stress_photo_mpa"] = out["stress_calculation_mpa"] = out["stress_difference_mpa"] = None
     if E is not None and nu is not None:
@@ -367,10 +411,23 @@ def cad_compare_photo(photo_before, photo_after, calculation, *, mm_per_px, orig
     ratio, spread = out["strain_ratio"], out["strain_ratio_noise"]
     if abs(ratio - 1) > max(0.02, 4 * spread):
         notes.append(f"over the whole picture the photographs show {ratio:.3f} times the calculated strain (+- {spread:.3f}): load, Young's modulus or thickness of the calculation may be off by that factor")
+    if not known:
+        notes.append(f"no factor between photograph and calculation is given: the calculated strain ({1e6 * told:.2g} microstrain) is too small against the errors of the measurement ({1e6 * floor:.2g})")
+    share, gone = out["measured_share"], inner & ~outside & ~where
+    if outside.any() and out["outside_share"] >= 0.001:
+        i, j = np.nonzero(outside)
+        notes.append(f"★{100 * out['outside_share']:.2g} % of the part lies where there is no calculation, or within {_KEEP_OFF} pixels of its end (between rows {i.min()} and {i.max()}, columns {j.min()} and {j.max()}): "
+                     "nothing was compared there and nothing is known about it")
+    if region is None and part.mean() < 0.99:
+        notes.append(f"the calculation covers {100 * part.mean():.0f} % of the picture and no region was given: if the part goes on outside the calculation, nothing is known about it there")
+    if gone.sum() > 0.01 * inner.sum():
+        notes.append(f"{100 * gone.sum() / inner.sum():.2g} % of the part moved out of the picture or too near to its edge, and was not compared")
     blind = int((np.isfinite(_blocks(np.zeros((3,) + A.shape), where, cuts)) & ~np.isfinite(squares)).any(0).sum())
-    if blind or out["measured_share"] < 0.98:
-        notes.append(f"{100 * (1 - out['measured_share']):.0f} % of the places to compare could not be measured (light, focus, pattern, damage){f', {blind} squares have no value' if blind else ''}; a difference there is not ruled out")
-    if region is None:
+    lost = float((where & ~ok).sum() / where.sum())
+    if blind or lost > 0.02:
+        notes.append(f"{100 * lost:.0f} % of the places to compare could not be measured (light, focus, pattern, damage){f', {blind} squares have no value' if blind else ''}; a difference there is not ruled out")
+    out["answer"] = "a difference is seen" if seen else f"no difference is seen in the {100 * share:.3g} % of the part that could be compared" + ("" if share > 0.995 else "; nothing can be said about the rest")
+    if region is None and drawn is None:
         notes.append("no region was given: holes inside the part were compared as if they were part of it")
     load = own.get("load_n")
     out["load_ratio"] = None
@@ -390,6 +447,10 @@ def cad_compare_photo(photo_before, photo_after, calculation, *, mm_per_px, orig
             why = "the measured load agrees with the load of the calculation within 2 %; thickness and Young's modulus are taken from the calculation, measure them too" if same else f"the measured load is {F / L:.3f} times the load of the calculation; calculate again with the measured one"
     if checked and (seen or abs(ratio - 1) > max(0.02, 4 * spread)):
         checked, why = False, "the measured load agrees, but the photographs show another strain than the calculation"
+    if checked and not known:
+        checked, why = False, "the measured load agrees, but the calculated strain is too small to be checked with these photographs"
+    if checked and share < 0.98:
+        why += f"; only {100 * share:.3g} % of the part was compared"
     out["stress_size_checked"], out["stress_size_reason"] = checked, why
     out["notes"] = notes
     return out
