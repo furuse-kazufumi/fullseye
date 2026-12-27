@@ -138,9 +138,80 @@ RECIPES = {
 }
 
 
-def surface_parts() -> dict:
-    """The parts with their default parameters (a copy) -> dict."""
-    return copy.deepcopy(PARTS)
+#: What each parameter means (units in the name; angles counter-clockwise from +col).
+PARAM_HELP = {
+    "material": {"name": "a name of MATERIALS: its colour, metal or not, roughness"},
+    "waviness": {"sq_um": "root-mean-square height of the waviness",
+                 "corr_um": "where the spectrum rolls off: longer waves than this are flat, shorter ones fall",
+                 "hurst": "0..1, how fast the short waves fall: 1 smooth, 0 rough at every scale",
+                 "aspect": "1 round; above 1 stretched along angle_deg (rolled sheet)",
+                 "angle_deg": "the direction of the stretch"},
+    "grooves": {"count_per_mm2": "grooves whose middle is on one mm2", "length_um": "median length",
+                "length_sigma": "spread of the length (log-normal sigma)",
+                "width_um": "median full width at the foot", "width_sigma": "spread of the width (log-normal "
+                "sigma); a groove's depth goes with its width", "depth_um": "mean depth (of a median-width groove)",
+                "depth_sigma": "spread of the depth (log-normal sigma)", "angle_deg": "mean direction",
+                "spread_deg": "directions are uniform within +- this", "wander": "how much a groove bends "
+                "(radians per sqrt px of its length, a random walk of the direction)",
+                "roughen": "0..1, how much rougher (microfacet) the inside of the grooves is"},
+    "tool_marks": {"pattern": "straight (turning), arc (face milling), concentric (facing)",
+                   "feed_um": "distance between passes", "nose_radius_um": "radius of the cutting edge's nose",
+                   "angle_deg": "direction of the marks (straight) or of the feed (arc)",
+                   "cutter_radius_um": "radius of the milling cutter (arc)",
+                   "center_frac": "(row, col) of the centre as a share of the shape (arc, concentric)",
+                   "pass_jitter_um": "standard deviation of each pass's height", "chatter_um": "amplitude of "
+                   "the vibration along a mark", "chatter_wavelength_um": "its wavelength",
+                   "wear_um": "largest height of the worn edge's profile, the same in every pass",
+                   "chips": "number of short scratches from chips"},
+    "impacts": {"coverage": "share of the area hit, asked (0..0.9999)", "ball_radius_um": "radius of the ball",
+                "depth_um": "mean depth of one dent (or height of one bump)", "depth_sigma": "spread of the depth "
+                "(log-normal sigma)", "bumps": "False: dents (shot); True: bumps (grains of a sand mould)",
+                "roughen": "0..1, rougher where hit"},
+    "spread": {"name": "the name of the patches, for film's hole", "count": "number of patches",
+               "radius_um": "radius of a patch", "ragged": "0..2, how ragged the edge is (0 round)"},
+    "weave": {"pitch_um": "distance between grooves of one family", "depth_um": "depth of the grooves",
+              "angle_deg": "each family is at +- this", "flat": "0..0.9, the share of the pitch left flat on top",
+              "round_um": "corners, edges and groove bottoms rounded over this (a worn wheel)",
+              "crush": "0..1, how much the tops are pressed down, unevenly"},
+    "weld_ripples": {"width_um": "width of the bead", "height_um": "its height", "ripple_pitch_um": "distance "
+                     "between ripples", "ripple_um": "their height", "angle_deg": "direction of the bead",
+                     "offset_frac": "-0.5..0.5, where across the shape the bead runs", "tint": "0..1, heat tint",
+                     "irregular": "0 a straight, even bead; 1 typical of hand welding: the bead wanders and "
+                     "swells, the toes are ragged, the ripples come unevenly"},
+    "pores": {"count_per_mm2": "pores per mm2", "radius_um": "median radius", "radius_sigma": "spread of the "
+              "radius (log-normal sigma)", "depth_frac": "0..1, how deep the sphere is sunk, as a share of its "
+              "radius", "defect": "report them as defects (with truth)"},
+    "crack": {"length_um": "length of the main crack", "width_um": "its width", "depth_um": "its depth",
+              "angle_deg": "its direction", "wander": "how much it bends (as grooves)", "branches": "number of "
+              "branches", "defect": "report it as a defect"},
+    "film": {"thickness_um": "thickness of the coating", "smooth_um": "how far the coating levels what is "
+             "under it", "colour": "its colour (linear RGB)", "roughness": "its microfacet roughness",
+             "drips": "number of runs", "hole": "the name of a spread where the coating is missing",
+             "orange_peel_um": "height of the orange peel", "orange_peel_wavelength_um": "distance between its "
+             "bumps", "grain_um": "height of the pigment grains (they show a little in the colour too)"},
+    "plateau": {"cut_frac": "share of the area cut flat at the top"},
+    "scratch": {"length_um": "length", "width_um": "full width at the foot", "depth_um": "depth",
+                "angle_deg": "direction", "wander": "how much it bends (as grooves)"},
+    "dent": {"ball_radius_um": "radius of what pressed it", "depth_um": "depth", "center_frac": "(row, col) as a "
+             "share of the shape", "flatten": "0..1, how much the marks at the bottom are squashed",
+             "rim": "0..1, height of the raised edge as a share of the depth"},
+    "rust": {"count": "number of patches", "radius_um": "radius of a patch", "ragged": "0..2, how ragged the "
+             "edge is", "pit_depth_um": "depth of the pits", "grain_um": "size of the rust grains",
+             "rim_um": "height of the swollen rim along the edge", "bleed_um": "how far the brown stain runs out "
+             "of the patch (colour only; not in the defect's mask)"},
+    "peel": {"count": "number of patches", "radius_um": "radius of a patch", "ragged": "0..2, how ragged the "
+             "edge is", "thickness_um": "thickness of the coating (when there is no film before it)",
+             "colour": "colour of that coating"},
+}
+
+
+def surface_parts(explain=False) -> dict:
+    """The parts with their default parameters (a copy) -> dict. With *explain*, each parameter is
+    ``{"default": value, "meaning": text}``."""
+    if not explain:
+        return copy.deepcopy(PARTS)
+    return {part: {k: {"default": copy.deepcopy(v), "meaning": PARAM_HELP[part][k]} for k, v in params.items()}
+            for part, params in PARTS.items()}
 
 
 def surface_recipes() -> dict:
@@ -448,10 +519,12 @@ def _p_waviness(S, ctx, rng, p):
     z = np.real(np.fft.ifft2(np.fft.fft2(rng.normal(size=(ctx.H, ctx.W))) * amp))
     z = z - z.mean()
     sd = z.std()
+    before = S["height"].copy()
     if sd > 0 and sq > 0:
         S["height"] += z * (sq / sd)
-    got = float((z * (sq / sd)).std()) if sd > 0 else 0.0
-    S["checks"].append({"part": "waviness", "quantity": "Sq_um", "formula": sq, "measured": got})
+    got = float((S["height"] - before).std())
+    S["checks"].append({"part": "waviness", "quantity": "Sq_um", "formula": sq, "measured": got,
+                        "measured_on": "the change this step made"})
 
 
 def _groove_paths(ctx, rng, n, length_um, length_sigma, depth_um, depth_sigma, angle_deg, spread_deg, wander,
@@ -529,13 +602,16 @@ def _p_grooves(S, ctx, rng, p):
         S["roughness"] = np.clip(S["roughness"] + rough * np.clip(g / g.max(), 0, 1), 0.02, 1.0)
     if n and float(p["spread_deg"]) < 45.0:
         # direction of the grooves from the structure tensor of the groove field (doubled angles)
-        gr, gc = np.gradient(_smooth(ctx, g, 1.5))       # smoothed: central differences on 2 px grooves lean to 45 deg
+        # measured on the surface as it is after this step (what came before included), smoothed: central
+        # differences on 2 px grooves lean to 45 deg. Off from the drawn mean by about 1 deg (median), 2 deg at
+        # most, and up to 7 deg when strong waviness came before (0.3 um at 2 to 4 um/px)
+        gr, gc = np.gradient(_smooth(ctx, S["height"], 1.5))
         jrr, jcc, jrc = float(np.mean(gr * gr)), float(np.mean(gc * gc)), float(np.mean(gr * gc))
         grad_dir = 0.5 * math.atan2(2 * jrc, jcc - jrr)               # gradient angle, rows down
         groove_dir = math.degrees(-(grad_dir + 0.5 * math.pi)) % 180.0  # CCW
         drawn = math.degrees(0.5 * math.atan2(np.mean(np.sin(2 * ang)), np.mean(np.cos(2 * ang)))) % 180.0
         S["checks"].append({"part": op, "quantity": "direction_deg", "formula": drawn, "measured": groove_dir,
-                            "count": n})
+                            "count": n, "measured_on": "surface after the step"})
 
 
 def _cusp_field(u, f, r, jitter, chatter, t, wear_fn):
@@ -627,9 +703,20 @@ def _p_tool_marks(S, ctx, rng, p):
     z0 = z - z.mean()
     S["height"] += z0
     clean = _cusp_field(np.linspace(0, 3 * f, 3001), f, r, lambda k: 0.0, lambda k, tt: 0.0, 0.0, lambda d: 0.0)
+    # on the marks as cut (pass offsets, chatter, wear): peak to valley within each feed, the median over the feeds
+    kk = np.floor(u / f).astype(np.int64).ravel()
+    kk -= kk.min()
+    zz = z0.ravel()
+    cnt = np.bincount(kk)
+    hi = np.full(cnt.size, -np.inf)
+    lo = np.full(cnt.size, np.inf)
+    np.maximum.at(hi, kk, zz)
+    np.minimum.at(lo, kk, zz)
+    full = cnt >= max(4, int(0.5 * np.median(cnt[cnt > 0])))
+    cut = float(np.median((hi - lo)[full])) if full.any() else float("nan")
     S["checks"].append({"part": op, "quantity": "crest_height_um", "formula": r - math.sqrt(r * r - f * f / 4.0),
-                        "measured": float(clean.max() - clean.min()), "approx_f2_8r": f * f / (8 * r),
-                        "feed_um": f})
+                        "measured": cut, "measured_clean": float(clean.max() - clean.min()),
+                        "approx_f2_8r": f * f / (8 * r), "feed_um": f, "measured_on": "the marks as cut"})
     nch = _count(p["chips"], "chips", op)
     if nch:
         crest = r - math.sqrt(r * r - f * f / 4.0)
@@ -717,7 +804,8 @@ def _p_impacts(S, ctx, rng, p):
     ro = _num(p["roughen"], "roughen", op, 0, 1)
     S["roughness"] = np.clip(S["roughness"] + ro * covered, 0.02, 1.0)
     S["checks"].append({"part": op, "quantity": "coverage", "formula": 1 - math.exp(-area_sum / A),
-                        "measured": float(covered.mean()), "count": n, "asked": cov})
+                        "measured": float(covered.mean()), "count": n, "asked": cov,
+                        "measured_on": "pixels this step changed"})
 
 
 def _spread_mask(ctx, rng, count, radius_um, ragged):
@@ -939,8 +1027,9 @@ def _p_plateau(S, ctx, rng, p):
     lvl = float(np.quantile(h, 1 - cut))
     k = 0.02 * (h.std() + 1e-12)
     S["height"] = lvl - k * np.logaddexp(0.0, (lvl - h) / k)      # a soft minimum of h and lvl, below both
+    # on the surface: the share left on the plateau (within 0.7 k of it; a cut point sits ln 2 k below the level)
     S["checks"].append({"part": "plateau", "quantity": "cut_share", "formula": cut,
-                        "measured": float(np.mean(h > lvl))})
+                        "measured": float(np.mean(S["height"] > lvl - 0.7 * k)), "measured_on": "surface"})
 
 
 def _p_scratch(S, ctx, rng, p):

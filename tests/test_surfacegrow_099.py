@@ -129,3 +129,26 @@ def test_rust_rim_and_stain_leave_the_truth_alone():
     assert np.mean(np.any(s["reflectance"] != base["reflectance"], axis=2)[out]) > 0.02   # stain outside
     dh = s["height_um"] - base["height_um"]
     assert dh[m].max() > 0.5                                                             # a raised rim
+
+
+def test_checks_are_taken_on_the_surface():
+    s = G.grow_surface([{"part": "tool_marks", "angle_deg": 90.0, "pass_jitter_um": 0.3, "chips": 0}],
+                       (64, 400), 1.0, seed=1)
+    c = [x for x in s["checks"] if x["part"] == "tool_marks"][0]
+    assert c["measured"] != pytest.approx(c["measured_clean"], rel=1e-3)
+    assert c["measured"] == pytest.approx(c["formula"], abs=1.0)
+    w = G.grow_surface([{"part": "waviness", "sq_um": 0.05}, {"part": "grooves", "angle_deg": 30.0,
+                                                               "spread_deg": 2.0, "count_per_mm2": 200.0}],
+                       (192, 192), 2.0, seed=5)
+    g = [x for x in w["checks"] if x["part"] == "grooves"][0]
+    assert g["measured_on"] == "surface after the step"
+    d = abs(g["measured"] - g["formula"]) % 180
+    assert min(d, 180 - d) < 2.5
+
+
+def test_every_parameter_says_what_it_means():
+    e = G.surface_parts(explain=True)
+    assert set(e) == set(G.surface_parts())
+    for part, params in e.items():
+        assert set(params) == set(G.surface_parts()[part])
+        assert all(isinstance(v["meaning"], str) and v["meaning"] for v in params.values())
