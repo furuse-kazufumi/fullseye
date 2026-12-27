@@ -31,7 +31,8 @@ class Broker:
         self.user, self.confirm, self.got, self.conns = user, confirm, [], []
         self.s = socket.create_server(("127.0.0.1", port))
         self.port = self.s.getsockname()[1]
-        threading.Thread(target=self._accept, daemon=True).start()
+        self.t = threading.Thread(target=self._accept, daemon=True)
+        self.t.start()
 
     def _accept(self):
         while True:
@@ -79,7 +80,12 @@ class Broker:
             pass
 
     def close(self):
+        try:
+            self.s.shutdown(socket.SHUT_RDWR)                             # Linux: a port stays taken while a thread waits in accept()
+        except OSError:
+            pass
         self.s.close()
+        self.t.join(5)
         for c in self.conns:
             try:
                 c.shutdown(socket.SHUT_RDWR)
@@ -236,7 +242,8 @@ def test_mqtt_with_encryption_checks_who_answers(tmp_path):
                 return
             b.conns.append(c)
             threading.Thread(target=b._talk, args=(c,), daemon=True).start()
-    threading.Thread(target=accept, daemon=True).start()
+    b.t = threading.Thread(target=accept, daemon=True)
+    b.t.start()
     with fs.ResultSender("mqtts://127.0.0.1:%d/r" % b.port, outbox=tmp_path / "o", ca_file=ca) as line:
         line.send(_result())
         assert line.flush(10), line.status()
