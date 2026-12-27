@@ -363,6 +363,8 @@ the same direction one full turn apart is offered when that one rests.
   - `previous=` goes on from the last call, also from its `carry` and `audit` kept as JSON: lots of any size give the
     same answer as one long series (state, since when, cause, counted rejects). Another threshold or version is refused.
   - A constant stream beside the score is named and not watched; the score is.
+  - One of several golden parts whose shots never varied is named and left out; the shifts of the others are told, and `parts` has
+    None at its place. Before, it took the shift and the cause of all of them away.
 
 ### Line defects found and measured in the image (new module `linedefects`)
 
