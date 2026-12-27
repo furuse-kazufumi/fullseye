@@ -254,13 +254,16 @@ def rs_distort(image, motion, line_time_s, *, reference_row=None, depth=None, de
 
 def rs_correct(image, motion, line_time_s, *, reference_row=None, depth=None, depth_ref=None,
                depth_tolerance_px=0.5, iterations=60, read_from="top",
-               motion_error=0.0, line_time_error=0.0):
+               motion_error=0.0, line_time_error=0.0, moving=None):
     """Take the rolling-shutter distortion of *motion* out of *image* -> dict.
 
     ``image``: the picture as read, row r at ``(r - reference_row) * line_time_s``. ``depth`` (optional, the
     picture's own pixels): the translation and vibration of a point scale with ``depth_ref / depth``.
     *read_from*: ``"top"`` or ``"bottom"``, the row read first (``"bottom"``: a camera mounted upside down whose
     picture was turned back). A sensor turned by 90 degrees reads columns: turn the picture first.
+    *moving* (optional, bool (H, W), the picture's own pixels): True on what moves, for a part passing in front of
+    a background that stands still. The part is moved back, the rest stays where it is, and what the part hid is
+    ``flags`` 1. Without it everything is moved alike, and a background that stood still comes out sheared.
     A wrong speed or a wrong line time cannot be seen in one picture, so the result always says what it would
     cost: ``error_per_percent_px`` has the largest shift left by 1 % of error in the motion (speed, turn rate,
     amplitude) and by 1 % in the line time. Give the uncertainties as shares (``motion_error=0.05`` is 5 %,
@@ -277,6 +280,13 @@ def rs_correct(image, motion, line_time_s, *, reference_row=None, depth=None, de
     tol = _pos(depth_tolerance_px, "depth_tolerance_px", op)
     e_motion = _pos(motion_error, "motion_error", op, allow_zero=True)
     e_time = _pos(line_time_error, "line_time_error", op, allow_zero=True)
+    if moving is not None:
+        moving = np.asarray(moving)
+        if moving.shape != (H, W) or moving.dtype != bool:
+            raise ValueError("%s: moving must be a bool array (H, W), the image's shape (got %s %s)"
+                             % (op, moving.dtype, moving.shape))
+        if not moving.any():
+            raise ValueError("%s: moving is False everywhere, there is nothing to correct" % op)
     by_row = _by_row(ms, scale)
     pr, pc = np.ogrid[0:H, 0:W]
     pr, pc = pr.astype(np.float64), pc.astype(np.float64)
@@ -311,16 +321,33 @@ def rs_correct(image, motion, line_time_s, *, reference_row=None, depth=None, de
     seen = seen & np.isfinite(out if out.ndim == 2 else out.sum(2))        # NaN in the picture: not read there
     flags = np.zeros((H, W), np.uint8)
     bad = ~seen | (resid > 0.05) | (fold < 0.2)
+    still = np.zeros((H, W), bool)
+    if moving is not None:
+        # a pixel belongs to the part when what it would be read from does; else the still background shows there,
+        # unless the part stood in front of it when its row was read
+        r1 = np.clip(np.rint(pr + dr), 0, H - 1).astype(np.int64)
+        c1 = np.clip(np.rint(pc + dc), 0, W - 1).astype(np.int64)
+        still = ~(moving[r1, c1] & ~bad)
+        still_seen = ~moving & np.isfinite(x if x.ndim == 2 else x.sum(2))
+        out = np.where(still[..., None] if x.ndim == 3 else still, x, out)
+        bad = np.where(still, ~still_seen, bad)
+        rows = np.broadcast_to(np.arange(H, dtype=np.float64)[:, None], (H, W))
+        r, dr, dc, per_motion, per_time, from_sd = (np.where(still, v, w) for v, w in (
+            (rows, r), (0.0, dr), (0.0, dc), (0.0, per_motion), (0.0, per_time), (0.0, from_sd)))
+        resid = np.where(still, 0.0, resid)
     flags[bad] = 1
     notes = []
     if bad.any():
         notes.append("%d pixels were not seen (outside the frame at their row's time, NaN in the picture, or rows fold over)"
                      % int(bad.sum()))
+    if moving is None:
+        notes.append("everything in the picture is moved back alike: a background that stands still (a conveyor's "
+                     "frame, a table) comes out sheared by the same amount; give moving= (True on the part) then")
     if depth is not None:
         mag = np.hypot(dr, dc)
         pad = np.pad(mag, 1, mode="edge")
         nb = np.stack([pad[i:i + H, j:j + W] for i in range(3) for j in range(3)])
-        dep = (nb.max(0) - nb.min(0) > tol) & ~bad
+        dep = (nb.max(0) - nb.min(0) > tol) & ~bad & ~still
         flags[dep] = 2
         if dep.any():
             notes.append("%d pixels sit where the motion changes with depth by more than %g px within 1 px (a "

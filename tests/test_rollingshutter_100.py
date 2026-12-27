@@ -215,3 +215,26 @@ def test_the_deviation_written_in_a_motion_becomes_a_position_error():
     assert c["position_error_px"][0, 40] == pytest.approx(30.0 * (H - 1) / 2 * LT, rel=1e-9)
     with pytest.raises(ValueError, match="negative"):
         R.rs_correct(_texture(8), {"kind": "rotation", "omega_deg_s": 3.0, "omega_sd_deg_s": -1.0}, LT)
+
+
+def test_a_part_moving_over_a_still_background():
+    # drawn with its own geometry: a textured part 40 wide moves along the columns, the background stands still
+    back, part = _texture(9), _texture(10)
+    rr, cc = np.mgrid[0:H, 0:W].astype(float)
+    v = 3000.0
+    dx = v * (rr - (H - 1) / 2) * LT
+    on = (cc - dx >= 28) & (cc - dx <= 68) & (rr >= 20) & (rr <= 75)
+    read = np.where(on, R._sample(part, rr, np.clip(cc - dx, 0, W - 1))[0], back)
+    at_once = np.where((cc >= 28) & (cc <= 68) & (rr >= 20) & (rr <= 75), part, back)
+    m = {"kind": "translation", "velocity_px_s": (0.0, v)}
+    c = R.rs_correct(read, m, LT, moving=on)
+    ok = c["flags"] == 0
+    assert ok.mean() > 0.95
+    assert np.mean(np.abs(c["image"] - at_once)[ok] > 0.05) < 0.02       # the part's one-pixel rim is mixed
+    alike = R.rs_correct(read, m, LT)
+    assert np.abs(alike["image"] - at_once)[:15, 20:-20].max() > 0.1      # the background was sheared
+    assert any("background that stands still" in n for n in alike["notes"])
+    assert not any("background that stands still" in n for n in c["notes"])
+    for bad, why in ((on.astype(float), "bool"), (on[1:], "bool"), (np.zeros_like(on), "False everywhere")):
+        with pytest.raises(ValueError, match=why):
+            R.rs_correct(read, m, LT, moving=bad)
