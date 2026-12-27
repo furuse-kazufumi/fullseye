@@ -469,6 +469,72 @@ def _units(arm, things) -> list:
     return out
 
 
+def _to_skin(p, tri) -> np.ndarray:
+    """Distance of places (N, 3) to the nearest of some triangles, every one asked."""
+    out = np.full(len(p), np.inf)
+    n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    size = np.linalg.norm(n, axis=1)
+    tri, n = tri[size > 0], n[size > 0] / size[size > 0, None]
+    for s in range(0, len(p), max(1, 200_000 // len(tri))):
+        x = p[s:s + max(1, 200_000 // len(tri))]
+        best, over = np.full((len(x), len(tri)), np.inf), np.ones((len(x), len(tri)), bool)
+        for k in range(3):
+            a, d = tri[:, k], tri[:, (k + 1) % 3] - tri[:, k]
+            at = x @ d.T - np.sum(a * d, axis=1)
+            t = np.clip(at / np.sum(d * d, axis=1), 0, 1)
+            w = [x[:, i, None] - a[:, i] - t * d[:, i] for i in range(3)]
+            np.minimum(best, w[0] ** 2 + w[1] ** 2 + w[2] ** 2, out=best)
+            m = np.cross(n, d)                         # in the plane, to the inside of this edge
+            over &= x @ m.T - np.sum(a * m, axis=1) >= 0
+        flat = np.abs(x @ n.T - np.sum(tri[:, 0] * n, axis=1))
+        out[s:s + len(x)] = np.where(over, flat, np.sqrt(best)).min(axis=1)
+    return out
+
+
+def _sunk(a, b, thing) -> np.ndarray:
+    """How deep segments (N, 3) reach into a thing: the largest distance of their places inside to its surface. 0 where the distance alone
+    says it (planes, balls) and for a surface without an inside. It changes no faster than the ends of the segment move."""
+    out = np.zeros(len(a))
+    if thing["kind"] == "box":
+        R, p = thing["pose"][:3, :3], thing["pose"][:3, 3]
+        a, d = (a - p) @ R, (b - a) @ R
+        c = np.concatenate([thing["half"] - a, thing["half"] + a], axis=1)     # room to the six sides, c + t m
+        m = np.concatenate([-d, d], axis=1)
+        i, k = np.triu_indices(6, 1)                   # the least of six lines is largest at an end or where two of them meet
+        with np.errstate(divide="ignore", invalid="ignore"):
+            t = (c[:, k] - c[:, i]) / (m[:, i] - m[:, k])
+        t = np.concatenate([np.clip(np.where(np.isfinite(t), t, 0.0), 0, 1), np.zeros((len(a), 1)), np.ones((len(a), 1))], axis=1)
+        return np.maximum((c[:, None] + t[..., None] * m[:, None]).min(axis=2).max(axis=1), 0.0)
+    if thing["kind"] != "mesh" or not thing["solid"]:
+        return out
+    skin, tri = {**thing, "solid": []}, thing["tri"]
+    e1, e2 = tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]
+    row, lo, hi = [], [], []                           # pieces between two crossings of the surface
+    for n in range(len(a)):
+        d = b[n] - a[n]
+        h, s = np.cross(d, e2), a[n] - tri[:, 0]
+        det, c = np.sum(e1 * h, axis=1), np.cross(s, e1)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            x, y, t = np.sum(s * h, axis=1) / det, c @ d / det, np.sum(c * e2, axis=1) / det
+            hit = (np.abs(det) > 1e-300) & (x >= -1e-9) & (y >= -1e-9) & (x + y <= 1 + 1e-9) & (t > 0) & (t < 1)
+        cut = np.unique(np.concatenate([[0.0], t[hit], [1.0]]))
+        row += [n] * (len(cut) - 1)
+        lo += cut[:-1].tolist()
+        hi += cut[1:].tolist()
+    row, lo, hi = np.array(row, int), np.array(lo), np.array(hi)
+    mid = a[row] + ((lo + hi) / 2)[:, None] * (b - a)[row]
+    go = np.flatnonzero(_to_mesh(mid, mid, thing) <= 0) if len(row) else row
+    row, lo, hi = row[go], lo[go], hi[go]
+    for _ in range(3 if len(row) else 0):              # the deepest place of each, ever finer
+        t = lo[:, None] + (hi - lo)[:, None] * np.linspace(0, 1, 9)
+        q = (a[row][:, None] + t[..., None] * (b - a)[row][:, None]).reshape(-1, 3)
+        far = (_to_mesh(q, q, skin) if len(tri) > 2000 else _to_skin(q, tri)).reshape(t.shape)
+        k, n = far.argmax(axis=1), np.arange(len(row))
+        np.maximum.at(out, row, far[n, k])
+        lo, hi = t[n, np.maximum(k - 1, 0)], t[n, np.minimum(k + 1, 8)]
+    return out
+
+
 def _to_mesh(a, b, thing):
     """Distance of segments to triangles; 0 inside a closed surface."""
     tri, tree, mid, rad = thing["tri"], thing["tree"], thing["mid"], thing["rad"]

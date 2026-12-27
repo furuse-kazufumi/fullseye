@@ -27,12 +27,15 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
     between the rows: what the parts can still move between two places that were asked is taken off.
     `leaving=` names pairs that touch at the start, a box and what it lies on: they are compared from the place where they have come
     apart, and the answer says where that was and whether they were pressed closer before.
-    A pair that never comes apart makes `complete` False, one that is pressed closer makes `gap_m` and `proved_m` negative.
+    A pair that never comes apart makes `complete` False. One that is pushed in while it touches makes `gap_m` and `proved_m` negative, also a pen
+    that starts with its point on the surface: the depth of the middle line counts. `pressed_capped` says that the depth is only the least
+    it can be, `slid_m` how far a pair moved while it stayed in touch.
   - `arm_gripper_clearance`: the same for fingers that open or close while the arm stands still.
   - `arm_free_path`: joint values from where the arm stands to a goal, or the cheapest of several, round the things in the way.
     What is found holds between the rows too; `not_found` is no proof that there is none. The same `seed` gives the same path.
     `max_rows` limits the search, `max_s` is a safety net; `why` says which of them stopped it. An arm that stands too near to
-    something may leave it, but only away from it: `start_gap_m`, `clear_from`.
+    something may leave it, but only away from it: `start_gap_m`, `clear_from`. An end that just has the clearance is accepted; the path is then
+    shown to 0.02 mm.
   - Example: `examples/arm_picks_box.py`, a UR5e with a Robotiq 2F-85 takes one box out of a jumble and carries it
     over a wall into a tray; `examples/arm_carries_bar.py`, a 300 mm bar goes through a gate narrower than it is long.
 

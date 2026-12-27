@@ -458,7 +458,7 @@ def test_r5_5_a_start_or_goal_on_the_very_edge():
         r = PL.arm_free_path(arm, a, b, clearance_m=.005, **kw)
         assert r["ok"], spare
         r = PL.arm_free_path(arm, b, a, clearance_m=.005, **kw)
-        assert r["ok"] if spare == 1e-4 else r["why"] == "goal"
+        assert r["ok"] if spare >= 0 else r["why"] == "goal"      # the 6th review: a way that is there is not refused
 
 
 def test_r5_2_the_back_of_a_thicker_finger_tip_is_enclosed(monkeypatch):
