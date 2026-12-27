@@ -67,6 +67,17 @@ def word(text, lang="en"):
 _READ = ("equation", "align", "alignat", "flalign", "eqnarray", "gather", "multline", "displaymath", "math")
 
 
+def _one_line(text):
+    """A ``multline`` as one formula: its own ``\\\\`` go, those of a matrix inside it stay."""
+    out, depth = [], 0
+    for part in re.split(r"(\\begin\{[^{}]*\}|\\end\{[^{}]*\}|\\\\(?:\*|(?=\s*\[))(?:\s*\[[^\]]*\])?|\\\\|\\shove(?:left|right)(?![A-Za-z])|\\.)", text, flags=re.S):
+        depth += part.startswith("\\begin{") - part.startswith("\\end{")
+        if depth == 0 and part.startswith("\\\\"):
+            part = " "
+        out.append("" if part.startswith("\\shove") else part)
+    return "".join(out).strip()
+
+
 def read_tex(source):
     """``(formulas, note)`` of a small ``.tex`` text: every ``\\[..\\]``, ``$$..$$`` and equation or align block; without any of them the whole text is one formula.
     ``note`` names every other environment and its line, so that nothing is left out in silence.     Nothing is run and no other file is read."""
@@ -94,6 +105,8 @@ def read_tex(source):
         if m[3] in ("align", "alignat", "flalign", "eqnarray", "gather"):
             name = "gathered" if m[3] == "gather" else "aligned"
             inside = "\\begin{%s} %s \\end{%s}" % (name, inside, name)
+        if m[3] == "multline":                                                            # 1 本の式を折っただけなので、つなぐ
+            inside = _one_line(inside)
         if inside:
             found.append(inside)
     if not found and (body or "\\documentclass" in source):
