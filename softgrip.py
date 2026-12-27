@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from softbody import _Body, _equilibrium
+from softbody import _check_gravity_unit, _Body, _equilibrium
 
 __all__ = ["soft_grip"]
 
@@ -54,8 +54,7 @@ def soft_grip(mesh, material, *, squeeze_mm, friction, axis=(1.0, 0.0, 0.0), gra
         raise ValueError("axis must be a direction (x, y, z)")
     if g.shape != (3,) or not np.all(np.isfinite(g)) or np.linalg.norm(g) == 0:
         raise ValueError("gravity_mm_s2 must be 3 finite numbers, not all 0")
-    if np.linalg.norm(g) < 100:
-        raise ValueError(f"gravity_mm_s2 of {np.linalg.norm(g):g} mm/s2 is 1/100 of the earth's or less; was it given in m/s2? 9.81 m/s2 = 9810 mm/s2")
+    _check_gravity_unit(g)
     a = a / np.linalg.norm(a)
     if abs(a @ g) > 1e-6 * np.linalg.norm(g):
         raise ValueError("axis must be level (at a right angle to gravity): with tilted fingers one of them carries the object")

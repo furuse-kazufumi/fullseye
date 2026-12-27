@@ -614,8 +614,7 @@ def _equilibrium(mesh, material, supports, loads, contacts, gravity_mm_s2, gravi
         g = np.asarray(gravity_mm_s2, float)
         if g.shape != (3,) or not np.all(np.isfinite(g)):
             raise ValueError("gravity_mm_s2 must be 3 finite numbers in mm/s2")
-        if 0 < np.linalg.norm(g) < 100:
-            raise ValueError(f"gravity_mm_s2 of {np.linalg.norm(g):g} mm/s2 is 1/100 of the earth's or less; was it given in m/s2? 9.81 m/s2 = 9810 mm/s2")
+        _check_gravity_unit(g)
         rho_g = material["density_kg_m3"] * 1e-9 * g * 1e-3      # kg/mm3 * mm/s2 = 1e-3 N/mm3
         f = np.einsum("mq,qa->ma", body.w, body.N)[..., None] * rho_g
         v = np.zeros(body.nd)
@@ -686,6 +685,13 @@ def _equilibrium(mesh, material, supports, loads, contacts, gravity_mm_s2, gravi
             "stable": neg == 0, "material": material,
             "volume_mm3": body.volume, "mean_displacement_mm": np.einsum("mq,qa,mai->i", body.w, body.N, u[body.T]) / body.volume,
             "nodes10_mm": x, "nodes10_rest_mm": body.X, "tets10": body.T, "pressure_unknown_mpa": z[3 * body.n:]}
+
+
+def _check_gravity_unit(g):
+    """Refuse only the earth's own value in m/s2; other small accelerations (a drop tower, a slow lift) are computed as given."""
+    size = float(np.linalg.norm(g))
+    if 9.7 <= size <= 9.9:
+        raise ValueError(f"gravity_mm_s2 of {size:g} mm/s2 is the value of the earth in m/s2; 9.81 m/s2 = 9810 mm/s2")
 
 
 def _check_held(body, held):
@@ -904,7 +910,7 @@ def _newton(body, sol, z0, zs, t, way, held, free, tol):
             ok = R1 is not None
             if ok:
                 r = norm(R1 - fext)
-                ref1 = max(ref, big, np.linalg.norm(R1[:nu3][held[:nu3]]))
+                ref1 = max(ref, big, np.linalg.norm(R1[:nu3][held[:nu3]]), 1e-14 * mu * size ** 2 / tol)     # a tiny load: down to the rounding
                 if it == 1 or r < (1 - 1e-4 * s) * last or r <= tol * ref1:
                     break
             if it == 1 and np.any(first):
@@ -916,7 +922,7 @@ def _newton(body, sol, z0, zs, t, way, held, free, tol):
         ref1 = max(ref, big, np.linalg.norm(R[:nu3][held[:nu3]]))
         if not way.touch:
             ref = ref1
-        if r <= tol * ref1:
+        if r <= max(tol * ref1, 1e-14 * mu * size ** 2):
             sol.load(A)
             return z, it
     raise _NoStep(f"Newton's method did not converge in {it} iterations")

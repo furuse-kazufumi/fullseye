@@ -396,3 +396,13 @@ def test_solid_mesh_says_or_avoids_material_in_a_void(edge):
     assert q["outside_mm3"] == pytest.approx(void, abs=0.1)
     assert q["missing_mm3"] == pytest.approx(1603 - q["volume_mm3"] + q["outside_mm3"], abs=1e-6)
     assert q["follows_surface"] == (not w) and (void < 0.3 or w)
+
+
+@pytest.mark.parametrize("a", [50.0, 1.0])
+def test_small_acceleration_is_computed_as_given(a):
+    from softgrip import soft_grip
+    m, mat = M.soft_box_mesh((10, 10, 10), (2, 2, 2)), rubber(density_kg_m3=1000.0)
+    r = S.soft_equilibrium(m, mat, [dict(where=near(2, 0), move_mm=(0, 0, 0))], gravity_mm_s2=(0, 0, -a))
+    assert r["reactions_n"][0] == pytest.approx([0, 0, 1e-6 * a], abs=1e-12 * a)          # 1 g
+    g = soft_grip(m, mat, squeeze_mm=0.2, friction=0.5, gravity_mm_s2=(0, 0, -a), steps=2)
+    assert g["holds"] and g["min_force_n"] == pytest.approx(1e-6 * a, rel=2.3e-10)
