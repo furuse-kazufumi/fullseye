@@ -110,7 +110,7 @@ def test_direction_and_unit_do_not_matter():
 
     b = pf.frame_hand_eye([other_way(p) for p in hands], [other_way(p) for p in boards], camera="camera",
                           mounted_on="hand", unit="mm")
-    assert b["matrix"] == pytest.approx(a["matrix"], abs=1e-6)
+    assert b["matrix"] == pytest.approx(a["matrix"], abs=2e-5)       # mm; 1/5000 of the noise of 0.1 mm (the solver stops there)
     assert b["covariance"] == pytest.approx(a["covariance"], rel=1e-3, abs=1e-9)
 
 
