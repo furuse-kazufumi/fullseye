@@ -10,6 +10,7 @@ import dropshape
 import liquidvessel
 import scalartransport
 import shallowwater
+import surfacegrow
 
 
 # ---- shallowwater: the budget starts from the depth given ----------------------------------------------------------
@@ -161,3 +162,22 @@ def test_less_than_one_period_is_still_refused():
     for k in range(12):
         with pytest.raises(ValueError, match="less than one period"):
             liquidvessel.slosh_period_fit(_slosh(180, 0.025, 6.0, 0.05, k * math.pi / 6), 0.025)
+
+
+# ---- surfacegrow: marks as deep as their circles, chatter that wraps at any angle, pieces across the edges ----------
+_CLEAN = {"part": "tool_marks", "pattern": "straight", "pass_jitter_um": 0.0, "chatter_um": 0.0, "wear_um": 0.0, "chips": 0}
+
+
+@pytest.mark.parametrize("ratio", [0.1, 0.9, 1.5, 1.98, 1.999])
+def test_a_cutting_profile_is_the_envelope_of_its_circles(ratio):
+    r = 100.0
+    s = surfacegrow.grow_surface([dict(_CLEAN, angle_deg=90.0, feed_um=ratio * r, nose_radius_um=r)], (8, 1600), 0.5)
+    x = np.arange(1600) * 0.5
+    want = np.full(x.size, np.inf)                                  # the lowest circle of radius r at each place
+    for k in range(-3, int(x[-1] / (ratio * r)) + 4):
+        inside = np.abs(x - k * ratio * r) < r
+        want[inside] = np.minimum(want[inside], r - np.sqrt(r * r - (x[inside] - k * ratio * r) ** 2))
+    got = s["height_um"][1]
+    assert np.abs((got - got.min()) - (want - want.min())).max() < 1e-9
+    check = [c for c in s["checks"] if c["part"] == "tool_marks"][0]
+    assert check["measured"] == pytest.approx(check["formula"], rel=1e-6)

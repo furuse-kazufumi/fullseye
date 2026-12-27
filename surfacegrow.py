@@ -455,10 +455,9 @@ def _cusp_field(u, f, r, jitter, chatter, t, wear_fn):
     for dk in (-1, 0, 1, 2):
         kk = k + dk
         d = u - kk * f
-        dd = np.minimum(np.abs(d), 0.999 * r)
-        z = r - np.sqrt(r * r - dd * dd) + wear_fn(d)
+        z = r - np.sqrt(np.maximum(r * r - d * d, 0.0)) + wear_fn(d)
         z = z + jitter(kk) + chatter(kk, t)
-        best = np.minimum(best, z)
+        best = np.where(np.abs(d) < r, np.minimum(best, z), best)     # beyond its circle a pass cuts nothing
     return best
 
 
