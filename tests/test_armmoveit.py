@@ -182,7 +182,7 @@ def test_the_scene_goes_there_and_back(monkeypatch):
     things |= {"tet": {"vertices": V @ T[:3, :3].T + T[:3, 3], "faces": np.array([[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]])},
                "dots": {"points": np.array([[.6, .1, .3], [.7, .1, .3]]), "radius_m": .02}, "tilted": {"box": (.1, .2, .3), "pose": T}}
     s = M.arm_scene_write(arm, things, E.HOME, leave_out=[("base", "table")])
-    r = M.arm_scene_read(json.loads(json.dumps(s["scene"])))
+    r = M.arm_scene_read(json.loads(json.dumps(s["msg"])))
     assert r["unread"] == () and set(r["things"]) == set(things) and r["q_rad"] == pytest.approx(E.HOME, rel=1e-15)
     a, b = (AP.arm_clearance({**arm, "attached": {}}, E.HOME, things=t, leave_out=[("base", "table")])["each"] for t in (things, r["things"]))
     assert {k: v["gap_m"] for k, v in a.items()} == pytest.approx({k: v["gap_m"] for k, v in b.items()}, abs=1e-12)
@@ -191,7 +191,7 @@ def test_the_scene_goes_there_and_back(monkeypatch):
     text = M.arm_urdf_write(arm)["urdf"]               # the place of the part in the world, from the files alone
     assert np.allclose(_independent_fk(text, x["link"], r["q_rad"]) @ x["pose"], AC.arm_release(arm, {}, "box", E.HOME)["things"]["box"]["pose"], atol=1e-12)
     links = {e.get("name") for e in ET.fromstring(text).findall("link")}
-    assert set(s["scene"]["allowed_collision_matrix"]["entry_names"]) - links == {*things, "box"}
+    assert set(s["msg"]["allowed_collision_matrix"]["entry_names"]) - links == {*things, "box"}
     assert ("base_link", "table") in r["allowed"] and ("link_1", "link_2") in r["allowed"] and ("link_1", "link_3") not in r["allowed"]
 
 
@@ -203,7 +203,7 @@ def test_the_example_agrees_with_itself(monkeypatch):
 
 def test_wrong_units_in_a_scene_are_said(monkeypatch):
     E, arm, things = _cell(monkeypatch)
-    s = M.arm_scene_write(arm, things, E.HOME)["scene"]
+    s = M.arm_scene_write(arm, things, E.HOME)["msg"]
     deg, mm = json.loads(json.dumps(s)), json.loads(json.dumps(s))
     p = deg["robot_state"]["joint_state"]
     p["position"] = [x * DEG for x in p["position"]]
@@ -244,9 +244,25 @@ def test_a_plane_of_the_message_is_turned_and_moved_right():
 
 def test_the_scene_for_an_arm_from_a_file_names_its_own_tip_link():
     arm = AK.arm_from_urdf(REAL, tip_link="e")
-    s = M.arm_scene_write(arm, {"b x": {"box": (.1, .1, .1), "pose": np.eye(4)}}, [.1, .2])["scene"]
+    s = M.arm_scene_write(arm, {"b x": {"box": (.1, .1, .1), "pose": np.eye(4)}}, [.1, .2])["msg"]
     assert s["robot_state"]["joint_state"]["name"] == ["j 1", "j2"] and s["allowed_collision_matrix"]["entry_names"] == []
     with pytest.raises(ValueError, match="same name"):
         M.arm_scene_write(AK.arm_preset(), {"link_1": {"box": (.1, .1, .1), "pose": np.eye(4)}})
     with pytest.raises(ValueError, match="radius_m"):
         M.arm_scene_write(arm, {"c": {"points": np.zeros((2, 3))}})
+
+
+def test_the_form_is_that_of_the_other_messages(monkeypatch):
+    E, arm, things = _cell(monkeypatch)
+    m = M.arm_scene_write(arm, things, E.HOME)
+    assert set(m) == {"type", "msg", "notes"} and m["type"] == "moveit_msgs/msg/PlanningScene"
+    whole, bare = M.arm_scene_read(m), M.arm_scene_read(m["msg"])
+    assert whole["allowed"] == bare["allowed"] and set(whole["things"]) == set(bare["things"]) == set(things) and whole["unread"] == ()
+    with pytest.raises(ValueError, match="not a PlanningScene"):
+        M.arm_scene_read({"type": "sensor_msgs/msg/Image", "msg": {}})
+    ros = pytest.importorskip("bridge_ros")            # branch feat/bridges
+    back = ros.ros_from_text(ros.ros_text(m, "/planning_scene"))
+    assert back["msg"] == json.loads(json.dumps(m["msg"])) and set(M.arm_scene_read(back)["things"]) == set(things)
+    names = M.arm_urdf_write(arm)["joint_names"]
+    path = ros.ros_message({"joints": names, "positions": [E.HOME, E.HOME + .1], "times": [0, 1]}, "JointTrajectory", frame_id="world", angle="rad")
+    assert tuple(path["msg"]["joint_names"]) == M.arm_scene_read(m)["joint_names"]

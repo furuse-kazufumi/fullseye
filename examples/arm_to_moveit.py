@@ -43,7 +43,7 @@ def cell() -> tuple:
 def there_and_back(arm: dict, things: dict) -> dict:
     files = arm_urdf_write(arm, states={"home": HOME})
     sent = arm_scene_write(arm, things, HOME, leave_out=[("base", "table")])
-    text = json.dumps(sent["scene"])
+    text = json.dumps(sent["msg"])
     again, said = arm_from_urdf(files["urdf"], tip_link="tip"), arm_srdf_read(files["srdf"])
     scene = arm_scene_read(json.loads(text))
     q = np.random.default_rng(0).uniform(-3, 3, (1000, arm["n"])) * [1, 1, .9, 1, 1, 1]

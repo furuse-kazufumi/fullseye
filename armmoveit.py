@@ -24,6 +24,7 @@ __all__ = ["arm_urdf_write", "arm_srdf_read", "arm_scene_write", "arm_scene_read
 PROVISIONAL = tuple(__all__)
 
 _BOX, _SPHERE, _CYLINDER = 1, 2, 3                    # shape_msgs/SolidPrimitive
+_SCENE = "moveit_msgs/msg/PlanningScene"
 _SIDES = 64                                            # of the prism that stands for a cylinder
 
 
@@ -57,6 +58,10 @@ def _rpy(R: np.ndarray) -> tuple:
     c, s = math.cos(y), math.sin(y)
     p = math.atan2(-R[2, 0], c * R[0, 0] + s * R[1, 0])
     return math.atan2(s * R[0, 2] - c * R[1, 2], c * R[1, 1] - s * R[0, 1]), p, y
+
+
+def _header(frame: str) -> dict:
+    return {"stamp": {"sec": 0, "nanosec": 0}, "frame_id": frame}
 
 
 def _pose_to(T: np.ndarray) -> dict:
@@ -289,7 +294,7 @@ def _object(name: str, x: Mapping, frame: str, pose=None) -> tuple[dict, list]:
         x = {**x, "pose": pose} if "box" in x else x
     c, notes = _check_things({name: x})[0][name], []
     where = np.eye(4) if pose is None else pose
-    o = {"header": {"frame_id": frame}, "id": name, "pose": _pose_to(where), "primitives": [], "primitive_poses": [], "meshes": [], "mesh_poses": [],
+    o = {"header": _header(frame), "id": name, "pose": _pose_to(where), "primitives": [], "primitive_poses": [], "meshes": [], "mesh_poses": [],
          "planes": [], "plane_poses": [], "subframe_names": [], "subframe_poses": [], "operation": 0}
     here = _pose_to(np.eye(4))
     if c["kind"] == "box":
@@ -319,7 +324,7 @@ def _object(name: str, x: Mapping, frame: str, pose=None) -> tuple[dict, list]:
 def arm_scene_write(arm: dict, things=None, q_rad=None, *, leave_out=(), frame: str = "world") -> dict:
     """The things around the arm and what it holds, in the fields of MoveIt's ``PlanningScene`` message (a dict of plain numbers).
 
-    ``json.dumps`` of ``scene`` is also YAML, for example for ``ros2 topic pub --once /planning_scene moveit_msgs/msg/PlanningScene``. ``things`` as in
+    ``json.dumps`` of ``msg`` is also YAML, for example for ``ros2 topic pub --once /planning_scene moveit_msgs/msg/PlanningScene``. ``things`` as in
     ``arm_clearance``; ``frame`` is the frame they are given in. ``q_rad`` is where the arm stands. ``leave_out``: pairs (part, thing) that may touch.
     It belongs to the URDF of :func:`arm_urdf_write`, whose links it names; for an arm of ``arm_from_urdf`` to the original file, of which only the tip
     link is known here.
@@ -327,7 +332,9 @@ def arm_scene_write(arm: dict, things=None, q_rad=None, *, leave_out=(), frame: 
     A held part (``arm_attach``) becomes an attached object at the flange with ``touch_links``: what it was allowed to touch. The scene is a change
     (``is_diff``) that adds; the allowed pairs in it are complete, since MoveIt puts them in place of its own.
 
-    Returned: ``scene`` and ``notes`` with what the message does not say (room for slip, for example)."""
+    Returned: ``type``, ``msg`` (the message) and ``notes`` with what the message does not say (room for slip, for example): the form of ``ros_message``, so
+    ``ros_text`` sends it on. A path of joint angles is a message of its own: ``ros_message(..., "JointTrajectory")`` with the ``joint_names`` of
+    :func:`arm_urdf_write`."""
     from armcell import _by_name
     _check_arm(arm)
     things = {} if things is None else things
@@ -384,14 +391,14 @@ def arm_scene_write(arm: dict, things=None, q_rad=None, *, leave_out=(), frame: 
         acm.update(entry_names=names, entry_values=[{"enabled": r} for r in ok.tolist()])
     elif pairs:
         notes.append("not written, since the links between are not known here: may touch %s" % sorted(pairs))
-    state = {"joint_state": {"header": {"frame_id": frame}, "name": [], "position": [], "velocity": [], "effort": []},
+    state = {"joint_state": {"header": _header(frame), "name": [], "position": [], "velocity": [], "effort": []},
              "attached_collision_objects": held, "is_diff": True}
     if q_rad is not None:
         q = _finite("q_rad", q_rad, (arm["n"],))
         state["joint_state"].update(name=list(k["joints"]) if own else list(arm["joint_names"]), position=q.tolist())
     elif held:
         notes.append("no q_rad: the held part goes to wherever the robot stands")
-    return {"scene": {"name": "fullseye", "robot_model_name": _namer()(arm.get("name", "arm")) if own else arm["name"], "robot_state": state,
+    return {"type": _SCENE, "msg": {"name": "fullseye", "robot_model_name": _namer()(arm.get("name", "arm")) if own else arm["name"], "robot_state": state,
                       "allowed_collision_matrix": acm, "world": {"collision_objects": objects}, "is_diff": True}, "notes": notes}
 
 
@@ -483,6 +490,8 @@ def _filled(x) -> bool:
 def arm_scene_read(scene, *, frame: str = "world") -> dict:
     """What a ``PlanningScene`` message says (a dict, for example from ``json.load``), as ``things`` for ``arm_clearance`` and held parts.
 
+    ``scene`` is the message itself or, as from :func:`arm_scene_write` and ``ros_from_text``, a dict with ``type`` and ``msg``.
+
     Returned: ``things``; ``attached`` (name -> ``shape``, ``pose`` as seen from the link, ``link``, ``touch`` = names of links); ``q_rad`` with ``joint_names``
     (None if not given); ``allowed``, the pairs that may touch; ``unread``, everything that is filled in but not understood, by name; ``notes``. An
     object of several shapes gives several things, ``name/1``, ``name/2`` ... A held part goes to the arm with
@@ -492,6 +501,10 @@ def arm_scene_read(scene, *, frame: str = "world") -> dict:
     ``unread`` before a gap is believed. Cylinders become prisms round them; cones and octomaps are not read. Values that look like mm or degrees are
     named in ``notes``."""
     scene = _map("arm_scene_read: scene", scene)
+    if "msg" in scene:
+        if scene.get("type", _SCENE) not in (_SCENE, "moveit_msgs/PlanningScene"):
+            raise ValueError("arm_scene_read: the message is a %r, not a PlanningScene" % (scene["type"],))
+        scene = _map("arm_scene_read: msg", scene["msg"])
     unread, notes = [], []
 
     def rest(what, x, kind):

@@ -4390,7 +4390,7 @@ def _b_arm(kind):
             if kind == "srdf":
                 return [AM.arm_urdf_write(arm)["srdf"]], {}
             cell = {"part": {"box": (0.05, 0.2, 0.05), "pose": tip}}
-            return ([arm], {}) if kind == "urdf_write" else ([arm, cell, q], {}) if kind == "scene" else ([AM.arm_scene_write(arm, cell, q)["scene"]], {})
+            return ([arm], {}) if kind == "urdf_write" else ([arm, cell, q], {}) if kind == "scene" else ([AM.arm_scene_write(arm, cell, q)["msg"]], {})
         if kind == "fingers":
             stages = [{"finger": ((x, 0, -0.08), (x, 0, 0), 0.01)} for x in (0.05, 0.02)]
             return [arm, q, stages], {"floor_z_m": 0.0}
