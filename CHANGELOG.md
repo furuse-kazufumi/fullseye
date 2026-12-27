@@ -102,6 +102,13 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   image, and `z_trend` is about 2.3 (below 0.08 for noise alone; a 20 x 20 px defect leaves it at 0.10). Every other
   value is the same as before.
 
+### `wet_surface_appearance`: `n_body` for a body with a smooth surface of its own
+
+- The darkening formula is for a bare, rough or porous surface. For plastic, glaze or paint pass `n_body`, the
+  index of its surface: the diffuse part then follows Saunderson's correction with Fresnel layers. Plastic of
+  n = 1.49 at 45 degrees under 100 um of water: wet / dry 1.02 to 1.04 with `n_body=1.49`, where the formula for a
+  bare surface gives 0.52 to 0.82. Without `n_body` every value is the same as before.
+
 ## 1.3.5 — 2026-12-27
 
 ### Defaults that changed since 1.3.4
