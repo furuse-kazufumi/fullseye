@@ -15,7 +15,8 @@ centres are whole numbers. Directions are in degrees, 0 to the right and positiv
 HALCON's ``orientation_xld`` (in radians there); ``blob_features`` turns the other way.
 
 A value that does not exist is ``nan`` and never a stand-in number: an open contour has no area. ``closed`` means that
-the last point repeats the first one; ``close_gap`` allows a gap between the ends (in pixels), and ``close_gap=inf``
+the last point repeats the first one (up to the rounding of float64); ``close_gap`` allows a gap between the ends (in
+pixels), and ``close_gap=inf``
 closes everything.
 """
 from __future__ import annotations
@@ -209,10 +210,10 @@ class _One:
     """One contour. ``p``: the points without a repeated end."""
 
     def __init__(self, a, close_gap, shape):
-        from contours_xld import _closing_point_repeated
         self.a, self.shape = a, shape
         self.gap = float(np.hypot(*(a[-1] - a[0]))) if len(a) else math.nan
-        repeated = len(a) > 2 and _closing_point_repeated(a)
+        # the same point up to the rounding of float64 (a circle through cos(2 pi)); any real gap is close_gap's to allow
+        repeated = len(a) > 2 and self.gap <= 8.0 * np.finfo(np.float64).eps * float(np.abs(a).max())
         self.p = a[:-1] if repeated else a
         self.closed = len(self.p) >= 3 and (repeated or self.gap <= close_gap)
         self._box = None

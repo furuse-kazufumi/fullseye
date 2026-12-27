@@ -37,6 +37,14 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `signal_verdict`, `signal_result`: a write that fails | the error of the connection; "ok" could stay high | nothing new goes high and "ok" is set low; `DeviceError` (the first error is its `__cause__`) says when "ok" may still be high |
 | `signal_result(io, "NG")`, a Verdict, a dict, a list, NaN | the line of a good part | both lines low, then `ValueError` |
 | `signal_verdict` with another state on the line of "ok"; `signal_result` with `pass_pin == fail_pin` | accepted | all lines low, then `ValueError` |
+| `detect_shapes`, `shapes_relations`: `equal_size`, and the "same size" that grids, rows and circles of holes need | sizes up to 2 x `tol_px` apart | no two members more than `tol_px` apart |
+| the same: a grid with two shapes in one place and an empty place | a complete grid | no grid |
+| the same: `area` and centre of a polygon or a closed profile | of the traced edge | of the vertices or segments in the row (measured: up to 0.33 px2 and 0.009 px apart) |
+| `detect_shapes`, a picture whose values are far below 1 (contrast under 1e-9) | no shapes; grey levels rounded to 0 | the same shapes as at contrast 1, grey levels keep their digits; flat means a range up to 1e-9 of the largest value, or up to 1e-15 |
+| `shapes_drawing`, `shapes_text`, `annotate_shapes`: a table edited by hand | the drawing in mm still grouped unequal diameters; moved shapes kept the old pitch | a relation that no longer holds is left out, one that still holds has its present values |
+| `shapes_image` | an eighth of a pixel in height; a circle as straight pieces of 1 px; a partly overlapping shape without `fill` could erase | the exact area in every pixel; only a shape that lies wholly inside another is a hole |
+| `shapes_drawing`: origin and frame with circles, ellipses and arcs | from points on the outline, up to 0.03 px off | from the true ends of the curves |
+| `blob_features`, regions window: `solidity` of pixels on one line with gaps | 1 | pixels / places on the line between the ends |
 
 ### Finding an object that is only partly visible
 
@@ -95,6 +103,16 @@ guess. A different object whose visible part looks alike can still be reported a
   (`euclidean_cluster`, point clouds).
 - A million points in 8 groups took 1 to 4 s with k-means and 1 to 6 s by density, with at most 0.8 GB more memory.
   `docs/GROUPING.md` lists the older ops that make groups and what each is for. Example: `examples/group_parts.py`.
+
+### Shapes, contours and conditions: found in the review before the release
+
+- `shapes_relations` after an edit by hand: area, centre, extents, number of sides, the `segments` of a rectangle and the ends of an
+  arc follow the row. `rms_px`, `coverage`, `certainty`, the grey levels and `within` stay as they were measured.
+- `select_rows`: a column of whole numbers with a missing entry (`None` or `nan` in a list) stays whole, so labels above 2**53 are
+  told apart, also by `near`, `like` and `nearest`. At equal distance `nearest(row, n, ...)` ranks the sample row first, then the lower row.
+- `contour_features`, `contour_select`: `closed` with `close_gap=0` means the last point repeats the first; only the rounding of
+  float64 is allowed (before: a gap of up to 1e-6 of the contour's size).
+- `object_table`: `solidity` of pixels on one line counts the gaps; `hue_spread` is 1, not nan, when the hues cancel out.
 
 ### Every feature of every region in one table, and the choice by any of them
 

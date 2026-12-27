@@ -288,7 +288,7 @@ class RegionRuns:
         nr, nc = r[_next(first, count)], c[_next(first, count)]
         twice = np.abs(np.add.reduceat(r * nc - nr * c, first))
         rim = np.add.reduceat(np.gcd(np.abs(nr - r), np.abs(nc - c)), first)
-        return np.where(twice == 0, self.area, (twice + rim) / 2.0 + 1)
+        return (twice + rim) / 2.0 + 1                     # pixels on one line: the way there and back counts it twice
 
     @cached_property
     def hull_area(self) -> np.ndarray:
