@@ -108,6 +108,24 @@ The field, the board and the histograms show one and the same condition. What is
 changed. The field also takes the headings in the language of the window, `かつ`, `and`, `&&`, `≥`, full-width signs, and `+ - * /` and `abs()`; what is copied has the
 English names. One reader, `selectcond.py`, reads the conditions of the window and of the commands, Python and MCP.
 
+### Choose by overlap
+
+Right mouse button, "Choose by overlap": take the selected regions as the reference area, or draw a rectangle, a circle (from its middle) or an outline in the picture, and
+keep what overlaps it, what lies completely in it, or what does not overlap it. The condition gets `pattern_overlap > 0`, `pattern_overlap_share == 1` or
+`pattern_overlap == 0`; the rest of it stays. The table gets the two columns: pixels in the area, and their share of the region. The area is a dashed line in the picture
+(a box around regions).
+
+| Command (`windows("do", NAME, what=...)`), option `pattern=` without the last word | |
+|---|---|
+| `pattern rect 10,20,300,200 overlap` | first column, first row, width, height |
+| `pattern circle 120,80,40 inside` | centre and radius |
+| `pattern polygon 10,10 90,15 50,80 apart` | corners; several areas with `;` between them |
+| `pattern regions 3,7 overlap` | the regions 3 and 7 themselves stay, too: they overlap themselves |
+| `pattern off` | removes the area, the two columns and what the condition said about them |
+
+A region that only stands beside the area, without a common pixel, does not overlap it. In a label image regions never overlap each other; with masks or lists of regions that
+do, every region is counted with all its pixels. The numbers are those of `object_table(regions, pattern=mask)`, and `object_select` takes the same condition.
+
 ### The span in a histogram
 
 | Mouse | What it does |

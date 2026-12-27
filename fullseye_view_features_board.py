@@ -626,7 +626,7 @@ def parts(QtWidgets, QtGui, QtCore, colour):
                     top.setFont(0, bold)
                     top.setForeground(0, colour("title"))
                 span = "%s – %s %s" % (row["low"], row["high"], row["unit"] if row["unit"] != "grey" else word("grey")) if row["low"] is not None else (
-                    word("needs a picture") if not row["there"] else "–")
+                    word("needs an area" if row["group"] == "pattern" else "needs a picture") if not row["there"] else "–")
                 item = QtWidgets.QTreeWidgetItem(top, [row["title"], row["key"], span.strip(), *([word("turning " + row["turning"]) if row["turning"] else ""] if turns else []), row["meaning"]])
                 item.setData(0, Qt.ItemDataRole.UserRole, row["key"])
                 for k in range(len(heads)):

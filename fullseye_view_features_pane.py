@@ -19,15 +19,16 @@ import fullseye_view_choice
 import fullseye_view_conditions as conditions
 import fullseye_view_features_board
 import fullseye_view_spoken as spoken
+from fullseye_view_pattern import text_of as pattern_text
 import studio_theme
 from fullseye_view_overlays import Overlays
 from fullseye_view_features_model import DRAWN, HELP, KIND, NUMBERS, SELECTED_COLOUR, SETS, FeatureModel
-from fullseye_view_features_words import word
+from fullseye_view_features_words import language, word
 from fullseye_view_widget import _numbers, _with_text, _zoom, cross, eight_bit, icon, qimage, to_clipboard
 
 LOOK_LEAST = 24                                                  # a region smaller than this on the screen is enlarged when it is looked at
 NUMBERS_MOST, NUMBERS_ALL, NUMBERS_SURE = 400, 2000, 20          # numbers drawn in one picture: automatic, all; selected ones that are always there
-ASKED = ("where", "limits", "columns", "order", "only", "select", "numbers", "regions")      # wishes of a call: they count once
+ASKED = ("pattern", "where", "limits", "columns", "order", "only", "select", "numbers", "regions")      # wishes of a call: they count once
 
 NUMBER_WORDS = {"auto": "numbers auto", "on": "numbers on", "off": "numbers off"}      # the words for each state
 DRAWN_WORDS = {"outline": "regions outline", "fill": "regions fill", "off": "regions off"}
@@ -234,6 +235,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
         painted = QtCore.Signal()
         view_changed = QtCore.Signal()
         clicked = QtCore.Signal(int, int, str)                   # pixel, how: set or toggle; -1, -1 outside of the picture
+        sketched = QtCore.Signal(str, object)                    # kind and numbers of a drawn area; empty when it is given up
         framed = QtCore.Signal(object, str)
         escaped = QtCore.Signal()                                # Esc: back to the tool that moves the picture
         tool = "move"                                            # move, pick or frame: what dragging does
@@ -245,6 +247,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.dense, self._cells = False, None                # regions smaller than a point of the screen are drawn as a density
             self.cursor = self.meant = None                      # (x, y) under the mouse; of the right click whose menu is open
             self._press = self._from = self._band = None
+            self.sketch, self._line = None, []                   # "rect", "circle" or "free" while the reference area is drawn; its points
             self._levels, self._cross = [], (0, None)
             self._rough = False                                  # while the picture moves on a dense screen, half of its pixels are enough
             self._still = QtCore.QTimer(self, singleShot=True, interval=120)
@@ -673,6 +676,50 @@ def pane_class(QtWidgets, QtGui, QtCore):
             if self._band is not None and not self.bare:
                 pen.setPen(QtGui.QPen(magenta, 1, Qt.PenStyle.DashLine))
                 pen.drawRect(QtCore.QRect(self._press, self._band).normalized())
+            if not self.bare:
+                self._draw_pattern(pen)
+
+        def _draw_pattern(self, pen):
+            """The reference area: a dashed line in black and white, seen on every picture. While it is drawn, what is drawn so far."""
+            path = QtGui.QPainterPath()
+            if self._line:
+                self._add_shape(path, *self._sketched())
+            elif self.model.pattern is not None:
+                for kind, v in self.model.pattern["shapes"]:
+                    if kind != "regions":
+                        self._add_shape(path, kind, v)
+                    else:
+                        for n in v:
+                            x, y, wide, high = self.model.box(int(np.flatnonzero(self.model.numbers == n)[0]))
+                            self._add_shape(path, "rect", (x - 2 / self.scale, y - 2 / self.scale, wide + 4 / self.scale, high + 4 / self.scale))
+            if path.isEmpty():
+                return
+            pen.setRenderHint(Antialias, True)
+            pen.setBrush(Qt.BrushStyle.NoBrush)
+            pen.setPen(QtGui.QPen(QtGui.QColor("black"), 3))
+            pen.drawPath(path)
+            pen.setPen(QtGui.QPen(QtGui.QColor("white"), 1.6, Qt.PenStyle.DashLine))
+            pen.drawPath(path)
+            pen.setRenderHint(Antialias, False)
+
+        def _add_shape(self, path, kind, v):
+            if kind == "rect":
+                path.addRect(QtCore.QRectF(QtCore.QPointF(*self.to_widget(v[0], v[1])), QtCore.QPointF(*self.to_widget(v[0] + v[2], v[1] + v[3]))))
+            elif kind == "circle":                               # 0 is the middle of the first pixel, half a pixel from the edge of the picture
+                path.addEllipse(QtCore.QPointF(*self.to_widget(v[0] + 0.5, v[1] + 0.5)), v[2] * self.scale, v[2] * self.scale)
+            else:
+                path.addPolygon(QtGui.QPolygonF([QtCore.QPointF(*self.to_widget(x + 0.5, y + 0.5)) for x, y in zip(v[::2], v[1::2])]))
+                path.closeSubpath()
+
+        def _sketched(self):
+            """``(kind, numbers)`` of what the mouse has drawn, in pixels of the picture."""
+            (x0, y0), (x1, y1) = (self.to_picture(p) for p in (self._line[0], self._line[-1]))
+            if self.sketch == "rect":
+                left, top = math.floor(min(x0, x1)), math.floor(min(y0, y1))
+                return "rect", (left, top, math.ceil(max(x0, x1)) - left, math.ceil(max(y0, y1)) - top)
+            if self.sketch == "circle":                          # from the middle outwards
+                return "circle", (x0 - 0.5, y0 - 0.5, math.hypot(x1 - x0, y1 - y0))
+            return "polygon", tuple(c - 0.5 for p in self._line for c in self.to_picture(p))
 
         # -- mouse and keys -------------------------------------------------------------------- #
         def point_at(self, position):
@@ -695,6 +742,9 @@ def pane_class(QtWidgets, QtGui, QtCore):
         def mousePressEvent(self, event):
             if self.model is None or event.button() != Mouse.LeftButton:
                 return
+            if self.sketch:
+                self._line = [event.position().toPoint()]
+                return
             self._press = event.position().toPoint()
             if event.modifiers() & Mod.ShiftModifier or self.tool == "frame":
                 self._band = self._press
@@ -703,6 +753,13 @@ def pane_class(QtWidgets, QtGui, QtCore):
             if self.model is None:
                 return
             here = event.position().toPoint()
+            if self._line:
+                if self.sketch != "free":
+                    self._line[1:] = [here]
+                elif (here - self._line[-1]).manhattanLength() >= 3 and len(self._line) < 4000:
+                    self._line.append(here)
+                self.update()
+                return
             if self._band is not None:
                 self._band = here
                 self.update()
@@ -722,6 +779,15 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.view_changed.emit()
 
         def mouseReleaseEvent(self, event):
+            if self._line and event.button() == Mouse.LeftButton:
+                box = QtGui.QPolygon(self._line).boundingRect()
+                drawn = self._sketched() if max(box.width(), box.height()) > 4 and len(self._line) > (2 if self.sketch == "free" else 1) else None
+                self._line = []
+                if drawn:                                        # a click alone draws nothing, and the tool stays
+                    self.sketch = None
+                    self.sketched.emit(*drawn)
+                self.update()
+                return
             here, press, band, dragged = event.position().toPoint(), self._press, self._band, self._from is not None
             self._press = self._from = self._band = None
             if self.model is None or press is None or event.button() != Mouse.LeftButton:
@@ -767,7 +833,11 @@ def pane_class(QtWidgets, QtGui, QtCore):
         def keyPressEvent(self, event):
             keys = {Key.Key_Plus: lambda: self.zoom(1.25), Key.Key_Equal: lambda: self.zoom(1.25), Key.Key_Minus: lambda: self.zoom(0.8),
                     Key.Key_0: self.fit, Key.Key_1: self.reset_zoom}
-            if event.key() == Key.Key_Escape and self._band is not None:
+            if event.key() == Key.Key_Escape and self.sketch:
+                self.sketch, self._line = None, []               # nothing is drawn, the area of before stays
+                self.sketched.emit("", ())
+                self.update()
+            elif event.key() == Key.Key_Escape and self._band is not None:
                 self._press = self._from = self._band = None     # the rectangle is given up, the selection stays
                 self.update()
             elif event.key() == Key.Key_Escape and self.tool != "move":
@@ -1367,6 +1437,9 @@ def pane_class(QtWidgets, QtGui, QtCore):
             layout = QtWidgets.QVBoxLayout(self)
             layout.setContentsMargins(0, 0, 0, 0)
             layout.setSpacing(0)
+            app = QtWidgets.QApplication.instance()
+            if app is not None and not app.styleSheet():         # in a program without our colours: else the letters of the system, black on dark
+                self.setStyleSheet(studio_theme.build_qss(lang=language(), text_px=self.fontMetrics().height()))
             self.board, self.names = board_parts.Board(self), board_parts.Names(self)
             self.hints, self.closer = board_parts.Hints(self), board_parts.Closer(self)
             self.board.hide()
@@ -1387,6 +1460,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.canvas.view_changed.connect(self._say_where)
             self.canvas.clicked.connect(self._picture_clicked)
             self.canvas.escaped.connect(lambda: self.use_tool("move"))
+            self.canvas.sketched.connect(self._pattern_drawn)
             self.canvas.framed.connect(lambda area, how: self._chosen(lambda: self.model.select_area(*area, how)))
             self.table.clicked.connect(self._row_clicked)
             self.table.looked.connect(self.look)
@@ -1550,6 +1624,64 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.canvas.setCursor({"move": Qt.CursorShape.OpenHandCursor, "pick": Qt.CursorShape.PointingHandCursor, "frame": Qt.CursorShape.CrossCursor}[name])
             self.actions_by_name["tool_" + name].setChecked(True)
 
+        # -- the reference area ------------------------------------------------------------------- #
+        def _pattern_ways(self, menu, text=None):
+            """The three things that can be asked, in *menu*, for the area *text* or the one that is there."""
+            for way, words in (("overlap", "Only what overlaps it"), ("inside", "Only what lies completely in it"), ("apart", "Only what does not overlap it")):
+                action = menu.addAction(word(words))
+                action.setEnabled(text is not None or self.model.pattern is not None)
+                action.triggered.connect(lambda _checked=False, w=way: self._by_pattern(text, w))
+
+        def _pattern_menu(self):
+            """Choose by overlap: with the selected regions, or with an area that is drawn."""
+            menu, model = QtWidgets.QMenu(word("Choose by overlap"), self), self.model
+            chosen = model.numbers[model.selected].tolist()
+            if chosen:
+                part = menu.addMenu(word("With the selected regions ({})").format(len(chosen)))
+                self._pattern_ways(part, "regions " + ",".join(map(str, chosen)))
+            for kind, words in (("rect", "Draw a rectangle"), ("circle", "Draw a circle from its middle"), ("free", "Draw an outline")):
+                menu.addAction(word(words)).triggered.connect(lambda _checked=False, k=kind: self.draw_pattern(k))
+            menu.addSeparator()
+            self._pattern_ways(menu)
+            off = menu.addAction(word("Remove the reference area"))
+            off.setEnabled(model.pattern is not None)
+            off.triggered.connect(lambda _checked=False: self._by_pattern("off"))
+            action = QtGui.QAction(word("Choose by overlap"), self)
+            action.setMenu(menu)
+            return action
+
+        def draw_pattern(self, kind):
+            """The next drag in the picture draws the reference area: rect, circle or free. Esc gives up."""
+            if kind not in ("rect", "circle", "free"):
+                raise ValueError("the area is drawn as rect, circle or free, not %r" % (kind,))
+            self.canvas.sketch = kind
+            self.canvas.setFocus(Qt.FocusReason.OtherFocusReason)
+            self.status.emit(word("Drag in the picture; Esc gives up"))
+
+        def _pattern_drawn(self, kind, numbers):
+            if not kind:
+                self._say_where()
+                return
+            text = pattern_text([(kind, numbers)])
+            if not self._by_pattern(text):
+                return
+            menu = QtWidgets.QMenu(self)                         # what to do with it; closing the menu leaves only the two columns
+            menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+            self._pattern_ways(menu)
+            menu.popup(QtGui.QCursor.pos())
+            self.asked = menu
+
+        def _by_pattern(self, text=None, way=None):
+            try:
+                self.model.run("pattern " + " ".join(filter(None, (text, way))))
+            except ValueError as exc:
+                self.said.emit(str(exc))
+                return False
+            self._show_condition()
+            self._refresh()
+            self.condition_changed.emit(str(self.model.condition))
+            return True
+
         def _two(self, name):
             """The drawing of a tool, and the filled one, dark on the bright button, for when it is on."""
             look = icon(QtGui, QtCore, name)
@@ -1581,7 +1713,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             columns = QtGui.QAction(word("Columns"), self)
             columns.setMenu(self.columns_menu())
             return [*found, a["copy"], a["copy_picture"], a["copy_csv"], a["copy_csv_all"], a["copy_json"], a["copy_command"], None, a["board"], a["names"], a["select"], a["limits"], a["clear"],
-                    a["keep_sample"], a["drop_sample"], a["no_samples"],
+                    self._pattern_menu(), a["keep_sample"], a["drop_sample"], a["no_samples"],
                     None, columns, a["head_names"], a["only"], a["only_selected"], a["gather"], a["numbers"], a["regions"], a["below"], a["fit"], a["actual_size"], None, a["save"]]
 
         def data(self):
@@ -1724,7 +1856,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 self.set_view(*model.wanted_view)
             if verb in ("look", "select") and model.anchor >= 0 and model.selected[model.anchor]:
                 self.table.reveal(model.anchor)
-            if verb in ("where", "range"):
+            if verb in ("where", "range", "pattern"):
                 self._show_condition()
             elif verb in ("sort", "gather"):
                 self._sorted()

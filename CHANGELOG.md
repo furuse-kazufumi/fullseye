@@ -5,6 +5,21 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## Unreleased (1.3.7)
+
+### Choose regions by overlap
+
+Regions window: right mouse button, "Choose by overlap". Keep the regions that overlap the selected ones, a rectangle, a circle or an outline drawn in the picture; those
+that lie completely in it; or those that do not overlap it. The table shows the common pixels and their share of the region (`pattern_overlap`,
+`pattern_overlap_share`, the names of `object_table`), and both can be used in every condition. Regions that lie over each other are counted with all their pixels.
+The same from programs: `windows("do", NAME, what="pattern rect 10,20,300,200 overlap")` and the option `pattern=` of `show`. The field takes 枠に重なる物 and "inside the area".
+Details: `docs/WINDOW_KINDS.md`.
+
+### Fixed
+
+- The table of regions inside a program with its own dark colours, without the style of Fullseye: buttons and lines of text were black on dark. The windows of
+  `show` were not affected.
+
 ## Unreleased (1.3.6)
 
 ### Defaults that changed since 1.3.5

@@ -6,6 +6,8 @@ the viewer (and wherever a program wants the table): it holds what the person or
 in the window is a method here, and ``run`` takes the same as one line of text::
 
     where area > 200 and circularity > 0.8      condition; "where" alone removes it. Also: area in [200, 800], top(area, 5), area / perimeter > 3
+    pattern rect 10,20,300,200 overlap          a reference area (x, y, width, height; circle X,Y,RADIUS; polygon X,Y X,Y X,Y; regions 3,7) and what
+                                                stays: overlap, inside or apart; without that word only its columns appear. "pattern off" removes it
     names                                       all names for conditions with unit, smallest and largest value and meaning
     range area 200 800                          the part of the condition for one column ("range area" removes it)
     limits area 200..800, circularity 0.8..     pass or fail; "limits" alone removes them
@@ -36,8 +38,10 @@ import unicodedata
 
 import numpy as np
 
+import fullseye_view_pattern
+import selectcond
 from fullseye_view_choice import choices
-from fullseye_view_conditions import AXES, MEANT, PERIODS, ITEM_OF, Board, Condition, folded, names_table, number_text, unknown_column
+from fullseye_view_conditions import AXES, MEANT, PERIODS, ITEM_OF, Board, Condition, folded, names_table, number_text, text_of, unknown_column
 from fullseye_view_features_measure import COLOUR, COLUMNS, decode, encode, layers_of, measure, regions_at, top_of
 
 from fullseye_view_levels import bar_borders
@@ -56,7 +60,7 @@ SETS = {
     "moments": tuple(k for k, c in COLUMNS.items() if c.group == "moments"),
     "all": tuple(COLUMNS),
 }
-OPTIONS = ("image", "scale", "unit", "where", "limits", "columns", "order", "only", "select", "numbers", "regions")
+OPTIONS = ("image", "scale", "unit", "where", "limits", "columns", "order", "only", "select", "numbers", "regions", "pattern")
 NUMBERS, DRAWN = ("auto", "on", "off"), ("outline", "fill", "off")      # the numbers in the picture; how the regions are drawn
 SAVES = (".csv", ".tsv", ".json", ".png")
 
@@ -312,16 +316,17 @@ class FeatureModel(Picking):
             self.index = top_of(self.layers, self._pixels["area"])
         self._units = {}
         self._hist, self._foot = {}, {}
-        self.names = {**{k: k for k in self.keys}, "number": "number"}
+        self.names = {**{k: k for k in (*self.keys, *fullseye_view_pattern.KEYS)}, "number": "number"}
         from fullseye_view_features_words import WORDS
         for key in COLUMNS:                                      # 面積 > 200 is understood as well
             for name in WORDS[key]:
                 for one in (name, name.replace(" ", "")):        # 中心 x is written 中心x
-                    if one.isidentifier() and key in self._pixels and folded(one) not in MEANT:
+                    if one.isidentifier() and (key in self._pixels or COLUMNS[key].group == "pattern") and folded(one) not in MEANT:
                         self.names.setdefault(folded(one), key)
         for key, item in ITEM_OF.items():                        # the names of fullseye.object_table, where they mean nothing else here
             if key in self._pixels and folded(item) not in MEANT:
                 self.names.setdefault(folded(item), key)
+        self.pattern = None                                      # the reference area: {"shapes", "text", "mask"}
         self.dropped = []                                        # what could not be kept from the old table, in words
         self.revision = 0                                        # counts every change: a drawing made for another one is old
         self.columns = [k for k in SETS["overview"] if k in self._pixels]
@@ -348,7 +353,7 @@ class FeatureModel(Picking):
 
     def apply_options(self, options, strict=True):
         """What the call asked for: where, limits, columns, order, only, select, numbers, regions."""
-        for key, act in (("columns", self.set_columns), ("where", self.said), ("limits", self.set_limits),
+        for key, act in (("pattern", self.set_pattern), ("columns", self.set_columns), ("where", self.said), ("limits", self.set_limits),
                          ("order", lambda v: self.run("sort %s" % v if isinstance(v, str) else "sort %s" % " ".join(map(str, v)))),
                          ("select", lambda v: self.run("select %s" % v) if isinstance(v, str) else self.select(v)),
                          ("only", lambda v: self.set_only(_only(v))),
@@ -379,6 +384,14 @@ class FeatureModel(Picking):
         if (self.unit, self.scale == 1) != (old.unit, old.scale == 1) and (old.condition or old.limits):
             self.dropped.append("the condition and the limits were for %s, the new table is in %s" % (old.unit, self.unit))
             return
+        if old.pattern is not None:
+            try:
+                if old.shape != self.shape:
+                    raise ValueError("the pictures have different sizes")
+                self.set_pattern(old.pattern["text"], show=False)
+                self.columns = [k for k in old.columns if k in self._pixels] or self.columns
+            except ValueError as exc:
+                self.dropped.append("the reference area was removed: %s" % exc)
         try:
             self.where(str(old.condition))
         except ValueError as exc:
@@ -569,6 +582,9 @@ class FeatureModel(Picking):
     def where(self, text=""):
         """Set the condition; an empty text removes it. ``ValueError`` says what is wrong, and the old condition stays."""
         condition = Condition(text or "", self.names)
+        for key in condition.columns:
+            if key in COLUMNS and key not in self._pixels:
+                raise ValueError(unknown_column(key, self._pixels))
         passing = condition.test(self.value, self.count, self.numbers)
         self.condition, self.passing = condition, passing
         self.board.follow(condition)
@@ -587,6 +603,67 @@ class FeatureModel(Picking):
             except ValueError as why:
                 raise ValueError("%s. As plain words: %s" % (exc, why)) from None
             self.where(found)
+
+    # -- the area that the regions are compared with -------------------------------- #
+    def set_pattern(self, text=None, show=True):
+        """The reference area, in the words of ``fullseye_view_pattern``; nothing or ``off`` removes it, and what the condition said about it."""
+        keys = fullseye_view_pattern.KEYS
+        if text in (None, "", "off", "none"):
+            if self.pattern is not None:
+                rest = self._without_pattern()                   # may refuse: then everything stays
+                self.pattern = None
+                self.where(text_of(*rest))
+                self._pattern_columns()
+            return
+        shapes = fullseye_view_pattern.read(text)
+        mask = fullseye_view_pattern.mask_of(shapes, self.shape, self._layers(), self.numbers)
+        self.pattern = {"shapes": shapes, "text": fullseye_view_pattern.text_of(shapes), "mask": mask}
+        self._pattern_columns(*fullseye_view_pattern.overlap(mask, self._layers(), self._pixels["area"]))
+        if show:
+            self.columns += [k for k in keys if k not in self.columns]
+        self.where(str(self.condition))                          # what it says about the area is asked again
+
+    def _layers(self):
+        return self.index[None] if self.layers is None else self.layers
+
+    def _pattern_columns(self, *values):
+        keys = fullseye_view_pattern.KEYS
+        self.keys = [k for k in self.keys if k not in keys] + (list(keys) if values else [])
+        for i, key in enumerate(keys):
+            self._units.pop(key, None)
+            self._pixels.pop(key, None)
+            if values:
+                self._pixels[key] = values[i]
+        self._hist, self._foot = {}, {}
+        if not values:
+            self.columns = [k for k in self.columns if k not in keys]
+            self.limits = {k: v for k, v in self.limits.items() if k not in keys}
+            self.set_limits(self.limits)
+            if self.sorting[0] in keys:
+                self.sorting = ("number", False)
+            if self.then and self.then[0] in keys:
+                self.then = None
+        self._changed(True)
+
+    def _without_pattern(self):
+        """The condition without the parts about the reference area, as ``(steps, parts)``."""
+        def about(node):
+            return any(k in fullseye_view_pattern.KEYS for k in selectcond.Condition(node).names)
+        steps, parts = self.condition._steps()
+        parts = [p for p in parts if not (p[0] in ("cmp", "in") and about(p))]
+        if any(about(p) for p in (*steps, *parts)):
+            raise ValueError("the condition uses the reference area within \"or\", \"not\" or a step before \"then\": change the condition first")
+        return steps, parts
+
+    def by_pattern(self, way):
+        """Keep what lies over the reference area (``overlap``), completely in it (``inside``) or not over it (``apart``); the rest of the condition
+        stays."""
+        if way not in fullseye_view_pattern.WAYS:
+            raise ValueError("a reference area takes overlap, inside or apart, not %r" % (way,))
+        if self.pattern is None:
+            raise ValueError(unknown_column("pattern_overlap", ()))
+        steps, parts = self._without_pattern()
+        self.where(text_of(steps, [*parts, fullseye_view_pattern.WAYS[way]]))
 
     def set_range(self, key, low=None, high=None):
         """The part of the condition for one column, as dragged in its histogram; without numbers it is removed. For a direction low > high is the
@@ -745,7 +822,7 @@ class FeatureModel(Picking):
         self.wanted_view = text, at
 
     # -- one line of text ----------------------------------------------------------------- #
-    COMMANDS = ("where", "names", "range", "limits", "select", "sort", "columns", "only", "gather", "rule", "numbers", "regions", "look", "zoom", "layout")
+    COMMANDS = ("where", "pattern", "names", "range", "limits", "select", "sort", "columns", "only", "gather", "rule", "numbers", "regions", "look", "zoom", "layout")
 
     def run(self, text):
         """Do what one line says (see the top of this module) and answer with one sentence."""
@@ -755,6 +832,21 @@ class FeatureModel(Picking):
             self.said(rest)
         elif verb == "names":
             return names_table(self).strip()
+        elif verb == "pattern":
+            area, _, way = rest.rpartition(" ")
+            if way in fullseye_view_pattern.WAYS:
+                before = self.pattern["text"] if self.pattern else None, list(self.columns)
+                if area:
+                    self.set_pattern(area)
+                try:
+                    self.by_pattern(way)
+                except ValueError:
+                    if area:
+                        self.set_pattern(before[0])
+                        self.columns = before[1]
+                    raise
+            else:
+                self.set_pattern(rest)
         elif verb == "range":
             words = re.split(r"[\s,]+|\.\.", rest)
             if not words[0] or len(words) > 3:
@@ -853,6 +945,9 @@ class FeatureModel(Picking):
         if self.condition:
             parts.append("%d of %d meet %s" % (counts["passing"], self.count, self.condition))
             parts += ["%d have no %s" % (n, k) for k, n in self.without_value()]
+        if self.pattern is not None:
+            words = self.pattern["text"]
+            parts.append("reference area: %s (%d pixels)" % (words if len(words) <= 80 else words[:77] + "...", self.pattern["mask"].sum()))
         if self.limits:
             parts.append("%d pass and %d fail the limits %s" % (self.count - counts["failed_limits"], counts["failed_limits"], self.limits_text()))
         facts = self.statistics(first)
@@ -893,6 +988,8 @@ class FeatureModel(Picking):
             options["image"] = "PICTURE"
         if self.unit != "px":
             options.update(scale=float("%.12g" % self.scale), unit=self.unit)
+        if self.pattern is not None:
+            options["pattern"] = self.pattern["text"]
         if self.condition:
             options["where"] = str(self.condition)
         if self.limits:

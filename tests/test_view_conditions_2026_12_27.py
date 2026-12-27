@@ -287,7 +287,8 @@ def test_a_shared_name_has_the_same_values_in_both_tables():
         labels[y + 2:y + 28, x + 2:x + 28][rng.random((26, 26)) < 0.75] = i + 1
     picture = rng.integers(0, 255, (90, 120, 3), np.uint8)
     model = FeatureModel.from_labels(labels, picture)
-    table = objtable.object_table(labels, picture, features=[C.ITEM_OF[k] for k in model.keys if k in C.ITEM_OF])
+    model.set_pattern("circle 50,40,30")
+    table = objtable.object_table(labels, picture, pattern=model.pattern["mask"], features=[C.ITEM_OF[k] for k in model.keys if k in C.ITEM_OF])
     for key in C.ITEM_OF:
         ours, theirs = np.asarray(model.value(key), float), np.asarray(table[C.ITEM_OF[key]], float)
         assert ours == pytest.approx(theirs, rel=1e-6, abs=1e-6, nan_ok=True), key
