@@ -14,7 +14,7 @@
 | DICOM | `.dicom` | `volio.read_volume` | `volio.write_volume` | — | optional: SimpleITK, tifffile | `tests/test_fileio_fi5_2026_12_05.py`<br>`tests/test_public_api.py`<br>+8 | — |
 | ASTM E57 | `.e57` | `cloudio.cloud_read`<br>`fileio.e57_read` | `fileio.e57_write` | `cloud_read`<br>`e57_read`<br>`e57_write` | optional: pye57 | `tests/test_audit_file_formats.py`<br>`tests/test_cloud.py`<br>+4 | `pye57` |
 | FITS | `.fits` | `fileio.astro_fits_read` | `fileio.astro_fits_write` | `astro_fits_read`<br>`astro_fits_write` | stdlib / core | `tests/test_fileio_scientific.py`<br>`tests/test_fixbh5_2026_12_10.py`<br>+2 | `astropy` |
-| GIF | `.gif` | — | `examplefig.save_gif`<br>`fullseye_view_video_work.write_moving`<br>`fullseye_view_widget.save_picture`<br>`projmap.save_gif`<br>+1 | `video_write_gif` | optional: PIL, fullseye, mujoco, tifffile | `tests/test_article_media_tool_2026_11_11.py`<br>`tests/test_docs_index_reachable.py`<br>+26 | — |
+| GIF | `.gif` | — | `examplefig.save_gif`<br>`fullseye_view_video_work.write_moving`<br>`fullseye_view_widget.save_picture`<br>`projmap.save_gif`<br>+1 | `video_write_gif` | optional: PIL, fullseye, mujoco, tifffile | `tests/test_article_media_tool_2026_11_11.py`<br>`tests/test_docs_index_reachable.py`<br>+27 | — |
 | glTF | `.gltf` | `meshio_opt.read_gltf`<br>`meshio_opt.read_gltf_merged` | — | — | stdlib / core | `tests/test_fileio_fi3_2026_12_05.py`<br>`tests/test_fileio_fi5_2026_12_05.py`<br>+4 | — |
 | Radiance HDR | `.hdr` | `volio.read_volume` | `specops.write_envi`<br>`volio.write_volume` | — | optional: SimpleITK, tifffile | `tests/test_caps_before_conversion_2026_11_24.py`<br>`tests/test_envi_wavelength_units_2026_12_27.py`<br>+15 | — |
 | IMG | `.img` | `volio.read_volume` | `specops.write_envi`<br>`volio.write_volume` | — | optional: SimpleITK, tifffile | `tests/test_envi_wavelength_units_2026_12_27.py`<br>`tests/test_fileio_fi5_2026_12_05.py`<br>+13 | — |
@@ -29,7 +29,7 @@
 | Matroska video | `.mkv` | — | `video.write_video` | — | optional: PIL, imageio | `tests/test_gen_visionlab_video.py`<br>`tests/test_gif_frame_time_2026_12_27.py`<br>+5 | — |
 | MODEL | `.model` | `printpath.read_3mf` | — | `read_3mf` | stdlib / core | `tests/test_fixbh11_2026_12_10.py`<br>`tests/test_ledger_probe_fresh_cwd.py`<br>+26 | — |
 | MOV | `.mov` | — | `video.write_video` | — | optional: PIL, imageio | `tests/test_anomaly_patch.py`<br>`tests/test_astrostack_median.py`<br>+34 | — |
-| MP4 | `.mp4` | — | `fullseye_view_video_work.write_moving`<br>`video.write_video` | — | optional: PIL, imageio | `tests/test_docs_index_reachable.py`<br>`tests/test_examplefig_gif.py`<br>+13 | — |
+| MP4 | `.mp4` | — | `fullseye_view_video_work.write_moving`<br>`video.write_video` | — | optional: PIL, imageio | `tests/test_docs_index_reachable.py`<br>`tests/test_examplefig_gif.py`<br>+14 | — |
 | MRC | `.mrc` | `fileio.em_mrc_read` | `fileio.em_mrc_write` | `em_mrc_read`<br>`em_mrc_write` | stdlib / core | `tests/test_fileio_scientific.py`<br>`tests/test_mrc_start_and_angles_2026_12_27.py`<br>+1 | `mrcfile` |
 | NHDR | `.nhdr` | `volio.read_volume` | `volio.write_volume` | — | optional: SimpleITK, tifffile | `tests/test_fileio_fi5_2026_12_05.py`<br>`tests/test_public_api.py`<br>+8 | — |
 | NIfTI | `.nii` | `fileio.nifti_read`<br>`volio.read_volume` | `fileio.nifti_write`<br>`volio.write_volume` | `nifti_read`<br>`nifti_write` | optional: SimpleITK, tifffile | `tests/test_fileio_fi3_2026_12_05.py`<br>`tests/test_fileio_fi5_2026_12_05.py`<br>+12 | `nibabel` |

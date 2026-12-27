@@ -5,7 +5,7 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
-## 1.3.6 — 2026-12-28
+## 1.3.6 — 2026-12-30
 
 ### Defaults that changed since 1.3.5
 
@@ -58,66 +58,6 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `cloud_read` of `.npz`, `.npy`, `.xyz`, `.txt` with points without coordinates | refused | left out and counted in `notes`, `index` is the row in the file; `missing="error"` refuses |
 | `cloud_read` of a text file with 4, 5 or more than 6 columns | the further columns were lost | attributes `column_4`, ... |
 | `cloud_write` to `.pcd` with normals in float64 | rounded to float32 without a word | the same, and `notes` says so; `double=True` keeps them |
-| `lens_file_write` with a `system` and no `prescription` from a file, the object in a glass | the index at one wavelength | the glass itself; a medium that no line of the file can hold is refused, as for the other surfaces |
-| regions window, save and copy (`rows="passing"`, `"selected"`) while the table hides rows (`only`) | the rows that the table showed: failing regions among "passing", selected ones missing | the regions that the word says, whatever the table shows |
-| the same, numbers of regions from 2**63 | negative | as they are, up to 2**64 - 1 |
-| the same, `.csv`, `.tsv` and the copied rows | 10 figures | every digit that the number needs |
-| the same, `contrast` of regions that overlap | the ring held pixels of regions of other layers | without them; `nan` for a region that others enclose |
-| the same, and `show` of contours | the pixels that the line touches, too (a square from 0.75 to 2.25: 9 pixels) | the pixels whose centre lies inside or on the line (4) |
-| the same, "copy as command" and `repeat` with a scale in px | without the scale | with it, all digits |
-| the same, a bool stack of masks 3 or 4 pixels wide | refused | layers; for equal channels the size of `image` decides, without one they are a colour mask as before |
-| chart, `threshold` and `range` on numbers that are not whole | rounded to a 4,096th of the axis | the number as typed, compared with each pixel; the largest value is accepted as well |
-| the same, for the next picture in the window | a threshold ended at the largest value of the picture before | it stays open upwards |
-| the same, `hue` over less than a quarter of a degree | all hues | the step of half a degree in which it lies |
-| the same, mean, deviation, median, min and max of numbers that are not whole | from the middles of the steps, called exact | from the pixels |
-| the same, several pictures: count, statistics and command in the sentence, `threshold auto` | of the first picture | of the active one |
-| the same, `gradient` in the first and last row | half the slope | the slope to the one neighbour, as in the first and last column |
-| the same, table of a profile (`.csv`, copy) | distances with 6 decimals, edges with 4, values with 7 figures | every digit |
-| `fullseye_view_levels.histogram` with `low` and `high` | also values beside them, in the same bar | only values from `low` to `high` |
-| film window, saving the sequence as `.tif` | 8 bit RGB | the numbers as they are, grey stays grey (float as float32, and the message says so when that rounds) |
-| the same as `.npy`, frames of different number types | the type of the first frame, larger values wrapped (1000 became 232) | one type that holds them all, or refused |
-| the same as `.mp4`, frames of different length | one constant rate | every frame at its time; also exact for 30 or 29.97 per second (before: whole milliseconds) |
-| the same as `.avi`, frames of different length | one constant rate | refused: this format has one rate; `.mp4`, `.webp`, `.gif` keep the times |
-| the same as `.gif`, `.webp` | every length rounded by itself, 30 per second ran 10 % fast as GIF; WebP at most 100 per second | the starts are rounded; WebP up to 1000 per second; the message says when a GIF is too slow |
-| the same as `name_%04d.png`, 16 bit | 8 bit | 16 bit, also in colour |
-| film window, saving one frame as `.tif` | 16 bit colour and whole numbers other than uint8 and uint16 were drawn in 8 bit | the numbers as they are |
-| film window, saving a marked part of a result of another size | the part of a stretched result, or the same pixel numbers | the part that lies under the mark |
-| the same, number under the mouse on such a result | of another pixel; also beside the result | of the pixel that is drawn there; beside it none |
-| film window, animated PNG with a poster | the poster was frame 0 | not a frame |
-| film window, length of an `.mp4` whose last frame stays long | as if the last frame were like the others | to the end of the last frame |
-| film window, `times=` with picture files or a TIFF / with a video file | ignored | used / refused, a video file has its own times |
-| the same, `describe` during a jump | number and failure of the frame before | left out, `picture_of` names the frame still on the screen |
-| the same, 16 bit colour TIFF; uint32 TIFF above 2147483647 | 8 bit; negative | 16 bit (with OpenCV); the numbers as they are |
-| MCP `fullseye_pipeline` that ends in a number (`otsu`, `count_obj`): `handle` | the region that was counted, beside the type and value of the count | the count, like `out_sort`, `output_ref` and `value`; the region is `last_array_handle` |
-| the same with `dry_run=true`, steps that the run would refuse | a plan without an error | an error with the reasons (`valid`, `errors`), and the plan |
-| the same with `vision="thumb"` and a good result | no preview | one preview, of the output or else of the last picture |
-| MCP pipelines: a stage without `inputs` after a stage that waits for a later one | refused, or the type of the wrong stage | it waits for the stage before it |
-| MCP `fullseye_apply(handle="window:...", channel_mode="split")` on a colour window | one number or picture, of the grey version | one per colour, as for a handle |
-| MCP `fullseye_load_stack` with colour pictures or arrays that are not (H, W) | a stack of the type for grey frames | refused, with what to do |
-| MCP `fullseye_load_image(force_color=true)` of a grey `.npy`; of an array that is neither grey nor RGB | grey; the array as it is | (H, W, 3); refused |
-| MCP: points, a mesh or a table in a window given to an operator on pictures | computed as if it were a picture, or an internal error | refused, with the type |
-
-### Lens window, times and `fullseye objects`: corrections
-
-- Lens window: two files with the same content are two lenses; each keeps its own edits and its own protected original. A saved `.zmx` or
-  `.lens.json` keeps the weights of the wavelengths and fields and the comments of the file.
-- Lens window: glass in front of the lens has its own index at every wavelength. A given sensor distance stays finite however small the lens
-  is. Rays from the image side end at the object. Spots and sagittal curves are measured from the chief ray in both directions.
-- Times: a saved report is judged as before it was saved; one without its single runs by its 99th percentile or longest run. The work of a
-  live cycle counts when the cycle is complete, all its pieces together. `--timing` and `--compare` refuse a file that is also the picture.
-  Writing the result is the phase `write`.
-- `fullseye objects`: `--table` and `--out` are both written or neither, and the files before stay. `--threshold` cuts a 16-bit colour picture on
-  its own scale.
-
-### Films: corrections
-
-- A place given as a time (`frame="0.05s"`, marks, loop, the command `time`) before the file is open is looked up again when the
-  times of its frames are known. With a variable rate it was taken from the mean rate and hit another frame.
-- Play at the end of a film begins with its first frame; it was left out and not counted as dropped.
-- After a jump the caption says which frame is still on the screen; copying waits for the right one, a report is refused until then.
-- A yes/no picture made smaller for drawing is as grey as its white part; every pixel with any white in it was white.
-- Difference from the previous frame: exact for uint64, int64 and frames of two types.
-- Saving many files (`name_%04d.png`) replaces them only when all are complete.
 
 ### Clouds, Gaussians and tiles: corrections
 
@@ -137,27 +77,6 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `neighbor_distance`, `gap`, `gs_remove_floaters`: among points at one place, a point is no longer taken for its own neighbour.
 - `group_pixels` with a mask that selects nothing gives zeros; masked pixels count as missing. `group_label_convert` takes labels up
   to 2147483647 on the way to `"cloud"`.
-
-### Windows for regions and charts: corrections
-
-- Esc while an end of a histogram is dragged brings the condition back word for word (`area > 4` came back as `area >= 4`).
-- Parts of a condition that exclude each other (`orientation_deg >= 45 and orientation_deg <= -45`) are shown as nothing, not as the span
-  round the end of the axis. "About 88 degrees" goes on at -90.
-- The board shows a condition on the `number` of a region as text; it could not be opened.
-- Zoomed out, the last row and column of a picture with an odd size are kept. Zoomed in, a region has no outline where only the window ends.
-- The zoomed 2-D histogram: cells at the border are cut, not squeezed, so that all cells stand where the axis has them.
-- The command of a profile has the size of a pixel, the units, the width, the share for edges and the channel; `fullseye chart` takes them as
-  `--per-pixel`, `--length-unit`, `--value-unit`, `--width`, `--edges`, `--channel` and `--channels`.
-
-### MCP: the parts of an answer belong together
-
-- `fullseye_show` of a coloured `.xyz`, `.ply`, ...: the handle holds the coordinates, as the operators on points take them, and the
-  colours or values are in a handle of their own (`attributes`), with the call that shows both together. The same for `window:NAME`.
-- A window with a mesh or with coloured points can be used as a source (`handle="window:NAME"`); it was an internal error.
-- An array of shape `()` keeps its shape on the way to and from the separate process, and a table with the number 3 no longer has the
-  same handle as a table with the list `[3]`.
-- `fullseye_load_image(path="window:NAME")` of a colour window says that the handle is the grey version.
-- The examples of `inspect_batch` and `judge` that the search proposes can be run as they are written.
 
 ### Finding an object that is only partly visible
 
@@ -252,6 +171,8 @@ guess. A different object whose visible part looks alike can still be reported a
 - Descriptions only: `blob_features` and
   `vol_region_props` say what their numbers are worth for one or two pixels, `select_shape` and `blob_select` name `object_select` for several
   features. Example: `examples/object_table_select.py`. Nothing that existed answers differently.
+- `fullseye objects`: `--table` and `--out` are both written or neither, and the files before stay. `--threshold` cuts a 16-bit colour picture on
+  its own scale.
 
 ### `realrun.moments_2nd_rel_invar`: `PHI2` corrected (the answer changes)
 
@@ -327,6 +248,7 @@ The span in a histogram can be taken with the mouse: an end, or all of it. A cli
 
 The window now reads conditions with the same code as `object_select`, so `in [a, b]`, `top()`, `near()` and `then` work there, too. 217 conditions were compared:
 none gave other regions than before. Details: `docs/WINDOW_KINDS.md`.
+- The board shows a condition on the `number` of a region as text; it could not be opened.
 
 ### The search for operators answers everyday words
 
@@ -361,7 +283,7 @@ write that fails no longer leaves the "ok" of the part before. **In the PLC: all
 two good parts in a row cannot be told apart by these lines; and when the connection breaks the last verdict stays, so the PLC
 needs its own time limit. If your program catches `CommError` or `OSError` around these calls, catch `DeviceError` too.
 
-## 1.3.5 — 2026-12-27
+## 1.3.5 — 2026-12-28
 
 ### Defaults that changed since 1.3.4
 
@@ -524,11 +446,18 @@ clockwise on the screen, as in the other rectangle functions; with `-phi` the po
 | `mesh_volume`, `voxelize_solid` with an open mesh | a number without a word | the same number and a warning |
 | the function behind the HALCON names `smallest_bounding_box_object_model_3d`, `register_object_model_3d_pair`, `register_object_model_3d_global`, `fit_primitives_object_model_3d` | `pcseg.obb` (not the smallest), `registration.icp` (needs a start), `registration.point_to_plane_icp` (one pair), `pcseg.fit_plane_ransac` | `measure3d.smallest_box3`, `feat_shot.register_shot`, `pose_graph.optimize_pose_graph`, `ransac_fit.ransac_plane` |
 | `voxel_to_mesh`, a solid that touches the edge of the volume | an open mesh without a word | the same mesh and a warning |
+| MCP `fullseye_pipeline` that ends in a number (`otsu`, `count_obj`): `handle` | the region that was counted, beside the type and value of the count | the count; the region is `last_array_handle` |
+| the same with `dry_run=true`, steps that the run would refuse | a plan without an error | an error with the reasons (`valid`, `errors`), and the plan |
+| the same with `vision="thumb"` and a good result | no preview | one preview |
+| MCP pipelines: a stage without `inputs` after a stage that waits for a later one | refused, or the type of the wrong stage | it waits for the stage before it |
+| MCP `fullseye_load_stack` with colour pictures or arrays that are not (H, W) | a stack of the type for grey frames | refused, with what to do |
+| MCP `fullseye_load_image(force_color=true)` of a grey `.npy`; of an array that is neither grey nor RGB | grey; the array as it is | (H, W, 3); refused |
 
 ### Windows for more than pictures
 
 - `search_ops("show the point cloud")`, and the same request for a film or a diagram, is answered with the way to show it.
-- MCP: when a call passed two or more arrays of more than 1 MiB each, some operators received the last array in place of every one of them. Each array now has its own file. The heading below a picture in an Excel report is clear of the picture.
+- MCP: when a call passed two or more arrays of more than 1 MiB each, some operators received the last array in place of every one of them. Each array now has its own file. An array of shape `()` keeps its shape on the way
+  to and from the separate process, and the examples of `inspect_batch` and `judge` that the search proposes run as they are written. The heading below a picture in an Excel report is clear of the picture.
 - `fullseye.show`, `fullseye show FILE` and the MCP tool `fullseye_show` also open text, tables, numbers with limits, graphs, 3-D content with a viewing
   cube, diagrams, lenses with their light paths, films, distributions of a picture (`--kind histogram`), regions with their features and processing
   times. All follow the same rules for name, place, copying and saving; `docs/WINDOW_KINDS.md` lists them.
