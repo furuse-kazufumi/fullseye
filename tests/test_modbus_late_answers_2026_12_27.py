@@ -156,10 +156,51 @@ def test_the_second_try_to_lower_ok_is_on_a_new_connection(plc):
     io = device.DigitalIO("memory")
     io.backend, io._ch = "modbus", ch
     device.signal_verdict(io, "ok")
-    assert device.signal_verdict(io, "ng") == "ng"
-    assert p.log[5:7] == [(1, 5, 0, 0), (2, 5, 0, 0)]                     # twice "ok" low, the second on connection 2
-    assert [x[2:] for x in p.log[7:]] == [(1, 0), (2, 0), (3, 0), (1, 0xFF00)]
-    assert p.coils[1] and not p.coils[0]
+    with pytest.raises(device.DeviceError, match="not known whether"):
+        device.signal_verdict(io, "ng")
+    assert p.log[5:] == [(1, 5, 0, 0), (2, 5, 0, 0)]                      # twice "ok" low, the second on connection 2, no "ng"
+    assert not any(p.coils.values())
+    assert device.signal_verdict(io, "ng") == "ng" and p.coils[1] and not p.coils[0]
+
+
+class LatePlc(Plc):
+    """A device that carries out a request without an answer only later, when ``carry_out`` is called."""
+
+    def __init__(self, silent):
+        self.kept = []
+
+        def script(n, f, a):
+            if n not in silent:
+                return a
+            addr, val = struct.unpack(">HH", f[8:12])
+            self.coils[addr] = self.before.get(addr, False)               # not carried out yet
+            self.kept.append((addr, val == 0xFF00))
+            return b""
+        self.before = {}
+        super().__init__(script)
+
+    def carry_out(self):
+        for addr, on in self.kept:
+            self.coils[addr] = on
+
+
+def test_a_device_that_carries_out_an_old_request_later():
+    """Part 1: "ok" high gets no answer.  Part 2, ng: the first "ok" low gets none either.  Then the old requests come through.
+
+    Expected: neither call says that all went well, so nobody takes the lines [1, ...] for a good part.
+    """
+    p = LatePlc({4, 6})                                                   # 0-3 low, 4 "ok" high, 5 "ok" low again, 6 "ok" low of part 2
+    try:
+        with device.DigitalIO("modbus", host="127.0.0.1", port=p.port, timeout=0.2) as io:
+            with pytest.raises(device.DeviceError, match="can still set it high"):
+                device.signal_verdict(io, "ok")
+            with pytest.raises(device.DeviceError, match="second try only"):
+                device.signal_verdict(io, "ng")
+            p.carry_out()
+            assert not any(p.coils.get(k) for k in (1, 2, 3))             # never "ok" and another line after a call that said it went well
+            assert device.signal_verdict(io, "ng") == "ng" and p.coils == {0: False, 1: True, 2: False, 3: False}
+    finally:
+        p.close()
 
 
 @pytest.mark.parametrize("verdict", ["ok", "ng"])

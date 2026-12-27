@@ -17,6 +17,7 @@ What is expected:
 import json
 import os
 import time
+import warnings
 
 import numpy as np
 import pytest
@@ -202,6 +203,107 @@ def test_a_confirmed_file_that_cannot_be_removed_is_not_sent_again(tmp_path, mon
     assert other.parts == [0, 1] and not _files(tmp_path, "r_")
 
 
+MARKS = {"fits": None, "gone": "gone", "empty": "", "cut": '{"sequence": 5, "conf', "no list": '{"sequence": 5}', "text": '{"sequence": "5", "not_sent": [], "confirmed": []}',
+         "negative": '{"sequence": -1, "not_sent": [], "confirmed": []}', "huge": '{"sequence": %d, "not_sent": [], "confirmed": []}' % 10 ** 30,
+         "ahead": '{"sequence": 1000, "not_sent": [], "confirmed": []}', "turned back": '{"sequence": 2, "not_sent": [], "confirmed": []}',
+         "foreign names": '{"sequence": 5, "not_sent": ["x"], "confirmed": ["r_1.json", 7]}'}
+
+
+@pytest.mark.parametrize("waiting", ["own", "copied", "both"])
+@pytest.mark.parametrize("mark", list(MARKS))
+def test_nothing_that_was_not_confirmed_ever_disappears(tmp_path, mark, waiting):
+    """What waits x what sent.json says: every result has arrived, or is in the folder as bad_... and counted. Nothing arrives after a newer own one."""
+    a, b, other = tmp_path / "a", tmp_path / "b", Other()
+    other.up = False
+    line = _sender(b, other)                                                                  # another PC: three NG that never went out
+    for k in (101, 102, 103):
+        line.send(_result(k, value=1))
+    with pytest.warns(RuntimeWarning):
+        line.close(0)
+    other.up = True
+    with _sender(a, other) as line:
+        for k in range(5):
+            line.send(_result(k))
+        assert line.flush(10)
+    want = set()
+    if waiting != "copied":
+        other.up = False
+        line = _sender(a, other)
+        for k in (5, 6):
+            line.send(_result(k, value=1))
+        with pytest.warns(RuntimeWarning):
+            line.close(0)
+        want |= {5, 6}
+        other.up = True
+    if waiting != "own":
+        for n in _files(b, "r_"):
+            (a / n).write_bytes((b / n).read_bytes())
+        want |= {101, 102, 103}
+    if mark == "gone":
+        (a / "sent.json").unlink()
+    elif mark != "fits":
+        (a / "sent.json").write_text(MARKS[mark], encoding="utf-8")
+    other.got.clear()
+    line = _sender(a, other)
+    assert line.flush(10)
+    s = line.status()
+    bad = [json.loads((a / n).read_text(encoding="utf-8"))["part"]["number"] for n in _files(a, "bad_")]
+    assert sorted(other.parts + [int(x[2:]) for x in bad]) == sorted(want)
+    assert s["sent"] == len(other.got) and s["set_aside"] == len(bad) and s["pending"] == 0
+    assert bool(s["set_aside_why"]) == bool(bad)
+    if mark == "fits":
+        assert set(other.parts) == want & {5, 6}
+    assert [k for k in other.parts if k < 100] == sorted(k for k in other.parts if k < 100)
+    assert all(r["delivery"]["quality"] == "old" for r in other.got[:-1])
+    line.send(_result(7))
+    assert line.flush(10) and other.parts[-1] == 7 and other.got[-1]["delivery"]["quality"] == "latest"
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        line.close()
+
+
+def test_copied_into_the_folder_while_it_is_in_use(tmp_path):
+    other = Other()
+    line = _sender(tmp_path / "a", other)
+    for k in range(3):
+        line.send(_result(k))
+    assert line.flush(10)
+    other2 = Other()
+    other2.up = False
+    b = _sender(tmp_path / "b", other2)
+    b.send(_result(100))
+    with pytest.warns(RuntimeWarning):
+        b.close(0)
+    n = _files(tmp_path / "b", "r_")[0]
+    os.replace(tmp_path / "b" / n, tmp_path / "a" / n)
+    line.send(_result(3))
+    assert line.flush(10)
+    _until(lambda: line.status()["set_aside"] == 1)
+    assert other.parts == [0, 1, 2, 3]
+    with pytest.warns(RuntimeWarning, match="set aside"):
+        line.close()
+
+
+def test_a_file_with_the_name_of_another_result_is_not_sent_nor_deleted(tmp_path):
+    other = Other()
+    other.up = False
+    line = _sender(tmp_path, other)
+    line.send(_result(0))
+    line.send(_result(1, value=1))
+    with pytest.warns(RuntimeWarning):
+        line.close(0)
+    x, y = _files(tmp_path, "r_")
+    (tmp_path / y).write_bytes((tmp_path / x).read_bytes())                                   # the OK of part 0 under the name of the NG of part 1
+    (tmp_path / ("bad_" + y)).write_bytes(b"an older one")
+    other.up = True
+    line = _sender(tmp_path, other)
+    assert line.flush(10)
+    _until(lambda: line.status()["set_aside"] == 2)
+    with pytest.warns(RuntimeWarning):
+        line.close()
+    assert other.parts == [0] and (tmp_path / ("bad_" + y)).read_bytes() == b"an older one" and len(_files(tmp_path, "bad_bad_")) == 1
+
+
 def test_one_sender_per_folder(tmp_path):
     line = _sender(tmp_path, Other())
     with pytest.raises(ValueError, match="another sender"):
@@ -350,7 +452,24 @@ def test_a_refused_part_always_has_a_result(refused, text):
     assert fs.result_read(fs.result_text(r)) == r
 
 
-@pytest.mark.parametrize("refused", [None, False, [], ()])
+@pytest.mark.parametrize("refused", [np.True_, np.bool_(1), 1, np.int64(2), 0.5, np.float32(1), np.array(True), np.array([True]), [np.False_, np.True_], float("nan"),
+                                     np.str_("too dark"), np.array(["too dark"])])
+def test_refused_from_numpy(refused):
+    r = fs.result_make({"n": 0}, {"n": {"max": 0}}, {"n": "1"}, part="A", refused=refused, **WHO)
+    assert r["verdict"] == "unknown" and r["reasons"] == ["too dark" if "dark" in str(refused) else "no reason given"]
+    assert fs.result_read(fs.result_text(r)) == r
+
+
+def test_the_other_fields_take_numpy():
+    r = fs.result_make({"n": np.float32(2), "b": np.True_, "k": np.array(3), "t": np.str_("A")},
+                       {"n": {"nominal": np.float64(2), "tol": np.float32(0.5)}, "b": {"eq": np.True_}, "k": {"in": np.array([3, 4])}, "t": {"eq": np.str_("A")}},
+                       {"n": "mm", "k": "1"}, part=np.str_("A"), settings={"on": np.False_, "k": np.arange(3), "g": np.float32(0.5)},
+                       notes=np.array(["x"]), **WHO)
+    assert r["verdict"] == "OK" and r["pipeline"]["settings"] == {"on": False, "k": [0, 1, 2], "g": 0.5} and r["notes"] == ["x"]
+    assert fs.result_read(fs.result_text(r)) == r
+
+
+@pytest.mark.parametrize("refused", [None, False, [], (), 0, np.False_, np.bool_(0), np.int64(0), np.array(False), [np.False_], np.array([])])
 def test_not_refused(refused):
     assert fs.result_make({"n": 0}, {"n": {"max": 0}}, {"n": "1"}, part="A", refused=refused, **WHO)["verdict"] == "OK"
 

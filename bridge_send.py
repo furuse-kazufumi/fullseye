@@ -31,6 +31,7 @@ import os
 import re
 import threading
 import time
+import uuid
 import warnings
 from typing import Any, Optional
 from urllib.parse import unquote, urlsplit
@@ -40,7 +41,7 @@ __all__ = ["ResultSender"]
 _log = logging.getLogger("fullseye.send")
 _PORTS = {"mqtt": 1883, "mqtts": 8883, "opc.tcp": 4840}
 _WAITS = (0.5, 1, 2, 5, 10, 30, 60)
-_NAME = re.compile(r"r_(\d{20})_\w+\.json\Z")
+_NAME = re.compile(r"r_(\d{20})_([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\.json\Z")     # running number, id of the result
 _TRIES = 3                                                                    # so often the first in the row may fail before the next one is tried
 
 
@@ -222,7 +223,9 @@ class ResultSender:
 
     A stored result that cannot be read any more (a damaged file), or that the other side does not take while it takes the next one, is **set aside**: it
     stays in the folder as ``bad_...``, is not counted as sent, is written to the log, and ``status()["set_aside"]`` counts it. It does not hold up the
-    others. The folder also holds ``sent.json`` (the last number that was confirmed) and ``address.json``: leave them there.
+    others. The same happens to a file whose number was already passed, for example one copied from another folder: sent now, an old result would come
+    after a newer one. **A result is deleted only when the other side has confirmed this very result.** The folder also holds ``sent.json`` (the last
+    number that was confirmed) and ``address.json``: leave them there.
 
     Examples
     --------
@@ -354,41 +357,45 @@ class ResultSender:
         """Go on where the last sender with this folder stopped: the next number, and what is confirmed but still there."""
         self._upto = 0
         not_sent: list = []
+        confirmed: list = []
         try:
             with open(os.path.join(self.outbox, "sent.json"), encoding="utf-8") as f:
                 mark = json.load(f)
-            self._upto, not_sent = int(mark["sequence"]), [str(n) for n in mark["not_sent"]]
+            upto, lists = mark["sequence"], (mark["not_sent"], mark["confirmed"])
+            if type(upto) is not int or not 0 <= upto < 10 ** 18 or not all(isinstance(x, list) for x in lists):
+                raise ValueError("not a file of this sender")
+            self._upto, (not_sent, confirmed) = upto, lists
         except FileNotFoundError:
             pass
         except (OSError, ValueError, KeyError, TypeError) as exc:
             _log.warning("%s cannot be read (%s): a result that was confirmed may be sent again, and the numbers may start again", self.outbox, exc)
         names = os.listdir(self.outbox)
-        numbers = [int(m.group(1)) for m in (_NAME.match(n[4:] if n.startswith("bad_") else n) for n in names) if m]
+        numbers = [int(m.group(1)) for m in (_NAME.match(re.sub(r"^(bad_)+", "", n)) for n in names) if m]
         self._number = max([self._upto] + numbers)
         for name in sorted(names):
             m = _NAME.match(name)
-            if not m or (int(m.group(1)) > self._upto and name not in not_sent):
-                continue
-            why = "it was set aside before" if name in not_sent else None
-            if why is None:
-                try:
-                    self._load(name)
-                except (OSError, ValueError) as exc:
-                    why = str(exc)
-            if why:
-                self._set_aside(name, why)
-            else:
+            if not m:
+                continue                                                          # not ours; what begins with r_ is looked at when it is its turn
+            if name in confirmed:                                                 # this very result, by number and id
                 self._done.add(name)
+            elif name in not_sent:
+                self._set_aside(name, "it was set aside before")
+            elif int(m.group(1)) <= self._upto:
+                self._set_aside(name, self._passed(name))
         try:
             self._tidy()
         except OSError as exc:
             _log.warning("%s: %s", self.outbox, exc)
 
+    def _passed(self, name):
+        return ("number %d was already passed (%d), and nothing says that this result was confirmed; perhaps it was copied from another folder"
+                % (int(_NAME.match(name).group(1)), self._upto))
+
     def _waiting(self):
         return sorted(f for f in os.listdir(self.outbox) if f.startswith("r_") and f.endswith(".json") and f not in self._done and f not in self._not_sent)
 
     def _mark(self):
-        self._store("sent.json", json.dumps({"sequence": self._upto, "not_sent": sorted(self._not_sent)}))
+        self._store("sent.json", json.dumps({"sequence": self._upto, "confirmed": sorted(self._done), "not_sent": sorted(self._not_sent)}))
 
     def _tidy(self):
         """Remove what is confirmed. Before anything later is sent, it has to be gone or written down as sent: else a restart would send it after a later one."""
@@ -416,7 +423,10 @@ class ResultSender:
             self._aside_why = "%s: %s" % (name, self._clean(str(why)))
         self._not_sent.add(name)
         try:
-            os.replace(os.path.join(self.outbox, name), os.path.join(self.outbox, "bad_" + name))
+            new = os.path.join(self.outbox, "bad_" + name)
+            while os.path.exists(new):                                            # never over another one that was set aside
+                new = os.path.join(self.outbox, "bad_" + os.path.basename(new))
+            os.replace(os.path.join(self.outbox, name), new)
             self._not_sent.discard(name)
         except OSError:
             try:
@@ -432,7 +442,7 @@ class ResultSender:
             raise ValueError("not a file of this sender")
         with open(os.path.join(self.outbox, name), "rb") as f:
             result = result_read(f.read())
-        if "delivery" not in result:
+        if "delivery" not in result or str(uuid.UUID(result["id"])) != _NAME.match(name).group(2):
             raise ValueError("not a file of this sender")
         return result
 
@@ -452,7 +462,7 @@ class ResultSender:
             result_read(text)                                                     # what the receiver could not read is refused here, not later
             self._number = number                                                 # also when it gets lost: the gap shows it
             try:
-                self._store("r_%020d_%s.json" % (number, result["id"][:8]), text)
+                self._store("r_%020d_%s.json" % (number, uuid.UUID(result["id"])), text)
                 lost = None
             except OSError as exc:
                 lost = exc
@@ -554,7 +564,7 @@ class ResultSender:
                 if name in self._not_sent:                                        # set aside a moment ago
                     continue
                 try:
-                    self._deliver(name)
+                    self._deliver(name, len(names) - k - 1)
                 except Exception as exc:                                          # noqa: BLE001 (whatever the library raises)
                     if not self._only_this_one(name, names[k + 1:], exc):
                         raise
@@ -562,7 +572,7 @@ class ResultSender:
                     break                                                         # the next one is delivered already: look again what waits
                 self._tidy()
 
-    def _deliver(self, name):
+    def _deliver(self, name, later):
         from bridge_result import result_text
         try:
             result = self._load(name)
@@ -570,7 +580,10 @@ class ResultSender:
             self._set_aside(name, exc)
             return
         number = int(_NAME.match(name).group(1))
-        newer = self._number - number
+        if number <= self._upto:                                                  # copied into the folder while it is in use
+            self._set_aside(name, self._passed(name))
+            return
+        newer = max(self._number - number, later)
         result["delivery"].update(sequence=number, sent=_utc(), newer=newer, quality="old" if newer else "latest")
         self._line.deliver(result_text(result))
         self._done.add(name)
@@ -595,7 +608,7 @@ class ResultSender:
         self._not_sent.add(name)                                                  # first: a stop right after the next one must not take it for sent
         try:
             sent = self._sent
-            self._deliver(later[0])
+            self._deliver(later[0], len(later) - 1)
             taken = self._sent > sent
         except Exception:                                                         # noqa: BLE001
             taken = False

@@ -164,7 +164,7 @@ def result_make(values: Mapping[str, Any], limits: Mapping[str, Mapping[str, Any
         ``{item: why it has no value}``, for example from ``missing`` of :func:`object_table`.
     refused : str or list, optional
         Why the whole inspection was refused (too dark, no part found), also an exception. The result is then ``unknown`` whatever the values, also
-        with an empty text or True. None, False and an empty list mean: not refused.
+        with an empty text, True or a number but 0. None, False, 0 and an empty list mean: not refused.
     started, finished : datetime or str, optional
         With their time zone. ``finished`` is now by default.
     notes : list of str, optional
@@ -194,13 +194,11 @@ def result_make(values: Mapping[str, Any], limits: Mapping[str, Mapping[str, Any
     stray = [n for n in list(units) + list(why) if n not in names]
     if stray:
         raise ValueError("%s: %r has a unit or a reason, but neither a value nor limits" % (op, stray[0]))
-    if refused is None or refused is False:
-        refused = []
-    elif refused is True:
-        refused = [""]
-    elif not isinstance(refused, (list, tuple)):
-        refused = [refused]
-    refused = [_free(op, "refused", v) for v in refused]
+    if isinstance(refused, np.ndarray):
+        refused = refused.tolist()                                                    # an array without axes becomes its value
+    refused = [v.item() if isinstance(v, np.generic) else v for v in (refused if isinstance(refused, (list, tuple)) else [refused])]
+    refused = [_free(op, "refused", "" if isinstance(v, (bool, int, float)) else v) for v in refused   # yes, or a number but 0: no reason said
+               if v is not None and not (isinstance(v, (bool, int, float)) and v == 0)]
     items = []
     for name in names:
         value, rule = _plain(op, "the value of %r" % name, values.get(name)), limits.get(name)

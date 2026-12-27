@@ -346,21 +346,19 @@ def _switch_lines(io, op, lines, target, why=None):
         return "The line of %r (%r) could not be set low and may still be high: stop the machine or check the output." % (
             name, pin)
 
-    first, again = None, True                                    # the first line that did not go low: (name, pin, error)
+    first = None                                                 # the first line that did not go low: (name, pin, error)
     for name, pin in lines:
         try:
             io.set(pin, False)
         except Exception as exc:
-            if again:                                            # once per call, e.g. the PLC had closed an idle connection;
-                again = False                                    # setting low twice does no harm, setting high is never repeated
+            first = first or (name, pin, exc)
+            if name == "ok":                                     # the dangerous one: once more, and nothing else is touched
                 try:
                     io.set(pin, False)
-                    continue
-                except Exception:                                # the first error says more
-                    pass
-            if name == "ok":                                     # the dangerous one: nothing else is touched
-                raise failed(may_be_high(name, pin), exc) from exc
-            first = first or (name, pin, exc)
+                except Exception:
+                    raise failed(may_be_high(name, pin), exc) from exc
+                # Not as if nothing had happened: a request without an answer may still be carried out, also an earlier one
+                raise failed("The line of 'ok' went low at the second try only; the verdict was not written.", exc) from exc
     if first is not None:
         raise failed(may_be_high(first[0], first[1]) + " The line of 'ok' is low; the verdict was not written.",
                      first[2]) from first[2]
@@ -434,11 +432,11 @@ def signal_verdict(io: DigitalIO, verdict, coils=None) -> str:
       then. The PLC needs its own time limit or a sign of life.
 
     Raises :class:`ValueError` on a status that is not known, after all lines went low, and :class:`DeviceError` when a
-    write failed. One write that sets a line low is tried again per call (over Modbus on a new connection, so a PLC that
-    closed an idle connection costs no verdict); setting a line high is never repeated. After a :class:`DeviceError` "ok"
+    write failed; the verdict is not on the lines then. Only setting "ok" low is tried a second time. (A PLC that closed an
+    idle connection costs no verdict: that is seen before anything is sent, and a new connection is made.) After a :class:`DeviceError` "ok"
     is low, with two exceptions, and the message names them: setting it low is what failed, or setting it high got no
     answer. In the second case it was set low again, but a device that carries out requests of an old connection late can
-    still set it high afterwards; the next call sets it low first. So after a :class:`DeviceError` the part is not good,
+    still set it high afterwards, even during the next verdict: **"ok" together with another line is not a good part.** After a :class:`DeviceError` the part is not good,
     whatever the lines say. Register-based PLCs can map from these coils or write a status code via :mod:`fullseye_comm`.
     """
     cmap = _VERDICT_COILS if coils is None else coils

@@ -74,14 +74,16 @@ middle there is always one form of Fullseye. What a format cannot hold is refuse
   ones were already waiting (`delivery.quality`: `latest` or `old`). What a receiver has to check is in `docs/INTEGRATION.md`: while the line is down, a
   variable of OPC UA keeps the result of an earlier part.
 - A damaged file, or a result that the other side never takes, is set aside and said (`status()["set_aside"]`); it does not hold up the others.
+- A stored result is deleted only when it was confirmed itself. One with a number that was already passed, for example copied from the folder of another
+  PC, is set aside and said, not taken for sent.
 - `ResultSender` connects to the address that you gave and to nothing else: a proxy from the environment (`mqtt_proxy`, `all_proxy`, ...) or a default of
   PySocks is not used, and there is no argument for one.
 
 Changed defaults:
 
 - `DigitalIO("modbus", timeout=...)` was ignored, it always waited 3 seconds; now it counts.
-- `signal_verdict`, `signal_result`: when the PLC had closed an idle connection, the next verdict was a `DeviceError`. Now one write that sets a line low is
-  tried again per call and the verdict is written. Setting a line high is never repeated.
+- `signal_verdict`, `signal_result`: when the PLC had closed an idle connection, the next verdict was a `DeviceError`. Now this is
+  seen before anything is sent, and the verdict goes out on a new connection. After a timeout nothing goes on: `DeviceError`, as in 1.3.6.
 - Since 1.3.6 a Modbus device that answers with another unit number than the one asked for (some answer 0 or 255) is refused: give its number as `unit`.
 - `judge`: whole numbers are compared exactly, also above 2**53. `{"eq": 123456789012345678}` took `...679` as ok. A whole number too large for a float was an
   `OverflowError`.

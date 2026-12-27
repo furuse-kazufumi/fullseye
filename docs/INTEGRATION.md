@@ -287,6 +287,8 @@ with fullseye.ResultSender("mqtt://127.0.0.1:1883/line1/results", outbox="outbox
 - A result can arrive twice; compare the `id`. A gap in `sequence` is a result that was lost or set aside.
 - A stored file that is damaged, or that the other side does not take while it takes the next one, is set aside as `bad_...` in the folder. It is not counted as
   sent; `status()["set_aside"]` and the log say so. Look at it: it may be an `NG`.
+- Do not copy stored results from one folder into another: their numbers do not fit, and they are set aside (never deleted). To send what another PC has
+  left, open a `ResultSender` with that whole folder.
 - One folder, one sender at a time; a second one is refused. A method of OPC UA counts as done when the call succeeds, whatever it returns.
 - `signal_verdict(io, result["verdict"])` with `unknown` sets all lines low and raises `ValueError`. All lines low is not a good part.
 - Give serial and order numbers as text: many programs keep only about 16 digits of a number in JSON.
