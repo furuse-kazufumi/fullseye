@@ -338,8 +338,10 @@ def arm_preset(model: str = "ur5e", *, elbow_deg: float = 160.0, base_pose=None)
     2 pi are refused, since they are probably radians). Which one
     holds for your arm is written in the manual that came with it. ``base_pose`` places the base in the world.
 
-    ``body`` holds cylinders with **provisional** radii for :func:`armpath.arm_clearance`. A delivered arm has its own calibrated values, which differ from the nominal ones; read them from the controller
-    when tenths of a millimetre matter.
+    ``body`` holds 17 thick rods with round ends for :func:`armpath.arm_clearance`. They enclose the surfaces that the maker
+    publishes for this arm (Universal_Robots_ROS2_Description, ``meshes/ur5e/visual``), so they are never thinner than those but up to
+    some centimetres thicker at their ends; cables, screws that stick out and what is mounted are not in them. A delivered arm has its own calibrated values, which differ from the nominal ones; read them from the
+    controller when tenths of a millimetre matter.
     """
     if model != "ur5e":
         raise ValueError("model must be 'ur5e', got %r; use arm_from_dh or arm_from_urdf for others" % (model,))
@@ -355,13 +357,35 @@ def arm_preset(model: str = "ur5e", *, elbow_deg: float = 160.0, base_pose=None)
     arm = arm_from_dh([(0, 0.1625, 0, h), (0, 0, -0.425, 0), (0, 0, -0.3922, 0), (0, 0.1333, 0, h),
                         (0, 0.0997, 0, -h), (0, 0.0996, 0, 0)], convention="standard", length_unit="m",
                        angle_unit="rad", limits=limits, speed=[math.pi] * 6, base_pose=base_pose, name="UR5e")
-    # (link the body moves with, 0 = the base; start; end; radius), in the frame of that link. The side offsets 138 mm and
-    # 7 mm are the maker's (ur_description, config/ur5e/visual_parameters.yaml); all radii are PROVISIONAL, not from its CAD.
-    arm["body"] = (("base", 0, (0, 0, 0), (0, 0, 0.1625), 0.06), ("shoulder", 1, (0, 0, 0), (0, 0, 0.138), 0.06),
-                   ("upper arm", 2, (0.425, 0, 0.138), (0, 0, 0.138), 0.06),
-                   ("elbow", 2, (0, 0, 0.138), (0, 0, 0.007), 0.05), ("forearm", 3, (0.3922, 0, 0.007), (0, 0, 0.007), 0.05),
-                   ("wrist 1", 3, (0, 0, 0.007), (0, 0, 0.1333), 0.045), ("wrist 2", 4, (0, 0, 0), (0, 0, 0.0997), 0.045),
-                   ("wrist 3", 5, (0, 0, 0), (0, 0, 0.0996), 0.045))
+    # (name, link the rod moves with (0 = the base), start, end, radius) in the frame of that link. The rods enclose the maker's
+    # own meshes of the arm (Universal_Robots_ROS2_Description, meshes/ur5e/visual, commit d2d53bb3dd, BSD-3-Clause): every
+    # point of a mesh lies inside a rod of its link, measured on a 5 mm grid of the surfaces. Cables and tool flange are not in it.
+    arm["body"] = (("base", 0, (0, 0, 0.027), (0, 0, 0.0437), 0.0805),
+                   ("shoulder", 1, (0, -0.0421, 0), (0, 0.048, 0), 0.0625), ("shoulder side", 1, (0, 0, -0.0365), (0, 0, 0.0583), 0.0615),
+                   ("elbow", 2, (0, 0, 0.0816), (0, 0, 0.1875), 0.0625), ("upper arm collar 1", 2, (0.0422, 0, 0.138), (0.0554, 0, 0.138), 0.0625),
+                   ("upper arm", 2, (0.1058, 0, 0.138), (0.3233, 0, 0.138), 0.044), ("upper arm collar 2", 2, (0.3767, 0, 0.138), (0.3767, 0, 0.138), 0.065),
+                   ("upper arm root", 2, (0.425, 0, 0.098), (0.425, 0, 0.1788), 0.0645),
+                   ("forearm root", 3, (0.3922, 0, -0.021), (0.3922, 0, 0.0374), 0.0632), ("forearm collar", 3, (0.347, 0, 0.007), (0.347, 0, 0.007), 0.0597),
+                   ("forearm", 3, (0.0331, 0, 0.007), (0.3062, 0, 0.007), 0.0462), ("forearm end", 3, (0, 0, -0.0279), (0, 0, 0.0456), 0.0412),
+                   ("wrist 1", 4, (0, 0, -0.0355), (0, 0, 0.0396), 0.041), ("wrist 1 side", 4, (0, -0.0608, 0), (0, 0.0196, 0), 0.0405),
+                   ("wrist 2", 5, (0, 0, -0.0361), (0, 0, 0.0394), 0.0405), ("wrist 2 side", 5, (0, -0.0225, 0), (0, 0.0363, 0), 0.04),
+                   ("wrist 3", 6, (0, 0, -0.0301), (0, 0, -0.0301), 0.0441))
+    # neighbours, at most two joints apart, that keep a distance at every angle of these joints (swept over full turns)
+    apart = {
+        "base": ("elbow", "upper arm collar 1", "upper arm", "upper arm collar 2"),
+        "shoulder": ("elbow", "upper arm collar 1", "upper arm", "upper arm collar 2", "forearm root", "forearm collar"),
+        "shoulder side": ("forearm collar",),
+        "elbow": ("wrist 1",),
+        "upper arm collar 1": ("forearm collar", "forearm", "forearm end", "wrist 1", "wrist 1 side"),
+        "upper arm": ("forearm collar", "forearm", "forearm end"),
+        "upper arm collar 2": ("forearm collar", "forearm"),
+        "upper arm root": ("forearm collar", "forearm"),
+        "forearm root": ("wrist 1", "wrist 2", "wrist 2 side"),
+        "forearm collar": ("wrist 1", "wrist 2", "wrist 2 side"),
+        "forearm": ("wrist 1", "wrist 2", "wrist 2 side"),
+        "forearm end": ("wrist 2",),
+        "wrist 1 side": ("wrist 3",),}
+    arm["apart"] = tuple((a, b) for a, others in apart.items() for b in others)
     return arm
 
 

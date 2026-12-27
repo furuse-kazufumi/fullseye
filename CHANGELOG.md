@@ -32,8 +32,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   - `text_strokes`: characters as lines (ASCII from the Hershey fonts, built in; others thinned from a font file you give),
     `arm_writing_path`: lines on a tilted sheet with the lifts of the pen, `arm_path_error`: how far the drawn line is
     from the wanted one in mm, also between the points, `arm_clearance`: does the arm go through the sheet, the floor or
-    itself (simple rods; the radii of the UR5e are provisional). Pairs of parts whose distance never changes are listed
-    apart, what stands on the floor has to be named (`mounted`), and `self_complete` is False when a pair could not be
+    itself (thick rods; those of the UR5e enclose the surfaces its maker publishes). Pairs of parts that cannot come nearer
+    are listed apart, what stands on the floor has to be named (`mounted`), and `self_complete` is False when a pair could not be
     compared in every row.
   - Example: `examples/arm_writes_text.py`, a UR5e writes a word on a tilted sheet.
 
