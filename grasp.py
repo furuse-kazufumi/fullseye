@@ -834,6 +834,11 @@ def collision_free(grasp: Grasp, points, gripper_width=None, finger_len=None, *,
     farther out than the grasp's own contacts (``|v| > width/2 + contact_tol``) but inside the jaw envelope
     (``|v| <= gripper_width/2 + finger_thickness``), within the reach of the finger along the approach axis.
 
+    ``True`` means only that the fingers hit none of the points **that were measured**. A place the camera could not
+    see (behind the part, in a shadow, a hole in the depth) holds no points and is not checked. On the real depth images
+    of the ITODD dataset (54 scenes, one view each), 66 of 1393 grasps that hit something were answered ``True``, all of
+    them with a part of the finger path out of sight.
+
     *points* may hold the grasped object, its neighbours and the table together. The object's own surface next
     to a contact always sticks out a little (noise, curvature, a normal that is slightly off); the jaw then
     simply touches there first. By default that is allowed only as far as the noise of the cloud explains it: 5
@@ -886,7 +891,8 @@ def collision_free(grasp: Grasp, points, gripper_width=None, finger_len=None, *,
     nothing_there : bool, optional
         The answer when no point lies in the space of the hand. Default ``None``.
     details : bool
-        ``False`` returns ``True``/``False``/``None``. ``True`` returns a dict: ``free``, ``reason`` (empty when
+        ``False`` returns ``True``/``False``/``None``. ``True`` returns a dict: ``free`` (no measured point is in the
+        way), ``reason`` (empty when
         free), ``n_points`` (points of the cloud in the space of the hand, the part between the fingers
         included), ``n_hits``, ``hits`` (row numbers of the points), ``overhang`` (the largest distance of a hit beyond
         its contact), ``contact_tol`` (the tolerance used: yours, or 5 times the noise), ``n_within`` (points farther out
