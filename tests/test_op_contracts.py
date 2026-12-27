@@ -109,6 +109,8 @@ KNOWN_FALLS_BACK_ON_EDGE: dict = {
     "img_to_monogenic": (BY_DESIGN, frozenset({"tiny4"}),
         "4x4 画像には波長 9 px 前後の帯域に入る空間周波数が無い(monogenic_signal の明示拒否)。"
         "2026-10-07 まで knob a=0 が波長 2 px(ナイキスト)へ写り全入力で拒否していた —— 写しを 3〜15 px に直した"),
+    "sk_sauvola": (BY_DESIGN, frozenset({"normal", "const0", "const1", "const_mid", "tiny4", "single_bright"}),
+        "1.3.8 から b が窓を広げる(b=1 で 105 px)。探針の 48x48 より大きい窓は、小さくせずに断る(明示拒否)"),
     "tb_alpha_shape_boundary": (BY_DESIGN, frozenset({"coincident", "collinear", "plane_only", "single"}),
         "退化点群(共面・共線・一致・1 点)は Qhull が四面体分割できず拒否"),
     "tb_bandpass": (BY_DESIGN, frozenset({"tiny2"}),

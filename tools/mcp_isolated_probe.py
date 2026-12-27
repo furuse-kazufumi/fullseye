@@ -31,6 +31,7 @@ import argparse
 import collections
 import json
 import os
+import re
 import sys
 from datetime import date
 from pathlib import Path
@@ -53,6 +54,11 @@ _UNIT_SUFFIXES = ("_mm", "_um", "_nm", "_cm", "_m", "_deg", "_rad", "_px", "_s",
 #: MCP の隔離実行で受ける計算先。GPU のメモリは子の見張りで縛れないので CPU だけ。
 CPU_ONLY = ["cpu"]
 
+def _ramp(top: float) -> np.ndarray:
+    """An even slope from 0 to *top* over 24 x 32 pixels, as a load along x gives it."""
+    return np.tile(np.linspace(0.0, top, 32), (24, 1))
+
+
 #: 見本の値を自動で作れない op の、手で書いた見本(物理として意味のある値)。
 EXAMPLES: dict[str, dict] = {
     # ★2026-12-27: 条件の文と、項目の列のある表・線分の一覧が要る
@@ -67,6 +73,13 @@ EXAMPLES: dict[str, dict] = {
     "cloud_select_groups": {"args": [{"points": [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [5.0, 5.0, 5.0], [5.0, 5.0, 6.0]], "attributes": {"label": [1, 1, 2, 2]}}], "kwargs": {"condition": "points > 1"}},
     "cloud_groups": {"args": [{"points": [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [5.0, 5.0, 5.0], [5.0, 5.0, 6.0]], "attributes": {"label": [1, 1, 2, 2]}}], "kwargs": {}},
     "cloud_select_near": {"args": [{"points": [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [5.0, 5.0, 5.0], [5.0, 5.0, 6.0]], "attributes": {"label": [1, 1, 2, 2]}}, [[0.0, 0.0, 0.0]]], "kwargs": {"distance": 2.0}},
+    "cloud_points": {"args": [{"points": [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [5.0, 5.0, 5.0], [5.0, 5.0, 6.0]], "attributes": {"label": [1, 1, 2, 2]}}]},
+    "cloud_merge": {"args": [{"points": [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [5.0, 5.0, 5.0], [5.0, 5.0, 6.0]], "attributes": {"label": [1, 1, 2, 2]}},
+                             {"points": [[9.0, 0.0, 0.0], [9.0, 1.0, 0.0]], "attributes": {"label": [3, 3]}}]},
+    # 応力(2026-12-27): 鋼のヤング率、平面応力。誤差は、荷重の無い写真 2 組の見かけの応力 [Pa]
+    "stress_from_strain": {"args": [_ramp(1e-3), _ramp(-3e-4), _ramp(1e-4)],
+                           "kwargs": {"young_pa": 2.05e11, "poisson": 0.3, "mode": "plane_stress", "yield_stress_pa": 2.5e8}},
+    "stress_uncertainty": {"args": [[_ramp(s * 1e6), _ramp(-s * 8e5)] for s in (1.0, 0.7, 0.4)]},
     "cloud_take": {"args": [{"points": [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [5.0, 5.0, 5.0], [5.0, 5.0, 6.0]], "attributes": {"label": [1, 1, 2, 2]}}, [0, 2]]},
     **{op: {"args": [{"area": [120, 300, 125, 310, 118, 305], "circularity": [0.9, 0.4, 0.88, 0.42, 0.91, 0.41]}], "kwargs": kw}
        for op, kw in (("group_kmeans", {"k": 2}), ("group_mixture", {"k": 2}), ("group_count", {}),
@@ -121,8 +134,54 @@ EXAMPLES: dict[str, dict] = {
     "registration_to_flow2d": {"producers": ["register_ffd"]},
 }
 #: 数 1 個を受けるデータ入力(JSON の数をそのまま params に書ける)。
+#: Operators whose sample is the small valid input that ``tools/chain_fuzz.py`` makes for them (seed 0).
+#: 型だけからは作れない入力(名前つきの列の表・腕・見本の写真)。ここに書いた op だけに使う。
+FROM_FUZZ = frozenset("""
+object_table object_select object_items object_suggest object_learn object_judge
+mt_space mt_items mt_ranges mt_optimize mt_distance mt_limit
+cloud_points cloud_take cloud_merge cloud_select cloud_select_in cloud_select_groups cloud_groups cloud_select_near
+line_features line_select line_parallel_pairs contour_select
+soft_solid_mesh soft_material soft_equilibrium soft_grip cable_properties cable_shape cable_stiffness_from_shape
+cad_solve_stress cad_compare_photo dic_displacement stress_from_strain stress_uncertainty
+grow_surface surface_image drop_shape_fit drop_contact_angles drop_baseline_detect bos_synth bos_measure bos_density_from_temperature
+drift_baseline drift_monitor drift_audit_check scratch_reference scratch_regions line_reference line_defects
+arm_reach arm_with_rods arm_attach arm_grasp arm_release arm_motion_clearance arm_gripper_clearance arm_free_path
+arm_urdf_write arm_srdf_read arm_scene_write arm_scene_read
+scalar_transport_2d scalar_transport_3d gaussian_puff shallow_water_2d thacker_bowl tank_drain pour_from_tilt slosh_modes slosh_period_fit
+formula_values op_formula annotate_formula result_latex illuminant_estimate white_balance
+""".split())
+
+
+def _example(name: str):
+    """The sample written by hand, or for :data:`FROM_FUZZ` the one of the fuzzer; None: made from the types."""
+    if name in EXAMPLES or name not in FROM_FUZZ:
+        return EXAMPLES.get(name)
+    if str(ROOT / "tools") not in sys.path:
+        sys.path.insert(0, str(ROOT / "tools"))
+    import chain_fuzz
+    if name not in _FUZZED:
+        build = chain_fuzz.OP_ARG_BUILDERS.get(name)
+        if build is None:
+            return None
+        import inspect
+        import opassist
+        given, kwargs = build({}, np.random.default_rng(0))
+        data = {sp["name"] for sp in opassist.param_spec(name) if sp["kind"] == "data"}
+        order = list(inspect.signature(opassist._ledger_entry(name)[1]["func"]).parameters)
+        args, kwargs = [], dict(kwargs)
+        for param, value in zip(order, given):                # what is no input of the operator goes by its name
+            if param in data:
+                args.append(value)
+            else:
+                kwargs[param] = value
+        _FUZZED[name] = {"args": args, "kwargs": kwargs}
+    return _FUZZED[name]
+
+
+_FUZZED: dict[str, dict] = {}
 SCALAR_SORTS = frozenset({"measurement", "scalar"})
-_UNSAFE_TYPES = ("PathLike", "IO", "Callable", "URL")
+#: Types of a parameter that opens a file or an address, or runs code: IO, TextIO, IO[str], Path, PathLike, URL, Callable.
+_UNSAFE_TYPE_RX = re.compile(r"PathLike|\bPath\b|\b\w*IO\b|Callable|URL|\bUrl\b")
 # 同梱資材だけを使う既定値 / The default uses only bundled assets.
 _NULL_ONLY_IO_PARAMS = {("load_asset", "root")}
 
@@ -234,7 +293,8 @@ def _unsafe_params(entry, *, op: str) -> list[str]:
             continue
         annotation = "" if p.annotation is inspect.Parameter.empty else str(p.annotation)
         named = bool(gen_op_facets._IO_PARAM_RX.search(p.name))
-        typed = any(t.lower() in annotation.lower().replace("ratio", "") for t in _UNSAFE_TYPES)
+        # ★2026-12-28: "IO" was looked for inside words, so that every ``Optional`` and ``Union`` was taken for a file (71 operators)
+        typed = bool(_UNSAFE_TYPE_RX.search(annotation))
         numeric_default = (isinstance(p.default, (int, float)) and not isinstance(p.default, bool)) or (
             isinstance(p.default, (tuple, list)) and p.default and all(
                 isinstance(v, (int, float)) and not isinstance(v, bool) for v in p.default))
@@ -281,7 +341,7 @@ def probe(only: set[str] | None = None, verbose: bool = False) -> dict:
             return True
         job = {"ledger_module": mod_name, "ledger_table": table, "key": opassist._ledger_key(name),
                "data_names": [sp["name"] for sp in data]}
-        example = EXAMPLES.get(name)
+        example = _example(name)
         try:
             if example is not None and ("args" in example or "kwargs" in example):
                 args, kwargs = list(example.get("args", [])), dict(example.get("kwargs", {}))
@@ -429,6 +489,8 @@ def probe(only: set[str] | None = None, verbose: bool = False) -> dict:
 
 def _as_array(value):
     """A list of numbers, or of equally long rows of numbers, as an array: the form in which an earlier stage hands it on."""
+    if isinstance(value, dict):
+        return {k: _as_array(v) for k, v in value.items()}
     if isinstance(value, list):
         try:
             array = np.asarray(value, dtype=np.float64)
@@ -450,7 +512,7 @@ def sample_stages(stages: list[dict], isolated: dict, store) -> list[dict]:
         refs = stage.get("inputs", [])
         if any(ref.startswith("have:") for ref in refs):
             executor = isolated[stage["op"]]["executor"]
-            given_by_hand = (EXAMPLES.get(stage["op"]) or {}).get("args")
+            given_by_hand = (_example(stage["op"]) or {}).get("args")
             if given_by_hand:                                  # the values that the probe itself ran with, not the ones made from the types
                 values = [_as_array(v) if v is not None else None for v in given_by_hand]
             else:

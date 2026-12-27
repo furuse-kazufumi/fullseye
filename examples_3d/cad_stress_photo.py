@@ -10,7 +10,7 @@
 4. **確かめられない事** —— 荷重の測定値が無ければ、応力の大きさは確かめられない(理由が返る)。穴の縁から 1 mm(20 画素)以内も比べない。
 
 【限り】写真は合成。「実物」の変位は計算の op とは別の道(穴の縁の条件を厳密に満たす級数)で作る。
-STEP ファイルから始める時は、最初に ``cad_read_step`` で読み、単位と外形の寸法を図面と比べる(任意の依存 cascadio)。
+STEP ファイルから始める時は、最初に ``cad_read_step`` で読み、単位と外形の寸法を図面と比べる(任意の依存 cascadio)。この例では ``--step 部品.step``。
 """
 from __future__ import annotations
 
@@ -114,6 +114,15 @@ def picture(rows):
     return rgb
 
 
+def read_step(path) -> None:
+    """The part of a STEP file: its unit and outer size, to compare with the drawing before anything is calculated."""
+    from cadstress import cad_read_step
+    part = cad_read_step(path)
+    print("単位 %s、外形 %s mm、体積 %.1f mm³、%d 個" % (part["unit_in_file"], part["size_mm"], part["volume_mm3"], part["bodies"]))
+    for line in part["warnings"]:
+        print("注意:", line)
+
+
 def main() -> int:
     checks = []
     t = np.linspace(0, 2 * np.pi, 73)[:-1]
@@ -149,4 +158,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    if len(sys.argv) == 3 and sys.argv[1] == "--step":
+        read_step(sys.argv[2])
+        raise SystemExit(0)
     raise SystemExit(main())

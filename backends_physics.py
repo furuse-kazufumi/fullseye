@@ -244,7 +244,8 @@ def ph_reaction_diffusion(v, a, b):
     feed = 0.020 + 0.045 * float(np.clip(a, 0.0, 1.0))   # F in [0.020, 0.065]
     kill = 0.045 + 0.025 * float(np.clip(b, 0.0, 1.0))   # k in [0.045, 0.070]
     import native_kernels
-    done = native_kernels.try_picture("reaction_diffusion", im, (feed, kill))
+    # The kernel divides by the maximum of what it is given; a tile needs that of the whole picture.
+    done = None if _tilestat.in_tile() else native_kernels.try_picture("reaction_diffusion", im, (feed, kill))
     if done is not None:
         return done
     u = 1.0 - 0.5 * im

@@ -24,6 +24,10 @@ _OP_FIND_129_TOP3 = json.loads(
 # 1.3.4 corrected descriptions, and two neighbours moved; the exact name is still first. The measured table stays as it is.
 # 1.3.4 で説明文を直したため隣が動いた 2 件。測った表は書き換えず、理由をここに書く。
 _OP_FIND_129_TOP3.update({
+    # 1.3.8: new operators for soft bodies and for the path of an arm have the word itself in their names
+    # 1.3.8: 柔らかい物と腕の経路の新しい op が、同じ語を名前に持つので隣に来た
+    "xmh_soft": ["xmh_soft", "soft_box_mesh", "soft_equilibrium"],
+    "simulate_motion": ["simulate_motion", "arm_motion_clearance", "flow_from_depth_motion"],
     # 1.3.7: new operators whose text speaks of the same thing stand third (the gap to a border, features worth using);
     # the four rectangles of gray_* have the same score as before among themselves, and now one more than cv_gradient
     # 1.3.7: 新しい op が 3 番目に来た 2 件と、同じ点だった隣の順が入れ替わった 1 件。名前どおりの 1 番目は変わらない
