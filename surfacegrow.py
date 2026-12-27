@@ -279,13 +279,14 @@ def _draw_paths(ctx, paths, kernel_width_px):
     return g[m:H - m, m:W - m]
 
 
-def _length_in_image(ctx, paths, step=0.5):
-    """µm of the centre lines that lie on the grid (all of it when the surface wraps)."""
-    n = 0
-    for r, c, _ in paths:
-        n += r.size - 1 if ctx.tileable else int(np.count_nonzero((r[1:] >= -0.5) & (r[1:] < ctx.H - 0.5) &
-                                                                  (c[1:] >= -0.5) & (c[1:] < ctx.W - 0.5)))
-    return n * step * ctx.um
+def _length_in_image(ctx, paths, lengths_px):
+    """µm of the centre lines that lie on the grid (all of it when the surface wraps). A path is drawn by equal samples
+    that share its length."""
+    px = 0.0
+    for (r, c, _), length in zip(paths, lengths_px):
+        px += length * (1.0 if ctx.tileable else float(np.mean((r >= -0.5) & (r < ctx.H - 0.5) &
+                                                               (c >= -0.5) & (c < ctx.W - 0.5))))
+    return px * ctx.um
 
 
 def _on_image(mask, op, why):
@@ -294,28 +295,61 @@ def _on_image(mask, op, why):
                          % (op, "%d x %d px" % mask.shape, why))
 
 
-def _patch_size(ctx, mask):
-    """Length and width (µm) of the largest piece of *mask* along its own axes, and the number of pieces."""
+def _pieces(mask, tileable):
+    """Connected pieces (8 neighbours) of *mask* -> (labels, their number, row and column shift in px that puts each
+    pixel next to the rest of its piece); on a surface that wraps, across the edges and the corners too."""
     from scipy import ndimage
     lab, n = ndimage.label(mask, np.ones((3, 3)))
-    if ctx.tileable:                              # pieces that meet across the edges are one
-        for a, b in ((lab[0], lab[-1]), (lab[:, 0], lab[:, -1])):
-            for i, j in set(zip(a[(a > 0) & (b > 0)].tolist(), b[(a > 0) & (b > 0)].tolist())):
-                i, j = int(i), int(j)
-                if i != j:
-                    lab[lab == j] = i
+    H, W = mask.shape
+    zero = np.zeros((n + 1, 2), dtype=np.int64)
+    if not tileable or n == 0:
+        return lab, n, zero
+    ways = [[] for _ in range(n + 1)]                              # label -> (neighbour, tiles between the two)
+    r, c = np.nonzero(mask)
+    for dr, dc in ((1, -1), (1, 0), (1, 1), (0, 1)):
+        r2, c2 = r + dr, c + dc
+        over = (r2 >= H) | (c2 >= W) | (c2 < 0)
+        tr, tc = r2[over] // H, c2[over] // W
+        to = lab[r2[over] % H, c2[over] % W]
+        link = np.column_stack([lab[r[over], c[over]], to, tr, tc])[to > 0]
+        for i, j, a, b in np.unique(link, axis=0).tolist():
+            ways[i].append((j, a, b))
+            ways[j].append((i, -a, -b))
+    root, place, count = np.zeros(n + 1, dtype=np.int64), zero.copy(), 0
+    for first in range(1, n + 1):
+        if root[first]:
+            continue
+        count += 1
+        root[first] = count
+        todo, members, round_it = [first], [first], [False, False]
+        while todo:
+            i = todo.pop()
+            for j, a, b in ways[i]:
+                there = place[i] + (a, b)
+                if not root[j]:
+                    root[j] = count
+                    place[j] = there
+                    todo.append(j)
+                    members.append(j)
+                else:                                             # back at the start from the other side: it goes round
+                    round_it = [x or y for x, y in zip(round_it, (place[j] != there).tolist())]
+        place[np.ix_(members, np.nonzero(round_it)[0])] = 0        # endless that way: as wide as the tile
+    return root[lab], count, (place * (H, W))[lab] if n else zero
+
+
+def _patch_size(ctx, mask):
+    """Length and width (µm) of the largest piece of *mask* along its own axes, and the number of pieces."""
+    lab, pieces, place = _pieces(mask, ctx.tileable)
     size = np.bincount(lab.ravel())
     size[0] = 0
     rr, cc = np.nonzero(lab == int(size.argmax()))
-    if ctx.tileable:                              # unroll a piece cut by the edge, at the widest empty gap
-        for v, period in ((rr, ctx.H), (cc, ctx.W)):
-            u = np.unique(v)
-            gap = np.diff(np.append(u, u[0] + period))
-            v[v <= u[int(gap.argmax())]] += period if gap.max() > 1 and gap.argmax() < u.size - 1 else 0
+    if ctx.tileable:                              # unroll a piece cut by the edge
+        by = place[rr, cc]
+        rr, cc = rr + by[:, 0], cc + by[:, 1]
     p = np.stack([cc - cc.mean(), rr - rr.mean()])
     _, axes = np.linalg.eigh(p @ p.T)
     e = np.sort(np.ptp(axes.T @ p, axis=1) + 1.0) * ctx.um
-    return float(e[1]), float(e[0]), int(np.count_nonzero(size))
+    return float(e[1]), float(e[0]), pieces
 
 
 def _walk(rng, r0, c0, angle, length_px, wander, step=0.5):
@@ -729,22 +763,22 @@ def _crack_paths(ctx, rng, length_um, angle_deg, wander, branches, depth_um):
     c0 = 0.5 * ctx.W - 0.5 * L * math.cos(a)
     r, c = _walk(rng, r0, c0, a, L, wander)
     paths = [(r, c, depth_um * _taper(r.size, 6))]
-    total = L
+    lengths = [L]
     for _ in range(branches):
         i = int(rng.integers(r.size // 5, max(r.size // 5 + 1, 4 * r.size // 5)))
         la = L * rng.uniform(0.15, 0.4)
         aa = a + rng.choice([-1, 1]) * rng.uniform(0.3, 0.8)
         br, bc = _walk(rng, r[i], c[i], aa, la, wander)
         paths.append((br, bc, 0.6 * depth_um * _taper(br.size, 6)[::-1] * np.linspace(1, 0.2, br.size)))
-        total += la
-    return paths, total
+        lengths.append(la)
+    return paths, lengths
 
 
 def _p_crack(S, ctx, rng, p):
     op = "crack"
     w_px = _num(p["width_um"], "width_um", op, 0, lo_open=True) / ctx.um
     depth = _num(p["depth_um"], "depth_um", op, 0, lo_open=True)
-    paths, total = _crack_paths(ctx, rng, _num(p["length_um"], "length_um", op, 0, lo_open=True),
+    paths, lengths = _crack_paths(ctx, rng, _num(p["length_um"], "length_um", op, 0, lo_open=True),
                                 _num(p["angle_deg"], "angle_deg", op), _num(p["wander"], "wander", op, 0),
                                 _count(p["branches"], "branches", op), depth)
     g = _draw_paths(ctx, paths, max(w_px, 1.0))
@@ -752,8 +786,8 @@ def _p_crack(S, ctx, rng, p):
     if _flag(p["defect"], "defect", op):
         mask = g > 0.05 * depth
         _on_image(mask, op, "change length_um or the shape")
-        S["defects"].append({"kind": "crack", "mask": mask, "length_um": total * ctx.um,
-                             "length_in_image_um": _length_in_image(ctx, paths),
+        S["defects"].append({"kind": "crack", "mask": mask, "length_um": sum(lengths) * ctx.um,
+                             "length_in_image_um": _length_in_image(ctx, paths, lengths),
                              "width_um": max(w_px, 1.0) * ctx.um, "depth_um": depth})
 
 
@@ -816,7 +850,7 @@ def _p_scratch(S, ctx, rng, p):
     mask = g > 0.05 * depth
     _on_image(mask, op, "change length_um or the shape")
     S["defects"].append({"kind": "scratch", "mask": mask, "length_um": L * ctx.um,
-                         "length_in_image_um": _length_in_image(ctx, paths),
+                         "length_in_image_um": _length_in_image(ctx, paths, [L]),
                          "width_um": max(w_px, 1.0) * ctx.um, "depth_um": depth, "angle_deg": math.degrees(a)})
 
 
@@ -855,7 +889,9 @@ def _p_rust(S, ctx, rng, p):
     S["height"] += soft * pit * (0.5 * rough - 0.5)
     # from orange where the patch is young (its edge, high grains) to dark brown where it is old
     from scipy import ndimage
-    old = np.minimum(ndimage.distance_transform_edt(np.pad(m, 1, mode="edge"))[1:-1, 1:-1] * ctx.um / rad, 1.0)
+    pr, pc = (min(int(math.ceil(rad / ctx.um)) + 1, n) for n in m.shape) if ctx.tileable else (1, 1)
+    around = np.pad(m, ((pr, pr), (pc, pc)), mode="wrap" if ctx.tileable else "edge")
+    old = np.minimum(ndimage.distance_transform_edt(around)[pr:-pr, pc:-pc] * ctx.um / rad, 1.0)
     shade = np.clip(0.25 + 0.6 * old + 0.16 * _noise(ctx, rng, 6.0) - 0.05 * rough, 0.0, 1.0)[..., None]
     col = np.array([0.52, 0.22, 0.06]) * (1 - shade) + np.array([0.13, 0.05, 0.03]) * shade
     S["reflectance"] = S["reflectance"] * (1 - soft[..., None]) + col * soft[..., None]

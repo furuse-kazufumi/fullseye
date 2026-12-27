@@ -207,3 +207,49 @@ def test_oblique_chatter_that_fits_the_tile_keeps_its_wavelength_and_its_size():
     keep = np.abs(d).ravel() < 0.4 * p                              # away from the crests, where the neighbour is lower
     coef, *_ = np.linalg.lstsq(M[keep], left.ravel()[keep], rcond=None)
     assert np.abs(M[keep] @ coef - left.ravel()[keep]).max() < 1e-9 and math.hypot(*coef[1:]) == pytest.approx(0.7, rel=1e-9)
+
+
+def _flood(mask):
+    """Pieces of a mask on a torus by flooding pixel by pixel -> sorted sizes."""
+    H, W = mask.shape
+    left, sizes = set(map(tuple, np.argwhere(mask))), []
+    while left:
+        todo, n = [left.pop()], 1
+        while todo:
+            r, c = todo.pop()
+            for q in [((r + i) % H, (c + j) % W) for i in (-1, 0, 1) for j in (-1, 0, 1)]:
+                if q in left:
+                    left.remove(q)
+                    todo.append(q)
+                    n += 1
+        sizes.append(n)
+    return sorted(sizes)
+
+
+def test_pieces_on_a_surface_that_wraps_are_counted_across_edges_and_corners():
+    rng = np.random.default_rng(8)
+    for _ in range(60):
+        m = rng.uniform(size=(int(rng.integers(5, 16)), int(rng.integers(5, 16)))) < rng.uniform(0.1, 0.5)
+        lab, n, _ = surfacegrow._pieces(m, True)
+        assert sorted(np.bincount(lab[m]).tolist()[1:] if m.any() else []) == _flood(m) and n == len(_flood(m))
+
+
+def test_a_rust_patch_has_the_same_size_wherever_the_edge_cuts_it():
+    y, x = np.mgrid[0:60, 0:80]
+    m = (((x - 40) * 0.8 + (y - 30) * 0.6) / 20) ** 2 + (((y - 30) * 0.8 - (x - 40) * 0.6) / 6) ** 2 < 1
+    ctx = surfacegrow._Ctx((60, 80), 2.0, True)
+    whole = surfacegrow._patch_size(ctx, m)
+    for dr, dc in ((30, 0), (0, 40), (30, 40), (22, 33), (25, 55), (47, 12)):
+        assert surfacegrow._patch_size(ctx, np.roll(m, (dr, dc), (0, 1))) == pytest.approx(whole, rel=1e-9)
+
+
+@pytest.mark.parametrize("part", ["crack", "scratch"])
+@pytest.mark.parametrize("length", [320.0, 333.3])
+def test_a_line_defect_that_wraps_is_all_in_the_image(part, length):
+    step = {"part": part, "length_um": length, "angle_deg": 30.0}
+    if part == "crack":
+        step["branches"] = 2
+    d = surfacegrow.grow_surface([step], (64, 64), 2.0, seed=3, tileable=True)["defects"][0]
+    assert d["length_in_image_um"] == pytest.approx(d["length_um"], rel=1e-12)
+    whole = surfacegrow.grow_surface([step], (512, 512), 2.0, seed=3)["defects"][0]        # not cut by an edge either
+    assert whole["length_in_image_um"] == pytest.approx(whole["length_um"], rel=1e-12)
