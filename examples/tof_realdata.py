@@ -121,7 +121,12 @@ def noise_exponents(synthetic_frames):
 
 
 def wall_corner_bias_mm():
-    """Estimate near-junction bias relative to the central wall in real captures."""
+    """Depth of the junction strip minus the depth of the wall, in mm, from the real captures.
+
+    The strip sits on the junction, so the number is the geometric step there (mesh against wall) plus the bias of the
+    corner: with the mesh 0.3 m nearer than the wall and a bias of +40 mm it is -260 mm. Its sign follows the scene, not
+    the bias.
+    """
     real = read_wall_capture()
     if real is None:
         return None

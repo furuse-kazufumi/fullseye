@@ -55,6 +55,13 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `raytrace.lens_system` now says how the sign of `image_R` is measured: along the light, so after an odd
   number of mirrors it is opposite to the sign of an ordinary surface. The computation is unchanged.
 
+### Tests: the corner-bias gate of the ToF example no longer calls opposite signs "the same"
+
+- `tests/test_tof_realdata.py` asserted `observed < 0 and synthetic > 0` under the name "same sign". The real number
+  from `examples/tof_realdata.wall_corner_bias_mm` is the junction strip against the wall: the step of the scene plus
+  the bias (mesh 0.3 m nearer, bias +40 mm: -260 mm), so its sign says nothing about the bias. The gate now checks
+  the sign of the synthetic corner only and compares the scales; a new test pins what the number is.
+
 ## 1.3.5 — 2026-12-27
 
 ### Defaults that changed since 1.3.4
