@@ -194,6 +194,11 @@ TASKS = (
      r"\b(harmonic|calibrat\w*|points|perspective)\b|校正|点の|台形", ("undistort_image", "change_radial_distortion_image")),
     ((r"\b(calibrat\w*)\b|校正|較正|キャリブレーション|キャリブ", r"\bcameras?\b|カメラ"), r"\b(stereo|hand|eye|plenoptic|two|photon|photometric|colou?r|radiometric|light)\b|ステレオ|ハンド|ロボット|色|光|2台|二台|不確か|次の",
      ("camera_calibration", "camera_calibration_lm")),
+    # R087 SELECT-SHAPE: keep or choose regions by a shape feature. When object_select (1.3.6) is in the index, put it first here.
+    ((r"\b(select\w*|keep\w*|pick\w*|filter\w*|choos\w*|only)\b|選|残|だけ|抜き出|取り出|絞り",
+      r"\b(area|size|circular\w*|round\w*|compact\w*|elongat\w*|aspect|shapes?|rectangular\w*|convex\w*)\b|面積|大きさ|サイズ|円形|丸い|丸さ|真円|細長|形状|形で|矩形|凸"),
+     r"\b(lens|contours?|xld|3-?d|points?|colou?rs?|images?|pictures?|how|measur\w*|largest|biggest|font|file)\b|輪郭|レンズ|点群|色|画像|写真|知り|測|計|一番|最大|ファイル",
+     ("select_shape", "blob_select")),
 )
 
 _COMPILED = None
