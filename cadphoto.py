@@ -16,7 +16,7 @@ _FLOW, _STRAIN = 21, 41                                    # windows of the meas
 _KEEP_OFF = max(_FLOW, _STRAIN) // 2                       # nearer to an edge the windows are not full: the band that stress_from_strain marks as near_edge
 _BLOCK = 100                                               # squares over which the difference is averaged, about this many pixels
 _ISLAND = 0.2                                              # pixels; the noise of a displacement is 0.01 to 0.05
-_ABOVE = 1.5                                               # chosen on 60 pairs of simulated photographs, checked on others (spikes/cad_stress/join_check.py)
+_ABOVE = 1.5                                               # chosen on 60 pairs of simulated photographs, checked on 116 others: none blamed (spikes/cad_stress/join_check.py)
 _SMALLEST = 124                                            # smallest side of a picture
 
 
@@ -212,7 +212,8 @@ def cad_compare_photo(photo_before, photo_after, calculation, *, mm_per_px, orig
     The photograph without load is moved by the calculated displacement and then measured like the real one (:func:`fullseye.dic_displacement`), so that the errors
     of the measurement are on both sides.  Shift and turn of the camera or the part are taken out first, as a real turn; brightness and contrast are matched.  The
     limit above which a difference counts as seen comes from unloaded photographs or from repeated noise **before** the real difference is looked at; it cannot
-    be set by the caller.
+    be set by the caller.  Of 116 simulated pairs with a right calculation (turned up to 5 degrees, shifted by up to 12 pixels, other light and patterns) none was
+    reported, so the rate of false reports is below about 3 %; ``strain_ratio`` was off by up to 1.5 %.
 
     ★A difference that is not seen is not a proof: wrong supports far from the picture leave no trace in it, factors of load, Young's modulus and thickness can
     cancel, and the largest stress at an edge lies where the measurement cannot look (20 pixels from the edge of the part and of the picture).

@@ -43,6 +43,10 @@ An unstable shape, a mesh that is too coarse, or a body that slips out is refuse
 - `stress_uncertainty` estimates component half-widths in MPa from no-load
   photographs. The [worked example](docs/pocs/dic-stress.md) starts with a user
   photo pair and checks coverage on independent synthetic loaded photos.
+- A note names the share of the part whose brightness could not be matched, only above 1 %, and does not
+  blame the light: blur, a large movement or a different part do the same. `near_edge` is half the larger of
+  the two windows wide (pass `displacement_window`). Sharp shadow edges and paint that shines on one side
+  stay without a flag; the page has the numbers.
 
 ### New: stress of a part from its shape, and a check with photographs
 
@@ -50,10 +54,12 @@ Three functions in the 3-D ledger, category `part_stress`. Lengths in mm, forces
 
 - `cad_read_step`: reads a part from a STEP file, with the unit that the file declares and the outer size. Needs the optional package `cascadio` (`pip install fullseye[step]`).
 - `cad_solve_stress`: stress and displacement from shape, supports and loads. A flat part of one thickness is calculated as a plate that is loaded in its plane,
-  every other shape as a solid; the result says which. It is solved with two mesh sizes. The result has the change between them, how far the elements
+  every other shape as a solid; the result says which. A flat part whose loads or supports would bend it (a moment across the thickness, a pull on one face,
+  a support on one side of the middle that carries force) is calculated as a solid; an outline without a solid is refused. It is solved with two mesh sizes. The result has the change between them, how far the elements
   disagree at the place that is read, the reaction forces and the outer size. At a sharp inner corner or a clamped end the largest stress has no limit: the value is `None`, with the reason.
 - `cad_compare_photo`: moves the photograph without load by the calculated displacement, measures it like the real photograph under load, and says whether a difference can be
-  seen. The limit comes from the noise and is fixed before the difference is looked at. It also reads the result of another program (CSV with x, y, ux, uy).
+  seen. The limit comes from the noise and is fixed before the difference is looked at. It measures with `dic_displacement`: a turn and a shift of the part
+  are taken out first and the light is matched. The result says how much could not be measured, and what no photograph can show. It also reads the result of another program (CSV with x, y, ux, uy).
 
 | case, default edge length | difference from the exact stress |
 |---|---|
@@ -62,11 +68,11 @@ Three functions in the 3-D ledger, category `part_stress`. Lengths in mm, forces
 | thick cylinder under inner pressure | 0.1 % |
 | bending beam, as a plate / as a solid | below 0.1 % |
 | the plate with a hole as a solid | 5.8 % with a warning; 2.5 % with a finer mesh at the hole |
-| 12 simulated pairs of photographs with a right calculation | no difference reported |
-| the same plate held at half of one end only | reported, 3.5 times the limit |
+| simulated pairs of photographs with a right calculation (turned up to 5 degrees, shifted, other light, other patterns) | none of 116 reported as different (true rate below about 3 %) |
+| the same plate held at half of one end only | reported, about 5 times the limit |
 
-Limits: bending of a plate out of its plane is refused, unless it is asked for as a solid. Not checked: yielding, buckling, fatigue, contact and bolts, heat. No result says that a part is safe.
-Thin sheet as a solid needs very many elements. Places within 31 pixels of an edge of the part are not compared with the photograph; the largest stress is often there. Without a measured load the
+Limits: not checked: yielding, buckling, fatigue, contact and bolts, heat. No result says that a part is safe.
+Thin sheet as a solid needs very many elements. Places within 20 pixels of an edge of the part or of the picture are not compared with the photograph; the largest stress is often there. Without a measured load the
 size of the stress is not checked, and the result says so. Compared with simulated photographs only.
 
 ### New: cables, hoses and strings
