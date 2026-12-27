@@ -157,7 +157,7 @@ def test_contact_matrix_is_the_derivative_of_its_force(shape, slide):
     B = S._Body(M.soft_box_mesh((10, 10, 10), (2, 2, 2)), rubber())
     spec = {"plane": dict(TABLE, point_mm=(0, 0, 0.3)), "sphere": dict(shape=shape, point_mm=(5, 5, -20), radius_mm=20.4),
             "cylinder": dict(shape=shape, point_mm=(5, 5, -20), axis=(0, 1, 0), radius_mm=20.4)}[shape]
-    c = softcontact.Contact(B, dict(spec, friction=0.3, move=[dict(by_mm=(0.2, 0.1, 0))]), 0)
+    c = softcontact._Contact(B, dict(spec, friction=0.3, move=[dict(by_mm=(0.2, 0.1, 0))]), 0)
     c.begin(np.zeros((B.n, 3)), 0.0)
     rng = np.random.default_rng(1)
     c.p = (B.X[:B.nc, 2] < 1e-9) * (0.1 + rng.random(B.nc))

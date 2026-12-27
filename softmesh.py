@@ -17,7 +17,7 @@ import numpy as np
 import meshrepair
 from mesh_props import mesh_volume
 
-__all__ = ["soft_solid_mesh", "soft_box_mesh", "soft_mesh_quality"]
+__all__ = ["soft_solid_mesh", "soft_box_mesh"]
 
 _TET_FACES = np.array([[1, 2, 3], [0, 3, 2], [0, 1, 3], [0, 2, 1]])   # outward for positive volume
 _MAX_POINTS = 60_000
@@ -34,12 +34,12 @@ def _positive(value, name: str) -> float:
     return v
 
 
-def tet_volumes(X, T) -> np.ndarray:
+def _tet_volumes(X, T) -> np.ndarray:
     a, b, c, d = (X[T[:, i]] for i in range(4))
     return np.einsum("ij,ij->i", np.cross(b - a, c - a), d - a) / 6.0
 
 
-def tet_dihedrals_deg(X, T) -> np.ndarray:
+def _tet_dihedrals_deg(X, T) -> np.ndarray:
     """The six dihedral angles of every tetrahedron -> ``(M, 6)`` degrees."""
     P = X[T]
     n = np.stack([np.cross(P[:, f[1]] - P[:, f[0]], P[:, f[2]] - P[:, f[0]]) for f in _TET_FACES], axis=1)
@@ -52,7 +52,7 @@ def tet_dihedrals_deg(X, T) -> np.ndarray:
 P2_EDGES = np.array([[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]])      # middle nodes 4..9 of the 10-node tetrahedron
 
 
-def quadrature14():
+def _quadrature14():
     """Points (barycentric) and weights (sum 1) exact to degree 5, all weights positive (Walkington's 14-point rule)."""
     a1, a2 = 0.31088591926330060980, 0.092735250310891226402
     b = 0.045503704125649649492
@@ -72,7 +72,7 @@ def quadrature14():
     return np.array(q), np.array(w)
 
 
-def p2_shape(L):
+def _p2_shape(L):
     """Shape functions ``(Q, 10)`` and their derivatives by the reference coordinates ``(Q, 10, 3)`` at barycentric points."""
     L = np.atleast_2d(L)
     dL = np.array([[-1, -1, -1], [1, 0, 0], [0, 1, 0], [0, 0, 1]], float)
@@ -82,7 +82,7 @@ def p2_shape(L):
     return N, dN
 
 
-def p2_mesh(mesh) -> dict:
+def _p2_mesh(mesh) -> dict:
     """Corner nodes followed by the edge middles, and the 10-node connection; curved middles are put in place where the element stays sound.
 
     Returns ``X (N2,3)``, ``T10 (M,10)``, ``edges``, ``n_corner``, ``n_straightened`` (elements whose curved edge would have folded them).
@@ -99,9 +99,9 @@ def p2_mesh(mesh) -> dict:
         ce = np.sort(np.asarray(mesh["curved_edges"], np.int64), axis=1)
         k = np.searchsorted(edges[:, 0] * n + edges[:, 1], ce[:, 0] * n + ce[:, 1])
         X2[n + k] = mesh["curved_points"]
-        L = np.concatenate([quadrature14()[0], np.eye(4)])
-        dN = p2_shape(L)[1]
-        ref = 6 * tet_volumes(X, T)
+        L = np.concatenate([_quadrature14()[0], np.eye(4)])
+        dN = _p2_shape(L)[1]
+        ref = 6 * _tet_volumes(X, T)
         for _ in range(20):
             J = np.linalg.det(np.einsum("mai,qaj->mqij", X2[T10], dN))
             bad = (J < 0.2 * ref[:, None]).any(axis=1)
@@ -113,7 +113,7 @@ def p2_mesh(mesh) -> dict:
     return {"X": X2, "T10": T10, "edges": edges, "n_corner": n, "n_straightened": straightened}
 
 
-def outside_faces(T) -> np.ndarray:
+def _outside_faces(T) -> np.ndarray:
     """Triangles that belong to one tetrahedron only, outward -> ``(K, 3)``."""
     F = T[:, _TET_FACES].reshape(-1, 3)
     key = np.sort(F, axis=1)
@@ -121,7 +121,7 @@ def outside_faces(T) -> np.ndarray:
     return F[np.sort(first[count == 1])]
 
 
-def winding_number(P, V, F) -> np.ndarray:
+def _winding_number(P, V, F) -> np.ndarray:
     """Generalized winding number of the surface at the points: 1 inside, 0 outside (Van Oosterom and Strackee's solid angle)."""
     tri = V[F]
     out = np.empty(len(P))
@@ -363,7 +363,7 @@ def _agree(T, size):
 
 def _worst(P, T) -> np.ndarray:
     """Smallest dihedral angle of every tetrahedron; 0 when it is turned inside out."""
-    return np.where(tet_volumes(P, T) > 0, tet_dihedrals_deg(P, T).min(axis=1), 0.0)
+    return np.where(_tet_volumes(P, T) > 0, _tet_dihedrals_deg(P, T).min(axis=1), 0.0)
 
 
 class _Inside:
@@ -388,7 +388,7 @@ class _Inside:
         key = ((t[:, 0] * self.n + t[:, 1]) * self.n + t[:, 2]) * self.n + t[:, 3]
         new = ~np.isin(key, self.key)
         if new.any():
-            val = winding_number(P[T[new]].mean(axis=1), self.V, self.F) > 0.5
+            val = _winding_number(P[T[new]].mean(axis=1), self.V, self.F) > 0.5
             self.key, self.val = np.r_[self.key, key[new]], np.r_[self.val, val]
             o = np.argsort(self.key)
             self.key, self.val = self.key[o], self.val[o]
@@ -399,10 +399,10 @@ def _peel(P, T, n_surf, limit_deg=8.0):
     """Take off flat tetrahedra that lie on the outside with all corners on the surface, where the outside stays one skin."""
     for _ in range(6):
         cand = np.flatnonzero((T < n_surf).all(axis=1))
-        cand = cand[tet_dihedrals_deg(P, T[cand]).min(axis=1) < limit_deg] if len(cand) else cand
+        cand = cand[_tet_dihedrals_deg(P, T[cand]).min(axis=1) < limit_deg] if len(cand) else cand
         if not len(cand):
             break
-        S = np.sort(outside_faces(T), axis=1)
+        S = np.sort(_outside_faces(T), axis=1)
         out = set(map(tuple, S.tolist()))
         oute = {e for f in out for e in ((f[0], f[1]), (f[0], f[2]), (f[1], f[2]))}
         outv = set(S.ravel().tolist())
@@ -429,7 +429,7 @@ def _peel(P, T, n_surf, limit_deg=8.0):
 
 def _bad_edges(T):
     """Corners of outside edges that do not have exactly two outside triangles."""
-    S = outside_faces(T)
+    S = _outside_faces(T)
     e, c = np.unique(np.sort(S[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2), axis=1), axis=0, return_counts=True)
     return e[c != 2]
 
@@ -438,7 +438,7 @@ def _connect(P, n_surf, inside, h):
     """Delaunay, keep the inside, take off the flat tetrahedra of the skin."""
     from scipy.spatial import Delaunay
     T = Delaunay(P).simplices.astype(np.int64)
-    vol = tet_volumes(P, T)
+    vol = _tet_volumes(P, T)
     T[vol < 0] = T[vol < 0][:, [0, 2, 1, 3]]
     T = _agree(T, np.abs(vol))
     allsurf = (T < n_surf).all(axis=1)
@@ -449,13 +449,13 @@ def _connect(P, n_surf, inside, h):
         A = T[allsurf]
         ok = inside(P, A)
         smooth = (A >= inside.n_fixed).all(axis=1)    # away from sharp lines: the circumcentre decides (restricted Delaunay, one skin)
-        flat = np.flatnonzero(ok & (smooth | (tet_dihedrals_deg(P, A).min(axis=1) < 10.0)))
+        flat = np.flatnonzero(ok & (smooth | (_tet_dihedrals_deg(P, A).min(axis=1) < 10.0)))
         if len(flat):
             c = _circumcentres(P, A[flat])
             size = np.abs(P).max() * 10 + h
             near = np.abs(c).max(axis=1) < size
             isin = np.zeros(len(flat), bool)
-            isin[near] = winding_number(c[near], inside.V, inside.F) > 0.5
+            isin[near] = _winding_number(c[near], inside.V, inside.F) > 0.5
             ok[flat[~isin]] = False
         keep[allsurf] = ok
     return _peel(P, T[keep], n_surf)
@@ -510,7 +510,7 @@ def _polish(P, T, n_fixed, n_surf, N, dense, h, target, rng, rounds=8):
     return P
 
 
-def soft_mesh_quality(nodes, tets) -> dict:
+def _mesh_quality(nodes, tets) -> dict:
     """Quality of a tetrahedral mesh in numbers.
 
     Args:
@@ -531,11 +531,11 @@ def soft_mesh_quality(nodes, tets) -> dict:
         raise ValueError("nodes must be finite positions (N, 3)")
     if T.ndim != 2 or T.shape[1] != 4 or len(T) == 0 or not np.issubdtype(T.dtype, np.integer) or T.min() < 0 or T.max() >= len(X):
         raise ValueError("tets must be whole numbers (M, 4) of existing nodes")
-    vol = tet_volumes(X, T)
+    vol = _tet_volumes(X, T)
     ed = np.stack([np.linalg.norm(X[T[:, i]] - X[T[:, j]], axis=1) for i, j in ((0, 1), (0, 2), (0, 3), (1, 2), (1, 3), (2, 3))], axis=1)
-    dih = tet_dihedrals_deg(X, T)
+    dih = _tet_dihedrals_deg(X, T)
     q = np.sign(vol) * 12.0 * (3.0 * np.abs(vol)) ** (2 / 3) / np.maximum((ed ** 2).sum(axis=1), 1e-300)
-    S = outside_faces(T)
+    S = _outside_faces(T)
     e = np.sort(S[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2), axis=1)
     cnt = np.unique(e, axis=0, return_counts=True)[1]
     return {"n_nodes": int(len(X)), "n_tets": int(len(T)), "volume_mm3": float(vol.sum()),
@@ -584,9 +584,9 @@ def soft_box_mesh(size_mm, divisions) -> dict:
         b = a + step[p[1]]
         T.append(np.stack([base, a, b, b + step[p[2]]], axis=1))
     T = np.concatenate(T)
-    bad = tet_volumes(X, T) < 0
+    bad = _tet_volumes(X, T) < 0
     T[bad] = T[bad][:, [0, 2, 1, 3]]
-    return {"nodes": X, "tets": T, "surface": (X, outside_faces(T)), "quality": soft_mesh_quality(X, T)}
+    return {"nodes": X, "tets": T, "surface": (X, _outside_faces(T)), "quality": _mesh_quality(X, T)}
 
 
 def soft_solid_mesh(mesh, edge_mm, *, feature_angle_deg=30.0, min_dihedral_deg=5.0, max_volume_error=0.03, curved=True, refine=(),
@@ -607,8 +607,8 @@ def soft_solid_mesh(mesh, edge_mm, *, feature_angle_deg=30.0, min_dihedral_deg=5
         seed: the points are spread at random; the same seed gives the same mesh.  Up to five spreads are tried.
 
     Returns:
-        ``nodes (N,3)``, ``tets (M,4)`` (positive volume), ``surface`` = ``(nodes, triangles)`` outward, and ``quality``: the table of
-        :func:`soft_mesh_quality` with ``volume_error`` (fraction, signed; of the curved elements with ``curved``), ``surface_volume_mm3``, ``surface_distance_mm`` (largest distance of a
+        ``nodes (N,3)``, ``tets (M,4)`` (positive volume), ``surface`` = ``(nodes, triangles)`` outward, and ``quality``: a table with
+        ``min_dihedral_deg`` (smallest angle between two faces), ``n_inverted``, ``surface_closed``, ``volume_mm3``, ``edge_mm``, ``volume_error`` (fraction, signed; of the curved elements with ``curved``), ``surface_volume_mm3``, ``surface_distance_mm`` (largest distance of a
         vertex of the input from the nearest outside node: a coarse mesh leaves out details of that size).
 
     With ``curved``: ``curved_edges (K,2)`` and ``curved_points (K,3)``.
@@ -662,7 +662,7 @@ def _fill(V, F, vol0, h, feature_angle_deg, min_dihedral_deg, max_volume_error, 
     N = np.concatenate([np.zeros((nf, 3)), nfree])     # direction of the surface at the surface points
     B = _lattice(V.min(axis=0), V.max(axis=0), h, hmin, size, spots)
     B = B[cKDTree(S).query(B)[0] > 0.66 * size(B)]
-    B = B[winding_number(B, V, F) > 0.5] if len(B) else B
+    B = B[_winding_number(B, V, F) > 0.5] if len(B) else B
     P = np.concatenate([S, B])
     if len(P) > 65_000:
         raise ValueError(f"edge_mm={h:g} gives {len(P)} nodes, more than this function handles; use a larger edge_mm")
@@ -670,7 +670,7 @@ def _fill(V, F, vol0, h, feature_angle_deg, min_dihedral_deg, max_volume_error, 
     target = max(float(min_dihedral_deg) + 3.0, 10.0)
 
     def bare(T):                                      # inner points that lie on the outside: a dent as deep as their distance
-        o = np.unique(outside_faces(T))
+        o = np.unique(_outside_faces(T))
         return o[o >= ns]
 
     def rate(P, T):
@@ -715,20 +715,20 @@ def _fill(V, F, vol0, h, feature_angle_deg, min_dihedral_deg, max_volume_error, 
     lut = np.full(len(P), -1)
     lut[used] = np.arange(len(used))
     X, T = P[used], lut[T]
-    Q = soft_mesh_quality(X, T)
+    Q = _mesh_quality(X, T)
     Q["surface_volume_mm3"] = vol0
     Q["volume_error"] = Q["volume_mm3"] / vol0 - 1.0
     extra = {}
     if curved and Q["surface_closed"]:
-        extra = _curved_edges(X, T, outside_faces(T), V, F, fe)
-        m2 = p2_mesh({"nodes": X, "tets": T, **extra})
-        L, w = quadrature14()
-        J = np.linalg.det(np.einsum("mai,qaj->mqij", m2["X"][m2["T10"]], p2_shape(L)[1]))
+        extra = _curved_edges(X, T, _outside_faces(T), V, F, fe)
+        m2 = _p2_mesh({"nodes": X, "tets": T, **extra})
+        L, w = _quadrature14()
+        J = np.linalg.det(np.einsum("mai,qaj->mqij", m2["X"][m2["T10"]], _p2_shape(L)[1]))
         Q["n_curved_edges"], Q["n_straightened"] = len(extra["curved_edges"]), m2["n_straightened"]
         Q["volume_error_straight"] = Q["volume_error"]
         Q["volume_mm3"] = float((J @ w).sum() / 6)
         Q["volume_error"] = Q["volume_mm3"] / vol0 - 1.0
-    tri = outside_faces(T)
+    tri = _outside_faces(T)
     Q["surface_distance_mm"] = float(cKDTree(X[np.unique(tri)]).query(V)[0].max())
     if not Q["surface_closed"] or Q["n_inverted"]:
         raise _Unlucky(f"edge_mm={h:g} did not give a closed solid (a wall or a gap thinner than the edge length?); use a smaller edge_mm")

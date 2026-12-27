@@ -20,7 +20,7 @@ def _vector(v, name):
     return a
 
 
-def ramp_of(item, what) -> tuple:
+def _ramp_of(item, what) -> tuple:
     r = item.get("ramp", (0.0, 1.0))
     a, b = float(r[0]), float(r[1])
     if not 0.0 <= a < b <= 1.0:
@@ -28,13 +28,13 @@ def ramp_of(item, what) -> tuple:
     return a, b
 
 
-def amount(ramp, t):
+def _amount(ramp, t):
     """Share of a load or a movement that is applied at the time ``t`` (0 to 1)."""
     a, b = ramp
     return min(max((t - a) / (b - a), 0.0), 1.0)
 
 
-class RigidShape:
+class _RigidShape:
     """A plane, sphere or cylinder that the body cannot enter, with its movement."""
 
     def __init__(self, spec, k):
@@ -65,10 +65,10 @@ class RigidShape:
             self.r = float(spec["radius_mm"])
             if not self.r > 0:
                 raise ValueError(f"{w}: radius_mm must be above 0")
-        self.moves = [(_vector(m["by_mm"], f"{w} by_mm"), ramp_of(m, w)) for m in spec.get("move", ())]
+        self.moves = [(_vector(m["by_mm"], f"{w} by_mm"), _ramp_of(m, w)) for m in spec.get("move", ())]
 
     def offset(self, t):
-        return sum((amount(r, t) * by for by, r in self.moves), np.zeros(3))
+        return sum((_amount(r, t) * by for by, r in self.moves), np.zeros(3))
 
     def distance(self, x, t, second=False):
         """Signed distance (positive outside), outward direction and, on request, the second derivative."""
@@ -84,11 +84,11 @@ class RigidShape:
         return ln - self.r, n, H
 
 
-class Contact:
+class _Contact:
     """One rigid shape against the whole outside of the body: forces, matrix, multipliers."""
 
     def __init__(self, body, spec, k):
-        self.b, self.shape = body, RigidShape(spec, k)
+        self.b, self.shape = body, _RigidShape(spec, k)
         P, A = body.face_geometry(body.X)
         self.w = np.linalg.norm(A, axis=2)                          # reference area of the points
         self.A = np.zeros(body.nc)

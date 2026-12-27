@@ -17,8 +17,8 @@ from __future__ import annotations
 
 import numpy as np
 
-from softcontact import Contact, amount, ramp_of
-from softmesh import P2_EDGES, outside_faces, p2_mesh, p2_shape, quadrature14, tet_volumes
+from softcontact import _Contact, _amount, _ramp_of
+from softmesh import P2_EDGES, _outside_faces, _p2_mesh, _p2_shape, _quadrature14, _tet_volumes
 
 __all__ = ["soft_material", "soft_equilibrium"]
 
@@ -100,7 +100,7 @@ def _with_inner_corners(mesh):
     """
     X, T = np.asarray(mesh["nodes"], float), np.asarray(mesh["tets"], np.int64)
     out = np.zeros(len(X), bool)
-    out[outside_faces(T)] = True
+    out[_outside_faces(T)] = True
     k = out[T].all(axis=1)
     if not k.any():
         return dict(mesh, nodes=X, tets=T)
@@ -123,19 +123,19 @@ class _Body:
         X0 = np.asarray(m["nodes"], float)
         if T.ndim != 2 or T.shape[1] != 4 or X0.ndim != 2 or X0.shape[1] != 3 or not np.all(np.isfinite(X0)):
             raise ValueError("mesh must hold finite nodes (N, 3) and tets (M, 4), as soft_solid_mesh returns them")
-        if np.any(tet_volumes(X0, T) <= 0):
+        if np.any(_tet_volumes(X0, T) <= 0):
             raise ValueError("the mesh has tetrahedra without volume or turned inside out")
         if len(np.unique(T)) != len(X0):
             raise ValueError("the mesh has nodes that belong to no tetrahedron")
         self.mat = mat
         self.n_given = len(X0)
-        g = p2_mesh(_with_inner_corners(m))
+        g = _p2_mesh(_with_inner_corners(m))
         self.X, self.T, self.nc = g["X"], g["T10"], g["n_corner"]
         self.n = len(self.X)
         if self.n > _MAX_NODES:
             raise ValueError(f"the mesh has {self.n} nodes with the edge middles, more than the limit of {_MAX_NODES} (about 6 GB); use a larger edge_mm")
-        self.L, w = quadrature14()
-        self.N, dN = p2_shape(self.L)
+        self.L, w = _quadrature14()
+        self.N, dN = _p2_shape(self.L)
         J = np.einsum("mai,qaj->mqij", self.X[self.T], dN)
         det = np.linalg.det(J)
         if np.any(det <= 0):
@@ -149,7 +149,7 @@ class _Body:
         d = np.concatenate([self.dof_u, self.dof_p], axis=1)
         self.dofs = d
         self.inv_k = 0.0 if np.isinf(mat["volume_term_mpa"]) else (1.0 / mat["volume_term_mpa"] if mat["volume_term_mpa"] > 0 else None)
-        self.F = outside_faces(self.T[:, :4])
+        self.F = _outside_faces(self.T[:, :4])
         self._faces()
 
     def _faces(self):
@@ -299,7 +299,7 @@ class _Body:
 
     def stress(self, z, L):
         """Cauchy stress at barycentric points ``L`` of every element -> ``(M, Q, 3, 3)`` and the volume ratio."""
-        dN = p2_shape(L)[1]
+        dN = _p2_shape(L)[1]
         J = np.einsum("mai,qaj->mqij", self.X[self.T], dN)
         G = np.einsum("qaj,mqji->mqai", dN, np.linalg.inv(J))
         H = np.einsum("mai,mqaj->mqij", z[:3 * self.n].reshape(-1, 3)[self.T], G)
@@ -573,12 +573,12 @@ def _equilibrium(mesh, material, supports, loads, contacts, gravity_mm_s2, gravi
         new = set_ & np.isnan(val[d])
         val[d[new]] = mv[new]
         owner[d[new]] = k
-        ramps[d[new]] = ramp_of(sup, f"supports[{k}]")
+        ramps[d[new]] = _ramp_of(sup, f"supports[{k}]")
     held = ~np.isnan(val)
     loose = _check_held(body, held)
     if loose and not len(contacts):
         raise ValueError(f"the supports leave the body free to move as a whole ({loose}); hold it there too")
-    touch = [Contact(body, c, k) for k, c in enumerate(contacts)]
+    touch = [_Contact(body, c, k) for k, c in enumerate(contacts)]
     P, A = body.face_geometry(body.X)
     cen = body.X[body.F].mean(axis=1)
     parts = []
@@ -599,7 +599,7 @@ def _equilibrium(mesh, material, supports, loads, contacts, gravity_mm_s2, gravi
         f = np.einsum("fq,qa,fqi->fai", area, body.fN, t)
         v = np.zeros(body.nd)
         np.add.at(v, (3 * body.F6[on][:, :, None] + np.arange(3)).ravel(), f.ravel())
-        parts.append((v, ramp_of(ld, f"loads[{k}]")))
+        parts.append((v, _ramp_of(ld, f"loads[{k}]")))
     if gravity_mm_s2 is not None:
         if material["density_kg_m3"] is None:
             raise ValueError("gravity needs density_kg_m3 in the material")
@@ -610,7 +610,7 @@ def _equilibrium(mesh, material, supports, loads, contacts, gravity_mm_s2, gravi
         f = np.einsum("mq,qa->ma", body.w, body.N)[..., None] * rho_g
         v = np.zeros(body.nd)
         np.add.at(v, body.dof_u.ravel(), f.ravel())
-        parts.append((v, ramp_of({"ramp": gravity_ramp}, "gravity")))
+        parts.append((v, _ramp_of({"ramp": gravity_ramp}, "gravity")))
     fext = sum((v for v, _ in parts), np.zeros(body.nd))
     free = ~held
     sol = _Solver(body, free, touch)
@@ -721,7 +721,7 @@ class _Way:
                              "nodes10_mm": self.X + z[:3 * self.n].reshape(-1, 3)})
 
     def force(self, t):
-        return sum((amount(r, t) * v for v, r in self.parts), self.zero)
+        return sum((_amount(r, t) * v for v, r in self.parts), self.zero)
 
     def target(self, t):
         a, b = self.ramps[:, 0], self.ramps[:, 1]
