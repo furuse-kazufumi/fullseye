@@ -452,7 +452,7 @@ def _needed_shift(shots, base_scores, recent, share):
 
 
 def drift_baseline(streams, threshold, *, version="", golden=None, defect_scores=None):
-    """Learn a period accepted as good -> dict for ``drift_monitor``.
+    """Learn a period of an inspection that was accepted as good, as the baseline for ``drift_monitor``.
 
     ``streams``: dict of name -> 1-D values of one length (30 or more; 500 or more for the promised false-alarm
     interval, and whole days or shifts if the line swings with them), with ``"score"`` (higher = more defective, a
@@ -611,7 +611,8 @@ def _cause(baseline, incident, gres, recent, frozen):
 
 def drift_monitor(baseline, streams, *, golden=None, lam=0.1, false_alarm_every=100000, warn_every=None, window=50,
                   at=None, audit_prev=None, previous=None, allow_missing=False, autocorrelation=True):
-    """Follow new values against ``drift_baseline`` -> dict (see the module text).
+    """Watch a running inspection with a fixed threshold against its baseline: whether it drifts, since when and in which
+    quantity.
 
     ``streams``: dict of name -> 1-D values in time order (one length), with ``"score"``. A name the baseline does
     not know is refused, and so is a missing one unless ``allow_missing`` (it is then listed in ``missing`` and in
@@ -887,7 +888,9 @@ def _line_hash(record):
 
 
 def drift_audit_check(lines, *, last_hash=None):
-    """Check a log of ``audit_line`` texts -> dict ``ok`` (True / False), ``first_bad`` (index or None), ``n``,
+    """Check the log of ``drift_monitor`` for lines that were changed, left out, added or swapped.
+
+    ``lines``: the ``audit_line`` texts. Returns a dict with ``ok`` (True / False), ``first_bad`` (index or None), ``n``,
     ``last_hash`` and ``says``.
 
     Finds a line that was changed, left out, added or swapped. A log cut off at its end is still a valid chain: that

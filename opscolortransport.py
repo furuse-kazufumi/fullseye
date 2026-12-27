@@ -55,9 +55,10 @@ op                         答え合わせの出所(実測値)
     opscolortransport.call("histogram_match", src, ref)
     opscolortransport.silent_failures("color_transfer")
 """
+import colorconstancy
 import colortransport
 
-_MOD = {"colortransport": colortransport}
+_MOD = {"colortransport": colortransport, "colorconstancy": colorconstancy}
 
 # カテゴリ → [(op 名, module, [入力種別], 出力種別)]
 # 新語彙は **transport_plan** の 1 つだけ(理由は下の NEW_SORTS)。
@@ -87,6 +88,11 @@ _CATALOG = {
     # 勾配場を運ぶ
     "blend": [
         ("poisson_blend", "colortransport", ["image2d", "image2d", "mask"], "image2d"),
+    ],
+    # 照明の色を読み、画像から取り除く(colorconstancy、1.3.8)
+    "white_balance": [
+        ("illuminant_estimate", "colorconstancy", ["rgbimage"], "table"),
+        ("white_balance", "colorconstancy", ["rgbimage", "table"], "rgbimage"),
     ],
 }
 

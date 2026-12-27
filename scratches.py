@@ -712,7 +712,7 @@ def _settings(op, widths_px, lengths_px, background_px, n_directions, segments, 
 
 def scratch_reference(images, *, widths_px=(1.0, 3.0), lengths_px=(16, 32, 64), background_px=8.0,
                       n_directions=None, segments=4, kth=None):
-    """Learn from good images once, for ``scratch_regions(..., reference=)`` -> dict.
+    """Learn from good images what the background looks like, as the ``reference`` of ``scratch_regions``.
 
     ``images``: good images (a list or an array (N, H, W); one is allowed, 3 or more hold the false count asked
     better), all of one size and setup. Keeps their mean background spectrum (to whiten every image) and, per
@@ -760,8 +760,8 @@ def _as_image(a, op, name):
 
 def scratch_regions(image, false_per_image=0.1, *, polarity="dark", reference=None, widths_px=(1.0, 3.0),
                     lengths_px=(16, 32, 64), background_px=8.0, n_directions=None, segments=4, kth=None):
-    """Thin dark (or light) lines -- scratches, cracks, fibres -- as regions; the threshold comes from
-    *false_per_image*.
+    """Find thin dark or light lines (scratches, cracks, fibres) as regions, with the threshold set by the number of false
+    regions accepted per image.
 
     Parameters
     ----------

@@ -54,13 +54,16 @@ Usage:
 import anomaly_patch
 import mtmethod
 import partlearn
+import inspectdrift
+import linedefects
+import scratches
 import anomeval
 import pod
 import spc
 import varmodel
 
 _MOD = {"spc": spc, "pod": pod, "anomeval": anomeval, "varmodel": varmodel, "anomaly_patch": anomaly_patch, "mtmethod": mtmethod,
-        "partlearn": partlearn}
+        "partlearn": partlearn, "inspectdrift": inspectdrift, "linedefects": linedefects, "scratches": scratches}
 
 # --------------------------------------------------------------------------
 # Type vocabulary: no new word is coined (it all fits the existing pool).
@@ -111,6 +114,19 @@ _CATALOG = {
     "learn": [
         ("object_learn", "partlearn", ["table"], "table"),
         ("object_judge", "partlearn", ["table", "table"], "table"),
+    ],
+    # 閾値を変えずに回している検査のずれを見張る(inspectdrift、1.3.8)。良いと認めた期間 → 見張り → 記録の列の確かめ
+    "drift": [
+        ("drift_baseline", "inspectdrift", ["table", "scalar"], "table"),
+        ("drift_monitor", "inspectdrift", ["table", "table"], "table"),
+        ("drift_audit_check", "inspectdrift", ["any"], "table"),
+    ],
+    # 傷・ひび・繊維のような線(scratches / linedefects、1.3.8)。良品の画像から誤検出の数を決めて見つけ、1 本ずつ幅つきで測る
+    "line_defect": [
+        ("scratch_reference", "scratches", ["video"], "table"),
+        ("scratch_regions", "scratches", ["image2d"], "table"),
+        ("line_reference", "linedefects", ["video"], "table"),
+        ("line_defects", "linedefects", ["image2d"], "table"),
     ],
     # 測定システム解析。入力は「1 行 = 1 回の測定」の表(部品 / 測定者 / 値)で、
     # 返りも表 —— 新しい型の語は 1 つも要らない。

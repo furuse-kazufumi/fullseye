@@ -5190,6 +5190,44 @@ def _b_patchdist_fit(pool, rng):
     return (_patch_stack(rng),), dict(_PATCH_KW)
 
 
+def _drift_streams(rng, n):
+    """A quiet line: the score far below the threshold 3.5, and the brightness of each picture."""
+    return {"score": rng.normal(0.0, 1.0, n), "brightness": 100.0 + rng.normal(0.0, 1.0, n)}
+
+
+def _b_drift_monitor(pool, rng):
+    import inspectdrift as _d
+    return (_d.drift_baseline(_drift_streams(rng, 200), 3.5), _drift_streams(rng, 120)), {}
+
+
+def _b_drift_audit_check(pool, rng):
+    args, _ = _b_drift_monitor(pool, rng)
+    return ([__import__("inspectdrift").drift_monitor(*args)["audit_line"]],), {}
+
+
+_LINE_KW = {"lengths_px": (8, 16), "background_px": 6.0, "n_directions": 12}
+
+
+def _line_pictures(rng, n):
+    return 100.0 + rng.normal(0.0, 2.0, (n, 64, 64))
+
+
+def _b_line_picture(pool, rng):
+    a = _line_pictures(rng, 1)[0]
+    a[30:32, 12:52] -= 30.0
+    return (a,), dict(_LINE_KW)
+
+
+def _grey_scene(rng):
+    """A picture of many colours whose mean is near grey, under a slightly warm light (sRGB values)."""
+    return np.clip(rng.uniform(0.2, 0.7, (24, 24, 3)) * np.array([1.0, 0.95, 0.85]), 0.0, 0.95)
+
+
+def _b_white_balance(pool, rng):
+    a = _grey_scene(rng)
+    return (a, __import__("colorconstancy").illuminant_estimate(a)), {}
+
+
 def _b_patchdist_score(pool, rng):
     import anomaly_patch as _ap
     m = _ap.patchdist_fit(_patch_stack(rng), **_PATCH_KW)
@@ -8799,6 +8837,15 @@ OP_ARG_BUILDERS = {
     "patch_features": _b_patch_features,
     "patchdist_fit": _b_patchdist_fit,
     "patchdist_score": _b_patchdist_score,
+    "drift_baseline": lambda pool, rng: ((_drift_streams(rng, 200), 3.5), {}),
+    "drift_monitor": _b_drift_monitor,
+    "drift_audit_check": _b_drift_audit_check,
+    "scratch_reference": lambda pool, rng: ((_line_pictures(rng, 3),), dict(_LINE_KW)),
+    "line_reference": lambda pool, rng: ((_line_pictures(rng, 3),), dict(_LINE_KW)),
+    "scratch_regions": _b_line_picture,
+    "line_defects": _b_line_picture,
+    "illuminant_estimate": lambda pool, rng: ((_grey_scene(rng),), {}),
+    "white_balance": _b_white_balance,
     "patchbank_fit": _b_patchbank_fit,
     "patchbank_score": _b_patchbank_score,
     "varmodel_alignment": _b_varmodel_alignment,

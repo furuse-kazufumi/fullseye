@@ -408,7 +408,8 @@ def _clip_info(x, lin, light, k, levels):
 
 def illuminant_estimate(rgb, method=None, *, reference=None, encoding="srgb", p=6.0, sigma=1.0,
                         percentile=99.0, saturation=0.98, mask=None, tiles=4, mixed_deg=3.0, full_scale=None):
-    """The colour of the light in *rgb* -> dict (see the module text).
+    """Estimate the colour of the light in a picture, from a grey card or from the scene, and say whether it is good enough for
+    a pass / fail.
 
     ``method`` defaults to ``"reference"`` when ``reference=`` is given and to ``"gray_world"`` otherwise.
 
@@ -622,8 +623,10 @@ def illuminant_estimate(rgb, method=None, *, reference=None, encoding="srgb", p=
 
 
 def white_balance(rgb, illuminant, *, encoding=None, card_value=None, full_scale=None, return_info=False):
-    """*rgb* with the light *illuminant* (linear RGB, or ``illuminant_estimate``'s dict) taken out: each channel of
-    the linear image divided by the light scaled to green = 1, clipped to [0, 1], encoded back.
+    """Take the colour of the light out of a picture, in linear light.
+
+    *illuminant*: linear RGB, or the dict of ``illuminant_estimate``. Each channel of the linear image is divided by the light
+    scaled to green = 1, clipped to [0, 1] and encoded back.
 
     ``encoding`` defaults to the estimate's, or to ``"srgb"`` for a light given as 3 values.
 

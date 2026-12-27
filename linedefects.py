@@ -201,7 +201,7 @@ def _hyst(s, t):
 
 def line_reference(images, *, widths_px=(1.0, 3.0), lengths_px=(16, 32, 64), background_px=8.0, n_directions=None,
                    segments=4, kth=None):
-    """Learn from good images once, for ``line_defects(..., reference=)`` -> dict.
+    """Learn from good images what the surface looks like, as the ``reference`` of ``line_defects``.
 
     ``images``: 3 or more good images (a list or an array (N, H, W); 16 is a good number), of one size and setup.
     Keeps the patch distribution (``patchdist_fit(pool="global", stride=2)``, the step doubled until the images fit
@@ -1267,7 +1267,8 @@ def _from_map(mask, min_len):
 def line_defects(image, false_per_image=0.1, *, score_map=None, threshold=None, reference=None, polarity="both",
                  region=None, min_length_px=None, max_width_px=24.0, widths_px=(1.0, 3.0), lengths_px=(16, 32, 64),
                  background_px=8.0, n_directions=None, segments=4, kth=None):
-    """Line defects in *image*, measured in the image -> dict (see the module text).
+    """Find line defects such as scratches and cracks and measure each one: ends, length, width, contrast and direction, with
+    error bands.
 
     Parameters
     ----------
