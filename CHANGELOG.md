@@ -195,6 +195,10 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `spectrum_to_srgb` says how far its D65 curve is from the CIE table (up to 48.5 % at 400 to 700 nm) and that `illuminant=`
   takes a table of your own. `material_nir_absorption` says that its bands are not verified against real spectra.
 
+### Changed
+
+- Text, boxes, legends, arrows and masks drawn on a picture: only the rows and columns under the mark are computed. Every picture stays the same to the last bit.
+
 ## Unreleased (1.3.6)
 
 ### Defaults that changed since 1.3.5

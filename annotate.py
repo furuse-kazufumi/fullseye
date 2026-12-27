@@ -347,13 +347,77 @@ def _check_inside(a, rect, name="rect", what="rectangle"):
             "(clipping it silently would hide part of the figure's meaning)")
 
 
-def _blend(a, weight, color, alpha=1.0):
-    """``out = w*color + (1-w)*a``(w = weight*alpha)。**この順が正典**。"""
+def _blend_whole(a, weight, color, alpha=1.0):
+    """``out = w*color + (1-w)*a`` over the whole picture: the reference of :func:`_blend`."""
     w = np.clip(np.asarray(weight, dtype=np.float64) * float(alpha), 0.0, 1.0)
     if a.ndim == 2:
         return a * (1.0 - w) + float(np.mean(color) if np.ndim(color) else color) * w
     col = np.asarray(color, dtype=np.float64).reshape(1, 1, -1)
     return a * (1.0 - w)[..., None] + col * w[..., None]
+
+
+# Pixels from which the search for the window pays (grey, colour). The whole formula is fast on a small
+# grey picture because its arrays stay in the cache.
+_BLEND_SMALL = (1 << 18, 1 << 15)
+
+
+def _marked_window(bits):
+    """``(r0, r1, c0, c1)`` around the non-zero values of an integer picture, or None if there are none."""
+    rows = np.flatnonzero(np.bitwise_or.reduce(bits, axis=1))
+    if not rows.size:
+        return None
+    r0, r1 = int(rows[0]), int(rows[-1]) + 1
+    cols = np.flatnonzero(np.bitwise_or.reduce(bits[r0:r1], axis=0))
+    return r0, r1, int(cols[0]), int(cols[-1]) + 1
+
+
+def _mostly_marked(bits):
+    """True if a quick look (every 8th row, five columns) already shows a window over half of the picture."""
+    some = bits[::8]
+    rows = np.concatenate([8 * np.flatnonzero(np.bitwise_or.reduce(some, axis=1)),
+                           np.flatnonzero(np.bitwise_or.reduce(bits[:, ::max(1, bits.shape[1] // 4)], axis=1))])
+    if not rows.size:
+        return False
+    r0, r1 = int(rows.min()), int(rows.max())
+    if 2 * (r1 - r0 + 1) <= bits.shape[0]:
+        return False
+    cols = np.flatnonzero(np.bitwise_or.reduce(some[(r0 + 7) // 8:r1 // 8 + 1], axis=0) | bits[r0] | bits[r1])
+    return 2 * (r1 - r0 + 1) * int(cols[-1] - cols[0] + 1) > bits.size
+
+
+def _blend(a, weight, color, alpha=1.0):
+    """``out = w*color + (1-w)*a``(w = weight*alpha)。**この順が正典**。
+
+    文字や図形の重みは画像のごく一部でだけ 0 でないので、0 でない行と列の範囲だけを式どおりに計算する。
+    範囲の外は w = 0 で、式は ``a + 0*color`` になる(-0.0・NaN・inf の色まで含めて同じ値)。
+    結果は :func:`_blend_whole` と同じビット。形や型がこの前提に合わない入力は、そのまま全体で計算する。
+
+    Only the rows and columns with a non-zero weight are computed; outside them the formula is
+    ``a + 0*color``. Same bits as :func:`_blend_whole`, and *a* is never written to.
+    """
+    alpha = float(alpha)
+    if (type(a) is not np.ndarray or a.ndim not in (2, 3) or a.dtype.kind not in "buif" or a.dtype.itemsize > 8
+            or a.shape[0] * a.shape[1] < _BLEND_SMALL[a.ndim - 2] or not 0.0 <= alpha < np.inf):
+        return _blend_whole(a, weight, color, alpha)
+    weight = np.asarray(weight, dtype=np.float64)
+    if a.ndim == 2:
+        col = float(np.mean(color) if np.ndim(color) else color)
+    else:
+        col = np.asarray(color, dtype=np.float64).reshape(1, 1, -1)
+    if (weight.shape != a.shape[:2] or (a.ndim == 3 and col.size not in (1, a.shape[2]))
+            or (weight[0, 0] != 0 and weight[-1, -1] != 0)):            # both corners: the window is the whole picture
+        return _blend_whole(a, weight, color, alpha)
+    bits = weight.view(np.int64)                    # by the bits: NaN and -0.0 count as marked
+    if _mostly_marked(bits):
+        return _blend_whole(a, weight, color, alpha)
+    window = _marked_window(bits)
+    if window is not None and 2 * (window[1] - window[0]) * (window[3] - window[2]) > bits.size:
+        return _blend_whole(a, weight, color, alpha)
+    out = np.add(a, col * 0.0, dtype=np.float64)
+    if window is not None:
+        r0, r1, c0, c1 = window
+        out[r0:r1, c0:c1] = _blend_whole(a[r0:r1, c0:c1], weight[r0:r1, c0:c1], color, alpha)
+    return out
 
 
 # ------------------------------------------------------------------ #
