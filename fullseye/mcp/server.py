@@ -3581,7 +3581,8 @@ def _pipeline_dry_run(a: dict, cat: Catalog, store: HandleStore, max_structured_
     plan = fullseye.explain_pipeline([s.get("op") for s in stages], shape, device=a.get("device", "cpu"),
                                      assume_cuda=bool(a.get("assume_cuda", False)))
     assumed = None
-    if start_sort is None and not bindings:
+    if start_sort is None and not bindings and (stages[0].get("inputs") is None or any(
+            str(ref).startswith("have:") for spec in stages for ref in spec.get("inputs") or ())):
         from fullseye.opsearch import known_sorts, normalize_sort
         assumed = next((e["inputs"][0] for e in _normalized_graph_edges(cat).get(stages[0].get("op"), ()) if e["inputs"]), None)
         if assumed is not None:
@@ -6147,7 +6148,7 @@ def demo() -> int:
         h = tool("fullseye_load_image", path=coins)["structuredContent"]["handle"]
         pipe = tool("fullseye_pipeline", handle=h,
                     stages=[{"op": "gaussian", "a": 0.3}, {"op": "otsu"}, {"op": "count_obj"}])
-        seg = pipe["structuredContent"]["handle"]
+        seg = pipe["structuredContent"]["last_array_handle"]                    # 数えた領域。handle は個数の方
         tool("fullseye_inspect", handle=seg, vision="thumb")
         # JSON で値を注入 → ハンドル → JSON で取り出す(引数で JSON / MCP でも使う)。
         env = {"fullseye_sort": "points", "version": 1,
