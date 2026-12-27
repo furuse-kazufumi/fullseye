@@ -37,7 +37,7 @@ import unicodedata
 import numpy as np
 
 from fullseye_view_choice import choices
-from fullseye_view_conditions import AXES, MEANT, PERIODS, Board, Condition, folded, names_table, number_text, unknown_column
+from fullseye_view_conditions import AXES, MEANT, PERIODS, ITEM_OF, Board, Condition, folded, names_table, number_text, unknown_column
 from fullseye_view_features_measure import COLOUR, COLUMNS, decode, encode, layers_of, measure, regions_at, top_of
 
 from fullseye_view_levels import bar_borders
@@ -319,6 +319,9 @@ class FeatureModel(Picking):
                 for one in (name, name.replace(" ", "")):        # 中心 x is written 中心x
                     if one.isidentifier() and key in self._pixels and folded(one) not in MEANT:
                         self.names.setdefault(folded(one), key)
+        for key, item in ITEM_OF.items():                        # the names of fullseye.object_table, where they mean nothing else here
+            if key in self._pixels and folded(item) not in MEANT:
+                self.names.setdefault(folded(item), key)
         self.dropped = []                                        # what could not be kept from the old table, in words
         self.revision = 0                                        # counts every change: a drawing made for another one is old
         self.columns = [k for k in SETS["overview"] if k in self._pixels]

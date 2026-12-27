@@ -293,6 +293,21 @@ def test_a_shared_name_has_the_same_values_in_both_tables():
         assert ours == pytest.approx(theirs, rel=1e-6, abs=1e-6, nan_ok=True), key
 
 
+def test_the_names_of_object_table_are_read_too(scene):
+    model = FeatureModel.from_labels(scene[0], scene[1])
+    model.where("mean_gray >= 0 and euler_number == 1 and col_min >= 0")
+    assert str(model.condition) == "mean >= 0 and euler == 1 and box_x >= 0"
+    with pytest.raises(ValueError, match="did you mean rect_width"):       # there it is the upright box, in the heading the rotated one
+        model.where("width > 3")
+
+
+def test_object_select_reads_what_the_window_copies():
+    objtable = pytest.importorskip("objtable")
+    if not hasattr(objtable, "_WINDOW_NAMES"):
+        pytest.skip("object_select does not know the names of the window yet")
+    assert objtable._WINDOW_NAMES == {k: v for k, v in C.ITEM_OF.items() if k != v}
+
+
 def test_a_hidden_name_is_pale_and_brings_its_column(pane):
     pane.show_names(True)
     assert "major" not in pane.model.columns
