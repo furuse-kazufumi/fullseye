@@ -390,7 +390,7 @@ def _limits(c, unit="mm") -> None:
     elif low.status == high.status == "ok":
         c["verdict"], c["reason"] = "OK", ""
     elif low.status == high.status == "ng":
-        c["verdict"], c["reason"] = "NG", judge({"v": c["value"]}, {"v": sp}).detail
+        c["verdict"], c["reason"] = "NG", "all of value +- U lies outside of the tolerance"
 
 
 # ---- against a master ----
@@ -605,9 +605,13 @@ def answer_picture(r: dict, zoom: int = 1):
             ends = [np.array(r["items"][k]["centre"]) for k in c["of"]]
             points(np.linspace(*ends, int(np.hypot(*(ends[1] - ends[0])))), colour)
             labels.append((text, ends[0] * 0.5 + ends[1] * 0.5 + (size, 0), colour))
+    taken, high = [], 2 * size + 8
     for text, (y, x), _ in labels:
         half = 0.32 * size * len(text) + 6
         x, y = min(max(x, half), pic.shape[1] - half), min(max(y, size + 4), pic.shape[0] - size - 4)
+        free = [v for v in np.arange(size + 4, pic.shape[0] - size - 3, 2) if all(abs(v - b) >= high or abs(x - a) >= half + h for b, a, h in taken)]
+        y = min(free, key=lambda v: abs(v - y)) if free else y        # the nearest place where no other label is
+        taken.append((y, x, half))
         pic = fs.annotate.text_box(pic, text, (x, y), font_size=size, anchor="cm", box_alpha=0.75)
     return pic
 
