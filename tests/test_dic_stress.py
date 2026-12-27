@@ -54,7 +54,7 @@ def test_temperature_free_expansion_and_constraint():
 @pytest.mark.parametrize("changes, match", [
     ({"mode": "auto"}, "mode"),
     ({"young_pa": -1}, "positive"),
-    ({"poisson": 0.5}, "poisson"),
+    ({"mode": "plane_strain", "poisson": 0.5}, "poisson"),
     ({"yield_stress_pa": np.inf}, "yield_stress_pa"),
     ({"delta_temperature_k": 3}, "both"),
     ({"exy": 1j}, "real"),
@@ -136,16 +136,25 @@ def test_masked_flow_refuses_invalid_data_and_flags_unobservable_windows():
 
 
 def test_uncertainty_order_statistic_units_and_missing_calls():
-    estimates_pa = 1e6 * np.array([[49, 3, 5], [54, 2, 5], [53, np.nan, 5]])
-    truth_pa = 1e6 * np.array([50, 5, np.nan])
-    np.testing.assert_allclose(fs.stress_uncertainty(estimates_pa, truth_pa, 0.5), [3, 3, np.nan])
-    np.testing.assert_allclose(fs.stress_uncertainty(estimates_pa, truth_pa, 0.75), [4, np.nan, np.nan])
-    with pytest.raises(ValueError, match="too few calibration trials"):
-        fs.stress_uncertainty(estimates_pa, truth_pa, 0.95)
-    with pytest.raises(ValueError, match="truth shape"):
-        fs.stress_uncertainty(estimates_pa, 50e6, 0.5)
+    sx = 1e6 * np.array([[1, -2], [3, np.nan]])
+    sy, txy = 2 * sx, -3 * sx
+    width = fs.stress_uncertainty(sx, sy, txy, 0.75)
+    assert width["half_width_mpa"] == {"sx": 3, "sy": 6, "txy": 9}
+    assert width["valid_fraction"] == {"sx": 0.75, "sy": 0.75, "txy": 0.75}
+    assert width["sample_count"] == 4
+    width = fs.stress_uncertainty(sx, sy, txy, 0.95)
+    assert np.isnan(width["half_width_mpa"]["sx"]) and "invalid" in width["notes"][-1]
+    stack = np.stack((sx, -sx))
+    width = fs.stress_uncertainty(stack, stack, stack, region=[[255, 0], [255, 0]])
+    assert width["sample_count"] == 4 and width["half_width_mpa"]["sx"] == 3
+    with pytest.raises(ValueError, match="same HxW"):
+        fs.stress_uncertainty(sx, sy, [50e6], 0.5)
     with pytest.raises(ValueError, match="coverage"):
-        fs.stress_uncertainty(estimates_pa, truth_pa, 1.0)
+        fs.stress_uncertainty(sx, sy, txy, 1.0)
+    with pytest.raises(ValueError, match="one pixel"):
+        fs.stress_uncertainty(sx, sy, txy, region=np.zeros_like(sx))
+    with pytest.raises(ValueError, match="non-empty"):
+        fs.stress_uncertainty(sx[:0], sy[:0], txy[:0])
 
 
 def test_registered_door_retains_stress_and_uncertainty_results():
@@ -153,5 +162,20 @@ def test_registered_door_retains_stress_and_uncertainty_results():
     zero = np.zeros_like(exx)
     ans = fs.ledger.stress_from_strain(exx, zero, zero, 100e9, 0.0, "plane_stress", 120e6)
     np.testing.assert_allclose(ans["sx"], 100e6)
-    samples = [ans["sx"] + 1e6, ans["sx"] - 2e6, ans["sx"] + 4e6]
-    np.testing.assert_allclose(fs.ledger.stress_uncertainty(samples, ans["sx"], 0.5), 2)
+    samples = [np.full_like(zero, v) for v in (1e6, -2e6, 4e6)]
+    widths = fs.ledger.stress_uncertainty(samples, samples, samples, 0.5)
+    assert widths["half_width_mpa"] == {"sx": 2, "sy": 2, "txy": 2}
+
+
+def test_incompressible_plane_stress_and_modulus_units_note():
+    result = fs.stress_from_strain(0.001, -0.0005, 0, 3e6, 0.5, "plane_stress", 2e6)
+    assert result["valid"] and result["sx"] == pytest.approx(3000)
+    assert result["sy"] == pytest.approx(0)
+    for young in (70, 70e3):
+        result = fs.stress_from_strain(0.001, 0, 0, young, 0, "plane_stress", 350e6)
+        assert result["sx"] == pytest.approx(0.001 * young)
+        assert "MPa or GPa" in result["notes"][-1]
+    masked = fs.stress_from_strain(np.ma.array([0.001, 0.5], mask=[0, 1]), 0, 0,
+                                   3e6, 0.5, "plane_stress", 2e6)
+    np.testing.assert_array_equal(masked["valid"], [True, False])
+    assert np.isnan(masked["sx"][1])

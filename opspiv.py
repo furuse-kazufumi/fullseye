@@ -114,9 +114,10 @@ _CATALOG = {
     #     (内 1.184 / 外 1.329)。ZNCC 係数なら 0.100 / 0.999 で、
     #     `zncc >= 0.8` で切ると RMS が 1.9122 → 0.0036 px(**537 倍**)。
     "solid": [
+        ("dic_displacement", "dic", ["image2d", "image2d"], "table"),
         ("strain_from_displacement", "dic", ["image2d", "image2d"], "image2d"),
         ("stress_from_strain", "dic", ["image2d", "image2d", "image2d"], "table"),
-        ("stress_uncertainty", "dic", ["images", "image2d"], "image2d"),
+        ("stress_uncertainty", "dic", ["images", "images", "images"], "table"),
         ("correlation_quality", "dic", ["image2d", "image2d", "flow2d"], "image2d"),
         ("speckle_quality", "dic", ["image2d"], "table"),
     ],

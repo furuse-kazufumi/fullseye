@@ -28763,6 +28763,15 @@
    "de": "Stromliniendiagramm (MATLABs ``streamslice``). Rückgabe ist ``(h*upsample, w*upsample, 3)``.",
    "hi": "streamline plot (MATLAB का ``streamslice``)। ``(h*upsample, w*upsample, 3)`` लौटाता है।"
   },
+  "piv/dic_displacement": {
+   "fp": "0b06f6888ac1",
+   "en": "Measure displacement for strain by aligning rigid motion and iteratively refining local displacement at full resolution.",
+   "zh": "先对齐刚体运动，再以全分辨率迭代细化局部位移，用于计算应变。",
+   "tw": "先對齊剛體運動，再以全解析度迭代細化局部位移，用於計算應變。",
+   "ko": "강체 운동을 정합한 뒤 전체 해상도에서 국소 변위를 반복 추정하여 변형률 계산에 사용한다.",
+   "de": "Bestimmt die Verschiebung für die Dehnungsberechnung durch Starrkörperregistrierung und iterative lokale Anpassung bei voller Auflösung.",
+   "hi": "विकृति के लिए विस्थापन मापता है। पहले दृढ़ पिंड की गति संरेखित करता है, फिर पूर्ण विभेदन पर स्थानीय विस्थापन सुधारता है।"
+  },
   "piv/strain_from_displacement": {
    "fp": "c3aa9524167d",
    "en": "Computes the strain field from a displacement field. Returns ``(exx, eyy, exy)``.",
@@ -28782,13 +28791,13 @@
    "hi": "विकृति से समदैशिक प्रत्यास्थ प्रतिबल में बदलाव (Pa) निकालता है और पराभव सीमा पार करने वाले बिंदुओं को चिह्नित करता है।"
   },
   "piv/stress_uncertainty": {
-   "fp": "e5f8e58c2dc3",
-   "en": "Estimate a pointwise stress-error interval half-width in MPa from calibration trials with varied noise.",
-   "zh": "根据采用不同噪声样本的校准试验，估计各点应力误差区间的半宽（MPa）。",
-   "tw": "根據採用不同雜訊樣本的校正試驗，估計各點應力誤差區間的半寬（MPa）。",
-   "ko": "잡음 표본을 바꾼 교정 시험에서 각 점의 응력 오차 구간 반폭(MPa)을 추정한다.",
-   "de": "Schätzt aus Kalibrierversuchen mit variiertem Rauschen die punktweise Halbbreite des Spannungsfehlerintervalls in MPa.",
-   "hi": "अलग-अलग शोर वाले अंशांकन परीक्षणों से हर बिंदु पर प्रतिबल त्रुटि के अंतराल की आधी चौड़ाई (MPa) का अनुमान लगाता है।"
+   "fp": "5523d261269d",
+   "en": "Estimate an error half-width in MPa for each stress component using unloaded photo pairs.",
+   "zh": "用无载荷照片对估计各应力分量的误差半宽（MPa）。",
+   "tw": "用無載荷照片對估計各應力分量的誤差半寬（MPa）。",
+   "ko": "무하중 사진 쌍으로 응력 성분별 오차 반폭(MPa)을 추정한다.",
+   "de": "Schätzt aus Bildpaaren ohne Last die Fehlerhalbbreite der einzelnen Spannungskomponenten in MPa.",
+   "hi": "बिना भार की तस्वीरों के जोड़ से हर प्रतिबल घटक की त्रुटि की आधी चौड़ाई (MPa) का अनुमान लगाता है।"
   },
   "piv/correlation_quality": {
    "fp": "db9db32d7cc1",
