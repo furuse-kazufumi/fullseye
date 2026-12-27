@@ -18,10 +18,12 @@ def test_the_table_holds_words_not_the_bench_questions():
     """A one-word question (バーコード) may be a word of the table; a longer question may not."""
     with open(os.path.join(ROOT, "tools", "data", "op_search_bench_open.json"), encoding="utf-8") as fh:
         questions = {opsearch._fold(q["q"]) for q in json.load(fh)["questions"] if len(q["q"]) > 6}
-    for e in _table():
-        assert e["plain"] and e["terms"]
-        for w in e["plain"]:
-            assert opsearch._fold(w) not in questions, w
+    table = _table()
+    assert len(table) > 40 and len(questions) > 80
+    assert [e for e in table if not (e["plain"] and e["terms"])] == []
+    words = [w for e in table for w in e["plain"]]
+    assert len(words) > 200
+    assert [w for w in words if opsearch._fold(w) in questions] == []
 
 
 @pytest.mark.parametrize("query,gold", [

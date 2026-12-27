@@ -259,6 +259,7 @@ def test_samples_with_object_suggest(scene):
 # -- the list of names -------------------------------------------------------------------------------------------------- #
 def test_every_column_is_in_the_list_once_with_all_that_is_needed(many):
     rows = C.names(many)
+    assert len(rows) == len(COLUMNS) > 30
     assert sorted(r["key"] for r in rows) == sorted(COLUMNS)
     assert all(r["title"] and r["meaning"] and r["group"] in C.GROUPS for r in rows)
     places = [C.GROUPS.index(r["group"]) for r in rows]

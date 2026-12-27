@@ -1,7 +1,7 @@
 <!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
 <h2 style="color:#f5a524;margin:0 0 4px 0">object_suggest — BLOB <code style="color:#22d3bf">select</code> op</h2>
 <p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">labels2d</code> → <code style="color:#22d3bf">table</code></p>
-<p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.object_suggest(regions: &#x27;Any&#x27;, good: &#x27;Any&#x27;, bad: &#x27;Any&#x27;, image: &#x27;Any&#x27; = None, features: &#x27;str | list[str] | None&#x27; = None, spacing: &#x27;Any&#x27; = None, terms: &#x27;int&#x27; = 3) -&gt; &#x27;dict&#x27;</code> (die Implementierung direkt: <code style="color:#22d3bf">import objtable; objtable.object_suggest(regions: &#x27;Any&#x27;, good: &#x27;Any&#x27;, bad: &#x27;Any&#x27;, image: &#x27;Any&#x27; = None, features: &#x27;str | list[str] | None&#x27; = None, spacing: &#x27;Any&#x27; = None, terms: &#x27;int&#x27; = 3) -&gt; &#x27;dict&#x27;</code>; aus dem Register: <code style="color:#22d3bf">opsblob.get(&quot;object_suggest&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.object_suggest(regions: &#x27;Any&#x27;, good: &#x27;Any&#x27;, bad: &#x27;Any&#x27;, image: &#x27;Any&#x27; = None, features: &#x27;str | list[str] | None&#x27; = None, spacing: &#x27;Any&#x27; = None, terms: &#x27;int&#x27; = 3, turned: &#x27;bool | None&#x27; = None) -&gt; &#x27;dict&#x27;</code> (die Implementierung direkt: <code style="color:#22d3bf">import objtable; objtable.object_suggest(regions: &#x27;Any&#x27;, good: &#x27;Any&#x27;, bad: &#x27;Any&#x27;, image: &#x27;Any&#x27; = None, features: &#x27;str | list[str] | None&#x27; = None, spacing: &#x27;Any&#x27; = None, terms: &#x27;int&#x27; = 3, turned: &#x27;bool | None&#x27; = None) -&gt; &#x27;dict&#x27;</code>; aus dem Register: <code style="color:#22d3bf">opsblob.get(&quot;object_suggest&quot;)</code>)</p>
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Schlägt eine Bedingung für <code style="color:#22d3bf">object_select</code> vor, die die guten Muster behält und die schlechten verwirft.</p>
@@ -16,13 +16,18 @@
 <p>Items to consider; default <code style="color:#22d3bf">basic</code>, <code style="color:#22d3bf">shape</code> and what the picture allows, without places and angles.</p>
 <p>terms : int</p>
 <p>At most so many items are joined with *and*.</p>
+<p>turned : bool, optional</p>
+<p>Do the parts lie in any direction? <code style="color:#22d3bf">True</code>: items that change when a part is turned (<code style="color:#22d3bf">width</code>, <code style="color:#22d3bf">extent</code>, places and angles, see</p>
+<p><code style="color:#22d3bf">turning</code> in <code style="color:#22d3bf">object_items</code>) are left out. <code style="color:#22d3bf">False</code>: they always lie the same way, nothing is said about turning.</p>
+<p>Default: all items are considered, and <code style="color:#22d3bf">notes</code> warns when the good samples lie in different directions.</p>
 <h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
 <p>dict</p>
 <p><code style="color:#22d3bf">where</code> (the condition; empty text when nothing helps), <code style="color:#22d3bf">separable</code> (does it divide all samples correctly), <code style="color:#22d3bf">wrong</code> (numbers of</p>
 <p>bad samples that it still keeps), <code style="color:#22d3bf">options</code> (single items that divide the samples alone, widest gap first, each with <code style="color:#22d3bf">where</code>,</p>
 <p><code style="color:#22d3bf">margin</code> = gap between the groups in units of their own spread, <code style="color:#22d3bf">good</code> and <code style="color:#22d3bf">bad</code> ranges), <code style="color:#22d3bf">chance</code> (how often a</p>
-<p>condition as good as this is found when good and bad are mixed up at random), <code style="color:#22d3bf">sure</code> (False when that is 0.05 or more) and</p>
-<p><code style="color:#22d3bf">notes</code>.</p>
+<p>condition as good as this is found when good and bad are mixed up at random), <code style="color:#22d3bf">sure</code> (False when that is 0.05 or more),</p>
+<p><code style="color:#22d3bf">turn_risk</code> (item of the condition to what turning a part does to it: another value, or a swing by the pixels alone that is wider</p>
+<p>than the distance between the limit and the nearest sample; empty with <code style="color:#22d3bf">turned=False</code>) and <code style="color:#22d3bf">notes</code>.</p>
 <h4 style="color:#17b8a6;margin:6px 0 2px 0">Examples</h4>
 <p>&gt;&gt;&gt; import numpy as np</p>
 <p>&gt;&gt;&gt; lab = np.zeros((30, 80), np.int32)</p>

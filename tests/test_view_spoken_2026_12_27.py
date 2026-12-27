@@ -48,14 +48,18 @@ def test_nothing_is_read_wrongly_and_nearly_all_is_read(tables):
 
 def test_every_reading_is_a_condition_of_the_window_and_every_question_has_words(tables):
     from fullseye_view_features_words import WORDS
+    wheres, problems = [], []
     for model, rows in ((tables[0], PHRASES + LATER), (tables[1], IN_MM)):
         for language, text, _ in rows:
             found = spoken.read(model, text, language)
             assert bool(found.where) != bool(found.problems)
-            for where in [found.where] * found.sure + found.choices:
-                assert str(Condition(where, model.names)) == where
-            for key, value in found.problems:
-                assert key in WORDS and spoken.reason((key, value))
+            wheres += [(model, where) for where in [found.where] * found.sure + found.choices]
+            problems += found.problems
+    assert len(wheres) > 100 and len(problems) > 5
+    for model, where in wheres:
+        assert str(Condition(where, model.names)) == where
+    for key, value in problems:
+        assert key in WORDS and spoken.reason((key, value))
 
 
 def test_a_guessed_border_is_the_third_at_that_end(tables):

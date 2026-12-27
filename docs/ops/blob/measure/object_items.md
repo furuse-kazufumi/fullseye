@@ -35,7 +35,12 @@ Returns
 dict
     Columns of equal length: ``name``, ``group``, ``ndim`` (``"2"``, ``"3"`` or ``"2 3"``), ``unit`` ({L} is the length unit), ``range``,
     ``period`` (of an angle; 0 = does not repeat), ``least_pixels`` (smaller regions get no value), ``halcon`` (the name there when the
-    definition is the same) and ``definition``.
+    definition is the same), ``definition``, and what happens when the part lies in another direction: ``turning`` (``"same"``: only
+    the pixels make it swing a little; ``"turns"``: it gets another value, as ``width`` does; ``"follows"``: a place or an angle, it
+    moves with the part), ``instead`` (for ``"turns"``: items that say nearly the same and do not turn), ``wobble_10``, ``wobble_30``,
+    ``wobble_100``, ``wobble_300`` (for ``"same"``: how far turning and shifting alone moves the value, as a share of it, for a part so
+    many pixels long; the largest of seven measured parts, ``nan`` = no guide), ``mirrored`` (the same for a mirrored copy; ``"sign"``:
+    the value changes its sign) and ``scaling`` (a copy twice as large has 2 to this power times the value; ``nan`` = no such rule).
 
 Examples
 --------

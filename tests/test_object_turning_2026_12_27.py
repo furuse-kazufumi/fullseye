@@ -83,6 +83,7 @@ def test_the_dictionary_says_it_and_offers_items_that_do_not_turn():
     assert set(d["turning"]) == {"same", "turns", "follows"} and all(len(d[c]) == d["n"] for c in d if c != "n")
     assert (d["turning"][row["width"]], d["instead"][row["width"]]) == ("turns", "rect_length rect_width")
     assert (d["turning"][row["area"]], d["turning"][row["row"]], d["turning"][row["hue"]]) == ("same", "follows", "same")
+    assert len(d["name"]) == d["n"] > 60
     for n, kind, other in zip(d["name"], d["turning"], d["instead"]):
         assert bool(other) == (kind == "turns"), n
         assert all(objitems.ITEMS[o].turning == "same" for o in other.split())
@@ -129,7 +130,7 @@ def test_samples_in_different_directions_are_noticed():
     mixed = _bars([2, 3, 88, 91, 4, 86, 1, 90] + [0] * 8, LENGTHS)
     r = object_suggest(mixed, GOOD, BAD, features="width")
     assert r["where"].startswith("width <") and "rect_length" in r["turn_risk"]["width"]
-    assert any("different directions" in n and "turned=True" in n for n in r["notes"])
+    assert [n for n in r["notes"] if "different directions" in n and "turned=True" in n]
     level = _bars([0, 2, -2, 1, 0, 178, -1, 2] + [0] * 8, LENGTHS)
     r = object_suggest(level, GOOD, BAD, features="width")
     assert not any("different directions" in n for n in r["notes"]) and "width" in r["turn_risk"]
@@ -141,7 +142,7 @@ def test_a_limit_closer_than_the_swing_of_the_pixels_is_named():
     lab = _bars([0] * 16, [40] * 8 + [43] * 8)
     r = object_suggest(lab, GOOD, BAD, features="perimeter")
     assert r["separable"] and "turning a part of this size alone" in r["turn_risk"]["perimeter"]
-    assert any(n.startswith("perimeter: the limit is") for n in r["notes"])
+    assert [n for n in r["notes"] if n.startswith("perimeter: the limit is")]
     far = object_suggest(_bars([0] * 16, [30] * 8 + [70] * 8), GOOD, BAD, features="area")
     assert far["separable"] and far["turn_risk"] == {}
 

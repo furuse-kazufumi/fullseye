@@ -18,8 +18,8 @@
   "verified_through_mcp_pipeline"
  ],
  "counts": {
-  "allowed": 1576,
-  "refused": 1174,
+  "allowed": 1575,
+  "refused": 1175,
   "refused_by_reason": {
    "example_chain_too_long": 16,
    "input_count_differs_from_graph": 2,
@@ -27,11 +27,11 @@
    "mcp_pipeline_failed": 5,
    "memory_limit": 3,
    "no_sample_input": 31,
-   "nonfinite_output": 18,
+   "nonfinite_output": 19,
    "output_type_differs_from_declared": 8,
    "sample_run_failed": 876,
-   "time_limit": 8,
-   "unsupported_value": 17
+   "time_limit": 9,
+   "unsupported_value": 16
   }
  },
  "ops": {
@@ -45755,57 +45755,6 @@
    },
    "array_params": []
   },
-  "object_items": {
-   "ledger": [
-    "opsblob",
-    "OPSBLOB"
-   ],
-   "key": "object_items",
-   "data": [],
-   "params": [
-    {
-     "name": "group",
-     "kind": "text",
-     "required": false,
-     "unit": null,
-     "default": null,
-     "doc": "str, optional"
-    },
-    {
-     "name": "lang",
-     "kind": "choice",
-     "required": false,
-     "unit": null,
-     "default": "en",
-     "choices": [
-      "en",
-      "ja",
-      "zh",
-      "tw",
-      "ko",
-      "de",
-      "hi"
-     ],
-     "doc": "str"
-    },
-    {
-     "name": "ndim",
-     "kind": "int",
-     "required": false,
-     "unit": null,
-     "default": null,
-     "doc": "int, optional"
-    }
-   ],
-   "example": {
-    "stages": [
-     {
-      "op": "object_items"
-     }
-    ]
-   },
-   "array_params": []
-  },
   "object_select": {
    "ledger": [
     "opsblob",
@@ -45967,6 +45916,14 @@
      "unit": null,
      "default": 3,
      "doc": "int"
+    },
+    {
+     "name": "turned",
+     "kind": "bool",
+     "required": false,
+     "unit": null,
+     "default": null,
+     "doc": "bool, optional"
     }
    ],
    "example": {
@@ -87506,6 +87463,7 @@
   "normal_map_shade": "sample_run_failed",
   "nurbs_revolve": "sample_run_failed",
   "nurbs_surface": "sample_run_failed",
+  "object_items": "nonfinite_output",
   "observe_surface": "time_limit",
   "obstacle_fit_doublet": "sample_run_failed",
   "ocean_height_field": "sample_run_failed",
@@ -87514,7 +87472,7 @@
   "ocr_read_trials": "sample_run_failed",
   "ocr_render_text": "sample_run_failed",
   "ocr_score": "sample_run_failed",
-  "ocr_train": "unsupported_value",
+  "ocr_train": "time_limit",
   "oct_bscan_flatten": "sample_run_failed",
   "oct_from_spectra": "sample_run_failed",
   "oct_interferogram": "io_parameter",
@@ -88141,7 +88099,6 @@
   "extent_signature",
   "false_color_metric",
   "feat_image_vector",
-  "features_accuracy_table",
   "features_orb",
   "features_sift",
   "find_caltab",

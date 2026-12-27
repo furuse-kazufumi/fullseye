@@ -197470,7 +197470,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "unsupported_value",
+      "mcp_probe": "time_limit",
       "bundle_semantics": "unknown",
       "source_ref": "S00031"
     },
@@ -253669,78 +253669,37 @@
       "executor": {
         "kind": "python",
         "module": "objtable",
-        "callable": "object_items",
-        "isolation": "worker",
-        "ledger_module": "opsblob",
-        "ledger_table": "OPSBLOB",
-        "key": "object_items",
-        "data_names": [],
-        "literal_inputs": [],
-        "array_params": []
+        "callable": "object_items"
       },
       "parameter_schema": [
         {
           "name": "group",
-          "type": "text",
-          "kind": "text",
+          "type": "str | None",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": null,
-          "doc": "str, optional"
+          "default": null
         },
         {
           "name": "lang",
-          "type": "choice",
-          "kind": "choice",
+          "type": "str",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": "en",
-          "choices": [
-            "en",
-            "ja",
-            "zh",
-            "tw",
-            "ko",
-            "de",
-            "hi"
-          ],
-          "doc": "str"
+          "default": "en"
         },
         {
           "name": "ndim",
-          "type": "int",
-          "kind": "int",
+          "type": "int | None",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": null,
-          "doc": "int, optional"
+          "default": null
         }
       ],
-      "verified_executable": true,
-      "example": {
-        "stages": [
-          {
-            "op": "object_items"
-          }
-        ]
-      },
-      "verification": {
-        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
-        "status": "ok",
-        "checks": [
-          "ran_in_the_mcp_worker",
-          "no_file_outside_scratch",
-          "no_network",
-          "declared_output_type",
-          "finite",
-          "json_tree_and_numeric_arrays_only",
-          "within_time_and_memory",
-          "verified_through_mcp_pipeline"
-        ]
-      },
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "nonfinite_output",
       "bundle_semantics": "unknown",
       "source_ref": "S00055"
     },
@@ -254686,6 +254645,16 @@
           "unit": "undocumented",
           "default": 3,
           "doc": "int"
+        },
+        {
+          "name": "turned",
+          "type": "bool",
+          "kind": "bool",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null,
+          "doc": "bool, optional"
         }
       ],
       "verified_executable": true,

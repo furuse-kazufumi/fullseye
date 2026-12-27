@@ -57,6 +57,8 @@ A million regions of one pixel are measured in about a second (``basic``). Items
 ``inner_height``, ``thickness_mean``, ``thickness_max``, ``pattern_fits``, ``pattern_covers``) are only computed when they are named,
 and a warning tells the time beforehand when it is more than ten seconds.
 
+``width``, ``height``, ``ratio``, ``extent`` and some others change when a part is turned: see ``turning`` in :func:`object_items`.
+
 ``circularity`` is ``4 pi area / perimeter**2`` as in ``blob_features``. HALCON's quantity of that name is ``circularity_farthest``.
 
 Examples

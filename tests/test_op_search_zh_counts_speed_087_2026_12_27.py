@@ -9,6 +9,7 @@ def test_cached_counts_equal_the_per_row_counts():
     ix = opsearch.load_index()
     docs = ix["_zh_summary_counts"]
     q, _ = opsearch._query_tokens("去除图像噪声")
+    assert len(docs) == len(ix["rows"]) > 500
     for row, doc in zip(ix["rows"][:500], docs[:500]):
         toks = opsearch.tokenize((row.get("s") or {}).get("zh", ""))
         assert doc == Counter(toks)

@@ -14,7 +14,7 @@ version: 1.3.5  # fullseye lib version this note was generated for
 # object_suggest — BLOB `select` op
 
 - **データ種**: `labels2d` → `table`
-- **呼び出し**: `import fullseye as fs; fs.ledger.object_suggest(regions: 'Any', good: 'Any', bad: 'Any', image: 'Any' = None, features: 'str | list[str] | None' = None, spacing: 'Any' = None, terms: 'int' = 3) -> 'dict'` (実装を直接呼ぶなら `import objtable; objtable.object_suggest(regions: 'Any', good: 'Any', bad: 'Any', image: 'Any' = None, features: 'str | list[str] | None' = None, spacing: 'Any' = None, terms: 'int' = 3) -> 'dict'`、台帳から引くなら `opsblob.get("object_suggest")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.object_suggest(regions: 'Any', good: 'Any', bad: 'Any', image: 'Any' = None, features: 'str | list[str] | None' = None, spacing: 'Any' = None, terms: 'int' = 3, turned: 'bool | None' = None) -> 'dict'` (実装を直接呼ぶなら `import objtable; objtable.object_suggest(regions: 'Any', good: 'Any', bad: 'Any', image: 'Any' = None, features: 'str | list[str] | None' = None, spacing: 'Any' = None, terms: 'int' = 3, turned: 'bool | None' = None) -> 'dict'`、台帳から引くなら `opsblob.get("object_suggest")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方
@@ -34,6 +34,10 @@ features : str or list, optional
     Items to consider; default ``basic``, ``shape`` and what the picture allows, without places and angles.
 terms : int
     At most so many items are joined with *and*.
+turned : bool, optional
+    Do the parts lie in any direction? ``True``: items that change when a part is turned (``width``, ``extent``, places and angles, see
+    ``turning`` in :func:`object_items`) are left out. ``False``: they always lie the same way, nothing is said about turning.
+    Default: all items are considered, and ``notes`` warns when the good samples lie in different directions.
 
 Returns
 -------
@@ -41,8 +45,9 @@ dict
     ``where`` (the condition; empty text when nothing helps), ``separable`` (does it divide all samples correctly), ``wrong`` (numbers of
     bad samples that it still keeps), ``options`` (single items that divide the samples alone, widest gap first, each with ``where``,
     ``margin`` = gap between the groups in units of their own spread, ``good`` and ``bad`` ranges), ``chance`` (how often a
-    condition as good as this is found when good and bad are mixed up at random), ``sure`` (False when that is 0.05 or more) and
-    ``notes``.
+    condition as good as this is found when good and bad are mixed up at random), ``sure`` (False when that is 0.05 or more),
+    ``turn_risk`` (item of the condition to what turning a part does to it: another value, or a swing by the pixels alone that is wider
+    than the distance between the limit and the nearest sample; empty with ``turned=False``) and ``notes``.
 
 Examples
 --------
