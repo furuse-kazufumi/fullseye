@@ -27,7 +27,9 @@ _KINDS = ("linear", "neo_hookean", "mooney_rivlin")
 
 
 def soft_material(kind, *, source, young_mpa=None, poisson=None, c1_mpa=None, c2_mpa=None, density_kg_m3=None) -> dict:
-    """The constants of a soft material, with where they come from.
+    """柔らかい材料の定数を、出典つきの表にする(線形・neo-Hookean・Mooney-Rivlin)。
+
+    The constants of a soft material, with where they come from.
 
     Args:
         kind: ``"linear"`` (small strain only), ``"neo_hookean"`` or ``"mooney_rivlin"``.
@@ -42,6 +44,12 @@ def soft_material(kind, *, source, young_mpa=None, poisson=None, c1_mpa=None, c2
 
     Raises:
         ValueError: a missing or impossible constant, no source, or a modulus that looks as if it was given in Pa.
+
+    呼び出し例 / call example::
+
+        import softbody
+        rubber = softbody.soft_material("neo_hookean", young_mpa=1.0, poisson=0.5, density_kg_m3=1100, source="own tensile test")
+        assert abs(rubber["shear_mpa"] - 1 / 3) < 1e-12
     """
     if kind not in _KINDS:
         raise ValueError(f"kind must be one of {_KINDS} (got {kind!r})")
@@ -448,23 +456,40 @@ class _NoStep(Exception):
 
 # --------------------------------------------------------------------------- #
 def _select(where, P, what):
-    m = np.asarray(where(P)) if callable(where) else np.asarray(where)
+    if isinstance(where, dict):
+        if not where or set(where) - {"low_mm", "high_mm"}:
+            raise ValueError(f"{what}: a box in 'where' has the keys low_mm and high_mm, got {sorted(map(str, where))}")
+        m, eps = np.ones(len(P), bool), 1e-6 * max(float(np.ptp(P, axis=0).max()), 1e-300)
+        for key, sign in (("low_mm", 1.0), ("high_mm", -1.0)):
+            lim = where.get(key, (None, None, None))
+            if np.shape(np.asarray(lim, dtype=object)) != (3,):
+                raise ValueError(f"{what}: {key} must be 3 numbers (None = no limit)")
+            for ax, v in enumerate(lim):
+                if v is not None:
+                    if not np.isfinite(float(v)):
+                        raise ValueError(f"{what}: {key} must be finite (None = no limit)")
+                    m &= sign * (P[:, ax] - float(v)) >= -eps
+    else:
+        m = np.asarray(where(P)) if callable(where) else np.asarray(where)
     if m.dtype != bool or m.shape != (len(P),):
-        raise ValueError(f"{what}: 'where' must be a function of positions (N, 3) that returns N true/false values")
+        raise ValueError(f"{what}: 'where' must be a box or a function of positions (N, 3) that returns N true/false values")
     if not m.any():
         raise ValueError(f"{what}: 'where' selects nothing")
     return m
 
 
 def soft_equilibrium(mesh, material, supports=(), loads=(), *, contacts=(), gravity_mm_s2=None, gravity_ramp=(0.0, 1.0), steps=1, max_stress_jump=0.35, tol=1e-9) -> dict:
-    """The equilibrium of a soft body that is held in places and loaded.
+    """柔らかい物を支え・荷重・重さ・硬い相手との接触のもとで釣り合わせ、形・応力・力を返す。
+
+    The equilibrium of a soft body that is held in places and loaded.
 
     Args:
         mesh: result of ``soft_solid_mesh`` or ``soft_box_mesh`` (``nodes`` in mm, ``tets``).
         material: result of :func:`soft_material`.
-        supports: a list of ``{"where": f, "move_mm": (x, y, z)}``.  ``f(positions)`` returns true for the nodes that are held; a number moves
+        supports: a list of ``{"where": place, "move_mm": (x, y, z)}``.  ``place`` is a box ``{"low_mm": (x, y, z), "high_mm": (x, y, z)}`` in the
+            undeformed body (``None`` = no limit there; one of the two may be left out), or a function of the positions that returns true for the nodes that are held; a number moves
             them that far, ``None`` leaves the direction free (no friction).  ``move_mm`` may be a function ``positions -> (n, 3)`` with NaN for free.
-        loads: a list of ``{"where": f, "force_n": (x, y, z)}``: a total force spread evenly over the outside triangles whose centre is
+        loads: a list of ``{"where": place, "force_n": (x, y, z)}``: a total force spread evenly over the outside triangles whose centre is
             selected; or ``"traction_mpa"``: a triple or a function ``(positions, normals) -> (n, 3)``.  Both keep their direction and
             refer to the undeformed area.
         gravity_mm_s2: acceleration ``(x, y, z)`` in mm/s2, for example ``(0, 0, -9806.65)``; needs ``density_kg_m3``.
@@ -488,13 +513,35 @@ def soft_equilibrium(mesh, material, supports=(), loads=(), *, contacts=(), grav
         ``history`` (after each load step: time, deformed nodes, and force and area of every contact), ``volume_ratio`` (min, mean, max), ``energy_nmm``, ``newton_iterations``, ``load_steps``, ``stable``, ``material``.
         Measured: 3 s for 650 nodes and 18 s for 1,900 nodes (10 % compression in one step, no contact).
 
+    How good the contact is (rubber half ball of 10 mm radius on a plate, against the closed formulas; ``a`` = contact radius): with edges of
+    a/5 the largest pressure is right within 1 % and the pressure curve within 5 %; with a/3 within 8 % and 14 %.  With friction (edges a/4) the radius
+    of the part that sticks is right within 1 to 10 %, the friction curve within 9 to 17 %, and the sideways movement is 22 to 28 % larger
+    than the formula (Cattaneo-Mindlin).  That formula is for an endless body; the difference shrinks with the size of the contact
+    (sideways stiffness 0.79, 0.88 and 0.93 of the formula at a/R = 0.10, 0.05 and 0.025; drawn on to a/R = 0: 0.97), so we suppose, but have not
+    proved, that the finite size is the main cause.  Some 3 % stay unexplained.
+
     A body much longer than thick (more than about 50 times) is slow and needs many load steps here.  For strings, cables and thin
     rods a rod model is the right tool, not a solid mesh.
 
     Raises:
         ValueError: the body is not held, a load is missing data, no convergence, a folded element, an unstable equilibrium, a mesh that is
             too coarse, or strains above 5 % with the ``linear`` material.
+
+    呼び出し例 / call example::
+
+        import softbody, softmesh
+        block = softmesh.soft_box_mesh((10, 10, 10), (2, 2, 2))
+        rubber = softbody.soft_material("neo_hookean", young_mpa=1.0, poisson=0.5, source="example value")
+        r = softbody.soft_equilibrium(block, rubber,
+                                      supports=[{"where": {"high_mm": (None, None, 0)}, "move_mm": (0, 0, 0)},      # the bottom is glued
+                                                {"where": {"low_mm": (None, None, 10)}, "move_mm": (0, 0, -1)}],    # the top is pressed by 1 mm
+                                      max_stress_jump=1.0)
+        assert r["reactions_n"][0, 2] > 10 and r["force_imbalance_n"] < 1e-6                                       # N
     """
+    return _equilibrium(mesh, material, supports, loads, contacts, gravity_mm_s2, gravity_ramp, steps, max_stress_jump, tol)
+
+
+def _equilibrium(mesh, material, supports, loads, contacts, gravity_mm_s2, gravity_ramp, steps, max_stress_jump, tol=1e-9, refuse_unstable=True, watch=None):
     if not isinstance(material, dict) or "volume_term_mpa" not in material:
         raise ValueError("material must be the result of soft_material")
     if not isinstance(mesh, dict) or "nodes" not in mesh or "tets" not in mesh:
@@ -568,6 +615,7 @@ def soft_equilibrium(mesh, material, supports=(), loads=(), *, contacts=(), grav
     free = ~held
     sol = _Solver(body, free, touch)
     way = _Way(np.nan_to_num(val), ramps, parts, touch, bool(loose), body)
+    way.watch = watch
     z, iters, nstep = _march(body, sol, way, held, free, int(steps), tol)
 
     R, _, jmin = body.evaluate(z, want_matrix=False)
@@ -589,7 +637,7 @@ def soft_equilibrium(mesh, material, supports=(), loads=(), *, contacts=(), grav
         sol.lu = None
         sol.factor(float)
         neg = sol.negative_pivots()
-    if neg > 0:
+    if neg > 0 and refuse_unstable:
         raise ValueError(f"the equilibrium is unstable in {neg} direction(s): the body would leave this shape. This function cannot tell whether "
                          "the body itself does so (a column buckles, rubber wrinkles when pressed to about half its height) or the mesh is too "
                          "coarse; compare with a smaller edge_mm")
@@ -623,7 +671,7 @@ def soft_equilibrium(mesh, material, supports=(), loads=(), *, contacts=(), grav
             "stress_jump": jump, "volume_ratio": (float(dq.min()), float(ratio.sum() / body.volume), float(dq.max())),
             "energy_nmm": body.strain_energy(z), "newton_iterations": iters, "load_steps": nstep,
             "contacts": [c.report(u, 1.0) for c in touch], "history": way.history,
-            "stable": True if neg == 0 else None, "material": material,
+            "stable": neg == 0, "material": material,
             "volume_mm3": body.volume, "mean_displacement_mm": np.einsum("mq,qa,mai->i", body.w, body.N, u[body.T]) / body.volume,
             "nodes10_mm": x, "nodes10_rest_mm": body.X, "tets10": body.T, "pressure_unknown_mpa": z[3 * body.n:]}
 
@@ -736,6 +784,8 @@ def _march(body, sol, way, held, free, steps, tol):
         past = (z, t, max([v for v in way.stops if v <= t + 1e-12], default=0.0))
         z, t = z1, t1
         way.note(t, z)
+        if way.watch is not None:
+            way.watch(way.history[-1])                     # may raise: the rest is not worth solving
         total += it
         count += 1
         if it <= (15 if way.touch else 5):

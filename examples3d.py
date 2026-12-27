@@ -325,6 +325,10 @@ EXAMPLES = [
      "summary": "箱 2 つの隙間 d・角どうしの √(dx²+dy²+dz²) を上限と下限の差 1e-9 以下で返し、独立な線形計画の t も "
                 "t/√3 ≤ 隙間 ≤ t に入る。十字の棒は頂点の間が 1.4 離れていても凸包は交わる(hausdorff は 1.4)。"
                 "飛び点で 0.3 → 0.14 に詰まって見えた組立の隙間が、radius_outlier_removal の後で 0.3 に戻る。"},
+    {"id": "soft_ball_grip", "task": "robotics", "data": "synthetic",
+     "name": "柔らかい球を 2 本の指でつまむ: つぶれ・握る力・落とさない最小の力(新規 soft_grip)",
+     "summary": "シリコーンの球(直径 30 mm、Ecoflex 00-30 の公開値)の面を四面体で埋め、平行な 2 本の指で 3 mm つぶして重さを支える。"
+                "落とさない最小の力は 重さ/(2×摩擦)、同じつぶれでも摩擦が境の 1.25 倍なら持て、0.8 倍なら落ちる。固めた立方体の一軸の力は閉じた式と一致。"},
     {"id": "mesh_smooth", "task": "mesh_process", "data": "synthetic",
      "name": "三角形メッシュの平滑化(Laplacian/Taubin・非収縮)",
      "summary": "ノイズメッシュを接続グラフ上で平滑化。RMS 0.627→Laplacian 0.306/Taubin 0.215。Taubin は平均半径ズレ0.025で Laplacian 0.298 の約1/12=非収縮。marching cubes/スキャン後処理向け。"},

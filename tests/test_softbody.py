@@ -250,3 +250,49 @@ def test_coarse_cylinder_is_tried_again_when_the_first_spread_loses_volume():
     F = np.r_[np.c_[i, j, 256 + j], np.c_[i, 256 + j, 256 + i], np.c_[0 * i + 512, j, i], np.c_[0 * i + 513, 256 + i, 256 + j]]
     q = M.soft_solid_mesh((V, F), 4.0, seed=0)["quality"]           # the first spread gives -3.6 %
     assert abs(q["volume_error"]) < 0.03
+
+
+# --- the public side ---------------------------------------------------------
+SOFT_OPS = ["soft_solid_mesh", "soft_box_mesh", "soft_material", "soft_equilibrium", "soft_grip"]
+
+
+@pytest.mark.parametrize("name", SOFT_OPS)
+def test_call_example_in_the_help_runs(name):
+    import textwrap
+    import ops3d
+    code = textwrap.dedent(ops3d.get(name).__doc__.split("call example::")[1])
+    assert "assert" in code
+    exec(compile(code, name, "exec"), {})
+
+
+def test_ops_are_reached_by_name_and_translated():
+    import hashlib
+    import json
+    from pathlib import Path
+    import ops3d
+    assert ops3d.list_ops("soft_body") == SOFT_OPS
+    table = json.loads((Path(__file__).resolve().parents[1] / "docs/i18n/op_summary.json").read_text(encoding="utf-8"))["summaries"]
+    for n in SOFT_OPS:
+        e = table["3d/" + n]
+        assert e["fp"] == hashlib.sha256(ops3d.info(n)["doc"].encode()).hexdigest()[:12]
+        assert all(e[k] for k in ("en", "zh", "tw", "ko", "de", "hi"))
+
+
+def test_place_as_a_box_is_the_same_as_a_function():
+    m = M.soft_box_mesh((10, 10, 10), (2, 2, 2))
+    kw = dict(max_stress_jump=1.0)
+    a = S.soft_equilibrium(m, rubber(), [dict(where=near(2, 0), move_mm=(0, 0, 0)), dict(where=near(2, 10), move_mm=(0, 0, -1))], **kw)
+    b = S.soft_equilibrium(m, rubber(), [dict(where={"high_mm": (None, None, 0)}, move_mm=(0, 0, 0)),
+                                         dict(where={"low_mm": (None, None, 10)}, move_mm=(0, 0, -1))], **kw)
+    assert np.array_equal(a["nodes_mm"], b["nodes_mm"])
+    for bad in ({}, {"low": (0, 0, 0)}, {"low_mm": (0, 0)}, {"low_mm": (None, None, 11)}):
+        with pytest.raises(ValueError, match="where|low_mm"):
+            S.soft_equilibrium(m, rubber(), [dict(where=bad, move_mm=(0, 0, 0))])
+
+
+def test_mixed_up_tables_are_refused():
+    m = M.soft_box_mesh((10, 10, 10), (1, 1, 1))
+    with pytest.raises(ValueError):
+        S.soft_equilibrium(rubber(), m, [dict(where=near(2, 0), move_mm=(0, 0, 0))])
+    with pytest.raises(ValueError):
+        S.soft_equilibrium(m, m, [dict(where=near(2, 0), move_mm=(0, 0, 0))])

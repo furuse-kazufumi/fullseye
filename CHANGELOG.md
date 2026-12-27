@@ -5,6 +5,34 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## Unreleased (1.3.8)
+
+### New: soft bodies (rubber, foam, silicone)
+
+Five functions in the 3-D ledger, category `soft_body`. Lengths in mm, forces in N, pressures in MPa. They need scipy. The names are provisional.
+
+- `soft_solid_mesh`: fills a closed triangle surface with tetrahedra; returns the smallest angle and the volume error. `soft_box_mesh`: the same for a box.
+- `soft_material`: linear, neo-Hookean or Mooney-Rivlin constants. The source of the numbers is required.
+- `soft_equilibrium`: shape, stress and forces under supports, loads, weight and contact with a rigid plane, sphere or cylinder with friction.
+  Works up to Poisson's ratio 0.5. Every result has the force imbalance, the overlap and the friction beyond its limit.
+- `soft_grip`: a soft object between two parallel fingers: force against squeeze, contact area, and the least force that does not drop it.
+
+Measured against closed formulas:
+
+| case | difference |
+|---|---|
+| stretched or pressed rubber cube, force | below 1e-9 |
+| twisted cylinder, 330 nodes, torque | 0.06 % |
+| block on a slope, friction 0.4: angle at which it starts to slide (21.80 degrees) | held at 21.78, refused at 21.82 |
+| ball on a plate (Hertz), 5 edges per contact radius: largest pressure / pressure curve | up to 0.8 % / 4 to 5 % |
+| the same with 3 edges per contact radius | 7.5 % / 14 % |
+| pushed sideways (Cattaneo-Mindlin): radius that sticks / friction curve | 0.4 to 10 % / 9 to 17 % |
+| the same: sideways movement | 22 to 28 % larger than the formula; probably because the ball is not endless, not proved |
+
+Limits: a 30 mm ball of 646 nodes squeezed by 6 mm takes 54 s on three CPU cores and overlaps the fingers by up to 0.14 mm (2.3 % of the squeeze).
+At most 30,000 nodes. No contact of a body with itself or with another soft body. Long thin bodies are slow.
+An unstable shape, a mesh that is too coarse, or a body that slips out is refused with the reason.
+
 ## 1.3.5 — 2026-12-27
 
 ### Defaults that changed since 1.3.4

@@ -7,13 +7,15 @@ from __future__ import annotations
 
 import numpy as np
 
-from softbody import soft_equilibrium
+from softbody import _Body, _equilibrium
 
 __all__ = ["soft_grip"]
 
 
 def soft_grip(mesh, material, *, squeeze_mm, friction, axis=(1.0, 0.0, 0.0), gravity_mm_s2=(0.0, 0.0, -9806.65), steps=4, max_stress_jump=0.35) -> dict:
-    """Squeeze a soft object between two parallel fingers, then let it hang from them.
+    """柔らかい物を平行な 2 本の指でつまみ、つぶれ・握る力・落とさない最小の力を返す。
+
+    Squeeze a soft object between two parallel fingers, then let it hang from them.
 
     Args:
         mesh: result of ``soft_solid_mesh``.  600 to 2,000 nodes are a good size; shorter edges where the fingers touch help most (``refine``).
@@ -31,11 +33,20 @@ def soft_grip(mesh, material, *, squeeze_mm, friction, axis=(1.0, 0.0, 0.0), gra
         object, ``min_squeeze_mm`` read from the curve (``None`` when the curve does not reach it), ``safety`` = grip force / least force,
         ``holds``, ``reason`` when it does not, ``sag_mm`` (how far the middle of the object sinks between the fingers), and ``state``: the full result
         of ``soft_equilibrium`` at the end (deformed shape, stress, overlap, friction beyond its limit, force imbalance).
-        When the object does not hold, ``state`` is the squeezed shape without gravity.
+        When the object does not hold, ``state`` is the squeezed shape without gravity; its ``stable`` can be false when only a few nodes touch.
         Measured: 54 s for 646 nodes on three CPU cores (a ball squeezed by a fifth) and 2 minutes for 1,200 nodes.
+        In that example the ball overlaps a finger by up to 0.14 mm at a squeeze of 6 mm (2.3 %); ``state["contacts"]`` gives the number for every call.
 
     Raises:
         ValueError: no density, no friction, an axis that is not level, or any refusal of ``soft_equilibrium`` during the squeeze.
+
+    呼び出し例 / call example::
+
+        import softbody, softgrip, softmesh
+        block = softmesh.soft_box_mesh((10, 10, 10), (2, 2, 2))
+        foam = softbody.soft_material("neo_hookean", young_mpa=0.05, poisson=0.45, density_kg_m3=2000, source="example value")
+        r = softgrip.soft_grip(block, foam, squeeze_mm=0.5, friction=0.5, steps=2)
+        assert r["holds"] and abs(r["min_force_n"] - r["weight_n"] / (2 * 0.5)) < 1e-12
     """
     a = np.asarray(axis, float)
     g = np.asarray(gravity_mm_s2, float)
@@ -65,26 +76,34 @@ def soft_grip(mesh, material, *, squeeze_mm, friction, axis=(1.0, 0.0, 0.0), gra
         return [{"shape": "plane", "point_mm": mid + lo * a, "normal": a, "friction": mu, "move": [{"by_mm": 0.5 * s * a, "ramp": (0.0, end)}]},
                 {"shape": "plane", "point_mm": mid + hi * a, "normal": -a, "friction": mu, "move": [{"by_mm": -0.5 * s * a, "ramp": (0.0, end)}]}]
 
+    weight = float(_Body(mesh, material).volume * material["density_kg_m3"] * 1e-12 * np.linalg.norm(g))
+    need = weight / (2 * mu)
+
+    def strong_enough(h):                                # before the weight comes on; the force changes little after that
+        if abs(h["time"] - 0.7) < 1e-9 and 0.5 * (h["contacts"][0]["normal_n"] + h["contacts"][1]["normal_n"]) < 0.9 * need:
+            raise ValueError("the contacts press too little to hold the weight")
+
     reason = ""
     n = max(int(steps), 2)
     try:
-        r = soft_equilibrium(mesh, material, contacts=fingers(0.7), gravity_mm_s2=g, gravity_ramp=(0.7, 1.0), steps=int(np.ceil(n / 0.7)),
-                             max_stress_jump=max_stress_jump)
+        r = _equilibrium(mesh, material, (), (), fingers(0.7), g, (0.7, 1.0), int(np.ceil(n / 0.7)), max_stress_jump, watch=strong_enough)
         end = 0.7
     except ValueError as e:
         if "contacts" not in str(e):
             raise
-        r = soft_equilibrium(mesh, material, contacts=fingers(1.0), steps=n, max_stress_jump=max_stress_jump)
+        # the shape without weight is for the force curve only: with a few touching nodes it can be marked unstable, which is returned, not refused
+        r = _equilibrium(mesh, material, (), (), fingers(1.0), None, (0.0, 1.0), n, max_stress_jump, refuse_unstable=False)
         end = 1.0
-        reason = "the object slips out of the fingers"
     rows = [h for h in r["history"] if h["time"] <= end + 1e-9]
     curve = {"squeeze_mm": np.array([0.0] + [s * h["time"] / end for h in rows]),
              "force_n": np.array([0.0] + [0.5 * (h["contacts"][0]["normal_n"] + h["contacts"][1]["normal_n"]) for h in rows]),
              "area_mm2": np.array([0.0] + [0.5 * (h["contacts"][0]["area_mm2"] + h["contacts"][1]["area_mm2"]) for h in rows]),
              "max_pressure_mpa": np.array([0.0] + [max(c["max_pressure_mpa"] for c in h["contacts"]) for h in rows])}
-    weight = float(r["volume_mm3"] * material["density_kg_m3"] * 1e-12 * np.linalg.norm(g))
-    need = weight / (2 * mu)
     grip = float(0.5 * (r["contacts"][0]["normal_n"] + r["contacts"][1]["normal_n"]))
+    if end == 1.0:
+        reason = (f"the object slips out of the fingers: they press with {grip:.3g} N, {need:.3g} N is the least" if grip < need else
+                  f"the object does not stay between the fingers although {grip:.3g} N is more than the least force of {need:.3g} N: "
+                  "it turns or rolls, or too few nodes touch the fingers (use shorter edges there)")
     # force grows like squeeze^p between two points of the curve (3/2 for a ball, 1 for a block)
     q, f = curve["squeeze_mm"], curve["force_n"]
     least = None

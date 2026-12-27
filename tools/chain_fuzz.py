@@ -8080,6 +8080,36 @@ def _b_walk_footsteps(pool, rng):
     return (m, 0.1, ((5, 0), (3, 0)), 12, 0.3, 0.15, 0.25), {"extent": (0.0, 1.6, 0.0, 0.9)}
 
 
+def _soft_block(n=1):
+    import softbody
+    import softmesh
+    return (softmesh.soft_box_mesh((10.0, 10.0, 10.0), (n, n, n)),
+            softbody.soft_material("neo_hookean", source="probe", young_mpa=0.05, poisson=0.45, density_kg_m3=2000.0))
+
+
+def _b_soft_solid(pool, rng):
+    # 柔らかい物(2026-12-27): 10 mm の立方体の面を四面体で埋める。
+    return (_soft_block()[0]["surface"], 4.0), {}
+
+
+def _b_soft_box(pool, rng):
+    return ((10.0, 10.0, 10.0), (2, 2, 2)), {}
+
+
+def _b_soft_material(pool, rng):
+    return ("neo_hookean",), {"source": "probe", "young_mpa": 1.0, "poisson": 0.45, "density_kg_m3": 1000.0}
+
+
+def _b_soft_equilibrium(pool, rng):
+    # 下の面を固めて上の面を 0.5 mm 押す。
+    return _soft_block(), {"supports": [{"where": {"high_mm": (None, None, 0.0)}, "move_mm": (0, 0, 0)},
+                                        {"where": {"low_mm": (None, None, 10.0)}, "move_mm": (0, 0, -0.5)}], "max_stress_jump": 1.0}
+
+
+def _b_soft_grip(pool, rng):
+    return _soft_block(2), {"squeeze_mm": 0.5, "friction": 0.5, "steps": 2}
+
+
 def _b_hull_gap(pool, rng):
     # 凸包の隙間(2026-11-15): 面が向き合う箱 2 つ(x に 0.25 離す)。tol / max_iter は止める条件だけで、
     # Wolfe の方法は数反復で厳密な点に着くので答えを動かさない(tools/ledger_gaps.KNOB_EXEMPT に理由)。
@@ -8747,6 +8777,8 @@ OP_ARG_BUILDERS = {
     "foot_slip_metrics": _b_walk_slip, "footstep_plan": _b_walk_footsteps,
     "static_contact_force_lp": _b_walk_contact_lp,
     "convex_hull_gap": _b_hull_gap,
+    "soft_solid_mesh": _b_soft_solid, "soft_box_mesh": _b_soft_box, "soft_material": _b_soft_material,
+    "soft_equilibrium": _b_soft_equilibrium, "soft_grip": _b_soft_grip,
     "road_surface_heightmap": _b_road_surface,
     "heightmap_depth_camera": _b_heightmap_camera,
     # 銀座 v2 第1段の車線・停止線(2026-11-23)

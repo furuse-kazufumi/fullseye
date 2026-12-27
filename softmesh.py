@@ -547,7 +547,9 @@ def soft_mesh_quality(nodes, tets) -> dict:
 
 
 def soft_box_mesh(size_mm, divisions) -> dict:
-    """A box from the origin to ``size_mm`` as a regular tetrahedral mesh (6 per brick, all diagonals the same way).
+    """直方体の四面体の網を規則正しく作る(柔らかい物の計算の網)。
+
+    A box from the origin to ``size_mm`` as a regular tetrahedral mesh (6 per brick, all diagonals the same way).
 
     Args:
         size_mm: ``(x, y, z)`` lengths.
@@ -558,6 +560,12 @@ def soft_box_mesh(size_mm, divisions) -> dict:
 
     Raises:
         ValueError: a length not above 0, a division below 1.
+
+    呼び出し例 / call example::
+
+        import softmesh
+        m = softmesh.soft_box_mesh((20, 10, 10), (4, 2, 2))
+        assert len(m["tets"]) == 6 * 4 * 2 * 2 and abs(m["quality"]["volume_mm3"] - 2000) < 1e-9
     """
     if len(size_mm) != 3 or len(divisions) != 3:
         raise ValueError("size_mm and divisions need 3 numbers each")
@@ -583,7 +591,9 @@ def soft_box_mesh(size_mm, divisions) -> dict:
 
 def soft_solid_mesh(mesh, edge_mm, *, feature_angle_deg=30.0, min_dihedral_deg=5.0, max_volume_error=0.03, curved=True, refine=(),
                     seed=0) -> dict:
-    """Fill a closed triangle surface with tetrahedra.
+    """閉じた三角形の面の中を四面体で埋め、質の数字と一緒に返す(柔らかい物の計算の網)。
+
+    Fill a closed triangle surface with tetrahedra.
 
     Args:
         mesh: ``(vertices (N,3), faces (M,3))``, mm, closed.
@@ -606,6 +616,15 @@ def soft_solid_mesh(mesh, edge_mm, *, feature_angle_deg=30.0, min_dihedral_deg=5
     Raises:
         ValueError: the surface is open, turned inconsistently or without volume; ``edge_mm`` is too coarse or too fine for it; the
         quality or the volume misses the limits.  The message says which.
+
+    呼び出し例 / call example::
+
+        import numpy as np
+        import softmesh
+        V = np.array([[x, y, z] for x in (0, 10) for y in (0, 10) for z in (0, 10)], float)
+        F = [[0, 1, 3], [0, 3, 2], [4, 6, 7], [4, 7, 5], [0, 4, 5], [0, 5, 1], [2, 3, 7], [2, 7, 6], [0, 2, 6], [0, 6, 4], [1, 5, 7], [1, 7, 3]]
+        m = softmesh.soft_solid_mesh((V, np.array(F)), 4.0)          # a 10 mm cube
+        assert abs(m["quality"]["volume_mm3"] - 1000) < 1e-6 and m["quality"]["min_dihedral_deg"] > 5
     """
     V, F, vol0 = _closed_surface(mesh)
     h = _positive(edge_mm, "edge_mm")
