@@ -800,3 +800,55 @@ def test_picture_kernel_of_the_c_interface(monkeypatch):
     assert call(b"merge_moments", 15) == 0
     np.testing.assert_array_equal(out, native_kernels.try_picture("merge_moments", x, settings))
     assert call(b"no such kernel", 15) < 0 and call(None, 15) < 0 and call(b"merge_moments", -1) < 0
+
+
+# ------------------------------------------------------------------ point clouds
+
+def _thinners():
+    import feat_fpfh
+    import pcl_filter
+    import pointcloud
+    return pointcloud.voxel_downsample, pcl_filter.voxel_grid_downsample, feat_fpfh.voxel_downsample
+
+
+@needs_core
+@pytest.mark.parametrize("which", [0, 1, 2])
+def test_thinned_points_have_the_bits_of_python(which, monkeypatch):
+    call, rng = _thinners()[which], np.random.default_rng(8)
+    clouds = [rng.normal(0, 1, (n, 3)) for n in (1, 2, 50, 3000)]
+    clouds += [rng.integers(-3, 4, (500, 3)) * 0.1, np.zeros((40, 3)), -0.0 * np.ones((3, 3)), rng.normal(1e6, 1, (800, 3)),
+               rng.normal(0, 1, (300, 3)) * [1e6, 1.0, 1e-6], np.asfortranarray(rng.random((200, 3))), rng.random((400, 3))[::-2],
+               rng.normal(0, 1, (300, 3)) * 1e9]          # the last: more than 2**64 cells
+    for P in clouds:
+        for side in (0.1, 0.3, 7.0):
+            monkeypatch.setenv("FULLSEYE_KERNELS_BACKEND", "python")
+            want = call(P, side)
+            monkeypatch.setenv("FULLSEYE_KERNELS_BACKEND", "native")
+            got = call(P, side)
+            assert _last() == ("kernel:thin_points", "native")
+            np.testing.assert_array_equal(got, want)
+            assert got.flags.c_contiguous and got.flags.writeable
+
+
+@needs_core
+def test_points_too_far_apart_for_the_grid_are_left_to_python(monkeypatch):
+    P = np.array([[0.0, 0, 0], [1e18, 0, 0]])
+    assert native_kernels.try_thin_points(P, (0, 0, 0), 0.1) is None
+    assert native_kernels.try_thin_points(P, (0, 0, 0), np.nan) is None
+
+
+@needs_core
+def test_thinned_points_of_the_c_interface():
+    import ctypes
+    import os
+    path = os.environ.get("FULLSEYE_KERNELS_LIB")
+    if not path:
+        pytest.skip("FULLSEYE_KERNELS_LIB is not set")
+    lib, long, real = ctypes.CDLL(path), ctypes.c_int64, ctypes.c_double
+    ptr = lambda x: x.ctypes.data_as(ctypes.c_void_p)  # noqa: E731
+    P, origin, count = np.random.default_rng(9).random((500, 3)), np.zeros(3), np.zeros(1, np.int64)
+    out = np.empty_like(P)
+    assert lib.fsk_thin_points(ptr(P), long(500), ptr(origin), real(0.2), ptr(out), ptr(count)) == 0
+    np.testing.assert_array_equal(out[:count[0]], native_kernels.try_thin_points(P, origin, 0.2))
+    assert lib.fsk_thin_points(ptr(P), long(500), ptr(origin), real(0.0), ptr(out), ptr(count)) < 0
+    assert lib.fsk_thin_points(None, long(500), ptr(origin), real(0.2), ptr(out), ptr(count)) < 0

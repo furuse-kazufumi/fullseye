@@ -196,6 +196,18 @@ int32_t fsk_picture(
     int64_t setting_count,
     double *out);
 
+/* The mean of the n points (x, y, z) of every occupied cell of a grid that starts at origin (3 values) with cells
+ * of side, in the order of the cell numbers. out has room for n points; count gets the number of cells.
+ *
+ * The pointers are null or valid for the sizes above, and out and count do not overlap the others. */
+int32_t fsk_thin_points(
+    const double *points,
+    int64_t n,
+    const double *origin,
+    double side,
+    double *out,
+    int64_t *count);
+
 #ifdef __cplusplus
 }
 #endif

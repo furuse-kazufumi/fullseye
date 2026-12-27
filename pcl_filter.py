@@ -186,6 +186,10 @@ def voxel_grid_downsample(points, voxel_size: float):
     gpu = accel_seam.kernel("pcl_filter.voxel")
     if gpu is not None:
         return gpu(P, voxel_size)
+    import native_kernels
+    done = native_kernels.try_thin_points(P, P.min(axis=0), voxel_size)
+    if done is not None:
+        return done
     keys = np.floor((P - P.min(axis=0)) / voxel_size).astype(np.int64)
     # 辞書順の一意キー(axis=0)→ inverse で各点の代表セル番号。順序は決定論的。
     _, inv = np.unique(keys, axis=0, return_inverse=True)

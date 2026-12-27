@@ -9,6 +9,7 @@
 #![warn(missing_docs)]
 
 pub mod camera;
+pub mod cloud;
 pub mod edges;
 pub mod flight;
 pub mod pictures;

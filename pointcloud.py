@@ -92,6 +92,10 @@ def voxel_downsample(points, voxel: float = 0.05) -> np.ndarray:
                          "drop them first, e.g. P[np.isfinite(P).all(1)]" % (bad, P.shape[0]))
     if P.shape[0] == 0:
         return P.copy()
+    import native_kernels
+    done = native_kernels.try_thin_points(P, P.min(0), vox)
+    if done is not None:
+        return done
     keys = np.floor((P - P.min(0)) / vox).astype(np.int64)
     _, inv = np.unique(keys, axis=0, return_inverse=True)
     inv = inv.ravel()

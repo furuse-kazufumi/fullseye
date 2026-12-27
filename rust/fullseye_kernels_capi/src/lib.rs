@@ -9,7 +9,7 @@
 use std::ffi::{c_char, CStr};
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
-use fullseye_kernels::{camera, edges, flight, pictures, raster, regions, shown, Error};
+use fullseye_kernels::{camera, cloud, edges, flight, pictures, raster, regions, shown, Error};
 
 /// The function did its work.
 pub const FSK_OK: i32 = 0;
@@ -564,5 +564,35 @@ pub unsafe extern "C" fn fsk_picture(
             out,
         )
         .map_err(code)
+    })
+}
+
+/// The mean of the n points (x, y, z) of every occupied cell of a grid that starts at `origin` (3 values) with cells
+/// of `side`, in the order of the cell numbers. `out` has room for n points; `count` gets the number of cells.
+///
+/// # Safety
+/// The pointers are null or valid for the sizes above, and `out` and `count` do not overlap the others.
+#[no_mangle]
+pub unsafe extern "C" fn fsk_thin_points(
+    points: *const f64,
+    n: i64,
+    origin: *const f64,
+    side: f64,
+    out: *mut f64,
+    count: *mut i64,
+) -> i32 {
+    finish(|| {
+        // SAFETY: the sizes are those that the caller promises.
+        let (points, origin, out, count) = unsafe {
+            (
+                input(points, size(&[n, 3])?)?,
+                input(origin, 3)?,
+                output(out, size(&[n, 3])?)?,
+                output(count, 1)?,
+            )
+        };
+        let origin = [origin[0], origin[1], origin[2]];
+        count[0] = cloud::thin(points, origin, side, out).map_err(code)? as i64;
+        Ok(())
     })
 }

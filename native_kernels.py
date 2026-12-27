@@ -31,6 +31,7 @@ MIN_WORK = {
     "stretch_bytes": 4096,     # values
     "paint_labels": 4096,      # pixels
     "picture": 64,             # pixels
+    "thin_points": 1,          # points
 }
 
 
@@ -270,6 +271,17 @@ def try_picture(name, picture, settings, bits=True):
     return out if used else None
 
 
+def try_thin_points(points, origin, side):
+    """The mean of the (n, 3) points of every occupied cell ``floor((points - origin) / side)``, in the order of the cells."""
+    function, mode = _kernel("thin_points", len(points))
+    if function is None or points.dtype != np.float64:
+        return None
+    out = np.empty(points.shape)
+    used, count = _run("thin_points", function, mode, np.ascontiguousarray(points).reshape(-1), [float(o) for o in origin],
+                       float(side), out.reshape(-1))
+    return out[:count].copy() if used else None
+
+
 __all__ = ["MIN_WORK", "ON_REQUEST", "try_ball_flight", "try_calibration_residuals", "try_label_shapes", "try_line_edges", "try_paint_labels",
            "try_picture", "try_project_points",
-           "try_raster_mesh", "try_run_shapes", "try_stretch_bytes", "try_undistort_points"]
+           "try_raster_mesh", "try_run_shapes", "try_stretch_bytes", "try_thin_points", "try_undistort_points"]

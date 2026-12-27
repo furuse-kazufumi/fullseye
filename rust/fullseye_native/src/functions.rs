@@ -6,7 +6,7 @@
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
-use fullseye_kernels::{camera, edges, flight, pictures, raster, regions, shown, Error};
+use fullseye_kernels::{camera, cloud, edges, flight, pictures, raster, regions, shown, Error};
 use numpy::ndarray::Dimension;
 use numpy::{
     Element, PyArray1, PyArray2, PyArrayMethods, PyReadonlyArray, PyReadonlyArray1,
@@ -406,6 +406,26 @@ fn stretch_bytes(
     });
 }
 
+/// The mean of the points of every occupied cell; `points` and `out` are flat. The number of cells comes back.
+#[pyfunction]
+fn thin_points(
+    py: Python<'_>,
+    points: PyReadonlyArray1<'_, f64>,
+    origin: [f64; 3],
+    side: f64,
+    out: PyReadwriteArray1<'_, f64>,
+) -> PyResult<usize> {
+    let mut out = out;
+    let (points, out) = (points.rows()?, out.rows_mut()?);
+    let mut count = 0;
+    let write = &mut count;
+    run(py, move |_| {
+        *write = cloud::thin(points, origin, side, out)?;
+        Ok(())
+    })?;
+    Ok(count)
+}
+
 /// The kernel `name` of `PICTURES`; `values` and `out` are flat, one picture after the other.
 #[pyfunction]
 fn picture(
@@ -451,6 +471,7 @@ pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(stretch_bytes, m)?)?;
     m.add_function(wrap_pyfunction!(paint_labels, m)?)?;
     m.add_function(wrap_pyfunction!(picture, m)?)?;
+    m.add_function(wrap_pyfunction!(thin_points, m)?)?;
     m.add("PICTURES", pictures::names().collect::<Vec<_>>())?;
     m.add(
         "KERNELS",
@@ -466,6 +487,7 @@ pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
             "stretch_bytes",
             "paint_labels",
             "picture",
+            "thin_points",
         ),
     )
 }
