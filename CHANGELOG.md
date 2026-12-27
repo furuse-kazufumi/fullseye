@@ -68,6 +68,18 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - A gap on ground lit above `thresh` is still not seen; `notes` says so (a `thresh` above the lit ground
   finds it).
 
+### Variation model: the cases that flag the whole image are warned about
+
+- Measured on a synthetic part (noise 0.01, 20 runs each), `compare_variation_model` at `k = 3` flags
+  16.7 / 2.36 / 0.68 % of the pixels of a good part with 3 / 10 / 30 good images, where 3 sigma means 0.27 %
+  (the spread of few images comes out small); every good image has flagged pixels; a part 10 % brighter has
+  64 % of its pixels flagged; a model from images without noise flags all of a noisy good part.
+- `create_variation_model` now also returns `n` and warns (RuntimeWarning) when more than 1 % of the pixels
+  do not vary across the good images. `compare_variation_model` and `compare_ext_variation_model` warn when
+  the image is more than 3 % brighter or darker than the model overall, or when more than 10 % of the pixels
+  are flagged. The docstrings give the numbers above and say to decide on the size of the flagged blobs,
+  not on any flagged pixel. The masks are the same as before.
+
 ### Colour from a spectrum
 
 - The note of the default D65 curve gives its chromaticity and the colour differences against the CIE table.
