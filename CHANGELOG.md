@@ -284,10 +284,12 @@ the same direction one full turn apart is offered when that one rests.
 
 - `do_ocv_simple(pattern, model, polarity=...)` answers `ok`, `defect` or `unsure` with the quality, the measure that decided and
   all measures: skeleton distance over the noise floor of the same print, amount of ink, overlap, largest missing or extra piece,
-  edge blur, contrast. The model of `create_ocv_proj` now also keeps its training images; `mean` and `std` are as before.
-- Share answered ok, 14 drawn characters about 70 px high, 1 / 5 training images: good prints 99 / 100 %; another character, a
-  missing square of 20 % of the height, strokes 2 px thinner or 3 px thicker, contrast 0.6 and below, no ink 0 %. **Not reliably
-  seen**: a missing square of 10 % (40 / 66 %), strokes 1 px thinner (60 / 59 %) or 2 px thicker (6 / 20 %), blur of 1 px (31 / 97 %).
+  edge blur, contrast, ink in another place, ink out of reach. The model of `create_ocv_proj` now also keeps its training images; `mean` and `std` are as before.
+- Share answered ok, 14 drawn characters about 70 px high, 1 / 5 training images (840 good prints, 210 of each defect): good
+  prints 97.3 / 100 %, the others `unsure`, none `defect`; another character, a missing square of 20 % of the height, strokes 2 px
+  thinner or 3 px thicker, contrast 0.6 and below, six specks of 4 px, no ink 0 % (95 % upper limit 1.4 %). **Not reliably seen**:
+  a missing square of 10 % (1.0 / 8.6 %), strokes 1 px thinner (49.5 / 69.5 %), 1 px thicker (58.1 / 89.5 %) or 2 px thicker
+  (0.5 / 7.1 %), blur of 1 px (31.4 / 98.1 %) or 2 px (0 / 10.5 %).
 - On photographs of real prints: good label digits are ok, other digits are not; good dot-matrix characters come out unsure as
   often as ok, and a worn digit with thin white streaks and a partly faded one passed as ok.
 - `apply_bead_inspection_model` on two photographs of sound welds answers `defect`: the welds are hardly brighter than the metal.
