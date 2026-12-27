@@ -183,6 +183,7 @@ def test_over_modbus_when_the_plc_is_gone():
             device.signal_verdict(io, "unknown")
         assert not any(io.get(p) for p in range(4))
         device.signal_verdict(io, "ok")
+        srv.stop()
         io._ch.sock.close()
         with pytest.raises(DeviceError, match="may still be high"):
             device.signal_verdict(io, "ng")
