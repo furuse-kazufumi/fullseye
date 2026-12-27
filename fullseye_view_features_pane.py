@@ -60,8 +60,10 @@ def _palette():
 
 
 def _halved(old):
-    """Means of 2 x 2 pixels in 8 bit: at most one grey level off, and much quicker than with wider numbers."""
-    old = old[:old.shape[0] // 2 * 2, :old.shape[1] // 2 * 2]
+    """Means of 2 x 2 pixels in 8 bit: at most one grey level off, and much quicker than with wider numbers. A last row or column without a
+    partner is its own: the copy has half as many, rounded up, and its last ones reach beyond the picture."""
+    if old.shape[0] % 2 or old.shape[1] % 2:
+        old = np.pad(old, ((0, old.shape[0] % 2), (0, old.shape[1] % 2)) + ((0, 0),) * (old.ndim - 2), "edge")
     rows = (old[::2] >> 1) + (old[1::2] >> 1) + (old[::2] & old[1::2] & 1)
     return np.ascontiguousarray((rows[:, ::2] >> 1) + (rows[:, 1::2] >> 1) + (rows[:, ::2] & rows[:, 1::2] & 1))
 
@@ -385,24 +387,27 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 else:
                     self._cells = None
                 layers = [model.index] if model.layers is None else model.layers
-                self._sample = x0, y0, [self._outlined(layer[rows[:, None], cols], tiny) for layer in layers]
+                ends = [np.floor((np.array([first - 1, last]) + 0.5 - start) / self.scale).astype(np.int64)      # what lies just outside of the window
+                        for first, last, start in ((y0, y1, top), (x0, x1, left))]
+                self._sample = x0, y0, [self._outlined(layer, rows, cols, ends, tiny) for layer in layers]
             return self._sample
 
         @staticmethod
-        def _outlined(seen, tiny):
+        def _outlined(layer, rows, cols, ends, tiny):
+            """The regions at *rows* and *cols* and what is an outline there. *ends*: the rows and the columns beside them, outside of the window:
+            a region that goes on there has no outline at the edge of the window. Outside of the picture there is no region."""
+            seen = layer[rows[:, None], cols]
             place = np.full(seen.shape, 32 if tiny else 0, np.uint8)
             if not tiny:
-                other = np.zeros(seen.shape, bool)
-                down, across = seen[1:] != seen[:-1], seen[:, 1:] != seen[:, :-1]
-                other[1:] |= down
-                other[:-1] |= down
-                other[:, 1:] |= across
-                other[:, :-1] |= across
-                other[[0, -1]] = True
-                other[:, [0, -1]] = True
-                inside = seen > 0
-                place[other & inside] = 8
-                place[1:-1, 1:-1][other[1:-1, 1:-1] & ~inside[1:-1, 1:-1]] = 16
+                wide = np.zeros((seen.shape[0] + 2, seen.shape[1] + 2), seen.dtype)
+                wide[1:-1, 1:-1] = seen
+                for at, row, col in zip((0, -1), *ends):
+                    if 0 <= row < layer.shape[0]:
+                        wide[at, 1:-1] = layer[row, cols]
+                    if 0 <= col < layer.shape[1]:
+                        wide[1:-1, at] = layer[rows, col]
+                other = (wide[:-2, 1:-1] != seen) | (wide[2:, 1:-1] != seen) | (wide[1:-1, :-2] != seen) | (wide[1:-1, 2:] != seen)
+                place[other] = np.where(seen[other] > 0, 8, 16)
             return seen, place
 
         def overlay(self):
@@ -783,6 +788,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
         clicked = QtCore.Signal(int, str)                        # row, how: set, toggle, span, span-add
         looked = QtCore.Signal(int)
         ranged = QtCore.Signal(str, object, object, bool)        # column, low, high, True for limits
+        restored = QtCore.Signal(object)                         # a drag was given up: what ``model.held()`` said before it
         sorted_by = QtCore.Signal(str, bool)                     # column; True (Shift) = the second column
         key_used = QtCore.Signal(str)
         hovered = QtCore.Signal(str)
@@ -1099,7 +1105,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             """Take hold of an end, of the whole span or of nothing yet: ``conditions.under`` decides, for the large histogram as well."""
             span = self._span(key, limits)
             what = conditions.under(self.model, key, span, x - box.left(), box.width())
-            self._drag = {"key": key, "box": box, "limits": limits, "grip": conditions.Grip(self.model, key, box.width(), span, what, x - box.left(), limits=limits)}
+            self._drag = {"key": key, "box": box, "limits": limits, "held": self.model.held(), "grip": conditions.Grip(self.model, key, box.width(), span, what, x - box.left(), limits=limits)}
             if what == conditions.MIDDLE:
                 self.viewport().setCursor(Qt.CursorShape.ClosedHandCursor)
 
@@ -1117,7 +1123,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             if not self._drag or "grip" not in self._drag:
                 return False
             if self._drag["grip"].moved:
-                self._report(self._drag["grip"].before)
+                self.restored.emit(self._drag["held"])
             self._drag = None
             self.viewport().update()
             return True
@@ -1391,6 +1397,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.table.clicked.connect(self._row_clicked)
             self.table.looked.connect(self.look)
             self.table.ranged.connect(self._ranged)
+            self.table.restored.connect(self._put_back)
             self.table.sorted_by.connect(self.sort_step)
             self.table.hovered.connect(self._over_column)
             self.table.key_used.connect(lambda _name: self.use_tool("move") if self.canvas.tool != "move" else
@@ -1573,7 +1580,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     for how, words in ((">=", "Only at least this value"), ("<=", "Only at most this value"), ("near", "Only about this value")):
                         make("%s (%s)" % (word(words), text), lambda h=how: self._only_like(key, row, h))
                 make("Write into the condition", lambda: self.use_name(key))
-                if model.condition.span(key):
+                if model.condition.span(key) is not None:
                     make("Remove the condition on this column", lambda: self._ranged(key, None, None, False))
                 if len(model.columns) > 1:
                     make("Hide this column", lambda: self._do("columns - %s" % key))
@@ -1970,6 +1977,17 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self._refresh()
             if not limits:
                 self.condition_changed.emit(str(self.model.condition))
+
+        def _put_back(self, held):
+            """A drag was given up: the condition, the limits and the rows of the board as they were."""
+            try:
+                self.model.put_back(held)
+            except ValueError as exc:                            # the table has other columns by now
+                self.said.emit(str(exc))
+                return
+            self._show_condition()
+            self._refresh()
+            self.condition_changed.emit(str(self.model.condition))
 
         def _row_clicked(self, row, how):
             def act():
