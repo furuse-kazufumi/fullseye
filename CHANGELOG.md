@@ -431,8 +431,9 @@ the same direction one full turn apart is offered when that one rests.
 - `fullseye size` with marks on the fixture (`--anchor`): the marks show what the camera did, not a part that leans, and a part tilted by 4.8 degrees
   whose holes are 18.064 mm apart passed as 18.001. The tilt of the part is now seen (it narrows to one side, its holes are oval), goes into U
   as `tilt`, and is named in a note. The edge points are laid on the plane of the marks before a circle is fitted; the centre of a hole seen at an
-  angle was off by 0.03 mm from 45 mm away. Of 1300 sizes in new drawn photos tilted by 0 to 8 degrees, 58.9 % lay within U before and 98.5 % now;
-  185 of 702 verdicts were wrong before, 2 of 369 now. U is a little larger for flat parts too.
+  angle was off by 0.03 mm from 45 mm away. Of 1300 sizes in new drawn photos tilted by 0 to 8 degrees, 58.9 % lay within U before and all 1300 now;
+  185 of 702 verdicts were wrong before, 0 of 302 now. That holds when the camera leans as well: a slot of 3.842 mm passed a minimum of 3.844 mm with
+  the part at 2.5 and the camera at 3.3 degrees, and is unknown now. The price is fewer verdicts and a U that is larger for flat parts too.
 - `fullseye size`: value ± U is compared with the one interval that `tol`, `min` and `max` leave together. A second, wider tolerance no longer turns
   unknown into NG, and a size that lies outside with all of its U is NG also when U is wider than the tolerance. Limits that leave no size are refused.
 

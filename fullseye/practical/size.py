@@ -673,21 +673,24 @@ def _leaning(items, planes, marks, places, ovals) -> np.ndarray:
 
     The side that is nearer looks larger; how fast that changes along the part is seen in ``planes`` (the part, once the camera is taken
     out), whatever its size. Where the part touches the fixture is not seen: anywhere from the lowest mark to the item itself. A leaning
-    part also looks shorter by tilt^2 / 2. That is seen in its holes (``ovals``: how much longer than wide they became, and one sigma of it); without a hole, in how
-    much more the part shrank one way than the other, which a part of another shape does as well. It is not reckoned from the first: a
-    telecentric lens shows no nearer side."""
+    part also looks shorter by tilt^2 / 2, and, when the camera does not look straight down either, longer or shorter by tilt x tilt of the
+    camera: the higher edge moves sideways against the fixture. Both together stretch the part one way only, so what they do to a length is
+    at most what they do to the holes (``ovals``: how much longer than wide they became, and one sigma of it); without a hole, in how
+    much more the part shrank one way than the other, which a part of another shape does as well. It may add to the nearer side or take
+    away from it. It is not reckoned from the first: a telecentric lens shows no nearer side."""
     middle = np.mean(marks, 0)
     C = np.array([[1, 0, middle[0]], [0, 1, middle[1]], [0, 0, 1.0]])
     seen = [np.linalg.inv(C) @ H @ C for H in planes]
     seen = np.array([H / H[2, 2] for H in seen])
     slope = seen[-1, 2, :2] - seen[:-1, 2, :2].mean(0)                 # share per px; it grows towards the side that is farther away
     way = [np.linalg.svd(H[:2, :2])[1] for H in seen]
-    short = sum(ovals) if ovals is not None else float(abs(way[-1][0] / way[-1][1] - np.mean([q[0] / q[1] for q in way[:-1]])))
+    short, unsure = ovals if ovals is not None else (float(abs(way[-1][0] / way[-1][1] - np.mean([q[0] / q[1] for q in way[:-1]]))), 0.0)
     low, out = max((marks - middle) @ slope), []
     for it in items:
         at = np.mean([it["circle"][:2]] if "circle" in it else np.reshape(it["across"], (2, 2)) if "across" in it else [places[q] for q in it["between"]], 0) - middle
         high, flat = (_stretch(it, C @ np.array([[1, 0, 0], [0, 1, 0], [*slope, 1 - rest]]) @ np.linalg.inv(C), places) for rest in (low, at @ slope))
-        out.append(max(abs(high), abs(flat - short), short))
+        near = max(abs(high), abs(flat))
+        out.append(max(near, short + unsure, float(np.hypot(near + short, unsure))))      # both may go the same way; the noise of the holes goes any way
     return np.array(out)
 
 
@@ -861,9 +864,15 @@ def _against(source, items, masters, edge_tol=None, anchor=None, height_tol=None
         odd = [name for name, k in known.items() if abs(k / usual_k - 1) > 0.01 and abs(k / usual_k - 1) * known_px(before, name) > 2.5]
         if odd and len(known) > 2:
             notes.append("mm per px at %s is not that of the other items: a wide chamfer, or a slip in master" % ", ".join(odd))
-    leans = np.zeros(len(items))
-    if marks:
-        leans = leans + np.nan if any(h is None for h in planes) else _leaning(items, planes, np.array([q["centre"][::-1] for q in marks[0]]), spots, oval)
+    leans = usual_leans = np.zeros(len(items))
+    if marks and any(h is None for h in planes):
+        leans = leans + np.nan
+    elif marks:
+        round_ = np.array([q["centre"][::-1] for q in marks[0]])
+        leans = usual_leans = _leaning(items, planes, round_, spots, oval)
+        if n > 2:                                                      # how much each photo of the master seems to lean against the others
+            rest = [[i for i in range(n) if i != q] for q in range(n)]
+            usual_leans = np.max([_leaning(items, [planes[i] for i in r + [q]], round_, spots, _ovals(before[q], [before[i] for i in r])) for q, r in enumerate(rest)], 0)
         lying = [it["name"] for it, q in zip(items, leans) if q > 2 * moved]
         if lying:
             notes.append("%s: the part seems to lean against the fixture, U was made larger for it: look whether something lies under the part" % ", ".join(lying))
@@ -910,8 +919,14 @@ def _against(source, items, masters, edge_tol=None, anchor=None, height_tol=None
         if n < 2:
             c["reason"] = "one photo of the master does not show how much a reading scatters: place it again for each photo, at least 5"
             continue
-        parts = list(c["u_parts"].values())
-        c["U"] = float(np.ravel(fs.ledger.gum_expanded({"u": parts, "sensitivity": [1.0] * len(parts), "dof": [n - 1] + [np.inf] * (len(parts) - 1)})["expanded"])[0]) if sum(parts) else 0.0
+        def expanded(**other):
+            parts = list({**c["u_parts"], **other}.values())
+            return float(np.ravel(fs.ledger.gum_expanded({"u": parts, "sensitivity": [1.0] * len(parts), "dof": [n - 1] + [np.inf] * (len(parts) - 1)})["expanded"])[0]) if sum(parts) else 0.0
+        c["U"] = expanded()
+        if lean and leans[j] > usual_leans[j]:
+            # a part that is seen to lean is off one way, and other errors come on top: what is more than the photos of the master show is added in full
+            usual = float(usual_leans[j]) * size
+            c["U"] = max(c["U"], expanded(tilt=usual / np.sqrt(3)) + float(leans[j]) * size - usual)
         if height_tol is not None:                                     # all parts of a lot may be thicker: this goes one way, so it is added in full
             c["u_parts"]["height"] = c["value"] * float(height_tol) / (float(distance) - float(height_tol))
             c["U"] += c["u_parts"]["height"]

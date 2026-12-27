@@ -205,9 +205,9 @@ Measured again on parts and conditions drawn up separately by a reviewer, tolera
 | twice the blur | 0 / 5 / 60 | 100 % |
 | camera 0.3 % nearer | 0 / 24 / 60 | 100 % |
 | camera tilted by 2 degrees | 0 / 10 / 60 | 100 % |
-| 0.3 % nearer, with marks | 0 / 41 / 60 (47) | 100 % |
-| tilted by 2 degrees, with marks | 0 / 37 / 60 (45) | 100 % |
-| tilted by 5 degrees, with marks | 0 / 33 / 60 (43) | 100 % (80 %) |
+| 0.3 % nearer, with marks | 0 / 40 / 60 (47) | 100 % |
+| tilted by 2 degrees, with marks | 0 / 36 / 60 (45) | 100 % |
+| tilted by 5 degrees, with marks | 0 / 32 / 60 (43) | 100 % (80 %) |
 | part 3.6 mm away | 0 / 27 / 60 | 100 % |
 | part 7 mm away | 0 / 0 / 60 | 100 % |
 | lens 3 %, 3.6 mm away, with marks | 0 / 32 / 50 | 100 % |
@@ -237,18 +237,18 @@ A part or a camera that is tilted by 0 to 8 degrees, before and after the tilt o
 
 | Tilted | Marks | True size within U: before → after | Judged: before → after | Wrong: before → after |
 |---|---|---|---|---|
-| nothing | yes | 100 % → 100 % | 42 → 38 of 60 | 0 → 0 |
-| the camera | yes | 98.8 % → 100 % | 236 → 222 of 410 | 0 → 0 |
-| the part | yes | 37.9 % → 99.8 % | 213 → 58 of 420 | 85 → 0 |
-| both | yes | 34.6 % → 95.6 % | 211 → 51 of 410 | 100 → 2 |
+| nothing | yes | 100 % → 100 % | 42 → 36 of 60 | 0 → 0 |
+| the camera | yes | 98.8 % → 100 % | 236 → 203 of 410 | 0 → 0 |
+| the part | yes | 37.9 % → 100 % | 213 → 37 of 420 | 85 → 0 |
+| both | yes | 34.6 % → 100 % | 211 → 26 of 410 | 100 → 0 |
 | any | no | 98.9 % → 99.7 % | 170 → 166 of 1320 | 0 → 1 |
 
 | Angle, with marks | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 8 |
 |---|---|---|---|---|---|---|---|---|
 | within U before | 100 % | 73 % | 65 % | 57 % | 53 % | 52 % | 50 % | 48 % |
-| within U after | 100 % | 98 % | 99 % | 98 % | 99 % | 98 % | 98 % | 99 % |
+| within U after | 100 % | 100 % | 100 % | 100 % | 100 % | 100 % | 100 % | 100 % |
 
-With marks 2 of 369 verdicts were wrong after (upper limit 1.7 %), at 1 degree from 60 mm and at 8 degrees from 150 mm. The price: also for a part that lies flat U is larger, for a distance of 17 mm 0.015 → 0.017 mm (median).
+With marks 0 of 302 verdicts were wrong after (upper limit 1.0 %). In other photos, with part and camera leaning in different directions (720 values), 9 lay outside of U before and 1 after (by 1.08 times U); no verdict was wrong before or after. When the camera and the part both lean, the higher side of the part also moves sideways in the photo, and a length can look longer. This goes into U too, and what a part leans by more than the photos of the master show is added in full, not as a sum of squares. The price: a part that leans is nearly always unknown, and also for a part that lies flat U is larger, for a distance of 17 mm 0.015 → 0.019 mm (median). When a part leans by 2 degrees or more, do not rely on U: lay it down again and take the photo again.
 
 Dirt and chips are looked for in 24 pieces of the edge. What is narrower than half a piece is not found (at a hole of 8 mm a chip 0.4 mm wide was missed, one of 0.8 mm was found). Its effect on the size is small, but this is no test for chips. Rounded corners cannot be measured. When the master itself has other sizes than its certificate says, no photo shows it.
 
