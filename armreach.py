@@ -173,10 +173,9 @@ def _column(v, gone=None):
 
 
 def _sort_key(name, cols, n):
-    """Two keys for ``lexsort``: numbers, small = good, then whether there is none (it goes last, also after an infinity). Anything but
-    floats is put in order exactly and counted from there."""
+    """Numbers to sort by, small = good, missing last. Anything but floats is put in order exactly and counted from there."""
     if name is None:
-        return np.zeros(n), np.zeros(n, bool)
+        return np.zeros(n)
     down = name.startswith("-")
     v = np.asarray(cols[name.lstrip("-")])
     if v.dtype.kind == "O":
@@ -186,8 +185,13 @@ def _sort_key(name, cols, n):
         v = np.array([math.nan if m else at[x] for x, m in zip(plain, miss)], float)
     elif v.dtype.kind != "f":
         v = np.unique(v, return_inverse=True)[1].reshape(-1).astype(float)
-    none = np.isnan(v)
-    return np.where(none, 0.0, -v if down else v), none
+    return np.where(np.isnan(v), np.inf, -v if down else v)
+
+
+def _sort_keys(name, cols, n):
+    """The same for ``lexsort``, with a second key that puts a missing value after an infinite one."""
+    v = np.zeros(n) if name is None else np.asarray(cols[name.lstrip("-")])
+    return _sort_key(name, cols, n), _missing(v) if v.dtype.kind == "O" else v != v
 
 
 def arm_reach(arm: dict, tip_pose, where=None, *, task: str = "pose", sort: str = "-smallest", values=None, start_rad=None,
@@ -312,7 +316,7 @@ def arm_reach(arm: dict, tip_pose, where=None, *, task: str = "pose", sort: str 
         fits = sel.keep
         open_[sel.missing] = True
     through = np.nan_to_num(cols["gap_m"], nan=0.0) < 0 if "gap_m" in cols else np.zeros(m, bool)
-    order = np.lexsort((np.arange(m), *_sort_key(sort, wide, m), through, ~fits, pose))
+    order = np.lexsort((np.arange(m), *_sort_keys(sort, wide, m), through, ~fits, pose))
     head = order[np.unique(pose[order], return_index=True)[1]]
     row = np.full(N, -1)
     row[pose[head]] = head
@@ -360,7 +364,7 @@ def arm_reach(arm: dict, tip_pose, where=None, *, task: str = "pose", sort: str 
     through = np.zeros(N, bool)
     if "gap_m" in table:
         through = np.nan_to_num(table["gap_m"], nan=0.0) < 0
-    kept = np.lexsort((np.arange(N), *_sort_key(sort, table, N), through))
+    kept = np.lexsort((np.arange(N), *_sort_keys(sort, table, N), through))
     kept = kept[keep[kept]]
 
     if things is None:
