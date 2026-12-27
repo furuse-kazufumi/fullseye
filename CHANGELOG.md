@@ -52,8 +52,11 @@ Three more functions in `soft_body`. The names are provisional.
 
 Limits: no friction on the surfaces, no contact of a cable with itself, no sliding strands. Not compared with a real cable: we found no public data with both shape
 and stiffness. A stiffness is given as a 95 % range; a single value only after you
-state that nothing else hangs on the piece and that it is straight by itself (`checked_plain=True`). A hidden weight above about a third of the cable's own makes even
-the range wrong. A cable twisted so far that it would lose full turns by passing through itself is refused.
+state that nothing else hangs on the piece and that it is straight by itself (`checked_plain=True`). When a plain cable does not fit the
+line but one with a hidden weight or a natural curve does, neither is given and the answer says what to take off or check. With points too noisy to tell, a hidden
+weight above about a third of the cable's own can still make the range wrong; the answer says so with every such range. Errors of the points that go together over
+many neighbours look like a hidden weight: state them as `noise_mm`. A cable twisted so far that it would lose full turns by passing through itself is refused, and
+the same direction one full turn apart is offered when that one rests.
 
 ## 1.3.5 — 2026-12-27
 

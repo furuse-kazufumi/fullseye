@@ -239,7 +239,8 @@ def test_hidden_weight_or_natural_curve_stays_inside_the_range(extra):
     for noise in (0.02, 0.2):
         m = R.cable_stiffness_from_shape(seen(r, noise), mass_g_per_m=10, free_end=True)
         got = m["bend_range_nmm2"]
-        assert m["bend_nmm2"] is None and any("checked_plain" in t for t in m["why"])                # no value before the user has checked
+        assert m["bend_nmm2"] is None and any("desk" in t for t in m["why"])                         # no value before the user has checked, and what to do
+        assert got is None or any("a third of the cable's own weight" in t for t in m["why"])        # the condition comes with every range
         assert got is None or (got[0] <= 5000 and (got[1] is None or got[1] >= 5000)), (noise, got)
 
 
@@ -282,6 +283,32 @@ def test_review_1_small_things():
         R.cable_shape(c, 400, [GRIP, dict(end, twist_deg=float("nan"))])
     with pytest.raises(ValueError, match="natural_axis"):
         R.cable_shape(c, 400, [GRIP], natural_radius_mm=100, natural_axis=(0, 0, 0))
+
+
+@pytest.mark.parametrize("at, times", [(180, 1.0), (300, 1.0), (180, 4.0)])
+@pytest.mark.parametrize("checked", [False, True])
+def test_a_heavy_hidden_weight_is_named_and_gives_no_range(at, times, checked):
+    c = cab(3e3, 3.0, 25.0)
+    r = R.cable_shape(c, 300, [GRIP], forces=[dict(at_mm=at, force_n=(0, 0, -times * 7.5e-6 * 9806.65))], other_starts=0)
+    m = R.cable_stiffness_from_shape(seen(r, 0.05), mass_g_per_m=25, free_end=True, checked_plain=checked)
+    assert m["bend_nmm2"] is None and m["bend_range_nmm2"] is None and "hidden weight" in m["why"][0] and "Take off" in m["why"][0]
+
+
+def test_errors_that_go_together_widen_the_range():
+    r = R.cable_shape(cab(3e3, 3.0, 25.0), 300, [GRIP], other_starts=0)
+    p = r["points_mm"][:, [0, 2]]
+    n = len(p)
+    K = np.exp(-0.5 * ((np.arange(n)[:, None] - np.arange(n)) / 4.0) ** 2)
+    for seed in range(4):
+        e = K / np.sqrt((K ** 2).sum(axis=1, keepdims=True)) @ np.random.default_rng(seed).normal(0, 0.2, p.shape)
+        m = R.cable_stiffness_from_shape(p + e, mass_g_per_m=25, free_end=True, checked_plain=True, noise_mm=0.2)
+        assert m["bend_range_nmm2"][0] <= 3000 <= m["bend_range_nmm2"][1]
+
+
+def test_the_same_direction_one_turn_further_is_offered():
+    c = R.cable_properties(source="t", diameter_mm=3, bend_nmm2=3000, mass_g_per_m=25)
+    with pytest.raises(ValueError, match="twist_deg=360 "):
+        R.cable_shape(c, 400, [GRIP, dict(at_mm=400, point_mm=(200, 0, 0), direction=(1, 0, 0), twist_deg=720)], elements=40, other_starts=0)
 
 
 def test_a_line_that_leaves_its_plane_is_refused():

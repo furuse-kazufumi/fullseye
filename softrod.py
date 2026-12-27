@@ -620,14 +620,25 @@ def cable_shape(cable, length_mm, holds, *, gravity=(0.0, 0.0, -1.0), forces=(),
 
     def kept(x, q):
         return path.wanted is None or abs(path.turns(x, q) - path.wanted) < 0.5
-    lost = ("the cable would have to pass through itself or slip over its grip: twisted by this much it falls into a loop and loses full turns. "
-            "Twist it less, hold it straighter, or leave out twist_deg if it may spin")
+    def lost():
+        text = ("the cable would have to pass through itself or slip over its grip: twisted by this much it falls into a loop and loses full turns. "
+                "Twist it less, hold it straighter, or leave out twist_deg if it may spin")
+        last = [i for i, h in enumerate(H) if h["twist"] is not None]
+        for turn in sorted((2 * np.pi, -2 * np.pi), key=lambda a: abs(H[last[-1]]["twist"] + a)) if last else ():
+            other = [dict(h, twist=h["twist"] + turn) if i == last[-1] else h for i, h in enumerate(H)]
+            try:
+                x, q, rod, _ = _solve(cable, grid, other, F, g, curve, None, steps, None, S)
+            except ValueError:
+                continue
+            if rod.wanted is not None and abs(rod.turns(x, q) - rod.wanted) < 0.5:
+                return ValueError(text + f". The grip points the same way with twist_deg={np.degrees(other[last[-1]]['twist']):.6g} (one full turn apart), and with that the cable does rest")
+        return ValueError(text)
     if not kept(first[0], first[1]):
-        raise ValueError(lost)
+        raise lost()
     fine = np.sort(np.r_[grid, 0.5 * (grid[1:] + grid[:-1])])
     second = _solve(cable, fine, H, F, g, curve, line, steps, first, S)
     if path.wanted is not None and abs(second[2].twist_link(path, *second[:2]) - path.wanted) >= 0.5:
-        raise ValueError(lost)
+        raise lost()
     out, coarse = _report(cable, fine, H, F, g, *second), _report(cable, grid, H, F, g, *first)
     out["shape_error_mm"] = float(np.linalg.norm(out["points_mm"][::2] - coarse["points_mm"], axis=1).max() / 3)
     a, b = out["min_bend_radius_mm"], coarse["min_bend_radius_mm"]
@@ -1071,6 +1082,8 @@ class _Seen:
         out, J = np.zeros(len(self.P)), np.zeros((len(self.P), 9))
         a, seg = X[:-1], np.diff(X, axis=0)
         ll = (seg ** 2).sum(axis=1)
+        if not (np.isfinite(ll).all() and ll.min() > 0 and np.isfinite(dX).all() and np.isfinite(dZ).all()):
+            return None                                    # a step far too large
         for i, q in enumerate(self.P):
             u = ((q - a) * seg).sum(axis=1) / ll
             low, high = np.zeros(len(u)), np.ones(len(u))
@@ -1113,7 +1126,8 @@ def cable_stiffness_from_shape(points_mm, *, mass_g_per_m=None, bend_nmm2=None, 
         bend_nmm2: bending stiffness, if known.
         gravity: ``"down"`` = minus the last axis, a direction, or ``None`` when weight does not matter (short stiff piece).
         free_end: the last point is the free end of the cable; ``end_load_n`` is a weight hanging there.  Far more exact than a piece with unknown ends.
-        noise_mm: known error of one point; without it, it is taken from the misfit.  A misfit above 3 times this is refused.
+        noise_mm: known error of one point, waves included; without it, it is taken from the misfit.  A misfit above 3 times this is refused.  Needed when the
+            errors of the points go together over many neighbours: such a wave looks like a hidden weight.
         scale_error: relative error of the mm scale (0.01 = 1 %), counted into the errors.
         end_error_mm: with ``free_end``: how exactly the last point is the true end of the cable; without it one step between the points is taken.
             A line cut short by 1 mm of 300 makes the stiffness 1.1 % too small, so do not trim the free end.
@@ -1127,7 +1141,9 @@ def cable_stiffness_from_shape(points_mm, *, mass_g_per_m=None, bend_nmm2=None, 
         shape does not tell, each with ``..._error`` (1 sigma); ``bend_range_nmm2`` (95 % range, ``None`` = open upwards),
         ``bend_at_most_nmm2`` (its upper end), ``bend_over_weight_mm3``, ``tension_over_weight_mm``,
         ``tension_over_bend_per_mm2`` (ratios, ``None`` where not told), ``why`` (reasons for every ``None``), ``fit_rms_mm``, ``out_of_plane_mm``, ``line_mm (M,2)`` (fitted
-        line in the plane of the cable), ``misfit_is_smooth`` (the misfit is a wave and not noise: something else acts; then no value is given).
+        line in the plane of the cable), ``misfit_is_smooth`` (a plain cable leaves a wave, not
+        noise: a hidden weight, a natural curve or a wave in the points; then no value is given).  Errors of the points that go together over a few neighbours are
+        allowed for: they make the range wider.
 
     Raises:
         ValueError: too few points, a straight line, a line that is not in one vertical plane, or a line no free cable makes.
@@ -1217,24 +1233,47 @@ def cable_stiffness_from_shape(points_mm, *, mass_g_per_m=None, bend_nmm2=None, 
                          "between the points, or it is bent for good")
     if rms > 0.02 * L:
         raise ValueError(f"no resting cable fits this line (misfit {rms:.3g} mm)")
-    c = float((r[1:] * r[:-1]).sum() / max(cost, 1e-300))  # neighbours that miss to the same side are not independent
-    c = min(max(c, 0.0), 0.95)
-    jitter = float(np.sqrt(np.mean(np.diff(r) ** 2) / 2))  # what changes from point to point is noise; the rest is a wave
-    smooth = bool(rms > 2 * jitter and rms > 2e-4 * L)
-    var = max(cost / (N - k) * (1 + c) / (1 - c), 0.0 if noise is None else noise ** 2)
+    # Two explanations of the same points: a plain cable, and one with hidden weights and a natural curve of any size
+    if heavy:
+        from scipy.stats import f as f_dist
+        sig = noise if noise is not None else max(rms, 1e-6 * L)
+        only = [f for f in (_least(fit, z0, full, use, ib, unknown * sig / 1e-6) for z0 in (z * (unknown == 0), z)) if f is not None]
+        any_load = [f for f in (_least(fit, z0, full, use, ib, unknown * sig / 3) for z0 in [z] + [f[0] for f in only]) if f is not None]
+        plain, loaded = min(only, key=lambda f: f[1], default=None), min(any_load + [best], key=lambda f: f[1])
+        spread = _runs(loaded[2])
+        noise2 = max(loaded[1] / max(N - k, 1), 0.0 if noise is None else noise ** 2, (1e-5 * L) ** 2)     # per point; computed lines have hardly any
+        gain = np.inf if plain is None else (plain[1] - loaded[1]) / (noise2 * spread)
+        extra, left = int((unknown > 0).sum()), max((N - k) / spread, 1.0)
+        odd = gain > extra * f_dist.ppf(0.998, extra, left if noise is None else 1e6)        # more than the extra unknowns gain from the scatter of the points
+        if noise is not None and plain is not None and np.sqrt(plain[1] / N) <= 1.3 * noise:
+            odd = False                                    # the plain cable is within the error the user has stated
+        rest = loaded[2]
+        if not odd:
+            spread = max(spread, _runs(plain[2]))
+    else:
+        spread, odd, gain, rest = _runs(r), False, 0.0, r
+        noise2 = max(cost / (N - k), 0.0 if noise is None else noise ** 2)
+    wave = float(np.sqrt(np.mean(rest ** 2)))
+    smooth = bool(odd or (N / spread < 6 and wave > max(2e-4 * L, 0.0 if noise is None else 1.3 * noise)))
+    var = max(noise2, cost / (N - k)) * spread
     J = J if prior is None else np.r_[J, np.diag(prior)]
     sc = 1 / np.maximum(np.linalg.norm(J, axis=0), 1e-300)
     u, sv, vt = np.linalg.svd(J * sc, full_matrices=False)
     cov = (vt.T / np.maximum(sv, 1e-15 * sv[0]) ** 2) @ vt * var * sc[:, None] * sc[None, :]
     why, out = [], {"bend_nmm2": None, "bend_error": None, "bend_at_most_nmm2": None, "bend_range_nmm2": None, "tension_n": None, "tension_error": None, "mass_g_per_m": None, "mass_error": None,
                     "bend_over_weight_mm3": None, "tension_over_weight_mm": None, "tension_over_bend_per_mm2": None}
-    hidden = np.abs(z * (unknown > 0)).max()
-    if hidden > 0.5 and np.linalg.norm(prior * z) > 2 * sigma0:
-        why.append(f"all values: the line fits only with a natural curve or hidden weights far beyond the usual ({hidden:.2g} times the weight of the cable, or / length): "
-                   "something the calculation does not know shapes it")
+    condition = ("the range holds only if no hidden weight is above about a third of the cable's own weight: a heavier one looks like a softer cable. "
+                 "Take off everything that hangs on the piece (connectors, clips, tape)"
+                 + (", and lay the cable loose on a desk to see whether it is straight by itself." if free_end else ".")
+                 + " Once this is done, checked_plain tells the calculation so and the range gets narrower")
+    if odd:
+        why.append("no stiffness or tension: a plain cable does not fit this line, one with a hidden weight or a natural curve does. Take off everything that hangs on the "
+    "piece, see that nothing touches it, lay it loose on a desk to see whether it is straight by itself, and take the line again"
+                   + (f". Points whose errors go together over many neighbours (a smoothed line, a lens that bends lines) look the same: the plain cable misses them by "
+                      f"{np.sqrt(plain[1] / N):.2g} mm; if they can be that wrong, give noise_mm and get a wider range" if plain is not None and noise is None else ""))
     elif smooth:
-        why.append(f"all values: the misfit ({rms:.3g} mm) is a wave along the cable, not noise ({jitter:.2g} mm): something else shapes the line, for example a weight or "
-                   "connector, a touch, a natural curve, a cable whose stiffness changes, or a camera that is not square to it")
+        why.append(f"no stiffness or tension: the line misses the points by a long wave of {wave:.3g} mm. Either something acts on the cable (a weight, a touch, a natural curve, a "
+                   "stiffness that changes), or the points themselves are off by a wave: check that the camera is square to the cable and its lens is corrected")
     elif heavy:
         # 95 % range of B/w: how far it can go while all other unknowns follow (the slope at the best point alone is far too narrow here)
         up = 4 * var * (1 if free_end else 1.5)
@@ -1287,13 +1326,12 @@ def cable_stiffness_from_shape(points_mm, *, mass_g_per_m=None, bend_nmm2=None, 
         hold = free_end or eh <= limit * abs(h) or (told and eh <= limit * b / L ** 2 * 10)
         if told:
             out["bend_over_weight_mm3"] = float(b)
-        elif sharp:
-            why.append("bending stiffness: only a range is given, and it holds only if no hidden weight is above about a third of the cable's own: a heavier one looks "
-                       "like a softer cable. Check that nothing hangs on the piece and that it is straight by itself, then say checked_plain=True")
-        else:
-            why.append(f"bending stiffness: the weight hardly shapes this line (B/w = {b:.3g} mm3, length {L:.4g} mm)" if b > L ** 3 else f"bending stiffness: the shape is nearly that of a hanging chain or too little of it is seen (B/w = {b:.3g}, between {bottom:.3g} and {'any value' if top is None else format(top, '.3g')} mm3)")
-            if not checked_plain:
-                why.append("a natural curve or a small hidden weight could make the same line: check both, and say checked_plain=True if there is none")
+        elif not checked_plain:
+            why.append("bending stiffness: only a range is given; " + condition)
+        if not sharp:
+            why.append(f"bending stiffness: the weight hardly shapes this line (B/w = {b:.3g} mm3, length {L:.4g} mm); see a longer piece" if b > L ** 3 else
+                       f"bending stiffness: too uncertain for one value (B/w between {bottom:.3g} and {'any value' if top is None else format(top, '.3g')} mm3): the piece hangs nearly "
+                       "like a chain, or too little of it is seen. See the piece up to a free end, or a shorter one")
         if hold:
             out["tension_over_weight_mm"] = float(h)
         else:
@@ -1340,6 +1378,19 @@ def cable_stiffness_from_shape(points_mm, *, mass_g_per_m=None, bend_nmm2=None, 
             why.append(f"pull: P/B = {f:.3g} +- {ef:.2g} per mm2 is too uncertain (an arc bent by its ends only has none)")
     out.update(why=why, fit_rms_mm=rms, out_of_plane_mm=away, line_mm=line, misfit_is_smooth=smooth)
     return out
+
+
+def _runs(r):
+    """How many neighbouring misfits go together (1 = independent): the correlation summed up to where it dies out."""
+    r = r - r.mean()
+    n, power = len(r), max(float(r @ r), 1e-300)
+    total = 1.0
+    for k in range(1, n // 2):
+        c = float(r[k:] @ r[:-k]) / power * n / (n - k)
+        if c < 0.05:
+            break
+        total += 2 * c
+    return total * (1 + total / n * 2)                     # the fit has eaten a part of the long waves
 
 
 def _least(fit, z, full, use, ib, prior=None, fixed=False):
