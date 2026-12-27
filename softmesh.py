@@ -717,7 +717,7 @@ def _fill(V, F, vol0, h, feature_angle_deg, min_dihedral_deg, max_volume_error, 
     if n_fold:
         raise _Unlucky(f"edge_mm={h:g}: {n_fold} outside triangles are turned against the surface; use a smaller edge_mm")
     if abs(Q["volume_error"]) > max_volume_error:
-        raise ValueError(f"the solid has {100 * Q['volume_error']:+.1f} % of volume against the surface (limit {100 * max_volume_error:g} %); "
+        raise _Unlucky(f"the solid has {100 * Q['volume_error']:+.1f} % of volume against the surface (limit {100 * max_volume_error:g} %); "
                          "use a smaller edge_mm")
     if Q["min_dihedral_deg"] < min_dihedral_deg:
         raise _Unlucky(f"the flattest tetrahedron has an angle of {Q['min_dihedral_deg']:.2f} degrees (limit {min_dihedral_deg:g}); "

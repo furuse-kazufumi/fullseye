@@ -240,3 +240,13 @@ def test_no_inner_point_makes_a_dent_in_the_skin(edge, fine, seed):
     m = M.soft_solid_mesh((V, F.reshape(-1, 3)), edge, refine=[dict(center_mm=(x, 0, 0), radius_mm=8, edge_mm=fine) for x in (-15, 15)], seed=seed)
     r = np.linalg.norm(m["nodes"][np.unique(m["surface"][1])], axis=1)
     assert r.min() > 14.9                                # the facets of the input reach 14.9
+
+
+def test_coarse_cylinder_is_tried_again_when_the_first_spread_loses_volume():
+    t = np.arange(256) * 2 * np.pi / 256
+    c, i = np.c_[5 * np.cos(t), 5 * np.sin(t)], np.arange(256)
+    j = (i + 1) % 256
+    V = np.r_[np.c_[c, 0 * t], np.c_[c, 0 * t + 10], [[0, 0, 0], [0, 0, 10]]]
+    F = np.r_[np.c_[i, j, 256 + j], np.c_[i, 256 + j, 256 + i], np.c_[0 * i + 512, j, i], np.c_[0 * i + 513, 256 + i, 256 + j]]
+    q = M.soft_solid_mesh((V, F), 4.0, seed=0)["quality"]           # the first spread gives -3.6 %
+    assert abs(q["volume_error"]) < 0.03
