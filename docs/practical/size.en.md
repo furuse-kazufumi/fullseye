@@ -93,7 +93,18 @@ Measured on 2026-12-27. Drawn plates (holes 8, 5, 3 mm, width 50 mm, pitch 40 mm
 | taken like the master (chamfer 0 to 0.4 mm) | 0.009 to 0.438 mm | 0.003 to 0.016 mm | 0 |
 | other light or blur for the part | 0.22 mm | 0.013 mm | 0 |
 | camera moved for the part | 0.40 mm | 0.50 mm | 0 (mostly unknown) |
-| chamfer of the part differs by 0.1 mm, no `--edge-tol` | 0.32 mm | 0.11 mm | **10 of 30** |
-| the same with `--edge-tol 0.1` | 0.32 mm | 0.11 mm (median U 0.23 mm) | 0; at ±0.05 mm all are unknown, at ±0.4 mm 11 of 30 are judged |
+| chamfer of the part differs by 0.1 mm, no `--edge-tol` | 0.11 to 0.32 mm | 0.11 mm | **10 of 30** |
+| the same with `--edge-tol 0.1` | 0.11 to 0.32 mm | 0.11 mm (median U 0.23 mm) | 0; at ±0.05 mm all are unknown, at ±0.4 mm 11 of 30 are judged |
+
+With 4 marks on the fixture (`--anchor`), 30 items each, no wrong verdict:
+
+| Camera | No marks: largest error / unknown | With marks: largest error / unknown |
+|---|---|---|
+| not moved | 0.010 mm / 10 | 0.010 mm / 1 |
+| 0.3 % nearer | 0.161 mm / 17 | 0.011 mm / 2 |
+| 1 % nearer | 0.502 mm / 28 | 0.009 mm / 0 |
+| tilted by 2 degrees | 0.061 mm / 18 | 0.010 mm / 1 |
+
+With marks the true size lay outside of U for 1 or 2 of 30 (U covers 95 %). The marks were drawn at the height of the measured edges; this has not been checked on a real fixture yet.
 
 Real photos: circuit boards of one kind under a fixed camera (VisA). Their sizes are not known, so the check is that equal parts differ by less than U. On a board first seen after the rules were fixed, about 97 % of 2380 comparisons did. The worst, a small hole 34 pixels wide, reached 89 %.
