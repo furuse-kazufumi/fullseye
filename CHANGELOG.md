@@ -15,6 +15,28 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   drawn page with strokes 2 to 18 px thick, ink F score at `a = 1`: 91.0 with 15 px, 99.9 with `b` 0.6, 0.75 and 1 (33, 61,
   105 px), pixel for pixel what `threshold_sauvola` of scikit-image gives with that window.
 
+### Drift of an inspection run at a fixed threshold (new module `inspectdrift`)
+
+- New module `inspectdrift` (numpy only). Not yet in the op ledger. `drift_baseline` learns a period accepted as good
+  (the score, and streams such as brightness or focus); `drift_monitor` says `stable` / `drifting` / `stop` per part,
+  since when, in which stream, what the threshold now does, the cause where it can be told, and an audit line;
+  `drift_audit_check` checks a log of such lines.
+  - The false alarms are asked for as an interval: `false_alarm_every=100000` parts by default, shared among all that
+    is watched (level and spread of each stream, the reject rate, a frozen signal). Scores need not be normal: they
+    are followed as normal scores of their ranks, with limits simulated from the baseline itself.
+  - Measured on lines that did not change (baseline 500 and 2000, 60 runs of 20 000 parts each): 55 in 13.9 million parts for
+    independent scores (normal, heavy-tailed, skewed, 40 % and 70 % exactly 0, 2 % defects); autocorrelation 0.5:
+    11 in 2.3 million parts; 0.8: 15 in 2.3 million parts; 0.95: 56 in 1.7 million parts (the baseline's `notes` say it is less sure).
+  - A day's swing or shift change that the baseline does not contain whole stops the line; learn whole cycles.
+  - Steps at autocorrelation 0 are stopped after a median of 364 (0.5 sigma), 29 (1 sigma) and 7 parts (2 sigma), at
+    0.5 after 229 (1 sigma) and 17 (2 sigma). A drift of 0.1 sigma per 1000 parts takes about 4200 parts, with
+    `lam=0.02` about 2400. The start is right for a step and late for a slow drift.
+  - The cause is `imaging` or `parts` only with golden shots that carry the score and are precise enough; otherwise
+    `unknown`. The reject rate estimated for a moved imaging stands beside the counted one, and a contradiction is
+    said (`estimate_agrees`).
+  - A log cut off at its end is a valid chain: keep the last hash elsewhere and pass `last_hash`.
+  - `previous=` goes on from the last call, so small lots give the same answer as one long series.
+
 ### Sessile drops: contact angle and surface tension from the outline (`dropshape`)
 
 - `drop_profile`, `drop_shape_fit`, `drop_contact_angles`, `drop_baseline_detect`, for wettability checks before bonding and

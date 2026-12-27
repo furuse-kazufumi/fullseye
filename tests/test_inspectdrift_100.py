@@ -44,7 +44,8 @@ def test_a_brightness_step_points_at_the_imaging_and_since_when():
     br[150:] += 2.0
     r = D.drift_monitor(b, {"score": _parts(400, 0.02, rng), "brightness": br})
     s = r["streams"]["brightness"]
-    assert r["state"] == "stop" and r["cause"] == "imaging" and s["direction"] == "up"
+    # brightness is measured on the parts: without a golden part another material would look the same
+    assert r["state"] == "stop" and r["cause"] == "unknown" and s["direction"] == "up"
     assert abs(s["since"] - 150) <= 10 and s["first_stop"] >= 150
     assert "brightness" in r["can_say"][0]
 
@@ -55,7 +56,7 @@ def test_the_golden_part_tells_the_parts_from_the_imaging():
     more = {"score": _parts(400, 0.12, rng)}
     r = D.drift_monitor(b, more, golden={"score": rng.normal(1.0, 0.2, 10)})
     assert r["cause"] == "parts" and r["since"] is not None
-    r = D.drift_monitor(b, {"score": _parts(400, 0.02, rng) + 1.5}, golden={"score": rng.normal(1.5, 0.2, 10)})
+    r = D.drift_monitor(b, {"score": _parts(400, 0.02, rng) + 1.5}, golden={"score": rng.normal(2.5, 0.2, 10)})
     assert r["cause"] == "imaging" and r["golden"]["score"]["moved"]
     r = D.drift_monitor(b, more)
     assert r["cause"] == "unknown" and any("golden" in c for c in r["cannot_say"])
@@ -98,7 +99,12 @@ def test_the_audit_lines_chain():
     lambda b: D.drift_monitor(b, {"focus": np.zeros(50)}),
     lambda b: D.drift_monitor(b, {"score": np.zeros(50), "other": np.zeros(50)}),
     lambda b: D.drift_monitor(b, {"score": np.array([0.0, np.nan] * 10)}),
-    lambda b: D.drift_monitor(b, {"score": np.zeros(50)}, warn=4.0, stop=3.0),
+    lambda b: D.drift_monitor(b, {"score": np.zeros(50)}, false_alarm_every=100, warn_every=1000),
+    lambda b: D.drift_monitor(b, {"score": np.zeros(50)}, false_alarm_every=0),
+    lambda b: D.drift_monitor(b, {"score": np.zeros(50)}, at=float("nan")),
+    lambda b: D.drift_monitor(b, {"score": np.zeros(50)}, at=True),
+    lambda b: D.drift_monitor(b, {"score": np.zeros(50)}, previous={"state": "stable"}),
+    lambda b: D.drift_baseline({"score": np.arange(100.0), "reject_rate": np.arange(100.0)}, 1.0),
     lambda b: D.drift_monitor(b, {"score": np.zeros(50)}, lam=0.0),
     lambda b: D.drift_monitor(b, {"score": np.zeros(50)}, golden={"score": np.zeros(10)}),
     lambda b: D.drift_monitor({"kind": "x"}, {"score": np.zeros(50)}),
@@ -112,3 +118,133 @@ def test_refusals(call):
     b = D.drift_baseline({"score": rng.normal(size=200)}, 2.0)
     with pytest.raises(ValueError):
         call(b)
+
+
+@pytest.mark.parametrize("draw", [
+    lambda r, n: np.exp(r.normal(size=n)),
+    lambda r, n: r.standard_t(3, n),
+    lambda r, n: np.where(r.random(n) < 0.4, 0.0, r.exponential(1.0, n)),
+], ids=["skewed", "heavy tails", "40 % exactly 0"])
+def test_scores_that_are_not_normal_do_not_stop_a_good_line(draw):
+    """With limits for normal values these stopped after 8 to 280 parts on average."""
+    rng = np.random.default_rng(11)
+    b = D.drift_baseline({"score": draw(rng, 1000)}, 8.0)
+    r = D.drift_monitor(b, {"score": draw(rng, 5000)}, false_alarm_every=1e6)
+    assert r["worst"] != "stop"
+
+
+def test_the_asked_interval_sets_the_limits():
+    rng = np.random.default_rng(12)
+    b = D.drift_baseline({"score": rng.normal(size=1000)}, 2.5)
+    x = {"score": rng.normal(size=20000)}
+    often, seldom = (D.drift_monitor(b, x, false_alarm_every=e) for e in (300, 1000000))
+    assert seldom["streams"]["score"]["limit_stop"][-1] > 1.3 * often["streams"]["score"]["limit_stop"][-1]
+    starts = np.flatnonzero(np.diff((often["states"] == 2).astype(int)) == 1).size
+    assert 20 <= starts <= 270 and seldom["worst"] != "stop"          # 67 expected at one in 300
+
+
+def test_a_frozen_stream_is_stopped_and_named():
+    rng = np.random.default_rng(13)
+    b = D.drift_baseline({"score": rng.normal(size=500), "brightness": 100 + rng.normal(size=500)}, 2.5)
+    br = 100 + rng.normal(size=300)
+    br[200:] = 100.0                                                   # at the centre: no level moves
+    r = D.drift_monitor(b, {"score": rng.normal(size=300), "brightness": br})
+    assert r["streams"]["brightness"]["frozen_since"] == 200 and r["streams"]["brightness"]["first_stop"] <= 210
+    assert len(r["can_say"]) >= 1
+    assert any("repeats one value" in c for c in r["can_say"])
+
+
+def test_a_score_that_is_often_exactly_0_is_not_frozen_at_0_but_is_at_another_value():
+    rng = np.random.default_rng(21)
+
+    def draw(n):
+        return np.where(rng.random(n) < 0.7, 0.0, rng.exponential(1.0, n))
+    b = D.drift_baseline({"score": draw(1000)}, 6.0)
+    r = D.drift_monitor(b, {"score": draw(20000)}, false_alarm_every=1e6)
+    assert r["streams"]["score"]["frozen_since"] is None              # runs of 0 up to about 25 are normal here
+    x = draw(200)
+    x[100:] = 0.31
+    r = D.drift_monitor(b, {"score": x})
+    assert r["streams"]["score"]["frozen_since"] == 100 and r["streams"]["score"]["first_stop"] <= 112
+
+
+def test_a_missing_stream_is_not_passed_over():
+    rng = np.random.default_rng(14)
+    b = D.drift_baseline({"score": rng.normal(size=300), "focus": rng.normal(size=300)}, 2.5)
+    with pytest.raises(ValueError, match="focus"):
+        D.drift_monitor(b, {"score": rng.normal(size=60)})
+    r = D.drift_monitor(b, {"score": rng.normal(size=60)}, allow_missing=True)
+    assert r["missing"] == ["focus"] == r["audit"]["missing"] and any("focus" in c for c in r["cannot_say"])
+
+
+def test_more_spread_alone_is_found():
+    rng = np.random.default_rng(15)
+    b = D.drift_baseline({"score": rng.normal(size=1000)}, 9.0)
+    r = D.drift_monitor(b, {"score": np.concatenate([rng.normal(size=300), rng.normal(0, 2, 500)])})
+    s = r["streams"]["score:spread"]
+    assert s["direction"] == "up" and 300 <= s["first_stop"] <= 450
+
+
+def test_small_lots_that_go_on_from_each_other_are_one_long_series():
+    rng = np.random.default_rng(16)
+    b = D.drift_baseline({"score": _parts(1000, 0.02, rng)}, 2.5)
+    x = np.concatenate([_parts(300, 0.02, rng), _parts(700, 0.02, rng) + 1.0])
+    whole = D.drift_monitor(b, {"score": x})
+    r, states, begin = None, [], 0
+    for i in range(0, 1000, 20):
+        r = D.drift_monitor(b, {"score": x[i:i + 20]}, previous=r)
+        states.append(r["states"])
+        if r["worst"] == "stop" and not begin:
+            begin = i + r["streams"]["score"]["since"] if r["streams"]["score"]["since"] is not None else 0
+    assert np.array_equal(np.concatenate(states), whole["states"]) and whole["worst"] == "stop"
+    assert abs(begin - 300) <= 20
+    with pytest.raises(ValueError, match="other settings"):
+        D.drift_monitor(b, {"score": x[:20]}, previous=r, window=60)
+
+
+def test_the_estimate_is_contradicted_by_the_count_when_the_parts_changed():
+    rng = np.random.default_rng(17)
+    b = D.drift_baseline({"score": _parts(2000, 0.02, rng)}, 2.5)
+    t = D.drift_monitor(b, {"score": _parts(600, 0.12, rng)}, window=400)
+    assert t["threshold"]["estimate_agrees"] is False and any("counted" in c for c in t["cannot_say"])
+    t = D.drift_monitor(b, {"score": 1.1 * _parts(600, 0.02, rng) + 0.5}, window=400)
+    assert t["threshold"]["estimate_agrees"] is True
+
+
+def test_golden_shots_too_coarse_to_exclude_the_imaging_leave_the_cause_open():
+    rng = np.random.default_rng(18)
+    b = D.drift_baseline({"score": rng.normal(size=1000)}, 2.5, golden={"score": rng.normal(1, 1, 20)})
+    r = D.drift_monitor(b, {"score": rng.normal(0.8, 1, 500)}, golden={"score": rng.normal(1, 1, 5)})
+    assert r["worst"] == "stop" and r["cause"] == "unknown" and any("more often" in c for c in r["cannot_say"])
+
+
+def test_a_baseline_with_strong_autocorrelation_or_slow_swings_says_so():
+    rng = np.random.default_rng(19)
+    b = D.drift_baseline({"score": _ar(1000, 0.9, rng)}, 2.5)
+    assert any("autocorrelation" in x for x in b["notes"]) and any("independent" in x for x in b["notes"])
+    b = D.drift_baseline({"score": rng.normal(size=1000) + np.repeat([0.0, 0.8], 500)}, 2.5)
+    assert len(b["notes"]) >= 1
+    assert any("whole cycles" in x for x in b["notes"])
+
+
+def test_the_audit_check_finds_what_a_chain_can_find_and_says_what_it_cannot():
+    rng = np.random.default_rng(20)
+    b = D.drift_baseline({"score": rng.normal(size=200)}, 2.5, version="\u7248 3")
+    r, lines = None, []
+    for i in range(5):
+        r = D.drift_monitor(b, {"score": rng.normal(size=30)}, at="\u671d %d" % i, previous=r)
+        lines.append(r["audit_line"])
+    last = r["audit"]["hash"]
+    assert D.drift_audit_check(lines, last_hash=last)["ok"]
+    assert D.drift_audit_check(lines[:2] + lines[3:])["first_bad"] == 2
+    assert D.drift_audit_check([lines[0], lines[2], lines[1]] + lines[3:])["first_bad"] == 1
+    assert D.drift_audit_check(lines[:3] + [lines[3].replace('"n": 30', '"n": 31')] + lines[4:])["first_bad"] == 3
+    cut = D.drift_audit_check(lines[:3])
+    assert cut["ok"] and "cannot be told" in cut["says"]
+    assert not D.drift_audit_check(lines[:3], last_hash=last)["ok"]
+
+
+def test_the_fingerprint_is_of_the_values_not_of_the_machine():
+    x = np.array([0.0, 1.5, -2.25])
+    want = hashlib.sha256(b"5:3:score" + x.astype("<f8").tobytes()).hexdigest()
+    assert D._fingerprint({"score": x}) == want == D._fingerprint({"score": np.array([-0.0, 1.5, -2.25]).astype(">f8")})
