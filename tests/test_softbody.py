@@ -373,3 +373,26 @@ def test_plate_on_a_corner_and_on_an_edge(n):
                            steps=2, max_stress_jump=99)
     over = ((r["nodes_mm"] - (top - 0.2 * n)) @ n).max()                          # 0.2 mm when the corner is not seen
     assert over < 0.02 and r["contacts"][0]["normal_n"] > 0.01
+
+
+def _with_void(outer, lo, hi):
+    f = np.array([[0, 1, 3], [0, 3, 2], [4, 6, 7], [4, 7, 5], [0, 4, 5], [0, 5, 1], [2, 3, 7], [2, 7, 6], [0, 2, 6], [0, 6, 4], [1, 5, 7], [1, 7, 3]])
+    v = np.array([[x, y, z] for x in (0, 1) for y in (0, 1) for z in (0, 1)], float)
+    return np.r_[v * outer, lo + v * (hi - lo)], np.r_[f, f[:, ::-1] + 8]
+
+
+@pytest.mark.parametrize("edge", [2.1, 1.6])
+def test_solid_mesh_says_or_avoids_material_in_a_void(edge):
+    import warnings
+    with warnings.catch_warnings(record=True) as w:
+        warnings.simplefilter("always")
+        m = M.soft_solid_mesh(_with_void(12.0, 3.5, 8.5), edge, curved=False, seed=3)
+    A, q = m["nodes"][m["tets"]], m["quality"]
+    L = np.random.default_rng(1).dirichlet(np.ones(4), 400)                       # places drawn evenly in every tetrahedron
+    P = np.einsum("qa,mai->mqi", L, A)
+    vol = np.abs(np.linalg.det(A[:, 1:] - A[:, :1])) / 6
+    void = float((vol * ((P > 3.5) & (P < 8.5)).all(axis=2).mean(axis=1)).sum())
+    assert void < 1.0                                                             # was 9.39 and 2.75 mm3
+    assert q["outside_mm3"] == pytest.approx(void, abs=0.1)
+    assert q["missing_mm3"] == pytest.approx(1603 - q["volume_mm3"] + q["outside_mm3"], abs=1e-6)
+    assert q["follows_surface"] == (not w) and (void < 0.3 or w)
