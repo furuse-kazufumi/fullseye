@@ -4,6 +4,7 @@ import math
 
 import numpy as np
 import pytest
+from clockkit import limit
 from PySide6 import QtCore, QtGui, QtWidgets
 from PySide6.QtTest import QTest
 
@@ -568,7 +569,7 @@ def test_a_million_regions_answer_while_a_grip_is_dragged():
     condition = C.Condition("area in [200, 800] and circularity > 0.5 and mean < 0.9", {k: k for k in table})
     begin = time.perf_counter()
     kept = condition.test(table.__getitem__, n)
-    assert time.perf_counter() - begin < 1.0 and kept.sum() == ((table["area"] >= 200) & (table["area"] <= 800) & (table["circularity"] > 0.5) & (table["mean"] < 0.9)).sum()
+    assert time.perf_counter() - begin < limit(1.0) and kept.sum() == ((table["area"] >= 200) & (table["area"] <= 800) & (table["circularity"] > 0.5) & (table["mean"] < 0.9)).sum()
 
 
 def test_the_state_goes_into_json(many):
