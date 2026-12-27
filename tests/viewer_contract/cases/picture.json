@@ -84,6 +84,10 @@
     {"send": {"do": "windows", "action": "save", "window": "main", "path": "${tmp}/ramp.npy"}, "file": {"path": "${tmp}/ramp.npy", "is": "ramp"}},
     {"send": {"do": "windows", "action": "do", "window": "main", "what": "lut none"}},
     {"send": {"do": "grab"}, "canvas": [{"box": [10.2, 3.2, 0.6, 0.6], "colour": [255, 255, 255]}, {"box": [0.2, 3.2, 0.6, 0.6], "colour": [0, 0, 0]}], "expect": {"facts": {"colours": "(absent)"}}}]},
+  {"name": "numbers outside of the range of false colours, and NaN, have colours of their own", "steps": [
+    {"send": {"do": "show", "place": [0, 0, 700, 600], "zoom": 80, "overlays": "none"}, "picture": "real"},
+    {"send": {"do": "windows", "action": "do", "window": "main", "what": "lut viridis; range -1.5,1.5"}},
+    {"send": {"do": "grab"}, "canvas": [{"box": [0.2, 0.2, 0.6, 0.6], "colour": [255, 0, 217], "within": 3}, {"box": [3.2, 0.2, 0.6, 0.6], "colour": [255, 26, 26], "within": 3}, {"box": [0.2, 1.2, 0.6, 0.6], "colour": [115, 64, 26], "within": 3}, {"box": [1.2, 1.2, 0.6, 0.6], "colour": [255, 26, 26], "within": 3}, {"box": [2.2, 1.2, 0.6, 0.6], "colour": [255, 0, 217], "within": 3}]}]},
   {"name": "every table of false colours", "steps": [
     {"send": {"do": "show", "place": [0, 0, 700, 600], "zoom": 40, "overlays": "none"}, "picture": "steps"},
     {"send": {"do": "windows", "action": "do", "window": "main", "what": "lut viridis; range 0,1"}}, {"send": {"do": "grab"}, "canvas": [{"pixels": "lut_viridis", "within": 3}]},

@@ -201,7 +201,7 @@ Runs cover the picture row by row, and no run goes beyond the end of a row. Valu
 `numbers[i-1]`. The viewer computes no features: the table comes with the message.
 
 Words for `do`: `where CONDITION`, `range COLUMN LOW HIGH`, `limits COLUMN=LOW..HIGH`, `select N, N | + N | none | passing | area X,Y,W,H [touch]`,
-`sort COLUMN [desc]`, `columns A, B`, `only on | selected | off`, `gather`, `rule`, `numbers on | off | auto`, `regions outline | fill | off`, `look N`,
+`sort COLUMN [desc] [, COLUMN [desc]] | none`, `columns A, B`, `only on | selected | off`, `gather`, `rule`, `numbers on | off | auto`, `regions outline | fill | off`, `look N`,
 `zoom`, `layout`, `tool`. `where`, `range` and `limits` without anything remove it. `range` is added to a condition that is already there.
 
 A condition has numbers, names of columns, `+ - * /`, `abs()`, comparisons (also `200 <= area <= 800`), `and`, `or`, `not` and brackets.
@@ -210,6 +210,7 @@ still begin with `the condition cannot be read` for a mistake in the form and mu
 
 Colours of the outlines: passes (86, 182, 232); does not pass (150, 150, 150); outside of the limits (240, 100, 106); selected (224, 64, 251). With a
 condition, what does not pass is paler. `only on` shortens the table; the picture stays the same.
+Regions without a value in the column are last in both directions.
 A new result in the same window keeps condition, order, columns, zoom, and what is selected as far as those numbers still exist.
 Files: `.csv` and `.tsv` (numbers with 10 digits, units in the head), `.json` (all digits), `.png`.
 
@@ -290,3 +291,6 @@ out and uses nothing of Fullseye. A case with `"needs": ["input"]` is not run wh
 
 What is seen is compared by position and colour, with a tolerance that stands in the case. Text is never compared as a picture. `faults.py` starts the Python
 viewer with one deliberate mistake after the other and says which case notices it.
+
+The Python viewer needs a PySide6 other than 6.12.0, as `pyproject.toml` says. With 6.12.0 and Python 3.11, calls of `QPainter` that return nothing
+take one reference of `None` too many (measured: exactly one per call), and the viewer ends after some thousand of them.

@@ -17,13 +17,14 @@ import python_viewer
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--only", default="", help="only mistakes whose name matches this regular expression")
+    parser.add_argument("--all", action="store_true", help="go on after the first case that notices the mistake (slow)")
     parser.add_argument("--jobs", type=int, default=1, help="so many viewers at the same time")
     args = parser.parse_args(argv)
-    contract.ANSWER = 25.0                                       # a mistake may be that no answer comes at all
+    contract.START, contract.ANSWER = 40.0, 20.0                 # a mistake may be that no answer comes at all
 
     def one(fault):
         command = [sys.executable, str(contract.HERE / "python_viewer.py"), "--fault", fault["name"], "{endpoint}"]
-        failed = [r for r in contract.run(command, tell=lambda _text: None) if r[2] == "failed"]
+        failed = [r for r in contract.run(command, tell=lambda _text: None, stop_early=not args.all) if r[2] == "failed"]
         started = not any("the viewer ended with" in r[3] or "does not listen" in r[3] for r in failed)      # a viewer that does not run proves nothing
         return fault, failed, started
     missed = 0
