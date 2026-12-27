@@ -196,11 +196,12 @@ def test_a_part_beyond_the_calculation_is_said_not_to_be_compared():
     r = Q.cad_compare_photo(first, second, rows_only(172), **MID, region=whole)
     assert r["measured_share"] == pytest.approx((172 - 40) / (N - 40), abs=0.03) and r["outside_share"] == pytest.approx(1 - r["measured_share"], abs=0.02)
     assert r["not_compared"][200:250, 50:200].all() and not r["difference_seen"] and "nothing can be said about the rest" in r["answer"]
-    assert any("no calculation" in n and "nothing is known" in n for n in r["notes"])
+    text = " ".join(r["notes"])
+    assert "no calculation" in text and "nothing is known" in text
     r = Q.cad_compare_photo(first, second, rows_only(172), **MID)
-    assert any("no region was given" in n and "covers 62 %" in n for n in r["notes"])
+    assert "covers 62 % of the picture and no region was given" in " ".join(r["notes"])
     r = Q.cad_compare_photo(first, second, rows_only(300), **MID, region=whole)
-    assert r["difference_seen"] and r["outside_share"] == 0 and not any("no calculation" in n for n in r["notes"])
+    assert r["difference_seen"] and r["outside_share"] == 0 and "no calculation" not in " ".join(r["notes"])
 
 
 def test_a_hole_of_the_calculation_is_not_filled():

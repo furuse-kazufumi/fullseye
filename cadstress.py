@@ -275,7 +275,7 @@ _SLIVER = 1e-3                                             # of the size of the 
 _A, _B = np.array([0.5 - np.sqrt(0.15), 0.5, 0.5 + np.sqrt(0.15)]), np.array([5, 8, 5]) / 18          # Gauss, 3 points from 0 to 1
 _AE, _BE = np.array([0, 0.5 - np.sqrt(0.05), 0.5 + np.sqrt(0.05), 1]), np.array([1, 5, 5, 1]) / 12      # Lobatto, 4 points with both ends: a step beside an end cannot hide
 _LINE = (np.arange(128) + 0.5) / 128
-_LINE = np.sort(np.r_[0, 0.5, 1, _LINE + 1e-4 * np.sign(_LINE - 0.5)])      # off the round numbers, and the same from both ends
+_LINE = np.sort(np.r_[0, 1e-6, 0.5, 1 - 1e-6, 1, _LINE + 1e-4 * np.sign(_LINE - 0.5)])      # off the round numbers, the same from both ends, and just inside the ends too
 
 
 class _Skin:
@@ -283,10 +283,11 @@ class _Skin:
 
     A piece is a strip of the rim of a plate (a curved line with 3 nodes, times the thickness; parameters: along, through) or a triangle with 6 nodes (parameters L1, L2).
     What a place selects is added up on the pieces themselves, not on whole elements: a box is cut out of a flat piece exactly, the limits of a function are found by
-    halving.  A function is asked at 131 places through the thickness and at least 17 along a piece; what is finer than that can be missed."""
+    halving.  A function is asked at 133 places through the thickness and at least 17 along a piece; what is finer than that can be missed."""
 
     def __init__(self, X, size, ends, through=None, all_through=False, grid=17):
-        self.grid, self.line = grid, np.array([0, 0.5, 1]) if all_through else _LINE
+        self.line = np.array([0, 0.5, 1]) if all_through else _LINE
+        self.along = np.sort(np.r_[1e-6, 1 - 1e-6, np.linspace(0, 1, grid)])
         self.X, self.size, self.ends, self.through, self.all_through = X, size, ends, through, all_through
         a, b, c = X[:, 0], X[:, 1], X[:, 2]
         if through is None:
@@ -338,7 +339,14 @@ class _Skin:
         m = len(self.ends)
         return np.asarray(traction(np.concatenate([P, self.ends]), np.concatenate([n, np.repeat(n[:1], m, 0)])), float).reshape(-1, 3)[:len(P)]
 
-    def cover(self, where, what, traction=None):
+    def largest(self, traction):
+        """About the largest value of a function on the pieces."""
+        c = np.repeat(np.arange(len(self.X)), 4), np.tile([[0.31, 0.27], [0.05, 0.03], [0.93, 0.04], [0.04, 0.93]], (len(self.X), 1))
+        P, A, _ = self.at(*c)
+        v = abs(self.push(traction, P, A / np.linalg.norm(A, axis=1)[:, None]))
+        return float(v[np.isfinite(v)].max(initial=0))
+
+    def cover(self, where, what, traction=None, least=0.0):
         """Points of the chosen surface: piece, parameters, weight (to be multiplied with the area vector)."""
         if self.through is None:
             full = np.array(_plane._L6)[:, 1:], 0.5 * _plane._W6
@@ -366,11 +374,6 @@ class _Skin:
         else:
             parts, rest = [], np.arange(len(self.X))
         if len(rest):
-            if callable(traction):                         # against rounding: 1e-17 is nothing too
-                c = np.repeat(np.arange(len(self.X)), 4), np.tile([[0.31, 0.27], [0.05, 0.03], [0.93, 0.04], [0.04, 0.93]], (len(self.X), 1))
-                P, A, _ = self.at(*c)
-                least = 1e-9 * np.nanmax(abs(self.push(traction, P, A / np.linalg.norm(A, axis=1)[:, None])), initial=0)
-
             def on(i, q):
                 if self.all_through:
                     Z = self.places(np.repeat(i, 33), np.column_stack([np.repeat(q[:, 0], 33), np.tile(np.linspace(0, 1, 33), len(q))]))
@@ -381,9 +384,9 @@ class _Skin:
                     P, A, _ = self.at(i[m], q[m])
                     m[m] = ~(abs(self.push(traction, P, A / np.linalg.norm(A, axis=1)[:, None])) <= least).all(1)
                 return m
-            a = np.linspace(0, 1, self.grid)
-            grid = np.array([(x, y) for x in a for y in (self.line if self.through is not None else a[a <= 1 - x + 1e-9])])
-            grid[:, 1] = np.minimum(grid[:, 1], 1 - grid[:, 0]) if self.through is None else grid[:, 1]
+            tri = self.through is None
+            x, y = (c.ravel() for c in np.meshgrid(self.along, np.r_[_LINE[:2], _LINE[2:-2:6], _LINE[-2:]] if tri else self.line, indexing="ij"))
+            grid = np.column_stack([x * (1 - y), x * y]) if tri else np.column_stack([x, y])
             n = len(grid)
             step = max(1, 400_000 // n)
             hit = np.concatenate([on(np.repeat(rest[k:k + step], n), np.tile(grid, (len(rest[k:k + step]), 1))).reshape(-1, n) for k in range(0, len(rest), step)])
@@ -459,9 +462,8 @@ class _Skin:
                 np.add.at(tot, k + r0 // 4, np.column_stack([jac * (v1 - v0), 0.5 * jac * (v1 ** 2 - v0 ** 2)]))
             return tuple(np.concatenate(c) for c in zip(*out)), tot
 
-        n = 8
-        i, a = np.repeat(ids, n), np.tile(np.arange(n) / n, len(ids))
-        b, done = a + 1 / n, []
+        i, done = np.repeat(ids, len(self.along) - 1), []         # the panels end where the grid had its lines: what the grid has found is found again
+        a, b = np.tile(self.along[:-1], len(ids)), np.tile(self.along[1:], len(ids))
         _, whole = stretches(i, a, b)
         for depth in range(22):
             c = 0.5 * (a + b)
@@ -495,9 +497,9 @@ def _loaded(skins, sides, ld, what, size):
 
     A strip of at most _SLIVER of the size, with under 1 % of the area of a chosen side, is left out: ``x > 99.999`` means the end of the part, not the edges beside it."""
     traction = ld.get("traction_mpa")
-    parts = []
+    parts, least = [], 1e-9 * max(skin.largest(traction) for skin in skins) if callable(traction) else 0.0        # against rounding: 1e-17 is nothing too
     for skin, side in zip(skins, sides):
-        i, q, w = skin.cover(ld["where"], what, traction)
+        i, q, w = skin.cover(ld["where"], what, traction, least)
         if callable(traction) and not len(i):
             i, q, w = skin.cover(ld["where"], what)
         P, A, N = skin.at(i, q)
@@ -813,10 +815,15 @@ class _Solid:
     def _on_faces(self, body):
         """Supports and loads for exactly this mesh.  ``softbody`` takes a load for whole outside triangles, by their centres; here the chosen part of every triangle is added up, and the
         triangle gets the stress that gives its six nodes the same forces."""
-        P3 = body.X
+        P3 = np.array(body.X)
+        for ax in range(3):                                # the mesh keeps flat sides to about 1e-9 of the size; a place may ask for x > 99.9999999
+            v = np.unique(self.V[:, ax])
+            k = np.clip(np.searchsorted(v, P3[:, ax]), 1, len(v) - 1)
+            k -= P3[:, ax] - v[k - 1] < v[k] - P3[:, ax]
+            P3[:, ax] = np.where(abs(v[k] - P3[:, ax]) < 1e-7 * np.ptp(self.V, axis=0).max(), v[k], P3[:, ax])
         size, ends = float(np.ptp(P3, axis=0).max()), P3[np.r_[P3.argmin(0), P3.argmax(0)]]
         F6 = np.asarray(body.F6)
-        skin = _Skin(P3[F6], size, ends, grid=33)
+        skin = _Skin(P3[F6], size, ends, grid=25)
         supports, held = [], []
         for q, s in enumerate(self.supports):
             what = f"supports[{q}]"
@@ -833,7 +840,7 @@ class _Solid:
         same = (e[o[1:]] == e[o[:-1]]).all(1)
         pairs = np.column_stack([o[1:][same], o[:-1][same]]) // 3
         side = _sides(pairs[(n[pairs[:, 0]] * n[pairs[:, 1]]).sum(1) > np.cos(_plane._CORNER)], len(F6))
-        dA = np.linalg.norm(body.face_geometry(P3)[1], axis=2)
+        dA = np.linalg.norm(body.face_geometry(body.X)[1], axis=2)
         G = np.einsum("fq,qa,qb->fab", dA, body.fN, body.fN)
         loads, total, pushed = [], np.zeros(3), 0.0
         for q, ld in enumerate(self.loads):
@@ -1011,10 +1018,13 @@ def cad_solve_stress(shape, *, young_mpa, poisson, supports, loads=(), thickness
         young_mpa: Young's modulus, MPa (steel about 210000, aluminium about 70000).
         poisson: Poisson's ratio, 0 to below 0.5.
         supports: a list of ``{"where": place, "move_mm": (x, y, z)}``; ``None`` leaves a direction free.  ``place`` is a box ``{"low_mm": (x, y, z),
-            "high_mm": (x, y, z)}`` (``None`` = no limit) or a function of the positions ``(n, 3)`` that returns true or false.
+            "high_mm": (x, y, z)}`` (``None`` = no limit) or a function of the positions ``(n, 3)`` that returns true or false.  A support holds the nodes
+            of the mesh in its place (one between the nodes the nearest node), so its ends can lie half an edge off.
         loads: a list of ``{"where": place}`` with one of ``"force_n": (x, y, z)`` (total, spread evenly), ``"traction_mpa": (x, y, z)`` or
             ``"pressure_mpa": p`` (pushes against the surface).  A plate is loaded at its rim and in its holes; when a
-            closed surface was given, also on its flat faces, if both are pulled alike.
+            closed surface was given, also on its flat faces, if both are pulled alike.  A stress acts on exactly the chosen part of the surface, also where that ends in the
+            middle of an element.  Beside a chosen side, strips narrower than 0.1 % of the part are taken as the tolerance of the limit and carry nothing.  A box may be as
+            narrow as it likes; a function is asked at places 1/133 of the thickness (a solid: 1/24 of an edge of the mesh) apart, and what is smaller can be missed.
         thickness_mm: thickness, for an outline or a picture.
         mm_per_px: size of a pixel, for a picture.
         method: ``"auto"``, ``"plane"`` or ``"solid"``.
@@ -1029,7 +1039,8 @@ def cad_solve_stress(shape, *, young_mpa, poisson, supports, loads=(), thickness
         meet at the node: the sign of a coarse mesh); ``peak`` (``von_mises_mpa``, ``at_mm``, ``disagreement_percent``, ``change_percent``; at a
         sharp inner corner, an end of a support or a clamped place the value has no limit: it is ``None``, with ``undetermined`` = the reason and
         ``highest_away_mpa`` = the largest value more than ``away_mm`` from such places); ``read`` (one table for each point of ``read_at_mm``); ``largest_displacement_mm``;
-        ``reactions_n`` (one row for each support), ``load_n``, ``force_imbalance_n``, ``torque_imbalance_nmm``; ``young_mpa``, ``poisson``; ``coarse``; ``warnings``;
+        ``reactions_n`` (one row for each support), ``load_n``, ``force_imbalance_n``, ``torque_imbalance_nmm``; ``young_mpa``, ``poisson``; ``coarse``; ``warnings`` (also when the loads
+        cover only a part of the thickness: a plate gives the mean through the thickness, the stress close to such a load is higher);
         ``not_checked`` (what this calculation cannot tell).
 
     Measured against the exact stress with the default edge length: as a plate, hole 0.8 %, thick cylinder 0.1 %, NAFEMS LE1 0.6 %, bending beam
