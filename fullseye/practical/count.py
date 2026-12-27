@@ -671,10 +671,10 @@ def rows(r: dict, lang: str = "ja") -> list[dict]:
 FILES = {"answer": "answer.png", "steps": "steps.png", "table": "table.csv", "pipeline": "pipeline.json", "html": "report.html", "xlsx": "report.xlsx"}
 
 
-def writable(folder: Path) -> None:
+def writable(folder: Path, names=None) -> None:
     """Raise when one of the files could not be written (open in Excel, no right), before any of them is touched."""
     folder.mkdir(parents=True, exist_ok=True)
-    for name in FILES.values():
+    for name in names or FILES.values():
         path, new = folder / name, not (folder / name).exists()
         try:
             with open(path, "ab"):

@@ -247,12 +247,14 @@ def _read(source):
     return a
 
 
-def run(source, items, scale=None, master=None) -> dict:
+def run(source, items, scale=None, master=None, edge_tol=None, anchor=None) -> dict:
     """Measure ``items``; judge them against ``master``. See the head of this module for the forms of ``items``, ``scale`` and ``master``."""
     if master is not None:
         if scale is not None:
             raise ValueError("give a master or a scale, not both: the master is the scale")
-        return _against(source, items, [master] if isinstance(master, (str, Path)) or getattr(master, "ndim", 0) else list(master))
+        return _against(source, items, [master] if isinstance(master, (str, Path)) or getattr(master, "ndim", 0) else list(master), edge_tol, anchor)
+    if edge_tol is not None or anchor is not None:
+        raise ValueError("edge_tol and anchor belong to a comparison with a master")
     return _alone(source, items, scale)
 
 
@@ -449,18 +451,28 @@ def _sight(c):
     return {"ways": np.concatenate([q["ways"] for q in v]), "levels": np.concatenate([q["levels"] for q in v]), "width": c["width"]} if "ways" in v[0] else None
 
 
-def _against(source, items, masters) -> dict:
+def _against(source, items, masters, edge_tol=None, anchor=None) -> dict:
     """The size of the master plus what the part differs from it: what light, chamfer and blur do to an edge is in both, and cancels."""
     if not masters:
         raise ValueError("no photo of the master was given")
+    if edge_tol is not None and not (np.isfinite(edge_tol) and edge_tol >= 0):
+        raise ValueError("edge_tol is a tolerance in mm, 0 or more, got %r" % (edge_tol,))
+    if anchor is not None and (len(anchor) < 4 or any(len(q) != 3 for q in anchor)):
+        raise ValueError("anchor needs at least 4 round marks (x, y, radius) on the fixture: fewer do not show a tilt")
+    names = [it["name"] for it in items]
+    if not names or len(set(names)) != len(names):
+        raise ValueError("every item needs a name of its own")
     first, part = _read(masters[0]), _read(source)
-    seen, places, notes, planes = [], [], [], []
+    seen, places, notes, planes, turns, marks = [], [], [], [], [], []
     spots = {it["name"]: it["circle"][:2] for it in items if "circle" in it}
     for a in [first] + [_read(m) for m in masters[1:]] + [part]:
         if a.shape != first.shape:
             raise ValueError("the photos of master and part must have one size, got %s and %s" % (first.shape, a.shape))
         w, alike, plane = (np.eye(2, 3), 1.0, np.eye(3)) if a is first else _follow(first, a)
         planes.append(plane)
+        turns.append(w)
+        if anchor is not None:
+            marks.append(np.array([_circle(a, *q)["centre"][::-1] for q in anchor]))
         if alike < 0.6:
             raise ValueError("%s does not look like the first photo of the master (correlation %.2f)" % ("the part" if a is part else "a photo of the master", alike))
         middle = np.array(first.shape[::-1]) / 2
@@ -476,7 +488,15 @@ def _against(source, items, masters) -> dict:
     # tilt can hide behind a part that is smaller by the same amount.
     grown = np.array([[_stretch(it, h, spots) for it in items if "between" not in it or set(it["between"]) <= set(spots)] for h in planes])
     moved = float(np.abs(grown[-1] - grown[:-1].mean(0)).max()) if grown.size else np.nan
-    for it in items:
+    back = np.ones((len(planes), len(items)))
+    if marks:                                                         # marks that do not move show what the camera did, apart from the part
+        fixed = [_homography(marks[0], q) for q in marks]
+        for i, w in enumerate(turns):
+            there = _moved(items, w)
+            at = {q["name"]: q["circle"][:2] for q in there if "circle" in q}
+            back[i] = [1 + _stretch(q, fixed[i], at) if "between" not in q or set(q["between"]) <= set(at) else np.nan for q in there]
+        moved = 0.15 / float(np.ptp(marks[0], 0).min())                # what is left: how well the marks are seen (0.05 px at each end)
+    for j, it in enumerate(items):
         name = it["name"]
         c, old = dict(now[name]), [q[name] for q in before]
         c["spec"] = {k: float(it[k]) for k in ("min", "max", "nominal", "tol") if k in it}
@@ -491,9 +511,10 @@ def _against(source, items, masters) -> dict:
         if any(q["value"] is None for q in old):
             c["reason"] = "in a photo of the master: " + next(q["reason"] for q in old if q["value"] is None)
             continue
-        size, m = float(it["master"]), np.array([q["value"] for q in old])
+        size, m = float(it["master"]), np.array([q["value"] for q in old]) / back[:-1, j]
+        now_px = c["px"] / back[-1, j]
         k = size / m.mean()                                            # mm per px, wrong by the edge bias at most, and only used on the difference
-        c["value"], c["per_px"] = size + k * (c["px"] - m.mean()), k
+        c["value"], c["per_px"] = size + k * (now_px - m.mean()), k
         mine, theirs = _sight(c), [_sight(q) for q in old]
         other = 0.0
         if mine:
@@ -505,12 +526,14 @@ def _against(source, items, masters) -> dict:
             continue
         half = fs.ledger.gum_standard_uncertainty({"halfwidth": [abs(c["value"] - size) * 2 / m.mean(), other * k, view], "distribution": ["rectangular"] * 3})["u"]
         scatter = float(m.std(ddof=1)) * k * np.sqrt(1 + 1 / n) if n > 1 else 0.0       # one reading of the part, n of the master
-        c["u_parts"] = {"repetition": scatter, "master": float(it.get("u_master", 0.0)), "scale": float(half[0]), "sight": float(half[1]), "view": float(half[2])}
+        # both edges of a hole or a width may lie anywhere between the two ends of the chamfer; between two centres half of that
+        bevel = 0.0 if edge_tol is None else float(edge_tol) * (1 if "between" in it else 2) / np.sqrt(3)
+        c["u_parts"] = {"repetition": scatter, "master": float(it.get("u_master", 0.0)), "scale": float(half[0]), "sight": float(half[1]), "view": float(half[2]), "edge form": bevel}
         if n < 2:
             c["reason"] = "one photo of the master does not show how much a reading scatters: place it again for each photo, at least 5"
             continue
         parts = list(c["u_parts"].values())
-        c["U"] = float(np.ravel(fs.ledger.gum_expanded({"u": parts, "sensitivity": [1.0] * 5, "dof": [n - 1] + [np.inf] * 4})["expanded"])[0]) if sum(parts) else 0.0
+        c["U"] = float(np.ravel(fs.ledger.gum_expanded({"u": parts, "sensitivity": [1.0] * 6, "dof": [n - 1] + [np.inf] * 5})["expanded"])[0]) if sum(parts) else 0.0
         if "u_master" not in it:
             c["reason"] = "how sure the size of the master is was not given: add u_master, the standard uncertainty from its certificate"
             continue
@@ -537,7 +560,18 @@ def _against(source, items, masters) -> dict:
     left_out = [k for k, c in out.items() if c["verdict"] == "not judged"]
     if left_out and whole != "not judged":
         notes.append("no tolerance, so not part of the verdict: " + ", ".join(left_out))
-    return {"items": out, "verdict": whole, "unit": "mm", "notes": notes, "image": part}
+    return {"items": out, "verdict": whole, "unit": "mm", "notes": notes, "image": part, "masters": n, "edge_tol": edge_tol, "anchor": bool(marks),
+            "unseen": edge_tol is None}
+
+
+UNSEEN = ("面取りの違いは見ていない", "a different chamfer was not looked at")
+WORDS = {"OK": ("OK", "OK"), "NG": ("NG", "NG"), "unknown": ("決められない", "unknown"), "not judged": ("判定していない", "not judged")}
+
+
+def verdict_text(r: dict, verdict: str, lang: str = "ja") -> str:
+    """The verdict as it has to be shown: without ``edge_tol`` an OK or NG never stands alone."""
+    k = lang != "ja"
+    return WORDS[verdict][k] + (("(%s)", " (%s)")[k] % UNSEEN[k] if r.get("unseen") and verdict in ("OK", "NG") else "")
 
 
 COLOURS = {"OK": (0.0, 0.62, 0.45), "NG": (0.90, 0.35, 0.0), "unknown": (0.94, 0.78, 0.1), "not judged": (0.55, 0.55, 0.55)}
@@ -557,7 +591,7 @@ def answer_picture(r: dict, zoom: int = 1):
     for name, c in r["items"].items():
         if c["value"] is None:
             continue
-        colour, text = COLOURS[c["verdict"]], "%s  %.3f +-%.3f %s  %s" % (name, c["value"], c["U"] or np.nan, r["unit"], c["verdict"])
+        colour, text = COLOURS[c["verdict"]], "%s  %.3f +-%.3f %s  %s" % (name, c["value"], c["U"] or np.nan, r["unit"], verdict_text(r, c["verdict"], "en"))
         if "sides" in c:
             ends = [s["points"].mean(0) for s in c["sides"]]
             for s in c["sides"]:
@@ -576,3 +610,177 @@ def answer_picture(r: dict, zoom: int = 1):
         x, y = min(max(x, half), pic.shape[1] - half), min(max(y, size + 4), pic.shape[0] - size - 4)
         pic = fs.annotate.text_box(pic, text, (x, y), font_size=size, anchor="cm", box_alpha=0.75)
     return pic
+
+
+def chart(r: dict):
+    """One line for each item: the tolerance as a band, value +- U as a bar, all in units of the tolerance."""
+    text_box = fs.annotate.text_box
+    shown = [(n, c) for n, c in r["items"].items() if c["value"] is not None and c["U"] is not None and c["spec"]]
+    pic = np.ones((60 + 46 * max(1, len(shown)), 900, 3))
+    pic[30:-30, 400:701] = (0.86, 0.93, 0.98)
+    for x in (400, 550, 700):
+        pic[30:-30, x] = (0.4, 0.6, 0.8)
+    for i, (n, c) in enumerate(shown):
+        sp, y = c["spec"], 53 + 46 * i
+        low = sp["nominal"] - sp["tol"] if "tol" in sp else sp.get("min", c["value"] - 2 * c["U"])
+        high = sp["nominal"] + sp["tol"] if "tol" in sp else sp.get("max", c["value"] + 2 * c["U"])
+        a, b, m = (int(np.clip(400 + 300 * (v - low) / max(high - low, 1e-12), 255, 845)) for v in (c["value"] - c["U"], c["value"] + c["U"], c["value"]))
+        colour = COLOURS[c["verdict"]]
+        pic[y - 4:y + 5, a:b + 1] = colour
+        pic[y - 11:y + 12, m - 1:m + 2] = (0.1, 0.1, 0.1)
+        pic = text_box(pic, "%s  %.3f +-%.3f" % (n, c["value"], c["U"]), (8, y), font_size=14, anchor="lm")
+    return pic
+
+
+def rows(r: dict, lang: str = "ja") -> list[dict]:
+    """One row for each item, as a person reads it."""
+    k, out = lang != "ja", []
+    for n, c in r["items"].items():
+        sp, most = c["spec"], max(c["u_parts"], key=c["u_parts"].get) if c.get("u_parts") else ""
+        tol = "%g ± %g" % (sp["nominal"], sp["tol"]) if "tol" in sp else " .. ".join("%g" % sp[q] if q in sp else "" for q in ("min", "max")) if sp else "-"
+        out.append({("項目", "item")[k]: n, ("値", "value")[k] + " [%s]" % r["unit"]: "-" if c["value"] is None else round(c["value"], 4),
+                    "U (95 %)": "-" if c["U"] is None else round(c["U"], 4), ("公差", "tolerance")[k]: tol, ("判定", "verdict")[k]: verdict_text(r, c["verdict"], lang),
+                    ("理由", "reason")[k]: c["reason"], ("U の一番大きい元", "largest part of U")[k]: most})
+    return out
+
+
+def write(r: dict, folder, lang: str = "ja") -> dict:
+    """report.html (one file), report.xlsx, table.csv, result.json, answer.png and chart.png. Nothing is touched when one cannot be written."""
+    import base64
+    import csv
+    import html
+    import json
+    folder, k = Path(folder), lang != "ja"
+    folder.mkdir(parents=True, exist_ok=True)
+    files = {n: folder / f for n, f in (("answer", "answer.png"), ("chart", "chart.png"), ("table", "table.csv"), ("json", "result.json"), ("html", "report.html"), ("xlsx", "report.xlsx"))}
+    from fullseye.practical.count import writable
+    writable(folder, [p.name for p in files.values()])
+    answer, bars, table = answer_picture(r), chart(r), rows(r, lang)
+    fs.imgio.save(str(files["answer"]), answer)
+    fs.imgio.save(str(files["chart"]), bars)
+    with open(files["table"], "w", newline="", encoding="utf-8-sig") as f:
+        w = csv.DictWriter(f, list(table[0]))
+        w.writeheader()
+        w.writerows(table)
+    files["json"].write_text(json.dumps(plain(r, lang), ensure_ascii=False, indent=1), "utf-8")
+    whole = verdict_text(r, r["verdict"], lang)
+    facts = [{("条件", "condition")[k]: a, "": b} for a, b in (
+        (("見本の写真", "photos of the master")[k], r.get("masters", 0)), (("面取りの公差 [mm]", "tolerance of the chamfer [mm]")[k], UNSEEN[k] if r.get("unseen") else r.get("edge_tol", "-")),
+        (("治具の目印", "marks on the fixture")[k], ("あり", "yes")[k] if r.get("anchor") else ("なし", "none")[k]))] + [{("条件", "condition")[k]: ("注意", "note")[k], "": n} for n in r["notes"]]
+
+    def cells(data):
+        return "<table><tr>%s</tr>%s</table>" % ("".join("<th>%s</th>" % html.escape(n) for n in data[0]), "".join("<tr>%s</tr>" % "".join("<td>%s</td>" % html.escape(str(x)) for x in d.values()) for d in data))
+    pictures = "".join("<img alt='%s' src='data:image/png;base64,%s'>" % (n, base64.b64encode(files[n].read_bytes()).decode()) for n in ("chart", "answer"))
+    title = ("寸法を測って合否", "Measure and judge")[k]
+    files["html"].write_text("<!doctype html><html lang='%s'><meta charset='utf-8'><title>%s</title><style>body{font:15px/1.6 'Yu Gothic UI',sans-serif;max-width:1000px;margin:2em auto;"
+                             "padding:0 1em}img{max-width:100%%}table{border-collapse:collapse;margin:.6em 0}td,th{border-bottom:1px solid #ccc;padding:.2em .8em;text-align:left}</style>"
+                             "<h1>%s: %s</h1>%s<p>%s</p>%s%s</html>" % (("ja", "en")[k], title, title, html.escape(whole), cells(table), (
+                                 "帯は公差、棒は 値 ± U。棒がすべて帯の中なら OK、すべて外なら NG", "band = tolerance, bar = value ± U; OK when all of the bar lies in the band, NG when all of it lies outside")[k], pictures, cells(facts)), "utf-8")
+    try:
+        from fullseye.xlsxio import save_xlsx_report
+        save_xlsx_report([(("結果", "result")[k], table, "table"), (("線図", "chart")[k], bars, "color"), (("絵", "picture")[k], answer, "color"), (("条件", "conditions")[k], facts, "table")],
+                         str(files["xlsx"]), title="%s: %s" % (title, whole), max_rows=10 ** 6)
+    except ImportError:
+        files.pop("xlsx")
+    return {n: str(p) for n, p in files.items()}
+
+
+def plain(r: dict, lang: str = "en") -> dict:
+    """The answer as plain numbers and words (JSON): for files and for the MCP tool."""
+    def number(v):
+        return None if v is None or not np.isfinite(v) else round(float(v), 6)
+    return {"verdict": r["verdict"], "verdict_text": verdict_text(r, r["verdict"], lang), "unit": r["unit"], "masters": r.get("masters", 0), "edge_tol": r.get("edge_tol"),
+            "anchor": bool(r.get("anchor")), "notes": list(r["notes"]),
+            "items": [{"name": n, "value": number(c["value"]), "U": number(c["U"]), "tolerance": c["spec"], "verdict": c["verdict"], "verdict_text": verdict_text(r, c["verdict"], lang),
+                       "reason": c["reason"], "u_parts": {a: number(b) for a, b in c.get("u_parts", {}).items()}} for n, c in r["items"].items()]}
+
+
+# ---- the sample, and the command ----
+
+def sample() -> tuple:
+    """Drawn: (part, photos of the master, items). In the part hole A is 0.10 mm too large (true 8.10), hole B is right (5.00); 0.1 mm per px."""
+    def draw(seed, a=80.0, b=50.0):
+        rng, n, im = np.random.default_rng(seed), 4, np.zeros((360, 520))
+        dx, dy = rng.uniform(-6, 6, 2) if seed else (0.0, 0.0)
+        y, x = np.mgrid[:360, :520].astype(float)
+        for sy in (np.arange(n) + 0.5) / n - 0.5:
+            for sx in (np.arange(n) + 0.5) / n - 0.5:
+                u, v = x + sx - 260 - dx, y + sy - 180 - dy
+                val = np.where((np.abs(u) < 220) & (np.abs(v) < 140), 0.7, 0.15)
+                for cx, d in ((-110, a), (110, b)):
+                    q = np.hypot(u - cx, v)
+                    val[q < d / 2] = 0.15
+                    ring = (q >= d / 2) & (q < d / 2 + 2)              # a chamfer of 0.2 mm, lit from the lower right
+                    val[ring] = 0.7 * (0.6 + 0.5 * (0.87 * (u[ring] - cx) + 0.5 * v[ring]) / q[ring])
+                im += val / n ** 2
+        return np.clip(fs.apply(im, "gaussian", a=0.7 / 2.7) + rng.normal(0, 0.004, im.shape), 0, 1)
+    items = [{"name": "A", "circle": [150, 180, 42], "master": 8.0, "u_master": 0.001, "nominal": 8.0, "tol": 0.05},
+             {"name": "B", "circle": [370, 180, 27], "master": 5.0, "u_master": 0.001, "nominal": 5.0, "tol": 0.05}]
+    return draw(9, a=81.0), [draw(i) for i in range(5)], items
+
+
+def main(argv=None) -> int:
+    import argparse
+    import json
+    import sys
+
+    def numbers(count):
+        def read(text):
+            v = [float(q) for q in text.split(",")]
+            if len(v) != count:
+                raise argparse.ArgumentTypeError("%d numbers with commas are needed, got %r" % (count, text))
+            return v
+        return read
+    p = argparse.ArgumentParser(prog="fullseye size", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("photo", nargs="?", help="the part; left out: a drawn sample with a known answer")
+    p.add_argument("--master", nargs="+", metavar="PHOTO", help="photos of the master, at least 5, laid down again each time")
+    p.add_argument("--items", help="a JSON file: the list of items as above; or one item with the options below")
+    p.add_argument("--circle", type=numbers(3), metavar="X,Y,R")
+    p.add_argument("--across", type=numbers(4), metavar="X1,Y1,X2,Y2")
+    for name, text in (("master-size", "certified size of the master, mm"), ("u-master", "its standard uncertainty, mm"), ("nominal", "size wanted, mm"), ("tol", "tolerance +-, mm"),
+                       ("edge-tol", "how much the chamfer or rounding of the edges may differ between part and master, mm")):
+        p.add_argument("--" + name, type=float, help=text)
+    p.add_argument("--anchor", nargs="+", type=numbers(3), metavar="X,Y,R", help="4 or more round marks on the fixture, in the plane of the part")
+    p.add_argument("--mm-per-px", type=float, help="without a master: an estimate only")
+    p.add_argument("--out", default="size_out")
+    p.add_argument("--lang", choices=("ja", "en"), default="ja")
+    a = p.parse_args(argv)
+    k = a.lang != "ja"
+    try:
+        scale, masters = None, a.master
+        if a.photo is None:
+            photo, masters, items = sample()
+        else:
+            photo = a.photo
+            if a.items:
+                items = json.loads(Path(a.items).read_text("utf-8"))
+                if not isinstance(items, list) or not all(isinstance(i, dict) and "name" in i for i in items):
+                    raise ValueError("%s has to hold a list of items, each with a name" % a.items)
+            elif a.circle or a.across:
+                items = [{"name": "size", **({"circle": a.circle} if a.circle else {"across": a.across}),
+                          **{n: v for n, v in (("master", a.master_size), ("u_master", a.u_master), ("nominal", a.nominal), ("tol", a.tol)) if v is not None}}]
+            else:
+                raise ValueError("say what to measure: --circle X,Y,R or --across X1,Y1,X2,Y2 or --items FILE")
+            if not masters:
+                scale = {"mm_per_px": a.mm_per_px} if a.mm_per_px else None
+        r = run(photo, items, scale, masters, a.edge_tol, a.anchor)
+    except (ValueError, OSError) as e:
+        print("size: %s" % e, file=sys.stderr)
+        return 2
+    print(("判定: ", "verdict: ")[k] + verdict_text(r, r["verdict"], a.lang))
+    for n, c in r["items"].items():
+        print("  %s  %s  %s%s" % (n, "-" if c["value"] is None else "%.4f %s %s" % (c["value"], r["unit"], "" if c["U"] is None else "± %.4f" % c["U"]), verdict_text(r, c["verdict"], a.lang),
+                                 "  " + c["reason"] if c["reason"] else ""))
+    for n in r["notes"]:
+        print(("注意: ", "note: ")[k] + n)
+    sys.stdout.flush()
+    try:
+        print(("報告書: ", "report: ")[k] + write(r, a.out, a.lang)["html"])
+    except OSError as e:
+        print(("size: 報告書は書けませんでした。答えは上のとおりです。%s", "size: the report was not written, the answer above holds. %s")[k] % e, file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

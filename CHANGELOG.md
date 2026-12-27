@@ -17,6 +17,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   `docs/practical/count.md`, `docs/practical/count.en.md`.
 - What it did not judge it does not call good: with fewer than five objects, or sizes too equal to compare, the verdict is "not judged".
   It warns of parts joined face to face, dimmer parts left out, and one object cut in two by a line.
+- New command `fullseye size` (`fullseye.practical.size`), MCP tool `fullseye_measure_size`: holes, widths and distances in mm by comparison
+  with photos of a master, with U (95 %) and OK / NG / unknown, and a report with a chart. Without a master it gives an estimate, never a
+  verdict. Without `--edge-tol` every verdict says that a different chamfer was not looked at. Guide: `docs/practical/size.md`, `size.en.md`.
 
 ### Faster in 1.3.8
 

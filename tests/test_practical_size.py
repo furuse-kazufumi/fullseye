@@ -190,3 +190,66 @@ def test_what_is_not_known_of_the_master_is_not_ok(master):
         size.run(photo, wanted(), {"mm_per_px": 0.1}, master=master)
     with pytest.raises(ValueError, match="does not look like|not found"):
         size.run(np.random.default_rng(0).random((360, 520)), wanted(), master=master)
+
+
+def test_a_verdict_without_edge_tol_never_stands_alone(master, tmp_path):
+    import json
+    photo = lit(20, hole=0.3)
+    r = size.run(photo, wanted(), master=master)
+    assert r["verdict"] == "OK" and size.verdict_text(r, "OK") == "OK(面取りの違いは見ていない)"
+    files = size.write(r, tmp_path / "a", "en")
+    said = json.loads(open(files["json"], encoding="utf-8").read())
+    assert said["verdict_text"] == said["items"][0]["verdict_text"] == "OK (a different chamfer was not looked at)"
+    assert open(files["html"], encoding="utf-8").read().count("a different chamfer was not looked at") >= 3
+    assert "a different chamfer" in open(files["table"], encoding="utf-8-sig").read()
+    r = size.run(photo, wanted(tol=0.5), master=master, edge_tol=0.1)
+    c = r["items"]["A"]
+    assert size.verdict_text(r, "OK") == "OK" and c["verdict"] == "OK" and c["U"] > 0.2      # 2 x 0.1 / sqrt(3), k = 2
+    assert "edge form" in size.run(photo, wanted(tol=0.06), master=master, edge_tol=0.1)["items"]["A"]["reason"] and size.chart(r).shape[1] == 900
+    with pytest.raises(ValueError, match="at least 4"):
+        size.run(photo, wanted(), master=master, anchor=[[1, 2, 3], [4, 5, 6]])
+
+
+def test_the_command_shows_the_answer_even_when_the_report_cannot_be_written(tmp_path, capsys):
+    out = tmp_path / "out"
+    assert size.main(["--out", str(out)]) == 0
+    said = capsys.readouterr().out
+    assert "判定: NG(面取りの違いは見ていない)" in said and (out / "report.html").exists() and (out / "chart.png").exists()
+    (out / "report.xlsx").unlink()
+    (out / "report.xlsx").mkdir()
+    assert size.main(["--out", str(out), "--edge-tol", "0.005", "--lang", "en"]) == 2
+    said = capsys.readouterr()
+    assert "verdict: NG\n" in said.out and "report.xlsx" in said.err
+    assert size.main(["nothing.png", "--out", str(out)]) == 2
+
+
+def test_the_mcp_tool_gives_the_answer_of_the_command(tmp_path, monkeypatch):
+    from fullseye import imgio
+    from fullseye.mcp.catalog import Catalog
+    from fullseye.mcp.handles import HandleStore
+    from fullseye.mcp.server import call_tool
+    monkeypatch.setenv("FULLSEYE_MCP_ROOT", str(tmp_path))
+    part, masters, items = size.sample()
+    for n, a in [("part", part)] + [("m%d" % i, a) for i, a in enumerate(masters)]:
+        imgio.save(str(tmp_path / (n + ".png")), a)
+    r = call_tool("fullseye_measure_size", {"path": "part.png", "masters": ["m%d.png" % i for i in range(5)], "items": items}, Catalog.load(), HandleStore())
+    s = r["structuredContent"]
+    assert not r.get("isError") and s["verdict"] == "NG" and "面取りの違いは見ていない" in s["verdict_text"] and "面取り" in r["content"][0]["text"]
+    assert s["items"][0]["value"] == pytest.approx(8.10, abs=0.015) and s["items"][1]["verdict"] == "OK"
+
+
+def test_marks_on_the_fixture_tell_a_nearer_camera_from_a_larger_part():
+    marks = [(-235, -155), (235, -155), (-235, 155), (235, 155)]
+
+    def shot(seed, zoom=1.0, **kw):
+        y, x = np.mgrid[:360, :520].astype(float)
+        im = lit(seed, zoom=zoom, **kw)
+        for u, v in marks:
+            im = im + 0.6 / (1 + np.exp(np.clip((np.hypot(x - 260 - u * zoom, y - 180 - v * zoom) - 9 * zoom) / 0.5, -50, 50)))
+        return np.clip(im, 0, 1)
+    masters = [shot(0, at=(0, 0))] + [shot(i) for i in range(1, 5)]
+    part = shot(30, zoom=1.01, hole=0.3)                              # the camera is 1 % nearer, the holes are 0.03 mm larger
+    places = [[260 + u, 180 + v, 9] for u, v in marks]
+    plain, held = (size.run(part, wanted(), master=masters, anchor=a) for a in (None, places))
+    assert plain["verdict"] == "unknown" and held["verdict"] == "OK"
+    assert abs(held["items"]["A"]["value"] - 8.03) < min(0.015, held["items"]["A"]["U"])
