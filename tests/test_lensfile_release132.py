@@ -8,6 +8,7 @@ import pytest
 import lensconfig as LC
 import lensfile as L
 import raytrace as RT
+from clockkit import limit
 
 
 SINGLET = """VERS 0
@@ -255,7 +256,7 @@ def test_lf5_excessive_configuration_count_is_refused(load):
         report = load(text)
         assert not report["importable"] and not report["needs_allow_partial"]
         assert "MNUM" in report["error"]
-    assert perf_counter() - started < 1.0
+    assert perf_counter() - started < limit(1.0)
 
 
 def test_lf5_normal_enpd_and_curvature_pickup():

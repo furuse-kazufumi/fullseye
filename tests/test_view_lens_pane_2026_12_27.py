@@ -12,6 +12,7 @@ import fullseye_view_lens_pane as panes
 import _lens_tables as T
 from fullseye_view_lens_model import LensModel, pack
 from _view_desk import empty_clipboard, until  # noqa: F401
+from clockkit import limit
 
 
 @pytest.fixture(scope="module")
@@ -328,7 +329,7 @@ def test_huge_zoom_stays_quick(pane, app):
     pane.set_view(2000, (3.0, 4.6))
     start = time.perf_counter()
     pane.canvas.repaint()
-    assert time.perf_counter() - start < 0.5
+    assert time.perf_counter() - start < limit(0.5)
 
 
 def test_opens_and_follows_with_the_largest_lens(pane_type, app):

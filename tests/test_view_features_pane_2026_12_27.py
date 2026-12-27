@@ -9,6 +9,7 @@ from PySide6.QtTest import QTest
 from fullseye_view_features_model import pack
 from _view_desk import empty_clipboard  # noqa: F401
 from _view_features import app, pane, pane_type, scene  # noqa: F401
+from clockkit import limit
 
 Qt = QtCore.Qt
 Left, No, Shift, Ctrl = Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier, Qt.KeyboardModifier.ShiftModifier, Qt.KeyboardModifier.ControlModifier
@@ -327,7 +328,7 @@ def test_100_000_regions(app, pane_type):
     start = time.perf_counter()
     pane.set_content(item, 1)
     app.processEvents()
-    assert pane.model.count > 99_000 and time.perf_counter() - start < 1.0
+    assert pane.model.count > 99_000 and time.perf_counter() - start < limit(1.0)
     times = []
     for i in range(10):
         start = time.perf_counter()

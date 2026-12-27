@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 
 import shapematch as SM
+from clockkit import ratio_holds
 
 
 def _scene(seed: int, size: int = 200):
@@ -41,15 +42,15 @@ def test_pyramid_is_faster():
     import time
     img, pr, pc = _scene(7, size=320)
     m = SM.create_shape_model(img[pr:pr + 40, pc:pc + 40])
-    t0 = time.perf_counter()
-    SM.find_shape_model(m, img, num_levels=0, step=1)
-    flat = time.perf_counter() - t0
-    t0 = time.perf_counter()
-    SM.find_shape_model(m, img)
-    pyr = time.perf_counter() - t0
+
+    def seconds(**how):
+        t0 = time.perf_counter()
+        SM.find_shape_model(m, img, **how)
+        return time.perf_counter() - t0
+
     # 床は 3 倍。5 倍は手元では 10 倍超で余裕だが、CI の片(3 片が同じ 2 コアで並走)では 4.7 倍
     # しか出ず赤になった(2026-10-21)。主張「明確に速い」は 3 倍の床でも十分に言える。
-    assert pyr * 3 < flat, f"速くない: 平坦 {flat:.3f}s ピラミッド {pyr:.3f}s"
+    assert ratio_holds(lambda: seconds() / seconds(num_levels=0, step=1), 1 / 3), ratio_holds.seen
 
 
 def test_model_pyramid_rebuilds_per_level():

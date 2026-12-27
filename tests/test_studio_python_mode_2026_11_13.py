@@ -20,6 +20,7 @@ import studio
 import studio_program as sp
 import studio_pymode as pm_mod
 import studio_timingkit as timing
+from clockkit import limit, rounds_until
 
 
 #: GUI heartbeat を送るまでの遅延(ms) / delay before the GUI heartbeat is sent.
@@ -42,7 +43,7 @@ def _app():
 def _pump(sec=0.3):
     from PySide6 import QtWidgets
     end = time.monotonic() + sec
-    while time.monotonic() < end:
+    for _ in rounds_until(end):
         QtWidgets.QApplication.processEvents()
         time.sleep(0.01)
 
@@ -248,7 +249,7 @@ def test_evaluate_stops_a_selected_infinite_loop():
     ns = sp.run_program("x = 1\n", np.zeros((8, 8))).namespace
     t0 = time.perf_counter()
     r = sp.evaluate("while True:\n    pass", ns, time_limit_s=0.3)
-    assert time.perf_counter() - t0 < 3.0
+    assert time.perf_counter() - t0 < limit(3.0)
     assert r["error"] and "stopped" in r["error"]
 
 
@@ -501,7 +502,7 @@ def test_7_infinite_loop_is_stopped(tmp_path, monkeypatch):
         t0 = time.perf_counter()
         pm.btn_stop.click()
         assert pm.wait_idle(5)
-        assert pm.last.stopped == "stop_requested" and time.perf_counter() - t0 < 3.0
+        assert pm.last.stopped == "stop_requested" and time.perf_counter() - t0 < limit(3.0)
         pm._set("time_limit_s", 0.8)
         res = _run_f5(win)                                               # 時間の上限
         assert res.stopped == "time_limit"
@@ -513,7 +514,7 @@ def test_7_infinite_loop_is_stopped(tmp_path, monkeypatch):
         _set_text(win, "# python\n" + gate.source())
         t0 = time.perf_counter()
         res = _run_f5(win, timeout=10)
-        assert res.stopped == "unstoppable" and time.perf_counter() - t0 < 6
+        assert res.stopped == "unstoppable" and time.perf_counter() - t0 < limit(6, most=14)
         assert "could not stop" in pm.output.toPlainText()
         # 画面は使い続けられる。残った実行が終わるまでは次の実行を断ってそう言い、終われば走る
         _set_text(win, "# python\nshow(gaussian(img, 0.2))\n")

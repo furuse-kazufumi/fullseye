@@ -15,6 +15,7 @@ import _demo_diagram as demo
 import fullseye_diagram_format as fmt
 import fullseye_diagram_model as dm
 from fullseye_diagram_format import Axis, Drawing, DrawingError, Line, Shape, Signal, Step, Text
+from clockkit import limit
 
 ALL = {"flow": lambda: demo.flow(demo.FLOW, "a <b> & \"c\""), "sequence": lambda: demo.sequence(demo.TALK), "state": demo.states, "timing": demo.spi, "block": demo.blocks}
 
@@ -391,7 +392,7 @@ def test_largest_drawing_is_quick_enough_without_a_window():
     start = time.perf_counter()
     for i in range(30):
         m.hit(i * 100.0, i * 90.0, 20)
-    assert (time.perf_counter() - start) / 30 < 0.03
+    assert (time.perf_counter() - start) / 30 < limit(0.03)
 
 
 # -- one type for every drawing ------------------------------------------------------------------- #

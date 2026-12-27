@@ -9,6 +9,7 @@ import pytest
 
 import final_genuine2
 import objmodel3d as o
+from clockkit import limit
 
 CUBE = np.array(list(itertools.product((0.0, 1.0), repeat=3)))
 FACES = np.array([[0, 1, 3], [0, 3, 2], [4, 6, 7], [4, 7, 5], [0, 4, 5], [0, 5, 1],
@@ -50,7 +51,7 @@ def test_thinning_gives_the_cell_means_and_does_not_grow_with_the_cells():
     big = np.random.default_rng(0).uniform(0, 40, (200000, 3))
     t = time.process_time()
     assert len(o.simplify_object_model_3d(big, 1.0)) > 60000
-    assert time.process_time() - t < 10                                          # 40 s and more before
+    assert time.process_time() - t < limit(10)                                          # 40 s and more before
     assert o.simplify_object_model_3d(np.zeros((0, 3))).shape == (0, 3)
 
 

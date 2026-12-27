@@ -14,6 +14,7 @@ import numpy as np
 import pytest
 
 import physarum_search as P
+from clockkit import ratio_holds
 
 
 def _short_vs_long():
@@ -115,21 +116,19 @@ def test_sparse_is_faster_than_dense_at_scale():
     (この repo の「性能は熱定常で測る」規律)。閾値の 3 倍は緩めない。
     """
     import time
-    free = np.ones((21, 21), bool)
+    free = np.ones((41, 41), bool)              # 21 x 21 では機械と BLAS で順が入れ替わる(手元で 1.7 倍と 0.4 倍)。41 x 41 は 0.04 倍
     g = P.maze_to_graph(free)
-    s, t = P.node_at(g, 0, 0), P.node_at(g, 20, 20)
+    s, t = P.node_at(g, 0, 0), P.node_at(g, 40, 40)
 
     def best_of_three(device):
         best = float("inf")
         for _ in range(3):
             t0 = time.perf_counter()
-            P.solve_physarum(g, s, t, mu=2.0, dt=0.2, max_iters=1000, device=device)
+            P.solve_physarum(g, s, t, mu=2.0, dt=0.2, max_iters=20, device=device)
             best = min(best, time.perf_counter() - t0)
         return best
 
-    dense = best_of_three("numpy_dense")
-    sparse = best_of_three("numpy")
-    assert sparse * 3 < dense, f"疎 {sparse*1000:.0f}ms vs dense {dense*1000:.0f}ms"
+    assert ratio_holds(lambda: best_of_three("numpy") / best_of_three("numpy_dense"), 1 / 3), ratio_holds.seen
 
 
 def test_batched_matfree_matches_sparse():

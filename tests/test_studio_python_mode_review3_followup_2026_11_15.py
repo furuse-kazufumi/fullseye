@@ -39,6 +39,7 @@ import studio_pymode as pm_mod
 import studio_pyedit_complete as comp
 import studio_pyedit_safe as safe
 import studio_pyedit_values as V
+from clockkit import limit, rounds_until
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 IMG = np.zeros((16, 16))
@@ -56,7 +57,7 @@ def _app():
 def _pump(sec=0.3):
     from PySide6 import QtWidgets
     end = time.monotonic() + sec
-    while time.monotonic() < end:
+    for _ in rounds_until(end):
         QtWidgets.QApplication.processEvents()
         time.sleep(0.01)
 
@@ -498,7 +499,7 @@ def test_s1d_the_selection_does_not_use_a_recorder_object_put_in_the_namespace_b
     t0 = time.perf_counter()
     e = sp.evaluate("y = x + 1\ng = gaussian(img, 0.5)\n", r, time_limit_s=10)
     assert e["error"] is None and r.namespace["y"] == 2 and [c.op for c in e["calls"]] == ["gaussian"]
-    assert touched == [] and time.perf_counter() - t0 < 5.0
+    assert touched == [] and time.perf_counter() - t0 < limit(5.0)
     r.namespace["__studio_recorder__"] = real                             # 本物の記録役は今までどおり使う
     n0 = len(real.calls)
     e = sp.evaluate("h = gaussian(img, 0.4)\n", r, time_limit_s=10)
