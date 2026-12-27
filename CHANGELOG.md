@@ -7,6 +7,12 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## 1.3.8 — 2027-01-03
 
+### `spc_capability`: one limit, and readings that are all equal
+
+- `lsl` or `usl` may be `None`: `cpk` and `ppk` use the distance to the other limit; `cp`, `pp` and `midpoint` are None. Before: `TypeError`.
+- Readings that differ only by the rounding of the arithmetic count as equal, in a subgroup too. `[0.1, 0.1, 0.1]` gave a Ppk of 1.96e15; now it is refused,
+  or with `sigma=` the Ppk is None.
+
 ### `blob_seeds`: no seed for a piece that is lower than `h`
 
 - A piece whose highest value is below `h` became one large seed, all of it. It now gets none, as `h` ("stands at least `h` high") says. Two separate
@@ -76,6 +82,10 @@ the same direction one full turn apart is offered when that one rests.
 - It warns when the good parts can be told apart by when they were pictured: the model may then have learned the light instead of the fault. The errors
   without grey and colour items stand beside it.
 - `part=` keeps pictures of the same part together in the trials. `object_judge` tells when a whole table is shifted against the samples.
+- With `part=`, all rates and limits in `held_back` count each part once, with the share of its pictures judged wrong. Ten bad parts with 20 pictures
+  each and no miss: at most 25.9 %. `good_parts` and `bad_parts` say how many there were. The look for a change with time counts parts as well.
+- `error` is the mean of the shares of all good and all bad parts, whatever the sizes of the folds. A yes-no item that is the same in all good and
+  different in all bad samples can be learned.
 - With good parts only, `mt_space` and `mt_limit` stay the way. When to use which, with results on 13 tables of real parts: `docs/OBJECT_FEATURES.md`,
   "Learning from good and bad samples". Example: `examples/learn_good_bad.py`.
 
@@ -414,6 +424,9 @@ the same direction one full turn apart is offered when that one rests.
   one object when all are of one kind. `pipeline.json` holds the ops with
   the values used; an AI that runs it with `fullseye_pipeline` gets the same regions. Guide with the measured limits:
   `docs/practical/count.md`, `docs/practical/count.en.md`.
+- A condition on `holes`, `area_holes` or `euler_number`, or `--set holes=keep`, sees every hole. A part with a dark place that may be a small hole or one
+  close to the edge is "unclear", and so is one that passes only with a hole filled that the others have not. In uneven light every object is measured
+  at the brightness of its surroundings as well. Drawn parts, bad ones that passed and the limits: `docs/practical/count.md`, section 5.
 - What it did not judge it does not call good: with fewer than five objects, or sizes too equal to compare, the verdict is "not judged".
   It warns of parts joined face to face, dimmer parts left out, and one object cut in two by a line.
 - New command `fullseye size` (`fullseye.practical.size`), MCP tool `fullseye_measure_size`: holes, widths and distances in mm by comparison
