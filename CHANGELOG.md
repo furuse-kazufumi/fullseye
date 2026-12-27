@@ -194,10 +194,6 @@ Whoever uses one of these gets another answer from the same call. Details are be
   The cost: good beads are now unsure, 24 of 24, when the light clips the image at 1 (rise 0.8), and whenever the ground is
   above `thresh` along the whole path (a 0..255 image with `thresh` 0.3, for example). In unclipped light rising by 0.3,
   0.5 or 0.8, 0 of 24 good beads are unsure, because each point is compared with the ground right beside it.
-- `compare_variation_model`, `compare_ext_variation_model`: **a pixel that is NaN or infinite, in the photo or in one of the good
-  photos, is now 1 in the result, like a defect, and a RuntimeWarning gives the number of pixels that were not inspected.** Before,
-  it was 0: a dead patch of the sensor over a defect of 48 pixels answered "no difference" without a word.
-  `create_variation_model` also warns when a good photo has such pixels. Without NaN the answers are the same to the last bit.
 - `apply_bead_inspection_model` with `width_tol`: **where the bead runs into the border of the image or into unreadable pixels, the
   width is not measurable and the point is `unsure`**. When the part in view is too wide already it is still `wide`. Good beads without ground in
   view on both sides are now `unsure` too. Unreadable pixels (NaN, infinite) where the bead has to be are `unsure`, with or
@@ -959,6 +955,11 @@ one (4 of 48 hard problems). `FULLSEYE_KERNELS_BACKEND=native` uses the core.
   - Checked against published numbers: the piston rings of the R package qcc, the pilot diameters of Steiner, Abraham and MacKay (Cpk 1.71, Ppk 1.32), and the example of the NIST handbook.
 
 ### Defaults that changed since 1.3.6
+
+- `compare_variation_model`, `compare_ext_variation_model`: **a pixel that is NaN or infinite, in the photo or in one of the good
+  photos, is now 1 in the result, like a defect, and a RuntimeWarning gives the number of pixels that were not inspected.** Before,
+  it was 0: a dead patch of the sensor over a defect of 48 pixels answered "no difference" without a word.
+  `create_variation_model` also warns when a good photo has such pixels. Without NaN the answers are the same to the last bit.
 
 | call | 1.3.6 | now |
 |---|---|---|
