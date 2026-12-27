@@ -165,3 +165,23 @@ def test_the_speed_is_the_derivative_of_the_displacement(motion):
     lo, hi = R._disp(m, 1e-3 - h, r, c, 1.0), R._disp(m, 1e-3 + h, r, c, 1.0)
     for v, p, q in zip(R._rate(m, 1e-3, r, c, 1.0), lo, hi):
         assert v == pytest.approx((q - p) / (2 * h), rel=1e-5, abs=1e-3)
+
+
+@pytest.mark.parametrize("motion", MOTIONS)
+def test_a_picture_read_from_the_bottom_is_the_mirrored_case(motion):
+    # own geometry: read from the bottom, the dot at row 70 is met before the reference row, at -(70 - ref) * LT
+    yy, xx = np.mgrid[0:H, 0:W].astype(float)
+    img = np.exp(-((yy - 70) ** 2 + (xx - 40) ** 2) / 8.0)
+    d = R.rs_distort(img, motion, LT, read_from="bottom")
+    c = R.rs_correct(d, motion, LT, read_from="bottom")
+    wrong = R.rs_correct(d, motion, LT)
+    cen = lambda a: np.array([(np.nan_to_num(a) * yy).sum(), (np.nan_to_num(a) * xx).sum()]) / np.nansum(a)
+    assert np.abs(cen(c["image"]) - (70, 40)).max() < 0.05
+    assert np.abs(cen(wrong["image"]) - (70, 40)).max() > 0.2
+    if motion["kind"] == "translation":
+        v = np.array(motion["velocity_px_s"])
+        rate = 1.0 + v[0] * LT                                    # row read: 70 - v (row - ref) LT = row
+        row = (70 + v[0] * LT * (H - 1) / 2) / rate
+        assert cen(d) == pytest.approx((row, 40 - v[1] * (row - (H - 1) / 2) * LT), abs=0.05)
+    with pytest.raises(ValueError, match="read_from"):
+        R.rs_correct(img, motion, LT, read_from="left")

@@ -168,10 +168,23 @@ def _sample(img, r, c):
     return np.where(inside_, v, np.nan), inside
 
 
-def _setup(image, motion, line_time_s, reference_row, depth, depth_ref, op):
+def _signed_line_time(line_time_s, read_from, op):
+    """Seconds from one row to the row below it: negative when the sensor reads from the bottom up."""
+    if read_from not in ("top", "bottom"):
+        raise ValueError("%s: read_from must be 'top' or 'bottom' (got %r)" % (op, read_from))
+    lt = _pos(line_time_s, "line_time_s", op)
+    return lt if read_from == "top" else -lt
+
+
+def _by_row(ms, scale):
+    """True when the displacement depends on the row alone (no rotation, no depth): one column is enough."""
+    return np.isscalar(scale) and all(m["kind"] != "rotation" for m in ms)
+
+
+def _setup(image, motion, line_time_s, reference_row, depth, depth_ref, op, read_from):
     x = _image(image, op)
     H, W = x.shape[:2]
-    lt = _pos(line_time_s, "line_time_s", op)
+    lt = _signed_line_time(line_time_s, read_from, op)
     ref = (H - 1) / 2.0 if reference_row is None else _finite(reference_row, "reference_row", op)
     ms = _motions(motion, (H, W), op)
     scale = 1.0
@@ -184,54 +197,76 @@ def _setup(image, motion, line_time_s, reference_row, depth, depth_ref, op):
     return x, H, W, lt, ref, ms, scale
 
 
-def rs_distort(image, motion, line_time_s, *, reference_row=None, depth=None, depth_ref=None, iterations=20):
+def rs_distort(image, motion, line_time_s, *, reference_row=None, depth=None, depth_ref=None, iterations=60,
+               read_from="top"):
     """The rolling-shutter picture of *image* (taken all at once at t = 0) -> (H, W[, C]), NaN where nothing was
     seen. Row r is read at ``(r - reference_row) * line_time_s`` (default reference: the middle row); with *depth*
     the translation and vibration of a point scale with ``depth_ref / depth`` (a camera moving past the scene;
-    default ``depth_ref``: the median depth), the depth being that of the picture taken all at once."""
+    default ``depth_ref``: the median depth), the depth being that of the picture taken all at once.
+    *read_from*: ``"top"`` or ``"bottom"``, the row read first (``"bottom"``: a camera mounted upside down whose
+    picture was turned back)."""
     op = "rs_distort"
-    x, H, W, lt, ref, ms, scale = _setup(image, motion, line_time_s, reference_row, depth, depth_ref, op)
-    rr, cc = np.mgrid[0:H, 0:W].astype(np.float64)
+    x, H, W, lt, ref, ms, scale = _setup(image, motion, line_time_s, reference_row, depth, depth_ref, op, read_from)
+    rr, cc = np.ogrid[0:H, 0:W]
+    rr, cc = rr.astype(np.float64), cc.astype(np.float64)
     t = (rr - ref) * lt
-    pr, pc = rr.copy(), cc.copy()
+    pr, pc = rr, cc
     for _ in range(int(iterations)):
         sc = scale if np.isscalar(scale) else _sample(scale, pr, pc)[0]
         sc = np.where(np.isfinite(sc), sc, 1.0) if not np.isscalar(sc) else sc
-        dr, dc = _disp(ms, t, pr, pc, sc)
+        # without rotation the displacement depends on the row alone: one column of it does for the whole picture
+        dr, dc = _disp(ms, t, pr, 0.0 if _by_row(ms, scale) else pc, sc)
+        step = float(np.max(np.abs(rr - dr - pr)))
         pr, pc = rr - dr, cc - dc
+        if step < 1e-9 and np.isscalar(scale) and _by_row(ms, scale):
+            break
     out, _ = _sample(x, pr, pc)
     return out
 
 
 def rs_correct(image, motion, line_time_s, *, reference_row=None, depth=None, depth_ref=None,
-               depth_tolerance_px=0.5, iterations=30):
+               depth_tolerance_px=0.5, iterations=60, read_from="top"):
     """Take the rolling-shutter distortion of *motion* out of *image* -> dict.
 
     ``image``: the picture as read, row r at ``(r - reference_row) * line_time_s``. ``depth`` (optional, the
     picture's own pixels): the translation and vibration of a point scale with ``depth_ref / depth``.
+    *read_from*: ``"top"`` or ``"bottom"``, the row read first (``"bottom"``: a camera mounted upside down whose
+    picture was turned back). A sensor turned by 90 degrees reads columns: turn the picture first.
     Returns ``image`` (the picture as if taken all at once at the reference row's time; NaN where flags is 1),
     ``flags`` (0 corrected, 1 not seen, 2 depends on depth, see the module), ``row_read`` (the row each pixel came
     from), ``displacement_px`` (row, col: how far each pixel was moved back), ``notes`` and ``checked``.
     """
     op = "rs_correct"
-    x, H, W, lt, ref, ms, scale = _setup(image, motion, line_time_s, reference_row, depth, depth_ref, op)
+    x, H, W, lt, ref, ms, scale = _setup(image, motion, line_time_s, reference_row, depth, depth_ref, op, read_from)
     tol = _pos(depth_tolerance_px, "depth_tolerance_px", op)
-    pr, pc = np.mgrid[0:H, 0:W].astype(np.float64)
-    r = pr.copy()
+    by_row = _by_row(ms, scale)
+    pr, pc = np.ogrid[0:H, 0:W]
+    pr, pc = pr.astype(np.float64), pc.astype(np.float64)
+    if by_row:
+        pc = np.zeros((1, 1))                          # one column does for the whole picture
+    r = np.broadcast_to(pr, (H, 1 if by_row else W))
     sc = scale
     for _ in range(int(iterations)):
         t = (r - ref) * lt
         dr, dc = _disp(ms, t, pr, pc, sc)
         r_new = pr + dr
+        step = float(np.max(np.abs(r_new - r)))
         if not np.isscalar(scale):
             s_now = _sample(scale, r_new, pc + dc)[0]
-            sc = np.where(np.isfinite(s_now), s_now, sc if not np.isscalar(sc) else 1.0)
+            s_now = np.where(np.isfinite(s_now), s_now, sc)
+            step = max(step, float(np.max(np.abs(s_now - sc))))            # the depth looked up must settle too
+            sc = s_now
         r = r_new
+        if step < 1e-9:
+            break
     t = (r - ref) * lt
     dr, dc = _disp(ms, t, pr, pc, sc)
     resid = np.abs(pr + dr - r)
     # rows fold where a point's row moves about one row per row time: d(row)/d(row read) = 1 - d(dr)/dt * lt
     fold = 1.0 - _rate(ms, t, pr, pc, sc)[0] * lt
+    if by_row:
+        pc = np.arange(W, dtype=np.float64)[None, :]
+        r, dr, dc, resid, fold = (np.broadcast_to(v, (H, W)) for v in (r, dr, dc, resid, fold))
     out, seen = _sample(x, pr + dr, pc + dc)
     seen = seen & np.isfinite(out if out.ndim == 2 else out.sum(2))        # NaN in the picture: not read there
     flags = np.zeros((H, W), np.uint8)
