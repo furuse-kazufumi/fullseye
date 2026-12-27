@@ -144,3 +144,24 @@ def test_the_output_of_distort_goes_into_correct_as_it_is():
     c = R.rs_correct(d, MOTIONS[0], LT)
     assert np.all(np.isnan(c["image"]) == (c["flags"] == 1))
     assert np.max(np.abs(c["image"] - img)[c["flags"] == 0]) < 0.03
+
+
+def test_rows_that_fold_under_a_fast_vibration_are_flagged():
+    # 1000 Hz: a difference over 1 ms spans one whole period and sees no speed at all
+    f, a = 1000.0, 4.5
+    m = {"kind": "vibration", "amplitude_px": (a, 0.0), "frequency_hz": f}
+    c = R.rs_correct(_texture(6), m, 3e-5)
+    r = c["row_read"]
+    stretch = 1.0 - a * 2 * np.pi * f * np.cos(2 * np.pi * f * (r - (H - 1) / 2) * 3e-5) * 3e-5
+    seen = c["flags"] == 0
+    assert seen.any() and stretch[seen].min() >= 0.2 - 1e-6 and (c["flags"] == 1).sum() > W
+
+
+@pytest.mark.parametrize("motion", MOTIONS)
+def test_the_speed_is_the_derivative_of_the_displacement(motion):
+    m = R._motions(motion, (H, W), "t")
+    r, c = np.array([3.0, 50.0]), np.array([80.0, 10.0])
+    h = 1e-7
+    lo, hi = R._disp(m, 1e-3 - h, r, c, 1.0), R._disp(m, 1e-3 + h, r, c, 1.0)
+    for v, p, q in zip(R._rate(m, 1e-3, r, c, 1.0), lo, hi):
+        assert v == pytest.approx((q - p) / (2 * h), rel=1e-5, abs=1e-3)

@@ -130,6 +130,26 @@ def _disp(ms, t, r, c, scale):
     return dr, dc
 
 
+def _rate(ms, t, r, c, scale):
+    """The speed (row, col) in px/s at time t of the points (r, c) of the frame at t = 0: d/dt of :func:`_disp`."""
+    vr = np.zeros(np.broadcast(t, r, c).shape)
+    vc = np.zeros_like(vr)
+    for m in ms:
+        if m["kind"] == "translation":
+            vr = vr + scale * m["v"][0]
+            vc = vc + scale * m["v"][1]
+        elif m["kind"] == "vibration":
+            s = 2 * np.pi * m["f"] * np.cos(2 * np.pi * m["f"] * t + m["p"])
+            vr = vr + scale * m["a"][0] * s
+            vc = vc + scale * m["a"][1] * s
+        else:
+            th = m["w"] * t
+            y, x = r - m["c"][0], c - m["c"][1]
+            vc = vc + m["w"] * (-x * np.sin(th) + y * np.cos(th))
+            vr = vr - m["w"] * (x * np.cos(th) + y * np.sin(th))
+    return vr, vc
+
+
 def _sample(img, r, c):
     """Bilinear sample at (r, c); NaN outside [0, H-1] x [0, W-1]."""
     H, W = img.shape[:2]
@@ -211,9 +231,7 @@ def rs_correct(image, motion, line_time_s, *, reference_row=None, depth=None, de
     dr, dc = _disp(ms, t, pr, pc, sc)
     resid = np.abs(pr + dr - r)
     # rows fold where a point's row moves about one row per row time: d(row)/d(row read) = 1 - d(dr)/dt * lt
-    eps = 1e-3
-    dr2, _ = _disp(ms, t + eps, pr, pc, sc)
-    fold = 1.0 - (dr2 - dr) / eps * lt
+    fold = 1.0 - _rate(ms, t, pr, pc, sc)[0] * lt
     out, seen = _sample(x, pr + dr, pc + dc)
     seen = seen & np.isfinite(out if out.ndim == 2 else out.sum(2))        # NaN in the picture: not read there
     flags = np.zeros((H, W), np.uint8)
