@@ -17,7 +17,7 @@
     {"send": {"do": "windows", "action": "do", "window": "f", "what": "range area 200 800"}, "expect": {"done": {"text": "2 of 4 meet area in \\[200, 800\\]"}}},
     {"send": {"do": "windows", "action": "do", "window": "f", "what": "where area >"}, "error": "^condition: expected .* at character 7"},
     {"send": {"do": "windows", "action": "do", "window": "f", "what": "where size > 3"}, "error": "size"},
-    {"send": {"do": "windows", "action": "list", "window": "f"}, "expect": {"windows": [{"where": "200 <= area <= 800"}]}},
+    {"send": {"do": "windows", "action": "list", "window": "f"}, "expect": {"windows": [{"where": "area in [200, 800]"}]}},
     {"send": {"do": "windows", "action": "do", "window": "f", "what": "where"}},
     {"send": {"do": "windows", "action": "list", "window": "f"}, "expect": {"windows": [{"where": "(absent)", "counts": {"passing": 4}}]}},
     {"send": {"do": "windows", "action": "do", "window": "f", "what": "limits area=200..800"}, "expect": {"done": {"text": "2 pass and 2 fail"}}},
