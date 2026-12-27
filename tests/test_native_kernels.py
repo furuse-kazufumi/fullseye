@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 import ballistics
+import blob2d
 import calib_lm
 import native_filters
 import native_gate
@@ -320,6 +321,105 @@ def test_a_calibration_keeps_its_bits_unless_asked(monkeypatch):
     np.testing.assert_allclose(asked["K"], want["K"], rtol=1e-7)
 
 
+# ------------------------------------------------------------------ the shape of regions
+
+def _same_features(got, want):
+    assert got.keys() == want.keys() and got["n"] == want["n"]
+    for k in blob2d.FEATURE_KEYS:
+        assert got[k].dtype == want[k].dtype and got[k].shape == want[k].shape, k
+        if got[k].dtype == np.float64:
+            np.testing.assert_allclose(got[k], want[k], rtol=2.3e-10, atol=0, err_msg=k)
+        else:
+            np.testing.assert_array_equal(got[k], want[k], err_msg=k)
+
+
+def _label_images():
+    rng = np.random.default_rng(12)
+    y, x = np.mgrid[:60, :70]
+    ring = ((y - 30) ** 2 + (x - 30) ** 2 < 800) & ((y - 30) ** 2 + (x - 30) ** 2 >= 300)
+    nested = ring | ((y - 30) ** 2 + (x - 30) ** 2 < 60)
+    yield "ring", ring * 1
+    yield "ring with an island, one label", nested * 4
+    yield "holes that touch over a corner", np.array([[1] * 5, [1, 0, 1, 1, 1], [1, 1, 0, 1, 1], [1] * 5])
+    yield "open at a corner", np.array([[0, 1, 1], [1, 0, 1], [1, 1, 1]])
+    yield "touches every border", np.ones((9, 13), int)
+    yield "one pixel", np.array([[1]])
+    yield "one pixel of label 3", np.array([[3]])
+    yield "no region", np.zeros((5, 6), int)
+    yield "gaps in the numbers", np.array([[2, 0, 9], [2, 0, 9], [0, 0, 9]])
+    yield "one far number", np.array([[0, 5_000_000], [7, 7]])
+    yield "line with gaps", np.array([[1, 0, 1, 0, 0, 1, 2, 2]])
+    yield "slanted line", np.eye(12, dtype=int)
+    yield "large", (((y[:, :1] * 0 + np.arange(400)[None, :]) + np.arange(300).reshape(5, 60).T.sum(1)[:, None]) % 90 < 50) * 1
+    yield "large disc", np.pad(np.hypot(*np.mgrid[-90:91, -90:91]) < 90, 3) * 1
+    for i in range(80):
+        shape = rng.integers(1, (7, 40)[i % 2], 2)
+        yield "random %d" % i, rng.integers(0, 6, shape) if i % 3 else blob2d.blob_label(rng.random(shape) > 0.4)
+
+
+@needs_core
+def test_features_of_label_images(monkeypatch):
+    for name, labels in _label_images():
+        for form in (labels.astype(np.int32), np.asfortranarray(labels.astype(np.int64)), labels.astype(np.uint32)[::-1, ::-1]):
+            got, route, want, _ = _both(monkeypatch, lambda a=form: blob2d.blob_features(a, spacing=0.7))
+            assert route == ("native" if labels.any() else None), name
+            _same_features(got, want)
+
+
+@needs_core
+def test_features_of_chosen_and_of_overlapping_regions(monkeypatch):
+    rng = np.random.default_rng(2)
+    labels = np.array([[2, 0, 9, 9], [2, 0, 9, 5_000_000], [5, 5, 0, 0]])
+    for form in (labels, np.minimum(labels, 11)):
+        for only in ([9], [5, int(form.max())], [], 2):
+            got, _, want, _ = _both(monkeypatch, lambda a=form, o=only: blob2d.blob_features(a, only=o))
+            _same_features(got, want)
+    masks = [rng.random((20, 30)) > t for t in (0.2, 0.5, 0.9, 2.0, 0.7)]          # the fourth is empty
+    for regions in (masks, np.array(masks)):
+        for only in (None, [5, 1]):
+            got, route, want, _ = _both(monkeypatch, lambda a=regions, o=only: blob2d.blob_features(a, only=o))
+            assert route == "native"
+            _same_features(got, want)
+
+
+@needs_core
+@pytest.mark.parametrize("feature", ["circularity", "touches_border", "holes", "major"])
+def test_choice_by_a_feature(monkeypatch, feature):
+    for _, labels in _label_images():
+        got, _, want, _ = _both(monkeypatch, lambda a=labels: blob2d.blob_select(a, feature, 0.5))
+        np.testing.assert_array_equal(got, want)
+
+
+@needs_core
+def test_a_million_regions_of_one_pixel(monkeypatch):
+    monkeypatch.setenv("FULLSEYE_KERNELS_BACKEND", "native")
+    labels = np.zeros((2000, 2000), np.int32)
+    labels[::2, ::2] = np.arange(1, 1_000_001).reshape(1000, 1000)
+    f = blob2d.blob_features(labels)
+    monkeypatch.setenv("FULLSEYE_KERNELS_BACKEND", "python")
+    one = blob2d.blob_features(np.pad(np.ones((1, 1), np.int32), 1))
+    assert f["n"] == 1_000_000
+    np.testing.assert_array_equal(f["label"], np.arange(1, 1_000_001))
+    rows, cols = np.divmod(np.arange(1_000_000), 1000)
+    np.testing.assert_array_equal(f["row"], 2.0 * rows)
+    np.testing.assert_array_equal(f["bbox_c1"], 2 * cols + 1)
+    np.testing.assert_array_equal(f["touches_border"], (rows == 0) | (cols == 0))
+    for k in ("area", "holes", "perimeter", "major", "minor", "angle", "solidity", "extent", "circularity"):
+        assert np.ptp(f[k]) == 0 and f[k][0] == pytest.approx(one[k][0], rel=2.3e-10), k
+
+
+@needs_core
+def test_runs_that_the_kernel_refuses(monkeypatch):
+    monkeypatch.setenv("FULLSEYE_KERNELS_BACKEND", "auto")
+    good = ([0, 0, 2], [1, 1, 0], [0, 4, 2], [3, 5, 6])
+    for kinds in ([np.int64] * 4, [np.int64] + [np.int32] * 3, [np.int32, np.int64, np.int32, np.int32]):
+        whole, _ = native_kernels.try_run_shapes(*(np.array(a, k) for a, k in zip(good, kinds, strict=True)), (4, 6))
+        assert whole[:, 0].tolist() == [0, 2] and whole[:, 5].tolist() == [4, 4]
+    for bad in (([0, 0, 2], [1, 1, 0], [0, 3, 2], [3, 5, 6]), ([2, 0, 0], *good[1:]), ([0, 0, 2], [1, 1, 4], *good[2:]),
+                (*good[:3], [3, 5, 7]), (*good[:3], [0, 5, 6]), ([-1, 0, 2], *good[1:]), (*good[:3], [3, 5])):
+        assert native_kernels.try_run_shapes(*bad, (4, 6)) is None, bad
+
+
 # ------------------------------------------------------------------ without the core
 
 def test_without_a_core_python_runs_and_the_reason_is_recorded(monkeypatch):
@@ -456,3 +556,35 @@ def test_c_camera_gives_the_numbers_of_python(monkeypatch):
             _near(g, w, 1.0)
         xd[3] = np.nan
         assert lib.fsk_undistort_points(ptr(dist), long(30), long(30), ptr(xd), ptr(yd), ptr(x), ptr(y)) == -4
+
+
+def test_c_shapes_of_regions(monkeypatch):
+    """Set FULLSEYE_KERNELS_LIB to the built fullseye_kernels_capi library."""
+    import ctypes
+    import os
+    path = os.environ.get("FULLSEYE_KERNELS_LIB")
+    if not path:
+        pytest.skip("FULLSEYE_KERNELS_LIB is not set")
+    lib, long = ctypes.CDLL(path), ctypes.c_int64
+    ptr = lambda x: x.ctypes.data_as(ctypes.c_void_p)  # noqa: E731
+    monkeypatch.setenv("FULLSEYE_KERNELS_BACKEND", "python")
+    for name, labels in _label_images():
+        if labels.max() > 4 * labels.size:
+            continue
+        labels = np.ascontiguousarray(labels, np.int32)
+        want = blob2d.blob_features(labels)
+        n, found = want["n"], np.full(1, -7, np.int64)
+        whole, real = np.empty((n + 2, 9), np.int64), np.empty((n + 2, 10))
+        size = (long(labels.shape[0]), long(labels.shape[1]))
+        assert lib.fsk_label_shapes(ptr(labels), *size, long(n + 2), ptr(whole), ptr(real), ptr(found)) == 0 and found[0] == n, name
+        for i, k in ((0, "label"), (1, "bbox_r0"), (4, "bbox_c1"), (6, "holes")):
+            np.testing.assert_array_equal(whole[:n, i], want[k], err_msg=name)
+        for i, k in ((0, "row"), (5, "perimeter"), (6, "major"), (8, "angle")):
+            np.testing.assert_allclose(real[:n, i], want[k], rtol=2.3e-10, err_msg=name)
+        if n:                                                       # too little room: the count says how much is needed
+            found[0] = -7
+            assert lib.fsk_label_shapes(ptr(labels), *size, long(n - 1), ptr(whole), ptr(real), ptr(found)) == -2 and found[0] == n
+    runs = [np.array(a, np.int64) for a in ([0, 0, 2], [1, 1, 0], [0, 4, 2], [3, 5, 6])]
+    call = lambda k: lib.fsk_run_shapes(long(3), *map(ptr, runs), long(4), long(k), long(2), ptr(whole), ptr(real), ptr(found))  # noqa: E731
+    whole, real = np.empty((2, 9), np.int64), np.empty((2, 10))
+    assert call(6) == 0 and whole[:, 5].tolist() == [4, 4] and call(5) == -3

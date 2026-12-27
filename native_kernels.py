@@ -25,6 +25,8 @@ MIN_WORK = {
     "project_points": 1,       # points
     "undistort_points": 1,     # points
     "calibration_residuals": 1,  # observed points
+    "label_shapes": 1,         # pixels
+    "run_shapes": 1,           # runs
 }
 
 
@@ -184,5 +186,36 @@ def try_calibration_residuals(problem, want_jac):
     return (r, J) if want_jac else r
 
 
-__all__ = ["MIN_WORK", "ON_REQUEST", "try_ball_flight", "try_calibration_residuals", "try_project_points",
-           "try_raster_mesh", "try_undistort_points"]
+def try_label_shapes(labels, highest, chosen=None):
+    """Shapes of the regions of an int32 label image: two arrays, a row per region that is there, in the order of the labels.
+
+    Integers: number, bbox_r0, bbox_c0, bbox_r1, bbox_c1, area, holes, parts, hull pixels. Reals: row, col, moments per pixel (columns,
+    rows, mixed), perimeter, major, minor, angle, eccentricity. ``chosen``: only these labels. None = run the Python code.
+    """
+    function, mode = _kernel("label_shapes", labels.size)
+    if function is None:
+        return None
+    wanted = None
+    if chosen is not None:
+        wanted = np.zeros(highest + 1, bool)
+        wanted[list(chosen)] = True
+    used, table = _run("label_shapes", function, mode, np.ascontiguousarray(labels), int(highest), wanted, bits=False)
+    return table if used else None
+
+
+def try_run_shapes(region, row, start, end, shape):
+    """As :func:`try_label_shapes`, for runs sorted by region (from 0), row and start; nothing is copied when ``region``
+    is int64 and the other three are all int32 or all int64 (as in ``objruns.RegionRuns``)."""
+    function, mode = _kernel("run_shapes", len(region))
+    if function is None:
+        return None
+    lines = [np.asarray(a) for a in (row, start, end)]
+    kind = np.int32 if all(a.dtype == np.int32 for a in lines) else np.int64
+    lines = tuple(np.ascontiguousarray(a, kind) for a in lines)
+    used, table = _run("run_shapes", function, mode, np.ascontiguousarray(region, np.int64), lines, (int(shape[0]), int(shape[1])), bits=False)
+    return table if used else None
+
+
+__all__ = ["MIN_WORK", "ON_REQUEST", "try_ball_flight", "try_calibration_residuals", "try_label_shapes",
+           "try_project_points",
+           "try_raster_mesh", "try_run_shapes", "try_undistort_points"]

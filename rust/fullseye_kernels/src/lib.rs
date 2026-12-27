@@ -11,6 +11,7 @@
 pub mod camera;
 pub mod flight;
 pub mod raster;
+pub mod regions;
 
 use std::fmt;
 

@@ -95,6 +95,41 @@ int32_t fsk_undistort_points(
     double *x,
     double *y);
 
+/* Measures the regions of a label image (height * width, 0 = background, no label above 4 * height * width).
+ *
+ * One row for each label that is there, in rising order. integers, 9 a row: label, first row, first column, end row,
+ * end column (behind the last), area, holes, parts, pixels of the convex hull. reals, 10 a row: mean row, mean column,
+ * second moments per pixel of the columns, of the rows and mixed, perimeter (Crofton), long axis, short axis, angle of the
+ * long axis (radians, from the columns towards the rows), eccentricity. capacity: rows that both have room for.
+ * found: number of regions; when it is above capacity the result is FSK_E_SIZE and nothing else is written.
+ *
+ * Every pointer is null or valid for the stated number of values, and the outputs overlap nothing. */
+int32_t fsk_label_shapes(
+    const int32_t *labels,
+    int64_t height,
+    int64_t width,
+    int64_t capacity,
+    int64_t *integers,
+    double *reals,
+    int64_t *found);
+
+/* As fsk_label_shapes for count runs: run i covers the columns start[i] to end[i] - 1 of row row[i] and belongs to
+ * region region[i]. Sorted by region, row and start; runs of a row do not touch. Regions may overlap each other.
+ *
+ * Every pointer is null or valid for the stated number of values, and the outputs overlap nothing. */
+int32_t fsk_run_shapes(
+    int64_t count,
+    const int64_t *region,
+    const int64_t *row,
+    const int64_t *start,
+    const int64_t *end,
+    int64_t height,
+    int64_t width,
+    int64_t capacity,
+    int64_t *integers,
+    double *reals,
+    int64_t *found);
+
 #ifdef __cplusplus
 }
 #endif

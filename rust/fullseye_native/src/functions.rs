@@ -6,10 +6,10 @@
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
-use fullseye_kernels::{camera, flight, raster, Error};
+use fullseye_kernels::{camera, flight, raster, regions, Error};
 use numpy::{
-    PyReadonlyArray1, PyReadonlyArray2, PyReadwriteArray1, PyReadwriteArray2, PyReadwriteArray3,
-    PyUntypedArrayMethods,
+    PyArray1, PyArray2, PyArrayMethods, PyReadonlyArray1, PyReadonlyArray2, PyReadwriteArray1,
+    PyReadwriteArray2, PyReadwriteArray3, PyUntypedArrayMethods,
 };
 use pyo3::exceptions::{PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
@@ -246,6 +246,84 @@ fn calibration_residuals(
     run(py, move |go_on| problem.residuals(r, j, go_on))
 }
 
+type Table<'py> = (Bound<'py, PyArray2<i64>>, Bound<'py, PyArray2<f64>>);
+
+/// One row per region: (number, first row, first column, end row, end column, area, holes, parts, hull pixels) and
+/// (row, column, moments of columns, rows, mixed, perimeter, major, minor, angle, eccentricity).
+fn table<'py>(py: Python<'py>, shapes: &[regions::Shape]) -> PyResult<Table<'py>> {
+    let whole: Vec<i64> = shapes.iter().flat_map(regions::Shape::integers).collect();
+    let real: Vec<f64> = shapes.iter().flat_map(regions::Shape::reals).collect();
+    let n = shapes.len();
+    Ok((
+        PyArray1::from_vec(py, whole).reshape([n, regions::INTEGERS])?,
+        PyArray1::from_vec(py, real).reshape([n, regions::REALS])?,
+    ))
+}
+
+/// Shapes of the regions of a label image; `wanted[label]` chooses labels.
+#[pyfunction]
+fn label_shapes<'py>(
+    py: Python<'py>,
+    labels: PyReadonlyArray2<'py, i32>,
+    highest: usize,
+    wanted: Option<PyReadonlyArray1<'py, bool>>,
+) -> PyResult<Table<'py>> {
+    let (height, width) = (labels.shape()[0], labels.shape()[1]);
+    let pixels = labels.as_slice()?;
+    let wanted = wanted.as_ref().map(|w| w.as_slice()).transpose()?;
+    let mut shapes = Vec::new();
+    let out = &mut shapes;
+    run(py, move |go_on| {
+        *out = regions::measure_labels(pixels, height, width, highest, wanted, go_on)?;
+        Ok(())
+    })?;
+    table(py, &shapes)
+}
+
+/// Shapes of regions that are given as runs, sorted by region, row and start; `lines` = (row, start, end), all int32 or
+/// all int64. The arrays are read where they are.
+#[pyfunction]
+fn run_shapes<'py>(
+    py: Python<'py>,
+    region: PyReadonlyArray1<'py, i64>,
+    lines: Lines<'py>,
+    size: (usize, usize),
+) -> PyResult<Table<'py>> {
+    match &lines {
+        Lines::Small(row, start, end) => shapes_of(py, &region, (row, start, end), size),
+        Lines::Large(row, start, end) => shapes_of(py, &region, (row, start, end), size),
+    }
+}
+
+type Line<'py, T> = PyReadonlyArray1<'py, T>;
+
+#[derive(FromPyObject)]
+enum Lines<'py> {
+    Small(Line<'py, i32>, Line<'py, i32>, Line<'py, i32>),
+    Large(Line<'py, i64>, Line<'py, i64>, Line<'py, i64>),
+}
+
+fn shapes_of<'py, T: numpy::Element + Copy + Into<i64> + Sync>(
+    py: Python<'py>,
+    region: &Line<'py, i64>,
+    (row, start, end): (&Line<'py, T>, &Line<'py, T>, &Line<'py, T>),
+    size: (usize, usize),
+) -> PyResult<Table<'py>> {
+    let runs = regions::Runs {
+        region: region.as_slice()?,
+        row: row.as_slice()?,
+        start: start.as_slice()?,
+        end: end.as_slice()?,
+    };
+    let mut shapes = Vec::new();
+    let out = &mut shapes;
+    run(py, move |go_on| {
+        *out = regions::measure_runs(&runs, size.0, size.1, go_on)?;
+        Ok(())
+    })?;
+    table(py, &shapes)
+}
+
 /// Adds the kernels and the tuple of their names, `KERNELS`.
 pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(raster_mesh, m)?)?;
@@ -253,6 +331,8 @@ pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(project_points, m)?)?;
     m.add_function(wrap_pyfunction!(undistort_points, m)?)?;
     m.add_function(wrap_pyfunction!(calibration_residuals, m)?)?;
+    m.add_function(wrap_pyfunction!(label_shapes, m)?)?;
+    m.add_function(wrap_pyfunction!(run_shapes, m)?)?;
     m.add(
         "KERNELS",
         (
@@ -261,6 +341,8 @@ pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
             "project_points",
             "undistort_points",
             "calibration_residuals",
+            "label_shapes",
+            "run_shapes",
         ),
     )
 }

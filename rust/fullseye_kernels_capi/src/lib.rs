@@ -8,7 +8,7 @@
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
-use fullseye_kernels::{camera, flight, raster, Error};
+use fullseye_kernels::{camera, flight, raster, regions, Error};
 
 /// The function did its work.
 pub const FSK_OK: i32 = 0;
@@ -301,5 +301,110 @@ pub unsafe extern "C" fn fsk_undistort_points(
         let mut lens = [0.0; 5];
         lens.copy_from_slice(d);
         camera::undistort(&lens, steps, from, to, &mut || true).map_err(code)
+    })
+}
+
+/// Writes the rows of the regions, if there is room, and always their number.
+///
+/// # Safety
+/// `integers` and `reals` are null or valid for `capacity` rows of 9 and 10 values, `found` for one value.
+unsafe fn give(
+    shapes: &[regions::Shape],
+    capacity: i64,
+    integers: *mut i64,
+    reals: *mut f64,
+    found: *mut i64,
+) -> Result<(), i32> {
+    // SAFETY: the sizes are those that the caller promises.
+    let (count, integers, reals) = unsafe {
+        let whole = output(integers, size(&[capacity, regions::INTEGERS as i64])?)?;
+        (
+            output(found, 1)?,
+            whole,
+            output(reals, size(&[capacity, regions::REALS as i64])?)?,
+        )
+    };
+    count[0] = shapes.len() as i64;
+    if integers.len() / regions::INTEGERS < shapes.len() {
+        return Err(FSK_E_SIZE);
+    }
+    for (shape, row) in shapes
+        .iter()
+        .zip(integers.chunks_exact_mut(regions::INTEGERS))
+    {
+        row.copy_from_slice(&shape.integers());
+    }
+    for (shape, row) in shapes.iter().zip(reals.chunks_exact_mut(regions::REALS)) {
+        row.copy_from_slice(&shape.reals());
+    }
+    Ok(())
+}
+
+/// Measures the regions of a label image (height * width, 0 = background, no label above 4 * height * width).
+///
+/// One row for each label that is there, in rising order. `integers`, 9 a row: label, first row, first column, end row,
+/// end column (behind the last), area, holes, parts, pixels of the convex hull. `reals`, 10 a row: mean row, mean column,
+/// second moments per pixel of the columns, of the rows and mixed, perimeter (Crofton), long axis, short axis, angle of the
+/// long axis (radians, from the columns towards the rows), eccentricity. `capacity`: rows that both have room for.
+/// `found`: number of regions; when it is above `capacity` the result is FSK_E_SIZE and nothing else is written.
+///
+/// # Safety
+/// Every pointer is null or valid for the stated number of values, and the outputs overlap nothing.
+#[no_mangle]
+pub unsafe extern "C" fn fsk_label_shapes(
+    labels: *const i32,
+    height: i64,
+    width: i64,
+    capacity: i64,
+    integers: *mut i64,
+    reals: *mut f64,
+    found: *mut i64,
+) -> i32 {
+    finish(|| {
+        // SAFETY: the sizes are those that the caller promises.
+        let labels = unsafe { input(labels, size(&[height, width])?)? };
+        let highest = labels.iter().copied().max().unwrap_or(0).max(0) as usize;
+        let sides = (height as usize, width as usize);
+        let shapes = regions::measure_labels(labels, sides.0, sides.1, highest, None, &mut || true)
+            .map_err(code)?;
+        // SAFETY: as above.
+        unsafe { give(&shapes, capacity, integers, reals, found) }
+    })
+}
+
+/// As fsk_label_shapes for `count` runs: run i covers the columns `start[i]` to `end[i] - 1` of row `row[i]` and belongs to
+/// region `region[i]`. Sorted by region, row and start; runs of a row do not touch. Regions may overlap each other.
+///
+/// # Safety
+/// Every pointer is null or valid for the stated number of values, and the outputs overlap nothing.
+#[no_mangle]
+pub unsafe extern "C" fn fsk_run_shapes(
+    count: i64,
+    region: *const i64,
+    row: *const i64,
+    start: *const i64,
+    end: *const i64,
+    height: i64,
+    width: i64,
+    capacity: i64,
+    integers: *mut i64,
+    reals: *mut f64,
+    found: *mut i64,
+) -> i32 {
+    finish(|| {
+        let n = size(&[count])?;
+        let sides = (size(&[height])?, size(&[width])?);
+        // SAFETY: the sizes are those that the caller promises.
+        let runs = unsafe {
+            regions::Runs {
+                region: input(region, n)?,
+                row: input(row, n)?,
+                start: input(start, n)?,
+                end: input(end, n)?,
+            }
+        };
+        let shapes = regions::measure_runs(&runs, sides.0, sides.1, &mut || true).map_err(code)?;
+        // SAFETY: as above.
+        unsafe { give(&shapes, capacity, integers, reals, found) }
     })
 }

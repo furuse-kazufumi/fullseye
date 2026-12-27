@@ -89,6 +89,8 @@ from backend_safe import require_int_param
 from geompred import _area_ring, _clicked, _finite, _how, _is_box, _pick, points_in_polygon
 from lazy_scipy import ndimage
 
+import native_kernels
+
 __all__ = [
     "blob_label", "blob_features", "blob_select", "blob_select_largest",
     "blob_region", "blob_boundaries", "blob_overlay",
@@ -389,6 +391,43 @@ def _chosen_labels(only: Any, present: np.ndarray, op: str) -> set:
     return chosen
 
 
+def _native_shapes(lab, highest: int, several, source_labels, chosen):
+    """The measurements of all regions by the native kernel, or ``None`` (then the Python loop measures them)."""
+    if several is None:
+        if chosen is not None and source_labels is not None:
+            chosen = np.searchsorted(source_labels, sorted(chosen)) + 1
+        return native_kernels.try_label_shapes(lab, highest, chosen)
+    runs = (several.elem, several.row, several.start, several.end)
+    if chosen is not None:
+        keep = np.isin(several.elem + 1, list(chosen))
+        runs = tuple(a[keep] for a in runs)
+    return native_kernels.try_run_shapes(*runs, several.shape)
+
+
+def _features_of(table, source_labels, sp: float, shape, from_zero: bool, out: dict) -> dict:
+    """The columns of :func:`blob_features` from the table of the native kernel."""
+    number, r0, c0, r1, c1, count, holes, _, hull = table[0].T
+    row, col, _, _, _, perimeter, major, minor, angle, eccentricity = table[1].T
+    area = count.astype(np.float64)
+    if from_zero:
+        number = number + 1
+    elif source_labels is not None:
+        number = source_labels[number - 1]
+    columns = {
+        "label": number, "area": area * sp * sp, "row": row, "col": col, "bbox_r0": r0, "bbox_c0": c0, "bbox_r1": r1, "bbox_c1": c1,
+        "perimeter": perimeter * sp, "equiv_diameter": 2.0 * np.sqrt(area / math.pi) * sp, "major": major * sp, "minor": minor * sp,
+        "angle": angle, "eccentricity": eccentricity,
+        "circularity": np.minimum(1.0, 4.0 * math.pi * area / (perimeter * perimeter)),
+        "extent": area / ((r1 - r0) * (c1 - c0)).astype(np.float64), "solidity": area / hull, "holes": holes,
+        "touches_border": (r0 == 0) | (c0 == 0) | (r1 == shape[0]) | (c1 == shape[1]),
+    }
+    whole = {"label", "holes", "bbox_r0", "bbox_c0", "bbox_r1", "bbox_c1"}
+    for k in FEATURE_KEYS:
+        out[k] = np.array(columns[k], bool if k == "touches_border" else np.int32 if k in whole else np.float64)
+    out["n"] = len(area)
+    return out
+
+
 def blob_features(labels: Any, spacing: float = 1.0, only: Any = None) -> dict:
     """物体ごとの形の特徴量を、**鍵ごとに 1 本の配列**で返す。
 
@@ -472,6 +511,10 @@ def blob_features(labels: Any, spacing: float = 1.0, only: Any = None) -> dict:
             out[k] = np.zeros(0, np.int32)
         out["touches_border"] = np.zeros(0, bool)
         return out
+
+    table = _native_shapes(lab, n, several, source_labels, chosen)
+    if table is not None:
+        return _features_of(table, source_labels, sp, (h, w), several is not None, out)
 
     objs = ndimage.find_objects(lab) if several is None else [None] * several.count
     cols: dict = {k: [] for k in FEATURE_KEYS}
@@ -581,6 +624,10 @@ def _selection_feature(lab: np.ndarray, feature: str, spacing: float):
     output_labels = labels if source_labels is None else source_labels[labels - 1]
     if feature == "area":
         return output_labels, counts[labels].astype(np.float64) * spacing * spacing
+    if len(labels):
+        table = native_kernels.try_label_shapes(dense, max_label)
+        if table is not None:
+            return output_labels, _features_of(table, source_labels, spacing, lab.shape, False, {})[feature]
     if feature == "touches_border":
         h, w = lab.shape
         boxes = ndimage.find_objects(dense)
