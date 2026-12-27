@@ -55,6 +55,7 @@ mod simplify_line;
 mod solid_cells;
 mod splat;
 mod spline_basis;
+mod symbol;
 mod text_rows;
 mod thin_plate;
 mod unwrap_phase;
@@ -901,6 +902,38 @@ const KERNELS: &[Entry] = &[
             need(w.lists.iter().all(|l| l.len() == height * width))?;
             need(out.len() == height * width)?;
             unwrap_phase::kernel(w.lists[0], height, width, out);
+            Ok(())
+        },
+    },
+    // starts and ends of bars, or cells and one value; homography (3 x 3); four numbers of the symbol; height, width, places in
+    // a pixel along one side, width of the cells (0: bars)
+    Entry {
+        name: "symbol",
+        takes: (4, 4),
+        finite: true,
+        kernel: |w, out| {
+            let (l, width, ss, across) = (w.lists, w.count(1)?, w.count(2)?, w.count(3)?);
+            need(l[2].len() == 9 && l[3].len() == 4 && width > 0 && (1..=64).contains(&ss))?;
+            need(out.len() == product(&[w.count(0)?, width])? && !l[0].is_empty())?;
+            let numbers = [l[3][0], l[3][1], l[3][2], l[3][3]];
+            let symbol = if across == 0 {
+                need(l[0].len() == l[1].len())?;
+                symbol::Symbol::Bars {
+                    starts: l[0],
+                    ends: l[1],
+                    numbers,
+                }
+            } else {
+                need(l[0].len() % across == 0)?;
+                symbol::Symbol::Cells {
+                    cells: l[0],
+                    width: across,
+                    numbers,
+                }
+            };
+            if !symbol::kernel(&symbol, l[2], width, ss, out) {
+                return Err(Error::Number);
+            }
             Ok(())
         },
     },

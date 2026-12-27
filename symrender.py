@@ -26,6 +26,7 @@ The symbol plane is in module units ``(u, v)``; ``homography`` maps ``[u, v, 1]`
 """
 from __future__ import annotations
 
+import native_kernels
 import numpy as np
 from backend_safe import require_int_param
 
@@ -176,6 +177,13 @@ def _coverage(table, Hinv, height, width, ss):
     """Dark part of each pixel: ``ss`` x ``ss`` places in it, sent through ``Hinv`` to the plane of the symbol.
 
     A few rows at a time: the picture as a whole needs many large arrays."""
+    kind, first, *second, numbers = table
+    across = 0 if kind == "bars" else first.shape[1]
+    numbers = [-1.0 if n is None else n for n in numbers]
+    found = native_kernels.try_lists("symbol", [first, second[0] if second else [0.0], Hinv, numbers],
+                                     [height, width, ss, across], (height, width))
+    if found is not None:
+        return found
     sub = (np.arange(ss) + 0.5) / ss - 0.5
     x = (np.arange(width)[:, None] + sub).reshape(1, -1)
     out = np.empty((height, width))

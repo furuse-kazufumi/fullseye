@@ -1373,3 +1373,25 @@ def test_pictures_with_steps_and_equal_values_give_the_python_answer(monkeypatch
         else:
             np.testing.assert_array_equal(got, want, err_msg=str(i))
     assert used > 150
+
+
+@needs_core
+def test_symbols_are_drawn_bit_by_bit_as_in_python(monkeypatch):
+    import barcode1d
+    import qrsym
+    import symrender
+    rng = np.random.default_rng(3)
+    symbols = [qrsym.qr_encode("HELLO 123"), rng.random((14, 20)) > 0.5, barcode1d.encode_barcode1d("ABC123")]
+    used = 0
+    for i in range(90):
+        settings = {"module_px": rng.uniform(1, 6), "rotate_deg": rng.choice([0, 45, 90, rng.uniform(0, 360)]),
+                    "tilt_deg": rng.choice([0, 30]), "ink_gain": rng.choice([0, 0.2, -0.2]), "supersample": 1 + i % 5,
+                    "offset_px": (0.5 * (i % 2), 0.0), "dot": 0.7 if i % 4 == 0 and i % 3 < 2 else None}
+        answers = []
+        for backend in ("python", "auto"):
+            monkeypatch.setenv("FULLSEYE_KERNELS_BACKEND", backend)
+            native_filters.clear_native_routes()
+            answers.append(symrender.render_symbol(symbols[i % 3], **settings))
+        used += "native" in [r["route"] for r in native_filters.native_routes()]
+        np.testing.assert_array_equal(answers[1], answers[0], err_msg=str(i))
+    assert used > 80
