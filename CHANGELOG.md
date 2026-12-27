@@ -81,6 +81,13 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   loss of 0.58 to 0.62 (test accuracy 75.5 to 77.2 %), 10000 steps at 0.32 to 0.40 (82.5 to 85.8 %). The weights
   and the default number of steps are the same as before.
 
+### Text that needs shaping, drawn without libraqm, warns
+
+- When the given (or the first) font holds the letters, text that needs shaping (Arabic, Indic, ...) is still drawn
+  letter by letter without libraqm, as in 1.3.3, and `measure_text` returns the width of the unjoined letters
+  (about +45 % for Arabic, +13 % for Hindi). This now warns (`RuntimeWarning`) with how to get libraqm; the picture
+  and the width are the same as before, and nothing is refused.
+
 ## 1.3.5 — 2026-12-27
 
 ### Defaults that changed since 1.3.4
