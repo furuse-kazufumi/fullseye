@@ -15,6 +15,16 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   before, 0.00 % now; the first particle is 0.72 % behind `ritter_dam_break`'s `lead_particle` before, 0.88 % now (400
   particles: 2.15 % before, 1.07 % now). Pass `kappa=1.3` for the old values.
 
+### `patchbank_score`: a bright or dark defect is scored, not refused
+
+- The check for a wrong pixel scale looked at the minimum and maximum, so one white scratch on a quiet surface was refused
+  as "a different pixel scale". It now compares the image as a whole with the good ones: 100 quantiles of the absolute
+  value, refused when more than half are over 8 times or under 1/64 of theirs. Defects of 0.01 to 30 % of the area at any
+  8-bit value are scored; 0..1 against 0..255 and 8 against 12 or 16 bit are refused, with a defect in the image too.
+- Newly refused: a float picture divided by 255 when the good ones reach down to 0 (it was scored without a word).
+- `patchbank_fit` keeps `input_quantiles` in the model. A model saved before has only its range: there, more than half of the
+  pixels must lie outside it.
+
 ### Fitting
 
 - `fit_cone` also tries start values that solve for the position of the axis, not only its
