@@ -311,10 +311,14 @@ def test_limits_and_feature_angle_do_something():
     kept = M.soft_solid_mesh(s, 2.5)
     rim = lambda m: np.abs(np.linalg.norm(m["nodes"][np.abs(m["nodes"][:, 2]) < 1e-9][:, :2], axis=1) - 5).min()
     assert rim(kept) < 0.01                                          # corners on the sharp rim
-    with pytest.raises(ValueError):                                  # rim not kept: volume lost or triangles folded over it
-        lost = M.soft_solid_mesh(s, 2.5, feature_angle_deg=120.0)
-        if abs(lost["quality"]["volume_error"]) > abs(kept["quality"]["volume_error"]):
-            raise ValueError("a worse mesh without the rim")
+    assert kept["quality"]["follows_surface"]
+    try:                                                             # rim not kept: refused, or it says that it leaves the surface
+        with pytest.warns(UserWarning, match="leaves the surface"):
+            lost = M.soft_solid_mesh(s, 2.5, feature_angle_deg=120.0)
+    except ValueError:
+        pass
+    else:
+        assert not lost["quality"]["follows_surface"] and rim(lost) > 0.01
     with pytest.raises(ValueError, match="volume"):
         M.soft_solid_mesh(s, 2.5, max_volume_error=1e-7)
     m = M.soft_box_mesh((10, 10, 10), (1, 1, 1))

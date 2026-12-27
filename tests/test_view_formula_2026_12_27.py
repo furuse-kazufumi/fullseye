@@ -263,10 +263,15 @@ def test_the_window_from_python_the_command_line_and_mcp(desk, ai, tmp_path):
     (ai.root / "g.tex").write_text(r"\[ E = mc^2 \]", encoding="utf-8")
     result, text = ai.call("fullseye_show", path=str(ai.root / "g.tex"), kind="formula", window="mcp file")
     assert not result.get("isError"), text
-    for outside in ({"text": str(tmp_path / "f.tex")}, {"path": str(tmp_path / "f.tex")}):   # 名前を text で渡しても、外のファイルは開かない
-        with pytest.raises(ValueError) as caught:
-            ai.call("fullseye_show", kind="formula", **outside)
-        assert "mc" not in str(caught.value)
+    with pytest.raises(ValueError) as caught:
+        ai.call("fullseye_show", kind="formula", path=str(tmp_path / "f.tex"))
+    assert "mc" not in str(caught.value)
+    # 名前を text で渡しても、外のファイルは開かない。Windows の名前は式として読めず断られ、Linux の名前は文字のまま式になる
+    try:
+        said = str(ai.call("fullseye_show", kind="formula", text=str(tmp_path / "f.tex")))
+    except ValueError as refused:
+        said = str(refused)
+    assert "mc" not in said.replace(str(tmp_path), "") and "m c^" not in said
 
 
 def test_the_viewer_starts_without_the_parts_for_formulas():
