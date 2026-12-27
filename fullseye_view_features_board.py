@@ -10,6 +10,7 @@ import math
 from types import SimpleNamespace
 
 import fullseye_view_conditions as conditions
+import fullseye_view_mt as mt
 import studio_theme
 from fullseye_view_conditions import HIGH, LOW, MIDDLE, NEW, Grip
 from fullseye_view_features_words import word
@@ -48,6 +49,22 @@ def parts(QtWidgets, QtGui, QtCore, colour):
 
     def place(model, key, box, value):
         return box.left() + round(model.part_of(key, value) * (box.width() - 1))
+
+    def draw_samples(pen, box, model, key):
+        """Where the samples lie: a good one is a tick from the top, a bad one a small cross at the foot, so that no colour is needed to tell them."""
+        if not model.samples:
+            return
+        values, row = model.value(key), {n: i for i, n in enumerate(model.numbers.tolist())}
+        pen.save()
+        for keep in (True, False):
+            pen.setPen(QtGui.QPen(colour("text"), 1))
+            for x in sorted({place(model, key, box, float(values[row[n]])) for n, k in model.samples.items() if k is keep and n in row and math.isfinite(values[row[n]])}):
+                if keep:
+                    pen.drawLine(x, box.top(), x, box.top() + 5)
+                else:
+                    pen.drawLine(x - 2, box.bottom() - 4, x + 2, box.bottom())
+                    pen.drawLine(x + 2, box.bottom() - 4, x - 2, box.bottom())
+        pen.restore()
 
     def draw_span(pen, box, model, key, span, hot="", limits=False):
         """The taken part of a histogram with its grips. The condition: a filled grip at the foot; the limits: a red dotted line with an open one on
@@ -415,10 +432,20 @@ def parts(QtWidgets, QtGui, QtCore, colour):
             self.area.setWidget(self.body)
             outer.addWidget(self.area)
             foot = QtWidgets.QHBoxLayout()
+            self.best = tool(self, word("Ranges from samples"), word("ranges tip"), self.optimize, True)
+            self.cost = QtWidgets.QSpinBox(self)
+            self.cost.setRange(1, 100)
+            self.cost.setValue(5)
+            self.cost.setPrefix(word("miss") + " × ")
+            self.cost.setToolTip(word("cost tip"))
+            self.cost.setAccessibleName(word("cost tip"))
+            self.job, self.clock = None, QtCore.QTimer(self)
+            self.clock.setInterval(100)
+            self.clock.timeout.connect(self.look_at_job)
             self.more = tool(self, "＋ " + word("Add a row"), word("Add a row"), lambda: self.act(lambda b: b.add(self.model)), True)
             self.ask = tool(self, "", word("Mark regions with K (keep) and X (drop), then ask"), self.propose, True)
             self.copy = tool(self, word("Copy the condition"), word("Copy the condition"), lambda: pane._copy_and_say("condition"), True)
-            for one in (self.more, self.ask, self.copy):
+            for one in (self.more, self.ask, self.best, self.cost, self.copy):
                 foot.addWidget(one)
             foot.addStretch(1)
             outer.addLayout(foot)
@@ -434,6 +461,9 @@ def parts(QtWidgets, QtGui, QtCore, colour):
             offer.addWidget(tool(self, "×", word("Dismiss"), self.dismiss))
             outer.addWidget(self.offer)
             self.offer.hide()
+            self.count = QtWidgets.QLabel(self)                  # what the condition does to the samples, at any time
+            self.count.setWordWrap(True)
+            outer.addWidget(self.count)
             self.hint = QtWidgets.QLabel(self)
             self.hint.setWordWrap(True)
             self.hint.setStyleSheet(studio_theme.fill("color: {muted};"))
@@ -489,6 +519,13 @@ def parts(QtWidgets, QtGui, QtCore, colour):
             self.ask.setText(word("From samples: {keep} to keep, {drop} to drop").format(keep=keep, drop=len(model.samples) - keep))
             there = bool(conditions.proposers())
             self.ask.setEnabled(there and 0 < keep < len(model.samples))
+            counts = mt.sample_counts(model)
+            self.best.setVisible(mt.able())
+            self.cost.setVisible(mt.able())
+            self.best.setEnabled(self.job is not None or keep >= mt.GOOD_AT_LEAST and keep < len(model.samples))
+            self.count.setVisible(counts is not None)
+            if counts is not None:
+                self.count.setText(word("samples now").format(dropped=len(counts["dropped"]), good=counts["good"], missed=len(counts["missed"]), bad=counts["bad"]))
             self.fit()
 
         def narrow_below(self):
@@ -513,8 +550,64 @@ def parts(QtWidgets, QtGui, QtCore, colour):
             except (ValueError, ImportError) as exc:
                 self.pane.said.emit(str(exc))
 
+        def optimize(self):
+            """Compute the ranges beside the window; a second press stops it."""
+            if self.job is not None:
+                self.end_job()
+                self.pane.said.emit(word("stopped"))
+                return
+            try:
+                self.job = mt.Job(self.model, self.cost.value())
+            except ValueError as exc:
+                self.pane.said.emit(str(exc))
+                return
+            self.dismiss()
+            self.best.setText("■ " + word("Stop"))
+            self.clock.start()
+
+        def end_job(self):
+            job, self.job = self.job, None
+            self.clock.stop()
+            if job is not None and not job.done:
+                job.stop()
+            self.best.setText(word("Ranges from samples"))
+
+        def look_at_job(self):
+            job = self.job
+            if job is None or not job.done:
+                if job is not None and not job.fits(self.model):  # other samples or another table: nobody waits for this any more
+                    self.end_job()
+                    self.pane.said.emit(word("samples changed"))
+                return
+            self.end_job()
+            if not job.fits(self.model):
+                self.pane.said.emit(word("samples changed"))
+            elif job.error:
+                self.pane.said.emit(job.error)
+            else:
+                self.show_ranges(job.answer)
+
+        def show_ranges(self, answer):
+            """The answer in words. How it does on parts that it has not seen comes first; when that is not known, this is said."""
+            said = [word("held back").format(dropped=answer["held"][0], missed=answer["held"][1]) if answer["held"] else word("only the samples")]
+            if answer["advice"] == "none" or not answer["where"]:
+                said.append(word("cannot be told apart"))
+            elif answer["advice"] == "md":
+                said.append(word("distance is better"))
+            if answer["order"]:
+                said.append(word("useful order") + " " + ", ".join("%s %.1f dB" % (word(k), g) for k, g in answer["order"]))
+            if not answer["where"]:
+                self.proposal = None
+                self.offered.setText(" · ".join(said))
+                self.take.setEnabled(False)
+                self.offer.show()
+                return
+            found = conditions.judged(self.model, conditions.Proposal(answer["where"], note=" · ".join(said), sure=answer["sure"]))
+            self.show_proposal(found)
+
         def show_proposal(self, found):
             self.proposal = found
+            self.take.setEnabled(True)
             wrong = word("all samples right") if not found.wrong else "; ".join(filter(None, (
                 word("{n} to keep would go: {which}").format(n=len(found.lost), which=", ".join(map(str, found.lost[:8]))) if found.lost else "",
                 word("{n} to drop would stay: {which}").format(n=len(found.kept), which=", ".join(map(str, found.kept[:8]))) if found.kept else "")))
@@ -804,4 +897,4 @@ def parts(QtWidgets, QtGui, QtCore, colour):
             else:
                 super().keyPressEvent(event)
 
-    return SimpleNamespace(draw_bars=draw_bars, draw_span=draw_span, span_text=span_text, Bars=Bars, Board=Board, Names=Names, Hints=Hints, Closer=Closer, CURSORS=CURSORS)
+    return SimpleNamespace(draw_bars=draw_bars, draw_samples=draw_samples, draw_span=draw_span, span_text=span_text, Bars=Bars, Board=Board, Names=Names, Hints=Hints, Closer=Closer, CURSORS=CURSORS)

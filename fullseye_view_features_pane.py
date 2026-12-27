@@ -1097,6 +1097,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 if facts["log"]:
                     pen.drawText(x + 6, line, wide - 12, self.line, RIGHT, "log")
             board_parts.draw_bars(pen, box, facts)
+            board_parts.draw_samples(pen, box, model, key)
             hot, over_limits = ("", False) if self._hot[0] != key else self._hot[1:]
             board_parts.draw_span(pen, box, model, key, condition, "" if over_limits else hot)
             board_parts.draw_span(pen, box, model, key, limit, hot if over_limits else "", True)

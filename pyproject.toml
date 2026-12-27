@@ -235,7 +235,7 @@ py-modules = ["mtmethod", "objtable", "objruns", "objitems", "grouping", "contou
   "fullseye_diagram_format", "fullseye_diagram_model", "fullseye_diagram_pane",
   # fullseye_view_features_*: the window with the regions of a mask and the table of their features.
   # fullseye_view_conditions: the condition of that table, and every way to change it, without a window; _board draws them.
-  "fullseye_view_conditions", "fullseye_view_features_board", "fullseye_view_spoken", "fullseye_view_pattern", "fullseye_view_arrow",
+  "fullseye_view_conditions", "fullseye_view_features_board", "fullseye_view_spoken", "fullseye_view_pattern", "fullseye_view_arrow", "fullseye_view_mt",
   "fullseye_view_features_measure", "fullseye_view_features_model", "fullseye_view_features_pane", "fullseye_view_features_words",
   # fullseye_view_chart_*: histogram, hue, profile and scatter, linked with the picture window.
   "fullseye_view_chart_draw", "fullseye_view_chart_model", "fullseye_view_chart_pane", "fullseye_view_chart_words",

@@ -25,6 +25,13 @@ that lie completely in it; or those that do not overlap it. The table shows the 
 The same from programs: `windows("do", NAME, what="pattern rect 10,20,300,200 overlap")` and the option `pattern=` of `show`. The field takes 枠に重なる物 and "inside the area".
 Details: `docs/WINDOW_KINDS.md`.
 
+### Ranges from good and bad samples
+
+Regions window, "Build a condition": mark good regions (K) and bad ones (X), then "Ranges from samples". `mt_optimize` (Mahalanobis-Taguchi) runs beside the window and can
+be stopped; the condition it proposes appears as ranges in the histograms, where the samples are marked, too. Move an end, and the line below counts at once how many good
+samples are dropped and how many bad ones are missed. The answer gives the numbers on samples that were held back; with too few of them it says that nothing is known about
+new parts.
+
 ### A pinned window has an arrow in its icon
 
 The target of Fullseye in the title bar and in the task bar gets a red arrow while the window is pinned.

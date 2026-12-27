@@ -126,6 +126,18 @@ keep what overlaps it, what lies completely in it, or what does not overlap it. 
 A region that only stands beside the area, without a common pixel, does not overlap it. In a label image regions never overlap each other; with masks or lists of regions that
 do, every region is counted with all its pixels. The numbers are those of `object_table(regions, pattern=mask)`, and `object_select` takes the same condition.
 
+### Ranges from good and bad samples
+
+1. Select good regions and press `K`, select bad ones and press `X`: at least five good ones and one bad one. In the histograms a good sample is a tick from the top, a bad one
+   a cross at the foot.
+2. Open "Build a condition" and press "Ranges from samples". "miss × 5" says that a bad part that passes costs as much as five good ones thrown away. The window goes on
+   working; the button stops the calculation.
+3. "Use it" puts the ranges into the condition and the histograms. Move their ends with the mouse: the line below counts the good samples dropped and the bad ones missed.
+   Nothing changes your ranges until you ask again.
+
+The numbers in the answer are those of samples that were held back from the calculation. When there are too few for that, the answer says so. "The distance divides better"
+means that single ranges are not enough here: use `mt_optimize` and its distance. Position and direction of a region are not used.
+
 ### The next picture
 
 A condition, the limits, the selection and the order stay for the next result of the same kind: without a name, with a name that differs only in its number (`part_01`,

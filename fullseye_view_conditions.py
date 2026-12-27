@@ -435,7 +435,12 @@ def propose(model, by="samples"):
     if not good or not bad:
         raise ValueError("mark at least one region to keep and one to drop")
     found = PROPOSERS[by](model, good, bad)
-    found = found if isinstance(found, Proposal) else Proposal(str(found))
+    return judged(model, found if isinstance(found, Proposal) else Proposal(str(found)))
+
+
+def judged(model, found):
+    """The proposal *found* with what it does to the samples of the window."""
+    good, bad = ([n for n, keep in model.samples.items() if keep is want] for want in (True, False))
     condition = Condition(found.where, model.names)
     keep = condition.test(model.value, model.count, model.numbers)
     stays = dict(zip(model.numbers.tolist(), keep.tolist()))
