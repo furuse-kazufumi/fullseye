@@ -114,10 +114,28 @@ def _rot(w: np.ndarray, angle: np.ndarray) -> np.ndarray:
     return np.eye(3) + np.sin(a) * K + (1.0 - np.cos(a)) * (K @ K)
 
 
+def _open(value: Any, fill) -> np.ndarray:
+    """Numbers in which None ("no limit") becomes ``fill`` (infinity), for the computing side only."""
+    a = np.asarray(value, dtype=object)
+    none = np.equal(a, None).astype(bool)
+    return np.where(none, np.broadcast_to(fill, a.shape), np.where(none, 0.0, a).astype(float)) if none.any() else a.astype(float)
+
+
+def _closed(a: np.ndarray) -> np.ndarray:
+    """The form an arm is handed out in: None where there is no limit, so that it goes through JSON; plain floats otherwise."""
+    if np.isfinite(a).all():
+        return a
+    out = a.astype(object)
+    out[~np.isfinite(a)] = None
+    return out
+
+
 def _limits(name: str, value: Any, n: int, scale: np.ndarray) -> np.ndarray:
     if value is None:
         return np.tile([-np.inf, np.inf], (n, 1))
-    a = np.asarray(value, dtype=float)
+    a = np.asarray(value, dtype=object)
+    if a.shape == (n, 2):
+        a = _open(a, [-np.inf, np.inf])
     if a.shape != (n, 2) or np.isnan(a).any() or not (a[:, 0] < a[:, 1]).all():
         raise ValueError("%s must be %d rows (lower, upper) with lower < upper" % (name, n))
     return a * scale[:, None]
@@ -126,7 +144,7 @@ def _limits(name: str, value: Any, n: int, scale: np.ndarray) -> np.ndarray:
 def _speeds(name: str, value: Any, n: int, scale: np.ndarray) -> np.ndarray:
     if value is None:
         return np.full(n, np.inf)
-    a = np.asarray(value, dtype=float)
+    a = _open(value, np.inf)
     if a.shape != (n,) or not (a > 0).all():
         raise ValueError("%s must be %d positive numbers" % (name, n))
     return a * scale
@@ -141,16 +159,17 @@ def _make(name, pre, post, prismatic, limits, speed, convention, ignored=(), bas
         base = base[0]
         pre = [base @ pre[0], *pre[1:]]
     return {"name": str(name), "n": n, "pre": np.asarray(pre, float), "post": np.asarray(post, float),
-            "prismatic": np.asarray(prismatic, bool), "limits": limits, "speed": speed, "tool": np.eye(4),
+            "prismatic": np.asarray(prismatic, bool), "limits": _closed(limits), "speed": _closed(speed), "tool": np.eye(4),
             "base": base, "speed_unknown": (),
             "joint_names": tuple("joint%d" % (i + 1) for i in range(n)), "convention": convention,
             "length_unit": "m", "angle_unit": "rad", "ignored": tuple(ignored)}
 
 
 def _check_arm(arm: Any) -> dict:
+    """The arm to compute with: a limit or speed of None (not limited) is infinity in it. The arm handed in stays as it is."""
     if not isinstance(arm, dict) or not {"pre", "post", "prismatic", "limits", "speed", "tool", "n"} <= set(arm):
         raise ValueError("arm must be the dict of arm_from_dh, arm_from_urdf or arm_preset")
-    return arm
+    return {**arm, "limits": _open(arm["limits"], [-np.inf, np.inf]), "speed": _open(arm["speed"], np.inf)}
 
 
 def _check_q(arm: dict, q: Any) -> tuple[np.ndarray, bool]:
@@ -188,7 +207,8 @@ def arm_from_dh(rows, *, convention: str, length_unit: str, angle_unit: str, pri
 
     ``length_unit`` is ``"m"`` or ``"mm"``, ``angle_unit`` ``"rad"`` or ``"deg"``; both must be given and also apply to
     ``limits`` (rows lower, upper) and ``speed`` (per second). ``prismatic`` marks sliding joints, whose value is added
-    to ``d``. Without ``limits`` a joint is unlimited. ``base_pose`` (4 x 4, metres) says where the
+    to ``d``. Without ``limits`` a joint is unlimited: its row in ``arm["limits"]`` (and its
+    ``arm["speed"]`` without ``speed``) is then None, which is also how to say so for one joint. ``base_pose`` (4 x 4, metres) says where the
     base stands in the world, for example on a tilted plate or under a ceiling; every pose is then in the world frame.
     The result is in metres and radians.
     """
@@ -226,11 +246,14 @@ def arm_from_urdf(xml, *, base_link: str | None = None, tip_link: str | None = N
     named in the error. Mimic, planar and floating joints on the way are refused. ``base_pose`` places the base link in
     the world.
 
-    A ``velocity`` of 0, none, or no ``<limit>`` at all (allowed for ``continuous``) is taken as "not stated": the speed of that joint is then unlimited, a
+    A ``velocity`` of 0, none, or no ``<limit>`` at all (allowed for ``continuous``) is taken as "not stated": the speed of that joint is then unlimited (None), a
     ``UserWarning`` names it and ``speed_unknown`` lists it. Set ``arm["speed"]`` before trusting the times of a path.
     """
     from safe_xml import safe_xml_parse
-    root = safe_xml_parse(xml, op="arm_from_urdf")
+    try:
+        root = safe_xml_parse(xml, op="arm_from_urdf")
+    except SyntaxError as exc:                             # ElementTree's ParseError
+        raise ValueError("arm_from_urdf: the text is empty or not well-formed XML (%s)" % exc) from exc
     if root.tag != "robot":
         raise ValueError("arm_from_urdf: the root element must be <robot>, got <%s>" % root.tag)
     ignored = []
@@ -395,7 +418,8 @@ def arm_with_tool(arm: dict, length_m: float, *, direction=(0.0, 0.0, 1.0), offs
     ``offset_m`` (where the tool starts) and ``direction`` (from there to the tip) are in the frame of the last link.
     The z axis of the tip then points along the tool, out of its tip. A tool that is already there is replaced.
     """
-    arm = dict(_check_arm(arm))
+    _check_arm(arm)
+    arm = dict(arm)
     u = _unit("direction", direction)
     L = float(_finite("length_m", length_m, ()))
     if L < 0:
@@ -442,7 +466,8 @@ def arm_fk(arm: dict, q_rad) -> dict:
     after it; the DH frames), ``skeleton`` ((n + 2) x 3: joints, flange, tip; for drawing) and ``within_limits`` (n).
     Values outside the range are computed all the same and only marked.
     """
-    q, one = _check_q(_check_arm(arm), q_rad)
+    arm = _check_arm(arm)
+    q, one = _check_q(arm, q_rad)
     axes, links, tip = _forward(arm, q)
     out = {"tip": tip, "joint_positions": axes[:, :, :3, 3], "joint_axes": axes[:, :, :3, 2], "joint_poses": axes,
            "link_poses": links,
@@ -456,7 +481,8 @@ def arm_jacobian(arm: dict, q_rad) -> np.ndarray:
 
     Both are in the base frame. ``(N, n)`` joint values give ``(N, 6, n)``.
     """
-    q, one = _check_q(_check_arm(arm), q_rad)
+    arm = _check_arm(arm)
+    q, one = _check_q(arm, q_rad)
     axes, _, tip = _forward(arm, q)
     J = _jacobian(axes, tip, arm["prismatic"])
     return J[0] if one else J
@@ -500,7 +526,8 @@ def arm_manipulability(arm: dict, q_rad) -> dict:
     joints. Their number is found from a few other positions of the same arm, so a singular position does not hide it.
     ``motions`` (r x 6, unit rows: speed in units of ``length_m``, then turning) says which directions were measured here.
     """
-    q, one = _check_q(_check_arm(arm), q_rad)
+    arm = _check_arm(arm)
+    q, one = _check_q(arm, q_rad)
     axes, _, tip = _forward(arm, q)
     J = _jacobian(axes, tip, arm["prismatic"])
     L = _char_length(arm)
@@ -711,7 +738,7 @@ def arm_ik(arm: dict, tip_pose, *, singular_tol: float = 1e-6) -> dict:
     use :func:`arm_ik_pen` with ``near_rad`` or ``armpath.arm_path`` with ``start_rad``, which take the turns into account.
     Every answer is put through :func:`arm_fk` before it is returned.
     """
-    _check_arm(arm)
+    arm = _check_arm(arm)
     T, one = _check_poses("tip_pose", tip_pose)
     tol = _positive("singular_tol", singular_tol)
     st = _structure(arm)
@@ -826,7 +853,7 @@ def arm_ik_numeric(arm: dict, tip_pose, *, task: str = "pose", start_rad=None, s
     ``not_found`` is no proof that no answer exists. ``error_m`` and ``error_rad`` are those of the best try, in every
     case. ``(N, 4, 4)`` poses are solved one after another, each starting from the answer before it.
     """
-    _check_arm(arm)
+    arm = _check_arm(arm)
     T, one = _check_poses("tip_pose", tip_pose)
     if task not in _TASKS:
         raise ValueError("task must be one of %s, got %r" % (_TASKS, task))
@@ -932,7 +959,7 @@ def arm_ik_pen(arm: dict, points_m, direction, *, rolls: int = 36, near_rad=None
     ``reason_count`` and ``try_search`` are those of :func:`arm_ik`, over all turns and branches: with ``try_search`` True,
     ``arm_ik_numeric(..., task="axis")`` may find an answer that is missing here.
     """
-    _check_arm(arm)
+    arm = _check_arm(arm)
     P = _finite("points_m", points_m)
     if P.ndim not in (1, 2) or P.shape[-1] != 3:
         raise ValueError("points_m must be (3,) or (N, 3), got %s" % (P.shape,))
