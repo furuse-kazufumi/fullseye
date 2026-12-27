@@ -96,15 +96,15 @@ def test_hdevelop_stage_that_finishes_within_limit_still_succeeds(monkeypatch):
 def test_python_release_checks_the_limit_after_the_final_call():
     """Release の最後の呼び出し後にも上限を確認する / Check the Release deadline after the final call."""
     result = sp.run_program(
-        "import time\ntime.sleep(0.01)\n",
+        "import time\ntime.sleep(1.2)\n",
         _gray(),
         config="release",
-        time_limit_s=0.001,
+        time_limit_s=0.6,
     )
 
     assert result.stopped == "time_limit"
     assert result.stopped_line == result.error_line == 2
-    assert result.errors == ["line 2: stopped: time limit 0.001 s exceeded"]
+    assert result.errors == ["line 2: stopped: time limit 0.6 s exceeded"]
     assert not result.ok
 
 
