@@ -17,11 +17,12 @@ from __future__ import annotations
 
 import numpy as np
 
+from softcontact import Contact, amount, ramp_of
 from softmesh import P2_EDGES, outside_faces, p2_mesh, p2_shape, quadrature14, tet_volumes
 
 __all__ = ["soft_material", "soft_equilibrium"]
 
-_MAX_NODES = 40_000
+_MAX_NODES = 30_000      # measured peak: 0.25 / 0.67 / 1.35 GB at 2,677 / 5,573 / 10,101 nodes, so about 6 GB here
 _KINDS = ("linear", "neo_hookean", "mooney_rivlin")
 
 
@@ -124,7 +125,7 @@ class _Body:
         self.X, self.T, self.nc = g["X"], g["T10"], g["n_corner"]
         self.n = len(self.X)
         if self.n > _MAX_NODES:
-            raise ValueError(f"the mesh has {self.n} nodes with the edge middles, more than the limit of {_MAX_NODES} (about 8 GB); use a larger edge_mm")
+            raise ValueError(f"the mesh has {self.n} nodes with the edge middles, more than the limit of {_MAX_NODES} (about 6 GB); use a larger edge_mm")
         self.L, w = quadrature14()
         self.N, dN = p2_shape(self.L)
         J = np.einsum("mai,qaj->mqij", self.X[self.T], dN)
@@ -157,6 +158,7 @@ class _Body:
         L = [[1 / 3] * 3] + [[1 - 2 * c if i == j else c for j in range(3)] for c in (a, b) for i in range(3)]
         w = [9 / 40] + [(155 - s) / 1200] * 3 + [(155 + s) / 1200] * 3
         L, self.fw = np.array(L), np.array(w)
+        self.fL = L
         self.fN = np.column_stack([L * (2 * L - 1), 4 * L[:, 0] * L[:, 1], 4 * L[:, 1] * L[:, 2], 4 * L[:, 2] * L[:, 0]])
         dL = np.array([[-1, -1], [1, 0], [0, 1]], float)
         d = (4 * L - 1)[:, :, None] * dL
@@ -438,7 +440,7 @@ def _select(where, P, what):
     return m
 
 
-def soft_equilibrium(mesh, material, supports, loads=(), *, gravity_mm_s2=None, steps=1, max_stress_jump=0.35, tol=1e-9) -> dict:
+def soft_equilibrium(mesh, material, supports=(), loads=(), *, contacts=(), gravity_mm_s2=None, gravity_ramp=(0.0, 1.0), steps=1, max_stress_jump=0.35, tol=1e-9) -> dict:
     """The equilibrium of a soft body that is held in places and loaded.
 
     Args:
@@ -450,6 +452,11 @@ def soft_equilibrium(mesh, material, supports, loads=(), *, gravity_mm_s2=None, 
             selected; or ``"traction_mpa"``: a triple or a function ``(positions, normals) -> (n, 3)``.  Both keep their direction and
             refer to the undeformed area.
         gravity_mm_s2: acceleration ``(x, y, z)`` in mm/s2, for example ``(0, 0, -9806.65)``; needs ``density_kg_m3``.
+        contacts: rigid shapes that the body cannot enter: ``{"shape": "plane", "point_mm", "normal", "friction"}`` (the body is on the side the
+            normal points to), ``{"shape": "sphere", "point_mm", "radius_mm", "friction"}`` or ``{"shape": "cylinder", "point_mm", "axis",
+            "radius_mm", "friction"}``; ``"move": [{"by_mm": (x, y, z), "ramp": (start, end)}, ...]`` moves the shape.  With friction the order of the
+            loads matters: give loads, supports and movements a ``"ramp"`` ``(start, end)`` between 0 and 1 (default the whole way).
+        gravity_ramp: the same for gravity, for example ``(0.5, 1)`` to squeeze first and let go of the table later.
         steps: number of load steps to start with; more are taken when Newton's method needs them.
         max_stress_jump: refuse the answer when the stress differs between neighbouring elements by more than this fraction (the mesh is too coarse).
         tol: relative force imbalance at which Newton's method stops.
@@ -459,8 +466,14 @@ def soft_equilibrium(mesh, material, supports, loads=(), *, gravity_mm_s2=None, 
         (Cauchy, averaged at the nodes), ``von_mises_mpa``, ``pressure_mpa`` (mean of the three normal stresses with a minus sign),
         ``reactions_n (n_supports,3)`` = force of every support on the body, and the numbers to trust it by:
         ``force_imbalance_n`` (supports + loads + weight, should be 0), ``torque_imbalance_nmm``, ``stress_jump`` (fraction),
+        ``contacts`` (one table each: ``force_n`` on the body, ``normal_n``, ``along_n``, ``area_mm2`` with ``area_uncertainty_mm2``,
+        ``max_pressure_mpa``, ``pressure_mpa`` / ``traction_mpa`` / ``sticks`` at ``nodes``, ``stick_share``, ``penetration_mm`` = deepest overlap
+        anywhere, ``cone_excess`` = largest friction beyond friction x pressure, as a fraction of the largest pressure),
         ``volume_ratio`` (min, mean, max), ``energy_nmm``, ``newton_iterations``, ``load_steps``, ``stable``, ``material``.
         Measured: 4 s for 640 nodes and 30 s for 1,900 nodes (three CPU cores, 10 % compression in one step).
+
+    A body much longer than thick (more than about 50 times) is slow and needs many load steps here.  For strings, cables and thin
+    rods a rod model is the right tool, not a solid mesh.
 
     Raises:
         ValueError: the body is not held, a load is missing data, no convergence, a folded element, an unstable equilibrium, a mesh that is
@@ -471,10 +484,13 @@ def soft_equilibrium(mesh, material, supports, loads=(), *, gravity_mm_s2=None, 
     if not isinstance(mesh, dict) or "nodes" not in mesh or "tets" not in mesh:
         raise ValueError("mesh must be the result of soft_solid_mesh or soft_box_mesh")
     body = _Body(mesh, material)
-    if not supports:
+    if not len(supports) and not len(contacts):
         raise ValueError("no support: a free body has no single resting place")
+    if len(contacts) and material["kind"] == "linear":
+        raise ValueError("contact needs neo_hookean or mooney_rivlin (at small strain they give the same answer as linear)")
     val = np.full(body.nd, np.nan)
     owner = np.full(body.nd, -1)
+    ramps = np.tile([0.0, 1.0], (body.nd, 1))
     for k, sup in enumerate(supports):
         on = np.flatnonzero(_select(sup["where"], body.X, f"supports[{k}]"))
         mv = sup["move_mm"]
@@ -494,11 +510,15 @@ def soft_equilibrium(mesh, material, supports, loads=(), *, gravity_mm_s2=None, 
         new = set_ & np.isnan(val[d])
         val[d[new]] = mv[new]
         owner[d[new]] = k
+        ramps[d[new]] = ramp_of(sup, f"supports[{k}]")
     held = ~np.isnan(val)
-    _check_held(body, held)
+    loose = _check_held(body, held)
+    if loose and not len(contacts):
+        raise ValueError(f"the supports leave the body free to move as a whole ({loose}); hold it there too")
+    touch = [Contact(body, c, k) for k, c in enumerate(contacts)]
     P, A = body.face_geometry(body.X)
     cen = body.X[body.F].mean(axis=1)
-    fext = np.zeros(body.nd)
+    parts = []
     for k, ld in enumerate(loads):
         on = _select(ld["where"], cen, f"loads[{k}]")
         area = np.linalg.norm(A[on], axis=2)
@@ -514,7 +534,9 @@ def soft_equilibrium(mesh, material, supports, loads=(), *, gravity_mm_s2=None, 
         if not np.all(np.isfinite(t)):
             raise ValueError(f"loads[{k}] is not finite")
         f = np.einsum("fq,qa,fqi->fai", area, body.fN, t)
-        np.add.at(fext, (3 * body.F6[on][:, :, None] + np.arange(3)).ravel(), f.ravel())
+        v = np.zeros(body.nd)
+        np.add.at(v, (3 * body.F6[on][:, :, None] + np.arange(3)).ravel(), f.ravel())
+        parts.append((v, ramp_of(ld, f"loads[{k}]")))
     if gravity_mm_s2 is not None:
         if material["density_kg_m3"] is None:
             raise ValueError("gravity needs density_kg_m3 in the material")
@@ -523,26 +545,34 @@ def soft_equilibrium(mesh, material, supports, loads=(), *, gravity_mm_s2=None, 
             raise ValueError("gravity_mm_s2 must be 3 finite numbers in mm/s2")
         rho_g = material["density_kg_m3"] * 1e-9 * g * 1e-3      # kg/mm3 * mm/s2 = 1e-3 N/mm3
         f = np.einsum("mq,qa->ma", body.w, body.N)[..., None] * rho_g
-        np.add.at(fext, body.dof_u.ravel(), f.ravel())
+        v = np.zeros(body.nd)
+        np.add.at(v, body.dof_u.ravel(), f.ravel())
+        parts.append((v, ramp_of({"ramp": gravity_ramp}, "gravity")))
+    fext = sum((v for v, _ in parts), np.zeros(body.nd))
     free = ~held
     sol = _Solver(body, free)
-    z, iters, nstep = _march(body, sol, fext, val, held, free, int(steps), tol)
+    way = _Way(np.nan_to_num(val), ramps, parts, touch, bool(loose), body)
+    z, iters, nstep = _march(body, sol, way, held, free, int(steps), tol)
 
     R, _, jmin = body.evaluate(z, want_matrix=False)
-    react = R - fext
+    fcon = np.zeros(body.nd)
+    for c in touch:
+        fcon[:3 * body.n] += c.evaluate(z[:3 * body.n].reshape(-1, 3), 1.0, want_matrix=False)[0]
+    react = R - fext - fcon
     reactions = np.zeros((len(supports), 3))
     for k in range(len(supports)):
         d = np.flatnonzero(owner == k)
         np.add.at(reactions[k], d % 3, react[d])
     u = z[:3 * body.n].reshape(-1, 3)
     x = body.X + u
-    fr = np.where(held, react, 0.0)[:3 * body.n].reshape(-1, 3) + fext[:3 * body.n].reshape(-1, 3)
+    fr = np.where(held, react, 0.0)[:3 * body.n].reshape(-1, 3) + (fext + fcon)[:3 * body.n].reshape(-1, 3)
     sol.lu = None
     sol.factor(float)                                        # at the equilibrium itself: its pivots tell whether it is stable
     neg = sol.negative_pivots()
     if neg > 0:
-        raise ValueError(f"the equilibrium is unstable ({neg} direction(s) in which the body would jump, as a buckling column does); "
-                         "the resting shape is another one")
+        raise ValueError(f"the equilibrium is unstable in {neg} direction(s): the body would leave this shape. This function cannot tell whether "
+                         "the body itself does so (a column buckles, rubber wrinkles when pressed to about half its height) or the mesh is too "
+                         "coarse; compare with a smaller edge_mm")
     sc, det = body.stress(z, np.eye(4))
     sq, dq = body.stress(z, body.L)
     if material["kind"] == "linear":
@@ -572,12 +602,13 @@ def soft_equilibrium(mesh, material, supports, loads=(), *, gravity_mm_s2=None, 
             "torque_imbalance_nmm": float(np.linalg.norm(np.cross(x, fr).sum(axis=0))),
             "stress_jump": jump, "volume_ratio": (float(dq.min()), float(ratio.sum() / body.volume), float(dq.max())),
             "energy_nmm": body.strain_energy(z), "newton_iterations": iters, "load_steps": nstep,
+            "contacts": [c.report(u, 1.0) for c in touch],
             "stable": True if neg == 0 else None, "material": material,
             "nodes10_mm": x, "nodes10_rest_mm": body.X, "tets10": body.T, "pressure_unknown_mpa": z[3 * body.n:]}
 
 
 def _check_held(body, held):
-    """Refuse a body that can still move or turn as a whole."""
+    """How the body can still move or turn as a whole; empty when it cannot."""
     X = body.X - body.X.mean(axis=0)
     X = X / np.abs(X).max()
     B = np.zeros((body.n, 3, 6))
@@ -589,61 +620,156 @@ def _check_held(body, held):
     if s[-1] < 1e-7 * max(np.sqrt(len(B)), 1.0):
         v = np.abs(Vt[-1])
         name = ("slide in x", "slide in y", "slide in z", "turn about x", "turn about y", "turn about z")[int(v.argmax())]
-        raise ValueError(f"the supports leave the body free to move as a whole ({name}); hold it there too")
+        return name
+    return ""
 
 
-def _march(body, sol, fext, val, held, free, steps, tol):
+def _slender(body) -> str:
+    s = np.sort(np.linalg.eigvalsh(np.cov(body.X.T)))
+    ratio = np.sqrt(s[2] / max(s[1], 1e-300))
+    return f". The body is about {ratio:.0f} times longer than thick: use a rod model for strings and cables" if ratio > 30 else ""
+
+
+class _Way:
+    """Everything that is applied, as a function of the time 0 to 1."""
+
+    def __init__(self, val, ramps, parts, touch, loose, body):
+        self.val, self.ramps, self.parts, self.touch, self.loose = val, ramps, parts, touch, loose
+        rr = [tuple(r) for r in np.unique(ramps[val != 0], axis=0)] + [r for _, r in parts] + [r for c in touch for _, r in c.shape.moves]
+        self.stops = sorted({1.0} | {float(v) for r in rr for v in r if v > 0})
+        self.zero = np.zeros(body.nd)
+        mass = np.bincount(body.dof_u.ravel(), np.repeat(np.einsum("mq,qa->ma", body.w, np.abs(body.N)), 3, axis=1).ravel(), body.nd)
+        self.drag0 = mass / mass.sum() * 3 * 1e-2 * body.mat["shear_mpa"] * body.volume ** (1 / 3)       # N/mm, summed over the body
+        self.drag = 1.0 if loose else 0.0
+
+    def force(self, t):
+        return sum((amount(r, t) * v for v, r in self.parts), self.zero)
+
+    def target(self, t):
+        a, b = self.ramps[:, 0], self.ramps[:, 1]
+        return self.val * np.clip((t - a) / (b - a), 0, 1)
+
+
+def _march(body, sol, way, held, free, steps, tol):
     z = np.zeros(body.nd)
     linear = body.mat["kind"] == "linear"
     if steps < 1:
         raise ValueError("steps must be at least 1")
     t, dt, total, count, why = 0.0, 1.0 if linear else 1.0 / steps, 0, 0, ""
-    while t < 1.0 - 1e-12:
-        t1 = min(1.0, t + dt)
+
+    def step(t1):
+        u = z[:3 * body.n].reshape(-1, 3)
+        old = [c.save() for c in way.touch]
+        for c in way.touch:
+            c.begin(u, t)
+        z1, it = z, 0
         try:
-            z1, it = _newton(body, sol, z, t1 * fext, np.where(held, t1 * np.nan_to_num(val), 0.0), held, free, tol)
+            if not way.touch:
+                return _newton(body, sol, z, z, t1, way, held, free, tol)
+            for k in range(25):                            # multipliers of the contact, until they stop changing
+                z1, i = _newton(body, sol, z1, z, t1, way, held, free, max(tol, 1e-8))
+                it += i
+                ch, size = np.sum([c.augment() for c in way.touch], axis=0)
+                if ch <= (1e-6 if t1 >= 1 else 1e-4) * max(size, 1e-9 * body.mat["shear_mpa"] * body.volume ** (2 / 3)):
+                    return z1, it
+            raise _NoStep("the contact does not settle")
+        except _NoStep:
+            for c, o in zip(way.touch, old):
+                c.restore(o)
+            raise
+
+    while t < 1.0 - 1e-12:
+        t1 = min(min(v for v in way.stops if v > t + 1e-12), t + dt)
+        try:
+            z1, it = step(t1)
         except _NoStep as e:
             why = str(e)
-            dt *= 0.5
+            dt = 0.5 * min(dt, t1 - t)
             if linear or dt < 1.0 / 512 or count > 400:
-                raise ValueError(f"no equilibrium found beyond {100 * t:.1f} % of the load: {why}") from None
+                raise ValueError(f"no equilibrium found beyond {100 * t:.1f} % of the load: {why}{_slender(body)}"
+                                 + (". Only contacts hold the body: it may be slipping or rolling out of them" if way.loose else "")) from None
             continue
         z, t = z1, t1
         total += it
         count += 1
-        if it <= 5:
+        if it <= (15 if way.touch else 5):
             dt = min(1.5 * dt, 1.0)
+    if way.loose:                                          # take the drag away: the contacts alone must hold the body
+        size = body.volume ** (1 / 3)
+        for f in (0.1, 0.01, 0.0):
+            way.drag = f
+            before = z
+            try:
+                z, it = step(1.0)
+            except _NoStep:
+                raise ValueError("the contacts do not hold the body: it slips, rolls or falls out of them (or it touches nothing)") from None
+            total += it
+            if np.abs(z - before)[:3 * body.n].max() > 0.2 * size:
+                raise ValueError("the contacts do not hold the body: it slips, rolls or falls out of them")
     return z, total, count
 
 
-def _newton(body, sol, z0, fext, target, held, free, tol):
+def _newton(body, sol, z0, zs, t, way, held, free, tol):
+    """Newton's method at the time ``t`` from ``z0``; ``zs`` is where the load step started."""
     z = z0.copy()
-    first = np.where(held, target - z0, 0.0)
-    R, data, _ = body.evaluate(z)
-    mu, size = body.mat["shear_mpa"], body.volume ** (1 / 3)
-    floor = 1e-11 * mu * size ** 2
+    fext = way.force(t)
+    first = np.where(held, way.target(t) - z0, 0.0)
     nu3 = 3 * body.n
+    drag = way.drag * way.drag0 if way.loose else None
+
+    def everything(z, matrix=True):
+        R, data, jmin = body.evaluate(z, matrix)
+        if R is None:
+            return None, None, 0.0
+        A = body.matrix(data) if matrix else None
+        big = 0.0
+        for c in way.touch:
+            f, K = c.evaluate(z[:nu3].reshape(-1, 3), t, matrix)
+            R[:nu3] -= f
+            big += np.linalg.norm(f)
+            if matrix:
+                import scipy.sparse as sp
+                A = A + sp.csr_matrix((K.data, K.indices, np.r_[K.indptr, np.full(body.nd - nu3, K.indptr[-1])]), shape=A.shape)
+        if drag is not None:
+            R = R + drag * (z - zs)
+            if matrix:
+                import scipy.sparse as sp
+                A = A + sp.diags(drag)
+        return R, A, big
+
+    R, A, big = everything(z)
+    mu, size = body.mat["shear_mpa"], body.volume ** (1 / 3)
+    floor = 1e-11 * mu * size ** 2 if not way.touch else 1e-9 * mu * size ** 2
 
     def norm(r):                                        # forces in N; volume errors in mm3 scaled to a force
         return np.sqrt((r[:nu3][free[:nu3]] ** 2).sum() + (mu / size * r[nu3:]) @ (mu / size * r[nu3:]))
 
     ref = max(np.linalg.norm(fext), floor)
     last = np.inf
-    for it in range(1, 31):
-        A = body.matrix(data)
+    if way.touch and not np.any(first) and norm(R - fext) <= tol * max(ref, big):
+        sol.load(A)
+        return z, 0
+    for it in range(1, 41 if way.touch else 31):
         sol.load(A)
         if it == 1 and np.any(first):                   # predictor: the prescribed movement with the current stiffness
             d = sol.solve(np.where(free, fext - R - A @ first, 0.0)) + first
         else:
             d = sol.solve(np.where(free, fext - R, 0.0))
+        if way.touch and not (it == 1 and np.any(first)):
+            z, R, A, big = _contact_search(everything, z, d, R, A, fext, free, nu3, 0.25 * size)
+            r = norm(R - fext)
+            if r <= tol * max(ref, big, np.linalg.norm(R[:nu3][held[:nu3]])):
+                sol.load(A)
+                return z, it
+            continue
         s = 1.0
         while True:
             z1 = z + s * d
-            R1, data1, jmin = body.evaluate(z1)
+            R1, A1, big = everything(z1)
             ok = R1 is not None
             if ok:
                 r = norm(R1 - fext)
-                ref1 = max(ref, np.linalg.norm(R1[:nu3][held[:nu3]]))
+                ref1 = max(ref, big, np.linalg.norm(R1[:nu3][held[:nu3]]))
                 if it == 1 or r < (1 - 1e-4 * s) * last or r <= tol * ref1:
                     break
             if it == 1 and np.any(first):
@@ -651,9 +777,42 @@ def _newton(body, sol, z0, fext, target, held, free, tol):
             s *= 0.5
             if s < 1 / 64:
                 raise _NoStep("an element would fold" if not ok else "Newton's method stops making progress")
-        z, R, data, last = z1, R1, data1, r
-        ref = max(ref, np.linalg.norm(R[:nu3][held[:nu3]]))
-        if r <= tol * ref:
-            sol.load(body.matrix(data))
+        z, R, A, last = z1, R1, A1, r
+        ref1 = max(ref, big, np.linalg.norm(R[:nu3][held[:nu3]]))
+        if not way.touch:
+            ref = ref1
+        if r <= tol * ref1:
+            sol.load(A)
             return z, it
-    raise _NoStep("Newton's method did not converge in 30 iterations")
+    raise _NoStep(f"Newton's method did not converge in {it} iterations")
+
+
+def _contact_search(everything, z, d, R, A, fext, free, nu3, longest):
+    """Go along ``d`` to where the forces no longer push further (Crisfield's orthogonality search): safe when nodes touch or let go."""
+    f = free[:nu3]
+    du = d[:nu3][f]
+
+    def push(R):
+        return float(du @ (fext - R)[:nu3][f])
+
+    g0 = push(R)
+    hi = min(1.0, longest / max(np.abs(d[:nu3]).max(), 1e-300))
+    lo, glo, s, best = 0.0, g0, hi, None
+    for _ in range(12):
+        R1, A1, big = everything(z + s * d)
+        if R1 is None:
+            hi, s = s, 0.5 * (lo + s)
+            continue
+        g = push(R1)
+        best = (z + s * d, R1, A1, big)
+        if g0 <= 0 or abs(g) <= 0.5 * abs(g0) or (g > 0 and s >= hi):
+            return best
+        if g > 0:
+            lo, glo = s, g
+            s = 0.5 * (lo + hi)
+        else:
+            hi = s
+            s = lo + (s - lo) * min(max(glo / (glo - g), 0.1), 0.9)
+    if best is None:
+        raise _NoStep("an element would fold")
+    return best

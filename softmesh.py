@@ -194,7 +194,7 @@ def _sharp(V, F, angle_deg):
     return fe, np.array(corners, int)
 
 
-def _feature_points(V, fe, corners, h):
+def _feature_points(V, fe, corners, size):
     """Points along the sharp lines, evenly spaced between corners (or around a closed line)."""
     pts = [V[corners]] if len(corners) else []
     adj = {}
@@ -222,25 +222,36 @@ def _feature_points(V, fe, corners, h):
     for ch in chains:
         P = V[ch]
         s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]
-        n = max(1, int(round(s[-1] / h)))
+        fine = np.unique(np.r_[s, np.linspace(0, s[-1], 2001)])
+        at = np.stack([np.interp(0.5 * (fine[1:] + fine[:-1]), s, P[:, i]) for i in range(3)], axis=1)
+        c = np.r_[0, np.cumsum(np.diff(fine) / size(at))]        # length counted in wanted edges
+        n = max(1, int(round(c[-1])))
         closed = ch[0] == ch[-1]
         if closed:
             n = max(n, 3)
-        t = np.linspace(0, s[-1], n + 1)[:-1] if closed else np.linspace(0, s[-1], n + 1)[1:-1]
+        t = np.interp(np.linspace(0, c[-1], n + 1), c, fine)
+        t = t[:-1] if closed else t[1:-1]
         pts.append(np.stack([np.interp(t, s, P[:, i]) for i in range(3)], axis=1))
     return np.concatenate(pts) if pts else np.zeros((0, 3))
 
 
-def _surface_points(V, F, h, fixed, rng):
+def _surface_points(V, F, size, fixed, rng):
     """Spread points over the surface: a dense random sample thinned to a spacing, then a few rounds of centring."""
     from scipy.spatial import cKDTree
     a = 0.5 * np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1)
-    want = a.sum() / (0.866 * h * h)
-    n = int(min(max(60 * want, 2000), 1_500_000))
-    k = rng.choice(len(F), n, p=a / a.sum())
-    u, v = rng.random(n), rng.random(n)
-    s = np.sqrt(u)
-    S = (1 - s)[:, None] * V[F[k, 0]] + (s * (1 - v))[:, None] * V[F[k, 1]] + (s * v)[:, None] * V[F[k, 2]]
+
+    def spread(n):
+        k = rng.choice(len(F), n, p=a / a.sum())
+        u, v = rng.random(n), rng.random(n)
+        s = np.sqrt(u)
+        return k, (1 - s)[:, None] * V[F[k, 0]] + (s * (1 - v))[:, None] * V[F[k, 1]] + (s * v)[:, None] * V[F[k, 2]]
+
+    w = 1.0 / size(spread(20_000)[1]) ** 2               # wanted points per area, up to a factor
+    n = int(min(max(60 * a.sum() * w.mean() / 0.866, 2000), 1_500_000))
+    k, S = spread(int(min(n * w.max() / w.mean(), 6_000_000)))
+    keep = rng.random(len(S)) < 1.0 / (size(S) ** 2 * w.max())
+    k, S = k[keep], S[keep]
+    n, h = len(S), size(S)
     nf = len(fixed)
     alive = np.ones(n, bool)
     if nf:
@@ -250,7 +261,7 @@ def _surface_points(V, F, h, fixed, rng):
     for i in range(n):
         if alive[i]:
             pick.append(i)
-            alive[tree.query_ball_point(S[i], 0.78 * h)] = False
+            alive[tree.query_ball_point(S[i], 0.78 * h[i])] = False
     P = S[pick]
     for _ in range(12):
         A = np.concatenate([fixed, P])
@@ -278,7 +289,7 @@ class _Skin:
     def deep(self, P):
         """Is the point inside, at least 0.3 edge lengths below the surface?"""
         d, j = self.tree.query(P)
-        return (d > 0.3 * self.h) & (np.einsum("ij,ij->i", P - self.S[j], self.N[j]) < 0)
+        return (d > 0.3 * self.h[j]) & (np.einsum("ij,ij->i", P - self.S[j], self.N[j]) < 0)
 
 
 def _bcc(lo, hi, h):
@@ -287,6 +298,49 @@ def _bcc(lo, hi, h):
     g = np.stack(np.meshgrid(*[np.arange(k) for k in n], indexing="ij"), axis=-1).reshape(-1, 3).astype(float)
     off = 0.5 * (hi - lo - (n - 1) * a)
     return np.concatenate([g, g + 0.5]) * a + lo + off
+
+
+def _size(h, refine):
+    """Wanted edge length as a function of the position: ``h``, and shorter around the places of ``refine``."""
+    spots = []
+    for k, r in enumerate(refine):
+        c = np.asarray(r["center_mm"], float)
+        if c.shape != (3,) or not np.all(np.isfinite(c)):
+            raise ValueError(f"refine[{k}]: center_mm must be 3 finite numbers")
+        spots.append((c, _positive(r["radius_mm"], "radius_mm"), _positive(r["edge_mm"], "edge_mm of refine")))
+
+    def size(P):
+        out = np.full(len(P), h)
+        for c, r, e in spots:
+            out = np.minimum(out, e + 0.45 * np.maximum(np.linalg.norm(P - c, axis=1) - r, 0.0))
+        return out
+
+    return size, min([h] + [e for _, _, e in spots])
+
+
+def _lattice(lo, hi, h, hmin, size):
+    """Body-centred cubic points; near refined places lattices of half, a quarter ... of the edge length."""
+    from scipy.spatial import cKDTree
+    levels = 1 + int(np.ceil(np.log2(h / hmin) - 1e-9))
+    done = np.zeros((0, 3))
+    for j in reversed(range(levels)):                    # finest first
+        e = max(h / 2 ** j, hmin)
+        l, u = lo, hi
+        if j:                                            # the box in which this level is wanted
+            G = _bcc(lo, hi, max(h / 2, (np.prod(hi - lo) / 2e5) ** (1 / 3)))
+            m = size(G) < 1.42 * e + 0.5 * h
+            if not m.any():
+                continue
+            l, u = np.maximum(lo, G[m].min(axis=0) - h), np.minimum(hi, G[m].max(axis=0) + h)
+        if np.prod((u - l) / e) > 4e6:
+            raise ValueError("the refined region holds too many points; use a smaller radius_mm or a larger edge_mm there")
+        B = _bcc(l, u, e)
+        s = size(B)
+        B = B[(s >= 0.71 * e if j < levels - 1 else True) & (s < 1.42 * e if j else np.ones(len(B), bool))]
+        if len(done) and len(B):
+            B = B[cKDTree(done).query(B)[0] > 0.7 * e]
+        done = np.concatenate([done, B])
+    return done
 
 
 def _agree(T, size):
@@ -433,7 +487,7 @@ def _polish(P, T, n_fixed, n_surf, N, dense, h, target, rng, rounds=8):
             now = q[star].min()
             if now >= target:
                 continue
-            amp = h * 0.3 * 0.75 ** r
+            amp = h[v] * 0.3 * 0.75 ** r
             C = P[v] + amp * rng.normal(size=(24, 3)) / np.sqrt(3)
             if v < n_surf:
                 C, _, same = dense.onto(C, N[v])
@@ -526,7 +580,8 @@ def soft_box_mesh(size_mm, divisions) -> dict:
     return {"nodes": X, "tets": T, "surface": (X, outside_faces(T)), "quality": soft_mesh_quality(X, T)}
 
 
-def soft_solid_mesh(mesh, edge_mm, *, feature_angle_deg=30.0, min_dihedral_deg=5.0, max_volume_error=0.03, curved=True, seed=0) -> dict:
+def soft_solid_mesh(mesh, edge_mm, *, feature_angle_deg=30.0, min_dihedral_deg=5.0, max_volume_error=0.03, curved=True, refine=(),
+                    seed=0) -> dict:
     """Fill a closed triangle surface with tetrahedra.
 
     Args:
@@ -535,6 +590,8 @@ def soft_solid_mesh(mesh, edge_mm, *, feature_angle_deg=30.0, min_dihedral_deg=5
         feature_angle_deg: surface edges that bend by more than this are kept as sharp lines.
         min_dihedral_deg: the mesh is refused when an angle between two faces of a tetrahedron stays below this.
         max_volume_error: the mesh is refused when its volume differs by more than this fraction from the surface's volume.
+        refine: places with shorter edges, ``[{"center_mm": (x, y, z), "radius_mm": r, "edge_mm": e}]``, for example where a contact is expected;
+            the edges grow back to ``edge_mm`` outside the radius.
         curved: also return the middles of the outside edges on the true surface; :mod:`softbody` then uses curved elements.
         seed: the points are spread at random; the same seed gives the same mesh.  Up to five spreads are tried.
 
@@ -558,7 +615,7 @@ def soft_solid_mesh(mesh, edge_mm, *, feature_angle_deg=30.0, min_dihedral_deg=5
     why = None
     for k in range(5):                                # another spread of the points when the first one does not work out
         try:
-            out = _fill(V, F, vol0, h, float(feature_angle_deg), float(min_dihedral_deg), max_volume_error, curved, [int(seed), k])
+            out = _fill(V, F, vol0, h, float(feature_angle_deg), float(min_dihedral_deg), max_volume_error, curved, refine, [int(seed), k])
         except _Unlucky as e:
             why = why or e
             continue
@@ -571,19 +628,20 @@ class _Unlucky(ValueError):
     """A failure that another random spread of the points may avoid."""
 
 
-def _fill(V, F, vol0, h, feature_angle_deg, min_dihedral_deg, max_volume_error, curved, seed):
+def _fill(V, F, vol0, h, feature_angle_deg, min_dihedral_deg, max_volume_error, curved, refine, seed):
     from scipy.spatial import cKDTree
+    size, hmin = _size(h, refine)
     rng = np.random.default_rng(seed)
     fe, corners = _sharp(V, F, float(feature_angle_deg))
-    fixed = _feature_points(V, fe, corners, h)
-    free, nfree, dense = _surface_points(V, F, h, fixed, rng)
+    fixed = _feature_points(V, fe, corners, size)
+    free, nfree, dense = _surface_points(V, F, size, fixed, rng)
     S = np.concatenate([fixed, free])
     if len(S) < 12:
         raise ValueError(f"edge_mm={h:g} is too coarse: only {len(S)} points fit on the surface")
     ns, nf = len(S), len(fixed)
     N = np.concatenate([np.zeros((nf, 3)), nfree])     # direction of the surface at the surface points
-    B = _bcc(V.min(axis=0), V.max(axis=0), h)
-    B = B[cKDTree(S).query(B)[0] > 0.66 * h]
+    B = _lattice(V.min(axis=0), V.max(axis=0), h, hmin, size)
+    B = B[cKDTree(S).query(B)[0] > 0.66 * size(B)]
     B = B[winding_number(B, V, F) > 0.5] if len(B) else B
     P = np.concatenate([S, B])
     if len(P) > 65_000:
@@ -595,14 +653,14 @@ def _fill(V, F, vol0, h, feature_angle_deg, min_dihedral_deg, max_volume_error, 
         q = _worst(P, T)
         return len(_bad_edges(T)), int((q < target).sum()), -float(q.min())
 
-    T = _connect(P, ns, inside, h)
+    T = _connect(P, ns, inside, hmin)
     best = rate(P, T)
     for it in range(24):                              # move the corners of bad tetrahedra, connect again, keep what helps
         if best[0] == 0 and (best[1] == 0 or (it >= 6 and -best[2] >= min_dihedral_deg)):
             break
-        P1 = _polish(P, T, nf, ns, N, dense, h, target, rng)
+        P1 = _polish(P, T, nf, ns, N, dense, size(P), target, rng)
         for cand in ((P1, T), (P1, None)):
-            T1 = _connect(cand[0], ns, inside, h) if cand[1] is None else cand[1]
+            T1 = _connect(cand[0], ns, inside, hmin) if cand[1] is None else cand[1]
             r1 = rate(cand[0], T1)
             if r1 < best:
                 P, T, best = cand[0], T1, r1
@@ -612,7 +670,7 @@ def _fill(V, F, vol0, h, feature_angle_deg, min_dihedral_deg, max_volume_error, 
         mv = np.unique(np.r_[T[bad].ravel(), _bad_edges(T).ravel()])
         mv = mv[mv >= nf]
         trial = P.copy()
-        trial[mv] += h * (0.05 + 0.2 * rng.random()) * rng.normal(size=(len(mv), 3)) / np.sqrt(3)
+        trial[mv] += (0.05 + 0.2 * rng.random()) * size(P[mv])[:, None] * rng.normal(size=(len(mv), 3)) / np.sqrt(3)
         low = mv[mv >= ns]
         if len(low):
             trial[low] = np.where(dense.deep(trial[low])[:, None], trial[low], P[low])
@@ -620,7 +678,7 @@ def _fill(V, F, vol0, h, feature_angle_deg, min_dihedral_deg, max_volume_error, 
         if len(on):
             c, _, same = dense.onto(trial[on], N[on])
             trial[on] = np.where(same[:, None], c, P[on])
-        T2 = _connect(trial, ns, inside, h)
+        T2 = _connect(trial, ns, inside, hmin)
         r2 = rate(trial, T2)
         if r2[0] <= best[0] and r2[1] <= best[1] + 2:
             P, T, best = trial, T2, r2
@@ -633,7 +691,7 @@ def _fill(V, F, vol0, h, feature_angle_deg, min_dihedral_deg, max_volume_error, 
     Q["volume_error"] = Q["volume_mm3"] / vol0 - 1.0
     extra = {}
     if curved and Q["surface_closed"]:
-        extra = _curved_edges(X, T, outside_faces(T), V, F, fe, h)
+        extra = _curved_edges(X, T, outside_faces(T), V, F, fe)
         m2 = p2_mesh({"nodes": X, "tets": T, **extra})
         L, w = quadrature14()
         J = np.linalg.det(np.einsum("mai,qaj->mqij", m2["X"][m2["T10"]], p2_shape(L)[1]))
@@ -665,17 +723,18 @@ def _folded(X, tri, dense):
     return int((np.einsum("ikj,ij->ik", dense.N[j], n) <= 0).all(axis=1).sum())
 
 
-def _curved_edges(X, T, tri, V, F, fe, h):
+def _curved_edges(X, T, tri, V, F, fe):
     """Middles of the outside edges moved onto the surface (onto the sharp line for edges that run along one)."""
     e = np.unique(np.sort(tri[:, [0, 1, 1, 2, 2, 0]].reshape(-1, 2), axis=1), axis=0)
     mid = 0.5 * (X[e[:, 0]] + X[e[:, 1]])
+    h = np.linalg.norm(X[e[:, 0]] - X[e[:, 1]], axis=1)
     new = _nearest_on_surface(mid, V, F)
     if len(fe):
-        tol = 1e-6 * h
+        tol = 1e-6 * h.min()
         on = np.linalg.norm(_nearest_on_segments(X, V, fe) - X, axis=1) < tol
         both = on[e].all(axis=1)
         cand = _nearest_on_segments(mid[both], V, fe) if both.any() else mid[:0]
-        ok = np.linalg.norm(cand - mid[both], axis=1) < 0.2 * h
+        ok = np.linalg.norm(cand - mid[both], axis=1) < 0.2 * h[both]
         k = np.flatnonzero(both)[ok]
         new[k] = cand[ok]
     far = np.linalg.norm(new - mid, axis=1) > 0.2 * h
