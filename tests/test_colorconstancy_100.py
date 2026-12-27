@@ -122,7 +122,7 @@ def test_a_strong_trend_of_the_light_is_found_without_a_card():
     lin = refl * ((1 - t) * np.array(WARM) + t * np.array(COOL)) * 0.6
     r = C.illuminant_estimate(lin, "gray_world", encoding="linear")
     assert r["mixed"]["detected"] and r["mixed"]["p_value"] <= 0.002
-    with pytest.raises(ValueError, match="mixed light"):
+    with pytest.warns(UserWarning, match="mixed light"):                # one light on a coloured scene looks the same
         C.white_balance(lin, r, encoding="linear")
 
 

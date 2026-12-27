@@ -22,8 +22,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   exposure out.
 - For a pass / fail on colour the result says itself whether it is fit (`for_pass_fail`), and `white_balance` warns when it is
   not: without a card, when the card does not see one light all over, when a channel is clipped below 1, when 12-bit data sits in
-  a 16-bit image. `not_checked` lists what the image cannot show.
-- **A card does not undo another type of lamp.** 45 surfaces with measured reflectances, perfectly corrected by the card, still
+  a 16-bit image. `not_checked` lists what the image cannot show. Mixed light that several cards show is refused; without cards it
+  is only a warning, for 6 to 30 of 120 photographs under one light looked mixed too (Cube++, CC BY 4.0).
+- **A card does not undo another type of lamp.** 42 surfaces with measured reflectances, perfectly corrected by the card, still
   differ from daylight by Delta E 2000 0.9 (D50), 1.7 (white LED), 5.6 (fluorescent FL2) and 5.7 (incandescent) in the median. Of
   120 parts judged with a limit of 3, 114 kept their verdict under D50, 46 under incandescent light; compared with a good part
   under the same light, 119 and 108. `examples/color_inspection_under_changing_light.py` shows how.

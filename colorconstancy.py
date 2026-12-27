@@ -20,13 +20,14 @@ It refuses or warns where a single colour of light cannot be read:
 * saturated pixels (any channel at ``saturation`` or above, default 0.98) are left out: a clipped highlight has
   lost the light's colour. A reference that is more than half saturated is refused; over 5 % saturated in what was
   used gives a note;
-* mixed light (daylight from a window and a lamp; two lamps): with several references (``reference=`` a label
-  image, 1, 2, ... one per card) their lights are compared, and more than ``mixed_deg`` (default 3 degrees) apart
-  says mixed light for sure. Without one, the method is run on ``tiles`` x ``tiles`` pieces and a plane in (row, col)
-  is fitted to the pieces' log chromaticities: a trend that the scene's own scatter does not explain (permutation
-  p <= 0.002) and that moves the light by more than ``mixed_deg`` says mixed light, though a scene whose colours change
-  from one side to the other looks the same. ``white_balance`` refuses an estimate that found mixed light.
-
+* mixed light (daylight from a window and a lamp; two lamps): with several references (``reference=`` a label image,
+  1, 2, ... one per card) their lights are compared, and more than ``mixed_deg`` (default 3 degrees) apart says mixed
+  light for sure, and ``white_balance`` refuses that estimate. Without one, the method is run on ``tiles`` x
+  ``tiles`` pieces and a plane in (row, col) is fitted to the pieces' log chromaticities: a trend that the scene's
+  own scatter does not explain (permutation p <= 0.002) and that moves the light by more than ``mixed_deg`` looks
+  like mixed light, though a scene whose colours change from one side to the other looks the same: of 120 photographs
+  under one light (Cube++) 6 to 30 were taken for mixed, depending on the method, so ``white_balance`` warns there
+  and goes on;
 * a card that does not see one light all over (another light's shadow, a reflection of the part, a mask that is off
   the card), a flat top below ``saturation`` (a picture that clips at 235 of 255), 10 to 14 bit data in a 16-bit
   image: a note, and ``for_pass_fail`` False. What the image cannot show is listed in ``not_checked``.
@@ -37,7 +38,7 @@ brightness, so that a change of the exposure goes too.
 **For a pass / fail on colour** use a card, never the card-free methods: on their own they move the colours more than
 the light did (120 parts under the reference light: 46 to 58 judged as before, against 120 with no correction).
 And a card is grey: it cannot show that two lamps of the same colour have different spectra. After a perfect correction
-by the card, 45 surfaces with measured reflectances still differ from the same surfaces under D65 by this much
+by the card, 42 surfaces with measured reflectances still differ from the same surfaces under D65 by this much
 (Delta E 2000, median / 90 %): D50 0.9 / 1.7, a white phosphor LED 1.7 / 3.4, fluorescent FL2 5.6 / 9.6, incandescent
 A 5.7 / 8.5. So keep the type of lamp, or photograph a good part next to the card under the same light and compare with
 that: ``examples/color_inspection_under_changing_light.py`` shows both, with the width that is left.
@@ -350,13 +351,14 @@ def illuminant_estimate(rgb, method=None, *, reference=None, encoding="srgb", p=
         mixed = _mixed_trend(fld, use, method, float(p), float(percentile), tiles, mixed_deg)
         if mixed["detected"]:
             notes.append("the light's colour changes across the image (%.1f degrees from one side to the other, "
-                         "trend p = %.3f): looks like mixed light, so one gain cannot fit all of it; white_balance "
-                         "refuses this result. A scene whose own colours change from one side to the other looks "
-                         "the same to this test: grey cards in each part (reference=) settle it"
+                         "trend p = %.3f): mixed light, or a scene whose own colours change from one side to the "
+                         "other, which looks the same to this test (one in four to one in twenty photographs under one "
+                         "light). If it is mixed, one gain cannot fit all of it; grey cards in each part (reference=) "
+                         "settle it"
                          % (mixed["spread_deg"], mixed["p_value"]))
     if method != "reference":
-        bad.insert(0, "for looks only, not for a pass / fail on colour: method %r assumes something about the scene (%s), "
-                   "and the parts in view move the answer. For an inspection photograph a grey card or a white part "
+        bad.insert(0, "for looks only, not for a pass / fail on colour: method %r assumes something about the scene "
+                   "(%s), and the parts in view move the answer. For an inspection photograph a grey card or a white part "
                    "along (reference=)" % (method, {"gray_world": "it averages to grey",
                                                     "shades_of_gray": "its p-norm is grey",
                                                     "gray_edge": "its edges average to grey",
@@ -390,16 +392,15 @@ def white_balance(rgb, illuminant, *, encoding=None, card_value=None):
     1 % of the pixels go above 1 and are clipped.
 
     An estimate whose ``for_pass_fail`` is False gives a UserWarning with the reason: the picture may look right, a
-    part's colour cannot be judged on it. Mixed light is refused.
+    part's colour cannot be judged on it. Mixed light found by several cards is refused.
     """
     op = "white_balance"
     x = _rgb(rgb, op)
     level = None
     if isinstance(illuminant, dict):
-        if (illuminant.get("mixed") or {}).get("detected"):
+        if illuminant.get("method") == "reference" and (illuminant.get("mixed") or {}).get("detected"):
             raise ValueError("%s: the estimate found mixed light (see its notes): one gain cannot fit all of the "
-                             "image; pass a light (3 values) for each part yourself, or the estimate's ['illuminant'] "
-                             "if you know the light is one" % op)
+                             "image; pass a light (3 values) for each part yourself" % op)
         e = illuminant["illuminant"]
         was = illuminant.get("encoding")
         if encoding is None:
@@ -407,7 +408,7 @@ def white_balance(rgb, illuminant, *, encoding=None, card_value=None):
         elif was is not None and was != encoding:
             raise ValueError("%s: the light was estimated with encoding=%r, this call says %r" % (op, was, encoding))
         if illuminant.get("for_pass_fail") is False:
-            warnings.warn("%s: not for a pass / fail on colour: %s" % (op, illuminant["notes"][0]), UserWarning,
+            warnings.warn("%s: not for a pass / fail on colour: %s" % (op, "; ".join(illuminant["notes"])), UserWarning,
                           stacklevel=2)
         level = (illuminant.get("card") or {}).get("level")
     else:
