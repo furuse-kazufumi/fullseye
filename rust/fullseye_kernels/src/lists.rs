@@ -17,12 +17,15 @@ mod convex_region;
 mod curve_dilate;
 mod curve_erode;
 mod directed_lines;
+mod dither;
 mod ellipse_feet;
 mod equal_parts;
 mod finder_marks;
 mod flood_down;
+mod full_rectangle;
 mod gradient_descriptor;
 mod gradient_peaks;
+mod grey_classes;
 mod grid_query;
 mod group_marks;
 mod hull;
@@ -46,11 +49,15 @@ mod polyline_distance;
 mod polyline_thin;
 mod profile_edges;
 mod profile_minima;
+mod rebuild_peaks;
+mod shock;
 mod simplify_line;
 mod solid_cells;
 mod splat;
 mod spline_basis;
 mod text_rows;
+mod thin_plate;
+mod unwrap_phase;
 mod upwind_slope;
 mod vertex_normals;
 mod window_scores;
@@ -802,6 +809,98 @@ const KERNELS: &[Entry] = &[
             if !solid_cells::kernel(l[0], l[1], l[2], l[3], &dims, w.settings[3], axis, out) {
                 return Err(Error::Number);
             }
+            Ok(())
+        },
+    },
+    // picture; height, width, a
+    Entry {
+        name: "shock",
+        takes: (1, 3),
+        finite: true,
+        kernel: |w, out| {
+            let (height, width) = w.picture(0, w.lists[0].len())?;
+            need(w.lists.iter().all(|l| l.len() == height * width))?;
+            need(out.len() == height * width)?;
+            shock::kernel(w.lists[0], height, width, w.settings[2], 0.0, out);
+            Ok(())
+        },
+    },
+    // picture; height, width, a
+    Entry {
+        name: "dither",
+        takes: (1, 3),
+        finite: true,
+        kernel: |w, out| {
+            let (height, width) = w.picture(0, w.lists[0].len())?;
+            need(w.lists.iter().all(|l| l.len() == height * width))?;
+            need(out.len() == height * width)?;
+            dither::kernel(w.lists[0], height, width, w.settings[2], 0.0, out);
+            Ok(())
+        },
+    },
+    // mask of 0 and 1; height, width; out: first row, first column, last row, last column, or -1
+    Entry {
+        name: "full_rectangle",
+        takes: (1, 2),
+        finite: true,
+        kernel: |w, out| {
+            let (height, width) = w.picture(0, w.lists[0].len())?;
+            need(w.lists.iter().all(|l| l.len() == height * width))?;
+            need(out.len() == 4)?;
+            let whole: Vec<i64> = w.lists[0].iter().map(|&x| x as i64).collect();
+            full_rectangle::kernel(&whole, height, width, out);
+            Ok(())
+        },
+    },
+    // start, limit; height, width
+    Entry {
+        name: "rebuild_peaks",
+        takes: (2, 2),
+        finite: true,
+        kernel: |w, out| {
+            let (height, width) = w.picture(0, w.lists[0].len())?;
+            need(w.lists.iter().all(|l| l.len() == height * width))?;
+            need(out.len() == height * width)?;
+            rebuild_peaks::kernel(w.lists[0], w.lists[1], height, width, out);
+            Ok(())
+        },
+    },
+    // picture; height, width, a
+    Entry {
+        name: "grey_classes",
+        takes: (1, 3),
+        finite: true,
+        kernel: |w, out| {
+            let (height, width) = w.picture(0, w.lists[0].len())?;
+            need(w.lists.iter().all(|l| l.len() == height * width))?;
+            need(out.len() == height * width)?;
+            grey_classes::kernel(w.lists[0], height, width, w.settings[2], 0.0, out);
+            Ok(())
+        },
+    },
+    // sources, two weights each, affine part (3 x 2), places; out: two values for each place
+    Entry {
+        name: "thin_plate",
+        takes: (4, 0),
+        finite: true,
+        kernel: |w, out| {
+            let l = w.lists;
+            need(l[0].len() % 2 == 0 && l[1].len() == l[0].len() && l[2].len() == 6)?;
+            need(l[3].len() % 2 == 0 && out.len() == l[3].len())?;
+            thin_plate::kernel(l[0], l[1], l[2], l[3], out);
+            Ok(())
+        },
+    },
+    // wrapped phase; height, width
+    Entry {
+        name: "unwrap_phase",
+        takes: (1, 2),
+        finite: true,
+        kernel: |w, out| {
+            let (height, width) = w.picture(0, w.lists[0].len())?;
+            need(w.lists.iter().all(|l| l.len() == height * width))?;
+            need(out.len() == height * width)?;
+            unwrap_phase::kernel(w.lists[0], height, width, out);
             Ok(())
         },
     },

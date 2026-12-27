@@ -26,6 +26,7 @@ import warnings
 from dataclasses import dataclass
 from typing import Callable, Optional
 
+import native_kernels
 import numpy as np
 from lazy_scipy import ndimage
 import normalized_threshold as _normalized_threshold
@@ -1237,6 +1238,9 @@ def _dither_floyd_steinberg(v, a, b):
     x = np.clip(np.asarray(v, np.float64), 0.0, 1.0)
     if x.ndim != 2:
         x = x.mean(axis=2)
+    found = native_kernels.try_lists("dither", [x], [*x.shape, a], x.shape)
+    if found is not None:
+        return found
     L = _levels(a)
     q = float(L - 1)
     out = x.copy()

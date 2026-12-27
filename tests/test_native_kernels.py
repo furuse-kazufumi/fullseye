@@ -1331,3 +1331,45 @@ def test_equal_edges_are_chosen_as_python_chooses_them(monkeypatch):
                 want, got = np.array(want["cs"]), np.array(got["cs"])
             assert np.shape(want) == np.shape(got), (name, i)
             np.testing.assert_allclose(got, want, rtol=2.3e-10, atol=2.3e-10, err_msg="%s %d" % (name, i))
+
+
+@needs_core
+@pytest.mark.parametrize("name", ["dither", "full_rectangle", "rebuild_peaks", "grey_classes", "thin_plate", "unwrap_phase", "shock"])
+def test_pictures_with_steps_and_equal_values_give_the_python_answer(monkeypatch, name):
+    import arrayform
+    import backends_deform
+    import backends_filters2
+    import backends_segment2
+    import blob2d
+    import complexops
+    import ops
+
+    def plate(x, i):
+        r = np.random.default_rng(i)
+        points = [r.uniform(0, 9, (int(r.integers(1, 60)), 2)).round(i % 3) for _ in range(2)]
+        return backends_deform._tps_eval(points[0], r.normal(0, 1, points[0].shape), r.normal(0, 1, (3, 2)), points[1])
+
+    calls = {"dither": lambda x, i: ops._dither_floyd_steinberg(x, i % 9 / 8, 0.5),
+             "full_rectangle": lambda x, i: arrayform.max_all_ones_rect(x > i % 7 / 8),
+             "rebuild_peaks": lambda x, i: blob2d._reconstruct_by_dilation(x - (0.1, 0.25)[i % 2], x),
+             "grey_classes": lambda x, i: backends_segment2.sg_kmeans_intensity(x, i % 9 / 8, 0.5),
+             "shock": lambda x, i: backends_filters2.f2_shock(x, i % 9 / 8, 0.5),
+             "thin_plate": plate,
+             "unwrap_phase": lambda x, i: complexops.phase_unwrap(np.angle(np.exp(1j * (5 + i % 20) * x)))}
+    used = 0
+    for i in range(300):
+        x = (_step_picture if i % 3 else _wide)(np.random.default_rng(i), i)
+        answers = []
+        for backend in ("python", "auto"):
+            monkeypatch.setenv("FULLSEYE_KERNELS_BACKEND", backend)
+            native_filters.clear_native_routes() if hasattr(native_filters, "clear_native_routes") else None
+            answers.append(calls[name](x, i))
+        used += "native" in [r["route"] for r in native_filters.native_routes()]
+        want, got = answers
+        if want is None:
+            assert got is None
+        elif name in ("thin_plate", "unwrap_phase"):
+            np.testing.assert_allclose(got, want, rtol=2.3e-10, atol=2.3e-10, err_msg=str(i))
+        else:
+            np.testing.assert_array_equal(got, want, err_msg=str(i))
+    assert used > 150

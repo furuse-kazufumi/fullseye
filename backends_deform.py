@@ -96,6 +96,7 @@ to a 2-D float64 image in [0,1] of the same HxW.
 """
 from __future__ import annotations
 
+import native_kernels
 import numpy as np
 from lazy_scipy import ndimage
 from arrayform import gray01 as _img
@@ -210,6 +211,9 @@ def _tps_eval(src, weights, affine, pts):
     """Evaluate the TPS map f(v) = [1 v] A + sum_i U(|v - p_i|) w_i."""
     src = np.asarray(src, np.float64)
     pts = np.asarray(pts, np.float64)
+    found = native_kernels.try_lists("thin_plate", [src, weights, affine, pts], [], (pts.shape[0], 2), bits=False)
+    if found is not None:
+        return found
     out = np.empty((pts.shape[0], 2), np.float64)
     for s in range(0, pts.shape[0], _CHUNK):
         q = pts[s:s + _CHUNK]

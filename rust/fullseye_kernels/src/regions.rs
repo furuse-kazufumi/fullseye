@@ -105,7 +105,7 @@ fn perimeter_weights() -> [f64; 16] {
 }
 
 /// Sum in the order of numpy: halves down to 128 values, and there eight sums side by side.
-fn pairwise_sum(a: &[f64]) -> f64 {
+pub(crate) fn pairwise_sum(a: &[f64]) -> f64 {
     let n = a.len();
     if n < 8 {
         return a.iter().fold(0.0, |s, x| s + x);

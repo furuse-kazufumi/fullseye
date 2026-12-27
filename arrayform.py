@@ -5,6 +5,7 @@ Internal: not part of the public interface.
 """
 from __future__ import annotations
 
+import native_kernels
 import numpy as np
 
 
@@ -24,6 +25,9 @@ def max_all_ones_rect(m: np.ndarray):
     h, w = m.shape
     if not m.any():
         return None
+    found = native_kernels.try_lists("full_rectangle", [m], [h, w], (4,))
+    if found is not None:
+        return tuple(int(q) for q in found)
     height = np.zeros(w, dtype=np.int64)
     best = None                                           # (area, top, left, bottom, right)
     for r in range(h):

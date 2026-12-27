@@ -1161,6 +1161,10 @@ def _reconstruct_by_dilation(seed: np.ndarray, mask: np.ndarray,
     if structure is None:
         structure = ndimage.generate_binary_structure(2, 2)
     out = np.minimum(seed, mask).copy()
+    if structure.all() and out.dtype == np.float64:
+        found = native_kernels.try_lists("rebuild_peaks", [seed, mask], out.shape, out.shape)
+        if found is not None:
+            return found
     h, w = out.shape
     offsets = tuple(
         (dr, dc)
