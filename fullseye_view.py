@@ -606,19 +606,19 @@ def _start(name):
         return subprocess.Popen(command, creationflags=flags, **options)
 
 
-def _reason(name):
+def _reason(name, code=None, seconds=START_SECONDS):
     """Why does the viewer process not start? Asked only after a failure."""
     import subprocess
-    code = "import sys\nfrom PySide6 import QtCore, QtGui, QtNetwork, QtWidgets\nQtWidgets.QApplication(['x'])\nimport fullseye_view_widget"
+    probe = "import sys\nfrom PySide6 import QtCore, QtGui, QtNetwork, QtWidgets\nQtWidgets.QApplication(['x'])\nimport fullseye_view_widget"
     try:
         flags = {"creationflags": 0x08000000} if os.name == "nt" else {}
-        done = subprocess.run([sys.executable, "-P", "-c", code], env=_environment(), stdin=subprocess.DEVNULL, capture_output=True,
+        done = subprocess.run([sys.executable, "-P", "-c", probe], env=_environment(), stdin=subprocess.DEVNULL, capture_output=True,
                               text=True, errors="replace", timeout=20, **flags)
     except (OSError, subprocess.SubprocessError) as exc:
         return "%s: %s" % (type(exc).__name__, exc)
     lines = [line.strip() for line in done.stderr.splitlines() if line.strip()]
     if done.returncode == 0:
-        return "it was started but did not answer in %d seconds" % START_SECONDS
+        return ("it ended after %.1f s with exit code %s" % (seconds, code) if code is not None else "it was started but did not answer in %d seconds" % seconds)
     return (lines[-1] if lines else "exit code %d" % done.returncode)[:300]
 
 
@@ -667,7 +667,8 @@ def _started(name, opener):
         raise
     except OSError:
         pass
-    process, end = _start(name), time.monotonic() + START_SECONDS
+    process, begun, code = _start(name), time.monotonic(), None
+    end = begun + START_SECONDS
     again = time.monotonic() + 6
     while time.monotonic() < end:
         time.sleep(0.03)
@@ -682,7 +683,7 @@ def _started(name, opener):
             break                                                # it ended at once; 3 = another viewer was just closing or starting
         if code == 3 and time.monotonic() > again:
             process, again = _start(name), time.monotonic() + 6
-    raise ViewError("the viewer process does not start: %s" % _reason(name))
+    raise ViewError("the viewer process does not start: %s" % _reason(name, code, time.monotonic() - begun))
 
 
 NO_ANSWER = "the program that holds the windows does not answer at the moment; the windows are left as they are"

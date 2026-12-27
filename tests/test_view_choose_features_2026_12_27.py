@@ -38,7 +38,7 @@ def test_the_panel_has_every_feature_and_acts_at_once(file):
     pane = new_pane()
     pane.choose_dialog()
     parts = pane.chooser.parts
-    assert set(parts["items"]) == set(COLUMNS) - {"red", "green", "blue"} == set(pane.model.keys)                   # from the one table
+    assert set(parts["items"]) == set(COLUMNS) - {"red", "green", "blue", "pattern_overlap", "pattern_overlap_share"} == set(pane.model.keys)                   # from the one table
     parts["items"]["perimeter"].setCheckState(0, On)
     assert pane.model.columns[-1] == "perimeter" and pane.model.columns_by_person
     parts["items"]["area"].setCheckState(0, Off)

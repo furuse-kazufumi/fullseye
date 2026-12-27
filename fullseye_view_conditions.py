@@ -47,6 +47,8 @@ def unknown_column(name, keys):
     if name in COLUMNS and name not in keys:
         if COLUMNS[name].group == "grey":
             return "%s needs a %spicture: give one with image=" % (name, "colour " if name in COLOUR else "")
+        if COLUMNS[name].group == "pattern":
+            return "%s needs a reference area: first \"pattern rect X,Y,WIDTH,HEIGHT\", circle X,Y,RADIUS or regions 3,7" % name
         return "%s is not in this table" % name
     if folded(name) in MEANT:
         return "there is no column %s; did you mean %s?" % (name, MEANT[folded(name)])
@@ -372,6 +374,7 @@ class Proposal:
     kept: list = field(default_factory=list)
     note: str = ""
     sure: bool = True
+    known: str = ""                                              # the ranges of the good samples: outside a region is unknown
 
     @property
     def wrong(self):
@@ -384,7 +387,8 @@ PROPOSERS: dict[str, Callable] = {}
 
 #: column here -> the item of ``object_items`` with the same definition. Meaning, and how it turns with the part, come from there.
 ITEM_OF = {**{k: k for k in ("area", "rect_length", "rect_width", "orientation_deg", "perimeter", "circularity", "convexity", "solidity", "holes", "feret_max",
-                             "feret_min", "major", "minor", "eccentricity", "extent", "equiv_diameter", "rect_angle_deg", "hu1", "hu2")},
+                             "feret_min", "major", "minor", "eccentricity", "extent", "equiv_diameter", "rect_angle_deg", "hu1", "hu2", "pattern_overlap",
+                             "pattern_overlap_share")},
            "euler": "euler_number", "x": "col", "y": "row", "box_x": "col_min", "box_y": "row_min", "box_w": "width", "box_h": "height", "rect_x": "rect_col",
            "rect_y": "rect_row", "border": "touches_border", "mean": "mean_gray", "min": "min_gray", "max": "max_gray", "deviation": "deviation_gray",
            "contrast": "contrast_gray", "red": "mean_r", "green": "mean_g", "blue": "mean_b"}
@@ -432,9 +436,16 @@ def propose(model, by="samples"):
     if not good or not bad:
         raise ValueError("mark at least one region to keep and one to drop")
     found = PROPOSERS[by](model, good, bad)
-    found = found if isinstance(found, Proposal) else Proposal(str(found))
+    return judged(model, found if isinstance(found, Proposal) else Proposal(str(found)))
+
+
+def judged(model, found):
+    """The proposal *found* with what it does to the samples of the window."""
+    good, bad = ([n for n, keep in model.samples.items() if keep is want] for want in (True, False))
     condition = Condition(found.where, model.names)
     keep = condition.test(model.value, model.count, model.numbers)
+    if found.known:
+        keep = keep & Condition(found.known, model.names).test(model.value, model.count, model.numbers)
     stays = dict(zip(model.numbers.tolist(), keep.tolist()))
     found.where = str(condition)
     found.spans = found.spans or {k: condition.span(k) for k in condition.columns if condition.span(k)}
@@ -445,7 +456,7 @@ def propose(model, by="samples"):
 # --------------------------------------------------------------------------- #
 # the names: one list for the window, commands, the copy and the printed page
 # --------------------------------------------------------------------------- #
-GROUPS = ("size", "shape", "direction", "position", "brightness", "texture", "moments")
+GROUPS = ("size", "shape", "direction", "position", "pattern", "brightness", "texture", "moments")
 _GROUP = {**dict.fromkeys(("area", "rect_length", "rect_width", "perimeter", "feret_max", "feret_min", "major", "minor", "equiv_diameter", "box_w", "box_h"), "size"),
           **dict.fromkeys(("orientation_deg", "rect_angle_deg"), "direction"), **dict.fromkeys(("deviation", "contrast"), "texture")}
 

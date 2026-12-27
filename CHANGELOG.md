@@ -261,6 +261,15 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | `physarum_search.solve_physarum`, tubes with a conductivity that is negative or not finite, or none between source and sink | an answer without meaning | `RuntimeError` with the reason |
 | `physarum_search.solve_physarum_batch` with too few `cg_iters` | nothing to tell | a warning with the missing flow |
 
+| window | 1.3.6 | now |
+|---|---|---|
+| regions, a result with another name (`screws`, then `pills`) in the same window | condition, limits, selection and order stay | they are removed, and the line below says so; going back brings them again. `part_01`, `part_02` count as the same kind, and so does another result over the same picture. "Keep the condition for every new picture" (`hold on`) keeps them always |
+| regions over a colour picture | outlines always light blue | the one of four colours that is found least in the picture; the dark rim is stronger |
+| numbers of small regions | on the region when its box is large enough | beside it, with a line, unless the region itself is at least three times as large as the number |
+| `lut gray`, values outside of the range | neon green and blue | orange-red and a quiet blue |
+| the row of small pictures | room for two lines of text, also without any | as high as the longest label (none, one or two lines, and one for a time); it grows when needed and does not shrink until it is empty |
+| buttons for pin and always in front | OFF, OFF | their names; filled and with another drawing when they are on |
+
 ### The slime mould solver no longer returns an unfinished solution
 
 `solve_physarum` found the pressures of every step with conjugate gradients, stopped after 1000 iterations and did not
@@ -354,6 +363,34 @@ Changed defaults:
   They refuse what the data cannot tell: a hand turned about one direction only, `of` and `seen_from` swapped in one of the two
   lists, pairs of different moments. Flat marks can have two answers; both are given, and when the picture cannot decide, the
   covariance is left unknown.
+
+### Choose regions by overlap
+
+Regions window: right mouse button, "Choose by overlap". Keep the regions that overlap the selected ones, a rectangle, a circle or an outline drawn in the picture; those
+that lie completely in it; or those that do not overlap it. The table shows the common pixels and their share of the region (`pattern_overlap`,
+`pattern_overlap_share`, the names of `object_table`), and both can be used in every condition. Regions that lie over each other are counted with all their pixels.
+The same from programs: `windows("do", NAME, what="pattern rect 10,20,300,200 overlap")` and the option `pattern=` of `show`. The field takes 枠に重なる物 and "inside the area".
+Details: `docs/WINDOW_KINDS.md`.
+
+### Ranges from good and bad samples
+
+Regions window, "Build a condition": mark good regions (K) and bad ones (X), then "Ranges from samples". `mt_optimize` (Mahalanobis-Taguchi) runs beside the window and can
+be stopped; the condition it proposes appears as ranges in the histograms, where the samples are marked, too. Move an end, and the line below counts at once how many good
+samples are dropped and how many bad ones are missed. A region outside of the ranges of the good samples, or without a value, is *unknown*: orange, with a question
+mark, counted by itself, and it does not pass. Good samples that lie far from the others are named, the farthest first; a click selects them, nothing is removed. The answer gives the numbers on samples that were held back; with too few of them it says that nothing is known about
+new parts.
+
+### A pinned window has an arrow in its icon
+
+The target of Fullseye in the title bar and in the task bar gets a red arrow while the window is pinned.
+
+### Fixed
+
+- The zoom of a picture was written as 1.28e+04 %; now 12800 %.
+- When the program for the windows ended at once, the message said that it had not answered in 60 seconds. It gives the time and the exit code now.
+- False colours for a colour picture: the message says how its brightness can be changed.
+- The table of regions inside a program with its own dark colours, without the style of Fullseye: buttons and lines of text were black on dark. The windows of
+  `show` were not affected.
 
 ## Unreleased (1.3.6)
 

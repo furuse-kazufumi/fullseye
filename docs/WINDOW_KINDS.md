@@ -108,6 +108,47 @@ The field, the board and the histograms show one and the same condition. What is
 changed. The field also takes the headings in the language of the window, `かつ`, `and`, `&&`, `≥`, full-width signs, and `+ - * /` and `abs()`; what is copied has the
 English names. One reader, `selectcond.py`, reads the conditions of the window and of the commands, Python and MCP.
 
+### Choose by overlap
+
+Right mouse button, "Choose by overlap": take the selected regions as the reference area, or draw a rectangle, a circle (from its middle) or an outline in the picture, and
+keep what overlaps it, what lies completely in it, or what does not overlap it. The condition gets `pattern_overlap > 0`, `pattern_overlap_share == 1` or
+`pattern_overlap == 0`; the rest of it stays. The table gets the two columns: pixels in the area, and their share of the region. The area is a dashed line in the picture
+(a box around regions).
+
+| Command (`windows("do", NAME, what=...)`), option `pattern=` without the last word | |
+|---|---|
+| `pattern rect 10,20,300,200 overlap` | first column, first row, width, height |
+| `pattern circle 120,80,40 inside` | centre and radius |
+| `pattern polygon 10,10 90,15 50,80 apart` | corners; several areas with `;` between them |
+| `pattern regions 3,7 overlap` | the regions 3 and 7 themselves stay, too: they overlap themselves |
+| `pattern off` | removes the area, the two columns and what the condition said about them |
+
+A region that only stands beside the area, without a common pixel, does not overlap it. In a label image regions never overlap each other; with masks or lists of regions that
+do, every region is counted with all its pixels. The numbers are those of `object_table(regions, pattern=mask)`, and `object_select` takes the same condition.
+
+### Ranges from good and bad samples
+
+1. Select good regions and press `K`, select bad ones and press `X`: at least five good ones and one bad one. In the histograms a good sample is a tick from the top, a bad one
+   a cross at the foot.
+2. Open "Build a condition" and press "Ranges from samples". "miss × 5" says that a bad part that passes costs as much as five good ones thrown away. The window goes on
+   working; the button stops the calculation.
+3. "Use it" puts the ranges into the condition and the histograms. Move their ends with the mouse: the line below counts the good samples dropped and the bad ones missed.
+   Nothing changes your ranges until you ask again.
+4. Two conditions are used together: the ranges that divide good from bad (in the field), and the ranges in which the good samples lie (`known ...`, the line with ×). Outside
+   of the second a region is unknown, whatever the first one says: a new kind of fault would pass otherwise. Unknown regions are orange with a question mark and have a count
+   of their own; one that you have marked with `X` is bad, not unknown. Neither passes. "Copy the condition" and the command to repeat contain both.
+5. "Samples to look at again" are good samples far from the others, the farthest first. They may be bad, or the good parts vary that much. A click on a number selects the
+   region; press `X` or remove its mark if it is wrong, and calculate again.
+
+The numbers in the answer are those of samples that were held back from the calculation. When there are too few for that, the answer says so. "The distance divides better"
+means that single ranges are not enough here: use `mt_optimize` and its distance. Position and direction of a region are not used.
+
+### The next picture
+
+A condition, the limits, the selection and the order stay for the next result of the same kind: without a name, with a name that differs only in its number (`part_01`,
+`part_02`), or over the same picture. For other things (`screws`, then `pills`) they are removed; the line below names what was removed, and going back to the earlier result
+brings it again. "Keep the condition for every new picture" in the menu, or `hold on`, keeps them always.
+
 ### The span in a histogram
 
 | Mouse | What it does |
