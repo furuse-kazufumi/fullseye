@@ -451,8 +451,18 @@ The steel table has no faultless plates; one kind of fault took the place of the
 
 Limits of the method:
 
-- A bad part among the good samples widens the limit: 1 of 60 moved it from 4.4 to 117, and all parts like it passed. `suspects` names such samples, up to about a
-  quarter of them; nothing is removed, look at them and call again without the bad ones. Real good parts vary with long tails: 7 of 72 to 47 of 1004 were named.
+- A bad part among the good samples widens the limit: 1 of 60 moved it from 4.4 to 117, and all parts like it passed. `suspects` names such samples
+  when they are far off; nothing is removed, look at them and call again without the bad ones. **An empty list does not mean that all are good.** Bad parts 5 standard
+  deviations off in one of three items were mostly not noticed (15 trials each):
+
+  | good + bad among them | bad parts like them that pass | trials in which none was named |
+  |---|---|---|
+  | 60 + 3 | 58 % | 8 of 15 |
+  | 60 + 6 | 85 % | 14 of 15 |
+  | 60 + 12 | 97 % | 15 of 15 |
+  | 200 + 20 | 87 % | 13 of 15 |
+
+  Bad samples given as `bad`, and a look at the parts themselves, are the only cure. When more than 5 % are named, do not leave them all out: look at the first 10. Real good parts vary with long tails: 7 of 72 to 47 of 1004 were named.
 - Items that are not used have no say. A value far from all good samples (6 standard deviations) makes the part unknown in `mt_distance`; with ranges ask for
   `where_known and where`. A fault that moves an unused item less than that still passes; `notes` names these items.
 - Good parts of two kinds: one unit space spans both, and a part between them passes. `notes` says so when hardly any good part lies between. On the real tables it

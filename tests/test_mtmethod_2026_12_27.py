@@ -537,3 +537,23 @@ def test_few_samples_are_told_and_what_a_window_needs_is_in_the_answer():
     assert "too good by 0.2 to 0.4" in " | ".join(o["notes"])
     big = {k: np.r_[v[:60], v[:60] + 0.01, v[60:], v[60:] + 0.01] for k, v in _width_only()[0].items()}
     assert "too good by" not in " | ".join(mt.mt_optimize(big, range(1, 121), range(121, 181))["notes"])
+
+
+def test_items_left_out_by_mt_items_are_still_looked_at_from_far():
+    t, g, b = _width_only()
+    f = mt.mt_items(t, g, b)
+    o = mt.mt_optimize(t, g, b, items=f)
+    assert f["use"] == ["width"] and "length, weight" in " | ".join(o["notes"])
+    new = {"length": [50.0, 50.0], "weight": [9.0, 12.0], "width": [20.0, 20.0]}
+    assert select_rows(mt.mt_distance(o["space"], new), o["where_md"]).kept.tolist() == [0]
+    assert select_rows(new, "%s and %s" % (o["where_known"], o["where"])).kept.tolist() == [0]
+    r = mt.mt_ranges(t, g, b, items=f)
+    assert "weight" in r["unseen"] and "weight" in r["where_known"]
+
+
+def test_an_empty_list_of_suspects_is_no_proof_and_a_long_one_no_order():
+    s = mt.mt_space(_bars(0, 60))
+    assert len(s["suspects"]["label"]) == 0 and "does not mean that all are good" in " | ".join(s["notes"])
+    assert "does not mean that all are good" in " | ".join(mt.mt_limit(s)["notes"])
+    assert "do not leave them all out; look at the first 10 only" in " | ".join(mt.mt_space(_bars(0, 60, 6))["notes"])
+    assert "do not leave them all out" not in " | ".join(mt.mt_space(_bars(0, 60, 1))["notes"])
