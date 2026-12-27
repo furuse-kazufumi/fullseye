@@ -46,8 +46,12 @@ from __future__ import annotations
 import copy
 import json
 import math
+import operator
+import warnings
 
 import numpy as np
+
+__all__ = ["grow_surface", "surface_image", "surface_parts", "surface_recipes"]
 
 
 # ---- data ----------------------------------------------------------------------------------------------------------
@@ -140,16 +144,56 @@ def surface_recipes() -> dict:
 
 
 # ---- helpers -------------------------------------------------------------------------------------------------------
+#: No length, count or angle of a surface comes near this; larger numbers are mistakes and overflow later.
+_BIG = 1e9
+#: The most samples of groove centre lines one step may draw (2 per pixel of length).
+_MAX_SAMPLES = 100_000_000
+
+
 def _num(v, name, op, lo=None, hi=None, lo_open=False):
+    lo, hi = -_BIG if lo is None else lo, _BIG if hi is None else hi
     try:
+        if isinstance(v, (bool, np.bool_, str)):
+            raise TypeError
         x = float(v)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise ValueError("%s: %s must be a number (got %r)" % (op, name, v)) from None
-    if not math.isfinite(x) or (lo is not None and (x < lo or (lo_open and x == lo))) or (hi is not None and x > hi):
+    if not math.isfinite(x) or x < lo or (lo_open and x == lo) or x > hi:
         raise ValueError("%s: %s must be finite%s%s (got %r)" % (
-            op, name, "" if lo is None else (" and > %g" if lo_open else " and >= %g") % lo,
-            "" if hi is None else " and <= %g" % hi, v))
+            op, name, (" and > %g" if lo_open else " and >= %g") % lo, " and <= %g" % hi, v))
     return x
+
+
+def _count(v, name, op):
+    x = _num(v, name, op, 0, 1e6)
+    if x != int(x):
+        raise ValueError("%s: %s must be a whole number (got %r)" % (op, name, v))
+    return int(x)
+
+
+def _flag(v, name, op):
+    if not isinstance(v, (bool, np.bool_)):
+        raise ValueError("%s: %s must be True or False (got %r)" % (op, name, v))
+    return bool(v)
+
+
+def _vec(v, n, name, op, lo=None, hi=None):
+    try:
+        items = list(v)
+    except TypeError:
+        items = []
+    if isinstance(v, str) or len(items) != n:
+        raise ValueError("%s: %s must be %d numbers (got %r)" % (op, name, n, v))
+    return [_num(x, name, op, lo, hi) for x in items]
+
+
+def _plain(v):
+    """Numpy numbers and arrays as plain Python, so that the recipe that ran is JSON."""
+    if isinstance(v, (np.generic, np.ndarray)):
+        return v.tolist()
+    if isinstance(v, (tuple, list)):
+        return [_plain(x) for x in v]
+    return v
 
 
 class _Ctx:
@@ -174,6 +218,15 @@ def _blur_fft(a, sigma_px):
     kx = np.fft.rfftfreq(W)[None, :]
     g = np.exp(-2 * (np.pi * sigma_px) ** 2 * (ky * ky + kx * kx))
     return np.fft.irfft2(np.fft.rfft2(a) * g, s=a.shape)
+
+
+def _smooth(ctx, a, sigma_px):
+    """Gaussian blur; around the edges only when the surface is tileable, else with the edge values continued."""
+    if ctx.tileable or sigma_px <= 0:
+        return _blur_fft(a, sigma_px)
+    m = int(math.ceil(4 * sigma_px)) + 1
+    my, mx = min(m, a.shape[0]), min(m, a.shape[1])
+    return _blur_fft(np.pad(a, ((my, my), (mx, mx)), mode="edge"), sigma_px)[my:-my, mx:-mx]
 
 
 def _splat(H, W, r, c, w):
@@ -207,9 +260,13 @@ def _draw_paths(ctx, paths, kernel_width_px):
     r = np.concatenate([p[0] for p in paths])
     c = np.concatenate([p[1] for p in paths])
     w = np.concatenate([p[2] for p in paths])
+    m = 0
     if not ctx.tileable:
-        keep = (r > -kernel_width_px) & (r < H + kernel_width_px) & (c > -kernel_width_px) & (c < W + kernel_width_px)
-        r, c, w = r[keep], c[keep], w[keep]
+        # a border as wide as the groove, cut off at the end: what leaves on one side must not come back on the other
+        m = int(math.ceil(kernel_width_px)) + 2
+        keep = (r > 1 - m) & (r < H + m - 2) & (c > 1 - m) & (c < W + m - 2)
+        r, c, w = r[keep] + m, c[keep] + m, w[keep]
+        H, W = H + 2 * m, W + 2 * m
     imp = _splat(H, W, r, c, w)
     K = _groove_kernel_fft((H, W), kernel_width_px)
     # samples every 0.5 px: a straight run of unit weights sums to 2 per px of the kernel's centre line;
@@ -217,7 +274,47 @@ def _draw_paths(ctx, paths, kernel_width_px):
     half = max(0.5 * kernel_width_px, 0.5)
     s = np.arange(-math.ceil(half), math.ceil(half) + 1, dtype=float)
     across = np.sum(np.where(np.abs(s) < half, 0.5 * (1 + np.cos(np.pi * s / half)), 0.0))
-    return np.fft.irfft2(np.fft.rfft2(imp) * K, s=(H, W)) / (2.0 * max(across, 1e-12))
+    g = np.fft.irfft2(np.fft.rfft2(imp) * K, s=(H, W)) / (2.0 * max(across, 1e-12))
+    return g[m:H - m, m:W - m]
+
+
+def _length_in_image(ctx, paths, step=0.5):
+    """µm of the centre lines that lie on the grid (all of it when the surface wraps)."""
+    n = 0
+    for r, c, _ in paths:
+        n += r.size - 1 if ctx.tileable else int(np.count_nonzero((r[1:] >= -0.5) & (r[1:] < ctx.H - 0.5) &
+                                                                  (c[1:] >= -0.5) & (c[1:] < ctx.W - 0.5)))
+    return n * step * ctx.um
+
+
+def _on_image(mask, op, why):
+    if not mask.any():
+        raise ValueError("%s: no pixel of the defect is on the surface (%s), so there is no truth to return; %s"
+                         % (op, "%d x %d px" % mask.shape, why))
+
+
+def _patch_size(ctx, mask):
+    """Length and width (µm) of the largest piece of *mask* along its own axes, and the number of pieces."""
+    from scipy import ndimage
+    lab, n = ndimage.label(mask, np.ones((3, 3)))
+    if ctx.tileable:                              # pieces that meet across the edges are one
+        for a, b in ((lab[0], lab[-1]), (lab[:, 0], lab[:, -1])):
+            for i, j in set(zip(a[(a > 0) & (b > 0)].tolist(), b[(a > 0) & (b > 0)].tolist())):
+                i, j = int(i), int(j)
+                if i != j:
+                    lab[lab == j] = i
+    size = np.bincount(lab.ravel())
+    size[0] = 0
+    rr, cc = np.nonzero(lab == int(size.argmax()))
+    if ctx.tileable:                              # unroll a piece cut by the edge, at the widest empty gap
+        for v, period in ((rr, ctx.H), (cc, ctx.W)):
+            u = np.unique(v)
+            gap = np.diff(np.append(u, u[0] + period))
+            v[v <= u[int(gap.argmax())]] += period if gap.max() > 1 and gap.argmax() < u.size - 1 else 0
+    p = np.stack([cc - cc.mean(), rr - rr.mean()])
+    _, axes = np.linalg.eigh(p @ p.T)
+    e = np.sort(np.ptp(axes.T @ p, axis=1) + 1.0) * ctx.um
+    return float(e[1]), float(e[0]), int(np.count_nonzero(size))
 
 
 def _walk(rng, r0, c0, angle, length_px, wander, step=0.5):
@@ -270,7 +367,7 @@ def _snap(ctx, th, f):
 
 def _p_material(S, ctx, rng, p):
     name = p["name"]
-    if name not in MATERIALS:
+    if not isinstance(name, str) or name not in MATERIALS:
         raise ValueError("material: unknown name %r; known: %s" % (name, ", ".join(sorted(MATERIALS))))
     m = MATERIALS[name]
     S["reflectance"][:] = m["reflectance"]
@@ -302,13 +399,13 @@ def _p_waviness(S, ctx, rng, p):
 
 
 def _groove_paths(ctx, rng, n, length_um, length_sigma, depth_um, depth_sigma, angle_deg, spread_deg, wander,
-                  width_px):
+                  width_px, margin=0.0):
     paths, angles = [], []
     for _ in range(n):
         L = length_um * math.exp(rng.normal(0, length_sigma)) / ctx.um if length_sigma > 0 else length_um / ctx.um
         a = math.radians(angle_deg + rng.uniform(-spread_deg, spread_deg))
         d = depth_um * math.exp(rng.normal(0, depth_sigma) - 0.5 * depth_sigma ** 2) if depth_sigma > 0 else depth_um
-        rm, cm = rng.uniform(0, ctx.H), rng.uniform(0, ctx.W)
+        rm, cm = rng.uniform(-margin, ctx.H + margin), rng.uniform(-margin, ctx.W + margin)
         r0 = rm + 0.5 * L * math.sin(a)
         c0 = cm - 0.5 * L * math.cos(a)
         r, c = _walk(rng, r0, c0, a, L, wander)
@@ -320,14 +417,20 @@ def _groove_paths(ctx, rng, n, length_um, length_sigma, depth_um, depth_sigma, a
 def _p_grooves(S, ctx, rng, p):
     op = "grooves"
     dens = _num(p["count_per_mm2"], "count_per_mm2", op, 0)
-    area_mm2 = ctx.H * ctx.W * (ctx.um * 1e-3) ** 2
-    n = int(rng.poisson(dens * area_mm2))
     w_px = _num(p["width_um"], "width_um", op, 0, lo_open=True) / ctx.um
-    paths, ang = _groove_paths(ctx, rng, n, _num(p["length_um"], "length_um", op, 0, lo_open=True),
-                               _num(p["length_sigma"], "length_sigma", op, 0),
+    length, lsig = _num(p["length_um"], "length_um", op, 0, lo_open=True), _num(p["length_sigma"], "length_sigma", op, 0, 3)
+    # grooves whose middle is outside still reach in: without them the density falls towards the edges
+    margin = 0.0 if ctx.tileable else 0.5 * length * math.exp(lsig) / ctx.um
+    expect = dens * (ctx.H + 2 * margin) * (ctx.W + 2 * margin) * (ctx.um * 1e-3) ** 2
+    samples = expect * (2 * length * math.exp(0.5 * lsig ** 2) / ctx.um + 2)
+    if samples > _MAX_SAMPLES:
+        raise ValueError("%s: about %.3g grooves of %g um on this grid are more than can be drawn; lower count_per_mm2, "
+                         "length_um or the shape" % (op, expect, length))
+    n = int(rng.poisson(expect))
+    paths, ang = _groove_paths(ctx, rng, n, length, lsig,
                                _num(p["depth_um"], "depth_um", op, 0), _num(p["depth_sigma"], "depth_sigma", op, 0),
                                _num(p["angle_deg"], "angle_deg", op), _num(p["spread_deg"], "spread_deg", op, 0, 90),
-                               _num(p["wander"], "wander", op, 0), w_px)
+                               _num(p["wander"], "wander", op, 0), w_px, margin)
     g = _draw_paths(ctx, paths, w_px)
     S["height"] -= g
     rough = _num(p["roughen"], "roughen", op, 0, 1)
@@ -335,7 +438,7 @@ def _p_grooves(S, ctx, rng, p):
         S["roughness"] = np.clip(S["roughness"] + rough * np.clip(g / g.max(), 0, 1), 0.02, 1.0)
     if n and float(p["spread_deg"]) < 45.0:
         # direction of the grooves from the structure tensor of the groove field (doubled angles)
-        gr, gc = np.gradient(_blur_fft(g, 1.5))       # smoothed: central differences on 2 px grooves lean to 45 deg
+        gr, gc = np.gradient(_smooth(ctx, g, 1.5))       # smoothed: central differences on 2 px grooves lean to 45 deg
         jrr, jcc, jrc = float(np.mean(gr * gr)), float(np.mean(gc * gc)), float(np.mean(gr * gc))
         grad_dir = 0.5 * math.atan2(2 * jrc, jcc - jrr)               # gradient angle, rows down
         groove_dir = math.degrees(-(grad_dir + 0.5 * math.pi)) % 180.0  # CCW
@@ -390,7 +493,7 @@ def _p_tool_marks(S, ctx, rng, p):
         t = X * math.cos(th) - Y * math.sin(th)
         u = X * math.sin(th) + Y * math.cos(th)
     else:
-        cy, cx = p["center_frac"]
+        cy, cx = _vec(p["center_frac"], 2, "center_frac", op)
         y0, x0 = float(cy) * ctx.H * ctx.um, float(cx) * ctx.W * ctx.um
         if pat == "concentric":
             u = np.hypot(Y - y0, X - x0)
@@ -401,6 +504,9 @@ def _p_tool_marks(S, ctx, rng, p):
             s = (X - x0) * math.cos(th) - (Y - y0) * math.sin(th)
             t = (X - x0) * math.sin(th) + (Y - y0) * math.cos(th)
             u = s - (np.sqrt(np.maximum(R * R - t * t, 0.0)) - R)
+    if f < 2 * ctx.um:
+        warnings.warn("tool_marks: the feed %g um is below 2 pixels of %g um; the grid cannot show the marks and what it "
+                      "shows is a false pattern" % (f, ctx.um), UserWarning, stacklevel=4)
     npass = 100000
     if ctx.tileable and pat == "straight":
         # the passes over one period of the grid, so pass k and pass k + npass are the same pass
@@ -430,14 +536,14 @@ def _p_tool_marks(S, ctx, rng, p):
     S["checks"].append({"part": op, "quantity": "crest_height_um", "formula": r - math.sqrt(r * r - f * f / 4.0),
                         "measured": float(clean.max() - clean.min()), "approx_f2_8r": f * f / (8 * r),
                         "feed_um": f})
-    nch = int(_num(p["chips"], "chips", op, 0))
+    nch = _count(p["chips"], "chips", op)
     if nch:
         paths, _ = _groove_paths(ctx, rng, nch, 6 * f, 0.5, 0.3 * (r - math.sqrt(r * r - f * f / 4.0)) + 0.2, 0.5,
                                  math.degrees(th), 20.0, 0.01, 2.0)
         S["height"] -= _draw_paths(ctx, paths, 2.0)
 
 
-def _caps(S, ctx, rng, n, R, depth, depth_sigma, bumps):
+def _caps(S, ctx, rng, n, R, depth, depth_sigma, bumps, margin=0.0):
     """Spherical dents (or bumps) of a ball of radius R, *depth* deep, at random places, added to the surface."""
     H, W = ctx.H, ctx.W
     h = S["height"]
@@ -448,12 +554,11 @@ def _caps(S, ctx, rng, n, R, depth, depth_sigma, bumps):
         d = min(d, R)
         a = math.sqrt(max(2 * R * d - d * d, 0.0))
         a_px = a / ctx.um
-        if a_px < 0.5:
-            continue
-        rc, cc = rng.uniform(0, H), rng.uniform(0, W)
+        area_sum += math.pi * a * a
+        rc, cc = rng.uniform(-margin, H + margin), rng.uniform(-margin, W + margin)
         m = int(math.ceil(a_px)) + 1
-        rr = np.arange(int(rc) - m, int(rc) + m + 1)
-        cs = np.arange(int(cc) - m, int(cc) + m + 1)
+        rr = np.arange(math.floor(rc) - m, math.floor(rc) + m + 1)
+        cs = np.arange(math.floor(cc) - m, math.floor(cc) + m + 1)
         if ctx.tileable:
             ri, ci = rr % H, cs % W
             okr, okc = np.ones(rr.size, bool), np.ones(cs.size, bool)
@@ -472,7 +577,6 @@ def _caps(S, ctx, rng, n, R, depth, depth_sigma, bumps):
         h[np.ix_(ri, ci)] += dz if bumps else -dz
         cv = covered[np.ix_(ri, ci)] | inside
         covered[np.ix_(ri, ci)] = cv
-        area_sum += math.pi * a * a
     return covered, area_sum
 
 
@@ -484,9 +588,19 @@ def _p_impacts(S, ctx, rng, p):
     ds = _num(p["depth_sigma"], "depth_sigma", op, 0)
     d = min(d, R)
     a2 = 2 * R * d - d * d
-    A = ctx.H * ctx.W * ctx.um ** 2
-    n = int(rng.poisson(-math.log(1 - cov) * A / (math.pi * a2))) if cov > 0 else 0
-    covered, area_sum = _caps(S, ctx, rng, n, R, d, ds, bool(p["bumps"]))
+    a_px = math.sqrt(a2) / ctx.um
+    if a_px < 1.0:
+        warnings.warn("impacts: a dent of radius %.3g um is below one pixel of %g um; the grid cannot show its shape"
+                      % (math.sqrt(a2), ctx.um), UserWarning, stacklevel=4)
+    # balls that land outside still reach in: without them the edges are hit less
+    margin = 0.0 if ctx.tileable else 1.5 * a_px
+    A = (ctx.H + 2 * margin) * (ctx.W + 2 * margin) * ctx.um ** 2
+    expect = -math.log(1 - cov) * A / (math.pi * a2)
+    if expect > 5e6:
+        raise ValueError("%s: %.3g impacts are needed for this coverage, more than can be drawn; use larger balls, deeper "
+                         "dents or a smaller surface" % (op, expect))
+    n = int(rng.poisson(expect)) if cov > 0 else 0
+    covered, area_sum = _caps(S, ctx, rng, n, R, d, ds, _flag(p["bumps"], "bumps", op), margin)
     ro = _num(p["roughen"], "roughen", op, 0, 1)
     S["roughness"] = np.clip(S["roughness"] + ro * covered, 0.02, 1.0)
     S["checks"].append({"part": op, "quantity": "coverage", "formula": 1 - math.exp(-area_sum / A),
@@ -505,9 +619,11 @@ def _spread_mask(ctx, rng, count, radius_um, ragged):
 
 def _p_spread(S, ctx, rng, p):
     op = "spread"
-    m = _spread_mask(ctx, rng, _num(p["count"], "count", op, 0), _num(p["radius_um"], "radius_um", op, 0),
+    m = _spread_mask(ctx, rng, _count(p["count"], "count", op), _num(p["radius_um"], "radius_um", op, 0),
                      _num(p["ragged"], "ragged", op, 0, 2))
-    S["masks"][str(p["name"])] = m
+    if not isinstance(p["name"], str):
+        raise ValueError("%s: name must be text (got %r)" % (op, p["name"]))
+    S["masks"][p["name"]] = m
 
 
 def _p_weave(S, ctx, rng, p):
@@ -562,26 +678,37 @@ def _p_pores(S, ctx, rng, p):
     rad = _num(p["radius_um"], "radius_um", op, 0, lo_open=True)
     rs = _num(p["radius_sigma"], "radius_sigma", op, 0)
     df = _num(p["depth_frac"], "depth_frac", op, 0, 1)
-    n = int(rng.poisson(dens * ctx.H * ctx.W * (ctx.um * 1e-3) ** 2))
+    expect = dens * ctx.H * ctx.W * (ctx.um * 1e-3) ** 2
+    if expect > 5e6:
+        raise ValueError("%s: %.3g pores are more than can be drawn; lower count_per_mm2" % (op, expect))
+    n = int(rng.poisson(expect))
     mask = np.zeros((ctx.H, ctx.W), bool)
     for _ in range(n):
         R = rad * math.exp(rng.normal(0, rs)) if rs > 0 else rad
         cov, _ = _caps(S, ctx, rng, 1, R, max(df * R, 1e-6), 0.0, False)
         mask |= cov
-    if bool(p["defect"]) and n:
-        S["defects"].append({"kind": "pore", "mask": mask, "count": n, "width_um": 2 * rad, "length_um": 2 * rad,
+    if _flag(p["defect"], "defect", op) and mask.any():
+        # the opening of a sphere of radius rad sunk df * rad deep (the median pore; radii vary with radius_sigma)
+        wid = 2 * rad * math.sqrt(2 * df - df * df)
+        S["defects"].append({"kind": "pore", "mask": mask, "count": n, "width_um": wid, "length_um": wid,
                              "depth_um": df * rad})
 
 
+def _path_px(length_um, um, op):
+    if 2 * length_um / um > _MAX_SAMPLES:
+        raise ValueError("%s: length_um %g is more pixels than can be drawn" % (op, length_um))
+    return length_um / um
+
+
 def _crack_paths(ctx, rng, length_um, angle_deg, wander, branches, depth_um):
-    L = length_um / ctx.um
+    L = _path_px(length_um, ctx.um, "crack")
     a = math.radians(angle_deg)
     r0 = 0.5 * ctx.H + 0.5 * L * math.sin(a)
     c0 = 0.5 * ctx.W - 0.5 * L * math.cos(a)
     r, c = _walk(rng, r0, c0, a, L, wander)
     paths = [(r, c, depth_um * _taper(r.size, 6))]
     total = L
-    for _ in range(int(branches)):
+    for _ in range(branches):
         i = int(rng.integers(r.size // 5, max(r.size // 5 + 1, 4 * r.size // 5)))
         la = L * rng.uniform(0.15, 0.4)
         aa = a + rng.choice([-1, 1]) * rng.uniform(0.3, 0.8)
@@ -597,37 +724,42 @@ def _p_crack(S, ctx, rng, p):
     depth = _num(p["depth_um"], "depth_um", op, 0, lo_open=True)
     paths, total = _crack_paths(ctx, rng, _num(p["length_um"], "length_um", op, 0, lo_open=True),
                                 _num(p["angle_deg"], "angle_deg", op), _num(p["wander"], "wander", op, 0),
-                                _num(p["branches"], "branches", op, 0), depth)
+                                _count(p["branches"], "branches", op), depth)
     g = _draw_paths(ctx, paths, max(w_px, 1.0))
     S["height"] -= g
-    if bool(p["defect"]):
-        S["defects"].append({"kind": "crack", "mask": g > 0.05 * depth, "length_um": total * ctx.um,
-                             "width_um": w_px * ctx.um, "depth_um": depth})
+    if _flag(p["defect"], "defect", op):
+        mask = g > 0.05 * depth
+        _on_image(mask, op, "change length_um or the shape")
+        S["defects"].append({"kind": "crack", "mask": mask, "length_um": total * ctx.um,
+                             "length_in_image_um": _length_in_image(ctx, paths),
+                             "width_um": max(w_px, 1.0) * ctx.um, "depth_um": depth})
 
 
 def _p_film(S, ctx, rng, p):
     op = "film"
     th = _num(p["thickness_um"], "thickness_um", op, 0)
     sm = _num(p["smooth_um"], "smooth_um", op, 0)
-    col = np.asarray(p["colour"], float).reshape(3)
+    col = np.array(_vec(p["colour"], 3, "colour", op, 0, 1))
     rough = _num(p["roughness"], "roughness", op, 0.02, 1)
-    hole = str(p["hole"])
+    hole = p["hole"]
+    if not isinstance(hole, str):
+        raise ValueError("%s: hole must be the name of a spread, or '' (got %r)" % (op, hole))
     under = S["height"].copy()
     S["under"] = {"height": under, "reflectance": S["reflectance"].copy(), "roughness": S["roughness"].copy(),
-                  "metal": S["metal"].copy()}
-    coat = _blur_fft(under, sm / ctx.um) + th
+                  "metal": S["metal"].copy(), "defects": len(S["defects"])}
+    coat = _smooth(ctx, under, sm / ctx.um) + th
     keep = np.ones((ctx.H, ctx.W), bool)
     if hole:
         if hole not in S["masks"]:
             raise ValueError("%s: hole %r is not a mask made by an earlier spread (have: %s)"
                              % (op, hole, ", ".join(sorted(S["masks"])) or "none"))
         keep = ~S["masks"][hole]
-    soft = _blur_fft(keep.astype(float), 0.7)
+    soft = _smooth(ctx, keep.astype(float), 0.7)
     S["height"] = under + (coat - under) * soft
     S["reflectance"] = S["reflectance"] * (1 - soft[..., None]) + col * soft[..., None]
     S["metal"] = S["metal"] & (soft < 0.5)
     S["roughness"] = S["roughness"] * (1 - soft) + rough * soft
-    nd = int(_num(p["drips"], "drips", op, 0))
+    nd = _count(p["drips"], "drips", op)
     for _ in range(nd):
         rc, cc = rng.uniform(0, ctx.H * 0.6), rng.uniform(0, ctx.W)
         L = rng.uniform(0.1, 0.3) * ctx.H
@@ -652,14 +784,18 @@ def _p_scratch(S, ctx, rng, p):
     op = "scratch"
     w_px = _num(p["width_um"], "width_um", op, 0, lo_open=True) / ctx.um
     depth = _num(p["depth_um"], "depth_um", op, 0, lo_open=True)
-    L = _num(p["length_um"], "length_um", op, 0, lo_open=True) / ctx.um
+    L = _path_px(_num(p["length_um"], "length_um", op, 0, lo_open=True), ctx.um, op)
     a = math.radians(_num(p["angle_deg"], "angle_deg", op))
     r0 = 0.5 * ctx.H + 0.5 * L * math.sin(a) + rng.uniform(-0.1, 0.1) * ctx.H
     c0 = 0.5 * ctx.W - 0.5 * L * math.cos(a) + rng.uniform(-0.1, 0.1) * ctx.W
     r, c = _walk(rng, r0, c0, a, L, _num(p["wander"], "wander", op, 0))
-    g = _draw_paths(ctx, [(r, c, depth * _taper(r.size, 4 * max(w_px, 1.0)))], max(w_px, 1.0))
+    paths = [(r, c, depth * _taper(r.size, 4 * max(w_px, 1.0)))]
+    g = _draw_paths(ctx, paths, max(w_px, 1.0))
     S["height"] -= g
-    S["defects"].append({"kind": "scratch", "mask": g > 0.05 * depth, "length_um": L * ctx.um,
+    mask = g > 0.05 * depth
+    _on_image(mask, op, "change length_um or the shape")
+    S["defects"].append({"kind": "scratch", "mask": mask, "length_um": L * ctx.um,
+                         "length_in_image_um": _length_in_image(ctx, paths),
                          "width_um": max(w_px, 1.0) * ctx.um, "depth_um": depth, "angle_deg": math.degrees(a)})
 
 
@@ -667,57 +803,64 @@ def _p_dent(S, ctx, rng, p):
     op = "dent"
     R = _num(p["ball_radius_um"], "ball_radius_um", op, 0, lo_open=True)
     d = min(_num(p["depth_um"], "depth_um", op, 0, lo_open=True), R)
-    cy, cx = p["center_frac"]
+    cy, cx = _vec(p["center_frac"], 2, "center_frac", op)
     a = math.sqrt(2 * R * d - d * d)
     rc, cc = float(cy) * ctx.H, float(cx) * ctx.W
     dist = _periodic_dist(ctx, rc - 0.5, cc - 0.5) * ctx.um
     ref = float(S["height"][int(rc) % ctx.H, int(cc) % ctx.W])
     cap = ref - d + (R - np.sqrt(np.maximum(R * R - dist * dist, 0.0)))
     inside = dist < a
+    _on_image(inside, op, "center_frac is (row, column) as a share of the shape, and the dent is %.3g um wide" % (2 * a))
     S["height"] = np.where(inside, np.minimum(S["height"], cap), S["height"])
     S["defects"].append({"kind": "dent", "mask": inside, "length_um": 2 * a, "width_um": 2 * a, "depth_um": d})
 
 
 def _p_rust(S, ctx, rng, p):
     op = "rust"
-    m = _spread_mask(ctx, rng, _num(p["count"], "count", op, 0), _num(p["radius_um"], "radius_um", op, 0,
+    m = _spread_mask(ctx, rng, _count(p["count"], "count", op), _num(p["radius_um"], "radius_um", op, 0,
                                                                          lo_open=True),
                      _num(p["ragged"], "ragged", op, 0, 2))
     pit = _num(p["pit_depth_um"], "pit_depth_um", op, 0)
-    soft = _blur_fft(m.astype(float), 1.0)
+    _on_image(m, op, "give a larger radius_um or count, or another seed")
+    before = S["height"].copy()
+    soft = _smooth(ctx, m.astype(float), 1.0)
     rough = _noise(ctx, rng, 1.5)
     S["height"] += soft * pit * (0.5 * rough - 0.5)
     col = np.asarray(MATERIALS["rust"]["reflectance"])
     S["reflectance"] = S["reflectance"] * (1 - soft[..., None]) + col * soft[..., None]
     S["metal"] = S["metal"] & (soft < 0.5)
     S["roughness"] = S["roughness"] * (1 - soft) + MATERIALS["rust"]["roughness"] * soft
-    rr, cc = np.nonzero(m)
-    ext = float(max(np.ptp(rr), np.ptp(cc)) + 1) * ctx.um if rr.size else 0.0
-    S["defects"].append({"kind": "rust", "mask": m, "length_um": ext, "width_um": ext, "depth_um": pit})
+    lng, wid, pieces = _patch_size(ctx, m)
+    deepest = float((before - S["height"])[m].max())
+    S["defects"].append({"kind": "rust", "mask": m, "length_um": lng, "width_um": wid, "depth_um": deepest,
+                         "pieces": pieces})
 
 
 def _p_peel(S, ctx, rng, p):
     op = "peel"
     th = _num(p["thickness_um"], "thickness_um", op, 0)
-    m = _spread_mask(ctx, rng, _num(p["count"], "count", op, 0), _num(p["radius_um"], "radius_um", op, 0,
+    m = _spread_mask(ctx, rng, _count(p["count"], "count", op), _num(p["radius_um"], "radius_um", op, 0,
                                                                          lo_open=True),
                      _num(p["ragged"], "ragged", op, 0, 2))
+    _on_image(m, op, "give a larger radius_um or count, or another seed")
     S["masks"]["peel"] = m
     if "under" in S:
         # take the coating of the earlier film off inside the patch, with an edge one pixel soft
         U = S["under"]
-        soft = _blur_fft(m.astype(float), 0.7)
+        soft = _smooth(ctx, m.astype(float), 0.7)
         th = float(np.median((S["height"] - U["height"])[~m])) if (~m).any() else th
         S["height"] = S["height"] * (1 - soft) + U["height"] * soft
         S["reflectance"] = S["reflectance"] * (1 - soft[..., None]) + U["reflectance"] * soft[..., None]
         S["roughness"] = S["roughness"] * (1 - soft) + U["roughness"] * soft
         S["metal"] = np.where(soft >= 0.5, U["metal"], S["metal"])
+        for d in S["defects"][U["defects"]:]:     # what was cut into the coating went with it
+            d["mask"] = d["mask"] & ~m
     else:
         _p_film(S, ctx, rng, {"thickness_um": th, "smooth_um": 20.0, "colour": p["colour"], "roughness": 0.4,
                               "drips": 0, "hole": "peel"})
-    rr, cc = np.nonzero(m)
-    ext = float(max(np.ptp(rr), np.ptp(cc)) + 1) * ctx.um if rr.size else 0.0
-    S["defects"].append({"kind": "peel", "mask": m, "length_um": ext, "width_um": ext, "depth_um": th})
+    lng, wid, pieces = _patch_size(ctx, m)
+    S["defects"].append({"kind": "peel", "mask": m, "length_um": lng, "width_um": wid, "depth_um": th,
+                         "pieces": pieces})
 
 
 _FN = {"material": _p_material, "waviness": _p_waviness, "grooves": _p_grooves, "tool_marks": _p_tool_marks,
@@ -739,6 +882,8 @@ def _expand(recipe, op):
     except TypeError:
         raise ValueError("%s: recipe must be a name, a step (dict) or a list of them (got %r)"
                          % (op, recipe)) from None
+    if not items:
+        raise ValueError("%s: the recipe has no steps; give a name (%s) or steps" % (op, ", ".join(sorted(RECIPES))))
     steps = []
     for it in items:
         if isinstance(it, str):
@@ -756,9 +901,9 @@ def _expand(recipe, op):
                              % (op, it))
     for s in steps:
         part = s["part"]
-        if part not in PARTS:
+        if not isinstance(part, str) or part not in PARTS:
             raise ValueError("%s: unknown part %r; parts: %s" % (op, part, ", ".join(sorted(PARTS))))
-        bad = sorted(set(s) - {"part"} - set(PARTS[part]))
+        bad = sorted(str(k) for k in set(s) - {"part"} - set(PARTS[part]))
         if bad:
             raise ValueError("%s: part %r does not take %s; it takes: %s"
                              % (op, part, ", ".join(bad), ", ".join(sorted(PARTS[part]))))
@@ -766,7 +911,9 @@ def _expand(recipe, op):
 
 
 def _apply_overrides(steps, overrides, op):
-    for key, val in dict(overrides).items():
+    if not isinstance(overrides, dict) or not all(isinstance(k, str) for k in overrides):
+        raise ValueError("%s: overrides must be a dict {'part.param': value} (got %r)" % (op, overrides))
+    for key, val in overrides.items():
         if "." in key:
             part, name = key.split(".", 1)
             hit = [s for s in steps if s["part"] == part]
@@ -802,13 +949,31 @@ def grow_surface(recipe, shape=(512, 512), um_per_px=2.0, seed=0, overrides=None
 
     Returns ``height_um`` (H, W), ``reflectance`` (H, W, 3, normal-incidence, linear), ``roughness`` (H, W,
     microfacet roughness in (0, 1]), ``metal`` (H, W, bool), ``defects`` (list of dicts: ``kind``, ``mask``,
-    ``length_um``, ``width_um``, ``depth_um`` as drawn), ``masks`` (named patches from ``spread``), ``checks``
+    ``length_um``, ``width_um``, ``depth_um``, see below), ``masks`` (named patches from ``spread``), ``checks``
     (formula against measurement, per part that has one), ``recipe`` (the steps as run, JSON), ``um_per_px``,
     ``seed`` and ``tileable``.
+
+    The truth of a defect: for ``scratch`` and ``crack`` the whole length drawn (branches included), and
+    ``length_in_image_um``, the part of it that is on the surface; the width is the full width of the groove at its
+    foot (at half depth it is about half of that, and never drawn narrower than one pixel). For ``dent`` the diameter
+    of the rim, also when it reaches over the edge. For ``rust`` and ``peel`` the size of the largest piece along its
+    own axes, with ``pieces``; the depth of ``rust`` is the deepest pit. A defect cut into a coating that a later
+    ``peel`` takes off leaves its mask there. A defect with no pixel on the surface is refused.
+
+    A kind of your own is a list of steps; save it as JSON and pass it back as the recipe::
+
+        mine = [{"part": "material", "name": "brass"},
+                {"part": "grooves", "count_per_mm2": 200, "length_um": 900, "angle_deg": 45, "spread_deg": 2},
+                {"part": "impacts", "coverage": 0.1, "ball_radius_um": 60, "depth_um": 1}]
+        text = json.dumps(mine)
+        s = grow_surface(json.loads(text), (512, 512), 2.0, seed=1)
+        s = grow_surface(json.loads(text) + ["scratch"], (512, 512), 2.0, seed=1, overrides={"scratch.depth_um": 3})
+
+    ``surface_parts()`` gives every part with its parameters and their defaults.
     """
     op = "grow_surface"
     try:
-        H, W = (int(v) for v in shape)
+        H, W = (operator.index(v) for v in shape)
     except (TypeError, ValueError):
         raise ValueError("%s: shape must be two integers (got %r)" % (op, shape)) from None
     if H < 8 or W < 8 or H * W > 64_000_000:
@@ -817,12 +982,12 @@ def grow_surface(recipe, shape=(512, 512), um_per_px=2.0, seed=0, overrides=None
     if isinstance(seed, bool) or not isinstance(seed, (int, np.integer)) or seed < 0:
         raise ValueError("%s: seed must be a non-negative integer (got %r)" % (op, seed))
     steps = _expand(recipe, op)
-    if overrides:
+    if overrides is not None:
         steps = _apply_overrides(steps, overrides, op)
     full = []
     for s in steps:
         p = copy.deepcopy(PARTS[s["part"]])
-        p.update({k: v for k, v in s.items() if k != "part"})
+        p.update({k: _plain(v) for k, v in s.items() if k != "part"})
         full.append((s["part"], p))
     if tileable:
         for part, p in full:
@@ -842,7 +1007,7 @@ def grow_surface(recipe, shape=(512, 512), um_per_px=2.0, seed=0, overrides=None
         rng = np.random.default_rng([int(seed), i])
         _FN[part](S, ctx, rng, p)
     run = [dict({"part": part}, **p) for part, p in full]
-    json.dumps(run, default=list)          # the recipe as run is plain data
+    run = json.loads(json.dumps(run))      # the recipe as run is plain data
     return {"height_um": S["height"], "reflectance": np.clip(S["reflectance"], 0.0, 1.0),
             "roughness": np.clip(S["roughness"], 0.02, 1.0), "metal": S["metal"], "defects": S["defects"],
             "masks": S["masks"], "checks": S["checks"], "recipe": run, "um_per_px": um, "seed": int(seed),
@@ -861,6 +1026,9 @@ def surface_image(surface, light_zenith_deg=75.0, light_azimuth_deg=0.0, view_ze
     import specularity
     import terrain
     op = "surface_image"
+    need = ("height_um", "um_per_px", "roughness", "reflectance", "metal")
+    if not isinstance(surface, dict) or any(k not in surface for k in need):
+        raise ValueError("%s: surface must be what grow_surface returns (a dict with %s)" % (op, ", ".join(need)))
     h = np.asarray(surface["height_um"], float)
     um = float(surface["um_per_px"])
     lz = math.radians(_num(light_zenith_deg, "light_zenith_deg", op, 0, 89.9))
@@ -872,7 +1040,10 @@ def surface_image(surface, light_zenith_deg=75.0, light_azimuth_deg=0.0, view_ze
     n = terrain.surface_normals(h, cell=um)
     rough = np.asarray(surface["roughness"], float)
     refl = np.asarray(surface["reflectance"], float)
-    lv = int(levels)
+    diffuse = _num(diffuse, "diffuse", op, 0, 1)
+    lv = _count(levels, "levels", op)
+    if lv < 1:
+        raise ValueError("%s: levels must be at least 1 (got %r)" % (op, levels))
     edges = np.quantile(rough, np.linspace(0, 1, lv + 1))
     which = np.clip(np.searchsorted(edges[1:-1], rough, side="right"), 0, lv - 1)
     ndl = np.clip(n @ np.asarray(light) / np.linalg.norm(light), 0.0, 1.0)
