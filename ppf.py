@@ -438,9 +438,78 @@ def _pose_from(sr_p, sr_n, model, mi, alpha):
     return T[:3, :3], T[:3, 3]
 
 
+def _visible_rows(P, N, spacing, eye):
+    """カメラ ``eye`` から見えるモデル点の行。
+
+    同じ向きに、その点の接平面よりカメラ側にある別の点があれば、隠れているとみなす。法線の表裏は使わない(薄い殻の形では、
+    推定した法線の表裏が場所ごとに混ざる)。薄い板の裏の点も、表の点に隠れる。
+    """
+    from scipy.spatial import cKDTree
+
+    ray = eye - P
+    far = np.linalg.norm(ray, axis=1)
+    ray = ray / np.maximum(far, 1e-300)[:, None]
+    slant = np.einsum("ij,ij->i", ray, N)
+    toward = N * np.where(slant < 0, -1.0, 1.0)[:, None]
+    gap, near = cKDTree(ray).query(ray, k=min(24, len(P)), distance_upper_bound=2.5 * spacing / float(np.median(far)))
+    found = np.isfinite(gap)
+    near = np.where(found, near, np.arange(len(P))[:, None])
+    rise = np.einsum("ijk,ik->ij", P[near] - P[:, None], toward)       # 接平面からカメラ側への高さ
+    hidden = found & (far[near] < far[:, None]) & (rise > 0.3 * spacing + 0.15 * gap * far[:, None])
+    return np.flatnonzero(~hidden.any(axis=1) & (np.abs(slant) > 0.1))
+
+
+def _polish_visible(P, N, S, tree, R, t, eye, tol, steps=40):
+    """見えるモデル点と場面の点を両方向に対応させ、姿勢を詰める。``(R, t, 見えるモデル点の外れ, 近くに点がある割合)``。
+
+    外れ = 一番近い場面の点までの距離(``tol`` で頭打ち)の 2 乗平均の根。詰められなければ inf。
+
+    全部のモデル点を場面へ合わせると、見えない裏側の点が手前の面へ引かれ、答えがカメラの側へずれる。
+    """
+    from scipy.spatial import cKDTree
+    from scipy.spatial.transform import Rotation
+
+    spacing = float(np.median(cKDTree(P).query(P, k=2)[0][:, 1]))
+    floor = max(1.5 * spacing, 0.25 * tol)
+    for i in range(steps + 1):
+        X, nx = P @ R.T + t, N @ R.T
+        see = _visible_rows(X, nx, spacing, eye)
+        if see.size < 10:
+            return R, t, np.inf, 0.0
+        out, a = tree.query(X[see])
+        if i == steps:
+            return R, t, float(np.sqrt(np.mean(np.minimum(out, tol) ** 2))), float((out <= tol).mean())
+        gate = max(tol * 0.93 ** i, floor)
+        back, b = cKDTree(X[see]).query(S)
+        ok, ko = out <= gate, back <= gate
+        p = np.vstack([X[see][ok], X[see][b[ko]]])
+        q = np.vstack([S[a[ok]], S[ko]])
+        n = np.vstack([nx[see][ok], nx[see][b[ko]]])
+        if len(p) < 10:
+            return R, t, np.inf, 0.0
+        w = np.r_[np.full(int(ok.sum()), 1.0 / max(int(ok.sum()), 1)), np.full(int(ko.sum()), 1.0 / max(int(ko.sum()), 1))]
+        c = p.mean(axis=0)
+        # 面に垂直なずれを主に、面に沿うずれは弱く(点の間隔だけ揺れるので)
+        J = np.hstack([np.cross(p - c, n), n])
+        r = np.einsum("ij,ij->i", q - p, n)
+        H, g = (J * w[:, None]).T @ J, (J * w[:, None]).T @ r
+        for k in range(3):
+            e = np.zeros((len(p), 3))
+            e[:, k] = 1.0
+            Jk = np.hstack([np.cross(p - c, e), e])
+            H += 0.05 * (Jk * w[:, None]).T @ Jk
+            g += 0.05 * (Jk * w[:, None]).T @ (q - p)[:, k]
+        x = np.linalg.lstsq(H, g, rcond=None)[0]
+        dR = Rotation.from_rotvec(x[:3]).as_matrix()
+        R, t = dR @ R, dR @ (t - c) + c + x[3:]
+        if np.linalg.norm(x[3:]) < 1e-6 * tol and np.linalg.norm(x[:3]) < 1e-7 and gate == floor:
+            steps = i + 1
+    return R, t, np.inf, 0.0
+
+
 def surface_match(model: dict, scene_points, scene_normals=None,
                   ref_fraction: float = 0.3, topk: int = 5, refine: bool = True,
-                  k_normals: int = 16, seed: int = 0) -> dict:
+                  k_normals: int = 16, seed: int = 0, viewpoint=None) -> dict:
     """Find the model's 6-DoF pose in a scene cloud by PPF voting + ICP refine.
 
     Votes each sampled scene reference point against the precomputed *model*
@@ -458,6 +527,17 @@ def surface_match(model: dict, scene_points, scene_normals=None,
     ``k_normals`` neighbours) so that model and scene normals agree in sign;
     if you pass your own, orient them consistently with ``model["normals"]``
     (an arbitrary-sign PCA normal halves the key agreement).
+
+    ``viewpoint``: the camera position (3,) in the frame of the scene. Pass it when the scene is seen from one side
+    (a depth camera). Without it every model point is pulled to the scene, the hidden back too, and the pose comes
+    out nearer to the camera than it is. With it only the model points the camera can see are used for the last
+    refinement and for the choice between hypotheses, and ``rmse`` and ``inlier_fraction`` are over those points
+    (distances above twice ``dist_step`` count as that).
+    Share of the answers within 2 % of the model diameter of the true pose (mean distance to the nearest point), 600
+    model and 1000 scene points: real ITODD depth cut out to the part 14 -> 37 of 54, cut out as a box with
+    other things in it 9 -> 19 of 54, one-sided clouds rendered from the CAD models 26 -> 73 of 84. The median shift
+    to the camera went from 3.5 to 0.2 mm on the real cut-outs. A wrong pose stays wrong, and in the box cut-outs it is
+    often farther off, so cut the part out first. Time about 1.3 times.
 
     前提と限界(★2026-11-09 独立レビュー): 既定の場面法線は **場面の重心から外向き** に
     伝播して符号を決める。場面に床や他の物体が入ると、物体の法線が **物体ごと裏返る** ことが
@@ -478,6 +558,12 @@ def surface_match(model: dict, scene_points, scene_normals=None,
     from registration import icp, apply_transform
     from scipy.spatial import cKDTree
 
+    if viewpoint is not None:
+        viewpoint = np.asarray(viewpoint, np.float64)
+        if viewpoint.shape != (3,) or not np.isfinite(viewpoint).all():
+            raise ValueError("viewpoint must be the position (x, y, z) of the camera in the frame of the scene")
+        if not refine:
+            raise ValueError("viewpoint is used by the refinement; it needs refine=True")
     model_points, _model_normals, diameter = _validated_ppf_model(model)
     S = np.asarray(scene_points, np.float64)
     if S.ndim != 2 or S.shape[1] != 3:
@@ -521,6 +607,7 @@ def surface_match(model: dict, scene_points, scene_normals=None,
     hypotheses.sort(key=lambda h: -h[0])
     tol = 2.0 * dist_step
     best = None
+    seen_best = None
     # 符号ごとに上位 topk を詰める(片方の符号の仮説だけで枠が埋まらないように)
     chosen = []
     for sgn in sign_choices:
@@ -538,6 +625,12 @@ def surface_match(model: dict, scene_points, scene_normals=None,
         score = (inlier, -(rmse if np.isfinite(rmse) else 1e9))
         if best is None or score > best[0]:
             best = (score, R, t, rmse, votes, inlier)
+        if viewpoint is not None:
+            R, t, off, share = _polish_visible(model_points, _model_normals, S, tree, R, t, viewpoint, tol)
+            if np.isfinite(off) and (seen_best is None or off < seen_best[0]):
+                seen_best = (off, R, t, off, votes, share)
+    if seen_best is not None:
+        best = seen_best
     _, R, t, rmse, votes, inlier = best
     return {"R": R, "t": t, "rmse": float(rmse), "votes": float(votes),
             "inlier_fraction": float(inlier),
@@ -619,6 +712,9 @@ def find_surface_pose(model_points, scene_points, model_normals=None,
 
     ★回転対称な物体(球・円柱・平板)は姿勢が一意に決まらない —— 対称の分だけ別の答えが
     同じ票を取る。照合が外れたとき(仮説が 1 つも立たない)は ``rmse`` が inf、``votes`` が 0。
+
+    1 台の深さカメラで片側だけ見た場面なら ``viewpoint=(x, y, z)``(場面の座標でのカメラの位置)を渡す。渡さないと、見えない
+    裏側のモデル点が手前の面へ引かれ、答えがカメラの側へ数 mm ずれる(詳しくは :func:`surface_match`)。
 
     空の入力(``model_points`` が 0 要素)は ``ValueError``。
     拒否(``ValueError``): 点群が (N, 3) でない、モデル点が 5 個未満、場面の点群が空。
