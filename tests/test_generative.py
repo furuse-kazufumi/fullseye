@@ -13,6 +13,7 @@ import sys
 
 import numpy as np
 import pytest
+from clockkit import limit
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
@@ -300,7 +301,7 @@ def test_the_family_is_cheap_enough_for_ci():
               "perpetual_langtons_ant", "perpetual_chaos_game", "perpetual_apollonian",
               "perpetual_ifs_attractor", "perpetual_plasma"):
         getattr(PP, n)()
-    assert time.time() - t0 < 12.0, "生成器 1 周が遅すぎる"
+    assert time.time() - t0 < limit(12.0), "生成器 1 周が遅すぎる"
 
 
 def test_every_apollonian_circle_is_inside_the_outer_disc():

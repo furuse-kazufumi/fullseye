@@ -11,6 +11,7 @@ import lidarsim
 import spherical_proj
 from lidarsim import (lidar_points_sensor_frame, lidar_range_image_to_points, lidar_scan,
                       lidar_spec, ray_box_ranges, ray_plane_range)
+from clockkit import limit
 
 GROUND_Z = -1.7
 
@@ -471,4 +472,4 @@ def test_scan_speed(n_boxes, label):
     dt = time.perf_counter() - t0
     print("\nlidar_scan %s (%d tris) x 57,600 rays: %.2f s, %d hits" % (label, F.shape[0], dt, scan["n_hits"]))
     assert scan["n_hits"] > 10000
-    assert dt < 10.0, "scan took %.2f s (limit 10 s)" % dt
+    assert dt < limit(10.0), "scan took %.2f s (limit 10 s)" % dt

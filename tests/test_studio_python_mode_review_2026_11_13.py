@@ -32,6 +32,7 @@ import studio_pyedit_safe as safe
 import studio_pyedit_values as V
 import studio_pymode as pm_mod
 import studio_timingkit as timing
+from clockkit import limit, rounds_until
 
 IMG = np.zeros((16, 16))
 
@@ -48,7 +49,7 @@ def _app():
 def _pump(sec=0.3):
     from PySide6 import QtWidgets
     end = time.monotonic() + sec
-    while time.monotonic() < end:
+    for _ in rounds_until(end):
         QtWidgets.QApplication.processEvents()
         time.sleep(0.01)
 
@@ -263,7 +264,7 @@ def test_h2_the_variable_table_never_calls_user_code():
     assert not th.is_alive(), "run_program did not return: the variable table called user code that never returns"
     r = box["r"]
     assert r.ok, r.errors
-    assert time.perf_counter() - t0 < 10
+    assert time.perf_counter() - t0 < limit(10)
     assert r.values["CALLED"] == []                                       # 何も呼ばれていない
     rows = {v.name: v.summary for v in r.variables}
     assert len(rows) >= 8
@@ -561,7 +562,7 @@ def test_m3_completion_hover_and_signature_do_not_call_user_code(use_jedi):
     prov.signature("t.method(", 0, 9)
     dt = time.perf_counter() - t0
     assert CALLED == [], CALLED
-    assert dt < 8.0, dt                                                   # 止まらない(以前は 45 s)
+    assert dt < limit(8.0), dt                                                   # 止まらない(以前は 45 s)
     # 利用者のクラスの物: 静的な名前(型の MRO とインスタンスの __dict__)が候補に出る。__dir__ の嘘の名前は出ない
     assert {"prop", "method", "visible", "inst"} <= set(got["t."]), got["t."]
     assert "a" not in got["t."] and "b" not in got["t."]
@@ -594,7 +595,7 @@ def test_m3_the_variables_summary_does_not_read_class_or_user_methods():
     V.fingerprint(ns["es"])
     dt = time.perf_counter() - t0
     assert CALLED == [], CALLED
-    assert dt < 2.0, dt
+    assert dt < limit(2.0), dt
     assert s_fake.kind == "object" and s_slow.kind == "object"            # str に化けた物を str として扱わない
     assert s_es.kind == "object" and s_es.type_name.endswith("EvilStr")   # 派生した str は型の名前だけ
     assert V.summarize("abc").kind == "str" and V.summarize(np.zeros(3)).kind == "ndarray"

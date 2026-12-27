@@ -17,6 +17,7 @@ import pytest
 import api
 import studio_program as sp
 import studio_timingkit as timing
+from clockkit import limit
 
 NAMES = sorted(sp.op_table())
 
@@ -166,7 +167,7 @@ def test_500_lines_are_checked_quickly():
     sp.check_program(big)                                             # 初回は op の表を作る
     best = min(_timed(lambda: sp.check_program(big)) for _ in range(3))
     print("check_program 500 lines: %.1f ms" % best)
-    assert best < 200, best                                           # 目安 50 ms(実測は設計書)。重い機械でも落ちない幅
+    assert best < limit(200), best                                           # 目安 50 ms(実測は設計書)。重い機械でも落ちない幅
 
 
 def _timed(fn):

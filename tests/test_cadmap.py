@@ -19,6 +19,7 @@ import pytest
 
 import cadmap
 import camera
+from clockkit import limit
 
 
 # --------------------------------------------------------------------------- #
@@ -845,7 +846,7 @@ def test_many_labels_is_linear_not_quadratic():
     dt = time.perf_counter() - t0
     assert len(tbl) == n * n
     assert all(r["n_pixels"] == 1 for r in tbl)
-    assert dt < 5.0, dt          # 二次だと 10 秒級になる
+    assert dt < limit(5.0), dt          # 二次だと 10 秒級になる
 
 
 def test_far_out_of_frame_pixel_does_not_build_an_absurd_default_camera():

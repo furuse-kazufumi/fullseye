@@ -7,6 +7,7 @@ from _view_desk import ai, desk  # noqa: F401
 
 import fullseye_view as view
 from fullseye_view_lens_model import LensModel
+from clockkit import limit
 
 pytestmark = pytest.mark.usefixtures("desk")
 
@@ -40,7 +41,7 @@ def test_opens_quickly():
     view.show(LensModel(), window="warm")
     start = time.perf_counter()
     assert view.show(LensModel(), window="fresh")["shown"] is True
-    assert time.perf_counter() - start < 1.0
+    assert time.perf_counter() - start < limit(1.0)
 
 
 def test_ai_changes_the_lens_but_writes_only_where_it_may(ai):

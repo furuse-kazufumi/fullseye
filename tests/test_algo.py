@@ -18,6 +18,7 @@ import pytest
 import algo
 import algo_codegen
 import algo_difftest
+from clockkit import limit
 
 _SORTS = ["quicksort", "heapsort", "mergesort"]
 _REDUCES = ["seq_max", "seq_min"]
@@ -760,11 +761,11 @@ def test_quicksort_handles_duplicates_in_reasonable_time():
     out = algo.run_algo("quicksort", big_equal)
     dt = time.perf_counter() - t
     assert out == big_equal
-    assert dt < 2.0, f"quicksort on 20000 equal keys took {dt:.2f}s (expected O(n log n))"
+    assert dt < limit(2.0), f"quicksort on 20000 equal keys took {dt:.2f}s (expected O(n log n))"
     binary = [float(i % 2) for i in range(20000)]  # a flattened binary mask
     t = time.perf_counter()
     assert algo.run_algo("quicksort", binary) == sorted(binary)
-    assert time.perf_counter() - t < 2.0
+    assert time.perf_counter() - t < limit(2.0)
 
 
 def _quicksort_comparisons(values):
@@ -1567,7 +1568,7 @@ def test_kth_smallest_fast_on_adversarial_inputs():
     for label, v in cases.items():
         t0 = time.perf_counter()
         algo.run_algo("kth_smallest", [float(n // 2)] + v)
-        assert time.perf_counter() - t0 < 2.0, f"{label} took too long (quadratic?)"
+        assert time.perf_counter() - t0 < limit(2.0), f"{label} took too long (quadratic?)"
     assert algo.run_algo("kth_smallest", [20000.0] + [7.0] * n) == 7.0
 
 
