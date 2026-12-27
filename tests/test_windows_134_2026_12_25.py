@@ -165,12 +165,12 @@ def test_the_buttons_stand_in_a_row_above_the_picture(person):
     person.does("windows[1].choices['buttons', 'top'].trigger()")
     rows = ("[[w.bar.geometry().getRect(), w.pane.geometry().getRect(), [[b.mapTo(w.bar, b.rect().topLeft()).x(), b.width()] for b in "
             "w.tools.findChildren(QtWidgets.QToolButton) if b.isVisible()], [[b.mapTo(w.bar, b.rect().topLeft()).x(), b.width(), b.isVisible()] "
-            "for b in w.switches.findChildren(QtWidgets.QToolButton)]] for w in [windows[1]]][0]")
+            "for b in w.switches.findChildren(QtWidgets.QToolButton)[1:]]] for w in [windows[1]]][0]")
     bar, pane, tools, switches = person.does(rows)
     assert bar == [0, 0, pane[2], 30] and pane[1] == 30 and len(tools) == 4
     assert [bar[2] - x - width // 2 for x, width, _ in switches] == pytest.approx([119, 59], abs=1)      # the last one is the button of the row itself
     assert person.does("[b.toolTip() for b in windows[1].switches.findChildren(QtWidgets.QToolButton)]") == [
-        "Pin: it stays here until you close it", "Always in front"]
+        "Nothing is laid over this content", "Pin: it stays here until you close it", "Always in front"]
     assert person.does("windows[1].pane.findChildren(QtWidgets.QToolButton) == []") is True
     counts = []
     for size in range(420, 119, -20):                            # narrow: the last tools go, the switches stay
@@ -189,7 +189,7 @@ def test_a_switch_says_whether_it_is_on(person):
     view.show(picture(), place=(0, 0, 500, 400))
     person.does("windows[1].choices['buttons', 'top'].trigger()")
     look = ("[[b.text(), list(b.mapTo(windows[1], b.rect().topLeft()).toTuple()), b.width(), b.fontMetrics().horizontalAdvance('OFF') + 16 + 8 "
-            "<= b.width()] for b in windows[1].switches.findChildren(QtWidgets.QToolButton)]")
+            "<= b.width()] for b in windows[1].switches.findChildren(QtWidgets.QToolButton)[1:]]")    # the eye before them has no word
     ink = ("[[[x, y] for x in range(20) for y in range(20) if a.icon().pixmap(QtCore.QSize(20, 20), QtGui.QIcon.Mode.Normal, "
            "QtGui.QIcon.State.%s).toImage().pixelColor(x, y).alpha() > 128] for a in (windows[1].pin, windows[1].always_front)]")
     off = person.does(look)
@@ -409,13 +409,13 @@ def test_the_switches_in_the_title_bar_change_no_order_and_take_no_keyboard():
 
 def test_the_same_switches_stand_in_the_title_bar_or_in_the_row(person):
     view.show(picture(), place=(0, 0, 500, 400))
-    state = ("(lambda w: [w.over.isVisible(), w.switches.isVisible(), [b.text() for b in w.over.findChildren(QtWidgets.QToolButton)], "
+    state = ("(lambda w: [w.over.isVisible(), w.switches.isVisible(), [b.text() for b in w.over.findChildren(QtWidgets.QToolButton)[1:]], "
              "sum(b.isVisible() for b in w.tools.findChildren(QtWidgets.QToolButton))])(windows[1])")
     room = "[setattr(service.QtDesktop, 'title_room', lambda *a: %s), setattr(service.QtDesktop, 'lay', lambda *a: None, ), windows[1].use_title()] and None"
     assert person.does(state) == [False, True, ["OFF", "OFF"], 4]
     person.does(room % "(300, 0, 120, 30)")
     assert person.does(state) == [True, False, ["OFF", "OFF"], 4]
-    person.does("QtTest.QTest.mouseClick(windows[1].over.findChildren(QtWidgets.QToolButton)[0], QtCore.Qt.MouseButton.LeftButton)")
+    person.does("QtTest.QTest.mouseClick(windows[1].over.findChildren(QtWidgets.QToolButton)[1], QtCore.Qt.MouseButton.LeftButton)")
     facts = view.windows()["windows"][0]
     assert facts["pinned"] is True and facts["clicked_last"] is True and person.does(state)[2] == ["ON", "OFF"]
     assert view.windows("close", "all")["left_pinned"] == ["W1: main"]

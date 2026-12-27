@@ -150,6 +150,8 @@ def test_every_overlay_hides_alone_and_comes_back_exactly(open_pane, kind):
     there = pane.overlays()
     assert set(there) >= CASES[kind][1] and all(there.values()), there
     before, content = shot(pane), the_data(pane)
+    while (before != (later := shot(pane))).any():               # a film: its small pictures and its curve come one after the other
+        before = later
     seen = {}
     for name in there:
         pane.hidden = {name}
@@ -335,7 +337,10 @@ def test_the_calls_say_the_same(person):  # noqa: F811
 
 def test_the_eye_goes_first_in_a_narrow_window(person):  # noqa: F811
     view.show(HEIGHT, lut="viridis", place=(0, 0, 700, 560))
-    seen = "[windows[1].resize(%d, 420), %s, windows[1].eye.isVisible(), windows[1].switches.isVisible()][2:]"
-    states = [person.does(seen % (width, WAIT)) for width in (900, 700, 520, 420, 360, 320, 280)]
-    assert states[0] == [True, True] and [s[0] for s in states] == sorted((s[0] for s in states), reverse=True)
-    assert all(switches for _eye, switches in states[:3])
+    seen = "[windows[1].resize(%d, 420), %s, windows[1].eye.isVisible(), windows[1].switches.isVisible(), %s][2:]"
+    apart = ("(lambda w: not w.eye.isVisible() or all(b.mapTo(w, QtCore.QPoint(b.width(), 0)).x() <= w.eye.mapTo(w, QtCore.QPoint(0, 0)).x() "
+             "for b in w.tools.findChildren(QtWidgets.QToolButton) if b.isVisible()))(windows[1])")
+    person.does("windows[1].choices['buttons', 'top'].trigger()")
+    states = [person.does(seen % (width, WAIT, apart)) for width in (900, 700, 520, 420, 360, 320, 280)]
+    assert states[0] == [True, True, True] and all(s[2] for s in states) and [s[0] for s in states] == sorted((s[0] for s in states), reverse=True)
+    assert all(switches for _eye, switches, _apart in states[:3])

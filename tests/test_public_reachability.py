@@ -624,7 +624,8 @@ def test_pending_exposure_shrinks_when_fixed():
 # 2026-12-27 窓の追い(項目を選ぶ・領域の道具): 2150 → 2158(+8)。内側の部品。
 # 2026-12-27 窓のボタンの列(feat/window-tool-side): 2158 → 2163(+5)。fullseye_view_tools(列の側の決まりと windows.json)。内側の部品。
 # 2026-12-27 立方体を隅へ・隠す: 2163 → 2165(+2)。fullseye_view_nook(隅に隠れる小さな物)。内側の部品。
-_HIDDEN_FUNCTIONS_TODAY = 2165
+# 2026-12-27 重ねて出す物: 2165 → 2167(+2)。fullseye_view_overlays(read と Overlays)。入口は show(overlays=…) と windows("overlays")。内側の部品。
+_HIDDEN_FUNCTIONS_TODAY = 2167
 
 
 def _hidden_total():
