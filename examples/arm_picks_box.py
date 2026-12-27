@@ -275,7 +275,8 @@ def report(p: dict) -> None:
     print("  the box is compared with what it stood on (%s) from %.0f mm above it" % (
         ", ".join(sorted({n for _, n in p["touch"]})), far["left_at"] * 5))
     for n in dict.fromkeys(p["there"]["notes"] + p["carry"]["notes"]):
-        print("  note: " + n)
+        if "arm holds" not in n:                       # on the way there it holds nothing, afterwards the box is among the rods
+            print("  note: " + n)
 
 
 # ---------------------------------------------------------------- pictures
@@ -395,9 +396,9 @@ def pictures(p: dict, font: str | None, out: Path) -> None:
     fig.text(.745, .325, say("動きごとの最小のすき間 [mm]", "Smallest gap of each motion [mm]"), size=13)
     fig.text(.985, .298, say("途中も含めた下限", "proved, all the way"), size=10, color="#555", ha="right")
     for j, (n, r) in enumerate(rows):
-        fig.text(.745, .270 - .0265 * j, n, size=12)
-        fig.text(.90, .270 - .0265 * j, "%.1f" % (r["gap_m"] * 1e3), size=12, ha="right")
-        fig.text(.985, .270 - .0265 * j, "%.1f" % (r["proved_m"] * 1e3), size=12, ha="right")
+        fig.text(.745, .272 - .0235 * j, n, size=12)
+        fig.text(.90, .272 - .0235 * j, "%.1f" % (r["gap_m"] * 1e3), size=12, ha="right")
+        fig.text(.985, .272 - .0235 * j, "%.1f" % (r["proved_m"] * 1e3), size=12, ha="right")
     fig.text(.02, .04, say("箱と、それが乗っている物は、離れた所(3 mm)から先を比べる。腕は製造元の公開の形状、グリッパ(Robotiq 2F-85)は手引きの寸法を包む棒。箱の位置は分かっている物とした。\n"
                            "実機では、衝突と安全の確認が別に要る。",
                            "The box and what it lies on are compared once they are 3 mm apart. The rods enclose the maker's shape of the arm and the printed dimensions of the gripper (Robotiq 2F-85). The places of the boxes are taken as known.\n"

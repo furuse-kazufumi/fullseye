@@ -32,7 +32,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
     `max_rows` limits the search, `max_s` is a safety net; `why` says which of them stopped it. An arm that stands too near to
     something may leave it, but only away from it: `start_gap_m`, `clear_from`.
   - Example: `examples/arm_picks_box.py`, a UR5e with a Robotiq 2F-85 takes one box out of a jumble and carries it
-    over a wall into a tray.
+    over a wall into a tray; `examples/arm_carries_bar.py`, a 300 mm bar goes through a gate narrower than it is long.
 
 ## Unreleased (1.3.7)
 

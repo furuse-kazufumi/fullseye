@@ -415,3 +415,22 @@ def test_a_held_part_is_looked_at_all_along_the_motion():
     low = {"below": {"box": (.4, .4, .1), "pose": _at(*(T[:3, 3] - [0, 0, .015 + .05]))}}
     r = PL.arm_motion_clearance(held, way, things=low, leaving=[("bar", "below")])
     assert all(x["left_at"] is not None and not x["pressed_m"] for x in r["leaving"]) and r["proved_m"] > 0
+
+
+def test_the_example_with_the_bar_shows_both_ways(monkeypatch):
+    from pathlib import Path
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "examples"))
+    import arm_carries_bar as E
+    p = E.plan()
+    blind, seen = p["ways"]["blind"], p["ways"]["seen"]
+    assert blind["path"]["ok"] and blind["path"]["proved_m"] > 0 and blind["real"]["gap_m"] < 0
+    assert seen["real"]["proved_m"] >= .004 and E.GATE < E.BAR[0] and E.turned(p, seen["path"]["q_rad"]).max() > 60
+    # the bar itself, without rods: its places against the walls
+    x = np.stack(np.meshgrid(*[np.linspace(-.5, .5, n) for n in (61, 9, 9)]), -1).reshape(-1, 3) * E.BAR
+    hold = np.linalg.inv(AK.arm_fk(p["arm"], p["start"])["tip"]) @ E.FROM
+    for way, hits in ((blind, True), (seen, False)):
+        T = AK.arm_fk(p["arm"], _dense(way["path"]["q_rad"], .02))["tip"] @ hold
+        w = np.einsum("nij,mj->nmi", T[:, :3, :3], x) + T[:, None, :3, 3]
+        inside = [(np.abs(w - b["pose"][:3, 3]) < np.array(b["box"]) / 2).all(axis=2).any() for b in p["cell"].values() if "box" in b]
+        assert any(inside) is hits
+    assert np.allclose(p["put"][:3, 3], E.TO[:3, 3], atol=1e-9)

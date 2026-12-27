@@ -290,9 +290,11 @@ def test_grasp_carry_release_moves_a_thing_from_the_cell_to_the_arm_and_back():
             assert np.allclose(here[k], thing[k], atol=1e-12)
         # not named in touch: said
         c = AP.arm_clearance(AC.arm_grasp(arm, cell, "bar", q)["arm"], q)
-        assert any("bar: goes through left in the hand" in x for x in c["notes"])
+        assert any("bar: goes through left in the hand" in x for x in c["notes"]) or "points" in thing      # 8 corners: nothing between
     # the held part is compared with the arm itself, the floor and the things, also for an arm of plain lines
-    line = AC.arm_attach(AK.arm_with_tool(AK.arm_preset(), .16), "bar", {"box": (2.0, .02, .02)}, np.eye(4))
+    line = AC.arm_attach(AK.arm_with_tool(AK.arm_preset(), .16), "bar", {"box": (.02, .02, 1.0)}, np.eye(4))      # back through the wrist
+    same = AC.arm_with_rods(AK.arm_with_tool(AK.arm_preset(), .16), {"rod": ((0, 0, -.49), (0, 0, .49), line["attached"]["bar"]["rods"][0][4])})
+    assert AP.arm_clearance(line, [q, q2])["self"]["gap_m"] == pytest.approx(AP.arm_clearance(same, [q, q2])["self"]["gap_m"], abs=1e-9)
     for kw in ({}, {"radius_m": .03}):
         c = AP.arm_clearance(line, q, floor_z_m=-5, things={"block": cell["block"]}, **kw)
         assert c["self"]["gap_m"] < 0 and any(p.startswith("bar") for p in c["self"]["parts"]) and c["floor"]["gap_m"] < 5
