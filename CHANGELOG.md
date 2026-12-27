@@ -57,7 +57,7 @@ The same for functions of codes, contours, blobs, meshes and pictures (medians o
 
 ### Defaults that changed: fits
 
-`optimize_pose_graph`, `pose_graph_residuals`, `mean_edge_error` and `fit_cone` use the compiled core when it is there. A solver stops where the error no longer falls, so the last digits of the answer
+`optimize_pose_graph`, `pose_graph_residuals`, `mean_edge_error`, `fit_cone`, `camera_calibration_lm` and `stereo_calibration_lm` use the compiled core when it is there. A solver stops where the error no longer falls, so the last digits of the answer
 move, about as much as when the points or edges are given in another order. The rule is now: at most 1/1024 of the spread that the noise
 of the data gives the answer, and no larger residual (`tests/fit_agreement.py`). `FULLSEYE_KERNELS_BACKEND=python` gives the digits of
 before. Examples:
@@ -65,8 +65,15 @@ before. Examples:
 | fit | before | now | spread from the noise |
 |---|---|---|---|
 | pose graph with loops, one coordinate | 0.02579213395 | 0.02579213703 | 0.007 |
+| calibration, 8 views of 63 points, `fx` | 903.8807476521 | 903.8807476543 | 0.64 |
+| the same, the first distortion term | -0.196246237293 | -0.196246237164 | 0.009 |
+| calibration, 4 views of 20 points, the first distortion term | -0.172287551 | -0.172287530 | 0.1 |
 | cone, a coordinate of the tip | 3.001897005 | 3.001897006 | 0.004 |
 | cone seen over 0.6 rad, a coordinate of the tip | 0.983873 | 0.983878 | 0.16 |
+
+Calibration: `iterations` can differ too (29 before, 24 now in the second row). Views that hardly determine the camera (nearly flat to
+the picture) are fitted again in Python from the start, so the same problems are refused as before, with the same digits, in about 1.2
+times the time.
 
 `fit_torus` keeps Python: the core takes 0.71 to 0.75 of its time only, and where the points allow two answers it can end in the other
 one (4 of 48 hard problems). `FULLSEYE_KERNELS_BACKEND=native` uses the core.

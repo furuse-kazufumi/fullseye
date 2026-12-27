@@ -40,6 +40,7 @@ mapped over the image, and which next pose would shrink it most.
 """
 from __future__ import annotations
 
+import copy
 import math
 
 import numpy as np
@@ -549,6 +550,9 @@ def _homography(obj, uv):
 class _Problem:
     """LM の問題: カメラ 1〜2 台・板の姿勢 n・(ステレオなら)相対姿勢。"""
 
+    native = True                                         # False: the Python code alone
+    used_native = False
+
     def __init__(self, obj, views, cams, poses, rel, free_dist, fix_intr):
         self.obj3 = np.column_stack([obj, np.zeros(len(obj))])
         self.views = views                                # [cam][view] -> (N,2) (u,v)
@@ -567,8 +571,9 @@ class _Problem:
         return self.ncam * self.n_cam_params() + 6 * len(self.poses) + (6 if self.rel is not None else 0)
 
     def residual_jac(self, want_jac=True):
-        done = native_kernels.try_calibration_residuals(self, want_jac)
+        done = native_kernels.try_calibration_residuals(self, want_jac) if self.native else None
         if done is not None:
+            self.used_native = True
             return done
         nc = self.n_cam_params()
         P = self.n_params()
@@ -734,6 +739,37 @@ def _problem_parameter_names(prob):
     return names
 
 
+def _well_determined(J):
+    """Whether the covariance of a fit is far from singular / 共分散の「特異」の判定が丸めに左右されないか。
+
+    ``numpy.linalg.inv`` finds a singular ``J.T @ J`` by luck of rounding once the smallest singular value of the
+    normalized ``J`` is about 1e-8 of the largest. The bound here is 1e-6 (1e-12 for the eigenvalues)."""
+    scale = np.linalg.norm(J, axis=0)
+    if not (np.isfinite(scale).all() and (scale > 0).all()):
+        return False
+    Jn = J / scale
+    size = np.linalg.eigvalsh(Jn.T @ Jn)
+    return bool(size[0] > 1e-12 * size[-1])
+
+
+def _solve(start, stages, max_iter):
+    """``_lm`` with each set of free distortion terms in turn: (problem, residuals, J, iterations of each, converged).
+
+    A fit with the native residuals that the data hardly determine is done again in Python from the start, so that
+    the native core does not change which problems are refused / 決まりにくい題は初めから Python でやり直す。"""
+    for native in (True, False):
+        prob = copy.copy(start)
+        prob.native = native
+        its = []
+        for free in stages:
+            prob.free_dist = free
+            prob, r, J, it, conv = _lm(prob, max_iter)
+            its.append(it)
+        if not prob.used_native or _well_determined(J):
+            break
+    return prob, r, J, its, conv
+
+
 def _pack_result(prob, r, J):
     """残差の分散 σ² = |r|²/(m − P) と、単位正規化した共分散を返す。"""
     P = prob.n_params()
@@ -795,9 +831,7 @@ def camera_calibration_lm(object_points, image_points_list, dist_model="k1k2p1p2
     K, poses, init = _init_mono(obj, uv, image_shape, op)
     prob = _Problem(obj, [uv], [[np.array([K[0, 0], K[1, 1], K[0, 2], K[1, 2]]), np.zeros(5)]], poses, None,
                     (), False)
-    prob, _, _, it0, _ = _lm(prob, mi)                    # 歪みなしで粗く / first without distortion
-    prob.free_dist = free
-    prob, r, J, it, conv = _lm(prob, mi)
+    prob, r, J, (it0, it), conv = _solve(prob, ((), free), mi)      # 歪みなしで粗く / first without distortion
     sigma2, cov, dof = _pack_result(prob, r, J)
     intr, dist = prob.cams[0]
     names = list(_INTR_NAMES) + list(_DIST_NAMES)
@@ -891,7 +925,7 @@ def stereo_calibration_lm(object_points, image_points_left, image_points_right, 
     cams = [[np.array([KL[0, 0], KL[1, 1], KL[0, 2], KL[1, 2]]), _dist(cl["dist"], op)],
             [np.array([KR[0, 0], KR[1, 1], KR[0, 2], KR[1, 2]]), _dist(cr["dist"], op)]]
     prob = _Problem(obj, [uvL, uvR], cams, posesL, (R0, T0), free, bool(fix_intrinsics))
-    prob, r, J, it, conv = _lm(prob, mi)
+    prob, r, J, (it,), conv = _solve(prob, (free,), mi)
     sigma2, cov, _dof = _pack_result(prob, r, J)
     n = len(uvL) * len(obj) * 2
     rL, rR = r[:n].reshape(-1, 2), r[n:].reshape(-1, 2)

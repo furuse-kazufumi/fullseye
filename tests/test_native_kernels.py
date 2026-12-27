@@ -354,6 +354,33 @@ def test_a_torus_uses_the_core_only_when_asked(monkeypatch):
     assert {x["route"] for x in native_filters.native_routes()} == {"native"}
 
 
+@needs_core
+def test_a_calibration_that_the_data_hardly_determine_is_left_to_python(monkeypatch):
+    obj = calib_lm.checkerboard_points((9, 7), 20.0)[:, :2]
+
+    def fit(tilt):
+        rng = np.random.default_rng(3)
+        views = []
+        for _ in range(8):
+            place = (np.column_stack([obj - obj.mean(0), np.zeros(len(obj))]) @ calib_lm._exp(rng.uniform(-tilt, tilt, 3)).T
+                     + np.r_[rng.uniform(-30, 30, 2), rng.uniform(380, 520)])
+            views.append(calib_lm._proj(place, (900.0, 905.0, 320.0, 240.0), (-0.2, 0.05, 0, 0, 0), jac=False, native=False)
+                         + rng.normal(0, 0.05, (len(obj), 2)))
+        return calib_lm.camera_calibration_lm(obj, views, image_shape=(480, 640))
+    got, route, want, _ = _both(monkeypatch, lambda: fit(0.5))
+    assert route == "native" and got["fx"] == pytest.approx(want["fx"], rel=1e-7)
+    ran = []
+    solve = calib_lm._lm
+    monkeypatch.setattr(calib_lm, "_lm", lambda prob, n: (ran.append(prob.native), solve(prob, n))[1])
+    got, _, want, _ = _both(monkeypatch, lambda: fit(0.03))
+    assert ran == [True, True, False, False, True, True]           # native, again in Python; then Python by the setting
+    if isinstance(want, tuple):
+        assert got == want
+    else:
+        for k in ("K", "dist", "residuals", "covariance"):
+            np.testing.assert_array_equal(got[k], want[k], err_msg=k)
+
+
 # ------------------------------------------------------------------ the shape of regions
 
 def _same_features(got, want):
