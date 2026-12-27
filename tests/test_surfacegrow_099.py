@@ -64,17 +64,76 @@ def test_no_dots_under_grazing_light(recipe):
     s = G.grow_surface(steps, (256, 256), 2.0, seed=3)
     for az in (0.0, 90.0, 180.0):
         assert _dots(G.surface_image(s, light_azimuth_deg=az)) <= 4    # at most the ends of a shadow line
+
+
 @pytest.mark.parametrize("bumps", [False, True])
-def test_impacts_take_the_lower_or_higher_and_do_not_add_up(bumps):
+def test_impacts_do_not_add_up(bumps):
     step = {"part": "impacts", "ball_radius_um": 150.0, "depth_um": 4.0, "depth_sigma": 0.0, "bumps": bumps,
-            "roughen": 0.0}
+            "roughen": 0.0, "ball_sigma": 0.0}
     sq = []
-    for cov in (0.9, 0.999):
-        h = G.grow_surface([dict(step, coverage=cov)], (192, 192), 2.0, seed=1)["height_um"]
-        assert (h.max() if bumps else -h.min()) <= 4.0 + 1e-9      # never deeper than one ball
-        assert (h.min() if bumps else -h.max()) >= -1e-9
-        sq.append(h.std())
-    assert sq[1] < 1.1 * sq[0]                         # near full coverage the depth does not grow
+    for cov in (0.9, 0.999, 0.9999):
+        h = np.stack([G.grow_surface([dict(step, coverage=cov)], (192, 192), 2.0, seed=k)["height_um"]
+                      for k in range(3)])
+        assert np.ptp(h, axis=(1, 2)).max() < 5 * 4.0
+        sq.append(np.mean(h.std(axis=(1, 2))))
+    assert max(sq) < 1.15 * sq[0] and sq[0] < 0.75 * 4.0   # near full coverage the surface does not get rougher
+
+
+def test_the_last_dent_is_whole_and_the_older_ones_are_cut():
+    """The surface keeps an order in time: the last ball leaves its full sphere. (The lowest of all balls, taken from
+    one level, has no order; it is a mosaic of polygons that looks like cracked stones, not like a blasted metal.)"""
+    ctx = G._Ctx((128, 128), 2.0, False)
+
+    class Fixed:                                       # two balls 30 um apart, no spread
+        def __init__(self):
+            self.at = iter([64.0, 56.5, 64.0, 71.5])
+
+        def uniform(self, lo, hi):
+            return next(self.at)
+
+    S = {"height": np.zeros((128, 128))}
+    G._caps(S, ctx, Fixed(), 2, 150.0, 4.0, 0.0, False, strike=True, pile_up=0.5)
+    row = S["height"][64]
+    x = (np.arange(128) + 0.5) * 2.0
+    a = math.sqrt(2 * 150.0 * 4.0 - 16.0)
+    inside = np.abs(x - 143.0) < 0.9 * a               # the contact of the second ball
+    ball = 150.0 - np.sqrt(150.0 ** 2 - (x - 143.0) ** 2 - 1.0)
+    left = (row - ball)[inside]
+    level = np.median(left)
+    assert np.all(left < level + 1e-9)                 # nothing of the older dent stands above the second ball
+    assert np.mean(left > level - 1e-9) > 0.7          # what is left of the first is only what was deeper
+    assert np.abs(left[x[inside] > 135.0] - level).max() < 1e-9
+    assert row.max() > 0.05 and np.abs(np.diff(row)).max() < 1.0        # a ridge around it, and no step
+
+
+def test_a_dent_on_a_slope_has_no_step_at_its_rim():
+    S = {"height": np.add.outer(np.zeros(200), np.arange(200) * 0.2)}   # 0.1 um per um
+    ctx = G._Ctx((200, 200), 2.0, False)
+    G._caps(S, ctx, np.random.default_rng(5), 3, 150.0, 4.0, 0.0, False, strike=True)
+    assert max(np.abs(np.diff(S["height"], axis=k)).max() for k in (0, 1)) < 1.3     # the ball's own slope at 1.5 a
+
+
+def test_peel_without_a_film_before_it():
+    s = G.grow_surface(["turning", "peel"], (128, 128), 4.0, seed=1)
+    assert s["defects"][-1]["kind"] == "peel" and np.isfinite(s["height_um"]).all()
+
+
+@pytest.mark.parametrize("um", [1.0, 2.0, 4.0])
+def test_the_hairline_spectrum_falls_as_measured_at_every_pixel_size(um):
+    """Zenodo 23056916 (4 ground metals), averaged down to the same pixels: k^-2.3 to k^-3.6 between 5 (or 2 pixels)
+    and 20 um. Smooth grooves alone fall as k^-5 at 2 um/px and k^-7 at 4."""
+    v = [_psd_slope(G.grow_surface("hairline", (512, 256), um, seed=40 + k)["height_um"], um) for k in range(4)]
+    assert -3.8 < np.mean(v) < -2.2
+
+
+@pytest.mark.parametrize("recipe", ["turning", "hairline", "polish"])
+def test_no_metal_pixel_flares_at_the_edge_of_rust(recipe):
+    s = G.grow_surface([recipe, {"part": "rust"}], (256, 256), 2.0, seed=3)
+    bare = G.grow_surface(recipe, (256, 256), 2.0, seed=3)
+    for az in (0.0, 90.0, 215.0):
+        img, plain = (G.surface_image(q, light_azimuth_deg=az).mean(axis=2) for q in (s, bare))
+        metal = s["metal"] & ~s["defects"][-1]["mask"]
+        assert img[metal].max() / np.median(img[metal]) < 3 * plain.max() / np.median(plain)
 
 
 def test_shot_coverage_still_meets_the_formula():

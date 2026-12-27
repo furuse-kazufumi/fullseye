@@ -15,7 +15,7 @@ The parts change height, colour and roughness in turn:
 * ``grooves``: a family of abrasive grooves, each a smooth groove with tapered ends (checked: their direction);
 * ``tool_marks``: the crests and troughs of a cutting edge of nose radius ``r`` at feed ``f``, straight
   (turning), arcs (face milling) or concentric (facing), with the disorder of real cutting: a height offset per pass,
-  chatter along the marks, a wear profile of the edge repeated in every pass (checked: the clean crest height
+  chatter along the marks, a wear profile of the edge repeated in every pass (checked: the crest height,
   ``r - sqrt(r^2 - f^2/4)``, about ``f^2 / (8 r)``);
 * ``impacts``: spherical dents (shot blasting, peening, one dent) or spherical bumps (grains of a sand mould), with
   the number set by the coverage asked (checked: coverage ``1 - exp(-sum of dent areas / area)``);
@@ -78,7 +78,7 @@ PARTS = {
                    "cutter_radius_um": 5000.0, "center_frac": (0.5, -0.5), "pass_jitter_um": 0.15,
                    "chatter_um": 0.05, "chatter_wavelength_um": 300.0, "wear_um": 0.08, "chips": 1},
     "impacts": {"coverage": 0.98, "ball_radius_um": 200.0, "depth_um": 3.0, "depth_sigma": 0.3, "bumps": False,
-                "roughen": 0.1},
+                "roughen": 0.1, "ball_sigma": 0.3, "pile_up": 0.5, "round_um": 0.0},
     "spread": {"name": "patch", "count": 3, "radius_um": 150.0, "ragged": 0.4},
     "weave": {"pitch_um": 400.0, "depth_um": 40.0, "angle_deg": 30.0, "flat": 0.3, "round_um": 0.0, "crush": 0.0},
     "weld_ripples": {"width_um": 1200.0, "height_um": 300.0, "ripple_pitch_um": 250.0, "ripple_um": 20.0,
@@ -106,7 +106,8 @@ RECIPES = {
                {"part": "grooves", "count_per_mm2": 400.0, "length_um": 120.0, "width_um": 2.0, "depth_um": 0.05,
                 "angle_deg": 0.0, "spread_deg": 90.0},
                {"part": "plateau", "cut_frac": 0.3}],
-    "hairline": [{"part": "material", "name": "stainless"}, {"part": "waviness", "sq_um": 0.05, "corr_um": 400.0},
+    "hairline": [{"part": "material", "name": "stainless"}, {"part": "waviness", "sq_um": 0.15, "corr_um": 40.0,
+                                                            "hurst": 0.75, "aspect": 40.0, "angle_deg": 0.0},
                  {"part": "grooves", "count_per_mm2": 300.0, "length_um": 1500.0, "width_um": 10.0,
                   "width_sigma": 1.2, "depth_um": 0.08, "angle_deg": 0.0, "spread_deg": 1.0}],
     "turning": [{"part": "material", "name": "steel"}, {"part": "waviness", "sq_um": 0.05, "corr_um": 300.0},
@@ -116,7 +117,8 @@ RECIPES = {
                 {"part": "tool_marks", "pattern": "arc", "feed_um": 150.0, "nose_radius_um": 400.0,
                  "angle_deg": 0.0, "cutter_radius_um": 6000.0}],
     "shot_blast": [{"part": "material", "name": "steel"}, {"part": "waviness", "sq_um": 0.3, "corr_um": 300.0},
-                   {"part": "impacts", "coverage": 0.98, "ball_radius_um": 150.0, "depth_um": 4.0}],
+                   {"part": "impacts", "coverage": 0.98, "ball_radius_um": 150.0, "depth_um": 4.0,
+                    "round_um": 4.0}],
     "rolled": [{"part": "material", "name": "steel"},
                {"part": "waviness", "sq_um": 0.15, "corr_um": 200.0, "aspect": 6.0, "angle_deg": 0.0},
                {"part": "grooves", "count_per_mm2": 80.0, "length_um": 3000.0, "width_um": 6.0, "depth_um": 0.2,
@@ -124,7 +126,7 @@ RECIPES = {
                {"part": "pores", "count_per_mm2": 5.0, "radius_um": 8.0, "depth_frac": 0.3}],
     "cast": [{"part": "material", "name": "cast_iron"}, {"part": "waviness", "sq_um": 2.0, "corr_um": 600.0},
              {"part": "impacts", "coverage": 0.95, "ball_radius_um": 30.0, "depth_um": 5.0, "bumps": True,
-              "roughen": 0.3},
+              "roughen": 0.3, "ball_sigma": 0.4, "pile_up": 0.0, "round_um": 8.0},
              {"part": "pores", "count_per_mm2": 1.0, "radius_um": 40.0, "depth_frac": 0.9}],
     "weld": [{"part": "material", "name": "steel"}, {"part": "waviness", "sq_um": 0.4, "corr_um": 300.0},
              {"part": "grooves", "count_per_mm2": 60.0, "length_um": 600.0, "width_um": 5.0, "depth_um": 0.5,
@@ -166,7 +168,9 @@ PARAM_HELP = {
     "impacts": {"coverage": "share of the area hit, asked (0..0.9999)", "ball_radius_um": "radius of the ball",
                 "depth_um": "mean depth of one dent (or height of one bump)", "depth_sigma": "spread of the depth "
                 "(log-normal sigma)", "bumps": "False: dents (shot); True: bumps (grains of a sand mould)",
-                "roughen": "0..1, rougher where hit"},
+                "roughen": "0..1, rougher where hit", "ball_sigma": "0..1, spread of the ball radius (log-normal sigma); "
+                "a dent's depth goes with it", "pile_up": "0..1, the share of the metal pressed out that rises as a "
+                "ridge around the dent", "round_um": "the ridges and creases between the dents are rounded over this"},
     "spread": {"name": "the name of the patches, for film's hole", "count": "number of patches",
                "radius_um": "radius of a patch", "ragged": "0..2, how ragged the edge is (0 round)"},
     "weave": {"pitch_um": "distance between grooves of one family", "depth_um": "depth of the grooves",
@@ -726,27 +730,33 @@ def _p_tool_marks(S, ctx, rng, p):
         S["height"] -= _draw_mixed(ctx, paths, widths)
 
 
-def _caps(S, ctx, rng, n, R, depth, depth_sigma, bumps, margin=0.0, envelope=False):
-    """Spherical dents (or bumps) of a ball of radius R, *depth* deep, at random places.
+def _caps(S, ctx, rng, n, R, depth, depth_sigma, bumps, margin=0.0, strike=False, ball_sigma=0.0, pile_up=0.0):
+    """Spherical dents (or bumps) of a ball of radius R, *depth* deep, at random places, one after the other.
 
-    ``envelope=False``: the ball's profile is added to the surface it meets (one pore). ``envelope=True``: what a
-    stream of balls leaves: each ball's surface sits *depth* below (bumps: above) the surface before the first ball,
-    at its centre, and the surface takes the lower (bumps: the higher) of itself and the ball. Overlapping dents cut
-    each other with a sharp ridge between them and do not add up, so the depth stays near *depth* as the coverage
-    goes to 1 (shot blasting, peening; for bumps, the grains of a sand mould printed on a casting)."""
+    ``strike=False``: the ball's profile is added to the surface it meets (one pore). ``strike=True``: what a stream
+    of balls leaves. Each ball goes *depth* below (bumps: above) a level halfway between the surface it meets, as the
+    balls before it left it, and the surface before the first ball (what was hit gives less at the next hit), and
+    inside its contact the surface becomes the ball's: a later dent wipes out what was under it and cuts the older
+    ones, so the depth stays near *depth* as the coverage goes to 1. The share *pile_up* of the volume pressed out rises as a
+    ridge around the dent. *ball_sigma* spreads the radii (log-normal, same mean square); the depth goes with it."""
     H, W = ctx.H, ctx.W
     h = S["height"]
-    base = h.copy() if envelope else None
+    sg = -1.0 if bumps else 1.0
+    base = h.copy() if strike else None
     covered = np.zeros((H, W), bool)
     area_sum = 0.0
     for _ in range(n):
         d = depth * math.exp(rng.normal(0, depth_sigma) - 0.5 * depth_sigma ** 2) if depth_sigma > 0 else depth
-        d = min(d, R)
-        a = math.sqrt(max(2 * R * d - d * d, 0.0))
+        size = math.exp(rng.normal(0, ball_sigma) - ball_sigma ** 2) if ball_sigma > 0 else 1.0
+        Rb = R * size
+        d = min(d * size, Rb)
+        a = math.sqrt(max(2 * Rb * d - d * d, 0.0))
         a_px = a / ctx.um
         area_sum += math.pi * a * a
         rc, cc = rng.uniform(-margin, H + margin), rng.uniform(-margin, W + margin)
-        m = int(math.ceil(a_px)) + 1
+        m = int(math.ceil((2.0 if strike else 1.0) * a_px)) + 1
+        if strike and ctx.tileable:
+            m = min(m, (min(H, W) - 1) // 2)                       # each pixel once: the ridge is added in place
         rr = np.arange(math.floor(rc) - m, math.floor(rc) + m + 1)
         cs = np.arange(math.floor(cc) - m, math.floor(cc) + m + 1)
         if ctx.tileable:
@@ -761,22 +771,30 @@ def _caps(S, ctx, rng, n, R, depth, depth_sigma, bumps, margin=0.0, envelope=Fal
         dc = (cs[okc] - cc + 0.5)[None, :] * ctx.um
         dist2 = dr * dr + dc * dc
         inside = dist2 < a * a
-        cap = R - np.sqrt(np.maximum(R * R - dist2, 0.0))          # 0 at the centre, d at the rim
-        if envelope:
-            r0 = int(math.floor(rc)) % H if ctx.tileable else min(max(int(math.floor(rc)), 0), H - 1)
-            c0 = int(math.floor(cc)) % W if ctx.tileable else min(max(int(math.floor(cc)), 0), W - 1)
-            lvl = base[r0, c0]
-            blk = h[np.ix_(ri, ci)]
-            ball = np.where(inside, lvl + d - cap if bumps else lvl - d + cap, np.inf if not bumps else -np.inf)
-            new = np.maximum(blk, ball) if bumps else np.minimum(blk, ball)
-            inside = new != blk
-            h[np.ix_(ri, ci)] = new
+        cap = Rb - np.sqrt(np.maximum(Rb * Rb - dist2, 0.0))       # 0 at the centre, d at the rim
+        at = np.ix_(ri, ci)
+        if strike:
+            if not inside.any():
+                continue
+            blk = sg * h[at]
+            # the ball goes on beyond its nominal contact until it leaves the surface: no step at the rim
+            lvl = 0.5 * float(blk[inside].mean()) + 0.5 * sg * float(base[at][inside].mean())
+            ball = np.where(dist2 < Rb * Rb, lvl - d + cap, np.inf)
+            if pile_up > 0:
+                out = float(np.maximum(blk - ball, 0.0).sum())
+                ridge = np.exp(-(np.maximum(np.sqrt(dist2) - a, 0.0) / (0.3 * a)) ** 2)
+                around = float(ridge[ball >= blk].sum())
+                if around > 0:
+                    # at a corner of the image little of the ridge is in it: never higher than the dent is deep
+                    blk = blk + min(pile_up * out / around, 0.5 * d) * ridge
+            new = np.minimum(blk, ball)
+            inside &= ball < blk
+            h[at] = sg * new
         else:
             # the ball's profile is added to the surface it meets: continuous at the rim (no step where dents overlap)
             dz = np.where(inside, d - cap, 0.0)
-            h[np.ix_(ri, ci)] += dz if bumps else -dz
-        cv = covered[np.ix_(ri, ci)] | inside
-        covered[np.ix_(ri, ci)] = cv
+            h[at] += -sg * dz
+        covered[at] |= inside
     return covered, area_sum
 
 
@@ -786,6 +804,9 @@ def _p_impacts(S, ctx, rng, p):
     R = _num(p["ball_radius_um"], "ball_radius_um", op, 0, lo_open=True)
     d = _num(p["depth_um"], "depth_um", op, 0, lo_open=True)
     ds = _num(p["depth_sigma"], "depth_sigma", op, 0)
+    bs = _num(p["ball_sigma"], "ball_sigma", op, 0, 1)
+    pile = _num(p["pile_up"], "pile_up", op, 0, 1)
+    bumps = _flag(p["bumps"], "bumps", op)
     d = min(d, R)
     a2 = 2 * R * d - d * d
     a_px = math.sqrt(a2) / ctx.um
@@ -800,7 +821,11 @@ def _p_impacts(S, ctx, rng, p):
         raise ValueError("%s: %.3g impacts are needed for this coverage, more than can be drawn; use larger balls, deeper "
                          "dents or a smaller surface" % (op, expect))
     n = int(rng.poisson(expect)) if cov > 0 else 0
-    covered, area_sum = _caps(S, ctx, rng, n, R, d, ds, _flag(p["bumps"], "bumps", op), margin, envelope=True)
+    rnd = _num(p["round_um"], "round_um", op, 0)
+    before = S["height"].copy()
+    covered, area_sum = _caps(S, ctx, rng, n, R, d, ds, bumps, margin, True, bs, pile)
+    if rnd > 0:
+        S["height"] = before + _smooth(ctx, S["height"] - before, rnd / ctx.um / 2.0)
     ro = _num(p["roughen"], "roughen", op, 0, 1)
     S["roughness"] = np.clip(S["roughness"] + ro * covered, 0.02, 1.0)
     S["checks"].append({"part": op, "quantity": "coverage", "formula": 1 - math.exp(-area_sum / A),
@@ -1085,19 +1110,24 @@ def _p_rust(S, ctx, rng, p):
     bleed = _num(p["bleed_um"], "bleed_um", op, 0)
     before = S["height"].copy()
     soft = _soft_edge(margin, 2.0)
-    rough = _noise(ctx, rng, max(0.5 * gr / ctx.um, 0.5))
-    S["height"] += soft * pit * (0.5 * rough - 0.5)
-    # from orange where the patch is young (its edge, high grains) to dark brown where it is old
     from scipy import ndimage
     pr, pc = (min(int(math.ceil(rad / ctx.um)) + 1, n) for n in m.shape) if ctx.tileable else (1, 1)
     around = np.pad(m, ((pr, pr), (pc, pc)), mode="wrap" if ctx.tileable else "edge")
-    old = np.minimum(ndimage.distance_transform_edt(around)[pr:-pr, pc:-pc] * ctx.um / rad, 1.0)
+    into = ndimage.distance_transform_edt(around)[pr:-pr, pc:-pc]          # px; 1 on the outermost pixels of the patch
+    # pits and rim leave the outermost pixels of the patch at the height of the metal: a step there tilts the last
+    # metal pixels (by about 40 deg), and they mirror a grazing light, 1000 times brighter than the metal
+    deep = np.minimum(soft, _soft_edge(into - 2.0, 2.0))
+    rough = _noise(ctx, rng, max(0.5 * gr / ctx.um, 0.5))
+    S["height"] += deep * pit * (0.5 * rough - 0.5)
+    # from orange where the patch is young (its edge, high grains) to dark brown where it is old
+    old = np.minimum(into * ctx.um / rad, 1.0)
     shade = np.clip(0.25 + 0.6 * old + 0.16 * _noise(ctx, rng, 6.0) - 0.05 * rough, 0.0, 1.0)[..., None]
     col = np.array([0.52, 0.22, 0.06]) * (1 - shade) + np.array([0.13, 0.05, 0.03]) * shade
     if rim > 0:
-        # the oxide swells where it grows into the metal: a raised, broken rim along the edge
+        # the oxide swells where it grows into the metal: a raised, broken rim along the edge, inside the patch
         w = max(0.06 * rad, 2.0 * ctx.um) / ctx.um
-        S["height"] += rim * np.exp(-(margin / w) ** 2) * np.clip(0.7 + 0.5 * _noise0(ctx, rng, w), 0, None)
+        x = np.maximum(into - 1.0, 0.0) / w
+        S["height"] += rim * x * x * np.exp(2.0 - 2.0 * x) * np.clip(0.7 + 0.5 * _noise0(ctx, rng, w), 0, None)
     stain = soft
     if bleed > 0:
         # brown run-off and stain around the patch, fading over bleed_um; colour only, not part of the defect
@@ -1105,6 +1135,7 @@ def _p_rust(S, ctx, rng, p):
         halo = np.where(m, 1.0, np.exp(np.minimum(margin, 0.0) / b) * np.clip(0.6 + 0.4 * _noise0(ctx, rng, b / 3),
                                                                               0.0, 1.0))
         stain = np.maximum(soft, 0.6 * halo)
+    stain = np.where(m, 1.0, stain)              # no metal colour left where the pixel is no longer metal
     S["reflectance"] = S["reflectance"] * (1 - stain[..., None]) + col * stain[..., None]
     S["metal"] = S["metal"] & (soft < 0.5)
     S["roughness"] = S["roughness"] * (1 - soft) + MATERIALS["rust"]["roughness"] * soft
@@ -1135,8 +1166,8 @@ def _p_peel(S, ctx, rng, p):
         for d in S["defects"][U["defects"]:]:     # what was cut into the coating went with it
             d["mask"] = d["mask"] & ~m
     else:
-        _p_film(S, ctx, rng, {"thickness_um": th, "smooth_um": 20.0, "colour": p["colour"], "roughness": 0.4,
-                              "drips": 0, "hole": "peel"})
+        _p_film(S, ctx, rng, dict(PARTS["film"], thickness_um=th, smooth_um=20.0, colour=p["colour"], roughness=0.4,
+                                  drips=0, hole="peel"))
     lng, wid, pieces = _patch_size(ctx, m)
     S["defects"].append({"kind": "peel", "mask": m, "length_um": lng, "width_um": wid, "depth_um": th,
                          "pieces": pieces})
