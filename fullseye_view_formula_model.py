@@ -219,7 +219,7 @@ class Line:
         self.entry, self.label, self.filled, self.owner = entry, entry.get("label", ""), None, {}
         Node = formula_tree.Node
         if "values" in entry:
-            f = self.filled = formula_fill.Filled(entry["latex"], entry["values"], entry["unit"], entry["name"], entry["digits"], entry.get("answer"), entry["units"])
+            f = self.filled = formula_fill.Filled(entry["latex"], entry["values"], entry["unit"], entry["name"], entry["digits"], entry.get("answer"), entry["units"], again=True)
             answer, below = formula_tree.parse(f.answer).kids, f.below
             self.owner = {**f.owner, **{id(n): "=" for k in [*f.left, *answer] for n in k.walk()}}      # "=" は答えの記号
             sign = Node("sym", text="=" if f.sign == "=" else "≈", cls="rel")
@@ -229,7 +229,7 @@ class Line:
             else:
                 self.steps = [("formula", [], None, f.right.kids), ("with values", [], equal, f.filled.kids), ("answer", [], sign, answer)]
         else:
-            tree, below = formula_tree._split_lines(formula_tree.parse(entry["latex"]))
+            tree, below = formula_tree._split_lines(formula_tree.again(entry["latex"]))
             tree = tree.kids
             at = next((i for i, k in enumerate(tree) if k.kind == "sym" and k.cls == "rel" and i), None)
             if at is None or at == len(tree) - 1:
@@ -427,7 +427,7 @@ def write(path, lines, title=""):
 def tex(lines):
     """The formulas as a piece of LaTeX, with the packages that it needs in the first lines."""
     import formula_tree
-    need = sorted({p for line in lines for p in formula_tree.packages(formula_tree.parse(line.latex))})
+    need = sorted({p for line in lines for p in formula_tree.packages(formula_tree.again(line.latex))})
     head = "".join("%% \\usepackage{%s}\n" % p if p != "CJK" else "% Japanese and Chinese letters need XeLaTeX or LuaLaTeX with a package such as xeCJK or luatexja\n" for p in need)
     return head + "".join("\\[\n%s\n\\]\n" % line.latex for line in lines)
 

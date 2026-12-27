@@ -457,19 +457,159 @@ class _Reader:
         return Node("grid", rows, text=name, cls="inner" if name in ("cases",) else "ord" if ENVIRONMENTS[name][0] == "" else "inner")
 
 
-def parse(source):
+def again(source):
+    """:func:`parse` for LaTeX that this module wrote from a formula within the limit: with its spaces, its values and its steps it is longer."""
+    return parse(source, 16 * MAX_LENGTH)
+
+
+def parse(source, limit=MAX_LENGTH):
     """The tree of a formula. *source* is LaTeX without the ``$`` signs; a :class:`Node` is returned as it is."""
     if isinstance(source, Node):
         return source
     if not isinstance(source, str):
         raise TypeError("a formula is a string of LaTeX, not %s" % type(source).__name__)
-    if len(source) > MAX_LENGTH:
-        raise FormulaError("the formula has %d characters; at most %d are read" % (len(source), MAX_LENGTH))
+    size = len(source) if len(source) <= limit else len(source) - sum(map(source.count, " {}"))  # latex() が足す空きと波括弧は数えない
+    if size > limit or len(source) > 16 * MAX_LENGTH:
+        raise FormulaError("the formula has %d characters; at most %d are read" % (size, limit))
     reader = _Reader(source)
     tree = reader.row()
     if not any(n.kind not in ("row", "space", "style") for n in tree.walk()):
         raise FormulaError("the formula is empty")
     return tree
+
+
+def bare(node):
+    """The element below an index or an exponent."""
+    return node.kids[0] if node.kind == "script" else node
+
+
+def argument_end(kids, i, wide=False):
+    """Where the argument of a function (``sin``, ``\\operatorname{...}``) ends that begins at ``kids[i]``; *i* itself when there is none.
+
+    The one place that says it, for the value, MathML and Office. A bracket directly after the function is the whole argument. Otherwise the
+    argument is the product up to the next sign, bracket or function: ``\\sin 2x \\cos y`` is sin(2x) cos(y). ``\\sin\\cos x`` is sin(cos x).
+    *wide*: after ``\\lim`` and the like the product goes on over brackets and functions, as after a sum."""
+    n = len(kids)
+    while i < n and kids[i].kind == "space":
+        i += 1
+    if i >= n or kids[i].kind == "style" or kids[i].cls in ("bin", "rel", "close", "punct"):
+        return i
+
+    def tail(j):                                                                          # % と ! は、直前の数のもの
+        while j < n and kids[j].kind == "sym" and kids[j].text in ("%", "!"):
+            j += 1
+        return j
+
+    def closing(at):                                                                      # at の括弧(か |)の閉じる側の次。無ければ at
+        depth, wait = 0, True                                                             # wait: 次は項の始まり(その | は開く側)
+        for j in range(at, n):
+            k = bare(kids[j])
+            if k.kind == "space":
+                continue
+            opens = k.kind == "sym" and (k.cls == "open" or k.text == "|" and k.cls != "close" and wait)
+            closes = k.kind == "sym" and not opens and (k.cls == "close" and k.text not in ("!", "?") or k.text == "|")
+            depth += opens - closes
+            if closes and depth == 0:
+                return j + 1
+            wait = opens or k.cls in ("bin", "rel", "punct", "op") or k.kind == "sym" and k.text == "/"
+        return at
+    first = bare(kids[i])
+    if first.kind == "name":
+        return argument_end(kids, i + 1, has_limits(first))
+    if first.kind == "fence":
+        return tail(i + 1)
+    if first.kind == "sym" and (first.cls == "open" or first.text == "|"):
+        return tail(max(closing(i), i + 1))
+    wide, end = wide or first.kind == "big", i
+    while i < n:
+        k, b = kids[i], bare(kids[i])
+        if k.kind == "space":
+            i += 1
+            continue
+        if k.kind == "style" or k.cls in ("bin", "rel", "close", "punct") or b.kind == "sym" and b.text in ("/", "%"):
+            break
+        bracket = b.kind == "sym" and (b.cls == "open" or b.text == "|")
+        if not wide and (bracket or k.cls == "op" or b.kind in ("fence", "name", "big")):
+            break
+        if bracket and closing(i) == i:
+            break
+        i = end = tail(closing(i) if bracket else i + 1)
+    return end
+
+
+_GROUPED = re.compile(r"(?:[1-9][0-9]{0,2}(?: [0-9]{3})+|[0-9]+)(?:\.(?:[0-9]{3} )+[0-9]{1,3}|\.[0-9]+)?")
+
+
+def opened(kids):
+    """*kids* with every ``{...}`` opened: braces are not drawn, so ``5{-3}`` is 5 - 3. Where the reader of the drawing and the writer of the
+    braces would disagree (``a/{b+c}``, drawn a/b+c), the group is refused."""
+    out = []
+    for i, k in enumerate(kids):
+        if k.kind != "row":
+            out.append(k)
+            continue
+        inside = opened(k.kids)
+        solid = [n for n in inside if n.kind not in ("space", "style")]
+        before = next((n for n in reversed(out) if n.kind not in ("space", "style")), None)
+        after = next((n for n in kids[i + 1:] if n.kind not in ("space", "style") and (n.kind != "row" or n.kids)), None)
+        depth, signs = 0, []
+        for at, n in enumerate(solid):
+            b = bare(n)
+            depth += (b.cls == "open") - (b.cls == "close" and b.text not in ("!", "?")) if b.kind == "sym" else 0
+            if depth == 0 and n.kind == "sym" and n.text in ("+", "−") and (at == 0 or solid[at - 1].cls not in ("bin", "rel", "open", "punct")):
+                signs.append(at)
+        fine = True
+        if len(signs) > (0 in signs) or signs and before is not None:
+            free = before is None or before.text == "+" or before.cls in ("rel", "open", "punct")
+            term = before is not None and before.cls not in ("bin", "op") and before.text != "/" and signs[0] == 0
+            fine = (free or term) and (len(solid) == 1 or after is None or after.cls in ("rel", "close", "punct") and after.text not in ("!", "%") or after.text in ("+", "−"))
+            if len(solid) > 1 and signs == [0] and before is not None and before.text in ("×", "⋅", "∗", "÷", "/", "−"):    # a \\times {-b}
+                fine, inside = True, [Node("fence", [k], opt=("(", ")"), cls="inner", span=k.span)]
+                solid = inside
+        if fine and before is not None and bare(before).kind == "name" and solid:
+            fine = argument_end(solid, 0, has_limits(bare(before))) == len(solid)
+        if not fine:
+            raise FormulaError("the braces of {%s} are not drawn, so the formula reads differently without them; write \\left(%s\\right)" % ((latex(k),) * 2))
+        out += inside
+    return out
+
+
+def joined_numbers(kids):
+    """*kids* without spaces, with the digits that are drawn as one number as one ``num``: ``1\\,000`` is 1000 and ``1 000`` (drawn as 1000) too.
+
+    Numbers beside each other that are not groups of three digits (``2\\,30``) have no single meaning and are refused."""
+    kids = opened(kids)
+    out, gap, run = [], "", []                                                            # run: いま読んでいる数の [字, 空き, 字 ...]
+
+    def flush():
+        if len(run) > 1:
+            text = "".join(run)
+            if not _GROUPED.fullmatch(text):
+                raise FormulaError("%s are numbers beside each other: write \\times between them, or groups of three digits as in 1\\,000" % text.replace(" ", "\\,"))
+            out[-1] = Node("num", text=text.replace(" ", ""), opt=out[-1].opt, span=out[-1].span)
+        run.clear()
+    for k in kids:
+        if k.kind == "style":
+            continue
+        if k.kind == "space":
+            gap += " " if 0 < k.opt <= 0.25 else "" if k.opt == 0 else "  "
+            continue
+        if k.kind == "script" and k.kids[0].kind == "num" and run:                       # 1\\,000^2 の指数は、数の全体に付く
+            run += [gap, k.kids[0].text]
+            flush()
+            out[-1] = Node("script", [out[-1], *k.kids[1:]], cls=k.cls, span=k.span)
+        elif k.kind == "num":
+            if run:
+                run += [gap, k.text]
+            else:
+                run.append(k.text)
+                out.append(k)
+        else:
+            flush()
+            out.append(k)
+        gap = ""
+    flush()
+    return out
 
 
 def _split_lines(tree):
@@ -655,8 +795,10 @@ def has_limits(node):
 # --------------------------------------------------------------------------- #
 def _mathml_row(node):
     kids, out = node.kids if node.kind == "row" else [node], []
+    end = {}                                                                              # 関数の引数の終わり -> 閉じる <mrow> の数
     before = None                                                                         # 直前の、空きでない要素
     for i, k in enumerate(kids):
+        out.append("</mrow>" * end.pop(i, 0))
         if k.kind == "style" and i + 1 < len(kids):                                       # \\displaystyle は、この並びの終わりまで効く
             level = {"displaystyle": 'displaystyle="true" scriptlevel="0"', "textstyle": 'displaystyle="false" scriptlevel="0"',
                      "scriptstyle": 'displaystyle="false" scriptlevel="1"', "scriptscriptstyle": 'displaystyle="false" scriptlevel="2"'}[k.text]
@@ -670,6 +812,12 @@ def _mathml_row(node):
         base = k.kids[0] if k.kind == "script" else k
         if base.kind == "name" and i + 1 < len(kids) and kids[i + 1].kind != "space" and kids[i + 1].cls in ("ord", "op"):
             out.append('<mspace width="0.167em"/>')                                       # sin θ の間。ブラウザーは空けてくれない
+        if base.kind == "name":                                                          # 引数を 1 つの塊に。U+2061 は「関数を当てる」の見えない印
+            stop = argument_end(kids, i + 1, has_limits(base))
+            if stop > i + 1:
+                out.append("<mo>\u2061</mo><mrow>")
+                end[stop] = end.get(stop, 0) + 1
+    out.append("</mrow>" * sum(end.values()))
     return "<mrow>%s</mrow>" % "".join(out)
 
 
@@ -746,6 +894,9 @@ OMML_NS = "http://schemas.openxmlformats.org/officeDocument/2006/math"
 _PAIRS = {"(": ")", "[": "]", "{": "}", "⟨": "⟩", "⌊": "⌋", "⌈": "⌉", "|": "|", "‖": "‖"}
 
 
+_TIMES = ("×", "⋅", "∗", "÷")
+
+
 class _Omml:
     """*slides*: PowerPoint は字の書体を各 run に要り、いくつかの要素を持てない([MS-ODRAWXML] の Math の節)。"""
 
@@ -771,7 +922,7 @@ class _Omml:
             base = node.kids[0] if node.kind == "script" else node
             if base.kind == "big":                                       # 後ろの項を、次の関係記号・足し算の前まで抱える
                 j = i + 1
-                while j < len(nodes) and nodes[j].cls not in ("rel", "punct", "bin"):
+                while j < len(nodes) and (nodes[j].cls not in ("rel", "punct", "bin") or nodes[j].text in _TIMES and j + 1 < len(nodes)):
                     j += 1
                 while j > i + 1 and nodes[j - 1].kind == "space":
                     j -= 1
@@ -781,10 +932,11 @@ class _Omml:
                 j = i + 1
                 while j < len(nodes) and nodes[j].kind == "space":
                     j += 1
-                has = j < len(nodes) and nodes[j].cls in ("ord", "inner", "op", "open")
-                body = self.row([nodes[j]]) if has else ""
+                stop = argument_end(nodes, i + 1, has_limits(base))
+                has = stop > j
+                body = self.row(nodes[j:stop]) if has else ""
                 out.append("<m:func><m:fName>%s</m:fName><m:e>%s</m:e></m:func>" % (self.one(node), body) if has else self.one(node))
-                i = j + 1 if has else i + 1
+                i = stop if has else i + 1
             else:
                 out.append(self.one(node))
                 i += 1
