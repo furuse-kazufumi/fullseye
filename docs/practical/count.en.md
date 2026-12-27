@@ -7,7 +7,7 @@ Tablets, screws, parts, cells, grains. Give one photo of things laid out side by
 ## 1. Take the photo
 
 - Use a plain background that clearly differs from the objects in brightness or colour.
-- Do not let objects lie on each other. Touching is allowed, but apart is safer.
+- Do not let objects lie on each other. Round ones may touch. Squares and bars that lie face to face are counted as one, so keep them apart.
 - Shoot from straight above. An oblique view mixes in side faces and objects behind.
 - Make the radius of one object at least 12 pixels.
 - Focus, and avoid shadows and strong reflections.
@@ -27,7 +27,7 @@ fullseye count photo.jpg --accept "area > 900 and circularity > 0.85"
 fullseye count photo.jpg --frame 40,30,300,250
 ```
 
-`--frame` is left, top, width, height: an object is good when at least half of its area lies in the frame. Without a rule, an object whose area is far from the others is bad.
+`--frame` is left, top, width, height: an object is good when at least half of its area lies in the frame. Without a rule, an object whose area is far from the others is bad. With four objects or fewer, or when all areas are nearly equal, no outlier can be told: the verdict is "not judged", never "good".
 
 If the photo shows parts of one kind only, give a rectangle around one of them. Parts with a waist are then kept whole, and objects that differ in size from the one shown (several together, for example) are named. It is not reliable yet for parts with light and dark faces or on a scratched or stained table (section 5).
 
@@ -43,7 +43,7 @@ r = count.run("photo.jpg", accept="circularity > 0.85", out="result")
 print(r["count"], r["good"], r["bad"], r["cut"], [w["code"] for w in r["warnings"]])
 ```
 
-For an AI, pass the stages in `pipeline.json` to the MCP tool `fullseye_pipeline`. It gets the same regions and the same verdicts. Only the `--frame` rule cannot be passed through MCP yet.
+For an AI, pass the stages in `pipeline.json` to the MCP tool `fullseye_pipeline`. It gets the same regions and the same rule; what was "not judged" stands there in `notes`. Only the `--frame` rule cannot be passed through MCP yet.
 
 ## 3. Read the result
 
@@ -65,7 +65,12 @@ Lengths are in pixels. Give the size of one pixel, such as `--spacing 0.05 --uni
 |---|---|---|
 | `background` `contrast` | objects and background are hard to tell apart | plain background, better light |
 | `blur` `small` | out of focus, too small | focus, move closer |
-| `size` | the place of the outline is unclear, so the area is, too | the count is usable, the area is not |
+| `size` | the place of the outline is unclear, so the area is, too | do not use the area; look in `answer.png` whether one object was cut apart |
+| `multiple` | some are more than 1.7 times as large as usual | if they are joined face to face, the count is too low; spread them |
+| `slit` | pairs face each other across a narrow gap | if a line or scratch cuts one object in two, the count is too high |
+| `left_out` | dimmer places as large as an object were not counted | if they are objects, change `--set level` or even out the light |
+| `not_judged` | too little to compare with, so no verdict | write a condition with `--accept` |
+| `one` | the rectangle of `--one` holds more than one | draw it around a single one |
 | `touching` `crowded` | pieces were cut at necks, and the count depends on it | spread the objects; `--set split=0` if one object has a waist |
 | `mixed` | shapes or sizes differ, so the count cannot be confirmed | count by eye in `answer.png`; avoid overlap |
 | `unlike` | differs in size from the one shown with `--one` | several together or another thing: look at these numbers |
@@ -95,6 +100,8 @@ Photos of mixed shapes always get the `mixed` warning: 82 of the black cloth pho
 
 On real photos it helps far less. Of 27 photos with two or more equal industrial parts (ITODD), 7 had the right count without `--one` and 8 with it. Every wrong photo had some warning, but in 5 of them `unlike` was missing. The main mistakes are cutting parts at the light and dark of their surface, and counting scratches and paint on the table.
 
+When all parts lie face to face in pairs, the sizes cannot show it and there is no warning. Keep them apart, or show a single one with `--one`.
+
 Do not use it on oblique views, patterned backgrounds or objects lying on prints.
 
 Drawn discs (radius 20 pixels, 40 discs, 6 pictures each):
@@ -116,6 +123,6 @@ The outline lies 0.2 to 0.4 pixels outside the middle of the edge. So diameters 
 
 Smooth, flatten the background (only if that helps), threshold, fill holes, cut at necks, measure, judge. All of these are existing Fullseye ops; there is no new algorithm. The threshold is the level whose outline lies on the steepest edges. The depth of the cuts is the one that makes the objects most alike in size; if they are not alike, only clear necks are cut.
 
-For photos above 2 megapixels the settings are chosen on a reduced copy and the measurement is made at full size. A 12 megapixel photo takes about 30 seconds.
+For photos above 2 megapixels the settings are chosen on a reduced copy and the measurement is made at full size. A 12 megapixel photo takes about 40 seconds, report included.
 
 The studies behind it are `examples/poc_cell_counting.py` and `examples/poc_particle_sizing.py`.

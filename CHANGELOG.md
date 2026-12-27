@@ -5,7 +5,7 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
-## Unreleased (1.3.7)
+## Unreleased (1.3.8)
 
 ### The practical series: one job, from the photo to the report
 
@@ -15,6 +15,14 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   one object when all are of one kind. `pipeline.json` holds the ops with
   the values used; an AI that runs it with `fullseye_pipeline` gets the same regions. Guide with the measured limits:
   `docs/practical/count.md`, `docs/practical/count.en.md`.
+- What it did not judge it does not call good: with fewer than five objects, or sizes too equal to compare, the verdict is "not judged".
+  It warns of parts joined face to face, dimmer parts left out, and one object cut in two by a line.
+
+### Faster in 1.3.8
+
+- `overlay_labels`: painted once per colour instead of once per label, the same values.
+
+## Unreleased (1.3.7)
 
 ### Faster
 

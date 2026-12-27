@@ -7,7 +7,7 @@
 
     from fullseye.practical import count
     r = count.run("photo.jpg", accept="circularity > 0.85")
-    r["count"], r["good"], r["bad"], r["cut"], r["warnings"], r["decided"]
+    r["count"], r["good"], r["bad"], r["cut"], r["unjudged"], r["warnings"], r["decided"]
 
 Nothing here is a new algorithm: ``stages()`` is a list of existing ops in the form of the MCP tool ``fullseye_pipeline``, and
 ``pipeline.json`` in the output folder is that list with the values that were used. An AI that runs it gets the same regions.
@@ -352,6 +352,68 @@ def _size_doubt(labels, facts, level) -> np.ndarray:
 
 # ---- the whole job ----
 
+def _left_out(image, labels) -> int:
+    """How many places in the background are clearly not background and as large as an object: dim parts that the threshold passed over."""
+    taken = labels > 0
+    for _ in range(4):                                                # the soft edge of the objects is none of them
+        taken = taken | np.roll(taken, 1, 0) | np.roll(taken, -1, 0) | np.roll(taken, 1, 1) | np.roll(taken, -1, 1)
+    if taken.mean() > 0.8:
+        return 0
+    s = fs.apply(image, "gaussian", a=0.7 / 2.7)
+    y, x = (q / max(q.max(), 1) for q in np.mgrid[:s.shape[0], :s.shape[1]].astype(float))
+    waves, free = np.stack([np.ones_like(x), x, y, x * x, x * y, y * y], -1), ~taken
+    for _ in range(4):                                                # the light on the background, without the places looked for
+        pick = np.flatnonzero(free)[::max(1, int(free.sum()) // 20000)]
+        rest = s - waves @ np.linalg.lstsq(waves.reshape(-1, 6)[pick], s.ravel()[pick], rcond=None)[0]
+        calm = 1.4826 * float(np.median(np.abs(rest[free])))
+        free = ~taken & (np.abs(rest) < max(4 * calm, 1e-3))
+        if free.sum() < 100:
+            return 0
+    odd = ~taken & (np.abs(rest) > max(6 * calm, 0.02))
+    core = odd & np.roll(odd, 1, 0) & np.roll(odd, -1, 0) & np.roll(odd, 1, 1) & np.roll(odd, -1, 1)      # hairs and specks go
+    found = fs.ledger.blob_label(core.astype(float))
+    if not found.max():
+        return 0
+    usual, beside = float(np.median(_areas(labels))), taken | np.roll(taken, 2, 0) | np.roll(taken, -2, 0) | np.roll(taken, 2, 1) | np.roll(taken, -2, 1)
+    n, touching = np.bincount(found.ravel()), np.bincount(found[beside].ravel(), minlength=found.max() + 1)
+    solid = np.nan_to_num(np.asarray(fs.ledger.object_table(found, features="solidity")["solidity"], float))
+    ok = (n[1:] > 0.3 * usual) & (n[1:] < 3 * usual) & (touching[1:] == 0)      # a shadow lies against its object
+    return int(ok[np.asarray(solid > 0.8)[:ok.size]].sum()) if solid.size == ok.size else int(ok.sum())
+
+
+def _slits(labels, table, radius) -> list[tuple[int, int]]:
+    """Neighbours that lie along a narrow straight gap and make one full shape together: perhaps one object that a line cuts in two."""
+    from scipy import ndimage
+    reach = int(np.clip(round(0.8 * radius), 2, 12))           # half an object has a small radius
+    centre = {int(n): (float(y), float(x)) for n, y, x in zip(table["label"], table["row"], table["col"])}
+    size, out, seen = np.bincount(labels.ravel()), [], set()
+    places = ndimage.find_objects(labels)
+    pieces = fs.ledger.blob_label((labels > 0).astype(float))
+    lump = np.zeros(size.size, int)                                   # cut at a neck by us: no gap in the photo
+    lump[labels.ravel()] = pieces.ravel()
+    for a in centre:
+        if places[a - 1] is None:
+            continue
+        window = tuple(slice(max(0, q.start - reach - 1), q.stop + reach + 1) for q in places[a - 1])
+        here = labels[window]
+        near = ndimage.distance_transform_edt(here != a) <= reach
+        beside = np.bincount(here[near & (here > 0) & (here != a)])
+        for b in np.flatnonzero(beside):
+            pair = (min(a, int(b)), max(a, int(b)))
+            if pair in seen or lump[a] == lump[int(b)] or not 0.6 < size[a] / size[b] < 1.67:
+                continue
+            seen.add(pair)
+            both = tuple(slice(min(p.start, q.start), max(p.stop, q.stop)) for p, q in zip(places[pair[0] - 1], places[pair[1] - 1]))
+            q = labels[both]
+            together = np.pad((q == pair[0]) | (q == pair[1]), 2 * reach + 2)
+            grown = ndimage.distance_transform_edt(~together) <= reach / 2 + 0.5
+            closed = (ndimage.distance_transform_edt(grown) > reach / 2 + 0.5) | together
+            t = fs.ledger.object_table(closed.astype(int), features="solidity circularity")
+            if len(t["label"]) == 1 and float(t["solidity"][0]) > 0.94 and float(t["circularity"][0]) > 0.8:
+                out.append(pair)
+    return out
+
+
 def _frame(frame, shape):
     """A mask, a mask file, or (x, y, width, height)."""
     if isinstance(frame, (str, Path)):
@@ -377,10 +439,13 @@ def run(source, accept: str | None = None, out=None, show: bool = False, spacing
     the pieces look like it, and those that do not are named.
     ``frame`` (x, y, width, height, or a mask) asks that at least half of an object lies in it; ``pattern_overlap_share`` and
     ``pattern_overlap`` can also be used in ``accept``. An object that the edge of the picture cuts is counted apart: its size is not
-    known, so it is neither good nor bad.
+    known, so it is neither good nor bad. When the rule could not compare (fewer than five objects, or all of one size) nothing is called
+    good: ``unjudged``.
     """
     if spacing is not None and not (np.isfinite(spacing) and spacing > 0):
         raise ValueError("spacing is the size of a pixel, above 0, got %r" % (spacing,))
+    if out:
+        writable(Path(out))                                           # said before the work, not after it
     photo = np.asarray(fs.imgio.load(str(source), color=True) if isinstance(source, (str, Path)) else source)
     if photo.dtype.kind in "iub":
         photo = photo / float(np.iinfo(photo.dtype).max if photo.dtype.kind != "b" else 1)
@@ -414,8 +479,11 @@ def run(source, accept: str | None = None, out=None, show: bool = False, spacing
     table = fs.ledger.object_table(labels, image=image, spacing=spacing, **extra,
                                    features="basic equiv_diameter circularity major minor mean_gray touches_border" + (" pattern_overlap_share" if extra else ""))
     good, undecided = {int(n) for n in chosen["labels"]}, {int(n) for n in chosen["undecided"]}
+    skipped = [str(t) for t in chosen.get("notes", []) if "not judged" in str(t)]
     verdict = {int(n): "cut" if cut else "good" if n in good else "unclear" if n in undecided else "bad"
                for n, cut in zip(table["label"], table["touches_border"])}
+    if skipped:                                                       # the rule compared nothing: what passed it was not judged
+        verdict = {n: "unjudged" if w == "good" else w for n, w in verdict.items()}
     facts["scaled"] = np.asarray(results[next(i for i, x in enumerate(steps) if x["op"] == "threshold") - 1])
     doubt = _size_doubt(labels, facts, values["level"])
 
@@ -426,17 +494,29 @@ def run(source, accept: str | None = None, out=None, show: bool = False, spacing
               "reasons": {int(k): t for k, t in chosen["reasons"].items() if verdict.get(int(k)) in ("bad", "unclear")}, "accept": rule,
               "accept_given": bool(accept) or frame is not None, "values": values, "decided": decided, "facts": facts, "stages": steps,
               "results": results, "image": image, "photo": photo, "frame": have.get("have:mask"), "spacing": spacing,
-              "unit": unit if spacing else "px", **{k: sum(x == k for x in verdict.values()) for k in ("good", "bad", "cut", "unclear")}}
+              "skipped": skipped, "unit": unit if spacing else "px"}
     result["pieces"] = int(np.max(fs.ledger.blob_label((labels > 0).astype(float))))
     sizes = _areas(next(np.asarray(x) for s, x in zip(reversed(steps), reversed(results)) if s["op"] in ("blob_split", "blob_label")))
     result["area"] = int((labels > 0).sum())
     result["dropped"] = int(((sizes < values["min_area"]) & (sizes > 0.2 * values["min_area"])).sum())
+    area = dict(zip((int(n) for n in table["label"]), np.bincount(labels.ravel())[np.asarray(table["label"], int)].astype(float)))
+    whole = sorted(a for n, a in area.items() if verdict[n] != "cut")
+    usual = whole[(len(whole) - 1) // 2] if len(whole) > 1 else np.inf
+    result["multiple"] = [n for n, a in area.items() if verdict[n] != "cut" and a > 1.7 * usual] if one is None and facts["alike"] else []
+    result["left_out"] = _left_out(np.asarray(results[0]) if colour else photo, labels)
+    result["slits"] = _slits(labels, table, facts["radius"])
     if one is not None:
         x, y, w, h = (int(round(float(q))) for q in one)
         inside = labels[max(y, 0):max(y + h, 0), max(x, 0):max(x + w, 0)]
         shown = float(np.bincount(inside[inside > 0]).max()) if inside.any() else facts["shown"]
         result["unlike"] = [int(n) for n, a in zip(table["label"], np.bincount(labels.ravel())[np.asarray(table["label"], int)])
                             if verdict[int(n)] != "cut" and not 0.6 < a / shown < 1.5]
+        part = np.bincount(inside[inside > 0], minlength=2) if inside.any() else np.zeros(2)
+        result["in_one"] = int(sum(part[n] > 0.5 * area[n] and part[n] > 0.3 * part.max() for n in range(part.size) if n in area))
+    for n in result["multiple"] + result.get("unlike", []):          # said to be several or another thing: not good at the same time
+        if verdict[n] in ("good", "unjudged"):
+            verdict[n], result["reasons"][n] = "unclear", "area %.0f px, %s" % (area[n], "%.1f times the usual" % (area[n] / usual) if one is None else "not like the one shown")
+    result.update({k: sum(x == k for x in verdict.values()) for k in WORDS})
     result["warnings"] = warnings(result)
     if out:
         result["files"] = write(result, Path(out), lang)
@@ -471,8 +551,8 @@ def warnings(r: dict) -> list[dict]:
         loose = sorted((k for k, d in r["doubt"].items() if d > 0.1), key=lambda k: -r["doubt"][k])
         if loose:
             names = ", ".join(map(str, loose[:8])) + (" ..." if len(loose) > 8 else "")
-            warn("size", "%d 個は輪郭があいまいで、面積が 1 割より大きく動く(番号 %s)。数より先に面積を疑ってください" % (len(loose), names),
-                 "%d objects have a vague outline, their area moves by more than a tenth (numbers %s); doubt the sizes first" % (len(loose), names))
+            warn("size", "%d 個は輪郭があいまいで、面積が 1 割より大きく動く(番号 %s)。面積は当てにならない。1 個が割れていないか、数も answer.png で確かめてください" % (len(loose), names),
+                 "%d objects have a vague outline, their area moves by more than a tenth (numbers %s); do not trust the sizes, and check in answer.png that none was cut apart" % (len(loose), names))
         low, high = min(n, r["low"]), None if r["high"] is None else max(n, r["high"])      # a second way of counting
         if "unlike" in r:                                                 # the one shown says more than the necks
             if r["unlike"]:
@@ -485,12 +565,28 @@ def warnings(r: dict) -> list[dict]:
         elif n > 1.5 * r["pieces"] or r["pieces"] < n < 20:               # with few objects the sizes cannot confirm a cut
             warn("crowded", "%d 個のうちに、くびれで割った物がある(塊は %d つ)。くびれのある 1 個なら --set split=0。steps.png を見てください" % (n, r["pieces"]),
                  "some of the %d objects were cut apart at necks (%d pieces); if one object has a waist, --set split=0; look at steps.png" % (n, r["pieces"]))
+        if r["multiple"]:
+            names = ", ".join(map(str, r["multiple"][:8])) + (" ..." if len(r["multiple"]) > 8 else "")
+            warn("multiple", "%d 個は、ふつうの物の 1.7 倍より大きい(番号 %s)。面どうしでくっついた物なら、数はもっと多い。離して撮ってください" % (len(r["multiple"]), names),
+                 "%d are more than 1.7 times as large as usual (numbers %s): if they are several joined face to face, the count is too low; spread them" % (len(r["multiple"]), names))
         if min(f["gaps"], f["rounds"]) > 0.03 * r["area"]:
             warn("holes", "物の穴と、物どうしの隙間が混じっている。--set holes=fill か keep を試してください",
                  "holes in objects and gaps between objects are mixed; try --set holes=fill or keep")
         if r["dropped"]:
             warn("dropped", "小さい物を %d 個、ごみとして数えなかった。物なら --set min_area を下げてください" % r["dropped"],
                  "%d small ones were taken for dirt and not counted; if they are objects, lower --set min_area" % r["dropped"])
+    if r["left_out"]:
+        warn("left_out", "背景と違う、物くらいの大きさの所が %d か所、数に入っていない(暗めの物か影)。物なら --set level で指定するか、光を均してください" % r["left_out"],
+             "%d places as large as an object differ from the background but were not counted (dimmer objects, or shadows); if they are objects, set --set level or even out the light" % r["left_out"])
+    if r["slits"]:
+        warn("slit", "細い隙間で向かい合う組が %d 組ある(番号 %s)。線や傷で 1 個が 2 個に割れたのなら、数は多すぎる" % (len(r["slits"]), ", ".join("%d-%d" % q for q in r["slits"][:6])),
+             "%d pairs face each other across a narrow gap (numbers %s): if a line or scratch cuts one object in two, the count is too high" % (len(r["slits"]), ", ".join("%d-%d" % q for q in r["slits"][:6])))
+    if r.get("in_one", 1) > 1:
+        warn("one", "--one の枠に %d 個入っている。1 個だけを囲むか、1 個が割れていないか見てください" % r["in_one"],
+             "the rectangle of --one holds %d objects; draw it around a single one, or see whether that one was cut apart" % r["in_one"])
+    if r["skipped"] and r["unjudged"]:
+        warn("not_judged", "%d 個は判定していない(5 個に足りないか、面積がほぼ同じで、外れを決められない)。--accept で条件を書いてください" % r["unjudged"],
+             "%d were not judged (fewer than five, or sizes so equal that no outlier can be told); write a condition with --accept" % r["unjudged"])
     if r["cut"]:
         warn("cut", "%d 個が画像の端で切れている。数には入れ、合否は付けていない" % r["cut"],
              "%d cut by the edge of the picture: counted, but not judged" % r["cut"])
@@ -499,8 +595,8 @@ def warnings(r: dict) -> list[dict]:
 
 # ---- pictures and files ----
 
-COLOURS = {"good": (0.0, 0.62, 0.45), "bad": (0.90, 0.35, 0.0), "cut": (0.55, 0.55, 0.55), "unclear": (0.94, 0.78, 0.1)}
-WORDS = {"good": ("合格", "good"), "bad": ("不合格", "bad"), "cut": ("端で切れた", "cut by the edge"), "unclear": ("決められない", "unclear")}
+COLOURS = {"good": (0.0, 0.62, 0.45), "bad": (0.90, 0.35, 0.0), "cut": (0.55, 0.55, 0.55), "unclear": (0.94, 0.78, 0.1), "unjudged": (0.34, 0.71, 0.91)}
+WORDS = {"good": ("合格", "good"), "bad": ("不合格", "bad"), "cut": ("端で切れた", "cut by the edge"), "unclear": ("決められない", "unclear"), "unjudged": ("判定していない", "not judged")}
 TITLES = {"photo": ("入力", "input"), "rgb1_to_gray": ("明るさだけにする", "grey"), "access_channel": ("よく分かれる色", "best channel"), "invert_image": ("明暗を反転", "inverted"), "gaussian": ("雑音を消す", "smoothed"),
           "scale_image_max": ("背景を均す", "background flattened"), "fill_up": ("物と背景", "object or background"), "sk_remove_holes": ("物と背景", "object or background"),
           "blob_label": ("つながった塊", "connected pieces"), "blob_split": ("触れ合いを割る", "touching ones cut"),
@@ -530,21 +626,32 @@ def answer_picture(r: dict) -> np.ndarray:
         half_w, half_h = 0.4 * size * len(str(int(n))) + 4, 0.9 * size + 4     # the plate stays inside of the picture
         x, y = (min(max(float(q), half), side - half) if side > 2 * half else side / 2
                 for q, half, side in ((x, half_w, pic.shape[1]), (y, half_h, pic.shape[0])))
-        pic = fs.annotate.text_box(pic, str(int(n)), (x, y), anchor="cm", font_size=size, pad=2, box_alpha=0.6)
+        y0, x0 = max(int(y - 3 * half_h), 0), max(int(x - 3 * half_w), 0)            # drawn on a small piece: the time does not grow with the photo
+        piece = (slice(y0, int(y + 3 * half_h) + 1), slice(x0, int(x + 3 * half_w) + 1))
+        pic[piece] = fs.annotate.text_box(pic[piece], str(int(n)), (x - x0, y - y0), anchor="cm", font_size=size, pad=2, box_alpha=0.6)
     return pic
 
 
-def step_picture(r: dict, lang: str = "ja") -> np.ndarray:
+def step_picture(r: dict, lang: str = "ja", answer=None) -> np.ndarray:
     """One small picture per step: the first one that looks wrong is the step to correct."""
-    k, panels, captions = lang != "ja", [_rgb(r["photo"])], [TITLES["photo"][lang != "ja"]]
+    shape = r["labels"].shape
+    n = max(1, int(np.ceil(np.sqrt(shape[0] * shape[1] / 1.5e6))))     # a panel need not be larger than a screen
+
+    def small(x, mean=True):
+        x = np.asarray(x)[:shape[0] // n * n, :shape[1] // n * n]
+        if n == 1 or not mean:
+            return x[::n, ::n]
+        return x.astype(float).reshape((shape[0] // n, n, shape[1] // n, n) + x.shape[2:]).mean((1, 3))
+    photo = _rgb(small(r["photo"]))
+    k, panels, captions = lang != "ja", [photo], [TITLES["photo"][lang != "ja"]]
     for i, (s, x) in enumerate(zip(r["stages"], r["results"]), 1):
         if s["op"] in TITLES:
             x = x["regions"] if s["op"] == "object_select" else x
             if i == len(r["stages"]):
-                panels.append(answer_picture(r))
+                panels.append(small(answer_picture(r) if answer is None else answer))
                 captions.append("%d %s: %s" % (i, ("合否", "good or bad")[k], s["op"]))
                 break
-            panels.append(fs.annotate.overlay_labels(_rgb(r["photo"]), np.asarray(x), alpha=0.6, colors=TINTS) if s["op"] in ("blob_label", "blob_split", "object_select") else _rgb(x))
+            panels.append(fs.annotate.overlay_labels(photo, small(x, mean=False), alpha=0.6, colors=TINTS) if s["op"] in ("blob_label", "blob_split", "object_select") else _rgb(small(x)))
             captions.append("%d %s: %s" % (i, TITLES[s["op"]][k], s["op"]))
     return fs.annotate.annotate_figure_grid(panels, captions, ncols=3, letters=False)
 
@@ -560,15 +667,31 @@ def rows(r: dict, lang: str = "ja") -> list[dict]:
              ("理由", "reason")[k]: str(r["reasons"].get(int(n), ""))} for i, n in enumerate(t["label"])]
 
 
+FILES = {"answer": "answer.png", "steps": "steps.png", "table": "table.csv", "pipeline": "pipeline.json", "html": "report.html", "xlsx": "report.xlsx"}
+
+
+def writable(folder: Path) -> None:
+    """Raise when one of the files could not be written (open in Excel, no right), before any of them is touched."""
+    folder.mkdir(parents=True, exist_ok=True)
+    for name in FILES.values():
+        path, new = folder / name, not (folder / name).exists()
+        try:
+            with open(path, "ab"):
+                pass
+        except OSError as e:
+            raise OSError("%s cannot be written (%s): close the program that shows it, or give another --out" % (path, e.strerror or e)) from e
+        if new:
+            path.unlink()
+
+
 def write(r: dict, folder: Path, lang: str = "ja") -> dict:
     """report.html (one file, pictures inside), report.xlsx, table.csv, pipeline.json, answer.png and steps.png."""
     import csv
-    folder.mkdir(parents=True, exist_ok=True)
-    k, files = lang != "ja", {n: folder / f for n, f in (("answer", "answer.png"), ("steps", "steps.png"), ("table", "table.csv"),
-                                                        ("pipeline", "pipeline.json"), ("html", "report.html"))}
+    writable(folder)
+    k, files = lang != "ja", {n: folder / f for n, f in FILES.items() if n != "xlsx"}
     answer, table = answer_picture(r), rows(r, lang)
     fs.imgio.save(str(files["answer"]), answer)
-    fs.imgio.save(str(files["steps"]), step_picture(r, lang))
+    fs.imgio.save(str(files["steps"]), step_picture(r, lang, answer))
     with open(files["table"], "w", newline="", encoding="utf-8-sig") as f:
         w = csv.DictWriter(f, list(table[0]))
         w.writeheader()
@@ -701,18 +824,23 @@ def command(a) -> int:
             Path(a.out).mkdir(parents=True, exist_ok=True)
             source = str(Path(a.out) / "sample.png")
             fs.imgio.save(source, sample()[0])
-        r = run(source, a.accept, a.out, a.show, a.spacing, a.unit, a.lang, a.frame, a.one, **dict(a.set))
+        r = run(source, a.accept, None, a.show, a.spacing, a.unit, a.lang, a.frame, a.one, **dict(a.set))
     except (ValueError, OSError) as e:
         print("count: %s" % e, file=sys.stderr)
         return 2
     k = a.lang != "ja"
-    print(("数 %d(合格 %d、不合格 %d、端で切れた %d、決められない %d)", "count %d (good %d, bad %d, cut by the edge %d, unclear %d)")[k]
-          % (r["count"], r["good"], r["bad"], r["cut"], r["unclear"]))
+    print(("数 %d(%s)", "count %d (%s)")[k] % (r["count"], ("、", ", ")[k].join("%s %d" % (WORDS[w][k], r[w]) for w in WORDS if r[w] or w in ("good", "bad"))))
     for w in r["warnings"]:
         print(("注意: ", "note: ")[k] + w["en" if k else "ja"])
     for d in r["decided"]:
         print("  %s = %s  (%s)" % (d["name"], d["value"], d["en" if k else "ja"]))
-    print(("報告書: ", "report: ")[k] + r["files"]["html"])
+    sys.stdout.flush()                                               # the answer stands on the screen, whatever happens to the files
+    try:
+        files = write(r, Path(a.out), a.lang)
+    except OSError as e:
+        print(("count: 報告書は書けませんでした。数は上のとおりです。%s", "count: the report was not written, the count above holds. %s")[k] % e, file=sys.stderr)
+        return 2
+    print(("報告書: ", "report: ")[k] + files["html"])
     return 0
 
 

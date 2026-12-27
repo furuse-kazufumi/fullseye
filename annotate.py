@@ -2382,11 +2382,10 @@ def overlay_labels(img, labels, alpha=0.5, colors=None, scheme="okabe_ito",
         if not np.all(np.isfinite(cyc)) or cyc.min() < 0.0 or cyc.max() > 1.0:
             raise ValueError("colors must be finite and within [0,1]")
     out = a
-    for v in np.unique(lab):
-        if int(v) == int(background):
-            continue
-        col = cyc[(int(v) - 1) % cyc.shape[0]]
-        out = _blend(out, (lab == v).astype(np.float64), _channel_color(a, col, scheme), alpha)
+    front = lab != int(background)
+    turn = (lab.astype(np.int64) - 1) % cyc.shape[0]
+    for k in np.unique(turn[front]):          # 番号ごとでなく色ごとに 1 回塗る(領域は重ならないので同じ値)
+        out = _blend(out, (front & (turn == k)).astype(np.float64), _channel_color(a, cyc[k], scheme), alpha)
     return out
 
 

@@ -179,9 +179,9 @@ def links(gap):
 def test_one_shown_object_keeps_parts_with_a_waist_whole():
     shown = (10, 20, 100, 50)
     r = c.run(links(20), one=shown)
-    assert r["count"] == 6 and not r["warnings"]
+    assert r["count"] == 6 and [w["code"] for w in r["warnings"]] in ([], ["not_judged"])      # six of one size: no outlier can be told
     joined = c.run(links(-6), one=shown)                              # a contact as thick as the waist cannot be cut: it must be named
-    assert joined["count"] == 6 or [w["code"] for w in joined["warnings"]] == ["unlike"]
+    assert joined["count"] == 6 or [w["code"] for w in joined["warnings"] if w["code"] != "not_judged"] == ["unlike"]
     with pytest.raises(ValueError, match="no object"):
         c.run(links(20), one=(120, 5, 10, 5))
 
@@ -194,7 +194,7 @@ def test_parts_of_mixed_sizes_get_one_plain_warning():
     photo[(abs(y - 190) < 12) & (abs(x - 110) < 80)] = 0.7
     photo[np.hypot(y - 190, x - 290) < 40] = 0.7
     r = c.run(photo)
-    assert r["count"] == 4 and [w["code"] for w in r["warnings"]] == ["mixed"]
+    assert r["count"] == 4 and [w["code"] for w in r["warnings"]] == ["mixed", "not_judged"]      # the count, and the verdict
 
 
 @pytest.mark.parametrize("blur", [0.7, 2.0, 4.0])
