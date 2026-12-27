@@ -7,6 +7,8 @@ SAD の放物線による小数の補間を足す。``get_circle_pose`` は楕�
 """
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 from lazy_scipy import ndimage
 
@@ -36,6 +38,13 @@ def _sad_volume(L, R, max_disp, window):
     return vol
 
 
+#: Share of the left disparities, among the columns where every disparity can be looked up, that sit at
+#: ``max_disp`` itself, above which binocular_disparity_ms warns that the scene may reach past the search
+#: range (R087 DISP-RANGE). Scenes inside the range gave 0.000 here, flat noisy halves included; scenes
+#: reaching past it gave 0.008 to 0.15.
+DISP_AT_MAX_WARN = 0.005
+
+
 def binocular_disparity_ms(left, right, max_disp=32, window=5, P1=5.0, P2=50.0, paths=4,
                            lr_tolerance=1.0):
     """ステレオカメラの左右の画像(平行化済み)から視差を求める。距離を測る前の段。半大域マッチングで求め、左右一致で検査して小数へ補間する。
@@ -57,7 +66,13 @@ def binocular_disparity_ms(left, right, max_disp=32, window=5, P1=5.0, P2=50.0, 
 
     Returns:
         ``disparity``(float、無効は NaN)、``valid``(bool)、``score``(0..1、大きいほど
-        コストの谷が深い)を持つ dict。
+        コストの谷が深い)、``at_max_fraction``(下の警告の数)を持つ dict。
+
+    探す範囲 ``max_disp`` より大きい視差のある場面では、その画素は範囲の中の違う視差に当たるか無効に
+    なり、エラーにはならない。左基準の視差がちょうど ``max_disp`` に張り付いた画素の割合
+    ``at_max_fraction``(全視差を引ける列の中で数える)が ``DISP_AT_MAX_WARN``(0.5 %)を超えると
+    ``RuntimeWarning`` で知らせる。実写の対で既定の 32 では 63 % の画素が 2 px 超ずれ、80 にすると 14 %
+    だった。
 
     出典: H. Hirschmüller, IEEE Trans. PAMI 30(2), 328-341 (2008), doi:10.1109/TPAMI.2007.1166。
     """
@@ -79,6 +94,12 @@ def binocular_disparity_ms(left, right, max_disp=32, window=5, P1=5.0, P2=50.0, 
     dr = stereo.disparity_sgm(R[:, ::-1], L[:, ::-1], max_disp=D, window=win, P1=P1, P2=P2,
                               paths=paths)[:, ::-1]
     dl = np.asarray(dl, dtype=np.float64)
+    at_max = _at_max_fraction(dl, D)
+    if at_max > DISP_AT_MAX_WARN:
+        warnings.warn(
+            "%s: %.1f %% of the disparities sit at max_disp=%d; the scene may reach past the search "
+            "range, and those pixels get a wrong disparity or none. Try a larger max_disp."
+            % (op, 100.0 * at_max, D), RuntimeWarning, stacklevel=2)
     di = np.clip(np.rint(np.nan_to_num(dl, nan=0.0)).astype(int), 0, D)
     rr, cc = np.mgrid[0:H, 0:W]
     target = cc - di
@@ -104,7 +125,16 @@ def binocular_disparity_ms(left, right, max_disp=32, window=5, P1=5.0, P2=50.0, 
         mean_cost = np.where(cnt > 0, tot / np.maximum(cnt, 1), 0.0)
     mean_cost = np.where(np.isfinite(mean_cost), mean_cost, 0.0)
     score = np.where(mean_cost > 1e-12, np.clip(1.0 - np.nan_to_num(c0, posinf=1e9) / np.maximum(mean_cost, 1e-12), 0, 1), 0.0)
-    return {"disparity": disparity, "valid": valid, "score": np.where(valid, score, 0.0)}
+    return {"disparity": disparity, "valid": valid, "score": np.where(valid, score, 0.0),
+            "at_max_fraction": at_max}
+
+
+def _at_max_fraction(dl, D):
+    """Share of the finite left disparities at ``D``, counted in the columns ``>= D`` (R087 DISP-RANGE)."""
+    part = dl[:, D:]
+    fin = np.isfinite(part)
+    n = int(fin.sum())
+    return float((part[fin] >= D - 0.5).sum() / n) if n else 0.0
 
 
 def binocular_distance_ms(left, right, focal, baseline, doffs=0.0, max_disp=32, window=5,

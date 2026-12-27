@@ -33,6 +33,15 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   docstring asks to compare `peak_freq` with the bearing's defect frequencies and the shaft
   harmonics. No value changes.
 
+### Stereo
+
+- `binocular_disparity_ms` (and `binocular_distance_ms` through it) warns (`RuntimeWarning`) when the
+  scene may reach past `max_disp`. Pixels with a larger disparity get a wrong disparity or none,
+  with no error: on a real pair, 63 % of the pixels were more than 2 px off at the default of 32
+  and 14 % at 80. The warning fires when more than 0.5 % of the left disparities, in the columns
+  where every disparity can be looked up, sit at `max_disp` itself; the result has that share as a
+  new key `at_max_fraction`. Disparities are unchanged.
+
 ## 1.3.5 — 2026-12-27
 
 ### Defaults that changed since 1.3.4
