@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import io
 import json
+import math
 import os
 import queue
 import re
@@ -407,7 +408,7 @@ def _write_pages(another, pictures, count):
                         rows = np.frombuffer(file.read(shape[0] * ((shape[1] + 7) // 8)), np.uint8).reshape(shape[0], -1)
                         array = np.unpackbits(rows, axis=1, count=shape[1]).astype(bool)
                     else:
-                        array = np.frombuffer(file.read(int(np.prod(shape)) * kind.itemsize), kind.newbyteorder("<")).reshape(shape)
+                        array = np.frombuffer(file.read(math.prod(shape) * kind.itemsize), kind.newbyteorder("<")).reshape(shape)
                     yield _as_type(array, both, n)
         with open(another(), "wb") as file:
             _write_tiff(file, again(), count)
