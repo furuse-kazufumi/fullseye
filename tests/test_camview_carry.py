@@ -206,8 +206,8 @@ def test_uncertainty_against_monte_carlo(dist, kind):
     n = 20000
     for i in range(2):
         q = uv[i] + rng.normal(0, e["pixel_sd"], (n, 2)) - rng.normal(0, e["center_sd"], (n, 2))
+        q = cam.K[:2, 2] + (q - cam.K[:2, 2]) / (1 + rng.normal(0, e["focal_sd"], (n, 1)) / 300)     # before the lens is undone
         c = cv._camera_rays(cam, q)
-        c[:, :2] /= 1 + rng.normal(0, e["focal_sd"], (n, 1)) / 300
         w = rng.normal(0, e["rotation_sd"], (n, 3))
         d = (c + np.cross(w, c)) @ cam.R
         O = cam.center + rng.normal(0, e["position_sd"], (n, 3))

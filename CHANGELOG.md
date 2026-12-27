@@ -137,11 +137,18 @@ guess. A different object whose visible part looks alike can still be reported a
 - `view_pixels_to_points`, `view_pixels_to_rays`, `view_region_to_points` and `view_box_to_floor` go from pixels, regions, contours and detection boxes to 3-D. What has no answer is NaN with a reason.
 - `view_ray_hits` returns every surface a pixel looks through, nearest first, with object and face number.
 - `view_region_to_points(one_surface=True)` keeps one flat face, so the side of a part no longer widens its top, and the size is measured on the fitted plane (`extent`, with `extent_tol` = one pixel).
+  With `at_xy` it is the face at that pixel, also a small one (from 2 x 2 pixels) in front of a large one, and at its border. When the depth
+  of that pixel stands alone, the face around it is returned and `reason` says so; a face that is only one pixel wide in the picture gives no
+  points and a reason, never another face.
+- A lens whose distortion formula folds back, tangential terms included, is used up to the fold only: beyond it `in_lens` is False.
+- `view_pixels_to_points(sample="plane")` is exact on a plane for images of the distance along the ray (`depth_kind="range"`) too.
+- `radius_px` of points is a true radius: a pixel is drawn, and hit, when its centre is within it. Below 0.71 a point can fall between the
+  pixel centres; `radius_px=0` draws every point in the one pixel it falls into.
 - `view_carry_to_points`, `view_carry_to_faces` and `view_carry_to_image` carry label numbers or colours from any number of pictures to points, faces or another camera. Numbers are never renumbered, hidden points stay undecided (-1), and the number of pictures that disagree is returned. `view_visible_points` tells which points are seen and why the others are not.
 - `view_visible_share` splits every object into seen, hidden (and by which object) and outside the picture.
-- `view_point_uncertainty` turns errors of pixel, depth, focal length, image centre, rotation and position of the camera into the error of the 3-D position, with its direction and main cause.
+- `view_point_uncertainty` turns errors of pixel, depth, focal length, image centre, rotation and position of the camera into the error of the 3-D position, with its direction and main cause, also for a camera with skew or lens distortion.
 - On a plane (`planeconv`): `plane_frame` fits or takes a plane and fixes its axes, `plane_points_to_xy` and `plane_xy_to_points` go down to it and back, `plane_points_to_polygon` outlines points with notches and holes, `plane_polygon_to_region` and `plane_region_to_polygon` go to pixels and back without losing one, and `plane_polygon_to_points` returns to 3-D contours and points.
-- Flat shapes and solids (`solidconv`): `mesh_extrude_polygon` and `mesh_revolve_polygon` turn an outline with holes into a closed mesh, `mesh_cut_by_plane` cuts a mesh with any plane and returns closed rings and lines that do not close separately, `mesh_shadow_region` drops the shadow of a mesh onto a plane, and `mesh_from_shape` builds a box, ball, cylinder or flat plate where it stands.
+- Flat shapes and solids (`solidconv`): `mesh_extrude_polygon` and `mesh_revolve_polygon` turn an outline with holes into a closed mesh, `mesh_cut_by_plane` cuts a mesh with any plane and returns closed rings and lines that do not close separately, `mesh_shadow_region` drops the shadow of a mesh onto a plane, and `mesh_from_shape` builds a box, ball, cylinder or flat plate where it stands. A section is the same wherever the part lies, also 10^9 units from the origin, and thin holes are recognised as holes.
 - These operators are in the typed ledger (`opscamview`, `opsplaneconv`, `opssolidconv`) with a new kind `camera`. All these names are provisional and read from one table.
 - Example `camera_click_to_grasp.py`: click a part, get its position and direction, draw them back on the picture.
 

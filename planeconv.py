@@ -21,7 +21,8 @@ _MAX_PIXELS = 1 << 28
 
 
 def _array(a, width, name, op, *, nan=False):
-    p = np.asarray(a, np.float64)
+    # マスクの下の値は読まない: NaN として扱う(NaN を受けない所では断る)
+    p = a.astype(np.float64).filled(np.nan) if isinstance(a, np.ma.MaskedArray) else np.asarray(a, np.float64)
     if p.size == 0:
         return np.zeros((0, width))
     if p.shape == (width,):
@@ -163,6 +164,28 @@ def _inside(p, q):
     return bool((a[:, 0] + (q[1] - a[:, 1]) / (b[:, 1] - a[:, 1]) * (b[:, 0] - a[:, 0]) > q[0]).sum() % 2)
 
 
+def _inner_point(p):
+    """輪 ``p`` の内側の点。輪の太さに合わせて選ぶので、どんなに細い輪でも外へ出ない。
+
+    頂点の高さで区切った帯のうち広いものの真ん中に横線を引き、輪の内側になる区間の真ん中を採る。
+    """
+    ys = np.unique(p[:, 1])
+    gap = np.diff(ys)
+    a, b = p, np.roll(p, -1, 0)
+    best, q = 0.0, (p[0] + p[1]) / 2
+    for i in np.argsort(-gap, kind="stable")[:8]:
+        if gap[i] <= best:
+            break
+        y = ys[i] + gap[i] / 2
+        m = (a[:, 1] > y) != (b[:, 1] > y)
+        x = np.sort(a[m, 0] + (y - a[m, 1]) / (b[m, 1] - a[m, 1]) * (b[m, 0] - a[m, 0]))
+        w = x[1::2] - x[::2]
+        k = int(np.argmax(w))
+        if min(gap[i], w[k]) > best:
+            best, q = min(gap[i], w[k]), np.array([x[2 * k] + w[k] / 2, y])
+    return q
+
+
 def _link(a, b, xy):
     """中を左に見る辺 a -> b を輪につなぐ。1 点で触れ合う所では、同じ塊の側へ曲がって輪を分ける。
 
@@ -202,7 +225,7 @@ def _polygon(rings, **more) -> dict:
     outer = np.flatnonzero(ar > 0)
     parent = np.full(len(ar), -1)
     for h in np.flatnonzero(ar < 0):
-        q = (rings[h][0] + rings[h][1]) / 2
+        q = _inner_point(rings[h])
         for k in outer[::-1]:                                     # 小さい外の輪から
             if ar[k] >= -ar[h] and _inside(rings[k], q):
                 parent[h] = k
@@ -238,7 +261,7 @@ def plane_points_to_polygon(xy, gap=None) -> dict:
     ばらばらの点なら偶然の空きより大きい値。それより細いへこみや穴は埋まるので、大事な形があれば ``gap`` を自分で決める。
 
     返り値: ``rings``・``hole``(穴の印)・``parent``(穴を囲む外の輪の番号、外の輪は -1)・``index``(輪ごとの、元の点の番号)・
-    ``area``(穴を引いた面積)・``gap``・``n_parts``・``unused``(どの輪の中にも入らなかった点の番号: 離れた点)。
+    ``area``(穴を引いた面積)・``gap``・``n_parts``・``unused``(どの輪の中にも入らなかった点の番号: 離れた点。同じ場所の点も全部)。
 
     多角形は点そのものを通るので、点が縁まで並んでいても面積は小さめになる。間隔 h の格子では、縁の長さ × 約 h/2 だけ小さく、間隔を
     半分にすると不足も約半分になる(:func:`plane_polygon_to_region` の画素の丸めとは別)。
@@ -246,15 +269,9 @@ def plane_points_to_polygon(xy, gap=None) -> dict:
     from scipy.spatial import Delaunay, QhullError, cKDTree
     op = "plane_points_to_polygon"
     P = _array(xy, 2, "xy", op)
-    U, first = np.unique(P, axis=0, return_index=True)
+    U, first, same = np.unique(P, axis=0, return_index=True, return_inverse=True)
     if len(U) < 3:
         raise ValueError("%s: needs at least 3 different points, got %d" % (op, len(U)))
-    mid = U.mean(0)
-    size = float(np.ptp(U, axis=0).max())
-    try:
-        tri = Delaunay((U - mid) / size).simplices
-    except QhullError:
-        raise ValueError("%s: the points lie on one line; they enclose no area" % op) from None
     if gap is None:
         k = min(9, len(U) - 1)
         d = cKDTree(U).query(U, k + 1)[0]
@@ -264,13 +281,27 @@ def plane_points_to_polygon(xy, gap=None) -> dict:
         gap = 2.4 * float(np.median(d[:, 1])) if regular else 2 * 0.75 * s * np.sqrt(np.log(len(U) + 1))
     else:
         gap = _positive(gap, "gap", op)
+    # 一番近い点まで gap より遠い点は、どの三角形にも入れない。先に外す(遠くの 1 点が座標を粗くして、近くの形を消さないように)
+    core = np.flatnonzero(cKDTree(U).query(U, 2)[0][:, 1] <= gap * (1 + 1e-6))
+    tri = np.zeros((0, 3), np.int64)
+    try:
+        if len(core) > 2:
+            mid = U[core].mean(0)
+            tri = core[Delaunay((U[core] - mid) / float(np.ptp(U[core], axis=0).max())).simplices]
+    except QhullError:
+        pass
+    if not len(tri):
+        d = np.linalg.svd((U - U.mean(0)) / float(np.ptp(U, axis=0).max()), compute_uv=False)
+        if d[1] <= 1e-12 * d[0]:
+            raise ValueError("%s: the points lie on one line; they enclose no area" % op)
     A, B, C = U[tri[:, 0]], U[tri[:, 1]], U[tri[:, 2]]
     cr = (B - A)[:, 0] * (C - A)[:, 1] - (B - A)[:, 1] * (C - A)[:, 0]
     tri = np.where(cr[:, None] < 0, tri[:, [0, 2, 1]], tri)        # 反時計回りに
-    ln = np.linalg.norm(B - A, axis=1) * np.linalg.norm(C - B, axis=1) * np.linalg.norm(A - C, axis=1)
+    side = np.linalg.norm([B - A, C - B, A - C], axis=2)
+    ln = side.prod(0)
     with np.errstate(divide="ignore", invalid="ignore"):
         keep = ln / (2 * np.abs(cr)) <= gap / 2 * (1 + 1e-9)
-    keep &= np.abs(cr) > 1e-14 * size ** 2
+    keep &= np.abs(cr) > 1e-14 * side.max(0) ** 2                  # 三角形ごとに: 離れた 1 点で近くの三角形を消さない
     tri = tri[keep]
     e = np.concatenate([tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [2, 0]]])
     n = len(U)
@@ -282,7 +313,7 @@ def plane_points_to_polygon(xy, gap=None) -> dict:
     used = np.zeros(n, bool)
     used[tri.ravel()] = True
     out.update(gap=float(gap), n_parts=int((~out["hole"]).sum()),
-               unused=np.sort(first[~used]))
+               unused=np.flatnonzero(~used[same.ravel()]))
     return out
 
 
@@ -355,7 +386,7 @@ def plane_region_to_polygon(region, grid=None) -> dict:
     領域を ``gen_contour_region_xld`` → ``smooth_contours_xld``(a = 1)へ通した、なめらかな輪郭で測る(半径 60 画素の円で誤差 0.1 %)。
     """
     op = "plane_region_to_polygon"
-    M = np.asarray(region)
+    M = np.ma.filled(region, 0) if isinstance(region, np.ma.MaskedArray) else np.asarray(region)
     if M.ndim != 2 or M.size == 0:
         raise ValueError("%s: region must be (H, W), got shape %r" % (op, M.shape))
     M = M != 0
