@@ -7,7 +7,7 @@
   1.5 mm 近づく     触れて始まる: 押し込み 1.5 mm = 負。触れずに始まる: 本当のすき間 g0 - 1.5 mm(負とは限らない)。
   30 mm 刺して抜く  負。押し込みは「少なくとも」。
   突き抜けて戻る    負。同じ。
-  横へずれて外れる  押し込み 0。負にしない。
+  横へずれて外れる  押し込み 0。負にしない。触れたまま(重なり tol_m 以上)動いた分は判断できないので complete は False(7 回目の点検)。
 """
 from __future__ import annotations
 
@@ -72,7 +72,9 @@ def test_leaving(thing, start, move):
     x, = r["leaving"]
     touching, apart = g0 <= 0, g0 >= LEAVE
     fuzz = 1.01 * AC.POINTS_TOL_M if thing == "ball" else 1e-9      # the gap to points is known to that, and never too large
-    assert x["start_gap_m"] == pytest.approx(g0, abs=fuzz) and x["left_at"] is not None and r["complete"] is True
+    assert x["start_gap_m"] == pytest.approx(g0, abs=fuzz) and x["left_at"] is not None
+    along = move == "sideways" and g0 < -TOL           # overlaps and moves on: not judged
+    assert r["complete"] is not along and any("not judged" in n for n in r["notes"]) is along
     assert r["proved_m"] <= r["gap_m"] + 1e-12 and np.isfinite(r["proved_m"])
     if move in ("away", "sideways"):
         assert x["pressed_m"] == 0 and x["pressed_capped"] is False and r["proved_m"] > 0
@@ -115,6 +117,28 @@ def test_a_pair_that_only_slides_along_says_how_far():
     assert x["pressed_m"] == 0 and x["slid_m"] == pytest.approx(.03, abs=TOL) and any("beside" in n for n in r["notes"])
 
 
+@pytest.mark.parametrize("tol", [TOL, 1e-3])
+@pytest.mark.parametrize("mm, said", [(1, None), (4, True), (30, True)])
+def test_passing_beside_is_not_judged_however_short_it_is(mm, said, tol):
+    """脇に 3 mm 重なったまま下りる。まっすぐ離れる動き(脇 5 mm 以内なら 0.45 mm + tol_m)より長ければ、短くても注。"""
+    said = mm * 1e-3 > 4.5e-4 + tol if said is None else said
+    q = [[.004, 0], [.004, -mm * 1e-3], [.004, .05]]
+    r = PL.arm_motion_clearance(_gantry(), q, things={"it": _box(.004, .1, .1)}, leaving=[("pin", "it")], tol_m=tol)
+    assert r["leaving"][0]["pressed_m"] == 0 and r["complete"] is not said and any("not judged" in n for n in r["notes"]) is said
+
+
+@pytest.mark.parametrize("tol", [TOL, 1e-3])
+def test_lifting_straight_off_the_side_of_something_is_judged(tol):
+    for x in (0., .002, .004, .0065):                  # the pin stands beside a plate that is 4 mm wide, 5 mm deep, and is pulled out upwards
+        r = PL.arm_motion_clearance(_gantry(), [[x, 0], [x, .05]], things={"it": _box(.004, .1, .1)}, leaving=[("pin", "it")], tol_m=tol)
+        assert r["complete"] is True and r["proved_m"] > 0, x
+
+
+def test_moving_along_a_plane_is_judged_whole():
+    r = PL.arm_motion_clearance(_gantry(), MOVES["sideways"], things={"it": {"plane": np.eye(4)}}, leaving=[("pin", "it")], tol_m=TOL)
+    assert r["complete"] is True and r["leaving"][0]["slid_m"] >= .09
+
+
 def test_the_only_pair_that_never_leaves_has_a_value():
     r = PL.arm_motion_clearance(_gantry(), [[0, R], [0, -.03]], things={"it": THINGS["box"]}, leaving=[("pin", "it")], tol_m=TOL)
     assert r["proved_m"] <= r["gap_m"] < 0 and r["complete"] is False
@@ -144,3 +168,4 @@ def test_the_spare_of_an_end(spare, kind, clear):
         least = clear if spare >= 4e-5 or spare < 0 else clear - min(2e-5, clear / 2)
         assert least * (1 - 1e-6) <= r["proved_m"] <= r["gap_m"] + 1e-12
         assert r["gap_m"] >= clear - 1e-9
+    assert any("to spare" in n for n in r["notes"]) is (r["ok"] and 0 <= spare < 4e-5)
