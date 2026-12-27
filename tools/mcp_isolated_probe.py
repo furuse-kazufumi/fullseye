@@ -74,6 +74,12 @@ EXAMPLES: dict[str, dict] = {
     "group_assign": {"args": [{"method": "kmeans", "centers": [[0.0], [10.0]], "reach": [1.0, 1.0],
                                "form": {"names": ["area"], "scales": {"area": 1.0}, "weights": {"area": 1.0},
                                         "periods": {"area": 0.0}, "shift": {"area": 0.0}}}, {"area": [0.4, 9.0]}]},
+    # MT 法(2026-12-27): 特徴量の表、1..8 が良品、9..12 が不良
+    **{op: {"args": [{"area": [120, 118, 125, 122, 119, 121, 124, 117, 180, 95, 170, 90], "length": [30, 32, 29, 31, 33, 28, 30, 31, 30, 33, 29, 31]}], "kwargs": kw}
+       for op, kw in (("mt_space", {"good": [1, 2, 3, 4, 5, 6, 7, 8]}),
+                      *((op, {"good": [1, 2, 3, 4, 5, 6, 7, 8], "bad": [9, 10, 11, 12]}) for op in ("mt_items", "mt_ranges", "mt_optimize")))},
+    "mt_distance": {"producers": ["mt_space"], "args": [None, {"area": [120, 150], "length": [30, 31]}]},
+    "mt_limit": {"args": [[0.5, 0.8, 1.1, 0.9, 1.4, 1.2]], "kwargs": {"bad": [2.5, 4.0, 1.3]}},
     "group_labelimage": {"args": [[[1, 1, 0], [0, 2, 2], [3, 0, 0]], [1, 2, 1]]},
     "bottle_image": {"kwargs": {"radius_mm": 30.0, "wall_mm": 2.0, "height_mm": 120.0, "fill_fraction": 0.6,
                                 "n_glass": 1.52, "n_liquid": 1.333, "pixel_pitch_um": 200.0}},
