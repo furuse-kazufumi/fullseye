@@ -6874,6 +6874,19 @@ def _b_bos_temp(pool, rng):
     return (rng.uniform(280.0, 330.0, (16, 16)),), {}
 
 
+def _b_smoke(nd, n):
+    """やわらかい煙の塊(幅 = 升 6〜8 個の約 1/3)を、弱い一様な流れで少し運ぶ。"""
+    def build(pool, rng):
+        import scalartransport
+        c = scalartransport.gaussian_puff((n,) * nd, 0.01, (0.005 * (n - 1),) * nd, 0.04)
+        return (c, tuple(rng.uniform(-0.01, 0.01, nd)), 1e-5, 0.01, 0.5), {"boundary": "open", "n_frames": 2}
+    return build
+
+
+def _b_puff(pool, rng):
+    return ((24, 24), 0.01, (0.12, 0.12), float(rng.uniform(0.01, 0.04))), {}
+
+
 def _b_lv_drain(pool, rng):
     return (np.linspace(0.0, 30.0, 16), float(rng.uniform(0.1, 0.5)), 1e-4, 0.01), {}
 
@@ -8784,6 +8797,7 @@ OP_ARG_BUILDERS = {
     "obstacle_fit_doublet": _b_sw_field, "ritter_dam_break": _b_sw_ritter, "sph_dam_break_1d": _b_sw_dam,
     "drop_profile": _b_ds_profile, "drop_shape_fit": _b_ds_fit, "drop_contact_angles": _b_ds_angles, "drop_baseline_detect": _b_ds_base,
     "bos_synth": _b_bos_synth, "bos_measure": _b_bos_measure, "bos_density_from_temperature": _b_bos_temp,
+    "scalar_transport_2d": _b_smoke(2, 32), "scalar_transport_3d": _b_smoke(3, 16), "gaussian_puff": _b_puff,
     "tank_drain": _b_lv_drain, "pour_from_tilt": _b_lv_pour, "slosh_modes": _b_lv_modes, "slosh_period_fit": _b_lv_fit,
     "cif_read": _b_px_cif, "cubic_prototype": _b_px_proto, "powder_reflections": _b_px_refl,
     "scherrer_size": _b_px_scherrer, "debye_ring_image": _b_px_ring, "detector_two_theta": _b_px_tth,

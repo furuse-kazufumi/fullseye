@@ -25427,6 +25427,33 @@
    "de": "Ausfluss über die Kante eines rechteckigen Behälters beim Kippen (Wehrformel).",
    "hi": "आयताकार बर्तन को झुकाकर उड़ेलते समय किनारे से बहाव (वियर सूत्र)।"
   },
+  "drive/scalar_transport_2d": {
+   "fp": "65fe8513c31d",
+   "en": "Smoke, gas or mist carried by a given flow and spread by diffusion on a 2-D grid, with sources and an open or closed border.",
+   "zh": "二维网格上由给定流动携带并因扩散而散开的烟、气体或雾,可设源和开放或封闭的边界。",
+   "tw": "二維網格上由給定流動攜帶並因擴散而散開的煙、氣體或霧,可設源和開放或封閉的邊界。",
+   "ko": "주어진 흐름에 실려 가며 확산으로 퍼지는 연기·가스·안개를 2차원 격자에서 계산(발생원, 열린 경계 또는 닫힌 경계).",
+   "de": "Rauch, Gas oder Nebel, von einer gegebenen Strömung getragen und durch Diffusion verteilt, auf einem 2D-Gitter mit Quellen und offenem oder geschlossenem Rand.",
+   "hi": "दिए गए प्रवाह के साथ बहता और विसरण से फैलता धुआँ, गैस या धुंध, 2-D ग्रिड पर, स्रोतों और खुली या बंद सीमा के साथ।"
+  },
+  "drive/scalar_transport_3d": {
+   "fp": "430d94f8d7a0",
+   "en": "Smoke, gas or mist carried by a given flow and spread by diffusion on a 3-D grid, with sources and an open or closed border.",
+   "zh": "三维网格上由给定流动携带并因扩散而散开的烟、气体或雾,可设源和开放或封闭的边界。",
+   "tw": "三維網格上由給定流動攜帶並因擴散而散開的煙、氣體或霧,可設源和開放或封閉的邊界。",
+   "ko": "주어진 흐름에 실려 가며 확산으로 퍼지는 연기·가스·안개를 3차원 격자에서 계산(발생원, 열린 경계 또는 닫힌 경계).",
+   "de": "Rauch, Gas oder Nebel, von einer gegebenen Strömung getragen und durch Diffusion verteilt, auf einem 3D-Gitter mit Quellen und offenem oder geschlossenem Rand.",
+   "hi": "दिए गए प्रवाह के साथ बहता और विसरण से फैलता धुआँ, गैस या धुंध, 3-D ग्रिड पर, स्रोतों और खुली या बंद सीमा के साथ।"
+  },
+  "drive/gaussian_puff": {
+   "fp": "84ae84f05021",
+   "en": "Gaussian puff on a 2-D or 3-D grid: the exact spread of a released amount, as a start or as the truth.",
+   "zh": "二维或三维网格上的高斯烟团:一次释放量扩散后的精确分布,可作初始状态或真值。",
+   "tw": "二維或三維網格上的高斯煙團:一次釋放量擴散後的精確分布,可作初始狀態或真值。",
+   "ko": "2차원 또는 3차원 격자 위의 가우스 덩어리: 한 번에 방출된 양이 퍼진 정확한 분포(초기 상태나 참값으로 사용).",
+   "de": "Gauß-Wolke auf einem 2D- oder 3D-Gitter: die exakte Ausbreitung einer freigesetzten Menge, als Anfang oder als Referenz.",
+   "hi": "2-D या 3-D ग्रिड पर गाउसीय गुबार: एक बार छोड़ी गई मात्रा का सटीक फैलाव, आरंभ या सही मान के रूप में।"
+  },
   "drive/slosh_modes": {
    "fp": "9c530962a5e2",
    "en": "Natural sloshing periods of the liquid in a rectangular tank or an upright cylinder (linear theory).",

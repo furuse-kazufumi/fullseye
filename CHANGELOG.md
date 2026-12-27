@@ -39,6 +39,16 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `tank_drain`, `pour_from_tilt`, `slosh_modes`, `slosh_period_fit`: against scipy, the level to 3e-10 m, the poured volume to
   4e-9, the zeros of J_m' to 1e-10 up to the 100th.
 
+### Smoke, gas and mist in a flow (`scalartransport`)
+
+- `scalar_transport_2d`, `scalar_transport_3d`: a concentration carried by a given flow and spread by diffusion, with sources and
+  closed or open borders; `gaussian_puff`: the exact answer for a released amount. Checked against closed forms (diagonal flow,
+  a flow with divergence, a point leak in wind: within 2 % at 3 m), and random walkers in a shear flow and a vortex (spread
+  within 0.6 %; 3.3 % in the small mixed term of the vortex). What leaves equals what is lost to rounding.
+- Smoke only a few cells wide is smeared by the grid: a puff 1.6 cells wide (sigma) came out 28 % too low. The answer tells it as
+  `peak_loss_estimate`, with a warning above 10 %. Warnings also for a flow into a closed wall, for smoke an open border holds
+  back, and for a flow that is not free of divergence. Example: `examples/gas_leak_ventilation.py`.
+
 ### Colour from a spectrum
 
 - The note of the default D65 curve gives its chromaticity and the colour differences against the CIE table.
