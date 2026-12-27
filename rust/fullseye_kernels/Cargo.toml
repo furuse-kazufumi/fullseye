@@ -1,0 +1,9 @@
+[package]
+name = "fullseye_kernels"
+version = "1.3.5"
+edition = "2021"
+description = "Loops of Fullseye functions in safe Rust: arrays and numbers in, arrays and numbers out"
+license = "Apache-2.0"
+publish = false
+
+[dependencies]

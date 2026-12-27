@@ -399,8 +399,10 @@ def render_mesh(V, F, pose=None, intrinsics=None, width: int = 256,
     # winner is taken and compared strictly against the running z-buffer.
     # ``tests/test_render3d.py::test_vectorised_rasteriser_matches_loop`` pins the
     # bit-exact equivalence (depth / silhouette / normals / face / bary).
-    _raster_all(Ff, su, sv, depth_v, fnorm, w, h, zbuf, sil, normals,
-                face, bary, want_attr)
+    import native_kernels
+    if not native_kernels.try_raster_mesh(Ff, su, sv, depth_v, fnorm, zbuf, sil, normals, face, bary):
+        _raster_all(Ff, su, sv, depth_v, fnorm, w, h, zbuf, sil, normals,
+                    face, bary, want_attr)
 
     depth = np.where(sil > 0, zbuf, background).astype(np.float64)
     return _pack(depth)
