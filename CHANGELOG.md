@@ -319,7 +319,6 @@ Changed defaults:
 - `DigitalIO("modbus", timeout=...)` was ignored, it always waited 3 seconds; now it counts.
 - `signal_verdict`, `signal_result`: when the PLC had closed an idle connection, the next verdict was a `DeviceError`. Now this is
   seen before anything is sent, and the verdict goes out on a new connection. After a timeout nothing goes on: `DeviceError`, as in 1.3.6.
-- Since 1.3.6 a Modbus device that answers with another unit number than the one asked for (some answer 0 or 255) is refused: give its number as `unit`.
 - `judge`: whole numbers are compared exactly, also above 2**53. `{"eq": 123456789012345678}` took `...679` as ok. A whole number too large for a float was an
   `OverflowError`.
 - `save_xlsx_report` and the Markdown report write a table of `object_table` with one row per object, a row of units and the reasons for missing values. They
@@ -406,7 +405,7 @@ The target of Fullseye in the title bar and in the task bar gets a red arrow whi
 - A question that names a purpose (measure, detect, ...) folded the text of every operator again each time. It is done once per process:
   "measure the width of a scratch" takes 0.04 s from the second question on, 0.66 s before. The answers are the same.
 
-## Unreleased (1.3.6)
+## 1.3.6 — 2026-12-28
 
 ### Defaults that changed since 1.3.5
 
@@ -614,7 +613,8 @@ After a timeout a write that the device refused could count as done, and a read 
 answer has to fit the request. If it does not, or none comes, `CommError` is raised (after a timeout it is a `TimeoutError` too);
 over TCP the connection is closed and the next call makes a new one. The message says that a write without an answer may have been
 carried out. A read answered with too few or too many values is refused; before, it returned what there was. On a serial line the
-next call after a failure waits until the line is quiet.
+next call after a failure waits until the line is quiet. A device that answers with another unit number than the one asked for is
+refused now; before, its answers were taken: set `unit` to the number it answers with.
 
 ### The lines to a PLC
 
