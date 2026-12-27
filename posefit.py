@@ -12,11 +12,14 @@ from __future__ import annotations
 import warnings
 
 import numpy as np
-from scipy.optimize import least_squares
-from scipy.spatial.transform import Rotation
-from scipy.stats import chi2
+
+from lazy_scipy import lazy_attribute
 
 from posetree import UNITS, _check_pose, _choice, _hat, _inverse, _name, _numbers, _rigid, _sample, frame_pose
+
+least_squares = lazy_attribute("scipy.optimize", "least_squares")
+Rotation = lazy_attribute("scipy.spatial.transform", "Rotation")
+chi2 = lazy_attribute("scipy.stats", "chi2")
 
 __all__ = ["frame_from_marks", "frame_hand_eye"]
 

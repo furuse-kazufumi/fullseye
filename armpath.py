@@ -487,7 +487,7 @@ def _to_box(a, b, T, half):
 
 
 def arm_clearance(arm: dict, q_rad, *, floor_z_m=None, sheet_pose=None, sheet_size_m=None, tool_radius_m: float = 0.005,
-                  radius_m=None, mounted=()) -> dict:
+                  radius_m=None, mounted=None) -> dict:
     """Smallest gap between a robot arm, taken as thick rods, and a sheet, the floor and itself; negative = goes through.
 
     The rods are ``arm["body"]`` (``arm_preset``: they enclose the published surfaces of the arm) or, with ``radius_m``, the lines

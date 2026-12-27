@@ -21,7 +21,11 @@
 from __future__ import annotations
 
 import numpy as np
-from scipy.spatial.transform import Rotation, Slerp
+
+from lazy_scipy import lazy_attribute
+
+Rotation = lazy_attribute("scipy.spatial.transform", "Rotation")
+Slerp = lazy_attribute("scipy.spatial.transform", "Slerp")
 
 __all__ = ["frame_pose", "frame_pose_as", "frame_tree", "frame_lookup"]
 

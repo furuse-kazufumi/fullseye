@@ -605,6 +605,14 @@ _TEXT_PARAM_KINDS = {
     ("object_select", "where"): "text",
     ("camera_model", "unit"): "text",
     ("view_render", "light"): "text_or_list",
+    **{("frame_pose", name): "text" for name in ("of", "seen_from", "layout", "unit", "quaternion", "order", "angle_unit", "covariance_axes")},
+    **{("frame_pose_as", name): "text" for name in ("layout", "unit", "quaternion", "order", "angle_unit")},
+    **{("frame_tree", name): "text" for name in ("unit", "root")},
+    **{("frame_lookup", name): "text" for name in ("of", "seen_from")},
+    **{("frame_from_marks", name): "text" for name in ("uv_order", "of", "seen_from", "unit")},
+    **{("frame_hand_eye", name): "text" for name in ("camera", "mounted_on", "unit")},
+    ("arm_clearance", "mounted"): "text_or_list",
+    ("text_strokes", "font_path"): "text",
     **{("lens_file_drawing", name): "text" for name in ("source", "title", "path")},
 }
 
