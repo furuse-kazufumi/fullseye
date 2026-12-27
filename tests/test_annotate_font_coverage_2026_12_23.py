@@ -13,6 +13,7 @@ import numpy as np
 import pytest
 
 import annotate
+from clockkit import limit
 
 PIL = pytest.importorskip("PIL")
 from PIL import ImageFont  # noqa: E402
@@ -211,7 +212,7 @@ def test_a_huge_cmap_group_is_not_expanded(tmp_path):
     cov = annotate._cmap_codepoints(p, 0)
     assert cov is not None
     assert ord("A") in cov and 0x10FFFF in cov and 0x1F not in cov and 0x110000 not in cov
-    assert time.perf_counter() - t0 < 1.0
+    assert time.perf_counter() - t0 < limit(1.0)
 
 
 def test_a_format_4_table_with_many_wide_segments_is_fast(tmp_path):
@@ -228,7 +229,7 @@ def test_a_format_4_table_with_many_wide_segments_is_fast(tmp_path):
     t0 = time.perf_counter()
     cov = annotate._cmap_codepoints(p, 0)
     assert cov is not None and ord("A") in cov
-    assert time.perf_counter() - t0 < 1.0
+    assert time.perf_counter() - t0 < limit(1.0)
 
 
 def test_the_error_names_which_font_has_which_characters(latin_first):

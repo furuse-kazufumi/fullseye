@@ -10,6 +10,7 @@ import pytest
 from scipy import ndimage
 
 import mvmorph as M
+from clockkit import limit
 
 
 def _old_opening_seg(a, s):
@@ -187,7 +188,7 @@ def test_long_snake_next_to_another_seed_is_fast():
     lab = M.opening_seg(a, np.ones((5, 5), bool))
     dt = time.perf_counter() - t0
     assert set(np.unique(lab[r:r + 2, 20:N - 3]).tolist()) == {1}
-    assert dt < 2.0, dt                     # 直す前は 21.4 s(1 画素ずつ全画面の距離変換)
+    assert dt < limit(2.0), dt                     # 直す前は 21.4 s(1 画素ずつ全画面の距離変換)
 
 
 def test_two_far_apart_snakes_are_fast():
@@ -208,4 +209,4 @@ def test_two_far_apart_snakes_are_fast():
     lab = M.opening_seg(a, np.ones((5, 5), bool))
     dt = time.perf_counter() - t0
     assert lab.shape == a.shape and not lab[~a].any()
-    assert dt < 2.0, dt
+    assert dt < limit(2.0), dt

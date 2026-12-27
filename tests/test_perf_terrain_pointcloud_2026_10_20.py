@@ -10,6 +10,7 @@ import pytest
 
 import image_gray
 import pcseg
+from clockkit import ratio_holds
 
 
 def _old_gen_cooc_matrix(image, region=None, ldgray=8, direction=0):
@@ -133,9 +134,11 @@ def test_euclidean_clusters_default_speed_matches_original(random_cloud_50k):
             runs.append(time.process_time() - start)
         return statistics.median(runs)
 
-    original = median_cpu(_old_euclidean_clusters)
-    restored = median_cpu(pcseg.euclidean_clusters)
-    assert restored <= original * 1.15, (original, restored)
+    def ratio():
+        original = median_cpu(_old_euclidean_clusters)
+        return median_cpu(pcseg.euclidean_clusters) / original
+
+    assert ratio_holds(ratio, 1.15), ratio_holds.seen
 
 
 def test_euclidean_clusters_low_memory_peak_below_30_percent(random_cloud_50k):

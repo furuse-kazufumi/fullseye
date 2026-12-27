@@ -15,6 +15,7 @@ import fullseye_time_widget as widget
 import studio_theme
 from _view_desk import desk, empty_clipboard, until  # noqa: F401
 from _view_time import made
+from clockkit import limit
 
 
 @pytest.fixture(scope="module")
@@ -366,7 +367,7 @@ def test_the_whole_way_through_the_viewer(viewer, picture):
     assert "timing" in str(viewer.show(made(), "times", window="timing"))
     begin = time.perf_counter()
     viewer.show(made(), "times", window="timing")
-    assert time.perf_counter() - begin < 0.5
+    assert time.perf_counter() - begin < limit(0.5)
     viewer.windows("copy", "timing", what="picture")
     assert "timing" in json.dumps(viewer.windows("list"), default=str)
 

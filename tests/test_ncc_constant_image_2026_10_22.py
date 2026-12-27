@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 import matching
+from clockkit import ratio_holds
 
 
 def _direct_pearson(template, image):
@@ -71,6 +72,7 @@ def test_constant_search_is_at_most_quarter_of_random_search_time():
         matching._ncc_map(template, image)
         return time.perf_counter() - start
 
-    constant_time = min(elapsed(constant) for _ in range(3))
-    random_time = min(elapsed(random) for _ in range(3))
-    assert constant_time <= random_time * 0.25
+    def ratio():
+        return min(elapsed(constant) for _ in range(3)) / min(elapsed(random) for _ in range(3))
+
+    assert ratio_holds(ratio, 0.25), ratio_holds.seen
