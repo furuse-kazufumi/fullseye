@@ -377,6 +377,10 @@ the same direction one full turn apart is offered when that one rests.
   fibres as lines with their ends, length, width, depth (contrast times width), contrast, angle, straightness and gaps, each
   measure with an error; `read_on` and `note` say where a line was read and when the image does not settle which line it is.
   `line_reference(images)`: 3 or more good images learnt once. Not yet in the op ledger.
+- A dark and a light line side by side, with the ground visible between them, are two lines, and neither counts in the depth of the
+  other. Of 120 new drawn pairs one line was missing in 112 before and in 0 now; the depth of the first line was outside twice its error in 90 of
+  180 (pairs, and pairs of which one polarity was asked for), now in 1. A rim that touches the line is still taken off its depth; the module text gives
+  the numbers.
 - With good images two maps are joined, the patch anomaly map and the line score on the image whitened by the good images'
   spectrum, and the threshold is counted on good images left out for the two together.
 - 960 drawn scratches on eight simulated surfaces, every method cut at 0.1 false regions per image: 575 found, the patch
