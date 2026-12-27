@@ -16,6 +16,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `op_find` gives a request of three words or more the first three answers of `search_ops` before the operators whose description shares a
   word with it. In English those took every place: of 130 questions in view while this was written, the right operator is now among the
   first five for 79 (53 before), in English 27 of 40 (9 before). Key words ("strain measurement") are answered as before.
+- A question that names a purpose (measure, detect, ...) folded the text of every operator again each time. It is done once per process:
+  "measure the width of a scratch" takes 0.04 s from the second question on, 0.66 s before. The answers are the same.
 
 ## Unreleased (1.3.6)
 

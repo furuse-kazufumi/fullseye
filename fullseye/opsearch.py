@@ -26,6 +26,7 @@
 """
 from __future__ import annotations
 
+import functools
 import json
 import math
 import re
@@ -1594,14 +1595,24 @@ def _purpose_groups(query: str) -> tuple[str, ...]:
 
 
 def _row_purpose_groups(row: dict) -> set[str]:
-    """Return purpose groups stated by an op's summaries and context / op の目的語を返す。"""
+    """Return purpose groups stated by an op's summaries and context / op の目的語を返す。
+
+    The answer is kept in the row of the index: folding the text of every row again took 0.7 s of each question that names a purpose."""
+    kept = row.get("_purpose_groups")
+    if kept is not None:
+        return kept
     text = " ".join(str(x) for x in ((row.get("s") or {}).values()))
     text += " " + str(row.get("ja_index") or "")
     text += " " + " ".join(str(x) for x in (row.get("t") or ()))
     text += " " + " ".join(str(x) for x in (row.get("te") or ()))
     folded = _fold(text)
-    return {name for name, terms in _PURPOSE_GROUPS
-            if any(_fold(term) in folded for term in terms)}
+    kept = row["_purpose_groups"] = {name for name, terms in _folded_purpose_groups() if any(term in folded for term in terms)}
+    return kept
+
+
+@functools.lru_cache(maxsize=1)
+def _folded_purpose_groups() -> tuple:
+    return tuple((name, tuple(_fold(term) for term in terms)) for name, terms in _PURPOSE_GROUPS)
 
 
 #: ヒンディー語の日常語 → 英語の術語(訳の方針で術語は英語のまま書いたので、日常語で引いても当たるように)。
@@ -1729,7 +1740,10 @@ def detect_lang(query: str) -> str:
 def _fold(text: str) -> str:
     """言い換え表の照合用: NFKC・小文字・ウムラウトを落とす(Glättung → glattung)。"""
     t = unicodedata.normalize("NFKD", _norm(text))
-    return "".join(c for c in t if not unicodedata.combining(c)).replace("ß", "ss")
+    marks = [c for c in set(t) if unicodedata.combining(c)]        # look at every character once, not at every place it stands
+    if marks:
+        t = t.translate(dict.fromkeys(map(ord, marks)))
+    return t.replace("ß", "ss")
 
 
 #: R087 SEARCH-PLAIN: weight of the words that the everyday-word table (``data/PLAIN_WORDS.json``) adds to a
