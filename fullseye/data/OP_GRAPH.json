@@ -101231,21 +101231,70 @@
       "executor": {
         "kind": "python",
         "module": "bos",
-        "callable": "bos_synth"
+        "callable": "bos_synth",
+        "isolation": "worker",
+        "ledger_module": "opsoptics",
+        "ledger_table": "OPSOPTICS",
+        "key": "bos_synth",
+        "data_names": [
+          "background",
+          "density_kg_m3",
+          "object_pixel_size_m",
+          "depth_m",
+          "background_distance_m",
+          "background_pixel_size_m"
+        ],
+        "literal_inputs": [
+          "object_pixel_size_m",
+          "depth_m",
+          "background_distance_m",
+          "background_pixel_size_m"
+        ],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "gladstone_dale_m3_kg",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": 0.000226
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "mcp_pipeline_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "bos_synth",
+            "inputs": [
+              "have:image",
+              "have:image"
+            ],
+            "params": {
+              "object_pixel_size_m": 0.001,
+              "depth_m": 0.05,
+              "background_distance_m": 0.5,
+              "background_pixel_size_m": 0.001
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00006"
     },
@@ -101294,12 +101343,32 @@
       "executor": {
         "kind": "python",
         "module": "bos",
-        "callable": "bos_measure"
+        "callable": "bos_measure",
+        "isolation": "worker",
+        "ledger_module": "opsoptics",
+        "ledger_table": "OPSOPTICS",
+        "key": "bos_measure",
+        "data_names": [
+          "reference",
+          "distorted",
+          "object_pixel_size_m",
+          "depth_m",
+          "background_distance_m",
+          "background_pixel_size_m"
+        ],
+        "literal_inputs": [
+          "object_pixel_size_m",
+          "depth_m",
+          "background_distance_m",
+          "background_pixel_size_m"
+        ],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "gladstone_dale_m3_kg",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -101307,7 +101376,8 @@
         },
         {
           "name": "method",
-          "type": "unannotated",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -101315,16 +101385,46 @@
         },
         {
           "name": "window",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": 15
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "mcp_pipeline_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "bos_measure",
+            "inputs": [
+              "have:image",
+              "have:image"
+            ],
+            "params": {
+              "object_pixel_size_m": 0.001,
+              "depth_m": 0.05,
+              "background_distance_m": 0.5,
+              "background_pixel_size_m": 0.001
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00006"
     },
@@ -123698,12 +123798,25 @@
       "executor": {
         "kind": "python",
         "module": "inspectdrift",
-        "callable": "drift_baseline"
+        "callable": "drift_baseline",
+        "isolation": "worker",
+        "ledger_module": "opsspc",
+        "ledger_table": "OPSSPC",
+        "key": "drift_baseline",
+        "data_names": [
+          "streams",
+          "threshold"
+        ],
+        "literal_inputs": [
+          "threshold"
+        ],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "version",
-          "type": "unannotated",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -123711,7 +123824,8 @@
         },
         {
           "name": "golden",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -123719,16 +123833,42 @@
         },
         {
           "name": "defect_scores",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": null
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "mcp_pipeline_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "drift_baseline",
+            "inputs": [
+              "have:table"
+            ],
+            "params": {
+              "threshold": 3.5
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00016"
     },
@@ -187836,12 +187976,27 @@
       "executor": {
         "kind": "python",
         "module": "shallowwater",
-        "callable": "shallow_water_2d"
+        "callable": "shallow_water_2d",
+        "isolation": "worker",
+        "ledger_module": "opsdrive",
+        "ledger_table": "OPSDRIVE",
+        "key": "shallow_water_2d",
+        "data_names": [
+          "depth_m",
+          "cell_size_m",
+          "duration_s"
+        ],
+        "literal_inputs": [
+          "cell_size_m",
+          "duration_s"
+        ],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "bed_m",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -187849,15 +188004,17 @@
         },
         {
           "name": "velocity_m_s",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "s",
           "default": null
         },
         {
           "name": "boundary",
-          "type": "unannotated",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -187865,7 +188022,8 @@
         },
         {
           "name": "order",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -187873,7 +188031,8 @@
         },
         {
           "name": "gravity_m_s2",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -187881,15 +188040,17 @@
         },
         {
           "name": "dt_s",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "s",
           "default": null
         },
         {
           "name": "n_frames",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -187897,7 +188058,8 @@
         },
         {
           "name": "dry_m",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -187905,16 +188067,44 @@
         },
         {
           "name": "refinement",
-          "type": "unannotated",
+          "type": "bool",
+          "kind": "bool",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": false
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "mcp_pipeline_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "shallow_water_2d",
+            "inputs": [
+              "have:image"
+            ],
+            "params": {
+              "cell_size_m": 0.05,
+              "duration_s": 0.3,
+              "n_frames": 2
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00022"
     },
@@ -188083,28 +188273,51 @@
       "executor": {
         "kind": "python",
         "module": "liquidvessel",
-        "callable": "pour_from_tilt"
+        "callable": "pour_from_tilt",
+        "isolation": "worker",
+        "ledger_module": "opsdrive",
+        "ledger_table": "OPSDRIVE",
+        "key": "pour_from_tilt",
+        "data_names": [
+          "time_s",
+          "length_m",
+          "width_m",
+          "lip_height_m",
+          "initial_depth_m",
+          "omega_deg_s"
+        ],
+        "literal_inputs": [
+          "length_m",
+          "width_m",
+          "lip_height_m",
+          "initial_depth_m",
+          "omega_deg_s"
+        ],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "start_deg",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "°",
           "default": 0.0
         },
         {
           "name": "max_deg",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "°",
           "default": null
         },
         {
           "name": "discharge_coefficient",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -188112,7 +188325,8 @@
         },
         {
           "name": "g_m_s2",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -188120,16 +188334,47 @@
         },
         {
           "name": "max_step_s",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "s",
           "default": null
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "mcp_pipeline_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "pour_from_tilt",
+            "inputs": [
+              "have:signal"
+            ],
+            "params": {
+              "length_m": 0.3,
+              "width_m": 0.1,
+              "lip_height_m": 0.1,
+              "initial_depth_m": 0.06,
+              "omega_deg_s": 4.1848084366072715,
+              "max_step_s": 0.05
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00022"
     },
@@ -188287,21 +188532,59 @@
       "executor": {
         "kind": "python",
         "module": "liquidvessel",
-        "callable": "slosh_period_fit"
+        "callable": "slosh_period_fit",
+        "isolation": "worker",
+        "ledger_module": "opsdrive",
+        "ledger_table": "OPSDRIVE",
+        "key": "slosh_period_fit",
+        "data_names": [
+          "height",
+          "dt_s"
+        ],
+        "literal_inputs": [
+          "dt_s"
+        ],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "depth_m",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": null
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "mcp_pipeline_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "slosh_period_fit",
+            "inputs": [
+              "have:signal"
+            ],
+            "params": {
+              "dt_s": 0.02
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00022"
     },
