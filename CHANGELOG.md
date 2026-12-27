@@ -392,6 +392,18 @@ The target of Fullseye in the title bar and in the task bar gets a red arrow whi
 - The table of regions inside a program with its own dark colours, without the style of Fullseye: buttons and lines of text were black on dark. The windows of
   `show` were not affected.
 
+### The search keeps the operator that a detailed question names
+
+- Since 1.3.5 the operators of a general task stood in front of every other answer, also when the words of the question named one operator:
+  "moment-preserving threshold" answered `otsu`. Now that operator stays first and the general ones follow. The rule counts words, there
+  is no list of questions: the name and the summary of the operator must hold at least half of what the question says, and enough of it.
+  Short and everyday questions are answered as before.
+- `op_find` gives a request of three words or more the first three answers of `search_ops` before the operators whose description shares a
+  word with it. In English those took every place: of 130 questions in view while this was written, the right operator is now among the
+  first five for 79 (53 before), in English 27 of 40 (9 before). Key words ("strain measurement") are answered as before.
+- A question that names a purpose (measure, detect, ...) folded the text of every operator again each time. It is done once per process:
+  "measure the width of a scratch" takes 0.04 s from the second question on, 0.66 s before. The answers are the same.
+
 ## Unreleased (1.3.6)
 
 ### Defaults that changed since 1.3.5
