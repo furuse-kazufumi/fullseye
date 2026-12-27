@@ -537,19 +537,89 @@ def _loaded(skins, sides, ld, what, size):
     return out, big
 
 
+def _patches(skin, where, what, nodes, on, i, q):
+    """Which separate chosen place of the surface every chosen point (piece i, parameters q) belongs to, and for every place whether it holds a chosen node.
+
+    Two places in one piece are two, also when one of them reaches a node: points belong together when everything on the way between neighbouring ones is chosen."""
+    own = np.array([[0, 0], [1, 0], [0.5, 0]] if skin.through is not None else [[0, 0], [1, 0], [0, 1], [0.5, 0], [0.5, 0.5], [0, 0.5]], float)
+    e, back = np.unique(i, return_inverse=True)
+    order = np.argsort(back, kind="stable")
+    ends = np.r_[0, np.cumsum(np.bincount(back))]
+    pairs, n = [np.zeros((0, 2), int)], len(i)                         # numbers: the chosen points, then all nodes
+    one = isinstance(where, dict) & skin.flat[e]                       # a box and a flat piece meet in one place
+    asked, first, second = [], [], []
+    for k, piece in enumerate(e):
+        mine = order[ends[k]:ends[k + 1]]
+        at = np.flatnonzero(on[nodes[piece]])
+        who, Q = np.r_[mine, n + nodes[piece][at]], np.concatenate([q[mine], own[at]])
+        if one[k]:
+            pairs.append(np.column_stack([np.repeat(who[0], len(who)), who]))
+            continue
+        if skin.through is not None:                                   # a place reaches a node wherever it lies in the thickness: only the way along counts
+            sort = np.argsort(Q[:, 0], kind="stable")
+            near = np.column_stack([sort[:-1], sort[1:]])
+        else:
+            near = _near_pairs(Q)
+        long = np.linalg.norm(Q[near[:, 0]] - Q[near[:, 1]], axis=1) if skin.through is None else abs(Q[near[:, 0], 0] - Q[near[:, 1], 0])
+        same = long < 1e-9
+        pairs.append(who[near[same]])
+        near, long = near[~same], long[~same]
+        for (u, v), m in zip(near, np.ceil(96 * long).astype(int) + 4):
+            f = (np.arange(m)[:, None] + 0.5) / m
+            way = Q[u] + f * (Q[v] - Q[u])
+            if skin.through is not None:
+                deep = np.unique(np.r_[Q[u, 1], Q[v, 1], skin.line])
+                way = np.column_stack([np.repeat(way[:, 0], len(deep)), np.tile(deep, m)])
+            asked.append((piece, way, m))
+            first.append(who[u])
+            second.append(who[v])
+    if asked:
+        m = skin.chosen(where, skin.places(np.repeat([c[0] for c in asked], [len(c[1]) for c in asked]), np.concatenate([c[1] for c in asked])), what)
+        cuts = np.cumsum([len(c[1]) for c in asked])[:-1]
+        good = np.array([part.reshape(c[2], -1).any(1).all() for part, c in zip(np.split(m, cuts), asked)])
+        pairs.append(np.column_stack([first, second])[good])
+    if skin.through is None:                                           # a place goes on across the edge between two triangles, where no node need lie
+        from scipy.spatial import cKDTree
+        P = skin.at(i, q)[0]
+        across = {}
+        for k, piece in enumerate(e):
+            for u, v in ((0, 1), (1, 2), (2, 0)):
+                across.setdefault(tuple(sorted((nodes[piece][u], nodes[piece][v]))), []).append(k)
+        size = np.linalg.norm(skin.X[e, 0] - skin.X[e, 1], axis=1)
+        for two in across.values():
+            if len(two) == 2:
+                u, v = (order[ends[k]:ends[k + 1]] for k in two)
+                d, j = cKDTree(P[v]).query(P[u], distance_upper_bound=0.1 * size[two].max())
+                ok = np.isfinite(d)
+                pairs.append(np.column_stack([u[ok], v[j[ok]]]))
+    group = _sides(np.concatenate(pairs), n + len(on))
+    have = np.zeros(group.max() + 1, bool)
+    have[group[n:][on]] = True
+    return group[:n], have
+
+
+def _near_pairs(Q):
+    """Pairs of neighbours among points of the plane (the edges of Delaunay's triangles; points on one line in their order)."""
+    from scipy.spatial import Delaunay, QhullError
+    if len(Q) > 3:
+        try:
+            t = Delaunay(Q, qhull_options="QJ").simplices
+            return np.unique(np.sort(np.concatenate([t[:, [0, 1]], t[:, [1, 2]], t[:, [2, 0]]]), 1), axis=0)
+        except QhullError:
+            pass
+    c = Q - Q.mean(0)
+    sort = np.argsort(c @ np.linalg.svd(c, full_matrices=False)[2][0], kind="stable")
+    return np.column_stack([sort[:-1], sort[1:]])
+
+
 def _missed(skin, where, what, nodes, on):
     """Nodes to hold where a support lies between the nodes: for every separate chosen place of the surface without a chosen node the nearest one.  Returns nodes and positions."""
     i, q, w = skin.cover(where, what)
     if not len(i):
         return np.zeros(0, int), np.zeros((0, 3))
     P = skin.at(i, q)[0]
-    e, back = np.unique(i, return_inverse=True)
-    flat = nodes[e].ravel()
-    pairs = np.column_stack([np.repeat(np.arange(len(e)), nodes.shape[1]), len(e) + flat])
-    group = _sides(pairs, len(e) + len(on))
-    have = np.zeros(group.max() + 1, bool)
-    have[group[len(e):][on]] = True
-    lost = np.flatnonzero(~have[group[:len(e)]][back])
+    group, have = _patches(skin, where, what, nodes, on, i, q)
+    lost = np.flatnonzero(~have[group])
     if not len(lost):
         return np.zeros(0, int), np.zeros((0, 3))
     d = np.linalg.norm(skin.X[i[lost]] - P[lost][:, None] + (0 if skin.through is None else q[lost, 1][:, None, None] * skin.through), axis=2)

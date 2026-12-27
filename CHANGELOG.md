@@ -462,6 +462,7 @@ Three functions in the 3-D ledger, category `part_stress`. Lengths in mm, forces
   a support on one side of the middle that carries force) is calculated as a solid; an outline without a solid is refused. It is solved with two mesh sizes. The result has the change between them, how far the elements
   disagree at the place that is read, the reaction forces and the outer size. A load acts on exactly the chosen part of the surface, also when that is a strip of 0.1 mm or ends in the middle of
   an element; when the loads of a plate cover only a part of the thickness, a warning says that the stress close to them is higher than the mean that a plate gives. At a sharp inner corner or a clamped end the largest stress has no limit: the value is `None`, with the reason.
+  One support may select several separate places: each of them holds, also one that lies between the nodes of the mesh beside a held node.
 - `cad_compare_photo`: moves the photograph without load by the calculated displacement, measures it like the real photograph under load, and says whether a difference can be
   seen. The limit comes from the noise and is fixed before the difference is looked at. It measures with `dic_displacement`: a turn and a shift of the part
   are taken out first and the light is matched. The limit holds for squares of about 100 pixels that overlap by half. The result says how much of the part was not compared, because
