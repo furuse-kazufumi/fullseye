@@ -74,7 +74,7 @@ def test_a_small_drop_does_not_determine_the_surface_tension():
     P, base, r = _outline_points(0.05, 90.0, 0.002, 0.1, 0)
     assert r["bond_number"] < 0.02
     f = D.drop_shape_fit(P, base, 0.002)
-    assert f["surface_tension_determined"] is False and math.isnan(f["surface_tension_mn_m"])
+    assert f["surface_tension_determined"] is False and f["surface_tension_mn_m"] is None
     assert abs(f["contact_angle_deg"] - 90.0) < 0.2           # the angle is still measured
 
 

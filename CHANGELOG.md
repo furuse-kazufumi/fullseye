@@ -248,6 +248,15 @@ the same direction one full turn apart is offered when that one rests.
   asked up to the edges, the waviness has the Sq and the slope of the spectrum asked. The look is a model: against measured
   steel and aluminium samples the hairline is too steep and too even across wavelengths. Example: `examples/surface_with_defects.py`.
 
+### Shallow water over a bed (`shallowwater`)
+
+- `shallow_water_2d`: spills, dam breaks and sloshing over any bed, dry ground included; `thacker_bowl`: an exact answer with a
+  moving shoreline. Checked against the dam break on dry and wet beds (depth within 0.5 % at 200 cells, the same at 45 degrees),
+  steady flow over a hump (0.04 %) and a step (0.9 % at the step), and still water over steps and walls (1e-15 m/s).
+- Told with a number and a warning where the equations are not true: waves short against the depth (`short_wave_error`), a bed
+  steeper than 1 : 3 under moving water (`steep_share`), and waves that meet an open border at an angle (`open_border_echo`;
+  16 % of the wave comes back at 45 degrees). No friction, viscosity or surface tension. Example: `examples/tank_spill_bund.py`.
+
 ## 1.3.7 — 2027-01-01
 
 ### `patchdist_score`: a picture on another pixel scale is refused

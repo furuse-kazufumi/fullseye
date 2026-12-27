@@ -7007,6 +7007,16 @@ def _b_surface_image(pool, rng):
     return (surfacegrow.grow_surface(["polish", "rust"], (48, 48), 8.0, seed=int(rng.integers(99))),), {}
 
 
+def _b_shallow(pool, rng):
+    """浅い水の上の、なだらかな盛り上がり(波の長さは水深の 20 倍ほど)。"""
+    r, c = np.mgrid[0:16, 0:16] - 7.5
+    return (0.02 + 0.005 * np.exp(-(r ** 2 + c ** 2) / float(rng.uniform(16.0, 30.0))), 0.05, 0.3), {"n_frames": 2}
+
+
+def _b_thacker(pool, rng):
+    return ((24, 24), 0.125, float(rng.uniform(0.1, 2.0)), 0.1, 1.0, 0.3), {}
+
+
 def _b_lv_drain(pool, rng):
     return (np.linspace(0.0, 30.0, 16), float(rng.uniform(0.1, 0.5)), 1e-4, 0.01), {}
 
@@ -9132,6 +9142,7 @@ OP_ARG_BUILDERS = {
     "bos_synth": _b_bos_synth, "bos_measure": _b_bos_measure, "bos_density_from_temperature": _b_bos_temp,
     "scalar_transport_2d": _b_smoke(2, 32), "scalar_transport_3d": _b_smoke(3, 16), "gaussian_puff": _b_puff,
     "grow_surface": _b_grow, "surface_image": _b_surface_image,
+    "shallow_water_2d": _b_shallow, "thacker_bowl": _b_thacker,
     "tank_drain": _b_lv_drain, "pour_from_tilt": _b_lv_pour, "slosh_modes": _b_lv_modes, "slosh_period_fit": _b_lv_fit,
     "cif_read": _b_px_cif, "cubic_prototype": _b_px_proto, "powder_reflections": _b_px_refl,
     "scherrer_size": _b_px_scherrer, "debye_ring_image": _b_px_ring, "detector_two_theta": _b_px_tth,

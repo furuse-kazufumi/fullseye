@@ -25844,6 +25844,26 @@
    "hi": "2-D या 3-D ग्रिड पर गाउसीय गुबार: एक बार छोड़ी गई मात्रा का सटीक फैलाव, आरंभ या सही मान के रूप में।",
    "ja": "2 次元か 3 次元の格子の上のガウスの塊。一度に放した量が広がった時の厳密な分布で、始まりの状態や真値に使う。"
   },
+  "drive/shallow_water_2d": {
+   "fp": "9fb81ae1a8c0",
+   "en": "Shallow water over a bed on a 2-D grid: spills, dam breaks and sloshing, with dry ground and an open or closed border.",
+   "zh": "二维网格上床面之上的浅水流动:溢流、溃坝和晃动,可有干地以及开放或封闭的边界。",
+   "tw": "二維網格上床面之上的淺水流動:溢流、潰壩和晃動,可有乾地以及開放或封閉的邊界。",
+   "ko": "바닥 위 얕은 물의 흐름을 2차원 격자에서 계산: 유출, 댐 붕괴, 출렁임(마른 바닥, 열린 경계 또는 닫힌 경계).",
+   "de": "Flachwasser über einem Boden auf einem 2D-Gitter: Auslaufen, Dammbruch und Schwappen, mit trockenem Grund und offenem oder geschlossenem Rand.",
+   "hi": "2-D ग्रिड पर तल के ऊपर उथले पानी का प्रवाह: रिसाव, बाँध टूटना और छलकना, सूखी ज़मीन और खुली या बंद सीमा के साथ।",
+   "ja": "床の上の浅い水の流れを 2 次元の格子で計算する。こぼれ、ダムの決壊、揺れ(乾いた床、開いた縁か閉じた壁)。"
+  },
+  "drive/thacker_bowl": {
+   "fp": "8e304072b3ea",
+   "en": "Thacker's swinging water in a paraboloid bowl: an exact answer with a moving shoreline, to check a calculation.",
+   "zh": "抛物面碗中摆动水面的 Thacker 精确解:水岸线会移动,用于检验计算。",
+   "tw": "拋物面碗中擺動水面的 Thacker 精確解:水岸線會移動,用於檢驗計算。",
+   "ko": "포물면 그릇 안에서 흔들리는 물의 Thacker 엄밀해: 물가가 움직이며, 계산을 검증하는 데 사용.",
+   "de": "Thackers schwingendes Wasser in einer Paraboloidschale: exakte Lösung mit wandernder Uferlinie, zum Prüfen einer Rechnung.",
+   "hi": "परवलयाकार कटोरे में झूलते पानी का Thacker का सटीक हल: चलती तटरेखा के साथ, गणना की जाँच के लिए।",
+   "ja": "回転放物面の鉢の中で揺れる水の厳密な答え(Thacker)。岸が動くので、計算を確かめる真値に使う。"
+  },
   "drive/slosh_modes": {
    "fp": "9c530962a5e2",
    "en": "Natural sloshing periods of the liquid in a rectangular tank or an upright cylinder (linear theory).",

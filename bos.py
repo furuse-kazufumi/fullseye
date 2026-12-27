@@ -63,7 +63,7 @@ def bos_density_from_temperature(temperature_k, pressure_pa=101325.0, gas_consta
 
     Density of an ideal gas (default dry air) from its temperature: ``rho = p / (R T)`` -> array in kg/m^3.
 
-    Raises ValueError for a temperature that is not finite or not above 0 K.
+    Raises ValueError for no temperature at all, or one that is not finite or not above 0 K.
 
     Example::
 
@@ -74,6 +74,8 @@ def bos_density_from_temperature(temperature_k, pressure_pa=101325.0, gas_consta
     """
     op = "bos_density_from_temperature"
     T = np.asarray(temperature_k, dtype=np.float64)
+    if T.size == 0:
+        raise ValueError("%s: temperature_k is empty; give at least one temperature" % op)
     if not np.all(np.isfinite(T)) or np.any(T <= 0.0):
         raise ValueError("%s: temperature_k must be finite and > 0" % op)
     return _pos(pressure_pa, "pressure_pa", op) / (_pos(gas_constant_j_kg_k, "gas_constant_j_kg_k", op) * T)
