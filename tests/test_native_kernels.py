@@ -1334,15 +1334,25 @@ def test_equal_edges_are_chosen_as_python_chooses_them(monkeypatch):
 
 
 @needs_core
-@pytest.mark.parametrize("name", ["dither", "full_rectangle", "rebuild_peaks", "grey_classes", "thin_plate", "unwrap_phase", "shock"])
+@pytest.mark.parametrize("name", ["dither", "full_rectangle", "rebuild_peaks", "grey_classes", "thin_plate", "unwrap_phase", "shock",
+                                  "polyline", "turned_sums", "fill_hole", "circle"])
 def test_pictures_with_steps_and_equal_values_give_the_python_answer(monkeypatch, name):
     import arrayform
     import backends_deform
     import backends_filters2
+    import backends_inverse
+    import backends_regions2
     import backends_segment2
+    import backends_transform2
     import blob2d
     import complexops
+    import imagedraw
     import ops
+
+    def lines(x, i):
+        r = np.random.default_rng(i)
+        points = r.uniform(-20, 90, (int(r.integers(8, 40)), 2)).round(i % 3)
+        return imagedraw._polyline_mask(x.shape, points, bool(i % 2))
 
     def plate(x, i):
         r = np.random.default_rng(i)
@@ -1354,6 +1364,10 @@ def test_pictures_with_steps_and_equal_values_give_the_python_answer(monkeypatch
              "rebuild_peaks": lambda x, i: blob2d._reconstruct_by_dilation(x - (0.1, 0.25)[i % 2], x),
              "grey_classes": lambda x, i: backends_segment2.sg_kmeans_intensity(x, i % 9 / 8, 0.5),
              "shock": lambda x, i: backends_filters2.f2_shock(x, i % 9 / 8, 0.5),
+             "polyline": lines,
+             "turned_sums": lambda x, i: backends_transform2.tf_radon_sinogram(x, i % 5 / 4, 0.5),
+             "fill_hole": lambda x, i: backends_inverse.iv_gradient_inpaint(x, i % 5 / 4, 0.5),
+             "circle": lambda x, i: backends_regions2.r2_smallest_circle((x > 0.4) * 1.0, i % 5 / 4, 0.5),
              "thin_plate": plate,
              "unwrap_phase": lambda x, i: complexops.phase_unwrap(np.angle(np.exp(1j * (5 + i % 20) * x)))}
     used = 0
@@ -1368,7 +1382,7 @@ def test_pictures_with_steps_and_equal_values_give_the_python_answer(monkeypatch
         want, got = answers
         if want is None:
             assert got is None
-        elif name in ("thin_plate", "unwrap_phase"):
+        elif name in ("thin_plate", "unwrap_phase", "turned_sums"):
             np.testing.assert_allclose(got, want, rtol=2.3e-10, atol=2.3e-10, err_msg=str(i))
         else:
             np.testing.assert_array_equal(got, want, err_msg=str(i))

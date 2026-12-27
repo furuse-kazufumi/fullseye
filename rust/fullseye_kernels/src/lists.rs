@@ -20,6 +20,7 @@ mod directed_lines;
 mod dither;
 mod ellipse_feet;
 mod equal_parts;
+mod fill_hole;
 mod finder_marks;
 mod flood_down;
 mod full_rectangle;
@@ -44,6 +45,7 @@ mod path_costs;
 mod piv_outliers;
 mod point_features;
 mod points_inside;
+mod polyline;
 mod polyline_crosses;
 mod polyline_distance;
 mod polyline_thin;
@@ -58,6 +60,7 @@ mod spline_basis;
 mod symbol;
 mod text_rows;
 mod thin_plate;
+mod turned_sums;
 mod unwrap_phase;
 mod upwind_slope;
 mod vertex_normals;
@@ -934,6 +937,54 @@ const KERNELS: &[Entry] = &[
             if !symbol::kernel(&symbol, l[2], width, ss, out) {
                 return Err(Error::Number);
             }
+            Ok(())
+        },
+    },
+    // x and y of each point; height, width
+    Entry {
+        name: "polyline",
+        takes: (1, 2),
+        finite: true,
+        kernel: |w, out| {
+            let (height, width) = (w.count(0)?, w.count(1)?);
+            need(w.lists[0].len() % 2 == 0 && out.len() == product(&[height, width])?)?;
+            if !polyline::kernel(w.lists[0], height, width, out) {
+                return Err(Error::Number);
+            }
+            Ok(())
+        },
+    },
+    // picture, six numbers for each angle; height, width; out: one row for each angle
+    Entry {
+        name: "turned_sums",
+        takes: (2, 2),
+        finite: true,
+        kernel: |w, out| {
+            let (height, width) = w.picture(0, w.lists[0].len())?;
+            need(height > 0 && width > 0 && w.lists[1].len() % 6 == 0)?;
+            need(out.len() == product(&[w.lists[1].len() / 6, width])?)?;
+            turned_sums::kernel(w.lists[0], height, width, w.lists[1], out);
+            Ok(())
+        },
+    },
+    // picture; height, width, first row and column of the hole, its rows and columns, rounds
+    Entry {
+        name: "fill_hole",
+        takes: (1, 7),
+        finite: true,
+        kernel: |w, out| {
+            let (height, width) = w.picture(0, w.lists[0].len())?;
+            let hole = [w.count(2)?, w.count(3)?, w.count(4)?, w.count(5)?];
+            let [top, left, rows, cols] = hole;
+            need(
+                top > 0
+                    && left > 0
+                    && top < height
+                    && left < width
+                    && out.len() == w.lists[0].len(),
+            )?;
+            need(rows < height - top && cols < width - left)?;
+            fill_hole::kernel(w.lists[0], width, hole, w.count(6)?, out);
             Ok(())
         },
     },

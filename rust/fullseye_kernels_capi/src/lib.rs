@@ -621,7 +621,9 @@ pub unsafe extern "C" fn fsk_thin_points(
 /// dither (picture; height, width, a), full_rectangle (mask; height, width), rebuild_peaks (start, limit; height, width),
 /// grey_classes (picture; height, width, a), thin_plate (sources, weights, affine part, places), unwrap_phase (phase; height, width),
 /// shock (picture; height, width, a),
-/// symbol (starts and ends of bars or cells and one value, homography, four numbers; height, width, places, width of the cells).
+/// symbol (starts and ends of bars or cells and one value, homography, four numbers; height, width, places, width of the cells),
+/// polyline (points; height, width), turned_sums (picture, six numbers for each angle; height, width),
+/// fill_hole (picture; height, width, row, column, rows, columns, rounds).
 /// What `out` holds is written in `src/lists.rs` of the kernels. FSK_E_INDEX for an unknown name, FSK_E_SIZE when the sizes do
 /// not fit together.
 ///

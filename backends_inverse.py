@@ -37,6 +37,7 @@ References:
 """
 from __future__ import annotations
 
+import native_kernels
 import numpy as np
 from lazy_scipy import ndimage
 
@@ -296,13 +297,17 @@ def iv_gradient_inpaint(v, a, b):
     u[mask] = float(known.mean()) if known.size else 0.0
     iters = 2 * (wh + ww)                       # enough sweeps to propagate boundary
     iters = int(np.clip(iters, 32, 400))
-    for _ in range(iters):
-        lap = (
-            np.roll(u, 1, axis=0) + np.roll(u, -1, axis=0)
-            + np.roll(u, 1, axis=1) + np.roll(u, -1, axis=1)
-        ) * 0.25
-        u = np.where(mask, lap, x)              # Dirichlet: keep known pixels fixed
-    # The sweeps needed grow with the SQUARE of the window side; finish what is left.
+    found = native_kernels.try_lists("fill_hole", [u], [H, W, r0, c0, wh, ww, iters], (H, W)) if u.ndim == 2 else None
+    if found is not None:
+        u = found
+    else:
+        for _ in range(iters):
+            lap = (
+                np.roll(u, 1, axis=0) + np.roll(u, -1, axis=0)
+                + np.roll(u, 1, axis=1) + np.roll(u, -1, axis=1)
+            ) * 0.25
+            u = np.where(mask, lap, x)              # Dirichlet: keep known pixels fixed
+        # The sweeps needed grow with the SQUARE of the window side; finish what is left.
     from filters_freq import _finish_harmonic
     u = _finish_harmonic(u, mask, "iv_gradient_inpaint")
     return _clip01(u)

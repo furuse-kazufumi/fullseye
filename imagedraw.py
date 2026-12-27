@@ -61,6 +61,7 @@ alpha 等)は触らない**(2026-09-03 まではゼロ埋めされ、RGB 色で�
 """
 from __future__ import annotations
 
+import native_kernels
 import numpy as np
 from lazy_scipy import ndimage
 
@@ -259,6 +260,10 @@ def _polyline_mask(shape, points, closed, pattern=None):
     if pts.shape[0] < 2:
         raise ValueError("polyline requires at least 2 points")
     seq = list(pts) + ([pts[0]] if closed else [])
+    if pattern is None:
+        found = native_kernels.try_lists("polyline", [np.asarray(seq)], shape, shape)
+        if found is not None:
+            return found != 0
     m = np.zeros(shape, dtype=bool)
     if pattern is None:
         for i in range(len(seq) - 1):

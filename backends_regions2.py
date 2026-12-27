@@ -31,6 +31,7 @@ covered elsewhere in the registry (``backends_auto``).  See :data:`SKIPPED`.
 """
 from __future__ import annotations
 
+import native_kernels
 import numpy as np
 from lazy_scipy import ndimage
 from lazy_optional import lazy_attribute, module_available
@@ -77,6 +78,12 @@ def _convex_hull_xy(pts_xy: np.ndarray) -> np.ndarray:
     vertex or drop a real one and yield a non-convex "hull".
     """
     import predicates                                     # noqa: PLC0415
+    whole = np.asarray(pts_xy, np.float64)
+    if whole.ndim == 2 and whole.shape[1] == 2 and (np.abs(whole) < 2 ** 24).all() and (whole == np.rint(whole)).all():
+        # pixels: the products are exact, so the plain cross product has the right sign
+        found = native_kernels.try_lists("hull", [whole], (), 1 + 4 * len(whole))
+        if found is not None:
+            return found[1:1 + 2 * int(found[0])].reshape(-1, 2).copy()
     pts = np.unique(pts_xy.astype(np.float64), axis=0)
     if len(pts) <= 2:
         return pts
