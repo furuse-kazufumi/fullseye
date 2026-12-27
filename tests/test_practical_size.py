@@ -158,7 +158,8 @@ def test_the_master_takes_away_what_light_and_chamfer_do(master):
     assert size.run(lit(21, hole=1.5), wanted(), master=master)["verdict"] == "NG"
     near = size.run(lit(22, hole=0.6), wanted(), master=master)["items"]["A"]
     assert near["verdict"] == "unknown" and "limit lies inside" in near["reason"]
-    assert "narrower" in size.run(photo, wanted(tol=0.001), master=master)["items"]["A"]["reason"]
+    assert "narrower" in size.run(lit(20), wanted(tol=0.001), master=master)["items"]["A"]["reason"]
+    assert size.run(photo, wanted(tol=0.001), master=master)["items"]["A"]["verdict"] == "NG"      # 8.03 +- 0.02 lies outside of 8 +- 0.001 all the same
 
 
 @pytest.mark.parametrize("other, word", [({"gain": 0.6}, "light"), ({"blur": 2.6}, "focus"), ({"tilt": 12.0}, "oval")])
@@ -505,3 +506,112 @@ def test_the_change_of_the_edge_width_is_measured_in_px2_and_the_masters_set_its
     with_chamfer = [(item(*[two(0.8, 2.0)] * 5), {})] * 5
     assert size._blunt_change(item(*[two(0.8, 2.1)] * 5), {}, with_chamfer, 0.0)[2:] == (0.0, "")     # good parts are not all alike: 0.1 px
     assert size._blunt_change(item(*[two(0.8, 2.4)] * 5), {}, with_chamfer, 0.0)[3] == "blunter"
+
+
+# ---- the independent review of 2026-12-28 ----
+
+def posed(seed, part=(0.0, 0.0), camera=(0.0, 0.0), distance=300.0, pitch=18.0, shift=(0.0, 0.0)):
+    """A plate of 36 x 22 mm with holes of 8 and 5.2 mm on a fixture with four marks, drawn through a pinhole camera, 0.1 mm per px.
+
+    ``part`` and ``camera`` = (angle, direction) in degrees; the lowest corner of the plate rests on the fixture."""
+    from scipy import ndimage
+
+    def turn(angle, toward):                                          # the side ``toward`` comes nearer to the camera
+        a, b = np.radians(angle), np.radians(toward)
+        k = np.array([[0, 0, np.cos(b)], [0, 0, np.sin(b)], [-np.cos(b), -np.sin(b), 0]])
+        return np.eye(3) + np.sin(a) * k + (1 - np.cos(a)) * k @ k
+
+    def back(R, at):                                                   # mm in the picture -> mm on a plane
+        M = np.c_[turn(*camera) @ R[:, :2], turn(*camera) @ at + (0, 0, distance)]
+        return np.linalg.inv(np.diag([distance, distance, 1.0]) @ M)
+    R = turn(*part)
+    lift = max((R @ (x, y, 0))[2] for x in (-18, 18) for y in (-11, 11))
+    planes, out = (back(np.eye(3), np.zeros(3)), back(R, np.array([*shift, -lift]))), np.zeros((280, 420))
+    for sy in (-0.375, -0.125, 0.125, 0.375):
+        for sx in (-0.375, -0.125, 0.125, 0.375):
+            v, u = (np.mgrid[:280, :420] + np.array([sy - 139.5, sx - 209.5])[:, None, None]) * 0.1
+            (X, Y), (x, y) = ((q[:2] / q[2] for q in (np.tensordot(M, np.array([u, v, np.ones_like(u)]), 1) for M in planes)))
+            val = np.full(u.shape, 0.14)
+            for mx, my in MARKS:
+                val[np.hypot(X - mx, Y - my) < 0.85] = 0.6
+            val[(np.abs(x) < 18) & (np.abs(y) < 11)] = 0.78
+            for cx, d in ((-pitch / 2, 8.0), (pitch / 2, 5.2)):
+                val[np.hypot(x - cx, y + 1) < d / 2] = 0.14
+            out += val / 16
+    return ndimage.gaussian_filter(out, 0.8) + np.random.default_rng(seed).normal(0, 0.002, out.shape)
+
+
+MARKS = [(x, y) for x in (-19.4, 19.4) for y in (-12.4, 12.4)]
+
+
+def posed_run(photo, masters, tol=0.05, **more):
+    geo = {"A": (8.0, {"circle": [119.5, 129.5, 40]}), "B": (5.2, {"circle": [299.5, 129.5, 26]}), "pitch": (18.0, {"between": ["A", "B"]})}
+    items = [{"name": k, "master": m, "u_master": 0.001, "nominal": m, "tol": tol, **g} for k, (m, g) in geo.items()]
+    places = [[209.5 + 10 * x, 139.5 + 10 * y, 8.5] for x, y in MARKS]
+    return size.run(photo, items, master=masters, edge_tol=0.01, lens=0.0, **{"anchor": places, **more})
+
+
+def posed_masters(distance):
+    return [posed(i, distance=distance, shift=q) for i, q in enumerate([(0, 0), (0.07, -0.05), (-0.09, 0.03), (0.04, 0.08), (-0.02, -0.07)])]
+
+
+@pytest.fixture(scope="module")
+def from_300():
+    return posed_masters(300.0)
+
+
+@pytest.mark.parametrize("part, pitch", [((4.8, 0.0), 18.064), ((2.0, 180.0), 18.0), ((3.0, 60.0), 18.0), ((6.0, 0.0), 18.1)])
+def test_a_part_that_leans_on_the_fixture_is_in_u(from_300, part, pitch):
+    """Marks take out what the camera did. They say nothing of a part with a chip under one side, which is nearer there and looks shorter."""
+    r = posed_run(posed(50, part=part, pitch=pitch), from_300)
+    for name, true in (("A", 8.0), ("B", 5.2), ("pitch", pitch)):
+        c = r["items"][name]
+        assert abs(c["value"] - true) < c["U"] and c["verdict"] != ("NG" if abs(true - c["spec"]["nominal"]) < 0.05 else "OK")
+    assert any("lean against the fixture" in q for q in r["notes"]) and "傾き" in size.say(r["items"]["pitch"]["reason"])
+
+
+def test_a_part_that_lies_flat_is_still_judged_with_marks(from_300):
+    for seed, pitch, verdict in ((60, 18.0, "OK"), (61, 18.01, "OK"), (62, 18.12, "NG")):
+        r = posed_run(posed(seed, pitch=pitch, shift=(0.03, 0.06)), from_300)
+        assert r["items"]["pitch"]["verdict"] == verdict and r["items"]["A"]["verdict"] == r["items"]["B"]["verdict"] == "OK"
+        assert not any("lean" in q for q in r["notes"]) and abs(r["items"]["pitch"]["value"] - pitch) < r["items"]["pitch"]["U"] < 0.035
+    wide = posed_run(posed(63, part=(2.0, 30.0)), from_300, tol=0.3)   # it leans, but the tolerance is wide
+    assert wide["verdict"] == "OK"
+
+
+@pytest.mark.parametrize("toward", [0.0, 130.0])
+def test_marks_take_out_a_camera_that_is_tilted_and_near(toward):
+    """The middle of a hole seen at an angle is not the middle of its picture: 0.03 mm in the distance of two holes at 45 mm and 3 degrees."""
+    masters = posed_masters(45.0)
+    for pitch, verdict in ((18.0, "OK"), (18.09, "NG")):
+        r = posed_run(posed(70, camera=(3.0, toward), distance=45.0, pitch=pitch), masters)
+        for name, true in (("A", 8.0), ("B", 5.2), ("pitch", pitch)):
+            assert abs(r["items"][name]["value"] - true) < 0.01
+        assert [r["items"][k]["verdict"] for k in ("A", "B", "pitch")] == ["OK", "OK", verdict]
+
+
+def test_a_part_longer_by_what_the_tilt_hides_is_not_judged_without_marks_either():
+    """Seen from far away a tilt only shortens; the outline and the distance of the holes look right, the holes are oval."""
+    far = 1e5
+    c = posed_run(posed(80, part=(6.0, 0.0), distance=far, pitch=18.0 / np.cos(np.radians(6.0))), posed_masters(far), anchor=None)["items"]["pitch"]
+    assert c["verdict"] != "OK" and abs(c["value"] - 18.0 / np.cos(np.radians(6.0))) < c["U"]
+
+
+@pytest.mark.parametrize("spec, value, verdict, word", [
+    ({"nominal": 8.0, "tol": 0.2, "min": 7.995, "max": 8.005}, 7.9985, "unknown", "narrower"),      # was NG: each end broke another limit
+    ({"min": 7.995, "max": 8.005}, 7.9985, "unknown", "narrower"),
+    ({"nominal": 8.0, "tol": 0.02}, 8.1423, "NG", "outside"),                                        # was unknown: U is wider than the tolerance
+    ({"nominal": 8.0, "tol": 0.02}, 7.85, "NG", "outside"),
+    ({"nominal": 8.0, "tol": 0.2, "max": 8.05}, 8.1, "NG", "outside"),
+    ({"nominal": 8.0, "tol": 0.2, "max": 8.05}, 8.04, "unknown", "limit lies inside"),
+    ({"nominal": 8.0, "tol": 0.2, "max": 8.05}, 8.0, "OK", ""),
+    ({"min": 7.9}, 8.0, "OK", ""), ({"min": 7.9}, 7.8, "NG", "outside"), ({"max": 8.0}, 8.01, "unknown", "limit lies inside")])
+def test_the_limits_of_a_drawing_are_one_interval(spec, value, verdict, word):
+    c = {"spec": spec, "value": value, "U": 0.025, "u_parts": {"edge form": 0.01}}
+    size._limits(c)
+    assert c["verdict"] == verdict and word in c["reason"]
+
+
+def test_limits_that_leave_no_size_are_a_slip(master):
+    with pytest.raises(ValueError, match="no size fits"):
+        size.run(master[0], wanted(min=8.2), master=master)

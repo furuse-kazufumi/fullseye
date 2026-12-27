@@ -79,6 +79,14 @@ Examples for D = 300 mm (pinhole camera, checked by projection as well as by the
 
 **Mind the thickness of the part more than the height of the marks.** Marks cannot tell another thickness from a larger part, either: give `--height-tol` and `--distance`. If U becomes too large, move the camera away or use a telecentric lens.
 
+**Look whether the part lies flat.** The marks show what the camera did, not a chip under one side of the part. A part that leans is nearer on one side and looks shorter as a whole: at 300 mm and 2 degrees a distance of 18 mm is wrong by about 0.03 mm. This is seen in how the part narrows to one side and in its holes, which become oval, and is added to U (`tilt` in the table). From about 1 degree on a note says so:
+
+```
+note: pitch: the part seems to lean against the fixture, U was made larger for it: look whether something lies under the part
+```
+
+Take the part up, wipe the fixture and take the photo again. With widths only, the tilt is taken from the outline, and a part that is longer by just what the tilt hides is not seen: put a hole into the list as well, even without a tolerance. How far the whole part is lifted without leaning is not seen; that belongs to `--height-tol`.
+
 Two marks do not show a tilt, so fewer than 4 are refused. Without marks, fix the camera and the table firmly.
 
 ## 5. The lens
@@ -101,7 +109,7 @@ How far the part lies away and how far it is turned is measured in the photo, an
 | Verdict | Meaning |
 |---|---|
 | OK | all of value ± U lies inside of the tolerance |
-| NG | all of value ± U lies outside |
+| NG | all of value ± U lies outside, also when U is wider than the tolerance |
 | unknown | a limit lies inside of U, the tolerance is narrower than U, or the photo was not taken like the master; the reason stands beside it |
 
 U covers 95 %. The table names its largest part:
@@ -116,6 +124,7 @@ U covers 95 %. The table names its largest part:
 | `edge form` | from `--edge-tol` | a narrower tolerance of the chamfer |
 | `lens` | distortion of the lens and another place | the same place as the master, `--lens` |
 | `height` | from `--height-tol`, added to U in full | a camera farther away, a telecentric lens |
+| `tilt` | with marks: the part leans against the fixture; a little is always there | nothing under the part |
 
 **When it says "the edge does not look like that of the master".** The brightness across the edge is compared with the master. When only the chamfer is brighter, one side shines, or the finish differs, the edge seems to lie elsewhere even though the photo as a whole is as bright as before. A small difference is added to U; above the limit nothing is judged. Then:
 
@@ -164,7 +173,7 @@ With 4 marks on the fixture (`--anchor`), 30 items each, no wrong verdict:
 | 1 % nearer | 0.502 mm / 28 | 0.009 mm / 0 |
 | tilted by 2 degrees | 0.061 mm / 22 | 0.010 mm / 1 |
 
-With marks the true size lay outside of U for 1 or 2 of 30 (U covers 95 %). The marks were drawn at the height of the measured edges; this has not been checked on a real fixture yet.
+With marks the true size lay outside of U for 1 or 2 of 30 (U covers 95 %). These numbers and those for the thickness below are from before the tilt of the part was put into U; with marks more answers are unknown now (last tables of this section). The marks were drawn at the height of the measured edges; this has not been checked on a real fixture yet.
 
 Parts of another thickness than the master (camera at 300 mm). Each row has 84 cases, half at ±0.05 mm and half at ±0.4 mm, most of them placed only 0.02 mm from a limit.
 
@@ -196,14 +205,16 @@ Measured again on parts and conditions drawn up separately by a reviewer, tolera
 | twice the blur | 0 / 5 / 60 | 100 % |
 | camera 0.3 % nearer | 0 / 24 / 60 | 100 % |
 | camera tilted by 2 degrees | 0 / 10 / 60 | 100 % |
-| 0.3 % nearer, with marks | 0 / 47 / 60 | 100 % |
-| tilted by 2 degrees, with marks | 0 / 45 / 60 | 100 % |
-| tilted by 5 degrees, with marks | 0 / 43 / 60 | 80 % |
+| 0.3 % nearer, with marks | 0 / 41 / 60 (47) | 100 % |
+| tilted by 2 degrees, with marks | 0 / 37 / 60 (45) | 100 % |
+| tilted by 5 degrees, with marks | 0 / 33 / 60 (43) | 100 % (80 %) |
 | part 3.6 mm away | 0 / 27 / 60 | 100 % |
 | part 7 mm away | 0 / 0 / 60 | 100 % |
 | lens 3 %, 3.6 mm away, with marks | 0 / 32 / 50 | 100 % |
 | dirt of 0.6 mm on the edges | 0 / 8 / 60 | 100 % |
 | dirt of 1.6 mm on the edges | 0 / 2 / 60 | 80 % |
+
+The three rows with marks near the top were measured again on 2026-12-28, after the tilt of the part was put into U; the numbers before stand in brackets.
 
 Before and after U was made larger for blunter and sharper edges: 1221 new photos, drawn with other lamps, plates, random numbers and chamfers than those that set the limits, with `--edge-tol 0.01`; 3 items each, tolerance ±0.05 mm, sizes up to twice the tolerance away. All tables above were measured before it was added.
 
@@ -221,6 +232,23 @@ Of the 450 photos with another chamfer, 126 had a wrong verdict before and 8 aft
 The table counts verdicts. Values outside of U, judged or not: 259 of 975 before and 10 after with a flat chamfer (by up to 0.015 mm), 68 of 225 before and 20 after with a rounded edge (by up to 0.05 mm). All 10 are widths under a lamp from the side, where one chamfer is as dark as the ground.
 
 On a steady table 3 photos of the master do nearly as well as 5. When the focus wanders from photo to photo, 2 photos left 22 of 153 items silently wrong, 3 left 12, 4 left 4, and 5 left 2: take 5.
+
+A part or a camera that is tilted by 0 to 8 degrees, before and after the tilt of the part was put into U: 264 new photos drawn through a pinhole camera at 60, 150, 300 and 1000 mm (a plate of 28 × 23 mm resting on its lowest corner, other sizes and noise than those the rule was made with), five items each, tolerance ±0.05 mm. In a third of them the part is larger by just what the tilt hides.
+
+| Tilted | Marks | True size within U: before → after | Judged: before → after | Wrong: before → after |
+|---|---|---|---|---|
+| nothing | yes | 100 % → 100 % | 42 → 38 of 60 | 0 → 0 |
+| the camera | yes | 98.8 % → 100 % | 236 → 222 of 410 | 0 → 0 |
+| the part | yes | 37.9 % → 99.8 % | 213 → 58 of 420 | 85 → 0 |
+| both | yes | 34.6 % → 95.6 % | 211 → 51 of 410 | 100 → 2 |
+| any | no | 98.9 % → 99.7 % | 170 → 166 of 1320 | 0 → 1 |
+
+| Angle, with marks | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 8 |
+|---|---|---|---|---|---|---|---|---|
+| within U before | 100 % | 73 % | 65 % | 57 % | 53 % | 52 % | 50 % | 48 % |
+| within U after | 100 % | 98 % | 99 % | 98 % | 99 % | 98 % | 98 % | 99 % |
+
+With marks 2 of 369 verdicts were wrong after (upper limit 1.7 %), at 1 degree from 60 mm and at 8 degrees from 150 mm. The price: also for a part that lies flat U is larger, for a distance of 17 mm 0.015 → 0.017 mm (median).
 
 Dirt and chips are looked for in 24 pieces of the edge. What is narrower than half a piece is not found (at a hole of 8 mm a chip 0.4 mm wide was missed, one of 0.8 mm was found). Its effect on the size is small, but this is no test for chips. Rounded corners cannot be measured. When the master itself has other sizes than its certificate says, no photo shows it.
 
