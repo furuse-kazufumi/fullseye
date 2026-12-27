@@ -14,16 +14,18 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   beam. Behind a lens the real marginal ray meets the stop farther out, so the stop cut the outer ring
   of the declared beam. The stop now cuts at the real marginal height (new surface key `clip_scale`,
   the cut as a multiple of `ap`, never below 1); the beam keeps its declared size. A stop with its own
-  aperture in the file keeps it, and when the marginal ray does not reach the stop nothing changes and
-  the reason is in `report["notes"]`.
+  aperture in the file (`CLAP` / `FLAP`) cuts there; until now it cut at the paraxial radius when that was
+  smaller, for example at 9.148 mm instead of 9.8 mm. When the marginal ray does not reach the stop nothing
+  changes and the reason is in `report["notes"]`.
 - Before and after, on axis, 127 rays (`spot_stats(..., rings=6)`): a singlet with ENPD 20 and the
   stop on its flat back, RMS 0.2351 mm with 91 rays before and 0.4546 mm with all 127 now, the
   same as with the stop on the front. The bundled example (`ZMX_EXAMPLE`, stop cut 1.5 % wider):
   on axis 0.005183 mm with 91 rays before, 0.004695 mm with 127 now; at 14 degrees 0.017139 mm with
   119 rays before, 0.017300 mm with 127 now; at 20 degrees unchanged. Spot values of lens files read
   this way change; lenses without `clip_scale` give the
-  same answers to the last bit. `trace_rays`, `lens_gpu`, `lensrender` and `raytrace3d` cut at
-  `ap * clip_scale`; the pupil, `aim="stop"` and the drawings use `ap` as before.
+  same answers to the last bit. `trace_rays`, `lens_gpu`, `lensrender`, `raytrace3d` and the lens
+  window cut at `ap * clip_scale`; every configuration of a zoom file has its own `clip_scale`; the pupil, `aim="stop"` and the drawings use `ap` as before.
+- The scale is found on the axis. A field in which the real beam at the stop is wider still loses rays there.
 
 ### Lens files: older vignetting rows are read
 
@@ -34,6 +36,14 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   before, 0.014448 mm now; at 20 degrees 0.012405 mm before, 0.010600 mm now, the same as with
   `VDYN` / `VCYN`.
 
+### Lens files: vignetting of image-height fields with a near object
+
+- With fields given as image heights (`FTYP` 2 or 3) and an object at a finite distance, the image is upside
+  down, but `lens_file_read` applied the pupil shift `VDYN` as if the object point were on the same side. The
+  wrong side of the beam was cut. The signs of `vdy` and `van` in `system["vignetting"]` now turn round for a
+  negative magnification: `VDYN 0.2` for an image height of +10 mm gave `vdy` 0.2 before and gives -0.2 now.
+  Fields given as angles or object heights are unchanged.
+
 ### Lens files: a curved image surface after a mirror keeps its side
 
 - A lens file keeps one frame through a mirror, while the tracer meets the image surface in the frame of
@@ -42,6 +52,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   turns it back. Before and after, a spherical mirror (R -200 mm) with the stop at its centre and a
   concentric image (`CURV -0.01`), ENPD 20, 127 rays: RMS at 5 degrees 0.051690 mm before and
   0.007702 mm now (0.007760 mm on axis, unchanged). Lenses without a mirror are not affected.
+- `raytrace.lens_system` now says how the sign of `image_R` is measured: along the light, so after an odd
+  number of mirrors it is opposite to the sign of an ordinary surface. The computation is unchanged.
 
 ## 1.3.5 — 2026-12-27
 

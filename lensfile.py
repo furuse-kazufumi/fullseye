@@ -1237,7 +1237,8 @@ def _build(top, surfs, rep, op, allow_partial, glass_dir):
         raise ValueError("%s: aperture %s not supported" % (op, kind))
     if not math.isfinite(stop_r):
         raise ValueError("%s: %s gives a non-finite stop radius" % (op, kind))
-    if stop_given is not None and abs(stop_given - stop_r) > 1e-9 * max(1.0, stop_r) and kind != "FLOA":
+    if stop_given is not None and abs(stop_given - stop_r) > 1e-9 * max(1.0, stop_r) and kind != "FLOA" and not (
+            kind in ("ENPD", "FNUM") and object_mm == INF and stop_given > stop_r):
         rep.notes.append("the stop's own aperture (%.6g mm) is replaced by the system aperture (%.6g mm)" %
                          (stop_given, stop_r))
     lens[stop]["ap"] = float(stop_r)
@@ -1277,8 +1278,15 @@ def _build(top, surfs, rep, op, allow_partial, glass_dir):
         if bad:
             raise ValueError("%s: surface %d: its solve %r gives %s — stale or corrupted file" %
                              (op, j + 1, rule["kind"], bad))
-    if kind in ("ENPD", "FNUM") and object_mm == INF and stop_given is None:
-        system = _clip_at_real_marginal(system, rep, op)
+    if kind in ("ENPD", "FNUM") and object_mm == INF:
+        if stop_given is None:
+            system = _clip_at_real_marginal(system, rep, op)
+        elif stop_given > stop_r * (1.0 + 1e-9):           # the file says where the stop cuts: neither narrower nor wider
+            surf = [dict(sf) for sf in system["surfaces"]]
+            surf[stop]["clip_scale"] = stop_given / surf[stop]["ap"]
+            system = dict(system, surfaces=surf)
+            rep.notes.append("the stop cuts at its own aperture (%.6g mm); the system aperture (%.6g mm at the stop) sets "
+                             "the size of the beam" % (stop_given, stop_r))
     para = RT.paraxial_trace(system)
     obj_inf = object_mm == INF
     angular_scale = para["efl"]
@@ -1286,6 +1294,9 @@ def _build(top, surfs, rep, op, allow_partial, glass_dir):
         angular_scale *= RT._paraxial_index_ratio(system)
     for f in fields:
         f["field"] = _radial_field(fields_type, f, angular_scale, para["magnification"], obj_inf)
+        if fields_type in ("paraxial_image_height", "real_image_height") and (
+                angular_scale if obj_inf else para["magnification"]) < 0.0:
+            f["inverted"] = True                       # +y in the image comes from -y in object space
     _attach_vignetting(system, fields, rep)
     if fields_type == "real_image_height":
         rep.u("system", "FTYP", "real-image-height fields converted through the paraxial chief ray", approximable=True)
@@ -1342,8 +1353,11 @@ _VIG_FIELD_KEYS = ("vdx", "vdy", "vcx", "vcy", "van")
 
 
 def _reflect_meridional_vignetting(field, factors):
-    """Reflect the pupil across the x-axis for a -y field / -y 視野では瞳を x 軸対称にする。"""
-    if field["x"] == 0.0 and field["y"] < 0.0 and field["field"] >= 0.0:
+    """Reflect the pupil across the x-axis for a -y field / -y 視野では瞳を x 軸対称にする。
+
+    An image height of an inverting lens (``field["inverted"]``) belongs to an object point on the other side."""
+    below = field["y"] > 0.0 if field.get("inverted") else field["y"] < 0.0
+    if field["x"] == 0.0 and below and field["field"] >= 0.0:
         for key in ("vdy", "van"):
             if factors[key] != 0.0:
                 factors[key] = -factors[key]
@@ -1753,7 +1767,7 @@ def _same(a, b, tol=0.0):
     return a == b
 
 
-_DIFF_SURFACE = ("R", "t", "n", "k", "ap", "asph", "a2", "odd", "mirror", "f")
+_DIFF_SURFACE = ("R", "t", "n", "k", "ap", "clip_scale", "asph", "a2", "odd", "mirror", "f")
 _DIFF_DEFAULT = {"a2": 0.0, "odd": ()}
 _DIFF_SYSTEM = ("wavelength_um", "field", "stop", "object_mm", "image_mm", "aim")
 
@@ -2208,9 +2222,16 @@ def _surfaces_from_system(system, template, op, *, float_by_stop_size, wls=()):
             parm.update({k + 2: float(a) for k, a in enumerate(asph)})
         ap = base.get("aperture")
         if i == system["stop"]:
-            ap = None                                            # the system aperture sets the stop
+            # the system aperture sets the stop; its own aperture in the file is kept, because it says where the stop cuts
+            cut = float(s["ap"]) * s.get("clip_scale", 1.0)
             if float_by_stop_size:
                 base["diam"] = float(s["ap"])
+                ap = None
+            elif ap is not None and "clip_scale" in s:
+                if abs(cut - ap["r"]) > 1e-9 * cut:              # unchanged: keep the file's own number
+                    ap = {"kind": ap.get("kind", "CLAP"), "r": cut}
+            elif ap is not None and ap["r"] > cut:
+                ap = None
         elif s["ap"] is not None:
             ap = {"kind": (ap or {}).get("kind", "CLAP"), "r": float(s["ap"])}
         else:

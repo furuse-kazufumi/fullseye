@@ -484,7 +484,13 @@ def lens_system(surfaces=None, stop=None, object_mm=INF, wavelength_um=WL_D,
       resolves them once at construction, so the ``R`` / ``t`` it returns already hold the solved values).
       A surface with a thickness solve may leave ``t`` out.
     * *image_R*, *image_k*: radius (mm, ``inf`` flat) and conic constant of the **image surface**; rays are intersected
-      with it and spot / OPD are measured on it (the paraxial image is unchanged). Positive R: centre to the right.
+      with it and spot / OPD are measured on it (the paraxial image is unchanged). Its sign is taken along the light that
+      reaches it: positive R, the centre lies farther along the light. Without a mirror, or after an even number of them,
+      that is the sign of an ordinary surface (centre to the right). After an odd number of mirrors the light runs to the
+      left and the two are opposite: the image surface of a concave mirror ``R = -200`` that is concentric with its stop
+      has ``image_R = +100``, while an ordinary surface of that shape at that place has ``R = -100``.
+    * ``clip_scale`` (a surface key, >= 1, default 1): real rays are cut at ``ap * clip_scale``, while ``ap`` of the stop
+      still sets the size of the beam. ``lensfile.lens_file_read`` sets it on the stop.
     * *afocal*: the image space is collimated (an afocal system: telescope, beam expander). It needs an object at
       infinity; ``paraxial_trace`` then reports ``angular_magnification`` and the exit pupil instead of a focal length
       (``efl`` = ``bfl`` = inf), ``ray_bundle`` / ``spot_stats`` / ``ray_fan`` report the **exit angle in arcminutes**
@@ -553,8 +559,10 @@ def lens_system(surfaces=None, stop=None, object_mm=INF, wavelength_um=WL_D,
         clip_scale = s.get("clip_scale", None)
         if clip_scale is not None:
             clip_scale = _finite(clip_scale, "surface %d clip_scale" % i, positive=True)
-            if ap is None or clip_scale < 1.0:
-                raise ValueError("surface %d: clip_scale %.6g needs an ap and must be >= 1" % (i, clip_scale))
+            if clip_scale < 1.0:
+                raise ValueError("surface %d: clip_scale must be >= 1, got %.6g" % (i, clip_scale))
+            if ap is None:                                 # a surface that lost its aperture cuts nothing
+                clip_scale = None
         mirror = s.get("mirror", False)
         if not isinstance(mirror, (bool, np.bool_)):
             raise ValueError("surface %d: mirror must be True/False, got %r" % (i, mirror))
