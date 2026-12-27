@@ -252,7 +252,7 @@ def test_14_a_speed_of_zero_is_said():
             '<axis xyz="0 0 1"/><limit lower="-1" upper="1" velocity="%s"/></joint></robot>')
     with pytest.warns(UserWarning, match="'j'.*velocity"):
         arm = AK.arm_from_urdf(text % "0")
-    assert np.isinf(arm["speed"]).all() and arm["speed_unknown"] == ("j",)
+    assert arm["speed"].tolist() == [None] and arm["speed_unknown"] == ("j",)
     assert AK.arm_from_urdf(text % "2")["speed_unknown"] == ()
     with pytest.raises(ValueError):
         AK.arm_from_urdf(text % "-1")
@@ -321,7 +321,7 @@ def test_2_01_no_pair_disappears_without_a_word():
         arms.append((AK.arm_from_dh(rows, convention=str(rng.choice(["standard", "modified"])), length_unit="m", angle_unit="rad",
                                     prismatic=slide, limits=[(0, .5) if x else (-3, 3) for x in slide]), {"radius_m": 0.04}))
     for arm, kw in arms:
-        q = rng.uniform(*np.clip(arm["limits"], -3, 3).T, (3, arm["n"]))
+        q = rng.uniform(*np.clip(AK._check_arm(arm)["limits"], -3, 3).T, (3, arm["n"]))
         r = AP.arm_clearance(arm, q, **kw)
         c, m = r["pairs"], len(r["parts"])
         assert c["compared"] + c["fixed"] + c["apart"] + c["left_out"] == c["all"] == m * (m - 1) // 2
@@ -644,3 +644,53 @@ def test_r4_4_rows_outside_the_joint_ranges_are_named_and_compared():
     # a pair that comes nearer only at the very end of a range is no pair with a fixed distance
     arm["limits"] = np.radians([(-180, 180), (-80, 90.5)])
     assert ("post", "lever") not in [x["parts"] for x in AP.arm_clearance(arm, [[0, 0]])["fixed"]]
+
+
+# ---------------------------------------------------------------- the ledger tests of 1.3.7
+_DH = [[0, 0, 0.3, 0], [0, 0, 0.2, 0]]
+
+
+def test_an_unlimited_joint_is_none_and_goes_through_json():
+    import json
+    dh = dict(convention="standard", length_unit="m", angle_unit="rad")
+    arm = AK.arm_from_dh(_DH, **dh)
+    assert arm["limits"].tolist() == [[None, None]] * 2 and arm["speed"].tolist() == [None, None]
+    plain = json.loads(json.dumps({k: arm[k].tolist() for k in ("limits", "speed")}, allow_nan=False))
+    back = AK.arm_from_dh(_DH, **dh, **plain)                                  # the form it is handed out in can be handed in
+    wide = AK.arm_from_dh(_DH, **dh, limits=[[-np.inf, np.inf]] * 2, speed=[np.inf] * 2)
+    listed = {**arm, **plain}
+    for other in (back, wide, listed, AK.arm_with_tool(arm, 0.0)):
+        assert np.asarray(other["limits"]).tolist() == [[None, None]] * 2 and list(other["speed"]) == [None, None]
+        far = AK.arm_fk(other, [50.0, -70.0])
+        assert far["within_limits"].tolist() == [True, True]
+        assert far["tip"] == pytest.approx(AK.arm_fk(arm, [50.0, -70.0])["tip"], rel=2.3e-10)
+    half = AK.arm_from_dh(_DH, **dh, limits=[[None, 1.0], [-2.0, 2.0]], speed=[None, 3.0])
+    assert half["limits"].tolist() == [[None, 1.0], [-2.0, 2.0]] and half["speed"].tolist() == [None, 3.0]
+    assert AK.arm_fk(half, [-99.0, 0.0])["within_limits"].tolist() == [True, True]
+    assert AK.arm_fk(half, [1.1, 0.0])["within_limits"].tolist() == [False, True]
+    assert AK.arm_preset()["limits"].dtype == float                            # all stated: plain numbers as before
+    for bad in (dict(limits=[[np.nan, 1.0], [-1.0, 1.0]]), dict(speed=[np.nan, 1.0]), dict(speed=[-1.0, None])):
+        with pytest.raises(ValueError):
+            AK.arm_from_dh(_DH, **dh, **bad)
+
+
+def test_every_op_gives_the_same_with_none_as_with_infinity():
+    ur = AK.arm_with_tool(AK.arm_preset("ur5e"), 0.15)
+    none = {**ur, "limits": np.full((6, 2), None), "speed": np.full(6, None)}
+    inf = {**ur, "limits": np.tile([-np.inf, np.inf], (6, 1)), "speed": np.full(6, np.inf)}
+    q = np.array([0.3, -1.2, 1.5, -0.8, -1.4, 0.2])
+    T = AK.arm_fk(ur, q)["tip"]
+    P = T[:3, 3] + np.linspace(0, 1, 5)[:, None] * [0.0, 0.02, 0.0]
+    path = AP.arm_path(ur, P, T[:3, 2], rolls=4)["q_rad"]
+    for run in (lambda a: AK.arm_ik(a, T), lambda a: AK.arm_ik_numeric(a, T), lambda a: AK.arm_jacobian(a, q),
+                lambda a: AK.arm_manipulability(a, q), lambda a: AK.arm_ik_pen(a, P, T[:3, 2], rolls=4),
+                lambda a: AP.arm_path(a, P, T[:3, 2], rolls=4, start_rad=q), lambda a: AP.arm_path_error(a, path, P),
+                lambda a: AP.arm_clearance(a, path, floor_z_m=0.0)):
+        np.testing.assert_equal(run(none), run(inf))
+    assert none["limits"].tolist() == [[None, None]] * 6                       # the arm handed in is not changed
+
+
+@pytest.mark.parametrize("text", ["", b"", "   ", "<robot", "<robot></wrong>", "no xml"])
+def test_empty_or_broken_urdf_says_why(text):
+    with pytest.raises(ValueError, match="arm_from_urdf.*(empty|not well-formed)"):
+        AK.arm_from_urdf(text)

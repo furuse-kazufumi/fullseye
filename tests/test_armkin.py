@@ -239,7 +239,7 @@ def test_urdf_axis_fixed_and_sliding_joints():
             '<joint name="t" type="continuous"><parent link="c"/><child link="d"/><origin xyz="1 0 0"/><axis xyz="1 0 0"/></joint></robot>')
     with pytest.warns(UserWarning, match="'t'"):
         arm = AK.arm_from_urdf(text)
-    assert arm["joint_names"] == ("s", "t") and np.isinf(arm["limits"][1]).all()
+    assert arm["joint_names"] == ("s", "t") and arm["limits"][1].tolist() == [None, None]
     r = AK.arm_fk(arm, [0.25, H])
     assert r["tip"][:3, 3] == pytest.approx([0, 1.25, 1], abs=1e-15)
     assert r["joint_axes"] == pytest.approx(np.array([[0, 1, 0], [0, 1, 0]]), abs=1e-15)

@@ -286,7 +286,7 @@ def arm_path(arm: dict, points_m, direction, *, rolls: int = 24, tip_speed_m_s: 
     whose range goes further (a cable drum of +-10 turns, or a range open on one side) ``turns_capped`` (n) is then True: the
     answer is valid, yet one with less motion, or one at all where ``ok`` is False, may lie beyond. False = nothing was cut.
     """
-    _check_arm(arm)
+    arm = _check_arm(arm)
     P = _finite("points_m", points_m)
     if P.ndim != 2 or P.shape[1] != 3 or len(P) < 2:
         raise ValueError("points_m must be (N, 3) with at least 2 points, got %s" % (P.shape,))
@@ -419,7 +419,8 @@ def arm_path_error(arm: dict, q_rad, points_m, *, pen_down=None, paper_pose=None
     and ``tip_m`` (N - 1, ``between`` + 1, 3: the drawn line, step by step). Bending, backlash and calibration of a real
     arm are not in it.
     """
-    q, one = _check_q(_check_arm(arm), q_rad)
+    arm = _check_arm(arm)
+    q, one = _check_q(arm, q_rad)
     P = _finite("points_m", points_m)
     if one or P.shape != (len(q), 3) or len(q) < 2:
         raise ValueError("q_rad must be (N, n) and points_m (N, 3) with the same N of at least 2")
@@ -513,7 +514,8 @@ def arm_clearance(arm: dict, q_rad, *, floor_z_m=None, sheet_pose=None, sheet_si
     they are compared all the same, and ``notes`` says so. A coarse look with rounded rod ends, tested only at the given rows: no cables, no
     gripper, no other object. It does not replace the collision check of the real cell.
     """
-    q = _check_q(_check_arm(arm), q_rad)[0]
+    arm = _check_arm(arm)
+    q = _check_q(arm, q_rad)[0]
     r_tool = _positive("tool_radius_m", tool_radius_m)
     if not len(q):
         raise ValueError("arm_clearance: q_rad has no rows")
