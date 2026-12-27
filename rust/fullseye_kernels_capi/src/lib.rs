@@ -8,7 +8,7 @@
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
-use fullseye_kernels::{camera, flight, raster, regions, Error};
+use fullseye_kernels::{camera, edges, flight, raster, regions, shown, Error};
 
 /// The function did its work.
 pub const FSK_OK: i32 = 0;
@@ -406,5 +406,115 @@ pub unsafe extern "C" fn fsk_run_shapes(
         let shapes = regions::measure_runs(&runs, sides.0, sides.1, &mut || true).map_err(code)?;
         // SAFETY: as above.
         unsafe { give(&shapes, capacity, integers, reals, found) }
+    })
+}
+
+/// The strongest edge on each of `count` lines across a contour in a picture of height * width values.
+///
+/// `lines`, 4 a line: row and column of its centre, and its direction (row, column; length 1). Samples lie at -half..half
+/// pixels. `weights`: smoothing along the line, symmetric, an odd number of them; `weight_count` 0 for none.
+/// `out`, 3 a line: row, column and grey difference of the edge; not-a-number where there is none.
+///
+/// # Safety
+/// Every pointer is null or valid for the stated number of values, and the output overlaps nothing.
+#[no_mangle]
+pub unsafe extern "C" fn fsk_line_edges(
+    image: *const f64,
+    height: i64,
+    width: i64,
+    count: i64,
+    lines: *const f64,
+    half: i64,
+    weight_count: i64,
+    weights: *const f64,
+    out: *mut f64,
+) -> i32 {
+    finish(|| {
+        // SAFETY: the sizes are those that the caller promises.
+        let (image, lines, weights, out) = unsafe {
+            let image = input(image, size(&[height, width])?)?;
+            let weights = input(weights, size(&[weight_count])?)?;
+            (
+                image,
+                input(lines, size(&[count, 4])?)?,
+                weights,
+                output(out, size(&[count, 3])?)?,
+            )
+        };
+        let search = edges::Search {
+            half: size(&[half])?,
+            weights,
+        };
+        let sides = (size(&[height])?, size(&[width])?);
+        edges::find(image, sides, lines, &search, out, &mut || true).map_err(code)
+    })
+}
+
+/// Stretches the values low..high to the bytes 0..255 (half to even); not-a-number and infinite give 0.
+///
+/// # Safety
+/// Both pointers are null or valid for n values, and do not overlap.
+#[no_mangle]
+pub unsafe extern "C" fn fsk_stretch_f32(
+    values: *const f32,
+    n: i64,
+    low: f64,
+    high: f64,
+    out: *mut u8,
+) -> i32 {
+    finish(|| {
+        // SAFETY: the sizes are those that the caller promises.
+        let (values, out) = unsafe { (input(values, size(&[n])?)?, output(out, size(&[n])?)?) };
+        shown::stretch(values, low, high, out).map_err(code)
+    })
+}
+
+/// As fsk_stretch_f32 for double values.
+///
+/// # Safety
+/// Both pointers are null or valid for n values, and do not overlap.
+#[no_mangle]
+pub unsafe extern "C" fn fsk_stretch_f64(
+    values: *const f64,
+    n: i64,
+    low: f64,
+    high: f64,
+    out: *mut u8,
+) -> i32 {
+    finish(|| {
+        // SAFETY: the sizes are those that the caller promises.
+        let (values, out) = unsafe { (input(values, size(&[n])?)?, output(out, size(&[n])?)?) };
+        shown::stretch(values, low, high, out).map_err(code)
+    })
+}
+
+/// Red, green and blue (3 * n bytes) for n labels: 0 and below take the first of the `colours` (3 bytes each), the
+/// others go round the rest.
+///
+/// # Safety
+/// Every pointer is null or valid for the stated number of values, and the output overlaps nothing.
+#[no_mangle]
+pub unsafe extern "C" fn fsk_paint_labels(
+    labels: *const i32,
+    n: i64,
+    colours: *const u8,
+    colour_count: i64,
+    out: *mut u8,
+) -> i32 {
+    finish(|| {
+        // SAFETY: the sizes are those that the caller promises.
+        let (labels, colours, out) = unsafe {
+            let colours = input(colours, size(&[colour_count, 3])?)?;
+            (
+                input(labels, size(&[n])?)?,
+                colours,
+                output(out, size(&[n, 3])?)?,
+            )
+        };
+        let table: Vec<[u8; 3]> = colours
+            .chunks_exact(3)
+            .map(|c| [c[0], c[1], c[2]])
+            .collect();
+        shown::paint_labels(labels, &table, out).map_err(code)
     })
 }

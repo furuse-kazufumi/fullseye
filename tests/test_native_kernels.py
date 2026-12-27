@@ -9,6 +9,7 @@ import pytest
 import ballistics
 import blob2d
 import calib_lm
+import metrology
 import native_filters
 import native_gate
 import native_kernels
@@ -420,6 +421,100 @@ def test_runs_that_the_kernel_refuses(monkeypatch):
         assert native_kernels.try_run_shapes(*bad, (4, 6)) is None, bad
 
 
+# ------------------------------------------------------------------ edges on lines, pictures as bytes
+
+@needs_core
+def test_edges_of_a_metrology_model(monkeypatch):
+    rng = np.random.default_rng(6)
+    y, x = np.mgrid[:120, :150]
+    disc = (np.hypot(y - 60.0, x - 70.0) < 30) * 0.7 + 0.1
+    pictures = [disc, np.round(disc * 255) / 255, disc + rng.normal(0, 0.05, disc.shape), np.asfortranarray(disc),
+                np.zeros_like(disc), rng.random((3, 4)), x / 149.0, (x // 5 % 2).astype(float)]
+    for picture in pictures:
+        for half, sigma in ((6.0, 1.0), (4.2, 0.0), (12, 2.5), (1, 0.05), (3, 8.0)):
+            model = metrology.create_metrology_model()
+            metrology.add_metrology_object_circle_measure(model, 60, 70, 30, n=24)
+            metrology.add_metrology_object_line_measure(model, 0, 10, 0, 140, n=9)               # leaves the picture
+            metrology.add_metrology_object_rectangle2_measure(model, 60, 70, 0.3, 28, 22, n=16)
+            call = lambda p=picture, m=model, h=half, s=sigma: metrology.apply_metrology_model(  # noqa: E731
+                m, p, measure_length=h, sigma=s, threshold=0.02)
+            got, route, want, _ = _both(monkeypatch, call)
+            assert route == "native"
+            for g, w in zip(got, want, strict=True):
+                assert g.keys() == w.keys()
+                np.testing.assert_array_equal(g["edge_points"], w["edge_points"])                # the same bits
+                np.testing.assert_array_equal(g["amplitudes"], w["amplitudes"])
+
+
+@needs_core
+def test_metrology_inputs_that_python_keeps(monkeypatch):
+    model = metrology.create_metrology_model()
+    metrology.add_metrology_object_circle_measure(model, 10, 10, 5)
+    bad = np.zeros((20, 20))
+    bad[10, 14:] = np.nan
+    good = (np.mgrid[:20, :20][1] > 9) * 1.0
+    for picture, half, sigma in ((bad, 6.0, 1.0), (good, np.nan, 1.0), (good, 0.0, 1.0), (good, 6.0, np.nan), (good, -2.0, 1.0)):
+        got, _, want, _ = _both(monkeypatch, lambda p=picture, h=half, s=sigma: metrology.apply_metrology_model(
+            model, p, measure_length=h, sigma=s))
+        if isinstance(want, tuple):
+            assert got == want
+        else:
+            np.testing.assert_array_equal(got[0]["edge_points"], want[0]["edge_points"])
+
+
+@needs_core
+def test_pictures_as_bytes(monkeypatch):
+    pytest.importorskip("PySide6")
+    from fullseye_view_widget import eight_bit
+    rng = np.random.default_rng(1)
+    special = [np.nan, np.inf, -np.inf, 0.0, -0.0, 1e300, -1e300, 0.5, 2.5, 254.5]
+    for kind in (np.uint8, np.int8, np.uint16, np.int16, np.int32, np.uint32, np.int64, np.float32, np.float64, np.uint64, np.float16, bool):
+        for shape in ((70, 90), (40, 41, 3), (40, 41, 4), (3, 5)):
+            a = rng.normal(100, 90, shape)
+            if np.dtype(kind).kind == "f":
+                with np.errstate(over="ignore"):
+                    a.reshape(-1)[:len(special)] = special
+                    a = a.astype(kind)
+            else:
+                a = np.abs(a).astype(kind) if np.dtype(kind).kind in "ub" else a.astype(np.int64).astype(kind)
+            for low, high in ((0.0, 1.0), (0.0, 255.0), (-20.0, 180.3), (7.0, 7.0), (50.0, 3.0), (0.0, 1e-35), (0, 510)):
+                for form in (a, a[::-1], np.asfortranarray(a)):
+                    meta = {"low": low, "high": high}
+                    got, route, want, _ = _both(monkeypatch, lambda p=form, m=meta: eight_bit(p, m))
+                    assert got.dtype == want.dtype and np.array_equal(got, want), (kind, shape, low, high)
+    big = rng.normal(0.5, 0.4, (300, 300))
+    assert _both(monkeypatch, lambda: eight_bit(big, {"low": 0, "high": 1}))[1] == "native"
+
+
+@needs_core
+def test_label_pictures_as_colours(monkeypatch):
+    pytest.importorskip("PySide6")
+    from fullseye_view_widget import eight_bit
+    rng = np.random.default_rng(1)
+    for kind in (np.uint8, np.uint16, np.int32, np.int64, np.uint32, np.uint64, np.int8):
+        info = np.iinfo(kind)
+        a = rng.integers(0, 5000, (80, 90)).astype(kind)
+        a[0, :6] = [0, 1, info.max, info.min, 3, 2]
+        for form in (a, a[:, ::-1]):
+            got, route, want, _ = _both(monkeypatch, lambda p=form: eight_bit(p, {"labels": True}))
+            assert got.dtype == want.dtype and np.array_equal(got, want), kind
+            assert route == ("python" if kind in (np.uint64, np.int8) else "native")
+
+
+@needs_core
+def test_arrays_that_lie_column_after_column_are_refused():
+    """rust-numpy gives the values of such an array as well, but in the other order."""
+    import fullseye_native as core
+    a = np.asfortranarray(np.arange(12, dtype=np.int32).reshape(3, 4))
+    with pytest.raises(ValueError, match="row after row"):
+        core.label_shapes(a, 11, None)
+    lens, points = (0.0,) * 5, np.ones((3, 3))
+    with pytest.raises(ValueError, match="row after row"):
+        core.project_points((1.0,) * 5, lens, points * [1, 2, 3], np.empty((3, 2), order="F"), None)
+    with pytest.raises(ValueError, match="row after row"):
+        core.project_points((1.0,) * 5, lens, np.asfortranarray(points), np.empty((3, 2)), None)
+
+
 # ------------------------------------------------------------------ without the core
 
 def test_without_a_core_python_runs_and_the_reason_is_recorded(monkeypatch):
@@ -588,3 +683,37 @@ def test_c_shapes_of_regions(monkeypatch):
     call = lambda k: lib.fsk_run_shapes(long(3), *map(ptr, runs), long(4), long(k), long(2), ptr(whole), ptr(real), ptr(found))  # noqa: E731
     whole, real = np.empty((2, 9), np.int64), np.empty((2, 10))
     assert call(6) == 0 and whole[:, 5].tolist() == [4, 4] and call(5) == -3
+
+
+@needs_core
+def test_c_edges_and_bytes(monkeypatch):
+    """The C entries against the Python entries of the same kernels, which are compared with Python above."""
+    import ctypes
+    import os
+    path = os.environ.get("FULLSEYE_KERNELS_LIB")
+    if not path:
+        pytest.skip("FULLSEYE_KERNELS_LIB is not set")
+    monkeypatch.setenv("FULLSEYE_KERNELS_BACKEND", "native")
+    lib, long, real = ctypes.CDLL(path), ctypes.c_int64, ctypes.c_double
+    ptr = lambda x: x.ctypes.data_as(ctypes.c_void_p)  # noqa: E731
+    rng = np.random.default_rng(3)
+    image = np.hypot(*np.mgrid[-30:30, -40:40]).clip(15, 25) / 25
+    angle = rng.uniform(0, 6, 20)
+    normals = np.column_stack([np.sin(angle), np.cos(angle)])
+    centres = [30, 40] + 20 * normals
+    want = native_kernels.try_line_edges(image, centres, normals, 6, 0.0)
+    out, none = np.empty((20, 3)), np.empty(0)
+    lines = np.column_stack([centres, normals])
+    assert lib.fsk_line_edges(ptr(image), long(60), long(80), long(20), ptr(lines), long(6), long(0), ptr(none), ptr(out)) == 0
+    assert np.isfinite(want).all()
+    np.testing.assert_array_equal(out, want)
+    assert lib.fsk_line_edges(ptr(image), long(60), long(80), long(20), ptr(lines), long(1 << 40), long(0), ptr(none), ptr(out)) == -2
+    for kind, function in ((np.float32, lib.fsk_stretch_f32), (np.float64, lib.fsk_stretch_f64)):
+        values, shown = rng.normal(0.5, 0.5, 5000).astype(kind), np.empty(5000, np.uint8)
+        assert function(ptr(values), long(5000), real(0.1), real(0.8), ptr(shown)) == 0
+        np.testing.assert_array_equal(shown, native_kernels.try_stretch_bytes(values, 0.1, 0.8))
+    labels, table = rng.integers(-2, 90, 5000).astype(np.int32), rng.integers(0, 256, (7, 3)).astype(np.uint8)
+    shown = np.empty((5000, 3), np.uint8)
+    assert lib.fsk_paint_labels(ptr(labels), long(5000), ptr(table), long(7), ptr(shown)) == 0
+    np.testing.assert_array_equal(shown, native_kernels.try_paint_labels(labels, table))
+    assert lib.fsk_paint_labels(ptr(labels), long(5000), ptr(table), long(1), ptr(shown)) == -2

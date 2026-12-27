@@ -6,10 +6,12 @@
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
-use fullseye_kernels::{camera, flight, raster, regions, Error};
+use fullseye_kernels::{camera, edges, flight, raster, regions, shown, Error};
+use numpy::ndarray::Dimension;
 use numpy::{
-    PyArray1, PyArray2, PyArrayMethods, PyReadonlyArray1, PyReadonlyArray2, PyReadwriteArray1,
-    PyReadwriteArray2, PyReadwriteArray3, PyUntypedArrayMethods,
+    Element, PyArray1, PyArray2, PyArrayMethods, PyReadonlyArray, PyReadonlyArray1,
+    PyReadonlyArray2, PyReadwriteArray, PyReadwriteArray1, PyReadwriteArray2, PyReadwriteArray3,
+    PyUntypedArrayMethods,
 };
 use pyo3::exceptions::{PyRuntimeError, PyValueError};
 use pyo3::prelude::*;
@@ -58,23 +60,23 @@ fn raster_mesh(
 ) -> PyResult<()> {
     let (height, width) = (zbuf.shape()[0], zbuf.shape()[1]);
     let mesh = raster::Mesh {
-        faces: faces.as_slice()?,
-        u: u.as_slice()?,
-        v: v.as_slice()?,
-        depth: depth.as_slice()?,
-        normals: face_normals.as_slice()?,
+        faces: faces.rows()?,
+        u: u.rows()?,
+        v: v.rows()?,
+        depth: depth.rows()?,
+        normals: face_normals.rows()?,
     };
     let attributes = match (face.as_mut(), bary.as_mut()) {
-        (Some(f), Some(b)) => Some((f.as_slice_mut()?, b.as_slice_mut()?)),
+        (Some(f), Some(b)) => Some((f.rows_mut()?, b.rows_mut()?)),
         (None, None) => None,
         _ => return Err(PyValueError::new_err("face and bary go together")),
     };
     let mut target = raster::Target {
         width,
         height,
-        depth: zbuf.as_slice_mut()?,
-        silhouette: silhouette.as_slice_mut()?,
-        normals: normals.as_slice_mut()?,
+        depth: zbuf.rows_mut()?,
+        silhouette: silhouette.rows_mut()?,
+        normals: normals.rows_mut()?,
         attributes,
     };
     run(py, move |go_on| {
@@ -128,10 +130,10 @@ fn ball_flight(
     let views = match path.as_mut() {
         None => None,
         Some((p, v, w)) => {
-            let w = w.as_mut().map(|w| w.as_slice_mut()).transpose()?;
+            let w = w.as_mut().map(|w| w.rows_mut()).transpose()?;
             Some(flight::Path {
-                p: p.as_slice_mut()?,
-                v: v.as_slice_mut()?,
+                p: p.rows_mut()?,
+                v: v.rows_mut()?,
                 w,
             })
         }
@@ -167,12 +169,12 @@ fn project_points(
         None => None,
         Some((i, d, p)) => Some(camera::Jacobians {
             intrinsic_count: i.shape()[2],
-            intrinsics: i.as_slice_mut()?,
-            distortion: d.as_slice_mut()?,
-            point: p.as_slice_mut()?,
+            intrinsics: i.rows_mut()?,
+            distortion: d.rows_mut()?,
+            point: p.rows_mut()?,
         }),
     };
-    let (points, uv) = (points.as_slice()?, uv.as_slice_mut()?);
+    let (points, uv) = (points.rows()?, uv.rows_mut()?);
     run(py, move |_| camera::project(&camera, points, uv, views))
 }
 
@@ -188,10 +190,7 @@ fn undistort_points(
     y: PyReadwriteArray1<'_, f64>,
 ) -> PyResult<()> {
     let (mut x, mut y) = (x, y);
-    let (from, to) = (
-        (xd.as_slice()?, yd.as_slice()?),
-        (x.as_slice_mut()?, y.as_slice_mut()?),
-    );
+    let (from, to) = ((xd.rows()?, yd.rows()?), (x.rows_mut()?, y.rows_mut()?));
     run(py, move |go_on| {
         camera::undistort(&distortion, iterations, from, to, go_on)
     })
@@ -225,8 +224,8 @@ fn calibration_residuals(
         .collect();
     let (mut residuals, mut jacobian) = (residuals, jacobian);
     let problem = camera::Calibration {
-        board: board.as_slice()?,
-        seen: seen.as_slice()?,
+        board: board.rows()?,
+        seen: seen.rows()?,
         cameras: &cameras,
         poses: &poses,
         relative: relative.map(|(r, t)| camera::Pose { r, t }),
@@ -241,9 +240,43 @@ fn calibration_residuals(
             "the Jacobian has another number of columns",
         ));
     }
-    let r = residuals.as_slice_mut()?;
-    let j = jacobian.as_mut().map(|j| j.as_slice_mut()).transpose()?;
+    let r = residuals.rows_mut()?;
+    let j = jacobian.as_mut().map(|j| j.rows_mut()).transpose()?;
     run(py, move |go_on| problem.residuals(r, j, go_on))
+}
+
+/// The values of an array, row after row. `as_slice` of numpy also gives those of an array that lies column after column,
+/// in that order; here such an array is refused.
+trait Rows<T> {
+    fn rows(&self) -> PyResult<&[T]>;
+}
+
+trait RowsMut<T> {
+    fn rows_mut(&mut self) -> PyResult<&mut [T]>;
+}
+
+fn row_after_row(yes: bool) -> PyResult<()> {
+    if yes {
+        Ok(())
+    } else {
+        Err(PyValueError::new_err(
+            "the array does not lie row after row",
+        ))
+    }
+}
+
+impl<T: Element, D: Dimension> Rows<T> for PyReadonlyArray<'_, T, D> {
+    fn rows(&self) -> PyResult<&[T]> {
+        row_after_row(self.is_c_contiguous())?;
+        Ok(self.as_slice()?)
+    }
+}
+
+impl<T: Element, D: Dimension> RowsMut<T> for PyReadwriteArray<'_, T, D> {
+    fn rows_mut(&mut self) -> PyResult<&mut [T]> {
+        row_after_row(self.is_c_contiguous())?;
+        Ok(self.as_slice_mut()?)
+    }
 }
 
 type Table<'py> = (Bound<'py, PyArray2<i64>>, Bound<'py, PyArray2<f64>>);
@@ -269,8 +302,8 @@ fn label_shapes<'py>(
     wanted: Option<PyReadonlyArray1<'py, bool>>,
 ) -> PyResult<Table<'py>> {
     let (height, width) = (labels.shape()[0], labels.shape()[1]);
-    let pixels = labels.as_slice()?;
-    let wanted = wanted.as_ref().map(|w| w.as_slice()).transpose()?;
+    let pixels = labels.rows()?;
+    let wanted = wanted.as_ref().map(|w| w.rows()).transpose()?;
     let mut shapes = Vec::new();
     let out = &mut shapes;
     run(py, move |go_on| {
@@ -310,10 +343,10 @@ fn shapes_of<'py, T: numpy::Element + Copy + Into<i64> + Sync>(
     size: (usize, usize),
 ) -> PyResult<Table<'py>> {
     let runs = regions::Runs {
-        region: region.as_slice()?,
-        row: row.as_slice()?,
-        start: start.as_slice()?,
-        end: end.as_slice()?,
+        region: region.rows()?,
+        row: row.rows()?,
+        start: start.rows()?,
+        end: end.rows()?,
     };
     let mut shapes = Vec::new();
     let out = &mut shapes;
@@ -322,6 +355,70 @@ fn shapes_of<'py, T: numpy::Element + Copy + Into<i64> + Sync>(
         Ok(())
     })?;
     table(py, &shapes)
+}
+
+/// `metrology.apply_metrology_model`: the strongest edge on each line (row, column, direction) of `lines`.
+#[pyfunction]
+fn line_edges(
+    py: Python<'_>,
+    image: PyReadonlyArray2<'_, f64>,
+    lines: PyReadonlyArray2<'_, f64>,
+    half: usize,
+    weights: PyReadonlyArray1<'_, f64>,
+    out: PyReadwriteArray2<'_, f64>,
+) -> PyResult<()> {
+    let mut out = out;
+    let size = (image.shape()[0], image.shape()[1]);
+    let search = edges::Search {
+        half,
+        weights: weights.rows()?,
+    };
+    let (image, lines, out) = (image.rows()?, lines.rows()?, out.rows_mut()?);
+    run(py, move |go_on| {
+        edges::find(image, size, lines, &search, out, go_on)
+    })
+}
+
+macro_rules! by_type {
+    ($array:expr, $error:expr, [$($kind:ty),*], $values:ident => $work:expr) => {
+        $(if let Ok(array) = $array.cast::<PyArray1<$kind>>() {
+            let array = array.readonly();
+            let $values = array.rows()?;
+            return $work;
+        })*
+        return Err(PyValueError::new_err($error))
+    };
+}
+
+/// The values `low..high` as bytes 0..255; `values` is flat.
+#[pyfunction]
+fn stretch_bytes(
+    py: Python<'_>,
+    values: &Bound<'_, PyAny>,
+    low: f64,
+    high: f64,
+    out: PyReadwriteArray1<'_, u8>,
+) -> PyResult<()> {
+    let mut out = out;
+    let out = out.rows_mut()?;
+    by_type!(values, "this type of pixel has no kernel", [u8, f32, f64, u16, i16, i32, i64, i8, u32], values => {
+        run(py, move |_| shown::stretch(values, low, high, out))
+    });
+}
+
+/// The colour of each label from a table of (red, green, blue); `labels` is flat.
+#[pyfunction]
+fn paint_labels(
+    py: Python<'_>,
+    labels: &Bound<'_, PyAny>,
+    table: Vec<[u8; 3]>,
+    out: PyReadwriteArray1<'_, u8>,
+) -> PyResult<()> {
+    let mut out = out;
+    let out = out.rows_mut()?;
+    by_type!(labels, "this type of label has no kernel", [i32, i64, u8, u16, i16, u32], labels => {
+        run(py, move |_| shown::paint_labels(labels, &table, out))
+    });
 }
 
 /// Adds the kernels and the tuple of their names, `KERNELS`.
@@ -333,6 +430,9 @@ pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(calibration_residuals, m)?)?;
     m.add_function(wrap_pyfunction!(label_shapes, m)?)?;
     m.add_function(wrap_pyfunction!(run_shapes, m)?)?;
+    m.add_function(wrap_pyfunction!(line_edges, m)?)?;
+    m.add_function(wrap_pyfunction!(stretch_bytes, m)?)?;
+    m.add_function(wrap_pyfunction!(paint_labels, m)?)?;
     m.add(
         "KERNELS",
         (
@@ -343,6 +443,9 @@ pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
             "calibration_residuals",
             "label_shapes",
             "run_shapes",
+            "line_edges",
+            "stretch_bytes",
+            "paint_labels",
         ),
     )
 }

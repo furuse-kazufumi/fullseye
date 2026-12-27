@@ -27,6 +27,9 @@ MIN_WORK = {
     "calibration_residuals": 1,  # observed points
     "label_shapes": 1,         # pixels
     "run_shapes": 1,           # runs
+    "line_edges": 1,           # lines
+    "stretch_bytes": 4096,     # values
+    "paint_labels": 4096,      # pixels
 }
 
 
@@ -216,6 +219,43 @@ def try_run_shapes(region, row, start, end, shape):
     return table if used else None
 
 
-__all__ = ["MIN_WORK", "ON_REQUEST", "try_ball_flight", "try_calibration_residuals", "try_label_shapes",
+def try_line_edges(image, centres, normals, half, sigma):
+    """``metrology._edge_on_profile`` for many lines: (n, 3) with row, column and grey difference, nan where there is no edge."""
+    function, mode = _kernel("line_edges", len(centres))
+    if function is None or not (math.isfinite(half) and math.isfinite(sigma)):
+        return None
+    weights = np.zeros(0)
+    if sigma > 0:                                                # as scipy.ndimage.gaussian_filter1d
+        x = np.arange(-int(4.0 * sigma + 0.5), int(4.0 * sigma + 0.5) + 1)
+        weights = np.exp(-0.5 / (sigma * sigma) * x ** 2)
+        weights = weights / weights.sum()
+    lines = np.column_stack([np.asarray(centres, np.float64), np.asarray(normals, np.float64)])
+    out = np.empty((len(lines), 3))
+    used, _ = _run("line_edges", function, mode, np.ascontiguousarray(image),
+                   np.ascontiguousarray(lines), max(0, math.ceil(half)), weights, out)
+    return out if used else None
+
+
+def try_stretch_bytes(values, low, high):
+    """``rint((values - low) * 255 / (high - low))`` as uint8, 0 for nan and infinite; float64 for types of 4 bytes and more but float32."""
+    function, mode = _kernel("stretch_bytes", values.size)
+    if function is None:
+        return None
+    out = np.empty(values.shape, np.uint8)
+    used, _ = _run("stretch_bytes", function, mode, np.ascontiguousarray(values).reshape(-1), low, high, out.reshape(-1))
+    return out if used else None
+
+
+def try_paint_labels(labels, table):
+    """``table[(label - 1) % (len(table) - 1) + 1]`` for each label, the first colour for 0 and below."""
+    function, mode = _kernel("paint_labels", labels.size)
+    if function is None:
+        return None
+    out = np.empty((*labels.shape, 3), np.uint8)
+    used, _ = _run("paint_labels", function, mode, np.ascontiguousarray(labels).reshape(-1), table.tolist(), out.reshape(-1))
+    return out if used else None
+
+
+__all__ = ["MIN_WORK", "ON_REQUEST", "try_ball_flight", "try_calibration_residuals", "try_label_shapes", "try_line_edges", "try_paint_labels",
            "try_project_points",
-           "try_raster_mesh", "try_run_shapes", "try_undistort_points"]
+           "try_raster_mesh", "try_run_shapes", "try_stretch_bytes", "try_undistort_points"]

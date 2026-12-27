@@ -9,9 +9,11 @@
 #![warn(missing_docs)]
 
 pub mod camera;
+pub mod edges;
 pub mod flight;
 pub mod raster;
 pub mod regions;
+pub mod shown;
 
 use std::fmt;
 

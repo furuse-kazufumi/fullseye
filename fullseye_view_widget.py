@@ -278,11 +278,15 @@ def _label_colours(count=1024):
 
 def eight_bit(array, meta):
     """(H, W) or (H, W, 3 or 4) uint8 as shown, from the numbers and ``low`` / ``high`` of the item."""
+    import native_kernels                                        # here: it takes 25 ms, and a window of text never needs it
     if meta.get("colours") and array.ndim == 2:
         from fullseye_view_colours import coloured
         return coloured(array, meta["colours"])
     if meta.get("labels") and array.ndim == 2:
         table = _label_colours()
+        done = native_kernels.try_paint_labels(array, table)
+        if done is not None:
+            return done
         numbers = array.astype(np.int64)
         return table[np.where(numbers > 0, (numbers - 1) % (len(table) - 1) + 1, 0)]
     low, high = float(meta.get("low", 0)), float(meta.get("high", 255))
@@ -293,6 +297,10 @@ def eight_bit(array, meta):
     factor = 255.0 / (high - low) if high > low else 0.0
     precise = np.float64 if array.dtype.itemsize >= 4 and array.dtype != np.float32 else np.float32
     extreme = high > low and not 1e-30 < high - low < 1e30       # the difference itself would be too large (or too small) for the type
+    if not extreme and not (array.ndim == 3 and array.shape[2] == 4):
+        done = native_kernels.try_stretch_bytes(array, low, high)
+        if done is not None:
+            return done
     full = meta.get("alpha")
     if array.ndim == 3 and array.shape[2] == 4 and full is None:
         from fullseye_view_source import full_alpha

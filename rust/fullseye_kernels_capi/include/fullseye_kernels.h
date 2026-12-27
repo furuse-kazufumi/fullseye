@@ -130,6 +130,55 @@ int32_t fsk_run_shapes(
     double *reals,
     int64_t *found);
 
+/* The strongest edge on each of count lines across a contour in a picture of height * width values.
+ *
+ * lines, 4 a line: row and column of its centre, and its direction (row, column; length 1). Samples lie at -half..half
+ * pixels. weights: smoothing along the line, symmetric, an odd number of them; weight_count 0 for none.
+ * out, 3 a line: row, column and grey difference of the edge; not-a-number where there is none.
+ *
+ * Every pointer is null or valid for the stated number of values, and the output overlaps nothing. */
+int32_t fsk_line_edges(
+    const double *image,
+    int64_t height,
+    int64_t width,
+    int64_t count,
+    const double *lines,
+    int64_t half,
+    int64_t weight_count,
+    const double *weights,
+    double *out);
+
+/* Stretches the values low..high to the bytes 0..255 (half to even); not-a-number and infinite give 0.
+ *
+ * Both pointers are null or valid for n values, and do not overlap. */
+int32_t fsk_stretch_f32(
+    const float *values,
+    int64_t n,
+    double low,
+    double high,
+    uint8_t *out);
+
+/* As fsk_stretch_f32 for double values.
+ *
+ * Both pointers are null or valid for n values, and do not overlap. */
+int32_t fsk_stretch_f64(
+    const double *values,
+    int64_t n,
+    double low,
+    double high,
+    uint8_t *out);
+
+/* Red, green and blue (3 * n bytes) for n labels: 0 and below take the first of the colours (3 bytes each), the
+ * others go round the rest.
+ *
+ * Every pointer is null or valid for the stated number of values, and the output overlaps nothing. */
+int32_t fsk_paint_labels(
+    const int32_t *labels,
+    int64_t n,
+    const uint8_t *colours,
+    int64_t colour_count,
+    uint8_t *out);
+
 #ifdef __cplusplus
 }
 #endif
