@@ -1,4 +1,4 @@
-"""The operators of 1.3.6 answer a request in everyday words, and a question about 3-D files does not fail."""
+"""The operators of 1.3.6 and 1.3.7 answer a request in everyday words, and a question about 3-D files does not fail."""
 import json
 import os
 
@@ -7,8 +7,10 @@ import pytest
 import fullseye
 import fullseye_view_words
 
-with open(os.path.join(os.path.dirname(__file__), "data", "search_words_new_ops_136.json"), encoding="utf-8") as _fh:
-    ASKED = json.load(_fh)["asked"]
+ASKED = []
+for _name in ("search_words_new_ops_136.json", "search_words_new_ops_137.json"):
+    with open(os.path.join(os.path.dirname(__file__), "data", _name), encoding="utf-8") as _fh:
+        ASKED += json.load(_fh)["asked"]
 
 
 @pytest.mark.parametrize("row", ASKED, ids=lambda row: "%s-%s" % (row["lang"], row["ops"][0]))
@@ -40,6 +42,7 @@ def test_every_door_of_the_windows_has_a_next_tool(monkeypatch):
 
 
 @pytest.mark.parametrize("q", ["blur the image with a gaussian filter", "画像をぼかす", "scan a barcode", "rotate the image by 90 degrees",
+                               "find the joint between two plates", "place a robot camera", "良品の画像と比べて違いを見つける", "写真の文字の線の太さ", "不良品を数える",
                                "detect edges", "エッジを検出する", "remove noise", "画像のノイズを取りたい", "find circles", "stereo depth"])
 def test_general_requests_name_no_task_of_the_new_data(q):
     from fullseye import taskwords

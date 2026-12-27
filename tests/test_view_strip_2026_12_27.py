@@ -8,7 +8,7 @@ from test_view_buttons_side_2026_12_27 import pick
 
 FACTS = ("(lambda s: [s.lines, s.gridSize().height(), s.height(), s.width(), s.fontMetrics().lineSpacing(), [s.item(i).text() for i in range(s.count())], "
          "[s.visualItemRect(s.item(i)).height() for i in range(s.count())]])(windows[1].strip)")
-LONG = "a very long name of a step a=0.%d b=0.5"
+LONG = "a very long name of a step a=0.5 b=0.%d"
 
 
 def show(label, n=0):
@@ -27,12 +27,12 @@ def test_as_high_as_the_longest_label(person, side):  # noqa: F811
     show(LONG % 8, 4)
     lines, two, high, _, _, texts, rects = person.does(FACTS)
     assert lines == 2 and two == one + line and len(set(rects)) == 1 and (side == "left" or high == two + 4)
-    assert texts[2] != texts[3] and all(t.endswith("b=0.5") for t in texts[2:])                 # the ends that tell them apart are there
+    assert texts[2] != texts[3] and [t[-5:] for t in texts[2:]] == ["b=0.2", "b=0.8"]              # the ends that tell them apart are there
     show("three", 5)
     assert person.does(FACTS)[:2] == [2, two]                    # it does not jump back
     person.does("[windows[1].strip.add_result(QtGui.QIcon(), 'timed', '12 ms'), windows[1].strip.add_result(QtGui.QIcon(), %r, '12 ms')] and None" % (LONG % 3))
     lines, three, *_, texts, _ = person.does(FACTS)
-    assert lines == 3 and three == two + line and texts[-1].endswith("b=0.5\n12 ms")
+    assert lines == 3 and three == two + line and texts[-1].endswith("b=0.3\n12 ms")
     assert person.does("(lambda s: [s.clear(), s.add_result(QtGui.QIcon(), 'new'), s.lines, s.gridSize().height()][2:])(windows[1].strip)") == [1, one]
 
 

@@ -467,6 +467,8 @@ The target of Fullseye in the title bar and in the task bar gets a red arrow whi
   first five for 79 (53 before), in English 27 of 40 (9 before). Key words ("strain measurement") are answered as before.
 - A question that names a purpose (measure, detect, ...) folded the text of every operator again each time. It is done once per process:
   "measure the width of a scratch" takes 0.04 s from the second question on, 0.66 s before. The answers are the same.
+- Requests in everyday words reach the 27 new operators (robot arm, coordinate frames, MT method, text as pen strokes), in English, Japanese,
+  Chinese, Korean and German. The answers to the 111 questions of `tools/op_search_bench.py` are as good as before.
 
 ## 1.3.6 — 2026-12-30
 
