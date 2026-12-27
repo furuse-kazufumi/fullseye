@@ -190,6 +190,18 @@ def _divergence(c, face_u, hs):
     return float(np.max(np.abs(div * there))) if there.any() else 0.0
 
 
+def _largest_near(a):
+    """The largest value within two cells along every axis (the reach of one step of the scheme)."""
+    for ax in range(a.ndim):
+        for _ in range(2):
+            b = a.copy()
+            lo, hi = _sl(a.ndim, ax, slice(0, -1)), _sl(a.ndim, ax, slice(1, None))
+            np.maximum(b[lo], a[hi], out=b[lo])
+            np.maximum(b[hi], a[lo], out=b[hi])
+            a = b
+    return a
+
+
 def _transport(op, nd, concentration, velocity_m_s, diffusivity_m2_s, cell_size_m, duration_s, source=None,
                boundary="closed", dt_s=None, n_frames=11):
     c0 = _array(concentration, "concentration", op)
@@ -261,13 +273,14 @@ def _transport(op, nd, concentration, velocity_m_s, diffusivity_m2_s, cell_size_
     sink = src is not None and src.min() < 0.0
     creep = math.sqrt(D / T) if T > 0.0 else 0.0       # about how fast smoke diffuses out through a side without wall
     count = None if src is None else _away_from(src != 0.0)
+    most = c.copy() if sink else None                  # the largest value each cell has held
     div = _divergence(c, face_u, hs)
     for i, tn in enumerate(times):
         span = tn - t
         if span > 0.0:
             k = max(1, int(math.ceil(span / dt * (1 - 1e-12)))) if math.isfinite(dt) else 1
             step = span / k
-            for _ in range(k):
+            for j in range(k):
                 budget = [0.0, 0.0]
                 power = float(np.sum(c * c))
                 r1 = _rate(c, cell_u, face_u, D, hs, src, closed, budget, count)
@@ -286,9 +299,14 @@ def _transport(op, nd, concentration, velocity_m_s, diffusivity_m2_s, cell_size_
                 c = 0.5 * (c + c1 + step * r2)
                 added += rate_src * step
                 steps += 1
-                if sink and c.min() < -1e-9 * max(c.max(), 1.0):
-                    raise ValueError("%s: the source takes away more than there is: the concentration goes below 0 after about "
-                                     "%.3g s; make the negative source weaker or shorter" % (op, t + span))
+                if sink:
+                    np.maximum(most, c, out=most)
+                    if c.min() < 0.0:
+                        # a cell is judged by what it has held itself; from its neighbours it gets rounding only
+                        near = _largest_near(most)
+                        if np.any(c < -(1e-9 * most + 4.0 * np.finfo(float).eps * (steps + 8) * near)):
+                            raise ValueError("%s: the source takes away more than there is: the concentration goes below 0 after "
+                                             "about %.3g s; make the negative source weaker or shorter" % (op, t + (j + 1) * step))
             t = tn
         frames[i] = c * scale
         mass[i] = float(c.sum()) * vol * scale
