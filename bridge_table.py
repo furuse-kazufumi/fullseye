@@ -32,7 +32,7 @@ _XLSX_ROWS = 1_048_575                                          # below the head
 _DATES = ("s", "ms", "us", "ns")                               # the steps of time that numpy and pandas share
 _OLD_KINDS = {"b": "bool", "i": "int64", "u": "uint64", "f": "float64", "U": "str"}      # how the first files named the types; they had no gap in a text
 _WHOLE = re.compile(r"[+-]?[0-9]+\Z")
-_TIME = re.compile(r"-?\d{4,}-\d\d-\d\d(?:[T ]\d\d:\d\d(?::\d\d(?:\.\d{1,9})?)?)?\Z")
+_TIME = re.compile(r"-?\d{4,}-\d\d-\d\d(?:[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?)?\Z")
 _WORDS = {"true": True, "false": False, "1": True, "0": False, "1.0": True, "0.0": False}
 _ESCAPE = re.compile("_(?=x[0-9A-Fa-f]{4}_)|[\x00-\x08\x0b-\x1f\ufffe\uffff]")      # what a workbook writes as _xHHHH_ (ECMA-376, ST_Xstring)
 _PLACES = "row and col are pixel centres, the first pixel is 0, rows go down; angles are counter-clockwise on the screen"
