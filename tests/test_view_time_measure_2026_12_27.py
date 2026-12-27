@@ -417,7 +417,8 @@ def test_command_line_and_json(plate, tmp_path):
     timing = json.loads(open(out + ".timing.json", encoding="utf-8").read())
     assert timing["compute"]["runs"] >= 7 and timing["limit"]["pass"] and {"start", "read", "whole"} <= timing["phases"].keys()
     lines = [line for line in done.stderr.splitlines() if line.startswith("time: ")]
-    assert len(lines) == 1 and times.text_ms(timing["compute"]["median"]) in lines[0]
+    median = timing["compute"]["median"]                              # rounded in the JSON, so its third digit may round the other way
+    assert len(lines) == 1 and any("median " + times.text_ms(median * k) in lines[0] for k in (1, 0.997, 1.003)), (median, lines)
 
 
 def test_the_command_saves_the_same_file_with_and_without_times(plate, tmp_path):
