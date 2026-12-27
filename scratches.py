@@ -551,7 +551,7 @@ def _is_step(at, sgn, width, contrast=0.0):
     beside the line: when neither side shows it, that background made it (it cut the corner of an edge)."""
     h = 0.5 * (width if width >= 2.0 else 2.0)
     asked = 0
-    for lo, hi in ((h + 1.5, h + 4.5), (h + 4.0, h + 9.0)):
+    for lo, hi in ((h + 1.5, h + 4.5), (h + 4.0, h + 9.0), (h + 8.0, h + 15.0)):
         d = _side_levels(at, sgn, lo, hi)
         d = d[np.isfinite(d).all(1)]
         if len(d) < 10:
@@ -565,8 +565,8 @@ def _is_step(at, sgn, width, contrast=0.0):
         p = np.array([q.mean(0) for q in np.array_split(d, 5)])
         full = np.maximum(p[:, 1 - weak], contrast)
         gap = full - p[:, weak]
-        if (np.count_nonzero(p[:, weak] < 0.35 * full) < 4
-                or gap.mean() < 4.0 * gap.std(ddof=1) / math.sqrt(5.0)):
+        # every piece says so, and alike: grains beside a scratch on a rough ground do neither
+        if not (p[:, weak] < 0.35 * full).all() or gap.mean() < 3.0 * gap.std(ddof=1):
             return False
     return asked > 0
 
@@ -789,7 +789,8 @@ def scratch_regions(image, false_per_image=0.1, *, polarity="dark", reference=No
       and ``note``;
     * ``score_z``: float32 image of the largest z (of the polarity asked; ``"both"``: the larger of the two);
     * ``threshold_z``: the threshold chosen;
-    * ``notes``: list of strings (streaks along one direction, a threshold that cannot be trusted);
+    * ``notes``: list of strings (streaks along one direction, a threshold that cannot be trusted, how many regions
+      were left out because they are the edge between two gray levels and not a scratch);
     * ``checked``: what was looked at.
     """
     op = "scratch_regions"

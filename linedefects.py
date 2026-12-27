@@ -35,7 +35,21 @@ groove. Gaps of up to 3 px (or a tenth of the length) are bridged onto pieces th
 error of an end is half the distance between where the depth crosses three quarters and a quarter of the median, plus
 half a step, and at least 1.5 px. The width is the full width at half depth of the mean profile; it includes the
 optical blur (a 3 px line reads about 3.2 px at a blur of 0.7 px) and is NaN under 2 px. Its error is the spread over
-5 pieces of the line with 0.25 px for the sampling, that of the depth the spread with 4 % for the background.
+5 pieces of the line with 0.25 px for the sampling and what the blur may have added, judged from the flanks of the
+profile; that of the depth the spread with 4 % for the background. ``contrast`` is the peak of the mean profile; its
+error holds what the blur may have taken off. Under 2 px the peak says little about the contrast: ``contrast_err`` is
+NaN there, ``depth_px`` stays good. ``ends_err_px`` is the error of each end, along and across together.
+
+What the error bars promise: for a line without "not settled" in its note, on a ground like the one measured below, the
+true value lies within one bar in 68 % of the cases or more and within two bars in 95 % or more. Measured on 180 drawn
+straight lines (1.5 to 20 px wide, 25 to 150 px long, any direction, blur 0 to 1.2 px, contrast 5 to 15 times the noise,
+on plain, blotchy and unevenly lit grounds). It does not hold on the textured grounds listed at the end.
+
+The centre of a mark 5 px wide or more is the middle between its two edges, and two lines beside each other are kept as
+two only when the image comes back toward the ground between them; a wide mark is one line. A line must have two sides:
+where the raw image returns to the ground on one side only, what was found is the edge between two gray levels (a part's
+step), and the region goes to ``other_regions`` with that ``reason``. Dark and light lines that cross are both read; a
+light rim beside a dark line (or the other way round) is not a line of its own.
 ``length_px`` is the distance between the ends (of a bent line too); ``straightness_px`` is the RMS distance of the
 centre from the fitted line, ``continuity`` the share of steps between the ends where the line is present and ``gaps``
 the number of breaks of 2 px or more.
@@ -50,8 +64,9 @@ then at least that stretch).
 
 A region is a line when it is at least ``min_length_px`` long and 3 times as long as it is wide (both as read
 again); other regions go to ``other_regions`` (a spot, a pit, a stain), with their centre, size and score.
-``region=`` limits where lines are looked for (a part's outline is a line too); ``false_per_image`` is then for
-the part inside. Lines wider than about 5 px (an opened crack) are measured up to ``max_width_px`` (default 24)
+``region=`` limits where lines are looked for; ``false_per_image`` is then for the part inside. A line counts only
+where its centre is inside: one that goes on outside ends at the border, with a note, and one that lies outside and only
+reaches in through the blur of the map is left out. Lines wider than about 5 px (an opened crack) are measured up to ``max_width_px`` (default 24)
 across; with the line score they are found only when ``widths_px`` reaches their width.
 
 Where it does not do well (drawn scratches 200 um long, 4 and 8 um wide and 0.5 to 2 um deep on simulated surfaces of
@@ -68,6 +83,8 @@ Where it does not do well (drawn scratches 200 um long, 4 and 8 um wide and 0.5 
 * the length of a scratch on polish, across a hairline finish, on turning marks and on rolled sheet lies within twice
   ``length_err_px`` in 3 of 4 cases: its ends thin out into the background.
 * a bowed line that turns into the direction of the streaks: 5 of 30 came out short or in pieces, mostly without a note.
+* lines that meet end to end with a turn of 60 degrees or less are read as one bent line; the note says so. Of three
+  arms that meet in a Y, two are.
 * two parallel lines less than about 6 px apart (centre to centre) can be read as one.
 * learning 16 good images of 1448 x 1448 takes about 3 minutes on 3 cores and 3.1 GiB, one image then 7 s. Learn once
   and keep the result of ``line_reference``.
@@ -559,7 +576,8 @@ def _measure(img, found, scan, sgn, min_len, max_w, find=None, half=None, path=N
         if not (core & within).any():
             j = np.flatnonzero(core)
             return {"outside": True, "path": (ts, mid + cs_), "steps": (int(j[0]), int(j[-1])),
-                    "frame": (ctr, u, nrm), "width_px": 2.0 * half_w / 3.0}
+                    "frame": (ctr, u, nrm), "width_px": min(0.5 * half_w, 4.0),
+                    "angle_deg": math.degrees(math.atan2(-u[0], u[1])) % 180.0}
         core &= within
     depth = np.sum(np.where(near, D, 0.0), 1) / np.maximum(near.sum(1), 1)
     med = float(np.median(depth[core]))
@@ -969,6 +987,7 @@ def _read_region(mask, pols, seen, looks, min_len, mw, weak_z=_Z_WEAK, inside=No
     white = _white_of(looks)
     out = []
     left_out = {"edges": 0, "outside": 0}
+    beyond = []                                        # the lines outside the inspected part
     first = None
     top = 0.0                                          # the strongest line or edge so far
     for _ in range(_MAX_LINES):
@@ -1007,9 +1026,13 @@ def _read_region(mask, pols, seen, looks, min_len, mw, weak_z=_Z_WEAK, inside=No
         best = None
         order = [q for q in looks if q[0] == "image"] + [q for q in looks if q[0] != "image"]
         for nm, _im, _m, _s, fi in order:
-            mm = _measure(seen, found, scan, sgn, min_len, mw, find=fi, half=half, taken=taken,
-                          also=white if nm == "image" else None, inside=inside)
-            w_was = 0.0
+            for hw in (half, 7.0) if half > 7.0 else (half,):
+                # nothing over the wide profile: a stronger mark in its outer parts can hide the line, look closer
+                mm = _measure(seen, found, scan, sgn, min_len, mw, find=fi, half=hw, taken=taken,
+                              also=white if nm == "image" else None, inside=inside)
+                if mm is not None:
+                    break
+            w_was, kept = 0.0, None
             for turn in range(6):
                 if mm is None or mm.get("outside"):
                     break
@@ -1018,6 +1041,7 @@ def _read_region(mask, pols, seen, looks, min_len, mw, weak_z=_Z_WEAK, inside=No
                 if turn >= 2 and (not wide or abs(w - w_was) < 0.02 * w):
                     break
                 w_was = w
+                kept = mm if turn == 2 else kept
                 hw = min(max(5.0, 1.5 * w + 3.0), mw if wide else mm["half_window"])
                 m2 = _measure(seen, (f[1], f[2], f[3], f[4], f[5]), scan, sgn, min_len, mw, find=fi, half=hw,
                               path=mm["path"], taken=taken, also=white if nm == "image" else None, inside=inside,
@@ -1025,6 +1049,8 @@ def _read_region(mask, pols, seen, looks, min_len, mw, weak_z=_Z_WEAK, inside=No
                 if m2 is None or m2.get("outside") or not (np.isfinite(m2["width_px"]) or not np.isfinite(mm["width_px"])):
                     break
                 mm = m2
+            if kept is not None and mm["width_px"] > 1.8 * kept["width_px"]:
+                mm = kept                              # it kept growing into the ground: no mark of its own width
             if mm is None:
                 continue
             if mm.get("outside"):
@@ -1047,6 +1073,7 @@ def _read_region(mask, pols, seen, looks, min_len, mw, weak_z=_Z_WEAK, inside=No
             break
         if best.get("outside"):
             left_out["outside"] += 1
+            beyond.append((pol, best))
             bnd = _band(best, (H, W), 4.0)
             taken = leave_out() | bnd
             continue
@@ -1062,7 +1089,7 @@ def _read_region(mask, pols, seen, looks, min_len, mw, weak_z=_Z_WEAK, inside=No
                 continue
             break                                      # the whitened image alone shows echoes beside a strong line
         bnd = _band(best, (H, W), 2.0)
-        if other and any(_beside(q[1], best) for q in out):
+        if any(p != pol and _beside(q, best) for p, q in out + beyond):
             taken = leave_out() | bnd                  # the lit or dark lip of a line already read
             continue
         for i, (_p, m) in enumerate(out):              # the rest of a bent line: read again as one
@@ -1191,19 +1218,19 @@ def line_defects(image, false_per_image=0.1, *, score_map=None, threshold=None, 
     reference : 3 or more good images, or ``line_reference`` of them.
     polarity : ``"dark"``, ``"light"`` or ``"both"``: which lines to keep (a region's polarity is the sign of the
         smoothed image minus its background in the region).
-    region : boolean image of the image's shape; lines are looked for inside it only.
+    region : boolean image of the image's shape; only lines whose centre is inside it count, up to its border.
     min_length_px : shortest line (default the shortest of ``lengths_px``).
     max_width_px : widest line measured across (the profile spans twice this).
     widths_px, lengths_px, background_px, n_directions, segments, kth : the line score (``scratches``).
 
     Returns
     -------
-    dict with ``lines`` (list of dicts: ``label``, ``polarity``, ``ends_rc_px``, ``length_px`` and
+    dict with ``lines`` (list of dicts: ``label``, ``polarity``, ``ends_rc_px`` and ``ends_err_px``, ``length_px`` and
     ``length_err_px``, ``width_px`` and ``width_err_px`` (NaN under 2 px), ``angle_deg`` and ``angle_err_deg``,
     ``contrast`` and ``contrast_err`` (gray levels), ``straightness_px``, ``continuity``, ``gaps``, ``area_px``,
     ``depth_px`` and ``depth_err_px`` (contrast times width, gray levels x px), ``read_on``, ``note``, ``score``,
     ``expected_false`` where the threshold was counted), ``other_regions`` (regions above the threshold
-    that are not line-shaped: ``center_rc_px``, ``area_px``, ``score``, ``polarity``), ``labels`` (int32: 1..n the
+    that are not line-shaped: ``center_rc_px``, ``area_px``, ``score``, ``polarity``, ``reason``), ``labels`` (int32: 1..n the
     lines, 0 elsewhere), ``score`` (the map cut), ``threshold``, ``notes`` and ``checked``.
     """
     op = "line_defects"
@@ -1340,9 +1367,11 @@ def line_defects(image, false_per_image=0.1, *, score_map=None, threshold=None, 
         tries = ("dark", "light") if polarity == "both" else (polarity,)
         got, left_out = _read_region(mreg, tries, seen, looks, min_len, mw, weak_z, only)
         got = [g for i, g in enumerate(got) if g[1]["is_line"] or i == 0]
-        why = ("the edge between two gray levels (a part's step), not a groove or a ridge" if left_out["edges"] else
-               "the line lies outside the region inspected; only its blur in the map reaches inside"
-               if left_out["outside"] else "not line-shaped")
+        why = ("the line lies outside the region inspected; only its blur in the map reaches inside"
+               if left_out["outside"] else
+               "not line-shaped" if not left_out["edges"] else
+               "the edge between two gray levels (a part's step), not a groove or a ridge"
+               + ("" if only is None else "; it may be the flank of a line outside the region inspected"))
         if not got and (left_out["edges"] or left_out["outside"]):
             pol = "dark" if float(np.mean(smooth[mreg])) <= 0 else "light"
         elif not got:

@@ -55,6 +55,16 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   (53), shot blast (66), and scratches along the streaks of a hairline finish (103 found, about half their length read).
 - 1448 x 1448 on 3 cores: 16 good images learnt in 173 s, one image 7.3 s, 3.1 GiB.
 
+- What the error bars promise is written down: one bar holds the true value in 68 % of the cases or more, two in 95 %. On
+  180 drawn lines of 1.5 to 20 px every measure does. Not on textured grounds; there the text gives the numbers.
+- A line outside `region=` is not reported inside it, a line that crosses the border ends there; dark and light lines that
+  cross are both read; a mark up to 24 px wide is one line; the ends of a bent line lie on it (`ends_err_px`).
+
+### `scratch_regions`: the edge of a part is no scratch
+
+- A region where the raw image returns to the ground on one side only (a step between two gray levels) is left out of
+  `regions` and `labels`, and `notes` counts them. **Whoever used it to find steps gets none now.**
+
 ### `scratch_regions`: counting and line score faster, results unchanged
 
 - The regions of a good image are counted for all thresholds in one pass, and the line score runs over bands of rows. The
