@@ -1310,12 +1310,13 @@ def _knob_builders():
 
 
 def _liquid_builders():
-    """dropshape / liquidvessel (2026-12-27): inputs on which every knob can show itself (all of them work).
+    """dropshape / liquidvessel / shallowwater (2026-12-27): inputs on which every knob can show itself (all of them work).
 
     * ``drop_shape_fit`` -- the fit ends after about 7 steps, so ``max_iterations`` shows only from a small number.
     * ``drop_contact_angles`` -- ``order`` belongs to ``method="polynomial"``, on a drop that is no circle.
     * ``slosh_modes`` -- ``m`` belongs to the cylinder.
     * ``tank_drain`` -- a vessel with straight walls is a closed form; ``n_steps`` belongs to the others (a cone).
+    * ``shallow_water_2d`` -- ``dry_m`` shows only where water runs over dry ground.
     """
     def drop(rng):
         import dropshape
@@ -1328,7 +1329,13 @@ def _liquid_builders():
     def cone(h):
         return np.pi * (0.02 + 0.5 * np.asarray(h)) ** 2
 
-    return {"drop_shape_fit": lambda pool, rng: ([drop(rng), 400.0, 0.01], {"max_iterations": 2}),
+    def spill(pool, rng):
+        h = np.zeros((12, 24))
+        h[:, :6] = 0.1
+        return [h, 0.05, 0.3], {"dry_m": 1e-3, "n_frames": 2}
+
+    return {"shallow_water_2d": spill,
+            "drop_shape_fit": lambda pool, rng: ([drop(rng), 400.0, 0.01], {"max_iterations": 2}),
             "drop_contact_angles": lambda pool, rng: ([drop(rng), 400.0], {"method": "polynomial"}),
             "slosh_modes": lambda pool, rng: ([0.1], {"radius_m": 0.15}),
             "tank_drain": lambda pool, rng: ([np.linspace(0.0, 30.0, 16), 0.3, 1e-4, cone], {"n_steps": 4})}
