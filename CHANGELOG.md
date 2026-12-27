@@ -5,6 +5,15 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## Unreleased (1.3.7)
+
+### The search keeps the operator that a detailed question names
+
+- Since 1.3.5 the operators of a general task stood in front of every other answer, also when the words of the question named one operator:
+  "moment-preserving threshold" answered `otsu`. Now that operator stays first and the general ones follow. The rule counts words, there
+  is no list of questions: the name and the summary of the operator must hold at least half of what the question says, and enough of it.
+  Short and everyday questions are answered as before.
+
 ## Unreleased (1.3.6)
 
 ### The search for operators answers everyday words

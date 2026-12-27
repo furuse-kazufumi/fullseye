@@ -1807,8 +1807,8 @@ def _phrase_parts(query: str, tokenizer=tokenize) -> set[str]:
     return parts
 
 
-def _query_tokens(query: str, tokenizer=tokenize) -> tuple[list[str], list[str]]:
-    """Build query tokens for one layer using its tokenizer.
+def _query_tokens(query: str, tokenizer=tokenize, plain_words: bool = True) -> tuple[list[str], list[str]]:
+    """Build query tokens for one layer using its tokenizer; without *plain_words* the table of everyday words adds nothing.
 
     層ごとの tokenizer を使って検索語を組み立てる。
     """
@@ -1822,7 +1822,7 @@ def _query_tokens(query: str, tokenizer=tokenize) -> tuple[list[str], list[str]]
         q = [token for token in q if token not in phrase_parts and token not in _COMPOUND_STOP]
     q.extend(_phrase_tokens(query, set(q), tokenizer=tokenizer))
     q = list(dict.fromkeys(q))
-    plain = _plain_word_tokens(query, set(q), tokenizer=tokenizer)
+    plain = _plain_word_tokens(query, set(q), tokenizer=tokenizer) if plain_words else []
     if _W_PLAIN >= 1.0:
         q.extend(plain)
         plain = []
@@ -2146,6 +2146,48 @@ def _tasks_first(query: str, hits: list, rows: list, ix: dict, *, known: bool, f
     return first + [hit for hit in hits if hit[2] not in set(front)], extra
 
 
+#: An operator is named by the question's own words when its name and summary hold this share of what the words say ...
+_NAMED_SHARE = 0.5
+#: ... and this much in all (sum of the idf: two or three rare words). A question of one or two common words ("resize the image") is
+#: covered by many operators and stays with the tables. Both values lie on a plateau (0.5 to 0.7, 15 to 20).
+_NAMED_INFORMATION = 20.0
+
+
+def _own_word_share(query_tokens: list, row: dict, idf: dict, lang: str) -> tuple[float, float]:
+    """``(share, sum)`` of the idf of *query_tokens* that the name and the summaries of *row* hold. An unknown word counts as a rare one."""
+    summaries = row.get("s") or {}
+    text = set(tokenize(" ".join((row["n"].replace("_", " "), (row.get("ja_summary") or "") if lang == "ja" else "",
+                                  summaries.get(lang) or "", summaries.get("en") or ""))))
+    rare = max(idf.values())
+    weights = [(t, idf.get(t, rare)) for t in query_tokens]
+    held = sum(w for t, w in weights if t in text)
+    return held / max(sum(w for _, w in weights), 1e-9), held
+
+
+def _named_op_stays_first(query: str, own_hits: list, word_hits: list, hits: list, functions: list, rows: list, ix: dict,
+                          lang: str) -> tuple[list, list]:
+    """Keep the operator that the question's own words name in front of what the two tables of everyday words put there.
+
+    The tables answer a question that shares no word with an operator. When a detailed question does ("moment-preserving threshold"),
+    a table row for the general task ("threshold") used to push that operator back (1.3.5). The tables' answers follow it.
+    日常の言葉の 2 つの表は、語が op と重ならない問いのための物。問いの語そのものが op を言い当てている時は、その op が先頭に残る。
+    """
+    if not own_hits or (hits is word_hits and not functions and word_hits[0][2] == own_hits[0][2]):
+        return hits, functions
+    first = own_hits[0][2]
+    if hits and hits[0][2] == first and not (functions and functions[0][0] == 0):
+        return hits, functions
+    tokens = list(dict.fromkeys(tokenize(query)))
+    share, held = _own_word_share(tokens, rows[first], ix["idf"], lang)
+    if share < _NAMED_SHARE or held < _NAMED_INFORMATION:
+        return hits, functions
+    if hits and _own_word_share(tokens, rows[hits[0][2]], ix["idf"], lang)[0] > share:
+        return hits, functions
+    top = max(-hits[0][0] if hits else 0.0, 1.0) + 0.001
+    return ([(-top, rows[first]["n"], first)] + [hit for hit in hits if hit[2] != first],
+            [(place + 1, row) for place, row in functions])
+
+
 #: MCP の道具: 見せる・読む・保存する問いの次の一手。
 _EVERYDAY_TOOLS = {"show_image": "fullseye_show", "show": "fullseye_show", "windows": "fullseye_windows", "read_image": "fullseye_load_image",
                    "write_image": "fullseye_windows"}
@@ -2209,41 +2251,49 @@ def search_ops(query: str, k: int | None = None, *, lang: str | None = None, in_
         exact = ix.get("aliases", {}).get(key)                         # 次に、apply が走らせる別名先
     api_family, preferred = _api_family(query)
     purpose = set(_purpose_groups(query))
-    base_scores, base_matched = _bm25_scores(ix["docs"], ix["lens"], ix["avg"], ix["idf"], base_q, base_extra)
-    _apply_search_boosts(base_scores, base_matched, rows, base_q, query, purpose, exact, (api_family, preferred))
-    base_order = _filtered_order(base_scores, rows, in_sort, out_sort, dim)
-    if use_ja_index:
-        # Japanese queries always consult both layers.  Summary/detail are
-        # independent BM25 fields; the short summary has a stable, general
-        # weight instead of relying on per-operator vocabulary exceptions.
-        # 日本語の問いでは通常層と補助層を常に引き、要約を重くして融合する。
-        # Keep the ordinary score as the prior in the auxiliary layer.  This
-        # lets Japanese evidence add candidates without discarding strong
-        # name/type/purpose evidence that both layers already share.
-        ja_scores: dict[int, float] = dict(base_scores)
-        ja_matched: Counter = Counter(base_matched)
-        for field, weight in (("ja_summary", _W_JA_SUMMARY), ("ja_detail", 1.0)):
-            part, field_matched = _bm25_scores(
-                ix[field + "_docs"], ix[field + "_lens"], ix[field + "_avg"],
-                ix[field + "_idf"], q, extra)
-            for i, value in part.items():
-                coverage = max(field_matched[i], 0.5) / max(len(q), 1)
-                ja_scores[i] = ja_scores.get(i, 0.0) + weight * value * coverage
-                ja_matched[i] += field_matched[i]
-        ja_order = _filtered_order(ja_scores, rows, in_sort, out_sort, dim)
-        fused: dict[int, float] = {}
-        for rank, i in enumerate(base_order, 1):
-            fused[i] = fused.get(i, 0.0) + _RRF_BASE_WEIGHT / (_RRF_K + rank)
-        for rank, i in enumerate(ja_order, 1):
-            fused[i] = fused.get(i, 0.0) + 1.0 / (_RRF_K + rank)
-        hits = sorted((-score, rows[i]["n"], i) for i, score in fused.items())
-    else:
-        hits = [(-base_scores[i], rows[i]["n"], i) for i in base_order]
+    def ranked(q, extra, base_q, base_extra):
+        base_scores, base_matched = _bm25_scores(ix["docs"], ix["lens"], ix["avg"], ix["idf"], base_q, base_extra)
+        _apply_search_boosts(base_scores, base_matched, rows, base_q, query, purpose, exact, (api_family, preferred))
+        base_order = _filtered_order(base_scores, rows, in_sort, out_sort, dim)
+        if use_ja_index:
+            # Japanese queries always consult both layers.  Summary/detail are
+            # independent BM25 fields; the short summary has a stable, general
+            # weight instead of relying on per-operator vocabulary exceptions.
+            # 日本語の問いでは通常層と補助層を常に引き、要約を重くして融合する。
+            # Keep the ordinary score as the prior in the auxiliary layer.  This
+            # lets Japanese evidence add candidates without discarding strong
+            # name/type/purpose evidence that both layers already share.
+            ja_scores: dict[int, float] = dict(base_scores)
+            ja_matched: Counter = Counter(base_matched)
+            for field, weight in (("ja_summary", _W_JA_SUMMARY), ("ja_detail", 1.0)):
+                part, field_matched = _bm25_scores(
+                    ix[field + "_docs"], ix[field + "_lens"], ix[field + "_avg"],
+                    ix[field + "_idf"], q, extra)
+                for i, value in part.items():
+                    coverage = max(field_matched[i], 0.5) / max(len(q), 1)
+                    ja_scores[i] = ja_scores.get(i, 0.0) + weight * value * coverage
+                    ja_matched[i] += field_matched[i]
+            ja_order = _filtered_order(ja_scores, rows, in_sort, out_sort, dim)
+            fused: dict[int, float] = {}
+            for rank, i in enumerate(base_order, 1):
+                fused[i] = fused.get(i, 0.0) + _RRF_BASE_WEIGHT / (_RRF_K + rank)
+            for rank, i in enumerate(ja_order, 1):
+                fused[i] = fused.get(i, 0.0) + 1.0 / (_RRF_K + rank)
+            return sorted((-score, rows[i]["n"], i) for i, score in fused.items())
+        return [(-base_scores[i], rows[i]["n"], i) for i in base_order]
+
+    hits = ranked(q, extra, base_q, base_extra)
     show = lang or _pick_lang(query, q, [rows[i] for _, _, i in hits[:10]])
     everyday = [] if in_sort or out_sort or dim else _everyday_rows(query, _surface, show, 1.0)
+    own_q, own_extra = _query_tokens(query, plain_words=False)
+    own_hits = hits if own_q == q and own_extra == extra else ranked(
+        own_q, own_extra, *_query_tokens(query, tokenizer=_legacy_tokenize, plain_words=False))
+    word_hits = hits
     hits, functions = _tasks_first(query, hits, rows, ix, known=exact is not None or bool(api_family) or bool(everyday),
                                    fits=lambda i: bool(_filtered_order({i: 1.0}, rows, in_sort, out_sort, dim)),
                                    functions=not (in_sort or out_sort or dim), lang=show, surface=_surface)
+    if not functions or functions[0][1]["name"].casefold() != key:
+        hits, functions = _named_op_stays_first(query, own_hits, word_hits, hits, functions, rows, ix, show)
     out = []
     identity, groups = _identity_tables()
     seen_identity = set()
