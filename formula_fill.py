@@ -136,7 +136,7 @@ def number(value, digits=4, error=None):
     m = d.scaleb(-(power or 0))
     places = max(0, digits - 1 - (_exponent(m) if m else 0))
     text = _fixed(m, places)
-    if m and places and _exponent(Decimal(text)) > _exponent(m):                          # 0.99999 -> 1.0000 でなく 1.000
+    if power is None and m and places and _exponent(Decimal(text)) > _exponent(m):                          # 0.99999 -> 1.0000 でなく 1.000
         places -= 1
         text = _fixed(m, places)
     if power is not None and abs(Decimal(text)) >= 10:                                     # 9.9996 -> 10.00 -> 1.000 と指数 +1

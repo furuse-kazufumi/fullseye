@@ -301,7 +301,7 @@ def html_page(formulas, title="", pictures=False, font_path=None):
         out.append("<figure>%s%s</figure>" % ("<figcaption>%s</figcaption>" % _esc(item.caption) if item.caption else "", row))
     title = _clean(title)
     return ('<!DOCTYPE html>\n<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>%s</title><style>:root{color-scheme:light dark}'
-            'body{font:16px/1.6 system-ui,sans-serif;margin:2em auto;max-width:60em;padding:0 1em}figure{margin:1.2em 0;overflow-x:auto}math{font-size:1.25em}'
+            'body{font:16px/1.6 system-ui,sans-serif;margin:2em auto;max-width:60em;padding:0 1em}figure{margin:1.2em 0;overflow-x:auto;overflow-y:hidden;padding:.4em 0}math{font-size:1.25em}'
             '.pair{display:grid;grid-template-columns:1fr 1fr;gap:1em;align-items:center}</style></head><body>%s%s</body></html>\n'
             % (_esc(title or "Formulas"), "<h1>%s</h1>" % _esc(title) if title else "", "".join(out)))
 
