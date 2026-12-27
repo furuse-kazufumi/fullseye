@@ -213,7 +213,8 @@ class DigitalIO:
     ``set(pin, on)`` / ``get(pin) -> bool`` / ``pulse(pin, ms)``. Backends:
 
     - ``"memory"`` — a dict, for tests and dry-runs (no hardware).
-    - ``"modbus"`` — pins are Modbus coil addresses on a PLC (via :mod:`comm`).
+    - ``"modbus"`` — pins are Modbus coil addresses on a PLC (via :mod:`comm`). Options ``host``, ``port``, ``unit``
+      and ``timeout`` (seconds to wait for each answer, 3 by default).
     - ``"gpio"``   — GPIO lines on an SBC (optional: ``periphery`` / ``RPi.GPIO`` / ``gpiod``).
     """
 
@@ -233,7 +234,7 @@ class DigitalIO:
             host = self.opts.get("host", "127.0.0.1")
             port = int(self.opts.get("port", 502))
             unit = int(self.opts.get("unit", 1))
-            self._ch = comm.ModbusTcpChannel(host, port, unit=unit)
+            self._ch = comm.ModbusTcpChannel(host, port, unit=unit, timeout=float(self.opts.get("timeout", 3.0)))
         elif self.backend == "gpio":
             self._open_gpio()
         else:
@@ -356,6 +357,7 @@ def _switch_lines(io, op, lines, target, why=None):
                     io.set(pin, False)
                 except Exception:
                     raise failed(may_be_high(name, pin), exc) from exc
+                # Not as if nothing had happened: a request without an answer may still be carried out, also an earlier one
                 raise failed("The line of 'ok' went low at the second try only; the verdict was not written.", exc) from exc
     if first is not None:
         raise failed(may_be_high(first[0], first[1]) + " The line of 'ok' is low; the verdict was not written.",
@@ -371,7 +373,8 @@ def _switch_lines(io, op, lines, target, why=None):
         except Exception:
             raise failed("The line of %r could not be set high for certain. %s" % (name, may_be_high(name, pin)),
                          exc) from exc
-        raise failed("The line of %r could not be set high for certain; it was set low again." % (name,), exc) from exc
+        raise failed("The line of %r could not be set high for certain; it was set low again. A device that carries out the first request "
+                     "only now can still set it high." % (name,), exc) from exc
 
 
 def signal_result(io: DigitalIO, ok: bool, pass_pin: int = 0, fail_pin: int = 1):
@@ -429,8 +432,12 @@ def signal_verdict(io: DigitalIO, verdict, coils=None) -> str:
       then. The PLC needs its own time limit or a sign of life.
 
     Raises :class:`ValueError` on a status that is not known, after all lines went low, and :class:`DeviceError` when a
-    write failed. "ok" is low then, except when setting it low is what failed (it is tried twice): the message says that
-    it may still be high. Register-based PLCs can map from these coils or write a status code via :mod:`fullseye_comm`.
+    write failed; the verdict is not on the lines then. Only setting "ok" low is tried a second time. (A PLC that closed an
+    idle connection costs no verdict: that is seen before anything is sent, and a new connection is made.) After a :class:`DeviceError` "ok"
+    is low, with two exceptions, and the message names them: setting it low is what failed, or setting it high got no
+    answer. In the second case it was set low again, but a device that carries out requests of an old connection late can
+    still set it high afterwards, even during the next verdict: **"ok" together with another line is not a good part.** After a :class:`DeviceError` the part is not good,
+    whatever the lines say. Register-based PLCs can map from these coils or write a status code via :mod:`fullseye_comm`.
     """
     cmap = _VERDICT_COILS if coils is None else coils
     # "ok" first: it is the one that must not survive a failure further on

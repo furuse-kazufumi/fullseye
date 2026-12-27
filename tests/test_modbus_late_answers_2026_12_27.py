@@ -26,6 +26,7 @@ class Plc:
         self.script, self.coils, self.regs, self.n, self.log, self.conns = script, {}, {0: 11, 1: 22}, 0, [], 0
         self.s = socket.create_server(("127.0.0.1", 0))
         self.port = self.s.getsockname()[1]
+        self.socks = []
         threading.Thread(target=self._accept, daemon=True).start()
 
     def _accept(self):
@@ -35,6 +36,7 @@ class Plc:
             except OSError:
                 return
             self.conns += 1
+            self.socks.append(c)
             threading.Thread(target=self._talk, args=(c, self.conns), daemon=True).start()
 
     def _talk(self, c, conn):
@@ -159,6 +161,79 @@ def test_the_second_try_to_lower_ok_is_on_a_new_connection(plc):
     assert p.log[5:] == [(1, 5, 0, 0), (2, 5, 0, 0)]                      # twice "ok" low, the second on connection 2, no "ng"
     assert not any(p.coils.values())
     assert device.signal_verdict(io, "ng") == "ng" and p.coils[1] and not p.coils[0]
+
+
+class LatePlc(Plc):
+    """A device that carries out a request without an answer only later, when ``carry_out`` is called."""
+
+    def __init__(self, silent):
+        self.kept = []
+
+        def script(n, f, a):
+            if n not in silent:
+                return a
+            addr, val = struct.unpack(">HH", f[8:12])
+            self.coils[addr] = self.before.get(addr, False)               # not carried out yet
+            self.kept.append((addr, val == 0xFF00))
+            return b""
+        self.before = {}
+        super().__init__(script)
+
+    def carry_out(self):
+        for addr, on in self.kept:
+            self.coils[addr] = on
+
+
+def test_a_device_that_carries_out_an_old_request_later():
+    """Part 1: "ok" high gets no answer.  Part 2, ng: the first "ok" low gets none either.  Then the old requests come through.
+
+    Expected: neither call says that all went well, so nobody takes the lines [1, ...] for a good part.
+    """
+    p = LatePlc({4, 6})                                                   # 0-3 low, 4 "ok" high, 5 "ok" low again, 6 "ok" low of part 2
+    try:
+        with device.DigitalIO("modbus", host="127.0.0.1", port=p.port, timeout=0.2) as io:
+            with pytest.raises(device.DeviceError, match="can still set it high"):
+                device.signal_verdict(io, "ok")
+            with pytest.raises(device.DeviceError, match="second try only"):
+                device.signal_verdict(io, "ng")
+            p.carry_out()
+            assert not any(p.coils.get(k) for k in (1, 2, 3))             # never "ok" and another line after a call that said it went well
+            assert device.signal_verdict(io, "ng") == "ng" and p.coils == {0: False, 1: True, 2: False, 3: False}
+    finally:
+        p.close()
+
+
+@pytest.mark.parametrize("verdict", ["ok", "ng"])
+def test_a_plc_that_closed_an_idle_connection_costs_no_verdict(plc, verdict):
+    p, ch = plc(lambda n, f, a: a)
+    ch.close()
+    with device.DigitalIO("modbus", host="127.0.0.1", port=p.port, timeout=0.3) as io:
+        device.signal_verdict(io, "ok")
+        p.socks[-1].shutdown(socket.SHUT_RDWR)
+        time.sleep(0.1)
+        assert device.signal_verdict(io, verdict) == verdict
+    assert p.coils == {k: k == ("ok", "ng").index(verdict) for k in range(4)}
+
+
+def test_setting_high_is_not_repeated_and_the_late_request_is_named(plc):
+    p, ch = plc(lambda n, f, a: [(0.5, a)] if n == 4 else a)
+    ch.close()
+    with device.DigitalIO("modbus", host="127.0.0.1", port=p.port, timeout=0.3) as io:
+        with pytest.raises(device.DeviceError, match="can still set it high"):
+            device.signal_verdict(io, "ok")
+    assert [x[2:] for x in p.log if x[3]] == [(0, 0xFF00)] and not p.coils[0]
+
+
+def test_the_timeout_of_digital_io_counts(plc):
+    p, ch = plc(lambda n, f, a: [(1.5, a)])
+    ch.close()
+    t0 = time.monotonic()
+    with device.DigitalIO("modbus", host="127.0.0.1", port=p.port, timeout=0.2) as io:
+        with pytest.raises(CommError, match="0.2 s"):
+            io.get(0)
+    assert time.monotonic() - t0 < 1.2
+    with device.DigitalIO("modbus", host="127.0.0.1", port=p.port) as io:
+        assert io._ch.timeout == 3.0
 
 
 class _Serial(ModbusRtuLoopback):

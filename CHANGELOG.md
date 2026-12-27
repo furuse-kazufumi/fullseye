@@ -271,6 +271,49 @@ converged: their tubes change by less than 2e-11. `solve_transport` (`graph_phys
 `physarum_transport_image`) had the same gap and has the same check; its steps had converged too, and the tubes change
 by less than 1e-8.
 
+### Bridges to other tools, by data only (the names are provisional)
+
+What other tools have settled in public, a file or a message, is read and written; nothing of theirs has to be installed. In the
+middle there is always one form of Fullseye. What a format cannot hold is refused or named in `notes`, never dropped in silence.
+
+- `picture_from`, `picture_to`: pictures of OpenCV, Pillow, PyTorch and cameras. The order of the colours and the white of 16-bit
+  numbers have to be said; a picture that came in with 8, 12 or 16 bits goes out with the same values.
+- `table_save`, `table_open`, `table_frame`, `table_from_frame`: the table of `object_table` as `.xlsx`, `.csv` and pandas, and back,
+  with units and the reasons for missing values. Until now `table_write_csv` and `pandas.DataFrame` refused that table, and
+  `save_xlsx_report` wrote it as a list of keys.
+- `annotation_make`, `annotation_labels`, `annotations_write`, `annotations_read`: regions with classes as COCO, YOLO and CVAT files.
+  COCO and CVAT keep every pixel, holes and overlaps included (compared with `pycocotools` and the mask code of the CVAT SDK).
+- `ros_message`, `ros_value`, `ros_text`, `ros_from_text`: Image, depth, PointCloud2, PoseStamped and JointTrajectory without ROS, as
+  dicts and as the text of `rosbridge_server`. Units have to be said and become metres and radians (compared with the binary form of `rosbags`).
+- `examples/bridges_to_other_tools.py`; the table of conventions is in `docs/INTEGRATION.md`.
+
+### Results of an inspection for the factory's systems (the names are provisional)
+
+- `result_make`, `result_check`, `result_text`, `result_read`, `result_table`, `result_schema`: one JSON form for the result of one part, with part, lot, time,
+  device, pictures (name and SHA-256), every value with unit, limits and verdict, the version and settings of the pipeline, and the reasons where nothing could
+  be decided. The verdicts are `OK`, `NG` and `unknown`, always those of `judge`.
+- `ResultSender`: sends them over MQTT or OPC UA. They are written to a folder first and leave it only when the other side has confirmed; `send` does not wait
+  for the network, `status()` says what is not delivered. This PC only unless `allow_remote=True`; no unencrypted sending to another PC unless `allow_plain=True`.
+- Results are delivered in the order of `send`, by a running number that goes on after a restart, not by the clock. Each delivered result says whether later
+  ones were already waiting (`delivery.quality`: `latest` or `old`). What a receiver has to check is in `docs/INTEGRATION.md`: while the line is down, a
+  variable of OPC UA keeps the result of an earlier part.
+- A damaged file, or a result that the other side never takes, is set aside and said (`status()["set_aside"]`); it does not hold up the others.
+- A stored result is deleted only when it was confirmed itself. One with a number that was already passed, for example copied from the folder of another
+  PC, is set aside and said, not taken for sent.
+- `ResultSender` connects to the address that you gave and to nothing else: a proxy from the environment (`mqtt_proxy`, `all_proxy`, ...) or a default of
+  PySocks is not used, and there is no argument for one.
+
+Changed defaults:
+
+- `DigitalIO("modbus", timeout=...)` was ignored, it always waited 3 seconds; now it counts.
+- `signal_verdict`, `signal_result`: when the PLC had closed an idle connection, the next verdict was a `DeviceError`. Now this is
+  seen before anything is sent, and the verdict goes out on a new connection. After a timeout nothing goes on: `DeviceError`, as in 1.3.6.
+- Since 1.3.6 a Modbus device that answers with another unit number than the one asked for (some answer 0 or 255) is refused: give its number as `unit`.
+- `judge`: whole numbers are compared exactly, also above 2**53. `{"eq": 123456789012345678}` took `...679` as ok. A whole number too large for a float was an
+  `OverflowError`.
+- `save_xlsx_report` and the Markdown report write a table of `object_table` with one row per object, a row of units and the reasons for missing values. They
+  wrote one row per key of the dict, with arrays as text.
+
 ## Unreleased (1.3.6)
 
 ### Defaults that changed since 1.3.5

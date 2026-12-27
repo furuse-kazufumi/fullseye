@@ -121,6 +121,16 @@ def _stats_line(a):
 
 def _table_to_md(value, max_rows, max_cols, float_fmt):
     notes = []
+    from bridge_table import _is_measured, _report_rows
+    if _is_measured(value):                                      # object_table: one row per object, units in the header
+        names, units, rows, remarks = _report_rows(value, "to_markdown")
+        body = _gfm_table([_cell(n if u == "-" else "%s [%s]" % (n, u), float_fmt) for n, u in zip(names[:max_cols], units)],
+                          [["" if v is None else _cell(v, float_fmt) for v in row[:max_cols]] for row in rows[:max_rows]])
+        if len(rows) > max_rows:
+            notes.append("... %d more rows" % (len(rows) - max_rows))
+        if len(names) > max_cols:
+            notes.append("... %d more columns" % (len(names) - max_cols))
+        return "\n\n".join([body] + notes + [_cell(x, float_fmt) for x in remarks])
     if isinstance(value, dict):
         items = list(value.items())
         rows = [[_cell(k, float_fmt), _cell(v, float_fmt)] for k, v in items[:max_rows]]
