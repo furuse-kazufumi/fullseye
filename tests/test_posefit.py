@@ -370,3 +370,51 @@ def test_times_that_differ_by_rounding_are_one_moment():
     for start, late, more in ((0.0, 1e-12, dict(time_tol=0)), (0.0, 1e-6, {}), (0.1, 1.1e-3, dict(time_tol=1e-3))):
         with pytest.raises(ValueError, match="not of one moment"):
             ask(start, late, **more)
+
+
+# --- 1.3.7 の点検で見つかった物: 平らな印 4 点 ------------------------------------------------ #
+BOARD4 = np.array([[-50.0, -30, 0], [50, -30, 0], [50, 30, 0], [-50, 30, 0]])
+
+
+@pytest.mark.filterwarnings("ignore:frame_from_marks")
+def test_four_corners_that_fit_exactly():
+    """直す前: 残差 0 の姿勢があるのに「6 点要る」と断った。"""
+    k = np.array([[800.0, 0, 320], [0, 1000, 240], [0, 0, 1]])
+    r = pf.frame_from_marks(BOARD4, np.array([[160.0, 40], [560, 40], [560, 340], [160, 340]]), k, pixel_sd=0.1, **KW)
+    assert r["n_free"] == 2 and len(r["candidates"]) >= 1
+    assert min(np.abs(c["matrix"] - T([0, 0, 0], [10, -10, 200])).max() for c in r["candidates"]) < 1e-3
+
+
+@pytest.mark.filterwarnings("ignore:frame_from_marks")
+@pytest.mark.parametrize("points", [BOARD4, BOARD4 @ Rotation.from_euler("xyz", [30, 50, 10], degrees=True).as_matrix().T + [900, 40, -70],
+                                    np.array([[-30.0, -20, 0], [30, -20, 0], [15, 25, 0], [-20, 18, 0], [3, 2, 0]])], ids=["corners", "moved", "five"])
+@pytest.mark.parametrize("sizes", [4, 60])
+def test_a_second_pose_that_fits_as_well_is_always_said(points, sizes):
+    """4 点では 2 つの答えがある。違う方を黙って返さない。"""
+    middle, wrong, unsure = points.mean(axis=0), 0, 0
+    far = sizes * np.linalg.norm(np.ptp(points, axis=0))         # 印の大きさの何倍離れているか
+    for i in range(40):
+        rng = np.random.default_rng(i)
+        M = T([180 + rng.uniform(-50, 50), rng.uniform(-50, 50), rng.uniform(0, 360)], [0, 0, 0])
+        M[:3, 3] = [rng.uniform(-0.1, 0.1) * far, rng.uniform(-0.1, 0.1) * far, far] - M[:3, :3] @ middle
+        r = pf.frame_from_marks(points, flat_uv(M, rng, 0.1, points), K, pixel_sd=0.1, **KW)
+        if r["ambiguous"]:
+            unsure += 1
+            assert len(r["candidates"]) == 2 and r["covariance"] is None and "two poses fit" in r["note"]
+        chosen = r["candidates"] if r["ambiguous"] else [r]
+        wrong += min(np.linalg.norm(off(c["matrix"], M)[3:]) for c in chosen) > np.radians(20 if sizes == 60 else 4)
+    assert wrong == 0 and (unsure > 20 if sizes == 60 else unsure < 5), (wrong, unsure)
+
+
+def test_which_few_marks_still_cannot_answer():
+    M = T([160, 10, 30], [10, 5, 400])
+    for points, word in ((BOARD4[:3], "at least 4 marks"), (MARKS[[0, 1, 2, 4, 7]], "not in one plane"),
+                         (np.c_[np.arange(4.0), np.zeros((4, 2))], "on one line"),
+                         (np.array([[-30.0, 0, 0], [0, 0, 0], [30, 0, 0], [0, 25, 0]]), "three of these 4 marks are on one line"),
+                         (BOARD4[[0, 1, 2, 2]], "three of these 4 marks")):
+        with pytest.raises(ValueError, match=word):
+            pf.frame_from_marks(points, flat_uv(M, points=points), K, pixel_sd=0.1, **KW)
+    with pytest.raises(ValueError, match="say pixel_sd"):
+        pf.frame_from_marks(BOARD4, flat_uv(M, points=BOARD4), K, **KW)
+    with pytest.raises(ValueError, match="at least 6 correspondences.*frame_from_marks"):
+        camera.solve_pnp(BOARD4, flat_uv(M, points=BOARD4), K)

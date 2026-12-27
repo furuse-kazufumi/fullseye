@@ -724,7 +724,8 @@ def solve_pnp(points3d, uv, K, iters: int = 30, refine: bool = True):
     if X.shape[0] != uv.shape[0]:
         raise ValueError("points3d and uv must have the same length")
     if X.shape[0] < 6:
-        raise ValueError("PnP needs at least 6 correspondences, got %d" % X.shape[0])
+        raise ValueError("PnP needs at least 6 correspondences, got %d; for 4 or 5 marks in one plane, such as the "
+                         "corners of a board, use frame_from_marks with pixel_sd" % X.shape[0])
     if not (np.isfinite(X).all() and np.isfinite(uv).all() and np.isfinite(K).all()):
         raise ValueError("solve_pnp: points3d, uv and K must be finite (NaN/inf found)")
     best = None

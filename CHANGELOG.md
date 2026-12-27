@@ -269,6 +269,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   are refused with the reason. Good samples far from the others are named (`suspects`), with the limit without them; none is removed. A part whose
   unused item is far from all good samples is unknown (`md_sq` is nan; for ranges: `where_known`). Other units than those of the samples are refused; a
   pandas DataFrame is taken as a table. When to use these and when `object_suggest`: `docs/OBJECT_FEATURES.md`, "Limits from samples", with results on three open sets of real inspection data. Example: `examples/mt_good_bad.py`.
+- A good part that the others cannot measure, because without it they are all alike in some feature, has no `md_sq_new` (nan), is named in `notes` and does
+  not count for the limit. Bad parts that are unknown anyway do not move the limit. When the check on parts held back cannot be made, `mt_optimize` still
+  gives its answer and `notes` says why there is no check. A space keeps the middle of each angle (`centres`), so it can be saved and used again.
 
 ### Process capability: Cpk and Ppk
 
@@ -389,7 +392,11 @@ Changed defaults:
   than half of that of `hand_eye_calibration`, whose answers are unchanged.
   They refuse what the data cannot tell: a hand turned about one direction only, `of` and `seen_from` swapped in one of the two
   lists, pairs of different moments. Flat marks can have two answers; both are given, and when the picture cannot decide, the
-  covariance is left unknown.
+  covariance is left unknown. Four or five marks are enough when they are in one plane, such as the corners of a board, no three on a
+  line, and `pixel_sd` is given; otherwise six.
+- `frame_pose` refuses a covariance that has a negative variance in some direction. What rounding leaves (also that of single
+  precision) passes and is set to zero. `frame_pose_as` gives three angles up to 0.00003 degrees from the gimbal lock and refuses only closer than
+  that; it warns when the error of the pose makes the first and the last angle uncertain by more than 10 degrees.
 
 ### Choose regions by overlap
 

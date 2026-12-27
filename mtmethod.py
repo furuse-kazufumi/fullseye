@@ -474,12 +474,17 @@ class _Space:
         """``md_sq`` of every good row from the unit space of the *other* good rows: what a new good part will have.
 
         Without shrinking this follows from the distance itself, no matrix is inverted again (Sherman and Morrison); otherwise in ten parts.
+        ``nan`` where the others do not vary in some direction in which the row differs from them: there is nothing to measure it against, and
+        what a division by the rounding gives (4.8e12) must not become a limit.
         """
         n, y = self.n, self.rows
-        if not self.shrink and n > self.p + 2:
+        if not self.shrink and (n > self.p + 2 or n == self.p + 2 > 10):          # as few rows as that, and in parts: no inverse is left
             q = _mt_md(y, self.mean, self.std, self.inv) ** 2 * self.p / (n - 1)
             c = n / (n - 1)
-            return c * c * (n - 2) * q / np.maximum(1 - c * q, 1e-12) / self.p
+            left = 1 - c * q                                               # share of the variance in the direction of the row that the others have
+            out = c * c * (n - 2) * q / np.maximum(left, 1e-12) / self.p
+            out[left < _EXACT] = np.nan
+            return out
         out = np.empty(n)
         order = np.random.default_rng(0).permutation(n)
         for part in np.array_split(order, min(n, 10)):
@@ -487,12 +492,17 @@ class _Space:
             mean, std, corr, _, _, _ = _mt_unit_space(y[rest], self.op)
             inv = np.linalg.inv((1 - self.shrink) * corr + self.shrink * np.eye(self.p)) if self.shrink else np.linalg.pinv(corr)
             out[part] = _mt_md(y[part], mean, np.asarray(std).reshape(-1), inv) ** 2
+            m, off = len(rest), np.abs(y[part] - mean)
+            own, all_ = off ** 2 * m / (m + 1), y[rest].var(0) * m         # what the row adds to the squares of an item, and what the others have
+            lost = (all_ < _EXACT * (all_ + own)) | (y[rest].std(0) <= 1e-9 * np.abs(y[rest]).max(0))
+            out[part[(lost & (off > 1e-9 * np.abs(y[rest]).max(0))).any(1)]] = np.nan
         return out
 
     def answer(self) -> dict:
         own = _mt_md(self.rows, self.mean, self.std, self.inv) ** 2
         return {"items": list(self.names), "n": self.n, "p": self.p, "mean": self.mean, "std": self.std, "corr": self.corr, "inv_corr": self.inv,
-                "shrink": self.shrink, "periods": {n: float(v) for n, v in zip(self.names, self.period) if v}, "md_sq": own,
+                "shrink": self.shrink, "periods": {n: float(v) for n, v in zip(self.names, self.period) if v},
+                "centres": {n: float(c) for n, c, v in zip(self.names, self.centre, self.period) if v}, "md_sq": own,
                 "md_sq_mean": float(own.mean()), "md_sq_new": self.held_out(), "left_out": dict(self.left_out), "constant": dict(self.constant),
                 "missing": dict(self.missing), "watch": {n: w for n, w in self.wide.items() if n not in self.names}, "units": dict(self.units),
                 "suspects": self.suspects}
@@ -504,11 +514,13 @@ def _from_answer(space: Mapping, table: _Table, op: str) -> _Space:
         s.op, s.names, s.n, s.p, s.shrink = op, list(space["items"]), int(space["n"]), int(space["p"]), float(space["shrink"])
         s.mean, s.std, s.inv = (np.asarray(space[k], np.float64) for k in ("mean", "std", "inv_corr"))
         s.period = np.array([space["periods"].get(n, 0.0) for n in s.names])
+        # an angle is cut open opposite the mean direction, which is not the mean of the opened values; answers without centres have only that
+        s.centre = np.array([(space.get("centres") or {}).get(n, m) for n, m in zip(s.names, s.mean)], np.float64)
     except (KeyError, TypeError, AttributeError):
         raise ValueError("%s: the first argument must be the answer of mt_space" % op) from None
-    if s.mean.shape != (s.p,) or s.std.shape != (s.p,) or s.inv.shape != (s.p, s.p) or len(s.names) != s.p or not (s.std > 0).all():
+    if s.mean.shape != (s.p,) or s.std.shape != (s.p,) or s.inv.shape != (s.p, s.p) or len(s.names) != s.p or not (s.std > 0).all() or not np.isfinite(s.centre).all():
         raise ValueError("%s: the unit space is damaged: mean, std and inv_corr do not fit its %d items" % (op, s.p))
-    s.at, s.centre = np.array([table.names.index(n) for n in s.names]), s.mean
+    s.at = np.array([table.names.index(n) for n in s.names])
     return s
 
 
@@ -546,6 +558,13 @@ def _build(t: _Table, g: np.ndarray, shrink, notes: list, most_missing: float, l
     if said:
         notes.append(said)
     return s
+
+
+def _alone(d: np.ndarray, labels: np.ndarray) -> list:
+    """A word about good parts that the others cannot measure."""
+    who = labels[np.isnan(d)]
+    return ["the good parts %s have no md_sq_new (nan): without them the others do not vary there, so nothing tells how far off they are. They do not count "
+            "for the limit; look at them" % who[:10].tolist()] if len(who) else []
 
 
 def _share(v, op) -> float:
@@ -635,8 +654,9 @@ def mt_space(table: dict, good: list[int] | None = None, items: str | list[str] 
     Returns
     -------
     dict
-        ``items`` (those in use), ``mean``, ``std``, ``corr``, ``inv_corr``, ``n``, ``p``, ``shrink``, ``periods``; ``md_sq`` of the good parts (mean
-        ``(n - 1) / n``), ``md_sq_new`` (of each good part measured by the others: what new good parts will have, larger than 1);
+        ``items`` (those in use), ``mean``, ``std``, ``corr``, ``inv_corr``, ``n``, ``p``, ``shrink``, ``periods``, ``centres`` (mean direction of each angle: it is measured from there);
+        ``md_sq`` of the good parts (mean ``(n - 1) / n``), ``md_sq_new`` (of each good part measured by the others: what new good parts will have,
+        larger than 1; ``nan`` when the others are all alike there, so that nothing measures it);
         ``suspects`` (good samples far from most others, perhaps bad ones: ``label``, ``md_sq``, ``item``; ``checked`` False: could not be told; nothing is removed), ``watch`` (items that are not
         in the distance, and from where on a value is unlike all good parts), ``units``,
         ``left_out`` (item to reason), ``missing`` (item to the share of the good parts that lack it, also for items in use), ``constant`` (items with a
@@ -664,7 +684,8 @@ def mt_space(table: dict, good: list[int] | None = None, items: str | list[str] 
     t = _Table("mt_space", table, items, periods, turned)
     g = np.arange(len(t.x)) if good is None else t.rows(good, "good")
     s = _build(t, g, shrink, t.notes, _share(most_missing, "mt_space"))
-    return {**s.answer(), "notes": t.notes + t.direction_note(g, s.names, turned)}
+    out = s.answer()
+    return {**out, "notes": t.notes + _alone(out["md_sq_new"], t.labels[g][s.used_rows]) + t.direction_note(g, s.names, turned)}
 
 
 def mt_distance(space: dict, table: dict) -> dict:
@@ -979,7 +1000,7 @@ def mt_limit(good: Any, bad: Any = None, miss_cost: float = 1.0, allowed: float 
     out["suspects"], out["limit_without_suspects"] = who, math.nan
     if who:
         rest = who.get("md_sq_new_without", ())
-        if e is None and len(rest):
+        if e is None and np.isfinite(rest).any():
             out["limit_without_suspects"] = _limit_answer(op, rest, None, cost, allowed, (len(rest), *size[1:]))["limit"]
         out["notes"] += _said_of_suspects(who, size[0], _moved(out["limit"], out["limit_without_suspects"]))
     return out
@@ -1362,6 +1383,25 @@ def _range_answer(t: _Table, g, b, cost, terms, allowed, turned) -> dict:
 # --------------------------------------------------------------------------------------------------------------------- #
 # All of it                                                                                                             #
 # --------------------------------------------------------------------------------------------------------------------- #
+def _beyond(s: _Space, t: _Table) -> np.ndarray:
+    """Rows far from all good samples in an item that the distance does not use: unknown, whatever their distance."""
+    far = _strange(t, {n: w for n, w in s.wide.items() if n not in s.names})[0]
+    return far if t.beside is None else far | _strange(t.beside, t.also)[0]
+
+
+def _with_verdict(s: _Space, t: _Table, g, b, held: np.ndarray) -> tuple:
+    """Distances from which the limit is made: of the good parts (*held*, each by the others) and of the bad ones, None when no bad one is left.
+
+    ``nan`` for parts that are unknown anyway: no limit lets them pass or drops them, so they must not move it.
+    """
+    far = _beyond(s, t)
+    d = np.where(far[g[s.used_rows]], np.nan, held)
+    if not len(b):
+        return d, None
+    e = np.where(far[b], np.nan, s.md_sq(t.x[b]))
+    return d, e if np.isfinite(e).any() else None
+
+
 def _fit_distance(t: _Table, g, b, shrink, cost, allowed, most_missing) -> tuple:
     """Unit space with the items worth using, and the limit; what a fold of the check has to do again from the start."""
     s = _build(t, g, shrink, [], most_missing, look=False)
@@ -1371,12 +1411,10 @@ def _fit_distance(t: _Table, g, b, shrink, cost, allowed, most_missing) -> tuple
             chosen = _choose(s, y, _REPEATS)
             if len(chosen) < s.p:
                 s = _narrowed(s, chosen, t, g, shrink)
-    d = s.held_out()
-    e = s.md_sq(t.x[b]) if len(b) else None
-    if e is not None:
-        e = e[np.isfinite(e)]
-    if e is not None and len(e) and allowed is None:
-        return s, _least_loss(d, e, cost)[0]
+    d, e = _with_verdict(s, t, g, b, s.held_out())
+    d = d[np.isfinite(d)]
+    if e is not None and len(d) and allowed is None:
+        return s, _least_loss(d, e[np.isfinite(e)], cost)[0]
     return s, _limit_answer(t.op, d, None, cost, allowed, (s.n, s.p, s.shrink))["limit"]
 
 
@@ -1405,7 +1443,7 @@ def _held_back(t, g, b, x, keep, shrink, cost, allowed, terms, folds, most_missi
         tg, tb = np.setdiff1d(g, test), np.setdiff1d(b, test)
         s, limit = _fit_distance(t, tg, tb, shrink, cost, allowed, most_missing)
         d = s.md_sq(t.x[test])
-        d[_strange(t, {n: w for n, w in s.wide.items() if n not in s.names})[0][test]] = np.nan
+        d[_beyond(s, t)[test]] = np.nan
         score[test] = d / limit
         with np.errstate(invalid="ignore"):
             by_md[test] = d < limit
@@ -1414,7 +1452,7 @@ def _held_back(t, g, b, x, keep, shrink, cost, allowed, terms, folds, most_missi
         by_box[test] &= seen[test]
     if t.beside is not None:
         beyond = _strange(t.beside, t.also)[0]
-        score[beyond], by_md[beyond], by_box[beyond], seen[beyond] = np.nan, False, False, False
+        by_box[beyond], seen[beyond] = False, False
     from scipy import stats
     a, c = score[g], score[b]
     a, c = a[np.isfinite(a)], c[np.isfinite(c)]
@@ -1467,7 +1505,8 @@ def mt_optimize(table: dict, good: list[int], bad: list[int] | None = None, item
         ``unknown`` (numbers of the ``good`` and ``bad`` samples without a verdict by the distance), ``table`` (with ``md_sq``),
         ``compare``: for ``samples`` and for ``held_back`` the numbers of the ``dropped_good`` and ``missed_bad`` parts by ``md`` and by ``box``,
         ``unknown_good`` and ``unknown_bad`` (a value is missing: they do not pass, and are counted neither as right nor as dropped), and what the box
-        gets wrong beyond the distance (``extra_dropped``, ``extra_missed``); ``held_back`` is None when there are too few samples.
+        gets wrong beyond the distance (``extra_dropped``, ``extra_missed``); ``held_back`` is None when there are too few samples,
+        or when they give no unit space without the ones held back (``notes`` says which).
         ``advice``: ``"box"`` (as good as the distance and easier to read), ``"md"`` (the box loses more), ``"none"`` (neither is better than
         keeping or dropping everything) or ``"good only"``; ``chance`` (how likely the held-back distances come out so without any
         difference; ``nan`` when nothing was held back) and ``notes``. An empty input raises ``ValueError``.
@@ -1507,8 +1546,12 @@ def mt_optimize(table: dict, good: list[int], bad: list[int] | None = None, item
             notes += s.notes
     space = {**s.answer(), "notes": []}
     space["watch"].update(t.also)
-    e = s.md_sq(t.x[b]) if len(b) else None
-    limit = _limit_answer(op, space["md_sq_new"], e, cost, allowed, (s.n, s.p, s.shrink))
+    notes += _alone(space["md_sq_new"], t.labels[g][s.used_rows])
+    d, e = _with_verdict(s, t, g, b, space["md_sq_new"])
+    if len(b) and e is None:
+        notes.append("every bad part is unknown already (far from all good samples in an item that the distance does not use, or a value is missing), so the "
+                     "limit is made from the good parts alone")
+    limit = _limit_answer(op, d, e, cost, allowed, (s.n, s.p, s.shrink))
     who = space["suspects"]
     limit["suspects"], limit["limit_without_suspects"] = who, math.nan
     if len(who["label"]):
@@ -1544,9 +1587,14 @@ def mt_optimize(table: dict, good: list[int], bad: list[int] | None = None, item
                      % tuple(unknown))
     advice, chance = "good only", math.nan
     if len(b):
-        check = _held_back(t, g, b, x, keep, shrink, cost, allowed, terms, int(folds), most_missing)
-        judged = compare["samples"]
-        if check is None:
+        why, judged = "", compare["samples"]
+        try:
+            check = _held_back(t, g, b, x, keep, shrink, cost, allowed, terms, int(folds), most_missing)
+        except ValueError as exc:                                          # the few parts left in one turn may give no unit space; all of them did
+            check, why = None, str(exc)
+        if why:
+            notes.append("the check on parts held back could not be made, so how the conditions do on new parts is not known: without some of the samples, %s" % why)
+        elif check is None:
             notes.append("too few samples to hold some back: how the conditions do on new parts is not known")
         else:
             judged = compare["held_back"] = {"folds": check["folds"], **_side_by_side(t, g, b, check["md"], check["box"], check["has_md"], check["has_box"])}
