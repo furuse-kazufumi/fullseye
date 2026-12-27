@@ -6,7 +6,7 @@ import pytest
 
 import annotate
 
-H, W = 190, 270          # more values than annotate._BLEND_SMALL, also for a grey picture
+H, W = 190, 270
 COLORS = {2: [0.3, (0.2, 0.4, 0.9)], 1: [(0.7,)], 3: [(0.2, 0.4, 0.9), (0.5,)], 4: [(0.1, 0.2, 0.3, 1.0), (0.5,)]}
 
 
@@ -32,6 +32,13 @@ def _weights():
     w3 = w.copy()
     w3[90, 3], w3[91, 4] = np.nan, np.inf
     yield "nan inf", w3
+    half = zero.copy()                      # around the limit of half the picture, on both ways
+    for rows in (H // 2 - 9, H // 2 - 1, H // 2, H // 2 + 1, H // 2 + 9):
+        w = zero.copy()
+        w[1:1 + rows, 1:] = 0.3
+        yield f"{rows} rows", w
+    half[3, :] = half[H - 4, :] = 0.5       # between the rows that are looked at first
+    yield "two lines", half
     w4 = zero.copy()
     w4[0, 0] = w4[-1, -1] = 1.0
     yield "corners", w4
@@ -39,8 +46,9 @@ def _weights():
     yield "ones", np.ones((H, W))
 
 
-def test_the_test_pictures_are_large_enough():
-    assert H * W >= annotate._BLEND_SMALL
+@pytest.fixture(autouse=True)
+def _small_pictures_take_the_window_too(monkeypatch):
+    monkeypatch.setattr(annotate, "_BLEND_SMALL", (1000, 1000))
 
 
 def _pictures(channels):
@@ -119,6 +127,41 @@ def test_other_shapes_go_through_the_whole_formula():
         annotate._blend(np.zeros((H, W, 4)), w, (0.1, 0.2, 0.3))
 
 
+def test_the_quick_look_never_claims_more_than_there_is():
+    rng = np.random.default_rng(6)
+    yes = 0
+    for _ in range(600):
+        h, w = (int(x) for x in rng.integers(1, 60, 2))
+        bits = np.zeros((h, w), np.int64)
+        for _ in range(int(rng.integers(0, 4))):
+            r, c = int(rng.integers(0, h)), int(rng.integers(0, w))
+            bits[r:r + int(rng.integers(1, h + 1)), c:c + int(rng.integers(1, w + 1))] = 1
+        at = np.argwhere(bits)
+        window = annotate._marked_window(bits)
+        assert (window is None) == (len(at) == 0)
+        if len(at):
+            r, c = at.min(0), at.max(0) + 1
+            assert window == (r[0], c[0], r[1], c[1])
+        if annotate._mostly_marked(bits):
+            yes += 1
+            assert 2 * (window[1] - window[0]) * (window[3] - window[2]) > bits.size
+    assert yes > 50
+
+
+def test_the_real_limits_choose_the_way(monkeypatch):
+    monkeypatch.undo()
+    seen = []
+    whole = annotate._blend_whole
+    monkeypatch.setattr(annotate, "_blend_whole", lambda a, *k: seen.append(a.shape[:2]) or whole(a, *k))
+    for shape, way in (((100, 200), (100, 200)), ((512, 512), (1, 1)), ((128, 255, 3), (128, 255)),
+                       ((128, 256, 3), (1, 1))):
+        w = np.zeros(shape[:2])
+        w[5, 6] = 1.0
+        a = np.random.default_rng(0).random(shape)
+        _same_bits(annotate._blend(a, w, 0.4), whole(a, w, 0.4))
+        assert seen.pop() == way and not seen
+
+
 def test_only_the_window_is_computed(monkeypatch):
     """A small mark on a large picture must not run the formula over the whole picture."""
     seen = []
@@ -131,3 +174,6 @@ def test_only_the_window_is_computed(monkeypatch):
     w[7:9, 11:14] = 1.0
     annotate._blend(a, w, (1.0, 1.0, 1.0))
     assert seen == [(2, 3)]
+    w[20:180, 20:250] = 1.0                 # more than half of the picture
+    annotate._blend(a, w, (1.0, 1.0, 1.0))
+    assert seen == [(2, 3), (H, W)]
