@@ -82,6 +82,12 @@ def _array(value, what):
     return array
 
 
+def _ids(numbers):
+    """The numbers of regions: int64, or uint64 when one of them needs it."""
+    numbers = np.asarray(numbers)
+    return numbers.astype(np.uint64 if len(numbers) and numbers.max() > np.iinfo(np.int64).max else np.int64)
+
+
 def as_regions(value, labels=False):
     """``(index, numbers, joined)``: the regions counted 1..n, the number of each in the label image, and whether each is known to be in one part.
 
@@ -111,6 +117,8 @@ def as_regions(value, labels=False):
     low, high = array.min(), array.max()
     if low < 0:
         raise ValueError("labels are 0 (background) and larger, the smallest value here is %g" % low)
+    if array.dtype.kind == "f" and high >= 2.0 ** 64:
+        raise ValueError("the numbers of regions go up to 2**64 - 1, the largest value here is %g" % high)
     if array.dtype == bool or not labels and ((array == 0) | (array == high)).all() and (high in (0, 1, 255, 65535)):
         index = blob_label(array != 0)
         count = int(index.max())
@@ -128,7 +136,7 @@ def as_regions(value, labels=False):
         else:
             values, index = np.unique(array, return_inverse=True)
             index = (index.reshape(array.shape) + (values[0] != 0)).astype(np.int32)
-            numbers = values[values > 0].astype(np.int64)
+            numbers = _ids(values[values > 0])
         if array.dtype == np.uint8 and not labels and len(numbers) and high > len(numbers):
             raise ValueError("this looks like a grey picture (8 bit, %d different values), not like regions: set a threshold first, for example "
                              "image > 128, or say labels=True when the values are the numbers of regions" % (len(numbers) + bool(low == 0)))
@@ -136,18 +144,18 @@ def as_regions(value, labels=False):
     if count > MAX_REGIONS:
         raise ValueError("%d regions are more than this window takes (%d): most of them are probably noise; smooth the picture or remove "
                          "small regions first" % (count, MAX_REGIONS))
-    return index, np.asarray(numbers, np.int64), joined
+    return index, _ids(numbers), joined
 
 
 def as_layers(value, shape=None):
     """``(layers, numbers, joined)`` for regions that may overlap, or ``None`` when *value* is one mask or label image.
 
     A list of masks or contours, a contour dictionary ``{"shape": ..., "cs": [...]}``, a bool array (regions, height, width), or whole
-    numbers (layers, height, width) as this window saves them."""
+    numbers (layers, height, width) as this window saves them. An array that could be a colour picture as well: see :func:`_narrow_layers`."""
     if isinstance(value, dict) and "cs" in value:
         value, shape = list(value["cs"]), tuple(value["shape"])
     if isinstance(value, np.ndarray):
-        if value.ndim != 3 or value.shape[2] in (1, 3, 4) or value.dtype.kind not in "bui" or not value.size:
+        if value.ndim != 3 or value.dtype.kind not in "bui" or not value.size or value.shape[2] in (1, 3, 4) and not _narrow_layers(value, shape):
             return None
         if value.dtype.kind == "b":
             value = list(value)
@@ -159,12 +167,26 @@ def as_layers(value, shape=None):
             if sum(len(np.unique(layer[layer > 0])) for layer in value) != len(numbers):
                 raise ValueError("a region number occurs in two layers: each region belongs to one layer")
             _room(value.size, len(numbers))
-            return (np.searchsorted(numbers, value) + 1).astype(np.int32) * (value > 0), numbers.astype(np.int64), False
+            return (np.searchsorted(numbers, value) + 1).astype(np.int32) * (value > 0), _ids(numbers), False
     if not isinstance(value, list) or not value or any(np.ndim(v) != 2 for v in value):
         return None
     layers, numbers = layers_of(value, shape)
     _room(layers.size, len(numbers))
     return layers, numbers, False
+
+
+def _narrow_layers(value, shape=None):
+    """Does an array (a, b, 1, 3 or 4) hold *a* layers of a narrow picture, and not a mask that was saved as a colour picture? The size of the
+    picture (*shape*) tells it. Without one, equal channels mean colour; different ones cannot be one mask, so they are layers, as far as
+    the type is not one of pictures. What is large in both directions is more likely a colour picture by mistake: it is refused."""
+    if shape is not None:
+        return tuple(value.shape[1:]) == tuple(shape) and tuple(value.shape[:2]) != tuple(shape)
+    if value.shape[2] == 1 or value.dtype.kind != "b" and value.dtype not in (np.int32, np.int64) or (value[:, :, :3] == value[:, :, :1]).all():
+        return False
+    if min(value.shape[:2]) >= 32:
+        raise ValueError("an array of %s with different channels is no mask: give one of (height, width), such as mask.any(2). For %d layers of a picture "
+                         "%d wide and %d high give a list of masks: list(masks)" % ("x".join(map(str, value.shape)), *(value.shape[i] for i in (0, 2, 1))))
+    return True
 
 
 def _room(pixels, count):
@@ -174,14 +196,15 @@ def _room(pixels, count):
 
 
 def _measure_layers(layers, count, picture):
-    """The table of features for regions that overlap: each layer is measured alone."""
-    out = {}
+    """The table of features for regions that overlap: each layer is measured alone. Only the contrast looks at the others: their pixels are no
+    background."""
+    out, taken = {}, (layers > 0).any(0) if len(layers) > 1 and picture is not None else None
     for layer in layers:
         rows = np.unique(layer)
         rows = rows[rows > 0]
         table = np.zeros(count + 1, np.int32)
         table[rows] = np.arange(1, len(rows) + 1)
-        for key, values in measure(table[layer], len(rows), picture).items():
+        for key, values in measure(table[layer], len(rows), picture, taken=taken).items():
             out.setdefault(key, np.zeros(count))[rows - 1] = values
     return out
 
@@ -383,13 +406,13 @@ class Condition:
     def _value(self, node, value_of):
         if isinstance(node, ast.Name):
             return value_of(node.id)
-        if isinstance(node, ast.Constant):
-            return np.float64(node.value)
+        if isinstance(node, ast.Constant):                       # the number of a region can be beyond what a float holds exactly
+            return np.uint64(node.value) if isinstance(node.value, int) and 2 ** 53 < node.value < 2 ** 64 else np.float64(node.value)
         if isinstance(node, ast.BinOp):
-            return _COUNT[type(node.op)](self._value(node.left, value_of), self._value(node.right, value_of))
+            return _COUNT[type(node.op)](*(np.asarray(self._value(v, value_of), np.float64) for v in (node.left, node.right)))
         if isinstance(node, ast.Call):
             return np.abs(self._value(node.args[0], value_of))
-        value = self._value(node.operand, value_of)
+        value = np.asarray(self._value(node.operand, value_of), np.float64)
         return -value if isinstance(node.op, ast.USub) else value
 
     # -- the parts that belong to one column: what is dragged in its histogram -------- #
@@ -424,9 +447,14 @@ class Condition:
         return sides[at].id, low, high
 
     def span(self, key):
-        """``(low, high)`` that the condition sets for a column by itself; ``None`` when it sets none."""
-        found = [s[1:] for s in map(self._simple, self._terms()) if s and s[0] == key]
-        return (max(f[0] for f in found), min(f[1] for f in found)) if found else None
+        """``(low, high)`` that the condition sets for a column by itself; ``None`` when it sets none, ``()`` when its parts leave nothing."""
+        found = [(term, *s[1:]) for term, s in ((t, self._simple(t)) for t in self._terms()) if s and s[0] == key]
+        if not found:
+            return None
+        low, high = max(f[1] for f in found), min(f[2] for f in found)
+        if low > high or low == high and not all(self._truth(f[0], lambda _key: np.float64(low))[0] for f in found):
+            return ()
+        return low, high
 
     def with_span(self, key, low, high):
         """The text of this condition with another span for one column; everything else in it stays."""
@@ -600,26 +628,31 @@ class FeatureModel(Picking):
     def order(self):
         """The rows from the top to the bottom of the table."""
         if self._order is None:
-            order = np.arange(self.count)
-            for key, down in filter(None, (self.then, self.sorting)):      # the last one counts most; what is equal keeps its order: by number
-                if key == "number":
-                    order = np.sort(order)[::-1 if down else 1]
-                    continue
-                values = self.value(key).astype(np.float64)[order]
-                lost = np.isnan(values)                          # regions without a value are last, in both directions
-                order = order[np.argsort(np.where(lost, np.inf, -values if down else values), kind="stable")]
-                if lost.any():
-                    gone = np.isnan(self.value(key).astype(np.float64)[order])
-                    order = np.concatenate([order[~gone], order[gone]])
-            if self.gather and self.selected.any():
-                chosen = self.selected[order]
-                order = np.concatenate([order[chosen], order[~chosen]])
+            order = self._sorted_rows()
             if self.only == "selected":
                 order = order[self.selected[order]] if self.selected.any() else order      # nothing selected: all, not an empty table
             elif self.only:
                 order = order[self.passing[order]]
             self._order = order
         return self._order
+
+    def _sorted_rows(self):
+        """All rows in the order of the table, also those that it hides."""
+        order = np.arange(self.count)
+        for key, down in filter(None, (self.then, self.sorting)):      # the last one counts most; what is equal keeps its order: by number
+            if key == "number":
+                order = np.sort(order)[::-1 if down else 1]
+                continue
+            values = self.value(key).astype(np.float64)[order]
+            lost = np.isnan(values)                          # regions without a value are last, in both directions
+            order = order[np.argsort(np.where(lost, np.inf, -values if down else values), kind="stable")]
+            if lost.any():
+                gone = np.isnan(self.value(key).astype(np.float64)[order])
+                order = np.concatenate([order[~gone], order[gone]])
+        if self.gather and self.selected.any():
+            chosen = self.selected[order]
+            order = np.concatenate([order[chosen], order[~chosen]])
+        return order
 
     def rows(self, start=0, stop=None, columns=None):
         """The numbers that the table shows, as a list of dicts from the top."""
@@ -1027,8 +1060,8 @@ class FeatureModel(Picking):
         options = {}
         if self.picture is not None:
             options["image"] = "PICTURE"
-        if self.unit != "px":
-            options.update(scale=float("%.12g" % self.scale), unit=self.unit)
+        if self.unit != "px" or self.scale != 1:
+            options.update(scale=self.scale, unit=self.unit)
         if self.condition:
             options["where"] = str(self.condition)
         if self.limits:
@@ -1042,22 +1075,21 @@ class FeatureModel(Picking):
 
     def kept(self):
         """The label image with only the regions that meet the condition, with their old numbers."""
-        table = np.zeros(self.count + 1, np.int64)
+        table = np.zeros(self.count + 1, self.numbers.dtype)
         table[1:][self.passing] = self.numbers[self.passing]
         return table[self.index if self.layers is None else top_of(self.layers, self._pixels["area"], self.passing)]
 
     def labels(self):
         """The label image as it was given; regions that overlap come in layers (layer, height, width)."""
-        return np.concatenate([np.zeros(1, np.int64), self.numbers])[self.index if self.layers is None else self.layers]
+        return np.concatenate([np.zeros(1, self.numbers.dtype), self.numbers])[self.index if self.layers is None else self.layers]
 
     # -- files ---------------------------------------------------------------------------- #
     def _chosen(self, rows):
-        if rows == "selected" and self.selected.any():
-            return self.order[self.selected[self.order]]
+        """The rows for a file, in the order of the table. What the table hides at the moment (``only``) makes no difference."""
         if rows == "all":
             return np.arange(self.count)
-        order = self.order
-        return order if self.only else order[self.passing[order]]
+        order = self._sorted_rows()
+        return order[(self.selected if rows == "selected" and self.selected.any() else self.passing)[order]]
 
     def heads(self, columns=None):
         return [k + (" [%s]" % self.unit_of(k) if self.unit_of(k) else "") for k in (columns or self.columns)]
@@ -1091,7 +1123,7 @@ class FeatureModel(Picking):
             if self.limits:
                 parts.append(np.where(self.good[some], "pass", "fail").tolist())
             for key in columns:
-                texts = ["" if v != v else "%.10g" % v for v in values[key][some].tolist()]
+                texts = ["" if v != v else number_text(v) for v in values[key][some].tolist()]
                 parts.append([t.replace(".", decimal) for t in texts] if decimal != "." else texts)
             writer.writerows(zip(*parts))
         return space.getvalue()
@@ -1204,7 +1236,7 @@ def _number(text):
 
 
 def _whole(text):
-    if not re.fullmatch(r"\d{1,18}", str(text)):
+    if not re.fullmatch(r"\d{1,20}", str(text)):
         raise ValueError("a region is called by its number, not by %r; also: passing, failed, all, none, area x,y,width,height" % text)
     return int(text)
 
