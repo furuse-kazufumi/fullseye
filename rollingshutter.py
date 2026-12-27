@@ -46,6 +46,9 @@ import math
 
 import numpy as np
 
+#: The search for the row a point was read at stops when it has settled; at most this many passes (rows near folding).
+_MAX_PASSES = 60
+
 _KINDS = ("translation", "rotation", "vibration")
 #: Optional standard deviations, as the estimates give them; rs_correct turns them into a position error.
 _SD_KEYS = {"translation": {"velocity_sd_px_s"}, "rotation": {"omega_sd_deg_s"}, "vibration": {"displacement_sd_px"}}
@@ -261,10 +264,11 @@ def _setup(image, motion, line_time_s, reference_row, depth, depth_ref, op, read
     return x, H, W, lt, ref, ms, scale
 
 
-def rs_distort(image, motion, line_time_s, *, reference_row=None, depth=None, depth_ref=None, iterations=60,
+def rs_distort(image, motion, line_time_s, *, reference_row=None, depth=None, depth_ref=None,
                read_from="top"):
-    """The rolling-shutter picture of *image* (taken all at once at t = 0) -> (H, W[, C]), NaN where nothing was
-    seen. Row r is read at ``(r - reference_row) * line_time_s`` (default reference: the middle row); with *depth*
+    """Make the picture a rolling-shutter camera would take of a moving scene, to test a correction with.
+
+    *image* is the scene taken all at once at t = 0. Returns (H, W[, C]), NaN where nothing was seen. Row r is read at ``(r - reference_row) * line_time_s`` (default reference: the middle row); with *depth*
     the translation and vibration of a point scale with ``depth_ref / depth`` (a camera moving past the scene;
     default ``depth_ref``: the median depth), the depth being that of the picture taken all at once.
     *read_from*: ``"top"`` or ``"bottom"``, the row read first (``"bottom"``: a camera mounted upside down whose
@@ -275,7 +279,7 @@ def rs_distort(image, motion, line_time_s, *, reference_row=None, depth=None, de
     rr, cc = rr.astype(np.float64), cc.astype(np.float64)
     t = (rr - ref) * lt
     pr, pc = rr, cc
-    for _ in range(int(iterations)):
+    for _ in range(_MAX_PASSES):
         sc = scale if np.isscalar(scale) else _sample(scale, pr, pc)[0]
         sc = np.where(np.isfinite(sc), sc, 1.0) if not np.isscalar(sc) else sc
         # without rotation the displacement depends on the row alone: one column of it does for the whole picture
@@ -289,9 +293,9 @@ def rs_distort(image, motion, line_time_s, *, reference_row=None, depth=None, de
 
 
 def rs_correct(image, motion, line_time_s, *, reference_row=None, depth=None, depth_ref=None,
-               depth_tolerance_px=0.5, iterations=60, read_from="top",
+               depth_tolerance_px=0.5, read_from="top",
                motion_error=0.0, line_time_error=0.0, moving=None):
-    """Take the rolling-shutter distortion of *motion* out of *image* -> dict.
+    """Take the distortion of a rolling shutter out of a picture of a moving part, and say how far off a wrong speed would leave it.
 
     ``image``: the picture as read, row r at ``(r - reference_row) * line_time_s``. ``depth`` (optional, the
     picture's own pixels): the translation and vibration of a point scale with ``depth_ref / depth``.
@@ -330,7 +334,7 @@ def rs_correct(image, motion, line_time_s, *, reference_row=None, depth=None, de
         pc = np.zeros((1, 1))                          # one column does for the whole picture
     r = np.broadcast_to(pr, (H, 1 if by_row else W))
     sc = scale
-    for _ in range(int(iterations)):
+    for _ in range(_MAX_PASSES):
         t = (r - ref) * lt
         dr, dc = _disp(ms, t, pr, pc, sc)
         r_new = pr + dr
@@ -539,8 +543,9 @@ def _periodic(a):
 
 def rs_estimate_motion(image_a, image_b, frame_interval_s, line_time_s, *, model="translation", block_px=32,
                        reference_row=None, read_from="top", moving=None):
-    """A constant motion from two pictures of the same scene, *frame_interval_s* apart, both rolling-shutter
-    -> dict with ``motion`` (for :func:`rs_correct` of *image_a*), ``residual_px`` (RMS of all blocks' misfit),
+    """Measure the speed of a scene from two rolling-shutter pictures, with its standard deviation.
+
+    The pictures are *frame_interval_s* apart and the motion is taken as constant. Returns a dict with ``motion`` (for :func:`rs_correct` of *image_a*), ``residual_px`` (RMS of all blocks' misfit),
     ``blocks`` (number matched), ``blocks_left_out`` (of these, far from the rest and not in the fit),
     ``blocks_skipped``, ``notes`` and ``checked``.
 
@@ -697,7 +702,9 @@ _MAX_FREQUENCIES = 4000
 
 def rs_estimate_from_line(points_rc, line_time_s, *, true_angle_deg=None, frequencies_hz=None,
                           reference_row=None, height=None, read_from="top", angle_error_deg=0.0):
-    """The motion along the columns from points on one edge that is straight in the scene -> dict with ``motion``
+    """Read a vibration, or the sideways speed, from one edge that is straight in the scene and wavy or slanted in the picture.
+
+    *points_rc*: points on the edge, one per row or so. Returns a dict with ``motion``
     (for :func:`rs_correct`), ``reference_row`` (hand it to :func:`rs_correct` too), ``residual_px``, ``notes``
     and ``checked``.
 
@@ -719,6 +726,8 @@ def rs_estimate_from_line(points_rc, line_time_s, *, true_angle_deg=None, freque
         raise ValueError("%s: points_rc must be 8 or more finite (row, col) points" % op)
     lt = _signed_line_time(line_time_s, read_from, op)
     d_angle = _pos(angle_error_deg, "angle_error_deg", op, allow_zero=True)
+    if d_angle and true_angle_deg is None:
+        raise ValueError("%s: angle_error_deg belongs to true_angle_deg, which is not given" % op)
     p = p[np.argsort(p[:, 0], kind="stable")]
     r, c = p[:, 0], p[:, 1]
     if np.ptp(r) < 8:

@@ -33603,6 +33603,46 @@
    "de": "Empfiehlt unter den Kandidatenposen des Bretts die eine Aufnahme, die die Kalibrierunsicherheit (Mittel über das Bild) am stärksten senkt (``table``).",
    "hi": "candidate board poses में से वह एक view सुझाता है जो जोड़ने पर calibration uncertainty (पूरी image का औसत) को सबसे अधिक घटाए (``table``)।"
   },
+  "calib/rs_distort": {
+   "fp": "7bc30f2b58c4",
+   "en": "Make the picture a rolling-shutter camera would take of a moving scene, to test a correction with.",
+   "zh": "生成卷帘快门相机拍摄运动场景时会得到的图像,用来检验校正。",
+   "tw": "產生滾動快門相機拍攝運動場景時會得到的影像,用來檢驗校正。",
+   "ko": "움직이는 장면을 롤링 셔터 카메라로 찍으면 나올 영상을 만들어 보정을 시험한다.",
+   "de": "Erzeugt das Bild, das eine Rolling-Shutter-Kamera von einer bewegten Szene aufnehmen würde, um eine Korrektur zu prüfen.",
+   "hi": "चलते दृश्य की वह तस्वीर बनाता है जो रोलिंग शटर कैमरा लेता, ताकि सुधार को जाँचा जा सके।",
+   "ja": "動く場面をローリングシャッターのカメラで撮った時の絵を作る。補正を試すために使う。"
+  },
+  "calib/rs_correct": {
+   "fp": "10debcbfded4",
+   "en": "Take the distortion of a rolling shutter out of a picture of a moving part, and say how far off a wrong speed would leave it.",
+   "zh": "消除运动零件图像中卷帘快门造成的畸变,并给出速度有误时会残留多少偏差。",
+   "tw": "消除運動零件影像中滾動快門造成的變形,並給出速度有誤時會殘留多少偏差。",
+   "ko": "움직이는 부품 영상에서 롤링 셔터 왜곡을 없애고, 속도가 틀렸을 때 얼마나 어긋나는지 알려 준다.",
+   "de": "Entfernt die Rolling-Shutter-Verzerrung aus dem Bild eines bewegten Teils und sagt, wie weit eine falsche Geschwindigkeit danebenläge.",
+   "hi": "चलते पुर्ज़े की तस्वीर से रोलिंग शटर की विकृति हटाता है और बताता है कि ग़लत गति से कितनी चूक रह जाएगी।",
+   "ja": "動く部品の絵からローリングシャッターの歪みを取り除き、速さが違っていたら何画素ずれるかも返す。"
+  },
+  "calib/rs_estimate_motion": {
+   "fp": "70f4d42a87d4",
+   "en": "Measure the speed of a scene from two rolling-shutter pictures, with its standard deviation.",
+   "zh": "由两幅卷帘快门图像测量场景的速度,并给出标准差。",
+   "tw": "由兩張滾動快門影像測量場景的速度,並給出標準差。",
+   "ko": "롤링 셔터 영상 두 장에서 장면의 속도를 표준편차와 함께 측정한다.",
+   "de": "Misst die Geschwindigkeit einer Szene aus zwei Rolling-Shutter-Bildern, mit Standardabweichung.",
+   "hi": "रोलिंग शटर की दो तस्वीरों से दृश्य की गति मानक विचलन सहित मापता है।",
+   "ja": "ローリングシャッターの絵 2 枚から場面の動く速さを測り、標準偏差をつけて返す。"
+  },
+  "calib/rs_estimate_from_line": {
+   "fp": "a1259b366f9f",
+   "en": "Read a vibration, or the sideways speed, from one edge that is straight in the scene and wavy or slanted in the picture.",
+   "zh": "由一条实际笔直、在图像中却弯曲或倾斜的边缘,读出振动或横向速度。",
+   "tw": "由一條實際筆直、在影像中卻彎曲或傾斜的邊緣,讀出振動或橫向速度。",
+   "ko": "실제로는 곧지만 영상에서 물결치거나 기울어진 모서리 하나로 진동이나 가로 방향 속도를 읽는다.",
+   "de": "Liest eine Schwingung oder die seitliche Geschwindigkeit aus einer Kante, die in der Szene gerade und im Bild wellig oder schräg ist.",
+   "hi": "दृश्य में सीधे पर तस्वीर में लहरदार या तिरछे एक किनारे से कंपन या बग़ल की गति पढ़ता है।",
+   "ja": "実物はまっすぐなのに絵では波打つ、または傾いた縁 1 本から、振動か横方向の速さを読む。"
+  },
   "optics/laser_line_center_centroid": {
    "fp": "ca3f6cfc3541",
    "ja": "明るいレーザー光条の中心を、列ごとに輝度の重心でサブピクセルに求める(``table``)。",

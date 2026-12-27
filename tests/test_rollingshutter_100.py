@@ -68,6 +68,8 @@ def test_depth_steps_are_flagged_and_without_depth_it_is_said():
     c = R.rs_correct(img, m, LT, depth=z, depth_ref=1.25)
     f2 = c["flags"] == 2
     assert f2.any() and np.all(np.abs(np.nonzero(f2)[1] - W // 2) < 8)    # the step moved by up to 6 px
+    loose = R.rs_correct(img, m, LT, depth=z, depth_ref=1.25, depth_tolerance_px=3.0)["flags"] == 2
+    assert loose.sum() < f2.sum()
     plain = R.rs_correct(img, m, LT)
     assert any("every point is taken to move alike" in n for n in plain["notes"])
 
@@ -130,6 +132,7 @@ def test_a_bent_edge_gives_the_vibration_and_the_angle_gives_the_speed():
     (lambda: R.rs_estimate_motion(np.zeros((8, 8)), np.zeros((9, 9)), 0.01, LT), "same shape"),
     (lambda: R.rs_estimate_motion(np.zeros((32, 32)), np.zeros((32, 32)), 0.01, LT, model="affine"), "model"),
     (lambda: R.rs_estimate_from_line(np.zeros((5, 2)), LT), "8 or more"),
+    (lambda: R.rs_estimate_from_line(np.zeros((9, 2)), LT, angle_error_deg=0.1), "true_angle_deg"),
     (lambda: R.rs_estimate_from_line(np.column_stack([np.zeros(10), np.arange(10)]), LT), "8 rows"),
 ])
 def test_refusals(call, msg):

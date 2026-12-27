@@ -5,6 +5,45 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.3.9 — unreleased
+
+### New: rolling shutter (rows read one after another) taken out of pictures of moving parts
+
+Four functions in the calibration ledger, category `rolling_shutter`, module `rollingshutter`, numpy only. Row `r` is read at
+`(r - reference_row) * line_time_s`. A motion is a translation, a rotation in the picture or a vibration, or a list of them.
+The names are provisional. With a global shutter none of this is needed. The module text says where to find the line time in a
+data sheet and how to measure it with a blinking LED.
+
+- `rs_correct`: the picture as if taken all at once, with a flag per pixel (corrected, not seen, depends on depth). A wrong speed
+  or line time does not show in a picture, so the result always says how many pixels 1 % of error in each would cost;
+  with `motion_error`, `line_time_error` or a deviation in the motion it is given per pixel (`position_error_px`).
+  `moving=` marks a part in front of a background that stands still; without it both are moved. `read_from="bottom"` for a
+  sensor mounted upside down.
+- `rs_estimate_motion`: the speed (and turn rate) from two pictures, with standard deviations. Blank, striped and pure-noise
+  pictures are refused; a repeating pattern, a still background and a speed that changes are noted.
+- `rs_estimate_from_line`: a vibration, and with the edge's true angle the sideways speed, from one straight edge.
+- `rs_distort`: the picture a rolling shutter would take, to test with.
+
+Measured with pictures drawn by separate code (200 x 260, 30 us per row, two pictures 10 ms apart, 24 pairs each):
+
+| case | speed, mean error / scatter (px/s) | dots off before / after, largest (px) |
+|---|---|---|
+| (600, 2500) px/s, noise 1 % | 0.2 / 1.3 | 5.4 / 0.02 |
+| the same, noise 15 % (2 of 24 refused) | 1.1 / 9.9 | 5.4 / 0.06 |
+| with a turn of 150 deg/s, noise 2 % | 0.6 / 2.9, turn 0.9 / 2.4 deg/s | 4.3 / 0.03 |
+| part of 80 x 80 px on a still background, `moving=` | 1.2 / 4.6 | 5.1 / 0.02 |
+| the same without `moving=` | gives the background's speed, always with a note | 5.1 / 5.1 |
+
+The true speed lay within two of the given deviations in 96 to 100 % of the pairs (they are a little wide).
+A part 160.7 px high moving at 1500 px/s along the rows (20 us per row) measured 4.95 px too high before and right to 0.01 px
+after; an edge read at 2 % noise scattered by 0.034 px after the correction, 0.048 px in a picture taken all at once.
+Real pictures (BS-RSC, a camera panning by 124 to 246 px per picture, true global-shutter pictures beside them; 7 pictures, the
+line time taken from 7 others): off by 17.5 px before and 0.51 px after (median). In 13 pictures of a still camera nothing changed.
+4K: correction 1.1 s, estimate 5 s.
+
+Not covered: blur within a row's exposure, lens distortion, a speed that changes within the picture (2000 to
+4000 px/s over 240 rows of 20 us leaves 1.2 px at the first and last row), things at different depths without a depth map. Straight edges bent by the lens are read as vibration.
+
 ## 1.3.8 — 2027-01-03
 
 In the sections on functions that are new in 1.3.8, "before" means an earlier state during development; no released version had it.
