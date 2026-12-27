@@ -379,3 +379,65 @@ def test_wrong_calls_are_refused():
                        (lambda: mt.mt_space(t, most_missing=2), "most_missing"), (lambda: mt.mt_items(t, good, bad, most_items=0), "most_items")):
         with pytest.raises(ValueError, match=word):
             call()
+
+
+# ------------------------------------------------------------------------------------------------ parts that are too much alike
+def _shapes(kind, seed, ng, nb, sizes):
+    """Label image of exact rectangles or discs that come in a few *sizes* only, and its table."""
+    import objtable
+    r = np.random.default_rng(seed)
+    good, bad = r.integers(12, 60, (sizes, 2)), r.integers(12, 60, (sizes, 2))
+    lab, (row, col) = np.zeros((70, 70 * (ng + nb)), np.int32), np.mgrid[:70, :70]
+    for k in range(ng + nb):
+        w, h = (good if k < ng else bad)[k % sizes]
+        inside = (row - 34) ** 2 + (col - 34) ** 2 <= (w / 2) ** 2 if kind == "disc" else (row >= 4) & (row < 4 + h) & (col >= 4) & (col < 4 + w)
+        lab[:, 70 * k:70 * k + 70][inside] = k + 1
+    return objtable.object_table(lab, features="area width height perimeter solidity extent circularity"), range(1, ng + 1), range(ng + 1, ng + nb + 1)
+
+
+@pytest.mark.parametrize("kind", ["rectangle", "disc"])
+def test_exact_shapes_in_a_few_sizes_give_an_answer(kind):
+    seen = 0
+    for seed in range(24):
+        ng, nb = [(6, 3), (8, 4), (9, 5), (12, 6), (20, 8), (40, 12)][seed % 6]
+        t, g, b = _shapes(kind, seed, ng, nb, 2 + seed % 5)
+        o = mt.mt_optimize(t, g, b)
+        s = mt.mt_space(t, g)
+        assert np.isfinite(o["limit"]["limit"]) and np.isfinite(s["md_sq"]).all()
+        assert set(s["items"]) | set(s["left_out"]) == {"area", "width", "height", "perimeter", "solidity", "extent", "circularity"}
+        assert len(s["items"]) == 1 or np.linalg.eigvalsh((1 - s["shrink"]) * s["corr"] + s["shrink"] * np.eye(s["p"]))[0] > 9e-7
+        assert "" not in s["left_out"].values()
+        seen += 1
+    assert seen == 24
+
+
+def test_an_item_that_is_the_sum_of_others_is_left_out_also_with_few_parts():
+    x = np.random.default_rng(0).normal(size=(8, 4))
+    x[:, 3] = x[:, 0] + x[:, 1]
+    s = mt.mt_space(_table(x))
+    assert s["items"] == ["x0", "x1", "x2"] and "follows from the other items" in s["left_out"]["x3"]
+    x[:, 3] = np.random.default_rng(1).normal(size=8)
+    assert mt.mt_space(_table(x))["left_out"] == {}
+
+
+@pytest.mark.parametrize("op", [mt.mt_optimize, mt.mt_items])
+def test_copies_of_one_part_are_refused_with_the_reason(op):
+    t, g, b = _shapes("rectangle", 0, 10, 5, 1)
+    with pytest.raises(ValueError, match="no item is left for a unit space: .*all good parts have the value .* and 2 more; .*mt_ranges takes such items"):
+        op(t, g, b)
+    assert mt.mt_ranges(t, g, b)["where"]
+
+
+def test_copies_of_two_parts_leave_one_item():
+    t, g, b = _shapes("rectangle", 1, 20, 6, 2)
+    s = mt.mt_space(t, g)
+    assert len(s["items"]) == 1 and any("nearly the same as" in v for v in s["left_out"].values())
+    mt.mt_optimize(t, g, b)
+
+
+def test_shrink_0_on_parts_that_do_not_differ_enough_is_refused_with_the_reason():
+    x = np.repeat(np.random.default_rng(0).normal(size=(3, 4)), 3, axis=0)
+    with pytest.raises(ValueError, match="only 3 of the 9 good parts differ"):
+        mt.mt_space(_table(x), shrink=0)
+    s = mt.mt_space(_table(x))
+    assert s["shrink"] >= 0.1 or len(s["items"]) <= 2

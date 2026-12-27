@@ -45,9 +45,12 @@ __all__ = ["mt_space", "mt_distance", "mt_items", "mt_limit", "mt_ranges", "mt_o
 _LEAST_GOOD = 5
 _ENOUGH = 3                       # good samples for each item
 _SAME = 1e-3                      # an item with less than this share of its variance of its own repeats the others
+_EXACT = 1e-8                     # nothing of its own at all: the item is computed from the others
+_FLAT = 1e-6                      # a correlation with a smaller eigenvalue cannot be inverted with any sense
 _FLOOR = 1e-4                     # smallest md_sq in an SN ratio: one bad part in the very centre must not decide alone
 _SHUFFLES = 99
 _REPEATS = 20
+_AGAIN = 0.1                      # shrink where a correlation could not be inverted otherwise
 _STEADY = 0.9
 _TOGETHER = 1.0                   # dB
 _APART = 4.0
@@ -221,7 +224,10 @@ class _Space:
                 usable.append(j)
         usable = self._without_repeats(y[whole], usable, names)
         if not usable:
-            raise ValueError("%s: no item is left for a unit space: %s" % (op, "; ".join("%s (%s)" % i for i in self.left_out.items())))
+            told = ["%s (%s)" % i for i in self.left_out.items()]
+            more = "; and %d more" % (len(told) - 5) if len(told) > 5 else ""
+            hint = "; good parts that are all alike do not show how much a good part may differ: mt_ranges takes such items, or give more samples"
+            raise ValueError("%s: no item is left for a unit space: %s%s%s" % (op, "; ".join(told[:5]), more, hint if self.constant else ""))
         self.at, self.names = np.array(usable), [names[j] for j in usable]
         self.centre, self.period = centre[usable], np.array([periods[n] for n in self.names])
         self.fit(self._straight(x[:, usable], self.centre, self.period)[whole], shrink)
@@ -241,14 +247,17 @@ class _Space:
             return usable
         r = np.atleast_2d(np.corrcoef(y[:, usable], rowvar=False))
         plenty = len(y) >= _ENOUGH * len(usable)                  # with fewer rows than that, chance alone fits an item by the others
+        different = len(np.unique(y[:, usable], axis=0))         # copies of a part add nothing: beyond this many less one, any item fits
         kept, low = [], np.zeros((len(usable), len(usable)))
         for k in range(len(usable)):
             m = len(kept)
             if m:
                 pair = np.abs(r[k, kept])
-                row = np.linalg.solve(low[:m, :m], r[kept, k]) if plenty else np.zeros(m)
-                own = min(1.0 - float(row @ row), 1.0 - float(pair.max()) ** 2)
-                if own < _SAME:
+                row = np.linalg.solve(low[:m, :m], r[kept, k])
+                rest = 1.0 - float(row @ row)
+                if not plenty and (rest >= _EXACT or m >= different - 1):
+                    rest = 1.0
+                if min(rest, 1.0 - float(pair.max()) ** 2) < _SAME:
                     first = names[usable[kept[int(pair.argmax())]]]
                     self.left_out[names[usable[k]]] = ("nearly the same as %s (correlation %.4f)" % (first, r[k, kept[int(pair.argmax())]])
                                                        if 1 - pair.max() ** 2 < _SAME else "follows from the other items, most of all %s" % first)
@@ -264,7 +273,8 @@ class _Space:
         n, p = self.n, self.p = y.shape
         self.mean, self.std, self.corr, self.inv, _, _ = _mt_unit_space(y, self.op)
         self.std = np.asarray(self.std).reshape(-1)
-        if shrink is None:
+        given = shrink is not None
+        if not given:
             shrink = 0.0 if n >= _ENOUGH * p else self._ledoit_wolf()
             if shrink:
                 self.notes.append("%d good parts for %d items are few (%d or more are usual): the correlation is drawn %.0f %% towards none (Ledoit and "
@@ -274,6 +284,14 @@ class _Space:
         elif not shrink and n < p + 2:
             raise ValueError("%s: %d good parts cannot give a correlation of %d items without shrink; at least %d are needed" % (self.op, n, p, p + 2))
         self.shrink = float(shrink)
+        if p > 1 and np.linalg.eigvalsh(self.shrunk())[0] < _FLAT:
+            different = len(np.unique(y, axis=0))
+            if given:
+                raise ValueError("%s: with shrink=%g the correlation of %s cannot be inverted: only %d of the %d good parts differ, or an item follows from the "
+                                 "others; leave shrink out" % (self.op, shrink, ", ".join(self.names[:8]) + (", ..." if p > 8 else ""), different, n))
+            self.shrink = max(self.shrink, _AGAIN)
+            self.notes.append("in these %d good parts (%d of them different) some of the %d items follow from the others: the correlation is drawn %.0f %% towards "
+                              "none; good parts that differ more are better" % (n, different, p, 100 * self.shrink))
         if self.shrink:
             self.inv = np.linalg.inv(self.shrunk())
 
@@ -592,9 +610,9 @@ def _steady(s: _Space, bad: np.ndarray, plan: np.ndarray, gain: np.ndarray, repe
         z = (rows - again.mean) / again.std
         again.corr = z.T @ z / (s.n - 1)
         np.fill_diagonal(again.corr, 1.0)
-        again.shrink = s.shrink or (0.0 if s.n >= _ENOUGH * s.p else 0.1)          # a sample drawn anew has fewer different rows
-        if not again.shrink and np.linalg.eigvalsh(again.corr)[0] < 1e-3 * least:           # and may lose what told two items apart
-            again.shrink = 0.1
+        again.shrink = s.shrink or (0.0 if s.n >= _ENOUGH * s.p else _AGAIN)          # a sample drawn anew has fewer different rows
+        if np.linalg.eigvalsh(again.shrunk())[0] < (_FLAT if again.shrink else max(1e-3 * least, 1e-9)):     # and may lose what told two items apart
+            again.shrink = max(again.shrink, _AGAIN)
         _, with_it, without = _gains(again, bad[rng.integers(0, len(bad), len(bad))], plan)
         same += (with_it > without) == (gain > 0)
     return same / repeats
