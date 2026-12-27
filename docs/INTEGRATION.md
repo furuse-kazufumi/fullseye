@@ -217,3 +217,30 @@ Fullseye is classical (numpy/scipy, no learned detectors/segmenters/priors). It
 covers geometry, filtering, measurement, classical stereo/point-cloud/pose/terrain/
 odometry/occupancy — not learned recognition. Consumers needing learned models pair
 Fullseye with their own model; Fullseye supplies the measurement/geometry substrate.
+
+## Working with other tools
+
+Fullseye meets other tools in data only: a file or a message whose form is public. Inside there is one form for each kind of thing; every
+format is read into it and written from it.
+
+| you have or need | call | what it takes care of |
+|---|---|---|
+| a picture of OpenCV, Pillow, PyTorch, a camera | `picture_from`, `picture_to` | order of colours, value of white, axis of the colours |
+| a table in Excel, Power BI, pandas, CSV | `table_save`, `table_open`, `table_frame`, `table_from_frame` | units, reasons for missing values, types |
+| regions for COCO, YOLO, CVAT | `annotation_make`, `annotations_write`, `annotations_read`, `annotation_labels` | holes, pieces, overlaps, numbers of classes |
+| a ROS 2 robot | `ros_message`, `ros_value`, `ros_text`, `ros_from_text` | metres, radians, x y z w, frame, time |
+| a point cloud, a mesh, a volume | `cloud_read`, `cloud_write`, `mesh_read_*`, `mesh_write_*`, `nifti_*`, `ome_tiff_*` | see `docs/FILE_FORMATS.md` |
+| a PLC, a camera | `fullseye_comm`, `acquire` | see `docs/CONNECTIVITY.md` |
+
+Where the promises differ, and a result would be wrong without any message:
+
+| | Fullseye | elsewhere |
+|---|---|---|
+| values of a picture | 0..1, float64 | 0..255 (OpenCV, Pillow); 0..4095 in 16 bits (12-bit cameras) |
+| colours | red, green, blue | blue, green, red (OpenCV) |
+| axes of a picture | rows, columns, colours | colours, rows, columns (PyTorch, ONNX) |
+| a place | (row, column) in tables | (x, y) in OpenCV, COCO, YOLO, CVAT |
+| the first pixel | its centre is 0; an outline of `annotations_write` runs along the edges | its corner is 0 in outlines of COCO, YOLO, CVAT; the centre is 0.5 there |
+| angles in a picture | counter-clockwise on the screen | clockwise (OpenCV, as y goes down) |
+| lengths | the unit that you gave, usually mm | metres (ROS, glTF, VRM) |
+| turns | matrix; four numbers as w, x, y, z | x, y, z, w (ROS, glTF, SciPy, VMC); w, x, y, z (MuJoCo, Blender) |

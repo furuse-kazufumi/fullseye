@@ -1178,6 +1178,14 @@ import contourfeat  # noqa: E402  (contours and line segments: measured one by o
 from contourfeat import (  # noqa: E402,F401
     contour_features, contour_select, line_features, line_select, line_parallel_pairs,
 )
+import bridge_picture  # noqa: E402  (pictures of OpenCV, Pillow, PyTorch, cameras)
+from bridge_picture import picture_from, picture_to  # noqa: E402,F401
+import bridge_table  # noqa: E402  (tables to pandas, CSV and Excel, and back)
+from bridge_table import table_save, table_open, table_frame, table_from_frame  # noqa: E402,F401
+import bridge_regions  # noqa: E402  (regions and classes as COCO, YOLO, CVAT)
+from bridge_regions import annotation_make, annotation_labels, annotations_write, annotations_read  # noqa: E402,F401
+import bridge_ros  # noqa: E402  (ROS 2 messages as dicts and rosbridge text)
+from bridge_ros import ros_message, ros_value, ros_text, ros_from_text  # noqa: E402,F401
 import cloudio  # noqa: E402  (point clouds that carry their values; files with every column)
 from cloudio import (  # noqa: E402,F401
     cloud_make, cloud_points, cloud_take, cloud_merge, cloud_read, cloud_write,
@@ -1216,6 +1224,10 @@ __all__ = [
     "is_delaunay_2d", "mesh_orientation_consistent",
     "PrecisionUnion",
     "contourfeat", "contour_features", "contour_select", "line_features", "line_select", "line_parallel_pairs",
+    "bridge_picture", "picture_from", "picture_to",
+    "bridge_table", "table_save", "table_open", "table_frame", "table_from_frame",
+    "bridge_regions", "annotation_make", "annotation_labels", "annotations_write", "annotations_read",
+    "bridge_ros", "ros_message", "ros_value", "ros_text", "ros_from_text",
     "cloudio", "cloud_make", "cloud_points", "cloud_take", "cloud_merge", "cloud_read", "cloud_write",
     "gssel", "gs_read", "gs_write", "gs_take", "gs_to_cloud", "gs_features", "gs_select", "gs_remove_floaters",
     "cloudsel", "cloud_features", "cloud_select", "cloud_remove_outliers", "cloud_select_in", "cloud_select_near",

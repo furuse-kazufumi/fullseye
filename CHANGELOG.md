@@ -26,6 +26,22 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 | the same of a diagram | with the outline under the mouse | without it |
 | `windows("save", ...)` of a regions window with the regions switched off | the picture had them | without them, as in the window |
 
+### Bridges to other tools, by data only (1.3.7; the names are provisional)
+
+What other tools have settled in public, a file or a message, is read and written; nothing of theirs has to be installed. In the
+middle there is always one form of Fullseye. What a format cannot hold is refused or named in `notes`, never dropped in silence.
+
+- `picture_from`, `picture_to`: pictures of OpenCV, Pillow, PyTorch and cameras. The order of the colours and the white of 16-bit
+  numbers have to be said; a picture that came in with 8, 12 or 16 bits goes out with the same values.
+- `table_save`, `table_open`, `table_frame`, `table_from_frame`: the table of `object_table` as `.xlsx`, `.csv` and pandas, and back,
+  with units and the reasons for missing values. Until now `table_write_csv` and `pandas.DataFrame` refused that table, and
+  `save_xlsx_report` wrote it as a list of keys.
+- `annotation_make`, `annotation_labels`, `annotations_write`, `annotations_read`: regions with classes as COCO, YOLO and CVAT files.
+  COCO and CVAT keep every pixel, holes and overlaps included (compared with `pycocotools` and the mask code of the CVAT SDK).
+- `ros_message`, `ros_value`, `ros_text`, `ros_from_text`: Image, depth, PointCloud2, PoseStamped and JointTrajectory without ROS, as
+  dicts and as the text of `rosbridge_server`. Units have to be said and become metres and radians (compared with the binary form of `rosbags`).
+- `examples/bridges_to_other_tools.py`; the table of conventions is in `docs/INTEGRATION.md`.
+
 ### Finding an object that is only partly visible
 
 `find_surface_pose` takes a new optional argument `viewpoint`, the position of the camera in the coordinates of the scene
