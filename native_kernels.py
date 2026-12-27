@@ -42,7 +42,19 @@ ON_REQUEST = {
     # Boards that are almost flat to the picture: whether the covariance is singular depends on rounding, so the native fit
     # refuses other problems than the Python fit. The answers themselves agree.
     "calibration_residuals": "a fit of nearly flat boards may be refused where the Python fit is not, and the other way round",
+    # The core saves a quarter of the time only, and where the data allow two answers it can end in the other one.
+    "fit_torus": "a torus that the points hold badly may end in another answer than the Python fit",
 }
+
+
+def asked_for(name: str) -> bool:
+    """Whether a function of ``ON_REQUEST`` may use the kernels it shares with others / 明示された時だけ True。"""
+    mode = os.environ.get("FULLSEYE_KERNELS_BACKEND", "auto").strip().lower()
+    if mode in {"auto", "python"}:
+        native_filters._record("kernel:" + name, "python",
+                               ON_REQUEST[name] if mode == "auto" else "explicit Python backend")
+        return False
+    return True                                                  # an unknown word is refused by _kernel
 
 
 def _kernel(name: str, work: int):
@@ -322,6 +334,6 @@ def near_points(points, k, numbers=True):
     return done[0], names
 
 
-__all__ = ["MIN_WORK", "ON_REQUEST", "near_points", "try_ball_flight", "try_calibration_residuals", "try_label_shapes", "try_line_edges", "try_paint_labels",
+__all__ = ["MIN_WORK", "ON_REQUEST", "asked_for", "near_points", "try_ball_flight", "try_calibration_residuals", "try_label_shapes", "try_line_edges", "try_paint_labels",
            "try_picture", "try_project_points",
            "try_raster_mesh", "try_run_shapes", "try_stretch_bytes", "try_lists", "try_thin_points", "try_undistort_points"]

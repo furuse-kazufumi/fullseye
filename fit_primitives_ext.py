@@ -95,9 +95,9 @@ def _symmetry_axis(Q: np.ndarray) -> np.ndarray:
     return _unit(evecs[:, axis_idx])
 
 
-def _axial_radial(P: np.ndarray, v: np.ndarray, d: np.ndarray):
+def _axial_radial(P: np.ndarray, v: np.ndarray, d: np.ndarray, native: bool = True):
     """点群を軸 ``(v, d)`` に対する (軸成分 a, 半径 ρ) へ分解。d は単位前提。"""
-    found = native_kernels.try_lists("along_axis", [P, v, d], [], (2, len(P)), bits=False)
+    found = native_kernels.try_lists("along_axis", [P, v, d], [], (2, len(P)), bits=False) if native else None
     if found is not None:
         return found[0], found[1]
     w = P - v
@@ -235,7 +235,8 @@ def fit_torus(points, method: str = "exact", axis_parameterization: str = "carte
 
     # --- 初期化: PCA 軸 + 主/管半径のモーメント推定 ---
     n0 = _symmetry_axis(Q)
-    a, rho = _axial_radial(P, center0, n0)
+    native = native_kernels.asked_for("fit_torus")
+    a, rho = _axial_radial(P, center0, n0, native)
     R0 = float(np.mean(rho))
     r0 = float(np.mean(np.sqrt((rho - R0) ** 2 + a ** 2)))
     R0 = max(R0, 1e-6 * diag)
@@ -246,13 +247,13 @@ def fit_torus(points, method: str = "exact", axis_parameterization: str = "carte
         n = _unit(p[3:6])
         R = p[6]
         r = p[7]
-        aa, rr = _axial_radial(P, c, n)
+        aa, rr = _axial_radial(P, c, n, native)
         return np.sqrt((rr - R) ** 2 + aa ** 2) - r
 
     def resid_eliminated(p):
         c = p[0:3]
         n = _unit(p[3:6])
-        aa, rr = _axial_radial(P, c, n)
+        aa, rr = _axial_radial(P, c, n, native)
         distances = np.sqrt((rr - p[6]) ** 2 + aa ** 2)
         return distances - distances.mean()
 
@@ -264,7 +265,7 @@ def fit_torus(points, method: str = "exact", axis_parameterization: str = "carte
         def tangent_resid(p):
             """軸を初期軸の接平面の 2 自由度で動かす(7 パラメータ)。幾何の差は 1e-9 未満(実測)。"""
             n = _unit(n0 + p[3] * e1 + p[4] * e2)
-            aa, rr = _axial_radial(P, p[0:3], n)
+            aa, rr = _axial_radial(P, p[0:3], n, native)
             return np.sqrt((rr - p[5]) ** 2 + aa ** 2) - p[6]
 
         p0 = np.concatenate([center0, [0.0, 0.0, R0, r0]])
@@ -293,7 +294,7 @@ def fit_torus(points, method: str = "exact", axis_parameterization: str = "carte
     axis = _unit(sol.x[3:6])
     R = float(sol.x[6])
     if method == "eliminate_r":
-        aa, rr = _axial_radial(P, center, axis)
+        aa, rr = _axial_radial(P, center, axis, native)
         r = float(np.mean(np.sqrt((rr - R) ** 2 + aa ** 2)))
     else:
         r = float(sol.x[7])

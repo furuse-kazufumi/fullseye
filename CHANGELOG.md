@@ -57,7 +57,7 @@ The same for functions of codes, contours, blobs, meshes and pictures (medians o
 
 ### Defaults that changed: fits
 
-`optimize_pose_graph`, `pose_graph_residuals`, `mean_edge_error`, `fit_cone` and `fit_torus` use the compiled core when it is there. A solver stops where the error no longer falls, so the last digits of the answer
+`optimize_pose_graph`, `pose_graph_residuals`, `mean_edge_error` and `fit_cone` use the compiled core when it is there. A solver stops where the error no longer falls, so the last digits of the answer
 move, about as much as when the points or edges are given in another order. The rule is now: at most 1/1024 of the spread that the noise
 of the data gives the answer, and no larger residual (`tests/fit_agreement.py`). `FULLSEYE_KERNELS_BACKEND=python` gives the digits of
 before. Examples:
@@ -67,7 +67,10 @@ before. Examples:
 | pose graph with loops, one coordinate | 0.02579213395 | 0.02579213703 | 0.007 |
 | cone, a coordinate of the tip | 3.001897005 | 3.001897006 | 0.004 |
 | cone seen over 0.6 rad, a coordinate of the tip | 0.983873 | 0.983878 | 0.16 |
-| torus, a coordinate of the centre | 0.99994947808 | 0.99994947810 | 0.0007 |
+
+`fit_torus` keeps Python: the core takes 0.71 to 0.75 of its time only, and where the points allow two answers it can end in the other
+one (4 of 48 hard problems). `FULLSEYE_KERNELS_BACKEND=native` uses the core.
+
 ## 1.3.5 — 2026-12-27
 
 ### Defaults that changed since 1.3.4

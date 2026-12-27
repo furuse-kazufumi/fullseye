@@ -333,6 +333,27 @@ def test_a_calibration_agrees_within_the_rule_for_fits(monkeypatch, cameras, til
     assert verdict["same"], verdict
 
 
+@needs_core
+def test_a_torus_uses_the_core_only_when_asked(monkeypatch):
+    import fit_primitives_ext
+    a, b = np.random.default_rng(1).uniform(0, 2 * np.pi, (2, 200))
+    ring = 9 + 2 * np.cos(b)
+    points = np.c_[ring * np.cos(a), ring * np.sin(a), 2 * np.sin(b)] + np.random.default_rng(2).normal(0, 0.01, (200, 3))
+    found = {}
+    for backend, routes in (("auto", {"python"}), ("python", {"python"}), ("native", {"native"})):
+        monkeypatch.setenv("FULLSEYE_KERNELS_BACKEND", backend)
+        native_filters.clear_native_routes()
+        found[backend] = fit_primitives_ext.fit_torus(points)
+        assert {x["route"] for x in native_filters.native_routes()} == routes
+    for k in ("R", "r", "axis", "center"):
+        np.testing.assert_array_equal(found["auto"][k], found["python"][k])
+        np.testing.assert_allclose(found["native"][k], found["python"][k], rtol=1e-6, atol=1e-6)
+    native_filters.clear_native_routes()
+    monkeypatch.setenv("FULLSEYE_KERNELS_BACKEND", "auto")
+    fit_primitives_ext.fit_cone(np.c_[ring * np.cos(a), ring * np.sin(a), 3 * ring])
+    assert {x["route"] for x in native_filters.native_routes()} == {"native"}
+
+
 # ------------------------------------------------------------------ the shape of regions
 
 def _same_features(got, want):
