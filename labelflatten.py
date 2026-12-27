@@ -1,4 +1,5 @@
-"""Flatten a label or a marking on a cylinder (a can, a bottle, a shaft, a pipe) from one ordinary photo.
+"""Flatten a label or a marking on a cylinder (a can, a bottle, a shaft, a pipe) or a cone (a cup, a funnel) from one
+ordinary photo, or from several taken round a turn.
 
 ``cylinder_from_edges(edge_lines, K, radius_mm)``: with the camera's matrix ``K`` and the cylinder's radius, the two
 outline edges of the cylinder in the photo (each a line through two image points) fix where the cylinder is: each
@@ -20,6 +21,11 @@ in units of the radius. Perspective breaks it (near edges and when the cylinder 
 
 ``cylinder_label_render(label, label_mm_per_px, K, axis_point_mm, axis_dir_mm, radius_mm, shape)``: the photo of a
 flat label wrapped round a cylinder (for tests).
+
+``surface_from_edges(edge_lines, K, radius_mm, *, rim_points=None)``: with points along one circular rim, tells a
+cone from a cylinder and measures its half angle (without a rim, or for the scale, the notes say what one view cannot
+tell). ``cone_flatten`` opens a cone into its true flat shape (a sector of a ring). ``cylinder_stitch`` joins flat
+pictures taken as the part turned into one turn round.
 
 The tables (lengths on the flat picture, how far round fine bars still read, and cases outside this model: a wrong
 radius, edges off by a pixel, lens distortion not given, a slight cone, no calibration) are in the notes.
@@ -192,6 +198,31 @@ def _mid(L, Ki, op):
     return Ki @ np.array([c[1], c[0], 1.0])
 
 
+def _open(img, k, P, nrm, dist, mo, min_sampling, extra_unseen=None):
+    """Sample *img* at the surface points *P* (normals *nrm*) -> picture, obliquity, sampling, flags, u, v."""
+    u, v = _project(k, P, dist)
+    view = -P / np.linalg.norm(P, axis=-1, keepdims=True)
+    cosang = np.sum(nrm * view, axis=-1)
+    obl = np.degrees(np.arccos(np.clip(cosang, -1, 1)))
+    out, inside = _sample(img, v, u)
+    # photo pixels per flat pixel: the smaller of the two directions' footprints
+    du_s, dv_s = np.gradient(u, axis=0), np.gradient(v, axis=0)
+    du_a, dv_a = np.gradient(u, axis=1), np.gradient(v, axis=1)
+    samp = np.minimum(np.hypot(du_s, dv_s), np.hypot(du_a, dv_a))
+    flags = np.zeros(P.shape[:-1], np.uint8)
+    flags[obl > mo] = 1
+    flags[(samp < min_sampling) & (flags == 0)] = 2
+    unseen = (cosang <= 0) | ~inside | (P[..., 2] <= 0)
+    if extra_unseen is not None:
+        unseen |= extra_unseen
+    flags[unseen] = 3
+    if out.ndim == 3:
+        out = np.where(unseen[..., None], np.nan, out)
+    else:
+        out = np.where(unseen, np.nan, out)
+    return out, obl, samp, flags, u, v
+
+
 def cylinder_flatten(image, K, axis_point_mm, axis_dir_mm, radius_mm, *, mm_per_px, phi_range_deg=(-90.0, 90.0),
                      s_range_mm=None, dist=None, max_obliquity_deg=70.0, min_sampling=0.5):
     """Open the cylinder in *image* flat -> dict (see the module).
@@ -200,7 +231,7 @@ def cylinder_flatten(image, K, axis_point_mm, axis_dir_mm, radius_mm, *, mm_per_
     ``axis_dir_mm``). ``s_range_mm``: the lengths along the axis from ``axis_point_mm`` (default: what the photo's
     height covers at the axis point, about). Returns ``image`` (rows: along the axis, columns: round it), ``s_mm``,
     ``arc_mm``, ``obliquity_deg``, ``image_px_per_flat_px``, ``flags``, ``image_rc`` (where each flat pixel came
-    from), ``notes`` and ``checked``.
+    from), ``radius_mm``, ``notes`` and ``checked``.
     """
     op = "cylinder_flatten"
     img = _image(image, op)
@@ -238,24 +269,7 @@ def cylinder_flatten(image, K, axis_point_mm, axis_dir_mm, radius_mm, *, mm_per_
     S, PHI = np.meshgrid(ss, phi, indexing="ij")
     nrm = np.cos(PHI)[..., None] * e1 + np.sin(PHI)[..., None] * e2
     P = A + S[..., None] * d + R * nrm
-    u, v = _project(k, P, dist)
-    view = -P / np.linalg.norm(P, axis=-1, keepdims=True)
-    cosang = np.sum(nrm * view, axis=-1)
-    obl = np.degrees(np.arccos(np.clip(cosang, -1, 1)))
-    out, inside = _sample(img, v, u)
-    # photo pixels per flat pixel: the smaller of the two directions' footprints
-    du_s, dv_s = np.gradient(u, axis=0), np.gradient(v, axis=0)
-    du_a, dv_a = np.gradient(u, axis=1), np.gradient(v, axis=1)
-    samp = np.minimum(np.hypot(du_s, dv_s), np.hypot(du_a, dv_a))
-    flags = np.zeros(S.shape, np.uint8)
-    flags[obl > mo] = 1
-    flags[(samp < min_sampling) & (flags == 0)] = 2
-    unseen = (cosang <= 0) | ~inside | (P[..., 2] <= 0)
-    flags[unseen] = 3
-    if out.ndim == 3:
-        out = np.where(unseen[..., None], np.nan, out)
-    else:
-        out = np.where(unseen, np.nan, out)
+    out, obl, samp, flags, u, v = _open(img, k, P, nrm, dist, mo, min_sampling)
     notes = []
     vis = flags != 3
     if vis.any():
@@ -267,7 +281,7 @@ def cylinder_flatten(image, K, axis_point_mm, axis_dir_mm, radius_mm, *, mm_per_
     if dist is None:
         notes.append("no lens distortion given: lengths near the photo's corners are off by what the lens bends")
     return {"image": out, "s_mm": ss, "arc_mm": arc, "obliquity_deg": obl, "image_px_per_flat_px": samp,
-            "flags": flags, "image_rc": np.stack([v, u]), "notes": notes,
+            "flags": flags, "image_rc": np.stack([v, u]), "radius_mm": R, "notes": notes,
             "checked": ["pinhole with K%s, cylinder radius %g mm, axis at %.1f mm, %g mm per flat pixel"
                         % (" and distortion" if dist is not None else "", R, float(np.linalg.norm(A)), pitch)]}
 
@@ -377,3 +391,320 @@ def cylinder_label_render(label, label_mm_per_px, K, axis_point_mm, axis_dir_mm,
     if val.ndim == 3:
         return np.where(ok[..., None], val, background)
     return np.where(ok, val, background)
+
+
+def _rays(points, k, dist):
+    Ki = np.linalg.inv(k)
+    return np.array([_undistort(Ki @ np.array([c_, r_, 1.0]), dist) for r_, c_ in points])
+
+
+def rim_circle_pose(rim_points, K, radius_mm, *, axis_point_mm, axis_dir_mm, dist=None, iters=50):
+    """Where a circular rim of known radius sits, from points along its picture (an ellipse) -> dict
+    (``center_mm``, ``normal``: unit, the side of ``axis_dir_mm``; ``rms_mm``: how far the points' rays miss the
+    circle, in its plane; ``n_points``). ``axis_point_mm`` and ``axis_dir_mm`` (from :func:`cylinder_from_edges`)
+    start the fit and pick which of the two circles that fit an ellipse is meant. Points are (row, col)."""
+    op = "rim_circle_pose"
+    k = _K(K, op)
+    R = _pos(radius_mm, "radius_mm", op)
+    pts = np.asarray(rim_points, dtype=np.float64)
+    if pts.ndim != 2 or pts.shape[1] != 2 or len(pts) < 6 or not np.all(np.isfinite(pts)):
+        raise ValueError("%s: rim_points must be 6 or more finite (row, col) points (got shape %s)" % (op, pts.shape))
+    A = _vec3(axis_point_mm, "axis_point_mm", op)
+    d = _vec3(axis_dir_mm, "axis_dir_mm", op)
+    d = d / np.linalg.norm(d)
+    if dist is not None:
+        dist = np.asarray(dist, dtype=np.float64)
+    r = _rays(pts, k, dist)
+    # start: the axis point whose picture is nearest the points' middle
+    m = r.mean(0)
+    best, bt = np.inf, 0.0
+    for t in np.linspace(-20 * R, 20 * R, 801):
+        X = A + t * d
+        e = np.linalg.norm(X[:2] / X[2] - m[:2] / m[2])
+        if e < best:
+            best, bt = e, t
+    C = A + bt * d
+
+    def resid(C, n):
+        t = (n @ C) / (r @ n)
+        X = t[:, None] * r
+        return np.linalg.norm(X - C, axis=1) - R
+
+    def unpack(x):
+        e1 = np.cross(d, [1.0, 0, 0])
+        if np.linalg.norm(e1) < 0.1:
+            e1 = np.cross(d, [0, 1.0, 0])
+        e1 /= np.linalg.norm(e1)
+        e2 = np.cross(d, e1)
+        n = d + x[3] * e1 + x[4] * e2
+        return C + x[:3], n / np.linalg.norm(n)
+
+    x = np.zeros(5)
+    lam = 1e-3
+    f0 = resid(*unpack(x))
+    for _ in range(iters):
+        J = np.empty((len(r), 5))
+        for j in range(5):
+            h = np.zeros(5)
+            h[j] = 1e-6 * (R if j < 3 else 1.0)
+            J[:, j] = (resid(*unpack(x + h)) - f0) / h[j]
+        g = J.T @ f0
+        Hm = J.T @ J
+        step = np.linalg.solve(Hm + lam * np.diag(np.diag(Hm) + 1e-12), -g)
+        f1 = resid(*unpack(x + step))
+        if f1 @ f1 < f0 @ f0:
+            x, f0, lam = x + step, f1, lam / 3
+            if np.linalg.norm(step[:3]) < 1e-9 * R and np.linalg.norm(step[3:]) < 1e-10:
+                break
+        else:
+            lam *= 10
+    Cf, n = unpack(x)
+    return {"center_mm": Cf, "normal": n, "rms_mm": float(np.sqrt(np.mean(f0 ** 2))), "n_points": len(r)}
+
+
+def _plane_normal(points, k, dist):
+    q = _rays(points, k, dist)
+    q = q / np.linalg.norm(q, axis=1, keepdims=True)
+    _, _, vt = np.linalg.svd(q)
+    return vt[-1]
+
+
+def surface_from_edges(edge_lines, K, radius_mm, *, rim_points=None, dist=None, cone_sd=3.0,
+                       min_half_angle_deg=0.1):
+    """A cylinder, or a cone, from the two outline edges and, when given, points along one circular rim of radius
+    ``radius_mm`` -> dict.
+
+    Without ``rim_points`` this is :func:`cylinder_from_edges`, and the notes say what one view cannot tell: a cone
+    has straight outline edges too, and the radius sets every length. With them, the rim fixes the axis, and each
+    edge's plane (through the camera) gives the half angle: a plane tangent to a cone holds its apex, so
+    ``tan(alpha) = R (m . a) / (m . C)`` for the edge plane's normal ``m`` (turned so that ``m . C > 0``), the rim's centre ``C`` and the axis ``a``.
+    The two edges give two values; their spread from leaving each edge point out in turn is the uncertainty.
+    Returns ``kind`` (``cylinder``, ``cone`` or ``unsure``), ``half_angle_deg`` (positive when the radius grows
+    along ``axis_dir_mm``), ``half_angle_sd_deg``, ``axis_point_mm`` (the rim's centre with a rim), ``axis_dir_mm``,
+    ``apex_mm`` and ``opening_dir`` (the way the radius grows; give both to :func:`cone_flatten`; cone only),
+    ``rim`` (the rim fit), ``notes``. ``kind`` is ``cone`` when the half angle is more than
+    ``cone_sd`` uncertainties from 0 and the two edges agree within that, ``unsure`` when they do not agree or the
+    rim fits a circle worse (``rim_rms_px``) than 1 px and three times the edges' scatter (``edge_rms_px``).
+    Under ``min_half_angle_deg`` it stays ``cylinder`` with a note: a rim slightly out of round fits a tilted circle
+    and reads as a small cone (1 % oval as about 0.06 degrees), which one rim cannot tell apart."""
+    op = "surface_from_edges"
+    cy = cylinder_from_edges(edge_lines, K, radius_mm, dist=dist)
+    notes = list(cy["notes"])
+    notes.append("the radius sets the scale: a radius x %% off makes every length x %% off, and nothing in one photo "
+                 "shows it; check one known length on the part")
+    if rim_points is None:
+        notes.append("a cone's outline edges are straight too, so from the edges alone a slight cone (1 degree half "
+                     "angle makes lengths about 1 % off) cannot be told from a cylinder; give points along a rim to "
+                     "check")
+        out = dict(cy)
+        out.update({"kind": "cylinder", "half_angle_deg": float("nan"), "half_angle_sd_deg": float("nan"),
+                    "apex_mm": None, "rim": None, "notes": notes})
+        return out
+    k = _K(K, op)
+    R = _pos(radius_mm, "radius_mm", op)
+    if dist is not None:
+        dist = np.asarray(dist, dtype=np.float64)
+    rim = rim_circle_pose(rim_points, k, R, axis_point_mm=cy["axis_point_mm"], axis_dir_mm=cy["axis_dir_mm"],
+                          dist=dist)
+    C, a = rim["center_mm"], rim["normal"]
+    # how well the rim and the edges fit, in photo pixels: an oval rim fits worse than the edges' scatter explains
+    rim_px = rim["rms_mm"] * float(k[0, 0]) / float(np.linalg.norm(C))
+    edge_px = []
+    for L in edge_lines:
+        pts = _line(L, op)
+        if len(pts) >= 3:
+            c0, dr = _fit_dir(pts)
+            off = (pts - c0) - np.outer((pts - c0) @ dr, dr)
+            edge_px.append(float(np.sqrt(np.mean(np.sum(off ** 2, axis=1)) * len(pts) / (len(pts) - 2))))
+    edge_rms = float(np.mean(edge_px)) if edge_px else float("nan")
+    if np.dot(a, cy["axis_dir_mm"]) < 0:
+        a = -a
+
+    def tan_alpha(pts):
+        mm = _plane_normal(pts, k, dist)
+        if np.dot(mm, C) < 0:
+            mm = -mm
+        return R * float(np.dot(mm, a)) / float(np.dot(mm, C))
+
+    vals, sds = [], []
+    for L in edge_lines:
+        pts = _line(L, op)
+        t0 = tan_alpha(pts)
+        if len(pts) >= 4:
+            jk = np.array([tan_alpha(np.delete(pts, i, axis=0)) for i in range(len(pts))])
+            sd = math.sqrt((len(pts) - 1) / len(pts) * np.sum((jk - jk.mean()) ** 2))
+        else:
+            sd = float("nan")
+        vals.append(t0)
+        sds.append(sd)
+    alphas = [math.degrees(math.atan(v)) for v in vals]
+    al = float(np.mean(alphas))
+    sd_each = [math.degrees(s_) for s_ in sds]
+    sd = 0.5 * math.sqrt(sum(x * x for x in sd_each)) if all(x == x for x in sd_each) else float("nan")
+    spread = abs(alphas[0] - alphas[1])
+    rim_bad = rim_px > max(1.0, 3 * edge_rms) if edge_rms == edge_rms else rim_px > 1.0
+    if rim_bad:
+        kind = "unsure"
+        notes.append("the rim's points miss a circle of radius %g mm by %.2f px rms where the edges scatter %.2f px: "
+                     "the rim is not round, not at that radius, or partly hidden, so the half angle (%.3f degrees) "
+                     "cannot be trusted" % (R, rim_px, edge_rms, al))
+    elif sd != sd:
+        kind = "unsure"
+        notes.append("give 4 or more points along each edge for the half angle's uncertainty")
+    elif spread > cone_sd * 2 * sd and spread > 0.05:
+        kind = "unsure"
+        notes.append("the two edges give half angles %.2f and %.2f degrees, further apart than their uncertainty "
+                     "(%.2f): the rim or an edge is off, or the part is not a surface of revolution"
+                     % (alphas[0], alphas[1], sd))
+    elif abs(al) > cone_sd * sd and abs(al) >= min_half_angle_deg:
+        kind = "cone"
+    else:
+        kind = "cylinder"
+        if abs(al) > cone_sd * sd:
+            notes.append("the half angle %.3f degrees is beyond the noise but under %g degrees, which a rim slightly "
+                         "out of round also gives (1 %% oval reads as about 0.06 degrees): taken as a cylinder"
+                         % (al, min_half_angle_deg))
+    apex = None
+    if kind == "cone":
+        apex = C - (R / math.tan(math.radians(al))) * a
+        notes.append("a cone, half angle %.2f +- %.2f degrees: open it with cone_flatten (apex_mm, opening_dir); taken as a cylinder its "
+                     "lengths would be off by about %.1f %% per 10 mm along the axis. A rim out of round by x %% "
+                     "also reads as a cone of about 0.06 x degrees" % (al, sd,
+                                                                                   100 * math.tan(math.radians(abs(al))) * 10 / R))
+    return {"kind": kind, "half_angle_deg": al, "half_angle_sd_deg": sd, "edge_half_angles_deg": alphas,
+            "rim_rms_px": rim_px, "edge_rms_px": edge_rms,
+            "axis_point_mm": C, "axis_dir_mm": a, "apex_mm": apex, "radius_mm": R, "rim": rim,
+            "opening_dir": (a if al >= 0 else -a) if kind == "cone" else None,
+            "distance_mm": float(np.linalg.norm(C)), "notes": notes}
+
+
+def cone_flatten(image, K, apex_mm, axis_dir_mm, half_angle_deg, *, mm_per_px, slant_range_mm, phi_range_deg=(-90.0,
+                 90.0), dist=None, max_obliquity_deg=70.0, min_sampling=0.5):
+    """Open a cone's surface into its true flat shape (a sector of a ring), as a label printed flat and wrapped round
+    a cup lies -> dict like :func:`cylinder_flatten`.
+
+    The flat picture has the apex at the origin; ``x`` across, ``y`` along the line facing the camera
+    (``phi`` 0), both ``mm_per_px``. ``slant_range_mm``: (near, far) distance from the apex along the surface.
+    ``axis_dir_mm`` points from the apex into the cone (the way the radius grows). Pixels outside the sector are
+    flag 3. Also returns ``rho_mm`` (distance from the apex on the surface) and ``phi_deg`` per pixel.
+    """
+    op = "cone_flatten"
+    img = _image(image, op)
+    k = _K(K, op)
+    V = _vec3(apex_mm, "apex_mm", op)
+    al = float(half_angle_deg)
+    if not 0 < abs(al) < 80:
+        raise ValueError("%s: half_angle_deg must be between 0 and 80 (a cylinder: use cylinder_flatten)" % op)
+    al = abs(math.radians(al))
+    pitch = _pos(mm_per_px, "mm_per_px", op)
+    mo = float(max_obliquity_deg)
+    if not 0 < mo < 90:
+        raise ValueError("%s: max_obliquity_deg must be between 0 and 90 (got %r)" % (op, max_obliquity_deg))
+    r0, r1 = (float(v) for v in slant_range_mm)
+    if not 0 <= r0 < r1:
+        raise ValueError("%s: slant_range_mm must be (near, far) with 0 <= near < far" % op)
+    if dist is not None:
+        dist = np.asarray(dist, dtype=np.float64)
+    a = _vec3(axis_dir_mm, "axis_dir_mm", op)
+    a = a / np.linalg.norm(a)
+    try:
+        _, e1, e2 = _frame(V + r1 * math.cos(al) * a, a)
+    except ValueError as e:
+        raise ValueError("%s: %s" % (op, e)) from None
+    p0, p1 = (math.radians(float(v)) for v in phi_range_deg)
+    if not p1 > p0 or p1 - p0 > 2 * math.pi:
+        raise ValueError("%s: phi_range_deg must increase and span at most 360 degrees" % op)
+    sa = math.sin(al)
+    psi0, psi1 = p0 * sa, p1 * sa                                       # the sector's angles in the flat
+    corners = [(rr * math.sin(ps), rr * math.cos(ps)) for rr in (r0, r1) for ps in np.linspace(psi0, psi1, 33)]
+    xs = np.array([c[0] for c in corners])
+    ys = np.array([c[1] for c in corners])
+    x = np.arange(xs.min(), xs.max() + 1e-9, pitch)
+    y = np.arange(ys.min(), ys.max() + 1e-9, pitch)
+    if x.size * y.size > 64_000_000:
+        raise ValueError("%s: the flat picture would be %d x %d px; raise mm_per_px" % (op, y.size, x.size))
+    Y, X = np.meshgrid(y, x, indexing="ij")
+    rho = np.hypot(X, Y)
+    psi = np.arctan2(X, Y)
+    phi = psi / sa
+    out_sector = (rho < r0) | (rho > r1) | (psi < psi0) | (psi > psi1)
+    ax = rho * math.cos(al)
+    rad = rho * sa
+    radial = np.cos(phi)[..., None] * e1 + np.sin(phi)[..., None] * e2
+    P = V + ax[..., None] * a + rad[..., None] * radial
+    nrm = math.cos(al) * radial - sa * a
+    out, obl, samp, flags, u, v = _open(img, k, P, nrm, dist, mo, min_sampling, extra_unseen=out_sector)
+    notes = ["a cone's surface opens flat with no stretch: lengths and angles on the flat picture are the surface's"]
+    if dist is None:
+        notes.append("no lens distortion given: lengths near the photo's corners are off by what the lens bends")
+    return {"image": out, "x_mm": x, "y_mm": y, "rho_mm": rho, "phi_deg": np.degrees(phi), "obliquity_deg": obl,
+            "image_px_per_flat_px": samp, "flags": flags, "image_rc": np.stack([v, u]), "notes": notes,
+            "checked": ["cone with half angle %.3f degrees, %g mm per flat pixel" % (math.degrees(al), pitch)]}
+
+
+def cylinder_stitch(flats, turns_deg):
+    """Join flat pictures of one cylinder taken as it turned (a turntable) into one turn round -> dict.
+
+    ``flats``: results of :func:`cylinder_flatten` with the same ``s_mm`` and pixel size; ``turns_deg``: how far
+    the part had turned when each was taken (the label's angle is the photo's angle plus the turn). Each pixel of
+    the full turn takes the photo that saw it least obliquely among those with flag 0 (or, failing that, the
+    lowest flag). Returns ``image``, ``arc_mm`` (-pi R .. pi R), ``source`` (which photo, -1 none), ``flags``,
+    ``obliquity_deg``, ``overlap_rms`` (between photos where two see the same pixel with flag 0: a check of the
+    turns and the axis) and ``notes``.
+    """
+    op = "cylinder_stitch"
+    if len(flats) < 2 or len(flats) != len(turns_deg):
+        raise ValueError("%s: give 2 or more flat pictures and a turn for each" % op)
+    s0 = np.asarray(flats[0]["s_mm"])
+    arc0 = np.asarray(flats[0]["arc_mm"])
+    pitch = float(arc0[1] - arc0[0])
+    for f in flats:
+        if np.asarray(f["s_mm"]).shape != s0.shape or not np.allclose(f["s_mm"], s0) or \
+                abs(float(f["arc_mm"][1] - f["arc_mm"][0]) - pitch) > 1e-9 * pitch:
+            raise ValueError("%s: every flat picture must have the same s_mm and pixel size" % op)
+    R = float(flats[0]["radius_mm"])
+    if any(abs(float(f["radius_mm"]) - R) > 1e-9 * R for f in flats):
+        raise ValueError("%s: every flat picture must be of the same radius" % op)
+    circ = 2 * math.pi * R
+    arc = np.arange(-circ / 2, circ / 2, pitch)
+    H = s0.size
+    nb = len(flats)
+    imgs = np.full((nb, H, arc.size) + np.shape(flats[0]["image"])[2:], np.nan)
+    obls = np.full((nb, H, arc.size), np.inf)
+    flg = np.full((nb, H, arc.size), 3, np.uint8)
+    for i, (f, tdeg) in enumerate(zip(flats, turns_deg)):
+        a_cam = (arc - R * math.radians(float(tdeg)) + circ / 2) % circ - circ / 2
+        fa = np.asarray(f["arc_mm"])
+        j = np.round((a_cam - fa[0]) / pitch).astype(np.int64)
+        ok = (j >= 0) & (j < fa.size)
+        jj = np.clip(j, 0, fa.size - 1)
+        imgs[i][:, ok] = np.asarray(f["image"])[:, jj[ok]]
+        obls[i][:, ok] = np.asarray(f["obliquity_deg"])[:, jj[ok]]
+        flg[i][:, ok] = np.asarray(f["flags"])[:, jj[ok]]
+    key = flg.astype(np.float64) * 1000 + np.where(np.isfinite(obls), obls, 999)
+    src = np.argmin(key, axis=0)
+    take = np.take_along_axis(flg, src[None], 0)[0]
+    src = np.where(take == 3, -1, src)
+    out = np.take_along_axis(imgs, src.clip(0)[None, ..., None] if imgs.ndim == 4 else src.clip(0)[None], 0)[0]
+    if out.ndim == 3:
+        out = np.where((src < 0)[..., None], np.nan, out)
+    else:
+        out = np.where(src < 0, np.nan, out)
+    both = (flg == 0).sum(0) >= 2
+    diffs = []
+    for i in range(nb):
+        for j2 in range(i + 1, nb):
+            m = (flg[i] == 0) & (flg[j2] == 0)
+            if m.any():
+                diffs.append(np.nanmean((imgs[i] - imgs[j2])[m].astype(np.float64) ** 2))
+    overlap = float(math.sqrt(np.mean(diffs))) if diffs else float("nan")
+    notes = []
+    cover = float(np.mean(src >= 0))
+    if cover < 0.999:
+        notes.append("%.0f %% of the turn was seen by no photo" % (100 * (1 - cover)))
+    if not both.any():
+        notes.append("no two photos see the same part with flag 0: the turns and the axis cannot be checked")
+    return {"image": out, "arc_mm": arc, "s_mm": s0, "source": src, "flags": np.take_along_axis(flg, src.clip(0)[None],
+            0)[0].astype(np.uint8) * (src >= 0) + 3 * (src < 0), "obliquity_deg": np.where(
+            src >= 0, np.take_along_axis(obls, src.clip(0)[None], 0)[0], np.nan), "overlap_rms": overlap,
+            "notes": notes}

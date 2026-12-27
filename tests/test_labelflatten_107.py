@@ -162,3 +162,115 @@ def test_refusals_edges_and_flatten():
         cylinder_flatten(img, K, [0, 0, 260], [0, 0, 1], R, mm_per_px=0.5)   # the camera on the axis
     with pytest.raises(ValueError):
         cylinder_flatten(img, K, [0, 0, 260], [0, 1, 0], R, mm_per_px=0.5, phi_range_deg=(10, -10))
+
+
+# second round: a cone told from a cylinder by a rim, opened flat; photos joined round a turn
+
+def cone_outline(A, d, K, R, tau, rows=np.linspace(-30.0, 30.0, 9)):
+    """Exact outline of a cone (radius R + s tau along d from A) as (row, col) points: the generators through
+    the apex that the line of sight grazes."""
+    A = np.asarray(A, float)
+    d = np.asarray(d, float) / np.linalg.norm(d)
+    V = A - (R / tau) * d
+    toc = -V - np.dot(-V, d) * d
+    e1 = toc / np.linalg.norm(toc)
+    e2 = np.cross(d, e1)
+    h = np.linalg.norm(toc)
+    dv = abs(np.dot(-V, d))
+    al = math.atan(abs(tau))
+    # the generator V + t (cos(al) d' + sin(al) u(phi)) is grazed when the camera lies in its tangent plane
+    dd = d if tau > 0 else -d
+    sgn = np.sign(np.dot(-V, dd))
+    c = math.tan(al) * dv * sgn / h
+    edges = []
+    for side in (1, -1):
+        u = c * e1 + side * math.sqrt(max(1 - c * c, 0)) * e2
+        g = math.cos(al) * dd + math.sin(al) * u
+        pts = []
+        for s in rows:
+            t = (np.dot(A - V, dd) + s * np.dot(d, dd)) / math.cos(al)
+            P = V + t * g
+            pts.append((K[1, 1] * P[1] / P[2] + K[1, 2], K[0, 0] * P[0] / P[2] + K[0, 2]))
+        edges.append(np.array(pts))
+    return edges
+
+
+def rim_points(A, d, K, Rr, s, n=36):
+    A = np.asarray(A, float)
+    d = np.asarray(d, float) / np.linalg.norm(d)
+    toc = -A - np.dot(-A, d) * d
+    e1 = toc / np.linalg.norm(toc)
+    e2 = np.cross(d, e1)
+    ph = np.linspace(-math.pi, math.pi, n, endpoint=False)
+    P = A + s * d + Rr * (np.cos(ph)[:, None] * e1 + np.sin(ph)[:, None] * e2)
+    return np.column_stack([K[1, 1] * P[:, 1] / P[:, 2] + K[1, 2], K[0, 0] * P[:, 0] / P[:, 2] + K[0, 2]])
+
+
+TILT = (0.0, math.cos(0.4), -math.sin(0.4))
+
+
+@pytest.mark.parametrize("deg", [1.0, -2.0])
+def test_cone_told_from_cylinder_and_opened(deg):
+    from labelflatten import cone_flatten, surface_from_edges
+    A, d = np.array([0.0, 0.0, 260.0]), np.array(TILT)
+    tau = math.tan(math.radians(deg))
+    edges = cone_outline(A, d, K, R, tau)
+    Rr = R - 30 * tau
+    r = surface_from_edges(edges, K, Rr, rim_points=rim_points(A, d, K, Rr, -30.0))
+    assert r["kind"] == "cone"
+    assert abs(r["half_angle_deg"] - deg) < 0.02
+    V = A - (R / tau) * d
+    assert np.linalg.norm(r["apex_mm"] - V) < 0.02 * np.linalg.norm(V - A)
+    fl = cone_flatten(np.zeros((480, 640)), K, r["apex_mm"], r["opening_dir"], abs(r["half_angle_deg"]),
+                      mm_per_px=0.5, slant_range_mm=(np.linalg.norm(A - V) - 20, np.linalg.norm(A - V) + 20))
+    ok = fl["flags"] == 0
+    assert ok.mean() > 0.2
+    # distances from the apex on the flat picture equal the surface's (no stretch)
+    v, u = fl["image_rc"]
+    ray = np.stack([(u - K[0, 2]) / K[0, 0], (v - K[1, 2]) / K[1, 1], np.ones_like(u)], -1)
+    # the surface point where the ray meets the true cone: compare its slant distance with rho
+    dd = d if tau > 0 else -d
+    al = math.atan(abs(tau))
+    w0 = -V
+    p_, q_ = ray @ dd, np.dot(w0, dd)
+    a_ = np.sum(ray * ray, -1) - p_ ** 2 / math.cos(al) ** 2
+    b_ = 2 * (ray @ w0 - p_ * q_ / math.cos(al) ** 2)
+    c_ = np.dot(w0, w0) - q_ ** 2 / math.cos(al) ** 2
+    t = (-b_ - np.sqrt(np.maximum(b_ * b_ - 4 * a_ * c_, 0))) / (2 * a_)
+    X = t[..., None] * ray
+    rho_t = np.linalg.norm(X - V, axis=-1)
+    assert np.percentile(np.abs(rho_t - fl["rho_mm"])[ok], 95) < 0.15
+
+
+def test_cylinder_with_rim_stays_a_cylinder_and_notes_scale():
+    from labelflatten import surface_from_edges
+    A, d = np.array([0.0, 0.0, 260.0]), np.array(TILT)
+    r = surface_from_edges(outline(A, d, K, R, s_values=np.linspace(-30, 30, 9)), K, R,
+                           rim_points=rim_points(A, d, K, R, -30.0))
+    assert r["kind"] == "cylinder" and abs(r["half_angle_deg"]) < 0.02
+    assert any("radius sets the scale" in t for t in r["notes"])
+    r0 = surface_from_edges(outline(A, d, K, R), K, R)
+    assert any("cannot be told from a cylinder" in t for t in r0["notes"])
+
+
+def test_stitch_four_photos_round_a_turn():
+    from labelflatten import cylinder_stitch
+    A, d, lp = np.array([0.0, 0.0, 260.0]), np.array([0.0, 1.0, 0.0]), 0.25
+    lab = checker(R, lp)
+    flats = []
+    turns = (0.0, 90.0, 180.0, 270.0)
+    for turn in turns:
+        img = cylinder_label_render(lab, lp, K, A, d, R, (480, 640), phi0_label_deg=-180.0 - turn)
+        flats.append(cylinder_flatten(img, K, A, d, R, mm_per_px=lp, phi_range_deg=(-90, 90), s_range_mm=(-20, 20)))
+    st = cylinder_stitch(flats, turns)
+    assert np.all(st["source"] >= 0) and np.all(st["flags"] == 0)
+    assert st["overlap_rms"] < 0.15
+    # the joined turn equals the label (label column for arc a: (a + pi R) / lp)
+    arc = st["arc_mm"]
+    col = np.floor((arc + math.pi * R) / lp).astype(int) % lab.shape[1]
+    row = np.floor((st["s_mm"] + 40.0) / lp).astype(int)
+    tru = lab[row][:, col]
+    far = (np.abs((st["s_mm"][:, None] % 2.0) - 1.0) < 0.6) & (np.abs(((arc[None] + math.pi * R) % 2.0) - 1.0) < 0.6)
+    assert np.mean(np.abs(st["image"] - tru)[far] < 0.25) > 0.98
+    with pytest.raises(ValueError):
+        cylinder_stitch(flats[:1], turns[:1])
