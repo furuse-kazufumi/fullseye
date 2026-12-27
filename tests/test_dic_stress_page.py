@@ -80,7 +80,8 @@ def test_unmatched_light_removes_stress_where_flagged(tension, change):
     assert np.isnan(stress["von_mises"][affected]).all()
     share = 100 * flow["lighting_failed"].mean()
     text = [n for n in flow["notes"] if "lighting_failed" in n]
-    assert len(text) == (share > 1) and all(f"{share:.1f} %" in n and "out of focus" in n for n in text)
+    assert len(text) == (share > 1)
+    assert share <= 1 or (f"{share:.1f} %" in text[0] and "out of focus" in text[0])
     assert share > 1 or change != "gamma"
     if change != "gamma":
         distant = core & (np.hypot(x - 20, y + 15) > 60)
@@ -112,7 +113,7 @@ def test_sound_photographs_bring_no_lighting_note(tension):
     b = b + 0.6 * ((np.abs(x - 20) < 2) & (np.abs(y) < 2))      # ほこり 1 粒 / One speck of dust
     flow = fs.dic_displacement(a, b, region=np.ones_like(a, dtype=bool))
     assert 0 < flow["lighting_failed"].mean() < 0.01
-    assert not any("lighting_failed" in n for n in flow["notes"])
+    assert "lighting_failed" not in " ".join(flow["notes"])
 
 
 def test_edge_band_follows_the_larger_window():

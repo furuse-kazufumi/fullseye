@@ -3,6 +3,7 @@
 
 import numpy as np
 import pytest
+from scipy import ndimage as ndi
 
 import fullseye as fs
 from examples.poc_dic_stress import (
@@ -174,3 +175,23 @@ def test_no_load_widths_cover_held_out_interior_better_than_edge():
     assert support > 0.99 and np.max(np.abs(bias)) < 10
     assert coverage[0].min() > 0.88
     assert coverage[1].mean() < coverage[0].mean() - 0.15
+
+
+def test_limits_only_decide_where_a_value_is_given():
+    """受け入れの限りは値を変えず、出す点だけを変える / Acceptance limits select points and leave the values alone."""
+    rng = np.random.default_rng(4)
+    a = ndi.gaussian_filter(rng.standard_normal((90, 100)), 1.6)
+    a = 0.5 + 0.2 * a / a.std()
+    b = ndi.shift(a, (0.3, -0.4), order=5, mode="mirror") + 0.04 * rng.standard_normal(a.shape)
+    region = np.ones(a.shape, dtype=bool)
+    for name, tight, loose in (("residual_limit", 0.27, 0.9), ("motion_tolerance_px", 0.004, 0.5)):
+        few, many = (fs.dic_displacement(a, b, region=region, **{name: v}) for v in (tight, loose))
+        assert 0 < few["valid"].sum() < many["valid"].sum()
+        both = few["valid"] & many["valid"]
+        assert both.sum() > 100
+        np.testing.assert_allclose(few["u"][both], many["u"][both], atol=0.02)
+    y, x = np.mgrid[:60, :60].astype(float)
+    u = 0.001 * x
+    u[(x.astype(int) % 3 > 0) & (y > 20)] = np.nan
+    given = [np.isfinite(fs.strain_from_displacement(u, 0 * u, 15, "green", region=np.ones(u.shape, bool), min_fraction=q)[0]).sum() for q in (0.1, 0.6)]
+    assert given[0] > given[1] > 0

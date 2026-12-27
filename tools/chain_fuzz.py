@@ -10088,6 +10088,7 @@ NONFINITE_BY_CONTRACT = {"camera_convention_find",      # error_px = inf: 点が
                          "cloud_features", "cloud_groups", "gs_features", "gs_to_cloud",        # 無い値は NaN(近くに点が無い、向きが決まらない。docstring どおり)
                          "contour_features", "line_features",     # 無い値は NaN(開いた輪郭の面積、長さ 0 の線分の向き。docstring どおり)
                          "esdf", "register_spin", "register_fpfh",
+                         "dic_displacement",    # 測れない点は u・v とも NaN で valid が偽(docstring どおり)
                          "cad_compare_photo",   # 比べられない画素は NaN(usable が偽、docstring どおり)
                          "sdf_union", "sdf_intersect", "sdf_subtract",
                          "sdf_smooth_union", "sdf_offset", "mat_cond",

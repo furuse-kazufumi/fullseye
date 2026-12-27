@@ -331,6 +331,15 @@ KNOB_EXEMPT = {
         "the probe meshes a cube, whose edges all bend by 90 degrees; tests/test_softbody.py shows it live on a cylinder",
     ("soft_solid_mesh", "max_volume_error"):
         "acceptance limit: a cube is met exactly; tests/test_softbody.py shows it refuses a coarse cylinder",
+    # stress from photographs (2026-12-27)
+    ("dic_displacement", "max_passes"):
+        "cap on the passes: the probe pair is matched before the cap (tests/test_dic_displacement.py)",
+    ("dic_displacement", "motion_tolerance_px"):
+        "acceptance limit: a point that still moves more is NaN; it never changes a given value",
+    ("dic_displacement", "residual_limit"):
+        "acceptance limit: a window that matches worse is NaN; it never changes a given value",
+    ("strain_from_displacement", "min_fraction"):
+        "read only with region=; the probe gives none. With a region it decides which points get a value (tests/test_dic_displacement.py)",
     # cables (2026-12-27)
     ("cable_shape", "steps"):
         "only the way there: the holds are carried to their places in this many steps, the resting shape is the same (tests/test_softrod.py)",

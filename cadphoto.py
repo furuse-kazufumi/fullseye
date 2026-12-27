@@ -6,6 +6,7 @@ through the same measurement as the real photograph.  What the measurement itsel
 from __future__ import annotations
 
 import os
+import warnings
 
 import numpy as np
 
@@ -14,15 +15,33 @@ __all__ = ["cad_compare_photo"]
 _FLOW, _STRAIN = 21, 41                                    # windows of the measurement, pixels
 _KEEP_OFF = max(_FLOW, _STRAIN) // 2                       # nearer to an edge the windows are not full: the band that stress_from_strain marks as near_edge
 _BLOCK = 100                                               # squares over which the difference is averaged, about this many pixels
+_ISLAND = 0.2                                              # pixels; the noise of a displacement is 0.01 to 0.05
+_ABOVE = 1.5                                               # chosen on 60 pairs of simulated photographs, checked on others (spikes/cad_stress/join_check.py)
 _SMALLEST = 124                                            # smallest side of a picture
 
 
-def _measure(ref, cur, region, target):
+def _measure(ref, cur, region, target, moved=None):
     """Displacement, strain (xx, yy, xy) and brightness residual between two photographs; NaN where they cannot be matched.  ``region`` and ``target``: where the
-    part is in the one and in the other.  ★The only place that knows how photographs are measured."""
+    part is in the one and in the other.  ``moved``: the movement of the whole part, when it is known; islands that lock onto a wrong place are then left out.  ★The only place that knows how photographs are measured."""
     from dic import dic_displacement, strain_from_displacement
     d = dic_displacement(ref, cur, _FLOW, region=region, next_region=target)
-    return d["u"], d["v"], np.array(strain_from_displacement(d["u"], d["v"], _STRAIN, "green", region=region)), d["residual"]
+    u, v = d["u"], d["v"]
+    if moved is not None:
+        off = _island(u - moved[0]) | _island(v - moved[1])
+        u, v = np.where(off, np.nan, u), np.where(off, np.nan, v)
+    return u, v, np.array(strain_from_displacement(u, v, _STRAIN, "green", region=region)), d["residual"]
+
+
+def _island(d, step=4):
+    """Points more than _ISLAND pixels off the median of their strain window: near an edge a small group can match a wrong place of the pattern.  A step in the
+    displacement (a crack) stays, because each side is the majority on its own side."""
+    n = _STRAIN // (2 * step)
+    few = np.pad(d[::step, ::step], n, constant_values=np.nan)
+    w = np.lib.stride_tricks.sliding_window_view(few, (2 * n + 1,) * 2).reshape(d[::step, ::step].shape + (-1,))
+    with np.errstate(all="ignore"), warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)    # windows without a value
+        m = np.nanmedian(w, axis=2)
+    return abs(d - m.repeat(step, 0).repeat(step, 1)[:d.shape[0], :d.shape[1]]) > _ISLAND
 
 
 def _usable(region):
@@ -268,16 +287,16 @@ def cad_compare_photo(photo_before, photo_after, calculation, *, mm_per_px, orig
 
     # the movement of the whole part: first with the outline where the calculation puts it, then once more with the outline moved along
     uc, vc = u, v
-    for _ in range(2):
+    for known in (None, True):
         target = _moved(A, part, _source(uc, vc))[1]
-        um, vm, em, rest = _measure(A, B, part, target) if target.any() else (np.full(A.shape, np.nan),) * 4
+        um, vm, em, rest = _measure(A, B, part, target, known and (uc, vc)) if target.any() else (np.full(A.shape, np.nan),) * 4
         ok = where & np.isfinite(um)
         if ok.sum() < 0.05 * where.sum():
             raise ValueError(f"the two photographs match in only {100 * ok.sum() / where.sum():.0f} % of the places to compare. Check that they show the same part, in focus, without glare, and that it moved by less than about 5 % of the picture")
         turn, shift = _rigid(u, v, um, vm, ok)
         uc, vc = _turned(u, v, turn, shift)
     C, target, hard = _moved(A, part, _source(uc, vc))
-    ucm, _, ec, _ = _measure(A, C, part, target)
+    ucm, _, ec, _ = _measure(A, C, part, target, (uc, vc))
     visible = part & _in_view(uc, vc)                    # what the movement pushed out of the picture makes a new edge
     where = _usable(visible)
     ok = where & np.isfinite(em).all(0) & np.isfinite(ec).all(0) & _full(um) & _full(ucm)
@@ -288,11 +307,12 @@ def cad_compare_photo(photo_before, photo_after, calculation, *, mm_per_px, orig
         raise ValueError(f"the photographs could be measured in only {100 * ok.sum() / where.sum():.0f} % of the places to compare, too little for one square of {_BLOCK} pixels. Check focus, pattern, light and region")
 
     # the limit: pairs that differ by noise only
+    from scipy.stats import norm
     null, ratio = [], []
     if stills is not None:
         source = f"{len(stills)} photographs without load"
         for s in stills:
-            d = _measure(A, s, part, part)[2]
+            d = _measure(A, s, part, part, (0.0, 0.0))[2]
             null.append(d)
             ratio.append(_ratio(ec + d, ec, ok))
     else:
@@ -301,7 +321,7 @@ def cad_compare_photo(photo_before, photo_after, calculation, *, mm_per_px, orig
         source = f"{int(noise_pairs)} repetitions with noise of {noise * levels:.3g} grey levels, found in the photographs"
         rng = np.random.default_rng(seed)
         for _ in range(int(noise_pairs)):
-            d = _measure(A, np.where(hard, C, C + noise * rng.standard_normal(A.shape)), part, target)[2] - ec
+            d = _measure(A, np.where(hard, C, C + noise * rng.standard_normal(A.shape)), part, target, (uc, vc))[2] - ec
             null.append(d)
             ratio.append(_ratio(ec + d, ec, ok))
     null = np.array(null)
@@ -313,7 +333,8 @@ def cad_compare_photo(photo_before, photo_after, calculation, *, mm_per_px, orig
     if not (sigb > 0).all():
         raise ValueError("the noise of the photographs is exactly 0; give photographs from a camera, or still_photos")
     top = np.nanmax(abs(B0) / sigb[:, None, None], axis=(1, 2, 3))
-    limit = float(top.mean() + 3 * max(top.std(ddof=1), 0.3))
+    # The mean of the largest values of the noise pairs + _ABOVE, and at least the value that even noise of one strength passes once in 100 times among so many squares.
+    limit = float(max(norm.isf(0.005 / np.isfinite(B0).any(0).sum()), top.mean() + _ABOVE))
 
     # only now the real difference
     d = em - ec

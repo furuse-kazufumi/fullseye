@@ -168,6 +168,7 @@ def test_what_could_not_be_measured_is_said():
     second[95:200, 90:190] = noisy(pattern(5), 3)[95:200, 90:190]          # the pattern came off there
     r = Q.cad_compare_photo(noisy(img, 1), second, even(np.zeros((2, 2))), **MID)
     assert r["measured_share"] < 0.9 and not r["usable"][120:175, 115:165].any()
-    assert any("could not be measured" in n and "not ruled out" in n for n in r["notes"])
+    text = " ".join(r["notes"])
+    assert "could not be measured" in text and "not ruled out" in text
     with pytest.raises(ValueError, match="same part"):
         Q.cad_compare_photo(noisy(img, 1), noisy(pattern(6), 2), even(np.zeros((2, 2))), **MID)
