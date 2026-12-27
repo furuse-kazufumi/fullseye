@@ -30,7 +30,7 @@
 <p>FormulaError</p>
 <p>値の無い記号、式に無い記号、1 つに読めない式(<code style="color:#22d3bf">a/b c</code>、底の無い <code style="color:#22d3bf">\log</code>)、0 で割る式など。黙って推測しない。</p>
 <h4 style="color:#17b8a6;margin:6px 0 2px 0">Notes</h4>
-<p>答えは丸める前の値から出す。見えている数で計算し直すと最後の桁がずれる事がある。<code style="color:#22d3bf">±</code> は誤差を渡した時だけ付き、答えの誤差は 1 次の伝播(記号どうしは独立)。誤差は 1 桁か 2 桁(Particle Data Group の決まり)、値は誤差と同じ位まで。</p>
+<p>答えは丸める前の値から出す。見えている数で計算し直すと最後の桁がずれる事がある。<code style="color:#22d3bf">±</code> は誤差を渡した時だけ付き、答えの誤差は 1 次の伝播(記号どうしは独立)。誤差は 1 桁か 2 桁(Particle Data Group の決まり)、値は誤差と同じ位まで。<code style="color:#22d3bf">|x|</code>・<code style="color:#22d3bf">\min</code>・<code style="color:#22d3bf">\max</code> の折れ目が誤差の中にある時、誤差は上限の見積もりになる(<code style="color:#22d3bf">notes</code> で知らせる)。<code style="color:#22d3bf">1\,000</code> は 1000。整数と小数は、根や関数や測った小数が入るまで丸めずに計算する。<code style="color:#22d3bf">{...}</code> は描かれないので、<code style="color:#22d3bf">5{-3}</code> は 2、<code style="color:#22d3bf">6/{1+2}</code> は断る。</p>
 <h4 style="color:#17b8a6;margin:6px 0 2px 0">Examples</h4>
 <p>&gt;&gt;&gt; import formula</p>
 <p>&gt;&gt;&gt; r = formula.formula_values(r&quot;C = \frac{4\pi A}{P^2}&quot;, {&quot;A&quot;: (812.4, 1.5), &quot;P&quot;: (103.7, 0.3)})</p>

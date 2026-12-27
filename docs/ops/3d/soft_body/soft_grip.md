@@ -8,7 +8,7 @@ gpu: なし
 examples: [soft_ball_grip]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # soft_grip — 3D `soft_body` op
@@ -35,7 +35,7 @@ Args:
 
 Returns:
     ``squeeze_curve``: table of ``squeeze_mm``, ``force_n`` (one finger), ``area_mm2`` (one finger), ``max_pressure_mpa``;
-    ``grip_force_n`` at the full squeeze, ``weight_n``, ``min_force_n`` = weight / (2 friction), the least force of one finger that holds the
+    ``grip_force_n`` at the full squeeze (both without the part at single points, ``point_n`` of ``soft_equilibrium``), ``weight_n``, ``min_force_n`` = weight / (2 friction), the least force of one finger that holds the
     object, ``min_squeeze_mm`` read from the curve (``None`` when the curve does not reach it), ``safety`` = grip force / least force,
     ``holds``, ``reason`` when it does not, ``sag_mm`` (how far the middle of the object sinks between the fingers), and ``state``: the full result
     of ``soft_equilibrium`` at the end (deformed shape, stress, overlap, friction beyond its limit, force imbalance).

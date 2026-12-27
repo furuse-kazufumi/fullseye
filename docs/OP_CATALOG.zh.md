@@ -381,7 +381,7 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 - `poc_illumination_cone_vs_na` — op: `blast_normals`, `metal_mirror_rgb`, `micro_normals`, `solid_angle_boundaries`, `solid_angle_brightness`, `solid_angle_light`, `solid_angle_render`, `solid_angle_sweep`, `text_box` `py -3.11 examples/poc_illumination_cone_vs_na.py`
 - `poc_hdr_glossy_metal_inspection` — op: `camera_response_debevec`, `camera_response_linear`, `camera_response_robertson`, `exposure_fusion_mertens`, `hdr_dynamic_range`, `hdr_exposure_series_simulate`, `hdr_merge`, `hdr_radiance_error` `py -3.11 examples/poc_hdr_glossy_metal_inspection.py`
 - `poc_sam_hybrid_bonding_voids` — op: `acoustic_interface_coefficients`, `acoustic_material_table`, `echo_phase_polarity`, `pod_ahat_fit`, `pod_false_call`, `pod_from_ahat`, `pulse_echo_ascan`, `sam_cscan`, `sam_frequency_tradeoff` `py -3.11 examples/poc_sam_hybrid_bonding_voids.py`
-- `surface_with_defects` — op: `grow_surface`, `surface_image`, `surface_parts` `py -3.11 examples/surface_with_defects.py`
+- `surface_with_defects` — op: `grow_surface`, `surface_image`, `surface_parts`, `surface_recipes` `py -3.11 examples/surface_with_defects.py`
 
 **registration**
 - `poc_reproducible_icp` — op: `cross_covariance_reproducible`, `fp64_emulation_probe`, `kabsch_reproducible`, `matmul_ozaki`, `matmul_reproducible`, `ozaki_error_bound` `py -3.11 examples/poc_reproducible_icp.py`
@@ -673,7 +673,7 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 - `oriented_bounding_box` — op: `fit_box3`, `smallest_box3`, `smallest_box3_axis` `py -3.11 examples_3d/oriented_bounding_box.py`
 - `hull_bounds` — op: `aabb`, `convex_hull`, `mesh_volume`, `min_enclosing_sphere`, `obb` `py -3.11 examples_3d/hull_bounds.py`
 - `convex_hull_gap_clearance` — op: `convex_hull_gap`, `distance_segment_segment`, `hausdorff_distance`, `radius_outlier_removal` `py -3.11 examples_3d/convex_hull_gap_clearance.py`
-- `cad_stress_photo` — op: `cad_compare_photo`, `cad_solve_stress` `py -3.11 examples_3d/cad_stress_photo.py`
+- `cad_stress_photo` — op: `cad_compare_photo`, `cad_read_step`, `cad_solve_stress` `py -3.11 examples_3d/cad_stress_photo.py`
 - `gear_metrology` — op: `box_sdf`, `grid_coords`, `sdf_intersect`, `sdf_union`, `sphere_sdf` `py -3.11 examples_3d/gear_metrology.py`
 - `merge_scans_and_find_dent` — op: `cloud_features`, `cloud_make`, `cloud_merge`, `cloud_points`, `cloud_select`, `cloud_select_in`, `cloud_select_near`, `cloud_take` `py -3.11 examples_3d/merge_scans_and_find_dent.py`
 - `cylinder_axis_metrology` — op: `estimate_normals` `py -3.11 examples_3d/cylinder_axis_metrology.py`
@@ -2272,7 +2272,7 @@ _共 4036 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 
 #### 3d / part_stress (3)
 - `cad_compare_photo` `image2d × image2d × table → table` GPU: 无 — 按计算出的位移移动加载前的照片,用与实物照片相同的测量进行比较,并以由噪声确定的界限回答照片中是否能看出差异。 · 示例: `cad_stress_photo`
-- `cad_read_step` `无输入 → table` GPU: 无 — 从 STEP 文件读取零件,得到以 mm 为单位的三角形形状,并附上文件声明的单位和外形尺寸。 · 示例: 无
+- `cad_read_step` `无输入 → table` GPU: 无 — 从 STEP 文件读取零件,得到以 mm 为单位的三角形形状,并附上文件声明的单位和外形尺寸。 · 示例: `cad_stress_photo`
 - `cad_solve_stress` `table → table` GPU: 无 — 根据零件的形状、固定和载荷计算应力与位移,并始终附上网格粗细的指标、反力和外形尺寸(不判断是否“安全”)。 · 示例: `cad_stress_photo`
 
 #### 3d / photometric (4)
@@ -2814,7 +2814,7 @@ _共 4036 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `grow_surface` `any → table` GPU: 无 — 按加工方式的配方生成工业表面及其缺陷,并给出缺陷的真值(掩模、长度、宽度、深度)。 · 示例: `surface_with_defects`
 - `surface_image` `table → rgbimage` GPU: 无 — 为生成的表面打光,得到 (H, W, 3) 的线性亮度图像(未做色调映射)。 · 示例: `surface_with_defects`
 - `surface_parts` `无输入 → table` GPU: 无 — 表面配方可用的部件及其默认参数(副本)。 · 示例: `surface_with_defects`
-- `surface_recipes` `无输入 → table` GPU: 无 — 已命名的表面配方(副本,均可存为 JSON)。
+- `surface_recipes` `无输入 → table` GPU: 无 — 已命名的表面配方(副本,均可存为 JSON)。 · 示例: `surface_with_defects`
 
 #### optics / hdr (8)
 - `camera_response_debevec` `images → table` GPU: 无 — 用 Debevec 与 Malik 的最小二乘由曝光序列求相机的逆响应(``table``)。 · 示例: `poc_hdr_glossy_metal_inspection`

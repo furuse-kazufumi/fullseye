@@ -8,7 +8,7 @@ gpu: なし
 examples: [soft_ball_grip]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # soft_equilibrium — 3D `soft_body` op
@@ -49,7 +49,9 @@ Returns:
     ``force_imbalance_n`` (supports + loads + weight, should be 0), ``torque_imbalance_nmm``, ``stress_jump`` (fraction),
     ``contacts`` (one table each: ``force_n`` on the body, ``normal_n``, ``along_n``, ``area_mm2`` with ``area_uncertainty_mm2``,
     ``max_pressure_mpa``, ``pressure_mpa`` / ``traction_mpa`` / ``sticks`` at ``nodes``, ``stick_share``, ``penetration_mm`` = deepest overlap
-    anywhere, ``cone_excess`` = largest friction beyond friction x pressure, as a fraction of the largest pressure),
+    anywhere on the outside, ``resolved`` and ``point_n``: where a shape touches between the nodes, on an edge or on a corner, single points
+    hold it; ``point_n`` is their part of ``normal_n``.  It depends on the edge length and is mostly too large, so with ``resolved`` = False use
+    shorter edges there before you trust the force, ``cone_excess`` = largest friction beyond friction x pressure, as a fraction of the largest pressure),
     ``history`` (after each load step: time, deformed nodes, and force and area of every contact), ``volume_ratio`` (min, mean, max), ``energy_nmm``, ``newton_iterations``, ``load_steps``, ``stable``, ``material``.
     Measured: 3 s for 650 nodes and 18 s for 1,900 nodes (10 % compression in one step, no contact).
 

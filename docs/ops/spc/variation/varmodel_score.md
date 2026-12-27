@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_good_sample_variation_model, poc_patch_anomaly]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # varmodel_score — SPC `variation` op
@@ -43,8 +43,13 @@ Alignment: the image's translation against the model centre is measured as in
 ``varmodel_alignment`` and returned as ``offset``. ``align="check"`` REFUSES an image
 displaced by more than the model's ``max_misalign_px``; ``align="translate"`` registers it
 to the model by a Fourier shift, computes z in model coordinates and maps ``z`` /
-``exceed`` back onto the image grid by the rounded offset (the wrapped border is invalid),
-so the maps line up with masks drawn on the original image. ``mask`` is on the image grid.
+``exceed`` back onto the image grid by the rounded offset (the pixels outside the overlap of
+image and model are invalid, on the side the shift hides), so the maps line up with masks
+drawn on the original image. ``mask`` is on the image grid.
+
+``n_unseen`` is the number of pixels asked for (the mask, or the whole image) that were NOT
+scored: read it together with ``n_exceed``, which says nothing about them. With a ``mask`` a
+``RuntimeWarning`` gives it too; when no pixel asked for can be scored, a ``ValueError``.
 
 Raises ``ValueError`` when ``image`` is empty / not 2-D / non-finite, its shape differs
 from the model, ``model`` lacks the fitted keys, ``mask`` has the wrong shape, ``align`` is

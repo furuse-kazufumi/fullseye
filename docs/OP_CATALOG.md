@@ -2270,7 +2270,7 @@ _計 4036 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 
 #### 3d / part_stress(3)
 - `cad_compare_photo` `image2d × image2d × table → table` GPU: なし — 計算した変位で荷重前の写真を動かし、実物の写真と同じ測定に通して比べ、写真で見える違いがあるかを雑音から決めた線で答える。 · 例: `cad_stress_photo`
-- `cad_read_step` `入力なし → table` GPU: なし — STEP ファイルの部品を、mm の三角形の形として読み、宣言された単位と外形の寸法を添えて返す。 · 例: なし
+- `cad_read_step` `入力なし → table` GPU: なし — STEP ファイルの部品を、mm の三角形の形として読み、宣言された単位と外形の寸法を添えて返す。 · 例: `cad_stress_photo`
 - `cad_solve_stress` `table → table` GPU: なし — 部品の形・固定・荷重から応力と変位を計算し、網の粗さの目安・反力・外形の寸法を必ず添えて返す(「安全」の判定はしない)。 · 例: `cad_stress_photo`
 
 #### 3d / photometric(4)
@@ -2812,7 +2812,7 @@ _計 4036 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `grow_surface` `any → table` GPU: なし — Grow an industrial surface and its defects, with their truth, from a recipe of how it is made -> dict. · 例: `surface_with_defects`
 - `surface_image` `table → rgbimage` GPU: なし — Light a grown surface -> (H, W, 3) radiance-like image (not tone-mapped). · 例: `surface_with_defects`
 - `surface_parts` `入力なし → table` GPU: なし — The parts with their default parameters (a copy) -> dict. · 例: `surface_with_defects`
-- `surface_recipes` `入力なし → table` GPU: なし — The named recipes (a copy; each is JSON) -> dict.
+- `surface_recipes` `入力なし → table` GPU: なし — The named recipes (a copy; each is JSON) -> dict. · 例: `surface_with_defects`
 
 #### optics / hdr(8)
 - `camera_response_debevec` `images → table` GPU: なし — Inverse camera response from an exposure series by Debevec & Malik's least squares (``table``). · 例: `poc_hdr_glossy_metal_inspection`

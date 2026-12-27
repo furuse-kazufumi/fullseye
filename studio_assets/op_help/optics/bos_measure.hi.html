@@ -7,9 +7,30 @@
 <p>पृष्ठभूमि की मूल और विकृत छवि से बीच की हवा के घनत्व का परिवर्तन (BOS मापन)।</p>
 <p>&gt; नीचे का विस्तृत विवरण मूल text में है — सारांश और headings का अनुवाद हो चुका है।</p>
 <p>Density change of the layer from the reference and the distorted image of the background -&gt; dict.</p>
-<p>The shift of the pattern is measured with <code style="color:#22d3bf">method</code>: <code style="color:#22d3bf">&quot;lk&quot;</code> (<code style="color:#22d3bf">flow.optical_flow_lk</code>, <code style="color:#22d3bf">window</code> its window, default), <code style="color:#22d3bf">&quot;hs&quot;</code> (<code style="color:#22d3bf">flow.optical_flow_hs</code>) or <code style="color:#22d3bf">&quot;piv&quot;</code> (<code style="color:#22d3bf">pivops.piv_cross_correlate</code>, <code style="color:#22d3bf">window</code> its window, rounded up to an even size of at least 8; the result is on the grid of the window centres). The other arguments are those of <code style="color:#22d3bf">bos_synth</code>.</p>
-<p>Returns <code style="color:#22d3bf">shift_rc_px</code> and <code style="color:#22d3bf">deflection_rad</code> (2, h, w), <code style="color:#22d3bf">density_change_kg_m3</code> (h, w; the density minus its mean on the edge of the field, which is taken as the surrounding air; a BOS image fixes the density only up to a constant), <code style="color:#22d3bf">rows_px</code> / <code style="color:#22d3bf">cols_px</code> (the centres of the measured grid), <code style="color:#22d3bf">method</code> and <code style="color:#22d3bf">shift_response</code> (the measured shift is given to the reference and measured</p>
-<p>again: the part of it that is read back, near 1 for a good pattern). The integration assumes the field reaches the surrounding air at the edge; a flow that leaves the field makes the edge values wrong. Warns when a patch of the reference has no pattern (the shift there is taken as 0) and when <code style="color:#22d3bf">shift_response</code> is below 0.88 or above 1.2: a pattern of 1 to 2 px reads a third too small with <code style="color:#22d3bf">&quot;lk&quot;</code>. Raises ValueError for images of different shape, values that are not finite, lengths not above 0 or an unknown method.</p>
+<p>The shift of the pattern is measured with <code style="color:#22d3bf">method</code>: <code style="color:#22d3bf">&quot;lk&quot;</code> (<code style="color:#22d3bf">flow.optical_flow_lk</code>, <code style="color:#22d3bf">window</code> its</p>
+<p>window, default), <code style="color:#22d3bf">&quot;hs&quot;</code> (<code style="color:#22d3bf">flow.optical_flow_hs</code>) or <code style="color:#22d3bf">&quot;piv&quot;</code> (<code style="color:#22d3bf">pivops.piv_cross_correlate</code>, <code style="color:#22d3bf">window</code></p>
+<p>its window, rounded up to an even size of at least 8; the result is on the grid of the window centres). The other</p>
+<p>arguments are those of <code style="color:#22d3bf">bos_synth</code>.</p>
+<p>Returns <code style="color:#22d3bf">shift_rc_px</code> and <code style="color:#22d3bf">deflection_rad</code> (2, h, w), <code style="color:#22d3bf">density_change_kg_m3</code> (h, w; the density minus its mean</p>
+<p>on the edge of the field, which is taken as the surrounding air; a BOS image fixes the density only up to a</p>
+<p>constant), <code style="color:#22d3bf">rows_px</code> / <code style="color:#22d3bf">cols_px</code> (the centres of the measured grid), <code style="color:#22d3bf">method</code> and <code style="color:#22d3bf">shift_response</code> (the measured shift is given to the reference and measured</p>
+<p>again: the part of it that is read back, near 1 for a good pattern), <code style="color:#22d3bf">unseen_share</code> and <code style="color:#22d3bf">unseen_direction_deg</code>.</p>
+<p>A pattern of lines shows a shift across them only (the aperture problem). <code style="color:#22d3bf">unseen_share</code> is the part of the picture</p>
+<p>where the shift along the pattern cannot be seen (0 when it is 5 % or less) and <code style="color:#22d3bf">unseen_direction_deg</code> the direction</p>
+<p>of the lines there, 0 to 180 counterclockwise from the +column axis (None when there are none or they run in several</p>
+<p>directions). There <code style="color:#22d3bf">shift_rc_px</code> and <code style="color:#22d3bf">deflection_rad</code> hold only the part across the lines, and the density is</p>
+<p>worked out from that part and from still air all round the edge, with a warning. Of 200 compact dips in front of stripes of</p>
+<p>any direction <code style="color:#22d3bf">&quot;lk&quot;</code> read 194 within 25 % without noise and 196 with noise of 2 % of the contrast, but only 54 with</p>
+<p>10 %; <code style="color:#22d3bf">&quot;hs&quot;</code> reads them about 15 % too small, and <code style="color:#22d3bf">&quot;piv&quot;</code> is not for stripes. Crossed lines, or lines</p>
+<p>with a faint texture, are left to <code style="color:#22d3bf">&quot;lk&quot;</code>: with <code style="color:#22d3bf">&quot;hs&quot;</code> and <code style="color:#22d3bf">&quot;piv&quot;</code> 6 of 240 dips were off by more than 25 % with no</p>
+<p>warning. A background of dots needs none of this.</p>
+<p>The integration assumes the</p>
+<p>field reaches the surrounding air at the edge; a flow that leaves the field makes the edge values wrong.</p>
+<p>Warns when a patch of the reference has no pattern (the shift there is taken as 0) and when <code style="color:#22d3bf">shift_response</code> is below 0.88 or</p>
+<p>above 1.2: a pattern of 1 to 2 px reads a third too small with <code style="color:#22d3bf">&quot;lk&quot;</code>; when one direction of the pattern is read</p>
+<p>back worse than 0.75 or 1.35 of itself; and when <code style="color:#22d3bf">unseen_share</code> is not 0.</p>
+<p>Raises ValueError for images of different shape, values that are not finite, lengths not above 0 or an unknown</p>
+<p>method.</p>
 <p>Example::</p>
 <p>import numpy as np</p>
 <p>import bos</p>

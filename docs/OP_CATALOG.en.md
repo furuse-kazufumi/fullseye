@@ -381,7 +381,7 @@ _The titles and descriptions of the worked examples are written in Japanese only
 - `poc_illumination_cone_vs_na` — ops: `blast_normals`, `metal_mirror_rgb`, `micro_normals`, `solid_angle_boundaries`, `solid_angle_brightness`, `solid_angle_light`, `solid_angle_render`, `solid_angle_sweep`, `text_box` `py -3.11 examples/poc_illumination_cone_vs_na.py`
 - `poc_hdr_glossy_metal_inspection` — ops: `camera_response_debevec`, `camera_response_linear`, `camera_response_robertson`, `exposure_fusion_mertens`, `hdr_dynamic_range`, `hdr_exposure_series_simulate`, `hdr_merge`, `hdr_radiance_error` `py -3.11 examples/poc_hdr_glossy_metal_inspection.py`
 - `poc_sam_hybrid_bonding_voids` — ops: `acoustic_interface_coefficients`, `acoustic_material_table`, `echo_phase_polarity`, `pod_ahat_fit`, `pod_false_call`, `pod_from_ahat`, `pulse_echo_ascan`, `sam_cscan`, `sam_frequency_tradeoff` `py -3.11 examples/poc_sam_hybrid_bonding_voids.py`
-- `surface_with_defects` — ops: `grow_surface`, `surface_image`, `surface_parts` `py -3.11 examples/surface_with_defects.py`
+- `surface_with_defects` — ops: `grow_surface`, `surface_image`, `surface_parts`, `surface_recipes` `py -3.11 examples/surface_with_defects.py`
 
 **registration**
 - `poc_reproducible_icp` — ops: `cross_covariance_reproducible`, `fp64_emulation_probe`, `kabsch_reproducible`, `matmul_ozaki`, `matmul_reproducible`, `ozaki_error_bound` `py -3.11 examples/poc_reproducible_icp.py`
@@ -673,7 +673,7 @@ _The titles and descriptions of the worked examples are written in Japanese only
 - `oriented_bounding_box` — ops: `fit_box3`, `smallest_box3`, `smallest_box3_axis` `py -3.11 examples_3d/oriented_bounding_box.py`
 - `hull_bounds` — ops: `aabb`, `convex_hull`, `mesh_volume`, `min_enclosing_sphere`, `obb` `py -3.11 examples_3d/hull_bounds.py`
 - `convex_hull_gap_clearance` — ops: `convex_hull_gap`, `distance_segment_segment`, `hausdorff_distance`, `radius_outlier_removal` `py -3.11 examples_3d/convex_hull_gap_clearance.py`
-- `cad_stress_photo` — ops: `cad_compare_photo`, `cad_solve_stress` `py -3.11 examples_3d/cad_stress_photo.py`
+- `cad_stress_photo` — ops: `cad_compare_photo`, `cad_read_step`, `cad_solve_stress` `py -3.11 examples_3d/cad_stress_photo.py`
 - `gear_metrology` — ops: `box_sdf`, `grid_coords`, `sdf_intersect`, `sdf_union`, `sphere_sdf` `py -3.11 examples_3d/gear_metrology.py`
 - `merge_scans_and_find_dent` — ops: `cloud_features`, `cloud_make`, `cloud_merge`, `cloud_points`, `cloud_select`, `cloud_select_in`, `cloud_select_near`, `cloud_take` `py -3.11 examples_3d/merge_scans_and_find_dent.py`
 - `cylinder_axis_metrology` — ops: `estimate_normals` `py -3.11 examples_3d/cylinder_axis_metrology.py`
@@ -2272,7 +2272,7 @@ Ops for point clouds, volumes, meshes and depth (`ops3d.OPS3D`). Call them as fu
 
 #### 3d / part_stress (3)
 - `cad_compare_photo` `image2d × image2d × table → table` GPU: none — Move the photograph without load by the calculated displacement, measure it like the real photograph, and say whether the pictures show a difference, with a limit taken from the noise. · examples: `cad_stress_photo`
-- `cad_read_step` `no input → table` GPU: none — Read a part from a STEP file as triangles in mm, with the unit that the file declares and the outer size. · examples: none
+- `cad_read_step` `no input → table` GPU: none — Read a part from a STEP file as triangles in mm, with the unit that the file declares and the outer size. · examples: `cad_stress_photo`
 - `cad_solve_stress` `table → table` GPU: none — Calculate stress and displacement of a part from its shape, supports and loads, always with a sign of the mesh coarseness, the reaction forces and the outer size (it does not judge safety). · examples: `cad_stress_photo`
 
 #### 3d / photometric (4)
@@ -2814,7 +2814,7 @@ The layer above the lens and below the pixel. Geometric optics (thin-lens imagin
 - `grow_surface` `any → table` GPU: none — Grow an industrial surface and its defects, with their truth, from a recipe of how it is made -> dict. · examples: `surface_with_defects`
 - `surface_image` `table → rgbimage` GPU: none — Light a grown surface -> (H, W, 3) radiance-like image (not tone-mapped). · examples: `surface_with_defects`
 - `surface_parts` `no input → table` GPU: none — The parts with their default parameters (a copy) -> dict. · examples: `surface_with_defects`
-- `surface_recipes` `no input → table` GPU: none — The named recipes (a copy; each is JSON) -> dict.
+- `surface_recipes` `no input → table` GPU: none — The named recipes (a copy; each is JSON) -> dict. · examples: `surface_with_defects`
 
 #### optics / hdr (8)
 - `camera_response_debevec` `images → table` GPU: none — Inverse camera response from an exposure series by Debevec & Malik's least squares (``table``). · examples: `poc_hdr_glossy_metal_inspection`

@@ -8,7 +8,7 @@ gpu: なし
 examples: [air_density_and_vessels]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # bos_measure — OPTICS `schlieren` op
@@ -21,37 +21,49 @@ version: 1.3.7  # fullseye lib version this note was generated for
 
 背景の元の画像とゆがんだ画像から、間にある空気の密度の変化を求める(BOS の計測)。
 
-Density change of the layer from the reference and the distorted image of the background -> dict.
+   Density change of the layer from the reference and the distorted image of the background -> dict.
 
-The shift of the pattern is measured with ``method``: ``"lk"`` (:func:`flow.optical_flow_lk`, ``window`` its
-window, default), ``"hs"`` (:func:`flow.optical_flow_hs`) or ``"piv"`` (:func:`pivops.piv_cross_correlate`, ``window``
-its window, rounded up to an even size of at least 8; the result is on the grid of the window centres). The other
-arguments are those of :func:`bos_synth`.
+   The shift of the pattern is measured with ``method``: ``"lk"`` (:func:`flow.optical_flow_lk`, ``window`` its
+   window, default), ``"hs"`` (:func:`flow.optical_flow_hs`) or ``"piv"`` (:func:`pivops.piv_cross_correlate`, ``window``
+   its window, rounded up to an even size of at least 8; the result is on the grid of the window centres). The other
+   arguments are those of :func:`bos_synth`.
 
-Returns ``shift_rc_px`` and ``deflection_rad`` (2, h, w), ``density_change_kg_m3`` (h, w; the density minus its mean
-on the edge of the field, which is taken as the surrounding air; a BOS image fixes the density only up to a
-constant), ``rows_px`` / ``cols_px`` (the centres of the measured grid), ``method`` and ``shift_response`` (the measured shift is given to the reference and measured
-again: the part of it that is read back, near 1 for a good pattern). The integration assumes the
-field reaches the surrounding air at the edge; a flow that leaves the field makes the edge values wrong.
-Warns when a patch of the reference has no pattern (the shift there is taken as 0) and when ``shift_response`` is below 0.88 or
-above 1.2: a pattern of 1 to 2 px reads a third too small with ``"lk"``.
-Raises ValueError for images of different shape, values that are not finite, lengths not above 0 or an unknown
-method.
+   Returns ``shift_rc_px`` and ``deflection_rad`` (2, h, w), ``density_change_kg_m3`` (h, w; the density minus its mean
+   on the edge of the field, which is taken as the surrounding air; a BOS image fixes the density only up to a
+   constant), ``rows_px`` / ``cols_px`` (the centres of the measured grid), ``method`` and ``shift_response`` (the measured shift is given to the reference and measured
+   again: the part of it that is read back, near 1 for a good pattern), ``unseen_share`` and ``unseen_direction_deg``.
 
-Example::
+   A pattern of lines shows a shift across them only (the aperture problem). ``unseen_share`` is the part of the picture
+   where the shift along the pattern cannot be seen (0 when it is 5 % or less) and ``unseen_direction_deg`` the direction
+   of the lines there, 0 to 180 counterclockwise from the +column axis (None when there are none or they run in several
+   directions). There ``shift_rc_px`` and ``deflection_rad`` hold only the part across the lines, and the density is
+   worked out from that part and from still air all round the edge, with a warning. Of 200 compact dips in front of stripes of
+   any direction ``"lk"`` read 194 within 25 % without noise and 196 with noise of 2 % of the contrast, but only 54 with
+   10 %; ``"hs"`` reads them about 15 % too small, and ``"piv"`` is not for stripes. Crossed lines, or lines
+   with a faint texture, are left to ``"lk"``: with ``"hs"`` and ``"piv"`` 6 of 240 dips were off by more than 25 % with no
+   warning. A background of dots needs none of this.
+The integration assumes the
+   field reaches the surrounding air at the edge; a flow that leaves the field makes the edge values wrong.
+   Warns when a patch of the reference has no pattern (the shift there is taken as 0) and when ``shift_response`` is below 0.88 or
+   above 1.2: a pattern of 1 to 2 px reads a third too small with ``"lk"``; when one direction of the pattern is read
+   back worse than 0.75 or 1.35 of itself; and when ``unseen_share`` is not 0.
+   Raises ValueError for images of different shape, values that are not finite, lengths not above 0 or an unknown
+   method.
 
-    import numpy as np
-    import bos
-    import pivops
+   Example::
 
-    r, c = np.mgrid[0:96, 0:96] - 48.0
-    T = 293.15 + 30.0 * np.exp(-(r ** 2 + c ** 2) / (2 * 14.0 ** 2))       # a warm spot, 30 K above the room
-    rho = bos.bos_density_from_temperature(T)
-    pattern = pivops.piv_synth_particles((96, 96), density=0.08, diameter_px=2.5, seed=0)[0]
-    s = bos.bos_synth(pattern, rho, 7e-4, 0.05, 2.0, 7e-4)
-    m = bos.bos_measure(pattern, s["image"], 7e-4, 0.05, 2.0, 7e-4)
-    dip = rho.min() - rho[0].mean()
-    assert abs(m["density_change_kg_m3"].min() / dip - 1.0) < 0.1
+       import numpy as np
+       import bos
+       import pivops
+
+       r, c = np.mgrid[0:96, 0:96] - 48.0
+       T = 293.15 + 30.0 * np.exp(-(r ** 2 + c ** 2) / (2 * 14.0 ** 2))       # a warm spot, 30 K above the room
+       rho = bos.bos_density_from_temperature(T)
+       pattern = pivops.piv_synth_particles((96, 96), density=0.08, diameter_px=2.5, seed=0)[0]
+       s = bos.bos_synth(pattern, rho, 7e-4, 0.05, 2.0, 7e-4)
+       m = bos.bos_measure(pattern, s["image"], 7e-4, 0.05, 2.0, 7e-4)
+       dip = rho.min() - rho[0].mean()
+       assert abs(m["density_change_kg_m3"].min() / dip - 1.0) < 0.1
 
 ## ファミリ共通の入力契約(fail-closed)
 

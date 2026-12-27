@@ -7,7 +7,7 @@
 <p>Verschiebt das Foto ohne Last um die berechnete Verschiebung, misst es wie das echte Foto und sagt anhand einer aus dem Rauschen bestimmten Grenze, ob die Bilder einen Unterschied zeigen.</p>
 <p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
 <p>Compare a stress calculation with photographs of the real part before and under load, both through the same measurement.</p>
-<p>The photograph without load is moved by the calculated displacement and then measured like the real one (<code style="color:#22d3bf">fullseye.dic_displacement</code>), so that the errors of the measurement are on both sides.  Shift and turn of the camera or the part are taken out first, as a real turn; brightness and contrast are matched.  The limit above which a difference counts as seen comes from unloaded photographs or from repeated noise <b>before</b> the real difference is looked at; it cannot be set by the caller.  Of 126 simulated pairs with a right calculation (turned up to 5 degrees, shifted by up to 12 pixels, other light and patterns) none was reported, so the rate of false reports is below about 2.4 %; <code style="color:#22d3bf">strain_ratio</code> was off by up to 1.5 %.</p>
+<p>The photograph without load is moved by the calculated displacement and then measured like the real one (<code style="color:#22d3bf">fullseye.dic_displacement</code>), so that the errors of the measurement are on both sides.  Shift and turn of the camera or the part are taken out first, as a real turn; brightness and contrast are matched.  The limit above which a difference counts as seen comes from repeated noise, and from unloaded photographs where they are noisier, <b>before</b> the real difference is looked at; it cannot be set by the caller.  Of 126 simulated pairs with a right calculation (turned up to 5 degrees, shifted by up to 12 pixels, other light and patterns) none was reported, so the rate of false reports is below about 2.4 %; <code style="color:#22d3bf">strain_ratio</code> was off by up to 1.5 %.</p>
 <p>★A difference that is not seen is not a proof: wrong supports far from the picture leave no trace in it, factors of load, Young&#x27;s modulus and thickness can cancel, and the largest stress at an edge lies where the measurement cannot look (20 pixels from the edge of the part and of the picture).</p>
 <p>Args:</p>
 <p>photo_before: grey picture without load.  The part needs a fine random pattern.</p>
@@ -19,11 +19,14 @@
 <p>region: true where the part is in <code style="color:#22d3bf">photo_before</code>.  Default: everywhere inside the calculation; when that comes without <code style="color:#22d3bf">elements</code>, holes are filled, so give it</p>
 <p>when there are holes.  Without it a part that is larger than the calculation is not noticed.</p>
 <p>Where the part is in <code style="color:#22d3bf">photo_after</code> is found from the calculation and the movement.</p>
-<p>still_photos: at least 3 more pictures without load; the best source of the limit, because they hold the real noise.  Without them noise of the</p>
-<p>strength found in the pictures is added <code style="color:#22d3bf">noise_pairs</code> times.</p>
+<p>still_photos: at least 3 more pictures without load.  They widen the limit where the camera is noisier than the even noise that is added</p>
+<p><code style="color:#22d3bf">noise_pairs</code> times in the strength found in the pictures; they never narrow it.  The part does not move between them, so the error of reading</p>
+<p>between the pixels is not in them (0 without movement, 14 to 21 microstrain at a quarter of a pixel): alone they blamed a right calculation in one of</p>
+<p>four cases.  In 240 simulated pairs with a right calculation 3, 5 and 10 pictures, and none, blamed 0 (below 1.3 %).</p>
+<p>荷重なしの写真(3 枚以上)。カメラの雑音が、写真から求めた一様な雑音より大きい所でだけ限りを広げる。狭めることはない。枚数を増やしても見つけやすくはならない。</p>
 <p>measured_load_n: the force read from the machine.  Without it the size of the stress is not checked, whatever the picture shows.</p>
 <p>y_up: true when y of the calculation runs up in the picture.</p>
-<p>noise_pairs: repetitions for the limit without still photographs, at least 4.</p>
+<p>noise_pairs: repetitions for the limit, at least 4.</p>
 <p>seed: start of the random numbers.</p>
 <p>Returns:</p>
 <p><code style="color:#22d3bf">difference_seen</code> (bool) and <code style="color:#22d3bf">answer</code> (the same in words, with the share of the part it holds for); <code style="color:#22d3bf">largest_difference</code> and <code style="color:#22d3bf">limit</code> (in units of the noise of a square of about 100 x 100 pixels), <code style="color:#22d3bf">limit_from</code>, <code style="color:#22d3bf">limit_samples</code>; <code style="color:#22d3bf">squares</code> (3, rows,</p>

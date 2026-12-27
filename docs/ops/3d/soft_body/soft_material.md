@@ -8,7 +8,7 @@ gpu: なし
 examples: [soft_ball_grip]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # soft_material — 3D `soft_body` op

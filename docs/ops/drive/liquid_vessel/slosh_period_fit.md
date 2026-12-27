@@ -8,7 +8,7 @@ gpu: なし
 examples: [air_density_and_vessels]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # slosh_period_fit — DRIVE `liquid_vessel` op
@@ -25,9 +25,9 @@ The period, amplitude and damping of a sloshing surface from its height sampled 
 
 ``height``: the surface height at one place (N,) or at several (N, P), every ``dt_s`` seconds, as read from a video
 (any length unit). The fit is a damped sine plus a constant, ``c + A exp(-zeta w t) cos(w sqrt(1 - zeta^2) t + p)``,
-started from the peak of the spectrum and refined by Gauss-Newton on all places together (one frequency and one
+started from the peak of the spectrum and from a row of other frequencies and dampings, refined by Gauss-Newton on all places together (one frequency and one
 damping, an amplitude and a phase per place). Returns ``period_s`` with ``period_std_s`` (from the residual and the
-covariance), ``damping_ratio``, ``amplitude`` (per place, same unit as ``height``), ``rms_residual``, ``cycles``
+covariance of frequency and damping), ``damping_ratio``, ``amplitude`` (per place, same unit as ``height``), ``rms_residual``, ``cycles``
 (periods covered), and, with ``depth_m`` (in the unit of ``height``), ``amplitude_to_depth`` and ``linear`` (False
 when the largest amplitude is above a tenth of the depth, where the linear periods of :func:`slosh_modes` start to
 shift). Raises ValueError for fewer than 16 samples, values that are not finite, a constant signal, or less than

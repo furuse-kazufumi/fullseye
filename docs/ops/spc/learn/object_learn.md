@@ -8,7 +8,7 @@ gpu: なし
 examples: [learn_good_bad]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # object_learn — SPC `learn` op
@@ -58,7 +58,8 @@ dict
     ``model`` (for :func:`object_judge`), ``items`` (in use), ``order`` (all items tried, the most useful first: ``item``, ``fall`` = by how much the AUC falls
     on held-back parts when its values are mixed up, ``steady`` = share of the trials that used it), ``setting`` (what was chosen inside),
     ``held_back``: ``dropped`` and ``missed`` in percent, ``dropped_at_most`` and ``missed_at_most`` (what so few samples allow at most, at 95 %: no miss
-    among 30 bad parts still allows 10 %), ``unknown_good`` and ``unknown_bad`` in percent, ``error`` (mean of the good parts
+    among 30 bad parts still allows 10 %; with *part* these are parts, not pictures: each part counts once, with the share of its pictures judged
+    wrong, in all rates and limits here; ``good_parts`` and ``bad_parts`` say how many there were), ``unknown_good`` and ``unknown_bad`` in percent, ``error`` (mean of the good parts
     that do not pass, unknown ones included, and the bad ones that do) with its ``width`` (95 % of the cases lie within ± that; two ways differ only when
     their difference is wider; near 0 without errors, then read ``missed_at_most``), ``auc`` with ``auc_width``, ``settings`` (of each trial), ``dropped_good`` and ``missed_bad`` (numbers of the parts judged wrong in at least half of the repeats); ``without_tone`` (the same without
     the items in *tone*, or None), ``series`` (``auc`` with which the first half of the good parts can be told from the second, ``p_value``,

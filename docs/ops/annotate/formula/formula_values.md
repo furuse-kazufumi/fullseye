@@ -8,7 +8,7 @@ gpu: なし
 examples: [measured_formula_report]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # formula_values — ANNOTATE `formula` op
@@ -54,6 +54,8 @@ Notes
 -----
 答えは丸める前の値から出す。見えている数で計算し直すと最後の桁がずれる事がある。``±`` は誤差を渡した時だけ付き、
 答えの誤差は 1 次の伝播(記号どうしは独立)。誤差は 1 桁か 2 桁(Particle Data Group の決まり)、値は誤差と同じ位まで。
+``|x|``・``\min``・``\max`` の折れ目が誤差の中にある時、誤差は上限の見積もりになる(``notes`` で知らせる)。``1\,000`` は 1000。
+整数と小数は、根や関数や測った小数が入るまで丸めずに計算する。``{...}`` は描かれないので、``5{-3}`` は 2、``6/{1+2}`` は断る。
 
 Examples
 --------

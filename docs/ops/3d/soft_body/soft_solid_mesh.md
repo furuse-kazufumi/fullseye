@@ -8,13 +8,13 @@ gpu: なし
 examples: [soft_ball_grip]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # soft_solid_mesh — 3D `soft_body` op
 
 - **データ種**: `mesh` → `table`
-- **呼び出し**: `import fullseye as fs; fs.ledger.soft_solid_mesh(mesh, edge_mm, *, feature_angle_deg=30.0, min_dihedral_deg=5.0, max_volume_error=0.03, curved=True, refine=(), seed=0) -> 'dict'` (実装を直接呼ぶなら `import softmesh; softmesh.soft_solid_mesh(mesh, edge_mm, *, feature_angle_deg=30.0, min_dihedral_deg=5.0, max_volume_error=0.03, curved=True, refine=(), seed=0) -> 'dict'`、台帳から引くなら `ops3d.get("soft_solid_mesh")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.soft_solid_mesh(mesh, edge_mm, *, feature_angle_deg=30.0, min_dihedral_deg=5.0, max_volume_error=0.03, curved=True, refine=(), max_repair_s=10.0, seed=0) -> 'dict'` (実装を直接呼ぶなら `import softmesh; softmesh.soft_solid_mesh(mesh, edge_mm, *, feature_angle_deg=30.0, min_dihedral_deg=5.0, max_volume_error=0.03, curved=True, refine=(), max_repair_s=10.0, seed=0) -> 'dict'`、台帳から引くなら `ops3d.get("soft_solid_mesh")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方
@@ -32,11 +32,17 @@ Args:
     refine: places with shorter edges, ``[{"center_mm": (x, y, z), "radius_mm": r, "edge_mm": e}]``, for example where a contact is expected;
         the edges grow back to ``edge_mm`` outside the radius.
     curved: also return the middles of the outside edges on the true surface; :mod:`softbody` then uses curved elements.
-    seed: the points are spread at random; the same seed gives the same mesh.  Up to five spreads are tried.
+    seed: the points are spread at random; the same seed gives the same mesh.  Up to five spreads are tried; where the solid leaves the surface
+        by more than a tenth of the edge length it is made again with shorter edges there.
+    max_repair_s: about how long that repair may take.  It is counted in work, not by the clock, so the same call gives the same mesh.  0 = no
+        repair.  Sharp edges of holes are not forced into the mesh, so the repair does not always succeed (12 mm box with a 5 mm void:
+        9.39 mm3 in the void become 0.83 at 2.1 mm edges and 2.75 become 1.26 at 1.6 mm; with 17 instead of 10, 0.12 and 0.17.  At 1.1 mm the
+        1.69 mm3 stay even with 60: none of 18 further tries closes the skin better).  A body that follows its surface costs no repair.  What is still wrong at the end is in ``quality`` and in a warning.
 
 Returns:
     ``nodes (N,3)``, ``tets (M,4)`` (positive volume), ``surface`` = ``(nodes, triangles)`` outward, and ``quality``: a table with
-    ``min_dihedral_deg`` (smallest angle between two faces), ``n_inverted``, ``surface_closed``, ``volume_mm3``, ``edge_mm``, ``volume_error`` (fraction, signed; of the curved elements with ``curved``), ``surface_volume_mm3``, ``surface_distance_mm`` (largest distance of a
+    ``min_dihedral_deg`` (smallest angle between two faces), ``n_inverted``, ``surface_closed``, ``outside_mm3`` / ``outside_depth_mm`` (material outside the surface, in a hole or a
+    groove, and how deep), ``missing_mm3`` (room inside the surface that is not filled), ``follows_surface`` (False comes with a warning), ``volume_mm3``, ``edge_mm``, ``volume_error`` (fraction, signed; of the curved elements with ``curved``), ``surface_volume_mm3``, ``surface_distance_mm`` (largest distance of a
     vertex of the input from the nearest outside node: a coarse mesh leaves out details of that size).
 
 With ``curved``: ``curved_edges (K,2)`` and ``curved_points (K,3)``.

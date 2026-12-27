@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_spc]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # spc_capability — SPC `capability` op
@@ -22,7 +22,9 @@ version: 1.3.7  # fullseye lib version this note was generated for
 Process capability indices Cp and Cpk from measurements and spec limits.
 
 ``signal`` is a 1-D series of individual measurements; ``lsl`` / ``usl`` are the
-lower / upper specification limits (``lsl < usl``). With the sample mean ``mu``::
+lower / upper specification limits (``lsl < usl``). Pass ``None`` for the one that a
+one-sided specification does not have: ``cpk`` and ``ppk`` then use the distance to the
+other limit, and ``cp``, ``pp`` and ``midpoint`` are None, because there is no width. With the sample mean ``mu``::
 
     cp  = (USL - LSL) / (6 std)            cpk = min(USL - mu, mu - LSL) / (3 std)
     pp  = (USL - LSL) / (6 std_overall)    ppk = min(USL - mu, mu - LSL) / (3 std_overall)
@@ -54,9 +56,10 @@ Returns a dict with ``mean`` / ``std`` / ``cp`` / ``cpk``, ``pp`` / ``ppk``,
 limits and midpoint. ``Cpk <= Cp`` always, with equality exactly when the
 process is centred (``mu`` at the spec midpoint) — pinned in the tests.
 ``pp`` and ``ppk`` are None when all measurements are equal and *sigma* is given.
+Measurements that differ only by the rounding of the arithmetic (16 steps of a double) count as equal.
 
 **Raises** ``ValueError``: a non-1-D / empty *signal*, fewer than two points
-(no spread to estimate), ``lsl >= usl``, non-finite limits, a non-positive
+(no spread to estimate), ``lsl >= usl``, no limit at all, non-finite limits, a non-positive
 standard deviation (a constant series has no capability to report), both *sigma*
 and *subgroup*, or subgroups from which no spread follows.
 

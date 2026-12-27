@@ -24,8 +24,8 @@
     {
       "task": "find scratches using polarization",
       "tool_schema_tokens": 1495,
-      "response_tokens": 314,
-      "total_tokens": 1809,
+      "response_tokens": 321,
+      "total_tokens": 1816,
       "planned": true,
       "expected": "polarization_dolp_map",
       "expected_rank": 1,

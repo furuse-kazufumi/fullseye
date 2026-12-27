@@ -8,7 +8,7 @@ gpu: なし
 examples: [blob_split_tour, poc_compendial_particle_microscopy, poc_dense_bubble_count]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # blob_seeds — BLOB `split` op
@@ -44,6 +44,7 @@ distance : array_like
 h : float
     そびえの高さ。``distance`` と同じ単位で、**0 より大きいこと**。
     大きくすると種が減る(= 割りすぎが減り、割り残しが増える)。
+    離れて立つ塊は、いちばん高い所が h に届かなくても種を 1 つ持つ(小さい物を数え落とさないため)。
 connectivity : {4, 8}
     極大の連結の取り方。
 

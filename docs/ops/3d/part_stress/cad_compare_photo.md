@@ -8,7 +8,7 @@ gpu: なし
 examples: [cad_stress_photo]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # cad_compare_photo — 3D `part_stress` op
@@ -25,7 +25,7 @@ Compare a stress calculation with photographs of the real part before and under 
 
 The photograph without load is moved by the calculated displacement and then measured like the real one (:func:`fullseye.dic_displacement`), so that the errors
 of the measurement are on both sides.  Shift and turn of the camera or the part are taken out first, as a real turn; brightness and contrast are matched.  The
-limit above which a difference counts as seen comes from unloaded photographs or from repeated noise **before** the real difference is looked at; it cannot
+limit above which a difference counts as seen comes from repeated noise, and from unloaded photographs where they are noisier, **before** the real difference is looked at; it cannot
 be set by the caller.  Of 126 simulated pairs with a right calculation (turned up to 5 degrees, shifted by up to 12 pixels, other light and patterns) none was
 reported, so the rate of false reports is below about 2.4 %; ``strain_ratio`` was off by up to 1.5 %.
 
@@ -42,11 +42,14 @@ Args:
     region: true where the part is in ``photo_before``.  Default: everywhere inside the calculation; when that comes without ``elements``, holes are filled, so give it
         when there are holes.  Without it a part that is larger than the calculation is not noticed.
         Where the part is in ``photo_after`` is found from the calculation and the movement.
-    still_photos: at least 3 more pictures without load; the best source of the limit, because they hold the real noise.  Without them noise of the
-        strength found in the pictures is added ``noise_pairs`` times.
+    still_photos: at least 3 more pictures without load.  They widen the limit where the camera is noisier than the even noise that is added
+        ``noise_pairs`` times in the strength found in the pictures; they never narrow it.  The part does not move between them, so the error of reading
+        between the pixels is not in them (0 without movement, 14 to 21 microstrain at a quarter of a pixel): alone they blamed a right calculation in one of
+        four cases.  In 240 simulated pairs with a right calculation 3, 5 and 10 pictures, and none, blamed 0 (below 1.3 %).
+        荷重なしの写真(3 枚以上)。カメラの雑音が、写真から求めた一様な雑音より大きい所でだけ限りを広げる。狭めることはない。枚数を増やしても見つけやすくはならない。
     measured_load_n: the force read from the machine.  Without it the size of the stress is not checked, whatever the picture shows.
     y_up: true when y of the calculation runs up in the picture.
-    noise_pairs: repetitions for the limit without still photographs, at least 4.
+    noise_pairs: repetitions for the limit, at least 4.
     seed: start of the random numbers.
 
 Returns:

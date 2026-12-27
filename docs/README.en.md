@@ -106,7 +106,7 @@ Not measured: plausible but wrong values (distance from ground truth), speed, OS
 
 ### Verification stage
 
-The 102 capabilities, split by how they are verified (`docs/maturity.json`, rebuilt by `tools/gen_maturity.py` from the current tree (pyproject version 1.3.7); stage definitions in [MATURITY.md](MATURITY.md)).
+The 102 capabilities, split by how they are verified (`docs/maturity.json`, rebuilt by `tools/gen_maturity.py` from the current tree (pyproject version 1.3.8); stage definitions in [MATURITY.md](MATURITY.md)).
 
 | stage | meaning | capabilities |
 |---|---|---|
@@ -567,7 +567,7 @@ Every one carries a closed-form or synthetic ground truth and a null model. Fail
 
 **Measured coverage**: evolvable ops 947/947, typed ledger 3066/3066, one-line facade `fullseye.<name>` 864/1765 — **the facade is only half covered** (the rest are helpers, classes and re-exported modules).
 
-**Measured substance**: of 4036 notes, **3939** link at least one runnable example (97 have none) and **3844** have a usage section of 120+ characters (192 are a one-line summary). The structure (call form, types, ops that chain next) is present in all 4036.
+**Measured substance**: of 4036 notes, **3941** link at least one runnable example (95 have none) and **3844** have a usage section of 120+ characters (192 are a one-line summary). The structure (call form, types, ops that chain next) is present in all 4036.
 
 | dimension | ops | entry |
 |---|---:|---|

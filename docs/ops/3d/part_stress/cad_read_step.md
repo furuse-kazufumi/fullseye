@@ -5,10 +5,10 @@ category: part_stress
 in: 
 out: table
 gpu: なし
-examples: []
+examples: [cad_stress_photo]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # cad_read_step — 3D `part_stress` op
@@ -52,7 +52,7 @@ Raises:
 
 ## 実行できる例(この op を実際に呼ぶ検証済みサンプル)
 
-- (まだありません)
+- [cad_stress_photo](../../../../examples_3d/cad_stress_photo.py) — `py -3.11 examples_3d/cad_stress_photo.py`
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 

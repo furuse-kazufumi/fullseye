@@ -8,7 +8,7 @@ gpu: なし
 examples: [air_density_and_vessels]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # tank_drain — DRIVE `liquid_vessel` op
@@ -25,9 +25,10 @@ Level and outflow of a vessel draining through a hole in its bottom (Torricelli)
 
 ``time_s``: the times to report (s, >= 0, any order). ``initial_height_m``: the level above the hole at t = 0.
 ``orifice_area_m2``: the hole. ``tank_area_m2``: the cross-section, a number (a prism), a table
-``(heights_m, areas_m2)`` read linearly (then only 2nd order between rows), or a function of the height that takes
+``(heights_m, areas_m2)`` read linearly (exact between its rows), or a function of the height that takes
 and returns arrays (a cone: ``lambda h: np.pi * (r0 + h * np.tan(alpha)) ** 2``).
-``discharge_coefficient``: 0.61 is a sharp-edged hole. ``n_steps``: Simpson intervals in ``sqrt(h)``.
+``discharge_coefficient``: 0.61 is a sharp-edged hole. ``n_steps``: the intervals in ``sqrt(h)`` to start
+from; more are added where a function bends or steps (its times are then good to about 1e-9).
 
 Returns ``time_s``, ``height_m`` (0 after the vessel is empty), ``outflow_m3_s``, ``volume_out_m3`` (let out
 since t = 0) and ``drain_time_s``. Raises ValueError for an empty ``time_s``, values that are not finite or not above 0, a hole larger

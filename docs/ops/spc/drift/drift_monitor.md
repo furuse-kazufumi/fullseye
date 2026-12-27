@@ -8,7 +8,7 @@ gpu: なし
 examples: []
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # drift_monitor — SPC `drift` op
@@ -41,7 +41,7 @@ those since the change but at least ``window`` and at most 1000 or 20 windows, o
 ``reject_rate_if_imaging_moved`` and ``miss_rate_if_imaging_moved`` ESTIMATED under ``assumption``;
 ``estimate_agrees`` False = the count contradicts the estimate, None = too few parts to say), ``golden`` (per
 name ``shift``, ``margin``, ``sigmas``, ``moved``, of several reference parts the one that moved most, with all
-in ``parts``; None = no spread to judge by), ``cause`` (``none`` / ``imaging`` / ``parts`` / ``unknown``),
+in ``parts``; None = no spread to judge by, and of several the others are judged), ``cause`` (``none`` / ``imaging`` / ``parts`` / ``unknown``),
 ``can_say``, ``cannot_say``, ``notes``, ``missing``, ``audit``, ``audit_line`` and ``carry`` (for ``previous``).
 
 ## 参考(サンプルデータ・文献)
