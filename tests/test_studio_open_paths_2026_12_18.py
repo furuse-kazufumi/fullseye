@@ -13,6 +13,7 @@ import numpy as np
 import pytest
 
 import studio
+from clockkit import rounds_until
 
 
 @pytest.fixture()
@@ -134,7 +135,7 @@ def test_pipeline_json_is_opened(no_shortcut_side_effects, tmp_path, monkeypatch
 def _pump(sec=0.3):
     from PySide6 import QtWidgets
     end = time.monotonic() + sec
-    while time.monotonic() < end:
+    for _ in rounds_until(end):
         QtWidgets.QApplication.processEvents()
         time.sleep(0.01)
 

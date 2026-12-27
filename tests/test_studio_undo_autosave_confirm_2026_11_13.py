@@ -18,6 +18,7 @@ import studio
 import studio_batch
 import studio_program as sp
 import studio_pymode as pm_mod
+from clockkit import rounds_until
 
 
 def _app():
@@ -29,7 +30,7 @@ def _app():
 def _pump(sec=0.3):
     from PySide6 import QtWidgets
     end = time.monotonic() + sec
-    while time.monotonic() < end:
+    for _ in rounds_until(end):
         QtWidgets.QApplication.processEvents()
         time.sleep(0.01)
 

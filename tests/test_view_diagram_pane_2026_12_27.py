@@ -1,6 +1,8 @@
 """The pane, with the mouse and the keys as synthetic events."""
 import os
+import sys
 import time
+import types
 
 import numpy as np
 import pytest
@@ -204,22 +206,26 @@ def test_content_takes_no_focus(studio):
     frame.close()
 
 
-def test_what_stays_glides_there(pane, studio):
+def test_what_stays_glides_there(pane, studio, monkeypatch):
+    clock = [100.0]                                              # the test turns the clock: a busy machine does not end the glide
+    monkeypatch.setattr(sys.modules["fullseye_diagram_pane"], "time", types.SimpleNamespace(perf_counter=lambda: clock[0], monotonic=time.monotonic, sleep=time.sleep))
     a = Drawing(elements=[Shape("s", 0, 0, 100, 50), Text("s.t", 50, 25, "x", of="s"), Shape("r", 300, 0, 100, 50), Line("l", [[100, 25], [300, 25]], "s", "r", "arrow")])
     b = Drawing(elements=[Shape("s", 0, 200, 100, 50), Text("s.t", 50, 225, "x", of="s"), Shape("r", 300, 0, 100, 50), Line("l", [[100, 225], [300, 25]], "s", "r", "arrow"),
                           Shape("new", 0, 0, 50, 50)])
     p = pane(a)
-    start = time.perf_counter()
     p.set_content(pack(b), 2)
     assert set(p.canvas._glide["moved"]) == {0, 1, 3, 4}         # r keeps its place
-    p.canvas._glide["start"] = time.perf_counter() - 0.05
+    clock[0] += 0.05
     y = p.canvas.shown()["s"][1]
     assert 0 < y < 200
     p.canvas.grab()
     p.set_content(pack(a), 3)                                    # changed again on the way: it goes on from where it is seen
-    assert p.canvas.shown()["s"][1] == pytest.approx(y, abs=60)
-    while p.canvas._glide is not None and time.perf_counter() - start < 2:
+    assert p.canvas.shown()["s"][1] == pytest.approx(y, abs=1)
+    clock[0] += 1
+    end = time.monotonic() + 20
+    while p.canvas._glide is not None and time.monotonic() < end:
         studio.app.processEvents()
+        time.sleep(0.005)
     assert p.canvas._glide is None and p.canvas.shown()["s"][1] == 0
 
 

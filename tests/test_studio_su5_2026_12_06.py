@@ -10,6 +10,7 @@ import time
 import pytest
 
 import studio
+from clockkit import rounds_until
 
 
 def _app():
@@ -20,7 +21,7 @@ def _app():
 
 def _pump(app, seconds=0.2):
     end = time.monotonic() + seconds
-    while time.monotonic() < end:
+    for _ in rounds_until(end):
         app.processEvents()
         time.sleep(0.01)
 

@@ -16,6 +16,7 @@ import pytest
 import studio_layout
 import studio_panels
 import studio_theme
+from clockkit import rounds_until
 
 #: the docks of the window: since the merge into integrate/studio-1-2-0 (2026-11-15) the integration branch's
 #: Project dock is one of them (D61 had already put it in RAIL_ORDER)
@@ -107,7 +108,7 @@ def test_every_bar_string_is_translated_into_every_language():
 # --------------------------------------------------------------------------- #
 def _pump(app, sec=0.25):
     end = time.monotonic() + sec
-    while time.monotonic() < end:
+    for _ in rounds_until(end):
         app.processEvents()
         time.sleep(0.01)
 
@@ -1085,12 +1086,14 @@ def test_brand_short_jobs_do_not_flicker_but_a_failure_is_always_said(monkeypatc
     app, host, b = _brand(monkeypatch)
     assert b.show_after_ms == studio_panels.BRAND_SHOW_AFTER_MS == 300
     seen = set()
+    b.show_after_ms = 60_000                                                # 混んだ機械でも「短い仕事」のまま(300 は上で見た)
     tok = b.begin("quick", total=2)
     for _ in range(10):
         _pump(app, 0.01); seen.add(b.current()[0])
     b.end(tok); _pump(app, 0.05); seen.add(b.current()[0])
     assert seen == {"idle"}                                                 # 0.1 s job: nothing was ever shown
-    tok = b.begin("slow"); _pump(app, 0.45)
+    b.show_after_ms = studio_panels.BRAND_SHOW_AFTER_MS
+    tok = b.begin("slow"); _pump(app, 0.45); _pump_until(app, lambda: b.current()[0] == "busy", 20)
     assert b.current()[:2] == ("busy", "slow")                              # after 0.3 s it is there
     b.end(tok); _pump(app, 0.05)
     b.flash_timer.stop(); b._flash_over()
@@ -1121,7 +1124,7 @@ def test_brand_is_safe_from_another_thread_and_drops_a_job_nobody_ended(monkeypa
     assert b.current()[0] == "done"
     b.flash_timer.stop(); b._flash_over()
     b.stale_ms = 150
-    b.begin("never ended"); _pump(app, 0.6)
+    b.begin("never ended"); _pump(app, 0.6); _pump_until(app, lambda: b.current()[0] == "idle" and not b.jobs, 20)
     assert b.current() == ("idle", "Fullseye Studio") and b.jobs == {}
     assert len(logged) == 1 and "never ended" in logged[0][0]
     host.close()

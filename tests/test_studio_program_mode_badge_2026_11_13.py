@@ -19,6 +19,7 @@ import pytest
 import studio
 import studio_program as sp
 import studio_pymode as pm_mod
+from clockkit import rounds_until
 
 LANGS = ("ja", "zh", "tw", "ko", "de", "hi")
 PY_TEXT = "# python\nimport numpy as np\nx = np.zeros(3)\nfor i in range(3):\n    x[i] = i\nshow(img)\n"
@@ -40,7 +41,7 @@ def _app():
 def _pump(sec=0.3):
     from PySide6 import QtWidgets
     end = time.monotonic() + sec
-    while time.monotonic() < end:
+    for _ in rounds_until(end):
         QtWidgets.QApplication.processEvents()
         time.sleep(0.01)
 
