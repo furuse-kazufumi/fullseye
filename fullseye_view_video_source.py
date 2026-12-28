@@ -20,7 +20,7 @@ import time
 
 import numpy as np
 
-from fullseye_view_kinds import _name_to_read
+from fullseye_view_kinds import _guarded, _name_to_read
 
 VIDEO = (".mp4", ".mov", ".m4v", ".3gp", ".avi", ".mkv", ".webm", ".mpg", ".mpeg", ".ts", ".mts", ".m2ts", ".wmv", ".flv", ".ogv", ".mjpeg", ".mjpg")
 BOXED = (".mp4", ".mov", ".m4v", ".3gp")                         # ISO base media: the table of the frames can be read directly
@@ -67,6 +67,52 @@ def missing():
         return "ffmpeg", ""
     return None, ("video files need OpenCV or imageio with ffmpeg, and neither is installed. %s. Animated GIF, WebP and TIFF, "
                   "image sequences and arrays work without them" % INSTALL)
+
+
+# --------------------------------------------------------------------------- #
+# what a video file is
+# --------------------------------------------------------------------------- #
+_HEAD = 1 << 20                                                  # as many bytes as FFmpeg looks at to tell the format
+_BOX = (b"ftyp", b"moov", b"mdat", b"free", b"skip", b"wide", b"pnot", b"uuid", b"styp", b"moof", b"sidx")
+_MARKS = (b"\x1a\x45\xdf\xa3",                                  # Matroska, WebM
+          b"\x30\x26\xb2\x75\x8e\x66\xcf\x11", b"FLV\x01", b"OggS\x00",                # WMV, Flash, Ogg
+          b"\x00\x00\x01", b"\x00\x00\x00\x01",                # MPEG program and elementary streams, H.264, H.265
+          b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n", b"GIF8")      # Motion JPEG, pictures
+
+
+def _holds_video(head, size):
+    """Does a file of *size* bytes that begins with *head* hold the pictures themselves? Known by the mark of the container alone.
+
+    Everything else is refused, and so are all formats that only list other files or addresses: they are text."""
+    if head[:3] == b"ID3" or re.search(rb"(?:^|\n)\r?c=IN IP", head):    # FFmpeg looks behind an ID3 tag, and for a session description in every line
+        return False
+    if head[4:8] in _BOX:
+        length = int.from_bytes(head[:4], "big")
+        return length < 2 or 8 <= length <= size
+    if head[:4] == b"RIFF":
+        return head[8:12] in (b"AVI ", b"AVIX", b"AVI\x19", b"AMV ", b"CDXA")
+    if head.startswith(_MARKS):
+        return True
+    for step, first in ((188, 0), (192, 4), (204, 0)):           # MPEG transport stream: a mark at the start of every packet
+        marks = head[first:first + 12 * step:step]
+        if len(marks) >= min(3, max(1, size // step)) and not marks.strip(b"G"):
+            return any(b < 32 and b not in b"\t\r\n" for b in head[:4 * step])                 # text has none of these
+    return False
+
+
+def _film(path):
+    """The path that a video reader may open. Inside of the MCP server the file must hold the pictures itself: FFmpeg tells the format from the
+    content, so that a list of other files opens them, whatever its own name is. For a person everything is as it was."""
+    if not _guarded():
+        return path
+    path = _name_to_read(path)
+    with open(path, "rb") as file:
+        head, size = file.read(_HEAD), os.fstat(file.fileno()).st_size
+    numbered = "%" in str(path) and not str(path).lower().endswith(VIDEO[:-2])     # FFmpeg reads pic%03d.jpg as a row of files
+    if numbered or not _holds_video(head, size):
+        raise ValueError("%s is no video file that is read here: it does not begin like %s" % (os.path.basename(path), "MP4, MOV, AVI, MKV, WebM, MPEG, WMV, "
+                         "FLV, Ogg or Motion JPEG" + (", or its name has a % in it" if numbered else "")))
+    return path
 
 
 # --------------------------------------------------------------------------- #
@@ -219,7 +265,7 @@ def _from_stamps(stamps, key, lengths=None):
 def packet_index(path, cancelled=_never):
     """As :func:`mp4_index` for every other container: OpenCV hands out the packets with their times, nothing is decoded."""
     cv2 = _cv2()
-    film = cv2.VideoCapture(path, cv2.CAP_FFMPEG)
+    film = cv2.VideoCapture(_film(path), cv2.CAP_FFMPEG)
     try:
         if not film.isOpened() or not film.set(cv2.CAP_PROP_FORMAT, -1):
             return None
@@ -302,8 +348,8 @@ class CvReader(Reader):
 
     def _open(self):
         cv2 = self.cv2
-        self.film = cv2.VideoCapture(self.path, cv2.CAP_FFMPEG)
-        if not self.film.isOpened():
+        self.film = cv2.VideoCapture(_film(self.path), cv2.CAP_FFMPEG)
+        if not self.film.isOpened() and not _guarded():          # the other readers of OpenCV also look for files with similar names
             self.film = cv2.VideoCapture(self.path)
         if not self.film.isOpened():
             raise ValueError("%s cannot be read as a video: OpenCV %s does not know its format, or the file is damaged" % (self.path, cv2.__version__))
@@ -399,6 +445,7 @@ class FfmpegReader(Reader):
     name = "ffmpeg"
 
     def __init__(self, path, index=True, cancelled=_never):
+        path = _film(path)
         self.path, self.program, self.pipe, self.at, self.last = path, ffmpeg_program(), None, -1, None
         head = self._run("-i", path, "-map", "0:v:0", "-frames:v", "1", "-f", "image2pipe", "-c:v", "ppm", "-")
         size = re.match(rb"P6\s+(\d+)\s+(\d+)\s+255\s", head)    # upright: ffmpeg turns the pictures by itself
@@ -649,7 +696,7 @@ def files_of(value):
         if gone:
             raise FileNotFoundError("no file %s (%d of %d files are missing)" % (gone[0], len(gone), len(paths)))
         return paths
-    path = os.path.abspath(os.path.expanduser(os.fspath(value)))
+    path = _name_to_read(os.path.abspath(os.path.expanduser(os.fspath(value))))
     if os.path.isdir(path):
         found = [os.path.join(path, n) for n in os.listdir(path) if n.lower().endswith(STILL)]
         what = "the folder %s holds no pictures (%s)" % (path, ", ".join(STILL))
@@ -658,6 +705,7 @@ def files_of(value):
         found = [f for f in found if f.lower().endswith(STILL)]
     if not found:
         raise FileNotFoundError(what)
+    found = [_name_to_read(f) for f in found]
     return sorted(found, key=lambda p: _natural(os.path.basename(p)))
 
 
@@ -670,17 +718,17 @@ def open_source(source, index=True, cancelled=_never):
     picture needs (quick); true: exact times of all frames."""
     sort, rate = source["sort"], source.get("rate")
     if sort == "files":
-        return FilesReader(source["paths"], rate, source.get("times"))
+        return FilesReader([_name_to_read(p) for p in source["paths"]], rate, source.get("times"))
     if sort == "npy":
-        return NpyReader(source["path"], rate, source.get("times"))
+        return NpyReader(_name_to_read(source["path"]), rate, source.get("times"))
     if sort == "moving":
-        return PillowReader(source["path"], rate, index, cancelled, source.get("times"))
+        return PillowReader(_name_to_read(source["path"]), rate, index, cancelled, source.get("times"))
     if source.get("times") is not None:
         raise ValueError("a video file has its own times: times is for pictures, files and arrays")
     name, why = missing()
     if name is None:
         raise ValueError(why)
-    return (CvReader if name == "opencv" else FfmpegReader)(source["path"], index, cancelled)
+    return (CvReader if name == "opencv" else FfmpegReader)(_name_to_read(source["path"]), index, cancelled)
 
 
 # --------------------------------------------------------------------------- #

@@ -86,7 +86,7 @@ def test_without_a_check_the_server_reads_nothing_by_name(root, looks, way):  # 
             looks.clear()
             run()
             assert looks == [] and "no file is read by its name here" in str(said[-1]), said[-1]
-    assert kinds._SERVING is False
+    assert not kinds._guarded()
 
 
 def test_a_person_reads_names_as_before(root):  # noqa: F811
