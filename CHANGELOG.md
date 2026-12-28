@@ -362,7 +362,7 @@ the same direction one full turn apart is offered when that one rests.
 
 - `solid_angle_light`: the new key `part_projected_solid_angle_sr`, π sin²α cos(tilt), is what the part receives per unit radiance, as in `irradiance_map`.
   `projected_solid_angle_sr` stays the value for a surface that faces the light.
-- Not yet tried: opening the files in Word and PowerPoint, pasting into Word, and a real TeX.
+- Files from a build of 2026-12-27 were opened in Word and PowerPoint and looked right. Later corrections to the formulas were checked by program only. Not yet tried: pasting into Word, and a real TeX.
 - The glyphs come from STIX Two Math (SIL Open Font License 1.1).
 - **The arm and its cell in the public forms that MoveIt reads** (new module `armmoveit`, provisional names). Data only, no ROS needed.
   - `arm_urdf_write`: URDF with the thick rods as shapes, and an SRDF with the group and the pairs not to be compared. Read again, the same
