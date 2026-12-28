@@ -25,7 +25,7 @@ _SIGN = {"ok": "\u2713", "ng": "\u2717", "warning": "\u26a0"}      # a tick, a c
 def sections(insets, cut, lang="en"):
     """``[{"number", "title", "parts", "source"}]``; parts: ``("picture", png, (width, height) in points, note)``, ``("table", rows)``, ``("text", text)``."""
     done = []
-    for inset in insets.all:
+    for inset in insets.seen:
         parts = []
         for block in inset["blocks"]:
             (kind, value), = block.items()

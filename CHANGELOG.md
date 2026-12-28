@@ -34,11 +34,15 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - Tables from a CSV file (`fullseye.show`, `fullseye.plot`): an empty line between the rows no longer cuts off the rows above it. Names that are
   numbers (`Part,2025,2026`), a first line `sep=;`, `1.234,00`, a decimal comma in a tab-separated file, `00.200`, a quoted cell that begins with
   `#`, a separator inside a quoted head and heads longer than 200 letters are read as they stand. `#N/A`, `OVER` and the like are gaps in a
-  chart. A last line such as `計,5000,` (the number of the rows) or `Export complete,,` is no row. Western Windows files (cp1252) keep their letters.
+  chart. A last line such as `計,5000,` (the number of the rows) or `Export complete,,` below times or numbers is no row; where the same words
+  could be a name without a value, the row stays and a note says so. Western Windows files (cp1252) keep their letters.
 - `encoding=`, `delimiter=`, `decimal=`, `header=` and `skip_footer=` for tables, graphs and charts of files, in Python, on the command line
   (`--set header=3`) and in MCP. How a file was read stands below the table and in `facts["read"]` of a chart, with every line that became no row.
   A guess that could be wrong (two encodings fit, lines left out, `1,234`) is a note in the chart.
 - The `'` that `fullseye.plot(...).csv()` writes before a text such as `=1+1` is taken off when such a file is read, and only then.
+- MCP: `structuredContent.shown` is the same object for a file, a table and a formula as for every other result (it was `true` there); the keys
+  beside it are as before.
+- `spc_ewma` returns `alarms_above`, the alarms above the upper limit; a chart takes the side of an alarm from there.
 - The texts on an axis far from 0 (such as 1e9 to 1e9 + 0.001) were all the same.
 
 ### Added: charts of measured values (`fullseye.plot`)
@@ -67,6 +71,36 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   gives the rows of the data. With `images=[...]` (one per row) or `image=` and `regions=` the pictures of those rows stand beside the chart,
   and a click on a region selects its point. `fullseye.plot` was a name that only led to `show`; it now is this function.
 
+### Added: the whole of a text that was cut
+
+- **A text that ends in "…" because there was no room shows all of it when the mouse rests on it**: titles, axis names, legends and categories of charts, table cells and headings,
+  tabs, the names of the results, the captions of both halves of a video, the line of times and the line at the bottom. A text that is seen in full has no such tooltip any more; width,
+  zoom and language are looked at each time. At most ten lines, never read as HTML. (Not yet for the keyboard alone; a screen reader reads the whole bottom line.)
+
+### Fixed: the word for the view from above
+
+- **The top side of the cube of a 3-D window, its menu and its status line said "in front" instead of "top"** in every language but English (Japanese 「手前」, now 「上」): they had taken the
+  word of the switch "Always in front". The switch keeps its word; views, keys and all other sides are as before.
+
+### Added: "What you can do"
+
+- **Every window has a button with a question mark at the top right**, always at the same place, also when the other buttons are hidden (F1). It opens a list of all that this window
+  can do, what one gets first and how second: the mouse, then every action with its key, with a field to find one. A click or Enter does what is an action. It takes the
+  place of "Keys and mouse", which said "wheel: zoom" for every window. "Tidy for a screenshot" hides the button. On 3-D, lens and diagram windows the list has the actions, not yet the mouse.
+- **The first three times that somebody begins to work in a window, one line says the most useful thing** (a picture: "Shift + drag: Show the AI “here”"). Only a window that
+  the person touches says it, one at a time; the cross ends it for good. Windows that a program opens stay silent.
+- **Buttons for what needed a key held down**: mark an area of a picture (Shift + drag), draw a profile line when a chart belongs to the picture (Ctrl + drag), and, in a film whose
+  time line is enlarged, show all frames again (double click on the time line). The button holds for one drag; Esc ends it.
+
+### Added: what the mouse can do with a small histogram is seen
+
+- **The histogram in the heading of a column of the feature table** has two small buttons while the mouse is on its column: open a large one, and, when there is a range, remove it.
+  "Open a large histogram" is in the menu of the right mouse button, too. When the mouse rests a little longer, a tooltip below says what can be done there ("Drag: choose a range ·
+  Click: large histogram"); the large histogram, those of the conditions, the colour bar, the time line
+  of a film and the titles of charts and small windows have one, too. "Hints for the mouse" in the menu of a window turns them off.
+- **Changed**: a double click on a histogram with a range only removes the range; before, it opened the large histogram as well. Without a range it opens the large one, as a single
+  click does. In the large histogram a double click removes the range, too.
+
 ### Added: small windows over a picture (`insets`)
 
 - **Small windows over a picture**, each with a line to the place it is about: `show(img, insets=[{"target": [x, y, w, h], "title": "Scratch",
@@ -93,6 +127,10 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   a corner without a line; a vertical axis without room for its name says `MR [mm]` instead of `movi…`.
 - **"Fill this window"** (button, Ctrl+Enter, menu, `inset full N`): the small window takes the whole window of its picture, below two tabs, the picture and the small
   window. Esc, the first tab or `inset back` lead back to the picture as it was; the small window stays where it is. Copies and files are without the tabs.
+- **Hide one small window**: right mouse button, Ctrl+H, `inset hide N`; "Hide all others" and "Show all small windows" (Ctrl+Shift+H, `inset only N`,
+  `inset show all`); the menu of the eye has a list with a check for each. Title, line and mark go; content, selection and place stay, and Ctrl+Z works. The window says how
+  many are hidden. Copies and reports hold what is seen, and the answer says how many are not in them; `.insets.json` keeps them as hidden. The eye, which hides all
+  of them, is a state of its own. A hidden one that filled the window leads back to the picture; its large window stays.
 - **What is in a small window** can also be the same place in another picture of the same size (`{"zoom": {"of": result, "name": "after"}}`), a picture
   (`{"image": array}`), or a chart or drawing (`{"scene": chart(img, view="histogram")}`). Where black and white are not 0 and 255, their values are written below.
 - **Files**: `windows("save", "main", path="part.insets.json")` keeps the small windows with the size and the fingerprint (SHA-256) of the picture, not the
@@ -117,22 +155,26 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - Stereo disparity and confidence exclude out-of-image matches. SGM checks its winning matches after path aggregation to preserve visible matches. Subpixel block matching can refine inward at the image edge. A missing correspondence or an absent competing basin gives zero confidence.
 - `read_barcode1d` enforces `min_agree` even when fewer lines were requested.
 - `surface_psd` includes the nonzero frequencies in the lowest radial bin on rectangular or anisotropically sampled surfaces.
-- `surface_filter` with both cutoffs crops by the sum of the kernel radii on each axis in the default `reject` mode. If that crop would consume the field, the error explains how to retain it using a symmetric `mirror` extension.
-- Robust Gaussian and spline filters can recover an affine background across isolated defects when their weighted fits have enough support.
+- `surface_filter` with both cutoffs crops by the sum of the kernel radii on each axis in the default `reject` mode. If that crop would consume the field, the error points to `end_effect="mirror"` for a symmetric extension.
+- Robust Gaussian and spline profile filters return an exact constant background for constant input. The robust filters can recover an affine background across isolated defects when their weighted fits have enough support.
 - Gauge R&R centres replicates within each cell and computes operator contrasts within each part. Capability calculations use stable differences when measurement and specification values are close to a common datum.
 - `profile_deviation` and `profile_perturb` use the same translation-stable contour winding to determine which side is outward.
-- Point-cloud volume above a plane bounds rounding for each signed height along the plane normal and retains resolved lid offsets.
+- Point-cloud volume above a plane bounds signed-height rounding from both the points and the supplied plane coefficients, and retains resolved lid offsets.
 - `spec_margins` preserves large integer measurements and computes signed margins using the verdict's numeric conversions.
-- `decode_fringe` accepts a full-size mask or a single matching row or column, which broadcasts across the phase map before applying the modulation cutoff.
-- `register_fpfh` reports fitness for the returned pose and identifies its bin convention in `fpfh_bin_convention`. Both FPFH implementations put both theta endpoints in the last bin and roundoff-sized zero angles on the upper side of a bin boundary. Recompute saved descriptors before matching against newly generated features.
+- `decode_fringe` accepts a full-size mask, a width-length vector, or a single matching row or column. Row and column masks broadcast across the phase map before applying the modulation cutoff.
+- `register_fpfh` reports fitness for the returned pose and identifies its bin convention in `fpfh_bin_convention`. Both FPFH implementations put both theta endpoints in the last bin and roundoff-sized zero angles on the upper side of a bin boundary. Save descriptors as Fullseye JSON matrices to preserve their convention and implementation. Matching against newly generated descriptors requires a compatible mark. Recompute older unmarked descriptors.
 - `find_checkerboard_corners` uses zero-sum second derivatives so a constant pedestal or a distant dark taper leaves local saddle detection intact.
 - `find_marks_and_pose` checks convex-hull corner assignments when the image extrema leave the grid incomplete.
-- `apply_metrology_model` uses samples beyond the window to measure the signed contrast of the full gradient lobe and tests the fitted edge position against the requested search width.
+- `apply_metrology_model` uses samples beyond the search window to measure signed contrast and tests the fitted edge position against the requested width. At the sensor border it requires a resolved gradient peak with measured samples on both sides.
 - `light_section_scan` and `light_section_height_map` retain the positions of dark frames in the motion sequence and height grid. Steger line centres next to dark columns are invalid where the derivative lacks support.
 - Fixed-intrinsics stereo LM retains the specified camera skew in projection, the fitted pose, and the returned matrices.
 - `bundle_adjust` and `find_marks_and_pose` fit scenes with distant datums in local coordinates and return results in the supplied coordinates. Dot-plate reprojection residuals and the RMS limit use the returned pose, including rounding at the supplied datum.
 - Compact PPF models can be reused with array or list geometry and round-trip through JSON tables for `surface_match`, `ppf_pose_hypotheses`, and the two-stage `find_surface_pose`. For old tuple-key archives, rebuild with `ppf_model` using the saved points, normals, distance step and angle bins.
 - `obb` returns a segment with zero transverse half-widths for two points.
+
+### Whole-number input
+
+- Preserve signed coordinate differences in distance, angle and line-profile measurement, and promote real inputs before computing spherical coordinates or array covariance. OCR keeps wider integer samples in the same units as float samples and retains the byte-image convention for uint8.
 
 ## 1.3.9 — 2026-12-30
 

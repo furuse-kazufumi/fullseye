@@ -240,7 +240,7 @@ py-modules = ["partlearn", "armcell", "armplan", "armreach", "armmoveit", "bridg
   "pocviewer",
   # fullseye_view*: the window that shows a picture or result (fullseye.show, fullseye show FILE, MCP fullseye_show).
   "fullseye_view", "fullseye_view_owner", "fullseye_view_place", "fullseye_view_source", "fullseye_view_widget", "fullseye_view_choice", "fullseye_view_levels", "fullseye_view_select", "fullseye_view_service",
-  "fullseye_view_terminal", "fullseye_view_text", "fullseye_view_tools", "fullseye_view_nook", "fullseye_view_overlays", "fullseye_view_insets", "fullseye_view_insets_model", "fullseye_view_insets_words", "fullseye_view_insets_files", "fullseye_view_insets_plot", "fullseye_view_insets_report", "fullseye_view_kinds",
+  "fullseye_view_terminal", "fullseye_view_text", "fullseye_view_tools", "fullseye_view_nook", "fullseye_view_overlays", "fullseye_view_tips", "fullseye_view_guide", "fullseye_view_insets", "fullseye_view_insets_model", "fullseye_view_insets_words", "fullseye_view_insets_files", "fullseye_view_insets_plot", "fullseye_view_insets_report", "fullseye_view_kinds",
   "fullseye_view_words", "opsdisplay",
   # fullseye_diagram_*: the one drawing type (JSON, SVG) and the window for it.
   "fullseye_diagram_format", "fullseye_diagram_model", "fullseye_diagram_pane",

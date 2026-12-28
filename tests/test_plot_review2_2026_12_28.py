@@ -29,7 +29,7 @@ def file(tmp_path, text, name="a.csv"):
 def test_a_row_that_begins_with_a_hash_is_a_row(tmp_path, text, names, values):
     p = fp.plot(file(tmp_path, text), "individuals", value="mm", names="lot")
     assert p.table["name"] == names and p.table["value"] == values
-    assert p.facts["read"]["skipped"] == (["2: # units:,mm", "3: # source: gauge, bench 2"] if "units" in text else [])
+    assert p.facts["read"]["skipped"] == (["2: # units:,mm (note)", "3: # source: gauge, bench 2 (note)"] if "units" in text else [])
 
 
 @pytest.mark.parametrize("ids", [("Press 1", "Press  1"), ("B", " B")])

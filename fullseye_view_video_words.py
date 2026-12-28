@@ -20,6 +20,7 @@ WORDS = {
     "Repeat": ("繰り返す", "循环播放", "重複播放", "반복", "Wiederholen", "Répéter"),
     "Loop starts here": ("ここから繰り返す", "循环从此处开始", "循環從此處開始", "여기서 반복 시작", "Schleife beginnt hier", "La boucle commence ici"),
     "Loop ends here": ("ここまで繰り返す", "循环到此处结束", "循環到此處結束", "여기서 반복 끝", "Schleife endet hier", "La boucle finit ici"),
+    "Show all frames in the time line": ("時間の軸に全コマを表示", "时间轴显示全部帧", "時間軸顯示全部影格", "시간축에 모든 프레임 표시", "Alle Bilder in der Zeitachse zeigen", "Montrer toutes les images sur l'axe du temps"),
     "Remove the loop": ("繰り返しを解除", "取消循环", "取消循環", "반복 해제", "Schleife entfernen", "Supprimer la boucle"),
     "Mark this frame": ("このコマに印", "标记此帧", "標記此影格", "이 프레임 표시", "Bild markieren", "Marquer cette image"),
     "Remove the mark": ("印を消す", "删除标记", "刪除標記", "표시 지우기", "Marke entfernen", "Supprimer la marque"),

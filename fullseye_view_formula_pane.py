@@ -11,6 +11,7 @@ from __future__ import annotations
 import os
 
 import studio_theme
+import fullseye_view_tips as tips
 from fullseye_view_overlays import Overlays
 
 GLOW = 1500                                                      # ms that a changed value stays marked
@@ -147,6 +148,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.line = self.key = self.layout_ = None
             self.changed, self.spots, self.rows, self.owner = {}, [], [], []
             self.canvas = Canvas(self)
+            tips.watch(self.canvas.viewport())
             box = QtWidgets.QVBoxLayout(self)
             box.setContentsMargins(0, 0, 0, 0)
             box.addWidget(self.canvas)
@@ -362,7 +364,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     draw_box(painter, box, columns[0], rect.center().y() + 6, ink)
                 painter.setPen(ink)
                 for text, at, end in zip((name, value, unit), columns[1:], ends):
-                    painter.drawText(QtCore.QPointF(at, rect.center().y() + 5), metrics.elidedText(text, Qt.TextElideMode.ElideRight, end - at))
+                    painter.drawText(QtCore.QPointF(at, rect.center().y() + 5), tips.elided(painter, text, end - at, QtCore.QRectF(at, rect.top(), end - at, rect.height()), metrics))
             if self.facts:
                 rect, told = self.facts
                 painter.setPen(QtGui.QPen(colour("line"), 1))
@@ -370,7 +372,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 painter.drawRoundedRect(rect, 5, 5)
                 painter.setPen(ink)
                 for i, text in enumerate(told):
-                    painter.drawText(QtCore.QPointF(rect.left() + 14, rect.top() + 27 + 24 * i), metrics.elidedText(text, Qt.TextElideMode.ElideRight, rect.width() - 24))
+                    painter.drawText(QtCore.QPointF(rect.left() + 14, rect.top() + 27 + 24 * i), tips.elided(painter, text, rect.width() - 24, QtCore.QRectF(rect.left() + 14, rect.top() + 10 + 24 * i, rect.width() - 24, 24), metrics))
 
         # -- selection ---------------------------------------------------------- #
         def symbol_at(self, x, y):

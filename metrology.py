@@ -258,7 +258,7 @@ def _peak_offset(before, top, after):
     return np.clip(delta, -1.0, 1.0)
 
 
-def _edge_amplitudes(smooth, grad, mag, rows, peaks):
+def _edge_amplitudes(smooth, grad, mag, rows, peaks, limits=None):
     """勾配ローブの灰色差。 / Signed grey-level differences across the gradient lobes."""
     top = grad[rows, peaks]
     floor = 0.01 * np.abs(top[:, None])
@@ -273,7 +273,16 @@ def _edge_amplitudes(smooth, grad, mag, rows, peaks):
     # 各方向で最初にローブが途切れる箇所を探す。 / Find the first break in the lobe on each side.
     lo = np.where((link <= peaks[:, None]) & ~before, link, 0).max(axis=1)
     hi = np.where((link > peaks[:, None]) & ~after, link - 1, smooth.shape[1] - 1).min(axis=1)
+    if limits is not None:
+        lo = np.maximum(lo, limits[0][rows])
+        hi = np.minimum(hi, limits[1][rows])
     return np.where(hi > lo, smooth[rows, hi] - smooth[rows, lo], top)
+
+
+def _border_profiles(start, end, shape):
+    """画素の範囲を出るプロファイル。 / Profiles whose support crosses the sensor border."""
+    last = np.asarray(shape)[:, None] - 1
+    return ((np.minimum(start, end) < 0) | (np.maximum(start, end) > last)).any(axis=0)
 
 
 def _edges_on_profiles(img, refs, normals, half, sigma):
@@ -290,6 +299,28 @@ def _edges_on_profiles(img, refs, normals, half, sigma):
     ts = np.arange(-k - pad, k + pad + 1, dtype=float)
     rc = (refs[:, :, None] + ts * normals[:, :, None]).transpose(1, 0, 2)
     profiles = ndimage.map_coordinates(img, rc, order=1, mode="nearest")
+    clipped = _border_profiles(rc[:, :, 0], rc[:, :, -1], img.shape)
+    limits = None
+    if clipped.any():
+        real = ((rc[:, clipped] >= 0) & (rc[:, clipped] <= (np.asarray(img.shape) - 1)[:, None, None])).all(axis=0)
+        first = real.argmax(axis=1)
+        last = real.shape[1] - 1 - real[:, ::-1].argmax(axis=1)
+        last = np.where(real.any(axis=1), last, 0)
+        border = profiles[clipped]
+        r = np.arange(len(border))
+        lo, hi = border[r, first], border[r, last]
+        # 端の勾配を連続に保ち、端での固定値延長から生じる偽の極大を防ぐ。
+        # Continue the first and last real slopes so a sensor-clipped ramp cannot create a peak.
+        slope_lo = border[r, np.minimum(first + 1, last)] - lo
+        slope_hi = hi - border[r, np.maximum(last - 1, first)]
+        sample = np.arange(len(ts))
+        left_distance = np.minimum(sample - first[:, None], 0)
+        right_distance = np.maximum(sample - last[:, None], 0)
+        profiles[clipped] = border + left_distance * slope_lo[:, None] + right_distance * slope_hi[:, None]
+        first_real = np.zeros(len(refs), dtype=int)
+        last_real = np.full(len(refs), len(ts) - 1)
+        first_real[clipped], last_real[clipped] = first, last
+        limits = first_real, last_real
     legacy = profiles[:, pad:-pad]
     if sigma > 0:
         smooth = gaussian_filter1d(profiles, sigma, axis=1, mode="nearest")
@@ -302,6 +333,19 @@ def _edges_on_profiles(img, refs, normals, half, sigma):
     positions = ts[pad:-pad] + _peak_offset(before, top, after)
     valid = ((top >= before) & (top >= after) & ((top > before) | (top > after))
              & (top >= 1e-12) & (np.abs(positions) <= half))
+    if limits is not None:
+        # 両側で勾配が下がることを確認する。2 標本で同じ高さの頂点も許す。
+        # Require falling shoulders on both sides, allowing a peak shared by two samples.
+        level = top[clipped]
+        left_drop, right_drop = level - before[clipped], level - after[clipped]
+        tol = 8 * np.finfo(float).eps * np.abs(profiles[clipped]).max(axis=1, keepdims=True)
+        stop = len(ts) - pad
+        left_bend = (left_drop > tol) | ((np.abs(left_drop) <= tol) & (right_drop > tol)
+                                        & (level - mag[clipped, pad - 2:stop - 2] > tol))
+        right_bend = (right_drop > tol) | ((np.abs(right_drop) <= tol) & (left_drop > tol)
+                                          & (level - mag[clipped, pad + 2:stop + 2] > tol))
+        index = np.arange(pad, stop)
+        valid[clipped] &= left_bend & right_bend & (index > first[:, None]) & (index < last[:, None])
     peak = np.where(valid, top, -np.inf).argmax(axis=1)
 
     # 同じ窓内のピークなら従来のサブピクセル位置を保つ。
@@ -312,12 +356,12 @@ def _edges_on_profiles(img, refs, normals, half, sigma):
     rows = np.arange(len(refs))
     old_t = ts[pad + old] + _peak_offset(lm[rows, np.maximum(0, old - 1)], lm[rows, old],
                                          lm[rows, np.minimum(2 * k, old + 1)])
-    use_old = ((old == peak) & (old > 0) & (old < 2 * k) & (lm[rows, old] >= 1e-12)
+    use_old = (~clipped & (old == peak) & (old > 0) & (old < 2 * k) & (lm[rows, old] >= 1e-12)
                & (np.abs(old_t) <= half))
     offsets = np.where(use_old, old_t, positions[rows, peak])
     out = np.column_stack([refs + offsets[:, None] * normals, np.full(len(refs), np.nan)])
     found = rows[valid[rows, peak]]
-    out[found, 2] = _edge_amplitudes(smooth, grad, mag, found, pad + peak[found])
+    out[found, 2] = _edge_amplitudes(smooth, grad, mag, found, pad + peak[found], limits)
     return out
 
 
@@ -328,6 +372,9 @@ def _measure_edges(img, refs, normals, half, sigma, threshold):
         return _edges_on_profiles(img, refs, normals, half, sigma)
     amplitude = found[:, 2]
     recompute = np.isinf(amplitude) | (np.abs(np.abs(amplitude) - threshold) <= 2.3e-10 * abs(threshold))
+    reach = np.ceil(half) + 2 + (int(4.0 * sigma + 0.5) if sigma > 0 else 0)
+    span = reach * normals.T
+    recompute |= _border_profiles(refs.T - span, refs.T + span, img.shape)
     if np.any(recompute):
         found[recompute] = _edges_on_profiles(img, refs[recompute], normals[recompute], half, sigma)
     return found
@@ -398,6 +445,8 @@ def apply_metrology_model(model, image, measure_length=6.0, sigma=1.0, threshold
     ``threshold`` = 採用するエッジの最小グレー差(画像のグレー単位)。
     探索幅は補間した位置に適用し、微分には窓外の画素も使う。
     The search half-width limits fitted positions. The derivative can use samples beyond it.
+    画像端では、勾配のピークの両側に実際の画素の標本が必要。
+    At the sensor border, a resolved gradient peak needs real samples on both sides.
     各結果 dict: ``type`` / ``edge_points`` (M,2) / ``amplitudes`` (M,) 符号つきグレー差 /
     ``score`` = 平均 |振幅| / ``centroid`` / ``params``(再フィット形状; 直線は
     row1,col1,row2,col2,angle_deg / 円は row,col,radius / 楕円は row,col,phi,ra>=rb /

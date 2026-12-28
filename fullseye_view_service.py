@@ -20,6 +20,8 @@ import sys
 import time
 import types
 
+import fullseye_view_guide as guide
+import fullseye_view_tips as tips
 import fullseye_view_overlays as overlays
 import fullseye_view_owner as owners
 import fullseye_view_place as places
@@ -76,10 +78,11 @@ STAY_SECONDS = 1                                                 # the process w
 #: The menu of a window, by the names of the actions of its pane: (title, names). Names that start with copy or save stand under "Copy and save", all
 #: others under the word for the kind of window. A new action of a pane is in the menu by itself.
 MENU = (("View", ("fit", "actual_size", "actual", "zoom_in", "zoom_out", "larger", "smaller", "wrap", "numbers", "regions", "below", "wireframe", "first_person")),
-        ("Select", ("tool_move", "tool_pick", "tool_frame", "rule", "select", "unselect")))
+        ("Select", ("mark_area", "mark_line", "clear_mark", "tool_move", "tool_pick", "tool_frame", "rule", "select", "unselect")))
 OWN = {"features": "Table", "table": "Table", "chart": "Chart", "3d": "3-D view", "text": "Text", "graph": "Chart", "plot": "Chart", "video": "Film", "lens": "Lens"}
 #: Not in the row of buttons: the wheel does it, or it is used seldom. They are in the menu.
 SELDOM = ("zoom_in", "zoom_out", "unselect", "log", "cumulative", "threshold")
+TELLING = 15000                                                  # ms that a window tells its most useful action
 BAR = 30                                                         # height of the row with the buttons, above the picture
 FIRST_SECONDS = 30                                               # a window may take this long to draw (busy PC, first start, fonts)
 HIDDEN_SECONDS = 4                                               # it has drawn, but Windows does not show it: then the answer says so
@@ -538,7 +541,8 @@ def serve(endpoint):
             text, room, metrics = self.whole, max(1, self.width() - 16), self.fontMetrics()
             if metrics.horizontalAdvance(text) > room:
                 text = shortened(text, len(metrics.elidedText(text, Qt.TextElideMode.ElideRight, room)) - 1)
-            self.setToolTip(self.whole if text != self.whole else "")
+            self.setToolTip(tips.tip(text, self.whole))
+            self.setAccessibleName(self.whole)                   # a screen reader reads all of it
             super().setText(text)
 
     class Strip(QtWidgets.QListWidget):
@@ -612,12 +616,14 @@ def serve(endpoint):
                 fits = [n for n in range(1, len(pieces)) if metrics.horizontalAdvance(glue.join(pieces[:n])) <= width]
                 if fits:
                     first, rest = glue.join(pieces[:fits[-1]]) + "\n", glue.join(pieces[fits[-1]:])
-            text = first + metrics.elidedText(rest, Qt.TextElideMode.ElideMiddle, width) + (time and "\n" + time)
+            seen = metrics.elidedText(rest, Qt.TextElideMode.ElideMiddle, width)
+            text = first + seen + (time and "\n" + time)
             text = text.strip("\n")                              # only a time, without a label
             needed = text.count("\n") + 1 if text else 0
             self.hold(max(needed, self.lines) if self.count() else needed)
             entry = QtWidgets.QListWidgetItem(icon, text)
-            entry.setToolTip(label)
+            entry.setToolTip(tips.tip(seen, rest) and tips.plain(label))
+            entry.setData(Qt.ItemDataRole.UserRole, label)
             entry.setTextAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop)
             entry.setSizeHint(self.gridSize() - QtCore.QSize(4, 2))
             self.addItem(entry)
@@ -687,6 +693,7 @@ def serve(endpoint):
                 self.window.lay_over()
                 self.thing.show()
                 self.thing.raise_()
+                self.window.help.raise_()
                 self.window.show_signs()
             self.leaving.start(max(rows.LEAVE, stay))
 
@@ -799,6 +806,39 @@ def serve(endpoint):
             self.menu_action.setShortcut(QtGui.QKeySequence("F10"))
             self.menu_action.triggered.connect(self.open_menu)
             self.addAction(self.menu_action)
+            self.help_action = QtGui.QAction(icon(QtGui, QtCore, "help"), guide.word("title"), self)
+            self.help_action.setToolTip("%s (F1)" % guide.word("title"))
+            self.help_action.setShortcut(QtGui.QKeySequence("F1"))
+            self.help_action.triggered.connect(self.show_keys)
+            self.addAction(self.help_action)
+            self.help = QtWidgets.QToolButton(self.stage)        # always at the top right, whatever the other buttons do
+            self.help.setDefaultAction(self.help_action)
+            self.help.setObjectName("help")
+            self.help.installEventFilter(self)
+            self.help.setAccessibleName(guide.word("title"))
+            self.help.setIconSize(QtCore.QSize(18, 18))
+            self.help.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+            self.help.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
+            self.help.setStyleSheet(studio_theme.fill("QToolButton {{ background: {chrome}; color: {text}; border: 1px solid {chrome}; border-radius: 4px; padding: 0 3px; }}"
+                                                      " QToolButton:hover {{ background: {hover}; }} QToolButton:focus {{ border: 2px solid {accent_hi}; }}"))
+            self.has_told = False                                # has this window told, or tried to
+            self.teller = QtWidgets.QFrame(body)
+            self.teller.setObjectName("teller")
+            self.teller.setStyleSheet(studio_theme.fill("#teller {{ background: {chrome}; border: 1px solid {accent}; border-radius: 5px; }} QLabel {{ background: transparent; color: {text}; }}"))
+            line = QtWidgets.QHBoxLayout(self.teller)
+            line.setContentsMargins(8, 3, 4, 3)
+            self.telling_words = QtWidgets.QLabel(self.teller)
+            self.telling_words.setTextFormat(Qt.TextFormat.PlainText)
+            self.telling_words.setWordWrap(True)
+            line.addWidget(self.telling_words, 1)
+            self.no_more = QtWidgets.QToolButton(self.teller)
+            self.no_more.setText("×")
+            self.no_more.setToolTip(guide.word("never"))
+            self.no_more.setAccessibleName(guide.word("never"))
+            self.no_more.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            self.no_more.clicked.connect(lambda: self.end_telling(True))
+            line.addWidget(self.no_more, 0, Qt.AlignmentFlag.AlignTop)
+            self.teller.hide()
             self.main = self.group([self.menu_action])
             self.main.move(3, 3)
             self.keeper = self.group([self.keep_row])
@@ -965,6 +1005,7 @@ def serve(endpoint):
             if on:
                 self.kept = self.pane.hidden
             self.tidy = on
+            self.end_telling()
             self.pane.set_tidy(on)
             self.pane.hidden = overlays.ALL if on else self.kept
             self.listed = self.cubed = None
@@ -1008,7 +1049,8 @@ def serve(endpoint):
             there = self.pane.overlays()
             for name, seen in there.items():
                 self.layers[name].setChecked(seen)
-            return [self.veil, *(self.layers[name] for name in there), line, self.tidy_action]
+            each = self.pane.each_inset() if "insets" in there and hasattr(self.pane, "each_inset") else None
+            return [self.veil, *(a for name in there for a in [self.layers[name], *([each.menuAction()] if each and name == "insets" else [])]), line, self.tidy_action]
 
         def carry(self):
             """Another kind of content has come into the window: what is hidden stays hidden."""
@@ -1064,12 +1106,15 @@ def serve(endpoint):
                     self.arrange_bar()
                 elif thing is self.stage:                        # before its parts get their new places: they get them once
                     self.turn()
+                    self.arrange_bar()
                     QtCore.QTimer.singleShot(0, self, self.lay_over)
                 elif thing is self.pane:
                     self.tell_mark()
                     QtCore.QTimer.singleShot(0, self, self.turn)
             elif thing is self.windowHandle():
                 self.mouse(sort, event)
+            elif sort in (Type.FocusIn, Type.FocusOut) and thing is self.help:
+                return sort == Type.FocusIn and event.reason() == Qt.FocusReason.ActiveWindowFocusReason and self.keys(True, event.reason())
             elif sort in (Type.FocusIn, Type.FocusOut) and thing.parentWidget() in (self.main, self.tools, self.selectors, self.switches, self.keeper):
                 return self.keys(sort == Type.FocusIn, event.reason())
             elif sort == Type.KeyPress and event.key() == Qt.Key.Key_Escape and isinstance(thing, QtWidgets.QToolButton):
@@ -1349,7 +1394,7 @@ def serve(endpoint):
             if there and reason == Reason.ActiveWindowFocusReason and not self.row.keyed:
                 one = self.nextInFocusChain()
                 while one is not self:
-                    if not self.bar.isAncestorOf(one) and one.focusPolicy() & Qt.FocusPolicy.TabFocus and one.isVisible() and one.isEnabled():
+                    if one is not self.help and not self.bar.isAncestorOf(one) and one.focusPolicy() & Qt.FocusPolicy.TabFocus and one.isVisible() and one.isEnabled():
                         one.setFocus(reason)
                         return True
                     one = one.nextInFocusChain()
@@ -1407,6 +1452,8 @@ def serve(endpoint):
                 news.connect(lambda *_: self.heeding.start())
             if hasattr(pane, "recoloured"):                      # the title says that the colours are assigned
                 pane.recoloured.connect(lambda: self.name_it(self.name))
+            if hasattr(pane, "actions_changed"):
+                pane.actions_changed.connect(self.build_row)
             if hasattr(pane, "inset_wanted"):
                 pane.inset_wanted.connect(lambda number: service.open_inset(self, number))
                 pane.inset_news.connect(self.inset_news)
@@ -1446,6 +1493,7 @@ def serve(endpoint):
             self.selectors_long = self.long(self.selectors)
             self.count_needs()
             buttons = [b for plate in (self.main, self.tools, self.selectors, self.switches, self.keeper) for b in plate.findChildren(QtWidgets.QToolButton)]
+            buttons.append(self.help)
             for one, other in zip(buttons, buttons[1:]):         # Tab goes along them as the eye does
                 QtWidgets.QWidget.setTabOrder(one, other)
             for action in choices:
@@ -1487,7 +1535,7 @@ def serve(endpoint):
                 row.setAlignment(plate.rule, Qt.AlignmentFlag.AlignCenter)
             for button in plate.findChildren(QtWidgets.QToolButton):
                 action, Style = button.defaultAction(), Qt.ToolButtonStyle
-                switch = action.isCheckable() and action.actionGroup() is None         # ON or OFF at the drawing
+                switch = action.isCheckable() and action.actionGroup() is None and not action.property("once")         # ON or OFF at the drawing
                 words = switch or bool(action.property("words")) and not down
                 button.setToolButtonStyle(Style.ToolButtonIconOnly if not words else Style.ToolButtonTextUnderIcon if down else Style.ToolButtonTextBesideIcon)
                 if down:
@@ -1545,6 +1593,23 @@ def serve(endpoint):
             if room is not None:
                 desktop.lay(self.over, room, self)
 
+        help_room = 0
+
+        def place_help(self):
+            """The question mark at the top right of every window: with its words in a row that has room for them, else alone. Returns where a column
+            at the right begins. It lies over the content only when the buttons are elsewhere or hidden."""
+            row = self.side == "top" and not self.hides
+            words = self.help.fontMetrics().horizontalAdvance(guide.word("title")) + 36
+            long = row and self.bar.width() >= self.needs[0] + 26 + words + 4
+            self.help.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon if long else Qt.ToolButtonStyle.ToolButtonIconOnly)
+            self.help.setFixedSize(words if long else 26, 24)
+            self.help.move(self.stage.width() - self.help.width() - 3, 3)
+            self.help.setVisible(not self.tidy)
+            self.help.raise_()
+            on_row, on_column = self.side == "top", self.side == "right"
+            self.help_room = 0 if self.tidy else self.help.width() + 2 if on_row else 26 if on_column else 0
+            return self.help_room if on_column else 0
+
         def arrange_bar(self, _on=None):
             """The menu first, in every window; then what acts on the picture; at the other end what acts on the window: the pin and "always in
             front", and last the small button of the row itself. What has no room in a small window is in the menu. The tool that dragging uses
@@ -1553,10 +1618,12 @@ def serve(endpoint):
                 return
             down = self.side in ("left", "right")
             whole_length, across = (self.bar.height(), self.column) if down else (self.bar.width(), BAR)
+            start = self.place_help()                            # a column at the right begins below it
+            whole_length -= self.help_room
 
             def put(plate, at, length):
                 thick = plate.sizeHint().width() if down else 24
-                plate.setGeometry(*(((across - thick) // 2, at, thick, length) if down else (at, 3, length, 24)))
+                plate.setGeometry(*(((across - thick) // 2, at + start, thick, length) if down else (at, 3, length, 24)))
             eye = whole_length >= self.needs[down] + 26          # it goes before any other button
             self.eye.setVisible(eye)
             switches = 0 if self.switches.isHidden() else self.long(self.switches) + 26 * eye
@@ -1777,6 +1844,11 @@ def serve(endpoint):
             menu.addSeparator()
             menu.addAction(tr("Rename"), self.rename_dialog)
             menu.addAction(tr("Rename the conversation"), lambda: self.rename_dialog(True))
+            hints = menu.addAction(tr("Hints for the mouse"))
+            hints.setObjectName("hints")
+            hints.setCheckable(True)
+            hints.setChecked(tips.hints_on())
+            hints.triggered.connect(tips.set_hints)
             menu.addAction(tr("Close"), self.close)
             if len(self.conversation.windows) > 1:
                 menu.addAction(tr("Close all windows"), lambda: [w.close() for w in list(self.conversation.windows.values())])
@@ -1814,7 +1886,7 @@ def serve(endpoint):
             menu.addActions(deep)
             menu.addSeparator()
             self.window_menu(menu.addMenu(tr("Window")))
-            menu.addAction(tr("Keys and mouse"), self.show_keys)
+            menu.addAction(self.help_action)
             self.row.come()
             size = menu.sizeHint()
             menu.popup(self.main.mapToGlobal(QtCore.QPoint(*{"top": (0, self.main.height() + 2), "bottom": (0, -size.height() - 2),
@@ -1823,28 +1895,60 @@ def serve(endpoint):
             self.menu = menu
 
         def show_keys(self):
-            """A sheet over the window with all its keys. Esc or a click closes it."""
-            found = [(a.shortcut().toString(QtGui.QKeySequence.SequenceFormat.NativeText), a.text()) for _, actions in self.sections() for a in actions
-                    if a is not None and not a.shortcut().isEmpty()]
-            found += [("F10", tr("Menu")), ("Tab", tr("Go to the buttons")), (tr("wheel"), tr("Zoom in") + " / " + tr("Zoom out"))]
-            sheet = QtWidgets.QFrame(self, Qt.WindowType.Popup)
-            sheet.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-            sheet.setObjectName("keys")
-            sheet.setAccessibleName(tr("Keys and mouse"))
-            sheet.setStyleSheet(studio_theme.fill("#keys {{ background: {chrome}; border: 1px solid {line}; }} QLabel {{ background: transparent; }}"))
-            grid = QtWidgets.QGridLayout(sheet)
-            grid.setHorizontalSpacing(14)
-            grid.setVerticalSpacing(3)
-            half = max(12, (len(found) + 1) // 2)
-            for i, (key, text) in enumerate(found):
-                for column, words in enumerate((key, text)):
-                    label = QtWidgets.QLabel(words)
-                    label.setTextFormat(Qt.TextFormat.PlainText)
-                    grid.addWidget(label, i % half, column + 2 * (i // half))
-            sheet.adjustSize()
-            sheet.move(self.main.mapToGlobal(QtCore.QPoint(0, self.main.height() + 2)))
+            """The list of all that this window can do, with the mouse, with names and with keys. Esc closes it."""
+            self.end_telling()
+            sheet = self.sheet = guide.sheet_class(QtWidgets, QtGui, QtCore)(self, self.guide_entries())
+            room, corner = self.screen().availableGeometry(), self.help.mapToGlobal(QtCore.QPoint(self.help.width() - sheet.width(), self.help.height() + 2))
+            sheet.move(min(max(corner.x(), room.left()), room.right() - sheet.width()), min(max(corner.y(), room.top()), room.bottom() - sheet.height()))
             sheet.show()
-            self.sheet = sheet
+            sheet.field.setFocus(Qt.FocusReason.PopupFocusReason)
+
+        def guide_entries(self):
+            """``[(group, what, how, action or None)]``: the mouse first, then every action of the window with its key."""
+            pane, own = self.pane, getattr(self.pane, "actions_by_name", {})
+            insets, strip = getattr(pane, "insets", None), getattr(pane, "strip", None) if pane.kind == "picture" else None
+            done = [(guide.word("mouse"), what, how, own.get(name)) for what, how, name in guide.rows(
+                "" if getattr(pane, "detail", None) is not None else pane.kind, getattr(pane, "lined", False), bool(insets is not None and insets.all), strip is not None and strip.isVisibleTo(pane))]
+            sides = {id(a) for part in ("buttons", "list", "cube") for a in (self.row_actions(part) if part != "cube" or hasattr(pane, "set_cube") else ())}
+            last = []                                            # where the buttons stand: seldom, so at the end
+            for title, actions in self.sections():
+                for action in actions:
+                    if action is not None and not action.isSeparator() and action.isVisible() and action.menu() is None and not (
+                            action.shortcut().isEmpty() and any(action is row[3] for row in done)):           # the mouse has said it already
+                        (last if id(action) in sides else done).append((guide.word("window") if id(action) in sides else tr(title), action.text().replace("&&", "&"), action.shortcut().toString(QtGui.QKeySequence.SequenceFormat.NativeText), action))
+            for action, key in ((self.menu_action, "F10"), (None, "Tab"), (self.pin, ""), (self.always_front, "")):
+                done.append((guide.word("window"), tr("Go to the buttons") if action is None else action.text(), key, action))
+            return done + last
+
+        # -- the first few times a window says one thing by itself ------------------------ #
+        def touched(self):
+            """The person has begun to work in this window. One window at a time tells its most useful action, a few times in all."""
+            if self.has_told or self.tidy or self.pane is None or service.telling is not None or getattr(self.pane, "detail", None) is not None or not guide.ROWS.get(self.pane.kind) or not guide.to_tell():
+                return
+            self.has_told, service.telling = True, self
+            guide.told()
+            QtCore.QTimer.singleShot(700, self, self.tell)
+
+        def tell(self):
+            if service.telling is not self or self.tidy or self.pane is None or not guide.ROWS.get(self.pane.kind):
+                return self.end_telling()
+            what, how, _action = guide.rows(self.pane.kind)[0]
+            self.telling_words.setText("%s: %s   ·   %s" % (how, what, guide.word("rest") % guide.word("title")))
+            room, wide = self.stage.geometry(), self.telling_words.fontMetrics().horizontalAdvance(self.telling_words.text()) + self.no_more.sizeHint().width() + 30
+            self.teller.setFixedWidth(min(room.width() - 8, wide))
+            self.teller.adjustSize()
+            up = self.mark_line.height() + 6 if self.mark_line.isVisible() else 0
+            self.teller.move(self.stage.mapTo(self.centralWidget(), QtCore.QPoint((room.width() - self.teller.width()) // 2, room.height() - self.teller.height() - 6 - up)))
+            self.teller.show()
+            self.teller.raise_()
+            QtCore.QTimer.singleShot(TELLING, self, self.end_telling)
+
+        def end_telling(self, off=False):
+            self.teller.hide()
+            if off:
+                guide.told(off=True)
+            if service.telling is self:
+                service.telling = None
 
         def rename_dialog(self, client=False):
             """The person gives the window (*client*: the whole conversation) another name. No nested event loop: the agent may close
@@ -1885,6 +1989,7 @@ def serve(endpoint):
 
         def closeEvent(self, event):
             event.accept()
+            self.end_telling()
             if self.conversation.clicked is self:
                 self.conversation.clicked = None
             if self.conversation.windows.pop(self.number, None) is not None:
@@ -2048,6 +2153,7 @@ def serve(endpoint):
             super().__init__()
             self.conversations, self.waiting = {}, []
             self.serial, self.used, self.warm = 0, False, False
+            self.telling = None                                  # the window that says one thing by itself now
             self.edges = rows.chosen()                           # where the buttons and the small pictures are and whether they hide, in every window
             self.unhidden = self.edges["list"]["show"] if self.edges["list"]["show"] != "near" else "auto"
             self.past, self.noted, self.started = {}, None, time.monotonic()     # past: conversations that go on, but have no window
@@ -2766,7 +2872,7 @@ def serve(endpoint):
             space.open(QtCore.QIODevice.OpenModeFlag.WriteOnly)
             window.grab(part).toImage().save(space, "PNG")
             return {"png": bytes(space.data().toBase64()).decode("ascii"), "facts": window.facts(desktop.screens()),
-                    "strip": [window.strip.item(i).toolTip() for i in range(window.strip.count())]}
+                    "strip": [window.strip.item(i).data(Qt.ItemDataRole.UserRole) for i in range(window.strip.count())]}
 
         def warm_up(self):
             """Lay out and draw one window that nobody ever sees: what Qt loads for the first window (fonts, icons, styles) is then
@@ -2871,6 +2977,8 @@ def serve(endpoint):
                 if isinstance(window, Window):
                     window.keepers.used = time.monotonic()
                     window.conversation.clicked = window
+                    if thing is not window.help and event.type() != QtCore.QEvent.Type.KeyPress:
+                        window.touched()
             return False
 
         def leave(self):

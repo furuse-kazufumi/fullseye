@@ -14,6 +14,8 @@ import threading
 import numpy as np
 
 import studio_theme
+import fullseye_view_guide as guide
+import fullseye_view_tips as tips
 from fullseye_view_chart_draw import paint, qt_width
 from fullseye_view_chart_model import CHANNELS, DRAWINGS, VIEWS, Look, Model, from_item
 from fullseye_view_chart_words import LANGUAGES, word
@@ -230,6 +232,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 own.name = own.name or os.path.basename(own.path)
                 self.pane.canvas.still = None
             self.canvas.viewport().installEventFilter(self)
+            if hasattr(picture_pane, "set_lined"):
+                picture_pane.set_lined(id(self), True)
             self.canvas.view_changed.connect(self.looked)
             picture_pane.destroyed.connect(self.gone)
 
@@ -254,6 +258,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
             if alive(self.canvas):
                 self.canvas.viewport().removeEventFilter(self)
                 self.canvas.view_changed.disconnect(self.looked)
+                if hasattr(self.other, "set_lined"):
+                    self.other.set_lined(id(self), False)
                 if self.overlay.scene() is not None:
                     self.overlay.scene().removeItem(self.overlay)
                 self.canvas.viewport().update()
@@ -317,7 +323,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             model = self.pane.model
             if kind == kinds.MouseButtonPress and event.button() == Qt.MouseButton.LeftButton and self.fits():
                 x, y = self.spot(event)
-                if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
+                if event.modifiers() & Qt.KeyboardModifier.ControlModifier or getattr(self.canvas, "arm", None) == "line":
                     self.part = (x, y), None
                     return True
                 end = self.end_at(event)
@@ -343,6 +349,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 return True
             elif kind in (kinds.MouseButtonRelease, kinds.MouseButtonDblClick) and self.part is not None:
                 self.part = None
+                if getattr(self.canvas, "arm", None) == "line":
+                    self.canvas.armed(None)
                 self.pane.changed(static=False, selection=True)
                 return True
             return False
@@ -380,6 +388,15 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 self.still = None
             return pane.look
 
+        scene = ()
+
+        def cut_here(self, _point):
+            """The texts of the drawing that are cut, for the tooltip."""
+            if (self.pane.model) is None:
+                return []
+            self.draw_still()
+            return tips.in_scene(self.scene, qt_width(self.font(), QtGui))
+
         def draw_still(self):
             """What does not move, once for each change, at the full resolution of the screen."""
             ratio, look = self.devicePixelRatioF(), self.look()
@@ -388,6 +405,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 scene = self.pane.model.draw(self.width(), self.height(), look, 36.0, self.pane.tools_width(), ratio)
                 pixmap = QtGui.QPixmap(max(1, math.ceil(self.width() * ratio)), max(1, math.ceil(self.height() * ratio)))
                 pixmap.setDevicePixelRatio(ratio)
+                self.scene = scene
                 painter = QtGui.QPainter(pixmap)
                 try:
                     paint(scene, painter, QtGui, QtCore, self.font())
@@ -532,6 +550,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.lang, self.look, self.look_for = language(), None, None
             self.state, self.busy, self.closed = 0, False, False # state: grows with each change of the selection
             self.canvas = ChartCanvas(self)
+            tips.watch(self.canvas, self.canvas.cut_here, hint=lambda point: (                      # only at the title: the rest of the drawing tells values
+                QtCore.QRect(0, 0, self.canvas.width(), guide.HEAD), guide.hint("chart", None)) if point.y() < guide.HEAD else None)
             layout = QtWidgets.QVBoxLayout(self)
             layout.setContentsMargins(0, 0, 0, 0)
             layout.addWidget(self.canvas)

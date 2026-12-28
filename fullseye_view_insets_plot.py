@@ -18,6 +18,7 @@ import zlib
 
 import numpy as np
 
+from fullseye_view_tips import cut, like
 from fullseye_view_chart_draw import Scene
 
 SIZE = 380, 250                                                  # as it likes to be, with letters of EM pixels
@@ -114,7 +115,7 @@ class Measured:
             raw.extend(view.draw_over(look, quiet=True))
             raw = [s if s[0] != "text" or not s[8] or abs(s[1] - EDGE * em) > .01 else self._short(s, look) for s in raw]
             scene = Scene(int(size[0]), int(size[1]), look.ground)
-            scene.extend(s if s[0] != "text" else (*s[:3], clean(s[3]), *s[4:]) for s in raw)
+            scene.extend(s if s[0] != "text" else (*s[:3], like(s[3], clean(s[3])), *s[4:]) for s in raw)
             self._drawn[key] = scene, view.frame
         return self._drawn[key]
 
@@ -131,7 +132,7 @@ class Measured:
         letters = SHORT.get(panel["name"], "")
         for text in (whole, whole[:-len(unit)] if unit and whole.endswith(unit) else "", letters + unit if letters else "", letters):
             if text and look.measure(text, look.em) <= place["box"][3] + look.em:
-                return (*shape[:3], text, *shape[4:])
+                return (*shape[:3], cut(text, whole), *shape[4:])
         return shape
 
     def scene(self, size=SIZE, em=EM, measure=None):

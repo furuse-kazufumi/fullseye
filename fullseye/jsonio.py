@@ -60,6 +60,7 @@ import math
 
 import numpy as np
 
+from arrayform import FPFH_CONVENTION_KEY
 from json_safety import reject_duplicate_keys
 
 __all__ = ["JSON_SORTS", "to_jsonable", "to_json", "from_jsonable", "from_json",
@@ -387,6 +388,8 @@ def to_jsonable(value, sort, readable=False):
         if np.issubdtype(a.dtype, np.floating) and not np.isfinite(a).all():
             env["nonfinite"] = True                 # said, not hidden: JSON has no NaN/inf
         env["payload"] = _encode_array(a, readable)
+        if (convention := (a.dtype.metadata or {}).get(FPFH_CONVENTION_KEY)) is not None:
+            env[FPFH_CONVENTION_KEY] = convention
         return env
     if sort in ("region", "mask"):
         a = np.asarray(value)
@@ -462,6 +465,11 @@ def from_jsonable(env, *, max_bytes=None, max_pixels=None):
         _, ndim, last = _ARRAY_SORTS[sort]
         if a.ndim != ndim or (last is not None and a.shape[-1] != last):
             raise ValueError("from_jsonable: %s payload has shape %r" % (sort, a.shape))
+        if FPFH_CONVENTION_KEY in env:
+            convention = env[FPFH_CONVENTION_KEY]
+            if not isinstance(convention, str) or a.dtype.kind != "f":
+                raise ValueError("from_jsonable: invalid FPFH convention. Recompute the descriptors.")
+            a = a.view(np.dtype(a.dtype, metadata={FPFH_CONVENTION_KEY: convention}))
         return a, sort
     if sort in ("region", "mask"):
         if not isinstance(p, dict) or p.get("encoding") != "rle":

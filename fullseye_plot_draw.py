@@ -11,6 +11,7 @@ import re
 
 import numpy as np
 
+from fullseye_view_tips import Cut
 import fullseye_plot_groups as grouped
 import fullseye_plot_more as more
 from fullseye_plot import FAMILIES, GROUPED, KINDS, MORE, REASONS, RULE_NUMBERS, _some, reasons_of
@@ -203,7 +204,7 @@ class View:
             lines += [(t, colour) for t in _wrap(text, look, right - em * 1.8)]
         most = max(1, int(height * 0.3 / (em * 1.4)))
         if len(lines) > most:
-            lines = lines[:most - 1] + [("…", look.muted)] if most > 1 else lines[:1]
+            lines = lines[:most - 1] + [(Cut("…", " ".join(t for t, _colour in lines[most - 1:])), look.muted)] if most > 1 else lines[:1]
         bottom = height - em * 0.7 - len(lines) * em * 1.4
         for i, (text, colour) in enumerate(lines):
             at, left = bottom + em * (0.7 + 1.4 * i), em * 0.9

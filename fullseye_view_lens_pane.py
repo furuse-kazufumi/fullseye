@@ -14,6 +14,7 @@ import time
 
 import numpy as np
 
+import fullseye_view_tips as tips
 import fullseye_view_lens_draw as draw
 import fullseye_view_lens_model as models
 from fullseye_view_lens_data import LensError, show
@@ -250,6 +251,16 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent)
             self.setAccessibleName(name)
             self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            tips.watch(self, self.cut_here)
+
+        def cut_here(self, _point):
+            done = []
+            for kind, *rest in self.make(self.width(), self.height()) if self.pane.model else ():
+                if kind == "text" and isinstance(rest[2], tips.Cut):
+                    x, y, text, _ink, size, anchor, bold = rest
+                    wide, high = measure(text, size, bold), 1.4 * size
+                    done.append((QtCore.QRectF(x - wide * {"l": 0, "c": .5, "r": 1}[anchor[0]], y - high * {"t": 0, "m": .5}.get(anchor[1], 1), wide, high), text.whole))
+            return done
 
         def paintEvent(self, _event):
             with QtGui.QPainter(self) as p:
@@ -478,7 +489,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
         def data(self, index, role=Qt.ItemDataRole.DisplayRole):
             if not index.isValid() or index.row() >= len(self.rows):
                 return None
-            if role in (Qt.ItemDataRole.DisplayRole, Qt.ItemDataRole.ToolTipRole):
+            if role == Qt.ItemDataRole.DisplayRole:
                 return self.cell(index)[0]
             if role == Qt.ItemDataRole.EditRole:
                 return self.cell(index)[0]
@@ -640,6 +651,9 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.tabs.setDrawBase(False)
             self.tabs.setUsesScrollButtons(False)
             self.tabs.setElideMode(Qt.TextElideMode.ElideRight)
+            tips.watch(self.tabs, lambda _point: tips.in_tabs(self.tabs))
+            for part in (self.table, self.values):
+                tips.watch(part.viewport(), lambda point, t=part: tips.in_cell(t, point))
             for name in ("Values", "Surfaces", "Spots", "Curves"):
                 self.tabs.addTab(self.t(name))
             self.tabs.currentChanged.connect(self._tab_chosen)

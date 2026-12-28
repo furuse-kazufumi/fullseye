@@ -1642,8 +1642,8 @@ def _looks():
         return (lambda QtGui, QtCore, name: studio._icon(QtGui, QtCore, name)), (lambda text: text)
 
     def word(text):
-        done, code = tr(text), language()
-        return _WORDS[text][LANGUAGES.index(code) - 1] if done == text and code != "en" and text in _WORDS else done
+        code = language()                                                 # the own words first: "Top" on a window means "in front", here "from above"
+        return _WORDS[text][LANGUAGES.index(code) - 1] if code != "en" and text in _WORDS else tr(text)
     return icon, word
 
 

@@ -34,6 +34,7 @@ from typing import NamedTuple
 import numpy as np
 
 import studio_theme
+import fullseye_view_tips as tips
 from fullseye_view_overlays import Overlays
 
 KINDS = ("text", "table", "number", "graph")
@@ -1384,6 +1385,8 @@ def _nth(i):
 
 #: The last line of some instruments, also with empty cells behind it.
 _THE_END = re.compile(r"\W*(?:eof|end(?: of \w+)?|(?:データ|測定|計測|記録|検査)?の?(?:終了|終わり)|以上)\W*", re.I)
+#: The same with what has ended: ``Export complete``, ``測定完了``, ``Messung beendet``.
+_IS_DONE = re.compile(r"\W*(?:\w+ ){0,3}(?:complete|completed|finished|done|ended|beendet|abgeschlossen|terminée?|finie?)\W*|\w{0,12}?(?:完了|終了|完成|结束|結束|완료|종료)\W*", re.I)
 #: Words before the number of the rows in a last line. Only together with that very number.
 _COUNTS = frozenset(("計", "合計", "総計", "件数", "点数", "総数", "個数", "データ数", "測定数", "n", "count", "total", "totalcount", "samples", "rows", "records", "anzahl", "gesamt",
                      "nombre", "总数", "合计", "總數", "合計數", "개수", "합계"))
@@ -1554,7 +1557,8 @@ def _is_head(row, body):
 
 def _footer(body, width):
     """Is the last record of *body* no row but a remark: ``End of data``, ``Export complete,,`` or ``Total,5000,`` with the number of the rows?
-    Its form decides against the rows above, not its words alone: ``End,`` below ``Bore 24,10.2`` is a part with a missing value."""
+    Its form decides against the rows above, not its words alone: ``End,`` below ``Bore 24,10.2`` is a part with a missing value. ``"maybe"``: it
+    looks like a remark, but a name may stand there; the row stays and a note says so."""
     last = [c.strip() for c in body[-1]]
     filled = [i for i, c in enumerate(last) if c]
     if not filled or filled[0] or len(filled) > 2 or _looks_a_number(last[0]) or _is_moment(last[0]):
@@ -1565,8 +1569,11 @@ def _footer(body, width):
     if len(filled) == 1:
         if not any(c.strip() for r in above[-5:] for c in r[1:]):
             return False
-        ends = bool(_THE_END.fullmatch(last[0]))
-        return len(last) > width or len(last) == 1 and (ends or counted) or ends and counted
+        ends = bool(_THE_END.fullmatch(last[0]) or _IS_DONE.fullmatch(last[0]))
+        if len(last) > width or len(last) == 1 and (ends or counted) or ends and counted:
+            return True
+        times = sum(map(_is_moment, firsts)) >= max(1, len(firsts) - 1) and not any(c.isdigit() for c in last[0])       # no time: no name either
+        return times or ("maybe" if ends or counted else False)
     at = filled[1]
     if last[at] != str(len(body) - 1) or "".join(re.split(r"[\s:：.=-]+", last[0])).casefold() not in _COUNTS:
         return False
@@ -1685,9 +1692,12 @@ def _read_csv(text, separator=None, decimal=None, header=None, skip_footer=None,
         if len(said) == len(names) and not any(_looks_a_number(c) for c in said) and found is None:
             names = [_head_key(c) for c in said]                 # numpy.savetxt writes them after a #
     last, wide = [], max(len(names), len(body[0]) if body else 0)
-    while skip_footer is None and len(body) > 2 and wide > 1 and _footer(body, wide):
+    kind = None
+    while skip_footer is None and len(body) > 2 and wide > 1 and (kind := _footer(body, wide)) is True:
         last.insert(0, " ".join(c.strip() for c in body[-1] if c.strip()))
         skipped.append((places.pop(), separator.join(body.pop()).rstrip(separator + " "), "footer"))
+    if kind == "maybe" and skip_footer is None:
+        doubts.append(("the last line %s stays a row without a value", " ".join(c.strip() for c in body[-1] if c.strip())[:80]))
     if last:
         words["beside"] = words.get("beside") or ", ".join(last)[:200]
     width = max([len(names)] + [len(r) for r in body])
@@ -1735,7 +1745,7 @@ def reading_facts(words):
     if not words.get("read"):
         return None
     skipped = words.get("skipped", ())
-    out = {**words["read"], "skipped": ["%d: %s" % (n, " ".join(t.split())[:80]) for n, t, _why in skipped[:20]]}
+    out = {**words["read"], "skipped": ["%d: %s (%s)" % (n, " ".join(t.split())[:80], why) for n, t, why in skipped[:20]]}
     if len(skipped) > 20:
         out["skipped"].append("... (%d)" % len(skipped))
     if words.get("missing"):
@@ -1784,7 +1794,7 @@ _NO_VALUE = frozenset(("", "nan", "n/a", "na", "#n/a", "none", "null", "-", "--"
                        "ol", "o.l.", "burnout", "burn out", "invalid", "error", "err", "#div/0!", "#value!", "#num!", "missing", "no data"))
 
 
-def is_no_value(text):
+def _is_no_value(text):
     """Is it a word that stands where a number is missing (``#N/A``, ``OVER``), or nothing?"""
     return text.strip().lower() in _NO_VALUE
 
@@ -3558,8 +3568,7 @@ def draw_numbers(p, QtGui, QtCore, width, height, tiles, look, font, words):
         p.drawRoundedRect(R(x + 0.5, y + 0.5, w - 1, h - 1), 6, 6)
         left = x + (w - inner) / 2
         top = y + max(2, (h - needed()) / 2)
-        elide = lambda text, px, bold=False, room=inner: QtGui.QFontMetricsF(_font(QtGui, font, px, bold)).elidedText(   # noqa: E731
-            text, Qt.TextElideMode.ElideRight, room)
+        elide = lambda text, px, bold=False, room=inner: tips.elided(p, text, room, R(x, y, w, h), QtGui.QFontMetricsF(_font(QtGui, font, px, bold)))   # noqa: E731
         if has_name:
             p.setFont(_font(QtGui, font, small))
             p.setPen(QtGui.QColor(look.muted))
@@ -3824,19 +3833,19 @@ def draw_graph(p, QtGui, QtCore, width, height, graph, look, font, bare=False, h
                     last = middle + half
         if xlabel:
             p.setPen(Colour(look.muted))
-            p.drawText(R(area.left(), below.bottom() + 1, area.width(), line * 1.2), Align.AlignCenter, metrics.elidedText(xlabel, Qt.TextElideMode.ElideRight, area.width()))
+            p.drawText(R(area.left(), below.bottom() + 1, area.width(), line * 1.2), Align.AlignCenter, tips.elided(p, xlabel, area.width(), R(area.left(), below.bottom() + 1, area.width(), line * 1.2), metrics))
         if graph.ylabel and titles:
             p.save()
             p.translate(2 + line * 0.55, area.center().y())
             p.rotate(-90)
             p.setPen(Colour(look.muted))
             p.drawText(R(-area.height() / 2, -line * 0.6, area.height(), line * 1.2), Align.AlignCenter,
-                       metrics.elidedText(graph.ylabel, Qt.TextElideMode.ElideRight, area.height()))
+                       tips.elided(p, graph.ylabel, area.height(), R(-area.height() / 2, -line * 0.6, area.height(), line * 1.2), metrics))
             p.restore()
         if graph.title and titles:
             p.setFont(_font(QtGui, font, px * 1.08, True))
             p.setPen(Colour(look.title))
-            p.drawText(R(12, 5, width - 24, line * 1.4), Align.AlignLeft | Align.AlignVCenter, p.fontMetrics().elidedText(graph.title, Qt.TextElideMode.ElideRight, int(width - 24)))
+            p.drawText(R(12, 5, width - 24, line * 1.4), Align.AlignLeft | Align.AlignVCenter, tips.elided(p, graph.title, int(width - 24), R(12, 5, width - 24, line * 1.4)))
             p.setFont(face)
     base = min(max(0.0, y0), y1) if not logy else y0
     p.setPen(QtGui.QPen(Colour(look.line), 1))
@@ -3886,7 +3895,7 @@ def draw_graph(p, QtGui, QtCore, width, height, graph, look, font, bare=False, h
             i = graph.series.index(one)
             draw_key(p, QtGui, QtCore, x, y + line * 0.6, one["style"], look, i)
             p.setPen(Colour(look.text))
-            p.drawText(R(x + 27, y, wide, line * 1.2), Align.AlignLeft | Align.AlignVCenter, metrics.elidedText(one["name"], Qt.TextElideMode.ElideRight, wide))
+            p.drawText(R(x + 27, y, wide, line * 1.2), Align.AlignLeft | Align.AlignVCenter, tips.elided(p, one["name"], wide, R(x, y, wide + 27, line * 1.2), metrics))
             x += 27 + wide + 16
         y += line * 1.35
     p.restore()
@@ -4113,7 +4122,7 @@ def _category_labels(p, QtCore, names, plot, below, metrics):
         x = plot.x(i)
         room = step * slot - 6
         p.drawText(QtCore.QRectF(x - room / 2, below.top(), room, below.height()), QtCore.Qt.AlignmentFlag.AlignCenter,
-                   metrics.elidedText(names[i], QtCore.Qt.TextElideMode.ElideRight, room))
+                   tips.elided(p, names[i], room, QtCore.QRectF(x - room / 2, below.top(), room, below.height()), metrics))
 
 
 def graph_at(graph, plot, x, y):
@@ -4924,13 +4933,13 @@ def _paint_head(p, QtGui, QtCore, rect, name, more, right, arrow, look, font, px
     p.setFont(_font(QtGui, font, px, True))
     p.setPen(QtGui.QColor(look.text))
     metrics = p.fontMetrics()
-    text = metrics.elidedText(name, Qt.TextElideMode.ElideRight, int(room.width()) + 1)
+    text = tips.elided(p, name, int(room.width()) + 1, QtCore.QRectF(rect.left(), rect.top(), rect.width(), high), metrics)
     p.drawText(QtCore.QRectF(room.left(), rect.top() + (1 if more else 0), room.width(), high), Qt.AlignmentFlag.AlignVCenter | side, text)
     if more:
         p.setFont(_font(QtGui, font, px * 0.88))
         p.setPen(QtGui.QColor(readable(look.muted, look.head)))
         p.drawText(QtCore.QRectF(rect.left() + 8, rect.top() + high - 2, rect.width() - 16, high), Qt.AlignmentFlag.AlignVCenter | side,
-                   p.fontMetrics().elidedText(more, Qt.TextElideMode.ElideRight, int(rect.width() - 16)))
+                   tips.elided(p, more, int(rect.width() - 16), QtCore.QRectF(rect.left(), rect.top() + high, rect.width(), high)))
     if arrow:
         x, y, s = rect.right() - 7 - 0.6 * px, rect.top() + high / 2 + (1 if more else 0), 0.3 * px * arrow
         p.save()
@@ -4966,7 +4975,7 @@ def _paint_cell(p, QtGui, QtCore, rect, table, row, column, look, font, px, word
         text = text.replace("\r", "").replace("\n", " \u21b5 ")
     metrics, wide = p.fontMetrics(), max(8, int(room.width()) + 1)
     if not number:
-        text = metrics.elidedText(text, Qt.TextElideMode.ElideRight, wide)
+        text = tips.elided(p, text, wide, rect, metrics)
     elif metrics.horizontalAdvance(text) > wide:                 # as in a spreadsheet: half of a number would be a wrong number
         text = "#" * max(1, wide // max(1, metrics.horizontalAdvance("#")))
     p.drawText(room, Qt.AlignmentFlag.AlignVCenter | (Qt.AlignmentFlag.AlignRight if number else Qt.AlignmentFlag.AlignLeft), text)
@@ -5045,6 +5054,8 @@ def table_pane(QtWidgets, QtGui, QtCore):
             self.pane = pane
             self.setHorizontalHeader(Header(self, pane))
             self.setItemDelegate(Cells(pane))
+            tips.watch(self.horizontalHeader().viewport())
+            tips.watch(self.viewport(), about=lambda point: self.indexAt(point).data(Role.ToolTipRole))
             self.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
             self.setShowGrid(False)
             self.setWordWrap(False)
@@ -5522,6 +5533,7 @@ def _drawn(QtWidgets, QtGui, QtCore):
     class Drawn(Base):
         def make_view(self, box):
             canvas = Canvas(self)
+            tips.watch(canvas, lambda _point: tips.painted(canvas, lambda: setattr(canvas, "kept", None)))
             box.addWidget(canvas, 1)
             return canvas
 

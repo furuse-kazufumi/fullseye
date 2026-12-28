@@ -23,6 +23,7 @@ Reference (public literature — reimplemented, not derived from any product):
 from __future__ import annotations
 
 import numpy as np
+from arrayform import check_fpfh_conventions
 from lazy_scipy import ndimage
 
 __all__ = ["harris_corners", "fast_corners", "describe_patches",
@@ -256,7 +257,9 @@ def match_descriptors(desc1, desc2, ratio: float = 0.8, mutual: bool = True):
     and keeps the match only if the best is clearly better than the second
     (``d1 < ratio * d2``, Lowe 2004), rejecting ambiguous matches. With
     ``mutual=True`` the match must also be each other's best (symmetric). Returns
-    match index pairs ``(M, 2)`` into (set1, set2)."""
+    match index pairs ``(M, 2)`` into (set1, set2).
+    FPFH の入力には双方に同じ規約が必要。 / FPFH inputs must both carry the same convention."""
+    check_fpfh_conventions(desc1, desc2)
     A = np.asarray(desc1, np.float64)
     B = np.asarray(desc2, np.float64)
     if A.shape[0] == 0 or B.shape[0] == 0:

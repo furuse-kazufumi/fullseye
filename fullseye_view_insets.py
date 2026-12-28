@@ -9,6 +9,8 @@ from __future__ import annotations
 import numpy as np
 
 import studio_theme
+import fullseye_view_guide as guide
+import fullseye_view_tips as tips
 from fullseye_view_chart_draw import Scene, paint, qt_width
 from fullseye_view_insets_model import BUTTONS, Look, View, panel
 from fullseye_view_insets_words import tr
@@ -71,6 +73,17 @@ def parts(QtWidgets, QtGui, QtCore):
             self.quiet.timeout.connect(self.mend)
             canvas.viewport().installEventFilter(self)
             canvas.view_changed.connect(self.moved)
+            tips.watch(canvas.viewport(), lambda _point: tips.in_scene(self.insets.draw(self.view(), self.look()), self.look().measure) if self.there() else [], hint=self.hint)
+
+        def hint(self, point):
+            """Over the title line of a small window: how to move and open it. Its content tells values and has no hint."""
+            if not self.there() or self.over is None:
+                return None
+            for inset, _made, box, _tip in self.insets.laid(self.view(), self.look()):
+                place = self.insets.bar(inset, box, self.view(), self.look())[0]
+                if inset["number"] == self.over and self.lit is None and place[0] <= point.x() <= place[2] and place[1] <= point.y() <= place[3]:
+                    return QtCore.QRectF(place[0], place[1], place[2] - place[0], place[3] - place[1]), guide.hint("insets", "on inset", None)
+            return None
 
         # -- what there is ------------------------------------------------------------- #
         within = False                                           # the one that is shown alone fills the window of its own picture
@@ -121,6 +134,8 @@ def parts(QtWidgets, QtGui, QtCore):
                 painter.translate((round(there.dx()) - there.dx()) / view.ratio, (round(there.dy()) - there.dy()) / view.ratio)
                 named = None if self.plain or self.held and self.held["part"] == "size" else self.over or self.focus
                 draw(self.insets.panels(view, look, (named, self.lit) if named else None), painter, canvas.font())
+                if not self.plain:
+                    draw(self.insets.hidden_note(view, look), painter, canvas.font())
 
         plain = False                                            # while a copy is made: no title, no button
 
@@ -283,6 +298,11 @@ def parts(QtWidgets, QtGui, QtCore):
             elif what == "close":
                 self.over = self.focus = None
                 self.insets.remove(number)
+            elif what == "hide":
+                self.over = self.focus = None
+                self.insets.hide([number])
+            elif what == "only":
+                self.insets.alone(number)
             elif what == "undo":
                 self.insets.undo()
 
@@ -296,12 +316,22 @@ def parts(QtWidgets, QtGui, QtCore):
             key, ctrl = event.key(), event.modifiers() & Qt.KeyboardModifier.ControlModifier
             if key == Qt.Key.Key_Z and ctrl:
                 return self.insets.undo()
+            focused = any(i["number"] == self.focus for i in self.insets.seen)
+            if key == Qt.Key.Key_H and ctrl and event.modifiers() & Qt.KeyboardModifier.ShiftModifier:                     # all, and else only this one
+                if len(self.insets.seen) < len(self.insets.all):
+                    self.insets.show()
+                elif focused:
+                    self.do("only", self.focus)
+                return bool(self.insets.all)
             if self.there() and key == Qt.Key.Key_F6:            # the next inset; after the last one the picture
-                numbers = [None] + [i["number"] for i in self.insets.all if not i["listed"]]
+                numbers = [None] + [i["number"] for i in self.insets.seen if not i["listed"]]
                 self.set_focus(numbers[(numbers.index(self.focus) + 1) % len(numbers)] if self.focus in numbers else numbers[-1])
                 return True
-            if self.focus is None or not any(i["number"] == self.focus for i in self.insets.all):
+            if not focused:
                 return False
+            if key == Qt.Key.Key_H and ctrl:
+                self.do("hide", self.focus)
+                return True
             if key == Qt.Key.Key_Escape:
                 self.set_focus(None)
                 return True
@@ -337,10 +367,15 @@ def parts(QtWidgets, QtGui, QtCore):
                 action.setObjectName("inset_" + name)
                 action.triggered.connect(lambda _on=False: run())
                 done.append(action)
-            number = self.focus if any(i["number"] == self.focus for i in self.insets.all) else None
+            number = self.focus if any(i["number"] == self.focus for i in self.insets.seen) else None
             if number is not None:
                 for name in BUTTONS:
                     add(name, "%s: %s" % (tr("Small window %d") % number, self.tip((number, name))), lambda n=name: self.do(n, number))
+                add("hide", "%s: %s (Ctrl+H)" % (tr("Small window %d") % number, tr("Hide")), lambda: self.do("hide", number))
+                if len(self.insets.seen) > 1:
+                    add("only", "%s: %s%s" % (tr("Small window %d") % number, tr("Hide all others"), " (Ctrl+Shift+H)" * (len(self.insets.seen) == len(self.insets.all))), lambda: self.do("only", number))
+            if len(self.insets.seen) < len(self.insets.all):
+                add("show_all", tr("Show all small windows") + " (Ctrl+Shift+H)", self.insets.show)
             if self.insets.past:
                 add("undo", tr("Undo the last change of the small windows"), self.insets.undo)
             if self.insets.all:
@@ -353,6 +388,7 @@ def parts(QtWidgets, QtGui, QtCore):
         def __init__(self, notes):
             super().__init__(notes)
             self.notes, self.letters, self.made = notes, Letters(self), None
+            tips.watch(self, lambda _point: tips.in_scene(self.made.scene, self.letters.look(None, LARGER).measure) if self.made else [])
 
         def lay(self, width):
             inset, ratio = self.notes.inset, self.devicePixelRatioF()
@@ -417,15 +453,33 @@ def parts(QtWidgets, QtGui, QtCore):
             if self.inset is not None and self.alone:
                 self.setMinimumWidth(0)
                 self.setMaximumWidth(16777215)
-                self.paper.lay(max(100, self.viewport().width()))
+                self.place()
             elif self.inset is not None:
                 self.setFixedWidth(max(140, min(self.wish(), int(.45 * max(300, self.parent().width())))))
-                self.paper.lay(max(100, self.viewport().width()))
+                self.place()
+
+        placing = False
+
+        def place(self):
+            """Lay the paper, and decide here whether there is a scroll bar. Left to Qt, a paper that fits only beside the bar would bring the bar and
+            lose it again without end: the narrow one is less high."""
+            if self.placing:
+                return
+            self.placing = True
+            try:
+                bar, width = self.verticalScrollBar(), self.contentsRect().width()
+                for policy, room in ((Qt.ScrollBarPolicy.ScrollBarAlwaysOff, width), (Qt.ScrollBarPolicy.ScrollBarAlwaysOn, width - bar.sizeHint().width())):
+                    self.setVerticalScrollBarPolicy(policy)
+                    self.paper.lay(max(100, room))
+                    if self.paper.height() <= self.contentsRect().height():
+                        break
+            finally:
+                self.placing = False
 
         def resizeEvent(self, event):
             super().resizeEvent(event)
             if self.inset is not None:
-                self.paper.lay(max(100, self.viewport().width()))
+                self.place()
 
     _classes.update(layer=Layer, notes=Notes)
     return Layer, Notes

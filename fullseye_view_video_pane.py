@@ -20,6 +20,8 @@ import time
 import numpy as np
 
 import studio_theme
+import fullseye_view_guide as guide
+import fullseye_view_tips as tips
 from fullseye_view_video_model import CURVES, SHOWS, SPEEDS, Model, clock_text
 from fullseye_view_video_source import eight_bit, _fitted, _part_under, resized, value_range
 from fullseye_view_video_words import tr
@@ -58,6 +60,12 @@ def icon_paths(QtGui, name):
         line.lineTo(7.5, 14.5)
         line.cubicTo(3.6, 14.5, 2.4, 11.6, 3.2, 9)
         fill((6.6, 2.4), (6.6, 8.6), (2.6, 5.5))
+    elif name == "whole_time":                                   # from end to end
+        draw(line, (3, 5), (3, 15))
+        draw(line, (17, 5), (17, 15))
+        draw(line, (6, 10), (14, 10))
+        fill((8, 6.8), (8, 13.2), (4.6, 10))
+        fill((12, 6.8), (12, 13.2), (15.4, 10))
     elif name == "mark":
         fill((10, 3.5), (15, 10), (10, 16.5), (5, 10))
     elif name == "curve":
@@ -214,14 +222,14 @@ def pane_class(QtWidgets, QtGui, QtCore):
             used = metrics.horizontalAdvance(title) + 10
             more = min(metrics.horizontalAdvance(note) + 12, space - used) if note else 0
             p.setPen(colour("title"))
-            p.drawText(Rect(left, 0, space, tall), int(MIDDLE), metrics.elidedText(title, CUT, space))
+            p.drawText(Rect(left, 0, space, tall), int(MIDDLE), tips.elided(p, title, space, Rect(left, 0, space, tall)))
             if note and more > 30:
                 p.setPen(colour("warn"))
-                p.drawText(Rect(left + used, 0, space - used, tall), int(MIDDLE | TO_RIGHT), metrics.elidedText(note, CUT, space - used))
+                p.drawText(Rect(left + used, 0, space - used, tall), int(MIDDLE | TO_RIGHT), tips.elided(p, note, space - used, Rect(left + used, 0, space - used, tall)))
             if what == "result" and space - used - more > 30:
                 p.setPen(colour("muted"))
                 text = model.process_text() + (": " + frame.words if frame.words else "")
-                p.drawText(Rect(left + used, 0, space - used - more, tall), int(MIDDLE), metrics.elidedText(text, CUT, space - used - more))
+                p.drawText(Rect(left + used, 0, space - used - more, tall), int(MIDDLE), tips.elided(p, text, space - used - more, Rect(left + used, 0, space - used - more, tall)))
 
         def _picture(self, p, what, room, frame):
             model, ratio, scale = self.model, self.devicePixelRatioF(), self.model.pixel_scale()
@@ -542,9 +550,9 @@ def pane_class(QtWidgets, QtGui, QtCore):
             value = self.pane.curve_value(n)
             words = model.marks.get(n, "")
             text = "%s  %s  %s" % (tr("frame %s", n), clock_text(float(model.times[n])), words) if over else words
-            text = metrics.elidedText(text.strip(), CUT, int(wide * 0.5))
+            text = tips.elided(p, text.strip(), int(wide * 0.5), Rect(left + wide * 0.5, 2, wide * 0.5, self.line_height))
             space = wide - metrics.horizontalAdvance(text) - metrics.horizontalAdvance("  " + value) - 14
-            name, box = metrics.elidedText(tr(CURVES[model.curve]), CUT, int(space)), Rect(left, 2, wide, self.line_height)
+            name, box = tips.elided(p, tr(CURVES[model.curve]), int(space), Rect(left, 2, space, self.line_height)), Rect(left, 2, wide, self.line_height)
             p.setPen(colour("muted"))
             p.drawText(box, int(MIDDLE), name)
             p.setPen(colour("accent" if over else "readout"))
@@ -598,8 +606,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             return self.pane.chosen(sort)
 
         def mouseDoubleClickEvent(self, _event):
-            self.model.window = None
-            self.update()
+            self.pane.axis_whole()
 
         def wheelEvent(self, event):
             step, side = event.angleDelta().y() or event.pixelDelta().y(), event.angleDelta().x()
@@ -609,6 +616,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 elif side:
                     start, end = self.model.axis()
                     self.model.move_time(-side / 1200 * (end - start))
+                self.pane.show_whole()
                 self.update()
             event.accept()
 
@@ -670,6 +678,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.file_name, self._scheme, self.dialog = "frame.png", None, None
             self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)       # only a click gives it the keys; a new window never takes them
             self.canvas, self.axis, self.readout = Canvas(self), Axis(self), Readout(self)
+            tips.watch(self.canvas)
+            tips.watch(self.axis, hint=lambda _point: (self.axis.rect(), guide.hint("video", "on time", most=4)) if self.model.count else None)
             self._make_actions()
             self._make_bar()
             self.setMinimumSize(240, 150)
@@ -701,6 +711,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             act("loop_from", "Loop starts here", model.loop_from, single="I")
             act("loop_to", "Loop ends here", model.loop_to, single="O")
             act("loop_none", "Remove the loop", model.clear_loop)
+            act("whole_time", "Show all frames in the time line", self.axis_whole)
             act("mark_next", "Next mark", lambda: self._go(model.next_mark, 1), single="N")
             act("mark_previous", "Previous mark", lambda: self._go(model.next_mark, -1), single="P")
             act("fit", "Fit to window", lambda: self.set_view("fit"), "Ctrl+0")
@@ -735,6 +746,16 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.menus["view"].addSeparator()
             choice("view", "quality", "fast", tr("Faster processing while playing"), lambda _v: model.set_quality("full" if model.quality == "fast" else "fast"))
 
+        def axis_whole(self):
+            """The time line from the first to the last frame (also: two clicks on it)."""
+            self.model.window = None
+            self.axis.update()
+            self.show_whole()
+
+        def show_whole(self):
+            """The button is there only while the time line shows a part."""
+            self.buttons["whole_time"].setVisible(self.model.window is not None)
+
         def _make_bar(self):
             self.bar = QtWidgets.QWidget(self)
             self.bar.setObjectName("video_bar")
@@ -743,7 +764,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             row.setContentsMargins(6, 3, 6, 3)
             row.setSpacing(4)
             self.buttons, titles = {}, {"speed": "Speed", "curve": "Curve", "view": "View"}
-            for name in ("previous", "play", "next", "loop", "mark", "speed", "curve", "view"):
+            for name in ("previous", "play", "next", "loop", "mark", "whole_time", "speed", "curve", "view"):
                 button = self.buttons[name] = QtWidgets.QToolButton(self.bar)
                 if name in titles:
                     button.setMenu(self.menus[name])
@@ -758,6 +779,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 button.setFixedSize(max(44, self.fontMetrics().horizontalAdvance("0.25×") + 14) if name == "speed" else 28, 26)
                 row.addWidget(button)
             row.addWidget(self.readout, 1)
+            self.buttons["whole_time"].hide()
 
         def _dress(self):
             """Colours of the scheme of this moment (it may change while the window is open)."""
@@ -769,8 +791,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
                                    "border-radius: 4px; padding: 1px; } #video_bar QToolButton:hover { background: %s; } #video_bar QToolButton:checked { background: %s; "
                                    "border-color: %s; } #video_bar QToolButton::menu-indicator { image: none; width: 0; }"
                                    % tuple(studio_theme.colour(r) for r in ("chrome", "text", "hover", "hover", "accent")))
-            self.icons = {name: icon(name) for name in ("play", "pause", "previous", "next", "loop", "mark", "curve", "view")}
-            for name in ("previous", "next", "loop", "mark"):
+            self.icons = {name: icon(name) for name in ("play", "pause", "previous", "next", "loop", "mark", "curve", "view", "whole_time")}
+            for name in ("previous", "next", "loop", "mark", "whole_time"):
                 self.actions_by_name[name].setIcon(self.icons[name])
             for name in ("curve", "view"):
                 self.buttons[name].setIcon(self.icons[name])
@@ -937,7 +959,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         def menu_actions(self):
             choices = [self.menus[name].menuAction() for name in ("speed", "curve", "view")]
-            names = ("play", "loop_from", "loop_to", "loop_none", "mark", None, "fit", "actual", None, "copy", "copy_visible", "copy_value", "copy_curve", None, "save",
+            names = ("play", "loop_from", "loop_to", "loop_none", "whole_time", "mark", None, "fit", "actual", None, "copy", "copy_visible", "copy_value", "copy_curve", None, "save",
                      "save_part")
             return [name and self.actions_by_name[name] for name in names] + [None] + choices
 
