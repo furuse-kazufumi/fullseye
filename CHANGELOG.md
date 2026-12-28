@@ -57,6 +57,11 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   tabs, the names of the results, the captions of both halves of a video, the line of times and the line at the bottom. A text that is seen in full has no such tooltip any more; width,
   zoom and language are looked at each time. At most ten lines, never read as HTML. (Not yet for the keyboard alone; a screen reader reads the whole bottom line.)
 
+### Fixed: the word for the view from above
+
+- **The top side of the cube of a 3-D window, its menu and its status line said "in front" instead of "top"** in every language but English (Japanese 「手前」, now 「上」): they had taken the
+  word of the switch "Always in front". The switch keeps its word; views, keys and all other sides are as before.
+
 ### Added: "What you can do"
 
 - **Every window has a button with a question mark at the top right**, always at the same place, also when the other buttons are hidden (F1). It opens a list of all that this window
