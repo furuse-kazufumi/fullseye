@@ -1,7 +1,7 @@
 {
  "schema": 1,
  "generated_by": "tools/mcp_isolated_probe.py",
- "generated_date": "2026-12-28",
+ "generated_date": "2026-12-29",
  "numpy_version": "2.4.6",
  "limits": {
   "verify_time_s": 5.0,
@@ -96094,6 +96094,7 @@
   "extent_signature",
   "false_color_metric",
   "feat_image_vector",
+  "features_accuracy_table",
   "features_orb",
   "features_sift",
   "find_caltab",
