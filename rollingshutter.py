@@ -691,7 +691,7 @@ def _match(a, b, corners, size, p, T, lt, ref):
     The block of *b* is resampled along *p*, so near the answer the two overlap fully and the match has no pull
     towards 0."""
     from filters_freq import phase_correlation_shift                        # noqa: PLC0415
-    centres, shifts, lost = [], [], 0
+    centres, shifts, lost, used = [], [], 0, []
     g = np.arange(size, dtype=np.float64)
     for r0, c0, w in corners:
         r2, c2 = _follow(p, a.shape[:2], T, lt, ref, r0 + g[:, None], c0 + g[None, :])
@@ -707,9 +707,41 @@ def _match(a, b, corners, size, p, T, lt, ref):
         if m.get("peak_ratio", 0) < 1.1:
             lost += 1
             continue
+        used.append((r0, c0, w))
         centres.append((r0 + (size - 1) / 2.0, c0 + (size - 1) / 2.0))
         shifts.append((-m["row_shift"], -m["col_shift"]))                   # image2 = shift(image1, d) gives -d
-    return np.array(centres, float).reshape(-1, 2), np.array(shifts, float).reshape(-1, 2), lost
+    return np.array(centres, float).reshape(-1, 2), np.array(shifts, float).reshape(-1, 2), lost, used
+
+
+def _nudge(a, b, used, left, size, p, T, lt, ref):
+    """The small shifts still left after *p*, block by block, from the slopes of the picture (least squares over the
+    block, with a gain and an offset). The correlation steps by a hundredth of a pixel and is pulled a little towards
+    0 when a block turns; this is neither. Blocks off by half a pixel or more keep the shift *left*."""
+    g = np.arange(size, dtype=np.float64)
+    h = 0.5 - 0.5 * np.cos(2 * np.pi * (g + 0.5) / size)
+    win = np.sqrt(np.outer(h, h)).ravel()
+    out = left.copy()
+    for k, (r0, c0, w) in enumerate(used):
+        if math.hypot(*left[k]) >= 0.5:
+            continue
+        r2, c2 = _follow(p, a.shape[:2], T, lt, ref, r0 + g[:, None], c0 + g[None, :])
+        pb, inside = _resampled(b, w, r2, c2)
+        if not np.isfinite(pb).all():
+            continue
+        pa = a[r0:r0 + size, c0:c0 + size]
+        pa = pa if w is None else pa @ w
+        gr, gc = np.gradient(0.5 * (pa + pb))
+        A = np.column_stack([-gr.ravel(), -gc.ravel(), pa.ravel(), np.ones(pa.size)]) * win[:, None]
+        n = A.T @ A
+        scale = np.sqrt(np.maximum(np.diag(n), 1e-300))
+        d = np.linalg.lstsq(n / np.outer(scale, scale), (A.T @ (pb.ravel() * win)) / scale, rcond=None)[0] / scale
+        if math.hypot(d[0], d[1]) < 1.0:
+            out[k] = d[:2]
+    return out
+
+
+#: Passes with the picture's slopes after those with the correlation.
+_FINE_PASSES = 2
 
 
 def _solve(centres, shifts, p, shape, T, lt, ref, turning):
@@ -776,8 +808,8 @@ def rs_estimate_motion(image_a, image_b, frame_interval_s, line_time_s, *, model
     one is true cannot be told from the two pictures), ``notes`` and ``checked``.
 
     *model*: ``"translation"`` or ``"translation+rotation"`` (rotation about the image centre). Blocks are matched
-    by phase correlation and the motion is fitted with the time at which each row was read, three times over with
-    the second picture resampled along the motion found. The motion carries a standard deviation
+    by phase correlation and the motion is fitted with the time at which each row was read, over and over with
+    the second picture resampled along the motion found, the last passes from the slopes of the picture. The motion carries a standard deviation
     (``velocity_sd_px_s``, ``omega_sd_deg_s``) from the scatter of the blocks; :func:`rs_correct` turns it into
     ``position_error_px``. It covers the scatter of the blocks kept, not a wrong *line_time_s* or a motion of another kind.
 
@@ -850,16 +882,28 @@ def rs_estimate_motion(image_a, image_b, frame_interval_s, line_time_s, *, model
         except ValueError:
             pass
     answer = None
-    for dr, dc, _ in tries:
-        if T + dr * lt <= 0:
-            continue
-        got = _fit(*colour, corners, size, np.array([dr, dc, 0.0]) / (T + dr * lt), T, lt, ref, turning)
-        if got is None:
-            continue
-        if answer is None or got[-1] > 1.5 * answer[-1]:
+
+    def better(first):
+        """Fit from a first motion; True when no other start is needed."""
+        nonlocal answer
+        got = _fit(*colour, corners, size, first, T, lt, ref, turning)
+        if got is not None and (answer is None or got[-1] > 1.5 * answer[-1]):
             answer = got
-        if sure or answer[-1] >= 0.5 * (len(answer[1]) + answer[3]):       # most blocks agree: no other is tried
-            break
+        return answer is not None and (sure or answer[-1] >= 0.5 * (len(answer[1]) + answer[3]))
+
+    done = any(better(np.array([q[0], q[1], 0.0]) / (T + q[0] * lt)) for q in tries if T + q[0] * lt > 0)
+    if turning and not done:
+        # a turn of more than a few degrees between the pictures: start from the turn that makes them most alike
+        rows, cols = np.arange(H, dtype=np.float64)[:, None], np.arange(W, dtype=np.float64)[None]
+        starts = []
+        for deg in (-20.0, -16.0, -12.0, -8.0, -4.0, 4.0, 8.0, 12.0, 16.0, 20.0):
+            th = math.radians(deg)
+            back = _follow(np.array([0.0, 0.0, th / T]), (H, W), T, lt, ref, rows, cols)
+            y, x, like = _whole_shifts(a, _sample(b, *np.broadcast_arrays(*back))[0], moving)[0][0]
+            y, x = y * math.cos(th) - x * math.sin(th), y * math.sin(th) + x * math.cos(th)
+            starts.append((like, np.array([y, x, th]) / T))
+        starts.sort(key=lambda q: -q[0])
+        any(better(q[1]) for q in starts[:2])
     if answer is None:
         refuse(0)
     p, centres, shifts, skipped["no peak"], left, keep, cov, _ = answer
@@ -893,6 +937,10 @@ def rs_estimate_motion(image_a, image_b, frame_interval_s, line_time_s, *, model
         # judged again with the motion found taken out of the second picture: now the likeness at 0 is the true one
         w2 = _follow(p, a.shape, T, lt, ref, np.arange(H, dtype=np.float64)[:, None], np.arange(W, dtype=np.float64)[None])
         again, close = _whole_shifts(a, _sample(b, *np.broadcast_arrays(*w2))[0], moving)
+        if math.hypot(*again[0][:2]) > 3.0 and moving is None:
+            raise ValueError("%s: the best motion found does not lay the two pictures on each other (they are more alike "
+                             "%.0f, %.0f px from it): too large a turn or change between them, or noise alone"
+                             % (op, again[0][0], again[0][1]))
         if math.hypot(*again[0][:2]) > 3.0:
             close = 1                                                      # not the pattern of this motion: no judgement
         seeds = [(q[0] + shift[0], q[1] + shift[1], q[2]) for q in again]
@@ -937,9 +985,12 @@ def _fit(a, b, corners, size, p, T, lt, ref, turning):
     """The motion from a first one *p* -> (p, centres, shifts, no peak, misfit, kept, covariance, number of blocks
     that agree to half a pixel), or None when hardly any block matches."""
     for _ in range(3):
-        centres, shifts, lost = _match(a, b, corners, size, p, T, lt, ref)
+        centres, shifts, lost, used = _match(a, b, corners, size, p, T, lt, ref)
         if len(shifts) < 6:
             return None
+        p, left, keep, cov = _solve(centres, shifts, p, a.shape[:2], T, lt, ref, turning)
+    for _ in range(_FINE_PASSES + turning):
+        shifts = _nudge(a, b, used, left, size, p, T, lt, ref)
         p, left, keep, cov = _solve(centres, shifts, p, a.shape[:2], T, lt, ref, turning)
     agree = float(np.sum(np.hypot(left[:, 0], left[:, 1]) < 0.5))
     return p, centres, shifts, lost, left, keep, cov, agree

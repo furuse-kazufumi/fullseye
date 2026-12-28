@@ -222,3 +222,13 @@ def test_a_texture_in_colour_alone_is_matched(mix, dtype):
     a, b = (np.rint(np.clip(0.5 + p @ np.array(mix, float).T, 0, 1) * top).astype(dtype) for p in two)
     e = R.rs_estimate_motion(a, b, 0.01, 4e-5, block_px=24)
     assert e["motion"][0]["velocity_px_s"] == pytest.approx((300.0, 500.0), abs=3)
+
+
+@pytest.mark.parametrize("turn, noise", [(800.0, 0.0), (-430.0, 0.0), (800.0, 0.02), (1900.0, 0.0), (-2600.0, 0.02)])
+def test_a_turn_lies_within_its_deviation(turn, noise):
+    # 800 deg/s came out as 795.8 +- 0.8; 1900 (9.5 degrees between the pictures) as -2551 for two textures of six
+    for seed in (0, 4):
+        two = _two(_cosines(seed), (140, 190), (200.0, -900.0), 0.005, 4e-5, turn=turn, noise=noise)
+        m = R.rs_estimate_motion(*two, 0.005, 4e-5, model="translation+rotation", block_px=24)["motion"]
+        assert abs(m[1]["omega_deg_s"] - turn) < 2.5 * m[1]["omega_sd_deg_s"] < 6
+        assert abs(m[0]["velocity_px_s"][1] + 900.0) < 2.5 * m[0]["velocity_sd_px_s"][1]
