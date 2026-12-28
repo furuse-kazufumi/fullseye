@@ -805,7 +805,8 @@ def rs_estimate_motion(image_a, image_b, frame_interval_s, line_time_s, *, model
                        reference_row=None, read_from="top", moving=None):
     """Measure the speed of a scene from two rolling-shutter pictures, with its standard deviation.
 
-    The pictures are *frame_interval_s* apart and the motion is taken as constant. Returns a dict with ``motion`` (for :func:`rs_correct` of *image_a*), ``residual_px`` (RMS of all blocks' misfit),
+    The pictures are *frame_interval_s* apart and the motion is taken as constant. Returns a dict with ``motion``
+    (for :func:`rs_correct` of *image_a*), ``residual_px`` (RMS of all blocks' misfit),
     ``blocks`` (number matched), ``blocks_left_out`` (of these, far from the rest and not in the fit),
     ``blocks_skipped``, ``other_motions`` (speeds the pictures fit nearly as well, as with a repeating pattern: which
     one is true cannot be told from the two pictures), ``blocks_apart`` (patches of blocks with a shift of their own),
@@ -813,7 +814,9 @@ def rs_estimate_motion(image_a, image_b, frame_interval_s, line_time_s, *, model
 
     *model*: ``"translation"`` or ``"translation+rotation"`` (rotation about the image centre). Blocks are matched
     by phase correlation and the motion is fitted with the time at which each row was read, over and over with
-    the second picture resampled along the motion found, the last passes from the slopes of the picture. The motion carries a standard deviation
+    the second picture resampled along the motion found, the last passes from the slopes of the picture. In colour
+    pictures each block is matched in the mix of channels where its edges are strongest. A turn of up to about 20
+    degrees between the pictures is found, more is refused. The motion carries a standard deviation
     (``velocity_sd_px_s``, ``omega_sd_deg_s``) from the scatter of the blocks; :func:`rs_correct` turns it into
     ``position_error_px``. It covers the scatter of the blocks kept, not a wrong *line_time_s* or a motion of another kind.
 
@@ -824,7 +827,8 @@ def rs_estimate_motion(image_a, image_b, frame_interval_s, line_time_s, *, model
     Refused: fewer than 6 blocks that fix a shift (blank or striped blocks, structure tensor ratio below 0.05, and
     blocks without a clear peak do not), and blocks that agree on no motion (noise alone). Noted: half or more
     skipped, a repeating pattern (it can match a period off in every block alike), blocks that stand still while
-    others move, and a misfit above 0.5 px."""
+    others move, neighbouring blocks that share another motion, a misfit that goes up and down with the row, and a
+    misfit above 0.5 px."""
     from filters_freq import phase_correlation_shift                        # noqa: PLC0415
     op = "rs_estimate_motion"
     a = _image(image_a, op)
