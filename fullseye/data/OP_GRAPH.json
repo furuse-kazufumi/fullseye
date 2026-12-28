@@ -123575,8 +123575,8 @@
         },
         {
           "name": "taken",
-          "type": "number",
-          "kind": "number",
+          "type": "text_or_list",
+          "kind": "text_or_list",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -123585,8 +123585,8 @@
         },
         {
           "name": "part",
-          "type": "number",
-          "kind": "number",
+          "type": "text_or_list",
+          "kind": "text_or_list",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -123969,8 +123969,8 @@
         },
         {
           "name": "at",
-          "type": "number",
-          "kind": "number",
+          "type": "text_or_number",
+          "kind": "text_or_number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -123978,8 +123978,8 @@
         },
         {
           "name": "audit_prev",
-          "type": "number",
-          "kind": "number",
+          "type": "text",
+          "kind": "text",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -241309,12 +241309,19 @@
       "parameter_schema": [
         {
           "name": "method",
-          "type": "number",
-          "kind": "number",
+          "type": "choice",
+          "kind": "choice",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": null
+          "default": null,
+          "choices": [
+            "reference",
+            "gray_world",
+            "shades_of_gray",
+            "gray_edge",
+            "white_patch"
+          ]
         },
         {
           "name": "reference",
@@ -260862,40 +260869,64 @@
       "executor": {
         "kind": "python",
         "module": "dic",
-        "callable": "stress_from_strain"
+        "callable": "stress_from_strain",
+        "isolation": "worker",
+        "ledger_module": "opspiv",
+        "ledger_table": "OPSPIV",
+        "key": "stress_from_strain",
+        "data_names": [
+          "exx",
+          "eyy",
+          "exy"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "young_pa",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "undocumented",
+          "default": null
         },
         {
           "name": "poisson",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "undocumented",
+          "default": null
         },
         {
           "name": "mode",
-          "type": "unannotated",
+          "type": "choice",
+          "kind": "choice",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "undocumented",
+          "default": null,
+          "choices": [
+            "plane_stress",
+            "plane_strain"
+          ]
         },
         {
           "name": "yield_stress_pa",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "undocumented",
+          "default": null
         },
         {
           "name": "delta_temperature_k",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -260903,7 +260934,8 @@
         },
         {
           "name": "thermal_expansion_per_k",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -260911,7 +260943,8 @@
         },
         {
           "name": "region",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -260919,7 +260952,8 @@
         },
         {
           "name": "strain_window",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -260927,16 +260961,47 @@
         },
         {
           "name": "displacement_window",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": null
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "mcp_pipeline_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "stress_from_strain",
+            "inputs": [
+              "have:image",
+              "have:image",
+              "have:image"
+            ],
+            "params": {
+              "young_pa": 205000000000.0,
+              "poisson": 0.3,
+              "mode": "plane_stress",
+              "yield_stress_pa": 250000000.0
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00054"
     },

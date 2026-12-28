@@ -5,7 +5,7 @@ category: drift
 in: table × table
 out: table
 gpu: なし
-examples: []
+examples: [poc_thermal_drift_metrology]
 author: Kazufumi Furuse
 license: Apache-2.0
 version: 1.3.8  # fullseye lib version this note was generated for
@@ -38,7 +38,8 @@ name, ``"<name>:spread"`` and ``"reject_rate"``: ``state``, ``first_drifting``, 
 ``direction``, for level and spread also ``ewma``, ``limit_stop``, ``now_sigmas``; ``state`` None = constant in
 the baseline, not watched), ``threshold`` (``reject_rate_recent`` is COUNTED on the last ``n_recent`` parts,
 those since the change but at least ``window`` and at most 1000 or 20 windows, over the calls, with
-``reject_rate_if_imaging_moved`` and ``miss_rate_if_imaging_moved`` ESTIMATED under ``assumption``;
+``reject_rate_if_imaging_moved`` and ``miss_rate_if_imaging_moved`` ESTIMATED under ``assumption``, NaN where the
+baseline has no ``defect_scores`` or no spread to estimate them from;
 ``estimate_agrees`` False = the count contradicts the estimate, None = too few parts to say), ``golden`` (per
 name ``shift``, ``margin``, ``sigmas``, ``moved``, of several reference parts the one that moved most, with all
 in ``parts``; None = no spread to judge by, and of several the others are judged), ``cause`` (``none`` / ``imaging`` / ``parts`` / ``unknown``),
@@ -52,7 +53,7 @@ in ``parts``; None = no spread to judge by, and of several the others are judged
 
 ## 実行できる例(この op を実際に呼ぶ検証済みサンプル)
 
-- (まだありません)
+- [poc_thermal_drift_metrology](../../../../examples/poc_thermal_drift_metrology.py) — `py -3.11 examples/poc_thermal_drift_metrology.py`
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 

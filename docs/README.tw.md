@@ -82,7 +82,7 @@ lang: zh-Hant
 
 這裡的數字都不是手寫的: `tools/gen_trust_block.py` 依據 `docs/` 中的量測資料(`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`)產生本節,若本節與資料不一致,`tests/test_trust_block.py` 就會失敗。每個數字都附有量測時的版本與日期。
 
-**回歸測試 53,314 個** — 包含在 1.3.8 中,commit `ec18cf635d`,2026-12-28 以 `pytest --collect-only` 計數。數量取決於環境中安裝的選用後端。
+**回歸測試 53,321 個** — 包含在 1.3.8 中,commit `0a07d3d8e0`,2026-12-28 以 `pytest --collect-only` 計數。數量取決於環境中安裝的選用後端。
 
 ### 新增一個運算子時,有哪些檢查會驗證它
 
@@ -139,7 +139,7 @@ lang: zh-Hant
 | 1.3.0 | 2026-12-17 | 3,853 | 2,889 | 1,017 | 318 | 38,162 |
 | 1.3.6 | 2026-12-30 | 3,938 | 2,974 | 1,017 | 318 | 47,694 |
 | 1.3.7 | 2027-01-01 | 3,965 | 3,001 | 1,017 | 318 | 50,537 |
-| 1.3.8 | 2027-01-03 | 4,030 | 3,066 | 1,017 | 318 | 53,314 |
+| 1.3.8 | 2027-01-03 | 4,030 | 3,066 | 1,017 | 318 | 53,321 |
 
 - 0.1.0–0.1.8 的 HALCON 對應數 323 是當時的記錄值;自 0.1.9 起依修訂後的計數方式為 979(並非新增了 656 個實作)。
 - 0.2.0 首次將型別化台帳納入索引: 918 → 1,942 是計數口徑的變更,並非新的實作(台帳自 0.1.6 起就存在,但在索引之外)。
@@ -165,7 +165,7 @@ lang: zh-Hant
 
 <!-- poc-index:start -->
 
-## PoC 系列 — 帶真值求解的 318 個實際問題
+## PoC 系列 — 帶真值求解的 319 個實際問題
 
 每一個都具有閉式或合成的真值，並必定附上零點(什麼都不做)。失敗方式分開計數，原因以對照組區分。完整列表: [examples/README.md](../examples/README.md)。 點按領域即可展開。
 
@@ -549,8 +549,9 @@ lang: zh-Hant
 </ul>
 </details>
 
-<details class="vpoc"><summary><b>其他</b> (3)</summary>
+<details class="vpoc"><summary><b>其他</b> (4)</summary>
 <ul>
+<li><a href="https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_dic_stress.py"><code>poc_dic_stress</code></a> 写真対で穴あき板の表面応力変化を測る(縁では誤差の幅が当たらない) <em>(ja)</em></li>
 <li><a href="https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_gravitational_lens_invariants.py"><img src="view2026/thumbs/all/poc_gravitational_lens_invariants.jpg" alt="" width="64" height="64" loading="lazy"> <code>poc_gravitational_lens_invariants</code></a> Scoring Gravitational-Lens Images with Ordinary Industrial Measurement Operators</li>
 <li><a href="https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_settlement_significance.py"><img src="view2026/thumbs/all/poc_settlement_significance.jpg" alt="" width="64" height="64" loading="lazy"> <code>poc_settlement_significance</code></a> Did It Settle, or Did We Just Scan It Again — What Changes When You Cut at the Detection Limit</li>
 <li><a href="https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_star_tracker.py"><img src="view2026/thumbs/all/poc_star_tracker.jpg" alt="" width="64" height="64" loading="lazy"> <code>poc_star_tracker</code></a> How One Star Image Reveals Satellite Attitude</li>
@@ -567,7 +568,7 @@ lang: zh-Hant
 
 **實測涵蓋**: 演化運算子 947/947、型別台帳 3066/3066、單行門面 `fullseye.<名稱>` 864/1765 —— **門面側僅涵蓋一半**。
 
-**內容實測**: 4036 篇中，附有可執行範例的 **3941** 篇(95 篇沒有)，用法說明 120 字以上的 **3844** 篇(192 篇僅一行)。結構(呼叫形式、型別、可銜接運算子)4036 篇全有。
+**內容實測**: 4036 篇中，附有可執行範例的 **3944** 篇(92 篇沒有)，用法說明 120 字以上的 **3844** 篇(192 篇僅一行)。結構(呼叫形式、型別、可銜接運算子)4036 篇全有。
 
 | 維度 | 運算子數 | 入口 |
 |---|---:|---|

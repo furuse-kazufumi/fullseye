@@ -82,7 +82,7 @@ lang: ko
 
 여기의 숫자는 손으로 쓰지 않습니다. `tools/gen_trust_block.py`가 `docs/`의 측정 데이터(`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`)로부터 이 절을 생성하며, 데이터와 어긋나면 `tests/test_trust_block.py`가 실패합니다. 모든 숫자에 측정한 버전과 날짜를 붙였습니다.
 
-**회귀 테스트 53,314건** — 1.3.8에 포함, commit `ec18cf635d`, 2026-12-28에 `pytest --collect-only`로 센 값입니다. 건수는 환경에 설치된 선택적 백엔드에 따라 달라집니다.
+**회귀 테스트 53,321건** — 1.3.8에 포함, commit `0a07d3d8e0`, 2026-12-28에 `pytest --collect-only`로 센 값입니다. 건수는 환경에 설치된 선택적 백엔드에 따라 달라집니다.
 
 ### 연산자를 하나 추가하면 무엇이 확인하는가
 
@@ -139,7 +139,7 @@ lang: ko
 | 1.3.0 | 2026-12-17 | 3,853 | 2,889 | 1,017 | 318 | 38,162 |
 | 1.3.6 | 2026-12-30 | 3,938 | 2,974 | 1,017 | 318 | 47,694 |
 | 1.3.7 | 2027-01-01 | 3,965 | 3,001 | 1,017 | 318 | 50,537 |
-| 1.3.8 | 2027-01-03 | 4,030 | 3,066 | 1,017 | 318 | 53,314 |
+| 1.3.8 | 2027-01-03 | 4,030 | 3,066 | 1,017 | 318 | 53,321 |
 
 - 0.1.0–0.1.8의 HALCON 대응 323은 당시의 기록값이며, 0.1.9부터는 개정된 계수 방식으로 979입니다(656개의 구현이 새로 늘어난 것이 아님).
 - 0.2.0에서 처음으로 타입 대장을 색인에 포함했습니다. 918 → 1,942는 세는 범위의 변경이며 새 구현이 아닙니다(대장은 0.1.6부터 있었으나 색인 밖에 있었음).
@@ -165,7 +165,7 @@ ViEW2026 발표와 별도로 추가한 PoC 사례를 최신순으로 표시합�
 
 <!-- poc-index:start -->
 
-## PoC 시리즈 — 참값을 두고 푼 실제 문제 318건
+## PoC 시리즈 — 참값을 두고 푼 실제 문제 319건
 
 모두 닫힌 형태 또는 합성으로 엄밀한 참값을 가지며, 제로 포인트(아무것도 하지 않는 경우)를 반드시 함께 적습니다. 전체 목록: [examples/README.md](../examples/README.md). 분야를 누르면 펼쳐집니다.
 
@@ -549,8 +549,9 @@ ViEW2026 발표와 별도로 추가한 PoC 사례를 최신순으로 표시합�
 </ul>
 </details>
 
-<details class="vpoc"><summary><b>기타</b> (3)</summary>
+<details class="vpoc"><summary><b>기타</b> (4)</summary>
 <ul>
+<li><a href="https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_dic_stress.py"><code>poc_dic_stress</code></a> 写真対で穴あき板の表面応力変化を測る(縁では誤差の幅が当たらない) <em>(ja)</em></li>
 <li><a href="https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_gravitational_lens_invariants.py"><img src="view2026/thumbs/all/poc_gravitational_lens_invariants.jpg" alt="" width="64" height="64" loading="lazy"> <code>poc_gravitational_lens_invariants</code></a> Scoring Gravitational-Lens Images with Ordinary Industrial Measurement Operators</li>
 <li><a href="https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_settlement_significance.py"><img src="view2026/thumbs/all/poc_settlement_significance.jpg" alt="" width="64" height="64" loading="lazy"> <code>poc_settlement_significance</code></a> Did It Settle, or Did We Just Scan It Again — What Changes When You Cut at the Detection Limit</li>
 <li><a href="https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_star_tracker.py"><img src="view2026/thumbs/all/poc_star_tracker.jpg" alt="" width="64" height="64" loading="lazy"> <code>poc_star_tracker</code></a> How One Star Image Reveals Satellite Attitude</li>
@@ -567,7 +568,7 @@ ViEW2026 발표와 별도로 추가한 PoC 사례를 최신순으로 표시합�
 
 **실측 커버리지**: 진화 연산자 947/947, 타입 원장 3066/3066, 한 줄 파사드 `fullseye.<이름>` 864/1765 — **파사드는 아직 절반**.
 
-**내용 실측**: 4036건 중 실행 가능한 예제가 붙은 것은 **3941**건(95건은 없음), 사용법이 120자 이상인 것은 **3844**건(192건은 한 줄 요약). 구조(호출 형식·타입·다음 연산자)는 4036건 모두.
+**내용 실측**: 4036건 중 실행 가능한 예제가 붙은 것은 **3944**건(92건은 없음), 사용법이 120자 이상인 것은 **3844**건(192건은 한 줄 요약). 구조(호출 형식·타입·다음 연산자)는 4036건 모두.
 
 | 차원 | 연산자 수 | 입구 |
 |---|---:|---|

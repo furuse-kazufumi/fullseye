@@ -18,13 +18,13 @@
   "verified_through_mcp_pipeline"
  ],
  "counts": {
-  "allowed": 1653,
-  "refused": 1171,
+  "allowed": 1654,
+  "refused": 1170,
   "refused_by_reason": {
    "example_chain_too_long": 16,
    "input_count_differs_from_graph": 2,
    "io_parameter": 127,
-   "mcp_pipeline_failed": 12,
+   "mcp_pipeline_failed": 11,
    "memory_limit": 3,
    "no_sample_input": 32,
    "nonfinite_output": 23,
@@ -18744,14 +18744,14 @@
     },
     {
      "name": "at",
-     "kind": "number",
+     "kind": "text_or_number",
      "required": false,
      "unit": null,
      "default": null
     },
     {
      "name": "audit_prev",
-     "kind": "number",
+     "kind": "text",
      "required": false,
      "unit": null,
      "default": null
@@ -33573,10 +33573,17 @@
    "params": [
     {
      "name": "method",
-     "kind": "number",
+     "kind": "choice",
      "required": false,
      "unit": null,
-     "default": null
+     "default": null,
+     "choices": [
+      "reference",
+      "gray_world",
+      "shades_of_gray",
+      "gray_edge",
+      "white_patch"
+     ]
     },
     {
      "name": "reference",
@@ -49099,7 +49106,7 @@
     },
     {
      "name": "taken",
-     "kind": "number",
+     "kind": "text_or_list",
      "required": false,
      "unit": null,
      "default": null,
@@ -49107,7 +49114,7 @@
     },
     {
      "name": "part",
-     "kind": "number",
+     "kind": "text_or_list",
      "required": false,
      "unit": null,
      "default": null,
@@ -78748,6 +78755,118 @@
    },
    "array_params": []
   },
+  "stress_from_strain": {
+   "ledger": [
+    "opspiv",
+    "OPSPIV"
+   ],
+   "key": "stress_from_strain",
+   "data": [
+    {
+     "name": "exx",
+     "sort": "image2d",
+     "literal": false
+    },
+    {
+     "name": "eyy",
+     "sort": "image2d",
+     "literal": false
+    },
+    {
+     "name": "exy",
+     "sort": "image2d",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "young_pa",
+     "kind": "number",
+     "required": true,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "poisson",
+     "kind": "number",
+     "required": true,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "mode",
+     "kind": "choice",
+     "required": true,
+     "unit": null,
+     "default": null,
+     "choices": [
+      "plane_stress",
+      "plane_strain"
+     ]
+    },
+    {
+     "name": "yield_stress_pa",
+     "kind": "number",
+     "required": true,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "delta_temperature_k",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "thermal_expansion_per_k",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "region",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "strain_window",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "displacement_window",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "stress_from_strain",
+      "inputs": [
+       "have:image",
+       "have:image",
+       "have:image"
+      ],
+      "params": {
+       "young_pa": 205000000000.0,
+       "poisson": 0.3,
+       "mode": "plane_stress",
+       "yield_stress_pa": 250000000.0
+      }
+     }
+    ]
+   },
+   "array_params": []
+  },
   "stress_uncertainty": {
    "ledger": [
     "opspiv",
@@ -93328,7 +93447,6 @@
   "strategy_feeder": "sample_run_failed",
   "stream_areal_density": "sample_run_failed",
   "stream_synth": "sample_run_failed",
-  "stress_from_strain": "mcp_pipeline_failed",
   "string_tension_from_sag": "sample_run_failed",
   "stroke_resample_closed": "sample_run_failed",
   "suggest_lexicon": "sample_run_failed",

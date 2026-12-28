@@ -82,7 +82,7 @@ lang: de
 
 Keine dieser Zahlen ist von Hand geschrieben: `tools/gen_trust_block.py` erzeugt diesen Abschnitt aus Messdateien in `docs/` (`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`), und `tests/test_trust_block.py` schlägt fehl, wenn er davon abweicht. Jede Zahl trägt Version und Datum ihrer Messung.
 
-**53,314 Regressionstests** — in 1.3.8 enthalten, Commit `ec18cf635d`, am 2026-12-28 mit `pytest --collect-only` gezählt. Die Anzahl hängt von den installierten optionalen Backends ab.
+**53,321 Regressionstests** — in 1.3.8 enthalten, Commit `0a07d3d8e0`, am 2026-12-28 mit `pytest --collect-only` gezählt. Die Anzahl hängt von den installierten optionalen Backends ab.
 
 ### Was einen neu hinzugefügten Operator prüft
 
@@ -139,7 +139,7 @@ Von 534 Beispielen werden 529 tatsächlich von einem Gate ausgeführt.
 | 1.3.0 | 2026-12-17 | 3,853 | 2,889 | 1,017 | 318 | 38,162 |
 | 1.3.6 | 2026-12-30 | 3,938 | 2,974 | 1,017 | 318 | 47,694 |
 | 1.3.7 | 2027-01-01 | 3,965 | 3,001 | 1,017 | 318 | 50,537 |
-| 1.3.8 | 2027-01-03 | 4,030 | 3,066 | 1,017 | 318 | 53,314 |
+| 1.3.8 | 2027-01-03 | 4,030 | 3,066 | 1,017 | 318 | 53,321 |
 
 - Der HALCON-Wert 323 für 0.1.0–0.1.8 ist der damals festgehaltene Wert; ab 0.1.9 beträgt er nach geänderter Zählung 979 (keine 656 neuen Implementierungen).
 - 0.2.0 ist die erste Version, deren Index das typisierte Register enthält: 918 → 1,942 ist eine Änderung der Zählweise, keine neue Implementierung (das Register gab es ab 0.1.6, aber außerhalb des Index).
@@ -165,7 +165,7 @@ PoC-Beispiele außerhalb der ViEW2026-Präsentation, neueste zuerst.
 
 <!-- poc-index:start -->
 
-## PoC-Serie — 318 reale Aufgaben mit Grundwahrheit
+## PoC-Serie — 319 reale Aufgaben mit Grundwahrheit
 
 Jede hat eine geschlossene oder synthetische Grundwahrheit und ein Nullmodell. Fehlerarten werden getrennt gezählt. Vollständige Liste: [examples/README.md](../examples/README.md). Ein Feld antippen, um es zu öffnen.
 
@@ -549,8 +549,9 @@ Jede hat eine geschlossene oder synthetische Grundwahrheit und ein Nullmodell. F
 </ul>
 </details>
 
-<details class="vpoc"><summary><b>Sonstiges</b> (3)</summary>
+<details class="vpoc"><summary><b>Sonstiges</b> (4)</summary>
 <ul>
+<li><a href="https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_dic_stress.py"><code>poc_dic_stress</code></a> 写真対で穴あき板の表面応力変化を測る(縁では誤差の幅が当たらない) <em>(ja)</em></li>
 <li><a href="https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_gravitational_lens_invariants.py"><img src="view2026/thumbs/all/poc_gravitational_lens_invariants.jpg" alt="" width="64" height="64" loading="lazy"> <code>poc_gravitational_lens_invariants</code></a> Scoring Gravitational-Lens Images with Ordinary Industrial Measurement Operators</li>
 <li><a href="https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_settlement_significance.py"><img src="view2026/thumbs/all/poc_settlement_significance.jpg" alt="" width="64" height="64" loading="lazy"> <code>poc_settlement_significance</code></a> Did It Settle, or Did We Just Scan It Again — What Changes When You Cut at the Detection Limit</li>
 <li><a href="https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_star_tracker.py"><img src="view2026/thumbs/all/poc_star_tracker.jpg" alt="" width="64" height="64" loading="lazy"> <code>poc_star_tracker</code></a> How One Star Image Reveals Satellite Attitude</li>
@@ -567,7 +568,7 @@ Jede hat eine geschlossene oder synthetische Grundwahrheit und ein Nullmodell. F
 
 **Gemessene Abdeckung**: evolvierbare Ops 947/947, typisiertes Ledger 3066/3066, Fassade `fullseye.<name>` 864/1765 — **die Fassade ist erst zur Hälfte abgedeckt**.
 
-**Gemessener Inhalt**: von 4036 Notizen verweisen **3941** auf mindestens ein lauffähiges Beispiel (95 ohne), **3844** haben einen Nutzungsabschnitt ab 120 Zeichen (192 nur eine Zeile). Die Struktur (Aufrufform, Typen, anschließbare Ops) haben alle 4036.
+**Gemessener Inhalt**: von 4036 Notizen verweisen **3944** auf mindestens ein lauffähiges Beispiel (92 ohne), **3844** haben einen Nutzungsabschnitt ab 120 Zeichen (192 nur eine Zeile). Die Struktur (Aufrufform, Typen, anschließbare Ops) haben alle 4036.
 
 | Dimension | Ops | Einstieg |
 |---|---:|---|

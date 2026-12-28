@@ -5,7 +5,7 @@ category: schlieren
 in: image2d
 out: image2d
 gpu: なし
-examples: [air_density_and_vessels]
+examples: [air_density_and_vessels, poc_thermal_drift_metrology]
 author: Kazufumi Furuse
 license: Apache-2.0
 version: 1.3.8  # fullseye lib version this note was generated for
@@ -57,6 +57,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 ## 実行できる例(この op を実際に呼ぶ検証済みサンプル)
 
 - [air_density_and_vessels](../../../../examples/air_density_and_vessels.py) — `py -3.11 examples/air_density_and_vessels.py`
+- [poc_thermal_drift_metrology](../../../../examples/poc_thermal_drift_metrology.py) — `py -3.11 examples/poc_thermal_drift_metrology.py`
 
 ## 型が繋がる次の op(`image2d` を入力に取れる)
 

@@ -2861,8 +2861,8 @@
   }
  ],
  "example_execution": {
-  "examples2d_total": 524,
-  "run_by_the_poc_gate": 318,
+  "examples2d_total": 525,
+  "run_by_the_poc_gate": 319,
   "run_by_the_example_gate": 206,
   "scripts_on_disk": 534,
   "excluded_from_the_registry": 9,

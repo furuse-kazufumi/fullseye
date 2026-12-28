@@ -15,7 +15,7 @@ Fullseye is a Physical-AI toolkit for explainable classical / geometric vision. 
 
 _The titles and descriptions of the worked examples are written in Japanese only. Rather than pass them off as translated, this edition lists each example by its id, the ops it calls (from the example links of the op notes; at most 12, the rest as a count) and the command that runs it. The descriptions are in the Japanese catalogue `OP_CATALOG.md`._
 
-### 2-D image / signal / geometry (524 examples)
+### 2-D image / signal / geometry (525 examples)
 
 **workflow**
 - `show_in_windows` — ops: `median`, `otsu`, `show_image` `py -3.11 examples/show_in_windows.py`
@@ -88,6 +88,7 @@ _The titles and descriptions of the worked examples are written in Japanese only
 - `poc_fiber_orientation` — ops: `dc_structure_texture`, `smooth_funct_1d_gauss`, `sobel_amp`, `sobel_dir` `py -3.11 examples/poc_fiber_orientation.py`
 - `poc_gear_tooth_metrology` — ops: `blob_boundaries`, `blob_features`, `blob_label`, `blob_overlay`, `blob_region`, `blob_select_largest`, `gauss_filter`, `polar_trans_image`, `spectrum`, `threshold` `py -3.11 examples/poc_gear_tooth_metrology.py`
 - `poc_strain_history` — ops: `axes_frame`, `axes_transform`, `data_to_pixel`, `moving_average_window`, `piv_cross_correlate`, `piv_error_stats`, `piv_multipass`, `piv_sample_at_windows`, `piv_synth_pair`, `poly_fit`, `rms`, `text_box` (+1 more) `py -3.11 examples/poc_strain_history.py`
+- `poc_dic_stress` — ops: `annotate_figure_grid`, `dic_displacement`, `kirsch_plate_stress`, `measure_text`, `strain_from_displacement`, `stress_from_strain`, `stress_uncertainty`, `text_box` `py -3.11 examples/poc_dic_stress.py`
 - `poc_water_level` — ops: `gen_measure_rectangle2`, `mat_svd`, `measure_pos`, `projective_trans_image`, `threshold` `py -3.11 examples/poc_water_level.py`
 - `poc_weld_bead_profile` — ops: `gen_measure_rectangle2`, `laser_line_center_centroid`, `laser_line_coherent`, `measure_pos`, `median`, `rms`, `smooth_funct_1d_mean`, `triangulation_speckle_limit` `py -3.11 examples/poc_weld_bead_profile.py`
 - `poc_wound_area_tracking` — ops: `axes_frame`, `axes_transform`, `blob_features`, `blob_label`, `blob_select_largest`, `contour_to_world_plane_xld`, `data_to_pixel`, `gaussian`, `hom_vector_to_proj_hom_mat2d`, `image_to_world_plane`, `log`, `plot_series` (+2 more) `py -3.11 examples/poc_wound_area_tracking.py`
@@ -346,7 +347,7 @@ _The titles and descriptions of the worked examples are written in Japanese only
 - `poc_fly_optomotor_steering` — ops: `fly_egomotion_from_flow`, `fly_eye_merge`, `fly_flow_from_directions`, `fly_hex_lattice`, `fly_hex_resample`, `fly_lamina_filter`, `fly_matched_filter`, `fly_onoff_split`, `fly_sky_1f`, `fly_t4t5_field`, `graph_conductance_states`, `graph_from_synapses` `py -3.11 examples/poc_fly_optomotor_steering.py`
 - `poc_public_camera_heading_real` — ops: `bloom`, `camera_orientation_from_sun_candidates`, `ellipse`, `sun_position` `py -3.11 examples/poc_public_camera_heading_real.py`
 - `poc_public_camera_heading` — ops: `camera_orientation_from_skyline`, `camera_orientation_from_sun`, `dem_skyline`, `render_skyline_view`, `skyline_extract`, `sun_pixel_position`, `sun_position` `py -3.11 examples/poc_public_camera_heading.py`
-- `poc_thermal_drift_metrology` — ops: `lockin_thermal_wave`, `polygon_area`, `thermo_optic_coefficient` `py -3.11 examples/poc_thermal_drift_metrology.py`
+- `poc_thermal_drift_metrology` — ops: `bos_density_from_temperature`, `drift_audit_check`, `drift_baseline`, `drift_monitor`, `lockin_thermal_wave`, `polygon_area`, `thermo_optic_coefficient` `py -3.11 examples/poc_thermal_drift_metrology.py`
 - `poc_caltab_chain_truth` — ops: `camera_calibration_lm`, `create_caltab`, `find_caltab`, `find_marks_and_pose`, `gaussian` `py -3.11 examples/poc_caltab_chain_truth.py`
 - `poc_calibration_truth_map` — ops: `calibration_error_map`, `calibration_next_pose`, `calibration_uncertainty_map`, `camera_calibration`, `camera_calibration_lm`, `checkerboard_points`, `find_checkerboard_corners`, `sim_checkerboard` `py -3.11 examples/poc_calibration_truth_map.py`
 - `poc_real_chessboard_undistort` — ops: `camera_calibration_lm`, `change_radial_distortion_image`, `ellipse`, `map_image`, `points_lepetit`, `rectify_to_world_plane` `py -3.11 examples/poc_real_chessboard_undistort.py`
@@ -3188,7 +3189,7 @@ The layer above the lens and below the pixel. Geometric optics (thin-lens imagin
 - `vision_layout` `table × table × table → table` GPU: none — Bundle sensor, lens, light and scene, and return the **derived quantities in closed form**. · examples: `poc_nir_silicon_transmission`, `poc_optics_drawings`, `vision_layout_from_catalog`
 
 #### optics / schlieren (3)
-- `bos_density_from_temperature` `image2d → image2d` GPU: none — Density of air from its temperature (ideal gas). · examples: `air_density_and_vessels`
+- `bos_density_from_temperature` `image2d → image2d` GPU: none — Density of air from its temperature (ideal gas). · examples: `air_density_and_vessels`, `poc_thermal_drift_metrology`
 - `bos_measure` `image2d × image2d × scalar × scalar × scalar × scalar → table` GPU: none — Density change of the air in between, from the plain and the distorted picture of a background (BOS measurement). · examples: `air_density_and_vessels`
 - `bos_synth` `image2d × image2d × scalar × scalar × scalar × scalar → table` GPU: none — Picture of a background seen through air of uneven density, with the apparent shift of the background (synthetic BOS). · examples: `air_density_and_vessels`
 
@@ -3634,9 +3635,9 @@ The layer above the lens and below the pixel. Geometric optics (thin-lens imagin
 - `spc_xbar_r` `matrix → table` GPU: none — Shewhart Xbar-R control chart from subgroup measurements. · examples: `poc_spc`
 
 #### spc / drift (3)
-- `drift_audit_check` `any → table` GPU: none — Check the log of ``drift_monitor`` for lines that were changed, left out, added or swapped.
-- `drift_baseline` `table × scalar → table` GPU: none — Learn a period of an inspection that was accepted as good, as the baseline for ``drift_monitor``.
-- `drift_monitor` `table × table → table` GPU: none — Watch a running inspection with a fixed threshold against its baseline: whether it drifts, since when and in which quantity.
+- `drift_audit_check` `any → table` GPU: none — Check the log of ``drift_monitor`` for lines that were changed, left out, added or swapped. · examples: `poc_thermal_drift_metrology`
+- `drift_baseline` `table × scalar → table` GPU: none — Learn a period of an inspection that was accepted as good, as the baseline for ``drift_monitor``. · examples: `poc_thermal_drift_metrology`
+- `drift_monitor` `table × table → table` GPU: none — Watch a running inspection with a fixed threshold against its baseline: whether it drifts, since when and in which quantity. · examples: `poc_thermal_drift_metrology`
 
 #### spc / learn (2)
 - `object_judge` `table × table → table` GPU: none — Judge the parts of a table with what :func:`object_learn` has learned: good, bad, or unknown. · examples: `learn_good_bad`

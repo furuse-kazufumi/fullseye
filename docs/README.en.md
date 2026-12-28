@@ -82,7 +82,7 @@ lang: en
 
 None of these numbers is typed by hand: `tools/gen_trust_block.py` renders them from measurement files in `docs/` (`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`), and `tests/test_trust_block.py` fails if this section drifts from them. Every number carries the version and date it was measured at.
 
-**53,314 regression tests** — included in 1.3.8, commit `ec18cf635d`, counted with `pytest --collect-only` on 2026-12-28. The count depends on which optional backends are installed.
+**53,321 regression tests** — included in 1.3.8, commit `0a07d3d8e0`, counted with `pytest --collect-only` on 2026-12-28. The count depends on which optional backends are installed.
 
 ### If you add one operator, what checks it
 
@@ -139,7 +139,7 @@ Of 534 examples, 529 are actually run by a gate.
 | 1.3.0 | 2026-12-17 | 3,853 | 2,889 | 1,017 | 318 | 38,162 |
 | 1.3.6 | 2026-12-30 | 3,938 | 2,974 | 1,017 | 318 | 47,694 |
 | 1.3.7 | 2027-01-01 | 3,965 | 3,001 | 1,017 | 318 | 50,537 |
-| 1.3.8 | 2027-01-03 | 4,030 | 3,066 | 1,017 | 318 | 53,314 |
+| 1.3.8 | 2027-01-03 | 4,030 | 3,066 | 1,017 | 318 | 53,321 |
 
 - The HALCON figure 323 for 0.1.0–0.1.8 is the value recorded at the time; from 0.1.9 it is 979 under a revised count (not 656 new implementations).
 - 0.2.0 is the first version whose index includes the typed ledger: 918 → 1,942 is a change in what is counted, not new implementation (the ledger existed from 0.1.6 but sat outside the index).
@@ -165,7 +165,7 @@ PoC cases added separately from the ViEW2026 presentation, newest first.
 
 <!-- poc-index:start -->
 
-## PoC series — 318 real problems solved against a ground truth
+## PoC series — 319 real problems solved against a ground truth
 
 Every one carries a closed-form or synthetic ground truth and a null model. Failure modes are counted separately, never folded into one number, and causes are separated with a control group. Full list: [examples/README.md](../examples/README.md). Press a field to open it.
 
@@ -549,8 +549,9 @@ Every one carries a closed-form or synthetic ground truth and a null model. Fail
 </ul>
 </details>
 
-<details class="vpoc"><summary><b>Other</b> (3)</summary>
+<details class="vpoc"><summary><b>Other</b> (4)</summary>
 <ul>
+<li><a href="https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_dic_stress.py"><code>poc_dic_stress</code></a> 写真対で穴あき板の表面応力変化を測る(縁では誤差の幅が当たらない) <em>(ja)</em></li>
 <li><a href="https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_gravitational_lens_invariants.py"><img src="view2026/thumbs/all/poc_gravitational_lens_invariants.jpg" alt="" width="64" height="64" loading="lazy"> <code>poc_gravitational_lens_invariants</code></a> Scoring Gravitational-Lens Images with Ordinary Industrial Measurement Operators</li>
 <li><a href="https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_settlement_significance.py"><img src="view2026/thumbs/all/poc_settlement_significance.jpg" alt="" width="64" height="64" loading="lazy"> <code>poc_settlement_significance</code></a> Did It Settle, or Did We Just Scan It Again — What Changes When You Cut at the Detection Limit</li>
 <li><a href="https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_star_tracker.py"><img src="view2026/thumbs/all/poc_star_tracker.jpg" alt="" width="64" height="64" loading="lazy"> <code>poc_star_tracker</code></a> How One Star Image Reveals Satellite Attitude</li>
@@ -567,7 +568,7 @@ Every one carries a closed-form or synthetic ground truth and a null model. Fail
 
 **Measured coverage**: evolvable ops 947/947, typed ledger 3066/3066, one-line facade `fullseye.<name>` 864/1765 — **the facade is only half covered** (the rest are helpers, classes and re-exported modules).
 
-**Measured substance**: of 4036 notes, **3941** link at least one runnable example (95 have none) and **3844** have a usage section of 120+ characters (192 are a one-line summary). The structure (call form, types, ops that chain next) is present in all 4036.
+**Measured substance**: of 4036 notes, **3944** link at least one runnable example (92 have none) and **3844** have a usage section of 120+ characters (192 are a one-line summary). The structure (call form, types, ops that chain next) is present in all 4036.
 
 | dimension | ops | entry |
 |---|---:|---|

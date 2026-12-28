@@ -13,7 +13,7 @@ Fullseye は説明可能な古典/幾何ビジョンの Physical-AI ツールキ
 
 ## Worked examples(用途 → 使う op の実例=推奨組合せの手本)
 
-### 2-D 画像/信号/幾何(524 例)
+### 2-D 画像/信号/幾何(525 例)
 
 **workflow**
 - **結果を窓に出して見せる(PNG・途中の段・2 枚を左右に並べる)** — 画像や結果を窓に出し、次の結果で入れ替え、名前と場所をつけた 2 つの窓を左右に並べ、パイプラインの途中の段を見せて、まとめて閉じる。画面の無い所では何も開かず、画像がそのまま渡ることを自己検査する。 `py -3.11 examples/show_in_windows.py`
@@ -86,6 +86,7 @@ Fullseye は説明可能な古典/幾何ビジョンの Physical-AI ツールキ
 - **繊維の配向分布(角度は 180 度周期。素朴に平均すると 90 度ずれる)** — ★★算術平均は真の平均 177.9 度を **105.6 度**と報告する(誤差 -72.3 度)。0 度と 179 度は同じ向きなのに、数として平均すると打ち消して 90 度へ寄る。2 倍角の円形平均に変えると**同じ画素・同じ構造テンソルのまま誤差 1.4 度**。★真値が 3 通りある(本数基準 / 撒いた長さ基準 / 視野内の長さ基準)。対照群では 3 つの開きが 0.0135 しか無いのに、長い繊維ほど揃う場面にすると 0.0368 に広がり、本数基準と比べて配向度が +4.9 % ずれる。 `py -3.11 examples/poc_fiber_orientation.py`
 - **歯車の歯形(偏心は 1 次、歯は z 次。歯が 1 枚欠けると両方が混ざる)** — 真値はインボリュート曲線の閉形式。★偏心 0.025〜0.200 mm を振ると 1 次振幅は-3.5〜-0.5 % で当たり、24 次成分はほとんど動かない —— 周波数で切り分かる。★★**歯が 1 枚欠けると全周波数に漏れる**: 偏心ゼロの歯車から 1 枚落としただけで1 次振幅が 0.1851 mm 立ち、これは実在する偏心 0.050 mm の 3.7 倍。偏心 0.050 mm の歯車では 0.0483 → 0.2251 mm(**+350 %**)。欠けを先に外さないと偏心の推定が汚れる。 `py -3.11 examples/poc_gear_tooth_metrology.py`
 - **クリープ試験のひずみ履歴(累積か直接か。交点は時間軸には無かった)** — ★★**いちばん大きな予想外れ** —— 終端(6 % ひずみ)で累積 61 µε / 直接 1878 µε と**累積が 31 倍良く、どの時刻でも勝ち続けた**。交点は時間軸ではなく**雑音の軸**にあり、σ=0.20 で初めて直接が勝つ。★★累積の誤差はランダムウォークでもなかった: 雑音を切ってもほぼ変わらず、散らばりの log-log 傾きは 0.5 ではなく -0.03。支配しているのは揺らぎではなく **PIV の系統誤差**で、散らばり(14 µε)より偏り(60 µε)が大きい。 `py -3.11 examples/poc_strain_history.py`
+- **写真対で穴あき板の表面応力変化を測る(縁では誤差の幅が当たらない)** — 荷重の前後の写真から変位・ひずみ・応力を求め、Kirsch の解析解と比べる。95 % と言った幅に入る割合は内側で 94〜96 %。**穴の縁から窓の半幅の中では 38〜57 % しか入らない**ので、その帯は灰色で示し、幅は使わせない。 `py -3.11 examples/poc_dic_stress.py`
 - **河川の水位を斜め写真から測る(透視を無視した行番号は弓なりに外れる)** — ★★**「水位が高いほど誤差が大きい」は外れた** —— 行番号を 2 点の目盛りで直す素朴法は**弓なり**に外れる(アンカー上で 0、その間で最大 -6.4 cm)。行 = (aZ+b)/(cZ+d) を直線で近似した弦と双曲線の差だから。★符号を決めるのは水位ではなく**内挿か外挿か**(内挿 -6.6 cm / 下ペアの外挿 +16.3 cm / 上ペアの外挿 +14.6 cm と逆符号)。★★同じ反射が検出器で正反対の顔を見せる: しきい値交差は静かに -18.9 cm、キャリパーは検出列 149 → 9 で黙って止まる。 `py -3.11 examples/poc_water_level.py`
 - **レーザー三角測量の断面から溶接ビードを測る(測れなかったところを 0 と書く罪)** — ★★入射角 40 → 60 度で左つま先の未測定が 18 → 44 % になると、0 埋めのアンダーカット深さは 0.4507 → **-0.0000 mm**(真値 0.4500)で「健全」として通る。NaN なら 0.0672 mm と「44 % が未測定」が残る。★★幅と脚長は**逆向きに壊れる**(0 埋め -16.9 % / NaN +11.2 %)ので 1 つの指標に畳むと打ち消す。★ゼロ点(最大値の行、整数)は RMS 0.0169 mm で、サブピクセル 4 種はいずれも 1 桁良いが、**いちばん凝った推定量が最良とは限らない**。 `py -3.11 examples/poc_weld_bead_profile.py`
 - **創傷面積の経時変化(較正の誤差は面積に 2 乗で効く)** — ★★ゼロ点(1 枚目だけで較正)で撮影距離 Z/Z0 を 0.90 → 1.10 と振ると面積誤差は**+23.58 % → -17.36 %**。閉形式 (Z0/Z)²-1 との差は最大 0.278 pp(= ラスタライズの床)だが、線形近似の -2ε は 3.58 pp 外れる —— **「2ε」は 1 次項であって法則ではない**。★★治癒定数 k の推定が壊れる: 距離が 1.2 %/day 漂うと真値 0.1200 に対し 0.1424(**+18.7 %**)。★ゼロ点は**散らばりがいちばん小さい**ので、ばらつきでは気づけない。★標識を創面の外へ回す(外挿 → 内挿)だけで平均 |誤差| が 1.11 % → 0.10 %。 `py -3.11 examples/poc_wound_area_tracking.py`
@@ -3186,7 +3187,7 @@ _計 4036 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `vision_layout` `table × table × table → table` GPU: なし — センサー・レンズ・照明・シーンを束ね、**導出量を閉じた式で**返す。 · 例: `poc_nir_silicon_transmission`, `poc_optics_drawings`, `vision_layout_from_catalog`
 
 #### optics / schlieren(3)
-- `bos_density_from_temperature` `image2d → image2d` GPU: なし — 温度の分布から空気の密度を求める(理想気体)。 · 例: `air_density_and_vessels`
+- `bos_density_from_temperature` `image2d → image2d` GPU: なし — 温度の分布から空気の密度を求める(理想気体)。 · 例: `air_density_and_vessels`, `poc_thermal_drift_metrology`
 - `bos_measure` `image2d × image2d × scalar × scalar × scalar × scalar → table` GPU: なし — 背景の元の画像とゆがんだ画像から、間にある空気の密度の変化を求める(BOS の計測)。 · 例: `air_density_and_vessels`
 - `bos_synth` `image2d × image2d × scalar × scalar × scalar × scalar → table` GPU: なし — 密度にむらのある空気を通して見た背景の画像と、背景の見かけのずれを作る(BOS の合成)。 · 例: `air_density_and_vessels`
 
@@ -3632,9 +3633,9 @@ _計 4036 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `spc_xbar_r` `matrix → table` GPU: なし — Shewhart Xbar-R control chart from subgroup measurements. · 例: `poc_spc`
 
 #### spc / drift(3)
-- `drift_audit_check` `any → table` GPU: なし — Check the log of ``drift_monitor`` for lines that were changed, left out, added or swapped.
-- `drift_baseline` `table × scalar → table` GPU: なし — Learn a period of an inspection that was accepted as good, as the baseline for ``drift_monitor``.
-- `drift_monitor` `table × table → table` GPU: なし — Watch a running inspection with a fixed threshold against its baseline: whether it drifts, since when and in which quantity.
+- `drift_audit_check` `any → table` GPU: なし — Check the log of ``drift_monitor`` for lines that were changed, left out, added or swapped. · 例: `poc_thermal_drift_metrology`
+- `drift_baseline` `table × scalar → table` GPU: なし — Learn a period of an inspection that was accepted as good, as the baseline for ``drift_monitor``. · 例: `poc_thermal_drift_metrology`
+- `drift_monitor` `table × table → table` GPU: なし — Watch a running inspection with a fixed threshold against its baseline: whether it drifts, since when and in which quantity. · 例: `poc_thermal_drift_metrology`
 
 #### spc / learn(2)
 - `object_judge` `table × table → table` GPU: なし — Judge the parts of a table with what :func:`object_learn` has learned: good, bad, or unknown. · 例: `learn_good_bad`

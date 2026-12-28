@@ -85,7 +85,7 @@ permalink: /
 
 ここの数字は手で書いていません。`docs/` の測定データ(`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`)から `tools/gen_trust_block.py` が描き、食い違えば `tests/test_trust_block.py` が落ちます。どの数にも、測った版と日付を添えています。
 
-**回帰テスト 53,314 件** — 1.3.8 に含まれる、commit `ec18cf635d`、2026-12-28 に `pytest --collect-only` で数えた値です。件数は環境に入っている optional backend によって変わります。
+**回帰テスト 53,321 件** — 1.3.8 に含まれる、commit `0a07d3d8e0`、2026-12-28 に `pytest --collect-only` で数えた値です。件数は環境に入っている optional backend によって変わります。
 
 ### op を 1 本足すと、どんな門が確かめるか
 
@@ -142,7 +142,7 @@ permalink: /
 | 1.3.0 | 2026-12-17 | 3,853 | 2,889 | 1,017 | 318 | 38,162 |
 | 1.3.6 | 2026-12-30 | 3,938 | 2,974 | 1,017 | 318 | 47,694 |
 | 1.3.7 | 2027-01-01 | 3,965 | 3,001 | 1,017 | 318 | 50,537 |
-| 1.3.8 | 2027-01-03 | 4,030 | 3,066 | 1,017 | 318 | 53,314 |
+| 1.3.8 | 2027-01-03 | 4,030 | 3,066 | 1,017 | 318 | 53,321 |
 
 - 0.1.0〜0.1.8 の HALCON 対応 323 は当時の記録値。0.1.9 からは数え方を改めた 979(実装が 656 本増えたのではない)。
 - 0.2.0 で型付き台帳を初めて索引に含めた。918 → 1,942 は数え方の変更で、新しい実装ではない(台帳は 0.1.6 から在ったが索引の外だった)。
@@ -168,7 +168,7 @@ ViEW2026 の発表とは別に追加した PoC の事例です。新しいもの
 
 <!-- poc-index:start -->
 
-## PoC シリーズ — 真値つきで実問題を解いた 318 本
+## PoC シリーズ — 真値つきで実問題を解いた 319 本
 
 どれも**真値を閉形式か合成で厳密に持ち、ゼロ点(何もしない場合)を必ず併記**します。壊れ方は 1 つの指標に畳まず別々に数え、原因は対照群で分けます。全文と実行手順は [examples/README.md](../examples/README.md)。 分野を押すと開きます。
 
@@ -552,8 +552,9 @@ ViEW2026 の発表とは別に追加した PoC の事例です。新しいもの
 </ul>
 </details>
 
-<details class="vpoc"><summary><b>そのほか</b> (3)</summary>
+<details class="vpoc"><summary><b>そのほか</b> (4)</summary>
 <ul>
+<li><a href="https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_dic_stress.py"><code>poc_dic_stress</code></a> 写真対で穴あき板の表面応力変化を測る(縁では誤差の幅が当たらない)</li>
 <li><a href="https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_gravitational_lens_invariants.py"><img src="view2026/thumbs/all/poc_gravitational_lens_invariants.jpg" alt="" width="64" height="64" loading="lazy"> <code>poc_gravitational_lens_invariants</code></a> 重力レンズの像を、産業用の測定 op で採点する</li>
 <li><a href="https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_settlement_significance.py"><img src="view2026/thumbs/all/poc_settlement_significance.jpg" alt="" width="64" height="64" loading="lazy"> <code>poc_settlement_significance</code></a> 沈下の有意性を検出限界で切る(平均は「全体が沈んだ」、LoD は「沈んだのは半分」)</li>
 <li><a href="https://github.com/furuse-kazufumi/fullseye/blob/master/examples/poc_star_tracker.py"><img src="view2026/thumbs/all/poc_star_tracker.jpg" alt="" width="64" height="64" loading="lazy"> <code>poc_star_tracker</code></a> 星の点像を副画素で測り、角距離で星表へ対応付けて衛星姿勢を求める</li>
@@ -570,7 +571,7 @@ ViEW2026 の発表とは別に追加した PoC の事例です。新しいもの
 
 **網羅の実測**: 進化 op 947/947、型つき台帳 3066/3066、1 行ファサード `fullseye.<名前>` 864/1765。**ファサード側はまだ半分**(残りは補助関数・クラス・再輸出モジュール)。
 
-**ノートの中身の実測**: 4036 本のうち、実行できる例が付いているのは **3941 本**(95 本は例ゼロ)、使い方の説明が 120 字以上あるのは **3844 本**(192 本は 1 行の要約だけ)。構造(呼び出し・型・次に繋がる op)は 4036 本すべてにある。
+**ノートの中身の実測**: 4036 本のうち、実行できる例が付いているのは **3944 本**(92 本は例ゼロ)、使い方の説明が 120 字以上あるのは **3844 本**(192 本は 1 行の要約だけ)。構造(呼び出し・型・次に繋がる op)は 4036 本すべてにある。
 
 | 次元 | op 数 | 入口 |
 |---|---:|---|

@@ -15,7 +15,7 @@ Fullseye 是一个可解释的经典/几何视觉 Physical-AI 工具包。本台
 
 _Worked examples 的标题与说明只有日文。本版不假装已翻译，只按 id 列出每个示例、它调用的 op(取自 op 笔记中的示例链接；最多 12 个，其余只给个数)以及运行它的命令。说明见日文版目录 `OP_CATALOG.md`。_
 
-### 2-D 图像/信号/几何(524 例)
+### 2-D 图像/信号/几何(525 例)
 
 **workflow**
 - `show_in_windows` — op: `median`, `otsu`, `show_image` `py -3.11 examples/show_in_windows.py`
@@ -88,6 +88,7 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 - `poc_fiber_orientation` — op: `dc_structure_texture`, `smooth_funct_1d_gauss`, `sobel_amp`, `sobel_dir` `py -3.11 examples/poc_fiber_orientation.py`
 - `poc_gear_tooth_metrology` — op: `blob_boundaries`, `blob_features`, `blob_label`, `blob_overlay`, `blob_region`, `blob_select_largest`, `gauss_filter`, `polar_trans_image`, `spectrum`, `threshold` `py -3.11 examples/poc_gear_tooth_metrology.py`
 - `poc_strain_history` — op: `axes_frame`, `axes_transform`, `data_to_pixel`, `moving_average_window`, `piv_cross_correlate`, `piv_error_stats`, `piv_multipass`, `piv_sample_at_windows`, `piv_synth_pair`, `poly_fit`, `rms`, `text_box`(另有 1 个) `py -3.11 examples/poc_strain_history.py`
+- `poc_dic_stress` — op: `annotate_figure_grid`, `dic_displacement`, `kirsch_plate_stress`, `measure_text`, `strain_from_displacement`, `stress_from_strain`, `stress_uncertainty`, `text_box` `py -3.11 examples/poc_dic_stress.py`
 - `poc_water_level` — op: `gen_measure_rectangle2`, `mat_svd`, `measure_pos`, `projective_trans_image`, `threshold` `py -3.11 examples/poc_water_level.py`
 - `poc_weld_bead_profile` — op: `gen_measure_rectangle2`, `laser_line_center_centroid`, `laser_line_coherent`, `measure_pos`, `median`, `rms`, `smooth_funct_1d_mean`, `triangulation_speckle_limit` `py -3.11 examples/poc_weld_bead_profile.py`
 - `poc_wound_area_tracking` — op: `axes_frame`, `axes_transform`, `blob_features`, `blob_label`, `blob_select_largest`, `contour_to_world_plane_xld`, `data_to_pixel`, `gaussian`, `hom_vector_to_proj_hom_mat2d`, `image_to_world_plane`, `log`, `plot_series`(另有 2 个) `py -3.11 examples/poc_wound_area_tracking.py`
@@ -346,7 +347,7 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 - `poc_fly_optomotor_steering` — op: `fly_egomotion_from_flow`, `fly_eye_merge`, `fly_flow_from_directions`, `fly_hex_lattice`, `fly_hex_resample`, `fly_lamina_filter`, `fly_matched_filter`, `fly_onoff_split`, `fly_sky_1f`, `fly_t4t5_field`, `graph_conductance_states`, `graph_from_synapses` `py -3.11 examples/poc_fly_optomotor_steering.py`
 - `poc_public_camera_heading_real` — op: `bloom`, `camera_orientation_from_sun_candidates`, `ellipse`, `sun_position` `py -3.11 examples/poc_public_camera_heading_real.py`
 - `poc_public_camera_heading` — op: `camera_orientation_from_skyline`, `camera_orientation_from_sun`, `dem_skyline`, `render_skyline_view`, `skyline_extract`, `sun_pixel_position`, `sun_position` `py -3.11 examples/poc_public_camera_heading.py`
-- `poc_thermal_drift_metrology` — op: `lockin_thermal_wave`, `polygon_area`, `thermo_optic_coefficient` `py -3.11 examples/poc_thermal_drift_metrology.py`
+- `poc_thermal_drift_metrology` — op: `bos_density_from_temperature`, `drift_audit_check`, `drift_baseline`, `drift_monitor`, `lockin_thermal_wave`, `polygon_area`, `thermo_optic_coefficient` `py -3.11 examples/poc_thermal_drift_metrology.py`
 - `poc_caltab_chain_truth` — op: `camera_calibration_lm`, `create_caltab`, `find_caltab`, `find_marks_and_pose`, `gaussian` `py -3.11 examples/poc_caltab_chain_truth.py`
 - `poc_calibration_truth_map` — op: `calibration_error_map`, `calibration_next_pose`, `calibration_uncertainty_map`, `camera_calibration`, `camera_calibration_lm`, `checkerboard_points`, `find_checkerboard_corners`, `sim_checkerboard` `py -3.11 examples/poc_calibration_truth_map.py`
 - `poc_real_chessboard_undistort` — op: `camera_calibration_lm`, `change_radial_distortion_image`, `ellipse`, `map_image`, `points_lepetit`, `rectify_to_world_plane` `py -3.11 examples/poc_real_chessboard_undistort.py`
@@ -3188,7 +3189,7 @@ _共 4036 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `vision_layout` `table × table × table → table` GPU: 无 — 把传感器、镜头、照明、场景绑成一体,并以**闭式返回导出量**。 · 示例: `poc_nir_silicon_transmission`, `poc_optics_drawings`, `vision_layout_from_catalog`
 
 #### optics / schlieren (3)
-- `bos_density_from_temperature` `image2d → image2d` GPU: 无 — 由温度分布求空气密度(理想气体)。 · 示例: `air_density_and_vessels`
+- `bos_density_from_temperature` `image2d → image2d` GPU: 无 — 由温度分布求空气密度(理想气体)。 · 示例: `air_density_and_vessels`, `poc_thermal_drift_metrology`
 - `bos_measure` `image2d × image2d × scalar × scalar × scalar × scalar → table` GPU: 无 — 由背景的原始图像和变形图像求其间空气的密度变化(BOS 测量)。 · 示例: `air_density_and_vessels`
 - `bos_synth` `image2d × image2d × scalar × scalar × scalar × scalar → table` GPU: 无 — 生成透过密度不均匀的空气看到的背景图像及背景的表观位移(BOS 合成)。 · 示例: `air_density_and_vessels`
 
@@ -3634,9 +3635,9 @@ _共 4036 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `spc_xbar_r` `matrix → table` GPU: 无 — 由子组测量得到的 Shewhart Xbar-R 控制图。 · 示例: `poc_spc`
 
 #### spc / drift (3)
-- `drift_audit_check` `any → table` GPU: 无 — 检查 ``drift_monitor`` 的记录中是否有被更改、遗漏、添加或调换的行。
-- `drift_baseline` `table × scalar → table` GPU: 无 — 把一段被认可为良好的检查期间学习为 ``drift_monitor`` 的基线。
-- `drift_monitor` `table × table → table` GPU: 无 — 对照基线监视阈值固定的在线检查:是否漂移、从何时开始、漂移的是哪个量。
+- `drift_audit_check` `any → table` GPU: 无 — 检查 ``drift_monitor`` 的记录中是否有被更改、遗漏、添加或调换的行。 · 示例: `poc_thermal_drift_metrology`
+- `drift_baseline` `table × scalar → table` GPU: 无 — 把一段被认可为良好的检查期间学习为 ``drift_monitor`` 的基线。 · 示例: `poc_thermal_drift_metrology`
+- `drift_monitor` `table × table → table` GPU: 无 — 对照基线监视阈值固定的在线检查:是否漂移、从何时开始、漂移的是哪个量。 · 示例: `poc_thermal_drift_metrology`
 
 #### spc / learn (2)
 - `object_judge` `table × table → table` GPU: 无 — 用 :func:`object_learn` 学到的方法判定表中的零件：良品、不良品或无法判断。 · 示例: `learn_good_bad`

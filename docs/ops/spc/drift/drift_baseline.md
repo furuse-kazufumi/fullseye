@@ -5,7 +5,7 @@ category: drift
 in: table × scalar
 out: table
 gpu: なし
-examples: []
+examples: [poc_thermal_drift_metrology]
 author: Kazufumi Furuse
 license: Apache-2.0
 version: 1.3.8  # fullseye lib version this note was generated for
@@ -43,7 +43,7 @@ strong autocorrelation, few independent values, slow swings within it.
 
 ## 実行できる例(この op を実際に呼ぶ検証済みサンプル)
 
-- (まだありません)
+- [poc_thermal_drift_metrology](../../../../examples/poc_thermal_drift_metrology.py) — `py -3.11 examples/poc_thermal_drift_metrology.py`
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
