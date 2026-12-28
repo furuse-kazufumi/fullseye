@@ -195,3 +195,18 @@ def test_the_name_of_a_part_alone_is_a_recipe():
         assert np.array_equal(a["height_um"], b["height_um"]) and a["recipe"] == b["recipe"]
     with pytest.raises(ValueError, match="hairline.*waviness"):
         G.grow_surface("mirror", (96, 96))
+
+
+def test_grooves_drawn_in_batches_are_the_same_and_take_less_memory(monkeypatch):
+    import tracemalloc
+    step = {"part": "grooves", "count_per_mm2": 300.0, "length_um": 3000.0, "width_um": 6.0, "width_sigma": 0.5}
+    a = G.grow_surface([step], (256, 256), 2.0, 1)["height_um"]
+    monkeypatch.setattr(G, "_BATCH", 1000)
+    b = G.grow_surface([step], (256, 256), 2.0, 1)["height_um"]
+    assert np.abs(a - b).max() < 1e-12
+    monkeypatch.undo()
+    tracemalloc.start()
+    G.grow_surface([dict(step, width_sigma=0.0)], (256, 256), 2.0, 1)
+    peak = tracemalloc.get_traced_memory()[1]
+    tracemalloc.stop()
+    assert peak < 130e6                                               # all samples at once: over 200 MB

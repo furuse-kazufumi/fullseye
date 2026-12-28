@@ -46,6 +46,7 @@ from the shading ops. A part with no formula above is defined by its look only.
 from __future__ import annotations
 
 import copy
+import functools
 import json
 import math
 import operator
@@ -334,29 +335,45 @@ def _groove_kernel_fft(shape, width_px):
     return np.fft.rfft2(k)
 
 
+#: Samples of groove centre lines held at a time while drawing.
+_BATCH = 1 << 20
+
+
 def _draw_paths(ctx, paths, kernel_width_px):
-    """Sum of grooves along *paths* (list of (rows, cols, depth along)) -> (H, W) depth field, peak-normalised."""
+    """Sum of grooves along *paths* ((rows, cols, depth along) each, any iterable) -> (H, W) depth field,
+    peak-normalised."""
     H, W = ctx.H, ctx.W
-    if not paths:
-        return np.zeros((H, W))
-    r = np.concatenate([p[0] for p in paths])
-    c = np.concatenate([p[1] for p in paths])
-    w = np.concatenate([p[2] for p in paths])
-    m = 0
-    if not ctx.tileable:
-        # a border as wide as the groove, cut off at the end: what leaves on one side must not come back on the other
-        m = int(math.ceil(kernel_width_px)) + 2
-        keep = (r > 1 - m) & (r < H + m - 2) & (c > 1 - m) & (c < W + m - 2)
-        r, c, w = r[keep] + m, c[keep] + m, w[keep]
-        H, W = H + 2 * m, W + 2 * m
-    imp = _splat(H, W, r, c, w)
+    # a border as wide as the groove, cut off at the end: what leaves on one side must not come back on the other
+    m = 0 if ctx.tileable else int(math.ceil(kernel_width_px)) + 2
+    H, W = H + 2 * m, W + 2 * m
+    imp = np.zeros((H, W))
+    held, count = [], 0
+
+    def put():
+        imp[...] += _splat(H, W, *(np.concatenate([q[i] for q in held]) for i in range(3)))
+        held.clear()
+
+    for r, c, w in paths:
+        if m:
+            keep = (r > 1 - m) & (r < H - m - 2) & (c > 1 - m) & (c < W - m - 2)
+            r, c, w = r[keep] + m, c[keep] + m, w[keep]
+        held.append((r, c, w))
+        count += r.size
+        if count >= max(_BATCH, H * W // 2):                      # a splat walks over the whole grid too
+            put()
+            count = 0
+    if held:
+        put()
     K = _groove_kernel_fft((H, W), kernel_width_px)
     # samples every 0.5 px: a straight run of unit weights sums to 2 per px of the kernel's centre line;
     # divide by the kernel's integral across the line so the groove depth is the weight
     half = max(0.5 * kernel_width_px, 0.5)
     s = np.arange(-math.ceil(half), math.ceil(half) + 1, dtype=float)
     across = np.sum(np.where(np.abs(s) < half, 0.5 * (1 + np.cos(np.pi * s / half)), 0.0))
-    g = np.fft.irfft2(np.fft.rfft2(imp) * K, s=(H, W)) / (2.0 * max(across, 1e-12))
+    K *= np.fft.rfft2(imp)
+    del imp
+    g = np.fft.irfft2(K, s=(H, W))
+    g /= 2.0 * max(across, 1e-12)
     return g[m:H - m, m:W - m]
 
 
@@ -546,7 +563,7 @@ def _p_waviness(S, ctx, rng, p):
 
 def _groove_paths(ctx, rng, n, length_um, length_sigma, depth_um, depth_sigma, angle_deg, spread_deg, wander,
                   width_px, margin=0.0, width_sigma=0.0):
-    """-> (paths, angles, widths px). With *width_sigma* each groove's width is log-normal about *width_px* (kept
+    """-> (paths, angles, widths px); a path is a function that gives its samples (rows, cols, depth along). With *width_sigma* each groove's width is log-normal about *width_px* (kept
     within 1/6 and 4 times it) and its depth scales with its width (the same cross-section, larger or smaller);
     drawn after the other draws, so a recipe with width_sigma 0 gives the grooves it gave before."""
     paths, angles = [], []
@@ -557,17 +574,19 @@ def _groove_paths(ctx, rng, n, length_um, length_sigma, depth_um, depth_sigma, a
         rm, cm = rng.uniform(-margin, ctx.H + margin), rng.uniform(-margin, ctx.W + margin)
         r0 = rm + 0.5 * L * math.sin(a)
         c0 = cm - 0.5 * L * math.cos(a)
-        r, c = _walk(rng, r0, c0, a, L, wander)
-        paths.append((r, c, d))
+        # a straight groove draws no numbers: its samples are made when it is drawn, not all kept until then
+        paths.append((_walk(rng, r0, c0, a, L, wander) if wander > 0 else (r0, c0, a, L), d))
         angles.append(a)
     widths = np.full(n, float(width_px))
     if width_sigma > 0 and n:
         # kept within 1/6 and 4 times the median: the far tail is not grooves of the same process
         widths = width_px * np.clip(np.exp(rng.normal(0, width_sigma, n) - 0.5 * width_sigma ** 2), 1 / 6, 4.0)
-    out = []
-    for (r, c, d), w in zip(paths, widths):
-        out.append((r, c, d * (w / width_px) * _taper(r.size, 4 * max(w, 4.0))))  # as drawn: 4 px at least
-    return out, np.array(angles), widths
+
+    def samples(line, d, w):
+        r, c = line if wander > 0 else _walk(None, *line, 0.0)
+        return r, c, d * (w / width_px) * _taper(r.size, 4 * max(w, 4.0))         # as drawn: 4 px at least
+
+    return [functools.partial(samples, line, d, w) for (line, d), w in zip(paths, widths)], np.array(angles), widths
 
 
 def _draw_mixed(ctx, paths, widths):
@@ -589,7 +608,7 @@ def _draw_mixed(ctx, paths, widths):
             continue
         w = float(np.median(widths[idx]))
         drawn = max(w, 4.0)
-        g += _draw_paths(ctx, [(paths[i][0], paths[i][1], paths[i][2] * (widths[i] / drawn)) for i in idx], drawn)
+        g += _draw_paths(ctx, ((r, c, d * (widths[i] / drawn)) for i in idx for r, c, d in (paths[i](),)), drawn)
     return g
 
 
