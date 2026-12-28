@@ -452,6 +452,8 @@ def laser_line_center_steger(image, sigma=1.5, min_peak_rel=0.1, max_iter=3):
     first fix that looked at the estimated normal still let a 45° line through with 0.88 px (the
     border had turned its normal from 0.71 to 0.43). A horizontal line therefore loses its first and
     last ``3·sigma`` columns too; render or crop a margin when every column is needed.
+    列ピークが下限に届かない暗帯を微分核がまたぐときも無効。
+    Centres whose derivative kernel overlaps a below-threshold column are invalid.
     """
     op = "laser_line_center_steger"
     img = _image(image, op)
@@ -472,6 +474,15 @@ def laser_line_center_steger(image, sigma=1.5, min_peak_rel=0.1, max_iter=3):
     r = np.argmax(g, axis=0)
     peak = img[np.argmax(img, axis=0), cols]
     valid = peak > mp * gmax
+    supported = valid.copy()
+    dark = cols[~valid]
+    if dark.size:
+        # 微分核が暗帯にかからない列を選ぶ。 / Mark columns with complete derivative support.
+        radius = int(4 * s + 0.5)
+        bounds = np.r_[-np.inf, dark, np.inf]
+        right = np.searchsorted(bounds, cols)
+        supported = np.minimum(cols - bounds[right - 1], bounds[right] - cols) > radius
+    best_supported = supported.copy()
     c = cols.copy()
     best = np.full(nx, np.inf)                       # これまでで最小の |t n|∞(負の固有値のときだけ)
     py = np.full(nx, np.nan)
@@ -503,6 +514,8 @@ def laser_line_center_steger(image, sigma=1.5, min_peak_rel=0.1, max_iter=3):
         px[newly] = c[newly] + dx[newly]
         lam_out[newly] = lam[newly]
         nxo[newly], nyo[newly] = vx[newly], vy[newly]
+        if dark.size:
+            best_supported[newly] = supported[c[newly]]
         done = best <= 0.5
         if done.all():
             break
@@ -521,7 +534,7 @@ def laser_line_center_steger(image, sigma=1.5, min_peak_rel=0.1, max_iter=3):
         near_all = (py < m3) | (py > ny - 1 - m3) | (px < m3) | (px > nx - 1 - m3)
         outside = (py < -0.5) | (py > ny - 0.5) | (px < -0.5) | (px > nx - 0.5)
     near = ok & (near_all | outside)
-    ok = ok & ~near
+    ok &= ~near & supported & best_supported
     return _pack(op, px, py, ok, peak,
                  {"strength": np.where(ok, -lam_out, np.nan), "nx": nxo, "ny": nyo, "sigma": s,
                   "near_border": near})
