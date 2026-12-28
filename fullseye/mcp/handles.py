@@ -192,6 +192,7 @@ class HandleStore:
         given = list(roots if roots is not None else default_roots())
         self.roots = [os.path.realpath(r) for r in given]
         self._spelled = [(os.path.abspath(r), real) for r, real in zip(given, self.roots)]   # 根の、利用者が書いた綴り
+        self._alias = ""                                   # _same_file() が最後に使った一時フォルダ
         self._holds: list[list] = []                       # holding() の入れ子ごとの (パス, 開いたファイル)
         self.max_items = int(max_items)
         self.max_bytes = int(max_bytes if max_bytes is not None else get_system("mcp_handle_max_bytes"))
@@ -351,7 +352,8 @@ class HandleStore:
             yield real
             return
         with tempfile.TemporaryDirectory(prefix="fullseye-read-") as folder:
-            name = os.path.join(folder, "file" + os.path.splitext(real)[1])
+            self._alias = folder                             # a reader names this folder in its errors / 誤りの文に出る
+            name = os.path.join(folder, os.path.basename(real))
             os.symlink("/proc/self/fd/%d" % stream.fileno(), name)
             yield name
 
@@ -407,7 +409,7 @@ class HandleStore:
         Keep decoder reasons when safe; if an unknown absolute path remains,
         fail closed with a fixed marker instead of guessing that it is safe.
         """
-        return safe_exception_detail(exc, roots=self.roots)
+        return safe_exception_detail(exc, roots=[*self.roots, self._alias])
 
     def _inside_roots(self, path: str) -> bool:
         try:

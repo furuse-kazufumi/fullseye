@@ -79,7 +79,7 @@ def no_network(monkeypatch):
     for module, name in ((os.path, "isfile"), (os, "stat"), (os, "lstat"), (os, "open"), (os, "scandir"), (os, "readlink"),
                          (os.path, "realpath"), (builtins, "open")):
         def guard(path, *args, _real=getattr(module, name), **kwargs):
-            if "stand-in" in str(path):
+            if "stand-in" in str(path) and (os.name == "nt" or "\\" not in str(path)):   # elsewhere a backslash is a letter
                 asked.append(str(path))
                 raise FileNotFoundError("a stand-in network name was asked for")
             return _real(path, *args, **kwargs)
