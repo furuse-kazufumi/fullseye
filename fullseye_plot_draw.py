@@ -185,7 +185,9 @@ class View:
             rule = RULE_NUMBERS.get(rules, {}).get(next((b for b, t in REASONS.items() if t == reason), 0)) if panel == plot.fig["panels"][0]["name"] else None
             text = word(reason, lang) + (" [%s %d]" % ({"nelson": "Nelson"}.get(rules, "Western Electric"), rule) if rule else "")
             out.append(("◆%s, %s: %s" % (word(panel, lang), text, _some(numbers)), ALERT[look.dark]))
-        out += [("· " + note, look.text) for note in plot.notes_in(lang)]
+        first, notes = {word(key, lang, *more) for key, *more in plot.said}, plot.notes_in(lang)
+        out[:0] = [("· " + note, look.text) for note in notes if note in first]                    # how the data are to be understood: before all else
+        out += [("· " + note, look.text) for note in notes if note not in first]
         if plot.fig["how"]:
             out.append((word(plot.fig["how"], lang), look.muted))
         return out

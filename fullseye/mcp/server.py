@@ -187,7 +187,8 @@ _CONTENT = {
                             "<span style=\"color:red\">色</span>、ANSI の色、ただの文"},
     "table": {"description": "表を見せる。行 [{\"grain\": 1, \"area\": 812.4}, ...]、列 {\"grain\": [1, 2], \"area\": [812.4, 640]}、表のハンドル、"
                              "CSV のファイル。単位と限度: {\"rows\": [...], \"units\": {\"area\": \"px\"}, \"limits\": {\"area\": [0, 800]}}"
-                             "(限度の外の行に NG の印が付く)"},
+                             "(限度の外の行に NG の印が付く)。CSV の読み方が違う時は encoding \"cp1252\"、delimiter、decimal \",\"、header(見出しの行番号か false)、"
+                             "skip_footer を横に書く"},
     "number": {"description": "1 つか数個の値を大きな字で見せる。3.02、または {\"name\": \"Width\", \"value\": 3.02, \"unit\": \"mm\", "
                               "\"limits\": [2.95, 3.05]}、またはその列"},
     "graph": {"description": "グラフを見せる。[3, 5, 4]、{\"before\": [3, 5, 4], \"after\": [2, 2, 1]}、または {\"x\": [0, 1, 2], \"y\": [3, 5, 4], "

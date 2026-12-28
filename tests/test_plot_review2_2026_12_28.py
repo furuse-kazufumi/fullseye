@@ -29,7 +29,7 @@ def file(tmp_path, text, name="a.csv"):
 def test_a_row_that_begins_with_a_hash_is_a_row(tmp_path, text, names, values):
     p = fp.plot(file(tmp_path, text), "individuals", value="mm", names="lot")
     assert p.table["name"] == names and p.table["value"] == values
-    assert any("no rows: 2: # units:,mm; 3: # source" in n for n in p.notes) == ("units" in text)
+    assert p.facts["read"]["skipped"] == (["2: # units:,mm", "3: # source: gauge, bench 2"] if "units" in text else [])
 
 
 @pytest.mark.parametrize("ids", [("Press 1", "Press  1"), ("B", " B")])
@@ -40,13 +40,14 @@ def test_names_that_differ_in_spaces_are_two(tmp_path, ids):
     assert again.table["mean"] == [2, 10] == again.as_kind("box").table["mean"]
 
 
-@pytest.mark.parametrize("data", [b"g,v\n\x90,5\n\x91,9\n\x90,7\n", b"\x85,v\nA,5\nB,9\n"])
-def test_a_file_with_unknown_letters_is_refused(tmp_path, data):
+@pytest.mark.parametrize("data, names", [(b"g,v\n\x90,5\n\x91,9\n\x90,7\n", ["\x90", "\u2018"]), (b"g,v\n\x81-,5\n\x8d-,9\n\x81-,7\n", ["\x81-", "\x8d-"])])
+def test_unknown_letters_stay_different_names(tmp_path, data, names):
     path = file(tmp_path, data)
-    with pytest.raises(ValueError, match="save it as UTF-8"):
-        fp.plot(path, "errorbar", value="v", by="g")
-    with pytest.raises(ValueError, match="save it as UTF-8"):
-        table_columns(path)
+    p = fp.plot(path, "errorbar", value="v", by="g")
+    assert p.table["name"] == names == list(dict.fromkeys(table_columns(path)[1][0])) and p.table["mean"] == [6, 9]
+    assert any("fit no known encoding" in n for n in p.notes)
+    with pytest.raises(ValueError, match="not written in utf-8"):
+        fp.plot(path, "errorbar", value="v", by="g", encoding="utf-8")
 
 
 @pytest.mark.parametrize("last", ['"power cut",', "x9,"])
