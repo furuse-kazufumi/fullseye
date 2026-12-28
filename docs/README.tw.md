@@ -82,7 +82,7 @@ lang: zh-Hant
 
 這裡的數字都不是手寫的: `tools/gen_trust_block.py` 依據 `docs/` 中的量測資料(`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`)產生本節,若本節與資料不一致,`tests/test_trust_block.py` 就會失敗。每個數字都附有量測時的版本與日期。
 
-**回歸測試 54,564 個** — 包含在 1.3.10 中,commit `cf54fd129f`,2026-12-28 以 `pytest --collect-only` 計數。數量取決於環境中安裝的選用後端。
+**回歸測試 54,358 個** — 包含在 1.3.9 中,commit `93924367da`,2026-12-28 以 `pytest --collect-only` 計數。數量取決於環境中安裝的選用後端。
 
 ### 新增一個運算子時,有哪些檢查會驗證它
 
@@ -115,7 +115,7 @@ lang: zh-Hant
 | `validated-public-real-data` | 使用公開實測資料的範例在檢查中實際執行 | 9 |
 | `validated-hardware` | 已在實機上驗證(僅在接受外部報告時) | 0 |
 
-537 個範例中,檢查實際執行的有 532 個。
+538 個範例中,檢查實際執行的有 533 個。
 
 ### 各版本的運算子數
 
@@ -137,9 +137,9 @@ lang: zh-Hant
 | 1.1.0 | 2026-11-12 | 3,838 | 2,874 | 1,017 | 315 | 28,758 |
 | 1.2.0 | 2026-11-26 | 3,853 | 2,889 | 1,017 | 318 | 32,138 |
 | 1.3.0 | 2026-12-17 | 3,853 | 2,889 | 1,017 | 318 | 38,162 |
+| 1.3.7 | 2026-12-28 | 3,965 | 3,001 | 1,017 | 318 | 50,537 |
 | 1.3.8 | 2026-12-29 | 4,030 | 3,066 | 1,017 | 318 | 53,321 |
-| 1.3.9 | 2026-12-30 | 4,052 | 3,088 | 1,017 | 318 | 54,332 |
-| 1.3.10 | 2026-12-31 | 4,052 | 3,088 | 1,017 | 318 | 54,564 |
+| 1.3.9 | 2026-12-30 | 4,052 | 3,088 | 1,017 | 318 | 54,358 |
 
 - 0.1.0–0.1.8 的 HALCON 對應數 323 是當時的記錄值;自 0.1.9 起依修訂後的計數方式為 979(並非新增了 656 個實作)。
 - 0.2.0 首次將型別化台帳納入索引: 918 → 1,942 是計數口徑的變更,並非新的實作(台帳自 0.1.6 起就存在,但在索引之外)。
@@ -564,11 +564,11 @@ lang: zh-Hant
 
 ## 尋找運算子
 
-共有 **4,058 篇運算子說明**(呼叫方式、型別契約、HALCON 對應、參考文獻、來源)與 **73 篇族群指南**。依維度的入口:
+共有 **4,059 篇運算子說明**(呼叫方式、型別契約、HALCON 對應、參考文獻、來源)與 **73 篇族群指南**。依維度的入口:
 
-**實測涵蓋**: 演化運算子 947/947、型別台帳 3088/3088、單行門面 `fullseye.<名稱>` 864/1765 —— **門面側僅涵蓋一半**。
+**實測涵蓋**: 演化運算子 947/947、型別台帳 3089/3089、單行門面 `fullseye.<名稱>` 865/1766 —— **門面側僅涵蓋一半**。
 
-**內容實測**: 4058 篇中，附有可執行範例的 **3961** 篇(97 篇沒有)，用法說明 120 字以上的 **3868** 篇(190 篇僅一行)。結構(呼叫形式、型別、可銜接運算子)4058 篇全有。
+**內容實測**: 4059 篇中，附有可執行範例的 **3962** 篇(97 篇沒有)，用法說明 120 字以上的 **3869** 篇(190 篇僅一行)。結構(呼叫形式、型別、可銜接運算子)4059 篇全有。
 
 | 維度 | 運算子數 | 入口 |
 |---|---:|---|
@@ -631,10 +631,10 @@ lang: zh-Hant
 | `converge` | 6 | [INDEX](ops/converge/INDEX.md) · [guide](ops/converge/guides/convergent_computation.md) |
 | `posetree` | 6 | [INDEX](ops/posetree/INDEX.md) |
 | `videocube` | 6 | [INDEX](ops/videocube/INDEX.md) · [guide](ops/videocube/guides/videocube.md) |
+| `fit` | 5 | [INDEX](ops/fit/INDEX.md) |
 | `residue` | 5 | [INDEX](ops/residue/INDEX.md) |
 | `solidconv` | 5 | [INDEX](ops/solidconv/INDEX.md) |
 | `cadmap` | 4 | [INDEX](ops/cadmap/INDEX.md) |
-| `fit` | 4 | [INDEX](ops/fit/INDEX.md) |
 | `text` | 3 | [INDEX](ops/text/INDEX.md) |
 | `pharma` | 2 | [INDEX](ops/pharma/INDEX.md) |
 | `display` | 1 | [INDEX](ops/display/INDEX.md) |
@@ -858,7 +858,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 
 ## 文件地圖 — 共 371 篇
 
-完整地圖，確保**沒有任何文件無法從索引到達**(`docs/ops/` 下的 4,058 篇運算子說明與 73 篇族群指南從上面的「尋找運算子」進入; 文章見 [articles/](articles/README.md))。**內文多為日文。**
+完整地圖，確保**沒有任何文件無法從索引到達**(`docs/ops/` 下的 4,059 篇運算子說明與 73 篇族群指南從上面的「尋找運算子」進入; 文章見 [articles/](articles/README.md))。**內文多為日文。**
 
 **Getting started**(13)
 

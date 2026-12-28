@@ -49,7 +49,7 @@ GPU の切り替わり = 隣り合う 2 段で、片方だけが pipeline 文脈
 | drive | 787 | 10 | 15 |
 | emproof | 14 | 1 | 2 |
 | fileio | 28 | 2 | 4 |
-| fit | 4 | 2 | 2 |
+| fit | 5 | 2 | 2 |
 | flyvision | 22 | 3 | 6 |
 | generative | 42 | 3 | 5 |
 | geocam | 9 | 2 | 4 |

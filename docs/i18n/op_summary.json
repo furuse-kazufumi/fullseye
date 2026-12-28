@@ -9,6 +9,15 @@
   "hi"
  ],
  "summaries": {
+  "fit/roundness_profile": {
+   "fp": "eb3c348ba81e",
+   "en": "Measure roundness from contour points and return signed radial deviations and harmonics by angle.",
+   "zh": "由轮廓点测量圆度，按角度返回带符号的径向偏差及谐波分量。",
+   "tw": "由輪廓點量測真圓度，依角度回傳帶正負號的徑向偏差與諧波分量。",
+   "ko": "윤곽점에서 진원도를 측정하고 각도별 부호 있는 반지름 편차와 고조파 성분을 반환합니다.",
+   "de": "Misst die Rundheit von Konturpunkten und liefert vorzeichenbehaftete radiale Abweichungen und Harmonische nach Winkel.",
+   "hi": "समोच्च बिंदुओं से गोलाई मापें और कोण के अनुसार चिह्न सहित रेडियल विचलन और हार्मोनिक घटक पाएँ।"
+  },
   "colortransport/white_balance": {"fp": "dcb0d907de0b", "en": "Take the colour of the light out of a picture, in linear light.", "zh": "在线性光中去除图像里光源的颜色。", "tw": "在線性光中去除影像裡光源的顏色。", "ko": "선형 광 값에서 사진의 조명 색을 제거한다.", "de": "Entfernt die Farbe des Lichts aus einem Bild, in linearem Licht gerechnet.", "hi": "रैखिक प्रकाश में चित्र से प्रकाश का रंग हटाता है।", "ja": "画像から照明の色を、光の量に比例した値の上で取り除く。"},
   "colortransport/illuminant_estimate": {"fp": "f6df22a16cb7", "en": "Estimate the colour of the light in a picture, from a grey card or from the scene, and say whether it is good enough for a pass / fail.", "zh": "从灰卡或场景估计图像中光源的颜色,并说明是否足以用于合格判定。", "tw": "從灰卡或場景估計影像中光源的顏色,並說明是否足以用於合格判定。", "ko": "회색 카드나 장면으로부터 사진 속 조명의 색을 추정하고, 합부 판정에 쓸 수 있는지 알려 준다.", "de": "Schätzt die Farbe des Lichts in einem Bild, aus einer Graukarte oder aus der Szene, und sagt, ob sie für eine Gut/Schlecht-Prüfung reicht.", "hi": "ग्रे कार्ड या दृश्य से चित्र में प्रकाश के रंग का अनुमान लगाता है और बताता है कि वह पास/फेल निर्णय के लिए पर्याप्त है या नहीं।", "ja": "画像の照明の色を、グレーカードか場面から見積もり、合否の判定に使えるかを答える。"},
   "spc/line_defects": {"fp": "01aa04a98a7d", "en": "Find line defects such as scratches and cracks and measure each one: ends, length, width, contrast and direction, with error bands.", "zh": "找出划痕、裂纹等线状缺陷并逐条测量:两端、长度、宽度、对比度和方向,均带误差范围。", "tw": "找出刮痕、裂紋等線狀缺陷並逐條測量:兩端、長度、寬度、對比度和方向,均帶誤差範圍。", "ko": "긁힘과 균열 같은 선형 결함을 찾아 하나씩 측정한다: 양 끝, 길이, 폭, 대비, 방향을 오차 범위와 함께.", "de": "Findet linienförmige Fehler wie Kratzer und Risse und misst jeden: Enden, Länge, Breite, Kontrast und Richtung, mit Fehlergrenzen.", "hi": "खरोंच और दरार जैसे रेखीय दोष खोजकर हर एक को मापता है: सिरे, लंबाई, चौड़ाई, कंट्रास्ट और दिशा, त्रुटि सीमा सहित।", "ja": "傷やひびのような線の欠陥を見つけ、1 本ずつ測る。両端・長さ・幅・濃さの差・向きを、誤差の幅つきで返す。"},

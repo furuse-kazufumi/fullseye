@@ -61,9 +61,9 @@
     "reason": "docs/op_knob.json measured no output effect"
   },
   "execution_summary": {
-    "executable": 3819,
+    "executable": 3820,
     "reasons": {
-      "python_signature": 2854,
+      "python_signature": 2855,
       "registry": 964
     },
     "not_executable_reasons": {
@@ -415,9 +415,9 @@
   },
   "counts": {
     "nodes": 106,
-    "edges": 4056,
+    "edges": 4057,
     "conversion_pairs": 447,
-    "conversion_edge_incidence": 2763
+    "conversion_edge_incidence": 2764
   },
   "nodes": [
     {
@@ -876,7 +876,7 @@
       "container": "sparse_set",
       "size_hint": "input-dependent",
       "produced_by": 26,
-      "consumed_by": 38,
+      "consumed_by": 39,
       "generator": true,
       "type_check": true,
       "choose_when": "undocumented",
@@ -1480,7 +1480,7 @@
       "sort": "table",
       "container": "sequence",
       "size_hint": "input-dependent",
-      "produced_by": 1443,
+      "produced_by": 1444,
       "consumed_by": 696,
       "generator": true,
       "type_check": true,
@@ -41907,6 +41907,71 @@
           "meaningful_synthetic_input"
         ]
       },
+      "bundle_semantics": "unknown",
+      "source_ref": "S00003"
+    },
+    {
+      "op": "roundness_profile",
+      "inputs": [
+        "keypoints"
+      ],
+      "output": "table",
+      "category": "fit",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00003"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00003"
+        }
+      ],
+      "runtime_target": {
+        "module": "measure",
+        "callable": "roundness_profile"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "measure",
+        "callable": "roundness_profile"
+      },
+      "parameter_schema": [
+        {
+          "name": "form_order",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 3
+        },
+        {
+          "name": "max_order",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 8
+        },
+        {
+          "name": "max_gap_deg",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 30.0
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
       "bundle_semantics": "unknown",
       "source_ref": "S00003"
     },

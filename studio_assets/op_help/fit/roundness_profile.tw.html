@@ -1,0 +1,21 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">roundness_profile — FIT <code style="color:#22d3bf">fit</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>資料種類</b>:<code style="color:#22d3bf">keypoints</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>呼叫</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.roundness_profile(points, *, form_order=3, max_order=8, max_gap_deg=30.0)</code>(要直接呼叫實作,<code style="color:#22d3bf">import measure; measure.roundness_profile(points, *, form_order=3, max_order=8, max_gap_deg=30.0)</code>;從台帳取用則 <code style="color:#22d3bf">opsfit.get(&quot;roundness_profile&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>:無(僅 CPU 參考實作)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
+<p>由輪廓點量測真圓度，依角度回傳帶正負號的徑向偏差與諧波分量。</p>
+<p>輸入是 (N,2) 的像素輪廓點，按（列、欄）排列，每個方位對應一個半徑。幾何最小平方參考圓使用角度權重，相鄰角度差以 <code style="color:#22d3bf">max_gap_deg</code> 為上限。回傳依順時針排序的角度、帶正負號的像素及半徑百分比偏差、觀測峰谷差、角度加權 RMS 與缺測區間。聯合擬合正弦及餘弦，分出至 <code style="color:#22d3bf">form_order</code> 的形狀與至 <code style="color:#22d3bf">max_order</code> 的波紋。二階以上最強的可分辨諧波給出瓣數。波紋峰谷差小於 1 px 時無法分辨。觀測角度不足以估計諧波時回傳 None。缺測區間不內插。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
+<p style="margin:2px 0 2px 12px">• 範例資料目錄(下載 URL / 授權) —— 2-D 用 skimage.data(BSD/公有領域)加合成圖,3-D 給出真實資料源(Stanford/PDS 等)的下載 URL。</p>
+<p style="margin:2px 0 2px 12px">• 運算子來歷與參考文獻 —— 該運算子族所依據的研究/方法出處。</p>
+<p style="margin:2px 0 2px 12px">• 演算法的正典(作者、年份)與用途見上面的<b>族使用指南</b>。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">可執行的範例(實際呼叫該運算子並已驗證的樣例)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:roundness_profile">roundness_profile</a> — <code style="color:#22d3bf">py -3.11 examples/roundness_profile.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">型別可銜接的下一個運算子(可接受 <code style="color:#22d3bf">table</code> 作為輸入)</h3>
+<p>—</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同類別(<code style="color:#22d3bf">fit</code>)</h3>
+<p><a style="color:#22d3bf" href="opfit:region_perimeter_estimate">region_perimeter_estimate</a> · <a style="color:#22d3bf" href="opfit:fit_circle_geometric">fit_circle_geometric</a> · <a style="color:#22d3bf" href="opfit:fit_curve_principal_axis">fit_curve_principal_axis</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: measure.py — FIT 運算子登記表。本條目由 <code style="color:#22d3bf">tools/opdocs.py md</code> 自動產生(請勿手動編輯)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

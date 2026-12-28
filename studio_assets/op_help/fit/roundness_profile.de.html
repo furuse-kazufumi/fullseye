@@ -1,0 +1,21 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">roundness_profile — FIT <code style="color:#22d3bf">fit</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">keypoints</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.roundness_profile(points, *, form_order=3, max_order=8, max_gap_deg=30.0)</code> (die Implementierung direkt: <code style="color:#22d3bf">import measure; measure.roundness_profile(points, *, form_order=3, max_order=8, max_gap_deg=30.0)</code>; aus dem Register: <code style="color:#22d3bf">opsfit.get(&quot;roundness_profile&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
+<p>Misst die Rundheit von Konturpunkten und liefert vorzeichenbehaftete radiale Abweichungen und Harmonische nach Winkel.</p>
+<p>Eingabe ist eine (N,2)-Kontur in Pixeln (Zeile, Spalte) mit einem Radius je Richtung. Der geometrische Ausgleichskreis verwendet Winkelgewichte, wobei jede benachbarte Winkeldifferenz auf <code style="color:#22d3bf">max_gap_deg</code> begrenzt wird. Ausgegeben werden im Uhrzeigersinn sortierte Winkel, vorzeichenbehaftete Abweichungen in Pixeln und Prozent des Radius, beobachteter Spitze-Tal-Wert, winkelgewichteter RMS und fehlende Winkelintervalle. Eine gemeinsame Sinus-Kosinus-Anpassung trennt Form bis <code style="color:#22d3bf">form_order</code> und Welligkeit bis <code style="color:#22d3bf">max_order</code>. Die stärkste aufgelöste Harmonische ab Ordnung zwei liefert die Lappenzahl. Welligkeit unter 1 px Spitze-Tal gilt als unaufgelöst. Bei unzureichenden Winkeldaten sind die harmonischen Felder None. Fehlende Intervalle werden nicht interpoliert.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
+<p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
+<p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>
+<p style="margin:2px 0 2px 12px">• Der kanonische Algorithmus (Autor, Jahr) und seine Anwendungen stehen im <b>Familienleitfaden</b> oben.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführbare Beispiele (verifizierte Samples, die diesen Operator wirklich aufrufen)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:roundness_profile">roundness_profile</a> — <code style="color:#22d3bf">py -3.11 examples/roundness_profile.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Typkompatible Folge-Operatoren (nehmen <code style="color:#22d3bf">table</code> als Eingabe)</h3>
+<p>—</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Gleiche Kategorie (<code style="color:#22d3bf">fit</code>)</h3>
+<p><a style="color:#22d3bf" href="opfit:region_perimeter_estimate">region_perimeter_estimate</a> · <a style="color:#22d3bf" href="opfit:fit_circle_geometric">fit_circle_geometric</a> · <a style="color:#22d3bf" href="opfit:fit_curve_principal_axis">fit_curve_principal_axis</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: measure.py — FIT Operator-Registry. Diese Notiz wird von <code style="color:#22d3bf">tools/opdocs.py md</code> erzeugt (nicht von Hand bearbeiten).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

@@ -11,8 +11,8 @@
   "speed",
   "path"
  ],
- "n_ops": 4052,
- "n_notes": 4058,
+ "n_ops": 4053,
+ "n_notes": 4059,
  "notes": {
   "vol_dilate": [
    {
@@ -28431,6 +28431,16 @@
     "in": "mask",
     "out": "measurement",
     "path": "docs/ops/fit/fit/region_perimeter_estimate.md"
+   }
+  ],
+  "roundness_profile": [
+   {
+    "op": "roundness_profile",
+    "dim": "fit",
+    "category": "fit",
+    "in": "keypoints",
+    "out": "table",
+    "path": "docs/ops/fit/fit/roundness_profile.md"
    }
   ],
   "phase_correlation_shift": [

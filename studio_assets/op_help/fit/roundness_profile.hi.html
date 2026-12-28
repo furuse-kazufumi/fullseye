@@ -1,0 +1,21 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">roundness_profile — FIT <code style="color:#22d3bf">fit</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">keypoints</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.roundness_profile(points, *, form_order=3, max_order=8, max_gap_deg=30.0)</code> (implementation को सीधे call करना हो तो <code style="color:#22d3bf">import measure; measure.roundness_profile(points, *, form_order=3, max_order=8, max_gap_deg=30.0)</code>, registry से लेना हो तो <code style="color:#22d3bf">opsfit.get(&quot;roundness_profile&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
+<p>समोच्च बिंदुओं से गोलाई मापें और कोण के अनुसार चिह्न सहित रेडियल विचलन और हार्मोनिक घटक पाएँ।</p>
+<p>इनपुट (N,2) पिक्सेल समोच्च है, क्रम (पंक्ति, स्तंभ) है और हर दिशा में एक त्रिज्या है। ज्यामितीय न्यूनतम-वर्ग वृत्त के कोणीय भार में हर पड़ोसी अंतर <code style="color:#22d3bf">max_gap_deg</code> तक सीमित है। घड़ी की दिशा में क्रमबद्ध कोण, चिह्न सहित विचलन (पिक्सेल और संदर्भ त्रिज्या के प्रतिशत में), देखा गया शिखर-घाटी अंतर, कोण-भारित RMS और गायब कोण अंतराल मिलते हैं। साइन और कोसाइन का संयुक्त फिट <code style="color:#22d3bf">form_order</code> तक आकार और <code style="color:#22d3bf">max_order</code> तक तरंगता देता है। दूसरे क्रम से ऊपर सबसे प्रबल हल किया गया हार्मोनिक लोबों की संख्या देता है। 1 px से कम शिखर-घाटी तरंगता अनिर्धारित है। अपर्याप्त कोण डेटा पर हार्मोनिक फ़ील्ड None हैं। गायब कोणों में इंटरपोलेशन नहीं होता।</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>
+<p style="margin:2px 0 2px 12px">• Sample data catalog (DL URL / license) — 2-D के लिए skimage.data (BSD/public) + synthetic, 3-D के लिए real data sources (Stanford/PDS आदि) के DL URL।</p>
+<p style="margin:2px 0 2px 12px">• Operators का स्रोत और संदर्भ — इस op family के मूल research/methods के स्रोत।</p>
+<p style="margin:2px 0 2px 12px">• Algorithm का मानक स्रोत (लेखक, वर्ष) और उपयोग ऊपर की <b>family usage guide</b> में दिए गए हैं।</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">चलाए जा सकने वाले उदाहरण (verified samples जो सच में यह op call करते हैं)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:roundness_profile">roundness_profile</a> — <code style="color:#22d3bf">py -3.11 examples/roundness_profile.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">वे अगले ops जिनसे type जुड़ता है (<code style="color:#22d3bf">table</code> को input के रूप में लेते हैं)</h3>
+<p>—</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">इसी category के (<code style="color:#22d3bf">fit</code>)</h3>
+<p><a style="color:#22d3bf" href="opfit:region_perimeter_estimate">region_perimeter_estimate</a> · <a style="color:#22d3bf" href="opfit:fit_circle_geometric">fit_circle_geometric</a> · <a style="color:#22d3bf" href="opfit:fit_curve_principal_axis">fit_curve_principal_axis</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: measure.py — FIT operator registry. यह per-op note <code style="color:#22d3bf">tools/opdocs.py md</code> से अपने-आप generate होता है (हाथ से edit न करें)।*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

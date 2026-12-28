@@ -55,7 +55,7 @@ $$s = \sqrt{\frac{S}{n - 3}}$$
 
 ## 同カテゴリ(`fit`)
 
-[region_perimeter_estimate](region_perimeter_estimate.md) · [fit_curve_principal_axis](fit_curve_principal_axis.md)
+[region_perimeter_estimate](region_perimeter_estimate.md) · [roundness_profile](roundness_profile.md) · [fit_curve_principal_axis](fit_curve_principal_axis.md)
 
 ---
 *Provenance: measure.py — FIT operator registry. この per-op ノートは `tools/opdocs.py md` が自動生成(手編集しない)。*

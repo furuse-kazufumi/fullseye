@@ -15,7 +15,7 @@ Fullseye 是一个可解释的经典/几何视觉 Physical-AI 工具包。本台
 
 _Worked examples 的标题与说明只有日文。本版不假装已翻译，只按 id 列出每个示例、它调用的 op(取自 op 笔记中的示例链接；最多 12 个，其余只给个数)以及运行它的命令。说明见日文版目录 `OP_CATALOG.md`。_
 
-### 2-D 图像/信号/几何(528 例)
+### 2-D 图像/信号/几何(529 例)
 
 **workflow**
 - `show_in_windows` — op: `median`, `otsu`, `show_image` `py -3.11 examples/show_in_windows.py`
@@ -86,6 +86,7 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 - `poc_surface_roughness` — op: `profile_params`, `rms`, `surface_filter`, `surface_form_remove`, `surface_params`, `surface_psd`, `surface_synth_psd` `py -3.11 examples/poc_surface_roughness.py`
 - `poc_dic_strain` — op: `axes_frame`, `axes_transform`, `erf`, `piv_cross_correlate`, `plot_series`, `strain_from_displacement`, `text_box`, `ticks` `py -3.11 examples/poc_dic_strain.py`
 - `poc_particle_sizing` — op: `blob_features`, `blob_label`, `blob_overlay`, `blob_region`, `blob_select`, `circularity`, `distance_transform` `py -3.11 examples/poc_particle_sizing.py`
+- `roundness_profile` — op: `roundness_profile` `py -3.11 examples/roundness_profile.py`
 - `poc_crack_width` — op: `distance_transform`, `sk_medial`, `skeleton`, `thinning` `py -3.11 examples/poc_crack_width.py`
 - `poc_fiber_orientation` — op: `dc_structure_texture`, `smooth_funct_1d_gauss`, `sobel_amp`, `sobel_dir` `py -3.11 examples/poc_fiber_orientation.py`
 - `poc_gear_tooth_metrology` — op: `blob_boundaries`, `blob_features`, `blob_label`, `blob_overlay`, `blob_region`, `blob_select_largest`, `gauss_filter`, `polar_trans_image`, `spectrum`, `threshold` `py -3.11 examples/poc_gear_tooth_metrology.py`
@@ -907,9 +908,9 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 
 ## Operators by family(族 → 类别，全部 op)
 
-_共 4058 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`(笔记 = `docs/ops/<族>/<类别>/<op>.md`)。台账族的 op 用 `fs.ledger.<op>` 调用。_
+_共 4059 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`(笔记 = `docs/ops/<族>/<类别>/<op>.md`)。台账族的 op 用 `fs.ledger.<op>` 调用。_
 
-族一览: **2d** 964 · **3d** 423 · **fit** 4 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 787 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
+族一览: **2d** 964 · **3d** 423 · **fit** 5 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 787 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
 
 ### 2d (964 ops / 49 categories)
 
@@ -2548,12 +2549,13 @@ _共 4058 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `sampson_distance` `image2d × image2d → signal` GPU: 无 — 对极约束的 Sampson 距离(一阶几何误差,逐对应)。→ (N,)。 · 示例: `two_view_pose`
 - `triangulate` `image2d × image2d → points` GPU: 无 — DLT 三角化:两视图的对应点 + 投影矩阵 → 3D 点。→ (N,3)。 · 示例: `sfm_recon`
 
-### fit (4 ops / 2 categories)
+### fit (5 ops / 2 categories)
 
-#### fit / fit (3)
+#### fit / fit (4)
 - `fit_circle_geometric` `keypoints → table` GPU: 无 — 用几何最小二乘法对包括短圆弧的（行、列）点拟合圆和半径。 · 示例: `fit_ops_from_knowhow`
 - `fit_curve_principal_axis` `keypoints → table` GPU: 无 — 将倾斜曲边旋转到主轴后拟合多项式 y'=f(x')。 · 示例: `fit_ops_from_knowhow`
 - `region_perimeter_estimate` `mask → measurement` GPU: 无 — 使用明确选择的估计器测量二值区域的周长。 · 示例: `shape_factors_closed_form`
+- `roundness_profile` `keypoints → table` GPU: 无 — 由轮廓点测量圆度，按角度返回带符号的径向偏差及谐波分量。 · 示例: `roundness_profile`
 
 #### fit / registration (1)
 - `phase_correlation_shift` `image2d × image2d → table` GPU: 无 — 用相位限定相关估计两幅图像对齐所需的亚像素平移。 · 示例: `fit_ops_from_knowhow`
@@ -2635,7 +2637,7 @@ _共 4058 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `interp_linear` `signal × signal × signal → signal` GPU: 无 — 对 ``(x, y)`` 样本在查询点 *xq* 处做分段线性插值。 · 示例: `math_metrology`, `poc_thermal_radiometry`
 - `interp_scattered` `points × signal × points → table` GPU: 无 — 由**散乱**样本求 *query* 处的值——传感器网、钻孔、气象。 · 示例: `poc_datacenter_thermal_field`, `poc_multibeam_bathymetry`, `poc_stockpile_volume`
 - `poly_eval` `signal × signal → signal` GPU: 无 — 在 *x* 处求多项式的值(系数按最高次在前)。 · 示例: `math_metrology`, `signal_filter`
-- `poly_fit` `signal × signal → table` GPU: 无 — 最小二乘多项式拟合,并**记录其条件数**。 · 示例: `math_metrology`, `poc_strain_history`, `poc_thermal_radiometry`, `signal_filter`
+- `poly_fit` `signal × signal → table` GPU: 无 — 允许 x 无序或重复，进行最小二乘多项式拟合，并返回条件数。 · 示例: `math_metrology`, `poc_strain_history`, `poc_thermal_radiometry`, `signal_filter`
 - `poly_roots` `signal → roots` GPU: 无 — 多项式的全部根(系数按最高次在前)—— 含复根。 · 示例: `math_metrology`
 
 #### math / linalg (10)

@@ -15,7 +15,7 @@ Fullseye is a Physical-AI toolkit for explainable classical / geometric vision. 
 
 _The titles and descriptions of the worked examples are written in Japanese only. Rather than pass them off as translated, this edition lists each example by its id, the ops it calls (from the example links of the op notes; at most 12, the rest as a count) and the command that runs it. The descriptions are in the Japanese catalogue `OP_CATALOG.md`._
 
-### 2-D image / signal / geometry (528 examples)
+### 2-D image / signal / geometry (529 examples)
 
 **workflow**
 - `show_in_windows` — ops: `median`, `otsu`, `show_image` `py -3.11 examples/show_in_windows.py`
@@ -86,6 +86,7 @@ _The titles and descriptions of the worked examples are written in Japanese only
 - `poc_surface_roughness` — ops: `profile_params`, `rms`, `surface_filter`, `surface_form_remove`, `surface_params`, `surface_psd`, `surface_synth_psd` `py -3.11 examples/poc_surface_roughness.py`
 - `poc_dic_strain` — ops: `axes_frame`, `axes_transform`, `erf`, `piv_cross_correlate`, `plot_series`, `strain_from_displacement`, `text_box`, `ticks` `py -3.11 examples/poc_dic_strain.py`
 - `poc_particle_sizing` — ops: `blob_features`, `blob_label`, `blob_overlay`, `blob_region`, `blob_select`, `circularity`, `distance_transform` `py -3.11 examples/poc_particle_sizing.py`
+- `roundness_profile` — ops: `roundness_profile` `py -3.11 examples/roundness_profile.py`
 - `poc_crack_width` — ops: `distance_transform`, `sk_medial`, `skeleton`, `thinning` `py -3.11 examples/poc_crack_width.py`
 - `poc_fiber_orientation` — ops: `dc_structure_texture`, `smooth_funct_1d_gauss`, `sobel_amp`, `sobel_dir` `py -3.11 examples/poc_fiber_orientation.py`
 - `poc_gear_tooth_metrology` — ops: `blob_boundaries`, `blob_features`, `blob_label`, `blob_overlay`, `blob_region`, `blob_select_largest`, `gauss_filter`, `polar_trans_image`, `spectrum`, `threshold` `py -3.11 examples/poc_gear_tooth_metrology.py`
@@ -907,9 +908,9 @@ Ops that do not fit the one-image pipeline (two images, point sequences, variabl
 
 ## Operators by family (family → category, all ops)
 
-_4058 ops / 66 families in total. The order and the location of the notes are the same as `docs/ops/INDEX.md` (note = `docs/ops/<family>/<category>/<op>.md`). Ops of the ledger families are called as `fs.ledger.<op>`._
+_4059 ops / 66 families in total. The order and the location of the notes are the same as `docs/ops/INDEX.md` (note = `docs/ops/<family>/<category>/<op>.md`). Ops of the ledger families are called as `fs.ledger.<op>`._
 
-Families: **2d** 964 · **3d** 423 · **fit** 4 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 787 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
+Families: **2d** 964 · **3d** 423 · **fit** 5 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 787 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
 
 ### 2d (964 ops / 49 categories)
 
@@ -2548,12 +2549,13 @@ Ops for point clouds, volumes, meshes and depth (`ops3d.OPS3D`). Call them as fu
 - `sampson_distance` `image2d × image2d → signal` GPU: none — The Sampson distance of the epipolar constraint (the first-order geometric error, per correspondence). → (N,). · examples: `two_view_pose`
 - `triangulate` `image2d × image2d → points` GPU: none — DLT triangulation: correspondences from two views plus the projection matrices → 3-D points. → (N,3). · examples: `sfm_recon`
 
-### fit (4 ops / 2 categories)
+### fit (5 ops / 2 categories)
 
-#### fit / fit (3)
+#### fit / fit (4)
 - `fit_circle_geometric` `keypoints → table` GPU: none — Fit a circle and radius to (row, col) points, including short arcs, by geometric least squares. · examples: `fit_ops_from_knowhow`
 - `fit_curve_principal_axis` `keypoints → table` GPU: none — Rotate a slanted curved edge to its principal axis, then fit polynomial y'=f(x'). · examples: `fit_ops_from_knowhow`
 - `region_perimeter_estimate` `mask → measurement` GPU: none — Estimate a binary region's perimeter with a chosen estimator. · examples: `shape_factors_closed_form`
+- `roundness_profile` `keypoints → table` GPU: none — Measure roundness from contour points and return signed radial deviations and harmonics by angle. · examples: `roundness_profile`
 
 #### fit / registration (1)
 - `phase_correlation_shift` `image2d × image2d → table` GPU: none — Estimate the subpixel translation needed to align two images by phase-only correlation. · examples: `fit_ops_from_knowhow`
@@ -2635,7 +2637,7 @@ Math ops that support visual measurement (linear algebra / statistics / interpol
 - `interp_linear` `signal × signal × signal → signal` GPU: none — Piecewise-linear interpolation of ``(x, y)`` samples at query *xq*. · examples: `math_metrology`, `poc_thermal_radiometry`
 - `interp_scattered` `points × signal × points → table` GPU: none — Values at *query* from **scattered** samples — sensor nets, boreholes, weather. · examples: `poc_datacenter_thermal_field`, `poc_multibeam_bathymetry`, `poc_stockpile_volume`
 - `poly_eval` `signal × signal → signal` GPU: none — Evaluate a polynomial (coefficients highest-power-first) at *x*. · examples: `math_metrology`, `signal_filter`
-- `poly_fit` `signal × signal → table` GPU: none — Least-squares polynomial fit with its conditioning **on the record**. · examples: `math_metrology`, `poc_strain_history`, `poc_thermal_radiometry`, `signal_filter`
+- `poly_fit` `signal × signal → table` GPU: none — Fit a polynomial by least squares with unordered or repeated x values and report its condition number. · examples: `math_metrology`, `poc_strain_history`, `poc_thermal_radiometry`, `signal_filter`
 - `poly_roots` `signal → roots` GPU: none — All roots of a polynomial (coefficients highest-power-first) — complex included. · examples: `math_metrology`
 
 #### math / linalg (10)

@@ -1264,6 +1264,13 @@ def _knob_builders():
                                   -7.0 + 12.0 * np.cos(t)]) + noise
         return [points], {"max_iterations": 8}
 
+    def lobed_outline(pool, rng):
+        # 低次と高次を重ね、弧を欠かす / Mix low and high orders and leave an angular gap.
+        theta = np.deg2rad(np.arange(24., 333., 2.))
+        radius = 40.0 + 2.0 * np.cos(3 * theta) + 0.7 * np.sin(5 * theta)
+        points = radius[:, None] * np.c_[np.sin(theta), np.cos(theta)]
+        return [points], {"max_order": 7}
+
     def subpixel_pair(pool, rng):
         # Fourier shifting preserves texture and gives a genuine off-grid peak.
         from scipy.ndimage import fourier_shift
@@ -1412,7 +1419,7 @@ def _knob_builders():
             "slope_to_curvature": bowl_normals, "deflectometry_render": plate,
             "iterate_fixed_point": fixed_point, "mc_sequential_mean": seq_mean,
             "iv_richardson_lucy_until": rl_until, "register_image": ghost_checker,
-            "fit_circle_geometric": short_arc,
+            "fit_circle_geometric": short_arc, "roundness_profile": lobed_outline,
             "phase_correlation_shift": subpixel_pair,
             "contour_features": measured_contours, "contour_select": select_contours, "line_features": segments,
             "gs_features": measure_gaussians, "gs_select": select_gaussians, "gs_remove_floaters": gaussians,

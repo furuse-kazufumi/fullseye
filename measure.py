@@ -5,11 +5,11 @@ from __future__ import annotations
 import numpy as np
 from geometry2d import _coordinate_delta
 from geompred import angle_wrap
-from backend_safe import require_int_param
+from backend_safe import require_int_param, require_positive_finite
 
 __all__ = ["line_profile", "distance", "angle", "profile_stats",
            "region_perimeter_estimate",
-           "fit_line", "fit_circle", "fit_circle_geometric",
+           "fit_line", "fit_circle", "fit_circle_geometric", "roundness_profile",
            "fit_curve_principal_axis", "fit_ellipse", "fit_rectangle2",
            "fit_rectangle2_lsq"]
 
@@ -255,9 +255,15 @@ def fit_circle_geometric(points, *, max_iterations: int = 100,
     ``ValueError`` instead of returning a line-like, effectively infinite
     circle. Non-finite, collinear, or fewer than three points are also rejected.
     """
-    from scipy.optimize import least_squares
     p = _as_points(points, 3, "points")
     initial = fit_circle(p)  # also performs the collinearity check
+    return _refine_circle(p, initial, max_iterations, radius_limit_factor)
+
+
+def _refine_circle(p, initial, max_iterations, radius_limit_factor, weight=None):
+    """幾何距離の円フィットを共用 / Shared geometric fit with optional fixed weights."""
+    from scipy.optimize import least_squares
+
     y, x = p[:, 0], p[:, 1]
     span = float(np.hypot(np.ptp(x), np.ptp(y)))
     if not isinstance(max_iterations, (int, np.integer)) or max_iterations < 1:
@@ -267,7 +273,8 @@ def fit_circle_geometric(points, *, max_iterations: int = 100,
         raise ValueError("radius_limit_factor must be finite and > 1")
 
     def residual(q):
-        return np.hypot(x - q[0], y - q[1]) - q[2]
+        d = np.hypot(x - q[0], y - q[1]) - q[2]
+        return d if weight is None else d * weight
 
     sol = least_squares(residual, [initial["cx"], initial["cy"], initial["r"]],
                         method="lm", max_nfev=int(max_iterations),
@@ -280,6 +287,121 @@ def fit_circle_geometric(points, *, max_iterations: int = 100,
     return {"cy": cy, "cx": cx, "r": radius,
             "rms": float(np.sqrt(np.mean(res * res))),
             "iterations": int(sol.nfev), "converged": bool(sol.success)}
+
+
+def _angular_samples(points, gap_limit):
+    """角度順と角度幅を求める / Sort bearings and assign capped angular quadrature weights."""
+    angle = np.mod(np.degrees(np.arctan2(points[:, 0], points[:, 1])), 360.0) % 360.0
+    order = np.argsort(angle, kind="stable")
+    angle = angle[order]
+    bearings, inverse, counts = np.unique(angle, return_inverse=True, return_counts=True)
+    ends = np.r_[bearings[1:], bearings[0] + 360.0]
+    gaps = ends - bearings
+    spans = np.minimum(gaps, gap_limit)
+    weight = (spans + np.roll(spans, 1)) / 2.0
+    missing = gaps > gap_limit
+    return order, angle, weight[inverse] / counts[inverse], np.column_stack(
+        (bearings[missing], ends[missing]))
+
+
+def roundness_profile(points, *, form_order=3, max_order=8, max_gap_deg=30.0):
+    """輪郭の真円度を測り、角度別の動径偏差と高調波成分を返す。
+
+    入力は画素座標の (N,2) の (行, 列) 点列。完全に同じ点は一度だけ使う。
+    幾何距離の最小二乗円を基準とし、点の密集を補正する角度幅で重み付けする。
+    偏差は外側が正で、角度は右が 0 度、画像上で時計回り。
+    ``form_order`` 以下をうねりより低い形状成分とし、``max_order`` までの
+    残りをうねりとする。うねりの観測点上の山谷差が 1 px 未満なら未分解。
+    欠測角度を補間せず、階数不足や極端な悪条件では高調波の結果を None とする。
+
+    Measure a nearly circular, radially single-valued outline in pixel
+    ``(row, col)`` coordinates. The reference is a geometric least-squares
+    circle, with fixed angular weights computed about an initial geometric
+    circle. Each bearing's weight is half the sum of its adjacent gaps, each
+    capped at ``max_gap_deg`` (finite, in (0, 180]); ties share that weight.
+    The same rule about the final centre weights the profile RMS and fit.
+
+    Returns ``center_rc``, ``radius_px``, ``reference_circle``,
+    ``angle_deg`` (sorted, clockwise from +column), ``deviation_px``
+    (positive outside), ``deviation_pct`` (of radius), ``peak_to_valley_px``
+    (observed max minus min), ``rms_px``, and ``missing_arcs_deg``
+    (open intervals exceeding the gap limit, possibly ending above 360).
+
+    A joint weighted sine/cosine fit on the measured bearings splits into
+    ``form_px`` (DC through ``form_order``), ``waviness_px`` (higher orders
+    through ``max_order``), and ``residual_px`` (unmodelled deviation).
+    Orders must be integers with ``1 <= form_order < max_order``. The indexed
+    ``harmonic_amplitude_px`` includes the absolute DC term at index zero.
+    ``lobe_count`` is the strongest order from 2 up whose individual peak
+    to valley is at least 1 px, or zero. ``waviness_resolved`` requires at
+    least 1 px fitted waviness peak to valley at the measured bearings.
+    If the fit has too few independent samples or relative singular values
+    below 0.001, the harmonic fields (including the lobe count and resolution
+    flag) are None. No values are imputed inside gaps, and unsampled extrema
+    and aliased harmonics cannot be recovered. Noise and outliers can affect
+    both the reference and the measured peak to valley.
+
+    Raises ValueError for malformed or non-finite points, a degenerate or
+    unconverged circle, a sample at its centre, or invalid parameters.
+    """
+    op = "roundness_profile"
+    low = require_int_param(form_order, "form_order", op, minimum=1)
+    high = require_int_param(max_order, "max_order", op, minimum=low + 1)
+    gap_limit = require_positive_finite(max_gap_deg, "max_gap_deg", op)
+    if gap_limit > 180.0:
+        raise ValueError("roundness_profile: max_gap_deg must be in (0, 180]")
+    if np.iscomplexobj(points):
+        raise ValueError("roundness_profile: points must be real")
+    p = np.unique(_as_points(points, 3), axis=0)
+    seed = fit_circle_geometric(p)
+    if not seed["converged"]:
+        raise ValueError("roundness_profile: reference circle did not converge")
+    origin = np.array([seed["cy"], seed["cx"]])
+    scale = seed["r"]
+    local = (p - origin) / scale
+    order, _, weights, _ = _angular_samples(local, gap_limit)
+    # 種円で固定した重みで再当てはめ / Refit using weights fixed about the seed circle.
+    fit = _refine_circle(local[order], {"cy": 0.0, "cx": 0.0, "r": 1.0},
+                         100, 1e6, np.sqrt(weights / weights.mean()))
+    if not fit["converged"]:
+        raise ValueError("roundness_profile: reference circle did not converge")
+    center = np.array([fit["cy"], fit["cx"]])
+    delta = local - center
+    radial = np.hypot(delta[:, 0], delta[:, 1])
+    if radial.min() <= np.finfo(float).eps * fit["r"]:
+        raise ValueError("roundness_profile: bearing is undefined at the fitted centre")
+    order, angle, weights, missing = _angular_samples(delta, gap_limit)
+    radius = fit["r"] * scale
+    deviation = (radial[order] - fit["r"]) * scale
+    result = {"reference_circle": "geometric_least_squares",
+              "center_rc": origin + center * scale, "radius_px": radius,
+              "angle_deg": angle, "deviation_px": deviation,
+              "deviation_pct": deviation / radius * 100.0,
+              "peak_to_valley_px": float(np.ptp(deviation)),
+              "rms_px": float(np.sqrt(np.average(deviation ** 2, weights=weights))),
+              "missing_arcs_deg": missing, "form_px": None, "waviness_px": None,
+              "residual_px": None, "harmonic_amplitude_px": None, "lobe_count": None,
+              "waviness_resolved": None}
+    if 2 * high + 1 > np.unique(angle).size:
+        return result
+    phase = np.deg2rad(angle[:, None]) * np.arange(1, high + 1)
+    design = np.column_stack((np.ones(len(angle)), np.cos(phase), np.sin(phase)))
+    root_weight = np.sqrt(weights)
+    coeffs, _, rank, _ = np.linalg.lstsq(design * root_weight[:, None],
+                                       deviation * root_weight, rcond=0.001)
+    if rank != design.shape[1]:
+        return result
+    cos_coeff, sin_coeff = coeffs[1:high + 1], coeffs[high + 1:]
+    terms = design[:, 1:high + 1] * cos_coeff + design[:, high + 1:] * sin_coeff
+    form = coeffs[0] + terms[:, :low].sum(axis=1)
+    wave = terms[:, low:].sum(axis=1)
+    amplitude = np.r_[abs(coeffs[0]), np.hypot(cos_coeff, sin_coeff)]
+    dominant = 2 + int(np.argmax(amplitude[2:]))
+    result.update(form_px=form, waviness_px=wave, residual_px=deviation - form - wave,
+                  harmonic_amplitude_px=amplitude,
+                  lobe_count=dominant if 2.0 * amplitude[dominant] >= 1.0 else 0,
+                  waviness_resolved=bool(np.ptp(wave) >= 1.0))
+    return result
 
 
 def fit_curve_principal_axis(points, degree: int = 2,

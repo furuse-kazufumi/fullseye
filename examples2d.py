@@ -1047,6 +1047,10 @@ EXAMPLES = [
     {"id": "fit_circle_xld_bore", "task": "analysis", "data": "synthetic",
      "name": "穴の位置と半径を XLD 輪郭から読む(fit_circle_xld)",
      "summary": "新 op `fit_circle_xld`(HALCON fit_circle_contour_xld の Row / Column / Radius)の呼び出し例。被覆率で描いた円板(中心 (50.3, 44.6)、半径 20.5 px)を threshold_sub_pix で輪郭にし、輪郭ごとに幾何距離(既定)と代数法で円を当てる。中心は 0.05 px、半径は 0.15 px 以内で真値に戻る(半径の 0.08 px の偏りは輪郭抽出の側)。60° の短い円弧でも幾何法は半径を 1 px 以内に保つ。"},
+    {"id": "roundness_profile", "task": "metrology", "data": "synthetic",
+     "name": "輪郭の真円度と欠測角度 / Roundness and missing bearings",
+     "summary": "既知の高調波を重ねた輪郭で動径偏差の形状とうねりを検算し、欠測弧を特定する。 "
+                "Check form and waviness against known contour harmonics and identify a missing arc."},
     {"id": "wave_dominant_frequency_grating", "task": "analysis", "data": "synthetic",
      "name": "縞・格子の周期と向きを 1 回で読む(wave_dominant_frequency)",
      "summary": "新 op `wave_dominant_frequency` の呼び出し例。向き θ・周期 p の縞を 4 組描き、2-D FFT の DC 以外の最大の山(Hann 窓 + 対数放物線)から周期を 2 % 以内、向きを 0.3° 以内で読み返す。1 軸の wave_fringe_period は斜めの縞で見かけの周期 p / cosθ(30° で 4.94 px、60° で 16 px)を返すことを並べて示す。"},

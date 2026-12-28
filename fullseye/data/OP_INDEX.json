@@ -1,8 +1,8 @@
 {
- "n_ops": 4052,
+ "n_ops": 4053,
  "tiers": {
   "color": 12,
-  "ledger": 3088,
+  "ledger": 3089,
   "nary": 17,
   "registry": 935
  },
@@ -32762,6 +32762,20 @@
     "image"
    ],
    "gpu_tier": "suitable"
+  },
+  {
+   "name": "roundness_profile",
+   "halcon": "",
+   "in_sort": "keypoints",
+   "out_sort": "table",
+   "category": "fit",
+   "tier": "ledger",
+   "ledger": "opsfit",
+   "dim": "fit",
+   "in_sorts": [
+    "keypoints"
+   ],
+   "gpu_tier": "partial"
   },
   {
    "name": "rs_correct",

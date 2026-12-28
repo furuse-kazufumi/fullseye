@@ -13,7 +13,7 @@ Fullseye は説明可能な古典/幾何ビジョンの Physical-AI ツールキ
 
 ## Worked examples(用途 → 使う op の実例=推奨組合せの手本)
 
-### 2-D 画像/信号/幾何(528 例)
+### 2-D 画像/信号/幾何(529 例)
 
 **workflow**
 - **結果を窓に出して見せる(PNG・途中の段・2 枚を左右に並べる)** — 画像や結果を窓に出し、次の結果で入れ替え、名前と場所をつけた 2 つの窓を左右に並べ、パイプラインの途中の段を見せて、まとめて閉じる。画面の無い所では何も開かず、画像がそのまま渡ることを自己検査する。 `py -3.11 examples/show_in_windows.py`
@@ -84,6 +84,7 @@ Fullseye は説明可能な古典/幾何ビジョンの Physical-AI ツールキ
 - **表面粗さ(同じデータで Sa は合格・Sz は不合格になる標本間隔がある)** — PSD を指定して高さ場を合成するので Sq の真値が解析的に分かる。標本間隔 8 µm で**Sa は -3.5%(合格)なのに Sz は -19.8%(不合格)**。Sz は評価領域を広げると単調に増える = 「どれだけ長く見たか」を測っている。**最も頑健なのは Sa ではなくSq**(予想が外れた。折り返しは 2 次モーメントを保つ)。 `py -3.11 examples/poc_surface_roughness.py`
 - **DIC ひずみ計測(2 度の回転が 600 µε の嘘のひずみを作る)** — 斑点の中心を変形写像で移してから描き直すので、真値が補間を通らず厳密。`piv_cross_correlate` が偏り 0.0002 px / 散らばり 0.0022 px(ゼロ点比 167 倍)で optical flow を 1 桁上回り、明るさ 0.7 倍 +0.15 でも 3.7e-15 px しか動かない。**剛体回転 2 度で微小ひずみが -699 µε(鋼の降伏の 3 割)を返す**——Green-Lagrange は代数的には 0 だが、実測では勾配の誤差が乗って推定器によっては悪化する。だから既定を置いてはいけない。★この PoC の所見は**一度書き直している**(既存の PIV 23 op を見落とした)。 `py -3.11 examples/poc_dic_strain.py`
 - **粒度分布(D50 が合う点は「正確」ではなく打ち消し)** — 撒いた円板の半径が真値なので D10/D50/D90 を厳密に検算できる。面積率を 1.9 → 28.2 % と振ると D50 の誤差は **-4.9 % → +4.5 %** と単調に動き、13.8 % で 0 を横切る —— そこは正確なのではなく、**融合 28 件(大きい側へ)と縁切れ 19 件(小さい側へ)が釣り合った**だけ(塊 140 個中)。★充填率で融合を落とす当たり前の対策は +6.5 % → **-11.3 % と過剰補正**して悪化する。個数基準と面積基準の D50 は同じ画像で 1.66 倍違う。 `py -3.11 examples/poc_particle_sizing.py`
+- **輪郭の真円度と欠測角度 / Roundness and missing bearings** — 既知の高調波を重ねた輪郭で動径偏差の形状とうねりを検算し、欠測弧を特定する。 Check form and waviness against known contour harmonics and identify a missing arc. `py -3.11 examples/roundness_profile.py`
 - **コンクリートのひび割れ幅は 1 画素より細い(数える幅と、積分する幅)** — ★同じマスクから規約 2 通り(2·EDT と 2·EDT−1)で幅がちょうど 0.20 mm 違う —— **測ろうとしている量と同じ大きさ**なので、規約を書かない「幅 0.4 mm」に意味は無い。★★輝度欠損の総量は畳み込みでも画素化でも保存されるので、**積分法は 0.05 mm(0.25 px)まで連続に追える**(偏り -0.15〜+0.05 %)。その保存を 1e-8 の桁で検算する。 `py -3.11 examples/poc_crack_width.py`
 - **繊維の配向分布(角度は 180 度周期。素朴に平均すると 90 度ずれる)** — ★★算術平均は真の平均 177.9 度を **105.6 度**と報告する(誤差 -72.3 度)。0 度と 179 度は同じ向きなのに、数として平均すると打ち消して 90 度へ寄る。2 倍角の円形平均に変えると**同じ画素・同じ構造テンソルのまま誤差 1.4 度**。★真値が 3 通りある(本数基準 / 撒いた長さ基準 / 視野内の長さ基準)。対照群では 3 つの開きが 0.0135 しか無いのに、長い繊維ほど揃う場面にすると 0.0368 に広がり、本数基準と比べて配向度が +4.9 % ずれる。 `py -3.11 examples/poc_fiber_orientation.py`
 - **歯車の歯形(偏心は 1 次、歯は z 次。歯が 1 枚欠けると両方が混ざる)** — 真値はインボリュート曲線の閉形式。★偏心 0.025〜0.200 mm を振ると 1 次振幅は-3.5〜-0.5 % で当たり、24 次成分はほとんど動かない —— 周波数で切り分かる。★★**歯が 1 枚欠けると全周波数に漏れる**: 偏心ゼロの歯車から 1 枚落としただけで1 次振幅が 0.1851 mm 立ち、これは実在する偏心 0.050 mm の 3.7 倍。偏心 0.050 mm の歯車では 0.0483 → 0.2251 mm(**+350 %**)。欠けを先に外さないと偏心の推定が汚れる。 `py -3.11 examples/poc_gear_tooth_metrology.py`
@@ -905,9 +906,9 @@ Fullseye は説明可能な古典/幾何ビジョンの Physical-AI ツールキ
 
 ## Operators by family(族 → カテゴリ、全 op)
 
-_計 4058 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.md` と同じ(ノート = `docs/ops/<族>/<カテゴリ>/<op>.md`)。台帳族の op は `fs.ledger.<op>` で呼ぶ。_
+_計 4059 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.md` と同じ(ノート = `docs/ops/<族>/<カテゴリ>/<op>.md`)。台帳族の op は `fs.ledger.<op>` で呼ぶ。_
 
-族の一覧: **2d** 964 · **3d** 423 · **fit** 4 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 787 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
+族の一覧: **2d** 964 · **3d** 423 · **fit** 5 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 787 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
 
 ### 2d(964 ops / 49 categories)
 
@@ -2546,12 +2547,13 @@ _計 4058 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `sampson_distance` `image2d × image2d → signal` GPU: なし — エピポーラ拘束の Sampson 距離(1 次幾何誤差、各対応)。→ (N,)。 · 例: `two_view_pose`
 - `triangulate` `image2d × image2d → points` GPU: なし — DLT 三角測量: 2 視点の対応点 + 射影行列 → 3D 点。→ (N,3)。 · 例: `sfm_recon`
 
-### fit(4 ops / 2 categories)
+### fit(5 ops / 2 categories)
 
-#### fit / fit(3)
+#### fit / fit(4)
 - `fit_circle_geometric` `keypoints → table` GPU: なし — 短い円弧を含む ``(row, col)`` 点に幾何距離の最小二乗で円と半径を当てはめる。 · 例: `fit_ops_from_knowhow`
 - `fit_curve_principal_axis` `keypoints → table` GPU: なし — 斜めの曲がった縁を主軸へ回してから多項式 ``y'=f(x')`` を当てはめる。 · 例: `fit_ops_from_knowhow`
 - `region_perimeter_estimate` `mask → measurement` GPU: なし — Estimate a binary region's perimeter with an explicit estimator / 推定量を明示して領域の周囲長を測る。 · 例: `shape_factors_closed_form`
+- `roundness_profile` `keypoints → table` GPU: なし — 輪郭の真円度を測り、角度別の動径偏差と高調波成分を返す。 · 例: `roundness_profile`
 
 #### fit / registration(1)
 - `phase_correlation_shift` `image2d × image2d → table` GPU: なし — 2 枚の画像の位置合わせに必要なサブピクセル移動量を位相限定相関で求める。 · 例: `fit_ops_from_knowhow`
@@ -2633,7 +2635,7 @@ _計 4058 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `interp_linear` `signal × signal × signal → signal` GPU: なし — Piecewise-linear interpolation of ``(x, y)`` samples at query *xq*. · 例: `math_metrology`, `poc_thermal_radiometry`
 - `interp_scattered` `points × signal × points → table` GPU: なし — Values at *query* from **scattered** samples — sensor nets, boreholes, weather. · 例: `poc_datacenter_thermal_field`, `poc_multibeam_bathymetry`, `poc_stockpile_volume`
 - `poly_eval` `signal × signal → signal` GPU: なし — Evaluate a polynomial (coefficients highest-power-first) at *x*. · 例: `math_metrology`, `signal_filter`
-- `poly_fit` `signal × signal → table` GPU: なし — Least-squares polynomial fit with its conditioning **on the record**. · 例: `math_metrology`, `poc_strain_history`, `poc_thermal_radiometry`, `signal_filter`
+- `poly_fit` `signal × signal → table` GPU: なし — 多項式の最小二乗当てはめ。順不同や重複した x を受け付け、条件数も返す。 · 例: `math_metrology`, `poc_strain_history`, `poc_thermal_radiometry`, `signal_filter`
 - `poly_roots` `signal → roots` GPU: なし — All roots of a polynomial (coefficients highest-power-first) — complex included. · 例: `math_metrology`
 
 #### math / linalg(10)
