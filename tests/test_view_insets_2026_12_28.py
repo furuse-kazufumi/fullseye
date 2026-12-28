@@ -71,6 +71,16 @@ def test_place_and_size_come_back_with_the_size_of_the_window():
     assert [box.tolist() for _i, _p, box, _t in insets.laid(seen(), LOOK)] == before
 
 
+def test_a_larger_window_brings_them_out_of_the_list():
+    insets = Insets(SIZE)
+    for x in (100, 400):
+        insets.add(target=[x, 200, 40, 30], title="a", blocks=[{"zoom": {}}, {"text": "word\n" * 8}])
+    insets.laid(seen((420, 330), .6), LOOK)
+    assert any(i["listed"] for i in insets.all)
+    insets.laid(seen((1200, 900)), LOOK)
+    assert not any(i["listed"] for i in insets.all) and insets.list_at is None
+
+
 def test_no_text_is_wider_than_its_room():
     for text in ("a verylongwordwithoutanyblankinit x", "合成した面の欠陥の範囲で測定した値", "", "a\nb c"):
         for room in (30, 77, 200):
@@ -404,7 +414,13 @@ def test_two_views_of_one_inset(pane, app):
         app.processEvents()
         factor = pane.insets.laid(pane.layer.view(), pane.layer.look())[0][1].facts["zooms"][0]["factor"]
         x, y, w, h = large.canvas.visible()
-        assert large.canvas.pixel_scale() == pytest.approx(factor) and abs(x + w / 2 - 120) < 1.5 and abs(y + h / 2 - 95) < 1.5
+        scale, port = large.canvas.pixel_scale(), large.canvas.viewport()       # whole pixels, all of the place, and one step more would not fit
+        assert scale >= factor and scale == pytest.approx(round(scale)) and abs(x + w / 2 - 120) < 1.5 and abs(y + h / 2 - 95) < 1.5
+        assert 40 * scale <= port.width() and 30 * scale <= port.height() and (40 * (scale + 1) > port.width() - 8 or 30 * (scale + 1) > port.height() - 8)
+        large.resize(500, 300)
+        app.processEvents()
+        app.processEvents()
+        assert large.canvas.pixel_scale() < scale and 30 * large.canvas.pixel_scale() <= large.canvas.viewport().height()
         assert large.data()[0] is pane.data()[0] and not large.notes.isHidden() and pane.insets.facts()[0]["own_window"]
         place = pane.view()
         large.canvas.zoom(2)                                     # each view has its own zoom

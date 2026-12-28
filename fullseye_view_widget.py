@@ -977,32 +977,38 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     "arrays": picture.item["arrays"], "insets": self.insets, "detail": number}
 
         def look_like(self, pane, number):
-            """Begin with the zoom and the middle that the inset has in *pane*; from then on both go their own ways."""
+            """Begin with the place in the middle, as large as it fits in whole screen pixels, never smaller than the inset in *pane*; from then on both
+            go their own ways."""
             inset = self.insets.all[self.insets.find(number)]
             zoom = next((b["zoom"] for b in inset["blocks"] if "zoom" in b), None)
             made = self.insets.panel(dict(inset, folded=False), pane.layer.view(), pane.layer.look())
             if zoom is not None:
-                (x, y, w, h), first = zoom["area"], made.facts["zooms"][0]
-                self._aim = first["factor"] / first["mean_of"], (x + w / 2, y + h / 2)
+                first = made.facts["zooms"][0]
+                self._aim = zoom["area"], first["factor"] / first["mean_of"]
             elif inset["target"] is not None:
                 x0, y0, x1, y1 = fullseye_view_insets_model.target_box(inset["target"])
-                self._aim = pane.canvas.pixel_scale(), ((x0 + x1) / 2, (y0 + y1) / 2)
+                self._aim = (x0, y0, x1 - x0, y1 - y0), 1 / 64
             self.take_aim()
 
         def take_aim(self):
-            """The window has got its size, or another one: the same place in the middle, until somebody changes the view."""
+            """The window has got its size, or another one: the same place in the middle and as large as it fits, until somebody changes the view."""
             if self._aim is not None and self.canvas.picture is not None:
-                aim, self._aim = self._aim, None
-                self.canvas._set_scale(aim[0])
-                self.canvas.centerOn(*aim[1])
+                (x, y, w, h), least = self._aim
+                for _ in range(2):                               # the scroll bars that come with the zoom take some of the room
+                    size, ratio = self.canvas.viewport().size(), self.canvas.devicePixelRatioF()
+                    fits = min((size.width() - 8) * ratio / w, (size.height() - 8) * ratio / h)
+                    self._aimed = max(least, min(64, math.floor(fits)) if fits >= 1 else 1 / math.ceil(1 / max(fits, 1 / 64)))
+                    self.canvas._set_scale(self._aimed)
+                self.canvas.centerOn(x + w / 2, y + h / 2)
                 self.canvas._changed()
-                self._aim = aim
+
+        _aimed = 0.0
 
         def resizeEvent(self, event):
             super().resizeEvent(event)
             self.notes.fit()
             if self._aim is not None:
-                if abs(self.canvas.pixel_scale() - self._aim[0]) < 1e-6 * self._aim[0]:
+                if abs(self.canvas.pixel_scale() - self._aimed) < 1e-6 * self._aimed:
                     QtCore.QTimer.singleShot(0, self, self.take_aim)       # when the picture has its size, too
                 else:
                     self._aim = None

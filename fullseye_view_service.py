@@ -1675,7 +1675,10 @@ def serve(endpoint):
             """The title begins with what the person can say to the agent: the client, the number and the name."""
             self.name = name
             self.setWindowTitle(self.called().replace("[*]", "[*][*]"))   # "[*]" alone is a sign of its own for Qt
-            words = "[%s] W%d: %s" % (self.conversation.name, self.number, name if len(name) <= 24 else name[:23] + "…")
+            if getattr(self.pane, "detail", None) is not None:   # "inset 1" alone says little: with the title of the small window
+                name = window_words({"name": name, "shows": self.what})
+            most = 24 if name == self.name else 48
+            words = "[%s] W%d: %s" % (self.conversation.name, self.number, name if len(name) <= most else name[:most - 1] + "…")
             self.badge.setText('<span style="color:%s">&#9679;</span> %s' % (self.conversation.color, html.escape(words)))
 
         def words(self):

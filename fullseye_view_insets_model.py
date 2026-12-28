@@ -261,7 +261,8 @@ def panel(inset, view, look, titled=None, width=None):
         else:
             wants.append(value.size[0] if kind == "scene" else value.shape[1] / ratio)
     if inset.get("source") and blocks:
-        wants.append(min(220, measure(tr("from %s") % inset["source"], small)))      # it may take more lines: the numbers count
+        if max(wants) < 150:                                     # it may take more lines: beside an enlarged place no empty bands for its sake
+            wants.append(min(220, measure(tr("from %s") % inset["source"], small)))
     width = max(60, min(room, max(max(wants), asked - 2 * PAD if asked else 0)))
     width = math.ceil(width * ratio) / ratio
 
@@ -688,6 +689,13 @@ class Insets:
         elif self.window != view.size:                           # who still stands well stays, so everything is as before when the size comes back
             self.window = view.size
             self.settle(view, look, self.troubled(view, look))
+            left = sum(i["listed"] for i in self.all)
+            if left:                                             # is there room for more of them when all may move?
+                before, list_at = self.all, self.list_at
+                self.all = list(before)
+                self.settle(view, look)
+                if sum(i["listed"] for i in self.all) >= left:
+                    self.all, self.list_at = before, list_at
         done = []
         for inset in list(self.all):
             if inset["listed"] or inset["spot"] is None:
