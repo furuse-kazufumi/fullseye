@@ -269,6 +269,53 @@ def _scan_flat(model, field, step: int):
     return best
 
 
+def _coarse_candidates(model, field, rows, cols):
+    """粗探索を行優先で採点する。 / Score the coarse grid in raster order."""
+    gx, gy, mag, normalised = _field_parts(field)
+    pts, grad = model["pts"], model["grad"]
+    top, left = rows.start, cols.start
+    height, width = mag.shape
+    count = len(rows) * len(cols)
+    if (count < 32 or pts.ndim != 2 or pts.shape[1] != 2 or pts.dtype.kind != "i"
+            or len(pts) < 3 or grad.dtype != np.float64 or grad.shape != pts.shape
+            or pts[:, 0].min() < 0 or pts[:, 1].min() < 0
+            or pts[:, 0].max() >= height - len(rows) + 1
+            or pts[:, 1].max() >= width - len(cols) + 1
+            or not np.isfinite(grad).all() or not np.isfinite(mag).all()):
+        return [(_score_at(model, gy, gx, mag, r, c, normalised=normalised), r, c)
+                for r in rows for c in cols]
+
+    contrast = float(model.get("min_contrast", 0.0))
+    metric = _check_metric(model.get("metric", "use_polarity"), "shape model scoring")
+    batch = max(1, min(65536, mag.size) // len(pts))
+    candidates = []
+    for start in range(0, count, batch):
+        indices = np.arange(start, min(count, start + batch))
+        r, c = np.divmod(indices, len(cols))
+        yy = r[:, None] + pts[:, 0]
+        xx = c[:, None] + pts[:, 1]
+        gy_values, gx_values = gy[yy, xx], gx[yy, xx]
+        if not normalised or contrast > 0.0:
+            strengths = mag[yy, xx]
+        if not normalised:
+            scale = strengths + 1e-9
+            gy_values /= scale
+            gx_values /= scale
+        dots = gy_values * grad[:, 0] + gx_values * grad[:, 1]
+        if contrast > 0.0:
+            dots = np.where(strengths >= contrast, dots, 0.0)
+        # 点順と加算順を保つ。 / Keep the point and summation order of the scalar scorer.
+        if metric == "ignore_local_polarity":
+            np.abs(dots, out=dots)
+        scores = dots.sum(axis=1) / len(pts)
+        if metric == "ignore_global_polarity":
+            np.abs(scores, out=scores)
+        elif metric == "use_polarity":
+            scores = np.where(scores > 0.0, scores, 0.0)
+        candidates.extend(zip(scores.tolist(), (r + top).tolist(), (c + left).tolist()))
+    return candidates
+
+
 def _search_with_pyramid(models, pyr, fields, n_cand: int = 12, _trace=None):
     """モデル階層と画像階層を突き合わせ、最良の (score, row, col) を返す。
 
@@ -278,13 +325,10 @@ def _search_with_pyramid(models, pyr, fields, n_cand: int = 12, _trace=None):
     """
     top = len(models) - 1
     mh, mw = models[top]["shape"]
-    gxT, gyT, magT, normT = _field_parts(fields[top])
     Ht, Wt = pyr[top].shape
-    cand = []
-    for r0 in range(mh // 2, max(mh // 2 + 1, Ht - mh // 2)):
-        for c0 in range(mw // 2, max(mw // 2 + 1, Wt - mw // 2)):
-            cand.append((_score_at(models[top], gyT, gxT, magT, r0, c0,
-                                   normalised=normT), r0, c0))
+    rows = range(mh // 2, max(mh // 2 + 1, Ht - mh // 2))
+    cols = range(mw // 2, max(mw // 2 + 1, Wt - mw // 2))
+    cand = _coarse_candidates(models[top], fields[top], rows, cols)
     if not cand:
         return None
     cand.sort(key=lambda z: -z[0])
