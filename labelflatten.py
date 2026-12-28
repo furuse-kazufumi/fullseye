@@ -1289,6 +1289,8 @@ def cone_flatten(image, K, apex_mm, axis_dir_mm, half_angle_deg, *, mm_per_px, s
     p0, p1 = (math.radians(float(v)) for v in phi_range_deg)
     if not p1 > p0 or p1 - p0 > 2 * math.pi:
         raise ValueError("%s: phi_range_deg must increase and span at most 360 degrees" % op)
+    whole = 2 * math.pi * round((p0 + p1) / (4 * math.pi))              # 330 to 390 degrees are -30 to 30: the same upright picture
+    p0, p1 = p0 - whole, p1 - whole
     sa = math.sin(al)
     psi0, psi1 = p0 * sa, p1 * sa                                       # the sector's angles in the flat
     corners = [(rr * math.sin(ps), up * rr * math.cos(ps)) for rr in (r0, r1) for ps in np.linspace(psi0, psi1, 33)]
@@ -1301,6 +1303,7 @@ def cone_flatten(image, K, apex_mm, axis_dir_mm, half_angle_deg, *, mm_per_px, s
     Y, X = np.meshgrid(y, x, indexing="ij")
     rho = np.hypot(X, Y)
     psi = np.arctan2(X, up * Y)
+    psi += 2 * math.pi * np.round((0.5 * (psi0 + psi1) - psi) / (2 * math.pi))      # the turn that the sector lies in
     phi = psi / sa
     out_sector = (rho < r0) | (rho > r1) | (psi < psi0) | (psi > psi1)
     ax = rho * math.cos(al)
@@ -1316,7 +1319,7 @@ def cone_flatten(image, K, apex_mm, axis_dir_mm, half_angle_deg, *, mm_per_px, s
     notes += _detail_note(samp, flags, pitch, detail, mo)
     if dist is None:
         notes.append("no lens distortion given: lengths near the photo's corners are off by what the lens bends")
-    return {"image": out, "x_mm": x, "y_mm": y, "rho_mm": rho, "phi_deg": np.degrees(phi), "obliquity_deg": obl,
+    return {"image": out, "x_mm": x, "y_mm": y, "rho_mm": rho, "phi_deg": np.degrees(phi + whole), "obliquity_deg": obl,
             "image_px_per_flat_px": samp, "photo_px_per_mm": samp / pitch, "flags": flags,
             "image_rc": np.stack([v, u]), "notes": notes,
             "checked": ["cone with half angle %.3f degrees, %g mm per flat pixel" % (math.degrees(al), pitch)]}
@@ -1483,8 +1486,9 @@ def cylinder_stitch(flats, turns_deg, *, max_shift_px=1.5, search_deg=8.0):
     flg = np.full((nb, H, arc.size), 3, np.uint8)
     rounded = np.zeros((nb, arc.size))                                      # the join takes whole columns
     for i, (f, tdeg) in enumerate(zip(flats, turns)):
-        a_cam = (arc + R * math.radians(float(tdeg)) + circ / 2) % circ - circ / 2
         fa = np.asarray(f["arc_mm"])
+        a_cam = arc + R * math.radians(float(tdeg))
+        a_cam += circ * np.round((0.5 * (fa[0] + fa[-1]) - a_cam) / circ)      # the turn that this picture's angles are in
         j = np.round((a_cam - fa[0]) / pitch).astype(np.int64)
         rounded[i] = j - (a_cam - fa[0]) / pitch
         ok = (j >= 0) & (j < fa.size)

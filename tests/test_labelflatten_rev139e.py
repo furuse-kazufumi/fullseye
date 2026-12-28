@@ -286,3 +286,27 @@ def test_11_points_beyond_the_fold_are_still_refused():
     ed = tangent((200, 0, 260), (0, 1, 0), 20.0, K, np.linspace(-40, 40, 9))
     with pytest.raises(ValueError, match="distortion"):
         lf.cylinder_from_edges(ed, K, 20.0, dist=(-0.5, 0, 0, 0))              # nothing bends further out than 0.54
+
+
+# ---- 10. the same angles written another way ------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("lo,hi,turn", [(-30, 30, 360), (-55, 20, -720)])
+def test_10_angles_a_whole_turn_on_are_the_same(lo, hi, turn):
+    K, rng = cam(900, 500, 600), np.random.default_rng(1)
+    photo = rng.random((500, 600))
+    kw = dict(mm_per_px=0.7, slant_range_mm=(60, 110))
+    a, b = (lf.cone_flatten(photo, K, (0, -60, 280), (0, 1, 0), 35.0, phi_range_deg=(lo + t, hi + t), **kw) for t in (0, turn))
+    assert np.array_equal(a["flags"], b["flags"]) and np.nanmax(np.abs(a["image"] - b["image"])) < 1e-8
+    assert b["phi_deg"] == pytest.approx(a["phi_deg"] + turn, abs=1e-8)
+    pics = [[lf.cylinder_flatten(photo, K, (0, 0, 260), (0, 1, 0), 30.0, mm_per_px=0.7, s_range_mm=(-15, 15),
+                                 phi_range_deg=(lo - 25 + t, hi + 25 + t)) for _ in range(4)] for t in (0, turn)]
+    a, b = (lf.cylinder_stitch(p, (0, 90, 180, 270)) for p in pics)
+    assert (a["source"] >= 0).mean() > 0.95 and (a["source"] == b["source"]).mean() > 0.98
+
+
+def test_10_a_sector_past_half_a_turn_of_the_flat_picture():
+    """A wide cone's picture spans more than 180 degrees: the far end was taken for the near one."""
+    K = cam(900, 600, 600)
+    f = lf.cone_flatten(np.ones((600, 600)), K, (0, 0, 150), (0, 0.2, 1), 75.0, mm_per_px=1.0, slant_range_mm=(20, 40), phi_range_deg=(20, 330))
+    seen = f["phi_deg"][(f["rho_mm"] > 20) & (f["rho_mm"] < 40)]
+    assert seen.max() > 320 and seen.min() < 25
