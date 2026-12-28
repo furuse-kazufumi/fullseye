@@ -75,6 +75,32 @@ def test_one_contour_crosses_a_complete_cell_when_there_is_a_gap():
     assert len(isolines(draw(chart)[1])) == 1
 
 
+def test_contour_ends_at_the_edge_of_a_complete_cell():
+    chart = plot({"C1": [1, 2, np.nan, 6], "C2": [3, 7, 5, 8]}, "contour")
+    view, scene = draw(from_item(pack(chart)))
+    lines = isolines(scene)
+    assert len(lines) == len(chart.fig["levels"])
+    left, top, width, height = view.frame["panels"][0]["box"]
+    for level, line in zip(chart.fig["levels"], lines):
+        assert np.isfinite(line).all()
+        u, v = (line[:, 0] - left) / width, (line[:, 1] - top) / (height / 3)
+        assert np.all((v >= 0) & (v <= 1 + 1e-12))
+        np.testing.assert_allclose(1 + 2 * u + v + 3 * u * v, level, atol=1e-12)
+        assert any(np.isclose(v[[0, -1]], 1))
+
+
+def test_contour_draws_separate_lines_on_both_sides_of_a_gap():
+    z = [[0, 1], [0, 1], [np.nan, np.nan], [0, 1], [0, 1]]
+    view, scene = draw(plot(z, "contour", levels=[0.5]))
+    upper, lower = isolines(scene)
+    left, top, width, height = view.frame["panels"][0]["box"]
+    for line, ends in ((upper, [0, 0.25]), (lower, [0.75, 1])):
+        np.testing.assert_allclose(line[:, 0], left + width / 2)
+        v = (line[:, 1] - top) / height
+        np.testing.assert_allclose(sorted(v[[0, -1]]), ends, atol=1e-12)
+        assert v.min() >= ends[0] - 1e-12 and v.max() <= ends[1] + 1e-12
+
+
 @pytest.mark.parametrize(("lang", "row_total"), list(zip(LANGUAGES, (
     "sum of each row", "各行の合計", "各行合计", "每橫列合計", "각 행 합계", "Summe jeder Zeile", "somme de chaque ligne",
 ))))

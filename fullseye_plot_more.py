@@ -1050,10 +1050,12 @@ def _contour_lines(z, level, fine=1):
             two = ((T, R), (B, L)) if (kind == 5) == bool(middle) else ((L, T), (R, B))
         else:
             two = pairs[kind]
+        # 補間には辺を結んだセルを使う。 / Interpolate in the cell that joined the edges.
+        cell = i, j
         for p, q in two:
             p, q = edge(i, j, p), edge(i, j, q)
-            links.setdefault(p, []).append(q)
-            links.setdefault(q, []).append(p)
+            links.setdefault(p, []).append((q, cell))
+            links.setdefault(q, []).append((p, cell))
 
     def point(e):
         side, (i, j) = e % 2, divmod(e // 2, columns)
@@ -1064,27 +1066,28 @@ def _contour_lines(z, level, fine=1):
     for start in [e for e, to in links.items() if len(to) == 1] + list(links):       # open lines from their ends, then the closed ones
         if start in used:
             continue
-        line, at = [start], start
+        line, at = [(start, None)], start
         used.add(start)
         while True:
-            onward = next((e for e in links[at] if e not in used), None)
+            onward = next(((e, cell) for e, cell in links[at] if e not in used), None)
             if onward is None:
                 break
             line.append(onward)
-            used.add(onward)
-            at = onward
+            at, _ = onward
+            used.add(at)
         if len(links[start]) == 2 and len(line) > 2:
-            line.append(start)
-        points = np.array([point(e) for e in line])
+            line.append(next(link for link in links[at] if link[0] == start))
+        points = np.array([point(e) for e, _ in line])
         if fine > 1:
-            points = np.concatenate([points[:1], *(_bend(z, level, p, q, fine) for p, q in zip(points[:-1], points[1:]))])
+            points = np.concatenate([points[:1], *(
+                _bend(z, level, cell, p, q, fine) for (_, cell), p, q in zip(line[1:], points[:-1], points[1:]))])
         out.append(points)
     return out
 
 
-def _bend(z, level, p, q, fine):
-    """The curve of the bilinear field from *p* to *q*, two places on the border of one cell: *fine* points, the last one is *q*."""
-    j, i = (min(max(0, math.floor(m)), n - 2) for m, n in zip((p + q) / 2, z.shape[::-1]))
+def _bend(z, level, cell, p, q, fine):
+    """セル内の双線形等値線を細分する。 / Sample the bilinear isoline in *cell* up to and including *q*."""
+    i, j = cell
     a, b, d, c = _level_offsets(z[i:i + 2, j:j + 2], level).ravel()
     k = a + c - b - d
     u, v = (p + (q - p) * (np.arange(1, fine + 1) / fine)[:, None] - (j, i)).T
