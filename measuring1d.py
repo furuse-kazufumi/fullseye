@@ -536,11 +536,12 @@ class _WidthReason(IntEnum):
     HIDDEN = 3
     BORDER = 4
     DIRECTION = 5
-    OUTLIER = 6
+    EDGE_DISCONTINUITY = 6
     BLUR = 7
     DIP = 8
     SHADING = 9
     CROSSING = 10
+    TIGHT_BEND = 11
 
 
 _WIDTH_SAMPLE = 0.25
@@ -548,6 +549,8 @@ _WIDTH_TRACK_STEP = 1.25
 _WIDTH_EDGE_SMOOTH = 0.65
 _WIDTH_BLUR_RATIO = 3.2
 _WIDTH_LOCALIZATION_LIMIT = 1.0
+_WIDTH_EXTREMUM_SPAN = 2.0
+_WIDTH_EXTREMUM_RANGE = 1.0
 
 
 def _width_noise(im):
@@ -604,6 +607,8 @@ def _width_candidates(raw, missing, offsets, polarity, min_contrast, noise, *, a
     available = inside & (k >= first[:, None] + 6) & (k <= last[:, None] - 6)
     strength = np.full(n, -np.inf)
     reachable = np.full(n, 3.)
+    blocked_left = np.zeros(n, bool)
+    blocked_right = np.zeros(n, bool)
     pair = np.full((n, 2), np.nan)
     sigma = np.full(n, np.nan)
     quality = np.zeros(n)
@@ -624,6 +629,9 @@ def _width_candidates(raw, missing, offsets, polarity, min_contrast, noise, *, a
         if anchor is not None:
             left_ok &= np.abs(offsets[1:-1] - anchor[:, :1]) <= 1.25
             right_ok &= np.abs(offsets[1:-1] - anchor[:, 1:]) <= 1.25
+        has_left, has_right = left_ok.any(axis=1), right_ok.any(axis=1)
+        blocked_left |= has_right & ~has_left
+        blocked_right |= has_left & ~has_right
         scale = np.maximum(np.ptp(sm, axis=1), min_contrast)[:, None]
         left_score = np.where(left_ok, (lg / scale * step)[:, 1:-1], -np.inf)
         right_score = np.where(right_ok, (-rg / scale * step)[:, 1:-1], -np.inf)
@@ -686,8 +694,10 @@ def _width_candidates(raw, missing, offsets, polarity, min_contrast, noise, *, a
     reason = np.full(n, _WidthReason.NO_EDGE, dtype=np.uint8)
     bad = ~np.isfinite(strength)
     # 観測範囲が片方で途切れたときはその理由を使う / Carry through the reason for a truncated section.
-    missing_left = np.where(-offsets[first] < reachable, missing[row, np.maximum(first - 1, 0)], 0)
-    missing_right = np.where(offsets[last] < reachable, missing[row, np.minimum(last + 1, size - 1)], 0)
+    missing_left = np.where(blocked_left | (-offsets[first] < reachable),
+                            missing[row, np.maximum(first - 1, 0)], 0)
+    missing_right = np.where(blocked_right | (offsets[last] < reachable),
+                             missing[row, np.minimum(last + 1, size - 1)], 0)
     incomplete = np.maximum(missing_left, missing_right)
     reason[bad & (incomplete > 0)] = incomplete[bad & (incomplete > 0)]
     reason[~bad] = _WidthReason.VALID
@@ -1049,52 +1059,183 @@ def _width_normal_correction(gradients, point, normal, tangent, pair):
     return float(np.clip(-(angles @ rotation) / max(rotation @ rotation, 0.5), -0.5, 0.5))
 
 
-def _width_discontinuities(distance, edges, jitter):
-    """急変を伴う局所的な幅の逸脱 / Find width excursions accompanied by edge discontinuities."""
-    widths = edges[:, 1] - edges[:, 0]
-    valid = np.isfinite(widths)
-    jumps = np.zeros(len(distance), bool)
-    outliers = jumps.copy()
-    nearest = np.flatnonzero(valid)
-    following = nearest[1:]
-    previous = nearest[:-1]
-    spacing = distance[following] - distance[previous]
-    change = edges[following] - edges[previous]
-    diff = np.abs(change)
-    large = np.max(diff, axis=1) > 1.0 + 0.8 * spacing + 2 * np.maximum(jitter[following], jitter[previous])
-    if not large.any():
-        return outliers
-    jumps[following[large]] = True
-    jumps[previous[large]] = True
-    # 片縁の飛びと復帰で挟まれた区間 / Opposite jumps of the same edge bracket a suspect run.
-    one_side = large & (np.min(diff, axis=1) < 0.65) & (spacing <= 4.0)
-    boundaries = np.flatnonzero(one_side)
-    for a, b in zip(boundaries[:-1], boundaries[1:]):
-        if np.min(change[a] * change[b]) >= 0 or np.max(np.abs(change[a] + change[b])) > 1.0:
+def _width_jump_positions(d, track, jitter):
+    """各縁の急変位置 / Locate rapid motion on either edge of the fixed track."""
+    edges = track.initial
+    motion = np.abs(np.diff(edges, axis=0))
+    jumps = np.zeros(len(motion), bool)
+    for span in range(1, min(6, len(d))):
+        before = np.arange(len(d) - span)
+        after = before + span
+        past = np.maximum(before - span, 0)
+        future = np.minimum(after + span, len(d) - 1)
+        change = np.abs(edges[after] - edges[before])
+        shoulder = np.fmax(np.abs(edges[before] - edges[past]), np.abs(edges[future] - edges[after]))
+        slack = np.maximum(jitter[before], jitter[after])[:, None]
+        span_px = d[after] - d[before]
+        spread = np.fmax(track.sigma[before], track.sigma[after])
+        floor = 1.13 + np.minimum(0.34 * span_px, 0.87)
+        optical = span_px <= 1.5 + 3 * spread
+        abrupt = optical[:, None] & (change > floor[:, None] + 2 * slack) & (change > 1.35 * shoulder + 0.2)
+        starts, side = np.nonzero(abrupt)
+        if not len(starts):
             continue
-        outliers[following[a]:previous[b] + 1] = True
-    reach = 0.9 * np.maximum(8.0, widths)
-    lo = np.searchsorted(distance, distance - reach)
-    hi = np.searchsorted(distance, distance + reach, side="right")
-    for i in np.flatnonzero(valid & ~outliers):
-        if not jumps[lo[i]:hi[i]].any():
+        # 複数区間に広がった変化は最も大きく動いた位置に置く / Centre a spread-out jump on the largest motion.
+        positions = starts[:, None] + np.arange(span)
+        observed = motion[positions, side[:, None]]
+        complete = np.isfinite(observed).all(axis=1)
+        peak = np.argmax(observed[complete], axis=1)
+        jumps[starts[complete] + peak] = True
+    return np.flatnonzero(jumps)
+
+
+def _width_jump_centers(d, i, offsets, raw, track):
+    """跳びの途中の輝度で縦位置を測る / Centre a jump on the longitudinal intensity transition."""
+    centers = (d[i] + d[i + 1]) / 2
+    confirmed = np.zeros(len(i), bool)
+    for j, at in enumerate(i):
+        # 縁の選択が切り替わる位置は、段差の真上とは限らない / Edge selection can switch off-centre in blur.
+        pair = track.initial[at:at + 2]
+        motion = pair[1] - pair[0]
+        side = np.argmax(np.abs(motion))
+        spread = np.fmax(track.sigma[at], track.sigma[at + 1])
+        # 短い往復で肩が混じっても、大きな縁の移動は残す / Keep resolved motion even when a short excursion blends the shoulders.
+        confirmed[j] = abs(motion[side]) >= 2 * spread
+        sample = (pair[:, side].mean() - offsets[0]) / _WIDTH_SAMPLE
+        k = int(sample)
+        reach = 1.5 + 2.5 * spread
+        lo, hi = np.searchsorted(d, [centers[j] - reach, centers[j] + reach])
+        values = raw[lo:hi, k] + (sample - k) * (raw[lo:hi, k + 1] - raw[lo:hi, k])
+        if len(values) < 3 or not np.isfinite(values[[0, -1]]).all():
             continue
-        near = np.arange(lo[i], hi[i])
-        delta = distance[near] - distance[i]
-        outside = max(2.0, 0.25 * widths[i])
-        before = near[(delta < -outside) & valid[near]]
-        after = near[(delta > outside) & valid[near]]
-        if before.size and after.size:
-            reference = np.array([np.median(widths[before]), np.median(widths[after])])
-            error = widths[i] - reference
-            if error[0] * error[1] > 0 and np.all(np.abs(error) > np.maximum(2.0, 0.16 * reference) + 2 * jitter[i]):
-                outliers[i] = True
-        if jumps[i] and not outliers[i]:
-            # 片縁だけの飛び / A jump of just one side is evidence of another structure.
-            other = near[valid[near] & (np.abs(delta) <= 2.0)]
-            changes = np.sort(np.abs(edges[other] - edges[i]), axis=1)
-            outliers[i] = np.any((changes[:, 0] < 0.65) & (changes[:, 1] > 2.0 + 2 * jitter[i]))
-    return outliers
+        direction = np.sign(motion[side]) * (2 * side - 1) * track.signs[at]
+        change = direction * (values[-1] - values[0])
+        scale = np.ptp(track.profile[at][np.isfinite(track.profile[at])])
+        if change <= max(0.25 * scale, 5 * max(track.noise[at], track.noise[at + 1])):
+            continue
+        confirmed[j] = True
+        signed = (values - (values[0] + values[-1]) / 2) * direction
+        crossings = np.flatnonzero((signed[:-1] <= 0) & (signed[1:] > 0))
+        if crossings.size:
+            k = crossings[np.argmax(signed[crossings + 1] - signed[crossings])]
+            fraction = -signed[k] / (signed[k + 1] - signed[k])
+            centers[j] = d[lo + k] + fraction * (d[lo + k + 1] - d[lo + k])
+    return centers, confirmed
+
+
+def _width_excursion_evidence(offsets, track, i, lag, direction):
+    """縁の変位を局所コントラストで裏付ける / Corroborate edge motion with local image contrast."""
+    edge = track.edges[i]
+    shoulder = (track.edges[i - lag] + track.edges[i + lag]) / 2
+    middle = (edge + shoulder) / 2
+    outside = np.array([-1, 1])
+    spread = track.sigma[i, None]
+    inward = np.minimum(2.4 * spread, 0.36 * (edge[:, 1:] - edge[:, :1]))
+    probe = np.stack((middle + outside * (1.2 + 2.4 * spread), middle, middle - outside * inward), axis=-1)
+    columns = np.broadcast_to((probe - offsets[0]) / _WIDTH_SAMPLE, (3,) + probe.shape)
+    rows = i + np.arange(-1, 2)[:, None] * lag
+    rows = np.broadcast_to(rows[..., None, None], columns.shape)
+    values = ndimage.map_coordinates(track.profile, [rows, columns], order=1)
+    ground, at_edge, inside = np.moveaxis(values, -1, 0)
+    contrast = inside - ground
+    noise = track.noise[i, None]
+    normalized = np.divide(at_edge - ground, contrast, out=np.full_like(contrast, np.nan),
+                           where=contrast * track.signs[i, None] > 4 * noise)
+    before, during, after = normalized
+    evidence = ((before + after) / 2 - during) * direction * -outside
+    weakest = np.abs(contrast).min(axis=0)
+    uncertainty = np.divide(2.2 * noise, weakest, out=np.full_like(weakest, np.inf), where=weakest > 4 * noise)
+    return evidence, np.maximum(0.05, uncertainty)
+
+
+def _width_short_excursions(d, offsets, track, jitter):
+    """ぼけで重なる二つの急変 / Find short excursions whose two steps have blended."""
+    if len(d) < 5:
+        return np.empty(0, dtype=int)
+    i = np.arange(len(d))
+    reach = 1.0 + 1.8 * np.nan_to_num(track.sigma, nan=0.)
+    lag = np.minimum(len(d), np.ceil(reach / (d[1] - d[0]))).astype(int)
+    interior = (i >= 2 * lag) & (i + 2 * lag < len(d))
+    i, lag = i[interior], lag[interior]
+    far_l, near_l, mid, near_r, far_r = track.edges[i + lag * np.arange(-2, 3)[:, None]]
+    left, right = mid - near_l, mid - near_r
+    motion = np.where(left * right > 0, np.minimum(np.abs(left), np.abs(right)), 0.)
+    drift = np.maximum(np.abs(near_l - far_l), np.abs(near_r - far_r))
+    slack = jitter[i, None]
+    settled = (drift <= 0.25 + 0.55 * motion + slack)
+    signal = np.where(settled, motion, 0.)
+    both = ((left[:, 0] * left[:, 1] < 0) & np.all(signal > 0.28, axis=1)
+            & (signal.sum(axis=1) > 0.85 + 2.1 * jitter[i]))
+    one = signal > 0.68 + 2.2 * slack
+    j = np.flatnonzero(both | one.any(axis=1))
+    if not j.size:
+        return i[j]
+    evidence, uncertainty = _width_excursion_evidence(offsets, track, i[j], lag[j], np.sign(left[j]))
+    paired = both[j] & (evidence > uncertainty).all(axis=1)
+    single = (one[j] & (evidence > np.maximum(0.085, 1.25 * uncertainty))).any(axis=1)
+    return i[j[paired | single]]
+
+
+def _width_discontinuities(d, stations, offsets, raw, track, jitter):
+    """両縁の急変の影響範囲 / Transfer the optical footprint of a jump to the requested stations."""
+    i = _width_jump_positions(d, track, jitter)
+    optical_center, confirmed = _width_jump_centers(d, i, offsets, raw, track)
+    i, optical_center = i[confirmed], optical_center[confirmed]
+    midpoint = (d[i] + d[i + 1]) / 2
+    # 画素補間と固定間隔の位置誤差も含める / Include interpolation and fixed-pitch location uncertainty.
+    reach = (d[i + 1] - d[i]) / 2 + np.maximum(1.65, 2 * np.fmax(track.sigma[i], track.sigma[i + 1]))
+    reach += np.fmax(jitter[i], jitter[i + 1])
+    start, stop = np.minimum(midpoint, optical_center) - reach, np.maximum(midpoint, optical_center) + reach
+    if i.size > 1:
+        # 大きな拡幅が短区間で戻る場合は重なりを疑う / A large, short expansion can be an overlap.
+        width = track.edges[:, 1] - track.edges[:, 0]
+        mid = (i[:-1] + i[1:] + 1) // 2
+        shoulder = np.maximum(width[i[:-1]], width[i[1:] + 1])
+        overlap = (width[mid] > 1.55 * shoulder) & (np.diff(midpoint) < 0.45 * width[mid])
+        j = np.flatnonzero(overlap)
+        stop[j] = np.maximum(stop[j], start[j + 1])
+    short = _width_short_excursions(d, offsets, track, jitter)
+    reach = np.maximum(1.65, 2.2 * track.sigma[short]) + jitter[short]
+    start, stop = np.r_[start, d[short] - reach], np.r_[stop, d[short] + reach]
+    return _width_intervals(stations, start, stop)
+
+
+def _width_intervals(stations, start, stop):
+    """警戒区間に入る評価点 / Stations covered by any warning interval."""
+    enters = np.searchsorted(stations, start)
+    leaves = np.searchsorted(stations, stop, side="right")
+    active = np.bincount(enters, minlength=len(stations) + 1) - np.bincount(leaves, minlength=len(stations) + 1)
+    return active.cumsum()[:-1] > 0
+
+
+def _width_tight_bend(path, arc, d, points, normals, edges, sigma, automatic):
+    """閉路の法線が折り返す箇所 / Locate closed-band scans that fold or meet another branch."""
+    span = min(6. if automatic else 3., arc[-1] / 8)
+    where = (d[:, None] + [-span, span]) % arc[-1]
+    adjacent = np.stack([np.interp(where, arc, axis) for axis in path.T], axis=-1)
+    a, b = points - adjacent[:, 0], adjacent[:, 1] - points
+    turn = 2 * (a[:, 1] * b[:, 0] - a[:, 0] * b[:, 1])
+    length = np.hypot(*a.T) * np.hypot(*b.T) * np.hypot(*(a + b).T)
+    inner = np.where(turn > 0, edges[:, 1], -edges[:, 0])
+    clearance = np.maximum(1.35, 1.6 * sigma)
+    tight = (length > 0) & (np.abs(turn) * (inner + clearance) >= length)
+
+    # 法線が縁より先に閉路へ再入する場合、対岸を拾っている / Flag a scan re-entering the loop before its edge.
+    stations = np.flatnonzero(np.isfinite(inner) & ~tight)
+    for start, end in zip(path[:-1], path[1:]):
+        if not len(stations):
+            break
+        normal = normals[stations]
+        a, b = start - points[stations], end - points[stations]
+        go = a[:, 0] * normal[:, 1] - a[:, 1] * normal[:, 0]
+        stop = b[:, 0] * normal[:, 1] - b[:, 1] * normal[:, 0]
+        crosses = ((go >= 0) & (stop < 0)) | ((go < 0) & (stop >= 0))
+        fraction = go[crosses] / (go[crosses] - stop[crosses])
+        offset = np.sum((a[crosses] + fraction[:, None] * (end - start)) * normal[crosses], axis=1)
+        i = stations[crosses]
+        tight[i] = (np.abs(offset) > 1.) & (edges[i, 0] < offset) & (offset < edges[i, 1])
+        stations = stations[~tight[stations]]
+    return tight
 
 
 def _width_crossing_path(path, arc, closed, d, points, edges):
@@ -1176,7 +1317,13 @@ def _measure_width_profiles(im, points, normals, offsets, raw, missing, pooled, 
         along = np.sum(g * tangent[:, None], axis=2)
         across = np.sum(g * normals[selected, None], axis=2)
         limit = np.minimum(0.9, np.sqrt(2.8 / (edges[selected, 1] - edges[selected, 0])))
-        bad = selected[np.any(np.abs(along) > limit[:, None] * np.abs(across), axis=1)]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            slopes = along / across
+        slopes[~np.isfinite(slopes)] = np.nan
+        # 幅が滑らかに変わる帯では両縁が逆方向を向く / A taper has opposing edge inclinations.
+        taper = (slopes[:, 0] * slopes[:, 1] < 0) & (np.max(np.abs(slopes), axis=1) < 1.3)
+        taper &= np.abs(np.sum(slopes, axis=1)) < 0.45
+        bad = selected[np.any(np.abs(along) > limit[:, None] * np.abs(across), axis=1) & ~taper]
         edges[bad] = np.nan
         quality[bad] = 0.
         reason[bad] = _WidthReason.DIRECTION
@@ -1209,10 +1356,10 @@ def _width_track_reason(d, normals, raw, offsets, track, noise, min_contrast):
     warning[blur | (blurred >= np.maximum(2, 0.6 * observed))] = _WidthReason.BLUR
     warning[dip] = _WidthReason.DIP
     # 非対称が複数の断面に残る場合は、併合や片側の遮蔽を疑う / Persistent off-centering can indicate a merged or hidden side.
-    displaced = (np.abs(edges.sum(axis=1)) > np.maximum(1.9, 0.34 * width))
+    displaced = np.abs(edges.sum(axis=1)) > np.maximum(5.5, 0.41 * width)
     displaced = ndimage.convolve1d(displaced.astype(np.int8), np.ones(3, np.int8), mode="nearest") >= 2
     warning[rebound | displaced] = _WidthReason.AMBIGUOUS
-    # 直線上で両縁の同方向の傾きが続く / On a straight run look for both edges drifting in the same direction.
+    # 直線上の同方向の傾きと近隣からの拡幅を照合 / Check common drift against widening relative to nearby sections.
     i = np.arange(len(d))
     before, after = np.maximum(i - 3, 0), np.minimum(i + 3, len(d) - 1)
     span = np.maximum(d[after] - d[before], 1.)
@@ -1220,17 +1367,19 @@ def _width_track_reason(d, normals, raw, offsets, track, noise, min_contrast):
     contrast = (np.max(np.where(np.isfinite(raw), raw, -np.inf), axis=1)
                 - np.min(np.where(np.isfinite(raw), raw, np.inf), axis=1))
     jitter = 2.5 * noise * sigma / np.maximum(contrast, min_contrast)
-    # 雑音による位置の揺れを許し、固定トラックで急変を調べる / Allow for noise-induced jitter when checking jumps on the fixed track.
-    jumped = _width_discontinuities(d, edges, jitter)
-    warning[jumped & ~(dip | rebound)] = _WidthReason.OUTLIER
     bend_at = np.maximum(3, (np.nan_to_num(width, nan=0.) / (2 * _WIDTH_TRACK_STEP)).astype(int))
     past = normals[np.maximum(i - bend_at, 0)]
     future = normals[np.minimum(i + bend_at, len(d) - 1)]
     bends = ((past * normals).sum(axis=1) < 0.99) | ((future * normals).sum(axis=1) < 0.99)
-    crossed = ((slope[:, 0] * slope[:, 1] > 0) & (np.min(np.abs(slope), axis=1) > 0.075 + 2 * jitter / span) & ~bends)
-    warning[crossed] = _WidthReason.CROSSING
+    drift = (slope[:, 0] * slope[:, 1] > 0) & (np.min(np.abs(slope), axis=1) > 0.075 + 2 * jitter / span)
+    candidates = np.flatnonzero(drift & ~bends & np.isfinite(width))
+    for j in candidates:
+        lo, hi = np.searchsorted(d, [d[j] - 2.5 * width[j], d[j] + 2.5 * width[j]])
+        narrow = np.min(np.where(np.isfinite(width[lo:hi]), width[lo:hi], np.inf), initial=np.inf)
+        if width[j] - narrow > max(1.5, 0.18 * width[j]) + 2 * jitter[j]:
+            warning[j] = _WidthReason.CROSSING
     warning[reason != 0] = reason[reason != 0]
-    return warning
+    return warning, jitter
 
 
 def _curved_width_tables(im, path, arc, distance, center, normals, closed, polarity, min_contrast,
@@ -1265,7 +1414,7 @@ def _curved_width_tables(im, path, arc, distance, center, normals, closed, polar
         pooled = _width_pooled(raw, 3.3 / max(pitch, 0.5 * _WIDTH_TRACK_STEP)) if local_noise.any() else None
         track = _measure_width_profiles(im, points, right, offsets, raw, missing, pooled, local_noise,
                                         polarity, min_contrast, gradients)
-        support = _width_track_reason(d, right, raw, offsets, track, local_noise, min_contrast)
+        support, jitter = _width_track_reason(d, right, raw, offsets, track, local_noise, min_contrast)
         selected = slice(start, end)
         after = np.searchsorted(d, distance[selected], side="right").clip(1, len(d) - 1)
         before = after - 1
@@ -1325,15 +1474,57 @@ def _curved_width_tables(im, path, arc, distance, center, normals, closed, polar
         inherited = support[nearest]
         warning = np.where(shade, _WidthReason.SHADING, _WidthReason.VALID).astype(np.uint8)
         warning[unresolved | (e[:, 1] - e[:, 0] < _WIDTH_BLUR_RATIO * s)] = _WidthReason.BLUR
-        known = (inherited == _WidthReason.AMBIGUOUS) | (inherited >= _WidthReason.OUTLIER)
+        known = (inherited == _WidthReason.AMBIGUOUS) | (inherited >= _WidthReason.EDGE_DISCONTINUITY)
         warning[known] = inherited[known]
+        jumped = _width_discontinuities(d, distance[selected], offsets, raw, track, jitter)
+        warning[jumped] = _WidthReason.EDGE_DISCONTINUITY
         if gradients is None:
             crossing = _width_crossing_path(path, arc, closed, distance[selected], center[selected], e)
             warning[crossing] = _WidthReason.CROSSING
+        if closed:
+            tight = _width_tight_bend(path, arc, distance[selected], center[selected], normals[selected], e, s,
+                                      gradients is not None)
+            warning[tight] = _WidthReason.TIGHT_BEND
         edges[selected], sigma[selected], quality[selected] = e, s, q
         reason[selected] = np.where(measured, warning, r)
         start = end
     return edges, sigma, quality, reason
+
+
+def _width_support_windows(distance, low, high):
+    """最短の片側支持窓 / Cover the shortest supporting window from each start."""
+    starts = np.arange(len(distance))
+    ends = np.searchsorted(distance, np.nextafter(distance + _WIDTH_EXTREMUM_SPAN, -np.inf))
+    sizes = ends - starts + 1
+    starts = starts[(ends < len(distance)) & (sizes > 1)]
+    delta = np.zeros(len(distance) + 1, dtype=int)
+    for size in np.unique(sizes[starts]):
+        i = starts[sizes[starts] == size]
+        first = ndimage.minimum_filter1d(low, size, origin=-(size // 2))[i]
+        last = ndimage.maximum_filter1d(high, size, origin=-(size // 2))[i]
+        i = i[last - first <= _WIDTH_EXTREMUM_RANGE]
+        delta[i] += 1
+        np.add.at(delta, ends[i] + 1, -1)
+    return delta.cumsum()[:-1] > 0
+
+
+def _width_extremum_support(distance, width, good, closed):
+    """値を支持する連続区間 / Mark stations on a contiguous, locally consistent width run."""
+    n = len(distance) - int(closed)
+    if np.count_nonzero(good[:n]) < 2 or distance[-1] < _WIDTH_EXTREMUM_SPAN:
+        return np.zeros(len(distance), bool)
+    if closed:
+        distance = np.r_[distance[:-1], distance[-1] + distance[:-1]]
+        width, good = np.tile(width[:-1], 2), np.tile(good[:-1], 2)
+    low = np.where(good, width, -np.inf)
+    high = np.where(good, width, np.inf)
+    covered = _width_support_windows(distance, low, high)
+    # 不等間隔の端点にも支持区間を与える / Include endpoint windows over the shorter last interval.
+    covered |= _width_support_windows(-distance[::-1], low[::-1], high[::-1])[::-1]
+    if closed:
+        covered = covered[:n] | covered[n:]
+        covered = np.r_[covered, covered[0]]
+    return covered
 
 
 def measure_curved_width(image, centerline=None, *, step=1.0, search_radius=40.0,
@@ -1349,7 +1540,7 @@ def measure_curved_width(image, centerline=None, *, step=1.0, search_radius=40.0
     polarity: 帯の極性。Expected polarity: auto, bright or dark.
     min_contrast: 入力の輝度単位で有限かつ正。Finite, strictly positive minimum centre-to-background contrast.
     mask: 画像と同形の真偽値配列または None。Optional Boolean array with the image shape and True at readable pixels.
-    include_suspect: 極値に要確認の幅を含める。Include suspect widths when finding extrema (default False).
+    include_suspect: 要確認の幅の極値も参考として返す。Return separate diagnostic suspect extrema (default False).
 
     輝度は全 dtype で入力単位。All dtypes use their original intensity units.
     For the previous normalized uint8 threshold, multiply it by 255 when passing raw bytes.
@@ -1373,10 +1564,21 @@ def measure_curved_width(image, centerline=None, *, step=1.0, search_radius=40.0
     0 good (良好), 1 no edge (縁なし), 2 near neighbour or hidden side (近接・片側遮蔽),
     3 hidden (マスクで欠測), 4 border (画面端), 5 direction (方向・端面),
     6 edge discontinuity (縁の不連続), 7 blur-limited (ぼけと雑音で縁が不確か),
-    8 persistent interior dip (内部の谷), 9 shading (照明むら), 10 crossing (交差).
+    8 persistent interior dip (内部の谷), 9 shading (照明むら), 10 crossing (交差),
+    11 tight closed bend (閉路の急曲がり).
     ``narrowest`` and ``widest`` contain index, distance, center and width of
-    the first eligible extremum, or None. 既定では良好な幅だけを使う。
-    By default only good widths are eligible. 自動追跡に失敗すると空の表を返す。
+    the first supported extremum, or None. 既定では良好な幅だけを使う。
+    By default only good widths are eligible. An eligible row must be in a
+    continuous run of good rows spanning at least 2 px of arc length with
+    a width range of at most 1 px. 良好な断面が弧長 2 px 以上連続し、
+    区間内の幅の差が 1 px 以下のときだけ極値を採用する。
+    ``extrema_uncertain`` has Boolean entries for ``narrowest`` and ``widest``.
+    A flag means an excluded width could exceed the corresponding supported
+    extremum within the 1 px width tolerance, or all observed widths lack
+    support. 要確認・支持不足の幅が極値を更新しうるときに通知する。
+    With ``include_suspect=True``, ``suspect_extrema`` gives the raw extrema of
+    suspect rows for inspection. 要確認行の参考極値は別に返す。
+    自動追跡に失敗すると空の表を返す。
     Automatic tracing returns an empty table if there is no single usable path.
 
     両縁とその外側の地が必要。既知の遮蔽には mask を使い、複数の帯では
@@ -1384,6 +1586,10 @@ def measure_curved_width(image, centerline=None, *, step=1.0, search_radius=40.0
     Use a mask for known occlusions, and supply the polarity and centre line
     for multiple bands. 画像の雑音と固定間隔の近隣断面から証拠を比較する。
     Evidence is compared to image noise across fixed-pitch neighbouring sections.
+    急変の周囲には画素補間、ぼけ、雑音に応じた警戒区間を設ける。
+    Edge jumps mark nearby scans as suspect over a footprint set by sampling,
+    blur and noise. A normal that folds or enters the opposite side of a
+    closed band makes the section suspect. 閉路の対岸を横切る断面は要確認とする。
     A Gaussian band fit can correct widths where the profile supports the model.
     ぼけの推定には画素の標本化も含む。The effective blur estimate includes sampling.
     自動追跡では端面付近を欠測にする。Automatic tracing
@@ -1456,13 +1662,19 @@ def measure_curved_width(image, centerline=None, *, step=1.0, search_radius=40.0
         distance = sigma = quality = np.empty(0)
         reason = np.empty(0, dtype=np.uint8)
     if closed:
+        # 急曲がりの影響を光学的な近傍にも伝える / Include the optical neighbourhood of a tight bend.
+        bend = reason == _WidthReason.TIGHT_BEND
+        where = distance[bend]
+        where = np.r_[where - distance[-1], where, where + distance[-1]]
+        spread = np.tile(np.maximum(1., sigma[bend]), 3)
+        near_bend = _width_intervals(distance, where - spread, where + spread)
+        reason[near_bend & (quality > 0)] = _WidthReason.TIGHT_BEND
         edges[-1], normals[-1], sigma[-1], quality[-1], reason[-1] = edges[0], normals[0], sigma[0], quality[0], reason[0]
     width = edges[:, 1] - edges[:, 0]
-    measured = width[quality > 0]
-    if automatic and measured.size and not closed:
-        # 端面の勾配が側面に見える区間 / Invalidate the tip zone where a cap can mimic a side edge.
+    if automatic and distance.size and not closed:
+        # 骨格の端はすでに端面から後退している / Skeleton tips already sit inboard of the physical caps.
         tip = np.minimum(distance, distance[-1] - distance)
-        cap = tip < 0.75 * np.median(measured)
+        cap = tip < np.fmax(1.25, 2 * sigma)
         reason[cap & (quality > 0)] = _WidthReason.DIRECTION
         quality[cap] = 0.
     valid = quality > 0.
@@ -1472,17 +1684,29 @@ def measure_curved_width(image, centerline=None, *, step=1.0, search_radius=40.0
     right = center + edges[:, 1:2] * normals
     left[~valid] = right[~valid] = width[~valid] = np.nan
     sigma[~valid] = np.nan
-    indices = np.flatnonzero(valid if include_suspect else good)
+    supported = _width_extremum_support(distance, width, good, closed)
 
-    def extremum(choose):
+    def extremum(indices, choose):
         if not indices.size:
             return None
         i = int(indices[choose(width[indices])])
         return {"index": i, "distance": float(distance[i]), "center": center[i].copy(), "width": float(width[i])}
 
+    indices = np.flatnonzero(supported)
+    excluded = width[valid & ~supported]
+    extrema = {"narrowest": extremum(indices, np.argmin), "widest": extremum(indices, np.argmax)}
+    low, high = extrema["narrowest"], extrema["widest"]
+    uncertain = {
+        "narrowest": bool(excluded.size and (low is None or excluded.min() <= low["width"] + _WIDTH_EXTREMUM_RANGE)),
+        "widest": bool(excluded.size and (high is None or excluded.max() >= high["width"] - _WIDTH_EXTREMUM_RANGE)),
+    }
+    if include_suspect:
+        candidates = np.flatnonzero(valid & ~good)
+        extrema["suspect_extrema"] = {"narrowest": extremum(candidates, np.argmin),
+                                      "widest": extremum(candidates, np.argmax)}
     return {"distance": distance, "center": center, "left": left, "right": right,
             "width": width, "quality": quality, "blur_sigma": sigma, "status": status, "valid": valid, "reason": reason,
-            "narrowest": extremum(np.argmin), "widest": extremum(np.argmax)}
+            **extrema, "extrema_uncertain": uncertain}
 
 
 def mm_per_px_from_reference(measured_px, known_mm):

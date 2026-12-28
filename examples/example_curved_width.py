@@ -1,5 +1,5 @@
 # Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
-"""幅の変わる円弧と欠測 / Measure a variable-width arc and identify its break."""
+"""幅の変わる円弧、欠測、短い切欠き / Measure a variable-width arc, a gap and a short notch."""
 
 import numpy as np
 from scipy.ndimage import gaussian_filter
@@ -29,6 +29,29 @@ def picture(*, broken=False):
     return gaussian_filter(0.8 - 0.6 * coverage, 0.6)
 
 
+def short_notch():
+    """短い切欠きで最小幅の保留を確認 / Show how a short notch makes the minimum uncertain."""
+    rows, cols = np.ogrid[:69, :107]
+    row = 32.27
+    start, end = 44.12, 47.52
+    normal_width, notch_width = 16.4, 10.2
+
+    def coverage(position, low, high):
+        return np.maximum(0., np.minimum(position + 0.5, high) - np.maximum(position - 0.5, low))
+
+    notch = coverage(cols, start, end)
+    outer = coverage(rows, row - normal_width / 2, row + normal_width / 2)
+    inner = coverage(rows, row - notch_width / 2, row + notch_width / 2)
+    image = 0.12 + 0.72 * gaussian_filter(outer * (1 - notch) + inner * notch, 0.65)
+    table = fs.ledger.measure_curved_width(image, [[row, 11.4], [row, 95.8]], step=0.65, polarity="bright")
+    np.testing.assert_allclose(table["narrowest"]["width"], normal_width, atol=0.2)
+    assert table["extrema_uncertain"]["narrowest"]
+    inside = (start < table["center"][:, 1]) & (table["center"][:, 1] < end)
+    assert inside.any() and (table["reason"][inside] == 6).all()
+    print(f"Short notch true width {notch_width:.2f} px. Supported minimum {table['narrowest']['width']:.2f} px. "
+          f"Minimum uncertain {table['extrema_uncertain']['narrowest']}.")
+
+
 def main():
     """位置、幅、欠測を検証 / Assert absolute widths, locations and missing sections."""
     angle = np.linspace(-0.89, 0.89, 240)
@@ -49,6 +72,7 @@ def main():
     assert np.isnan(broken["width"][gap]).all()
     assert np.all(broken["valid"][np.abs(actual_angle) > 0.27])
     print(f"Worst width error {np.max(np.abs(error)):.3f} px. Missing {np.count_nonzero(~broken['valid'])} sections.")
+    short_notch()
 
 
 if __name__ == "__main__":

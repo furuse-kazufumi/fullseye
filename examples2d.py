@@ -816,8 +816,9 @@ EXAMPLES = [
                 "mm は基準帯(40 px = 2.000 mm)を同じ op で測った校正値を通すだけ。"},
     {"id": "example_curved_width", "task": "metrology", "data": "synthetic",
      "name": "曲線に沿った幅の計測 / Width along a curved line",
-     "summary": "`measure_curved_width` で円弧の幅・極値・欠測を真値と照合。"
-                "Check the measured width, extrema and missing sections against an analytic arc."},
+     "summary": "`measure_curved_width` で円弧の幅・極値・欠測を真値と照合。短い切欠きで最小幅の保留を確認。 "
+                "Check an arc's widths, extrema and missing sections against ground truth. "
+                "A short notch demonstrates the uncertain minimum flag."},
     {"id": "example_polarization_metal", "task": "separation", "data": "synthetic",
      "name": "偏光 4 方向の鏡面除去は金属では効かない(残る量を閉形式で当てる)",
      "summary": "鏡面の偏光度 p を `fresnel_dielectric` / `fresnel_conductor` の s/p 反射率から出し、部分偏光の掃引を "

@@ -2,6 +2,7 @@
 
 import numpy as np
 import pytest
+from scipy.ndimage import gaussian_filter
 from scipy.optimize import brentq
 from scipy.special import ndtr
 
@@ -70,7 +71,7 @@ def test_missing_pair_is_explicit(damage):
         assert result["valid"][-8:].all()
 
 
-def test_suspect_overlap_keeps_width_and_requires_opt_in_for_extrema():
+def test_suspect_overlap_keeps_width_and_reports_uncertain_extremum():
     image = _stripe()
     image[16:44, 45:52] = 0.85
     path = [[29.5, 12], [29.5, 84]]
@@ -82,7 +83,9 @@ def test_suspect_overlap_keeps_width_and_requires_opt_in_for_extrema():
         assert table["valid"][i] and table["quality"][i] > 0
         np.testing.assert_allclose(table["width"][i], 28., atol=0.2)
         np.testing.assert_allclose(table["widest"]["width"], 8.5, atol=0.2)
-        np.testing.assert_allclose(included["widest"]["width"], 28., atol=0.2)
+        assert table["extrema_uncertain"]["widest"]
+        assert included["widest"]["width"] == table["widest"]["width"]
+        np.testing.assert_allclose(included["suspect_extrema"]["widest"]["width"], 28., atol=0.2)
         for key in ("width", "left", "right", "status", "reason"):
             np.testing.assert_array_equal(table[key], included[key])
 
@@ -102,6 +105,17 @@ def test_automatic_path_and_blank_picture():
     broken = image.copy()
     broken[:, 45:55] = 0.15
     assert fs.ledger.measure_curved_width(broken)["width"].size == 0
+
+
+def test_extremum_support_is_length_in_pixels():
+    image = _stripe()
+    for step in (0.2, 0.85, 2.):
+        short = fs.ledger.measure_curved_width(image, [[29.5, 18.4], [29.5, 20.]], step=step)
+        assert (short["status"] == "good").all()
+        assert short["narrowest"] is None and short["widest"] is None
+        assert short["extrema_uncertain"] == {"narrowest": True, "widest": True}
+        long = fs.ledger.measure_curved_width(image, [[29.5, 18.4], [29.5, 20.95]], step=step)
+        np.testing.assert_allclose([long["narrowest"]["width"], long["widest"]["width"]], 8.5, atol=0.16)
 
 
 def test_curved_ground_truth_example():
@@ -183,12 +197,32 @@ def test_partial_occlusion_and_near_touching_neighbour():
 
     width = 14.2
     columns = np.arange(target.shape[1])
-    occluded = (28 <= columns) & (columns <= 68)
-    image = _integrated_band(row - width / 2, row + width / 2 - 3.8 * occluded)
+    cutout = (28 <= columns) & (columns <= 68)
+    image = _integrated_band(row - width / 2, row + width / 2 - 3.8 * cutout)
     cut = fs.ledger.measure_curved_width(image, path, polarity="bright")
-    assert cut["status"][38] == "suspect" and cut["reason"][38] == 6
-    assert cut["valid"][0] and cut["valid"][-1]
+    np.testing.assert_array_equal(cut["reason"][[16, 56]], [6, 6])
+    assert (cut["status"][[0, 38, -1]] == "good").all()
+    np.testing.assert_allclose(cut["width"][38], 10.4, atol=0.17)
     np.testing.assert_allclose(cut["width"][[0, -1]], width, atol=0.17)
+
+
+@pytest.mark.parametrize("step", [0.2, 0.73, 2.])
+def test_blurred_step_keeps_its_two_resolved_sides(step):
+    row, shape = 33.62, (74, 122)
+    cols = np.arange(shape[1])
+    narrow = _integrated_band(row - 6.35, row + 4.45, shape)
+    wide = _integrated_band(row - 6.35, row + 9.25, shape)
+    for jump in (55.08, 55.64):
+        fraction = np.clip(cols + .5 - jump, 0, 1)
+        image = 0.14 + 0.75 * gaussian_filter(narrow * (1 - fraction) + wide * fraction, 1.05)
+        table = fs.ledger.measure_curved_width(image, [[row, 14.39], [row, 104.15]], step=step)
+        across_jump = table["center"][:, 1] - jump
+        near = np.abs(across_jump) < 1.2
+        assert near.any() and (table["reason"][near] == 6).all()
+        for side, truth in ((across_jump < -5., 10.8), (across_jump > 5., 15.6)):
+            assert side.any() and (table["status"][side] == "good").all()
+            np.testing.assert_allclose(table["width"][side] - truth, 0., atol=0.23)
+        np.testing.assert_allclose([table["narrowest"]["width"], table["widest"]["width"]], [10.8, 15.6], atol=0.23)
 
 
 def test_edge_direction_distinguishes_crossing_from_continuous_bulge():
@@ -257,6 +291,44 @@ def test_automatic_normals_follow_edges_of_wide_oblique_band():
     np.testing.assert_allclose(table["width"][table["valid"]], 60, atol=0.30)
 
 
+def test_automatic_wide_finite_strip_keeps_its_middle():
+    row, width = 34.62, 24.7
+    cols = np.arange(100)
+    ends = np.clip(np.minimum(cols + 0.5, 77.23) - np.maximum(cols - 0.5, 19.11), 0, 1)
+    image = 0.15 + .73 * _integrated_band(row - width / 2, row + width / 2) * ends
+    table = fs.ledger.measure_curved_width(image, step=0.95)
+    d = table["distance"]
+    assert len(d) > 25
+    middle = (d > 2.) & (d < d[-1] - 2.)
+    assert (table["reason"][middle] == 0).all()
+    assert (table["reason"][[0, -1]] == 5).all()
+    np.testing.assert_allclose(table["width"][middle] - width, 0., atol=0.16)
+
+
+def test_nominal_line_can_drift_across_a_straight_band():
+    row, shape = 34.7, (72, 100)
+    cols = np.arange(shape[1])
+    middle = row + 0.11 * (cols - 52.)
+    sub = (np.arange(16) + 0.5) / 16 - 0.5
+    image = sum(_integrated_band(middle + .11 * x - 9.3, middle + .11 * x + 9.3, shape)
+                for x in sub) / sub.size
+    table = fs.ledger.measure_curved_width(image, [[row, 32.], [row, 72.]], polarity="bright")
+    assert (table["status"] == "good").all()
+    np.testing.assert_allclose(table["width"] - 18.6, 0., atol=0.22)
+
+
+def test_obstruction_past_the_centre_can_hide_one_edge():
+    row, shape = 39.25, (77, 100)
+    image = _integrated_band(row - 13.2, row + 13.2, shape)
+    line = [[row, 13.], [row, 87.]]
+    mask = np.broadcast_to(np.arange(shape[0])[:, None] < 49, shape)
+    hidden = fs.ledger.measure_curved_width(image, line, mask=mask)
+    cropped = fs.ledger.measure_curved_width(image[:49], line)
+    for table, reason in ((hidden, 3), (cropped, 4)):
+        assert (table["reason"] == reason).all()
+        assert np.isnan(table["width"]).all()
+
+
 def test_supplied_bend_can_have_two_edges_tilted_in_same_direction():
     shape = (130, 152)
     width = 51.6
@@ -307,6 +379,24 @@ def test_closed_ring_uses_same_sampling_and_rejection_after_rotation():
     assert first["valid"].sum() > 130
     assert first["reason"][0] == first["reason"][-1] == 0
     np.testing.assert_allclose(first["width"][[0, -1]], 9.4, atol=0.17)
+
+
+def test_closed_band_at_the_normal_fold_cannot_supply_extrema():
+    origin = np.array([33.12, 38.47])
+    radius, width = 10.15, 18.6
+    rows, cols = np.ogrid[:72, :79]
+    sub = (np.arange(16) + .5) / 16 - .5
+    image = np.zeros((72, 79))
+    for dr in sub:
+        for dc in sub:
+            image += np.abs(np.hypot(rows + dr - origin[0], cols + dc - origin[1]) - radius) < width / 2
+    angle = np.linspace(0., 2 * np.pi, 361)
+    path = origin + radius * np.column_stack((np.sin(angle), np.cos(angle)))
+    path[-1] = path[0]
+    table = fs.ledger.measure_curved_width(image / sub.size**2, path, step=0.93)
+    assert table["valid"].sum() > 40
+    assert (table["reason"][table["valid"]] == 11).all()
+    assert table["narrowest"] is None and table["widest"] is None
 
 
 def test_path_end_on_border_with_both_edges_visible():

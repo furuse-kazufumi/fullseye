@@ -8,8 +8,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ## Unreleased
 
 - `measure_curved_width` measures subpixel edge pairs along a bead, wire, groove or crack, with quality and explicit
-  missing sections. It reports the locations and values of the narrowest and widest valid sections. Supply an ordered
-  centre line or let the operator trace a single band. See `examples/example_curved_width.py`.
+  missing sections. It reports the narrowest and widest widths supported by neighbouring good sections and flags
+  uncertain extrema near defects such as short notches. Supply an ordered centre line or let it trace a single band.
+  See `examples/example_curved_width.py`.
 
 - MCP accepts numeric table handles and local NumPy files as operator parameters. A mesh load returns a whole-mesh
   handle and separate vertex and face handles. Use the whole mesh for signed volume, horizontal or arbitrary-plane
