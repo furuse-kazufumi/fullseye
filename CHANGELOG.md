@@ -10,9 +10,11 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - MCP accepts numeric table handles and local NumPy files as operator parameters. A mesh load returns a whole-mesh
   handle and separate vertex and face handles. Use the whole mesh for signed volume, horizontal or arbitrary-plane
   sections, and cutting a seam before unfolding. Show and save the flat from MCP, or rasterize it with `mesh_unfold_raster`.
-- Mesh imports preserve winding through GLB reflections and triangulate concave planar faces. Crossing and nonplanar
-  polygons are refused. GLB reports metres and Y-up. Other mesh formats accept explicit unit and up-axis declarations,
-  with rescaling and rotation available on request. PLY imports report the attributes they omit.
+- Mesh imports preserve winding through GLB reflections. Polygon readers triangulate in the projection along the
+  Newell normal, keeping the original fan for convex faces and accepting bent faces. Crossing and zero-area
+  projections are refused. The PLY table reader reports the number of bent faces and the largest departure from
+  their planes. GLB reports metres and Y-up. Other mesh formats accept explicit unit and up-axis declarations,
+  with rescaling and rotation available on request. PLY geometry imports report the attributes they omit.
 - Mesh topology reports boundary edges and genus by connected body. MCP carries the signed-volume warning for an
   open mesh. Point projection checks the camera matrix's last row and suggests checking for a transpose if it is invalid.
 
