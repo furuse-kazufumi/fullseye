@@ -32,6 +32,7 @@ View = namedtuple("View", "size matrix ratio picture")
 Look = namedtuple("Look", "measure cut colour size")
 MARGIN, PAD, GAP = 12, 7, 18                                     # to the edge of the window; inside an inset; between an inset and what it points at
 BUTTON = 20
+BUTTONS = "full", "window", "fold", "close"
 STATES = {"ok": "OK", "ng": "not OK", "warning": "warning"}
 BOARD = 8, 240, 200                                              # side of the squares behind transparent pixels, and their two greys: as in the picture window
 MOST_LINKS = 12                                                  # more selected points have a frame in the picture, but no line
@@ -1023,12 +1024,12 @@ class Insets:
         inset, so that the title can be read."""
         size, line = look.size, math.ceil(look.size * 1.45)
         badge = max(16, math.ceil(look.measure(str(inset["number"]), self.small(look), True)) + 9) + 6
-        rest = badge + 2 * PAD + 3 * BUTTON
+        rest = badge + 2 * PAD + len(BUTTONS) * BUTTON
         wide = min(view.size[0] - 4, max(box[2] - box[0], min(320, look.measure(inset["title"], size, True) + rest + 2)))
         texts = wrap(inset["title"], max(30, wide - rest), size, look.measure, True)
         x = min(max(2, box[0]), view.size[0] - 2 - wide)
         place = x, box[1], x + wide, box[1] + max(1, len(texts)) * line + 8
-        return place, texts, {name: (place[2] - PAD - BUTTON * (2.5 - i), box[1] + 4 + line / 2) for i, name in enumerate(("window", "fold", "close"))}
+        return place, texts, {name: (place[2] - PAD - BUTTON * (len(BUTTONS) - .5 - i), box[1] + 4 + line / 2) for i, name in enumerate(BUTTONS)}
 
     def _title(self, scene, inset, box, view, look, lit):
         (x0, y0, x1, y1), texts, places = self.bar(inset, box, view, look)
@@ -1050,6 +1051,9 @@ class Insets:
                 scene.line([(x + 1, y - 5), (x + 5, y - 5), (x + 5, y - 1)], ink, 1.5)
                 if inset["number"] in self.views:
                     scene.rect(x - 4, y + 1, 7, 3.5, ink)
+            elif name == "full":                                 # a window with its bar
+                scene.line([(x - 6, y - 5), (x + 6, y - 5), (x + 6, y + 5), (x - 6, y + 5), (x - 6, y - 5)], ink, 1.5)
+                scene.line([(x - 6, y - 3), (x + 6, y - 3)], ink, 2.5)
             elif name == "fold":
                 scene.line([(x - 5, y), (x + 5, y)], ink, 1.6)
                 if inset["folded"]:
@@ -1060,7 +1064,7 @@ class Insets:
 
     # -- the mouse --------------------------------------------------------------- #
     def touched(self, view, look, x, y, over=None):
-        """``(number, part)`` of the inset at a place: part is window, fold, close (the buttons, only of *over*, which shows its title), size or body."""
+        """``(number, part)`` of the inset at a place: part is full, window, fold, close (the buttons, only of *over*, which shows its title), size or body."""
         for inset, _made, box, _tip in sorted(self.laid(view, look), key=lambda laid: laid[0]["number"] != over):
             number, corner = inset["number"], (box[2] - x) + (box[3] - y)
             if number == over:
@@ -1110,13 +1114,13 @@ class Insets:
 # --------------------------------------------------------------------------- #
 COMMANDS = ('inset add {"target": [x, y, width, height], "title": "...", "blocks": [{"zoom": {"factor": 8}}, {"table": [["length", 0.42, "mm", "ng"]]}], '
             '"source": "where the numbers come from"} (a target is also [x, y], a list of points or {"circle": [x, y, radius]}), inset add X,Y,W,H TITLE, '
-            'inset change N {...}, inset fold N, inset open N, inset remove N (or all), inset window N (the same in a large window of its own), inset select N 3,18 (points of its chart, or marked, or none), '
+            'inset change N {...}, inset fold N, inset open N, inset remove N (or all), inset window N (the same in a large window of its own), inset full N (fills this window; back with inset back), inset select N 3,18 (points of its chart, or marked, or none), '
             'inset undo, inset arrange, inset list')
 
 
-def command(insets, text, window=None):
+def command(insets, text, window=None, full=None):
     """Do what a line that begins with "inset" says; returns the answer: a sentence, or facts with the sentence in "done".
-    *window(number)* opens an inset in a window of its own."""
+    *window(number)* opens an inset in a window of its own; *full(number)* fills the window of the picture with it, *full(None)* goes back."""
     import json
     words = (text if isinstance(text, str) else " ".join(map(str, text))).strip().split(None, 2)
     what, rest = (words[1].lower() if len(words) > 1 else "list"), words[2] if len(words) > 2 else ""
@@ -1168,6 +1172,13 @@ def command(insets, text, window=None):
         if window is None:
             raise ValueError("there is no way to open a window here")
         return window(which)
+    if what in ("full", "maximize", "maximise", "back"):
+        which = None if what == "back" else number(rest)
+        if which is not None:
+            insets.find(which)
+        if full is None:
+            raise ValueError("this window has no picture that a small window could cover")
+        return full(which)
     if what == "select":
         which, _, more = rest.partition(" ")
         inset = insets.all[insets.find(number(which))]

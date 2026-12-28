@@ -935,6 +935,127 @@ def test_a_chart_goes_through_show(desk):  # noqa: F811
     assert (np.abs(desk.look("plate")[0].astype(int) - before).sum(2) > 60).any()
 
 
+# --------------------------------------------------------------------------- #
+# a small window that fills the window of its picture
+# --------------------------------------------------------------------------- #
+def key(widget, name, keys=None):
+    from PySide6 import QtCore, QtGui, QtWidgets
+    for kind in (QtCore.QEvent.Type.KeyPress, QtCore.QEvent.Type.KeyRelease):
+        QtWidgets.QApplication.sendEvent(widget, QtGui.QKeyEvent(kind, getattr(QtCore.Qt.Key, name), keys or QtCore.Qt.KeyboardModifier.NoModifier))
+
+
+def settled(app):
+    for _ in range(4):
+        app.processEvents()
+
+
+def test_fill_by_the_button_and_back(pane, app):
+    picture = np.random.default_rng(4).integers(0, 256, (480, 640, 3), np.uint8)
+    pane.set_content(view.pack(picture), 1)
+    number = pane.insets.add(target=[300, 200, 30, 20], title="Scratch & dent", blocks=[{"zoom": {}}, {"table": [["length", .42, "mm", "ng"]]}])
+    pane.canvas._set_scale(2)
+    pane.canvas.centerOn(320, 210)
+    settled(app)
+    before, area, layer = grabbed(pane), pane.view(), pane.layer
+    (inset, _made, box, _tip), = pane.insets.laid(layer.view(), layer.look())
+    layer.set_focus(number)
+    _place, _texts, buttons = pane.insets.bar(inset, box, layer.view(), layer.look())
+    press(pane.canvas.viewport(), *buttons["full"])
+    settled(app)
+    assert pane.within == number and pane.detail is None and not pane.tabs.isHidden() and pane.tabs.tabText(1) == "Scratch && dent"
+    assert pane.describe()["filled_by_inset"] == number and pane.insets.all[0]["number"] == number and not pane.insets.views
+    scale = pane.canvas.pixel_scale()
+    assert scale == int(scale) > 4 and 30 * scale <= pane.canvas.viewport().width() and "length" in words_of(pane.notes.paper.made.scene)
+    seen = pane._seen_array()                                    # a copy has no tabs, and its drawing the same place of every pixel
+    assert seen.shape[0] == pane.height() - pane.tabs.height()
+    assert (np.abs(np.asarray(_painted(pane.scene()))[..., :3].astype(int) - seen).max(2) <= 60).mean() > .97
+    key(pane.canvas, "Key_Escape")
+    settled(app)
+    assert pane.within is None and pane.tabs.isHidden() and pane.notes.isHidden() and pane.view() == area
+    layer.hover(None, None)
+    layer.set_focus(None)
+    pane.canvas.viewport().update()
+    layer.set_focus(number)
+    assert np.array_equal(grabbed(pane)[-40:], before[-40:])     # the picture and the small window are where they were
+
+
+def test_fill_with_another_picture_and_back_by_the_tab(pane, app):
+    pane.set_content(view.pack(flat(A)), 1)
+    number = pane.insets.add(target=[100, 80, 40, 30], blocks=[{"zoom": {"of": flat(B), "name": "after"}}])
+    assert "fills the window" in pane.command("inset full %d" % number)
+    settled(app)
+    assert pane.canvas.isHidden() and share(grabbed(pane), B) > .3 and share(grabbed(pane), A) == 0
+    key(pane.tabs, "Key_Escape")                                 # the picture is hidden, the keys go on
+    settled(app)
+    assert pane.within is None and not pane.canvas.isHidden() and share(grabbed(pane), A) > .3 and pane.view()["mode"] == "fit"
+    pane.layer.set_focus(number)
+    from PySide6 import QtCore
+    key(pane.canvas, "Key_Return", QtCore.Qt.KeyboardModifier.ControlModifier)
+    assert pane.within == number
+    middle = pane.tabs.tabRect(0).center()
+    press(pane.tabs, middle.x(), middle.y())
+    settled(app)
+    assert pane.within is None and pane.tabs.isHidden()
+    pane.command("inset full %d" % number)
+    pane.insets.remove(number)                                   # it is removed: the picture
+    settled(app)
+    assert pane.within is None and share(grabbed(pane), A) > .3
+    pane.insets.undo()
+    assert pane.within is None
+    for words, text in (("inset full 9", "no inset 9"), ("inset full", "which inset")):
+        with pytest.raises(ValueError, match=text):
+            pane.command(words)
+
+
+def test_fill_with_a_chart(pane, large_of, app):
+    picture, labels, d = bores()
+    one = large_of(picture, title="Bore diameter", blocks=[{"scene": {"plot": d, "kind": "individuals", "regions": labels, "select": [16]}}])
+    pane.fill(1)
+    settled(app)
+    for shown in (pane, one):                                    # it takes the window, and its letters are not blown up
+        (x, y, w, h), scale = shown.notes.paper.made.facts["charts"][0]["box"], shown.notes.paper.made.facts["charts"][0]["scale"]
+        assert shown.canvas.isHidden() and w > .9 * shown.width() and .5 * shown.height() < h < shown.height() and scale == 1
+    from PySide6 import QtWidgets
+    assert QtWidgets.QApplication.focusWidget() in (None, pane.tabs)
+    fact = pane.notes.paper.made.facts["charts"][0]
+    at = pane.insets.charts()[0].spot(3, *fact["how"])
+    press(pane.notes.paper, fact["box"][0] + at[0], fact["box"][1] + at[1])
+    key(pane.tabs, "Key_Escape")
+    settled(app)
+    assert pane.insets.charts()[0].rows.tolist() == [3] and share(grabbed(pane), (170, 170, 170)) > .3
+
+
+def test_fill_and_other_pictures(pane, app):
+    """The next picture is shown as a picture; the same one again, as a camera or a script sends it, stays covered."""
+    first = view.pack(flat(A))
+    pane.set_content(first, 1)
+    number = pane.insets.add(target=[100, 80, 40, 30], title="r", blocks=[{"zoom": {}}])
+    pane.fill(number)
+    settled(app)
+    insets, scale = pane.insets, pane.canvas.pixel_scale()
+    again = view.pack(flat(A))
+    pane.set_content(again, 2)
+    again["insets"] = insets                                     # as the window does it
+    pane.use_insets(again)
+    settled(app)
+    assert pane.within == number and pane.canvas.pixel_scale() == scale
+    pane.set_content(view.pack(flat(B)), 3)
+    settled(app)
+    assert pane.within is None and pane.tabs.isHidden() and pane.view()["mode"] == "fit" and share(grabbed(pane), B) > .5
+    pane.canvas._set_scale(3)
+    pane.set_content(view.pack(flat(A)), 4)
+    settled(app)
+    assert pane.canvas.pixel_scale() == pytest.approx(3, rel=2.3e-10)                        # and what the person does then stays
+
+
+def test_fill_through_windows(desk):  # noqa: F811
+    view.show(flat(A), window="plate", insets=[{"target": [100, 80, 40, 30], "title": "after", "blocks": [{"zoom": {"of": flat(B)}}]}])
+    view.windows("do", "plate", what="inset full 1")
+    assert share(desk.look("plate")[0], B) > .3
+    view.windows("do", "plate", what="inset back")
+    assert share(desk.look("plate")[0], A) > .3
+
+
 from _view_desk import ai, desk, empty_clipboard  # noqa: E402,F401
 
 

@@ -94,7 +94,7 @@ class Measured:
         """``(width, height)`` of the drawing and how much it is reduced, for a column of *width* and at most *most* high."""
         least = [v * em / EM for v in LEAST]
         high = max(least[1], min(most, width * SIZE[1] / SIZE[0] + 20 * em / EM))
-        size = math.ceil(max(least[0], width)), math.ceil(high)
+        size = max(math.ceil(least[0]), math.floor(width)), max(math.ceil(least[1]), math.floor(high))
         return size, min(1.0, width / size[0], max(24, most) / size[1])
 
     def _made(self, size, em, measure=None):
