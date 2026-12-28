@@ -22,6 +22,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `sg_kmeans_intensity` assigns pixels at verified binary64 boundaries while retaining the original centroid reductions. Single-thread CPU time fell from 156 to 29 ms at 640×480 and from 3,234 to 969 ms at 2448×2048 on seeded intensity bands.
 - `edges_sub_pix` links points using raster indices and retains contour order. Single-thread CPU time fell from 70 to 43 ms at 640×480 and from 2,031 to 922 ms at 2448×2048 on seeded arrays of small high-contrast targets.
 - `region_features` accumulates sparse areas and centroids from foreground coordinates in the NumPy backend. Single-thread CPU time fell from 18.2 to 0.69 ms at 640×480 and from 266 to 23.4 ms at 2448×2048 for many small regions.
+- `dm_read` limits its distance transform and dilation to the dark-pixel extent with a margin. Single-thread CPU time fell from 28 to 16 ms at 640×480 and from 320 to 117 ms at 2448×2048 for a small Data Matrix symbol on a bright field.
 
 ## 1.3.10
 
