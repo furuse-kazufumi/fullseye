@@ -4,6 +4,8 @@ import math
 import numpy as np
 import pytest
 
+import labelflatten
+
 from labelflatten import (cylinder_flatten, cylinder_flatten_uncalibrated, cylinder_from_edges,
                           cylinder_label_render)
 
@@ -614,3 +616,16 @@ def test_bars_tell_the_turn_but_not_the_shift_along_them():
     assert any("do not lie" in t for t in st["notes"])
     st = cylinder_stitch(flats, (0.0, 90.0 + 9.0, 180.0, 270.0), search_deg=5.0)
     assert st["overlaps"][0]["shift_px"] is None                        # past the search: not a made-up number
+
+
+def test_a_range_that_misses_the_photo_is_refused_and_a_partly_missing_one_is_told():
+    K = [[1500, 0, 320], [0, 1500, 240], [0, 0, 1]]
+    photo = np.random.default_rng(0).random((480, 640))
+    with pytest.raises(ValueError, match="s_range_mm"):
+        cylinder_flatten(photo, K, (0, 0, 260), (0, 1, 0), 30.0, mm_per_px=0.5, s_range_mm=(80, 120))
+    part = cylinder_flatten(photo, K, (0, 0, 260), (0, 1, 0), 30.0, mm_per_px=0.5, s_range_mm=(20, 60))
+    assert any("not in the photo" in n and "s_range_mm" in n for n in part["notes"])
+    whole = cylinder_flatten(photo, K, (0, 0, 260), (0, 1, 0), 30.0, mm_per_px=0.5, s_range_mm=(-20, 20))
+    assert not any("not in the photo" in n for n in whole["notes"])
+    with pytest.raises(ValueError, match="slant_range_mm"):
+        labelflatten.cone_flatten(photo, K, (0, 250, 260), (0, -1, 0), 7.0, mm_per_px=0.5, slant_range_mm=(20, 60))

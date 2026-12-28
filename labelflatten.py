@@ -593,15 +593,24 @@ def cylinder_flatten(image, K, axis_point_mm, axis_dir_mm, radius_mm, *, mm_per_
     nrm = np.cos(PHI)[..., None] * e1 + np.sin(PHI)[..., None] * e2
     P = A + S[..., None] * d + R * nrm
     out, obl, samp, flags, u, v = _open(img, k, P, nrm, dist, mo, min_sampling, None, pitch, detail, fill)
-    notes = []
     vis = flags != 3
-    if vis.any():
-        a = obl[vis]
-        notes.append("seen from %.0f to %.0f degrees round the axis; past %g degrees of obliquity (%.0f %% of what is "
-                     "seen) the surface is foreshortened more than %.1f times and the flat picture there is blurred "
-                     "across" % (math.degrees(phi[vis.any(axis=0)].min()), math.degrees(phi[vis.any(axis=0)].max()),
-                                 mo, 100 * float(np.mean(a > mo)), 1 / math.cos(math.radians(mo))))
-        notes += _detail_note(samp, flags, pitch, detail, mo)
+    if not vis.any():
+        have = _seen_along(img.shape, k, A, d, R * e1, dist)
+        raise ValueError("%s: nothing of s_range_mm %.6g to %.6g and phi_range_deg %.6g to %.6g is seen in the photo; s counts from "
+                         "axis_point_mm, and %s" % (op, s0, s1, math.degrees(p0), math.degrees(p1),
+                                                    "the photo shows none of the line facing the camera" if have is None else
+                                                    "the photo shows %.1f to %.1f mm" % have))
+    notes = []
+    rows = ss[vis.any(axis=1)]
+    if rows.size < 0.98 * ss.size:
+        notes.append("%.0f %% of s_range_mm is not in the photo; it shows %.1f to %.1f mm of it (s counts from axis_point_mm)"
+                     % (100 * (1 - rows.size / ss.size), rows[0], rows[-1]))
+    a = obl[vis]
+    notes.append("seen from %.0f to %.0f degrees round the axis; past %g degrees of obliquity (%.0f %% of what is "
+                 "seen) the surface is foreshortened more than %.1f times and the flat picture there is blurred "
+                 "across" % (math.degrees(phi[vis.any(axis=0)].min()), math.degrees(phi[vis.any(axis=0)].max()),
+                             mo, 100 * float(np.mean(a > mo)), 1 / math.cos(math.radians(mo))))
+    notes += _detail_note(samp, flags, pitch, detail, mo)
     if dist is None:
         notes.append("no lens distortion given: lengths near the photo's corners are off by what the lens bends")
     return {"image": out, "s_mm": ss, "arc_mm": arc, "obliquity_deg": obl, "image_px_per_flat_px": samp,
@@ -1138,6 +1147,9 @@ def cone_flatten(image, K, apex_mm, axis_dir_mm, half_angle_deg, *, mm_per_px, s
     P = V + ax[..., None] * a + rad[..., None] * radial
     nrm = math.cos(al) * radial - sa * a
     out, obl, samp, flags, u, v = _open(img, k, P, nrm, dist, mo, min_sampling, out_sector, pitch, detail, fill)
+    if not np.any(flags != 3):
+        raise ValueError("%s: nothing of slant_range_mm %.6g to %.6g and phi_range_deg is seen in the photo; the slant counts from "
+                         "the apex" % (op, r0, r1))
     notes = ["a cone's surface opens flat with no stretch: lengths and angles on the flat picture are the surface's"]
     notes += _detail_note(samp, flags, pitch, detail, mo)
     if dist is None:
@@ -1291,7 +1303,8 @@ def cylinder_stitch(flats, turns_deg, *, max_shift_px=1.5, search_deg=8.0):
     for f in flats:
         if np.asarray(f["s_mm"]).shape != s0.shape or not np.allclose(f["s_mm"], s0) or \
                 abs(float(f["arc_mm"][1] - f["arc_mm"][0]) - pitch) > 1e-9 * pitch:
-            raise ValueError("%s: every flat picture must have the same s_mm and pixel size" % op)
+            raise ValueError("%s: every flat picture must have the same s_mm and pixel size: open them all with one axis "
+                             "(the turntable's, from one photo) and the same s_range_mm and mm_per_px" % op)
     R = float(flats[0]["radius_mm"])
     if any(abs(float(f["radius_mm"]) - R) > 1e-9 * R for f in flats):
         raise ValueError("%s: every flat picture must be of the same radius" % op)
