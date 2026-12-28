@@ -325,7 +325,7 @@ def test_no_bump_on_a_rounded_corner_hides_behind_its_neighbours(radius):
     shape = np.concatenate([np.array(c) + arc @ t for c, t in zip(((10, 5), (-10, 5), (-10, -5), (10, -5)), turns)])
     m = good_shape_model(shape + rng.normal(0, 0.01, (20, *shape.shape)), n_components=0, suspects="keep")
     nrm = goodshape._normals_outline(shape)
-    corner = np.flatnonzero(m["corner_sd"])
+    corner = np.flatnonzero(goodshape._geometry(shape)["turn"] >= goodshape._TURN)
     assert len(corner) >= 8
     passed = []
     for i in corner[:5]:
@@ -335,3 +335,167 @@ def test_no_bump_on_a_rounded_corner_hides_behind_its_neighbours(radius):
             if good_shape_inspect(m, bad)["ok"]:
                 passed.append((int(i), float(h)))
     assert passed == []
+
+
+# ---- second round: distances, wording, counting ---------------------------------------------------------------------------------------
+BRACKET = [(-7, -5), (15, -5), (15, 1), (2, 1), (2, 10), (-7, 10)]
+
+
+def bracket_model(noise=0.006, n=21, **kw):
+    base = polygon(BRACKET)
+    rng = np.random.default_rng(237)
+    return base, good_shape_model(base + rng.normal(0, noise, (n, *base.shape)), n_components=0, suspects="keep", **kw)
+
+
+@pytest.mark.parametrize("corner, move", [((15, -5), (0, -0.63)), ((15, -5), (0.4, 0)), ((-7, 10), (0, 0.5)), ((15, 1), (0.3, 0))])
+def test_a_corner_beyond_the_end_of_its_edge_is_seen(corner, move):
+    base, m = bracket_model()
+    i = int(np.flatnonzero(np.all(base == corner, axis=1))[0])
+    bad = base.copy()
+    bad[i] += move
+    r = good_shape_inspect(m, bad)
+    assert r["verdict"] == "defect" and list(r["beyond"]) == [i]
+    along = base.copy()
+    along[i] -= move                                            # back along the edge: still on it
+    assert good_shape_inspect(m, along)["ok"]
+
+
+@pytest.mark.parametrize("shape, closed, kw", [(BOX, None, {}), (SQUARE, False, {}), (ELL, True, {"push": 0.022}), (SQUARE, True, {})])
+def test_visible_depth_is_the_rest_at_which_a_point_is_marked(shape, closed, kw):
+    rng = np.random.default_rng(128)
+    d = shape.shape[1]
+    mode = (shape - shape.mean(0)) * np.eye(d)[1]
+    amps = np.linspace(-0.014, 0.014, 14)[:, None, None]
+    m = good_shape_model(shape + amps * mode + rng.normal(0, 0.002, (14, *shape.shape)), n_components=1, closed=closed, suspects="keep")
+    base = m["mean"] + kw.get("push", 0.0) * mode
+    i = 5
+    normal = m["normals"][i] if m["normals"] is not None else np.eye(d)[0]
+    lo, hi = 0.0, 0.1
+    for _ in range(40):
+        at = 0.5 * (lo + hi)
+        bad = base.copy()
+        bad[i] -= at * normal
+        r = good_shape_inspect(m, bad)
+        lo, hi = (lo, at) if r["q"][i] > r["thresholds"]["defect"] else (at, hi)
+    assert abs(r["rest_across"][i]) == pytest.approx(r["visible_depth"][i], rel=1e-3)
+
+
+@pytest.mark.parametrize("corner, inward", [((15, -5), (-1, 1)), ((2, 1), (-1, -1))])
+def test_a_corner_chip_in_a_changed_part_is_not_lost(corner, inward):
+    base, m = bracket_model()
+    i = int(np.flatnonzero(np.all(base == corner, axis=1))[0])
+    for depth in (0.12, 0.35):
+        bad = base.copy()
+        bad[i] += depth / np.sqrt(2) * np.array(inward)
+        for change, other in ((1.069 * np.eye(2), "size"), (np.array([[1.057, 0.029], [0.029, 0.981]]), "global")):
+            assert good_shape_inspect(m, base @ change)["kinds"] == [other]
+            r = good_shape_inspect(m, bad @ change)
+            assert r["kinds"] == ["local", other] and i in r["beyond"]
+
+
+@pytest.mark.parametrize("vertices, phase", [(BRACKET, 0.081), ([(0, 0), (31, 0), (31, 9), (0, 14)], 0.33)])
+def test_the_start_of_a_contour_makes_no_chip(vertices, phase):
+    base = polygon(vertices)
+    head = base[:1] + phase * (base[1:2] - base[:1])
+    whole, moved = np.vstack([base, base[:1]]), np.vstack([head, base[1:], base[:1], head])
+    first = good_shape_outline(whole, n_points=len(base))
+    rng = np.random.default_rng(784)
+    m = good_shape_model(first + rng.normal(0, 0.0017, (21, *first.shape)), n_components=0, suspects="keep")
+    for c in (whole, moved):
+        got = good_shape_outline(c, first)
+        a, e = np.array(vertices, float), np.roll(np.array(vertices, float), -1, axis=0) - np.array(vertices, float)
+        t = np.clip(np.einsum("pvi,vi->pv", got[:, None] - a, e) / np.sum(e * e, axis=1), 0, 1)
+        off = np.linalg.norm(got[:, None] - a - t[..., None] * e, axis=2).min(axis=1)
+        assert off.max() < 1e-9 and good_shape_inspect(m, got)["ok"]
+
+
+@pytest.mark.parametrize("i, share", [(17, 0.69), (40, 0.4)])
+def test_a_point_that_slid_along_a_bend_is_no_defect(i, share):
+    t = np.arange(64) * 2 * np.pi / 64
+    circle = 13 * np.column_stack([np.cos(t), np.sin(t)])
+    m = good_shape_model(circle + np.random.default_rng(4019).normal(0, 0.0006, (23, 64, 2)), n_components=0, suspects="keep")
+    chord, arc, dent = circle.copy(), circle.copy(), circle.copy()
+    chord[i] += share * (circle[i + 1] - circle[i])
+    a = (i + share) * 2 * np.pi / 64
+    arc[i] = 13 * np.array([np.cos(a), np.sin(a)])
+    assert good_shape_inspect(m, chord)["ok"] and good_shape_inspect(m, arc)["ok"]
+    dent[i] = arc[i] * (1 + 0.02 / 13)
+    assert good_shape_inspect(m, dent)["verdict"] == "defect"
+
+
+@pytest.mark.parametrize("move", [0.03, -0.025])
+def test_drift_tells_a_moved_mean_from_more_variation(move):
+    base = BOX * 2
+    amps = np.linspace(-0.01, 0.01, 14)
+    m = good_shape_model((1 + amps[:, None, None]) * base, n_components=1, suspects="keep")
+    batch = (1 + move + amps[2:12:2][:, None, None]) * base
+    r = good_shape_drift(m, batch)
+    assert r["changed"] and r["component_ratio"][0] < 1.2 and r["component_moment"][0] > 5
+    assert abs(r["component_shift"][0]) == pytest.approx(abs(move + amps[2:12:2].mean()) / amps.std(ddof=1), rel=0.15)
+    assert "the mean has moved" in " ".join(r["notes"])
+
+
+@pytest.mark.parametrize("change", [[[1.04, 0.0], [0.0, 0.96]], [[1.0, 0.034], [0.034, 1.0]]])
+def test_a_flat_set_of_points_in_space_can_be_diagnosed(change):
+    flat = np.array(list(product((-9, -3, 4, 9), (-6, 1, 6), (0,))), dtype=float)
+    rng = np.random.default_rng(8)
+    m = good_shape_model(flat + rng.normal(0, 0.004, (20, 12, 3)) * [1, 1, 0], n_components=0, suspects="keep")
+    bad = flat.copy()
+    bad[:, :2] = bad[:, :2] @ np.array(change)
+    r = good_shape_inspect(m, bad)
+    assert r["verdict"] == "defect" and r["kind"] == "global" and np.all(np.isfinite(r["affine"]))
+
+
+@pytest.mark.parametrize("n, missing", [(10, 3), (30, 21)])
+def test_exactly_the_allowed_share_may_be_missing(n, missing):
+    rng = np.random.default_rng(n)
+    base = rng.uniform(-9, 9, (n, 3))
+    m = good_shape_model(base + rng.normal(0, 0.01, (20, n, 3)), n_components=0, suspects="keep")
+    s = base.copy()
+    s[:missing] = np.nan
+    assert good_shape_inspect(m, s, max_unmeasured=missing / n)["ok"]
+    assert good_shape_inspect(m, s, max_unmeasured=(missing - 0.5) / n)["verdict"] == "unsure"
+
+
+@pytest.mark.parametrize("n, seed", [(24, 0), (30, 1)])
+def test_good_parts_that_vary_only_in_a_component_are_not_the_same(n, seed):
+    a = np.random.default_rng(seed).uniform(-1, 1, n) / 512
+    m = good_shape_model((1 + a[:, None, None]) * BOX, n_components=1, suspects="keep")
+    assert not m["same"] and good_shape_inspect(m, BOX, false_alarm=0.05)["false_alarm"]["promised"]
+    b = np.repeat(BOX[None], 6, axis=0)
+    b[0, 0] = np.nan
+    notes = " ".join(good_shape_drift(m, b)["notes"])
+    assert "not promised" in notes and "is the chance" not in notes
+
+
+@pytest.mark.parametrize("k, n, p", [(0, 1100, 0.01), (20, 1100, 0.01), (3, 40, 0.05), (2000, 2000, 0.99)])
+def test_binomial_tail_for_many_parts(k, n, p):
+    import math
+
+    import goodshape
+    want = math.fsum(math.exp(math.lgamma(n + 1) - math.lgamma(j + 1) - math.lgamma(n - j + 1) + j * math.log(p) + (n - j) * math.log1p(-p))
+                     for j in range(k, n + 1))
+    assert goodshape._binom_sf(k, n, p) == pytest.approx(want, rel=1e-8)
+
+
+@pytest.mark.parametrize("m_points", [10, 14])
+def test_a_model_of_few_points_is_a_reference_too(m_points):
+    t = np.arange(m_points) * 2 * np.pi / m_points
+    shape = np.column_stack([9 * np.cos(t), 5 * np.sin(t)])
+    m = good_shape_model(shape + np.random.default_rng(3).normal(0, 0.01, (15, m_points, 2)), n_components=0)
+    assert good_shape_outline(np.vstack([shape, shape[:1]]), m).shape == (m_points, 2)
+
+
+@pytest.mark.parametrize("shape", [BOX, SQUARE])
+def test_no_components_allowed_means_none(shape):
+    good = shape + np.random.default_rng(4).normal(0, 0.01, (15, *shape.shape))
+    m = good_shape_model(good, max_components=0, closed=False)
+    assert m["n_components"] == 0 and good_shape_inspect(m, shape)["ok"]
+
+
+@pytest.mark.parametrize("n", [20, 33])
+def test_the_promise_ends_at_one_in_n_plus_one(n):
+    m = good_shape_model(BOX + np.random.default_rng(n).normal(0, 0.01, (n, 8, 3)), n_components=0, suspects="keep")
+    edge = 1 / (n + 1)
+    got = [good_shape_inspect(m, BOX, false_alarm=f)["false_alarm"]["promised"] for f in (edge * (1 + 1e-9), edge, edge * (1 - 1e-9))]
+    assert got == [True, True, False]
