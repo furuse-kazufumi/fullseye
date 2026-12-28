@@ -93,6 +93,18 @@ To keep a surface, save its arrays.
 - Point-cloud volume above a plane uses the normal components to bound rounding when classifying points on the plane.
 - `spec_margins` preserves large integer measurements and computes signed margins using the verdict's numeric conversions.
 - `decode_fringe` checks the mask shape before combining it with a modulation cutoff.
+- `register_fpfh` reports fitness for the returned pose. `compute_fpfh`, `fpfh`, and FPFH registration put the two representations of the same theta endpoint into the final bin.
+- `find_checkerboard_corners` removes the constant intensity pedestal before detecting saddle points.
+- `find_marks_and_pose` checks convex-hull corner assignments when the image extrema leave the grid incomplete.
+- `apply_metrology_model` uses samples beyond the window for the gradient and tests the fitted edge position against the requested search width.
+- `light_section_scan` and `light_section_height_map` retain the positions of dark frames in the motion sequence and height grid.
+
+### Fixes
+
+- Fixed-intrinsics stereo LM retains the specified camera skew in projection, the fitted pose, and the returned matrices.
+- `bundle_adjust` and `find_marks_and_pose` fit scenes with distant datums in local coordinates and return results in the supplied coordinates.
+- PPF models saved as JSON tables can be reused by `surface_match`, `ppf_pose_hypotheses`, and the two-stage `find_surface_pose`.
+- `obb` returns a segment with zero transverse half-widths for two points.
 
 ## Unreleased (1.3.9)
 

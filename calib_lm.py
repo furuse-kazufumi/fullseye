@@ -331,6 +331,7 @@ def find_checkerboard_corners(image, pattern_size, sigma=1.5, refine_window=None
     Detect the inner corners of a checkerboard with ``pattern_size = (cols, rows)`` inner corners, refine
     them to sub-pixel accuracy and return them as (row, col) in the board's row-major order
     (pairs with :func:`checkerboard_points`).
+    鞍点検出では一定の輝度オフセットを除く。 / Saddle detection removes a constant intensity offset.
 
     手順: (1) ガウスの 2 階微分(尺度 ``sigma``)で鞍点の強さ ``−det(Hessian)`` を出し、局所最大を候補に
     (2) 各候補を Förstner の勾配直交の式(OpenCV の ``cornerSubPix`` と同じ原理: 窓の中の勾配 g が角へ向かう
@@ -354,9 +355,12 @@ def find_checkerboard_corners(image, pattern_size, sigma=1.5, refine_window=None
     sg = _num(sigma, "sigma", op, lo=0.5, hi=10.0)
     mr = _MIN_RESPONSE   # 鞍点の強さの下限(最大の 10 %)。X 字の判定が後で偽の候補を落とすので外に出さない
     from scipy import ndimage as _ndi
-    Ixx = _ndi.gaussian_filter(img, sg, order=(0, 2))
-    Iyy = _ndi.gaussian_filter(img, sg, order=(2, 0))
-    Ixy = _ndi.gaussian_filter(img, sg, order=(1, 1))
+    # 離散のガウス二階微分は DC が漏れる。 / The discrete Gaussian second derivative leaks DC.
+    pedestal = img.min()
+    hessian_image = img - pedestal if pedestal else img
+    Ixx = _ndi.gaussian_filter(hessian_image, sg, order=(0, 2))
+    Iyy = _ndi.gaussian_filter(hessian_image, sg, order=(2, 0))
+    Ixy = _ndi.gaussian_filter(hessian_image, sg, order=(1, 1))
     resp = -(Ixx * Iyy - Ixy * Ixy) * sg ** 4
     resp = np.where(resp > 0, resp, 0.0)
     if resp.max() <= 0:
@@ -378,12 +382,12 @@ def find_checkerboard_corners(image, pattern_size, sigma=1.5, refine_window=None
     win = int(refine_window) if refine_window is not None else int(max(2, min(8, round(0.35 * nn))))
     if not 1 <= win <= 20:
         raise ValueError("%s: refine_window must be in [1, 20]" % op)
-    gy, gx = np.gradient(_ndi.gaussian_filter(img, 0.7))
+    gy, gx = np.gradient(_ndi.gaussian_filter(hessian_image, 0.7))
     ref = np.array([_refine(gx, gy, p, win) for p in cand])
     ok = np.isfinite(ref).all(1)
     ref = ref[ok]
     # X 字の角だけを残す: 円周上で明暗が 4 回入れ替わる(L 字の角は 2 回)/ keep X-junctions only
-    ref = ref[[_is_x_corner(img, p, max(2.5, 0.3 * nn)) for p in ref]] if len(ref) else ref
+    ref = ref[[_is_x_corner(hessian_image, p, max(2.5, 0.3 * nn)) for p in ref]] if len(ref) else ref
     grid = _grow_grid(ref, cols, rows)
     if grid is None:
         raise ValueError("%s: could not assemble a %dx%d corner grid (board partly hidden, too blurred or "
@@ -900,7 +904,8 @@ def stereo_calibration_lm(object_points, image_points_left, image_points_right, 
     Levenberg-Marquardt on the reprojection error in both images. Each camera starts from
     :func:`camera_calibration_lm` (or ``calib_left`` / ``calib_right`` if given) and (R, T) from the
     per-view relative poses (rotation by the chordal mean, translation by the mean).
-    ``fix_intrinsics`` keeps both cameras' intrinsics and distortion fixed (OpenCV's CALIB_FIX_INTRINSIC).
+    ``fix_intrinsics`` keeps both cameras' intrinsics (including supplied skew) and distortion fixed.
+    内部を固定するときは、指定されたスキューも投影と結果の行列に保つ。
     遠い板原点も、初期姿勢と ``poses_left`` は指定の板座標系。 / Supplied and returned
     board poses use the coordinates of ``object_points``, including for a distant datum.
 
@@ -946,17 +951,15 @@ def stereo_calibration_lm(object_points, image_points_left, image_points_right, 
     if np.linalg.det(R0) < 0:
         R0 = U @ np.diag([1, 1, -1]) @ Vt
     T0 = np.mean([tr - R0 @ tl for (_, tl), (_, tr) in zip(posesL, posesR)], axis=0)
-    KL, KR = _kmat(cl["K"], op), _kmat(cr["K"], op)
-    cams = [[np.array([KL[0, 0], KL[1, 1], KL[0, 2], KL[1, 2]]), _dist(cl["dist"], op)],
-            [np.array([KR[0, 0], KR[1, 1], KR[0, 2], KR[1, 2]]), _dist(cr["dist"], op)]]
+    cams = [_cal_params(cal, op, include_skew=fix_intrinsics) for cal in (cl, cr)]
     prob = _Problem(fit_obj, [uvL, uvR], cams, posesL, (R0, T0), free, bool(fix_intrinsics))
     prob, r, J, (it,), conv = _solve(prob, (free,), mi)
     sigma2, cov, _dof = _pack_result(prob, r, J)
     n = len(uvL) * len(obj) * 2
     rL, rR = r[:n].reshape(-1, 2), r[n:].reshape(-1, 2)
     (iL, dL), (iR, dR) = prob.cams
-    K1 = np.array([[iL[0], 0, iL[2]], [0, iL[1], iL[3]], [0, 0, 1.0]])
-    K2 = np.array([[iR[0], 0, iR[2]], [0, iR[1], iR[3]], [0, 0, 1.0]])
+    K1 = np.array([[iL[0], iL[4] if fix_intrinsics else 0, iL[2]], [0, iL[1], iL[3]], [0, 0, 1.0]])
+    K2 = np.array([[iR[0], iR[4] if fix_intrinsics else 0, iR[2]], [0, iR[1], iR[3]], [0, 0, 1.0]])
     R, T = prob.rel
     Tx = np.array([[0, -T[2], T[1]], [T[2], 0, -T[0]], [-T[1], T[0], 0]])
     E = Tx @ R

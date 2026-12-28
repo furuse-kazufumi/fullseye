@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from arrayform import canonical_theta
 from backend_safe import require_positive_finite
 
 __all__ = ["estimate_normals", "voxel_downsample",
@@ -184,7 +185,7 @@ def _spfh(P, N, idx, bins):
         features = (
             np.sum(v * nq, axis=2),
             np.sum(d * u, axis=2),
-            np.arctan2(np.sum(w * nq, axis=2), np.sum(u * nq, axis=2)),
+            canonical_theta(np.arctan2(np.sum(w * nq, axis=2), np.sum(u * nq, axis=2))),
         )
         rows = np.broadcast_to(np.arange(start, stop)[:, None], neigh.shape)[valid]
         for segment, (values, edges) in enumerate(zip(features, (ea, ea, et))):
@@ -208,6 +209,7 @@ def fpfh(points, normals=None, k: int = 16, bins: int = 11):
     correspondences for :func:`registration.feature_register`, which registers
     shapes whose *global* axes are ambiguous (so :func:`registration.pca_align`
     fails) but whose *local* geometry is distinctive. Returns (N, 3*bins).
+    θ の ±π は末尾のビンに入る。 / Both endpoints of the θ range use the last bin.
 
     ★ **The invariance depends on the normals being consistently oriented, and
     until 2026-09-06 the default path did not give that.** The Darboux frame is

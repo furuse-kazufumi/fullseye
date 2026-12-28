@@ -213,13 +213,17 @@ def _centers(c, op):
 # --------------------------------------------------------------------------- #
 # 1. 線の中心(列ごと)
 # --------------------------------------------------------------------------- #
+class _NoPositiveIntensity(ValueError):
+    """正の光が無いフレーム。 / A validated frame with no positive intensity."""
+
+
 def _peak_rows(img, min_peak_rel):
     peak_row = np.argmax(img, axis=0)
     cols = np.arange(img.shape[1])
     peak = img[peak_row, cols]
     gmax = float(img.max())
     if gmax <= 0:
-        raise ValueError("laser_line_center: the image has no positive intensity — no line to find")
+        raise _NoPositiveIntensity("laser_line_center: the image has no positive intensity — no line to find")
     valid = peak > min_peak_rel * gmax
     return peak_row, peak, valid
 
@@ -454,6 +458,9 @@ def laser_line_center_steger(image, sigma=1.5, min_peak_rel=0.1, max_iter=3):
     s = _num(sigma, "sigma", op, lo=0.3, hi=64.0, lo_open=False)
     mp = _num(min_peak_rel, "min_peak_rel", op, lo=0.0, hi=1.0, lo_open=False, hi_open=True)
     it = _int(max_iter, "max_iter", op, 1, 16)
+    gmax = float(img.max())
+    if gmax <= 0:
+        raise _NoPositiveIntensity("%s: the image has no positive intensity — no line to find" % op)
     ny, nx = img.shape
     g = ndimage.gaussian_filter(img, s, mode="nearest")
     ry = ndimage.gaussian_filter(img, s, order=(1, 0), mode="nearest")
@@ -464,9 +471,6 @@ def laser_line_center_steger(image, sigma=1.5, min_peak_rel=0.1, max_iter=3):
     cols = np.arange(nx)
     r = np.argmax(g, axis=0)
     peak = img[np.argmax(img, axis=0), cols]
-    gmax = float(img.max())
-    if gmax <= 0:
-        raise ValueError("%s: the image has no positive intensity — no line to find" % op)
     valid = peak > mp * gmax
     c = cols.copy()
     best = np.full(nx, np.inf)                       # これまでで最小の |t n|∞(負の固有値のときだけ)
@@ -807,6 +811,14 @@ def _scan_frames(images, op):
     return images
 
 
+def _scan_centers(estimator, image, kw):
+    """暗い露光のみ欠測とする。 / Treat a dark exposure as missing."""
+    try:
+        return estimator(image, **kw)
+    except _NoPositiveIntensity:
+        return None
+
+
 def light_section_scan(images, rig, step_mm=(0.0, 0.1, 0.0), method="gauss", center_kw=None):
     """Scan: frame ``k`` sees the part moved by ``k · step_mm`` → one point cloud in the part's frame (``points``).
 
@@ -815,6 +827,8 @@ def light_section_scan(images, rig, step_mm=(0.0, 0.1, 0.0), method="gauss", cen
     Each frame: centres (``method``) → triangulation → back to the part's frame
     (``X − k · step_mm``). ``step_mm`` is in world coordinates when the rig has a pose, else in
     camera coordinates. ``center_kw`` is passed to the centre op.
+    暗いフレームは点を生まず、移動の添字は保つ。 / Dark frames contribute no points and
+    retain their motion index. Raises ``ValueError`` when no frame yields a valid centre.
     """
     op = "light_section_scan"
     frames = _scan_frames(images, op)
@@ -823,10 +837,11 @@ def light_section_scan(images, rig, step_mm=(0.0, 0.1, 0.0), method="gauss", cen
     if method not in _METHODS:
         raise ValueError("%s: method must be one of %s" % (op, sorted(_METHODS)))
     kw = dict(center_kw or {})
+    estimator = _METHODS[method]
     out = []
     for k, im in enumerate(frames):
-        c = _METHODS[method](im, **kw)
-        if not np.any(c["valid"]):
+        c = _scan_centers(estimator, im, kw)
+        if c is None or not np.any(c["valid"]):
             continue
         out.append(light_section_profile(c, rig) - k * st)
     if not out:
@@ -844,6 +859,7 @@ def light_section_height_map(images, rig, reference_plane=None, method="gauss", 
 
     Heights are the signed distance to ``reference_plane`` = ``(normal, d)`` in the rig's frame
     (``None`` = world ``Z = 0`` for a posed rig). Columns without a valid centre are NaN.
+    暗いフレームは行全体が NaN。 / Dark frames leave an entire row of NaNs.
     ★The grid is (frame, image column), not uniform in world X; resample the points of
     :func:`light_section_scan` when a metric grid is needed.
     """
@@ -867,12 +883,15 @@ def light_section_height_map(images, rig, reference_plane=None, method="gauss", 
             raise ValueError("%s: reference_plane normal is zero" % op)
         rn, rd = rn_raw / nn, _num(rd, "reference_plane d", op) / nn
     kw = dict(center_kw or {})
+    estimator = _METHODS[method]
     nx = np.asarray(frames[0]).shape[1]
     H = np.full((len(frames), nx), np.nan)
     for k, im in enumerate(frames):
         if np.asarray(im).shape[1] != nx:
             raise ValueError("%s: frame %d has %d columns, frame 0 has %d" % (op, k, np.asarray(im).shape[1], nx))
-        c = _METHODS[method](im, **kw)
+        c = _scan_centers(estimator, im, kw)
+        if c is None:
+            continue
         col, row, val = _centers(c, op)
         if not np.any(val):
             continue

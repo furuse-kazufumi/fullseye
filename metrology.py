@@ -18,8 +18,6 @@
 """
 from __future__ import annotations
 
-import math
-
 import native_kernels
 import numpy as np
 from lazy_scipy import lazy_attribute, ndimage
@@ -252,32 +250,87 @@ _SAMPLERS = {"line": _samples_line, "circle": _samples_circle,
 
 
 # ── 法線方向の 1D エッジ測定(サブピクセル) ─────────────────────────────────── #
-def _edge_on_profile(img, r0, c0, dr, dc, half=6.0, sigma=1.0):
-    """(r0,c0) を中心に法線 (dr,dc) 方向へ ±half [px] のプロファイルを取り、
-    最強の勾配極大をパラボラ補間したサブピクセル位置と、エッジ両側のグレー差
-    (符号つき、法線方向に増加なら正)を返す。エッジが無ければ None。"""
-    k = int(np.ceil(half))
-    ts = np.arange(-k, k + 1, dtype=float)
-    prof = ndimage.map_coordinates(img, [r0 + ts * dr, c0 + ts * dc], order=1, mode="nearest")
-    sm = ndimage.gaussian_filter1d(prof, sigma, mode="nearest") if sigma > 0 else prof
-    g = np.gradient(sm)
-    ag = np.abs(g)
-    i = int(np.argmax(ag))
-    if i == 0 or i == len(ag) - 1 or ag[i] < 1e-12:
-        return None
-    den = ag[i - 1] - 2.0 * ag[i] + ag[i + 1]
-    delta = 0.5 * (ag[i - 1] - ag[i + 1]) / den if abs(den) > 1e-12 else 0.0
-    delta = float(np.clip(delta, -1.0, 1.0))
-    t = ts[i] + delta
-    # 振幅 = 勾配ローブの両端でのグレー差(スムージング済プロファイル)
-    lo = i
+def _peak_offset(before, top, after):
+    """勾配極大の放物線補間。 / Interpolate gradient peaks with a parabola."""
+    den = before - 2.0 * top + after
+    delta = np.zeros_like(den)
+    np.divide(0.5 * (before - after), den, out=delta, where=np.abs(den) > 1e-12)
+    return np.clip(delta, -1.0, 1.0)
+
+
+def _edge_amplitude(sm, g, ag, i, extend_peak=False):
+    """勾配ローブの灰色差。 / Signed grey-level difference across a gradient lobe."""
+    lo = hi = i
+    if extend_peak:
+        while lo > 0 and g[lo - 1] == g[i]:
+            lo -= 1
+        while hi < len(ag) - 1 and g[hi + 1] == g[i]:
+            hi += 1
     while lo > 0 and ag[lo - 1] < ag[lo] and ag[lo - 1] > 0.01 * ag[i]:
         lo -= 1
-    hi = i
     while hi < len(ag) - 1 and ag[hi + 1] < ag[hi] and ag[hi + 1] > 0.01 * ag[i]:
         hi += 1
-    amp = float(sm[hi] - sm[lo]) if hi > lo else float(g[i])
-    return r0 + t * dr, c0 + t * dc, amp
+    return sm[hi] - sm[lo] if hi > lo else g[i]
+
+
+def _edges_on_profiles(img, refs, normals, half, sigma):
+    """探索幅と微分の支持幅を分ける。 / Search positions inside the window using full derivative support."""
+    batch = 256
+    if len(refs) > batch:
+        return np.concatenate([_edges_on_profiles(img, refs[i:i + batch], normals[i:i + batch], half, sigma)
+                               for i in range(0, len(refs), batch)])
+    k = int(np.ceil(half))
+    if k <= 0:
+        return np.full((len(refs), 3), np.nan)
+    radius = int(4.0 * sigma + 0.5) if sigma > 0 else 0
+    pad = radius + 2
+    ts = np.arange(-k - pad, k + pad + 1, dtype=float)
+    rc = (refs[:, :, None] + ts * normals[:, :, None]).transpose(1, 0, 2)
+    profiles = ndimage.map_coordinates(img, rc, order=1, mode="nearest")
+    legacy = profiles[:, pad:-pad]
+    if sigma > 0:
+        smooth = gaussian_filter1d(profiles, sigma, axis=1, mode="nearest")
+        legacy = gaussian_filter1d(legacy, sigma, axis=1, mode="nearest")
+    else:
+        smooth = profiles
+    grad = np.gradient(smooth, axis=1)
+    mag = np.abs(grad)
+    before, top, after = mag[:, pad - 1:-pad - 1], mag[:, pad:-pad], mag[:, pad + 1:1 - pad]
+    positions = ts[pad:-pad] + _peak_offset(before, top, after)
+    valid = ((top >= before) & (top >= after) & ((top > before) | (top > after))
+             & (top >= 1e-12) & (np.abs(positions) <= half))
+    peak = np.where(valid, top, -np.inf).argmax(axis=1)
+
+    # 同じ窓内のピークなら従来のサブピクセル位置と振幅を保つ。
+    # Keep the original interpolation and signed amplitude for the same interior peak.
+    lg = np.gradient(legacy, axis=1)
+    lm = np.abs(lg)
+    old = lm.argmax(axis=1)
+    rows = np.arange(len(refs))
+    old_t = ts[pad + old] + _peak_offset(lm[rows, np.maximum(0, old - 1)], lm[rows, old],
+                                         lm[rows, np.minimum(2 * k, old + 1)])
+    use_old = ((old == peak) & (old > 0) & (old < 2 * k) & (lm[rows, old] >= 1e-12)
+               & (np.abs(old_t) <= half))
+    offsets = np.where(use_old, old_t, positions[rows, peak])
+    out = np.column_stack([refs + offsets[:, None] * normals, np.full(len(refs), np.nan)])
+    for j in rows[valid[rows, peak]]:
+        if use_old[j]:
+            out[j, 2] = _edge_amplitude(legacy[j], lg[j], lm[j], old[j])
+        else:
+            out[j, 2] = _edge_amplitude(smooth[j], grad[j], mag[j], pad + peak[j], extend_peak=True)
+    return out
+
+
+def _measure_edges(img, refs, normals, half, sigma, threshold):
+    """窓端と同点は Python で評価する。 / Evaluate boundary cases and ties in Python."""
+    found = native_kernels.try_line_edges(img, refs, normals, half, sigma, window=True) if half > 0 else None
+    if found is None:
+        return _edges_on_profiles(img, refs, normals, half, sigma)
+    amplitude = found[:, 2]
+    recompute = np.isinf(amplitude) | (np.abs(np.abs(amplitude) - threshold) <= 2.3e-10 * abs(threshold))
+    if np.any(recompute):
+        found[recompute] = _edges_on_profiles(img, refs[recompute], normals[recompute], half, sigma)
+    return found
 
 
 def _fit(t, pts, ref, side):
@@ -343,6 +396,8 @@ def apply_metrology_model(model, image, measure_length=6.0, sigma=1.0, threshold
 
     ``measure_length`` = 法線方向の探索半幅 [px]、``sigma`` = プロファイル平滑化、
     ``threshold`` = 採用するエッジの最小グレー差(画像のグレー単位)。
+    探索幅は補間した位置に適用し、微分には窓外の画素も使う。
+    The search half-width limits fitted positions. The derivative can use samples beyond it.
     各結果 dict: ``type`` / ``edge_points`` (M,2) / ``amplitudes`` (M,) 符号つきグレー差 /
     ``score`` = 平均 |振幅| / ``centroid`` / ``params``(再フィット形状; 直線は
     row1,col1,row2,col2,angle_deg / 円は row,col,radius / 楕円は row,col,phi,ra>=rb /
@@ -364,19 +419,11 @@ def apply_metrology_model(model, image, measure_length=6.0, sigma=1.0, threshold
         if t not in _SAMPLERS:
             raise ValueError(f"unknown metrology object type {t!r}")
         ref, nrm = _SAMPLERS[t](p, n)
-        found = native_kernels.try_line_edges(img, ref, nrm, measure_length, sigma)
-        pts, amps, side = [], [], []
-        for k, ((r0, c0), (dr, dc)) in enumerate(zip(ref, nrm)):
-            if found is None or math.isinf(found[k, 2]) or abs(abs(found[k, 2]) - threshold) <= 2.3e-10 * abs(threshold):
-                e = _edge_on_profile(img, r0, c0, dr, dc, half=measure_length, sigma=sigma)
-            else:
-                e = None if found[k, 2] != found[k, 2] else tuple(found[k].tolist())
-            if e is None or abs(e[2]) < threshold:
-                continue
-            pts.append((e[0], e[1])); amps.append(e[2])
-            side.append(4 * k // len(ref))                   # 矩形の標本は辺ごとに同数ずつ並ぶ
-        pts = np.asarray(pts, float).reshape(-1, 2)
-        amps = np.asarray(amps, float)
+        found = _measure_edges(img, ref, nrm, measure_length, sigma, threshold)
+        keep = np.isfinite(found[:, 2]) & (np.abs(found[:, 2]) >= threshold)
+        pts, amps = found[keep, :2], found[keep, 2]
+        # 矩形の標本は辺ごとに並ぶ。 / Rectangle samples are grouped by side.
+        side = 4 * np.flatnonzero(keep) // len(ref)
         res = {"type": t, "edge_points": pts, "amplitudes": amps,
                "score": float(np.mean(np.abs(amps))) if len(amps) else 0.0,
                "centroid": pts.mean(0) if len(pts) else np.zeros(2),

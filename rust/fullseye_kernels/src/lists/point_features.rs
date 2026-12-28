@@ -104,7 +104,12 @@ pub(super) fn kernel(
             let w2 = u0 * v1 - u1 * v0;
             let f0 = v0 * n0 + v1 * n1 + v2 * n2;
             let f1 = e0 * u0 + e1 * u1 + e2 * u2;
-            let f2 = (w0 * n0 + w1 * n1 + w2 * n2).atan2(u0 * n0 + u1 * n1 + u2 * n2);
+            let pi = std::f64::consts::PI;
+            let mut f2 = (w0 * n0 + w1 * n1 + w2 * n2).atan2(u0 * n0 + u1 * n1 + u2 * n2);
+            // ±π は同じ角度。 / Both representations of π belong in the last bin.
+            if f2 <= -pi + 8.0 * f64::EPSILON {
+                f2 = pi;
+            }
             if et.iter().any(|e| f2 != *e && (f2 - e).abs() < 1e-12) {
                 // the last digit of the angle decides the column
                 return false;

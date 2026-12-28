@@ -499,10 +499,20 @@ def obb(points) -> dict:
     - PCA の主軸は「最小体積の箱」を保証しない(点の分布に沿うだけ)。主軸の符号は SVD の任意性で
       決まり、点の分布が等方に近い(特異値が縮退する)と軸の向きは不安定になる。
     - ``extents`` は半幅なので辺長は ``2 * extents``。単位は座標の単位。
+    - 2 点の箱は線分。 / Two points give a segment with zero transverse half-widths.
     """
     P = _pts3(points)
     if P.shape[0] < 2:
         raise ValueError("need >= 2 points")
+    if P.shape[0] == 2:
+        half = 0.5 * P[1] - 0.5 * P[0]
+        _, width, axes_t = np.linalg.svd(half[None, :], full_matrices=True)
+        # 符号の順を保ち、隅は端点そのものを返す。 / Keep corner order and use the exact endpoints.
+        forward = axes_t[0] @ half >= 0.0
+        start, end = 1 - int(forward), int(forward)
+        corners = P[[start, start, end, end] * 2]
+        return {"center": P[0] + half, "axes": axes_t.T,
+                "extents": np.array([width[0], 0., 0.]), "corners": corners}
     c = P.mean(0)
     # ★ ``full_matrices=True``(既定)は (N, N) の U を確保して**捨てる**。
     # 2026-09-06 実測: 20000 点で 3.73 s / 3.2 GB、``full_matrices=False`` なら
