@@ -47,6 +47,14 @@ def test_places_hide_nothing_and_lines_do_not_cross(seed):
     assert insets.troubled(now, LOOK) == set()
 
 
+def test_numbers_at_the_same_place_do_not_cover_each_other():
+    insets = Insets(SIZE)
+    for title in "abc":
+        insets.add(target=[200, 200, 40, 30], title=title)
+    boxes = [insets.number_box(i, seen(), LOOK) for i in insets.all]
+    assert boxes[1][2] <= boxes[0][0] and boxes[2][2] <= boxes[1][0]
+
+
 def test_who_has_no_place_is_in_a_list_and_can_be_brought_out():
     insets, now = Insets(SIZE), seen((420, 300), .6)
     for i in range(14):
@@ -573,7 +581,37 @@ def test_a_report_has_all_values_as_text(pane, tmp_path, ending):
     assert all(t in text for t in ("Pore &amp; co", "0.125 mm²", "\u2717", "row 59", "after", "object_table: area")) and str(tmp_path) not in text
 
 
-from _view_desk import desk, empty_clipboard  # noqa: E402,F401
+from _view_desk import ai, desk, empty_clipboard  # noqa: E402,F401
+
+
+def test_an_ai_gives_handles_and_reads_only_open_folders(ai, tmp_path):  # noqa: F811
+    from PIL import Image
+    other = marked_picture()
+    other[130:146, 200:224] = 7
+    Image.fromarray(marked_picture()).save(ai.root / "a.png")
+    Image.fromarray(other).save(ai.root / "b.png")
+    first, second = (ai.call("fullseye_load_image", path=n)[0]["structuredContent"]["handle"] for n in ("a.png", "b.png"))
+    given = [{"target": [200, 130, 24, 16], "title": "Scratch", "source": "object_table: feret_max", "blocks": [
+        {"zoom": {"of": second, "name": "after"}}, {"scene": {"chart": first, "view": "histogram"}}, {"table": [["length", .42, "mm", "ng"]]}]}]
+    result, text = ai.call("fullseye_show", handle=first, window="ai", insets=given)
+    assert not result["isError"], text
+    result, text = ai.call("fullseye_windows", action="do", window="ai", what="inset list")
+    assert '1 "Scratch" at area 200,130,24,16 (open)' in text and "after" in json.dumps(result["structuredContent"])
+    for name in ("part.insets.json", "part.html", "part.docx"):
+        result, text = ai.call("fullseye_windows", action="save", window="ai", path=name)
+        assert not result["isError"] and (ai.root / name).stat().st_size > 300, text
+    assert not ai.call("fullseye_show", handle=first, window="ai", insets="part.insets.json")[0]["isError"]
+    with pytest.raises(ValueError, match="another picture"):
+        ai.call("fullseye_show", handle=second, window="ai", insets="part.insets.json")
+    outside = tmp_path / "x.insets.json"
+    outside.write_text((ai.root / "part.insets.json").read_text(encoding="utf-8"), encoding="utf-8")
+    for wrong in (str(outside), {"file": str(outside), "anyway": True}, {"file": ["a"]}, [{"target": [1, 1], "blocks": [{"image": str(outside)}]}], 5):
+        with pytest.raises(ValueError) as said:
+            ai.call("fullseye_show", handle=first, window="ai", insets=wrong)
+        assert "Scratch" not in str(said.value)
+    with pytest.raises(ValueError, match="over a picture"):
+        ai.call("fullseye_show", text="a", insets=given)
+    ai.call("fullseye_windows", action="close", window="all")
 
 
 def test_a_window_of_its_own_in_the_viewer(desk, tmp_path):  # noqa: F811

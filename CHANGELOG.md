@@ -15,6 +15,14 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   fold, remove, Ctrl+Z; F6 and the arrow keys do it without the mouse. What finds no room is in a list with its numbers.
 - **"Open in a window of its own"** (button, double click, Enter, menu, `inset window N`): the same small window, large, in an ordinary window. Texts, targets, brightness and colours
   are common to both, zoom and position are not. The small one stays; the large one stays, too, when the picture is closed, and says so in its title.
+  It begins with its place as large as it fits in whole screen pixels.
+- **What is in a small window** can also be the same place in another picture of the same size (`{"zoom": {"of": result, "name": "after"}}`), a picture
+  (`{"image": array}`), or a chart or drawing (`{"scene": chart(img, view="histogram")}`). Where black and white are not 0 and 255, their values are written below.
+- **Files**: `windows("save", "main", path="part.insets.json")` keeps the small windows with the size and the fingerprint (SHA-256) of the picture, not the
+  picture and not its path; `show(img, insets="part.insets.json")` or the menu brings them back. On a picture of another size they are refused, on one with other
+  pixels too, unless `insets={"file": ..., "anyway": True}`: then each one says so. The same save as `.svg` writes what is seen, `.html`, `.docx` and `.pptx`
+  a report: the picture, then every small window with its values as a table that can be changed. No Office program is needed.
+- **MCP**: `fullseye_show` takes `insets`, with handles for the pictures in them; files are read and written only in the folders that are open to the server.
 
 ## 1.3.9 — 2026-12-30
 

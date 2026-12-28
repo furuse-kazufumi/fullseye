@@ -895,6 +895,11 @@ class Insets:
             return None
         half = max(8, small * .75)
         wide = max(half, look.measure(str(inset["number"]), small, True) / 2 + 4)
+        for other in self.all:                                   # several about the same place: their numbers stand side by side
+            if other is inset or other["number"] == inset["number"]:
+                break
+            if other["target"] is not None and np.hypot(*(to_window(view, edge_points(other["target"])).min(0) - points.min(0))) < 2 * half:
+                x -= max(half, look.measure(str(other["number"]), small, True) / 2 + 4) * 2 + 2
         x, y = min(vw - wide - 1, max(wide + 1, x - wide - 5)), min(vh - half - 1, max(half + 1, y - half - 5))
         return x - wide, y - half, x + wide, y + half
 
@@ -1026,8 +1031,13 @@ def command(insets, text, window=None):
         words.pop("number", None)
         made = insets.add(**words)
         return {"done": "inset %d added" % made, "number": made}
+    if what == "help":
+        return COMMANDS
     if what == "list":
-        return {"done": "%d inset%s" % (len(insets.all), "" if len(insets.all) == 1 else "s"), "insets": insets.facts()}
+        facts = insets.facts()                                   # the sentence alone says enough for those who see only the text of an answer
+        named = "; ".join("%d %s%s (%s)" % (f["number"], json.dumps(f["title"], ensure_ascii=False) if f["title"] else "without a title", "" if not f["target"] or "outline" in f["target"]
+                                            else " at " + " ".join("%s %s" % (k, ",".join("%g" % v for v in p)) for k, p in f["target"].items()), f["shown"]) for f in facts[:20])
+        return {"done": "%d inset%s%s%s" % (len(facts), "" if len(facts) == 1 else "s", ": " * bool(facts) + named, "; ..." * (len(facts) > 20)), "insets": facts}
     if what == "undo":
         return "the last change of the insets is undone" if insets.undo() else "there is nothing to undo"
     if what == "arrange":

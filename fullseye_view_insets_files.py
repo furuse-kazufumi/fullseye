@@ -130,6 +130,9 @@ def as_scene(value):
     import studio_theme
     from fullseye_view_widget import language
     dark, lang = studio_theme.current_name() != "panel", language()
+    if isinstance(value, dict) and "chart" in value:            # {"chart": picture, "view": "histogram"}: for those who can write only JSON
+        from fullseye_view_chart_model import chart
+        value = chart(value["chart"], **{k: v for k, v in value.items() if k != "chart"})
     if isinstance(value, dict) and value.get("kind") == "chart":                       # fullseye.show takes the same: chart("a.png", view="histogram")
         from fullseye_view_chart_model import from_item
         value = from_item(value)
