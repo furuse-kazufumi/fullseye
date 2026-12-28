@@ -422,7 +422,7 @@ TOOLS: dict[str, dict] = {
                 "zoom": _ZOOM, "at": _AT, "area": _AREA, "view": _VIEW,
                 "kind": {"type": "string", "maxLength": 20,
                          "description": "値やファイルから分からない時の種類: 点群は points、高さは height、深度の絵は depth。数式は formula(text に LaTeX、値は options の values {\"A\": 812.4})"},
-                "insets": {"oneOf": [{"type": "array"}, {"type": "string"}, {"type": "object"}], "description":
+                "insets": {"description":
                            "絵の上の小窓。指す所まで線を引く。[{\"target\": [x,y,幅,高さ], \"title\": \"傷\", \"blocks\": [{\"zoom\": {}}, {\"table\": [[\"長さ\", 0.42, \"mm\", \"ng\"]]}, "
                            "{\"text\": \"...\"}], \"source\": \"数の出どころ(op と列)\"}]。target は画素で [x,y]、{\"circle\": [x,y,半径]}、点の列でもよい。表の 4 つ目は ok、ng、warning。"
                            "別の結果の同じ場所は {\"zoom\": {\"of\": handle, \"name\": \"処理後\"}}、画像は {\"image\": handle}、グラフは {\"scene\": {\"chart\": handle, \"view\": \"histogram\"}}。"

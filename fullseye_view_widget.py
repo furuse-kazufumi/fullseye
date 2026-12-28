@@ -1185,7 +1185,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     if save and not self.insets.all:
                         continue
                     action = QtGui.QAction(tr_inset("Save the small windows…" if save else "Open saved small windows…"), self)
-                    action.setObjectName("save_insets" if save else "open_insets")
+                    action.setObjectName("save_insets" if save else "save_insets_open")
                     action.triggered.connect(lambda _on=False, s=save: self.insets_dialog(s))
                     small.append(action)
             return [*small, *[None] * bool(small), a["fit"], a["actual_size"], a["zoom_in"], a["zoom_out"], *false, None, *[a["copy_original"]] * bool(coloured), a["copy"], a["copy_visible"], a["copy_value"],

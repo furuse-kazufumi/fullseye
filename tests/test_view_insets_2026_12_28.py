@@ -179,6 +179,8 @@ def app():
 
 @pytest.fixture
 def pane(app):
+    for left in app.topLevelWidgets():                           # windows that other test files left open take the mouse away
+        left.hide()
     one = a_pane()
     yield one
     one.release()
@@ -387,6 +389,9 @@ def test_the_title_comes_over_it_and_nothing_moves(pane):
     pane.set_content(view.pack(marked_picture()), 1)
     pane.command(["inset", "add", json.dumps({"target": [100, 100, 40, 30], "title": "Title", "blocks": [{"zoom": {}}]})])
     port, box = pane.canvas.viewport(), box_of(pane, 1)
+    for at in (9, 5):                                            # another test may have left the mouse where the inset is now
+        QTest.mouseMove(port, QtCore.QPoint(at, at))
+    assert pane.layer.over is None
     before = grabbed(port)
     QTest.mouseMove(port, QtCore.QPoint(int(box[0]) + 40, int(box[3]) - 40))
     after = grabbed(port)
