@@ -689,6 +689,23 @@ def _tables_numpy(objs: ObjectSet) -> dict:
     if n == 0:
         z = np.zeros(1)
         return {"area": z, "row": z.copy(), "column": z.copy()}
+    labels = objs.labels
+    if (labels.size > 4096 and labels.ndim == 2 and labels.dtype == np.int32
+            and 0 < n <= labels.size and labels.min() >= 0
+            and labels.size * max(labels.shape) <= 2**53
+            and np.count_nonzero(labels) <= 3 * labels.size // 4):
+        # 座標の総和はこの範囲で厳密。 / Coordinate sums are exact in this range.
+        rows, cols = labels.nonzero()
+        ids = labels[rows, cols].astype(np.intp)
+        areas = np.bincount(ids, minlength=n + 1).astype(np.float64)
+        if areas[1:].all():
+            row = np.bincount(ids, weights=rows, minlength=n + 1)
+            col = np.bincount(ids, weights=cols, minlength=n + 1)
+            row[1:] /= areas[1:]
+            col[1:] /= areas[1:]
+            return {"area": areas, "row": row, "column": col}
+        # 欠番は従来の警告を返す。 / Preserve the legacy warnings for missing labels.
+        del rows, cols, ids, areas
     idx = np.arange(1, n + 1)
     binary = objs.labels > 0
     areas = np.asarray(ndi.sum_labels(binary, objs.labels, index=idx), dtype=np.float64)
