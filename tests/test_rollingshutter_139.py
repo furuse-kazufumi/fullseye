@@ -164,3 +164,50 @@ def test_the_error_of_a_vibration_is_told_away_from_the_edge(f, a, rows, v):
         inside.append(np.mean(err <= 2 * out["position_error_px"][:, 30]))
         assert any("cover rows" in q for q in e["notes"]) and any("outside them" in q for q in out["notes"])
     assert np.mean(inside) > 0.88
+
+
+def _cosines(seed, n=60, fmax=0.15):
+    g = np.random.default_rng(seed)
+    th, f, ph = g.uniform(0, 2 * np.pi, n), fmax * np.sqrt(g.uniform(0.05, 1, n)), g.uniform(0, 2 * np.pi, n)
+
+    def draw(r, c):
+        return 0.5 + 0.16 * sum(np.cos(2 * np.pi * q * (np.sin(a) * r + np.cos(a) * c) + p)
+                                for a, q, p in zip(th, f, ph)) / np.sqrt(n / 2)
+    return draw
+
+
+def _two(draw, shape, v, T, lt, turn=0.0, noise=0.0, ref=None):
+    r, c = np.mgrid[0:shape[0], 0:shape[1]].astype(float)
+    mid = ((shape[0] - 1) / 2, (shape[1] - 1) / 2)
+    out = []
+    for k, t0 in enumerate((0.0, T)):
+        t = t0 + (r - (mid[0] if ref is None else ref)) * lt
+        out.append(draw(*_source(r, c, t, v=v, turn=turn, centre=mid)) + np.random.default_rng(k).normal(0, noise, shape))
+    return out
+
+
+@pytest.mark.parametrize("period, shift, mark", [(24, 30, 0.18), (24, 30, 0.0), (19, 27, 0.3), (31, -40, 0.0)])
+def test_a_pattern_that_repeats_is_told(period, shift, mark):
+    g = np.random.default_rng(9)
+    a, b, p = g.integers(-5, 6, 55), g.integers(-5, 6, 55), g.uniform(0, 6.28, 55)
+
+    def draw(y, x):
+        z = sum(np.cos(2 * np.pi * (i * y / 37 + j * x / period) + q) for i, j, q in zip(a, b, p))
+        return 0.5 + 0.16 * z / 5.2 + mark * np.exp(-((y - 48) ** 2 + (x - 80) ** 2) / 6.5)
+    e = R.rs_estimate_motion(*_two(draw, (128, 168), (0.0, shift / 0.01), 0.01, 3e-5), 0.01, 3e-5, block_px=24)
+    got = [e["motion"][0]["velocity_px_s"]] + [q["velocity_px_s"] for q in e["other_motions"]]
+    assert len(got) > 1 and any("repeating pattern" in q for q in e["notes"])
+    if mark:                                                    # one mark breaks the tie: the true one comes first
+        assert got[0] == pytest.approx((0.0, shift / 0.01), abs=5)
+    else:
+        assert min(abs(v[1] * 0.01 - shift) for v in got) < 0.2
+
+
+@pytest.mark.parametrize("shift, noise", [((27, 55), 0.0), ((-31, 48), 0.01), ((22, -70), 0.02)])
+@pytest.mark.parametrize("seed", [4, 19])
+def test_a_large_shift_is_found_from_what_is_left(shift, noise, seed):
+    T, lt = 0.014, 35e-6
+    v = np.array(shift) / (T + shift[0] * lt)
+    e = R.rs_estimate_motion(*_two(_cosines(seed), (112, 152), v, T, lt, noise=noise), T, lt, block_px=24)
+    assert e["motion"][0]["velocity_px_s"] == pytest.approx(tuple(v), abs=0.08 / T)
+    assert not e["other_motions"]

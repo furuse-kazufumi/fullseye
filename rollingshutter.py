@@ -626,16 +626,19 @@ def _follow(p, size_hw, T, lt, ref, r, c):
     the second picture from the time *that* row is read: with a motion along the rows the two are not T apart."""
     ms = [{"kind": "translation", "v": np.array([p[0], p[1]])},
           {"kind": "rotation", "w": p[2], "c": ((size_hw[0] - 1) / 2.0, (size_hw[1] - 1) / 2.0)}]
-    t = (r - ref) * lt
-    y, x = r, c
-    for _ in range(25):
-        dr, dc = _disp(ms, t, y, x, 1.0)
-        y, x = r - dr, c - dc
-    r2, c2 = r, c
-    for _ in range(25):
-        dr, dc = _disp(ms, T + (r2 - ref) * lt, y, x, 1.0)
-        r2, c2 = y + dr, x + dc
-    return r2, c2
+    if p[2] == 0:
+        ms = ms[:1]
+    y, x = _undo(ms, (r - ref) * lt, r, c, 1.0)
+    r2 = r + 0.0 * y
+    for _ in range(12):
+        d, v = _row_and_speed(ms, T + (r2 - ref) * lt, y, x, 1.0)
+        slope = 1.0 - v * lt
+        new = r2 - (r2 - y - d) / np.where(np.abs(slope) > 0.05, slope, 1.0)
+        step = float(np.max(np.abs(new - r2)))
+        r2 = new
+        if step < 1e-9:
+            break
+    return r2, x + _disp(ms, T + (r2 - ref) * lt, y, x, 1.0)[1]
 
 
 def _texture_kind(p):
@@ -704,7 +707,8 @@ def _solve(centres, shifts, p, shape, T, lt, ref, turning):
     except np.linalg.LinAlgError:
         tries = np.linalg.lstsq(J.reshape(-1, n), shifts.ravel(), rcond=None)[0][None]
     off = np.sum((shifts[None] - np.einsum("bij,kj->kbi", J, tries)) ** 2, axis=2)
-    left = shifts - J @ tries[int(np.argmax(np.sum(np.exp(-off / (2 * 0.5 ** 2)), axis=1)))]
+    dp = tries[int(np.argmax(np.sum(np.exp(-off / (2 * 0.5 ** 2)), axis=1)))]
+    left = shifts - J @ dp
     keep = np.ones(len(r), bool)
     for _ in range(10):
         dist = np.hypot(left[:, 0], left[:, 1])
@@ -740,7 +744,8 @@ def rs_estimate_motion(image_a, image_b, frame_interval_s, line_time_s, *, model
 
     The pictures are *frame_interval_s* apart and the motion is taken as constant. Returns a dict with ``motion`` (for :func:`rs_correct` of *image_a*), ``residual_px`` (RMS of all blocks' misfit),
     ``blocks`` (number matched), ``blocks_left_out`` (of these, far from the rest and not in the fit),
-    ``blocks_skipped``, ``notes`` and ``checked``.
+    ``blocks_skipped``, ``other_motions`` (speeds the pictures fit nearly as well, as with a repeating pattern: which
+    one is true cannot be told from the two pictures), ``notes`` and ``checked``.
 
     *model*: ``"translation"`` or ``"translation+rotation"`` (rotation about the image centre). Blocks are matched
     by phase correlation and the motion is fitted with the time at which each row was read, three times over with
@@ -756,6 +761,7 @@ def rs_estimate_motion(image_a, image_b, frame_interval_s, line_time_s, *, model
     blocks without a clear peak do not), and blocks that agree on no motion (noise alone). Noted: half or more
     skipped, a repeating pattern (it can match a period off in every block alike), blocks that stand still while
     others move, and a misfit above 0.5 px."""
+    from filters_freq import phase_correlation_shift                        # noqa: PLC0415
     op = "rs_estimate_motion"
     a = _image(image_a, op)
     b = _image(image_b, op)
@@ -801,13 +807,33 @@ def rs_estimate_motion(image_a, image_b, frame_interval_s, line_time_s, *, model
 
     if len(corners) < 6:
         refuse(len(corners))
-    p = _whole_shift(a, b, moving, T, lt)
     turning = model != "translation"
-    for _ in range(3):
-        centres, shifts, skipped["no peak"] = _match(a, b, corners, size, p, T, lt, ref)
-        if len(shifts) < 6:
-            refuse(len(shifts))
-        p, left, keep, cov = _solve(centres, shifts, p, a.shape, T, lt, ref, turning)
+    seeds, close = _whole_shifts(a, b, moving)
+    sure = seeds[0][2] >= 0.6 and close == 1
+    tries = seeds[:3]
+    if not sure and moving is None:
+        # a turn or fine detail leaves little likeness in the whole: the phases alone may show the shift better
+        try:
+            g = phase_correlation_shift(*(np.where(np.isfinite(v), v, np.nanmean(v)) for v in (a, b)))
+            tries.insert(1, (-float(g["row_shift"]), -float(g["col_shift"]), 0.0))
+        except ValueError:
+            pass
+    answer = None
+    for dr, dc, _ in tries:
+        if T + dr * lt <= 0:
+            continue
+        got = _fit(a, b, corners, size, np.array([dr, dc, 0.0]) / (T + dr * lt), T, lt, ref, turning)
+        if got is None:
+            continue
+        if answer is None or got[-1] > 1.5 * answer[-1]:
+            answer = got
+        if sure or answer[-1] >= 0.5 * (len(answer[1]) + answer[3]):       # most blocks agree: no other is tried
+            break
+    if answer is None:
+        refuse(0)
+    p, centres, shifts, skipped["no peak"], left, keep, cov, _ = answer
+    if len(shifts) < 6:
+        refuse(len(shifts))
     n = len(shifts)
     rms = float(np.sqrt(np.mean(np.sum(left ** 2, axis=1))))
     # matches of noise scatter over many pixels: hardly any block comes within half a pixel of a common motion
@@ -830,10 +856,24 @@ def rs_estimate_motion(image_a, image_b, frame_interval_s, line_time_s, *, model
     if n < 0.5 * n_all:
         notes.append("only %d of %d blocks fix a shift (%s): the motion rests on part of the picture"
                      % (n, n_all, ", ".join("%d %s" % (v, k) for k, v in skipped.items() if v)))
-    if _periodic(np.where(np.isfinite(a), a, np.nanmean(a))):
-        notes.append("a repeating pattern (a grid, a mesh) can match one period off in every block alike; this is "
-                     "not seen in the misfit. Check the speed against the line's own")
     r2, c2 = _follow(p, a.shape, T, lt, ref, centres[:, 0], centres[:, 1])
+    shift = (float(np.median(r2 - centres[:, 0])), float(np.median(c2 - centres[:, 1])))
+    if seeds[0][2] < 0.6:
+        # judged again with the motion found taken out of the second picture: now the likeness at 0 is the true one
+        w2 = _follow(p, a.shape, T, lt, ref, np.arange(H, dtype=np.float64)[:, None], np.arange(W, dtype=np.float64)[None])
+        again, close = _whole_shifts(a, _sample(b, *np.broadcast_arrays(*w2))[0], moving)
+        if math.hypot(*again[0][:2]) > 3.0:
+            close = 1                                                      # not the pattern of this motion: no judgement
+        seeds = [(q[0] + shift[0], q[1] + shift[1], q[2]) for q in again]
+    others_like = [q for q in seeds[:close] if math.hypot(q[0] - shift[0], q[1] - shift[1]) > 3.0]
+    other_motions = [{"velocity_px_s": (q[0] / (T + q[0] * lt), q[1] / (T + q[0] * lt)), "likeness": q[2]}
+                     for q in others_like if T + q[0] * lt > 0]
+    if other_motions or _periodic(np.where(np.isfinite(a), a, np.nanmean(a))):
+        notes.append("a repeating pattern (a grid, a mesh, a row of like parts) can match one period off in every block "
+                     "alike, and the misfit does not show it%s. Check the speed against the line's own"
+                     % ("; the pictures fit nearly as well with a speed (row, col) of %s px/s"
+                        % " or ".join("(%.4g, %.4g)" % q["velocity_px_s"] for q in other_motions[:3])
+                        if other_motions else ""))
     total = np.hypot(r2 - centres[:, 0] + left[:, 0], c2 - centres[:, 1] + left[:, 1])
     still = int(np.sum(total < 0.3))
     fitted = float(np.median(np.hypot(r2 - centres[:, 0], c2 - centres[:, 1])))
@@ -857,9 +897,21 @@ def rs_estimate_motion(image_a, image_b, frame_interval_s, line_time_s, *, model
             notes.append("the blocks scatter (RMS misfit %.2f px) without a pattern: noise or weak texture; the "
                          "standard deviation given covers it" % rms)
     return {"motion": motion, "residual_px": rms, "blocks": n, "blocks_left_out": others,
-            "blocks_skipped": skipped, "notes": notes,
+            "blocks_skipped": skipped, "other_motions": other_motions, "notes": notes,
             "checked": ["%d blocks of %d px matched by phase correlation, %s by least squares with the time of each "
                         "row" % (n, size, model)]}
+
+
+def _fit(a, b, corners, size, p, T, lt, ref, turning):
+    """The motion from a first one *p* -> (p, centres, shifts, no peak, misfit, kept, covariance, number of blocks
+    that agree to half a pixel), or None when hardly any block matches."""
+    for _ in range(3):
+        centres, shifts, lost = _match(a, b, corners, size, p, T, lt, ref)
+        if len(shifts) < 6:
+            return None
+        p, left, keep, cov = _solve(centres, shifts, p, a.shape, T, lt, ref, turning)
+    agree = float(np.sum(np.hypot(left[:, 0], left[:, 1]) < 0.5))
+    return p, centres, shifts, lost, left, keep, cov, agree
 
 
 def _smooth_part(centres, left, shape):
@@ -870,23 +922,88 @@ def _smooth_part(centres, left, shape):
     return float(np.sum(fit ** 2) / max(np.sum(left ** 2), 1e-30))
 
 
-def _whole_shift(a, b, moving, T, lt):
-    """A first motion from the shift of the whole picture (of the part, with *moving*)."""
-    from filters_freq import phase_correlation_shift                        # noqa: PLC0415
-    fa, fb = (np.where(np.isfinite(v), v, np.nanmean(v)) if np.isfinite(v).any() else np.zeros_like(v)
-              for v in (a, b))
-    if moving is not None:
-        # the background is what is the same in both pictures: level it, so that the part gives the peak
-        fa = np.where(moving, fa, fa[moving].mean())
-        changed = np.abs(fb - np.where(np.isfinite(a), a, np.nanmean(a))) > 0.1 * np.nanstd(a)
-        fb = np.where(changed | moving, fb, fa.mean())
-    try:
-        g = phase_correlation_shift(fa, fb)
-    except ValueError:
-        return np.zeros(3)
-    dr, dc = -float(g["row_shift"]), -float(g["col_shift"])
-    dt = T + dr * lt
-    return np.array([dr / dt, dc / dt, 0.0]) if dt > 0 else np.zeros(3)
+#: The pictures are compared as wholes at no more than this many pixels (shrunk by averaging above it).
+_WHOLE_PIXELS = 300_000
+
+
+def _shrink(x, ok, k):
+    """Mean of the good pixels in k x k squares, and where there are any."""
+    if k == 1:
+        return np.where(ok, x, 0.0), ok
+    H, W = x.shape[0] // k * k, x.shape[1] // k * k
+    n = ok[:H, :W].reshape(H // k, k, W // k, k).sum((1, 3))
+    v = np.where(ok, x, 0.0)[:H, :W].reshape(H // k, k, W // k, k).sum((1, 3))
+    return v / np.maximum(n, 1), n > 0.5 * k * k
+
+
+def _detail(x, ok):
+    """The picture without its slow shading: each pixel minus the mean of its surroundings."""
+    h = max(4, min(x.shape) // 12)
+
+    def box(v):
+        p = np.pad(v, ((h + 1, h), (h + 1, h)))
+        p = p.cumsum(0).cumsum(1)
+        return p[2 * h + 1:, 2 * h + 1:] - p[:-2 * h - 1, 2 * h + 1:] - p[2 * h + 1:, :-2 * h - 1] + p[:-2 * h - 1, :-2 * h - 1]
+
+    n = box(ok.astype(np.float64))
+    return np.where(ok, x - box(np.where(ok, x, 0.0)) / np.maximum(n, 1.0), 0.0)
+
+
+def _whole_shifts(a, b, moving, limit=6):
+    """Shifts (row, col, likeness) of the whole picture (of the part, with *moving*) from *a* to *b*, the likeliest
+    first, and how many of them the pictures cannot tell apart.
+
+    The likeness is the correlation coefficient over the pixels the two pictures share at that shift, so that a large
+    shift, which leaves little in common, is judged by what is left; at least a fifth must be left."""
+    k = max(1, int(math.ceil(math.sqrt(a.size / _WHOLE_PIXELS))))
+    fa, ma = _shrink(a, np.isfinite(a) if moving is None else np.isfinite(a) & moving, k)
+    fb, mb = _shrink(b, np.isfinite(b), k)
+    if ma.sum() < 64 or mb.sum() < 64:
+        return [(0.0, 0.0, 0.0)], 1
+    fa, fb = _detail(fa, ma), _detail(fb, mb)
+    H, W = fa.shape
+    size = (2 * H, 2 * W)
+    Fa, Fa2, Fm = (np.conj(np.fft.rfft2(v, size)) for v in (fa, fa * fa, ma.astype(float)))
+    Gb, Gb2, Gm = (np.fft.rfft2(v, size) for v in (fb, fb * fb, mb.astype(float)))
+    n, sa, sb, saa, sbb, sab = (np.fft.irfft2(p * q, size) for p, q in (
+        (Fm, Gm), (Fa, Gm), (Fm, Gb), (Fa2, Gm), (Fm, Gb2), (Fa, Gb)))
+    m = np.maximum(n, 1.0)
+    va, vb = saa / m - (sa / m) ** 2, sbb / m - (sb / m) ** 2
+    enough = n >= 0.2 * ma.sum()
+    floor = 1e-6 * max(float(va[0, 0]), float(vb[0, 0]), 1e-300)
+    like = np.where(enough, (sab / m - sa * sb / m ** 2) / np.sqrt(np.maximum(va, floor) * np.maximum(vb, floor)), -1.0)
+    doubt = 3.0 * (1.0 - np.clip(like, -1, 1) ** 2) / np.sqrt(m / 25.0)      # neighbouring pixels go together
+    score = like - np.where(enough, doubt, 0.0)
+    top = np.ones(size, bool)
+    for i in (-1, 0, 1):
+        for j in (-1, 0, 1):
+            if i or j:
+                top &= score >= np.roll(score, (i, j), axis=(0, 1))
+    at = np.argwhere(top & enough)
+    at = at[np.argsort(-score[tuple(at.T)], kind="stable")][:200]
+    found = []
+    for i, j in at:
+        d = (int(i) - size[0] * (i >= H), int(j) - size[1] * (j >= W))
+        if any(math.hypot(d[0] - q[0], d[1] - q[1]) < 3 for q in found):
+            continue
+        fine = [float(d[0]), float(d[1])]
+        for ax in (0, 1):                                                  # between the pixels: a parabola
+            e = (1, 0) if ax == 0 else (0, 1)
+            lo, hi = (like[(i + g * e[0]) % size[0], (j + g * e[1]) % size[1]] for g in (-1, 1))
+            bend = lo - 2 * like[i, j] + hi
+            if bend < 0 and min(lo, hi) > -1:
+                fine[ax] += float(np.clip(0.5 * (lo - hi) / bend, -0.5, 0.5))
+        found.append((fine[0], fine[1], float(like[i, j]), float(doubt[i, j]), i, j))
+        if len(found) >= limit:
+            break
+    if not found:
+        return [(0.0, 0.0, 0.0)], 1
+    top_like = found[0][2]
+    equal = sorted((q for q in found if q[2] >= top_like - 1e-6), key=lambda q: math.hypot(q[0], q[1]))
+    found = equal + [q for q in found if q[2] < top_like - 1e-6]           # equal, as in a pure pattern: smallest first
+    best = found[0]
+    close = 1 + sum(q[2] >= best[2] - 0.02 - q[3] - best[3] and q[2] > 0.5 * best[2] for q in found[1:])
+    return [(q[0] * k, q[1] * k, q[2]) for q in found], close
 
 
 #: At most this many frequencies are tried on one edge.
