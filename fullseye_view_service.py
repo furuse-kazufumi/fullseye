@@ -2178,6 +2178,8 @@ def serve(endpoint):
         def titles(self, windows=None):
             return ", ".join("W%d: %s" % (w.number, w.name) for w in (self.windows.values() if windows is None else windows)) or "none"
 
+    NO_WORK = [getattr(Qt.Key, "Key_" + name) for name in "Shift Control Alt AltGr Meta CapsLock Tab Backtab Escape F1 F10 Menu Print".split()]          # only the way to something
+
     class Service(QtCore.QObject):
         def __init__(self):
             super().__init__()
@@ -3003,7 +3005,7 @@ def serve(endpoint):
                     return True
             if event.type() == QtCore.QEvent.Type.Shortcut and isinstance(thing, QtGui.QAction) and isinstance(thing.parent(), QtWidgets.QWidget):
                 window = thing.parent().window()                 # a key of the pane is work in the window too
-                if isinstance(window, Window) and thing.parent() is not window:
+                if isinstance(window, Window) and thing not in (window.help_action, window.menu_action):
                     window.touched()
             if event.type() in (QtCore.QEvent.Type.MouseButtonPress, QtCore.QEvent.Type.KeyPress, QtCore.QEvent.Type.Wheel):
                 window = thing.window() if isinstance(thing, QtWidgets.QWidget) else None
@@ -3012,7 +3014,8 @@ def serve(endpoint):
                 if isinstance(window, Window):
                     window.keepers.used = time.monotonic()
                     window.conversation.clicked = window
-                    if thing is not window.help and event.type() != QtCore.QEvent.Type.KeyPress:
+                    if thing is not window.help and (event.type() != QtCore.QEvent.Type.KeyPress or window.pane is not None and window.pane.isAncestorOf(thing)
+                                                     and event.key() not in NO_WORK):
                         window.touched()
             return False
 

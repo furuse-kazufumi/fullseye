@@ -129,9 +129,11 @@ def test_what_does_not_fit_in_the_list_is_a_tooltip(person):  # noqa: F811
 def test_keys_bring_the_first_line_too(person):  # noqa: F811
     view.show(PICTURE, "a", place=(0, 0, 420, 380))
     person.does("setattr(service.guide, 'claim', lambda: True)")
+    press = "[windows[1].activateWindow(), windows[1].pane.canvas.setFocus(), QtTest.QTest.qWait(50), QtTest.QTest.keyClick(windows[1].pane.canvas, QtCore.Qt.Key.Key_%s)] and None"
+    for name in ("Shift", "Tab", "Escape"):
+        person.does(press % name)
     assert person.does("windows[1].has_told") is False
-    person.does("[windows[1].activateWindow(), windows[1].pane.canvas.setFocus(), QtTest.QTest.qWait(50), QtTest.QTest.keyClick(windows[1].pane.canvas, QtCore.Qt.Key.Key_Equal, "
-                "QtCore.Qt.KeyboardModifier.ControlModifier)] and None")
+    person.does(press % "Equal")
     assert person.does("windows[1].has_told") is True
 
 
