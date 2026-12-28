@@ -1,5 +1,7 @@
 """回帰: 符号なし座標と遠い原点 / Regression: unsigned and translated contours."""
 
+from fractions import Fraction
+
 import numpy as np
 import pytest
 
@@ -43,3 +45,25 @@ def test_translated_contour_metrics(row, col, width, height):
     local = {"shape": (1, 1), "cs": [points - points[0]]}
     for op in ("compactness_xld", "circularity_xld", "convexity_xld"):
         assert fs.apply(contour, op) == pytest.approx(fs.apply(local, op), rel=2.3e-10)
+
+
+@pytest.mark.parametrize("dtype,datum,height,width", [
+    ("i8", -(2**60) + 63, 7, 5), (">u8", 2**63 + 1021, 11, 9),
+])
+def test_wide_integer_contours_keep_local_area_and_length(dtype, datum, height, width):
+    points = np.array([(datum, datum), (datum, datum + width), (datum + height, datum + width),
+                       (datum + height, datum), (datum, datum)], dtype=dtype)
+    contour = {"shape": (1, 1), "cs": [points]}
+    cy = float(datum + Fraction(height, 2))
+    cx = float(datum + Fraction(width, 2))
+    np.testing.assert_array_equal(fs.apply(contour, "area_center_xld"), [height * width, cy, cx])
+    assert fs.apply(contour, "xg_area_center") == height * width
+    assert fs.apply(contour, "length_xld") == 2 * (height + width)
+    assert _signed_area(points[::-1]) == -height * width
+
+
+@pytest.mark.parametrize("datum,width,height", [(2.0**31, 22.75, 6.125), (-2.0**33, 13.625, 12.25)])
+def test_diameter_keeps_the_longest_chord_at_a_distant_datum(datum, width, height):
+    local = np.array([(0, 0), (0, width), (height, width), (height, 0), (0, 0)])
+    contour = {"shape": (1, 1), "cs": [local + [datum, -datum]]}
+    assert fs.apply(contour, "diameter_xld") == np.hypot(width, height)

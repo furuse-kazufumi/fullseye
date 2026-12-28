@@ -33,7 +33,7 @@ import warnings
 
 import numpy as np
 
-from contours_xld import _polygon_terms
+from contours_xld import _needs_exact_integer_deltas, _polygon_terms
 from fslib import FsValueError
 
 from backend_safe import is_plain, gradient_normals, _reflect_padded, signed01, subpixel_refine_edges
@@ -235,6 +235,18 @@ def _ellipse_axes(pr):
     if phi <= -np.pi / 2.0:
         phi += np.pi
     return np.array([ra, rb, phi], np.float64)
+
+
+def _contour_length(points):
+    """整数差を丸めず求める / Take integer edge differences before converting to double."""
+    points = np.asarray(points)
+    if _needs_exact_integer_deltas(points):
+        dy = np.diff(points[:, 0].astype(object)).astype(np.float64)
+        dx = np.diff(points[:, 1].astype(object)).astype(np.float64)
+    else:
+        points = points.astype(np.float64, copy=False)
+        dy, dx = np.diff(points[:, 0]), np.diff(points[:, 1])
+    return float(np.sum(np.hypot(dy, dx)))
 
 
 def _polygon_centre(y, x, y1, x1, area):
@@ -1751,15 +1763,14 @@ def _sh_xld(p):
             tot = 0.0
             for c in cv["cs"]:
                 if len(c) >= 2:
-                    c = np.asarray(c, dtype=np.float64)
-                    tot += float(np.sum(np.hypot(np.diff(c[:, 0]), np.diff(c[:, 1]))))
+                    tot += _contour_length(c)
             return np.float64(tot)
         # ---- contour -> feature (XLD shape measures on the largest contour) ----
         if kind in ("area", "circularity", "compactness", "convexity", "num_points"):
             cs = [c for c in cv["cs"] if len(c) >= 3]
             if not cs:
                 return np.float64(0.0)
-            c = np.asarray(max(cs, key=len), dtype=np.float64)
+            c = np.asarray(max(cs, key=len))
             if kind == "num_points":
                 if c.ndim != 2 or c.shape[1] < 2:
                     raise ValueError("num_points_xld: contour points need row and column coordinates")
@@ -1771,6 +1782,11 @@ def _sh_xld(p):
                 # (Area, Row, Column, PointOrder)。面積と重心を画素で返す
                 # (PointOrder は向きの印なので返していない —— §51)。
                 cy, cx = _polygon_centre(y, x, y1, x1, area)
+                if isinstance(y0, int):
+                    # 原点と局所重心を足してから丸める / Round the centroid after adding back the integer origin.
+                    from fractions import Fraction
+
+                    return np.array([area, float(y0 + Fraction(cy)), float(x0 + Fraction(cx))])
                 return np.array([area, cy + y0, cx + x0], np.float64)
             if kind == "circularity":
                 # ★region 版と同じ HALCON の式。重心は**囲まれた面積の重心**を使う
@@ -1781,7 +1797,7 @@ def _sh_xld(p):
             if kind == "compactness":
                 # ★region 版と**同じ欠陥がここにも在った**(``/10`` + 頭打ち)。
                 # 直した op の双子を見落とすと、穴が半分残る。
-                per = float(np.sum(np.hypot(np.diff(c[:, 0]), np.diff(c[:, 1])))) + 1e-8
+                per = _contour_length(c) + 1e-8
                 return np.float64(_halcon_compactness(per, area))
             if kind == "convexity":
                 # 2026-10-25 まで cv2 無しでは**常に 1.0(完全凸)**を返していた。
@@ -1797,12 +1813,21 @@ def _sh_xld(p):
             if not cs:
                 return np.array([1.0, 1.0, 0.0]) if kind == "eccentricity" else np.float64(0.0)
             c = max(cs, key=len)
-            pts = np.stack([c[:, 1], c[:, 0]], 1).astype(np.float32)   # (x, y)
             if kind == "diameter":
                 # ★画素で返す + **最小外接円ではなく最大弦**(2026-09-26)。
                 # 領域版 `diameter_region` と同じ量になる。
+                xy = np.asarray(c)[:, [1, 0]]
+                # 遠い原点を引き、弦の差を倍精度で計算する。
+                # Rebase distant contours before computing chords in double precision.
+                if _needs_exact_integer_deltas(xy):
+                    xy = xy.astype(object)
+                    pts = (xy - xy[0]).astype(np.float64)
+                else:
+                    xy = xy.astype(np.float64, copy=False)
+                    pts = xy - xy[0] if np.max(np.abs(xy)) >= 1e5 else xy.astype(np.float32)
                 d2 = ((pts[:, None, :] - pts[None, :, :]) ** 2).sum(-1)
                 return np.float64(float(np.sqrt(d2.max())))
+            pts = np.stack([c[:, 1], c[:, 0]], 1).astype(np.float32)   # (x, y)
             if kind == "rectangularity":
                 # ★HALCON は最小外接矩形ではなく**同じモーメントを持つ矩形**で測る。
                 # 輪郭を一度ラスタ化して region 版と同じ式に載せる(差の面積を
