@@ -3151,6 +3151,22 @@
    "ja": "このエラーを AI に聞く…", "zh": "向 AI 询问这个错误…", "tw": "向 AI 詢問這個錯誤…",
    "ko": "이 오류를 AI에게 묻기…", "de": "Eine KI zu diesem Fehler fragen…", "hi": "इस त्रुटि के बारे में AI से पूछें…"
   },
+  "File names were taken out as well (written as <…>/file). Tick the box above to hand them over.": {
+   "ja": "ファイル名も伏せました(<…>/ファイル と書いてあります)。渡すなら、上の欄に印を付けてください。", "zh": "文件名也已隐去（写作 <…>/file）。如需交出，请勾选上面的选项。", "tw": "檔案名稱也已隱去（寫作 <…>/file）。如需交出，請勾選上面的選項。",
+   "ko": "파일 이름도 가렸습니다(<…>/file 로 적혀 있습니다). 넘기려면 위의 칸에 표시하십시오.", "de": "Auch die Dateinamen wurden entfernt (als <…>/file geschrieben). Zum Übergeben das Kästchen oben ankreuzen.", "hi": "फ़ाइल नाम भी हटा दिए गए (<…>/file लिखा है)। उन्हें सौंपने के लिए ऊपर का खाना चुनें।"
+  },
+  "Names of variables and files, and comments in it, go in as they are.": {
+   "ja": "変数名・ファイル名や注釈も、そのまま入ります。", "zh": "其中的变量名、文件名和注释会原样包含。", "tw": "其中的變數名稱、檔案名稱和註解會原樣包含。",
+   "ko": "변수 이름, 파일 이름, 주석도 그대로 들어갑니다.", "de": "Namen von Variablen und Dateien sowie Kommentare darin gehen unverändert mit.", "hi": "इसमें चर और फ़ाइलों के नाम तथा टिप्पणियाँ जैसी हैं वैसी ही जाती हैं।"
+  },
+  "Also hand over the names": {
+   "ja": "名前も渡す", "zh": "同时交出名称", "tw": "同時交出名稱",
+   "ko": "이름도 넘기기", "de": "Auch die Namen übergeben", "hi": "नाम भी सौंपें"
+  },
+  "File names in the text of the error. They may contain the name of a person or a customer": {
+   "ja": "エラーの文の中のファイル名です。人や取引先の名前が入っている事があります", "zh": "错误文字中的文件名。其中可能含有个人或客户的名字", "tw": "錯誤文字中的檔案名稱。其中可能含有個人或客戶的名字",
+   "ko": "오류 문장 속의 파일 이름입니다. 사람이나 거래처의 이름이 들어 있을 수 있습니다", "de": "Dateinamen im Text des Fehlers. Sie können den Namen einer Person oder eines Kunden enthalten", "hi": "त्रुटि के पाठ में फ़ाइल नाम। इनमें किसी व्यक्ति या ग्राहक का नाम हो सकता है"
+  },
   "Ask an AI": {
    "ja": "AI に聞く", "zh": "向 AI 提问", "tw": "向 AI 提問",
    "ko": "AI에게 묻기", "de": "Eine KI fragen", "hi": "AI से पूछें"

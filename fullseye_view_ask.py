@@ -24,7 +24,6 @@ WORDS = {
         "読み取り値・統計・条件・印を付けた所とその値です。画像そのものは、どちらの場合も渡しません", "读数、统计、条件以及您标记的位置及其数值。图像本身始终不会交出", "讀數、統計、條件以及您標記的位置及其數值。影像本身始終不會交出",
         "읽은 값, 통계, 조건, 표시한 곳과 그 값입니다. 이미지 자체는 어느 경우에도 넘기지 않습니다", "Messwerte, Statistik, Bedingungen und die markierte Stelle mit ihrem Wert. Das Bild selbst wird nie übergeben",
         "रीडिंग, आँकड़े, शर्तें और चिह्नित जगह का मान। चित्र स्वयं कभी नहीं सौंपा जाता"),
-    "Also hand over the names": ("名前も渡す", "同时交出名称", "同時交出名稱", "이름도 넘기기", "Auch die Namen übergeben", "नाम भी सौंपें"),
     "The name of the window and of the file. It may be the name of a person or a customer": (
         "窓の名前とファイルの名前です。人や取引先の名前が入っている事があります", "窗口和文件的名称。其中可能含有个人或客户的名字", "視窗和檔案的名稱。其中可能含有個人或客戶的名字", "창과 파일의 이름입니다. 사람이나 거래처의 이름이 들어 있을 수 있습니다",
         "Der Name des Fensters und der Datei. Er kann der einer Person oder eines Kunden sein", "विंडो और फ़ाइल का नाम। इसमें किसी व्यक्ति या ग्राहक का नाम हो सकता है"),
@@ -146,7 +145,7 @@ def dialog_class():
     """The dialog of Studio with a window as what the question is about."""
     import studio_ask_qt as studio
     from PySide6 import QtWidgets
-    OWN = {studio.S_KIND_TIP: "What the question is about", studio.S_Q_PH_DEFAULT: "Leave empty to ask what one can do here and what to look at next",
+    OWN = {studio.S_NAMES_TIP: "The name of the window and of the file. It may be the name of a person or a customer", studio.S_KIND_TIP: "What the question is about", studio.S_Q_PH_DEFAULT: "Leave empty to ask what one can do here and what to look at next",
            studio.S_REREAD_TIP: "Read the window again. The pasted part of the text below changes only when you choose above or press this button",
            studio.S_STALE: "The window has changed since this text was read. The text below is still what was read. Press Read again to take what the window has now."}
 
@@ -155,21 +154,20 @@ def dialog_class():
         return word(OWN[text]) if text in OWN else tr(text).replace("Fullseye Studio", "Fullseye").replace("Studio", "Fullseye")
 
     class WindowAsk(studio.AskDialog):
-        kinds = ("window", "general")
+        kinds, named = ("window", "general"), ("window",)
 
         def __init__(self, window):
             self.host = window
-            self.with_values, self.with_names = QtWidgets.QCheckBox(), QtWidgets.QCheckBox()
+            self.with_values = QtWidgets.QCheckBox()
             from fullseye_view_tools import path_of_choices, read_part, write_part
             keep = path_of_choices() is not None
             super().__init__(window, {"tr": said, "lang": self.code, "service": lambda: read_part("ask").get("service") if keep else None,
                                       "set_service": lambda key: write_part("ask", {"service": key}) if keep else None})
-            row = QtWidgets.QHBoxLayout()
-            for box in (self.with_values, self.with_names):
-                row.addWidget(box)
-                box.toggled.connect(lambda _on: self.refresh())
-            row.addStretch(1)
-            self.layout().insertLayout(self.layout().indexOf(self.stale), row)
+            self.boxes.insertWidget(0, self.with_values)
+            self.with_values.toggled.connect(lambda _on: self.refresh())
+
+        def _on_names(self):
+            self.refresh()
 
         @staticmethod
         def code():
@@ -179,16 +177,13 @@ def dialog_class():
         def retranslate(self):
             self.with_values.setText(word("Also hand over the values that the window shows"))
             self.with_values.setToolTip(word("Readings, statistics, conditions and the place you marked with its value. The picture itself is never handed over"))
-            self.with_names.setText(word("Also hand over the names"))
-            self.with_names.setToolTip(word("The name of the window and of the file. It may be the name of a person or a customer"))
             super().retranslate()
 
         def open_for(self, kind=None, **more):
             """Every opening starts without values and names: they go in only when somebody chooses it for this question."""
-            for box in (self.with_values, self.with_names):
-                blocked = box.blockSignals(True)
-                box.setChecked(False)
-                box.blockSignals(blocked)
+            blocked = self.with_values.blockSignals(True)
+            self.with_values.setChecked(False)
+            self.with_values.blockSignals(blocked)
             super().open_for(kind or "window", **more)
 
         def _label_kinds(self):
@@ -201,8 +196,7 @@ def dialog_class():
             return facts(self.host, self.with_values.isChecked(), self.with_names.isChecked())
 
         def _gather(self):
-            for box in (self.with_values, self.with_names):
-                box.setVisible(self.kind() == "window")
+            self.with_values.setVisible(self.kind() == "window")
             self._payload, self._basis = {}, None
             if self.kind() == "window":
                 text = self._call_facts()

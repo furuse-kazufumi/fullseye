@@ -57,6 +57,11 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   tabs, the names of the results, the captions of both halves of a video, the line of times and the line at the bottom. A text that is seen in full has no such tooltip any more; width,
   zoom and language are looked at each time. At most ten lines, never read as HTML. (Not yet for the keyboard alone; a screen reader reads the whole bottom line.)
 
+### Changed: "Ask an AI" of Fullseye Studio leaves out file names
+
+- **The text of an error goes into the question without the names of files** (written as <…>/file); they may be those of a person or a customer. "Also hand over the names" puts them in for
+  this one question. Folders and user names are left out as before. The text of the Program is not changed, and the dialog says so.
+
 ### Fixed: an empty check box is seen
 
 - **A check box that is off had no box at all**, only its words, in Fullseye Studio and in the result windows, dark and light; in lists and tables the box was hardly seen. It has a frame now.

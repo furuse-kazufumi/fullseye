@@ -129,6 +129,8 @@ _TEXT = {
         "q_program": "この文面は何をしていますか。概要と、直したほうがよい所を教えてください。",
         "no_help": "(Studio の手元に、この op の説明の文がありません)",
         "cut": "(長いので、先頭の {n} 字までで切りました。この先は貼っていません。続きを推測しないでください)",
+        "file": "ファイル",
+        "unnamed": "\n(この文の中の手元のファイルは、フォルダ名とファイル名を伏せて「<…>/ファイル」と書いてあります)",
         "masked": "\n(この文の中の手元のファイルのパスは、フォルダ名を伏せて「<…>/ファイル名」と書いてあります)",
     },
     "en": {
@@ -166,6 +168,8 @@ _TEXT = {
         "no_help": "(Studio has no description of this operator on this machine.)",
         "cut": ("(Cut here because of its length: only the first {n} characters are pasted. "
                 "The rest is not pasted; do not guess it.)"),
+        "file": "file",
+        "unnamed": "\n(Local files in this message are written as <…>/file: folder names and file names were removed on purpose.)",
         "masked": ("\n(Local file paths in this message are written as <…>/name: "
                    "the folder names were removed on purpose.)"),
     },
@@ -413,6 +417,26 @@ def hide_local_paths(text) -> str:
 # --------------------------------------------------------------------------- #
 # 相談文
 # --------------------------------------------------------------------------- #
+_FILE_TYPES = ("png|jpe?g|jpe|jp2|bmp|dib|tiff?|gif|webp|pgm|ppm|pnm|pbm|pfm|exr|hdr|raw|dng|dcm|dicom|nii|gz|npy|npz|mat|h5|hdf5|csv|tsv|txt|log|json|ya?ml|xml|toml|ini|py|"
+               "ipynb|hdev|hobj|tup|reg|ply|pcd|obj|stl|off|las|laz|xyz|mp4|avi|mov|mkv|webm|mpe?g|wav|flac|mp3|pdf|docx?|xlsx?|pptx?|zip|onnx|pth?|fsp|html?|svg")
+_PATH_NAME = re.compile(re.escape(PATH_MARK) + r"/(?:[^\n\"'`<>|:;,」』”’»]*?\.[A-Za-z0-9_]{1,10}(?=[\s:;,)\]}\"'`」』”’»。、]|\.?$)"
+                        r"|[^\n\"'`<>|:;,」』”’»。、]+)", re.M)
+_QUOTED_NAME = re.compile(r"([\"'`「『“‘«])([^\n\"'`「」『』“”‘’«»/\\]*\.(?:%s))(?=[\"'`」』”’»])" % _FILE_TYPES, re.I)
+_BARE_NAME = re.compile(r"[^\s\"'`「」『』“”‘’«»/\\:;,()\[\]{}<>|=]+\.(?:%s)(?![A-Za-z0-9_(])" % _FILE_TYPES, re.I)
+
+
+def _hide_file_names(text: str, file: str) -> tuple:
+    """``(ファイル名も伏せた文, 伏せた数)``。*text* は :func:`_hide` を通した文、*file* は名前の代わりに書く語。
+
+    伏せる物: ``<…>/`` の後ろの名前、引用符の中のファイル名(空白を含んでいてよい)、知られた拡張子の付いた語。引用符も
+    フォルダも無い、空白を含む名前(``Yamada Taro.png``)は、どこから名前か決められないので、最後の語だけになる。"""
+    mark = PATH_MARK + "/" + file
+    text, a = _PATH_NAME.subn(lambda _m: "\0", text)
+    text, b = _QUOTED_NAME.subn(lambda m: m.group(1) + "\0", text)
+    text, c = _BARE_NAME.subn(lambda _m: "\0", text)
+    return text.replace("\0", mark), a + b + c
+
+
 def default_question(kind: str, lang: str = "en") -> str:
     """質問を空のままにしたときの質問(op・エラー・文面のとき。「概要と直し方を教えて」に当たる文)。課題からの
     ときは既定の質問が無いので空文字。"""
@@ -426,17 +450,17 @@ class Prompt(str):
 
     ``kind`` / ``lang`` / ``question``(整えた後の質問。空だった時は既定の質問)/ ``pasted``(区切りの行の間に貼った文。
     課題からの時は空)/ ``fence``(その区切りの行)/ ``cut``(貼る文を :data:`PASTE_MAX` で切ったか)/
-    ``paths_hidden``(``<…>/ファイル名`` に置き換えた手元のパスの数)。"""
+    ``paths_hidden``(``<…>/ファイル名`` に置き換えた手元のパスの数)/ ``names_hidden``(伏せたファイル名の数)。"""
 
-    def __new__(cls, text, *, kind, lang, question, pasted, fence, cut, paths_hidden):
+    def __new__(cls, text, *, kind, lang, question, pasted, fence, cut, paths_hidden, names_hidden=0):
         self = super().__new__(cls, text)
         self.kind, self.lang, self.question, self.pasted = kind, lang, question, pasted
-        self.fence, self.cut, self.paths_hidden = fence, cut, paths_hidden
+        self.fence, self.cut, self.paths_hidden, self.names_hidden = fence, cut, paths_hidden, names_hidden
         return self
 
 
 def build_prompt(kind, lang, question, *, op=None, op_help=None, error=None, program=None, line=None,
-                 syntax=None, window=None) -> Prompt:
+                 syntax=None, window=None, names=False) -> Prompt:
     """相談文を作る。*kind*: ``general``(課題から)/ ``op``(選んでいる op)/ ``error``(いまのエラー)/
     ``program``(Program 欄の文面)。*lang* は Studio の UI の言語。
 
@@ -446,6 +470,8 @@ def build_prompt(kind, lang, question, *, op=None, op_help=None, error=None, pro
     * ``error``: *error*(エラーの文)が要る。*line* は Program 欄の行番号(分かるときだけ)。
     * ``program``: *program*(文面)が要る。*syntax* は ``"python"`` / ``"pipeline"``(分かるときだけ)。
 
+    * *names*: エラーの文の中のファイル名も渡すか。既定では伏せる(人や取引先の名前が入っている事がある)。Program 欄の文面は
+      人が自分で選んで渡す物なので、名前は伏せない(窓がそう書く)。
     * ``window``: *window*(結果の窓について知っている事の文)が要る。
 
     質問が空なら :func:`default_question`。質問は 1 行にして :data:`QUESTION_MAX` 字まで。貼る文は、その *kind* の
@@ -486,10 +512,12 @@ def build_prompt(kind, lang, question, *, op=None, op_help=None, error=None, pro
         if not pasted.strip():
             raise AskError("program", "the Program text is empty")
         how = t.get("syntax_" + str(syntax), "")
-    cut = False
+    cut, unnamed = False, 0
     if pasted:
         pasted, n = _hide(pasted)                            # 切る前に落とす(切り口にパスの半分を残さない)
         hidden += n
+        if kind == "error" and not names:
+            pasted, unnamed = _hide_file_names(pasted, t["file"])
         limit = PASTE_MAX[kind]
         if len(pasted) > limit:
             pasted = (_cut_at_boundary(pasted, limit, lines_only=(kind == "program")) + "\n"
@@ -499,9 +527,9 @@ def build_prompt(kind, lang, question, *, op=None, op_help=None, error=None, pro
     cap, ops = DOCS.get(lang, DOCS["en"])
     fixed = {"ident": IDENT, "cap": SITE + cap, "ops": SITE + ops, "answer": _ANSWER.get(lang, _ANSWER["en"])}
     values = dict(fixed, q=q, op=name, pasted=pasted, fence=fence, where=where, syntax=how,
-                  masked=t["masked"] if hidden else "", rule=_fill(t["rule"], fixed))
+                  masked=t["unnamed"] if unnamed else t["masked"] if hidden else "", rule=_fill(t["rule"], fixed))
     return Prompt(_fill(t[kind], values), kind=kind, lang=lang, question=q, pasted=pasted, fence=fence, cut=cut,
-                  paths_hidden=hidden)
+                  paths_hidden=hidden, names_hidden=unnamed)
 
 
 # --------------------------------------------------------------------------- #
