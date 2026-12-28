@@ -196,7 +196,7 @@ def test_the_buttons_stand_in_a_row_above_the_picture(person):
             "for b in w.switches.findChildren(QtWidgets.QToolButton)[1:]]] for w in [windows[1]]][0]")
     bar, pane, tools, switches = person.does(rows)
     assert bar == [0, 0, pane[2], 30] and pane[1] == 30 and len(tools) == 5
-    assert [bar[2] - x - width // 2 for x, width, _ in switches] == pytest.approx([119, 59], abs=1)      # the last one is the button of the row itself
+    assert [bar[2] - x - width // 2 for x, width, _ in switches] == pytest.approx([147, 87], abs=1)      # then the button of the row itself and "?"
     assert person.does("[b.toolTip() for b in windows[1].switches.findChildren(QtWidgets.QToolButton)]") == [
         "Nothing is laid over this content", "Pin: it stays here until you close it", "Always in front"]
     assert person.does("windows[1].pane.findChildren(QtWidgets.QToolButton) == []") is True
@@ -440,9 +440,9 @@ def test_the_same_switches_stand_in_the_title_bar_or_in_the_row(person):
     state = ("(lambda w: [w.over.isVisible(), w.switches.isVisible(), [b.text() for b in w.over.findChildren(QtWidgets.QToolButton)[1:]], "
              "sum(b.isVisible() for b in w.tools.findChildren(QtWidgets.QToolButton))])(windows[1])")
     room = "[setattr(service.QtDesktop, 'title_room', lambda *a: %s), setattr(service.QtDesktop, 'lay', lambda *a: None, ), windows[1].use_title()] and None"
-    assert person.does(state) == [False, True, ["Pin", "Top"], 4]
+    assert person.does(state) == [False, True, ["Pin", "Top"], 5]
     person.does(room % "(300, 0, 120, 30)")
-    assert person.does(state) == [True, False, ["Pin", "Top"], 4]
+    assert person.does(state) == [True, False, ["Pin", "Top"], 5]
     person.does("QtTest.QTest.mouseClick(windows[1].over.findChildren(QtWidgets.QToolButton)[1], QtCore.Qt.MouseButton.LeftButton)")
     facts = view.windows()["windows"][0]
     assert facts["pinned"] is True and facts["clicked_last"] is True and person.does(state)[2] == ["Pin", "Top"]
