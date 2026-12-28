@@ -6,16 +6,15 @@ from __future__ import annotations
 import io
 import math
 import os
-import stat
 from contextlib import contextmanager
 from functools import lru_cache
-from pathlib import PureWindowsPath
 
 import numpy as np
 
 from fssystem import get_system
 
-from .handles import HandleError, default_roots
+from . import files
+from .handles import HandleError
 
 _MESH_FORMATS = (".stl", ".ply", ".obj", ".off", ".glb")
 MESH_UNITS = {"m": 1.0, "cm": 0.01, "mm": 0.001, "um": 1e-6, "in": 0.0254, "ft": 0.3048}
@@ -36,134 +35,35 @@ _MAX_RANK = 4
 _NPY_HEADER_BYTES = 10000  # NumPy's default header limit / NumPy の既定の見出し上限
 
 
-def _unc(path: str) -> bool:
-    return path.replace("\\", "/").startswith("//")
-
-
-def _within(path: str, root: str) -> bool:
-    root = os.path.normcase(root)
-    path = os.path.normcase(path)
-    return path == root or path.startswith(root.rstrip(os.sep) + os.sep)
-
-
 def _short(value) -> str:
     """Quote file-supplied text in at most 80 characters / ファイル由来の文字列は 80 文字までで示す。"""
     text = str(value)
     return text if len(text) <= 80 else text[:77] + "..."
 
 
-def _is_link(info) -> bool:
-    """Tell links from other reparse points, such as cloud files / リンクとクラウド同期などの印を分ける。"""
-    if stat.S_ISLNK(info.st_mode):
-        return True
-    if not getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
-        return False
-    return bool(getattr(info, "st_reparse_tag", 0) & 0x20000000)       # name surrogate bit / 別の名前を指す印
-
-
-def _from_configured_root(path: str, roots: list[str]) -> str:
-    """Rewrite a path under a root as the user spelled it / 利用者が書いた根の綴りを実体の根に直す。"""
-    path = os.path.abspath(path)
-    if not any(_within(path, root) for root in roots):
-        for spelled in default_roots():
-            if _unc(spelled):
-                continue
-            spelled = os.path.abspath(spelled)
-            if _within(path, spelled):
-                real = os.path.realpath(spelled)
-                if real in roots:
-                    return os.path.join(real, os.path.relpath(path, spelled))
-    return path
-
-
-def _opened_path(stream) -> str:
-    """Ask the system where an open file really is / 開いたファイルの実際の場所を OS に聞く。"""
-    if os.name == "nt":
-        import ctypes
-        import msvcrt
-        from ctypes import wintypes
-
-        api = ctypes.WinDLL("kernel32", use_last_error=True).GetFinalPathNameByHandleW
-        api.argtypes = [wintypes.HANDLE, wintypes.LPWSTR, wintypes.DWORD, wintypes.DWORD]
-        api.restype = wintypes.DWORD
-        buffer = ctypes.create_unicode_buffer(32768)
-        size = api(msvcrt.get_osfhandle(stream.fileno()), buffer, len(buffer), 0)
-        if not 0 < size < len(buffer):
-            raise OSError("the location of the open file is unknown")
-        path = buffer.value
-        if path.startswith("\\\\?\\") and PureWindowsPath(path[4:]).drive.endswith(":"):
-            path = path[4:]
-        return path
-    if os.path.isdir("/proc/self/fd"):
-        return os.readlink("/proc/self/fd/%d" % stream.fileno())
-    import fcntl
-
-    return os.fsdecode(fcntl.fcntl(stream.fileno(), getattr(fcntl, "F_GETPATH", 50), bytes(1024)).split(b"\0", 1)[0])
+_REFUSALS = {
+    "invalid": "The file path is invalid.",
+    "network": "UNC paths are refused.",
+    "outside": "The file is outside the open roots. Use FULLSEYE_MCP_ROOT to add a root.",
+    "link_outside": "The file link points outside the open roots.",
+    "link_kind": "The file path has an unsupported kind of link.",
+    "links": "The file path has too many links.",
+    "missing": "The file was not found under an open root.",
+    "unreadable": "The file could not be opened.",
+    "not_file": "The path is not a regular file.",
+    "moved": "The file moved outside the open roots while it was being opened.",
+}
 
 
 @contextmanager
-def open_inside(path: str, roots: list[str]):
-    """Open a checked path and read only if the opened file is under a root / 開いた物が根の中の時だけ読ませる。
-
-    The name can point elsewhere between the check and the open, so the open file itself is checked.
-    確かめてから開くまでに名前の指す先が変わりうるので、開いた物そのものを確かめる。"""
-    flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NONBLOCK", 0) | getattr(os, "O_CLOEXEC", 0)
-    with os.fdopen(os.open(path, flags), "rb") as stream:
-        if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
-            raise HandleError("The path is not a regular file.")
-        opened = _opened_path(stream)
-        if _unc(opened) or not any(_within(opened, root) for root in roots if not _unc(root)):
-            raise HandleError("The file moved outside the open roots while it was being opened.")
-        yield stream
-
-
-def _data_path(path: str, roots: list[str]) -> tuple[str, str]:
-    """Resolve one component at a time before following links / リンクをたどる前にパスを一段ずつ検査する。"""
-    if _unc(path):
-        raise HandleError("UNC paths are refused.")
-    drive, tail = os.path.splitdrive(path)
-    if (not path.strip() or len(path) > 1024 or "\0" in path or (drive and not os.path.isabs(path))
-            or (os.name == "nt" and any(":" in part or PureWindowsPath(part).is_reserved()
-                                        for part in tail.replace("\\", "/").split("/")))):
-        raise HandleError("The file path is invalid.")
-    candidates = [_from_configured_root(path, roots)] if os.path.isabs(path) else [os.path.join(root, path) for root in roots]
-    for candidate in candidates:
-        candidate = os.path.abspath(candidate)
-        for _ in range(40):
-            root = next((r for r in roots if not _unc(r) and _within(candidate, r)), None)
-            if root is None:
-                break
-            parts = os.path.relpath(candidate, root).split(os.sep)
-            current = root
-            try:
-                for i, part in enumerate(parts):
-                    current = os.path.join(current, part)
-                    info = os.lstat(current)
-                    if _is_link(info):
-                        try:
-                            target = os.readlink(current)
-                        except ValueError:
-                            raise HandleError("The file path has an unsupported kind of link.") from None
-                        # A local Windows junction returns an extended local path / ローカルのジャンクションは拡張パスを返す。
-                        if target.startswith("\\\\?\\") and PureWindowsPath(target[4:]).drive.endswith(":"):
-                            target = target[4:]
-                        if _unc(target):
-                            raise HandleError("UNC paths are refused.")
-                        candidate = os.path.abspath(os.path.join(os.path.dirname(current), target, *parts[i + 1:]))
-                        if not any(_within(candidate, r) for r in roots):
-                            raise HandleError("The file link points outside the open roots.")
-                        break
-                else:
-                    if stat.S_ISREG(info.st_mode):
-                        return current, "<root>/" + os.path.relpath(current, root).replace(os.sep, "/")
-                    break
-            except OSError:
-                break
-        else:
-            raise HandleError("The file path has too many links.")
-    if candidates and not any(_within(os.path.abspath(p), r) for p in candidates for r in roots):
-        raise HandleError("The file is outside the open roots. Use FULLSEYE_MCP_ROOT to add a root.")
-    raise HandleError("The file was not found under an open root.")
+def _opened(store, path: str):
+    """``(stream, real path, label)`` of a file in the open folders / 開けてあるフォルダの中のファイル。"""
+    try:
+        stream, real = store.open_file(path)
+    except files.Refused as exc:
+        raise HandleError(_REFUSALS[exc.reason]) from None
+    with stream:
+        yield stream, real, store.label(real)
 
 
 def _check_size(count: int, nbytes: int, max_bytes: int) -> None:
@@ -242,11 +142,10 @@ def _check_array(value, *, max_bytes: int, name: str, kind=None, shape=None) -> 
 
 def read_table(store, path: str, name: str, *, kind=None, shape=None) -> tuple[np.ndarray, str]:
     """Read a local NPY and validate its header and array / ローカル NPY の見出しと配列を検査して読む。"""
-    real, label = _data_path(path, store.roots)
-    if not real.lower().endswith(".npy"):
-        raise HandleError(f"{name} expects a .npy table file.")
     try:
-        with open_inside(real, store.roots) as stream:
+        with _opened(store, path) as (stream, real, label):
+            if not real.lower().endswith(".npy"):
+                raise HandleError(f"{name} expects a .npy table file.")
             return _check_array(_read_npy(stream, store.max_bytes, name, kind, shape),
                                 max_bytes=store.max_bytes, name=name, kind=kind, shape=shape), label
     except (OSError, OverflowError, ValueError) as exc:
@@ -255,39 +154,17 @@ def read_table(store, path: str, name: str, *, kind=None, shape=None) -> tuple[n
         raise HandleError(f"{name} could not be read as an NPY table.") from None
 
 
-def check_gltf_buffers(path: str, roots: list[str]) -> None:
-    """Refuse a glTF file whose buffers are outside the open roots / 根の外のバッファを指す glTF を断る。
-
-    ``path`` is already checked. A ``.bin`` beside it stays usable / 隣の .bin は今までどおり使える。"""
-    from urllib.parse import unquote
-
-    from meshio_opt import _gltf_raw_document
-
-    try:
-        buffers = _gltf_raw_document(path, "glTF file").get("buffers") or []
-        uris = [buffer.get("uri") for buffer in buffers]
-    except (ValueError, AttributeError, TypeError, RecursionError):
-        raise HandleError("The glTF file has no valid description of its buffers.") from None
-    for uri in uris:
-        if uri is None or uri == "" or isinstance(uri, str) and uri.startswith("data:"):
-            continue
-        if not isinstance(uri, str):
-            raise HandleError("The glTF file has no valid description of its buffers.")
-        _data_path(os.path.normpath(os.path.join(os.path.dirname(path), unquote(uri))), roots)
-
-
 def read_geometry(store, path: str) -> tuple[dict, str]:
     """Send only a bounded file body to the geometry reader / 上限内のファイル本体だけを形状の読み手に渡す。"""
     from .opworker import OpWorkerError, run_isolated
 
-    real, label = _data_path(path, store.roots)
-    ext = os.path.splitext(real)[1].lower()
-    if ext in _CAD_FORMATS:
-        raise HandleError("For a STEP conversion result, load a self-contained GLB mesh.")
-    if ext not in GEOMETRY_FORMATS:
-        raise HandleError("The geometry file has an unsupported extension.")
     try:
-        with open_inside(real, store.roots) as stream:
+        with _opened(store, path) as (stream, real, label):
+            ext = os.path.splitext(real)[1].lower()
+            if ext in _CAD_FORMATS:
+                raise HandleError("For a STEP conversion result, load a self-contained GLB mesh.")
+            if ext not in GEOMETRY_FORMATS:
+                raise HandleError("The geometry file has an unsupported extension.")
             size = os.fstat(stream.fileno()).st_size
             if size > store.max_bytes:
                 raise HandleError(f"The geometry file exceeds the byte limit of {store.max_bytes}.")
@@ -445,6 +322,15 @@ def mesh_edges(graph: dict) -> list[dict]:
         "mesh_volume": "Input: loaded mesh.handle. Check warnings about open edges before using the signed volume.",
         "mesh_slice_contours": "Input: loaded mesh.handle. Pass z in the mesh coordinate units.",
     }
+    # Two triangles hinged at a shared edge / 共通辺で折れた二つの三角形。
+    hinge = {"vertices": [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 1]], "faces": [[0, 1, 2], [1, 3, 2]]}
+    examples = {
+        "mesh_cut_by_plane": [{"op": "alpha_shape_mesh", "inputs": ["have:points"], "params": {"alpha": 1.0}},
+                              {"op": "plane_frame", "inputs": ["have:points"]},
+                              {"op": "mesh_cut_by_plane", "inputs": ["stage:1", "stage:2"]}],
+        "mesh_unfold_raster": [{"op": "mesh_unfold", "params": hinge},
+                               {"op": "mesh_unfold_raster", "inputs": ["stage:1"], "params": {"mm_per_px": 0.1}}],
+    }
     split_meshes = _FACE_OPERATORS - kinds.keys()
     edges = []
     for edge in graph["edges"]:
@@ -463,7 +349,7 @@ def mesh_edges(graph: dict) -> list[dict]:
             enabled = dict(edge, verified_executable=True, parameter_schema=params, executor=dict(
                 edge["executor"], isolation="worker", ledger_module=module, ledger_table=table,
                 key=name, data_names=data_names, literal_inputs=[], array_params=arrays),
-                verification={"source": "tests/test_mcp_large_tables.py", "status": "ok"})
+                example={"stages": examples[name]}, verification={"source": "tests/test_mcp_large_tables.py", "status": "ok"})
             enabled.pop("not_executable_in_mcp", None)
             enabled.pop("mcp_probe", None)
             edges.append(enabled)
@@ -479,11 +365,7 @@ def mesh_edges(graph: dict) -> list[dict]:
                   for row in edge["parameter_schema"] if row["name"] in kinds[name]]
         params[:0] = [{"name": param, "kind": kind, "type": kind, "required": False}
                       for param, kind in (("vertices", "number"), ("faces", "int"))]
-        # Two triangles hinged at a shared edge / 共通辺で折れた二つの三角形。
-        example = {"stages": [{"op": name, "params": {
-            "vertices": [[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 1]],
-            "faces": [[0, 1, 2], [1, 3, 2]],
-        }}]}
+        example = {"stages": [{"op": name, "params": hinge}]}
         enabled = dict(edge, verified_executable=True, parameter_schema=params, executor=dict(
             edge["executor"], isolation="worker", ledger_module="ops3d", ledger_table="OPS3D",
             key=name, data_names=["vertices"], table_shapes={"vertices": (None, 3), vector: (3,)},

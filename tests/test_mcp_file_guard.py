@@ -1,17 +1,20 @@
 # Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
 """Files that MCP opens: what is refused and what stays usable / MCP が開くファイルの断りと、今までどおり使える物。"""
 
+import builtins
 import json
 import os
 import stat
 import struct
 import sys
+import threading
+import time
 
 import numpy as np
 import pytest
 
 import meshio_opt
-from fullseye.mcp import Catalog, server, tables
+from fullseye.mcp import Catalog, files, server, tables
 from fullseye.mcp.handles import HandleError, HandleStore
 
 
@@ -73,14 +76,36 @@ TRIANGLE = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0]], "<f4")
 def no_network(monkeypatch):
     """Never let a stand-in network name reach the system, even if a guard breaks / 守りが壊れても OS に渡さない。"""
     asked = []
-    for module, name in ((os.path, "isfile"), (os, "stat"), (os, "lstat"), (os, "open"), (os.path, "realpath")):
+    for module, name in ((os.path, "isfile"), (os, "stat"), (os, "lstat"), (os, "open"), (os, "scandir"), (os, "readlink"),
+                         (os.path, "realpath"), (builtins, "open")):
         def guard(path, *args, _real=getattr(module, name), **kwargs):
             if "stand-in" in str(path):
                 asked.append(str(path))
                 raise FileNotFoundError("a stand-in network name was asked for")
             return _real(path, *args, **kwargs)
         monkeypatch.setattr(module, name, guard)
+    for name in ("folder", "under"):                                   # the Windows calls that do not go through os
+        def call(self, *args, _real=getattr(files._Handles, name), **kwargs):
+            if "stand-in" in str(args):
+                asked.append(str(args))
+                raise files.Refused("missing")
+            return _real(self, *args, **kwargs)
+        monkeypatch.setattr(files._Handles, name, call)
     return asked
+
+
+def _link(target, link):
+    """A folder link that needs no rights / 権限の要らないフォルダのリンク。"""
+    if os.name == "nt":
+        import _winapi
+
+        _winapi.CreateJunction(str(target), str(link))
+    else:
+        os.symlink(target, link)
+
+
+def _unlink(link):
+    (os.rmdir if os.name == "nt" else os.unlink)(link)
 
 
 # ---- 1. glTF buffers ------------------------------------------------------ #
@@ -124,14 +149,16 @@ def test_a_bin_beside_the_file_still_works(store, places, name):
 
 
 @pytest.mark.parametrize("uri", ["../outside/far.bin", "%2e%2e/outside/far.bin", "//stand-in/share/far.bin", "ABSOLUTE"])
-def test_showing_a_gltf_never_reads_a_buffer_outside_the_roots(store, places, no_network, uri):
+@pytest.mark.parametrize("name", ["part.glb", "part.gltf"])
+def test_showing_a_gltf_never_reads_a_buffer_outside_the_roots(store, places, no_network, name, uri):
     pytest.importorskip("pygltflib")
     far = places[1] / "far.bin"
     far.write_bytes(TRIANGLE.tobytes())
     uri = far.as_posix() if uri == "ABSOLUTE" else uri
-    (places[0] / "part.glb").write_bytes(_glb(_document(uri)))
-    with pytest.raises(HandleError, match="outside the open roots|UNC paths are refused"):
-        server._load_3d("part.glb", store, {})
+    document = _document(uri)
+    (places[0] / name).write_bytes(_glb(document) if name.endswith("glb") else json.dumps(document).encode())
+    with store.holding(), pytest.raises(HandleError, match="outside the open folders"):
+        server._load_3d(name, store, {})
     assert not no_network
 
 
@@ -143,41 +170,172 @@ def test_a_self_contained_glb_still_loads(cat, store, places):
     np.testing.assert_array_equal(store.get(answer["vertices"]["handle"])[1], TRIANGLE)
 
 
-# ---- 2. the opened file --------------------------------------------------- #
-@pytest.mark.parametrize("name", ["t.npy", "t.obj"])
-def test_a_file_that_moves_outside_after_the_check_is_not_read(cat, store, places, monkeypatch, name):
-    root, outside = places
-    for folder in places:
+# ---- 2. the file between the check and the reader ------------------------- #
+KIND = {"t.npy": {"kind": "table"}, "p.npy": {"vision": "none"}, "t.obj": {}}
+
+
+def _twins(places):
+    """The same names inside and outside the root / 根の中と外の、同じ名前のファイル。"""
+    for folder, value in zip(places, (1.0, 7.0)):
         (folder / "d").mkdir()
-        np.save(folder / "d" / "t.npy", np.eye(3))
-        (folder / "d" / "t.obj").write_text("v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n")
-    check = tables._data_path
+        for name in ("t.npy", "p.npy"):
+            np.save(folder / "d" / name, np.full((3, 3), value))
+        (folder / "d" / "t.obj").write_text("v 0 0 0\nv %g 0 0\nv 0 1 0\nf 1 2 3\n" % value)
 
-    def swap(path, roots):
-        found = check(path, roots)
-        (root / "d").rename(root / "before")
-        if os.name == "nt":
-            import _winapi
 
-            _winapi.CreateJunction(str(outside / "d"), str(root / "d"))
-        else:
-            os.symlink(outside / "d", root / "d")
+@pytest.mark.parametrize("name", sorted(KIND))
+def test_a_folder_that_becomes_a_link_after_the_check_is_not_followed(cat, store, places, monkeypatch, name):
+    root, outside = places
+    _twins(places)
+    check = files._under_root
+
+    def swap(*args):
+        found = check(*args)
+        if not (root / "before").exists():
+            (root / "d").rename(root / "before")
+            _link(outside / "d", root / "d")
         return found
 
-    monkeypatch.setattr(tables, "_data_path", swap)
+    monkeypatch.setattr(files, "_under_root", swap)
     try:
-        ok, text = _ask(cat, store, "load_image", path="d/" + name, **({"kind": "table"} if name == "t.npy" else {}))
+        ok, text = _ask(cat, store, "load_image", path="d/" + name, **KIND[name])
     finally:
-        (os.rmdir if os.name == "nt" else os.unlink)(root / "d")
-    assert not ok and "moved outside the open roots" in text, text
+        _unlink(root / "d")
+    assert not ok and ("link points outside" in text or "根の外" in text), text
+
+
+@pytest.mark.skipif(os.name == "nt", reason="Windows opens the file and refuses links in one call")
+@pytest.mark.parametrize("name", sorted(KIND))
+def test_a_file_that_moves_outside_after_the_look_for_links_is_not_read(cat, store, places, monkeypatch, name):
+    root, outside = places
+    _twins(places)
+    look = files._first_link
+
+    def swap(*args):
+        found = look(*args)
+        (root / "d").rename(root / "before")
+        _link(outside / "d", root / "d")
+        return found
+
+    monkeypatch.setattr(files, "_first_link", swap)
+    ok, text = _ask(cat, store, "load_image", path="d/" + name, **KIND[name])
+    assert not ok and ("moved outside the open roots" in text or "changed while it was being opened" in text), text
+
+
+@pytest.mark.skipif(os.name != "nt", reason="the strict open of Windows")
+@pytest.mark.parametrize("at", ["folder", "deeper folder"])
+def test_the_strict_open_fails_at_a_link_instead_of_following_it(places, at):
+    root, outside = places
+    _twins(places)
+    link = root / "link" if at == "folder" else root / "d" / "link"
+    _link(outside / "d", link)
+    parts = [*link.relative_to(root).parts, "t.npy"]
+    try:
+        with files._Handles() as handles, pytest.raises(files._Reparse):
+            handles.under(handles.folder(str(root)), parts, files._FILE)
+        with files._Handles() as handles:                              # the same names without the flag do lead outside
+            seen = handles.location(handles.under(handles.folder(str(root)), parts, files._THROUGH))
+        assert os.path.normcase(seen) == os.path.normcase(os.path.realpath(outside / "d" / "t.npy"))
+    finally:
+        _unlink(link)
+
+
+def test_swapping_a_folder_all_the_time_never_gives_the_outside_file(store, places):
+    root, outside = places
+    _twins(places)
+    stop, swaps = threading.Event(), [0]
+
+    def swapper():
+        while not stop.is_set():
+            try:
+                os.rename(root / "d", root / "real")
+                _link(outside / "d", root / "d")
+                swaps[0] += 1
+                time.sleep(0)
+                _unlink(root / "d")
+                os.rename(root / "real", root / "d")
+            except OSError:                                            # a reader holds the folder: try to put it back
+                for undo in (lambda: _unlink(root / "d"), lambda: os.rename(root / "real", root / "d")):
+                    if (root / "real").exists():
+                        try:
+                            undo()
+                        except OSError:
+                            pass
+
+    thread = threading.Thread(target=swapper)
+    thread.start()
+    read, refused, until = 0, 0, time.monotonic() + 2
+    try:
+        while time.monotonic() < until:
+            try:
+                value = store.load("d/p.npy", _register=False)["_value"]
+            except HandleError:
+                refused += 1
+            else:
+                assert value[0, 0] == 1.0
+                read += 1
+    finally:
+        stop.set()
+        thread.join()
+        if (root / "real").exists() and os.path.lexists(root / "d"):
+            _unlink(root / "d")
+    assert swaps[0] and read + refused, (swaps, read, refused)
+
+
+def test_a_picture_that_moves_after_the_open_never_gives_other_content(cat, store, places, monkeypatch):
+    root, outside = places
+    _twins(places)
+    check = HandleStore._check_path
+
+    def late(self, *args, **kwargs):
+        real = check(self, *args, **kwargs)
+        try:
+            (root / "d").rename(root / "before")
+            _link(outside / "d", root / "d")
+        except PermissionError:                                        # Windows: the open file keeps its folder in place
+            pass
+        return real
+
+    monkeypatch.setattr(HandleStore, "_check_path", late)
+    ok, answer = _ask(cat, store, "load_image", path="d/p.npy", vision="none")
+    if os.path.lexists(root / "before"):
+        _unlink(root / "d")
+    assert not ok or store.get(answer["handle"])[1][0, 0] == 1.0
+
+
+@pytest.mark.parametrize("tool, arguments", [
+    ("load_image", {"kind": "table"}), ("load_image", {}), ("show", {}), ("list_samples", {}), ("windows", {"action": "save"})])
+def test_a_link_to_a_network_name_is_read_but_never_followed(cat, store, places, monkeypatch, no_network, tool, arguments):
+    root, outside = places
+    _link(outside, root / "link")                                      # a local link that only claims to lead to a server
+    if os.name == "nt":
+        monkeypatch.setattr(files._Handles, "target", lambda self, handle: "\\\\stand-in\\share")
+    else:
+        monkeypatch.setattr(os, "readlink", lambda path, *a, **k: "//stand-in/share")
+    if tool != "list_samples":
+        arguments = dict(arguments, path="link/a.npy")
+    try:
+        ok, answer = _ask(cat, store, tool, **arguments)
+    finally:
+        monkeypatch.undo()
+        _unlink(root / "link")
+    assert ok == (tool == "list_samples"), answer
+    assert not no_network
+
+
+@pytest.mark.parametrize("name", ["//stand-in/share/a.npy", r"\\stand-in\share\a.npy", r"\\?\UNC\stand-in\share\a.npy"])
+@pytest.mark.parametrize("tool, arguments", [
+    ("load_image", {"kind": "table"}), ("load_image", {}), ("show", {}), ("windows", {"action": "save"})])
+def test_a_network_name_is_refused_without_a_look(cat, store, no_network, tool, arguments, name):
+    assert not _ask(cat, store, tool, path=name, **arguments)[0]
+    assert not no_network
 
 
 @pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="needs a POSIX pipe")
-def test_a_pipe_in_place_of_the_file_is_refused_without_waiting(places):
-    pipe = places[0] / "pipe.npy"
-    os.mkfifo(pipe)
-    with pytest.raises(HandleError, match="not a regular file"), tables.open_inside(str(pipe), [str(places[0])]):
-        pass
+def test_a_pipe_in_place_of_the_file_is_refused_without_waiting(cat, store, places):
+    os.mkfifo(places[0] / "pipe.npy")
+    ok, text = _ask(cat, store, "load_image", path="pipe.npy", kind="table")
+    assert not ok and "not a regular file" in text, text
 
 
 # ---- 3. windows ----------------------------------------------------------- #
@@ -217,32 +375,44 @@ def test_text_from_a_file_is_short_in_a_refusal(cat, store, places, raw):
     assert not ok and len(text) < 200, len(text)
 
 
-def _marked(monkeypatch, name, tag):
-    """Report *name* as a reparse point with *tag* / *name* を札つきのファイルに見せる。"""
-    real = os.lstat
-
-    class Info:
-        def __init__(self, info):
-            self.st_mode, self.st_file_attributes, self.st_reparse_tag = info.st_mode, stat.FILE_ATTRIBUTE_REPARSE_POINT, tag
-
-    monkeypatch.setattr(os, "lstat", lambda p, *a, **k: Info(real(p)) if str(p).endswith(name) else real(p, *a, **k))
-
-
+@pytest.mark.skipif(os.name != "nt", reason="reparse tags are a Windows feature")
 def test_a_file_kept_by_a_cloud_drive_is_read(cat, store, places, monkeypatch):
     np.save(places[0] / "cloud.npy", np.eye(3))
-    _marked(monkeypatch, "cloud.npy", 0x9000001A)
+    under = files._Handles.under
+
+    def tagged(self, folder, parts, how):
+        if parts[-1] == "cloud.npy" and how == files._FILE:
+            raise files._Reparse
+        return under(self, folder, parts, how)
+
+    monkeypatch.setattr(files._Handles, "under", tagged)
+    monkeypatch.setattr(files._Handles, "tag", lambda self, handle: 0x9000001A)
     ok, answer = _ask(cat, store, "load_image", path="cloud.npy", kind="table")
     assert ok, answer
+    np.testing.assert_array_equal(store.get(answer["handle"])[1], np.eye(3))
 
 
-def test_an_unknown_kind_of_link_is_refused_with_a_sentence(cat, store, places, monkeypatch):
-    np.save(places[0] / "odd.npy", np.eye(3))
-    _marked(monkeypatch, "odd.npy", 0xA000001D)
+@pytest.mark.skipif(os.name != "nt", reason="reparse tags are a Windows feature")
+def test_an_unknown_kind_of_link_is_refused_with_a_sentence(cat, store, places):
+    """A file with the tag of a WSL link / WSL のリンクの札を付けたファイル。"""
+    import ctypes
+    from ctypes import wintypes
 
-    def readlink(path):
-        raise ValueError("not a symbolic link")
-
-    monkeypatch.setattr(os, "readlink", readlink)
+    path = places[0] / "odd.npy"
+    path.write_bytes(b"")
+    data = struct.pack("<I", 2) + b"else.npy"
+    raw = struct.pack("<IHH", 0xA000001D, len(data), 0) + data
+    kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel.CreateFileW.restype = wintypes.HANDLE
+    kernel.CreateFileW.argtypes = [wintypes.LPCWSTR, *[wintypes.DWORD] * 2, wintypes.LPVOID, *[wintypes.DWORD] * 2, wintypes.HANDLE]
+    kernel.DeviceIoControl.argtypes = [wintypes.HANDLE, wintypes.DWORD, wintypes.LPVOID, wintypes.DWORD, wintypes.LPVOID, wintypes.DWORD,
+                                       wintypes.LPVOID, wintypes.LPVOID]
+    kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+    handle = kernel.CreateFileW(str(path), 0x40000000, 0, None, 3, 0x02200000, None)
+    done = kernel.DeviceIoControl(handle, 0x900A4, raw, len(raw), None, 0, ctypes.byref(wintypes.DWORD()), None)
+    kernel.CloseHandle(handle)
+    if not done:
+        pytest.skip("this disk takes no such tag")
     ok, text = _ask(cat, store, "load_image", path="odd.npy", kind="table")
     assert not ok and "unsupported kind of link" in text, text
 
@@ -311,3 +481,73 @@ def test_table_paths_with_spaces_japanese_and_inner_links(cat, store, places, na
             os.symlink(root / "sub dir", root / "link")
     ok, answer = _ask(cat, store, "load_image", path=name.replace("ABS", str(root)), kind="table")
     assert ok, answer
+
+
+def test_files_are_closed_after_the_call_and_can_be_replaced(cat, store, places):
+    path = places[0] / "a.npy"
+    for value in (1.0, 2.0):
+        np.save(places[0] / "new.npy", np.full((3, 3), value))
+        os.replace(places[0] / "new.npy", path)                        # how careful programs save over a file
+        ok, answer = _ask(cat, store, "load_image", path="a.npy", vision="none")
+        assert ok, answer
+        assert store.get(answer["handle"])[1][0, 0] == value
+    assert not store._holds
+
+
+@pytest.mark.parametrize("name", sorted(KIND))
+def test_a_read_only_file_is_read(cat, store, places, name):
+    _twins(places)
+    path = places[0] / "d" / name
+    path.chmod(stat.S_IREAD)
+    try:
+        ok, answer = _ask(cat, store, "load_image", path="d/" + name, **KIND[name])
+        assert ok, answer
+    finally:
+        path.chmod(stat.S_IREAD | stat.S_IWRITE)
+
+
+@pytest.mark.parametrize("name", ["t.npy", "p.npy"])
+def test_a_file_that_another_program_has_open_for_writing_is_read(cat, store, places, name):
+    _twins(places)
+    with open(places[0] / "d" / name, "r+b"):
+        ok, answer = _ask(cat, store, "load_image", path="d/" + name, **KIND[name])
+    assert ok, answer
+
+
+@pytest.mark.parametrize("name", sorted(KIND))
+def test_a_path_through_a_link_that_leads_into_the_root_is_read(cat, store, places, tmp_path, name):
+    _twins(places)
+    link = tmp_path / "short cut"
+    _link(places[0], link)
+    try:
+        ok, answer = _ask(cat, store, "load_image", path=str(link / "d" / name), **KIND[name])
+    finally:
+        _unlink(link)
+    assert ok, answer
+
+
+@pytest.mark.skipif(os.name != "nt", reason="drive letters are a Windows feature")
+@pytest.mark.parametrize("name", ["写真 1.npy", "Z:/data/写真 1.npy", "z:\\data\\sub\\..\\写真 1.npy", r"\\stand-in\share\data\写真 1.npy"])
+@pytest.mark.parametrize("arguments", [{"kind": "table"}, {"vision": "none"}])
+def test_a_root_on_a_mapped_drive_is_usable(cat, store, places, monkeypatch, name, arguments):
+    """The drive is a stand-in: every call is led to a local folder / ドライブは身代わりで、全部の呼び出しを手元に向ける。"""
+    np.save(places[0] / "写真 1.npy", np.eye(3))
+    here, there = store.roots[0], r"\\stand-in\share\data"
+    store.roots, store._spelled = [there], [("Z:\\data", there)]
+    asked = []
+    for module, call in ((os, "stat"), (os, "lstat"), (os, "open"), (builtins, "open"), (os.path, "realpath")):
+        def led(path, *args, _real=getattr(module, call), **kwargs):
+            if isinstance(path, (str, os.PathLike)):
+                path = os.fspath(path)
+                if path.lower().startswith(there):
+                    path = here + path[len(there):]
+                elif "stand-in" in path or path[:2].lower() == "z:":
+                    asked.append(path)
+                    raise FileNotFoundError(path)
+            return _real(path, *args, **kwargs)
+        monkeypatch.setattr(module, call, led)
+    where = files.opened_path
+    monkeypatch.setattr(files, "opened_path", lambda stream: where(stream).replace(here, there))
+    ok, answer = _ask(cat, store, "load_image", path=name, **arguments)
+    assert ok, answer
+    assert answer["provenance"][0]["load"] == "<root>/写真 1.npy" and not asked

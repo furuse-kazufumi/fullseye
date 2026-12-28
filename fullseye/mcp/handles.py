@@ -20,12 +20,14 @@ import hashlib
 import math
 import os
 import re
+import stat
 import tempfile
 from contextlib import contextmanager
 from collections import OrderedDict
 
 import numpy as np
 
+from . import files
 from .catalog import ROOT
 
 SAMPLE_DIR = os.path.join(ROOT, "studio_assets", "sample_images")
@@ -187,7 +189,10 @@ class HandleStore:
                  max_bytes: int | None = None, thumb_dir: str | None = None,
                  max_viewer_files: int = MAX_VIEWER_FILES, max_viewer_bytes: int = MAX_VIEWER_BYTES):
         from fssystem import get_system
-        self.roots = [os.path.realpath(r) for r in (roots if roots is not None else default_roots())]
+        given = list(roots if roots is not None else default_roots())
+        self.roots = [os.path.realpath(r) for r in given]
+        self._spelled = [(os.path.abspath(r), real) for r, real in zip(given, self.roots)]   # 根の、利用者が書いた綴り
+        self._holds: list[list] = []                       # holding() の入れ子ごとの (パス, 開いたファイル)
         self.max_items = int(max_items)
         self.max_bytes = int(max_bytes if max_bytes is not None else get_system("mcp_handle_max_bytes"))
         # ★thumb_dir を渡されたときに作っていなかった(mkdtemp のときだけ存在する)。
@@ -302,17 +307,95 @@ class HandleStore:
         self._deferred_deletions = set(checkpoint.get("deferred_deletions", ()))
 
     # ---------------------------------------------------------------- paths
+    def open_file(self, path: str):
+        """``(stream, real path)`` of a file under the roots, or :class:`files.Refused` / 根の下のファイルを開く唯一の入口。"""
+        return files.open_inside(path, self.roots, self._spelled)
+
+    def label(self, real: str) -> str:
+        """``<root>/...`` of a real path under a root, without a look at the disk / 根の下のパスの表示名。"""
+        root = next((r for r in self.roots if files.within(real, r)), None)
+        if root is None:
+            return "<outside>"
+        name = os.path.relpath(real, root).replace(os.sep, "/")
+        return "<root>" if name == "." else "<root>/" + name
+
+    @contextmanager
+    def holding(self):
+        """Keep every file that :meth:`_check_path` accepts open until the end of the block.
+
+        The name of a file can point elsewhere between the check and the reader. On Windows an open file and its folders cannot be
+        renamed or replaced; elsewhere the name is compared with the open file once more at the end.
+        確かめたファイルを、読み終わるまで開いたまま持つ(名前の指す先が途中で変わった物を受け取らない)。"""
+        held: list = []
+        self._holds.append(held)
+        try:
+            yield held
+            if os.name != "nt":
+                for path, stream in held:
+                    try:
+                        same = os.path.samestat(os.stat(path), os.fstat(stream.fileno()))
+                    except OSError:
+                        same = False
+                    if not same:
+                        raise HandleError("the file changed while it was being read: %s" % self.label(path))
+        finally:
+            self._holds.pop()
+            for _path, stream in held:
+                stream.close()
+
+    @contextmanager
+    def _same_file(self, real: str):
+        """A name for path-based readers that leads to the file held open / 開いて持っている物そのものに届く名前。"""
+        stream = next((s for path, s in self._holds[-1] if path == real), None) if self._holds else None
+        if os.name == "nt" or stream is None or not os.path.isdir("/proc/self/fd"):
+            yield real
+            return
+        with tempfile.TemporaryDirectory(prefix="fullseye-read-") as folder:
+            name = os.path.join(folder, "file" + os.path.splitext(real)[1])
+            os.symlink("/proc/self/fd/%d" % stream.fileno(), name)
+            yield name
+
+    def check_gltf_buffers(self, real: str) -> None:
+        """Accept only buffers under the roots for a glTF file; a ``.bin`` beside it stays usable / 根の外のバッファを断る。"""
+        from urllib.parse import unquote
+        from meshio_opt import _gltf_raw_document
+        bad = "the glTF file has no valid description of its buffers: %s" % self.label(real)
+        try:
+            uris = [buffer.get("uri") for buffer in _gltf_raw_document(real, "glTF file").get("buffers") or []]
+        except (ValueError, AttributeError, TypeError, RecursionError):
+            raise HandleError(bad) from None
+        for uri in uris:
+            if not uri or isinstance(uri, str) and uri.startswith("data:"):
+                continue
+            if not isinstance(uri, str):
+                raise HandleError(bad)
+            try:
+                stream, buffer = self.open_file(os.path.normpath(os.path.join(os.path.dirname(real), unquote(uri))))
+            except files.Refused as exc:
+                if exc.reason in ("missing", "unreadable"):
+                    raise HandleError("a buffer of the glTF file is missing or cannot be opened: %s" % self.label(real)) from None
+                raise HandleError("a buffer of the glTF file is outside the open folders: %s. Put the .bin beside it, or save one "
+                                  "self-contained .glb" % self.label(real)) from None
+            self._keep(buffer, stream)
+
+    def _keep(self, real: str, stream) -> None:
+        """Hold *stream* until the end of the call, or close it / 呼び出しの終わりまで持つ。持つ所が無ければ閉じる。"""
+        if self._holds and all(path != real for path, _stream in self._holds[-1]):
+            self._holds[-1].append((real, stream))
+        else:
+            stream.close()
+
     def display_path(self, path: str) -> str:
         """Return an MCP-safe path label without exposing host roots or home dirs."""
         try:
-            real = os.path.realpath(path)
-            real_cmp = os.path.normcase(real)
+            real = os.path.abspath(path)
+            # A name under a root needs no look at the disk, and a network name must not get one
+            # 根の下の名前は見に行くまでもなく、ネットワークの名前は見に行ってはいけない
+            if not files.is_network(real) and not any(files.within(real, root) for root in self.roots):
+                real = os.path.realpath(real)
             for root in self.roots:
-                root_cmp = os.path.normcase(root)
-                if real_cmp == root_cmp:
-                    return "<root>"
-                if real_cmp.startswith(root_cmp.rstrip("\\/") + os.sep):
-                    return "<root>/" + os.path.relpath(real, root).replace(os.sep, "/")
+                if files.within(real, root):
+                    return self.label(real)
         except (ValueError, OSError):
             # ★2026-11-13(報告 10 / S7): path=NUL などの装置名で relpath が ValueError を投げ、-32603 になっていた
             real = str(path)
@@ -328,33 +411,56 @@ class HandleStore:
 
     def _inside_roots(self, path: str) -> bool:
         try:
-            real = os.path.realpath(path)
-        except (ValueError, OSError):
+            files.locate(path, self.roots, self._spelled)
+        except (files.Refused, ValueError, OSError):
             return False
-        return any(real == r or real.startswith(r + os.sep) for r in self.roots)
+        return True
 
     def _check_path(self, path: str, endings: tuple[str, ...] = IMAGE_EXT) -> str:
         """The real path of a file under the roots with one of the *endings* (those of pictures, or for showing only others)."""
         if not isinstance(path, str) or not path.strip():
             raise HandleError("path が空")
         try:
-            if os.path.isabs(path):
-                real = os.path.realpath(path)
-            else:
-                candidates=[os.path.realpath(os.path.join(root,path)) for root in self.roots]
-                real=next((p for p in candidates if os.path.isfile(p)), candidates[0] if candidates else os.path.realpath(path))
-        except (ValueError, OSError):
-            raise HandleError("読めないパス: %s(読めるのは <root> の下だけ)" % self.display_path(path)) from None
-        inside = any(real == r or real.startswith(r + os.sep) for r in self.roots)
-        if not inside:
+            stream, real = self.open_file(path)
+        except files.Refused as exc:
+            shown = self.display_path(path if os.path.isabs(path) or os.name == "nt" and os.path.splitdrive(path)[0] or not self.roots
+                                      else os.path.join(self.roots[0], path))
+            if exc.reason in ("missing", "not_file"):
+                if not path.lower().endswith(tuple(endings)):
+                    raise HandleError("読める拡張子は %s: %s%s" % (endings, shown, self._nearby(path))) from None
+                raise HandleError("ファイルが無い: %s%s" % (shown, self._nearby(path) if endings is IMAGE_EXT else "")) from None
+            if exc.reason == "unreadable":
+                raise HandleError("the file cannot be opened: %s" % shown) from None
+            if exc.reason == "moved":
+                raise HandleError("the file changed while it was being opened: %s" % shown) from None
             raise HandleError(
-                "根の外のパスは読まない: %s(読めるのは <root> の下だけ。"
-                "FULLSEYE_MCP_ROOT で根を足せる)" % self.display_path(real))
+                "%s: %s(読めるのは <root> の下だけ。FULLSEYE_MCP_ROOT で根を足せる)" % (
+                    {"invalid": "根の外のパスは読まない。読めないパス", "network": "根の外のパスは読まない。UNC paths are refused"}.get(
+                        exc.reason, "根の外のパスは読まない"), shown)) from None
         if not real.lower().endswith(tuple(endings)):
+            stream.close()
             raise HandleError("読める拡張子は %s: %s%s" % (endings, self.display_path(real), self._nearby(path)))
-        if not os.path.isfile(real):
-            raise HandleError("ファイルが無い: %s%s" % (self.display_path(real), self._nearby(path) if endings is IMAGE_EXT else ""))
+        self._keep(real, stream)
         return real
+
+    def _folder(self, folder: str) -> list[tuple[str, str, bool]]:
+        """``(name, real path, is a folder)`` in *folder*; a link is listed only if it stays under the roots / リンクの先は字面で確かめる。"""
+        rows = []
+        try:
+            entries = sorted(os.scandir(folder), key=lambda e: e.name)
+        except OSError:
+            return rows
+        for entry in entries:
+            real = entry.path
+            try:
+                info = entry.stat(follow_symlinks=False)
+                if files.is_link(info):
+                    real = files.locate(real, self.roots, self._spelled)
+                    info = os.lstat(real)
+            except (files.Refused, OSError):
+                continue
+            rows.append((entry.name, real, stat.S_ISDIR(info.st_mode)))
+        return rows
 
     def root_files(self, limit: int = 200) -> list[str]:
         """同梱サンプル以外の根(``FULLSEYE_MCP_ROOT``)にある読めるファイルの名前(根からの相対、最大 200 件)。
@@ -371,17 +477,15 @@ class HandleStore:
         for root in self.roots:
             if root == sample or not os.path.isdir(root):
                 continue
-            for dirpath, dirnames, filenames in os.walk(root):
-                rel = os.path.relpath(dirpath, root)
-                depth = 0 if rel == "." else rel.count(os.sep) + 1        # 根 = 0、1 段下 = 1
-                # ★2026-11-13(報告 10 / S4): 根の中のジャンクション・リンクの先(根の外)の名前を並べていた
-                #   (中身は _check_path が断るが、名前が漏れる)。実体が根の外の物は辿らず、並べない。
-                dirnames[:] = sorted(d for d in dirnames if not d.startswith(".")
-                                     and self._inside_roots(os.path.join(dirpath, d))) if depth < 1 else []
-                for fn in sorted(filenames):
-                    if (not fn.startswith(".") and os.path.splitext(fn)[1].lower() in IMAGE_EXT
-                            and self._inside_roots(os.path.join(dirpath, fn))):
-                        out.append(os.path.relpath(os.path.join(dirpath, fn), root).replace(os.sep, "/"))
+            # ★2026-11-13(報告 10 / S4): 根の中のジャンクション・リンクの先(根の外)の名前を並べていた
+            #   (中身は _check_path が断るが、名前が漏れる)。実体が根の外の物は辿らず、並べない(_folder)。
+            top = self._folder(root)
+            folders = [("", top)] + [(name + "/", self._folder(real)) for name, real, is_folder in top
+                                     if is_folder and not name.startswith(".")]
+            for prefix, rows in folders:
+                for name, _real, is_folder in rows:
+                    if not is_folder and not name.startswith(".") and os.path.splitext(name)[1].lower() in IMAGE_EXT:
+                        out.append(prefix + name)
                         if len(out) >= limit:
                             return out
         return out
@@ -526,6 +630,10 @@ class HandleStore:
     def load(self, path: str, *, color: bool = False, force_color: bool = False,
              _register: bool = True) -> dict:
         """Read one file, optionally delaying handle registration / 1 件を読み、登録を遅延できる。"""
+        with self.holding():
+            return self._load_held(path, color, force_color, _register)
+
+    def _load_held(self, path: str, color: bool, force_color: bool, _register: bool) -> dict:
         named=next((r["path"] for r in self.samples() if r["name"]==path),None)
         if named is not None: path=named
         real = self._check_path(path)
@@ -534,7 +642,8 @@ class HandleStore:
         #   見出し(PNG の IHDR、Pillow の遅延の open、npy の見出し)で画素数を先に見る。
         from fssystem import get_system
         max_pixels = int(get_system("mcp_stack_max_pixels"))
-        declared = _declared_pixels(real)
+        with self._same_file(real) as name:
+            declared = _declared_pixels(name)
         if declared is not None and declared > max_pixels:
             raise HandleError("画素が多すぎる: %s は %d 画素で、上限 mcp_stack_max_pixels=%d を超える(復号しない)"
                               % (self.display_path(real), declared, max_pixels))
@@ -543,7 +652,8 @@ class HandleStore:
             #   全部復号してから置き場の上限で断った(数でない dtype も全部読んでから断った)。見出しの dtype と全体の
             #   バイト(要素の数 × itemsize)を、復号する前に見る。
             try:
-                shape, dtype = _npy_header(real)
+                with self._same_file(real) as name:
+                    shape, dtype = _npy_header(name)
             except Exception as exc:                            # noqa: BLE001 - 中身は untrusted
                 raise HandleError("読めない画像: %s(.npy の見出しが読めない: %s)"
                                   % (self.display_path(real), self.safe_exception_detail(exc))) from None
@@ -559,7 +669,8 @@ class HandleStore:
         # (-32602)。npy は pickle を決して許さない。
         try:
             if real.lower().endswith(".npy"):
-                arr = np.load(real, allow_pickle=False)
+                with self._same_file(real) as name:
+                    arr = np.load(name, allow_pickle=False)
                 if not isinstance(arr, np.ndarray) or arr.dtype.kind not in "biufc":
                     raise ValueError("数値の配列でない(dtype=%s)"
                                      % getattr(arr, "dtype", type(arr).__name__))
@@ -577,7 +688,8 @@ class HandleStore:
                     note = "ファイルは灰色なので image で読んだ"
             else:
                 import imgio
-                arr = imgio.load(real, color=(color or force_color))
+                with self._same_file(real) as name:
+                    arr = imgio.load(name, color=(color or force_color))
                 is_gray = (arr.ndim == 2 or
                            (arr.ndim == 3 and arr.shape[-1] == 3 and
                             np.array_equal(arr[..., 0], arr[..., 1]) and

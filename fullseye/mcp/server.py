@@ -22,6 +22,7 @@
 """
 from __future__ import annotations
 
+import contextlib
 import difflib
 import json
 import math
@@ -44,7 +45,7 @@ from fssystem import MAX_PROGRAM_STAGES, get_system, pipeline_stage_limit_messag
 from .catalog import Catalog, CatalogError, SOURCES
 from .diagnose import side_by_side, stats_of, verdict_of
 from .handles import IMAGE_EXT, PREFIX, HandleError, HandleStore, safe_exception_detail, value_nbytes
-from . import tables
+from . import files, tables
 from fullseye.opsearch import TEMPLATE_REQUIRED_OPS
 
 #: Supported revisions live here so discovery, rejection, and legacy negotiation
@@ -1700,8 +1701,6 @@ def _load_data(a: dict, store: HandleStore) -> dict:
 
 def _load_image(a: dict, store: HandleStore, course=None) -> dict:
     path = a["path"]
-    if tables._unc(path):
-        raise ArgError("UNC paths are refused.")
     import fullseye_view
     data_options = a.get("kind") or any(key in a for key in ("unit", "up", "target_unit", "target_up"))
     # A window may be named after its file (window:part.stl) / 窓の名前はファイル名と同じ事がある。
@@ -4792,7 +4791,7 @@ def _load_3d(path: str, store: HandleStore, more: dict):
     import fullseye_view3d
     real = store._check_path(path, fullseye_view3d.FILES)
     if real.lower().endswith((".glb", ".gltf")):
-        tables.check_gltf_buffers(real, store.roots)
+        store.check_gltf_buffers(real)
     try:
         item = fullseye_view.pack(real, **more)
     except (TypeError, ValueError, OSError) as exc:
@@ -4995,7 +4994,12 @@ def _save_path(path: str | None, store: HandleStore, kinds: tuple | None = None)
         raise ArgError("no folder is open for writing: the environment variable FULLSEYE_MCP_ROOT of this server names the folders. "
                        "The person can press Save in the window, or the shell can run: fullseye windows save main result.png")
     try:
-        real = os.path.realpath(path if os.path.isabs(path) else os.path.join(roots[0], path))
+        name = path if os.path.isabs(path) else os.path.join(roots[0], path)
+        real = os.path.realpath(files.locate(name, store.roots, store._spelled))
+    except files.Refused as exc:
+        if exc.reason not in ("invalid", "unreadable"):
+            raise ArgError("saving is possible only inside the folders in FULLSEYE_MCP_ROOT; a name such as result.png goes there") from None
+        raise ArgError("this is no file name for saving: %s" % _json_value(path)) from None
     except (ValueError, OSError):
         raise ArgError("this is no file name for saving: %s" % _json_value(path)) from None
     if not any(os.path.normcase(real).startswith(os.path.normcase(r).rstrip("\\/") + os.sep) for r in roots):
@@ -6249,7 +6253,10 @@ def dispatch(msg: dict, cat: Catalog, store: HandleStore | None = None) -> dict 
                 raise ProtocolRequestError(-32602, "unknown or unavailable tool: %r" % name)
             _get_ready()
             try:
-                res = call_tool(name, arguments, cat, store)
+                with store.holding() if store is not None else contextlib.nullcontext():
+                    res = call_tool(name, arguments, cat, store)
+            except HandleError as exc:                  # a file that changed until the end of the call
+                raise ArgError(str(exc)) from None
             except ArgError as exc:
                 if not modern:
                     raise

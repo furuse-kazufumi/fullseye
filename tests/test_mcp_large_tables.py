@@ -421,15 +421,29 @@ def test_paths_outside_open_roots_are_refused_before_probing(cat, store, tmp_pat
 def test_link_targets_are_checked_before_following_them(cat, store, monkeypatch, target):
     original = os.lstat
     link = _path(store, "link")
+    if os.name == "nt":                                                # the strict open reads links from their handle
+        import _winapi
+
+        from fullseye.mcp import files
+
+        _winapi.CreateJunction(str(link.parent), str(link))
+        monkeypatch.setattr(files._Handles, "target", lambda self, handle: target)
+        under = files._Handles.under
+
+        def recorded(self, folder, parts, how):
+            assert "outside" not in str(parts) and "stand-in" not in str(parts)
+            return under(self, folder, parts, how)
+
+        monkeypatch.setattr(files._Handles, "under", recorded)
 
     def lstat(path, *args, **kwargs):
         assert "outside" not in str(path) and "stand-in" not in str(path)
-        if os.path.normcase(path) == os.path.normcase(str(link)):
+        if os.name != "nt" and os.path.normcase(path) == os.path.normcase(str(link)):
             return os.stat_result([stat.S_IFLNK] + [0] * 9)
         return original(path, *args, **kwargs)
 
     monkeypatch.setattr(os, "lstat", lstat)
-    monkeypatch.setattr(os, "readlink", lambda path: target)
+    monkeypatch.setattr(os, "readlink", lambda path, **kw: target)
     _refused(cat, store, "load_image", "UNC paths are refused" if target.startswith("//") else "link points outside",
              path="link/table.npy", kind="table")
 

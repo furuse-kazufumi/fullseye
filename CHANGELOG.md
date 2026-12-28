@@ -17,8 +17,12 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   with rescaling and rotation available on request. PLY geometry imports report the attributes they omit.
 - Mesh topology reports boundary edges and genus by connected body. MCP carries the signed-volume warning for an
   open mesh. Point projection checks the camera matrix's last row and suggests checking for a transpose if it is invalid.
-- MCP checks table and mesh files more carefully: a GLB must be self-contained, and only files in an open folder are
-  read. Files kept by a cloud drive can be read, an open folder may be written the way you
+- MCP opens pictures, tables, meshes and the `.bin` of a glTF through one checked entry. A network name or a link that leads out of the
+  open folders is refused without being contacted, also when the file list is made. On a local Windows disk a name that turns into a
+  link after the check is not followed. Tables and meshes can now be read from an open folder on a mapped drive. `docs/MCP.md`
+  describes the limits.
+- MCP answers carry a runnable example for `mesh_cut_by_plane` and `mesh_unfold_raster`.
+- A GLB to load as a mesh must be self-contained. Files kept by a cloud drive can be read, an open folder may be written the way you
   configured it, and a damaged `.npy` is refused with a short sentence. A window named like a mesh file loads as before.
 
 ## 1.3.10
