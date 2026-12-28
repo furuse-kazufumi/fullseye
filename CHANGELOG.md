@@ -43,7 +43,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 - Preserve signed coordinate differences in distance, angle and line-profile measurement, and promote real inputs before computing spherical coordinates or array covariance. OCR keeps wider integer samples in the same units as float samples and retains the byte-image convention for uint8.
 
-## 1.3.9 — 2026-12-30
+## 1.3.9 — 2026-12-29
 
 ### Security: files opened through MCP
 
