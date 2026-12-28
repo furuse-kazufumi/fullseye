@@ -8873,8 +8873,8 @@ def _program_editor_class(QtWidgets, QtGui, QtCore):
 def build_window(model=None, start_mode="pipeline"):
     """Construct (but do not exec) the main window. Returns (window, model).
 
-    An accepted close schedules destruction of the window and its Qt children.
-    閉じる操作が受理されると、窓と Qt の子オブジェクトは遅延破棄される。
+    An accepted close schedules destruction of the window and its Qt children. Use ``hide()`` if you plan to show it again.
+    閉じる操作が受理されると、窓と Qt の子オブジェクトは遅延破棄される。再表示する窓には ``hide()`` を使う。
 
     *start_mode* (2026-11-13, Python のモード): ``"pipeline"`` = 今までどおり(試験・ライブラリの既定)、
     ``"python"`` = Python のモードで開く、``"auto"`` = 設定に従う(既定は「前回のまま」、初回は Python。

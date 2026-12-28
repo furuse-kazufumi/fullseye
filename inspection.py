@@ -192,10 +192,10 @@ def compare_variation_model(image, model, k: float = 3.0, *, widen: bool = False
     """画像を variation model と比較し |image-mean| が帯(k × std)を超える欠陥領域を返す(compare_variation_model)。
 
     Compare an image against the learned band and return a defect mask.
-    A detected pixel-scale mismatch raises ``ValueError``. Rescale the image to the
-    training scale before comparing. Equal values in different dtypes give equal masks.
+    Use the training dtype and pixel scale. The check raises ``ValueError`` for detected scale mismatches.
+    It can reject a lossless cast or miss a scale mismatch.
     Models without scale metadata are compared as before.
-    画素尺度が違うと判断できる時は ValueError。画像を学習時と同じ尺度に直して比べる。
+    学習時と同じ型と画素尺度を使う。画素値が同じでも型の変換が拒否される場合や、尺度の違いを見逃す場合がある。
 
     帯は ``k × std``。``k = 3`` は正規分布の雑音で画素あたり 0.27 % のつもりの幅だが、良品が少ないと ``std`` が小さく出て、
     良品でも多く出る(作り物の雑音で 3・10・30 枚なら 16.8・2.4・0.7 %)。``widen=True`` は、枚数 ``n`` に合わせて帯を広げて
