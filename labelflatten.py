@@ -1211,7 +1211,7 @@ def surface_from_edges(edge_lines, K, radius_mm, *, rim_points=None, dist=None, 
     likely as a cylinder (little of the rim seen), or when the
     rim fits a circle worse (``rim_rms_px``) than 1 px and three times the edges' scatter (``edge_rms_px``).
     A rim out of round looks like a tilted circle, so a cylinder with an oval rim and a slight cone give the same
-    picture. ``oval_equivalent_pct`` is how much longer one way than the other a cylinder's rim would have to be to give
+    picture. ``oval_equivalent_pct`` (up to about 20; above that only "far more than an oval rim") is how much longer one way than the other a cylinder's rim would have to be to give
     this half angle (with the rim seen 24, 35 or 45 degrees from above, 1 % reads as 0.03, 0.06 or 0.1 degrees). Below
     ``max_rim_oval_pct`` the answer is ``unsure`` (under ``min_half_angle_deg``, where it hardly matters,
     ``cylinder``), with a note. ``s_range_mm`` is the length the edges cover, from the rim's centre. ``label_down`` as in :func:`cylinder_from_edges`.
