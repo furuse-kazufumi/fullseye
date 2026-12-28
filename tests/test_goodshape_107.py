@@ -136,3 +136,19 @@ def test_refusals():
         good_shape_inspect(m, outline(rng), false_alarm=0.5)
     with pytest.raises(ValueError):
         good_shape_inspect({"mean": 1}, outline(rng))
+
+
+def test_drift_finds_a_wider_batch_and_not_a_normal_one(model):
+    """Second round: a batch whose good variation has doubled is called changed; a normal batch is not."""
+    from goodshape import good_shape_drift
+    rng = np.random.default_rng(10)
+
+    def wide(rng):
+        return outline(rng, a=20.0 + rng.normal(0, 0.1), b=10.0 + rng.normal(0, 0.08))
+
+    r = good_shape_drift(model, np.stack([wide(rng) for _ in range(20)]))
+    assert r["changed"] and any("changed" in t for t in r["notes"])
+    r0 = good_shape_drift(model, np.stack([outline(rng) for _ in range(20)]))
+    assert not r0["changed"] and r0["n"] == 20
+    with pytest.raises(ValueError):
+        good_shape_drift(model, np.stack([outline(rng) for _ in range(3)]))
