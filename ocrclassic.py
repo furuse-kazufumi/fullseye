@@ -515,10 +515,12 @@ def _check_image(image) -> np.ndarray:
         raise ValueError(f"image must be 2-D (grey), got ndim={a.ndim}")
     if a.shape[0] < 4 or a.shape[1] < 4:
         raise ValueError(f"image is too small: {a.shape}")
+    byte_image = a.dtype == np.uint8
     a = a.astype(np.float64)
     if not np.isfinite(a).all():
         raise ValueError("image contains NaN or inf")
-    if np.issubdtype(np.asarray(image).dtype, np.integer) and a.max() > 1.0:
+    # バイト画像と既存の 0/1 マスクを扱う。 / Scale byte images and retain the existing 0/1 mask convention.
+    if byte_image and a.max() > 1.0:
         a = a / 255.0
     return a
 

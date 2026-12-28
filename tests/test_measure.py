@@ -26,6 +26,30 @@ def test_distance_and_angle():
     assert np.isclose(measure.angle((0, 0), (5, 0)), 90.0)     # straight down
 
 
+@pytest.mark.parametrize("dtype", [np.uint8, np.uint16, np.int32, np.int64, np.float32, np.float64])
+@pytest.mark.parametrize("start,end,length", [((8, 21), (2, 13), 10), ((14, 25), (9, 13), 13)])
+def test_whole_number_endpoints_keep_the_distance(start, end, length, dtype):
+    assert measure.distance(np.array(start, dtype=dtype), np.array(end, dtype=dtype)) == length
+
+
+@pytest.mark.parametrize("dtype", [np.uint8, np.uint16, np.int32, np.int64, np.float32, np.float64])
+@pytest.mark.parametrize("start,end,theta", [((8, 21), (2, 13), -143.13010235415598),
+                                            ((14, 25), (9, 13), -157.38013505195957)])
+def test_whole_number_endpoints_keep_the_signed_angle(start, end, theta, dtype):
+    assert measure.angle(np.array(start, dtype=dtype), np.array(end, dtype=dtype)) == pytest.approx(
+        theta, abs=0, rel=2.3e-10)
+
+
+@pytest.mark.parametrize("dtype", [np.uint8, np.uint16, np.int32, np.int64, np.float32, np.float64])
+@pytest.mark.parametrize("start,end,count", [((8, 21), (2, 13), 11), ((14, 25), (9, 13), 14)])
+def test_whole_number_endpoints_keep_the_line_profile(start, end, count, dtype):
+    rows, cols = np.indices((30, 30))
+    image = (rows + 2 * cols).astype(dtype)
+    result = measure.line_profile(image, np.array(start, dtype=dtype), np.array(end, dtype=dtype))
+    np.testing.assert_allclose(result, np.linspace(start[0] + 2 * start[1], end[0] + 2 * end[1], count),
+                               atol=0, rtol=2.3e-10)
+
+
 def test_color_profile_shape():
     img = np.zeros((8, 8, 3)); img[:, :, 0] = 1.0
     prof = measure.line_profile(img, (0, 0), (7, 7))
