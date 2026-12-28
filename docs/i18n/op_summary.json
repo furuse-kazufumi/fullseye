@@ -9324,7 +9324,7 @@
    "de": "Decodiert eine Phasenschiebe-Bildserie in einem Zug: wrapped → Entfaltung → (per Referenzsubtraktion) Höhe.",
    "hi": "phase-shift image series को एक साथ decode करता है: wrapped → unwrap → (reference घटाकर) height।"
   },
-  "3d/depth_complete": {"fp": "6cc535412a02", "en": "Fill the holes of a depth image (mm) and say per pixel how sure each filled value is, or that it is unknown.", "ja": "深度画像(mm)の抜けを埋め、埋めた値の不確かさ、または不明である事を画素ごとに返す。", "zh": "填补深度图(mm)的空洞,并逐像素给出填补值的不确定度,或标明未知。", "tw": "填補深度圖(mm)的空洞,並逐像素給出填補值的不確定度,或標明未知。", "ko": "깊이 영상(mm)의 구멍을 메우고, 메운 값이 얼마나 확실한지 또는 알 수 없는지를 화소마다 알려 준다.", "de": "Füllt die Löcher eines Tiefenbildes (mm) und gibt für jedes Pixel an, wie sicher der gefüllte Wert ist oder dass er unbekannt ist.", "hi": "depth image (mm) के छेद भरता है और हर pixel पर बताता है कि भरा गया मान कितना भरोसेमंद है, या वह अज्ञात है।"},
+  "3d/depth_complete": {"fp": "49516e4414de", "en": "Fill holes in a depth image (mm) with an uncertainty per pixel; judge sizes and grasps on flag == 0 (measured) only.", "ja": "深度画像(mm)の抜けを画素ごとの不確かさつきで埋める。寸法とつかむ判断は flag == 0(測った画素)だけで行う。", "zh": "填补深度图(mm)的空洞并逐像素给出不确定度;尺寸和抓取只用 flag == 0(实测像素)判断。", "tw": "填補深度圖(mm)的空洞並逐像素給出不確定度;尺寸和抓取只用 flag == 0(實測像素)判斷。", "ko": "깊이 영상(mm)의 구멍을 화소별 불확실도와 함께 메운다. 치수와 파지 판단은 flag == 0(측정한 화소)만으로 한다.", "de": "Füllt Löcher in einem Tiefenbild (mm) mit einer Unsicherheit je Pixel; Maße und Griffe nur nach flag == 0 (gemessen) beurteilen.", "hi": "depth image (mm) के छेद हर pixel की अनिश्चितता के साथ भरता है; माप और पकड़ का निर्णय केवल flag == 0 (मापे गए pixel) से करें।"},
   "3d/depth_from_focus": {
    "fp": "de745f5184a6",
    "en": "Estimate height/depth from differently focused images as the best-focus position at each pixel.",

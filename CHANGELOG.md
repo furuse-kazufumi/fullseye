@@ -10,26 +10,31 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ### New: `depth_complete`, holes in a depth image filled, with an uncertainty per pixel
 
 `depth_complete(depth, image=None, *, noise_mm, invalid=None, max_hole_px=16, step_mm=None, align_px=1, ...)`, 3-D ledger.
+**Judge sizes and grasps on `flag == 0` (measured pixels) only**; the help has an example that runs.
 Every pixel is flagged: 0 measured (kept as given), 1 filled (value and uncertainty in mm), 2 unknown (NaN, with the reason).
 `fill_holes` fills across steps and gives no uncertainty; it is unchanged.
 
 - The uncertainty holds the noise, what a bent surface adds to the plane, and what is left beyond that. The noise given is compared with the scatter of the measured pixels; a disagreement is said in `notes`.
+- `assumes_continuous` marks filled pixels in gaps of the measurement, wider than the usual spacing of the readings. A part hidden in there was not seen; the uncertainty there holds only if the surface goes on. `counts` and `notes` say it, with or without an image.
+- In a gap, a pixel whose colour is not where the colour around leads is unknown, also without a sharp edge.
 - Measured pixels that stand alone in depth are kept, marked in `stray` and not used for filling.
 - At a step a pixel is filled only from pixels like it in the image; without an image, or if that does not settle it, it is unknown.
 
 Measured on synthetic scenes: 7 shapes x 5 patterns of holes x 4 kinds of noise, 140 combinations, 180 x 180, 0.5 mm noise, 2 pictures each.
 
-| | filled | within 1 | within 2 | beyond 3 uncertainties |
+| | filled | beyond 3 uncertainties, all | in marked gaps | elsewhere |
 |---|---|---|---|---|
-| with an image | 89.0 % | 80.1 % | 98.0 % | 0.12 % (one combination above 1 %: 1.6 %) |
-| the same, `noise_mm` given twice too large | 97.5 % | 93.4 % | 99.6 % | 0.05 % (two above 1 %: 3.1 and 1.6 %) |
+| with an image | 88.8 % | 0.11 % | 0.11 % | 0.11 %, no combination above 1 % |
+| without an image | 81.0 % | 0.34 % | 0.84 % | 0.12 %, no combination above 1 % |
 
 Limits:
 
-- Without an image, a part that lies wholly inside a hole (a rod, the ground behind an opening) leaves no trace in the depth. In such scenes 24 to 51 % of the filled pixels were beyond 3 uncertainties. The same holds where the image shows no edge at the step.
-- An image shifted by 1, 2 or 3 pixels against the depth: 0.4, 0.7 and 1.4 % beyond 3 uncertainties.
-- Real depth images with readings hidden on purpose: 0 to 0.4 % beyond 3 uncertainties, up to 1.0 % for round holes in the Kinect images of LM-O. Lengths of a part measured over 10 % of the readings were short or long by 3 mm of 55 and 6 to 14 mm of 200: measure on `flag == 0`.
-- 1280 x 1024: 6 to 8 s, up to 0.6 GB.
+- A part wholly inside a gap (a rod, the ground behind an opening) leaves no trace in the depth. Without an image, 24 to 51 % of the filled pixels in such scenes were beyond 3 uncertainties; all were marked `assumes_continuous`. An image that shows no difference there gives the same.
+- A hidden rod 6 pixels wide with a soft edge, in a textured image: at a brightness difference of 0.06 (grain 0.01) 96 % of its pixels were still filled, at 0.15 18 %, at 0.3 2 %. All were marked.
+- With an image, one combination stays above 1 %: waves in the shadow of an edge under growing noise, 1.8 % over 2 pictures; over 12 pictures 0.7 %, single pictures up to 3.4 %. All in marked gaps.
+- An image shifted by 1, 2 or 3 pixels against the depth: 0.1, 0.3 and 1.0 % beyond 3 uncertainties.
+- Real depth images with readings hidden on purpose: 0 to 0.4 % beyond 3 uncertainties, up to 1.1 % for round holes in the Kinect images of LM-O. Lengths of a part measured over 10 % of the readings were short or long by 3 mm of 55 and 6 to 14 mm of 200: measure on `flag == 0`.
+- 1280 x 1024: 7 to 11 s, up to 0.6 GB.
 
 ## 1.3.8 — 2027-01-03
 
