@@ -5,7 +5,17 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
-## 1.3.10 — 2026-12-31
+## 1.3.10 — 2026-12-29
+
+### Changed defaults: edges at the end of the window and at the border (`apply_metrology_model`)
+
+- An edge at the very end of the search window is measured; 1.3.9 gave no point there. It is refused when another edge in the window has at least 40 % of its
+  strength, so that the points do not mix the two sides of a line.
+- Where the window reaches beyond the image, only real pixels count. An edge nearer to the border than about 2 px can be refused there (1.3.9 measured it with
+  repeated border pixels), and at 2.5 px its position was up to 0.08 px off in a test with a blurred step. With a window that stays inside the image such an
+  edge is measured as before.
+- Unchanged, and to be known: the strongest edge in the window wins, whatever its direction. A neighbour of the opposite direction that is stronger is
+  taken; choose `measure_length` so that only one edge lies in the window.
 
 ### MCP: tables of whole numbers
 
@@ -32,7 +42,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `register_fpfh` reports fitness for the returned pose and identifies its bin convention in `fpfh_bin_convention`. Both FPFH implementations put both theta endpoints in the last bin and roundoff-sized zero angles on the upper side of a bin boundary. Save descriptors as Fullseye JSON matrices to preserve their convention and implementation. Matching against newly generated descriptors requires a compatible mark. Recompute older unmarked descriptors.
 - `find_checkerboard_corners` uses zero-sum second derivatives so a constant pedestal or a distant dark taper leaves local saddle detection intact.
 - `find_marks_and_pose` checks convex-hull corner assignments when the image extrema leave the grid incomplete.
-- `apply_metrology_model` picks the strongest edge from the samples inside the search window. Samples beyond it resolve an edge at the end of the window and complete the signed contrast, up to half a window from the edge. An edge at the end of the window is refused when another edge in the window has at least 40 % of its strength. The fitted position is tested against the requested width. Where the window leaves the image it requires a resolved gradient peak with measured samples on both sides.
+- `apply_metrology_model` picks the strongest edge from the samples inside the search window, as before. Samples beyond it only resolve an edge at the end of
+  the window and complete the signed contrast, up to half a window from the edge. The fitted position is tested against the requested width.
 - `light_section_scan` and `light_section_height_map` retain the positions of dark frames in the motion sequence and height grid. Steger line centres next to dark columns are invalid where the derivative lacks support.
 - Fixed-intrinsics stereo LM retains the specified camera skew in projection, the fitted pose, and the returned matrices.
 - `bundle_adjust` and `find_marks_and_pose` fit scenes with distant datums in local coordinates and return results in the supplied coordinates. Dot-plate reprojection residuals and the RMS limit use the returned pose, including rounding at the supplied datum.
