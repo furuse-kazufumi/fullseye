@@ -142,6 +142,15 @@ def _bend(x, y, dist):
     return x * rad + 2 * p1 * x * y + p2 * (r2 + 2 * x * x), y * rad + p1 * (r2 + 2 * y * y) + 2 * p2 * x * y
 
 
+def _bend_slope(x, y, dist):
+    """The derivatives of :func:`_bend`: d x' / d x, d x' / d y (the same as d y' / d x) and d y' / d y."""
+    k1, k2, p1, p2, k3 = dist
+    r2 = x * x + y * y
+    rad, slope = 1 + r2 * (k1 + r2 * (k2 + r2 * k3)), k1 + r2 * (2 * k2 + 3 * r2 * k3)
+    return (rad + 2 * x * x * slope + 2 * p1 * y + 6 * p2 * x, 2 * x * y * slope + 2 * p1 * x + 2 * p2 * y,
+            rad + 2 * y * y * slope + 6 * p1 * y + 2 * p2 * x)
+
+
 def _unbend(xd, yd, dist):
     """The inverse of :func:`_bend`; NaN where the iteration does not come back to the given point."""
     x, y = np.array(xd, dtype=np.float64), np.array(yd, dtype=np.float64)
@@ -531,14 +540,25 @@ def cylinder_from_edges(edge_lines, K, radius_mm, *, dist=None, label_down=None)
             "focal_1pct_mm": focal, "edge_sd_px": tuple(edge_sd), "edge_points_used": tuple(used), "notes": notes}
 
 
-def _finest(u, v):
-    """Photo pixels per flat pixel in the direction where there are fewest (the smaller singular value of the
-    mapping; across the axis and along it are not the extremes when the part is seen from above)."""
-    with np.errstate(invalid="ignore"):
-        us, vs = (np.gradient(a, axis=0) if a.shape[0] > 1 else np.zeros_like(a) for a in (u, v))
-        ua, va = (np.gradient(a, axis=1) if a.shape[1] > 1 else np.zeros_like(a) for a in (u, v))
-        e, f, g = us * us + vs * vs, us * ua + vs * va, ua * ua + va * va
-        return np.nan_to_num(np.sqrt(np.maximum(0.5 * (e + g - np.sqrt((e - g) ** 2 + 4 * f * f)), 0.0)))
+def _px_per_mm(k, P, nrm, dist=None):
+    """Photo pixels per mm of surface at the points *P* (normals *nrm*) in the direction where there are fewest: the smaller
+    singular value of the projection's derivative along the surface. It does not depend on the flat picture's pixels."""
+    # two unit directions in the surface
+    ax = np.zeros_like(nrm)
+    np.put_along_axis(ax, np.argmin(np.abs(nrm), -1)[..., None], 1.0, -1)
+    t1 = np.cross(nrm, ax)
+    t1 /= np.linalg.norm(t1, axis=-1, keepdims=True)
+    x, y = P[..., 0] / P[..., 2], P[..., 1] / P[..., 2]
+    g = []
+    for t in (t1, np.cross(nrm, t1)):
+        dx, dy = (t[..., 0] - x * t[..., 2]) / P[..., 2], (t[..., 1] - y * t[..., 2]) / P[..., 2]
+        if dist is not None:
+            xx, xy, yy = _bend_slope(x, y, dist)
+            dx, dy = xx * dx + xy * dy, xy * dx + yy * dy
+        g.append((k[0, 0] * dx + k[0, 1] * dy, k[1, 1] * dy))
+    (us, vs), (ua, va) = g
+    e, f, h = us * us + vs * vs, us * ua + vs * va, ua * ua + va * va
+    return np.nan_to_num(np.sqrt(np.maximum(0.5 * (e + h - np.sqrt((e - h) ** 2 + 4 * f * f)), 0.0)))
 
 
 def _limits(max_obliquity_deg, detail_mm, fill, op):
@@ -575,7 +595,8 @@ def _open(img, k, P, nrm, dist, mo, min_sampling, extra_unseen=None, pitch=1.0, 
     cosang = np.sum(nrm * view, axis=-1)
     obl = np.degrees(np.arccos(np.clip(cosang, -1, 1)))
     out, inside = _sample(img, v, u)
-    samp = _finest(u, v)
+    with np.errstate(all="ignore"):
+        samp = _px_per_mm(k, P, nrm, dist) * pitch
     flags = np.zeros(P.shape[:-1], np.uint8)
     flags[obl > mo] = 1
     coarse = samp < min_sampling if detail is None else samp / pitch * detail < _PX_PER_DETAIL

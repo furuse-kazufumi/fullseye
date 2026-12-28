@@ -162,3 +162,33 @@ def test_1_a_way_across_the_axis_is_refused_and_the_diagonal_is_told():
         lf.cylinder_from_edges(ed, K, 30, label_down=(0, 1))
     slanted = lf.cylinder_from_edges(tangent((0, 0, 260), (1, -0.95, 0), 30, K, np.linspace(-25, 25, 9)), K, 30)
     assert "label_down" in " ".join(slanted["notes"]) and "label_down" not in " ".join(lf.cylinder_from_edges(ed, K, 30)["notes"])
+
+
+# ---- 5. how finely the photo saw the surface ---------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("dist", [None, (-0.12, 0.03, 0.002, -0.003, 0.001)])
+def test_5_the_fineness_does_not_depend_on_the_flat_pixel(dist):
+    K, R = cam(900, 700, 900), 24.0
+    A, d, n, r = frame((25.0, -10.0, 170.0), (0.1, 1.0, 0.35))
+
+    def bend(x, y):
+        if dist is None:
+            return x, y
+        k1, k2, p1, p2, k3 = dist
+        q = x * x + y * y
+        c = 1 + k1 * q + k2 * q ** 2 + k3 * q ** 3
+        return x * c + 2 * p1 * x * y + p2 * (q + 2 * x * x), y * c + p1 * (q + 2 * y * y) + 2 * p2 * x * y
+
+    def at(s, phi):
+        return pix(A + s * d + R * (math.cos(phi) * n + math.sin(phi) * r), K, bend)
+    for phi in (-52.0, 48.0):
+        p, h = math.radians(phi), 1e-4
+        J = np.column_stack([(at(h, p) - at(-h, p)) / (2 * h), (at(0, p + h / R) - at(0, p - h / R)) / (2 * h)])
+        true = np.linalg.svd(J)[1][-1]
+        for step in (0.02, 0.5, 3.0):
+            lo, hi = (phi - 30, phi) if phi > 0 else (phi, phi + 30)
+            f = lf.cylinder_flatten(np.ones((700, 900)), K, A, d, R, mm_per_px=R * math.radians(30) / round(R * math.radians(30) / step),
+                                    phi_range_deg=(lo, hi), s_range_mm=(0, 4 * step), dist=dist, detail_mm=2 / true * 0.99)
+            c = -1 if phi > 0 else 0
+            assert f["arc_mm"][c] == pytest.approx(R * p, abs=1e-6)
+            assert f["photo_px_per_mm"][0, c] == pytest.approx(true, rel=1e-6) and f["flags"][0, c] == 2
