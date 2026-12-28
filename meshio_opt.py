@@ -669,6 +669,8 @@ def read_gltf_merged(path: str, apply_transforms: bool = True):
     the whole scene becomes a single graspable triangle mesh — ``V`` (nv,3) float64,
     ``F`` (nf,3) int64. With ``apply_transforms=False`` the local vertices are kept
     (transforms ignored). Returns two empty arrays for a scene with no triangles.
+    Reflections reverse the baked triangle order to preserve orientation.
+    鏡映を焼き込むときは、向きを保つように三角形の頂点順を反転する。
 
     Same backend, limitations and errors as :func:`read_gltf`.
     """
@@ -679,6 +681,8 @@ def read_gltf_merged(path: str, apply_transforms: bool = True):
         if apply_transforms:
             T = m["transform"]
             V = V @ T[:3, :3].T + T[:3, 3]
+            if np.linalg.slogdet(T[:3, :3])[0] < 0:
+                F = F[:, [0, 2, 1]]
         Vs.append(V)
         Fs.append(F + off)
         off += V.shape[0]

@@ -17,6 +17,8 @@ from fssystem import get_system
 from .handles import HandleError
 
 _MESH_FORMATS = (".stl", ".ply", ".obj", ".off", ".glb")
+MESH_UNITS = {"m": 1.0, "cm": 0.01, "mm": 0.001, "um": 1e-6, "in": 0.0254, "ft": 0.3048}
+MESH_UP_AXES = ("x", "y", "z")
 _POINT_FORMATS = (".xyz", ".pts", ".asc", ".pcd")
 _CAD_FORMATS = (".step", ".stp")
 GEOMETRY_FORMATS = _MESH_FORMATS + _POINT_FORMATS + _CAD_FORMATS
@@ -217,6 +219,7 @@ def decode_geometry(ext: str, body: np.ndarray, scratch: str) -> dict:
     import fileio
 
     raw = body.tobytes()
+    omitted = []
     if ext == ".glb":
         from meshio_opt import _gltf_raw_document, read_gltf_merged
 
@@ -229,22 +232,57 @@ def decode_geometry(ext: str, body: np.ndarray, scratch: str) -> dict:
         if any(buffer.get("uri") for buffer in document.get("buffers", [])):
             raise ValueError("A GLB mesh must contain its buffers in the binary chunk.")
         vertices, faces = read_gltf_merged(path)
-        return {"vertices": vertices, "faces": faces}
-    if ext == ".ply":
-        part = fileio.mesh_read_ply(raw)
-        return {"vertices": part["vertices"], "faces": part["faces"]}
-    reader = {".obj": fileio.mesh_read_obj, ".stl": fileio.mesh_read_stl, ".off": fileio.mesh_read_off}.get(ext)
-    if reader is not None:
+    elif ext == ".ply":
+        from mesh import _read_ply_mesh
+
+        vertices, faces = _read_ply_mesh(raw, "PLY file", omitted=omitted)
+    elif ext in _MESH_FORMATS:
+        reader = {".obj": fileio.mesh_read_obj, ".stl": fileio.mesh_read_stl, ".off": fileio.mesh_read_off}[ext]
         vertices, faces = reader(raw)
-        return {"vertices": vertices, "faces": faces}
-    if ext == ".pcd":
+    elif ext == ".pcd":
         from mesh import _finite_points, _read_pcd
 
         points, _ = _read_pcd(raw, "PCD file")
         return {"points": _finite_points(points, "points", "PCD file")}
-    if ext in _POINT_FORMATS:
+    elif ext in _POINT_FORMATS:
         return {"points": fileio.points_read_xyz(raw)}
-    raise ValueError("Unsupported geometry format.")
+    else:
+        raise ValueError("Unsupported geometry format.")
+    from mesh_props import _boundary_edge_keys
+
+    result = {"vertices": vertices, "faces": faces, "boundary_edges": len(_boundary_edge_keys(faces, len(vertices)))}
+    if omitted:
+        result["omitted_attributes"] = omitted
+    return result
+
+
+def mesh_coordinates(vertices, ext, *, unit=None, up=None, target_unit=None, target_up=None):
+    """Declare or explicitly convert mesh coordinates / メッシュの座標系を申告または明示的に変換する。"""
+    if ext == ".glb":
+        if unit not in (None, "m") or up not in (None, "y"):
+            raise HandleError("GLB uses metres and Y-up. Use target_unit or target_up to convert.")
+        unit, up = "m", "y"
+    if target_unit is not None:
+        if unit is None:
+            raise HandleError("The mesh unit is unknown. Declare unit before converting to target_unit.")
+        if target_unit != unit:
+            with np.errstate(over="ignore", under="ignore"):
+                converted = vertices * (MESH_UNITS[unit] / MESH_UNITS[target_unit])
+            if not np.isfinite(converted).all() or np.any((vertices != 0) & (converted == 0)):
+                raise HandleError("The converted mesh coordinates are outside the representable range.")
+            vertices = converted
+        unit = target_unit
+    if target_up is not None:
+        if up is None:
+            raise HandleError("The mesh up axis is unknown. Declare up before converting to target_up.")
+        if target_up != up:
+            # Rotate by a quarter turn and preserve handedness / 直角に回転して座標系の向きを保つ。
+            source, destination = MESH_UP_AXES.index(up), MESH_UP_AXES.index(target_up)
+            converted = vertices.copy()
+            converted[:, destination], converted[:, source] = vertices[:, source], -vertices[:, destination]
+            vertices = converted
+        up = target_up
+    return vertices, {"unit": unit or "unknown", "up": up or "unknown"}
 
 
 @lru_cache(maxsize=None)
@@ -294,10 +332,47 @@ def mesh_edges(graph: dict) -> list[dict]:
         "mesh_cut_open": {"near": "number", "holes": "bool"},
         "mesh_unfold": {"up": "number", "noise_mm": "number", "iters": "int", "tol": "number"},
     }
+    worker_mesh_ops = {
+        "mesh_cut_by_plane": ("opssolidconv", "OPSSOLIDCONV", ["mesh", "frame"],
+                              {"side": ("above", "below")}, {}, []),
+        "mesh_unfold_raster": ("ops3d", "OPS3D", ["flat"],
+                               {"values_per": ("auto", "vertex", "face"), "side": ("front", "back")},
+                               {"mm_per_px": "number", "values": "number", "fill": "number"}, ["values"]),
+    }
+    usage = {
+        "mesh_cut_open": "Input: fullseye_load_image.mesh.handle. Pass the returned handle to mesh_unfold.",
+        "mesh_unfold": "Input: mesh_cut_open's handle, or an already open mesh. For Z-up pass up=[0,0,1]. "
+                       "Show the output handle with fullseye_show(window='Flat'), then "
+                       "fullseye_windows(action='save', window='Flat', path='flat.png').",
+        "mesh_unfold_raster": "Input: mesh_unfold's handle. Load or convert mesh coordinates to mm for mm_per_px. "
+                              "Show this handle for the image or coverage mask.",
+        "mesh_cut_by_plane": "Inputs in order: loaded mesh.handle and the table handle returned by plane_frame.",
+        "mesh_volume": "Input: loaded mesh.handle. Check warnings about open edges before using the signed volume.",
+        "mesh_slice_contours": "Input: loaded mesh.handle. Pass z in the mesh coordinate units.",
+    }
     split_meshes = _FACE_OPERATORS - kinds.keys()
     edges = []
     for edge in graph["edges"]:
         name = edge["op"]
+        if name in usage:
+            edge = dict(edge, mcp_usage=usage[name])
+        if name in worker_mesh_ops and not edge.get("verified_executable"):
+            module, table, data_names, choices, numbers, arrays = worker_mesh_ops[name]
+            params = []
+            for row in edge["parameter_schema"]:
+                key = row["name"]
+                if key in choices:
+                    params.append(dict(row, kind="choice", type="choice", choices=list(choices[key])))
+                else:
+                    params.append(dict(row, kind=numbers[key], type=numbers[key]))
+            enabled = dict(edge, verified_executable=True, parameter_schema=params, executor=dict(
+                edge["executor"], isolation="worker", ledger_module=module, ledger_table=table,
+                key=name, data_names=data_names, literal_inputs=[], array_params=arrays),
+                verification={"source": "tests/test_mcp_large_tables.py", "status": "ok"})
+            enabled.pop("not_executable_in_mcp", None)
+            enabled.pop("mcp_probe", None)
+            edges.append(enabled)
+            continue
         if name in split_meshes and edge.get("verified_executable"):
             edges.append(dict(edge, executor=dict(edge["executor"], mesh_parts=True)))
             continue

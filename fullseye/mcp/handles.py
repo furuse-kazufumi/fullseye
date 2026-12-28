@@ -417,7 +417,7 @@ class HandleStore:
 
     # ---------------------------------------------------------------- store
     @staticmethod
-    def _digest(arr, sort: str = "") -> str:
+    def _digest(arr, sort: str = "", coordinates: dict | None = None) -> str:
         """中身と型(sort)の sha256(全桁)。ハンドルの名前はこの先頭 16 桁。"""
         h = hashlib.sha256()
         if isinstance(arr, np.ndarray):
@@ -426,6 +426,8 @@ class HandleStore:
         else:
             h.update((type(arr).__name__ + "|" + sort + "|").encode("utf-8"))
             _hash_tree(h, arr)
+        if coordinates is not None:
+            _hash_tree(h, coordinates)
         return h.hexdigest()
 
     @staticmethod
@@ -470,14 +472,14 @@ class HandleStore:
         """この値を足すと増えるバイト(置き場がもう持っている配列は数えない)。"""
         return other + sum(int(a.nbytes) for aid, a in arrays.items() if aid not in self._array_refs)
 
-    def put(self, arr, *, sort: str, provenance: list) -> dict:
+    def put(self, arr, *, sort: str, provenance: list, coordinates: dict | None = None) -> dict:
         if isinstance(arr, (list, tuple)) and sort in {"image","images","seq<image>","points","volume"}:
             arr = np.asarray(arr)
         arrays, other = _tree_arrays(arr)
         size = sum(int(a.nbytes) for a in arrays.values()) + other
         if size > self.max_bytes:                                     # 上限を超える値はハッシュも取らない
             raise HandleError("handle requires %d bytes, above byte limit %d" % (size,self.max_bytes))
-        digest = self._digest(arr, sort)
+        digest = self._digest(arr, sort, coordinates)
         hid = PREFIX + digest[:16]
         if hid in self._meta:
             if self._digests.get(hid) != digest:
@@ -501,6 +503,8 @@ class HandleStore:
                 "array": isinstance(arr, np.ndarray),
                 "bytes": size,
                 "provenance": list(provenance), "seq": self._seq}
+        if coordinates is not None:
+            meta["coordinates"] = dict(coordinates)
         self._meta[hid] = meta
         self._arr[hid] = arr
         self._digests[hid] = digest

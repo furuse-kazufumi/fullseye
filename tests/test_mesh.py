@@ -210,6 +210,7 @@ def test_read_obj_quads_are_fan_triangulated(tmp_path):
     V, F = mesh.read_mesh(_write(tmp_path, "quads.obj", OBJ_CUBE_QUADS))
     assert F.shape == (12, 3)                    # 6 quads -> 12 triangles
     assert V.shape == (8, 3)
+    np.testing.assert_array_equal(F, CUBE_F[[1, 0, *range(2, len(CUBE_F))]])
     # a fan of a planar quad covers the same surface: total area must match
     A, B, C = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]
     area = 0.5 * np.linalg.norm(np.cross(B - A, C - A), axis=1).sum()
@@ -237,6 +238,31 @@ def test_read_stl_ascii_cube(tmp_path):
 def test_read_stl_binary_cube(tmp_path):
     V, F = mesh.read_mesh(_write(tmp_path, "cube_bin.stl", _stl_binary_cube()))
     assert_is_cube(V, F)
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_concave_polygon_keeps_signed_area_and_winding(tmp_path, reverse):
+    rows = ["v 0 0 0", "v 4 0 0", "v 4 1 0", "v 1 1 0", "v 1 4 0", "v 0 4 0"]
+    corners = list("123456")
+    if reverse:
+        corners.reverse()
+    vertices, faces = mesh.read_mesh(_write(tmp_path, "concave.obj", "\n".join(rows + ["f " + " ".join(corners)])))
+    a, b, c = vertices[faces].transpose(1, 0, 2)
+    signed_areas = np.cross(b - a, c - a)[:, 2] / 2
+    sign = -1 if reverse else 1
+    assert len(faces) == 4
+    assert np.all(signed_areas * sign > 0)
+    assert signed_areas.sum() == pytest.approx(sign * 7)
+
+
+@pytest.mark.parametrize(("points", "error"), [
+    (["0 0 0", "2 2 0", "0 2 0", "2 0 0"], "self-intersecting"),
+    (["0 0 0", "2 0 0", "2 2 1", "0 2 0"], "not planar"),
+])
+def test_invalid_polygon_is_refused(tmp_path, points, error):
+    rows = [f"v {point}" for point in points] + ["f 1 2 3 4"]
+    with pytest.raises(ValueError, match=error):
+        mesh.read_mesh(_write(tmp_path, "invalid.obj", "\n".join(rows)))
 
 
 def test_read_ply_ascii_cube(tmp_path):

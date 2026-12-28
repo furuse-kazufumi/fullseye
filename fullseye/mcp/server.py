@@ -388,13 +388,26 @@ TOOLS: dict[str, dict] = {
     },
     "fullseye_load_image": {
         "description": (
-            "画像・メッシュ・点群を読む。メッシュは頂点と面のハンドルを返す。"
-            ".npy の数表は kind=table、点群は kind=points。"),
+            "画像・メッシュ・点群を読む。メッシュは全体・頂点・面のハンドルを返す。"
+            ".npy の数表は kind=table、点群は kind=points。 "
+            "Load STL, OBJ, OFF, PLY or self-contained GLB. To open and flatten a tube, load it with this tool, then call "
+            "fullseye_pipeline(handle=<mesh.handle>, stages=[{\"op\":\"mesh_cut_open\"},{\"op\":\"mesh_unfold\"}]). "
+            "Then call fullseye_show(handle=<result.handle>, window='Flat') and "
+            "fullseye_windows(action='save', window='Flat', path='flat.png'). "
+            "See fullseye_op_cards for mesh_unfold orientation and mesh_unfold_raster."),
         "inputSchema": {
             "type": "object",
             "properties": {
                 "path": {"type": "string", "maxLength": 1024},
                 "kind": {"type": "string", "enum": ["table", "points"]},
+                "unit": {"type": "string", "enum": list(tables.MESH_UNITS),
+                         "description": "Declare the source mesh unit. GLB uses m. Other mesh units are unknown by default."},
+                "up": {"type": "string", "enum": list(tables.MESH_UP_AXES),
+                       "description": "Declare the source mesh up axis. GLB is Y-up."},
+                "target_unit": {"type": "string", "enum": list(tables.MESH_UNITS),
+                                "description": "Explicitly rescale to this unit. Requires a known source unit."},
+                "target_up": {"type": "string", "enum": list(tables.MESH_UP_AXES),
+                              "description": "Explicitly rotate to this up axis. Requires a known source up axis."},
                 "vision": _VISION,
                 "color": {"type": "boolean", "description": "true なら (H,W,3) の color として読む"},
                 "force_color": {"type": "boolean", "description": "灰色ファイルも明示的に3チャンネル color として読む"},
@@ -409,7 +422,8 @@ TOOLS: dict[str, dict] = {
             "絵(handle か path)、文字、表、数、グラフを人の画面の窓に表示する(show): "
             "text=\"**5** NG\"、table=[{\"a\": 1}]、number=3.02、graph=[3, 5, 4]。"
             "人に見えるのは、これか show=true で出した物だけ。1 回に 1 つ。"
-            "handle は前の結果(絵のほか、表・数・数の列でもよい)、path は画像か .csv、.md、.txt のファイル(読める場所は fullseye_load_image と同じ)。"
+            "handle は前の結果(絵・メッシュ・表・数など)、path は画像・3-D・.csv・.md・.txt のファイル(読める場所は fullseye_load_image と同じ)。"
+            " Mesh and unfold handles are displayable. An unfold handle opens flat from above. Give the window a name to save it with fullseye_windows. "
             "window を省くと絵は main、ほかは text、table、number、graph という窓に出て、次に出した物と入れ替わる。"
             "並べる時は window に名前、place に left や right を渡す。"
             "窓は会話が終わるまで残り、終わると自分で閉じる。"),
@@ -417,7 +431,7 @@ TOOLS: dict[str, dict] = {
             "type": "object",
             "properties": {
                 "handle": _HANDLE,
-                "path": {"type": "string", "maxLength": 1024, "description": "画像ファイル(または .csv .md .txt)"},
+                "path": {"type": "string", "maxLength": 1024, "description": "Image, 3-D (e.g. STL), .csv, .md or .txt file. A mesh path returns a mesh handle."},
                 **_CONTENT,
                 "window": _WINDOW, "place": _PLACE, "screen": _SCREEN,
                 "title": {"type": "string", "maxLength": 200, "description": "窓の題(省ける)"},
@@ -1637,6 +1651,12 @@ def _load_data(a: dict, store: HandleStore) -> dict:
     if a.get("color") or a.get("force_color") or a.get("show"):
         raise ArgError("Color and show options are for pictures. Load a table or geometry file without them.")
     path, kind = a["path"], a.get("kind")
+    ext = os.path.splitext(path)[1].lower()
+    coordinates = {key: a[key] for key in ("unit", "up", "target_unit", "target_up") if key in a}
+    if coordinates and (kind == "table" or ext not in tables._MESH_FORMATS):
+        raise ArgError("Unit and up-axis options require a mesh file.")
+    geometry = {}
+    coordinate_system = None
     if kind == "table":
         value, label = tables.read_table(store, path, "The table")
         values = {"table": value}
@@ -1645,25 +1665,45 @@ def _load_data(a: dict, store: HandleStore) -> dict:
         values = {"points": value}
     else:
         values, label = tables.read_geometry(store, path)
+        if "vertices" in values:
+            values["vertices"], coordinate_system = tables.mesh_coordinates(values["vertices"], ext, **coordinates)
+            geometry = {**coordinate_system, "boundary_edges": values.pop("boundary_edges")}
+            if "omitted_attributes" in values:
+                geometry["omitted_attributes"] = values.pop("omitted_attributes")
         if kind == "points" and "vertices" in values:
             values = {"points": values["vertices"]}
     if sum(value.nbytes for value in values.values()) > store.max_bytes:
         raise ArgError(f"The file's arrays together exceed the handle byte limit of {store.max_bytes}.")
-    if len(values) > store.max_items:
-        raise ArgError(f"The file needs {len(values)} handle slots. The store allows {store.max_items}.")
+    slots = len(values) + ("faces" in values)
+    if slots > store.max_items:
+        raise ArgError(f"The file needs {slots} handle slots. The store allows {store.max_items}.")
     sorts = {"vertices": "points", "faces": "matrix", "points": "points", "table": "matrix"}
     with store.transaction():
-        result = {key: store.put(value, sort=sorts[key], provenance=[{"load": label, "field": key}])
+        result = {key: store.put(value, sort=sorts[key], provenance=[{"load": label, "field": key}],
+                                 coordinates=coordinate_system if key in ("vertices", "points") else None)
                   for key, value in values.items()}
+        if "faces" in values:
+            # Reuse the part arrays already held by the store / 保存済みの頂点と面の配列を共有する。
+            parts = tuple(store.get(result[key]["handle"])[1] for key in ("vertices", "faces"))
+            result["mesh"] = store.put(parts, sort="mesh", provenance=[{"load": label}], coordinates=coordinate_system)
     text = "\n".join(f"{key}: {meta['handle']} ({meta['dtype']}, shape {meta['shape']})" for key, meta in result.items())
-    return tool_result(text, next(iter(result.values())) if len(result) == 1 else result)
+    structured = next(iter(result.values())) if len(result) == 1 else result
+    if "mesh" in result:
+        structured = {**result, "handle": result["mesh"]["handle"], "sort": "mesh"}
+    if geometry:
+        text += (f"\nMesh coordinates: unit {geometry['unit']}, up {geometry['up']}. "
+                 f"Boundary edges: {geometry['boundary_edges']}.")
+    if geometry.get("omitted_attributes"):
+        text += "\nOmitted PLY attributes: " + json.dumps(geometry["omitted_attributes"], ensure_ascii=False)
+    return tool_result(text, {**structured, **geometry})
 
 
 def _load_image(a: dict, store: HandleStore, course=None) -> dict:
     path = a["path"]
     if tables._unc(path):
         raise ArgError("UNC paths are refused.")
-    if a.get("kind") or os.path.splitext(path)[1].lower() in tables.GEOMETRY_FORMATS:
+    if (a.get("kind") or os.path.splitext(path)[1].lower() in tables.GEOMETRY_FORMATS
+            or any(key in a for key in ("unit", "up", "target_unit", "target_up"))):
         return _load_data(a, store)
     said = []
     handle = _window_handle(a["path"], store, "color" if a.get("color") or a.get("force_color") else "image", said)
@@ -3877,8 +3917,11 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
                 except ValueError as exc: raise ArgError(str(exc)) from exc
         parity_meta = None
         isolated_info = None
+        coordinates = metas[0].get("coordinates") if metas else None
         try:
             executor=edge["executor"]
+            if edge["op"] == "mesh_unfold_raster" and coordinates and coordinates["unit"] not in ("mm", "unknown"):
+                raise ArgError('mesh_unfold_raster uses millimetres. Reload with target_unit="mm", then unfold again.')
             if _is_isolated(edge):
                 # 台帳 op(光学・照明・合成の入口): 隔離した子プロセスで、時間とメモリの上限つきで走らせる。
                 #   引数は validate_pipeline が台帳の仕様で検査済み。ここでは境界を越える直前にもう一度見る。
@@ -4049,7 +4092,11 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
                     "reason":"invalid_output","out_sort":out_sort})
             release(refs + param_refs)
             continue
-        meta=store.put(out,sort=out_sort,provenance=[{"pipeline":edge["op"],"inputs":refs}])
+        output_coordinates = coordinates if edge["op"] in ("mesh_cut_open", "mesh_unfold") else None
+        if output_coordinates is not None and edge["op"] == "mesh_unfold":
+            output_coordinates = dict(output_coordinates, up="z")
+        meta=store.put(out,sort=out_sort,provenance=[{"pipeline":edge["op"],"inputs":refs}],
+                       coordinates=output_coordinates)
         values[ref]=(meta,out); handle=meta["handle"]
         st=stats_of(out) if isinstance(out,np.ndarray) else {"kind":type(out).__name__}
         vd=verdict_of(st,op_name=edge["op"],out_sort=out_sort) if isinstance(out,np.ndarray) else {
@@ -4078,6 +4125,8 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
             rec["isolated"] = {"elapsed_s": round(isolated_info.get("elapsed_s", 0.0), 3),
                                "time_limit_s": isolated_info["time_limit_s"],
                                "memory_limit_bytes": isolated_info["memory_limit_bytes"]}
+            if isolated_info.get("warnings"):
+                rec["warnings"] = isolated_info["warnings"]
             meaning = _op_summary(edge["op"])
             if meaning:
                 rec["meaning"] = meaning
@@ -4094,6 +4143,8 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
                                           preserve_handle=handle)
                 if edge["op"] in _ISOLATED_VALUE_UNITS and not isinstance(summary["value"], dict):
                     summary["units"]["value"] = _ISOLATED_VALUE_UNITS[edge["op"]]
+                if edge["op"] == "mesh_volume" and coordinates and coordinates["unit"] != "unknown":
+                    summary["units"]["value"] = coordinates["unit"] + "³"
                 rec["value"]=summary["value"]; rec["units"]=summary["units"]
                 rec["field_handles"]=summary["handles"]; rec["value_truncated"]=summary["truncated"]
                 if summary.get("non_finite"):
@@ -4154,6 +4205,9 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
             "stopped_at":first_failed,"strict":True,"stages":visible_records,"outputs":output_rows,
             "intermediate_bytes":intermediate_bytes,"intermediate_byte_limit":intermediate_limit,
             "system_policy":policy,"acceleration":acceleration}
+    stage_warnings = [message for record in records for message in record.get("warnings", [])]
+    if stage_warnings:
+        result["warnings"] = stage_warnings
     missing_outputs=[ref for ref in outputs if ref not in values]
     if missing_outputs and not failed:
         result["missing_outputs"] = missing_outputs
@@ -4213,6 +4267,7 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
             result["retry"] = {"tool": "fullseye_pipeline", "arguments": retry_args, "change": change}
             lines.append("  " + change)
             lines.append("  fullseye_pipeline " + json.dumps(retry_args, ensure_ascii=False, separators=(",", ":")))
+        lines.extend(_caution_line(message) for message in stage_warnings)
         return _tool_error("\n".join(lines), result, max_structured_bytes=max_structured_bytes)
     text=(("パイプライン %d 段 完走: "%sum(r.get("status")=="ok" for r in records)) +
           " -> ".join(r["op"] for r in records if r.get("status")=="ok"))
@@ -4254,6 +4309,7 @@ def _pipeline_dag_impl(a: dict, cat: Catalog, store: HandleStore, *, max_structu
         if cautions:
             result["cautions"] = cautions
             text += "".join("\n" + _caution_line(c) for c in cautions)
+    text += "".join("\n" + _caution_line(message) for message in stage_warnings)
     return tool_result(text,result,links=links,max_structured_bytes=max_structured_bytes)
 
 
@@ -4776,6 +4832,9 @@ def _show(a: dict, store: HandleStore, max_structured_bytes: int | None = None) 
             return _show_file(a, path, store, max_structured_bytes)
     else:
         meta, value = store.get(handle)
+        for key, setting in meta.get("coordinates", {}).items():
+            if setting != "unknown":
+                more.setdefault(key, setting)
         rank = 2 if more.get("kind") else fullseye_view.picture_rank(value, meta["sort"])
         if not rank or rank == 1 and meta["sort"] not in _PICTURE_SORTS:
             kind = fullseye_view_text.of_result(value, meta["sort"])   # 表、数、数の列、文字
@@ -5101,7 +5160,7 @@ def _profile_tool_names(profile: str) -> set[str]:
 # 2026-12-25: 窓の 2 道具を足した。読み込みと pipeline では show だけを見せ、窓の名前と場所は fullseye_show に書かせる。
 MINIMAL_HIDDEN_ARGS: dict[str, tuple[str, ...]] = {
     "fullseye_pipeline": ("device", "parity_check", "dry_run", "assume_cuda", "window", "place", "timing", "lut", "range"),
-    "fullseye_load_image": ("window", "place", "lut", "range"),
+    "fullseye_load_image": ("window", "place", "lut", "range", "unit", "up", "target_unit", "target_up"),
     "fullseye_show": ("screen", "title", "at", "area", "append", "options", "view", "zoom"),
     "fullseye_windows": ("screen", "at", "area", "view", "pivot", "on"),
     "fullseye_find_ops": ("lang", "executable_only"),

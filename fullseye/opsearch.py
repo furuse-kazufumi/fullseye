@@ -2533,6 +2533,8 @@ def op_cards(names: list[str], budget_tokens: int = 500) -> dict:
                          "python_executable":bool(edge.get("executable")),
                          "executable_reason":edge.get("executable_reason"),
                          "parameters":edge.get("parameter_schema",[])})
+            if edge.get("mcp_usage"):
+                card["mcp_usage"] = edge["mcp_usage"]
             if not edge.get("verified_executable"):
                 info = mcp_unavailable(name, in_sort=card.get("in_sort"),
                                        out_sort=card.get("out_sort")) or {}

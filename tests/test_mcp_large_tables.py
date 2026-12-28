@@ -116,6 +116,19 @@ def test_camera_matrix_from_a_file_or_handle(cat, store, via_handle):
     np.testing.assert_allclose(store.get(r["handle"])[1], project_points(p, k.astype(float))[0], rtol=2.3e-10, atol=0)
 
 
+def test_camera_refuses_transpose_and_keeps_legacy_projection(cat, store):
+    points = np.array([[-1, 2, 5], [1, -3, 4]], float)
+    k = np.array([[6, 0.25, 2], [0, 8, -2], [0, 0, 2]], np.float32)
+    handle = store.put(points, sort="points", provenance=[])["handle"]
+    path = _path(store, "camera.npy")
+    np.save(path, k)
+    stage = {"op": "project_points", "inputs": [handle], "params": {"K": path.name}}
+    result = _call(cat, store, "pipeline", stages=[stage])
+    np.testing.assert_allclose(store.get(result["handle"])[1], [[0.8, 1.2], [3.5, -8.]])
+    np.save(path, k.T)
+    _refused(cat, store, "pipeline", "camera matrix was transposed", stages=[stage])
+
+
 @pytest.mark.parametrize("name, direct", [("angle_defect", angle_defect), ("mesh_euler_characteristic", mesh_euler_characteristic)])
 def test_existing_mesh_operators_accept_face_tables(cat, store, name, direct):
     v, f = _curved_part(35, 22)
@@ -199,9 +212,121 @@ def test_binary_gltf_handles_match_existing_reader(cat, store, strips):
     v, f = _curved_part(strips, 5)
     path.write_bytes(trimesh.Trimesh(vertices=v, faces=f, process=False).export(file_type="glb"))
     actual = _call(cat, store, "load_image", path=path.name)
+    assert (actual["unit"], actual["up"]) == ("m", "y")
     vr, fr = read_gltf_merged(path)
     np.testing.assert_allclose(store.get(actual["vertices"]["handle"])[1], vr, rtol=2.3e-10, atol=0)
     np.testing.assert_array_equal(store.get(actual["faces"]["handle"])[1], fr)
+    converted = _call(cat, store, "load_image", path=path.name, target_unit="mm", target_up="z")
+    assert (converted["unit"], converted["up"]) == ("mm", "z")
+    np.testing.assert_array_equal(store.get(converted["vertices"]["handle"])[1], vr[:, [0, 2, 1]] * [1000, -1000, 1000])
+
+
+def test_unitless_mesh_requires_declaration_before_conversion(cat, store):
+    path = _path(store, "part.off")
+    vertices, faces = _curved_part(4, 3)
+    mesh.write_mesh(str(path), vertices, faces)
+    raw = _call(cat, store, "load_image", path=path.name)
+    declared = _call(cat, store, "load_image", path=path.name, unit="mm", up="z")
+    assert (raw["unit"], raw["up"]) == ("unknown", "unknown")
+    assert (declared["unit"], declared["up"]) == ("mm", "z")
+    assert raw["handle"] != declared["handle"]
+    np.testing.assert_array_equal(store.get(raw["vertices"]["handle"])[1], vertices)
+    np.testing.assert_array_equal(store.get(declared["vertices"]["handle"])[1], vertices)
+    _refused(cat, store, "load_image", "Declare unit", path=path.name, target_unit="mm")
+
+
+def test_loaded_mesh_supports_volume_and_both_sections(cat, store):
+    vertices = np.array([[0, 0, 0], [2, 0, 0], [0, 3, 0], [0, 0, 4]], float)
+    faces = np.array([[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]])
+    path = _path(store, "tetra.stl")
+    mesh.write_mesh(str(path), vertices, faces)
+    loaded = _call(cat, store, "load_image", path=path.name, unit="mm", up="z")
+    handle = loaded["mesh"]["handle"]
+    assert loaded["handle"] == handle and loaded["boundary_edges"] == 0
+    parts = store.get(handle)[1]
+    assert all(array is store.get(loaded[key]["handle"])[1]
+               for array, key in zip(parts, ("vertices", "faces"), strict=True))
+    volume = _call(cat, store, "apply", op="mesh_volume", handle=handle)
+    assert volume["value"] == pytest.approx(4)
+    assert "warnings" not in volume and volume["stages"][0]["units"]["value"] == "mm³"
+    section = _call(cat, store, "apply", op="mesh_slice_contours", handle=handle, params={"z": 2})
+    table = store.get(section["handle"])[1]
+    x, y = table["x"], table["y"]
+    assert np.unique(table["ring"]).size == 1
+    assert (x @ np.roll(y, -1) - y @ np.roll(x, -1)) / 2 == pytest.approx(0.75)
+    plane = store.put(np.array([[0., 0., 2.], [1., 0., 2.], [0., 1., 2.]]), sort="points", provenance=[])["handle"]
+    cut = _call(cat, store, "pipeline", stages=[{"op": "plane_frame", "inputs": [plane]},
+                                                {"op": "mesh_cut_by_plane", "inputs": [handle, "stage:1"]}])
+    cross_section = store.get(cut["handle"])[1]
+    assert cross_section["area"] == pytest.approx(0.75)
+    assert len(cross_section["rings"]) == 1 and cross_section["lines"] == []
+
+
+def test_mcp_reports_open_stl_edges_and_preserves_volume_warning(cat, store):
+    vertices = np.array([[0, 0, 0], [2, 0, 0], [0, 3, 0], [0, 0, 4]], float)
+    faces = np.array([[0, 2, 1], [0, 1, 3], [0, 3, 2], [1, 2, 3]])
+    corners = vertices[faces]
+    gap = 1 / 1024
+    corners[0, :, 2] -= gap
+    path = _path(store, "open.stl")
+    mesh.write_mesh(str(path), corners.reshape(-1, 3), np.arange(faces.size).reshape(faces.shape))
+    loaded = _call(cat, store, "load_image", path=path.name)
+    assert loaded["boundary_edges"] == 6
+    result = _call(cat, store, "apply", op="mesh_volume", handle=loaded["handle"])
+    assert result["value"] == pytest.approx(4 + gap)
+    assert "6 edges belong to one triangle only" in result["warnings"][0]
+    assert "the number depends on the origin" in result["warnings"][0]
+
+
+def test_whole_mesh_unfold_raster_and_view_use_flat_coordinates(cat, store):
+    import fullseye_view3d
+
+    v, f = _curved_part(8, 5)
+    path = _path(store, "part.off")
+    mesh.write_mesh(str(path), v, f)
+    loaded = _call(cat, store, "load_image", path=path.name, unit="mm", up="z")
+    out = _call(cat, store, "pipeline", handle=loaded["handle"], vision="none", stages=[
+        {"op": "mesh_unfold", "params": {"up": [0, 0, 1], "noise_mm": 0}},
+        {"op": "mesh_unfold_raster", "params": {"mm_per_px": 0.25}},
+    ], outputs=["stage:1", "stage:2"])
+    flat, raster = [store.get(row["handle"])[1] for row in out["outputs"]]
+    width = 8 * 6 * np.sin(1.6 / 16)
+    assert flat["ok"]
+    np.testing.assert_allclose(np.ptp(flat["uv"], axis=0), [width, 5], atol=1e-8)
+    packed = fullseye_view3d.pack(flat)
+    assert packed["meta"]["view"]["pitch"] == 90
+    points, triangles = fullseye_view3d.unpack(packed)[:2]
+    np.testing.assert_allclose(np.ptp(points, axis=0), [width, 5, 0], atol=1e-8)
+    np.testing.assert_array_equal(triangles, f)
+    assert raster["mask"].shape == (20, 20)
+    assert raster["px_area_mm2"].sum() == pytest.approx(width * 5)
+    metres = _call(cat, store, "load_image", path=path.name, unit="m")
+    unfolded = _call(cat, store, "apply", op="mesh_unfold", handle=metres["handle"], params={"up": [0, 0, 1]})
+    _refused(cat, store, "apply", 'Reload with target_unit="mm"', op="mesh_unfold_raster",
+             handle=unfolded["handle"], params={"mm_per_px": 0.25})
+
+
+@pytest.mark.parametrize("container", ["ascii", "binary_big_endian"])
+def test_ply_skips_attributes_and_keeps_concave_face(cat, store, container):
+    vertices = [(0, 0, 0), (4, 0, 0), (4, 1, 0), (1, 1, 0), (1, 4, 0), (0, 4, 0)]
+    head = (f"ply\nformat {container} 1.0\nelement vertex 6\nproperty float x\nproperty float y\n"
+            "property float z\nproperty uint label\nelement face 1\nproperty int material_index\n"
+            "property list uchar int vertex_indices\nproperty list uchar float texcoord\nend_header\n").encode("ascii")
+    if container == "ascii":
+        body = ("".join(f"{x} {y} {z} 4294967295\n" for x, y, z in vertices)
+                + "7 6 0 1 2 3 4 5 2 0.25 0.75\n").encode("ascii")
+    else:
+        body = b"".join(struct.pack(">fffI", *v, 4294967295) for v in vertices)
+        body += struct.pack(">iB6iBff", 7, 6, *range(6), 2, 0.25, 0.75)
+    path = _path(store, "annotated.ply")
+    path.write_bytes(head + body)
+    result = _call(cat, store, "load_image", path=path.name)
+    assert result["omitted_attributes"] == ["vertex.label", "face.material_index", "face.texcoord"]
+    v, f = store.get(result["handle"])[1]
+    np.testing.assert_array_equal(v, vertices)
+    a, b, c = v[f].transpose(1, 0, 2)
+    signed_area = np.cross(b - a, c - a)[:, 2] / 2
+    assert np.all(signed_area > 0) and signed_area.sum() == pytest.approx(7)
 
 
 @pytest.mark.parametrize("uri", ["//stand-in/share/vertices.bin", "../outside.bin"])

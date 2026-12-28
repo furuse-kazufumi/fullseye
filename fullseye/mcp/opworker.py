@@ -585,8 +585,11 @@ def _child_main(tmp: str) -> int:
         state["active"] = True
         try:
             import warnings
-            with warnings.catch_warnings():
+            capture_volume_warning = job.get("key") == "mesh_volume"
+            with warnings.catch_warnings(record=capture_volume_warning) as recorded:
                 warnings.simplefilter("ignore")
+                if capture_volume_warning:
+                    warnings.filterwarnings("always", message=r"^mesh_volume: the mesh is open", category=UserWarning)
                 if "geometry_reader" in job:
                     from .tables import decode_geometry
 
@@ -619,6 +622,10 @@ def _child_main(tmp: str) -> int:
                     os.makedirs(out_dir, exist_ok=True)
                     reply = {"id": jid, "phase": "done", "ok": True, "value": encode_tree(result, out_dir),
                              "elapsed_s": elapsed}
+                    if recorded:
+                        reply["warnings"] = [safe_exception_detail(record.message, roots=error_roots,
+                                                                   include_type=False, max_chars=300)
+                                             for record in recorded]
                     del result
                     check_memory()
             text = encode_reply(reply, reply_limit)
@@ -817,7 +824,10 @@ class OpWorker:
                         detail = safe_exception_detail(exc, roots=(self._tmp,))
                         raise OpWorkerError("unsupported_value",
                                             "the op result could not be read back: %s" % detail) from None
-                    return value, {"elapsed_s": float(reply.get("elapsed_s", 0.0))}
+                    info = {"elapsed_s": float(reply.get("elapsed_s", 0.0))}
+                    if reply.get("warnings"):
+                        info["warnings"] = reply["warnings"]
+                    return value, info
             finally:
                 shutil.rmtree(in_dir, ignore_errors=True)
                 shutil.rmtree(out_dir, ignore_errors=True)
