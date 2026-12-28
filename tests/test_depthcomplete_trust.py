@@ -68,7 +68,7 @@ def test_rod_that_was_not_measured_is_seen_in_the_image():
     assert not (np.abs(r["depth_mm"] - z)[f] > 5).any()
     assert r["counts"]["unknown_unlike"] > 0
     _, _, r = _over(z, keep, rng)
-    assert any("without an image" in n for n in r["notes"])                 # nothing in the depth tells: say so
+    assert any("hidden in there" in n for n in r["notes"])                 # nothing in the depth tells: say so
 
 
 def test_two_levels_across_a_hole_are_not_one_steep_plane():
@@ -121,3 +121,55 @@ def test_zeros_taken_as_readings_are_said_and_bad_align_refused():
     assert D.depth_complete(d, noise_mm=0.5, invalid=0)["counts"]["filled"] == 16
     with pytest.raises(ValueError, match="align_px"):
         D.depth_complete(d, noise_mm=0.5, align_px=1.5)
+
+
+def _hidden_rod(amp, seed=11):
+    """A 6 px rod wholly inside a 13 px gap; *amp* its brightness against the ground, without a sharp edge."""
+    from scipy import ndimage
+    rng = np.random.default_rng(seed)
+    rod = np.abs(xx - 60) < 3
+    z = np.where(rod, 600.0, 640.0)
+    img = 0.35 + amp * ndimage.gaussian_filter(rod.astype(float), 2) + 0.01 * rng.normal(size=z.shape)
+    return z, np.abs(xx - 60) > 6, img, rod, rng
+
+
+@pytest.mark.parametrize("with_image", [True, False])
+def test_what_hides_in_a_gap_is_never_silent(with_image):
+    z, keep, img, _, rng = _hidden_rod(0.0)
+    r = _over(z, keep, rng, image=img if with_image else None)[2]
+    wrong = (r["flag"] == 1) & (np.abs(r["depth_mm"] - z) > 5)
+    assert wrong.any() and not (wrong & ~r["assumes_continuous"]).any()
+    assert r["counts"]["assumes_continuous"] == r["assumes_continuous"].sum() > 0
+    assert any("a part hidden in there was not seen" in n for n in r["notes"])
+
+
+def test_sparse_readings_are_not_all_called_gaps():
+    rng = np.random.default_rng(12)
+    r = _over(np.full((N, N), 600.0), rng.random((N, N)) < 0.2, rng)[2]
+    assert r["assumes_continuous"].sum() < 0.25 * (r["flag"] == 1).sum()
+
+
+def test_other_colour_without_an_edge_is_unknown():
+    z, keep, img, rod, rng = _hidden_rod(0.15)
+    r = _over(z, keep, rng, image=img)[2]
+    assert ((r["flag"] == 1) & rod).sum() < 0.3 * rod.sum()
+    plain = 0.35 + 0.002 * xx + 0.01 * rng.normal(size=z.shape)            # a shade that goes on is no reason
+    assert _over(np.full((N, N), 600.0), keep, rng, image=plain)[1] > 0.95
+
+
+def test_the_example_in_the_help_runs_and_grasps_only_readings():
+    import textwrap
+
+    import camera
+    import grasp
+    rng = np.random.default_rng(13)
+    block = (np.abs(xx - 60) < 20) & (np.abs(yy - 60) < 25)
+    z = np.where(block, 560.0, 600.0) + 0.3 * rng.normal(size=xx.shape)
+    depth = np.where((rng.random(z.shape) < 0.5) & ((xx - 60) ** 2 + (yy - 60) ** 2 > 64), z, np.nan)
+    code = D.__doc__.split('something here"::')[1]
+    code = textwrap.dedent(code.split("\n\n``assumes_continuous``")[0])
+    env = {"depth_complete": D.depth_complete, "np": np, "camera": camera, "grasp": grasp, "depth": depth,
+           "image": 0.3 + 0.4 * block, "K": np.array([[500.0, 0, 60], [0, 500.0, 60], [0, 0, 1]])}
+    exec(code, env)                                                         # noqa: S102 - our own docstring
+    assert len(env["points"]) == env["r"]["counts"]["measured"]             # no filled pixel became a point
+    assert isinstance(env["grasps"], list) and env["risky"][60, 60] and env["unseen"].sum() == (~np.isfinite(depth)).sum()
