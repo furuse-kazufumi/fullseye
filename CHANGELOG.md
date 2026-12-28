@@ -136,6 +136,21 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   a report: the picture, then every small window with its values as a table that can be changed. No Office program is needed.
 - **MCP**: `fullseye_show` takes `insets`, with handles for the pictures in them; files are read and written only in the folders that are open to the server.
 
+### MCP: video files
+
+- A video file that an AI opens with `fullseye_show` must begin like a file that holds the pictures itself: MP4, MOV, AVI, MKV, WebM, MPEG, WMV, FLV,
+  Ogg or Motion JPEG. A file that only lists other files (playlists and similar) is refused, whatever its ending. In earlier versions the check of
+  the open folders did not cover everything that is read for a video. `fullseye.show` and the command line open all of them as before.
+- Inside of the MCP server, folders, patterns and saved sequences of pictures are read only through that check, and the protection holds when several
+  servers in one process start and end in any order.
+- Changed default in the MCP server only: a video whose beginning is damaged, a multipart `.mjpeg`, and Y4M, NUT, MXF or raw DV under another ending
+  are refused.
+- A command that an AI sends to a window (`fullseye_windows` with `action="do"`), such as `inset add {...}`, opens only files in the open folders.
+  The process with the windows keeps the same rule, and the answers show `<root>` in place of whole paths. `fullseye.windows("do", ...)` and the command line work as before.
+- A window that shows a video whose frame times are unknown, such as many `.mpg` files, can jump to any frame it lists; it stopped with an error before.
+- Without OpenCV, a jump in a video could show another frame than its number says (`.ts`, `.avi`, some `.mp4`) or fail (short `.mpg`, `.ts`, `.mjpeg`); the frame is right now, and
+  outside of MP4, MOV, MKV and WebM a jump reads from the beginning, which takes longer.
+
 ## 1.3.10 — 2026-12-29
 
 ### Changed defaults: edges at the end of the window and at the border (`apply_metrology_model`)

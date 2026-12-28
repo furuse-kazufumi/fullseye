@@ -23,6 +23,7 @@ import types
 import fullseye_view_guide as guide
 import fullseye_view_tips as tips
 import fullseye_view_overlays as overlays
+import fullseye_view_kinds
 import fullseye_view_owner as owners
 import fullseye_view_place as places
 import fullseye_view_terminal as terminals
@@ -2843,6 +2844,9 @@ def serve(endpoint):
                 if (words if isinstance(words, str) else " ".join(words)).strip().lower() in ("help", "?"):
                     known = window.pane.COMMANDS
                     answer = {"commands": known if isinstance(known, (str, dict)) else ", ".join(known), "done": "the commands of a %s" % window.pane.kind}
+                elif "files" in header or header.get("server"):   # from the MCP server: it has checked the names, no other file is opened
+                    with fullseye_view_kinds._only_from(header.get("files")):
+                        answer = window.pane.command(words)
                 else:
                     answer = window.pane.command(words)
                 answer = dict(answer) if isinstance(answer, dict) else {"done": str(answer or "").rstrip(".")}
