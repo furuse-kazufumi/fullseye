@@ -261,3 +261,33 @@ def test_the_quick_way_for_many_points_gives_the_same_components(n, k):
         assert mean == pytest.approx(rows.mean(0), abs=1e-12)
         assert var[:k] == pytest.approx(s[:k] ** 2 / (n - 2), rel=1e-9)
         assert np.abs(np.sum(comps * vt[:k], axis=1)) == pytest.approx(np.ones(k), rel=1e-9)
+
+
+# ---- the whole part changed evenly, alone or with something else ------------------------------------------------------------------------
+@pytest.mark.parametrize("shape, e", [(ELL, 0.02), (polygon([[0, 0], [30, 0], [30, 12], [0, 12]]), -0.015)])
+def test_an_even_shear_is_global_not_local(shape, e):
+    rng = np.random.default_rng(12)
+    m = good_shape_model(shape + rng.normal(0, 0.01, (20, *shape.shape)))
+    truth = np.array([[1, 0], [e, 1]])
+    for _ in range(5):
+        r = good_shape_inspect(m, (shape + rng.normal(0, 0.01, shape.shape)) @ truth)
+        assert (r["verdict"], r["kind"], r["kinds"], r["size_ratio"]) == ("defect", "global", ["global"], None)
+        # the same up to a turn
+        assert r["affine"].T @ r["affine"] == pytest.approx(truth.T @ truth, abs=0.003) or \
+            r["affine"] @ r["affine"].T == pytest.approx(truth @ truth.T, abs=0.003)
+
+
+@pytest.mark.parametrize("change, other", [(np.array([[1, 0], [0.02, 1]]), "global"), (1.03 * np.eye(2), "size")])
+def test_a_dent_in_a_changed_part_names_both(change, other):
+    rng = np.random.default_rng(13)
+    m = good_shape_model(ELL + rng.normal(0, 0.01, (20, *ELL.shape)))
+    for i, move in ((5, (0, 0.3)), (47, (0, -0.3))):
+        s = ELL + rng.normal(0, 0.01, ELL.shape)
+        alone = s.copy()
+        alone[i] += move
+        r = good_shape_inspect(m, alone)
+        assert r["kinds"] == ["local"] and i in r["beyond"]
+        r = good_shape_inspect(m, alone @ change)
+        assert r["kind"] == "local" and r["kinds"] == ["local", other]
+        assert i in r["beyond"] and len(r["beyond"]) <= 3
+        assert (r["affine"] is not None) == (other == "global") and (r["size_ratio"] is not None) == (other == "size")

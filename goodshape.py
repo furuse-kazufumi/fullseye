@@ -880,7 +880,9 @@ def good_shape_inspect(model, shape, *, false_alarm=0.01, normals=None, robust=T
     ``max_unmeasured``: the share of points that may be missing in a part called ok.
 
     Returns a table: ``verdict``, ``ok`` (True for the verdict ok only), ``score`` (1 at the limit of a defect), ``kind`` of a defect
-    (``local``; ``size``, with ``size_ratio``; ``variation``, a component beyond the good range; ``mirrored``), ``why``,
+    (``local``; ``size``, with ``size_ratio``; ``global``, the whole part
+    evenly stretched or sheared, with the matrix ``affine``; ``variation``, a component beyond the good range; ``mirrored``), ``kinds``
+    (all of them, when a defect has more than one), ``why``,
     ``beyond`` (points beyond their limit, and the middles of stretches that are only together), ``rest`` (M, d), ``rest_across`` (signed outwards for an outline, in the unit of the shape), ``q``
     (squared rest over spread), ``max_q``, ``thresholds``, ``scores_sd``, ``visible_depth`` (M, how far off a
     single point must be to be a defect: more where the good parts vary more), ``false_alarm`` (``asked``, ``promised``, ``counted_on``,
@@ -918,13 +920,7 @@ def good_shape_inspect(model, shape, *, false_alarm=0.01, normals=None, robust=T
     lu, mu = _levels(model, min(10 * f, 0.5), frac)
     score, top, q, z2 = _score(model, rest, b, meas, lv, mo)
     doubt = _score(model, rest, b, meas, np.minimum(lu, lv), min(mu, mo))[0]
-    over = np.where(np.isnan(q), 0.0, q) > lv[:, None]
-    marked = over[0].copy()
-    for j in range(1, len(over)):                             # a mean over neighbours says something new only where no point stands out
-        h = model["limits"][j]["width"] // 2
-        near = np.any([np.roll(marked, k) for k in range(-h, h + 1)], axis=0)
-        marked |= over[j] & ~near
-    beyond = np.nonzero(marked)[0]
+    beyond = _marks(model, q, lv)
     scores = b / np.sqrt(np.maximum(model["variance"], 1e-300)) if nv else np.zeros(0)
     if n is not None:
         signed = np.sum(rest * n, axis=1)
@@ -933,7 +929,7 @@ def good_shape_inspect(model, shape, *, false_alarm=0.01, normals=None, robust=T
     else:
         signed = np.linalg.norm(rest, axis=1)
     signed = np.where(meas, signed, np.nan)
-    why, kind, ratio, verdict, notes = [], None, None, "ok", list(model["notes"])
+    why, kind, ratio, affine, also, verdict, notes = [], None, None, None, [], "ok", list(model["notes"])
     if score > 1:
         verdict = "defect"
         j = int(np.argmax(top / lv))
@@ -946,6 +942,7 @@ def good_shape_inspect(model, shape, *, false_alarm=0.01, normals=None, robust=T
         if nv and z2.max() > mo:
             j = int(np.argmax(z2))
             why.append("component %d is %.1f standard deviations out" % (j + 1, abs(scores[j])))
+            also += ["variation"] if kind else []
             kind = kind or "variation"
         other = _other_order(_orders(y, mean), model["usual"]) if model["normals"] is not None and frac == 1 else None
         if other == "mirrored":
@@ -955,10 +952,34 @@ def good_shape_inspect(model, shape, *, false_alarm=0.01, normals=None, robust=T
             why = ["the points do not correspond to the model's: another %s fits far better; use good_shape_outline"
                    % {"start": "first point", "direction": "direction"}[other]]
         else:
-            c2 = _size_only(model, y, meas, lv, mo, score)
-            if c2 is not None:
-                kind, ratio = "size", 1.0 + c2
+            size = _whole(model, y, meas, lv, mo, score, "size")
+            even = None if size and size[0] else _whole(model, y, meas, lv, mo, score, "global")
+            whole = (size and size[0]) or (even and even[0])
+            if whole and _one_place(model, q, lv, beyond):
+                why.append("an even change of the whole part would explain it too, but only this place is off")
+            elif size and size[0]:
+                kind, ratio = "size", float(size[1][0, 0])
                 why = ["the part is %.5g times the good size; at the good size it is no defect" % ratio]
+            elif even and even[0]:
+                kind, affine = "global", even[1]
+                why = ["the whole part is stretched or sheared evenly, by up to %.3g %%, as no good part was; without that it is no "
+                       "defect (affine)" % (100 * float(np.max(np.abs(np.linalg.eigvalsh(affine) - 1))))]
+            elif size or even:                                                      # and something else besides
+                if size and even and size[3] < 2 * even[3]:                          # the simpler one says as much
+                    even = None
+                left = _marks(model, (even or size)[2], lv)
+                if len(left):
+                    kind, beyond = "local", left
+                    why = ["%d points beyond the good variation, though the whole part has changed too" % len(left)] + why[1:]
+                if even:
+                    affine = even[1]
+                    also.append("global")
+                    why.append("the whole part is stretched, sheared or of another size, by up to %.3g %% (affine); beyond has the points "
+                               "without that" % (100 * float(np.max(np.abs(np.linalg.eigvalsh(affine) - 1)))))
+                else:
+                    ratio = float(size[1][0, 0])
+                    also.append("size")
+                    why.append("the part is %.5g times the good size as well; beyond has the points without that" % ratio)
     elif doubt > 1:
         verdict = "unsure"
         why.append("between the limit of doubt and the limit of a defect (%.3g of it)" % score)
@@ -972,7 +993,7 @@ def good_shape_inspect(model, shape, *, false_alarm=0.01, normals=None, robust=T
     if model["suspects"] and verdict == "defect" and kind != "mirrored":
         r_all = _part_score(model["with_suspects"], y, f)[0]
         if r_all <= 1:
-            verdict, kind, ratio = "unsure", None, None
+            verdict, kind, ratio, affine = "unsure", None, None, None
             why.append("it passes only if the set-aside good parts %s are good" % model["suspects"])
     if frac < 1:
         text2 = "%d of %d points were not measured" % (int((~meas).sum()), M)
@@ -994,29 +1015,75 @@ def good_shape_inspect(model, shape, *, false_alarm=0.01, normals=None, robust=T
     if robust and float(np.mean(w[meas] < 0.1)) > 0.3:
         notes.append("the fit set aside %.0f %% of the points: the part differs nearly everywhere"
                      % (100 * float(np.mean(w[meas] < 0.1))))
-    return {"verdict": verdict, "ok": verdict == "ok", "score": score, "kind": kind, "size_ratio": ratio, "why": why,
+    return {"verdict": verdict, "ok": verdict == "ok", "score": score, "kind": kind,
+            "kinds": ([kind] + [a for a in also if a != kind and kind in ("local", "variation")]) if kind else [], "size_ratio": ratio,
+            "affine": affine, "why": why,
             "beyond": beyond, "rest": np.where(meas[:, None], rest, np.nan), "rest_across": signed, "q": q[0],
             "max_q": float(top[0]), "thresholds": {"defect": float(lv[0]), "unsure": float(min(lu[0], lv[0]))},
             "visible_depth": depth, "scores_sd": scores, "false_alarm": promise, "weights": np.where(meas, w, np.nan), "notes": notes}
 
 
-def _size_only(model, y, meas, lv, mo, score):
-    """Does a change of size alone explain the defect? -> the change (0.01 is 1 % larger) or None."""
+def _whole(model, y, meas, lv, mo, score, kind):
+    """Is the whole part changed in *kind* ("size", or "global": stretched and sheared evenly)?
+
+    -> None, or (alone, matrix, q, score): alone is True when the part is no defect without the change, False when the change is a defect by
+    itself but not the only one; q is what remains per width without it. The matrix is in the model's position."""
     par = _par(model)
-    size = par["mean"] - par["mean"][meas].mean(0)
-    unit = float(np.linalg.norm(size))                                              # a direction of length 1 like the components
-    par["comps"] = np.concatenate([par["comps"], size[None] / unit], axis=0)
+    M, d = par["mean"].shape
+    base = par["mean"] - par["mean"][meas].mean(0)
+    if kind == "size":
+        moves = [np.eye(d)]
+    else:                                                                            # symmetric: a turn is no change
+        moves = [np.eye(d)[[i]].T @ np.eye(d)[[j]] for i in range(d) for j in range(i, d)]
+        moves = [m + m.T for m in moves]
+        free = int(meas.sum()) * model["dims"] - d * (d + 1) // 2 - model["n_components"] - len(moves)
+        if 2 * free < int(meas.sum()) * model["dims"]:                               # so few points fit any such change
+            return None
+    size = [float(np.linalg.norm(base @ m)) for m in moves]                          # directions of length 1 like the components
+    par["comps"] = np.concatenate([par["comps"]] + [(base @ m)[None] / s for m, s in zip(moves, size)], axis=0)
     # a component may itself be nearly the size: what both explain counts as size, as only that may be anything
-    par["prior"] = np.append(float(np.median(model["point_sd"])) ** 2 / model["variance"], 0.0)
+    par["prior"] = np.append(float(np.median(model["point_sd"])) ** 2 / model["variance"], np.zeros(len(moves)))
+    k, found = model["n_components"], None
     for settle in (0, 30):
-        c = float(_fit(par, y, meas, True, settle)[2][-1]) / unit
-        if c <= -0.9:
+        yal, _, b, w = _fit(par, y, meas, True, settle)
+        change = np.eye(d) + sum(v / s * m for v, s, m in zip(b[k:], size, moves))
+        if np.min(np.linalg.eigvalsh(change)) <= 0.1:
             continue
-        _, rest, b, _ = _fit(_par(model), y / (1.0 + c), meas, True, settle)        # the part at the good size
-        s = _score(model, rest, b, meas, lv, mo)[0]
+        good = yal @ np.linalg.inv(change)                                           # the part without the change
+        _, rest, bg, _ = _fit(_par(model), good, meas, True, settle)
+        s, _, q, _ = _score(model, rest, bg, meas, lv, mo)
         if s <= 1 and s <= 0.5 * score:
-            return c
-    return None
+            return True, change, q, s
+        clean = (par["mean"] + np.tensordot(bg, _par(model)["comps"], axes=1)) @ change
+        _, rest, bc, _ = _fit(_par(model), np.where(meas[:, None], clean, np.nan), meas, True, settle)
+        if _score(model, rest, bc, meas, lv, mo)[0] > 1 and float(np.mean(w[meas] < 0.1)) < 0.3 and (found is None or s < found[0]):
+            found = s, change, q
+    return None if found is None else (False,) + found[1:] + (found[0],)
+
+
+def _one_place(model, q, lv, beyond):
+    """Do all points beyond their limit lie in one short stretch of an outline, and is all the rest well within it?"""
+    M = q.shape[1]
+    if model["normals"] is None or not len(beyond):
+        return False
+    gaps = np.diff(np.r_[beyond, beyond[0] + M])
+    if M - int(gaps.max()) > M // 6:
+        return False
+    away = np.ones(M, dtype=bool)
+    away[(np.arange(-(M // 12), M - int(gaps.max()) + M // 12 + 1) + beyond[(int(np.argmax(gaps)) + 1) % len(beyond)]) % M] = False
+    share = np.where(np.isnan(q), 0.0, q)[:, away] / lv[:, None]
+    return bool(share.max() < 0.35)
+
+
+def _marks(model, q, lv):
+    """The points beyond their limit; a mean over neighbours says something new only where no point stands out."""
+    over = np.where(np.isnan(q), 0.0, q) > lv[:, None]
+    marked = over[0].copy()
+    for j in range(1, len(over)):
+        h = model["limits"][j]["width"] // 2
+        near = np.any([np.roll(marked, k) for k in range(-h, h + 1)], axis=0)
+        marked |= over[j] & ~near
+    return np.nonzero(marked)[0]
 
 
 def good_shape_calibrate(model, good_shapes, *, false_alarm=0.01):
