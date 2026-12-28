@@ -320,6 +320,7 @@ Limits: a straight duct, a fluid whose viscosity does not change with the flow, 
 - Point-to-plane ICP and its gated variant fit distant clouds in local coordinates and return the transform in the original frames.
 - `solve_pnp` normalizes distant object coordinates before initialization and refinement and maps the pose back to the requested origin.
 - Monocular and stereo LM calibration fit boards with distant coordinate origins and return the board poses in the supplied frame.
+  Both calibration and PnP measure reprojection error using the returned poses and refuse datums that round the pose beyond the projection tolerance.
 - Frame layout conversion, pose trees, lookup, and hand-eye calibration accept pose and covariance arrays restored from JSON tables.
 - Shape matching, model inspection, and deformable matching can reuse model tables restored from JSON.
 - NCC searches can reuse model tables restored from JSON, preserving scores and candidate order.
