@@ -9,9 +9,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ### Changed defaults: grown surfaces (`surfacegrow`)
 
-The same recipe and seed give another surface than in 1.3.8 for every named recipe and for `rust`
-and `peel`. To keep a surface, save
-its arrays.
+The same recipe and seed give another surface than in 1.3.8 for every named recipe and for `rust` and `peel`.
+To keep a surface, save its arrays.
 
 | what | 1.3.8 | 1.3.9 |
 |---|---|---|
@@ -137,6 +136,13 @@ Limits:
 - An image shifted by 1, 2 or 3 pixels against the depth, with `align_px=1`: 0.1, 0.4 and 1.0 % beyond 3 uncertainties (without a mark at most 0.2 %). With `align_px` 2 and 3 for the last two: 0.2 and 0.45 %.
 - Real depth images with readings hidden on purpose: 0 to 0.3 % beyond 3 uncertainties. In the cluttered Kinect images of LM-O the uncertainty is larger than needed (95 % within 1). Lengths of a part measured over 10 % of the readings were short or long by 3 to 4 mm of 55 and 8 to 25 mm of 200: measure on `flag == 0`.
 - 1280 x 1024: 7 to 12 s. Peak memory of the process 0.4 GB with 12 % missing, 0.7 GB with 95 % missing and an image.
+
+### Fixed: a result table with NaN or infinity can be saved
+
+- `save_json` refused a table that holds NaN or infinity, for example a result with parts that were not seen. It is now saved and
+  `load_json` gives the same values back; in the file each is `{"$nonfinite": "nan"}` (`"inf"`, `"-inf"`).
+  Such a file has envelope version 2, which 1.3.8 and older refuse to read rather than misread. Tables without NaN or infinity are written
+  byte for byte as before. A table that has a key `$nonfinite` of its own as well as NaN or infinity is refused.
 
 ## 1.3.8 — 2026-12-29
 
