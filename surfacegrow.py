@@ -1115,7 +1115,8 @@ def _p_rust(S, ctx, rng, p):
     from scipy import ndimage
     pr, pc = (min(int(math.ceil(rad / ctx.um)) + 1, n) for n in m.shape) if ctx.tileable else (1, 1)
     around = np.pad(m, ((pr, pr), (pc, pc)), mode="wrap" if ctx.tileable else "edge")
-    into = ndimage.distance_transform_edt(around)[pr:-pr, pc:-pc]          # px; 1 on the outermost pixels of the patch
+    # px from the edge; 1 on the outermost pixels of the patch, far from it everywhere when the edge is not in the image
+    into = np.full(m.shape, 1e6 * max(rad / ctx.um, 1.0)) if m.all() else ndimage.distance_transform_edt(around)[pr:-pr, pc:-pc]
     # pits and rim leave the outermost pixels of the patch at the height of the metal: a step there tilts the last
     # metal pixels (by about 40 deg), and they mirror a grazing light, 1000 times brighter than the metal
     deep = np.minimum(soft, _soft_edge(into - 2.0, 2.0))
