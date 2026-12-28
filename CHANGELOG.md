@@ -16,6 +16,10 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - Plane, sphere, and line RANSAC refresh their inlier masks, counts, and fractions after the final refit.
 - `fit_rectangle2_lsq` reports the returned rectangle's boundary RMS and Tukey inlier fraction.
 
+### Other corrections
+
+- `fit_ellipse` rejects point sets with too few independent conic constraints, including repeated observations of too few distinct points.
+
 ## 1.3.8 — 2026-12-29
 
 In the sections on functions that are new in 1.3.8, "before" means an earlier state during development; no released version had it.

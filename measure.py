@@ -323,6 +323,9 @@ def fit_curve_principal_axis(points, degree: int = 2,
             "rms": float(np.sqrt(np.mean(geometric * geometric)))}
 
 
+_ELLIPSE_GRAM_ROUNDOFF = 32 * np.finfo(float).eps
+
+
 def fit_ellipse(points) -> dict:
     """Direct least-squares ellipse fit to (row, col) points — Halir & Flusser 1998,
     the numerically-stable form of Fitzgibbon 1996 that is guaranteed to return an
@@ -330,7 +333,11 @@ def fit_ellipse(points) -> dict:
     the semi-major/minor axes ``ra >= rb``, the major-axis image-plane angle in
     degrees (y downward, in (-90, 90]), and the RMS algebraic residual of the
     unit-normalised conic. Raises ``ValueError`` on < 5 points or a point set that
-    admits no ellipse (collinear / hyperbolic)."""
+    admits no ellipse (collinear / hyperbolic).
+
+    点が楕円を一意に決めない場合も拒否する / Reject conic systems with fewer than
+    five independent constraints.
+    """
     p = _as_points(points, 5, "points")
     y, x = p[:, 0], p[:, 1]
     # ★2026-11-05 敵対的検証 N8: Halir-Flusser の散布行列を生の座標で組むと、x⁴ と 1 が同じ
@@ -347,6 +354,17 @@ def fit_ellipse(points) -> dict:
     except np.linalg.LinAlgError:
         raise ValueError("degenerate point set; no ellipse fit") from None
     m = s1 + s2 @ t
+    # 二次項を一次項から分離した Gram 行列は少なくとも階数 2 が必要。
+    # The projected quadratic Gram matrix needs rank >= 2; check the original
+    # design only when cancellation could account for all its 2x2 minors.
+    g00, g11, g22 = m[0, 0], m[1, 1], m[2, 2]
+    scale = max(s1[0, 0], s1[2, 2])
+    roundoff = _ELLIPSE_GRAM_ROUNDOFF * scale**2
+    if (g00 * g11 - m[0, 1] ** 2 <= roundoff
+            and g00 * g22 - m[0, 2] ** 2 <= roundoff
+            and g11 * g22 - m[1, 2] ** 2 <= roundoff):
+        if np.linalg.matrix_rank(np.column_stack((d1, d2))) < 5:
+            raise ValueError("point set does not uniquely determine an ellipse")
     m = np.array([m[2] / 2.0, -m[1], m[0] / 2.0])      # premultiply by inv(C1)
     _evals, evecs = np.linalg.eig(m)
     evecs = np.real(evecs)                             # degenerate sets can yield complex evecs
