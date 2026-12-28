@@ -62,9 +62,17 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - **"Open in a window of its own"** (button, double click, Enter, menu, `inset window N`): the same small window, large, in an ordinary window. Texts, targets, brightness and colours
   are common to both, zoom and position are not. The small one stays; the large one stays, too, when the picture is closed, and says so in its title.
   It begins with its place as large as it fits in whole screen pixels. A place in another picture is shown there from that picture and with its name.
+- **Charts of measured values** in a small window: `{"scene": fullseye.plot(...)}`, all eight kinds, or `{"scene": {"plot": diameters, "kind": "individuals",
+  "regions": labels, "select": "marked"}}`. The chart is drawn new for the width of its window, so its letters keep their size. With `regions=` (a label image of the
+  size of the picture) a click on a point frames its region in the picture and draws a line to it, and a click on the region selects the point;
+  `inset select N 17` does the same in words. Lines are drawn for at most 12 points.
 - **The same everywhere**: the small window, the large one, SVG, HTML, Word and PowerPoint show the same pixels and words. Transparent pixels have the squares of the
   picture window behind them, control characters (which would make a Word or PowerPoint file unreadable) become blanks, and a note that is too long for a slide goes on
   with the next one.
+- Small windows are placed where they hide as little as possible of the edges and patterns of the picture, not only of the targets; the number of a small window goes to
+  a corner without a line; a vertical axis without room for its name says `MR [mm]` instead of `movi…`.
+- **"Fill this window"** (button, Ctrl+Enter, menu, `inset full N`): the small window takes the whole window of its picture, below two tabs, the picture and the small
+  window. Esc, the first tab or `inset back` lead back to the picture as it was; the small window stays where it is. Copies and files are without the tabs.
 - **What is in a small window** can also be the same place in another picture of the same size (`{"zoom": {"of": result, "name": "after"}}`), a picture
   (`{"image": array}`), or a chart or drawing (`{"scene": chart(img, view="histogram")}`). Where black and white are not 0 and 255, their values are written below.
 - **Files**: `windows("save", "main", path="part.insets.json")` keeps the small windows with the size and the fingerprint (SHA-256) of the picture, not the

@@ -10,7 +10,7 @@ import numpy as np
 
 import studio_theme
 from fullseye_view_chart_draw import Scene, paint, qt_width
-from fullseye_view_insets_model import Look, View, panel
+from fullseye_view_insets_model import BUTTONS, Look, View, panel
 from fullseye_view_insets_words import tr
 
 LARGER = 1.25                                                    # the letters of the notes in a large window
@@ -22,6 +22,8 @@ def parts(QtWidgets, QtGui, QtCore):
     if _classes:
         return _classes["layer"], _classes["notes"]
     Qt, Type = QtCore.Qt, QtCore.QEvent.Type
+
+    MORE = Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier
 
     def draw(scene, painter, font):
         """``paint``, but enlarged pixels without smooth edges: with them the last row can differ by one grey level."""
@@ -56,6 +58,8 @@ def parts(QtWidgets, QtGui, QtCore):
 
         wanted = QtCore.Signal(int)                              # an inset shall have a window of its own
 
+        full = QtCore.Signal(int)                                # an inset shall fill the window of the picture; 0: back to the picture
+
         used = QtCore.Signal()                                   # the person has taken the picture in hand
 
         def __init__(self, canvas):
@@ -69,10 +73,14 @@ def parts(QtWidgets, QtGui, QtCore):
             canvas.view_changed.connect(self.moved)
 
         # -- what there is ------------------------------------------------------------- #
+        within = False                                           # the one that is shown alone fills the window of its own picture
+
         def use(self, insets, only=None):
             if insets is not self.insets:
                 self.over = self.lit = self.focus = self.held = None
             self.insets, self.only = insets, only
+            if only is None and insets is not None:
+                insets.small_picture = self.small
 
         def there(self):
             return self.canvas.picture is not None and self.insets is not None and self.only is None and bool(self.insets.all) and "insets" not in self.canvas.hidden
@@ -86,6 +94,13 @@ def parts(QtWidgets, QtGui, QtCore):
         def cut(self, x, y, w, h):
             """The pixels as the window shows them: with its brightness and its false colours."""
             image = self.canvas.picture.levels[0].copy(x, y, w, h).convertToFormat(QtGui.QImage.Format.Format_RGBA8888)
+            return np.frombuffer(image.constBits(), np.uint8).reshape(h, image.bytesPerLine())[:, :4 * w].reshape(h, w, 4).copy()
+
+        def small(self):
+            """The whole picture as it is seen, with sides of some hundred pixels."""
+            picture = self.canvas.picture
+            image = picture.level(min(1.0, 300 / max(picture.width, picture.height))).convertToFormat(QtGui.QImage.Format.Format_RGBA8888)
+            w, h = image.width(), image.height()
             return np.frombuffer(image.constBits(), np.uint8).reshape(h, image.bytesPerLine())[:, :4 * w].reshape(h, w, 4).copy()
 
         def look(self):
@@ -130,6 +145,7 @@ def parts(QtWidgets, QtGui, QtCore):
                 self.used.emit()
             if sort == Type.Leave:
                 self.hover(None, None)
+            self.region(sort, event)
             if sort not in (Type.MouseButtonPress, Type.MouseMove, Type.MouseButtonRelease, Type.MouseButtonDblClick, Type.Wheel) or not self.there():
                 return False
             view, look, at = self.view(), self.look(), event.position()
@@ -138,6 +154,8 @@ def parts(QtWidgets, QtGui, QtCore):
                 if sort == Type.MouseMove:
                     self.drag(view, look, x, y)
                 elif sort == Type.MouseButtonRelease:
+                    if self.held["part"] == "body" and not self.held["went"]:          # a click, not a movement: on a point of a chart
+                        self.pick(view, look, x, y, event.modifiers())
                     self.drop()
                 return True
             if self.canvas._press is not None:                   # the picture itself is being dragged
@@ -153,7 +171,7 @@ def parts(QtWidgets, QtGui, QtCore):
                     self.canvas._find()
                     self.canvas.viewport().setCursor(Qt.CursorShape.SizeFDiagCursor if met and met[1] == "size" else Qt.CursorShape.PointingHandCursor
                                                      if aim or met and met[1] != "body" else Qt.CursorShape.SizeAllCursor)
-                    self.canvas.viewport().setToolTip(self.tip(met) if met else "")
+                    self.canvas.viewport().setToolTip(self.tip(met) or "\n".join((self.chart_at(met, view, look, x, y) or ("", (), ()))[2]) if met else "")
                     return True
                 self.canvas.viewport().setToolTip("")
                 return False
@@ -169,16 +187,46 @@ def parts(QtWidgets, QtGui, QtCore):
                 self.wanted.emit(met[0])
             return met is not None or aim is not None
 
+        def chart_at(self, met, view, look, x, y):
+            """What :meth:`Insets.chart_at` finds in the inset *met*, ``(number, part)``; ``None`` also under its title."""
+            if met[1] != "body":
+                return None
+            made, box = next((p, box) for inset, p, box, _t in self.insets.laid(view, look) if inset["number"] == met[0])
+            return self.insets.chart_at(made, x - box[0], y - box[1])
+
+        def pick(self, view, look, x, y, keys):
+            found = self.chart_at((self.held["number"], "body"), view, look, x, y)
+            if found:
+                self.insets.choose(found[0], found[1], "turn" if keys & MORE else "set")
+
+        def region(self, sort, event):
+            """A click without a movement on a region of the picture selects its point in the charts. The event goes on to the picture."""
+            if self.insets is None or "insets" in self.canvas.hidden or self.canvas.picture is None or sort not in (Type.MouseButtonPress, Type.MouseButtonRelease):
+                return
+            at = event.position()
+            if sort == Type.MouseButtonPress:
+                over = self.there() and self.insets.touched(self.view(), self.look(), at.x(), at.y(), self.over or self.focus)
+                self.down = at if event.button() == Qt.MouseButton.LeftButton and not over else None
+            elif self.down is not None:
+                way, self.down = at - self.down, None
+                if abs(way.x()) + abs(way.y()) < 4:
+                    spot = self.canvas.mapToScene(at.toPoint())
+                    self.insets.region_at(int(np.floor(spot.x())), int(np.floor(spot.y())), "turn" if event.modifiers() & MORE else "set", self.only)
+
+        down = None
+
         def tip(self, met):
             number, part = met
             if part == "window":
                 return tr("Bring its window to the front" if number in self.insets.views else "Open in a window of its own")
+            if part == "full":
+                return tr("Fill this window")
             if part == "fold":
                 return tr("Unfold" if self.insets.all[self.insets.find(number)]["folded"] else "Fold")
             return tr("Remove (Ctrl+Z brings it back)") if part == "close" else ""
 
         def hover(self, number, part):
-            lit = part if part in ("window", "fold", "close") else None
+            lit = part if part in BUTTONS else None
             if (number, lit) != (self.over, self.lit):
                 self.over, self.lit = number, lit
                 self.canvas.viewport().update()
@@ -199,7 +247,7 @@ def parts(QtWidgets, QtGui, QtCore):
 
         def press(self, met, view, look, x, y):
             number, part = met
-            if part in ("window", "fold", "close"):
+            if part in BUTTONS:
                 self.do(part, number)
                 return
             box = next(box for inset, _p, box, _t in self.insets.laid(view, look) if inset["number"] == number)
@@ -231,6 +279,8 @@ def parts(QtWidgets, QtGui, QtCore):
             """What a button, a key and the menu do."""
             if what == "window":
                 self.wanted.emit(number)
+            elif what == "full":
+                self.full.emit(number)
             elif what == "fold":
                 self.insets.change(number, folded=not self.insets.all[self.insets.find(number)]["folded"])
             elif what == "close":
@@ -241,6 +291,9 @@ def parts(QtWidgets, QtGui, QtCore):
 
         def key(self, event):
             """True when the key was meant for an inset."""
+            if self.within and event.key() == Qt.Key.Key_Escape:
+                self.full.emit(0)
+                return True
             if self.insets is None or self.only is not None or "insets" in self.canvas.hidden:
                 return False
             key, ctrl = event.key(), event.modifiers() & Qt.KeyboardModifier.ControlModifier
@@ -256,6 +309,9 @@ def parts(QtWidgets, QtGui, QtCore):
                 self.set_focus(None)
                 return True
             names = {Qt.Key.Key_Return: "window", Qt.Key.Key_Enter: "window", Qt.Key.Key_Space: "fold", Qt.Key.Key_Delete: "close"}
+            if ctrl and names.get(key) == "window":
+                self.do("full", self.focus)
+                return True
             if key in names:
                 self.do(names[key], self.focus)
                 return True
@@ -270,6 +326,11 @@ def parts(QtWidgets, QtGui, QtCore):
 
         def menu(self, parent):
             """Actions for the menu of the right mouse button: about the inset in focus, then about all."""
+            if self.within:
+                action = QtGui.QAction(tr("Back to the picture"), parent)
+                action.setObjectName("inset_back")
+                action.triggered.connect(lambda _on=False: self.full.emit(0))
+                return [action]
             if self.insets is None or self.only is not None or not (self.insets.all or self.insets.past):
                 return []
             done = []
@@ -281,7 +342,7 @@ def parts(QtWidgets, QtGui, QtCore):
                 done.append(action)
             number = self.focus if any(i["number"] == self.focus for i in self.insets.all) else None
             if number is not None:
-                for name in ("window", "fold", "close"):
+                for name in BUTTONS:
                     add(name, "%s: %s" % (tr("Small window %d") % number, self.tip((number, name))), lambda n=name: self.do(n, number))
             if self.insets.past:
                 add("undo", tr("Undo the last change of the small windows"), self.insets.undo)
@@ -303,6 +364,13 @@ def parts(QtWidgets, QtGui, QtCore):
             self.made = panel(inset, view, self.letters.look(None, LARGER), titled=False, width=width) if inset is not None else None
             self.setFixedHeight(int(np.ceil(self.made.scene.size[1])) if self.made else 1)
             self.update()
+
+        def mousePressEvent(self, event):
+            """A click on a point of a chart, as in the small window."""
+            insets = self.notes.parent().insets
+            found = insets.chart_at(self.made, event.position().x(), event.position().y()) if self.made and insets is not None else None
+            if found and event.button() == Qt.MouseButton.LeftButton:
+                insets.choose(found[0], found[1], "turn" if event.modifiers() & MORE else "set")
 
         def paintEvent(self, _event):
             p = QtGui.QPainter(self)
@@ -330,10 +398,10 @@ def parts(QtWidgets, QtGui, QtCore):
 
         def show_inset(self, inset):
             """All but the enlarged pixels of the picture beside it. Those of another picture are here, with their name. When the inset shows only another
-            picture, that one takes the whole window: the original beside it would pass for it."""
+            picture, that one takes the whole window: the original beside it would pass for it. So does a chart that is about no single place."""
             self.given = inset or {}
             zooms = [b["zoom"] for b in inset["blocks"] if "zoom" in b] if inset else []
-            self.alone = bool(zooms) and all(z.get("of") for z in zooms)
+            self.alone = all(z.get("of") for z in zooms) if zooms else bool(inset) and inset["target"] is None and any("scene" in b or "image" in b for b in inset["blocks"])
             blocks = [{"zoom": dict(b["zoom"], factor=None)} if "zoom" in b else b for b in inset["blocks"] if "zoom" not in b or b["zoom"].get("of")] if inset else []
             self.inset = dict(inset, blocks=blocks) if blocks or inset and (inset.get("source") or inset.get("foreign")) else None
             self.parent().canvas.setVisible(not self.alone)

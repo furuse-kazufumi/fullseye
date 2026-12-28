@@ -880,8 +880,8 @@ def show(x=None, title=None, *, window=None, place=None, screen=None, zoom=None,
     insets : list of dicts, optional
         Small windows over a picture, each with a line to the place it is about: ``insets=[{"target": [x, y, width, height], "title": "Scratch",
         "blocks": [{"zoom": {}}, {"table": [["length", 0.42, "mm", "ng"]]}], "source": "object_table: length"}]``. The line stays at the same pixels when
-        the person zooms or moves the picture. Later changes: ``windows("do", "main", what="inset list")``. A block is also ``{"scene": plot}`` (a chart or
-        a plot), ``{"image": array}`` or ``{"zoom": {"of": array, "name": "after"}}``, the same place in another picture of the same size.
+        the person zooms or moves the picture. Later changes: ``windows("do", "main", what="inset list")``. A block is also ``{"scene": plot}`` (a chart, or
+        ``fullseye.plot(..., image=, regions=)``: a click on a point shows its region in the picture), ``{"image": array}`` or ``{"zoom": {"of": array, "name": "after"}}``, the same place in another picture of the same size.
         ``windows("save", "main", path="part.insets.json")`` keeps them, and ``insets="part.insets.json"`` brings them back. For a picture with other
         pixels that is refused, unless it is written as ``insets={"file": "part.insets.json", "anyway": True}``: then each says what it was made for.
     options : dict, optional

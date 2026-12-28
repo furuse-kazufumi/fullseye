@@ -22,6 +22,7 @@ from collections import namedtuple
 import numpy as np
 
 from fullseye_view_chart_draw import Scene
+from fullseye_view_insets_plot import EM
 from fullseye_view_insets_words import tr
 
 #: What the window shows now. *size*: logical pixels. *matrix* (a, b, c, d, e, f): x' = a x + c y + e, y' = b x + d y + f, from the picture, where pixel
@@ -31,8 +32,10 @@ View = namedtuple("View", "size matrix ratio picture")
 Look = namedtuple("Look", "measure cut colour size")
 MARGIN, PAD, GAP = 12, 7, 18                                     # to the edge of the window; inside an inset; between an inset and what it points at
 BUTTON = 20
+BUTTONS = "full", "window", "fold", "close"
 STATES = {"ok": "OK", "ng": "not OK", "warning": "warning"}
 BOARD = 8, 240, 200                                              # side of the squares behind transparent pixels, and their two greys: as in the picture window
+MOST_LINKS = 12                                                  # more selected points have a frame in the picture, but no line
 MOST = 200                                                       # insets of one picture
 
 
@@ -148,9 +151,10 @@ def read_blocks(blocks, target, picture):
             value = clean(value)
         elif kind == "scene":
             from fullseye_view_insets_files import as_scene
-            drawn = as_scene(value)
-            value = Scene(*drawn.size, drawn.ground)
-            value.extend(s if s[0] != "text" else (*s[:3], clean(s[3]), *s[4:]) for s in drawn)
+            drawn = value = as_scene(value)
+            if isinstance(drawn, Scene):
+                value = Scene(*drawn.size, drawn.ground)
+                value.extend(s if s[0] != "text" else (*s[:3], clean(s[3]), *s[4:]) for s in drawn)
         else:
             from fullseye_view_insets_files import as_pixels
             value, ends = as_pixels(value)
@@ -318,7 +322,7 @@ def panel(inset, view, look, titled=None, width=None):
             scene.text(PAD + badge, y + line / 2, text, colour("text"), size, bold=True)
             y += line
         y += 3 if blocks else 0
-    facts = {"zooms": []}
+    facts = {"zooms": [], "charts": []}
     for i, block in enumerate(blocks):
         kind, value = next(iter(block.items()))
         if kind == "zoom":
@@ -363,6 +367,14 @@ def panel(inset, view, look, titled=None, width=None):
             for text in wrap(value, width, size, measure):
                 scene.text(PAD, y + line / 2, text, colour("text"), size)
                 y += line
+        elif kind == "scene" and not isinstance(value, Scene):   # a chart of measured values: drawn for this width, so its letters keep their size
+            em = EM * look.size / 12 if look.size > 12 else EM
+            wish, s = value.fitted(width, max(24, .6 * vh), em)
+            drawn, x = value.scene(wish, em, measure), PAD + (width - wish[0] * s) / 2
+            scene.rect(x, y, wish[0] * s, wish[1] * s, drawn.ground)
+            scene.extend(shifted(drawn, x, y, s))
+            facts["charts"].append({"chart": value, "box": (x, y, wish[0] * s, wish[1] * s), "scale": s, "how": (wish, em, measure)})
+            y += wish[1] * s
         else:
             wide, high = value.size if kind == "scene" else (value.shape[1] / ratio, value.shape[0] / ratio)
             s = min(1.0, width / wide, max(24, .6 * vh) / high)
@@ -449,10 +461,22 @@ def _seen(view, target):
     return Seen(points[inside] if inside.any() else np.clip(points, 9, np.maximum(9, np.subtract(view.size, 9))), np.array([*low, *high]), None)
 
 
-def arrange(view, sizes, targets, fixed, others=()):
+def busy(pixels):
+    """Where a small picture (RGBA) has something to see: ``(sums, whole)``, the edges added up from its corner; ``None`` when it has none."""
+    grey = pixels[..., :3].astype(np.float64).mean(2)
+    steps = np.zeros(grey.shape)
+    steps[:, 1:] += np.abs(np.diff(grey, axis=1))
+    steps[1:] += np.abs(np.diff(grey, axis=0))
+    steps = np.clip(steps - 3 * np.median(steps) - 4, 0, 60)     # the noise of a camera and an even pattern are nothing to see
+    sums = np.pad(steps.cumsum(0).cumsum(1), ((1, 0), (1, 0)))
+    return (sums, float(sums[-1, -1])) if sums[-1, -1] > 0 else None
+
+
+def arrange(view, sizes, targets, fixed, others=(), sight=None):
     """Places for insets of these *sizes* that hide no target and no other inset and whose lines do not cross.
 
-    *targets*: one per inset, or ``None``; *others*: targets without an inset here, which are left free where that is possible; *fixed*: ``{index: (x, y)}`` of those that stay. Returns ``{index: (x, y)}``; who is missing has no place.
+    *targets*: one per inset, or ``None``; *others*: targets without an inset here, which are left free where that is possible; *sight*: of :func:`busy`, what there is to see in the
+    picture is hidden as little as possible; *fixed*: ``{index: (x, y)}`` of those that stay. Returns ``{index: (x, y)}``; who is missing has no place.
     """
     vw, vh = view.size
     seen = [None if t is None else _seen(view, t) for t in targets]
@@ -498,6 +522,14 @@ def arrange(view, sizes, targets, fixed, others=()):
             if must and whole < .25 * vw * vh:
                 bad |= hidden > 0
         cost += 60 * common(paper) / (sizes[i][0] * sizes[i][1])           # beside the picture hides nothing
+        if sight is not None:
+            sums, whole = sight
+            rows, columns = sums.shape[0] - 1, sums.shape[1] - 1
+            span = np.maximum(paper[2:] - paper[:2], 1e-9)
+            x = np.clip((box[:, ::2] - paper[0]) / span[0], 0, 1) * columns
+            y = np.clip((box[:, 1::2] - paper[1]) / span[1], 0, 1) * rows
+            (x0, x1), (y0, y1) = x.round().astype(int).T, y.round().astype(int).T
+            cost += 1200 * (sums[y1, x1] - sums[y0, x1] - sums[y1, x0] + sums[y0, x0]) / whole
         if seen[i] is not None:
             tip, begin = lines(i, box)
             far = np.hypot(*(tip - begin).T)
@@ -668,6 +700,74 @@ class Insets:
         self.fresh = self.fresh or places
         self.tell()
 
+    # -- charts of measured values ----------------------------------------------- #
+    def charts(self, inset=None):
+        """The charts of one inset or of all."""
+        return [b["scene"] for i in ([inset] if inset else self.all) for b in i["blocks"] if "scene" in b and not isinstance(b["scene"], Scene)]
+
+    def choose(self, chart, rows, how="set"):
+        """Select rows of a chart: every window and every file shows them, also at their places in the picture. No step for undo: no inset changes."""
+        chart.view.select(rows, how)
+        self.changed(False)
+
+    def region_at(self, x, y, how="set", inset=None):
+        """The pixel x, y of the picture was clicked: the charts whose region lies there select its row. True when there is one."""
+        found = False
+        for chart in self.charts(inset):
+            if chart.fits(self.picture) and 0 <= x < self.picture[0] and 0 <= y < self.picture[1] and chart.regions[0][y, x]:
+                chart.view.select([int(chart.regions[0][y, x]) - 1], how)
+                found = True
+        if found:
+            self.changed(False)
+        return found
+
+    @staticmethod
+    def chart_at(made, x, y):
+        """``(chart, rows, lines)`` under a place of a panel; without rows where a chart has no point there; ``None`` beside the charts."""
+        for one in made.facts.get("charts", ()):
+            left, top, w, h = one["box"]
+            if left <= x <= left + w and top <= y <= top + h:
+                rows, lines = one["chart"].at((x - left) / one["scale"], (y - top) / one["scale"], *one["how"]) or ([], [])
+                return one["chart"], rows, lines
+        return None
+
+    def _links(self, inset, made, box, view):
+        """Lines from the selected points of the charts to their regions in the picture: ``[(at the region, at the point)]`` in the window."""
+        done = []
+        for one in made.facts.get("charts", ()):
+            chart = one["chart"]
+            if not chart.fits(self.picture) or not 0 < chart.rows.size <= MOST_LINKS or inset["folded"]:
+                continue
+            for row in chart.rows.tolist():
+                spot, there = chart.spot(row, *one["how"]), self._region_box(chart, row, view)
+                if spot is None or there[0] > view.size[0] or there[1] > view.size[1] or there[2] < 0 or there[3] < 0:
+                    continue
+                point = np.array([box[0] + one["box"][0] + spot[0] * one["scale"], box[1] + one["box"][1] + spot[1] * one["scale"]])
+                tip = on_edge(there, point)
+                far = math.hypot(*(point - tip))
+                done.append((tip, tip + (point - tip) * max(0.0, 1 - .75 * one["how"][1] * one["scale"] / max(far, 1e-9))))
+        return done
+
+    def _region_box(self, chart, row, view):
+        x0, y0, x1, y1 = chart.regions[1][row].tolist()
+        corners = to_window(view, [(x0, y0), (x1, y1), (x0, y1), (x1, y0)])
+        return np.array([*corners.min(0) - 3, *corners.max(0) + 3])
+
+    def _chosen(self, scene, inset, view, look, colour):
+        """Frames and numbers of the selected rows, over the picture."""
+        for chart in self.charts(inset):
+            for row in chart.rows[:500].tolist() if chart.fits(self.picture) else ():
+                x0, y0, x1, y1 = self._region_box(chart, row, view)
+                if x1 < 0 or y1 < 0 or x0 > view.size[0] or y0 > view.size[1]:
+                    continue
+                self._both(scene, [(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)], colour)
+                if chart.rows.size <= 40:                        # the number of the point as it stands in the chart
+                    text, small = str(int(chart.rows[chart.rows == row][0] if chart.view.by_rows else chart.view.items(np.array([row]))[0]) + 1), self.small(look)
+                    wide = look.measure(text, small, True) + 6
+                    top = y0 - small - 5 if y0 >= small + 5 else y1 + 1
+                    scene.rect(x0, top, wide, small + 4, "#000000", .8)
+                    scene.text(x0 + 3, top + small / 2 + 2, text, "#ffffff", small, bold=True)
+
     # -- places ---------------------------------------------------------------- #
     def panel(self, inset, view, look):
         key = inset["number"], inset["width"], inset["folded"], view.size, view.ratio, look.colour("bg1"), look.size
@@ -700,13 +800,15 @@ class Insets:
             free.sort(key=lambda i: self.all[i]["number"] != self.ahead)
         order = [*stay, *free]
         count, places = len(order), {}
+        marked = [{"area": [int(a), int(b), int(c - a), int(d - b)]} for chart in self.charts() if chart.fits(self.picture)
+                  for a, b, c, d in chart.regions[1][:MOST].tolist()]                     # the places of the rows stay free where that is possible
         for _ in range(12):                                      # some have no place: the list of them needs one, too
             chosen = order[:count]
             left = [self.all[i] for i in order[count:]]
             room = [sizes[i] for i in chosen] + ([self.listing(left, view, look).scene.size] if left else [])
             aims = [self.all[i]["target"] for i in chosen] + ([None] if left else [])
             places = arrange(view, room, aims, {k: stay[i] for k, i in enumerate(chosen) if i in stay},
-                             [i["target"] for i in left if i["target"]])
+                             [i["target"] for i in left if i["target"]] + marked, self._sight())
             if len(places) == len(room) or count <= len(stay):
                 break
             count = max(len(stay), min(count - 1, sum(k < count for k in places)))
@@ -719,6 +821,17 @@ class Insets:
         self.fresh, self.window = False, view.size
 
     list_at = None
+    small_picture = None                                         # gives the picture as it is seen, small (RGBA); set by the window
+    _seen_busy = None, None
+
+    def _sight(self):
+        if self.small_picture is None:
+            return None
+        pixels = self.small_picture()
+        key = hash(pixels.tobytes())
+        if self._seen_busy[0] != key:
+            self._seen_busy = key, busy(pixels)
+        return self._seen_busy[1]
 
     def listing(self, insets, view, look):
         """The panel that names the insets without a place, a line for each."""
@@ -792,10 +905,15 @@ class Insets:
         if only is not None:
             if only["target"] is not None:
                 self._ring(scene, only, view, colour)
+            self._chosen(scene, only, view, look, colour)
             return scene
-        for inset, _made, box, tip in self.laid(view, look):
+        for inset, made, box, tip in self.laid(view, look):
             if tip is not None:
                 self._pointer(scene, inset, view, box, tip, colour)
+            for ends in self._links(inset, made, box, view):
+                self._both(scene, ends, colour)
+        for inset in self.all:
+            self._chosen(scene, inset, view, look, colour)
         for inset in self.all:
             if inset["listed"] and inset["target"] is not None:
                 self._ring(scene, inset, view, colour)
@@ -807,9 +925,16 @@ class Insets:
 
     def panels(self, view, look, over=None):
         """The insets themselves; they come after the lines, so no line goes over one. *over*: ``(number, button)`` of the one that shows its title."""
-        scene = Scene(*view.size)
-        for inset, made, box, _tip in self.laid(view, look):
-            scene.extend(shifted(self.framed(inset, made, look), *box[:2]))
+        scene, laid = Scene(*view.size), self.laid(view, look)
+        ways = [(on_edge(box, tip), tip) for _i, _p, box, tip in laid if tip is not None]
+        ways += [ends for inset, made, box, _tip in laid for ends in self._links(inset, made, box, view)]
+        for inset, made, box, _tip in laid:
+            scene.extend(shifted(self.framed(inset, made, look, self._free_corner(inset, box, look, ways)), *box[:2]))
+            for tip, point in self._links(inset, made, box, view):                         # the rest of the line, over the chart up to its point
+                way = point - tip
+                into = max([0.0] + [(edge - at) / step for at, step, low, high in zip(tip, way, box[:2], box[2:]) if abs(step) > 1e-9
+                                    for edge in [low if step > 0 else high] if (edge - at) / step <= 1])
+                scene.line([tip + into * way, point], look.colour("annot"), 1.6)
         left = [i for i in self.all if i["listed"]]
         if self.list_at is not None and left:
             made = self.listing(left, view, look)
@@ -829,7 +954,24 @@ class Insets:
     def small(look):
         return max(9, round(look.size * .86))
 
-    def framed(self, inset, made, look):
+    def _badge(self, inset, box, look, corner):
+        """Middle and half width of the number on a corner (0, 0: left, top), in the coordinates of *box*."""
+        half = max(8, look.measure(str(inset["number"]), self.small(look), True) / 2 + 4)
+        out = half - 10                                          # a longer number reaches into the inset, not out of the window
+        return (box[2] - box[0] - out if corner[0] else out, box[3] - box[1] + 3 if corner[1] else -3), half
+
+    def _free_corner(self, inset, box, look, ways):
+        """The corner for the number of an inset over which no line goes: with one it would be read as the number of that line."""
+        for corner in ((0, 0), (0, 1), (1, 1), (1, 0)):
+            (x, y), half = self._badge(inset, box, look, corner)
+            if corner == (1, 0) and inset["number"] in self.views:                         # there is the sign of its own window
+                continue
+            around = np.array([box[0] + x - half - 4, box[1] + y - 12, box[0] + x + half + 4, box[1] + y + 12])
+            if not any(_through(np.asarray(a, np.float64), np.asarray(b, np.float64), around) for a, b in ways):
+                return corner
+        return 0, 0
+
+    def framed(self, inset, made, look, corner=(0, 0)):
         """An inset with its border, from (0, 0); its number sits on the corner, where it covers nothing of the content."""
         (width, height), colour, small, scene = made.scene.size, look.colour, self.small(look), Scene(*made.scene.size)
         scene.rect(-1, -1, width + 2, height + 2, colour("muted"))
@@ -837,7 +979,7 @@ class Insets:
         marks = [s for s in made.scene if s[0] == "badge"]
         scene.extend(s for s in made.scene if s[0] != "badge")
         if inset is not None and inset["target"] is not None and len(self.all) > 1 and not inset["folded"]:
-            marks.append(("badge", max(0, look.measure(str(inset["number"]), small, True) / 2 - 6), -3, str(inset["number"])))
+            marks.append(("badge", *self._badge(inset, (0, 0, width, height), look, corner)[0], str(inset["number"])))
         if inset is not None and inset["number"] in self.views:  # it is open in a window of its own, too: two sheets on the right corner
             for x, y in ((width - 4, -9), (width - 8, -5)):
                 scene.rect(x, y, 10, 9, colour("bg1"), 1.0, colour("text"), 1)
@@ -932,12 +1074,12 @@ class Insets:
         inset, so that the title can be read."""
         size, line = look.size, math.ceil(look.size * 1.45)
         badge = max(16, math.ceil(look.measure(str(inset["number"]), self.small(look), True)) + 9) + 6
-        rest = badge + 2 * PAD + 3 * BUTTON
+        rest = badge + 2 * PAD + len(BUTTONS) * BUTTON
         wide = min(view.size[0] - 4, max(box[2] - box[0], min(320, look.measure(inset["title"], size, True) + rest + 2)))
         texts = wrap(inset["title"], max(30, wide - rest), size, look.measure, True)
         x = min(max(2, box[0]), view.size[0] - 2 - wide)
         place = x, box[1], x + wide, box[1] + max(1, len(texts)) * line + 8
-        return place, texts, {name: (place[2] - PAD - BUTTON * (2.5 - i), box[1] + 4 + line / 2) for i, name in enumerate(("window", "fold", "close"))}
+        return place, texts, {name: (place[2] - PAD - BUTTON * (len(BUTTONS) - .5 - i), box[1] + 4 + line / 2) for i, name in enumerate(BUTTONS)}
 
     def _title(self, scene, inset, box, view, look, lit):
         (x0, y0, x1, y1), texts, places = self.bar(inset, box, view, look)
@@ -959,6 +1101,9 @@ class Insets:
                 scene.line([(x + 1, y - 5), (x + 5, y - 5), (x + 5, y - 1)], ink, 1.5)
                 if inset["number"] in self.views:
                     scene.rect(x - 4, y + 1, 7, 3.5, ink)
+            elif name == "full":                                 # a window with its bar
+                scene.line([(x - 6, y - 5), (x + 6, y - 5), (x + 6, y + 5), (x - 6, y + 5), (x - 6, y - 5)], ink, 1.5)
+                scene.line([(x - 6, y - 3), (x + 6, y - 3)], ink, 2.5)
             elif name == "fold":
                 scene.line([(x - 5, y), (x + 5, y)], ink, 1.6)
                 if inset["folded"]:
@@ -969,7 +1114,7 @@ class Insets:
 
     # -- the mouse --------------------------------------------------------------- #
     def touched(self, view, look, x, y, over=None):
-        """``(number, part)`` of the inset at a place: part is window, fold, close (the buttons, only of *over*, which shows its title), size or body."""
+        """``(number, part)`` of the inset at a place: part is full, window, fold, close (the buttons, only of *over*, which shows its title), size or body."""
         for inset, _made, box, _tip in sorted(self.laid(view, look), key=lambda laid: laid[0]["number"] != over):
             number, corner = inset["number"], (box[2] - x) + (box[3] - y)
             if number == over:
@@ -1002,7 +1147,7 @@ class Insets:
         for inset in self.all:
             one = {"number": inset["number"], "title": inset["title"], "target": inset["target"],
                    "blocks": [{"zoom": dict(b["zoom"], of=b["zoom"]["of"]["name"])} if "zoom" in b and b["zoom"].get("of") else b
-                              if next(iter(b)) in ("zoom", "table", "text") else {next(iter(b)): True} for b in inset["blocks"]]}
+                              if next(iter(b)) in ("zoom", "table", "text") else {"scene": b["scene"].facts()} if "scene" in b and not isinstance(b["scene"], Scene) else {next(iter(b)): True} for b in inset["blocks"]]}
             if inset["source"]:
                 one["source"] = inset["source"]
             one["shown"] = "in the list" if inset["listed"] else "folded" if inset["folded"] else "open"
@@ -1019,12 +1164,13 @@ class Insets:
 # --------------------------------------------------------------------------- #
 COMMANDS = ('inset add {"target": [x, y, width, height], "title": "...", "blocks": [{"zoom": {"factor": 8}}, {"table": [["length", 0.42, "mm", "ng"]]}], '
             '"source": "where the numbers come from"} (a target is also [x, y], a list of points or {"circle": [x, y, radius]}), inset add X,Y,W,H TITLE, '
-            'inset change N {...}, inset fold N, inset open N, inset remove N (or all), inset window N (the same in a large window of its own), inset undo, inset arrange, inset list')
+            'inset change N {...}, inset fold N, inset open N, inset remove N (or all), inset window N (the same in a large window of its own), inset full N (fills this window; back with inset back), inset select N 3,18 (points of its chart, or marked, or none), '
+            'inset undo, inset arrange, inset list')
 
 
-def command(insets, text, window=None):
+def command(insets, text, window=None, full=None):
     """Do what a line that begins with "inset" says; returns the answer: a sentence, or facts with the sentence in "done".
-    *window(number)* opens an inset in a window of its own."""
+    *window(number)* opens an inset in a window of its own; *full(number)* fills the window of the picture with it, *full(None)* goes back."""
     import json
     words = (text if isinstance(text, str) else " ".join(map(str, text))).strip().split(None, 2)
     what, rest = (words[1].lower() if len(words) > 1 else "list"), words[2] if len(words) > 2 else ""
@@ -1076,6 +1222,24 @@ def command(insets, text, window=None):
         if window is None:
             raise ValueError("there is no way to open a window here")
         return window(which)
+    if what in ("full", "maximize", "maximise", "back"):
+        which = None if what == "back" else number(rest)
+        if which is not None:
+            insets.find(which)
+        if full is None:
+            raise ValueError("this window has no picture that a small window could cover")
+        return full(which)
+    if what == "select":
+        which, _, more = rest.partition(" ")
+        inset = insets.all[insets.find(number(which))]
+        charts = insets.charts(inset)
+        if not charts:
+            raise ValueError("inset %s has no chart of measured values" % which)
+        chart = charts[0]
+        chart.view.do("clear" if more.strip().lower() in ("", "none") else "select " + more)
+        insets.changed(False)
+        lost = "" if chart.fits(insets.picture) or not chart.rows.size else "; the chart does not know the places of its rows in this picture (regions=)"
+        return {"done": "inset %s: %s%s" % (which, chart.view.sentence(), lost), **chart.facts()}
     if what in ("change", "fold", "open", "remove", "close", "delete"):
         which, _, more = rest.partition(" ")
         which = number(which)

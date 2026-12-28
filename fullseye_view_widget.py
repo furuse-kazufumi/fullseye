@@ -842,9 +842,12 @@ def pane_class(QtWidgets, QtGui, QtCore):
             super().__init__(parent)
             self.canvas = RasterCanvas(self)
             self.serial = 0
-            layout = QtWidgets.QHBoxLayout(self)
-            layout.setContentsMargins(0, 0, 0, 0)
-            layout.setSpacing(0)
+            rows, layout = QtWidgets.QVBoxLayout(self), QtWidgets.QHBoxLayout()
+            for one in (rows, layout):
+                one.setContentsMargins(0, 0, 0, 0)
+                one.setSpacing(0)
+            self.tabs = None                                     # made when a small window fills this one for the first time
+            rows.addLayout(layout, 1)
             layout.addWidget(self.canvas, 1)
             self.strip = fullseye_view_colours.strip_class(QtWidgets, QtGui, QtCore)(self)       # the colour bar: beside the picture, never over it
             self.strip.changed.connect(lambda more: self._recolour(**more))
@@ -852,7 +855,9 @@ def pane_class(QtWidgets, QtGui, QtCore):
             Layer, Notes = fullseye_view_insets.parts(QtWidgets, QtGui, QtCore)
             self.insets, self.detail, self._aim, self._said = None, None, None, ""       # detail: number of the inset that this window shows large
             self.layer = self.canvas.layer = Layer(self.canvas)
+            self._full = self._before = None                     # (insets, number) of the one that fills this window; the view of the picture before that
             self.layer.wanted.connect(self.inset_wanted)
+            self.layer.full.connect(lambda number: self.fill(number or None))
             self.layer.used.connect(lambda: setattr(self, "_aim", None))
             self.notes = Notes(self)
             layout.addWidget(self.notes)
@@ -944,6 +949,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
             if self.detail is not None:
                 self.insets.views[self.detail] = self
             self.insets_changed()
+            if self._full is not None and (self.within is None) == (self._before is not None):
+                QtCore.QTimer.singleShot(0, self, self._settled)
 
         def leave_insets(self):
             if self.insets is not None:
@@ -953,30 +960,123 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     self.insets.tell()
                 self.insets = None
 
+        @property
+        def within(self):
+            """The number of the small window that fills this one, or ``None``. It belongs to its picture: another picture is shown as a picture."""
+            return self._full[1] if self._full is not None and self._full[0] is self.insets and self.detail is None else None
+
+        def _tabs(self):
+            """The picture, and the small window that fills this one."""
+            tabs = self.tabs = QtWidgets.QTabBar(self)
+            tabs.setObjectName("inset_tabs")
+            tabs.setDrawBase(False)
+            tabs.setExpanding(False)
+            tabs.setUsesScrollButtons(False)
+            tabs.setElideMode(Qt.TextElideMode.ElideRight)
+            tabs.setStyleSheet(studio_theme.fill(
+                "QTabBar {{ background: {bg1}; }} QTabBar::tab {{ background: {bg1}; color: {muted}; border: none; border-bottom: 2px solid {bg1}; padding: 3px 12px; "
+                "max-width: 320px; }} QTabBar::tab:selected {{ color: {text}; border-bottom: 2px solid {accent}; }} QTabBar::tab:hover {{ color: {text}; }}"))
+            for _ in range(2):
+                tabs.addTab("")
+            tabs.setCurrentIndex(1)
+            tabs.currentChanged.connect(lambda index: index == 0 and self.fill(None))
+            self.layout().insertWidget(0, tabs)
+
+        def fill(self, number):
+            """Show a small window as large as this window, with a tab that leads back; ``None``: the picture again, as it was."""
+            if self.detail is not None and number is not None:
+                raise ValueError("this window shows one small window already")
+            if number is not None:
+                inset, canvas = self.insets.all[self.insets.find(number)], self.canvas
+                if self._before is None:
+                    middle = canvas.mapToScene(canvas.viewport().rect().center())
+                    self._before = canvas.mode, canvas.pixel_scale(), (middle.x(), middle.y()), canvas.viewport().size(), [b.value() for b in self._bars()]
+                self._full = self.insets, inset["number"]
+            elif self._full is None:
+                return
+            else:
+                self._full = None
+            self.insets_changed()
+            if number is not None:
+                self.look_like(self, number)
+            else:
+                self._aim = None
+                self._as_before()
+                QtCore.QTimer.singleShot(0, self, self._settled)         # when the picture has its size again
+            (self.tabs if self.notes.alone else self.canvas).setFocus()
+            self._view_changed()
+
+        def _bars(self):
+            return self.canvas.horizontalScrollBar(), self.canvas.verticalScrollBar()
+
+        def _settled(self):
+            """The picture and its insets have come, or gone: the same picture again is still covered, another one has the view of before."""
+            if self.within is None:
+                self._aim = None
+                self._as_before()
+                self._before = None
+            elif self._before is None:
+                self.fill(self.within)
+
+        def _as_before(self):
+            if self._before is not None and self.canvas.picture is not None:
+                mode, scale, middle, size, bars = self._before
+                if mode == "fit":
+                    self.canvas.fit()
+                else:
+                    self.canvas._set_scale(scale, mode)
+                    self.canvas.centerOn(*middle)
+                    if self.canvas.viewport().size() == size:    # to the same pixel, however often
+                        for bar, value in zip(self._bars(), bars):
+                            bar.setValue(value)
+
+        def keyPressEvent(self, event):
+            if event.key() == Qt.Key.Key_Escape and self.within is not None:              # the picture is hidden: another picture is shown in full
+                self.fill(None)
+                event.accept()
+            else:
+                super().keyPressEvent(event)
+
         def insets_changed(self):
-            if self.detail is None:
+            if self.within is not None and not any(i["number"] == self.within for i in self.insets.all):
+                self.fill(None)                                  # it was removed
+                return
+            shown, self.layer.within = self.detail if self.detail is not None else self.within, self.within is not None
+            if self.layer.within:
+                if self.tabs is None:
+                    self._tabs()
+                title = self.insets.all[self.insets.find(shown)]["title"] or tr_inset("Small window %d") % shown
+                self.tabs.blockSignals(True)
+                self.tabs.setCurrentIndex(1)
+                self.tabs.blockSignals(False)
+                for index, text in enumerate((tr_inset("The picture"), title)):
+                    self.tabs.setTabText(index, text.replace("&", "&&"))
+                    self.tabs.setTabToolTip(index, "%s (Esc)" % tr_inset("Back to the picture") if index == 0 else text)
+            if self.tabs is not None:
+                self.tabs.setVisible(self.layer.within)
+            if shown is None:
                 self.layer.use(self.insets)
                 if self.notes.given:                             # this window has shown a small one large until now
                     self.notes.show_inset(None)
             else:
-                inset = next((i for i in self.insets.all if i["number"] == self.detail), None)
+                inset = next((i for i in self.insets.all if i["number"] == shown), None)
                 if inset is not None or self.layer.only is None:
-                    self.layer.use(self.insets, inset or {"number": self.detail, "title": "", "target": None, "blocks": []})
-                if self.notes.inset is None or inset is not None and (inset["blocks"] is not self._shown_blocks or self._told(inset) != self._told(self.notes.given)):
-                    self._shown_blocks = self.layer.only["blocks"]
+                    self.layer.use(self.insets, inset or {"number": shown, "title": "", "target": None, "blocks": []})
+                if self.notes.inset is None or inset is not None and (inset["blocks"] is not self._shown_blocks or self._told(inset) != self._shown_rest):
+                    self._shown_blocks, self._shown_rest = self.layer.only["blocks"], self._told(self.layer.only)
                     self.notes.show_inset(self.layer.only)
                     self._aim_again()                            # the column beside the picture may have another width now
                 said = tr_inset("the original picture is closed" if self.insets.closed else "the small window was removed") if self.insets.closed or inset is None else ""
-                if said != self._said or inset is not None and inset["title"] != self._title:
+                if self.detail is not None and (said != self._said or inset is not None and inset["title"] != self._title):
                     self._said, self._title = said, self.layer.only["title"]
                     self.inset_news.emit()
             self.canvas.viewport().update()
 
-        _shown_blocks = _title = None
+        _shown_blocks = _shown_rest = _title = None
 
         @staticmethod
         def _told(inset):
-            return inset.get("source"), inset.get("foreign")
+            return inset.get("source"), inset.get("foreign"), [b["scene"].rows.tolist() for b in inset["blocks"] if hasattr(b.get("scene"), "rows")]
 
         def large(self, number):
             """The item for a window that shows an inset large: the same numbers and the same insets, no copy of either."""
@@ -1044,12 +1144,16 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 raise ValueError("the window is empty")
             line = (text if isinstance(text, str) else " ".join(map(str, text))).strip()
             if line.split(None, 1)[:1] in (["inset"], ["insets"]):
-                return fullseye_view_insets_model.command(self.insets, line, self._window_of)
+                return fullseye_view_insets_model.command(self.insets, line, self._window_of, self._fill_said)
             how = fullseye_view_colours.command(text, picture.array, picture.meta.get("colours"))
             if how != picture.meta.get("colours"):
                 self._use(how)
                 self._redraw()
             return fullseye_view_colours.sentence(how)
+
+        def _fill_said(self, number):
+            self.fill(number)
+            return "the picture is shown" if number is None else "inset %d fills the window; back to the picture: inset back" % number
 
         def _window_of(self, number):
             if self.detail is not None:
@@ -1119,6 +1223,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     facts["remark"] = "the original picture is closed" if self.insets.closed else "the small window was removed"
             elif self.insets is not None and self.insets.all:
                 facts["insets"] = len(self.insets.all)
+                if self.within is not None:
+                    facts["filled_by_inset"] = self.within
             return facts
 
         def shown(self):
@@ -1258,9 +1364,15 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.strip.mark(None)
             self.layer.plain = True
             try:
-                return (self if self.canvas.picture.meta.get("colours") or not self.notes.isHidden() else self.canvas.viewport()).grab().toImage()
+                if self.canvas.picture.meta.get("colours") or not self.notes.isHidden():
+                    return self.grab(self.rect().adjusted(0, self._top(), 0, 0)).toImage()
+                return self.canvas.viewport().grab().toImage()
             finally:
                 self.layer.plain = False
+
+        def _top(self):
+            """The height of the tabs, which are no part of what is seen of the picture."""
+            return 0 if self.tabs is None or self.tabs.isHidden() else self.tabs.height()
 
         def _seen_array(self):
             image = self.seen().convertToFormat(QtGui.QImage.Format.Format_RGB888)
@@ -1280,7 +1392,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             scene.image(0, 0, *scene.size, np.concatenate([below, np.full((*below.shape[:2], 1), 255, np.uint8)], 2), smooth=False)
             if "insets" not in self.hidden and self.insets is not None and not self.notes.alone:
                 view, look = layer.view(), layer.look()
-                at = self.canvas.viewport().mapTo(self, QtCore.QPoint(0, 0)) if whole else QtCore.QPoint(0, 0)
+                at = self.canvas.viewport().mapTo(self, QtCore.QPoint(0, -self._top())) if whole else QtCore.QPoint(0, 0)
                 drawn = self.insets.lines(view, look, layer.only) if layer.only is not None else self.insets.draw(view, look)
                 scene.extend(fullseye_view_insets_model.shifted(drawn, at.x(), at.y()))
             return scene
