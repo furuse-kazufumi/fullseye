@@ -47,7 +47,7 @@ A model may be saved as JSON and loaded. 200 parts of 2000 points take about 20 
 | 31 | 49 / 25 | 81 / 1 | 93 / 0 | 99 / 0 | 100 / 0 | 100 / 0 |
 
 A defect narrower than the distance of two points can fall between them (`n_points`).
-From drawn pictures (260 px, 20 good parts, 5 models): 1 % of 400 good parts called a defect, 4 % `unsure`; a chip 0.5 px deep was never ok, one of 0.3 px was ok in 24 of 60,
+From drawn pictures (260 px, 20 good parts, 5 models): 0.3 % of 400 good parts called a defect, 6 % `unsure`; a chip 0.5 px deep was never ok, one of 0.3 px was ok in 10 of 60,
 one of 0.15 px in 47 of 60. At a sharp inner corner the spread is large and small defects are missed;
 `visible_depth` says for each point how deep a defect of one point must be. No photographs were used.
 

@@ -255,7 +255,9 @@ def test_the_quick_way_for_many_points_gives_the_same_components(n, k):
     import goodshape
     rng = np.random.default_rng(n)
     flat = rng.normal(0, 0.1, (n, 1200)) + rng.normal(0, 1, (n, 4)) @ rng.normal(0, 1, (4, 1200))
-    for i, (mean, comps, var) in enumerate(goodshape._pca_without(flat, k, {})):
+    got = list(goodshape._pca_without(flat, k, {}))
+    assert len(got) == n
+    for i, (mean, comps, var) in enumerate(got):
         rows = np.delete(flat, i, axis=0)
         _, s, vt = np.linalg.svd(rows - rows.mean(0), full_matrices=False)
         assert mean == pytest.approx(rows.mean(0), abs=1e-12)
