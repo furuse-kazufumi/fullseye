@@ -609,7 +609,7 @@ def _cross_lines(A, B):
     """Crossing of the total-least-squares lines through the points A and B, or None when they are parallel."""
     def line(Q):
         c = Q.mean(axis=0)
-        _, _, vt = np.linalg.svd(Q - c)
+        _, _, vt = np.linalg.svd(Q - c, full_matrices=False)
         return c, vt[0]
     ca, da = line(A)
     cb, db = line(B)

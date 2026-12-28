@@ -3,11 +3,11 @@ The measured movement of the two ends is the boundary condition; everything betw
 import json
 
 import numpy as np
-from cs_common import M, OUT, rect_path, solve_linear, tube
+from cs_common import DATA, M, OUT, rect_path, solve_linear, tube
 from scipy.interpolate import LinearNDInterpolator
 from scipy.spatial import cKDTree
 
-d = np.genfromtxt("E:/fs_work/data_public/zenodo_11257192/20231116_displacements_raw.csv", delimiter=",", skip_header=1)
+d = np.genfromtxt(DATA / "zenodo_11257192/20231116_displacements_raw.csv", delimiter=",", skip_header=1)
 P, U = d[:, :2] - [40, 10], d[:, 2:]
 tree = cKDTree(P)
 j = tree.query(P, k=13)[1][:, 1:]

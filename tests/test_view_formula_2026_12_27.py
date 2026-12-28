@@ -268,10 +268,11 @@ def test_the_window_from_python_the_command_line_and_mcp(desk, ai, tmp_path):
     assert "mc" not in str(caught.value)
     # 名前を text で渡しても、外のファイルは開かない。Windows の名前は式として読めず断られ、Linux の名前は文字のまま式になる
     try:
-        said = str(ai.call("fullseye_show", kind="formula", text=str(tmp_path / "f.tex")))
+        shown = ai.call("fullseye_show", kind="formula", text=str(tmp_path / "f.tex"))[0]["structuredContent"]
+        said = next(w["data"] for w in shown["windows"] if w["window"] == shown["window"])
     except ValueError as refused:
         said = str(refused)
-    assert "mc" not in said.replace(str(tmp_path), "") and "m c^" not in said
+    assert "E =" not in said and "mc" not in said and "m c" not in said
 
 
 def test_the_viewer_starts_without_the_parts_for_formulas():

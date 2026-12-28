@@ -7,6 +7,7 @@ import numpy as np
 sys.path.insert(0, "tests")
 import cadstress as C          # noqa: E402
 import test_cadstress as t     # noqa: E402
+from cs_common import OUT       # noqa: E402
 
 
 def show(name, exact, comp, *a, **k):
@@ -24,7 +25,7 @@ def show(name, exact, comp, *a, **k):
 
 al = dict(young_mpa=70e3, poisson=0.33, supports=t.SLIDE, loads=t.PULL, read_at_mm=[(0, 5, 0)])
 show("hole", 324.824, 0, t.PLATE, **al)
-d = np.load("E:/fs_work/release138/stress/step1/step/plate_mm_0.01.npz")          # triangles as they come from a STEP file
+d = np.load(OUT / "step/plate_mm_0.01.npz")          # triangles as they come from a STEP file
 V, F = d["V"] * 1000, d["F"]
 z = [{"where": lambda P: (P[:, 2] < 1e-6) & (abs(P[:, 0]) > 49), "move_mm": (None, None, 0)}]
 show("hole, solid", 324.824, 0, (V, F), **dict(al, supports=t.SLIDE + z, poisson=0.0), method="solid")

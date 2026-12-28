@@ -171,10 +171,13 @@ _CHOICE_SOURCES = {
     ("reservoir_states", "nonlinearity"): ("conngraph", "NONLINEARITIES"),
     ("reservoir_encode", "nonlinearity"): ("conngraph", "NONLINEARITIES"),
     ("graph_adjacency_image", "order"): ("conngraph", "ADJACENCY_ORDERS"),
+    ("illuminant_estimate", "method"): ("colorconstancy", "_METHODS"),
+    ("soft_material", "kind"): ("softbody", "_KINDS"),
 }
 
 #: **手書きの列挙**(モジュール定数が無いもの)。docstring に列挙されている値を写した。
 _CHOICE_LITERAL = {
+    ("stress_from_strain", "mode"): ("plane_stress", "plane_strain"),
     ("points_in_polygon", "rule"): ("evenodd", "winding"),
     ("polygon_select_at", "rule"): ("evenodd", "winding"),
     ("polygon_select_in", "rule"): ("evenodd", "winding"),
@@ -611,7 +614,16 @@ _TEXT_PARAM_KINDS = {
     **{("frame_lookup", name): "text" for name in ("of", "seen_from")},
     **{("frame_from_marks", name): "text" for name in ("uv_order", "of", "seen_from", "unit")},
     **{("frame_hand_eye", name): "text" for name in ("camera", "mounted_on", "unit")},
-    ("arm_clearance", "mounted"): "text_or_list",
+    **{(op, "mounted"): "text_or_list" for op in ("arm_clearance", "arm_motion_clearance", "arm_free_path", "arm_reach")},
+    ("arm_attach", "touch"): "text_or_list",
+    ("arm_reach", "where"): "text",
+    ("cable_properties", "source"): "text",
+    ("soft_material", "source"): "text",
+    ("drift_audit_check", "last_hash"): "text",
+    ("drift_monitor", "at"): "text_or_number",
+    ("drift_monitor", "audit_prev"): "text",
+    **{("formula_image", name): "text_or_list" for name in ("color", "background")},
+    **{("object_learn", name): "text_or_list" for name in ("part", "taken")},
     ("text_strokes", "font_path"): "text",
     **{("lens_file_drawing", name): "text" for name in ("source", "title", "path")},
 }

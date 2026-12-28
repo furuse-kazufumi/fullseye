@@ -1,5 +1,6 @@
 """Shared parts of the CAD-stress trial (step 1): outlines, reference solutions, stress read-outs, peak memory.  mm, N, MPa."""
 import ctypes
+import os
 import sys
 from pathlib import Path
 
@@ -9,7 +10,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import softbody as S                                   # noqa: E402
 import softmesh as M                                   # noqa: E402
 
-OUT = Path("E:/fs_work/release138/stress/step1")
+OUT = Path(os.environ.get("CAD_STRESS_OUT", "out/cad_stress"))          # results
+DATA = Path(os.environ.get("CAD_STRESS_DATA", "out/cad_stress_data"))   # downloaded measurements
 
 
 def peak_mb():
