@@ -184,7 +184,8 @@ def _K(cam_par, op="camera"):
         fy = _finite_scalar(cam_par["fy"], "cam_par['fy']", op, positive=True)
         cx = _finite_scalar(cam_par["cx"], "cam_par['cx']", op)
         cy = _finite_scalar(cam_par["cy"], "cam_par['cy']", op)
-        return np.array([[fx, 0, cx], [0, fy, cy], [0, 0, 1.0]])
+        skew = _finite_scalar(cam_par["skew"], "cam_par['skew']", op) if "skew" in cam_par else 0.0
+        return np.array([[fx, skew, cx], [0, fy, cy], [0, 0, 1.0]])
     K = _finite_array(cam_par, "cam_par", op)
     if K.shape != (3, 3):
         raise ValueError("%s: cam_par must be a dict {fx, fy, cx, cy} or a 3x3 K, got shape %r"
@@ -193,7 +194,10 @@ def _K(cam_par, op="camera"):
 
 
 def project_3d_point(points_3d, cam_par, pose=None):
-    """3D 点をカメラへ透視投影し画素 (row, col) を返す(project_3d_point)。"""
+    """3D 点をカメラへ透視投影し画素 (row, col) を返す(project_3d_point)。
+
+    校正表の ``skew`` を使う。省略時は 0。 / Calibration tables can supply ``skew``, which defaults to zero.
+    """
     op = "project_3d_point"
     P = _finite_array(points_3d, "points_3d", op, cols=3)
     K = _K(cam_par, op)
@@ -343,6 +347,8 @@ def image_points_to_world_plane(cam_par, pose, image_points, scale=1.0):
     返り値は (N,2) の world 座標 × ``scale``。視線が z=0 平面とカメラの**前**で交わらない画素
     (地平線より上など、交点がカメラの後ろ)は平面上の点を見ていないので、その行は ``nan``。
     視線が平面と平行な画素は ``ValueError``。
+
+    校正表の ``skew`` を使う。省略時は 0。 / Calibration tables can supply ``skew``, which defaults to zero.
 
     ★2026-11-05(敵対的検証 geometry、未再現の疑いを確認): 以前は交点の係数 lam < 0(カメラの
     後ろ)でも有限の world 点を返していた(深度 −6.7 の点が「見えている点」として返った)。

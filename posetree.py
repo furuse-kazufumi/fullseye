@@ -132,20 +132,20 @@ def _no_negative(C, dust=np.inf):
     return 0.5 * (C + C.T)
 
 
-def _covariance(C, op):
+def _covariance(C, op, *, repair=True):
     C = _numbers(C, (6, 6), "covariance", op)
     # 丸めの屑だけを通す。単精度で持っていた数は、その桁の丸めまで
     dust = 1e-6 if np.array_equal(C, C.astype(np.float32)) else 1e-9
     size = float(np.abs(C).max())
     if float(np.abs(C - C.T).max()) > 1e-6 * size:
         raise ValueError("%s: covariance must be symmetric" % op)
-    C = 0.5 * (C + C.T)
-    least = _least_variance(C)[0]
+    symmetric = 0.5 * (C + C.T)
+    least = _least_variance(symmetric)[0]
     if least < -dust:
         raise ValueError("%s: covariance has a negative variance in some direction (%.3g, when every axis is scaled to 1), "
                          "so no error can have it. If the numbers were rounded for printing, give all their digits"
                          % (op, least))
-    return _no_negative(C)
+    return _no_negative(symmetric) if repair else C
 
 
 def _euler_args(order, angle_unit, op):
@@ -294,10 +294,26 @@ def frame_pose(value, *, of=None, seen_from=None, layout=None, unit=None, quater
             "covariance": C, "time": time}
 
 
+def _pose_values(p, op):
+    """保存表の数値を検査して配列に戻す / Restore and validate arrays from a saved table."""
+    T, C = p["matrix"], p["covariance"]
+    if type(T) is list:
+        T = _numbers(T, (4, 4), "matrix", op)
+        if not np.array_equal(T[3], [0.0, 0.0, 0.0, 1.0]):
+            raise ValueError("%s: the last row of the matrix must be 0 0 0 1" % op)
+        _rotation(T[:3, :3], 1e-9, op)
+    if type(C) is list:
+        C = _covariance(C, op, repair=False)
+    return T, C
+
+
 def _check_pose(p, op):
     if not isinstance(p, dict) or p.get("kind") != "frame_pose":
         raise ValueError("%s: needs poses made by frame_pose (they say their frames, layout and unit), got %s"
                          % (op, type(p).__name__))
+    if type(p["matrix"]) is list or type(p["covariance"]) is list:
+        T, C = _pose_values(p, op)
+        return {**p, "matrix": T, "covariance": C}
     return p
 
 
@@ -320,6 +336,7 @@ def frame_pose_as(pose, layout=None, *, unit=None, quaternion=None, order=None, 
 
     ``frame_pose`` の逆。``layout``・``unit``・``quaternion``・``order``・``angle_unit`` の意味も同じで、要る物は必ず言う。
     返り値は ``"matrix"`` が (4,4)、``"rotation_translation"`` が ``(R, t)``、ほかは 6 か 7 個の数。
+    保存した姿勢表も可。 / Accepts pose tables restored by ``load_json``.
 
     四元数は w ≥ 0 の側で返す。角 3 つの書き方では、真ん中の角が特異な所(``xyz`` なら ±90°)だと残りの 2 つが決まらないので断る。
     断るのは特異な所から 5e-7 rad(0.00003°)以内だけ: 単精度の丸めでもそれだけずれるので、残りの 2 つは丸めを読んだ数になる。
@@ -450,6 +467,7 @@ def frame_tree(poses, *, unit=None, root=None, max_gap=None, on_mismatch="refuse
 
     ``poses``: :func:`frame_pose` で作った姿勢の並び。``unit``: 木の長さの単位(省けない。姿勢ごとの単位から直す)。
     向きはどちらで渡してもよい(「カメラを手先から」と「手先をカメラから」は同じつなぎ)。
+    保存した姿勢表も可。 / Accepts pose tables restored by ``load_json``.
 
     **動く座標**は、同じ組を ``time`` つきで 2 つ以上渡す。時刻は組ごとに全部違う事。その時は ``root``(動かない座標の名前、
     例 ``"base"``)も必ず言う。時刻の間は、``root`` に近い方の座標から見た遠い方の座標の、位置を直線・回転を球面で補間する。
@@ -575,7 +593,7 @@ def _at(link, time, max_gap, op):
     """つなぎの、時刻 time での姿勢と共分散と、補間した間隔 [秒](補間していなければ ``None``)。"""
     s = link["samples"]
     if s[0]["time"] is None:
-        return s[0]["matrix"], s[0]["covariance"], None
+        return (*_pose_values(s[0], op), None)
     pair = "%r seen from %r" % (link["of"], link["seen_from"])
     if time is None:
         raise ValueError("%s: %s moves (it has times), so say the time" % (op, pair))
@@ -586,22 +604,24 @@ def _at(link, time, max_gap, op):
                          % (op, pair, float(times[0]), float(times[-1]), time, far))
     j = int(np.searchsorted(times, time))
     if times[j] == time:
-        return s[j]["matrix"], s[j]["covariance"], None
+        return (*_pose_values(s[j], op), None)
     a, b, gap = s[j - 1], s[j], float(times[j] - times[j - 1])
     if max_gap is not None and gap > max_gap:
         raise ValueError("%s: %s has no pose between %r and %r s; the gap of %.6g s is longer than max_gap %.6g s"
                          % (op, pair, a["time"], b["time"], gap, max_gap))
     u = (time - a["time"]) / gap
-    pairR = Rotation.from_matrix(np.stack([a["matrix"][:3, :3], b["matrix"][:3, :3]]))
+    A, CA = _pose_values(a, op)
+    B, CB = _pose_values(b, op)
+    pairR = Rotation.from_matrix(np.stack([A[:3, :3], B[:3, :3]]))
     if (pairR[0].inv() * pairR[1]).magnitude() > np.pi - 1e-6:
         raise ValueError("%s: %s turns by 180 deg between %r and %r s, so the way round is not determined; "
                          "give poses closer in time" % (op, pair, a["time"], b["time"]))
     R = Slerp([0.0, 1.0], pairR)(u).as_matrix()
-    T = _rigid(R, (1 - u) * a["matrix"][:3, 3] + u * b["matrix"][:3, 3])
+    T = _rigid(R, (1 - u) * A[:3, 3] + u * B[:3, 3])
     # 前後の誤差が独立か同じかは分からない。同じ(一番大きい)場合の値を使う
-    if a["covariance"] is None or b["covariance"] is None:
+    if CA is None or CB is None:
         return T, None, gap
-    return T, (1 - u) * a["covariance"] + u * b["covariance"], gap
+    return T, (1 - u) * CA + u * CB, gap
 
 
 def _sizes(C):
@@ -614,6 +634,7 @@ def frame_lookup(tree, of=None, seen_from=None, time=None):
 
     ``time`` [秒]: 道に動く座標がある時は必ず言う。時刻の間は、木の ``root`` に近い方の座標から見て、位置は直線、
     回転は球面で補間する。範囲の外は断る(推し量らない)。
+    保存した木の表も可。 / Accepts trees restored by ``load_json``.
 
     返り値は :func:`frame_pose` と同じ辞書(そのまま別の木に入れられる)に、次を足した物:
 

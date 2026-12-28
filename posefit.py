@@ -462,6 +462,7 @@ def frame_hand_eye(hands, boards, *, camera=None, mounted_on=None, unit=None, ti
 
     ``hands``: 腕の姿勢の並び(手先と台の間)。``boards``: 同じ時に撮った校正板の姿勢の並び(板とカメラの間)。どちらも
     :func:`frame_pose` で作った物で、向きと単位は姿勢が自分で言うので、逆向きで渡してもよい。i 番目どうしが同じ時刻。
+    保存した姿勢表も可。 / Accepts pose tables restored by ``load_json``.
 
     ほかの道具の名前との対応(``frame_pose`` に付ける札):
 

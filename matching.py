@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
+from arrayform import float_array_unmasked
 from lazy_optional import lazy_module
 
 signal = lazy_module("scipy.signal")
@@ -127,9 +128,26 @@ def _ncc_exact_windows(out, img, t0, coordinates, h, w, *, local_scale=False):
         out[block[:, 0], block[:, 1]] = values
 
 
+def _ncc_model_arrays(model):
+    """NCC の保存表を配列へ戻す / Restore an NCC model from a saved table."""
+    t, t0 = model["template"], model["t0n"]
+    if isinstance(t, np.ndarray) and isinstance(t0, np.ndarray):
+        return model
+    t = float_array_unmasked(t, "NCC model template")
+    t0 = float_array_unmasked(t0, "NCC model t0n")
+    if t.ndim != 2 or not t.size or t.shape != tuple(model.get("shape", t.shape)):
+        raise ValueError("NCC model: template must be a non-empty 2-D array matching the model shape")
+    if t0.shape != t.shape:
+        raise ValueError("NCC model: t0n must have the same shape as template")
+    norm = float(model["norm"])
+    if not np.isfinite(norm) or norm < 0:
+        raise ValueError("NCC model: norm must be finite and non-negative")
+    return {**model, "template": t, "t0n": t0}
+
+
 def _ncc_unstable_count(t_or_model, img):
     """Return ``(flagged, total)`` for the private exact-window fallback."""
-    t = t_or_model["template"] if isinstance(t_or_model, dict) else _f(t_or_model)
+    t = _ncc_model_arrays(t_or_model)["template"] if isinstance(t_or_model, dict) else _f(t_or_model)
     image = _f(img)
     h, w = t.shape
     if image.shape[0] < h or image.shape[1] < w:
@@ -172,6 +190,7 @@ def _ncc_map(t_or_model, img):
     .024399/.024519/.024618/.024896/.024467/.025211/.025145.
     """
     if isinstance(t_or_model, dict):
+        t_or_model = _ncc_model_arrays(t_or_model)
         t = t_or_model["template"]
         t0 = t_or_model["t0n"]
         tn = float(t_or_model["norm"])
@@ -254,6 +273,8 @@ def create_ncc_model(template) -> dict:
         ``t0n`` が全ゼロとなり、すべての窓にスコア0を返す。
 
     空の入力(``template`` が 0 要素)は ValueError。
+    ``dtype`` は元画像の型の文字列で、JSON 保存に対応する。
+    / The source ``dtype`` is a NumPy dtype string that can be saved as JSON.
 
     Raises:
         FsValueError: ``template`` が NaN または無限大を含む場合。
@@ -285,7 +306,7 @@ def create_ncc_model(template) -> dict:
         "constant": constant,
         "shape": t.shape,
         "origin": (t.shape[0] // 2, t.shape[1] // 2),
-        "dtype": source.dtype,
+        "dtype": source.dtype.str,
         "version": version,
     }
 
@@ -371,6 +392,7 @@ def find_ncc_model(model, image, min_score: float = 0.5, *, num_matches=1,
 
     Args:
         model: ``create_ncc_model`` の結果、または2次元テンプレート。
+            保存モデルも可。 / Model tables restored by ``load_json`` are supported.
         image: 探索対象の有限値2次元画像。最大値と最小値が等しい窓は
             スコア0。有限の非定数窓は倍率によらず自己一致が1（誤差
             1e-12以下）となり、``1e-200`` と ``1e200`` の混在も含む。
@@ -402,7 +424,11 @@ def find_ncc_model(model, image, min_score: float = 0.5, *, num_matches=1,
         raise ValueError("max_overlap must be between 0 and 1")
     if subpixel not in {"none", "interpolation"}:
         raise ValueError("subpixel must be 'none' or 'interpolation'")
-    t = model["template"] if isinstance(model, dict) else _f(model)
+    if isinstance(model, dict):
+        model = _ncc_model_arrays(model)
+        t = model["template"]
+    else:
+        t = _f(model)
     m = _ncc_map(model if isinstance(model, dict) else t, image)
     if m.size == 0:
         return {"row": -1, "col": -1, "column": -1, "score": 0.0,

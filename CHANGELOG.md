@@ -75,6 +75,12 @@ To keep a surface, save its arrays.
   extracting features. The error gives a smaller `n_dims`, a larger stride, or
   `pool="global"` when a shared distribution suits the images.
 
+### Changed defaults: taught shapes, calibration tables and matching
+
+- Shape search reports the transformed reference point after `set_shape_model_origin`. The result can have fractional row and column coordinates.
+- Point projection and plane back-projection apply nonzero `skew` from calibration tables, including tables restored from JSON.
+- NCC models store source `dtype` as a string accepted by `numpy.dtype`, including its byte order.
+
 ### New: rolling shutter (rows read one after another) taken out of pictures of moving parts
 
 Four functions in the calibration ledger, category `rolling_shutter`, module `rollingshutter`, numpy only. Row `r` is read at
@@ -194,6 +200,15 @@ beside the outline can be taken for the edge. Where the print in an overlap is f
   blocks. Dense global models can fit more patches within the working-memory
   limit. Fit parameters and scores agree bit for bit with the previous calculation
   in the dense-image comparisons.
+
+### Fixed: distant coordinates, and tables read back from JSON
+
+- Point-to-plane ICP and its gated variant fit distant clouds in local coordinates and return the transform in the original frames.
+- `solve_pnp` normalizes distant object coordinates before initialization and refinement and maps the pose back to the requested origin.
+- Monocular and stereo LM calibration fit boards with distant coordinate origins and return the board poses in the supplied frame.
+- Frame layout conversion, pose trees, lookup, and hand-eye calibration accept pose and covariance arrays restored from JSON tables.
+- Shape matching, model inspection, and deformable matching can reuse model tables restored from JSON.
+- NCC searches can reuse model tables restored from JSON, preserving scores and candidate order.
 
 ## 1.3.8 — 2026-12-29
 
