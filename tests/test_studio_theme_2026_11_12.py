@@ -237,3 +237,31 @@ def test_broken_or_all_hidden_layout_goes_back_to_default(win):
     QtWidgets.QApplication.processEvents()
     assert studio.dock_layout_usable(win)
     assert win.restoreState(hidden) and not studio.dock_layout_usable(win)   # what the startup guard catches
+
+
+@pytest.mark.parametrize("name", studio_theme.THEMES)
+def test_an_empty_check_box_is_seen(name):
+    """Until 2026-12-28 nothing at all was drawn for a box that is off: only its words stood there."""
+    QtWidgets = pytest.importorskip("PySide6.QtWidgets")
+    from PySide6 import QtCore, QtGui
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    whole = QtWidgets.QWidget()
+    whole.setStyleSheet(studio_theme.build_qss(name))
+    lay, boxes = QtWidgets.QVBoxLayout(whole), []
+    for on in (True, False):
+        boxes.append(QtWidgets.QCheckBox("x"))
+        boxes[-1].setEnabled(on)
+        lay.addWidget(boxes[-1])
+    rows = QtWidgets.QListWidget()
+    QtWidgets.QListWidgetItem("x", rows).setCheckState(QtCore.Qt.CheckState.Unchecked)
+    lay.addWidget(rows)
+    whole.resize(200, 160)
+    whole.ensurePolished()
+    lay.activate()
+    light = QtGui.QColor.lightness
+    for widget, least in ((boxes[0], 60), (boxes[1], 20), (rows.viewport(), 60)):
+        picture = widget.grab().toImage()
+        seen = [light(picture.pixelColor(x, y)) for x in range(17) for y in range(3, min(17, picture.height()))]
+        assert max(seen) - min(seen) >= least, (name, widget)
+    whole.deleteLater()
+    app.processEvents()

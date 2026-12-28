@@ -30,7 +30,7 @@ def test_every_window_has_the_same_first_button_and_a_complete_menu(person, kind
     assert missing == [] and depth <= 2
     parts = person.does(OPEN)
     names = [name for name, _ in parts]
-    assert "Copy and save" in names and names[-2:] == ["Window", "What you can do"]
+    assert "Copy and save" in names and names[-3:] == ["Window", "What you can do", "Ask an AI…"]
     assert "Close" in dict(parts)["Window"] and all(inside is None or inside for _, inside in parts)
     assert ("Select" in names) == (kind in ("features", "picture"))                         # nothing that this window cannot do
     if kind == "features":

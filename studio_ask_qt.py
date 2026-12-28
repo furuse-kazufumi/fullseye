@@ -100,6 +100,10 @@ S_NOTE_PASTED_CUT = ("The pasted text is long: only its first %d characters are 
                      "it was cut.")
 S_NOTE_PATHS = ("Local file paths were reduced to the file name (written as <…>/name). "
                 "Folder names and user names are not handed over.")
+S_NOTE_NAMES = "File names were taken out as well (written as <…>/file). Tick the box above to hand them over."
+S_NOTE_PROGRAM_NAMES = "Names of variables and files, and comments in it, go in as they are."
+S_NAMES = "Also hand over the names"
+S_NAMES_TIP = "File names in the text of the error. They may contain the name of a person or a customer"
 S_NEED_QUESTION = "Write your question first."
 S_NEED_PROGRAM = "The Program is empty."
 S_CONTEXT_READ_FAILED = "Could not read the context for this consultation: %s"
@@ -116,7 +120,7 @@ UI_STRINGS = (S_TITLE, S_LEAD, S_ABOUT, S_KIND_GENERAL, S_KIND_OP, S_KIND_OP_PIN
               S_QUESTION, S_Q_PH_GENERAL, S_Q_PH_DEFAULT, S_Q_TIP, S_SERVICE, S_SERVICE_TIP, S_PREVIEW,
               S_PREVIEW_TIP, S_COPY, S_COPY_TIP, S_OPEN, S_OPEN_TIP, S_OPEN_PASTE, S_OPEN_PASTE_TIP, S_CLOSE,
               S_CLOSE_TIP, S_NOTE, S_NOTE_PASTE, S_NOTE_PROGRAM, S_NOTE_PROGRAM_CUT, S_NOTE_PASTED_CUT,
-              S_NOTE_PATHS, S_NEED_QUESTION, S_NEED_PROGRAM, S_CONTEXT_READ_FAILED, S_COPIED, S_OPENED, S_OPENED_PASTE, S_OPEN_FAILED,
+              S_NOTE_PATHS, S_NOTE_NAMES, S_NOTE_PROGRAM_NAMES, S_NAMES, S_NAMES_TIP, S_NEED_QUESTION, S_NEED_PROGRAM, S_CONTEXT_READ_FAILED, S_COPIED, S_OPENED, S_OPENED_PASTE, S_OPEN_FAILED,
               S_OPEN_FAILED_PASTE)
 
 #: 設定の鍵: 最後に選んだ AI(次に開いたときの既定)。
@@ -172,6 +176,9 @@ class AskDialog(QtWidgets.QDialog):
     * ``log``((文, 例外) → None。無くてもよい)
     """
 
+    named = ("error",)                                          # 名前の欄を出す文脈
+    kinds = ask.KINDS                                           # 選べる文脈(結果の窓の側は、自分の物に替える)
+
     def __init__(self, parent, ctx):
         super().__init__(parent)
         self.setModal(False)                                    # 本体を止めない(開いたまま op を選び直せる)
@@ -198,7 +205,7 @@ class AskDialog(QtWidgets.QDialog):
         self.kind_box = QtWidgets.QComboBox()
         self.kind_box.setSizeAdjustPolicy(QtWidgets.QComboBox.AdjustToMinimumContentsLengthWithIcon)
         self.kind_box.setMinimumContentsLength(24)              # 選択肢にエラーの文の先頭が入っても、窓を押し広げない
-        for kind in ask.KINDS:
+        for kind in self.kinds:
             self.kind_box.addItem("", kind)
         self.kind_label.setBuddy(self.kind_box)
         self.btn_reread = QtWidgets.QPushButton()
@@ -223,6 +230,10 @@ class AskDialog(QtWidgets.QDialog):
         row.addStretch(1)
         form.addRow(self.service_label, row)
         lay.addLayout(form)
+        self.with_names = QtWidgets.QCheckBox()                 # 名前(エラーの文の中のファイル名)も渡すか。開くたびに外れる
+        self.boxes = QtWidgets.QHBoxLayout()
+        self.boxes.addWidget(self.with_names); self.boxes.addStretch(1)
+        lay.addLayout(self.boxes)
         self.stale = QtWidgets.QLabel(); self.stale.setWordWrap(True)      # 本体の側が変わった、の 1 行(ふだんは出ない)
         self.stale.setTextFormat(QtCore.Qt.PlainText)
         self.stale.setVisible(False)
@@ -262,6 +273,7 @@ class AskDialog(QtWidgets.QDialog):
         self.service_buttons.get(want, self.service_buttons[ask.SERVICES[0][0]]).setChecked(True)
 
         self.kind_box.currentIndexChanged.connect(self._on_kind_changed)
+        self.with_names.toggled.connect(lambda _on: self._on_names())
         self.question.textChanged.connect(lambda _t: self._update_preview())
         self.service_group.buttonToggled.connect(self._on_service_toggled)
         self.btn_reread.clicked.connect(self.refresh)
@@ -274,7 +286,7 @@ class AskDialog(QtWidgets.QDialog):
     # 読み取り用の口(試験・Studio)                                          #
     # ------------------------------------------------------------------ #
     def kind(self) -> str:
-        return self.kind_box.currentData() or ask.KINDS[0]
+        return self.kind_box.currentData() or self.kinds[0]
 
     def service(self) -> str:
         for key, b in self.service_buttons.items():
@@ -306,6 +318,9 @@ class AskDialog(QtWidgets.QDialog):
         入口が指した物で、次に開くか「読み直す」まで、それをそのまま使う(渡さなければ、選んでいる op・いまのエラーを
         Studio に聞く)。開くたびに、Studio から読み直す。"""
         self._pinned = {"op": op or None, "error": dict(error) if error else None}
+        blocked = self.with_names.blockSignals(True)             # 名前は、この質問で選んだ時だけ
+        self.with_names.setChecked(False)
+        self.with_names.blockSignals(blocked)
         self._read(kind)
         self._say("")
         self.show(); self.raise_(); self.activateWindow()
@@ -326,6 +341,7 @@ class AskDialog(QtWidgets.QDialog):
         self.kind_label.setText(tr(S_ABOUT))
         self.kind_box.setToolTip(tr(S_KIND_TIP))
         self.btn_reread.setText(tr(S_REREAD)); self.btn_reread.setToolTip(tr(S_REREAD_TIP))
+        self.with_names.setText(tr(S_NAMES)); self.with_names.setToolTip(tr(S_NAMES_TIP))
         self.stale.setText("⚠ " + tr(S_STALE))
         self.question_label.setText(tr(S_QUESTION))
         self.question.setToolTip(tr(S_Q_TIP) % ask.QUESTION_MAX)
@@ -431,7 +447,7 @@ class AskDialog(QtWidgets.QDialog):
         self._found["op"] = self._pinned["op"] or self._call("selected_op") or None
         self._found["error"] = self._error_of(self._pinned["error"] or self._call("current_error"))
         self._label_kinds()
-        want = kind if kind in ask.KINDS else self.kind()
+        want = kind if kind in self.kinds else self.kind()
         if not self.kind_enabled(want):                          # 選んでいた文脈が無くなった(op の選択を外した …)
             want = "general"
         blocked = self.kind_box.blockSignals(True)               # 選び直しの合図で、もう一度読まない
@@ -516,6 +532,9 @@ class AskDialog(QtWidgets.QDialog):
         self._say("")
         self._read()                                             # 選び直した: その文脈の物を、いまの Studio から読む
 
+    def _on_names(self):
+        self._update_preview()                                   # 読んである文から作り直すだけ(Studio は読まない)
+
     def _on_service_toggled(self, button, checked):
         if not checked:
             return
@@ -530,6 +549,7 @@ class AskDialog(QtWidgets.QDialog):
     def _update_preview(self):
         """下見・注記・ボタンを、読んである貼る文・質問・選んだ AI から作り直す(Studio は読まない)。外へは何も出ない。"""
         tr, kind, name = self._tr, self.kind(), self._service_name()
+        self.with_names.setVisible(kind in self.named)
         self.question.setPlaceholderText(tr(S_Q_PH_GENERAL if kind == "general" else S_Q_PH_DEFAULT))
         why = ""
         failure = self._context_failure
@@ -539,7 +559,8 @@ class AskDialog(QtWidgets.QDialog):
             why = tr(S_CONTEXT_READ_FAILED) % ("%s: %s" % (failure.name, detail))
         else:
             try:
-                self._prompt = ask.build_prompt(kind, self._lang(), self.question.text(), **self._payload)
+                self._prompt = ask.build_prompt(kind, self._lang(), self.question.text(), names=self.with_names.isChecked(),
+                                                **self._payload)
             except ask.AskError as exc:
                 self._prompt = None
                 why = tr(S_NEED_PROGRAM if exc.code == "program" else S_NEED_QUESTION)
@@ -553,10 +574,13 @@ class AskDialog(QtWidgets.QDialog):
         cut = bool(ok and self._prompt.cut)
         if kind == "program":
             notes.append((tr(S_NOTE_PROGRAM_CUT) % ask.PASTE_MAX[kind]) if cut else tr(S_NOTE_PROGRAM))
+            notes.append(tr(S_NOTE_PROGRAM_NAMES))
         elif cut:
             notes.append(tr(S_NOTE_PASTED_CUT) % ask.PASTE_MAX[kind])
         if ok and self._prompt.paths_hidden and kind != "program":
             notes.append(tr(S_NOTE_PATHS))
+        if ok and self._prompt.names_hidden:
+            notes.append(tr(S_NOTE_NAMES))
         self.note.setText("\n".join(notes))
         home = next(h for k, _n, h, _q in ask.SERVICES if k == self.service())
         self.btn_open.setText(tr(S_OPEN_PASTE if paste else S_OPEN) % name)

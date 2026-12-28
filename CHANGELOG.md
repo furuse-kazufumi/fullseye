@@ -5,6 +5,22 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## Unreleased
+
+### Added: charts of a table of numbers (`fullseye.plot`)
+
+- Charts of a table of numbers (rows x columns, a dict of columns, a DataFrame, a `.csv` file): `"bar"` (`stacked=True`, `stacked="percent"`,
+  `horizontal=True`), `"area"`, `"radar"`, `"pie"`, `"treemap"`, `"waterfall"`, `"combo"` (`second=` names the lines on the scale at the right),
+  `"bubble"` (`x=`, `y=`, `value=`), `"heatmap"` and `"contour"` (`levels=`). Bars and areas start at 0. A pie, a tree map or a radar chart with
+  negative values is refused; notes say when a chart is hard to compare (many slices or axes, units that differ, percentages that do not add up
+  to 100). In Office files heat maps, contour lines and tree maps are pictures, and the file says so; the others are real charts.
+- The second review of these charts, too: a heat map shows the outlying cell where cells are smaller than a pixel; contour lines follow the
+  bilinear field of the colours, which change at 0; the area of every bubble is its size (0 and tiny ones get a cross); a row is a row of the
+  data also in a chart with several columns, for `rows_of`, pictures, regions and linked windows (one picture or region per row, not per value).
+- And the third: a heat map says that cells share a pixel when they do in this size of the figure, and a click there gives the value of the
+  colour; a click in a bar of `combo` beside the mark of a line gives the bar; the note of a pie counts the slices that are drawn; a column of
+  a file that has no number, named with `value=`, is a series of gaps.
+
 ## 1.3.11 — 2027-01-01
 
 ### Fixed
@@ -60,6 +76,27 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - **A text that ends in "…" because there was no room shows all of it when the mouse rests on it**: titles, axis names, legends and categories of charts, table cells and headings,
   tabs, the names of the results, the captions of both halves of a video, the line of times and the line at the bottom. A text that is seen in full has no such tooltip any more; width,
   zoom and language are looked at each time. At most ten lines, never read as HTML. (Not yet for the keyboard alone; a screen reader reads the whole bottom line.)
+
+### Changed: "Ask an AI" of Fullseye Studio leaves out file names
+
+- **The text of an error goes into the question without the names of files** (written as <…>/file); they may be those of a person or a customer. "Also hand over the names" puts them in for
+  this one question. Folders and user names are left out as before. The text of the Program is not changed, and the dialog says so.
+
+### Fixed: an empty check box is seen
+
+- **A check box that is off had no box at all**, only its words, in Fullseye Studio and in the result windows, dark and light; in lists and tables the box was hardly seen. It has a frame now.
+
+### Added: the window shows what one can do, at its place
+
+- **The question mark now shows it in the window itself**: a ring or an arrow at the real place, one thing at a time, with a faint drawing of what happens (a rectangle that grows, the
+  range that gets its colour, the line with its profile), "Next", "Back" and "Try it": then the person does it and gets a tick. The list stays one click away, and its rows have
+  "show me". Only what is there now is shown; the drawing follows the size of the window, stands still when the system is asked for less movement, and never changes data, choices or
+  saved pictures. Esc, or a click outside of the window, ends it. A small window shows the words alone.
+- **"Ask an AI…" in the menu and the list of every result window**: the dialog of Fullseye Studio with this window as the subject. The question carries the kind of window, the size of
+  what it shows, the names of the columns, the operator and what one can do there. Values, and the names of the window and the file (they may be those of a person), go in only when the
+  person ticks their box, which every opening clears; the picture itself never does. Opening the dialog sends and
+  copies nothing, and the text that is shown is the text that is handed over.
+- **Shift or Ctrl held down over a picture says what a drag does now**, with the shape of the mouse and a short word.
 
 ### Fixed: the new tools of the windows, after an audit
 

@@ -523,6 +523,10 @@ def pane_class(QtWidgets, QtGui, QtCore):
             texts = ["%d" % v if self.array.dtype.kind in "ui" else "%.5g" % float(v) for v in values]
             return texts[0] if len(texts) == 1 else "(" + ", ".join(texts) + ")"
 
+    def app_keys():
+        """The keys that are down now: the event of Shift itself does not have it yet, or still has it."""
+        return QtWidgets.QApplication.queryKeyboardModifiers()
+
     class RasterCanvas(QtWidgets.QGraphicsView):
         """The drawing area. Wheel: zoom at the mouse; drag: move; double click: whole picture."""
 
@@ -795,6 +799,26 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 self.viewport().setCursor(Qt.CursorShape.CrossCursor) if what else self.viewport().unsetCursor()
                 self.arming.emit()
 
+        held = None                                              # what a drag would do because of the key that is down: "area", "line"
+
+        def hold(self, keys):
+            """Shift or Ctrl is down over the picture: the shape of the mouse and a short word say what a drag does now."""
+            shift, ctrl = keys & Qt.KeyboardModifier.ShiftModifier, keys & Qt.KeyboardModifier.ControlModifier
+            what = None if self.arm or self._press is not None or not self.viewport().underMouse() or self.picture is None else (
+                "area" if shift and not ctrl else "line" if ctrl and not shift and getattr(self.parent(), "lined", False) else None)
+            if what != self.held:
+                self.held = what
+                self.viewport().setCursor(Qt.CursorShape.CrossCursor) if what or self.arm else self.viewport().unsetCursor()
+                if what:
+                    import fullseye_view_guide as guide
+                    QtWidgets.QToolTip.showText(QtGui.QCursor.pos(), "%s: %s" % (guide.word("drag"), guide.word(what)), self.viewport())
+                else:
+                    QtWidgets.QToolTip.hideText()
+
+        def keyReleaseEvent(self, event):
+            self.hold(app_keys())
+            super().keyReleaseEvent(event)
+
         def on_mark(self, position):
             """Is this position of the viewport on the cross of the marked point? Then a click takes the mark away."""
             if self.mark is None or len(self.mark) != 2:
@@ -825,6 +849,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 self.point_at(event.position().toPoint())
                 return
             super().mouseMoveEvent(event)
+            if self._press is None:
+                self.hold(event.modifiers())
             if self._press is not None and event.buttons() & Qt.MouseButton.LeftButton and self.larger():
                 self._dragged = self._dragged or (event.position().toPoint() - self._press).manhattanLength() > 4
             self.point_at(event.position().toPoint())
@@ -837,6 +863,9 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         def leaveEvent(self, event):
             super().leaveEvent(event)
+            if self.held:
+                self.held = None
+                self.viewport().unsetCursor()
             self._at = None
             self._find()
             self.view_changed.emit()
@@ -850,6 +879,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
             return super().viewportEvent(event)
 
         def keyPressEvent(self, event):
+            if event.key() in (Qt.Key.Key_Shift, Qt.Key.Key_Control):
+                self.hold(app_keys())
             if self.layer is not None and self.layer.key(event):
                 event.accept()
                 return

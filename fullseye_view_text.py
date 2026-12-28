@@ -1794,6 +1794,11 @@ _NO_VALUE = frozenset(("", "nan", "n/a", "na", "#n/a", "none", "null", "-", "--"
                        "ol", "o.l.", "burnout", "burn out", "invalid", "error", "err", "#div/0!", "#value!", "#num!", "missing", "no data"))
 
 
+def _is_no_value(text):
+    """Is it a word that stands where a number is missing (``#N/A``, ``OVER``), or nothing?"""
+    return text.strip().lower() in _NO_VALUE
+
+
 def _instrument(lines, separator=None):
     """A file as loggers and measuring instruments write it: lines about the device, the names, often the units, then numbers.
 
