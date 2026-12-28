@@ -247,3 +247,17 @@ def test_a_part_cut_by_the_edge_of_the_picture_is_refused(op):
         else:
             with pytest.raises(ValueError, match="edge of the picture"):
                 good_shape_outline(cs)
+
+
+# ---- many points --------------------------------------------------------------------------------------------------------------------
+@pytest.mark.parametrize("n, k", [(20, 3), (31, 0)])
+def test_the_quick_way_for_many_points_gives_the_same_components(n, k):
+    import goodshape
+    rng = np.random.default_rng(n)
+    flat = rng.normal(0, 0.1, (n, 1200)) + rng.normal(0, 1, (n, 4)) @ rng.normal(0, 1, (4, 1200))
+    for i, (mean, comps, var) in enumerate(goodshape._pca_without(flat, k, {})):
+        rows = np.delete(flat, i, axis=0)
+        _, s, vt = np.linalg.svd(rows - rows.mean(0), full_matrices=False)
+        assert mean == pytest.approx(rows.mean(0), abs=1e-12)
+        assert var[:k] == pytest.approx(s[:k] ** 2 / (n - 2), rel=1e-9)
+        assert np.abs(np.sum(comps * vt[:k], axis=1)) == pytest.approx(np.ones(k), rel=1e-9)

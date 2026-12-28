@@ -108,14 +108,43 @@ def _floor(x):
 def _pca(flat, k):
     mean = flat.mean(0)
     n, m = flat.shape
-    if m > 1000 and m > 4 * n:                                                      # many points: from the products of the parts
+    if _wide(flat):
         z = flat - mean
-        ev, u = np.linalg.eigh(z @ z.T)
-        ev, u = np.maximum(ev[::-1], 0.0), u[:, ::-1][:, :min(k, n)]
-        q, r = np.linalg.qr(z.T @ u)
-        return mean, (q * np.where(np.diag(r) < 0, -1.0, 1.0)).T, (ev / max(n - 1, 1))[:k]
+        return _pca_products(z, z @ z.T, mean, k)[:3]
     _, s, vt = np.linalg.svd(flat - mean, full_matrices=False)
     return mean, vt[:k], (s ** 2 / max(flat.shape[0] - 1, 1))[:k]
+
+
+def _wide(flat):
+    return flat.shape[1] > 1000 and flat.shape[1] > 4 * flat.shape[0]
+
+
+def _pca_products(z, gram, mean, k, known=None):
+    """Principal components of many points and few parts *z*, from the products of the parts."""
+    if known is None or known[1].shape[1] < k:
+        ev, u = np.linalg.eigh(gram)
+        known = np.maximum(ev[::-1], 0.0), u[:, ::-1][:, :max(k, 30)].copy()
+    ev, u = known[0], known[1][:, :k]
+    q, r = np.linalg.qr(z.T @ (u - u.mean(0)))
+    return mean, (q * np.where(np.diag(r) < 0, -1.0, 1.0)).T, (ev / max(len(z) - 1, 1))[:k], known
+
+
+def _pca_without(flat, k, known):
+    """_pca of all rows but one, for each row. *known*: a dict that keeps what the next call for the same rows needs."""
+    n = len(flat)
+    if not _wide(flat):
+        for i in range(n):
+            yield _pca(np.delete(flat, i, axis=0), k)
+        return
+    middle = flat.mean(0)
+    z = flat - middle
+    gram = z @ z.T
+    for i in range(n):
+        keep = np.delete(np.arange(n), i)
+        g = gram[np.ix_(keep, keep)]
+        side = g.mean(0)
+        *got, known[i] = _pca_products(z[keep], g - side - side[:, None] + side.mean(), middle - z[i] / (n - 1), k, known.get(i))
+        yield got
 
 
 def _betacf(a, b, x):
@@ -214,8 +243,13 @@ def _fit_scores(dev, comps, nrm, w, prior=None):
     A, y = A * sw[:, None], y * sw
     if prior is not None:
         A, y = np.concatenate([A, np.diag(np.sqrt(prior))]), np.concatenate([y, np.zeros(k)])
-    x, *_ = np.linalg.lstsq(A, y, rcond=None)
-    return x
+    return _least_squares(A, y)
+
+
+def _least_squares(A, y):
+    if len(A) > 1000:                                                               # many rows for few unknowns: from the products
+        A, y = A.T @ A, A.T @ y
+    return np.linalg.lstsq(A, y, rcond=None)[0]
 
 
 def _refine_across(yal, target, nrm, w, iters=5):
@@ -230,7 +264,7 @@ def _refine_across(yal, target, nrm, w, iters=5):
         e = np.sum((out[ok] - target[ok]) * nrm[ok], axis=1)
         J = np.column_stack([-p[:, 1] * nrm[ok, 0] + p[:, 0] * nrm[ok, 1], nrm[ok]])
         sw = np.sqrt(w[ok])
-        x, *_ = np.linalg.lstsq(J * sw[:, None], -e * sw, rcond=None)
+        x = _least_squares(J * sw[:, None], -e * sw)
         th = float(x[0])
         R = np.array([[math.cos(th), -math.sin(th)], [math.sin(th), math.cos(th)]])
         out[ok] = (out[ok] - c) @ R.T + c + x[1:]
@@ -244,6 +278,8 @@ def _tail(x, d, nu_max):
     """Scale and degrees of freedom of x = |r|^2 / d for Student rests (maximum likelihood) -> (s2, nu)."""
     x = np.asarray(x, dtype=np.float64).ravel()
     x = x[np.isfinite(x)]
+    if x.size > 50000:                                                              # quantiles say the same, sooner
+        x = np.sort(x)[((np.arange(20000) + 0.5) * x.size / 20000).astype(int)]
     best = (-math.inf, 1.0, float(nu_max))
     for nu in [v for v in (2.0, 2.5, 3.0, 4.0, 5.0, 6.0, 8.0, 10.0, 14.0, 20.0, 30.0, 50.0, 100.0) if v < nu_max] + [nu_max]:
         s2 = max(float(np.median(x)), 1e-300)
@@ -332,7 +368,7 @@ def _lever(b, var, n):
     return 1.0 + 1.0 / n + float(np.sum(b ** 2 / np.maximum(var, 1e-300))) / max(n - 1, 1)
 
 
-def _choose_k(flat, nrm, M, d, kmax):
+def _choose_k(flat, nrm, M, d, kmax, known):
     """Number of components: parts AND stretches of points left out, so that a component counts only if the rest of the
     outline tells where the left-out stretch lies (one standard error rule) -> (k, rms per k)."""
     N = len(flat)
@@ -341,8 +377,7 @@ def _choose_k(flat, nrm, M, d, kmax):
     G = np.zeros((N, 8, kmax, kmax))
     h = np.zeros((N, 8, kmax))
     As, ys = [], []
-    for i in range(N):
-        mean, comps, _ = _pca(np.delete(flat, i, axis=0), kmax)
+    for i, (mean, comps, _) in enumerate(_pca_without(flat, kmax, known)):
         y = (flat[i] - mean).reshape(M, d)
         c = comps.reshape(-1, M, d)
         if nrm is not None:
@@ -350,9 +385,10 @@ def _choose_k(flat, nrm, M, d, kmax):
         else:
             A, v, bl = c.reshape(len(c), -1).T, y.ravel(), np.repeat(blocks, d)
         for g in range(8):
-            use = bl != g
-            G[i, g] = A[use].T @ A[use]
-            h[i, g] = A[use].T @ v[use]
+            out = bl == g
+            G[i, g] = A[out].T @ A[out]
+            h[i, g] = A[out].T @ v[out]
+        G[i], h[i] = A.T @ A - G[i], A.T @ v - h[i]                                 # all but the stretch
         As.append(A)
         ys.append(v)
     err[0] = [np.mean(v ** 2) for v in ys]
@@ -377,9 +413,10 @@ def _learn(x, n_components, kmax, d0, closed):
     nrm = _normals_outline(al.mean(0)) if across else None
     dq = 1 if across else d
     cap = max(0, min(N - 3, N // 2, 30, M * dq // 4))
+    known = {}
     kmax = cap if kmax is None else max(0, min(int(kmax), cap))
     if n_components == "cv":
-        k, cv = _choose_k(flat, nrm, M, d, kmax)
+        k, cv = _choose_k(flat, nrm, M, d, kmax, known)
     else:
         k, cv = int(n_components), np.zeros(0)
         if not 0 <= k <= cap:
@@ -387,8 +424,7 @@ def _learn(x, n_components, kmax, d0, closed):
     widths = tuple(w for w in _WIDTHS if w == 1 or w <= M // 4) if across else (1,)
     meas = np.ones(M, dtype=bool)
     left = []
-    for i in range(N):
-        mean, comps, var = _pca(np.delete(flat, i, axis=0), k)
+    for mean, comps, var in _pca_without(flat, k, known):
         left.append((mean.reshape(M, d), comps.reshape(-1, M, d), var))
     # the good parts have no size smaller than the numbers can tell
     floor = _floor(x)
