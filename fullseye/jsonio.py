@@ -324,6 +324,8 @@ def _jsonable_scalar_tree(v, found):
         return [_jsonable_scalar_tree(x, found) for x in v]
     if isinstance(v, np.ndarray):
         return _jsonable_scalar_tree(v.tolist(), found)
+    if isinstance(v, np.dtype) and v == np.dtype(v.str) and v.metadata is None:
+        return v.str
     if isinstance(v, (np.bool_,)):
         return bool(v)
     if isinstance(v, np.integer):

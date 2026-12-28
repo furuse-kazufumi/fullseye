@@ -79,7 +79,7 @@ To keep a surface, save its arrays.
 
 - Shape search reports the transformed reference point after `set_shape_model_origin`. The result can have fractional row and column coordinates.
 - Point projection and plane back-projection apply nonzero `skew` from calibration tables, including tables restored from JSON.
-- NCC models store source `dtype` as a string accepted by `numpy.dtype`, including its byte order.
+- NCC models expose the source NumPy `dtype`. JSON stores its string representation, including its byte order.
 
 ### Changed defaults: measuring edges, contours, fits and partial matching
 
