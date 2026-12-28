@@ -284,13 +284,14 @@ def pane_class(QtWidgets, QtGui, QtCore):
             pen = QtGui.QPen(QtGui.QColor(studio_theme.colour("annot")), 2)
             pen.setCosmetic(True)
             boxes, font = pane.seen.plot.pictures["arrays"][1], QtGui.QFont(pane.font())
-            for row in pane.seen.rows[:500].tolist():
+            rows = pane.seen.plot.data_rows(pane.seen.rows)
+            for row in rows[:500].tolist():
                 x0, y0, x1, y1 = boxes[row].tolist()
                 gap = 3 / scale
                 painter.setPen(pen)
                 painter.setBrush(Qt.BrushStyle.NoBrush)
                 painter.drawRect(QtCore.QRectF(x0 - gap, y0 - gap, x1 - x0 + 2 * gap, y1 - y0 + 2 * gap))
-                if pane.seen.rows.size <= 40:                    # the number of the point, at the size of the screen
+                if rows.size <= 40:                    # the number of the point, at the size of the screen
                     painter.save()
                     painter.translate(x0 - gap, y0 - gap)
                     painter.scale(1 / scale, 1 / scale)
@@ -348,7 +349,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     x, y = math.floor(spot.x()), math.floor(spot.y())
                     if 0 <= y < labels.shape[0] and 0 <= x < labels.shape[1] and labels[y, x]:
                         more = event.modifiers() & (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier)
-                        self.pane.seen.select([int(labels[y, x]) - 1], "turn" if more else "set")
+                        self.pane.seen.select(self.pane.seen.plot.values_in([int(labels[y, x]) - 1]), "turn" if more else "set")
                         self.pane.changed(static=False)
             return False
 
@@ -359,14 +360,14 @@ def pane_class(QtWidgets, QtGui, QtCore):
             super().__init__(pane)
             self.pane, self.other, self.busy = pane, other, False
             if not self.fits():
-                raise ValueError("the table of that window has %d regions, the chart %d values" % (len(other.model.numbers), pane.seen.plot.values.size))
+                raise ValueError("the table of that window has %d regions, the chart %d values" % (len(other.model.numbers), pane.seen.plot.row_count))
             other.selected.connect(self.told)
             other.destroyed.connect(self.gone)
 
         gone = PictureLink.gone
 
         def fits(self):
-            return self.other.model is not None and self.pane.seen is not None and len(self.other.model.numbers) == self.pane.seen.plot.values.size
+            return self.other.model is not None and self.pane.seen is not None and len(self.other.model.numbers) == self.pane.seen.plot.row_count
 
         def unlink(self):
             if _alive(self.other):
@@ -376,17 +377,20 @@ def pane_class(QtWidgets, QtGui, QtCore):
             if not self.busy and _alive(self.pane) and self.fits():
                 self.busy = True
                 try:
-                    self.pane.seen.select(np.nonzero(np.isin(np.asarray(self.other.model.numbers), numbers))[0])
+                    self.pane.seen.select(self.pane.seen.plot.values_in(np.nonzero(np.isin(np.asarray(self.other.model.numbers), numbers))[0]))
                     self.pane.changed(static=False)
                 finally:
                     self.busy = False
 
         def update(self):
-            if self.busy or not _alive(self.other) or not self.fits() or np.array_equal(np.nonzero(self.other.model.selected)[0], self.pane.seen.rows):
+            if self.busy or not _alive(self.other) or not self.fits():
+                return
+            rows = self.pane.seen.plot.data_rows(self.pane.seen.rows)
+            if np.array_equal(np.nonzero(self.other.model.selected)[0], rows):
                 return
             self.busy = True
             try:
-                self.other._chosen(lambda: self.other.model.select_rows(self.pane.seen.rows.tolist()))
+                self.other._chosen(lambda: self.other.model.select_rows(rows.tolist()))
             finally:
                 self.busy = False
 

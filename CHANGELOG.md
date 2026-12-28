@@ -47,6 +47,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   `"bubble"` (`x=`, `y=`, `value=`), `"heatmap"` and `"contour"` (`levels=`). Bars and areas start at 0. A pie, a tree map or a radar chart with
   negative values is refused; notes say when a chart is hard to compare (many slices or axes, units that differ, percentages that do not add up
   to 100). In Office files heat maps, contour lines and tree maps are pictures, and the file says so; the others are real charts.
+- The second review of these charts, too: a heat map shows the outlying cell where cells are smaller than a pixel; contour lines follow the
+  bilinear field of the colours, which change at 0; the area of every bubble is its size (0 and tiny ones get a cross); a row is a row of the
+  data also in a chart with several columns, for `rows_of`, pictures, regions and linked windows (one picture or region per row, not per value).
 - A window for them: `fullseye.show(fullseye.plot(...))` or `fullseye.show(values, kind="xbar_r")`. A click on a point or a frame around several
   gives the rows of the data. With `images=[...]` (one per row) or `image=` and `regions=` the pictures of those rows stand beside the chart,
   and a click on a region selects its point. `fullseye.plot` was a name that only led to `show`; it now is this function.

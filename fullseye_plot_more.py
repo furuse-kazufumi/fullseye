@@ -18,13 +18,53 @@ OPTIONS = ("series", "x", "y", "second", "stacked", "horizontal", "levels")
 ONLY = {"x": ("bubble", "heatmap", "contour"), "y": ("bubble", "heatmap", "contour"), "second": ("combo",), "stacked": ("bar",), "horizontal": ("bar",),
         "levels": ("contour",), "by": ("bubble",), "series": tuple(k for k in KINDS if k != "bubble")}
 MAX_SERIES, MAX_ROWS = 12, 400
+TINY = 1 / 2500                         # of the largest bubble: its radius is 1/50 of the largest, less than a pixel
 
 
 # --------------------------------------------------------------------------- #
 # what was given
 # --------------------------------------------------------------------------- #
-def _text(v):
-    return " ".join(str(v).split())     # whole: cut names would join two series
+def _one_line(text):
+    """A name as it is drawn. The names themselves stay as they were given: "B" and " B" are two."""
+    return " ".join(text.split())
+
+
+def _plain(v):
+    """A number for a name: short, but never the same text for two numbers."""
+    text = "%.12g" % v
+    return text if float(text) == v else repr(float(v))
+
+
+def _keys(names, taken=("number", "name")):
+    """A column of the table for each name, all different, and none of *taken*. A name that is free stays as it is."""
+    names, taken = [n or "value" for n in names], set(taken)
+    out = [None] * len(names)
+    for i, name in enumerate(names):
+        if name not in taken:
+            out[i] = name
+            taken.add(name)
+    for i, name in enumerate(names):
+        if out[i] is None:
+            key, k = name + " (value)", 2
+            while key in taken:
+                key, k = "%s (value %d)" % (name, k), k + 1
+            out[i] = key
+            taken.add(key)
+    return out
+
+
+def _sum(v):
+    """The sum without rounding on the way."""
+    try:
+        return math.fsum(v[np.isfinite(v)].tolist())
+    except OverflowError:
+        raise ValueError("plot: the sum of these numbers is larger than a double can hold") from None
+
+
+def _part(v, of):
+    """The share (0 to 1) of a number in the sum of the numbers *of*, all from 0 on."""
+    most = float(np.nanmax(of))
+    return float(v) / most / float(np.nansum(of / most))
 
 
 def _table(data, value, names, series, kind):
@@ -32,7 +72,7 @@ def _table(data, value, names, series, kind):
     from fullseye_plot import _columns, _numbers, _numeric
     from fullseye_plot_groups import _as_written
     if isinstance(data, dict) and data and all(np.ndim(v) == 0 for v in data.values()) and names is None:
-        return _numbers(list(data.values()))[:, None], [_text(k) for k in data], [""]        # {"January": 12, ...}
+        return _numbers(list(data.values()))[:, None], [str(k) for k in data], [""]        # {"January": 12, ...}
     table = _columns(data)
     if table is not None:
         if isinstance(names, str):
@@ -40,18 +80,21 @@ def _table(data, value, names, series, kind):
                 raise ValueError("plot: the table has no column %r; it has %s" % (names, ", ".join(table)))
             found = names
         else:
-            words = [k for k, c in table.items() if not _numeric(c) and all(v is None or isinstance(v, str) for v in np.asarray(c, dtype=object).tolist())]
+            words = []
+            for k, c in table.items():
+                cells = [v for v in np.asarray(c, dtype=object).tolist() if v is not None]
+                words += [k] * (bool(cells) and all(isinstance(v, str) for v in cells))
             found = words[0] if names is None and len(words) == 1 else None                  # the one column of words names the rows
         wanted = [value] if isinstance(value, str) else list(value) if value is not None else [k for k, c in table.items() if k != found and _numeric(c)]
         if not wanted or any(k not in table for k in wanted):
             raise ValueError("plot: say with value= which columns hold the numbers; the table has %s" % ", ".join(table))
-        parts = [_numbers(table[k], "column %r" % k) for k in wanted]
+        parts = [_numbers(table[k], "column %r" % k, True) for k in wanted]      # one may be empty, not all: see build
         if len({p.shape for p in parts}) != 1 or parts[0].ndim != 1:
             raise ValueError("plot: the columns have different lengths")
         if series is not None:
             raise ValueError("plot: the columns of a table have their names; series= goes with plain numbers")
-        names = [_text(v) if v is not None else "" for v in np.asarray(_as_written(table[found]), dtype=object).tolist()] if found is not None else names
-        values, series = np.stack(parts, 1), [_text(k) for k in wanted]
+        names = [str(v) if v is not None else "" for v in np.asarray(_as_written(table[found]), dtype=object).tolist()] if found is not None else names
+        values, series = np.stack(parts, 1), [str(k) for k in wanted]
     else:
         if value is not None or isinstance(names, str):
             raise ValueError("plot: value= and names= name columns, but there is no table")
@@ -60,8 +103,8 @@ def _table(data, value, names, series, kind):
         if values.ndim != 2:
             raise ValueError("plot: expected rows x columns of numbers, got %d dimensions" % values.ndim)
     rows, columns = values.shape
-    names = None if names is None else [_text(n) for n in names]
-    series = None if series is None else [_text(n) for n in series]
+    names = None if names is None else [str(n) for n in names]
+    series = None if series is None else [str(n) for n in series]
     for what, given, count in (("names", names, rows), ("series", series, columns)):
         if given is not None and len(given) != count:
             raise ValueError("plot: %d %s for %d %s" % (len(given), what, count, "rows" if what == "names" else "columns"))
@@ -98,14 +141,18 @@ def build(data, kind, o, title, quantity, unit):
                 _series(values, names, series, kind, o, fig)
     if not np.isfinite(values).any():
         raise ValueError("plot: there is no finite value")
-    missing = np.nonzero(np.isnan(values).any(1))[0]
+    gone = np.isnan(values).any(1) | fig.pop("no place", False)
+    missing = np.nonzero(gone)[0]
     if missing.size:
         fig["notes"].insert(0, ("missing values in rows: %s", _some(missing + 1)))
     count = values.shape[0]
     fig.update(names=names or [str(i + 1) for i in range(count)], series=series or [str(i + 1) if values.shape[1] > 1 else "" for i in range(values.shape[1])], count=count, cells=values)
     if not fig["table"]:
-        fig["table"] = {name + " (value)" if name in ("number", "name") else name or "value": values[:, i] for i, name in enumerate(fig["series"])}
-    fig["facts"] = [("n", int(np.isfinite(values).sum())), *fig["facts"]]
+        fig["table"] = dict(zip(_keys(fig["series"]), values.T))
+    drawn = [_one_line(s) for s in series or ()]
+    if len(set(drawn)) != len(drawn):
+        fig["notes"].append(("names differ only in their spaces: %s", ", ".join(sorted({d for d in drawn if drawn.count(d) > 1})[:4])))
+    fig["facts"] = [("n", int((~gone).sum() if kind == "bubble" else np.isfinite(values).sum())), *fig["facts"]]
     fig["panels"] = [{"name": "value", "marks": [{"shape": kind, "name": "value", "of": np.arange(values.size), "y": values.ravel()}], "levels": [], "share": 1.0, "zero": True}]
     options = {k: o[k] for k in ("x", "y", "second", "stacked", "horizontal", "levels", "by") if o.get(k) is not None}
     out = Plot(fig, values.ravel(), {**{k: None for k in ("lsl", "usl")}, **options}, " ".join(str(title).split()), str(quantity), str(unit))
@@ -141,17 +188,18 @@ def possible(plot):
 def _parts_of_a_whole(values, series, kind, fig, unit):
     """Pie, tree map and waterfall take one column."""
     from fullseye_plot import _some
+    from fullseye_plot_groups import _percent
     rows, columns = values.shape
     if columns != 1:
         raise ValueError("plot: %s takes one column of numbers, got %d; bar takes several" % (kind, columns))
     v = values[:, 0]
-    total = float(np.nansum(v))
+    total = _sum(v)
     fig["facts"].append(("sum", total))
     if kind == "waterfall":
         if rows > 60:
             raise ValueError("plot: %d steps are too many for waterfall (at most 60)" % rows)
-        after = np.cumsum(np.nan_to_num(v))
-        fig["table"] = {(series or [""])[0] or "value": v, "from": np.r_[0.0, after[:-1]], "to": after}
+        after = np.array([_sum(v[:i + 1]) for i in range(rows)])               # the only sums: the drawing and Office take these
+        fig["table"] = {_keys(series or [""], ("number", "name", "from", "to"))[0]: v, "from": np.r_[0.0, after[:-1]], "to": after}
         return
     if (v < 0).any():
         raise ValueError("plot: %s shows parts of a whole, so none may be negative (row %d); use bar" % (kind, int(np.nonzero(v < 0)[0][0])))
@@ -159,10 +207,13 @@ def _parts_of_a_whole(values, series, kind, fig, unit):
         raise ValueError("plot: the sum is 0, so there are no shares")
     if rows > (24 if kind == "pie" else 300):
         raise ValueError("plot: %d parts are too many for %s; use bar or pareto" % (rows, kind))
-    fig["table"] = {(series or [""])[0] or "value": v, "share_percent": 100 * v / total}
+    fig["table"] = {_keys(series or [""], ("number", "name", "share_percent"))[0]: v, "share_percent": _percent(v, total)}
     zero = np.nonzero(v == 0)[0]
     if zero.size:
         fig["notes"].append(("rows with the value 0 are not seen: %s", _some(zero + 1)))
+    tiny = np.nonzero((v > 0) & (v < 1e-5 * total))[0]
+    if kind == "treemap" and tiny.size:
+        fig["notes"].append(("parts too small to be seen: %s", _some(tiny + 1)))
     if kind == "pie" and rows > 6:
         fig["notes"].append(("pie is hard to read: %s parts", str(rows)))
     if "%" in unit and abs(total - 100) > 0.5:
@@ -178,13 +229,17 @@ def _series(values, names, series, kind, o, fig):
     if o["stacked"] not in (None, False, True, "percent"):
         raise ValueError('plot: stacked is True or "percent", got %r' % (o["stacked"],))
     negative = bool((values < 0).any())
+    if kind == "area" and columns > 1 or o["stacked"] is True:
+        for row in values:
+            _sum(row[row > 0])
+            _sum(row[row < 0])
     if kind == "bar":
         if o["stacked"] == "percent" and negative:
             raise ValueError("plot: shares of 100 % need numbers from 0 on")
         if o["stacked"]:
             fig["how"] = "how bar percent" if o["stacked"] == "percent" else "how bar stacked"
             with np.errstate(invalid="ignore"):
-                if o["stacked"] == "percent" and (np.nansum(values, 1) == 0).any():
+                if o["stacked"] == "percent" and (np.nan_to_num(values).max(1) == 0).any():
                     fig["notes"].append(("rows with the sum 0 have no shares",))
     elif kind == "area":
         if rows < 2:
@@ -192,6 +247,8 @@ def _series(values, names, series, kind, o, fig):
         if columns > 1:
             if negative:
                 raise ValueError("plot: areas are stacked, so none may be negative; use bar")
+            if not np.isfinite(values).all(1).any():
+                raise ValueError("plot: areas are stacked, and no row has a value in every column; use bar")
             fig["how"] = "how area stacked"
             fig["notes"].append(("only the lowest area has a straight base",))
     elif kind == "radar":
@@ -201,8 +258,9 @@ def _series(values, names, series, kind, o, fig):
             raise ValueError("plot: a radar chart starts at 0 in its middle, so none may be negative; use bar")
         if rows > 8 or columns > 3:
             fig["notes"].append(("radar is hard to read: %s axes, %s series", str(rows), str(columns)))
-        top = np.nanmax(values, 1)
-        if top.min() < top.max() / 20:
+        top = np.nan_to_num(values, nan=-1.0).max(1)
+        top = top[top >= 0]                                      # without the axes that have no value at all
+        if top.size and top.min() < top.max() / 20:
             fig["notes"].append(("axes differ by more than 20 times",))
     elif kind == "combo":
         second = [o["second"]] if isinstance(o["second"], str) else list(o["second"] or [])
@@ -226,6 +284,8 @@ def _grid(values, names, series, kind, o, fig):
         if kind == "contour":
             raise ValueError("plot: the values are all equal (%g), so there are no contour lines" % low)
         fig["notes"].append(("all values are equal",))
+    if kind == "heatmap" and (columns > 300 or rows > 200):
+        fig["notes"].append(("cells smaller than a pixel",))
     if kind == "contour":
         from fullseye_view_chart_draw import ticks
         levels = o["levels"]
@@ -237,15 +297,15 @@ def _grid(values, names, series, kind, o, fig):
             found = sorted({float(v) for v in np.asarray(levels, np.float64).ravel()})
             if not found or not all(math.isfinite(v) for v in found) or len(found) > 50:
                 raise ValueError("plot: levels is 1 to 50 lines, or their values, got %r" % (levels,))
-            outside = [v for v in found if not low < v < high]
-            if outside:
-                fig["notes"].append(("levels without a line: %s", ", ".join("%g" % v for v in outside[:8])))
+        empty = [v for v in found if not _has_line(values, v)] if levels is not None or np.isnan(values).any() else []
+        if empty:
+            fig["notes"].append(("levels without a line: %s", ", ".join(map(_plain, empty[:8]))))
         fig["levels"] = o["levels"] = found
     fig["how"] = "how %s" % kind if low >= 0 or high <= 0 else "how %s signed" % kind
 
 
 def _bubble(data, o, fig):
-    from fullseye_plot import _columns, _numbers
+    from fullseye_plot import _columns, _numbers, _some
     from fullseye_plot_groups import _as_written
     table = _columns(data)
     x, y, by, names = o["x"], o["y"], o["by"], o["names"]
@@ -268,18 +328,22 @@ def _bubble(data, o, fig):
         raise ValueError("plot: x, y and size have different lengths")
     if (size < 0).any():
         raise ValueError("plot: the size of a bubble cannot be negative (row %d)" % int(np.nonzero(size < 0)[0][0]))
-    if size.size > 5000 or not np.nanmax(size) > 0:
+    there = np.isfinite(x) & np.isfinite(y) & np.isfinite(size)
+    if size.size > 5000 or not there.any() or not size[there].max() > 0:
         raise ValueError("plot: bubble takes 1 to 5000 rows and at least one size above 0")
     for what, one in (("by", by), ("names", names)):
         if one is not None and len(one) != size.size:
             raise ValueError("plot: %d %s for %d rows" % (len(one), what, size.size))
     o["x"], o["y"] = ([None if math.isnan(v) else v for v in a.tolist()] for a in (x, y))
-    o["by"] = None if by is None else [_text(v) for v in by]
+    o["by"] = None if by is None else ["" if v is None else str(v) for v in by]
     if by is not None and len(set(o["by"])) > MAX_SERIES:
         raise ValueError("plot: %d groups are too many colours (at most %d)" % (len(set(o["by"])), MAX_SERIES))
     fig["table"] = {"x": x, "y": y, "size": size}
-    size = np.where(np.isnan(x) | np.isnan(y), np.nan, size)
-    return size[:, None], None if names is None else [_text(n) for n in names], [""]
+    fig["no place"] = ~there                                     # no bubble; what is known of the row stays in the table
+    small = np.nonzero(there & (size <= size[there].max() * TINY))[0]
+    if small.size:
+        fig["notes"].append(("a cross marks a size of 0 or too small to be seen: %s", _some(small + 1)))
+    return size[:, None], None if names is None else ["" if n is None else str(n) for n in names], [""]
 
 
 # --------------------------------------------------------------------------- #
@@ -303,9 +367,9 @@ def _fill(scene, look, i, points, box=None):
             scene.line(part, look.ground, 1.1, 0.8)
 
 
-def _legend(scene, look, view, left, right, top, lines=(), joined=True):
+def _legend(scene, look, view, left, right, top, lines=(), joined=True, series=None):
     """Names of the series in rows; returns the height that was used. *lines*: series that are drawn as a line."""
-    series = view.plot.fig["series"]
+    series = [_one_line(s) for s in (view.plot.fig["series"] if series is None else series)]
     if len(series) < 2 or "legend" in view.hidden:
         return 0.0
     em, x, y = look.em, left, top + look.em * 0.6
@@ -408,7 +472,7 @@ def _label(view, look):
 
 
 def _number(view, look, v):
-    """All numbers of a chart with the same decimals: as many as were given, but not more than the largest needs for 4 digits."""
+    """All numbers of a chart with the same decimals: as many as were given, at most so many that the largest has 4 digits."""
     from fullseye_plot_draw import number_text
     from fullseye_view_chart_words import decimal
     fig = view.plot.fig
@@ -416,7 +480,7 @@ def _number(view, look, v):
         x = view.plot.values[np.isfinite(view.plot.values)]
         top = float(np.abs(x).max()) or 1.0
         most = max(0, 3 - math.floor(math.log10(top)))
-        exact = next((d for d in range(most) if np.allclose(np.round(x, d), x, rtol=0, atol=1e-9 * top)), max(0, most - 1))
+        exact = next((d for d in range(most) if np.allclose(np.round(x, d), x, rtol=0, atol=1e-9 * top)), most)
         fig["decimals"] = exact if exact < 7 and top < 1e7 else None
     if fig["decimals"] is None:
         return number_text(float(v), look.lang, 3)
@@ -428,6 +492,8 @@ def _parts(values, stacked):
     """``(low end, high end)`` of every bar. Stacked: positive ones upwards from 0, negative ones downwards."""
     v = np.nan_to_num(values)
     if stacked == "percent":
+        most = v.max(1, keepdims=True)
+        v = v / np.where(most > 1e300, most, 1.0)                # the sum of large numbers has to stay a number
         total = v.sum(1, keepdims=True)
         v = 100 * np.divide(v, total, out=np.zeros_like(v), where=total > 0)
     if not stacked:
@@ -495,7 +561,7 @@ def _draw_bar(view, scene, look, left, top, right, bottom):
 
 def _flat(view, scene, look, left, top, right, bottom, span, label, percent):
     """The frame for bars that lie: names at the left, the first row at the top."""
-    em, names = look.em, view.plot.fig["names"]
+    em, names = look.em, view.plot.drawn_names
     texts = [look.fit(n, min(em * 14, (right - left) * 0.35)) for n in names]
     x0, x1 = left + max(look.measure(t, em) for t in texts) + em * 0.8, right - em * 0.8
     h = bottom - top - em * 3.2
@@ -535,8 +601,9 @@ def _draw_area(view, scene, look, left, top, right, bottom):
             if run.stop - run.start > 1:
                 _fill(scene, look, c, np.r_[np.stack([xs[run], high[run]], 1), np.stack([xs[run], low[run]], 1)[::-1]])
                 scene.line(np.stack([xs[run], high[run]], 1), _colour(look, c), 2.0)
+        alone = whole & ~np.r_[False, whole[:-1]] & ~np.r_[whole[1:], False]     # between two gaps: no area, only the mark
         for r in np.nonzero(whole)[0]:
-            if xs[-1] - xs[0] > look.em * rows:
+            if xs[-1] - xs[0] > look.em * rows or alone[r]:
                 _marker(scene, look, c, xs[r], high[r], look.em * 0.24)
             view.frame["hits"].append(("dot", (xs[r], high[r], look.em * 0.5), int(r) * columns + c))
     _base(view, scene, look, place)
@@ -547,12 +614,13 @@ def _draw_combo(view, scene, look, left, top, right, bottom):
     values, series = plot.fig["cells"], plot.fig["series"]
     second = [i for i, s in enumerate(series) if s in plot.options["second"]]
     first = [i for i in range(len(series)) if i not in second]
-    ranges = [_axis_range(float(np.nanmin(values[:, part])), float(np.nanmax(values[:, part])), 0.1) for part in (first, second)]
+    ends = [v[np.isfinite(v)] if np.isfinite(v).any() else np.array([0.0, 1.0]) for v in (values[:, first], values[:, second])]
+    ranges = [_axis_range(float(v.min()), float(v.max()), 0.1) for v in ends]
     down = min(0.75, max(-a / (b - a) for a, b in ranges))       # both zeros at the same height
     ranges = [(-max(b * down / (1 - down), -a) if down else 0.0, max(b, -a * (1 - down) / down) if down else b) for a, b in ranges]
     top += _legend(scene, look, view, left, right, top, second)
     view.frame["scales"] = ranges
-    names = [", ".join(series[i] for i in part) for part in (first, second)]
+    names = [", ".join(_one_line(series[i]) for i in part) for part in (first, second)]
     if plot.unit:
         names[0] += " [%s]" % plot.unit
     place = _frame(view, scene, look, left, top, right, bottom, ranges[0], names[0], (ranges[1], names[1]))
@@ -584,7 +652,7 @@ def _draw_combo(view, scene, look, left, top, right, bottom):
 
 def _draw_radar(view, scene, look, left, top, right, bottom):
     plot, em = view.plot, look.em
-    values, names = plot.fig["cells"], plot.fig["names"]
+    values, names = plot.fig["cells"], plot.drawn_names
     rows, columns = values.shape
     top += _legend(scene, look, view, left, right, top, range(columns))
     texts = [look.fit(n, em * 9) for n in names]
@@ -609,10 +677,15 @@ def _draw_radar(view, scene, look, left, top, right, bottom):
     for value, _text_ in rings[1:]:
         points = ring(np.full(rows, value))
         scene.line(np.r_[points, points[:1]], look.line, 1, 0.8)
+    busy = []
     for i, text in enumerate(texts):
         scene.line([(cx, cy), (cx + ux[i] * radius, cy + uy[i] * radius)], look.line, 1, 0.8)
         across = "center" if abs(ux[i]) < 0.15 else "left" if ux[i] > 0 else "right"
-        scene.text(cx + ux[i] * (radius + em * 0.5), cy + uy[i] * (radius + em * 1.1), text, look.text, em, across)
+        tx, ty, wide = cx + ux[i] * (radius + em * 0.5), cy + uy[i] * (radius + em * 1.1), look.measure(text, em) * 1.04 + em * 0.3
+        a = tx - wide * {"left": 0.0, "center": 0.5, "right": 1.0}[across]
+        if not any(a < q and p < a + wide and abs(ty - at) < em * 1.15 for p, q, at in busy):       # a name without room is seen at its point
+            scene.text(tx, ty, text, look.text, em, across)
+            busy.append((a, a + wide, ty))
     for c in range(columns):
         points = ring(np.nan_to_num(values[:, c]))
         seen = np.isfinite(values[:, c])
@@ -637,9 +710,8 @@ def _draw_waterfall(view, scene, look, left, top, right, bottom):
     from fullseye_plot_words import word
     plot, em = view.plot, look.em
     v = plot.values
-    after = np.cumsum(np.nan_to_num(v))
-    before = np.r_[0.0, after[:-1]]
-    view.frame["names"] = plot.fig["names"] + [word("sum", look.lang)]
+    before, after = plot.fig["table"]["from"], plot.fig["table"]["to"]
+    view.frame["names"] = plot.drawn_names + [word("sum", look.lang)]
     place = _frame(view, scene, look, left, top, right, bottom, _axis_range(min(0.0, float(after.min())), max(0.0, float(after.max())), 0.09), _label(view, look))
     if place is None:
         return
@@ -717,14 +789,15 @@ def _draw_pie(view, scene, look, left, top, right, bottom):
             scene.line([(cx + radius * 0.94 * math.sin(m), cy - radius * 0.94 * math.cos(m)), (rx + sign * em * 0.2, ry), (tx - sign * em * 0.25, y)], look.muted, 1)
             tail = " " + _share(part[i], look)
             room = (right - tx if sign > 0 else tx - left) - look.measure(tail, em)
-            scene.text(tx, y, look.fit(plot.fig["names"][i], room) + tail, look.text, em, "left" if sign > 0 else "right")
+            scene.text(tx, y, look.fit(plot.drawn_names[i], room) + tail, look.text, em, "left" if sign > 0 else "right")
 
 
 def _squares(sizes, x, y, w, h):
     """Rectangles ``(x, y, w, h)`` with the areas of *sizes* (largest first), as near to squares as this simple rule gives them (Bruls,
     Huizing, van Wijk 2000)."""
-    sizes = np.asarray(sizes, np.float64) * (w * h / float(np.sum(sizes)))
-    out, i = [], 0
+    sizes = np.maximum(np.asarray(sizes, np.float64) * (w * h / float(np.sum(sizes))), 1e-30)
+    rest = np.r_[np.cumsum(sizes[::-1])[::-1], 0.0]              # the area that is left: a difference of lengths could be below 0
+    right, bottom, out, i = x + w, y + h, [], 0
 
     def worst(row, side):
         total = sum(row)
@@ -740,16 +813,18 @@ def _squares(sizes, x, y, w, h):
             out.append((x, y + at, thick, long) if w >= h else (x + at, y, long, thick))
             at += long
         if w >= h:
-            x, w = x + thick, w - thick
+            w = rest[i] / h
+            x = right - w
         else:
-            y, h = y + thick, h - thick
+            h = rest[i] / w
+            y = bottom - h
     return out
 
 
 def _draw_treemap(view, scene, look, left, top, right, bottom):
     plot, em = view.plot, look.em
     v = np.nan_to_num(plot.values)
-    order = [int(i) for i in np.argsort(-v, kind="stable") if v[i] > 0]
+    names, order = plot.drawn_names, [int(i) for i in np.argsort(-v, kind="stable") if v[i] > 0]
     if bottom - top < em * 3:
         return
     view.frame["panels"].append({"box": (left, top, right - left, bottom - top), "x": (0.0, 1.0), "y": (0.0, 1.0), "panel": 0})
@@ -757,7 +832,7 @@ def _draw_treemap(view, scene, look, left, top, right, bottom):
         x, y, w, h = box
         scene.rect(x, y, w, h, _colour(look, k), 0.45, look.ground, 2.0)
         view.frame["hits"].append(("rect", box, i))
-        rows = [plot.fig["names"][i], _number(view, look, v[i]) + (" " + plot.unit if plot.unit else ""), _share(v[i] / v.sum(), look)]
+        rows = [names[i], _number(view, look, v[i]) + (" " + plot.unit if plot.unit else ""), _share(v[i] / v.sum(), look)]
         room = w - em * 0.8
         if h < em * 1.7 or room < em * 1.5:
             continue
@@ -779,20 +854,17 @@ def _draw_bubble(view, scene, look, left, top, right, bottom):
     groups = list(dict.fromkeys(by)) if by else [""]
     of = np.array([groups.index(b) for b in by]) if by else np.zeros(size.size, np.int64)
     if by and "legend" not in view.hidden:
-        old = plot.fig["series"]
-        plot.fig["series"] = groups
-        top += _legend(scene, look, view, left, right, top, range(len(groups)), False)
-        plot.fig["series"] = old
-    most = float(np.nanmax(size))
+        top += _legend(scene, look, view, left, right, top, range(len(groups)), False, groups)
+    seen = np.isfinite(size) & np.isfinite(x) & np.isfinite(y)
+    most = float(size[seen].max())
     big = min(right - left, bottom - top) * 0.075
-    seen = np.isfinite(size)
 
     def span(v):
         a, b = float(v[seen].min()), float(v[seen].max())
         gap = (b - a or abs(a) or 1.0) * 0.14
         return a - gap, b + gap
     spans = span(x), span(y)
-    names = [word(n, look.lang) if n in ("x", "y", "size") else n for n in plot.fig["axes"]]
+    names = [word(n, look.lang) if n in ("x", "y", "size") else _one_line(n) for n in plot.fig["axes"]]
     h = bottom - top - em * 3.2
     rows = _ticks(look, *spans[1], h)
     x0 = left + em * 2.5 + max(look.measure(t, em) for _v, t in rows)
@@ -817,15 +889,18 @@ def _draw_bubble(view, scene, look, left, top, right, bottom):
     busy = []
     order = [i for i in np.argsort(-np.nan_to_num(size), kind="stable") if seen[i]]
     for i in order:                                              # the large ones first: no small one is hidden
-        px, py, r = view.to_x(place, x[i]), view.to_y(place, y[i]), max(1.5, big * math.sqrt(size[i] / most))
-        scene.dot(px, py, r, _colour(look, of[i]), look.ground, 1.2)
+        px, py, r = view.to_x(place, x[i]), view.to_y(place, y[i]), big * math.sqrt(size[i] / most)
+        scene.dot(px, py, r, _colour(look, of[i]), look.ground if r > 1.5 else None, 1.2)
+        if size[i] <= most * TINY:                               # no larger bubble than the others deserve: another sign
+            for k in (-1, 1):
+                scene.line([(px - em * 0.25, py - k * em * 0.25), (px + em * 0.25, py + k * em * 0.25)], _colour(look, of[i]), 1.5)
         if len(groups) > 1 and r > em * 0.4:
             _marker_hole(scene, look, of[i], px, py, em * 0.2)
-        view.frame["hits"].append(("dot", (px, py, max(r, em * 0.4)), int(i)))
+        view.frame["hits"].append(("dot", (px, py, max(r, em * 0.4), r), int(i)))
     if plot.fig["again"]["names"] and size.size <= 40:
         spots = [h[1] for h in view.frame["hits"]]
-        for i, (px, py, r) in zip(order, spots):
-            text = look.fit(plot.fig["names"][i], em * 9)
+        for i, (px, py, r, _drawn) in zip(order, spots):
+            text = look.fit(plot.drawn_names[i], em * 9)
             wide = look.measure(text, em)
             for tx, ty in ((px + r + em * 0.3, py), (px - r - em * 0.3 - wide, py), (px - wide / 2, py - r - em * 0.7), (px - wide / 2, py + r + em * 0.7)):
                 box = tx, ty - em * 0.5, tx + wide, ty + em * 0.5
@@ -860,9 +935,17 @@ def _marker_hole(scene, look, i, x, y, r):
 # --------------------------------------------------------------------------- #
 # heat map and contour lines
 # --------------------------------------------------------------------------- #
-def _contour_lines(z, level):
-    """The lines where the field *z* (linear between its points) has the value *level*: arrays of ``(column, row)``; closed ones end where they
-    begin. A cell with a missing corner has no line; in a saddle the mean of the four corners decides."""
+def _has_line(z, level):
+    """Is there a line of some length? One cell between a lower and a higher corner is enough; else the lines themselves say it."""
+    corners = np.stack([z[:-1, :-1], z[:-1, 1:], z[1:, 1:], z[1:, :-1]])
+    low, high = corners.min(0), corners.max(0)                   # NaN with a missing corner: no line there
+    return bool(((low < level) & (level < high)).any()) or bool((high == level).any()) and any(np.ptp(line, 0).any() for line in _contour_lines(z, level))
+
+
+def _contour_lines(z, level, fine=1):
+    """The lines where the field *z* has the value *level*: arrays of ``(column, row)``; closed ones end where they begin. Inside a cell the
+    field is bilinear, as the colours are: so are the two ways through a saddle told apart, and with *fine* above 1 every piece gets so many
+    parts that follow the curve. A cell with a missing corner has no line."""
     z = np.asarray(z, np.float64)
     high = z >= level
     a, b, c, d = high[:-1, :-1], high[:-1, 1:], high[1:, 1:], high[1:, :-1]
@@ -878,7 +961,10 @@ def _contour_lines(z, level):
     for i, j in np.argwhere((code > 0) & (code < 15)).tolist():
         kind = int(code[i, j])
         if kind in (5, 10):
-            middle = z[i:i + 2, j:j + 2].mean() >= level
+            part = z[i:i + 2, j:j + 2] - level
+            part = part / np.abs(part).max()
+            one, two = part[0, 0] * part[1, 1], part[0, 1] * part[1, 0]
+            middle = one >= two if kind == 5 else one <= two     # the sign of the field in the saddle point
             two = ((T, R), (B, L)) if (kind == 5) == bool(middle) else ((L, T), (R, B))
         else:
             two = pairs[kind]
@@ -907,7 +993,25 @@ def _contour_lines(z, level):
             at = onward
         if len(links[start]) == 2 and len(line) > 2:
             line.append(start)
-        out.append(np.array([point(e) for e in line]))
+        points = np.array([point(e) for e in line])
+        if fine > 1:
+            points = np.concatenate([points[:1], *(_bend(z, level, p, q, fine) for p, q in zip(points[:-1], points[1:]))])
+        out.append(points)
+    return out
+
+
+def _bend(z, level, p, q, fine):
+    """The curve of the bilinear field from *p* to *q*, two places on the border of one cell: *fine* points, the last one is *q*."""
+    j, i = (min(max(0, math.floor(m)), n - 2) for m, n in zip((p + q) / 2, z.shape[::-1]))
+    a, b, d, c = (z[i:i + 2, j:j + 2] - level).ravel()
+    k = a + c - b - d
+    u, v = (p + (q - p) * (np.arange(1, fine + 1) / fine)[:, None] - (j, i)).T
+    nx, ny = p[1] - q[1], q[0] - p[0]                            # from the straight piece sideways to the curve
+    square, slope, off = k * nx * ny, (b - a + k * v) * nx + (d - a + k * u) * ny, a + (b - a) * u + (d - a) * v + k * u * v
+    under = slope + np.copysign(np.sqrt(np.maximum(slope ** 2 - 4 * square * off, 0.0)), slope)
+    step = np.divide(-2 * off, under, out=np.zeros_like(off), where=under != 0)
+    out = np.clip(np.stack([u + step * nx, v + step * ny], 1), 0, 1) + (j, i)
+    out[-1] = q
     return out
 
 
@@ -934,6 +1038,29 @@ def _edges(places, count):
     return np.r_[2 * v[0] - middle[0], middle, 2 * v[-1] - middle[-1]]
 
 
+def _cells_of_pixels(edges, count):
+    """For *count* pixels along an axis the cells ``first`` to ``last`` (one past it) that give the colour: the one in the middle of the pixel,
+    or, where cells are narrower than a pixel, all whose middle lies in it. So no cell is left out."""
+    cells, wide = edges.size - 1, (edges[-1] - edges[0]) / count
+    first = np.clip(np.searchsorted(edges, edges[0] + (np.arange(count) + 0.5) * (edges[-1] - edges[0]) / count, "right") - 1, 0, cells - 1)
+    last, narrow = first + 1, np.diff(edges) < wide * (1 - 1e-9)
+    if narrow.any():
+        of = np.clip(((edges[1:] + edges[:-1]) / 2 - edges[0]) / wide, 0, count - 1).astype(np.int64)
+        a, b = np.searchsorted(of, np.arange(count)), np.searchsorted(of, np.arange(count), "right")
+        several = (b - a > 1) | (b > a) & narrow[np.minimum(a, cells - 1)]
+        first, last = np.where(several, a, first), np.where(several, b, last)
+    return first, last
+
+
+def _farthest(d, first, last):
+    """Of the rows ``first`` to ``last`` of *d* the number farthest from 0, for each column. Missing only where all are."""
+    if (last - first == 1).all():
+        return d[first]
+    d, at = np.concatenate([d, np.full((1, d.shape[1]), np.nan)]), np.stack([first, last], 1).ravel()
+    up, down = np.fmax.reduceat(d, at)[::2], np.fmin.reduceat(d, at)[::2]
+    return np.where(up >= -down, up, down)
+
+
 def _draw_grid(view, scene, look, left, top, right, bottom):
     plot, em = view.plot, look.em
     z, contour = plot.fig["cells"], plot.kind == "contour"
@@ -951,16 +1078,17 @@ def _draw_grid(view, scene, look, left, top, right, bottom):
     h = bottom - top - em * (3.2 if px is not None or given["series"] is None else 2.0)
     bar = _ticks(look, low, high if high > low else low + 1, h)
     row_names = given["names"] if py is None else None
-    texts = [look.fit(n, em * 9) for n in row_names] if row_names else [t for _v, t in _ticks(look, *ys, h, whole=not upward)]
+    texts = [look.fit(_one_line(n), em * 9) for n in row_names] if row_names else [t for _v, t in _ticks(look, *ys, h, whole=not upward)]
     x0 = left + max(look.measure(t, em) for t in texts) + em * 0.8 + (0 if row_names else em * 1.7)
     named = bool(plot.quantity or plot.unit)
     x1 = right - max(look.measure(t, em) for _v, t in bar) - em * (4.8 if named else 3.2)
-    column_names = given["series"] if px is None else None
+    column_names = [_one_line(s) for s in given["series"]] if px is None and given["series"] else None
     turned = bool(column_names) and max(min(look.measure(t, em), em * 9) for t in column_names) > (x1 - x0) / columns - em * 0.4
     if turned:
         h -= max(min(look.measure(t, em), em * 9) for t in column_names) - em * 0.8
     if h < em * 3 or x1 - x0 < em * 4:
         return
+    x0, x1, top, h = float(math.ceil(x0)), float(math.floor(x1)), float(math.ceil(top)), float(math.floor(h) - 1)     # whole pixels: a file keeps the colour of each
     place = {"box": (x0, top, x1 - x0, h), "x": tuple(map(float, xs)), "y": tuple(map(float, ys if upward else ys[::-1])), "panel": 0}
     view.frame["panels"].append(place)
     # the picture: one colour for each cell, or bands between the lines
@@ -974,11 +1102,17 @@ def _draw_grid(view, scene, look, left, top, right, bottom):
         (i, s), (j, t) = places(vy, cy), places(vx, cx)
         s, t = s[:, None], t[None]
         field = (z[i][:, j] * (1 - s) + z[i + 1][:, j] * s) * (1 - t) + (z[i][:, j + 1] * (1 - s) + z[i + 1][:, j + 1] * s) * t
-        ends = np.r_[low, [v for v in plot.fig["levels"] if low < v < high], high]
+        ends = np.unique(np.r_[low, [v for v in (*plot.fig["levels"], 0.0) if low < v < high], high])       # 0 parts the two colours, line or not
         bands = (ends[1:] + ends[:-1]) / 2
         shown = np.where(np.isnan(field), np.nan, bands[np.clip(np.searchsorted(ends, np.nan_to_num(field, nan=low), "right") - 1, 0, bands.size - 1)])
     else:
-        shown = z[np.clip(np.searchsorted(ey, vy, "right") - 1, 0, rows - 1)][:, np.clip(np.searchsorted(ex, vx, "right") - 1, 0, columns - 1)]
+        r, c = _cells_of_pixels(ey, tall), _cells_of_pixels(ex, wide)
+        if (r[1] - r[0]).max() == 1 == (c[1] - c[0]).max():
+            shown = z[r[0]][:, c[0]]
+        else:                                                    # several cells in a pixel: the one that differs most from the middle of all
+            middle = float(np.nanmedian(z))
+            shown = _farthest(_farthest(z - middle, *r).T, *c).T + middle
+            view.frame["cells of pixels"] = r, c, middle
     pixels = np.full((tall, wide, 4), 255, np.uint8)
     pixels[:, :, :3] = _scale_colours(shown, low, high)
     ii, jj = np.nonzero(np.isnan(shown))
@@ -986,8 +1120,9 @@ def _draw_grid(view, scene, look, left, top, right, bottom):
     scene.image(x0, top, x1 - x0, h, pixels[::-1] if upward else pixels, smooth=False)
     if contour:
         busy = []
+        fine = min(24, max(1, math.ceil(max((x1 - x0) / (columns - 1), h / (rows - 1)) / em)))
         for level in plot.fig["levels"]:
-            for line in _contour_lines(z, level):
+            for line in _contour_lines(z, level, fine):
                 points = np.stack([view.to_x(place, np.interp(line[:, 0], np.arange(columns), cx)), view.to_y(place, np.interp(line[:, 1], np.arange(rows), cy))], 1)
                 scene.line(points, "#ffffff", 2.6, 0.55)
                 scene.line(points, "#111111", 1.1)
@@ -1047,7 +1182,7 @@ def _draw_grid(view, scene, look, left, top, right, bottom):
             scene.text(at, top + h + em * 1.05, text, look.muted, em, "center")
         scene.text((x0 + x1) / 2, top + h + em * 2.4, "x" if px is not None else word("column", look.lang), look.text, em, "center")
     # what the colours mean
-    ramp = low + (np.arange(256)[::-1, None] + 0.5) / 256 * (high - low)
+    ramp = low + np.linspace(1, 0, 256)[:, None] * (high - low)
     if contour:
         ramp = bands[np.clip(np.searchsorted(ends, ramp, "right") - 1, 0, bands.size - 1)]
     strip = np.full((256, 1, 4), 255, np.uint8)
@@ -1088,12 +1223,38 @@ def at(view, place, x, y):
     """``(0, cell, 0)`` or ``None``."""
     if view.plot.kind in ("heatmap", "contour"):
         found = _cell_at(view, place, x, y)
+        several = view.frame.get("cells of pixels")
+        if found is not None and several:                        # the cell that gave the pixel its colour
+            left, top, w, h = place["box"]
+            (r, c, middle), z = several, view.plot.fig["cells"]
+            down = (y - top) / h if place["y"][0] > place["y"][1] else 1 - (y - top) / h
+            i, j = (min(max(0, int(p * v[0].size)), v[0].size - 1) for p, v in ((down, r), ((x - left) / w, c)))
+            part = np.abs(z[r[0][i]:r[1][i], c[0][j]:c[1][j]] - middle)
+            if part.size > 1 and np.isfinite(part).any():
+                a, b = np.unravel_index(int(np.nanargmax(part)), part.shape)
+                found = int((r[0][i] + a) * z.shape[1] + c[0][j] + b)
         return None if found is None else (0, found, 0)
-    for kind, g, cell in reversed(view.frame["hits"]):
-        if kind == "rect" and g[0] <= x <= g[0] + g[2] and g[1] - 2 <= y <= g[1] + g[3] + 2 or kind == "dot" and math.hypot(x - g[0], y - g[1]) <= g[2] + 2 \
-                or kind == "area" and _inside(g, x, y):
-            return 0, cell, 0
-    return None
+    exact, near = [], []                                         # what is drawn there comes first, then what is close
+    for order, (kind, g, cell) in enumerate(view.frame["hits"]):
+        if kind == "area":
+            if _inside(g, x, y):
+                exact.append((1, -order, cell))
+            continue
+        if kind == "dot":
+            away = math.hypot(x - g[0], y - g[1])
+            if len(g) > 3 and away <= g[3]:                      # a bubble: the last one lies on top
+                exact.append((0, -order, cell))
+            elif away <= g[2] + 2:
+                near.append((away, -order, cell))
+            continue
+        away = math.hypot(max(g[0] - x, 0.0, x - g[0] - g[2]), max(g[1] - y, 0.0, y - g[1] - g[3]))
+        if away == 0:
+            exact.append((1, -order, cell))
+        elif away <= 2:
+            near.append((away, -order, cell))
+    dots = view.plot.kind in ("combo", "area", "radar")          # their points lie over the bars, and the nearest one is meant
+    found = min(near, default=None) if dots and near else min(exact, default=None) or min(near, default=None)
+    return None if found is None else (0, found[2], 0)
 
 
 def _inside(points, x, y):
@@ -1161,23 +1322,23 @@ def tell(view, found, lang):
     plot = view.plot
     r, c = divmod(found[1], plot.fig["cells"].shape[1])
     unit = " " + plot.unit if plot.unit else ""
-    name, series = plot.fig["names"][r], plot.fig["series"][c]
+    name, series = _one_line(plot.fig["names"][r]), _one_line(plot.fig["series"][c])
     options = plot.options
     if plot.kind in ("heatmap", "contour"):
-        name = "y %g" % options["y"][r] if options.get("y") else name
-        series = "x %g" % options["x"][c] if options.get("x") else series
+        name = "y " + _plain(options["y"][r]) if options.get("y") else name
+        series = "x " + _plain(options["x"][c]) if options.get("x") else series
     v = plot.fig["cells"][r, c]
     value = number_text(float(v), lang, 5) + unit if math.isfinite(v) else "–"
     if plot.kind == "bubble":
-        return [name + (" · " + options["by"][r] if options.get("by") else ""),
+        return [name + (" · " + _one_line(options["by"][r]) if options.get("by") else ""),
                 *("%s: %s" % (n, number_text(None if w is None else float(w), lang, 5)) for n, w in zip(plot.fig["axes"], (options["x"][r], options["y"][r], float(v))))]
     lines = [" · ".join(t for t in (name, series) if t), value]
     if plot.kind == "bar" and options.get("stacked") or plot.kind == "area" and plot.fig["cells"].shape[1] > 1:
-        total = float(np.nansum(np.abs(plot.fig["cells"][r])))
-        if total:
-            lines.append("%.1f %%" % (100 * abs(v) / total))
+        whole = np.abs(plot.fig["cells"][r])
+        if math.isfinite(v) and np.nanmax(whole) > 0:
+            lines.append("%.1f %%" % (100 * _part(abs(v), whole)))
     elif plot.kind in ("pie", "treemap") and math.isfinite(v):
-        lines.append("%.1f %%" % (100 * v / float(np.nansum(plot.values))))
+        lines.append("%.1f %%" % (100 * _part(v, plot.values)))
     elif plot.kind == "waterfall":
         lines.append("%s … %s" % tuple(number_text(float(plot.fig["table"][k][r]), lang, 5) for k in ("from", "to")))
     return lines

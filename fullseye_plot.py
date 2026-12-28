@@ -129,8 +129,9 @@ def _numeric(column):
     return bool(found) and all(isinstance(v, (int, float, np.number)) and not isinstance(v, bool) for v in found)
 
 
-def _numbers(values, what="values"):
-    """float64 with NaN where a value is missing. Infinite values, words, true/false and complex numbers are refused."""
+def _numbers(values, what="values", empty=False):
+    """float64 with NaN where a value is missing. Infinite values, words, true/false and complex numbers are refused, and only missing
+    values unless *empty*."""
     if isinstance(values, np.ma.MaskedArray):                    # masked: missing. True and false stay what they are, and are refused below
         values = values.astype(np.float64).filled(np.nan) if values.dtype.kind in "iuf" else values.astype(object).filled(None)
     if isinstance(values, (list, tuple)) and any(isinstance(v, (bool, np.bool_)) for one in values for v in (one if isinstance(one, (list, tuple)) else (one,))):
@@ -153,7 +154,7 @@ def _numbers(values, what="values"):
         raise ValueError("plot: %s is empty" % what)
     if np.isinf(out).any():
         raise ValueError("plot: %s has infinite values (row %d)" % (what, int(np.nonzero(np.isinf(out))[0][0])))
-    if np.isnan(out).all():
+    if np.isnan(out).all() and not empty:
         raise ValueError("plot: %s has no finite value" % what)
     return out
 
@@ -697,8 +698,26 @@ class Plot:
                             for i in np.nonzero(mark["flags"])[0]]
         return out
 
+    # A chart of a table has several values in a row of the data; the others have one. Everything that means a row (rows_of, the selection,
+    # the pictures and regions, the linked windows) asks these three.
+    @property
+    def row_count(self):
+        """How many rows the data have."""
+        return self.fig["cells"].shape[0] if self.kind in MORE else self.values.size
+
+    def data_rows(self, items):
+        """The rows of the data in which the values *items* stand (from 0, each once)."""
+        return np.unique(np.asarray(items, np.int64) // (self.values.size // self.row_count))
+
+    def values_in(self, rows):
+        """The values that stand in *rows* of the data: their places in ``values``."""
+        wide = self.values.size // self.row_count
+        return (np.asarray(rows, np.int64).reshape(-1, 1) * wide + np.arange(wide)).ravel()
+
     def rows_of(self, item, mark=0, panel=0):
         """The rows of the data behind a point or a bar (both count from 0)."""
+        if self.kind in MORE:
+            return self.data_rows([item]).tolist() if 0 <= item < self.values.size else []
         return np.nonzero(self.fig["panels"][panel]["marks"][mark]["of"] == item)[0].tolist()
 
     def as_kind(self, kind):
@@ -881,7 +900,7 @@ def plot(data, kind=None, *, value=None, by=None, names=None, subgroup=None, lsl
                 raise ValueError("plot: %s does not belong to %s" % (key, word))
         out = more.build(data, word, {**extra, "by": by, "value": value, "names": names}, title, quantity, unit)
         if images is not None or image is not None or regions is not None:
-            out.pictures = _pictures(images, image, regions, out.values.size, out.values.size // out.fig["count"])
+            out.pictures = _pictures(images, image, regions, out.row_count, None)
         return out._say([*said, *(total if np.isfinite(out.fig["cells"][-1]).any() else ())])
     if word in GROUPED:
         from fullseye_plot_groups import given

@@ -293,6 +293,7 @@ def to_svg(scene, lang="en", families="Segoe UI, Noto Sans, Helvetica, Arial, sa
     from PIL import Image
     width, height = scene.size
     n = lambda v: ("%.2f" % v).rstrip("0").rstrip(".")           # noqa: E731
+    side = lambda v: n(v) if v == 0 or abs(v) >= 0.1 else "%.3g" % v       # noqa: E731  (a tiny shape keeps its size)
     path = lambda points: " ".join("%s,%s" % (n(x), n(y)) for x, y in points)      # noqa: E731
     clean = lambda text: "".join(c for c in text if c >= " ")    # noqa: E731
     out = ['<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" font-family="%s" xml:lang="%s">'
@@ -306,7 +307,7 @@ def to_svg(scene, lang="en", families="Segoe UI, Noto Sans, Helvetica, Arial, sa
         if kind == "rect":
             _k, x, y, w, h, fill, alpha, stroke, thick = shape
             out.append('<rect x="%s" y="%s" width="%s" height="%s" fill="%s" fill-opacity="%s"%s/>' % (
-                n(x), n(y), n(w), n(h), fill or "none", n(alpha), ' stroke="%s" stroke-width="%s"' % (stroke, n(thick)) if stroke else ""))
+                n(x), n(y), side(w), side(h), fill or "none", n(alpha), ' stroke="%s" stroke-width="%s"' % (stroke, n(thick)) if stroke else ""))
         elif kind == "line":
             _k, points, colour, thick, alpha, dash = shape
             out.append('<polyline points="%s" fill="none" stroke="%s" stroke-width="%s" stroke-opacity="%s" stroke-linejoin="round"%s/>' % (
@@ -316,7 +317,7 @@ def to_svg(scene, lang="en", families="Segoe UI, Noto Sans, Helvetica, Arial, sa
         elif kind == "dot":
             _k, x, y, r, fill, stroke, thick = shape
             out.append('<circle cx="%s" cy="%s" r="%s" fill="%s"%s/>' % (
-                n(x), n(y), n(r), fill or "none", ' stroke="%s" stroke-width="%s"' % (stroke, n(thick)) if stroke else ""))
+                n(x), n(y), n(r) if r >= 1 or r == 0 else "%.4g" % r, fill or "none", ' stroke="%s" stroke-width="%s"' % (stroke, n(thick)) if stroke else ""))
         elif kind == "image":
             _k, x, y, w, h, pixels, smooth = shape
             space = io.BytesIO()

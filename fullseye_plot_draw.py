@@ -97,9 +97,9 @@ class View:
         items = self.items()
         if plot.kind in MORE:                                    # the rows of the table, and which of its numbers
             r, c = np.divmod(rows, plot.fig["cells"].shape[1])
-            out = {"rows": np.unique(r).tolist(), "numbers": (rows + 1).tolist(), "values": [None if math.isnan(v) else v for v in plot.values[rows].tolist()], "x": "row",
-                   "names": [plot.fig["names"][i] for i in np.unique(r)], "cells": np.stack([r, c], 1).tolist(),
-                   "labels": [" · ".join(t for t in (plot.fig["names"][i], plot.fig["series"][j]) if t) for i, j in zip(r[:12], c[:12])]}
+            out = {"rows": plot.data_rows(rows).tolist(), "numbers": (rows + 1).tolist(), "values": [None if math.isnan(v) else v for v in plot.values[rows].tolist()], "x": "row",
+                   "names": [plot.fig["names"][i] for i in plot.data_rows(rows)], "cells": np.stack([r, c], 1).tolist(),
+                   "labels": [" · ".join(t for t in (" ".join(plot.fig["names"][i].split()), " ".join(plot.fig["series"][j].split())) if t) for i, j in zip(r[:12], c[:12])]}
             if len(plot.fig["series"]) > 1:
                 out["series"] = [plot.fig["series"][i] for i in np.unique(c)]
             if plot.pictures and plot.pictures["numbers" if plot.pictures["kind"] == "linked" else "kind"] is not None:
@@ -119,8 +119,8 @@ class View:
         return out
 
     def picture_places(self, rows):
-        """Which pictures belong to the rows: file names, numbers of the list, or numbers of the regions."""
-        p = self.plot.pictures
+        """Which pictures belong to the values: file names, numbers of the list, or numbers of the regions."""
+        p, rows = self.plot.pictures, self.plot.data_rows(rows)
         if p["kind"] != "images":
             return [p["numbers"][r] for r in rows]
         return [p["paths"][i] or i for i in dict.fromkeys(int(r) // p["per"] for r in rows)]
@@ -657,9 +657,9 @@ class View:
         if h < em * 4:
             return
         if pictures["kind"] == "regions":
-            self._regions(scene, look, (x, y, w, h), rows)
+            self._regions(scene, look, (x, y, w, h), self.plot.data_rows(rows))
             return
-        places = list(dict.fromkeys(int(r) // pictures["per"] for r in rows))
+        places = list(dict.fromkeys(int(r) // pictures["per"] for r in self.plot.data_rows(rows)))
         if not places:
             scene.rect(x, y, w, h, look.plot)
             return
@@ -672,9 +672,9 @@ class View:
             scale = min((cw - em * 0.5) / wide, (ch - em * 1.7) / tall)
             scene.image(cx, cy, wide * scale, tall * scale, _rgba(array))
             more = len(places) - across * down if i == across * down - 1 else 0
-            values = self.plot.values[place * pictures["per"]:(place + 1) * pictures["per"]]
+            values = self.plot.values[self.plot.values_in(range(place * pictures["per"], (place + 1) * pictures["per"]))]
             text = "%d" % (place + 1) + (" · " + self.plot.drawn_names[place] if self.plot.kind not in GROUPED and self.plot.fig["names"] and len(self.plot.fig["names"]) == len(pictures["arrays"]) else "")
-            if pictures["per"] == 1 and math.isfinite(values[0]):
+            if values.size == 1 and math.isfinite(values[0]):
                 text += " · " + number_text(float(values[0]), look.lang, 5) + (" " + self.plot.unit if self.plot.unit else "")
             if more:
                 text += " · " + word("%s more", look.lang, str(more))
@@ -690,7 +690,7 @@ class View:
             self._close(scene, look, (x, y + tall * scale + em * 1.4, w, h - tall * scale - em * 1.4), rows)
         key = rows.tobytes() if isinstance(rows, np.ndarray) else tuple(rows)
         if getattr(self, "_shown", (None,))[0] != key:
-            chosen = np.zeros(self.plot.values.size + 1, bool)
+            chosen = np.zeros(self.plot.row_count + 1, bool)
             chosen[np.asarray(rows, np.int64) + 1] = True
             pixels = _rgba(picture).copy()
             if len(rows):
@@ -723,7 +723,8 @@ class View:
             part[top - y0:top - y0 + seen.shape[0], left - x0:left - x0 + seen.shape[1]] = seen
             cx, cy = x + i % across * (size + em * 0.5), y + i // across * (size + em * 1.7)
             scene.image(cx, cy, size, size, _rgba(part))
-            value = self.plot.values[r]
+            value = self.plot.values[self.plot.values_in([r])]
+            value = value[0] if value.size == 1 else math.nan    # several values in a row: they stand in the chart
             text = "%d" % (r + 1) + (" · " + number_text(float(value), look.lang, 5) + (" " + self.plot.unit if self.plot.unit else "") if math.isfinite(value) else "")
             scene.text(cx, cy + size + em * 0.75, look.fit(text, size), look.text, em * 0.92)
 
@@ -797,7 +798,7 @@ class View:
         """The button goes down. True when a frame or a click has begun."""
         row = self.region_at(x, y)
         if row is not None:
-            self.select([row], "turn" if add else "set")
+            self.select(self.plot.values_in([row]), "turn" if add else "set")
             return True
         if self.panel_at(x, y) is None:
             return False
@@ -885,10 +886,13 @@ class View:
                 self.select(self.marked_rows(), how)
             elif self.plot.kind in MORE and rest.startswith(("group ", "series ")):
                 which, _gap, name = rest.partition(" ")
-                known, cells = self.plot.fig["names" if which == "group" else "series"], np.arange(self.plot.values.size).reshape(self.plot.fig["cells"].shape)
-                if name.strip() not in known:
-                    raise ValueError("select: the %s are %s, not %r" % ("groups" if which == "group" else "series", ", ".join(known[:30]), name.strip()))
-                chosen = [i for i, one in enumerate(known) if one == name.strip()]
+                known, cells = [" ".join(n.split()) for n in self.plot.fig["names" if which == "group" else "series"]], np.arange(self.plot.values.size).reshape(self.plot.fig["cells"].shape)
+                given = self.plot.fig["names" if which == "group" else "series"]
+                known = given if name in given else known
+                name = name if name in given else " ".join(name.split())
+                if name not in known:
+                    raise ValueError("select: the %s are %s, not %r" % ("groups" if which == "group" else "series", ", ".join(known[:30]), name))
+                chosen = [i for i, one in enumerate(known) if one == name]
                 self.select((cells[chosen] if which == "group" else cells[:, chosen]).ravel(), how)
             elif self.plot.kind in GROUPED and rest.startswith("group "):
                 name = rest[6:].strip()

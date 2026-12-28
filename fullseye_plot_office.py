@@ -412,7 +412,13 @@ def _many(plot, name, lang):
     table, (rows, columns) = _Table(name), fig["cells"].shape
     where = table.add(word("row", lang), fig["names"])
     label = quantity_text(plot, lang)
-    series = [table.add(s or label, fig["cells"][:, i]) for i, s in enumerate(fig["series"])]
+    shown = fig["cells"]
+    if kind == "area":                                           # a row with a gap has no area at all, here as in the drawing
+        shown = np.where(np.isnan(shown).any(1, keepdims=True), np.nan, shown)
+    series = [table.add(s or label, shown[:, i]) for i, s in enumerate(fig["series"])]
+    if not np.array_equal(shown, fig["cells"], equal_nan=True):                 # what was measured there stands beside it
+        for i, s in enumerate(fig["series"]):
+            table.add("%s (%s)" % (s or label, word("value", lang)), fig["cells"][:, i])
     second = [i for i, s in enumerate(fig["series"]) if s in o.get("second", ())] if kind == "combo" else []
     first = [i for i in range(columns) if i not in second]
     stacked, flat = o.get("stacked"), bool(o.get("horizontal"))
@@ -522,6 +528,13 @@ def _bubbles(plot, name, lang):
         if rows.size:
             table.add(word("row", lang), [plot.fig["names"][r] for r in rows])
             series.append((i, table.add(names[0], x[rows]), table.add(group or names[1], y[rows]), table.add(names[2], plot.values[rows])))
+    rest = np.nonzero(~whole)[0]
+    if rest.size:                                                # no bubble, but what is known of these rows stays in the sheet
+        table.add(word("row", lang), [plot.fig["names"][r] for r in rest])
+        for title, column in zip(names, (x, y, plot.values)):
+            table.add(title, column[rest])
+        if o.get("by"):
+            table.add(word("group", lang), [of[r] for r in rest])
 
     def make(linked):
         rows = "".join('<c:ser><c:idx val="%d"/><c:order val="%d"/>%s<c:spPr><a:solidFill><a:srgbClr val="%s"><a:alpha val="70000"/></a:srgbClr></a:solidFill>%s</c:spPr><c:invertIfNegative val="0"/>'
@@ -535,6 +548,7 @@ def _bubbles(plot, name, lang):
 
 def _drawn(plot, name, lang):
     """No chart of Office: the numbers for the sheet, and a PNG."""
+    from fullseye_plot_more import _plain
     from fullseye_plot_words import word
     table, fig = _Table(name), plot.fig
     if plot.kind == "treemap":
@@ -546,7 +560,7 @@ def _drawn(plot, name, lang):
             raise ValueError("a sheet takes at most 1000 x 1000 numbers of such a picture, got %d x %d; save it as .png or .svg" % fig["cells"].shape)
         table.add("y \\ x" if x or y else "", y or fig["names"])
         for i, column in enumerate(fig["cells"].T):
-            table.add("%.12g" % x[i] if x else fig["series"][i] or "1", column)
+            table.add(_plain(x[i]) if x else fig["series"][i] or "1", column)
 
     def make(_linked):
         space = io.BytesIO()
