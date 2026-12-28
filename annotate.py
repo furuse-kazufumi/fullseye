@@ -2721,9 +2721,18 @@ def panel_grid(panels, labels=None, ncols=3, pad=10, label_h=32, background=0.05
 # 図形(下敷き・囲み・角度)
 # ------------------------------------------------------------------ #
 
-def _grid(shape):
-    yy, xx = np.mgrid[0:shape[0], 0:shape[1]]
+def _grid(window):
+    yy, xx = np.ogrid[window]
     return xx.astype(np.float64), yy.astype(np.float64)
+
+
+def _blend_window(a, window, weight, color, alpha):
+    """窓外のゼロ重みも同じ式で扱う / Preserve the zero-weight blend outside the window."""
+    col = float(np.mean(color) if np.ndim(color) else color) if a.ndim == 2 else color
+    tile = _blend_whole(a[window], weight, color, alpha)
+    out = np.add(a, np.asarray(col) * 0.0, dtype=np.float64)
+    out[window] = tile
+    return out
 
 
 def rounded_rect(img, rect, radius=8, color="neutral", width=2, fill=False,
@@ -2762,7 +2771,8 @@ def rounded_rect(img, rect, radius=8, color="neutral", width=2, fill=False,
         raise ValueError(f"radius {r} exceeds half of the shorter side ({min(w, h) / 2.0})")
     if not (0.0 <= float(alpha) <= 1.0):
         raise ValueError(f"alpha must be within [0,1] (got: {alpha})")
-    xx, yy = _grid(a.shape[:2])
+    window = slice(y, y + h), slice(x, x + w)
+    xx, yy = _grid(window)
     x1, y1 = x + w - 1.0, y + h - 1.0
     cx = np.clip(xx, x + r, x1 - r)
     cy = np.clip(yy, y + r, y1 - r)
@@ -2774,7 +2784,7 @@ def rounded_rect(img, rect, radius=8, color="neutral", width=2, fill=False,
         corner = (xx != cx) & (yy != cy)
         m = (inside & corner & (d >= r - max(1.0, float(width)) + 1e-9)) | (
             inside & _rect_ring(xx, yy, x, y, x1, y1, width, r))
-    return _blend(a, m.astype(np.float64), _channel_color(a, color, scheme), alpha)
+    return _blend_window(a, window, m, _channel_color(a, color, scheme), alpha)
 
 
 def _rect_ring(xx, yy, x0, y0, x1, y1, width, r):
@@ -2805,8 +2815,15 @@ def filled_polygon(img, points, color="neutral", alpha=1.0, scheme="okabe_ito"):
     _finite("points", p)
     if not (0.0 <= float(alpha) <= 1.0):
         raise ValueError(f"alpha must be within [0,1] (got: {alpha})")
-    xx, yy = _grid(a.shape[:2])
-    inside = np.zeros(a.shape[:2], dtype=bool)
+    left, top = p.min(axis=0)
+    right, bottom = p.max(axis=0)
+    window = imagedraw._pixel_window(a.shape[:2], left, right, top, bottom)
+    # 交差位置の浮動小数点演算が画面内の精度を失う場合は全体で評価。
+    # Evaluate the whole image if crossing arithmetic can lose pixel precision.
+    if np.abs(p).max() >= 2.0**50:
+        window = slice(0, a.shape[0]), slice(0, a.shape[1])
+    xx, yy = _grid(window)
+    inside = np.zeros(a[window].shape[:2], dtype=bool)
     n = p.shape[0]
     for i in range(n):
         x0, y0 = p[i]
@@ -2816,7 +2833,7 @@ def filled_polygon(img, points, color="neutral", alpha=1.0, scheme="okabe_ito"):
         crosses = ((yy >= np.minimum(y0, y1)) & (yy < np.maximum(y0, y1)))
         xint = x0 + (yy - y0) * (x1 - x0) / (y1 - y0)
         inside ^= crosses & (xx < xint)
-    return _blend(a, inside.astype(np.float64), _channel_color(a, color, scheme), alpha)
+    return _blend_window(a, window, inside, _channel_color(a, color, scheme), alpha)
 
 
 def arc(img, center, radius, start_deg, end_deg, color="neutral", width=2,
@@ -2855,16 +2872,18 @@ def arc(img, center, radius, start_deg, end_deg, color="neutral", width=2,
         raise ValueError("start_deg == end_deg — a zero-length arc draws nothing")
     if not (0.0 <= float(alpha) <= 1.0):
         raise ValueError(f"alpha must be within [0,1] (got: {alpha})")
-    xx, yy = _grid(a.shape[:2])
     cx, cy = float(center[0]), float(center[1])
+    half_width = max(0.6, float(width) / 2.0)
+    window = imagedraw._circle_window(a.shape[:2], cx, cy, r + half_width)
+    xx, yy = _grid(window)
     d = np.hypot(xx - cx, yy - cy)
     ang = np.degrees(np.arctan2(yy - cy, xx - cx)) % 360.0
     s = float(start_deg) % 360.0
     span = (float(end_deg) - float(start_deg)) % 360.0
     span = span if span > 0 else 360.0
     within = ((ang - s) % 360.0) <= span
-    m = (np.abs(d - r) <= max(0.6, float(width) / 2.0)) & within
-    return _blend(a, m.astype(np.float64), _channel_color(a, color, scheme), alpha)
+    m = (np.abs(d - r) <= half_width) & within
+    return _blend_window(a, window, m, _channel_color(a, color, scheme), alpha)
 
 
 def ellipse(img, center, radii, angle_deg=0.0, color="neutral", width=2,
@@ -2901,8 +2920,10 @@ def ellipse(img, center, radii, angle_deg=0.0, color="neutral", width=2,
         raise ValueError(f"radii must be positive (got: {radii})")
     if not (0.0 <= float(alpha) <= 1.0):
         raise ValueError(f"alpha must be within [0,1] (got: {alpha})")
-    xx, yy = _grid(a.shape[:2])
     cx, cy = float(center[0]), float(center[1])
+    t = 0.0 if fill else max(1.0, float(width)) / (2.0 * min(ra, rb))
+    window = imagedraw._circle_window(a.shape[:2], cx, cy, max(ra, rb) * (1.0 + t))
+    xx, yy = _grid(window)
     th = math.radians(float(angle_deg))
     u = (xx - cx) * math.cos(th) + (yy - cy) * math.sin(th)
     v = -(xx - cx) * math.sin(th) + (yy - cy) * math.cos(th)
@@ -2910,9 +2931,8 @@ def ellipse(img, center, radii, angle_deg=0.0, color="neutral", width=2,
     if fill:
         m = q <= 1.0
     else:
-        t = max(1.0, float(width)) / (2.0 * min(ra, rb))
         m = np.abs(np.sqrt(q) - 1.0) <= t
-    return _blend(a, m.astype(np.float64), _channel_color(a, color, scheme), alpha)
+    return _blend_window(a, window, m, _channel_color(a, color, scheme), alpha)
 
 
 # ------------------------------------------------------------------ #
@@ -2996,20 +3016,20 @@ def _corner_xy(corner, W, H, margin):
     return int(x), int(y)
 
 
-def _segment_coverage(shape, p0, p1, width):
-    """線分 p0→p1(太さ width)の画素被覆率 [0,1](距離ベースの AA)。"""
-    H, W = shape
+def _segment_window(shape, p0, p1, width):
     x0, y0 = p0
     x1, y1 = p1
     r = width / 2.0 + 0.5
-    xa, xb = int(math.floor(min(x0, x1) - r - 1)), int(math.ceil(max(x0, x1) + r + 1))
-    ya, yb = int(math.floor(min(y0, y1) - r - 1)), int(math.ceil(max(y0, y1) + r + 1))
-    xa, xb = max(0, xa), min(W - 1, xb)
-    ya, yb = max(0, ya), min(H - 1, yb)
-    out = np.zeros((H, W), dtype=np.float64)
-    if xa > xb or ya > yb:
-        return out
-    yy, xx = np.mgrid[ya:yb + 1, xa:xb + 1]
+    return imagedraw._pixel_window(shape, min(x0, x1) - r - 1, max(x0, x1) + r + 1,
+                                  min(y0, y1) - r - 1, max(y0, y1) + r + 1)
+
+
+def _segment_coverage(window, p0, p1, width):
+    """窓内の線分被覆率 / Distance-based AA coverage inside a window."""
+    x0, y0 = p0
+    x1, y1 = p1
+    r = width / 2.0 + 0.5
+    yy, xx = np.ogrid[window]
     dx, dy = x1 - x0, y1 - y0
     l2 = dx * dx + dy * dy
     if l2 < 1e-18:
@@ -3017,8 +3037,27 @@ def _segment_coverage(shape, p0, p1, width):
     else:
         t = np.clip(((xx - x0) * dx + (yy - y0) * dy) / l2, 0.0, 1.0)
     d = np.hypot(xx - (x0 + t * dx), yy - (y0 + t * dy))
-    out[ya:yb + 1, xa:xb + 1] = np.clip(r - d, 0.0, 1.0)
-    return out
+    return np.clip(r - d, 0.0, 1.0)
+
+
+def _path_coverage(shape, pts, closed, dash, width):
+    """線分の被覆率の最大値を取る / Take the maximum over the segment coverage tiles."""
+    tiles = []
+    for p, q in _dash_pieces(pts, closed, dash):
+        y, x = _segment_window(shape, p, q, width)
+        if y.start < y.stop and x.start < x.stop:
+            tiles.append(((y, x), p, q))
+    if not tiles:
+        return (slice(0, 0), slice(0, 0)), np.empty((0, 0))
+    rows, cols = (slice(min(s.start for s in axis), max(s.stop for s in axis))
+                  for axis in zip(*(window for window, _, _ in tiles)))
+    coverage = np.zeros((rows.stop - rows.start, cols.stop - cols.start))
+    for (y, x), p, q in tiles:
+        weight = _segment_coverage((y, x), p, q, width)
+        tile = coverage[y.start - rows.start:y.stop - rows.start,
+                        x.start - cols.start:x.stop - cols.start]
+        np.maximum(tile, weight, out=tile)
+    return (rows, cols), coverage
 
 
 def _dash_pieces(pts, closed, dash):
@@ -3058,27 +3097,27 @@ def _aa_polyline(a, pts, color, width=1.5, closed=False, dash=None, alpha=1.0,
                  scheme="okabe_ito"):
     """アンチエイリアスの折れ線(距離被覆率 → α 合成)。``dash=(on, off)`` で破線。"""
     w = _num(width, "width", lo=0.5)
-    m = np.zeros(a.shape[:2], dtype=np.float64)
-    for p, q in _dash_pieces(pts, closed, dash):
-        m = np.maximum(m, _segment_coverage(a.shape[:2], p, q, w))
-    return _blend(a, m, _channel_color(a, color, scheme), alpha)
+    window, m = _path_coverage(a.shape[:2], pts, closed, dash, w)
+    return _blend_window(a, window, m, _channel_color(a, color, scheme), alpha)
 
 
 def _aa_disk(a, center, radius, color, alpha=1.0, scheme="okabe_ito", ring=0.0):
     """アンチエイリアスの円板(``ring>0`` なら太さ ring の輪)。"""
-    xx, yy = _grid(a.shape[:2])
+    window = imagedraw._circle_window(a.shape[:2], *center, radius + max(0.0, ring / 2.0) + 0.5)
+    xx, yy = _grid(window)
     d = np.hypot(xx - center[0], yy - center[1])
     if ring > 0:
         m = np.clip(ring / 2.0 + 0.5 - np.abs(d - radius), 0.0, 1.0)
     else:
         m = np.clip(radius + 0.5 - d, 0.0, 1.0)
-    return _blend(a, m, _channel_color(a, color, scheme), alpha)
+    return _blend_window(a, window, m, _channel_color(a, color, scheme), alpha)
 
 
 def _aa_arc(a, center, radius, start_deg, end_deg, color, width=1.5, alpha=1.0,
             scheme="okabe_ito"):
     """アンチエイリアスの円弧(角度は画面 x 軸から時計回り、度)。"""
-    xx, yy = _grid(a.shape[:2])
+    window = imagedraw._circle_window(a.shape[:2], *center, radius + width / 2.0 + 0.5)
+    xx, yy = _grid(window)
     d = np.hypot(xx - center[0], yy - center[1])
     ang = np.degrees(np.arctan2(yy - center[1], xx - center[0])) % 360.0
     s = float(start_deg) % 360.0
@@ -3086,7 +3125,7 @@ def _aa_arc(a, center, radius, start_deg, end_deg, color, width=1.5, alpha=1.0,
     span = span if span > 0 else 360.0
     within = ((ang - s) % 360.0) <= span
     m = np.clip(width / 2.0 + 0.5 - np.abs(d - radius), 0.0, 1.0) * within
-    return _blend(a, m, _channel_color(a, color, scheme), alpha)
+    return _blend_window(a, window, m, _channel_color(a, color, scheme), alpha)
 
 
 def _text_anchor_for_direction(nx, ny):
@@ -4429,10 +4468,9 @@ def annotate_invert_path(img, points, width=1.5, closed=False, dash=None,
     w = _num(width, "width", lo=0.5)
     if not (0.0 <= float(alpha) <= 1.0):
         raise ValueError(f"alpha must be within [0,1] (got: {alpha})")
-    cov = np.zeros(a.shape[:2], dtype=np.float64)
-    for p, q in _dash_pieces(pts, bool(closed), dash):
-        cov = np.maximum(cov, _segment_coverage(a.shape[:2], p, q, w))
-    claim = cov * float(alpha)
+    window, cov = _path_coverage(a.shape[:2], pts, bool(closed), dash, w)
+    claim = np.zeros(a.shape[:2], dtype=np.float64)
+    claim[window] = cov * float(alpha)
     out = _invert_blend(a, claim, mode, bits)
     _invert_guard(_invert_report(a, out, claim), mode, min_contrast, on_invisible,
                   "annotate_invert_path")

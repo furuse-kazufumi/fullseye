@@ -5,12 +5,49 @@ import pytest
 from scipy import ndimage
 
 import imagedraw as D
+from drawstyle import DrawStyle
 
 
 def test_input_is_not_mutated():
     img = np.zeros((40, 40))
     D.draw_line(img, (0, 0), (39, 39), 1.0)
     assert img.max() == 0.0                       # 元は不変
+
+
+@pytest.mark.parametrize("width", [1, 2, 7, 12])
+@pytest.mark.parametrize("closed", [False, True])
+@pytest.mark.parametrize("pattern", ["solid", "dashed", "dotted"])
+def test_polyline_window_matches_full_mask_at_clipped_and_tie_even_edges(width, closed, pattern):
+    img = np.full((61, 73, 4), [0.05, 0.3, 0.6, 0.75])
+    style = DrawStyle(color=(0.8, 0.2, 0.4), width=width, line_style=pattern)
+    paths = [
+        [(-.5, 12.5), (8.5, 3.5), (30.5, -.5)],
+        [(55., 62.), (56., 47.), (78., 45.)],
+        [(-11., -9.), (-6., -3.)],
+        [(25.5, 10.5), (25.5, 10.5), (24.5, 30.5)],
+    ]
+    for points in paths:
+        full = D._polyline_mask(img.shape[:2], points, closed, style.pattern())
+        expected = D._paint(img.copy(), D._dilate(full, width), style.color)
+        result = D.draw_polyline(img, points, closed=closed, style=style)
+        assert result.tobytes() == expected.tobytes()
+
+
+def test_small_wide_stroke_allocates_only_its_padded_mask(monkeypatch):
+    old = D._dilate
+    windows = []
+
+    def record(mask, width):
+        windows.append(mask.shape)
+        return old(mask, width)
+
+    monkeypatch.setattr(D, "_dilate", record)
+    img = np.zeros((200, 300))
+    result = D.draw_polyline(img, [(102, 83), (132, 83)], width=4)
+    assert windows == [(4, 34)]
+    np.testing.assert_array_equal(result[81:85, 102:133], 1.0)
+    with pytest.raises(ValueError, match="at least 2 points"):
+        D.draw_polyline(img, [(102, 83)], width=4)
 
 
 def test_markers_land_at_points_one_component_each():

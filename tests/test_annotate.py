@@ -780,7 +780,12 @@ def test_leader_draw_uses_the_layout_and_is_deterministic():
 
 def test_aa_line_coverage_is_partial_at_the_edge_and_full_on_the_axis():
     """距離ベースの AA: 線の中心画素は被覆 1、半画素外は中間、遠くは 0。"""
-    cov = A._segment_coverage((20, 40), (5.0, 10.0), (35.0, 10.0), width=2.0)
+    p0, p1 = (5.0, 10.0), (35.0, 10.0)
+    window = A._segment_window((20, 40), p0, p1, width=2.0)
+    tile = A._segment_coverage(window, p0, p1, width=2.0)
+    cov = np.zeros((20, 40))
+    cov[window] = tile
+    assert tile.shape[0] < cov.shape[0]
     assert cov[10, 20] == pytest.approx(1.0)
     assert cov[11, 20] == pytest.approx(0.5)                 # 半幅 1 + 0.5 - 距離 1
     assert cov[13, 20] == 0.0
