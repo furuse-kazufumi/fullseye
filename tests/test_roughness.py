@@ -409,6 +409,18 @@ def test_surface_filter_reject_is_exact_where_it_returns_values():
     assert np.allclose(rej, truth[m:-m, m:-m], atol=1e-12)   # 返した所は厳密
 
 
+@pytest.mark.parametrize("dx,dy,short,long", [(0.75, 1., 5., 13.), (1.5, 0.75, 7., 14.)])
+def test_surface_filter_rejects_the_combined_support_of_both_kernels(dx, dy, short, long):
+    y, x = np.mgrid[0:67, 0:89]
+    surface = x * dx * 0.05 - y * dy * 0.03 + np.sin(x / 13)
+    rough, wave = R.surface_filter(surface, dx, dy=dy, lambda_s=short, lambda_c=long)
+    ry, rx = (sum(math.ceil(0.75 * cutoff / pitch) for cutoff in (short, long)) for pitch in (dy, dx))
+    full = R.surface_filter(surface, dx, dy=dy, lambda_s=short, lambda_c=long, end_effect="mirror")
+    print(rough.shape, (y.shape[0] - 2 * ry, x.shape[1] - 2 * rx))
+    for actual, uncropped in zip((rough, wave), full):
+        np.testing.assert_array_equal(actual, uncropped[ry:-ry, rx:-rx])
+
+
 def test_surface_filter_lambda_s_removes_only_the_short_waves():
     """λs は短波長側だけを落とす(長波長側は素通し)。"""
     n, dx = 256, 1.0

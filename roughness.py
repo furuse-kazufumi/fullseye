@@ -175,7 +175,8 @@ def surface_filter(z, dx, lambda_c=None, lambda_s=None, kind="gaussian",
       畳み込みはカーネル半径(``GAUSS_TRUNCATE·λc`` = 0.75 λc、4 σ)のぶん、端で「無い所の
       データ」を要る。規格(ISO 16610-28)は評価領域を両端から削ることを前提にする。
 
-      * ``"reject"``(既定)—— 両端 ``ceil(0.75 λc/pitch)`` 標本を**捨てる**。
+      * ``"reject"``(既定)—— 各軸で、使った核の半径の**和**だけ両端を削る。
+        The crop on each axis is the sum of the radii of the applied kernels.
         出力は入力より小さい配列になる。捨てた領域は「測っていない」ので、
         これが唯一嘘のない選択肢。
       * ``"mirror"`` —— 鏡像で延長して同じ形を返す。端では面が偶関数だと仮定する。
@@ -264,9 +265,9 @@ def surface_filter(z, dx, lambda_c=None, lambda_s=None, kind="gaussian",
     if end_effect != "reject":
         return rough, wav
 
-    lam_edge = lc if lc is not None else ls
-    ry = _gauss_radius(lam_edge, fy)
-    rx = _gauss_radius(lam_edge, fx)
+    cutoffs = (ls, lc) if ls is not None and lc is not None else (lc if lc is not None else ls,)
+    ry = sum(_gauss_radius(cutoff, fy) for cutoff in cutoffs)
+    rx = sum(_gauss_radius(cutoff, fx) for cutoff in cutoffs)
     if 2 * ry >= ny or 2 * rx >= nx:
         raise ValueError(
             f"{op}: end_effect='reject' would discard the whole field "
