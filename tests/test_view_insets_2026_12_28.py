@@ -1317,6 +1317,275 @@ def test_numbers_of_two_charts_at_one_region(pane, places):
         assert {s[3] for s in pane.insets.panels(view_, look) if s[0] == "text" and s[4] == look.colour("bg1")} >= {"1", "2"}
 
 
+# --------------------------------------------------------------------------- #
+# one small window out of sight
+# --------------------------------------------------------------------------- #
+def three(pane):
+    picture, labels, d = bores()
+    pane.set_content(view.pack(picture), 1)
+    pane.insets.add(title="Diameter", blocks=[{"scene": {"plot": d, "kind": "individuals", "regions": labels, "select": [16]}}])
+    pane.insets.add(target=[40, 60, 30, 30], title="Hole", blocks=[{"table": [["d", 70707.3, "mm", "ok"]]}])
+    pane.insets.add(target=[300, 60, 30, 30], title="Edge", blocks=[{"text": "burr"}])
+
+
+def drawn(pane):
+    """What a copy of the window has."""
+    return np.array(pane._seen_array())
+
+
+def numbers_seen(pane):
+    return [i["number"] for i in pane.insets.seen]
+
+
+@pytest.mark.parametrize("gone", (1, 2))
+def test_hide_one_and_bring_it_back(pane, gone):
+    three(pane)
+    before = drawn(pane)
+    places = {i["number"]: i["spot"] for i in pane.insets.all}
+    assert "inset %d hidden; 1 of 3 hidden" % gone in pane.command("inset hide %d" % gone)
+    away = drawn(pane)
+    assert (away != before).any() and numbers_seen(pane) == [n for n in (1, 2, 3) if n != gone]
+    view_, look = pane.layer.view(), pane.layer.look()
+    words = " ".join(s[3] for s in pane.insets.draw(view_, look) if s[0] == "text")
+    assert {1: "Individuals", 2: "70707.3"}[gone] not in words
+    assert {i["number"]: i["spot"] for i in pane.insets.all} == places                     # nobody else has moved
+    if gone == 1:
+        assert pane.insets.charts()[0].rows.tolist() == [16]     # the selection stays, and a click on a region does not change what nobody sees
+        assert not pane.insets.region_at(50, 70) and pane.insets.charts()[0].rows.tolist() == [16]
+    facts = pane.command("inset list")
+    assert facts["insets"][gone - 1]["shown"] == "hidden" and "(hidden)" in facts["done"]
+    assert pane.describe()["insets_hidden"] == [gone]
+    pane.command("inset show %d" % gone)
+    assert (drawn(pane) == before).all() and "insets_hidden" not in pane.describe()
+    pane.command("inset hide %d" % gone)
+    assert pane.insets.undo() and (drawn(pane) == before).all()  # Ctrl+Z
+    assert "no change" in pane.command("inset show %d" % gone)
+    for wrong in ("inset hide 9", "inset hide", "inset only all"):
+        with pytest.raises(ValueError):
+            pane.command(wrong)
+
+
+def test_only_one_and_all_again(pane):
+    three(pane)
+    before = drawn(pane)
+    assert "2 of 3 hidden" in pane.command("inset only 2") and numbers_seen(pane) == [2]
+    assert pane.insets.undo() and numbers_seen(pane) == [1, 2, 3]                          # one step
+    pane.command("inset only 2")
+    pane.command("inset only 3")                                 # another one: it comes, the first one goes
+    assert numbers_seen(pane) == [3]
+    assert "none is hidden" in pane.command("inset show all") and (drawn(pane) == before).all()
+    pane.command("inset hide 1,3")
+    pane.command("inset hide all")
+    assert numbers_seen(pane) == [] and drawn(pane).shape == before.shape
+    pane.command("inset show all")
+    assert (drawn(pane) == before).all()
+
+
+def test_the_place_was_taken_in_the_meantime(pane, app):
+    three(pane)
+    view_, look = pane.layer.view(), pane.layer.look()
+
+    def boxes():
+        return {i["number"]: b for i, _p, b, _t in pane.insets.laid(view_, look)}
+
+    def apart():
+        b = list(boxes().values())
+        return not any((np.minimum(p[2:], q[2:]) - np.maximum(p[:2], q[:2]) > 0).all() for i, p in enumerate(b) for q in b[:i])
+    spot = boxes() and pane.insets.all[0]["spot"]
+    pane.command("inset hide 1")
+    pane.insets.keep()
+    pane.insets.put(2, spot=spot, own=True, tip=None)            # the person puts another one there
+    pane.command("inset show 1")
+    assert len(boxes()) == 3 and apart() and pane.insets.all[1]["spot"] == spot and pane.insets.all[0]["spot"] != spot
+    pane.command("inset hide 3")
+    pane.insets.add(title="new", blocks=[{"text": "one more"}])
+    pane.command("inset show all")
+    assert len(boxes()) == 4 and apart()
+
+
+def test_one_of_the_list_alone(pane):
+    pane.set_content(view.pack(flat(A)), 1)
+    for i in range(90):
+        pane.insets.add(target=[20 + 6 * i, 40, 5, 5], title="Place %d" % i, blocks=[{"table": [["a", i, "mm", ""]] * 6}])
+    pane.insets.laid(pane.layer.view(), pane.layer.look())
+    last = next(i["number"] for i in pane.insets.all if i["listed"])
+    pane.command("inset only %d" % last)
+    assert [i["number"] for i, *_ in pane.insets.laid(pane.layer.view(), pane.layer.look())] == [last]
+    pane.command("inset show all")
+    laid = pane.insets.laid(pane.layer.view(), pane.layer.look())
+    assert len(laid) + sum(i["listed"] for i in pane.insets.all) == 90 and pane.insets.list_at is not None
+    b = [box for _i, _p, box, _t in laid]
+    assert not any((np.minimum(p[2:], q[2:]) - np.maximum(p[:2], q[:2]) > 0).all() for i, p in enumerate(b) for q in b[:i])
+
+
+def test_hidden_one_by_one_is_not_the_eye(pane):
+    three(pane)
+    pane.command("inset hide 2")
+    one = drawn(pane)
+    pane.hidden = {"insets"}
+    assert (drawn(pane) != one).any() and pane._left() == 0
+    pane.hidden = frozenset()
+    assert numbers_seen(pane) == [1, 3] and (drawn(pane) == one).all()
+
+
+def test_hide_with_the_mouse_and_the_keys(pane, app):
+    from PySide6 import QtCore, QtTest
+    three(pane)
+    pane.insets.laid(pane.layer.view(), pane.layer.look())
+    ctrl, shift = QtCore.Qt.KeyboardModifier.ControlModifier, QtCore.Qt.KeyboardModifier.ShiftModifier
+
+    def strike(keys):
+        QtTest.QTest.keyClick(pane.canvas, QtCore.Qt.Key.Key_H, keys)
+
+    def menu():
+        return {a.objectName(): a for a in pane.layer.menu(pane)}
+    assert not {"inset_hide", "inset_only", "inset_show_all"} & set(menu())
+    pane.layer.set_focus(2)
+    menu()["inset_hide"].trigger()
+    assert numbers_seen(pane) == [1, 3] and pane.layer.focus is None and "inset_hide" not in menu()
+    menu()["inset_show_all"].trigger()
+    assert numbers_seen(pane) == [1, 2, 3]
+    pane.layer.set_focus(3)
+    menu()["inset_only"].trigger()
+    assert numbers_seen(pane) == [3] and "inset_only" not in menu()
+    strike(ctrl | shift)
+    assert numbers_seen(pane) == [1, 2, 3]
+    pane.layer.set_focus(1)
+    strike(ctrl | shift)
+    assert numbers_seen(pane) == [1]
+    strike(ctrl)
+    assert numbers_seen(pane) == []
+    QtTest.QTest.keyClick(pane.canvas, QtCore.Qt.Key.Key_Z, ctrl)
+    assert numbers_seen(pane) == [1]
+    strike(ctrl | shift)
+    assert numbers_seen(pane) == [1, 2, 3]
+
+
+def test_the_list_in_the_menu_of_the_eye(pane, app):
+    from PySide6 import QtCore, QtTest
+    three(pane)
+    pane.insets.add(title="A & B " + "x" * 90, blocks=[{"text": "t"}])
+    menu = pane.each_inset()
+    checks = [a for a in menu.actions() if a.isCheckable()]
+    assert [a.text()[:7] for a in checks] == ["1  Diam", "2  Hole", "3  Edge", "4  A &&"] and all(a.isChecked() for a in checks) and len(checks[3].text()) < 70
+    menu.popup(QtCore.QPoint(0, 0))
+    app.processEvents()
+    for index in (1, 2):                                         # it stays open for the next one
+        QtTest.QTest.mouseClick(menu, QtCore.Qt.MouseButton.LeftButton, pos=menu.actionGeometry(checks[index]).center())
+        assert menu.isVisible() and not checks[index].isChecked()
+    assert numbers_seen(pane) == [1, 4]
+    menu.close()
+    assert [a.isChecked() for a in pane.each_inset().actions() if a.isCheckable()] == [True, False, False, True]
+    next(a for a in menu.actions() if a.objectName() == "show_all_insets").trigger()
+    assert numbers_seen(pane) == [1, 2, 3, 4]
+    for i in range(80):
+        pane.insets.add(title="more %d" % i)
+    menu = pane.each_inset()
+    menu.popup(QtCore.QPoint(0, 0))
+    app.processEvents()
+    assert menu.height() <= menu.screen().geometry().height()    # it scrolls and does not become several columns
+    assert len({menu.actionGeometry(a).x() for a in menu.actions()}) == 1
+    menu.close()
+
+
+@pytest.mark.parametrize("lang", ("en", "ja", "zh", "tw", "ko", "de", "hi"))
+def test_the_window_says_that_some_are_hidden(pane, lang, monkeypatch):
+    import fullseye_view_insets_words as words
+    import fullseye_view_widget as widget
+    monkeypatch.setattr(widget, "_language", lang)
+    three(pane)
+    assert not list(pane.insets.hidden_note(pane.layer.view(), pane.layer.look()))
+    pane.insets.hide([1])
+    texts = [pane.insets.hidden_note(pane.layer.view(), pane.layer.look())[-1][3]]
+    pane.insets.hide([2])
+    note = pane.insets.hidden_note(pane.layer.view(), pane.layer.look())
+    texts.append(note[-1][3])
+    assert "1" in texts[0] and "2" in texts[1]
+    if lang == "ja":
+        assert texts[1] == "小窓 2 つを隠している"
+    for name in ("Hide", "Hide all others", "Show all small windows", "Each small window"):
+        assert (words.tr(name) == name) == (lang == "en")
+    _k, x, y, w, h, *_ = note[0]
+    for _i, _p, box, _t in pane.insets.laid(pane.layer.view(), pane.layer.look()):
+        assert x + w <= box[0] or x >= box[2] or y + h <= box[1] or y >= box[3]
+    live, copy = grabbed(pane.canvas.viewport()), drawn(pane)
+    assert (live[int(y) + 1, int(x) + 2, :3] != copy[int(y) + 1, int(x) + 2, :3]).any()          # in the window, not in a copy or a file
+    assert texts[1] not in words_of(pane.scene())
+
+
+def test_files_hold_what_is_seen_and_the_note_says_the_rest(pane, tmp_path):
+    import zipfile
+    three(pane)
+    pane.command("inset hide 2")
+    said = []
+    pane.said.connect(said.append)
+    for ending in ("svg", "html", "docx", "pptx", "seen.png"):
+        path = tmp_path / ("a." + ending)
+        said.clear()
+        pane._save_and_say(str(path))
+        assert "1 small window is hidden" in said[0], said
+        if ending in ("svg", "html"):
+            text = path.read_text(encoding="utf-8")
+        elif ending != "seen.png":
+            with zipfile.ZipFile(path) as z:
+                text = " ".join(z.read(n).decode("utf-8") for n in z.namelist() if n.endswith(".xml"))
+        else:
+            continue
+        assert "burr" in text and "70707.3" not in text and "small window is hidden" not in text, ending
+    assert "without 1 small window (hidden one by one)" in pane.missed()
+    path = str(tmp_path / "a.insets.json")
+    pane.save(path)
+    assert [i.get("hidden", False) for i in json.loads(open(path, encoding="utf-8").read())["insets"]] == [False, True, False]
+    pane.insets.remove()
+    pane.open_insets(path)
+    assert [i["hidden"] for i in pane.insets.all] == [False, True, False]
+    pane.insets.show()
+    assert len(pane.insets.laid(pane.layer.view(), pane.layer.look())) == 3
+    with pytest.raises(ValueError, match="hidden is true or false"):
+        pane.insets.add(title="x", hidden="false")
+    with pytest.raises(ValueError, match="inset hide N"):
+        pane.command('inset change 1 {"hidden": true}')
+
+
+def test_hide_what_fills_the_window(pane, app):
+    three(pane)
+    pane.command("inset full 1")
+    assert pane.within == 1
+    pane.command("inset hide 2")
+    assert pane.within == 1                                      # another one: this one still fills the window
+    pane.command("inset hide 1")
+    settled(app)
+    assert pane.within is None and numbers_seen(pane) == [3] and pane.canvas.isVisibleTo(pane)          # back to the picture
+    pane.command("inset full 1")
+    assert pane.within == 1 and numbers_seen(pane) == [1, 3]     # what fills the window is not hidden
+    pane.command("inset only 1")
+    assert pane.within == 1
+    pane.command("inset only 3")
+    assert pane.within is None
+
+
+def test_hide_through_windows_and_mcp(ai, desk):  # noqa: F811
+    picture, labels, d = bores()
+    insets = [{"title": "First", "blocks": [{"scene": {"plot": d, "kind": "individuals", "regions": labels}}]}, {"title": "note", "blocks": [{"text": "one"}]}]
+    view.show(picture, window="plate", insets=insets)
+    view.windows("do", "plate", what="inset window 1")
+    large = desk.look("inset 1")[0]
+    view.windows("do", "plate", what="inset hide 1")
+    assert (desk.look("inset 1")[0] == large).all()              # its window of its own is another view and stays
+    view.show(picture, window="plate", insets=insets)            # the same again: what is hidden stays hidden
+    assert [i["shown"] for i in view.windows("do", "plate", what="inset list")["answer"]["insets"]] == ["hidden", "open"]
+    assert next(w for w in view.windows()["windows"] if w["name"] == "plate")["insets_hidden"] == [1]
+    view.windows("close", "all")
+    from PIL import Image
+    Image.fromarray(picture).save(ai.root / "h.png")
+    ai.call("fullseye_show", window="m", path="h.png", insets=[{"title": "a", "blocks": [{"text": "x"}], "hidden": True}, {"title": "b", "blocks": [{"text": "y"}]}])
+    assert "(hidden)" in ai.call("fullseye_windows", action="do", window="m", what="inset list")[1]
+    assert "none is hidden" in ai.call("fullseye_windows", action="do", window="m", what="inset show all")[1]
+    assert "only inset 2 is shown; 1 of 2 hidden" in ai.call("fullseye_windows", action="do", window="m", what="inset only 2")[1]
+    assert "hidden one by one" in ai.call("fullseye_windows", action="save", window="m", path="m.svg")[1]
+    ai.call("fullseye_windows", action="close", window="all")
+
+
 from _view_desk import ai, desk, empty_clipboard  # noqa: E402,F401
 
 

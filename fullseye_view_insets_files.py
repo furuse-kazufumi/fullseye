@@ -186,8 +186,9 @@ def plain(insets):
     for inset in insets.all:
         one = {k: inset[k] for k in KEPT}
         one["blocks"] = blocks_out(inset["blocks"])
-        if inset.get("foreign"):
-            one["foreign"] = True
+        for name in ("foreign", "hidden"):
+            if inset.get(name):
+                one[name] = True
         if inset["own"] and inset["spot"] is not None:           # where a person has put it, as a share of the free way in the window
             one["spot"] = [round(float(v), 5) for v in inset["spot"]]
         done.append(one)

@@ -77,6 +77,10 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   a corner without a line; a vertical axis without room for its name says `MR [mm]` instead of `movi…`.
 - **"Fill this window"** (button, Ctrl+Enter, menu, `inset full N`): the small window takes the whole window of its picture, below two tabs, the picture and the small
   window. Esc, the first tab or `inset back` lead back to the picture as it was; the small window stays where it is. Copies and files are without the tabs.
+- **Hide one small window**: right mouse button, Ctrl+H, `inset hide N`; "Hide all others" and "Show all small windows" (Ctrl+Shift+H, `inset only N`,
+  `inset show all`); the menu of the eye has a list with a check for each. Title, line and mark go; content, selection and place stay, and Ctrl+Z works. The window says how
+  many are hidden. Copies and reports hold what is seen, and the answer says how many are not in them; `.insets.json` keeps them as hidden. The eye, which hides all
+  of them, is a state of its own. A hidden one that filled the window leads back to the picture; its large window stays.
 - **What is in a small window** can also be the same place in another picture of the same size (`{"zoom": {"of": result, "name": "after"}}`), a picture
   (`{"image": array}`), or a chart or drawing (`{"scene": chart(img, view="histogram")}`). Where black and white are not 0 and 255, their values are written below.
 - **Files**: `windows("save", "main", path="part.insets.json")` keeps the small windows with the size and the fingerprint (SHA-256) of the picture, not the

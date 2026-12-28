@@ -121,6 +121,8 @@ def parts(QtWidgets, QtGui, QtCore):
                 painter.translate((round(there.dx()) - there.dx()) / view.ratio, (round(there.dy()) - there.dy()) / view.ratio)
                 named = None if self.plain or self.held and self.held["part"] == "size" else self.over or self.focus
                 draw(self.insets.panels(view, look, (named, self.lit) if named else None), painter, canvas.font())
+                if not self.plain:
+                    draw(self.insets.hidden_note(view, look), painter, canvas.font())
 
         plain = False                                            # while a copy is made: no title, no button
 
@@ -283,6 +285,11 @@ def parts(QtWidgets, QtGui, QtCore):
             elif what == "close":
                 self.over = self.focus = None
                 self.insets.remove(number)
+            elif what == "hide":
+                self.over = self.focus = None
+                self.insets.hide([number])
+            elif what == "only":
+                self.insets.alone(number)
             elif what == "undo":
                 self.insets.undo()
 
@@ -296,12 +303,22 @@ def parts(QtWidgets, QtGui, QtCore):
             key, ctrl = event.key(), event.modifiers() & Qt.KeyboardModifier.ControlModifier
             if key == Qt.Key.Key_Z and ctrl:
                 return self.insets.undo()
+            focused = any(i["number"] == self.focus for i in self.insets.seen)
+            if key == Qt.Key.Key_H and ctrl and event.modifiers() & Qt.KeyboardModifier.ShiftModifier:                     # all, and else only this one
+                if len(self.insets.seen) < len(self.insets.all):
+                    self.insets.show()
+                elif focused:
+                    self.do("only", self.focus)
+                return bool(self.insets.all)
             if self.there() and key == Qt.Key.Key_F6:            # the next inset; after the last one the picture
-                numbers = [None] + [i["number"] for i in self.insets.all if not i["listed"]]
+                numbers = [None] + [i["number"] for i in self.insets.seen if not i["listed"]]
                 self.set_focus(numbers[(numbers.index(self.focus) + 1) % len(numbers)] if self.focus in numbers else numbers[-1])
                 return True
-            if self.focus is None or not any(i["number"] == self.focus for i in self.insets.all):
+            if not focused:
                 return False
+            if key == Qt.Key.Key_H and ctrl:
+                self.do("hide", self.focus)
+                return True
             if key == Qt.Key.Key_Escape:
                 self.set_focus(None)
                 return True
@@ -337,10 +354,15 @@ def parts(QtWidgets, QtGui, QtCore):
                 action.setObjectName("inset_" + name)
                 action.triggered.connect(lambda _on=False: run())
                 done.append(action)
-            number = self.focus if any(i["number"] == self.focus for i in self.insets.all) else None
+            number = self.focus if any(i["number"] == self.focus for i in self.insets.seen) else None
             if number is not None:
                 for name in BUTTONS:
                     add(name, "%s: %s" % (tr("Small window %d") % number, self.tip((number, name))), lambda n=name: self.do(n, number))
+                add("hide", "%s: %s (Ctrl+H)" % (tr("Small window %d") % number, tr("Hide")), lambda: self.do("hide", number))
+                if len(self.insets.seen) > 1:
+                    add("only", "%s: %s%s" % (tr("Small window %d") % number, tr("Hide all others"), " (Ctrl+Shift+H)" * (len(self.insets.seen) == len(self.insets.all))), lambda: self.do("only", number))
+            if len(self.insets.seen) < len(self.insets.all):
+                add("show_all", tr("Show all small windows") + " (Ctrl+Shift+H)", self.insets.show)
             if self.insets.past:
                 add("undo", tr("Undo the last change of the small windows"), self.insets.undo)
             if self.insets.all:

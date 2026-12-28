@@ -987,6 +987,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             if self.detail is not None and number is not None:
                 raise ValueError("this window shows one small window already")
             if number is not None:
+                self.insets.show([number])                       # what fills the window is not hidden
                 inset, canvas = self.insets.all[self.insets.find(number)], self.canvas
                 if self._before is None:
                     middle = canvas.mapToScene(canvas.viewport().rect().center())
@@ -1038,8 +1039,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 super().keyPressEvent(event)
 
         def insets_changed(self):
-            if self.within is not None and not any(i["number"] == self.within for i in self.insets.all):
-                self.fill(None)                                  # it was removed
+            if self.within is not None and not any(i["number"] == self.within for i in self.insets.seen):
+                self.fill(None)                                  # it was removed or hidden
                 return
             shown, self.layer.within = self.detail if self.detail is not None else self.within, self.within is not None
             if self.layer.within:
@@ -1223,6 +1224,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     facts["remark"] = "the original picture is closed" if self.insets.closed else "the small window was removed"
             elif self.insets is not None and self.insets.all:
                 facts["insets"] = len(self.insets.all)
+                if len(self.insets.seen) < len(self.insets.all):
+                    facts["insets_hidden"] = [i["number"] for i in self.insets.all if i["hidden"]]
                 if self.within is not None:
                     facts["filled_by_inset"] = self.within
             return facts
@@ -1516,6 +1519,58 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 self.said.emit(tr("not saved: %s") % (str(exc) or type(exc).__name__))
             else:
                 self.said.emit(self.saved(tr("saved: %s") % os.path.basename(path), path))
+
+        def _left(self):
+            """How many small windows are hidden one by one; 0 when the eye hides all of them, which is said for itself."""
+            return len(self.insets.all) - len(self.insets.seen) if self.insets is not None and self.detail is None and "insets" not in self.hidden else 0
+
+        def missed(self):
+            left = self._left()
+            return super().missed() + ("; without %d small window%s (hidden one by one)" % (left, "s" * (left > 1)) if left else "")
+
+        def without(self, note):
+            left, note = self._left(), super().without(note)
+            return " ".join(filter(None, (note, "(%s)" % fullseye_view_insets_model.hidden_words(left)))) if left else note
+
+        def each_inset(self):
+            """A menu with a check for each small window, or ``None``; it stays open while several are chosen, and a long one can be scrolled."""
+            if self.detail is not None or self.insets is None or not self.insets.all:
+                return None
+            if self.inset_menu is None:
+                self.inset_menu = QtWidgets.QMenu(self)
+                self.inset_menu.setObjectName("each_inset")
+                self.inset_menu.setStyleSheet("QMenu { menu-scrollable: 1; }")
+                self.inset_menu.installEventFilter(self)
+            menu, insets = self.inset_menu, self.insets
+            menu.clear()
+            menu.setTitle(tr_inset("Each small window"))
+            menu.setEnabled("insets" not in self.hidden)
+
+            def turn(on, number):
+                (insets.show if on else insets.hide)([number])
+                everything.setEnabled(len(insets.seen) < len(insets.all))
+            everything = menu.addAction(tr_inset("Show all small windows"))
+            everything.setObjectName("show_all_insets")
+            everything.setEnabled(len(insets.seen) < len(insets.all))
+            everything.triggered.connect(lambda _on=False: insets.show())
+            menu.addSeparator()
+            for inset in insets.all:
+                title = inset["title"] if len(inset["title"]) <= 60 else inset["title"][:59] + "…"
+                action = menu.addAction(("%d  %s" % (inset["number"], title)).replace("&", "&&").rstrip())
+                action.setCheckable(True)
+                action.setChecked(not inset["hidden"])
+                action.triggered.connect(lambda on, n=inset["number"]: turn(on, n))
+            return menu
+
+        inset_menu = None
+
+        def eventFilter(self, thing, event):
+            if thing is self.inset_menu and event.type() == QtCore.QEvent.Type.MouseButtonRelease:
+                action = thing.actionAt(event.position().toPoint())
+                if action is not None and action.isCheckable() and action.isEnabled():
+                    action.trigger()
+                    return True
+            return super().eventFilter(thing, event)
 
         def saved(self, note, path):
             """The original picture misses nothing: only what was saved in colours or as seen can."""

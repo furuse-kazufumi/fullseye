@@ -577,6 +577,10 @@ def arrange(view, sizes, targets, fixed, others=(), sight=None):
 # --------------------------------------------------------------------------- #
 # all insets of a picture
 # --------------------------------------------------------------------------- #
+def hidden_words(count):
+    return tr("1 small window is hidden") if count == 1 else tr("%d small windows are hidden") % count
+
+
 class Insets:
     """The insets of one picture. Every change can be undone; a change replaces the dict of an inset and never writes into it."""
 
@@ -588,6 +592,7 @@ class Insets:
         self.views = {}                                          # number -> the pane of the window that shows this inset alone
         self.watchers = []                                       # called after each change: every window that shows these insets paints again
         self.closed = False                                      # the picture they belong to is in no window any more
+        self.viewed = self.back = None                           # the part of the picture in the window; the one in which insets that come back were hidden
 
     def tell(self):
         for watcher in list(self.watchers):
@@ -609,7 +614,7 @@ class Insets:
         if len(found) != len(self.all) or any(a is not b for a, b in zip(found, self.all)):
             self.keep()
             self.all, self.count = found, max(self.count, new.count)
-            self.changed(any(i["spot"] is None for i in found))
+            self.changed(any(i["spot"] is None and not i["hidden"] for i in found))
 
     # -- changes --------------------------------------------------------------- #
     def keep(self):
@@ -624,11 +629,14 @@ class Insets:
 
     def _made(self, words, old=None):
         words = dict(words)
-        wrong = set(words) - {"title", "target", "blocks", "source", "width", "folded", "number", "foreign", "spot"}
+        wrong = set(words) - {"title", "target", "blocks", "source", "width", "folded", "number", "foreign", "spot"} - ({"hidden"} if old is None else set())
         if wrong:
-            raise ValueError("an inset takes title, target, blocks, source, width and folded, not %s" % ", ".join(sorted(wrong)))
+            raise ValueError("an inset takes title, target, blocks, source, width and folded, not %s%s" % (
+                ", ".join(sorted(wrong)), " (inset hide N, inset show N)" if "hidden" in wrong else ""))
+        if not isinstance(words.get("hidden", False), bool):
+            raise ValueError("hidden is true or false, not %r" % (words["hidden"],))
         inset = dict(old or {"title": "", "target": None, "blocks": [], "source": "", "width": None, "folded": False, "spot": None, "own": False, "tip": None,
-                             "listed": False})
+                             "listed": False, "hidden": words.get("hidden", False)})
         if "target" in words:
             inset["target"], inset["tip"] = read_target(words["target"], self.picture), None
         if "blocks" in words or old is None:
@@ -685,8 +693,10 @@ class Insets:
         """Back to before the last change; False when there was none."""
         if not self.past:
             return False
+        hidden = {i["number"]: i for i in self.all if i["hidden"]}
         self.all = self.past.pop()
-        self.fresh = any(i["spot"] is None and not i["listed"] for i in self.all)
+        self.fresh = any(i["spot"] is None and not i["listed"] for i in self.seen)
+        self.back = next((hidden[i["number"]].get("then") or () for i in self.seen if i["number"] in hidden), self.back)
         self.changed(False)
         return True
 
@@ -697,14 +707,91 @@ class Insets:
         self.tell()
 
     def first(self, number):
-        """This one gets a place before all others that nobody has moved: it comes out of the list."""
-        self.keep()
+        """This one gets a place before all others that nobody has moved: it comes out of the list, or back when it was hidden."""
         at = self.find(number)
+        if self.all[at]["hidden"]:
+            self.show([number])
+            if not self.all[at]["folded"]:
+                return
+        else:
+            self.keep()
         self.all[at] = dict(self.all[at], folded=False, listed=False)
         self.ahead = number
         self.changed(True)
 
     ahead = None
+
+    # -- one by one out of sight ------------------------------------------------- #
+    @property
+    def seen(self):
+        """Those that are not hidden one by one. That is a state of an inset; the eye of the window, which hides all of them, is a state of the window."""
+        return [i for i in self.all if not i["hidden"]]
+
+    def _states(self):
+        return {i["number"]: (i["spot"], i["width"], i["folded"], i["listed"]) for i in self.all}
+
+    def hide(self, numbers=None):
+        """Out of sight with title, line and mark; ``None``: all. Content, selection and place stay, and nothing else moves. Returns how many went."""
+        chosen = {i["number"] for i in self.all} if numbers is None else {self.all[self.find(n)]["number"] for n in numbers}
+        going = [i["number"] for i in self.seen if i["number"] in chosen]
+        if going:
+            self.keep()
+            self._turn(going, ())
+        return len(going)
+
+    def show(self, numbers=None):
+        """Hidden ones come back, to the pixel as they were; one whose place has been taken in the meantime gets another. Returns how many came."""
+        chosen = {i["number"] for i in self.all} if numbers is None else {self.all[self.find(n)]["number"] for n in numbers}
+        coming = [i["number"] for i in self.all if i["hidden"] and i["number"] in chosen]
+        if coming:
+            self.keep()
+            self._turn((), coming, () if numbers is None else coming)
+        return len(coming)
+
+    def alone(self, number):
+        """Only this one is seen, all others are hidden: one step for :meth:`undo`."""
+        inset = self.all[self.find(number)]
+        going = [i["number"] for i in self.seen if i["number"] != number]
+        if going or inset["hidden"]:
+            self.keep()
+            self._turn(going, [number] if inset["hidden"] else (), [number])
+        return len(going)
+
+    def _turn(self, going, coming, first=()):
+        """*first*: these get a place of their own, also when they stand in the list."""
+        states = self._states()
+        there = {i["number"] for i in self.seen} | set(coming)
+        for at, inset in enumerate(self.all):
+            number = inset["number"]
+            if number in going:
+                self.all[at] = dict(inset, hidden=True, beside=states, then=self.viewed)
+            elif number in coming or number in first:
+                inset = dict(inset, hidden=False)
+                beside, self.back = inset.pop("beside", {}), inset.pop("then", None) or ()
+                taken = number in coming and any(beside.get(n) != states[n] for n in there - {number})
+                if not inset["own"] and (taken or inset["listed"] and number in first):
+                    inset.update(spot=None, listed=False, tip=None)
+                if number in first and inset["listed"]:
+                    inset["listed"] = False
+                if number in first:
+                    self.ahead = number
+                self.all[at] = inset
+        self.changed(False)
+
+    def hidden_note(self, view, look):
+        """A small line that says how many are hidden, where it covers no inset; for the window only, never for a copy or a file."""
+        scene, count = Scene(*view.size), len(self.all) - len(self.seen)
+        if not count:
+            return scene
+        text, small = hidden_words(count), self.small(look)
+        w, h = look.measure(text, small, False) + 12, small + 8
+        right, low = view.size[0] - w - 4, view.size[1] - h - 4
+        boxes = [box for _i, _p, box, _t in self.laid(view, look)]
+        spots = [(4, low), (right, low), (right / 2, low), (4, 4), (right, 4), (right / 2, 4)]
+        x, y = min(spots, key=lambda s: sum(max(0.0, min(s[0] + w, b[2]) - max(s[0], b[0])) * max(0.0, min(s[1] + h, b[3]) - max(s[1], b[1] - 12)) for b in boxes))
+        scene.rect(x, y, w, h, "#000000", .7)
+        scene.text(x + 6, y + h / 2, text, "#ffffff", small)
+        return scene
 
     def tidy(self):
         """Find new places for all, also for those that the person has moved."""
@@ -722,6 +809,9 @@ class Insets:
         """The charts of one inset or of all."""
         return [b["scene"] for i in ([inset] if inset else self.all) for b in i["blocks"] if "scene" in b and not isinstance(b["scene"], Scene)]
 
+    def seen_charts(self):
+        return [chart for inset in self.seen for chart in self.charts(inset)]
+
     def choose(self, chart, rows, how="set"):
         """Select rows of a chart: every window and every file shows them, also at their places in the picture. No step for undo: no inset changes."""
         chart.view.select(rows, how)
@@ -730,7 +820,7 @@ class Insets:
     def region_at(self, x, y, how="set", inset=None):
         """The pixel x, y of the picture was clicked: the charts whose region lies there select its row. True when there is one."""
         found = False
-        for chart in self.charts(inset):
+        for chart in self.charts(inset) if inset else self.seen_charts():
             if chart.fits(self.picture) and 0 <= x < self.picture[0] and 0 <= y < self.picture[1] and chart.regions[0][y, x]:
                 chart.view.select([int(chart.regions[0][y, x]) - 1], how)
                 found = True
@@ -837,18 +927,21 @@ class Insets:
         return tuple(min(1.0, max(0.0, (at - MARGIN) / max(1e-6, room - 2 * MARGIN - own))) for at, room, own in zip(corner, view.size, size))
 
     def settle(self, view, look, only=None):
-        """Find the places that are missing. *only*: numbers of those that shall move, all others stay."""
+        """Find the places that are missing. *only*: numbers of those that shall move, all others stay. Hidden ones take no place and keep theirs."""
+        if not self.seen:
+            self.fresh, self.window = False, view.size
+            return
         sizes = [self.panel(i, view, look).scene.size for i in self.all]
         stay = {}
         for i, inset in enumerate(self.all):
-            if inset["spot"] is not None and (inset["own"] or only is not None and inset["number"] not in only and not inset["listed"]):
+            if not inset["hidden"] and inset["spot"] is not None and (inset["own"] or only is not None and inset["number"] not in only and not inset["listed"]):
                 stay[i] = self.corner(view, sizes[i], inset["spot"])
-        free = [i for i in range(len(self.all)) if i not in stay]
+        free = [i for i in range(len(self.all)) if i not in stay and not self.all[i]["hidden"]]
         if self.ahead is not None:
             free.sort(key=lambda i: self.all[i]["number"] != self.ahead)
         order = [*stay, *free]
         count, places = len(order), {}
-        marked = [{"area": [int(a), int(b), int(c - a), int(d - b)]} for chart in self.charts() if chart.fits(self.picture)
+        marked = [{"area": [int(a), int(b), int(c - a), int(d - b)]} for chart in self.seen_charts() if chart.fits(self.picture)
                   for a, b, c, d in chart.regions[1][:MOST].tolist()]                     # the places of the rows stay free where that is possible
         for _ in range(12):                                      # some have no place: the list of them needs one, too
             chosen = order[:count]
@@ -908,20 +1001,29 @@ class Insets:
 
     def laid(self, view, look):
         """``[(inset, panel, box, tip or None)]`` for this window; *tip* in the window, also outside of it."""
+        now, back, self.back = (view.size, tuple(view.matrix)), self.back, None
+        self.viewed = now
         if self.fresh:
             self.settle(view, look)
+        elif back is not None:                                   # some are seen again
+            lost = {i["number"] for i in self.seen if i["spot"] is None or i["listed"] and self.list_at is None}
+            if lost:
+                self.settle(view, look, lost)
+            elif back != now:                                    # another part of the picture is in the window since they were hidden
+                self.window = view.size
+                self.mend(view, look)
         elif self.window != view.size:                           # who still stands well stays, so everything is as before when the size comes back
             self.window = view.size
             self.mend(view, look)
-            left = sum(i["listed"] for i in self.all)
+            left = sum(i["listed"] for i in self.seen)
             if left:                                             # is there room for more of them when all may move?
                 before, list_at = self.all, self.list_at
                 self.all = list(before)
                 self.settle(view, look)
-                if sum(i["listed"] for i in self.all) >= left:
+                if sum(i["listed"] for i in self.seen) >= left:
                     self.all, self.list_at = before, list_at
         done = []
-        for inset in list(self.all):
+        for inset in self.seen:
             if inset["listed"] or inset["spot"] is None:
                 continue
             made = self.panel(inset, view, look)
@@ -947,7 +1049,7 @@ class Insets:
 
     def hiding(self, view, look):
         """How many places of the charts in view lie under each inset that nobody has placed by hand: ``{number: count}``."""
-        places = [chart.regions[1][:MOST] for chart in self.charts() if chart.fits(self.picture)]
+        places = [chart.regions[1][:MOST] for chart in self.seen_charts() if chart.fits(self.picture)]
         if not places:
             return {}
         middle = to_window(view, np.concatenate([(p[:, :2] + p[:, 2:]) / 2 for p in places]))
@@ -983,8 +1085,8 @@ class Insets:
                 self._pointer(scene, inset, view, box, tip, colour)
             for ends in self._links(inset, made, box, view):
                 self._both(scene, ends, colour)
-        self._chosen(scene, self.all, view, look, colour, [b for b in (self.number_box(i, view, look) for i in self.all) if b])
-        for inset in self.all:
+        self._chosen(scene, self.seen, view, look, colour, [b for b in (self.number_box(i, view, look) for i in self.seen) if b])
+        for inset in self.seen:
             if inset["listed"] and inset["target"] is not None:
                 self._ring(scene, inset, view, colour)
             where = self.number_box(inset, view, look)
@@ -1005,7 +1107,7 @@ class Insets:
                 into = max([0.0] + [(edge - at) / step for at, step, low, high in zip(tip, way, box[:2], box[2:]) if abs(step) > 1e-9
                                     for edge in [low if step > 0 else high] if (edge - at) / step <= 1])
                 scene.line([tip + into * way, point], look.colour("annot"), 1.6)
-        left = [i for i in self.all if i["listed"]]
+        left = [i for i in self.seen if i["listed"]]
         if self.list_at is not None and left:
             made = self.listing(left, view, look)
             scene.extend(shifted(self.framed(None, made, look), *self.corner(view, made.scene.size, self.spot(view, made.scene.size, self.list_at))))
@@ -1132,7 +1234,7 @@ class Insets:
             return None
         half = max(8, small * .75)
         wide = max(half, look.measure(str(inset["number"]), small, True) / 2 + 4)
-        for other in self.all:                                   # several about the same place: their numbers stand side by side
+        for other in self.seen:                                  # several about the same place: their numbers stand side by side
             if other is inset or other["number"] == inset["number"]:
                 break
             if other["target"] is not None and np.hypot(*(to_window(view, edge_points(other["target"])).min(0) - points.min(0))) < 2 * half:
@@ -1198,7 +1300,7 @@ class Insets:
 
     def hit(self, view, look, x, y):
         """The number of the inset meant by a place beside the insets: the number at a target, or a line of the list (0: the list, but no line)."""
-        left = [i for i in self.all if i["listed"]]
+        left = [i for i in self.seen if i["listed"]]
         if self.list_at is not None and left:
             made = self.listing(left, view, look)
             x0, y0 = self.corner(view, made.scene.size, self.spot(view, made.scene.size, self.list_at))
@@ -1206,7 +1308,7 @@ class Insets:
                 texts = [(s[2], s[3].split(" ")[0]) for s in made.scene if s[0] == "text" and s[6] == "left"]
                 near = min(((abs(at + y0 - y), int(t)) for at, t in texts if t.isdigit() and int(t) in made.facts["rows"]), default=(99, 0))
                 return near[1] if near[0] <= look.size else 0
-        for inset in reversed(self.all):
+        for inset in reversed(self.seen):
             box = self.number_box(inset, view, look)
             if box and box[0] <= x <= box[2] and box[1] <= y <= box[3]:
                 return inset["number"]
@@ -1221,7 +1323,7 @@ class Insets:
                               if next(iter(b)) in ("zoom", "table", "text") else {"scene": b["scene"].facts()} if "scene" in b and not isinstance(b["scene"], Scene) else {next(iter(b)): True} for b in inset["blocks"]]}
             if inset["source"]:
                 one["source"] = inset["source"]
-            one["shown"] = "in the list" if inset["listed"] else "folded" if inset["folded"] else "open"
+            one["shown"] = "hidden" if inset["hidden"] else "in the list" if inset["listed"] else "folded" if inset["folded"] else "open"
             if inset["number"] in self.views:
                 one["own_window"] = True
             if inset.get("foreign"):
@@ -1235,7 +1337,7 @@ class Insets:
 # --------------------------------------------------------------------------- #
 COMMANDS = ('inset add {"target": [x, y, width, height], "title": "...", "blocks": [{"zoom": {"factor": 8}}, {"table": [["length", 0.42, "mm", "ng"]]}], '
             '"source": "where the numbers come from"} (a target is also [x, y], a list of points or {"circle": [x, y, radius]}), inset add X,Y,W,H TITLE, '
-            'inset change N {...}, inset fold N, inset open N, inset remove N (or all), inset window N (the same in a large window of its own), inset full N (fills this window; back with inset back), inset select N 3,18 (points of its chart, or marked, or none), '
+            'inset change N {...}, inset fold N, inset open N, inset hide N (out of sight, nothing is lost), inset show N (or all), inset only N (all others hidden), inset remove N (or all), inset window N (the same in a large window of its own), inset full N (fills this window; back with inset back), inset select N 3,18 (points of its chart, or marked, or none), '
             'inset undo, inset arrange, inset list')
 
 
@@ -1254,6 +1356,10 @@ def command(insets, text, window=None, full=None):
         if not isinstance(value, dict):
             raise ValueError("an inset is written as {...}. Known: " + COMMANDS)
         return value
+
+    def out_of_sight():
+        count = len(insets.all) - len(insets.seen)
+        return "%d of %d hidden" % (count, len(insets.all)) if count else "none is hidden"
 
     def number(source):
         try:
@@ -1281,6 +1387,14 @@ def command(insets, text, window=None, full=None):
         return {"done": "%d inset%s%s%s" % (len(facts), "" if len(facts) == 1 else "s", ": " * bool(facts) + named, "; ..." * (len(facts) > 20)), "insets": facts}
     if what == "undo":
         return "the last change of the insets is undone" if insets.undo() else "there is nothing to undo"
+    if what in ("hide", "show"):
+        chosen = None if rest.strip().lower() == "all" else [number(n) for n in rest.replace(",", " ").split()] or [number("")]
+        done = (insets.hide if what == "hide" else insets.show)(chosen)
+        named = "all insets" if chosen is None else "inset%s %s" % ("s" * (len(chosen) > 1), ", ".join(map(str, chosen)))
+        return "%s %s; %s" % (named, "hidden" if what == "hide" else "shown", out_of_sight()) if done or chosen is None else "%s: no change; %s" % (named, out_of_sight())
+    if what == "only":
+        insets.alone(number(rest))
+        return "only inset %d is shown; %s" % (number(rest), out_of_sight())
     if what == "arrange":
         insets.tidy()
         return "the insets have new places"
@@ -1310,7 +1424,7 @@ def command(insets, text, window=None, full=None):
         chart.view.do("clear" if more.strip().lower() in ("", "none") else "select " + more)
         insets.changed(False)
         lost = "" if chart.fits(insets.picture) or not chart.rows.size else "; the chart does not know the places of its rows in this picture (regions=)"
-        return {"done": "inset %s: %s%s" % (which, chart.view.sentence(), lost), **chart.facts()}
+        return {"done": "inset %s: %s%s%s" % (which, chart.view.sentence(), lost, "; this inset is hidden" if inset["hidden"] else ""), **chart.facts()}
     if what in ("change", "fold", "open", "remove", "close", "delete"):
         which, _, more = rest.partition(" ")
         which = number(which)

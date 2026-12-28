@@ -1008,7 +1008,8 @@ def serve(endpoint):
             there = self.pane.overlays()
             for name, seen in there.items():
                 self.layers[name].setChecked(seen)
-            return [self.veil, *(self.layers[name] for name in there), line, self.tidy_action]
+            each = self.pane.each_inset() if "insets" in there and hasattr(self.pane, "each_inset") else None
+            return [self.veil, *(a for name in there for a in [self.layers[name], *([each.menuAction()] if each and name == "insets" else [])]), line, self.tidy_action]
 
         def carry(self):
             """Another kind of content has come into the window: what is hidden stays hidden."""
