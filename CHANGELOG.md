@@ -5,6 +5,37 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.3.9 — unreleased
+
+### New: labels on cans, bottles and cups opened flat from a photo
+
+Five functions in the 3-D ledger, category `curvilinear`. They need the camera matrix and the radius. The names are provisional.
+
+- `cylinder_from_edges`: where the axis lies, from points on the two outline edges. The points can come straight from `measure_pos`; points that sit
+  on the print or the background are left out and counted. Returns the likely error (`position_sd_mm`) and what a focal length 1 % off would do.
+- `cylinder_flatten`: a flat picture with the same size in mm for every pixel, not mirrored, for the readers of text, bar codes and QR codes, for comparison
+  with a good part and for measuring. Flags mark where the surface is steep or the photo is too coarse for the finest stroke (`detail_mm`).
+- `surface_from_edges`: tells a cylinder from a cone (cup) by the round rim, and says `unsure` when a rim that is a little oval would look the same.
+- `cone_flatten`: the same for a cone; the flat picture is a sector of a ring, without stretch.
+- `cylinder_stitch`: joins photos taken on a turntable into one turn and measures in pixels how far they lie apart where they overlap.
+
+Measured on simulated photos of a 66 mm can (blur and noise, no gloss or shadow), edges found by `measure_pos`, seen from 0 to 40 degrees above:
+
+| task | photo as it is | flat picture |
+|---|---|---|
+| QR code beside the middle, 15 photos | 0 read | 15 read |
+| text of 8 characters, right characters at 0 / 20 / 40 degrees | 5.2 / 0.6 / 0.0 | 8.0 / 8.0 / 8.0 |
+| length round the can | 9 to 11 % short | within 0.17 % |
+| largest grey difference between good parts placed a little differently | 0.80 | 0.009 |
+| the same with a scratch of 0.3 x 8 mm | hidden in the above | 0.37 or more |
+
+Over 5 to 100 mm radius, 0 to 60 degrees and 0.2 to 2 px of edge noise there was no bias, and at least 96.6 % of the points lay within two `position_sd_mm`, also with
+one point in eight far off or most of one edge missing. A turn that is written down wrongly is read to 0.05 degrees.
+
+Limits: a radius 1 % off makes every length 1 % off, and the photo cannot show it. With a radius of 10 mm or less in a wide photo the position is
+several percent of the radius off. A rim that is 3 % oval is never called a cone, but then a slight cone cannot be told either. A long printed line
+beside the outline can be taken for the edge. Where the print in an overlap is faint or repeats, the turn is not checked, and the notes say so.
+
 ## 1.3.8 — 2027-01-03
 
 In the sections on functions that are new in 1.3.8, "before" means an earlier state during development; no released version had it.

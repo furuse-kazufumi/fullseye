@@ -1356,10 +1356,12 @@ def cylinder_stitch(flats, turns_deg, *, max_shift_px=1.5, search_deg=8.0):
     pairs = _overlaps(np.nan_to_num(imgs), flg, R, pitch, float(search_deg), rounded)
     for p in pairs:
         if p["shift_px"] is not None and float(np.hypot(*np.nan_to_num(p["shift_px"]))) > max_shift_px:
-            notes.append("photos %d and %d do not lie on each other: %.1f px along the axis and %.1f px round it (%.2f mm): "
-                         "the second turn is %.2f degrees too large, or the axis or the radius is off" % (
-                             *p["photos"], *p["shift_px"], float(np.hypot(*np.nan_to_num(p["shift_mm"]))),
-                             p["turn_off_deg"]))
+            notes.append("photos %d and %d do not lie on each other: %s and %.1f px round it (%.2f mm): the second turn is "
+                         "%.2f degrees too %s, or the axis or the radius is off" % (
+                             *p["photos"], "%.1f px along the axis" % p["shift_px"][0] if math.isfinite(p["shift_px"][0]) else
+                             "a shift along the axis that the print does not show", p["shift_px"][1],
+                             float(np.hypot(*np.nan_to_num(p["shift_mm"]))), abs(p["turn_off_deg"]),
+                             "large" if p["turn_off_deg"] > 0 else "small"))
     blind = [p for p in pairs if p["shift_px"] is None]
     if blind:
         notes.append("the turns were not checked between photos %s: %s" % (

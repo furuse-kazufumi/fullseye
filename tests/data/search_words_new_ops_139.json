@@ -1,0 +1,215 @@
+{
+ "about": "Requests in everyday words for the operators added in 1.3.9. The word tables were written with these in view: a regression test, no measure of quality.",
+ "asked": [
+  {
+   "ops": [
+    "cylinder_flatten"
+   ],
+   "lang": "en",
+   "q": "open the label on a can flat"
+  },
+  {
+   "ops": [
+    "cylinder_flatten"
+   ],
+   "lang": "ja",
+   "q": "缶のラベルを平らに開く"
+  },
+  {
+   "ops": [
+    "cylinder_flatten"
+   ],
+   "lang": "zh",
+   "q": "把罐子上的标签展开成平面"
+  },
+  {
+   "ops": [
+    "cylinder_flatten"
+   ],
+   "lang": "tw",
+   "q": "把罐子上的標籤展開成平面"
+  },
+  {
+   "ops": [
+    "cylinder_flatten"
+   ],
+   "lang": "ko",
+   "q": "캔의 라벨을 평평하게 펴기"
+  },
+  {
+   "ops": [
+    "cylinder_flatten"
+   ],
+   "lang": "de",
+   "q": "das Etikett einer Dose flach abwickeln"
+  },
+  {
+   "ops": [
+    "cone_flatten"
+   ],
+   "lang": "en",
+   "q": "flatten the print on a cup"
+  },
+  {
+   "ops": [
+    "cone_flatten"
+   ],
+   "lang": "ja",
+   "q": "コップのラベルを平らに開く"
+  },
+  {
+   "ops": [
+    "cone_flatten"
+   ],
+   "lang": "zh",
+   "q": "把杯子上的标签展开"
+  },
+  {
+   "ops": [
+    "cone_flatten"
+   ],
+   "lang": "tw",
+   "q": "把杯子上的標籤展開"
+  },
+  {
+   "ops": [
+    "cone_flatten"
+   ],
+   "lang": "ko",
+   "q": "컵의 라벨을 평평하게 펴기"
+  },
+  {
+   "ops": [
+    "cone_flatten"
+   ],
+   "lang": "de",
+   "q": "das Etikett eines Bechers flach abwickeln"
+  },
+  {
+   "ops": [
+    "cylinder_stitch"
+   ],
+   "lang": "en",
+   "q": "join turntable photos of a bottle label into one full turn"
+  },
+  {
+   "ops": [
+    "cylinder_stitch"
+   ],
+   "lang": "ja",
+   "q": "回転台で撮った瓶・缶のラベルを 1 周につなぐ"
+  },
+  {
+   "ops": [
+    "cylinder_stitch"
+   ],
+   "lang": "zh",
+   "q": "把转台上拍的瓶子标签拼接成一圈"
+  },
+  {
+   "ops": [
+    "cylinder_stitch"
+   ],
+   "lang": "tw",
+   "q": "把轉台上拍的瓶子標籤拼接成一圈"
+  },
+  {
+   "ops": [
+    "cylinder_stitch"
+   ],
+   "lang": "ko",
+   "q": "회전대에서 찍은 병 라벨을 잇기"
+  },
+  {
+   "ops": [
+    "cylinder_stitch"
+   ],
+   "lang": "de",
+   "q": "Etikett einer Flasche vom Drehteller zusammensetzen"
+  },
+  {
+   "ops": [
+    "cylinder_from_edges"
+   ],
+   "lang": "en",
+   "q": "axis of a can from its outline edges in a photo"
+  },
+  {
+   "ops": [
+    "cylinder_from_edges"
+   ],
+   "lang": "ja",
+   "q": "写真の輪郭から缶の軸を求める"
+  },
+  {
+   "ops": [
+    "cylinder_from_edges"
+   ],
+   "lang": "zh",
+   "q": "由照片轮廓求圆柱的轴线"
+  },
+  {
+   "ops": [
+    "cylinder_from_edges"
+   ],
+   "lang": "tw",
+   "q": "由照片輪廓求圓柱的軸線"
+  },
+  {
+   "ops": [
+    "cylinder_from_edges"
+   ],
+   "lang": "ko",
+   "q": "사진 윤곽에서 원기둥의 축 구하기"
+  },
+  {
+   "ops": [
+    "cylinder_from_edges"
+   ],
+   "lang": "de",
+   "q": "Achse einer Dose aus den Kanten im Foto"
+  },
+  {
+   "ops": [
+    "surface_from_edges"
+   ],
+   "lang": "en",
+   "q": "is it a cylinder or a cone in the photo"
+  },
+  {
+   "ops": [
+    "surface_from_edges"
+   ],
+   "lang": "ja",
+   "q": "写真の物が円柱か円すいか見分ける"
+  },
+  {
+   "ops": [
+    "surface_from_edges"
+   ],
+   "lang": "zh",
+   "q": "判断照片里是圆柱还是圆锥"
+  },
+  {
+   "ops": [
+    "surface_from_edges"
+   ],
+   "lang": "tw",
+   "q": "判斷照片裡是圓柱還是圓錐"
+  },
+  {
+   "ops": [
+    "surface_from_edges"
+   ],
+   "lang": "ko",
+   "q": "사진 속이 원기둥인지 원뿔인지 구별"
+  },
+  {
+   "ops": [
+    "surface_from_edges"
+   ],
+   "lang": "de",
+   "q": "Zylinder oder Kegel im Foto unterscheiden"
+  }
+ ]
+}

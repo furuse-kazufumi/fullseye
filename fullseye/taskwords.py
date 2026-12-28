@@ -122,6 +122,10 @@ _FORMULA = r"\b(formulas?|equations?|latex|formeln?)\b|数式|公式|수식"
 _ARM = r"\b(robot\w*|arm|roboterarm\w*)\b|ロボット|腕|机械臂|機械臂|로봇"
 _HELD = r"\b(held|holds?|gehalten\w*)\b|つかんだ|抓住的|잡은"
 _RUBBER = r"\b(rubber|foam|silicone|gummi|schaum\w*)\b|ゴム|スポンジ|シリコーン|橡胶|橡膠|고무|스펀지"
+_CAN = r"\b(cans?|bottles?|cylinders?|cylindrical|tubes?|dosen?|flaschen?|zylinders?)\b|缶|ボトル|円柱|円筒|罐|瓶|圆柱|圓柱|캔|병(?!렬)|원기둥"
+_CUP = r"\b(cones?|conical|cups?|bechers?|kegels?)\b|コップ|円すい|円錐|杯|圆锥|圓錐|컵|원뿔"
+_LABEL = r"\b(labels?|etikett\w*|print|printing)\b|ラベル|印刷|标签|標籤|라벨"
+_FLAT = r"\b(flat\w*|unwrap\w*|unroll\w*|open|abwickeln|flach)\b|平らに|平らな|展開|展开|開く|펴|펼|평평"
 _CABLE = r"\b(cables?|hoses?|wires?|kabeln?)\b|ケーブル|ホース|电缆|電纜|케이블"
 _INSPECT = r"\b(inspection\w*|scores?|prüfung\w*)\b|検査|检测|檢測|검사"
 _SCRATCH = r"\b(scratch\w*|kratzer\w*)\b|傷|划痕|刮痕|스크래치|긁힘"
@@ -219,6 +223,14 @@ _TASKS_NAMED_DATA = (
     ((_MESH, r"\b(slic\w*|cut\w*|section|schneiden|schnitt)\b|輪切り|切る|切った|断面|切开|切開|截面|잘라|단면"), r"\b(profile|spin\w*|slic\w* thickness|gcode|print\w*)\b|回し|印刷", ("mesh_cut_by_plane",)),
     ((_MESH, r"\b(box|cube|sphere|cylinder|quader|kugel)\b|箱|球|円柱|盒|상자", r"\b(make|making|create|generate|build|erzeugen)\b|作[りるっ]|用意|生成|產生|만들"), r"\bfit\w*\b|当てはめ", ("mesh_from_shape",)),
     ((_MESH + r"|\bsolid\b|立体|立體", r"\b(shadows?|schatten)\b|影(?!像)|그림자"), r"\bremov\w*\b|消|除", ("mesh_shadow_region",)),
+    # labels on cans, bottles and cups (1.3.9)
+    ((_CAN, _LABEL, r"\b(turntable|drehteller|full turn|all round|stitch\w*|join\w*)\b|回転台|1 ?周|一周|つな|转台|轉台|拼接|회전대|잇"), None,
+     ("cylinder_stitch", "cylinder_flatten")),
+    ((_CUP, _LABEL + "|" + _PHOTO, _FLAT), None, ("cone_flatten", "surface_from_edges")),
+    ((_CAN, _LABEL + "|" + _PHOTO, _FLAT), r"\b(volume|ct|voxels?)\b|ボリューム", ("cylinder_flatten", "cylinder_from_edges")),
+    ((_CAN, _CUP, _PHOTO), None, ("surface_from_edges", "cylinder_from_edges")),
+    ((_CAN, r"\b(axis|achse)\b|軸|轴|軸線|축", _PHOTO + r"|\b(edges?|outline|kanten)\b|縁|輪郭|轮廓|輪廓|윤곽"), r"\b(point cloud|3-?d)\b|点群",
+     ("cylinder_from_edges",)),
     # formulas, held parts, soft bodies, cables, drops, liquids, smoke, grown surfaces, lines and drift (1.3.8)
     ((_FORMULA, r"\b(position|size|layout)\b|置き場所|大きさ|位置|위치", _IMG), None, ("annotate_formula_layout", "annotate_formula")),
     ((_FORMULA, r"\b(turn|convert|into|as|umwandeln)\b|にしたい|変換|转成|轉成|변환", _IMG), None, ("formula_image", "annotate_formula")),
