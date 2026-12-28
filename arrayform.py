@@ -165,6 +165,16 @@ def points_n3(a) -> np.ndarray:
     return a
 
 
+def distant_origin(points):
+    """遠い原点なら点の中心と幅を返す / Return a local datum and span when the input datum is distant."""
+    lo, hi = points.min(axis=0), points.max(axis=0)
+    width = hi - lo
+    span = width.max()
+    if span > 0 and np.max(np.abs(points[0])) > 32 * span:
+        return lo + 0.5 * width, span
+    return None, span
+
+
 def quat_mul_wxyz(a, b):
     w1, x1, y1, z1 = a
     w2, x2, y2, z2 = b

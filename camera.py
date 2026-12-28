@@ -47,7 +47,7 @@ from __future__ import annotations
 import numpy as np
 
 from geometry_validation import check_rotation, integral_value
-from arrayform import no_masked as _no_masked, points_n3 as _pts3
+from arrayform import distant_origin, no_masked as _no_masked, points_n3 as _pts3
 
 __all__ = [
     "intrinsic_matrix", "decompose_intrinsics", "projection_matrix",
@@ -706,6 +706,9 @@ def solve_pnp(points3d, uv, K, iters: int = 30, refine: bool = True):
     Returns ``(R, t, rms)`` where ``rms`` is the final RMS reprojection error in
     pixels (a small value certifies the fit).
 
+    遠い物体原点では局所座標で解き、返す姿勢は元の座標系。 / For a distant object
+    datum, the fit and its RMS use local coordinates and the pose is returned in the original frame.
+
     Initialisation: exactly coplanar models use the plane->image homography;
     every other model gets *both* the homography of its best-fit plane and the
     DLT start, each refined, and the pose with the lower reprojection cost
@@ -741,6 +744,9 @@ def solve_pnp(points3d, uv, K, iters: int = 30, refine: bool = True):
                          "corners of a board, use frame_from_marks with pixel_sd" % X.shape[0])
     if not (np.isfinite(X).all() and np.isfinite(uv).all() and np.isfinite(K).all()):
         raise ValueError("solve_pnp: points3d, uv and K must be finite (NaN/inf found)")
+    origin, span = distant_origin(X)
+    if origin is not None:
+        X = (X - origin) / span
     best = None
     for R0, t0 in _pnp_candidates(X, uv, K):
         if refine:
@@ -760,6 +766,8 @@ def solve_pnp(points3d, uv, K, iters: int = 30, refine: bool = True):
 
         R, t, _ = _pnp_deepest(X, R, t, -best[0][1], refine_from)
     rms = float(np.sqrt(np.mean(reprojection_error(X, uv, K, R, t) ** 2)))
+    if origin is not None:
+        t = span * t - R @ origin
     return R, t, rms
 
 
