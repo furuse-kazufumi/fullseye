@@ -347,3 +347,34 @@ def test_opened_cone_is_upright_and_not_mirrored(down):
     assert fl["x_mm"][j] == pytest.approx(h / math.cos(al) * math.sin(ph * math.sin(al)), abs=1.0)
     assert fl["y_mm"][i] == pytest.approx(down * h / math.cos(al) * math.cos(ph * math.sin(al)), abs=1.0)
     assert fl["phi_deg"][i, j] == pytest.approx(math.degrees(ph), abs=2.0)
+
+
+def test_distortion_of_the_calibration_op_is_taken_as_it_is():
+    """camera_calibration_lm returns five numbers (k1, k2, p1, p2, k3)."""
+    A, d = np.array([0.0, 0.0, 260.0]), np.array([0.0, 1.0, 0.0])
+    k5 = np.array([-0.2, 0.05, 1e-3, -2e-3, 0.5])
+    edges = []
+    for e in outline(A, d, K, R, s_values=np.linspace(-30, 30, 9)):
+        x, y = (e[:, 1] - 320) / 1500, (e[:, 0] - 240) / 1500
+        r2 = x * x + y * y
+        f = 1 + k5[0] * r2 + k5[1] * r2 ** 2 + k5[4] * r2 ** 3
+        xd = x * f + 2 * k5[2] * x * y + k5[3] * (r2 + 2 * x * x)
+        yd = y * f + k5[2] * (r2 + 2 * y * y) + 2 * k5[3] * x * y
+        edges.append(np.column_stack([yd * 1500 + 240, xd * 1500 + 320]))
+    cy = cylinder_from_edges(edges, K, R, dist=k5)
+    assert np.linalg.norm(np.cross(cy["axis_point_mm"] - A, d)) < 1e-5
+    fl = cylinder_flatten(np.ones((480, 640)), K, A, d, R, mm_per_px=0.5, dist=k5, s_range_mm=(-10, 10))
+    assert np.mean(fl["flags"] == 0) > 0.5
+    for bad in ((0.1, 0.2), (0.1, 0, 0, float("nan")), "k1"):
+        with pytest.raises(ValueError, match="dist must be"):
+            cylinder_from_edges(edges, K, R, dist=bad)
+
+
+def test_points_outside_the_view_do_not_fold_back_into_the_photo():
+    """A barrel distortion polynomial runs backwards far out; the surface there is not in the photo."""
+    Kw = np.array([[300.0, 0, 320], [0, 300.0, 240], [0, 0, 1]])
+    A, d = np.array([0.0, 0.0, 100.0]), np.array([0.0, 1.0, 0.0])
+    fl = cylinder_flatten(np.ones((480, 640)), Kw, A, d, R, mm_per_px=1.0, phi_range_deg=(-20, 20),
+                          s_range_mm=(-200, 200), dist=(-0.35, 0, 0, 0))
+    far = np.abs(fl["s_mm"]) > 80                       # beyond 48 degrees off the middle: the photo ends at 43
+    assert np.all(fl["flags"][far] == 3)

@@ -12,7 +12,7 @@ pixel: ``obliquity_deg`` (the angle between the surface normal and the line of s
 (how many photo pixels one flat pixel spans: below 1 the flat picture is interpolated, finer than what was seen),
 and ``flags``: 0 good, 1 oblique (above ``max_obliquity_deg``), 2 stretched (``image_px_per_flat_px`` below
 ``min_sampling``), 3 not seen (the far side, or outside the photo). Lens distortion is taken out with ``dist``
-(k1, k2, p1, p2) when given.
+(k1, k2, p1, p2[, k3], as ``camera_calibration_lm`` returns them) when given.
 
 ``cylinder_flatten_uncalibrated(image, edge_lines, *, radius_mm=None, mm_per_px=None)``: with no calibration, the
 photo is taken as an orthographic view of a cylinder whose axis lies in the image plane: across the axis
@@ -81,13 +81,57 @@ def _down(d):
     return -d if d[0] + d[1] < 0 else d
 
 
+def _dist(dist, op):
+    """Lens distortion as five numbers (k1, k2, p1, p2, k3), the order ``camera_calibration_lm`` returns; four are
+    taken with k3 = 0. None stays None."""
+    if dist is None:
+        return None
+    try:
+        a = np.asarray(dist, dtype=np.float64)
+    except (TypeError, ValueError):
+        a = np.empty(0)
+    if a.shape not in ((4,), (5,)) or not np.all(np.isfinite(a)):
+        raise ValueError("%s: dist must be (k1, k2, p1, p2) or (k1, k2, p1, p2, k3), finite" % op)
+    return np.append(a, 0.0) if a.size == 4 else a
+
+
+def _bend(x, y, dist):
+    """Normalised coordinates as the lens bends them."""
+    k1, k2, p1, p2, k3 = dist
+    r2 = x * x + y * y
+    rad = 1 + r2 * (k1 + r2 * (k2 + r2 * k3))
+    return x * rad + 2 * p1 * x * y + p2 * (r2 + 2 * x * x), y * rad + p1 * (r2 + 2 * y * y) + 2 * p2 * x * y
+
+
+def _unbend(xd, yd, dist):
+    """The inverse of :func:`_bend`; NaN where the iteration does not come back to the given point."""
+    x, y = np.array(xd, dtype=np.float64), np.array(yd, dtype=np.float64)
+    with np.errstate(all="ignore"):
+        for _ in range(60):
+            bx, by = _bend(x, y, dist)
+            x, y = x + (xd - bx), y + (yd - by)
+        bx, by = _bend(x, y, dist)
+        bad = ~(np.hypot(bx - xd, by - yd) < 1e-7)
+    return np.where(bad, np.nan, x), np.where(bad, np.nan, y)
+
+
+def _fold_radius2(dist):
+    """The squared radius from which the distortion polynomial runs backwards (inf: never). Beyond it the formula
+    brings points far outside the view back into the photo."""
+    k1, k2, _, _, k3 = dist
+    z = np.roots([7 * k3, 5 * k2, 3 * k1, 1.0])
+    z = z[np.abs(z.imag) < 1e-12].real
+    z = z[z > 0]
+    return float(z.min()) if z.size else math.inf
+
+
 def _project(K, P, dist=None):
-    x, y = P[..., 0] / P[..., 2], P[..., 1] / P[..., 2]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        x, y = P[..., 0] / P[..., 2], P[..., 1] / P[..., 2]
     if dist is not None:
-        k1, k2, p1, p2 = dist
-        r2 = x * x + y * y
-        rad = 1 + k1 * r2 + k2 * r2 * r2
-        x, y = x * rad + 2 * p1 * x * y + p2 * (r2 + 2 * x * x), y * rad + p1 * (r2 + 2 * y * y) + 2 * p2 * x * y
+        out = x * x + y * y >= _fold_radius2(dist)
+        x, y = _bend(x, y, dist)
+        x, y = np.where(out, 1e9, x), np.where(out, 1e9, y)              # outside any photo
     u = K[0, 0] * x + K[0, 1] * y + K[0, 2]
     v = K[1, 1] * y + K[1, 2]
     return u, v
@@ -96,6 +140,7 @@ def _project(K, P, dist=None):
 def _sample(img, r, c):
     H, W = img.shape[:2]
     inside = (r >= 0) & (r <= H - 1) & (c >= 0) & (c <= W - 1)
+    r, c = np.where(inside, r, 0.0), np.where(inside, c, 0.0)
     rr, cc = np.clip(r, 0, H - 1), np.clip(c, 0, W - 1)
     r0 = np.minimum(np.floor(rr).astype(np.int64), H - 2)
     c0 = np.minimum(np.floor(cc).astype(np.int64), W - 2)
@@ -182,7 +227,7 @@ def cylinder_from_edges(edge_lines, K, radius_mm, *, dist=None):
     """The cylinder's axis from its two outline edges in the photo -> dict (``axis_point_mm``: the axis point
     nearest the camera, ``axis_dir_mm``: unit direction, ``distance_mm``, ``half_angle_deg``: half the angle the
     cylinder fills, ``position_sd_mm``, ``notes``). Each edge is ``(row0, col0, row1, col1)`` or (n, 2) points (row, col) along it.
-    Refused when the edges cross inside the photo's span or are the same line. ``dist`` (k1, k2, p1, p2): the lens
+    Refused when the edges cross inside the photo's span or are the same line. ``dist`` (k1, k2, p1, p2[, k3]): the lens
     distortion, taken out of the edges' points (an edge bent by the lens is not straight: give points near its
     middle or a photo already undistorted).
 
@@ -192,20 +237,16 @@ def cylinder_from_edges(edge_lines, K, radius_mm, *, dist=None):
     position errors was 0.3 to 0.7 times it); with a note when it is above 0.5 % of the radius. ``None`` with fewer points: then nothing tells how well the edges fix the axis."""
     op = "cylinder_from_edges"
     k = _K(K, op)
-    if dist is not None:
-        dist = np.asarray(dist, dtype=np.float64)
-        if dist.shape != (4,) or not np.all(np.isfinite(dist)):
-            raise ValueError("%s: dist must be (k1, k2, p1, p2)" % op)
+    dist = _dist(dist, op)
     R = _pos(radius_mm, "radius_mm", op)
     if len(edge_lines) != 2:
         raise ValueError("%s: give the two outline edges" % op)
-    Ki = np.linalg.inv(k)
     Q = []
     for L in edge_lines:
         a = _line(L, op)
-        q = np.array([_undistort(Ki @ np.array([c_, r_, 1.0]), dist) for r_, c_ in a])
+        q = _rays(a, k, dist, op)
         Q.append(q / np.linalg.norm(q, axis=1, keepdims=True))
-    mids = [_mid(edge_lines[0], Ki, op), _mid(edge_lines[1], Ki, op)]
+    mids = [q.mean(0) for q in Q]
     sol = _axis_from_rays(Q[0], Q[1], R, mids)
     if sol is None:
         n1 = np.linalg.svd(Q[0])[2][-1]
@@ -262,23 +303,14 @@ def cylinder_from_edges(edge_lines, K, radius_mm, *, dist=None):
             "position_sd_mm": psd, "notes": notes}
 
 
-def _undistort(p, dist):
-    if dist is None:
-        return p
-    xd, yd = p[0] / p[2], p[1] / p[2]
-    x, y = xd, yd
-    for _ in range(30):
-        r2 = x * x + y * y
-        rad = 1 + dist[0] * r2 + dist[1] * r2 * r2
-        dx = 2 * dist[2] * x * y + dist[3] * (r2 + 2 * x * x)
-        dy = dist[2] * (r2 + 2 * y * y) + 2 * dist[3] * x * y
-        x, y = (xd - dx) / rad, (yd - dy) / rad
-    return np.array([x, y, 1.0])
-
-
-def _mid(L, Ki, op):
-    c = _line(L, op).mean(0)
-    return Ki @ np.array([c[1], c[0], 1.0])
+def _finest(u, v):
+    """Photo pixels per flat pixel in the direction where there are fewest (the smaller singular value of the
+    mapping; across the axis and along it are not the extremes when the part is seen from above)."""
+    with np.errstate(invalid="ignore"):
+        us, vs = (np.gradient(a, axis=0) if a.shape[0] > 1 else np.zeros_like(a) for a in (u, v))
+        ua, va = (np.gradient(a, axis=1) if a.shape[1] > 1 else np.zeros_like(a) for a in (u, v))
+        e, f, g = us * us + vs * vs, us * ua + vs * va, ua * ua + va * va
+        return np.nan_to_num(np.sqrt(np.maximum(0.5 * (e + g - np.sqrt((e - g) ** 2 + 4 * f * f)), 0.0)))
 
 
 def _open(img, k, P, nrm, dist, mo, min_sampling, extra_unseen=None):
@@ -288,10 +320,7 @@ def _open(img, k, P, nrm, dist, mo, min_sampling, extra_unseen=None):
     cosang = np.sum(nrm * view, axis=-1)
     obl = np.degrees(np.arccos(np.clip(cosang, -1, 1)))
     out, inside = _sample(img, v, u)
-    # photo pixels per flat pixel: the smaller of the two directions' footprints
-    du_s, dv_s = np.gradient(u, axis=0), np.gradient(v, axis=0)
-    du_a, dv_a = np.gradient(u, axis=1), np.gradient(v, axis=1)
-    samp = np.minimum(np.hypot(du_s, dv_s), np.hypot(du_a, dv_a))
+    samp = _finest(u, v)
     flags = np.zeros(P.shape[:-1], np.uint8)
     flags[obl > mo] = 1
     flags[(samp < min_sampling) & (flags == 0)] = 2
@@ -326,10 +355,7 @@ def cylinder_flatten(image, K, axis_point_mm, axis_dir_mm, radius_mm, *, mm_per_
     mo = float(max_obliquity_deg)
     if not 0 < mo < 90:
         raise ValueError("%s: max_obliquity_deg must be between 0 and 90 (got %r)" % (op, max_obliquity_deg))
-    if dist is not None:
-        dist = np.asarray(dist, dtype=np.float64)
-        if dist.shape != (4,) or not np.all(np.isfinite(dist)):
-            raise ValueError("%s: dist must be (k1, k2, p1, p2)" % op)
+    dist = _dist(dist, op)
     try:
         d, e1, e2 = _frame(A, d0)
     except ValueError as e:
@@ -439,18 +465,13 @@ def cylinder_label_render(label, label_mm_per_px, K, axis_point_mm, axis_dir_mm,
     d, e1, e2 = _frame(A, _vec3(axis_dir_mm, "axis_dir_mm", op))
     R = _pos(radius_mm, "radius_mm", op)
     lp = _pos(label_mm_per_px, "label_mm_per_px", op)
+    dist = _dist(dist, op)
     H, W = (int(v) for v in shape)
     vv, uu = np.mgrid[0:H, 0:W].astype(np.float64)
     y = (vv - k[1, 2]) / k[1, 1]
     x = (uu - k[0, 2] - k[0, 1] * y) / k[0, 0]
     if dist is not None:
-        xd, yd = x.copy(), y.copy()
-        for _ in range(20):
-            r2 = x * x + y * y
-            rad = 1 + dist[0] * r2 + dist[1] * r2 * r2
-            dx = 2 * dist[2] * x * y + dist[3] * (r2 + 2 * x * x)
-            dy = dist[2] * (r2 + 2 * y * y) + 2 * dist[3] * x * y
-            x, y = (xd - dx) / rad, (yd - dy) / rad
+        x, y = (np.nan_to_num(v, nan=1e6) for v in _unbend(x, y, dist))
     ray = np.stack([x, y, np.ones_like(x)], -1)
     # |(t ray - A) - ((t ray - A).d) d|^2 = R^2
     a_ = ray - np.sum(ray * d, -1, keepdims=True) * d
@@ -476,9 +497,16 @@ def cylinder_label_render(label, label_mm_per_px, K, axis_point_mm, axis_dir_mm,
     return np.where(ok, val, background)
 
 
-def _rays(points, k, dist):
-    Ki = np.linalg.inv(k)
-    return np.array([_undistort(Ki @ np.array([c_, r_, 1.0]), dist) for r_, c_ in points])
+def _rays(points, k, dist, op="labelflatten"):
+    """(n, 2) photo points (row, col) -> (n, 3) rays with z = 1, the lens distortion taken out."""
+    q = np.column_stack([points[:, 1], points[:, 0], np.ones(len(points))]) @ np.linalg.inv(k).T
+    if dist is not None:
+        x, y = _unbend(q[:, 0], q[:, 1], dist)
+        if not (np.all(np.isfinite(x)) and np.all(np.isfinite(y))):
+            raise ValueError("%s: the lens distortion cannot be taken out of %d of the points: they lie beyond the radius "
+                             "where these coefficients hold" % (op, int(np.sum(~np.isfinite(x) | ~np.isfinite(y)))))
+        q = np.column_stack([x, y, np.ones(len(x))])
+    return q
 
 
 def rim_circle_pose(rim_points, K, radius_mm, *, axis_point_mm, axis_dir_mm, dist=None, iters=50):
@@ -495,8 +523,7 @@ def rim_circle_pose(rim_points, K, radius_mm, *, axis_point_mm, axis_dir_mm, dis
     A = _vec3(axis_point_mm, "axis_point_mm", op)
     d = _vec3(axis_dir_mm, "axis_dir_mm", op)
     d = d / np.linalg.norm(d)
-    if dist is not None:
-        dist = np.asarray(dist, dtype=np.float64)
+    dist = _dist(dist, op)
     r = _rays(pts, k, dist)
     # start: the axis point whose picture is nearest the points' middle
     m = r.mean(0)
@@ -585,8 +612,7 @@ def surface_from_edges(edge_lines, K, radius_mm, *, rim_points=None, dist=None, 
         return out
     k = _K(K, op)
     R = _pos(radius_mm, "radius_mm", op)
-    if dist is not None:
-        dist = np.asarray(dist, dtype=np.float64)
+    dist = _dist(dist, op)
     rim = rim_circle_pose(rim_points, k, R, axis_point_mm=cy["axis_point_mm"], axis_dir_mm=cy["axis_dir_mm"],
                           dist=dist)
     C, a = rim["center_mm"], rim["normal"]
@@ -687,8 +713,7 @@ def cone_flatten(image, K, apex_mm, axis_dir_mm, half_angle_deg, *, mm_per_px, s
     r0, r1 = (float(v) for v in slant_range_mm)
     if not 0 <= r0 < r1:
         raise ValueError("%s: slant_range_mm must be (near, far) with 0 <= near < far" % op)
-    if dist is not None:
-        dist = np.asarray(dist, dtype=np.float64)
+    dist = _dist(dist, op)
     a = _vec3(axis_dir_mm, "axis_dir_mm", op)
     a = a / np.linalg.norm(a)
     try:
