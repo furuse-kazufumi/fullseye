@@ -58,6 +58,7 @@ _EPS = 1e-12
 _LBP_BINS = 10
 _FOURIER_BANDS = 3
 _KNN_BANK_BLOCK = 8192               # cap one query distance slab at about 16 MiB
+_PATCH_BLOCK_VALUES = 1 << 20        # 一時ブロックの上限。 / Target size of a temporary patch block.
 
 
 # ----------------------------------------------------------------------------- validation
@@ -197,51 +198,51 @@ def _lbp_riu2(sm, r):
     return np.where(trans <= 2, b.sum(axis=0), 9)
 
 
-def _pixel_channels(img, spec):
+def _pixel_channels(img, gray, spec):
+    """画素特徴を一つずつ作る。 / Generate pixel channels one at a time."""
     from scipy import ndimage as ndi            # noqa: PLC0415
-    gray = _gray(img)
-    chans, names = [], []
     for s in spec["scales"]:
         tag = "s%g" % s
         if "intensity" in spec["groups"]:
-            chans.append(ndi.gaussian_filter(gray, s, mode="reflect"))
-            names.append("mean_" + tag)
+            yield "mean_" + tag, ndi.gaussian_filter(gray, s, mode="reflect")
         if "gradient" in spec["groups"]:
             gx = ndi.gaussian_filter(gray, s, order=(0, 1), mode="reflect")
             gy = ndi.gaussian_filter(gray, s, order=(1, 0), mode="reflect")
             mag = np.hypot(gx, gy)
             den = mag + _EPS
-            chans += [mag, (gx * gx - gy * gy) / den, 2.0 * gx * gy / den]
-            names += ["grad_mag_" + tag, "grad_c2_" + tag, "grad_s2_" + tag]
+            yield "grad_mag_" + tag, mag
+            yield "grad_c2_" + tag, (gx * gx - gy * gy) / den
+            yield "grad_s2_" + tag, 2.0 * gx * gy / den
+            del gx, gy, mag, den
         if "gabor" in spec["groups"]:
             for k in range(spec["n_orient"]):
-                chans.append(_gabor_energy(gray, s, k, spec["n_orient"]))
-                names.append("gabor%d_%s" % (k, tag))
+                yield "gabor%d_%s" % (k, tag), _gabor_energy(gray, s, k, spec["n_orient"])
         if "lbp" in spec["groups"]:
             code = _lbp_riu2(ndi.gaussian_filter(gray, 0.5 * s, mode="reflect") if s > 1.0 else gray,
                              int(round(s)))
             for c in range(_LBP_BINS):
-                chans.append((code == c).astype(np.float64))
-                names.append("lbp%d_%s" % (c, tag))
+                yield "lbp%d_%s" % (c, tag), (code == c).astype(np.float64)
+            del code
         if "color" in spec["groups"]:
-            if img.ndim != 3:
-                raise ValueError("patch_features: group 'color' needs an (H, W, 3) image")
             sm = np.stack([ndi.gaussian_filter(img[..., c], s, mode="reflect") for c in range(3)], axis=-1)
-            chans += [sm[..., 0] - sm[..., 1], 0.5 * (sm[..., 0] + sm[..., 1]) - sm[..., 2]]
-            names += ["opp_rg_" + tag, "opp_yb_" + tag]
-    return chans, names
+            yield "opp_rg_" + tag, sm[..., 0] - sm[..., 1]
+            yield "opp_yb_" + tag, 0.5 * (sm[..., 0] + sm[..., 1]) - sm[..., 2]
+            del sm
 
 
-def _pool(chans, patch, stride):
-    """Box mean of every channel over patch x patch windows at the given stride -> (gh, gw, K)."""
-    h, w = np.asarray(chans[0]).shape
-    gh = (h - patch) // stride + 1
-    gw = (w - patch) // stride + 1
-    out = np.empty((gh, gw, len(chans)), dtype=np.float64)
+def _pool(chans, patch, stride, *, shape=None, out=None):
+    """窓の画素平均を書き込む。 / Write the box mean of each selected channel."""
+    if out is None:
+        shape = np.asarray(chans[0]).shape
+        h, w = shape
+        out = np.empty(((h - patch) // stride + 1, (w - patch) // stride + 1, len(chans)))
+        chans = enumerate(chans)
+    h, w = shape
+    gh, gw = out.shape[:2]
     ii = np.empty((h + 1, w + 1), dtype=np.float64)
     r0 = np.arange(gh) * stride
     c0 = np.arange(gw) * stride
-    for k, channel in enumerate(chans):
+    for k, channel in chans:
         ii.fill(0.0)
         np.cumsum(channel, axis=0, out=ii[1:, 1:])
         np.cumsum(ii[1:, 1:], axis=1, out=ii[1:, 1:])
@@ -253,35 +254,75 @@ def _pool(chans, patch, stride):
     return out
 
 
-def _fourier_bands(gray, patch, stride):
+def _fourier_into(gray, patch, stride, bands, out):
+    """窓ごとの周波数特徴を分割して書き込む。 / Write spectral bands in blocks of independent windows."""
     from numpy.lib.stride_tricks import sliding_window_view      # noqa: PLC0415
     win = sliding_window_view(gray, (patch, patch))[::stride, ::stride]
     gh, gw = win.shape[:2]
     han = np.outer(np.hanning(patch + 2)[1:-1], np.hanning(patch + 2)[1:-1])
-    power = np.abs(np.fft.fft2(win * han, axes=(-2, -1))) ** 2
     rad = np.hypot(np.fft.fftfreq(patch)[:, None], np.fft.fftfreq(patch)[None, :])
     edges = np.linspace(0.0, 0.75, _FOURIER_BANDS + 1)          # corner frequency of a patch is 0.707
-    tot = power[..., rad > 0].sum(axis=-1) + _EPS
-    out = np.empty((gh, gw, _FOURIER_BANDS))
-    for b in range(_FOURIER_BANDS):
-        m = (rad > edges[b]) & (rad <= edges[b + 1])
-        out[..., b] = np.log10(power[..., m].sum(axis=-1) / tot + 1e-6)
-    return out
+    non_dc = rad > 0
+    masks = [(dst, (rad > edges[b]) & (rad <= edges[b + 1])) for b, dst in bands]
+    step = max(2, _PATCH_BLOCK_VALUES // (patch * patch))
+    for start in range(0, gh * gw, step):
+        stop = min(start + step, gh * gw)
+        # 最後の窓だけでも加算順を保つ。 / Keep the reduction order when the tail has one window.
+        first = start - 1 if start and stop - start == 1 else start
+        r, c = np.divmod(np.arange(first, stop), gw)
+        power = np.abs(np.fft.fft2(win[r, c] * han, axes=(-2, -1))) ** 2
+        tot = power[..., non_dc].sum(axis=-1) + _EPS
+        for dst, mask in masks:
+            out[r, c, dst] = np.log10(power[..., mask].sum(axis=-1) / tot + 1e-6)
+
+
+def _feature_shape(img, spec):
+    """格子と特徴軸の大きさを求める。 / Get grid and feature dimensions before allocating."""
+    h, w = img.shape[:2]
+    patch, stride = spec["patch"], spec["stride"]
+    if min(h, w) < patch:
+        raise ValueError("patch_features: the image %s is smaller than patch=%d" % ((h, w), patch))
+    if "color" in spec["groups"] and img.ndim != 3:
+        raise ValueError("patch_features: group 'color' needs an (H, W, 3) image")
+    widths = {"intensity": 1, "gradient": 3, "gabor": spec["n_orient"], "lbp": _LBP_BINS,
+              "color": 2, "fourier": 0}
+    pixel_dim = len(spec["scales"]) * sum(widths[group] for group in spec["groups"])
+    dim = pixel_dim + (_FOURIER_BANDS if "fourier" in spec["groups"] else 0)
+    return (h - patch) // stride + 1, (w - patch) // stride + 1, dim
+
+
+def _features_into(img, spec, dims, out, total_dim):
+    """選んだ特徴を出力に直接書く。 / Write selected features directly into the destination."""
+    gray = _gray(img)
+    positions = {dim: j for j, dim in enumerate(dims)}
+    names = [""] * len(dims)
+    has_fourier = "fourier" in spec["groups"]
+    pixel_dim = total_dim - (_FOURIER_BANDS if has_fourier else 0)
+
+    def selected_channels():
+        for i, (name, channel) in enumerate(_pixel_channels(img, gray, spec)):
+            if i in positions:
+                j = positions[i]
+                names[j] = name
+                yield j, channel
+
+    if any(dim < pixel_dim for dim in dims):
+        _pool(selected_channels(), spec["patch"], spec["stride"], shape=gray.shape, out=out)
+    if has_fourier:
+        bands = [(i - pixel_dim, j) for i, j in positions.items() if i >= pixel_dim]
+        if bands:
+            _fourier_into(gray, spec["patch"], spec["stride"], bands, out)
+            for b, j in bands:
+                names[j] = "fourier_b%d" % b
+    return names
 
 
 def _features_of(img, spec):
-    """(gh, gw, D) patch features and the channel names, for one image."""
-    h, w = img.shape[:2]
-    if min(h, w) < spec["patch"]:
-        raise ValueError("patch_features: the image %s is smaller than patch=%d" % ((h, w), spec["patch"]))
-    chans, names = _pixel_channels(img, spec)
-    parts = []
-    if chans:
-        parts.append(_pool(chans, spec["patch"], spec["stride"]))
-    if "fourier" in spec["groups"]:
-        parts.append(_fourier_bands(_gray(img), spec["patch"], spec["stride"]))
-        names = names + ["fourier_b%d" % b for b in range(_FOURIER_BANDS)]
-    return (parts[0] if len(parts) == 1 else np.concatenate(parts, axis=-1)), names
+    """画像一枚のパッチ特徴と名前。 / All patch features and channel names for one image."""
+    gh, gw, dim = _feature_shape(img, spec)
+    out = np.empty((gh, gw, dim))
+    names = _features_into(img, spec, range(dim), out, dim)
+    return out, names
 
 
 def _stack_features(stack, spec):
@@ -345,10 +386,11 @@ def _gauss_fit(feats, shrinkage, ridge, op):
     """Per-position mean, precision matrix of the shrunk covariance and the shrinkage used. feats (n, gh, gw, D)."""
     n, gh, gw, d = feats.shape
     mean = feats.mean(axis=0)
+    mean_square = float(np.mean(feats ** 2))
     xc = feats - mean
     s = np.einsum("nijd,nije->ijde", xc, xc) / n                    # maximum-likelihood covariance per position
     m = np.trace(s, axis1=2, axis2=3) / d
-    if not float(np.median(m)) > 1e-18 * max(float(np.mean(feats ** 2)), _EPS):
+    if not float(np.median(m)) > 1e-18 * max(mean_square, _EPS):
         raise ValueError("%s: the good images show no variation in the features (the median variance is zero relative to the feature scale); "
                          "an identical stack gives no model of what varies" % op)
     ident = np.eye(d)
@@ -361,31 +403,41 @@ def _gauss_fit(feats, shrinkage, ridge, op):
             sb = sflat[a:a + 256]
             mb = np.trace(sb, axis1=1, axis2=2) / d
             d2 = ((sb - mb[:, None, None] * ident) ** 2).sum((1, 2)) / d
-            b2 = ((np.sum(xb * xb, axis=2) ** 2).sum(axis=0)
+            # 共分散は計算済み。 / The covariance has already used the centred samples.
+            np.square(xb, out=xb)
+            b2 = ((np.sum(xb, axis=2) ** 2).sum(axis=0)
                   - n * (sb ** 2).sum((1, 2))) / (n * n * d)
             lam[a:a + len(sb)] = np.where(d2 <= 0.0, 1.0,
                                            np.minimum(np.maximum(b2, 0.0) / d2, 1.0))
         lam = lam.reshape(gh, gw)
+        del xb, xflat
     elif shrinkage == "none":
         lam = np.zeros((gh, gw))
     else:
         lam = np.full((gh, gw), float(shrinkage))
-    sig = (1.0 - lam)[..., None, None] * s + (lam * m)[..., None, None] * ident
-    if shrinkage == "none":
-        if n - 1 < d:
-            raise ValueError("%s: shrinkage='none' needs a full-rank covariance, but n=%d good images "
-                             "give rank <= %d for D=%d features; declare a shrinkage (shrinkage='auto' or a "
-                             "number in (0, 1]) or use more good images / fewer features" % (op, n, n - 1, d))
-    else:
-        sig = sig + ridge * max(float(np.median(m)), _EPS) * ident
+    del xc
+    if shrinkage == "none" and n - 1 < d:
+        raise ValueError("%s: shrinkage='none' needs a full-rank covariance, but n=%d good images "
+                         "give rank <= %d for D=%d features; declare a shrinkage (shrinkage='auto' or a "
+                         "number in (0, 1]) or use more good images / fewer features" % (op, n, n - 1, d))
+    diag = None if shrinkage == "none" else ridge * max(float(np.median(m)), _EPS) * ident
+    prec = np.empty(s.shape)
+    # 全位置の中央値で正則化し、行ブロックごとに解く。 / Keep the whole-grid ridge and solve in row blocks.
+    step = max(1, _PATCH_BLOCK_VALUES // (gw * d * d))
     try:
-        chol = np.linalg.cholesky(sig)
+        for start in range(0, gh, step):
+            rows = slice(start, start + step)
+            weight = lam[rows]
+            sig = (1.0 - weight)[..., None, None] * s[rows] + (weight * m[rows])[..., None, None] * ident
+            if diag is not None:
+                sig += diag
+            chol = np.linalg.cholesky(sig)
+            cinv = np.linalg.solve(chol, np.broadcast_to(ident, chol.shape))
+            prec[rows] = np.einsum("ijkd,ijke->ijde", cinv, cinv)  # (L L')^-1 = L'^-1 L^-1
     except np.linalg.LinAlgError:
         raise ValueError("%s: the covariance is singular at some position with shrinkage=%r (a feature "
                          "is constant over the good images there); drop that feature group or raise "
                          "the shrinkage" % (op, shrinkage)) from None
-    cinv = np.linalg.solve(chol, np.broadcast_to(ident, chol.shape))
-    prec = np.einsum("ijkd,ijke->ijde", cinv, cinv)                  # (L L')^-1 = L'^-1 L^-1
     return mean, prec, lam
 
 
@@ -422,7 +474,9 @@ def _select_dims(d, n_dims, seed, op):
 
 def patchdist_fit(stack, patch=8, stride=4, scales=(1.0, 2.0, 4.0), groups=("gradient", "gabor", "lbp"),
                   n_orient=4, shrinkage="auto", n_dims=None, seed=0, ridge=1e-6, pool="position"):
-    """Learn a normal distribution of the patch feature at every grid position from good images (``table``).
+    """良品画像のパッチ特徴から正規分布を学習する。
+
+    Learn a normal distribution of the patch feature at every grid position from good images (``table``).
 
     ``stack`` is (n, H, W) or (n, H, W, 3) of good images, n >= 2, registered well enough that a
     grid cell sees the same content. The feature is ``patch_features`` (same parameters). At
@@ -446,6 +500,15 @@ def patchdist_fit(stack, patch=8, stride=4, scales=(1.0, 2.0, 4.0), groups=("gra
 
     Raises ``ValueError`` for fewer than two images, a singular covariance with
     ``shrinkage="none"``, a constant feature that stays singular, or invalid parameters.
+
+    特徴は順に計算し、位置ごとの精度行列が大きすぎる場合は学習前に拒否する。
+    Features are extracted a channel or a block of patches at a time. A position model still
+    stores a dense precision matrix at each cell; if the model is too large, reduce
+    ``n_dims`` or increase ``stride``. Use ``pool="global"`` for a shared distribution.
+
+    >>> good = np.stack([np.full((8, 8), v) for v in (0.25, 0.5, 0.75)])
+    >>> model = patchdist_fit(good, stride=2, scales=(1.0,), groups=("intensity",), shrinkage=1.0)
+    >>> np.testing.assert_allclose(model["mean"], 0.5)
     """
     op = "patchdist_fit"
     st = _images(stack, "stack", op, min_n=2)
@@ -454,17 +517,27 @@ def patchdist_fit(stack, patch=8, stride=4, scales=(1.0, 2.0, 4.0), groups=("gra
     rg = _num(ridge, "ridge", op, 0.0, 1.0)
     if "color" in spec["groups"] and st.ndim != 4:
         raise ValueError("%s: group 'color' needs colour images (n, H, W, 3)" % op)
-    feats, names = _stack_features(st, spec)
-    dims = _select_dims(feats.shape[-1], n_dims, seed, op)
-    feats = feats[..., dims]
-    if feats.size > _MAX_FEATURES:
-        raise ValueError("%s: %d feature values (> %d); use fewer images, n_dims or a larger stride"
-                         % (op, feats.size, _MAX_FEATURES))
     if pool not in ("position", "global"):
         raise ValueError("%s: pool must be 'position' or 'global', got %r" % (op, pool))
+    gh, gw, dim = _feature_shape(st[0], spec)
+    dims = _select_dims(dim, n_dims, seed, op)
+    d = len(dims)
+    cells = gh * gw
+    if pool == "position" and cells * d * d > _MAX_FEATURES:
+        raise ValueError("%s: the per-position precision matrices need %d values (> %d); use n_dims <= %d, "
+                         "a larger stride, or pool='global' if a shared distribution fits your data"
+                         % (op, cells * d * d, _MAX_FEATURES, math.isqrt(_MAX_FEATURES // cells)))
+    feature_count = st.shape[0] * cells * d
+    feature_limit = _MAX_VALUES if pool == "global" else _MAX_FEATURES
+    if feature_count > feature_limit:
+        raise ValueError("%s: %d selected feature values (> %d); use fewer images, a smaller n_dims or a larger stride"
+                         % (op, feature_count, feature_limit))
+    # 旧実装と同じ特徴軸先頭の配置で集計する。 / Preserve the feature-first memory layout and reduction order.
+    feats = np.empty((d, st.shape[0], gh, gw)).transpose(1, 2, 3, 0)
+    for i, image in enumerate(st):
+        names = _features_into(image, spec, dims, feats[i], dim)
     if pool == "global":
-        gh, gw = feats.shape[1:3]
-        mean, prec, lam = _gauss_fit(feats.reshape(-1, 1, 1, feats.shape[-1]), sh, rg, op)
+        mean, prec, lam = _gauss_fit(feats.reshape(-1, 1, 1, d), sh, rg, op)
         mean = np.broadcast_to(mean, (gh, gw, mean.shape[-1]))
         prec = np.broadcast_to(prec, (gh, gw) + prec.shape[2:])
         lam = np.broadcast_to(lam, (gh, gw))
@@ -472,14 +545,16 @@ def patchdist_fit(stack, patch=8, stride=4, scales=(1.0, 2.0, 4.0), groups=("gra
         mean, prec, lam = _gauss_fit(feats, sh, rg, op)
     return {"kind": "patchdist", "mean": mean, "precision": prec, "shrinkage_map": lam, "pool": pool,
             "shrinkage_mean": float(lam.mean()), "shrinkage": sh, "n_train": int(st.shape[0]),
-            "dim": int(feats.shape[-1]), "dims": dims, "names": [names[i] for i in dims],
+            "dim": d, "dims": dims, "names": names,
             "grid": mean.shape[:2], "image_shape": tuple(st.shape[1:3]), "colour": st.ndim == 4,
             "patch": spec["patch"], "stride": spec["stride"], "scales": spec["scales"],
             "groups": spec["groups"], "n_orient": spec["n_orient"], **_scale_of(st, stack)}
 
 
 def patchdist_score(image, model, smooth=4.0):
-    """Score one image against a per-position normal distribution: the Mahalanobis distance per patch (``table``).
+    """画像の各パッチをモデルの正規分布に対するマハラノビス距離で採点する。
+
+    Score one image against a per-position normal distribution: the Mahalanobis distance per patch (``table``).
 
     ``model`` comes from ``patchdist_fit``; ``image`` must have the training images' shape. The
     grid of distances ``sqrt((x - mu)' P (x - mu))`` is interpolated (bilinear, between patch
@@ -493,6 +568,13 @@ def patchdist_score(image, model, smooth=4.0):
     Raises ``ValueError`` for a model that is not a ``patchdist_fit`` result, a different image
     shape, a negative / non-finite ``smooth``, or an image on another pixel scale than the good ones
     (as 0..1 against 0..255, or 8 against 12 or 16 bit integers); a defect within that scale is scored.
+
+    選んだ特徴だけを保持し、格子上の距離は分割して求める。
+    Only the selected channels are retained. Grid distances are evaluated in row blocks.
+
+    >>> good = np.stack([np.full((8, 8), v) for v in (0.25, 0.5, 0.75)])
+    >>> model = patchdist_fit(good, stride=2, scales=(1.0,), groups=("intensity",), shrinkage=1.0)
+    >>> np.testing.assert_allclose(patchdist_score(good[1], model)["map"], 0.0, atol=1e-12)
     """
     op = "patchdist_score"
     spec = _spec_of(model, op, "patchdist")
@@ -500,10 +582,21 @@ def patchdist_score(image, model, smooth=4.0):
     sm = _num(smooth, "smooth", op, 0.0, 64.0)
     _check_shape(img, model, op)
     checked = _check_scale(image, img, model, op, same_dtype_family=False)
-    f, _ = _features_of(img, spec)
-    x = f[..., model["dims"]] - model["mean"]
-    d2 = np.einsum("ijd,ijde,ije->ij", x, model["precision"], x)
-    grid = np.sqrt(np.maximum(d2, 0.0))
+    gh, gw, dim = _feature_shape(img, spec)
+    dims = np.asarray(model["dims"])
+    d = dims.size
+    if dims.ndim != 1 or dims.dtype.kind not in "iu" or not d or np.any((dims < 0) | (dims >= dim)) or np.unique(dims).size != d:
+        raise ValueError("%s: model dims must select distinct feature channels" % op)
+    f = np.empty((d, gh, gw)).transpose(1, 2, 0)
+    _features_into(img, spec, dims, f, dim)
+    mean, precision = model["mean"], model["precision"]
+    grid = np.empty((gh, gw))
+    step = max(1, _PATCH_BLOCK_VALUES // (gw * d * d))
+    for start in range(0, gh, step):
+        rows = slice(start, start + step)
+        x = f[rows] - mean[rows]
+        d2 = np.einsum("ijd,ijde,ije->ij", x, precision[rows], x)
+        grid[rows] = np.sqrt(np.maximum(d2, 0.0))
     full = _upsample_smooth(grid, img.shape[:2], spec, sm)
     return {"map": full, "grid": grid, "image_score": float(full.max()), "smooth": sm, "scale_checked": checked}
 

@@ -13,6 +13,16 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   shows a different pixel scale from the good images. Rescale it to the training
   scale before scoring. Dtype casts that preserve pixel values still work, and models
   saved without scale metadata keep their previous behavior.
+- `patchdist_fit` rejects oversized per-position precision matrices before
+  extracting features. The error gives a smaller `n_dims`, a larger stride, or
+  `pool="global"` when a shared distribution suits the images.
+
+### Fixed
+
+- `patchdist_fit` and `patchdist_score` extract features incrementally and work in
+  blocks. Dense global models can fit more patches within the working-memory
+  limit. Fit parameters and scores agree bit for bit with the previous calculation
+  in the dense-image comparisons.
 
 ## 1.3.8 — 2026-12-29
 
