@@ -268,6 +268,27 @@ def _flat_coords(rays, X, d, R):
     return w @ d_, R * np.arctan2(w @ e2, w @ e1)
 
 
+def _edges(edge_lines, k, dist, op):
+    """The two edges as unit rays in order along them, points off the line left out -> (rays, (used, given) per edge,
+    scatter in photo pixels per edge, the factor of :func:`_straight`)."""
+    if len(edge_lines) != 2:
+        raise ValueError("%s: give the two outline edges" % op)
+    Q, used, edge_sd, corr = [], [], [], 1.0
+    for L in edge_lines:
+        a = _line(L, op)
+        q = _rays(a, k, dist, op)
+        q = q[np.argsort(q[:, :2] @ _fit_dir(q[:, :2])[1], kind="stable")]     # in order along the edge
+        keep, e_sd, f = _straight(q, k)
+        used.append((int(keep.sum()), len(keep)))
+        edge_sd.append(e_sd)
+        corr = max(corr, f)
+        q = q[keep]
+        if q[0, :2].sum() > q[-1, :2].sum():
+            q = q[::-1]                                                          # both edges the same way round
+        Q.append(q / np.linalg.norm(q, axis=1, keepdims=True))
+    return Q, used, edge_sd, corr
+
+
 def _flat_test_rays(Q):
     """Unit rays across the cylinder at both ends and the middle of the edges, from edge to edge."""
     out = []
@@ -312,21 +333,7 @@ def cylinder_from_edges(edge_lines, K, radius_mm, *, dist=None):
     k = _K(K, op)
     dist = _dist(dist, op)
     R = _pos(radius_mm, "radius_mm", op)
-    if len(edge_lines) != 2:
-        raise ValueError("%s: give the two outline edges" % op)
-    Q, used, edge_sd, corr = [], [], [], 1.0
-    for L in edge_lines:
-        a = _line(L, op)
-        q = _rays(a, k, dist, op)
-        q = q[np.argsort(q[:, :2] @ _fit_dir(q[:, :2])[1], kind="stable")]     # in order along the edge
-        keep, e_sd, f = _straight(q, k)
-        used.append((int(keep.sum()), len(keep)))
-        edge_sd.append(e_sd)
-        corr = max(corr, f)
-        q = q[keep]
-        if q[0, :2].sum() > q[-1, :2].sum():
-            q = q[::-1]                                                          # both edges the same way round
-        Q.append(q / np.linalg.norm(q, axis=1, keepdims=True))
+    Q, used, edge_sd, corr = _edges(edge_lines, k, dist, op)
     mids = [q.mean(0) for q in Q]
     sol = _axis_from_rays(Q[0], Q[1], R, mids)
     if sol is None:
@@ -683,6 +690,13 @@ def _rays(points, k, dist, op="labelflatten"):
     return q
 
 
+def _rim(points, op):
+    pts = np.asarray(points, dtype=np.float64)
+    if pts.ndim != 2 or pts.shape[1] != 2 or len(pts) < 6 or not np.all(np.isfinite(pts)):
+        raise ValueError("%s: rim_points must be 6 or more finite (row, col) points (got shape %s)" % (op, pts.shape))
+    return pts
+
+
 def rim_circle_pose(rim_points, K, radius_mm, *, axis_point_mm, axis_dir_mm, dist=None, iters=50):
     """Where a circular rim of known radius sits, from points along its picture (an ellipse) -> dict
     (``center_mm``, ``normal``: unit, the side of ``axis_dir_mm``; ``rms_mm``: how far the points' rays miss the
@@ -691,24 +705,60 @@ def rim_circle_pose(rim_points, K, radius_mm, *, axis_point_mm, axis_dir_mm, dis
     op = "rim_circle_pose"
     k = _K(K, op)
     R = _pos(radius_mm, "radius_mm", op)
-    pts = np.asarray(rim_points, dtype=np.float64)
-    if pts.ndim != 2 or pts.shape[1] != 2 or len(pts) < 6 or not np.all(np.isfinite(pts)):
-        raise ValueError("%s: rim_points must be 6 or more finite (row, col) points (got shape %s)" % (op, pts.shape))
+    pts = _rim(rim_points, op)
     A = _vec3(axis_point_mm, "axis_point_mm", op)
     d = _vec3(axis_dir_mm, "axis_dir_mm", op)
     d = d / np.linalg.norm(d)
     dist = _dist(dist, op)
-    r = _rays(pts, k, dist)
-    # start: the axis point whose picture is nearest the points' middle
-    m = r.mean(0)
-    best, bt = np.inf, 0.0
-    for t in np.linspace(-20 * R, 20 * R, 801):
-        X = A + t * d
-        e = np.linalg.norm(X[:2] / X[2] - m[:2] / m[2])
-        if e < best:
-            best, bt = e, t
-    C = A + bt * d
+    rays = _rays(pts, k, dist, op)
+    C, n, res, *_ = min((_fit_circle(rays, R, c0, n0, iters) for c0, n0 in _circles_of(rays, R, A, d)),
+                        key=lambda f: -abs(float(f[1] @ d)))
+    n = -n if n @ d < 0 else n
+    return {"center_mm": C, "normal": n, "rms_mm": float(np.sqrt(np.mean(res ** 2))), "n_points": len(pts)}
 
+
+def _circles_of(r, R, X, d):
+    """The two circles of radius *R* whose picture is the ellipse through the rays *r* (z = 1) -> [(centre, normal)],
+    from the ellipse fitted to them (Halir and Flusser 1998) and the axes of the cone it makes with the camera. When
+    the points are no ellipse: the point of the axis (X, d) whose picture is nearest their middle."""
+    m, w = r[:, :2].mean(0), float(np.std(r[:, :2])) or 1.0
+    x, y = ((r[:, :2] - m) / w).T
+    D1, D2 = np.column_stack([x * x, x * y, y * y]), np.column_stack([x, y, np.ones_like(x)])
+    out = []
+    try:
+        T = -np.linalg.solve(D2.T @ D2, D2.T @ D1)
+        M = np.linalg.solve(np.array([[0, 0, 2.0], [0, -1, 0], [2, 0, 0]]), D1.T @ D1 + D1.T @ D2 @ T)
+        ev = np.linalg.eig(M)[1].real
+        a1 = ev[:, int(np.argmax(4 * ev[0] * ev[2] - ev[1] ** 2))]
+        a, b, c, e, f, g = np.concatenate([a1, T @ a1])
+        N = np.array([[1 / w, 0, -m[0] / w], [0, 1 / w, -m[1] / w], [0, 0, 1]])
+        S = N.T @ np.array([[a, b / 2, e / 2], [b / 2, c, f / 2], [e / 2, f / 2, g]]) @ N
+        lam, V = np.linalg.eigh(S)
+        if np.sum(lam > 0) == 1:
+            lam, V = -lam[::-1], V[:, ::-1]
+        if 4 * a * c - b * b > 0 and np.sum(lam > 0) == 2:              # eigh: lam[0] < 0 < lam[1] <= lam[2]
+            l3, l2, l1 = lam
+            v3, v1 = V[:, 0], V[:, 2]
+            q, h = math.sqrt((l2 - l3) / (l1 - l3)), math.sqrt((l1 - l2) / (l1 - l3))
+            z0 = l2 * R / math.sqrt(-l1 * l3)
+            for sg in (1.0, -1.0):
+                C = z0 * (sg * l3 / l2 * h * v1 - l1 / l2 * q * v3)
+                n = sg * h * v1 - q * v3
+                out.append((C, n) if C[2] > 0 else (-C, n))
+    except np.linalg.LinAlgError:
+        pass
+    if out:
+        return out
+    ts = np.linspace(-20 * R, 20 * R, 801)
+    P = X + ts[:, None] * d
+    with np.errstate(divide="ignore", invalid="ignore"):
+        off = np.where(P[:, 2] > 0, np.hypot(P[:, 0] / P[:, 2] - m[0], P[:, 1] / P[:, 2] - m[1]), np.inf)
+    return [(P[int(np.argmin(off))], d)]
+
+
+def _fit_circle(r, R, C, d, iters=50):
+    """The circle of radius *R* on rays *r* (z = 1), started from centre *C* and normal *d* -> (centre, normal, how far the rays
+    miss it in its plane, covariance of the five parameters, the function from parameters to (centre, normal))."""
     def resid(C, n):
         t = (n @ C) / (r @ n)
         X = t[:, None] * r
@@ -742,19 +792,104 @@ def rim_circle_pose(rim_points, K, radius_mm, *, axis_point_mm, axis_dir_mm, dis
                 break
         else:
             lam *= 10
+    J = np.empty((len(r), 5))
+    for j in range(5):
+        h = np.zeros(5)
+        h[j] = 1e-6 * (R if j < 3 else 1.0)
+        J[:, j] = (resid(*unpack(x + h)) - f0) / h[j]
+    cov = np.linalg.pinv(J.T @ J) * float(f0 @ f0) / max(len(r) - 5, 1)
     Cf, n = unpack(x)
-    return {"center_mm": Cf, "normal": n, "rms_mm": float(np.sqrt(np.mean(f0 ** 2))), "n_points": len(r)}
+    return Cf, n, f0, cov, lambda dx: unpack(x + dx)
 
 
-def _plane_normal(points, k, dist):
-    q = _rays(points, k, dist)
-    q = q / np.linalg.norm(q, axis=1, keepdims=True)
-    _, _, vt = np.linalg.svd(q)
-    return vt[-1]
+def _plane_normal(q):
+    return np.linalg.svd(q)[2][-1]
+
+
+def _tan_half_angle(m, C, a, R):
+    """tan of the half angle of the cone with rim (C, a, R) that the plane with normal *m* through the camera touches."""
+    if m @ C < 0:
+        m = -m
+    return R * float(m @ a) / float(m @ C)
+
+
+def _off_circle_px(rays, C, n, R, k):
+    """How far the points miss the picture of the circle, photo pixels rms (across the picture, so a rim seen nearly
+    edge-on does not look bad)."""
+    _, e1, e2 = _frame(C, n)
+    ph = np.linspace(0, 2 * math.pi, 721)
+    P = C + R * (np.cos(ph)[:, None] * e1 + np.sin(ph)[:, None] * e2)
+    scale = np.array([k[0, 0], k[1, 1]])
+    c = P[:, :2] / P[:, 2:] * scale
+    p = rays[:, :2] * scale
+    a, b = c[:-1], np.diff(c, axis=0)
+    t = np.clip(np.sum((p[:, None] - a) * b, -1) / np.maximum(np.sum(b * b, -1), 1e-300), 0, 1)
+    d2 = np.sum((p[:, None] - a - t[..., None] * b) ** 2, -1).min(1)
+    return math.sqrt(float(np.sum(d2)) / max(len(p) - 5, 1))
+
+
+def _oval_as_cone(C, a, R, rays, pct=1.0):
+    """What a true cylinder (C, a, R) reads when its rim is *pct* % longer one way than the other, with the rim points
+    where *rays* have them -> (half angle, difference between the two edges' half angles), degrees, each at its worst
+    direction of the long way."""
+    _, e1, e2 = _frame(C, a)
+    X = (a @ C / (rays @ a))[:, None] * rays - C
+    ps = np.arctan2(X @ e2, X @ e1)
+    c = R / float(np.linalg.norm(C - (C @ a) * a))
+    normals = [c * e1 + sg * math.sqrt(max(1 - c * c, 0.0)) * e2 for sg in (1.0, -1.0)]
+    worst = np.zeros(2)
+    for th in np.radians([0.0, 45.0, 90.0, 135.0]):
+        long = np.cos(ps - th)
+        rr = R * (1 + 0.01 * pct * (long * long - 0.5))
+        P = C + rr[:, None] * (np.cos(ps)[:, None] * e1 + np.sin(ps)[:, None] * e2)
+        C1, a1, *_ = _fit_circle(P / P[:, 2:], R, C, a)
+        a1 = a1 if a1 @ a > 0 else -a1
+        t = [math.degrees(math.atan(_tan_half_angle(m, C1, a1, R))) for m in normals]
+        worst = np.maximum(worst, (abs(t[0] + t[1]) / 2, abs(t[0] - t[1])))
+    return float(worst[0]), float(worst[1])
+
+
+def _rim_two_ways(rays, R, X, d, Q):
+    """The rim's circle fitted both ways an ellipse can be a circle (tipped towards the camera or away), the likelier
+    first -> list of (fit, turned) with fit from :func:`_fit_circle` and *turned* the sign that makes its normal run
+    down or right in the photo; and whether the order is sure.
+
+    Which one is right: a rim whose points go all the way round is seen whole, so the part lies behind it. Otherwise
+    the smaller misfit, when clearly smaller, and then the one nearer the edges' axis (right for a cylinder)."""
+    fits = [f for f in (_fit_circle(rays, R, c0, n0) for c0, n0 in _circles_of(rays, R, X, d)) if f[0][2] > 0]
+    if not fits:
+        raise ValueError("surface_from_edges: the rim's points fit no circle of this radius in front of the camera")
+    fits.sort(key=lambda f: -abs(float(f[1] @ d)))
+    if len(fits) == 2 and abs(fits[0][1] @ fits[1][1]) > 1 - 1e-6:
+        fits = fits[:1]
+    first = fits[0]
+    fits = [(f, 1.0 if _down(f[1]) @ f[1] > 0 else -1.0) for f in fits]
+    if len(fits) == 1:
+        return fits, True
+
+    def behind(f, turn):
+        """cos of the angle between the way from the rim into the part and the line of sight."""
+        a = turn * f[1]
+        into = math.copysign(1.0, float(np.mean(_edge_lengths(Q, f[0], a, R))))
+        return into * float(a @ f[0]) / float(np.linalg.norm(f[0]))
+
+    C, n = first[0], first[1]
+    _, e1, e2 = _frame(C, n)
+    P = (n @ C / (rays @ n))[:, None] * rays - C
+    ps = np.sort(np.arctan2(P @ e2, P @ e1))
+    whole = max(float(np.max(np.diff(ps))), float(ps[0] + 2 * math.pi - ps[-1])) < math.radians(120)
+    b = [behind(*f) for f in fits]
+    if whole and (b[0] > 0) != (b[1] > 0):
+        return (fits if b[0] > 0 else fits[::-1]), True
+    e = [float(f[0][2] @ f[0][2]) for f in fits]
+    dof = max(len(rays) - 5, 1)
+    if max(e) > min(e) * (1 + 12.0 / dof):
+        return (fits if e[0] < e[1] else fits[::-1]), True
+    return fits, False
 
 
 def surface_from_edges(edge_lines, K, radius_mm, *, rim_points=None, dist=None, cone_sd=3.0,
-                       min_half_angle_deg=0.1):
+                       min_half_angle_deg=0.1, max_rim_oval_pct=4.0):
     """A cylinder, or a cone, from the two outline edges and, when given, points along one circular rim of radius
     ``radius_mm`` -> dict.
 
@@ -762,15 +897,21 @@ def surface_from_edges(edge_lines, K, radius_mm, *, rim_points=None, dist=None, 
     has straight outline edges too, and the radius sets every length. With them, the rim fixes the axis, and each
     edge's plane (through the camera) gives the half angle: a plane tangent to a cone holds its apex, so
     ``tan(alpha) = R (m . a) / (m . C)`` for the edge plane's normal ``m`` (turned so that ``m . C > 0``), the rim's centre ``C`` and the axis ``a``.
+    An ellipse is the picture of two circles, tipped towards the camera or away. Points all the way round a rim mean it
+    is seen whole, so the part lies behind it; with points along a part of it only, a note says when both fit.
     The two edges give two values; their spread from leaving each edge point out in turn is the uncertainty.
     Returns ``kind`` (``cylinder``, ``cone`` or ``unsure``), ``half_angle_deg`` (positive when the radius grows
-    along ``axis_dir_mm``), ``half_angle_sd_deg``, ``axis_point_mm`` (the rim's centre with a rim), ``axis_dir_mm``,
+    along ``axis_dir_mm``), ``half_angle_sd_deg``, ``axis_point_mm`` (at the rim with a rim; the axis itself
+    is the edges' unless it is a cone), ``axis_dir_mm``,
     ``apex_mm`` and ``opening_dir`` (the way the radius grows; give both to :func:`cone_flatten`; cone only),
     ``rim`` (the rim fit), ``notes``. ``kind`` is ``cone`` when the half angle is more than
-    ``cone_sd`` uncertainties from 0 and the two edges agree within that, ``unsure`` when they do not agree or the
+    ``cone_sd`` uncertainties from 0 and the two edges agree, ``unsure`` when they do not agree or the
     rim fits a circle worse (``rim_rms_px``) than 1 px and three times the edges' scatter (``edge_rms_px``).
-    Under ``min_half_angle_deg`` it stays ``cylinder`` with a note: a rim slightly out of round fits a tilted circle
-    and reads as a small cone (1 % oval as about 0.06 degrees), which one rim cannot tell apart."""
+    A rim out of round looks like a tilted circle, so a cylinder with an oval rim and a slight cone give the same
+    picture. ``oval_equivalent_pct`` is how much longer one way than the other a cylinder's rim would have to be to give
+    this half angle (seen 25 degrees from above, 1 % reads as 0.06 degrees; more when seen more steeply). Below
+    ``max_rim_oval_pct`` the answer is ``unsure`` (under ``min_half_angle_deg``, where it hardly matters,
+    ``cylinder``), with a note. ``s_range_mm`` is the length the edges cover, from the rim's centre."""
     op = "surface_from_edges"
     cy = cylinder_from_edges(edge_lines, K, radius_mm, dist=dist)
     notes = list(cy["notes"])
@@ -787,44 +928,43 @@ def surface_from_edges(edge_lines, K, radius_mm, *, rim_points=None, dist=None, 
     k = _K(K, op)
     R = _pos(radius_mm, "radius_mm", op)
     dist = _dist(dist, op)
-    rim = rim_circle_pose(rim_points, k, R, axis_point_mm=cy["axis_point_mm"], axis_dir_mm=cy["axis_dir_mm"],
-                          dist=dist)
-    C, a = rim["center_mm"], rim["normal"]
+    rim_rays = _rays(_rim(rim_points, op), k, dist, op)
+    Q, _, edge_px, corr = _edges(edge_lines, k, dist, op)
+    fits, sure = _rim_two_ways(rim_rays, R, cy["axis_point_mm"], cy["axis_dir_mm"], Q)
+    (C, a, res, cov, at), turn = fits[0]
+    rim = {"center_mm": C, "normal": turn * a, "rms_mm": float(np.sqrt(np.mean(res ** 2))), "n_points": len(rim_rays)}
     # how well the rim and the edges fit, in photo pixels: an oval rim fits worse than the edges' scatter explains
-    rim_px = rim["rms_mm"] * float(k[0, 0]) / float(np.linalg.norm(C))
-    edge_px = []
-    for L in edge_lines:
-        pts = _line(L, op)
-        if len(pts) >= 3:
-            c0, dr = _fit_dir(pts)
-            off = (pts - c0) - np.outer((pts - c0) @ dr, dr)
-            edge_px.append(float(np.sqrt(np.mean(np.sum(off ** 2, axis=1)) * len(pts) / (len(pts) - 2))))
-    edge_rms = float(np.mean(edge_px)) if edge_px else float("nan")
-    if np.dot(a, cy["axis_dir_mm"]) < 0:
-        a = -a
+    rim_px = _off_circle_px(rim_rays, C, a, R, k)
+    edge_rms = float(np.mean(edge_px))
+    a = turn * a
 
-    def tan_alpha(pts):
-        mm = _plane_normal(pts, k, dist)
-        if np.dot(mm, C) < 0:
-            mm = -mm
-        return R * float(np.dot(mm, a)) / float(np.dot(mm, C))
+    def alphas_of(normals, C_, a_):
+        return np.array([math.degrees(math.atan(_tan_half_angle(m, C_, a_, R))) for m in normals])
 
-    vals, sds = [], []
-    for L in edge_lines:
-        pts = _line(L, op)
-        t0 = tan_alpha(pts)
-        if len(pts) >= 4:
-            jk = np.array([tan_alpha(np.delete(pts, i, axis=0)) for i in range(len(pts))])
-            sd = math.sqrt((len(pts) - 1) / len(pts) * np.sum((jk - jk.mean()) ** 2))
-        else:
-            sd = float("nan")
-        vals.append(t0)
-        sds.append(sd)
-    alphas = [math.degrees(math.atan(v)) for v in vals]
-    al = float(np.mean(alphas))
-    sd_each = [math.degrees(s_) for s_ in sds]
-    sd = 0.5 * math.sqrt(sum(x * x for x in sd_each)) if all(x == x for x in sd_each) else float("nan")
-    spread = abs(alphas[0] - alphas[1])
+    normals = [_plane_normal(q) for q in Q]
+    alphas = alphas_of(normals, C, a)
+    al, spread = float(alphas.mean()), abs(float(alphas[0] - alphas[1]))
+    # uncertainty: the edges (one point left out at a time) and the rim (from its fit), for the mean and the difference
+    var = np.zeros(2)
+    for e in (0, 1):
+        n_ = len(Q[e])
+        if n_ < 4:
+            var += np.nan
+            continue
+        jk = np.array([alphas_of([_plane_normal(np.delete(Q[e], i, axis=0))], C, a)[0] for i in range(n_)])
+        v_ = corr ** 2 * (n_ - 1) / n_ * float(np.sum((jk - jk.mean()) ** 2))
+        var += (0.25 * v_, v_)
+    G = np.empty((2, 5))
+    for j in range(5):
+        h = np.zeros(5)
+        h[j] = 1e-5 * (R if j < 3 else 1.0)
+        Ch, ah = at(h)
+        g = (alphas_of(normals, Ch, turn * ah) - alphas) / h[j]
+        G[:, j] = g.mean(), g[0] - g[1]
+    var += np.einsum("ij,jk,ik->i", G, cov, G)
+    sd, sd_spread = (float(v) for v in np.sqrt(var))
+    per_pct, per_pct_spread = _oval_as_cone(C, a, R, rim_rays)
+    oval_eq = abs(al) / per_pct if per_pct > 0 else math.inf
     rim_bad = rim_px > max(1.0, 3 * edge_rms) if edge_rms == edge_rms else rim_px > 1.0
     if rim_bad:
         kind = "unsure"
@@ -834,27 +974,52 @@ def surface_from_edges(edge_lines, K, radius_mm, *, rim_points=None, dist=None, 
     elif sd != sd:
         kind = "unsure"
         notes.append("give 4 or more points along each edge for the half angle's uncertainty")
-    elif spread > cone_sd * 2 * sd and spread > 0.05:
+    elif spread > max(cone_sd * sd_spread, 0.05) + max_rim_oval_pct * per_pct_spread:
         kind = "unsure"
         notes.append("the two edges give half angles %.2f and %.2f degrees, further apart than their uncertainty "
-                     "(%.2f): the rim or an edge is off, or the part is not a surface of revolution"
-                     % (alphas[0], alphas[1], sd))
-    elif abs(al) > cone_sd * sd and abs(al) >= min_half_angle_deg:
-        kind = "cone"
-    else:
+                     "(%.2f) and a rim %g %% out of round explain: the rim or an edge is off, or the part is not a "
+                     "surface of revolution" % (alphas[0], alphas[1], sd_spread, max_rim_oval_pct))
+    elif abs(al) <= cone_sd * sd:
         kind = "cylinder"
-        if abs(al) > cone_sd * sd:
-            notes.append("the half angle %.3f degrees is beyond the noise but under %g degrees, which a rim slightly "
-                         "out of round also gives (1 %% oval reads as about 0.06 degrees): taken as a cylinder"
-                         % (al, min_half_angle_deg))
+    elif abs(al) < min_half_angle_deg:
+        kind = "cylinder"
+        notes.append("the half angle %.3f degrees is beyond the noise but under %g degrees, and a cylinder whose rim is "
+                     "%.1f %% longer one way than the other gives the same picture: taken as a cylinder"
+                     % (al, min_half_angle_deg, oval_eq))
+    elif abs(al) - cone_sd * sd < max_rim_oval_pct * per_pct:
+        kind = "unsure"
+        notes.append("a cone of %.2f degrees, or a cylinder whose rim is %.1f %% longer one way than the other: from "
+                     "here the two give the same picture. If the rim is known to be rounder than that, give "
+                     "max_rim_oval_pct below %.1f and it is a cone; if it is a cylinder, use cylinder_from_edges"
+                     % (al, oval_eq, oval_eq))
+    else:
+        kind = "cone"
+    if kind != "unsure" and len(fits) == 2:
+        (C2, a2, *_), turn2 = fits[1]
+        al2 = float(np.mean(alphas_of(normals, C2, turn2 * a2)))
+        if abs(al) >= min_half_angle_deg and abs(al2) <= max(cone_sd * sd, min_half_angle_deg):
+            kind = "unsure"
+            notes.append("a cone of %.2f degrees seen into its rim, or a cylinder whose far rim is seen whole (glass): "
+                         "the two give the same picture" % al)
+        elif not sure and abs(al2 - al) > max(cone_sd * sd, min_half_angle_deg):
+            notes.append("the rim's points also fit a rim tipped the other way, and then the part is a cone of %.2f "
+                         "degrees: give points all the way round a rim that is seen whole" % al2)
+            if kind == "cone":
+                kind = "unsure"
+    if kind != "cone":
+        # the edges fix a cylinder's axis, and an oval rim does not tip it; the origin stays at the rim
+        a = cy["axis_dir_mm"]
+        C = cy["axis_point_mm"] + ((C - cy["axis_point_mm"]) @ a) * a
     apex = None
     if kind == "cone":
         apex = C - (R / math.tan(math.radians(al))) * a
         notes.append("a cone, half angle %.2f +- %.2f degrees: open it with cone_flatten (apex_mm, opening_dir); taken as a cylinder its "
-                     "lengths would be off by about %.1f %% per 10 mm along the axis. A rim out of round by x %% "
-                     "also reads as a cone of about 0.06 x degrees" % (al, sd,
-                                                                                   100 * math.tan(math.radians(abs(al))) * 10 / R))
-    return {"kind": kind, "half_angle_deg": al, "half_angle_sd_deg": sd, "edge_half_angles_deg": alphas,
+                     "lengths would be off by about %.1f %% per 10 mm along the axis. A rim longer one way than the "
+                     "other by 1 %% moves the half angle by up to %.2f degrees from this view"
+                     % (al, sd, 100 * math.tan(math.radians(abs(al))) * 10 / R, per_pct))
+    return {"kind": kind, "half_angle_deg": al, "half_angle_sd_deg": sd, "edge_half_angles_deg": [float(v) for v in alphas],
+            "oval_equivalent_pct": oval_eq, "position_sd_mm": cy["position_sd_mm"],
+            "s_range_mm": tuple(sorted(_edge_lengths(Q, C, a, R))[g] for g in (0, -1)),
             "rim_rms_px": rim_px, "edge_rms_px": edge_rms,
             "axis_point_mm": C, "axis_dir_mm": a, "apex_mm": apex, "radius_mm": R, "rim": rim,
             "opening_dir": (a if al >= 0 else -a) if kind == "cone" else None,

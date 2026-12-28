@@ -206,7 +206,7 @@ def rim_points(A, d, K, Rr, s, n=36):
     return np.column_stack([K[1, 1] * P[:, 1] / P[:, 2] + K[1, 2], K[0, 0] * P[:, 0] / P[:, 2] + K[0, 2]])
 
 
-TILT = (0.0, math.cos(0.4), -math.sin(0.4))
+TILT = (0.0, math.cos(0.4), math.sin(0.4))       # seen from above: the top end is nearer, its rim seen whole
 
 
 @pytest.mark.parametrize("deg", [1.0, -2.0])
@@ -473,3 +473,88 @@ def test_what_the_edges_cover_and_what_the_focal_length_does():
     assert cy["s_range_mm"] == pytest.approx((s0 - 20, s0 + 12), abs=1.0)
     assert cy["focal_1pct_mm"] > 0.005 * R and any("focal length" in t for t in cy["notes"])
     assert cylinder_from_edges([e[[0, -1]] for e in outline(A, d, K, R)], K, R)["position_sd_mm"] is None
+
+
+def test_a_cylinder_with_an_oval_rim_is_not_called_a_cone():
+    """3 % longer one way: before, 18 of 20 were called a cone with no word about it."""
+    from labelflatten import surface_from_edges
+    A, d = np.array([0.0, 0.0, 260.0]), np.array([0.0, math.cos(0.7), math.sin(0.7)])
+    n = (-A + np.dot(A, d) * d) / np.linalg.norm(-A + np.dot(A, d) * d)
+    right = np.array([1.0, 0, 0])
+    ph = np.linspace(-math.pi, math.pi, 40, endpoint=False)
+    seen = {}
+    for oval in (0.0, 0.03):
+        P = A - 30 * d + R * ((1 + oval) * np.cos(ph)[:, None] * n + np.sin(ph)[:, None] * right)
+        rp = np.column_stack([1500 * P[:, 1] / P[:, 2] + 240, 1500 * P[:, 0] / P[:, 2] + 320])
+        got = []
+        for seed in range(12):
+            rng = np.random.default_rng(seed)
+            ed = _noisy(outline(A, d, K, R, s_values=np.linspace(-30, 30, 15)), rng, 0.15)
+            got.append(surface_from_edges(ed, K, R, rim_points=rp + rng.normal(0, 0.15, rp.shape)))
+        seen[oval] = got
+    assert all(r["kind"] == "unsure" and any("longer one way" in t for t in r["notes"]) or
+               r["kind"] == "cylinder" and abs(r["half_angle_deg"]) < 0.1 for r in seen[0.03])
+    assert np.median([r["oval_equivalent_pct"] for r in seen[0.03]]) == pytest.approx(3.0, abs=0.4)
+    assert sum(r["kind"] == "cylinder" for r in seen[0.0]) >= 11
+    # known to be round within 2 %: then it is a cone
+    r = surface_from_edges(ed, K, R, rim_points=rp, max_rim_oval_pct=2.0)
+    assert r["kind"] == "cone" and any("moves the half angle" in t for t in r["notes"])
+
+
+def test_a_real_cone_is_not_refused():
+    """The rim's own uncertainty counts when the two edges are compared: before, 4 of 20 cones of 3 degrees were
+    'unsure' because the edges seemed to disagree."""
+    from labelflatten import surface_from_edges
+    A, d = np.array([0.0, 0.0, 260.0]), np.array(TILT)
+    tau = math.tan(math.radians(3.0))
+    Rr, kinds = R - 30 * tau, []
+    for seed in range(40):
+        rng = np.random.default_rng(seed)
+        ed = _noisy(cone_outline(A, d, K, R, tau, rows=np.linspace(-30, 30, 15)), rng, 0.3)
+        rp = rim_points(A, d, K, Rr, -30.0)
+        kinds.append(surface_from_edges(ed, K, Rr, rim_points=rp + rng.normal(0, 0.3, rp.shape))["kind"])
+    assert kinds.count("cone") >= 38 and "cylinder" not in kinds
+
+
+@pytest.mark.parametrize("deg", [-8.0, -4.0, 6.0])
+@pytest.mark.parametrize("tilt", [15.0, 40.0])
+def test_a_cup_seen_from_above_is_read_the_right_way_round(deg, tilt):
+    """Wide at the top, narrow at the bottom: the edges alone look like a part tipped the other way, and the rim was
+    fitted that way too (a cup of -8 degrees read as +3.2)."""
+    from labelflatten import surface_from_edges
+    t = math.radians(tilt)
+    A, d = np.array([0.0, 0.0, 260.0]), np.array([0.0, math.cos(t), math.sin(t)])
+    tau = math.tan(math.radians(deg))
+    Rr = R - 30 * tau
+    rng = np.random.default_rng(1)
+    ed = _noisy(cone_outline(A, d, K, R, tau, rows=np.linspace(-25, 30, 15)), rng, 0.1)
+    r = surface_from_edges(ed, K, Rr, rim_points=rim_points(A, d, K, Rr, -30.0) + rng.normal(0, 0.1, (36, 2)))
+    assert r["kind"] == "cone" and r["half_angle_deg"] == pytest.approx(deg, abs=0.1)
+
+
+def test_a_slightly_oval_rim_leaves_a_cylinder_a_cylinder():
+    """1 % longer along a slanted direction: the two edges differ a little, which is no reason to be unsure, and the
+    axis stays the edges'."""
+    from labelflatten import surface_from_edges
+    A, d = np.array([0.0, 0.0, 260.0]), np.array(TILT)
+    n = (-A + np.dot(A, d) * d) / np.linalg.norm(-A + np.dot(A, d) * d)
+    ph = np.linspace(-math.pi, math.pi, 40, endpoint=False)
+    rr = R * (1 + 0.01 * np.cos(ph - math.pi / 4) ** 2)
+    P = A - 30 * d + (rr * np.cos(ph))[:, None] * n + (rr * np.sin(ph))[:, None] * np.array([1.0, 0, 0])
+    rp = np.column_stack([1500 * P[:, 1] / P[:, 2] + 240, 1500 * P[:, 0] / P[:, 2] + 320])
+    r = surface_from_edges(outline(A, d, K, R, s_values=np.linspace(-30, 30, 15)), K, R, rim_points=rp)
+    assert r["kind"] == "cylinder"
+    assert np.linalg.norm(np.cross(r["axis_dir_mm"], d)) < 1e-6
+
+
+def test_a_far_rim_seen_whole_is_not_called_a_cone_for_sure():
+    """Glass: all of the far rim shows. The picture is also that of a cone seen into its rim."""
+    from labelflatten import surface_from_edges
+    A, d = np.array([0.0, 0.0, 260.0]), np.array([0.0, math.cos(0.4), -math.sin(0.4)])
+    ed = _noisy(outline(A, d, K, R, s_values=np.linspace(-30, 30, 15)), np.random.default_rng(0), 0.1)
+    rp = rim_points(A, d, K, R, -30.0)
+    r = surface_from_edges(ed, K, R, rim_points=rp + np.random.default_rng(1).normal(0, 0.1, rp.shape))
+    assert r["kind"] == "unsure" and any("glass" in t for t in r["notes"])
+    front = rp[np.abs(np.linspace(-180, 180, 36, endpoint=False)) < 85]          # the half that shows on a can
+    r = surface_from_edges(ed, K, R, rim_points=front + np.random.default_rng(1).normal(0, 0.1, front.shape))
+    assert r["kind"] == "cylinder"
