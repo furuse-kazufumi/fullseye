@@ -846,21 +846,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             for one in (rows, layout):
                 one.setContentsMargins(0, 0, 0, 0)
                 one.setSpacing(0)
-            self.tabs = QtWidgets.QTabBar(self)                  # only while a small window fills this one: the picture, and that small window
-            self.tabs.setObjectName("inset_tabs")
-            self.tabs.setDrawBase(False)
-            self.tabs.setExpanding(False)
-            self.tabs.setUsesScrollButtons(False)
-            self.tabs.setElideMode(Qt.TextElideMode.ElideRight)
-            self.tabs.setStyleSheet(studio_theme.fill(
-                "QTabBar {{ background: {bg1}; }} QTabBar::tab {{ background: {bg1}; color: {muted}; border: none; border-bottom: 2px solid {bg1}; padding: 3px 12px; "
-                "max-width: 320px; }} QTabBar::tab:selected {{ color: {text}; border-bottom: 2px solid {accent}; }} QTabBar::tab:hover {{ color: {text}; }}"))
-            for _ in range(2):
-                self.tabs.addTab("")
-            self.tabs.setCurrentIndex(1)
-            self.tabs.hide()
-            self.tabs.currentChanged.connect(lambda index: index == 0 and self.fill(None))
-            rows.addWidget(self.tabs)
+            self.tabs = None                                     # made when a small window fills this one for the first time
             rows.addLayout(layout, 1)
             layout.addWidget(self.canvas, 1)
             self.strip = fullseye_view_colours.strip_class(QtWidgets, QtGui, QtCore)(self)       # the colour bar: beside the picture, never over it
@@ -979,6 +965,23 @@ def pane_class(QtWidgets, QtGui, QtCore):
             """The number of the small window that fills this one, or ``None``. It belongs to its picture: another picture is shown as a picture."""
             return self._full[1] if self._full is not None and self._full[0] is self.insets and self.detail is None else None
 
+        def _tabs(self):
+            """The picture, and the small window that fills this one."""
+            tabs = self.tabs = QtWidgets.QTabBar(self)
+            tabs.setObjectName("inset_tabs")
+            tabs.setDrawBase(False)
+            tabs.setExpanding(False)
+            tabs.setUsesScrollButtons(False)
+            tabs.setElideMode(Qt.TextElideMode.ElideRight)
+            tabs.setStyleSheet(studio_theme.fill(
+                "QTabBar {{ background: {bg1}; }} QTabBar::tab {{ background: {bg1}; color: {muted}; border: none; border-bottom: 2px solid {bg1}; padding: 3px 12px; "
+                "max-width: 320px; }} QTabBar::tab:selected {{ color: {text}; border-bottom: 2px solid {accent}; }} QTabBar::tab:hover {{ color: {text}; }}"))
+            for _ in range(2):
+                tabs.addTab("")
+            tabs.setCurrentIndex(1)
+            tabs.currentChanged.connect(lambda index: index == 0 and self.fill(None))
+            self.layout().insertWidget(0, tabs)
+
         def fill(self, number):
             """Show a small window as large as this window, with a tab that leads back; ``None``: the picture again, as it was."""
             if self.detail is not None and number is not None:
@@ -1040,6 +1043,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 return
             shown, self.layer.within = self.detail if self.detail is not None else self.within, self.within is not None
             if self.layer.within:
+                if self.tabs is None:
+                    self._tabs()
                 title = self.insets.all[self.insets.find(shown)]["title"] or tr_inset("Small window %d") % shown
                 self.tabs.blockSignals(True)
                 self.tabs.setCurrentIndex(1)
@@ -1047,7 +1052,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 for index, text in enumerate((tr_inset("The picture"), title)):
                     self.tabs.setTabText(index, text.replace("&", "&&"))
                     self.tabs.setTabToolTip(index, "%s (Esc)" % tr_inset("Back to the picture") if index == 0 else text)
-            self.tabs.setVisible(self.layer.within)
+            if self.tabs is not None:
+                self.tabs.setVisible(self.layer.within)
             if shown is None:
                 self.layer.use(self.insets)
                 if self.notes.given:                             # this window has shown a small one large until now
@@ -1366,7 +1372,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         def _top(self):
             """The height of the tabs, which are no part of what is seen of the picture."""
-            return 0 if self.tabs.isHidden() else self.tabs.height()
+            return 0 if self.tabs is None or self.tabs.isHidden() else self.tabs.height()
 
         def _seen_array(self):
             image = self.seen().convertToFormat(QtGui.QImage.Format.Format_RGB888)
