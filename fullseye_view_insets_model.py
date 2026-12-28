@@ -152,6 +152,9 @@ def read_blocks(blocks, target, picture):
         elif kind == "scene":
             from fullseye_view_insets_files import as_scene
             drawn = value = as_scene(value)
+            if not isinstance(drawn, Scene) and drawn.regions is not None and not drawn.fits(picture):
+                raise ValueError("the regions of the chart have %d x %d pixels, and the picture %d x %d: its rows would have no place there"
+                                 % (*drawn.regions[0].shape[::-1], *picture))
             if isinstance(drawn, Scene):
                 value = Scene(*drawn.size, drawn.ground)
                 value.extend(s if s[0] != "text" else (*s[:3], clean(s[3]), *s[4:]) for s in drawn)
@@ -594,6 +597,20 @@ class Insets:
         self.closed = True
         self.tell()
 
+    def renew(self, new):
+        """The same picture has come again, with the insets *new*. Those that were given with the same words stay as they are now, with their place and
+        what is selected; others take their number, and a large window shows what is new. Those that the person or the AI has added stay, too."""
+        if not new.all:
+            return
+        old = {i["number"]: i for i in self.all}
+        found = [old[i["number"]] if i["number"] in old and old[i["number"]].get("given") == i.get("given") else i for i in new.all]
+        numbers = {i["number"] for i in found}
+        found += [i for i in self.all if not i.get("given") and i["number"] not in numbers]
+        if len(found) != len(self.all) or any(a is not b for a, b in zip(found, self.all)):
+            self.keep()
+            self.all, self.count = found, max(self.count, new.count)
+            self.changed(any(i["spot"] is None for i in found))
+
     # -- changes --------------------------------------------------------------- #
     def keep(self):
         """Remember the present state for :meth:`undo`."""
@@ -753,20 +770,51 @@ class Insets:
         corners = to_window(view, [(x0, y0), (x1, y1), (x0, y1), (x1, y0)])
         return np.array([*corners.min(0) - 3, *corners.max(0) + 3])
 
-    def _chosen(self, scene, inset, view, look, colour):
-        """Frames and numbers of the selected rows, over the picture."""
-        for chart in self.charts(inset):
-            for row in chart.rows[:500].tolist() if chart.fits(self.picture) else ():
-                x0, y0, x1, y1 = self._region_box(chart, row, view)
-                if x1 < 0 or y1 < 0 or x0 > view.size[0] or y0 > view.size[1]:
-                    continue
-                self._both(scene, [(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)], colour)
-                if chart.rows.size <= 40:                        # the number of the point as it stands in the chart
-                    text, small = str(int(chart.rows[chart.rows == row][0] if chart.view.by_rows else chart.view.items(np.array([row]))[0]) + 1), self.small(look)
-                    wide = look.measure(text, small, True) + 6
-                    top = y0 - small - 5 if y0 >= small + 5 else y1 + 1
-                    scene.rect(x0, top, wide, small + 4, "#000000", .8)
-                    scene.text(x0 + 3, top + small / 2 + 2, text, "#ffffff", small, bold=True)
+    def _several(self):
+        """Are there two or more charts with places in this picture? Then a number of a row alone does not say whose it is."""
+        return sum(chart.fits(self.picture) for chart in self.charts()) > 1
+
+    def _chosen(self, scene, insets, view, look, colour, taken):
+        """Frames and numbers of the selected rows, over the picture. With several charts the number of the small window stands before that of the row, as on
+        the corner of the small window. No number covers another one or one of the boxes *taken*."""
+        several, small = self._several(), self.small(look)
+        high, taken = small + 4, list(taken)
+        for inset in insets:
+            charts = [c for c in self.charts(inset) if c.fits(self.picture)]
+            for order, chart in enumerate(charts):
+                name = "" if not several else str(inset["number"]) + (".%d" % (order + 1) if len(charts) > 1 else "")
+                for row in chart.rows[:500].tolist():
+                    x0, y0, x1, y1 = self._region_box(chart, row, view)
+                    if x1 < 0 or y1 < 0 or x0 > view.size[0] or y0 > view.size[1]:
+                        continue
+                    self._both(scene, [(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)], colour)
+                    if chart.rows.size > 40:
+                        continue
+                    text = str((row if chart.view.by_rows else int(chart.view.items(np.array([row]))[0])) + 1)             # as it stands in the chart
+                    first = look.measure(name, small, True) + 6 if name else 0
+                    wide = first + look.measure(text, small, True) + 6
+                    x, top = self._free_tag(x0, y0, y1, wide, high, view, taken)
+                    taken.append((x, top, x + wide, top + high))
+                    scene.rect(x, top, wide, high, "#000000", .8)
+                    if name:
+                        scene.rect(x, top, first, high, look.colour("text"))
+                        scene.text(x + 3, top + high / 2, name, look.colour("bg1"), small, bold=True)
+                    scene.text(x + first + 3, top + high / 2, text, "#ffffff", small, bold=True)
+
+    @staticmethod
+    def _free_tag(x0, y0, y1, wide, high, view, taken):
+        """The left upper corner of a number beside the frame from *y0* to *y1*: above it, below it, farther away."""
+        rows = [y for i in range(4) for y in (y0 - 1 - (i + 1) * high - i, y1 + 1 + i * (high + 1)) if 0 <= y <= view.size[1] - high]
+        for top in rows:
+            x = max(0.0, x0)
+            while True:
+                hit = [t for t in taken if t[0] < x + wide and t[2] > x and t[1] < top + high and t[3] > top]
+                if not hit:
+                    break
+                x = max(t[2] for t in hit) + 2
+            if x + wide <= view.size[0] and x - x0 < 3 * wide:
+                return x, top
+        return max(0.0, x0), max(0.0, y0 - high - 1)
 
     # -- places ---------------------------------------------------------------- #
     def panel(self, inset, view, look):
@@ -864,7 +912,7 @@ class Insets:
             self.settle(view, look)
         elif self.window != view.size:                           # who still stands well stays, so everything is as before when the size comes back
             self.window = view.size
-            self.settle(view, look, self.troubled(view, look))
+            self.mend(view, look)
             left = sum(i["listed"] for i in self.all)
             if left:                                             # is there room for more of them when all may move?
                 before, list_at = self.all, self.list_at
@@ -897,6 +945,29 @@ class Insets:
                     found.add(inset["number"])
         return {i["number"] for i in self.all if i["number"] in found and not i["own"]}
 
+    def hiding(self, view, look):
+        """How many places of the charts in view lie under each inset that nobody has placed by hand: ``{number: count}``."""
+        places = [chart.regions[1][:MOST] for chart in self.charts() if chart.fits(self.picture)]
+        if not places:
+            return {}
+        middle = to_window(view, np.concatenate([(p[:, :2] + p[:, 2:]) / 2 for p in places]))
+        middle = middle[((middle >= 0) & (middle <= view.size)).all(1)]
+        count = {i["number"]: int(((middle > box[:2]) & (middle < box[2:])).all(1).sum()) for i, _p, box, _t in self.laid(view, look) if not i["own"]}
+        return {n: c for n, c in count.items() if c}
+
+    def mend(self, view, look):
+        """The view has another part of the picture: who hides a target, a line or a place of a chart goes elsewhere, all others stay. True when one went."""
+        found, before = self.troubled(view, look), self.hiding(view, look)
+        if not found and not before:
+            return False
+        was, list_at = self.all, self.list_at
+        self.all = list(was)
+        self.settle(view, look, found | set(before))
+        if not found and sum(self.hiding(view, look).values()) >= sum(before.values()):       # no better place: then no restless one
+            self.all, self.list_at = was, list_at
+            return False
+        return True
+
     # -- the drawing ------------------------------------------------------------ #
     def lines(self, view, look, only=None):
         """What lies on the picture: the outlines of the targets, their numbers and the lines to the insets. *only*: just the mark of this inset, for a
@@ -905,15 +976,14 @@ class Insets:
         if only is not None:
             if only["target"] is not None:
                 self._ring(scene, only, view, colour)
-            self._chosen(scene, only, view, look, colour)
+            self._chosen(scene, [only], view, look, colour, [])
             return scene
         for inset, made, box, tip in self.laid(view, look):
             if tip is not None:
                 self._pointer(scene, inset, view, box, tip, colour)
             for ends in self._links(inset, made, box, view):
                 self._both(scene, ends, colour)
-        for inset in self.all:
-            self._chosen(scene, inset, view, look, colour)
+        self._chosen(scene, self.all, view, look, colour, [b for b in (self.number_box(i, view, look) for i in self.all) if b])
         for inset in self.all:
             if inset["listed"] and inset["target"] is not None:
                 self._ring(scene, inset, view, colour)
@@ -978,7 +1048,8 @@ class Insets:
         scene.rect(0, 0, width, height, colour("bg1"))
         marks = [s for s in made.scene if s[0] == "badge"]
         scene.extend(s for s in made.scene if s[0] != "badge")
-        if inset is not None and inset["target"] is not None and len(self.all) > 1 and not inset["folded"]:
+        if inset is not None and not inset["folded"] and (
+                inset["target"] is not None and len(self.all) > 1 or self._several() and any(c.fits(self.picture) for c in self.charts(inset))):
             marks.append(("badge", *self._badge(inset, (0, 0, width, height), look, corner)[0], str(inset["number"])))
         if inset is not None and inset["number"] in self.views:  # it is open in a window of its own, too: two sheets on the right corner
             for x, y in ((width - 4, -9), (width - 8, -5)):
@@ -1258,6 +1329,18 @@ def command(insets, text, window=None, full=None):
     raise ValueError("%r is no command for insets. Known: %s" % (what, COMMANDS))
 
 
+def _words_of(words):
+    """A mark of the words of one inset: equal only for the same words."""
+    import hashlib
+    import json
+
+    def plain(value):
+        if isinstance(value, np.ndarray):
+            return [value.dtype.str, value.shape, hashlib.sha256(np.ascontiguousarray(value).tobytes()).hexdigest()]
+        return value.item() if isinstance(value, np.generic) else "%s %d" % (type(value).__name__, id(value))
+    return hashlib.sha256(json.dumps(words, sort_keys=True, default=plain).encode("utf-8")).hexdigest()
+
+
 def read_all(wanted, picture):
     """The insets of a list of dicts, as ``show(img, insets=[...])`` takes them."""
     insets = Insets(picture)
@@ -1265,5 +1348,6 @@ def read_all(wanted, picture):
         if not isinstance(words, dict):
             raise ValueError("insets is a list of dicts such as {\"target\": [x, y, width, height], \"title\": \"...\"}")
         insets.add(**words)
+        insets.all[-1]["given"] = _words_of(words)
     insets.past.clear()
     return insets

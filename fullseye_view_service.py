@@ -1610,8 +1610,9 @@ def serve(endpoint):
                 self.strip.takeItem(len(self.results))
             for index, old in enumerate(self.results):           # the same picture with the same title stays one: it moves to the end
                 if old["title"] == title and same_item(old["item"], item):
-                    if old["item"].get("insets") and item.get("insets") and not item["insets"].all and "detail" not in item:
-                        item["insets"] = old["item"]["insets"]   # the same picture again keeps its small windows
+                    if old["item"].get("insets") and item.get("insets") and "detail" not in item and "detail" not in old["item"]:
+                        old["item"]["insets"].renew(item["insets"])                      # the same picture again keeps its small windows, and theirs
+                        item["insets"] = old["item"]["insets"]
                         self.pane.use_insets(item)
                     del self.results[index]
                     self.strip.takeItem(index)

@@ -66,6 +66,10 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   "regions": labels, "select": "marked"}}`. The chart is drawn new for the width of its window, so its letters keep their size. With `regions=` (a label image of the
   size of the picture) a click on a point frames its region in the picture and draws a line to it, and a click on the region selects the point;
   `inset select N 17` does the same in words. Lines are drawn for at most 12 points.
+  With several charts the number of the small window stands before that of the point (`1 17`, `2 17`), and no number covers another. `regions=` of another size
+  than the picture is refused. The number of a limit has so many digits that a marked value never seems to be inside, and is the same in every size and file.
+- **The same picture shown again with the same insets** keeps what is selected and which small window is open large; insets with new content replace the old
+  ones, also in the large window. Saved insets are taken for a picture from a file and for the same picture as a handle; `"anyway"` is `true` or `false`.
 - **The same everywhere**: the small window, the large one, SVG, HTML, Word and PowerPoint show the same pixels and words. Transparent pixels have the squares of the
   picture window behind them, control characters (which would make a Word or PowerPoint file unreadable) become blanks, and a note that is too long for a slide goes on
   with the next one.

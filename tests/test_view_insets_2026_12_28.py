@@ -1101,6 +1101,222 @@ def test_fill_through_windows(desk):  # noqa: F811
     assert share(desk.look("plate")[0], A) > .3
 
 
+# --------------------------------------------------------------------------- #
+# findings of the review of charts and small windows together
+# --------------------------------------------------------------------------- #
+@pytest.mark.parametrize("wrong", ("false", 0, None, "true", 1))
+def test_anyway_is_true_or_false(pane, tmp_path, wrong):
+    picture, labels, d = bores()
+    pane.set_content(view.pack(picture), 1)
+    pane.insets.add(title="d", blocks=[{"scene": {"plot": d, "kind": "individuals", "regions": labels}}])
+    path = str(tmp_path / "a.insets.json")
+    pane.save(path)
+    with pytest.raises(ValueError, match="anyway is true or false"):
+        view._inset_words({"file": path, "anyway": wrong}, np.roll(picture, 9, 0))
+    with pytest.raises(ValueError, match="another picture"):
+        view._inset_words({"file": path, "anyway": False}, np.roll(picture, 9, 0))
+    assert b"foreign" in view._inset_words({"file": path, "anyway": True}, np.roll(picture, 9, 0)).tobytes()
+
+
+def shown_rows(window):
+    facts = view.windows("do", window, what="inset list")["answer"]["insets"]
+    return [b["scene"].get("selected", {}).get("rows", []) for f in facts for b in f["blocks"] if "scene" in b]
+
+
+def test_the_same_picture_with_the_same_insets_again(desk):  # noqa: F811
+    picture, labels, d = bores()
+    insets = [{"title": "First", "blocks": [{"scene": {"plot": d, "kind": "individuals", "regions": labels}}]}, {"title": "note", "blocks": [{"text": "one"}]}]
+    view.show(picture, window="plate", insets=insets)
+    view.windows("do", "plate", what="inset select 1 5")
+    view.windows("do", "plate", what="inset window 1")
+    view.windows("do", "plate", what='inset add {"title": "mine", "blocks": [{"text": "added"}]}')
+    view.windows("do", "plate", what="inset full 1")
+    count, large, full = len(view.windows()["windows"]), desk.look("inset 1")[0], desk.look("plate")[0]
+    view.show(picture, window="plate", insets=insets)
+    assert (desk.look("plate")[0] == full).all()                 # the chart fills the window still
+    assert shown_rows("plate") == [[4]]
+    assert [f["title"] for f in view.windows("do", "plate", what="inset list")["answer"]["insets"]] == ["First", "note", "mine"]
+    insets[0] = {"title": "Second", "blocks": [{"scene": {"plot": d + 100, "kind": "individuals", "regions": labels}}]}        # the same place, other values
+    view.show(picture, window="plate", insets=insets)
+    assert shown_rows("plate") == [[]] and [f["title"] for f in view.windows("do", "plate", what="inset list")["answer"]["insets"]] == ["Second", "note", "mine"]
+    assert (desk.look("inset 1")[0] != large).any()              # the large window has the new values
+    view.windows("do", "plate", what="inset window 1")
+    assert len(view.windows()["windows"]) == count               # and it is still the only one
+    view.windows("close", "all")
+
+
+def test_insets_that_come_again():
+    def given(*words):
+        return read_all([dict(w) for w in words], (640, 480))
+    one, two, other = {"title": "a", "blocks": [{"text": "x"}]}, {"title": "b", "blocks": [{"text": "y"}]}, {"title": "b", "blocks": [{"text": "z"}]}
+    old, told = given(one, two), []
+    old.watchers.append(lambda: told.append(1))
+    old.change(1, title="by hand")
+    kept = list(old.all)
+    told.clear()
+    old.renew(given(one, two))
+    assert all(a is b for a, b in zip(old.all, kept)) and not told
+    old.renew(given(one, other))
+    assert old.all[0] is kept[0] and old.all[1]["blocks"] == [{"text": "z"}] and told
+    assert old.undo() and old.all[1]["blocks"] == [{"text": "y"}]
+    old.renew(given(one))                                        # one is not wanted any more
+    assert [i["number"] for i in old.all] == [1]
+    old.renew(given())
+    assert len(old.all) == 1
+
+
+@pytest.mark.parametrize("kind", ("individuals", "capability", "box", "xbar_r"))
+def test_a_limit_is_written_on_the_right_side_of_its_values(pane, tmp_path, kind):
+    """A value just above the limit: whatever the size, the number of the limit is below it."""
+    import re
+    import zipfile
+
+    import fullseye_plot as fp
+    from fullseye_view_insets_plot import Measured
+    v = np.r_[-20.0, np.tile([6.9, 7.1, 7.0, 6.8, 7.2], 4), 7.974]                                 # the first makes the axis long: few digits there
+    if kind == "individuals":
+        plot = fp.plot(v, kind, target=7.0, sigma=.3213)         # 7.9639
+        limit, high = plot.facts["UCL"], 7.974
+    elif kind == "xbar_r":
+        groups = np.tile([6.94, 7.14, 7.04, 6.84, 7.24], (9, 1)) + np.array([0, 0, 0, 0, 0, 0, 0, -27, .2326])[:, None]
+        plot = fp.plot(groups, kind, baseline=7)                 # 7.2707, and a mean of 7.2726
+        limit, high = plot.facts["UCL"], 7.2726
+    else:
+        plot = fp.plot(v, kind, usl=7.9639, lsl=6.0)
+        limit, high = 7.9639, 7.974
+    name = "USL" if kind in ("box", "capability") else "UCL"
+    assert limit < high and plot.outside
+    chart, seen = Measured(plot), set()
+    for size in ((260, 200), (380, 250), (900, 640)):
+        seen |= {s[3] for s in chart.scene(size) if s[0] == "text" and s[3].startswith(name + " ")}
+    plot.save(tmp_path / "a.xlsx")
+    with zipfile.ZipFile(tmp_path / "a.xlsx") as z:
+        office = set(re.findall(name + " [0-9.]+", " ".join(z.read(n).decode("utf-8") for n in z.namelist() if "/charts/chart" in n)))
+    texts = {t for t in seen if limit - .3 < float(t.split()[1]) < high + .3} | {t for t in office if limit - .3 < float(t.split()[1]) < high + .3}
+    assert len(texts) == 1 and float(texts.pop().split()[1]) < high, (seen, office)
+    if name == "UCL":
+        assert next(iter({t for t in seen if float(t.split()[1]) > 5})) in chart.view.sentence()
+
+
+@pytest.mark.parametrize("subgroup", (None, 3))
+def test_the_empty_place_above_a_bar_is_no_bar(pane, subgroup):
+    picture, labels, d = bores()
+    pane.set_content(view.pack(picture), 1)
+    pane.insets.add(title="d", blocks=[{"scene": {"plot": d, "kind": "capability", "usl": 24, "lsl": 15, "subgroup": subgroup, "regions": labels}}])
+    pane.layer.view()
+    chart, look = pane.insets.charts()[0], pane.layer.look()
+    (_inset, made, box, _tip), = pane.insets.laid(pane.layer.view(), look)
+    fact = made.facts["charts"][0]
+    x, y = chart.spot(16, *fact["how"])                          # the bar with the one large hole, low beside the others
+    left, top = box[0] + fact["box"][0], box[1] + fact["box"][1]
+    assert chart.at(x, y - 12, *fact["how"]) is None and chart.at(x, y + 1, *fact["how"])[0] == [16]
+    press(pane.canvas.viewport(), left + x * fact["scale"], top + (y - 12) * fact["scale"])
+    assert not chart.rows.size
+    press(pane.canvas.viewport(), left + x * fact["scale"], top + (y + 1) * fact["scale"])
+    assert chart.rows.tolist() == [16]
+
+
+@pytest.mark.parametrize("how", ("half", "turned"))
+def test_regions_of_another_size_are_refused(pane, how):
+    import fullseye_plot as fp
+    picture, labels, d = bores()
+    wrong = labels[::2, ::2] if how == "half" else labels.T
+    pane.set_content(view.pack(picture), 1)
+    for scene in ({"plot": d, "kind": "individuals", "regions": wrong}, fp.plot(d, "individuals", image=np.zeros(wrong.shape, np.uint8), regions=wrong)):
+        with pytest.raises(ValueError, match="regions of the chart have %d x %d pixels" % wrong.shape[::-1]):
+            pane.insets.add(title="d", blocks=[{"scene": scene}])
+    assert not pane.insets.all
+
+
+def test_one_fingerprint_for_a_picture_and_its_handle():
+    from fullseye_view_insets_files import fingerprint
+    eight = np.random.default_rng(0).integers(0, 256, (60, 80), np.uint8)
+    sixteen = np.random.default_rng(0).integers(0, 65536, (60, 80), np.uint16)
+    for given, most in ((eight, 255), (sixteen, 65535), (np.where(eight > 9, 255, 0).astype(np.uint8), 255)):
+        for kind in (np.float32, np.float64):
+            assert fingerprint((given / most).astype(kind)) == fingerprint(given) == fingerprint(given.astype(kind) / kind(most))
+    assert fingerprint(eight.astype(np.uint16) * 257) == fingerprint(eight) and fingerprint(eight > 9) == fingerprint(np.where(eight > 9, 255, 0).astype(np.uint8))
+    other = eight.copy()
+    other[3, 4] ^= 1
+    measured = eight / 255 + 1e-9
+    assert len({fingerprint(a) for a in (eight, other, sixteen, eight.astype(np.float64), eight.T, measured, np.where(eight > 9, 1, 0).astype(np.uint8))}) == 7
+
+
+@pytest.mark.parametrize("first", ("handle", "path"))
+def test_insets_of_a_handle_and_of_its_file(ai, first):  # noqa: F811
+    from PIL import Image
+    picture, _labels, _d = bores()
+    Image.fromarray(picture).save(ai.root / "p.png")
+    handle = ai.call("fullseye_load_image", path="p.png")[0]["structuredContent"]["handle"]
+    ways = {"handle": {"handle": handle}, "path": {"path": "p.png"}}
+    second = "path" if first == "handle" else "handle"
+    ai.call("fullseye_show", window="one", insets=[{"target": [40, 60, 9, 9], "title": "hole"}], **ways[first])
+    ai.call("fullseye_windows", action="save", window="one", path="a.insets.json")
+    with pytest.raises(ai.server.ArgError, match="anyway is true or false"):
+        ai.call("fullseye_show", window="two", insets={"file": "a.insets.json", "anyway": "false"}, **ways[second])
+    result, text = ai.call("fullseye_show", window="two", insets="a.insets.json", **ways[second])
+    assert not result.get("isError"), text
+    assert ai.call("fullseye_windows", action="do", window="two", what="inset list")[1].count("hole") >= 1
+    ai.call("fullseye_windows", action="close", window="all")
+
+
+@pytest.mark.parametrize("middle", ((300, 200), (330, 260)))
+def test_a_small_window_makes_room_for_the_places_of_its_chart(pane, app, middle):
+    """The picture was moved, and now regions of the chart lie below the small window: it goes, as for a target, when there is a better place."""
+    labels = np.zeros((480, 640), np.int32)
+    y, x = np.mgrid[:480, :640]
+    for i in range(8):
+        labels[(x - 285 - 22 * (i % 4)) ** 2 + (y - 217 - 28 * (i // 4)) ** 2 <= 49] = i + 1
+    pane.set_content(view.pack(np.where(labels > 0, 50, 178).astype(np.uint8)), 1)
+    pane.insets.add(title="d", blocks=[{"scene": {"plot": np.arange(8.0), "kind": "individuals", "regions": labels}}])
+    pane.canvas._set_scale(2)
+    pane.canvas.centerOn(*middle)
+    settled(app)
+    layer = pane.layer
+
+    def hidden():
+        return sum(pane.insets.hiding(layer.view(), layer.look()).values())
+    pane.insets.tidy()
+    settled(app)
+    assert hidden() == 0
+    (_i, made, _box, _t), = pane.insets.laid(layer.view(), layer.look())
+    spot = pane.insets.spot(layer.view(), made.scene.size, np.array([pane.canvas.mapFromScene(280, 205).x(), pane.canvas.mapFromScene(280, 205).y()]))
+    pane.insets.put(1, spot=spot)                                # as after a movement of the picture
+    assert hidden() > 0
+    layer.mend()
+    assert hidden() == 0
+    stands = pane.insets.all[0]["spot"]
+    layer.mend()
+    assert pane.insets.all[0]["spot"] == stands                  # and there it stays
+    pane.insets.put(1, spot=spot, own=True)                      # a person has put it there: it is not touched
+    layer.mend()
+    assert pane.insets.all[0]["spot"] == spot
+
+
+@pytest.mark.parametrize("places", ("two windows", "one window"))
+def test_numbers_of_two_charts_at_one_region(pane, places):
+    picture, labels, d = bores()
+    pane.set_content(view.pack(picture), 1)
+    block = {"scene": {"plot": d, "kind": "individuals", "regions": labels, "select": [16]}}
+    second = {"scene": {"plot": d, "kind": "box", "regions": labels, "select": [16, 17]}}
+    if places == "two windows":
+        pane.insets.add(title="a", blocks=[block])
+        pane.insets.add(title="b", blocks=[second])
+        names = {("1", "17"), ("2", "17"), ("2", "18")}
+    else:
+        pane.insets.add(title="a", blocks=[block, second])
+        names = {("1.1", "17"), ("1.2", "17"), ("1.2", "18")}
+    view_, look = pane.layer.view(), pane.layer.look()
+    scene = pane.insets.lines(view_, look)
+    texts, boxes = [s for s in scene if s[0] == "text"], [s for s in scene if s[0] == "rect" and s[5] == "#000000"]
+    found = {(a[3], b[3]) for a, b in zip(texts, texts[1:]) if a[2] == b[2] and a[4] == look.colour("bg1")}
+    assert found == names
+    assert len(boxes) == 3 and not any(min(a[1] + a[3], b[1] + b[3]) > max(a[1], b[1]) and min(a[2] + a[4], b[2] + b[4]) > max(a[2], b[2])
+                                       for i, a in enumerate(boxes) for b in boxes[:i])
+    if places == "two windows":                                  # the numbers of the small windows stand on their corners
+        assert {s[3] for s in pane.insets.panels(view_, look) if s[0] == "text" and s[4] == look.colour("bg1")} >= {"1", "2"}
+
+
 from _view_desk import ai, desk, empty_clipboard  # noqa: E402,F401
 
 

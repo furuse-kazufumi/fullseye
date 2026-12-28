@@ -976,7 +976,9 @@ def _inset_words(insets, array):
     if isinstance(insets, dict) and "file" in insets:
         if set(insets) - {"file", "anyway"}:
             raise ValueError('insets from a file: {"file": "part.insets.json", "anyway": true}, not %s' % ", ".join(map(str, insets)))
-        insets, anyway = insets["file"], bool(insets.get("anyway"))
+        insets, anyway = insets["file"], insets.get("anyway", False)
+        if not isinstance(anyway, bool):                         # "false" and 0 would else open what they refuse
+            raise ValueError("anyway is true or false, not %r" % (anyway,))
     if isinstance(insets, (str, os.PathLike)):
         insets = read_file(os.path.expanduser(os.fspath(insets)))
     if is_document(insets):

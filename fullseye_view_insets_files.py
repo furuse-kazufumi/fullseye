@@ -197,11 +197,25 @@ def plain(insets):
 # --------------------------------------------------------------------------- #
 # the file
 # --------------------------------------------------------------------------- #
-def fingerprint(array):
-    """Of the pixels: type, sides and numbers. The same picture from another file has the same."""
-    array = np.asarray(array)
+def _as_stored(array):
+    """The whole numbers of a file, when *array* is exactly these numbers divided by their largest one: with 8 bits where they are enough, else with 16."""
     if array.dtype.kind == "b":
-        array = array.astype(np.uint8)
+        return array.astype(np.uint8) * np.uint8(255)
+    if array.dtype == np.uint16:                                 # 8 bits written as 16: every number twice, 0xABAB
+        return (array >> 8).astype(np.uint8) if (array % 257 == 0).all() else array
+    if array.dtype.kind != "f" or not array.size or not (array.min() >= 0 and array.max() <= 1):
+        return array
+    for most, kind in ((255, np.uint8), (65535, np.uint16)):
+        whole = np.rint(array.astype(np.float64) * most)
+        if (np.abs(array - whole / most) <= 2 * np.finfo(array.dtype).eps).all():
+            return whole.astype(kind)
+    return array
+
+
+def fingerprint(array):
+    """Of the pixels: type, sides and numbers. The same picture from another file has the same, and so has the picture that was divided by 255 or 65535 to
+    lie between 0 and 1, as an operator takes it."""
+    array = _as_stored(np.asarray(array))
     array = np.ascontiguousarray(array.astype(array.dtype.newbyteorder("<"), copy=False))
     found = hashlib.sha256(("%s %s;" % (array.dtype.str, "x".join(map(str, array.shape)))).encode("ascii"))
     found.update(memoryview(array).cast("B"))

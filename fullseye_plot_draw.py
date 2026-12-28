@@ -45,6 +45,32 @@ def quantity_text(plot, lang, fallback="value"):
     return "%s [%s]" % (name, plot.unit) if plot.unit else name
 
 
+def limit_text(plot, panel, level, lang="en"):
+    """The number of a limit, the same in every size and file: with so many digits that it stands on the right side of every value beside it. A value that is
+    marked for being above the limit is never below the number that is written there."""
+    def last(at):
+        return float(np.asarray(at)[np.isfinite(at)][-1]) if np.ndim(at) else float(at)
+    levels = [lv for lv in panel["levels"] if lv["name"] and not (lv.get("across") and plot.kind != "capability")] or [level]
+    rows = plot.kind == "capability" or plot.kind in GROUPED
+    marks = [plot.values] if rows else [np.asarray(m["y"], np.float64) for m in panel["marks"]]
+    every = np.concatenate([np.ravel(m) for m in marks] + [[last(lv["at"])] for lv in levels])
+    every = every[np.isfinite(every)]
+    span = float(np.ptp(every)) or abs(float(every[0])) or 1.0
+    least = max(0, min(9, 2 - math.floor(math.log10(1.3 * span))))
+
+    def right(digits):
+        for lv in levels:
+            at = last(lv["at"])
+            beside = [m[np.nonzero(np.isfinite(lv["at"]))[0][-1:]] for m in marks] if np.ndim(lv["at"]) else marks        # a limit that grows: at its last point
+            values = np.concatenate([np.ravel(m) for m in beside])
+            values = values[np.isfinite(values) & (np.abs(values - at) > 1e-9 * span)]
+            if (np.sign(values - at) != np.sign(values - round(at, digits))).any():
+                return False
+        return True
+    digits = next((d for d in range(least, min(9, least + 4) + 1) if right(d)), least)
+    return decimal(("%.*f" % (digits, last(level["at"]))).replace("-", "−"), lang)
+
+
 class View:
     """What is seen of a plot, and what is selected in it."""
 
@@ -279,8 +305,8 @@ class View:
         below = lines + em * (1.9 if self._axis_word() else 0.5) if lines else em * 3.2
         heights = [(room - below - gap * (len(fig["panels"]) - 1)) * panel["share"] for panel in fig["panels"]]
         ranges = [self._range(panel, max(0.09, min(0.3, em * 2.4 / max(1.0, h)))) for panel, h in zip(fig["panels"], heights)]
-        level_texts = [[(lv, "%s %s" % (lv["name"], self._level_text(lv["at"], span, look)) if lv["name"] else "0") for lv in panel["levels"] if not lv.get("across")]
-                       for panel, span in zip(fig["panels"], ranges)]
+        level_texts = [[(lv, "%s %s" % (lv["name"], limit_text(self.plot, panel, lv, look.lang)) if lv["name"] else "0") for lv in panel["levels"] if not lv.get("across")]
+                       for panel in fig["panels"]]
         pareto = self.plot.kind == "pareto"
         margin = look.measure("100 %", em) + em * 0.9 if pareto else max((look.measure(t, em) for texts in level_texts for _l, t in texts), default=0) + (em * 0.9 if any(level_texts) else 0)
         plots = []
@@ -540,7 +566,7 @@ class View:
                 continue
             role = level["role"]
             colour, dash, thick = {"spec": (ALERT[look.dark], None, 2.2), "target": (look.text, (2, 3), 1.6), "centre": (look.muted, (8, 3, 2, 3), 1.4)}[role]
-            text = "%s %s" % (word(level["name"], look.lang), self._level_text(level["at"], place["x"], look))
+            text = "%s %s" % (word(level["name"], look.lang), limit_text(self.plot, panel, level, look.lang))
             wide = look.measure(text, em)
             middle = min(max(at, x + wide / 2), scene.size[0] - wide / 2 - 2)
             row = next((r for r in (0, 1) if all(abs(middle - m) > (wide + v) / 2 + em * 0.6 for m, v in taken[r])), None)
@@ -728,7 +754,9 @@ class View:
         marks = self.plot.fig["panels"][place["panel"]]["marks"]
         if self.plot.kind == "capability":
             i = int(np.searchsorted(marks[0]["edges"], self.from_x(place, x), "right")) - 1
-            return (place["panel"], i, 0) if 0 <= i < marks[0]["y"].size and marks[0]["y"][i] else None
+            if not 0 <= i < marks[0]["y"].size or not marks[0]["y"][i]:
+                return None
+            return (place["panel"], i, 0) if self.to_y(place, marks[0]["y"][i]) - 2 <= y <= self.to_y(place, 0.0) + 2 else None             # on the bar
         reach = max(1, math.ceil(8 * (place["x"][1] - place["x"][0]) / place["box"][2]))
         near = round(self.from_x(place, x)) - 1
         best = None
@@ -907,7 +935,8 @@ class View:
         plot, chosen = self.plot, self.selection()
         text = "%s, %d %s" % (word(plot.kind), plot.values.size, "values")
         facts = plot.facts
-        text += "; " + ", ".join("%s %s" % (k, number_text(v)) for k, v in facts.items() if k in ("UCL", "LCL", "h", "Cp", "Cpk", "Ppk", "groups", "total", "categories", "categories for 80 %") and v is not None)
+        limits = {lv["name"].lstrip("+"): limit_text(plot, plot.fig["panels"][0], lv) for lv in plot.fig["panels"][0]["levels"] if lv["name"] in ("UCL", "LCL", "+h")}
+        text += "; " + ", ".join("%s %s" % (k, limits.get(k) or number_text(v)) for k, v in facts.items() if k in ("UCL", "LCL", "h", "Cp", "Cpk", "Ppk", "groups", "total", "categories", "categories for 80 %") and v is not None)
         numbers = list(dict.fromkeys(o["number"] for o in plot.outside))
         text += "; %d %s%s" % (len(numbers), "outside" if self.by_rows else "marked", " (no. %s)" % _short(numbers) if numbers else "")
         if chosen:

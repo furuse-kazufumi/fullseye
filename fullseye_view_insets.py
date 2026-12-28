@@ -132,10 +132,7 @@ def parts(QtWidgets, QtGui, QtCore):
         def mend(self):
             """The picture has come to rest: who hides the place of a line now goes elsewhere, all others stay."""
             if self.there() and self.held is None and self.canvas._press is None:
-                view, look = self.view(), self.look()
-                found = self.insets.troubled(view, look)
-                if found:
-                    self.insets.settle(view, look, found)
+                if self.insets.mend(self.view(), self.look()):
                     self.canvas.viewport().update()
 
         # -- the mouse ------------------------------------------------------------------- #

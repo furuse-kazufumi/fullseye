@@ -235,7 +235,7 @@ def _control(plot, name, lang):
 
 def _histogram(plot, name, lang):
     """Bars with a second, exact horizontal axis on which the curves and the limits stand (bars alone know only their order)."""
-    from fullseye_plot_draw import View, heading, quantity_text
+    from fullseye_plot_draw import View, heading, limit_text, quantity_text
     from fullseye_plot_words import word
     table, panel = _Table(name), plot.fig["panels"][0]
     bars, curves = panel["marks"][0], panel["marks"][1:]
@@ -265,7 +265,7 @@ def _histogram(plot, name, lang):
         lines.append((x, table.add(word(curve["name"], lang), curve["y"][keep]), look, ""))
     for level in panel["levels"]:
         x = table.add(word(level["name"], lang) + " x", [level["at"], level["at"]])
-        y = table.add("%s %s" % (word(level["name"], lang), View._level_text(level["at"], (low, high), _Plain(lang))), [0.0, top])
+        y = table.add("%s %s" % (word(level["name"], lang), limit_text(plot, panel, level, lang)), [0.0, top])
         look = {"spec": _line(ALERT, 2.25), "target": _line(BLACK, 1.5, "sysDot"), "centre": _line(GREY, 1.25, "lgDashDot")}[level["role"]]
         label = ('<c:dLbls><c:dLbl><c:idx val="1"/><c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr><c:dLblPos val="%s"/><c:showLegendKey val="0"/><c:showVal val="0"/><c:showCatName val="0"/>'
                  '<c:showSerName val="1"/><c:showPercent val="0"/><c:showBubbleSize val="0"/></c:dLbl><c:showLegendKey val="0"/><c:showVal val="0"/><c:showCatName val="0"/>'
@@ -318,7 +318,7 @@ _LABELS = ('<c:dLbls><c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr><c:dLbl
 def _groups(plot, name, lang):
     """Boxes (the bars between the first and the last line of a line chart, the whiskers its high-low lines) or means with error bars; single
     values and limits stand on a second pair of axes with the same scale."""
-    from fullseye_plot_draw import View, heading, quantity_text
+    from fullseye_plot_draw import View, heading, limit_text, quantity_text
     from fullseye_plot_words import word
     table, panel = _Table(name), plot.fig["panels"][0]
     mark, count, box = panel["marks"][0], plot.fig["count"], plot.kind == "box"
@@ -349,7 +349,7 @@ def _groups(plot, name, lang):
                 second.append((x, table.add(text, plot.values[rows[keep]]), _line(None), sign))
     for level in panel["levels"]:
         x = table.add(level["name"] + " x", [0.5, count + 0.5])
-        y = table.add("%s %s" % (level["name"], View._level_text(level["at"], (low, high), _Plain(lang))), [level["at"]] * 2)
+        y = table.add("%s %s" % (level["name"], limit_text(plot, panel, level, lang)), [level["at"]] * 2)
         second.append((x, y, _line(GREY, 1.25, "sysDot") if level["role"] == "centre" else _line(ALERT, 2), _marker(None)))
 
     def make(linked):
@@ -373,11 +373,6 @@ def _groups(plot, name, lang):
 
 
 _MAKE = {"capability": _histogram, "pareto": _pareto, "box": _groups, "errorbar": _groups}
-
-
-class _Plain:
-    def __init__(self, lang):
-        self.lang = lang
 
 
 # --------------------------------------------------------------------------- #
