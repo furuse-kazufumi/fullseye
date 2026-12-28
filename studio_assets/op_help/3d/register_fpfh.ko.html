@@ -30,10 +30,10 @@
 <p>반환값:</p>
 <p>R (3,3) torch.Tensor(device 상단), t (3,) torch.Tensor,</p>
 <p>info dict: {&quot;n_corr&quot;(대응 번호), &quot;inliers&quot;(인라이어 수), &quot;inlier_ratio&quot;,</p>
-<p>&quot;fitness&quot;(전점 피트니스 = restart 선택 지표), &quot;rmse&quot;(인라이어 RMSE),</p>
-<p>&quot;inlier_thr&quot;, &quot;src_corr&quot;, &quot;dst_corr&quot;(대응 index)}.</p>
+<p>&quot;fitness&quot; (돌려주는 자세에서 검증 표본의 적합률), &quot;rmse&quot; (인라이어 RMSE),</p>
+<p>&quot;inlier_thr&quot;, &quot;src_corr&quot;, &quot;dst_corr&quot; (대응 index), &quot;fpfh_bin_convention&quot;}.</p>
 <p>주의 : FPFH는 coarse registration이며 독립 샘플링 + 노이즈 + 부분 중첩</p>
-<p>어려운 조건에서는 회전 오차가 몇도 남는다 (실측 : 62 ° 회전 · 중첩 ~ 64 % · 노이즈 0.5 × 해상도 RANSAC 후 중앙값 ~4.4°, ~90%가 &lt;8°, 나머지 ~10%는 8-9°의 경계. ICP로 조이면 100% 가 &lt;8°·중앙값 ~0.5°). 노이즈가 점 간격(해상도) 수준 이상이 되면 법선·각 특징이무너짐 기술자가 식별력을 잃는다(실측: 노이즈 ≥1.0×해상도로 성공률이 저하). RANSAC는 난택그러므로 실제 운용에서는 몇 번 restart 해 info[&quot;fitness&quot;] 최대의 결과를 취하면 좋다.</p>
+<p>어려운 조건에서는 회전 오차가 몇도 남는다 (실측 : 62 ° 회전 · 중첩 ~ 64 % · 노이즈 0.5 × 해상도 RANSAC 후 중앙값 ~4.4°, ~90%가 &lt;8°, 나머지 ~10%는 8-9°의 경계. ICP로 조이면 100% 가 &lt;8°·중앙값 ~0.5°). 노이즈가 점 간격(해상도) 수준 이상이 되면 법선·각 특징이무너짐 기술자가 식별력을 잃는다(실측: 노이즈 ≥1.0×해상도로 성공률이 저하). RANSAC는 난택그러므로 실제 운용에서는 몇 번 restart 해 info[&quot;fitness&quot;] 최대의 결과를 취하면 좋다. fitness는 돌려주는 자세에서, RANSAC 채점에 쓴 것과 같은 원본 표본으로 잰다. bin 규약은 θ의 끝점과 반올림 오차 안의 0을 다루는 법을 나타낸다.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">배경 지식 가이드(이 연산자 앞에 있는 물리·규약)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:blas_threads_and_memory">blas_threads_and_memory</a> — 행렬 분해가 느린 이유 — BLAS 스레드·캐시·메모리 배치</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>

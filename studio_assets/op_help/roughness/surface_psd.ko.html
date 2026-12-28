@@ -8,7 +8,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>높이장의 파워 스펙트럼 밀도. <code style="color:#22d3bf">(q, C)</code>를 반환한다. <b>규약은 인수로 명시한다.</b></p>
 <p>인수</p>
-<p>z       높이장(평균은 내부에서 뺀다. DC 빈은 반환하지 않는다).</p>
+<p>z       높이장(평균을 빼고, FFT 원점만 제외하여 고리 평균한다).</p>
 <p>dx, dy  샘플 간격. <code style="color:#22d3bf">dy=None</code>은 정사각 화소.</p>
 <p>kind    <code style="color:#22d3bf">&quot;areal&quot;</code> … 2차원 PSD <code style="color:#22d3bf">C_2D(q)</code>의 고리 평균.</p>
 <p><code style="color:#22d3bf">&quot;radial&quot;</code> … 1차원 동경 PSD <code style="color:#22d3bf">C_1D(q) = 2π q C_2D(q)</code>.</p>

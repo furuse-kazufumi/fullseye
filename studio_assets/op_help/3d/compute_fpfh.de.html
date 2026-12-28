@@ -9,7 +9,7 @@
 <p style="margin:2px 0 2px 12px">2) FPFH(p) = SPFH(p) + (1/k)Σ_j (1/d_pj) SPFH(j): kombiniert die Nachbar-SPFHs mit Abstandsgewichten.</p>
 <p>Die 3 Teilhistogramme werden jeweils L1-normiert und verkettet (Standard 33 Dimensionen). Die Winkelmerkmale sind starrkörperinvariant.</p>
 <p>Argumente: points (N,3), normals (N,3), k (Anzahl FPFH-Nachbarn), n_bins (Anzahl Bins pro 1 Merkmal).</p>
-<p>Rückgabewert: Deskriptormatrix der Form (N, 3*n_bins). Raises ValueError: wenn points/normals nicht (N,3) sind, die Zeilenzahlen abweichen, Werte nicht endlich sind oder N&lt;4 (weil k-NN k&gt;=3 verlangt).</p>
+<p>Rückgabewert: Deskriptormatrix der Form (N, 3*n_bins). Raises ValueError: wenn points/normals nicht (N,3) sind, die Zeilenzahlen abweichen, Werte nicht endlich sind oder N&lt;4 (weil k-NN k&gt;=3 verlangt). Beide Enden von θ fallen in den letzten Bin; gerundete Nullen kommen in den oberen Bin, wenn null eine Grenze ist. Als JSON-matrix gespeichert bleibt diese Konvention erhalten. Gespeicherte Deskriptoren ohne die Konvention vor dem Abgleich neu berechnen.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Hintergrundwissen (Physik und Konventionen hinter diesem Operator)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:blas_threads_and_memory">blas_threads_and_memory</a> — Warum Matrixzerlegungen langsam sind — BLAS-Threads, Caches, Speicherlayout</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

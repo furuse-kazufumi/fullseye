@@ -8,7 +8,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Power spectral density of the height field. Returns <code style="color:#22d3bf">(q, C)</code>. <b>The conventions are made explicit through the arguments.</b></p>
 <p>Arguments</p>
-<p>z       Height field (the mean is subtracted internally; the DC bin is not returned).</p>
+<p>z       Height field (the mean is subtracted, and only the FFT origin is left out of the radial bins).</p>
 <p>dx, dy  Sample spacing. <code style="color:#22d3bf">dy=None</code> means square pixels.</p>
 <p>kind    <code style="color:#22d3bf">&quot;areal&quot;</code> ... ring average of the 2-D PSD <code style="color:#22d3bf">C_2D(q)</code>.</p>
 <p><code style="color:#22d3bf">&quot;radial&quot;</code> ... 1-D radial PSD <code style="color:#22d3bf">C_1D(q) = 2π q C_2D(q)</code>.</p>

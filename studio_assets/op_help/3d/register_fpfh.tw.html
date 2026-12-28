@@ -33,10 +33,10 @@
 <p>傳回值：</p>
 <p>R (3,3) torch.Tensor(在設備上), t(3,) torch.Tensor,</p>
 <p>資訊字典：{“n_corr”（對應數），“inliers”（內點數），“inlier_ratio”，</p>
-<p>「適應度」（全點適應度=重啟選擇指數），「rmse」（內值RMSE），</p>
-<p>“inlier_thr”，“src_corr”，“dst_corr”（對應索引）}。</p>
+<p>&quot;fitness&quot; (傳回姿態下檢驗樣本的適合率), &quot;rmse&quot; (內點 RMSE),</p>
+<p>&quot;inlier_thr&quot;, &quot;src_corr&quot;, &quot;dst_corr&quot; (對應索引), &quot;fpfh_bin_convention&quot;}.</p>
 <p>註（誠實）：FPFH是粗配準，獨立取樣+雜訊+部分重疊在困難條件下，仍會存在幾度的旋轉誤差（實測：旋轉62°，重疊~64%，雜訊0.5×解析度）RANSAC 後中位數~4.4°，~90% &lt;8°，剩餘~10% 接近 8-9°。使用 ICP 擰緊時為 100% &lt;8°，中位數~0.5°）。當雜訊變得等於或高於點間距（解析度）時，法線和角特徵變為</p>
-<p>塌陷的描述子失去了判別力（實測：當噪音≥1.0×解析度時成功率下降）。 RANSAC是隨機選擇因此，在實際操作中，建議重啟幾次，取最大結果info[“fitness”]。</p>
+<p>塌陷的描述子失去了判別力（實測：當噪音≥1.0×解析度時成功率下降）。 RANSAC是隨機選擇因此，在實際操作中，建議重啟幾次，取最大結果info[“fitness”]。fitness 在傳回的姿態下、用 RANSAC 評分的同一批來源點樣本量測。bin 約定說明 θ 端點和捨入誤差內的零如何歸入 bin。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">背景知識指南(該運算子背後的物理與規範)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:blas_threads_and_memory">blas_threads_and_memory</a> — 矩陣分解為何慢 —— BLAS 執行緒、快取、記憶體配置</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

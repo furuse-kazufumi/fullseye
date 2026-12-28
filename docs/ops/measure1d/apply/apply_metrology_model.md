@@ -9,7 +9,7 @@ gpu: なし
 examples: [example_inner_diameter_mm, poc_calipers_under_illusion, poc_dimensional_inspection, poc_telecentric_metrology]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.9  # fullseye lib version this note was generated for
+version: 1.3.10  # fullseye lib version this note was generated for
 ---
 
 # apply_metrology_model — MEASURE1D `apply` op
@@ -26,6 +26,10 @@ version: 1.3.9  # fullseye lib version this note was generated for
 
 ``measure_length`` = 法線方向の探索半幅 [px]、``sigma`` = プロファイル平滑化、
 ``threshold`` = 採用するエッジの最小グレー差(画像のグレー単位)。
+探索幅は補間した位置に適用し、微分には窓外の画素も使う。
+The search half-width limits fitted positions. The derivative can use samples beyond it.
+画像端では、勾配のピークの両側に実際の画素の標本が必要。
+At the sensor border, a resolved gradient peak needs real samples on both sides.
 各結果 dict: ``type`` / ``edge_points`` (M,2) / ``amplitudes`` (M,) 符号つきグレー差 /
 ``score`` = 平均 |振幅| / ``centroid`` / ``params``(再フィット形状; 直線は
 row1,col1,row2,col2,angle_deg / 円は row,col,radius / 楕円は row,col,phi,ra>=rb /

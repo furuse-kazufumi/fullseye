@@ -20,7 +20,7 @@
 <p>★ 끝단 처리(<code style="color:#22d3bf">end_effect</code>) —— 이것이 이 op 를 쓴 이유</p>
 <p>합성곱은 커널 반경(<code style="color:#22d3bf">GAUSS_TRUNCATE·λc</code> = 0.75 λc, 4 σ) 만큼, 끝단에서 &quot;없는 곳의 데이터&quot;를 필요로 한다.</p>
 <p>규격(ISO 16610-28)은 평가 영역을 양 끝에서 깎는 것을 전제로 한다.</p>
-<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">&quot;reject&quot;</code>(기본값) —— 양 끝 <code style="color:#22d3bf">ceil(0.75 λc/pitch)</code> 샘플을 <b>버린다</b>. 출력은 입력보다 작은 배열이 된다. 버린 영역은 &quot;측정하지 않은&quot; 것이므로, 이것이 유일하게 거짓이 없는 선택지.</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">&quot;reject&quot;</code> (기본) — 축마다 양 끝을, 쓴 커널 반지름의 <b>합</b>만큼만 깎는다. 출력은 입력보다 작은 배열이 된다. 버린 영역은 &quot;측정하지 않은&quot; 것이므로, 이것이 유일하게 거짓이 없는 선택지.</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">&quot;mirror&quot;</code> —— 거울상으로 연장해 같은 형태를 반환한다. 끝단에서 면이 우함수라고 가정한다.</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">&quot;wrap&quot;</code> —— 순환 합성곱(FFT 와 동일). 왼쪽 끝의 다음이 오른쪽 끝이라고 가정한다.</p>
 <p><b>실측</b>(★아래 표는 절단이 <code style="color:#22d3bf">±λc/2</code> 였던 2026-10-18 이전의 측정. 커널을 <code style="color:#22d3bf">±0.75 λc</code> 로 넓힌 뒤에도</p>

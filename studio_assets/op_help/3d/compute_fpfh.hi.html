@@ -9,7 +9,7 @@
 <p style="margin:2px 0 2px 12px">2) FPFH(p) = SPFH(p) + (1/k)Σ_j (1/d_pj) SPFH(j): neighbour SPFH को distance weights से जोड़ा जाता है।</p>
 <p>3 sub-histograms को अलग-अलग L1 normalise करके जोड़ा जाता है (default 33 dimensions)। angular features rigid-body invariant हैं।</p>
 <p>Arguments: points (N,3), normals (N,3), k (FPFH neighbours की संख्या), n_bins (प्रति 1 feature bins की संख्या)।</p>
-<p>Returns: (N, 3*n_bins) का descriptor matrix। Raises ValueError: points/normals (N,3) न हों, rows की संख्या मेल न खाए, मान non-finite हों, या N&lt;4 हो (क्योंकि k-NN को k&gt;=3 चाहिए)।</p>
+<p>Returns: (N, 3*n_bins) का descriptor matrix। Raises ValueError: points/normals (N,3) न हों, rows की संख्या मेल न खाए, मान non-finite हों, या N&lt;4 हो (क्योंकि k-NN को k&gt;=3 चाहिए)। θ के दोनों सिरे (±π) आख़िरी bin में जाते हैं; जब शून्य सीमा हो, तो rounding के भीतर का शून्य ऊपर वाले bin में जाता है। JSON matrix के रूप में सहेजने पर यह नियम बना रहता है। जिन सहेजे गए descriptors में यह नियम नहीं है, उन्हें मिलान से पहले फिर से निकालें।</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">पृष्ठभूमि guides (इस op के पीछे की physics और conventions)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:blas_threads_and_memory">blas_threads_and_memory</a> — Matrix decompositions धीमे क्यों हैं — BLAS threads, caches, memory layout</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

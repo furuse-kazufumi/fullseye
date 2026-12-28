@@ -8,7 +8,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>高度場的功率譜密度。回傳 <code style="color:#22d3bf">(q, C)</code>。<b>慣例透過參數明確指定。</b></p>
 <p>引數</p>
-<p>z       高度場(內部減去平均值。不回傳 DC 區間)。</p>
+<p>z       高度場(減去平均，只排除 FFT 原點後做環形平均)。</p>
 <p>dx, dy  取樣間隔。<code style="color:#22d3bf">dy=None</code> 表示正方形像素。</p>
 <p>kind    <code style="color:#22d3bf">&quot;areal&quot;</code> … 二維 PSD <code style="color:#22d3bf">C_2D(q)</code> 的環平均。</p>
 <p><code style="color:#22d3bf">&quot;radial&quot;</code> … 一維徑向 PSD <code style="color:#22d3bf">C_1D(q) = 2π q C_2D(q)</code>。</p>

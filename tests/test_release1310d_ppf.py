@@ -58,7 +58,8 @@ def test_saved_ppf_model_repeats_matches_and_hypotheses(tmp_path, seed, size, tr
         assert fit["votes"] == direct["votes"]
     original = ppf.ppf_pose_hypotheses(model, scene, scene_normals, top_n=3)
     restored = ppf.ppf_pose_hypotheses(loaded, scene, scene_normals, top_n=3)
-    assert original and len(restored) == len(original)
+    assert len(original) > 0
+    assert len(restored) == len(original)
     for want, got in zip(original, restored):
         np.testing.assert_array_equal(got.R, want.R)
         np.testing.assert_array_equal(got.t, want.t)

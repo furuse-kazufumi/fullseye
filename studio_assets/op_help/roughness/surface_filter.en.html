@@ -20,7 +20,7 @@
 <p>★ End handling (<code style="color:#22d3bf">end_effect</code>) — the reason this op was written</p>
 <p>Convolution needs &quot;data from where there is none&quot; at the ends, over the kernel radius (<code style="color:#22d3bf">GAUSS_TRUNCATE·λc</code> = 0.75 λc, 4 σ).</p>
 <p>The standard (ISO 16610-28) presumes that the evaluation area is trimmed at both ends.</p>
-<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">&quot;reject&quot;</code> (default) — <b>discards</b> <code style="color:#22d3bf">ceil(0.75 λc/pitch)</code> samples at both ends. The output is a smaller array than the input. The discarded region is &quot;not measured&quot;, so this is the only option that tells no lie.</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">&quot;reject&quot;</code> (default) — crops both ends of each axis by the <b>sum</b> of the radii of the applied kernels. The output is a smaller array than the input. The discarded region is &quot;not measured&quot;, so this is the only option that tells no lie.</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">&quot;mirror&quot;</code> — extends by mirroring and returns the same shape. Assumes the surface is an even function at the ends.</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">&quot;wrap&quot;</code> — circular convolution (same as FFT). Assumes that beyond the left end comes the right end.</p>
 <p><b>Measured</b> (★ the table below was measured when the truncation was <code style="color:#22d3bf">±λc/2</code>, before 2026-10-18. After widening the kernel to <code style="color:#22d3bf">±0.75 λc</code></p>

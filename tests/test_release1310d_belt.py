@@ -21,7 +21,9 @@ def test_dark_frame_keeps_belt_index_and_height_map_row(blank, step, method):
     np.testing.assert_array_equal(heights[~excluded], full[~excluded])
     assert np.isnan(heights[blank]).all()
     assert len(points) == np.isfinite(heights).sum()
-    for k in np.flatnonzero(~excluded):
+    kept = np.flatnonzero(~excluded)
+    assert len(kept) > 0
+    for k in kept:
         frame_points = points[np.abs(points[:, 1] + k * step[1]) < 1e-8]
         assert len(frame_points) == np.isfinite(heights[k]).sum() > 12
         np.testing.assert_array_equal(frame_points[:, 2], full[k, np.isfinite(full[k])])

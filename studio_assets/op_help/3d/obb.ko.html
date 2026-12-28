@@ -10,6 +10,7 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">points</code>: (N,3) 이외는 <code style="color:#22d3bf">ValueError</code>, 2 점 미만도 <code style="color:#22d3bf">ValueError</code>.</p>
 <p style="margin:2px 0 2px 12px">• PCA 의 주축은 &quot;최소 체적의 상자&quot;를 보장하지 않는다(점의 분포를 따를 뿐). 주축의 부호는 SVD 의 임의성으로정해지며, 점의 분포가 등방에 가까우면(특이값이 축퇴하면) 축의 방향은 불안정해진다.</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">extents</code> 는 반폭이므로 변의 길이는 <code style="color:#22d3bf">2 * extents</code>. 단위는 좌표의 단위.</p>
+<p style="margin:2px 0 2px 12px">• 점 2개의 상자는 선분이며 가로 방향 반폭은 0이다.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">배경 지식 가이드(이 연산자 앞에 있는 물리·규약)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:blender_interop">blender_interop</a> — Blender와 함께 쓰기 — 형상을 만들고 fullseye로 측정(축·단위·정답 데이터의 함정)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>

@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_calibration_truth_map]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.9  # fullseye lib version this note was generated for
+version: 1.3.10  # fullseye lib version this note was generated for
 ---
 
 # find_checkerboard_corners — CALIB `checkerboard` op
@@ -24,6 +24,7 @@ version: 1.3.9  # fullseye lib version this note was generated for
 Detect the inner corners of a checkerboard with ``pattern_size = (cols, rows)`` inner corners, refine
 them to sub-pixel accuracy and return them as (row, col) in the board's row-major order
 (pairs with :func:`checkerboard_points`).
+鞍点検出では一定の輝度オフセットを除く。 / Saddle detection removes a constant intensity offset.
 
 手順: (1) ガウスの 2 階微分(尺度 ``sigma``)で鞍点の強さ ``−det(Hessian)`` を出し、局所最大を候補に
 (2) 各候補を Förstner の勾配直交の式(OpenCV の ``cornerSubPix`` と同じ原理: 窓の中の勾配 g が角へ向かう

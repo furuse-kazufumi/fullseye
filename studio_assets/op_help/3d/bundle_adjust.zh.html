@@ -6,7 +6,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>以重投影误差最小同时优化相机位姿与 3D 点。→ dict{cameras, points, rmse, cost}。</p>
 <p>cameras (nc,6)=[rvec(3)|t(3)] 的初始值、points (m,3) 的初始值、观测 obs_cam/obs_pt/obs_uv。fix_first=True 时将第一个相机固定为相当于 [I|0] 的状态(保持初始值),以消除 gauge。</p>
-<p><b>scale gauge</b>:重投影误差在“以相机 0 的中心为基准将整个场景做相似放大”时严格不变,因此仅凭它无法确定解的 scale,LM 会滑向任意倍率(实测 ×0.7〜×213,rmse≈0 不变)。本函数添加 1 个<b>使结构到相机 0 中心的 RMS 距离(<code style="color:#22d3bf">scale_anchor</code>)保持初始值的残差</b> <code style="color:#22d3bf">w·(rms/rms0 − 1)</code> 来固定它。重投影代价在 scale 方向上梯度为零,因此该残差在最优解处严格为 0, 返回的 scale 与初始结构的一致(与用基线长度 <code style="color:#22d3bf">‖t₁‖</code> 固定相比,由于按点数取平均,初始扰动的影响更小)。若初始结构退化(所有点都与相机 0 的中心重合),则不施加约束。所采用的 RMS 距离记录在返回 dict 的 <code style="color:#22d3bf">scale_anchor</code> 中。</p>
+<p><b>scale gauge</b>:重投影误差在“以相机 0 的中心为基准将整个场景做相似放大”时严格不变,因此仅凭它无法确定解的 scale,LM 会滑向任意倍率(实测 ×0.7〜×213,rmse≈0 不变)。本函数添加 1 个<b>使结构到相机 0 中心的 RMS 距离(<code style="color:#22d3bf">scale_anchor</code>)保持初始值的残差</b> <code style="color:#22d3bf">w·(rms/rms0 − 1)</code> 来固定它。重投影代价在 scale 方向上梯度为零,因此该残差在最优解处严格为 0, 返回的 scale 与初始结构的一致(与用基线长度 <code style="color:#22d3bf">‖t₁‖</code> 固定相比,由于按点数取平均,初始扰动的影响更小)。若初始结构退化(所有点都与相机 0 的中心重合),则不施加约束。所采用的 RMS 距离记录在返回 dict 的 <code style="color:#22d3bf">scale_anchor</code> 中。原点很远时在局部坐标中求解，姿态和点再变回输入坐标系。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>
 <p style="margin:2px 0 2px 12px">• 示例数据目录(下载 URL / 许可证) —— 2-D 用 skimage.data(BSD/公有领域)加合成图,3-D 给出真实数据源(Stanford/PDS 等)的下载 URL。</p>
 <p style="margin:2px 0 2px 12px">• 算子来历与参考文献 —— 该算子族所依据的研究/方法出处。</p>

@@ -20,7 +20,7 @@
 <p>★ सिरों का handling (<code style="color:#22d3bf">end_effect</code>) — यह op लिखे जाने का कारण</p>
 <p>Convolution को सिरों पर kernel radius (<code style="color:#22d3bf">GAUSS_TRUNCATE·λc</code> = 0.75 λc, 4 σ) तक &quot;वहाँ का data जहाँ data है ही नहीं&quot; चाहिए।</p>
 <p>Standard (ISO 16610-28) मानता है कि evaluation area दोनों सिरों पर काटा जाता है।</p>
-<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">&quot;reject&quot;</code> (default) — दोनों सिरों पर <code style="color:#22d3bf">ceil(0.75 λc/pitch)</code> samples <b>फेंक देता है</b>। आउटपुट इनपुट से छोटा array है। फेंका गया region &quot;मापा नहीं गया&quot; है, इसलिए यही एकमात्र विकल्प है जो कोई झूठ नहीं बोलता।</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">&quot;reject&quot;</code> (default) — हर अक्ष के दोनों सिरों को इस्तेमाल हुए kernels की त्रिज्याओं के <b>योग</b> जितना काटता है। आउटपुट इनपुट से छोटा array है। फेंका गया region &quot;मापा नहीं गया&quot; है, इसलिए यही एकमात्र विकल्प है जो कोई झूठ नहीं बोलता।</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">&quot;mirror&quot;</code> — mirror करके बढ़ाता है और समान shape लौटाता है। मानता है कि सिरों पर surface even function है।</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">&quot;wrap&quot;</code> — circular convolution (FFT जैसा)। मानता है कि बाएँ सिरे के आगे दायाँ सिरा आता है।</p>
 <p><b>Measured</b> (★ नीचे की table तब की है जब truncation <code style="color:#22d3bf">±λc/2</code> था, यानी 2026-10-18 से पहले। kernel को <code style="color:#22d3bf">±0.75 λc</code> तक चौड़ा करने के बाद</p>

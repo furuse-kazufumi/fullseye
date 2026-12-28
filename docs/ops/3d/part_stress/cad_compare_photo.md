@@ -8,7 +8,7 @@ gpu: なし
 examples: [cad_stress_photo]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.9  # fullseye lib version this note was generated for
+version: 1.3.10  # fullseye lib version this note was generated for
 ---
 
 # cad_compare_photo — 3D `part_stress` op

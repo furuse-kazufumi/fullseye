@@ -8,7 +8,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Leistungsdichtespektrum des Höhenfelds. Gibt <code style="color:#22d3bf">(q, C)</code> zurück. <b>Die Konventionen werden über Argumente explizit angegeben.</b></p>
 <p>Argumente</p>
-<p>z       Höhenfeld (der Mittelwert wird intern abgezogen; der DC-Bin wird nicht zurückgegeben).</p>
+<p>z       Höhenfeld (der Mittelwert wird abgezogen; nur der FFT-Ursprung bleibt aus den Ringmitteln heraus).</p>
 <p>dx, dy  Abtastabstand. <code style="color:#22d3bf">dy=None</code> bedeutet quadratische Pixel.</p>
 <p>kind    <code style="color:#22d3bf">&quot;areal&quot;</code> ... Ringmittel der 2-D-PSD <code style="color:#22d3bf">C_2D(q)</code>.</p>
 <p><code style="color:#22d3bf">&quot;radial&quot;</code> ... 1-D-Radial-PSD <code style="color:#22d3bf">C_1D(q) = 2π q C_2D(q)</code>.</p>
