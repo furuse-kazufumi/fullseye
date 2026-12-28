@@ -883,6 +883,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
         key_used = QtCore.Signal(str)
         hovered = QtCore.Signal(str)
         opened = QtCore.Signal(str, int, int)                    # a click into a histogram: column, place in the viewport
+        shut = QtCore.Signal(str)                                # it was the first click of two: not meant to open it
 
         def __init__(self, parent=None):
             super().__init__(parent)
@@ -1108,7 +1109,9 @@ def pane_class(QtWidgets, QtGui, QtCore):
             else:
                 pen.drawText(x + 6, line, wide - 12, self.line, LEFT, self.unit(key))
                 if facts["log"]:
-                    pen.drawText(x + 6, line, wide - 12, self.line, RIGHT, "log")
+                    pen.drawText(x + 6, line, wide - 12 - (36 if self._hover == key and not self._drag else 0), self.line, RIGHT, "log")
+                if self._hover == key and not self._drag:
+                    self._draw_buttons(pen, key, x, wide)
             board_parts.draw_bars(pen, box, facts)
             board_parts.draw_samples(pen, box, model, key)
             hot, over_limits = ("", False) if self._hot[0] != key else self._hot[1:]
@@ -1128,6 +1131,58 @@ def pane_class(QtWidgets, QtGui, QtCore):
             return [mean, low + "–" + high] if self.small else [mean, deviation, low, high]
 
         # -- places ----------------------------------------------------------------------------------- #
+        def buttons(self, key, x, wide):
+            """``{"open": rectangle, "clear": ...}``: the two small buttons over the histogram, in the line of the unit, where they cover no grip."""
+            size = min(self.line, 15)
+            top, right = self.names_high + 2 + self.line + (self.line - size) // 2, x + wide - 5
+            done = {"open": QtCore.QRect(right - size, top, size, size)}
+            if self.model.condition.span(key) is not None or self.model.limits.get(key):
+                done["clear"] = QtCore.QRect(right - 2 * size - 3, top, size, size)
+            return done
+
+        def button_at(self, here):
+            """``(column, "open" or "clear", rectangle)`` or ``None``."""
+            key, x, wide = self.column_at(here.x()) if self.model is not None and here.y() < self.head else ("", 0, 0)
+            for name, box in self.buttons(key, x, wide).items() if key in self.model.columns else ():
+                if box.contains(here):
+                    return key, name, box
+            return None
+
+        def _draw_buttons(self, pen, key, x, wide):
+            pen.setRenderHint(Antialias, True)
+            for name, box in self.buttons(key, x, wide).items():
+                pen.fillRect(box, colour("hover" if self._button == (key, name) else "bg2"))
+                pen.setPen(QtGui.QPen(colour("accent_hi" if self._button == (key, name) else "text"), 1.5))
+                a, b, c, d = box.left() + 4, box.top() + 4, box.right() - 3, box.bottom() - 3
+                if name == "clear":
+                    pen.drawLine(a, b, c, d)
+                    pen.drawLine(a, d, c, b)
+                else:                                            # two arrows away from each other: larger
+                    pen.drawLine(a, d, c, b)
+                    pen.drawPolyline([QtCore.QPoint(c - 4, b), QtCore.QPoint(c, b), QtCore.QPoint(c, b + 4)])
+                    pen.drawPolyline([QtCore.QPoint(a, d - 4), QtCore.QPoint(a, d), QtCore.QPoint(a + 4, d)])
+            pen.setRenderHint(Antialias, False)
+
+        def open_large(self, key):
+            place = next(((a, w) for k, a, w in self.places() if k == key), None)
+            self.opened.emit(key, (place[0] if place else self.frozen) + 6, self.head)
+
+        def clear_range(self, key):
+            """The range of the condition; when there is none, the limits for the judgement."""
+            self.ranged.emit(key, None, None, self.model.condition.span(key) is None)
+
+        _button = None                                           # (column, name) of the one under the mouse
+
+        def hint(self, point):
+            """What can be done here with the mouse, for the tooltip."""
+            found = self.button_at(point) if self.model is not None else None
+            if found:
+                return found[2], word("Open a large histogram" if found[1] == "open" else "Remove the range")
+            key, x, wide = self.column_at(point.x()) if self.model is not None and point.y() < self.head else ("", 0, 0)
+            if key and key in self.model.columns and self.in_bars(point, x, wide):
+                return self.bars_of(x, wide), "\n".join([word("hint range")] + [word("hint remove")] * (self.model.condition.span(key) is not None))
+            return None
+
         def row_at(self, y):
             """The region in the row at a height of the widget, or -1."""
             if not self.head <= y < self.viewport().height() - self.foot:
@@ -1176,6 +1231,11 @@ def pane_class(QtWidgets, QtGui, QtCore):
             if here.y() < self.head:
                 if key in self.model.columns:
                     self.current = key
+                    pressed = self.button_at(here)
+                    if pressed:
+                        self.open_large(key) if pressed[1] == "open" else self.clear_range(key)
+                        self.viewport().update()
+                        return
                     if self.in_bars(here, x, wide):
                         self._begin_drag(key, self.bars_of(x, wide), here.x(), shift)
                         self.viewport().update()
@@ -1242,8 +1302,16 @@ def pane_class(QtWidgets, QtGui, QtCore):
             if hot != self._hot:
                 self._hot = hot
                 self.viewport().update()
+            button = self.button_at(here)
+            button = button and button[:2]
+            if button:
+                self.viewport().setCursor(Qt.CursorShape.PointingHandCursor)
+            if button != self._button:
+                self._button = button
+                self.viewport().update()
             if key != self._hover:
                 self._hover = key
+                self.viewport().update()
                 self.hovered.emit(key)
 
         def mouseReleaseEvent(self, event):
@@ -1261,14 +1329,19 @@ def pane_class(QtWidgets, QtGui, QtCore):
             if here.y() >= self.head:
                 if self.row_at(here.y()) >= 0:
                     self.looked.emit(self.row_at(here.y()))
+            elif self.button_at(here):
+                return                                           # the first click has done it
             elif key in self.model.columns and self.in_bars(here, x, wide):
-                self.ranged.emit(key, None, None, bool(event.modifiers() & Mod.ShiftModifier))
+                limits = bool(event.modifiers() & Mod.ShiftModifier)
+                if not limits and self._span(key, False) is not None:
+                    self.shut.emit(key)                          # two clicks remove the range and do nothing else
+                self.ranged.emit(key, None, None, limits)        # without a range the large histogram of the first click stays
             elif key:                                            # two quick clicks on a name sort twice
                 self.sorted_by.emit(key, bool(event.modifiers() & Mod.ShiftModifier))
 
         def leaveEvent(self, event):
             super().leaveEvent(event)
-            self._hover, self._hot = None, ("", "", False)
+            self._hover, self._hot, self._button = None, ("", "", False), None
             self.viewport().update()
             self.hovered.emit("")
 
@@ -1363,7 +1436,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self._before_off = {}
             self._error, self._share = "", {}                    # part of the picture, as the person has set it for each direction
             self.canvas, self.table = Canvas(self), Table(self)
-            tips.watch(self.table.viewport())
+            tips.watch(self.table.viewport(), hint=self.table.hint)
             self.actions_by_name = {
                 "fit": self._action("Fit to window", icon(QtGui, QtCore, "fit"), self.canvas.fit, "Ctrl+0"),
                 "zoom_in": self._action("Zoom in", icon(QtGui, QtCore, "zin"), lambda: self.canvas.zoom(1.25), "Ctrl++"),
@@ -1484,6 +1557,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.field.cursorPositionChanged.connect(lambda *_: self._hint() if self.hints.isVisible() else None)
             self.hints.chosen.connect(self._take_hint)
             self.table.opened.connect(self._open_closer)
+            self.table.shut.connect(self._shut_closer)
             self.setFocusProxy(self.table)
             self.table.setFocus()                                # inside of the window only; without it the field would have the keys
             self.canvas.painted.connect(lambda: self.painted.emit(self.serial))
@@ -1738,6 +1812,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     action = QtGui.QAction("%s: %s" % (word(key), word(text)), self)
                     action.triggered.connect(lambda _checked=False: run())
                     found.append(action)
+                make("Open a large histogram", lambda: self.table.open_large(key))
                 make("Sort: smallest first", lambda: self.sort_by(key, False))
                 make("Sort: largest first", lambda: self.sort_by(key, True))
                 row = self.table.meant_row
@@ -2070,7 +2145,16 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.field.setFocus(Qt.FocusReason.OtherFocusReason)
             self._typed(self.field.text())
 
+        def _shut_closer(self, key):
+            """One that was open before the two clicks stays."""
+            if self._just_opened == key:
+                self.closer.hide()
+                self.table.setFocus()
+
+        _just_opened = None
+
         def _open_closer(self, key, x, y):
+            self._just_opened = key if self.closer.isHidden() or self.closer.key != key else None
             corner = self.table.mapTo(self, QtCore.QPoint(x, y))
             self.closer.open(key, corner.x(), corner.y())
 

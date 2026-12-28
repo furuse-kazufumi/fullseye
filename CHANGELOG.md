@@ -57,6 +57,14 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   tabs, the names of the results, the captions of both halves of a video, the line of times and the line at the bottom. A text that is seen in full has no such tooltip any more; width,
   zoom and language are looked at each time. At most ten lines, never read as HTML. (Not yet for the keyboard alone; a screen reader reads the whole bottom line.)
 
+### Added: what the mouse can do with a small histogram is seen
+
+- **The histogram in the heading of a column of the feature table** has two small buttons while the mouse is on its column: open a large one, and, when there is a range, remove it.
+  "Open a large histogram" is in the menu of the right mouse button, too. When the mouse rests a little longer, a tooltip below says what can be done there ("Drag: choose a range ·
+  Click: large histogram"); the large histogram, those of the conditions and the colour bar have one, too. "Hints for the mouse" in the menu of a window turns them off.
+- **Changed**: a double click on a histogram with a range only removes the range; before, it opened the large histogram as well. Without a range it opens the large one, as a single
+  click does. In the large histogram a double click removes the range, too.
+
 ### Added: small windows over a picture (`insets`)
 
 - **Small windows over a picture**, each with a line to the place it is about: `show(img, insets=[{"target": [x, y, w, h], "title": "Scratch",

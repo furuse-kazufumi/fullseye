@@ -1782,6 +1782,11 @@ def serve(endpoint):
             menu.addSeparator()
             menu.addAction(tr("Rename"), self.rename_dialog)
             menu.addAction(tr("Rename the conversation"), lambda: self.rename_dialog(True))
+            hints = menu.addAction(tr("Hints for the mouse"))
+            hints.setObjectName("hints")
+            hints.setCheckable(True)
+            hints.setChecked(tips.hints_on())
+            hints.triggered.connect(tips.set_hints)
             menu.addAction(tr("Close"), self.close)
             if len(self.conversation.windows) > 1:
                 menu.addAction(tr("Close all windows"), lambda: [w.close() for w in list(self.conversation.windows.values())])

@@ -139,6 +139,7 @@ _WORDS = {
     "Lens": ("レンズ", "镜头", "鏡頭", "렌즈", "Objektiv", "लेंस"),
     "More": ("そのほか", "更多", "更多", "더 보기", "Mehr", "और"),
     "Copy and save": ("コピーと保存", "复制和保存", "複製與儲存", "복사와 저장", "Kopieren und speichern", "कॉपी और सहेजें"),
+    "Hints for the mouse": ("マウス操作のヒント", "鼠标操作提示", "滑鼠操作提示", "마우스 조작 힌트", "Hinweise zur Maus", "माउस के संकेत"),
     "Arrange the windows side by side": ("窓を並べる", "并排排列窗口", "並排排列視窗", "창을 나란히 정렬", "Fenster nebeneinander anordnen", "विंडो साथ-साथ रखें"),
     "Keys and mouse": ("キーとマウスの一覧", "按键和鼠标", "按鍵與滑鼠", "키와 마우스", "Tasten und Maus", "कुंजियाँ और माउस"),
     "wheel": ("ホイール", "滚轮", "滾輪", "휠", "Mausrad", "व्हील"),

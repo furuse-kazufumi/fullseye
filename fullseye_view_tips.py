@@ -145,14 +145,38 @@ def in_tabs(tabs):
 _kinds = []
 
 
-def watch(widget, find=None, about=None):
+LONGER = 600                                                     # ms that the mouse has to rest after the time of Qt until a hint comes
+_on = None
+
+
+def hints_on():
+    """Does the person want to be told how to work with what is under the mouse? The choice is kept with those for the buttons."""
+    global _on
+    if _on is None:
+        from fullseye_view_tools import read_part
+        _on = read_part("hints").get("on") is not False
+    return _on
+
+
+def set_hints(on):
+    global _on
+    from fullseye_view_tools import write_part
+    _on = bool(on)
+    write_part("hints", {"on": _on})
+
+
+def watch(widget, find=None, about=None, hint=None):
     """Show the whole of a text that is cut in *widget* when the mouse rests on it. *find(point)* gives ``[(rect, whole)]``; without it the widget paints.
-    *about(point)*: what else is worth knowing there; without it the tooltip that the widget has."""
-    from PySide6 import QtCore, QtWidgets
+    *about(point)*: what else is worth knowing there; without it the tooltip that the widget has. *hint(point)*: ``(rect, how to work with it)`` or
+    ``None``; it comes when the mouse rests somewhat longer, below the rectangle, so that it covers nothing that one looks at."""
+    from PySide6 import QtCore, QtGui, QtWidgets
     if not _kinds:
         class Watch(QtCore.QObject):
-            def __init__(self, of, search, about):
+            def __init__(self, of, search, about, hint):
                 super().__init__(of)
+                self.hint, self.waits = hint, None
+                self.timer = QtCore.QTimer(self, singleShot=True, interval=LONGER)
+                self.timer.timeout.connect(self.later)
                 self.of, self.search, self.about, self.mine = of, search, about, False
                 of.installEventFilter(self)
 
@@ -161,9 +185,27 @@ def watch(widget, find=None, about=None):
                 hits = [(rect, whole) for rect, whole in self.search(point) if rect.contains(QtCore.QPointF(point))]
                 return (hits[-1][0], compose("\n".join(dict.fromkeys(whole for _r, whole in hits)), self.about(point))) if hits else None
 
+            def later(self):
+                """The mouse still rests: the same words again, and below them the hint."""
+                if self.waits is None or self.waits[1] != QtGui.QCursor.pos() or not self.of.isVisible():
+                    return
+                (point, _place), self.waits = self.waits, None
+                told = self.hint(point)
+                if told:
+                    rect = told[0].toAlignedRect() if isinstance(told[0], QtCore.QRectF) else told[0]
+                    whole = "\n".join(dict.fromkeys(whole for r, whole in self.search(point) if r.contains(QtCore.QPointF(point))))
+                    below = self.of.mapToGlobal(QtCore.QPoint(point.x(), rect.bottom() + 1)) - QtCore.QPoint(0, 14)                # Qt adds 16 pixels
+                    QtWidgets.QToolTip.showText(below, compose(whole, self.about(point), told[1]), self.of, rect)
+                    self.mine = True
+
             def eventFilter(self, thing, event):
                 if thing is not self.of or event.type() != QtCore.QEvent.Type.ToolTip:
+                    if event.type() in (QtCore.QEvent.Type.MouseButtonPress, QtCore.QEvent.Type.Leave, QtCore.QEvent.Type.Wheel):
+                        self.waits = None
                     return False
+                if self.hint is not None and hints_on():
+                    self.waits = event.pos(), QtGui.QCursor.pos()
+                    self.timer.start()
                 hit = self.at(event.pos())
                 if hit is not None:
                     QtWidgets.QToolTip.showText(event.globalPos(), hit[1], self.of, hit[0].toAlignedRect())
@@ -172,6 +214,6 @@ def watch(widget, find=None, about=None):
                 self.mine = hit is not None
                 return self.mine
         _kinds.append(Watch)
-    made = _kinds[0](widget, find or (lambda _point: painted(widget)), about or (lambda _point: widget.toolTip()))
+    made = _kinds[0](widget, find or (lambda _point: painted(widget)), about or (lambda _point: widget.toolTip()), hint)
     widget.cut_texts = made
     return made

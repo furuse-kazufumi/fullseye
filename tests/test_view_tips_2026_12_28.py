@@ -162,6 +162,105 @@ def test_every_kind_of_window(app, make):  # noqa: F811
     one.close()
 
 
+@pytest.fixture
+def table(app, monkeypatch):  # noqa: F811
+    """A feature window with the histograms of its columns; the choices of the person are not touched."""
+    import fullseye_view_tools as tools
+    kept = {}
+    monkeypatch.setattr(tools, "read_part", lambda name: kept.get(name, {}))
+    monkeypatch.setattr(tools, "write_part", lambda name, part: kept.update({name: part}) or True)
+    monkeypatch.setattr(tips, "_on", None)
+    _kind, item, _path = of_features()
+    one = opened("features", item, (900, 760))
+    one.kept = kept
+    yield one
+    one.close()
+
+
+def bars_of(one, key="area"):
+    x, wide = next((a, w) for k, a, w in one.table.places() if k == key)
+    return x, wide, one.table.bars_of(x, wide).center()
+
+
+def click(one, point, double=False):
+    from PySide6 import QtCore, QtTest, QtWidgets
+    left = QtCore.Qt.MouseButton.LeftButton
+    QtTest.QTest.mouseClick(one.table.viewport(), left, pos=point)
+    if double:
+        QtTest.QTest.mouseDClick(one.table.viewport(), left, pos=point)
+        QtTest.QTest.mouseRelease(one.table.viewport(), left, pos=point)
+    settled(QtWidgets.QApplication.instance())
+
+
+@pytest.mark.parametrize("key", ("area", "rect_width"))
+def test_one_and_two_clicks_on_a_small_histogram(table, key):
+    point = bars_of(table, key)[2]
+    low, high = table.model.statistics(key)["min"], table.model.statistics(key)["max"]
+    click(table, point)
+    assert table.closer.isVisible() and table.closer.key == key
+    table.closer.hide()
+    click(table, point, double=True)                             # no range: it is open as after one click, and nothing else has happened
+    assert table.closer.isVisible() and table.model.condition.span(key) is None
+    table.closer.hide()
+    table._ranged(key, low, (low + high) / 2, False)
+    click(table, point, double=True)                             # with a range: only the range goes
+    assert table.model.condition.span(key) is None and table.closer.isHidden()
+    table._ranged(key, low, (low + high) / 2, False)
+    table.table.open_large(key)
+    click(table, point, double=True)                             # it was open before: it stays
+    assert table.model.condition.span(key) is None and table.closer.isVisible()
+
+
+def test_the_buttons_over_a_small_histogram(table, app):  # noqa: F811
+    from PySide6 import QtTest
+    x, wide, point = bars_of(table)
+    view_, before = table.table.viewport(), table.table.viewport().grab().toImage()
+    assert set(table.table.buttons("area", x, wide)) == {"open"}
+    QtTest.QTest.mouseMove(view_, point)
+    settled(app)
+    table.table._hover = "area"
+    assert view_.grab().toImage() != before                      # they are seen while the mouse is on the column
+    click(table, table.table.buttons("area", x, wide)["open"].center(), double=True)
+    assert table.closer.isVisible() and table.closer.key == "area"
+    table.closer.hide()
+    table._ranged("area", 1, 300, False)
+    boxes = table.table.buttons("area", x, wide)
+    assert not boxes["open"].intersects(boxes["clear"]) and not any(b.intersects(table.table.bars_of(x, wide)) for b in boxes.values())
+    click(table, boxes["clear"].center())
+    assert table.model.condition.span("area") is None and table.closer.isHidden()
+    table.table.meant = "area"
+    menu = {a.text(): a for a in table.menu_actions() if a is not None}
+    next(a for t, a in menu.items() if t.endswith("Open a large histogram")).trigger()
+    assert table.closer.isVisible()
+
+
+def test_the_hint_comes_later_and_can_be_turned_off(table, app):  # noqa: F811
+    from PySide6 import QtCore, QtGui, QtWidgets
+    watcher, point = table.table.viewport().cut_texts, bars_of(table)[2]
+
+    def rested():
+        QtWidgets.QToolTip.hideText()
+        QtWidgets.QToolTip.showText(QtCore.QPoint(0, 0), "")
+        event = QtGui.QHelpEvent(QtCore.QEvent.Type.ToolTip, point, watcher.of.mapToGlobal(point))
+        watcher.eventFilter(watcher.of, event)
+        first, active = QtWidgets.QToolTip.text(), watcher.timer.isActive()
+        watcher.timer.stop()
+        watcher.later()
+        return first, active, QtWidgets.QToolTip.text()
+    first, active, then = rested()
+    assert "Drag" not in first and active and then.startswith("Drag: choose a range") and "Double" not in then
+    table._ranged("area", 1, 300, False)
+    assert rested()[2].split("\n")[1] == "Double click: remove the range"
+    tips.set_hints(False)
+    assert table.kept["hints"] == {"on": False} and rested()[1] is False
+    tips.set_hints(True)
+    watcher.waits = point, QtGui.QCursor.pos() + QtCore.QPoint(3, 0)                       # the mouse has gone on
+    QtWidgets.QToolTip.hideText()
+    watcher.later()
+    assert watcher.waits is not None
+    assert table.closer.bars.cut_texts.hint(point)[1].startswith("Drag: choose")
+
+
 def test_the_tabs(pane, app):  # noqa: F811
     pane.set_content(view.pack(np.zeros((100, 100), np.uint8)), 1)
     pane.insets.add(title=LONG, blocks=[{"text": "x"}])
