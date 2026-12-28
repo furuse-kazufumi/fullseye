@@ -55,6 +55,8 @@ def test_kmeans_segments_the_same_samples(monkeypatch, seed):
     elif kind == 7:
         image[::2] = np.nextafter(.5, 0)
         image[1::4] = .5
+    elif kind == 13:
+        image = image.view(np.recarray)
     image.setflags(write=False)
     knob = (seed % 5) / 4
     expected = _previous_sg_kmeans_intensity(image, knob, .5)

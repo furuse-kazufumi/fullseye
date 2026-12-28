@@ -182,7 +182,8 @@ def _check_measure_input(image, measure, sigma, op):
 
 
 def _measure_image_is_finite(im):
-    if im.size <= 65536 or not im.flags.c_contiguous:
+    # VGA までは一括検査の方が速い。 / The whole-image check is faster through VGA.
+    if im.size <= 640 * 480 or not im.flags.c_contiguous:
         return bool(np.isfinite(im).all())
     # 全画素を検査し、真偽値の一時領域だけを使い回す。
     # Check every pixel and reuse the temporary Boolean buffer.

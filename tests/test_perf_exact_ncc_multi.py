@@ -111,12 +111,18 @@ def test_multiple_matches_keep_scores_ties_and_diagnostics(monkeypatch, seed):
         image *= 1e-310
     elif kind == 8:
         image[2, 3] = np.inf
+    elif kind == 12:
+        image[:40] = .25
+    elif kind == 13:
+        image = image.view(np.recarray)
     image.setflags(write=False)
     model = matching.create_ncc_model(template)
     options = dict(num_matches=5, min_score=0.0 if seed % 3 == 0 else .45,
                    subpixel="interpolation", min_distance=4 if seed % 2 else None)
     if kind == 9:
         options.update(angle_start=-.2, angle_extent=.4)
+    elif kind == 12:
+        model["t0n"] = model["t0n"].view(np.recarray)
 
     def observe():
         with warnings.catch_warnings(record=True) as logged, np.errstate(under="warn" if kind == 7 else "ignore"):

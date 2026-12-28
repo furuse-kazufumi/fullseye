@@ -79,6 +79,8 @@ def test_edges_sub_pix_keeps_order_and_subpixel_coordinates(monkeypatch, seed):
         image *= 1e-310
     elif kind == 8:
         image[:] = rng.random(image.shape)
+    elif kind == 13:
+        image = image.view(np.recarray)
     image.setflags(write=False)
 
     def observe():

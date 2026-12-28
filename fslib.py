@@ -690,7 +690,9 @@ def _tables_numpy(objs: ObjectSet) -> dict:
         z = np.zeros(1)
         return {"area": z, "row": z.copy(), "column": z.copy()}
     labels = objs.labels
-    if (labels.size > 4096 and labels.ndim == 2 and labels.dtype == np.int32
+    # サブクラスは従来の SciPy 経路へ。 / Preserve SciPy's handling of array subclasses.
+    if (type(labels) is np.ndarray and labels.size > 4096
+            and labels.ndim == 2 and labels.dtype == np.int32
             and 0 < n <= labels.size and labels.min() >= 0
             and labels.size * max(labels.shape) <= 2**53
             and np.count_nonzero(labels) <= 3 * labels.size // 4):

@@ -80,6 +80,8 @@ def test_data_matrix_reader_preserves_candidates_and_payload(monkeypatch, seed):
         image = np.ma.array(image, mask=(image < .5))
     elif kind == 8:
         image[:, :3:2] = 0.
+    elif kind == 13:
+        image = image.view(np.recarray)
     image.setflags(write=False)
 
     def observe():
