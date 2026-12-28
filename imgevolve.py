@@ -1389,10 +1389,9 @@ def _main() -> int:
         from fullseye import doctor
 
         return doctor.main(argv[1:])
-    from fullseye.practical import JOBS
-    if argv[0] in JOBS:
-        import importlib
-        return importlib.import_module("fullseye.practical." + argv[0]).main(argv[1:])
+    from fullseye import practical
+    if argv[0] in practical.JOBS:
+        return practical.run(argv[0], argv[1:])
     # `--show` alone means the result, so a file name after it stays a file name (argparse would take it as the value).
     argv = ["--show=result" if w == "--show" and argv[i + 1:i + 2] not in (["steps"], ["result"]) else w for i, w in enumerate(argv)]
     a = _argument_parser(argv[0]).parse_args(argv)

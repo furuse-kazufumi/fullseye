@@ -753,7 +753,9 @@ def param_spec(op_name: str) -> list[dict]:
             spec["kind"] = "text"
         elif isinstance(default, (tuple, list)):
             st = _seq_structure(p.name, default)
-            spec["kind"] = {"int": "int", "bool": "bool", "text": "text"}.get(st["elem"], "number")
+            # 名前でも書ける引数(色の名など)は表が決める / A name is also taken there (a colour, the parts of an arm).
+            spec["kind"] = (_TEXT_PARAM_KINDS.get((_ledger_key(op_name), p.name))
+                            or {"int": "int", "bool": "bool", "text": "text"}.get(st["elem"], "number"))
             spec["container"] = _container_from_structure(st)
         elif declared is not None:
             spec["kind"] = declared

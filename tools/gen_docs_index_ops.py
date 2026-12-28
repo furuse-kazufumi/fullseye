@@ -365,8 +365,12 @@ def _poc_titles() -> dict:
                 data = json.load(f)
             _CAPTIONS = {e["id"]: {"ja": e.get("title_ja", ""), "en": e.get("title_en", "")}
                          for e in data.get("exhibits", []) if e.get("id")}
+            # ViEW2026 の後の PoC は別の台帳 / PoCs after ViEW2026 are in a list of their own
+            with io.open(os.path.join(_ROOT, "docs", "pocs", "exhibits.json"), encoding="utf-8") as f:
+                for e in json.load(f)["exhibits"]:
+                    _CAPTIONS.setdefault(e["id"], {"ja": e["title"]["ja"], "en": e["title"]["en"]})
         except (OSError, ValueError, KeyError):
-            _CAPTIONS = {}
+            _CAPTIONS = _CAPTIONS or {}
     return _CAPTIONS
 
 

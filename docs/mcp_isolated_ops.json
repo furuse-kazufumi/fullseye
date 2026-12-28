@@ -18,13 +18,13 @@
   "verified_through_mcp_pipeline"
  ],
  "counts": {
-  "allowed": 1654,
-  "refused": 1170,
+  "allowed": 1655,
+  "refused": 1169,
   "refused_by_reason": {
    "example_chain_too_long": 16,
    "input_count_differs_from_graph": 2,
    "io_parameter": 127,
-   "mcp_pipeline_failed": 11,
+   "mcp_pipeline_failed": 10,
    "memory_limit": 3,
    "no_sample_input": 32,
    "nonfinite_output": 23,
@@ -2663,7 +2663,7 @@
     },
     {
      "name": "mounted",
-     "kind": "number",
+     "kind": "text_or_list",
      "required": false,
      "unit": null,
      "default": []
@@ -2729,6 +2729,108 @@
       ],
       "params": {
        "max_nodes": 200
+      }
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "arm_motion_clearance": {
+   "ledger": [
+    "opsdrive",
+    "OPSDRIVE"
+   ],
+   "key": "arm_motion_clearance",
+   "data": [
+    {
+     "name": "arm",
+     "sort": "table",
+     "literal": false
+    },
+    {
+     "name": "q_rad",
+     "sort": "matrix",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "floor_z_m",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "things",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "leave_out",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": []
+    },
+    {
+     "name": "mounted",
+     "kind": "text_or_list",
+     "required": false,
+     "unit": null,
+     "default": []
+    },
+    {
+     "name": "tool_radius_m",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.005
+    },
+    {
+     "name": "radius_m",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "tol_m",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.001
+    },
+    {
+     "name": "leaving",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": []
+    },
+    {
+     "name": "leave_gap_m",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.003
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "arm_motion_clearance",
+      "inputs": [
+       "have:table",
+       "have:matrix"
+      ],
+      "params": {
+       "floor_z_m": 0.0,
+       "mounted": [
+        "base"
+       ]
       }
      }
     ]
@@ -92530,7 +92632,6 @@
   "arm_ik_pen": "sample_run_failed",
   "arm_jacobian": "sample_run_failed",
   "arm_manipulability": "sample_run_failed",
-  "arm_motion_clearance": "mcp_pipeline_failed",
   "arm_path": "sample_run_failed",
   "arm_path_error": "sample_run_failed",
   "arm_reach": "unsupported_value",

@@ -171026,12 +171026,23 @@
       "executor": {
         "kind": "python",
         "module": "armplan",
-        "callable": "arm_motion_clearance"
+        "callable": "arm_motion_clearance",
+        "isolation": "worker",
+        "ledger_module": "opsdrive",
+        "ledger_table": "OPSDRIVE",
+        "key": "arm_motion_clearance",
+        "data_names": [
+          "arm",
+          "q_rad"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "floor_z_m",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -171039,7 +171050,8 @@
         },
         {
           "name": "things",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -171047,7 +171059,8 @@
         },
         {
           "name": "leave_out",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -171055,7 +171068,8 @@
         },
         {
           "name": "mounted",
-          "type": "unannotated",
+          "type": "text_or_list",
+          "kind": "text_or_list",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -171063,7 +171077,8 @@
         },
         {
           "name": "tool_radius_m",
-          "type": "float",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -171071,7 +171086,8 @@
         },
         {
           "name": "radius_m",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -171079,7 +171095,8 @@
         },
         {
           "name": "tol_m",
-          "type": "float",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -171087,7 +171104,8 @@
         },
         {
           "name": "leaving",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -171095,16 +171113,46 @@
         },
         {
           "name": "leave_gap_m",
-          "type": "float",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": 0.003
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "mcp_pipeline_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "arm_motion_clearance",
+            "inputs": [
+              "have:table",
+              "have:matrix"
+            ],
+            "params": {
+              "floor_z_m": 0.0,
+              "mounted": [
+                "base"
+              ]
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00022"
     },
@@ -171250,8 +171298,8 @@
         },
         {
           "name": "mounted",
-          "type": "number",
-          "kind": "number",
+          "type": "text_or_list",
+          "kind": "text_or_list",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
