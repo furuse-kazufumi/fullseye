@@ -1,11 +1,12 @@
 """Depth completion with an uncertainty per pixel. Judge sizes and grasps on ``flag == 0`` (measured pixels) only.
 
-Filled values are estimates, not readings: they are for a closed picture, for normals, for planning where to look
-again. Cut the depth down to the readings before a part is measured or a grasp is chosen, and use the filled and the
-unknown pixels as "there may be something here"::
+Filled values can be used to close gaps in a picture, estimate normals, and plan where to look again. For size or grasp
+decisions, start with measured pixels and reject or review ``stray`` readings. Exclude filled and unknown pixels from
+direct measurements. 寸法計測や把持の判断には実測画素を使い、``stray`` は除外または確認する。補間画素と不明画素は直接の計測から外す。
+Treat filled and unknown pixels as "there may be something here"::
 
     r = depth_complete(depth, image, noise_mm=0.5)
-    read = np.where(r["flag"] == 0, r["depth_mm"], np.nan)      # NaN = not measured
+    read = np.where((r["flag"] == 0) & ~r["stray"], r["depth_mm"], np.nan)
     points = camera.depth_to_points(read, K)                    # drops the NaN pixels
     grasps = grasp.sample_antipodal_grasps(points, width_max=60.0)
     unseen = r["flag"] != 0                                     # a finger must not be sent there on trust
@@ -554,6 +555,9 @@ def depth_complete(depth, image=None, *, noise_mm, invalid=None, max_hole_px=16.
                    guide_sigma=None, max_scale_px=None, align_px=1,
                    depth_step_mm=None):
     """Fill holes in a depth image (mm) with an uncertainty per pixel; judge sizes and grasps on flag == 0 (measured) only.
+
+    For sizes and grasps, also reject or review measured pixels marked ``stray``. Exclude filled and unknown pixels
+    from direct measurements. 寸法計測や把持の判断では、実測画素のうち ``stray`` は除外または確認し、補間画素と不明画素は計測から外す。
 
     ``depth``: (H, W) in mm; NaN, inf and, if given, the value ``invalid`` (e.g. 0) are holes. ``image``: an
     optional (H, W) or (H, W, C) image aligned with the depth to within ``align_px`` pixels (whole number), used where

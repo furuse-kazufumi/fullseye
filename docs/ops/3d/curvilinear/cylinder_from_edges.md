@@ -8,7 +8,7 @@ gpu: なし
 examples: [label_flatten_inspect]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.9  # fullseye lib version this note was generated for
+version: 1.3.10  # fullseye lib version this note was generated for
 ---
 
 # cylinder_from_edges — 3D `curvilinear` op
@@ -32,7 +32,9 @@ middle or a photo already undistorted).
 label is upright in the photo. ``label_down`` (rows, columns) gives another way: (-1, 0) for a part photographed upside down,
 (0, -1) for a lying one whose top is on the right. A note asks for it when the axis runs near the diagonal.
 
-Give several points along each edge (8 or more; ``edges_sub_pix`` or ``measure_pos`` find them), in any order. With
+With ``measure_pos``, build one array of ``(edge['row'], edge['col'])`` pairs for each outline.
+``measure_pos`` の戻り値から、輪郭ごとに ``(edge['row'], edge['col'])`` の配列を作る。
+Give several points along each edge (8 or more), in any order. With
 8 or more, points off the line of the others are left out; ``edge_points_used`` has (used, given) for each edge and
 ``edge_sd_px`` the scatter of the used ones. ``s_range_mm`` is the length along the axis that the edges cover, for
 :func:`cylinder_flatten`.
@@ -40,13 +42,15 @@ Give several points along each edge (8 or more; ``edges_sub_pix`` or ``measure_p
 ``position_sd_mm``: how far the scatter of the edge points moves positions on the flat picture (one standard
 deviation at the worst place within ``s_range_mm`` up to 70 degrees of obliquity, and between the ends of the edges, a common shift taken out; from leaving one point out at a time, made larger when
 neighbouring points err together); a note when it is above 0.5 % of the radius; ``None`` with fewer than 3 points.
+A common edge bias can shift the axis by much more than this scatter estimate. Check the axis against a known
+dimension with your camera and edge detector. 輪郭点に共通の偏りがあると軸のずれはこの推定値より大きくなる。
+使用するカメラと輪郭検出器で既知の寸法と照合する。
 It does not know a wrong radius, ``K`` or ``dist``. ``focal_1pct_mm``: how far a focal length 1 % off would move
 positions: about 0.1 % of the radius seen straight on, 0.8 % from 60 degrees above with 70 mm of edge at 250 mm (radius 33 mm),
 more with longer edges or nearer (1.6 % in one such view).
 
 Measured on simulated edges (0.2 px noise, 15 points each): positions good to 0.1 % of the radius for 33 mm at 250 mm,
-1 % for 10 mm seen from above. A cylinder that fills few pixels, or edges 2 px off, are much worse: read
-``position_sd_mm``.
+1 % for 10 mm seen from above. A cylinder that fills few pixels, or noisy edge points, can give less precise fits.
 
 呼び出し例 / call example::
 

@@ -15,7 +15,7 @@ Fullseye 是一个可解释的经典/几何视觉 Physical-AI 工具包。本台
 
 _Worked examples 的标题与说明只有日文。本版不假装已翻译，只按 id 列出每个示例、它调用的 op(取自 op 笔记中的示例链接；最多 12 个，其余只给个数)以及运行它的命令。说明见日文版目录 `OP_CATALOG.md`。_
 
-### 2-D 图像/信号/几何(527 例)
+### 2-D 图像/信号/几何(528 例)
 
 **workflow**
 - `show_in_windows` — op: `median`, `otsu`, `show_image` `py -3.11 examples/show_in_windows.py`
@@ -34,6 +34,7 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 - `quickstart` — op: `bilateral`, `blob_count`, `contours_to_region`, `edges_sub_pix`, `gaussian`, `median`, `otsu`, `remove_small`, `select_contours` `py -3.11 examples/quickstart.py`
 - `find_ops_by_meaning` — op: `cv_median`, `cv_nlmeans`, `edges_image`, `gray_opening_rect`, `hx_detect_edge_segments`, `median`, `median_image`, `otsu`, `ph_total_variation_flow`, `prewitt_mag`, `remove_noise_region`, `roberts`(另有 16 个) `py -3.11 examples/find_ops_by_meaning.py`
 - `good_shape_from_pictures` — op: `good_shape_inspect`, `good_shape_model`, `good_shape_outline`, `threshold_sub_pix` `py -3.11 examples/good_shape_from_pictures.py`
+- `good_shape_drift` — op: `good_shape_drift`, `good_shape_model` `py -3.11 examples/good_shape_drift.py`
 - `learn_good_bad` — op: `object_judge`, `object_learn`, `object_table` `py -3.11 examples/learn_good_bad.py`
 - `mt_good_bad` — op: `mt_distance`, `mt_optimize`, `object_table`, `select_rows` `py -3.11 examples/mt_good_bad.py`
 - `object_table_select` — op: `blob_label`, `fill_holes`, `object_select`, `object_suggest`, `object_table`, `otsu` `py -3.11 examples/object_table_select.py`
@@ -349,7 +350,7 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 - `poc_fly_optomotor_steering` — op: `fly_egomotion_from_flow`, `fly_eye_merge`, `fly_flow_from_directions`, `fly_hex_lattice`, `fly_hex_resample`, `fly_lamina_filter`, `fly_matched_filter`, `fly_onoff_split`, `fly_sky_1f`, `fly_t4t5_field`, `graph_conductance_states`, `graph_from_synapses` `py -3.11 examples/poc_fly_optomotor_steering.py`
 - `poc_public_camera_heading_real` — op: `bloom`, `camera_orientation_from_sun_candidates`, `ellipse`, `sun_position` `py -3.11 examples/poc_public_camera_heading_real.py`
 - `poc_public_camera_heading` — op: `camera_orientation_from_skyline`, `camera_orientation_from_sun`, `dem_skyline`, `render_skyline_view`, `skyline_extract`, `sun_pixel_position`, `sun_position` `py -3.11 examples/poc_public_camera_heading.py`
-- `poc_thermal_drift_metrology` — op: `bos_density_from_temperature`, `drift_audit_check`, `drift_baseline`, `drift_monitor`, `good_shape_drift`, `lockin_thermal_wave`, `polygon_area`, `thermo_optic_coefficient` `py -3.11 examples/poc_thermal_drift_metrology.py`
+- `poc_thermal_drift_metrology` — op: `bos_density_from_temperature`, `drift_audit_check`, `drift_baseline`, `drift_monitor`, `lockin_thermal_wave`, `polygon_area`, `thermo_optic_coefficient` `py -3.11 examples/poc_thermal_drift_metrology.py`
 - `poc_caltab_chain_truth` — op: `camera_calibration_lm`, `create_caltab`, `find_caltab`, `find_marks_and_pose`, `gaussian` `py -3.11 examples/poc_caltab_chain_truth.py`
 - `poc_calibration_truth_map` — op: `calibration_error_map`, `calibration_next_pose`, `calibration_uncertainty_map`, `camera_calibration`, `camera_calibration_lm`, `checkerboard_points`, `find_checkerboard_corners`, `sim_checkerboard` `py -3.11 examples/poc_calibration_truth_map.py`
 - `poc_real_chessboard_undistort` — op: `camera_calibration_lm`, `change_radial_distortion_image`, `ellipse`, `map_image`, `points_lepetit`, `rectify_to_world_plane` `py -3.11 examples/poc_real_chessboard_undistort.py`
@@ -3660,9 +3661,9 @@ _共 4058 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 
 #### spc / good_shape (5)
 - `good_shape_calibrate` `table × any → table` GPU: 无 — 用未参与建模的良品测量误报率，并让它们计入判定界限。
-- `good_shape_drift` `table × any → table` GPU: 无 — 工艺变了吗？即使每个零件都能通过，也检查最近一批零件的变化是否比良品更大。 · 示例: `poc_thermal_drift_metrology`
+- `good_shape_drift` `table × any → table` GPU: 无 — 工艺变了吗？即使每个零件都能通过，也检查最近一批零件的变化是否比良品更大。 · 示例: `good_shape_drift`
 - `good_shape_inspect` `table × pairs → table` GPU: 无 — 对照良品的形状变化检查一个形状：ok、unsure 或 defect，在哪里、差多少，以及误报率有多可靠。 · 示例: `good_shape_from_pictures`
-- `good_shape_model` `any → table` GPU: 无 — 从 10 个以上的良品学习其形状如何变化（轮廓或点集，各点相互对应）。 · 示例: `good_shape_from_pictures`
+- `good_shape_model` `any → table` GPU: 无 — 从 10 个以上的良品学习其形状如何变化（轮廓或点集，各点相互对应）。 · 示例: `good_shape_drift`, `good_shape_from_pictures`
 - `good_shape_outline` `any → pairs` GPU: 无 — 把闭合轮廓变成与基准一一对应的点：点数、起点和方向都相同。 · 示例: `good_shape_from_pictures`
 
 #### spc / learn (2)

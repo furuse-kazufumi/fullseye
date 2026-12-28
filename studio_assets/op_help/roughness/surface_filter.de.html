@@ -20,7 +20,7 @@
 <p>★ Randbehandlung (<code style="color:#22d3bf">end_effect</code>) — der Grund, warum dieser op geschrieben wurde</p>
 <p>Die Faltung braucht an den Rändern über den Kernradius (<code style="color:#22d3bf">GAUSS_TRUNCATE·λc</code> = 0.75 λc, 4 σ) hinweg &quot;Daten von dort, wo keine sind&quot;.</p>
 <p>Die Norm (ISO 16610-28) setzt voraus, dass der Auswertebereich an beiden Enden beschnitten wird.</p>
-<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">&quot;reject&quot;</code> (Standard) — <b>verwirft</b> an beiden Enden <code style="color:#22d3bf">ceil(0.75 λc/pitch)</code> Abtastwerte. Die Ausgabe ist ein kleineres Array als die Eingabe. Der verworfene Bereich ist &quot;nicht gemessen&quot;, daher ist dies die einzige Option ohne Lüge.</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">&quot;reject&quot;</code> (Standard) — kürzt jede Achse an beiden Enden um die <b>Summe</b> der Radien der angewandten Kerne. Die Ausgabe ist ein kleineres Array als die Eingabe. Der verworfene Bereich ist &quot;nicht gemessen&quot;, daher ist dies die einzige Option ohne Lüge.</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">&quot;mirror&quot;</code> — setzt spiegelbildlich fort und gibt dieselbe Form zurück. Nimmt an, dass die Fläche an den Rändern eine gerade Funktion ist.</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">&quot;wrap&quot;</code> — zyklische Faltung (wie FFT). Nimmt an, dass auf das linke Ende das rechte Ende folgt.</p>
 <p><b>Gemessen</b> (★ die folgende Tabelle wurde mit der Kappung <code style="color:#22d3bf">±λc/2</code> gemessen, vor dem 2026-10-18. Nach der Erweiterung des Kerns auf <code style="color:#22d3bf">±0.75 λc</code></p>

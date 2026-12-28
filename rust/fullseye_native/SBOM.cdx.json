@@ -5,10 +5,10 @@
   "metadata": {
     "component": {
       "type": "library",
-      "bom-ref": "pkg:cargo/fullseye_native@1.3.9",
+      "bom-ref": "pkg:cargo/fullseye_native@1.3.10",
       "name": "fullseye_native",
-      "version": "1.3.9",
-      "purl": "pkg:cargo/fullseye_native@1.3.9"
+      "version": "1.3.10",
+      "purl": "pkg:cargo/fullseye_native@1.3.10"
     }
   },
   "components": [
@@ -112,10 +112,10 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:cargo/fullseye_native@1.3.9",
+      "bom-ref": "pkg:cargo/fullseye_native@1.3.10",
       "name": "fullseye_native",
-      "version": "1.3.9",
-      "purl": "pkg:cargo/fullseye_native@1.3.9",
+      "version": "1.3.10",
+      "purl": "pkg:cargo/fullseye_native@1.3.10",
       "licenses": [
         {
           "license": {
@@ -509,7 +509,7 @@
       "dependsOn": []
     },
     {
-      "ref": "pkg:cargo/fullseye_native@1.3.9",
+      "ref": "pkg:cargo/fullseye_native@1.3.10",
       "dependsOn": [
         "pkg:cargo/fullseye_kernels@1.3.5",
         "pkg:cargo/numpy@0.30.0",

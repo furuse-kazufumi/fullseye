@@ -8,7 +8,7 @@ gpu: 鎖の中だけ(許可リスト)
 examples: [poc_robust_profile_filter, poc_surface_roughness]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.9  # fullseye lib version this note was generated for
+version: 1.3.10  # fullseye lib version this note was generated for
 ---
 
 # surface_filter — ROUGHNESS `prepare` op
@@ -41,7 +41,8 @@ version: 1.3.9  # fullseye lib version this note was generated for
   畳み込みはカーネル半径(``GAUSS_TRUNCATE·λc`` = 0.75 λc、4 σ)のぶん、端で「無い所の
   データ」を要る。規格(ISO 16610-28)は評価領域を両端から削ることを前提にする。
 
-  * ``"reject"``(既定)—— 両端 ``ceil(0.75 λc/pitch)`` 標本を**捨てる**。
+  * ``"reject"``(既定)—— 各軸で、使った核の半径の**和**だけ両端を削る。
+    The crop on each axis is the sum of the radii of the applied kernels.
     出力は入力より小さい配列になる。捨てた領域は「測っていない」ので、
     これが唯一嘘のない選択肢。
   * ``"mirror"`` —— 鏡像で延長して同じ形を返す。端では面が偶関数だと仮定する。

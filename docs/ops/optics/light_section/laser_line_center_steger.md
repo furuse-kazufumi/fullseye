@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_light_section_step_weld_floor]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.9  # fullseye lib version this note was generated for
+version: 1.3.10  # fullseye lib version this note was generated for
 ---
 
 # laser_line_center_steger — OPTICS `light_section` op
@@ -49,6 +49,8 @@ points were valid with errors of up to 1.43 px (σ_line 2, sigma 3, true row 2.2
 first fix that looked at the estimated normal still let a 45° line through with 0.88 px (the
 border had turned its normal from 0.71 to 0.43). A horizontal line therefore loses its first and
 last ``3·sigma`` columns too; render or crop a margin when every column is needed.
+列ピークが下限に届かない暗帯を微分核がまたぐときも無効。
+Centres whose derivative kernel overlaps a below-threshold column are invalid.
 
 ## ファミリ共通の入力契約(fail-closed)
 

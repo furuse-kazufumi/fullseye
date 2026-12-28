@@ -8,7 +8,7 @@ gpu: なし
 examples: [duct_flow_wear]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.9  # fullseye lib version this note was generated for
+version: 1.3.10  # fullseye lib version this note was generated for
 ---
 
 # duct_flow — DRIVE `duct_flow` op
@@ -25,6 +25,8 @@ Slow flow along a straight duct or groove of any cross-section: the flow rate fo
 
 ``section`` (H, W): the cross-section as a picture, True (1, 255) = fluid. ``outline``: instead of it, or with it for the size of the
 picture, the walls as closed curves of (row, col) points in pixels, bodies in the flow included, or what ``threshold_sub_pix`` returns; more exact.
+Pass complete outlines. A plain point array can imply a closing edge even when part of the wall is missing.
+壁が一周見えている輪郭を渡す。点の配列では、壁の一部が欠けていても両端を結ぶ辺が補われることがある。
 ``pixel_size_m``: the size of a pixel in metres (0.02 mm = 2e-5). ``viscosity_pa_s``: the dynamic viscosity (water 1.0e-3, air 1.8e-5,
 oil 0.01 to 1). Give either ``pressure_gradient_pa_m`` (pressure drop per metre of duct, 1 bar over 2 m = 5e4) or ``flow_rate_m3_s``
 (1 l/min = 1.667e-5); the other one comes out. ``density_kg_m3``: water 1000, air 1.2, oil 900; needed for the Reynolds number.

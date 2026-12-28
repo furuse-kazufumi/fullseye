@@ -20,7 +20,7 @@
 <p>★ 端の扱い(<code style="color:#22d3bf">end_effect</code>)—— ここがこの op を書いた理由</p>
 <p>畳み込みはカーネル半径(<code style="color:#22d3bf">GAUSS_TRUNCATE·λc</code> = 0.75 λc、4 σ)のぶん、端で「無い所の</p>
 <p>データ」を要る。規格(ISO 16610-28)は評価領域を両端から削ることを前提にする。</p>
-<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">&quot;reject&quot;</code>(既定)—— 両端 <code style="color:#22d3bf">ceil(0.75 λc/pitch)</code> 標本を<b>捨てる</b>。出力は入力より小さい配列になる。捨てた領域は「測っていない」ので、これが唯一嘘のない選択肢。</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">&quot;reject&quot;</code>(既定)—— 各軸で、使った核の半径の<b>和</b>だけ両端を削る。The crop on each axis is the sum of the radii of the applied kernels. 出力は入力より小さい配列になる。捨てた領域は「測っていない」ので、これが唯一嘘のない選択肢。</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">&quot;mirror&quot;</code> —— 鏡像で延長して同じ形を返す。端では面が偶関数だと仮定する。</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">&quot;wrap&quot;</code> —— 循環畳み込み(FFT と同じ)。左端の続きが右端だと仮定する。</p>
 <p><b>実測</b>(★次の表は打ち切りが <code style="color:#22d3bf">±λc/2</code> だった 2026-10-18 以前の測定。核を <code style="color:#22d3bf">±0.75 λc</code> に</p>

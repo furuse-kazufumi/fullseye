@@ -14,5 +14,6 @@ def test_obb_of_two_points_is_a_segment(centre, delta):
     np.testing.assert_allclose(box["center"], centre, rtol=0, atol=0)
     np.testing.assert_allclose(box["extents"], [np.linalg.norm(delta), 0, 0], rtol=1e-15, atol=0)
     np.testing.assert_allclose(box["axes"].T @ box["axes"], np.eye(3), atol=1e-15)
+    assert len(points) == 2
     for point in points:
         assert np.count_nonzero(np.linalg.norm(box["corners"] - point, axis=1) < 1e-12) == 4

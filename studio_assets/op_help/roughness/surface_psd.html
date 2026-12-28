@@ -8,7 +8,8 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p>高さ場のパワースペクトル密度。<code style="color:#22d3bf">(q, C)</code> を返す。<b>規約を引数で明示する。</b></p>
 <p>引数</p>
-<p>z       高さ場(平均は内部で引く。DC ビンは返さない)。</p>
+<p>z       高さ場(平均を引き、FFT 原点だけを除いて環平均)。</p>
+<p>Subtract the mean and exclude only the FFT origin before binning.</p>
 <p>dx, dy  標本間隔。<code style="color:#22d3bf">dy=None</code> は正方画素。</p>
 <p>kind    <code style="color:#22d3bf">&quot;areal&quot;</code> … 2 次元 PSD <code style="color:#22d3bf">C_2D(q)</code> の環平均。</p>
 <p><code style="color:#22d3bf">&quot;radial&quot;</code> … 1 次元動径 PSD <code style="color:#22d3bf">C_1D(q) = 2π q C_2D(q)</code>。</p>

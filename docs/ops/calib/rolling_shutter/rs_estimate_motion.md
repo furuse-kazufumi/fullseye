@@ -8,7 +8,7 @@ gpu: なし
 examples: []
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.9  # fullseye lib version this note was generated for
+version: 1.3.10  # fullseye lib version this note was generated for
 ---
 
 # rs_estimate_motion — CALIB `rolling_shutter` op
@@ -32,8 +32,10 @@ one is true cannot be told from the two pictures), ``blocks_apart`` (patches of 
 by phase correlation and the motion is fitted with the time at which each row was read, over and over with
 the second picture resampled along the motion found, the last passes from the slopes of the picture. In colour
 pictures each block is matched in one mix of the channels: where its edges are strongest, or, if that shows stripes
-only, in the two strongest colour directions together (a colour with less than a tenth of the contrast is not used). A turn of up to about 20
-degrees between the pictures is found, more is refused. The motion carries a standard deviation
+only, in the two strongest colour directions together (a colour with less than a tenth of the contrast is not used).
+The estimator recovered turns around 20 degrees in a synthetic benchmark. Larger turns can succeed or be refused,
+depending on the images. 合成画像の試験では約 20 度の回転を推定できた。それ以上では画像によって成功する場合と拒否される場合がある。
+The motion carries a standard deviation
 (``velocity_sd_px_s``, ``omega_sd_deg_s``) from the scatter of the blocks; :func:`rs_correct` turns it into
 ``position_error_px``. It covers the scatter of the blocks kept, not a wrong *line_time_s* or a motion of another kind.
 

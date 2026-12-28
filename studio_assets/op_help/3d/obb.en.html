@@ -10,6 +10,7 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">points</code>: anything other than (N,3) raises <code style="color:#22d3bf">ValueError</code>, and fewer than 2 points also give <code style="color:#22d3bf">ValueError</code>.</p>
 <p style="margin:2px 0 2px 12px">• PCA principal axes do not guarantee the &quot;minimum-volume box&quot; (they only follow the point distribution). The signs of the principal axes are decided by the arbitrariness of the SVD, and when the point distribution is nearly isotropic (singular values degenerate), the axis directions become unstable.</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">extents</code> are half-widths, so the edge lengths are <code style="color:#22d3bf">2 * extents</code>. The unit is the coordinate unit.</p>
+<p style="margin:2px 0 2px 12px">• Two points give a segment with zero transverse half-widths.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Background guides (the physics and conventions behind this op)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:blender_interop">blender_interop</a> — Using Blender alongside — build the shape, measure it with fullseye (pitfalls: axes, units, ground truth)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

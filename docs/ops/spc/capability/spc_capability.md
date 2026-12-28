@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_spc]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.9  # fullseye lib version this note was generated for
+version: 1.3.10  # fullseye lib version this note was generated for
 ---
 
 # spc_capability — SPC `capability` op
@@ -57,6 +57,8 @@ limits and midpoint. ``Cpk <= Cp`` always, with equality exactly when the
 process is centred (``mu`` at the spec midpoint) — pinned in the tests.
 ``pp`` and ``ppk`` are None when all measurements are equal and *sigma* is given.
 Measurements that differ only by the rounding of the arithmetic (16 steps of a double) count as equal.
+Near a specification limit, average the signed distances before rounding the reported mean.
+規格限界の近くでは、平均の丸め前に符号付きの距離を平均する。
 
 **Raises** ``ValueError``: a non-1-D / empty *signal*, fewer than two points
 (no spread to estimate), ``lsl >= usl``, no limit at all, non-finite limits, a non-positive

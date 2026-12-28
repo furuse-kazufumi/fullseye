@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: [poc_surface_roughness]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.9  # fullseye lib version this note was generated for
+version: 1.3.10  # fullseye lib version this note was generated for
 ---
 
 # surface_psd — ROUGHNESS `measure` op
@@ -24,7 +24,8 @@ version: 1.3.9  # fullseye lib version this note was generated for
 高さ場のパワースペクトル密度。``(q, C)`` を返す。**規約を引数で明示する。**
 
 引数
-  z       高さ場(平均は内部で引く。DC ビンは返さない)。
+  z       高さ場(平均を引き、FFT 原点だけを除いて環平均)。
+          Subtract the mean and exclude only the FFT origin before binning.
   dx, dy  標本間隔。``dy=None`` は正方画素。
   kind    ``"areal"`` … 2 次元 PSD ``C_2D(q)`` の環平均。
           ``"radial"`` … 1 次元動径 PSD ``C_1D(q) = 2π q C_2D(q)``。

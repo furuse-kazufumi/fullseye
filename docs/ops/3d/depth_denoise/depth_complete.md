@@ -8,7 +8,7 @@ gpu: なし
 examples: [cup_label_and_depth_holes]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.9  # fullseye lib version this note was generated for
+version: 1.3.10  # fullseye lib version this note was generated for
 ---
 
 # depth_complete — 3D `depth_denoise` op
@@ -20,6 +20,9 @@ version: 1.3.9  # fullseye lib version this note was generated for
 ## 使い方
 
 Fill holes in a depth image (mm) with an uncertainty per pixel; judge sizes and grasps on flag == 0 (measured) only.
+
+For sizes and grasps, also reject or review measured pixels marked ``stray``. Exclude filled and unknown pixels
+from direct measurements. 寸法計測や把持の判断では、実測画素のうち ``stray`` は除外または確認し、補間画素と不明画素は計測から外す。
 
 ``depth``: (H, W) in mm; NaN, inf and, if given, the value ``invalid`` (e.g. 0) are holes. ``image``: an
 optional (H, W) or (H, W, C) image aligned with the depth to within ``align_px`` pixels (whole number), used where

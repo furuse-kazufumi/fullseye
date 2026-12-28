@@ -9,7 +9,7 @@
 <p>로버스트 가우스 회귀 필터(단면): 이상값과 흠집에 끌려가지 않는 평균선과 거칠기.</p>
 <p>&gt; 아래 상세 설명은 원문입니다 —— 요약과 제목은 번역되어 있습니다.</p>
 <p>ガウス重みの局所回帰(次数 <code style="color:#22d3bf">order</code>)に Tukey の biweight を掛けて反復する。普通のガウスフィルタは深い溝や突起にそのまま引きずられ、平均線が傷の側へ凹む。この op は傷の部分の重みを下げる(<code style="color:#22d3bf">|r| ≥ c·median|r|</code> で 0)ので、平均線は傷を無視する。</p>
-<p>戻り値は <code style="color:#22d3bf">(roughness, mean_line, info)</code>。<code style="color:#22d3bf">roughness = z - mean_line</code>。端は <b>削らず</b> 全長を返す(窓に入るデータだけで回帰するので、ガウス平均と違って端でも偏らない。端の信頼度が気になるなら両端 <code style="color:#22d3bf">λc/2</code> を捨てる)。<code style="color:#22d3bf">info</code> は反復回数・収束・重みの要約。</p>
+<p>定数の断面の平均線は入力と厳密に一致する。 / A constant profile has an exact constant mean line. 戻り値は <code style="color:#22d3bf">(roughness, mean_line, info)</code>。<code style="color:#22d3bf">roughness = z - mean_line</code>。端は <b>削らず</b> 全長を返す(窓に入るデータだけで回帰するので、ガウス平均と違って端でも偏らない。端の信頼度が気になるなら両端 <code style="color:#22d3bf">λc/2</code> を捨てる)。<code style="color:#22d3bf">info</code> は反復回数・収束・重みの要約。</p>
 <p>引数</p>
 <p>z          断面 <code style="color:#22d3bf">z[i]</code>(1 次元、有限値のみ)。</p>
 <p>dx         標本間隔。</p>

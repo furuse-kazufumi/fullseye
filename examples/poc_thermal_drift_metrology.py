@@ -547,7 +547,9 @@ def section8_tool_gaps():
     #     1.3.8 の bos_density_from_temperature(空気の温度と密度)と drift_*(検査の点数が日とともに動くこと)、1.3.9 の good_shape_drift(良品の形が動くこと)も、
     #     語が当たるだけでカメラの K の熱モデルではない。
     known = {"thermo_optic_coefficient", "lockin_thermal_wave", "bos_density_from_temperature",
-             "drift_baseline", "drift_monitor", "drift_audit_check", "good_shape_drift"}
+             "drift_baseline", "drift_monitor", "drift_audit_check"}
+    if hasattr(fs.ledger, "good_shape_drift"):
+        known.add(fs.ledger.good_shape_drift.__name__)
     for kw in ("thermal", "temperature", "thermo", "drift"):
         hit = [n for n in allnames if kw in n.lower() and n not in known]
         assert not hit, (kw, hit)

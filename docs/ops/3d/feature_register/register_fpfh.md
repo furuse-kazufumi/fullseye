@@ -8,7 +8,7 @@ gpu: なし
 examples: [feature_register]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.9  # fullseye lib version this note was generated for
+version: 1.3.10  # fullseye lib version this note was generated for
 ---
 
 # register_fpfh — 3D `feature_register` op
@@ -56,8 +56,11 @@ FPFH 記述子 + RANSAC で **初期推定なし** の剛体位置合わせ (R,t
 返り値:
     R (3,3) torch.Tensor(device 上), t (3,) torch.Tensor,
     info dict: {"n_corr"(対応数), "inliers"(インライア数), "inlier_ratio",
-                "fitness"(全点フィットネス=restart 選択の指標), "rmse"(インライア RMSE),
-                "inlier_thr", "src_corr","dst_corr"(対応 index)}。
+                "fitness"(最終姿勢での検証標本の適合率), "rmse"(インライア RMSE),
+                "inlier_thr", "src_corr","dst_corr"(対応 index), "fpfh_bin_convention"}。
+    Fitness is measured at the returned fit on the same source sample used for RANSAC scoring.
+    The convention identifies the theta endpoint and rounded-zero bin rules.
+    ビン規約は θ の端点と丸め幅内のゼロの扱いを示す。
 
 注意(honest): FPFH は coarse registration であり、独立サンプリング+ノイズ+部分重なり
 の難条件では回転誤差が数度残る(実測: 62°回転・重なり~64%・ノイズ0.5×解像度で

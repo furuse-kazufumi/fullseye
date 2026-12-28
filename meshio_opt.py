@@ -290,6 +290,15 @@ def _gltf_raw_document(path: str, src: str):
                 raw_json = stream.read(chunk_length)
                 if len(raw_json) != chunk_length:
                     raise ValueError("truncated GLB JSON chunk")
+                # The decoder keeps the last JSON chunk, so a second one would escape every check of the first.
+                # 復号側は最後の JSON の塊を使うので、2 つ目があると最初の塊の検査が効かない。
+                position = 20 + chunk_length
+                while position + 8 <= total_length:
+                    stream.seek(position)
+                    chunk_length, chunk_type = struct.unpack("<I4s", stream.read(8))
+                    if chunk_type == b"JSON":
+                        raise ValueError("a GLB file must hold exactly one JSON chunk")
+                    position += 8 + chunk_length
         document = json.loads(raw_json)
     except (OSError, UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
         raise ValueError("%s: not a valid glTF/GLB JSON declaration (%s)" % (src, exc)) from None

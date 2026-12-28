@@ -8,7 +8,7 @@ gpu: なし
 examples: [hull_bounds]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.9  # fullseye lib version this note was generated for
+version: 1.3.10  # fullseye lib version this note was generated for
 ---
 
 # obb — 3D `bounds` op
@@ -34,6 +34,7 @@ object's size and grasp width once it has been segmented out.
 - PCA の主軸は「最小体積の箱」を保証しない(点の分布に沿うだけ)。主軸の符号は SVD の任意性で
   決まり、点の分布が等方に近い(特異値が縮退する)と軸の向きは不安定になる。
 - ``extents`` は半幅なので辺長は ``2 * extents``。単位は座標の単位。
+- 2 点の箱は線分。 / Two points give a segment with zero transverse half-widths.
 
 ## 背景知識ガイド(この op の手前にある物理・規約)
 

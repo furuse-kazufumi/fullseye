@@ -5,10 +5,10 @@ category: good_shape
 in: any
 out: table
 gpu: なし
-examples: [good_shape_from_pictures]
+examples: [good_shape_drift, good_shape_from_pictures]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.9  # fullseye lib version this note was generated for
+version: 1.3.10  # fullseye lib version this note was generated for
 ---
 
 # good_shape_model — SPC `good_shape` op
@@ -40,6 +40,7 @@ Returns a table: ``mean``, ``components``, ``variance``, ``n_components``, ``poi
 
 ## 実行できる例(この op を実際に呼ぶ検証済みサンプル)
 
+- [good_shape_drift](../../../../examples/good_shape_drift.py) — `py -3.11 examples/good_shape_drift.py`
 - [good_shape_from_pictures](../../../../examples/good_shape_from_pictures.py) — `py -3.11 examples/good_shape_from_pictures.py`
 
 ## 型が繋がる次の op(`table` を入力に取れる)

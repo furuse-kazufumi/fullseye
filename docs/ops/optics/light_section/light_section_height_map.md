@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_light_section_step_weld_floor]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.9  # fullseye lib version this note was generated for
+version: 1.3.10  # fullseye lib version this note was generated for
 ---
 
 # light_section_height_map — OPTICS `light_section` op
@@ -27,6 +27,7 @@ Height map over (frame, image column) from a scan (``depth``; NaN = not measured
 
 Heights are the signed distance to ``reference_plane`` = ``(normal, d)`` in the rig's frame
 (``None`` = world ``Z = 0`` for a posed rig). Columns without a valid centre are NaN.
+暗いフレームは行全体が NaN。 / Dark frames leave an entire row of NaNs.
 ★The grid is (frame, image column), not uniform in world X; resample the points of
 :func:`light_section_scan` when a metric grid is needed.
 

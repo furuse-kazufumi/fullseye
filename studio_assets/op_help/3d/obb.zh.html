@@ -10,6 +10,7 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">points</code>：(N,3) 以外抛出 <code style="color:#22d3bf">ValueError</code>，少于 2 个点也抛出 <code style="color:#22d3bf">ValueError</code>。</p>
 <p style="margin:2px 0 2px 12px">• PCA 主轴不保证是“最小体积的盒子”（只是沿着点的分布）。主轴的符号由 SVD 的任意性决定，点的分布接近各向同性（奇异值退化）时轴的方向会不稳定。</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">extents</code> 是半宽，因此边长为 <code style="color:#22d3bf">2 * extents</code>。单位为坐标单位。</p>
+<p style="margin:2px 0 2px 12px">• 2 个点的盒子是线段，横向半宽为 0。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">背景知识指南(该算子背后的物理与约定)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:blender_interop">blender_interop</a> — 与 Blender 配合使用 —— 在 Blender 中建形、用 fullseye 测量(坐标轴、单位、真值数据的陷阱)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>

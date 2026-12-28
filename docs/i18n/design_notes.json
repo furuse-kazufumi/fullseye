@@ -281,12 +281,12 @@
    "ko": "★ 여기서 한 번 assert 를 뺐다: 위 표의 rms(1 회 합성·고립성 8 개)에서 양호 6 장 0.306 % vs 양호 12 장 0.324 % = **0.947 배**가 나왔다. 이론 1.414 의 반증이 아니라, 그 rms 가 \"별마다의 계통 편차\"와 \"잡음\"을 더한 것이고, 표본 8 개로는 잡음만을 뽑아낼 수 없다는 의미였다. 단계 1 과 마찬가지로 **반복을 쌓아 별마다의 평균을 빼면** 비로소 잡음만 남는다.",
    "de": "★ Hier haben wir einmal ein assert weggelassen: Die rms in der Tabelle oben (ein Stack, 8 isolierte Sterne) ergab gut-6-Bilder 0.306 % vs gut-12-Bilder 0.324 % = **0.947-fach**. Dies ist keine Widerlegung des theoretischen 1.414 — es bedeutete, dass jene rms die Summe aus \"systematischem Versatz pro Stern\" und \"Rauschen\" war und man mit 8 Stichproben das Rauschen nicht allein herausziehen kann. Wie in Stufe 1 bleibt erst, wenn man **Iterationen aufsummiert und den Mittelwert pro Stern abzieht**, das Rauschen allein übrig."
   },
-  "(d) ★measure_pos のエッジ本数が sigma に**非単調**に依存する。": {
-   "en": "(d) ★The edge count of measure_pos depends **non-monotonically** on sigma.",
-   "zh": "(d) ★measure_pos 的边缘数量对 sigma **非单调**依赖。",
-   "tw": "(d) ★measure_pos 的邊緣數量對 sigma **非單調**依賴。",
-   "ko": "(d) ★measure_pos 의 에지 개수가 sigma 에 **비단조**로 의존한다.",
-   "de": "(d) ★Die Kantenanzahl von measure_pos hängt **nichtmonoton** von sigma ab."
+  "(d) ★measure_pos のエッジ本数は 1.3.8 まで sigma に**非単調**に依存した。1.3.9 で直った。": {
+   "en": "(d) ★Up to 1.3.8 the edge count of measure_pos depended **non-monotonically** on sigma. Fixed in 1.3.9.",
+   "zh": "(d) ★在 1.3.8 及之前,measure_pos 的边缘数量对 sigma **非单调**依赖。1.3.9 已修正。",
+   "tw": "(d) ★在 1.3.8 及之前,measure_pos 的邊緣數量對 sigma **非單調**依賴。1.3.9 已修正。",
+   "ko": "(d) ★1.3.8 까지 measure_pos 의 에지 개수가 sigma 에 **비단조**로 의존했다. 1.3.9 에서 고쳤다.",
+   "de": "(d) ★Bis 1.3.8 hing die Kantenanzahl von measure_pos **nichtmonoton** von sigma ab. In 1.3.9 behoben."
   },
   "★``sdf_offset`` は**スカラのみ**なので、場でずらすには格子を歪めて評価する。": {
    "en": "★``sdf_offset`` is **scalar only**, so to offset it as a field we warp the grid and evaluate.",

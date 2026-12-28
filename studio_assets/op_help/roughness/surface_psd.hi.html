@@ -8,7 +8,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>height field का power spectral density। <code style="color:#22d3bf">(q, C)</code> लौटाता है। <b>परिपाटी argument से स्पष्ट की जाती है</b>।</p>
 <p>Arguments</p>
-<p>z       Height field (mean अंदर घटाया जाता है; DC bin नहीं लौटाया जाता)।</p>
+<p>z       ऊँचाई का क्षेत्र (औसत घटाया जाता है; रेडियल औसत से केवल FFT का मूल बिंदु बाहर रहता है)।</p>
 <p>dx, dy  Sample spacing। <code style="color:#22d3bf">dy=None</code> का अर्थ square pixels।</p>
 <p>kind    <code style="color:#22d3bf">&quot;areal&quot;</code> ... 2-D PSD <code style="color:#22d3bf">C_2D(q)</code> का ring average।</p>
 <p><code style="color:#22d3bf">&quot;radial&quot;</code> ... 1-D radial PSD <code style="color:#22d3bf">C_1D(q) = 2π q C_2D(q)</code>।</p>

@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_robust_profile_filter]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.9  # fullseye lib version this note was generated for
+version: 1.3.10  # fullseye lib version this note was generated for
 ---
 
 # robust_spline_profile — ROUGHNESS `prepare` op
@@ -32,6 +32,7 @@ version: 1.3.9  # fullseye lib version this note was generated for
 ``H(λ) = 1 / (1 + (sin(π dx/λ) / sin(π dx/λc))⁴)`` になり、``λ = λc`` でちょうど 50 %
 (閉形式)。``dx/λ`` が小さい極限では ``1/(1+(λc/λ)⁴)``(張力 0 の三次スプラインフィルタの形)。
 
+定数の断面の平均線は入力と厳密に一致する。 / A constant profile has an exact constant mean line.
 戻り値は ``(roughness, mean_line, info)``。引数と fail-closed は ``robust_gaussian_profile``
 と同じ(``order`` / ``truncate`` は無い)。重みを持つデータが 2 点未満なら拒否する。
 

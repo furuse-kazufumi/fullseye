@@ -8,7 +8,7 @@ gpu: なし
 examples: [example_robust_profile_filter, poc_robust_profile_filter]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.9  # fullseye lib version this note was generated for
+version: 1.3.10  # fullseye lib version this note was generated for
 ---
 
 # robust_gaussian_profile — ROUGHNESS `prepare` op
@@ -27,6 +27,7 @@ version: 1.3.9  # fullseye lib version this note was generated for
 ガウスフィルタは深い溝や突起にそのまま引きずられ、平均線が傷の側へ凹む。この op は
 傷の部分の重みを下げる(``|r| ≥ c·median|r|`` で 0)ので、平均線は傷を無視する。
 
+定数の断面の平均線は入力と厳密に一致する。 / A constant profile has an exact constant mean line.
 戻り値は ``(roughness, mean_line, info)``。``roughness = z - mean_line``。端は **削らず**
 全長を返す(窓に入るデータだけで回帰するので、ガウス平均と違って端でも偏らない。
 端の信頼度が気になるなら両端 ``λc/2`` を捨てる)。``info`` は反復回数・収束・重みの要約。

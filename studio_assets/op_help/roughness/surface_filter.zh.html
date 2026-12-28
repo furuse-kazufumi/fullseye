@@ -20,7 +20,7 @@
 <p>★ 端部处理（<code style="color:#22d3bf">end_effect</code>）—— 这正是编写此 op 的理由</p>
 <p>卷积在端部需要核半径（<code style="color:#22d3bf">GAUSS_TRUNCATE·λc</code> = 0.75 λc，4 σ）范围内“不存在之处的数据”。</p>
 <p>标准（ISO 16610-28）以评定区域两端各被削去一段为前提。</p>
-<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">&quot;reject&quot;</code>（默认）—— <b>舍弃</b>两端各 <code style="color:#22d3bf">ceil(0.75 λc/pitch)</code> 个样本。输出是比输入小的数组。被舍弃的区域“没有测量”，所以这是唯一不说谎的选项。</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">&quot;reject&quot;</code> （默认）—— 在每个轴的两端只削去所用各核半径之<b>和</b>。输出是比输入小的数组。被舍弃的区域“没有测量”，所以这是唯一不说谎的选项。</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">&quot;mirror&quot;</code> —— 以镜像延拓并返回相同形状。假定面在端部是偶函数。</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">&quot;wrap&quot;</code> —— 循环卷积（与 FFT 相同）。假定左端的延续就是右端。</p>
 <p><b>实测</b>（★下表是截断为 <code style="color:#22d3bf">±λc/2</code> 的 2026-10-18 之前的测量。把核放宽到 <code style="color:#22d3bf">±0.75 λc</code> 后，</p>

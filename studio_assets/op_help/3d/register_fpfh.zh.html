@@ -33,10 +33,10 @@
 <p>返回值：</p>
 <p>R (3,3) torch.Tensor(在设备上), t(3,) torch.Tensor,</p>
 <p>信息字典：{“n_corr”（对应数），“inliers”（内点数），“inlier_ratio”，</p>
-<p>“适应度”（全点适应度=重启选择指数），“rmse”（内值RMSE），</p>
-<p>“inlier_thr”，“src_corr”，“dst_corr”（相应索引）}。</p>
+<p>&quot;fitness&quot; (返回姿态下检验样本的适合率), &quot;rmse&quot; (内点 RMSE),</p>
+<p>&quot;inlier_thr&quot;, &quot;src_corr&quot;, &quot;dst_corr&quot; (对应索引), &quot;fpfh_bin_convention&quot;}.</p>
 <p>注（诚实）：FPFH是粗配准，独立采样+噪声+部分重叠在困难条件下，仍会存在几度的旋转误差（实测：旋转62°，重叠~64%，噪声0.5×分辨率）RANSAC 后中值~4.4°，~90% &lt;8°，剩余~10% 接近 8-9°。使用 ICP 拧紧时为 100% &lt;8°，中值~0.5°）。当噪声变得等于或高于点间距（分辨率）时，法线和角特征变为</p>
-<p>塌陷的描述符失去了判别力（实测：当噪声≥1.0×分辨率时成功率下降）。 RANSAC是随机选择因此，实际操作中，建议重启几次，取最大结果info[“fitness”]。</p>
+<p>塌陷的描述符失去了判别力（实测：当噪声≥1.0×分辨率时成功率下降）。 RANSAC是随机选择因此，实际操作中，建议重启几次，取最大结果info[“fitness”]。fitness 在返回的姿态下、用 RANSAC 评分的同一批源点样本测量。bin 约定说明 θ 端点和舍入误差内的零如何归入 bin。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">背景知识指南(该算子背后的物理与约定)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:blas_threads_and_memory">blas_threads_and_memory</a> — 矩阵分解为何慢 —— BLAS 线程、缓存、内存布局</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>
