@@ -1411,7 +1411,10 @@ def surface_image(surface, light_zenith_deg=75.0, light_azimuth_deg=0.0, view_ze
     # the normals' frame: x along columns, y along rows (down), z up
     light = (math.sin(lz) * math.cos(la), -math.sin(lz) * math.sin(la), math.cos(lz))
     view = (math.sin(vz), 0.0, math.cos(vz))
-    n = terrain.surface_normals(h, cell=um)
+    if surface.get("tileable"):                   # the slope at an edge is towards the pixel on the other side
+        n = terrain.surface_normals(np.pad(h, 1, mode="wrap"), cell=um)[1:-1, 1:-1]
+    else:
+        n = terrain.surface_normals(h, cell=um)
     rough = np.asarray(surface["roughness"], float)
     refl = np.asarray(surface["reflectance"], float)
     diffuse = _num(diffuse, "diffuse", op, 0, 1)

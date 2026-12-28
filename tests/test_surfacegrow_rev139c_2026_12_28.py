@@ -179,3 +179,11 @@ def test_a_drip_goes_on_across_the_edge_of_a_tile():
     x = np.abs(np.arange(128) - at[1])
     x = np.minimum(x, 128 - x)
     assert np.all(np.diff(row[np.argsort(x)]) <= 1e-12)            # falls with the distance the short way round
+
+
+@pytest.mark.parametrize("recipe", ["knurl", "turning", ["hairline", "rust"]])
+def test_the_picture_of_a_tile_is_a_tile(recipe):
+    s = G.grow_surface(recipe, (96, 128), 2.0, 3, tileable=True)
+    rolled = dict(s, **{k: np.roll(s[k], (31, 45), (0, 1)) for k in ("height_um", "reflectance", "roughness", "metal")})
+    a, b = G.surface_image(s), G.surface_image(rolled)
+    assert np.abs(np.roll(a, (31, 45), (0, 1)) - b).max() < 1e-9 * a.max()
