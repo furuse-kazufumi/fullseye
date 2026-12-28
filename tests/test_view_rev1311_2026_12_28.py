@@ -181,3 +181,9 @@ def test_the_lens_actions_are_in_hindi(monkeypatch):
     assert all(lens.tr(t, lens.language()) == h != t for t, h in lens.HINDI.items())
     monkeypatch.setattr(widget, "_language", "en")
     assert lens.tr("Undo", lens.language()) == "Undo" and insets is not None
+
+
+def test_the_first_line_names_the_chart_too(person):  # noqa: F811
+    view.show(PICTURE, "a", kind="chart", place=(0, 0, 620, 480))
+    person.does("[setattr(service.guide, 'claim', lambda: True), setattr(windows[1].pane.model, 'view', 'profile'), windows[1].touched(), QtTest.QTest.qWait(1000)] and None")
+    assert "Choose a part of the line" in person.does("windows[1].telling_words.text()")
