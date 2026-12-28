@@ -305,7 +305,8 @@ Limits: a straight duct, a fluid whose viscosity does not change with the flow, 
 - `save_json` refused a table that holds NaN or infinity, for example a result with parts that were not seen. It is now saved and
   `load_json` gives the same values back; in the file each is `{"$nonfinite": "nan"}` (`"inf"`, `"-inf"`).
   Such a file has envelope version 2, which 1.3.8 and older refuse to read rather than misread. Tables without NaN or infinity are written
-  byte for byte as before. The `.jsonl` report of `inspect_batch` now takes such rows too. A table that has a key `$nonfinite` of its own as well as NaN or infinity is refused.
+  byte for byte as before. The `.jsonl` report of `inspect_batch` now takes such rows too. When a non-finite table contains its own
+  `$nonfinite` key, envelope version 3 escapes the user mapping. Readers that only know versions 1 and 2 refuse it.
 
 ### Fixed: dense patch distances (`patchdist_fit`, `patchdist_score`)
 
