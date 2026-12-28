@@ -15,7 +15,7 @@ Fullseye 是一个可解释的经典/几何视觉 Physical-AI 工具包。本台
 
 _Worked examples 的标题与说明只有日文。本版不假装已翻译，只按 id 列出每个示例、它调用的 op(取自 op 笔记中的示例链接；最多 12 个，其余只给个数)以及运行它的命令。说明见日文版目录 `OP_CATALOG.md`。_
 
-### 2-D 图像/信号/几何(528 例)
+### 2-D 图像/信号/几何(529 例)
 
 **workflow**
 - `show_in_windows` — op: `median`, `otsu`, `show_image` `py -3.11 examples/show_in_windows.py`
@@ -395,6 +395,7 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 - `poc_real_tless_6dof` — op: `axes_frame`, `axes_transform`, `data_to_pixel`, `ellipse`, `grid_lines`, `legend_box`, `plot_series`, `rmse`, `text_box`, `ticks` `py -3.11 examples/poc_real_tless_6dof.py`
 - `poc_real_tum_rgbd_slam` — op:(没有 op 笔记链接到此例) `py -3.11 examples/poc_real_tum_rgbd_slam.py`
 - `poc_print_registration` — op: `fly_hex_lattice`, `fly_vogel_lattice`, `frame_align`, `halftone_moire_period`, `halftone_screen`, `lattice_moire_peak`, `peak_subbin`, `piv_cross_correlate`, `rms` `py -3.11 examples/poc_print_registration.py`
+- `shape_match_deform` — op: `find_deformable_shape_model` `py -3.11 examples/shape_match_deform.py`
 - `poc_part_locate_features` — op: `features_accuracy_table`, `features_match`, `features_orb`, `features_sift`, `identity`, `ransac_homography` `py -3.11 examples/poc_part_locate_features.py`
 - `poc_multimodal_mi_registration` — op: `register_ecc`, `register_image`, `register_mi` `py -3.11 examples/poc_multimodal_mi_registration.py`
 - `poc_sheet_deformation_ffd` — op: `median`, `piv_flow_magnitude`, `register_accuracy_map`, `register_ffd`, `registration_to_flow2d` `py -3.11 examples/poc_sheet_deformation_ffd.py`
@@ -907,9 +908,9 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 
 ## Operators by family(族 → 类别，全部 op)
 
-_共 4058 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`(笔记 = `docs/ops/<族>/<类别>/<op>.md`)。台账族的 op 用 `fs.ledger.<op>` 调用。_
+_共 4059 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`(笔记 = `docs/ops/<族>/<类别>/<op>.md`)。台账族的 op 用 `fs.ledger.<op>` 调用。_
 
-族一览: **2d** 964 · **3d** 423 · **fit** 4 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 787 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
+族一览: **2d** 964 · **3d** 423 · **fit** 4 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 787 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 13 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
 
 ### 2d (964 ops / 49 categories)
 
@@ -5289,13 +5290,14 @@ _共 4058 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `symmetry_difference_map` `image2d × table → image2d` GPU: 无 — 返回相对于估计反射轴或旋转中心的自参考差分图。 · 示例: `poc_symmetry_self_reference_inspection`
 - `symmetry_score` `image2d × table → measurement` GPU: 无 — 以图像动态范围归一化自参考差分，返回到对称状态的距离。 · 示例: `poc_symmetry_self_reference_inspection`
 
-### matchreg (12 ops / 2 categories)
+### matchreg (13 ops / 2 categories)
 
-#### matchreg / featmatch (6)
+#### matchreg / featmatch (7)
 - `features_accuracy_table` `image2d → table` GPU: 无 — 在用已知变换合成的图像对上,按条件以表格返回特征点重复率、匹配精度与单应误差。→ table。 · 示例: `poc_part_locate_features`
 - `features_match` `table × table → table` GPU: 无 — 用最近邻 + 比率检验(+ 互为最近邻)匹配两个特征表。→ table(``kind="feature_matches"``)。 · 示例: `poc_part_locate_features`
 - `features_orb` `image2d → table` GPU: 无 — ORB 特征点与 256 位二值描述子(Rublee et al. 2011)。→ table(``kind="features"``)。 · 示例: `poc_part_locate_features`
 - `features_sift` `image2d → table` GPU: 无 — SIFT 特征点与 128 维描述子(DoG 极值,Lowe 2004)。→ table(``kind="features"``)。 · 示例: `poc_part_locate_features`
+- `find_deformable_shape_model` `table × image2d → table` GPU: 无 — 在形状模型的刚体姿态上加入平滑且有界的法向位移进行匹配。 · 示例: `shape_match_deform`
 - `ransac_fundamental` `table → table` GPU: 无 — 从匹配对稳健地估计基础矩阵 F(``x2ᵀ F x1 = 0``)。→ table(``kind="fundamental"``)。
 - `ransac_homography` `table → table` GPU: 无 — 从匹配对稳健地估计单应矩阵(pts1 → pts2,(x, y) 的齐次坐标)。→ table(``kind="homography"``)。 · 示例: `poc_part_locate_features`
 

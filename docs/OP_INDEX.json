@@ -1,8 +1,8 @@
 {
- "n_ops": 4052,
+ "n_ops": 4053,
  "tiers": {
   "color": 12,
-  "ledger": 3088,
+  "ledger": 3089,
   "nary": 17,
   "registry": 935
  },
@@ -12233,6 +12233,21 @@
     "image2d"
    ],
    "gpu_tier": "suitable"
+  },
+  {
+   "name": "find_deformable_shape_model",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "featmatch",
+   "tier": "ledger",
+   "ledger": "opsmatchreg",
+   "dim": "matchreg",
+   "in_sorts": [
+    "table",
+    "image2d"
+   ],
+   "gpu_tier": "none"
   },
   {
    "name": "find_marks_and_pose",

@@ -106,7 +106,7 @@ lang: zh-Hant
 
 ### 驗證階段
 
-102 項能力依驗證方式分類的數量(`docs/maturity.json`,由 `tools/gen_maturity.py` 從目前的程式碼樹(pyproject 版本 1.3.10)產生;階段定義見 [MATURITY.md](MATURITY.md))。
+102 項能力依驗證方式分類的數量(`docs/maturity.json`,由 `tools/gen_maturity.py` 從目前的程式碼樹(pyproject 版本 1.3.11)產生;階段定義見 [MATURITY.md](MATURITY.md))。
 
 | 階段 | 含義 | 能力 |
 |---|---|---|
@@ -115,7 +115,7 @@ lang: zh-Hant
 | `validated-public-real-data` | 使用公開實測資料的範例在檢查中實際執行 | 9 |
 | `validated-hardware` | 已在實機上驗證(僅在接受外部報告時) | 0 |
 
-537 個範例中,檢查實際執行的有 532 個。
+538 個範例中,檢查實際執行的有 533 個。
 
 ### 各版本的運算子數
 
@@ -564,11 +564,11 @@ lang: zh-Hant
 
 ## 尋找運算子
 
-共有 **4,058 篇運算子說明**(呼叫方式、型別契約、HALCON 對應、參考文獻、來源)與 **73 篇族群指南**。依維度的入口:
+共有 **4,059 篇運算子說明**(呼叫方式、型別契約、HALCON 對應、參考文獻、來源)與 **73 篇族群指南**。依維度的入口:
 
-**實測涵蓋**: 演化運算子 947/947、型別台帳 3088/3088、單行門面 `fullseye.<名稱>` 864/1765 —— **門面側僅涵蓋一半**。
+**實測涵蓋**: 演化運算子 947/947、型別台帳 3089/3089、單行門面 `fullseye.<名稱>` 864/1766 —— **門面側僅涵蓋一半**。
 
-**內容實測**: 4058 篇中，附有可執行範例的 **3961** 篇(97 篇沒有)，用法說明 120 字以上的 **3868** 篇(190 篇僅一行)。結構(呼叫形式、型別、可銜接運算子)4058 篇全有。
+**內容實測**: 4059 篇中，附有可執行範例的 **3962** 篇(97 篇沒有)，用法說明 120 字以上的 **3869** 篇(190 篇僅一行)。結構(呼叫形式、型別、可銜接運算子)4059 篇全有。
 
 | 維度 | 運算子數 | 入口 |
 |---|---:|---|
@@ -613,7 +613,7 @@ lang: zh-Hant
 | `emproof` | 14 | [INDEX](ops/emproof/INDEX.md) · [guide](ops/emproof/guides/emproof.md) |
 | `live4d` | 14 | [INDEX](ops/live4d/INDEX.md) · [guide](ops/live4d/guides/live4d.md) |
 | `colortransport` | 13 | [INDEX](ops/colortransport/INDEX.md) |
-| `matchreg` | 12 | [INDEX](ops/matchreg/INDEX.md) · [guide](ops/matchreg/guides/matching_registration.md) |
+| `matchreg` | 13 | [INDEX](ops/matchreg/INDEX.md) · [guide](ops/matchreg/guides/matching_registration.md) |
 | `profile` | 12 | [INDEX](ops/profile/INDEX.md) · [guide](ops/profile/guides/profile_metrology.md) |
 | `volcolor` | 11 | [INDEX](ops/volcolor/INDEX.md) |
 | `llmcore` | 10 | [INDEX](ops/llmcore/INDEX.md) · [guide](ops/llmcore/guides/llmcore.md) |
@@ -858,7 +858,7 @@ eng = fullseye.FullseyeEngine.load("pipeline.json"); result = eng.run(frame)
 
 ## 文件地圖 — 共 371 篇
 
-完整地圖，確保**沒有任何文件無法從索引到達**(`docs/ops/` 下的 4,058 篇運算子說明與 73 篇族群指南從上面的「尋找運算子」進入; 文章見 [articles/](articles/README.md))。**內文多為日文。**
+完整地圖，確保**沒有任何文件無法從索引到達**(`docs/ops/` 下的 4,059 篇運算子說明與 73 篇族群指南從上面的「尋找運算子」進入; 文章見 [articles/](articles/README.md))。**內文多為日文。**
 
 **Getting started**(13)
 

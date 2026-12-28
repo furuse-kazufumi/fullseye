@@ -20,8 +20,8 @@
 | `required` | 49 |
 | `suitable` | 2259 |
 | `partial` | 683 |
-| `none` | 1061 |
-| **合計** | **4052** |
+| `none` | 1062 |
+| **合計** | **4053** |
 
 ## GPU 対応率
 
@@ -198,6 +198,7 @@
 | appearance | 0 | 6 | 1 | 0 | 7 |
 | decomposition | 0 | 7 | 0 | 0 | 7 |
 | domain | 0 | 7 | 0 | 0 | 7 |
+| featmatch | 0 | 3 | 0 | 4 | 7 |
 | feature_register | 1 | 1 | 5 | 0 | 7 |
 | fiber | 0 | 0 | 2 | 5 | 7 |
 | gsplat | 4 | 0 | 0 | 3 | 7 |
@@ -227,7 +228,6 @@
 | deflectometry | 0 | 4 | 0 | 2 | 6 |
 | detect | 0 | 5 | 0 | 1 | 6 |
 | dynsys | 0 | 2 | 3 | 1 | 6 |
-| featmatch | 0 | 3 | 0 | 3 | 6 |
 | fidelity | 0 | 6 | 0 | 0 | 6 |
 | fpm | 0 | 3 | 0 | 3 | 6 |
 | frame | 0 | 0 | 5 | 1 | 6 |

@@ -8,7 +8,7 @@ gpu: なし
 examples: [arm_carries_bar, arm_picks_box, arm_writes_text, poc_cold_chain_excursion, poc_solar_el_inspection]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.10  # fullseye lib version this note was generated for
+version: 1.3.11  # fullseye lib version this note was generated for
 ---
 
 # quantize — ONED `signal` op

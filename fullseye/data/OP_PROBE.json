@@ -1,4 +1,4 @@
-{"generated_by": "tools/gen_mcp_data.py", "probe": "CPU, a=b=0.5, representative input", "n_ops": 4058, "ops": [
+{"generated_by": "tools/gen_mcp_data.py", "probe": "CPU, a=b=0.5, representative input", "n_ops": 4059, "ops": [
 {"name":"a3_distribution","status":"not_in_registry","in_sort":"points","out_sort":"descriptor","reason":"not executable by fullseye.apply"},
 {"name":"aabb","status":"not_in_registry","in_sort":"points","out_sort":"primitive","reason":"not executable by fullseye.apply"},
 {"name":"abbe_number","status":"not_in_registry","in_sort":null,"out_sort":"table","reason":"not executable by fullseye.apply"},
@@ -1043,6 +1043,7 @@
 {"name":"filtered_backprojection_like","status":"not_in_registry","in_sort":"sinogram × image2d","out_sort":"image","reason":"not executable by fullseye.apply"},
 {"name":"find_caltab","status":"not_in_registry","in_sort":"image","out_sort":"keypoints","reason":"not executable by fullseye.apply"},
 {"name":"find_checkerboard_corners","status":"not_in_registry","in_sort":"image","out_sort":"keypoints","reason":"not executable by fullseye.apply"},
+{"name":"find_deformable_shape_model","status":"not_in_registry","in_sort":"table × image2d","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"find_marks_and_pose","status":"not_in_registry","in_sort":"image","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"find_ncc_models","status":"not_in_registry","in_sort":"table × image2d","out_sort":"table","reason":"not executable by fullseye.apply"},
 {"name":"find_peaks","status":"not_in_registry","in_sort":"signal","out_sort":"indices","reason":"not executable by fullseye.apply"},

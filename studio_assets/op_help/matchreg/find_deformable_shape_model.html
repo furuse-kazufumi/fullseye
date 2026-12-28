@@ -1,0 +1,95 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">find_deformable_shape_model — MATCHREG <code style="color:#22d3bf">featmatch</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>データ種</b>: <code style="color:#22d3bf">table × image2d</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>呼び出し</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.find_deformable_shape_model(model, image, *, angles=None, max_displacement=None, max_slope=0.25, min_score=0.5, min_explained=0.55, max_matches=1, grid_pitch=None, smooth_sigma=None)</code> (実装を直接呼ぶなら <code style="color:#22d3bf">import shapematch; shapematch.find_deformable_shape_model(model, image, *, angles=None, max_displacement=None, max_slope=0.25, min_score=0.5, min_explained=0.55, max_matches=1, grid_pitch=None, smooth_sigma=None)</code>、台帳から引くなら <code style="color:#22d3bf">opsmatchreg.get(&quot;find_deformable_shape_model&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: なし(CPU 参照実装のみ)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
+<p>形状モデルの剛体姿勢に、滑らかで有界の法線変位を加えて照合する。</p>
+<p>Find a shape with bounded local edge motion after a rigid match.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>model : dict</p>
+<p><code style="color:#22d3bf">create_shape_model</code> result with its template, including saved tables.</p>
+<p>テンプレートつきの形状モデル。保存した表も可。</p>
+<p>image : array-like</p>
+<p>Finite 2-D grayscale image in [0, 1]. Fill masked pixels explicitly.</p>
+<p>有限な [0, 1] の濃淡画像。マスクされた画素は明示的な値で埋める。</p>
+<p>angles : sequence of float or None</p>
+<p>Rigid search angles in degrees, counterclockwise like <code style="color:#22d3bf">find_shape_model</code>.</p>
+<p><code style="color:#22d3bf">None</code> searches zero only. / 剛体探索角度（反時計回りの度）。既定は 0 度。</p>
+<p>max_displacement : float or None</p>
+<p>Displacement cap in pixels. The default is 8% of the longest model-edge</p>
+<p>span. An explicit cap is in [0, 64] pixels. Zero disables fitting.</p>
+<p>変位の上限。既定はモデルの縁の最長幅の 8%。明示値は [0, 64] px。0 で変位推定を無効にする。</p>
+<p>max_slope : float</p>
+<p>Limit in [0, 1] on the vector change per pixel between adjacent nodes.</p>
+<p>Zero disables fitting. / 隣接格子点間の変位差の上限 [px/px]。0 で変位推定を無効にする。</p>
+<p>min_score, min_explained : float</p>
+<p>Acceptance thresholds in [0, 1], for average edge agreement and the</p>
+<p>fraction of model points with supporting edges. / 一致度と点の支持率の下限。</p>
+<p>max_matches : int</p>
+<p>Maximum number of distinct parts to return. The default is one.</p>
+<p>返す部品数の上限。既定は一つ。</p>
+<p>grid_pitch, smooth_sigma : float or None</p>
+<p>Target node pitch (at least 1 px) and Gaussian smoothing sigma for</p>
+<p>fitting ([0, 64] px). The defaults are 15% and about 0.5% of the</p>
+<p>longest model-edge span, respectively. The sampling floor for the</p>
+<p>default sigma is 0.65 px.</p>
+<p>格子の目標間隔 (1 px 以上) と変位推定のガウス平滑化 σ ([0, 64] px)。</p>
+<p>既定は最長幅の 15% と約 0.5%。既定の σ は 0.65 px 以上。</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
+<p>dict</p>
+<p><code style="color:#22d3bf">row</code>, <code style="color:#22d3bf">col</code> and <code style="color:#22d3bf">pose_angle</code> give the rigid pose (including any</p>
+<p>taught origin). <code style="color:#22d3bf">angle</code> is the selected search angle. The pose absorbs</p>
+<p>the best rigid motion of the fitted field, weighted by central edge</p>
+<p>support. When translation alone follows the supported warp within half</p>
+<p>a pixel, the fit keeps the search angle and a zero field. <code style="color:#22d3bf">grid_rows</code> and <code style="color:#22d3bf">grid_cols</code></p>
+<p>are increasing template pixel coordinates. Bilinearly interpolate</p>
+<p><code style="color:#22d3bf">displacement[i, j] = (drow, dcol)</code> on those axes and add it in scene</p>
+<p>pixels after applying the rigid pose with <code style="color:#22d3bf">pose_angle</code>.</p>
+<p>With a taught origin, rotate offsets about that origin before adding the</p>
+<p>reported position. Otherwise, rotate about <code style="color:#22d3bf">(shape - 1)/2</code>, subtract</p>
+<p><code style="color:#22d3bf">shape//2</code> in the rotated template canvas and then add the position.</p>
+<p><code style="color:#22d3bf">max_displacement</code> is the largest grid-vector norm. <code style="color:#22d3bf">score</code> and</p>
+<p><code style="color:#22d3bf">explained_fraction</code> verify the residual at the selected search angle.</p>
+<p>Missing, weak or misaligned edges contribute zero.</p>
+<p>A strongly supported rigid match retains its original score and a zero field.</p>
+<p><code style="color:#22d3bf">supported</code> is a boolean array on the displacement grid. A false node</p>
+<p>indicates that its displacement relies on regularization. Interpolating</p>
+<p>through such a node also uses an unsupported estimate.</p>
+<p><code style="color:#22d3bf">visible_ends</code> flags the ends in increasing template coordinates along</p>
+<p>the longest edge span. <code style="color:#22d3bf">partly_seen</code> is true if an end is inferred hidden</p>
+<p>or fewer than 90% of the model points have supporting edges.</p>
+<p><code style="color:#22d3bf">matches</code> contains the distinct parts, best score first. The top-level</p>
+<p>pose and field describe the first match. Suppression uses shared</p>
+<p>supporting scene edges. <code style="color:#22d3bf">ambiguous</code> flags a different search angle</p>
+<p>within 0.02 of the score on the same edges. If <code style="color:#22d3bf">found</code> is false, <code style="color:#22d3bf">matches</code> is empty</p>
+<p>and pose, grids, displacement, <code style="color:#22d3bf">supported</code>, <code style="color:#22d3bf">visible_ends</code> and</p>
+<p>maximum are <code style="color:#22d3bf">None</code>.</p>
+<p><code style="color:#22d3bf">angle</code> は探索角。中心付近の支持を重みとして剛体成分を <code style="color:#22d3bf">row</code>, <code style="color:#22d3bf">col</code>,</p>
+<p><code style="color:#22d3bf">pose_angle</code> に移し、この姿勢に画像座標の残差変位を加える。半画素以内で平行移動が</p>
+<p>一致する場合は探索角と零変位を返す。残差は探索角でも検証する。</p>
+<p><code style="color:#22d3bf">supported</code> が偽の格子点は正則化による推定値。</p>
+<p><code style="color:#22d3bf">visible_ends</code> はモデル長手方向の両端の可視性。端の遮蔽推定または支持率 90% 未満で</p>
+<p><code style="color:#22d3bf">partly_seen</code> が真。<code style="color:#22d3bf">matches</code> は部品ごとに一つでスコア順。先頭が代表姿勢となる。</p>
+<p>同じ画像の縁を説明する別角度とのスコア差が 0.02 以下なら <code style="color:#22d3bf">ambiguous</code> が真。未検出時は候補なし。</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Raises</h4>
+<p>ValueError</p>
+<p>Malformed model, image or settings. / 入力または設定が不正。</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Notes</h4>
+<p>Scale is fixed. Parts differing by one small mark can match the same model. Rigid seeds are ranked after local refinement. Each visible end fifth and each large connected edge component must have at least half its points supported. A weak end is inferred hidden only if little edge evidence is present nearby. A fit at the displacement or slope limit is refused. Edges constrain normal motion. Tangential motion in particular depends on regularization. 倍率は固定。小さな印が一つ違う部品も一致しうる。剛体候補は変位推定後に順位付けする。可視端の各五分の一と大きな連結エッジ成分には半数以上の支持が必要。近傍のエッジが乏しい端は遮蔽と推定する。変位または勾配が上限に達した場合は棄却する。接線方向の変位は特に正則化に依存する。</p>
+<p>Across 60 unbent trials at lengths from 60 to 500 px, all search angles matched the true angles and centre errors were at most those of the rigid matcher. On two 200 px synthetic picture sets, all 24 trials per set and bend at 12 and 16 px matched. All 24 trials per set and bend at 20, 24 and 28 px were refused. These limits describe the tested geometries and visibility. 長さ 60～500 px の無変形 60 件では、全件で探索角が真値に一致し、中心誤差は剛体照合以下。長さ 200 px の合成画像 2 組で、曲げ 12 px と 16 px は各組・各曲げの全 24 件に一致し、20、24、28 px は各組・各曲げの全 24 件を棄却した。検証した形状と可視条件での測定値。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidematchreg:matching_registration">matching_registration ファミリ ガイド</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>
+<p style="margin:2px 0 2px 12px">• サンプルデータ カタログ(DL URL / ライセンス) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。</p>
+<p style="margin:2px 0 2px 12px">• 演算子の来歴・参考文献 — この op 族の元になった研究/手法の出典。</p>
+<p style="margin:2px 0 2px 12px">• アルゴリズムの正典(著者・年)と用途は上記<b>ファミリ使い方ガイド</b>に記載。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">実行できる例(この op を実際に呼ぶ検証済みサンプル)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:shape_match_deform">shape_match_deform</a> — <code style="color:#22d3bf">py -3.11 examples/shape_match_deform.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">型が繋がる次の op(<code style="color:#22d3bf">table</code> を入力に取れる)</h3>
+<p><a style="color:#22d3bf" href="opmatchreg:features_match">features_match</a> · <a style="color:#22d3bf" href="opmatchreg:ransac_homography">ransac_homography</a> · <a style="color:#22d3bf" href="opmatchreg:ransac_fundamental">ransac_fundamental</a> · <a style="color:#22d3bf" href="opmatchreg:registration_to_flow2d">registration_to_flow2d</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同カテゴリ(<code style="color:#22d3bf">featmatch</code>)</h3>
+<p><a style="color:#22d3bf" href="opmatchreg:features_sift">features_sift</a> · <a style="color:#22d3bf" href="opmatchreg:features_orb">features_orb</a> · <a style="color:#22d3bf" href="opmatchreg:features_match">features_match</a> · <a style="color:#22d3bf" href="opmatchreg:ransac_homography">ransac_homography</a> · <a style="color:#22d3bf" href="opmatchreg:ransac_fundamental">ransac_fundamental</a> · <a style="color:#22d3bf" href="opmatchreg:features_accuracy_table">features_accuracy_table</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: shapematch.py — MATCHREG operator registry. この per-op ノートは <code style="color:#22d3bf">tools/opdocs.py md</code> が自動生成(手編集しない)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

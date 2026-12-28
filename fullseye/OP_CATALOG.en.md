@@ -15,7 +15,7 @@ Fullseye is a Physical-AI toolkit for explainable classical / geometric vision. 
 
 _The titles and descriptions of the worked examples are written in Japanese only. Rather than pass them off as translated, this edition lists each example by its id, the ops it calls (from the example links of the op notes; at most 12, the rest as a count) and the command that runs it. The descriptions are in the Japanese catalogue `OP_CATALOG.md`._
 
-### 2-D image / signal / geometry (528 examples)
+### 2-D image / signal / geometry (529 examples)
 
 **workflow**
 - `show_in_windows` — ops: `median`, `otsu`, `show_image` `py -3.11 examples/show_in_windows.py`
@@ -395,6 +395,7 @@ _The titles and descriptions of the worked examples are written in Japanese only
 - `poc_real_tless_6dof` — ops: `axes_frame`, `axes_transform`, `data_to_pixel`, `ellipse`, `grid_lines`, `legend_box`, `plot_series`, `rmse`, `text_box`, `ticks` `py -3.11 examples/poc_real_tless_6dof.py`
 - `poc_real_tum_rgbd_slam` — ops: (not linked from any op note) `py -3.11 examples/poc_real_tum_rgbd_slam.py`
 - `poc_print_registration` — ops: `fly_hex_lattice`, `fly_vogel_lattice`, `frame_align`, `halftone_moire_period`, `halftone_screen`, `lattice_moire_peak`, `peak_subbin`, `piv_cross_correlate`, `rms` `py -3.11 examples/poc_print_registration.py`
+- `shape_match_deform` — ops: `find_deformable_shape_model` `py -3.11 examples/shape_match_deform.py`
 - `poc_part_locate_features` — ops: `features_accuracy_table`, `features_match`, `features_orb`, `features_sift`, `identity`, `ransac_homography` `py -3.11 examples/poc_part_locate_features.py`
 - `poc_multimodal_mi_registration` — ops: `register_ecc`, `register_image`, `register_mi` `py -3.11 examples/poc_multimodal_mi_registration.py`
 - `poc_sheet_deformation_ffd` — ops: `median`, `piv_flow_magnitude`, `register_accuracy_map`, `register_ffd`, `registration_to_flow2d` `py -3.11 examples/poc_sheet_deformation_ffd.py`
@@ -907,9 +908,9 @@ Ops that do not fit the one-image pipeline (two images, point sequences, variabl
 
 ## Operators by family (family → category, all ops)
 
-_4058 ops / 66 families in total. The order and the location of the notes are the same as `docs/ops/INDEX.md` (note = `docs/ops/<family>/<category>/<op>.md`). Ops of the ledger families are called as `fs.ledger.<op>`._
+_4059 ops / 66 families in total. The order and the location of the notes are the same as `docs/ops/INDEX.md` (note = `docs/ops/<family>/<category>/<op>.md`). Ops of the ledger families are called as `fs.ledger.<op>`._
 
-Families: **2d** 964 · **3d** 423 · **fit** 4 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 787 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
+Families: **2d** 964 · **3d** 423 · **fit** 4 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 787 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 13 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
 
 ### 2d (964 ops / 49 categories)
 
@@ -5289,13 +5290,14 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `symmetry_difference_map` `image2d × table → image2d` GPU: none — Returns a self-referenced difference map against an estimated reflection axis or rotation centre. · examples: `poc_symmetry_self_reference_inspection`
 - `symmetry_score` `image2d × table → measurement` GPU: none — Returns distance from symmetry by normalising the self-referenced difference by image dynamic range. · examples: `poc_symmetry_self_reference_inspection`
 
-### matchreg (12 ops / 2 categories)
+### matchreg (13 ops / 2 categories)
 
-#### matchreg / featmatch (6)
+#### matchreg / featmatch (7)
 - `features_accuracy_table` `image2d → table` GPU: none — On pairs synthesised with known transforms, returns keypoint repeatability, matching precision and homography error per condition as a table. → table. · examples: `poc_part_locate_features`
 - `features_match` `table × table → table` GPU: none — Matches two feature tables by nearest neighbour + ratio test (+ mutual nearest neighbour). → table (``kind="feature_matches"``). · examples: `poc_part_locate_features`
 - `features_orb` `image2d → table` GPU: none — ORB keypoints and 256-bit binary descriptors (Rublee et al. 2011). → table (``kind="features"``). · examples: `poc_part_locate_features`
 - `features_sift` `image2d → table` GPU: none — SIFT keypoints and 128-dimensional descriptors (DoG extrema, Lowe 2004). → table (``kind="features"``). · examples: `poc_part_locate_features`
+- `find_deformable_shape_model` `table × image2d → table` GPU: none — Find a shape with bounded local edge motion after a rigid match. · examples: `shape_match_deform`
 - `ransac_fundamental` `table → table` GPU: none — Robustly estimates the fundamental matrix F (``x2ᵀ F x1 = 0``) from matched pairs. → table (``kind="fundamental"``).
 - `ransac_homography` `table → table` GPU: none — Robustly estimates a homography (pts1 → pts2, homogeneous (x, y)) from matched pairs. → table (``kind="homography"``). · examples: `poc_part_locate_features`
 
