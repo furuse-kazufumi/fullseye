@@ -318,7 +318,7 @@ def _edge_lengths(Q, X, d, R):
 
 
 def cylinder_from_edges(edge_lines, K, radius_mm, *, dist=None):
-    """写真に写った円柱(缶・瓶・筒)の左右の縁から、軸の位置と向きを求める。
+    """写真に写った円柱(缶・瓶・筒)の左右の縁から、円柱の軸がどこを通るかを求める。
 
     The cylinder's axis from its two outline edges in the photo -> dict (``axis_point_mm``: the axis point
     nearest the camera, ``axis_dir_mm``: unit direction, ``distance_mm``, ``half_angle_deg``: half the angle the
