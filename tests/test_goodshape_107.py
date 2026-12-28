@@ -74,6 +74,24 @@ def test_size_only_is_told_apart(model):
     assert r2["kind"] == "local"
 
 
+@pytest.mark.parametrize("size", [0.98, 0.995, 1.01, 1.03])
+def test_size_of_a_nearly_round_part_is_told_as_size(size):
+    """Nearly round: turning, one variation and the size look alike. 57 of 60 parts 1 % too large were called local."""
+    rng = np.random.default_rng(31)
+    u = 2 * math.pi * np.arange(M) / M
+    n = np.column_stack([np.cos(u), np.sin(u)])
+    lobes = np.array([0.07 * np.cos(2 * u + 1.0), 0.05 * np.cos(3 * u + 2.0), 0.04 * np.cos(5 * u)])
+
+    def cam():
+        S = (15 + 3 * np.cos(u) + 0.8 * np.cos(2 * u + 0.4) + rng.normal(size=3) @ lobes)[:, None] * n
+        return S + rng.normal(0, 0.01, S.shape)
+
+    m = good_shape_model(np.stack([cam() for _ in range(20)]))
+    rs = [good_shape_inspect(m, cam() * size) for _ in range(12)]
+    assert all(r["verdict"] == "defect" for r in rs) and sum(r["kind"] == "size" for r in rs) >= 10
+    assert all(abs(r["size_ratio"] - size) < 0.002 for r in rs if r["kind"] == "size")
+
+
 def test_sliding_points_do_not_alarm(model):
     rng = np.random.default_rng(4)
     dec = []

@@ -269,6 +269,8 @@ KNOB_SKIP_SLOW = frozenset({
 # for accepted input.  KnobHook ignores rejected variants, so sweeping them cannot
 # establish liveness from output comparison.  Keep this list narrow and reviewed.
 KNOB_EXEMPT = {
+    ("good_shape_inspect", "max_unmeasured"):
+        "acts only where points are NaN; the probe's part is complete (tests/test_goodshape_107.py::test_unmeasured_points)",
     # 1.3.8: each of them changes an answer in the test that is named
     ("arm_free_path", "clearance_m"):
         "decides whether a way exists and how near it passes; the probe has no things in the way (tests/test_knobs_138_2026_12_28.py::test_free_path_limits)",

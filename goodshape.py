@@ -29,7 +29,7 @@ made and measured like the good ones.
 
 Measured for 1 % asked, on other good parts, 9 to 12 models each: Gaussian noise 0.2 to 1.0 % on average for 10 to 200 parts,
 4.5 % with the worst model; noise with outliers (Student, 3 degrees of freedom) 12 % (worst 20 %) with 10 parts, 4 % (7 %) with 20,
-1.3 % (3 %) with 50, 0.8 % (1.3 %) with 99. 5 to 10 % of the good parts are ``unsure``.
+1.3 % (3 %) with 50, 1.1 % (2.5 %) with 99. 5 to 10 % of the good parts are ``unsure``.
 
 **Bad parts among the good ones.** A good part that the others do not explain is named in ``suspects`` and set aside.
 A new part that only passes when the suspects count as good is ``unsure``. If they are good, say so: ``suspects="keep"``.
@@ -233,14 +233,15 @@ def _level(limit, f, frac, d):
     return limit["s2"] * _f_isf(-math.expm1(math.log1p(-f) / m), d, limit["nu"])
 
 
-def _fit(par, y, meas, robust):
-    """Align *y* and fit the components -> (aligned, rest (M, d), scores, weights)."""
+def _fit(par, y, meas, robust, settle=0):
+    """Align *y* and fit the components -> (aligned, rest (M, d), scores, weights). The first *settle* rounds have equal
+    weights: a change that moves every point must be fitted before points can be told to be off."""
     mean, comps, sd, nrm = par["mean"], par["comps"], par["sd"], par["nrm"]
     yi = np.where(meas[:, None], y, 0.0)
     w = meas.astype(float)
     nv = len(comps)
     b = np.zeros(nv)
-    for _ in range(12 if robust else 1):
+    for turn in range(12 + settle if robust else 1):
         target = mean + np.tensordot(b, comps, axes=1) if nv else mean
         yal = np.full_like(y, np.nan)
         yal[meas] = _wprocrustes(yi[meas], target[meas], np.maximum(w[meas], 1e-6))
@@ -252,6 +253,8 @@ def _fit(par, y, meas, robust):
         rest = dev - (np.tensordot(b, comps, axes=1) if nv else 0.0)
         if not robust:
             break
+        if turn < settle:
+            continue
         u = np.sqrt(_across(rest, nrm)) / sd / 4.685
         w_new = np.where(meas, np.maximum(np.where(u < 1, (1 - u * u) ** 2, 0.0), 1e-6), 0.0)
         if np.allclose(w_new, w, atol=1e-6):
@@ -835,9 +838,12 @@ def _size_only(model, y, meas, lv, mo, score):
     size = mean - mean[meas].mean(0)
     par = _par(model)
     par["comps"] = np.concatenate([par["comps"], size[None]], axis=0)
-    _, rest, b, _ = _fit(par, y, meas, True)
-    s = _score(model, rest, b[:-1], meas, lv, mo)[0]
-    return float(b[-1]) if s <= 1 and s <= 0.5 * score else None
+    for settle in (0, 30):
+        _, rest, b, _ = _fit(par, y, meas, True, settle)
+        s = _score(model, rest, b[:-1], meas, lv, mo)[0]
+        if s <= 1 and s <= 0.5 * score:
+            return float(b[-1])
+    return None
 
 
 def good_shape_calibrate(model, good_shapes, *, false_alarm=0.01):
