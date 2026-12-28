@@ -462,6 +462,8 @@ def laser_line_center_steger(image, sigma=1.5, min_peak_rel=0.1, max_iter=3):
     fallen to at most 90% of its inward neighbour's peak, and a positive raw peak in the adjacent
     dark column. Dark columns beyond such exits may support the derivative kernel. Only lit columns
     can yield centres, and centres whose kernel overlaps any other dark run are invalid.
+    限界: 強い雑音の中の急な線では、線から外れた点が有効のまま残ることがある。
+    Limit: with strong noise, centres away from a steep line can remain valid.
     """
     op = "laser_line_center_steger"
     img = _image(image, op)

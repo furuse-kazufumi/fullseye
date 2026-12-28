@@ -44,7 +44,11 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `find_marks_and_pose` checks convex-hull corner assignments when the image extrema leave the grid incomplete.
 - `apply_metrology_model` picks the strongest edge from the samples inside the search window, as before. Samples beyond it only resolve an edge at the end of
   the window and complete the signed contrast, up to half a window from the edge. The fitted position is tested against the requested width.
-- `light_section_scan` and `light_section_height_map` retain the positions of dark frames in the motion sequence and height grid. Steger line centres next to dark columns are invalid where the derivative lacks support.
+- `light_section_scan` and `light_section_height_map` retain the positions of dark frames in the motion sequence and height grid.
+- `laser_line_center_steger`: a centre is invalid where a dark gap or the end of the line lies inside the derivative kernel. In 1.3.9 such centres were
+  up to 1.7 px off. The dark columns beside a steep line that leaves the picture at the top or bottom do not count as a gap. With strong noise a steep line
+  keeps slightly fewer usable centres: with noise of 8 grey levels on a line of 200, lines at 75, 80 and 85 degrees kept 340, 212 and 91 centres within
+  0.25 px (1.3.9: 352, 235 and 116), and the centres that are further off fell from 1085, 1183 and 1281 to 451, 408 and 528.
 - Fixed-intrinsics stereo LM retains the specified camera skew in projection, the fitted pose, and the returned matrices.
 - `bundle_adjust` and `find_marks_and_pose` fit scenes with distant datums in local coordinates and return results in the supplied coordinates. Dot-plate reprojection residuals and the RMS limit use the returned pose, including rounding at the supplied datum.
 - Compact PPF models can be reused with array or list geometry and round-trip through JSON tables for `surface_match`, `ppf_pose_hypotheses`, and the two-stage `find_surface_pose`. For old tuple-key archives, rebuild with `ppf_model` using the saved points, normals, distance step and angle bins.
