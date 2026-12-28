@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from arrayform import distant_origin
 from calib import _finite_array, _finite_scalar
 
 
@@ -261,6 +262,8 @@ def find_marks_and_pose(image, cam_par, caltab, thresh=0.5, max_reproj_rms=3.0):
     ``reproj_margin``(``max_reproj_rms - reproj_rms`` [px]。拒否の線までの余裕で、小さいほど
     「かろうじて通った」。``max_reproj_rms=None`` なら ``None``)。
     world は ``caltab["points"]`` の (y, x) をそのまま (x, y, 0) とする。
+    遠い板原点では局所座標で解き、姿勢と H を板座標へ戻す。
+    Poses and homographies use the supplied board coordinates, including with a distant datum.
     """
     from calib import _K
     from transforms import proj_hom_mat2d_to_pose
@@ -272,6 +275,10 @@ def find_marks_and_pose(image, cam_par, caltab, thresh=0.5, max_reproj_rms=3.0):
                          f"ideal {len(ideal)})")
     world_xy = ideal[:, ::-1]                               # (y,x) -> (x,y)
     marks_xy = marks[:, ::-1]                               # (row,col) -> (x,y)
+    origin, _ = distant_origin(world_xy)
+    if origin is not None:
+        world_xy = world_xy - origin
+        ideal = world_xy[:, ::-1]
     ci, cm = _corners(ideal), _corners(marks)
     if (len(set(ci.tolist())) < 4 and isinstance(caltab, dict)
             and caltab.get("rows") == 1):
@@ -316,6 +323,9 @@ def find_marks_and_pose(image, cam_par, caltab, thresh=0.5, max_reproj_rms=3.0):
     if max_reproj_rms is not None and rms > max_reproj_rms:
         raise ValueError(f"find_marks_and_pose: pose reprojection RMS {rms:.2f} px > "
                          f"{max_reproj_rms} px — correspondence or calibration is wrong")
+    if origin is not None:
+        pose[:3, 3] -= pose[:3, :2] @ origin
+        H[:, 2] -= H[:, :2] @ origin
     return {"marks": marks[jj], "ideal_index": ii, "pose": pose, "homography": H,
             "reproj_rms": rms, "residuals": residuals, "n_marks": int(len(marks)),
             "reproj_margin": None if max_reproj_rms is None else float(max_reproj_rms) - rms}
