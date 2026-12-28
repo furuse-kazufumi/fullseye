@@ -207,3 +207,27 @@ def test_12_nothing_comes_back_from_beyond_the_fold():
     ux, uy = lf._unbend(bx[near], by[near], dist)
     ok = np.isfinite(ux)
     assert ok.mean() > 0.99 and np.max(np.hypot(ux - x[near], uy - y[near])[ok]) < 1e-3
+
+
+# ---- 3. whole turns --------------------------------------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("lo,hi", [(0, 360), (100, 260)])
+def test_3_a_range_whose_middle_is_half_a_turn_opens_the_same_picture(lo, hi):
+    photo = np.random.default_rng(3).random((600, 600))
+    f = [lf.cone_flatten(photo, cam(800, 600, 600), (0, 5, 160), (0, 0.3, 1), 50.0, mm_per_px=0.8, slant_range_mm=(20, 50),
+                         phi_range_deg=(lo + t, hi + t)) for t in (0, 360, -360, 720)]
+    assert (f[0]["flags"] != 3).sum() > 500
+    assert [int((g["flags"] != f[0]["flags"]).sum()) for g in f] == [0] * 4
+    assert max(float(np.nanmax(np.abs(g["image"] - f[0]["image"]))) for g in f) < 1e-9
+
+
+@pytest.mark.parametrize("lo", [201.2, -77.7])
+def test_3_a_whole_turn_may_carry_a_rounding_error(lo):
+    K, photo = cam(800, 400, 400), np.ones((400, 400))
+    hi = lo + 360.0 if lo + 360.0 - lo > 360 else np.nextafter(lo + 360.0, 1e9)
+    assert hi - lo > 360
+    can = lf.cylinder_flatten(photo, K, (0, 0, 250), (0, 1, 0), 25.0, mm_per_px=0.5, s_range_mm=(-10, 10), phi_range_deg=(lo, hi))
+    cup = lf.cone_flatten(photo, K, (0, -90, 250), (0, 1, 0), 12.0, mm_per_px=0.5, slant_range_mm=(80, 110), phi_range_deg=(lo, hi))
+    assert (can["flags"] == 0).any() and (cup["flags"] == 0).any()
+    with pytest.raises(ValueError, match="at most 360"):
+        lf.cylinder_flatten(photo, K, (0, 0, 250), (0, 1, 0), 25.0, mm_per_px=0.5, s_range_mm=(-10, 10), phi_range_deg=(lo, lo + 360.01))

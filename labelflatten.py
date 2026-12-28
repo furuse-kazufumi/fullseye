@@ -714,6 +714,14 @@ def _open(img, k, P, nrm, dist, mo, min_sampling, extra_unseen=None, pitch=1.0, 
     return out, obl, samp, flags, u, v
 
 
+def _phi_range(v, op):
+    """The two angles in degrees, checked; a whole turn may be a rounding error more than 360."""
+    p0, p1 = (float(x) for x in v)
+    if not p1 > p0 or p1 - p0 > 360 + 1e-9:
+        raise ValueError("%s: phi_range_deg must increase and span at most 360 degrees" % op)
+    return p0, p1
+
+
 def _seen_along(shape, k, A, d, off, dist):
     """The lengths along ``A + s d + off`` that are in the photo, in one piece -> (s0, s1) or None."""
     lo, hi = -6 * float(np.linalg.norm(A)), 6 * float(np.linalg.norm(A))
@@ -793,9 +801,7 @@ def cylinder_flatten(image, K, axis_point_mm, axis_dir_mm, radius_mm, *, mm_per_
             raise ValueError("%s: the cylinder is not in the photo (its line facing the camera projects outside it)" % op)
     if phi_range_deg is None:
         phi_range_deg = _seen_round(A, d, e1, e2, R, s_range_mm, mo)
-    p0, p1 = (math.radians(float(v)) for v in phi_range_deg)
-    if not p1 > p0 or p1 - p0 > 2 * math.pi:
-        raise ValueError("%s: phi_range_deg must increase and span at most 360 degrees" % op)
+    p0, p1 = (math.radians(v) for v in _phi_range(phi_range_deg, op))
     s0, s1 = (float(v) for v in s_range_mm)
     if not s1 > s0:
         raise ValueError("%s: s_range_mm must increase" % op)
@@ -1373,11 +1379,10 @@ def cone_flatten(image, K, apex_mm, axis_dir_mm, half_angle_deg, *, mm_per_px, s
     way = _way_note(a, face, k, label_down, op)
     up = 1.0 if _down(a, face, k, label_down) @ a > 0 else -1.0                              # -1: the cone opens up the photo
     e2 = up * e2                                                        # to the right in the photo
-    p0, p1 = (math.radians(float(v)) for v in phi_range_deg)
-    if not p1 > p0 or p1 - p0 > 2 * math.pi:
-        raise ValueError("%s: phi_range_deg must increase and span at most 360 degrees" % op)
-    whole = 2 * math.pi * round((p0 + p1) / (4 * math.pi))              # 330 to 390 degrees are -30 to 30: the same upright picture
-    p0, p1 = p0 - whole, p1 - whole
+    p0, p1 = _phi_range(phi_range_deg, op)
+    # 330 to 390 degrees are -30 to 30, the same upright picture; a middle of exactly half a turn is always +180, never -180
+    whole = 360.0 * math.ceil((p0 + p1) / 720 - 0.5 - 1e-9)
+    p0, p1 = math.radians(p0 - whole), math.radians(p1 - whole)
     sa = math.sin(al)
     psi0, psi1 = p0 * sa, p1 * sa                                       # the sector's angles in the flat
     corners = [(rr * math.sin(ps), up * rr * math.cos(ps)) for rr in (r0, r1) for ps in np.linspace(psi0, psi1, 33)]
@@ -1406,7 +1411,7 @@ def cone_flatten(image, K, apex_mm, axis_dir_mm, half_angle_deg, *, mm_per_px, s
     notes += _detail_note(samp, flags, pitch, detail, mo)
     if dist is None:
         notes.append("no lens distortion given: lengths near the photo's corners are off by what the lens bends")
-    return {"image": out, "x_mm": x, "y_mm": y, "rho_mm": rho, "phi_deg": np.degrees(phi + whole), "obliquity_deg": obl,
+    return {"image": out, "x_mm": x, "y_mm": y, "rho_mm": rho, "phi_deg": np.degrees(phi) + whole, "obliquity_deg": obl,
             "image_px_per_flat_px": samp, "photo_px_per_mm": samp / pitch, "flags": flags,
             "image_rc": np.stack([v, u]), "notes": notes,
             "checked": ["cone with half angle %.3f degrees, %g mm per flat pixel" % (math.degrees(al), pitch)]}
