@@ -35,6 +35,7 @@ outside of a part in an ordinary photo.
 """
 from __future__ import annotations
 
+import functools
 import math
 
 import numpy as np
@@ -153,10 +154,21 @@ def _bend_slope(x, y, dist):
 
 def _unbend(xd, yd, dist):
     """The inverse of :func:`_bend` on the branch that starts at the photo's middle; NaN where there is none (beyond the radius
-    from which the polynomial runs backwards)."""
+    from which the formula runs backwards)."""
     xd, yd = np.asarray(xd, dtype=np.float64), np.asarray(yd, dtype=np.float64)
     k1, k2, _, _, k3 = dist
     rd, fold = np.hypot(xd, yd), math.sqrt(_fold_radius2(dist))
+
+    def newton(x, y):
+        bx, by = _bend(x, y, dist)
+        xx, xy, yy = _bend_slope(x, y, dist)
+        det = xx * yy - xy * xy
+        ex, ey = bx - xd, by - yd
+        return x - (yy * ex - xy * ey) / det, y - (xx * ey - xy * ex) / det
+
+    def miss(x, y):
+        bx, by = _bend(x, y, dist)
+        return np.hypot(bx - xd, by - yd)
 
     def radial(r):
         return r * (1 + r * r * (k1 + r * r * (k2 + r * r * k3)))
@@ -176,15 +188,51 @@ def _unbend(xd, yd, dist):
         f = np.where(rd > 0, 0.5 * (lo + hi) / np.where(rd > 0, rd, 1.0), 1.0)
         x, y = xd * f, yd * f
         for _ in range(8):                                     # Newton, the tangential part too
-            bx, by = _bend(x, y, dist)
-            xx, xy, yy = _bend_slope(x, y, dist)
-            det = xx * yy - xy * xy
-            ex, ey = bx - xd, by - yd
-            x, y = x - (yy * ex - xy * ey) / det, y - (xx * ey - xy * ex) / det
-        bx, by = _bend(x, y, dist)
-        xx, xy, yy = _bend_slope(x, y, dist)
-        good = (np.hypot(bx - xd, by - yd) < 1e-9 * (1 + rd)) & (xx * yy - xy * xy > 0) & (xx + yy > 0) & (np.hypot(x, y) < fold)
+            x, y = newton(x, y)
+        good = (miss(x, y) < 1e-9 * (1 + rd)) & _unfolded(x, y, dist)
+        if (dist[2] or dist[3]) and not np.all(good):
+            # the tangential part can move the fold: from the middle of the photo, never over the fold, each step nearer
+            px, py, t = np.zeros_like(rd), np.zeros_like(rd), np.ones_like(rd)
+            for _ in range(80):
+                nx, ny = newton(px, py)
+                nx, ny = px + t * (nx - px), py + t * (ny - py)
+                on = _unfolded(nx, ny, dist) & (miss(nx, ny) < miss(px, py))
+                px, py, t = np.where(on, nx, px), np.where(on, ny, py), np.where(on, np.minimum(2 * t, 1.0), 0.5 * t)
+            x, y = np.where(good, x, px), np.where(good, y, py)
+            good |= miss(x, y) < 1e-9 * (1 + rd)
     return np.where(good, x, np.nan), np.where(good, y, np.nan)
+
+
+@functools.lru_cache(maxsize=16)
+def _fold_radii(dist):
+    """For lenses with a tangential part: the radius at which :func:`_bend` first folds (the determinant of its slope falls to 0) in
+    each of 720 sectors round the photo's middle, the smaller of the sector's two sides; inf: never."""
+    k1, k2, p1, p2, k3 = dist
+    rad, turn = np.array([1, 0, k1, 0, k2, 0, k3]), np.array([0, 0, k1, 0, 2 * k2, 0, 3 * k3])      # ascending powers of the radius
+    out = []
+    for th in np.linspace(-math.pi, math.pi, 721):
+        c, s = math.cos(th), math.sin(th)
+        line = np.eye(7)[1]
+        xx = rad + 2 * c * c * turn + (2 * p1 * s + 6 * p2 * c) * line
+        yy = rad + 2 * s * s * turn + (6 * p1 * s + 2 * p2 * c) * line
+        xy = 2 * c * s * turn + (2 * p1 * c + 2 * p2 * s) * line
+        z = np.roots((np.convolve(xx, yy) - np.convolve(xy, xy))[::-1])
+        z = z[(np.abs(z.imag) < 1e-7 * np.abs(z)) & (z.real > 0)].real
+        out.append(float(z.min()) if z.size else math.inf)
+    out = np.array(out)
+    return np.minimum(out[:-1], out[1:])
+
+
+def _unfolded(x, y, dist):
+    """Whether undistorted points lie on the side of the fold where the photo's middle is."""
+    r = np.hypot(x, y)
+    if not (dist[2] or dist[3]):
+        return r < math.sqrt(_fold_radius2(dist))
+    fold = _fold_radii(tuple(float(v) for v in dist))
+    if np.all(r < fold.min()):
+        return np.isfinite(r)
+    i = np.nan_to_num((np.arctan2(y, x) + math.pi) * (fold.size / (2 * math.pi))).astype(np.int64)
+    return r < fold[np.clip(i, 0, fold.size - 1)]
 
 
 def _fold_radius2(dist):
@@ -201,7 +249,7 @@ def _project(K, P, dist=None):
     with np.errstate(divide="ignore", invalid="ignore"):
         x, y = P[..., 0] / P[..., 2], P[..., 1] / P[..., 2]
     if dist is not None:
-        out = x * x + y * y >= _fold_radius2(dist)
+        out = ~_unfolded(x, y, dist)
         x, y = _bend(x, y, dist)
         x, y = np.where(out, 1e9, x), np.where(out, 1e9, y)              # outside any photo
     u = K[0, 0] * x + K[0, 1] * y + K[0, 2]

@@ -167,3 +167,43 @@ def test_16_strips_one_column_wide_are_joined(n, wide):
     del strip["mm_per_px"]
     with pytest.raises(ValueError, match="one column"):
         lf.cylinder_stitch([strip] * n, np.arange(n) * 360.0 / n)
+
+
+# ---- 12. radial and tangential distortion together -----------------------------------------------------------------------------------------------
+
+def _lens(dist):
+    k1, k2, p1, p2 = dist
+
+    def bend(x, y):
+        q = x * x + y * y
+        c = 1 + k1 * q + k2 * q * q
+        return x * c + 2 * p1 * x * y + p2 * (q + 2 * x * x), y * c + p1 * (q + 2 * y * y) + 2 * p2 * x * y
+    return bend
+
+
+@pytest.mark.parametrize("dist,A", [((-0.6, 0.0, 0.0, 0.18), (190.0, 5.0, 225.0)), ((-0.5, -0.02, -0.17, 0.02), (-20.0, -185.0, 215.0))])
+def test_12_mixed_distortion_is_undone_up_to_its_own_fold(dist, A):
+    """The radial part alone folds at 0.75 to 0.82; with the tangential part the map still grows there."""
+    K, d = cam(300, 700, 800), (0.02, 1.0, 0.03) if A[0] > 0 else (1.0, 0.02, 0.03)
+    A, d, n, _ = frame(A, d)
+    ed = tangent(A, d, 8.0, K, np.linspace(-14, 14, 13), bend=_lens(dist))
+    assert np.hypot(*(A[:2] / A[2])) > 0.8
+    can = lf.cylinder_from_edges(ed, K, 8.0, dist=dist)
+    assert can["distance_mm"] == pytest.approx(np.linalg.norm(A - (A @ d) * d), rel=1e-8)
+    flat = lf.cylinder_flatten(np.zeros((700, 800)), K, A, d, 8.0, mm_per_px=0.5, dist=dist, s_range_mm=(-10, 10), phi_range_deg=(-25, 25))
+    assert (flat["flags"] != 3).all()
+    front = pix(A + 8.0 * n, K, bend=_lens(dist))
+    i = np.argmin(np.abs(flat["s_mm"])), np.argmin(np.abs(flat["arc_mm"]))
+    assert np.hypot(*(flat["image_rc"][:, i[0], i[1]] - front)) < 0.5
+
+
+def test_12_nothing_comes_back_from_beyond_the_fold():
+    """Random points on the near side return to themselves; none returns from the far side of the fold."""
+    dist = lf._dist((-0.6, 0.0, 0.03, 0.18), "x")
+    x, y = np.random.default_rng(0).uniform(-3, 3, (2, 20000))
+    near = lf._unfolded(x, y, dist)
+    assert 200 < near.sum() < 10000
+    bx, by = _lens((-0.6, 0.0, 0.03, 0.18))(x, y)
+    ux, uy = lf._unbend(bx[near], by[near], dist)
+    ok = np.isfinite(ux)
+    assert ok.mean() > 0.99 and np.max(np.hypot(ux - x[near], uy - y[near])[ok]) < 1e-3
