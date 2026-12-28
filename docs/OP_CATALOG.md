@@ -13,7 +13,7 @@ Fullseye は説明可能な古典/幾何ビジョンの Physical-AI ツールキ
 
 ## Worked examples(用途 → 使う op の実例=推奨組合せの手本)
 
-### 2-D 画像/信号/幾何(527 例)
+### 2-D 画像/信号/幾何(528 例)
 
 **workflow**
 - **結果を窓に出して見せる(PNG・途中の段・2 枚を左右に並べる)** — 画像や結果を窓に出し、次の結果で入れ替え、名前と場所をつけた 2 つの窓を左右に並べ、パイプラインの途中の段を見せて、まとめて閉じる。画面の無い所では何も開かず、画像がそのまま渡ることを自己検査する。 `py -3.11 examples/show_in_windows.py`
@@ -32,6 +32,7 @@ Fullseye は説明可能な古典/幾何ビジョンの Physical-AI ツールキ
 - **imgevolve quickstart — 全ワークフローを 1 ファイルで** — レジストリ→型付き手組みパイプライン→ゲノム復号→タスク採点→進化ドライバ→codegen + 差分テスト(約 1.5 分、repo root から実行)。 `py -3.11 examples/quickstart.py`
 - **やりたいことを 6 言語で書いて同じ op にたどり着く(RAG の入口)** — fullseye.search_ops で「エッジ検出 / edge detection / 边缘检测 / 에지 검출 / Kantenerkennung / 邊緣」と「ノイズ除去」を 6 言語で引き、全言語で意味の合う op が上位 8 件に入ること、返った op を呼んで段差で応答が最大・雑音の標準偏差が下がることを確かめる(grep では 0 件の言葉でも引ける)。 `py -3.11 examples/find_ops_by_meaning.py`
 - **良品の写真だけから輪郭のばらつきを学び、外れた所と量を言う** — 輪郭 → 対応する点 → モデル → 良・不確か・不良。欠けた縁、1 % 大きい部品、裏返しの部品で確かめる。 `py -3.11 examples/good_shape_from_pictures.py`
+- **良品から学んだ形状のばらつきが、新しいロットで広がったかを調べる** — 対応する点で表した輪郭を使い、同程度の幅のばらつきを持つロットと、幅のばらつきを広げたロットを比べる。 `py -3.11 examples/good_shape_drift.py`
 - **良品と不良品の見本から判定を学び、その成績をどこまで信じてよいかを読む** — 長さと幅の釣り合いが崩れた部品を object_learn に学ばせ、取り分けた見本での誤りを読んでから object_judge で新しい部品を判定する。次に、撮影の途中で照明を変え、欠陥の無い部品を不良品と偽って渡し、写真の条件を覚えた恐れの注が出ることを確かめる。 `py -3.11 examples/learn_good_bad.py`
 - **良品と不良品の見本から、効く特徴量と合否の範囲を決める(MT 法)** — 長さと幅の釣り合いが崩れた部品を混ぜた絵を作り、object_table で測って mt_optimize に良品と不良品の番号を渡す。効いた特徴量の順、距離の境、列ごとの範囲と、取り分けた見本で落とした良品・見逃した不良の数を並べて読む。 `py -3.11 examples/mt_good_bad.py`
 - **写真の全部の部品を 1 つの表に測り、条件の文で選び、見本から条件の案を出す** — 硬貨の写真を 2 値化して番号を付け、object_table で面積・円形度・向き・明るさを 1 行 1 部品で測る。object_select に area > 1000 and circularity > 0.85 のような文を渡して選び、落ちた部品ごとの理由を読む。object_suggest は良品と不良品の番号から条件の案を出し、見本が少ない時は偶然かもしれないと言う。 `py -3.11 examples/object_table_select.py`
@@ -3658,9 +3659,9 @@ _計 4058 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 
 #### spc / good_shape(5)
 - `good_shape_calibrate` `table × any → table` GPU: なし — Measure the false-alarm rate on good parts the model was not made from, and let them count for the limits.
-- `good_shape_drift` `table × any → table` GPU: なし — Has the process changed? Whether a batch of recent parts varies more than the good parts did, though each may pass. · 例: `poc_thermal_drift_metrology`
+- `good_shape_drift` `table × any → table` GPU: なし — Has the process changed? Whether a batch of recent parts varies more than the good parts did, though each may pass. · 例: `good_shape_drift`
 - `good_shape_inspect` `table × pairs → table` GPU: なし — Inspect a shape against how good parts vary: ok, unsure or defect, where, by how much, and how sure the rate is. · 例: `good_shape_from_pictures`
-- `good_shape_model` `any → table` GPU: なし — Learn how good parts vary in shape from 10 or more of them (outlines or point sets, the points in correspondence). · 例: `good_shape_from_pictures`
+- `good_shape_model` `any → table` GPU: なし — Learn how good parts vary in shape from 10 or more of them (outlines or point sets, the points in correspondence). · 例: `good_shape_drift`, `good_shape_from_pictures`
 - `good_shape_outline` `any → pairs` GPU: なし — Bring a closed contour to points that correspond to those of a reference: same number, first point, direction. · 例: `good_shape_from_pictures`
 
 #### spc / learn(2)

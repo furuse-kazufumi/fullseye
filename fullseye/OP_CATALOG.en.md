@@ -15,7 +15,7 @@ Fullseye is a Physical-AI toolkit for explainable classical / geometric vision. 
 
 _The titles and descriptions of the worked examples are written in Japanese only. Rather than pass them off as translated, this edition lists each example by its id, the ops it calls (from the example links of the op notes; at most 12, the rest as a count) and the command that runs it. The descriptions are in the Japanese catalogue `OP_CATALOG.md`._
 
-### 2-D image / signal / geometry (527 examples)
+### 2-D image / signal / geometry (528 examples)
 
 **workflow**
 - `show_in_windows` — ops: `median`, `otsu`, `show_image` `py -3.11 examples/show_in_windows.py`
@@ -34,6 +34,7 @@ _The titles and descriptions of the worked examples are written in Japanese only
 - `quickstart` — ops: `bilateral`, `blob_count`, `contours_to_region`, `edges_sub_pix`, `gaussian`, `median`, `otsu`, `remove_small`, `select_contours` `py -3.11 examples/quickstart.py`
 - `find_ops_by_meaning` — ops: `cv_median`, `cv_nlmeans`, `edges_image`, `gray_opening_rect`, `hx_detect_edge_segments`, `median`, `median_image`, `otsu`, `ph_total_variation_flow`, `prewitt_mag`, `remove_noise_region`, `roberts` (+16 more) `py -3.11 examples/find_ops_by_meaning.py`
 - `good_shape_from_pictures` — ops: `good_shape_inspect`, `good_shape_model`, `good_shape_outline`, `threshold_sub_pix` `py -3.11 examples/good_shape_from_pictures.py`
+- `good_shape_drift` — ops: `good_shape_drift`, `good_shape_model` `py -3.11 examples/good_shape_drift.py`
 - `learn_good_bad` — ops: `object_judge`, `object_learn`, `object_table` `py -3.11 examples/learn_good_bad.py`
 - `mt_good_bad` — ops: `mt_distance`, `mt_optimize`, `object_table`, `select_rows` `py -3.11 examples/mt_good_bad.py`
 - `object_table_select` — ops: `blob_label`, `fill_holes`, `object_select`, `object_suggest`, `object_table`, `otsu` `py -3.11 examples/object_table_select.py`
@@ -349,7 +350,7 @@ _The titles and descriptions of the worked examples are written in Japanese only
 - `poc_fly_optomotor_steering` — ops: `fly_egomotion_from_flow`, `fly_eye_merge`, `fly_flow_from_directions`, `fly_hex_lattice`, `fly_hex_resample`, `fly_lamina_filter`, `fly_matched_filter`, `fly_onoff_split`, `fly_sky_1f`, `fly_t4t5_field`, `graph_conductance_states`, `graph_from_synapses` `py -3.11 examples/poc_fly_optomotor_steering.py`
 - `poc_public_camera_heading_real` — ops: `bloom`, `camera_orientation_from_sun_candidates`, `ellipse`, `sun_position` `py -3.11 examples/poc_public_camera_heading_real.py`
 - `poc_public_camera_heading` — ops: `camera_orientation_from_skyline`, `camera_orientation_from_sun`, `dem_skyline`, `render_skyline_view`, `skyline_extract`, `sun_pixel_position`, `sun_position` `py -3.11 examples/poc_public_camera_heading.py`
-- `poc_thermal_drift_metrology` — ops: `bos_density_from_temperature`, `drift_audit_check`, `drift_baseline`, `drift_monitor`, `good_shape_drift`, `lockin_thermal_wave`, `polygon_area`, `thermo_optic_coefficient` `py -3.11 examples/poc_thermal_drift_metrology.py`
+- `poc_thermal_drift_metrology` — ops: `bos_density_from_temperature`, `drift_audit_check`, `drift_baseline`, `drift_monitor`, `lockin_thermal_wave`, `polygon_area`, `thermo_optic_coefficient` `py -3.11 examples/poc_thermal_drift_metrology.py`
 - `poc_caltab_chain_truth` — ops: `camera_calibration_lm`, `create_caltab`, `find_caltab`, `find_marks_and_pose`, `gaussian` `py -3.11 examples/poc_caltab_chain_truth.py`
 - `poc_calibration_truth_map` — ops: `calibration_error_map`, `calibration_next_pose`, `calibration_uncertainty_map`, `camera_calibration`, `camera_calibration_lm`, `checkerboard_points`, `find_checkerboard_corners`, `sim_checkerboard` `py -3.11 examples/poc_calibration_truth_map.py`
 - `poc_real_chessboard_undistort` — ops: `camera_calibration_lm`, `change_radial_distortion_image`, `ellipse`, `map_image`, `points_lepetit`, `rectify_to_world_plane` `py -3.11 examples/poc_real_chessboard_undistort.py`
@@ -3660,9 +3661,9 @@ The layer above the lens and below the pixel. Geometric optics (thin-lens imagin
 
 #### spc / good_shape (5)
 - `good_shape_calibrate` `table × any → table` GPU: none — Measure the false-alarm rate on good parts the model was not made from, and let them count for the limits.
-- `good_shape_drift` `table × any → table` GPU: none — Has the process changed? Whether a batch of recent parts varies more than the good parts did, though each may pass. · examples: `poc_thermal_drift_metrology`
+- `good_shape_drift` `table × any → table` GPU: none — Has the process changed? Whether a batch of recent parts varies more than the good parts did, though each may pass. · examples: `good_shape_drift`
 - `good_shape_inspect` `table × pairs → table` GPU: none — Inspect a shape against how good parts vary: ok, unsure or defect, where, by how much, and how sure the rate is. · examples: `good_shape_from_pictures`
-- `good_shape_model` `any → table` GPU: none — Learn how good parts vary in shape from 10 or more of them (outlines or point sets, the points in correspondence). · examples: `good_shape_from_pictures`
+- `good_shape_model` `any → table` GPU: none — Learn how good parts vary in shape from 10 or more of them (outlines or point sets, the points in correspondence). · examples: `good_shape_drift`, `good_shape_from_pictures`
 - `good_shape_outline` `any → pairs` GPU: none — Bring a closed contour to points that correspond to those of a reference: same number, first point, direction. · examples: `good_shape_from_pictures`
 
 #### spc / learn (2)

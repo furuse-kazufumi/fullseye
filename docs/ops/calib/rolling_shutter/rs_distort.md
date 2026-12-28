@@ -21,7 +21,9 @@ version: 1.3.9  # fullseye lib version this note was generated for
 
 Make the picture a rolling-shutter camera would take of a moving scene, to test a correction with.
 
-*image* is the scene taken all at once at t = 0. Returns (H, W[, C]), NaN where nothing was seen. Row r is read at ``(r - reference_row) * line_time_s`` (default reference: the middle row); with *depth*
+*image* is the scene taken all at once at t = 0. Returns (H, W[, C]), NaN where nothing was seen. Row r is read at
+``(r - reference_row) * line_time_s`` for ``top`` or ``(reference_row - r) * line_time_s`` for ``bottom``
+(default reference: the middle row). ``read_from`` は入力配列での読み出し順を指定する。 With *depth*
 the translation and vibration of a point scale with ``depth_ref / depth`` (a camera moving past the scene;
 default ``depth_ref``: the median depth), the depth being that of the picture taken all at once.
 Near points hide far ones, and a gap that opens beside them is NaN. A depth step is a difference more than 4 times
