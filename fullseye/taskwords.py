@@ -223,6 +223,7 @@ _TASKS_NAMED_DATA = (
     ((_MESH, r"\b(slic\w*|cut\w*|section|schneiden|schnitt)\b|輪切り|切る|切った|断面|切开|切開|截面|잘라|단면"), r"\b(profile|spin\w*|slic\w* thickness|gcode|print\w*)\b|回し|印刷", ("mesh_cut_by_plane",)),
     ((_MESH, r"\b(box|cube|sphere|cylinder|quader|kugel)\b|箱|球|円柱|盒|상자", r"\b(make|making|create|generate|build|erzeugen)\b|作[りるっ]|用意|生成|產生|만들"), r"\bfit\w*\b|当てはめ", ("mesh_from_shape",)),
     ((_MESH + r"|\bsolid\b|立体|立體", r"\b(shadows?|schatten)\b|影(?!像)|그림자"), r"\bremov\w*\b|消|除", ("mesh_shadow_region",)),
+    ((r"目印", _PHOTO, r"位置|向き|姿勢"), r"描|書き込|付けたい", ("frame_from_marks",)),
     # labels on cans, bottles and cups (1.3.9)
     ((_CAN, _LABEL, r"\b(turntable|drehteller|full turn|all round|stitch\w*|join\w*)\b|回転台|1 ?周|一周|つな|转台|轉台|拼接|회전대|잇"), None,
      ("cylinder_stitch", "cylinder_flatten")),

@@ -8377,7 +8377,7 @@ def _b_label_flat(pool, rng):
 
 
 def _b_label_cone(pool, rng):
-    return (rng.random((120, 160)), _LABEL_K, (0.0, 250.0, 260.0), (0.0, -1.0, 0.0), 7.0), {"mm_per_px": 1.0, "slant_range_mm": (225.0, 275.0)}
+    return (rng.random((120, 160)), _LABEL_K, (0.0, 250.0, 260.0), (0.0, -1.0, 0.0), 7.0), {"mm_per_px": 1.0, "slant_range_mm": (225.0, 275.0), "fill": 0.0}
 
 
 def _b_label_stitch(pool, rng):
@@ -10319,7 +10319,6 @@ NONFINITE_BY_CONTRACT = {"line_defects", "scratch_regions",    # 細くて測れ
                          "contour_features", "line_features",     # 無い値は NaN(開いた輪郭の面積、長さ 0 の線分の向き。docstring どおり)
                          "esdf", "register_spin", "register_fpfh",
                          "dic_displacement",    # 測れない点は u・v とも NaN で valid が偽(docstring どおり)
-                         "cone_flatten",        # 扇の外は fill(既定 NaN、docstring どおり)
                          "cad_compare_photo",   # 比べられない画素は NaN(usable が偽、docstring どおり)
                          "sdf_union", "sdf_intersect", "sdf_subtract",
                          "sdf_smooth_union", "sdf_offset", "mat_cond",
