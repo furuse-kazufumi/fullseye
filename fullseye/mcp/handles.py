@@ -386,9 +386,14 @@ class HandleStore:
             yield real
             return
         with tempfile.TemporaryDirectory(prefix="fullseye-read-") as folder:
-            name = os.path.join(folder, "file" + os.path.splitext(real)[1])
+            name = os.path.join(folder, os.path.basename(real))
             os.symlink("/proc/self/fd/%d" % stream.fileno(), name)
-            yield name
+            try:
+                yield name
+            except Exception as exc:                    # the reason must name the user's file, not the link
+                if folder not in str(exc):
+                    raise
+                raise ValueError(str(exc).replace(name, real)) from None
 
     def check_gltf_buffers(self, real: str) -> None:
         """Accept only buffers under the roots for a glTF file; a ``.bin`` beside it stays usable / 根の外のバッファを断る。"""
