@@ -65,6 +65,16 @@ To keep a surface, save its arrays.
 - `surface_parts(explain=True)` gives the meaning of every parameter.
 - Drawing takes longer for some recipes (1024 x 1024: hairline 0.9 to 1.7 s, shot blast 0.3 to 0.9 s, cast 0.6 to 1.1 s).
 
+### Changed defaults: scale of the variation model, dense patch distances
+
+- `varmodel_score` and `compare_variation_model` now raise `ValueError` when the image
+  shows a different pixel scale from the good images. Rescale it to the training
+  scale before scoring. Dtype casts that preserve pixel values still work, and models
+  saved without scale metadata keep their previous behavior.
+- `patchdist_fit` rejects oversized per-position precision matrices before
+  extracting features. The error gives a smaller `n_dims`, a larger stride, or
+  `pool="global"` when a shared distribution suits the images.
+
 ### New: rolling shutter (rows read one after another) taken out of pictures of moving parts
 
 Four functions in the calibration ledger, category `rolling_shutter`, module `rollingshutter`, numpy only. Row `r` is read at
@@ -143,6 +153,13 @@ Limits:
   `load_json` gives the same values back; in the file each is `{"$nonfinite": "nan"}` (`"inf"`, `"-inf"`).
   Such a file has envelope version 2, which 1.3.8 and older refuse to read rather than misread. Tables without NaN or infinity are written
   byte for byte as before. A table that has a key `$nonfinite` of its own as well as NaN or infinity is refused.
+
+### Fixed: dense patch distances (`patchdist_fit`, `patchdist_score`)
+
+- `patchdist_fit` and `patchdist_score` extract features incrementally and work in
+  blocks. Dense global models can fit more patches within the working-memory
+  limit. Fit parameters and scores agree bit for bit with the previous calculation
+  in the dense-image comparisons.
 
 ## 1.3.8 — 2026-12-29
 
