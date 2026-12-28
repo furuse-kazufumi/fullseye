@@ -281,26 +281,49 @@ def spc_ewma(signal, target, lam=0.2, L=3.0, sigma=None):
         if sd <= 0:
             raise ValueError("%s: sigma must be > 0, got %r" % (op, sd))
     tgt = float(target)
+    # around 1e9 one step of a double is 1.2e-7: with a small spread the recursion runs on the distances from the target
+    near = tgt if np.abs(x - tgt).max() < _NEAR * abs(tgt) else 0.0
     from scipy.signal import lfilter
     # y[0] = lam*x[0] + zi[0] なので、zi=(1-lam)*target とすれば
     # 文書の再帰式にある初期値 z_0=target を厳密に与えられる。
-    z, _ = lfilter([lam], [1.0, -(1.0 - lam)], x,
-                   zi=[(1.0 - lam) * tgt])
+    z, _ = lfilter([lam], [1.0, -(1.0 - lam)], x - near,
+                   zi=[(1.0 - lam) * (tgt - near)])
     i1 = np.arange(1, x.size + 1, dtype=np.float64)
     # 1 - (1 - lam)^(2i) without the cancellation that made the limits 0 for a tiny lam
     grown = np.ones(x.size) if lam == 1.0 else -np.expm1(2.0 * i1 * np.log1p(-lam))
-    half = L * sd * np.sqrt(lam / (2.0 - lam) * grown)
+    share = lam / (2.0 - lam)
+    half = L * sd * (np.sqrt(share * grown) if share > 1e-150 else np.sqrt(share) * np.sqrt(grown))        # the product of two tiny numbers is 0
     half[0] = L * (sd * lam)                                    # the first value counts lam
     ucl = tgt + half
     lcl = tgt - half
-    slack = 4 * np.finfo(np.float64).eps * np.maximum(np.abs(z), abs(tgt) + half)          # a value on the limit is inside, whatever the last bit says
-    alarms = np.nonzero((z - ucl > slack) | (lcl - z > slack))[0]
+    # a value on the limit is inside, whatever the last bit says; but no more than a millionth of the width is forgiven
+    slack = np.minimum(4 * np.finfo(np.float64).eps * np.maximum(np.abs(z + near), abs(tgt) + half), 1e-6 * half)
+    alarms = np.nonzero((z - ((tgt - near) + half) > slack) | (((tgt - near) - half) - z > slack))[0]
+    z = z + near
     first = int(alarms[0]) if alarms.size else -1
     inf = L * sd * np.sqrt(lam / (2.0 - lam))
     return {"z": z, "ucl": ucl, "lcl": lcl, "alarms": alarms.tolist(),
             "first_alarm": first, "target": tgt, "lam": float(lam), "L": float(L),
             "sigma": sd, "ucl_inf": tgt + inf, "lcl_inf": tgt - inf,
             "in_control": bool(alarms.size == 0)}
+
+
+#: Values that differ by less than this share of their size are taken relative to one of them. All others keep the plain formulas, bit for bit:
+#: there the rounding of a mean is below 1e-11 of the spread.
+_NEAR = 1e-4
+
+
+def _near(x):
+    """A number to subtract before means and spreads are computed (0 when the values are not close together)."""
+    return float(x[0]) if x.size and np.ptp(x) < _NEAR * np.abs(x).max() else 0.0
+
+
+def _mean_std(x):
+    """``(mean, sample standard deviation, what was subtracted, mean of the rest)``"""
+    near = _near(x)
+    rest = x - near
+    mean = float(rest.mean())
+    return near + mean, float(rest.std(ddof=1)) if x.size > 1 else float("nan"), near, mean
 
 
 def _mean_range_factor(n):
@@ -339,6 +362,7 @@ def _within_sigma(x, subgroup, within, op):
         groups = [x[which.ravel() == k] for k in range(len(names))]
     sizes = [g.size for g in groups]
     groups = [np.zeros(g.size) if _only_rounding(g) else g for g in groups]      # only the spread inside is used from here on
+    groups = [g - _near(g) for g in groups]
     if within == "pooled":
         dof = x.size - len(groups)
         if dof < 1:
@@ -410,8 +434,8 @@ def spc_capability(signal, lsl, usl, sigma=None, subgroup=None, within="rbar"):
     both = lsl is not None and usl is not None
     if both and not (lsl < usl):
         raise ValueError("%s: need lsl < usl, got lsl=%r usl=%r" % (op, lsl, usl))
-    mu = float(x.mean())
-    overall, inside = 0.0 if _only_rounding(x) else float(x.std(ddof=1)), None
+    mu, overall, near, middle = _mean_std(x)
+    overall, inside = 0.0 if _only_rounding(x) else overall, None
     if sigma is not None and subgroup is not None:
         raise ValueError("%s: pass sigma or subgroup, not both" % op)
     if subgroup is not None:
@@ -431,7 +455,7 @@ def spc_capability(signal, lsl, usl, sigma=None, subgroup=None, within="rbar"):
         raise ValueError("%s: standard deviation is %r — a constant process has no "
                          "capability to report (Cp/Cpk would divide by zero)"
                          % (op, sd))
-    room = min(([] if usl is None else [usl - mu]) + ([] if lsl is None else [mu - lsl]))
+    room = min(([] if usl is None else [(usl - near) - middle]) + ([] if lsl is None else [middle - (lsl - near)]))
     return {"mean": mu, "std": sd, "cp": (usl - lsl) / (6.0 * sd) if both else None, "cpk": room / (3.0 * sd),
             "lsl": None if lsl is None else float(lsl), "usl": None if usl is None else float(usl),
             "midpoint": 0.5 * (float(lsl) + float(usl)) if both else None,

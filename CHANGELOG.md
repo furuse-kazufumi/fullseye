@@ -13,6 +13,11 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   may differ from before in the last bits.
 - A CSV file from `fullseye.table_write_csv` with two columns was read with its line `# units:` as the names; a row whose first cell begins
   with `#` (a lot such as `#B17`) was lost.
+- `spc_ewma` and `spc_capability` with values such as 1e9 ± 0.00001: means, spreads and distances to limits are computed relative to a nearby
+  number, so an index is no longer 0 and an alarm no longer missing. Results for other data are the same.
+- Tables from a CSV file (`fullseye.show`, `fullseye.plot`): a quoted cell that begins with `#`, a last row whose value is missing, a separator
+  inside a quoted head and heads longer than 200 letters are read as they stand; a file whose letters are no known encoding is refused. The `'`
+  that `fullseye.plot(...).csv()` writes before a text such as `=1+1`, now also in the heads, is taken off again when the file is read.
 - The texts on an axis far from 0 (such as 1e9 to 1e9 + 0.001) were all the same.
 
 ### Added: charts of measured values (`fullseye.plot`)
@@ -29,6 +34,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - An independent review of these charts led to 28 repairs, among them: names are never cut or read as numbers when values are grouped, a value
   that is alone in its subgroup counts for the mean of Cpk, a gap does not end the moving range, "2 of 3" and "4 of 5" need whole windows,
   and a click finds means and regions that are one pixel wide.
+- A second review: a chart of a file says in a note which lines were not read as rows; names are compared exactly as written, also their spaces;
+  an empty subgroup does not change Cpk; a bar of the histogram never holds good and bad values together, however far the other limit is away.
 - `image="window:NAME"` links a chart with an open window: with `regions=` a picture, without them a table of regions. What is selected in
   one is shown in the other.
 - A value that is outside by less than the drawing can show is named with enough digits; a value exactly at a specification limit is inside.

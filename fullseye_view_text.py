@@ -324,8 +324,9 @@ def _file(value, endings):
     return path
 
 
-def _read_text(path):
-    """A text file in UTF-8 (with or without mark), UTF-16 with mark, or the Japanese encoding of Windows."""
+def _read_text(path, strict=False):
+    """A text file in UTF-8 (with or without mark), UTF-16 with mark, or the Japanese encoding of Windows. *strict* refuses other bytes:
+    in a table two names could become one."""
     if os.path.getsize(path) > 400_000_000:
         raise ValueError("%s is larger than 400 MB" % path)
     with open(path, "rb") as fh:
@@ -335,6 +336,8 @@ def _read_text(path):
             return data.decode(code)
         except UnicodeDecodeError:
             pass
+    if strict:
+        raise ValueError("%s: its letters are neither UTF-8 nor UTF-16 nor Shift-JIS; save it as UTF-8" % os.path.basename(path))
     return data.decode("utf-8", "replace")
 
 
@@ -875,10 +878,12 @@ def _pack_table(value, columns=None, units=None, limits=None, marks=None, digits
         arrays.append(np.ascontiguousarray(array))
         return len(arrays) - 1
 
+    shown = [_name(n) for n in names]                            # the heads as they are drawn: one line, not endless, and still different
+    shown = [s if s == n or shown.count(s) == 1 else "%s (%s)" % (s[:180], _nth(i)) for i, (s, n) in enumerate(zip(shown, names))]
     per_name = {k: _per_column(words[k], names, k, inside.get("others", ()), cells) for k in ("units", "limits", "digits")}
     for at, (name, column) in enumerate(zip(names, cells)):
         head, data, codes = _column(column)
-        head.update(name=name, unit=_unit(per_name["units"].get(at)))
+        head.update(name=shown[at], unit=_unit(per_name["units"].get(at)))
         rule = per_name["limits"].get(at)
         column_marks = np.zeros(count, np.uint8)
         if rule is not None:
@@ -924,7 +929,7 @@ def _pack_table(value, columns=None, units=None, limits=None, marks=None, digits
         body["states"] = keep(states)
         body["result"] = not any(h.get("judge") for h in heads)  # a column of its own unless the table brings one
     arrays[0] = _json(body)
-    meta = {"rows": count, "columns": len(names), "header": [n[:40] for n in names[:12]]}
+    meta = {"rows": count, "columns": len(names), "header": [n[:40] for n in shown[:12]]}
     if judged:
         meta["states"] = np.bincount(states, minlength=5)[:5].tolist()
     for key in ("path", "title", "beside"):
@@ -953,9 +958,9 @@ def table_columns(value, columns=None):
         return _choose(names, cells, columns, words)
     if path is not None:
         if path.lower().endswith(".json"):
-            names, cells, words = table_columns(_from_json(_read_text(path), "table"), columns)
+            names, cells, words = table_columns(_from_json(_read_text(path, True), "table"), columns)
         else:
-            names, cells, words = _read_csv(_read_text(path), "\t" if path.lower().endswith(".tsv") else None)
+            names, cells, words = _read_csv(_read_text(path, True), "\t" if path.lower().endswith(".tsv") else None)
             if len(names) == 1 and path.lower().endswith((".txt", ".dat")) and not any(isinstance(c, (int, float)) for c in cells[0]):
                 raise ValueError("%s has no columns, it is no table: show it as text" % os.path.basename(path))
             names, cells, words = _choose(names, cells, columns, words)
@@ -1035,8 +1040,8 @@ def _choose(names, cells, columns, words):
 def _find_column(name, names):
     if name in names:
         return names.index(name)
-    plain = [n.lower().strip() for n in names]
-    word = str(name).lower().strip()
+    plain = [" ".join(n.lower().split()) for n in names]
+    word = " ".join(str(name).lower().split())
     if word.isdigit() and word not in plain:                     # 2 for "column 2", a column without a name
         word = "column " + word
     return plain.index(word) if plain.count(word) == 1 else None
@@ -1347,12 +1352,79 @@ def _nth(i):
     return "column %d" % (i + 1)
 
 
-def _read_csv(text, separator=None):
-    """A CSV text -> ``(names, columns, words)``. Lines with ``#`` before the table are notes; ``# units: ...`` is understood."""
-    words, lines, start = {}, text.split("\n"), 0
+#: The last line of some instruments, also with empty cells behind it.
+_THE_END = re.compile(r"\W*(?:eof|end(?: of \w+)?|データの?終(?:了|わり)|終了|終わり|以上)\W*", re.I)
+_GUARDED = re.compile(r"'['=+\-@\t]")
+
+
+def _unguard(cells):
+    """``fullseye.plot(...).csv()`` and others write a ``'`` before a text that a spreadsheet would run as a formula. It is taken off only
+    where the whole column is written so: then two texts stay two."""
+    marked = [c.startswith("'") for c in cells]
+    if not any(marked) or any(not _GUARDED.match(c) if m else c[:1] in tuple("=+-@\t") for m, c in zip(marked, cells)):
+        return cells, False
+    return [c[1:] if m else c for m, c in zip(marked, cells)], True
+
+
+def _csv_rows(lines, separator):
+    """The rows of the part of a CSV text that is the table, and what is none: ``(rows, their lines from 1, units, notes, skipped)``.
+
+    This is the one place that decides which lines are no rows. The first line has the names. Below it a line is a note only when it begins with
+    a ``#`` that does not stand in quotation marks, and it is a line of ``fullseye.table_write_csv`` (``# units:``, then ``# key: ...``) or has fewer
+    cells than there are names. Everything else is a row. ``skipped`` has each other line that holds something: ``(line, text)``.
+    """
+    pieces, skipped, units, notes = io.StringIO("\n".join(lines), newline="").readlines(), [], None, False
+    limit = csv.field_size_limit(10_000_000)
+    try:
+        reader = csv.reader(pieces, delimiter=separator)
+        head = next((r for r in reader if r), None)
+        if head is None:
+            return [], [], None, False, []
+        at = reader.line_num
+        rows, places = [head], [at]
+        while at < len(pieces) and pieces[at].lstrip('"').startswith("#"):
+            line = pieces[at].strip()
+            cells = next(csv.reader([line], delimiter=separator))
+            if at == places[0] and cells[0].strip() == "# units:":
+                units = {n.strip(): u.strip() for n, u in zip(head, cells[1:]) if u.strip()}
+            elif line.startswith('"') or not (units is not None and re.match(r"#[^:\"%s]+:" % re.escape(separator), line)
+                                              or len(cells) < len(head) or len(head) == 1 and line[1:2] in ("", " ")):
+                break
+            skipped.append((at + 1, line))
+            at += 1
+            notes = True
+        blank = []
+        reader = csv.reader(pieces[at:], delimiter=separator)
+        for r in reader:
+            if r:
+                rows.append(r)
+                places.append(at + reader.line_num)
+                skipped += [(n, "") for n in blank]
+                blank = []
+            else:
+                blank.append(at + reader.line_num)
+        return rows, places, units, notes, skipped
+    except csv.Error as exc:
+        raise ValueError("the table cannot be read: %s" % exc) from None
+    finally:
+        csv.field_size_limit(limit)
+
+
+def _head_key(cell):
+    """The name of a column as it stands in the file; only the blanks around it are no part of it."""
+    return cell.strip()
+
+
+def _read_csv(text, separator=None, shift=0):
+    """A CSV text -> ``(names, columns, words)``. Lines with ``#`` before the table are notes; ``# units: ...`` is understood.
+
+    ``words["skipped"]`` has every line that became no row, as ``(line, text)``; *shift* is added to the number of the line."""
+    words, lines, start, skipped = {}, text.split("\n"), 0, []
     notes = []
     while start < len(lines) and (lines[start].startswith("#") or not lines[start].strip()):
         notes.append(lines[start].lstrip("#").strip())
+        if notes[-1]:
+            skipped.append((shift + start + 1, lines[start].strip()))
         start += 1
     found = _instrument(lines[start:start + 300], separator)
     if found is not None:
@@ -1362,60 +1434,64 @@ def _read_csv(text, separator=None):
         width = len(_line_cells(lines[start + first], separator))
         head = [_nth(i) for i in range(width)] if names_at is None else _line_cells(lines[start + names_at], separator)
         if units_at is not None:
-            words["units"] = {_name(n): re.sub(r"^[\[(](.*)[\])]$", r"\1", u) for n, u in zip(head, _line_cells(lines[start + units_at], separator))
+            words["units"] = {_head_key(n): re.sub(r"^[\[(](.*)[\])]$", r"\1", u) for n, u in zip(head, _line_cells(lines[start + units_at], separator))
                               if u and u.lower() not in ("no", "no.") and u.lower() not in n.lower().replace("&", " ").split()}
-        names, cells, more = _read_csv("\n".join(["#"] + lines[start + first:]), separator)      # a line of its own: no names in it
-        names = [_name(n) or _nth(i) for i, n in enumerate(head[:len(names)])] + names[len(head):]
+        names, cells, more = _read_csv("\n".join(["#"] + lines[start + first:]), separator, shift + start + first - 1)      # a line of its own: no names in it
+        skipped += [(shift + start + i + 1, line.strip()) for i, line in enumerate(lines[start:start + first]) if i != names_at and line.strip()]
+        more["skipped"] = skipped + more.get("skipped", [])
+        names = [_head_key(n) or _nth(i) for i, n in enumerate(head[:len(names)])] + names[len(head):]
         return names, cells, {**more, **{k: v for k, v in words.items() if v}}
     if separator is None:
         sample = lines[start] if start < len(lines) else ""
+        bare = re.sub(r'"(?:[^"]|"")*(?:"|$)', "", sample)       # a separator inside quotation marks separates nothing
         if len(lines) > start + 1 and "|" in sample and _TABLE_LINE.match(lines[start + 1]):
             rows = [[plain_text(c) if c else "" for c in _cells(line)] for i, line in enumerate(lines[start:]) if i != 1 and "|" in line]
             names, rows = rows[0], rows[1:]                      # a table in Markdown
             width = len(names)
             return names, [_typed([r[i] if i < len(r) else "" for r in rows]) for i in range(width)], {}
-        separator = max("\t;,|", key=lambda c: (sample.count(c), c == ","))
-        if not sample.count(separator):
-            separator = " " if _in_columns(lines[start:start + 40]) else ","
+        separator = max("\t;,|", key=lambda c: (bare.count(c), c == ","))
+        if not bare.count(separator):
+            separator = " " if bare == sample and _in_columns(lines[start:start + 40]) else ","
     if separator == " ":
-        rows = [line.split() for line in lines[start:] if line.strip() and not line.lstrip().startswith("#")]
+        places = [i for i, line in enumerate(lines[start:]) if line.strip() and not line.lstrip().startswith("#")]
+        rows = [lines[start + i].split() for i in places]
+        skipped += [(shift + start + i + 1, line.strip()) for i, line in enumerate(lines[start:]) if line.lstrip().startswith("#") and line.strip("# \r")]
+        places, noted = [i + 1 for i in places], False
         if len(rows) > 1 and len(rows[0]) == len(rows[1]) - 1 and _times([" ".join(rows[1][:2])]) is not None:   # "time value" above "2026-12-25 04:00 20.1"
             rows = rows[:1] + [[" ".join(r[:2]), *r[2:]] for r in rows[1:]]
     else:
-        limit = csv.field_size_limit(10_000_000)
-        try:
-            rows = [r for r in csv.reader(io.StringIO("\n".join(lines[start:]), newline=""), delimiter=separator) if r]
-        except csv.Error as exc:
-            raise ValueError("the table cannot be read: %s" % exc) from None
-        finally:
-            csv.field_size_limit(limit)
+        rows, places, units, noted, more = _csv_rows(lines[start:], separator)
+        skipped += [(shift + start + i, line) for i, line in more]
+        if units:
+            words["units"] = units
     if not rows:
         return [], [], {}
-    second = 1
-    # fullseye.table_write_csv writes its notes ("# units:", ...) below the names; "#B17,100" is a row with a name such as a lot
-    while second < len(rows) and rows[second][0].startswith("#") and (rows[second][0][1:2] in ("", " ") or len(rows[second]) < len(rows[0])):
-        if rows[second][0].strip() == "# units:":
-            words["units"] = {_name(n): u.strip() for n, u in zip(rows[0], rows[second][1:]) if u.strip()}
-        second += 1
     comma = separator == ";"
-    if any(_NUMBER.fullmatch(c.strip().replace(",", ".") if comma else c.strip()) for c in rows[0]) and second == 1:
+    if any(_NUMBER.fullmatch(c.strip().replace(",", ".") if comma else c.strip()) for c in rows[0]) and not noted:
         names, body = [_nth(i) for i in range(len(rows[0]))], rows       # no names in the first line
         said = notes[-1].split() if notes and separator == " " else [c.strip() for c in notes[-1].split(separator)] if notes else []
         if len(said) == len(names) and not any(_NUMBER.fullmatch(c) for c in said):
-            names = [_name(c) for c in said]                     # numpy.savetxt writes them after a #
+            names = [_head_key(c) for c in said]                 # numpy.savetxt writes them after a #
     else:
-        names, body = [_name(c) for c in rows[0]], rows[second:]
+        names, body, places = _unguard([_head_key(c) for c in rows[0]])[0], rows[1:], places[1:]
     width = max([len(names)] + [len(r) for r in body])
     names += [_nth(i) for i in range(len(names), width)]
-    if any(len(r) != width for r in body):
-        body = [r + [""] * (width - len(r)) for r in body]
     last = []
-    while len(body) > 2 and width > 1 and body[-1][0].strip() and not any(c.strip() for c in body[-1][1:]) and any(c.strip() for c in body[-2][1:]) and \
-            not _NUMBER.fullmatch(body[-1][0].strip()) and _NUMBER.fullmatch(body[-2][0].strip().replace(",", ".") if comma else body[-2][0].strip()):
-        last.insert(0, body.pop()[0].strip())                    # "End of data" below a column of numbers
+    while len(body) > 2 and width > 1 and not any(c.strip() for c in body[-1][1:]) and any(c.strip() for c in body[-2][1:]) and \
+            (_THE_END.fullmatch(body[-1][0]) or len(body[-1]) == 1 and body[-1][0].strip() and not _NUMBER.fullmatch(body[-1][0].strip()) and
+             _NUMBER.fullmatch(body[-2][0].strip().replace(",", ".") if comma else body[-2][0].strip())):
+        last.insert(0, body.pop()[0].strip())                    # "End of data" below a column of numbers; "stop," is a row whose value is missing
+        skipped.append((shift + start + places.pop(), last[0]))
     if last:
         words["beside"] = ", ".join(last)[:200]
-    cells = [_typed(list(c), comma) for c in zip(*body)] if body else [[] for _ in names]
+    if skipped:
+        words["skipped"] = sorted(skipped)
+    if any(len(r) != width for r in body):
+        body = [r + [""] * (width - len(r)) for r in body]
+    columns = [_unguard(list(c)) for c in zip(*body)]
+    cells = [_typed(c, comma) for c, _marked in columns] if body else [[] for _ in names]
+    if any(marked for _c, marked in columns):
+        words["unguarded"] = [n for n, (_c, marked) in zip(names, columns) if marked]
     while len(names) > 1 and names[-1] in ("", _nth(len(names) - 1)) and body and not any(isinstance(v, (int, float)) or v and v.strip() for v in cells[-1]):
         names, cells = names[:-1], cells[:-1]                    # every line ends with the separator
     for note in notes:
@@ -1594,7 +1670,7 @@ class _Cells(list):
 
 def _typed(cells, comma=False):
     out = _Cells(_typed_cells(cells, comma))
-    out.texts = [c.strip() for c in cells]
+    out.texts = list(cells)
     return out
 
 

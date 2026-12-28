@@ -22,8 +22,8 @@ def _labels(column, what):
     """``(number of the group of each row (-1: missing), names)`` in the order of their first appearance."""
     names, of = {}, []
     for one in column.tolist() if isinstance(column, np.ndarray) else list(column):
-        text = "" if one is None or isinstance(one, float) and math.isnan(one) else " ".join(str(one).split())     # whole: cut names would join two groups
-        of.append(names.setdefault(text, len(names)) if text else -1)
+        text = "" if one is None or isinstance(one, float) and math.isnan(one) else str(one)         # as it is: a name made shorter could join two groups
+        of.append(names.setdefault(text, len(names)) if text.strip() else -1)
     if not names:
         raise ValueError("plot: %s names no group" % what)
     return np.array(of, np.int64), list(names)
@@ -49,9 +49,7 @@ def given(data, value, by, names, kind):
             parts = [np.atleast_1d(_numbers(c, "column %r" % k)) for k, c in table.items()]
         except ValueError as exc:
             raise ValueError("%s (for a table with one column of values and one of groups pass value= and by=)" % exc) from None
-        known = [" ".join(k.split()) or str(i) for i, k in enumerate(table, 1)]
-        if len(set(known)) != len(known):
-            raise ValueError("plot: two groups have the same name (spaces do not count)")
+        known = [k if k.strip() else str(i) for i, k in enumerate(table, 1)]
         return np.concatenate([p.ravel() for p in parts]), np.repeat(np.arange(len(parts)), [p.size for p in parts]), known, ""
     title = ""
     if table is not None:
@@ -94,9 +92,9 @@ def given(data, value, by, names, kind):
         raise ValueError("plot: by= goes with a plain row of values; here every row is a group already, name them with names=")
     if names is None:
         names = [str(i + 1) for i in range(count)]
-    elif isinstance(names, str) or len(names) != count or len({" ".join(str(n).split()) for n in names}) != count:
+    elif isinstance(names, str) or len(names) != count or len({str(n) for n in names}) != count:
         raise ValueError("plot: names= has to be one different name for each of the %d groups" % count)
-    return values, of, [" ".join(str(n).split()) or str(i + 1) for i, n in enumerate(names)], ""
+    return values, of, [str(n) if str(n).strip() else str(i + 1) for i, n in enumerate(names)], ""
 
 
 # --------------------------------------------------------------------------- #
@@ -107,6 +105,9 @@ def make(values, of, names, o, fig):
     from fullseye_plot import _some
     if len(names) > (MAX_GROUPS if fig["kind"] != "pareto" else 5000):
         raise ValueError("plot: %d groups are too many for one chart (at most %d)" % (len(names), MAX_GROUPS))
+    drawn = [" ".join(n.split()) for n in names]
+    if len(set(drawn)) != len(drawn):
+        fig["notes"].append(("names differ only in their spaces: %s", ", ".join(sorted({d for d in drawn if drawn.count(d) > 1})[:4])))
     if (of < 0).any():
         fig["notes"].append(("without a group: %s", _some(np.nonzero(of < 0)[0] + 1)))
     of = np.where(np.isnan(values), -1, of)                      # a missing value belongs to no box
@@ -169,18 +170,19 @@ def _box(values, of, names, o, fig):
 def _facts(fig, n):
     fig["facts"] += [("n", int(n.sum())), ("groups", int(n.size))]
     if (n == 0).any():
-        fig["notes"].append(("empty groups: %s", ", ".join(fig["names"][i] for i in np.nonzero(n == 0)[0][:12])))
+        fig["notes"].append(("empty groups: %s", ", ".join(" ".join(fig["names"][i].split()) for i in np.nonzero(n == 0)[0][:12])))
 
 
 def _errorbar(values, of, names, o, fig):
     from scipy.special import stdtrit
+    from spc import _mean_std
     kind = o["error"] or "ci95"
     if kind not in ERRORS:
         raise ValueError("plot: error is %s, got %r" % (", ".join(ERRORS), kind))
     parts, count = _parts(values, of, len(names)), len(names)
     n = np.array([p.size for p in parts])
-    mean = np.array([values[p].mean() if p.size else np.nan for p in parts])
-    sd = np.array([values[p].std(ddof=1) if p.size > 1 else np.nan for p in parts])
+    both = [_mean_std(values[p])[:2] if p.size else (np.nan, np.nan) for p in parts]
+    mean, sd = np.array([b[0] for b in both]), np.array([b[1] for b in both])
     with np.errstate(divide="ignore", invalid="ignore"):
         half = {"sd": sd, "sem": sd / np.sqrt(n), "ci95": stdtrit(np.maximum(n - 1, 1), 0.975) * sd / np.sqrt(n)}[kind]
     shown = np.sort(np.concatenate([p for p in parts if p.size <= SHOW_ALL] or [np.zeros(0, np.int64)])).astype(np.int64)
@@ -203,11 +205,18 @@ def _errorbar(values, of, names, o, fig):
     fig["how"] = "how " + kind
 
 
+def _percent(part, total):
+    return 100 * part / total if total < 1e300 else part / total * 100
+
+
 def _pareto(values, of, names, o, fig):
     if (values[of >= 0] < 0).any():
         raise ValueError("plot: pareto adds the numbers up, so none may be negative (row %d)" % int(np.nonzero((values < 0) & (of >= 0))[0][0]))
-    sums = np.bincount(of[of >= 0], values[of >= 0], minlength=len(names))
-    total = float(sums.sum())
+    with np.errstate(over="ignore"):
+        sums = np.bincount(of[of >= 0], values[of >= 0], minlength=len(names))
+        total = float(sums.sum())
+    if not math.isfinite(total):
+        raise ValueError("plot: the sum of these numbers is larger than a double can hold")
     if total <= 0:
         raise ValueError("plot: pareto has nothing to show, the sum is 0")
     order = np.argsort(-sums, kind="stable")
@@ -222,13 +231,13 @@ def _pareto(values, of, names, o, fig):
     shown = [names[i] for i in head] + (["…"] if rest.size else [])
     cases = np.bincount(of[of >= 0], minlength=len(names))
     whole = bool(np.all(y == np.round(y)))
-    share = 100 * np.cumsum(y) / total
+    share = _percent(np.cumsum(y), total)
     bars = {"shape": "pareto", "name": "count", "of": place[of], "y": y, "total": total, "share": share, "rest": bool(rest.size), "whole": whole}
     fig.update(names=shown, x="category", count=y.size)
     fig["panels"] = [{"name": "count" if whole else "sum", "marks": [bars], "levels": [], "share": 1.0, "zero": True, "range": (0.0, total * 1.03)}]
     fig["table"].update({"sum": y.astype(np.int64) if whole and y.max() < 2.0 ** 63 else y, "cases": np.r_[cases[head], [cases[rest].sum()] if rest.size else []].astype(np.int64),
-                         "percent": 100 * y / total, "cumulative_percent": share})
-    fig["facts"] += [("total", int(total) if whole else total), ("categories", int(len(names))), ("categories for 80 %", int(np.searchsorted(100 * np.cumsum(sums[order]) / total, 80 - 1e-9) + 1))]
+                         "percent": _percent(y, total), "cumulative_percent": share})
+    fig["facts"] += [("total", int(total) if whole else total), ("categories", int(len(names))), ("categories for 80 %", int(np.searchsorted(_percent(np.cumsum(sums[order]), total), 80 - 1e-9) + 1))]
     fig["outside"] = []
     if rest.size:
         fig["notes"].append(("others: %s", str(rest.size)))
@@ -436,7 +445,7 @@ def tell(view, found, lang):
 
     def number(v):
         return number_text(float(v), lang, 5) + unit
-    name = plot.fig["names"][g]
+    name = plot.drawn_names[g]
     if row:
         one = next((o for o in plot.outside if o["row"] == row[0]), None)
         return ["%s %d · %s" % (word("row", lang), row[0] + 1, name), number(plot.values[row[0]])] + [word(r, lang) for r in (one or {"reasons": ()})["reasons"]]
