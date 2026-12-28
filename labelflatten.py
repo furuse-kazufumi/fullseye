@@ -1403,19 +1403,19 @@ def _overlaps(imgs, flg, R, pitch, search_deg, rounded):
         for j in range(i + 1, len(grey)):
             both = (flg[i] == 0) & (flg[j] == 0)
             cols = both.any(0)
-            if both.sum() < 100 or cols.all():
+            if not cols.any():
                 continue
             # the shared parts, each in one piece (two photos opposite each other share two)
-            start = int(np.argmin(cols))                                       # a column outside: roll the seam there
+            start = int(np.argmin(cols))                                       # a column outside: roll the seam there (0: none)
             c = np.roll(cols, -start)
             edge = np.flatnonzero(np.diff(np.concatenate([[0], c.astype(int), [0]])))
             for c0, c1 in zip(edge[::2], edge[1::2]):
-                if c1 - c0 < 8:
-                    continue
                 idx = (np.arange(c0, c1) + start) % W
                 a, b, m = grey[i][:, idx], grey[j][:, idx], both[:, idx]
                 most = (min(m_arc, a.shape[0] // 3), min(m_arc, a.shape[1] // 3))
-                if min(most) < 1:
+                if c1 - c0 < 8 or m.sum() < 100 or min(most) < 1:
+                    out.append({"photos": (i, j), "pixels": int(m.sum()), "match": float("nan"), "shift_px": None, "shift_mm": None,
+                                "turn_off_deg": None, "why_not": "the shared part is only %d x %d px" % (c1 - c0, m.any(1).sum())})
                     continue
                 ds, da, best, why = _shift(np.where(m, a, 0.0), np.where(m, b, 0.0), m, m, most)
                 da += float(np.mean(rounded[j][idx] - rounded[i][idx]))
@@ -1427,14 +1427,46 @@ def _overlaps(imgs, flg, R, pitch, search_deg, rounded):
     return out
 
 
+def _apart(pairs, n):
+    """The photos in groups that checked overlaps connect -> a group number for each."""
+    g = list(range(n))
+    for p in pairs:
+        if p["shift_px"] is not None:
+            a, b = (g[i] for i in p["photos"])
+            g = [a if v == b else v for v in g]
+    return g
+
+
+def _placed(flats, turns, arc, R, pitch):
+    """Each flat picture's columns on the full turn -> pictures, obliquities, flags, and the part of a column rounded off."""
+    circ, nb, H = 2 * math.pi * R, len(flats), len(flats[0]["s_mm"])
+    imgs = np.full((nb, H, arc.size) + np.shape(flats[0]["image"])[2:], np.nan)
+    obls = np.full((nb, H, arc.size), np.inf)
+    flg = np.full((nb, H, arc.size), 3, np.uint8)
+    rounded = np.zeros((nb, arc.size))                                      # the join takes whole columns
+    for i, (f, tdeg) in enumerate(zip(flats, turns)):
+        fa = np.asarray(f["arc_mm"])
+        a_cam = arc + R * math.radians(float(tdeg))
+        a_cam += circ * np.round((0.5 * (fa[0] + fa[-1]) - a_cam) / circ)      # the turn that this picture's angles are in
+        j = np.round((a_cam - fa[0]) / pitch).astype(np.int64)
+        rounded[i] = j - (a_cam - fa[0]) / pitch
+        ok = (j >= 0) & (j < fa.size)
+        jj = np.clip(j, 0, fa.size - 1)
+        imgs[i][:, ok] = np.asarray(f["image"])[:, jj[ok]]
+        obls[i][:, ok] = np.asarray(f["obliquity_deg"])[:, jj[ok]]
+        flg[i][:, ok] = np.asarray(f["flags"])[:, jj[ok]]
+    return imgs, obls, flg, rounded
+
+
 def cylinder_stitch(flats, turns_deg, *, max_shift_px=1.5, search_deg=8.0):
     """回転台で回しながら撮った円柱の平らな絵を 1 周につなぎ、重なりのずれを画素で測る。
 
     Join flat pictures of one cylinder taken as it turned (a turntable) into one turn round -> dict.
 
     ``flats``: results of :func:`cylinder_flatten` with the same ``s_mm`` and pixel size; ``turns_deg``: how far
-    the part had turned when each was taken, positive when the side facing the camera moved right (down) in the
-    photo: counter-clockwise seen from the top of an upright part. Each pixel of
+    the part had turned when each was taken, positive when the side facing the camera moved the way ``arc_mm`` grows: to the
+    right in the photo for an axis that runs down (counter-clockwise seen from the top of an upright part), **up** in the photo
+    for a lying part whose axis runs to the right. When only the opposite sign fits, a note says so. Each pixel of
     the full turn takes the photo that saw it least obliquely among those with flag 0 (or, failing that, the
     lowest flag). Returns ``image``, ``arc_mm`` (-pi R .. pi R), ``source`` (which photo, -1 none), ``flags``,
     ``obliquity_deg``, ``overlaps``, ``overlap_rms`` and ``notes``.
@@ -1443,7 +1475,7 @@ def cylinder_stitch(flats, turns_deg, *, max_shift_px=1.5, search_deg=8.0):
     from the first's there, by correlation, so contrast and light do not matter: ``shift_px`` and ``shift_mm`` (along
     the axis, round it), ``turn_off_deg`` (how much too large the second photo's turn is, relative to the
     first's), ``match`` (the correlation) and ``pixels``. A note names every shift above ``max_shift_px``.
-    The shift along the axis is NaN when the print there is bars along it. Where no shift can be told (no print there, a print that repeats, a shift past ``search_deg`` round the axis),
+    The shift along the axis is NaN when the print there is bars along it. Where no shift can be told (a shared part of a few pixels, no print there, a print that repeats, a shift past ``search_deg`` round the axis),
     ``shift_px`` is ``None`` and ``why_not`` says so. ``overlap_rms`` is the plain grey difference; it grows with the
     print's contrast, so it has no limit of its own.
 
@@ -1479,23 +1511,8 @@ def cylinder_stitch(flats, turns_deg, *, max_shift_px=1.5, search_deg=8.0):
     _pos(max_shift_px, "max_shift_px", op), _pos(search_deg, "search_deg", op)
     circ = 2 * math.pi * R
     arc = np.arange(-circ / 2, circ / 2, pitch)
-    H = s0.size
     nb = len(flats)
-    imgs = np.full((nb, H, arc.size) + np.shape(flats[0]["image"])[2:], np.nan)
-    obls = np.full((nb, H, arc.size), np.inf)
-    flg = np.full((nb, H, arc.size), 3, np.uint8)
-    rounded = np.zeros((nb, arc.size))                                      # the join takes whole columns
-    for i, (f, tdeg) in enumerate(zip(flats, turns)):
-        fa = np.asarray(f["arc_mm"])
-        a_cam = arc + R * math.radians(float(tdeg))
-        a_cam += circ * np.round((0.5 * (fa[0] + fa[-1]) - a_cam) / circ)      # the turn that this picture's angles are in
-        j = np.round((a_cam - fa[0]) / pitch).astype(np.int64)
-        rounded[i] = j - (a_cam - fa[0]) / pitch
-        ok = (j >= 0) & (j < fa.size)
-        jj = np.clip(j, 0, fa.size - 1)
-        imgs[i][:, ok] = np.asarray(f["image"])[:, jj[ok]]
-        obls[i][:, ok] = np.asarray(f["obliquity_deg"])[:, jj[ok]]
-        flg[i][:, ok] = np.asarray(f["flags"])[:, jj[ok]]
+    imgs, obls, flg, rounded = _placed(flats, turns, arc, R, pitch)
     key = flg.astype(np.float64) * 1000 + np.where(np.isfinite(obls), obls, 999)
     src = np.argmin(key, axis=0)
     take = np.take_along_axis(flg, src[None], 0)[0]
@@ -1528,10 +1545,24 @@ def cylinder_stitch(flats, turns_deg, *, max_shift_px=1.5, search_deg=8.0):
                              "a shift along the axis that the print does not show", p["shift_px"][1],
                              float(np.hypot(*np.nan_to_num(p["shift_mm"]))), abs(p["turn_off_deg"]),
                              "large" if p["turn_off_deg"] > 0 else "small"))
-    blind = [p for p in pairs if p["shift_px"] is None]
+    group = _apart(pairs, nb)
+    blind = [p for p in pairs if p["shift_px"] is None and
+             (not p["why_not"].startswith("the shared part is only") or group[p["photos"][0]] != group[p["photos"][1]])]
     if blind:
         notes.append("the turns were not checked between photos %s: %s" % (
             ", ".join("%d and %d" % p["photos"] for p in blind), "; ".join(sorted({p["why_not"] for p in blind}))))
+    if len(set(group)) > 1 and both.any():
+        main = max(set(group), key=group.count)
+        notes.append("the turn of photo %s was checked against none of the others" % ", ".join(
+            str(i) for i in range(nb) if group.count(main) == 1 or group[i] != main))
+    off = [p for p in pairs if p["shift_px"] is None or abs(p["shift_px"][1]) > max_shift_px]
+    if pairs and 2 * len(off) > len(pairs) and np.any(turns):
+        im2, _, fl2, ro2 = _placed(flats, -turns, arc, R, pitch)
+        back = _overlaps(np.nan_to_num(im2), fl2, R, pitch, float(search_deg), ro2)
+        fit = [p for p in back if p["shift_px"] is not None and abs(p["shift_px"][1]) <= max_shift_px]
+        if fit and 2 * len(fit) > len(back):
+            notes.append("with the opposite sign the turns fit: give -turns_deg (positive is the way arc_mm grows: right in the photo "
+                         "for an axis that runs down, up for one that runs to the right)")
     return {"image": out, "arc_mm": arc, "s_mm": s0, "radius_mm": R, "overlaps": pairs, "source": src, "flags": np.take_along_axis(flg, src.clip(0)[None],
             0)[0].astype(np.uint8) * (src >= 0) + 3 * (src < 0), "obliquity_deg": np.where(
             src >= 0, np.take_along_axis(obls, src.clip(0)[None], 0)[0], np.nan), "overlap_rms": overlap,

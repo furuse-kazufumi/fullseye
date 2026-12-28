@@ -310,3 +310,61 @@ def test_10_a_sector_past_half_a_turn_of_the_flat_picture():
     f = lf.cone_flatten(np.ones((600, 600)), K, (0, 0, 150), (0, 0.2, 1), 75.0, mm_per_px=1.0, slant_range_mm=(20, 40), phi_range_deg=(20, 330))
     seen = f["phi_deg"][(f["rho_mm"] > 20) & (f["rho_mm"] < 40)]
     assert seen.max() > 320 and seen.min() < 25
+
+
+# ---- 4. narrow overlaps; 7. the sign of the turn ---------------------------------------------------------------------------------------------
+
+def _around(turns, d, phi, R=28.0, wrong=None, H=26):
+    """Flat pictures of a random print on a turning part; own ray casting; the front moves the way arc_mm grows by *turns*."""
+    from scipy.ndimage import gaussian_filter, map_coordinates
+    lp = 0.4
+    W = int(round(2 * math.pi * R / lp))
+    lab = gaussian_filter(np.random.default_rng(8).random((150, W)), 1.5, mode="wrap")
+    lab = (lab - lab.min()) / np.ptp(lab)
+    K, shape = cam(1000, 420, 420), (420, 420)
+    A, d, n, r = frame((0, 0, 290.0), d)
+    yy, xx = np.mgrid[0:shape[0], 0:shape[1]].astype(float)
+    ray = np.stack([(xx - K[0, 2]) / K[0, 0], (yy - K[1, 2]) / K[1, 1], np.ones(shape)], -1)
+    u, w, o = ray @ n, ray @ r, float(A @ n)
+    disc = (u * o) ** 2 - (u * u + w * w) * (o * o - R * R)
+    t = (u * o - np.sqrt(np.maximum(disc, 0))) / (u * u + w * w)
+    s, ph = t * (ray @ d) - A @ d, np.arctan2(t * w, t * u - o)
+    out = []
+    for turn in turns:
+        c = (ph - math.radians(turn)) * R / lp
+        img = np.where(disc > 0, map_coordinates(lab, [s / lp + 75, c], order=1, mode="grid-wrap"), 0.1)
+        out.append(lf.cylinder_flatten(img, K, A, d, R, mm_per_px=lp, phi_range_deg=(-phi, phi), s_range_mm=(-H, H), max_obliquity_deg=85))
+    return out
+
+
+@pytest.mark.parametrize("n,phi", [(3, 61.0), (4, 46.0)])
+def test_4_overlaps_too_narrow_to_check_are_said(n, phi):
+    turns = np.arange(n) * 360.0 / n
+    st = lf.cylinder_stitch(_around(turns + (np.arange(n) == 1) * 1.5, (0, 1, 0), phi), turns)
+    assert (st["source"] >= 0).all() and len(st["overlaps"]) == n
+    assert all(p["shift_px"] is None and "only" in p["why_not"] for p in st["overlaps"])
+    said = " ".join(st["notes"])
+    assert "not checked between photos 0 and 1" in said and "against none of the others" in said
+
+
+def test_4_a_photo_alone_is_named_and_narrow_parts_between_checked_photos_are_not():
+    turns = np.array([0.0, 60, 120, 180, 240, 300])
+    st = lf.cylinder_stitch(_around(turns, (0, 1, 0), 62.0), turns)               # 0 and 2 share 4 degrees, 0 and 1 share 64
+    assert any(p["shift_px"] is None for p in st["overlaps"]) and "not checked" not in " ".join(st["notes"])
+    flats = _around([0.0, 60, 120, 200], (0, 1, 0), 40.5)
+    st = lf.cylinder_stitch(flats, [0.0, 60, 120, 200])
+    assert "the turn of photo 3 was checked against none" in " ".join(st["notes"])
+
+
+@pytest.mark.parametrize("d,n", [((1, 0, 0), 5), ((0.95, 0.1, 0.25), 6)])
+def test_7_the_front_of_a_lying_part_moves_up_for_a_positive_turn(d, n):
+    turns = np.arange(n) * 360.0 / n
+    A, a, front, r = frame((0, 0, 290.0), d)
+    K = cam(1000, 420, 420)
+    before, after = (pix(A + 28 * (math.cos(g) * front + math.sin(g) * r), K) for g in (0, 0.2))
+    assert after[0] < before[0] - 10                                                # row: up
+    flats = _around(turns, d, 58.0)
+    good, bad = lf.cylinder_stitch(flats, turns), lf.cylinder_stitch(flats, -turns)
+    assert all(p["shift_px"] is not None and math.hypot(*p["shift_px"]) < 0.6 for p in good["overlaps"]) and len(good["overlaps"]) >= n
+    assert "opposite sign" in " ".join(bad["notes"]) and "opposite sign" not in " ".join(good["notes"])
+    assert "**up** in the photo" in lf.cylinder_stitch.__doc__
