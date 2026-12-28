@@ -143,7 +143,7 @@ def test_native_float64_matcher_preserves_signed_ratio_case():
 def test_native_version_contract_is_exposed_and_matches():
     """The extension exposes the release and native contract identifiers."""
     native = pytest.importorskip("fullseye_native")
-    assert native.__version__ == "1.3.8"
+    assert native.__version__ == "1.3.9"
     assert native.CONTRACT_VERSION == "1"
 
 
