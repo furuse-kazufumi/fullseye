@@ -144,6 +144,12 @@ class View:
 
     def draw(self, width, height, look, band=0.0, evidence=True):
         """The chart without what moves. *band*: height left free at the top for the buttons of the window."""
+        scene = self._draw(width, height, look, band, evidence)
+        if "cells of pixels" in self.frame:                      # known only now that there is a size: cells share a pixel, and the figure says so
+            scene = self._draw(width, height, look, band, evidence, [("cells smaller than a pixel",)])
+        return scene
+
+    def _draw(self, width, height, look, band, evidence, seen=()):
         plot, em = self.plot, look.em
         fig = plot.fig
         scene = Scene(max(1, width), max(1, height), look.ground)
@@ -167,7 +173,7 @@ class View:
         top += em * 2.0
         # below: how the limits were made, what a reader has to know, which points are marked
         lines = []
-        for text, colour in self._sentences(look):
+        for text, colour in self._sentences(look, seen):
             lines += [(t, colour) for t in _wrap(text, look, right - em * 1.8)]
         most = max(1, int(height * 0.3 / (em * 1.4)))
         if len(lines) > most:
@@ -185,7 +191,7 @@ class View:
         self._panels(scene, look, em * 0.9, top, right, bottom)
         return scene
 
-    def _sentences(self, look):
+    def _sentences(self, look, seen=()):
         plot, lang = self.plot, look.lang
         out, groups = [], {}
         for one in plot.outside:
@@ -196,7 +202,13 @@ class View:
             rule = RULE_NUMBERS.get(rules, {}).get(next((b for b, t in REASONS.items() if t == reason), 0)) if panel == plot.fig["panels"][0]["name"] else None
             text = word(reason, lang) + (" [%s %d]" % ({"nelson": "Nelson"}.get(rules, "Western Electric"), rule) if rule else "")
             out.append(("◆%s, %s: %s" % (word(panel, lang), text, _some(numbers)), ALERT[look.dark]))
-        out += [("· " + note, look.text) for note in plot.notes_in(lang)]
+        first, notes = {word(key, lang, *more) for key, *more in plot.said}, plot.notes_in(lang)
+        for key, *extra in seen:                                 # notes about this size of the drawing
+            text = word(key, lang, *extra)
+            notes = [text, *(n for n in notes if n != text)]
+            first.add(text)
+        out[:0] = [("· " + note, look.text) for note in notes if note in first]                    # how the data are to be understood: before all else
+        out += [("· " + note, look.text) for note in notes if note not in first]
         if plot.fig["how"]:
             out.append((word(plot.fig["how"], lang), look.muted))
         return out

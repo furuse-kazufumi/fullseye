@@ -15,9 +15,14 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   with `#` (a lot such as `#B17`) was lost.
 - `spc_ewma` and `spc_capability` with values such as 1e9 ± 0.00001: means, spreads and distances to limits are computed relative to a nearby
   number, so an index is no longer 0 and an alarm no longer missing. Results for other data are the same.
-- Tables from a CSV file (`fullseye.show`, `fullseye.plot`): a quoted cell that begins with `#`, a last row whose value is missing, a separator
-  inside a quoted head and heads longer than 200 letters are read as they stand; a file whose letters are no known encoding is refused. The `'`
-  that `fullseye.plot(...).csv()` writes before a text such as `=1+1`, now also in the heads, is taken off again when the file is read.
+- Tables from a CSV file (`fullseye.show`, `fullseye.plot`): an empty line between the rows no longer cuts off the rows above it. Names that are
+  numbers (`Part,2025,2026`), a first line `sep=;`, `1.234,00`, a decimal comma in a tab-separated file, `00.200`, a quoted cell that begins with
+  `#`, a separator inside a quoted head and heads longer than 200 letters are read as they stand. `#N/A`, `OVER` and the like are gaps in a
+  chart. A last line such as `計,5000,` (the number of the rows) or `Export complete,,` is no row. Western Windows files (cp1252) keep their letters.
+- `encoding=`, `delimiter=`, `decimal=`, `header=` and `skip_footer=` for tables, graphs and charts of files, in Python, on the command line
+  (`--set header=3`) and in MCP. How a file was read stands below the table and in `facts["read"]` of a chart, with every line that became no row.
+  A guess that could be wrong (two encodings fit, lines left out, `1,234`) is a note in the chart.
+- The `'` that `fullseye.plot(...).csv()` writes before a text such as `=1+1` is taken off when such a file is read, and only then.
 - The texts on an axis far from 0 (such as 1e9 to 1e9 + 0.001) were all the same.
 
 ### Added: charts of measured values (`fullseye.plot`)
@@ -25,7 +30,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `fullseye.plot(values, kind)` with the kinds `individuals`, `xbar_r`, `ewma`, `cusum` and `capability` (histogram with specification limits,
   Cp, Cpk, Pp, Ppk with a 95 % range). It returns the numbers (`table`, `facts`, `outside` with the reasons, `notes`) and writes `.png`, `.svg`,
   `.csv` and `.json`. The limits come from `spc`. Checked against the worked examples of the NIST handbook (6.3.2.2, 6.3.2.3, 6.3.2.4).
-- A last row with the name of a sum (Total, Sum, 合計, 計, …) counts as a value like every other row; a note says so.
+- A row with the name of a sum (Total, Subtotal, 合計, 計, …) counts as a value like every other row; the first note of the chart says so.
 - `rules="western_electric"` or `"nelson"` marks patterns inside the limits; `baseline=25` takes the limits from the first 25 points only.
 - `kind="box"` (quartiles, whiskers, far values by row), `"errorbar"` (means; the drawing says whether the bars are a confidence interval, a
   standard deviation or a standard error) and `"pareto"` compare groups: `{"A": [...], "B": [...]}`, rows, or one row with `by=`.
@@ -36,7 +41,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   that is alone in its subgroup counts for the mean of Cpk, a gap does not end the moving range, "2 of 3" and "4 of 5" need whole windows,
   and a click finds means and regions that are one pixel wide.
 - A second review: a chart of a file says in a note which lines were not read as rows; names are compared exactly as written, also their spaces;
-  an empty subgroup does not change Cpk; a bar of the histogram never holds good and bad values together, however far the other limit is away.
+  an empty subgroup does not change Cpk; the unit from the file (`# units:`, a line of units) stands at the axis; a bar of the histogram never holds good and bad values together, however far the other limit is away.
 - `image="window:NAME"` links a chart with an open window: with `regions=` a picture, without them a table of regions. What is selected in
   one is shown in the other.
 - A value that is outside by less than the drawing can show is named with enough digits; a value exactly at a specification limit is inside.
@@ -50,6 +55,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - The second review of these charts, too: a heat map shows the outlying cell where cells are smaller than a pixel; contour lines follow the
   bilinear field of the colours, which change at 0; the area of every bubble is its size (0 and tiny ones get a cross); a row is a row of the
   data also in a chart with several columns, for `rows_of`, pictures, regions and linked windows (one picture or region per row, not per value).
+- And the third: a heat map says that cells share a pixel when they do in this size of the figure, and a click there gives the value of the
+  colour; a click in a bar of `combo` beside the mark of a line gives the bar; the note of a pie counts the slices that are drawn; a column of
+  a file that has no number, named with `value=`, is a series of gaps.
 - A window for them: `fullseye.show(fullseye.plot(...))` or `fullseye.show(values, kind="xbar_r")`. A click on a point or a frame around several
   gives the rows of the data. With `images=[...]` (one per row) or `image=` and `regions=` the pictures of those rows stand beside the chart,
   and a click on a region selects its point. `fullseye.plot` was a name that only led to `show`; it now is this function.

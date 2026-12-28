@@ -39,7 +39,8 @@ def test_no_cell_is_lost_where_cells_are_smaller_than_a_pixel(shape, cell, base,
     view, scene, place = seen(p, (480, 400))
     pixels = next(s for s in scene if s[0] == "image")[5]
     odd = np.argwhere((pixels != np.median(pixels, (0, 1)).astype(np.uint8)).any(2))
-    assert len(np.unique(odd[:, 0 if shape[0] > shape[1] else 1])) == 1 and notes(p, "smaller than a pixel")
+    assert len(np.unique(odd[:, 0 if shape[0] > shape[1] else 1])) == 1
+    assert "Wherecellsaresmaller" in "".join(s[3] for s in scene if s[0] == "text").replace(" ", "")
     x, y, w, h = place["box"]
     i, j = odd[len(odd) // 2]
     spot = x + (j + 0.5) * w / pixels.shape[1], y + (i + 0.5) * h / pixels.shape[0]
@@ -328,7 +329,7 @@ def test_the_linked_table_of_regions_counts_rows(kind):
 @pytest.mark.parametrize("kind", ["bar", "pie"])
 def test_notes_about_the_file_stay_with_the_chart(tmp_path, kind):
     path = tmp_path / "a.csv"
-    path.write_text("lot,mm\n# units:,mm\nA,2\nB,3\nC,4\nTotal,9\n", encoding="utf-8")
+    path.write_text("Line 7\nlot,mm\nA,2\nB,3\nC,4\nTotal,9\n", encoding="utf-8")
     p = fp.plot(path, kind, value="mm", names="lot")
     for one in (p, fp.from_item(fp.pack(p)), p.as_kind("treemap")):
-        assert len(notes(one, "no rows: 2: # units:")) == 1 and len(notes(one, "The last row, “Total”, counts")) == 1 and one.values.tolist() == [2, 3, 4, 9]
+        assert len(notes(one, "no rows: 1: Line 7")) == 1 and len(notes(one, "The last row, “Total”, counts")) == 1 and one.values.tolist() == [2, 3, 4, 9]

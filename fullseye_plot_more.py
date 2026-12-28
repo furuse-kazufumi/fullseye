@@ -18,6 +18,7 @@ OPTIONS = ("series", "x", "y", "second", "stacked", "horizontal", "levels")
 ONLY = {"x": ("bubble", "heatmap", "contour"), "y": ("bubble", "heatmap", "contour"), "second": ("combo",), "stacked": ("bar",), "horizontal": ("bar",),
         "levels": ("contour",), "by": ("bubble",), "series": tuple(k for k in KINDS if k != "bubble")}
 MAX_SERIES, MAX_ROWS = 12, 400
+MOST_PIXELS = 1600                      # of the picture of a heat map, across and down
 TINY = 1 / 2500                         # of the largest bubble: its radius is 1/50 of the largest, less than a pixel
 
 
@@ -206,7 +207,7 @@ def _parts_of_a_whole(values, series, kind, fig, unit):
     if not total > 0:
         raise ValueError("plot: the sum is 0, so there are no shares")
     if rows > (24 if kind == "pie" else 300):
-        raise ValueError("plot: %d parts are too many for %s; use bar or pareto" % (rows, kind))
+        raise ValueError("plot: %d rows are too many for %s; use bar or pareto" % (rows, kind))
     fig["table"] = {_keys(series or [""], ("number", "name", "share_percent"))[0]: v, "share_percent": _percent(v, total)}
     zero = np.nonzero(v == 0)[0]
     if zero.size:
@@ -214,8 +215,9 @@ def _parts_of_a_whole(values, series, kind, fig, unit):
     tiny = np.nonzero((v > 0) & (v < 1e-5 * total))[0]
     if kind == "treemap" and tiny.size:
         fig["notes"].append(("parts too small to be seen: %s", _some(tiny + 1)))
-    if kind == "pie" and rows > 6:
-        fig["notes"].append(("pie is hard to read: %s parts", str(rows)))
+    slices = int((v > 0).sum())                                  # a missing value and a 0 have none
+    if kind == "pie" and slices > 6:
+        fig["notes"].append(("pie is hard to read: %s parts", str(slices)))
     if "%" in unit and abs(total - 100) > 0.5:
         fig["notes"].append(("the sum is %s %, not 100 %", "%.4g" % total))
 
@@ -284,7 +286,7 @@ def _grid(values, names, series, kind, o, fig):
         if kind == "contour":
             raise ValueError("plot: the values are all equal (%g), so there are no contour lines" % low)
         fig["notes"].append(("all values are equal",))
-    if kind == "heatmap" and (columns > 300 or rows > 200):
+    if kind == "heatmap" and max(rows, columns) > MOST_PIXELS:       # in every size; for a smaller table the drawing knows, see "cells of pixels"
         fig["notes"].append(("cells smaller than a pixel",))
     if kind == "contour":
         from fullseye_view_chart_draw import ticks
@@ -646,7 +648,7 @@ def _draw_combo(view, scene, look, left, top, right, bottom):
             scene.line(np.stack([xs[run], ys[run]], 1), _colour(look, c), 2.0)
         for r in np.nonzero(np.isfinite(ys))[0]:
             _marker(scene, look, c, xs[r], ys[r], em * 0.32)
-            view.frame["hits"].append(("dot", (xs[r], ys[r], em * 0.6), int(r) * columns + c))
+            view.frame["hits"].append(("dot", (xs[r], ys[r], em * 0.6, em * 0.32), int(r) * columns + c))
     _base(view, scene, look, place)
 
 
@@ -1092,7 +1094,7 @@ def _draw_grid(view, scene, look, left, top, right, bottom):
     place = {"box": (x0, top, x1 - x0, h), "x": tuple(map(float, xs)), "y": tuple(map(float, ys if upward else ys[::-1])), "panel": 0}
     view.frame["panels"].append(place)
     # the picture: one colour for each cell, or bands between the lines
-    wide, tall = max(2, min(1600, int(x1 - x0))), max(2, min(1600, int(h)))
+    wide, tall = max(2, min(MOST_PIXELS, int(x1 - x0))), max(2, min(MOST_PIXELS, int(h)))
     vx = xs[0] + (np.arange(wide) + 0.5) * (xs[1] - xs[0]) / wide
     vy = ys[0] + (np.arange(tall) + 0.5) * (ys[1] - ys[0]) / tall
     if contour:
@@ -1229,32 +1231,32 @@ def at(view, place, x, y):
             (r, c, middle), z = several, view.plot.fig["cells"]
             down = (y - top) / h if place["y"][0] > place["y"][1] else 1 - (y - top) / h
             i, j = (min(max(0, int(p * v[0].size)), v[0].size - 1) for p, v in ((down, r), ((x - left) / w, c)))
-            part = np.abs(z[r[0][i]:r[1][i], c[0][j]:c[1][j]] - middle)
+            part = z[r[0][i]:r[1][i], c[0][j]:c[1][j]] - middle
             if part.size > 1 and np.isfinite(part).any():
-                a, b = np.unravel_index(int(np.nanargmax(part)), part.shape)
+                up, down = np.nanmax(part), np.nanmin(part)
+                a, b = np.argwhere(part == (up if up >= -down else down))[0]     # as _farthest does: above and below equally far, the one above
                 found = int((r[0][i] + a) * z.shape[1] + c[0][j] + b)
         return None if found is None else (0, found, 0)
     exact, near = [], []                                         # what is drawn there comes first, then what is close
     for order, (kind, g, cell) in enumerate(view.frame["hits"]):
         if kind == "area":
             if _inside(g, x, y):
-                exact.append((1, -order, cell))
+                exact.append((1, 0.0, -order, cell))
             continue
         if kind == "dot":
             away = math.hypot(x - g[0], y - g[1])
-            if len(g) > 3 and away <= g[3]:                      # a bubble: the last one lies on top
-                exact.append((0, -order, cell))
+            if len(g) > 3 and away <= g[3]:                      # the last bubble lies on top; of the small marks of a line the nearest is meant
+                exact.append((0, 0.0 if view.plot.kind == "bubble" else away, -order, cell))
             elif away <= g[2] + 2:
                 near.append((away, -order, cell))
             continue
         away = math.hypot(max(g[0] - x, 0.0, x - g[0] - g[2]), max(g[1] - y, 0.0, y - g[1] - g[3]))
         if away == 0:
-            exact.append((1, -order, cell))
+            exact.append((1, 0.0, -order, cell))
         elif away <= 2:
             near.append((away, -order, cell))
-    dots = view.plot.kind in ("combo", "area", "radar")          # their points lie over the bars, and the nearest one is meant
-    found = min(near, default=None) if dots and near else min(exact, default=None) or min(near, default=None)
-    return None if found is None else (0, found[2], 0)
+    found = min(exact, default=None) or min(near, default=None)
+    return None if found is None else (0, found[-1], 0)
 
 
 def _inside(points, x, y):

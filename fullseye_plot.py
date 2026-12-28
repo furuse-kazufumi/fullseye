@@ -35,7 +35,7 @@ FILES = (".csv", ".tsv")
 THUMB = 480                                                      # longest side of a picture that goes to the window
 #: What ``fullseye.show(values, kind="individuals", ...)`` takes; the same words as :func:`plot`.
 OPTIONS = ("value", "by", "error", "most", "names", "subgroup", "lsl", "usl", "target", "sigma", "baseline", "exclude", "rules", "lam", "width", "k", "h", "bins", "quantity",
-           "unit", "images", "image", "regions", *more.OPTIONS)
+           "unit", "images", "image", "regions", "encoding", "delimiter", "decimal", "header", "skip_footer", *more.OPTIONS)
 #: Settings that only some kinds have; with another kind they are refused, not ignored.
 _ONLY = {**more.ONLY, "by": (*GROUPED, "bubble"), "error": ("errorbar",), "most": ("pareto",), "subgroup": CONTROL, "baseline": CONTROL, "exclude": CONTROL,
          "rules": ("individuals", "xbar_r"), "lam": ("ewma",), "width": ("ewma",), "k": ("cusum",), "h": ("cusum",), "bins": ("capability",),
@@ -61,30 +61,54 @@ def reasons_of(bits):
 # what was given
 # --------------------------------------------------------------------------- #
 class _FileColumns(dict):
-    """The columns of a file; ``said``: notes about how it was read."""
+    """The columns of a file, with a gap where a word stood for a missing number. ``read``: how it was read, for the facts; ``said``: notes about
+    guesses; ``missing``: {column: {word: how often}}; ``units``: {column: unit}."""
 
-    def __init__(self, columns):
-        super().__init__(columns)
-        self.said = []
+    read, said, missing, units = None, (), {}, {}
+
+    def measured(self, name):
+        """The column was chosen for its numbers: when it has only words for a missing one (a probe that was off), these are gaps."""
+        from fullseye_view_text import is_no_value
+        words = [t.strip() for t in self[name].texts]
+        if any(words) and all(map(is_no_value, words)):
+            gaps = _Column([None] * len(words))
+            gaps.texts = self[name].texts
+            self[name] = gaps
+            self.missing = {**self.missing, name: {w: words.count(w) for w in dict.fromkeys(words) if w}}
+            if self.read:
+                self.read = {**self.read, "missing": {**self.read.get("missing", {}), name: self.missing[name]}}
 
 
-def _file(data):
-    """The columns of a .csv or .tsv file (read as the table window reads it: separators, decimal comma, notes of instruments); else *data*."""
+class _Column(list):
+    """A column of a file; ``texts`` are its cells as they stand there."""
+
+    texts = ()
+
+
+def _file(data, **reading):
+    """The columns of a .csv or .tsv file (read as the table window reads it, :func:`fullseye_view_text.table_columns`); else *data*."""
+    reading = {k: v for k, v in reading.items() if v is not None}
     if not isinstance(data, (str, os.PathLike)):
+        if reading:
+            raise ValueError("plot: %s says how a file is read; these values are here already" % next(iter(reading)))
         return data
     path = os.path.abspath(os.path.expanduser(os.fspath(data)))
     if not path.lower().endswith(FILES):
         raise ValueError("plot: a text has to be the name of a .csv or .tsv file, got %r" % os.path.basename(path))
-    from fullseye_view_text import table_columns
-    names, cells, words = table_columns(path)
+    from fullseye_view_text import _unit, reading_facts, reading_notes, table_columns
+    names, cells, words = table_columns(path, **reading)
     if not cells or not len(cells[0]):
         raise ValueError("plot: %s has no rows" % os.path.basename(path))
     if len(set(names)) != len(names):
         raise ValueError("plot: %s has two columns with the same name" % os.path.basename(path))
-    out = _FileColumns(zip(names, cells))
-    lines = ["%d: %s" % (n, " ".join(text.split())[:60] or "–") for n, text in words.get("skipped", ())]
-    if lines:
-        out.said.append(("lines of the file that are no rows: %s", "; ".join(lines[:4]) + (" … (%d)" % len(lines) if len(lines) > 4 else "")))
+    out = _FileColumns()
+    for name, column in zip(names, cells):
+        out[name] = _Column(None if isinstance(v, str) and (name in words.get("missing", ()) or not v.strip()) else v for v in column)
+        if any(isinstance(v, str) for v in out[name]):
+            out[name] = _Column(column)                          # words: a cell without one stays an empty name
+        out[name].texts = list(getattr(column, "texts", None) or column)
+    out.read, out.missing, out.said = reading_facts(words), words.get("missing", {}), reading_notes(words)
+    out.units = {n: _unit(u) for n, u in words.get("units", {}).items()}
     if words.get("unguarded"):
         out.said.append(("read without the ' before a formula: %s", ", ".join(words["unguarded"][:4])))
     return out
@@ -108,19 +132,52 @@ _SUMS = {"total", "totals", "grandtotal", "subtotal", "sum", "合計", "計", "�
          "gesamt", "gesamtsumme", "insgesamt", "summe", "zwischensumme", "somme", "totalgénéral", "soustotal"}
 
 
-def _last_is_a_sum(data, *names, columns_are_groups=False):
-    """The note about a last row (or last group) that has the name of a sum, as a list. It counts as every other value; nobody may miss that."""
+def _sums(data, *names, columns_are_groups=False):
+    """``(rows, count, note)`` of the rows (or groups) that have the name of a sum, wherever they stand, or ``None``. They count as every other
+    value; nobody may miss that. The names are looked for in the columns that were chosen for them; without a choice, in every column of words."""
     table = _columns(data)
     columns = [list(n) for n in names if n is not None and not isinstance(n, str)]
+    texts = lambda c: np.asarray(getattr(c, "texts", None) or c, dtype=object).tolist()   # noqa: E731
     if table and (columns_are_groups or all(np.ndim(c) == 0 for c in table.values())):           # {"dent": 5, "Total": 17}
         columns.append(list(table))
     elif table:
-        columns += [np.asarray(getattr(c, "texts", None) or c, dtype=object).tolist() for c in table.values() if np.ndim(c) == 1 and not _numeric(c)]
+        chosen = [n for n in names if isinstance(n, str)]
+        columns += [texts(c) for k, c in table.items() if np.ndim(c) == 1 and (k in chosen if chosen or columns else not _numeric(c))]
     for column in columns:
-        last = column[-1] if column else None
-        if isinstance(last, str) and column.count(last) == 1 and "".join(re.split(r"[\s:：.-]+", last)).casefold() in _SUMS:
-            return [("the last row %s counts as a value", " ".join(last.split()))]
-    return []
+        rows = [i for i, v in enumerate(column) if isinstance(v, str) and "".join(re.split(r"[\s:：.-]+", v)).casefold() in _SUMS]
+        if rows and 2 * len(rows) <= len(column):                # more than that: it is the name of a quantity
+            clean = [" ".join(column[i].split()) for i in rows]
+            if rows == [len(column) - 1]:
+                return rows, len(column), ("the last row %s counts as a value", clean[0])
+            return rows, len(column), ("rows with the name of a sum count as values: %s",
+                                       ", ".join("%d “%s”" % (i + 1, c) for i, c in zip(rows[:4], clean)) + (" … (%d)" % len(rows) if len(rows) > 4 else ""))
+    return None
+
+
+def _counted(sums, values):
+    """The rows of *values* that belong to those of :func:`_sums` and hold a number."""
+    rows, count, _note = sums
+    size, rest = divmod(values.size, count)
+    if rest or not size:                                         # groups of different sizes
+        return rows
+    return [i for i in rows if np.isfinite(values[i * size:(i + 1) * size]).any()]
+
+
+def _said_columns(*wanted):
+    """The names of columns among the arguments: each a name, a list of names or something else."""
+    return [n for w in wanted for n in ([w] if isinstance(w, str) else w if isinstance(w, (list, tuple)) else ()) if isinstance(n, str)]
+
+
+def _about_file(file, used, said, unit, column=""):
+    """``(notes, unit)`` for a chart of the columns *used*: words that stood for a missing number, and the unit of the file when all have the same."""
+    lost = ["%s × %d%s" % (w, n, " (%s)" % c if len(used) > 1 else "") for c in used for w, n in file.missing.get(c, {}).items()]
+    if lost:
+        said = [*said, ("no number in the file: %s", ", ".join(lost[:4]) + (" …" if len(lost) > 4 else ""))]
+    found = {file.units.get(c, "") for c in used}
+    column = column or (used[0] if len(used) == 1 else "")
+    if not unit and len(found) == 1 and not (column and re.search(r"[\[(]%s[\])]" % re.escape(next(iter(found))), column)):
+        unit = next(iter(found))
+    return said, unit
 
 
 def _numeric(column):
@@ -669,8 +726,8 @@ class Plot:
 
     @property
     def facts(self):
-        """The single numbers beside the chart: {name: number}."""
-        return dict(self.fig["facts"])
+        """The single numbers beside the chart: {name: number}. ``read`` (for a file): how it was read, with the lines that are no rows."""
+        return {**dict(self.fig["facts"]), **({"read": copy.deepcopy(self.read)} if self.read else {})}
 
     @property
     def notes(self):
@@ -729,10 +786,10 @@ class Plot:
             if self.kind in MORE:
                 other = more.again(self.values, kind, self.options, self.fig["again"], self.title, self.quantity, self.unit)
                 other.pictures = self.pictures
-                return other._say(self.said)
+                return other._say(self.said, self.read)
             other = plot(self.values, kind, by=self.groups, title=self.title, quantity=self.quantity, unit=self.unit, **keep)
             other.pictures = self.pictures
-            return other._say(self.said)
+            return other._say(self.said, self.read)
         size = self.options["subgroup"] or 1
         if kind == "capability" and keep.get("sigma") is not None:
             keep.pop("subgroup", None)                           # the known sigma says what the spread is
@@ -748,15 +805,15 @@ class Plot:
             keep["exclude"] = sorted({r // size for r in rows}) if kind == "xbar_r" else rows
         other = plot(self.values, kind, title=self.title, quantity=self.quantity, unit=self.unit, names=names, **keep)
         other.pictures = self.pictures
-        return other._say(self.said)
+        return other._say(self.said, self.read)
 
-    options_names = None
+    options_names = read = None
     said = ()                                                    # notes about the file that was read; they go along to the window and to another kind
 
-    def _say(self, said):
-        """Notes that come from the data as they were given. The window and the other kinds keep them."""
-        self.said = [tuple(s) for s in said]
-        self.fig["notes"][:0] = [s for s in self.said if s not in self.fig["notes"]]
+    def _say(self, said, read=None):
+        """Notes that come from the data as they were given, and how the file was read. The window and the other kinds keep them."""
+        self.said, self.read = [tuple(s) for s in said], read
+        self.fig["notes"][:] = [*self.said, *(n for n in self.fig["notes"] if n not in self.said)]          # always in front, in a window too
         return self
 
     @property
@@ -834,7 +891,8 @@ class Plot:
 
 def plot(data, kind=None, *, value=None, by=None, names=None, subgroup=None, lsl=None, usl=None, target=None, sigma=None, baseline=None, exclude=None, rules=None,
          lam=None, width=None, k=None, h=None, bins=None, error=None, most=None, series=None, x=None, y=None, second=None, stacked=None,
-         horizontal=None, levels=None, title="", quantity="", unit="", images=None, image=None, regions=None):
+         horizontal=None, levels=None, title="", quantity="", unit="", images=None, image=None, regions=None,
+         encoding=None, delimiter=None, decimal=None, header=None, skip_footer=None):
     """Compute a chart of measured values.
 
     Parameters
@@ -879,18 +937,30 @@ def plot(data, kind=None, *, value=None, by=None, names=None, subgroup=None, lsl
     image, regions : one picture and its label image (arrays or files); row 0 belongs to the smallest label, and so on. ``image="window:NAME"``
         links the chart with an open window instead: with ``regions`` a picture, without them a table of regions. A selection in one of the
         two is then shown in the other.
+    encoding, delimiter, decimal, header, skip_footer : how a file is read, for what is found out wrongly: ``"cp1252"``; ``";"`` or ``"tab"``;
+        ``","`` as the decimal sign; the line with the names, counted from 1 (``False``: there is none); how many of the last lines are no rows.
+        ``facts["read"]`` says how the file was read. A guess that could change the result is a note in the chart.
 
     Returns
     -------
     Plot
         with ``table``, ``facts``, ``notes``, ``outside``, ``rows_of(item)``, ``save(path)``.
     """
-    data = _file(data)
-    said = list(getattr(data, "said", ()))
+    data = _file(data, encoding=encoding, delimiter=delimiter, decimal=decimal, header=header, skip_footer=skip_footer)
+    file = data if isinstance(data, _FileColumns) else None
+    said = [] if file is None else list(file.said)
+    strange = [] if file is None else [k for k in (value, by, names) if isinstance(k, str) and k not in file]
+    if strange:
+        line = file.read["header"] if file.read else 0
+        raise ValueError("plot: there is no column %r; value=, by= and names= name columns of the table; it has %s (%s; header= says which line has the names)" % (
+            strange[0], ", ".join(file), "the names were taken from line %d" % line if line else "no line was taken for names"))
+    for name in _said_columns(value, x, y, second) if file is not None else ():
+        if name in file:
+            file.measured(name)
     word = None if kind is None else str(kind).strip().lower().replace("-", "_")
     if word is not None and word not in KINDS:
         raise ValueError("plot: the kind is one of %s, not %r" % (", ".join(KINDS), kind))
-    total = _last_is_a_sum(data, names, by, columns_are_groups=word in ("box", "errorbar") and value is None and by is None)
+    sums = _sums(data, names, by, columns_are_groups=word in ("box", "errorbar") and value is None and by is None)
     extra = {"series": series, "x": x, "y": y, "second": second, "stacked": stacked, "horizontal": horizontal, "levels": levels}
     if word in MORE:
         settings = {"subgroup": subgroup, "baseline": baseline, "exclude": exclude, "rules": rules, "lam": lam, "width": width, "k": k, "h": h, "bins": bins, "error": error,
@@ -898,10 +968,12 @@ def plot(data, kind=None, *, value=None, by=None, names=None, subgroup=None, lsl
         for key, one in settings.items():
             if one is not None and word not in _ONLY.get(key, ()):
                 raise ValueError("plot: %s does not belong to %s" % (key, word))
+        if file is not None:
+            said, unit = _about_file(file, [c for c in _said_columns(value, x, y, second) if c in file] or [c for c in file if c != names and _numeric(file[c])], said, unit)
         out = more.build(data, word, {**extra, "by": by, "value": value, "names": names}, title, quantity, unit)
         if images is not None or image is not None or regions is not None:
             out.pictures = _pictures(images, image, regions, out.row_count, None)
-        return out._say([*said, *(total if np.isfinite(out.fig["cells"][-1]).any() else ())])
+        return out._say([*([sums[2]] if sums and _counted(sums, out.values) else []), *said], file and file.read)
     if word in GROUPED:
         from fullseye_plot_groups import given
         values, of, groups, column = given(data, value, by, names, word)
@@ -911,7 +983,12 @@ def plot(data, kind=None, *, value=None, by=None, names=None, subgroup=None, lsl
     else:
         values, size, names, column = _given(data, value, names, subgroup)
         word = word or ("xbar_r" if size is not None and size > 1 else "individuals")
-    said += total if np.isfinite(values[-(size or 1):]).any() else []
+    counted = _counted(sums, values) if sums else []
+    total = [sums[2]] if counted else []
+    if file is not None:
+        cases = word == "pareto" and value is None and by is not None                  # rows are counted, no numbers are read
+        said, unit = _about_file(file, [] if cases else [c for c in file if c == value or value is None and _numeric(file[c])], said, unit, column)
+    said = total + said                                          # what changes the meaning of the numbers comes first
     o = {"subgroup": size, "baseline": baseline, "exclude": exclude, "rules": rules, "lam": lam, "width": width, "by": by, "error": error, "most": most, "k": k, "h": h, "bins": bins, **extra,
          "lsl": _limit(lsl, "lsl"), "usl": _limit(usl, "usl"), "target": _limit(target, "target"), "sigma": _limit(sigma, "sigma", True)}
     for key, kinds in _ONLY.items():
@@ -937,7 +1014,7 @@ def plot(data, kind=None, *, value=None, by=None, names=None, subgroup=None, lsl
         out = Plot(fig, values, o, " ".join(str(title).split()), str(quantity) or column, str(unit))
         if images is not None or image is not None or regions is not None:
             out.pictures = _pictures(images, image, regions, values.size, None)
-        return out._say(said)
+        return out._say(said, file and file.read)
     _make(values, {**o, **{key: v for key, v in _DEFAULT.items() if o[key] is None}}, fig)
     o["exclude"] = exclude if exclude is None or isinstance(exclude, str) else list(fig["excluded"])
     if names is not None:
@@ -949,9 +1026,9 @@ def plot(data, kind=None, *, value=None, by=None, names=None, subgroup=None, lsl
     out.options_names = names
     if images is not None or image is not None or regions is not None:
         out.pictures = _pictures(images, image, regions, values.size, size)
-    if total and fig.get("excluded") and fig["excluded"][-1] == fig["count"] - 1:
+    if total and set(counted) <= set(fig.get("excluded") or ()):
         said = [s for s in said if s not in total]               # it is left out of the limits already
-    return out._say(said)
+    return out._say(said, file and file.read)
 
 
 # --------------------------------------------------------------------------- #
@@ -1040,7 +1117,7 @@ def pack(value, /, kind=None, sort=None, labels=False, append=False, title="", u
         made = plot(value, None if kind == "plot" else kind, title=title, unit=unit or "", **options)
     pictures = made.pictures
     meta = {"plot": made.kind, "title": made.title, "quantity": made.quantity, "unit": made.unit, "names": made.options_names,
-            "groups": made.groups, "again": made.fig.get("again"), **({"said": made.said} if made.said else {}),
+            "groups": made.groups, "again": made.fig.get("again"), **({"said": made.said} if made.said else {}), **({"read": made.read} if made.read else {}),
             "options": {k: v.item() if isinstance(v, np.generic) else v for k, v in made.options.items() if v is not None},
             "pictures": None if pictures is None else {k: v for k, v in pictures.items() if k != "arrays"}}
     from fullseye_plot_draw import View
@@ -1062,4 +1139,4 @@ def from_item(item):
         made = plot(np.array(item["arrays"][0]), meta["plot"], names=meta["names"], by=meta.get("groups"), title=meta["title"], quantity=meta["quantity"], unit=meta["unit"], **meta["options"])
     if meta["pictures"]:
         made.pictures = dict(meta["pictures"], arrays=[np.array(a) for a in item["arrays"][1:]])
-    return made._say(meta.get("said", ()))
+    return made._say(meta.get("said", ()), meta.get("read"))
