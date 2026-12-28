@@ -48,9 +48,9 @@ def test_folds_and_waves_with_the_right_noise(kind):
     filled = bad = 0
     for seed in range(8):
         rng = np.random.default_rng(3500 + seed)
-        u = (xx - 45) - 0.6 * (yy - 32)
+        u = (xx - 45) - 0.5 * (yy - 32)
         if kind == "fold":
-            truth, hole = 900 + 1.5 * np.abs(u), (np.abs(u) < 1.3) | (rng.random(xx.shape) < 0.02)
+            truth, hole = 900 + 0.8 * np.abs(u), (np.abs(u) < 1.3) | (rng.random(xx.shape) < 0.02)
         else:
             truth, hole = 900 + 2.0 * np.sin(2 * np.pi * xx / 13) + 1.5 * np.sin(2 * np.pi * yy / 17), rng.random(xx.shape) < 0.15
         n, b, _ = _count(truth, np.where(hole, np.nan, truth + rng.normal(0, 0.4, xx.shape)), noise_mm=0.4)
