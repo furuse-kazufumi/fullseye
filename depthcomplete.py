@@ -27,22 +27,26 @@ How a pixel is filled: a plane by weighted least squares over the measured pixel
 the smallest scale (1, 2, 4, ... px) that holds ``min_samples`` effective pixels not all on one line. Its uncertainty is
 the standard deviation of the value against the true surface: the noise carried through the fit (the larger of
 ``noise_mm`` and what the samples show), plus what a bent surface adds to a plane (the bending is read from the samples
-around, and where they cannot tell, the usual bending of this depth image stands in), plus what is left beyond that.
+around, from how far each reading near by is missed when it is left out, and where they cannot tell, the usual bending
+of this depth image stands in), plus what is left beyond that. Two parts of the noise do not average out and are kept
+whole: the steps the readings come in (whole mm, or coarser far away), and what neighbours in a row or column share.
+Both are read from the depth image and said in ``notes``.
 
 Steps: where the samples lie on two surfaces, or the image shows two, the pixel is filled only from samples like it in
-``image``; if that does not settle it, or there is no image, it is unknown. Measured pixels that stand alone in depth
+``image``, and only if every displacement of the image within ``align_px`` leads to the same surface; a printed edge on
+one surface is no reason to refuse; if that does not settle it, or there is no image, it is unknown. Measured pixels that stand alone in depth
 (stray or mixed pixels at an edge) are kept as measured, marked in ``stray`` and not used for filling.
 
 In a gap, a pixel whose colour is not where the colour around the gap leads is unknown (reason 4).
 
 Measured on synthetic scenes (140 combinations of shape, holes and noise): outside the gaps 0.1 % of the filled pixels
 are off by more than 3 uncertainties, with or without an image. In gaps with something hidden inside and no image it is
-24 to 51 %. With an image, 0.1 % in gaps; worst single combination 1.8 % (waves in the shadow of an edge under growing
-noise). A hidden rod that differs from its ground in the image by only 6 times the grain is still filled over.
+24 to 48 %. With an image, 0.1 % in gaps, no combination above 1 %. A hidden rod that differs from its ground in the image by only 6 times the grain is still filled over.
 """
 from __future__ import annotations
 
 import math
+from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 from scipy import ndimage
@@ -61,12 +65,22 @@ def _moments(f, s, order, pix):
     y0, y1 = max(int(pix[0].min()) - r, 0), min(int(pix[0].max()) + r + 1, f.shape[0])
     x0, x1 = max(int(pix[1].min()) - r, 0), min(int(pix[1].max()) + r + 1, f.shape[1])
     box, at = f[y0:y1, x0:x1], (pix[0] - y0, pix[1] - x0)
-    out = {}
-    for i in range(order + 1):
+
+    def one(i):
         row = ndimage.correlate1d(box, g * t ** i, axis=1, mode="constant")
-        for j in range(order + 1 - i):
-            out[i, j] = ndimage.correlate1d(row, g * t ** j, axis=0, mode="constant")[at]
+        return {(i, j): ndimage.correlate1d(row, g * t ** j, axis=0, mode="constant")[at] for j in range(order + 1 - i)}
+    out = {}
+    for part in _two(one, range(order + 1), box.size > 200000):
+        out.update(part)
     return out
+
+
+def _two(work, items, large):
+    """The results of *work* on *items*, in order; two threads where it is worth it."""
+    if not large:
+        return [work(i) for i in items]
+    with ThreadPoolExecutor(2) as pool:
+        return list(pool.map(work, items))
 
 
 _POW = ((0, 0), (1, 0), (0, 1), (2, 0), (1, 1), (0, 2))                      # 1, x, y, x^2, xy, y^2
@@ -89,7 +103,7 @@ def _rss(ZZ, A, rhs, beta):
                       + np.einsum("...i,...ij,...j->...", beta, A, beta), 0.0)
 
 
-def _fit(M, Q, Z, ZZ, neff, nz, bend, seen):
+def _fit(M, Q, Z, ZZ, neff, nz, bend, seen, loc=0.0, along=0.0, s=1.0, whole=True):
     """The plane at each pixel and what it is worth. -> (value, scatter variance about the plane, variance of the
     value against the true surface, size of the bending found, its own error).
 
@@ -119,12 +133,18 @@ def _fit(M, Q, Z, ZZ, neff, nz, bend, seen):
     off = np.einsum("nk,nk->n", c, b[:, 3:])
     # a bend is not the same all along a hole: 0.4 of the usual one stays open however many samples there are
     off2 = off * off + (0.4 * bend) ** 2 * np.einsum("nk,nk->n", c, c) + np.einsum("ni,nij,nj->n", c, C[:, 3:, 3:], c)
-    var_a = var * np.einsum("ni,nij,nj->n", Ai[:, 0], _matrix(Q, 3), Ai[:, 0])
+    # where the readings around are missed by more than their noise when each is left out in turn, that counts instead
+    off2 = np.maximum(off2, loc * np.einsum("nk,nk->n", c, c))
+    # errors shared along a row or a column do not average down within it: S / (sqrt(pi) s) readings act as one
+    var_a = var * np.einsum("ni,nij,nj->n", Ai[:, 0], _matrix(Q, 3), Ai[:, 0]) * (
+        1.0 + along * np.maximum(S / (math.sqrt(math.pi) * s) - 1.0, 0.0))
     # what even the second-order surface leaves, beyond what chance gives with so few samples: finer waves
     rest = 2.0 * np.maximum(q2 - seen * seen * (1.0 + 2.0 * np.sqrt(2.0 / np.maximum(dof, 1.0))), 0.0)
+    if not whole:
+        return beta[:, 0], s2, var_a + off2 + rest
     size = np.sqrt((b0[:, 3:] ** 2).sum(1))               # of the whole: a cylinder bends one way only
     free = np.linalg.inv(A6 * k + 1e-6 * k * S[:, None, None] * np.eye(6))
-    err = np.sqrt(np.maximum(free[:, 3, 3] + free[:, 4, 4] + free[:, 5, 5], 0.0))
+    err = np.sqrt(np.maximum(free[:, 3, 3] + free[:, 4, 4] + free[:, 5, 5], 0.0) * 0.4)   # the second-order terms average better than the mean: 0.375, 0.25
     return beta[:, 0], s2, var_a + off2 + rest, size, err, q2
 
 
@@ -145,7 +165,7 @@ def _scatter(zf, z2, mf, s, pix):
     return np.sqrt(_rss(_moments(z2, s, 0, pix)[0, 0], A, rhs, beta) / S)
 
 
-def _bending(zf, z2, mf, s, spots, nz, step):
+def _bending(zf, z2, mf, s, spots, nz, step, seen=None):
     """-> (bend, seen). ``seen``: the noise (mm) the samples themselves show at this scale, None if it cannot be told.
     ``bend``: the usual size of the second-order coefficients (mm per px^2) at the measured places *spots* away from steps,
     less what the noise alone puts into them. 0 when this scale holds too few samples to tell."""
@@ -159,8 +179,19 @@ def _bending(zf, z2, mf, s, spots, nz, step):
     cut = lambda D: {p: v[ok] for p, v in D.items()}                         # noqa: E731
     _, s2, _, size, err, q2 = _fit(cut(M), cut(Q), _moments(zf, s, 2, spots), _moments(z2, s, 0, spots)[0, 0], neff[ok],
                                nz, step, nz)
-    few = (1.0 - 2.0 / (9.0 * np.maximum(neff[ok] - 6.0, 1.0))) ** 3         # the median of chi^2/n is below 1
-    seen = math.sqrt(float(np.median(q2 / few)))       # over all places: the calm ones alone would show too little
+    if seen is None:
+        # what six terms take out of the weighted squares depends on where the samples lie: worked out, not taken as 6
+        B = _moments(mf, s / math.sqrt(2.0), 4, spots)
+        B = _matrix({p: v * 0.5 ** (0.5 * (p[0] + p[1])) for p, v in B.items()}, 6)
+        A, n = _matrix(cut(M), 6), neff[ok]
+        left = 1.0 - np.trace(np.linalg.solve(A + 1e-6 * M[0, 0][ok][:, None, None] * np.eye(6), B), axis1=1, axis2=2) / M[0, 0][ok]
+        good = left > 0.15
+        if good.sum() < 20:
+            return 0.0, None
+        few = (1.0 - 2.0 / (9.0 * np.maximum(n * left, 1.0))) ** 3               # the median of chi^2/n is below 1
+        q2 = q2 * np.maximum(n - 6.0, 1.0) / n / np.maximum(left, 0.15)
+        q2, few = q2[good], few[good]
+        seen = math.sqrt(float(np.median(q2 / few)))       # over all places: the calm ones alone would show too little
     calm = np.sqrt(s2) <= max(step / 4.0, 2.0 * seen)
     if calm.sum() < 20:
         return 0.0, seen
@@ -168,6 +199,81 @@ def _bending(zf, z2, mf, s, spots, nz, step):
     g = 1.0 / err ** 4                                                       # weighted by how well each holds
     own = np.sum(g * (np.minimum(size, np.percentile(size, 98)) ** 2 - err ** 2)) / g.sum()
     return math.sqrt(max(own, 0.0)) / (s * s), seen
+
+
+def _missed(zf, mf, s, use, pix, sd, step):
+    """How far the plane misses the readings around each pixel: every reading near the pixels is predicted without
+    itself, and what is missed beyond the noise *sd* is put down to bending. -> mean square miss per unit of the
+    second-order terms the plane leaves out (so it carries over to wider holes), at *pix*."""
+    want = np.zeros(use.shape, bool)
+    want[pix] = True
+    at = np.nonzero(use & (ndimage.maximum_filter(want, 2 * int(math.ceil(2 * s)) + 1)))
+    if len(at[0]) < 20:
+        return np.zeros(len(pix[0]))
+    M, Z = _moments(mf, s, 4, at), _moments(zf, s, 1, at)
+    q = _moments(mf, s / math.sqrt(2.0), 0, at)[0, 0] - 1.0
+    M[0, 0], Z[0, 0] = M[0, 0] - 1.0, Z[0, 0] - zf[at]                       # without itself (offset 0, weight 1)
+    ok = (M[0, 0] > 0.5) & (M[0, 0] ** 2 > 5.0 * q)
+    M, Z = {p: v[ok] for p, v in M.items()}, {p: v[ok] for p, v in Z.items()}
+    at, q = (at[0][ok], at[1][ok]), q[ok]
+    if len(q) < 20:
+        return np.zeros(len(pix[0]))
+    A = _matrix(M, 6)
+    a0 = np.linalg.solve(A[:, :3, :3] + 1e-9 * M[0, 0][:, None, None] * np.eye(3),
+                         np.broadcast_to(np.eye(3)[:, :1], (len(q), 3, 1)))[..., 0]
+    miss = zf[at] - np.einsum("ni,ni->n", a0, np.stack([Z[p] for p in _POW[:3]], -1))
+    c = np.einsum("ni,nik->nk", a0, A[:, :3, 3:])
+    v = sd * sd * (1.0 + a0[:, 0] * q / M[0, 0])
+    fine = np.abs(miss) < step / 2.0                                          # a step is not a bend
+    num, den, one = (np.zeros(use.shape) for _ in range(3))
+    num[at] = np.where(fine, miss ** 2 - v, 0.0)
+    den[at] = np.where(fine, np.einsum("nk,nk->n", c, c), 0.0)
+    one[at] = np.where(fine, v * v, 0.0)
+    w = 1.5 * s
+    top = _moments(num, w, 0, pix)[0, 0]
+    chance = np.sqrt(2.0 * _moments(one, w / math.sqrt(2.0), 0, pix)[0, 0])
+    return 6.0 * np.maximum(top - 2.0 * chance, 0.0) / np.maximum(_moments(den, w, 0, pix)[0, 0], 1e-3)
+
+
+def _grid(v, nz, step):
+    """The steps the readings come in (a sensor that writes whole mm; coarser far away for some): -> (values, step at
+    each), or None. A step above *step* is a jump between surfaces, one far below the noise does not matter."""
+    if len(v) < 20:
+        return None
+    u = np.unique(v)
+    fixed = 0.0
+    k = math.floor(math.log10(step))
+    eps = 4.0 * float(np.finfo(np.float32).eps) * float(np.abs(u).max())
+    for q in sorted((f * 10.0 ** j for j in range(k - 3, k + 1) for f in (1.0, 1.25, 2.0, 2.5, 5.0)), reverse=True):
+        if 0.05 * nz <= q <= step and eps < 0.05 * q and np.all(np.abs(u / q - np.rint(u / q)) * q <= eps):
+            fixed = q
+            break
+    q = np.full(len(u), fixed)
+    if len(u) >= 8 and len(u) <= len(v) / 8:                                 # many readings on few values: their spacing
+        d = ndimage.median_filter(np.diff(u), 5, mode="nearest")
+        d = np.append(d, d[-1])
+        q = np.maximum(q, np.where(d <= step, d, 0.0))
+    return (u, q) if q.any() else None
+
+
+def _along(zf, use):
+    """The share of the noise variance that neighbours in a row, and in a column, have in common; from how much less
+    they differ than diagonal neighbours do. 0 when too few pairs tell."""
+    full = ndimage.uniform_filter(use.astype(np.float64), 5)
+    g = zf - ndimage.uniform_filter(zf, 5) / np.maximum(full, 1e-9)
+    use = use & (full > 0.6)                           # with fewer readings a slope would pass for it
+
+    def half(a, b, ua, ub):
+        d = (a - b)[ua & ub]
+        return (np.median(np.abs(d)) / 0.6745) ** 2 if len(d) >= 400 else None
+    h = half(g[:, 1:], g[:, :-1], use[:, 1:], use[:, :-1])
+    v = half(g[1:], g[:-1], use[1:], use[:-1])
+    x = half(g[1:, 1:], g[:-1, :-1], use[1:, 1:], use[:-1, :-1])
+    y = half(g[1:, :-1], g[:-1, 1:], use[1:, :-1], use[:-1, 1:])
+    if None in (h, v, x, y) or not max(x, y) > 0:
+        return 0.0
+    share = max(1.0 - h / max(v, x, y), 1.0 - v / max(h, x, y))
+    return min(share, 0.98) if share > 0.12 else 0.0
 
 
 def _lone_points(z, m, near, nz, step):
@@ -182,7 +288,7 @@ def _lone_points(z, m, near, nz, step):
     who = np.nonzero(near[py, px])[0]
     for a in range(0, len(who), 100000):
         w = who[a:a + 100000]
-        i = tree.query(np.column_stack([py[w], px[w]]), k=13)[1][:, 1:]
+        i = tree.query(np.column_stack([py[w], px[w]]), k=13, workers=2)[1][:, 1:]
         nb = v[i]
         med = np.median(nb, 1)
         mad = 1.4826 * np.median(np.abs(nb - med[:, None]), 1)
@@ -192,24 +298,39 @@ def _lone_points(z, m, near, nz, step):
         X = np.stack([np.ones(i.shape), px[i] - px[w][:, None], py[i] - py[w][:, None]], -1)
         A = np.einsum("nki,nkj->nij", X, X) + 1e-6 * np.eye(3)
         fit = np.linalg.solve(A, np.einsum("nki,nk->ni", X, nb - med[:, None])[..., None])[..., 0]
-        rough = np.sqrt((((nb - med[:, None]) - np.einsum("nki,ni->nk", X, fit)) ** 2).sum(1) / 9.0) > step / 4.0
-        bad |= rough & ((np.abs(nb - v[w][:, None]) < 4.0 * nz).sum(1) < 3)
+        rms = np.sqrt((((nb - med[:, None]) - np.einsum("nki,ni->nk", X, fit)) ** 2).sum(1) / 9.0)
+        own = max(nz, float(np.median(rms)))           # a noise given too small must not make strays of plain readings
+        rough = rms > max(step / 4.0, 2.5 * own)
+        bad |= rough & ((np.abs(nb - v[w][:, None]) < 4.0 * own).sum(1) < 3)
         lone[py[w][bad], px[w][bad]] = True
     return lone
 
 
-def _guided(z, img, tree, py, px, pix, sg, nz, bend, step, soft, grain, gap):
-    """The plane again over the 48 nearest samples, weighted by likeness in the image as well: at a step.
-    -> (value, variance, good)."""
+def _reach_count(nmin, n):
+    return min(max(48, min(int(6 * nmin), 600)), n)
+
+
+def _guided(z, img, tree, py, px, pix, sg, nz, bend, step, soft, grain, gap, nmin, move, kept):
+    """The plane again over the nearest samples, weighted by likeness in the image as well (moved by *move* px): at a
+    step. -> (value, variance, good, effective samples, enough to compare with a plane found without the image)."""
+    H, W = img.shape[:2]
     n = len(pix[0])
     val, var, good = np.zeros(n), np.zeros(n), np.zeros(n, bool)
-    k = min(48, len(py))
-    for a in range(0, n, 20000):
-        r, c = pix[0][a:a + 20000], pix[1][a:a + 20000]
-        d, i = tree.query(np.column_stack([r, c]), k=k)
+    got, some = np.zeros(n), np.zeros(n, bool)
+    k = _reach_count(nmin, len(py))
+    many = max(4000 * 48 // k, 500)
+
+    def part(a):
+        r, c = pix[0][a:a + many], pix[1][a:a + many]
+        ro, co = np.clip(r + move[0], 0, H - 1), np.clip(c + move[1], 0, W - 1)
+        if kept[1] is None:
+            d, i = tree.query(np.column_stack([r, c]), k=k, workers=2)
+        else:
+            d, i = kept[1][kept[0][a:a + many]], kept[2][kept[0][a:a + many]]
         s = np.maximum(d[:, -1:] / 2.0, 1.0)
         dx, dy = (px[i] - c[:, None]) / s, (py[i] - r[:, None]) / s
-        diff = np.sqrt(((img[py[i], px[i]] - img[r, c][:, None]) ** 2).sum(-1))
+        yo, xo = np.clip(py[i] + move[0], 0, H - 1), np.clip(px[i] + move[1], 0, W - 1)
+        diff = np.sqrt(((img[yo, xo] - img[ro, co][:, None]) ** 2).sum(-1))
         w = np.exp(-0.5 * (dx * dx + dy * dy)) * np.exp(-0.5 * (diff / sg) ** 2)
         w = np.where(diff < 3.0 * sg, w, 0.0)
         X = np.stack([np.ones_like(dx), dx, dy], -1)
@@ -231,31 +352,38 @@ def _guided(z, img, tree, py, px, pix, sg, nz, bend, step, soft, grain, gap):
         off = bend * s[:, 0] ** 2 * np.sqrt((lin * dx * dx).sum(1) ** 2 + (lin * dy * dy).sum(1) ** 2
                                             + (lin * dx * dy).sum(1) ** 2)
         M = {p: (w * dx ** p[0] * dy ** p[1]).sum(1) for p in _POW}
-        val[a:a + 20000] = beta[:, 0]
-        var[a:a + 20000] = u * (lin * lin).sum(1) + off * off + np.maximum(s2 - nz * nz, 0.0)
+        val[a:a + many] = beta[:, 0]
+        var[a:a + many] = u * (lin * lin).sum(1) + off * off + np.maximum(s2 - nz * nz, 0.0)
         # alike in the image but at two depths: the image does not separate them, and the larger group is not the answer
         # in a gap the colour must be that of the samples used, not only nearer to theirs than to others
-        same = np.abs(np.einsum("nk,nkc->nc", w, soft[py[i], px[i]]) / S[:, None] - soft[r, c]).max(-1) <= np.maximum(
+        same = np.abs(np.einsum("nk,nkc->nc", w, soft[yo, xo]) / S[:, None] - soft[ro, co]).max(-1) <= np.maximum(
             6.0 * grain.max(), 0.5 * sg)
-        good[a:a + 20000] = ((same | ~gap[r, c]) & (S >= 0.9 * whole) & (neff >= 6) & (np.sqrt(s2) <= step / 4.0) & (_narrow(M, s[:, 0]) >= 0.5)
-                             & ((lin * lin).sum(1) < 4.0))
-    return val, var, good
+        good[a:a + many] = ((same | ~gap[r, c]) & (S >= 0.9 * whole) & (neff >= nmin) & (np.sqrt(s2) <= step / 4.0) 
+                             & (_narrow(M, s[:, 0]) >= 0.5) & ((lin * lin).sum(1) < 4.0))
+        got[a:a + many] = neff
+        some[a:a + many] = ((same | ~gap[r, c]) & (S >= 0.9 * whole) & (neff >= 3.0) & (np.sqrt(s2) <= step / 4.0)
+                            & ((lin * lin).sum(1) < 4.0))
+    _two(part, range(0, n, many), n > many)
+    return val, var, good, got, some
 
 
 def _grain(g):
     return 1.4826 * float(np.median(np.abs(g - ndimage.uniform_filter(g, 9))))
 
 
-def _edges(img, reach):
-    """Pixels within *reach* of an edge in the image: on which side they are is not sure when the image and the depth
-    are not aligned better than that."""
+def _by_an_edge(img, reach, grain):
+    """Pixels within *reach* of a clear edge in the image: a reading there takes the colour of either side."""
     out = np.zeros(img.shape[:2], bool)
-    if reach > 0:
-        for ch in range(img.shape[2]):
-            g = img[:, :, ch]
-            out |= (ndimage.maximum_filter(g, 2 * reach + 1) - ndimage.minimum_filter(g, 2 * reach + 1)
-                    > 10.0 * _grain(g) + 1e-9)
+    for ch in range(img.shape[2] if reach > 0 else 0):
+        g = img[:, :, ch]
+        out |= ndimage.maximum_filter(g, 2 * reach + 1) - ndimage.minimum_filter(g, 2 * reach + 1) > 10.0 * grain[ch] + 1e-9
     return out
+
+
+def _offsets(reach):
+    """The displacements of the image to try: all up to 2 px, five per axis beyond. The first is none."""
+    one = sorted({int(round(v)) for v in np.linspace(-reach, reach, min(2 * reach + 1, 5))})
+    return sorted(((i, j) for i in one for j in one), key=lambda o: (o != (0, 0), abs(o[0]) + abs(o[1])))
 
 
 def _unlike(img, mf, s, pix, S):
@@ -305,8 +433,8 @@ def depth_complete(depth, image=None, *, noise_mm, invalid=None, max_hole_px=16.
     """Fill holes in a depth image (mm) with an uncertainty per pixel; judge sizes and grasps on flag == 0 (measured) only.
 
     ``depth``: (H, W) in mm; NaN, inf and, if given, the value ``invalid`` (e.g. 0) are holes. ``image``: an
-    optional (H, W) or (H, W, C) image aligned with the depth to within ``align_px`` pixels (whole number; near an
-    image edge, closer than that, a pixel at a step is unknown), used where it or the depth shows two surfaces. ``noise_mm``: the sensor's
+    optional (H, W) or (H, W, C) image aligned with the depth to within ``align_px`` pixels (whole number; where a
+    displacement of the image within that would pick another surface, the pixel is unknown), used where it or the depth shows two surfaces. ``noise_mm``: the sensor's
     noise (standard deviation, mm), the uncertainty of a measured pixel and the least scatter a fit may claim.
     ``max_hole_px``: a pixel farther than this from any measured pixel is unknown. ``step_mm``: a jump in depth
     that counts as a step (default 10 times ``noise_mm``). ``min_samples``: the effective number of measured
@@ -369,15 +497,22 @@ def depth_complete(depth, image=None, *, noise_mm, invalid=None, max_hole_px=16.
     near = ndimage.binary_dilation(todo, iterations=int(min(3 * smax, 24))) if todo.any() else todo
     lone = _lone_points(z, m, near, nz, step)              # left out of the fits; they stay in the answer as measured
     use = m & ~lone
+    if lone.any():                                     # how far a reading is counts from those that can be used
+        dist = ndimage.distance_transform_edt(~use)
+        reason[todo & (dist > hole)] = R_LARGE_HOLE
+        todo &= dist <= hole
+    gap, reach = _gaps(use, dist)
+    gap &= ~m
     if isinstance(align_px, bool) or int(align_px) != align_px or not 0 <= align_px <= 16:
         raise ValueError("%s: align_px must be a whole number from 0 to 16 (got %r)" % (op, align_px))
-    edge = _edges(img, int(align_px)) if img is not None else None
     if img is not None:
         soft = ndimage.uniform_filter(img, (3, 3, 1))
         grain = np.array([_grain(img[:, :, ch]) for ch in range(img.shape[2])])
-    gap, reach = _gaps(m, dist)
     z0 = float(np.median(z[m])) if m.any() else 0.0                        # fitted about this: the sums stay small
     zf = np.where(use, z - z0, 0.0)
+    grid = _grid(z[use], nz, step)
+    along = _along(zf, use)
+    least = np.inf                                     # the fewest effective samples any filled pixel stands on
     mf, z2 = use.astype(np.float64), zf * zf
     py, px = np.nonzero(use)
     tree = None
@@ -398,18 +533,23 @@ def depth_complete(depth, image=None, *, noise_mm, invalid=None, max_hole_px=16.
             ZZ = _moments(z2, s, 0, pix)[0, 0]
             n = len(neff)
             val, s2, var = (np.empty(n) for _ in range(3))
-            more, here = _bending(zf, z2, mf, s, spots, nz, step)
+            more, here = _bending(zf, z2, mf, s, spots, nz, step, seen)
             bend = max(bend, more)
             if seen is None and here is not None:      # the finest scale that can tell: the least bending in it
                 seen = here
-                if step_mm is None and seen < nz:
-                    step = 10.0 * max(seen, 0.1 * nz)
+                if step_mm is None and 1.3 * seen < nz:   # but no jump is smaller than a few steps of the readings
+                    floor = 0.0 if grid is None else 4.0 * float(np.median(grid[1]))
+                    step = min(max(13.0 * seen, nz, floor), 10.0 * nz)
             low = nz if seen is None else min(max(seen, 0.1 * nz), nz)
-            for a in range(0, n, 50000):
+            sd = nz if seen is None else max(seen, 0.1 * nz)
+            loc = _missed(zf, mf, s, use, pix, min(sd, nz), step)
+
+            def part(a):
                 i = slice(a, a + 50000)
                 cut = lambda D: {p: v[i] for p, v in D.items()}              # noqa: E731
                 val[i], s2[i], var[i] = _fit(cut(M), cut(Q), cut(Z), ZZ[i], neff[i], nz,
-                                              max(1.5 * bend * s * s, 0.05 * nz), low)[:3]
+                                              max(1.5 * bend * s * s, 0.05 * nz), low, loc[i], along, s, False)     # noqa: B023 - used at once
+            _two(part, range(0, n, 50000), n > 50000)
             steep = np.sqrt(s2) > step / 4.0
             # inside a hole the two sides alone can pass for one steep plane: a window twice as wide must agree
             j = np.nonzero(~steep & (dist[pix] > 1.5 * s))[0]
@@ -424,12 +564,43 @@ def depth_complete(depth, image=None, *, noise_mm, invalid=None, max_hole_px=16.
             fill = ~steep & ~bad
             if not fill.all() and img is not None:
                 if tree is None:
+                    sure = use & ~_by_an_edge(img, int(align_px), grain)
+                    if sure.sum() >= 0.2 * use.sum():  # else the image is all edges: they say nothing about sides
+                        py, px = np.nonzero(sure)
                     tree = cKDTree(np.column_stack([py, px]))
                 j = np.nonzero(~fill)[0]
-                gv, gs, good = _guided(zf, img, tree, py, px, (pix[0][j], pix[1][j]), guide_sigma, nz, bend, step, soft, grain, gap)
-                good &= ~edge[pix[0][j], pix[1][j]]
-                j, gv, gs = j[good], gv[good], gs[good]
-                val[j], var[j], fill[j] = gv, gs, True
+                back = pix[0][j], pix[1][j]
+                near_d = near_i = None                 # the nearest samples, looked up once for all offsets
+                if len(j) <= 200000:
+                    near_d, near_i = tree.query(np.column_stack(back), k=_reach_count(nmin, len(py)), workers=2)
+                    near_i = near_i.astype(np.int32)
+                call = lambda k, o: _guided(zf, img, tree, py, px, (back[0][k], back[1][k]),  # noqa: E731
+                                            guide_sigma, nz, bend, step, soft, grain, gap, nmin, o, (k, near_d, near_i))
+                keep, flat, first = np.arange(len(j)), ~steep[j], None
+                for o in _offsets(int(align_px)):      # wherever the image may lie, it must point to the same surface
+                    ask = np.union1d(keep, np.nonzero(flat)[0])
+                    if not len(ask):
+                        break
+                    gv, gs, good, got, some = call(ask, o)
+                    if first is None:
+                        first = gv, gs, got            # ask is everything, in order
+                    v0, s0 = first[0][ask], first[1][ask]
+                    good &= np.abs(gv - v0) <= np.minimum(3.0 * np.sqrt(gs + s0), step / 2.0)
+                    # the depth alone says one surface, and the samples of the pixel's colour lie on it: a printed edge
+                    some &= np.abs(gv - val[j[ask]]) <= np.minimum(3.0 * np.sqrt(gs + var[j[ask]]), step / 2.0)
+                    flat[ask] &= some
+                    keep = ask[good & np.isin(ask, keep)]
+                fill[j[flat]] = True
+                keep = keep[~flat[keep]]
+                gv, gs, got = (v[keep] for v in first)
+                j = j[keep]
+                val[j], var[j], neff[j], fill[j] = gv, gs * (1.0 + 2.0 * along), got, True
+            if grid is not None:                       # readings that share a step share its error: it stays whole
+                q = np.interp(val + z0, *grid)
+                own = max((min(nz, seen) if seen is not None else 0.0) ** 2, 0.0) - q * q / 12.0
+                var += q * q / 12.0 * np.exp(-4.0 * math.pi ** 2 * np.maximum(own, 0.0) / np.maximum(q * q, 1e-300))
+            if fill.any():
+                least = min(least, float(neff[fill].min()))
             r, c = pix
             out[r[fill], c[fill]] = val[fill] + z0
             unc[r[fill], c[fill]] = np.sqrt(var[fill])
@@ -470,11 +641,17 @@ def depth_complete(depth, image=None, *, noise_mm, invalid=None, max_hole_px=16.
                      "surface around goes on through the gap%s" % (
                          counts["assumes_continuous"], reach, "" if img is None else
                          "; the image shows nothing there, which is no proof"))
+    if grid is not None and float(grid[1].max()) > nz:
+        notes.append("the readings come in steps of up to %.3g mm: that part of the error does not average out and is in "
+                     "the uncertainty" % float(grid[1].max()))
+    if along:
+        notes.append("neighbours along a row or column share about %.0f %% of their error; the uncertainty is larger for it"
+                     % (100 * along))
     if lone.any():
         notes.append("%d measured pixels stand alone in depth (stray or mixed pixels): kept as measured, marked in "
                      "stray, not used for filling" % int(lone.sum()))
     return {"depth_mm": out, "uncertainty_mm": unc, "flag": flag, "reason": reason, "scale_px": scale,
             "assumes_continuous": assumed, "stray": lone, "noise_seen_mm": seen, "counts": counts, "notes": notes,
-            "checked": ["weighted plane fits at scales 1..%g px, at least %g effective samples, step above %g mm "
-                        "re-fitted %s" % (smax, nmin, step / 4.0, "with the image" if img is not None else
+            "checked": ["weighted plane fits at scales 1..%g px, at least %g effective samples asked%s, step above %g mm "
+                        "re-fitted %s" % (smax, nmin, ", %.3g the least used" % least if least < np.inf else "", step / 4.0, "with the image" if img is not None else
                                           "(no image: unknown)")]}

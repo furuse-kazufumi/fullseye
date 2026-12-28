@@ -80,7 +80,7 @@ def test_two_levels_across_a_hole_are_not_one_steep_plane():
         assert _over(z, keep, rng, given=given)[0] <= 0.01
     img = 0.3 + 0.4 * side + 0.01 * rng.normal(size=z.shape)
     over, filled, _ = _over(z, keep, rng, image=img)
-    assert over <= 0.01 and filled > 0.6
+    assert over <= 0.01 and filled > 0.55      # the pixels one image pixel from the edge could be on either side
 
 
 def test_step_that_the_image_does_not_show_stays_unknown():
