@@ -339,6 +339,11 @@ def _jsonable_scalar_tree(v, found, *, escape=False):
         return {_NONFINITE_KEY: "nan" if math.isnan(v) else ("inf" if v > 0 else "-inf")}
     if isinstance(v, (str, int, float, bool)) or v is None:
         return v
+    # PPF の圧縮表を通常の配列の表に変換する。 / Encode the compact PPF index as a table of arrays.
+    from ppf import _PPFTable
+    if isinstance(v, _PPFTable):
+        return _jsonable_scalar_tree({"keys": v.keys, "offsets": v.offsets,
+                                      "model_indices": v.model_indices, "alphas": v.alphas}, found)
     raise ValueError("table: cannot serialise a %s" % type(v).__name__)
 
 

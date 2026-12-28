@@ -419,6 +419,24 @@ def test_non_convergence_is_refused_not_returned():
             fn(z, max_iter=1)
 
 
+@pytest.mark.parametrize("n,cutoff,depth", [(121, 16., -7.), (179, 24., 4.)])
+@pytest.mark.parametrize("filter_name", ["robust_gaussian_profile", "robust_spline_profile", "robust_gaussian_surface"])
+def test_robust_filters_keep_an_isolated_defect_on_an_affine_background(n, cutoff, depth, filter_name):
+    background = 0.125 * np.arange(n) - 2
+    if filter_name == "robust_gaussian_surface":
+        background = background + 0.0625 * np.arange(39)[:, None]
+        mark = (18, n // 2)
+    else:
+        mark = n // 2
+    z = background.copy()
+    z[mark] += depth
+    rough, mean, info = getattr(R, filter_name)(z, 1., cutoff)
+    print(rough[mark], np.max(np.abs(mean - background)), info)
+    assert info["converged"]
+    assert rough[mark] == pytest.approx(depth, abs=1e-9)
+    np.testing.assert_allclose(mean, background, atol=1e-9, rtol=0)
+
+
 @pytest.mark.parametrize("fn", [_gauss, _spline])
 def test_bad_arguments_are_refused(fn):
     z, _ = _profile(0)

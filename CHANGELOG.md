@@ -16,6 +16,28 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   (inputs of one number, `from_jsonable` of a number); it was changed by a few units without a word. A parameter with hundreds of
   digits is refused with a sentence instead of an internal error. Labels above 2**53 are printed exactly.
 
+### Measuring, fitting and matching
+
+- Stereo disparity and confidence exclude out-of-image matches. SGM checks its winning matches after path aggregation to preserve visible matches. Subpixel block matching can refine inward at the image edge. A missing correspondence or an absent competing basin gives zero confidence.
+- `read_barcode1d` enforces `min_agree` even when fewer lines were requested.
+- `surface_psd` includes the nonzero frequencies in the lowest radial bin on rectangular or anisotropically sampled surfaces.
+- `surface_filter` with both cutoffs crops by the sum of the kernel radii on each axis in the default `reject` mode. If that crop would consume the field, the error explains how to retain it using a symmetric `mirror` extension.
+- Robust Gaussian and spline filters can recover an affine background across isolated defects when their weighted fits have enough support.
+- Gauge R&R centres replicates within each cell and computes operator contrasts within each part. Capability calculations use stable differences when measurement and specification values are close to a common datum.
+- `profile_deviation` and `profile_perturb` use the same translation-stable contour winding to determine which side is outward.
+- Point-cloud volume above a plane bounds rounding for each signed height along the plane normal and retains resolved lid offsets.
+- `spec_margins` preserves large integer measurements and computes signed margins using the verdict's numeric conversions.
+- `decode_fringe` accepts a full-size mask or a single matching row or column, which broadcasts across the phase map before applying the modulation cutoff.
+- `register_fpfh` reports fitness for the returned pose and identifies its bin convention in `fpfh_bin_convention`. Both FPFH implementations put both theta endpoints in the last bin and roundoff-sized zero angles on the upper side of a bin boundary. Recompute saved descriptors before matching against newly generated features.
+- `find_checkerboard_corners` uses zero-sum second derivatives so a constant pedestal or a distant dark taper leaves local saddle detection intact.
+- `find_marks_and_pose` checks convex-hull corner assignments when the image extrema leave the grid incomplete.
+- `apply_metrology_model` uses samples beyond the window to measure the signed contrast of the full gradient lobe and tests the fitted edge position against the requested search width.
+- `light_section_scan` and `light_section_height_map` retain the positions of dark frames in the motion sequence and height grid. Steger line centres next to dark columns are invalid where the derivative lacks support.
+- Fixed-intrinsics stereo LM retains the specified camera skew in projection, the fitted pose, and the returned matrices.
+- `bundle_adjust` and `find_marks_and_pose` fit scenes with distant datums in local coordinates and return results in the supplied coordinates. Dot-plate reprojection residuals and the RMS limit use the returned pose, including rounding at the supplied datum.
+- Compact PPF models can be reused with array or list geometry and round-trip through JSON tables for `surface_match`, `ppf_pose_hypotheses`, and the two-stage `find_surface_pose`. For old tuple-key archives, rebuild with `ppf_model` using the saved points, normals, distance step and angle bins.
+- `obb` returns a segment with zero transverse half-widths for two points.
+
 ## 1.3.9 — 2026-12-30
 
 ### Changed defaults: grown surfaces (`surfacegrow`)

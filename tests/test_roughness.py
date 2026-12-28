@@ -18,6 +18,18 @@ import pytest
 
 import roughness as R
 
+@pytest.mark.parametrize("rows,width,short,long", [(19, 91, 7, 16), (25, 99, 11, 21)])
+def test_roughness_narrow_strip_error_explains_mirror_extension(rows, width, short, long):
+    signal = np.cos(np.pi * np.arange(width) / (width - 1) * 6)
+    field = np.broadcast_to(signal, (rows, width)).copy()
+    with pytest.raises(ValueError, match="end_effect='mirror'.*symmetric extension"):
+        R.surface_filter(field, dx=1, lambda_s=short, lambda_c=long)
+    rough, waviness = R.surface_filter(field, dx=1, lambda_s=short, lambda_c=long, end_effect="mirror")
+    assert rough.shape == field.shape
+    np.testing.assert_allclose(rough[0], rough[-1], atol=1e-14, rtol=0)
+    assert np.isfinite(waviness).all()
+
+
 DX = 1.0
 N = 256
 LAM_C = 40.0
@@ -409,6 +421,18 @@ def test_surface_filter_reject_is_exact_where_it_returns_values():
     assert np.allclose(rej, truth[m:-m, m:-m], atol=1e-12)   # 返した所は厳密
 
 
+@pytest.mark.parametrize("dx,dy,short,long", [(0.75, 1., 5., 13.), (1.5, 0.75, 7., 14.)])
+def test_surface_filter_rejects_the_combined_support_of_both_kernels(dx, dy, short, long):
+    y, x = np.mgrid[0:67, 0:89]
+    surface = x * dx * 0.05 - y * dy * 0.03 + np.sin(x / 13)
+    rough, wave = R.surface_filter(surface, dx, dy=dy, lambda_s=short, lambda_c=long)
+    ry, rx = (sum(math.ceil(0.75 * cutoff / pitch) for cutoff in (short, long)) for pitch in (dy, dx))
+    full = R.surface_filter(surface, dx, dy=dy, lambda_s=short, lambda_c=long, end_effect="mirror")
+    print(rough.shape, (y.shape[0] - 2 * ry, x.shape[1] - 2 * rx))
+    for actual, uncropped in zip((rough, wave), full):
+        np.testing.assert_array_equal(actual, uncropped[ry:-ry, rx:-rx])
+
+
 def test_surface_filter_lambda_s_removes_only_the_short_waves():
     """λs は短波長側だけを落とす(長波長側は素通し)。"""
     n, dx = 256, 1.0
@@ -644,6 +668,24 @@ def test_surface_psd_excludes_dc_and_is_ordered():
     assert len(q) == len(c)
     q2, c2 = R.surface_psd(z, 1.0, kind="areal")
     assert np.allclose(c, c2)                              # 直流は結果を汚さない
+
+
+@pytest.mark.parametrize("shape,dx,dy,axis", [((10, 90), 0.75, 1., 1), ((72, 12), 1., 1.5, 0)])
+def test_surface_psd_excludes_only_the_fft_origin(shape, dx, dy, axis):
+    a = np.broadcast_to(2.5 * np.cos(2 * np.pi * np.indices(shape)[axis] / shape[axis]), shape)
+    dq_x, dq_y = 1 / (shape[1] * dx), 1 / (shape[0] * dy)
+    df = min(dq_x, dq_y)
+    count = 2 * int(max(dq_x, dq_y) / (2 * df))
+    expected_q = df * (1 + count / 2) / 2
+    expected = np.var(a) / (dq_x * dq_y * count)
+    q, density = R.surface_psd(a, dx, dy=dy)
+    qr, radial = R.surface_psd(a, dx, dy=dy, kind="radial")
+    print(q[0], density[0], expected_q, expected)
+    assert q[0] == pytest.approx(expected_q)
+    assert density[0] == pytest.approx(expected)
+    np.testing.assert_array_equal(qr, q)
+    assert radial[0] == pytest.approx(2 * np.pi * expected_q * expected)
+    assert density[1:].max() < 1e-23
 
 
 def test_surface_psd_scales_with_height_squared():

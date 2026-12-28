@@ -20,6 +20,10 @@ fn linspace(p: f64, q: f64, n: usize) -> Vec<f64> {
 /// `np.searchsorted(edges, x, side="right") - 1`; a value equal to the last edge
 /// lands in the last bin, values outside the edges are dropped.
 fn column(edges: &[f64], x: f64, bins: usize) -> Option<usize> {
+    // 丸め幅内のゼロは右側のビンへ。 / Put roundoff-sized zeros in the upper bin.
+    if bins % 2 == 0 && x.abs() <= 64.0 * f64::EPSILON {
+        return Some(bins / 2);
+    }
     let mut lo = 0usize;
     let mut hi = edges.len();
     while lo < hi {
@@ -104,8 +108,14 @@ pub(super) fn kernel(
             let w2 = u0 * v1 - u1 * v0;
             let f0 = v0 * n0 + v1 * n1 + v2 * n2;
             let f1 = e0 * u0 + e1 * u1 + e2 * u2;
-            let f2 = (w0 * n0 + w1 * n1 + w2 * n2).atan2(u0 * n0 + u1 * n1 + u2 * n2);
-            if et.iter().any(|e| f2 != *e && (f2 - e).abs() < 1e-12) {
+            let pi = std::f64::consts::PI;
+            let mut f2 = (w0 * n0 + w1 * n1 + w2 * n2).atan2(u0 * n0 + u1 * n1 + u2 * n2);
+            // ±π は同じ角度。 / Both representations of π belong in the last bin.
+            if f2 <= -pi + 8.0 * f64::EPSILON {
+                f2 = pi;
+            }
+            let rounded_zero = bins % 2 == 0 && f2.abs() <= floor;
+            if !rounded_zero && et.iter().any(|e| f2 != *e && (f2 - e).abs() < 1e-12) {
                 // the last digit of the angle decides the column
                 return false;
             }
@@ -137,4 +147,20 @@ pub(super) fn kernel(
         }
     }
     true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{column, linspace};
+
+    #[test]
+    fn rounded_zero_angles_use_the_upper_bin() {
+        for (limit, bins) in [(1.0, 8), (std::f64::consts::PI, 14)] {
+            let edges = linspace(-limit, limit, bins + 1);
+            for angle in [-4.0 * f64::EPSILON, 0.0, 4.0 * f64::EPSILON] {
+                assert_eq!(column(&edges, angle, bins), Some(bins / 2));
+            }
+            assert_eq!(column(&edges, -1e-9, bins), Some(bins / 2 - 1));
+        }
+    }
 }

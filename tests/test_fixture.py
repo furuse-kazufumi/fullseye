@@ -106,3 +106,19 @@ def test_spec_margins_on_measurement_lists():
 def test_facade_exposes_the_fixture_layer():
     assert fs.inspection_fixture is inspection_fixture and fs.spec_margins is spec_margins
     assert {"inspection_fixture", "spec_margins"} <= set(fs.__all__)
+
+
+@pytest.mark.parametrize("limits,value,margin", [
+    ({"nominal": -(2**54), "tol": 0.5}, -(2**54) - 1, -0.5),
+    ({"min": 2**55 - 5, "max": float(2**55)}, 2**55 + 1, -1.0),
+])
+def test_margin_keeps_the_integer_tick_used_by_the_verdict(limits, value, margin):
+    spec = {"x": limits}
+    measured = {"x": value}
+    assert fs.judge(measured, spec).status == "ng"
+    result = spec_margins([measured], spec)["x"]
+    print(result)
+    assert result["min_margin"] == result["mean_margin"] == margin
+    assert result["worst_value"] == value
+    width = 0.5 if "tol" in limits else 2.5
+    assert result["min_margin_norm"] == margin / width
