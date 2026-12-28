@@ -182,6 +182,14 @@ def test_the_settings_that_the_ledger_probe_can_not_move():
     assert rough["rounds"] < done["rounds"] and not np.allclose(rough["uv"], done["uv"], atol=1e-6)
 
 
+def test_a_wound_up_strip_with_scatter_settles_without_any_setting():
+    V, F = spiral_strip()
+    r = M.mesh_unfold(V, F)
+    assert r["ok"] and r["rounds"] < 700                                   # 1614 when a failed mix threw all steps away
+    true = M.mesh_unfold(V, F, tol=1e-12, iters=20000)
+    assert np.allclose(r["stretch_max"], true["stretch_max"], rtol=0, atol=2e-5)
+
+
 def test_a_path_over_a_hole_or_past_the_edge():
     V, F = sheet(lambda u, v: np.c_[u, v, 0 * u], 10.0, 10.0, 10, 10)
     c = V[F].mean(1)

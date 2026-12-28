@@ -320,7 +320,7 @@ def _rigid(F, d, cot, lu, z, iters, tol, size):
         g = step(r)
         f = g - z
         change = float(np.abs(f).max()) / size
-        old_g, old_f = (old_g + [g])[-6:], (old_f + [f])[-6:]
+        old_g, old_f = (old_g + [g])[-10:], (old_f + [f])[-10:]
         z, (r, now) = g, turn(g)
         if change < tol:
             break
@@ -332,7 +332,7 @@ def _rigid(F, d, cot, lu, z, iters, tol, size):
             if em < now:
                 z, r, now = mixed, rm, em
             else:
-                old_g, old_f = [g], [f]
+                old_g, old_f = old_g[-5:], old_f[-5:]               # a fresh start would take 3 times the rounds
         energy = now
     return z, used, change, energy
 
@@ -509,7 +509,7 @@ def _bend_and_noise(V, F, s):
 
 
 # ---------------------------------------------------------------- the operators
-def mesh_unfold(vertices, faces, *, up=None, noise_mm=None, iters=300, tol=1e-7) -> dict:
+def mesh_unfold(vertices, faces, *, up=None, noise_mm=None, iters=1000, tol=1e-7) -> dict:
     """曲がった面のメッシュを、伸びをできるだけ少なく平らに広げ、どこがどれだけ伸びたかを返す。
 
     Unfold a curved surface mesh flat with as little stretch as it can, and say where it is stretched -> dict.

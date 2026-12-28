@@ -21,7 +21,8 @@ metal, cloth and labels. The names are provisional.
 
 Measured on domes (radius 10 to 100 mm, half angle 20 to 60 degrees, 108 marks against closed forms): areas in the flat picture were up to 12.8 % off
 and lengths up to 6.7 %; with the stretch taken out 0.62 % and 0.07 %. Over 288 cylinders and cones with even and uneven triangles and vertex noise up to a
-tenth of an edge, the largest error without a note was 0.06 %. 194,000 triangles with noise and holes take about 10 s.
+tenth of an edge, the largest error without a note was 0.06 %. 194,000 triangles with noise and holes take about 10 s, 20,000 under
+1 s. A result that is still moving at the last round is not called settled (`ok`, `notes`).
 
 Which one to use:
 
