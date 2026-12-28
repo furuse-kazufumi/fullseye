@@ -284,6 +284,15 @@ def _search_with_pyramid(models, pyr, fields, n_cand: int = 12, _trace=None):
     return cand[0]
 
 
+def _reported_position(model, row, col):
+    """探索中心を教示点へ移す / Translate a search center to the taught point."""
+    origin = model.get("origin")
+    if origin is None or row < 0:
+        return row, col
+    h, w = model["shape"]
+    return float(row + (origin[0] - h // 2)), float(col + (origin[1] - w // 2))
+
+
 def find_shape_model(model, image, min_score: float = 0.5, step: int = 2,
                      num_levels="auto", n_cand: int = 12, angles=None,
                      device: str = "cpu") -> dict:
@@ -314,6 +323,8 @@ def find_shape_model(model, image, min_score: float = 0.5, step: int = 2,
 
     Returns a score in ``[0, 1]``; when no position can be searched, the score is
     ``0.0`` while ``row``/``col`` remain ``-1`` and ``found`` is ``False``.
+    教示点があれば変換後の位置を返す。 / With an explicit origin, row and column give
+    the transformed reference point (possibly fractional); otherwise they give the search center.
     """
     img = np.asarray(image, dtype=np.float64)
 
@@ -326,16 +337,18 @@ def find_shape_model(model, image, min_score: float = 0.5, step: int = 2,
             return {"row": -1, "col": -1, "column": -1, "angle": 0.0,
                     "score": 0.0, "found": False, "levels": 1}
         score, r, c, ang, _sr, _sc, lv = b
-        return {"row": int(r), "col": int(c), "column": int(c),
+        return {"row": r, "col": c, "column": c,
                 "angle": float(ang), "score": float(score),
                 "found": score >= min_score, "levels": lv}
 
     if num_levels == 0 or model.get("template") is None:
         sc, r, c = _scan_flat(model, _grad_field(img), step)
-        if r < 0:
+        searched = r >= 0
+        if not searched:
             sc = 0.0
+        r, c = _reported_position(model, r, c)
         return {"row": r, "col": c, "column": c, "angle": 0.0,
-                "score": sc, "found": r >= 0 and sc >= min_score, "levels": 1}
+                "score": sc, "found": searched and sc >= min_score, "levels": 1}
 
     nl = None if num_levels == "auto" else int(num_levels)
     models = build_model_pyramid(model, nl)
@@ -349,10 +362,11 @@ def find_shape_model(model, image, min_score: float = 0.5, step: int = 2,
         return find_shape_model(model, image, min_score, step, num_levels=0)
 
     sc, r, c = hit
+    r, c = _reported_position(model, int(r), int(c))
     # "col" と "column" の両方を返す。この家族は片方しか返しておらず、
     # find_local_deformable_model が rigid.get("column") を読んで **常に None**
     # を得ていた(実測で発覚)。HALCON の名前は Column なので両方載せる。
-    return {"row": int(r), "col": int(c), "column": int(c), "angle": 0.0,
+    return {"row": r, "col": c, "column": c, "angle": 0.0,
             "score": float(sc), "found": sc >= min_score, "levels": len(models)}
 
 
@@ -377,12 +391,14 @@ def zoom_model(model, scale_row: float, scale_col: float = None):
     if t is None:
         # template を持たないモデル。従来どおり点だけ伸縮する(ピラミッドには乗らない)。
         pts = model["pts"] * np.array([sr, sc])
-        return {"shape": (int(model["shape"][0] * sr), int(model["shape"][1] * sc)),
-                "pts": pts.astype(int), "grad": model["grad"],
-                "min_contrast": model.get("min_contrast", 0.0),
-                "metric": model.get("metric", "use_polarity"),
-                "scale_row": sr, "scale_col": sc}
-    if abs(sr - 1.0) < 1e-9 and abs(sc - 1.0) < 1e-9:
+        out = {"shape": (int(model["shape"][0] * sr), int(model["shape"][1] * sc)),
+               "pts": pts.astype(int), "grad": model["grad"],
+               "min_contrast": model.get("min_contrast", 0.0),
+               "metric": model.get("metric", "use_polarity")}
+        if "origin" in model:
+            r, c = model["origin"]
+            out["origin"] = (r * sr, c * sc)
+    elif abs(sr - 1.0) < 1e-9 and abs(sc - 1.0) < 1e-9:
         out = dict(model)
     else:
         z = ndimage.zoom(np.asarray(t, dtype=np.float64), (sr, sc), order=1)
@@ -390,6 +406,11 @@ def zoom_model(model, scale_row: float, scale_col: float = None):
             return None                      # 縮めすぎ。この scale は捨てる
         out = create_shape_model(z, model.get("min_grad", 0.1),
                                  model.get("metric", "use_polarity"))
+        if "origin" in model:
+            # zoom の既定は端の画素中心を対応させる / Default zoom maps the endpoint pixel centers.
+            before, after = np.asarray(model["shape"]) - 1, np.asarray(z.shape) - 1
+            ratio = np.divide(after, before, out=np.ones(2), where=before != 0)
+            out["origin"] = tuple(0.5 * after + (model["origin"] - 0.5 * before) * ratio)
     out["scale_row"], out["scale_col"] = sr, sc
     return out
 
@@ -421,6 +442,13 @@ def rotate_model(model, angle_deg: float):
     tr = ndimage.rotate(np.asarray(t, dtype=np.float64), a, reshape=False)
     out = create_shape_model(tr, model.get("min_grad", 0.1),
                              model.get("metric", "use_polarity"))
+    if "origin" in model:
+        from scipy.special import cosdg, sindg
+
+        mr, mc = (np.asarray(t.shape) - 1) * 0.5
+        dr, dc = np.asarray(model["origin"]) - [mr, mc]
+        co, si = cosdg(a), sindg(a)
+        out["origin"] = (mr + co * dr - si * dc, mc + si * dr + co * dc)
     out["angle"] = a
     return out
 
@@ -476,11 +504,20 @@ def _search_transforms_gpu(model, image, combos, device):
         return None
     if model.get("metric", "use_polarity") == "ignore_local_polarity":
         return None
-    b = _g.search_transforms(model, image, combos,
-                             build_transform=transform_model, device="cuda")
+    transformed = {}
+    build = transform_model
+    if "origin" in model:
+        def build(model, angle, sr, sc):
+            result = transform_model(model, angle, sr, sc)
+            transformed[angle, sr, sc] = result
+            return result
+
+    b = _g.search_transforms(model, image, combos, build_transform=build, device="cuda")
     if b is None:
         return None
     score, r, c, ang, sr, sc = b
+    if transformed:
+        r, c = _reported_position(transformed[ang, sr, sc], r, c)
     return (score, r, c, ang, sr, sc, 1)   # GPU は全解像度なので levels=1
 
 
@@ -514,6 +551,11 @@ def _search_transforms(model, image, combos, min_score=0.5, step=2, n_cand=12,
             continue
         if best is None or hit[0] > best[0]:
             best = (hit[0], hit[1], hit[2], ang, sr, sc, len(models))
+            best_model = models[0]
+    if best is not None:
+        score, r, c, ang, sr, sc, levels = best
+        r, c = _reported_position(best_model, int(r), int(c))
+        best = (score, r, c, ang, sr, sc, levels)
     return best
 
 
@@ -546,7 +588,7 @@ def find_scaled_shape_model(model, image, scales=(0.8, 1.0, 1.25),
         return {"row": -1, "col": -1, "column": -1, "score": 0.0,
                 "found": False, "scale": 1.0, "levels": 1}
     score, r, c, sr, _sc, lv = b
-    return {"row": int(r), "col": int(c), "column": int(c), "score": float(score),
+    return {"row": r, "col": c, "column": c, "score": float(score),
             "found": score >= min_score, "scale": sr, "levels": lv}
 
 
@@ -638,6 +680,17 @@ def _scan_level(model, field, step=1):
     return score_map
 
 
+def _shape_matches(model, hits):
+    """一致の座標を公開形式へ / Convert match positions for the public result."""
+    if model.get("origin") is None:
+        return [{"row": r, "column": c, "col": c, "score": s} for s, r, c in hits]
+    matches = []
+    for s, r, c in hits:
+        r, c = _reported_position(model, r, c)
+        matches.append({"row": r, "column": c, "col": c, "score": s})
+    return matches
+
+
 def _find_shape_models_gpu(model, image, min_score, max_matches, min_distance,
                            device):
     """GPU で使えるなら {"matches":..., "num":..., "levels":1} を返す。無理なら None。
@@ -671,8 +724,7 @@ def _find_shape_models_gpu(model, image, min_score, max_matches, min_distance,
     guarded[hh:sm.shape[0] - hh, ww:sm.shape[1] - ww] = \
         sm[hh:sm.shape[0] - hh, ww:sm.shape[1] - ww]
     hits = _nms_from_map(guarded, min_score, max_matches, min_distance)
-    return {"matches": [{"row": r, "column": c, "col": c, "score": s}
-                        for s, r, c in hits], "num": len(hits), "levels": 1}
+    return {"matches": _shape_matches(model, hits), "num": len(hits), "levels": 1}
 
 
 def find_shape_models(model, image, min_score=0.5, step=2, max_matches=10,
@@ -690,6 +742,7 @@ def find_shape_models(model, image, min_score=0.5, step=2, max_matches=10,
 
     ``max_matches`` は ``int()`` 変換後に 1 以上。1.2.2 互換の正の小数は切り捨てて
     受け付ける。HALCON の NumMatches=0(全件)には対応せず、全件が欲しい時は大きな数を渡す。
+    教示点があればその位置を返す。 / Explicit origins are reported as in :func:`find_shape_model`.
     """
     max_matches = _check_max_matches(max_matches, "find_shape_models")
     gpu = _find_shape_models_gpu(model, image, min_score, max_matches,
@@ -704,8 +757,7 @@ def find_shape_models(model, image, min_score=0.5, step=2, max_matches=10,
     if len(models) == 1:
         sm = _scan_level(model, _grad_field(img), step)
         hits = _nms_from_map(sm, min_score, max_matches, min_distance)
-        return {"matches": [{"row": r, "column": c, "col": c, "score": s}
-                            for s, r, c in hits], "num": len(hits), "levels": 1}
+        return {"matches": _shape_matches(model, hits), "num": len(hits), "levels": 1}
 
     pyr = image_pyramid(img, len(models))
     fields = [_pyramid_grad_field(a) for a in pyr]
@@ -759,9 +811,8 @@ def find_shape_models(model, image, min_score=0.5, step=2, max_matches=10,
         if len(matches) >= max_matches:
             break
         taken.append((r, c))
-        matches.append({"row": int(r), "column": int(c), "col": int(c),
-                        "score": float(s)})
-    return {"matches": matches, "num": len(matches), "levels": len(models)}
+        matches.append((float(s), int(r), int(c)))
+    return {"matches": _shape_matches(model, matches), "num": len(matches), "levels": len(models)}
 
 
 def find_ncc_models(model, image, min_score=0.5, max_matches=10, min_distance=5):
@@ -871,15 +922,28 @@ def get_shape_model_contours(model):
 
 
 def get_shape_model_origin(model):
-    """形状モデルの原点(重心)を返す(get_shape_model_origin)。"""
-    c = model["pts"].mean(0)
+    """形状モデルの原点(重心)を返す(get_shape_model_origin)。
+
+    教示済みならその座標、未設定なら従来のエッジ点重心。
+    / Return the taught template coordinates or, if unset, the legacy edge centroid.
+    """
+    c = model.get("origin")
+    if c is None:
+        c = model["pts"].mean(0)
     return {"row": float(c[0]), "column": float(c[1])}
 
 
 def set_shape_model_origin(model, row, col):
-    """形状モデルの参照原点を設定(set_shape_model_origin)。"""
-    model = dict(model); model["origin"] = (float(row), float(col))
-    return model
+    """形状モデルの参照原点を設定(set_shape_model_origin)。
+
+    テンプレート左上が (0, 0)。小数や外側の座標も可。
+    / Return a copy with a finite reference point in template coordinates, measured
+    from the top-left pixel center. Fractional and exterior points are supported.
+    """
+    origin = (float(row), float(col))
+    if not np.isfinite(origin).all():
+        raise ValueError("set_shape_model_origin: row and col must be finite")
+    return {**model, "origin": origin}
 
 
 def create_cam_pose_look_at_point(cam_pos, look_at, up=(0, 0, 1)):
@@ -939,7 +1003,7 @@ def find_aniso_shape_model(model, image, min_score=0.5,
         return {"row": -1, "col": -1, "column": -1, "score": 0.0,
                 "found": False, "scale_row": 1.0, "scale_col": 1.0}
     score, r, c, sr, sc, lv = b
-    return {"row": int(r), "col": int(c), "column": int(c), "score": float(score),
+    return {"row": r, "col": c, "column": c, "score": float(score),
             "found": score >= min_score, "scale_row": sr, "scale_col": sc,
             "levels": lv}
 
@@ -1023,7 +1087,12 @@ def find_local_deformable_model(model, image, min_score=0.5):
     [Partial HALCON analogue] Rigid match plus optical flow; no jointly optimised deformation model.
     When no rigid position is found, the returned ``score`` is ``0.0``.
     """
-    rigid = find_shape_model(model["edge"], image, min_score)
+    edge = model["edge"]
+    search_model = edge
+    if "origin" in edge:
+        search_model = dict(edge)
+        del search_model["origin"]
+    rigid = find_shape_model(search_model, image, min_score)
     from filters_flow import optical_flow_mg
     t = model["template"]; H, W = t.shape
     # find_shape_model は "col" を返す。ここは "column" を読んでいたので既定値 0 に
@@ -1036,7 +1105,8 @@ def find_local_deformable_model(model, image, min_score=0.5):
     score = float(rigid.get("score", 0.0))
     if score < 0.0:
         score = 0.0
-    return {"row": rigid.get("row"), "column": int(col), "col": int(col),
+    row, col = _reported_position(edge, rigid["row"], int(col))
+    return {"row": row, "column": col, "col": col,
             "score": score, "deformation": flow}
 
 
