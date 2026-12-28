@@ -511,6 +511,13 @@ def pack(value, *, kind=None, sort=None, append=False, title="", **options):
             options[same] = options.pop(name)
     if options.get("cmap") == "auto":
         del options["cmap"]
+    if isinstance(value, dict) and {"uv", "faces", "vertices", "area_ratio"} <= value.keys():
+        # Show the unfolded plane and keep the source in the result / 結果に元形状を残したまま展開面を表示する。
+        uv = np.asarray(value["uv"])
+        if uv.ndim != 2 or uv.shape[1] != 2:
+            raise ValueError("An unfolded mesh needs (N, 2) flat coordinates.")
+        value = {"vertices": np.column_stack((uv, np.zeros(len(uv)))), "faces": value["faces"]}
+        options.setdefault("view", "top")
     options["view"], roll = upright(options.get("view"))
     y, p = direction(options["view"], options.get("yaw"), options.get("pitch"))
     options.update({k: _from_text(options[k]) for k in ("spacing", "limits") if k in options})

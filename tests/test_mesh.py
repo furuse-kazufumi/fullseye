@@ -210,6 +210,7 @@ def test_read_obj_quads_are_fan_triangulated(tmp_path):
     V, F = mesh.read_mesh(_write(tmp_path, "quads.obj", OBJ_CUBE_QUADS))
     assert F.shape == (12, 3)                    # 6 quads -> 12 triangles
     assert V.shape == (8, 3)
+    np.testing.assert_array_equal(F, CUBE_F[[1, 0, *range(2, len(CUBE_F))]])
     # a fan of a planar quad covers the same surface: total area must match
     A, B, C = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]
     area = 0.5 * np.linalg.norm(np.cross(B - A, C - A), axis=1).sum()
@@ -237,6 +238,228 @@ def test_read_stl_ascii_cube(tmp_path):
 def test_read_stl_binary_cube(tmp_path):
     V, F = mesh.read_mesh(_write(tmp_path, "cube_bin.stl", _stl_binary_cube()))
     assert_is_cube(V, F)
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_concave_polygon_keeps_signed_area_and_winding(tmp_path, reverse):
+    rows = ["v 0 0 0", "v 4 0 0", "v 4 1 0", "v 1 1 0", "v 1 4 0", "v 0 4 0"]
+    corners = list("123456")
+    if reverse:
+        corners.reverse()
+    vertices, faces = mesh.read_mesh(_write(tmp_path, "concave.obj", "\n".join(rows + ["f " + " ".join(corners)])))
+    a, b, c = vertices[faces].transpose(1, 0, 2)
+    signed_areas = np.cross(b - a, c - a)[:, 2] / 2
+    sign = -1 if reverse else 1
+    assert len(faces) == 4
+    assert np.all(signed_areas * sign > 0)
+    assert signed_areas.sum() == pytest.approx(sign * 7)
+
+
+@pytest.mark.parametrize(("points", "error"), [
+    (["0 0 0", "2 2 0", "0 2 0", "2 0 0"], "self-intersecting"),
+    (["0 0 0", "3 2 0.1", "0 2 0", "2 0 0"], "self-intersecting"),
+    (["0 0 0", "1 0 0", "2 0 0", "3 0 0"], "zero-area"),
+])
+def test_invalid_polygon_is_refused(tmp_path, points, error):
+    rows = [f"v {point}" for point in points] + ["f 1 2 3 4"]
+    with pytest.raises(ValueError, match=error):
+        mesh.read_mesh(_write(tmp_path, "invalid.obj", "\n".join(rows)))
+
+
+def _legacy_fans(polygons):
+    return np.array([(p[0], p[i], p[i + 1]) for p in polygons for i in range(1, len(p) - 1)],
+                    dtype=np.int64)
+
+
+def _polygon_obj(vertices, polygons):
+    return "".join(f"v {x} {y} {z}\n" for x, y, z in vertices) + "".join(
+        "f " + " ".join(str(i + 1) for i in face) + "\n" for face in polygons)
+
+
+@pytest.mark.parametrize("surface", ["torus", "rounded_torus", "wavy_sheet"])
+def test_convex_surface_quads_keep_legacy_faces(tmp_path, surface):
+    n, m = 48, 24
+    i, j = np.indices((n, m))
+    if surface == "wavy_sheet":
+        x, y = i * 0.2, j * 0.2
+        vertices = np.stack((x, y, np.sin(x) * np.cos(y)), axis=-1).reshape(-1, 3)
+        i, j = i[:-1, :-1], j[:-1, :-1]
+    else:
+        u, v = 2 * np.pi * i / n, 2 * np.pi * j / m
+        r = 3 + np.cos(v)
+        vertices = np.stack((r * np.cos(u), r * np.sin(u), np.sin(v)), axis=-1).reshape(-1, 3)
+        if surface == "rounded_torus":
+            vertices = vertices.round(3)
+    polygons = np.stack((i * m + j, ((i + 1) % n) * m + j,
+                         ((i + 1) % n) * m + (j + 1) % m, i * m + (j + 1) % m),
+                        axis=-1).reshape(-1, 4)
+    path = _write(tmp_path, "quads.obj", _polygon_obj(vertices, polygons))
+    actual_vertices, faces = mesh.read_mesh(path)
+    np.testing.assert_array_equal(actual_vertices, vertices)
+    assert faces.tobytes() == _legacy_fans(polygons).tobytes()
+
+
+def test_star_prism_signed_volume_and_area(tmp_path):
+    count, height = 10, 2.0
+    angles = np.arange(count) * 2 * np.pi / count
+    radius = np.where(np.arange(count) % 2, 1., 2.5)
+    xy = np.c_[radius * np.cos(angles), radius * np.sin(angles)]
+    vertices = np.r_[np.c_[xy, np.zeros(count)], np.c_[xy, np.full(count, height)]]
+    sides = [(i, (i + 1) % count, (i + 1) % count + count, i + count) for i in range(count)]
+    polygons = [list(reversed(range(count))), list(range(count, 2 * count)), *sides]
+    path = _write(tmp_path, "star.obj", _polygon_obj(vertices, polygons))
+    vertices, faces = mesh.read_mesh(path)
+    a, b, c = vertices[faces].transpose(1, 0, 2)
+    cross = np.cross(b - a, c - a)
+    cap_area = 0.5 * count * radius[0] * radius[1] * np.sin(angles[1])
+    perimeter = count * np.linalg.norm(xy[1] - xy[0])
+    assert np.linalg.norm(cross, axis=1).sum() / 2 == pytest.approx(2 * cap_area + height * perimeter)
+    assert np.sum(a * cross) / 6 == pytest.approx(height * cap_area)
+
+
+def _reference_projection(vertices, polygon):
+    """Project using the component formula and an orthonormal basis.
+    成分ごとの法線計算と正規直交基底で投影する。
+    """
+    local = vertices - vertices[polygon].mean(axis=0)
+    a, b = local[polygon], np.roll(local[polygon], -1, axis=0)
+    yz, zx = [1, 2, 0], [2, 0, 1]
+    normal = ((a[:, yz] - b[:, yz]) * (a[:, zx] + b[:, zx])).sum(axis=0)
+    unit = normal / np.linalg.norm(normal)
+    u = np.cross(unit, np.eye(3)[np.abs(unit).argmin()])
+    u /= np.linalg.norm(u)
+    return local @ np.stack((u, np.cross(unit, u)), axis=-1)
+
+
+def _assert_projected_partition(vertices, polygon, faces):
+    """Check signed areas and disjoint scanline intervals against the outline.
+    符号付き面積と走査線上の重ならない区間を外形と照合する。
+    """
+    xy = _reference_projection(vertices, polygon)
+    outline = xy[polygon]
+    a, b, c = xy[faces].transpose(1, 0, 2)
+    ab, ac = b - a, c - a
+    signed_areas = (ab[:, 0] * ac[:, 1] - ab[:, 1] * ac[:, 0]) / 2
+    x, y = outline.T
+    area = (x @ np.roll(y, -1) - y @ np.roll(x, -1)) / 2
+    assert np.all(signed_areas > 0)
+    assert signed_areas.sum() == pytest.approx(area, rel=1e-12)
+    assert len(faces) == len(polygon) - 2
+
+    def intersections(ring, x):
+        a, b = ring, np.roll(ring, -1, axis=0)
+        crosses = (a[:, 0] < x) != (b[:, 0] < x)
+        a, b = a[crosses], b[crosses]
+        return np.sort(a[:, 1] + (x - a[:, 0]) * (b[:, 1] - a[:, 1]) / (b[:, 0] - a[:, 0]))
+
+    levels = np.unique(x)
+    for mid in (levels[1:] + levels[:-1]) / 2:
+        if mid in levels:
+            continue
+        expected = intersections(outline, mid)
+        intervals = sorted(tuple(ys) for triangle in xy[faces] if len(ys := intersections(triangle, mid)))
+        merged = []
+        for low, high in intervals:
+            if merged and np.isclose(low, merged[-1], atol=1e-12, rtol=0):
+                merged[-1] = high
+            else:
+                assert not merged or merged[-1] < low
+                merged.extend([low, high])
+        np.testing.assert_allclose(merged, expected, rtol=0, atol=1e-12)
+
+
+def test_quad_stays_convex_when_dropping_an_axis_would_cross(tmp_path):
+    vertices = np.array([[-1, -1, 2], [1, -1, -2], [1, 1, 2], [-1, 1, -2]])
+    vertices = vertices @ np.array([[0.8, 0, -0.6], [0, 1, 0], [0.6, 0, 0.8]])
+    for polygon in ([0, 1, 2, 3], [3, 2, 1, 0]):
+        path = _write(tmp_path, "saddle.obj", _polygon_obj(vertices, [polygon]))
+        actual, triangles = mesh.read_mesh(path)
+        assert triangles.tobytes() == _legacy_fans([polygon]).tobytes()
+        _assert_projected_partition(actual, polygon, triangles)
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_concave_quad_picks_its_only_interior_diagonal(tmp_path, reverse):
+    vertices = np.array([[0, 0, 0], [3, 0, 0.1], [1, 1, -0.1], [0, 3, 0.2]])
+    polygon = np.arange(len(vertices))
+    if reverse:
+        polygon = polygon[::-1]
+    for shift in range(len(polygon)):
+        face = np.roll(polygon, shift)
+        path = _write(tmp_path, "concave-quad.obj", _polygon_obj(vertices, [face]))
+        actual, triangles = mesh.read_mesh(path)
+        assert {tuple(sorted(tri)) for tri in triangles} == {(0, 1, 2), (0, 2, 3)}
+        _assert_projected_partition(actual, face, triangles)
+
+
+def test_bent_l_is_cyclically_stable_at_large_offsets(tmp_path):
+    points = np.array([[0, 0, 0], [4, 0, 1], [4, 1, 0], [1, 1, -1], [1, 4, 0], [0, 4, 1]])
+    vertices = points / 1024 + np.array([2e7, -3e7, 1e7])
+    expected = None
+    polygon = np.arange(len(vertices))
+    for order in (polygon, polygon[::-1]):
+        for shift in range(len(order)):
+            face = np.roll(order, shift)
+            path = _write(tmp_path, "bent-l.obj", _polygon_obj(vertices, [face]))
+            actual, triangles = mesh.read_mesh(path)
+            _assert_projected_partition(actual, face, triangles)
+            topology = {tuple(sorted(tri)) for tri in triangles}
+            if expected is None:
+                expected = topology
+            assert topology == expected
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_weakly_convex_faces_keep_legacy_zero_area_triangles(tmp_path, reverse):
+    vertices = np.array([[0, 0, 0], [1, 0, 0], [2, 0, 0], [2, 2, 0], [0, 2, 0], [0, 0, 0]])
+    polygons = [[0, 1, 2, 3, 4], [0, 1, 1, 2, 3, 4], [0, 1, 2, 3, 4, 0], [0, 2, 3, 4, 5],
+                [0, 2, 3, 0], [0, 2, 3, 3]]
+    if reverse:
+        polygons = [p[::-1] for p in polygons]
+    path = _write(tmp_path, "repeated.obj", _polygon_obj(vertices, polygons))
+    _, faces = mesh.read_mesh(path)
+    assert faces.tobytes() == _legacy_fans(polygons).tobytes()
+
+
+def test_concave_with_collinear_and_repeated_corners(tmp_path):
+    vertices = np.array([[4, 0, 0], [4, 1, 0], [1, 1, 0], [1, 4, 0], [0, 4, 0],
+                         [0, 0, 0], [2, 0, 0], [1, 1, 0]])
+    polygon = [0, 1, 2, 7, 3, 4, 5, 6]
+    path = _write(tmp_path, "concave-repeated.obj", _polygon_obj(vertices, [polygon]))
+    actual, faces = mesh.read_mesh(path)
+    a, b, c = actual[faces].transpose(1, 0, 2)
+    signed_areas = np.cross(b - a, c - a)[:, 2] / 2
+    assert len(faces) == len(polygon) - 2
+    assert np.count_nonzero(signed_areas == 0) == 1
+    assert np.all(signed_areas >= 0)
+    assert signed_areas.sum() == 7
+    assert set(faces.ravel()) == set(polygon)
+
+
+def test_star_with_crossing_edges_is_refused(tmp_path):
+    angles = np.arange(5) * 2 * np.pi / 5
+    vertices = np.c_[np.cos(angles), np.sin(angles), np.zeros(len(angles))]
+    path = _write(tmp_path, "crossing.obj", _polygon_obj(vertices, [[0, 2, 4, 1, 3]]))
+    with pytest.raises(ValueError, match="self-intersecting"):
+        mesh.read_mesh(path)
+
+
+def test_200_random_polygons_against_scanline_reference(tmp_path):
+    rng = np.random.default_rng(20261228)
+    for trial in range(200):
+        n = int(rng.integers(4, 22))
+        angles = (np.arange(n) + rng.uniform(-0.2, 0.2, n)) * (2 * np.pi / n)
+        radii = rng.uniform(0.45, 1.55, n) if trial % 2 else np.ones(n)
+        roughness = rng.uniform(-0.06, 0.06, n)
+        vertices = np.c_[radii * np.cos(angles), radii * np.sin(angles), roughness]
+        rotation, _ = np.linalg.qr(rng.normal(size=(3, 3)))
+        vertices = vertices @ rotation
+        polygon = np.roll(np.arange(n), int(rng.integers(n)))
+        if trial % 3 == 0:
+            polygon = polygon[::-1]
+        path = _write(tmp_path, "random.obj", _polygon_obj(vertices, [polygon]))
+        actual, faces = mesh.read_mesh(path)
+        _assert_projected_partition(actual, polygon, faces)
 
 
 def test_read_ply_ascii_cube(tmp_path):

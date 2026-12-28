@@ -35,9 +35,9 @@ coordinates and colours exactly).
 
 Honest limitations (nothing here claims more than its round-trip test proves):
 
-  * Polygons with more than 3 corners are **fan-triangulated** (correct for
-    convex faces, which is what these formats carry in practice; a concave
-    n-gon can produce triangles outside the polygon).
+  * Polygons keep their winding in the projection along their Newell normal.
+    Faces convex in that projection retain the original triangle fan.
+    Newell 法線に沿った投影で向きを保ち、凸面では従来の扇形分割を使う。
   * :func:`voxelize` is **surface** voxelization — it marks the cells a triangle
     passes through, it does not fill the interior.
   * PLY vertex properties beyond ``x/y/z`` and an RGB triple are **ignored**
@@ -201,47 +201,261 @@ def _integer_faces(values, what: str, src: str) -> np.ndarray:
     raise ValueError("%s: %s must contain integer-valued indices" % (src, what))
 
 
-def _fan_triangulate(faces, src: str) -> np.ndarray:
-    """Polygon faces -> (nf, 3) int64 triangles by fan triangulation.
+_POLYGON_EPS = 32 * np.finfo(float).eps
 
-    *faces* is a list of index sequences **or** a uniform 2-D index array.
-    A ``k``-gon becomes ``k-2`` triangles ``(f0, fi, fi+1)``; face order is kept.
+
+def _turn(a, b, c):
+    edge, delta = b - a, c - a
+    left = edge[..., 0] * delta[..., 1]
+    right = edge[..., 1] * delta[..., 0]
+    det = left - right
+    return np.where(np.abs(det) <= _POLYGON_EPS * (np.abs(left) + np.abs(right)), 0, det)
+
+
+def _check_polygon_edges(xy, src):
+    # Reject backtracking and intersections of nonadjacent edges.
+    # 折り返しと、隣り合わない辺の交差を拒否する。
+    prev, nxt = np.roll(xy, 1, axis=0), np.roll(xy, -1, axis=0)
+    turns = _turn(prev, xy, nxt)
+    if np.any((turns == 0) & (np.sum((prev - xy) * (nxt - xy), axis=1) > 0)):
+        raise ValueError(f"{src}: self-intersecting polygon")
+
+    low, high = np.minimum(xy, nxt), np.maximum(xy, nxt)
+    for i in range(len(xy) - 2):
+        stop = len(xy) - 1 if i == 0 else len(xy)
+        other = slice(i + 2, stop)
+        overlap = ((low[other] <= high[i]) & (high[other] >= low[i])).all(axis=1)
+        if not np.any(overlap):
+            continue
+        a, b = xy[other][overlap], nxt[other][overlap]
+        ab = _turn(xy[i], nxt[i], a), _turn(xy[i], nxt[i], b)
+        ba = _turn(a, b, xy[i]), _turn(a, b, nxt[i])
+        if np.any((np.minimum(*ab) <= 0) & (np.maximum(*ab) >= 0)
+                  & (np.minimum(*ba) <= 0) & (np.maximum(*ba) >= 0)):
+            raise ValueError(f"{src}: self-intersecting polygon")
+    return turns
+
+
+def _clip_ears(xy, remaining, winding, src):
+    triangles = []
+    while len(remaining) > 3:
+        for i, corner in enumerate(remaining):
+            before, after = remaining[i - 1], remaining[(i + 1) % len(remaining)]
+            a, b, c = xy[[before, corner, after]]
+            if winding * _turn(a, b, c) <= 0:
+                continue
+            others = xy[[k for k in remaining if k not in (before, corner, after)]]
+            if np.any((winding * _turn(a, b, others) >= 0)
+                      & (winding * _turn(b, c, others) >= 0)
+                      & (winding * _turn(c, a, others) >= 0)):
+                continue
+            triangles.append((before, corner, after))
+            del remaining[i]
+            break
+        else:
+            raise ValueError(f"{src}: polygon cannot be triangulated without degeneracy")
+    triangles.append(tuple(remaining))
+    return triangles
+
+
+def _restore_polygon_corners(triangles, corners, size):
+    # Split the triangle on each collapsed boundary edge to restore its corner indices.
+    # 縮約した境界辺を含む三角形を分け、元の頂点添字を戻す。
+    repeats = {}
+    for a, b in zip(corners, np.roll(corners, -1)):
+        distance = (b - a) % size
+        if distance > 1:
+            repeats[a, b] = [(a + step) % size for step in range(1, distance)]
+    result = []
+    for triangle in triangles:
+        restored = list(triangle)
+        for i, a in enumerate(triangle):
+            j, k = (i + 1) % 3, (i + 2) % 3
+            for corner in repeats.get((a, triangle[j]), ()):
+                result.append((restored[i], corner, restored[k]))
+                restored[i] = corner
+        result.append(tuple(restored))
+    return result
+
+
+def _triangulate_polygon(vertices, face, src, bends):
+    """Project along Newell, keep convex fans and clip concave ears.
+    Newell 法線に沿って投影し、凸面は扇形分割、凹面は耳切り法で分割する。
     """
-    if isinstance(faces, np.ndarray) and faces.ndim == 2:
-        P, k = _integer_faces(faces, "faces", src), int(faces.shape[1])
-        if k < 3:
-            raise ValueError("%s: face with %d vertices (need >= 3)" % (src, k))
-    else:
-        if len(faces) == 0:
-            return np.zeros((0, 3), np.int64)
-        converted = [_integer_faces(f, "faces", src) for f in faces]
-        sizes = np.fromiter((len(f) for f in converted), np.int64, len(converted))
-        if int(sizes.min()) < 3:
-            raise ValueError("%s: face with %d vertices (need >= 3)" % (src, int(sizes.min())))
-        if int(sizes.min()) != int(sizes.max()):
-            out = []
-            for f in converted:
-                for i in range(1, len(f) - 1):
-                    out.append((f[0], f[i], f[i + 1]))
-            return np.asarray(out, np.int64).reshape(-1, 3)
-        k = int(sizes[0])
-        P = np.asarray(converted, np.int64).reshape(-1, k)
-    if P.shape[0] == 0:
-        return np.zeros((0, 3), np.int64)
-    tris = np.stack([np.stack([P[:, 0], P[:, i], P[:, i + 1]], axis=1)
-                     for i in range(1, k - 1)], axis=1)          # (m, k-2, 3)
-    return tris.reshape(-1, 3).astype(np.int64)
+    # Use a local origin and a cyclic order independent of the first file corner.
+    # ファイル上の先頭頂点によらない局所原点と巡回順を使う。
+    start = int(np.lexsort(vertices.T[::-1])[0])
+    scale = 1.0
+    maximum = np.abs(vertices).max()
+    if maximum > np.finfo(float).max / 2:
+        scale = maximum
+        vertices = vertices / scale
+    points = vertices - vertices[start]
+    span = float(np.ptp(points, axis=0).max())
+    if not span:
+        raise ValueError(f"{src}: zero-area polygon")
+    points /= span
+    ordered = np.roll(points, -start, axis=0)
+    normal = np.cross(ordered, np.roll(ordered, -1, axis=0)).sum(axis=0)
+    axis = int(np.abs(normal).argmax())
+    if normal[axis] == 0:
+        raise ValueError(f"{src}: self-intersecting or zero-area polygon")
+
+    # Intersect the lines parallel to Newell with a coordinate plane.
+    # Newell 法線と平行な直線を座標平面と交差させる。
+    axes = [(axis + 1) % 3, (axis + 2) % 3]
+    xy = points[:, axes] - points[:, axis, None] * (normal[axes] / normal[axis])
+    corners = np.flatnonzero(np.any(xy != np.roll(xy, 1, axis=0), axis=1))
+    if len(corners) < 3:
+        raise ValueError(f"{src}: zero-area polygon")
+    turns = _check_polygon_edges(xy[corners], src)
+    winding = np.sign(normal[axis])
+    if bends is not None:
+        unit = normal / abs(normal[axis])
+        unit /= np.linalg.norm(unit)
+        departure = np.max(np.abs((points - ordered.mean(axis=0)) @ unit))
+        if departure > _POLYGON_EPS:
+            bends.append((1, float(departure) * span * scale))
+    if np.all(winding * turns >= 0):
+        return _fan_faces(face)
+
+    # Visit ears in the same order for cyclic shifts and either winding.
+    # 始点の変更や向きの反転にかかわらず、同じ順番で耳を検査する。
+    anchor = int(np.lexsort(vertices[corners].T[::-1])[0])
+    remaining = np.roll(corners, -anchor).tolist()
+    reverse = tuple(vertices[remaining[1]]) > tuple(vertices[remaining[-1]])
+    if reverse:
+        remaining[1:] = remaining[:0:-1]
+        winding = -winding
+    triangles = _clip_ears(xy, remaining, winding, src)
+    if reverse:
+        triangles = [(a, c, b) for a, b, c in triangles]
+    if len(corners) < len(face):
+        triangles = _restore_polygon_corners(triangles, corners, len(face))
+    return face[np.asarray(triangles)]
 
 
-def _finish_mesh(V, faces, src: str):
-    """Validate vertices, triangulate faces, bounds-check every index."""
+def _fan_faces(faces):
+    # Preserve the original index order and diagonal / 従来の添字順と対角線を保つ。
+    triangles = np.empty((*faces.shape[:-1], faces.shape[-1] - 2, 3), np.int64)
+    triangles[..., 0] = faces[..., :1]
+    triangles[..., 1] = faces[..., 1:-1]
+    triangles[..., 2] = faces[..., 2:]
+    return triangles.reshape(-1, 3)
+
+
+def _quad_diagonals(vertices, faces, bends):
+    # The Newell normal is the cross product of the diagonals. A valid diagonal
+    # splits the projected quad into two triangles with positive oriented areas.
+    # 対角線の外積が Newell 法線。有効な対角線は投影を符号付き面積が正の三角形二つに分ける。
+    a, b, c, d = vertices[faces.T]
+    with np.errstate(over="ignore", under="ignore", invalid="ignore"):
+        b, c, diagonal = b - a, c - a, d - b
+        normal = np.cross(c, diagonal)
+        norm2 = np.einsum("ij,ij->i", normal, normal)
+        dual = np.cross(normal, b)
+        dot_abc = np.einsum("ij,ij->i", c, dual)
+        dot_abd = np.einsum("ij,ij->i", diagonal, dual)
+        extent2 = (np.einsum("ij,ij->i", b, b) + np.einsum("ij,ij->i", c, c)
+                   + np.einsum("ij,ij->i", diagonal, diagonal))
+        length = np.sqrt(norm2)
+        margin = _POLYGON_EPS * extent2 * length
+        limit = norm2 - margin
+        ac = (dot_abc > margin) & (dot_abc < limit)
+        bd = (dot_abd > margin) & (dot_abd < limit)
+        flip = bd & ((dot_abc < -margin) | (dot_abc > norm2 + margin))
+        valid = ac | flip
+        if bends is not None:
+            # Opposite corners have equal height because the normal is perpendicular
+            # to both diagonals. The centroid lies halfway between those heights.
+            # 法線は両対角線に垂直なので対頂点の高さは等しく、重心はその中間にある。
+            height = 0.5 * np.abs(np.einsum("ij,ij->i", b, normal))
+            bent = valid & (height > _POLYGON_EPS * length * np.sqrt(extent2))
+            if np.any(bent):
+                departure = height[bent] / length[bent]
+                bends.append((len(departure), float(departure.max())))
+    return flip, valid
+
+
+def _check_triangle_area(V, F, src, indices=None):
+    """Validate source triangles for in-memory readers and writers.
+    メモリ上の読み書き用に入力三角形の面積を検査する。
+    """
+    tri = V[F]
+    area2 = np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1)
+    bad = np.flatnonzero(area2 == 0)
+    if bad.size:
+        i = bad[0] if indices is None else indices[bad[0]]
+        raise ValueError(f"{src}: degenerate face at index {int(i)}")
+
+
+def _finish_mesh(V, faces, src: str, *, notes=None, check_triangles=False):
+    """Validate and triangulate faces / 頂点と面を検証し三角形に分割する。"""
     V = _finite_points(V, "vertices", src)
-    F = _fan_triangulate(faces, src)
-    if F.size:
-        lo, hi = int(F.min()), int(F.max())
-        if lo < 0 or hi >= V.shape[0]:
-            raise ValueError("%s: face index %d out of range for %d vertices"
-                             % (src, hi if hi >= V.shape[0] else lo, V.shape[0]))
+    bends = [] if notes is not None else None
+
+    def check(face):
+        if face.size:
+            lo, hi = int(face.min()), int(face.max())
+            if lo < 0 or hi >= len(V):
+                raise ValueError(f"{src}: face index {hi if hi >= len(V) else lo} out of range for {len(V)} vertices")
+
+    if isinstance(faces, np.ndarray) and faces.ndim == 2:
+        faces = _integer_faces(faces, "faces", src)
+        if faces.shape[1] < 3:
+            raise ValueError(f"{src}: face with {faces.shape[1]} vertices (need >= 3)")
+        check(faces)
+    elif len(faces):
+        faces = [_integer_faces(face, "faces", src) for face in faces]
+        sizes = np.fromiter(map(len, faces), np.int64, len(faces))
+        smallest = int(sizes.min())
+        if smallest < 3:
+            raise ValueError(f"{src}: face with {smallest} vertices (need >= 3)")
+        if smallest == sizes.max():
+            faces = np.asarray(faces, np.int64)
+            check(faces)
+    else:
+        faces = np.empty((0, 3), np.int64)
+
+    if isinstance(faces, np.ndarray) and faces.shape[1] == 3:
+        if check_triangles:
+            _check_triangle_area(V, faces, src)
+        return V, faces
+    if isinstance(faces, np.ndarray) and faces.shape[1] == 4:
+        F = _fan_faces(faces).reshape(-1, 2, 3)
+        # Bound the working set for vectorized quad tests / 四角形の一括検査の作業領域を制限する。
+        block = 8192
+        for begin in range(0, len(faces), block):
+            batch = faces[begin:begin + block]
+            output = F[begin:begin + block]
+            flip, valid = _quad_diagonals(V, batch, bends)
+            if np.any(flip):
+                output[flip] = _fan_faces(batch[flip][:, [1, 2, 3, 0]]).reshape(-1, 2, 3)
+            for row in np.flatnonzero(~valid):
+                face = batch[row]
+                output[row] = _triangulate_polygon(V[face], face, src, bends)
+        F = F.reshape(-1, 3)
+    else:
+        triangles = []
+        source_triangles, triangle_rows = [], []
+        for face in faces:
+            check(face)
+            if len(face) == 3:
+                if check_triangles:
+                    source_triangles.append(face)
+                    triangle_rows.append(len(triangles))
+                triangles.append(face)
+            else:
+                triangles.extend(_triangulate_polygon(V[face], face, src, bends))
+        if source_triangles:
+            _check_triangle_area(V, np.asarray(source_triangles), src, triangle_rows)
+        F = np.asarray(triangles, dtype=np.int64).reshape(-1, 3)
+    if bends:
+        count = sum(n for n, _ in bends)
+        departure = max(d for _, d in bends)
+        polygon = "polygon" if count == 1 else "polygons"
+        notes.append(f"Triangulated {count} bent {polygon}. The maximum departure from a Newell plane "
+                     f"through its polygon centroid was {departure:.9g} in the input coordinate units.")
     return V, F
 
 
@@ -281,7 +495,7 @@ def _read_obj_vertices(raw: bytes, src: str):
     return V, C
 
 
-def _read_obj(raw: bytes, src: str):
+def _read_obj(raw: bytes, src: str, *, notes=None, check_triangles=False):
     V, _ = _read_obj_vertices(raw, src)
     nv_seen, seen, faces = 0, 0, []
     for ln in _text(raw).splitlines():
@@ -307,7 +521,7 @@ def _read_obj(raw: bytes, src: str):
         if len(idx) < 3:
             raise ValueError("%s: OBJ face with %d vertices (need >= 3)" % (src, len(idx)))
         faces.append(np.asarray(idx, np.int64))
-    return _finish_mesh(V, faces, src)
+    return _finish_mesh(V, faces, src, notes=notes, check_triangles=check_triangles)
 
 
 # ---- OFF ------------------------------------------------------------------- #
@@ -320,7 +534,7 @@ def _off_lines(raw: bytes) -> list:
     return out
 
 
-def _read_off(raw: bytes, src: str):
+def _read_off(raw: bytes, src: str, *, notes=None, check_triangles=False):
     lines = _off_lines(raw)
     if not lines:
         raise ValueError("%s: OFF file has no content" % src)
@@ -377,7 +591,7 @@ def _read_off(raw: bytes, src: str):
             raise ValueError("%s: OFF face line %d declares %d indices but carries %d"
                              % (src, i, k, len(t) - 1))
         faces.append(_ints(t[1:k + 1], "OFF face index", src))
-    return _finish_mesh(V, faces, src)
+    return _finish_mesh(V, faces, src, notes=notes, check_triangles=check_triangles)
 
 
 # ---- STL (binary + ASCII) --------------------------------------------------- #
@@ -496,32 +710,39 @@ def _ply_header(raw: bytes, src: str):
     return fmt, elements, nl + 1
 
 
-def _ply_ascii(elements, text: str, src: str) -> dict:
+def _ply_ascii(elements, text: str, src: str, keep=None) -> dict:
     toks = text.split()
     pos, out = 0, {}
     for el in elements:
         n, props = el["count"], el["props"]
+        allowed = None if keep is None else keep.get(el["name"], ())
         sc, li = {}, {}
         if props and all(p["kind"] == "scalar" for p in props):
             k, need = len(props), n * len(props)
             if pos + need > len(toks):
                 raise ValueError("%s: PLY element %r declares %d rows (%d values) but only "
                                  "%d values remain" % (src, el["name"], n, need, len(toks) - pos))
-            block = _floats(toks[pos:pos + need], "PLY %r data" % el["name"], src).reshape(n, k)
+            if allowed is None or all(p["name"] in allowed for p in props):
+                block = _floats(toks[pos:pos + need], "PLY %r data" % el["name"], src).reshape(n, k)
+                sc.update((p["name"], block[:, j]) for j, p in enumerate(props))
+            else:
+                for j, p in enumerate(props):
+                    if p["name"] in allowed:
+                        sc[p["name"]] = _floats(toks[pos + j:pos + need:k], "PLY %r" % p["name"], src)
             pos += need
-            for j, p in enumerate(props):
-                sc[p["name"]] = block[:, j]
         else:
             for p in props:
-                (sc if p["kind"] == "scalar" else li)[p["name"]] = (
-                    np.zeros(n, np.float64) if p["kind"] == "scalar" else [])
+                if allowed is None or p["name"] in allowed:
+                    (sc if p["kind"] == "scalar" else li)[p["name"]] = (
+                        np.zeros(n, np.float64) if p["kind"] == "scalar" else [])
             for i in range(n):
                 for p in props:
                     if pos >= len(toks):
                         raise ValueError("%s: PLY element %r ends after %d of %d rows"
                                          % (src, el["name"], i, n))
                     if p["kind"] == "scalar":
-                        sc[p["name"]][i] = _floats([toks[pos]], "PLY %r" % p["name"], src)[0]
+                        if p["name"] in sc:
+                            sc[p["name"]][i] = _floats([toks[pos]], "PLY %r" % p["name"], src)[0]
                         pos += 1
                     else:
                         c = _one_int(toks[pos], "PLY list length", src)
@@ -529,17 +750,19 @@ def _ply_ascii(elements, text: str, src: str) -> dict:
                         if c < 0 or pos + c > len(toks):
                             raise ValueError("%s: PLY list of length %d at row %d runs past the "
                                              "end of the file" % (src, c, i))
-                        li[p["name"]].append(_ints(toks[pos:pos + c], "PLY list value", src))
+                        if p["name"] in li:
+                            li[p["name"]].append(_ints(toks[pos:pos + c], "PLY list value", src))
                         pos += c
         out[el["name"]] = {"scalars": sc, "lists": li, "count": n,
                            "types": {p["name"]: p["type"] for p in props}}
     return out
 
 
-def _ply_binary(elements, raw: bytes, offset: int, endian: str, src: str) -> dict:
+def _ply_binary(elements, raw: bytes, offset: int, endian: str, src: str, keep=None, *, view_xyz=False) -> dict:
     out, total = {}, len(raw)
     for el in elements:
         n, props = el["count"], el["props"]
+        allowed = None if keep is None else keep.get(el["name"], ())
         sc, li = {}, {}
         if props and all(p["kind"] == "scalar" for p in props):
             dt = np.dtype([("f%d" % j, endian + _PLY_TYPES[p["type"]])
@@ -551,8 +774,13 @@ def _ply_binary(elements, raw: bytes, offset: int, endian: str, src: str) -> dic
             arr = np.frombuffer(raw, dt, count=n, offset=offset)
             offset += need
             for j, p in enumerate(props):
-                sc[p["name"]] = arr["f%d" % j].astype(np.float64)
-        elif len(props) == 1 and props[0]["kind"] == "list" and n > 0:
+                if allowed is None or p["name"] in allowed:
+                    # Mesh readers copy these columns together in _ply_xyz.
+                    # メッシュの座標列は _ply_xyz でまとめてコピーする。
+                    copy = not (view_xyz and el["name"] == "vertex" and p["name"] in ("x", "y", "z"))
+                    sc[p["name"]] = arr["f%d" % j].astype(np.float64, copy=copy)
+        elif (len(props) == 1 and props[0]["kind"] == "list" and n > 0
+              and (allowed is None or props[0]["name"] in allowed)):
             p = props[0]
             ct, vt = endian + _PLY_TYPES[p["count_type"]], endian + _PLY_TYPES[p["type"]]
             csz = np.dtype(ct).itemsize
@@ -562,9 +790,9 @@ def _ply_binary(elements, raw: bytes, offset: int, endian: str, src: str) -> dic
             k = int(np.frombuffer(raw, ct, count=1, offset=offset)[0])
             if k < 0:
                 raise ValueError("%s: PLY negative list length (%d)" % (src, k))
-            dt = np.dtype([("n", ct), ("v", vt, (k,))])
             uniform = False
-            if k >= 1 and offset + dt.itemsize * n <= total:
+            if k >= 1 and offset + (csz + np.dtype(vt).itemsize * k) * n <= total:
+                dt = np.dtype([("n", ct), ("v", vt, (k,))])
                 arr = np.frombuffer(raw, dt, count=n, offset=offset)
                 if bool(np.all(arr["n"] == k)):                    # every row has k entries
                     li[p["name"]] = arr["v"].astype(np.int64)      # (n, k) — fast path
@@ -574,7 +802,7 @@ def _ply_binary(elements, raw: bytes, offset: int, endian: str, src: str) -> dic
                 offset, li[p["name"]] = _ply_binary_lists(raw, offset, n, ct, vt, el, src)
         else:
             rows = {p["name"]: (np.zeros(n, np.float64) if p["kind"] == "scalar" else [])
-                    for p in props}
+                    for p in props if allowed is None or p["name"] in allowed}
             for i in range(n):
                 for p in props:
                     if p["kind"] == "scalar":
@@ -582,8 +810,8 @@ def _ply_binary(elements, raw: bytes, offset: int, endian: str, src: str) -> dic
                         if offset + dt.itemsize > total:
                             raise ValueError("%s: PLY element %r ends after %d of %d rows"
                                              % (src, el["name"], i, n))
-                        rows[p["name"]][i] = float(np.frombuffer(raw, dt, count=1,
-                                                                 offset=offset)[0])
+                        if p["name"] in rows:
+                            rows[p["name"]][i] = float(np.frombuffer(raw, dt, count=1, offset=offset)[0])
                         offset += dt.itemsize
                     else:
                         ct = np.dtype(endian + _PLY_TYPES[p["count_type"]])
@@ -596,11 +824,12 @@ def _ply_binary(elements, raw: bytes, offset: int, endian: str, src: str) -> dic
                         if c < 0 or offset + c * vt.itemsize > total:
                             raise ValueError("%s: PLY list of length %d at row %d runs past the "
                                              "end of the file" % (src, c, i))
-                        rows[p["name"]].append(np.frombuffer(raw, vt, count=c,
-                                                             offset=offset).astype(np.int64))
+                        if p["name"] in rows:
+                            rows[p["name"]].append(np.frombuffer(raw, vt, count=c, offset=offset).astype(np.int64))
                         offset += c * vt.itemsize
             for p in props:
-                (sc if p["kind"] == "scalar" else li)[p["name"]] = rows[p["name"]]
+                if p["name"] in rows:
+                    (sc if p["kind"] == "scalar" else li)[p["name"]] = rows[p["name"]]
         out[el["name"]] = {"scalars": sc, "lists": li, "count": n,
                            "types": {p["name"]: p["type"] for p in props}}
     return out
@@ -623,12 +852,12 @@ def _ply_binary_lists(raw: bytes, offset: int, n: int, ct: str, vt: str, el, src
     return offset, out
 
 
-def _ply_data(raw: bytes, src: str) -> dict:
-    fmt, elements, offset = _ply_header(raw, src)
+def _ply_data(raw: bytes, src: str, *, header=None, keep=None, view_xyz=False) -> dict:
+    fmt, elements, offset = _ply_header(raw, src) if header is None else header
     if fmt == "ascii":
-        return _ply_ascii(elements, raw[offset:].decode("utf-8", "replace"), src)
+        return _ply_ascii(elements, raw[offset:].decode("utf-8", "replace"), src, keep)
     endian = "<" if fmt == "binary_little_endian" else ">"
-    return _ply_binary(elements, raw, offset, endian, src)
+    return _ply_binary(elements, raw, offset, endian, src, keep, view_xyz=view_xyz)
 
 
 def _ply_xyz(el, src: str) -> np.ndarray:
@@ -656,15 +885,34 @@ def _ply_rgb(el):
     return None
 
 
-def _read_ply_mesh(raw: bytes, src: str):
-    data = _ply_data(raw, src)
+def _read_ply_mesh(raw: bytes, src: str, *, omitted=None, notes=None):
+    index_names = ("vertex_indices", "vertex_index", "vertex-indices")
+    if omitted is None:
+        data = _ply_data(raw, src, view_xyz=True)
+    else:
+        header = _ply_header(raw, src)
+        keep = {"vertex": ("x", "y", "z"), "face": ()}
+        for element in header[1]:
+            name = element["name"]
+            if name not in keep:
+                omitted.append(name)
+                continue
+            if name == "face":
+                lists = {p["name"]: p for p in element["props"] if p["kind"] == "list"}
+                index = next((lists[k] for k in index_names if k in lists), None)
+                if index is not None:
+                    if any(_PLY_TYPES[index[k]][0] not in "iu" for k in ("count_type", "type")):
+                        raise ValueError(f"{src}: PLY face list lengths and indices require integer types")
+                    keep[name] = (index["name"],)
+            omitted.extend(f"{name}.{p['name']}" for p in element["props"] if p["name"] not in keep[name])
+        data = _ply_data(raw, src, header=header, keep=keep, view_xyz=True)
     if "vertex" not in data:
         raise ValueError("%s: PLY has no 'vertex' element" % src)
     V = _ply_xyz(data["vertex"], src)
     faces = np.zeros((0, 3), np.int64)
     face = data.get("face")
     if face is not None and face["count"]:
-        for key in ("vertex_indices", "vertex_index", "vertex-indices"):
+        for key in index_names:
             if key in face["lists"]:
                 faces = face["lists"][key]
                 break
@@ -673,7 +921,7 @@ def _read_ply_mesh(raw: bytes, src: str):
                 faces = next(iter(face["lists"].values()))
             else:
                 raise ValueError("%s: PLY 'face' element has no vertex-index list property" % src)
-    return _finish_mesh(V, faces, src)
+    return _finish_mesh(V, faces, src, notes=notes)
 
 
 _TOLD_LEFT_OUT: set = set()
@@ -1089,8 +1337,13 @@ def read_mesh(path: str):
 
     The format comes from the extension (``.obj``, ``.stl``, ``.ply``, ``.off``);
     STL and PLY additionally sniff **binary vs ASCII** from the header/content and
-    honour the declared endianness. Polygons with more than 3 corners are
-    fan-triangulated. STL has no vertex sharing, so its per-triangle corners are
+    honour the declared endianness. Polygons are triangulated in the projection
+    along their Newell normal, preserving winding and retaining the original fan
+    for convex projections. A bent polygon's 3-D area can depend on the chosen
+    diagonals. A crossing or zero-area projection raises ``ValueError``.
+    Newell 法線に沿った投影で向きを保って三角形に分割し、投影が凸なら従来の扇形分割を使う。
+    曲がった面の三次元面積は対角線の選択に依存し得る。投影に交差がある場合や面積がない場合は拒否する。
+    STL has no vertex sharing, so its per-triangle corners are
     welded on exact coordinate equality (8 vertices for a cube, not 36).
 
     Raises ``ValueError`` on a malformed header, a declared count that does not

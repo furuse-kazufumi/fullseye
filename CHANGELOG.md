@@ -7,6 +7,24 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## Unreleased
 
+- MCP accepts numeric table handles and local NumPy files as operator parameters. A mesh load returns a whole-mesh
+  handle and separate vertex and face handles. Use the whole mesh for signed volume, horizontal or arbitrary-plane
+  sections, and cutting a seam before unfolding. Show and save the flat from MCP, or rasterize it with `mesh_unfold_raster`.
+- Mesh imports preserve winding through GLB reflections. Polygon readers triangulate in the projection along the
+  Newell normal, keeping the original fan for convex faces and accepting bent faces. Crossing and zero-area
+  projections are refused. The PLY table reader reports the number of bent faces and the largest departure from
+  their planes. GLB reports metres and Y-up. Other mesh formats accept explicit unit and up-axis declarations,
+  with rescaling and rotation available on request. PLY geometry imports report the attributes they omit.
+- Mesh topology reports boundary edges and genus by connected body. MCP carries the signed-volume warning for an
+  open mesh. Point projection checks the camera matrix's last row and suggests checking for a transpose if it is invalid.
+- MCP opens pictures, tables, meshes and the `.bin` of a glTF through one checked entry. A network name or a link that leads out of the
+  open folders is refused without being contacted, also when the file list is made. On a local Windows disk a name that turns into a
+  link after the check is not followed. Tables and meshes can now be read from an open folder on a mapped drive. `docs/MCP.md`
+  describes the limits.
+- MCP answers carry a runnable example for `mesh_cut_by_plane` and `mesh_unfold_raster`.
+- A GLB to load as a mesh must be self-contained. Files kept by a cloud drive can be read, an open folder may be written the way you
+  configured it, and a damaged `.npy` is refused with a short sentence. A window named like a mesh file loads as before.
+
 ### Stereo confidence
 
 - `disparity_confidence` returns zero when a winning block uses missing samples. Pass a Census or SGM result as `disparity=` to give it zero confidence where the block match disagrees in either direction.

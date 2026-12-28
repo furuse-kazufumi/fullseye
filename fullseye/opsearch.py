@@ -336,7 +336,12 @@ def _graph() -> dict:
     g = _load_json(PKG_GRAPH)
     if not g.get("nodes") or not g.get("edges"):
         raise ValueError("%s has an empty node or edge set" % PKG_GRAPH)
-    return g
+    key = "runtime:" + PKG_GRAPH
+    if key not in _CACHE:
+        from fullseye.mcp.tables import mesh_edges
+
+        _CACHE[key] = dict(g, edges=mesh_edges(g))
+    return _CACHE[key]
 
 
 def _identity_tables() -> tuple[dict[str, str], dict[str, list[str]]]:
@@ -2528,6 +2533,8 @@ def op_cards(names: list[str], budget_tokens: int = 500) -> dict:
                          "python_executable":bool(edge.get("executable")),
                          "executable_reason":edge.get("executable_reason"),
                          "parameters":edge.get("parameter_schema",[])})
+            if edge.get("mcp_usage"):
+                card["mcp_usage"] = edge["mcp_usage"]
             if not edge.get("verified_executable"):
                 info = mcp_unavailable(name, in_sort=card.get("in_sort"),
                                        out_sort=card.get("out_sort")) or {}

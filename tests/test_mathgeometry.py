@@ -54,6 +54,20 @@ def test_disc_with_boundary_obeys_gauss_bonnet_with_the_boundary_term():
     assert abs(d["total"] - 2 * math.pi * e["chi"]) < 1e-10
 
 
+def test_genus_of_disjoint_bodies_and_open_component():
+    sphere, sphere_faces = fs.ledger.geodesic_dome(1)
+    torus, torus_faces = G.mesh_torus(n_u=8, n_v=6)
+    vertices = np.vstack([sphere, sphere + [10, 0, 0], torus + [20, 0, 0]])
+    faces = np.vstack([sphere_faces, sphere_faces + len(sphere), torus_faces + 2 * len(sphere)])
+    for count, chi, genera, total in [(2, 4, [0, 0], 0), (3, 4, [0, 0, 1], 1)]:
+        part = faces[:2 * len(sphere_faces)] if count == 2 else faces
+        result = G.mesh_euler_characteristic(vertices, part)
+        assert (result["n_bodies"], result["chi"], result["genera"], result["genus"]) == (count, chi, genera, total)
+    opened = G.mesh_euler_characteristic(vertices, faces[1:])
+    assert opened["boundary_edges"] == 3
+    assert opened["genera"] == [None, 0, 1] and opened["genus"] is None
+
+
 def test_delaunay_count_and_empty_circles():
     rng = np.random.default_rng(1)
     for n in (10, 60, 300):
