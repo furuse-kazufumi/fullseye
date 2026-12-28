@@ -20,6 +20,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 - Monocular and stereo LM calibration fit boards with distant coordinate origins and return the board poses in the supplied frame.
 
+- Frame layout conversion, pose trees, lookup, and hand-eye calibration accept pose and covariance arrays restored from JSON tables.
+
 ## 1.3.8 — 2026-12-29
 
 In the sections on functions that are new in 1.3.8, "before" means an earlier state during development; no released version had it.
