@@ -12,6 +12,10 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - Shape search reports the transformed reference point after `set_shape_model_origin`. The result can have fractional row and column coordinates.
 - Point projection and plane back-projection apply nonzero `skew` from calibration tables, including tables restored from JSON.
 
+### Fixes
+
+- Point-to-plane ICP and its gated variant fit distant clouds in local coordinates and return the transform in the original frames.
+
 ## 1.3.8 — 2026-12-29
 
 In the sections on functions that are new in 1.3.8, "before" means an earlier state during development; no released version had it.
