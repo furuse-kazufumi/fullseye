@@ -16,6 +16,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - Plane, sphere, and line RANSAC refresh their inlier masks, counts, and fractions after the final refit.
 - `fit_rectangle2_lsq` reports the returned rectangle's boundary RMS and Tukey inlier fraction.
 - `fit_rectangle2` preserves short sides when coordinates are far from the local origin.
+- `surface_form_remove` fits and subtracts form in local height coordinates when a large datum would contaminate the nonconstant coefficients.
 
 ### Other corrections
 
