@@ -124,8 +124,8 @@ def test_uncalibrated_far_camera():
     j = np.argmin(np.abs(phi - 0.5))
     i = rc.shape[1] // 2
     assert abs(abs(rc[1, i, j] - 320) - R * math.sin(phi[j]) * 60000 / 10000) < 0.5
-    # same side as the calibrated opening: phi grows towards d x e1 (-x here, smaller columns)
-    assert rc[1, i, j] < 320
+    # same side as the calibrated opening: phi grows to the right
+    assert rc[1, i, j] > 320
     res2 = cylinder_flatten_uncalibrated(img, edges)
     assert not res2["scale_known"] and any("radius" in t for t in res2["notes"])
 
@@ -260,7 +260,7 @@ def test_stitch_four_photos_round_a_turn():
     flats = []
     turns = (0.0, 90.0, 180.0, 270.0)
     for turn in turns:
-        img = cylinder_label_render(lab, lp, K, A, d, R, (480, 640), phi0_label_deg=-180.0 - turn)
+        img = cylinder_label_render(lab, lp, K, A, d, R, (480, 640), phi0_label_deg=-180.0 + turn)
         flats.append(cylinder_flatten(img, K, A, d, R, mm_per_px=lp, phi_range_deg=(-90, 90), s_range_mm=(-20, 20)))
     st = cylinder_stitch(flats, turns)
     assert np.all(st["source"] >= 0) and np.all(st["flags"] == 0)
@@ -292,3 +292,58 @@ def test_edge_scatter_gives_position_sd_and_note():
     # two points per edge: nothing to tell the scatter by
     cy = cylinder_from_edges([e[[0, -1]] for e in exact], K, R)
     assert cy["position_sd_mm"] is None
+
+
+# PC check (round 183): the flat picture is what one sees from outside, not its mirror image
+
+def _corner_photo(A, d, axis_down, mark_right):
+    """A photo with one bright spot on the cylinder: *axis_down* mm down the axis, *mark_right* mm to the right as
+    seen by the camera. Written without the module's own frame."""
+    toc = -A - np.dot(-A, d) * d
+    n = toc / np.linalg.norm(toc)
+    right = np.array([1.0, 0, 0]) if abs(d[1]) > abs(d[0]) else np.array([0, -1.0, 0])   # lying: down the axis = right
+    P = A + axis_down * d + R * (math.cos(mark_right / R) * n + math.sin(mark_right / R) * right)
+    r, c = K[1, 1] * P[1] / P[2] + K[1, 2], K[0, 0] * P[0] / P[2] + K[0, 2]
+    v, u = np.mgrid[0:480, 0:640]
+    return np.exp(-((v - r) ** 2 + (u - c) ** 2) / 18.0)
+
+
+@pytest.mark.parametrize("d", [(0.0, 1.0, 0.0), (1.0, 0.0, 0.0)])
+def test_flat_picture_is_not_mirrored(d):
+    A, d = np.array([0.0, 0.0, 260.0]), np.array(d)
+    img = _corner_photo(A, d, 10.0, 15.0)
+    edges = outline(A, d, K, R)
+    cy = cylinder_from_edges(edges, K, R)
+    for fl in (cylinder_flatten(img, K, cy["axis_point_mm"], cy["axis_dir_mm"], R, mm_per_px=0.5, s_range_mm=(-25, 25)),
+               cylinder_flatten_uncalibrated(img, edges, radius_mm=R, mm_per_px=0.5)):
+        i, j = np.unravel_index(np.nanargmax(fl["image"]), fl["image"].shape)
+        assert fl["s_mm"][i] == pytest.approx(10.0, abs=2.0)
+        assert fl["arc_mm"][j] == pytest.approx(15.0, abs=2.0)
+
+
+@pytest.mark.parametrize("tip", [1e-3, -1e-3])
+def test_lying_cylinder_is_not_turned_round_by_noise(tip):
+    A, d = np.array([0.0, 0.0, 260.0]), np.array([math.cos(tip), math.sin(tip), 0.0])
+    assert cylinder_from_edges(outline(A, d, K, R), K, R)["axis_dir_mm"][0] > 0.99
+
+
+@pytest.mark.parametrize("down", [1.0, -1.0])
+def test_opened_cone_is_upright_and_not_mirrored(down):
+    from labelflatten import cone_flatten
+    A, al = np.array([0.0, 0.0, 260.0]), math.radians(8.0)
+    a = np.array([0.0, down, 0.0])
+    V = A - R / math.tan(al) * a
+    slant = math.hypot(R / math.tan(al), R)
+    # 10 mm down the photo and to the right on the surface, by hand
+    h = R / math.tan(al) + 10.0 * down
+    r_ = h * math.tan(al)
+    ph = 0.4
+    P = V + h * a + r_ * (math.cos(ph) * np.array([0, 0, -1.0]) + math.sin(ph) * np.array([1.0, 0, 0]))
+    r, c = K[1, 1] * P[1] / P[2] + K[1, 2], K[0, 0] * P[0] / P[2] + K[0, 2]
+    v, u = np.mgrid[0:480, 0:640]
+    fl = cone_flatten(np.exp(-((v - r) ** 2 + (u - c) ** 2) / 18.0), K, V, a, 8.0, mm_per_px=0.5,
+                      slant_range_mm=(slant - 25, slant + 25))
+    i, j = np.unravel_index(np.nanargmax(fl["image"]), fl["image"].shape)
+    assert fl["x_mm"][j] == pytest.approx(h / math.cos(al) * math.sin(ph * math.sin(al)), abs=1.0)
+    assert fl["y_mm"][i] == pytest.approx(down * h / math.cos(al) * math.cos(ph * math.sin(al)), abs=1.0)
+    assert fl["phi_deg"][i, j] == pytest.approx(math.degrees(ph), abs=2.0)

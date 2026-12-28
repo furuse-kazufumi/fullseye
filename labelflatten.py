@@ -62,15 +62,23 @@ def _pos(v, name, op):
 
 
 def _frame(A, d):
-    """Unit axis d and the two directions across it: e1 points from the axis towards the camera, e2 = d x e1."""
+    """Unit axis d and the two directions across it: e1 points from the axis towards the camera, e2 = e1 x d. With d
+    pointing down the photo e2 points right, so rows along d and columns along e2 show the surface as it is seen
+    from outside, not mirrored."""
     d = d / np.linalg.norm(d)
     toc = -A - np.dot(-A, d) * d
     n = np.linalg.norm(toc)
     if n < 1e-9:
         raise ValueError("the camera sits on the cylinder's axis")
     e1 = toc / n
-    e2 = np.cross(d, e1)
+    e2 = np.cross(e1, d)
     return d, e1, e2
+
+
+def _down(d):
+    """*d* or its opposite, whichever runs down or to the right in the photo. The change-over is on the diagonal: for
+    an upright and for a lying part a little noise does not turn the flat picture round."""
+    return -d if d[0] + d[1] < 0 else d
 
 
 def _project(K, P, dist=None):
@@ -136,9 +144,7 @@ def _axis_from_rays(Q1, Q2, R, mids):
     d = np.cross(n1, n2)
     if np.linalg.norm(d) < 1e-6:
         return None
-    d = d / np.linalg.norm(d)
-    if d[1] < 0:
-        d = -d
+    d = _down(d / np.linalg.norm(d))
     best = None
     for s1 in (1.0, -1.0):
         for s2 in (1.0, -1.0):
@@ -304,8 +310,8 @@ def cylinder_flatten(image, K, axis_point_mm, axis_dir_mm, radius_mm, *, mm_per_
                      s_range_mm=None, dist=None, max_obliquity_deg=70.0, min_sampling=0.5):
     """Open the cylinder in *image* flat -> dict (see the module).
 
-    ``phi_range_deg``: the angles round the axis to open (0 faces the camera, counter-clockwise looking along
-    ``axis_dir_mm``). ``s_range_mm``: the lengths along the axis from ``axis_point_mm`` (default: what the photo's
+    ``phi_range_deg``: the angles round the axis to open (0 faces the camera, growing to the right in
+    the photo when ``axis_dir_mm`` points down it). ``s_range_mm``: the lengths along the axis from ``axis_point_mm`` (default: what the photo's
     height covers at the axis point, about). Returns ``image`` (rows: along the axis, columns: round it), ``s_mm``,
     ``arc_mm``, ``obliquity_deg``, ``image_px_per_flat_px``, ``flags``, ``image_rc`` (where each flat pixel came
     from), ``radius_mm``, ``notes`` and ``checked``.
@@ -378,9 +384,9 @@ def cylinder_flatten_uncalibrated(image, edge_lines, *, radius_mm=None, mm_per_p
         a2 = -a2
     ang = math.degrees(math.acos(min(abs(np.dot(a1, a2)), 1.0)))
     ax = (a1 + a2) / np.linalg.norm(a1 + a2)                       # (row, col) along the axis
-    if ax[0] < 0 or (ax[0] == 0 and ax[1] < 0):
-        ax = -ax                                                    # down the photo, as cylinder_from_edges
-    nx = np.array([ax[1], -ax[0]])                                  # across: the way phi grows (d x e1)
+    if ax[0] + ax[1] < 0:
+        ax = -ax                                                    # down or right, as cylinder_from_edges
+    nx = np.array([-ax[1], ax[0]])                                  # across: to the right when ax runs down
     o1, o2 = np.dot(c1, nx), np.dot(c2, nx)
     Rpx = abs(o2 - o1) / 2
     if Rpx < 2:
@@ -661,7 +667,8 @@ def cone_flatten(image, K, apex_mm, axis_dir_mm, half_angle_deg, *, mm_per_px, s
     a cup lies -> dict like :func:`cylinder_flatten`.
 
     The flat picture has the apex at the origin; ``x`` across, ``y`` along the line facing the camera
-    (``phi`` 0), both ``mm_per_px``. ``slant_range_mm``: (near, far) distance from the apex along the surface.
+    (``phi`` 0), both ``mm_per_px``. It is upright and not mirrored: for a cone that opens upwards in the photo (a
+    cup) the apex is below and ``y_mm`` is negative. ``slant_range_mm``: (near, far) distance from the apex along the surface.
     ``axis_dir_mm`` points from the apex into the cone (the way the radius grows). Pixels outside the sector are
     flag 3. Also returns ``rho_mm`` (distance from the apex on the surface) and ``phi_deg`` per pixel.
     """
@@ -688,12 +695,14 @@ def cone_flatten(image, K, apex_mm, axis_dir_mm, half_angle_deg, *, mm_per_px, s
         _, e1, e2 = _frame(V + r1 * math.cos(al) * a, a)
     except ValueError as e:
         raise ValueError("%s: %s" % (op, e)) from None
+    up = 1.0 if a[0] + a[1] >= 0 else -1.0                              # -1: the cone opens up the photo
+    e2 = up * e2                                                        # to the right in the photo
     p0, p1 = (math.radians(float(v)) for v in phi_range_deg)
     if not p1 > p0 or p1 - p0 > 2 * math.pi:
         raise ValueError("%s: phi_range_deg must increase and span at most 360 degrees" % op)
     sa = math.sin(al)
     psi0, psi1 = p0 * sa, p1 * sa                                       # the sector's angles in the flat
-    corners = [(rr * math.sin(ps), rr * math.cos(ps)) for rr in (r0, r1) for ps in np.linspace(psi0, psi1, 33)]
+    corners = [(rr * math.sin(ps), up * rr * math.cos(ps)) for rr in (r0, r1) for ps in np.linspace(psi0, psi1, 33)]
     xs = np.array([c[0] for c in corners])
     ys = np.array([c[1] for c in corners])
     x = np.arange(xs.min(), xs.max() + 1e-9, pitch)
@@ -702,7 +711,7 @@ def cone_flatten(image, K, apex_mm, axis_dir_mm, half_angle_deg, *, mm_per_px, s
         raise ValueError("%s: the flat picture would be %d x %d px; raise mm_per_px" % (op, y.size, x.size))
     Y, X = np.meshgrid(y, x, indexing="ij")
     rho = np.hypot(X, Y)
-    psi = np.arctan2(X, Y)
+    psi = np.arctan2(X, up * Y)
     phi = psi / sa
     out_sector = (rho < r0) | (rho > r1) | (psi < psi0) | (psi > psi1)
     ax = rho * math.cos(al)
@@ -723,7 +732,8 @@ def cylinder_stitch(flats, turns_deg):
     """Join flat pictures of one cylinder taken as it turned (a turntable) into one turn round -> dict.
 
     ``flats``: results of :func:`cylinder_flatten` with the same ``s_mm`` and pixel size; ``turns_deg``: how far
-    the part had turned when each was taken (the label's angle is the photo's angle plus the turn). Each pixel of
+    the part had turned when each was taken, positive when the side facing the camera moved right (down) in the
+    photo: counter-clockwise seen from the top of an upright part. Each pixel of
     the full turn takes the photo that saw it least obliquely among those with flag 0 (or, failing that, the
     lowest flag). Returns ``image``, ``arc_mm`` (-pi R .. pi R), ``source`` (which photo, -1 none), ``flags``,
     ``obliquity_deg``, ``overlap_rms`` (between photos where two see the same pixel with flag 0: a check of the
@@ -750,7 +760,7 @@ def cylinder_stitch(flats, turns_deg):
     obls = np.full((nb, H, arc.size), np.inf)
     flg = np.full((nb, H, arc.size), 3, np.uint8)
     for i, (f, tdeg) in enumerate(zip(flats, turns_deg)):
-        a_cam = (arc - R * math.radians(float(tdeg)) + circ / 2) % circ - circ / 2
+        a_cam = (arc + R * math.radians(float(tdeg)) + circ / 2) % circ - circ / 2
         fa = np.asarray(f["arc_mm"])
         j = np.round((a_cam - fa[0]) / pitch).astype(np.int64)
         ok = (j >= 0) & (j < fa.size)
