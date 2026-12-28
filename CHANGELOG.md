@@ -62,7 +62,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - **Every window has a button with a question mark at the top right**, always at the same place, also when the other buttons are hidden (F1). It opens a list of all that this window
   can do, what one gets first and how second: the mouse, then every action with its key, with a field to find one. A click or Enter does what is an action. It takes the
   place of "Keys and mouse", which said "wheel: zoom" for every window. "Tidy for a screenshot" hides the button. On 3-D, lens and diagram windows the list has the actions, not yet the mouse.
-- **The first three times that somebody begins to work in a window, one line says the most useful thing** (a picture: "Shift + drag: Mark an area and see its values"). Only a window that
+- **The first three times that somebody begins to work in a window, one line says the most useful thing** (a picture: "Shift + drag: Show the AI “here”"). Only a window that
   the person touches says it, one at a time; the cross ends it for good. Windows that a program opens stay silent.
 - **Buttons for what needed a key held down**: mark an area of a picture (Shift + drag), draw a profile line when a chart belongs to the picture (Ctrl + drag), and, in a film whose
   time line is enlarged, show all frames again (double click on the time line). The button holds for one drag; Esc ends it.
@@ -71,7 +71,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 - **The histogram in the heading of a column of the feature table** has two small buttons while the mouse is on its column: open a large one, and, when there is a range, remove it.
   "Open a large histogram" is in the menu of the right mouse button, too. When the mouse rests a little longer, a tooltip below says what can be done there ("Drag: choose a range ·
-  Click: large histogram"); the large histogram, those of the conditions and the colour bar have one, too. "Hints for the mouse" in the menu of a window turns them off.
+  Click: large histogram"); the large histogram, those of the conditions, the colour bar, the time line
+  of a film and the titles of charts and small windows have one, too. "Hints for the mouse" in the menu of a window turns them off.
 - **Changed**: a double click on a histogram with a range only removes the range; before, it opened the large histogram as well. Without a range it opens the large one, as a single
   click does. In the large histogram a double click removes the range, too.
 

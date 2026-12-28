@@ -20,6 +20,7 @@ import time
 import numpy as np
 
 import studio_theme
+import fullseye_view_guide as guide
 import fullseye_view_tips as tips
 from fullseye_view_video_model import CURVES, SHOWS, SPEEDS, Model, clock_text
 from fullseye_view_video_source import eight_bit, _fitted, _part_under, resized, value_range
@@ -678,7 +679,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)       # only a click gives it the keys; a new window never takes them
             self.canvas, self.axis, self.readout = Canvas(self), Axis(self), Readout(self)
             tips.watch(self.canvas)
-            tips.watch(self.axis)
+            tips.watch(self.axis, hint=lambda _point: (self.axis.rect(), guide.hint("video", "on time", most=4)) if self.model.count else None)
             self._make_actions()
             self._make_bar()
             self.setMinimumSize(240, 150)

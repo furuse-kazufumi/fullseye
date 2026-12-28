@@ -14,6 +14,7 @@ import threading
 import numpy as np
 
 import studio_theme
+import fullseye_view_guide as guide
 import fullseye_view_tips as tips
 from fullseye_view_chart_draw import paint, qt_width
 from fullseye_view_chart_model import CHANNELS, DRAWINGS, VIEWS, Look, Model, from_item
@@ -549,7 +550,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.lang, self.look, self.look_for = language(), None, None
             self.state, self.busy, self.closed = 0, False, False # state: grows with each change of the selection
             self.canvas = ChartCanvas(self)
-            tips.watch(self.canvas, self.canvas.cut_here)
+            tips.watch(self.canvas, self.canvas.cut_here, hint=lambda point: (                      # only at the title: the rest of the drawing tells values
+                QtCore.QRect(0, 0, self.canvas.width(), guide.HEAD), guide.hint("chart", None)) if point.y() < guide.HEAD else None)
             layout = QtWidgets.QVBoxLayout(self)
             layout.setContentsMargins(0, 0, 0, 0)
             layout.addWidget(self.canvas)

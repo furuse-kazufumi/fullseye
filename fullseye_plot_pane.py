@@ -11,6 +11,7 @@ import math
 import numpy as np
 
 import studio_theme
+import fullseye_view_guide as guide
 import fullseye_view_tips as tips
 from fullseye_plot import FAMILIES, KINDS, from_item
 from fullseye_plot_draw import View, number_text
@@ -378,7 +379,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
             super().__init__(parent)
             self.seen, self.serial, self.lang, self.link = None, 0, language(), None
             self.canvas = Canvas(self)
-            tips.watch(self.canvas, self.canvas.cut_here)
+            tips.watch(self.canvas, self.canvas.cut_here, hint=lambda point: (                      # only at the title: the rest of the drawing tells values
+                QtCore.QRect(0, 0, self.canvas.width(), guide.HEAD), guide.hint("plot", None)) if point.y() < guide.HEAD else None)
             layout = QtWidgets.QVBoxLayout(self)
             layout.setContentsMargins(0, 0, 0, 0)
             layout.addWidget(self.canvas)

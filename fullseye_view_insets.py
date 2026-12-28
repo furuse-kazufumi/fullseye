@@ -9,6 +9,7 @@ from __future__ import annotations
 import numpy as np
 
 import studio_theme
+import fullseye_view_guide as guide
 import fullseye_view_tips as tips
 from fullseye_view_chart_draw import Scene, paint, qt_width
 from fullseye_view_insets_model import BUTTONS, Look, View, panel
@@ -72,7 +73,17 @@ def parts(QtWidgets, QtGui, QtCore):
             self.quiet.timeout.connect(self.mend)
             canvas.viewport().installEventFilter(self)
             canvas.view_changed.connect(self.moved)
-            tips.watch(canvas.viewport(), lambda _point: tips.in_scene(self.insets.draw(self.view(), self.look()), self.look().measure) if self.there() else [])
+            tips.watch(canvas.viewport(), lambda _point: tips.in_scene(self.insets.draw(self.view(), self.look()), self.look().measure) if self.there() else [], hint=self.hint)
+
+        def hint(self, point):
+            """Over the title line of a small window: how to move and open it. Its content tells values and has no hint."""
+            if not self.there() or self.over is None:
+                return None
+            for inset, _made, box, _tip in self.insets.laid(self.view(), self.look()):
+                place = self.insets.bar(inset, box, self.view(), self.look())[0]
+                if inset["number"] == self.over and self.lit is None and place[0] <= point.x() <= place[2] and place[1] <= point.y() <= place[3]:
+                    return QtCore.QRectF(place[0], place[1], place[2] - place[0], place[3] - place[1]), guide.hint("insets", "on inset", None)
+            return None
 
         # -- what there is ------------------------------------------------------------- #
         within = False                                           # the one that is shown alone fills the window of its own picture

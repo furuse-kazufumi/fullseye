@@ -34,7 +34,7 @@ def test_the_words():
     for kind, rows in guide.ROWS.items():
         assert len(guide.rows(kind, True, True, True)) == len(rows) + 1 + len(guide.INSETS) + len(guide.COLOURS)
         assert all(what in guide.WORDS and (place is None or place in guide.WORDS) for what, _how, place, _a in rows)
-    assert guide.rows("picture")[0][:2] == ("Mark an area and see its values", "Shift + drag") and guide.rows("text") == []
+    assert guide.rows("picture")[0][:2] == ("Show the AI “here”: an area", "Shift + drag") and guide.rows("text") == []
     assert guide.found([("With", "Open it", "F1", None), ("x", "Close", "", None)], "OPEN f1") == [("With", "Open it", "F1", None)]
 
 
@@ -109,6 +109,31 @@ def test_the_whole_time_line_has_a_button(app):  # noqa: F811
     one.close()
 
 
+def test_hints_come_where_no_values_are_read(app, pane):  # noqa: F811
+    from PySide6 import QtCore
+    import fullseye_plot as fp
+    import fullseye_view_video_model as film
+    assert guide.hint("video", "on time", most=2) == "Drag: Go to a frame\nShift + drag: Repeat a part of the film"
+    plot = opened("plot", fp.pack(fp.plot([1., 2, 3, 2, 1], "individuals")), (500, 400))
+    chart, video = opened("chart", view.pack(PICTURE, kind="chart"), (500, 400)), opened("video", film.pack(np.zeros((4, 20, 20), np.uint8), kind="video"), (500, 400))
+    for one, says in ((plot, "Drag: Choose several points"), (chart, "Drag: Choose a range")):
+        hint = one.canvas.cut_texts.hint
+        assert hint(QtCore.QPoint(100, 8))[1].startswith(says) and hint(QtCore.QPoint(100, 200)) is None
+    assert "Double click: Show all frames" in video.axis.cut_texts.hint(QtCore.QPoint(50, 10))[1]
+    pane.set_content(view.pack(PICTURE), 1)
+    pane.insets.add(title="t", blocks=[{"text": "a longer text of a small window"}])
+    settled(app)
+    layer = pane.layer
+    inset, _made, box, _tip = layer.insets.laid(layer.view(), layer.look())[0]
+    layer.hover(inset["number"], None)
+    place = layer.insets.bar(inset, box, layer.view(), layer.look())[0]
+    assert layer.hint(QtCore.QPoint(int(place[0]) + 5, int(place[1]) + 5))[1].startswith("Double click: Open a small window")
+    assert layer.hint(QtCore.QPoint(int(place[0]) + 5, int(place[3]) + 6)) is None
+    for one in (plot, chart, video):
+        one.release()
+        one.close()
+
+
 def test_the_question_mark_is_always_at_the_same_place(person):  # noqa: F811
     view.show(PICTURE, "a", place=(0, 0, 900, 500))
     where = "[w.stage.width() - w.help.geometry().right(), w.help.y(), w.help.isVisible(), w.help.width() > 30]"
@@ -133,10 +158,10 @@ def test_the_question_mark_is_always_at_the_same_place(person):  # noqa: F811
 def test_the_list_finds_and_does(person):  # noqa: F811
     view.show(PICTURE, "a", place=(0, 0, 900, 500))
     seen = person.does("(lambda w: [w.help.click(), %s][1])(windows[1])" % ROWS)
-    assert seen[0] == ["Mark an area and see its values", "Shift + drag"] and ["Zoom in or out at the mouse", "Wheel"] in seen
+    assert seen[0] == ["Show the AI “here”: an area", "Shift + drag"] and ["Zoom in or out at the mouse", "Wheel"] in seen
     assert any(row[0].startswith("Copy as seen") for row in seen) and any(row[1] == "F10" for row in seen)
-    few = person.does("(lambda w: [w.sheet.field.setText('mark area'), %s][1])(windows[1])" % ROWS)
-    assert 0 < len(few) < 4 and all("rea" in row[0] for row in few)
+    few = person.does("(lambda w: [w.sheet.field.setText('AI area'), %s][1])(windows[1])" % ROWS)
+    assert 0 < len(few) < 4 and all("AI" in row[0] for row in few)
     done = "(lambda w: [QtTest.QTest.keyClick(w.sheet.field, QtCore.Qt.Key.Key_Return), QtTest.QTest.qWait(60), w.pane.canvas.arm][2])(windows[1])"
     assert person.does(done) == "area"
 
@@ -167,7 +192,7 @@ def test_only_a_window_that_the_person_touches_tells(person, tmp_path):  # noqa:
     person.does(click % 2)
     assert person.does("[windows[n].teller.isVisible() for n in (1, 2)]") == [True, False]
     said = person.does("windows[1].telling_words.text()")
-    assert said.startswith("Shift + drag: Mark an area") and "What you can do" in said
+    assert said.startswith("Shift + drag: Show the AI") and "What you can do" in said
     person.does("[windows[1].no_more.click(), setattr(windows[2], 'has_told', False)] and None")
     person.does(click % 2)
     assert person.does("[windows[n].teller.isVisible() for n in (1, 2)]") == [False, False]
