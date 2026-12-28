@@ -12,6 +12,11 @@
 <p><code style="color:#22d3bf">n_unseen</code> is the number of pixels asked for (the mask, or the whole image) that were NOT</p>
 <p>scored: read it together with <code style="color:#22d3bf">n_exceed</code>, which says nothing about them. With a <code style="color:#22d3bf">mask</code> a <code style="color:#22d3bf">RuntimeWarning</code> gives it too; when no pixel asked for can be scored, a <code style="color:#22d3bf">ValueError</code>.</p>
 <p>Raises <code style="color:#22d3bf">ValueError</code> when <code style="color:#22d3bf">image</code> is empty / not 2-D / non-finite, its shape differs from the model, <code style="color:#22d3bf">model</code> lacks the fitted keys, <code style="color:#22d3bf">mask</code> has the wrong shape, <code style="color:#22d3bf">align</code> is unknown, or the image is misaligned (<code style="color:#22d3bf">check</code>) / displaced by more than a quarter of the image (<code style="color:#22d3bf">translate</code>).</p>
+<p>学習時と同じ型と画素尺度を使う。画素値が同じでも型の変換が拒否される場合や、尺度の違いを見逃す場合がある。Use the training dtype and pixel scale. The check raises <code style="color:#22d3bf">ValueError</code> for detected scale mismatches. It can reject a lossless cast or miss a scale mismatch. Older models without scale metadata are scored as before.</p>
+<p>&gt;&gt;&gt; good = np.stack([np.full((8, 8), v, dtype=np.uint8) for v in (99, 100, 101)])</p>
+<p>&gt;&gt;&gt; model = varmodel_fit(good, spread=&quot;std&quot;)</p>
+<p>&gt;&gt;&gt; varmodel_score(np.full((8, 8), 101.0), model)[&quot;z&quot;][0, 0].item()</p>
+<p>1.0</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>
 <p style="margin:2px 0 2px 12px">• Sample data catalog (DL URL / license) — 2-D के लिए skimage.data (BSD/public) + synthetic, 3-D के लिए real data sources (Stanford/PDS आदि) के DL URL।</p>
 <p style="margin:2px 0 2px 12px">• Operators का स्रोत और संदर्भ — इस op family के मूल research/methods के स्रोत।</p>

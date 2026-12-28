@@ -10,6 +10,8 @@ import warnings
 
 import numpy as np
 
+from pixel_scale import _check_scale, _scale_of
+
 
 _ZERO_SPREAD_WARN = 0.01      # share of pixels with no spread in the good images above which create warns
 _GAIN_WARN = 0.03             # overall brightness change against the model above which compare warns
@@ -22,11 +24,15 @@ _WIDE_WARN = 3.0              # band widened by more than this factor over k std
 def create_variation_model(images) -> dict:
     """良品画像群から画素毎の平均・標準偏差の variation model を作る(create_variation_model)。
 
-    返り値は ``{"mean", "std", "n"}``(``std`` は母標準偏差、``n`` は画像の数)。``compare_variation_model``
+    Learn per-pixel mean and population standard deviation from good images.
+    The model records the pixel scale from the finite samples for ``compare_variation_model``.
+
+    返り値は ``mean``, ``std``, ``n`` と画素尺度(``std`` は母標準偏差、``n`` は画像の数)。``compare_variation_model``
     は ``n`` が 10 未満なら警告し、``widen=True`` なら ``n`` を見て帯を広げる(同じ説明を見る)。良品の間でまったく変わらない画素が 1 % を超える時は RuntimeWarning
     (そこでは雑音でも欠陥になる)。誤検出率を宣言して使う形は ``varmodel``。
     """
-    stack = np.stack([np.asarray(im, dtype=np.float64) for im in images], axis=0)
+    source = images if isinstance(images, np.ndarray) else tuple(images)
+    stack = np.stack([np.asarray(im, dtype=np.float64) for im in source], axis=0)
     unread = int(np.count_nonzero(~np.isfinite(stack).all(axis=0)))
     if unread:
         warnings.warn("create_variation_model: %d of %d pixels are unreadable (NaN or infinite) in at least one of the good "
@@ -44,7 +50,7 @@ def create_variation_model(images) -> dict:
                       RuntimeWarning, stacklevel=2)
     with np.errstate(invalid="ignore"):
         mean = np.where(same, stack[0], stack.mean(0))
-    return {"mean": mean, "std": std, "n": int(len(stack))}
+    return {"mean": mean, "std": std, "n": int(len(stack)), **_scale_of(stack, source, allow_unread=bool(unread))}
 
 
 def _betacf(a, b, x):
@@ -185,6 +191,12 @@ def _only(a, seen):
 def compare_variation_model(image, model, k: float = 3.0, *, widen: bool = False):
     """画像を variation model と比較し |image-mean| が帯(k × std)を超える欠陥領域を返す(compare_variation_model)。
 
+    Compare an image against the learned band and return a defect mask.
+    Use the training dtype and pixel scale. The check raises ``ValueError`` for detected scale mismatches.
+    It can reject a lossless cast or miss a scale mismatch.
+    Models without scale metadata are compared as before.
+    学習時と同じ型と画素尺度を使う。画素値が同じでも型の変換が拒否される場合や、尺度の違いを見逃す場合がある。
+
     帯は ``k × std``。``k = 3`` は正規分布の雑音で画素あたり 0.27 % のつもりの幅だが、良品が少ないと ``std`` が小さく出て、
     良品でも多く出る(作り物の雑音で 3・10・30 枚なら 16.8・2.4・0.7 %)。``widen=True`` は、枚数 ``n`` に合わせて帯を広げて
     0.27 % を守る(予測区間: 標本標準偏差に ``t_{n−1}`` の分位点 × √(1 + 1/n)。``k = 3`` で n = 3・10・30 なら ``std`` の
@@ -212,19 +224,27 @@ def compare_variation_model(image, model, k: float = 3.0, *, widen: bool = False
 
     **読めない画素**(写真かモデルが NaN・無限大)は比べられないので、欠陥と同じ 1 にして、その数を RuntimeWarning で
     知らせる(読めた画素のうち出た数も書く)。きれいな図が返るのは、全部の画素を比べた時だけ。
+
+    >>> good = [np.full((4, 4), v, dtype=np.uint8) for v in (99, 100, 101) for _ in range(4)]
+    >>> model = create_variation_model(good)
+    >>> compare_variation_model(np.full((4, 4), 101.0), model).sum().item()
+    0.0
     """
+    op = "compare_variation_model"
     img = np.asarray(image, dtype=np.float64)
     with np.errstate(invalid="ignore"):
         dev = np.abs(img - model["mean"])
     band = _threshold(model, k, widen)
     out = (dev > band).astype(np.float64)
-    seen = _mark_unread(out, dev, band, "compare_variation_model")
+    seen = _mark_unread(out, dev, band, op)
     if seen is None:
-        _check_compare(img, model, out, "compare_variation_model", band, k, widen, np.asarray(image).dtype)
+        _check_scale(image, img, model, op, same_dtype_family=False, preserve_exposure=True)
+        _check_compare(img, model, out, op, band, k, widen, np.asarray(image).dtype)
     elif seen.any():                                           # the other warnings go by the pixels that were read
         part = dict(model, mean=_only(model["mean"], seen), std=_only(model["std"], seen))
-        _check_compare(_only(img, seen), part, out[seen], "compare_variation_model",
-                       _only(band, seen), k, widen, np.asarray(image).dtype)
+        readable = _only(img, seen)
+        _check_scale(image, readable, model, op, same_dtype_family=False, preserve_exposure=True)
+        _check_compare(readable, part, out[seen], op, _only(band, seen), k, widen, np.asarray(image).dtype)
     return out
 
 

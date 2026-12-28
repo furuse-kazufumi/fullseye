@@ -131,6 +131,7 @@ EXAMPLES: dict[str, dict] = {
     "illumination_visibility": {"producers": ["scene_box", None, "light_source"]},
     "trace_rays": {"producers": ["scene_box", None, None]},
     # 変位変換には FFD の見本を固定する / Pin the displacement conversion example to FFD.
+    "contours_to_gcode": {"producers": ["mesh_slice_contours"], "args": [None], "kwargs": {"z": 1.0}},
     "registration_to_flow2d": {"producers": ["register_ffd"]},
 }
 #: 数 1 個を受けるデータ入力(JSON の数をそのまま params に書ける)。
@@ -142,13 +143,17 @@ mt_space mt_items mt_ranges mt_optimize mt_distance mt_limit
 cloud_points cloud_take cloud_merge cloud_select cloud_select_in cloud_select_groups cloud_groups cloud_select_near
 line_features line_select line_parallel_pairs contour_select
 soft_solid_mesh soft_material soft_equilibrium soft_grip cable_properties cable_shape cable_stiffness_from_shape
+cylinder_from_edges surface_from_edges cylinder_flatten cone_flatten cylinder_stitch
+mesh_cut_open mesh_unfold mesh_unfold_raster mesh_unfold_to_3d mesh_unfold_to_flat mesh_unfold_length
 cad_solve_stress cad_compare_photo dic_displacement stress_from_strain stress_uncertainty
 grow_surface surface_image drop_shape_fit drop_contact_angles drop_baseline_detect bos_synth bos_measure bos_density_from_temperature
 drift_baseline drift_monitor drift_audit_check scratch_reference scratch_regions line_reference line_defects
+good_shape_outline good_shape_model good_shape_inspect good_shape_calibrate good_shape_drift
 arm_reach arm_with_rods arm_attach arm_grasp arm_release arm_motion_clearance arm_gripper_clearance arm_free_path
 arm_urdf_write arm_srdf_read arm_scene_write arm_scene_read
-scalar_transport_2d scalar_transport_3d gaussian_puff shallow_water_2d thacker_bowl tank_drain pour_from_tilt slosh_modes slosh_period_fit
+scalar_transport_2d scalar_transport_3d gaussian_puff shallow_water_2d thacker_bowl duct_flow tank_drain pour_from_tilt slosh_modes slosh_period_fit
 formula_values op_formula annotate_formula result_latex illuminant_estimate white_balance
+rs_distort rs_correct rs_estimate_motion rs_estimate_from_line
 """.split())
 
 
@@ -180,6 +185,8 @@ def _example(name: str):
 
 _FUZZED: dict[str, dict] = {}
 SCALAR_SORTS = frozenset({"measurement", "scalar"})
+#: Operators that a hand-written sample names as the maker of its input: their output is kept however many there are.
+_NAMED_PRODUCERS = frozenset(p for e in EXAMPLES.values() for p in e.get("producers", ()) if p)
 #: Types of a parameter that opens a file or an address, or runs code: IO, TextIO, IO[str], Path, PathLike, URL, Callable.
 _UNSAFE_TYPE_RX = re.compile(r"PathLike|\bPath\b|\b\w*IO\b|Callable|URL|\bUrl\b")
 # 同梱資材だけを使う既定値 / The default uses only bundled assets.
@@ -468,7 +475,7 @@ def probe(only: set[str] | None = None, verbose: bool = False) -> dict:
                 "array_params": sorted(k for k, v in kwargs.items() if isinstance(v, np.ndarray)),
             }
             func_module[name] = getattr(entry["func"], "__module__", None)
-            if len(produced[ledger_out]) < 600:
+            if len(produced[ledger_out]) < 600 or name in _NAMED_PRODUCERS:
                 produced[ledger_out].append((name, value))
             return True
         refused[name] = last
@@ -511,7 +518,9 @@ def _as_array(value):
         return {k: _as_array(v) for k, v in value.items()}
     if isinstance(value, list):
         try:
-            array = np.asarray(value, dtype=np.float64)
+            array = np.asarray(value)
+            if array.dtype.kind not in "iu":                       # whole numbers stay whole: rows of a mesh, row numbers
+                array = np.asarray(value, dtype=np.float64)
         except (TypeError, ValueError):
             return value
         return array if array.ndim else value

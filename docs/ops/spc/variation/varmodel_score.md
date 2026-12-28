@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_good_sample_variation_model, poc_patch_anomaly]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.8  # fullseye lib version this note was generated for
+version: 1.3.9  # fullseye lib version this note was generated for
 ---
 
 # varmodel_score — SPC `variation` op
@@ -55,6 +55,16 @@ Raises ``ValueError`` when ``image`` is empty / not 2-D / non-finite, its shape 
 from the model, ``model`` lacks the fitted keys, ``mask`` has the wrong shape, ``align`` is
 unknown, or the image is misaligned (``check``) / displaced by more than a quarter of the
 image (``translate``).
+
+学習時と同じ型と画素尺度を使う。画素値が同じでも型の変換が拒否される場合や、尺度の違いを見逃す場合がある。
+Use the training dtype and pixel scale. The check raises ``ValueError`` for detected scale mismatches.
+It can reject a lossless cast or miss a scale mismatch.
+Older models without scale metadata are scored as before.
+
+>>> good = np.stack([np.full((8, 8), v, dtype=np.uint8) for v in (99, 100, 101)])
+>>> model = varmodel_fit(good, spread="std")
+>>> varmodel_score(np.full((8, 8), 101.0), model)["z"][0, 0].item()
+1.0
 
 ## 参考(サンプルデータ・文献)
 

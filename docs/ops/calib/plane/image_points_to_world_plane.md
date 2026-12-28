@@ -9,7 +9,7 @@ gpu: なし
 examples: []
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.8  # fullseye lib version this note was generated for
+version: 1.3.9  # fullseye lib version this note was generated for
 ---
 
 # image_points_to_world_plane — CALIB `plane` op
@@ -26,6 +26,8 @@ version: 1.3.8  # fullseye lib version this note was generated for
 返り値は (N,2) の world 座標 × ``scale``。視線が z=0 平面とカメラの**前**で交わらない画素
 (地平線より上など、交点がカメラの後ろ)は平面上の点を見ていないので、その行は ``nan``。
 視線が平面と平行な画素は ``ValueError``。
+
+校正表の ``skew`` を使う。省略時は 0。 / Calibration tables can supply ``skew``, which defaults to zero.
 
 ★2026-11-05(敵対的検証 geometry、未再現の疑いを確認): 以前は交点の係数 lam < 0(カメラの
 後ろ)でも有限の world 点を返していた(深度 −6.7 の点が「見えている点」として返った)。
@@ -46,7 +48,7 @@ version: 1.3.8  # fullseye lib version this note was generated for
 
 ## 型が繋がる次の op(`keypoints` を入力に取れる)
 
-[image_to_world_plane](image_to_world_plane.md) · [camera_calibration](../calibrate/camera_calibration.md) · [camera_calibration_lm](../calibrate/camera_calibration_lm.md) · [stereo_calibration_lm](../calibrate/stereo_calibration_lm.md) · [vector_to_rigid](../fit/vector_to_rigid.md) · [vector_to_similarity](../fit/vector_to_similarity.md) · [hom_vector_to_proj_hom_mat2d](../fit/hom_vector_to_proj_hom_mat2d.md)
+[image_to_world_plane](image_to_world_plane.md) · [camera_calibration](../calibrate/camera_calibration.md) · [camera_calibration_lm](../calibrate/camera_calibration_lm.md) · [stereo_calibration_lm](../calibrate/stereo_calibration_lm.md) · [rs_estimate_from_line](../rolling_shutter/rs_estimate_from_line.md) · [vector_to_rigid](../fit/vector_to_rigid.md) · [vector_to_similarity](../fit/vector_to_similarity.md) · [hom_vector_to_proj_hom_mat2d](../fit/hom_vector_to_proj_hom_mat2d.md)
 
 ## 同カテゴリ(`plane`)
 

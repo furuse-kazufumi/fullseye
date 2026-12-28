@@ -18,16 +18,16 @@
   "verified_through_mcp_pipeline"
  ],
  "counts": {
-  "allowed": 1655,
-  "refused": 1169,
+  "allowed": 1666,
+  "refused": 1176,
   "refused_by_reason": {
    "example_chain_too_long": 16,
    "input_count_differs_from_graph": 2,
-   "io_parameter": 127,
-   "mcp_pipeline_failed": 10,
+   "io_parameter": 128,
+   "mcp_pipeline_failed": 11,
    "memory_limit": 3,
    "no_sample_input": 32,
-   "nonfinite_output": 23,
+   "nonfinite_output": 28,
    "output_type_differs_from_declared": 8,
    "sample_run_failed": 919,
    "time_limit": 8,
@@ -9564,6 +9564,38 @@
    },
    "array_params": []
   },
+  "cloud_take": {
+   "ledger": [
+    "ops3d",
+    "OPS3D"
+   ],
+   "key": "cloud_take",
+   "data": [
+    {
+     "name": "cloud",
+     "sort": "cloud",
+     "literal": false
+    },
+    {
+     "name": "rows",
+     "sort": "indices",
+     "literal": false
+    }
+   ],
+   "params": [],
+   "example": {
+    "stages": [
+     {
+      "op": "cloud_take",
+      "inputs": [
+       "have:cloud",
+       "have:indices"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
   "coat_image": {
    "ledger": [
     "opsdrive",
@@ -10701,6 +10733,162 @@
        "have:points",
        "stage:1"
       ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "cone_flatten": {
+   "ledger": [
+    "ops3d",
+    "OPS3D"
+   ],
+   "key": "cone_flatten",
+   "data": [
+    {
+     "name": "image",
+     "sort": "image2d",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "K",
+     "kind": "number",
+     "required": true,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "apex_mm",
+     "kind": "number",
+     "required": true,
+     "unit": "mm",
+     "default": null
+    },
+    {
+     "name": "axis_dir_mm",
+     "kind": "number",
+     "required": true,
+     "unit": "mm",
+     "default": null
+    },
+    {
+     "name": "half_angle_deg",
+     "kind": "number",
+     "required": true,
+     "unit": "°",
+     "default": null
+    },
+    {
+     "name": "mm_per_px",
+     "kind": "number",
+     "required": true,
+     "unit": "mm/px",
+     "default": null
+    },
+    {
+     "name": "slant_range_mm",
+     "kind": "number",
+     "required": true,
+     "unit": "mm",
+     "default": null
+    },
+    {
+     "name": "phi_range_deg",
+     "kind": "number",
+     "required": false,
+     "unit": "°",
+     "default": [
+      -90.0,
+      90.0
+     ]
+    },
+    {
+     "name": "dist",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "max_obliquity_deg",
+     "kind": "number",
+     "required": false,
+     "unit": "°",
+     "default": 70.0
+    },
+    {
+     "name": "min_sampling",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.5
+    },
+    {
+     "name": "detail_mm",
+     "kind": "number",
+     "required": false,
+     "unit": "mm",
+     "default": null
+    },
+    {
+     "name": "fill",
+     "kind": "number",
+     "required": false,
+     "unit": null
+    },
+    {
+     "name": "label_down",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "cone_flatten",
+      "inputs": [
+       "have:image"
+      ],
+      "params": {
+       "mm_per_px": 1.0,
+       "slant_range_mm": [
+        225.0,
+        275.0
+       ],
+       "fill": 0.0,
+       "K": [
+        [
+         300.0,
+         0.0,
+         80.0
+        ],
+        [
+         0.0,
+         300.0,
+         60.0
+        ],
+        [
+         0.0,
+         0.0,
+         1.0
+        ]
+       ],
+       "apex_mm": [
+        0.0,
+        250.0,
+        260.0
+       ],
+       "axis_dir_mm": [
+        0.0,
+        -1.0,
+        0.0
+       ],
+       "half_angle_deg": 7.0
+      }
      }
     ]
    },
@@ -14614,6 +14802,377 @@
     "stages": [
      {
       "op": "cutting_episode_synth"
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "cylinder_flatten": {
+   "ledger": [
+    "ops3d",
+    "OPS3D"
+   ],
+   "key": "cylinder_flatten",
+   "data": [
+    {
+     "name": "image",
+     "sort": "image2d",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "K",
+     "kind": "number",
+     "required": true,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "axis_point_mm",
+     "kind": "number",
+     "required": true,
+     "unit": "mm",
+     "default": null
+    },
+    {
+     "name": "axis_dir_mm",
+     "kind": "number",
+     "required": true,
+     "unit": "mm",
+     "default": null
+    },
+    {
+     "name": "radius_mm",
+     "kind": "number",
+     "required": true,
+     "unit": "mm",
+     "default": null
+    },
+    {
+     "name": "mm_per_px",
+     "kind": "number",
+     "required": true,
+     "unit": "mm/px",
+     "default": null
+    },
+    {
+     "name": "phi_range_deg",
+     "kind": "number",
+     "required": false,
+     "unit": "°",
+     "default": null
+    },
+    {
+     "name": "s_range_mm",
+     "kind": "number",
+     "required": false,
+     "unit": "mm",
+     "default": null
+    },
+    {
+     "name": "dist",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "max_obliquity_deg",
+     "kind": "number",
+     "required": false,
+     "unit": "°",
+     "default": 70.0
+    },
+    {
+     "name": "min_sampling",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.5
+    },
+    {
+     "name": "detail_mm",
+     "kind": "number",
+     "required": false,
+     "unit": "mm",
+     "default": null
+    },
+    {
+     "name": "fill",
+     "kind": "number",
+     "required": false,
+     "unit": null
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "cylinder_flatten",
+      "inputs": [
+       "have:image"
+      ],
+      "params": {
+       "mm_per_px": 1.0,
+       "K": [
+        [
+         300.0,
+         0.0,
+         80.0
+        ],
+        [
+         0.0,
+         300.0,
+         60.0
+        ],
+        [
+         0.0,
+         0.0,
+         1.0
+        ]
+       ],
+       "axis_point_mm": [
+        0.0,
+        0.0,
+        260.0
+       ],
+       "axis_dir_mm": [
+        0.0,
+        1.0,
+        0.0
+       ],
+       "radius_mm": 30.0
+      }
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "cylinder_from_edges": {
+   "ledger": [
+    "ops3d",
+    "OPS3D"
+   ],
+   "key": "cylinder_from_edges",
+   "data": [],
+   "params": [
+    {
+     "name": "edge_lines",
+     "kind": "number",
+     "required": true,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "K",
+     "kind": "number",
+     "required": true,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "radius_mm",
+     "kind": "number",
+     "required": true,
+     "unit": "mm",
+     "default": null
+    },
+    {
+     "name": "dist",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "label_down",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "cylinder_from_edges",
+      "params": {
+       "edge_lines": [
+        [
+         [
+          15.0,
+          45.15814734124819
+         ],
+         [
+          23.18181818181818,
+          45.145255587028956
+         ],
+         [
+          31.363636363636363,
+          45.18388196271568
+         ],
+         [
+          39.54545454545455,
+          45.15710583605117
+         ],
+         [
+          47.72727272727273,
+          45.12507736153547
+         ],
+         [
+          55.90909090909091,
+          45.16994058293899
+         ],
+         [
+          64.0909090909091,
+          45.217060832450024
+         ],
+         [
+          72.27272727272728,
+          45.199214878349984
+         ],
+         [
+          80.45454545454545,
+          45.11667406840317
+         ],
+         [
+          88.63636363636364,
+          45.08858975664122
+         ],
+         [
+          96.81818181818181,
+          45.120697107066654
+         ],
+         [
+          105.0,
+          45.153927129160884
+         ]
+        ],
+        [
+         [
+          15.0,
+          114.73188763107453
+         ],
+         [
+          23.18181818181818,
+          114.83719958660984
+         ],
+         [
+          31.363636363636363,
+          114.78584362244382
+         ],
+         [
+          39.54545454545455,
+          114.8115258020713
+         ],
+         [
+          47.72727272727273,
+          114.82092622066361
+         ],
+         [
+          55.90909090909091,
+          114.83232416198801
+         ],
+         [
+          64.0909090909091,
+          114.86872069662518
+         ],
+         [
+          72.27272727272728,
+          114.9002648382786
+         ],
+         [
+          80.45454545454545,
+          114.84171243665926
+         ],
+         [
+          88.63636363636364,
+          114.91646234333396
+         ],
+         [
+          96.81818181818181,
+          114.81487943613214
+         ],
+         [
+          105.0,
+          114.86571467331112
+         ]
+        ]
+       ],
+       "K": [
+        [
+         300.0,
+         0.0,
+         80.0
+        ],
+        [
+         0.0,
+         300.0,
+         60.0
+        ],
+        [
+         0.0,
+         0.0,
+         1.0
+        ]
+       ],
+       "radius_mm": 30.0
+      }
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "cylinder_stitch": {
+   "ledger": [
+    "ops3d",
+    "OPS3D"
+   ],
+   "key": "cylinder_stitch",
+   "data": [
+    {
+     "name": "flats",
+     "sort": "table",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "turns_deg",
+     "kind": "number",
+     "required": true,
+     "unit": "°",
+     "default": null
+    },
+    {
+     "name": "max_shift_px",
+     "kind": "number",
+     "required": false,
+     "unit": "px",
+     "default": 1.5
+    },
+    {
+     "name": "search_deg",
+     "kind": "number",
+     "required": false,
+     "unit": "°",
+     "default": 8.0
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "cylinder_stitch",
+      "inputs": [
+       "have:table"
+      ],
+      "params": {
+       "turns_deg": [
+        0.0,
+        120.0,
+        240.0
+       ]
+      }
      }
     ]
    },
@@ -28932,6 +29491,67 @@
       "inputs": [
        "have:image",
        "have:image"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "good_shape_inspect": {
+   "ledger": [
+    "opsspc",
+    "OPSSPC"
+   ],
+   "key": "good_shape_inspect",
+   "data": [
+    {
+     "name": "model",
+     "sort": "table",
+     "literal": false
+    },
+    {
+     "name": "shape",
+     "sort": "pairs",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "false_alarm",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.01
+    },
+    {
+     "name": "normals",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "robust",
+     "kind": "bool",
+     "required": false,
+     "unit": null,
+     "default": true
+    },
+    {
+     "name": "max_unmeasured",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.0
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "good_shape_inspect",
+      "inputs": [
+       "have:table",
+       "have:pairs"
       ]
      }
     ]
@@ -44265,6 +44885,86 @@
     "stages": [
      {
       "op": "mesh_torus"
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "mesh_unfold_to_3d": {
+   "ledger": [
+    "ops3d",
+    "OPS3D"
+   ],
+   "key": "mesh_unfold_to_3d",
+   "data": [
+    {
+     "name": "flat",
+     "sort": "table",
+     "literal": false
+    },
+    {
+     "name": "points",
+     "sort": "keypoints",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "grid",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "mesh_unfold_to_3d",
+      "inputs": [
+       "have:table",
+       "have:keypoints"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "mesh_unfold_to_flat": {
+   "ledger": [
+    "ops3d",
+    "OPS3D"
+   ],
+   "key": "mesh_unfold_to_flat",
+   "data": [
+    {
+     "name": "flat",
+     "sort": "table",
+     "literal": false
+    },
+    {
+     "name": "points",
+     "sort": "points",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "grid",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "mesh_unfold_to_flat",
+      "inputs": [
+       "have:table",
+       "have:points"
+      ]
      }
     ]
    },
@@ -66593,6 +67293,185 @@
    },
    "array_params": []
   },
+  "rs_estimate_from_line": {
+   "ledger": [
+    "opscalib",
+    "OPSCALIB"
+   ],
+   "key": "rs_estimate_from_line",
+   "data": [
+    {
+     "name": "points_rc",
+     "sort": "keypoints",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "line_time_s",
+     "kind": "number",
+     "required": true,
+     "unit": "s",
+     "default": null
+    },
+    {
+     "name": "true_angle_deg",
+     "kind": "number",
+     "required": false,
+     "unit": "°",
+     "default": null
+    },
+    {
+     "name": "frequencies_hz",
+     "kind": "number",
+     "required": false,
+     "unit": "Hz",
+     "default": null
+    },
+    {
+     "name": "reference_row",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "height",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "read_from",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "default": "top",
+     "choices": [
+      "top",
+      "bottom"
+     ]
+    },
+    {
+     "name": "angle_error_deg",
+     "kind": "number",
+     "required": false,
+     "unit": "°",
+     "default": 0.0
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "rs_estimate_from_line",
+      "inputs": [
+       "have:keypoints"
+      ],
+      "params": {
+       "height": 200,
+       "line_time_s": 2e-05
+      }
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "rs_estimate_motion": {
+   "ledger": [
+    "opscalib",
+    "OPSCALIB"
+   ],
+   "key": "rs_estimate_motion",
+   "data": [
+    {
+     "name": "image_a",
+     "sort": "image2d",
+     "literal": false
+    },
+    {
+     "name": "image_b",
+     "sort": "image2d",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "frame_interval_s",
+     "kind": "number",
+     "required": true,
+     "unit": "s",
+     "default": null
+    },
+    {
+     "name": "line_time_s",
+     "kind": "number",
+     "required": true,
+     "unit": "s",
+     "default": null
+    },
+    {
+     "name": "model",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "default": "translation",
+     "choices": [
+      "translation",
+      "translation+rotation"
+     ]
+    },
+    {
+     "name": "block_px",
+     "kind": "int",
+     "required": false,
+     "unit": "px",
+     "default": 32
+    },
+    {
+     "name": "reference_row",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "read_from",
+     "kind": "choice",
+     "required": false,
+     "unit": null,
+     "default": "top",
+     "choices": [
+      "top",
+      "bottom"
+     ]
+    },
+    {
+     "name": "moving",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "rs_estimate_motion",
+      "inputs": [
+       "have:image",
+       "have:image"
+      ],
+      "params": {
+       "block_px": 24,
+       "frame_interval_s": 0.004,
+       "line_time_s": 4e-05
+      }
+     }
+    ]
+   },
+   "array_params": []
+  },
   "rss_lateral": {
    "ledger": [
     "opsdrive",
@@ -79941,6 +80820,309 @@
    },
    "array_params": []
   },
+  "surface_from_edges": {
+   "ledger": [
+    "ops3d",
+    "OPS3D"
+   ],
+   "key": "surface_from_edges",
+   "data": [],
+   "params": [
+    {
+     "name": "edge_lines",
+     "kind": "number",
+     "required": true,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "K",
+     "kind": "number",
+     "required": true,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "radius_mm",
+     "kind": "number",
+     "required": true,
+     "unit": "mm",
+     "default": null
+    },
+    {
+     "name": "rim_points",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "dist",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "cone_sd",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 3.0
+    },
+    {
+     "name": "min_half_angle_deg",
+     "kind": "number",
+     "required": false,
+     "unit": "°",
+     "default": 0.1
+    },
+    {
+     "name": "max_rim_oval_pct",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 4.0
+    },
+    {
+     "name": "label_down",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "surface_from_edges",
+      "params": {
+       "rim_points": [
+        [
+         34.13793103448276,
+         80.0
+        ],
+        [
+         34.046446978544594,
+         71.93927142796312
+        ],
+        [
+         33.77445970641014,
+         64.26467582384609
+        ],
+        [
+         33.329844017378605,
+         57.369622219262524
+        ],
+        [
+         32.72727272727273,
+         51.65735042160019
+        ],
+        [
+         31.990319846644443,
+         47.53367186453302
+        ],
+        [
+         31.153846153846153,
+         45.38461538461539
+        ],
+        [
+         30.26587406760216,
+         45.53484780771848
+        ],
+        [
+         29.387755102040817,
+         48.18682190179613
+        ],
+        [
+         28.591228208980294,
+         53.34877337339506
+        ],
+        [
+         27.951352770242828,
+         60.77081166214569
+        ],
+        [
+         27.535591031817987,
+         69.9171112052449
+        ],
+        [
+         27.391304347826086,
+         80.0
+        ],
+        [
+         27.535591031817987,
+         90.08288879475508
+        ],
+        [
+         27.951352770242828,
+         99.2291883378543
+        ],
+        [
+         28.591228208980294,
+         106.65122662660492
+        ],
+        [
+         29.387755102040817,
+         111.81317809820386
+        ],
+        [
+         30.265874067602155,
+         114.46515219228152
+        ],
+        [
+         31.153846153846153,
+         114.61538461538461
+        ],
+        [
+         31.990319846644443,
+         112.46632813546698
+        ],
+        [
+         32.72727272727273,
+         108.34264957839983
+        ],
+        [
+         33.329844017378605,
+         102.63037778073748
+        ],
+        [
+         33.77445970641014,
+         95.73532417615392
+        ],
+        [
+         34.046446978544594,
+         88.06072857203691
+        ]
+       ],
+       "edge_lines": [
+        [
+         [
+          15.0,
+          45.15814734124819
+         ],
+         [
+          23.18181818181818,
+          45.145255587028956
+         ],
+         [
+          31.363636363636363,
+          45.18388196271568
+         ],
+         [
+          39.54545454545455,
+          45.15710583605117
+         ],
+         [
+          47.72727272727273,
+          45.12507736153547
+         ],
+         [
+          55.90909090909091,
+          45.16994058293899
+         ],
+         [
+          64.0909090909091,
+          45.217060832450024
+         ],
+         [
+          72.27272727272728,
+          45.199214878349984
+         ],
+         [
+          80.45454545454545,
+          45.11667406840317
+         ],
+         [
+          88.63636363636364,
+          45.08858975664122
+         ],
+         [
+          96.81818181818181,
+          45.120697107066654
+         ],
+         [
+          105.0,
+          45.153927129160884
+         ]
+        ],
+        [
+         [
+          15.0,
+          114.73188763107453
+         ],
+         [
+          23.18181818181818,
+          114.83719958660984
+         ],
+         [
+          31.363636363636363,
+          114.78584362244382
+         ],
+         [
+          39.54545454545455,
+          114.8115258020713
+         ],
+         [
+          47.72727272727273,
+          114.82092622066361
+         ],
+         [
+          55.90909090909091,
+          114.83232416198801
+         ],
+         [
+          64.0909090909091,
+          114.86872069662518
+         ],
+         [
+          72.27272727272728,
+          114.9002648382786
+         ],
+         [
+          80.45454545454545,
+          114.84171243665926
+         ],
+         [
+          88.63636363636364,
+          114.91646234333396
+         ],
+         [
+          96.81818181818181,
+          114.81487943613214
+         ],
+         [
+          105.0,
+          114.86571467331112
+         ]
+        ]
+       ],
+       "K": [
+        [
+         300.0,
+         0.0,
+         80.0
+        ],
+        [
+         0.0,
+         300.0,
+         60.0
+        ],
+        [
+         0.0,
+         0.0,
+         1.0
+        ]
+       ],
+       "radius_mm": 30.0
+      }
+     }
+    ]
+   },
+   "array_params": [
+    "rim_points"
+   ]
+  },
   "surface_image": {
    "ledger": [
     "opsoptics",
@@ -80084,7 +81266,15 @@
    ],
    "key": "surface_parts",
    "data": [],
-   "params": [],
+   "params": [
+    {
+     "name": "explain",
+     "kind": "bool",
+     "required": false,
+     "unit": null,
+     "default": false
+    }
+   ],
    "example": {
     "stages": [
      {
@@ -92726,7 +93916,6 @@
   "cloud_remove_outliers": "mcp_pipeline_failed",
   "cloud_select": "mcp_pipeline_failed",
   "cloud_select_groups": "mcp_pipeline_failed",
-  "cloud_take": "mcp_pipeline_failed",
   "cloud_write": "io_parameter",
   "color_bar": "io_parameter",
   "color_correction_matrix": "sample_run_failed",
@@ -92801,6 +93990,7 @@
   "dem_ecef_to_geodetic": "sample_run_failed",
   "dem_skyline": "sample_run_failed",
   "dem_viewshed": "sample_run_failed",
+  "depth_complete": "nonfinite_output",
   "detect_obstacles": "output_type_differs_from_declared",
   "detector_calibrate": "sample_run_failed",
   "diabolo_axis_from_image": "sample_run_failed",
@@ -92837,6 +94027,7 @@
   "drop_profile": "sample_run_failed",
   "dtof_cube_depth": "no_sample_input",
   "dtof_cube_simulate": "sample_run_failed",
+  "duct_flow": "nonfinite_output",
   "dxf_entities": "sample_run_failed",
   "dynnikov_coordinates": "sample_run_failed",
   "ean_check_digit": "sample_run_failed",
@@ -93170,6 +94361,7 @@
   "merit_evaluate": "sample_run_failed",
   "merit_function": "io_parameter",
   "mesh_cut_by_plane": "sample_run_failed",
+  "mesh_cut_open": "mcp_pipeline_failed",
   "mesh_decimate_preserving": "io_parameter",
   "mesh_detail_map": "sample_run_failed",
   "mesh_displace_fbm": "sample_run_failed",
@@ -93193,6 +94385,9 @@
   "mesh_subdivide": "io_parameter",
   "mesh_to_points": "sample_run_failed",
   "mesh_to_voxel": "sample_run_failed",
+  "mesh_unfold": "mcp_pipeline_failed",
+  "mesh_unfold_length": "io_parameter",
+  "mesh_unfold_raster": "nonfinite_output",
   "metal_mirror_rgb": "io_parameter",
   "metal_optical_constants": "io_parameter",
   "micro_phase_decode": "sample_run_failed",
@@ -93455,6 +94650,8 @@
   "roundabout_entry_check": "sample_run_failed",
   "roundabout_signal_check": "sample_run_failed",
   "rounded_rect": "sample_run_failed",
+  "rs_correct": "nonfinite_output",
+  "rs_distort": "nonfinite_output",
   "rsm_fit": "sample_run_failed",
   "rss_worst_case_gap_lateral": "sample_run_failed",
   "rss_worst_case_gap_opposite": "sample_run_failed",
@@ -93933,7 +95130,6 @@
   "lf_to_mla",
   "lf_views",
   "line_defects",
-  "line_reference",
   "linescan_acquire",
   "local_min_max_funct_1d",
   "lucky_select",
@@ -94002,7 +95198,6 @@
   "polygon_yaw_read",
   "principal_curvatures",
   "principal_moments",
-  "profile_params",
   "project_cylindrical",
   "project_spherical",
   "psd_welch",

@@ -8,7 +8,7 @@ gpu: なし
 examples: [ransac_prim, select_points_by_condition]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.8  # fullseye lib version this note was generated for
+version: 1.3.9  # fullseye lib version this note was generated for
 ---
 
 # ransac_plane — 3D `robust_fit` op
@@ -33,6 +33,7 @@ Args:
 Returns:
     (params, inlier_mask, info)。params = {"normal": (3,), "d": float, "point": (3,)}
     で平面は ``normal·x + d = 0``。inlier_mask=(N,) bool。
+    最終リフィット後の距離で内点を更新 / A completed final refit is scored again.
 
 ## 背景知識ガイド(この op の手前にある物理・規約)
 

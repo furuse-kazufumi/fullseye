@@ -269,6 +269,8 @@ KNOB_SKIP_SLOW = frozenset({
 # for accepted input.  KnobHook ignores rejected variants, so sweeping them cannot
 # establish liveness from output comparison.  Keep this list narrow and reviewed.
 KNOB_EXEMPT = {
+    ("good_shape_inspect", "max_unmeasured"):
+        "acts only where points are NaN; the probe's part is complete (tests/test_goodshape_107.py::test_unmeasured_points)",
     # 1.3.8: each of them changes an answer in the test that is named
     ("arm_free_path", "clearance_m"):
         "decides whether a way exists and how near it passes; the probe has no things in the way (tests/test_knobs_138_2026_12_28.py::test_free_path_limits)",
@@ -282,6 +284,27 @@ KNOB_EXEMPT = {
         "thickness of a straight tool; the arm of the probe has none (tests/test_knobs_138_2026_12_28.py::test_a_thicker_tool_is_nearer)",
     ("arm_motion_clearance", "tool_radius_m"):
         "thickness of a straight tool; the arm of the probe has none (tests/test_knobs_138_2026_12_28.py::test_a_thicker_tool_is_nearer)",
+    # labels opened flat (2026-12-28): the probe is a round, upright cylinder and three pictures that lie on each other
+    ("cylinder_from_edges", "label_down"):
+        "the way the label runs; the probe's runs down already (tests/test_labelflatten_rev139e.py::test_1_an_upright_label_away_from_the_middle_stays_upright)",
+    ("surface_from_edges", "label_down"):
+        "the way the label runs; the probe's runs down already (tests/test_labelflatten_rev139e.py::test_1_an_upright_label_away_from_the_middle_stays_upright)",
+    ("cone_flatten", "label_down"):
+        "the way the label runs; the probe's runs down already (tests/test_labelflatten_rev139e.py::test_1_an_upright_label_away_from_the_middle_stays_upright)",
+    ("cylinder_stitch", "max_shift_px"):
+        "limit above which a note is written; it never changes a number (tests/test_labelflatten_107.py::test_limits_of_the_label_ops_change_the_answer)",
+    ("cylinder_stitch", "search_deg"):
+        "how far a wrong turn is looked for; the probe's turns are not wrong (tests/test_labelflatten_107.py::test_limits_of_the_label_ops_change_the_answer)",
+    ("surface_from_edges", "cone_sd"):
+        "limit between a cylinder and a cone; the probe is far on the cylinder's side (tests/test_labelflatten_107.py::test_limits_of_the_label_ops_change_the_answer)",
+    ("surface_from_edges", "max_rim_oval_pct"):
+        "limit between an oval rim and a cone; the probe is a cylinder with a round rim (tests/test_labelflatten_107.py::test_limits_of_the_label_ops_change_the_answer)",
+    ("surface_from_edges", "min_half_angle_deg"):
+        "limit between a cylinder and a cone; the probe is far on the cylinder's side (tests/test_labelflatten_107.py::test_limits_of_the_label_ops_change_the_answer)",
+    ("mesh_unfold", "iters"):
+        "the probe is a bent sheet, exact from the start (tests/test_meshunfold_181.py::test_the_settings_that_the_ledger_probe_can_not_move)",
+    ("mesh_unfold", "tol"):
+        "the probe is a bent sheet, exact from the start (tests/test_meshunfold_181.py::test_the_settings_that_the_ledger_probe_can_not_move)",
     ("arm_reach", "tool_radius_m"):
         "thickness of a straight tool; the arm of the probe has none (tests/test_knobs_138_2026_12_28.py::test_a_thicker_tool_is_nearer)",
     ("arm_scene_write", "tool_radius_m"):
@@ -360,6 +383,11 @@ KNOB_EXEMPT = {
         "acceptance limit: it refuses a mesh that is too coarse and never changes an answer (tests/test_softbody.py)",
     ("soft_equilibrium", "tol"):
         "stopping tolerance of Newton's method, which converges quadratically: the answer moves by rounding only",
+    # rolling shutter (2026-12-28); tests/test_rollingshutter_100.py shows both live
+    ("rs_correct", "depth_tolerance_px"):
+        "read only with depth=; the probe corrects a flat part without a depth map",
+    ("rs_estimate_from_line", "angle_error_deg"):
+        "belongs to true_angle_deg (refused without it); the probe reads a vibration only",
     ("soft_grip", "max_stress_jump"):
         "acceptance limit, as in soft_equilibrium",
     ("soft_solid_mesh", "feature_angle_deg"):

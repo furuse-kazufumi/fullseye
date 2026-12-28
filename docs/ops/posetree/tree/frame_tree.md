@@ -8,7 +8,7 @@ gpu: なし
 examples: [robot_frames_error]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.8  # fullseye lib version this note was generated for
+version: 1.3.9  # fullseye lib version this note was generated for
 ---
 
 # frame_tree — POSETREE `tree` op
@@ -23,6 +23,7 @@ version: 1.3.8  # fullseye lib version this note was generated for
 
 ``poses``: :func:`frame_pose` で作った姿勢の並び。``unit``: 木の長さの単位(省けない。姿勢ごとの単位から直す)。
 向きはどちらで渡してもよい(「カメラを手先から」と「手先をカメラから」は同じつなぎ)。
+保存した姿勢表も可。 / Accepts pose tables restored by ``load_json``.
 
 **動く座標**は、同じ組を ``time`` つきで 2 つ以上渡す。時刻は組ごとに全部違う事。その時は ``root``(動かない座標の名前、
 例 ``"base"``)も必ず言う。時刻の間は、``root`` に近い方の座標から見た遠い方の座標の、位置を直線・回転を球面で補間する。

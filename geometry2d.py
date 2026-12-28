@@ -5,14 +5,43 @@
 """
 from __future__ import annotations
 
+import math
+from fractions import Fraction
+from numbers import Rational
+
 import numpy as np
 
 import predicates
 
 
+def _exact_coordinate(value):
+    """座標を丸めずに有理数として扱う / Represent a coordinate as a rational without rounding."""
+    if isinstance(value, (float, np.floating)):
+        return Fraction(*value.as_integer_ratio())
+    return Fraction(value.item() if isinstance(value, np.generic) else value)
+
+
+def _coordinate_delta(end, start):
+    """局所差を求めてから倍精度化する / Subtract local coordinates before rounding to double."""
+    if type(end) is float and type(start) is float:
+        return end - start
+    if isinstance(end, np.integer):
+        end = int(end)
+    if isinstance(start, np.integer):
+        start = int(start)
+    if isinstance(end, Rational) and isinstance(start, Rational):
+        return float(end - start)
+    if isinstance(end, Rational) or isinstance(start, Rational):
+        real = start if isinstance(end, Rational) else end
+        if isinstance(real, (float, np.floating)) and np.isfinite(real):
+            exact = _exact_coordinate(real)
+            return float(end - exact if real is start else exact - start)
+    return float(end) - float(start)
+
+
 def distance_pp(row1, col1, row2, col2) -> float:
     """2 点間の距離(distance_pp)。"""
-    return float(np.hypot(row2 - row1, col2 - col1))
+    return math.hypot(_coordinate_delta(row2, row1), _coordinate_delta(col2, col1))
 
 
 def _line_ab(r1, c1, r2, c2):
@@ -20,9 +49,9 @@ def _line_ab(r1, c1, r2, c2):
     # ★2026-11-05 敵対的検証 N1: 長さ・長さ² に固定の 1e-12 を足していた。座標 1e-6 の図形では
     # 床が本体と同じ桁になり、線分外の交点を返す・2 円の交点が 1 個・Plücker 距離が半分になった。
     # 床は外し、退化(長さ 0)は明示的に扱う。
-    a = r2 - r1
-    b = c1 - c2
-    c = -(a * c1 + b * r1)
+    a = _coordinate_delta(r2, r1)
+    b = _coordinate_delta(c1, c2)
+    c = -(a * float(c1) + b * float(r1))
     n = float(np.hypot(a, b))
     if not n > 0.0:
         raise ValueError("the line's two points coincide; no line is defined")
@@ -31,28 +60,35 @@ def _line_ab(r1, c1, r2, c2):
 
 def distance_pl(row, col, r1, c1, r2, c2) -> float:
     """点から(無限)直線までの垂直距離(distance_pl)。"""
-    dr, dc = r2 - r1, c2 - c1
-    length = float(np.hypot(dr, dc))
+    dr, dc = _coordinate_delta(r2, r1), _coordinate_delta(c2, c1)
+    length = math.hypot(dr, dc)
     if not length > 0.0:
         raise ValueError("the line's two points coincide; no line is defined")
-    if (row == r1 and col == c1) or (row == r2 and col == c2):
+    pr, pc = _coordinate_delta(row, r1), _coordinate_delta(col, c1)
+    if (pr == 0.0 and pc == 0.0) or (pr == dr and pc == dc):
         return 0.0
     # 始点からの差で残差を測り、絶対座標の項どうしを相殺させない。
     # Measure the residual from the start point; do not cancel absolute terms.
     unit_dr, unit_dc = dr / length, dc / length
-    return float(abs(unit_dr * (col - c1) - unit_dc * (row - r1)))
+    left, right = unit_dr * pc, unit_dc * pr
+    residual = abs(left - right)
+    if residual < 1e-5 * abs(left):
+        # ほぼ共線なら従来の丸めを保つ / Preserve the original rounding near collinearity.
+        length = float(np.hypot(dr, dc))
+        return abs((dr / length) * pc - (dc / length) * pr)
+    return residual
 
 
 def projection_pl(row, col, r1, c1, r2, c2):
     """点を直線へ正射影した足を返す(projection_pl)。"""
-    p = np.array([row, col], float)
     A = np.array([r1, c1], float)
-    d = np.array([r2 - r1, c2 - c1], float)
+    rel = np.array([_coordinate_delta(row, r1), _coordinate_delta(col, c1)])
+    d = np.array([_coordinate_delta(r2, r1), _coordinate_delta(c2, c1)])
     n = float(np.hypot(*d))
     if not n > 0.0:
         raise ValueError("projection_pl: the line's two points coincide")
     d = d / n
-    return A + np.dot(p - A, d) * d
+    return A + np.dot(rel, d) * d
 
 
 def distance_ps(row, col, r1, c1, r2, c2) -> float:
@@ -118,19 +154,25 @@ def distance_ss(a1, b1, a2, b2, a3, b3, a4, b4) -> float:
 
 def distance_sl(a1, b1, a2, b2, r1, c1, r2, c2) -> float:
     """線分から直線までの最小距離(distance_sl)。交差または接触なら 0。"""
-    values = np.asarray([a1, b1, a2, b2, r1, c1, r2, c2], dtype=float)
+    coords = (r1, c1, r2, c2, a1, b1, a2, b2)
+    values = np.asarray(coords, dtype=float)
     # Check finiteness before validating the line.  Non-finite input is a
     # documented NaN result; only finite coincident line points are invalid.
     # 非有限値は直線の退化検査より先に扱い、有限の一致点だけを拒否する。
     if not np.isfinite(values).all():
         return float("nan")
     _line_ab(r1, c1, r2, c2)  # validate the finite line before robust side tests
-    line_a = np.array([r1, c1], dtype=float)
-    line_b = np.array([r2, c2], dtype=float)
-    seg_a = np.array([a1, b1], dtype=float)
-    seg_b = np.array([a2, b2], dtype=float)
-    side_a = _line_side(seg_a, line_a, line_b)
-    side_b = _line_side(seg_b, line_a, line_b)
+    if any((int(x) if isinstance(x, np.integer) else x) != float(y) for x, y in zip(coords, values)):
+        # 丸めで交差判定が変わり得る / Preserve the orientation of coordinates that round in binary64.
+        r, c, er, ec, ar, ac, br, bc = map(_exact_coordinate, coords)
+        dr, dc = er - r, ec - c
+        det_a = dr * (ac - c) - dc * (ar - r)
+        det_b = dr * (bc - c) - dc * (br - r)
+        side_a, side_b = (det_a > 0) - (det_a < 0), (det_b > 0) - (det_b < 0)
+    else:
+        line_a, line_b, seg_a, seg_b = values.reshape(4, 2)
+        side_a = _line_side(seg_a, line_a, line_b)
+        side_b = _line_side(seg_b, line_a, line_b)
     if side_a == 0 or side_b == 0 or side_a != side_b:
         return 0.0
     return float(min(distance_pl(a1, b1, r1, c1, r2, c2),
@@ -139,7 +181,7 @@ def distance_sl(a1, b1, a2, b2, r1, c1, r2, c2) -> float:
 
 def angle_lx(r1, c1, r2, c2) -> float:
     """直線と x(列)軸のなす角 [rad](angle_lx)。"""
-    return float(np.arctan2(r2 - r1, c2 - c1))
+    return math.atan2(_coordinate_delta(r2, r1), _coordinate_delta(c2, c1))
 
 
 def angle_ll(ra1, ca1, rb1, cb1, ra2, ca2, rb2, cb2) -> float:
@@ -147,7 +189,14 @@ def angle_ll(ra1, ca1, rb1, cb1, ra2, ca2, rb2, cb2) -> float:
     a1 = angle_lx(ra1, ca1, rb1, cb1)
     a2 = angle_lx(ra2, ca2, rb2, cb2)
     d = (a2 - a1) % np.pi
-    return float(d if d <= np.pi / 2 else np.pi - d)
+    acute = d if d <= np.pi / 2 else np.pi - d
+    if acute < 1e-5:
+        # 平行に近いと差の桁が減る / Retain the original arctangent rounding for nearly parallel lines.
+        a1 = float(np.arctan2(_coordinate_delta(rb1, ra1), _coordinate_delta(cb1, ca1)))
+        a2 = float(np.arctan2(_coordinate_delta(rb2, ra2), _coordinate_delta(cb2, ca2)))
+        d = (a2 - a1) % np.pi
+        acute = d if d <= np.pi / 2 else np.pi - d
+    return float(acute)
 
 
 def intersection_lines(ra1, ca1, rb1, cb1, ra2, ca2, rb2, cb2):
@@ -167,7 +216,9 @@ def intersection_lines(ra1, ca1, rb1, cb1, ra2, ca2, rb2, cb2):
 
 def intersection_circles(row1, col1, r1, row2, col2, r2):
     """2 円の交点(0/1/2 点)を返す(intersection_circles)。"""
-    d = np.hypot(row2 - row1, col2 - col1)
+    dr, dc = _coordinate_delta(row2, row1), _coordinate_delta(col2, col1)
+    d = np.hypot(dr, dc)
+    r1, r2 = float(r1), float(r2)
     # 同心・接する判定は半径に対する相対量(2026-11-05 敵対的検証 N1: 以前は d < 1e-12・
     # h² <= 1e-12 の絶対量で、半径 1e-6 の 2 円の交点 2 個を 1 個にしていた)。
     rmax = max(abs(r1), abs(r2))
@@ -175,7 +226,7 @@ def intersection_circles(row1, col1, r1, row2, col2, r2):
         return []
     a = (r1 * r1 - r2 * r2 + d * d) / (2 * d)
     h2 = r1 * r1 - a * a
-    ux, uy = (row2 - row1) / d, (col2 - col1) / d
+    ux, uy = dr / d, dc / d
     mx, my = row1 + a * ux, col1 + a * uy
     if h2 <= 1e-12 * rmax * rmax:
         return [np.array([mx, my])]
@@ -404,7 +455,8 @@ def area_intersection_rectangle2(row1, col1, phi1, l1a, l1b,
         # half-side outright when a perfectly ordinary rectangle is far away.
         origin_row = 0.5 * row1 + 0.5 * row2
         origin_col = 0.5 * col1 + 0.5 * col2
-        row_delta, col_delta = row2 - row1, col2 - col1
+        row_delta = _coordinate_delta(row2, row1)
+        col_delta = _coordinate_delta(col2, col1)
         if np.isfinite(row_delta):
             r1, r2 = -0.5 * row_delta, 0.5 * row_delta
         else:
@@ -479,11 +531,11 @@ def area_intersection_rectangle2(row1, col1, phi1, l1a, l1b,
         # without polygon-coordinate cancellation.
         if phi1 == phi2:
             cp, sp = float(np.cos(phi1)), float(np.sin(phi1))
-            dc, dr = col2 - col1, row2 - row1
+            dc, dr = col_delta, row_delta
             du = dc * cp + dr * sp
             dv = -dc * sp + dr * cp
-            overlap_u = max(0.0, min(l1a, du + l2a) - max(-l1a, du - l2a))
-            overlap_v = max(0.0, min(l1b, dv + l2b) - max(-l1b, dv - l2b))
+            overlap_u = max(0.0, min(l1a, du + l2a) - max(-float(l1a), du - l2a))
+            overlap_v = max(0.0, min(l1b, dv + l2b) - max(-float(l1b), dv - l2b))
             contact_tol = 8 * np.finfo(float).eps * max(l1a, l1b, l2a, l2b)
             if overlap_u <= contact_tol or overlap_v <= contact_tol:
                 return 0.0

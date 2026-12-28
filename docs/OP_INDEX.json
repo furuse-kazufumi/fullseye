@@ -1,8 +1,8 @@
 {
- "n_ops": 4030,
+ "n_ops": 4052,
  "tiers": {
   "color": 12,
-  "ledger": 3066,
+  "ledger": 3088,
   "nary": 17,
   "registry": 935
  },
@@ -6018,6 +6018,20 @@
    "gpu_tier": "partial"
   },
   {
+   "name": "cone_flatten",
+   "halcon": "",
+   "in_sort": "image2d",
+   "out_sort": "table",
+   "category": "curvilinear",
+   "tier": "ledger",
+   "ledger": "ops3d",
+   "dim": "3d",
+   "in_sorts": [
+    "image2d"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
    "name": "cone_profile_px",
    "halcon": "",
    "in_sort": "signal",
@@ -7970,6 +7984,32 @@
    "gpu_tier": "partial"
   },
   {
+   "name": "cylinder_flatten",
+   "halcon": "",
+   "in_sort": "image2d",
+   "out_sort": "table",
+   "category": "curvilinear",
+   "tier": "ledger",
+   "ledger": "ops3d",
+   "dim": "3d",
+   "in_sorts": [
+    "image2d"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
+   "name": "cylinder_from_edges",
+   "halcon": "",
+   "in_sort": null,
+   "out_sort": "table",
+   "category": "curvilinear",
+   "tier": "ledger",
+   "ledger": "ops3d",
+   "dim": "3d",
+   "in_sorts": [],
+   "gpu_tier": "none"
+  },
+  {
    "name": "cylinder_lens_caustic",
    "halcon": "",
    "in_sort": null,
@@ -7994,6 +8034,20 @@
     "coordgrid"
    ],
    "gpu_tier": "suitable"
+  },
+  {
+   "name": "cylinder_stitch",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "curvilinear",
+   "tier": "ledger",
+   "ledger": "ops3d",
+   "dim": "3d",
+   "in_sorts": [
+    "table"
+   ],
+   "gpu_tier": "none"
   },
   {
    "name": "cylinder_unwrap",
@@ -8749,6 +8803,20 @@
    "tier": "ledger",
    "ledger": "opsdem",
    "dim": "dem",
+   "in_sorts": [
+    "depth"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
+   "name": "depth_complete",
+   "halcon": "",
+   "in_sort": "depth",
+   "out_sort": "table",
+   "category": "depth_denoise",
+   "tier": "ledger",
+   "ledger": "ops3d",
+   "dim": "3d",
    "in_sorts": [
     "depth"
    ],
@@ -10116,6 +10184,21 @@
     "pairs"
    ],
    "gpu_tier": "partial"
+  },
+  {
+   "name": "duct_flow",
+   "halcon": "",
+   "in_sort": "mask",
+   "out_sort": "table",
+   "category": "duct_flow",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "mask",
+    "scalar"
+   ],
+   "gpu_tier": "suitable"
   },
   {
    "name": "dwt_inverse",
@@ -14789,6 +14872,79 @@
    "dim": "mv",
    "in_sorts": [],
    "gpu_tier": "none"
+  },
+  {
+   "name": "good_shape_calibrate",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "good_shape",
+   "tier": "ledger",
+   "ledger": "opsspc",
+   "dim": "spc",
+   "in_sorts": [
+    "table",
+    "any"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "good_shape_drift",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "good_shape",
+   "tier": "ledger",
+   "ledger": "opsspc",
+   "dim": "spc",
+   "in_sorts": [
+    "table",
+    "any"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "good_shape_inspect",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "good_shape",
+   "tier": "ledger",
+   "ledger": "opsspc",
+   "dim": "spc",
+   "in_sorts": [
+    "table",
+    "pairs"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "good_shape_model",
+   "halcon": "",
+   "in_sort": "any",
+   "out_sort": "table",
+   "category": "good_shape",
+   "tier": "ledger",
+   "ledger": "opsspc",
+   "dim": "spc",
+   "in_sorts": [
+    "any"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "good_shape_outline",
+   "halcon": "",
+   "in_sort": "any",
+   "out_sort": "pairs",
+   "category": "good_shape",
+   "tier": "ledger",
+   "ledger": "opsspc",
+   "dim": "spc",
+   "in_sorts": [
+    "any"
+   ],
+   "gpu_tier": "partial"
   },
   {
    "name": "grade_barcode1d",
@@ -22141,6 +22297,20 @@
    "gpu_tier": "partial"
   },
   {
+   "name": "mesh_cut_open",
+   "halcon": "",
+   "in_sort": "mesh",
+   "out_sort": "mesh",
+   "category": "mesh_unfold",
+   "tier": "ledger",
+   "ledger": "ops3d",
+   "dim": "3d",
+   "in_sorts": [
+    "mesh"
+   ],
+   "gpu_tier": "partial"
+  },
+  {
    "name": "mesh_decimate_preserving",
    "halcon": "",
    "in_sort": "mesh",
@@ -22548,6 +22718,79 @@
    "dim": "math",
    "in_sorts": [],
    "gpu_tier": "partial"
+  },
+  {
+   "name": "mesh_unfold",
+   "halcon": "",
+   "in_sort": "mesh",
+   "out_sort": "table",
+   "category": "mesh_unfold",
+   "tier": "ledger",
+   "ledger": "ops3d",
+   "dim": "3d",
+   "in_sorts": [
+    "mesh"
+   ],
+   "gpu_tier": "partial"
+  },
+  {
+   "name": "mesh_unfold_length",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "mesh_unfold",
+   "tier": "ledger",
+   "ledger": "ops3d",
+   "dim": "3d",
+   "in_sorts": [
+    "table",
+    "keypoints"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "mesh_unfold_raster",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "mesh_unfold",
+   "tier": "ledger",
+   "ledger": "ops3d",
+   "dim": "3d",
+   "in_sorts": [
+    "table"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "mesh_unfold_to_3d",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "mesh_unfold",
+   "tier": "ledger",
+   "ledger": "ops3d",
+   "dim": "3d",
+   "in_sorts": [
+    "table",
+    "keypoints"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "mesh_unfold_to_flat",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "mesh_unfold",
+   "tier": "ledger",
+   "ledger": "ops3d",
+   "dim": "3d",
+   "in_sorts": [
+    "table",
+    "points"
+   ],
+   "gpu_tier": "none"
   },
   {
    "name": "mesh_volume",
@@ -32524,6 +32767,65 @@
    "gpu_tier": "suitable"
   },
   {
+   "name": "rs_correct",
+   "halcon": "",
+   "in_sort": "image2d",
+   "out_sort": "table",
+   "category": "rolling_shutter",
+   "tier": "ledger",
+   "ledger": "opscalib",
+   "dim": "calib",
+   "in_sorts": [
+    "image2d",
+    "table"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
+   "name": "rs_distort",
+   "halcon": "",
+   "in_sort": "image2d",
+   "out_sort": "image2d",
+   "category": "rolling_shutter",
+   "tier": "ledger",
+   "ledger": "opscalib",
+   "dim": "calib",
+   "in_sorts": [
+    "image2d",
+    "table"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
+   "name": "rs_estimate_from_line",
+   "halcon": "",
+   "in_sort": "keypoints",
+   "out_sort": "table",
+   "category": "rolling_shutter",
+   "tier": "ledger",
+   "ledger": "opscalib",
+   "dim": "calib",
+   "in_sorts": [
+    "keypoints"
+   ],
+   "gpu_tier": "partial"
+  },
+  {
+   "name": "rs_estimate_motion",
+   "halcon": "",
+   "in_sort": "image2d",
+   "out_sort": "table",
+   "category": "rolling_shutter",
+   "tier": "ledger",
+   "ledger": "opscalib",
+   "dim": "calib",
+   "in_sorts": [
+    "image2d",
+    "image2d"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
    "name": "rsm_fit",
    "halcon": "",
    "in_sort": "design",
@@ -37533,6 +37835,18 @@
     "depth"
    ],
    "gpu_tier": "suitable"
+  },
+  {
+   "name": "surface_from_edges",
+   "halcon": "",
+   "in_sort": null,
+   "out_sort": "table",
+   "category": "curvilinear",
+   "tier": "ledger",
+   "ledger": "ops3d",
+   "dim": "3d",
+   "in_sorts": [],
+   "gpu_tier": "none"
   },
   {
    "name": "surface_image",

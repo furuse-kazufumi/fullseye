@@ -71,12 +71,23 @@
   "drive/heightmap_depth_camera": {"fp":"caedba26dc85","en":"Render a height map (elevation map / DEM) directly with a pinhole depth camera (rays marched over the heights at a fixed step).","zh":"用针孔深度相机直接拍摄高度图(高程图/DEM)(光线以固定步长在高度面上行进)。","tw":"用針孔深度相機直接拍攝高度圖(高程圖/DEM)(光線以固定步長在高度面上前進)。","ko":"높이 지도(표고도·DEM)를 핀홀 깊이 카메라로 직접 촬영한다(광선을 일정한 간격으로 높이 면 위로 진행).","de":"Eine Höhenkarte (Geländemodell / DEM) direkt mit einer Lochkamera-Tiefenkamera aufnehmen (Strahlen in festen Schritten über die Höhen geführt).","hi":"height map (elevation map / DEM) को सीधे pinhole depth camera से लेना (किरणों को स्थिर step में ऊँचाई की सतह के ऊपर आगे बढ़ाकर)।"},
   "drive/road_surface_heightmap": {"fp":"2d8397738503","en":"Road surface height map from a centre-line alignment and cross-section rules, with the per-cell analytic truth (grade and cross slope).","zh":"由中心线线形与横断面规则生成路面高度图,并给出每个单元的解析真值(纵坡与横坡)。","tw":"由中心線線形與橫斷面規則產生路面高度圖,並給出每個格子的解析真值(縱坡與橫坡)。","ko":"중심선 선형과 횡단 규칙으로 도로 면의 높이 지도와 셀별 해석적 참값(종단 경사·횡단 경사)을 만든다.","de":"Höhenkarte einer Straßenoberfläche aus Achslinie und Querschnittsregeln, mit der analytischen Wahrheit je Zelle (Längs- und Querneigung).","hi":"centre-line alignment और cross-section नियमों से सड़क सतह का height map, हर cell के analytic सत्य मान (grade और cross slope) के साथ।"},
   "3d/cad_read_step": {"fp": "5b5ef1e00a59", "en": "Read a part from a STEP file as triangles in mm, with the unit that the file declares and the outer size.", "zh": "从 STEP 文件读取零件,得到以 mm 为单位的三角形形状,并附上文件声明的单位和外形尺寸。", "tw": "從 STEP 檔讀取零件,得到以 mm 為單位的三角形形狀,並附上檔案宣告的單位與外形尺寸。", "ko": "STEP 파일의 부품을 mm 단위의 삼각형 형상으로 읽고, 파일이 선언한 단위와 외형 치수를 함께 반환한다.", "de": "Liest ein Bauteil aus einer STEP-Datei als Dreiecke in mm und gibt die in der Datei angegebene Einheit und die Außenmaße mit zurück.", "hi": "STEP फ़ाइल के पुर्ज़े को मिलीमीटर में त्रिभुजों की आकृति के रूप में पढ़ता है और घोषित इकाई तथा बाहरी माप साथ लौटाता है।"},
+  "3d/mesh_cut_open": {"fp": "56a19aa1d6a1", "en": "Cut a tube-shaped mesh (can, pipe, cup) open from rim to rim so that it can be laid flat.", "zh": "把筒形网格(罐、管、杯)从一端边缘剪到另一端,使其可以展平。", "tw": "把筒形網格(罐、管、杯)從一端邊緣剪到另一端,使其可以展平。", "ko": "통 모양 메시(캔, 관, 컵)를 가장자리에서 가장자리까지 잘라 평평하게 펼 수 있게 한다.", "de": "Schneidet ein rohrförmiges Netz (Dose, Rohr, Becher) von Rand zu Rand auf, damit es flach ausgelegt werden kann.", "hi": "नली के आकार के mesh (डिब्बा, पाइप, कप) को किनारे से किनारे तक काटता है ताकि उसे समतल फैलाया जा सके।"},
+  "3d/mesh_unfold": {"fp": "635f9d8f70e7", "en": "Unfold the mesh of a curved surface flat with as little stretch as possible, and return where and how much it was stretched.", "zh": "把曲面网格以尽量小的拉伸展平,并返回何处拉伸了多少。", "tw": "把曲面網格以盡量小的拉伸展平,並回傳何處拉伸了多少。", "ko": "휜 면의 메시를 늘어남을 최소로 하여 평평하게 펼치고, 어디가 얼마나 늘어났는지 반환한다.", "de": "Wickelt das Netz einer gekrümmten Fläche mit möglichst wenig Dehnung flach ab und gibt an, wo und wie stark gedehnt wurde.", "hi": "मुड़ी सतह के mesh को कम से कम खिंचाव के साथ समतल फैलाता है और बताता है कि कहाँ कितना खिंचा।"},
+  "3d/mesh_unfold_raster": {"fp": "3676156187d7", "en": "Turn the unfolded surface into a picture with the place on the part and the real area behind each pixel (for 2-D inspection).", "zh": "把展平的曲面变成图像,每个像素附带零件上的位置和真实面积(供二维检测使用)。", "tw": "把展平的曲面變成影像,每個像素附帶零件上的位置和真實面積(供二維檢測使用)。", "ko": "펼친 면을 그림으로 만들고, 화소마다 부품 위의 위치와 실제 면적을 붙여 반환한다(2-D 검사용).", "de": "Macht aus der abgewickelten Fläche ein Bild, zu jedem Pixel mit Ort und wahrer Fläche auf dem Teil (für die 2-D-Prüfung).", "hi": "फैलाई गई सतह को चित्र बनाता है, हर pixel के साथ पुर्जे पर उसकी जगह और असली क्षेत्रफल देता है (2-D जाँच के लिए)।"},
+  "3d/mesh_unfold_to_3d": {"fp": "9da0a08fafd1", "en": "Carry places found in the flat picture (scratches, chips) back to 3-D places on the part.", "zh": "把在展平图上找到的位置(划痕、缺口)变回零件上的三维位置。", "tw": "把在展平圖上找到的位置(刮痕、缺口)變回零件上的三維位置。", "ko": "평평한 그림에서 찾은 위치(긁힘, 깨짐)를 부품 위의 3-D 위치로 되돌린다.", "de": "Führt im flachen Bild gefundene Stellen (Kratzer, Ausbrüche) auf ihre 3-D-Orte am Teil zurück.", "hi": "समतल चित्र में मिली जगहों (खरोंच, टूटन) को पुर्जे की 3-D जगहों पर वापस ले जाता है।"},
+  "3d/mesh_unfold_to_flat": {"fp": "563328b2a9f5", "en": "Carry 3-D points on the part (weld lines, holes, marks) to their places in the unfolded picture.", "zh": "把零件上的三维点(焊缝、孔、标记)映射到展平图上的位置。", "tw": "把零件上的三維點(焊縫、孔、標記)對應到展平圖上的位置。", "ko": "부품 위의 3-D 점(용접선, 구멍, 표시)을 펼친 그림의 위치로 옮긴다.", "de": "Überträgt 3-D-Punkte auf dem Teil (Schweißnähte, Löcher, Marken) an ihre Stelle im abgewickelten Bild.", "hi": "पुर्जे के 3-D बिंदुओं (weld रेखा, छेद, निशान) को फैलाए गए चित्र की जगहों पर ले जाता है।"},
+  "3d/mesh_unfold_length": {"fp": "34aa0f5603c3", "en": "Real length on the part of a line drawn in the flat picture (scratch, crack, weld seam), with the stretch taken out.", "zh": "在展平图上画的线(划痕、裂纹、焊缝)在零件上的真实长度,已去除拉伸的影响。", "tw": "在展平圖上畫的線(刮痕、裂紋、焊縫)在零件上的真實長度,已去除拉伸的影響。", "ko": "평평한 그림에 그은 선(긁힘, 균열, 용접선)의 부품 위 실제 길이를 늘어남을 제거하여 반환한다.", "de": "Wahre Länge einer im flachen Bild gezogenen Linie (Kratzer, Riss, Schweißnaht) auf dem Teil, ohne die Dehnung.", "hi": "समतल चित्र में खींची रेखा (खरोंच, दरार, weld) की पुर्जे पर असली लंबाई, खिंचाव हटाकर।"},
   "3d/cad_solve_stress": {"fp": "4a675bbea9b8", "en": "Calculate stress and displacement of a part from its shape, supports and loads, always with a sign of the mesh coarseness, the reaction forces and the outer size (it does not judge safety).", "zh": "根据零件的形状、固定和载荷计算应力与位移,并始终附上网格粗细的指标、反力和外形尺寸(不判断是否“安全”)。", "tw": "依零件的形狀、固定與載重計算應力與位移,並一定附上網格粗細的指標、反力與外形尺寸(不判斷是否「安全」)。", "ko": "부품의 형상·고정·하중으로 응력과 변위를 계산하고, 메시가 거친 정도의 지표·반력·외형 치수를 반드시 함께 반환한다('안전' 판정은 하지 않는다).", "de": "Berechnet Spannung und Verschiebung eines Bauteils aus Form, Lagerung und Last und gibt stets ein Maß für die Grobheit des Netzes, die Auflagerkräfte und die Außenmaße mit zurück (kein Urteil über die Sicherheit).", "hi": "पुर्ज़े की आकृति, स्थिरण और भार से प्रतिबल और विस्थापन निकालता है; जाल की बारीकी का संकेत, प्रतिक्रिया बल और बाहरी माप हमेशा साथ देता है («सुरक्षित» का निर्णय नहीं करता)।"},
   "3d/cad_compare_photo": {"fp": "23dbc8e36446", "en": "Move the photograph without load by the calculated displacement, measure it like the real photograph, and say whether the pictures show a difference, with a limit taken from the noise.", "zh": "按计算出的位移移动加载前的照片,用与实物照片相同的测量进行比较,并以由噪声确定的界限回答照片中是否能看出差异。", "tw": "依計算出的位移移動加載前的照片,用與實物照片相同的量測進行比較,並以由雜訊決定的界線回答照片中是否看得出差異。", "ko": "계산한 변위로 하중 전 사진을 움직여 실물 사진과 같은 측정을 거쳐 비교하고, 잡음에서 정한 한계로 사진에서 보이는 차이가 있는지 답한다.", "de": "Verschiebt das Foto ohne Last um die berechnete Verschiebung, misst es wie das echte Foto und sagt anhand einer aus dem Rauschen bestimmten Grenze, ob die Bilder einen Unterschied zeigen.", "hi": "निकाले गए विस्थापन से भार-पूर्व फ़ोटो को हिलाकर, असली फ़ोटो जैसे ही मापन से गुज़ारकर तुलना करता है, और शोर से तय रेखा से बताता है कि फ़ोटो में दिखने वाला अंतर है या नहीं।"},
   "3d/soft_solid_mesh": {"fp":"247a46b70339","en":"Fill a closed triangle surface with tetrahedra and return quality numbers with it (mesh for soft-body calculations).","zh":"用四面体填充封闭三角面的内部,并一并返回质量数值(软体计算用网格)。","tw":"以四面體填滿封閉三角面的內部,並一併回傳品質數值(軟體計算用網格)。","ko":"닫힌 삼각형 면의 내부를 사면체로 채우고 품질 수치와 함께 반환한다(연성체 계산용 메시).","de":"Füllt eine geschlossene Dreiecksfläche mit Tetraedern und gibt Qualitätszahlen mit zurück (Netz für Rechnungen mit weichen Körpern).","hi":"बंद triangle surface के अंदर को tetrahedra से भरता है और quality के अंक साथ लौटाता है (soft body गणना का mesh)।"},
   "3d/soft_box_mesh": {"fp":"8bf7c3c2581b","en":"Make a regular tetrahedral mesh of a box (mesh for soft-body calculations).","zh":"生成长方体的规则四面体网格(软体计算用网格)。","tw":"產生長方體的規則四面體網格(軟體計算用網格)。","ko":"직육면체의 규칙적인 사면체 메시를 만든다(연성체 계산용 메시).","de":"Erzeugt ein regelmäßiges Tetraedernetz eines Quaders (Netz für Rechnungen mit weichen Körpern).","hi":"एक box का नियमित tetrahedral mesh बनाता है (soft body गणना का mesh)।"},
   "3d/soft_material": {"fp":"3c40e5d2c2ba","en":"Put the constants of a soft material into a table with their source (linear, neo-Hookean, Mooney-Rivlin).","zh":"将软材料的常数连同出处整理成表(线性、neo-Hookean、Mooney-Rivlin)。","tw":"將軟材料的常數連同出處整理成表(線性、neo-Hookean、Mooney-Rivlin)。","ko":"연성 재료의 상수를 출처와 함께 표로 만든다(선형, neo-Hookean, Mooney-Rivlin).","de":"Stellt die Konstanten eines weichen Materials mit Quellenangabe in einer Tabelle zusammen (linear, Neo-Hooke, Mooney-Rivlin).","hi":"नरम material के स्थिरांकों को स्रोत सहित table में रखता है (linear, neo-Hookean, Mooney-Rivlin)।"},
   "3d/soft_equilibrium": {"fp":"45ff9569c561","en":"Balance a soft body under supports, loads, weight and contact with rigid shapes, and return its shape, stress and forces.","zh":"求软体在支撑、载荷、自重以及与刚性物体接触下的平衡,返回形状、应力和力。","tw":"求軟體在支撐、負載、自重以及與剛性物體接觸下的平衡,回傳形狀、應力和力。","ko":"연성체를 지지, 하중, 자중, 강체와의 접촉 아래에서 평형시키고 형상, 응력, 힘을 반환한다.","de":"Bringt einen weichen Körper unter Lagern, Lasten, Gewicht und Kontakt mit starren Formen ins Gleichgewicht und gibt Form, Spannung und Kräfte zurück.","hi":"support, load, भार और कठोर आकृतियों के contact में नरम वस्तु का संतुलन निकालता है और आकार, stress व बल लौटाता है।"},
+  "3d/cylinder_from_edges": {"fp":"83c1a07a904c","en":"Find where a cylinder (can, bottle, tube) in a photo lies, the position and direction of its axis, from its two outline edges.","zh":"根据照片中圆柱(罐、瓶、筒)的左右轮廓边,求出其轴线的位置和方向。","tw":"根據照片中圓柱(罐、瓶、筒)的左右輪廓邊,求出其軸線的位置和方向。","ko":"사진에 찍힌 원기둥(캔·병·통)의 좌우 윤곽선에서 축의 위치와 방향을 구한다.","de":"Bestimmt Lage und Richtung der Achse eines Zylinders (Dose, Flasche, Rohr) im Foto aus seinen beiden Umrisskanten.","hi":"फ़ोटो में दिखे बेलन (डिब्बा, बोतल, नली) के बाएँ और दाएँ किनारों से उसकी धुरी की स्थिति और दिशा निकालता है।"},
+  "3d/cylinder_flatten": {"fp":"834c031b0c43","en":"Open the label on a cylinder in a photo into a flat picture with the same size in mm for every pixel.","zh":"将照片中圆柱上的标签展开成平面图,每个像素对应的毫米数一致。","tw":"將照片中圓柱上的標籤展開成平面圖,每個像素對應的公釐數一致。","ko":"사진에 찍힌 원기둥의 라벨을 화소당 mm가 일정한 평평한 그림으로 편다.","de":"Wickelt das Etikett eines Zylinders im Foto zu einem flachen Bild ab, in dem jedes Pixel gleich viele mm hat.","hi":"फ़ोटो में बेलन पर लगे लेबल को ऐसे समतल चित्र में खोलता है जिसमें हर पिक्सेल का mm समान होता है।"},
+  "3d/surface_from_edges": {"fp":"963240ac5b88","en":"Tell a cylinder from a cone (cup) by the two outline edges and the round rim in a photo, and find the axis and the half angle.","zh":"根据照片中的左右轮廓边和圆形口沿,判断是圆柱还是圆锥(杯子),并求出轴线和半角。","tw":"根據照片中的左右輪廓邊和圓形口緣,判斷是圓柱還是圓錐(杯子),並求出軸線和半角。","ko":"사진의 좌우 윤곽선과 둥근 입구에서 원기둥인지 원뿔(컵)인지 가려내고 축과 반각을 구한다.","de":"Unterscheidet anhand der beiden Umrisskanten und des runden Rands im Foto einen Zylinder von einem Kegel (Becher) und bestimmt Achse und Halbwinkel.","hi":"फ़ोटो में बाएँ-दाएँ किनारों और गोल मुँह से पहचानता है कि वस्तु बेलन है या शंकु (कप), और धुरी तथा अर्ध-कोण निकालता है।"},
+  "3d/cone_flatten": {"fp":"6ef1c87165d4","en":"Open the label on a cone (cup, funnel) in a photo into its true flat shape, a sector of a ring, with no stretch.","zh":"将照片中圆锥(杯子、漏斗)上的标签展开成无伸缩的扇形平面图。","tw":"將照片中圓錐(杯子、漏斗)上的標籤展開成無伸縮的扇形平面圖。","ko":"사진에 찍힌 원뿔(컵·깔때기)의 라벨을 늘어나거나 줄지 않는 부채꼴의 평평한 그림으로 편다.","de":"Wickelt das Etikett eines Kegels (Becher, Trichter) im Foto ohne Dehnung zu seiner wahren flachen Form ab, einem Ringsektor.","hi":"फ़ोटो में शंकु (कप, कीप) पर लगे लेबल को बिना खिंचाव के उसके असली समतल रूप, वलय के खंड, में खोलता है।"},
+  "3d/cylinder_stitch": {"fp":"1618c9762277","en":"Join the flat pictures of a cylinder photographed on a turntable into one full turn, and measure in pixels how far they lie apart where they overlap.","zh":"将在转台上旋转拍摄的圆柱平面图拼接成一整圈,并以像素测量重叠处的错位。","tw":"將在轉台上旋轉拍攝的圓柱平面圖拼接成一整圈,並以像素量測重疊處的錯位。","ko":"회전대에서 돌려 가며 찍은 원기둥의 평평한 그림들을 한 바퀴로 잇고, 겹치는 곳의 어긋남을 화소로 잰다.","de":"Fügt die flachen Bilder eines auf dem Drehteller fotografierten Zylinders zu einer vollen Umdrehung zusammen und misst in Pixeln, wie weit sie in der Überlappung auseinanderliegen.","hi":"टर्नटेबल पर घुमाकर खींचे गए बेलन के समतल चित्रों को एक पूरे चक्कर में जोड़ता है और जहाँ वे एक-दूसरे पर आते हैं वहाँ का खिसकाव पिक्सेल में मापता है।"},
   "3d/soft_grip": {"fp":"ad25f4d84314","en":"Pinch a soft object with two parallel fingers and return the flattening, the grip force and the least force that does not drop it.","zh":"用两根平行手指夹住软物体,返回压缩量、夹持力以及不掉落所需的最小力。","tw":"用兩根平行手指夾住軟物體,回傳壓縮量、夾持力以及不掉落所需的最小力。","ko":"연성 물체를 평행한 두 손가락으로 집어 눌림량, 쥐는 힘, 떨어뜨리지 않는 최소 힘을 반환한다.","de":"Greift einen weichen Gegenstand mit zwei parallelen Fingern und gibt Abplattung, Greifkraft und die kleinste Kraft zurück, bei der er nicht fällt.","hi":"नरम वस्तु को दो समानांतर उँगलियों से पकड़ता है और दबाव की मात्रा, पकड़ का बल तथा न गिरने देने वाला न्यूनतम बल लौटाता है।"},
   "3d/cable_properties": {"fp":"068bc941a1b0","en":"Collect the bending, twisting and stretching stiffness and the weight of a cable, hose or string in a table, from its thickness and material or from measured values.","zh":"根据粗细与材料值或实测值,把电线、软管、细绳的弯曲、扭转、拉伸刚度和重量整理成表。","tw":"依粗細與材料值或實測值,將電線、軟管、細繩的彎曲、扭轉、拉伸剛度與重量整理成表。","ko":"굵기와 재료 값 또는 측정값으로 전선·호스·끈의 굽힘·비틀림·인장 강성과 무게를 표로 정리한다.","de":"Stellt Biege-, Torsions- und Dehnsteifigkeit sowie Gewicht eines Kabels, Schlauchs oder Seils aus Dicke und Werkstoff oder aus Messwerten in einer Tabelle zusammen.","hi":"तार, होज़ या डोरी की मोड़, मरोड़ और खिंचाव की कठोरता तथा भार को मोटाई और पदार्थ से या मापे गए मानों से एक तालिका में रखता है।"},
   "3d/cable_shape": {"fp":"914d07542dda","en":"Find the resting shape of a cable, hose or string held at several places and return bend radius, sag, tension and holding forces.","zh":"求出在若干处被固定的电线、软管或细绳静止时的形状,返回弯曲半径、下垂量、张力和固定处的力。","tw":"求出在數處被固定的電線、軟管或細繩靜止時的形狀,回傳彎曲半徑、下垂量、張力與固定處的力。","ko":"여러 곳에서 잡은 전선·호스·끈이 멈춘 형상을 구해 굽힘 반경, 처짐, 장력, 잡는 힘을 반환한다.","de":"Bestimmt die Ruheform eines an mehreren Stellen gehaltenen Kabels, Schlauchs oder Seils und gibt Biegeradius, Durchhang, Zugkraft und Haltekräfte zurück.","hi":"कई जगह पकड़े गए तार, होज़ या डोरी का स्थिर आकार निकालता है और मोड़ त्रिज्या, झोल, तनाव तथा पकड़ने के बल लौटाता है।"},
@@ -9324,6 +9335,7 @@
    "de": "Decodiert eine Phasenschiebe-Bildserie in einem Zug: wrapped → Entfaltung → (per Referenzsubtraktion) Höhe.",
    "hi": "phase-shift image series को एक साथ decode करता है: wrapped → unwrap → (reference घटाकर) height।"
   },
+  "3d/depth_complete": {"fp": "49516e4414de", "en": "Fill holes in a depth image (mm) with an uncertainty per pixel; judge sizes and grasps on flag == 0 (measured) only.", "ja": "深度画像(mm)の抜けを画素ごとの不確かさつきで埋める。寸法とつかむ判断は flag == 0(測った画素)だけで行う。", "zh": "填补深度图(mm)的空洞并逐像素给出不确定度;尺寸和抓取只用 flag == 0(实测像素)判断。", "tw": "填補深度圖(mm)的空洞並逐像素給出不確定度;尺寸和抓取只用 flag == 0(實測像素)判斷。", "ko": "깊이 영상(mm)의 구멍을 화소별 불확실도와 함께 메운다. 치수와 파지 판단은 flag == 0(측정한 화소)만으로 한다.", "de": "Füllt Löcher in einem Tiefenbild (mm) mit einer Unsicherheit je Pixel; Maße und Griffe nur nach flag == 0 (gemessen) beurteilen.", "hi": "depth image (mm) के छेद हर pixel की अनिश्चितता के साथ भरता है; माप और पकड़ का निर्णय केवल flag == 0 (मापे गए pixel) से करें।"},
   "3d/depth_from_focus": {
    "fp": "de745f5184a6",
    "en": "Estimate height/depth from differently focused images as the best-focus position at each pixel.",
@@ -18267,6 +18279,56 @@
    "de": "Lernt aus guten und schlechten Mustern, Teile nach ihren Merkmalen zu beurteilen, und nennt die bei neuen Teilen zu erwartenden Fehler.",
    "hi": "अच्छे और खराब नमूनों से सीखकर भागों को उनके गुणों से परखता है, और नए भागों पर अपेक्षित त्रुटियाँ भी बताता है।"
   },
+  "spc/good_shape_outline": {
+   "fp": "a93c4608772f",
+   "ja": "閉じた輪郭を、基準と 1 点ずつ対応する点に直す。点の数・始まりの点・向きがそろう。",
+   "en": "Bring a closed contour to points that correspond to those of a reference: same number, first point, direction.",
+   "zh": "把闭合轮廓变成与基准一一对应的点：点数、起点和方向都相同。",
+   "tw": "把閉合輪廓變成與基準一一對應的點：點數、起點和方向都相同。",
+   "ko": "닫힌 윤곽을 기준과 서로 대응하는 점으로 바꾼다: 점의 수, 첫 점, 방향이 같다.",
+   "de": "Bringt eine geschlossene Kontur auf Punkte, die denen einer Referenz entsprechen: gleiche Anzahl, gleicher erster Punkt, gleiche Richtung.",
+   "hi": "बंद रूपरेखा को ऐसे बिंदुओं में बदलता है जो संदर्भ के बिंदुओं से मेल खाते हैं: वही संख्या, वही पहला बिंदु, वही दिशा।"
+  },
+  "spc/good_shape_model": {
+   "fp": "bf995c6fc087",
+   "ja": "10 個以上の良品から、形がどうばらつくかを学ぶ(輪郭か点の組。点どうしが対応していること)。",
+   "en": "Learn how good parts vary in shape from 10 or more of them (outlines or point sets, the points in correspondence).",
+   "zh": "从 10 个以上的良品学习其形状如何变化（轮廓或点集，各点相互对应）。",
+   "tw": "從 10 個以上的良品學習其形狀如何變化（輪廓或點集，各點相互對應）。",
+   "ko": "10개 이상의 양품에서 모양이 어떻게 달라지는지 배운다(윤곽 또는 점 집합, 점끼리 대응).",
+   "de": "Lernt aus 10 oder mehr Gutteilen, wie ihre Form schwankt (Konturen oder Punktmengen, deren Punkte einander entsprechen).",
+   "hi": "10 या अधिक अच्छे पुर्ज़ों से सीखता है कि उनका आकार कैसे बदलता है (रूपरेखाएँ या बिंदु-समूह, जिनके बिंदु आपस में मेल खाते हैं)।"
+  },
+  "spc/good_shape_inspect": {
+   "fp": "d66886c9ebde",
+   "ja": "良品の形のばらつきに照らして形を検査する。ok・unsure・defect と、どこが・どれだけ、誤報の率がどこまで確かかを返す。",
+   "en": "Inspect a shape against how good parts vary: ok, unsure or defect, where, by how much, and how sure the rate is.",
+   "zh": "对照良品的形状变化检查一个形状：ok、unsure 或 defect，在哪里、差多少，以及误报率有多可靠。",
+   "tw": "對照良品的形狀變化檢查一個形狀：ok、unsure 或 defect，在哪裡、差多少，以及誤報率有多可靠。",
+   "ko": "양품의 모양 변화에 비추어 모양을 검사한다: ok, unsure, defect, 어디가 얼마나 다른지, 오경보율을 얼마나 믿을 수 있는지.",
+   "de": "Prüft eine Form gegen die Schwankung der Gutteile: ok, unsure oder defect, wo, um wie viel, und wie sicher die Fehlalarmrate ist.",
+   "hi": "अच्छे पुर्ज़ों के बदलाव के सामने एक आकार की जाँच करता है: ok, unsure या defect, कहाँ, कितना, और झूठी चेतावनी की दर कितनी भरोसेमंद है।"
+  },
+  "spc/good_shape_calibrate": {
+   "fp": "2f14d33df25b",
+   "ja": "模型作りに使っていない良品で誤報の率を測り、その良品も境を決める数に入れる。",
+   "en": "Measure the false-alarm rate on good parts the model was not made from, and let them count for the limits.",
+   "zh": "用未参与建模的良品测量误报率，并让它们计入判定界限。",
+   "tw": "用未參與建模的良品測量誤報率，並讓它們計入判定界限。",
+   "ko": "모델을 만들 때 쓰지 않은 양품으로 오경보율을 재고, 그 양품도 한계를 정하는 데 넣는다.",
+   "de": "Misst die Fehlalarmrate an Gutteilen, aus denen das Modell nicht gelernt hat, und lässt sie für die Grenzen mitzählen.",
+   "hi": "जिन अच्छे पुर्ज़ों से मॉडल नहीं बना, उन पर झूठी चेतावनी की दर नापता है और उन्हें सीमाओं की गिनती में जोड़ता है।"
+  },
+  "spc/good_shape_drift": {
+   "fp": "06c696ad9ea7",
+   "ja": "工程は変わったか。1 個ずつは通っても、最近の部品の束が良品より広くばらついているかを見る。",
+   "en": "Has the process changed? Whether a batch of recent parts varies more than the good parts did, though each may pass.",
+   "zh": "工艺变了吗？即使每个零件都能通过，也检查最近一批零件的变化是否比良品更大。",
+   "tw": "製程變了嗎？即使每個零件都能通過，也檢查最近一批零件的變化是否比良品更大。",
+   "ko": "공정이 달라졌는가? 부품 하나하나는 통과하더라도 최근 묶음이 양품보다 더 크게 달라지는지 본다.",
+   "de": "Hat sich der Prozess geändert? Ob eine Reihe neuer Teile stärker schwankt als die Gutteile, auch wenn jedes einzelne besteht.",
+   "hi": "क्या प्रक्रिया बदल गई है? हर पुर्ज़ा पास हो तब भी देखता है कि हाल का समूह अच्छे पुर्ज़ों से अधिक बदलता है या नहीं।"
+  },
   "spc/object_judge": {
    "fp": "e8eee180e0d3",
    "ja": ":func:`object_learn` が学んだ式で表の部品を判定する。良品、不良品、分からない、のどれか。",
@@ -25804,6 +25866,7 @@
    "de": "Dichte der Luft aus ihrer Temperatur (ideales Gas).",
    "hi": "तापमान से हवा का घनत्व (आदर्श गैस)।"
   },
+  "drive/duct_flow": {"fp": "cd690329434c", "en": "Flow rate and pressure drop of a liquid or gas flowing slowly along a duct or groove, from a picture or the outline of its cross-section (laminar).", "zh": "由截面的照片或轮廓求液体、气体在管道或沟槽中缓慢流动的流量和压降(层流)。", "tw": "由截面的照片或輪廓求液體、氣體在管道或溝槽中緩慢流動的流量和壓降(層流)。", "ko": "단면의 사진이나 윤곽으로부터 관이나 홈을 천천히 흐르는 액체·기체의 유량과 압력 강하를 구한다(층류).", "de": "Durchfluss und Druckabfall einer langsam strömenden Flüssigkeit oder eines Gases in einem Kanal oder einer Nut, aus Bild oder Umriss des Querschnitts (laminar).", "hi": "अनुप्रस्थ काट के चित्र या रूपरेखा से नली या खाँचे में धीरे बहते द्रव या गैस का बहाव और दाब-गिरावट निकालता है (laminar)।"},
   "drive/tank_drain": {
    "fp": "d3612c8e6778",
    "en": "Level and outflow over time of a vessel draining through a hole in its bottom (Torricelli).",
@@ -33602,6 +33665,46 @@
    "ko": "후보 보드 자세 중 추가하면 캘리브레이션 불확도(영상 전체 평균)를 가장 줄이는 1장을 추천한다(``table``).",
    "de": "Empfiehlt unter den Kandidatenposen des Bretts die eine Aufnahme, die die Kalibrierunsicherheit (Mittel über das Bild) am stärksten senkt (``table``).",
    "hi": "candidate board poses में से वह एक view सुझाता है जो जोड़ने पर calibration uncertainty (पूरी image का औसत) को सबसे अधिक घटाए (``table``)।"
+  },
+  "calib/rs_distort": {
+   "fp": "7bc30f2b58c4",
+   "en": "Make the picture a rolling-shutter camera would take of a moving scene, to test a correction with.",
+   "zh": "生成卷帘快门相机拍摄运动场景时会得到的图像,用来检验校正。",
+   "tw": "產生滾動快門相機拍攝運動場景時會得到的影像,用來檢驗校正。",
+   "ko": "움직이는 장면을 롤링 셔터 카메라로 찍으면 나올 영상을 만들어 보정을 시험한다.",
+   "de": "Erzeugt das Bild, das eine Rolling-Shutter-Kamera von einer bewegten Szene aufnehmen würde, um eine Korrektur zu prüfen.",
+   "hi": "चलते दृश्य की वह तस्वीर बनाता है जो रोलिंग शटर कैमरा लेता, ताकि सुधार को जाँचा जा सके।",
+   "ja": "動く場面をローリングシャッターのカメラで撮った時の絵を作る。補正を試すために使う。"
+  },
+  "calib/rs_correct": {
+   "fp": "10debcbfded4",
+   "en": "Take the distortion of a rolling shutter out of a picture of a moving part, and say how far off a wrong speed would leave it.",
+   "zh": "消除运动零件图像中卷帘快门造成的畸变,并给出速度有误时会残留多少偏差。",
+   "tw": "消除運動零件影像中滾動快門造成的變形,並給出速度有誤時會殘留多少偏差。",
+   "ko": "움직이는 부품 영상에서 롤링 셔터 왜곡을 없애고, 속도가 틀렸을 때 얼마나 어긋나는지 알려 준다.",
+   "de": "Entfernt die Rolling-Shutter-Verzerrung aus dem Bild eines bewegten Teils und sagt, wie weit eine falsche Geschwindigkeit danebenläge.",
+   "hi": "चलते पुर्ज़े की तस्वीर से रोलिंग शटर की विकृति हटाता है और बताता है कि ग़लत गति से कितनी चूक रह जाएगी।",
+   "ja": "動く部品の絵からローリングシャッターの歪みを取り除き、速さが違っていたら何画素ずれるかも返す。"
+  },
+  "calib/rs_estimate_motion": {
+   "fp": "70f4d42a87d4",
+   "en": "Measure the speed of a scene from two rolling-shutter pictures, with its standard deviation.",
+   "zh": "由两幅卷帘快门图像测量场景的速度,并给出标准差。",
+   "tw": "由兩張滾動快門影像測量場景的速度,並給出標準差。",
+   "ko": "롤링 셔터 영상 두 장에서 장면의 속도를 표준편차와 함께 측정한다.",
+   "de": "Misst die Geschwindigkeit einer Szene aus zwei Rolling-Shutter-Bildern, mit Standardabweichung.",
+   "hi": "रोलिंग शटर की दो तस्वीरों से दृश्य की गति मानक विचलन सहित मापता है।",
+   "ja": "ローリングシャッターの絵 2 枚から場面の動く速さを測り、標準偏差をつけて返す。"
+  },
+  "calib/rs_estimate_from_line": {
+   "fp": "a1259b366f9f",
+   "en": "Read a vibration, or the sideways speed, from one edge that is straight in the scene and wavy or slanted in the picture.",
+   "zh": "由一条实际笔直、在图像中却弯曲或倾斜的边缘,读出振动或横向速度。",
+   "tw": "由一條實際筆直、在影像中卻彎曲或傾斜的邊緣,讀出振動或橫向速度。",
+   "ko": "실제로는 곧지만 영상에서 물결치거나 기울어진 모서리 하나로 진동이나 가로 방향 속도를 읽는다.",
+   "de": "Liest eine Schwingung oder die seitliche Geschwindigkeit aus einer Kante, die in der Szene gerade und im Bild wellig oder schräg ist.",
+   "hi": "दृश्य में सीधे पर तस्वीर में लहरदार या तिरछे एक किनारे से कंपन या बग़ल की गति पढ़ता है।",
+   "ja": "実物はまっすぐなのに絵では波打つ、または傾いた縁 1 本から、振動か横方向の速さを読む。"
   },
   "optics/laser_line_center_centroid": {
    "fp": "ca3f6cfc3541",

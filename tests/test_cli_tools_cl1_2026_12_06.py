@@ -312,7 +312,7 @@ def test_shared_output_writer_uses_umask_for_new_files_and_keeps_existing_mode(t
     assert stat.S_IMODE(old_path.stat().st_mode) == 0o751
 
 
-def test_report_outputs_and_nan_report_failure_are_atomic(tmp_path):
+def test_report_outputs_and_nan_report_failure_are_atomic(tmp_path, monkeypatch):
     path = tmp_path / "result.json"
     path.write_bytes(b"ORIGINAL")
     save_json({"value": 3}, "table", path)
@@ -326,7 +326,13 @@ def test_report_outputs_and_nan_report_failure_are_atomic(tmp_path):
     np.save(folder / "one.npy", np.zeros((4, 4)))
     report_path = folder / "report.jsonl"
     report_path.write_bytes(b"ORIGINAL")
-    with pytest.raises(ValueError):
+    import fullseye.jsonio
+
+    def refuse(items, *, readable=False):
+        raise ValueError("a value that cannot be written")
+
+    monkeypatch.setattr(fullseye.jsonio, "to_json_lines", refuse)    # NaN and own "$nonfinite" keys can be written since 1.3.9
+    with pytest.raises(ValueError, match="cannot be written"):
         inspect_batch(folder, measure=lambda image: {"bad": np.nan}, report_path=report_path)
     assert report_path.read_bytes() == b"ORIGINAL"
     assert not list(folder.glob(".fullseye-write-*"))

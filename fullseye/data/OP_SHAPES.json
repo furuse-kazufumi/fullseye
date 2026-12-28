@@ -40,8 +40,8 @@
       ],
       "shape": "join",
       "derived_from": {
-        "direct_edges": 555,
-        "join_edges": 81,
+        "direct_edges": 556,
+        "join_edges": 82,
         "reduce_edges": 0
       },
       "currently_composable": true,
@@ -1087,8 +1087,8 @@
       ],
       "shape": "join",
       "derived_from": {
-        "direct_edges": 555,
-        "join_edges": 81,
+        "direct_edges": 556,
+        "join_edges": 82,
         "reduce_edges": 0
       },
       "currently_composable": true,

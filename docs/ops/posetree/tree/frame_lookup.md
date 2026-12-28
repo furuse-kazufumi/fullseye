@@ -8,7 +8,7 @@ gpu: なし
 examples: [robot_frames_error]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.8  # fullseye lib version this note was generated for
+version: 1.3.9  # fullseye lib version this note was generated for
 ---
 
 # frame_lookup — POSETREE `tree` op
@@ -23,6 +23,7 @@ version: 1.3.8  # fullseye lib version this note was generated for
 
 ``time`` [秒]: 道に動く座標がある時は必ず言う。時刻の間は、木の ``root`` に近い方の座標から見て、位置は直線、
 回転は球面で補間する。範囲の外は断る(推し量らない)。
+保存した木の表も可。 / Accepts trees restored by ``load_json``.
 
 返り値は :func:`frame_pose` と同じ辞書(そのまま別の木に入れられる)に、次を足した物:
 

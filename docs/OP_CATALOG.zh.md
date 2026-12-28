@@ -15,7 +15,7 @@ Fullseye 是一个可解释的经典/几何视觉 Physical-AI 工具包。本台
 
 _Worked examples 的标题与说明只有日文。本版不假装已翻译，只按 id 列出每个示例、它调用的 op(取自 op 笔记中的示例链接；最多 12 个，其余只给个数)以及运行它的命令。说明见日文版目录 `OP_CATALOG.md`。_
 
-### 2-D 图像/信号/几何(525 例)
+### 2-D 图像/信号/几何(528 例)
 
 **workflow**
 - `show_in_windows` — op: `median`, `otsu`, `show_image` `py -3.11 examples/show_in_windows.py`
@@ -33,6 +33,8 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 - `precision_union_volume` — op:(没有 op 笔记链接到此例) `py -3.11 examples/precision_union_volume.py`
 - `quickstart` — op: `bilateral`, `blob_count`, `contours_to_region`, `edges_sub_pix`, `gaussian`, `median`, `otsu`, `remove_small`, `select_contours` `py -3.11 examples/quickstart.py`
 - `find_ops_by_meaning` — op: `cv_median`, `cv_nlmeans`, `edges_image`, `gray_opening_rect`, `hx_detect_edge_segments`, `median`, `median_image`, `otsu`, `ph_total_variation_flow`, `prewitt_mag`, `remove_noise_region`, `roberts`(另有 16 个) `py -3.11 examples/find_ops_by_meaning.py`
+- `good_shape_from_pictures` — op: `good_shape_inspect`, `good_shape_model`, `good_shape_outline`, `threshold_sub_pix` `py -3.11 examples/good_shape_from_pictures.py`
+- `good_shape_drift` — op: `good_shape_drift`, `good_shape_model` `py -3.11 examples/good_shape_drift.py`
 - `learn_good_bad` — op: `object_judge`, `object_learn`, `object_table` `py -3.11 examples/learn_good_bad.py`
 - `mt_good_bad` — op: `mt_distance`, `mt_optimize`, `object_table`, `select_rows` `py -3.11 examples/mt_good_bad.py`
 - `object_table_select` — op: `blob_label`, `fill_holes`, `object_select`, `object_suggest`, `object_table`, `otsu` `py -3.11 examples/object_table_select.py`
@@ -306,6 +308,7 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 - `poc_one_stroke_epicycles` — op: `contour_epicycle_chain`, `contour_fourier_complex`, `contour_fourier_truncation_energy`, `contours_to_gcode`, `gcode_time_estimate`, `mst_length`, `stipple_energy`, `stipple_points_from_image`, `stroke_resample_closed`, `stroke_tone_error`, `stroke_tour_closed` `py -3.11 examples/poc_one_stroke_epicycles.py`
 - `poc_geodetic_benchmarks_real` — op: `dem_datum_shift_3param`, `dem_ecef_to_geodetic`, `dem_enu_from_geodetic`, `dem_geodetic_from_enu`, `dem_geodetic_to_ecef`, `dem_geoid_height`, `dem_height_frame_convert`, `dem_height_frame_residual` `py -3.11 examples/poc_geodetic_benchmarks_real.py`
 - `poc_em_branch_territory` — op: `identity`, `points_activity_video`, `skeleton` `py -3.11 examples/poc_em_branch_territory.py`
+- `duct_flow_wear` — op: `duct_flow`, `threshold_sub_pix` `py -3.11 examples/duct_flow_wear.py`
 
 **measurement**
 - `optics_four_f_processor` — op: `four_f_filter`, `fourier_plane_filter`, `highpass`, `identity`, `lowpass` `py -3.11 examples/optics_four_f_processor.py`
@@ -640,7 +643,7 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 **space**
 - `poc_star_tracker` — op:(没有 op 笔记链接到此例) `py -3.11 examples/poc_star_tracker.py`
 
-### 3-D 点云/体数据/曲面(132 例)
+### 3-D 点云/体数据/曲面(135 例)
 
 **registration**
 - `cad_to_scan` — op:(没有 op 笔记链接到此例) `py -3.11 examples_3d/cad_to_scan.py`
@@ -674,6 +677,9 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 - `oriented_bounding_box` — op: `fit_box3`, `smallest_box3`, `smallest_box3_axis` `py -3.11 examples_3d/oriented_bounding_box.py`
 - `hull_bounds` — op: `aabb`, `convex_hull`, `mesh_volume`, `min_enclosing_sphere`, `obb` `py -3.11 examples_3d/hull_bounds.py`
 - `convex_hull_gap_clearance` — op: `convex_hull_gap`, `distance_segment_segment`, `hausdorff_distance`, `radius_outlier_removal` `py -3.11 examples_3d/convex_hull_gap_clearance.py`
+- `label_flatten_inspect` — op: `cylinder_flatten`, `cylinder_from_edges`, `cylinder_stitch` `py -3.11 examples_3d/label_flatten_inspect.py`
+- `cup_label_and_depth_holes` — op: `cone_flatten`, `depth_complete`, `surface_from_edges` `py -3.11 examples_3d/cup_label_and_depth_holes.py`
+- `unfold_inspect` — op: `mesh_cut_open`, `mesh_unfold`, `mesh_unfold_length`, `mesh_unfold_raster`, `mesh_unfold_to_3d`, `mesh_unfold_to_flat` `py -3.11 examples_3d/unfold_inspect.py`
 - `cad_stress_photo` — op: `cad_compare_photo`, `cad_read_step`, `cad_solve_stress` `py -3.11 examples_3d/cad_stress_photo.py`
 - `gear_metrology` — op: `box_sdf`, `grid_coords`, `sdf_intersect`, `sdf_union`, `sphere_sdf` `py -3.11 examples_3d/gear_metrology.py`
 - `merge_scans_and_find_dent` — op: `cloud_features`, `cloud_make`, `cloud_merge`, `cloud_points`, `cloud_select`, `cloud_select_in`, `cloud_select_near`, `cloud_take` `py -3.11 examples_3d/merge_scans_and_find_dent.py`
@@ -901,9 +907,9 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 
 ## Operators by family(族 → 类别，全部 op)
 
-_共 4036 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`(笔记 = `docs/ops/<族>/<类别>/<op>.md`)。台账族的 op 用 `fs.ledger.<op>` 调用。_
+_共 4058 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`(笔记 = `docs/ops/<族>/<类别>/<op>.md`)。台账族的 op 用 `fs.ledger.<op>` 调用。_
 
-族一览: **2d** 964 · **3d** 411 · **fit** 4 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 56 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 786 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 29 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
+族一览: **2d** 964 · **3d** 423 · **fit** 4 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 787 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
 
 ### 2d (964 ops / 49 categories)
 
@@ -1026,7 +1032,7 @@ _共 4036 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `sk_find_contours` `image → contour` GPU: 无 — 等高线提取(marching squares)。在灰度图像上追踪与指定阶层值相交的曲线,并以子像素精度的轮廓坐标序列集合的形式返回 —— 与二值轮廓提取不同之处在于,它不仅能处理二值图像的外周,还能处理连续值的等高线。 · 示例: `gallery2d_bridge`, `gallery2d_contour_measure`, `poc_cloth_towel_corners_synth`
 - `smooth_contours` (halcon: `smooth_contours_xld`) `contour → contour` GPU: 无 — 使用移动平均平滑 XLD 轮廓。相当于 HALCON 的 ``smooth_contours_xld``（Smooth an XLD contour.）。 · 示例: `gallery2d_contour_measure`
 - `smooth_contours_xld` (halcon: `smooth_contours_xld`) `contour → contour` GPU: 无 — 以移动平均(窗宽 ``2*(1+3*a)+1``)平滑轮廓的坐标序列。使轮廓的锯齿(由像素边界产生的锯齿状)变得平滑。相当于 HALCON 的 ``smooth_contours_xld``(Smooth an XLD contour.)。 · 示例: `gallery2d_contour_measure`
-- `threshold_sub_pix` (halcon: `threshold_sub_pix`) `image → contour` GPU: 无 — 用行进方块法（marching squares，``skimage.measure.find_contours``）提取水平交叉（等值线）。以子像素精度返回穿过指定灰阶等级（``0.2+0.5*a``）位置的轮廓。相当于 HALCON 的 ``threshold_sub_pix``（Extract level crossings from an image with subpixel accuracy.）。 · 示例: `fit_circle_xld_bore`, `gallery2d_contour_measure`, `mcp_task_score`, `poc_peg_insertion_tactile`, `poc_screw_thread_metrology`, `select_contours_and_lines`
+- `threshold_sub_pix` (halcon: `threshold_sub_pix`) `image → contour` GPU: 无 — 用行进方块法（marching squares，``skimage.measure.find_contours``）提取水平交叉（等值线）。以子像素精度返回穿过指定灰阶等级（``0.2+0.5*a``）位置的轮廓。相当于 HALCON 的 ``threshold_sub_pix``（Extract level crossings from an image with subpixel accuracy.）。 · 示例: `duct_flow_wear`, `fit_circle_xld_bore`, `gallery2d_contour_measure`, `good_shape_from_pictures`, `mcp_task_score`, `poc_peg_insertion_tactile`, `poc_screw_thread_metrology`, `select_contours_and_lines`
 - `zero_crossing_sub_pix` (halcon: `zero_crossing_sub_pix`) `image → contour` GPU: 无 — 用 ``find_contours`` 将 LoG（内含高斯平滑的拉普拉斯，sigma 为 ``0.5+2*a``）的过零点提取为具有子像素精度的轮廓。是区域版 ``zero_crossing``（像素级分辨率）的子像素精度版本。相当于 HALCON 的 ``zero_crossing_sub_pix``（Extract zero crossings from an image with subpixel accuracy.）。 · 示例: `gallery2d_contour_measure`
 
 #### 2d / decomposition (7)
@@ -1971,7 +1977,7 @@ _共 4036 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `xg_orientation` (halcon: `orientation_points_xld`) `contour → feature` GPU: 无 — 主轴方向 [度],折叠到 [0,180) 并除以 180。 · 示例: `gallery2d_geometry`
 - `xg_regress_contours` `contour → feature` GPU: 无 — 全最小二乘直线残差 RMS = sqrt(协方差较小的特征值)。 · 示例: `gallery2d_geometry`, `poc_screw_thread_metrology`
 
-### 3d (411 ops / 71 categories)
+### 3d (423 ops / 72 categories)
 
 点云、体数据、网格与深度的 op(`ops3d.OPS3D`)。作为函数调用。
 
@@ -2044,10 +2050,15 @@ _共 4036 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `frenet_frame` `points → frame` GPU: 无 — 各点的 Frenet 标架(切线 T,主法线 N,副法线 B)。→ (T, N, B),各为 (Npts,3) 单位向量。 · 示例: `space_curve`, `torus_knot_curve`
 - `resample_uniform` `points → points` GPU: 无 — 按弧长等间隔重采样为 n 点(线性插值)。→ (n,3)。 · 示例: `bspline_freeform`
 
-#### 3d / curvilinear (3)
+#### 3d / curvilinear (8)
+- `cone_flatten` `image2d → table` GPU: 无 — 将照片中圆锥(杯子、漏斗)上的标签展开成无伸缩的扇形平面图。 · 示例: `cup_label_and_depth_holes`
+- `cylinder_flatten` `image2d → table` GPU: 无 — 将照片中圆柱上的标签展开成平面图,每个像素对应的毫米数一致。 · 示例: `label_flatten_inspect`
+- `cylinder_from_edges` `无输入 → table` GPU: 无 — 根据照片中圆柱(罐、瓶、筒)的左右轮廓边,求出其轴线的位置和方向。 · 示例: `label_flatten_inspect`
+- `cylinder_stitch` `table → table` GPU: 无 — 将在转台上旋转拍摄的圆柱平面图拼接成一整圈,并以像素测量重叠处的错位。 · 示例: `label_flatten_inspect`
 - `cylinder_unwrap` `voxel → voxel` GPU: 有(许可列表) — 把体素的圆柱面展开为 (height×θ×r)(圆柱零件/管道的内外壁检测)。轴 = z(D 轴)。 · 示例: `curvilinear_proj`
 - `fit_zernike` `image2d → table` GPU: 无 — 圆盘图像 → Zernike 系数(光学/波前计量的**极坐标曲面拟合**)。返回 {(n,m): coef}。 · 示例: `curvilinear_proj`
 - `polar_unwrap` `image2d → image2d` GPU: 无 — 把图像的圆环/圆盘展开为 (θ×r) 矩形(工业:标签/环/回转体检测)。 · 示例: `curvilinear_proj`
+- `surface_from_edges` `无输入 → table` GPU: 无 — 根据照片中的左右轮廓边和圆形口沿,判断是圆柱还是圆锥(杯子),并求出轴线和半角。 · 示例: `cup_label_and_depth_holes`
 
 #### 3d / deform (4)
 - `register_cpd_rigid` `points × points → pose` GPU: 无 — 用 Coherent Point Drift(CPD)刚体版以 EM 估计旋转+平移。 · 示例: `motion_scene`
@@ -2055,8 +2066,9 @@ _共 4036 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `tps_fit` `points × points → deformation` GPU: 无 — 由控制点对应拟合 3D Thin-Plate-Spline。 · 示例: `nonrigid_deform`
 - `tps_warp` `deformation × points → points` GPU: 无 — 把 ``tps_fit`` 拟合的薄板样条(TPS)变形施加到点群上。 · 示例: `nonrigid_deform`
 
-#### 3d / depth_denoise (3)
+#### 3d / depth_denoise (4)
 - `bilateral_filter_depth` `depth → depth` GPU: 有(许可列表) — 深度图像的双边滤波(保边去噪)。→ float64 (H,W)。 · 示例: `depth_denoise`
+- `depth_complete` `depth → table` GPU: 无 — 填补深度图(mm)的空洞并逐像素给出不确定度;尺寸和抓取只用 flag == 0(实测像素)判断。 · 示例: `cup_label_and_depth_holes`
 - `fill_holes` `depth → depth` GPU: 无 — 用调和(拉普拉斯)松弛由邻近有效像素插补无效像素(空洞)。→ float64 (H,W)。 · 示例: `depth_denoise`
 - `joint_bilateral` `depth × image2d → depth` GPU: 有(许可列表) — joint / cross bilateral:被平滑的是 depth,而 range 权重由 guide 的差值给出。→ float64 (H,W)。 · 示例: `sensor_seg`
 
@@ -2220,6 +2232,14 @@ _共 4036 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `taubin_smooth` `mesh → mesh` GPU: 无 — Taubin λ|μ 滤波的**非收缩**平滑。→ (verts, faces)。 · 示例: `mesh_smooth`
 - `vertex_curvature` `mesh → curvature` GPU: 无 — 三角网格各顶点的**平均曲率大小**(mean curvature magnitude)。→ (N,)。 · 示例: `dl_mesh_curvature`, `mesh_props`, `minimal_surfaces`
 - `vertex_normals` `mesh → normals` GPU: 无 — 三角网格的**顶点法线**(按面积加权聚合的单位法线)。→ (N,3)。 · 示例: `mesh_props`
+
+#### 3d / mesh_unfold (6)
+- `mesh_cut_open` `mesh → mesh` GPU: 无 — 把筒形网格(罐、管、杯)从一端边缘剪到另一端,使其可以展平。 · 示例: `unfold_inspect`
+- `mesh_unfold` `mesh → table` GPU: 无 — 把曲面网格以尽量小的拉伸展平,并返回何处拉伸了多少。 · 示例: `unfold_inspect`
+- `mesh_unfold_length` `table × keypoints → table` GPU: 无 — 在展平图上画的线(划痕、裂纹、焊缝)在零件上的真实长度,已去除拉伸的影响。 · 示例: `unfold_inspect`
+- `mesh_unfold_raster` `table → table` GPU: 无 — 把展平的曲面变成图像,每个像素附带零件上的位置和真实面积(供二维检测使用)。 · 示例: `unfold_inspect`
+- `mesh_unfold_to_3d` `table × keypoints → table` GPU: 无 — 把在展平图上找到的位置(划痕、缺口)变回零件上的三维位置。 · 示例: `unfold_inspect`
+- `mesh_unfold_to_flat` `table × points → table` GPU: 无 — 把零件上的三维点(焊缝、孔、标记)映射到展平图上的位置。 · 示例: `unfold_inspect`
 
 #### 3d / metrics (8)
 - `chamfer_distance` `points × points → measurement` GPU: 无 — 对称 Chamfer 距离 = 0.5*(mean_a min_b + mean_b min_a)。→ scalar。越小越吻合。 · 示例: `itokawa_pose_canonical`, `itokawa_shape_match`, `mesh_lod_download`, `metrics_eval`, `poisson_surface_recon`
@@ -3606,7 +3626,7 @@ _共 4036 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 #### flyvision / tuning (1)
 - `fly_dsi` `signal → table` GPU: 无 — 由方向调谐响应求方向选择性指数与偏好方向。 · 示例: `poc_fly_vision`
 
-### spc (56 ops / 14 categories)
+### spc (61 ops / 15 categories)
 
 #### spc / anomaly_eval (7)
 - `anomaly_image_auroc` `signal × signal → table` GPU: 无 — 由每张图像的异常分数与良/不良标签计算图像级 AUROC(``table``)。 · 示例: `anomaly_eval_metrics`, `poc_ai_built_inspection_scored`, `poc_good_sample_variation_model`, `poc_patch_anomaly`
@@ -3638,6 +3658,13 @@ _共 4036 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `drift_audit_check` `any → table` GPU: 无 — 检查 ``drift_monitor`` 的记录中是否有被更改、遗漏、添加或调换的行。 · 示例: `poc_thermal_drift_metrology`
 - `drift_baseline` `table × scalar → table` GPU: 无 — 把一段被认可为良好的检查期间学习为 ``drift_monitor`` 的基线。 · 示例: `poc_thermal_drift_metrology`
 - `drift_monitor` `table × table → table` GPU: 无 — 对照基线监视阈值固定的在线检查:是否漂移、从何时开始、漂移的是哪个量。 · 示例: `poc_thermal_drift_metrology`
+
+#### spc / good_shape (5)
+- `good_shape_calibrate` `table × any → table` GPU: 无 — 用未参与建模的良品测量误报率，并让它们计入判定界限。
+- `good_shape_drift` `table × any → table` GPU: 无 — 工艺变了吗？即使每个零件都能通过，也检查最近一批零件的变化是否比良品更大。 · 示例: `good_shape_drift`
+- `good_shape_inspect` `table × pairs → table` GPU: 无 — 对照良品的形状变化检查一个形状：ok、unsure 或 defect，在哪里、差多少，以及误报率有多可靠。 · 示例: `good_shape_from_pictures`
+- `good_shape_model` `any → table` GPU: 无 — 从 10 个以上的良品学习其形状如何变化（轮廓或点集，各点相互对应）。 · 示例: `good_shape_drift`, `good_shape_from_pictures`
+- `good_shape_outline` `any → pairs` GPU: 无 — 把闭合轮廓变成与基准一一对应的点：点数、起点和方向都相同。 · 示例: `good_shape_from_pictures`
 
 #### spc / learn (2)
 - `object_judge` `table × table → table` GPU: 无 — 用 :func:`object_learn` 学到的方法判定表中的零件：良品、不良品或无法判断。 · 示例: `learn_good_bad`
@@ -3786,7 +3813,7 @@ _共 4036 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 #### vx / suppress (1)
 - `vx_nonmax_suppression` `image2d → image2d` GPU: 无 — 非极大值抑制(3.39 节)。像素 (x, y) 仅当在窗口内**对前面的邻居(上方各行以及同一行左侧)≥、对后面的邻居 >** 时才保留(REQ-0337)。平坦峰顶只保留 1 个像素正是由于这种不对称。*mask* 的非零像素不参与比较，原样保留 (也不用于其他像素的比较，REQ-0336)。被抑制的像素在 U8 时为 0，S16 时为 INT16_MIN(REQ-0335)。超出窗口的邻居不比较。 · 示例: `gallery_openvx_spec_values`
 
-### drive (786 ops / 61 categories)
+### drive (787 ops / 62 categories)
 
 名字是驾驶，内容却是**物理仿真与机器人 PoC 的台账**: 除驾驶(赛道、交通、决策、CARLA / CommonRoad)外，触觉(tac*)、peg-in-hole(peg*)、抛光(polish)、磨削(grind)、切削(cutting)、粉体(granular / scoop)、粉末 X 射线衍射(pxrd)、球类(ball / puck)等作为类别共存其中。请按类别名查找。
 
@@ -4044,6 +4071,9 @@ _共 4036 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `dose_cv_from_sizes` `any × scalar × scalar → table` GPU: 无 — 由实测粒径求 1 剂含量的 CV(仅考虑颗粒数的涨落，Poisson)及其偏差与区间。 · 示例: `poc_dose_uniformity_from_grinding`
 - `dose_cv_lognormal` `scalar × scalar × scalar × scalar → table` GPU: 无 — 从粒径呈对数正态分布的粉体中取 1 剂(药物 ``dose_mg``)时含量的 CV(仅考虑颗粒数的涨落)。 · 示例: `poc_dose_uniformity_from_grinding`
 - `grind_time_for_dose_cv` `signal × signal × scalar × scalar → table` GPU: 无 — 对矩径 D63 随时间的变化拟合粉碎定律，反算含量 CV 降到目标值所需的粉碎时间。 · 示例: `poc_dose_uniformity_from_grinding`
+
+#### drive / duct_flow (1)
+- `duct_flow` `mask × scalar → table` GPU: 无 — 由截面的照片或轮廓求液体、气体在管道或沟槽中缓慢流动的流量和压降(层流)。 · 示例: `duct_flow_wear`
 
 #### drive / env (16)
 - `beta_from_mor` `scalar → scalar` GPU: 无 — 能见度 → 消光系数 β = −ln(contrast)/能见度(:func:`mor_from_beta` 的逆)。 · 示例: `poc_driving_weather`
@@ -5277,7 +5307,7 @@ _共 4036 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `register_mi` `image2d × image2d → table` GPU: 无 — 用使(归一化)互信息最大的刚体 / 相似 / 仿射变换将 moving 对齐到 fixed。→ table(``kind="registration"``)。 · 示例: `poc_multimodal_mi_registration`
 - `registration_to_flow2d` `table → flow2d` GPU: 无 — 从配准结果表中取出形变场 ``flow2d``((2,H,W) 的 ``(dy, dx)``)。→ flow2d。 · 示例: `poc_sheet_deformation_ffd`
 
-### calib (29 ops / 7 categories)
+### calib (33 ops / 8 categories)
 
 #### calib / calib_truth (3)
 - `calibration_error_map` `table → table` GPU: 无 — 比较真实的 K、畸变与估计值,返回图像中重投影误差(px)与 3D 误差(mm)较大位置的分布图(``table``)。 · 示例: `poc_calibration_truth_map`
@@ -5313,6 +5343,12 @@ _共 4036 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `project_3d_point` (halcon: `project_3d_point`) `points → keypoints` GPU: 无 — 将 3D 点透视投影到相机，返回像素 (row, col)(project_3d_point)。
 - `project_hom_point_hom_mat3d` (halcon: `project_hom_point_hom_mat3d`) `matrix → keypoints` GPU: 无 — 用 3x4/4x4 投影矩阵投影齐次 3D 点 (4,)，返回像素 (row, col)(project_hom_point_hom_mat3d)。
 - `project_point_hom_mat3d` (halcon: `project_point_hom_mat3d`) `points → keypoints` GPU: 无 — 用 4x4 或 3x4 投影矩阵 P=K[R|t] 投影 3D 点，返回像素 (row, col)(project_point_hom_mat3d)。
+
+#### calib / rolling_shutter (4)
+- `rs_correct` `image2d × table → table` GPU: 无 — 消除运动零件图像中卷帘快门造成的畸变,并给出速度有误时会残留多少偏差。
+- `rs_distort` `image2d × table → image2d` GPU: 无 — 生成卷帘快门相机拍摄运动场景时会得到的图像,用来检验校正。
+- `rs_estimate_from_line` `keypoints → table` GPU: 无 — 由一条实际笔直、在图像中却弯曲或倾斜的边缘,读出振动或横向速度。
+- `rs_estimate_motion` `image2d × image2d → table` GPU: 无 — 由两幅卷帘快门图像测量场景的速度,并给出标准差。
 
 #### calib / target (6)
 - `caltab_points` (halcon: `caltab_points`) `无输入 → keypoints` GPU: 无 — 以 (y, x) 返回标定板的理想标记坐标(世界坐标, mm; 原点=第一个标记)(caltab_points)。

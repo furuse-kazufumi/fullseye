@@ -61,15 +61,15 @@
     "reason": "docs/op_knob.json measured no output effect"
   },
   "execution_summary": {
-    "executable": 3801,
+    "executable": 3819,
     "reasons": {
-      "python_signature": 2836,
+      "python_signature": 2854,
       "registry": 964
     },
     "not_executable_reasons": {
       "generic_algorithm_layer_run_by_api.run_algo": 3,
       "python_signature_has_fewer_inputs_than_graph": 1,
-      "unknown_input_or_output_sort": 229
+      "unknown_input_or_output_sort": 233
     }
   },
   "sources": {
@@ -415,9 +415,9 @@
   },
   "counts": {
     "nodes": 106,
-    "edges": 4034,
-    "conversion_pairs": 446,
-    "conversion_edge_incidence": 2744
+    "edges": 4056,
+    "conversion_pairs": 447,
+    "conversion_edge_incidence": 2763
   },
   "nodes": [
     {
@@ -656,7 +656,7 @@
       "container": "dense_array",
       "size_hint": "input-dependent",
       "produced_by": 24,
-      "consumed_by": 52,
+      "consumed_by": 53,
       "generator": true,
       "type_check": true,
       "choose_when": "undocumented",
@@ -842,8 +842,8 @@
       "sort": "image",
       "container": "dense_array",
       "size_hint": "input-dependent",
-      "produced_by": 741,
-      "consumed_by": 1133,
+      "produced_by": 742,
+      "consumed_by": 1139,
       "generator": true,
       "type_check": true,
       "choose_when": "undocumented",
@@ -876,7 +876,7 @@
       "container": "sparse_set",
       "size_hint": "input-dependent",
       "produced_by": 26,
-      "consumed_by": 35,
+      "consumed_by": 38,
       "generator": true,
       "type_check": true,
       "choose_when": "undocumented",
@@ -985,8 +985,8 @@
       "sort": "mesh",
       "container": "structured_value",
       "size_hint": "input-dependent",
-      "produced_by": 26,
-      "consumed_by": 57,
+      "produced_by": 27,
+      "consumed_by": 59,
       "generator": true,
       "type_check": true,
       "choose_when": "undocumented",
@@ -1040,8 +1040,8 @@
       "sort": "pairs",
       "container": "structured_value",
       "size_hint": "input-dependent",
-      "produced_by": 85,
-      "consumed_by": 72,
+      "produced_by": 86,
+      "consumed_by": 73,
       "generator": false,
       "type_check": true,
       "choose_when": "undocumented",
@@ -1074,7 +1074,7 @@
       "container": "sparse_set",
       "size_hint": "input-dependent",
       "produced_by": 87,
-      "consumed_by": 329,
+      "consumed_by": 330,
       "generator": true,
       "type_check": true,
       "choose_when": "undocumented",
@@ -1184,7 +1184,7 @@
       "container": "sparse_set",
       "size_hint": "input-dependent",
       "produced_by": 197,
-      "consumed_by": 179,
+      "consumed_by": 180,
       "generator": true,
       "type_check": true,
       "choose_when": "undocumented",
@@ -1294,7 +1294,7 @@
       "container": "scalar",
       "size_hint": "input-dependent",
       "produced_by": 93,
-      "consumed_by": 444,
+      "consumed_by": 445,
       "generator": false,
       "type_check": true,
       "choose_when": "undocumented",
@@ -1480,8 +1480,8 @@
       "sort": "table",
       "container": "sequence",
       "size_hint": "input-dependent",
-      "produced_by": 1424,
-      "consumed_by": 686,
+      "produced_by": 1443,
+      "consumed_by": 696,
       "generator": true,
       "type_check": true,
       "choose_when": "undocumented",
@@ -1525,7 +1525,7 @@
       "container": "structured_value",
       "size_hint": "input-dependent",
       "produced_by": 107,
-      "consumed_by": 200,
+      "consumed_by": 204,
       "generator": false,
       "type_check": false,
       "choose_when": "undocumented",
@@ -12917,6 +12917,1154 @@
             "inputs": [
               "have:voxel"
             ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
+      "bundle_semantics": "unknown",
+      "source_ref": "S00001"
+    },
+    {
+      "op": "cylinder_from_edges",
+      "inputs": [],
+      "output": "table",
+      "category": "3d",
+      "family": null,
+      "family_candidate": "edge_detection",
+      "family_candidate_source": "heuristic_regex",
+      "type_semantics": "source",
+      "consumes_input": false,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00001"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00001"
+        }
+      ],
+      "runtime_target": {
+        "module": "labelflatten",
+        "callable": "cylinder_from_edges"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "labelflatten",
+        "callable": "cylinder_from_edges",
+        "isolation": "worker",
+        "ledger_module": "ops3d",
+        "ledger_table": "OPS3D",
+        "key": "cylinder_from_edges",
+        "data_names": [],
+        "literal_inputs": [],
+        "array_params": []
+      },
+      "parameter_schema": [
+        {
+          "name": "edge_lines",
+          "type": "number",
+          "kind": "number",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "K",
+          "type": "number",
+          "kind": "number",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "radius_mm",
+          "type": "number",
+          "kind": "number",
+          "required": true,
+          "range": "undocumented",
+          "unit": "mm",
+          "default": null
+        },
+        {
+          "name": "dist",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "label_down",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        }
+      ],
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "cylinder_from_edges",
+            "params": {
+              "edge_lines": [
+                [
+                  [
+                    15.0,
+                    45.15814734124819
+                  ],
+                  [
+                    23.18181818181818,
+                    45.145255587028956
+                  ],
+                  [
+                    31.363636363636363,
+                    45.18388196271568
+                  ],
+                  [
+                    39.54545454545455,
+                    45.15710583605117
+                  ],
+                  [
+                    47.72727272727273,
+                    45.12507736153547
+                  ],
+                  [
+                    55.90909090909091,
+                    45.16994058293899
+                  ],
+                  [
+                    64.0909090909091,
+                    45.217060832450024
+                  ],
+                  [
+                    72.27272727272728,
+                    45.199214878349984
+                  ],
+                  [
+                    80.45454545454545,
+                    45.11667406840317
+                  ],
+                  [
+                    88.63636363636364,
+                    45.08858975664122
+                  ],
+                  [
+                    96.81818181818181,
+                    45.120697107066654
+                  ],
+                  [
+                    105.0,
+                    45.153927129160884
+                  ]
+                ],
+                [
+                  [
+                    15.0,
+                    114.73188763107453
+                  ],
+                  [
+                    23.18181818181818,
+                    114.83719958660984
+                  ],
+                  [
+                    31.363636363636363,
+                    114.78584362244382
+                  ],
+                  [
+                    39.54545454545455,
+                    114.8115258020713
+                  ],
+                  [
+                    47.72727272727273,
+                    114.82092622066361
+                  ],
+                  [
+                    55.90909090909091,
+                    114.83232416198801
+                  ],
+                  [
+                    64.0909090909091,
+                    114.86872069662518
+                  ],
+                  [
+                    72.27272727272728,
+                    114.9002648382786
+                  ],
+                  [
+                    80.45454545454545,
+                    114.84171243665926
+                  ],
+                  [
+                    88.63636363636364,
+                    114.91646234333396
+                  ],
+                  [
+                    96.81818181818181,
+                    114.81487943613214
+                  ],
+                  [
+                    105.0,
+                    114.86571467331112
+                  ]
+                ]
+              ],
+              "K": [
+                [
+                  300.0,
+                  0.0,
+                  80.0
+                ],
+                [
+                  0.0,
+                  300.0,
+                  60.0
+                ],
+                [
+                  0.0,
+                  0.0,
+                  1.0
+                ]
+              ],
+              "radius_mm": 30.0
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
+      "bundle_semantics": "unknown",
+      "source_ref": "S00001"
+    },
+    {
+      "op": "surface_from_edges",
+      "inputs": [],
+      "output": "table",
+      "category": "3d",
+      "family": null,
+      "family_candidate": "edge_detection",
+      "family_candidate_source": "heuristic_regex",
+      "type_semantics": "source",
+      "consumes_input": false,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00001"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00001"
+        }
+      ],
+      "runtime_target": {
+        "module": "labelflatten",
+        "callable": "surface_from_edges"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "labelflatten",
+        "callable": "surface_from_edges",
+        "isolation": "worker",
+        "ledger_module": "ops3d",
+        "ledger_table": "OPS3D",
+        "key": "surface_from_edges",
+        "data_names": [],
+        "literal_inputs": [],
+        "array_params": [
+          "rim_points"
+        ]
+      },
+      "parameter_schema": [
+        {
+          "name": "edge_lines",
+          "type": "number",
+          "kind": "number",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "K",
+          "type": "number",
+          "kind": "number",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "radius_mm",
+          "type": "number",
+          "kind": "number",
+          "required": true,
+          "range": "undocumented",
+          "unit": "mm",
+          "default": null
+        },
+        {
+          "name": "rim_points",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "dist",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "cone_sd",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 3.0
+        },
+        {
+          "name": "min_half_angle_deg",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "°",
+          "default": 0.1
+        },
+        {
+          "name": "max_rim_oval_pct",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 4.0
+        },
+        {
+          "name": "label_down",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        }
+      ],
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "surface_from_edges",
+            "params": {
+              "rim_points": [
+                [
+                  34.13793103448276,
+                  80.0
+                ],
+                [
+                  34.046446978544594,
+                  71.93927142796312
+                ],
+                [
+                  33.77445970641014,
+                  64.26467582384609
+                ],
+                [
+                  33.329844017378605,
+                  57.369622219262524
+                ],
+                [
+                  32.72727272727273,
+                  51.65735042160019
+                ],
+                [
+                  31.990319846644443,
+                  47.53367186453302
+                ],
+                [
+                  31.153846153846153,
+                  45.38461538461539
+                ],
+                [
+                  30.26587406760216,
+                  45.53484780771848
+                ],
+                [
+                  29.387755102040817,
+                  48.18682190179613
+                ],
+                [
+                  28.591228208980294,
+                  53.34877337339506
+                ],
+                [
+                  27.951352770242828,
+                  60.77081166214569
+                ],
+                [
+                  27.535591031817987,
+                  69.9171112052449
+                ],
+                [
+                  27.391304347826086,
+                  80.0
+                ],
+                [
+                  27.535591031817987,
+                  90.08288879475508
+                ],
+                [
+                  27.951352770242828,
+                  99.2291883378543
+                ],
+                [
+                  28.591228208980294,
+                  106.65122662660492
+                ],
+                [
+                  29.387755102040817,
+                  111.81317809820386
+                ],
+                [
+                  30.265874067602155,
+                  114.46515219228152
+                ],
+                [
+                  31.153846153846153,
+                  114.61538461538461
+                ],
+                [
+                  31.990319846644443,
+                  112.46632813546698
+                ],
+                [
+                  32.72727272727273,
+                  108.34264957839983
+                ],
+                [
+                  33.329844017378605,
+                  102.63037778073748
+                ],
+                [
+                  33.77445970641014,
+                  95.73532417615392
+                ],
+                [
+                  34.046446978544594,
+                  88.06072857203691
+                ]
+              ],
+              "edge_lines": [
+                [
+                  [
+                    15.0,
+                    45.15814734124819
+                  ],
+                  [
+                    23.18181818181818,
+                    45.145255587028956
+                  ],
+                  [
+                    31.363636363636363,
+                    45.18388196271568
+                  ],
+                  [
+                    39.54545454545455,
+                    45.15710583605117
+                  ],
+                  [
+                    47.72727272727273,
+                    45.12507736153547
+                  ],
+                  [
+                    55.90909090909091,
+                    45.16994058293899
+                  ],
+                  [
+                    64.0909090909091,
+                    45.217060832450024
+                  ],
+                  [
+                    72.27272727272728,
+                    45.199214878349984
+                  ],
+                  [
+                    80.45454545454545,
+                    45.11667406840317
+                  ],
+                  [
+                    88.63636363636364,
+                    45.08858975664122
+                  ],
+                  [
+                    96.81818181818181,
+                    45.120697107066654
+                  ],
+                  [
+                    105.0,
+                    45.153927129160884
+                  ]
+                ],
+                [
+                  [
+                    15.0,
+                    114.73188763107453
+                  ],
+                  [
+                    23.18181818181818,
+                    114.83719958660984
+                  ],
+                  [
+                    31.363636363636363,
+                    114.78584362244382
+                  ],
+                  [
+                    39.54545454545455,
+                    114.8115258020713
+                  ],
+                  [
+                    47.72727272727273,
+                    114.82092622066361
+                  ],
+                  [
+                    55.90909090909091,
+                    114.83232416198801
+                  ],
+                  [
+                    64.0909090909091,
+                    114.86872069662518
+                  ],
+                  [
+                    72.27272727272728,
+                    114.9002648382786
+                  ],
+                  [
+                    80.45454545454545,
+                    114.84171243665926
+                  ],
+                  [
+                    88.63636363636364,
+                    114.91646234333396
+                  ],
+                  [
+                    96.81818181818181,
+                    114.81487943613214
+                  ],
+                  [
+                    105.0,
+                    114.86571467331112
+                  ]
+                ]
+              ],
+              "K": [
+                [
+                  300.0,
+                  0.0,
+                  80.0
+                ],
+                [
+                  0.0,
+                  300.0,
+                  60.0
+                ],
+                [
+                  0.0,
+                  0.0,
+                  1.0
+                ]
+              ],
+              "radius_mm": 30.0
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
+      "bundle_semantics": "unknown",
+      "source_ref": "S00001"
+    },
+    {
+      "op": "cylinder_flatten",
+      "inputs": [
+        "image"
+      ],
+      "output": "table",
+      "category": "3d",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00001"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00001"
+        }
+      ],
+      "runtime_target": {
+        "module": "labelflatten",
+        "callable": "cylinder_flatten"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "labelflatten",
+        "callable": "cylinder_flatten",
+        "isolation": "worker",
+        "ledger_module": "ops3d",
+        "ledger_table": "OPS3D",
+        "key": "cylinder_flatten",
+        "data_names": [
+          "image"
+        ],
+        "literal_inputs": [],
+        "array_params": []
+      },
+      "parameter_schema": [
+        {
+          "name": "K",
+          "type": "number",
+          "kind": "number",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "axis_point_mm",
+          "type": "number",
+          "kind": "number",
+          "required": true,
+          "range": "undocumented",
+          "unit": "mm",
+          "default": null
+        },
+        {
+          "name": "axis_dir_mm",
+          "type": "number",
+          "kind": "number",
+          "required": true,
+          "range": "undocumented",
+          "unit": "mm",
+          "default": null
+        },
+        {
+          "name": "radius_mm",
+          "type": "number",
+          "kind": "number",
+          "required": true,
+          "range": "undocumented",
+          "unit": "mm",
+          "default": null
+        },
+        {
+          "name": "mm_per_px",
+          "type": "number",
+          "kind": "number",
+          "required": true,
+          "range": "undocumented",
+          "unit": "mm/px",
+          "default": null
+        },
+        {
+          "name": "phi_range_deg",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "°",
+          "default": null
+        },
+        {
+          "name": "s_range_mm",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "mm",
+          "default": null
+        },
+        {
+          "name": "dist",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "max_obliquity_deg",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "°",
+          "default": 70.0
+        },
+        {
+          "name": "min_sampling",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.5
+        },
+        {
+          "name": "detail_mm",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "mm",
+          "default": null
+        },
+        {
+          "name": "fill",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented"
+        }
+      ],
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "cylinder_flatten",
+            "inputs": [
+              "have:image"
+            ],
+            "params": {
+              "mm_per_px": 1.0,
+              "K": [
+                [
+                  300.0,
+                  0.0,
+                  80.0
+                ],
+                [
+                  0.0,
+                  300.0,
+                  60.0
+                ],
+                [
+                  0.0,
+                  0.0,
+                  1.0
+                ]
+              ],
+              "axis_point_mm": [
+                0.0,
+                0.0,
+                260.0
+              ],
+              "axis_dir_mm": [
+                0.0,
+                1.0,
+                0.0
+              ],
+              "radius_mm": 30.0
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
+      "bundle_semantics": "unknown",
+      "source_ref": "S00001"
+    },
+    {
+      "op": "cone_flatten",
+      "inputs": [
+        "image"
+      ],
+      "output": "table",
+      "category": "3d",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00001"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00001"
+        }
+      ],
+      "runtime_target": {
+        "module": "labelflatten",
+        "callable": "cone_flatten"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "labelflatten",
+        "callable": "cone_flatten",
+        "isolation": "worker",
+        "ledger_module": "ops3d",
+        "ledger_table": "OPS3D",
+        "key": "cone_flatten",
+        "data_names": [
+          "image"
+        ],
+        "literal_inputs": [],
+        "array_params": []
+      },
+      "parameter_schema": [
+        {
+          "name": "K",
+          "type": "number",
+          "kind": "number",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "apex_mm",
+          "type": "number",
+          "kind": "number",
+          "required": true,
+          "range": "undocumented",
+          "unit": "mm",
+          "default": null
+        },
+        {
+          "name": "axis_dir_mm",
+          "type": "number",
+          "kind": "number",
+          "required": true,
+          "range": "undocumented",
+          "unit": "mm",
+          "default": null
+        },
+        {
+          "name": "half_angle_deg",
+          "type": "number",
+          "kind": "number",
+          "required": true,
+          "range": "undocumented",
+          "unit": "°",
+          "default": null
+        },
+        {
+          "name": "mm_per_px",
+          "type": "number",
+          "kind": "number",
+          "required": true,
+          "range": "undocumented",
+          "unit": "mm/px",
+          "default": null
+        },
+        {
+          "name": "slant_range_mm",
+          "type": "number",
+          "kind": "number",
+          "required": true,
+          "range": "undocumented",
+          "unit": "mm",
+          "default": null
+        },
+        {
+          "name": "phi_range_deg",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "°",
+          "default": [
+            -90.0,
+            90.0
+          ]
+        },
+        {
+          "name": "dist",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "max_obliquity_deg",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "°",
+          "default": 70.0
+        },
+        {
+          "name": "min_sampling",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.5
+        },
+        {
+          "name": "detail_mm",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "mm",
+          "default": null
+        },
+        {
+          "name": "fill",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented"
+        },
+        {
+          "name": "label_down",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        }
+      ],
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "cone_flatten",
+            "inputs": [
+              "have:image"
+            ],
+            "params": {
+              "mm_per_px": 1.0,
+              "slant_range_mm": [
+                225.0,
+                275.0
+              ],
+              "fill": 0.0,
+              "K": [
+                [
+                  300.0,
+                  0.0,
+                  80.0
+                ],
+                [
+                  0.0,
+                  300.0,
+                  60.0
+                ],
+                [
+                  0.0,
+                  0.0,
+                  1.0
+                ]
+              ],
+              "apex_mm": [
+                0.0,
+                250.0,
+                260.0
+              ],
+              "axis_dir_mm": [
+                0.0,
+                -1.0,
+                0.0
+              ],
+              "half_angle_deg": 7.0
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
+      "bundle_semantics": "unknown",
+      "source_ref": "S00001"
+    },
+    {
+      "op": "cylinder_stitch",
+      "inputs": [
+        "table"
+      ],
+      "output": "table",
+      "category": "3d",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00001"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00001"
+        }
+      ],
+      "runtime_target": {
+        "module": "labelflatten",
+        "callable": "cylinder_stitch"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "labelflatten",
+        "callable": "cylinder_stitch",
+        "isolation": "worker",
+        "ledger_module": "ops3d",
+        "ledger_table": "OPS3D",
+        "key": "cylinder_stitch",
+        "data_names": [
+          "flats"
+        ],
+        "literal_inputs": [],
+        "array_params": []
+      },
+      "parameter_schema": [
+        {
+          "name": "turns_deg",
+          "type": "number",
+          "kind": "number",
+          "required": true,
+          "range": "undocumented",
+          "unit": "°",
+          "default": null
+        },
+        {
+          "name": "max_shift_px",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "px",
+          "default": 1.5
+        },
+        {
+          "name": "search_deg",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "°",
+          "default": 8.0
+        }
+      ],
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "cylinder_stitch",
+            "inputs": [
+              "have:table"
+            ],
+            "params": {
+              "turns_deg": [
+                0.0,
+                120.0,
+                240.0
+              ]
+            }
           }
         ]
       },
@@ -32170,6 +33318,127 @@
       "source_ref": "S00001"
     },
     {
+      "op": "depth_complete",
+      "inputs": [
+        "depth"
+      ],
+      "output": "table",
+      "category": "3d",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00001"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00001"
+        }
+      ],
+      "runtime_target": {
+        "module": "depthcomplete",
+        "callable": "depth_complete"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "depthcomplete",
+        "callable": "depth_complete"
+      },
+      "parameter_schema": [
+        {
+          "name": "image",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "noise_mm",
+          "type": "unannotated",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented"
+        },
+        {
+          "name": "invalid",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "max_hole_px",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 16.0
+        },
+        {
+          "name": "step_mm",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "min_samples",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 8.0
+        },
+        {
+          "name": "guide_sigma",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "max_scale_px",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "align_px",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 1
+        },
+        {
+          "name": "depth_step_mm",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "nonfinite_output",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00001"
+    },
+    {
       "op": "inlier_ratio",
       "inputs": [
         "points",
@@ -34246,6 +35515,455 @@
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
       "mcp_probe": "nonfinite_output",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00001"
+    },
+    {
+      "op": "mesh_cut_open",
+      "inputs": [
+        "mesh"
+      ],
+      "output": "mesh",
+      "category": "3d",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00001"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00001"
+        }
+      ],
+      "runtime_target": {
+        "module": "meshunfold",
+        "callable": "mesh_cut_open"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "meshunfold",
+        "callable": "mesh_cut_open"
+      },
+      "parameter_schema": [
+        {
+          "name": "faces",
+          "type": "unannotated",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented"
+        },
+        {
+          "name": "near",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "holes",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": false
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "mcp_pipeline_failed",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00001"
+    },
+    {
+      "op": "mesh_unfold",
+      "inputs": [
+        "mesh"
+      ],
+      "output": "table",
+      "category": "3d",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00001"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00001"
+        }
+      ],
+      "runtime_target": {
+        "module": "meshunfold",
+        "callable": "mesh_unfold"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "meshunfold",
+        "callable": "mesh_unfold"
+      },
+      "parameter_schema": [
+        {
+          "name": "faces",
+          "type": "unannotated",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented"
+        },
+        {
+          "name": "up",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "noise_mm",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "iters",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 1000
+        },
+        {
+          "name": "tol",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 1e-07
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "mcp_pipeline_failed",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00001"
+    },
+    {
+      "op": "mesh_unfold_raster",
+      "inputs": [
+        "table"
+      ],
+      "output": "table",
+      "category": "3d",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00001"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00001"
+        }
+      ],
+      "runtime_target": {
+        "module": "meshunfold",
+        "callable": "mesh_unfold_raster"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "meshunfold",
+        "callable": "mesh_unfold_raster"
+      },
+      "parameter_schema": [
+        {
+          "name": "mm_per_px",
+          "type": "unannotated",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented"
+        },
+        {
+          "name": "values",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "values_per",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "auto"
+        },
+        {
+          "name": "side",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "front"
+        },
+        {
+          "name": "fill",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.0
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "nonfinite_output",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00001"
+    },
+    {
+      "op": "mesh_unfold_to_3d",
+      "inputs": [
+        "table",
+        "keypoints"
+      ],
+      "output": "table",
+      "category": "3d",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00001"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00001"
+        }
+      ],
+      "runtime_target": {
+        "module": "meshunfold",
+        "callable": "mesh_unfold_to_3d"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "meshunfold",
+        "callable": "mesh_unfold_to_3d",
+        "isolation": "worker",
+        "ledger_module": "ops3d",
+        "ledger_table": "OPS3D",
+        "key": "mesh_unfold_to_3d",
+        "data_names": [
+          "flat",
+          "points"
+        ],
+        "literal_inputs": [],
+        "array_params": []
+      },
+      "parameter_schema": [
+        {
+          "name": "grid",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        }
+      ],
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "mesh_unfold_to_3d",
+            "inputs": [
+              "have:table",
+              "have:keypoints"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
+      "bundle_semantics": "unknown",
+      "source_ref": "S00001"
+    },
+    {
+      "op": "mesh_unfold_to_flat",
+      "inputs": [
+        "table",
+        "points"
+      ],
+      "output": "table",
+      "category": "3d",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00001"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00001"
+        }
+      ],
+      "runtime_target": {
+        "module": "meshunfold",
+        "callable": "mesh_unfold_to_flat"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "meshunfold",
+        "callable": "mesh_unfold_to_flat",
+        "isolation": "worker",
+        "ledger_module": "ops3d",
+        "ledger_table": "OPS3D",
+        "key": "mesh_unfold_to_flat",
+        "data_names": [
+          "flat",
+          "points"
+        ],
+        "literal_inputs": [],
+        "array_params": []
+      },
+      "parameter_schema": [
+        {
+          "name": "grid",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        }
+      ],
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "mesh_unfold_to_flat",
+            "inputs": [
+              "have:table",
+              "have:points"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
+      "bundle_semantics": "unknown",
+      "source_ref": "S00001"
+    },
+    {
+      "op": "mesh_unfold_length",
+      "inputs": [
+        "table",
+        "keypoints"
+      ],
+      "output": "table",
+      "category": "3d",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00001"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00001"
+        }
+      ],
+      "runtime_target": {
+        "module": "meshunfold",
+        "callable": "mesh_unfold_length"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "meshunfold",
+        "callable": "mesh_unfold_length"
+      },
+      "parameter_schema": [
+        {
+          "name": "grid",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "io_side_effect",
+      "mcp_rejection_detail": "unsafe parameter: path",
+      "mcp_probe": "io_parameter",
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -37618,12 +39336,45 @@
       "executor": {
         "kind": "python",
         "module": "cloudio",
-        "callable": "cloud_take"
+        "callable": "cloud_take",
+        "isolation": "worker",
+        "ledger_module": "ops3d",
+        "ledger_table": "OPS3D",
+        "key": "cloud_take",
+        "data_names": [
+          "cloud",
+          "rows"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "mcp_pipeline_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "cloud_take",
+            "inputs": [
+              "have:cloud",
+              "have:indices"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -61456,7 +63207,17 @@
         "literal_inputs": [],
         "array_params": []
       },
-      "parameter_schema": [],
+      "parameter_schema": [
+        {
+          "name": "explain",
+          "type": "bool",
+          "kind": "bool",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": false
+        }
+      ],
       "verified_executable": true,
       "example": {
         "stages": [
@@ -124084,6 +125845,316 @@
       "runtime_target": {
         "module": "inspectdrift",
         "callable": "drift_audit_check"
+      },
+      "executable_reason": "unknown_input_or_output_sort",
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00016"
+    },
+    {
+      "op": "good_shape_outline",
+      "inputs": [
+        "unknown"
+      ],
+      "output": "pairs",
+      "category": "spc",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "unknown",
+      "consumes_input": true,
+      "executable": false,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00016"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00016"
+        }
+      ],
+      "parameters": {
+        "a": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        },
+        "b": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        }
+      },
+      "runtime_target": {
+        "module": "goodshape",
+        "callable": "good_shape_outline"
+      },
+      "executable_reason": "unknown_input_or_output_sort",
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00016"
+    },
+    {
+      "op": "good_shape_model",
+      "inputs": [
+        "unknown"
+      ],
+      "output": "table",
+      "category": "spc",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "unknown",
+      "consumes_input": true,
+      "executable": false,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00016"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00016"
+        }
+      ],
+      "parameters": {
+        "a": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        },
+        "b": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        }
+      },
+      "runtime_target": {
+        "module": "goodshape",
+        "callable": "good_shape_model"
+      },
+      "executable_reason": "unknown_input_or_output_sort",
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00016"
+    },
+    {
+      "op": "good_shape_inspect",
+      "inputs": [
+        "table",
+        "pairs"
+      ],
+      "output": "table",
+      "category": "spc",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00016"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00016"
+        }
+      ],
+      "runtime_target": {
+        "module": "goodshape",
+        "callable": "good_shape_inspect"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "goodshape",
+        "callable": "good_shape_inspect",
+        "isolation": "worker",
+        "ledger_module": "opsspc",
+        "ledger_table": "OPSSPC",
+        "key": "good_shape_inspect",
+        "data_names": [
+          "model",
+          "shape"
+        ],
+        "literal_inputs": [],
+        "array_params": []
+      },
+      "parameter_schema": [
+        {
+          "name": "false_alarm",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.01
+        },
+        {
+          "name": "normals",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "robust",
+          "type": "bool",
+          "kind": "bool",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": true
+        },
+        {
+          "name": "max_unmeasured",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.0
+        }
+      ],
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "good_shape_inspect",
+            "inputs": [
+              "have:table",
+              "have:pairs"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
+      "bundle_semantics": "unknown",
+      "source_ref": "S00016"
+    },
+    {
+      "op": "good_shape_calibrate",
+      "inputs": [
+        "table",
+        "unknown"
+      ],
+      "output": "table",
+      "category": "spc",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "unknown",
+      "consumes_input": true,
+      "executable": false,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00016"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00016"
+        }
+      ],
+      "parameters": {
+        "a": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        },
+        "b": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        }
+      },
+      "runtime_target": {
+        "module": "goodshape",
+        "callable": "good_shape_calibrate"
+      },
+      "executable_reason": "unknown_input_or_output_sort",
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00016"
+    },
+    {
+      "op": "good_shape_drift",
+      "inputs": [
+        "table",
+        "unknown"
+      ],
+      "output": "table",
+      "category": "spc",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "unknown",
+      "consumes_input": true,
+      "executable": false,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00016"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00016"
+        }
+      ],
+      "parameters": {
+        "a": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        },
+        "b": {
+          "used": false,
+          "source": "unmeasured",
+          "effect": 0.0,
+          "kind": "unused"
+        }
+      },
+      "runtime_target": {
+        "module": "goodshape",
+        "callable": "good_shape_drift"
       },
       "executable_reason": "unknown_input_or_output_sort",
       "verified_executable": false,
@@ -188219,6 +190290,88 @@
       "source_ref": "S00022"
     },
     {
+      "op": "duct_flow",
+      "inputs": [
+        "region",
+        "scalar"
+      ],
+      "output": "table",
+      "category": "drive",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00022"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00022"
+        }
+      ],
+      "runtime_target": {
+        "module": "ductflow",
+        "callable": "duct_flow"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "ductflow",
+        "callable": "duct_flow"
+      },
+      "parameter_schema": [
+        {
+          "name": "viscosity_pa_s",
+          "type": "unannotated",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented"
+        },
+        {
+          "name": "pressure_gradient_pa_m",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "flow_rate_m3_s",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "outline",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "density_kg_m3",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "nonfinite_output",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00022"
+    },
+    {
       "op": "tank_drain",
       "inputs": [
         "signal",
@@ -202767,6 +204920,502 @@
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
       "mcp_probe": "sample_run_failed",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00029"
+    },
+    {
+      "op": "rs_distort",
+      "inputs": [
+        "image",
+        "table"
+      ],
+      "output": "image",
+      "category": "calib",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00029"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00029"
+        }
+      ],
+      "runtime_target": {
+        "module": "rollingshutter",
+        "callable": "rs_distort"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "rollingshutter",
+        "callable": "rs_distort"
+      },
+      "parameter_schema": [
+        {
+          "name": "line_time_s",
+          "type": "unannotated",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented"
+        },
+        {
+          "name": "reference_row",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "depth",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "depth_ref",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "read_from",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "top"
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "nonfinite_output",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00029"
+    },
+    {
+      "op": "rs_correct",
+      "inputs": [
+        "image",
+        "table"
+      ],
+      "output": "table",
+      "category": "calib",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00029"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00029"
+        }
+      ],
+      "runtime_target": {
+        "module": "rollingshutter",
+        "callable": "rs_correct"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "rollingshutter",
+        "callable": "rs_correct"
+      },
+      "parameter_schema": [
+        {
+          "name": "line_time_s",
+          "type": "unannotated",
+          "required": true,
+          "range": "undocumented",
+          "unit": "undocumented"
+        },
+        {
+          "name": "reference_row",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "depth",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "depth_ref",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "depth_tolerance_px",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.5
+        },
+        {
+          "name": "read_from",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "top"
+        },
+        {
+          "name": "motion_error",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.0
+        },
+        {
+          "name": "line_time_error",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.0
+        },
+        {
+          "name": "moving",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        }
+      ],
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "nonfinite_output",
+      "bundle_semantics": "unknown",
+      "source_ref": "S00029"
+    },
+    {
+      "op": "rs_estimate_motion",
+      "inputs": [
+        "image",
+        "image"
+      ],
+      "output": "table",
+      "category": "calib",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00029"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00029"
+        }
+      ],
+      "input_roles": [
+        "image_a",
+        "image_b"
+      ],
+      "runtime_target": {
+        "module": "rollingshutter",
+        "callable": "rs_estimate_motion"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "rollingshutter",
+        "callable": "rs_estimate_motion",
+        "isolation": "worker",
+        "ledger_module": "opscalib",
+        "ledger_table": "OPSCALIB",
+        "key": "rs_estimate_motion",
+        "data_names": [
+          "image_a",
+          "image_b"
+        ],
+        "literal_inputs": [],
+        "array_params": []
+      },
+      "parameter_schema": [
+        {
+          "name": "frame_interval_s",
+          "type": "number",
+          "kind": "number",
+          "required": true,
+          "range": "undocumented",
+          "unit": "s",
+          "default": null
+        },
+        {
+          "name": "line_time_s",
+          "type": "number",
+          "kind": "number",
+          "required": true,
+          "range": "undocumented",
+          "unit": "s",
+          "default": null
+        },
+        {
+          "name": "model",
+          "type": "choice",
+          "kind": "choice",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "translation",
+          "choices": [
+            "translation",
+            "translation+rotation"
+          ]
+        },
+        {
+          "name": "block_px",
+          "type": "int",
+          "kind": "int",
+          "required": false,
+          "range": "undocumented",
+          "unit": "px",
+          "default": 32
+        },
+        {
+          "name": "reference_row",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "read_from",
+          "type": "choice",
+          "kind": "choice",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "top",
+          "choices": [
+            "top",
+            "bottom"
+          ]
+        },
+        {
+          "name": "moving",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        }
+      ],
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "rs_estimate_motion",
+            "inputs": [
+              "have:image",
+              "have:image"
+            ],
+            "params": {
+              "block_px": 24,
+              "frame_interval_s": 0.004,
+              "line_time_s": 4e-05
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
+      "bundle_semantics": "unknown",
+      "source_ref": "S00029"
+    },
+    {
+      "op": "rs_estimate_from_line",
+      "inputs": [
+        "keypoints"
+      ],
+      "output": "table",
+      "category": "calib",
+      "family": null,
+      "family_candidate": null,
+      "family_candidate_source": null,
+      "type_semantics": "typed",
+      "consumes_input": true,
+      "executable": true,
+      "compute": {
+        "structure": "unknown",
+        "intensity": "memory_or_unknown",
+        "source_ref": "S00029"
+      },
+      "implementations": [
+        {
+          "backend": "python/registry",
+          "status": "available",
+          "source_ref": "S00029"
+        }
+      ],
+      "runtime_target": {
+        "module": "rollingshutter",
+        "callable": "rs_estimate_from_line"
+      },
+      "executor": {
+        "kind": "python",
+        "module": "rollingshutter",
+        "callable": "rs_estimate_from_line",
+        "isolation": "worker",
+        "ledger_module": "opscalib",
+        "ledger_table": "OPSCALIB",
+        "key": "rs_estimate_from_line",
+        "data_names": [
+          "points_rc"
+        ],
+        "literal_inputs": [],
+        "array_params": []
+      },
+      "parameter_schema": [
+        {
+          "name": "line_time_s",
+          "type": "number",
+          "kind": "number",
+          "required": true,
+          "range": "undocumented",
+          "unit": "s",
+          "default": null
+        },
+        {
+          "name": "true_angle_deg",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "°",
+          "default": null
+        },
+        {
+          "name": "frequencies_hz",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "Hz",
+          "default": null
+        },
+        {
+          "name": "reference_row",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "height",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": null
+        },
+        {
+          "name": "read_from",
+          "type": "choice",
+          "kind": "choice",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": "top",
+          "choices": [
+            "top",
+            "bottom"
+          ]
+        },
+        {
+          "name": "angle_error_deg",
+          "type": "number",
+          "kind": "number",
+          "required": false,
+          "range": "undocumented",
+          "unit": "°",
+          "default": 0.0
+        }
+      ],
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "rs_estimate_from_line",
+            "inputs": [
+              "have:keypoints"
+            ],
+            "params": {
+              "height": 200,
+              "line_time_s": 2e-05
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00029"
     },

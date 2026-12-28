@@ -47,7 +47,7 @@ from __future__ import annotations
 import numpy as np
 
 from geometry_validation import check_rotation, integral_value
-from arrayform import no_masked as _no_masked, points_n3 as _pts3
+from arrayform import distant_origin, no_masked as _no_masked, points_n3 as _pts3
 
 __all__ = [
     "intrinsic_matrix", "decompose_intrinsics", "projection_matrix",
@@ -175,6 +175,24 @@ def projection_matrix(K, R=None, t=None) -> np.ndarray:
 
 
 # --- projection / back-projection ------------------------------------------- #
+def _pose_offset(R, origin, t):
+    """大きな並進の相殺を正確に計算 / Round R @ origin + t only after cancellation."""
+    from fractions import Fraction
+
+    anchor = [Fraction(float(x)) for x in origin]
+    return np.array([float(sum(Fraction(float(a)) * b for a, b in zip(row, anchor))
+                           + Fraction(float(d))) for row, d in zip(R, t)])
+
+
+def _check_pose_export(local, returned, op):
+    """座標系復元に伴う投影ずれを検査 / Check the pixel drift caused by re-expressing the pose."""
+    drift = np.max(np.linalg.norm(returned - local, axis=-1))
+    rms = np.sqrt(np.mean(np.sum(local * local, axis=-1)))
+    if not np.isfinite(drift) or drift > 0.01 * max(1.0, rms):
+        raise ValueError(f"{op}: pose cannot be represented at this datum (pixel drift {drift:.6g}); "
+                         "supply points in a local coordinate frame")
+
+
 def _project_points_impl(points, K, R=None, t=None):
     """Unchecked projection implementation for trusted solver-internal calls."""
     P = _pts3(points)
@@ -185,7 +203,8 @@ def _project_points_impl(points, K, R=None, t=None):
         raise ValueError("project_points: points and intrinsic matrix must be finite")
     if not np.isfinite(R).all() or not np.isfinite(t).all():
         raise ValueError("project_points: pose must be finite")
-    Xc = P @ R.T + t
+    origin, _ = distant_origin(P) if len(P) else (None, 0)
+    Xc = P @ R.T + t if origin is None else (P - origin) @ R.T + _pose_offset(R, origin, t)
     return _project_camframe(Xc, K)
 
 
@@ -706,6 +725,11 @@ def solve_pnp(points3d, uv, K, iters: int = 30, refine: bool = True):
     Returns ``(R, t, rms)`` where ``rms`` is the final RMS reprojection error in
     pixels (a small value certifies the fit).
 
+    遠い原点では局所座標で解き、返す姿勢で再投影誤差を測る。 / At a distant datum,
+    the fit uses local coordinates and RMS measures the returned pose in the original frame.
+    A datum that changes camera visibility or shifts a projection by over 0.01 px
+    (or 1% of the local fit RMS, if larger) raises ``ValueError``.
+
     Initialisation: exactly coplanar models use the plane->image homography;
     every other model gets *both* the homography of its best-fit plane and the
     DLT start, each refined, and the pose with the lower reprojection cost
@@ -741,6 +765,10 @@ def solve_pnp(points3d, uv, K, iters: int = 30, refine: bool = True):
                          "corners of a board, use frame_from_marks with pixel_sd" % X.shape[0])
     if not (np.isfinite(X).all() and np.isfinite(uv).all() and np.isfinite(K).all()):
         raise ValueError("solve_pnp: points3d, uv and K must be finite (NaN/inf found)")
+    origin, span = distant_origin(X)
+    if origin is not None:
+        world = X
+        X = (X - origin) / span
     best = None
     for R0, t0 in _pnp_candidates(X, uv, K):
         if refine:
@@ -759,7 +787,19 @@ def solve_pnp(points3d, uv, K, iters: int = 30, refine: bool = True):
             return turn @ R1, t2, cost
 
         R, t, _ = _pnp_deepest(X, R, t, -best[0][1], refine_from)
-    rms = float(np.sqrt(np.mean(reprojection_error(X, uv, K, R, t) ** 2)))
+    if origin is not None:
+        local, depth = _project_camframe(X @ R.T + t, K)
+        try:
+            t = _pose_offset(R, -origin, span * t)
+            exported, exported_depth = _project_points_impl(world, K, R, t)
+        except (OverflowError, ValueError) as exc:
+            raise ValueError(f"solve_pnp: pose cannot be represented at this datum ({exc})") from exc
+        if np.any((depth > 0) != (exported_depth > 0)):
+            raise ValueError("solve_pnp: pose cannot be represented at this datum (point visibility changes)")
+        _check_pose_export(local - uv, exported - uv, "solve_pnp")
+        rms = float(np.sqrt(np.mean(np.linalg.norm(exported - uv, axis=1) ** 2)))
+    else:
+        rms = float(np.sqrt(np.mean(reprojection_error(X, uv, K, R, t) ** 2)))
     return R, t, rms
 
 

@@ -65,7 +65,8 @@ _INTERNAL = {
     "accel_reflect": 2, "geometry_validation": 5, "jacobian_stats": 1,
     # 1.3.5: 中身が同じだった内部の補助 88 個を 35 個にまとめた 2 本(引数の検査・配列の補助)。op ではない。
     # 1.3.6: refuse_masked and no_masked, the check for masked values that the point and camera functions share.
-    "argcheck": 25, "arrayform": 13,
+    # 1.3.9: distant_origin, the local origin that the calibration, pose and ICP functions share.
+    "argcheck": 25, "arrayform": 14,
     # 1.3.5: tilestat は op が画像全体の数(最大・平均・ヒストグラム)を run_tiled に聞くための内部層。
     "tilestat": 13,
     # 2026-11-25: arrayguard は op 入力の検査だけを担う内部層 3 本。
@@ -655,7 +656,9 @@ def test_pending_exposure_shrinks_when_fixed():
 # 2026-12-27 native_kernels.try_*(関数の中から呼ぶ Rust 経路 10 本): 2158 → 2168(+10)。
 # 2026-12-28 1.3.8 の枝を合わせた木で数え直した値: 2330。数式の組み立て・Rust の核の呼び口・新しいモジュールの内側の部品で、op は台帳に載せて数から外した。
 #   formula_tree は 12 → 17(関数の引数の範囲・並んだ数の決まり。値・MathML・Office が同じ 1 つを使う内側の部品)。
-_HIDDEN_FUNCTIONS_TODAY = 2330
+# 2026-12-28 1.3.9 の枝を合わせた木で数え直した値: 2334(+4)。arrayform.distant_origin と、labelflatten の rim_circle_pose・
+#   cylinder_flatten_uncalibrated・cylinder_label_render(import labelflatten で呼ぶ補助。op は台帳に載せて数から外した)。
+_HIDDEN_FUNCTIONS_TODAY = 2334
 
 
 def _hidden_total():

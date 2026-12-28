@@ -8,7 +8,7 @@ gpu: なし
 examples: [depth_denoise]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.8  # fullseye lib version this note was generated for
+version: 1.3.9  # fullseye lib version this note was generated for
 ---
 
 # fill_holes — 3D `depth_denoise` op
@@ -48,7 +48,7 @@ max_iter 既定は穴サイズに応じて自動設定、rel_tol は深度スケ
 
 ## 同カテゴリ(`depth_denoise`)
 
-[bilateral_filter_depth](bilateral_filter_depth.md) · [joint_bilateral](joint_bilateral.md)
+[bilateral_filter_depth](bilateral_filter_depth.md) · [joint_bilateral](joint_bilateral.md) · [depth_complete](depth_complete.md)
 
 ---
 *Provenance: depth_bilateral.py — 3D operator registry. この per-op ノートは `tools/opdocs.py md` が自動生成(手編集しない)。*

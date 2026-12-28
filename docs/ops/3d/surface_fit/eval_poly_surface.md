@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: [contours_to_terrain]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.8  # fullseye lib version this note was generated for
+version: 1.3.9  # fullseye lib version this note was generated for
 ---
 
 # eval_poly_surface — 3D `surface_fit` op
@@ -44,7 +44,7 @@ Raises ValueError: model が多項式モデル dict でない / 必須キー欠�
 
 ## 型が繋がる次の op(`image2d` を入力に取れる)
 
-[fuse_to_voxel](../fusion/fuse_to_voxel.md) · [fit_poly_surface](fit_poly_surface.md) · [surface_form_error](surface_form_error.md) · [background_flatten](background_flatten.md) · [polar_unwrap](../curvilinear/polar_unwrap.md) · [fit_zernike](../curvilinear/fit_zernike.md) · [matcap_shade](../render/matcap_shade.md) · [antialias](../render/antialias.md)
+[fuse_to_voxel](../fusion/fuse_to_voxel.md) · [fit_poly_surface](fit_poly_surface.md) · [surface_form_error](surface_form_error.md) · [background_flatten](background_flatten.md) · [polar_unwrap](../curvilinear/polar_unwrap.md) · [cylinder_flatten](../curvilinear/cylinder_flatten.md) · [cone_flatten](../curvilinear/cone_flatten.md) · [fit_zernike](../curvilinear/fit_zernike.md)
 
 ## 同カテゴリ(`surface_fit`)
 

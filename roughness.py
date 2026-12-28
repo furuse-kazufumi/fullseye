@@ -431,6 +431,10 @@ def surface_params(z, dx=1.0, dy=None, assume_filtered=False):
     a = _as_field(z, op)
     fx, fy = _pitch(dx, dy, op)
 
+    # 平均の丸めが平坦面に偽の粗さを作る / A rounded mean can give a constant field false roughness.
+    if a[0, 0] == a[-1, -1] and np.all(a == a[0, 0]):
+        raise ValueError(f"{op}: z is perfectly flat (Sq = 0); skewness and kurtosis undefined")
+
     long_frac, form_ptv = _band_evidence(a, fx, fy)
     if not assume_filtered:
         if long_frac > _BAND_LONGWAVE_MAX or form_ptv > _BAND_FORM_PTV_MAX:
@@ -537,6 +541,9 @@ def profile_params(p, dx=1.0, n_sampling=5):
         raise ValueError(
             f"{op}: n_sampling={ns} leaves only {seg} samples per sampling length "
             f"(profile has {a.size}); need at least 4")
+
+    if a[0] == a[-1] and np.all(a == a[0]):
+        raise ValueError(f"{op}: p is perfectly flat (Rq = 0); skewness and kurtosis undefined")
 
     h = a - a.mean()
     rq = float(math.sqrt(float(np.mean(h ** 2))))
@@ -649,6 +656,7 @@ def surface_form_remove(z, dx, order=1, method="ls", thresh=None, dy=None,
     ``coeffs`` は **場の中心を原点とする物理座標の単項式係数**。
     ``order=1`` なら ``[c0, gx, gy]`` で ``gx``/``gy`` がそのまま勾配、
     ``order=2`` なら ``[c0, gx, gy, cxx, cxy, cyy]``(``x^2, xy, y^2`` の順)。
+    大きな基準高は切片だけに戻す / A dominant height datum is restored only to the intercept.
 
     ★ なぜ格子のまま受けるのか
       既存の `fit_plane` / `fit_plane_ransac` は (N,3) 点群しか受けない。
@@ -706,14 +714,27 @@ def surface_form_remove(z, dx, order=1, method="ls", thresh=None, dy=None,
     if method not in ("ls", "ransac"):
         raise ValueError(f"{op}: method must be 'ls' or 'ransac', got {method!r}")
 
+    # データの変動に比べて大きい基準高を外して両ソルバーの桁落ちを防ぐ。
+    # Remove a dominant height datum in both solvers; retain local arithmetic.
+    datum = float(a[0, 0])
+    if abs(datum) > 32 * abs(datum - float(a[-1, -1])) and abs(datum) > 32 * np.ptp(a):
+        a = a - datum
+    else:
+        datum = 0.0
     resid_ls, coef_ls = _fit_form(a, fx, fy, order)
     if method == "ls":
+        if datum:
+            coef_ls[0] += datum
         return resid_ls, coef_ls
 
     if thresh is None:
         mad = float(np.median(np.abs(resid_ls - np.median(resid_ls))))
         t = 2.5 * 1.4826 * mad
         if t <= 0.0:
+            if datum and not np.any(resid_ls):
+                # 正確な全点解 / The least-squares form already fits every sample exactly.
+                coef_ls[0] += datum
+                return resid_ls, coef_ls
             t = 2.5 * float(np.sqrt(np.mean(resid_ls ** 2)))
     else:
         t = float(thresh)
@@ -742,7 +763,11 @@ def surface_form_remove(z, dx, order=1, method="ls", thresh=None, dy=None,
             f"{b.size} at thresh={t:g}); the surface may be degenerate or thresh too small")
     inl = np.abs(b - A @ best_c) < t
     c, *_ = np.linalg.lstsq(A[inl], b[inl], rcond=None)
-    return a - (A @ c).reshape(ny, nx), c * scale
+    residual = a - (A @ c).reshape(ny, nx)
+    coef = c * scale
+    if datum:
+        coef[0] += datum
+    return residual, coef
 
 
 # --------------------------------------------------------------------------- #

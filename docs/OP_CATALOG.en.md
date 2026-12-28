@@ -15,7 +15,7 @@ Fullseye is a Physical-AI toolkit for explainable classical / geometric vision. 
 
 _The titles and descriptions of the worked examples are written in Japanese only. Rather than pass them off as translated, this edition lists each example by its id, the ops it calls (from the example links of the op notes; at most 12, the rest as a count) and the command that runs it. The descriptions are in the Japanese catalogue `OP_CATALOG.md`._
 
-### 2-D image / signal / geometry (525 examples)
+### 2-D image / signal / geometry (528 examples)
 
 **workflow**
 - `show_in_windows` — ops: `median`, `otsu`, `show_image` `py -3.11 examples/show_in_windows.py`
@@ -33,6 +33,8 @@ _The titles and descriptions of the worked examples are written in Japanese only
 - `precision_union_volume` — ops: (not linked from any op note) `py -3.11 examples/precision_union_volume.py`
 - `quickstart` — ops: `bilateral`, `blob_count`, `contours_to_region`, `edges_sub_pix`, `gaussian`, `median`, `otsu`, `remove_small`, `select_contours` `py -3.11 examples/quickstart.py`
 - `find_ops_by_meaning` — ops: `cv_median`, `cv_nlmeans`, `edges_image`, `gray_opening_rect`, `hx_detect_edge_segments`, `median`, `median_image`, `otsu`, `ph_total_variation_flow`, `prewitt_mag`, `remove_noise_region`, `roberts` (+16 more) `py -3.11 examples/find_ops_by_meaning.py`
+- `good_shape_from_pictures` — ops: `good_shape_inspect`, `good_shape_model`, `good_shape_outline`, `threshold_sub_pix` `py -3.11 examples/good_shape_from_pictures.py`
+- `good_shape_drift` — ops: `good_shape_drift`, `good_shape_model` `py -3.11 examples/good_shape_drift.py`
 - `learn_good_bad` — ops: `object_judge`, `object_learn`, `object_table` `py -3.11 examples/learn_good_bad.py`
 - `mt_good_bad` — ops: `mt_distance`, `mt_optimize`, `object_table`, `select_rows` `py -3.11 examples/mt_good_bad.py`
 - `object_table_select` — ops: `blob_label`, `fill_holes`, `object_select`, `object_suggest`, `object_table`, `otsu` `py -3.11 examples/object_table_select.py`
@@ -306,6 +308,7 @@ _The titles and descriptions of the worked examples are written in Japanese only
 - `poc_one_stroke_epicycles` — ops: `contour_epicycle_chain`, `contour_fourier_complex`, `contour_fourier_truncation_energy`, `contours_to_gcode`, `gcode_time_estimate`, `mst_length`, `stipple_energy`, `stipple_points_from_image`, `stroke_resample_closed`, `stroke_tone_error`, `stroke_tour_closed` `py -3.11 examples/poc_one_stroke_epicycles.py`
 - `poc_geodetic_benchmarks_real` — ops: `dem_datum_shift_3param`, `dem_ecef_to_geodetic`, `dem_enu_from_geodetic`, `dem_geodetic_from_enu`, `dem_geodetic_to_ecef`, `dem_geoid_height`, `dem_height_frame_convert`, `dem_height_frame_residual` `py -3.11 examples/poc_geodetic_benchmarks_real.py`
 - `poc_em_branch_territory` — ops: `identity`, `points_activity_video`, `skeleton` `py -3.11 examples/poc_em_branch_territory.py`
+- `duct_flow_wear` — ops: `duct_flow`, `threshold_sub_pix` `py -3.11 examples/duct_flow_wear.py`
 
 **measurement**
 - `optics_four_f_processor` — ops: `four_f_filter`, `fourier_plane_filter`, `highpass`, `identity`, `lowpass` `py -3.11 examples/optics_four_f_processor.py`
@@ -640,7 +643,7 @@ _The titles and descriptions of the worked examples are written in Japanese only
 **space**
 - `poc_star_tracker` — ops: (not linked from any op note) `py -3.11 examples/poc_star_tracker.py`
 
-### 3-D point cloud / volume / surface (132 examples)
+### 3-D point cloud / volume / surface (135 examples)
 
 **registration**
 - `cad_to_scan` — ops: (not linked from any op note) `py -3.11 examples_3d/cad_to_scan.py`
@@ -674,6 +677,9 @@ _The titles and descriptions of the worked examples are written in Japanese only
 - `oriented_bounding_box` — ops: `fit_box3`, `smallest_box3`, `smallest_box3_axis` `py -3.11 examples_3d/oriented_bounding_box.py`
 - `hull_bounds` — ops: `aabb`, `convex_hull`, `mesh_volume`, `min_enclosing_sphere`, `obb` `py -3.11 examples_3d/hull_bounds.py`
 - `convex_hull_gap_clearance` — ops: `convex_hull_gap`, `distance_segment_segment`, `hausdorff_distance`, `radius_outlier_removal` `py -3.11 examples_3d/convex_hull_gap_clearance.py`
+- `label_flatten_inspect` — ops: `cylinder_flatten`, `cylinder_from_edges`, `cylinder_stitch` `py -3.11 examples_3d/label_flatten_inspect.py`
+- `cup_label_and_depth_holes` — ops: `cone_flatten`, `depth_complete`, `surface_from_edges` `py -3.11 examples_3d/cup_label_and_depth_holes.py`
+- `unfold_inspect` — ops: `mesh_cut_open`, `mesh_unfold`, `mesh_unfold_length`, `mesh_unfold_raster`, `mesh_unfold_to_3d`, `mesh_unfold_to_flat` `py -3.11 examples_3d/unfold_inspect.py`
 - `cad_stress_photo` — ops: `cad_compare_photo`, `cad_read_step`, `cad_solve_stress` `py -3.11 examples_3d/cad_stress_photo.py`
 - `gear_metrology` — ops: `box_sdf`, `grid_coords`, `sdf_intersect`, `sdf_union`, `sphere_sdf` `py -3.11 examples_3d/gear_metrology.py`
 - `merge_scans_and_find_dent` — ops: `cloud_features`, `cloud_make`, `cloud_merge`, `cloud_points`, `cloud_select`, `cloud_select_in`, `cloud_select_near`, `cloud_take` `py -3.11 examples_3d/merge_scans_and_find_dent.py`
@@ -901,9 +907,9 @@ Ops that do not fit the one-image pipeline (two images, point sequences, variabl
 
 ## Operators by family (family → category, all ops)
 
-_4036 ops / 66 families in total. The order and the location of the notes are the same as `docs/ops/INDEX.md` (note = `docs/ops/<family>/<category>/<op>.md`). Ops of the ledger families are called as `fs.ledger.<op>`._
+_4058 ops / 66 families in total. The order and the location of the notes are the same as `docs/ops/INDEX.md` (note = `docs/ops/<family>/<category>/<op>.md`). Ops of the ledger families are called as `fs.ledger.<op>`._
 
-Families: **2d** 964 · **3d** 411 · **fit** 4 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 56 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 786 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 29 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
+Families: **2d** 964 · **3d** 423 · **fit** 4 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 787 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
 
 ### 2d (964 ops / 49 categories)
 
@@ -1026,7 +1032,7 @@ Pipeline ops that take one image and return one image / region / contour / featu
 - `sk_find_contours` `image → contour` GPU: none — Contour extraction (marching squares). Traces curves that cross a specified level value on a grayscale image and returns them as a set of sub-pixel-accuracy contour coordinate sequences -- unlike binary contour extraction, this can handle continuous-valued contours, not just the outer boundary of a binary image. · examples: `gallery2d_bridge`, `gallery2d_contour_measure`, `poc_cloth_towel_corners_synth`
 - `smooth_contours` (halcon: `smooth_contours_xld`) `contour → contour` GPU: none — Smooths XLD contours using a moving average. Equivalent to HALCON's ``smooth_contours_xld`` (Smooth an XLD contour.). · examples: `gallery2d_contour_measure`
 - `smooth_contours_xld` (halcon: `smooth_contours_xld`) `contour → contour` GPU: none — Smooths a contour's coordinate sequence with a moving average (window width ``2*(1+3*a)+1``). Smooths out the jaggedness of the contour (zigzag caused by pixel boundaries). Equivalent to HALCON's ``smooth_contours_xld`` (Smooth an XLD contour.). · examples: `gallery2d_contour_measure`
-- `threshold_sub_pix` (halcon: `threshold_sub_pix`) `image → contour` GPU: none — Level-crossing (contour-line) extraction using the marching squares method (``skimage.measure.find_contours``). Returns, as a contour with sub-pixel accuracy, the positions crossing a specified gray level (``0.2+0.5*a``). Corresponds to HALCON's ``threshold_sub_pix`` (Extract level crossings from an image with subpixel accuracy.). · examples: `fit_circle_xld_bore`, `gallery2d_contour_measure`, `mcp_task_score`, `poc_peg_insertion_tactile`, `poc_screw_thread_metrology`, `select_contours_and_lines`
+- `threshold_sub_pix` (halcon: `threshold_sub_pix`) `image → contour` GPU: none — Level-crossing (contour-line) extraction using the marching squares method (``skimage.measure.find_contours``). Returns, as a contour with sub-pixel accuracy, the positions crossing a specified gray level (``0.2+0.5*a``). Corresponds to HALCON's ``threshold_sub_pix`` (Extract level crossings from an image with subpixel accuracy.). · examples: `duct_flow_wear`, `fit_circle_xld_bore`, `gallery2d_contour_measure`, `good_shape_from_pictures`, `mcp_task_score`, `poc_peg_insertion_tactile`, `poc_screw_thread_metrology`, `select_contours_and_lines`
 - `zero_crossing_sub_pix` (halcon: `zero_crossing_sub_pix`) `image → contour` GPU: none — Extracts the zero crossings of LoG (Laplacian with built-in Gaussian smoothing, sigma ``0.5+2*a``) as a sub-pixel-accuracy contour using ``find_contours``. The sub-pixel-accuracy version of the region-based ``zero_crossing`` (pixel resolution). Corresponds to HALCON's ``zero_crossing_sub_pix`` (Extract zero crossings from an image with subpixel accuracy.). · examples: `gallery2d_contour_measure`
 
 #### 2d / decomposition (7)
@@ -1971,7 +1977,7 @@ Pipeline ops that take one image and return one image / region / contour / featu
 - `xg_orientation` (halcon: `orientation_points_xld`) `contour → feature` GPU: none — Principal-axis orientation in degrees, folded to [0,180) and /180 scaled. · examples: `gallery2d_geometry`
 - `xg_regress_contours` `contour → feature` GPU: none — Total-least-squares line residual RMS = sqrt(minor covariance eigenvalue). · examples: `gallery2d_geometry`, `poc_screw_thread_metrology`
 
-### 3d (411 ops / 71 categories)
+### 3d (423 ops / 72 categories)
 
 Ops for point clouds, volumes, meshes and depth (`ops3d.OPS3D`). Call them as functions.
 
@@ -2044,10 +2050,15 @@ Ops for point clouds, volumes, meshes and depth (`ops3d.OPS3D`). Call them as fu
 - `frenet_frame` `points → frame` GPU: none — The Frenet frame (tangent T, principal normal N, binormal B) at each point. → (T, N, B), each (Npts,3) unit vectors. · examples: `space_curve`, `torus_knot_curve`
 - `resample_uniform` `points → points` GPU: none — Resample to n points evenly spaced along the arc length (linear interpolation). → (n,3). · examples: `bspline_freeform`
 
-#### 3d / curvilinear (3)
+#### 3d / curvilinear (8)
+- `cone_flatten` `image2d → table` GPU: none — Open the label on a cone (cup, funnel) in a photo into its true flat shape, a sector of a ring, with no stretch. · examples: `cup_label_and_depth_holes`
+- `cylinder_flatten` `image2d → table` GPU: none — Open the label on a cylinder in a photo into a flat picture with the same size in mm for every pixel. · examples: `label_flatten_inspect`
+- `cylinder_from_edges` `no input → table` GPU: none — Find where a cylinder (can, bottle, tube) in a photo lies, the position and direction of its axis, from its two outline edges. · examples: `label_flatten_inspect`
+- `cylinder_stitch` `table → table` GPU: none — Join the flat pictures of a cylinder photographed on a turntable into one full turn, and measure in pixels how far they lie apart where they overlap. · examples: `label_flatten_inspect`
 - `cylinder_unwrap` `voxel → voxel` GPU: yes (allow-list) — Unwrap the cylindrical surface of a voxel volume into (height × θ × r) — for inspecting the inner and outer walls of cylindrical parts and pipes. The axis is z (the D axis). · examples: `curvilinear_proj`
 - `fit_zernike` `image2d → table` GPU: none — A disc image → Zernike coefficients (the **polar-coordinate surface fit** of optics and wavefront metrology). Returns {(n,m): coef}. · examples: `curvilinear_proj`
 - `polar_unwrap` `image2d → image2d` GPU: none — Unwrap an image's annulus or disc into a (θ × r) rectangle (industrial: inspecting labels, rings and bodies of revolution). · examples: `curvilinear_proj`
+- `surface_from_edges` `no input → table` GPU: none — Tell a cylinder from a cone (cup) by the two outline edges and the round rim in a photo, and find the axis and the half angle. · examples: `cup_label_and_depth_holes`
 
 #### 3d / deform (4)
 - `register_cpd_rigid` `points × points → pose` GPU: none — EM-estimate rotation and translation with the rigid version of Coherent Point Drift (CPD). · examples: `motion_scene`
@@ -2055,8 +2066,9 @@ Ops for point clouds, volumes, meshes and depth (`ops3d.OPS3D`). Call them as fu
 - `tps_fit` `points × points → deformation` GPU: none — Fit a 3-D thin-plate spline from control-point correspondences. · examples: `nonrigid_deform`
 - `tps_warp` `deformation × points → points` GPU: none — Applies the thin-plate-spline (TPS) deformation fitted by ``tps_fit`` to a point set. · examples: `nonrigid_deform`
 
-#### 3d / depth_denoise (3)
+#### 3d / depth_denoise (4)
 - `bilateral_filter_depth` `depth → depth` GPU: yes (allow-list) — A bilateral filter for depth images (edge-preserving denoising). → float64 (H,W). · examples: `depth_denoise`
+- `depth_complete` `depth → table` GPU: none — Fill holes in a depth image (mm) with an uncertainty per pixel; judge sizes and grasps on flag == 0 (measured) only. · examples: `cup_label_and_depth_holes`
 - `fill_holes` `depth → depth` GPU: none — Interpolate invalid pixels (holes) from their valid neighbours by harmonic (Laplace) relaxation. → float64 (H,W). · examples: `depth_denoise`
 - `joint_bilateral` `depth × image2d → depth` GPU: yes (allow-list) — Joint / cross bilateral: the depth is what gets smoothed, while the range weights come from the differences in the guide. → float64 (H,W). · examples: `sensor_seg`
 
@@ -2220,6 +2232,14 @@ Ops for point clouds, volumes, meshes and depth (`ops3d.OPS3D`). Call them as fu
 - `taubin_smooth` `mesh → mesh` GPU: none — **Non-shrinking** smoothing by the Taubin λ|μ filter. → (verts, faces). · examples: `mesh_smooth`
 - `vertex_curvature` `mesh → curvature` GPU: none — The **mean curvature magnitude** at each vertex of a triangle mesh. → (N,). · examples: `dl_mesh_curvature`, `mesh_props`, `minimal_surfaces`
 - `vertex_normals` `mesh → normals` GPU: none — The **vertex normals** of a triangle mesh (unit normals aggregated with area weights). → (N,3). · examples: `mesh_props`
+
+#### 3d / mesh_unfold (6)
+- `mesh_cut_open` `mesh → mesh` GPU: none — Cut a tube-shaped mesh (can, pipe, cup) open from rim to rim so that it can be laid flat. · examples: `unfold_inspect`
+- `mesh_unfold` `mesh → table` GPU: none — Unfold the mesh of a curved surface flat with as little stretch as possible, and return where and how much it was stretched. · examples: `unfold_inspect`
+- `mesh_unfold_length` `table × keypoints → table` GPU: none — Real length on the part of a line drawn in the flat picture (scratch, crack, weld seam), with the stretch taken out. · examples: `unfold_inspect`
+- `mesh_unfold_raster` `table → table` GPU: none — Turn the unfolded surface into a picture with the place on the part and the real area behind each pixel (for 2-D inspection). · examples: `unfold_inspect`
+- `mesh_unfold_to_3d` `table × keypoints → table` GPU: none — Carry places found in the flat picture (scratches, chips) back to 3-D places on the part. · examples: `unfold_inspect`
+- `mesh_unfold_to_flat` `table × points → table` GPU: none — Carry 3-D points on the part (weld lines, holes, marks) to their places in the unfolded picture. · examples: `unfold_inspect`
 
 #### 3d / metrics (8)
 - `chamfer_distance` `points × points → measurement` GPU: none — The symmetric Chamfer distance = 0.5*(mean_a min_b + mean_b min_a). → scalar. Smaller is a closer match. · examples: `itokawa_pose_canonical`, `itokawa_shape_match`, `mesh_lod_download`, `metrics_eval`, `poisson_surface_recon`
@@ -3606,7 +3626,7 @@ The layer above the lens and below the pixel. Geometric optics (thin-lens imagin
 #### flyvision / tuning (1)
 - `fly_dsi` `signal → table` GPU: none — Direction-selectivity index and preferred direction from tuning responses. · examples: `poc_fly_vision`
 
-### spc (56 ops / 14 categories)
+### spc (61 ops / 15 categories)
 
 #### spc / anomaly_eval (7)
 - `anomaly_image_auroc` `signal × signal → table` GPU: none — Image-level AUROC from one anomaly score per image and a good/defective label per image (``table``). · examples: `anomaly_eval_metrics`, `poc_ai_built_inspection_scored`, `poc_good_sample_variation_model`, `poc_patch_anomaly`
@@ -3638,6 +3658,13 @@ The layer above the lens and below the pixel. Geometric optics (thin-lens imagin
 - `drift_audit_check` `any → table` GPU: none — Check the log of ``drift_monitor`` for lines that were changed, left out, added or swapped. · examples: `poc_thermal_drift_metrology`
 - `drift_baseline` `table × scalar → table` GPU: none — Learn a period of an inspection that was accepted as good, as the baseline for ``drift_monitor``. · examples: `poc_thermal_drift_metrology`
 - `drift_monitor` `table × table → table` GPU: none — Watch a running inspection with a fixed threshold against its baseline: whether it drifts, since when and in which quantity. · examples: `poc_thermal_drift_metrology`
+
+#### spc / good_shape (5)
+- `good_shape_calibrate` `table × any → table` GPU: none — Measure the false-alarm rate on good parts the model was not made from, and let them count for the limits.
+- `good_shape_drift` `table × any → table` GPU: none — Has the process changed? Whether a batch of recent parts varies more than the good parts did, though each may pass. · examples: `good_shape_drift`
+- `good_shape_inspect` `table × pairs → table` GPU: none — Inspect a shape against how good parts vary: ok, unsure or defect, where, by how much, and how sure the rate is. · examples: `good_shape_from_pictures`
+- `good_shape_model` `any → table` GPU: none — Learn how good parts vary in shape from 10 or more of them (outlines or point sets, the points in correspondence). · examples: `good_shape_drift`, `good_shape_from_pictures`
+- `good_shape_outline` `any → pairs` GPU: none — Bring a closed contour to points that correspond to those of a reference: same number, first point, direction. · examples: `good_shape_from_pictures`
 
 #### spc / learn (2)
 - `object_judge` `table × table → table` GPU: none — Judge the parts of a table with what :func:`object_learn` has learned: good, bad, or unknown. · examples: `learn_good_bad`
@@ -3786,7 +3813,7 @@ The layer above the lens and below the pixel. Geometric optics (thin-lens imagin
 #### vx / suppress (1)
 - `vx_nonmax_suppression` `image2d → image2d` GPU: none — Non-maximum suppression (Section 3.39). A pixel (x, y) survives only if, within the window, it is **≥ its preceding neighbors (the row above and the left in the same row) and > its following neighbors** (REQ-0337). This asymmetry is why exactly 1 pixel survives on a flat peak. Nonzero pixels of *mask* are not compared and are kept as is (nor are they used in comparisons for other pixels, REQ-0336). Suppressed pixels become 0 for U8 and INT16_MIN for S16 (REQ-0335). Neighbors that fall outside the window are not compared. · examples: `gallery_openvx_spec_values`
 
-### drive (786 ops / 61 categories)
+### drive (787 ops / 62 categories)
 
 The name says driving, but the content is a **ledger of physics-simulation and robot PoCs**: besides driving (courses, traffic, decisions, CARLA / CommonRoad), categories such as touch (tac*), peg-in-hole (peg*), polishing (polish), grinding (grind), cutting (cutting), granular media (granular / scoop), powder X-ray diffraction (pxrd) and ball games (ball / puck) live side by side. Look things up by category name.
 
@@ -4044,6 +4071,9 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `dose_cv_from_sizes` `any × scalar × scalar → table` GPU: none — Content CV of 1 dose from measured particle sizes (particle-count fluctuation only, Poisson), with its bias and interval. · examples: `poc_dose_uniformity_from_grinding`
 - `dose_cv_lognormal` `scalar × scalar × scalar × scalar → table` GPU: none — CV of the content of 1 dose (drug ``dose_mg``) taken from a powder with log-normal particle sizes (particle-count fluctuation only). · examples: `poc_dose_uniformity_from_grinding`
 - `grind_time_for_dose_cv` `signal × signal × scalar × scalar → table` GPU: none — Fits a comminution law to the time course of the moment diameter D63 and back-calculates the grinding time needed for the content CV to fall to the target. · examples: `poc_dose_uniformity_from_grinding`
+
+#### drive / duct_flow (1)
+- `duct_flow` `mask × scalar → table` GPU: none — Flow rate and pressure drop of a liquid or gas flowing slowly along a duct or groove, from a picture or the outline of its cross-section (laminar). · examples: `duct_flow_wear`
 
 #### drive / env (16)
 - `beta_from_mor` `scalar → scalar` GPU: none — Visibility → extinction coefficient β = −ln(contrast)/visibility (inverse of :func:`mor_from_beta`). · examples: `poc_driving_weather`
@@ -5277,7 +5307,7 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `register_mi` `image2d × image2d → table` GPU: none — Aligns moving to fixed with the rigid / similarity / affine transform that maximises (normalised) mutual information. → table (``kind="registration"``). · examples: `poc_multimodal_mi_registration`
 - `registration_to_flow2d` `table → flow2d` GPU: none — Extracts the deformation field ``flow2d`` ((2,H,W) ``(dy, dx)``) from a registration result table. → flow2d. · examples: `poc_sheet_deformation_ffd`
 
-### calib (29 ops / 7 categories)
+### calib (33 ops / 8 categories)
 
 #### calib / calib_truth (3)
 - `calibration_error_map` `table → table` GPU: none — Compares the true K and distortion with the estimate and returns a map of where in the image the reprojection error (px) and 3-D error (mm) are large (``table``). · examples: `poc_calibration_truth_map`
@@ -5313,6 +5343,12 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `project_3d_point` (halcon: `project_3d_point`) `points → keypoints` GPU: none — Perspective-projects 3-D points into the camera and returns pixels (row, col) (project_3d_point).
 - `project_hom_point_hom_mat3d` (halcon: `project_hom_point_hom_mat3d`) `matrix → keypoints` GPU: none — Projects homogeneous 3-D points (4,) with a 3x4/4x4 projection matrix and returns pixels (row, col) (project_hom_point_hom_mat3d).
 - `project_point_hom_mat3d` (halcon: `project_point_hom_mat3d`) `points → keypoints` GPU: none — Projects 3-D points with a 4x4 or 3x4 projection matrix P=K[R|t] and returns pixels (row, col) (project_point_hom_mat3d).
+
+#### calib / rolling_shutter (4)
+- `rs_correct` `image2d × table → table` GPU: none — Take the distortion of a rolling shutter out of a picture of a moving part, and say how far off a wrong speed would leave it.
+- `rs_distort` `image2d × table → image2d` GPU: none — Make the picture a rolling-shutter camera would take of a moving scene, to test a correction with.
+- `rs_estimate_from_line` `keypoints → table` GPU: none — Read a vibration, or the sideways speed, from one edge that is straight in the scene and wavy or slanted in the picture.
+- `rs_estimate_motion` `image2d × image2d → table` GPU: none — Measure the speed of a scene from two rolling-shutter pictures, with its standard deviation.
 
 #### calib / target (6)
 - `caltab_points` (halcon: `caltab_points`) `no input → keypoints` GPU: none — Returns the ideal mark coordinates of a calibration plate (world, mm; origin = first mark) as (y, x) (caltab_points).

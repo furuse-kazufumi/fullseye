@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: [curvilinear_proj]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.8  # fullseye lib version this note was generated for
+version: 1.3.9  # fullseye lib version this note was generated for
 ---
 
 # cylinder_unwrap — 3D `curvilinear` op
@@ -50,7 +50,7 @@ D, H, W が 1 の軸も画素座標のまま補間し、0 除算は生じない�
 
 ## 同カテゴリ(`curvilinear`)
 
-[polar_unwrap](polar_unwrap.md) · [fit_zernike](fit_zernike.md)
+[polar_unwrap](polar_unwrap.md) · [cylinder_from_edges](cylinder_from_edges.md) · [surface_from_edges](surface_from_edges.md) · [cylinder_flatten](cylinder_flatten.md) · [cone_flatten](cone_flatten.md) · [cylinder_stitch](cylinder_stitch.md) · [fit_zernike](fit_zernike.md)
 
 ---
 *Provenance: match3d.py — 3D operator registry. この per-op ノートは `tools/opdocs.py md` が自動生成(手編集しない)。*

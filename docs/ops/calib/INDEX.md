@@ -1,4 +1,4 @@
-# CALIB operator help — 29 ops in 7 categories
+# CALIB operator help — 33 ops in 8 categories
 
 自動生成(`tools/opdocs.py toc`)。フォルダ階層 `docs/ops/calib/<category>/<op>.md` を走査。
 
@@ -31,6 +31,10 @@
 ### project (3)
 
 [project_3d_point](project/project_3d_point.md) · [project_hom_point_hom_mat3d](project/project_hom_point_hom_mat3d.md) · [project_point_hom_mat3d](project/project_point_hom_mat3d.md)
+
+### rolling_shutter (4)
+
+[rs_correct](rolling_shutter/rs_correct.md) · [rs_distort](rolling_shutter/rs_distort.md) · [rs_estimate_from_line](rolling_shutter/rs_estimate_from_line.md) · [rs_estimate_motion](rolling_shutter/rs_estimate_motion.md)
 
 ### target (6)
 

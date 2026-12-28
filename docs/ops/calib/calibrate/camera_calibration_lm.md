@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_calibration_truth_map, poc_caltab_chain_truth, poc_real_chessboard_undistort]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.8  # fullseye lib version this note was generated for
+version: 1.3.9  # fullseye lib version this note was generated for
 ---
 
 # camera_calibration_lm — CALIB `calibrate` op
@@ -31,6 +31,9 @@ rotation vector. Skew is fixed at 0.
 ``image_points_list``: 視点ごとの (N, 2) の **(row, col)**。``dist_model``: ``"none"``・``"k1"``・``"k1k2"``・
 ``"k1k2p1p2"``・``"k1k2p1p2k3"``(既定 = OpenCV の既定と同じ 5 係数)。
 ``image_shape``: Zhang の閉形式が退化したとき(全部が正面平行など)の初期値に使う。
+遠い板原点では局所座標で解く。 / A distant board datum is shifted for fitting.
+Residuals measure the returned poses in the supplied board frame. A datum causing
+a projection shift over 0.01 px (or 1% of the local view RMS, if larger) is refused.
 
 返す ``dict``: ``K`` (3x3)、``fx``・``fy``・``cx``・``cy``、``dist`` [k1, k2, p1, p2, k3]、``poses``(板 → カメラ
 の 4x4 の list)、``rvecs``・``tvecs``、``reproj_rms``(全体)、``per_view_rms``、``residuals``(視点ごとの (N,2)
@@ -61,7 +64,7 @@ rotation vector. Skew is fixed at 0.
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[image_points_to_world_plane](../plane/image_points_to_world_plane.md) · [contour_to_world_plane_xld](../plane/contour_to_world_plane_xld.md) · [sim_caltab](../target/sim_caltab.md) · [disp_caltab](../target/disp_caltab.md) · [calibration_error_map](../calib_truth/calibration_error_map.md) · [calibration_uncertainty_map](../calib_truth/calibration_uncertainty_map.md) · [calibration_next_pose](../calib_truth/calibration_next_pose.md)
+[image_points_to_world_plane](../plane/image_points_to_world_plane.md) · [contour_to_world_plane_xld](../plane/contour_to_world_plane_xld.md) · [sim_caltab](../target/sim_caltab.md) · [disp_caltab](../target/disp_caltab.md) · [calibration_error_map](../calib_truth/calibration_error_map.md) · [calibration_uncertainty_map](../calib_truth/calibration_uncertainty_map.md) · [calibration_next_pose](../calib_truth/calibration_next_pose.md) · [rs_distort](../rolling_shutter/rs_distort.md)
 
 ## 同カテゴリ(`calibrate`)
 

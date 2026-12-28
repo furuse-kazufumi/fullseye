@@ -37,9 +37,8 @@ def _launch(monkeypatch, ini):
     monkeypatch.setenv("QT_QPA_PLATFORM", "offscreen")
     monkeypatch.setenv("FULLSEYE_STUDIO_SETTINGS", str(ini))
     monkeypatch.delenv("FULLSEYE_STUDIO_PERSIST_LAYOUT", raising=False)
-    from PySide6 import QtWidgets
-    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
-    app.setStyle("Fusion")
+    from studio_gatekit import fusion_app
+    app = fusion_app()
     import studio
     win, model = studio.build_window()
     win.resize(1280, 673)
@@ -242,6 +241,9 @@ def test_a_closed_window_stops_reading_its_panels_status(tmp_path, monkeypatch):
     """The title bands' read-outs are asked four times a second (studio_panels' status tick). A closed window kept
     asking forever: in one test process every closed window went on reading its op list and stage list (the
     merged run's workers died inside op_list.clear() of later windows). Closed = the tick stops."""
+    from PySide6 import QtCore
+    from shiboken6 import isValid
+
     app, win, _model = _launch(monkeypatch, tmp_path / "s.ini")
     tick = win._panels["status_tick"]
     assert tick.isActive()
@@ -253,32 +255,41 @@ def test_a_closed_window_stops_reading_its_panels_status(tmp_path, monkeypatch):
     assert asked                                                       # shown: it is read
     _close(app, win)
     asked.clear()
+    QtCore.QCoreApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
     _pump(app, 0.6)
-    assert not tick.isActive() and asked == []                         # closed: never again
+    assert not isValid(tick) and asked == []
 
 
 def test_one_window_after_another_keeps_one_application_hand_filter(tmp_path, monkeypatch):
-    """Three windows in one process: one EnabledChange of one button reaches fix_hand once, not once per window."""
+    """Reuse the Fusion style and deliver each EnabledChange once.
+    Fusion を使い回し、ボタンの有効状態の変更を一度だけ処理する。"""
     import studio_panels
-    from PySide6 import QtWidgets
+    from PySide6 import QtCore, QtWidgets
     wins = []
     try:
         for i in range(3):
             app, win, _model = _launch(monkeypatch, tmp_path / ("s%d.ini" % i))
             wins.append(win)
+            if i == 0:
+                style = app.style()
+            else:
+                assert app.style() is style
         calls = []
         real = studio_panels.fix_hand
         monkeypatch.setattr(studio_panels, "fix_hand", lambda b: (calls.append(b), real(b))[1])
         probe = QtWidgets.QToolButton(wins[-1])
+        probe.setCursor(QtCore.Qt.CursorShape.PointingHandCursor)
         probe.show()
         _pump(app, 0.05)
         calls.clear()
         probe.setEnabled(False)
         _pump(app, 0.05)
         assert [c for c in calls if c is probe] == [probe], len(calls)
+        assert probe.cursor().shape() == QtCore.Qt.CursorShape.ArrowCursor
         probe.setEnabled(True)
         _pump(app, 0.05)
         assert len([c for c in calls if c is probe]) == 2
+        assert probe.cursor().shape() == QtCore.Qt.CursorShape.PointingHandCursor
     finally:
         for w in wins:
             _close(QtWidgets.QApplication.instance(), w)

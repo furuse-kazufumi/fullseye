@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
+from arrayform import float_array_unmasked
 from lazy_optional import lazy_module
 
 signal = lazy_module("scipy.signal")
@@ -127,9 +128,26 @@ def _ncc_exact_windows(out, img, t0, coordinates, h, w, *, local_scale=False):
         out[block[:, 0], block[:, 1]] = values
 
 
+def _ncc_model_arrays(model):
+    """NCC の保存表を配列へ戻す / Restore an NCC model from a saved table."""
+    t, t0 = model["template"], model["t0n"]
+    if isinstance(t, np.ndarray) and isinstance(t0, np.ndarray):
+        return model
+    t = float_array_unmasked(t, "NCC model template")
+    t0 = float_array_unmasked(t0, "NCC model t0n")
+    if t.ndim != 2 or not t.size or t.shape != tuple(model.get("shape", t.shape)):
+        raise ValueError("NCC model: template must be a non-empty 2-D array matching the model shape")
+    if t0.shape != t.shape:
+        raise ValueError("NCC model: t0n must have the same shape as template")
+    norm = float(model["norm"])
+    if not np.isfinite(norm) or norm < 0:
+        raise ValueError("NCC model: norm must be finite and non-negative")
+    return {**model, "template": t, "t0n": t0}
+
+
 def _ncc_unstable_count(t_or_model, img):
     """Return ``(flagged, total)`` for the private exact-window fallback."""
-    t = t_or_model["template"] if isinstance(t_or_model, dict) else _f(t_or_model)
+    t = _ncc_model_arrays(t_or_model)["template"] if isinstance(t_or_model, dict) else _f(t_or_model)
     image = _f(img)
     h, w = t.shape
     if image.shape[0] < h or image.shape[1] < w:
@@ -172,6 +190,7 @@ def _ncc_map(t_or_model, img):
     .024399/.024519/.024618/.024896/.024467/.025211/.025145.
     """
     if isinstance(t_or_model, dict):
+        t_or_model = _ncc_model_arrays(t_or_model)
         t = t_or_model["template"]
         t0 = t_or_model["t0n"]
         tn = float(t_or_model["norm"])
@@ -254,6 +273,7 @@ def create_ncc_model(template) -> dict:
         ``t0n`` が全ゼロとなり、すべての窓にスコア0を返す。
 
     空の入力(``template`` が 0 要素)は ValueError。
+    ``dtype`` は元画像の NumPy 型。 / ``dtype`` is the source NumPy dtype.
 
     Raises:
         FsValueError: ``template`` が NaN または無限大を含む場合。
@@ -371,6 +391,7 @@ def find_ncc_model(model, image, min_score: float = 0.5, *, num_matches=1,
 
     Args:
         model: ``create_ncc_model`` の結果、または2次元テンプレート。
+            保存モデルも可。 / Model tables restored by ``load_json`` are supported.
         image: 探索対象の有限値2次元画像。最大値と最小値が等しい窓は
             スコア0。有限の非定数窓は倍率によらず自己一致が1（誤差
             1e-12以下）となり、``1e-200`` と ``1e200`` の混在も含む。
@@ -402,7 +423,11 @@ def find_ncc_model(model, image, min_score: float = 0.5, *, num_matches=1,
         raise ValueError("max_overlap must be between 0 and 1")
     if subpixel not in {"none", "interpolation"}:
         raise ValueError("subpixel must be 'none' or 'interpolation'")
-    t = model["template"] if isinstance(model, dict) else _f(model)
+    if isinstance(model, dict):
+        model = _ncc_model_arrays(model)
+        t = model["template"]
+    else:
+        t = _f(model)
     m = _ncc_map(model if isinstance(model, dict) else t, image)
     if m.size == 0:
         return {"row": -1, "col": -1, "column": -1, "score": 0.0,
@@ -473,10 +498,9 @@ def exhaustive_match(template, image) -> dict:
 #   registration in the Fourier domain" の FFT 版 masked NCC)。重なりが足りない位置は
 #   NaN(=調べていない)にして、得点 0(=似ていない)と区別する。
 
-#: 窓(または重なったテンプレート部分)の分散が、全体を単位分散に正規化したうえで
-#: ``_MASKED_FLAT_REL × 画素数`` 以下なら「平坦」とみなし得点 0。FFT の丸め誤差
-#: (1e-16 × 画素数)より十分大きく、局所の標準偏差が全体の 1e-5 未満の窓だけが掛かる。
-_MASKED_FLAT_REL = 1e-10
+#: FFT の全体尺度では局所分散が小さい場合に直接計算へ切り替える。
+#: Recompute locally when the variance is small at the scale of the FFT.
+_MASKED_RECHECK_REL = 1e-8
 
 
 def _validate_min_overlap(min_overlap):
@@ -515,19 +539,30 @@ class _MaskedNCC:
             raise FsValueError(f"image must be a 2-D array, got shape {img.shape}")
         h, w = int(tshape[0]), int(tshape[1])
         valid = np.isfinite(img)
+        self.image = img
+        self.valid = valid
+        self._variable_windows = None
+        self._variable_bounds = None
+        self._sample_windows = None
+        self._window_moments = {}
         self.nonfinite = int(valid.size - np.count_nonzero(valid))
-        vals = img[valid]
+        vals = img[valid] if self.nonfinite else img.ravel()
         if vals.size:
             mu = float(vals.mean())
             sd = float(np.sqrt(np.mean((vals - mu) ** 2)))
         else:
             mu, sd = 0.0, 0.0
-        x = np.where(valid, img - mu, 0.0)
+        x = img - mu
+        if self.nonfinite:
+            x[~valid] = 0.0
         if sd > 0.0 and np.isfinite(sd):
-            x = x / sd                                   # 全体を単位分散へ(ゲイン不変)
+            x /= sd                                      # 全体を単位分散へ(ゲイン不変)
+        self.image_sd = sd
+        self.image_scale = float(np.max(np.abs(x), initial=1.0))
         self.shape = img.shape
         self.tshape = (h, w)
         pads = ((h // 2, h - 1 - h // 2), (w // 2, w - 1 - w // 2))
+        self.pads = pads
         mp = np.pad(valid.astype(np.float64), pads)
         xp = np.pad(x, pads)
         self.fshape = (sfft.next_fast_len(mp.shape[0] + h - 1, real=True),
@@ -543,10 +578,159 @@ class _MaskedNCC:
     def _inv(self, Fa, G):
         h, w = self.tshape
         H, W = self.shape
-        full = self._sfft.irfft2(Fa * G, self.fshape)
+        full = self._sfft.irfft2(Fa * G, self.fshape, overwrite_x=True)
         return full[h - 1:h - 1 + H, w - 1:w - 1 + W]
 
-    def score(self, template, template_mask=None, min_overlap=0.75):
+    def _image_moments(self, support):
+        """同じマスクの窓統計を再利用する / Reuse window moments for identical support masks."""
+        key = support.tobytes()
+        cached = self._window_moments.get(key)
+        if cached is not None:
+            return cached
+        kernel = self._spec(support.astype(np.float64))
+        if not self.nonfinite and support.all():
+            h, w = self.tshape
+            H, W = self.shape
+            r, c = np.arange(H) - h // 2, np.arange(W) - w // 2
+            rows = np.minimum(r + h, H) - np.maximum(r, 0)
+            cols = np.minimum(c + w, W) - np.maximum(c, 0)
+            n = np.multiply.outer(rows.astype(float), cols)
+        else:
+            n = np.rint(self._inv(self.Fm, kernel))
+        nn = np.maximum(n, 1.0)
+        total = self._inv(self.Fx, kernel)
+        var = self._inv(self.Fxx, kernel) - total * total / nn
+        result = n, nn, total, var
+        # 回転探索や欠測の再探索用。大きな画像ではメモリを増やさない。
+        # Bound memory for rotation searches and overlap rescans.
+        if n.size <= 2**18 and len(self._window_moments) < 4:
+            self._window_moments[key] = result
+        return result
+
+    def _score_low_variance(self, out, candidates, template, mask):
+        """局所で直接中心化して Pearson 相関を測り直す / Recheck using locally centred samples."""
+        out[candidates] = 0.0
+        h, w = self.tshape
+        if np.count_nonzero(candidates) * h * w > 4 * candidates.size:
+            if self._variable_bounds is None:
+                # 長方形内の隣接差が全てゼロならどのマスクでも平坦。
+                # Without an unequal neighbour in the box, every subset is flat.
+                # An outgoing edge at the box boundary can only add a recheck.
+                changes = np.zeros(self.shape, dtype=bool)
+                changes[:-1] = self.image[:-1] != self.image[1:]
+                changes[:, :-1] |= self.image[:, :-1] != self.image[:, 1:]
+                yr = np.flatnonzero(changes.any(axis=1))
+                xr = np.flatnonzero(changes.any(axis=0))
+                if yr.size:
+                    y0 = max(0, yr[0] - self.pads[0][1])
+                    y1 = min(self.shape[0], yr[-1] + self.pads[0][0] + 1)
+                    x0 = max(0, xr[0] - self.pads[1][1])
+                    x1 = min(self.shape[1], xr[-1] + self.pads[1][0] + 1)
+                else:
+                    y0 = y1 = x0 = x1 = 0
+                self._variable_bounds = (slice(y0, y1), slice(x0, x1))
+                if (y1 - y0) * (x1 - x0) > candidates.size // 4:
+                    from scipy import ndimage
+
+                    self._variable_windows = ndimage.maximum_filter(
+                        changes, self.tshape, mode="constant", cval=0,
+                    )[self._variable_bounds]
+            local = candidates[self._variable_bounds]
+            if self._variable_windows is not None:
+                local &= self._variable_windows
+            rows, cols = np.nonzero(local)
+            rows += self._variable_bounds[0].start
+            cols += self._variable_bounds[1].start
+        else:
+            rows, cols = np.nonzero(candidates)
+        if not len(rows):
+            return
+        if self._sample_windows is None:
+            padded = np.pad(self.image, self.pads, constant_values=np.nan)
+            self._sample_windows = sliding_window_view(padded, (h, w))
+        template = template.ravel()
+        mask = mask.ravel()
+        block_size = max(1, 2**18 // (h * w))
+        for start in range(0, len(rows), block_size):
+            r, c = rows[start:start + block_size], cols[start:start + block_size]
+            samples = self._sample_windows[r, c].reshape(len(r), -1)
+            valid = np.isfinite(samples) & mask
+            first = valid.argmax(axis=1)
+            anchor = samples[np.arange(len(r)), first]
+            varies = np.any((samples != anchor[:, None]) & valid, axis=1)
+            if not varies.any():
+                continue
+            r, c = r[varies], c[varies]
+            samples, valid = samples[varies], valid[varies]
+            anchor, first = anchor[varies], first[varies]
+            count = valid.sum(axis=1, keepdims=True)
+            centered = []
+            for values, reference in ((samples, anchor), (template, template[first])):
+                diff = np.subtract(values, reference[:, None], where=valid,
+                                   out=np.zeros_like(samples))
+                scale = np.max(np.abs(diff), axis=1, keepdims=True)
+                np.divide(diff, scale, where=scale != 0, out=diff)
+                centered.append(np.where(valid, diff - diff.sum(axis=1, keepdims=True) / count, 0.0))
+            i0, t0 = centered
+            norm = np.linalg.norm(i0, axis=1) * np.linalg.norm(t0, axis=1)
+            values = np.divide((i0 * t0).sum(axis=1), norm,
+                               out=np.zeros(len(r)), where=norm != 0)
+            values[np.abs(values - 1) <= 8 * np.finfo(float).eps] = 1.0
+            values[np.abs(values + 1) <= 8 * np.finfo(float).eps] = -1.0
+            out[r, c] = values
+
+    def _score_dense_weak(self, out, error, candidates, template):
+        """弱い濃淡帯を独立に相関する / Correlate a weak intensity band at its own scale."""
+        h, w = self.tshape
+        H, W = self.shape
+        if H < h or W < w or not 0 < self.image_sd < np.inf:
+            return
+        rows, cols = np.nonzero(candidates)
+        anchor = np.median(self.image[rows, cols])
+        radius = 4 * np.sqrt(_MASKED_RECHECK_REL) * self.image_sd
+        work = self.image - anchor
+        inside = np.abs(work) <= radius
+        ry, cx = np.flatnonzero(inside.any(axis=1)), np.flatnonzero(inside.any(axis=0))
+        if not ry.size or ry[-1] - ry[0] + 1 < h or cx[-1] - cx[0] + 1 < w:
+            return
+        band = (slice(ry[0], ry[-1] + 1), slice(cx[0], cx[-1] + 1))
+        work, inside = work[band].copy(), inside[band]
+        work[~inside] = 0.0
+
+        def box_sum(a):
+            integral = np.pad(a.cumsum(axis=0).cumsum(axis=1), ((1, 0), (1, 0)))
+            return integral[h:, w:] - integral[:-h, w:] - integral[h:, :-w] + integral[:-h, :-w]
+
+        square = work * work
+        s = box_sum(work)
+        var = box_sum(square) - s * s / (h * w)
+        # 累積和の誤差が局所分散に近い場合は標本から直接計算する。
+        # Fall back to samples if the accumulated rounding approaches the local variance.
+        eps = np.finfo(float).eps
+        moment_error = 8 * eps * (H + W) * square.sum()
+        valid = (slice(ry[0] + h // 2, ry[-1] + 2 - h + h // 2),
+                 slice(cx[0] + w // 2, cx[-1] + 2 - w + w // 2))
+        use = candidates[valid] & (box_sum(~inside) == 0) & (var > 1024 * moment_error)
+        if not use.any():
+            return
+        t0 = template - template.mean()
+        norm = np.sqrt(var[use] * np.sum(t0 * t0))
+        cross = signal.fftconvolve(work, t0[::-1, ::-1], mode="valid")
+        out[valid][use] = (cross[use] - s[use] * (t0.sum() / (h * w))) / norm
+        fft_error = 32 * eps * np.log2(np.prod(self.fshape)) * np.linalg.norm(work) * np.linalg.norm(t0)
+        error[valid][use] = fft_error / norm + moment_error / var[use]
+        candidates[valid][use] = False
+
+    def _rescore_peak(self, out, error, template, mask, selected):
+        """最高点になり得る窓を再計算 / Recheck every window that can outrank the best lower bound."""
+        lower = np.max(out - error, where=selected, initial=-np.inf)
+        contenders = selected & (out + error >= lower)
+        if np.count_nonzero(contenders) > 1:
+            contenders &= error > 0
+            self._score_low_variance(out, contenders, template, mask)
+            error[contenders] = 0.0
+
+    def score(self, template, template_mask=None, min_overlap=0.75, *, rank=False):
         """Return ``(score_map, overlap_fraction_map)``; score NaN where overlap < min_overlap."""
         T = _f(template)
         if T.shape != self.tshape:
@@ -557,33 +741,62 @@ class _MaskedNCC:
         total = int(np.count_nonzero(Mt))
         H, W = self.shape
         if total == 0:
-            return np.full((H, W), np.nan), np.zeros((H, W))
+            return np.full((H, W), np.nan), np.zeros((H, W)), np.zeros((H, W))
         tv = T[Mt]
         tmu = float(tv.mean())
         tsd = float(np.sqrt(np.mean((tv - tmu) ** 2)))
         t = np.where(Mt, T - tmu, 0.0)
         if tsd > 0.0 and np.isfinite(tsd):
-            t = t / tsd
-        mt = Mt.astype(np.float64)
-        Gm, Gt, Gtt = self._spec(mt), self._spec(t), self._spec(t * t)
-        n = np.rint(self._inv(self.Fm, Gm))             # 重なった画素数(整数)
-        s_i = self._inv(self.Fx, Gm)
-        s_ii = self._inv(self.Fxx, Gm)
-        s_t = self._inv(self.Fm, Gt)
-        s_tt = self._inv(self.Fm, Gtt)
-        s_it = self._inv(self.Fx, Gt)
+            t /= tsd
+        n, nn, s_i, v_i = self._image_moments(Mt)
         frac = n / float(total)
-        nn = np.maximum(n, 1.0)
-        num = s_it - s_i * s_t / nn
-        v_i = s_ii - s_i * s_i / nn
-        v_t = s_tt - s_t * s_t / nn
-        floor = _MASKED_FLAT_REL * nn
+        floor = _MASKED_RECHECK_REL * nn
+        searched = (frac >= min_overlap - 1e-12) & (n >= 2.0)
+        dense = (total == T.size and not self.nonfinite
+                 and np.count_nonzero(searched & (v_i <= floor)) * total > 16 * searched.size)
+        Gt = self._spec(t)
+        if dense and min_overlap > 1.0 - 1.0 / total + 1e-12:
+            # 全画素が重なる窓ではテンプレート統計は共通。
+            # Every searched window has the same template moments under full overlap.
+            s_t = t.sum()
+            v_t = np.sum(t * t) - s_t * s_t / total
+        else:
+            s_t = self._inv(self.Fm, Gt)
+            s_tt = self._inv(self.Fm, self._spec(t * t))
+            v_t = s_tt - s_t * s_t / nn
+        s_it = self._inv(self.Fx, Gt)
         ok = (n >= 2.0) & (v_i > floor) & (v_t > floor)
+        if np.ndim(v_t) == 0:
+            ok &= searched
         out = np.zeros((H, W))
-        out[ok] = num[ok] / np.sqrt(v_i[ok] * v_t[ok])
+        if np.count_nonzero(ok) < ok.size // 4:
+            # 平坦な背景では計算する窓を絞る / On a flat background evaluate only variable windows.
+            num = s_it[ok] - s_i[ok] * np.broadcast_to(s_t, n.shape)[ok] / nn[ok]
+            out[ok] = num / np.sqrt(v_i[ok] * np.broadcast_to(v_t, n.shape)[ok])
+        else:
+            num = s_it - s_i * s_t / nn
+            denom = np.multiply(v_i, v_t)
+            np.sqrt(denom, out=denom, where=ok)
+            np.divide(num, denom, out=out, where=ok)
+        recheck = searched & ~ok
+        error = np.zeros_like(out)
+        if np.min(tv) != np.max(tv):
+            if rank:
+                # FFT の丸めは局所分散が小さいほど増幅される。
+                # The FFT error in the raw moments is amplified by small local variances.
+                scale = max(self.image_scale, np.max(np.abs(t)), 1.0)
+                bound = (32 * np.finfo(float).eps * np.log2(np.prod(self.fshape))
+                         * np.sqrt(self.image.size * total) * scale**2)
+                np.divide(bound, np.minimum(v_i, v_t), out=error, where=ok & searched)
+            if recheck.any():
+                if dense:
+                    self._score_dense_weak(out, error, recheck, t)
+                self._score_low_variance(out, recheck, T, Mt)
         np.clip(out, -1.0, 1.0, out=out)
-        out[(frac < min_overlap - 1e-12) | (n < 2.0)] = np.nan
-        return out, frac
+        out[~searched] = np.nan
+        if rank:
+            self._rescore_peak(out, error, T, Mt, searched)
+        return out, frac, error
 
 
 def ncc_map_partial(template, image, min_overlap: float = 0.75) -> np.ndarray:
@@ -623,7 +836,7 @@ def ncc_map_partial(template, image, min_overlap: float = 0.75) -> np.ndarray:
     """
     t = _validate_template_2d(template)
     mo = _validate_min_overlap(min_overlap)
-    score, _ = _MaskedNCC(image, t.shape).score(t, None, mo)
+    score, _, _ = _MaskedNCC(image, t.shape).score(t, None, mo, rank=True)
     return score
 
 
@@ -696,7 +909,7 @@ def ncc_locate_ex(template, image, min_overlap: float = 0.75, ambiguity: float =
     if not (np.isfinite(amb) and amb >= 0.0):
         raise FsValueError(f"ambiguity must be a finite number >= 0, got {ambiguity!r}")
     engine = _MaskedNCC(image, t.shape)
-    score, frac = engine.score(t, None, mo)
+    score, frac, error = engine.score(t, None, mo, rank=True)
     searched = np.isfinite(score)
     out = {"min_overlap": mo, "ambiguity": amb, "nonfinite_pixels": engine.nonfinite,
            "unsearched_fraction": float(1.0 - searched.mean()) if score.size else 1.0}
@@ -718,9 +931,10 @@ def ncc_locate_ex(template, image, min_overlap: float = 0.75, ambiguity: float =
     r, c = np.unravel_index(int(np.argmax(filled)), filled.shape)
     best = float(score[r, c])
     h, w = t.shape
-    rest = filled.copy()
-    rest[max(0, r - h // 2):r + h // 2 + 1, max(0, c - w // 2):c + w // 2 + 1] = -np.inf
-    second = float(rest.max()) if np.isfinite(rest).any() else float("nan")
+    rest = searched.copy()
+    rest[max(0, r - h // 2):r + h // 2 + 1, max(0, c - w // 2):c + w // 2 + 1] = False
+    engine._rescore_peak(score, error, t, np.ones(t.shape, bool), rest)
+    second = float(np.max(score, where=rest, initial=-np.inf)) if rest.any() else float("nan")
     flat = bool(np.all(score[searched] == 0.0))
     margin = float(best - second) if np.isfinite(second) else float("nan")
     full = bool(frac[r, c] >= 1.0)
@@ -737,13 +951,13 @@ def ncc_locate_ex(template, image, min_overlap: float = 0.75, ambiguity: float =
     n_rescanned_low = 0
     if lost.any():
         floor = mo * _MISSING_REMEASURE_FRACTION_OF_MIN_OVERLAP
-        loose, remaining = engine.score(t, None, floor)
+        loose, remaining, _ = engine.score(t, None, floor)
         judgeable = lost & (remaining >= floor - 1e-12) & np.isfinite(loose)
         missing = bool(np.any(loose[judgeable] >= best - amb))
         # 下限未満の位置は捨てない。ただし相関が定義できる位置(残り 2 画素以上)だけを計り、
         # 最良 − ambiguity に届くものがあるときだけ弱い印を立てる(★5 回目の確認: 残り 0 の
         # 位置まで数えると、欠測の多い画像では答えが正しくてもほぼ常に立ち、印の意味が無かった)。
-        below, _ = engine.score(t, None, 1e-12)              # 残り 2 画素以上で有限
+        below, _, _ = engine.score(t, None, 1e-12)              # 残り 2 画素以上で有限
         weak = lost & ~judgeable & np.isfinite(below)
         n_rescanned_low = int(np.count_nonzero(weak))
         low_overlap = bool(np.any(below[weak] >= best - amb))
@@ -807,7 +1021,7 @@ def _shape_scores(engine, template, angle_deg, support=None):
     rot, mask = _rotated_template(template, angle_deg)
     if support is not None:
         mask = mask & support
-    score, _ = engine.score(rot, mask, 1.0)
+    score, _, _ = engine.score(rot, mask, 1.0, rank=True)
     return np.nan_to_num(score, nan=0.0)
 
 

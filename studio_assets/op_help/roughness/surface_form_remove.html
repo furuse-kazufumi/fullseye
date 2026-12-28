@@ -15,7 +15,7 @@
 <p>thresh  RANSAC の内点しきい値(高さの単位)。<code style="color:#22d3bf">None</code> なら最小二乗残差の</p>
 <p>ロバストな散らばり <code style="color:#22d3bf">2.5 x 1.4826 x MAD</code> を使う。</p>
 <p>iters   RANSAC の試行回数。<code style="color:#22d3bf">seed</code> で決定的。</p>
-<p><code style="color:#22d3bf">coeffs</code> は <b>場の中心を原点とする物理座標の単項式係数</b>。<code style="color:#22d3bf">order=1</code> なら <code style="color:#22d3bf">[c0, gx, gy]</code> で <code style="color:#22d3bf">gx</code>/<code style="color:#22d3bf">gy</code> がそのまま勾配、<code style="color:#22d3bf">order=2</code> なら <code style="color:#22d3bf">[c0, gx, gy, cxx, cxy, cyy]</code>(<code style="color:#22d3bf">x^2, xy, y^2</code> の順)。</p>
+<p><code style="color:#22d3bf">coeffs</code> は <b>場の中心を原点とする物理座標の単項式係数</b>。<code style="color:#22d3bf">order=1</code> なら <code style="color:#22d3bf">[c0, gx, gy]</code> で <code style="color:#22d3bf">gx</code>/<code style="color:#22d3bf">gy</code> がそのまま勾配、<code style="color:#22d3bf">order=2</code> なら <code style="color:#22d3bf">[c0, gx, gy, cxx, cxy, cyy]</code>(<code style="color:#22d3bf">x^2, xy, y^2</code> の順)。大きな基準高は切片だけに戻す / A dominant height datum is restored only to the intercept.</p>
 <p>★ なぜ格子のまま受けるのか</p>
 <p>既存の <code style="color:#22d3bf">fit_plane</code> / <code style="color:#22d3bf">fit_plane_ransac</code> は (N,3) 点群しか受けない。</p>
 <p>512² の高さ場を渡すには毎回 <code style="color:#22d3bf">column_stack</code> で 262144x3 = <b>6.3 MB</b> に</p>

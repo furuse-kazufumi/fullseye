@@ -189,6 +189,19 @@ def icp(src, dst, max_iter: int = 50, tol: float = 1e-8,
     return R_tot, t_tot, cur, rmse
 
 
+def _plane_icp_frame(P, Q, L, init, move):
+    """遠い原点で局所座標へ移す / Use local coordinates when the datum dwarfs the cloud."""
+    if np.max(np.abs(Q[0])) <= 32 * L:
+        return P, Q, init, None
+    # 点順に依らない基準 / Anchors are independent of point order.
+    dst_origin = Q.min(axis=0)
+    src_origin = dst_origin if init is None else P.min(axis=0)
+    if init is not None:
+        start = move(src_origin[None, :], init[0], init[1])[0] - dst_origin
+        init = (init[0], start)
+    return P - src_origin, Q - dst_origin, init, (src_origin, dst_origin)
+
+
 def point_to_plane_icp(src, dst, dst_normals=None, k_normals: int = 16,
                        max_iter: int = 50, tol: float = 1e-8,
                        init=None, trim: float | None = None, reproducible: bool = False):
@@ -218,7 +231,10 @@ def point_to_plane_icp(src, dst, dst_normals=None, k_normals: int = 16,
 
     Rows of ``dst_normals`` that are zero or non-finite are excluded from
     correspondence selection; fewer than three usable rows raise ``ValueError``.
-    / 零・非有限の法線行は対応から外し、3 行未満なら ``ValueError`` とする。"""
+    / 零・非有限の法線行は対応から外し、3 行未満なら ``ValueError`` とする。
+
+    遠い原点では局所座標で解き、入出力は元の座標系。 / With a distant datum, solve
+    in a local frame and express the pose and aligned points in the input frames."""
     from scipy.spatial import cKDTree
     from scipy.spatial.transform import Rotation
     import pointcloud
@@ -232,7 +248,6 @@ def point_to_plane_icp(src, dst, dst_normals=None, k_normals: int = 16,
     if not np.all(normal_mask):
         Q = Q[normal_mask]
         N = N[normal_mask]
-    tree = cKDTree(Q)
     L = _cloud_size(Q)
     tol_abs = float(tol) * L
     # 正規方程式の正則化は回転の列(長さの次元)を L で割った無次元の系に掛ける(以前の
@@ -249,6 +264,10 @@ def point_to_plane_icp(src, dst, dst_normals=None, k_normals: int = 16,
 
         def rms(d):
             return float(np.sqrt(np.mean(d ** 2)))
+    origins = None
+    if max_iter > 0:
+        P0, Q, init, origins = _plane_icp_frame(P0, Q, L, init, move)
+    tree = cKDTree(Q)
     if init is None:
         R_tot = np.eye(3)
         t_tot = np.zeros(3)
@@ -293,6 +312,10 @@ def point_to_plane_icp(src, dst, dst_normals=None, k_normals: int = 16,
     sel = (np.argpartition(dist, keep_n - 1)[:keep_n]
            if keep_n < P0.shape[0] else slice(None))
     rmse = rms(rowdot(cur[sel] - Q[idx[sel]], N[idx[sel]]))
+    if origins is not None:
+        src_origin, dst_origin = origins
+        t_tot += dst_origin - move(src_origin[None, :], R_tot, np.zeros(3))[0]
+        cur += dst_origin
     return R_tot, t_tot, cur, rmse
 
 
@@ -406,6 +429,8 @@ def point_to_plane_icp_gated(src, dst, max_corr_dist, dst_normals=None,
     the nearest-neighbour pair, the residual minimised is point-to-plane). With a
     gate larger than every distance the result equals :func:`point_to_plane_icp`.
 
+    遠い原点では局所座標で解く。 / Distant datums use the same local frame as the ungated solver.
+
     Measured 2026-11-09 (bracket 500 pts + 100 uniform outliers, start 20 deg off,
     20 trials): :func:`point_to_plane_icp` median 27.2 deg (0/20 within 3 deg);
     this function with a gate of 5 % of the diameter 0.37 deg, 20/20 within
@@ -436,7 +461,6 @@ def point_to_plane_icp_gated(src, dst, max_corr_dist, dst_normals=None,
     if not np.all(normal_mask):
         Q = Q[normal_mask]
         N = N[normal_mask]
-    tree = cKDTree(Q)
     L = _cloud_size(Q)
     tol_abs = float(tol) * L
     col = np.array([1.0 / L] * 3 + [1.0] * 3) if L > 0 else np.ones(6)
@@ -451,6 +475,10 @@ def point_to_plane_icp_gated(src, dst, max_corr_dist, dst_normals=None,
 
         def rms(d):
             return float(np.sqrt(np.mean(d ** 2)))
+    origins = None
+    if max_iter > 0:
+        P0, Q, init, origins = _plane_icp_frame(P0, Q, L, init, move)
+    tree = cKDTree(Q)
     if init is None:
         R_tot = np.eye(3)
         t_tot = np.zeros(3)
@@ -486,6 +514,10 @@ def point_to_plane_icp_gated(src, dst, max_corr_dist, dst_normals=None,
     sel = _gated_selection(dist, gate, keep_n)
     rmse = rms(rowdot(cur[sel] - Q[idx[sel]], N[idx[sel]]))
     fitness = float(np.mean(dist <= gate)) if dist.size else 0.0
+    if origins is not None:
+        src_origin, dst_origin = origins
+        t_tot += dst_origin - move(src_origin[None, :], R_tot, np.zeros(3))[0]
+        cur += dst_origin
     return R_tot, t_tot, cur, rmse, fitness
 
 

@@ -24,10 +24,21 @@ _OP_FIND_129_TOP3 = json.loads(
 # 1.3.4 corrected descriptions, and two neighbours moved; the exact name is still first. The measured table stays as it is.
 # 1.3.4 で説明文を直したため隣が動いた 2 件。測った表は書き換えず、理由をここに書く。
 _OP_FIND_129_TOP3.update({
+    # 1.3.9: cone_flatten has the word "flatten" in its name; with two more ops named "edges" the edge filters of the same score
+    # stand before center_from_symmetric_edges. The exact name is still first.
+    # 1.3.9: cone_flatten は名前に flatten を持つ。edges を名に持つ op が 2 本増え、同じ点の縁の op が前に来た。先頭は同じ
+    "xsp_detrend_flatten": ["xsp_detrend_flatten", "background_flatten", "cone_flatten"],
+    "edges_image": ["edges_image", "canny", "cv_canny"],
+    # 1.3.9: mesh_cut_open (a tube cut open, to be laid flat) has the word "open" in its name / 名前に open を持つ新しい op
+    "reg_open": ["reg_open", "cv_open", "mesh_cut_open"],
+    "cv_open": ["cv_open", "mesh_cut_open", "fast_open_ops"],
     # 1.3.8: new operators for soft bodies and for the path of an arm have the word itself in their names
     # 1.3.8: 柔らかい物と腕の経路の新しい op が、同じ語を名前に持つので隣に来た
     "xmh_soft": ["xmh_soft", "soft_box_mesh", "soft_equilibrium"],
-    "simulate_motion": ["simulate_motion", "arm_motion_clearance", "flow_from_depth_motion"],
+    # 1.3.9: the functions for a rolling shutter use "motion" and "shutter" too; they stand beside the one that draws the effect
+    # 1.3.9: ローリングシャッターの新しい op が同じ語を使い、隣に来た。先頭は同じ
+    "simulate_motion": ["simulate_motion", "arm_motion_clearance", "aug_motion_blur"],
+    "aug_rolling_shutter": ["aug_rolling_shutter", "rs_correct", "rs_distort"],
     # 1.3.8: 65 new operators use the words gauss, mean, noise, line, grad; each counts a little less. The exact name is still
     # first, and a neighbour a point or two apart changed places
     # 1.3.8: 新しい 65 本が gauss・mean・noise などの語を使い、その語の重みが少し下がった。先頭は同じで、1〜2 点差の隣が入れ替わった
@@ -40,7 +51,7 @@ _OP_FIND_129_TOP3.update({
     # the four rectangles of gray_* have the same score as before among themselves, and now one more than cv_gradient
     # 1.3.7: 新しい op が 3 番目に来た 2 件と、同じ点だった隣の順が入れ替わった 1 件。名前どおりの 1 番目は変わらない
     "sk_clear_border": ["sk_clear_border", "it_add_image_border", "arm_clearance"],
-    "cv_good_features": ["cv_good_features", "cv_min_eigen", "mt_items"],
+    "cv_good_features": ["cv_good_features", "cv_min_eigen", "good_shape_calibrate"],  # 1.3.9: "good" is in its name / 名前に good を持つ
     "gray_range_rect": ["gray_range_rect", "gray_closing_rect", "gray_dilation_rect"],
     # robinson_dir (the same task with another mask) now stands before kirsch_plate_stress (mechanics)
     "kirsch_dir": ["kirsch_dir", "robinson_dir", "kirsch_plate_stress"],

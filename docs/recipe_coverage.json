@@ -102,7 +102,7 @@
   },
   {
    "family": "3d",
-   "ops": 411,
+   "ops": 423,
    "recipes": 26,
    "ops_used": 38
   },
@@ -150,7 +150,7 @@
   },
   {
    "family": "calib",
-   "ops": 29,
+   "ops": 33,
    "recipes": 2,
    "ops_used": 4
   },
@@ -198,7 +198,7 @@
   },
   {
    "family": "drive",
-   "ops": 786,
+   "ops": 787,
    "recipes": 10,
    "ops_used": 15
   },
@@ -438,7 +438,7 @@
   },
   {
    "family": "spc",
-   "ops": 56,
+   "ops": 61,
    "recipes": 4,
    "ops_used": 6
   },

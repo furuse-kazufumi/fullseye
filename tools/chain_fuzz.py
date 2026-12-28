@@ -5205,6 +5205,23 @@ def _b_drift_audit_check(pool, rng):
     return ([__import__("inspectdrift").drift_monitor(*args)["audit_line"]],), {}
 
 
+def _good_outlines(rng, n, chip=0.0):
+    """Ovals of 48 points that vary in length and in one bump, with noise; *chip*: the depth of a dent at point 10."""
+    u = 2 * np.pi * np.arange(48) / 48
+    a = np.stack([20 + rng.normal(0, 0.1, n)[:, None] * np.ones(48), 9 + rng.normal(0, 0.1, n)[:, None] * np.ones(48)], -1)
+    x = a * np.stack([np.cos(u) + 0.2 * np.cos(2 * u), np.sin(u)], -1) + rng.normal(0, 0.02, (n, 48, 2))
+    x[:, 9:12] *= 1.0 - chip / 15.0
+    return x
+
+
+def _b_good_shape(what):
+    def build(pool, rng):
+        import goodshape as _g
+        m = _g.good_shape_model(_good_outlines(rng, 12))
+        return (m, _good_outlines(rng, 1, 1.0)[0] if what == "inspect" else _good_outlines(rng, 8)), {}
+    return build
+
+
 _LINE_KW = {"lengths_px": (8, 16), "background_px": 6.0, "n_directions": 12}
 
 
@@ -5221,6 +5238,31 @@ def _b_line_picture(pool, rng):
 def _grey_scene(rng):
     """A picture of many colours whose mean is near grey, under a slightly warm light (sRGB values)."""
     return np.clip(rng.uniform(0.2, 0.7, (24, 24, 3)) * np.array([1.0, 0.95, 0.85]), 0.0, 0.95)
+
+
+def _rs_scene(rng, n=96):
+    """A blurred random texture: enough detail in every block to match."""
+    k = np.hypot(*np.meshgrid(np.fft.fftfreq(n), np.fft.fftfreq(n), indexing="ij"))
+    z = np.real(np.fft.ifft2(np.fft.fft2(rng.normal(size=(n, n))) * np.exp(-(k / 0.08) ** 2)))
+    return (z - z.min()) / np.ptp(z)
+
+
+_RS_BELT = {"kind": "translation", "velocity_px_s": (0.0, 1500.0)}
+
+
+def _b_rs_picture(pool, rng):
+    return (_rs_scene(rng), dict(_RS_BELT), 4e-5), {}
+
+
+def _b_rs_estimate_motion(pool, rng):
+    a = _rs_scene(rng)
+    return (a, np.roll(a, 6, axis=1), 0.004, 4e-5), {"block_px": 24}
+
+
+def _b_rs_estimate_from_line(pool, rng):
+    r = np.arange(0.0, 200.0, 2.0)
+    c = 50.0 + 1.5 * np.sin(2 * np.pi * 700.0 * (r - 99.5) * 2e-5) + rng.normal(0.0, 0.05, r.size)
+    return (np.column_stack([r, c]), 2e-5), {"height": 200}
 
 
 def _b_white_balance(pool, rng):
@@ -8350,6 +8392,42 @@ def _b_walk_footsteps(pool, rng):
     return (m, 0.1, ((5, 0), (3, 0)), 12, 0.3, 0.15, 0.25), {"extent": (0.0, 1.6, 0.0, 0.9)}
 
 
+_LABEL_K = [[300.0, 0.0, 80.0], [0.0, 300.0, 60.0], [0.0, 0.0, 1.0]]
+
+
+def _label_edges(rng, n=12):
+    # 缶のラベル(2026-12-28): 半径 30 mm、260 mm 先の円柱の左右の縁(行、列)と 0.05 画素の雑音。
+    half = 300.0 * 30.0 / (260.0 ** 2 - 30.0 ** 2) ** 0.5
+    rows = np.linspace(15.0, 105.0, n)
+    return [np.c_[rows, 80.0 + side * half + 0.05 * rng.standard_normal(n)] for side in (-1, 1)]
+
+
+def _b_label_edges(pool, rng):
+    return (_label_edges(rng), _LABEL_K, 30.0), {}
+
+
+def _b_label_surface(pool, rng):
+    # 上の口は 25 mm 上、見下ろして楕円に見える(行 = 60 - 300 * 25 / 260 のあたり)。
+    a = np.linspace(-np.pi, np.pi, 24, endpoint=False)
+    z = 260.0 - 30.0 * np.cos(a)
+    rim = np.c_[60.0 - 300.0 * 25.0 / z, 80.0 + 300.0 * 30.0 * np.sin(a) / z]
+    return (_label_edges(rng), _LABEL_K, 30.0), {"rim_points": rim}
+
+
+def _b_label_flat(pool, rng):
+    return (rng.random((120, 160)), _LABEL_K, (0.0, 0.0, 260.0), (0.0, 1.0, 0.0), 30.0), {"mm_per_px": 1.0}
+
+
+def _b_label_cone(pool, rng):
+    return (rng.random((120, 160)), _LABEL_K, (0.0, 250.0, 260.0), (0.0, -1.0, 0.0), 7.0), {"mm_per_px": 1.0, "slant_range_mm": (225.0, 275.0), "fill": 0.0}
+
+
+def _b_label_stitch(pool, rng):
+    import labelflatten
+    f = labelflatten.cylinder_flatten(*_b_label_flat(pool, rng)[0], mm_per_px=1.0, phi_range_deg=(-80, 80), s_range_mm=(-20, 20))
+    return ([f, f, f], (0.0, 120.0, 240.0)), {}
+
+
 def _soft_block(n=1):
     import softbody
     import softmesh
@@ -8360,6 +8438,14 @@ def _soft_block(n=1):
 def _b_soft_solid(pool, rng):
     # 柔らかい物(2026-12-27): 10 mm の立方体の面を四面体で埋める。
     return (_soft_block()[0]["surface"], 4.0), {}
+
+
+def _b_depth_complete(pool, rng):
+    # 深度補完(2026-12-28): 傾いた面に 30 mm の段、4 割だけ測れた 40x40 と、段の見える絵。雑音 0.5 mm は必須の引数。
+    y, x = np.mgrid[0:40, 0:40]
+    z = 600.0 + 0.3 * x + 30.0 * (x > 20) + 0.5 * rng.normal(size=x.shape)
+    img = 0.3 + 0.4 * (x > 20) + 0.01 * rng.normal(size=x.shape)
+    return (np.where(rng.random(x.shape) < 0.4, z, np.nan), img), {"noise_mm": 0.5}
 
 
 def _b_soft_box(pool, rng):
@@ -8397,6 +8483,22 @@ def _b_cad_read_step(pool, rng):
 def _b_cad_solve(pool, rng):
     return (_b_plate(),), {"young_mpa": 70000.0, "poisson": 0.33, "loads": [{"where": {"low_mm": (40, None, None)}, "force_n": (4000, 0, 0)}],
                            "supports": [{"where": {"high_mm": (0, None, None)}, "move_mm": (0, 0, None)}]}
+
+
+def _unfold_sheet(turn=2.0, n=12):
+    # 曲げた板(2026-12-28): 半径 30 mm の円柱の一部。turn = 2π なら縁を閉じた筒。
+    i, j = (a.ravel() for a in np.meshgrid(np.arange(n), np.arange(5), indexing="ij"))
+    closed = turn > 6.28
+    u = turn * i / (n if closed else n - 1)
+    a, b = (a.ravel() for a in np.meshgrid(np.arange(n if closed else n - 1), np.arange(4), indexing="ij"))
+    p, q = 5 * a + b, 5 * ((a + 1) % n) + b
+    return np.c_[30 * np.cos(u), 30 * np.sin(u), 6.0 * j], np.r_[np.c_[p, q, q + 1], np.c_[p, q + 1, p + 1]]
+
+
+def _unfold_flat(hole=False):
+    import meshunfold
+    v, f = _unfold_sheet()
+    return meshunfold.mesh_unfold(v, np.delete(f, 17, 0) if hole else f)
 
 
 def _b_cad_compare(pool, rng):
@@ -8837,6 +8939,11 @@ OP_ARG_BUILDERS = {
     "patch_features": _b_patch_features,
     "patchdist_fit": _b_patchdist_fit,
     "patchdist_score": _b_patchdist_score,
+    "good_shape_outline": lambda pool, rng: ((_good_outlines(rng, 1)[0],), {}),
+    "good_shape_model": lambda pool, rng: ((_good_outlines(rng, 12),), {}),
+    "good_shape_inspect": _b_good_shape("inspect"),
+    "good_shape_calibrate": _b_good_shape("calibrate"),
+    "good_shape_drift": _b_good_shape("drift"),
     "drift_baseline": lambda pool, rng: ((_drift_streams(rng, 200), 3.5), {}),
     "drift_monitor": _b_drift_monitor,
     "drift_audit_check": _b_drift_audit_check,
@@ -8846,6 +8953,8 @@ OP_ARG_BUILDERS = {
     "line_defects": _b_line_picture,
     "illuminant_estimate": lambda pool, rng: ((_grey_scene(rng),), {}),
     "white_balance": _b_white_balance,
+    "rs_distort": _b_rs_picture, "rs_correct": _b_rs_picture, "rs_estimate_motion": _b_rs_estimate_motion,
+    "rs_estimate_from_line": _b_rs_estimate_from_line,
     "patchbank_fit": _b_patchbank_fit,
     "patchbank_score": _b_patchbank_score,
     "varmodel_alignment": _b_varmodel_alignment,
@@ -9246,6 +9355,7 @@ OP_ARG_BUILDERS = {
     "bos_synth": _b_bos_synth, "bos_measure": _b_bos_measure, "bos_density_from_temperature": _b_bos_temp,
     "scalar_transport_2d": _b_smoke(2, 32), "scalar_transport_3d": _b_smoke(3, 16), "gaussian_puff": _b_puff,
     "grow_surface": _b_grow, "surface_image": _b_surface_image,
+    "duct_flow": lambda pool, rng: ((np.pad(np.ones((12, 9), bool), 2), 1e-4), {"viscosity_pa_s": 1e-3, "pressure_gradient_pa_m": 100.0}),
     "shallow_water_2d": _b_shallow, "thacker_bowl": _b_thacker,
     "tank_drain": _b_lv_drain, "pour_from_tilt": _b_lv_pour, "slosh_modes": _b_lv_modes, "slosh_period_fit": _b_lv_fit,
     "cif_read": _b_px_cif, "cubic_prototype": _b_px_proto, "powder_reflections": _b_px_refl,
@@ -9278,8 +9388,15 @@ OP_ARG_BUILDERS = {
     "foot_slip_metrics": _b_walk_slip, "footstep_plan": _b_walk_footsteps,
     "static_contact_force_lp": _b_walk_contact_lp,
     "convex_hull_gap": _b_hull_gap,
-    "soft_solid_mesh": _b_soft_solid, "soft_box_mesh": _b_soft_box, "soft_material": _b_soft_material,
+    "cylinder_from_edges": _b_label_edges, "surface_from_edges": _b_label_surface, "cylinder_flatten": _b_label_flat,
+    "cone_flatten": _b_label_cone, "cylinder_stitch": _b_label_stitch,
+    "soft_solid_mesh": _b_soft_solid, "soft_box_mesh": _b_soft_box, "depth_complete": _b_depth_complete, "soft_material": _b_soft_material,
     "soft_equilibrium": _b_soft_equilibrium, "soft_grip": _b_soft_grip,
+    "mesh_cut_open": lambda pool, rng: (_unfold_sheet(2 * np.pi), {}), "mesh_unfold": lambda pool, rng: (_unfold_sheet(), {}),
+    "mesh_unfold_raster": lambda pool, rng: ((_unfold_flat(hole=True), 1.0), {"values": _unfold_sheet()[0][:, 2]}),
+    "mesh_unfold_to_3d": lambda pool, rng: ((_unfold_flat(), rng.uniform(3, 20, (6, 2))), {}),
+    "mesh_unfold_to_flat": lambda pool, rng: ((_unfold_flat(), _unfold_sheet()[0][::7] + 0.1), {}),
+    "mesh_unfold_length": lambda pool, rng: ((_unfold_flat(), [[3.0, 4.0], [40.0, 15.0]]), {}),
     "cad_read_step": _b_cad_read_step, "cad_solve_stress": _b_cad_solve, "cad_compare_photo": _b_cad_compare,
     "cable_properties": _b_cable_properties, "cable_shape": _b_cable_shape, "cable_stiffness_from_shape": _b_cable_stiffness,
     "road_surface_heightmap": _b_road_surface,
@@ -9514,6 +9631,8 @@ OP_ARG_BUILDERS = {
 #: gaussian_beam はウエストで wavefront_radius = inf(平面波面の曲率半径)。
 #: どちらも有限の逆数(curvature_per_mm)や bool を併せて返す。
 NONFINITE_BY_CONTRACT_OPTICS = {
+    # 不明の画素は NaN(flag 2 と reason で理由を言う)。埋めたふりをしない事が契約(2026-12-28)
+    "depth_complete",
     # lightsection(2026-11-03): 中心が取れない列は row / col が NaN で valid = False(docstring どおり。
     #   0 や最大の行で埋めると「測れた」に化ける)。高さ地図の NaN = 測れない(triangulate_column と同じ約束)。
     "laser_line_center_centroid", "laser_line_center_gauss", "laser_line_center_steger",
@@ -10270,13 +10389,15 @@ NONFINITE_BY_CONTRACT_LEDGER_GATE = {
 #:   * effective_z_map — 照合の範囲の外(H より軽いか Fe より重い R、L_high が小さい)の画素は NaN(docstring)。
 NONFINITE_BY_CONTRACT_DUALXRAY = {"basis_material_decompose", "r_value_map", "effective_z_map"}
 
-NONFINITE_BY_CONTRACT = {"line_defects", "scratch_regions",    # 細くて測れない線の幅と濃さは NaN(docstring どおり。0 では「測れた」に化ける)
+NONFINITE_BY_CONTRACT = {"mesh_unfold_raster", "duct_flow",   # 部品の外の画素と壁の中は NaN(docstring どおり)
+                         "line_defects", "scratch_regions",    # 細くて測れない線の幅と濃さは NaN(docstring どおり。0 では「測れた」に化ける)
                          "drift_monitor",               # 不良の点数が無い時の見逃しの割合は NaN(docstring どおり)
                          "camera_convention_find",      # error_px = inf: 点がカメラの後ろへ回る決まり(docstring)
                          "view_pixels_to_points",       # 深さの無い画素の点は NaN、理由は reason
                          "view_render",                 # 何も無い画素は depth = inf、normal と xyz = NaN
                          "view_visible_share",          # 全体の大きさが分からない物の share は NaN、理由つき
                          "group_kmeans", "group_mixture", "group_assign",   # sureness / distance of a row without a value or a second group
+                         "rs_correct", "rs_distort",    # pixels not seen are NaN (flags 1; docstring)
                          "cloud_features", "cloud_groups", "gs_features", "gs_to_cloud",        # 無い値は NaN(近くに点が無い、向きが決まらない。docstring どおり)
                          "contour_features", "line_features",     # 無い値は NaN(開いた輪郭の面積、長さ 0 の線分の向き。docstring どおり)
                          "esdf", "register_spin", "register_fpfh",

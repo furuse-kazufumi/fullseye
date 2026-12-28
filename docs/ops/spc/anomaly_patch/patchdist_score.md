@@ -8,7 +8,7 @@ gpu: なし
 examples: []
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.8  # fullseye lib version this note was generated for
+version: 1.3.9  # fullseye lib version this note was generated for
 ---
 
 # patchdist_score — SPC `anomaly_patch` op
@@ -33,6 +33,13 @@ sure of it yourself: most of the picture is far brighter or darker (the light, a
 Raises ``ValueError`` for a model that is not a ``patchdist_fit`` result, a different image
 shape, a negative / non-finite ``smooth``, or an image on another pixel scale than the good ones
 (as 0..1 against 0..255, or 8 against 12 or 16 bit integers); a defect within that scale is scored.
+
+選んだ特徴だけを保持し、格子上の距離は分割して求める。
+Only the selected channels are retained. Grid distances are evaluated in row blocks.
+
+>>> good = np.stack([np.full((8, 8), v) for v in (0.25, 0.5, 0.75)])
+>>> model = patchdist_fit(good, stride=2, scales=(1.0,), groups=("intensity",), shrinkage=1.0)
+>>> np.testing.assert_allclose(patchdist_score(good[1], model)["map"], 0.0, atol=1e-12)
 
 ## 参考(サンプルデータ・文献)
 

@@ -4,7 +4,7 @@
 実体は ``calib.py``(投影・Zhang 内部校正・Tsai-Lenz ハンドアイ)、
 ``caltab.py``(校正板の生成・シミュレート・検出・姿勢)、
 ``fit_transform.py``(対応点 → 剛体/相似/射影変換)、``calib_lm.py``(チェッカー板・Zhang + 歪みの同時 LM・
-ステレオの同時校正・真値つきの誤差と不確かさの地図・次の 1 枚)。29 op / 7 カテゴリ。
+ステレオの同時校正・真値つきの誤差と不確かさの地図・次の 1 枚)。ローリングシャッターの補正。33 op / 8 カテゴリ。
 
 呼び出し例::
 
@@ -114,8 +114,10 @@ import calib
 import calib_lm
 import caltab
 import fit_transform
+import rollingshutter
 
-_MOD = {"calib": calib, "caltab": caltab, "fit_transform": fit_transform, "calib_lm": calib_lm}
+_MOD = {"calib": calib, "caltab": caltab, "fit_transform": fit_transform, "calib_lm": calib_lm,
+        "rollingshutter": rollingshutter}
 
 # カテゴリ → [(op 名, module, [入力種別], 出力種別)]
 _CATALOG = {
@@ -162,6 +164,13 @@ _CATALOG = {
         ("calibration_error_map", "calib_lm", ["table"], "table"),
         ("calibration_uncertainty_map", "calib_lm", ["table"], "table"),
         ("calibration_next_pose", "calib_lm", ["table"], "table"),
+    ],
+    # ローリングシャッター —— 1 行ずつ読む間に動いた分の歪みを作る・動きを測る・戻す(1.3.9)。
+    "rolling_shutter": [
+        ("rs_distort", "rollingshutter", ["image2d", "table"], "image2d"),
+        ("rs_correct", "rollingshutter", ["image2d", "table"], "table"),
+        ("rs_estimate_motion", "rollingshutter", ["image2d", "image2d"], "table"),
+        ("rs_estimate_from_line", "rollingshutter", ["keypoints"], "table"),
     ],
     # 対応点 → 変換 —— 校正の前後で使う 2-D 変換推定(Kabsch / Umeyama / DLT)。
     "fit": [

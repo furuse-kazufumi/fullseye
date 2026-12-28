@@ -144,13 +144,12 @@ def _profile(image, measure, pad=0):
     return acc / len(offs)
 
 
-def _lobe_amplitude(sm, ag, i):
-    """勾配ローブ(ピーク i から両側へ 1 % まで単調減少する範囲)の両端のグレー差。"""
-    lo = i
-    while lo > 0 and ag[lo - 1] < ag[lo] and ag[lo - 1] > 0.01 * ag[i]:
+def _lobe_amplitude(sm, ag, lo, hi):
+    """勾配ローブ両端の差 / Grey difference across the lobe, including the peak plateau."""
+    floor = 0.01 * ag[hi]
+    while lo > 0 and floor < ag[lo - 1] < ag[lo]:
         lo -= 1
-    hi = i
-    while hi < len(ag) - 1 and ag[hi + 1] < ag[hi] and ag[hi + 1] > 0.01 * ag[i]:
+    while hi < len(ag) - 1 and floor < ag[hi + 1] < ag[hi]:
         hi += 1
     return float(sm[hi] - sm[lo])
 
@@ -213,7 +212,8 @@ def measure_pos(image, measure, sigma=1.0, threshold=0.1, transition="all"):
     (外は最近傍の外挿で、見えていない所を測っている)、全部が外なら ValueError(戻り値が
     list なので印は返せない)。負・非有限の ``spacing`` と、長さがあるのに ``spacing = 0``
     の測定線も ValueError。半径 0 の円弧のように座標が一点へ退化した ``spacing = 0`` の
-    測定線は 1.2.9 互換で空 list を返す。正しい入力の結果は変わらない。
+    測定線は 1.2.9 互換で空 list を返す。
+    同じ勾配の頂部が続く場合はその中央で測る / A flat gradient peak is located at its midpoint.
     """
     if (len(image) if isinstance(image, (list, tuple)) else np.asarray(image).size) == 0:   # ★2026-10-12 空入力の方針 A: 黙って値を返さず、何が空かを名指しで拒否
         raise ValueError("measure_pos: image is empty — pass at least one element")
@@ -240,16 +240,21 @@ def measure_pos(image, measure, sigma=1.0, threshold=0.1, transition="all"):
     for i in range(1, len(ag) - 1):
         if not (ag[i] >= ag[i - 1] and ag[i] > ag[i + 1] and ag[i] > 1e-12):
             continue
-        amp = _lobe_amplitude(sm, ag, i)
+        lo = i
+        while lo > 0 and g[lo - 1] == g[i]:
+            lo -= 1
+        amp = _lobe_amplitude(sm, ag, lo, i)
         if abs(amp) < threshold:
             continue
         pol = "positive" if g[i] > 0 else "negative"
         if transition != "all" and transition != pol:
             continue
-        den = ag[i - 1] - 2.0 * ag[i] + ag[i + 1]
-        delta = 0.5 * (ag[i - 1] - ag[i + 1]) / den if abs(den) > 1e-12 else 0.0
-        delta = float(np.clip(delta, -1.0, 1.0))
-        pe = i + delta                                  # 延長プロファイル上の index
+        if lo == i:
+            den = ag[i - 1] - 2.0 * ag[i] + ag[i + 1]
+            delta = 0.5 * (ag[i - 1] - ag[i + 1]) / den if abs(den) > 1e-12 else 0.0
+            pe = i + float(np.clip(delta, -1.0, 1.0))
+        else:
+            pe = (lo + i) / 2.0
         pos = pe - k
         if pos < -0.5 or pos > n - 0.5:                 # 測定範囲の外
             continue

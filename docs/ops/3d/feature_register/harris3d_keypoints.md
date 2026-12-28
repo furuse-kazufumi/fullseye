@@ -8,7 +8,7 @@ gpu: native(device 引数)
 examples: [feature_register]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.8  # fullseye lib version this note was generated for
+version: 1.3.9  # fullseye lib version this note was generated for
 ---
 
 # harris3d_keypoints — 3D `feature_register` op
@@ -74,7 +74,7 @@ init 供給に使える)。
 
 ## 型が繋がる次の op(`keypoints` を入力に取れる)
 
-[fuse_to_voxel](../fusion/fuse_to_voxel.md) · [dlt_pose](../pose_estimation/dlt_pose.md) · [pnp_ransac](../pose_estimation/pnp_ransac.md) · [reprojection_error](../pose_estimation/reprojection_error.md)
+[fuse_to_voxel](../fusion/fuse_to_voxel.md) · [dlt_pose](../pose_estimation/dlt_pose.md) · [pnp_ransac](../pose_estimation/pnp_ransac.md) · [reprojection_error](../pose_estimation/reprojection_error.md) · [mesh_unfold_to_3d](../mesh_unfold/mesh_unfold_to_3d.md) · [mesh_unfold_length](../mesh_unfold/mesh_unfold_length.md)
 
 ## 同カテゴリ(`feature_register`)
 

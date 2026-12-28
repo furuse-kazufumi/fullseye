@@ -8873,6 +8873,9 @@ def _program_editor_class(QtWidgets, QtGui, QtCore):
 def build_window(model=None, start_mode="pipeline"):
     """Construct (but do not exec) the main window. Returns (window, model).
 
+    An accepted close schedules destruction of the window and its Qt children. Use ``hide()`` if you plan to show it again.
+    閉じる操作が受理されると、窓と Qt の子オブジェクトは遅延破棄される。再表示する窓には ``hide()`` を使う。
+
     *start_mode* (2026-11-13, Python のモード): ``"pipeline"`` = 今までどおり(試験・ライブラリの既定)、
     ``"python"`` = Python のモードで開く、``"auto"`` = 設定に従う(既定は「前回のまま」、初回は Python。
     ``fullseye-studio`` の起動 = :func:`main` はこれ)。
@@ -8952,7 +8955,7 @@ def build_window(model=None, start_mode="pipeline"):
             if self.first_layout_pending and self.apply_first_layout is not None:
                 self.first_layout_pending = False
                 # 表示直後(寸法が確定してから)に 1 回だけ。保存済みレイアウトがある起動では立てない(P-01 を壊さない)
-                QtCore.QTimer.singleShot(0, self.apply_first_layout)
+                QtCore.QTimer.singleShot(0, self, self.apply_first_layout)
 
         _close_guard_failures = 0
         #: ``() -> [(suffix, text), ...]``: what the user made that is not on disk (installed by build_window).
@@ -9078,6 +9081,7 @@ def build_window(model=None, start_mode="pipeline"):
                 ev.ignore()
 
     win = StudioWindow()
+    win.setAttribute(QtCore.Qt.WA_DeleteOnClose)
     win.setWindowTitle("Fullseye Studio")
     win.setAcceptDrops(True)
     win.resize(1320, 860)
@@ -16719,7 +16723,7 @@ def build_window(model=None, start_mode="pipeline"):
     class _ShowWatcher(QtCore.QObject):
         def eventFilter(self, obj, ev):
             if ev.type() == QtCore.QEvent.Show:
-                QtCore.QTimer.singleShot(0, refresh_variables)
+                QtCore.QTimer.singleShot(0, win, refresh_variables)
             return False
     win._var_show_watcher = _ShowWatcher(win)
     var_w.installEventFilter(win._var_show_watcher)
@@ -19405,7 +19409,7 @@ def build_window(model=None, start_mode="pipeline"):
         QStatusBar は並べ直すたびに普通の欄を出し直すので、実行中に右の欄が変わると文と読み取りが重なって描かれた。"""
         def eventFilter(self, obj, ev):
             if ev.type() == QtCore.QEvent.Show and status.currentMessage():
-                QtCore.QTimer.singleShot(0, _rehide_readout)
+                QtCore.QTimer.singleShot(0, win, _rehide_readout)
             return False
     _readout_guard = _ReadoutGuard(readout)
     readout.installEventFilter(_readout_guard)
@@ -19572,7 +19576,7 @@ def build_window(model=None, start_mode="pipeline"):
                     lambda: code_edit.help_for_word(), "help")
     win.addAction(act_focus_search)          # app-wide Ctrl+F -> operator search
     win.addAction(act_project_panel)         # 第 2 便: Ctrl+Shift+J = プロジェクトのパネル(ほかの割り当てと重ならない)
-    QtCore.QTimer.singleShot(0, lambda: win._project["restore"]())   # 最後に開いていたフォルダと木の開閉を戻す
+    QtCore.QTimer.singleShot(0, win, lambda: win._project["restore"]())  # 前回のフォルダと木の開閉を戻す / restore project state
     # -- multi-monitor: pop every tool panel out as its own top-level window --- #
     def float_all_panels(floating=True):
         for _k, d in win._docks.items():

@@ -8,7 +8,7 @@ gpu: 鎖の中だけ(許可リスト)
 examples: [heightmap_depth_camera_tour, poc_polish_wipe_measure, poc_pv_thermal_survey, poc_surface_roughness, road_surface_tour]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.8  # fullseye lib version this note was generated for
+version: 1.3.9  # fullseye lib version this note was generated for
 ---
 
 # surface_form_remove — ROUGHNESS `prepare` op
@@ -35,6 +35,7 @@ version: 1.3.8  # fullseye lib version this note was generated for
 ``coeffs`` は **場の中心を原点とする物理座標の単項式係数**。
 ``order=1`` なら ``[c0, gx, gy]`` で ``gx``/``gy`` がそのまま勾配、
 ``order=2`` なら ``[c0, gx, gy, cxx, cxy, cyy]``(``x^2, xy, y^2`` の順)。
+大きな基準高は切片だけに戻す / A dominant height datum is restored only to the intercept.
 
 ★ なぜ格子のまま受けるのか
   既存の `fit_plane` / `fit_plane_ransac` は (N,3) 点群しか受けない。

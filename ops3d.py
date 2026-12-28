@@ -62,13 +62,16 @@ import motion_seg3d
 import plane_sweep
 import sdf_ops
 import depth_bilateral
+import depthcomplete
 import registration_eval
 # --- Wave A: mesh processing / bounds / extended primitive fits ---
 # 新規 op(hull3d/mesh_smooth/mesh_props/fit_primitives_ext)に加え、実在するが
 # レジストリ未登録だった正統 op(meshrepair/pcseg/volops)も surface して発見可能にする。
 import hull3d
 import cadphoto
+import labelflatten
 import cadstress
+import meshunfold
 import softbody
 import softgrip
 import softmesh
@@ -237,9 +240,9 @@ _MOD = {"match3d": match3d, "feat_harris": feat_harris, "feat_spin": feat_spin,
         "symmetry3d": symmetry3d, "spherical_proj": spherical_proj,
         "motion_seg3d": motion_seg3d,
         "plane_sweep": plane_sweep, "sdf_ops": sdf_ops,
-        "depth_bilateral": depth_bilateral, "registration_eval": registration_eval,
+        "depth_bilateral": depth_bilateral, "depthcomplete": depthcomplete, "registration_eval": registration_eval,
         "softmesh": softmesh, "softbody": softbody, "softgrip": softgrip, "softrod": softrod,
-        "cadstress": cadstress, "cadphoto": cadphoto,
+        "cadstress": cadstress, "cadphoto": cadphoto, "labelflatten": labelflatten, "meshunfold": meshunfold,
         "hull3d": hull3d, "mesh_smooth": mesh_smooth, "mesh_props": mesh_props,
         "fit_primitives_ext": fit_primitives_ext, "meshrepair": meshrepair,
         "meshres": meshres,
@@ -490,6 +493,12 @@ _CATALOG = {
     "curvilinear": [  # 曲座標系への展開
         ("polar_unwrap", "match3d", ["image2d"], "image2d", True),
         ("cylinder_unwrap", "match3d", ["voxel"], "voxel", True),
+        # 写真に写った缶・瓶のラベルを平らに(2026-12-28): 縁の点と K から軸(table)、写真から平らな絵と印(table の image・flags)
+        ("cylinder_from_edges", "labelflatten", [], "table", False),
+        ("surface_from_edges", "labelflatten", [], "table", False),
+        ("cylinder_flatten", "labelflatten", ["image2d"], "table", False),
+        ("cone_flatten", "labelflatten", ["image2d"], "table", False),
+        ("cylinder_stitch", "labelflatten", ["table"], "table", False),
         # 返りは {(n,m): 係数} の dict。**descriptor ではなく table**:
         # descriptor 型の唯一の消費側 `shape_distance` は dict を
         # "descriptors must be numeric vectors (got dict / dict)" で fail-closed
@@ -946,6 +955,7 @@ _CATALOG = {
         ("bilateral_filter_depth", "depth_bilateral", ["depth"], "depth", False),
         ("joint_bilateral", "depth_bilateral", ["depth", "image2d"], "depth", False),
         ("fill_holes", "depth_bilateral", ["depth"], "depth", False),
+        ("depth_complete", "depthcomplete", ["depth"], "table", False),
     ],
     "registration_metrics": [  # 登録品質の定量評価(inlier/RMSE/recall/回転並進誤差、GT 比較)
         ("inlier_ratio", "registration_eval", ["points", "points"], "measurement", False),
@@ -983,6 +993,15 @@ _CATALOG = {
         ("cad_read_step", "cadstress", [], "table", False),
         ("cad_solve_stress", "cadstress", ["table"], "table", False),
         ("cad_compare_photo", "cadphoto", ["image2d", "image2d", "table"], "table", False),
+    ],
+    # 曲がった面を平らに(2026-12-28): 展開の結果と絵はどれも名前つきの dict = table。筒を切った物は mesh のまま次へ渡せる。
+    "mesh_unfold": [
+        ("mesh_cut_open", "meshunfold", ["mesh"], "mesh", False),
+        ("mesh_unfold", "meshunfold", ["mesh"], "table", False),
+        ("mesh_unfold_raster", "meshunfold", ["table"], "table", False),
+        ("mesh_unfold_to_3d", "meshunfold", ["table", "keypoints"], "table", False),
+        ("mesh_unfold_to_flat", "meshunfold", ["table", "points"], "table", False),
+        ("mesh_unfold_length", "meshunfold", ["table", "keypoints"], "table", False),
     ],
     "mesh_process": [  # 三角形メッシュの処理(平滑化/簡略化/法線・面積・曲率)
         ("laplacian_smooth", "mesh_smooth", ["mesh"], "mesh", False),

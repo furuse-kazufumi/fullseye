@@ -30,7 +30,7 @@ GPU の切り替わり = 隣り合う 2 段で、片方だけが pipeline 文脈
 | 族 | op 数 | レシピ | 使った op |
 |---|---:|---:|---:|
 | 2d | 964 | 90 | 99 |
-| 3d | 411 | 26 | 38 |
+| 3d | 423 | 26 | 38 |
 | acceptance | 8 | 1 | 1 |
 | acoustics | 27 | 4 | 6 |
 | annotate | 59 | 2 | 4 |
@@ -38,7 +38,7 @@ GPU の切り替わり = 隣り合う 2 段で、片方だけが pipeline 文脈
 | astrostack | 14 | 4 | 9 |
 | blob | 19 | 4 | 6 |
 | cadmap | 4 | 1 | 1 |
-| calib | 29 | 2 | 4 |
+| calib | 33 | 2 | 4 |
 | camview | 17 | 1 | 2 |
 | codematch | 6 | 1 | 1 |
 | colortransport | 13 | 2 | 3 |
@@ -46,7 +46,7 @@ GPU の切り替わり = 隣り合う 2 段で、片方だけが pipeline 文脈
 | converge | 6 | 2 | 2 |
 | dem | 25 | 2 | 3 |
 | display | 1 | 1 | 1 |
-| drive | 786 | 10 | 15 |
+| drive | 787 | 10 | 15 |
 | emproof | 14 | 1 | 2 |
 | fileio | 28 | 2 | 4 |
 | fit | 4 | 2 | 2 |
@@ -86,7 +86,7 @@ GPU の切り替わり = 隣り合う 2 段で、片方だけが pipeline 文脈
 | shapestat | 16 | 2 | 5 |
 | simcal | 10 | 1 | 4 |
 | solidconv | 5 | 1 | 2 |
-| spc | 56 | 4 | 6 |
+| spc | 61 | 4 | 6 |
 | specular | 20 | 6 | 6 |
 | symbol | 33 | 1 | 1 |
 | text | 3 | 3 | 3 |

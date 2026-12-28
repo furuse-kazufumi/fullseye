@@ -5,6 +5,358 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.3.9 — 2026-12-29
+
+### Security: files opened through MCP
+
+- If you use the MCP server with files that others made or can change, please update. `fullseye_show` of a `.glb` or `.gltf` now
+  reads only buffers inside the open folders (a `.bin` beside the file works as before), and pictures and other files are checked
+  again when they are opened. Python calls such as `read_gltf` still read the files that you name.
+
+### Changed defaults: grown surfaces (`surfacegrow`)
+
+The same recipe and seed give another surface than in 1.3.8 for every named recipe and for `rust` and `peel`.
+To keep a surface, save its arrays.
+
+| what | 1.3.8 | 1.3.9 |
+|---|---|---|
+| `hairline` | grooves 3 µm wide, 0.4 µm deep | 10 µm with mixed widths (`width_sigma` 1.2), 0.08 µm deep, over fine waviness along the marks |
+| `impacts`, `shot_blast`, `cast` | dents add up; deeper with more coverage | each ball meets the surface the earlier ones left; `pile_up` 0.5, `ball_sigma` 0.3, `round_um` 0 (own values in the two recipes) |
+| `rust` | grains as wide as the pixels make them, flat edge | grains 3 µm (`grain_um`), a raised rim (`rim_um` 1), a brown stain around it (`bleed_um` 40; colour only, not in the mask) |
+| `weld`, `knurl`, `painted` | even bead, sharp knurls, smooth paint | `irregular` 1; `flat` 0.1, `round_um` 15, `crush` 0.2; `orange_peel_um` 0.6, `grain_um` 0.04 |
+| grooves and chip scratches narrower than 4 pixels (`polish`, `rolled`, `turning`, `milling`) | drawn as asked | drawn 4 pixels wide with the same cross-section, so shallower and fainter |
+| ragged edges of `rust`, `peel` and `spread`; rust relief | the noise kept its mean: patches larger or smaller than asked, up to none in a small image; pits centimetres deep with coarse grains | noise of mean 0: `radius_um` and `pit_depth_um` hold on average |
+| `tool_marks` with a feed that is fine for its pass offsets (10 µm at an 800 µm nose) | the 4 nearest passes cut | every pass that reaches the point cuts, so the surface is lower and smoother |
+| `impacts` and `film` drips with `tileable` | cut off at half the short side; stopped at the edge | go on across the edges |
+| `surface_image` of a `tileable` surface | slopes at the edges as for an open surface | slopes across the edges: no seam |
+
+- **Hairline** against four measured ground metals (Zenodo 23056916, averaged to the same pixels): the spectrum across the marks
+  between 5 and 20 µm falls as k^-2.3 to k^-3.1 (measured) and k^-2.7 to k^-3.4 (`hairline`) at 1 µm per pixel, k^-2.5 to k^-3.3 and
+  k^-3.1 to k^-3.4 at 2 µm. Slope at 2 µm: 1.7 to 6.1 degrees measured, 2.1 to 2.5 here. `rolled` is not fitted: at 1 µm per
+  pixel it falls only as k^-1.0 to k^-1.3.
+- **Shot blast and cast**: 320 x 320 at 2 µm per pixel, `grow_surface(name, (320, 320), 2.0, seed)` with
+  `overrides={"impacts.coverage": c}`, all steps of the recipe (the pores of `cast` too), mean of seeds 0 to 7. The coverage is
+  within 0.04 of its formula for each seed, 0.005 from 0.98 up.
+
+  | coverage | Sq before, µm | Sq now, µm | Sz before, µm | Sz now, µm |
+  |---|---|---|---|---|
+  | shot 0.9 / 0.98 / 0.999 | 3.9 / 5.1 / 6.8 | 2.7 / 2.6 / 2.4 | 24.49 / 31 / 42 | 17 / 17 / 16 |
+  | cast 0.5 / 0.95 / 0.999 | 3.9 / 6.447 / 9.2 | 4.1 / 4.7 / 4.7 | 42 / 59 / 75 | 39 / 40 / 43 |
+
+  The look was judged by eye, not against measured blasted or cast surfaces. `scratch_regions` without a reference image reports
+  more false lines on these two (5 clean images: 2 to 21 on shot blast, 1 to 38 on cast): the ridges between dents are lines.
+- **Rust**: single metal pixels at its edge were 1,000 to 4,000 times brighter than the metal, and spoiled any exposure set by the
+  brightest pixel. Now at most 3 times (3 recipes, 9 images each). A crack in turned metal still has such pixels.
+- Isolated black or white pixels with the light at 75 degrees, 8 images at 2 µm per pixel: hairline 31 to 0, milling 129 to 0.
+  With the light at 85 degrees `rolled` keeps most of them (58 to 45), from its fine waviness.
+
+### Also changed in `surfacegrow`
+
+- `checks` are measured on the surface that was made and say on what (`measured_on`). The crest height of tool marks as computed
+  from the clean profile moved from `measured` to `measured_clean`; `measured` is read from the pixels of the marks as cut.
+  Groove direction is measured on the combined height field. Waviness at another angle can dominate the reading.
+  With `hairline` (320 x 320, seed 6), grooves set to 27° read as 20.39° at 2 µm per pixel with `waviness.sq_um=0.15`.
+  Grooves set to 76° read as 24.81° at 4 µm per pixel with `waviness.sq_um=0.3`.
+- The truth of a defect is what the surface shows. `scratch`, `crack` and `dent` have `depth_in_image_um`, the deepest pixel,
+  beside `depth_um`, the depth asked: a scratch 8 µm wide asked 2 µm deep shows 1.87, 1.59 and 1.26 µm at 1, 2 and 4 µm per
+  pixel. A standalone `peel` creates a coating with a bare patch. With a prior film, `peel` reports the thickness removed
+  and refuses a patch with no coating left.
+- Every defect reports the finished `mask`, `area_in_image_um2` and `depth_in_image_um` against the same surface grown
+  without it. `scratch` and `crack` also report `length_in_image_um`, clipped to the image and to where the line remains.
+  The reported size of rust and peel also reflects the finished surface. A scratch peeled off with its paint, or
+  blasted away, has `remains` False, an empty mask and zeros; `length_um`, `width_um` and `depth_um` of lines and dents stay as
+  asked. Each defect that is not the last step has the later steps run once more (2048 x 2048, two defects: 1,260 MiB).
+- `checks`: `impacts` has `cut_share`, all pixels a ball cut, beside the contact share that the formula is about. The crest height is
+  read after the chip scratches. Grooves that cut nothing have the direction nan. `plateau` with `cut_frac` 0 changes nothing.
+- The name of a part alone is a recipe: `grow_surface("waviness")`.
+- Memory for 2048 x 2048: `rolled` 1,496 to 560 MiB, `hairline` 1,066 to 546; the largest is `weld` with about 1,000.
+- `surface_parts(explain=True)` gives the meaning of every parameter.
+- Drawing takes longer for some recipes (1024 x 1024: hairline 0.9 to 1.7 s, shot blast 0.3 to 0.9 s, cast 0.6 to 1.1 s).
+
+### Changed defaults: scale of the variation model, dense patch distances
+
+- Use the training dtype and pixel scale with `varmodel_score` and `compare_variation_model`.
+  The scale check raises `ValueError` for common conversions. It can reject a lossless cast or miss a scale mismatch.
+  Models saved without scale metadata keep their previous behavior.
+- `patchdist_fit` rejects oversized per-position precision matrices before
+  extracting features. The error gives a smaller `n_dims`, a larger stride, or
+  `pool="global"` when a shared distribution suits the images.
+
+### Changed defaults: taught shapes, calibration tables and matching
+
+- Shape search reports the transformed reference point after `set_shape_model_origin`. The result can have fractional row and column coordinates.
+- Point projection and plane back-projection apply nonzero `skew` from calibration tables, including tables restored from JSON.
+- NCC models expose the source NumPy `dtype`. JSON stores its string representation, including its byte order.
+
+### Changed defaults: measuring edges, contours, fits and partial matching
+
+- Partial NCC rechecks faint windows in local intensity coordinates and uses directly measured scores for close contenders. Scores and locations can change in `ncc_map_partial`, `ncc_locate_ex`, and `shape_locate_fine`.
+- Partial NCC is slower on images whose brightness spans a very wide range (4e7 to 1) with a weak pattern in them: about 7 to 160 ms for 180 x 240 pixels. It now answers the right place; 1.3.8 answered a wrong one. With an ordinary range the speed is the same.
+- XLD length and shape measurements handle integer coordinates. Polygon area and centroid calculations use a local origin when input coordinates would lose precision.
+- `measure_pos`, `measure_pairs`, and `fuzzy_measure_pairing` measure the full contrast of gradient peaks with a plateau, including unsmoothed step edges with `sigma=0`.
+- Planar distances, angles, projections and intersections use signed coordinate differences, including for unsigned and narrow NumPy scalars.
+- Plane, sphere, and line RANSAC report the returned fit's inlier mask, count, and fraction, including when the refit leaves too few inliers.
+- `fit_rectangle2_lsq` uses finite side distances for Tukey weights and reports the returned rectangle's boundary RMS and inlier fraction.
+- `fit_rectangle2` preserves short sides when coordinates are far from the local origin.
+- `surface_form_remove` fits and subtracts form in local height coordinates when a large datum would contaminate the nonconstant coefficients.
+
+### New: rolling shutter (rows read one after another) taken out of pictures of moving parts
+
+Four functions in the calibration ledger, category `rolling_shutter`, module `rollingshutter`, numpy and scipy.
+Row `r` is read at `(r - reference_row) * line_time_s` for `read_from="top"` and
+`(reference_row - r) * line_time_s` for `read_from="bottom"`. Choose the readout direction in the supplied array.
+A motion is a translation, a rotation in the picture or a vibration, or a list of them.
+The names are provisional. With a global shutter none of this is needed. The module text says where to find the line time in a
+data sheet and how to measure it with a blinking LED.
+
+- `rs_correct`: the picture as if taken all at once, with a flag per pixel (corrected, not seen, depends on depth). A wrong speed
+  or line time does not show in a picture, so the result always says how many pixels 1 % of error in each would cost;
+  with `motion_error`, `line_time_error` or a deviation in the motion it is given per pixel (`position_error_px`).
+  `moving=` marks a part in front of a background that stands still; without it both are moved.
+- `rs_estimate_motion`: the speed (and turn rate) from two pictures, with standard deviations. Blank, striped and pure-noise
+  pictures are refused; a repeating pattern (with the other speeds that fit), a still background, a smaller part with its own
+  speed and a speed that changes are noted. Two pictures cannot show a vibration in step with them; the result always says so.
+- `rs_estimate_from_line`: a vibration, and with the edge's true angle the sideways speed, from one straight edge.
+- `rs_distort`: the picture a rolling shutter would take, to test with.
+
+Measured with pictures drawn by separate code (200 x 260, 30 us per row, two pictures 10 ms apart, 24 pairs each):
+
+| case | speed, mean error / scatter (px/s) | dots off before / after, largest (px) |
+|---|---|---|
+| (600, 2500) px/s, noise 1 % | 0.5 / 0.1 | 5.4 / 0.02 |
+| the same, noise 15 % | 2.5 / 9.9 | 5.4 / 0.06 |
+| with a turn of 150 deg/s, noise 2 % | 0.1 / 0.3, turn below 0.1 / 0.2 deg/s | 4.3 / 0.02 |
+| part of 80 x 80 px on a still background, `moving=` | 0.2 / 0.5 | 5.1 / 0.02 |
+| the same without `moving=` | gives the background's speed, always with a note | 5.1 / 5.1 |
+
+The true speed lay within two of the given deviations in every pair (they are wide).
+A part 160.7 px high moving at 1500 px/s along the rows (20 us per row) measured 4.95 px too high before and right to 0.01 px
+after; an edge read at 2 % noise scattered by 0.034 px after the correction, 0.048 px in a picture taken all at once.
+Real pictures (BS-RSC, a camera panning by 124 to 246 px per picture, true global-shutter pictures beside them; 7 pictures, the
+line time taken from 7 others): off by 17.5 px before and 0.51 px after (median). In 13 pictures of a still camera nothing changed.
+4K: correction 1.2 s (5 s with a turn), estimate 3 to 5 s. The estimator recovered turns around 20° in a synthetic benchmark.
+Larger turns can succeed or be refused, depending on the images.
+
+Not covered: blur within a row's exposure, lens distortion, a speed that changes within the picture (2000 to
+4000 px/s over 240 rows of 20 us leaves 1.2 px at the first and last row), things at different depths without a depth map (with one, full HD takes 4 to 8 s),
+background beside a part that goes out over the border (given up, and counted in the notes). Straight edges bent by the lens are read as vibration.
+
+### New: `depth_complete`, holes in a depth image filled, with an uncertainty per pixel
+
+`depth_complete(depth, image=None, *, noise_mm, invalid=None, max_hole_px=16, step_mm=None, align_px=1, ...)`, 3-D ledger.
+Search now ranks `depth_complete` ahead of `fill_holes` for depth-hole requests. Pass `noise_mm` and read `depth_mm` and `flag` from the result table.
+For sizes and grasps, start with `flag == 0` and reject or review `stray` readings. Exclude filled and unknown pixels from direct measurements.
+Every pixel is flagged: 0 measured (kept as given), 1 filled (value and uncertainty in mm), 2 unknown (NaN, with the reason).
+`fill_holes` fills across steps and gives no uncertainty; it is unchanged.
+
+- The uncertainty holds the noise, what a bent surface adds to the plane, and what is left beyond that. The noise given is compared with the scatter of the measured pixels; a disagreement is said in `notes`.
+- `assumes_continuous` marks filled pixels in gaps of the measurement, wider than the usual spacing of the readings or long and narrow (a missing column). A part hidden in there was not seen; the uncertainty there holds only if the surface goes on. `counts` and `notes` say it, with or without an image.
+- In a gap, a pixel whose colour is not where the colour around leads is unknown, also without a sharp edge.
+- The steps the readings come in (whole mm in many sensors) and noise shared along rows or columns do not average out: both are read from the depth image and kept in the uncertainty. The steps may start anywhere; `depth_step_mm` gives them if known.
+- An image may lie `align_px` pixels off (1 by default): a pixel is filled only if every such displacement leads to the same surface. Where steps are seen in both the depth and the image (8 places or more that agree), the displacement is measured, used and said in `notes`. A printed edge on one surface is filled.
+- Measured pixels that stand alone in depth are kept, marked in `stray` and not used for filling.
+- At a step a pixel is filled only from pixels like it in the image; without an image, or if that does not settle it, it is unknown.
+
+Measured on synthetic scenes: 7 shapes x 5 patterns of holes x 4 kinds of noise, 140 combinations, 180 x 180, 0.5 mm noise, 2 pictures each.
+
+| | filled | beyond 3 uncertainties, all | in marked gaps | elsewhere |
+|---|---|---|---|---|
+| with an image | 87.9 % | 0.07 % | 0.07 % | 0.08 %, no combination above 1 % |
+| without an image | 80.5 % | 0.30 % | 0.79 % | 0.07 %, no combination above 1 % |
+
+Limits:
+
+- A part wholly inside a gap (a rod, the ground behind an opening) leaves no trace in the depth. Without an image, 24 to 48 % of the filled pixels in such scenes were beyond 3 uncertainties; all were marked `assumes_continuous`. An image that shows no difference there gives the same.
+- A hidden rod 6 pixels wide with a soft edge, in a textured image: at a brightness difference of 0.06 (grain 0.01) 96 % of its pixels were still filled, at 0.15 7 %, at 0.3 1 %. All were marked.
+- A crease, 1.5 to 2.1 mm deep and 0.5 to 1.4 pixels wide (sigma), along a missing column: 11 to 28 % of all filled pixels were beyond 3 uncertainties. These lie in the missing column and are marked `assumes_continuous`; elsewhere at most 0.2 %.
+- Beside a step with a gap at its edge, pixels stay unknown where the displacement of the image cannot be measured. If parts of the image are displaced differently, the one displacement measured is used for all.
+- Shared noise is found only where most readings are there (over 60 % of a 5 x 5 window).
+- An image shifted by 1, 2 or 3 pixels against the depth, with `align_px=1`: 0.1, 0.4 and 1.0 % beyond 3 uncertainties (without a mark at most 0.2 %). With `align_px` 2 and 3 for the last two: 0.2 and 0.45 %.
+- Real depth images with readings hidden on purpose: 0 to 0.3 % beyond 3 uncertainties. In the cluttered Kinect images of LM-O the uncertainty is larger than needed (95 % within 1). Lengths of a part measured over 10 % of the readings were short or long by 3 to 4 mm of 55 and 8 to 25 mm of 200.
+- On a 24-core desktop computer, a synthetic 1280 x 1024 sloped plane with random holes took 5.8 s at 12 % missing
+  without a guide and 133 s at 95 % missing with a textured guide.
+
+### New: labels on cans, bottles and cups opened flat from a photo
+
+Five functions in the 3-D ledger, category `curvilinear`. They need the camera matrix and the radius. The names are provisional.
+
+- `cylinder_from_edges`: where the axis lies, from points on the two outline edges. With `measure_pos`, build an array of
+  `(edge['row'], edge['col'])` pairs for each outline. The fit rejects and counts outliers. Returns `position_sd_mm` from the
+  retained edge scatter and the effect of a focal length 1 % off. The flat picture follows the label's orientation
+  in the photo. Use `label_down` (rows, columns) to choose another orientation.
+- `cylinder_flatten`: a flat picture with the same size in mm for every pixel, not mirrored, for the readers of text, bar codes and QR codes, for comparison
+  with a good part and for measuring. Flags mark where the surface is steep or the photo is too coarse for the finest stroke (`detail_mm`).
+  For code or text readers, crop to seen pixels or give a finite `fill` in the output scale, such as `fill=1.0` for white with a `uint8` or `uint16` photo.
+- `surface_from_edges`: tells a cylinder from a cone (cup) by the round rim, and says `unsure` when a rim that is a little oval would look the same
+  or when so little of the rim is seen that a cone of 1 degree cannot be ruled out.
+- `cone_flatten`: the same for a cone; the flat picture is a sector of a ring, without stretch.
+- `cylinder_stitch`: joins photos taken on a turntable into one turn and measures in pixels how far they lie apart where they overlap.
+  Overlaps too narrow for that, and turns given with the opposite sign, are said in the notes. For a lying part a positive turn moves the front up.
+
+Measured on simulated photos of a 66 mm can (blur and noise, no gloss or shadow), edges found by `measure_pos`, seen from 0 to 40 degrees above:
+
+| task | photo as it is | flat picture |
+|---|---|---|
+| QR code beside the middle, 15 photos | 0 read | 15 read |
+| text of 8 characters, right characters at 0 / 20 / 40 degrees | 5.2 / 0.6 / 0.0 | 8.0 / 8.0 / 8.0 |
+| length round the can | 9 to 11 % short | within 0.17 % |
+| largest grey difference between good parts placed a little differently | 0.80 | 0.009 |
+| the same with a scratch of 0.3 x 8 mm | hidden in the above | 0.37 or more |
+
+Common edge bias can shift the fitted axis by much more than `position_sd_mm`. Check the axis against a known dimension with your camera and edge detector.
+A turn that is written down wrongly is read to 0.05 degrees up to 0.9 degrees per column (0.3 at 2 degrees per column).
+
+Limits: a radius 1 % off makes every length 1 % off, and the photo cannot show it. With a radius of 10 mm or less in a wide photo the position is
+several percent of the radius off. A cylinder whose rim is 3 % oval is not called a cone, but then
+a slight cone cannot be told either; a rim more than 4 % oval can still read as a cone (it depends on which way it is longer), with a note that gives the size of the effect. A long printed line
+beside the outline can be taken for the edge. Where the print in an overlap is faint or repeats, the turn is not checked, and the notes say so.
+
+### New: how good parts vary in shape, learnt from good parts only
+
+Five functions, category `good_shape`, numpy only. The names are provisional. Example, from pictures to a verdict: `examples/good_shape_from_pictures.py`.
+
+- `good_shape_outline(contour, reference)`: points that correspond, from the contours of `threshold_sub_pix` or `gen_contour_region_xld`: same number, first
+  point and direction. Each point is where the contour crosses the normal of the reference's point, so a notch does not shift the points after it.
+- `good_shape_model(shapes)`: mean, components and spread from 10 or more good parts, outlines or 3-D point sets in correspondence.
+- `good_shape_inspect(model, shape)`: `verdict` (`ok`, `unsure`, `defect`), `ok` (False for `unsure` too), where, by how much, and which kinds of change: `local`, `size` with the ratio,
+  `global` (the whole part evenly stretched or sheared, with the matrix), `variation`; `kinds` names all when a dent lies in a part that has changed as a whole.
+- `good_shape_calibrate(model, good_shapes)`: the false-alarm rate on other good parts, which then count for the limits.
+- [`good_shape_drift(model, recent_shapes, looks=...)`](examples/good_shape_drift.py): whether a batch of corresponding shapes varies more than the good parts did.
+  `looks` shares the false-alarm budget across batches.
+  The chance is counted by permutation, so rare good variation is no change (0 of 48 series of 10 batches at 1 % asked).
+  For part after part, give `score` to `drift_baseline` / `drift_monitor`.
+
+**The asked false-alarm rate.** Counting N good parts supports 1 / (N + 1) and no less: 9 % with 10 parts, 4.8 % with 20, 1 % with 99. With fewer, every result says that
+the rate is not promised (`false_alarm["promised"]`). Measured on other good parts, 1 % asked, drawn outlines, average of 9 to 12 models (worst model):
+
+| noise | 10 parts | 20 | 50 | 99 |
+|---|---|---|---|---|
+| Gaussian | 0.7 % (3) | 0.8 % (3.5) | 0.7 % (1.5) | 0.1 % (1) |
+| neighbours alike | 2.1 % (10.5) | 1.4 % (5) | 0.4 % (1) | 0.4 % (1) |
+| Laplace | not measured | 1.1 % (3) | 1.0 % (2) | 0.7 % (2) |
+| Student, 3 degrees of freedom | 12 % (20) | 3.2 % (7) | 1.4 % (3.5) | 1.1 % (2.5) |
+| 2 % of the points with 4 times the noise | not measured | 5.5 % (18) | 0.4 % (1) | 0.6 % (1.5) |
+
+About 5 to 10 % of the good parts are `unsure`.
+
+Not promised, with the reason in `notes`: a part with points missing, good parts identical to the last digits, good parts set aside.
+A model may be saved as JSON and loaded. 200 parts of 2000 points take about 15 to 25 s.
+
+**What is found.** Dents called a defect / called ok, in %, 20 good parts, depth in units of the noise of one point (150 parts each):
+
+| points wide | 2 | 3 | 4 | 6 | 8 | 12 |
+|---|---|---|---|---|---|---|
+| 1 | 1 / 90 | 4 / 85 | 10 / 72 | 51 / 23 | 87 / 2 | 100 / 0 |
+| 3 | 4 / 82 | 21 / 49 | 59 / 18 | 97 / 0 | 100 / 0 | 100 / 0 |
+| 15 | 17 / 49 | 54 / 13 | 85 / 3 | 98 / 0 | 100 / 0 | 100 / 0 |
+| 31 | 46 / 25 | 79 / 1 | 93 / 0 | 99 / 0 | 100 / 0 | 100 / 0 |
+
+A defect narrower than the distance of two points can fall between them (`n_points`).
+From drawn pictures (260 px, 20 good parts, 5 models): 0.5 % of 400 good parts called a defect, 8 % `unsure`; a chip 0.5 px deep was never ok, one of 0.3 px was ok in 13 of 60,
+one of 0.15 px in 45 of 60. At a sharp inner corner the spread is large and small defects are missed;
+`visible_depth` says for each point how deep a defect of one point must be. No photographs were used.
+
+**Bad parts among the good ones.** Parts that the others do not explain are named (`suspects`) and set aside; a part that passes only if they count as good is
+`unsure`. With 1 or 2 bad of 20 or 40 and a dent of 8 times the noise or more, no such part was called ok (0 of 1200). With 4 times the noise the bad parts were not
+noticed, and 43 to 77 % of such parts were called ok: look at the good parts first. The same holds for a new ripple around the whole outline of twice the noise (15 to 57 % ok; from 5 times on, none). In 40 sets of 20 good parts, one had a suspect; in 40 sets of 10, two.
+
+**Correspondence.** Another first point, the other direction or a mirror image is `unsure` or `defect`, never `ok`, except where the part is symmetric; good parts that differ in it are refused.
+Not noticed: good parts of a nearly round shape shifted by one or two points, which only widens the limits; `good_shape_outline` prevents it.
+
+### New: a curved surface laid flat, and back (module `meshunfold`)
+
+Six functions in the 3-D ledger, category `mesh_unfold`, for the inspection of curved parts as flat pictures and for cutting patterns of sheet
+metal, cloth and labels. The names are provisional.
+
+- `mesh_unfold` lays a mesh flat with as little stretch as it can. A surface that unrolls (cylinder, cone, bent sheet) keeps every length to 2e-9
+  (7e-8 with 200,000 triangles);
+  any other is stretched, and the result says where and by how much. Holes stay open. A flat that lies on itself or is folded is marked
+  (`overlap`, `flipped`, `ok`). Noise and too coarse triangles are read off the mesh and told.
+- `mesh_cut_open` cuts a tube from rim to rim first, through the vertex you want (`near`); a ring of a single row of faces too.
+- `mesh_unfold_raster` makes the picture, not mirrored, with the 3-D place and the real area behind each pixel, pixels at
+  the edge with the part of them that is covered; `values_per` tells values per face from values per vertex; photos go on it through
+  `view_carry_to_points`. `mesh_unfold_to_3d` and `mesh_unfold_to_flat` go back and forth, `mesh_unfold_length` gives real lengths.
+
+Measured on domes (radius 10 to 100 mm, half angle 20 to 60 degrees, 108 marks against closed forms): areas in the flat picture were up to 12.8 % off
+and lengths up to 6.7 %; with the stretch taken out 0.62 % and 0.07 %. Over 288 cylinders and cones with even and uneven triangles and vertex noise up to a
+tenth of an edge, the largest error without a note was 0.06 % (0.09 %
+on another coarse cylinder). 194,000 triangles with noise and holes take about 10 s, 20,000 under 1 s. A result that is still moving at the last round is not called settled (`ok`, `notes`).
+
+Which one to use:
+
+| what you have | what to use |
+|---|---|
+| one photo of a can, bottle or cup, radius known, no 3-D data | `cylinder_flatten`, `cone_flatten` |
+| a photo looking along the axis: a ring, a dial, a bore seen from above | `polar_unwrap` |
+| a CT volume with a round part along its axis | `cylinder_unwrap` |
+| a measured or designed mesh of any shape | `mesh_unfold` |
+
+Limits: a mesh stands for the smooth surface only as well as its triangles do, and noise makes a surface longer (0.5 % and more when the scatter is a tenth
+of the edge length); smooth a scan first. A strongly closed shape (more than half a ball) is stretched by tens of percent: cut it into parts.
+
+The MCP pipeline currently rejects `mesh_unfold` and `mesh_cut_open` during validation. Call them in Python with an integer face array.
+
+### New: slow flow along ducts and grooves (module `ductflow`)
+
+- `duct_flow` in the drive ledger, category `duct_flow`: the flow rate for a pressure drop, or the other way round, from a picture or the outline of
+  the cross-section; also velocity along the duct, wall shear, resistance per metre and the flow of each separate channel.
+- The contours of `threshold_sub_pix` can be passed as they are. In the example a deposit takes 13 % of the area of a groove and 33 % of its flow.
+- A body that reaches from wall to wall makes two channels, each with its own flow and Reynolds number.
+- It warns when the flow is not laminar in any one of the channels, and without a density says up to which density it is.
+  Pass complete outlines. A plain point array can imply a closing edge even when part of the wall is missing.
+  The operator rejects contours it detects as cropped and outlines that cross, touch or extend beyond the picture.
+- A channel or a wall narrower than a pixel in an outline is kept and solved on a finer grid; `max_velocity_m_s` is then the largest value of that
+  grid, above the largest value of the picture. A throat too thin for the grid (0.1 pixel between two rooms) is told.
+
+Measured against closed forms (circle, ellipse, square, slot 8:1, triangle, ring, ring off its middle; three directions): from the outline within 0.3 % from 12 pixels
+length; from a grey picture through its contour within 5 % from 24 pixels, the slot
+of 3 pixels at 45 degrees up to 7.6 % by where the pixels lie; the largest wall shear of round pipes and ellipses within 1 % in
+any direction; from a mask up to 22 % at 48 pixels for the slot, 6 pixels wide, inside
+the bound that the result gives (`wall_half_pixel_sensitivity`). Half a million fluid pixels take about 6 s. What is made with the
+wetted perimeter is less exact from a mask: `poiseuille_number` was 4.7 % too high for a square of 48 pixels and 8 % for one of 14.
+
+Limits: a straight duct, a fluid whose viscosity does not change with the flow, no inlet effects, no turbulence. Not compared with a flow meter.
+
+### Fixed: a result table with NaN or infinity can be saved
+
+- `save_json` refused a table that holds NaN or infinity, for example a result with parts that were not seen. It is now saved and
+  `load_json` gives the same values back; in the file each is `{"$nonfinite": "nan"}` (`"inf"`, `"-inf"`).
+  Such a file has envelope version 2, which 1.3.8 and older refuse to read rather than misread. Tables without NaN or infinity are written
+  byte for byte as before. The `.jsonl` report of `inspect_batch` now takes such rows too. When a non-finite table contains its own
+  `$nonfinite` key, envelope version 3 escapes the user mapping. Readers that only know versions 1 and 2 refuse it.
+
+### Fixed: dense patch distances (`patchdist_fit`, `patchdist_score`)
+
+- `patchdist_fit` and `patchdist_score` extract features incrementally and work in
+  blocks. Dense global models can fit more patches within the working-memory
+  limit. Fit parameters and scores agree bit for bit with the previous calculation
+  in the dense-image comparisons.
+
+### Fixed: distant coordinates, and tables read back from JSON
+
+- Point-to-plane ICP and its gated variant fit distant clouds in local coordinates and return the transform in the original frames.
+- `solve_pnp` normalizes distant object coordinates before initialization and refinement and maps the pose back to the requested origin.
+- Monocular and stereo LM calibration fit boards with distant coordinate origins and return the board poses in the supplied frame.
+  Both calibration and PnP measure reprojection error using the returned poses and refuse datums that round the pose beyond the projection tolerance.
+- Frame layout conversion, pose trees, lookup, and hand-eye calibration accept pose and covariance arrays restored from JSON tables.
+- Shape matching, model inspection, and deformable matching can reuse model tables restored from JSON.
+- NCC searches can reuse model tables restored from JSON, preserving scores and candidate order.
+
+### Fixed: fits and roughness of input that cannot be measured
+
+- `fit_ellipse` rejects point sets with too few independent conic constraints, including repeated observations of too few distinct points.
+- `profile_params` and `surface_params` raise the documented flat-input error for exactly constant heights.
+
+### Fixed: Studio window cleanup
+
+- An accepted close destroys the `build_window()` window and its child widgets, leaving fewer widgets to update on later
+  colour scheme changes. Use `hide()` if you plan to show the same window again from Python.
+
+### Corrected: what `soft_solid_mesh` says about repeating a mesh
+
+- The documentation of `max_repair_s` promised the same mesh for the same call. That holds on one computer; on another one rounding can lead to another
+  mesh (the volume left outside in one test was 1.36, 0.85 and 5.87 mm3 on three machines). The answers are unchanged.
+
 ## 1.3.8 — 2026-12-29
 
 In the sections on functions that are new in 1.3.8, "before" means an earlier state during development; no released version had it.

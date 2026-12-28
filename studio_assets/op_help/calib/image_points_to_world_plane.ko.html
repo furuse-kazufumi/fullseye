@@ -8,6 +8,7 @@
 <p>카메라 내부/외부 파라미터로 화소를 world 평면 z=0에 역투영한다(image_points_to_world_plane).</p>
 <p>&gt; 아래 상세 설명은 원문입니다 —— 요약과 제목은 번역되어 있습니다.</p>
 <p>返り値は (N,2) の world 座標 × <code style="color:#22d3bf">scale</code>。視線が z=0 平面とカメラの<b>前</b>で交わらない画素(地平線より上など、交点がカメラの後ろ)は平面上の点を見ていないので、その行は <code style="color:#22d3bf">nan</code>。視線が平面と平行な画素は <code style="color:#22d3bf">ValueError</code>。</p>
+<p>校正表の <code style="color:#22d3bf">skew</code> を使う。省略時は 0。 / Calibration tables can supply <code style="color:#22d3bf">skew</code>, which defaults to zero.</p>
 <p>★2026-11-05(敵対的検証 geometry、未再現の疑いを確認): 以前は交点の係数 lam &lt; 0(カメラの後ろ)でも有限の world 点を返していた(深度 −6.7 の点が「見えている点」として返った)。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidecalib:camera_calibration">camera_calibration 패밀리 가이드</a></p>
@@ -18,7 +19,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">실행 가능한 예제(이 연산자를 실제로 호출하는 검증된 샘플)</h3>
 <p style="margin:2px 0 2px 12px">• (아직 없음)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">타입이 이어지는 다음 연산자(<code style="color:#22d3bf">keypoints</code> 를 입력으로 받는 것)</h3>
-<p><a style="color:#22d3bf" href="opcalib:image_to_world_plane">image_to_world_plane</a> · <a style="color:#22d3bf" href="opcalib:camera_calibration">camera_calibration</a> · <a style="color:#22d3bf" href="opcalib:camera_calibration_lm">camera_calibration_lm</a> · <a style="color:#22d3bf" href="opcalib:stereo_calibration_lm">stereo_calibration_lm</a> · <a style="color:#22d3bf" href="opcalib:vector_to_rigid">vector_to_rigid</a> · <a style="color:#22d3bf" href="opcalib:vector_to_similarity">vector_to_similarity</a> · <a style="color:#22d3bf" href="opcalib:hom_vector_to_proj_hom_mat2d">hom_vector_to_proj_hom_mat2d</a></p>
+<p><a style="color:#22d3bf" href="opcalib:image_to_world_plane">image_to_world_plane</a> · <a style="color:#22d3bf" href="opcalib:camera_calibration">camera_calibration</a> · <a style="color:#22d3bf" href="opcalib:camera_calibration_lm">camera_calibration_lm</a> · <a style="color:#22d3bf" href="opcalib:stereo_calibration_lm">stereo_calibration_lm</a> · <a style="color:#22d3bf" href="opcalib:rs_estimate_from_line">rs_estimate_from_line</a> · <a style="color:#22d3bf" href="opcalib:vector_to_rigid">vector_to_rigid</a> · <a style="color:#22d3bf" href="opcalib:vector_to_similarity">vector_to_similarity</a> · <a style="color:#22d3bf" href="opcalib:hom_vector_to_proj_hom_mat2d">hom_vector_to_proj_hom_mat2d</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">같은 카테고리(<code style="color:#22d3bf">plane</code>)</h3>
 <p><a style="color:#22d3bf" href="opcalib:image_to_world_plane">image_to_world_plane</a> · <a style="color:#22d3bf" href="opcalib:contour_to_world_plane_xld">contour_to_world_plane_xld</a> · <a style="color:#22d3bf" href="opcalib:gen_image_to_world_plane_map">gen_image_to_world_plane_map</a> · <a style="color:#22d3bf" href="opcalib:gen_radial_distortion_map">gen_radial_distortion_map</a></p>
 <hr style="border:0;border-top:1px solid #2c313f">

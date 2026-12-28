@@ -15,7 +15,7 @@
 <p>thresh  RANSAC 의 인라이어 임계값(높이 단위). <code style="color:#22d3bf">None</code> 이면 최소제곱 잔차의</p>
 <p>로버스트한 산포 <code style="color:#22d3bf">2.5 x 1.4826 x MAD</code> 를 사용한다.</p>
 <p>iters   RANSAC 의 시행 횟수. <code style="color:#22d3bf">seed</code> 로 결정적.</p>
-<p><code style="color:#22d3bf">coeffs</code> 는 <b>장의 중심을 원점으로 하는 물리 좌표의 단항식 계수</b>. <code style="color:#22d3bf">order=1</code> 이면 <code style="color:#22d3bf">[c0, gx, gy]</code> 이고 <code style="color:#22d3bf">gx</code>/<code style="color:#22d3bf">gy</code> 가 그대로 기울기, <code style="color:#22d3bf">order=2</code> 이면 <code style="color:#22d3bf">[c0, gx, gy, cxx, cxy, cyy]</code>(<code style="color:#22d3bf">x^2, xy, y^2</code> 순서).</p>
+<p><code style="color:#22d3bf">coeffs</code> 는 <b>장의 중심을 원점으로 하는 물리 좌표의 단항식 계수</b>. <code style="color:#22d3bf">order=1</code> 이면 <code style="color:#22d3bf">[c0, gx, gy]</code> 이고 <code style="color:#22d3bf">gx</code>/<code style="color:#22d3bf">gy</code> 가 그대로 기울기, <code style="color:#22d3bf">order=2</code> 이면 <code style="color:#22d3bf">[c0, gx, gy, cxx, cxy, cyy]</code>(<code style="color:#22d3bf">x^2, xy, y^2</code> 순서). 기복에 비해 큰 기준 높이는 맞춤 때 빼고 <code style="color:#22d3bf">c0</code> 에만 되돌린다.</p>
 <p>★ 왜 격자 그대로 받는가</p>
 <p>기존 <code style="color:#22d3bf">fit_plane</code> / <code style="color:#22d3bf">fit_plane_ransac</code> 는 (N,3) 점군밖에 받지 않는다.</p>
 <p>512² 높이장을 넘기려면 매번 <code style="color:#22d3bf">column_stack</code> 으로 262144x3 = <b>6.3 MB</b> 로</p>

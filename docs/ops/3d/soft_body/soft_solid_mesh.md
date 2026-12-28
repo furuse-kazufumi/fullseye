@@ -8,7 +8,7 @@ gpu: なし
 examples: [soft_ball_grip]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.8  # fullseye lib version this note was generated for
+version: 1.3.9  # fullseye lib version this note was generated for
 ---
 
 # soft_solid_mesh — 3D `soft_body` op
@@ -34,7 +34,8 @@ Args:
     curved: also return the middles of the outside edges on the true surface; :mod:`softbody` then uses curved elements.
     seed: the points are spread at random; the same seed gives the same mesh.  Up to five spreads are tried; where the solid leaves the surface
         by more than a tenth of the edge length it is made again with shorter edges there.
-    max_repair_s: about how long that repair may take.  It is counted in work, not by the clock, so the same call gives the same mesh.  0 = no
+    max_repair_s: about how long that repair may take.  It is counted in work, not by the clock, so on one computer the same call
+        gives the same mesh; on another computer rounding can lead to another mesh.  0 = no
         repair.  Sharp edges of holes are not forced into the mesh, so the repair does not always succeed (12 mm box with a 5 mm void:
         9.39 mm3 in the void become 0.83 at 2.1 mm edges and 2.75 become 1.26 at 1.6 mm; with 17 instead of 10, 0.12 and 0.17.  At 1.1 mm the
         1.69 mm3 stay even with 60: none of 18 further tries closes the skin better).  A body that follows its surface costs no repair.  What is still wrong at the end is in ``quality`` and in a warning.
@@ -71,7 +72,7 @@ Raises:
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[ppf_pose_hypotheses](../match_pose/ppf_pose_hypotheses.md) · [pose_nms_symmetry](../match_pose/pose_nms_symmetry.md) · [fuse_to_voxel](../fusion/fuse_to_voxel.md) · [soft_equilibrium](soft_equilibrium.md) · [soft_grip](soft_grip.md) · [cable_shape](cable_shape.md) · [cad_solve_stress](../part_stress/cad_solve_stress.md) · [cad_compare_photo](../part_stress/cad_compare_photo.md)
+[ppf_pose_hypotheses](../match_pose/ppf_pose_hypotheses.md) · [pose_nms_symmetry](../match_pose/pose_nms_symmetry.md) · [fuse_to_voxel](../fusion/fuse_to_voxel.md) · [cylinder_stitch](../curvilinear/cylinder_stitch.md) · [soft_equilibrium](soft_equilibrium.md) · [soft_grip](soft_grip.md) · [cable_shape](cable_shape.md) · [cad_solve_stress](../part_stress/cad_solve_stress.md)
 
 ## 同カテゴリ(`soft_body`)
 

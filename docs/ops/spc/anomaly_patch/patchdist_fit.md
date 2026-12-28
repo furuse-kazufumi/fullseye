@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_patch_anomaly]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.8  # fullseye lib version this note was generated for
+version: 1.3.9  # fullseye lib version this note was generated for
 ---
 
 # patchdist_fit — SPC `anomaly_patch` op
@@ -43,6 +43,15 @@ covariance), ``shrinkage_map`` and its mean ``shrinkage_mean``, ``n_train``, ``d
 
 Raises ``ValueError`` for fewer than two images, a singular covariance with
 ``shrinkage="none"``, a constant feature that stays singular, or invalid parameters.
+
+特徴は順に計算し、位置ごとの精度行列が大きすぎる場合は学習前に拒否する。
+Features are extracted a channel or a block of patches at a time. A position model still
+stores a dense precision matrix at each cell; if the model is too large, reduce
+``n_dims`` or increase ``stride``. Use ``pool="global"`` for a shared distribution.
+
+>>> good = np.stack([np.full((8, 8), v) for v in (0.25, 0.5, 0.75)])
+>>> model = patchdist_fit(good, stride=2, scales=(1.0,), groups=("intensity",), shrinkage=1.0)
+>>> np.testing.assert_allclose(model["mean"], 0.5)
 
 ## 参考(サンプルデータ・文献)
 

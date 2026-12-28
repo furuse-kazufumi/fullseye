@@ -122,6 +122,15 @@ _FORMULA = r"\b(formulas?|equations?|latex|formeln?)\b|数式|公式|수식"
 _ARM = r"\b(robot\w*|arm|roboterarm\w*)\b|ロボット|腕|机械臂|機械臂|로봇"
 _HELD = r"\b(held|holds?|gehalten\w*)\b|つかんだ|抓住的|잡은"
 _RUBBER = r"\b(rubber|foam|silicone|gummi|schaum\w*)\b|ゴム|スポンジ|シリコーン|橡胶|橡膠|고무|스펀지"
+_CAN = r"\b(cans?|bottles?|cylinders?|cylindrical|tubes?|dosen?|flaschen?|zylinders?)\b|缶|ボトル|円柱|円筒|罐|瓶|圆柱|圓柱|캔|병(?!렬)|원기둥"
+_CUP = r"\b(cones?|conical|cups?|bechers?|kegels?)\b|コップ|円すい|円錐|杯|圆锥|圓錐|컵|원뿔"
+_LABEL = r"\b(labels?|etikett\w*|print|printing)\b|ラベル|印刷|标签|標籤|라벨"
+_FLAT = r"\b(flat\w*|unwrap\w*|unroll\w*|open|abwickeln|flach)\b|平らに|平らな|展開|展开|開く|펴|펼|평평"
+_CURVED = r"\b(curved|bent|gekrümmt\w*|gebogen\w*)\b|曲がった|曲げた|曲面|弯曲|彎曲|휜|곡면"
+_UNFOLD = (r"\b(unfold\w*|unroll\w*|flatten\w*|lay\w* flat|flat pattern|abwickeln|abwicklung)\b"
+           r"|平らに(?:広げ|展開|開|伸ば)|展開|展平|展开|展開成|펼|전개도")
+_TUBE = r"\b(tubes?|tubular|pipes?|cylind\w*|cans?|rohr\w*)\b|筒|管|缶|罐|통|관"
+_DUCT = r"\b(ducts?|pipes?|channels?|grooves?|tubes?|rohr\w*|kanal\w*|kanäle\w*|nut)\b|管|溝|流路|ダクト|管道|沟槽|溝槽|통로|관|홈"
 _CABLE = r"\b(cables?|hoses?|wires?|kabeln?)\b|ケーブル|ホース|电缆|電纜|케이블"
 _INSPECT = r"\b(inspection\w*|scores?|prüfung\w*)\b|検査|检测|檢測|검사"
 _SCRATCH = r"\b(scratch\w*|kratzer\w*)\b|傷|划痕|刮痕|스크래치|긁힘"
@@ -133,6 +142,8 @@ _MADE_SURFACE = r"\b(surfaces?|oberflächen?)\b|表面|표면"
 #: The operators of 1.3.6 (clouds, splats, groups, tables of regions, cameras, planes, solids) and 1.3.7 (robot arms, frames, good and bad
 #: parts), and the choice at a place of 1.3.5. Each row
 #: names its kind of data, so it stands in front of the general rows of :data:`TASKS`.
+_ROLLING = r"\brolling[- ]?shutters?\b|ローリング ?シャッター?|卷帘快门|捲簾快門|롤링 ?셔터"
+_OUTLINE = r"\b(outlines?|contours?|silhouettes?|umriss\w*|kontur\w*)\b|輪郭|外形|轮廓|輪廓|윤곽"
 _TASKS_NAMED_DATA = (
     ((_GS, _OPEN), _CLOUD, ("gs_read",)),
     ((_GS, _CLOUD), None, ("gs_to_cloud",)),
@@ -219,6 +230,21 @@ _TASKS_NAMED_DATA = (
     ((_MESH, r"\b(slic\w*|cut\w*|section|schneiden|schnitt)\b|輪切り|切る|切った|断面|切开|切開|截面|잘라|단면"), r"\b(profile|spin\w*|slic\w* thickness|gcode|print\w*)\b|回し|印刷", ("mesh_cut_by_plane",)),
     ((_MESH, r"\b(box|cube|sphere|cylinder|quader|kugel)\b|箱|球|円柱|盒|상자", r"\b(make|making|create|generate|build|erzeugen)\b|作[りるっ]|用意|生成|產生|만들"), r"\bfit\w*\b|当てはめ", ("mesh_from_shape",)),
     ((_MESH + r"|\bsolid\b|立体|立體", r"\b(shadows?|schatten)\b|影(?!像)|그림자"), r"\bremov\w*\b|消|除", ("mesh_shadow_region",)),
+    ((r"目印", _PHOTO, r"位置|向き|姿勢"), r"描|書き込|付けたい", ("frame_from_marks",)),
+    # labels on cans, bottles and cups (1.3.9)
+    ((_CAN, _LABEL, r"\b(turntable|drehteller|full turn|all round|stitch\w*|join\w*)\b|回転台|1 ?周|一周|つな|转台|轉台|拼接|회전대|잇"), None,
+     ("cylinder_stitch", "cylinder_flatten")),
+    ((_CUP, _LABEL + "|" + _PHOTO, _FLAT), None, ("cone_flatten", "surface_from_edges")),
+    ((_CAN, _LABEL + "|" + _PHOTO, _FLAT), r"\b(volume|ct|voxels?)\b|ボリューム", ("cylinder_flatten", "cylinder_from_edges")),
+    ((_CAN, _CUP, _PHOTO), None, ("surface_from_edges", "cylinder_from_edges")),
+    ((_CAN, r"\b(axis|achse)\b|軸|轴|軸線|축", _PHOTO + r"|\b(edges?|outline|kanten)\b|縁|輪郭|轮廓|輪廓|윤곽"), r"\b(point cloud|3-?d)\b|点群",
+     ("cylinder_from_edges",)),
+    # curved surfaces laid flat, flow along ducts (1.3.9)
+    ((_MESH + "|" + _CURVED, _UNFOLD, r"\b(length|laenge|länge)\b|長さ|长度|長度|길이"), None, ("mesh_unfold_length", "mesh_unfold")),
+    ((_MESH, _TUBE, r"\b(cut\w*|open|aufschneiden|slit)\b|切り開|切って開|剪开|剪開|잘라"), None, ("mesh_cut_open", "mesh_unfold")),
+    ((_MESH + "|" + _CURVED, _UNFOLD), r"\b(label|etikett\w*|qr|barcode)\b|ラベル|标签|標籤|라벨", ("mesh_unfold", "mesh_unfold_raster", "mesh_cut_open")),
+    ((_DUCT, r"\b(flow\w*|pressure drop|durchfluss|druckabfall|druckverlust)\b|流量|流れ|圧力の落ち|圧力損失|压降|壓降|유량|압력 ?강하"),
+     r"\b(piv|particles?|open channel)\b|粒子", ("duct_flow",)),
     # formulas, held parts, soft bodies, cables, drops, liquids, smoke, grown surfaces, lines and drift (1.3.8)
     ((_FORMULA, r"\b(position|size|layout)\b|置き場所|大きさ|位置|위치", _IMG), None, ("annotate_formula_layout", "annotate_formula")),
     ((_FORMULA, r"\b(turn|convert|into|as|umwandeln)\b|にしたい|変換|转成|轉成|변환", _IMG), None, ("formula_image", "annotate_formula")),
@@ -264,6 +290,21 @@ _TASKS_NAMED_DATA = (
     ((_MADE_SURFACE, r"\bsteps?\b|\bschritte?\b|工程|步骤|步驟|단계"), None, ("surface_parts", "surface_recipes")),
     ((_MADE_SURFACE, r"\b(simulat\w*|grow\w*|generat\w*)\b|模擬|作った|作る|模拟|시뮬", r"\b(light|render\w*|illuminat\w*)\b|照明|写し|光照|조명"), None, ("surface_image", "grow_surface")),
     ((_MADE_SURFACE, r"\b(simulat\w*|grow\w*|generat\w*)\b|模擬|模拟|시뮬"), None, ("grow_surface", "surface_image")),
+    # how the outline of good parts varies (1.3.9)
+    ((_GOOD_PARTS, _OUTLINE, r"\b(correspond\w*|same number)\b|対応|对应|對應|대응"), None, ("good_shape_outline", "good_shape_model")),
+    ((_GOOD_PARTS, _OUTLINE, r"\b(false alarms?|fehlalarm\w*)\b|誤報|虚警|误报|誤報|오경보"), None, ("good_shape_calibrate", "good_shape_inspect")),
+    ((_GOOD_PARTS, _OUTLINE, r"\b(drift\w*|process changed|batch)\b|工程.*変わ|ロット|漂移|드리프트"), None, ("good_shape_drift", "good_shape_inspect")),
+    ((_GOOD_PARTS, _OUTLINE, r"\b(learn\w*|vary|varies|variation|lernen|streu\w*)\b|学|覚え|ばらつき|学习|學習|학습"), None, ("good_shape_model", "good_shape_inspect")),
+    ((_GOOD_PARTS, _OUTLINE, r"\b(inspect\w*|check\w*|compare\w*|differ\w*|deviat\w*|prüfen|abweich\w*)\b|検査|比べ|外れ|違|检查|檢查|검사"), None, ("good_shape_inspect", "good_shape_model")),
+    # rows read one after another, holes in a depth image (1.3.9)
+    ((_ROLLING, r"\b(simulat\w*|synthe\w*|mak(?:e|ing) a|test (?:picture|image)s?|erzeugen|simulier\w*)\b|模擬|作りたい|作る|模拟|시뮬"), None, ("rs_distort", "rs_correct")),
+    ((_ROLLING, r"\b(vibrat\w*|shak\w*|wobbl\w*|straight (?:edge|line)|schwing\w*|gerade\w*)\b|振動|揺れ|直線|まっすぐ|振动|직선|진동"), None, ("rs_estimate_from_line", "rs_correct")),
+    ((_ROLLING, r"\b(speeds?|velocit\w*|how fast|\w*geschwindigkeit)\b|速さ|速度|속도"), None, ("rs_estimate_motion", "rs_correct")),
+    ((_ROLLING,), r"\b(what is|explain)\b|とは", ("rs_correct", "rs_estimate_motion")),
+    ((r"\b(moving|moves|conveyor|bewegt\w*)\b|動く|動いて|流れる|移动|移動|움직이", r"\b(slant\w*|skew\w*|leans?|leaning|schief|schräg)\b|斜めに|傾いて|歪んで|倾斜|傾斜|기울", _PHOTO + r"|\bbild\w*"),
+     r"\b(camera is|tilted camera)\b", ("rs_correct", "rs_estimate_motion")),
+    ((r"\b(depth|range) (?:images?|maps?|pictures?|data)\b|\btiefenbild\w*|深度画像|距離画像|深度マップ|深度图|深度圖|깊이 ?(?:영상|이미지|맵)", r"\b(holes?|missing|gaps?|fill\w*|complet\w*|löcher\w*|lücken\w*)\b|穴|欠け|抜け|埋め|空洞|缺失|补全|補全|구멍|채우"),
+     r"\b(measur\w*|drill\w*|diameter)\b|直径|測", ("depth_complete", "fill_holes")),
     # robot arms, coordinate frames, good and bad parts (1.3.7)
     ((_ROBOT, r"\b(writ(?:e|es|ing)|schreib\w*|handwriting)\b|字を書|書かせ|写字|寫字|글씨"),
      r"\b(files?|pose|program\w*|code|datei)\b|姿勢|位姿|ファイル|文件|檔案|자세|파일", ("arm_writing_path", "text_strokes", "arm_path")),
