@@ -121,7 +121,7 @@ def test_a_small_window_opens_no_file_outside(place, shown, way, verb):
             ok, answer = _do(place, "picture", words)
             assert _looks(place) == "" and not ok, answer
             assert "outside" not in answer and str(place.name) not in answer, answer
-            said.append(answer)
+            said.append(re.sub(r"<U\d+", "<U", answer).replace("none.", "p."))      # the name as it was written may come back
             with pytest.raises(ValueError) as refused:           # the process with the windows refuses by itself, too
                 view.windows("do", "picture", what=words, server=server._myself())
             assert _looks(place) == "" and "outside" not in str(refused.value), refused.value
@@ -147,6 +147,28 @@ def test_a_file_in_the_open_folder_can_be_used(place, shown, way, file, spelling
     assert ok, answer
     ok, answer = _do(place, "picture", "inset list")
     assert ok and "see p.png and notes/none.csv" in answer and str(place.name) not in answer, answer
+    _do(place, "picture", "inset remove all")
+
+
+#: Words that only look like the name of a file / 名前に見えるだけの言葉。
+WORDS = {"source": dict(_plot([1, 2]), source="measured.csv"), "title": dict(_plot([1, 2], title="result.csv"), title="result.csv"), "unit": _plot([1, 2], unit="/mm"),
+         "names": _plot([1, 2], names=["a.png", "/b.png"])}
+
+
+@pytest.mark.parametrize("way", sorted(WORDS))
+def test_words_that_look_like_a_file_are_words(place, shown, way):
+    _looks(place)
+    ok, answer = _do(place, "picture", "inset add " + json.dumps(WORDS[way]))
+    assert ok and _looks(place) == "", answer
+    _do(place, "picture", "inset remove all")
+
+
+@pytest.mark.parametrize("title", ["part {A}", "{", 'part {"A"} p.png'])
+def test_a_title_may_have_braces(place, shown, title):
+    ok, answer = _do(place, "picture", "inset add 8,8,9,9 " + title)
+    assert ok, answer
+    ok, answer = _do(place, "picture", "inset list")
+    assert ok and [f["title"] for f in json.loads(answer)["structuredContent"]["answer"]["insets"]] == [title], answer
     _do(place, "picture", "inset remove all")
 
 
