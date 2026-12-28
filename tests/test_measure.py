@@ -82,6 +82,13 @@ def test_fit_ellipse_recovers_rotation():
     assert np.isclose(e["angle_deg"], 30, atol=1e-3)
 
 
+@pytest.mark.parametrize("a,b", [(1.5, 2.0**-48), (2.25, 2.0**-50)])
+def test_five_distinct_points_determine_a_thin_ellipse(a, b):
+    points = np.array([(0, -a), (0, a), (-b, 0), (b, 0), (0.6 * b, 0.8 * a)])
+    fit = measure.fit_ellipse(points)
+    assert (fit["ra"], fit["rb"]) == pytest.approx((a, b), abs=0, rel=1e-9)
+
+
 def test_fit_ellipse_rejects_non_ellipse():
     with pytest.raises(ValueError):
         measure.fit_ellipse(np.column_stack([np.arange(10.0), np.arange(10.0) * 2.0]))  # collinear

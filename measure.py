@@ -363,7 +363,11 @@ def fit_ellipse(points) -> dict:
     if (g00 * g11 - m[0, 1] ** 2 <= roundoff
             and g00 * g22 - m[0, 2] ** 2 <= roundoff
             and g11 * g22 - m[1, 2] ** 2 <= roundoff):
-        if np.linalg.matrix_rank(np.column_stack((d1, d2))) < 5:
+        # 設計列の尺度をそろえ、細い楕円の制約を残す / Equilibrate columns to retain thin ellipse constraints.
+        design = np.column_stack((d1, d2))
+        scales = np.max(np.abs(design), axis=0)
+        np.divide(design, scales, out=design, where=scales != 0.0)
+        if np.linalg.matrix_rank(design) < 5:
             raise ValueError("point set does not uniquely determine an ellipse")
     m = np.array([m[2] / 2.0, -m[1], m[0] / 2.0])      # premultiply by inv(C1)
     _evals, evecs = np.linalg.eig(m)
