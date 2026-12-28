@@ -101,3 +101,53 @@ def test_a_small_window_has_the_words_alone_and_still_pictures_when_asked(person
     assert person.does("windows[1].tour.small") is True
     monkeypatch.setenv("FULLSEYE_CALM", "1")
     assert tours.calm() is True
+
+
+def test_the_example_surrounds_something_that_is_there(pane, app):  # noqa: F811
+    from PySide6 import QtCore
+    assert tours.salient(np.full((90, 90), 7, np.uint8)) is None
+    picture, _labels, _d = bores()
+    x, y, w, h = tours.salient(picture)
+    assert picture[y + h // 2, x + w // 2] < 60 and 20 < w < 60  # the largest hole, not the ground
+    edge = np.zeros((90, 90), np.uint8)
+    edge[:40, :40], edge[60:70, 50:64] = 255, 200
+    x, y, w, h = tours.salient(edge)
+    assert abs(x - 50) <= 1 and abs(y - 60) <= 1 and abs(w - 14) <= 1        # what leaves the picture is not taken
+    pane.set_content(view.pack(picture), 1)
+    settled(app)
+    one, two = tours.place_of(pane, "area")
+    thing = tours._thing(pane)
+    assert QtCore.QRectF(QtCore.QPointF(*one), QtCore.QPointF(*two)).contains(thing)
+    pane.set_content(view.pack(np.full((90, 90), 7, np.uint8)), 2)
+    settled(app)
+    one, two = tours.place_of(pane, "area")
+    seen = tours._picture(pane)
+    assert abs((one[0] + two[0]) / 2 - seen.center().x()) < 0.06 * seen.width()              # nothing there: the middle
+
+
+def test_the_card_covers_neither_the_place_nor_the_numbers_of_a_chart(person):  # noqa: F811
+    view.show(PICTURE, "a", kind="chart", place=(0, 0, 620, 520))
+    person.does("[windows[1].show_tour('part'), %s] and None" % (WAIT % 60))
+    free = ("(lambda w, t: [t.drawing.isVisible(), QtCore.QRectF(t.geometry()).intersected(t.label).isEmpty(), "
+            "t.geometry().bottom() < t.field.top() + 20 or t.geometry().top() > t.field.bottom() + 30, t.field.contains(t.place[0])])(windows[1], windows[1].tour)")
+    assert person.does(free) == [True] * 4
+    assert person.does("windows[1].tour.how.text()") == "Drag sideways over the chart"
+    assert person.does("windows[1].pane.model.range") is None    # the coloured part is only a drawing
+
+
+def test_films_and_3d(app):  # noqa: F811
+    import fullseye_view_video_model as film
+    one = opened("video", film.pack(np.zeros((40, 60, 80), np.uint8), kind="video", rate=10), (600, 480))
+    assert [s[0] for s in tours.steps(one)][:3] == ["frame at", "loop", "time"] and "all time" not in [s[0] for s in tours.steps(one)]
+    one.model.zoom_time(3.0, 1.0)
+    assert "all time" in [s[0] for s in tours.steps(one)]
+    one.release()
+    one.close()
+    y, x = np.mgrid[:40, :50]
+    solid = opened("3d", view.pack(5 * np.exp(-((x - 20) ** 2 + (y - 20) ** 2) / 60), kind="height"), (500, 420))
+    assert [s[0] for s in tours.steps(solid)][:2] == ["turn", "from above"]
+    (at,) = tours.place_of(solid, "from above")
+    cube = solid._cube.geometry()
+    assert cube.contains(int(at[0]), int(at[1]))
+    solid.release()
+    solid.close()

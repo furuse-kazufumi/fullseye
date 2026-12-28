@@ -81,6 +81,90 @@ def _colours(pane):
     return _in(strip, pane) if strip is not None and strip.isVisibleTo(pane) and getattr(strip, "how", None) else None
 
 
+def salient(array):
+    """``(x, y, width, height)`` of the largest thing in a picture that differs from its ground, or ``None``: an example that surrounds something says more
+    than one on the empty ground. What touches the edge or fills a quarter of the picture is not taken."""
+    import numpy as np
+    if array is None or array.ndim not in (2, 3) or min(array.shape[:2]) < 16:
+        return None
+    k = max(1, -(-max(array.shape[:2]) // 160))
+    small = array[k // 2::k, k // 2::k]
+    small = np.nan_to_num((small[..., :3].mean(2) if small.ndim == 3 else small).astype(float), posinf=0.0, neginf=0.0)
+    far = np.abs(small - np.median(small))
+    if not far.max() > 0:
+        return None
+    left, best = far > 0.5 * np.percentile(far, 99.5), None
+    left &= far > 3.0 * np.median(far)
+    for y, x in zip(*np.nonzero(left)):
+        if not left[y, x]:
+            continue
+        stack, count, box = [(y, x)], 0, [x, y, x, y]
+        left[y, x] = False
+        while stack:
+            b, a = stack.pop()
+            count += 1
+            box = [min(box[0], a), min(box[1], b), max(box[2], a), max(box[3], b)]
+            for d, c in ((b + 1, a), (b - 1, a), (b, a + 1), (b, a - 1)):
+                if 0 <= d < left.shape[0] and 0 <= c < left.shape[1] and left[d, c]:
+                    left[d, c] = False
+                    stack.append((d, c))
+        edge = box[0] == 0 or box[1] == 0 or box[2] == left.shape[1] - 1 or box[3] == left.shape[0] - 1
+        if count >= 4 and not edge and count < left.size / 4 and (best is None or count > best[0]):
+            best = count, box
+    return None if best is None else tuple(int(v) * k for v in (best[1][0], best[1][1], best[1][2] - best[1][0] + 1, best[1][3] - best[1][1] + 1))
+
+
+def _thing(pane):
+    """The striking thing of the picture in the pane, when it is seen as a whole."""
+    from PySide6 import QtCore
+    seen, canvas = _picture(pane), pane.canvas
+    if seen is None:
+        return None
+    if getattr(pane, "_salient", (None,))[0] is not canvas.picture:
+        pane._salient = canvas.picture, salient(canvas.picture.array)
+    if pane._salient[1] is None:
+        return None
+    rect = _in(canvas.viewport(), pane, canvas.mapFromScene(QtCore.QRectF(*pane._salient[1])).boundingRect())
+    return rect if seen.contains(rect) else None
+
+
+def _around(pane):
+    """From one corner to the other around the striking thing, else in the middle of the picture."""
+    rect, seen = _thing(pane), _picture(pane)
+    if rect is None:
+        return _slanted(seen)
+    far = max(14.0, 0.35 * max(rect.width(), rect.height()))
+    rect = rect.adjusted(-far, -far, far, far).intersected(seen)
+    return _part(rect, 0, 0), _part(rect, 1, 1)
+
+
+def _on(pane):
+    return _spot(_thing(pane)) or _spot(_picture(pane))
+
+
+def _frames(pane):
+    """The row of frames under a film."""
+    from PySide6 import QtCore
+    axis = pane.axis
+    left, wide = axis.inner()
+    return _in(axis, pane, QtCore.QRectF(left, axis.strip_top, wide, axis.strip_height)) if pane.model.count and axis.isVisibleTo(pane) else None
+
+
+def _film(pane):
+    if not pane.model.count or pane.model.error:
+        return None
+    return _in(pane.canvas, pane, pane.canvas.rooms()[-1][1])
+
+
+def _above(pane):
+    """The middle of the side "top" of the cube, while it is seen."""
+    from fullseye_view_cube import faces
+    cube = pane._cube
+    if not cube.isVisibleTo(pane) or (0, 0, 1) not in list(cube._seen()):
+        return None
+    return _spot(_in(cube, pane, cube._polygon(faces()[(0, 0, 1)]).boundingRect()))
+
+
 def _across(rect, y=0.5, x0=0.3, x1=0.7):
     return None if rect is None else (_part(rect, x0, y), _part(rect, x1, y))
 
@@ -95,11 +179,11 @@ def _spot(rect, x=0.5, y=0.5):
 
 #: (kind, what): the place in the pane now: one point = a ring, two = an arrow from the first to the second, ``None`` = not there now.
 PLACES = {
-    ("picture", "area"): lambda p: _slanted(_picture(p)),
-    ("picture", "line"): lambda p: _across(_picture(p), 0.35, 0.15, 0.8),
-    ("picture", "zoom"): lambda p: _spot(_picture(p)),
+    ("picture", "area"): _around,
+    ("picture", "line"): lambda p: _across(_picture(p), (lambda r, s: 0.4 if r is None else (r.center().y() - s.top()) / s.height())(_thing(p), _picture(p)), 0.12, 0.88),
+    ("picture", "zoom"): _on,
     ("picture", "whole"): lambda p: _spot(_picture(p), 0.6, 0.6),
-    ("picture", "point"): lambda p: _spot(_picture(p), 0.4, 0.4),
+    ("picture", "point"): _on,
     ("picture", "own"): lambda p: _spot(_inset(p)),
     ("picture", "move"): lambda p: _across(_inset(p), 0.25, 0.3, 0.8),
     ("picture", "shown"): lambda p: (lambda r: r and (_part(r, 0.35, 0.03), _part(r, 0.35, 0.4)))(_colours(p)),
@@ -115,12 +199,56 @@ PLACES = {
     ("features", "unrange"): lambda p: _spot(_bars(p), 0.4) if any(p.model.condition.span(k) is not None for k in p.model.columns) else None,
     ("features", "above"): lambda p: _spot(_row(p, True), 0.8),
     ("features", "region"): lambda p: _spot(_row(p), 0.35),
+    ("video", "frame at"): lambda p: _across(_frames(p), 0.5, 0.2, 0.6),
+    ("video", "loop"): lambda p: _across(_frames(p)),
+    ("video", "time"): lambda p: _spot(_frames(p)),
+    ("video", "all time"): lambda p: _spot(_frames(p)) if p.model.window is not None else None,
+    ("video", "area"): lambda p: _slanted(_film(p)),
+    ("video", "zoom"): lambda p: _spot(_film(p)),
+    ("video", "whole"): lambda p: _spot(_film(p), 0.6, 0.6),
+    ("3d", "turn"): lambda p: _across(_in(p, p), 0.45, 0.35, 0.65),
+    ("3d", "from above"): _above,
+    ("3d", "zoom"): lambda p: _spot(_in(p, p)),
+    ("3d", "shift"): lambda p: _across(_in(p, p), 0.45, 0.35, 0.65),
+    ("3d", "whole"): lambda p: _spot(_in(p, p), 0.2, 0.3),
 }
 
 
 def _look(pane):
     view = pane.view()
     return repr({k: view[k] for k in sorted(view) if k in ("mode", "zoom", "scale", "range", "x", "y", "axis", "zoomed")}) if isinstance(view, dict) else repr(view)
+
+
+#: what: the shadow of what happens, drawn beside the arrow: a rectangle that grows, a coloured part of a field, or a line with its small chart.
+SHADOWS = {"area": "box", "points": "box", "part": "band", "range": "band", "loop": "band", "line": "line"}
+FIELDS = {("chart", "part"): _drawing, ("features", "range"): _bars, ("video", "loop"): _frames}
+
+
+def keep_free(pane):
+    """Rectangles that the card should not cover: a chart with the numbers at its axes, the row of frames, the cube."""
+    kind = pane.kind
+    if kind in ("chart", "plot"):
+        rect = _drawing(pane)
+        return [rect.adjusted(-55, -6, 4, 42)] if rect is not None else []
+    if kind == "features":
+        rect = _bars(pane)
+        return [rect.adjusted(-6, -44, 6, 4)] if rect is not None else []
+    rect = _frames(pane) if kind == "video" else _thing(pane) if kind == "picture" else None
+    return [rect] if rect is not None else []
+
+
+def profile(pane, one, two):
+    """The real grey values along a line that is only shown, 0 to 1: nothing is measured or chosen."""
+    import numpy as np
+    from PySide6 import QtCore
+    canvas = pane.canvas
+    ends = [canvas.mapToScene(canvas.viewport().mapFrom(pane, QtCore.QPoint(int(x), int(y)))) for x, y in (one, two)]
+    array = canvas.picture.array
+    xs = np.clip(np.linspace(ends[0].x(), ends[1].x(), 90).astype(int), 0, array.shape[1] - 1)
+    ys = np.clip(np.linspace(ends[0].y(), ends[1].y(), 90).astype(int), 0, array.shape[0] - 1)
+    values = np.nan_to_num((array[ys, xs, :3].mean(1) if array.ndim == 3 else array[ys, xs]).astype(float))
+    low, high = values.min(), values.max()
+    return ((values - low) / (high - low) if high > low else values * 0 + 0.5).tolist()
 
 
 #: what: what changes when the person has done it. Without one here: ``_look``, how the content lies in the window.
@@ -138,17 +266,21 @@ SIGNS = {
     "move": lambda p: repr([i["at"] for i in p.insets.all]) if p.insets.all and "at" in p.insets.all[0] else repr([sorted(i.items(), key=str)[:3] for i in p.insets.all]),
     "shown": lambda p: repr(p.strip.how),
     "full": lambda p: repr(p.strip.how),
-    "line": lambda p: None,
+    "line": lambda p: p.canvas.arm,
+    "frame at": lambda p: p.model.n,
+    "loop": lambda p: repr(p.model.loop),
+    "time": lambda p: repr(p.model.window),
+    "all time": lambda p: repr(p.model.window),
 }
 
 
 def steps(pane):
-    """``[(what, title, how)]`` of what this window can show now, in the order of the list."""
+    """``[(what, title, sentence, short way)]`` of what this window can show now, in the order of the list."""
     if pane is None or getattr(pane, "detail", None) is not None or getattr(getattr(pane, "layer", None), "within", False):
         return []                                                # a small window fills this one: other things are seen
     kind, insets, strip = pane.kind, getattr(pane, "insets", None), getattr(pane, "strip", None)
     table = guide.table(kind, getattr(pane, "lined", False), bool(insets is not None and insets.seen), _colours(pane) is not None if strip is not None else False)
-    return [(what, guide.word(what), guide.way(how, place)) for what, how, place, _a in table if place_of(pane, what) is not None]
+    return [(what, guide.word(what), guide.sentence(kind, what, how, place), guide.way(how)) for what, how, place, _a in table if place_of(pane, what) is not None]
 
 
 def place_of(pane, what):
@@ -190,6 +322,7 @@ def tour_class(QtWidgets, QtGui, QtCore):
                 return
             p.setOpacity(0.35 if tour.trying else 1.0)
             one = place[0]
+            self.shadow(p, one, one + (place[-1] - one) * max(0.12, self.phase))
             if len(place) == 1:
                 for colour, wide in ((WHITE, 8), (ORANGE, 4.5)):
                     p.setPen(QtGui.QPen(QtGui.QColor(colour), wide))
@@ -212,18 +345,38 @@ def tour_class(QtWidgets, QtGui, QtCore):
             font.setBold(True)
             font.setPixelSize(15)
             p.setFont(font)
-            size = p.fontMetrics().size(0, tour.short).toSizeF() + QtCore.QSizeF(18, 8)
-            middle = one if len(place) == 1 else (place[0] + place[1]) / 2
-            x, y = middle.x() - size.width() / 2, max(o.y() for o in place) + 24
-            if y + size.height() > self.height() - 4:
-                y = min(o.y() for o in place) - 24 - size.height()
-            label = QtCore.QRectF(min(max(4.0, x), self.width() - size.width() - 4), y, size.width(), size.height())
+            label = tour.label
             p.setPen(QtGui.QPen(QtGui.QColor(WHITE), 2))
             p.setBrush(QtGui.QColor(ORANGE))
             p.drawRoundedRect(label, 6, 6)
             p.setPen(QtGui.QColor("#1a1000"))
             p.drawText(label, int(Qt.AlignmentFlag.AlignCenter), tour.short)
-            self.label = label
+
+        def shadow(self, p, one, tip):
+            """A faint drawing of what would happen. The content itself stays as it is."""
+            tour = self.tour
+            sort, pen = SHADOWS.get(tour.steps[tour.at][0]), QtGui.QPen(QtGui.QColor(255, 122, 0, 230), 1.6)
+            if tour.trying or sort is None or len(tour.place) < 2:
+                return
+            p.setPen(pen)
+            p.setBrush(QtGui.QColor(255, 150, 50, 70))
+            if sort == "box":
+                p.drawRect(QtCore.QRectF(one, tip).normalized())
+            elif sort == "band" and tour.field is not None:
+                band = QtCore.QRectF(QtCore.QPointF(one.x(), tour.field.top()), QtCore.QPointF(tip.x(), tour.field.bottom())).normalized()
+                p.fillRect(band, QtGui.QColor(255, 150, 50, 90))
+                p.drawLine(band.topLeft(), band.bottomLeft())
+                p.drawLine(band.topRight(), band.bottomRight())
+            elif sort == "line" and tour.curve:
+                box = tour.chart
+                p.setPen(QtGui.QPen(QtGui.QColor(255, 255, 255, 170), 1))
+                p.setBrush(QtGui.QColor(20, 24, 30, 225))
+                p.drawRoundedRect(box, 5, 5)
+                box = box.adjusted(8, 8, -8, -8)
+                seen = tour.curve[:max(2, round(len(tour.curve) * self.phase))]
+                p.setPen(QtGui.QPen(QtGui.QColor(ORANGE), 1.8))
+                p.setBrush(Qt.BrushStyle.NoBrush)
+                p.drawPolyline(QtGui.QPolygonF([QtCore.QPointF(box.left() + box.width() * i / (len(tour.curve) - 1), box.bottom() - box.height() * v) for i, v in enumerate(seen)]))
 
     class Tour(QtWidgets.QFrame):
         """The card with the words and the buttons; it owns the drawing."""
@@ -233,6 +386,7 @@ def tour_class(QtWidgets, QtGui, QtCore):
             self.body = window.centralWidget()
             super().__init__(self.body)
             self.host, self.trying, self.small, self.place, self.short, self.done = window, False, False, None, "", set()
+            self.label, self.chart, self.field, self.curve = QtCore.QRectF(), QtCore.QRectF(), None, []
             self.drawing = Drawing(self)
             self.setObjectName("tour")
             self.setStyleSheet(studio_theme.fill("#tour {{ background: {chrome}; border: 2px solid @; border-radius: 8px; }} #tour QLabel {{ background: transparent; color: {text}; }}"
@@ -283,11 +437,10 @@ def tour_class(QtWidgets, QtGui, QtCore):
             self.timer.start()
 
         def show_step(self):
-            what, title, how = self.steps[self.at]
+            what, title, how, self.short = self.steps[self.at]
             self.trying, self.before = False, None
             self.title.setText(title)
             self.how.setText(how)
-            self.short = how.split("(")[0].strip()
             self.count.setText("%d / %d%s" % (self.at + 1, len(self.steps), "  ✓" if what in self.done else ""))
             self.buttons["before"].setEnabled(self.at > 0)
             self.buttons["after"].setEnabled(self.at < len(self.steps) - 1)
@@ -309,12 +462,39 @@ def tour_class(QtWidgets, QtGui, QtCore):
             self.setFixedWidth(wide)
             high = max(self.layout().heightForWidth(wide), self.layout().minimumSize().height())
             self.setFixedHeight(min(high, self.body.height() - 8))
-            room, points = self.body.rect(), self.place or []
-            spots = [QtCore.QRect(x, y, wide, self.height()) for y in (room.height() - self.height() - 8, 38) for x in ((room.width() - wide) // 2, 8, room.width() - wide - 8)]
-            near = QtGui.QPolygonF(points).boundingRect().adjusted(-60, -26, 60, 60) if points else QtCore.QRectF()
-            best = min(spots, key=lambda s: (lambda o: o.width() * o.height())(QtCore.QRectF(s).intersected(near)))
-            self.move(best.topLeft())
+            what, points, shift = self.steps[self.at][0], self.place or [], QtCore.QPointF(corner)
+            find = FIELDS.get((pane.kind, what))
+            field = find(pane) if find and points else None
+            self.field = field.translated(shift) if field is not None else None
+            free = [r.translated(shift) for r in keep_free(pane)]
+            self.curve = profile(pane, *found) if SHADOWS.get(what) == "line" and points else []
+            near = QtGui.QPolygonF(points).boundingRect().adjusted(-22, -22, 22, 22) if points else QtCore.QRectF()
+            self.label = self.beside(near)
+            self.chart = QtCore.QRectF(near.center().x() - 95, near.top() - 82, 190, 76) if near.top() > 120 else QtCore.QRectF(near.center().x() - 95, self.label.bottom() + 6, 190, 76)
+            self.move(self.spot_for_card([(near, 12), (self.label, 12), (self.chart if self.curve else QtCore.QRectF(), 12), *((r, 3) for r in free)]))
             self.drawing.update()
+
+        def beside(self, near):
+            """The place of the short word: below what is pointed at, else above it."""
+            font = QtGui.QFont(self.font())
+            font.setBold(True)
+            font.setPixelSize(15)
+            size = QtGui.QFontMetrics(font).size(0, self.short)
+            wide, high = size.width() + 20, size.height() + 8
+            y = near.bottom() + 2 if near.bottom() + 2 + high < self.body.height() - 4 else near.top() - 2 - high
+            return QtCore.QRectF(min(max(4.0, near.center().x() - wide / 2), self.body.width() - wide - 4), y, wide, high)
+
+        def spot_for_card(self, avoid):
+            """Below, above or at a side: where the card covers least of what is pointed at, of a chart and of the numbers at its axes."""
+            room, wide, high = self.body.rect(), self.width(), self.height()
+            top = self.host.stage.mapTo(self.body, self.host.pane.pos()).y() + 4
+            spots = [(x, y) for y in dict.fromkeys((room.height() - high - 4, top, (top + room.height() - high) // 2, top + 40, room.height() - high - 44))
+                     for x in ((room.width() - wide) // 2, 6, room.width() - wide - 6)]
+
+            def bad(spot):
+                card = QtCore.QRectF(*spot, wide, high)
+                return sum(weight * o.width() * o.height() for rect, weight in avoid for o in [card.intersected(rect)] if not o.isEmpty())
+            return QtCore.QPoint(*min(spots, key=bad))
 
         def tick(self):
             phase = 1.0 if self.still else min(1.0, (self.clock.elapsed() % CYCLE) / (CYCLE * 0.65))

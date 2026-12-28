@@ -1917,11 +1917,19 @@ def serve(endpoint):
                 self.tour = tours.tour_class(QtWidgets, QtGui, QtCore)(self, what)
                 self.tour.gone.connect(lambda: setattr(self, "tour", None))
 
+        def showing(self, what):
+            """An action that shows this one thing in the window."""
+            action = QtGui.QAction(self.help)
+            action.triggered.connect(lambda: self.show_tour(what))
+            return action
+
         def guide_entries(self):
             """``[(group, what, how, action or None)]``: the mouse first, then every action of the window with its key."""
             pane, own = self.pane, getattr(self.pane, "actions_by_name", {})
             insets, strip = getattr(pane, "insets", None), getattr(pane, "strip", None) if pane.kind == "picture" else None
-            done = [(guide.word("mouse"), what, how, own.get(name)) for what, how, name in guide.rows(
+            shown = {s[1]: s[0] for s in tours.steps(pane)} if not self.tidy else {}
+            done = [(guide.word("mouse"), what, how + ("   ▶ " + guide.word("show me") if what in shown else ""), self.showing(shown[what]) if what in shown else own.get(name))
+                    for what, how, name in guide.rows(
                 "" if getattr(pane, "detail", None) is not None or getattr(getattr(pane, "layer", None), "within", False) else pane.kind, getattr(pane, "lined", False), bool(insets is not None and insets.all), strip is not None and strip.isVisibleTo(pane))]
             sides = {id(a) for part in ("buttons", "list", "cube") for a in (self.row_actions(part) if part != "cube" or hasattr(pane, "set_cube") else ())}
             last = []                                            # where the buttons stand: seldom, so at the end
