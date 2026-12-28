@@ -131,6 +131,8 @@ def pack(value, kind=None, sort=None, labels=False, append=False, title="", **vi
         first = np.ascontiguousarray(source, source.dtype.newbyteorder("<"))
     else:
         source.update({k: v for k, v in timing.items() if v is not None})
+        if source["sort"] == "video" and src._guarded():         # the process with the windows opens the file again, by the same rule
+            source["strict"] = True
         reader = src.open_source(source, index=False)
         kind = reader.kind
         try:
