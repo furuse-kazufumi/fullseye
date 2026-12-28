@@ -1,6 +1,7 @@
 """FIXBH4 CLI/I/O/search regressions / CLI・入出力・検索の回帰試験。"""
 from __future__ import annotations
 
+import json
 import hashlib
 import io
 import os
@@ -127,9 +128,13 @@ def test_contour_writer_rejects_shapes_the_reader_cannot_accept(shape):
 
 
 @pytest.mark.parametrize("bad", [float("nan"), float("inf"), -float("inf")])
-def test_table_json_rejects_nonfinite_values_at_every_depth(bad):
-    with pytest.raises(ValueError, match="non-finite"):
-        jsonio.to_jsonable({"nested": [np.array([1.0, bad])]}, "table")
+def test_table_json_keeps_nonfinite_values_at_every_depth(bad):
+    # 1.3.9: a table with NaN or infinity can be saved; the text is still strict JSON and the values come back
+    text = jsonio.to_json({"nested": [np.array([1.0, bad])]}, "table")
+    json.loads(text, parse_constant=lambda name: pytest.fail("not strict JSON: " + name))
+    kept, sort = jsonio.from_json(text)
+    assert sort == "table"
+    np.testing.assert_array_equal(kept["nested"][0], [1.0, bad])
     env = jsonio.to_jsonable({"nested": [np.array([1.0, 2.5])]}, "table")
     back, sort = jsonio.from_jsonable(env)
     assert sort == "table" and back == {"nested": [[1.0, 2.5]]}
