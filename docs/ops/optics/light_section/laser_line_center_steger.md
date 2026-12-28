@@ -59,6 +59,8 @@ peak row to be within ``ceil(2·sigma)`` of the top or bottom, the column-smooth
 fallen to at most 90% of its inward neighbour's peak, and a positive raw peak in the adjacent
 dark column. Dark columns beyond such exits may support the derivative kernel. Only lit columns
 can yield centres, and centres whose kernel overlaps any other dark run are invalid.
+限界: 強い雑音の中の急な線では、線から外れた点が有効のまま残ることがある。
+Limit: with strong noise, centres away from a steep line can remain valid.
 
 ## ファミリ共通の入力契約(fail-closed)
 
