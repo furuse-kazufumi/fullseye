@@ -1567,45 +1567,50 @@ def _link_chains(mask, min_len=3):
 
     返り値: (N, 2) float64 (行, 列) の list。点が ``min_len`` 未満の輪郭は捨てる。
     """
-    H, W = mask.shape
-    on = set(zip(*[a.tolist() for a in np.nonzero(mask)]))
-    if not on:
+    _, width = mask.shape
+    rows, cols = np.nonzero(mask)
+    if not len(rows):
         return []
-
-    def nbrs(p):
-        y, x = p
-        for dy, dx in _N4 + _ND:                 # 4 近傍を先に(角の画素を取り残さない)
-            q = (y + dy, x + dx)
-            if q in on:
-                yield q
-
-    deg = {p: sum(1 for _ in nbrs(p)) for p in on}
-    starts = sorted(p for p in on if deg[p] <= 1) + sorted(p for p in on if deg[p] > 1)
-    seen = set()
+    # 行の間に空きを入れて端の回り込みを防ぐ。 / Gaps between rows prevent wraparound.
+    stride = width + 2
+    offsets = tuple(dy * stride + dx for dy, dx in _N4 + _ND)
+    raster = (rows * stride + cols).tolist()
+    remaining = set(raster)
+    ends, middle = [], []
+    for p in raster:
+        degree = 0
+        for offset in offsets:
+            if p + offset in remaining:
+                degree += 1
+                if degree == 2:
+                    break
+        (ends if degree <= 1 else middle).append(p)
 
     def walk(p):
         out = []
-        cur = p
         while True:
-            nxt = next((q for q in nbrs(cur) if q not in seen), None)
-            if nxt is None:
+            for offset in offsets:
+                q = p + offset
+                if q in remaining:
+                    remaining.remove(q)
+                    out.append(q)
+                    p = q
+                    break
+            else:
                 return out
-            seen.add(nxt)
-            out.append(nxt)
-            cur = nxt
 
     chains = []
-    for s in starts:
-        if s in seen:
+    for s in ends + middle:
+        if s not in remaining:
             continue
-        seen.add(s)
+        remaining.remove(s)
         fwd = walk(s)
         bwd = walk(s)
         pts = bwd[::-1] + [s] + fwd
-        if len(pts) >= 4 and not bwd and max(abs(pts[-1][0] - s[0]), abs(pts[-1][1] - s[1])) <= 1:
+        if len(pts) >= 4 and not bwd and pts[-1] - s in offsets:
             pts.append(s)                        # 閉曲線: 始点で閉じる
         if len(pts) >= min_len:
-            chains.append(np.asarray(pts, np.float64))
+            chains.append(np.column_stack(np.divmod(pts, stride)).astype(np.float64))
     return chains
 
 

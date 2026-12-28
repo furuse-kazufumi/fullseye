@@ -20,6 +20,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `find_ncc_model` keeps raster-ordered ties while sorting only the sparse set of eligible scores. When requesting up to six matches, single-thread CPU time fell from 63 to 55 ms at 640×480 and from 1,422 to 797 ms at 2448×2048 on seeded textured images. On a large half-flat scene it fell from 23,859 to 1,141 ms by skipping recomputation of exactly constant windows.
 - `measure_pos` checks the full image with a reusable Boolean buffer. On the 2448×2048 rectangle grid, single-thread CPU time fell from 13,078 to 8,469 ms. The 640×480 grid took 19 ms in both runs.
 - `sg_kmeans_intensity` assigns pixels at verified binary64 boundaries while retaining the original centroid reductions. Single-thread CPU time fell from 156 to 29 ms at 640×480 and from 3,234 to 969 ms at 2448×2048 on seeded intensity bands.
+- `edges_sub_pix` links points using raster indices and retains contour order. Single-thread CPU time fell from 70 to 43 ms at 640×480 and from 2,031 to 922 ms at 2448×2048 on seeded arrays of small high-contrast targets.
 
 ## 1.3.10
 
