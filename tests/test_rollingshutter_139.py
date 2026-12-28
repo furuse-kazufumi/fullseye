@@ -81,3 +81,47 @@ def test_a_line_time_error_is_told_where_a_vibration_turns_round(f, a, e):
         true = a * np.abs(np.sin(w * (1 + sign * e)) - np.sin(w))
         assert np.all(out["position_error_px"] >= true - 1e-9)
     assert out["position_error_px"].max() < 1.05 * 2 * a
+
+
+@pytest.mark.parametrize("v, lt, left, right, side", [(5000.0, 1e-4, 95, 117, 1), (-4200.0, 1e-4, 9, 40, -1),
+                                                     (6500.0, 8e-5, 88, 120, 1)])
+def test_a_part_cut_by_the_border_is_not_taken_for_background(v, lt, left, right, side):
+    r, c = np.mgrid[0:121, 0:128].astype(float)
+    dx = (r - 60) * lt * v
+    rows = (85 <= r) & (r <= 111)
+    part = rows & (left <= c) & (c <= right)
+    on = rows & (left <= c - dx) & (c - dx <= right)
+    assert on[:, -1 if side > 0 else 0].any()
+    out = R.rs_correct(np.where(on, 180.0, 20.0), _T(0.0, v), lt, moving=on)
+    good = out["flags"] == 0
+    seen = part & (c + dx >= 0) & (c + dx <= 127)
+    inner = rows & (left < c) & (c < right)                      # the rim of one pixel is mixed when read
+    assert not np.any(inner & good & (out["image"] == 20.0))
+    assert np.mean(out["image"][seen & good] == 180.0) > 0.9 and good[seen].mean() > 0.95
+    assert good[:80].all() and good[:, 27:80][~on[:, 27:80] & ~part[:, 27:80]].all()     # the background is kept
+
+
+@pytest.mark.parametrize("near, far, v", [(1.0, 2.0, -2500.0), (1.0, 4.0, 1500.0)])
+def test_a_gap_behind_a_depth_step_is_not_filled(near, far, v):
+    # the row's two layers move by whole pixels; where neither lands nothing was seen, where both do the near one hides
+    r, c = np.mgrid[0:101, 0:101].astype(float)
+    z = np.where(c < 50, near, far)
+    got = R.rs_distort(c + 1000, _T(0.0, v), 1e-4, reference_row=40, depth=z, depth_ref=1.0)[80]
+    want = np.full(101, np.nan)
+    for lo, hi, d in ((50, 100, v * 40e-4 / far), (0, 49, v * 40e-4 / near)):
+        for x in range(lo, hi + 1):
+            if 0 <= x + d <= 100 and float(x + d).is_integer():
+                want[int(x + d)] = x + 1000
+    whole = np.isfinite(want) | (np.arange(101) >= 0) if float(v * 40e-4 / far).is_integer() else np.arange(101) < 40
+    assert np.array_equal(np.isnan(got[whole]), np.isnan(want[whole]))
+    assert np.allclose(got[whole], want[whole], equal_nan=True, atol=1e-6)
+
+
+def test_a_sloping_scene_has_no_gaps():
+    r, c = np.mgrid[0:60, 0:80].astype(float)
+    z = 1.0 + 0.01 * c
+    got = R.rs_distort(c, _T(0.0, 2000.0), 1e-4, depth=z, depth_ref=1.0)
+    x = got[50]
+    assert np.isfinite(x[10:70]).all()
+    ok = np.isfinite(x)
+    assert np.allclose(x[ok] + 2000.0 * (50 - 29.5) * 1e-4 / (1 + 0.01 * x[ok]), np.arange(80.0)[ok], atol=1e-3)

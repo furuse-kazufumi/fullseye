@@ -376,6 +376,7 @@ def rs_distort(image, motion, line_time_s, *, reference_row=None, depth=None, de
     *image* is the scene taken all at once at t = 0. Returns (H, W[, C]), NaN where nothing was seen. Row r is read at ``(r - reference_row) * line_time_s`` (default reference: the middle row); with *depth*
     the translation and vibration of a point scale with ``depth_ref / depth`` (a camera moving past the scene;
     default ``depth_ref``: the median depth), the depth being that of the picture taken all at once.
+    Near points hide far ones, and a gap that opens beside them is NaN.
     *read_from*: ``"top"`` or ``"bottom"``, the row read first (``"bottom"``: a camera mounted upside down whose
     picture was turned back)."""
     op = "rs_distort"
@@ -386,12 +387,73 @@ def rs_distort(image, motion, line_time_s, *, reference_row=None, depth=None, de
     if np.isscalar(scale):
         pr, pc = _undo(ms, t, rr, cc, scale)                               # the time of a row is known: exact
         return _sample(x, *np.broadcast_arrays(pr, pc))[0]
-    pr, pc = rr, cc
-    for _ in range(_MAX_PASSES):
-        sc = _sample(scale, *np.broadcast_arrays(pr, pc))[0]
-        dr, dc = _disp(ms, t, pr, pc, np.where(np.isfinite(sc), sc, 1.0))
-        pr, pc = rr - dr, cc - dc
+    pr, pc, found = _scene_point(ms, t, rr, cc, scale)
     out, _ = _sample(x, pr, pc)
+    return np.where(found[..., None] if x.ndim == 3 else found, out, np.nan)
+
+
+def _scene_point(ms, t, rr, cc, scale):
+    """The point of a scene with depth that is seen at (rr, cc) at time t -> (row, col, found).
+
+    Tried from up to 9 depths. A point counts when, moved by the motion at its own depth, it lands where it is seen;
+    of several the nearest hides the others, and where there is none a gap opened behind a nearer part."""
+    H, W = scale.shape
+    sr, sc = _disp([m for m in ms if m["kind"] != "rotation"], t, 0.0, 0.0, 1.0)
+    reach = np.hypot(sr, sc)                                               # px of motion per unit of scale
+
+    def look(r, c):
+        """The scale at a point: interpolated on a slope, that of the nearest pixel at a step (more than 1 px of
+        motion between neighbours), so that no depth in between is made up."""
+        inside = (r >= -0.5) & (r <= H - 0.5) & (c >= -0.5) & (c <= W - 0.5)
+        r, c = np.clip(np.where(inside, r, 0.0), 0, H - 1), np.clip(np.where(inside, c, 0.0), 0, W - 1)
+        r0, c0 = np.minimum(r.astype(np.int64), H - 2), np.minimum(c.astype(np.int64), W - 2)
+        four = np.stack([scale[r0, c0], scale[r0, c0 + 1], scale[r0 + 1, c0], scale[r0 + 1, c0 + 1]])
+        a, b = r - r0, c - c0
+        flat = (four[0] * (1 - b) + four[1] * b) * (1 - a) + (four[2] * (1 - b) + four[3] * b) * a
+        near = scale[np.rint(r).astype(np.int64), np.rint(c).astype(np.int64)]
+        return np.where(np.ptp(four, axis=0) * reach > 1.0, near, flat), inside
+
+    depths = np.unique(scale)
+    if len(depths) > 9:
+        depths = np.linspace(depths[0], depths[-1], 9)
+    best = np.zeros((H, W))
+    row, col = np.full((H, W), np.nan), np.full((H, W), np.nan)
+    for start in depths:
+        s = np.full((H, W), float(start))
+        for _ in range(_MAX_PASSES):
+            r, c = _undo(ms, t, rr, cc, s)
+            new, inside = look(r, c)
+            step = np.abs(new - s) * reach
+            s = new
+            if float(np.max(step)) < 1e-9:
+                break
+        good = inside & (step < 1e-3) & (s > best)
+        best, row, col = np.where(good, s, best), np.where(good, r, row), np.where(good, c, col)
+    return row, col, best > 0
+
+
+def _may_have_left(moving, r, c, dr, dc):
+    """Pixels whose place in the picture as read (r, c) is outside the frame, on a side where the part may have gone
+    out: whether the part or the background belongs there is not known.
+
+    That is so where the part touches the border at that place, and beyond it, where the motion is larger than where
+    it touches and nothing of the part is left to see (it may have left altogether)."""
+    H, W = moving.shape
+    out = np.zeros((H, W), bool)
+    r, dr, dc = np.where(np.isfinite(r), r, 0.0), np.where(np.isfinite(dr), dr, 0.0), np.where(np.isfinite(dc), dc, 0.0)
+    row = np.clip(np.rint(r), 0, H - 1).astype(np.int64)
+    col = np.clip(np.rint(np.where(np.isfinite(c), c, 0.0)), 0, W - 1).astype(np.int64)
+    for off, edge, along, size, empty in (
+            (c < 0, moving[:, 0], row, -dc, ~moving.any(1)), (c > W - 1, moving[:, -1], row, dc, ~moving.any(1)),
+            (r < 0, moving[0], col, -dr, ~moving.any(0)), (r > H - 1, moving[-1], col, dr, ~moving.any(0))):
+        if not (edge.any() and off.any()):
+            continue
+        wide = edge.copy()                                                 # one pixel more, for rounding
+        wide[1:] |= edge[:-1]
+        wide[:-1] |= edge[1:]
+        touching = off & wide[along]
+        most = float(size[touching].max()) if touching.any() else 0.0
+        out |= touching | (off & empty[along] & (size >= most))
     return out
 
 
@@ -406,7 +468,7 @@ def rs_correct(image, motion, line_time_s, *, reference_row=None, depth=None, de
     picture was turned back). A sensor turned by 90 degrees reads columns: turn the picture first.
     *moving* (optional, bool (H, W), the picture's own pixels): True on what moves, for a part passing in front of
     a background that stands still. The part is moved back, the rest stays where it is, and what the part hid is
-    ``flags`` 1. Without it everything is moved alike, and a background that stood still comes out sheared.
+    ``flags`` 1, as is a place where a part that touches the border of the picture may belong but was outside. Without it everything is moved alike, and a background that stood still comes out sheared.
     A wrong speed or a wrong line time cannot be seen in one picture, so the result always says what it would
     cost: ``error_per_percent_px`` has the largest shift left by 1 % of error in the motion (speed, turn rate,
     amplitude) and by 1 % in the line time. Give the uncertainties as shares (``motion_error=0.05`` is 5 %,
@@ -475,7 +537,8 @@ def rs_correct(image, motion, line_time_s, *, reference_row=None, depth=None, de
         r1 = np.clip(np.rint(pr + dr), 0, H - 1).astype(np.int64)
         c1 = np.clip(np.rint(pc + dc), 0, W - 1).astype(np.int64)
         still = ~(moving[r1, c1] & ~bad)
-        still_seen = ~moving & np.isfinite(x if x.ndim == 2 else x.sum(2))
+        hidden = _may_have_left(moving, r, np.broadcast_to(pc + dc, (H, W)), dr, dc)
+        still_seen = ~moving & ~hidden & np.isfinite(x if x.ndim == 2 else x.sum(2))
         out = np.where(still[..., None] if x.ndim == 3 else still, x, out)
         bad = np.where(still, ~still_seen, bad)
         rows = np.broadcast_to(np.arange(H, dtype=np.float64)[:, None], (H, W))
