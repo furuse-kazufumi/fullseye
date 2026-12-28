@@ -452,8 +452,18 @@ def laser_line_center_steger(image, sigma=1.5, min_peak_rel=0.1, max_iter=3):
     first fix that looked at the estimated normal still let a 45° line through with 0.88 px (the
     border had turned its normal from 0.71 to 0.43). A horizontal line therefore loses its first and
     last ``3·sigma`` columns too; render or crop a margin when every column is needed.
-    列ピークが下限に届かない暗帯を微分核がまたぐときも無効。
-    Centres whose derivative kernel overlaps a below-threshold column are invalid.
+    暗列がある場合は列内だけで平滑化し、同じピーク下限で暗帯を判定する。暗帯に接する明列すべてで、
+    2 次元平滑化のピーク行が上下端から ``ceil(2·sigma)`` 以内にあり、列内平滑化のピークが
+    明側の隣列の 90% 以下まで下がり、暗側の隣列に正のピークがあれば、光条の退出とみなす。
+    退出先の暗列は微分核に含められるが、中心を返すのは明列だけ。他の暗帯をまたぐ中心は無効。
+    When raw peaks flag a dark column, smooth along rows within each column and apply the same
+    peak threshold to find dark runs. At each lit edge of a run, an exit requires the 2-D smoothed
+    peak row to be within ``ceil(2·sigma)`` of the top or bottom, the column-smoothed peak to have
+    fallen to at most 90% of its inward neighbour's peak, and a positive raw peak in the adjacent
+    dark column. Dark columns beyond such exits may support the derivative kernel. Only lit columns
+    can yield centres, and centres whose kernel overlaps any other dark run are invalid.
+    限界: 強い雑音の中の急な線では、線から外れた点が有効のまま残ることがある。
+    Limit: with strong noise, centres away from a steep line can remain valid.
     """
     op = "laser_line_center_steger"
     img = _image(image, op)
@@ -472,16 +482,37 @@ def laser_line_center_steger(image, sigma=1.5, min_peak_rel=0.1, max_iter=3):
     rxy = ndimage.gaussian_filter(img, s, order=(1, 1), mode="nearest")
     cols = np.arange(nx)
     r = np.argmax(g, axis=0)
-    peak = img[np.argmax(img, axis=0), cols]
-    valid = peak > mp * gmax
+    peak = img.max(axis=0)
+    threshold = mp * gmax
+    valid = peak > threshold
     supported = valid.copy()
-    dark = cols[~valid]
+    missing = ~valid
+    if missing.any() and valid.any():
+        # ★列内平滑化で暗帯を分断する雑音点を抑え、上下端へのピークの減衰で途切れと退出を区別する。
+        # Suppress noise spikes within columns and use taper toward the border to distinguish exits from cutoffs.
+        smooth_peak = ndimage.gaussian_filter1d(img, s, axis=0, mode="nearest").max(axis=0)
+        lit = smooth_peak > threshold
+        missing = ~lit
+        supported &= lit
+        # 上下端へ向かって光が弱まる場合だけ、暗帯を光条の退出先とする。
+        # A dark run can support derivatives only where its lit edges taper toward a row border.
+        exit_margin = int(np.ceil(2 * s))
+        at_border = (r <= exit_margin) | (r >= ny - 1 - exit_margin)
+        exits_right = at_border & np.r_[False, smooth_peak[1:] <= 0.9 * smooth_peak[:-1]]
+        exits_left = at_border & np.r_[smooth_peak[:-1] <= 0.9 * smooth_peak[1:], False]
+        boundaries = np.flatnonzero(np.diff(np.r_[True, lit, True]))
+        for start, stop in boundaries.reshape(-1, 2):
+            left_exit = start == 0 or (exits_right[start - 1] and peak[start] > 0)
+            right_exit = stop == nx or (exits_left[stop] and peak[stop - 1] > 0)
+            if left_exit and right_exit:
+                missing[start:stop] = False
+    dark = cols[missing]
     if dark.size:
         # 微分核が暗帯にかからない列を選ぶ。 / Mark columns with complete derivative support.
         radius = int(4 * s + 0.5)
         bounds = np.r_[-np.inf, dark, np.inf]
         right = np.searchsorted(bounds, cols)
-        supported = np.minimum(cols - bounds[right - 1], bounds[right] - cols) > radius
+        supported &= np.minimum(cols - bounds[right - 1], bounds[right] - cols) > radius
     best_supported = supported.copy()
     c = cols.copy()
     best = np.full(nx, np.inf)                       # これまでで最小の |t n|∞(負の固有値のときだけ)
@@ -514,8 +545,7 @@ def laser_line_center_steger(image, sigma=1.5, min_peak_rel=0.1, max_iter=3):
         px[newly] = c[newly] + dx[newly]
         lam_out[newly] = lam[newly]
         nxo[newly], nyo[newly] = vx[newly], vy[newly]
-        if dark.size:
-            best_supported[newly] = supported[c[newly]]
+        best_supported[newly] = supported[c[newly]]
         done = best <= 0.5
         if done.all():
             break

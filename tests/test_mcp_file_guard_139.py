@@ -198,3 +198,111 @@ def test_picture_paths_are_read_as_before(cat, store, places, name):
 @pytest.mark.parametrize("name", ["", "NUL", "nothere.png", "../outside/q.png"])
 def test_picture_refusals_stay_refusals(cat, store, name):
     assert not _ask(cat, store, "load_image", path=name)[0]
+
+
+# -- names that reach a window: tables, graphs, texts, options of the kinds -------------- #
+@pytest.fixture
+def window(monkeypatch):
+    """The viewer without a window: what it would get / 窓を出さず、窓に届く物だけを控える。"""
+    import fullseye_view
+    sent = []
+
+    def request(message, *args, **options):
+        sent.append(message)
+        raise fullseye_view.ViewError("no window in this test")
+    monkeypatch.setattr(fullseye_view, "request", request)
+    monkeypatch.setattr(fullseye_view, "why_not", lambda: "")
+    monkeypatch.setattr(fullseye_view, "_owner", lambda: {})
+    monkeypatch.setattr(server, "_myself", lambda: {})
+    return sent
+
+
+@pytest.fixture
+def seen(monkeypatch):
+    """Every look at a file outside of the root / 根の外のファイルを見に行った記録。"""
+    looks = []
+    for module, name in ((os.path, "isfile"), (os.path, "isdir"), (os.path, "getsize"), (os, "stat"), (builtins, "open")):
+        def spy(path, *args, _real=getattr(module, name), **kwargs):
+            if "outside" in str(path):
+                looks.append(str(path))
+            return _real(path, *args, **kwargs)
+        monkeypatch.setattr(module, name, spy)
+    return looks
+
+
+#: Where a name can stand, with its file at the place of ``name`` / 名前を書ける所の一覧。
+NAMED = {
+    "table": (".csv", lambda n: {"table": n}),
+    "table rows": (".csv", lambda n: {"table": {"rows": n}}),
+    "table deeper": (".csv", lambda n: {"table": {"rows": {"data": n}}}),
+    "graph": (".csv", lambda n: {"graph": n}),
+    "graph from json": (".json", lambda n: {"graph": n}),
+    "graph y": (".csv", lambda n: {"graph": {"y": n}}),
+    "graph series": (".csv", lambda n: {"graph": {"series": n, "x": "a"}}),
+    "graph values": (".csv", lambda n: {"graph": {"values": n}}),
+    "graph counts": (".csv", lambda n: {"graph": {"counts": n}}),
+    "text": (".md", lambda n: {"text": n}),
+}
+OPTIONS = ("image", "images", "colors", "compare", "source_image", "glass", "regions")
+NAMED.update({"option " + key: (".png", lambda n, key=key: {"path": "p.png", "options": {key: n}}) for key in OPTIONS})
+NAMED.update({"option %s in a list" % key: (".png", lambda n, key=key: {"path": "p.png", "options": {key: [n]}}) for key in OPTIONS})
+
+
+def _fill(folder, name="p"):
+    from PIL import Image
+    folder.mkdir(exist_ok=True)
+    Image.fromarray(np.eye(16, dtype=np.uint8) * 200).save(folder / "p.png")
+    (folder / (name + ".csv")).write_text("a,b\n1,2\n3,4\n5,7\n", "utf-8")
+    (folder / (name + ".json")).write_text("[1, 2, 3]", "utf-8")
+    (folder / (name + ".md")).write_text("# words", "utf-8")
+
+
+def test_the_list_of_file_options_is_complete():
+    import fullseye_view_kinds
+    assert set(OPTIONS) == fullseye_view_kinds.FILE_OPTIONS
+
+
+@pytest.mark.parametrize("spelling", ["%s", '"%s"', '%s"', "%s.", " %s "])
+@pytest.mark.parametrize("folder", ["", "with space"])
+@pytest.mark.parametrize("way", sorted(NAMED))
+def test_no_way_to_a_window_looks_at_a_file_outside(cat, store, places, window, seen, way, folder, spelling):
+    root, outside = places
+    _fill(root)
+    _fill(outside / folder)
+    ending, arguments = NAMED[way]
+    asked = arguments(spelling % (str(outside / folder).replace(os.sep, "/") + "/p" + ending))
+    seen.clear()
+    ok, answer = _ask(cat, store, "show", **asked)
+    # a space or a quote before a full name makes it a name under the root / 前に字があれば根の中の名前になる
+    assert [p for p in seen if not p.startswith(str(root))] == []
+    if way in ("table rows", "table deeper") and window:                  # {"rows": a word}: a table of that word, no file
+        assert "name, value" in str(answer)
+    elif way == "text" and spelling == "%s." and os.name != "nt":         # only Windows drops a dot at the end: here these are words
+        assert window
+    else:
+        assert not ok and not window, answer
+
+
+@pytest.mark.parametrize("spelling", ["%s", '"%s"', " %s "])
+@pytest.mark.parametrize("name", ["p", "sub dir/two words", "ABS/sub dir/two words"])
+@pytest.mark.parametrize("way", sorted(w for w in NAMED if not w.startswith("option ")))
+def test_a_name_in_the_root_is_read_in_every_way(cat, store, places, window, monkeypatch, way, name, spelling):
+    root = places[0]
+    _fill(root)
+    _fill(root / "sub dir", "two words")
+    ending, arguments = NAMED[way]
+    if way in ("table rows", "table deeper") and '"' in spelling:
+        pytest.skip("a quoted word there is a word of the table")
+    accepted = []
+    real = HandleStore._check_path
+    monkeypatch.setattr(HandleStore, "_check_path", lambda self, *a: accepted.append(real(self, *a)) or accepted[-1])
+    _ok, answer = _ask(cat, store, "show", **arguments(spelling % (name.replace("ABS", str(root).replace(os.sep, "/")) + ending)))
+    assert window, answer
+    assert os.path.realpath(root / (name.replace("ABS/", "") + ending)) in accepted
+
+
+@pytest.mark.parametrize("words", ["the numbers are in report.md", "see report.md", "report md", "two lines\nreport.md", "**p.csv** is a table"])
+def test_words_that_look_like_a_file_name_stay_words(cat, store, places, window, words):
+    _fill(places[0])
+    _ok, answer = _ask(cat, store, "show", text=words)
+    assert window, answer

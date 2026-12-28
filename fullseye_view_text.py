@@ -34,6 +34,7 @@ from typing import NamedTuple
 import numpy as np
 
 import studio_theme
+import fullseye_view_kinds as kinds
 import fullseye_view_tips as tips
 from fullseye_view_overlays import Overlays
 
@@ -306,6 +307,10 @@ def _json(value):
     return _bytes(json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8", "replace"))
 
 
+#: A web address among other words / ほかの字と空白で分かれた web の住所。
+_WEB_ADDRESS = re.compile(r"\shttps?://[^\s\\]+$|^https?://[^\s\\]+\s", re.IGNORECASE)
+
+
 def _file(value, endings):
     """The path when *value* names a file with one of these *endings*, else ``None``. A name without a file is an error."""
     if not isinstance(value, (str, os.PathLike)):
@@ -316,6 +321,15 @@ def _file(value, endings):
     path = os.path.abspath(os.path.expanduser(name.strip().strip('"')))
     if os.path.splitext(path)[1].lower() not in endings:
         return path if isinstance(value, os.PathLike) else None
+    if kinds._guarded() and not isinstance(value, os.PathLike):  # inside of the MCP server, wherever the name stands
+        if _WEB_ADDRESS.search(name.strip()):
+            return None                                          # "see https://a.b/c.md": words, and no file is looked for
+        try:
+            return kinds._name_to_read(name.strip().strip('"'), (*TABLE_FILES, *TEXT_FILES, ".json"))      # before the system sees the name
+        except ValueError:
+            if " " in name.strip() and not re.search(r"[\\/]", name):
+                return None                                      # a sentence that ends with a file name
+            raise
     if os.path.isdir(path):
         raise IsADirectoryError("%s is a folder" % path)
     if not os.path.isfile(path):

@@ -30,6 +30,8 @@ from typing import NamedTuple
 
 import numpy as np
 
+from fullseye_view_kinds import _name_to_read
+
 KIND = "3d"
 #: words for ``show(x, kind=...)`` -> what the value is ("" = find out from its shape)
 WORDS = {"3d": "", "points": "points", "point cloud": "points", "pointcloud": "points", "cloud": "points", "mesh": "mesh",
@@ -330,6 +332,7 @@ def _read_cloud(path, ext):
 
 def _read_file(path, what, options):
     """:func:`_read`, and every failure of a reader as a ValueError with one sentence."""
+    path = _name_to_read(path)
     if not os.path.isfile(path):
         raise ValueError("there is no file %s" % path)
     try:

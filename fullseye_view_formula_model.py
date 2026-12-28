@@ -13,6 +13,8 @@ import os
 import re
 import tempfile
 
+from fullseye_view_kinds import _name_to_read
+
 OPTIONS = ("values", "unit", "name", "digits", "answer", "units")
 FILES = (".tex",)
 MAX_LINES, MAX_FILE = 200, 200_000
@@ -122,6 +124,7 @@ def _file(value):
         path = os.path.abspath(os.path.expanduser(os.fspath(value).strip()))
         if os.path.splitext(path)[1].lower() != ".tex":
             raise ValueError("a file with formulas ends in .tex")
+        path = _name_to_read(path)
         if not os.path.isfile(path):
             raise FileNotFoundError("no file %s" % path)
         if os.path.getsize(path) > MAX_FILE:

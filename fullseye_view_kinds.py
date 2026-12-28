@@ -5,8 +5,55 @@
 kind, and the options that were given. The window itself (place, pin, always in front, list, title, save, close) is the same for every
 kind and lives in ``fullseye_view_service``.
 """
+import contextlib
+import contextvars
 import difflib
 from typing import NamedTuple
+
+
+# -- files that a value names --------------------------------------------------------- #
+#: ``f(name, endings) -> path`` that says whether a file may be read, or ``None`` when there is nobody to ask (:func:`_checked_files`).
+_CHECK = contextvars.ContextVar("fullseye_view_check", default=None)
+#: True in the process of the MCP server: without a check no file is read by its name there / MCP サーバーの中か。検査が無ければ名前では読まない。
+_SERVING = False
+
+
+@contextlib.contextmanager
+def _checked_files(check):
+    """Inside of the block the readers of the windows read a file only through *check*, wherever its name stands in a value.
+
+    ``check(name, endings)`` gives the path to read or raises a ``ValueError``.
+    ブロックの中では、値やファイルの中のどこに書いた名前でも *check* を通ったファイルだけを読む。"""
+    token = _CHECK.set(check)
+    try:
+        yield
+    finally:
+        _CHECK.reset(token)
+
+
+@contextlib.contextmanager
+def _serving():
+    """The block is the MCP server: a reader that runs without a check, in another thread too, refuses / 検査なしで動いた読み手は断る。"""
+    global _SERVING
+    before, _SERVING = _SERVING, True
+    try:
+        yield
+    finally:
+        _SERVING = before
+
+
+def _guarded():
+    return _SERVING or _CHECK.get() is not None
+
+
+def _name_to_read(name, endings=("",)):
+    """The path that a reader may open for *name*: as it is for a person, through the check inside of the server / 読み手が開いてよいパス。"""
+    check = _CHECK.get()
+    if check is not None:
+        return check(str(name), endings)
+    if _SERVING:
+        raise ValueError("no file is read by its name here")
+    return name
 
 
 class Kind(NamedTuple):

@@ -354,12 +354,15 @@ def test_sgm_aggregation_fast_path_is_bit_identical():
 # --------------------------------------------------------------------------- #
 # 独立レビュー R1: Steger の縁は推定した法線でなく点の位置で判定(斜めの線)
 # --------------------------------------------------------------------------- #
-@pytest.mark.parametrize("deg", [30, 45, 60, 70, 80])
+@pytest.mark.parametrize("deg", [30, 45, 60, 70, 80, pytest.param(88, id="88-quantized")])
 def test_steger_oblique_lines_have_no_valid_point_bent_by_the_border(deg):
     t = math.radians(deg)
     yy, xx = np.mgrid[0:64, 0:64].astype(float)
     d = -(xx - 31.3) * math.sin(t) + (yy - 31.3) * math.cos(t)
-    r = LS.laser_line_center_steger(np.exp(-0.5 * (d / 2.0) ** 2), sigma=3.0)
+    img = np.exp(-0.5 * (d / 2.0) ** 2)
+    if deg == 88:
+        img = np.round(255 * img) / 255
+    r = LS.laser_line_center_steger(img, sigma=3.0)
     v = r["valid"]
     assert v.any()
     err = np.abs(-(r["col"][v] - 31.3) * math.sin(t) + (r["row"][v] - 31.3) * math.cos(t))
