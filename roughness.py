@@ -271,7 +271,8 @@ def surface_filter(z, dx, lambda_c=None, lambda_s=None, kind="gaussian",
     if 2 * ry >= ny or 2 * rx >= nx:
         raise ValueError(
             f"{op}: end_effect='reject' would discard the whole field "
-            f"(margin {ry}x{rx} of {ny}x{nx}); use end_effect='mirror' to retain the field "
+            f'(margin {ry}x{rx} of {ny}x{nx}); for mode="mirror", pass '
+            "end_effect='mirror' to retain the field "
             "by assuming a symmetric extension, or use a shorter cutoff or a larger field")
     sl = (slice(ry, ny - ry), slice(rx, nx - rx))
     return rough[sl].copy(), wav[sl].copy()
@@ -1040,6 +1041,14 @@ def _check_robust_args(c, max_iter, tol, op: str) -> tuple[float, int, float]:
     return cc, mi, tt
 
 
+def _constant_background(a, robust):
+    """定数は残差ゼロの厳密解。 / A constant is an exact zero-residual solution."""
+    return np.zeros_like(a), a.copy(), {
+        "iterations": int(robust), "converged": True, "robust": robust,
+        "n_zero_weight": 0, "min_weight": 1.0, "scale_B": 0.0 if robust else float("nan"),
+    }
+
+
 def _affine_fixed_point(z, fit, c, floor, order, it):
     """多数派が丸め精度で平坦・アフィンな場合を確認する。 / Check for an affine inlier background."""
     trend = np.zeros_like(z)
@@ -1153,6 +1162,7 @@ def robust_gaussian_profile(z, dx, lambda_c, c=ROBUST_C, order=1, robust=True,
     ガウスフィルタは深い溝や突起にそのまま引きずられ、平均線が傷の側へ凹む。この op は
     傷の部分の重みを下げる(``|r| ≥ c·median|r|`` で 0)ので、平均線は傷を無視する。
 
+    定数の断面の平均線は入力と厳密に一致する。 / A constant profile has an exact constant mean line.
     戻り値は ``(roughness, mean_line, info)``。``roughness = z - mean_line``。端は **削らず**
     全長を返す(窓に入るデータだけで回帰するので、ガウス平均と違って端でも偏らない。
     端の信頼度が気になるなら両端 ``λc/2`` を捨てる)。``info`` は反復回数・収束・重みの要約。
@@ -1188,6 +1198,8 @@ def robust_gaussian_profile(z, dx, lambda_c, c=ROBUST_C, order=1, robust=True,
     cc, mi, tt = _check_robust_args(c, max_iter, tol, op)
     order = _check_order(order, op)
     trunc = _check_truncate(truncate, op)
+    if (a == a[0]).all():
+        return _constant_background(a, bool(robust))
     ks = _kernels(lam, pitch, trunc, order)
     gsum = float(ks[0].sum())
 
@@ -1229,6 +1241,7 @@ def robust_spline_profile(z, dx, lambda_c, c=ROBUST_C, robust=True, max_iter=Non
     ``H(λ) = 1 / (1 + (sin(π dx/λ) / sin(π dx/λc))⁴)`` になり、``λ = λc`` でちょうど 50 %
     (閉形式)。``dx/λ`` が小さい極限では ``1/(1+(λc/λ)⁴)``(張力 0 の三次スプラインフィルタの形)。
 
+    定数の断面の平均線は入力と厳密に一致する。 / A constant profile has an exact constant mean line.
     戻り値は ``(roughness, mean_line, info)``。引数と fail-closed は ``robust_gaussian_profile``
     と同じ(``order`` / ``truncate`` は無い)。重みを持つデータが 2 点未満なら拒否する。
     """
@@ -1237,6 +1250,8 @@ def robust_spline_profile(z, dx, lambda_c, c=ROBUST_C, robust=True, max_iter=Non
     pitch, _ = _pitch(dx, None, op)
     lam = _check_cutoff(lambda_c, pitch, a.size * pitch, op, "lambda_c")
     cc, mi, tt = _check_robust_args(c, max_iter, tol, op)
+    if (a == a[0]).all():
+        return _constant_background(a, bool(robust))
     n = a.size
     s = math.sin(math.pi * pitch / lam)
     beta = 1.0 / (16.0 * s ** 4)

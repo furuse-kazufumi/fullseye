@@ -80,6 +80,7 @@ from lazy_scipy import ndimage
 import features as _features
 import native_gate
 import twoview as _twoview
+from arrayform import check_fpfh_conventions
 
 _NATIVE_ROUTES = []
 _MATCH_NO_CORE_ROUTE = {
@@ -1028,6 +1029,7 @@ def _descriptor_arrays(f1, f2, op):
     if kind != f2["descriptor_kind"]:
         raise ValueError(f"{op}: descriptor kinds differ ({kind} vs {f2['descriptor_kind']})")
     A, B = np.asarray(f1["descriptors"]), np.asarray(f2["descriptors"])
+    check_fpfh_conventions(A, B)
     if A.ndim != 2 or B.ndim != 2 or A.shape[1] != B.shape[1]:
         raise ValueError(f"{op}: descriptor dimensions differ ({A.shape!r} vs {B.shape!r})")
     return A, B, kind

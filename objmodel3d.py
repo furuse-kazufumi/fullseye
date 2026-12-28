@@ -533,7 +533,10 @@ def volume_object_model_3d_relative_to_plane(points, plane=(0, 0, 1, 0)):
     平面と最も低い上側の点の間は含まれない。物体全体の凸包を平面で切った体積と 1 % を超えて違うときは、
     両方の値を ``UserWarning`` で知らせる(返り値は上側の点の凸包のまま)。
 
-    平面上の判定には法線方向の丸め幅を使う。 Plane membership uses the rounding bound along the normal.
+    平面上の判定には、点の座標・法線の係数・平面のオフセットの入力精度を法線方向に伝播した丸め幅を使う。
+    Plane membership uses the signed-height rounding bound from the supplied point, normal and offset precisions.
+    各積に座標と係数の単位丸め誤差を、各項に倍精度の機械イプシロンの 4 倍を見込む。
+    Each product contributes its coordinate and coefficient unit roundoffs, and each term allows four double epsilons.
 
     面のある入力(``(vertices, faces)`` の tuple か ``{"points", "triangles"}``)では凸包を使わず、面と平面の間の、
     平面より上の体積を返す。面の向きはそろっていること(閉じた面なら、へこみや穴も正しく引かれる)。
@@ -541,32 +544,37 @@ def volume_object_model_3d_relative_to_plane(points, plane=(0, 0, 1, 0)):
     平面から浮いた薄い 1 枚の面(箱の天面だけを測った点など)は、点の凸包が面と平面の間の体積の 1 割に満たないとき、
     面の下から平面までの体積を返し、``UserWarning`` で両方の値を知らせる。NaN・inf の点は ValueError。
     """
+    a, b, c, d = plane
+    nrm = np.array([a, b, c], float)
+    n = _plane_normal_norm(nrm, "volume_object_model_3d_relative_to_plane")
+    offset = float(d)
+    if not np.isfinite(offset):
+        raise ValueError("volume_object_model_3d_relative_to_plane: the plane offset must be finite")
     mesh = _model_faces(points)
     if mesh is not None:
-        a, b, c, d = plane
-        nrm = np.array([a, b, c], float)
-        n = _plane_normal_norm(nrm, "volume_object_model_3d_relative_to_plane")
-        return abs(_volume_under(*mesh, (mesh[0] @ nrm + d) / n, nrm / n))
+        return abs(_volume_under(*mesh, (mesh[0] @ nrm + offset) / n, nrm / n))
     p = _finite_pts(points, "volume_object_model_3d_relative_to_plane")
-    a, b, c, d = plane; nrm = np.array([a, b, c], float)
-    n = _plane_normal_norm(nrm, "volume_object_model_3d_relative_to_plane")
-    signed = (p @ nrm + d) / n
-    # 入力の半 ULP と、倍精度で投影するときの桁落ちを別々に見積もる。
-    # Bound input rounding by half an ULP and separately bound double-precision projection error.
+    signed = (p @ nrm + offset) / n
+    # 入力の単位丸め誤差を法線方向に伝播し、倍精度での投影誤差も加える。
+    # Propagate the input unit roundoffs along the normal and include double-precision projection error.
     dt = np.asarray(points).dtype
     rel = max(1e-12, 4 * float(np.finfo(dt).eps)) if dt.kind == "f" else 1e-12
     magnitudes = np.abs(nrm) / n
-    projected_scale = sum(w * float(np.abs(p[:, i]).max(initial=0.0))
-                          for i, w in enumerate(magnitudes) if w)
     eps = np.finfo(float).eps
     input_roundoff = np.finfo(dt).eps / 2 if dt.kind == "f" else 0.0
-    offset_error = 4 * eps * abs(float(d)) / n
-    scale_error = input_roundoff + 4 * eps
-    near_plane = np.abs(signed) <= scale_error * projected_scale + offset_error
+    a_error, b_error, c_error, d_error = (
+        float(np.finfo(type(value)).eps) / 2 if isinstance(value, np.floating) else 0.0
+        for value in (a, b, c, d)
+    )
+    coordinate_errors = magnitudes * (input_roundoff + 4 * eps + np.array([a_error, b_error, c_error]))
+    offset_error = (d_error + 4 * eps) * abs(offset) / n
+    global_error = sum(w * float(np.abs(p[:, i]).max(initial=0.0))
+                       for i, w in enumerate(coordinate_errors) if w)
+    near_plane = np.abs(signed) <= global_error + offset_error
     if near_plane.any():
-        local_scale = np.abs(p[near_plane]) @ magnitudes
+        local_error = np.abs(p[near_plane]) @ coordinate_errors + offset_error
         signed[near_plane] = np.where(
-            np.abs(signed[near_plane]) <= scale_error * local_scale + offset_error, 0.0, signed[near_plane])
+            np.abs(signed[near_plane]) <= local_error, 0.0, signed[near_plane])
     import warnings
     up = signed > 0
     volume = _hull_volume(p[signed >= 0])
@@ -582,7 +590,7 @@ def volume_object_model_3d_relative_to_plane(points, plane=(0, 0, 1, 0)):
         # はみ出すときは地面の疑いがあるので数えず、両方の値を知らせる
         column = _hull_volume(np.vstack([p[up], p[up] - signed[up, None] * nrm / n]))
         if volume > 1.5 * column and not _all_on_outline(
-            p[signed == 0], nrm / n, rel * max(float(np.abs(p).max()), abs(float(d)) / n),
+            p[signed == 0], nrm / n, rel * max(float(np.abs(p).max()), abs(offset) / n),
         ):
             above = _hull_volume(p[up])
             warnings.warn("volume_object_model_3d_relative_to_plane: points in the plane reach far beyond "
