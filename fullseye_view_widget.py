@@ -140,8 +140,14 @@ _WORDS = {
     "More": ("そのほか", "更多", "更多", "더 보기", "Mehr", "और"),
     "Copy and save": ("コピーと保存", "复制和保存", "複製與儲存", "복사와 저장", "Kopieren und speichern", "कॉपी और सहेजें"),
     "Hints for the mouse": ("マウス操作のヒント", "鼠标操作提示", "滑鼠操作提示", "마우스 조작 힌트", "Hinweise zur Maus", "माउस के संकेत"),
+    "Mark an area": ("範囲に印を付ける", "标记区域", "標記區域", "영역 표시", "Bereich markieren", "क्षेत्र चिह्नित करें"),
+    "Mark an area: drag in the picture (or Shift + drag)": ("範囲に印を付ける: 画像の上で引く(または Shift+ドラッグ)", "标记区域: 在图像上拖动(或 Shift+拖动)", "標記區域: 在影像上拖曳(或 Shift+拖曳)",
+        "영역 표시: 이미지에서 끌기(또는 Shift+끌기)", "Bereich markieren: im Bild ziehen (oder Umschalt + Ziehen)", "क्षेत्र चिह्नित करें: चित्र में खींचें (या Shift + खींचें)"),
+    "Remove the mark": ("印を消す", "删除标记", "刪除標記", "표시 지우기", "Markierung entfernen", "चिह्न हटाएँ"),
+    "Draw a profile line": ("断面の線を引く", "画剖面线", "畫剖面線", "단면선 그리기", "Profillinie ziehen", "प्रोफ़ाइल रेखा खींचें"),
+    "Draw a profile line: drag in the picture (or Ctrl + drag)": ("断面の線を引く: 画像の上で引く(または Ctrl+ドラッグ)", "画剖面线: 在图像上拖动(或 Ctrl+拖动)", "畫剖面線: 在影像上拖曳(或 Ctrl+拖曳)",
+        "단면선 그리기: 이미지에서 끌기(또는 Ctrl+끌기)", "Profillinie: im Bild ziehen (oder Strg + Ziehen)", "प्रोफ़ाइल रेखा: चित्र में खींचें (या Ctrl + खींचें)"),
     "Arrange the windows side by side": ("窓を並べる", "并排排列窗口", "並排排列視窗", "창을 나란히 정렬", "Fenster nebeneinander anordnen", "विंडो साथ-साथ रखें"),
-    "Keys and mouse": ("キーとマウスの一覧", "按键和鼠标", "按鍵與滑鼠", "키와 마우스", "Tasten und Maus", "कुंजियाँ और माउस"),
     "wheel": ("ホイール", "滚轮", "滾輪", "휠", "Mausrad", "व्हील"),
     "Always in front": ("いつも手前に表示", "始终置顶", "永遠在最上層", "항상 위에", "Immer im Vordergrund", "हमेशा सबसे आगे"),
     "mark: %s. The AI knows it as \"here\" (Esc removes it)": (
@@ -258,7 +264,22 @@ def icon(QtGui, QtCore, name, colour=None, px=40):
         p.drawEllipse(QtCore.QRectF(x * s, y * s, w * s, h * s))
         p.setBrush(QtCore.Qt.BrushStyle.NoBrush)
 
-    if name in ("zin", "zout"):
+    if name == "help":                                           # the question mark of Studio and of the pages, in the colours of the window
+        ring(3, 3, 14, 14)
+        letters = p.font()
+        letters.setPixelSize(round(10.5 * s))
+        letters.setBold(True)
+        p.setFont(letters)
+        p.drawText(QtCore.QRectF(3 * s, 3 * s, 14 * s, 14 * s), int(QtCore.Qt.AlignmentFlag.AlignCenter), "?")
+    elif name == "mark_area":                                      # a dashed rectangle with a corner to drag
+        for c in ((4, 4, 6.5, 4), (9.5, 4, 12, 4), (15, 4, 16, 4), (4, 4, 4, 6.5), (4, 9.5, 4, 12), (16, 4, 16, 6.5), (4, 15, 4, 16), (4, 16, 6.5, 16), (9.5, 16, 11, 16), (16, 9, 16, 10.5)):
+            line(*c)
+        ring(13, 13, 4, 4, True)
+    elif name == "mark_line":                                    # a line between two ends
+        line(5.5, 14.5, 14.5, 5.5)
+        ring(3, 13, 4, 4, True)
+        ring(13, 3, 4, 4, True)
+    elif name in ("zin", "zout"):
         ring(4, 4, 9, 9)
         line(12, 12, 16.5, 16.5)
         line(6, 8.5, 11, 8.5)
@@ -505,6 +526,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
         """The drawing area. Wheel: zoom at the mouse; drag: move; double click: whole picture."""
 
         drawn = QtCore.Signal()
+        arming = QtCore.Signal()                                 # the next drag marks an area or draws a line, or no longer
         view_changed = QtCore.Signal()
 
         def __init__(self, parent=None):
@@ -730,7 +752,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
         # -- mouse and keys ------------------------------------------------------------- #
         def mousePressEvent(self, event):
             self._press = self._at = event.position().toPoint()
-            if event.button() == Qt.MouseButton.LeftButton and event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
+            if event.button() == Qt.MouseButton.LeftButton and (event.modifiers() & Qt.KeyboardModifier.ShiftModifier or self.arm == "area"):
                 if self._band is None:                           # Shift + drag: a rectangle, as in Studio
                     self._band = QtWidgets.QRubberBand(QtWidgets.QRubberBand.Shape.Rectangle, self.viewport())
                 self._band.setGeometry(QtCore.QRect(self._press, QtCore.QSize()))
@@ -745,6 +767,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self._at, self._dragged = here, False
             if self._band is not None and self._band.isVisible():
                 self._band.hide()
+                self.armed(None)
                 area = self.mapToScene(QtCore.QRect(press, here).normalized()).boundingRect().intersected(self.sceneRect())
                 x, y = math.floor(area.left()), math.floor(area.top())
                 width, height = math.ceil(area.right()) - x, math.ceil(area.bottom()) - y
@@ -760,12 +783,28 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     self._before, self.mark = self.mark, None if self.on_mark(here) else self.cursor
                     self._changed()
 
+        arm = None                                               # "area" or "line": the next drag draws it, without a key
+
+        def armed(self, what):
+            """The button for something that otherwise needs Shift or Ctrl: it holds for one drag. Again, or Esc: not after all."""
+            if what == self.arm:
+                what = None if what else what
+            if what != self.arm:
+                self.arm = what
+                self.viewport().setCursor(Qt.CursorShape.CrossCursor) if what else self.viewport().unsetCursor()
+                self.arming.emit()
+
         def on_mark(self, position):
             """Is this position of the viewport on the cross of the marked point? Then a click takes the mark away."""
             if self.mark is None or len(self.mark) != 2:
                 return False
             there = self.mapFromScene(QtCore.QPointF(self.mark[0] + 0.5, self.mark[1] + 0.5))
             return self.cursor == self.mark or (there - position).manhattanLength() <= 7
+
+        def clear_mark(self):
+            if self.mark is not None:
+                self.mark = None
+                self._changed()
 
         def wheelEvent(self, event):
             step = event.angleDelta().y() or event.pixelDelta().y()
@@ -813,6 +852,10 @@ def pane_class(QtWidgets, QtGui, QtCore):
             if self.layer is not None and self.layer.key(event):
                 event.accept()
                 return
+            if event.key() == Qt.Key.Key_Escape and self.arm:
+                self.armed(None)
+                event.accept()
+                return
             if event.key() == Qt.Key.Key_Escape and self.mark is not None:
                 self.mark = None
                 self._changed()
@@ -837,6 +880,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
         view_changed = QtCore.Signal()
         said = QtCore.Signal(str)
         recoloured = QtCore.Signal()
+        actions_changed = QtCore.Signal()                        # there is another button now, or one less
         inset_wanted = QtCore.Signal(int)                        # a small window shall have a window of its own, or that one comes to the front
         inset_news = QtCore.Signal()                             # the small window that is shown here large, or its picture, has gone or come back
 
@@ -869,11 +913,16 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.setFocusProxy(self.canvas)
             self.canvas.drawn.connect(lambda: self.painted.emit(self.serial))
             self.canvas.view_changed.connect(self._view_changed)
+            self.canvas.arming.connect(self.show_arm)
+            self.charts = frozenset()
             self.actions_by_name = {
                 "fit": self._action("Fit to window", "Fit the image to this window", "fit", self.canvas.fit, "Ctrl+0"),
                 "actual_size": self._action("Actual size (1:1)", "Actual size (1:1)", "actual", self.canvas.reset_zoom, "Ctrl+Alt+1"),
                 "zoom_in": self._action("Zoom in", "Zoom this window in", "zin", lambda: self.canvas.zoom(1.25), "Ctrl+=", "Ctrl++"),
                 "zoom_out": self._action("Zoom out", "Zoom this window out", "zout", lambda: self.canvas.zoom(0.8), "Ctrl+-"),
+                "mark_area": self._action("Mark an area", "Mark an area: drag in the picture (or Shift + drag)", "mark_area", lambda: self.canvas.armed("area")),
+                "clear_mark": self._action("Remove the mark", "Remove the mark", None, self.canvas.clear_mark),
+                "mark_line": self._action("Draw a profile line", "Draw a profile line: drag in the picture (or Ctrl + drag)", "mark_line", lambda: self.canvas.armed("line")),
                 "copy": self._action("Copy only the original picture", "Copy only the original picture", "copy", self._copy_and_say, "Ctrl+C"),
                 "save": self._action("Save only the original picture…", "Save only the original picture…", "save", self.save_dialog, "Ctrl+S"),
                 "copy_visible": self._action("Copy as seen in the window", "Copy as seen in the window", None, lambda: self._copy_and_say("visible")),
@@ -1296,7 +1345,23 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         def tool_actions(self):
             a = self.actions_by_name
-            return [a["fit"], a["actual_size"], a["zoom_in"], a["zoom_out"], a["copy"], a["save"]]
+            for name in ("mark_area", "mark_line"):
+                a[name].setCheckable(True)
+            return [a["fit"], a["actual_size"], a["zoom_in"], a["zoom_out"], *[a["mark_area"]] * (self.detail is None), *[a["mark_line"]] * (self.lined and self.detail is None), a["copy"], a["save"]]
+
+        lined = False                                            # a chart belongs to this picture: a line in it is its profile
+
+        def set_lined(self, chart, on):
+            self.charts = (self.charts | {chart}) if on else self.charts - {chart}
+            if bool(self.charts) != self.lined:
+                self.lined = bool(self.charts)
+                if not self.lined and self.canvas.arm == "line":
+                    self.canvas.armed(None)
+                self.actions_changed.emit()
+
+        def show_arm(self):
+            for name in ("area", "line"):
+                self.actions_by_name["mark_" + name].setChecked(self.canvas.arm == name)
 
         def menu_actions(self):
             a = self.actions_by_name
@@ -1312,7 +1377,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     action.setObjectName("save_insets" if save else "save_insets_open")
                     action.triggered.connect(lambda _on=False, s=save: self.insets_dialog(s))
                     small.append(action)
-            return [*small, *[None] * bool(small), a["fit"], a["actual_size"], a["zoom_in"], a["zoom_out"], *false, None, *[a["copy_original"]] * bool(coloured), a["copy"], a["copy_visible"], a["copy_value"],
+            return [*small, *[None] * bool(small), a["fit"], a["actual_size"], a["zoom_in"], a["zoom_out"], None, *[a["mark_area"]] * (self.detail is None), *[a["mark_line"]] * (self.lined and self.detail is None), *[a["clear_mark"]] * (self.canvas.mark is not None), *false, None, *[a["copy_original"]] * bool(coloured), a["copy"], a["copy_visible"], a["copy_value"],
                     None, a["save"], *[a["save_shown"]] * bool(coloured), a["save_seen"]] + ([None, a["rate"]] if self.canvas.picture is not None and self.canvas.picture.meta.get("timing") else [])
 
         def data(self):

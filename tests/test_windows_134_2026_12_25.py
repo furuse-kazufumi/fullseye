@@ -195,7 +195,7 @@ def test_the_buttons_stand_in_a_row_above_the_picture(person):
             "w.tools.findChildren(QtWidgets.QToolButton) if b.isVisible()], [[b.mapTo(w.bar, b.rect().topLeft()).x(), b.width(), b.isVisible()] "
             "for b in w.switches.findChildren(QtWidgets.QToolButton)[1:]]] for w in [windows[1]]][0]")
     bar, pane, tools, switches = person.does(rows)
-    assert bar == [0, 0, pane[2], 30] and pane[1] == 30 and len(tools) == 4
+    assert bar == [0, 0, pane[2], 30] and pane[1] == 30 and len(tools) == 5
     assert [bar[2] - x - width // 2 for x, width, _ in switches] == pytest.approx([119, 59], abs=1)      # the last one is the button of the row itself
     assert person.does("[b.toolTip() for b in windows[1].switches.findChildren(QtWidgets.QToolButton)]") == [
         "Nothing is laid over this content", "Pin: it stays here until you close it", "Always in front"]
@@ -207,9 +207,9 @@ def test_the_buttons_stand_in_a_row_above_the_picture(person):
         assert all(shown and x >= 0 and x + width <= bar[2] for x, width, shown in switches), size
         assert all(x + width < switches[0][0] for x, width in tools) and pane[3] >= 90, size
         counts.append(len(tools))
-    assert counts == sorted(counts, reverse=True) and counts[0] == 4 and counts[-1] < 2
+    assert counts == sorted(counts, reverse=True) and counts[0] == 5 and counts[-1] < 2
     person.does("windows[1].resize(500, 400)")
-    assert len(person.does(rows)[2]) == 4
+    assert len(person.does(rows)[2]) == 5
 
 
 def test_a_switch_says_whether_it_is_on(person):

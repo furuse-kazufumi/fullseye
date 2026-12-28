@@ -57,6 +57,16 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   tabs, the names of the results, the captions of both halves of a video, the line of times and the line at the bottom. A text that is seen in full has no such tooltip any more; width,
   zoom and language are looked at each time. At most ten lines, never read as HTML. (Not yet for the keyboard alone; a screen reader reads the whole bottom line.)
 
+### Added: "What you can do"
+
+- **Every window has a button with a question mark at the top right**, always at the same place, also when the other buttons are hidden (F1). It opens a list of all that this window
+  can do, what one gets first and how second: the mouse, then every action with its key, with a field to find one. A click or Enter does what is an action. It takes the
+  place of "Keys and mouse", which said "wheel: zoom" for every window. "Tidy for a screenshot" hides the button. On 3-D, lens and diagram windows the list has the actions, not yet the mouse.
+- **The first three times that somebody begins to work in a window, one line says the most useful thing** (a picture: "Shift + drag: Mark an area and see its values"). Only a window that
+  the person touches says it, one at a time; the cross ends it for good. Windows that a program opens stay silent.
+- **Buttons for what needed a key held down**: mark an area of a picture (Shift + drag), draw a profile line when a chart belongs to the picture (Ctrl + drag), and, in a film whose
+  time line is enlarged, show all frames again (double click on the time line). The button holds for one drag; Esc ends it.
+
 ### Added: what the mouse can do with a small histogram is seen
 
 - **The histogram in the heading of a column of the feature table** has two small buttons while the mouse is on its column: open a large one, and, when there is a range, remove it.
