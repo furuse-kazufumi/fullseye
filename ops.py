@@ -506,6 +506,10 @@ def _bilateral(v, a, b):
     if native is not None:
         return native
     ss, sr, r = 1.0 + 3.0 * a, 0.05 + 0.4 * b, 2
+    if (type(v) is np.ndarray and v.ndim == 2 and v.dtype == np.float64 and v.size > 4096
+            and 0.05 <= sr <= 0.45 and 1.0 <= ss <= 4.0 and np.geterr()["under"] == "ignore"
+            and v.min() >= 0.0 and v.max() <= 1.0):
+        return _bilateral_tiles(v, ss, sr, r)
     out = np.zeros_like(v, np.float64); wsum = np.zeros_like(v, np.float64)
     for dy in range(-r, r + 1):
         for dx in range(-r, r + 1):
@@ -513,6 +517,42 @@ def _bilateral(v, a, b):
             w = np.exp(-(dx * dx + dy * dy) / (2 * ss * ss)) * np.exp(-((sh - v) ** 2) / (2 * sr * sr))
             out += w * sh; wsum += w
     return out / np.maximum(wsum, 1e-8)
+
+
+def _bilateral_tiles(v, ss, sr, radius):
+    """近傍の加算順を保って行帯ごとに処理。 / Filter row bands in the original tap order."""
+    height, width = v.shape
+    padded = np.pad(v, radius, mode="edge")
+    out = np.empty_like(v)
+    rows = min(64, max(1, 131072 // width))
+    weight = np.empty((rows, width))
+    product = np.empty_like(weight)
+    total = np.empty_like(weight)
+    taps = [(dy, dx, np.exp(-(dx * dx + dy * dy) / (2 * ss * ss)))
+            for dy in range(-radius, radius + 1) for dx in range(-radius, radius + 1)]
+    denom = 2 * sr * sr
+    for start in range(0, height, rows):
+        end = min(height, start + rows)
+        size = end - start
+        center, result = v[start:end], out[start:end]
+        w, p, t = weight[:size], product[:size], total[:size]
+        result.fill(0.0)
+        t.fill(0.0)
+        for dy, dx, spatial in taps:
+            col = radius - dx
+            neighbor = padded[start + radius - dy:end + radius - dy, col:col + width]
+            np.subtract(neighbor, center, out=w)
+            np.square(w, out=w)
+            np.negative(w, out=w)
+            np.divide(w, denom, out=w)
+            np.exp(w, out=w)
+            np.multiply(w, spatial, out=w)
+            np.multiply(w, neighbor, out=p)
+            np.add(result, p, out=result)
+            np.add(t, w, out=t)
+        np.maximum(t, 1e-8, out=t)
+        np.divide(result, t, out=result)
+    return out
 
 
 def _box_sums_valid(x, k):
