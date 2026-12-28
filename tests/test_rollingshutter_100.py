@@ -67,7 +67,10 @@ def test_depth_steps_are_flagged_and_without_depth_it_is_said():
     m = {"kind": "translation", "velocity_px_s": (0.0, 3000.0)}
     c = R.rs_correct(img, m, LT, depth=z, depth_ref=1.25)
     f2 = c["flags"] == 2
-    assert f2.any() and np.all(np.abs(np.nonzero(f2)[1] - W // 2) < 8)    # the step moved by up to 6 px
+    # flagged from the step to where the nearer side was moved to, and a pixel or two more; nowhere else
+    rows, cols = np.nonzero(f2)
+    most = 1.25 * 3000.0 * LT * np.abs(rows - (H - 1) / 2)
+    assert f2.any() and np.all(np.abs(cols - (W / 2 - 0.5)) <= most + 2.0)
     loose = R.rs_correct(img, m, LT, depth=z, depth_ref=1.25, depth_tolerance_px=3.0)["flags"] == 2
     assert loose.sum() < f2.sum()
     plain = R.rs_correct(img, m, LT)

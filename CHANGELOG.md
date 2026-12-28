@@ -43,7 +43,8 @@ line time taken from 7 others): off by 17.5 px before and 0.51 px after (median)
 4K: correction 1.2 s (5 s with a turn), estimate 3 to 5 s. A turn of up to about 20 degrees between the pictures is found, more is refused.
 
 Not covered: blur within a row's exposure, lens distortion, a speed that changes within the picture (2000 to
-4000 px/s over 240 rows of 20 us leaves 1.2 px at the first and last row), things at different depths without a depth map. Straight edges bent by the lens are read as vibration.
+4000 px/s over 240 rows of 20 us leaves 1.2 px at the first and last row), things at different depths without a depth map (with one, full HD takes 4 to 8 s),
+background beside a part that goes out over the border (given up, and counted in the notes). Straight edges bent by the lens are read as vibration.
 
 ## 1.3.8 — 2027-01-03
 

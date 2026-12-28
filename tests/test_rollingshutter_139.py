@@ -424,3 +424,14 @@ def test_stripes_in_one_colour_and_across_them_in_another(m1, m2):
     one = 0.5 + wave(c, p)[..., None] * np.ones(3)
     with pytest.raises(ValueError):
         R.rs_estimate_motion(one + g.normal(0, 0.01, one.shape), one + g.normal(0, 0.01, one.shape), 0.01, 1e-7, block_px=24)
+
+
+@pytest.mark.parametrize("v, near", [(2500.0, 1.0), (-3400.0, 0.7)])
+def test_no_wrong_place_is_given_silently_beside_a_depth_step(v, near):
+    # read picture: near layer left of the step, far one right; each pixel moved by its own depth's share
+    r, c = np.mgrid[0:120, 0:160].astype(float)
+    z = np.where(c < 80, near, 2.0)
+    share = 1.0 / z
+    got = R.rs_correct(c - v * (r - 59.5) * 5e-5 * share, _T(0.0, v), 5e-5, depth=z, depth_ref=1.0)
+    ok = got["flags"] == 0
+    assert ok.mean() > 0.8 and np.abs(got["image"] - c)[ok].max() < 0.1
