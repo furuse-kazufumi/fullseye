@@ -309,3 +309,18 @@ def test_a_value_is_written_with_the_digits_that_tell_it_apart(qt, pane):
     assert pane._where(pane.mark).endswith(": 100000001") and pane.describe()["scale"] == [1e8, 1e8 + 2]
     pane.set_content(v3.pack(POINTS, kind="points", values=[2 ** 31, 2 ** 31 + 1, 2 ** 31 + 2], labels=True, view="front"), 2)
     assert pane._where(pane.mark).endswith(": 2147483649")
+
+
+def test_every_side_has_its_own_word_in_every_language(monkeypatch):
+    """"Top" is also the short name of the switch "Always in front": the cube once took that word (手前 for 上)."""
+    import fullseye_view3d as d3
+    import fullseye_view_widget as widget
+    sides = {"ja": "正面 背面 左 右 上 下", "zh": "前 后 左 右 上 下", "tw": "前 後 左 右 上 下", "ko": "앞 뒤 왼쪽 오른쪽 위 아래", "de": "Vorne Hinten Links Rechts Oben Unten",
+             "hi": "सामने|पीछे से|बाएँ|दाएँ|ऊपर|नीचे", "en": "Front Rear Left Right Top Bottom"}
+    for code, words in sides.items():
+        monkeypatch.setattr(widget, "_language", code)
+        assert widget.language() == code
+        _icon, word = d3._looks()
+        assert [word(d3._BUTTONS[n]) for n in ("front", "back", "left", "right", "top", "bottom")] == words.split("|" if "|" in words else " ")
+    monkeypatch.setattr(widget, "_language", "ja")
+    assert widget.tr("Top") == "手前"                             # the switch keeps its word
