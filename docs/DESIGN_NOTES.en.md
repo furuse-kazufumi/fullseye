@@ -5,7 +5,7 @@
 
 This repository records *why* things are the way they are in **comments in the source**. The ones marked `★` are the load-bearing ones — what was measured, what went wrong, why it is built this way. This page is collected from them mechanically; the source is the single copy of record, so the two cannot drift apart.
 
-**Translation status**: 664 of 2134. Untranslated entries are shown in the original Japanese — falling back silently would look like a translation, so a missing translation is shown as missing.
+**Translation status**: 665 of 2134. Untranslated entries are shown in the original Japanese — falling back silently would look like a translation, so a missing translation is shown as missing.
 
 
 ## `_archive_tarxz.py`
@@ -494,7 +494,7 @@ This repository records *why* things are the way they are in **comments in the s
 
 ## `examples/poc_barcode_1d.py`
 
-- **L806** _(ja)_ — (d) ★measure_pos のエッジ本数は 1.3.8 まで sigma に**非単調**に依存した。1.3.9 で直った。
+- **L806** — (d) ★Up to 1.3.8 the edge count of measure_pos depended **non-monotonically** on sigma. Fixed in 1.3.9.
 
 ## `examples/poc_battery_ct_degradation.py`
 
