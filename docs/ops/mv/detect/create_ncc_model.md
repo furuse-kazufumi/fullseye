@@ -9,7 +9,7 @@ gpu: なし
 examples: [machine_vision_tour, poc_real_stereo_multiscanline]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.8  # fullseye lib version this note was generated for
+version: 1.3.9  # fullseye lib version this note was generated for
 ---
 
 # create_ncc_model — MV `detect` op
@@ -39,6 +39,8 @@ Returns:
     ``t0n`` が全ゼロとなり、すべての窓にスコア0を返す。
 
 空の入力(``template`` が 0 要素)は ValueError。
+``dtype`` は元画像の型の文字列で、JSON 保存に対応する。
+/ The source ``dtype`` is a NumPy dtype string that can be saved as JSON.
 
 Raises:
     FsValueError: ``template`` が NaN または無限大を含む場合。

@@ -8,7 +8,7 @@ gpu: なし
 examples: [bop_pose_stage1]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.8  # fullseye lib version this note was generated for
+version: 1.3.9  # fullseye lib version this note was generated for
 ---
 
 # ppf_pose_hypotheses — 3D `match_pose` op
@@ -62,7 +62,7 @@ True
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[pose_nms_symmetry](pose_nms_symmetry.md) · [fuse_to_voxel](../fusion/fuse_to_voxel.md) · [soft_equilibrium](../soft_body/soft_equilibrium.md) · [soft_grip](../soft_body/soft_grip.md) · [cable_shape](../soft_body/cable_shape.md) · [cad_solve_stress](../part_stress/cad_solve_stress.md) · [cad_compare_photo](../part_stress/cad_compare_photo.md) · [mesh_select_lod](../resolution/mesh_select_lod.md)
+[pose_nms_symmetry](pose_nms_symmetry.md) · [fuse_to_voxel](../fusion/fuse_to_voxel.md) · [cylinder_stitch](../curvilinear/cylinder_stitch.md) · [soft_equilibrium](../soft_body/soft_equilibrium.md) · [soft_grip](../soft_body/soft_grip.md) · [cable_shape](../soft_body/cable_shape.md) · [cad_solve_stress](../part_stress/cad_solve_stress.md) · [cad_compare_photo](../part_stress/cad_compare_photo.md)
 
 ## 同カテゴリ(`match_pose`)
 

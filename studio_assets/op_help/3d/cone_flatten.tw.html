@@ -1,0 +1,29 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">cone_flatten — 3D <code style="color:#22d3bf">curvilinear</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>資料種類</b>:<code style="color:#22d3bf">image2d</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>呼叫</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.cone_flatten(image, K, apex_mm, axis_dir_mm, half_angle_deg, *, mm_per_px, slant_range_mm, phi_range_deg=(-90.0, 90.0), dist=None, max_obliquity_deg=70.0, min_sampling=0.5, detail_mm=None, fill=nan, label_down=None)</code>(要直接呼叫實作,<code style="color:#22d3bf">import labelflatten; labelflatten.cone_flatten(image, K, apex_mm, axis_dir_mm, half_angle_deg, *, mm_per_px, slant_range_mm, phi_range_deg=(-90.0, 90.0), dist=None, max_obliquity_deg=70.0, min_sampling=0.5, detail_mm=None, fill=nan, label_down=None)</code>;從台帳取用則 <code style="color:#22d3bf">ops3d.get(&quot;cone_flatten&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>:無(僅 CPU 參考實作)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
+<p>將照片中圓錐(杯子、漏斗)上的標籤展開成無伸縮的扇形平面圖。</p>
+<p>&gt; 以下的詳細說明為原文 —— 摘要與標題已翻譯。</p>
+<p>Open a cone&#x27;s surface into its true flat shape (a sector of a ring), as a label printed flat and wrapped round a cup lies -&gt; dict like <code style="color:#22d3bf">cylinder_flatten</code>.</p>
+<p>The flat picture has the apex at the origin; <code style="color:#22d3bf">x</code> across, <code style="color:#22d3bf">y</code> along the line facing the camera (<code style="color:#22d3bf">phi</code> 0), both <code style="color:#22d3bf">mm_per_px</code>. It is not mirrored, and upright when the label is upright in the photo (or runs down along <code style="color:#22d3bf">label_down</code>, (rows, columns), as in <code style="color:#22d3bf">cylinder_from_edges</code>): for a cone that opens upwards in the photo (a cup) the apex is below and <code style="color:#22d3bf">y_mm</code> is negative. <code style="color:#22d3bf">slant_range_mm</code>: (near, far) distance from the apex along the surface. <code style="color:#22d3bf">axis_dir_mm</code> points from the apex into the cone (the way the radius grows). Pixels outside the sector are flag 3. <code style="color:#22d3bf">detail_mm</code>, <code style="color:#22d3bf">fill</code> and the values of a uint8 or uint16 photo as in <code style="color:#22d3bf">cylinder_flatten</code>. Also returns <code style="color:#22d3bf">rho_mm</code> (distance from the apex on the surface) and <code style="color:#22d3bf">phi_deg</code> per pixel.</p>
+<p>呼び出し例 / call example::</p>
+<p>import numpy as np</p>
+<p>import labelflatten</p>
+<p>K = [[1500, 0, 320], [0, 1500, 240], [0, 0, 1]]</p>
+<p>photo = np.random.default_rng(0).random((480, 640))</p>
+<p>flat = labelflatten.cone_flatten(photo, K, (0, 250, 260), (0, -1, 0), 7.0, mm_per_px=0.3, slant_range_mm=(230, 270))</p>
+<p>assert (flat[&quot;flags&quot;] == 0).any()</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
+<p style="margin:2px 0 2px 12px">• 範例資料目錄(下載 URL / 授權) —— 2-D 用 skimage.data(BSD/公有領域)加合成圖,3-D 給出真實資料源(Stanford/PDS 等)的下載 URL。</p>
+<p style="margin:2px 0 2px 12px">• 運算子來歷與參考文獻 —— 該運算子族所依據的研究/方法出處。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">可執行的範例(實際呼叫該運算子並已驗證的樣例)</h3>
+<p style="margin:2px 0 2px 12px">• (尚無)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">型別可銜接的下一個運算子(可接受 <code style="color:#22d3bf">table</code> 作為輸入)</h3>
+<p><a style="color:#22d3bf" href="op3d:ppf_pose_hypotheses">ppf_pose_hypotheses</a> · <a style="color:#22d3bf" href="op3d:pose_nms_symmetry">pose_nms_symmetry</a> · <a style="color:#22d3bf" href="op3d:fuse_to_voxel">fuse_to_voxel</a> · <a style="color:#22d3bf" href="op3d:cylinder_stitch">cylinder_stitch</a> · <a style="color:#22d3bf" href="op3d:soft_equilibrium">soft_equilibrium</a> · <a style="color:#22d3bf" href="op3d:soft_grip">soft_grip</a> · <a style="color:#22d3bf" href="op3d:cable_shape">cable_shape</a> · <a style="color:#22d3bf" href="op3d:cad_solve_stress">cad_solve_stress</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同類別(<code style="color:#22d3bf">curvilinear</code>)</h3>
+<p><a style="color:#22d3bf" href="op3d:polar_unwrap">polar_unwrap</a> · <a style="color:#22d3bf" href="op3d:cylinder_unwrap">cylinder_unwrap</a> · <a style="color:#22d3bf" href="op3d:cylinder_from_edges">cylinder_from_edges</a> · <a style="color:#22d3bf" href="op3d:surface_from_edges">surface_from_edges</a> · <a style="color:#22d3bf" href="op3d:cylinder_flatten">cylinder_flatten</a> · <a style="color:#22d3bf" href="op3d:cylinder_stitch">cylinder_stitch</a> · <a style="color:#22d3bf" href="op3d:fit_zernike">fit_zernike</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: labelflatten.py — 3D 運算子登記表。本條目由 <code style="color:#22d3bf">tools/opdocs.py md</code> 自動產生(請勿手動編輯)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

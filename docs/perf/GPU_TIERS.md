@@ -18,18 +18,18 @@
 | tier | 件数 |
 |---|---:|
 | `required` | 49 |
-| `suitable` | 2252 |
-| `partial` | 679 |
-| `none` | 1050 |
-| **合計** | **4030** |
+| `suitable` | 2259 |
+| `partial` | 683 |
+| `none` | 1061 |
+| **合計** | **4052** |
 
 ## GPU 対応率
 
 指標 = `gpu_status=あり` の件数 ÷ (`required` + `suitable`) の件数(件数÷全体ではない)。現状値をそのまま書く(低くてよい)。
 
 - gpu 経路あり: **161**
-- `required` + `suitable`: **2301**
-- **GPU 対応率 = 7.0%** (161 / 2301)
+- `required` + `suitable`: **2308**
+- **GPU 対応率 = 7.0%** (161 / 2308)
 
 正直な内訳: gpu 経路を持つ op のうち 49 件は `partial`(領域モルフォロジ等)、0 件は `none` で、分母には入らない(分子にのみ計上)。
 
@@ -176,6 +176,7 @@
 | ttc | 0 | 6 | 1 | 2 | 9 |
 | watervision | 0 | 5 | 0 | 4 | 9 |
 | curvature | 0 | 6 | 2 | 0 | 8 |
+| curvilinear | 0 | 5 | 0 | 3 | 8 |
 | formula | 0 | 2 | 0 | 6 | 8 |
 | grating_interf | 0 | 3 | 0 | 5 | 8 |
 | group | 0 | 1 | 2 | 5 | 8 |
@@ -239,6 +240,7 @@
 | linescan | 0 | 1 | 0 | 5 | 6 |
 | match_localize | 0 | 5 | 1 | 0 | 6 |
 | material | 0 | 5 | 0 | 1 | 6 |
+| mesh_unfold | 0 | 0 | 2 | 4 | 6 |
 | morph | 0 | 5 | 1 | 0 | 6 |
 | npr | 0 | 5 | 0 | 1 | 6 |
 | ozaki | 0 | 4 | 1 | 1 | 6 |
@@ -268,6 +270,7 @@
 | finish | 0 | 4 | 0 | 1 | 5 |
 | freeform | 0 | 3 | 2 | 0 | 5 |
 | gcode | 0 | 1 | 2 | 2 | 5 |
+| good_shape | 0 | 0 | 1 | 4 | 5 |
 | information | 0 | 5 | 0 | 0 | 5 |
 | lane | 0 | 2 | 2 | 1 | 5 |
 | lensconfig | 0 | 0 | 0 | 5 | 5 |
@@ -332,6 +335,7 @@
 | refocus | 0 | 4 | 0 | 0 | 4 |
 | registration_metrics | 0 | 0 | 4 | 0 | 4 |
 | resample | 0 | 4 | 0 | 0 | 4 |
+| rolling_shutter | 0 | 3 | 1 | 0 | 4 |
 | sensitivity | 0 | 0 | 0 | 4 | 4 |
 | shape | 0 | 4 | 0 | 0 | 4 |
 | space_carving | 0 | 3 | 1 | 0 | 4 |
@@ -359,9 +363,9 @@
 | compose | 0 | 3 | 0 | 0 | 3 |
 | convert | 0 | 3 | 0 | 0 | 3 |
 | counting | 0 | 3 | 0 | 0 | 3 |
-| curvilinear | 0 | 3 | 0 | 0 | 3 |
 | cuttouch | 0 | 0 | 0 | 3 | 3 |
 | deformation | 0 | 3 | 0 | 0 | 3 |
+| depth_denoise | 1 | 2 | 0 | 0 | 3 |
 | doseunif | 0 | 1 | 0 | 2 | 3 |
 | drift | 0 | 0 | 0 | 3 | 3 |
 | dtof | 0 | 2 | 1 | 0 | 3 |
@@ -430,7 +434,6 @@
 | cosmic | 0 | 2 | 0 | 0 | 2 |
 | cube | 0 | 2 | 0 | 0 | 2 |
 | decompose | 0 | 2 | 0 | 0 | 2 |
-| depth_denoise | 1 | 1 | 0 | 0 | 2 |
 | describe | 0 | 2 | 0 | 0 | 2 |
 | e57 | 0 | 0 | 0 | 2 | 2 |
 | fits | 0 | 0 | 0 | 2 | 2 |
@@ -492,6 +495,7 @@
 | denoise | 1 | 0 | 0 | 0 | 1 |
 | deviation | 0 | 1 | 0 | 0 | 1 |
 | diagnose | 0 | 1 | 0 | 0 | 1 |
+| duct_flow | 0 | 1 | 0 | 0 | 1 |
 | envelope | 0 | 1 | 0 | 0 | 1 |
 | export | 0 | 1 | 0 | 0 | 1 |
 | filter | 0 | 1 | 0 | 0 | 1 |

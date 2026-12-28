@@ -9,7 +9,7 @@ gpu: なし
 examples: [poc_wound_area_tracking]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.8  # fullseye lib version this note was generated for
+version: 1.3.9  # fullseye lib version this note was generated for
 ---
 
 # contour_to_world_plane_xld — CALIB `plane` op
@@ -39,7 +39,7 @@ XLD 輪郭(dict {cs:[Nx2]})を world 平面へ写す(contour_to_world_plane_xld)
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[image_points_to_world_plane](image_points_to_world_plane.md) · [sim_caltab](../target/sim_caltab.md) · [disp_caltab](../target/disp_caltab.md) · [calibration_error_map](../calib_truth/calibration_error_map.md) · [calibration_uncertainty_map](../calib_truth/calibration_uncertainty_map.md) · [calibration_next_pose](../calib_truth/calibration_next_pose.md)
+[image_points_to_world_plane](image_points_to_world_plane.md) · [sim_caltab](../target/sim_caltab.md) · [disp_caltab](../target/disp_caltab.md) · [calibration_error_map](../calib_truth/calibration_error_map.md) · [calibration_uncertainty_map](../calib_truth/calibration_uncertainty_map.md) · [calibration_next_pose](../calib_truth/calibration_next_pose.md) · [rs_distort](../rolling_shutter/rs_distort.md) · [rs_correct](../rolling_shutter/rs_correct.md)
 
 ## 同カテゴリ(`plane`)
 

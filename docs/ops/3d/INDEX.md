@@ -1,4 +1,4 @@
-# 3D operator help — 411 ops in 71 categories
+# 3D operator help — 423 ops in 72 categories
 
 自動生成(`tools/opdocs.py toc`)。フォルダ階層 `docs/ops/3d/<category>/<op>.md` を走査。
 
@@ -41,17 +41,17 @@
 
 [arc_length](curve/arc_length.md) · [curvature_torsion](curve/curvature_torsion.md) · [fit_spline_curve](curve/fit_spline_curve.md) · [frenet_frame](curve/frenet_frame.md) · [resample_uniform](curve/resample_uniform.md)
 
-### curvilinear (3)
+### curvilinear (8)
 
-[cylinder_unwrap](curvilinear/cylinder_unwrap.md) · [fit_zernike](curvilinear/fit_zernike.md) · [polar_unwrap](curvilinear/polar_unwrap.md)
+[cone_flatten](curvilinear/cone_flatten.md) · [cylinder_flatten](curvilinear/cylinder_flatten.md) · [cylinder_from_edges](curvilinear/cylinder_from_edges.md) · [cylinder_stitch](curvilinear/cylinder_stitch.md) · [cylinder_unwrap](curvilinear/cylinder_unwrap.md) · [fit_zernike](curvilinear/fit_zernike.md) · [polar_unwrap](curvilinear/polar_unwrap.md) · [surface_from_edges](curvilinear/surface_from_edges.md)
 
 ### deform (4)
 
 [register_cpd_rigid](deform/register_cpd_rigid.md) · [register_nonrigid](deform/register_nonrigid.md) · [tps_fit](deform/tps_fit.md) · [tps_warp](deform/tps_warp.md)
 
-### depth_denoise (3)
+### depth_denoise (4)
 
-[bilateral_filter_depth](depth_denoise/bilateral_filter_depth.md) · [fill_holes](depth_denoise/fill_holes.md) · [joint_bilateral](depth_denoise/joint_bilateral.md)
+[bilateral_filter_depth](depth_denoise/bilateral_filter_depth.md) · [depth_complete](depth_denoise/depth_complete.md) · [fill_holes](depth_denoise/fill_holes.md) · [joint_bilateral](depth_denoise/joint_bilateral.md)
 
 ### describe (2)
 
@@ -128,6 +128,10 @@
 ### mesh_process (10)
 
 [boundary_vertices](mesh_process/boundary_vertices.md) · [decimate_qem](mesh_process/decimate_qem.md) · [face_areas](mesh_process/face_areas.md) · [face_normals](mesh_process/face_normals.md) · [laplacian_smooth](mesh_process/laplacian_smooth.md) · [mesh_area](mesh_process/mesh_area.md) · [mesh_volume](mesh_process/mesh_volume.md) · [taubin_smooth](mesh_process/taubin_smooth.md) · [vertex_curvature](mesh_process/vertex_curvature.md) · [vertex_normals](mesh_process/vertex_normals.md)
+
+### mesh_unfold (6)
+
+[mesh_cut_open](mesh_unfold/mesh_cut_open.md) · [mesh_unfold](mesh_unfold/mesh_unfold.md) · [mesh_unfold_length](mesh_unfold/mesh_unfold_length.md) · [mesh_unfold_raster](mesh_unfold/mesh_unfold_raster.md) · [mesh_unfold_to_3d](mesh_unfold/mesh_unfold_to_3d.md) · [mesh_unfold_to_flat](mesh_unfold/mesh_unfold_to_flat.md)
 
 ### metrics (8)
 

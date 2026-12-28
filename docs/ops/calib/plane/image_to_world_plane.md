@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_document_scan, poc_matrix_code_reading, poc_wound_area_tracking]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.8  # fullseye lib version this note was generated for
+version: 1.3.9  # fullseye lib version this note was generated for
 ---
 
 # image_to_world_plane — CALIB `plane` op
@@ -43,7 +43,7 @@ version: 1.3.8  # fullseye lib version this note was generated for
 
 ## 型が繋がる次の op(`keypoints` を入力に取れる)
 
-[camera_calibration](../calibrate/camera_calibration.md) · [camera_calibration_lm](../calibrate/camera_calibration_lm.md) · [stereo_calibration_lm](../calibrate/stereo_calibration_lm.md) · [vector_to_rigid](../fit/vector_to_rigid.md) · [vector_to_similarity](../fit/vector_to_similarity.md) · [hom_vector_to_proj_hom_mat2d](../fit/hom_vector_to_proj_hom_mat2d.md)
+[camera_calibration](../calibrate/camera_calibration.md) · [camera_calibration_lm](../calibrate/camera_calibration_lm.md) · [stereo_calibration_lm](../calibrate/stereo_calibration_lm.md) · [rs_estimate_from_line](../rolling_shutter/rs_estimate_from_line.md) · [vector_to_rigid](../fit/vector_to_rigid.md) · [vector_to_similarity](../fit/vector_to_similarity.md) · [hom_vector_to_proj_hom_mat2d](../fit/hom_vector_to_proj_hom_mat2d.md)
 
 ## 同カテゴリ(`plane`)
 

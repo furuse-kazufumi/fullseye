@@ -8,7 +8,7 @@ gpu: なし
 examples: [robot_frames_error]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.8  # fullseye lib version this note was generated for
+version: 1.3.9  # fullseye lib version this note was generated for
 ---
 
 # frame_pose_as — POSETREE `pose` op
@@ -23,6 +23,7 @@ version: 1.3.8  # fullseye lib version this note was generated for
 
 ``frame_pose`` の逆。``layout``・``unit``・``quaternion``・``order``・``angle_unit`` の意味も同じで、要る物は必ず言う。
 返り値は ``"matrix"`` が (4,4)、``"rotation_translation"`` が ``(R, t)``、ほかは 6 か 7 個の数。
+保存した姿勢表も可。 / Accepts pose tables restored by ``load_json``.
 
 四元数は w ≥ 0 の側で返す。角 3 つの書き方では、真ん中の角が特異な所(``xyz`` なら ±90°)だと残りの 2 つが決まらないので断る。
 断るのは特異な所から 5e-7 rad(0.00003°)以内だけ: 単精度の丸めでもそれだけずれるので、残りの 2 つは丸めを読んだ数になる。

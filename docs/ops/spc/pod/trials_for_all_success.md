@@ -8,7 +8,7 @@ gpu: なし
 examples: [proportion_interval_audit]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.8  # fullseye lib version this note was generated for
+version: 1.3.9  # fullseye lib version this note was generated for
 ---
 
 # trials_for_all_success — SPC `pod` op
@@ -45,7 +45,7 @@ n = `return` · C = `confidence` · p = `p_min`
 
 ## 型が繋がる次の op(`scalar` を入力に取れる)
 
-[drift_baseline](../drift/drift_baseline.md) · [drift_audit_check](../drift/drift_audit_check.md)
+[drift_baseline](../drift/drift_baseline.md) · [drift_audit_check](../drift/drift_audit_check.md) · [good_shape_outline](../good_shape/good_shape_outline.md) · [good_shape_model](../good_shape/good_shape_model.md)
 
 ## 同カテゴリ(`pod`)
 

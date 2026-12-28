@@ -8,7 +8,7 @@ gpu: なし
 examples: [surface_with_defects]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.8  # fullseye lib version this note was generated for
+version: 1.3.9  # fullseye lib version this note was generated for
 ---
 
 # grow_surface — OPTICS `grown_surface` op
@@ -37,8 +37,17 @@ The truth of a defect: for ``scratch`` and ``crack`` the whole length drawn (bra
 ``length_in_image_um``, the part of it that is on the surface; the width is the full width of the groove at its
 foot (at half depth it is about half of that, and never drawn narrower than one pixel). For ``dent`` the diameter
 of the rim, also when it reaches over the edge. For ``rust`` and ``peel`` the size of the largest piece along its
-own axes, with ``pieces``; the depth of ``rust`` is the deepest pit. A defect cut into a coating that a later
-``peel`` takes off leaves its mask there. A defect with no pixel on the surface is refused.
+own axes, with ``pieces``; the depth of ``rust`` is the deepest pit. For ``scratch``, ``crack`` and ``dent``
+``depth_um`` is the depth asked.
+
+What later steps do to a defect is in its truth: ``mask``, ``area_in_image_um2``, ``depth_in_image_um`` and
+``length_in_image_um`` (and the size of rust and peel) tell what the finished surface shows, against the same
+surface grown without the defect. A pixel is in the mask while it shows 5 % of the defect's depth, or its look
+(for ``peel``: where at least half of the coating is gone, and that still shows).
+``depth_in_image_um`` is the largest drop of a pixel in the mask: less than asked where the bottom of a narrow
+groove falls between pixels or a coating fills it, more for a dent that flattens a rough surface. ``remains`` is
+False when nothing is left (peeled off with the coating, covered, blasted away): the mask is empty, the values in
+the image are 0. A defect with no pixel on the surface is refused.
 
 A kind of your own is a list of steps; save it as JSON and pass it back as the recipe::
 

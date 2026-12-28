@@ -9,7 +9,7 @@ gpu: あり(許可リスト)
 examples: [poc_good_sample_variation_model, poc_patch_anomaly]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.8  # fullseye lib version this note was generated for
+version: 1.3.9  # fullseye lib version this note was generated for
 ---
 
 # varmodel_fit — SPC `variation` op
@@ -48,6 +48,7 @@ limits the inspected area. Returns ``center``, ``spread``, ``k``, ``far``, ``n``
 ``d0`` / ``s0`` (the prior's degrees of freedom and scale: 0 for std / mad; for pooled and a
 fully pooled moderated prior d0 = valid pixels x (n - 1)), ``k_source``,
 ``mc_far_rel_se`` and ``alignment`` (the offset report, after registration if any).
+学習画像の画素尺度も保存する。 The model also records the training pixel scale for scoring.
 
 Raises ``ValueError`` on an empty / malformed / non-finite stack, too few samples, an
 unknown ``spread`` / ``align``, ``far`` outside its range, a misaligned stack, a mask of the

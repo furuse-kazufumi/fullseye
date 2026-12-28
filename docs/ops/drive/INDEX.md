@@ -1,4 +1,4 @@
-# DRIVE operator help — 786 ops in 61 categories
+# DRIVE operator help — 787 ops in 62 categories
 
 自動生成(`tools/opdocs.py toc`)。フォルダ階層 `docs/ops/drive/<category>/<op>.md` を走査。
 
@@ -63,6 +63,10 @@
 ### doseunif (3)
 
 [dose_cv_from_sizes](doseunif/dose_cv_from_sizes.md) · [dose_cv_lognormal](doseunif/dose_cv_lognormal.md) · [grind_time_for_dose_cv](doseunif/grind_time_for_dose_cv.md)
+
+### duct_flow (1)
+
+[duct_flow](duct_flow/duct_flow.md)
 
 ### env (16)
 

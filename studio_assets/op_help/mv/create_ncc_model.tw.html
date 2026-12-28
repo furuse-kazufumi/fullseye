@@ -11,8 +11,16 @@
 <p>template: 2次元の有限値テンプレート。呼び出し元と独立した</p>
 <p>float64 コピーを保持する。</p>
 <p>Returns:</p>
-<p>中心化・単位ノルム化済みテンプレートと準備時の <code style="color:#22d3bf">template_scale</code>、整数の <code style="color:#22d3bf">template_scale_exp</code> を持つモデル。最大絶対値の2進指数が -500 未満または 500 超、すなわち <code style="color:#22d3bf">2**-500</code> 未満または <code style="color:#22d3bf">2**501</code> 以上のとき、有限な正の 2のべき乗で拡大縮小して <code style="color:#22d3bf">norm</code> を計算する。有限の非定数テンプレートは倍率によらず自己一致が 1（誤差 1e-12 以下）になり、<code style="color:#22d3bf">1e-200</code> と <code style="color:#22d3bf">1e200</code> の混在も含む。最大値と最小値が等しい定数テンプレートは <code style="color:#22d3bf">constant=True</code>、<code style="color:#22d3bf">norm=0</code>、<code style="color:#22d3bf">t0n</code> が全ゼロとなり、すべての窓にスコア0を返す。</p>
-<p>空の入力(<code style="color:#22d3bf">template</code> が 0 要素)は ValueError。</p>
+<p>中心化・単位ノルム化済みテンプレートと準備時の</p>
+<p><code style="color:#22d3bf">template_scale</code>、整数の <code style="color:#22d3bf">template_scale_exp</code> を持つモデル。</p>
+<p>最大絶対値の2進指数が -500 未満または 500 超、すなわち</p>
+<p><code style="color:#22d3bf">2**-500</code> 未満または <code style="color:#22d3bf">2**501</code> 以上のとき、有限な正の</p>
+<p>2のべき乗で拡大縮小して <code style="color:#22d3bf">norm</code> を計算する。有限の非定数</p>
+<p>テンプレートは倍率によらず自己一致が 1（誤差 1e-12 以下）に</p>
+<p>なり、<code style="color:#22d3bf">1e-200</code> と <code style="color:#22d3bf">1e200</code> の混在も含む。最大値と最小値が</p>
+<p>等しい定数テンプレートは <code style="color:#22d3bf">constant=True</code>、<code style="color:#22d3bf">norm=0</code>、</p>
+<p><code style="color:#22d3bf">t0n</code> が全ゼロとなり、すべての窓にスコア0を返す。</p>
+<p>空の入力(<code style="color:#22d3bf">template</code> が 0 要素)は ValueError。<code style="color:#22d3bf">dtype</code> は元画像の型の文字列で、JSON 保存に対応する。/ The source <code style="color:#22d3bf">dtype</code> is a NumPy dtype string that can be saved as JSON.</p>
 <p>Raises:</p>
 <p>FsValueError: <code style="color:#22d3bf">template</code> が NaN または無限大を含む場合。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>

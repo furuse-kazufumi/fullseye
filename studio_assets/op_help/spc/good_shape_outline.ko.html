@@ -1,0 +1,22 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">good_shape_outline — SPC <code style="color:#22d3bf">good_shape</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>데이터 종류</b>: <code style="color:#22d3bf">any</code> → <code style="color:#22d3bf">pairs</code></p>
+<p style="margin:2px 0 2px 12px">• <b>호출</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.good_shape_outline(contour, reference=None, *, n_points=120)</code>(구현을 직접 호출하려면 <code style="color:#22d3bf">import goodshape; goodshape.good_shape_outline(contour, reference=None, *, n_points=120)</code>, 원장에서 가져오려면 <code style="color:#22d3bf">opsspc.get(&quot;good_shape_outline&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: 없음(CPU 참조 구현만)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
+<p>닫힌 윤곽을 기준과 서로 대응하는 점으로 바꾼다: 점의 수, 첫 점, 방향이 같다.</p>
+<p>&gt; 아래 상세 설명은 원문입니다 —— 요약과 제목은 번역되어 있습니다.</p>
+<p><code style="color:#22d3bf">contour</code> is <code style="color:#22d3bf">(K, 2)</code>, in order along the outline, first point anywhere, in either direction, or the contours of <code style="color:#22d3bf">threshold_sub_pix</code> / <code style="color:#22d3bf">gen_contour_region_xld</code> as they are (the one around the largest area is taken; refused when the edge of the picture cuts it). With one gap far longer than all others it is refused as open, unless the first point is repeated at the end. <code style="color:#22d3bf">reference</code> is the outline of the first good part, as this function returned it, or a model of <code style="color:#22d3bf">good_shape_model</code>; without it <code style="color:#22d3bf">n_points</code> points are taken at equal distances. With it, each point is where the contour crosses the normal of the reference&#x27;s point, so that a notch does not shift the points after it. Where no crossing is near, the nearest point of the contour is taken. Returns <code style="color:#22d3bf">(M, 2)</code> in the contour&#x27;s own position and size. A mirrored part stays mirrored. A defect narrower than the distance of two points can fall between them: take <code style="color:#22d3bf">n_points</code> so that the smallest defect to be found covers two or more.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>
+<p style="margin:2px 0 2px 12px">• 샘플 데이터 카탈로그(DL URL / 라이선스) —— 2-D 는 skimage.data(BSD/public)+ 합성, 3-D 는 실데이터 소스(Stanford/PDS 등)의 DL URL.</p>
+<p style="margin:2px 0 2px 12px">• 연산자의 내력·참고문헌 —— 이 연산자 족의 바탕이 된 연구/기법의 출처.</p>
+<p style="margin:2px 0 2px 12px">• 알고리즘의 정전(저자·연도)과 용도는 위의 <b>패밀리 사용 가이드</b>에 적혀 있습니다.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">실행 가능한 예제(이 연산자를 실제로 호출하는 검증된 샘플)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:good_shape_from_pictures">good_shape_from_pictures</a> — <code style="color:#22d3bf">py -3.11 examples/good_shape_from_pictures.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">타입이 이어지는 다음 연산자(<code style="color:#22d3bf">pairs</code> 를 입력으로 받는 것)</h3>
+<p><a style="color:#22d3bf" href="opspc:drift_audit_check">drift_audit_check</a> · <a style="color:#22d3bf" href="opspc:good_shape_model">good_shape_model</a> · <a style="color:#22d3bf" href="opspc:good_shape_inspect">good_shape_inspect</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">같은 카테고리(<code style="color:#22d3bf">good_shape</code>)</h3>
+<p><a style="color:#22d3bf" href="opspc:good_shape_model">good_shape_model</a> · <a style="color:#22d3bf" href="opspc:good_shape_inspect">good_shape_inspect</a> · <a style="color:#22d3bf" href="opspc:good_shape_calibrate">good_shape_calibrate</a> · <a style="color:#22d3bf" href="opspc:good_shape_drift">good_shape_drift</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: goodshape.py — SPC 연산자 레지스트리. 이 op 노트는 <code style="color:#22d3bf">tools/opdocs.py md</code> 가 자동 생성합니다(직접 편집하지 마세요).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

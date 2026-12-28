@@ -1,0 +1,22 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">good_shape_outline — SPC <code style="color:#22d3bf">good_shape</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>数据种类</b>:<code style="color:#22d3bf">any</code> → <code style="color:#22d3bf">pairs</code></p>
+<p style="margin:2px 0 2px 12px">• <b>调用</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.good_shape_outline(contour, reference=None, *, n_points=120)</code>(要直接调用实现,<code style="color:#22d3bf">import goodshape; goodshape.good_shape_outline(contour, reference=None, *, n_points=120)</code>;从台账取用则 <code style="color:#22d3bf">opsspc.get(&quot;good_shape_outline&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>:无(仅 CPU 参考实现)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
+<p>把闭合轮廓变成与基准一一对应的点：点数、起点和方向都相同。</p>
+<p>&gt; 以下的详细说明为原文 —— 摘要与标题已翻译。</p>
+<p><code style="color:#22d3bf">contour</code> is <code style="color:#22d3bf">(K, 2)</code>, in order along the outline, first point anywhere, in either direction, or the contours of <code style="color:#22d3bf">threshold_sub_pix</code> / <code style="color:#22d3bf">gen_contour_region_xld</code> as they are (the one around the largest area is taken; refused when the edge of the picture cuts it). With one gap far longer than all others it is refused as open, unless the first point is repeated at the end. <code style="color:#22d3bf">reference</code> is the outline of the first good part, as this function returned it, or a model of <code style="color:#22d3bf">good_shape_model</code>; without it <code style="color:#22d3bf">n_points</code> points are taken at equal distances. With it, each point is where the contour crosses the normal of the reference&#x27;s point, so that a notch does not shift the points after it. Where no crossing is near, the nearest point of the contour is taken. Returns <code style="color:#22d3bf">(M, 2)</code> in the contour&#x27;s own position and size. A mirrored part stays mirrored. A defect narrower than the distance of two points can fall between them: take <code style="color:#22d3bf">n_points</code> so that the smallest defect to be found covers two or more.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>
+<p style="margin:2px 0 2px 12px">• 示例数据目录(下载 URL / 许可证) —— 2-D 用 skimage.data(BSD/公有领域)加合成图,3-D 给出真实数据源(Stanford/PDS 等)的下载 URL。</p>
+<p style="margin:2px 0 2px 12px">• 算子来历与参考文献 —— 该算子族所依据的研究/方法出处。</p>
+<p style="margin:2px 0 2px 12px">• 算法的正典(作者、年份)与用途见上面的<b>族使用指南</b>。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">可运行的示例(实际调用该算子并已验证的样例)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:good_shape_from_pictures">good_shape_from_pictures</a> — <code style="color:#22d3bf">py -3.11 examples/good_shape_from_pictures.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">类型可衔接的下一个算子(可接受 <code style="color:#22d3bf">pairs</code> 作为输入)</h3>
+<p><a style="color:#22d3bf" href="opspc:drift_audit_check">drift_audit_check</a> · <a style="color:#22d3bf" href="opspc:good_shape_model">good_shape_model</a> · <a style="color:#22d3bf" href="opspc:good_shape_inspect">good_shape_inspect</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同类别(<code style="color:#22d3bf">good_shape</code>)</h3>
+<p><a style="color:#22d3bf" href="opspc:good_shape_model">good_shape_model</a> · <a style="color:#22d3bf" href="opspc:good_shape_inspect">good_shape_inspect</a> · <a style="color:#22d3bf" href="opspc:good_shape_calibrate">good_shape_calibrate</a> · <a style="color:#22d3bf" href="opspc:good_shape_drift">good_shape_drift</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: goodshape.py — SPC 算子登记表。本条目由 <code style="color:#22d3bf">tools/opdocs.py md</code> 自动生成(请勿手工编辑)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

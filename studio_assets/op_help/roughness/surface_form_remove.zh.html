@@ -15,7 +15,7 @@
 <p>thresh  RANSAC 的内点阈值（高度单位）。为 <code style="color:#22d3bf">None</code> 时使用最小二乘残差的</p>
 <p>鲁棒离散度 <code style="color:#22d3bf">2.5 x 1.4826 x MAD</code>。</p>
 <p>iters   RANSAC 的试行次数。由 <code style="color:#22d3bf">seed</code> 确定。</p>
-<p><code style="color:#22d3bf">coeffs</code> 是<b>以场的中心为原点的物理坐标下的单项式系数</b>。<code style="color:#22d3bf">order=1</code> 时为 <code style="color:#22d3bf">[c0, gx, gy]</code>，<code style="color:#22d3bf">gx</code>/<code style="color:#22d3bf">gy</code> 直接就是梯度； <code style="color:#22d3bf">order=2</code> 时为 <code style="color:#22d3bf">[c0, gx, gy, cxx, cxy, cyy]</code>（按 <code style="color:#22d3bf">x^2, xy, y^2</code> 的顺序）。</p>
+<p><code style="color:#22d3bf">coeffs</code> 是<b>以场的中心为原点的物理坐标下的单项式系数</b>。<code style="color:#22d3bf">order=1</code> 时为 <code style="color:#22d3bf">[c0, gx, gy]</code>，<code style="color:#22d3bf">gx</code>/<code style="color:#22d3bf">gy</code> 直接就是梯度； <code style="color:#22d3bf">order=2</code> 时为 <code style="color:#22d3bf">[c0, gx, gy, cxx, cxy, cyy]</code>（按 <code style="color:#22d3bf">x^2, xy, y^2</code> 的顺序）。远大于起伏的高度偏移在拟合时先去除，只加回 <code style="color:#22d3bf">c0</code>。</p>
 <p>★ 为什么直接接收网格</p>
 <p>现有的 <code style="color:#22d3bf">fit_plane</code> / <code style="color:#22d3bf">fit_plane_ransac</code> 只接收 (N,3) 点云。</p>
 <p>要传入 512² 的高度场，每次都得用 <code style="color:#22d3bf">column_stack</code> 展开成 262144x3 = <b>6.3 MB</b></p>

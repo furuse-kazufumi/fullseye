@@ -12,6 +12,11 @@
 <p><code style="color:#22d3bf">n_unseen</code> is the number of pixels asked for (the mask, or the whole image) that were NOT</p>
 <p>scored: read it together with <code style="color:#22d3bf">n_exceed</code>, which says nothing about them. With a <code style="color:#22d3bf">mask</code> a <code style="color:#22d3bf">RuntimeWarning</code> gives it too; when no pixel asked for can be scored, a <code style="color:#22d3bf">ValueError</code>.</p>
 <p>Raises <code style="color:#22d3bf">ValueError</code> when <code style="color:#22d3bf">image</code> is empty / not 2-D / non-finite, its shape differs from the model, <code style="color:#22d3bf">model</code> lacks the fitted keys, <code style="color:#22d3bf">mask</code> has the wrong shape, <code style="color:#22d3bf">align</code> is unknown, or the image is misaligned (<code style="color:#22d3bf">check</code>) / displaced by more than a quarter of the image (<code style="color:#22d3bf">translate</code>).</p>
+<p>画素尺度の違いが見えるときは ValueError。画像を学習時と同じ尺度に直す。A detected pixel-scale mismatch raises <code style="color:#22d3bf">ValueError</code> (for example, 0..1 versus 0..255). Rescale the image to the training scale before scoring. Equal values in different dtypes give equal scores. Exposure changes and defects on the training scale are scored as usual. Older models without scale metadata are scored as before.</p>
+<p>&gt;&gt;&gt; good = np.stack([np.full((8, 8), v, dtype=np.uint8) for v in (99, 100, 101)])</p>
+<p>&gt;&gt;&gt; model = varmodel_fit(good, spread=&quot;std&quot;)</p>
+<p>&gt;&gt;&gt; varmodel_score(np.full((8, 8), 101.0), model)[&quot;z&quot;][0, 0].item()</p>
+<p>1.0</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>
 <p style="margin:2px 0 2px 12px">• 샘플 데이터 카탈로그(DL URL / 라이선스) —— 2-D 는 skimage.data(BSD/public)+ 합성, 3-D 는 실데이터 소스(Stanford/PDS 등)의 DL URL.</p>
 <p style="margin:2px 0 2px 12px">• 연산자의 내력·참고문헌 —— 이 연산자 족의 바탕이 된 연구/기법의 출처.</p>

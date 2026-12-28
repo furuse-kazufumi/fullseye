@@ -1,0 +1,32 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">cylinder_stitch — 3D <code style="color:#22d3bf">curvilinear</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>資料種類</b>:<code style="color:#22d3bf">table</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>呼叫</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.cylinder_stitch(flats, turns_deg, *, max_shift_px=1.5, search_deg=8.0)</code>(要直接呼叫實作,<code style="color:#22d3bf">import labelflatten; labelflatten.cylinder_stitch(flats, turns_deg, *, max_shift_px=1.5, search_deg=8.0)</code>;從台帳取用則 <code style="color:#22d3bf">ops3d.get(&quot;cylinder_stitch&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>:無(僅 CPU 參考實作)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
+<p>將在轉台上旋轉拍攝的圓柱平面圖拼接成一整圈,並以像素量測重疊處的錯位。</p>
+<p>&gt; 以下的詳細說明為原文 —— 摘要與標題已翻譯。</p>
+<p>Join flat pictures of one cylinder taken as it turned (a turntable) into one turn round -&gt; dict.</p>
+<p><code style="color:#22d3bf">flats</code>: results of <code style="color:#22d3bf">cylinder_flatten</code> with the same <code style="color:#22d3bf">s_mm</code> and pixel size; <code style="color:#22d3bf">turns_deg</code>: how far the part had turned when each was taken, positive when the side facing the camera moved the way <code style="color:#22d3bf">arc_mm</code> grows: to the right in the photo for an axis that runs down (counter-clockwise seen from the top of an upright part), <b>up</b> in the photo for a lying part whose axis runs to the right. When only the opposite sign fits, a note says so. Each pixel of the full turn takes the photo that saw it least obliquely among those with flag 0 (or, failing that, the lowest flag). Returns <code style="color:#22d3bf">image</code>, <code style="color:#22d3bf">arc_mm</code> (-pi R .. pi R), <code style="color:#22d3bf">source</code> (which photo, -1 none), <code style="color:#22d3bf">flags</code>, <code style="color:#22d3bf">obliquity_deg</code>, <code style="color:#22d3bf">overlaps</code>, <code style="color:#22d3bf">overlap_rms</code> and <code style="color:#22d3bf">notes</code>.</p>
+<p><code style="color:#22d3bf">overlaps</code> checks the turns and the axis: for each two photos that share a part, how far the second&#x27;s print lies from the first&#x27;s there, by correlation, so contrast and light do not matter: <code style="color:#22d3bf">shift_px</code> and <code style="color:#22d3bf">shift_mm</code> (along the axis, round it), <code style="color:#22d3bf">turn_off_deg</code> (how much too large the second photo&#x27;s turn is, relative to the first&#x27;s), <code style="color:#22d3bf">match</code> (the correlation; None where the shared part is too small) and <code style="color:#22d3bf">pixels</code>. A note names every shift above <code style="color:#22d3bf">max_shift_px</code>. The shift along the axis is None when the print there is bars along it. Where no shift can be told (a shared part of a few pixels, no print there, a print that repeats, a shift past <code style="color:#22d3bf">search_deg</code> round the axis), <code style="color:#22d3bf">shift_px</code> is <code style="color:#22d3bf">None</code> and <code style="color:#22d3bf">why_not</code> says so. <code style="color:#22d3bf">overlap_rms</code> is the plain grey difference (None without a shared part); it grows with the print&#x27;s contrast, so it has no limit of its own. A wrong turn is read to 0.05 degrees up to 0.9 degrees per column (<code style="color:#22d3bf">mm_per_px</code> over the radius) with the axis known; at 2 degrees per column it can be 0.3 off, and an axis taken from the edges adds its own error (0.1 in the worked example).</p>
+<p>呼び出し例 / call example::</p>
+<p>import numpy as np</p>
+<p>import labelflatten</p>
+<p>K = [[1500, 0, 320], [0, 1500, 240], [0, 0, 1]]</p>
+<p>photo = np.random.default_rng(0).random((480, 640))</p>
+<p>flats = [labelflatten.cylinder_flatten(photo, K, (0, 0, 260), (0, 1, 0), 30.0, mm_per_px=0.5, s_range_mm=(-10, 10))</p>
+<p>for _ in range(3)]</p>
+<p>label = labelflatten.cylinder_stitch(flats, (0, 120, 240))</p>
+<p>assert label[&quot;image&quot;].shape[1] == len(label[&quot;arc_mm&quot;])</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
+<p style="margin:2px 0 2px 12px">• 範例資料目錄(下載 URL / 授權) —— 2-D 用 skimage.data(BSD/公有領域)加合成圖,3-D 給出真實資料源(Stanford/PDS 等)的下載 URL。</p>
+<p style="margin:2px 0 2px 12px">• 運算子來歷與參考文獻 —— 該運算子族所依據的研究/方法出處。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">可執行的範例(實際呼叫該運算子並已驗證的樣例)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example3d:label_flatten_inspect">label_flatten_inspect</a> — <code style="color:#22d3bf">py -3.11 examples_3d/label_flatten_inspect.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">型別可銜接的下一個運算子(可接受 <code style="color:#22d3bf">table</code> 作為輸入)</h3>
+<p><a style="color:#22d3bf" href="op3d:ppf_pose_hypotheses">ppf_pose_hypotheses</a> · <a style="color:#22d3bf" href="op3d:pose_nms_symmetry">pose_nms_symmetry</a> · <a style="color:#22d3bf" href="op3d:fuse_to_voxel">fuse_to_voxel</a> · <a style="color:#22d3bf" href="op3d:soft_equilibrium">soft_equilibrium</a> · <a style="color:#22d3bf" href="op3d:soft_grip">soft_grip</a> · <a style="color:#22d3bf" href="op3d:cable_shape">cable_shape</a> · <a style="color:#22d3bf" href="op3d:cad_solve_stress">cad_solve_stress</a> · <a style="color:#22d3bf" href="op3d:cad_compare_photo">cad_compare_photo</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同類別(<code style="color:#22d3bf">curvilinear</code>)</h3>
+<p><a style="color:#22d3bf" href="op3d:polar_unwrap">polar_unwrap</a> · <a style="color:#22d3bf" href="op3d:cylinder_unwrap">cylinder_unwrap</a> · <a style="color:#22d3bf" href="op3d:cylinder_from_edges">cylinder_from_edges</a> · <a style="color:#22d3bf" href="op3d:surface_from_edges">surface_from_edges</a> · <a style="color:#22d3bf" href="op3d:cylinder_flatten">cylinder_flatten</a> · <a style="color:#22d3bf" href="op3d:cone_flatten">cone_flatten</a> · <a style="color:#22d3bf" href="op3d:fit_zernike">fit_zernike</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: labelflatten.py — 3D 運算子登記表。本條目由 <code style="color:#22d3bf">tools/opdocs.py md</code> 自動產生(請勿手動編輯)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

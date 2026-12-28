@@ -6,7 +6,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>把一組位姿合成一棵可按名稱追蹤的座標系樹。</p>
 <p>&gt; 以下的詳細說明為原文 —— 摘要與標題已翻譯。</p>
-<p><code style="color:#22d3bf">poses</code>: <code style="color:#22d3bf">frame_pose</code> で作った姿勢の並び。<code style="color:#22d3bf">unit</code>: 木の長さの単位(省けない。姿勢ごとの単位から直す)。向きはどちらで渡してもよい(「カメラを手先から」と「手先をカメラから」は同じつなぎ)。</p>
+<p><code style="color:#22d3bf">poses</code>: <code style="color:#22d3bf">frame_pose</code> で作った姿勢の並び。<code style="color:#22d3bf">unit</code>: 木の長さの単位(省けない。姿勢ごとの単位から直す)。向きはどちらで渡してもよい(「カメラを手先から」と「手先をカメラから」は同じつなぎ)。保存した姿勢表も可。 / Accepts pose tables restored by <code style="color:#22d3bf">load_json</code>.</p>
 <p><b>動く座標</b>は、同じ組を <code style="color:#22d3bf">time</code> つきで 2 つ以上渡す。時刻は組ごとに全部違う事。その時は <code style="color:#22d3bf">root</code>(動かない座標の名前、例 <code style="color:#22d3bf">&quot;base&quot;</code>)も必ず言う。時刻の間は、<code style="color:#22d3bf">root</code> に近い方の座標から見た遠い方の座標の、位置を直線・回転を球面で補間する。見る側で道すじが変わる(台から見て真っすぐな動きは、手先から見ると曲がる)ので、姿勢を渡す向きや順番では決めない。<code style="color:#22d3bf">max_gap</code> [秒] を超えて空いた所は <code style="color:#22d3bf">frame_lookup</code> が補間を断る。</p>
 <p>木にならない時:</p>
 <p style="margin:2px 0 2px 12px">• 同じ組を 2 回(時刻なし)入れて食い違う、または輪になる → <code style="color:#22d3bf">on_mismatch=&quot;refuse&quot;</code>(既定)は、食い違いの大きさを書いた <code style="color:#22d3bf">ValueError</code>。<code style="color:#22d3bf">&quot;report&quot;</code> は、後から来た方を道に使わず、<code style="color:#22d3bf">mismatches</code> に <code style="color:#22d3bf">{of, seen_from, through, length, deg}</code> を入れて返す(平均はしない)。丸めの差で合う輪は食い違いに数えない</p>

@@ -18,8 +18,8 @@
   "verified_through_mcp_pipeline"
  ],
  "counts": {
-  "allowed": 1655,
-  "refused": 1169,
+  "allowed": 1657,
+  "refused": 1167,
   "refused_by_reason": {
    "example_chain_too_long": 16,
    "input_count_differs_from_graph": 2,
@@ -29,9 +29,9 @@
    "no_sample_input": 32,
    "nonfinite_output": 23,
    "output_type_differs_from_declared": 8,
-   "sample_run_failed": 919,
+   "sample_run_failed": 918,
    "time_limit": 8,
-   "unsupported_value": 21
+   "unsupported_value": 20
   }
  },
  "ops": {
@@ -13129,6 +13129,32 @@
    },
    "array_params": []
   },
+  "create_ncc_model": {
+   "ledger": [
+    "opsmv",
+    "OPSMV"
+   ],
+   "key": "create_ncc_model",
+   "data": [
+    {
+     "name": "template",
+     "sort": "image2d",
+     "literal": false
+    }
+   ],
+   "params": [],
+   "example": {
+    "stages": [
+     {
+      "op": "create_ncc_model",
+      "inputs": [
+       "have:image"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
   "critical_angle_deg": {
    "ledger": [
     "opsoptics",
@@ -23710,6 +23736,66 @@
      {
       "op": "find_caltab",
       "inputs": [
+       "have:image"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "find_ncc_models": {
+   "ledger": [
+    "opsmv",
+    "OPSMV"
+   ],
+   "key": "find_ncc_models",
+   "data": [
+    {
+     "name": "model",
+     "sort": "table",
+     "literal": false
+    },
+    {
+     "name": "image",
+     "sort": "image2d",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "min_score",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.5
+    },
+    {
+     "name": "max_matches",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 10
+    },
+    {
+     "name": "min_distance",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 5
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "create_ncc_model",
+      "inputs": [
+       "have:image"
+      ]
+     },
+     {
+      "op": "find_ncc_models",
+      "inputs": [
+       "stage:1",
        "have:image"
       ]
      }
@@ -80084,7 +80170,15 @@
    ],
    "key": "surface_parts",
    "data": [],
-   "params": [],
+   "params": [
+    {
+     "name": "explain",
+     "kind": "bool",
+     "required": false,
+     "unit": null,
+     "default": false
+    }
+   ],
    "example": {
     "stages": [
      {
@@ -92763,7 +92857,6 @@
   "cr_feasible": "sample_run_failed",
   "cr_route": "sample_run_failed",
   "create_lexicon": "sample_run_failed",
-  "create_ncc_model": "unsupported_value",
   "crest_sight_distance": "sample_run_failed",
   "crlb_gaussian": "sample_run_failed",
   "crosshair": "sample_run_failed",
@@ -92886,7 +92979,6 @@
   "filter_kalman": "sample_run_failed",
   "find_checkerboard_corners": "sample_run_failed",
   "find_marks_and_pose": "sample_run_failed",
-  "find_ncc_models": "sample_run_failed",
   "fingerprint_correlate": "sample_run_failed",
   "fisher_lda_fit": "sample_run_failed",
   "fisher_lda_score": "sample_run_failed",
@@ -93813,6 +93905,7 @@
   "cplx_newton_basins",
   "create_bg_esti",
   "create_funct_1d_array",
+  "create_ncc_model",
   "curvature_torsion",
   "curve3d_tube_mesh",
   "d2_distribution",
@@ -93933,7 +94026,6 @@
   "lf_to_mla",
   "lf_views",
   "line_defects",
-  "line_reference",
   "linescan_acquire",
   "local_min_max_funct_1d",
   "lucky_select",
@@ -94002,7 +94094,6 @@
   "polygon_yaw_read",
   "principal_curvatures",
   "principal_moments",
-  "profile_params",
   "project_cylindrical",
   "project_spherical",
   "psd_welch",

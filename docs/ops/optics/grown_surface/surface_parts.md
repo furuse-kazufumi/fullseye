@@ -8,18 +8,20 @@ gpu: なし
 examples: [surface_with_defects]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.8  # fullseye lib version this note was generated for
+version: 1.3.9  # fullseye lib version this note was generated for
 ---
 
 # surface_parts — OPTICS `grown_surface` op
 
 - **データ種**: `なし` → `table`(引数だけで決まる op —— 画像やデータの入力を取らない)
-- **呼び出し**: `import fullseye as fs; fs.ledger.surface_parts() -> 'dict'` (実装を直接呼ぶなら `import surfacegrow; surfacegrow.surface_parts() -> 'dict'`、台帳から引くなら `opsoptics.get("surface_parts")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.surface_parts(explain=False) -> 'dict'` (実装を直接呼ぶなら `import surfacegrow; surfacegrow.surface_parts(explain=False) -> 'dict'`、台帳から引くなら `opsoptics.get("surface_parts")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方
 
 The parts with their default parameters (a copy) -> dict.
+
+With *explain*, each parameter is ``{"default": value, "meaning": text}``.
 
 ## ファミリ共通の入力契約(fail-closed)
 

@@ -140,10 +140,10 @@
 
 | | 件数 |
 |---|---|
-| 2-D 台帳の例 | 525 |
+| 2-D 台帳の例 | 527 |
 | `tests/test_poc_scripts_run.py` が走らせる | 319 |
-| `tests/test_example_scripts_run.py` が走らせる | 206 |
-| ディスク上の例のスクリプト(`examples/*.py`) | 534 |
+| `tests/test_example_scripts_run.py` が走らせる | 208 |
+| ディスク上の例のスクリプト(`examples/*.py`) | 536 |
 | うち 2-D 台帳の外(`examples2d.EXCLUDED`) | 9 |
 | 台帳の外だが、名指しの試験が走らせる | 4 |
 | **どの門も走らせていない** | **5** |

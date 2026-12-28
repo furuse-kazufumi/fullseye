@@ -256,7 +256,7 @@
     {
       "module": "geometry2d.py",
       "function": "intersection_lines",
-      "line": 158,
+      "line": 187,
       "exception_types": [
         "ValueError"
       ],
@@ -267,7 +267,7 @@
     {
       "module": "geometry2d.py",
       "function": "_cs_pts",
-      "line": 212,
+      "line": 243,
       "exception_types": [],
       "returned_or_assigned": "np.concatenate([np.asarray(c, float) for c in cs], 0) if cs else np.zeros((0, 2))",
       "classification": "legitimate_empty",
@@ -276,7 +276,7 @@
     {
       "module": "geometry2d.py",
       "function": "_distance_lc_fragments",
-      "line": 560,
+      "line": 592,
       "exception_types": [
         "TypeError, ValueError"
       ],
@@ -287,7 +287,7 @@
     {
       "module": "geometry2d.py",
       "function": "_distance_lc_fragments",
-      "line": 563,
+      "line": 595,
       "exception_types": [],
       "returned_or_assigned": "[]",
       "classification": "legitimate_empty",
