@@ -153,5 +153,5 @@ def test_an_ai_opens_a_chart_of_a_file(ai):  # noqa: F811
     assert not result.get("isError") and "UCL" in text and "no window" not in text, text
     result, text = ai.call("fullseye_windows", action="do", window="areas", what="select 5")
     assert not result.get("isError") and "selected no. 5" in text, text
-    with pytest.raises(Exception, match="name columns of the table; it has hole, area"):
+    with pytest.raises(Exception, match="name columns of the table; it has hole, area.*header="):
         ai.call("fullseye_show", path="a.csv", kind="box", options={"value": "area", "by": "nothing"}, window="b")

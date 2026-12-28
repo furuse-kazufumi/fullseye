@@ -859,7 +859,9 @@ def show(x=None, title=None, *, window=None, place=None, screen=None, zoom=None,
         ``.md``, ``.txt`` or ``.log`` file. ``format`` = "markdown", "plain" or "ansi" when it is taken wrongly.
     table : list of dicts, dict of columns, array, DataFrame or ``.csv`` file, optional
         With ``columns`` (which, in this order), ``units={"area": "px"}``, ``limits={"area": [0, 800]}`` (rows outside are marked as not OK),
-        ``marks`` (one word per row: "ok", "ng", "warning") and ``digits={"area": 1}``.
+        ``marks`` (one word per row: "ok", "ng", "warning") and ``digits={"area": 1}``. How a file is read, when it is taken wrongly (also for
+        ``graph`` and the charts of :func:`fullseye.plot`): ``encoding="cp1252"``, ``delimiter=";"``, ``decimal=","``, ``header`` (the line with the
+        names, from 1, or ``False``), ``skip_footer`` (how many last lines are no rows). The line below the table says how it was read.
     number : number, dict or list, optional
         One or a few values in large figures, with ``name``, ``unit``, ``limits=[low, high]``, ``state`` ("ok", "ng", "warning").
     graph : list, dict of lists, ``{"x": [...], "y": [...]}``, optional
