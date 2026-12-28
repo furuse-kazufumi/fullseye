@@ -11,7 +11,8 @@ import re
 
 import numpy as np
 
-from fullseye_plot import KINDS, REASONS, RULE_NUMBERS, _some, reasons_of
+import fullseye_plot_groups as grouped
+from fullseye_plot import FAMILIES, GROUPED, KINDS, REASONS, RULE_NUMBERS, _some, reasons_of
 from fullseye_plot_words import word
 from fullseye_view_chart_draw import Scene, tick_texts, ticks
 from fullseye_view_chart_model import Look
@@ -47,13 +48,18 @@ def quantity_text(plot, lang, fallback="value"):
 class View:
     """What is seen of a plot, and what is selected in it."""
 
-    HELP = ("select 3,18 (numbers as in the chart), select + 9, select - 9, select marked, select LOW..HIGH, clear, zoom LOW HIGH or fit, "
+    HELP = ("select 3,18 (numbers as in the chart), select + 9, select - 9, select marked, select LOW..HIGH, select group NAME, clear, zoom LOW HIGH or fit, "
             "view %s, numbers" % " or ".join(KINDS))
 
     def __init__(self, plot):
         self.plot, self.rows, self.zoomed = plot, np.zeros(0, np.int64), None
         self.pointer = self._drag = None
         self.frame, self.hidden = {}, frozenset()
+
+    @property
+    def by_rows(self):
+        """Does a number in the chart mean a row of the data (else a point or a subgroup)?"""
+        return self.plot.kind == "capability" or self.plot.kind in GROUPED
 
     # -- selection -------------------------------------------------------------------------- #
     def select(self, rows, how="set"):
@@ -78,6 +84,8 @@ class View:
         plot = self.plot
         if plot.kind == "capability":
             return plot.fig["bad"]
+        if plot.kind in GROUPED:
+            return np.array(sorted({o["row"] for o in plot.outside}), np.int64)
         return self.rows_of_items(sorted({o["row"] for o in plot.outside}))
 
     def selection(self):
@@ -86,10 +94,12 @@ class View:
             return None
         rows, plot = self.rows, self.plot
         items = self.items()
-        numbers = rows + 1 if plot.kind == "capability" else items + 1
+        numbers = rows + 1 if self.by_rows else items + 1
         out = {"rows": rows.tolist(), "numbers": numbers.tolist(), "values": [None if math.isnan(v) else v for v in plot.values[rows].tolist()],
                "x": plot.fig["x"]}
-        if plot.fig["names"]:
+        if plot.kind in GROUPED:
+            out["groups"], out["x"] = [plot.fig["names"][i] for i in items], "row"
+        elif plot.fig["names"]:
             out["names"] = [plot.fig["names"][i] for i in items]
         elif plot.options_names and len(plot.options_names) == plot.values.size:
             out["names"] = [plot.options_names[i] for i in rows]
@@ -168,16 +178,16 @@ class View:
         plot, lang = self.plot, look.lang
         out, groups = [], {}
         for one in plot.outside:
-            for reason in one["reasons"] if plot.kind != "capability" else ():
+            for reason in [r for r in one["reasons"] if r != "far from the box"] if plot.kind != "capability" else ():
                 groups.setdefault((one["panel"], reason), []).append(one["number"])
-        rules = plot.options["rules"]
+        rules = plot.options.get("rules")
         for (panel, reason), numbers in groups.items():
             rule = RULE_NUMBERS.get(rules, {}).get(next((b for b, t in REASONS.items() if t == reason), 0)) if panel == plot.fig["panels"][0]["name"] else None
             text = word(reason, lang) + (" [%s %d]" % ({"nelson": "Nelson"}.get(rules, "Western Electric"), rule) if rule else "")
             out.append(("◆%s, %s: %s" % (word(panel, lang), text, _some(numbers)), ALERT[look.dark]))
         out += [("· " + note, look.text) for note in plot.notes_in(lang)]
         if plot.fig["how"]:
-            out.append((plot.fig["how"], look.muted))
+            out.append((word(plot.fig["how"], lang), look.muted))
         return out
 
     def _legend(self, scene, look, left, right, y, cut=False):
@@ -259,11 +269,18 @@ class View:
         room = bottom - top
         gap = em * 1.1
         histogram = self.plot.kind == "capability"
-        heights = [(room - em * 3.2 - gap * (len(fig["panels"]) - 1)) * panel["share"] for panel in fig["panels"]]
+        turned = lines = 0
+        if self.plot.kind in GROUPED:                            # every group has its name, upright when they are long, and its n
+            wide = max(min(look.measure(t, em), em * 9) for t in self._names(look))
+            turned = wide > (right - left - em * 9) / (high - low) - em * 0.5
+            lines = (wide + em * 0.6 if turned else em * 1.4) + em * (1.4 if "n" in fig["panels"][0]["marks"][0] else 0)
+        below = lines + em * (1.9 if self._axis_word() else 0.5) if lines else em * 3.2
+        heights = [(room - below - gap * (len(fig["panels"]) - 1)) * panel["share"] for panel in fig["panels"]]
         ranges = [self._range(panel, max(0.09, min(0.3, em * 2.4 / max(1.0, h)))) for panel, h in zip(fig["panels"], heights)]
         level_texts = [[(lv, "%s %s" % (lv["name"], self._level_text(lv["at"], span, look)) if lv["name"] else "0") for lv in panel["levels"] if not lv.get("across")]
                        for panel, span in zip(fig["panels"], ranges)]
-        margin = max((look.measure(t, em) for texts in level_texts for _l, t in texts), default=0) + (em * 0.9 if any(level_texts) else 0)
+        pareto = self.plot.kind == "pareto"
+        margin = look.measure("100 %", em) + em * 0.9 if pareto else max((look.measure(t, em) for texts in level_texts for _l, t in texts), default=0) + (em * 0.9 if any(level_texts) else 0)
         plots = []
         tick_rows = [ticks(a, b, max(2, h / (em * 2.4))) for (a, b), h in zip(ranges, heights)]
         tick_words = [_minus(tick_texts(t, decimal=decimal(".", look.lang))) for t in tick_rows]
@@ -285,16 +302,24 @@ class View:
                 scene.line([(x0, at), (x1, at)], look.line, 1, 0.55)
                 scene.text(x0 - em * 0.45, at, text, look.muted, em, "right")
             name = panel.get("axis") or panel["name"]
-            label = quantity_text(self.plot, look.lang) if name == "value" else word(name, look.lang) + (
-                " [%s]" % self.plot.unit if self.plot.unit and not histogram else "")
+            label = quantity_text(self.plot, look.lang, name) if name in ("value", "mean", "sum") else word(name, look.lang) + (
+                " [%s]" % self.plot.unit if self.plot.unit and not histogram and not pareto else "")
             scene.text(left + em * 0.5, y + h / 2, look.fit(label, h + em), look.text, em, "center", turn=True)
-            (self._bars if histogram else self._points)(scene, look, panel, place)
+            if self.plot.kind in GROUPED:
+                grouped.draw(self, scene, look, panel, place, ALERT[look.dark])
+                if pareto:
+                    grouped.percent_axis(self, scene, look, place, panel["marks"][0]["total"])
+            else:
+                (self._bars if histogram else self._points)(scene, look, panel, place)
             self._level_names(scene, look, place, level_texts[index])
             scene.line([(x0, y), (x0, y + h), (x1, y + h)], look.muted, 1)
             plots.append(box)
             y += h + gap
         base = plots[-1][1] + plots[-1][3]
         place = self.frame["panels"][-1]
+        if lines:
+            self._group_names(scene, look, place, base, turned, lines, below)
+            return
         if histogram:
             values = ticks(low, high, max(2, (x1 - x0) / (em * 6)))
             marks = list(zip(values, _minus(tick_texts(values, decimal=decimal(".", look.lang)))))
@@ -314,9 +339,43 @@ class View:
         label = quantity_text(self.plot, look.lang) if histogram else word(fig["x"], look.lang)
         scene.text((x0 + x1) / 2, base + em * 2.4, label, look.text, em, "center")
 
+    def _names(self, look):
+        names = self.plot.fig["names"]
+        return names[:-1] + [word("others", look.lang)] if self.plot.fig["panels"][0]["marks"][0].get("rest") else names
+
+    def _axis_word(self):
+        """Names speak for themselves; plain numbers need a word below them."""
+        return self.plot.fig["x"] if all(n.isdigit() for n in self.plot.fig["names"]) else ""
+
+    def _group_names(self, scene, look, place, base, turned, lines, below):
+        em, (x, _y, w, _h), counts = look.em, place["box"], self.plot.fig["panels"][0]["marks"][0].get("n")
+        room, free = grouped.slot(place), -1e9
+        for i, name in enumerate(self._names(look)):
+            at = self.to_x(place, i + 1)
+            if not x <= at <= x + w:
+                continue
+            scene.line([(at, base), (at, base + em * 0.3)], look.muted, 1)
+            text = look.fit(name, em * 9 if turned else room - em * 0.3)
+            wide = em * 1.1 if turned else look.measure(text, em)
+            if at - wide / 2 < free:
+                continue
+            free = at + wide / 2 + em * 0.1
+            if turned:
+                scene.text(at, base + em * 0.55 + look.measure(text, em) / 2, text, look.text, em, "center", turn=True)
+            else:
+                scene.text(at, base + em * 1.05, text, look.text, em, "center")
+            if counts is not None and look.measure(str(counts[i]), em) < max(room - em * 0.2, wide):
+                scene.text(at, base + lines - em * 0.35, str(counts[i]), look.muted, em, "center")
+        if counts is not None:
+            scene.text(x - em * 0.45, base + lines - em * 0.35, "n", look.muted, em, "right")
+        if self._axis_word():
+            scene.text(x + w / 2, base + below - em * 0.75, word(self._axis_word(), look.lang), look.text, em, "center")
+
     def _range(self, panel, part):
         """The vertical range; *part* of it stays free at each end, so that a number fits above the highest point."""
-        parts = [np.ravel(np.asarray(m["y"], np.float64)) for m in panel["marks"]]
+        if "range" in panel:
+            return panel["range"]
+        parts = [np.ravel(np.asarray(m.get("reach", m["y"]), np.float64)) for m in panel["marks"]]
         parts += [np.ravel(np.asarray(lv["at"], np.float64)) for lv in panel["levels"] if not lv.get("across")]
         values = np.concatenate(parts)
         values = values[np.isfinite(values)]
@@ -497,7 +556,10 @@ class View:
         items = self.items()
         for place in self.frame["panels"]:
             (x, y, w, h), panel = place["box"], self.plot.fig["panels"][place["panel"]]
-            if items.size and "selection" not in self.hidden:
+            if self.plot.kind in GROUPED:
+                if items.size and "selection" not in self.hidden:
+                    grouped.draw_selection(self, scene, look, place, self.rows)
+            elif items.size and "selection" not in self.hidden:
                 if histogram:
                     bars = panel["marks"][0]
                     part = np.bincount(bars["of"][self.rows][bars["of"][self.rows] >= 0], minlength=bars["y"].size)
@@ -540,6 +602,8 @@ class View:
 
     def tell(self, found, lang):
         """The lines for a point or bar: number, name, value, reasons."""
+        if self.plot.kind in GROUPED:
+            return grouped.tell(self, found, lang)
         panel, item, order = found
         fig = self.plot.fig
         mark = fig["panels"][panel]["marks"][order]
@@ -590,7 +654,7 @@ class View:
             scene.image(cx, cy, wide * scale, tall * scale, _rgba(array))
             more = len(places) - across * down if i == across * down - 1 else 0
             values = self.plot.values[place * pictures["per"]:(place + 1) * pictures["per"]]
-            text = "%d" % (place + 1) + (" · " + self.plot.fig["names"][place] if self.plot.fig["names"] and len(self.plot.fig["names"]) == len(pictures["arrays"]) else "")
+            text = "%d" % (place + 1) + (" · " + self.plot.fig["names"][place] if self.plot.kind not in GROUPED and self.plot.fig["names"] and len(self.plot.fig["names"]) == len(pictures["arrays"]) else "")
             if pictures["per"] == 1 and math.isfinite(values[0]):
                 text += " · " + number_text(float(values[0]), look.lang, 5) + (" " + self.plot.unit if self.plot.unit else "")
             if more:
@@ -657,6 +721,8 @@ class View:
         place = self.panel_at(x, y)
         if place is None:
             return None
+        if self.plot.kind in GROUPED:
+            return grouped.at(self, place, x, y)
         marks = self.plot.fig["panels"][place["panel"]]["marks"]
         if self.plot.kind == "capability":
             i = int(np.searchsorted(marks[0]["edges"], self.from_x(place, x), "right")) - 1
@@ -717,10 +783,13 @@ class View:
             return
         if not d["moved"]:
             found = self.at(*d["from"])
-            self.select([] if found is None else self.rows_of_items([found[1]]), "turn" if d["add"] else "set")
+            self.select([] if found is None else list(found[3:]) or self.rows_of_items([found[1]]), "turn" if d["add"] else "set")
             return
         place = self.panel_at(*d["from"])
         (ax, bx), (ay, by) = (sorted(v) for v in zip(d["from"], d["to"]))
+        if self.plot.kind in GROUPED:
+            self.select(grouped.rows_in(self, place, ax, bx, ay, by), "add" if d["add"] else "set")
+            return
         marks = self.plot.fig["panels"][place["panel"]]["marks"]
         if self.plot.kind == "capability":
             edges = self.to_x(place, marks[0]["edges"])
@@ -770,6 +839,11 @@ class View:
             rest = rest.lstrip("+- ") if how != "set" else rest
             if rest == "marked":
                 self.select(self.marked_rows(), how)
+            elif self.plot.kind in GROUPED and rest.startswith("group "):
+                name = rest[6:].strip()
+                if name not in self.plot.fig["names"]:
+                    raise ValueError("select: the groups are %s, not %r" % (", ".join(self.plot.fig["names"][:30]), name))
+                self.select(self.rows_of_items([self.plot.fig["names"].index(name)]), how)
             else:
                 items = []
                 for one in re.split(r"[\s,]+", rest):
@@ -778,11 +852,11 @@ class View:
                         raise ValueError("select: expected numbers such as 3,18 or 5..9, or marked, not %r" % one)
                     low = int(span[1])
                     high = int(span[2] or low)
-                    most = self.plot.values.size if self.plot.kind == "capability" else self.plot.fig["count"]
+                    most = self.plot.values.size if self.by_rows else self.plot.fig["count"]
                     if not 1 <= low <= high <= most:
                         raise ValueError("select: the numbers go from 1 to %d, not %s" % (most, one))
                     items += range(low - 1, high)
-                self.select(items if self.plot.kind == "capability" else self.rows_of_items(items), how)
+                self.select(items if self.by_rows else self.rows_of_items(items), how)
         elif verb == "clear" and not rest:
             self.select([])
         elif verb == "zoom" and rest == "fit":
@@ -801,8 +875,9 @@ class View:
 
     def show_kind(self, kind):
         """The same values in another chart; the selected rows stay selected."""
-        if kind not in KINDS:
-            raise ValueError("view: expected %s, got %r" % (", ".join(KINDS), kind))
+        family = next(f for f in FAMILIES if self.plot.kind in f)
+        if kind not in family:
+            raise ValueError("view: expected %s, got %r" % (", ".join(family), kind))
         if kind != self.plot.kind:
             self.plot, self.zoomed, self.pointer = self.plot.as_kind(kind), None, None
 
@@ -811,9 +886,9 @@ class View:
         plot, chosen = self.plot, self.selection()
         text = "%s, %d %s" % (word(plot.kind), plot.values.size, "values")
         facts = plot.facts
-        text += "; " + ", ".join("%s %s" % (k, number_text(v)) for k, v in facts.items() if k in ("UCL", "LCL", "h", "Cp", "Cpk", "Ppk") and v is not None)
+        text += "; " + ", ".join("%s %s" % (k, number_text(v)) for k, v in facts.items() if k in ("UCL", "LCL", "h", "Cp", "Cpk", "Ppk", "groups", "total", "categories", "categories for 80 %") and v is not None)
         numbers = list(dict.fromkeys(o["number"] for o in plot.outside))
-        text += "; %d %s%s" % (len(numbers), "outside" if plot.kind == "capability" else "marked", " (no. %s)" % _short(numbers) if numbers else "")
+        text += "; %d %s%s" % (len(numbers), "outside" if self.by_rows else "marked", " (no. %s)" % _short(numbers) if numbers else "")
         if chosen:
             text += "; selected no. " + _short(chosen["numbers"])
         return text
@@ -886,3 +961,6 @@ def _wrap(text, look, width):
             line = ""
         line += piece
     return lines + [line.rstrip()] if line.strip() else lines
+
+
+View.diamond = staticmethod(_diamond)

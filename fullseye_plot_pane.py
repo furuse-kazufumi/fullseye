@@ -11,7 +11,7 @@ import math
 import numpy as np
 
 import studio_theme
-from fullseye_plot import KINDS, from_item
+from fullseye_plot import FAMILIES, KINDS, from_item
 from fullseye_plot_draw import View, number_text
 from fullseye_plot_words import word
 from fullseye_view_chart_draw import paint, qt_width
@@ -57,6 +57,21 @@ def icon(QtGui, QtCore, name, px=40):
         lines((16.4, 3.5), (16.4, 16.5), width=1.1)
         for x, y in ((6.6, 12.5), (10, 5.5), (13.4, 11.5)):
             lines((x, 16), (x, y), width=2.2)
+    elif name == "box":
+        for x, a, b, c, d in ((6, 3.5, 7, 12, 15), (14, 5, 9, 14, 17)):
+            lines((x, a), (x, b), width=1.1)
+            lines((x, c), (x, d), width=1.1)
+            lines((x - 2.6, b), (x + 2.6, b), (x + 2.6, c), (x - 2.6, c), (x - 2.6, b))
+    elif name == "errorbar":
+        for x, a, b in ((5, 5, 13), (10, 3.5, 10), (15, 8, 16)):
+            lines((x, a), (x, b), width=1.3)
+            lines((x - 1.8, a), (x + 1.8, a), width=1.3)
+            lines((x - 1.8, b), (x + 1.8, b), width=1.3)
+            lines((x - 0.4, (a + b) / 2), (x + 0.4, (a + b) / 2), width=3.6)
+    elif name == "pareto":
+        for x, y in ((5, 8.5), (10, 12), (15, 14)):
+            lines((x, 16.5), (x, y), width=2.4)
+        lines((5, 7), (10, 4.5), (16, 3.5), width=1.1)
     elif name == "marked":
         p.setPen(QtCore.Qt.PenStyle.NoPen)
         p.setBrush(ink)
@@ -64,6 +79,12 @@ def icon(QtGui, QtCore, name, px=40):
         lines((3.5, 17), (16.5, 17), width=1.1)
     p.end()
     return QtGui.QIcon(pm)
+
+
+def _short_list(numbers):
+    """"1..40,57": what ``select`` takes back, for up to 200 pieces."""
+    from fullseye_plot import _some
+    return _some(numbers, 200).partition(" …")[0].replace("–", "..").replace(" ", "")
 
 
 def pane_class(QtWidgets, QtGui, QtCore):
@@ -174,8 +195,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
             keys = {Qt.Key.Key_1: 0, Qt.Key.Key_2: 1, Qt.Key.Key_3: 2, Qt.Key.Key_4: 3, Qt.Key.Key_5: 4}
             if seen is None or event.modifiers() & (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.AltModifier):
                 super().keyPressEvent(event)
-            elif key in keys:
-                pane.show_kind(KINDS[keys[key]])
+            elif key in keys and keys[key] < len(pane.family()):
+                pane.show_kind(pane.family()[keys[key]])
             elif key in (Qt.Key.Key_Left, Qt.Key.Key_Right) and seen.rows.size:
                 items = seen.items()
                 if items.size:
@@ -215,8 +236,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
             layout.addWidget(self.canvas)
             self.setFocusProxy(self.canvas)
             self.actions_by_name = {}
-            for index, name in enumerate(KINDS):
-                self._action(name, name, lambda n=name: self.show_kind(n), str(index + 1), check=True)
+            for name in KINDS:
+                self._action(name, name, lambda n=name: self.show_kind(n), str(next(f.index(name) for f in FAMILIES if name in f) + 1), check=True)
             self._action("marked", "Select marked", self.select_marked, "M")
             self._action("fit", "Whole range", self.fit, "0", picture=False)
             self._action("clear", "Clear", self.clear, "Esc", picture=False)
@@ -237,6 +258,10 @@ def pane_class(QtWidgets, QtGui, QtCore):
             action.triggered.connect(lambda _checked=False: run())
             self.actions_by_name[name] = action
 
+        def family(self):
+            """The kinds of chart that show the values of this window."""
+            return FAMILIES[0] if self.seen is None else next(f for f in FAMILIES if self.seen.plot.kind in f)
+
         def band(self):
             """Height that the row of buttons covers when the pane stands alone; a viewer window has its row beside the pane."""
             return getattr(self, "covered", 0.0)
@@ -256,6 +281,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             a = self.actions_by_name
             for name in KINDS:
                 a[name].setChecked(self.seen.plot.kind == name)
+                a[name].setVisible(name in self.family() and len(self.family()) > 1)
             a["marked"].setEnabled(bool(len(self.seen.marked_rows())))
             a["clear"].setEnabled(bool(self.seen.rows.size))
             self._say_status()
@@ -376,6 +402,16 @@ def pane_class(QtWidgets, QtGui, QtCore):
             painter = QtGui.QPainter(image)
             painter.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing, True)
             painter.setPen(QtGui.QPen(QtGui.QColor(studio_theme.colour("accent")), 2))
+            if item["meta"].get("groups"):                       # bars: the share of each group
+                counts = {}
+                for name, v in zip(item["meta"]["groups"], item["arrays"][0].tolist()):
+                    counts[name] = counts.get(name, 0) + (v if item["meta"]["plot"] == "pareto" else 1)
+                counts = sorted(counts.values(), reverse=True)[:12]
+                for i, v in enumerate(counts):
+                    wide, high = image.width() * 0.92 / len(counts), image.height() * 0.85 * v / (max(counts) or 1)
+                    painter.fillRect(QtCore.QRectF(image.width() * 0.04 + i * wide, image.height() * 0.95 - high, wide * 0.8, high), QtGui.QColor(studio_theme.colour("accent")))
+                painter.end()
+                return image
             low, span = float(values.min()), float(values.max() - values.min()) or 1.0
             painter.drawPolyline([QtCore.QPointF(image.width() * (0.04 + 0.92 * i / max(1, values.size - 1)), image.height() * (0.9 - 0.8 * (float(v) - low) / span))
                                   for i, v in enumerate(values)])
@@ -383,7 +419,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             return image
 
         def tool_actions(self):
-            return [self.actions_by_name[n] for n in (*KINDS, "marked", "copy", "save")]
+            return [self.actions_by_name[n] for n in (*(KINDS if self.seen is None else self.family() if len(self.family()) > 1 else ()), "marked", "copy", "save")]
 
         def menu_actions(self):
             a = self.actions_by_name
@@ -407,7 +443,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
         def marked(self):
             """What the person has selected: rows (from 0), numbers (from 1), values, pictures."""
             chosen = self.seen.selection() if self.seen is not None else None
-            return chosen and dict(chosen, value="select " + ",".join(map(str, chosen["numbers"][:50])))
+            return chosen and dict(chosen, value="select " + _short_list(chosen["numbers"]))
 
         def present(self):
             seen = self.seen

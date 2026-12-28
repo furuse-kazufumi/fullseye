@@ -241,7 +241,7 @@ def test_limits_and_bars_in_the_pixels():
     assert heights == [c for c, f in zip(bars["y"].tolist(), bars["flags"]) if c and not f]
 
 
-@pytest.mark.parametrize("kind", fp.KINDS)
+@pytest.mark.parametrize("kind", fp.CONTROL)
 @pytest.mark.parametrize("lang", ["en", "ja", "de"])
 def test_no_text_lies_on_another(kind, lang):
     from fullseye_view_chart_draw import pillow_width
@@ -336,7 +336,7 @@ def test_the_window(monkeypatch):
     demo.mouse(pane.canvas, QtCore.QEvent.Type.MouseButtonPress, View.to_x(place, 18), View.to_y(place, p.values[17]))
     demo.mouse(pane.canvas, QtCore.QEvent.Type.MouseButtonRelease, View.to_x(place, 18), View.to_y(place, p.values[17]))
     assert told[-1]["rows"] == [17] == pane.marked()["rows"] and "no. 18" in window.line.text()
-    for kind in fp.KINDS[2:]:
+    for kind in fp.CONTROL[2:]:
         pane.show_kind(kind)
         assert np.ptp(np.asarray(pane.grab().toImage().constBits())) > 0 and pane.describe()["view"] == kind and pane.marked()["rows"] == [17]
     assert "xbar_r needs" not in window.line.text()
@@ -363,7 +363,7 @@ def test_show_takes_a_plot_or_values():
 def test_office_files_hold_real_charts_with_their_numbers(tmp_path, ending):
     openpyxl = pytest.importorskip("openpyxl")
     from fullseye_plot_office import write
-    plots = [made(k) for k in fp.KINDS]
+    plots = [made(k) for k in fp.CONTROL]
     with zipfile.ZipFile(write(tmp_path / ("report" + ending), plots)) as z:
         names = set(z.namelist())
         for name in names:

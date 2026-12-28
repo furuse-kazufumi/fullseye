@@ -20,16 +20,20 @@ import os
 
 import numpy as np
 
-KINDS = ("individuals", "xbar_r", "ewma", "cusum", "capability")
+CONTROL = ("individuals", "xbar_r", "ewma", "cusum", "capability")
+GROUPED = ("box", "errorbar", "pareto")                           # fullseye_plot_groups
+KINDS = CONTROL + GROUPED
+FAMILIES = (CONTROL, ("box", "errorbar"), ("pareto",))           # a window turns the same values into another chart of the family
 RULES = ("limits", "western_electric", "nelson")
 MAX_ROWS = 200_000
 MAX_PICTURES = 2_000
 THUMB = 480                                                      # longest side of a picture that goes to the window
 #: What ``fullseye.show(values, kind="individuals", ...)`` takes; the same words as :func:`plot`.
-OPTIONS = ("value", "names", "subgroup", "lsl", "usl", "target", "sigma", "baseline", "exclude", "rules", "lam", "width", "k", "h", "bins", "quantity",
+OPTIONS = ("value", "by", "error", "most", "names", "subgroup", "lsl", "usl", "target", "sigma", "baseline", "exclude", "rules", "lam", "width", "k", "h", "bins", "quantity",
            "unit", "images", "image", "regions")
 #: Settings that only some kinds have; with another kind they are refused, not ignored.
-_ONLY = {"rules": ("individuals", "xbar_r"), "lam": ("ewma",), "width": ("ewma",), "k": ("cusum",), "h": ("cusum",), "bins": ("capability",),
+_ONLY = {"by": GROUPED, "error": ("errorbar",), "most": ("pareto",), "subgroup": CONTROL, "baseline": CONTROL, "exclude": CONTROL,
+         "rules": ("individuals", "xbar_r"), "lam": ("ewma",), "width": ("ewma",), "k": ("cusum",), "h": ("cusum",), "bins": ("capability",),
          "sigma": ("ewma", "cusum", "individuals", "capability")}
 #: How often a chart of 25 points has a mark although nothing has changed: per cent, for normal values and known limits (simulated).
 FALSE_ALARM = {"limits": 6, "western_electric": 22, "nelson": 26}
@@ -543,9 +547,9 @@ class Plot:
             column = np.broadcast_to(np.asarray(column), (size,)).tolist()
             out[key] = [None if isinstance(v, float) and math.isnan(v) else v for v in column]
         reasons = [[] for _ in range(size)]
-        for one in self.outside if self.kind != "capability" else ():
+        for one in self.outside if self.kind in CONTROL[:4] else ():
             reasons[one["number"] - 1] += ["%s: %s" % (one["panel"], r) for r in one["reasons"]]
-        if self.kind != "capability":
+        if self.kind in CONTROL[:4]:
             out["reasons"] = ["; ".join(r) for r in reasons]
         return out
 
@@ -565,7 +569,9 @@ class Plot:
 
     @property
     def outside(self):
-        """The marked points with their reasons. For a capability histogram: the values outside the specification."""
+        """The marked points with their reasons. For a histogram and a box plot: the values outside the specification or far from the box."""
+        if "outside" in self.fig:
+            return copy.deepcopy(self.fig["outside"])
         out = []
         if self.kind == "capability":
             lsl = self.options["lsl"]
@@ -585,6 +591,12 @@ class Plot:
     def as_kind(self, kind):
         """The same values in another chart; what does not belong to that kind is left behind."""
         keep = {k: v for k, v in self.options.items() if v is not None and k != "exclude" and (k not in _ONLY or kind in _ONLY[k] and v != _DEFAULT.get(k))}
+        if self.kind in GROUPED or kind in GROUPED:
+            if not any(kind in f and self.kind in f for f in FAMILIES):
+                raise ValueError("plot: %s cannot be turned into %s; call plot with the values" % (self.kind, kind))
+            other = plot(self.values, kind, by=self.groups, title=self.title, quantity=self.quantity, unit=self.unit, **keep)
+            other.pictures = self.pictures
+            return other
         size = self.options["subgroup"] or 1
         if keep.get("baseline") and "xbar_r" in (kind, self.kind) and kind != self.kind:       # counted in subgroups there, in values here
             keep["baseline"] = keep["baseline"] // size if kind == "xbar_r" else keep["baseline"] * size
@@ -598,6 +610,12 @@ class Plot:
         return other
 
     options_names = None
+
+    @property
+    def groups(self):
+        """The name of the group of every row (``None`` for the charts without groups)."""
+        given = self.fig.get("given")
+        return None if given is None else [given[1][i] if i >= 0 else None for i in given[0].tolist()]
 
     def __repr__(self):
         return "<Plot %s: %d %s, %d marked>" % (self.kind, self.fig["count"], self.fig["x"], len(self.outside))
@@ -660,8 +678,8 @@ class Plot:
         return _write(path, data, ending)
 
 
-def plot(data, kind=None, *, value=None, names=None, subgroup=None, lsl=None, usl=None, target=None, sigma=None, baseline=None, exclude=None, rules=None,
-         lam=None, width=None, k=None, h=None, bins=None, title="", quantity="", unit="", images=None, image=None, regions=None):
+def plot(data, kind=None, *, value=None, by=None, names=None, subgroup=None, lsl=None, usl=None, target=None, sigma=None, baseline=None, exclude=None, rules=None,
+         lam=None, width=None, k=None, h=None, bins=None, error=None, most=None, title="", quantity="", unit="", images=None, image=None, regions=None):
     """Compute a chart of measured values.
 
     Parameters
@@ -670,6 +688,10 @@ def plot(data, kind=None, *, value=None, names=None, subgroup=None, lsl=None, us
         ``None`` and NaN are missing: they leave a gap, take no part in any number, and a note says how many there are.
     kind : ``"individuals"`` (single values and moving range), ``"xbar_r"`` (means and ranges of subgroups), ``"ewma"``, ``"cusum"``,
         ``"capability"`` (histogram with specification limits, Cp, Cpk, Pp, Ppk). Without it: xbar_r for subgroups, else individuals.
+        ``"box"`` (quartiles, whiskers, far values) and ``"errorbar"`` (means) compare groups: ``{"line A": [...], "line B": [...]}``, a list
+        of rows, or a plain row with ``by``. ``"pareto"`` counts categories: ``["scratch", "dent", ...]``, ``{"scratch": 12, ...}``, or
+        numbers with ``by``.
+    by : the group of every value: a list, or the name of a column.
     names : one name per point (time, lot), or the name of a column.
     subgroup : how many values in a row belong together (needed for Cpk and for xbar_r from a plain row).
     lsl, usl : specification limits, for ``capability``. They are not drawn in a control chart: they say what the customer wants, not
@@ -684,6 +706,9 @@ def plot(data, kind=None, *, value=None, names=None, subgroup=None, lsl=None, us
     lam, width : weight of the newest value (0.2) and the distance of the limits in sigma (3), for ``ewma``.
     k, h : slack (0.5) and decision limit (5) in sigma, for ``cusum``.
     bins : number of bars, for ``capability``; a border always lies at each limit.
+    error : what the bars of ``errorbar`` are: ``"ci95"`` (95 % confidence interval of the mean, Student t), ``"sd"`` (standard deviation of
+        the values) or ``"sem"`` (standard error of the mean). The drawing says which.
+    most : how many categories of ``pareto`` get their own bar (12); the others become one bar at the end.
     title, quantity, unit : words for the drawing ("Bore 3", "diameter", "mm").
     images : pictures or file names, one per row (or per subgroup): a chosen point shows its picture in the window.
     image, regions : one picture and its label image; row 0 belongs to the smallest label, and so on.
@@ -693,11 +718,19 @@ def plot(data, kind=None, *, value=None, names=None, subgroup=None, lsl=None, us
     Plot
         with ``table``, ``facts``, ``notes``, ``outside``, ``rows_of(item)``, ``save(path)``.
     """
-    values, size, names, column = _given(data, value, names, subgroup)
-    word = str(kind).strip().lower().replace("-", "_") if kind is not None else "xbar_r" if size is not None and size > 1 else "individuals"
-    if word not in KINDS:
+    word = None if kind is None else str(kind).strip().lower().replace("-", "_")
+    if word is not None and word not in KINDS:
         raise ValueError("plot: the kind is one of %s, not %r" % (", ".join(KINDS), kind))
-    o = {"subgroup": size, "baseline": baseline, "exclude": exclude, "rules": rules, "lam": lam, "width": width, "k": k, "h": h, "bins": bins,
+    if word in GROUPED:
+        from fullseye_plot_groups import given
+        values, of, groups, column = given(data, value, by, names, word)
+        size, names = subgroup, None
+        if values.size > MAX_ROWS:
+            raise ValueError("plot: %d values are too many for one chart (at most %d)" % (values.size, MAX_ROWS))
+    else:
+        values, size, names, column = _given(data, value, names, subgroup)
+        word = word or ("xbar_r" if size is not None and size > 1 else "individuals")
+    o = {"subgroup": size, "baseline": baseline, "exclude": exclude, "rules": rules, "lam": lam, "width": width, "by": by, "error": error, "most": most, "k": k, "h": h, "bins": bins,
          "lsl": _limit(lsl, "lsl"), "usl": _limit(usl, "usl"), "target": _limit(target, "target"), "sigma": _limit(sigma, "sigma", True)}
     for key, kinds in _ONLY.items():
         if o[key] is not None and word not in kinds:
@@ -708,8 +741,17 @@ def plot(data, kind=None, *, value=None, names=None, subgroup=None, lsl=None, us
     missing = np.nonzero(np.isnan(values))[0]
     if missing.size:
         fig["notes"].append(("missing values: %s", _some(missing + 1)))
-    if word != "capability" and (lsl is not None or usl is not None):
+    if word in CONTROL[:4] and (lsl is not None or usl is not None):
         fig["notes"].append(("limits of the specification are not drawn here",))
+    if word in GROUPED:
+        from fullseye_plot_groups import make
+        o.pop("by")
+        fig["given"] = of, groups
+        make(values, of, groups, o, fig)
+        out = Plot(fig, values, o, " ".join(str(title).split()), str(quantity) or column, str(unit))
+        if images is not None or image is not None or regions is not None:
+            out.pictures = _pictures(images, image, regions, values.size, None)
+        return out
     _make(values, {**o, **{key: v for key, v in _DEFAULT.items() if o[key] is None}}, fig)
     o["exclude"] = exclude if exclude is None or exclude == "marked" else list(fig["excluded"])
     if names is not None:
@@ -798,6 +840,7 @@ def pack(value, kind=None, sort=None, labels=False, append=False, title="", unit
         made = plot(value, None if kind == "plot" else kind, title=title, unit=unit or "", **options)
     pictures = made.pictures
     meta = {"plot": made.kind, "title": made.title, "quantity": made.quantity, "unit": made.unit, "names": made.options_names,
+            "groups": made.groups,
             "options": {k: v.item() if isinstance(v, np.generic) else v for k, v in made.options.items() if v is not None},
             "pictures": None if pictures is None else {k: v for k, v in pictures.items() if k != "arrays"}}
     arrays = [np.ascontiguousarray(made.values)]
@@ -809,7 +852,7 @@ def pack(value, kind=None, sort=None, labels=False, append=False, title="", unit
 def from_item(item):
     """The :class:`Plot` of a message."""
     meta = item["meta"]
-    made = plot(np.array(item["arrays"][0]), meta["plot"], names=meta["names"], title=meta["title"], quantity=meta["quantity"], unit=meta["unit"], **meta["options"])
+    made = plot(np.array(item["arrays"][0]), meta["plot"], names=meta["names"], by=meta.get("groups"), title=meta["title"], quantity=meta["quantity"], unit=meta["unit"], **meta["options"])
     if meta["pictures"]:
         made.pictures = dict(meta["pictures"], arrays=[np.array(a) for a in item["arrays"][1:]])
     return made

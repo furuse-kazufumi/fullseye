@@ -13,6 +13,10 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   Cp, Cpk, Pp, Ppk with a 95 % range). It returns the numbers (`table`, `facts`, `outside` with the reasons, `notes`) and writes `.png`, `.svg`,
   `.csv` and `.json`. The limits come from `spc`. Checked against the worked examples of the NIST handbook (6.3.2.2, 6.3.2.3, 6.3.2.4).
 - `rules="western_electric"` or `"nelson"` marks patterns inside the limits; `baseline=25` takes the limits from the first 25 points only.
+- `kind="box"` (quartiles, whiskers, far values by row), `"errorbar"` (means; the drawing says whether the bars are a confidence interval, a
+  standard deviation or a standard error) and `"pareto"` compare groups: `{"A": [...], "B": [...]}`, rows, or one row with `by=`.
+- `exclude=[17, 43]` or `exclude="marked"` leaves points out of the limits; they stay in the chart. Without it a note says when marked points
+  are part of the limits. With `rules=` a note names the rules and how often they give a false alarm.
 - `.xlsx`, `.docx`, `.pptx`: real Office charts, whose numbers can be changed there. The limits are numbers and do not follow such a change.
   The files fit the published schema (ISO/IEC 29500); they have not been opened in Office yet.
 - A window for them: `fullseye.show(fullseye.plot(...))` or `fullseye.show(values, kind="xbar_r")`. A click on a point or a frame around several

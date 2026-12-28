@@ -159,7 +159,7 @@ def _words(text, size, bold=False, turn=False, colour=BLACK):
             '</c:rich></c:tx><c:overlay val="0"/></c:title>' % (' rot="-5400000" vert="horz"' if turn else "", size, bold, size, bold, _solid(colour), _esc(_clean(text))))
 
 
-def _axis(kind, own, other, place, title="", low=None, high=None, hidden=False, grid=False, skip=None, between=None, turn=False, number_format="General"):
+def _axis(kind, own, other, place, title="", low=None, high=None, hidden=False, grid=False, skip=None, between=None, turn=False, number_format="General", crosses=None):
     """One axis; the order of its parts is prescribed by the format."""
     out = ['<c:axId val="%d"/><c:scaling><c:orientation val="minMax"/>%s%s</c:scaling><c:delete val="%d"/><c:axPos val="%s"/>' % (
         own, "" if high is None else '<c:max val="%r"/>' % float(high), "" if low is None else '<c:min val="%r"/>' % float(low), hidden, place)]
@@ -168,7 +168,7 @@ def _axis(kind, own, other, place, title="", low=None, high=None, hidden=False, 
     if title:
         out.append(_words(title, 1000, turn=turn))
     out.append('<c:numFmt formatCode="%s" sourceLinked="0"/><c:majorTickMark val="out"/><c:minorTickMark val="none"/><c:tickLblPos val="low"/><c:spPr>%s</c:spPr>'
-               '<c:crossAx val="%d"/><c:crosses val="%s"/>' % (_esc(number_format), _line("8C8C8C", 0.75), other, "min" if kind == "catAx" else "autoZero"))
+               '<c:crossAx val="%d"/><c:crosses val="%s"/>' % (_esc(number_format), _line("8C8C8C", 0.75), other, crosses or ("min" if kind == "catAx" else "autoZero")))
     if kind == "catAx":
         out.append('<c:auto val="0"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/>%s<c:noMultiLvlLbl val="1"/>' % (
             '<c:tickLblSkip val="%d"/><c:tickMarkSkip val="%d"/>' % (skip, skip) if skip and skip > 1 else ""))
@@ -281,6 +281,92 @@ def _histogram(plot, name, lang):
     return table, make
 
 
+def _pareto(plot, name, lang):
+    """Bars, and the cumulative share as a line on the axis at the right; 100 % stands as high as the whole sum."""
+    from fullseye_plot_draw import heading
+    from fullseye_plot_words import word
+    table, mark = _Table(name), plot.fig["panels"][0]["marks"][0]
+    names = plot.fig["names"][:-1] + [word("others", lang)] if mark["rest"] else plot.fig["names"]
+    where = table.add(word("category", lang), names)
+    label = word(plot.fig["panels"][0]["name"], lang) + (" [%s]" % plot.unit if plot.unit and not mark["whole"] else "")
+    bars, line = table.add(label, mark["y"]), table.add(word("cumulative", lang) + " %", mark["share"])
+
+    def make(linked):
+        area = ('<c:barChart><c:barDir val="col"/><c:grouping val="clustered"/><c:varyColors val="0"/><c:ser><c:idx val="0"/><c:order val="0"/>%s<c:spPr>%s</c:spPr><c:invertIfNegative val="0"/>%s%s%s'
+                '</c:ser><c:gapWidth val="11"/><c:axId val="101"/><c:axId val="102"/></c:barChart>'
+                % (table.title(bars), _solid("7FB8D8"), _LABELS % ("outEnd", 1), table.values("cat", where), table.values("val", bars))
+                + '<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/><c:ser><c:idx val="1"/><c:order val="1"/>%s<c:spPr>%s</c:spPr>%s%s%s<c:smooth val="0"/></c:ser><c:marker val="1"/>'
+                '<c:axId val="103"/><c:axId val="104"/></c:lineChart>' % (table.title(line), _line(BROWN), _marker("square", 6, BROWN), table.values("cat", where), table.values("val", line))
+                + _axis("catAx", 101, 102, "b") + _axis("valAx", 102, 101, "l", label, 0.0, mark["total"], grid=True, turn=True)
+                + _axis("catAx", 103, 104, "b", hidden=True) + _axis("valAx", 104, 103, "r", "%", 0.0, 100.0, turn=True, crosses="max"))
+        return [_space(heading(plot, lang), area, linked=linked)]
+    return table, make
+
+
+_LABELS = ('<c:dLbls><c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr><c:dLblPos val="%s"/><c:showLegendKey val="0"/><c:showVal val="%d"/><c:showCatName val="0"/><c:showSerName val="0"/>'
+           '<c:showPercent val="0"/><c:showBubbleSize val="0"/></c:dLbls>')
+
+
+def _groups(plot, name, lang):
+    """Boxes (the bars between the first and the last line of a line chart, the whiskers its high-low lines) or means with error bars; single
+    values and limits stand on a second pair of axes with the same scale."""
+    from fullseye_plot_draw import View, heading, quantity_text
+    from fullseye_plot_words import word
+    table, panel = _Table(name), plot.fig["panels"][0]
+    mark, count, box = panel["marks"][0], plot.fig["count"], plot.kind == "box"
+    where = table.add(word("group", lang), plot.fig["names"])
+    label = quantity_text(plot, lang, panel["name"])
+    a, b = View(plot)._range(panel, 0.08)
+    step = 10.0 ** math.floor(math.log10((b - a) / 2))
+    low, high = (round(f(v / step) * step, 12) for f, v in ((math.floor, a), (math.ceil, b)))
+    table.add("n", mark["n"])
+    series = []
+    if box:
+        whole = mark["boxed"]                                    # the bars reach from the first series to the last, the lines from the lowest to the highest
+        for key, text, sign in (("q1", "25 %", None), ("low", word("box", lang) + ": min", None), ("y", word("median", lang), "dash"), ("mean", word("mean", lang), "x"),
+                                ("high", word("box", lang) + ": max", None), ("q3", "75 %", None)):
+            series.append((table.add(text, np.where(whole, mark[key], np.nan)), _marker(sign, 12 if sign == "dash" else 7, BLACK), ""))
+    else:
+        half = table.add("±", mark["half"])
+        bars = ('<c:errBars><c:errDir val="y"/><c:errBarType val="both"/><c:errValType val="cust"/><c:noEndCap val="0"/>%s%s<c:spPr>%s</c:spPr></c:errBars>'
+                % (table.values("plus", half), table.values("minus", half), _line(BLACK, 1.75)))
+        series.append((table.add(word("mean", lang), mark["y"]), _marker("circle", 9, BLUE), bars))
+    second = []
+    rows = mark["shown"]
+    if rows.size:
+        shift = 0.0 if box else 0.25
+        for text, keep, sign in ((word("value", lang), ~mark["bad"][rows], _marker("circle", 4, GREY)), (word("marked", lang), mark["bad"][rows], _marker("diamond", 9, ALERT))):
+            if keep.any():
+                x = table.add("x", mark["of"][rows[keep]] + 1.0 + shift)
+                second.append((x, table.add(text, plot.values[rows[keep]]), _line(None), sign))
+    for level in panel["levels"]:
+        x = table.add(level["name"] + " x", [0.5, count + 0.5])
+        y = table.add("%s %s" % (level["name"], View._level_text(level["at"], (low, high), _Plain(lang))), [level["at"]] * 2)
+        second.append((x, y, _line(GREY, 1.25, "sysDot") if level["role"] == "centre" else _line(ALERT, 2), _marker(None)))
+
+    def make(linked):
+        first = "".join('<c:ser><c:idx val="%d"/><c:order val="%d"/>%s<c:spPr>%s</c:spPr>%s%s%s%s<c:smooth val="0"/></c:ser>' % (
+            i, i, table.title(c), _line(None), sign, more, table.values("cat", where), table.values("val", c)) for i, (c, sign, more) in enumerate(series))
+        paint = "<c:spPr>%s%s</c:spPr>" % (_solid("A9CFE5"), _line(BLACK, 1.25))
+        area = ('<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>%s%s<c:marker val="1"/><c:axId val="101"/><c:axId val="102"/></c:lineChart>' % (
+            first, '<c:hiLowLines><c:spPr>%s</c:spPr></c:hiLowLines><c:upDownBars><c:gapWidth val="80"/><c:upBars>%s</c:upBars><c:downBars>%s</c:downBars></c:upDownBars>'
+            % (_line(BLACK, 1.25), paint, paint) if box else ""))
+        if second:
+            area += '<c:scatterChart><c:scatterStyle val="lineMarker"/><c:varyColors val="0"/>%s<c:axId val="103"/><c:axId val="104"/></c:scatterChart>' % "".join(
+                '<c:ser><c:idx val="%d"/><c:order val="%d"/>%s<c:spPr>%s</c:spPr>%s%s%s<c:smooth val="0"/></c:ser>' % (
+                    i, i, table.title(y), look, sign, table.values("xVal", x), table.values("yVal", y)) for i, (x, y, look, sign) in enumerate(second, len(series)))
+        area += _axis("catAx", 101, 102, "b") + _axis("valAx", 102, 101, "l", label, low, high, grid=True, turn=True)
+        if second:
+            area += (_axis("valAx", 103, 104, "b", "", 0.5, count + 0.5, hidden=True, between="midCat")
+                     + _axis("valAx", 104, 103, "r", "", low, high, hidden=True, between="midCat"))
+        leave = (0, 1, 4, 5) if box else ()
+        return [_space(heading(plot, lang), area, linked=linked, leave=leave)]
+    return table, make
+
+
+_MAKE = {"capability": _histogram, "pareto": _pareto, "box": _groups, "errorbar": _groups}
+
+
 class _Plain:
     def __init__(self, lang):
         self.lang = lang
@@ -294,7 +380,7 @@ def _sentences(plot, lang):
     from fullseye_view_chart_model import Look
     look = Look(False, lang)
     from fullseye_plot_words import word
-    return [word("office is fixed", lang)] + [t.replace("◆", "") for t, _colour in View(plot)._sentences(look)]
+    return [word("office is fixed groups" if plot.kind in _MAKE and plot.kind != "capability" else "office is fixed", lang)] + [t.replace("◆", "") for t, _colour in View(plot)._sentences(look)]
 
 
 def _facts(plot, lang):
@@ -319,7 +405,7 @@ def write(path, plots, lang="en"):
     made = []
     for i, plot in enumerate(plots, 1):
         name = "Chart %d" % i
-        made.append((plot, *(_histogram if plot.kind == "capability" else _control)(plot, name, lang)))
+        made.append((plot, *_MAKE.get(plot.kind, _control)(plot, name, lang)))
     if ending == ".xlsx":
         sheets, charts = [], []
         for i, (plot, table, make) in enumerate(made, 1):
