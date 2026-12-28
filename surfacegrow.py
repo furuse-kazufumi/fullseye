@@ -725,9 +725,16 @@ def _p_tool_marks(S, ctx, rng, p):
     used = jit if last - first >= jit.size else jit[np.arange(first, last + 1) % jit.size]
     z = _cusp_field(u, f, r, jitter, chatter, t, wear, float(used.min()) - ca - wa)
     z0 = z - z.mean()
+    nch = _count(p["chips"], "chips", op)
+    if nch:
+        crest = float(_sagitta(0.5 * f, r))
+        w_px = max(1.0, 2.0 / ctx.um)                 # a chip scratch is about 2 µm wide
+        paths, _, widths = _groove_paths(ctx, rng, nch, 6 * f, 0.5, 0.1 * crest, 0.5, math.degrees(th), 20.0, 0.01,
+                                         w_px)
+        z0 = z0 - _draw_mixed(ctx, paths, widths)
     S["height"] += z0
     clean = _cusp_field(np.linspace(0, 3 * f, 3001), f, r, lambda k: 0.0, lambda k, tt: 0.0, 0.0, lambda d: 0.0)
-    # on the marks as cut (pass offsets, chatter, wear): peak to valley within each feed, the median over the feeds
+    # on the marks as cut (pass offsets, chatter, wear, chips): peak to valley within each feed, the median over the feeds
     kk = np.floor(u / f).astype(np.int64).ravel()
     kk -= kk.min()
     zz = z0.ravel()
@@ -741,13 +748,6 @@ def _p_tool_marks(S, ctx, rng, p):
     S["checks"].append({"part": op, "quantity": "crest_height_um", "formula": float(_sagitta(0.5 * f, r)),
                         "measured": cut, "measured_clean": float(clean.max() - clean.min()),
                         "approx_f2_8r": f * f / (8 * r), "feed_um": f, "measured_on": "the marks as cut"})
-    nch = _count(p["chips"], "chips", op)
-    if nch:
-        crest = float(_sagitta(0.5 * f, r))
-        w_px = max(1.0, 2.0 / ctx.um)                 # a chip scratch is about 2 µm wide
-        paths, _, widths = _groove_paths(ctx, rng, nch, 6 * f, 0.5, 0.1 * crest, 0.5, math.degrees(th), 20.0, 0.01,
-                                         w_px)
-        S["height"] -= _draw_mixed(ctx, paths, widths)
 
 
 def _caps(S, ctx, rng, n, R, depth, depth_sigma, bumps, margin=0.0, strike=False, ball_sigma=0.0, pile_up=0.0):

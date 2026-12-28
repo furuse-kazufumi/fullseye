@@ -112,3 +112,11 @@ def test_a_plateau_cut_of_nothing_changes_nothing():
         b = G.grow_surface(base + [{"part": "plateau", "cut_frac": 0.0}], (48, 64), 2.0, 1)
         assert np.array_equal(a["height_um"], b["height_um"])
         assert b["checks"][-1]["measured"] == 0.0 == b["checks"][-1]["formula"]
+
+
+@pytest.mark.parametrize("chips", [0, 1, 12])
+def test_the_crest_is_read_on_the_marks_with_their_chips(chips):
+    s = G.grow_surface({"part": "tool_marks", "angle_deg": 0, "feed_um": 60.0, "nose_radius_um": 200, "chips": chips},
+                       (60, 128), 2.0, 3)
+    h = s["height_um"]
+    assert s["checks"][0]["measured"] == pytest.approx(np.median([np.ptp(h[:30]), np.ptp(h[30:])]), rel=1e-12)
