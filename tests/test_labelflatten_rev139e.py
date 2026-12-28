@@ -238,3 +238,28 @@ def test_8_the_length_along_a_cone(half, lengths):
     part = lf.surface_from_edges(ed, K, 30.0, rim_points=_rim(C, d, 30.0, K))
     assert part["kind"] == "cone" and part["half_angle_deg"] == pytest.approx(half, abs=1e-5)
     assert part["s_range_mm"] == pytest.approx(lengths, abs=1e-3)
+
+
+# ---- 3. little of the rim seen; 9. an oval within what is allowed --------------------------------------------------------------------------
+
+@pytest.mark.parametrize("half,span", [(6.0, 80.0), (-5.0, 80.0)])
+def test_3_a_cone_with_little_of_its_rim_is_never_called_a_cylinder(half, span):
+    K, C, d = cam(1100, 800, 800), np.array([-4.0, -26.0, 265.0]), (0.0, math.cos(0.45), math.sin(0.45))
+    ed = tangent(C, d, 32.0, K, np.linspace(3, 55, 14), tau=math.tan(math.radians(half)))
+    rim, kinds = _rim(C, d, 32.0, K, n=12, span=math.radians(span)), []
+    for seed in range(25):
+        rng = np.random.default_rng(seed)
+        part = lf.surface_from_edges([e + rng.normal(0, 0.2, e.shape) for e in ed], K, 32.0, rim_points=rim + rng.normal(0, 0.2, rim.shape))
+        kinds.append(part["kind"])
+        assert part["kind"] != "unsure" or len(part["notes"]) > 2
+    assert len(kinds) == 25 and "cylinder" not in kinds
+
+
+@pytest.mark.parametrize("oval,tilt,given", [(3.95, 0.85, 4.0), (7.8, 0.6, 8.0)])
+def test_9_an_oval_within_what_is_allowed_is_no_cone(oval, tilt, given):
+    K, d = cam(1200, 900, 900), np.array([0.0, math.cos(tilt), math.sin(tilt)])
+    A = np.array([0.0, 0.0, 270.0])
+    ed = tangent(A, d, 31.0, K, np.linspace(-26, 30, 12))
+    for way in (0.0, 0.5 * math.pi):
+        part = lf.surface_from_edges(ed, K, 31.0, rim_points=_rim(A - 27 * d, d, 31.0, K, oval=1 + oval / 100, way=way), max_rim_oval_pct=given)
+        assert part["kind"] == "unsure" and part["oval_equivalent_pct"] == pytest.approx(0.94 * oval, rel=0.08)   # the smallest that would do

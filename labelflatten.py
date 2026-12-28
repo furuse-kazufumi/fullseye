@@ -986,8 +986,8 @@ def _off_circle_px(rays, C, n, R, k):
 
 
 def _oval_as_cone(C, a, R, rays, pct=1.0):
-    """What a true cylinder (C, a, R) reads when its rim is *pct* % longer one way than the other, with the rim points
-    where *rays* have them -> (half angle, difference between the two edges' half angles), degrees, each at its worst
+    """What a true cylinder (C, a, R) reads when its rim is an ellipse *pct* % longer one way than the other, with the rim
+    points where *rays* have them -> (half angle, difference between the two edges' half angles), degrees, each at its worst
     direction of the long way."""
     _, e1, e2 = _frame(C, a)
     X = (a @ C / (rays @ a))[:, None] * rays - C
@@ -995,9 +995,9 @@ def _oval_as_cone(C, a, R, rays, pct=1.0):
     c = R / float(np.linalg.norm(C - (C @ a) * a))
     normals = [c * e1 + sg * math.sqrt(max(1 - c * c, 0.0)) * e2 for sg in (1.0, -1.0)]
     worst = np.zeros(2)
-    for th in np.radians([0.0, 45.0, 90.0, 135.0]):
-        long = np.cos(ps - th)
-        rr = R * (1 + 0.01 * pct * (long * long - 0.5))
+    q = 1 + 0.01 * pct
+    for th in np.radians(np.arange(0.0, 180.0, 22.5)):
+        rr = R / np.sqrt(np.cos(ps - th) ** 2 / q + np.sin(ps - th) ** 2 * q)
         P = C + rr[:, None] * (np.cos(ps)[:, None] * e1 + np.sin(ps)[:, None] * e2)
         C1, a1, *_ = _fit_circle(P / P[:, 2:], R, C, a)
         a1 = a1 if a1 @ a > 0 else -a1
@@ -1045,6 +1045,11 @@ def _rim_two_ways(rays, R, X, d, Q):
     return fits, False
 
 
+#: a half angle (degrees) that must be ruled out before a part is called a cylinder: it makes lengths 0.5 % off 10 mm along a
+#: radius of 33 mm
+_CONE_MATTERS = 1.0
+
+
 def surface_from_edges(edge_lines, K, radius_mm, *, rim_points=None, dist=None, cone_sd=3.0,
                        min_half_angle_deg=0.1, max_rim_oval_pct=4.0, label_down=None):
     """写真の左右の縁と口の円から、円柱か円すい(コップ)かを見分け、軸と半角を求める。
@@ -1064,7 +1069,8 @@ def surface_from_edges(edge_lines, K, radius_mm, *, rim_points=None, dist=None, 
     is the edges' unless it is a cone), ``axis_dir_mm``,
     ``apex_mm`` and ``opening_dir`` (the way the radius grows; give both to :func:`cone_flatten`; cone only),
     ``rim`` (the rim fit), ``notes``. ``kind`` is ``cone`` when the half angle is more than
-    ``cone_sd`` uncertainties from 0 and the two edges agree, ``unsure`` when they do not agree or the
+    ``cone_sd`` uncertainties from 0 and the two edges agree, ``unsure`` when they do not agree, when a cone of 1 degree or more is as
+    likely as a cylinder (little of the rim seen), or when the
     rim fits a circle worse (``rim_rms_px``) than 1 px and three times the edges' scatter (``edge_rms_px``).
     A rim out of round looks like a tilted circle, so a cylinder with an oval rim and a slight cone give the same
     picture. ``oval_equivalent_pct`` is how much longer one way than the other a cylinder's rim would have to be to give
@@ -1132,8 +1138,16 @@ def surface_from_edges(edge_lines, K, radius_mm, *, rim_points=None, dist=None, 
         G[:, j] = g.mean(), g[0] - g[1]
     var += np.einsum("ij,jk,ik->i", G, cov, G)
     sd, sd_spread = (float(v) for v in np.sqrt(var))
-    per_pct, per_pct_spread = _oval_as_cone(C, a, R, rim_rays)
+    # the cylinder that the edges give, with its rim there: what do the ovals that are allowed read, themselves and not 1 %
+    # times their size?
+    ac, Xc = cy["axis_dir_mm"], cy["axis_point_mm"]
+    Cc = Xc + ((C - Xc) @ ac) * ac
+    per_pct, _ = _oval_as_cone(Cc, ac, R, rim_rays)
+    oval_al, oval_spread = _oval_as_cone(Cc, ac, R, rim_rays, max_rim_oval_pct) if max_rim_oval_pct > 0 else (0.0, 0.0)
     oval_eq = abs(al) / per_pct if per_pct > 0 else math.inf
+    if max_rim_oval_pct > 1 and 0 < oval_eq < math.inf:        # not quite proportional
+        grow = (oval_al / max_rim_oval_pct - per_pct) / (max_rim_oval_pct - 1)
+        oval_eq = abs(al) / (per_pct + grow * (min(oval_eq, 2 * max_rim_oval_pct) - 1))
     rim_bad = rim_px > max(1.0, 3 * edge_rms) if edge_rms == edge_rms else rim_px > 1.0
     if rim_bad:
         kind = "unsure"
@@ -1143,19 +1157,23 @@ def surface_from_edges(edge_lines, K, radius_mm, *, rim_points=None, dist=None, 
     elif sd != sd:
         kind = "unsure"
         notes.append("give 4 or more points along each edge for the half angle's uncertainty")
-    elif spread > max(cone_sd * sd_spread, 0.05) + max_rim_oval_pct * per_pct_spread:
+    elif spread > max(cone_sd * sd_spread, 0.05) + oval_spread:
         kind = "unsure"
         notes.append("the two edges give half angles %.2f and %.2f degrees, further apart than their uncertainty "
                      "(%.2f) and a rim %g %% out of round explain: the rim or an edge is off, or the part is not a "
                      "surface of revolution" % (alphas[0], alphas[1], sd_spread, max_rim_oval_pct))
     elif abs(al) <= cone_sd * sd:
         kind = "cylinder"
+        if abs(al) + cone_sd * sd > _CONE_MATTERS:
+            kind = "unsure"
+            notes.append("the half angle, %.2f +- %.2f degrees, is not told from 0, but a cone of up to %.1f degrees fits as well: give "
+                         "points along more of the rim, more of them, or longer edges" % (al, sd, abs(al) + cone_sd * sd))
     elif abs(al) < min_half_angle_deg:
         kind = "cylinder"
         notes.append("the half angle %.3f degrees is beyond the noise but under %g degrees, and a cylinder whose rim is "
                      "%.1f %% longer one way than the other gives the same picture: taken as a cylinder"
                      % (al, min_half_angle_deg, oval_eq))
-    elif abs(al) - cone_sd * sd < max_rim_oval_pct * per_pct:
+    elif abs(al) - cone_sd * sd < oval_al * 1.001:
         kind = "unsure"
         notes.append("a cone of %.2f degrees, or a cylinder whose rim is %.1f %% longer one way than the other: from "
                      "here the two give the same picture. If the rim is known to be rounder than that, give "
