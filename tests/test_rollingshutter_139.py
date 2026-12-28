@@ -125,3 +125,42 @@ def test_a_sloping_scene_has_no_gaps():
     assert np.isfinite(x[10:70]).all()
     ok = np.isfinite(x)
     assert np.allclose(x[ok] + 2000.0 * (50 - 29.5) * 1e-4 / (1 + 0.01 * x[ok]), np.arange(80.0)[ok], atol=1e-3)
+
+
+@pytest.mark.parametrize("n, f, a, ph", [(8, 1250.0, 3.4, 0.63), (9, 1250.0, 3.4, 0.63), (9, 2100.0, 0.8, 1.9),
+                                         (11, 700.0, 2.0, -0.4)])
+def test_a_few_exact_points_give_the_vibration(n, f, a, ph):
+    r = 30 + 2.0 * np.arange(n)
+    t = (r - 38) * 5e-5
+    d = a * (np.sin(2 * np.pi * f * t + ph) - np.sin(ph))
+    e = R.rs_estimate_from_line(np.column_stack([r, 55 + d]), 5e-5, true_angle_deg=90, frequencies_hz=[f],
+                                reference_row=38)
+    back = R._disp(R._motions(e["motion"], (99, 99), "t"), t, r, 0 * r, 1.0)[1]
+    assert np.abs(back - d).max() < 1e-6
+
+
+def test_few_points_of_noise_give_no_vibration():
+    r = 10 + 2.0 * np.arange(9)
+    hits = 0
+    for seed in range(60):
+        c = 40 + np.random.default_rng(seed).normal(0, 0.2, 9)
+        hits += any(m["kind"] == "vibration" for m in R.rs_estimate_from_line(np.column_stack([r, c]), 5e-5)["motion"])
+    assert hits <= 1
+
+
+@pytest.mark.parametrize("f, a, rows, v", [(950.0, 2.4, (75, 155), None), (610.0, 3.0, (700, 820), None),
+                                           (1400.0, 1.5, (400, 500), 2000.0)])
+def test_the_error_of_a_vibration_is_told_away_from_the_edge(f, a, rows, v):
+    H, lt = 1080, 2e-5
+    t = (np.arange(H) - (H - 1) / 2) * lt
+    d = a * (np.sin(2 * np.pi * f * t + 0.67) - np.sin(0.67)) + (v or 0.0) * t
+    y = np.arange(*rows)
+    inside = []
+    for seed in range(12):
+        pts = np.column_stack([y, 55 + d[y] + np.random.default_rng(seed).normal(0, 0.1, len(y))])
+        e = R.rs_estimate_from_line(pts, lt, height=H, true_angle_deg=None if v is None else 90.0)
+        out = R.rs_correct(np.zeros((H, 60)), e["motion"], lt)
+        err = np.abs(out["displacement_px"][1][:, 30] - d)
+        inside.append(np.mean(err <= 2 * out["position_error_px"][:, 30]))
+        assert any("cover rows" in q for q in e["notes"]) and any("outside them" in q for q in out["notes"])
+    assert np.mean(inside) > 0.88

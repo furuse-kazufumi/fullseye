@@ -51,7 +51,8 @@ _MAX_PASSES = 60
 
 _KINDS = ("translation", "rotation", "vibration")
 #: Optional standard deviations, as the estimates give them; rs_correct turns them into a position error.
-_SD_KEYS = {"translation": {"velocity_sd_px_s"}, "rotation": {"omega_sd_deg_s"}, "vibration": {"displacement_sd_px"}}
+_SD_KEYS = {"translation": {"velocity_sd_px_s"}, "rotation": {"omega_sd_deg_s"},
+            "vibration": {"displacement_sd_px", "fit_covariance", "rows_measured"}}
 
 
 def _image(a, op):
@@ -102,11 +103,17 @@ def _motions(motion, shape, op):
             q["a"] = _pair(m["amplitude_px"], "amplitude_px", op)
             q["f"] = _pos(m["frequency_hz"], "frequency_hz", op)
             q["p"] = math.radians(_finite(m.get("phase_deg", 0.0), "phase_deg", op))
-        sd = next(iter(_SD_KEYS[k]))
+        sd = {"translation": "velocity_sd_px_s", "rotation": "omega_sd_deg_s", "vibration": "displacement_sd_px"}[k]
         if m.get(sd) is not None:
             q["sd"] = (np.radians([_finite(m[sd], sd, op)] * 2) if k == "rotation" else _pair(m[sd], sd, op))
             if np.any(q["sd"] < 0):
                 raise ValueError("%s: %s must not be negative (got %r)" % (op, sd, m[sd]))
+        if m.get("fit_covariance") is not None:
+            q["cov"] = np.asarray(m["fit_covariance"], dtype=np.float64)
+            if q["cov"].shape != (4, 4) or not np.all(np.isfinite(q["cov"])) or np.any(np.diag(q["cov"]) < 0):
+                raise ValueError("%s: fit_covariance must be the 4 x 4 matrix rs_estimate_from_line gives" % op)
+        if m.get("rows_measured") is not None:
+            q["rows"] = np.sort(_pair(m["rows_measured"], "rows_measured", op))
         out.append(q)
     return out
 
@@ -127,6 +134,13 @@ def _error_parts(ms, t, r, c, scale, e_motion, e_time):
         dr, dc = _disp(some, t, r, c, scale) if kind == "vibration" else _rate(some, t, r, c, scale)
         motion = motion + np.hypot(dr, dc) * (1.0 if kind == "vibration" else np.abs(t))
         for m in some:
+            if "cov" in m:
+                # sine and cosine part, frequency and the straight part of one fit: they are bound to each other
+                w = 2 * np.pi * m["f"] * t
+                a, b = m["a"][1] * math.cos(m["p"]), m["a"][1] * math.sin(m["p"])
+                part = [np.sin(w), np.cos(w) - 1.0, 2 * np.pi * t * (a * np.cos(w) - b * np.sin(w)), t]
+                sd = sd + scale ** 2 * np.maximum(
+                    sum(m["cov"][i, j] * part[i] * part[j] for i in range(4) for j in range(4)), 0.0)
             if "sd" not in m:
                 continue
             if kind == "vibration":
@@ -134,7 +148,8 @@ def _error_parts(ms, t, r, c, scale, e_motion, e_time):
             elif kind == "rotation":
                 sd = sd + (m["sd"][0] * t) ** 2 * ((r - m["c"][0]) ** 2 + (c - m["c"][1]) ** 2)
             else:
-                sd = sd + np.sum(m["sd"] ** 2) * (scale * t) ** 2
+                shared = sum(q["cov"][3, 3] for q in ms if "cov" in q)     # in that fit's covariance already
+                sd = sd + max(float(np.sum(m["sd"] ** 2)) - shared, 0.0) * (scale * t) ** 2
     steady = [m for m in ms if m["kind"] != "vibration"]
     shaking = [m for m in ms if m["kind"] == "vibration"]
     vr, vc = _rate(steady, t, r, c, scale) if steady else (0.0, 0.0)
@@ -569,8 +584,16 @@ def rs_correct(image, motion, line_time_s, *, reference_row=None, depth=None, de
     ok = flags != 1
     percent = {"motion": float(per_motion[ok].max()) if ok.any() else float("nan"),
                "line_time": float(per_time[ok].max()) if ok.any() else float("nan")}
-    known = e_motion > 0 or e_time > 0 or any("sd" in m for m in ms)
+    known = e_motion > 0 or e_time > 0 or any("sd" in m or "cov" in m for m in ms)
     error = np.sqrt((100.0 * e_motion * per_motion) ** 2 + by_time ** 2 + from_sd ** 2) if known else None
+    for m in ms:
+        if "rows" in m and ok.any():
+            beyond = ok & ((r < m["rows"][0] - 0.5) | (r > m["rows"][1] + 0.5))
+            if beyond.any():
+                notes.append("the vibration was read on rows %g to %g; %d corrected pixels were read outside them, where "
+                             "it is carried on and not measured%s"
+                             % (m["rows"][0], m["rows"][1], int(beyond.sum()),
+                                ": standard deviation up to %.3g px there" % float(error[beyond].max()) if known else ""))
     if ok.any():
         notes.append("a wrong motion or line time, or a speed that changes within the picture, does not show in the "
                      "result: every 1 %% of error in the motion "
@@ -883,8 +906,9 @@ def rs_estimate_from_line(points_rc, line_time_s, *, true_angle_deg=None, freque
     edge's angle in the scene, counter-clockwise from +col) the straight part gives the translation along the
     columns too. Without it the translation cannot be told from the edge's own slope, and only the vibration is
     returned. *angle_error_deg* is the uncertainty of that angle: it goes into ``velocity_sd_px_s``, and it is
-    usually the largest part (at 20 us per row, 0.1 degree is 87 px/s). The vibration carries
-    ``displacement_sd_px``, the scatter of the fitted curve.
+    usually the largest part (at 20 us per row, 0.1 degree is 87 px/s). The vibration carries ``fit_covariance``, from
+    which :func:`rs_correct` works out the standard deviation row by row (it grows outside the edge, as the frequency
+    is only known so well), and ``rows_measured``, the first and last row of the points.
 
     *frequencies_hz*: the frequencies tried; by default from a quarter of a period in the edge's time up to half a
     period per point, close enough that no peak falls between two. ``reference_row`` as in :func:`rs_correct`
@@ -940,17 +964,35 @@ def rs_estimate_from_line(points_rc, line_time_s, *, true_angle_deg=None, freque
         f = float(around[int(np.argmin([fit(q)[0] for q in around]))])
     rss, sol, A = fit(f)
     noise2 = max(rss / max(n - 5, 1), 1e-8)                     # 1e-4 px: below it, rounding of the points
-    # the best of len(fr) sinusoids through noise alone gains about 2 ln(len(fr)); + 2 ln 1000 is 1 in 1000
-    found = n >= 10 and rss0 - rss > noise2 * 2.0 * math.log(1000.0 * len(fr)) and (rss0 - rss) / n > 1e-6
+    # through noise alone rss / rss0 falls below q with the chance q ** ((n - 4) / 2) for one frequency: exact for any
+    # number of points, so that a few good points are enough and a few bad ones are not
+    chance = (math.log(len(fr)) + 0.5 * (n - 4) * math.log(max(rss, 1e-300) / rss0)) if rss0 > 0 else 0.0
+    unit = np.max(np.abs(A), axis=0)
+    solid = bool(np.all(unit > 1e-9)) and np.linalg.matrix_rank(A / np.where(unit > 0, unit, 1.0), tol=1e-6) == 4
+    found = solid and chance < math.log(1e-3) and (rss0 - rss) / n > 1e-6
     motion = []
     if found:
         amp = math.hypot(sol[2], sol[3])
-        cov = np.linalg.pinv(A.T @ A) * noise2
-        # the curve's own scatter, with the straight part taken out: it is what the correction uses
-        curve = float(np.sqrt(np.mean(np.einsum("ij,jk,ik->i", A, cov, A))))
+        # what the frequency adds to the uncertainty, unless it was given
+        slope = 2 * np.pi * t * (sol[2] * np.cos(2 * np.pi * f * t) - sol[3] * np.sin(2 * np.pi * f * t))
+        full = np.column_stack([A, slope]) if len(fr) > 1 else A
+        size = np.sqrt(np.sum(full ** 2, axis=0))
+        size = np.where(size > 0, size, 1.0)
+        cov = np.linalg.pinv((full / size).T @ (full / size)) * noise2 / np.outer(size, size)
+        order = [2, 3, 4, 1]                                    # sine, cosine, frequency, straight part
+        joint = np.zeros((4, 4))
+        use = [k for k in range(4) if order[k] < full.shape[1] and (k < 3 or true_angle_deg is not None)]
+        unit = np.array([1.0, 1.0, 1.0, 1.0 / span])
+        for a in use:
+            for b in use:
+                joint[a, b] = cov[order[a], order[b]] * unit[a] * unit[b]
         motion.append({"kind": "vibration", "amplitude_px": (0.0, float(amp)), "frequency_hz": f,
                        "phase_deg": float(math.degrees(math.atan2(sol[3], sol[2]))),
-                       "displacement_sd_px": (0.0, curve)})
+                       "fit_covariance": joint.tolist(), "rows_measured": (float(r.min()), float(r.max()))})
+        if height is not None and np.ptp(r) < 0.8 * (float(height) - 1):
+            notes.append("the points cover rows %g to %g of %g: outside them the vibration is carried on, and its error "
+                         "grows with the distance (position_error_px of rs_correct has it)"
+                         % (r.min(), r.max(), float(height)))
         if f * span < 1.0:
             notes.append("less than one period of the vibration (%.2f) lies in the points: its curve is read, but "
                          "frequency, amplitude and the straight part share it and are not reliable one by one"
@@ -975,6 +1017,8 @@ def rs_estimate_from_line(points_rc, line_time_s, *, true_angle_deg=None, freque
         notes.append("without true_angle_deg the translation along the columns is not told from the edge's own "
                      "slope; only a vibration is read")
     if not found:
-        notes.append("no vibration found above the points' scatter")
+        notes.append("no vibration found above the points' scatter"
+                     + ("; with %d points only a clear one can be told from scatter (RMS %.2g px around the straight "
+                        "line)" % (n, math.sqrt(rss0 / n)) if n < 20 else ""))
     return {"motion": motion, "reference_row": ref, "residual_px": float(math.sqrt(rss / n)), "notes": notes,
             "checked": ["%d points, straight line plus a sinusoid over %d frequencies" % (n, len(fr))]}
