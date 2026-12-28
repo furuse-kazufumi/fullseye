@@ -105,6 +105,39 @@ Not covered: blur within a row's exposure, lens distortion, a speed that changes
 4000 px/s over 240 rows of 20 us leaves 1.2 px at the first and last row), things at different depths without a depth map (with one, full HD takes 4 to 8 s),
 background beside a part that goes out over the border (given up, and counted in the notes). Straight edges bent by the lens are read as vibration.
 
+### New: `depth_complete`, holes in a depth image filled, with an uncertainty per pixel
+
+`depth_complete(depth, image=None, *, noise_mm, invalid=None, max_hole_px=16, step_mm=None, align_px=1, ...)`, 3-D ledger.
+**Judge sizes and grasps on `flag == 0` (measured pixels) only**; the help has an example that runs.
+Every pixel is flagged: 0 measured (kept as given), 1 filled (value and uncertainty in mm), 2 unknown (NaN, with the reason).
+`fill_holes` fills across steps and gives no uncertainty; it is unchanged.
+
+- The uncertainty holds the noise, what a bent surface adds to the plane, and what is left beyond that. The noise given is compared with the scatter of the measured pixels; a disagreement is said in `notes`.
+- `assumes_continuous` marks filled pixels in gaps of the measurement, wider than the usual spacing of the readings or long and narrow (a missing column). A part hidden in there was not seen; the uncertainty there holds only if the surface goes on. `counts` and `notes` say it, with or without an image.
+- In a gap, a pixel whose colour is not where the colour around leads is unknown, also without a sharp edge.
+- The steps the readings come in (whole mm in many sensors) and noise shared along rows or columns do not average out: both are read from the depth image and kept in the uncertainty. The steps may start anywhere; `depth_step_mm` gives them if known.
+- An image may lie `align_px` pixels off (1 by default): a pixel is filled only if every such displacement leads to the same surface. Where steps are seen in both the depth and the image (8 places or more that agree), the displacement is measured, used and said in `notes`. A printed edge on one surface is filled.
+- Measured pixels that stand alone in depth are kept, marked in `stray` and not used for filling.
+- At a step a pixel is filled only from pixels like it in the image; without an image, or if that does not settle it, it is unknown.
+
+Measured on synthetic scenes: 7 shapes x 5 patterns of holes x 4 kinds of noise, 140 combinations, 180 x 180, 0.5 mm noise, 2 pictures each.
+
+| | filled | beyond 3 uncertainties, all | in marked gaps | elsewhere |
+|---|---|---|---|---|
+| with an image | 87.9 % | 0.07 % | 0.07 % | 0.08 %, no combination above 1 % |
+| without an image | 80.5 % | 0.30 % | 0.79 % | 0.07 %, no combination above 1 % |
+
+Limits:
+
+- A part wholly inside a gap (a rod, the ground behind an opening) leaves no trace in the depth. Without an image, 24 to 48 % of the filled pixels in such scenes were beyond 3 uncertainties; all were marked `assumes_continuous`. An image that shows no difference there gives the same.
+- A hidden rod 6 pixels wide with a soft edge, in a textured image: at a brightness difference of 0.06 (grain 0.01) 96 % of its pixels were still filled, at 0.15 7 %, at 0.3 1 %. All were marked.
+- A crease, 1.5 to 2.1 mm deep and 0.5 to 1.4 pixels wide (sigma), along a missing column: 11 to 28 % of all filled pixels were beyond 3 uncertainties. These lie in the missing column and are marked `assumes_continuous`; elsewhere at most 0.2 %.
+- Beside a step with a gap at its edge, pixels stay unknown where the displacement of the image cannot be measured. If parts of the image are displaced differently, the one displacement measured is used for all.
+- Shared noise is found only where most readings are there (over 60 % of a 5 x 5 window).
+- An image shifted by 1, 2 or 3 pixels against the depth, with `align_px=1`: 0.1, 0.4 and 1.0 % beyond 3 uncertainties (without a mark at most 0.2 %). With `align_px` 2 and 3 for the last two: 0.2 and 0.45 %.
+- Real depth images with readings hidden on purpose: 0 to 0.3 % beyond 3 uncertainties. In the cluttered Kinect images of LM-O the uncertainty is larger than needed (95 % within 1). Lengths of a part measured over 10 % of the readings were short or long by 3 to 4 mm of 55 and 8 to 25 mm of 200: measure on `flag == 0`.
+- 1280 x 1024: 7 to 12 s. Peak memory of the process 0.4 GB with 12 % missing, 0.7 GB with 95 % missing and an image.
+
 ## 1.3.8 — 2026-12-29
 
 In the sections on functions that are new in 1.3.8, "before" means an earlier state during development; no released version had it.

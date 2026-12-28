@@ -62,6 +62,7 @@ import motion_seg3d
 import plane_sweep
 import sdf_ops
 import depth_bilateral
+import depthcomplete
 import registration_eval
 # --- Wave A: mesh processing / bounds / extended primitive fits ---
 # 新規 op(hull3d/mesh_smooth/mesh_props/fit_primitives_ext)に加え、実在するが
@@ -237,7 +238,7 @@ _MOD = {"match3d": match3d, "feat_harris": feat_harris, "feat_spin": feat_spin,
         "symmetry3d": symmetry3d, "spherical_proj": spherical_proj,
         "motion_seg3d": motion_seg3d,
         "plane_sweep": plane_sweep, "sdf_ops": sdf_ops,
-        "depth_bilateral": depth_bilateral, "registration_eval": registration_eval,
+        "depth_bilateral": depth_bilateral, "depthcomplete": depthcomplete, "registration_eval": registration_eval,
         "softmesh": softmesh, "softbody": softbody, "softgrip": softgrip, "softrod": softrod,
         "cadstress": cadstress, "cadphoto": cadphoto,
         "hull3d": hull3d, "mesh_smooth": mesh_smooth, "mesh_props": mesh_props,
@@ -946,6 +947,7 @@ _CATALOG = {
         ("bilateral_filter_depth", "depth_bilateral", ["depth"], "depth", False),
         ("joint_bilateral", "depth_bilateral", ["depth", "image2d"], "depth", False),
         ("fill_holes", "depth_bilateral", ["depth"], "depth", False),
+        ("depth_complete", "depthcomplete", ["depth"], "table", False),
     ],
     "registration_metrics": [  # 登録品質の定量評価(inlier/RMSE/recall/回転並進誤差、GT 比較)
         ("inlier_ratio", "registration_eval", ["points", "points"], "measurement", False),

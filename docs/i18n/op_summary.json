@@ -9324,6 +9324,7 @@
    "de": "Decodiert eine Phasenschiebe-Bildserie in einem Zug: wrapped → Entfaltung → (per Referenzsubtraktion) Höhe.",
    "hi": "phase-shift image series को एक साथ decode करता है: wrapped → unwrap → (reference घटाकर) height।"
   },
+  "3d/depth_complete": {"fp": "49516e4414de", "en": "Fill holes in a depth image (mm) with an uncertainty per pixel; judge sizes and grasps on flag == 0 (measured) only.", "ja": "深度画像(mm)の抜けを画素ごとの不確かさつきで埋める。寸法とつかむ判断は flag == 0(測った画素)だけで行う。", "zh": "填补深度图(mm)的空洞并逐像素给出不确定度;尺寸和抓取只用 flag == 0(实测像素)判断。", "tw": "填補深度圖(mm)的空洞並逐像素給出不確定度;尺寸和抓取只用 flag == 0(實測像素)判斷。", "ko": "깊이 영상(mm)의 구멍을 화소별 불확실도와 함께 메운다. 치수와 파지 판단은 flag == 0(측정한 화소)만으로 한다.", "de": "Füllt Löcher in einem Tiefenbild (mm) mit einer Unsicherheit je Pixel; Maße und Griffe nur nach flag == 0 (gemessen) beurteilen.", "hi": "depth image (mm) के छेद हर pixel की अनिश्चितता के साथ भरता है; माप और पकड़ का निर्णय केवल flag == 0 (मापे गए pixel) से करें।"},
   "3d/depth_from_focus": {
    "fp": "de745f5184a6",
    "en": "Estimate height/depth from differently focused images as the best-focus position at each pixel.",

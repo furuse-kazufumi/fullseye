@@ -8387,6 +8387,14 @@ def _b_soft_solid(pool, rng):
     return (_soft_block()[0]["surface"], 4.0), {}
 
 
+def _b_depth_complete(pool, rng):
+    # 深度補完(2026-12-28): 傾いた面に 30 mm の段、4 割だけ測れた 40x40 と、段の見える絵。雑音 0.5 mm は必須の引数。
+    y, x = np.mgrid[0:40, 0:40]
+    z = 600.0 + 0.3 * x + 30.0 * (x > 20) + 0.5 * rng.normal(size=x.shape)
+    img = 0.3 + 0.4 * (x > 20) + 0.01 * rng.normal(size=x.shape)
+    return (np.where(rng.random(x.shape) < 0.4, z, np.nan), img), {"noise_mm": 0.5}
+
+
 def _b_soft_box(pool, rng):
     return ((10.0, 10.0, 10.0), (2, 2, 2)), {}
 
@@ -9305,7 +9313,7 @@ OP_ARG_BUILDERS = {
     "foot_slip_metrics": _b_walk_slip, "footstep_plan": _b_walk_footsteps,
     "static_contact_force_lp": _b_walk_contact_lp,
     "convex_hull_gap": _b_hull_gap,
-    "soft_solid_mesh": _b_soft_solid, "soft_box_mesh": _b_soft_box, "soft_material": _b_soft_material,
+    "soft_solid_mesh": _b_soft_solid, "soft_box_mesh": _b_soft_box, "depth_complete": _b_depth_complete, "soft_material": _b_soft_material,
     "soft_equilibrium": _b_soft_equilibrium, "soft_grip": _b_soft_grip,
     "cad_read_step": _b_cad_read_step, "cad_solve_stress": _b_cad_solve, "cad_compare_photo": _b_cad_compare,
     "cable_properties": _b_cable_properties, "cable_shape": _b_cable_shape, "cable_stiffness_from_shape": _b_cable_stiffness,
@@ -9541,6 +9549,8 @@ OP_ARG_BUILDERS = {
 #: gaussian_beam はウエストで wavefront_radius = inf(平面波面の曲率半径)。
 #: どちらも有限の逆数(curvature_per_mm)や bool を併せて返す。
 NONFINITE_BY_CONTRACT_OPTICS = {
+    # 不明の画素は NaN(flag 2 と reason で理由を言う)。埋めたふりをしない事が契約(2026-12-28)
+    "depth_complete",
     # lightsection(2026-11-03): 中心が取れない列は row / col が NaN で valid = False(docstring どおり。
     #   0 や最大の行で埋めると「測れた」に化ける)。高さ地図の NaN = 測れない(triangulate_column と同じ約束)。
     "laser_line_center_centroid", "laser_line_center_gauss", "laser_line_center_steger",
