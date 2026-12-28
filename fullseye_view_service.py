@@ -3049,14 +3049,11 @@ def serve(endpoint):
                 self.quit_timer.start(STAY_SECONDS * 1000)
 
         def eventFilter(self, thing, event):
-            if event.type() in (QtCore.QEvent.Type.ShortcutOverride, QtCore.QEvent.Type.KeyPress, QtCore.QEvent.Type.KeyRelease):
+            if event.type() in (QtCore.QEvent.Type.ShortcutOverride, QtCore.QEvent.Type.KeyPress):
                 window = thing.window() if isinstance(thing, QtWidgets.QWidget) else None
-                if isinstance(window, Window) and window.tour is not None and not (event.key() == Qt.Key.Key_F1 and event.modifiers() == Qt.KeyboardModifier.NoModifier):
-                    if event.type() == QtCore.QEvent.Type.KeyPress:
-                        window.tour.take_key(event)
-                    event.accept()
+                if isinstance(window, Window) and window.tour is not None and window.tour.take_key(event):
                     return True
-                if isinstance(window, Window) and window.tidy and event.key() == Qt.Key.Key_Escape and event.type() != QtCore.QEvent.Type.KeyRelease:
+                if isinstance(window, Window) and window.tidy and event.key() == Qt.Key.Key_Escape:
                     if event.type() == QtCore.QEvent.Type.KeyPress:
                         window.set_tidy(False)
                     event.accept()

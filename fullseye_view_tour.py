@@ -5,6 +5,7 @@ The steps are the rows of ``fullseye_view_guide`` (one table for the list, the t
 (:data:`PLACES`, from the real parts; a step without a place is left out) and by what one sees that the person has done it (:data:`SIGNS`). The tour itself
 changes nothing: no drag, no click and no choice comes from it. It lies over the content as a widget of its own, so no saved, copied or sent picture has it."""
 import os
+from functools import partial
 
 import fullseye_view_guide as guide
 
@@ -36,12 +37,17 @@ def _picture(pane):
 
 def _drawing(pane):
     """The field between the axes of a chart."""
+    from PySide6 import QtCore
+    if pane.kind == "plot":
+        # クリックの判定と同じ作図領域を使う。 / Use the same plot panels as hit testing.
+        panels = pane.seen.frame.get("panels", ()) if pane.seen is not None else ()
+        panel = max(panels, key=lambda p: p["box"][2] * p["box"][3], default=None)
+        return _in(pane.canvas, pane, QtCore.QRectF(*panel["box"])) if panel is not None else None
     scene = pane.canvas.scene
     scene = scene() if callable(scene) else scene
     fields = [s for s in scene or () if s[0] == "rect" and s[3] > 0.4 * pane.canvas.width()]
     if not fields:
         return None
-    from PySide6 import QtCore
     _name, x, y, w, h = max(fields, key=lambda s: (s[3] * s[4] < 0.97 * pane.canvas.width() * pane.canvas.height(), s[3] * s[4]))[:5]
     return _in(pane.canvas, pane, QtCore.QRectF(x, y, w, h))
 
@@ -206,8 +212,8 @@ def _across(rect, y=0.5, x0=0.3, x1=0.7):
     return None if rect is None else (_part(rect, x0, y), _part(rect, x1, y))
 
 
-def _slanted(rect):
-    return None if rect is None else (_part(rect, 0.3, 0.3), _part(rect, 0.62, 0.68))
+def _slanted(rect, start=(0.3, 0.3), end=(0.62, 0.68)):
+    return None if rect is None else (_part(rect, *start), _part(rect, *end))
 
 
 def _spot(rect, x=0.5, y=0.5):
@@ -228,7 +234,7 @@ PLACES = {
     ("chart", "part"): lambda p: _across(_drawing(p)),
     ("chart", "zoom"): lambda p: _spot(_drawing(p)),
     ("chart", "all"): lambda p: _spot(_drawing(p)),
-    ("plot", "points"): lambda p: _slanted(_drawing(p)),
+    ("plot", "points"): lambda p: _slanted(_drawing(p), (0.15, 0.15), (0.85, 0.85)),
     ("plot", "zoom"): lambda p: _spot(_drawing(p)),
     ("plot", "all"): lambda p: _spot(_drawing(p)),
     ("features", "range"): lambda p: _across(_bars(p), 0.5, 0.35, 0.95),
@@ -481,12 +487,11 @@ def tour_class(QtWidgets, QtGui, QtCore):
                 self.pane.selected.connect(self.selected)
             self.body.installEventFilter(self)
             self.host.installEventFilter(self)
-            self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+            # ペインにキーのフォーカスを残す。 / Keep keyboard focus on the content until the user tabs into the guide.
             self.drawing.show()
             self.drawing.raise_()
             self.show()
             self.raise_()
-            self.setFocus()
             self.show_step()
             self.timer.start()
 
@@ -654,8 +659,14 @@ def tour_class(QtWidgets, QtGui, QtCore):
             self.end()
             self.host.show_keys()
 
-        def end(self):
+        def restore_focus(self):
+            """案内のボタンから元の場所へ戻る。 / Return focus from the guide controls to the previous widget."""
             from shiboken6 import isValid
+            focused, previous = self.host.focusWidget(), self.return_focus
+            if focused in self.buttons.values() and previous is not None and isValid(previous) and previous.isVisibleTo(self.host):
+                previous.setFocus()
+
+        def end(self):
             if self.closed:
                 return
             self.closed, self.trying = True, False
@@ -663,13 +674,10 @@ def tour_class(QtWidgets, QtGui, QtCore):
             self.advance.stop()
             self.body.removeEventFilter(self)
             self.host.removeEventFilter(self)
-            restore = self.host.focusWidget()
+            self.restore_focus()
             for one in (self.drawing, self):
                 one.hide()
                 one.deleteLater()
-            if (restore is not None and (restore is self or self.isAncestorOf(restore))
-                    and self.return_focus is not None and isValid(self.return_focus) and self.return_focus.isVisibleTo(self.host)):
-                self.return_focus.setFocus()
             self.gone.emit()
 
         def eventFilter(self, thing, event):
@@ -680,20 +688,38 @@ def tour_class(QtWidgets, QtGui, QtCore):
             return False
 
         def take_key(self, event):
-            """案内が開いている間のキー操作。 / Keep keyboard navigation within the guide."""
-            step = {Qt.Key.Key_Right: 1, Qt.Key.Key_Left: -1, Qt.Key.Key_Down: 1, Qt.Key.Key_Up: -1}.get(event.key())
-            if event.key() == Qt.Key.Key_Escape:
-                self.end()
+            """案内で使うキーだけを受け取る。 / Claim only guide navigation and focused guide button keys."""
+            key = event.key()
+            modifiers = event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier
+            plain = modifiers == Qt.KeyboardModifier.NoModifier
+            step = {Qt.Key.Key_Right: 1, Qt.Key.Key_Left: -1, Qt.Key.Key_Down: 1, Qt.Key.Key_Up: -1}.get(key) if plain else None
+            if plain and key == Qt.Key.Key_Escape:
+                run = self.end
             elif step:
-                self.go(step)
-            elif event.key() in (Qt.Key.Key_Tab, Qt.Key.Key_Backtab):
-                backwards = event.key() == Qt.Key.Key_Backtab or bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
-                buttons = [b for b in self.buttons.values() if b.isVisible() and b.isEnabled()]
-                current = next((n for n, b in enumerate(buttons) if b.hasFocus()), len(buttons) if backwards else -1)
-                buttons[(current + (-1 if backwards else 1)) % len(buttons)].setFocus()
-            elif event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
+                run = partial(self.go, step)
+            elif key in (Qt.Key.Key_Tab, Qt.Key.Key_Backtab) and (plain or modifiers == Qt.KeyboardModifier.ShiftModifier):
+                run = partial(self.focus_button, key == Qt.Key.Key_Backtab or not plain)
+            elif plain and key in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
                 focused = self.host.focusWidget()
-                if focused in self.buttons.values():
-                    focused.click()
+                if focused not in self.buttons.values():
+                    return False
+                run = focused.click
+            else:
+                if event.type() == QtCore.QEvent.Type.ShortcutOverride and key not in (
+                        Qt.Key.Key_Shift, Qt.Key.Key_Control, Qt.Key.Key_Alt, Qt.Key.Key_Meta, Qt.Key.Key_AltGr):
+                    self.restore_focus()
+                return False
+            if event.type() == QtCore.QEvent.Type.KeyPress:
+                run()
+            event.accept()
+            return True
+
+        def focus_button(self, backwards):
+            """案内のボタン間でフォーカスを移す。 / Move focus among the guide buttons."""
+            buttons = [b for b in self.buttons.values() if b.isVisible() and b.isEnabled()]
+            if self.host.focusWidget() not in self.buttons.values():
+                self.return_focus = self.host.focusWidget()
+            current = next((n for n, b in enumerate(buttons) if b.hasFocus()), len(buttons) if backwards else -1)
+            buttons[(current + (-1 if backwards else 1)) % len(buttons)].setFocus()
 
     return Tour

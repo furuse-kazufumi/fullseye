@@ -6,7 +6,8 @@ import pytest
 pytest.importorskip("PySide6.QtWidgets")
 
 import fullseye_view as view  # noqa: E402
-from fullseye_plot import plot  # noqa: E402
+from fullseye_plot import KINDS, MORE, plot  # noqa: E402
+from test_plot_rev1312g import sample  # noqa: E402
 from test_windows_134_2026_12_25 import person  # noqa: E402, F401
 
 
@@ -27,8 +28,8 @@ def in_window(person, expression):
     return person.does("(lambda w, q, qt: " + expression + ")(windows[1], QtTest.QTest, QtCore.Qt)")
 
 
-def key(person, name):
-    in_window(person, "[q.keyClick(w.windowHandle(), qt.Key.Key_" + name + "), q.qWait(60)] and None")
+def key(person, name, modifiers="NoModifier"):
+    in_window(person, f"[q.keyClick(w.windowHandle(), qt.Key.Key_{name}, qt.KeyboardModifier.{modifiers}), q.qWait(60)] and None")
 
 
 def step(person, what):
@@ -70,6 +71,88 @@ def test_guide_arrows_have_priority_over_result_shortcuts(person):  # noqa: F811
     key(person, "Escape")
     key(person, "Left")
     assert in_window(person, "[w.index, w.tour is None]") == [0, True]
+
+
+def test_window_shortcuts_work_with_the_guide_open(person):
+    view.show(picture(), "first", place=(0, 0, 800, 520))
+    view.show(picture(104), "second")
+    key(person, "F1")
+    key(person, "Left", "AltModifier")
+    assert in_window(person, "[w.index, w.tour.steps[w.tour.at][0]]") == [0, "area"]
+    key(person, "Right", "AltModifier")
+    assert in_window(person, "[w.index, w.tour.steps[w.tour.at][0]]") == [1, "area"]
+    key(person, "Equal", "ControlModifier")
+    assert in_window(person, "[w.pane.view()['mode'], w.tour is not None]") == ["free", True]
+    key(person, "0")
+    assert in_window(person, "w.pane.view()['mode']") == "fit"
+    key(person, "F10")
+    assert in_window(person, "w.menu.isVisible()")
+    in_window(person, "[q.keyClick(w.menu, qt.Key.Key_Escape), q.qWait(60)] and None")
+    if in_window(person, "w.tour is None"):
+        key(person, "F1")
+    key(person, "Tab")
+    assert in_window(person, "w.focusWidget() is w.tour.buttons['after']")
+    key(person, "Return")
+    assert in_window(person, "w.tour.steps[w.tour.at][0]") == "zoom"
+    key(person, "W", "ControlModifier")
+    assert not view.windows()["windows"]
+
+
+def test_video_shortcuts_keep_their_modifiers_and_focus(person):
+    view.show(np.stack([picture()] * 24), "film", kind="video", rate=2, place=(0, 0, 800, 520))
+    in_window(person, "w.pane.setFocus()")
+    key(person, "Right", "ShiftModifier")
+    key(person, "Period")
+    assert in_window(person, "w.pane.model.n") == 11
+    key(person, "Home")
+    key(person, "F1")
+    assert in_window(person, "w.tour.steps[w.tour.at][0]") == "frame at"
+    key(person, "Right", "ShiftModifier")
+    key(person, "Period")
+    assert in_window(person, "[w.pane.model.n, w.tour.steps[w.tour.at][0]]") == [11, "frame at"]
+    key(person, "Space")
+    assert in_window(person, "[w.pane.model.playing, w.tour is not None]") == [True, True]
+    key(person, "Space")
+    assert not in_window(person, "w.pane.model.playing")
+    key(person, "Tab")
+    assert in_window(person, "w.focusWidget() is w.tour.buttons['after']")
+    before = in_window(person, "w.pane.model.n")
+    key(person, "Period")
+    assert in_window(person, "[w.pane.model.n, w.focusWidget() is w.pane]") == [before + 1, True]
+    key(person, "F1")
+    assert in_window(person, "w.tour is None")
+
+
+CHART_SELECTION_ENTRY = "any(row[1] == service.guide.title('points') for row in w.sheet.entries)"
+
+
+@pytest.mark.parametrize("kind", ["pie", "heatmap", "contour"])
+def test_f1_offers_selection_on_charts_without_a_background_rectangle(person, kind):
+    view.show(sample(kind), kind, place=(0, 0, 480, 320))
+    key(person, "F1")
+    in_window(person, "[w.tour.to_list() if w.tour else None, q.qWait(60)] and None")
+    assert in_window(person, f"w.sheet.isVisible() and {CHART_SELECTION_ENTRY}")
+
+
+def test_every_plot_kind_lists_the_selection_that_clicking_performs(person):
+    numbers = np.array([19, 21, 20, 17, 28, 22, 21, 25, 21, 23, 22, 24, 19, 26, 30, 20])
+    groups = {"A": numbers[:7], "B": numbers[7:]}
+    data = {"xbar_r": numbers.reshape(4, 4), "box": groups, "errorbar": groups,
+            "pareto": ["trim", "warp", "trim", "burr", "trim", "warp"]}
+    for kind in KINDS:
+        chart = sample(kind) if kind in MORE else plot(data.get(kind, numbers), kind)
+        view.show(chart, kind, window="plots", place=(0, 0, 800, 520))
+        current, offered = in_window(person, f"[w.pane.clear(), w.show_keys(), w.pane.seen.plot.kind, {CHART_SELECTION_ENTRY}, w.sheet.close()][2:4]")
+        assert current == kind
+        points = in_window(person, """(lambda seen: next(
+            ((px, py) for panel in seen.frame['panels'] for x, y, width, height in [panel['box']]
+             for i in range(1, 20) for j in range(1, 20)
+             for px, py in [(round(x + width * i / 20), round(y + height * j / 20))]
+             if seen.at(px, py) is not None), None))(w.pane.seen)""")
+        assert points is not None, kind
+        in_window(person, "q.mouseClick(w.pane.canvas, qt.MouseButton.LeftButton, pos=QtCore.QPoint(%d, %d))" % tuple(points))
+        rows = in_window(person, "w.pane.seen.rows.tolist()")
+        assert rows and offered == bool(rows), (kind, offered, rows)
 
 
 def test_remove_range_targets_the_filtered_column(person):  # noqa: F811
