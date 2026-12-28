@@ -1029,7 +1029,7 @@ def _p_film(S, ctx, rng, p):
         raise ValueError("%s: hole must be the name of a spread, or '' (got %r)" % (op, hole))
     under = S["height"].copy()
     S["under"] = {"height": under, "reflectance": S["reflectance"].copy(), "roughness": S["roughness"].copy(),
-                  "metal": S["metal"].copy(), "defects": len(S["defects"])}
+                  "metal": S["metal"].copy(), "defects": len(S["defects"]), "left": None}
     coat = _smooth(ctx, under, sm / ctx.um) + th
     soft = np.ones((ctx.H, ctx.W))
     if hole:
@@ -1037,6 +1037,7 @@ def _p_film(S, ctx, rng, p):
             raise ValueError("%s: hole %r is not a mask made by an earlier spread (have: %s)"
                              % (op, hole, ", ".join(sorted(S["masks"])) or "none"))
         soft = 1.0 - _soft_edge(S["margins"][hole])
+    S["under"]["left"] = soft                     # how much of the coating is there: a peel takes it away
     op_um = _num(p["orange_peel_um"], "orange_peel_um", op, 0)
     op_wl = _num(p["orange_peel_wavelength_um"], "orange_peel_wavelength_um", op, 0, lo_open=True)
     gr_um = _num(p["grain_um"], "grain_um", op, 0)
@@ -1179,13 +1180,21 @@ def _p_peel(S, ctx, rng, p):
         # take the coating of the earlier film off inside the patch, with a smooth edge 2 px wide
         U = S["under"]
         soft = _soft_edge(margin)
-        th = float(np.median((S["height"] - U["height"])[~m])) if (~m).any() else th
+        m = m & (U["left"] >= 0.5)                # what an earlier peel or a hole left bare cannot come off again
+        if not m.any():
+            raise ValueError("%s: no coating is left where this patch falls, so nothing comes off; give another seed or a "
+                             "larger radius_um, or put a film before it" % op)
+        th = float(np.median((S["height"] - U["height"])[m]))
+        left = np.minimum(U["left"], 1 - soft)
+        soft = 1 - np.divide(left, U["left"], out=np.ones_like(left), where=U["left"] > 0)   # the share that comes off
+        U["left"] = left
         S["height"] = S["height"] * (1 - soft) + U["height"] * soft
         S["reflectance"] = S["reflectance"] * (1 - soft[..., None]) + U["reflectance"] * soft[..., None]
         S["roughness"] = S["roughness"] * (1 - soft) + U["roughness"] * soft
-        S["metal"] = np.where(soft >= 0.5, U["metal"], S["metal"])
+        S["metal"] = np.where(m, U["metal"], S["metal"])
         for d in S["defects"][U["defects"]:]:     # what was cut into the coating went with it
-            d["mask"] = d["mask"] & ~m
+            if d["kind"] != "peel":
+                d["mask"] = d["mask"] & ~m
     else:
         _p_film(S, ctx, rng, dict(PARTS["film"], thickness_um=th, smooth_um=20.0, colour=p["colour"], roughness=0.4,
                                   drips=0, hole="peel"))

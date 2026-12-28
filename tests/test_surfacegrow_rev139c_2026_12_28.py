@@ -57,3 +57,29 @@ def test_the_clean_crest_keeps_its_digits_at_a_fine_feed():
     c = G.grow_surface(step, (8, 64), 0.02, 0)["checks"][0]
     want = 0.1 ** 2 / 800.0 / 2 * (1 + (0.1 / 800.0) ** 2 / 4)       # the series of r - sqrt(r^2 - x^2)
     assert c["formula"] == pytest.approx(want, rel=1e-13) and c["measured_clean"] == pytest.approx(want, rel=1e-12)
+
+
+@pytest.mark.parametrize("radius", [40.0, 1000.0])
+def test_a_peel_is_as_deep_as_the_film_it_takes_off(radius):
+    s = G.grow_surface([{"part": "film", "thickness_um": 60}, {"part": "peel", "count": 1, "radius_um": radius, "ragged": 0}],
+                       (64, 96), 2.0, 4)
+    d = s["defects"][0]
+    assert d["mask"].all() == (radius == 1000.0)
+    assert d["depth_um"] == pytest.approx(60.0, rel=1e-12)
+    assert -(s["height_um"] - 60.0)[d["mask"]].min() == pytest.approx(60.0, rel=1e-12)
+
+
+def test_a_second_peel_owns_only_what_it_takes_off():
+    film = {"part": "film", "thickness_um": 60}
+    one, two = ({"part": "peel", "count": 1, "radius_um": x, "ragged": 0} for x in (60.0, 80.0))
+    a = G.grow_surface([film, one], (96, 96), 2.0, 4)
+    b = G.grow_surface([film, one, two], (96, 96), 2.0, 4)
+    first, second = (d["mask"] for d in b["defects"])
+    assert np.array_equal(first, a["defects"][0]["mask"]) and not (first & second).any() and second.any()
+    assert np.array_equal(first | second, b["height_um"] < 30.0)            # all that is bare, each pixel once
+
+
+def test_a_peel_where_nothing_is_left_is_refused():
+    bare = [{"part": "film"}, {"part": "peel", "count": 1, "radius_um": 1000, "ragged": 0}, {"part": "peel", "radius_um": 24}]
+    with pytest.raises(ValueError, match="no coating is left"):
+        G.grow_surface(bare, (64, 96), 2.0, 4)
