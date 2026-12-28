@@ -139,6 +139,14 @@ def _film(path, strict=False):
 # --------------------------------------------------------------------------- #
 # the times of the frames
 # --------------------------------------------------------------------------- #
+def _finds_frames(path):
+    """Does the container lead ffmpeg to the frame of a given time? MP4, MOV, Matroska and WebM do. In a transport stream, for example, ffmpeg begins
+    at some later key frame and does not say so: there the frames are counted from the beginning, which is slower."""
+    with open(path, "rb") as file:
+        head = file.read(8)
+    return head[4:] in _BOX or head[:4] == _MARKS[0]
+
+
 def _boxes(data, start=0, end=None):
     end = len(data) if end is None else end
     while start + 8 <= end:
@@ -467,6 +475,7 @@ class FfmpegReader(Reader):
 
     def __init__(self, path, index=True, cancelled=_never, strict=False):
         path, self.strict = _film(path, strict), strict
+        self.jumps = _finds_frames(path)
         self.path, self.program, self.pipe, self.at, self.last = path, ffmpeg_program(), None, -1, None
         head = self._run("-i", path, "-map", "0:v:0", "-frames:v", "1", "-f", "image2pipe", "-c:v", "ppm", "-")
         size = re.match(rb"P6\s+(\d+)\s+(\d+)\s+255\s", head)    # upright: ffmpeg turns the pictures by itself
@@ -503,14 +512,9 @@ class FfmpegReader(Reader):
         if self.last is not None and self.at == n:
             return self.last
         width, height = self.size
-        if self.pipe is None or not self.at < n <= self.at + 40:
-            self.close()
-            before = self.times[n] - self.times[n - 1] if n else 0.0
-            jump = ["-ss", "%.6f" % (self.lead + self.times[n] - before / 2)] if n else []
-            self.pipe = subprocess.Popen([self.program, "-v", "error", "-nostdin", *jump, "-i", _film(self.path, self.strict), "-map", "0:v:0", "-fps_mode", "passthrough",
-                                          "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                         stderr=subprocess.DEVNULL, bufsize=0, **_quiet())
-            self.at = n - 1
+        jumps = self.jumps and self.exact
+        if self.pipe is None or not self.at < n or jumps and n > self.at + 40:
+            self._start(n if jumps else 0)
         first, start = self.at, time.perf_counter()
         while self.at < n:
             if cancelled():
@@ -520,12 +524,33 @@ class FfmpegReader(Reader):
             while got < len(space):
                 more = self.pipe.stdout.readinto(space[got:])
                 if not more:
-                    raise ValueError("frame %d cannot be decoded: the file ends or is damaged after frame %d" % (n, self.at))
+                    break
                 got += more
-            self.at += 1
+            if got == len(space):
+                self.at, self.last = self.at + 1, None           # stopped here, the picture read before is not that of this number
+            elif self.jumped:                                    # nothing there after a jump: count from the beginning
+                self._start(0)
+            else:
+                raise ValueError("frame %d cannot be decoded: the file ends or is damaged after frame %d" % (n, self.at))
         self.passed = (n - first, time.perf_counter() - start)
         self.last = picture.reshape(height, width, 3)
         return self.last
+
+    def _start(self, n):
+        """Let ffmpeg begin with frame *n*. Only 0 is certain in every container.
+
+        A file is searched in the order of decoding, up to 16 frames away from the order of showing. Asked for the frame itself, ffmpeg may begin at a
+        key frame behind it. So it begins earlier, and the frames before *n* are dropped by their times."""
+        self.close()
+        early = n if self.keys is not None and len(self.keys) == self.count else max(0, n - 17)
+        n, jump = (n if early else 0), []
+        if n:
+            here, there = (self.times[i] - (self.times[i] - self.times[i - 1]) / 2 for i in (early, n))
+            jump = ["-ss", "%.6f" % (self.lead + here), "-i", _film(self.path, self.strict), "-vf", "trim=start=%.6f" % (there - here)]
+        self.pipe = subprocess.Popen([self.program, "-v", "error", "-nostdin", *(jump or ["-i", _film(self.path, self.strict)]), "-map", "0:v:0", "-fps_mode", "passthrough",
+                                      "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                                     stderr=subprocess.DEVNULL, bufsize=0, **_quiet())
+        self.at, self.jumped = n - 1, n > 0
 
     def close(self):
         if self.pipe is not None:

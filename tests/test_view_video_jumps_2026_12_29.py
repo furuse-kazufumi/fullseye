@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 
 import fullseye_view_video_source as src
-from _view_video import film, folder  # noqa: F401 - fixture
+from _view_video import VARIABLE, film, folder, number  # noqa: F401 - fixture
 
 cv2 = pytest.importorskip("cv2")
 LOOSE = ("-strict", "unofficial")
@@ -27,22 +27,52 @@ def _in_order(path):
         pictures.append(cv2.cvtColor(picture, cv2.COLOR_BGR2RGB))
 
 
-@pytest.mark.parametrize("index", [True, False], ids=["indexed", "quick"])
+#: Films whose frames come at uneven times, or whose first frame is not at 0 / 間隔が不ぞろいの動画と、0 から始まらない動画。
+UNEVEN = ["-vf", VARIABLE, "-fps_mode", "passthrough", "-enc_time_base", "1/90000"]
+TIMED = {**{"uneven." + name: [*UNEVEN, *KINDS[name]] for name in ("a.mp4", "fragments.mp4", "a.mkv", "a.webm", "h264.ts", "h264.flv")},
+         "uneven.a.mov": [*UNEVEN, *KINDS["a.mp4"]],
+         **{"late." + name: ["-output_ts_offset", "7.5", *KINDS[name]] for name in ("a.mp4", "a.mov", "a.mkv", "a.webm", "live.mkv", "h264.ts", "a.mpg", "h264.flv")},
+         **{"long." + name: ["-g", "120", "-bf", "3", *KINDS[name]] for name in ("a.mp4", "a.mov", "a.mkv", "h264.ts", "b.mpeg", "a.avi")}}
+READERS = {"opencv": src.CvReader, "ffmpeg": src.FfmpegReader}
+
+
+@pytest.mark.parametrize("reader, index", [("opencv", True), ("opencv", False), ("ffmpeg", True)], ids=["opencv", "opencv, quick", "ffmpeg"])
 @pytest.mark.parametrize("count", [1, 6, 130])
-@pytest.mark.parametrize("kind", sorted(KINDS))
-def test_a_jump_gives_the_frame_that_reading_in_order_gives(folder, kind, count, index):  # noqa: F811
-    path = film(str(folder / ("%d_%s" % (count, kind))), count, *KINDS[kind])
-    true = _in_order(path)
-    assert len(true) == count
-    seen = src.CvReader(path, index)
+@pytest.mark.parametrize("kind", sorted({**KINDS, **TIMED}))
+def test_a_jump_gives_the_frame_that_reading_in_order_gives(folder, kind, count, reader, index):  # noqa: F811
+    """Every frame carries its own number / どのコマにも、その番号が絵で書いてある。"""
+    path = folder / ("%d_%s" % (count, kind))
+    if not path.exists():
+        film(str(path), count, *{**KINDS, **TIMED}[kind])
+    true = _in_order(str(path))
+    assert [number(p) for p in true] == list(range(count))
+    seen = READERS[reader](str(path), index)
+    seen.close()
     assert seen.count <= count or not index
     end = min(seen.count, count) - 1                             # the quick look may only estimate the number of frames
-    for order in ([end, 0, end // 2], [end // 2, end, 0], [0, end, min(1, end), end // 2, end // 2, end]):
-        reader = src.CvReader(path, index)
+    for order in ([end, 0, end // 2], [end // 2, end, 0], [0, end, min(1, end), end // 2, end // 2, end], [end * 3 // 4, end // 4, end]):
+        one = READERS[reader](str(path), index)
         for n in order:
-            assert np.array_equal(reader.read(n), true[n]), (order, n)
+            picture = one.read(n)
+            assert number(picture) == n, (order, n)
+            assert reader == "ffmpeg" or np.array_equal(picture, true[n])
+        one.close()
+
+
+#: Containers in which ffmpeg jumps / ffmpeg が飛んで読む入れ物。
+JUMPS = {**{k: KINDS[k] for k in ("a.mp4", "a.mov", "a.mkv", "a.webm", "fragments.mp4")}, "uneven.mp4": [*UNEVEN, *KINDS["a.mp4"]], "uneven.mkv": [*UNEVEN, *KINDS["a.mkv"]],
+         "no_edit_list.mp4": [*KINDS["a.mp4"], "-use_editlist", "0"], "open.mkv": [*KINDS["a.mkv"], "-x264-params", "keyint=20:open-gop=1:bframes=3"]}
+
+
+@pytest.mark.parametrize("kind", sorted(JUMPS))
+def test_ffmpeg_jumps_to_the_frames_around_a_key_frame(folder, kind):  # noqa: F811
+    reader = src.FfmpegReader(film(str(folder / ("quick_" + kind)), 130, "-g", "20", *JUMPS[kind]))
+    for n in (*range(121, 117, -1), 101, 100, 99, 61, 60, 59, 58, 41, 40, 39, 38, 19, 18, 17, 1, 0):
+        assert number(reader.read(n)) == n
         reader.close()
-    seen.close()
+    reader.read(120)
+    assert reader.jumped                                         # not all the frames from the beginning
+    reader.close()
 
 
 @pytest.mark.parametrize("told", [0, -1, 1e18])
@@ -75,3 +105,15 @@ def test_going_on_far_does_not_begin_again(folder, monkeypatch):  # noqa: F811
     reader.read(0)
     monkeypatch.setattr(reader, "_open", lambda: pytest.fail("the file was opened again"))
     reader.read(reader.count - 1)
+
+
+@pytest.mark.parametrize("reader", sorted(READERS))
+def test_after_a_stop_on_the_way_the_picture_is_the_right_one(folder, reader):  # noqa: F811
+    one = READERS[reader](film(str(folder / ("stop_%s.ts" % reader)), 60, *KINDS["h264.ts"]))
+    assert number(one.read(5)) == 5
+    asked = iter([False, False, True])
+    with pytest.raises(src.Cancelled):
+        one.read(20, lambda: next(asked))
+    for n in (6, 7, 8, 5, 20):
+        assert number(one.read(n)) == n
+    one.close()
