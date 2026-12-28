@@ -566,7 +566,8 @@ def _child_main(tmp: str) -> int:
         out_dir = os.path.join(tmp, "out-%s" % jid)
         reply_limit = min(int(job.get("max_reply_bytes") or MAX_REPLY_BYTES), MAX_REPLY_BYTES)
         try:
-            _ledger_module(job["ledger_module"])                   # import の時間は実行時間に数えない
+            if "geometry_reader" not in job:
+                _ledger_module(job["ledger_module"])               # import の時間は実行時間に数えない
             args = [decode_tree(a, in_dir) for a in job.get("args", [])]
             kwargs = {str(k): decode_tree(v, in_dir) for k, v in (job.get("kwargs") or {}).items()}
         except Exception as exc:                                   # noqa: BLE001
@@ -586,7 +587,12 @@ def _child_main(tmp: str) -> int:
             import warnings
             with warnings.catch_warnings():
                 warnings.simplefilter("ignore")
-                result = _call_ledger_op(job, args, kwargs)
+                if "geometry_reader" in job:
+                    from .tables import decode_geometry
+
+                    result = decode_geometry(job["geometry_reader"], args[0], in_dir)
+                else:
+                    result = _call_ledger_op(job, args, kwargs)
             elapsed = time.monotonic() - started
             check_memory()
             # ★2026-11-15(外部レビュー、Codex): 見張りと囲いを op が返った所で止めていて、結果を数える・JSON にする・
