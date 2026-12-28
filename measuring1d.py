@@ -1185,7 +1185,7 @@ def _width_discontinuities(d, stations, offsets, raw, track, jitter):
     # 画素補間と固定間隔の位置誤差も含める / Include interpolation and fixed-pitch location uncertainty.
     reach = (d[i + 1] - d[i]) / 2 + np.maximum(1.65, 2 * np.fmax(track.sigma[i], track.sigma[i + 1]))
     reach += np.fmax(jitter[i], jitter[i + 1])
-    start, stop = np.minimum(midpoint, optical_center) - reach, np.maximum(midpoint, optical_center) + reach
+    start, stop = optical_center - reach, optical_center + reach
     if i.size > 1:
         # 大きな拡幅が短区間で戻る場合は重なりを疑う / A large, short expansion can be an overlap.
         width = track.edges[:, 1] - track.edges[:, 0]
