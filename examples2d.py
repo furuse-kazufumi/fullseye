@@ -814,6 +814,10 @@ EXAMPLES = [
                 "★`measure_pairs` は細いほど大きい側へ偏る —— 幅 1 px で +2.25 px(σ=1.0)/ +1.67 px(σ=0.5)、"
                 "3 px で +0.78 / +0.35、5 px で +0.06 / +0.01 —— しかも失敗を返さない。積分法は全幅で 1e-4 px 以内。"
                 "mm は基準帯(40 px = 2.000 mm)を同じ op で測った校正値を通すだけ。"},
+    {"id": "example_curved_width", "task": "metrology", "data": "synthetic",
+     "name": "曲線に沿った幅の計測 / Width along a curved line",
+     "summary": "`measure_curved_width` で円弧の幅・極値・欠測を真値と照合。"
+                "Check the measured width, extrema and missing sections against an analytic arc."},
     {"id": "example_polarization_metal", "task": "separation", "data": "synthetic",
      "name": "偏光 4 方向の鏡面除去は金属では効かない(残る量を閉形式で当てる)",
      "summary": "鏡面の偏光度 p を `fresnel_dielectric` / `fresnel_conductor` の s/p 反射率から出し、部分偏光の掃引を "

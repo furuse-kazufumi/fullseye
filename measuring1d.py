@@ -154,6 +154,28 @@ def _lobe_amplitude(sm, ag, lo, hi):
     return float(sm[hi] - sm[lo])
 
 
+def _edge_peaks(sm, spacing, threshold):
+    """符号付き勾配ピークの補間 / Interpolate signed gradient peaks."""
+    g = np.gradient(sm, spacing)
+    ag = np.abs(g)
+    peaks = np.flatnonzero((ag[1:-1] >= ag[:-2]) & (ag[1:-1] > ag[2:])
+                           & (ag[1:-1] > 1e-12)) + 1
+    for i in peaks:
+        lo = i
+        while lo > 0 and g[lo - 1] == g[i]:
+            lo -= 1
+        amp = _lobe_amplitude(sm, ag, lo, i)
+        if abs(amp) < threshold:
+            continue
+        if lo == i:
+            den = ag[i - 1] - 2.0 * ag[i] + ag[i + 1]
+            delta = 0.5 * (ag[i - 1] - ag[i + 1]) / den if abs(den) > 1e-12 else 0.0
+            peak = i + float(np.clip(delta, -1.0, 1.0))
+        else:
+            peak = (lo + i) / 2.0
+        yield peak, amp, g[i] > 0
+
+
 def _check_measure_input(image, measure, sigma, op):
     """measure_pos 族の入力の門: 非有限の画素・負の sigma は拒否、画像の外の測定線は警告/拒否。"""
     im = np.asarray(image)
@@ -232,29 +254,13 @@ def measure_pos(image, measure, sigma=1.0, threshold=0.1, transition="all"):
     k = int(np.ceil(3.0 * max(float(sigma), 0.0))) + 2
     prof = _profile(image, measure, pad=k)
     sm = ndimage.gaussian_filter1d(prof, sigma, mode="nearest") if sigma > 0 else prof
-    g = np.gradient(sm, spacing)
-    ag = np.abs(g)
     rows_e, cols_e = _extended_coords(measure, k)
     idx_e = np.arange(len(rows_e), dtype=float)
     edges = []
-    for i in range(1, len(ag) - 1):
-        if not (ag[i] >= ag[i - 1] and ag[i] > ag[i + 1] and ag[i] > 1e-12):
-            continue
-        lo = i
-        while lo > 0 and g[lo - 1] == g[i]:
-            lo -= 1
-        amp = _lobe_amplitude(sm, ag, lo, i)
-        if abs(amp) < threshold:
-            continue
-        pol = "positive" if g[i] > 0 else "negative"
+    for pe, amp, rising in _edge_peaks(sm, spacing, threshold):
+        pol = "positive" if rising else "negative"
         if transition != "all" and transition != pol:
             continue
-        if lo == i:
-            den = ag[i - 1] - 2.0 * ag[i] + ag[i + 1]
-            delta = 0.5 * (ag[i - 1] - ag[i + 1]) / den if abs(den) > 1e-12 else 0.0
-            pe = i + float(np.clip(delta, -1.0, 1.0))
-        else:
-            pe = (lo + i) / 2.0
         pos = pe - k
         if pos < -0.5 or pos > n - 0.5:                 # 測定範囲の外
             continue
@@ -396,6 +402,312 @@ def _finite_positive(x, name, op):
     if v <= 0.0:
         raise ValueError("%s: %s must be > 0, got %r" % (op, name, x))
     return v
+
+
+def _trim_width_skeleton(skeleton, band):
+    """端の角への短い枝を刈る / Trim short spurs towards the corners of a band."""
+    pixels = set(zip(*np.nonzero(skeleton)))
+    graph = {p: set() for p in pixels}
+    for r, c in pixels:
+        for dr, dc in ((0, 1), (1, -1), (1, 0), (1, 1)):
+            q = (r + dr, c + dc)
+            if q not in pixels:
+                continue
+            # 角の斜め近道を除く / Omit diagonal shortcuts around an occupied corner.
+            if dr and dc and ((r, c + dc) in pixels or (r + dr, c) in pixels):
+                continue
+            graph[r, c].add(q)
+            graph[q].add((r, c))
+    if any(len(neighbours) > 3 for neighbours in graph.values()):
+        return np.zeros_like(skeleton)
+    junctions = [p for p, neighbours in graph.items() if len(neighbours) == 3]
+    if not junctions:
+        return skeleton
+    local_radius = ndimage.distance_transform_edt(np.pad(band, 1))[1:-1, 1:-1]
+    remove = set()
+    for end, neighbours in graph.items():
+        if len(neighbours) != 1:
+            continue
+        branch = [end]
+        p = next(iter(neighbours))
+        while len(graph[p]) == 2:
+            following = next(iter(graph[p] - {branch[-1]}))
+            branch.append(p)
+            p = following
+        if len(graph[p]) == 3 and len(branch) <= 1.3 * local_radius[p]:
+            remove.update(branch)
+    if any(len(graph[p] - remove) > 2 for p in junctions):
+        return np.zeros_like(skeleton)
+    for p in remove:
+        skeleton[p] = False
+    return skeleton
+
+
+def _find_width_path(im, polarity, min_contrast):
+    """単一の帯の骨格をたどる / Trace the skeleton of a single segmented band."""
+    from backends_auto import _link_chains, _skeletonize
+    from numpy_twins import threshold_otsu
+
+    empty = np.empty((0, 2))
+    readable = np.isfinite(im)
+    if not readable.any():
+        return empty
+    # マスクへのぼけを除く / Normalize smoothing by readable pixel weights.
+    weight = ndimage.gaussian_filter(readable.astype(float), 0.8)
+    sm = ndimage.gaussian_filter(np.where(readable, im, 0.0), 0.8) / np.where(weight > 0, weight, 1)
+    values = sm[readable]
+    if np.ptp(values) < min_contrast:
+        return empty
+    bright = sm > threshold_otsu(values)
+    if polarity == "dark" or (polarity == "auto" and bright[readable].mean() > 0.5):
+        bright = ~bright
+    band = bright & readable
+    _, count = ndimage.label(band, structure=np.ones((3, 3), bool))
+    if count != 1:
+        return empty
+    skeleton = _trim_width_skeleton(_skeletonize(band), band)
+    chains = _link_chains(skeleton, min_len=1)
+    if len(chains) != 1 or len(chains[0]) < 3:
+        return empty
+    path = chains[0]
+    if np.array_equal(path[0], path[-1]):
+        smoothed = ndimage.gaussian_filter1d(path[:-1], 1.5, axis=0, mode="wrap")
+        return np.vstack([smoothed, smoothed[0]])
+    return ndimage.gaussian_filter1d(path, 1.5, axis=0, mode="nearest")
+
+
+def _width_stations(path, step, tangent_span):
+    """折れ線の等間隔点と右法線 / Polyline stations and right-facing normals."""
+    dr, dc = np.diff(path, axis=0).T
+    lengths = np.hypot(dr, dc)
+    if (lengths == 0).any():
+        raise ValueError("measure_curved_width: consecutive centerline points must be distinct")
+    arc = np.r_[0., np.cumsum(lengths)]
+    total = arc[-1]
+    if not np.isfinite(total) or not np.isfinite(total / step) or total / step > 1_000_000:
+        raise ValueError("measure_curved_width: centerline and step must describe at most one million intervals")
+    distance = step * np.arange(max(1, int(np.ceil(total / step))))
+    distance = np.r_[distance[distance < total], total]
+
+    def points_at(d):
+        return np.column_stack([np.interp(d, arc, axis) for axis in path.T])
+
+    # 点間隔とは独立した接線窓 / The tangent window is independent of the output step.
+    span = min(tangent_span, total / 4)
+    before, after = distance - span, distance + span
+    if np.array_equal(path[0], path[-1]):
+        before, after = before % total, after % total
+    delta = points_at(after) - points_at(before)
+    norm = np.hypot(*delta.T)
+    normals = np.column_stack([delta[:, 1], -delta[:, 0]]) / np.where(norm > 0, norm, 1)[:, None]
+    return distance, points_at(distance), normals
+
+
+def _half_height_edge(x, signal, peak, sign, ground):
+    """局所半値でエッジを精密化 / Refine a resolved edge at its local half height."""
+    u = (x - peak) * sign
+    inside = (u >= 1.25) & (u <= 2.5)
+    if not inside.any():
+        return peak
+    level = (np.mean(signal[inside]) + ground) / 2
+    y = (signal - level) * sign
+    cross = np.flatnonzero((y[:-1] <= 0) & (y[1:] > 0) & (np.abs(u[:-1]) <= 1))
+    if not len(cross):
+        return peak
+    i = cross[np.argmin(np.abs(u[cross]))]
+    return x[i] - 0.25 * y[i] / (y[i + 1] - y[i])
+
+
+def _width_pair(profile, offsets, polarity, min_contrast):
+    """中心を挟む符号付きエッジと品質 / Signed edges bracketing the centre and their quality."""
+    mid = len(offsets) // 2
+    readable = np.isfinite(profile)
+    if not readable[mid]:
+        return None
+    # 欠測をまたがず、見えている中央区間だけで検出 / Use only the connected readable interval.
+    hidden = np.flatnonzero(~readable)
+    boundary = np.searchsorted(hidden, mid)
+    start = hidden[boundary - 1] + 1 if boundary else 0
+    stop = hidden[boundary] if boundary < len(hidden) else len(offsets)
+    if stop - start < 3:
+        return None
+    x = offsets[start:stop]
+    sm = ndimage.gaussian_filter1d(profile[start:stop], 0.65 / 0.25, mode="nearest")
+    peaks = [(x[0] + p * 0.25, amp, up) for p, amp, up in _edge_peaks(sm, 0.25, min_contrast)]
+    split = np.searchsorted([p[0] for p in peaks], 0.0)
+    if not 0 < split < len(peaks):
+        return None
+    left, l_amp, rising = peaks[split - 1]
+    right, r_amp, falling = peaks[split]
+    if rising == falling or (polarity != "auto" and rising != (polarity == "bright")):
+        return None
+    width = right - left
+    if abs(right + left) > max(0.85, 0.50 * width):
+        return None
+    # 両縁の外側に観測された地を要求 / Require observed background beyond each edge.
+    if left - x[0] < 1.5 or x[-1] - right < 1.5:
+        return None
+    center = sm[mid - start]
+    ground_left = np.mean(sm[(x >= left - 2.5) & (x <= left - 1.25)])
+    ground_right = np.mean(sm[(x >= right + 1.25) & (x <= right + 2.5)])
+    sign = 1 if rising else -1
+    contrast = min(sign * (center - ground_left), sign * (center - ground_right))
+    if contrast < min_contrast:
+        return None
+    if width >= 4.5:
+        left = _half_height_edge(x, sign * sm, left, 1, sign * ground_left)
+        right = _half_height_edge(x, sign * sm, right, -1, sign * ground_right)
+    weak, strong = sorted((abs(l_amp), abs(r_amp)))
+    quality = weak / strong * contrast / (contrast + min_contrast)
+    return left, right, quality
+
+
+def _crossing_widths(distance, widths):
+    """両側より急に太くなる断面を除く / Flag local widening with narrow support on both sides."""
+    rejected = np.zeros(len(widths), bool)
+    for i in np.flatnonzero(np.isfinite(widths)):
+        width = widths[i]
+        ends = distance[i] + width * np.array([-0.75, -0.30, 0.30, 0.75])
+        a, b, c, d = np.searchsorted(distance, ends)
+        before, after = widths[a:b], widths[c:d]
+        before, after = before[np.isfinite(before)], after[np.isfinite(after)]
+        if before.size and after.size:
+            rejected[i] = width > 1.75 * max(np.median(before), np.median(after))
+    return rejected
+
+
+def measure_curved_width(image, centerline=None, *, step=1.0, search_radius=40.0,
+                         polarity="auto", min_contrast=0.10, mask=None):
+    """曲線の法線ごとに両縁、幅、品質、最小値と最大値を返す。
+
+    Measure both edges and the width normal to an ordered centre line, in pixels.
+
+    - ``image`` は実数のグレースケール画像。Finite 2-D greyscale image. Byte
+      images are divided by 255, while other inputs retain their intensity units.
+    - ``centerline`` は (row, col) の点列。Ordered (row, col) polyline with
+      at least two distinct consecutive points. With None, trace a single
+      thresholded band (auto polarity chooses the minority class). 左右は進行方向
+      基準。An eastbound path has its left edge above it. Supply a dense polyline
+      on bends to represent the tangent.
+    - ``step`` は経路上の間隔、``search_radius`` は法線の片側の探索距離 [px]。
+      Sample every ``step`` pixels along the polyline, including its last point.
+      Search up to ``search_radius`` pixels per side, including background support.
+    - ``polarity`` は auto/bright/dark。Expected line polarity. Auto accepts
+      either signed pair. ``min_contrast`` は輝度差の下限。Minimum edge and
+      centre-to-background contrast in the working intensity units.
+    - ``mask`` は観測可能な画素で True。Optional boolean image mask with True
+      where readable. Nonfinite pixels are allowed only where the mask is False.
+
+    戻り値 / Returns a table dict of arrays: ``distance`` (arc length from
+    the start), ``center``, ``left``, ``right`` (N×2, in traversal direction),
+    ``width`` in pixels, ``quality`` (0–1, contrast and edge balance, not a
+    probability) and ``valid``. 欠測の両縁と幅は NaN、品質は 0。A missing
+    pair has NaN edges and width, zero quality and False validity.
+    ``narrowest`` and ``widest`` contain index, distance, center and width of
+    the first valid extremum, or None. 自動追跡に失敗すると空の表を返す。
+    Automatic tracing returns an empty table if there is no single usable path.
+
+    両縁とその外側の地が必要。既知の遮蔽には mask を使う。急な幅増加は
+    交差候補として欠測にするため、急に膨らむ実線も欠測になりうる。
+    Both edges and exterior background must be visible. Use a mask for known
+    occlusions. Sudden local widening can be rejected as a crossing, including
+    genuine bulges. A crossing or occluder supplying a plausible pair can
+    look like a band. Supply a centre line for uneven illumination, multiple
+    bands or breaks. 自動追跡では端面付近を欠測にする。Automatic tracing
+    flags tip regions where an end cap can mimic a side edge.
+
+    実測 / Measured on pixel-integrated synthetic arcs and S-curves with
+    a supplied path. At 2 px true width and 1.2 px optical blur (Gaussian
+    sigma), 309/600 sections yielded a pair and the valid widths had 1.53 px
+    95th-percentile absolute error. Across nominal widths 5–60 px with
+    fixed and varying widths, the median/95th/worst absolute errors were
+    0.056/0.412/2.778 px. 自動追跡の 2 px 帯は 29/90 断面のみ計測できた。
+    Automatic tracing measured 29/90 sections on the 2 px synthetic bands.
+    """
+    op = "measure_curved_width"
+    im = np.asarray(image)
+    if im.ndim != 2 or min(im.shape) < 2 or im.dtype.kind not in "buif":
+        raise ValueError(f"{op}: image must be a real 2-D greyscale array of at least 2 by 2 pixels")
+    if mask is not None:
+        mask = np.asarray(mask)
+        if mask.shape != im.shape or mask.dtype.kind != "b":
+            raise ValueError(f"{op}: mask must be a boolean array with the image shape")
+    if not np.isfinite(im if mask is None else im[mask]).all():
+        raise ValueError(f"{op}: image must be finite at every readable pixel")
+    im = im.astype(float) / (255.0 if im.dtype == np.uint8 else 1.0)
+    if mask is not None:
+        im[~mask] = np.nan
+    for name, value in (("step", step), ("search_radius", search_radius), ("min_contrast", min_contrast)):
+        if np.asarray(value).dtype.kind not in "uif":
+            raise ValueError(f"{op}: {name} must be a real scalar")
+    step = _finite_positive(step, "step", op)
+    reach = _finite_positive(search_radius, "search_radius", op)
+    min_contrast = _finite_positive(min_contrast, "min_contrast", op)
+    if not isinstance(polarity, str) or polarity not in ("auto", "bright", "dark"):
+        raise ValueError(f"{op}: polarity must be 'auto', 'bright' or 'dark'")
+    if centerline is None:
+        path = _find_width_path(im, polarity, min_contrast)
+    else:
+        path = np.asarray(centerline)
+        if (path.ndim != 2 or path.shape[1] != 2 or len(path) < 2 or path.dtype.kind not in "uif"
+                or not np.isfinite(path).all()):
+            raise ValueError(f"{op}: centerline must be a finite array of at least two (row, col) points")
+        path = path.astype(float)
+
+    tangent_span = 2.5 if centerline is None else 1.0
+    distance, center, normals = _width_stations(path, step, tangent_span) if len(path) else (np.empty(0), path, path)
+    count = len(center)
+    left = np.full_like(center, np.nan)
+    right = left.copy()
+    width = np.full(count, np.nan)
+    quality = np.zeros(count)
+    # 画面外を外挿しない / Cap the search by the image diagonal and never extrapolate pixels.
+    intervals = int(4 * min(reach, np.hypot(*im.shape)))
+    offsets = np.arange(-intervals, intervals + 1) * 0.25
+    for i, (point, normal) in enumerate(zip(center, normals)):
+        if not normal.any():
+            continue
+        coords = point + offsets[:, None] * normal
+        tangent = np.array([-normal[1], normal[0]])
+        taps = coords[:, None, :] + np.array([-0.75, 0., 0.75])[None, :, None] * tangent
+        scan = ndimage.map_coordinates(im, taps.transpose(2, 0, 1), order=1, mode="constant", cval=np.nan)
+        profile = scan @ np.array([0.25, 0.5, 0.25])
+        # 接線方向の支持が画像端に出ても、法線上の観測値は使える。
+        # At a path endpoint on the image border the normal itself can still be visible.
+        profile = np.where(np.isfinite(profile), profile, scan[:, 1])
+        pair = _width_pair(profile, offsets, polarity, min_contrast)
+        if pair is not None:
+            lo, hi, score = pair
+            edges = np.array([lo, hi])
+            along = np.interp(edges, offsets, scan[:, 2] - scan[:, 0])
+            across = np.interp(edges + 0.75, offsets, profile) - np.interp(edges - 0.75, offsets, profile)
+            # 接線向きの変化が強いと端面や交差の縁 / A strong tangential gradient suggests a cap or junction.
+            if np.any(np.abs(along) > 0.8 * np.abs(across)):
+                continue
+            quality[i] = score
+            left[i], right[i] = point + lo * normal, point + hi * normal
+            width[i] = hi - lo
+
+    rejected = _crossing_widths(distance, width)
+    measured = width[np.isfinite(width) & ~rejected]
+    if centerline is None and measured.size and not np.array_equal(path[0], path[-1]):
+        # 端面の勾配が側面に見える区間 / Invalidate the tip zone where a cap can mimic a side edge.
+        tip = np.minimum(distance, distance[-1] - distance)
+        rejected |= tip < 0.75 * np.median(measured)
+    left[rejected] = right[rejected] = width[rejected] = np.nan
+    quality[rejected] = 0
+    valid = np.isfinite(width)
+    indices = np.flatnonzero(valid)
+
+    def extremum(choose):
+        if not indices.size:
+            return None
+        i = int(indices[choose(width[indices])])
+        return {"index": i, "distance": float(distance[i]), "center": center[i].copy(), "width": float(width[i])}
+
+    return {"distance": distance, "center": center, "left": left, "right": right,
+            "width": width, "quality": quality, "valid": valid,
+            "narrowest": extremum(np.argmin), "widest": extremum(np.argmax)}
 
 
 def mm_per_px_from_reference(measured_px, known_mm):

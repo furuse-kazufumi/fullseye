@@ -28635,6 +28635,15 @@
    "de": "Extrahiert Kantenpositionen (Subpixel) und Amplituden entlang der Messlinie (measure_pos).",
    "hi": "measurement line पर edge की position (subpixel) और amplitude निकालता है (measure_pos)।"
   },
+  "measure1d/measure_curved_width": {
+   "fp": "31a3499037d1",
+   "en": "Measures both edges, width and quality along a curved line and locates its minimum and maximum widths.",
+   "zh": "沿曲线测量两侧边缘、宽度和质量，并定位最窄处和最宽处。",
+   "tw": "沿曲線量測兩側邊緣、寬度和品質，並定位最窄處和最寬處。",
+   "ko": "곡선을 따라 양쪽 가장자리, 폭, 품질을 측정하고 가장 좁은 곳과 넓은 곳을 찾는다.",
+   "de": "Misst beide Kanten, Breite und Qualität entlang einer Kurve und lokalisiert die schmalste und breiteste Stelle.",
+   "hi": "वक्र रेखा के साथ दोनों किनारों, चौड़ाई और गुणवत्ता को मापता है और सबसे संकरे व चौड़े स्थान बताता है।"
+  },
   "measure1d/measure_pairs": {
    "fp": "e8e0906f19a2",
    "en": "Extracts pairs of rising/falling edges (the width of a structure) (measure_pairs). ``first``/``second`` = ``pos`` of each edge, ``width`` = width [px], ``first_point``/``second_point`` = (row, col).",
