@@ -168,6 +168,18 @@ def _normals_outline(shape):
     return n if area2 > 0 else -n
 
 
+def _corners(shape):
+    """Points where a closed outline turns by 20 degrees or more: moving such a point along the outline takes it off it."""
+    a, b = shape - np.roll(shape, 1, axis=0), np.roll(shape, -1, axis=0) - shape
+    turn = np.arctan2(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0], np.sum(a * b, axis=1))
+    return np.abs(turn) >= math.radians(20)
+
+
+def _along_sq(rest, nrm):
+    """Per point the squared rest along the outline."""
+    return (rest[..., 1] * nrm[:, 0] - rest[..., 0] * nrm[:, 1]) ** 2
+
+
 def _fit_scores(dev, comps, nrm, w):
     """Weighted least-squares scores of *comps* (k, M, d) for *dev* (M, d): across the outline only when *nrm*."""
     k = comps.shape[0]
@@ -279,12 +291,15 @@ def _across(rest, nrm):
     return np.sum(rest ** 2, axis=-1) / rest.shape[-1]
 
 
-def _standard(rest, nrm, sd, meas, widths):
-    """(W, M) squared standardised rests per width."""
+def _standard(rest, nrm, sd, meas, widths, sd_along):
+    """(W, M) squared standardised rests per width; at corners (*sd_along* over 0) the larger of across and along."""
     if nrm is None:
         return np.where(meas, _across(rest, None) / sd ** 2, np.nan)[None]
     z = np.sum(rest * nrm, axis=-1) / sd
-    return np.stack([_smooth(z, meas, w) ** 2 for w in widths])
+    q = np.stack([_smooth(z, meas, w) ** 2 for w in widths])
+    at = np.nonzero(sd_along > 0)[0]
+    q[0, at] = np.maximum(q[0, at], _along_sq(rest, nrm)[at] / sd_along[at] ** 2)   # NaN stays NaN
+    return q
 
 
 def _lever(b, var, n):
@@ -363,9 +378,15 @@ def _learn(x, n_components, kmax, d0, closed):
     var_out = np.maximum((r2.sum(0) - r2 + d0 * typical) / (N - 1 + d0), floor)    # each part: spread of the others
     tiny = floor / typical                                                          # the same floor for what follows
     nu = float(max(N - 1 - k, 2) + d0)
+    along, along_out = np.zeros(M), np.zeros((N, M))
+    if across:                                                                      # never narrower than the usual spread across
+        at = _corners(al.mean(0))
+        t2 = np.array([_along_sq(f[1], nrm) for f in fits])
+        along[at] = np.maximum((t2.sum(0) + d0 * typical) / (N + d0), typical)[at]
+        along_out[:, at] = np.maximum((t2.sum(0) - t2 + d0 * typical) / (N - 1 + d0), typical)[:, at]
     limits, tops = [], np.zeros((N, len(widths)))
     lever = [_lever(f[2], v_, N - 1) for f, (_, _, v_) in zip(fits, left)]
-    z2 = np.stack([_standard(f[1], nrm, np.sqrt(var_out[i] * lever[i]), meas, widths)
+    z2 = np.stack([_standard(f[1], nrm, np.sqrt(var_out[i] * lever[i]), meas, widths, np.sqrt(along_out[i] * lever[i]))
                    for i, f in enumerate(fits)], axis=1)                                                  # (W, N, M)
     for j, w in enumerate(widths):
         q, scale = z2[j], np.ones(M)
@@ -395,7 +416,7 @@ def _learn(x, n_components, kmax, d0, closed):
     mean, comps, var = _pca(flat, k)
     var = np.maximum(var, floor)
     return {"mean": mean.reshape(M, d), "components": comps, "variance": var, "n_components": k, "cv_rms": cv,
-            "point_sd": sd, "fit_sd": fit_sd, "limits": limits, "mode_limit": mode, "loo_tops": tops,
+            "point_sd": sd, "corner_sd": np.sqrt(along), "fit_sd": fit_sd, "limits": limits, "mode_limit": mode, "loo_tops": tops,
             "loo_modes": (zb2 / mode["s2"]).max(axis=1) if k else np.zeros(N), "loo_scores2": zb2,
             "loo_typical": z2[0].mean(axis=1), "held_tops": np.zeros((0, len(widths))), "held_modes": np.zeros(0),
             "dims": dq, "closed": bool(closed), "normals": nrm, "n_parts": N, "same": bool(np.median(r2) <= floor)}
@@ -446,8 +467,9 @@ def _score(model, rest, b, meas, lv, mo):
     """Everything looked at, as shares of its limit -> (score, per width largest, per width q, component z2)."""
     # a score far beyond the good range is judged as one; it does not widen the band without end
     b_in = np.clip(b, -3 * np.sqrt(model["variance"]), 3 * np.sqrt(model["variance"])) if model["n_components"] else b
-    sd = model["point_sd"] * math.sqrt(_lever(b_in, model["variance"], model["n_parts"]))
-    q = _standard(rest, model["normals"], sd, meas, [li["width"] for li in model["limits"]])
+    wider = math.sqrt(_lever(b_in, model["variance"], model["n_parts"]))
+    q = _standard(rest, model["normals"], model["point_sd"] * wider, meas, [li["width"] for li in model["limits"]],
+                  model["corner_sd"] * wider)
     q = np.stack([q[j] / li["scale"] for j, li in enumerate(model["limits"])])
     top = np.array([np.nanmax(v) if not np.all(np.isnan(v)) else 0.0 for v in q])
     z2 = b ** 2 / np.maximum(model["variance"], 1e-300) / model["mode_limit"]["s2"] if model["n_components"] else np.zeros(0)
@@ -749,7 +771,8 @@ def good_shape_inspect(model, shape, *, false_alarm=0.01, normals=None, robust=T
     Returns a table: ``verdict``, ``ok`` (True for the verdict ok only), ``score`` (1 at the limit of a defect), ``kind`` of a defect
     (``local``; ``size``, with ``size_ratio``; ``variation``, a component beyond the good range; ``mirrored``), ``why``,
     ``beyond`` (points beyond their limit, and the middles of stretches that are only together), ``rest`` (M, d), ``rest_across`` (signed outwards for an outline, in the unit of the shape), ``q``
-    (squared rest over spread), ``max_q``, ``thresholds``, ``scores_sd``, ``false_alarm`` (``asked``, ``promised``, ``counted_on``,
+    (squared rest over spread), ``max_q``, ``thresholds``, ``scores_sd``, ``visible_depth`` (M, how far off a
+    single point must be to be a defect: more where the good parts vary more), ``false_alarm`` (``asked``, ``promised``, ``counted_on``,
     ``counted_limit``), ``weights`` and ``notes``.
     """
     op = "good_shape_inspect"
@@ -839,6 +862,14 @@ def good_shape_inspect(model, shape, *, false_alarm=0.01, normals=None, robust=T
             verdict = "unsure"
             why.append(text2 + " (max_unmeasured allows %.3g)" % share)
     notes.append(text)
+    depth = np.sqrt(lv[0] * (1 + 1 / model["n_parts"])) * model["point_sd"]
+    if model["normals"] is not None:
+        notes.append("only the distance across the outline is judged, at corners both directions: a point that slid along a "
+                     "smooth stretch is not reported")
+    if depth.max() > 3 * np.median(depth):
+        notes.append("not every place is seen equally well, because the good parts vary more at some: at point %d a single point "
+                     "must be off by %.3g to be a defect, at the middle one of all points by %.3g (visible_depth)"
+                     % (int(np.argmax(depth)), depth.max(), np.median(depth)))
     if kind == "variation":
         notes.append("if several parts are beyond the good range, the process may have changed: good_shape_drift")
     if robust and float(np.mean(w[meas] < 0.1)) > 0.3:
@@ -847,7 +878,7 @@ def good_shape_inspect(model, shape, *, false_alarm=0.01, normals=None, robust=T
     return {"verdict": verdict, "ok": verdict == "ok", "score": score, "kind": kind, "size_ratio": ratio, "why": why,
             "beyond": beyond, "rest": np.where(meas[:, None], rest, np.nan), "rest_across": signed, "q": q[0],
             "max_q": float(top[0]), "thresholds": {"defect": float(lv[0]), "unsure": float(min(lu[0], lv[0]))},
-            "scores_sd": scores, "false_alarm": promise, "weights": np.where(meas, w, np.nan), "notes": notes}
+            "visible_depth": depth, "scores_sd": scores, "false_alarm": promise, "weights": np.where(meas, w, np.nan), "notes": notes}
 
 
 def _size_only(model, y, meas, lv, mo, score):
