@@ -49,11 +49,16 @@ points were valid with errors of up to 1.43 px (σ_line 2, sigma 3, true row 2.2
 first fix that looked at the estimated normal still let a 45° line through with 0.88 px (the
 border had turned its normal from 0.71 to 0.43). A horizontal line therefore loses its first and
 last ``3·sigma`` columns too; render or crop a margin when every column is needed.
-列ピークが下限に届かない暗帯を微分核がまたぐときも無効。明るい列と隣の暗い列が
-同じ上下端に正のピークを持つときは、光条が抜けた先の外側の暗列を暗帯とみなさない。
-Centres whose derivative kernel overlaps a below-threshold column are invalid.
-If the bright stripe ends next to a dim column with a positive peak on the
-same top or bottom row, the outer dark columns beyond that exit are allowed.
+暗列がある場合は列内だけで平滑化し、同じピーク下限で暗帯を判定する。暗帯に接する明列すべてで、
+2 次元平滑化のピーク行が上下端から ``ceil(2·sigma)`` 以内にあり、列内平滑化のピークが
+明側の隣列の 90% 以下まで下がり、暗側の隣列に正のピークがあれば、光条の退出とみなす。
+退出先の暗列は微分核に含められるが、中心を返すのは明列だけ。他の暗帯をまたぐ中心は無効。
+When raw peaks flag a dark column, smooth along rows within each column and apply the same
+peak threshold to find dark runs. At each lit edge of a run, an exit requires the 2-D smoothed
+peak row to be within ``ceil(2·sigma)`` of the top or bottom, the column-smoothed peak to have
+fallen to at most 90% of its inward neighbour's peak, and a positive raw peak in the adjacent
+dark column. Dark columns beyond such exits may support the derivative kernel. Only lit columns
+can yield centres, and centres whose kernel overlaps any other dark run are invalid.
 
 ## ファミリ共通の入力契約(fail-closed)
 
