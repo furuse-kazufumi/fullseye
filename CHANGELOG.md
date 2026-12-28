@@ -33,7 +33,7 @@ Measured on simulated photos of a 66 mm can (blur and noise, no gloss or shadow)
 | largest grey difference between good parts placed a little differently | 0.80 | 0.009 |
 | the same with a scratch of 0.3 x 8 mm | hidden in the above | 0.37 or more |
 
-Over 5 to 100 mm radius, 0 to 60 degrees and 0.2 to 2 px of edge noise there was no bias, and at least 96.6 % of the points lay within two `position_sd_mm`, also with
+Over 5 to 100 mm radius, 0 to 60 degrees and 0.2 to 2 px of edge noise there was no bias, and at least 98 % of the points lay within two `position_sd_mm`, also with
 one point in eight far off or most of one edge missing. A turn that is written down wrongly is read to 0.05 degrees.
 
 Limits: a radius 1 % off makes every length 1 % off, and the photo cannot show it. With a radius of 10 mm or less in a wide photo the position is

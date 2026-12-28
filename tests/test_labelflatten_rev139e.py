@@ -341,7 +341,8 @@ def _around(turns, d, phi, R=28.0, wrong=None, H=26):
 def test_4_overlaps_too_narrow_to_check_are_said(n, phi):
     turns = np.arange(n) * 360.0 / n
     st = lf.cylinder_stitch(_around(turns + (np.arange(n) == 1) * 1.5, (0, 1, 0), phi), turns)
-    assert (st["source"] >= 0).all() and len(st["overlaps"]) == n
+    assert len(st["overlaps"]) == n
+    assert (st["source"] >= 0).all()
     assert all(p["shift_px"] is None and "only" in p["why_not"] for p in st["overlaps"])
     said = " ".join(st["notes"])
     assert "not checked between photos 0 and 1" in said and "against none of the others" in said
@@ -350,7 +351,7 @@ def test_4_overlaps_too_narrow_to_check_are_said(n, phi):
 def test_4_a_photo_alone_is_named_and_narrow_parts_between_checked_photos_are_not():
     turns = np.array([0.0, 60, 120, 180, 240, 300])
     st = lf.cylinder_stitch(_around(turns, (0, 1, 0), 62.0), turns)               # 0 and 2 share 4 degrees, 0 and 1 share 64
-    assert any(p["shift_px"] is None for p in st["overlaps"]) and "not checked" not in " ".join(st["notes"])
+    assert sum(p["shift_px"] is None for p in st["overlaps"]) > 0 and "not checked" not in " ".join(st["notes"])
     flats = _around([0.0, 60, 120, 200], (0, 1, 0), 40.5)
     st = lf.cylinder_stitch(flats, [0.0, 60, 120, 200])
     assert "the turn of photo 3 was checked against none" in " ".join(st["notes"])
@@ -365,7 +366,8 @@ def test_7_the_front_of_a_lying_part_moves_up_for_a_positive_turn(d, n):
     assert after[0] < before[0] - 10                                                # row: up
     flats = _around(turns, d, 58.0)
     good, bad = lf.cylinder_stitch(flats, turns), lf.cylinder_stitch(flats, -turns)
-    assert all(p["shift_px"] is not None and math.hypot(*p["shift_px"]) < 0.6 for p in good["overlaps"]) and len(good["overlaps"]) >= n
+    assert len(good["overlaps"]) == n
+    assert all(p["shift_px"] is not None and math.hypot(*p["shift_px"]) < 0.6 for p in good["overlaps"])
     assert "opposite sign" in " ".join(bad["notes"]) and "opposite sign" not in " ".join(good["notes"])
     assert "**up** in the photo" in lf.cylinder_stitch.__doc__
 
@@ -401,18 +403,23 @@ def test_14_an_integer_photo_opened_flat_is_read_directly(kind, word):
 
 
 def test_6_seen_steeply_the_front_beyond_the_contact_lines_counts_too():
-    """70 degrees from above the front between the edges' ends lies well beyond ``s_range_mm``: its scatter is covered."""
-    K, R, t = cam(2200, 900, 900), 30.0, math.radians(68)
-    A, d, n, r = frame((0, 0, 250.0), (0.0, math.cos(t), -math.sin(t)))
-    ed = tangent(A, d, R, K, np.linspace(-15, 15, 14))
-    P = [0.5 * (a + b) for a, b in zip(*ed)]
-    ray = np.array([[(c - 450) / 2200, (v - 450) / 2200, 1.0] for v, c in (P[0], P[-1])])
-    rng, s, given = np.random.default_rng(2), [], []
-    for _ in range(150):
-        can = lf.cylinder_from_edges([e + rng.normal(0, 0.2, e.shape) for e in ed], K, R)
-        X, a, m, q = frame(can["axis_point_mm"], can["axis_dir_mm"])
+    """60 degrees from above the front between the edges' ends lies beyond the length where they touch: its scatter is covered."""
+    K, R, t = cam(900, 900, 900), 10.0, math.radians(60)
+    A, d, n, r = frame((0, 0, 100.0), (0.0, math.cos(t), -math.sin(t)))
+    ed = tangent(A, d, R, K, np.linspace(-12, 12, 14))
+    ray = np.array([[(c - 450) / 900, (v - 450) / 900, 1.0] for i in (0, 7, -1) for v, c in
+                    (ed[0][i] + f * (ed[1][i] - ed[0][i]) for f in np.linspace(0.05, 0.95, 7))])
+
+    def where(point, axis):
+        X, a, m, q = frame(point, axis)
         u, w, o = ray @ m, ray @ q, X @ m
-        tt = (u * o - np.sign(u * o) * np.sqrt((u * o) ** 2 - (u * u + w * w) * (o * o - R * R))) / (u * u + w * w)
-        s.append(float(np.ptp((tt[:, None] * ray) @ a)))
+        k = (u * o - np.sign(u * o) * np.sqrt((u * o) ** 2 - (u * u + w * w) * (o * o - R * R))) / (u * u + w * w)
+        return np.column_stack([(k[:, None] * ray - X) @ a, R * np.arctan2(k * w, k * u - o)])
+    rng, moved, given = np.random.default_rng(2), [], []
+    for _ in range(150):
+        can = lf.cylinder_from_edges([e + rng.normal(0, 0.1, e.shape) for e in ed], K, R)
+        now = where(can["axis_point_mm"], can["axis_dir_mm"])
+        moved.append(now - now.mean(0))
         given.append(can["position_sd_mm"])
-    assert np.std(s) / 2 < 1.1 * math.sqrt(np.mean(np.square(given)))
+    worst = np.sqrt(np.var(moved, axis=0, ddof=1).sum(1)).max()
+    assert 0.7 < worst / math.sqrt(np.mean(np.square(given))) < 1.15
