@@ -48,6 +48,7 @@ import warnings
 
 import numpy as np
 from backend_safe import require_int_param
+from pixel_scale import _check_scale, _scale_of
 
 __all__ = ["varmodel_alignment", "varmodel_band_k", "varmodel_fit", "varmodel_calibrate",
            "varmodel_score", "SPREADS"]
@@ -476,7 +477,9 @@ def _moderate(s2, d, use):
 
 def varmodel_fit(stack, spread="moderated", far=1e-3, align="check", max_misalign_px=0.5,
                  spread_floor=0.0, mask=None, *, chunk=262144):
-    """Learn a per-pixel variation model (centre, spread, band half-width k) from a stack of good samples (``table``).
+    """良品画像群から画素ごとのばらつきと判定帯を学習する。
+
+    Learn a per-pixel variation model (centre, spread, band half-width k) from a stack of good samples (``table``).
 
     ``stack`` is (n, H, W) or a list of equal 2-D images, all good. ``spread`` chooses the
     estimator (``SPREADS``): ``std`` (mean / per-pixel sample std, needs n >= 3), ``pooled``
@@ -503,6 +506,7 @@ def varmodel_fit(stack, spread="moderated", far=1e-3, align="check", max_misalig
     ``d0`` / ``s0`` (the prior's degrees of freedom and scale: 0 for std / mad; for pooled and a
     fully pooled moderated prior d0 = valid pixels x (n - 1)), ``k_source``,
     ``mc_far_rel_se`` and ``alignment`` (the offset report, after registration if any).
+    学習画像の画素尺度も保存する。 The model also records the training pixel scale for scoring.
 
     Raises ``ValueError`` on an empty / malformed / non-finite stack, too few samples, an
     unknown ``spread`` / ``align``, ``far`` outside its range, a misaligned stack, a mask of the
@@ -531,6 +535,7 @@ def varmodel_fit(stack, spread="moderated", far=1e-3, align="check", max_misalig
         m = m.astype(bool)
     valid = np.ones((h, w), dtype=bool)
 
+    input_scale = _scale_of(a, stack)
     offs, mag, psr, sd, obs = _alignment(a, tol)
     registered = None
     if align == "check":
@@ -614,6 +619,7 @@ def varmodel_fit(stack, spread="moderated", far=1e-3, align="check", max_misalig
         "alignment": {"mode": align, "registered_offset": registered, "offset": offs,
                       "abs_offset": mag, "margin_px": tol - mag, "max_misalign_px": tol, "psr": psr,
                       "shift_sd_px": sd, "observable": obs},
+        **input_scale,
     }
 
 
@@ -648,7 +654,9 @@ def _translate_maps(z, valid, ir, ic):
 
 
 def varmodel_score(image, model, mask=None, align="check"):
-    """Score one image against a ``varmodel_fit`` model: z map in sigmas, out-of-band map and a per-region explanation (``table``).
+    """画像をばらつきモデルで採点し、標準化偏差・帯外画素・領域別の説明を返す。
+
+    Score one image against a ``varmodel_fit`` model: z map in sigmas, out-of-band map and a per-region explanation (``table``).
 
     ``z = (image - center) / spread`` on valid pixels (0 elsewhere); a pixel is out of band
     when ``|z| > k``. Out-of-band pixels are grouped into 8-connected regions; each region
@@ -684,6 +692,17 @@ def varmodel_score(image, model, mask=None, align="check"):
     from the model, ``model`` lacks the fitted keys, ``mask`` has the wrong shape, ``align`` is
     unknown, or the image is misaligned (``check``) / displaced by more than a quarter of the
     image (``translate``).
+
+    画素尺度の違いが見えるときは ValueError。画像を学習時と同じ尺度に直す。
+    A detected pixel-scale mismatch raises ``ValueError`` (for example, 0..1 versus 0..255).
+    Rescale the image to the training scale before scoring. Equal values in different dtypes
+    give equal scores. Exposure changes and defects on the training scale are scored as usual.
+    Older models without scale metadata are scored as before.
+
+    >>> good = np.stack([np.full((8, 8), v, dtype=np.uint8) for v in (99, 100, 101)])
+    >>> model = varmodel_fit(good, spread="std")
+    >>> varmodel_score(np.full((8, 8), 101.0), model)["z"][0, 0].item()
+    1.0
     """
     op = "varmodel_score"
     img = _image(image, "image", op)
@@ -699,6 +718,7 @@ def varmodel_score(image, model, mask=None, align="check"):
         raise ValueError("%s: model k must be a positive finite number, got %r" % (op, model["k"]))
     if align not in ("check", "translate"):
         raise ValueError("%s: align must be 'check' or 'translate', got %r" % (op, align))
+    _check_scale(image, img, model, op, same_dtype_family=False, preserve_exposure=True)
     tol = float((model.get("alignment") or {}).get("max_misalign_px", 0.5))
     al = model.get("alignment") or {}
     if al.get("observable", True):
