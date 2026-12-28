@@ -16,7 +16,7 @@ import fullseye_plot_groups as grouped
 import fullseye_plot_more as more
 from fullseye_plot import FAMILIES, GROUPED, KINDS, MORE, REASONS, RULE_NUMBERS, _some, reasons_of
 from fullseye_plot_words import word
-from fullseye_view_chart_draw import Scene, tick_texts, ticks
+from fullseye_view_chart_draw import Scene, axis_fraction, tick_texts, ticks
 from fullseye_view_chart_model import Look
 from fullseye_view_chart_words import decimal
 
@@ -174,14 +174,26 @@ class View:
         scene = self._draw(width, height, look, band, evidence)
         if "cells of pixels" in self.frame:                      # known only now that there is a size: cells share a pixel, and the figure says so
             scene = self._draw(width, height, look, band, evidence, [("cells smaller than a pixel",)])
+        if self.plot.kind in MORE and not self.frame["panels"]:
+            scene = self._draw(width, height, look, band, evidence, compact=True)
         return scene
 
-    def _draw(self, width, height, look, band, evidence, seen=()):
+    def _draw(self, width, height, look, band, evidence, seen=(), compact=False):
         plot, em = self.plot, look.em
         fig = plot.fig
         scene = Scene(max(1, width), max(1, height), look.ground)
         self.frame = {"size": (width, height), "look": look, "panels": [], "evidence": None}
         if width < 160 or height < 120:
+            return scene
+        if compact:
+            # 狭いときは説明より作図を優先 / Reserve room for marks before adding any text.
+            self.frame["compact"] = True
+            edge = min(em * 0.9, width * 0.05, height * 0.05)
+            top = max(band, 0) + edge
+            if height - top >= em * 5:
+                scene.text(edge, top + em * 0.6, look.fit(heading(plot, look.lang), width - 2 * edge, em * 1.15), look.text, em * 1.15, bold=True)
+                top += em * 1.65
+            self._panels(scene, look, edge, top, width - edge, height - edge)
             return scene
         right = width - em * 0.8
         top = max(band, 0) + em * 0.6
@@ -441,21 +453,31 @@ class View:
     @staticmethod
     def to_x(place, value):
         (x, _y, w, _h), (a, b) = place["box"], place["x"]
+        if max(abs(a), abs(b)) > 1e300 or abs(b - a) < 1e-300:
+            return x + axis_fraction(np.asarray(value, np.float64) if np.ndim(value) else float(value), a, b) * w
         return x + (np.asarray(value, np.float64) - a) * (w / (b - a)) if np.ndim(value) else x + (float(value) - a) * w / (b - a)
 
     @staticmethod
     def to_y(place, value):
         (_x, y, _w, h), (a, b) = place["box"], place["y"]
+        if max(abs(a), abs(b)) > 1e300 or abs(b - a) < 1e-300:
+            return y + h - axis_fraction(np.asarray(value, np.float64) if np.ndim(value) else float(value), a, b) * h
         return y + h - (np.asarray(value, np.float64) - a) * (h / (b - a)) if np.ndim(value) else y + h - (float(value) - a) * h / (b - a)
 
     @staticmethod
     def from_x(place, at):
         (x, _y, w, _h), (a, b) = place["box"], place["x"]
+        if max(abs(a), abs(b)) > 1e300 or abs(b - a) < 1e-300:
+            t = (at - x) / w
+            return (1 - t) * a + t * b
         return a + (at - x) * (b - a) / w
 
     @staticmethod
     def from_y(place, at):
         (_x, y, _w, h), (a, b) = place["box"], place["y"]
+        if max(abs(a), abs(b)) > 1e300 or abs(b - a) < 1e-300:
+            t = (y + h - at) / h
+            return (1 - t) * a + t * b
         return a + (y + h - at) * (b - a) / h
 
     @staticmethod

@@ -11,6 +11,8 @@ import math
 
 import numpy as np
 
+from fullseye_view_chart_draw import axis_fraction
+
 KINDS = ("bar", "area", "radar", "pie", "treemap", "waterfall", "combo", "bubble", "heatmap", "contour")
 FAMILIES = (("bar", "area", "radar", "pie", "treemap", "waterfall"), ("combo",), ("bubble",), ("heatmap", "contour"))
 OPTIONS = ("series", "x", "y", "second", "stacked", "horizontal", "levels")
@@ -20,6 +22,7 @@ ONLY = {"x": ("bubble", "heatmap", "contour"), "y": ("bubble", "heatmap", "conto
 MAX_SERIES, MAX_ROWS = 12, 400
 MOST_PIXELS = 1600                      # of the picture of a heat map, across and down
 TINY = 1 / 2500                         # of the largest bubble: its radius is 1/50 of the largest, less than a pixel
+_MAX_FLOAT = float(np.finfo(np.float64).max)
 
 
 # --------------------------------------------------------------------------- #
@@ -120,7 +123,7 @@ def _line(v, count, what):
         return None
     from fullseye_plot import _numbers
     v = _numbers(v, what)
-    if v.ndim != 1 or v.size != count or np.isnan(v).any() or not (np.diff(v) > 0).all():
+    if v.ndim != 1 or v.size != count or np.isnan(v).any() or not (v[1:] > v[:-1]).all():
         raise ValueError("plot: %s has to be %d growing numbers" % (what, count))
     return v.tolist()
 
@@ -203,7 +206,7 @@ def _parts_of_a_whole(values, series, kind, fig, unit):
         fig["table"] = {_keys(series or [""], ("number", "name", "from", "to"))[0]: v, "from": np.r_[0.0, after[:-1]], "to": after}
         return
     if (v < 0).any():
-        raise ValueError("plot: %s shows parts of a whole, so none may be negative (row %d); use bar" % (kind, int(np.nonzero(v < 0)[0][0])))
+        raise ValueError("plot: %s shows parts of a whole, so none may be negative (row %d); use bar" % (kind, int(np.nonzero(v < 0)[0][0]) + 1))
     if not total > 0:
         raise ValueError("plot: the sum is 0, so there are no shares")
     if rows > (24 if kind == "pie" else 300):
@@ -231,7 +234,7 @@ def _series(values, names, series, kind, o, fig):
     if o["stacked"] not in (None, False, True, "percent"):
         raise ValueError('plot: stacked is True or "percent", got %r' % (o["stacked"],))
     negative = bool((values < 0).any())
-    if kind == "area" and columns > 1 or o["stacked"] is True:
+    if o["stacked"] is True:
         for row in values:
             _sum(row[row > 0])
             _sum(row[row < 0])
@@ -249,8 +252,11 @@ def _series(values, names, series, kind, o, fig):
         if columns > 1:
             if negative:
                 raise ValueError("plot: areas are stacked, so none may be negative; use bar")
-            if not np.isfinite(values).all(1).any():
+            whole = np.isfinite(values).all(1)
+            if not whole.any():
                 raise ValueError("plot: areas are stacked, and no row has a value in every column; use bar")
+            for row in values[whole]:
+                _sum(row)
             fig["how"] = "how area stacked"
             fig["notes"].append(("only the lowest area has a straight base",))
     elif kind == "radar":
@@ -295,6 +301,8 @@ def _grid(values, names, series, kind, o, fig):
             if levels is not None and not 1 <= levels <= 50:
                 raise ValueError("plot: levels is 1 to 50 lines, or their values, got %r" % (levels,))
             found = [v for v in ticks(low, high, levels or 8) if low < v < high]
+            if not found or levels == 1 and not any(_has_line(values, v) for v in found):
+                found = [_contour_level(values, low, high)]
         else:
             found = sorted({float(v) for v in np.asarray(levels, np.float64).ravel()})
             if not found or not all(math.isfinite(v) for v in found) or len(found) > 50:
@@ -329,7 +337,7 @@ def _bubble(data, o, fig):
     if not x.shape == y.shape == size.shape or x.ndim != 1:
         raise ValueError("plot: x, y and size have different lengths")
     if (size < 0).any():
-        raise ValueError("plot: the size of a bubble cannot be negative (row %d)" % int(np.nonzero(size < 0)[0][0]))
+        raise ValueError("plot: the size of a bubble cannot be negative (row %d)" % (int(np.nonzero(size < 0)[0][0]) + 1))
     there = np.isfinite(x) & np.isfinite(y) & np.isfinite(size)
     if size.size > 5000 or not there.any() or not size[there].max() > 0:
         raise ValueError("plot: bubble takes 1 to 5000 rows and at least one size above 0")
@@ -372,7 +380,7 @@ def _fill(scene, look, i, points, box=None):
 def _legend(scene, look, view, left, right, top, lines=(), joined=True, series=None):
     """Names of the series in rows; returns the height that was used. *lines*: series that are drawn as a line."""
     series = [_one_line(s) for s in (view.plot.fig["series"] if series is None else series)]
-    if len(series) < 2 or "legend" in view.hidden:
+    if len(series) < 2 or "legend" in view.hidden or view.frame.get("compact"):
         return 0.0
     em, x, y = look.em, left, top + look.em * 0.6
     for i, name in enumerate(series):
@@ -408,32 +416,49 @@ def _ticks(look, low, high, room, wide=False, whole=False):
     from fullseye_plot_draw import _minus
     from fullseye_view_chart_draw import tick_texts, ticks
     from fullseye_view_chart_words import decimal
-    found = ticks(low, high, max(2, room / (look.em * (6 if wide else 2.4))), whole=whole)
+    found = ticks(low, high, max(2, room / (look.em * (6 if wide else 2.4))), whole=whole) or [low]
     return list(zip(found, _minus(tick_texts(found, decimal=decimal(".", look.lang)))))
 
 
 def _axis_range(low, high, gap=0.06):
     """From 0, with room beyond the last value."""
     low, high = min(0.0, low), max(0.0, high)
-    room = (high - low or 1.0) * gap
-    return low - room * (low < 0), high + room * (high > 0 or low == 0)
+    span = high - low
+    room = (span or 1.0) * gap if math.isfinite(span) else high * gap - low * gap
+    return max(-_MAX_FLOAT, low - room * (low < 0)), min(_MAX_FLOAT, high + room * (high > 0 or low == 0))
+
+
+def _midpoint(low, high):
+    """中点をオーバーフローさせない / The midpoint without overflowing the span."""
+    span = high - low
+    return low + span / 2 if math.isfinite(span) else low / 2 + high / 2
 
 
 def _frame(view, scene, look, left, top, right, bottom, y_range, label, right_axis=None, percent=False):
     """Vertical scale, names of the rows below: ``(place, names are done)``. *right_axis*: ``(range, label)`` of a second scale."""
     em, names = look.em, view._names(look)
+    compact = view.frame.get("compact")
     count = len(names)
     wide = max(min(look.measure(t, em), em * 9) for t in names)
     slot = (right - left - em * 7) / (count + 0.2)
     turned = wide > slot - em * 0.5
     lines = wide + em * 0.6 if turned else em * 1.4
     below = lines + em * (1.9 if view._axis_word() else 0.5)
+    if compact:
+        turned, lines = False, em * 1.4
+        below = em * (3.3 if view._axis_word() else 1.9) if bottom - top >= em * 6 else 0
     h = bottom - top - below
     rows = _ticks(look, *y_range, h)
     other = _ticks(look, *right_axis[0], h) if right_axis else []
     x0 = left + em * 2.5 + max(look.measure(t, em) + em * 0.8 * percent for _v, t in rows)
     x1 = right - (max(look.measure(t, em) for _v, t in other) + em * 2.4 if other else em * 0.3)
-    if h < em * 3 or x1 - x0 < em * 4:
+    if compact:
+        x0, x1 = x0 - em * 1.8, x1 + em * (1.8 if other else 0)
+        rows, x0 = (rows, x0) if x0 - left < (right - left) / 3 else ([], left)
+        other, x1 = (other, x1) if right - x1 < (right - left) / 3 else ([], right)
+        if not below:
+            rows, other, x0, x1 = [], [], left, right
+    elif h < em * 3 or x1 - x0 < em * 4:
         return None
     place = {"box": (x0, top, x1 - x0, h), "x": (0.4, count + 0.6), "y": y_range, "panel": 0}
     view.frame["panels"].append(place)
@@ -442,16 +467,19 @@ def _frame(view, scene, look, left, top, right, bottom, y_range, label, right_ax
         at = view.to_y(place, value)
         scene.line([(x0, at), (x1, at)], look.line, 1, 0.55)
         scene.text(x0 - em * 0.45, at, text + (" %" if percent else ""), look.muted, em, "right")
-    scene.text(left + em * 0.5, top + h / 2, look.fit(label, h + em), look.text, em, "center", turn=True)
+    if not compact:
+        scene.text(left + em * 0.5, top + h / 2, look.fit(label, h + em), look.text, em, "center", turn=True)
     if right_axis:
         side = {**place, "y": right_axis[0]}
         for value, text in other:
             at = view.to_y(side, value)
             scene.line([(x1, at), (x1 + em * 0.3, at)], look.muted, 1)
             scene.text(x1 + em * 0.5, at, text, look.muted, em)
-        scene.text(right - em * 0.5, top + h / 2, look.fit(right_axis[1], h + em), look.text, em, "center", turn=True)
+        if not compact:
+            scene.text(right - em * 0.5, top + h / 2, look.fit(right_axis[1], h + em), look.text, em, "center", turn=True)
         scene.line([(x1, top), (x1, top + h)], look.muted, 1)
-    view._group_names(scene, look, place, top + h, turned, lines, below)
+    if below:
+        view._group_names(scene, look, place, top + h, turned, lines, below)
     return place
 
 
@@ -481,9 +509,12 @@ def _number(view, look, v):
     if "decimals" not in fig:
         x = view.plot.values[np.isfinite(view.plot.values)]
         top = float(np.abs(x).max()) or 1.0
-        most = max(0, 3 - math.floor(math.log10(top)))
-        exact = next((d for d in range(most) if np.allclose(np.round(x, d), x, rtol=0, atol=1e-9 * top)), most)
-        fig["decimals"] = exact if exact < 7 and top < 1e7 else None
+        fig["decimals"] = None
+        if top < 1e7:
+            most = max(0, 3 - math.floor(math.log10(top)))
+            exact = next((d for d in range(min(most, 7)) if np.allclose(np.round(x, d), x, rtol=0, atol=1e-9 * top)), most)
+            if exact < 7:
+                fig["decimals"] = exact
     if fig["decimals"] is None:
         return number_text(float(v), look.lang, 3)
     text = "%.*f" % (fig["decimals"], v)
@@ -551,7 +582,7 @@ def _draw_bar(view, scene, look, left, top, right, bottom):
                 minus = values[r, c] < 0
                 if (x - room - em * 0.5 > place["box"][0]) if minus else (x + w + room + em * 0.5 < place["box"][0] + place["box"][2]):
                     scene.text(x - em * 0.3 if minus else x + w + em * 0.3, y + h / 2, text, look.text, em, "right" if minus else "left")
-            elif not flat and w > room:
+            elif not flat and w > room and (not view.frame.get("compact") or y - em >= top and y + h + em <= bottom):
                 scene.text(x + w / 2, y + h + em * 0.7 if values[r, c] < 0 else y - em * 0.7, text, look.text, em, "center")
     x, y, w, h = place["box"]
     if flat:
@@ -567,11 +598,16 @@ def _flat(view, scene, look, left, top, right, bottom, span, label, percent):
     texts = [look.fit(n, min(em * 14, (right - left) * 0.35)) for n in names]
     x0, x1 = left + max(look.measure(t, em) for t in texts) + em * 0.8, right - em * 0.8
     h = bottom - top - em * 3.2
-    if h < em * 3 or x1 - x0 < em * 4:
-        return None
+    axes = h >= em * 3 and x1 - x0 >= em * 4
+    if not axes:
+        if not view.frame.get("compact"):
+            return None
+        x0, x1, h = left, right, bottom - top
     place = {"box": (x0, top, x1 - x0, h), "x": span, "y": (len(names) + 0.6, 0.4), "panel": 0}
     view.frame["panels"].append(place)
     scene.rect(*place["box"], look.plot)
+    if not axes:
+        return place
     for value, text in _ticks(look, *span, x1 - x0, True):
         at = view.to_x(place, value)
         scene.line([(at, top), (at, top + h)], look.line, 1, 0.55)
@@ -590,7 +626,7 @@ def _draw_area(view, scene, look, left, top, right, bottom):
     values = view.plot.fig["cells"]
     rows, columns = values.shape
     whole = np.isfinite(values).all(1)
-    a, b = _parts(values, columns > 1)
+    a, b = _parts(np.where(whole[:, None], values, 0), columns > 1)
     top += _legend(scene, look, view, left, right, top, range(columns))
     place = _frame(view, scene, look, left, top, right, bottom, _axis_range(float(min(a.min(), b.min())), float(max(a.max(), b.max()))), _label(view, look))
     if place is None:
@@ -618,7 +654,7 @@ def _draw_combo(view, scene, look, left, top, right, bottom):
     first = [i for i in range(len(series)) if i not in second]
     ends = [v[np.isfinite(v)] if np.isfinite(v).any() else np.array([0.0, 1.0]) for v in (values[:, first], values[:, second])]
     ranges = [_axis_range(float(v.min()), float(v.max()), 0.1) for v in ends]
-    down = min(0.75, max(-a / (b - a) for a, b in ranges))       # both zeros at the same height
+    down = min(0.75, max(axis_fraction(0.0, a, b) for a, b in ranges))  # both zeros at the same height
     ranges = [(-max(b * down / (1 - down), -a) if down else 0.0, max(b, -a * (1 - down) / down) if down else b) for a, b in ranges]
     top += _legend(scene, look, view, left, right, top, second)
     view.frame["scales"] = ranges
@@ -660,7 +696,10 @@ def _draw_radar(view, scene, look, left, top, right, bottom):
     texts = [look.fit(n, em * 9) for n in names]
     side = max(look.measure(t, em) for t in texts)
     radius = min((bottom - top) / 2 - em * 1.8, (right - left) / 2 - side - em)
-    if radius < em * 3:
+    compact = view.frame.get("compact")
+    if compact:
+        radius = min(bottom - top, right - left) / 2 - min(em * 0.5, (bottom - top) * 0.1)
+    elif radius < em * 3:
         return
     cx, cy = (left + right) / 2, (top + bottom) / 2
     rings = _ticks(look, 0.0, float(np.nanmax(values)) or 1.0, max(radius * 1.2, em * 10))
@@ -685,7 +724,7 @@ def _draw_radar(view, scene, look, left, top, right, bottom):
         across = "center" if abs(ux[i]) < 0.15 else "left" if ux[i] > 0 else "right"
         tx, ty, wide = cx + ux[i] * (radius + em * 0.5), cy + uy[i] * (radius + em * 1.1), look.measure(text, em) * 1.04 + em * 0.3
         a = tx - wide * {"left": 0.0, "center": 0.5, "right": 1.0}[across]
-        if not any(a < q and p < a + wide and abs(ty - at) < em * 1.15 for p, q, at in busy):       # a name without room is seen at its point
+        if not compact and not any(a < q and p < a + wide and abs(ty - at) < em * 1.15 for p, q, at in busy):
             scene.text(tx, ty, text, look.text, em, across)
             busy.append((a, a + wide, ty))
     for c in range(columns):
@@ -700,7 +739,7 @@ def _draw_radar(view, scene, look, left, top, right, bottom):
         for i in np.nonzero(seen)[0]:
             _marker(scene, look, c, *points[i], em * 0.3)
             view.frame["hits"].append(("dot", (*points[i], em * 0.55), int(i) * columns + c))
-    for value, text in rings:                                    # beside the first axis, over the areas
+    for value, text in rings if not compact else ():             # beside the first axis, over the areas
         wide = look.measure(text, em * 0.9)
         y = cy - radius * value / high
         scene.rect(cx + em * 0.35, y - em * 0.5, wide + em * 0.3, em, look.ground, 0.8)
@@ -735,7 +774,7 @@ def _draw_waterfall(view, scene, look, left, top, right, bottom):
         text = _number(view, look, value)
         if i < v.size and value > 0:
             text = "+" + text
-        if look.measure(text, em) < slot - em * 0.2:
+        if look.measure(text, em) < slot - em * 0.2 and (not view.frame.get("compact") or y0 - em >= top and y1 + em <= bottom):
             down = value < 0
             scene.text(x + wide / 2, y1 + em * 0.7 if down else y0 - em * 0.7, text, look.text, em, "center", bold=i == v.size)
     _base(view, scene, look, place)
@@ -754,7 +793,10 @@ def _draw_pie(view, scene, look, left, top, right, bottom):
     ends = np.r_[0.0, np.cumsum(part)]
     across = (right - left) * 0.36
     radius = min((bottom - top) / 2 - em * 1.4, (right - left) / 2 - min(across, em * 16))
-    if radius < em * 2:
+    compact = view.frame.get("compact")
+    if compact:
+        radius = min(bottom - top, right - left) / 2
+    elif radius < em * 2:
         return
     cx, cy = (left + right) / 2, (top + bottom) / 2
     view.frame["panels"].append({"box": (cx - radius, cy - radius, 2 * radius, 2 * radius), "x": (-1.0, 1.0), "y": (-1.0, 1.0), "panel": 0})
@@ -771,7 +813,7 @@ def _draw_pie(view, scene, look, left, top, right, bottom):
         view.frame["hits"].append(("area", shape, int(i)))
         m = (a + b) / 2
         sides[int(m > np.pi)].append([cy - (radius + em * 0.9) * math.cos(m), int(i), m])
-    for s, spots in enumerate(sides):                            # the texts of a side move apart
+    for s, spots in enumerate(sides if not compact else ()):     # the texts of a side move apart
         spots.sort()
         step = em * 1.2
         if len(spots) * step > bottom - top:                     # no room for all: the small ones stay without
@@ -797,7 +839,8 @@ def _draw_pie(view, scene, look, left, top, right, bottom):
 def _squares(sizes, x, y, w, h):
     """Rectangles ``(x, y, w, h)`` with the areas of *sizes* (largest first), as near to squares as this simple rule gives them (Bruls,
     Huizing, van Wijk 2000)."""
-    sizes = np.maximum(np.asarray(sizes, np.float64) * (w * h / float(np.sum(sizes))), 1e-30)
+    sizes = np.asarray(sizes, np.float64)
+    sizes = np.maximum((sizes / float(np.sum(sizes))) * (w * h), 1e-30)
     rest = np.r_[np.cumsum(sizes[::-1])[::-1], 0.0]              # the area that is left: a difference of lengths could be below 0
     right, bottom, out, i = x + w, y + h, [], 0
 
@@ -827,7 +870,7 @@ def _draw_treemap(view, scene, look, left, top, right, bottom):
     plot, em = view.plot, look.em
     v = np.nan_to_num(plot.values)
     names, order = plot.drawn_names, [int(i) for i in np.argsort(-v, kind="stable") if v[i] > 0]
-    if bottom - top < em * 3:
+    if bottom - top < em * 3 and not view.frame.get("compact"):
         return
     view.frame["panels"].append({"box": (left, top, right - left, bottom - top), "x": (0.0, 1.0), "y": (0.0, 1.0), "panel": 0})
     for k, (i, box) in enumerate(zip(order, _squares(v[order], left, top, right - left, bottom - top))):
@@ -873,7 +916,10 @@ def _draw_bubble(view, scene, look, left, top, right, bottom):
     key = [v for v in (most, most / 4)]
     texts = [_number(view, look, v) for v in key]
     x1 = right - max(2 * big, *(look.measure(t, em) for t in texts), em * 4) - em * 1.2
-    if h < em * 3 or x1 - x0 < em * 4:
+    compact = view.frame.get("compact")
+    if compact:
+        x0, x1, h, rows = left, right, bottom - top, []
+    elif h < em * 3 or x1 - x0 < em * 4:
         return
     place = {"box": (x0, top, x1 - x0, h), "x": spans[0], "y": spans[1], "panel": 0}
     view.frame["panels"].append(place)
@@ -882,12 +928,13 @@ def _draw_bubble(view, scene, look, left, top, right, bottom):
         at = view.to_y(place, value)
         scene.line([(x0, at), (x1, at)], look.line, 1, 0.55)
         scene.text(x0 - em * 0.45, at, text, look.muted, em, "right")
-    for value, text in _ticks(look, *spans[0], x1 - x0, True):
+    for value, text in _ticks(look, *spans[0], x1 - x0, True) if not compact else ():
         at = view.to_x(place, value)
         scene.line([(at, top), (at, top + h)], look.line, 1, 0.35)
         scene.text(at, top + h + em * 0.95, text, look.muted, em, "center")
-    scene.text(left + em * 0.5, top + h / 2, look.fit(names[1], h), look.text, em, "center", turn=True)
-    scene.text((x0 + x1) / 2, top + h + em * 2.4, look.fit(names[0], x1 - x0), look.text, em, "center")
+    if not compact:
+        scene.text(left + em * 0.5, top + h / 2, look.fit(names[1], h), look.text, em, "center", turn=True)
+        scene.text((x0 + x1) / 2, top + h + em * 2.4, look.fit(names[0], x1 - x0), look.text, em, "center")
     busy = []
     order = [i for i in np.argsort(-np.nan_to_num(size), kind="stable") if seen[i]]
     for i in order:                                              # the large ones first: no small one is hidden
@@ -911,14 +958,15 @@ def _draw_bubble(view, scene, look, left, top, right, bottom):
                     scene.text(tx, ty, text, look.text, em)
                     busy.append(box)
                     break
-    cx, at = x1 + em * 0.8 + big, top + em * 0.7                 # what a size looks like
-    scene.text(right, at, look.fit(names[2], right - x1 - em * 0.4), look.text, em, "right")
-    at += em
-    for value, text in zip(key, texts):
-        r = big * math.sqrt(value / most)
-        scene.dot(cx, at + r, r, None, look.muted, 1.3)
-        scene.text(cx, at + 2 * r + em * 0.75, text, look.muted, em, "center")
-        at += 2 * r + em * 1.8
+    if not compact:
+        cx, at = x1 + em * 0.8 + big, top + em * 0.7              # what a size looks like
+        scene.text(right, at, look.fit(names[2], right - x1 - em * 0.4), look.text, em, "right")
+        at += em
+        for value, text in zip(key, texts):
+            r = big * math.sqrt(value / most)
+            scene.dot(cx, at + r, r, None, look.muted, 1.3)
+            scene.text(cx, at + 2 * r + em * 0.75, text, look.muted, em, "center")
+            at += 2 * r + em * 1.8
     scene.line([(x0, top), (x0, top + h), (x1, top + h)], look.muted, 1)
 
 
@@ -937,11 +985,42 @@ def _marker_hole(scene, look, i, x, y, r):
 # --------------------------------------------------------------------------- #
 # heat map and contour lines
 # --------------------------------------------------------------------------- #
+def _cell_limits(z):
+    """セルの範囲 / Extrema of each complete cell, missing if any corner is missing."""
+    corners = np.stack([z[:-1, :-1], z[:-1, 1:], z[1:, 1:], z[1:, :-1]])
+    return corners.min(0), corners.max(0)
+
+
 def _has_line(z, level):
     """Is there a line of some length? One cell between a lower and a higher corner is enough; else the lines themselves say it."""
-    corners = np.stack([z[:-1, :-1], z[:-1, 1:], z[1:, 1:], z[1:, :-1]])
-    low, high = corners.min(0), corners.max(0)                   # NaN with a missing corner: no line there
+    low, high = _cell_limits(z)
     return bool(((low < level) & (level < high)).any()) or bool((high == level).any()) and any(np.ptp(line, 0).any() for line in _contour_lines(z, level))
+
+
+def _contour_level(z, low, high):
+    """自動の等値線が通る高さ / An automatic level that actually crosses a complete cell."""
+    middle = _midpoint(low, high)
+    if _has_line(z, middle):
+        return middle
+    lows, highs = _cell_limits(z)
+    first = np.nextafter(lows, highs)
+    interior = (first > lows) & (first < highs)
+    if interior.any():
+        a, b = lows[interior], highs[interior]
+        widest = np.argmax(b * 0.5 - a * 0.5)
+        return _midpoint(float(a[widest]), float(b[widest]))
+    if _has_line(z, high):
+        return high
+    raise ValueError("plot: no representable contour level crosses a complete cell")
+
+
+def _level_offsets(values, level):
+    """等値線とセルの差を安定化 / Scale extreme cell offsets before forming products."""
+    if max(float(np.abs(values).max()), abs(level)) > _MAX_FLOAT / 2:
+        values, level = values * 0.5, level * 0.5
+    offsets = values - level
+    peak = float(np.abs(offsets).max())
+    return offsets / peak if peak and (peak > 1e140 or peak < 1e-140) else offsets
 
 
 def _contour_lines(z, level, fine=1):
@@ -952,7 +1031,8 @@ def _contour_lines(z, level, fine=1):
     high = z >= level
     a, b, c, d = high[:-1, :-1], high[:-1, 1:], high[1:, 1:], high[1:, :-1]
     code = a * 1 + b * 2 + c * 4 + d * 8
-    code[~np.isfinite(z[:-1, :-1] + z[:-1, 1:] + z[1:, 1:] + z[1:, :-1])] = 0
+    good = np.isfinite(z)
+    code[~(good[:-1, :-1] & good[:-1, 1:] & good[1:, 1:] & good[1:, :-1])] = 0
     rows, columns = z.shape
     T, R, B, L = range(4)                                        # the sides of a cell
     pairs = {1: ((L, T),), 2: ((T, R),), 3: ((L, R),), 4: ((R, B),), 6: ((T, B),), 7: ((L, B),), 8: ((B, L),), 9: ((T, B),), 11: ((R, B),), 12: ((L, R),), 13: ((T, R),), 14: ((L, T),)}
@@ -963,7 +1043,7 @@ def _contour_lines(z, level, fine=1):
     for i, j in np.argwhere((code > 0) & (code < 15)).tolist():
         kind = int(code[i, j])
         if kind in (5, 10):
-            part = z[i:i + 2, j:j + 2] - level
+            part = _level_offsets(z[i:i + 2, j:j + 2], level)
             part = part / np.abs(part).max()
             one, two = part[0, 0] * part[1, 1], part[0, 1] * part[1, 0]
             middle = one >= two if kind == 5 else one <= two     # the sign of the field in the saddle point
@@ -978,7 +1058,7 @@ def _contour_lines(z, level, fine=1):
     def point(e):
         side, (i, j) = e % 2, divmod(e // 2, columns)
         v, w = z[i, j], z[i + 1, j] if side else z[i, j + 1]
-        t = (level - v) / (w - v)
+        t = axis_fraction(level, v, w)
         return (j, i + t) if side else (j + t, i)
     out, used = [], set()
     for start in [e for e, to in links.items() if len(to) == 1] + list(links):       # open lines from their ends, then the closed ones
@@ -1005,7 +1085,7 @@ def _contour_lines(z, level, fine=1):
 def _bend(z, level, p, q, fine):
     """The curve of the bilinear field from *p* to *q*, two places on the border of one cell: *fine* points, the last one is *q*."""
     j, i = (min(max(0, math.floor(m)), n - 2) for m, n in zip((p + q) / 2, z.shape[::-1]))
-    a, b, d, c = (z[i:i + 2, j:j + 2] - level).ravel()
+    a, b, d, c = _level_offsets(z[i:i + 2, j:j + 2], level).ravel()
     k = a + c - b - d
     u, v = (p + (q - p) * (np.arange(1, fine + 1) / fine)[:, None] - (j, i)).T
     nx, ny = p[1] - q[1], q[0] - p[0]                            # from the straight piece sideways to the curve
@@ -1040,6 +1120,33 @@ def _edges(places, count):
     return np.r_[2 * v[0] - middle[0], middle, 2 * v[-1] - middle[-1]]
 
 
+def _grid_axis(places, count):
+    """セル境界と節点 / Cell borders and nodes, in local coordinates if float spacing is too coarse."""
+    nodes = np.asarray(places if places is not None else np.arange(1, count + 1), float)
+    if places is not None:
+        low, high = float(nodes[0]), float(nodes[-1])
+        if count == 1 and abs(low) >= 2.0 ** 51:
+            return np.array([-0.5, 0.5]), np.array([0.0]), True
+        if count > 1:
+            peak = max(abs(low), abs(high))
+            if peak > 1e290 or high - low <= max(1e-290, peak * 1e-10):
+                points = axis_fraction(nodes, low, high)
+                return _edges(points, count), points, True
+    return _edges(places, count), nodes, False
+
+
+def _grid_ticks(look, span, room, places, nodes, local, wide=False, whole=False):
+    """局所座標でも実座標を表示 / Label a rebased axis with the original coordinates."""
+    if not local:
+        return _ticks(look, *span, room, wide, whole)
+    from fullseye_plot_draw import _minus
+    from fullseye_view_chart_words import decimal
+    step = max(1, math.ceil(len(nodes) * look.em * (8 if wide else 2.4) / max(room, 1)))
+    at = sorted({*range(0, len(nodes), step), len(nodes) - 1})
+    labels = [decimal(_plain(places[i]), look.lang) for i in at]
+    return list(zip(nodes[at], _minus(labels)))
+
+
 def _cells_of_pixels(edges, count):
     """For *count* pixels along an axis the cells ``first`` to ``last`` (one past it) that give the colour: the one in the middle of the pixel,
     or, where cells are narrower than a pixel, all whose middle lies in it. So no cell is left out."""
@@ -1070,9 +1177,9 @@ def _draw_grid(view, scene, look, left, top, right, bottom):
     low, high = float(np.nanmin(z)), float(np.nanmax(z))
     given = plot.fig["again"]
     px, py = plot.options.get("x"), plot.options.get("y")
-    ex, ey = _edges(px, columns), _edges(py, rows)
+    ex, cx, local_x = _grid_axis(px, columns)
+    ey, cy, local_y = _grid_axis(py, rows)
     if contour:                                                  # the lines live between the points
-        cx, cy = np.asarray(px if px is not None else np.arange(1, columns + 1), float), np.asarray(py if py is not None else np.arange(1, rows + 1), float)
         xs, ys = (cx[0], cx[-1]), (cy[0], cy[-1])
     else:
         xs, ys = (ex[0], ex[-1]), (ey[0], ey[-1])
@@ -1080,7 +1187,8 @@ def _draw_grid(view, scene, look, left, top, right, bottom):
     h = bottom - top - em * (3.2 if px is not None or given["series"] is None else 2.0)
     bar = _ticks(look, low, high if high > low else low + 1, h)
     row_names = given["names"] if py is None else None
-    texts = [look.fit(_one_line(n), em * 9) for n in row_names] if row_names else [t for _v, t in _ticks(look, *ys, h, whole=not upward)]
+    y_ticks = _grid_ticks(look, ys, h, py, cy, local_y, whole=not upward)
+    texts = [look.fit(_one_line(n), em * 9) for n in row_names] if row_names else [t for _v, t in y_ticks]
     x0 = left + max(look.measure(t, em) for t in texts) + em * 0.8 + (0 if row_names else em * 1.7)
     named = bool(plot.quantity or plot.unit)
     x1 = right - max(look.measure(t, em) for _v, t in bar) - em * (4.8 if named else 3.2)
@@ -1088,10 +1196,13 @@ def _draw_grid(view, scene, look, left, top, right, bottom):
     turned = bool(column_names) and max(min(look.measure(t, em), em * 9) for t in column_names) > (x1 - x0) / columns - em * 0.4
     if turned:
         h -= max(min(look.measure(t, em), em * 9) for t in column_names) - em * 0.8
-    if h < em * 3 or x1 - x0 < em * 4:
+    compact = view.frame.get("compact")
+    if compact:
+        x0, x1, h = left, right - em * 1.9, bottom - top
+    elif h < em * 3 or x1 - x0 < em * 4:
         return
     x0, x1, top, h = float(math.ceil(x0)), float(math.floor(x1)), float(math.ceil(top)), float(math.floor(h) - 1)     # whole pixels: a file keeps the colour of each
-    place = {"box": (x0, top, x1 - x0, h), "x": tuple(map(float, xs)), "y": tuple(map(float, ys if upward else ys[::-1])), "panel": 0}
+    place = {"box": (x0, top, x1 - x0, h), "x": tuple(map(float, xs)), "y": tuple(map(float, ys if upward else ys[::-1])), "panel": 0, "edges": (ex, ey)}
     view.frame["panels"].append(place)
     # the picture: one colour for each cell, or bands between the lines
     wide, tall = max(2, min(MOST_PIXELS, int(x1 - x0))), max(2, min(MOST_PIXELS, int(h)))
@@ -1105,7 +1216,7 @@ def _draw_grid(view, scene, look, left, top, right, bottom):
         s, t = s[:, None], t[None]
         field = (z[i][:, j] * (1 - s) + z[i + 1][:, j] * s) * (1 - t) + (z[i][:, j + 1] * (1 - s) + z[i + 1][:, j + 1] * s) * t
         ends = np.unique(np.r_[low, [v for v in (*plot.fig["levels"], 0.0) if low < v < high], high])       # 0 parts the two colours, line or not
-        bands = (ends[1:] + ends[:-1]) / 2
+        bands = (ends[1:] + ends[:-1]) / 2 if max(-low, high) <= _MAX_FLOAT / 2 else ends[1:] / 2 + ends[:-1] / 2
         shown = np.where(np.isnan(field), np.nan, bands[np.clip(np.searchsorted(ends, np.nan_to_num(field, nan=low), "right") - 1, 0, bands.size - 1)])
     else:
         r, c = _cells_of_pixels(ey, tall), _cells_of_pixels(ex, wide)
@@ -1150,50 +1261,66 @@ def _draw_grid(view, scene, look, left, top, right, bottom):
                 for c in range(columns):
                     dark = ink[r, c] > 128 or math.isnan(z[r, c])
                     scene.text((bx[c] + bx[c + 1]) / 2, (by[r] + by[r + 1]) / 2, written[r][c], "#111111" if dark else "#ffffff", em, "center")
-    # scales
-    if row_names:
-        free = None
-        for r, text in enumerate(texts):
-            at = view.to_y(place, r + 1)
-            if free is None or at - free > em * 1.05:
-                scene.text(x0 - em * 0.5, at, text, look.text, em, "right")
+    if not compact:
+        # scales
+        if row_names:
+            free = None
+            for r, text in enumerate(texts):
+                at = view.to_y(place, r + 1)
+                if free is None or at - free > em * 1.05:
+                    scene.text(x0 - em * 0.5, at, text, look.text, em, "right")
+                    free = at
+        else:
+            free = -math.inf
+            for value, text in _grid_ticks(look, ys, h, py, cy, local_y, whole=not upward):
+                at = view.to_y(place, value)
+                if local_y and abs(at - free) < em * 1.05:
+                    continue
+                scene.line([(x0 - em * 0.3, at), (x0, at)], look.muted, 1)
+                scene.text(x0 - em * 0.5, at, text, look.muted, em, "right")
                 free = at
-    else:
-        for value, text in _ticks(look, *ys, h, whole=not upward):
-            at = view.to_y(place, value)
-            scene.line([(x0 - em * 0.3, at), (x0, at)], look.muted, 1)
-            scene.text(x0 - em * 0.5, at, text, look.muted, em, "right")
-        from fullseye_plot_words import word
-        scene.text(left + em * 0.5, top + h / 2, "y" if upward else word("row", look.lang), look.text, em, "center", turn=True)
-    if column_names:
-        free = -1e9
-        for c, name in enumerate(column_names):
-            text, at = look.fit(name, em * 9), view.to_x(place, c + 1)
-            need = em * 1.1 if turned else look.measure(text, em)
-            if at - need / 2 > free:
-                if turned:
-                    scene.text(at, top + h + em * 0.5 + look.measure(text, em) / 2, text, look.text, em, "center", turn=True)
-                else:
-                    scene.text(at, top + h + em * 0.95, text, look.text, em, "center")
-                free = at + need / 2 + em * 0.1
-    else:
-        from fullseye_plot_words import word
-        for value, text in _ticks(look, *xs, x1 - x0, True, whole=px is None):
-            at = view.to_x(place, value)
-            scene.line([(at, top + h), (at, top + h + em * 0.3)], look.muted, 1)
-            scene.text(at, top + h + em * 1.05, text, look.muted, em, "center")
-        scene.text((x0 + x1) / 2, top + h + em * 2.4, "x" if px is not None else word("column", look.lang), look.text, em, "center")
+            from fullseye_plot_words import word
+            scene.text(left + em * 0.5, top + h / 2, "y" if upward else word("row", look.lang), look.text, em, "center", turn=True)
+        if column_names:
+            free = -1e9
+            for c, name in enumerate(column_names):
+                text, at = look.fit(name, em * 9), view.to_x(place, c + 1)
+                need = em * 1.1 if turned else look.measure(text, em)
+                if at - need / 2 > free:
+                    if turned:
+                        scene.text(at, top + h + em * 0.5 + look.measure(text, em) / 2, text, look.text, em, "center", turn=True)
+                    else:
+                        scene.text(at, top + h + em * 0.95, text, look.text, em, "center")
+                    free = at + need / 2 + em * 0.1
+        else:
+            from fullseye_plot_words import word
+            free = 0.0
+            for value, text in _grid_ticks(look, xs, x1 - x0, px, cx, local_x, wide=True, whole=px is None):
+                at = view.to_x(place, value)
+                if local_x:
+                    half = look.measure(text, em) / 2
+                    if at - half < free or at + half > scene.size[0]:
+                        continue
+                    free = at + half + em * 0.3
+                scene.line([(at, top + h), (at, top + h + em * 0.3)], look.muted, 1)
+                scene.text(at, top + h + em * 1.05, text, look.muted, em, "center")
+            scene.text((x0 + x1) / 2, top + h + em * 2.4, "x" if px is not None else word("column", look.lang), look.text, em, "center")
     # what the colours mean
-    ramp = low + np.linspace(1, 0, 256)[:, None] * (high - low)
+    span = high - low
+    # 極端な範囲でも中点を含める / Keep an exact middle sample in the overflow-safe ramp.
+    mix = np.linspace(1, 0, 256 if math.isfinite(span) else 257)[:, None]
+    ramp = low + mix * span if math.isfinite(span) else (1 - mix) * low + mix * high
     if contour:
         ramp = bands[np.clip(np.searchsorted(ends, ramp, "right") - 1, 0, bands.size - 1)]
-    strip = np.full((256, 1, 4), 255, np.uint8)
+    strip = np.full((*ramp.shape, 4), 255, np.uint8)
     strip[:, :, :3] = _scale_colours(ramp, low, high)
     bx = x1 + em * 0.9
     scene.image(bx, top, em, h, strip, smooth=False)
+    if compact:
+        return
     if high > low:
         for value, text in bar:
-            at = top + h - (value - low) / (high - low) * h
+            at = top + h - axis_fraction(value, low, high) * h
             scene.line([(bx + em, at), (bx + em * 1.3, at)], look.muted, 1)
             scene.text(bx + em * 1.5, at, text, look.muted, em)
     else:
@@ -1215,9 +1342,10 @@ def _level_text(look, level, levels):
 # --------------------------------------------------------------------------- #
 def _cell_at(view, place, x, y):
     """The cell of a grid under a place."""
-    options, (rows, columns) = view.plot.options, view.plot.fig["cells"].shape
-    c = int(np.searchsorted(_edges(options.get("x"), columns), view.from_x(place, x), "right")) - 1
-    r = int(np.searchsorted(_edges(options.get("y"), rows), view.from_y(place, y), "right")) - 1
+    rows, columns = view.plot.fig["cells"].shape
+    ex, ey = place["edges"]
+    c = int(np.searchsorted(ex, view.from_x(place, x), "right")) - 1
+    r = int(np.searchsorted(ey, view.from_y(place, y), "right")) - 1
     return r * columns + c if 0 <= r < rows and 0 <= c < columns else None
 
 
@@ -1295,8 +1423,9 @@ def rows_in(view, place, ax, bx, ay, by):
 def draw_selection(view, scene, look, place, rows):
     chosen = set(rows.tolist())
     if view.plot.kind in ("heatmap", "contour"):
-        options, (count, columns) = view.plot.options, view.plot.fig["cells"].shape
-        bx, by = (view.to_x(place, _edges(options.get("x"), columns)), view.to_y(place, _edges(options.get("y"), count)))
+        count, columns = view.plot.fig["cells"].shape
+        ex, ey = place["edges"]
+        bx, by = view.to_x(place, ex), view.to_y(place, ey)
         left, top, w, h = place["box"]
         bx, by = np.clip(bx, left, left + w), np.clip(by, top, top + h)
         mask = np.zeros((count + 2, columns + 2), bool)

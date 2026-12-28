@@ -210,7 +210,8 @@ def _numbers(values, what="values", empty=False):
     if out.size == 0:
         raise ValueError("plot: %s is empty" % what)
     if np.isinf(out).any():
-        raise ValueError("plot: %s has infinite values (row %d)" % (what, int(np.nonzero(np.isinf(out))[0][0])))
+        row = int(np.argwhere(np.isinf(out))[0, 0]) + 1 if out.ndim else 1
+        raise ValueError("plot: %s has infinite values (row %d)" % (what, row))
     if np.isnan(out).all() and not empty:
         raise ValueError("plot: %s has no finite value" % what)
     return out

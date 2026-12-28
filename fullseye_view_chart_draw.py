@@ -88,6 +88,15 @@ class Scene(list):
 # --------------------------------------------------------------------------- #
 # ticks and numbers
 # --------------------------------------------------------------------------- #
+def axis_fraction(value, low, high):
+    """軸上の比率 / Position on a finite axis, even when its span overflows."""
+    low, high = float(low), float(high)
+    span = high - low
+    if math.isfinite(span):
+        return (value - low) / span
+    return (value * 0.5 - low * 0.5) / (high * 0.5 - low * 0.5)
+
+
 def ticks(low, high, most, steps=(1, 2, 5), whole=False):
     """Round numbers between *low* and *high*, at most about *most* of them. *whole*: no step below 1."""
     low, high, most = float(low), float(high), max(1, int(most))
@@ -126,6 +135,8 @@ def tick_texts(values, compact=False, decimal="."):
         factor, unit = (1e9, "G") if top >= 1e10 else (1e6, "M") if top >= 1e6 else (1e3, "k")
         return ["0" if v == 0 else ("%g" % float("%.6g" % (v / factor))).replace(".", decimal) + unit for v in values]
     step = min((abs(b - a) for a, b in zip(values, values[1:])), default=top or 1.0)
+    if not math.isfinite(step):
+        step = top
     if top and (top >= 1e7 or top < 1e-4):
         need = math.floor(math.log10(top)) - math.floor(math.log10(step) + 1e-9) if step else 3
         digits = max(0, min(8, need))
