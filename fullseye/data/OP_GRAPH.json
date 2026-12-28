@@ -12967,33 +12967,47 @@
       "executor": {
         "kind": "python",
         "module": "labelflatten",
-        "callable": "cylinder_from_edges"
+        "callable": "cylinder_from_edges",
+        "isolation": "worker",
+        "ledger_module": "ops3d",
+        "ledger_table": "OPS3D",
+        "key": "cylinder_from_edges",
+        "data_names": [],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "edge_lines",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "undocumented",
+          "default": null
         },
         {
           "name": "K",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "undocumented",
+          "default": null
         },
         {
           "name": "radius_mm",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "mm",
+          "default": null
         },
         {
           "name": "dist",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -13001,15 +13015,158 @@
         },
         {
           "name": "label_down",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": null
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "cylinder_from_edges",
+            "params": {
+              "edge_lines": [
+                [
+                  [
+                    15.0,
+                    45.15814734124819
+                  ],
+                  [
+                    23.18181818181818,
+                    45.145255587028956
+                  ],
+                  [
+                    31.363636363636363,
+                    45.18388196271568
+                  ],
+                  [
+                    39.54545454545455,
+                    45.15710583605117
+                  ],
+                  [
+                    47.72727272727273,
+                    45.12507736153547
+                  ],
+                  [
+                    55.90909090909091,
+                    45.16994058293899
+                  ],
+                  [
+                    64.0909090909091,
+                    45.217060832450024
+                  ],
+                  [
+                    72.27272727272728,
+                    45.199214878349984
+                  ],
+                  [
+                    80.45454545454545,
+                    45.11667406840317
+                  ],
+                  [
+                    88.63636363636364,
+                    45.08858975664122
+                  ],
+                  [
+                    96.81818181818181,
+                    45.120697107066654
+                  ],
+                  [
+                    105.0,
+                    45.153927129160884
+                  ]
+                ],
+                [
+                  [
+                    15.0,
+                    114.73188763107453
+                  ],
+                  [
+                    23.18181818181818,
+                    114.83719958660984
+                  ],
+                  [
+                    31.363636363636363,
+                    114.78584362244382
+                  ],
+                  [
+                    39.54545454545455,
+                    114.8115258020713
+                  ],
+                  [
+                    47.72727272727273,
+                    114.82092622066361
+                  ],
+                  [
+                    55.90909090909091,
+                    114.83232416198801
+                  ],
+                  [
+                    64.0909090909091,
+                    114.86872069662518
+                  ],
+                  [
+                    72.27272727272728,
+                    114.9002648382786
+                  ],
+                  [
+                    80.45454545454545,
+                    114.84171243665926
+                  ],
+                  [
+                    88.63636363636364,
+                    114.91646234333396
+                  ],
+                  [
+                    96.81818181818181,
+                    114.81487943613214
+                  ],
+                  [
+                    105.0,
+                    114.86571467331112
+                  ]
+                ]
+              ],
+              "K": [
+                [
+                  300.0,
+                  0.0,
+                  80.0
+                ],
+                [
+                  0.0,
+                  300.0,
+                  60.0
+                ],
+                [
+                  0.0,
+                  0.0,
+                  1.0
+                ]
+              ],
+              "radius_mm": 30.0
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -13043,33 +13200,49 @@
       "executor": {
         "kind": "python",
         "module": "labelflatten",
-        "callable": "surface_from_edges"
+        "callable": "surface_from_edges",
+        "isolation": "worker",
+        "ledger_module": "ops3d",
+        "ledger_table": "OPS3D",
+        "key": "surface_from_edges",
+        "data_names": [],
+        "literal_inputs": [],
+        "array_params": [
+          "rim_points"
+        ]
       },
       "parameter_schema": [
         {
           "name": "edge_lines",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "undocumented",
+          "default": null
         },
         {
           "name": "K",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "undocumented",
+          "default": null
         },
         {
           "name": "radius_mm",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "mm",
+          "default": null
         },
         {
           "name": "rim_points",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -13077,7 +13250,8 @@
         },
         {
           "name": "dist",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -13085,7 +13259,8 @@
         },
         {
           "name": "cone_sd",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -13093,15 +13268,17 @@
         },
         {
           "name": "min_half_angle_deg",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "°",
           "default": 0.1
         },
         {
           "name": "max_rim_oval_pct",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -13109,15 +13286,256 @@
         },
         {
           "name": "label_down",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": null
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "surface_from_edges",
+            "params": {
+              "rim_points": [
+                [
+                  34.13793103448276,
+                  80.0
+                ],
+                [
+                  34.046446978544594,
+                  71.93927142796312
+                ],
+                [
+                  33.77445970641014,
+                  64.26467582384609
+                ],
+                [
+                  33.329844017378605,
+                  57.369622219262524
+                ],
+                [
+                  32.72727272727273,
+                  51.65735042160019
+                ],
+                [
+                  31.990319846644443,
+                  47.53367186453302
+                ],
+                [
+                  31.153846153846153,
+                  45.38461538461539
+                ],
+                [
+                  30.26587406760216,
+                  45.53484780771848
+                ],
+                [
+                  29.387755102040817,
+                  48.18682190179613
+                ],
+                [
+                  28.591228208980294,
+                  53.34877337339506
+                ],
+                [
+                  27.951352770242828,
+                  60.77081166214569
+                ],
+                [
+                  27.535591031817987,
+                  69.9171112052449
+                ],
+                [
+                  27.391304347826086,
+                  80.0
+                ],
+                [
+                  27.535591031817987,
+                  90.08288879475508
+                ],
+                [
+                  27.951352770242828,
+                  99.2291883378543
+                ],
+                [
+                  28.591228208980294,
+                  106.65122662660492
+                ],
+                [
+                  29.387755102040817,
+                  111.81317809820386
+                ],
+                [
+                  30.265874067602155,
+                  114.46515219228152
+                ],
+                [
+                  31.153846153846153,
+                  114.61538461538461
+                ],
+                [
+                  31.990319846644443,
+                  112.46632813546698
+                ],
+                [
+                  32.72727272727273,
+                  108.34264957839983
+                ],
+                [
+                  33.329844017378605,
+                  102.63037778073748
+                ],
+                [
+                  33.77445970641014,
+                  95.73532417615392
+                ],
+                [
+                  34.046446978544594,
+                  88.06072857203691
+                ]
+              ],
+              "edge_lines": [
+                [
+                  [
+                    15.0,
+                    45.15814734124819
+                  ],
+                  [
+                    23.18181818181818,
+                    45.145255587028956
+                  ],
+                  [
+                    31.363636363636363,
+                    45.18388196271568
+                  ],
+                  [
+                    39.54545454545455,
+                    45.15710583605117
+                  ],
+                  [
+                    47.72727272727273,
+                    45.12507736153547
+                  ],
+                  [
+                    55.90909090909091,
+                    45.16994058293899
+                  ],
+                  [
+                    64.0909090909091,
+                    45.217060832450024
+                  ],
+                  [
+                    72.27272727272728,
+                    45.199214878349984
+                  ],
+                  [
+                    80.45454545454545,
+                    45.11667406840317
+                  ],
+                  [
+                    88.63636363636364,
+                    45.08858975664122
+                  ],
+                  [
+                    96.81818181818181,
+                    45.120697107066654
+                  ],
+                  [
+                    105.0,
+                    45.153927129160884
+                  ]
+                ],
+                [
+                  [
+                    15.0,
+                    114.73188763107453
+                  ],
+                  [
+                    23.18181818181818,
+                    114.83719958660984
+                  ],
+                  [
+                    31.363636363636363,
+                    114.78584362244382
+                  ],
+                  [
+                    39.54545454545455,
+                    114.8115258020713
+                  ],
+                  [
+                    47.72727272727273,
+                    114.82092622066361
+                  ],
+                  [
+                    55.90909090909091,
+                    114.83232416198801
+                  ],
+                  [
+                    64.0909090909091,
+                    114.86872069662518
+                  ],
+                  [
+                    72.27272727272728,
+                    114.9002648382786
+                  ],
+                  [
+                    80.45454545454545,
+                    114.84171243665926
+                  ],
+                  [
+                    88.63636363636364,
+                    114.91646234333396
+                  ],
+                  [
+                    96.81818181818181,
+                    114.81487943613214
+                  ],
+                  [
+                    105.0,
+                    114.86571467331112
+                  ]
+                ]
+              ],
+              "K": [
+                [
+                  300.0,
+                  0.0,
+                  80.0
+                ],
+                [
+                  0.0,
+                  300.0,
+                  60.0
+                ],
+                [
+                  0.0,
+                  0.0,
+                  1.0
+                ]
+              ],
+              "radius_mm": 30.0
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -13153,63 +13571,85 @@
       "executor": {
         "kind": "python",
         "module": "labelflatten",
-        "callable": "cylinder_flatten"
+        "callable": "cylinder_flatten",
+        "isolation": "worker",
+        "ledger_module": "ops3d",
+        "ledger_table": "OPS3D",
+        "key": "cylinder_flatten",
+        "data_names": [
+          "image"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "K",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "undocumented",
+          "default": null
         },
         {
           "name": "axis_point_mm",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "mm",
+          "default": null
         },
         {
           "name": "axis_dir_mm",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "mm",
+          "default": null
         },
         {
           "name": "radius_mm",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "mm",
+          "default": null
         },
         {
           "name": "mm_per_px",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "mm/px",
+          "default": null
         },
         {
           "name": "phi_range_deg",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "°",
           "default": null
         },
         {
           "name": "s_range_mm",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "mm",
           "default": null
         },
         {
           "name": "dist",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -13217,15 +13657,17 @@
         },
         {
           "name": "max_obliquity_deg",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "°",
           "default": 70.0
         },
         {
           "name": "min_sampling",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -13233,24 +13675,78 @@
         },
         {
           "name": "detail_mm",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "mm",
           "default": null
         },
         {
           "name": "fill",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
-          "default": NaN
+          "unit": "undocumented"
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "io_side_effect",
-      "mcp_rejection_detail": "unsafe parameter: axis_dir_mm",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "cylinder_flatten",
+            "inputs": [
+              "have:image"
+            ],
+            "params": {
+              "mm_per_px": 1.0,
+              "K": [
+                [
+                  300.0,
+                  0.0,
+                  80.0
+                ],
+                [
+                  0.0,
+                  300.0,
+                  60.0
+                ],
+                [
+                  0.0,
+                  0.0,
+                  1.0
+                ]
+              ],
+              "axis_point_mm": [
+                0.0,
+                0.0,
+                260.0
+              ],
+              "axis_dir_mm": [
+                0.0,
+                1.0,
+                0.0
+              ],
+              "radius_mm": 30.0
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -13286,57 +13782,79 @@
       "executor": {
         "kind": "python",
         "module": "labelflatten",
-        "callable": "cone_flatten"
+        "callable": "cone_flatten",
+        "isolation": "worker",
+        "ledger_module": "ops3d",
+        "ledger_table": "OPS3D",
+        "key": "cone_flatten",
+        "data_names": [
+          "image"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "K",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "undocumented",
+          "default": null
         },
         {
           "name": "apex_mm",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "mm",
+          "default": null
         },
         {
           "name": "axis_dir_mm",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "mm",
+          "default": null
         },
         {
           "name": "half_angle_deg",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "°",
+          "default": null
         },
         {
           "name": "mm_per_px",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "mm/px",
+          "default": null
         },
         {
           "name": "slant_range_mm",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "mm",
+          "default": null
         },
         {
           "name": "phi_range_deg",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "°",
           "default": [
             -90.0,
             90.0
@@ -13344,7 +13862,8 @@
         },
         {
           "name": "dist",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -13352,15 +13871,17 @@
         },
         {
           "name": "max_obliquity_deg",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "°",
           "default": 70.0
         },
         {
           "name": "min_sampling",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -13368,32 +13889,92 @@
         },
         {
           "name": "detail_mm",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "mm",
           "default": null
         },
         {
           "name": "fill",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
-          "default": NaN
+          "unit": "undocumented"
         },
         {
           "name": "label_down",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": null
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "io_side_effect",
-      "mcp_rejection_detail": "unsafe parameter: axis_dir_mm",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "cone_flatten",
+            "inputs": [
+              "have:image"
+            ],
+            "params": {
+              "mm_per_px": 1.0,
+              "slant_range_mm": [
+                225.0,
+                275.0
+              ],
+              "fill": 0.0,
+              "K": [
+                [
+                  300.0,
+                  0.0,
+                  80.0
+                ],
+                [
+                  0.0,
+                  300.0,
+                  60.0
+                ],
+                [
+                  0.0,
+                  0.0,
+                  1.0
+                ]
+              ],
+              "apex_mm": [
+                0.0,
+                250.0,
+                260.0
+              ],
+              "axis_dir_mm": [
+                0.0,
+                -1.0,
+                0.0
+              ],
+              "half_angle_deg": 7.0
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -13429,35 +14010,78 @@
       "executor": {
         "kind": "python",
         "module": "labelflatten",
-        "callable": "cylinder_stitch"
+        "callable": "cylinder_stitch",
+        "isolation": "worker",
+        "ledger_module": "ops3d",
+        "ledger_table": "OPS3D",
+        "key": "cylinder_stitch",
+        "data_names": [
+          "flats"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "turns_deg",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "°",
+          "default": null
         },
         {
           "name": "max_shift_px",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "px",
           "default": 1.5
         },
         {
           "name": "search_deg",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "°",
           "default": 8.0
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "cylinder_stitch",
+            "inputs": [
+              "have:table"
+            ],
+            "params": {
+              "turns_deg": [
+                0.0,
+                120.0,
+                240.0
+              ]
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -32810,6 +33434,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "nonfinite_output",
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -34954,6 +35579,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "mcp_pipeline_failed",
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -35034,6 +35660,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "mcp_pipeline_failed",
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -35114,6 +35741,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "nonfinite_output",
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -35150,20 +35778,55 @@
       "executor": {
         "kind": "python",
         "module": "meshunfold",
-        "callable": "mesh_unfold_to_3d"
+        "callable": "mesh_unfold_to_3d",
+        "isolation": "worker",
+        "ledger_module": "ops3d",
+        "ledger_table": "OPS3D",
+        "key": "mesh_unfold_to_3d",
+        "data_names": [
+          "flat",
+          "points"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "grid",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": null
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "mesh_unfold_to_3d",
+            "inputs": [
+              "have:table",
+              "have:keypoints"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -35200,20 +35863,55 @@
       "executor": {
         "kind": "python",
         "module": "meshunfold",
-        "callable": "mesh_unfold_to_flat"
+        "callable": "mesh_unfold_to_flat",
+        "isolation": "worker",
+        "ledger_module": "ops3d",
+        "ledger_table": "OPS3D",
+        "key": "mesh_unfold_to_flat",
+        "data_names": [
+          "flat",
+          "points"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "grid",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": null
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "mesh_unfold_to_flat",
+            "inputs": [
+              "have:table",
+              "have:points"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -35265,6 +35963,7 @@
       "verified_executable": false,
       "not_executable_in_mcp": "io_side_effect",
       "mcp_rejection_detail": "unsafe parameter: path",
+      "mcp_probe": "io_parameter",
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -125289,6 +125988,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "mcp_pipeline_failed",
       "bundle_semantics": "unknown",
       "source_ref": "S00016"
     },
@@ -189597,6 +190297,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "nonfinite_output",
       "bundle_semantics": "unknown",
       "source_ref": "S00022"
     },
@@ -204230,6 +204931,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "nonfinite_output",
       "bundle_semantics": "unknown",
       "source_ref": "S00029"
     },
@@ -204343,6 +205045,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "nonfinite_output",
       "bundle_semantics": "unknown",
       "source_ref": "S00029"
     },
@@ -204383,42 +205086,63 @@
       "executor": {
         "kind": "python",
         "module": "rollingshutter",
-        "callable": "rs_estimate_motion"
+        "callable": "rs_estimate_motion",
+        "isolation": "worker",
+        "ledger_module": "opscalib",
+        "ledger_table": "OPSCALIB",
+        "key": "rs_estimate_motion",
+        "data_names": [
+          "image_a",
+          "image_b"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "frame_interval_s",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "s",
+          "default": null
         },
         {
           "name": "line_time_s",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "s",
+          "default": null
         },
         {
           "name": "model",
-          "type": "unannotated",
+          "type": "choice",
+          "kind": "choice",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": "translation"
+          "default": "translation",
+          "choices": [
+            "translation",
+            "translation+rotation"
+          ]
         },
         {
           "name": "block_px",
-          "type": "unannotated",
+          "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "px",
           "default": 32
         },
         {
           "name": "reference_row",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -204426,23 +205150,58 @@
         },
         {
           "name": "read_from",
-          "type": "unannotated",
+          "type": "choice",
+          "kind": "choice",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": "top"
+          "default": "top",
+          "choices": [
+            "top",
+            "bottom"
+          ]
         },
         {
           "name": "moving",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": null
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "rs_estimate_motion",
+            "inputs": [
+              "have:image",
+              "have:image"
+            ],
+            "params": {
+              "block_px": 24,
+              "frame_interval_s": 0.004,
+              "line_time_s": 4e-05
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00029"
     },
@@ -204478,35 +205237,49 @@
       "executor": {
         "kind": "python",
         "module": "rollingshutter",
-        "callable": "rs_estimate_from_line"
+        "callable": "rs_estimate_from_line",
+        "isolation": "worker",
+        "ledger_module": "opscalib",
+        "ledger_table": "OPSCALIB",
+        "key": "rs_estimate_from_line",
+        "data_names": [
+          "points_rc"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "line_time_s",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "s",
+          "default": null
         },
         {
           "name": "true_angle_deg",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "°",
           "default": null
         },
         {
           "name": "frequencies_hz",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "Hz",
           "default": null
         },
         {
           "name": "reference_row",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -204514,7 +205287,8 @@
         },
         {
           "name": "height",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -204522,23 +205296,56 @@
         },
         {
           "name": "read_from",
-          "type": "unannotated",
+          "type": "choice",
+          "kind": "choice",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": "top"
+          "default": "top",
+          "choices": [
+            "top",
+            "bottom"
+          ]
         },
         {
           "name": "angle_error_deg",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "°",
           "default": 0.0
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "rs_estimate_from_line",
+            "inputs": [
+              "have:keypoints"
+            ],
+            "params": {
+              "height": 200,
+              "line_time_s": 2e-05
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00029"
     },
@@ -207673,7 +208480,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "unsupported_value",
+      "mcp_probe": "time_limit",
       "bundle_semantics": "unknown",
       "source_ref": "S00031"
     },
@@ -274724,31 +275531,19 @@
       "executor": {
         "kind": "python",
         "module": "printpath",
-        "callable": "contours_to_gcode",
-        "isolation": "worker",
-        "ledger_module": "opsprintpath",
-        "ledger_table": "OPSPRINTPATH",
-        "key": "contours_to_gcode",
-        "data_names": [
-          "contours"
-        ],
-        "literal_inputs": [],
-        "array_params": []
+        "callable": "contours_to_gcode"
       },
       "parameter_schema": [
         {
           "name": "z",
-          "type": "number",
-          "kind": "number",
+          "type": "float",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented",
-          "default": null
+          "unit": "undocumented"
         },
         {
           "name": "layer",
           "type": "int",
-          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -274756,87 +275551,40 @@
         },
         {
           "name": "layer_mm",
-          "type": "number",
-          "kind": "number",
+          "type": "float",
           "required": false,
           "range": "undocumented",
-          "unit": "mm",
+          "unit": "undocumented",
           "default": 0.2
         },
         {
           "name": "line_width_mm",
-          "type": "number",
-          "kind": "number",
+          "type": "float",
           "required": false,
           "range": "undocumented",
-          "unit": "mm",
+          "unit": "undocumented",
           "default": 0.4
         },
         {
           "name": "filament_mm",
-          "type": "number",
-          "kind": "number",
+          "type": "float",
           "required": false,
           "range": "undocumented",
-          "unit": "mm",
+          "unit": "undocumented",
           "default": 1.75
         },
         {
           "name": "feed_mm_min",
-          "type": "number",
-          "kind": "number",
+          "type": "float",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": 1800.0
         }
       ],
-      "verified_executable": true,
-      "example": {
-        "stages": [
-          {
-            "op": "alpha_shape_mesh",
-            "inputs": [
-              "have:points"
-            ],
-            "params": {
-              "alpha": 1.0
-            }
-          },
-          {
-            "op": "mesh_slice_contours",
-            "inputs": [
-              "stage:1"
-            ],
-            "params": {
-              "z": 1.0
-            }
-          },
-          {
-            "op": "contours_to_gcode",
-            "inputs": [
-              "stage:2"
-            ],
-            "params": {
-              "z": 1.0
-            }
-          }
-        ]
-      },
-      "verification": {
-        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
-        "status": "ok",
-        "checks": [
-          "ran_in_the_mcp_worker",
-          "no_file_outside_scratch",
-          "no_network",
-          "declared_output_type",
-          "finite",
-          "json_tree_and_numeric_arrays_only",
-          "within_time_and_memory",
-          "verified_through_mcp_pipeline"
-        ]
-      },
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "sample_run_failed",
       "bundle_semantics": "unknown",
       "source_ref": "S00061"
     },

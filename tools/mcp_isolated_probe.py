@@ -131,6 +131,7 @@ EXAMPLES: dict[str, dict] = {
     "illumination_visibility": {"producers": ["scene_box", None, "light_source"]},
     "trace_rays": {"producers": ["scene_box", None, None]},
     # 変位変換には FFD の見本を固定する / Pin the displacement conversion example to FFD.
+    "contours_to_gcode": {"producers": ["mesh_slice_contours"], "args": [None], "kwargs": {"z": 1.0}},
     "registration_to_flow2d": {"producers": ["register_ffd"]},
 }
 #: 数 1 個を受けるデータ入力(JSON の数をそのまま params に書ける)。
@@ -515,7 +516,9 @@ def _as_array(value):
         return {k: _as_array(v) for k, v in value.items()}
     if isinstance(value, list):
         try:
-            array = np.asarray(value, dtype=np.float64)
+            array = np.asarray(value)
+            if array.dtype.kind not in "iu":                       # whole numbers stay whole: rows of a mesh, row numbers
+                array = np.asarray(value, dtype=np.float64)
         except (TypeError, ValueError):
             return value
         return array if array.ndim else value
