@@ -900,7 +900,9 @@ def _rim(points, op):
 def rim_circle_pose(rim_points, K, radius_mm, *, axis_point_mm, axis_dir_mm, dist=None, iters=50):
     """Where a circular rim of known radius sits, from points along its picture (an ellipse) -> dict
     (``center_mm``, ``normal``: unit, the side of ``axis_dir_mm``; ``rms_mm``: how far the points' rays miss the
-    circle, in its plane; ``n_points``). ``axis_point_mm`` and ``axis_dir_mm`` (from :func:`cylinder_from_edges`)
+    circle, in its plane; ``center_sd_mm`` and ``normal_sd_deg``: how well the points' scatter fixes them, one standard
+    deviation; ``n_points``; ``notes``). Read the two uncertainties and not ``rms_mm``: a short arc fits many circles well, and
+    one far from the right one leaves as little. ``axis_point_mm`` and ``axis_dir_mm`` (from :func:`cylinder_from_edges`)
     start the fit and pick which of the two circles that fit an ellipse is meant. Points are (row, col)."""
     op = "rim_circle_pose"
     k = _K(K, op)
@@ -911,10 +913,21 @@ def rim_circle_pose(rim_points, K, radius_mm, *, axis_point_mm, axis_dir_mm, dis
     d = d / np.linalg.norm(d)
     dist = _dist(dist, op)
     rays = _rays(pts, k, dist, op)
-    C, n, res, *_ = min((_fit_circle(rays, R, c0, n0, iters) for c0, n0 in _circles_of(rays, R, A, d)),
+    C, n, res, cov, _ = min((_fit_circle(rays, R, c0, n0, iters) for c0, n0 in _circles_of(rays, R, A, d)),
                         key=lambda f: -abs(float(f[1] @ d)))
     n = -n if n @ d < 0 else n
-    return {"center_mm": C, "normal": n, "rms_mm": float(np.sqrt(np.mean(res ** 2))), "n_points": len(pts)}
+    return _rim_result(C, n, res, cov, R)
+
+
+def _rim_result(C, n, res, cov, R):
+    """The dict of :func:`rim_circle_pose` from a fit of :func:`_fit_circle`."""
+    csd, nsd = math.sqrt(float(np.trace(cov[:3, :3]))), math.degrees(math.sqrt(float(np.trace(cov[3:, 3:]))))
+    notes = []
+    if csd > 0.05 * R or nsd > 1.0:
+        notes.append("the points fix the rim only so well: its centre to %.2g mm and its normal to %.2g degrees (one standard deviation; "
+                     "with a short arc the error can be three times that): give points along more of the rim" % (csd, nsd))
+    return {"center_mm": C, "normal": n, "rms_mm": float(np.sqrt(np.mean(res ** 2))), "center_sd_mm": csd, "normal_sd_deg": nsd,
+            "n_points": len(res), "notes": notes}
 
 
 def _circles_of(r, R, X, d):
@@ -1145,7 +1158,7 @@ def surface_from_edges(edge_lines, K, radius_mm, *, rim_points=None, dist=None, 
     Q, _, edge_px, corr = _edges(edge_lines, k, dist, op)
     fits, sure = _rim_two_ways(rim_rays, R, cy["axis_point_mm"], cy["axis_dir_mm"], Q, k)
     (C, a, res, cov, at), turn = fits[0]
-    rim = {"center_mm": C, "normal": turn * a, "rms_mm": float(np.sqrt(np.mean(res ** 2))), "n_points": len(rim_rays)}
+    rim = _rim_result(C, turn * a, res, cov, R)
     # how well the rim and the edges fit, in photo pixels: an oval rim fits worse than the edges' scatter explains
     rim_px = _off_circle_px(rim_rays, C, a, R, k)
     edge_rms = float(np.mean(edge_px))

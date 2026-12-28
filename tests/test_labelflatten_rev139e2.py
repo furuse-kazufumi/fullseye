@@ -46,3 +46,22 @@ def test_2_several_far_picks_are_left_out_or_named(n, rows, off):
     for seed in range(10):                                             # with noise the line's far end is open: left out, or said
         _, _, can, true = _short(n, 0.6, rows, off, 0.1, seed)
         assert can["edge_points_used"][0][0] <= n or "rests on" in " ".join(can["notes"])
+
+
+# ---- 6. the rim's pose from a short arc ---------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("R,C,tilt,span", [(28.0, (5.0, -20.0, 260.0), 0.5, 85.0), (40.0, (-8.0, -30.0, 330.0), 0.42, 95.0)])
+def test_6_the_pose_from_a_short_arc_says_how_uncertain_it_is(R, C, tilt, span):
+    K, d = cam(1100, 800, 900), np.array([0.0, math.cos(tilt), math.sin(tilt)])
+    C, off, sd = np.array(C), [], []
+    for seed in range(20):
+        rng = np.random.default_rng(seed)
+        arc = _rim(C, d, R, K, n=14, span=math.radians(span))
+        pose = lf.rim_circle_pose(arc + rng.normal(0, 0.18, arc.shape), K, R, axis_point_mm=C, axis_dir_mm=d)
+        off.append(np.linalg.norm(pose["center_mm"] - C) / pose["center_sd_mm"])
+        sd.append(pose["center_sd_mm"])
+        assert "more of the rim" in " ".join(pose["notes"])
+        whole = _rim(C, d, R, K, n=30)
+        pose = lf.rim_circle_pose(whole + rng.normal(0, 0.18, whole.shape), K, R, axis_point_mm=C, axis_dir_mm=d)
+        assert pose["notes"] == [] and np.linalg.norm(pose["center_mm"] - C) < 4 * pose["center_sd_mm"] < 0.1 * R
+    assert np.max(off) < 5 and np.median(sd) > 2
