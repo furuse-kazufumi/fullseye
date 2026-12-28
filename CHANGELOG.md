@@ -22,6 +22,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 - Frame layout conversion, pose trees, lookup, and hand-eye calibration accept pose and covariance arrays restored from JSON tables.
 
+- Shape matching, model inspection, and deformable matching can reuse model tables restored from JSON.
+
 ## 1.3.8 — 2026-12-29
 
 In the sections on functions that are new in 1.3.8, "before" means an earlier state during development; no released version had it.

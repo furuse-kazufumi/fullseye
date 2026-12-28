@@ -11,6 +11,7 @@ handle でなく軽量 dict。画像/テンプレートは [0,1] の 2D float64�
 from __future__ import annotations
 
 import numpy as np
+from arrayform import float_array_unmasked
 from lazy_scipy import ndimage
 
 _SHAPE_METRICS = (
@@ -131,6 +132,39 @@ def create_aniso_shape_model(template, min_grad: float = 0.1,
     return m
 
 
+def _model_points(model):
+    """保存した格子点を整数配列に戻す / Restore integer pixel indices from a saved model."""
+    pts = model["pts"]
+    if isinstance(pts, np.ndarray):
+        return pts
+    pts = np.asarray(pts)
+    if (pts.ndim != 2 or pts.shape[1] != 2 or len(pts) == 0 or pts.dtype.kind not in "iu"
+            or (pts.dtype.kind == "u" and np.any(pts > np.iinfo(np.intp).max))):
+        raise ValueError("shape model: pts must be a non-empty (N, 2) array of integer pixel indices")
+    return pts.astype(np.intp, copy=False)
+
+
+def _shape_model_arrays(model):
+    """探索前に保存表を配列へ戻す / Restore a saved model once before using the search kernels."""
+    pts, grad, t = model["pts"], model["grad"], model.get("template")
+    if isinstance(pts, np.ndarray) and isinstance(grad, np.ndarray) and (t is None or isinstance(t, np.ndarray)):
+        return model
+    pts = _model_points(model)
+    grad = float_array_unmasked(grad, "shape model grad")
+    if grad.shape != pts.shape:
+        raise ValueError("shape model: grad must have the same (N, 2) shape as pts")
+    shape = tuple(model["shape"])
+    if len(shape) != 2 or any(not isinstance(n, (int, np.integer)) or n < 0 for n in shape):
+        raise ValueError("shape model: shape must contain two non-negative integer dimensions")
+    restored = {**model, "pts": pts, "grad": grad, "shape": shape}
+    if t is not None:
+        t = float_array_unmasked(t, "shape model template")
+        if t.ndim != 2 or t.size == 0:
+            raise ValueError("shape model: template must be a non-empty 2-D array")
+        restored["template"] = t
+    return restored
+
+
 def _score_at(model, gy_img, gx_img, mag_img, r0, c0, normalised=False):
     pts = model["pts"]
     ys = pts[:, 0] - model["shape"][0] // 2 + r0
@@ -181,6 +215,7 @@ def build_model_pyramid(model, num_levels=None, min_pts: int = 12) -> list:
     (1 px の細線でもテンプレートが長ければ点は十分残る。
      壊れたのは点数が 9 まで落ちた小さいモデルのほうだった)。
     """
+    model = _shape_model_arrays(model)
     t = model.get("template")
     if t is None:
         return [model]
@@ -325,7 +360,9 @@ def find_shape_model(model, image, min_score: float = 0.5, step: int = 2,
     ``0.0`` while ``row``/``col`` remain ``-1`` and ``found`` is ``False``.
     教示点があれば変換後の位置を返す。 / With an explicit origin, row and column give
     the transformed reference point (possibly fractional); otherwise they give the search center.
+    保存したモデルも可。 / Accepts model tables restored by ``load_json``.
     """
+    model = _shape_model_arrays(model)
     img = np.asarray(image, dtype=np.float64)
 
     # 角度探索: テンプレートを各角度に回して掃引(scale と同じ機構)。
@@ -386,6 +423,7 @@ def zoom_model(model, scale_row: float, scale_col: float = None):
     """
     if scale_col is None:
         scale_col = scale_row
+    model = _shape_model_arrays(model)
     sr, sc = float(scale_row), float(scale_col)
     t = model.get("template")
     if t is None:
@@ -433,6 +471,7 @@ def rotate_model(model, angle_deg: float):
 
     ``ndimage.rotate(reshape=False)`` で外形サイズは保つ。角度 0 は素通し。
     """
+    model = _shape_model_arrays(model)
     a = float(angle_deg)
     t = model.get("template")
     if t is None or abs(a) < 1e-9:
@@ -531,6 +570,7 @@ def _search_transforms(model, image, combos, min_score=0.5, step=2, n_cand=12,
     ``device="cuda"`` なら全変換を conv2d のバッチとして GPU で同時評価する
     (実測 34-88x、位置は CPU と一致)。GPU が使えない条件では静かに CPU へ戻る。
     """
+    model = _shape_model_arrays(model)
     gpu = _search_transforms_gpu(model, image, combos, device)
     if gpu is not None:
         return gpu
@@ -745,6 +785,7 @@ def find_shape_models(model, image, min_score=0.5, step=2, max_matches=10,
     教示点があればその位置を返す。 / Explicit origins are reported as in :func:`find_shape_model`.
     """
     max_matches = _check_max_matches(max_matches, "find_shape_models")
+    model = _shape_model_arrays(model)
     gpu = _find_shape_models_gpu(model, image, min_score, max_matches,
                                  min_distance, device)
     if gpu is not None:
@@ -918,7 +959,7 @@ def determine_shape_model_params(template):
 
 def get_shape_model_contours(model):
     """形状モデルのエッジ点を輪郭として返す(get_shape_model_contours)。"""
-    return {"shape": model["shape"], "cs": [model["pts"].astype(float)]}
+    return {"shape": tuple(model["shape"]), "cs": [_model_points(model).astype(float)]}
 
 
 def get_shape_model_origin(model):
@@ -929,7 +970,7 @@ def get_shape_model_origin(model):
     """
     c = model.get("origin")
     if c is None:
-        c = model["pts"].mean(0)
+        c = _model_points(model).mean(0)
     return {"row": float(c[0]), "column": float(c[1])}
 
 
@@ -1035,9 +1076,9 @@ def find_aniso_shape_models(model, image, min_score=0.5, max_matches=10,
 
 def inspect_shape_model(model):
     """形状モデルのエッジ点数・広がり・原点を点検用に返す(inspect_shape_model)。"""
-    pts = model["pts"]
+    pts = _model_points(model)
     return {"num_points": len(pts), "extent": pts.max(0) - pts.min(0),
-            "centroid": pts.mean(0).tolist(), "shape": model["shape"]}
+            "centroid": pts.mean(0).tolist(), "shape": tuple(model["shape"])}
 
 
 def determine_ncc_model_params(template):
@@ -1094,7 +1135,10 @@ def find_local_deformable_model(model, image, min_score=0.5):
         del search_model["origin"]
     rigid = find_shape_model(search_model, image, min_score)
     from filters_flow import optical_flow_mg
-    t = model["template"]; H, W = t.shape
+    t = model["template"]
+    if not isinstance(t, np.ndarray):
+        t = float_array_unmasked(t, "deformable model template")
+    H, W = t.shape
     # find_shape_model は "col" を返す。ここは "column" を読んでいたので既定値 0 に
     # 落ち、**常に画像の左端 [0:W] を切り出してフローを取っていた**(実測)。
     col = rigid.get("col", rigid.get("column", 0)) or 0
