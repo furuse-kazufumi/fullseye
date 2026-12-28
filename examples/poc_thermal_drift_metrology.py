@@ -544,10 +544,10 @@ def section8_tool_gaps():
     #     ともに動く熱モデルではない。穴の半分(硝材側)が塞がった所見として名指しで除き、残りは 0 件のまま固定する。
     #     2026-10-19 に lockin_thermal_wave(周期加熱した板の表面温度 = ロックイン・サーモグラフィの熱波)が入った。
     #     これも語が当たるだけで、カメラの K の熱モデルではない(この門で 5 度目の偽陽性なので名指しで除く)。
-    #     1.3.8 の bos_density_from_temperature(空気の温度と密度)と drift_*(検査の点数が日とともに動くこと)も、
+    #     1.3.8 の bos_density_from_temperature(空気の温度と密度)と drift_*(検査の点数が日とともに動くこと)、1.3.9 の good_shape_drift(良品の形が動くこと)も、
     #     語が当たるだけでカメラの K の熱モデルではない。
     known = {"thermo_optic_coefficient", "lockin_thermal_wave", "bos_density_from_temperature",
-             "drift_baseline", "drift_monitor", "drift_audit_check"}
+             "drift_baseline", "drift_monitor", "drift_audit_check", "good_shape_drift"}
     for kw in ("thermal", "temperature", "thermo", "drift"):
         hit = [n for n in allnames if kw in n.lower() and n not in known]
         assert not hit, (kw, hit)

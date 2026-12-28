@@ -34,10 +34,8 @@ def _pump(app, sec=0.25):
 
 def _app():
     pytest.importorskip("PySide6")
-    from PySide6 import QtWidgets
-    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
-    app.setStyle("Fusion")
-    return app
+    from studio_gatekit import fusion_app
+    return fusion_app()
 
 
 def _launch(monkeypatch, ini):

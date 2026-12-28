@@ -417,7 +417,8 @@ def test_repair_of_a_mesh_has_a_limit_and_repeats():
     with pytest.warns(UserWarning, match="max_repair_s"):
         raw = M.soft_solid_mesh(s, 2.1, curved=False, seed=3, max_repair_s=0)
     assert raw["quality"]["spreads_tried"] == 1 and raw["quality"]["outside_mm3"] == pytest.approx(9.39, rel=0.1)
-    a, b = (M.soft_solid_mesh(s, 2.1, curved=False, seed=3, max_repair_s=5) for _ in range(2))
+    # rounding differs between machines, and with it the path of the repair: a budget of 5 left 1.4, 0.85 or 5.9 mm3; 20 left at most 1.4 for ten seeds
+    a, b = (M.soft_solid_mesh(s, 2.1, curved=False, seed=3, max_repair_s=20) for _ in range(2))
     assert np.array_equal(a["nodes"], b["nodes"]) and a["quality"]["outside_mm3"] < 5
     with pytest.raises(ValueError, match="max_repair_s"):
         M.soft_solid_mesh(s, 2.1, max_repair_s=-1)

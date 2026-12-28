@@ -13,6 +13,13 @@ import studio
 from clockkit import rounds_until
 
 
+def _visible(win):
+    """Check visibility before or after deferred deletion. / 遅延破棄の前後で表示を確認する。"""
+    from shiboken6 import isValid
+
+    return isValid(win) and win.isVisible()
+
+
 def _app():
     pytest.importorskip("PySide6")
     from PySide6 import QtWidgets
@@ -138,18 +145,18 @@ def test_closing_studio_stops_editor_process_and_cleans_scratch(tmp_path, monkey
         _wait_process(app, proc)
 
         win.close_guard = lambda: True
-        win.close()
-        _pump(app, 0.3)
-
+        assert win.close()
         assert proc.state() == QtCore.QProcess.NotRunning
         assert not list(tmp_path.glob("fullseye_studio/scratch_*.py"))
+        assert not _visible(win._pyedit_dlg)
+        _pump(app, 0.3)
         assert not hook_calls
-        assert not win._pyedit_dlg.isVisible()
     finally:
-        if proc is not None and proc.state() == QtCore.QProcess.Running:
+        from shiboken6 import isValid
+        if proc is not None and isValid(proc) and proc.state() == QtCore.QProcess.Running:
             proc.kill()
             proc.waitForFinished(2000)
-        if win.isVisible():
+        if _visible(win):
             _close(app, win)
 
 
@@ -207,15 +214,16 @@ def test_accepted_close_stops_examples_process_and_hides_dialog(tmp_path, monkey
     try:
         dlg, proc = _start_example_sleep(app, win, monkeypatch, kind, script)
         win.close_guard = lambda: True
-        win.close()
-        _pump(app, 0.3)
+        assert win.close()
         assert proc.state() == QtCore.QProcess.NotRunning
+        assert not _visible(dlg)
+        _pump(app, 0.3)
         assert not hook_calls
-        assert not dlg.isVisible()
     finally:
-        if proc is not None and proc.state() == QtCore.QProcess.Running:
+        from shiboken6 import isValid
+        if proc is not None and isValid(proc) and proc.state() == QtCore.QProcess.Running:
             proc.kill(); proc.waitForFinished(2000)
-        if win.isVisible():
+        if _visible(win):
             _close(app, win)
 
 
@@ -242,7 +250,7 @@ def test_close_guard_false_keeps_editor_process_running(tmp_path, monkeypatch):
         if proc is not None and proc.state() == QtCore.QProcess.Running:
             win.close_guard = lambda: True
             win.close(); _pump(app, 0.2)
-        if win.isVisible():
+        if _visible(win):
             _close(app, win)
 
 
@@ -272,7 +280,7 @@ def test_quiesce_false_keeps_editor_process_running_and_window_open(tmp_path, mo
         if proc is not None and proc.state() == QtCore.QProcess.Running:
             win.close_guard = lambda: True
             win.close(); _pump(app, 0.2)
-        if win.isVisible():
+        if _visible(win):
             _close(app, win)
 
 
@@ -296,7 +304,7 @@ def test_closing_only_examples_dialog_keeps_example_process_running(tmp_path, mo
         if proc is not None and proc.state() == QtCore.QProcess.Running:
             win.close_guard = lambda: True
             win.close(); _pump(app, 0.2)
-        if win.isVisible():
+        if _visible(win):
             _close(app, win)
 
 
@@ -322,7 +330,7 @@ def test_mid_run_quiesce_keeps_editor_process_running(tmp_path, monkeypatch):
         if proc is not None and proc.state() == QtCore.QProcess.Running:
             win.close_guard = lambda: True
             win.close(); _pump(app, 0.2)
-        if win.isVisible():
+        if _visible(win):
             _close(app, win)
 
 
@@ -346,7 +354,7 @@ def test_editor_stop_reports_stopped_without_closing_studio(tmp_path, monkeypatc
         assert win._pyedit["status"].text() == "stopped"
         assert win.isVisible()
     finally:
-        if win.isVisible():
+        if _visible(win):
             _close(app, win)
 
 
@@ -363,7 +371,7 @@ def test_close_without_child_dialogs_logs_nothing(tmp_path, monkeypatch):
         win.close(); _pump(app, 0.1)
         assert soft_failures == []
     finally:
-        if win.isVisible():
+        if _visible(win):
             _close(app, win)
 
 

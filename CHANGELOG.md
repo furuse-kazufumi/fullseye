@@ -334,6 +334,16 @@ Limits: a straight duct, a fluid whose viscosity does not change with the flow, 
 - `fit_ellipse` rejects point sets with too few independent conic constraints, including repeated observations of too few distinct points.
 - `profile_params` and `surface_params` raise the documented flat-input error for exactly constant heights.
 
+### Fixed: Studio window cleanup
+
+- Closing a Studio window releases its widgets and panels, so later colour scheme changes in the same process
+  have fewer widgets to update.
+
+### Corrected: what `soft_solid_mesh` says about repeating a mesh
+
+- The documentation of `max_repair_s` promised the same mesh for the same call. That holds on one computer; on another one rounding can lead to another
+  mesh (the volume left outside in one test was 1.36, 0.85 and 5.87 mm3 on three machines). The answers are unchanged.
+
 ## 1.3.8 — 2026-12-29
 
 In the sections on functions that are new in 1.3.8, "before" means an earlier state during development; no released version had it.
