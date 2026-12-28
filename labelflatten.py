@@ -1427,7 +1427,7 @@ def _overlaps(imgs, flg, R, pitch, search_deg, rounded):
                 a, b, m = grey[i][:, idx], grey[j][:, idx], both[:, idx]
                 most = (min(m_arc, a.shape[0] // 3), min(m_arc, a.shape[1] // 3))
                 if c1 - c0 < 8 or m.sum() < 100 or min(most) < 1:
-                    out.append({"photos": (i, j), "pixels": int(m.sum()), "match": float("nan"), "shift_px": None, "shift_mm": None,
+                    out.append({"photos": (i, j), "pixels": int(m.sum()), "match": None, "shift_px": None, "shift_mm": None,
                                 "turn_off_deg": None, "why_not": "the shared part is only %d x %d px" % (c1 - c0, m.any(1).sum())})
                     continue
                 ds, da, best, why = _shift(np.where(m, a, 0.0), np.where(m, b, 0.0), m, m, most)
@@ -1487,7 +1487,7 @@ def cylinder_stitch(flats, turns_deg, *, max_shift_px=1.5, search_deg=8.0):
     ``overlaps`` checks the turns and the axis: for each two photos that share a part, how far the second's print lies
     from the first's there, by correlation, so contrast and light do not matter: ``shift_px`` and ``shift_mm`` (along
     the axis, round it), ``turn_off_deg`` (how much too large the second photo's turn is, relative to the
-    first's), ``match`` (the correlation) and ``pixels``. A note names every shift above ``max_shift_px``.
+    first's), ``match`` (the correlation; None where the shared part is too small) and ``pixels``. A note names every shift above ``max_shift_px``.
     The shift along the axis is NaN when the print there is bars along it. Where no shift can be told (a shared part of a few pixels, no print there, a print that repeats, a shift past ``search_deg`` round the axis),
     ``shift_px`` is ``None`` and ``why_not`` says so. ``overlap_rms`` is the plain grey difference; it grows with the
     print's contrast, so it has no limit of its own.

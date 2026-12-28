@@ -343,7 +343,7 @@ def test_4_overlaps_too_narrow_to_check_are_said(n, phi):
     st = lf.cylinder_stitch(_around(turns + (np.arange(n) == 1) * 1.5, (0, 1, 0), phi), turns)
     assert len(st["overlaps"]) == n
     assert (st["source"] >= 0).all()
-    assert all(p["shift_px"] is None and "only" in p["why_not"] for p in st["overlaps"])
+    assert all(p["shift_px"] is None and p["match"] is None and "only" in p["why_not"] for p in st["overlaps"])
     said = " ".join(st["notes"])
     assert "not checked between photos 0 and 1" in said and "against none of the others" in said
 
