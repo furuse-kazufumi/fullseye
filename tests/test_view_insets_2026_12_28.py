@@ -908,7 +908,7 @@ def test_select_by_words(pane):
             pane.command(words)
     pane.insets.add(title="d", blocks=[{"scene": {"plot": d, "kind": "individuals"}}])
     assert "regions=" in pane.command("inset select 3 17")["done"]                          # said, not silently without a mark
-    for block, text in (({"plot": d, "kind": "individuals", "select": [24]}, "from 0 to 23"), ({"plot": {"meta": {}}}, "cannot be read"), ({"plot": d, "kind": "pie"}, "pie")):
+    for block, text in (({"plot": d, "kind": "individuals", "select": [24]}, "from 0 to 23"), ({"plot": {"meta": {}}}, "cannot be read"), ({"plot": d, "kind": "gantt"}, "gantt")):
         with pytest.raises(ValueError, match=text):
             pane.insets.add(blocks=[{"scene": block}])
 
