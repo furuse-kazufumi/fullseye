@@ -242,7 +242,7 @@ NaN を含む画像では NaN がその画素を参照する平均窓の出力�
     width = 1 + 2 * min(7, int(8 * np.clip(a, 0.0, 1.0)))
     height = 1 + 2 * min(7, int(8 * np.clip(b, 0.0, 1.0)))
     return _tilestat.uniform_filter(v, size=(height, width), mode="reflect")
-def _median(v, a, b):
+def _median(v, a, b, *, byte_source=None):
     """メディアン（中央値）フィルタ。HALCON の ``median_image``（Compute a median filter with various masks.）に相当。
 
 ``a`` が窓サイズを ``3,5,7,9``（``_k(a)``）に振る。``b`` が**端の扱い**を選ぶ: ``b <= 0.5`` で ``reflect``(端画素を複製して折り返す。scipy の既定で、2026-09-17 までの挙動)、以降 ``nearest`` / ``constant``(0 で埋める)/ ``wrap``(反対側から巻き取る)。★**窓が 3 のときは ``reflect`` と ``nearest`` が原理的に一致する**(はみ出しが 1 画素なので複製先が同じ)—— 端の扱いを変えたのに結果が動かないときは、まず窓の大きさを疑うこと(窓 9 では 3 通りとも変わる)。塩胡椒ノイズなど外れ値に強く、ガウシアン平滑よりエッジを保ちやすい。
@@ -251,7 +251,21 @@ NaN を含む画像では scipy の中央値選択により NaN が一部の窓�
     native = _try_native_filter("median", v, a, b)
     if native is not None:
         return native
-    return ndimage.median_filter(v, size=_k(a), mode=_border(b))
+    k, mode = _k(a), _border(b)
+    if byte_source is not None:
+        from fast import _HAS_CV2, _median_bytes_cv, cv2
+
+        # 順位選択後に正規化しても同じ値。 / Normalization commutes with rank selection.
+        # 細い画像では余白が支配的になる。 / The border halo can dominate memory for narrow images.
+        if _HAS_CV2 and byte_source.size >= 4096 and min(byte_source.shape) >= k:
+            try:
+                selected = _median_bytes_cv(byte_source, k, mode)
+            except cv2.error:
+                selected = ndimage.median_filter(byte_source, size=k, mode=mode)
+        else:
+            selected = ndimage.median_filter(byte_source, size=k, mode=mode)
+        return np.divide(selected, 255.0, dtype=np.float64)
+    return ndimage.median_filter(v, size=k, mode=mode)
 def _min_filter(v, a, b):
     """矩形窓内の最小値フィルタ（グレースケール侵食に相当）。HALCON の ``gray_erosion_rect``（Determine the minimum gray value within a rectangle.）に相当。
 
