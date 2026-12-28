@@ -279,14 +279,16 @@ def _straight(q, k):
             m = int(np.argmin(np.median(r, axis=1)))
             # the line of the points in that span is known less well far beyond it
             x = np.abs((p - mid) @ t[m]) / max(span, 1e-300)
-            far = np.where(x > 0.75, np.sqrt(1 + (x / 0.29) ** 2 / (n / 2)), 1.0)
+            # (by its measured scatter: the least distances below are for single points and do not grow with the distance)
+            far = np.where(x > 0.75, x / 0.29 / math.sqrt(n / 2), 0.0)
+            sd = 1.4826 * float(np.median(r[m]))
             keep = np.abs((p[:, 0] - a[m, 0]) * t[m, 1] - (p[:, 1] - a[m, 1]) * t[m, 0]) <= \
-                max(wide * 1.4826 * float(np.median(r[m])), 0.5) * far
+                np.hypot(max(wide * sd, 0.5), wide * sd * far)
             for _ in range(5):
                 c, d = _fit_dir(p[keep])
                 e = (p[:, 0] - c[0]) * d[1] - (p[:, 1] - c[1]) * d[0]
                 sd = 1.4826 * float(np.median(np.abs(e[keep]))) * math.sqrt(keep.sum() / max(keep.sum() - 2, 1))
-                new = np.abs(e) <= max(wide * sd, 0.15) * far
+                new = np.abs(e) <= np.hypot(max(wide * sd, 0.15), wide * sd * far)
                 if new.sum() < 4 or np.array_equal(new, keep):
                     break
                 keep = new
@@ -374,7 +376,7 @@ def _rests_on_few(q):
     x = q[:, :2] / q[:, 2:]
     r = np.linalg.norm(x - np.median(x, axis=0), axis=1)
     far = r > 3 * 2 * float(np.median(r))                       # three times the half length that most points span
-    return int(far.sum()) if len(q) >= 8 and 0 < far.sum() <= 3 and np.sum(r[far] ** 2) > 0.5 * np.sum(r ** 2) else 0
+    return int(far.sum()) if len(q) >= 8 and np.sum(r[far] ** 2) > 0.5 * np.sum(r ** 2) else 0
 
 
 def _edges(edge_lines, k, dist, op):

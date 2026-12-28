@@ -24,3 +24,25 @@ def test_1_down_or_right_is_told_in_pixels(fx, fy, d):
     i = np.unravel_index(np.argmin(np.hypot(cup["rho_mm"] - 150 / math.cos(half), cup["phi_deg"])), cup["rho_mm"].shape)
     way = cup["image_rc"][:, i[0] + 8, i[1]] - cup["image_rc"][:, i[0] - 8, i[1]]
     assert way.sum() > 0                                               # further down the flat picture is further down or right in the photo
+
+
+# ---- 2. several far picks on a short edge ---------------------------------------------------------------------------------------------
+
+def _short(n, half, rows, off, noise, seed):
+    """A short edge (n points over 2 half mm) with far picks *off* px beside its line at the rows given."""
+    K, R = cam(1000, 700, 800), 27.0
+    A, d = np.array([-4.0, 2.0, 265.0]), np.array([0.0, 1.0, 0.0])
+    rng = np.random.default_rng(seed)
+    left, right = tangent(A, d, R, K, (np.linspace(-half, half, n), np.linspace(-38, 38, 27)))
+    col = np.interp(rows, left[:, 0], left[:, 1])                      # upright in the photo: the column does not change
+    left = left + rng.normal(0, noise, left.shape)
+    return K, R, lf.cylinder_from_edges([np.vstack([left, np.column_stack([rows, col + off])]), right], K, R), math.hypot(4, 265)
+
+
+@pytest.mark.parametrize("n,rows,off", [(26, (60, 100, 560, 610), (-2.0, -1.6, 1.8, 2.2)), (30, (70, 95, 120, 590, 620), (3.0, 2.5, 2.4, -2.6, -3.1))])
+def test_2_several_far_picks_are_left_out_or_named(n, rows, off):
+    K, R, can, true = _short(n, 0.6, rows, off, 0.0, 0)
+    assert can["edge_points_used"][0] == (n, n + len(rows)) and can["distance_mm"] == pytest.approx(true, abs=1e-6)
+    for seed in range(10):                                             # with noise the line's far end is open: left out, or said
+        _, _, can, true = _short(n, 0.6, rows, off, 0.1, seed)
+        assert can["edge_points_used"][0][0] <= n or "rests on" in " ".join(can["notes"])
