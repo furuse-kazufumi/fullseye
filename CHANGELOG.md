@@ -13,6 +13,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `find_shape_model` batches coarse pyramid scores in raster order. Single-thread CPU time fell from 281 to 47 ms at 640×480 and from 4,219 to 750 ms at 2448×2048 on seeded scenes with a planted template.
 - `bilateral` reuses row-band buffers for its full square window. Single-thread CPU time fell from 172 to 31 ms at 640×480 and from 2,891 to 531 ms at 2448×2048 on normalized float64 images.
 - `r2_inner_rectangle1` searches component boxes for the largest inscribed axis-aligned rectangle. Single-thread CPU time fell from 39 to 16 ms at 640×480 and from 641 to 141 ms at 2448×2048 on sparse rectangle masks.
+- With OpenCV available, rectangular `gopen`, `gclose`, `gerode`, and `gdilate` use the float64 morphology kernels with reflected borders. At 2448×2048, single-thread CPU times fell from 188 to 55 ms, 203 to 55 ms, 109 to 39 ms, and 125 to 47 ms respectively on float64 images.
 
 ## 1.3.10
 

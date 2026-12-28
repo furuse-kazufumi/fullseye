@@ -288,7 +288,7 @@ def _erode_g(v, a, b):
     native = _try_native_filter("gerode", v, a, b)
     if native is not None:
         return native
-    return _morph(ndimage.grey_erosion, v, a, b)
+    return _morph(ndimage.grey_erosion, v, a, b, "gerode")
 def _dilate_g(v, a, b):
     """グレースケール膨張（明るい側に広げる）。HALCON の ``gray_dilation``（Perform a gray value dilation on an image.）に相当。
 
@@ -296,7 +296,7 @@ def _dilate_g(v, a, b):
     native = _try_native_filter("gdilate", v, a, b)
     if native is not None:
         return native
-    return _morph(ndimage.grey_dilation, v, a, b)
+    return _morph(ndimage.grey_dilation, v, a, b, "gdilate")
 def _open_g(v, a, b):
     """グレースケールオープニング（侵食してから膨張）。HALCON の ``gray_opening``（Perform a gray value opening on an image.）に相当。
 
@@ -304,7 +304,7 @@ def _open_g(v, a, b):
     native = _try_native_filter("gopen", v, a, b)
     if native is not None:
         return native
-    return _morph(ndimage.grey_opening, v, a, b)
+    return _morph(ndimage.grey_opening, v, a, b, "gopen")
 def _close_g(v, a, b):
     """グレースケールクロージング（膨張してから侵食）。HALCON の ``gray_closing``（Perform a gray value closing on an image.）に相当。
 
@@ -312,7 +312,7 @@ def _close_g(v, a, b):
     native = _try_native_filter("gclose", v, a, b)
     if native is not None:
         return native
-    return _morph(ndimage.grey_closing, v, a, b)
+    return _morph(ndimage.grey_closing, v, a, b, "gclose")
 def _tophat(v, a, b):
     """ホワイトトップハット（原画像 − オープニング）。HALCON の ``gray_tophat``（Perform a gray value top hat transformation on an image.）に相当。
 
@@ -1511,11 +1511,25 @@ def _se(b, k):
     return yy == 0                                      # 水平線
 
 
-def _morph(fn, v, a, b):
+def _morph(fn, v, a, b, name):
     """``b`` で構造要素を選ぶモルフォロジー。正方形は従来どおり ``size=`` 経路。"""
     k = _k(a)
     fp = _se(b, k)
-    return fn(v, size=k) if fp is None else fn(v, footprint=fp)
+    if fp is not None:
+        return fn(v, footprint=fp)
+    if (type(v) is np.ndarray and v.ndim == 2 and v.size > 4096
+            and v.dtype == np.float64 and v.flags.c_contiguous):
+        import fast
+
+        if fast._HAS_CV2:
+            lo, hi = v.min(), v.max()
+            # NaN と負のゼロは SciPy の選択順を保つ。 / Preserve SciPy's selection order for NaNs and negative zero.
+            if np.isfinite(lo) and np.isfinite(hi) and (lo > 0 or not np.any(np.signbit(v) & (v == 0))):
+                try:
+                    return fast.FAST[name].fn(v, a, b)
+                except fast.cv2.error:
+                    pass
+    return fn(v, size=k)
 
 
 def _fft_mask(v, cutoff, high):
