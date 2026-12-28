@@ -3127,7 +3127,7 @@ def install(win, tr, settings=None):
             if t == QtCore.QEvent.Close:
                 if principal and win.isVisible():
                     ev.ignore()                      # D104: Alt+F4 on the code's own window does not put it away
-                    QtCore.QTimer.singleShot(0, lambda k=key: show_principal(win, k))
+                    QtCore.QTimer.singleShot(0, win, lambda k=key: show_principal(win, k))
                     return True
                 return False
             if (ev.key() == QtCore.Qt.Key_Escape and ev.modifiers() == QtCore.Qt.NoModifier
@@ -3388,7 +3388,7 @@ def install(win, tr, settings=None):
     _default_registrations(win)
     tick = QtCore.QTimer(win); tick.setInterval(250)             # status read-outs: 4 times a second
     def read_status():
-        if not win.isVisible():                  # closed (2026-11-15): stop; shown again starts it
+        if not win.isVisible():                  # 隠れた窓は待機 / stop polling a hidden window
             tick.stop()
             return
         for k, bar in st["titles"].items():
@@ -3399,7 +3399,7 @@ def install(win, tr, settings=None):
     tick.start(); st["status_tick"] = tick
 
     class TickFollowsWindow(QtCore.QObject):
-        """2026-11-15 (integration): a closed window does not read its panels any more; shown again, it does."""
+        """Resume polling when shown. / 再表示した窓の状態更新を再開する。"""
 
         def eventFilter(self, obj, ev):
             t = ev.type()

@@ -68,11 +68,12 @@ def pump(app, sec=0.25):
 
 
 def fusion_app():
-    """The QApplication of the process, its style fixed to Fusion (the gates must not depend on windows11 / fusion)."""
+    """Use Fusion for the gates. / ゲートの Qt スタイルを Fusion にそろえる。"""
     from PySide6 import QtWidgets
     assert os.environ.get("QT_QPA_PLATFORM") == "offscreen", "the gates run offscreen only"
     app = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
-    app.setStyle("Fusion")
+    if app.style().objectName().casefold() != "fusion":
+        app.setStyle("Fusion")
     return app
 
 

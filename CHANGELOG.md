@@ -7,6 +7,11 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## 1.3.9 — 2026-12-30
 
+### Fixed: Studio window cleanup
+
+- Closing a Studio window releases its widgets and panels, so later colour scheme changes in the same process
+  have fewer widgets to update.
+
 ### Changed defaults: grown surfaces (`surfacegrow`)
 
 The same recipe and seed give another surface than in 1.3.8 for every named recipe and for `rust` and `peel`.
