@@ -4888,12 +4888,23 @@ def _kind_options(a: dict, store: HandleStore) -> dict:
 def _insets(value, store: HandleStore):
     """絵の上の小窓: 中のハンドルは値に、ファイル名は開いてよい場所か確かめてから渡す。"""
     from .handles import PREFIX
+
+    def saved(name):
+        """The document in a file. What it names is checked like the words of the caller / ファイルの中に書いた名前も、呼び出しの字と同じに確かめる。"""
+        import fullseye_view_insets_files as inset_files
+        try:
+            document = inset_files.read_file(store._check_path(name, (".json",)))
+        except HandleError:
+            raise
+        except (OSError, ValueError) as exc:
+            raise ArgError(safe_exception_detail(exc, roots=store.roots, include_type=False)) from None
+        return dict(document, insets=_insets(document["insets"], store)) if isinstance(document.get("insets"), list) else document
     if isinstance(value, str):
-        return store._check_path(value, (".json",))
+        return saved(value)
     if isinstance(value, dict) and "file" in value:
         if not isinstance(value["file"], str):
             raise ArgError('insets from a file: {"file": "part.insets.json", "anyway": true}')
-        return dict(value, file=store._check_path(value["file"], (".json",)))
+        return dict(value, file=saved(value["file"]))
 
     def got(v):
         if not isinstance(v, str):
@@ -5031,10 +5042,14 @@ def _show_content(a: dict, store: HandleStore, max_structured_bytes: int | None 
     import fullseye_view_text as content
     _check_view_words(a)
     try:
-        kind, value, options = content.from_call(
-            a, handle=lambda h: store.get(h)[1], path=lambda p: store._check_path(p, (*content.TABLE_FILES, *content.TEXT_FILES, ".json")))
-        answer = fullseye_view.show(title=a.get("title") or None, append=bool(a.get("append")), server=_myself(), **{kind: value}, **options,
-                                    **{k: a.get(k) for k in ("window", "place", "screen", "zoom", "at")})
+        def checked(name):
+            return store._check_path(name, (*content.TABLE_FILES, *content.TEXT_FILES, ".json"))
+        # A name can stand deep in the value or in quotes: what from_call leaves as a text is checked where it is read
+        # 値の奥や引用符の中の名前もあるので、読む所でも同じ入口を通す
+        with content._checked_files(checked):
+            kind, value, options = content.from_call(a, handle=lambda h: store.get(h)[1], path=checked)
+            answer = fullseye_view.show(title=a.get("title") or None, append=bool(a.get("append")), server=_myself(), **{kind: value}, **options,
+                                        **{k: a.get(k) for k in ("window", "place", "screen", "zoom", "at")})
     except (OSError, TypeError, ValueError) as exc:
         raise ArgError(str(exc)) from None
     answer.update(_shown_facts(answer, store))

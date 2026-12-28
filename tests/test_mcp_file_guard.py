@@ -551,3 +551,130 @@ def test_a_root_on_a_mapped_drive_is_usable(cat, store, places, monkeypatch, nam
     ok, answer = _ask(cat, store, "load_image", path=name, **arguments)
     assert ok, answer
     assert answer["provenance"][0]["load"] == "<root>/写真 1.npy" and not asked
+
+
+# -- names that reach a window: tables, graphs, texts, small windows, options of the kinds -------------- #
+@pytest.fixture
+def window(monkeypatch):
+    """The viewer without a window: what it would get / 窓を出さず、窓に届く物だけを控える。"""
+    import fullseye_view
+    sent = []
+
+    def request(message, *args, **options):
+        sent.append(message)
+        raise fullseye_view.ViewError("no window in this test")
+    monkeypatch.setattr(fullseye_view, "request", request)
+    monkeypatch.setattr(fullseye_view, "why_not", lambda: "")
+    monkeypatch.setattr(fullseye_view, "_owner", lambda: {})
+    monkeypatch.setattr(server, "_myself", lambda: {})
+    return sent
+
+
+@pytest.fixture
+def seen(monkeypatch):
+    """Every look at a file outside of the root / 根の外のファイルを見に行った記録。"""
+    looks = []
+    for module, name in ((os.path, "isfile"), (os.path, "isdir"), (os.path, "getsize"), (os, "stat"), (builtins, "open")):
+        def spy(path, *args, _real=getattr(module, name), **kwargs):
+            if "outside" in str(path):
+                looks.append(str(path))
+            return _real(path, *args, **kwargs)
+        monkeypatch.setattr(module, name, spy)
+    return looks
+
+
+def _inset(block):
+    return [{"target": [2, 2, 4, 4], "title": "t", "blocks": [block]}]
+
+
+def _saved(root, block, name="part.insets.json", picture=None):
+    import fullseye_view_insets_files as inset_files
+    mark = "another" if picture is None else inset_files.fingerprint(picture)
+    (root / name).write_text(json.dumps({"format": inset_files.FORMAT, "version": inset_files.VERSION, "insets": _inset(block),
+                                         "picture": {"width": 16, "height": 16, "fingerprint": mark}}), "utf-8")
+    return {"file": name, "anyway": True}
+
+
+#: What a person or a model can write, with the file at the place of ``name`` / 名前を書ける所の一覧。
+NAMED = {
+    "table": (".csv", lambda n, root: {"table": n}),
+    "table with reading options": (".csv", lambda n, root: {"table": {"rows": n, "encoding": "cp1252", "delimiter": ",", "header": 1}}),
+    "table deeper": (".csv", lambda n, root: {"table": {"rows": {"data": n}}}),
+    "graph": (".csv", lambda n, root: {"graph": n}),
+    "graph from json": (".json", lambda n, root: {"graph": n}),
+    "graph y": (".csv", lambda n, root: {"graph": {"y": n, "decimal": "."}}),
+    "graph values": (".csv", lambda n, root: {"graph": {"values": n}}),
+    "graph counts": (".csv", lambda n, root: {"graph": {"counts": n}}),
+    "text": (".md", lambda n, root: {"text": n}),
+    "chart of a table": (".csv", lambda n, root: {"path": n, "kind": "plot", "options": {"value": "b", "encoding": "cp1252"}}),
+    "small windows": (".insets.json", lambda n, root: {"path": "p.png", "insets": n}),
+    "small windows, file": (".insets.json", lambda n, root: {"path": "p.png", "insets": {"file": n, "anyway": True}}),
+    "small windows in options": (".insets.json", lambda n, root: {"path": "p.png", "options": {"insets": n}}),
+    "chart in a small window": (".csv", lambda n, root: {"path": "p.png", "insets": _inset({"scene": {"plot": n, "value": "b"}})}),
+    "regions in a small window": (".png", lambda n, root: {"path": "p.png", "insets": _inset({"scene": {"plot": [1, 2, 3], "regions": n}})}),
+    "chart in saved small windows": (".csv", lambda n, root: {"path": "p.png", "insets": _saved(root, {"scene": {"plot": n, "value": "b"}})}),
+    "regions in saved small windows": (".png", lambda n, root: {"path": "p.png", "insets": _saved(root, {"scene": {"plot": [1, 2, 3], "regions": n}})}),
+}
+OPTIONS = ("image", "images", "colors", "compare", "source_image", "glass", "regions")
+NAMED.update({"option " + key: (".png", lambda n, root, key=key: {"path": "p.png", "options": {key: n}}) for key in OPTIONS})
+NAMED.update({"option %s in a list" % key: (".png", lambda n, root, key=key: {"path": "p.png", "options": {key: [n]}}) for key in OPTIONS})
+
+
+def _fill(folder):
+    from PIL import Image
+    labels = np.zeros((16, 16), np.uint8)
+    labels[1:4, 1:4], labels[6:9, 6:9], labels[11:14, 11:14] = 1, 2, 3
+    Image.fromarray(labels).save(folder / "p.png")
+    (folder / "p.csv").write_text("a,b\n1,2\n3,4\n5,7\n", "utf-8")
+    (folder / "p.json").write_text("[1, 2, 3]", "utf-8")
+    (folder / "p.md").write_text("# words", "utf-8")
+    import imgio
+    _saved(folder, {"text": "words"}, "p.insets.json", imgio.load(str(folder / "p.png")))
+
+
+def test_the_list_of_file_options_is_complete():
+    import fullseye_view_kinds
+    assert set(OPTIONS) == fullseye_view_kinds.FILE_OPTIONS
+
+
+@pytest.mark.parametrize("spelling", ["%s", '"%s"', '%s"', "%s.", " %s "])
+@pytest.mark.parametrize("place", ["outside", "network"])
+@pytest.mark.parametrize("way", sorted(NAMED))
+def test_no_way_to_a_window_looks_at_a_file_outside(cat, store, places, window, seen, no_network, way, place, spelling):
+    root, outside = places
+    for folder in places:
+        _fill(folder)
+    ending, arguments = NAMED[way]
+    folder = str(outside).replace(os.sep, "/") if place == "outside" else "//stand-in/share"
+    asked = arguments(spelling % (folder + "/p" + ending), root)
+    seen.clear()
+    ok, answer = _ask(cat, store, "show", **asked)
+
+    def beyond(looks):
+        """Without the names that lie under the root: a space or a quote before a full name makes it a name in the root."""
+        return [p for p in looks if not p.startswith(str(root)) and "[' '" not in p and "['\"'" not in p]
+    assert beyond(seen) == [] and beyond(no_network) == []
+    if way in ("table with reading options", "table deeper") and window:       # {"rows": a word}: a table of that word, no file
+        assert "name, value" in str(answer)
+    else:
+        assert not ok and not window, answer
+
+
+@pytest.mark.parametrize("way", sorted(w for w in NAMED if not w.startswith("option ")))
+def test_every_way_to_a_window_reads_a_file_in_the_root(cat, store, places, window, monkeypatch, way):
+    _fill(places[0])
+    opened = []
+    real = HandleStore.open_file
+    monkeypatch.setattr(HandleStore, "open_file", lambda self, path: opened.append(path) or real(self, path))
+    ending, arguments = NAMED[way]
+    if way in ("graph values", "graph counts", "table deeper"):          # these take columns; the file has to be found, no more
+        _ask(cat, store, "show", **arguments("p" + ending, places[0]))
+    else:
+        _ok, answer = _ask(cat, store, "show", **arguments("p" + ending, places[0]))
+        assert window, answer
+    assert "p" + ending in opened
+
+
+def test_a_sentence_that_ends_with_a_file_name_stays_a_sentence(cat, store, places, window):
+    _ok, answer = _ask(cat, store, "show", text="the numbers are in report.md")
+    assert window, answer

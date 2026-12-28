@@ -357,7 +357,9 @@ def mesh_edges(graph: dict) -> list[dict]:
         if name in split_meshes and edge.get("verified_executable"):
             edges.append(dict(edge, executor=dict(edge["executor"], mesh_parts=True)))
             continue
-        if name not in kinds or edge.get("verified_executable") or edge.get("inputs") != ["mesh"]:
+        # The probe may have verified these two with points and faces apart; a mesh handle and named parts need the bridge all the same
+        # 点と面を別に渡す形だけが確かめ済みでも、メッシュのハンドルと名前つきの部品にはこの口が要る
+        if name not in kinds or edge.get("inputs") != ["mesh"]:
             edges.append(edge)
             continue
         vector = "near" if name == "mesh_cut_open" else "up"

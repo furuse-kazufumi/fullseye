@@ -21,6 +21,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   open folders is refused without being contacted, also when the file list is made. On a local Windows disk a name that turns into a
   link after the check is not followed. Tables and meshes can now be read from an open folder on a mapped drive. `docs/MCP.md`
   describes the limits.
+- `fullseye_show` sends every file name through the same entry. Earlier versions read a table, graph or text file outside the open folders
+  when its name stood in quotes, ended in a dot, had a space (text), or stood deeper in the value (`{"values": "x.csv"}`). The names inside of
+  a saved `.insets.json` are checked, too.
 - MCP answers carry a runnable example for `mesh_cut_by_plane` and `mesh_unfold_raster`.
 - A GLB to load as a mesh must be self-contained. Files kept by a cloud drive can be read, an open folder may be written the way you
   configured it, and a damaged `.npy` is refused with a short sentence. A window named like a mesh file loads as before.
