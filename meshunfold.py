@@ -186,14 +186,20 @@ def mesh_cut_open(vertices, faces, *, near=None, holes=False):
             dist, back, _ = dijkstra(d @ graph @ d, directed=False, indices=source, return_predecessors=True, min_only=True)
             v = int(goal[np.argmin(dist[goal])])
             if not np.isfinite(dist[v]):
-                raise ValueError("%s: no way along the edges from rim to rim that keeps clear of the holes; use a finer mesh" % op)
+                return None
             path = [v]
             while back[path[-1]] >= 0:
                 path.append(int(back[path[-1]]))
             return path[::-1]
 
-        if near is None:
+        def shortest():
             path = way(rims[0], np.flatnonzero(other))
+            if path is None:
+                raise ValueError("%s: no way along the edges from rim to rim that keeps clear of the holes; use a finer mesh" % op)
+            return path
+
+        if near is None:
+            path = shortest()
         else:
             free = np.flatnonzero(s["used"] & ~blocked)
             free = free[np.argsort(np.linalg.norm(V[free] - near, axis=1), kind="stable")]
@@ -205,7 +211,7 @@ def mesh_cut_open(vertices, faces, *, near=None, holes=False):
                 if path is not None:
                     break
             else:
-                path = way(rims[0], np.flatnonzero(other))
+                path = shortest()
                 p = path[int(np.argmin(np.linalg.norm(V[path] - near, axis=1)))]
             if np.any(V[p] != V[free[0]]):
                 warnings.warn("%s: no cut from rim to rim can pass the vertex nearest to near; it passes (%.4g, %.4g, %.4g) instead" % ((op,) + tuple(V[p])),
@@ -456,14 +462,15 @@ class _Cells:
         i, t, w = i[order], t[order], w[order]
         first = np.r_[True, i[1:] != i[:-1]] if len(i) else np.zeros(0, bool)
         tri[i[first]], bary[i[first]] = t[first], w[first]
-        # triangles that meet at an edge or a corner hold the point at the same place on the part; two sheets do not
+        # triangles that meet at an edge or a corner hold the point at the same place on the part; two sheets do not (closer than 1e-7 of the
+        # size of the part they count as one)
         over = np.zeros(len(P), bool)
         many = np.bincount(i, minlength=len(P))[i] > 1
         i, t, w = i[many], t[many], w[many]
         if len(i):
             X = np.einsum("ij,ijk->ik", w, self.V[self.F[t]])
             X0 = np.einsum("ij,ijk->ik", bary[i], self.V[self.F[tri[i]]])
-            over[i[np.linalg.norm(X - X0, axis=1) > 1e-6 * np.linalg.norm(np.ptp(self.V[self.F].reshape(-1, 3), axis=0))]] = True
+            over[i[np.linalg.norm(X - X0, axis=1) > 1e-7 * np.linalg.norm(np.ptp(self.V[self.F].reshape(-1, 3), axis=0))]] = True
         return tri, bary, over
 
 
@@ -592,7 +599,7 @@ def mesh_unfold(vertices, faces, *, up=None, noise_mm=None, iters=1000, tol=1e-7
     the two errors the flat of a mesh can not show: ``chord_shortening`` (where the surface turns by ``t`` across one triangle, the mesh
     is ``t^2 / 24`` shorter than the smooth surface) and ``noise_lengthening`` (noise makes the surface longer by about ``2 noise^2 /
     edge^2``; both None when the mesh is too small or narrow to read the scatter off it). ``ok`` is False when more than 0.01 % of the area
-    is folded or lies on another part, so that a pixel of the flat stands for two places, or when the rounds did not settle. ``notes``
+    (counted in whole faces) is folded or lies on another part, so that a pixel of the flat stands for two places, or when the rounds did not settle. ``notes``
     says all this in words.
 
     A flat with stretch still measures right: ``mesh_unfold_raster`` gives the real area of each pixel, ``mesh_unfold_length`` the real
@@ -761,13 +768,34 @@ def mesh_unfold_to_3d(flat, points, *, grid=None) -> dict:
     ``mesh_unfold_raster``), (row, col) pixels of that picture, fractions allowed.
 
     Returns ``points`` (k, 3) (NaN outside the flat), ``face`` (-1 outside), ``normals`` (k, 3) and ``overlap`` (True where the flat lies on
-    itself: the point given is one of several).
+    itself: the point given is one of several, further apart than 1e-7 of the size of the part). A pixel of ``grid`` that the part covers only at its edge
+    gives the covered place nearest to its middle, as the picture does.
     """
     op = "mesh_unfold_to_3d"
     uv, F, V = _result(flat, op)
     P = _flat_points(points, grid, op, "points")
-    tri, w, over = _Cells(uv, F, V).locate(P)
+    cells = _Cells(uv, F, V)
+    tri, w, over = cells.locate(P)
+    if grid is not None:
+        k, at, t, wt = _edge_pixels(points, tri, grid, F, V)
+        tri[k], w[k] = t, wt
+        over[k] = np.asarray(grid["overlap"])[at] if "overlap" in grid else False
     return {"points": _lift(V, F, tri, w), "face": tri, "normals": _normals(V, F, tri), "overlap": over}
+
+
+def _edge_pixels(points, tri, grid, F, V):
+    """The points (row, col) off the flat (tri < 0) in a pixel that the part covers in part -> (which, pixels, faces and weights of the place the
+    picture keeps for each)."""
+    rc = np.asarray(points, dtype=np.float64).reshape(-1, 2)
+    if any(n not in grid for n in ("mask", "face", "points")):
+        return np.zeros(0, np.int64), (np.zeros(0, np.int64),) * 2, np.zeros(0, np.int64), np.zeros((0, 3))
+    size = np.array(np.shape(grid["mask"]))
+    px = np.floor(np.clip(rc, -1e9, 1e9) + 0.5).astype(np.int64)
+    k = np.flatnonzero((tri < 0) & np.all((px >= 0) & (px < size), axis=1))
+    k = k[np.asarray(grid["mask"])[tuple(px[k].T)]]
+    at = tuple(px[k].T)
+    face = np.asarray(grid["face"])[at]
+    return k, at, face, _nearest(np.asarray(grid["points"])[at], V[F[face]])[0]
 
 
 def _nearest(q, T):
@@ -884,6 +912,9 @@ def mesh_unfold_length(flat, path, *, grid=None) -> dict:
         raise ValueError("%s: path needs at least 2 points" % op)
     cells = _Cells(uv, F, V)
     T = uv[F]
+    if grid is not None:                                             # a point in a pixel at the edge stands for the covered place of that pixel
+        k, _, t, wt = _edge_pixels(path, cells.locate(P)[0], grid, F, V)
+        P[k] = np.einsum("ij,ijk->ik", wt, T[t])
     lo, hi = T.min(1), T.max(1)
     seg, out = np.zeros(len(P) - 1), np.zeros(len(P) - 1)
     lies = False
@@ -958,8 +989,9 @@ def _coverage(T, weight, H, W, empty):
         cell = y * (W + 1) + x
         buf += np.bincount(cell, dy * (1 - right), len(buf)) + np.bincount(cell + 1, dy * right, len(buf))
         k = np.flatnonzero(empty[y * W + x])
-        off = np.hypot(mid[k, 0] - x[k] - 0.5, mid[k, 1] - y[k] - 0.5)
-        found.append((y[k] * W + x[k], off, f[k], i[k] % 3, 0.5 * (t0 + t1)[k]))
+        c, d = np.c_[x[k], y[k]] + 0.5, D[i[k]]                      # the place of the piece nearest to the middle of the pixel
+        t = np.clip(np.sum((c - A[i[k]]) * d, 1) / np.maximum(np.sum(d * d, 1), 1e-300), t0[k], t1[k])
+        found.append((y[k] * W + x[k], np.linalg.norm(A[i[k]] + t[:, None] * d - c, axis=1), f[k], i[k] % 3, t))
     area = np.cumsum(buf.reshape(H, W + 1), axis=1)[:, :W].ravel()
     px, off, f, c, t = (np.concatenate(v) for v in zip(*found))
     o = np.lexsort((off, px))
@@ -1005,6 +1037,7 @@ def mesh_unfold_raster(flat, mm_per_px, *, values=None, values_per="auto", side=
     notes = []
     if values is not None:
         values = np.asarray(values)
+        whole = values
         rows = {"vertex": (len(V),), "face": (len(F),)}.get(values_per, (len(V), len(F)))
         if values.dtype.kind not in "fiub" or len(values.shape) not in (1, 2) or values.shape[0] not in rows or values.shape[1:] not in ((), (3,)):
             raise ValueError("%s: values must be numbers per vertex (%d) or per face (%d), one or three each (got shape %s%s)"
@@ -1027,7 +1060,7 @@ def mesh_unfold_raster(flat, mm_per_px, *, values=None, values_per="auto", side=
     gx, gy = (uv[F][..., 0] - lo[0]) / p, (hi[1] - uv[F][..., 1]) / p
     real = 1 / np.maximum(np.asarray(flat["area_ratio"]), 1e-12)
     area, px, t, wt = _coverage(np.stack([W - gx if side == "back" else gx, gy], axis=2), real, H, W, tri < 0)
-    k = area[px] > 1e-6                                              # the edge of the part: the middle of the pixel is outside
+    k = area[px] > 1e-10                                             # the edge of the part: the middle of the pixel is outside
     px, t, wt = px[k], t[k], wt[k]
     tri[px], w[px] = t, wt
     if len(px):
@@ -1039,6 +1072,9 @@ def mesh_unfold_raster(flat, mm_per_px, *, values=None, values_per="auto", side=
         image = np.full((H * W,) + values.shape[1:], float(fill))
         t = tri[ok]
         image[ok] = np.einsum("ij,ij...->i...", w[ok], values[F[t]]) if per_vertex else values[t]
+        if not per_vertex and whole.dtype.kind in "iu" and np.any(values.astype(whole.dtype) != whole) and float(fill).is_integer():
+            image = np.full(image.shape, int(fill), whole.dtype)     # numbers of faces too large for a float
+            image[ok] = whole[t]
         image = image.reshape((H, W) + values.shape[1:])
     stretch = np.full(H * W, np.nan)
     stretch[ok] = np.asarray(flat["stretch_max"])[tri[ok]] if "stretch_max" in flat else np.nan

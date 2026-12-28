@@ -399,3 +399,55 @@ def test_a_moebius_strip_gets_advice_that_works(nu):
     keep[[0, 1, 2 * nu, 2 * nu + 1]] = False
     F = meshrepair.orient_consistent(V, F[keep])[0]                           # what it says: a row of faces from edge to edge left out
     assert M.mesh_unfold(V, F)["rounds"] >= 1
+
+@pytest.mark.parametrize("w, h, side", [(16.9, 0.34, "back"), (11.3, 5.3, "front"), (0.4, 9.2, "front")])
+def test_a_pixel_at_the_edge_keeps_its_place_on_the_way_back(w, h, side):
+    flat = M.mesh_unfold(*box_plate(w, h, 2, 1), up=(0, 1, 0))
+    pic = M.mesh_unfold_raster(flat, 1.0, side=side)
+    rc = np.argwhere(pic["mask"])
+    middle = np.c_[pic["x_mm"][rc[:, 1]], pic["y_mm"][rc[:, 0]], 0 * rc[:, 0]]
+    nearest = np.clip(middle, 0, [w, h, 0])
+    assert pic["points"][pic["mask"]] == pytest.approx(nearest, abs=1e-9)
+    back = M.mesh_unfold_to_3d(flat, rc, grid=pic)
+    assert (back["face"] >= 0).all() and back["points"] == pytest.approx(nearest, abs=1e-9)
+    ends = rc[[0, -1]]
+    r = M.mesh_unfold_length(flat, ends, grid=pic)
+    assert r["length_mm"] == pytest.approx(np.linalg.norm(nearest[-1] - nearest[0]), rel=1e-6) and r["outside_mm"] < 1e-6
+    assert (M.mesh_unfold_to_3d(flat, rc[:1] - [3, 0], grid=pic)["face"] == -1).all()
+
+
+@pytest.mark.parametrize("nu, h", [(14, 8.6), (17, 15.1)])
+def test_a_point_on_an_ear_of_the_rim_does_not_stop_the_cut(nu, h):
+    V, F = tube(nu=nu, nv=2, h=h)
+    tip = 0.5 * (V[0] + V[3]) - [0, 0, h / 4]
+    F = np.r_[F, [[3, 0, len(V)]]]
+    V = np.r_[V, [tip]]
+    with pytest.warns(RuntimeWarning, match="nearest to near"):
+        V2, F2 = M.mesh_cut_open(V, F, near=tip)
+    assert len(V2) == len(V) + 3 and np.array_equal(V2[F2], V[F]) and M.mesh_unfold(V2, F2)["ok"]
+
+
+@pytest.mark.parametrize("wide", [12 + 2.4e-7, 7 + 3e-8])
+def test_a_sliver_of_a_pixel_counts(wide):
+    pic = M.mesh_unfold_raster(M.mesh_unfold(*box_plate(wide, 5.2), up=(0, 1, 0)), 1.0)
+    assert pic["mask"].shape == (6, int(wide) + 1) and pic["mask"].all()
+    assert pic["px_area_mm2"].sum() == pytest.approx(wide * 5.2, rel=1e-12)
+
+
+@pytest.mark.parametrize("first, kind", [(2 ** 53, np.int64), (2 ** 63 + 5, np.uint64)])
+def test_large_face_numbers_come_back_whole(first, kind):
+    flat = M.mesh_unfold(*box_plate(6.0, 4.0), up=(0, 1, 0))
+    ids = np.array([first, first + 1], kind)
+    pic = M.mesh_unfold_raster(flat, 0.5, values=ids, values_per="face")
+    assert pic["image"].dtype == kind and np.array_equal(pic["image"], ids[pic["face"]])
+
+
+@pytest.mark.parametrize("lift", [2e-5, 6e-5])
+def test_two_sheets_very_close_together_are_two_places(lift):
+    t = np.linspace(0, 2 * math.pi * 1.2, 90)                                 # 1.2 turns of a ring that climbs by a hair
+    r = np.array([10.0, 20])
+    V = np.stack([np.outer(np.cos(t), r), np.outer(np.sin(t), r), np.outer(t, r * 0 + lift / 2 / math.pi)], 2).reshape(-1, 3)
+    F = grid_faces(89, 1)
+    flat = M.mesh_unfold(V, F)
+    assert not flat["ok"] and M.mesh_unfold_to_3d(flat, flat["uv"][F[4]].mean(0))["overlap"][0]
+    assert not M.mesh_unfold_to_3d(flat, flat["uv"][F[44]].mean(0))["overlap"][0]
