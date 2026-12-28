@@ -59,3 +59,25 @@ def test_a_missing_pixel_does_not_spread():
         out = R.rs_correct(a, _T(0.0, shift / 1e-4), 1e-4, reference_row=7)
         assert np.argwhere(np.isnan(out["image"][:, 4:-6])).tolist() == [[r, c - 4] for r, c in lost]
     assert np.argwhere(np.isnan(R.rs_distort(a, _T(0.0, 0.0), 1e-4))).tolist() == [[8, 9]]
+
+
+@pytest.mark.parametrize("parts", [(3500.0, 4500.0), (6000.0, -1000.0, 3000.0)])
+def test_a_speed_given_in_parts_has_the_same_error(parts):
+    r, c = np.mgrid[0:129, 0:120].astype(float)
+    whole = R.rs_correct(c, _T(0.0, sum(parts)), 1e-4, reference_row=32, motion_error=0.05)
+    split = R.rs_correct(c, [_T(0.0, v) for v in parts], 1e-4, reference_row=32, motion_error=0.05)
+    assert np.allclose(split["position_error_px"], whole["position_error_px"], rtol=1e-9)
+    assert whole["position_error_px"][112, 40] == pytest.approx(80 * 1e-4 * abs(sum(parts)) * 0.05, rel=1e-9)
+    assert split["error_per_percent_px"]["motion"] == pytest.approx(whole["error_per_percent_px"]["motion"], rel=1e-9)
+
+
+@pytest.mark.parametrize("f, a, e", [(1250.0, 6.0, 0.05), (910.0, 3.0, 0.03)])
+def test_a_line_time_error_is_told_where_a_vibration_turns_round(f, a, e):
+    r, c = np.mgrid[0:121, 0:100].astype(float)
+    lt = 4e-5
+    w = 2 * np.pi * f * (r - 60) * lt
+    out = R.rs_correct(c, {"kind": "vibration", "amplitude_px": (0.0, a), "frequency_hz": f}, lt, line_time_error=e)
+    for sign in (-1, 1):
+        true = a * np.abs(np.sin(w * (1 + sign * e)) - np.sin(w))
+        assert np.all(out["position_error_px"] >= true - 1e-9)
+    assert out["position_error_px"].max() < 1.05 * 2 * a

@@ -111,25 +111,42 @@ def _motions(motion, shape, op):
     return out
 
 
-def _error_parts(ms, t, r, c, scale):
-    """How far a point lands off (px): per unit share of error in the speed, the turn rate and the amplitude; per
-    unit share of error in the line time; and for the standard deviations written in the motions."""
-    share = sd = 0.0
-    for m in ms:
-        vr, vc = _rate([m], t, r, c, scale)
-        if m["kind"] == "vibration":
-            dr, dc = _disp([m], t, r, c, scale)
-            share = share + dr ** 2 + dc ** 2
-            if "sd" in m:
+def _error_parts(ms, t, r, c, scale, e_motion, e_time):
+    """How far a point lands off (px) for a share *e_motion* of error in the motion, a share *e_time* in the line
+    time, and for the standard deviations written in the motions.
+
+    Motions of one kind are one motion (two translations are one speed) and their errors add with their signs; those
+    of different kinds add in size, the worst they can do together. The line time is tried over the whole range up
+    to its error, not from the speed at t: where a vibration turns round the speed is 0 and the error is not."""
+    motion = sd = 0.0
+    for kind in _KINDS:
+        some = [m for m in ms if m["kind"] == kind]
+        if not some:
+            continue
+        # a vibration grows with its amplitude; the others with their speed
+        dr, dc = _disp(some, t, r, c, scale) if kind == "vibration" else _rate(some, t, r, c, scale)
+        motion = motion + np.hypot(dr, dc) * (1.0 if kind == "vibration" else np.abs(t))
+        for m in some:
+            if "sd" not in m:
+                continue
+            if kind == "vibration":
                 sd = sd + np.sum(m["sd"] ** 2) * scale ** 2
-        else:
-            share = share + (vr ** 2 + vc ** 2) * t ** 2
-            if "sd" in m and m["kind"] == "rotation":
+            elif kind == "rotation":
                 sd = sd + (m["sd"][0] * t) ** 2 * ((r - m["c"][0]) ** 2 + (c - m["c"][1]) ** 2)
-            elif "sd" in m:
+            else:
                 sd = sd + np.sum(m["sd"] ** 2) * (scale * t) ** 2
-    vr, vc = _rate(ms, t, r, c, scale)
-    return np.sqrt(share), np.hypot(vr, vc) * np.abs(t), np.sqrt(sd + 0.0 * t)
+    steady = [m for m in ms if m["kind"] != "vibration"]
+    shaking = [m for m in ms if m["kind"] == "vibration"]
+    vr, vc = _rate(steady, t, r, c, scale) if steady else (0.0, 0.0)
+    time = 0.0 * motion
+    if shaking and e_time:
+        d0 = _disp(shaking, t, 0.0, 0.0, scale)
+        for e in e_time * np.linspace(-1.0, 1.0, 9):
+            d1 = _disp(shaking, t * (1.0 + e), 0.0, 0.0, scale)
+            time = np.maximum(time, np.hypot(vr * t * e + d1[0] - d0[0], vc * t * e + d1[1] - d0[1]))
+    elif e_time:
+        time = np.hypot(vr, vc) * np.abs(t) * e_time
+    return e_motion * motion, time, np.sqrt(sd + 0.0 * t)
 
 
 def _finite(v, name, op):
@@ -440,8 +457,10 @@ def rs_correct(image, motion, line_time_s, *, reference_row=None, depth=None, de
     resid = np.abs(pr + dr - r)
     # rows fold where a point keeps up with the reading, moving down about one row per row time: d(row)/d(row read) = 1 - d(dr)/dt * lt
     fold = 1.0 - _rate(ms, t, pr, pc, sc)[0] * lt
-    per_motion, per_time, from_sd = _error_parts(ms, t, pr, pc, sc)
-    per_motion, per_time, from_sd = (np.broadcast_to(v, (H, W)) for v in (per_motion, per_time, from_sd))
+    per_motion, per_time, from_sd = _error_parts(ms, t, pr, pc, sc, 0.01, 0.01)
+    by_time = _error_parts(ms, t, pr, pc, sc, 0.0, e_time)[1] if e_time else 0.0
+    per_motion, per_time, from_sd, by_time = (np.broadcast_to(v, (H, W))
+                                              for v in (per_motion, per_time, from_sd, by_time))
     if by_row:
         pc = np.arange(W, dtype=np.float64)[None, :]
         r, dr, dc, resid, fold = (np.broadcast_to(v, (H, W)) for v in (r, dr, dc, resid, fold))
@@ -460,8 +479,8 @@ def rs_correct(image, motion, line_time_s, *, reference_row=None, depth=None, de
         out = np.where(still[..., None] if x.ndim == 3 else still, x, out)
         bad = np.where(still, ~still_seen, bad)
         rows = np.broadcast_to(np.arange(H, dtype=np.float64)[:, None], (H, W))
-        r, dr, dc, per_motion, per_time, from_sd = (np.where(still, v, w) for v, w in (
-            (rows, r), (0.0, dr), (0.0, dc), (0.0, per_motion), (0.0, per_time), (0.0, from_sd)))
+        r, dr, dc, per_motion, per_time, from_sd, by_time = (np.where(still, v, w) for v, w in (
+            (rows, r), (0.0, dr), (0.0, dc), (0.0, per_motion), (0.0, per_time), (0.0, from_sd), (0.0, by_time)))
         resid = np.where(still, 0.0, resid)
     flags[bad] = 1
     notes = []
@@ -485,10 +504,10 @@ def rs_correct(image, motion, line_time_s, *, reference_row=None, depth=None, de
         notes.append("without depth every point is taken to move alike: true for a part moving on a conveyor seen "
                      "face on; a camera moving past things at different depths moves near ones more")
     ok = flags != 1
-    percent = {"motion": 0.01 * float(per_motion[ok].max()) if ok.any() else float("nan"),
-               "line_time": 0.01 * float(per_time[ok].max()) if ok.any() else float("nan")}
+    percent = {"motion": float(per_motion[ok].max()) if ok.any() else float("nan"),
+               "line_time": float(per_time[ok].max()) if ok.any() else float("nan")}
     known = e_motion > 0 or e_time > 0 or any("sd" in m for m in ms)
-    error = np.sqrt((e_motion * per_motion) ** 2 + (e_time * per_time) ** 2 + from_sd ** 2) if known else None
+    error = np.sqrt((100.0 * e_motion * per_motion) ** 2 + by_time ** 2 + from_sd ** 2) if known else None
     if ok.any():
         notes.append("a wrong motion or line time, or a speed that changes within the picture, does not show in the "
                      "result: every 1 %% of error in the motion "

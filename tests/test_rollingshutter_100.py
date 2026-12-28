@@ -208,7 +208,7 @@ def test_the_error_of_a_wrong_motion_or_line_time_is_told(motion):
         true = np.hypot(*(other["displacement_px"] - c["displacement_px"]))
         assert np.max(np.abs(true - told)[ok]) < 0.12 * told[ok].max() + 1e-6
         assert told[ok].max() == pytest.approx(true[ok].max(), rel=0.12)
-        assert c["error_per_percent_px"][key] == pytest.approx(told[both].max() / 3, rel=1e-6)
+        assert c["error_per_percent_px"][key] == pytest.approx(told[both].max() / 3, rel=1e-2)
     assert any("does not show in the result" in n for n in R.rs_correct(img, motion, LT)["notes"])
     assert R.rs_correct(img, motion, LT)["position_error_px"] is None
 
