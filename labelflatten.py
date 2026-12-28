@@ -401,8 +401,13 @@ def _edges(edge_lines, k, dist, op):
 
 
 def _cross(Q):
-    """Whether the two edges cross between their end points."""
-    (a, b), (c, d) = ((q[0, :2] / q[0, 2], q[-1, :2] / q[-1, 2]) for q in Q)
+    """Whether the lines fitted to the two edges cross between their end points (the end points themselves scatter)."""
+    ends = []
+    for q in Q:
+        x = q[:, :2] / q[:, 2:]
+        m, t = _fit_dir(x)
+        ends.append([m + float((e - m) @ t) * t for e in (x[0], x[-1])])
+    (a, b), (c, d) = ends
 
     def side(p, q, r):
         return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])

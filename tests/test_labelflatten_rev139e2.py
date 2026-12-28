@@ -65,3 +65,22 @@ def test_6_the_pose_from_a_short_arc_says_how_uncertain_it_is(R, C, tilt, span):
         pose = lf.rim_circle_pose(whole + rng.normal(0, 0.18, whole.shape), K, R, axis_point_mm=C, axis_dir_mm=d)
         assert pose["notes"] == [] and np.linalg.norm(pose["center_mm"] - C) < 4 * pose["center_sd_mm"] < 0.1 * R
     assert np.max(off) < 5 and np.median(sd) > 2
+
+
+# ---- 7. crossing edges with noise ------------------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("row,slope,seed", [(464.0, 0.05, 3), (77.0, -0.07, 2)])
+def test_7_fitted_edges_that_cross_near_an_end_are_refused(row, slope, seed):
+    """The lines cross a little inside the span; the two end points there are pushed apart so that they do not."""
+    K, rows = cam(900, 560, 700), np.linspace(65, 480, 21)
+    e = -1 if row > 300 else 0
+    noise = np.random.default_rng(seed).normal(0, 0.35, (2, 21))
+    cols = np.array([350 + slope * (rows - row), 350 - slope * (rows - row)]) + noise
+    cols[:, e] += np.sign(cols[0, 10] - cols[1, 10]) * np.array([1.1, -1.1])
+    assert (cols[0, e] - cols[1, e]) * (cols[0, 10] - cols[1, 10]) > 0
+    (s0, c0), (s1, c1) = (np.polyfit(rows, c, 1) for c in cols)
+    assert rows[0] + 3 < (c1 - c0) / (s0 - s1) < rows[-1] - 3
+    with pytest.raises(ValueError, match="cross"):
+        lf.cylinder_from_edges([np.column_stack([rows, c]) for c in cols], K, 20.0)
+    apart = [np.column_stack([rows, c + s]) for c, s in zip(cols, np.sign(cols[0, 10] - cols[1, 10]) * np.array([4, -4]))]
+    assert lf.cylinder_from_edges(apart, K, 20.0)["distance_mm"] > 0       # a cone's edges that would meet just outside: as before
