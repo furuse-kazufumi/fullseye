@@ -159,7 +159,7 @@ def _check_measure_input(image, measure, sigma, op):
     im = np.asarray(image)
     if np.iscomplexobj(im):
         raise ValueError("%s: image must be real-valued; complex images are not supported" % op)
-    if im.dtype.kind in "fc" and not np.isfinite(im).all():
+    if im.dtype.kind in "fc" and not _measure_image_is_finite(im):
         raise ValueError("%s: image has %d non-finite value(s) (nan/inf) — an edge next to one "
                          "vanishes without a sign; fill or mask them first"
                          % (op, int(np.count_nonzero(~np.isfinite(im)))))
@@ -179,6 +179,20 @@ def _check_measure_input(image, measure, sigma, op):
             warnings.warn("%s: %d of %d measure point(s) lie outside the %dx%d image; the profile "
                           "there is extrapolated from the nearest pixel" % (op, int(out.sum()), out.size, H, W),
                           RuntimeWarning, stacklevel=3)
+
+
+def _measure_image_is_finite(im):
+    if im.size <= 65536 or not im.flags.c_contiguous:
+        return bool(np.isfinite(im).all())
+    # 全画素を検査し、真偽値の一時領域だけを使い回す。
+    # Check every pixel and reuse the temporary Boolean buffer.
+    flat = im.reshape(-1)
+    scratch = np.empty(65536, dtype=bool)
+    for start in range(0, flat.size, scratch.size):
+        band = flat[start:start + scratch.size]
+        if not np.isfinite(band, out=scratch[:band.size]).all():
+            return False
+    return True
 
 
 def _measure_has_zero_extent(measure):
