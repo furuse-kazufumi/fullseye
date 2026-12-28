@@ -461,10 +461,22 @@ def _seen(view, target):
     return Seen(points[inside] if inside.any() else np.clip(points, 9, np.maximum(9, np.subtract(view.size, 9))), np.array([*low, *high]), None)
 
 
-def arrange(view, sizes, targets, fixed, others=()):
+def busy(pixels):
+    """Where a small picture (RGBA) has something to see: ``(sums, whole)``, the edges added up from its corner; ``None`` when it has none."""
+    grey = pixels[..., :3].astype(np.float64).mean(2)
+    steps = np.zeros(grey.shape)
+    steps[:, 1:] += np.abs(np.diff(grey, axis=1))
+    steps[1:] += np.abs(np.diff(grey, axis=0))
+    steps = np.clip(steps - 3 * np.median(steps) - 4, 0, 60)     # the noise of a camera and an even pattern are nothing to see
+    sums = np.pad(steps.cumsum(0).cumsum(1), ((1, 0), (1, 0)))
+    return (sums, float(sums[-1, -1])) if sums[-1, -1] > 0 else None
+
+
+def arrange(view, sizes, targets, fixed, others=(), sight=None):
     """Places for insets of these *sizes* that hide no target and no other inset and whose lines do not cross.
 
-    *targets*: one per inset, or ``None``; *others*: targets without an inset here, which are left free where that is possible; *fixed*: ``{index: (x, y)}`` of those that stay. Returns ``{index: (x, y)}``; who is missing has no place.
+    *targets*: one per inset, or ``None``; *others*: targets without an inset here, which are left free where that is possible; *sight*: of :func:`busy`, what there is to see in the
+    picture is hidden as little as possible; *fixed*: ``{index: (x, y)}`` of those that stay. Returns ``{index: (x, y)}``; who is missing has no place.
     """
     vw, vh = view.size
     seen = [None if t is None else _seen(view, t) for t in targets]
@@ -510,6 +522,14 @@ def arrange(view, sizes, targets, fixed, others=()):
             if must and whole < .25 * vw * vh:
                 bad |= hidden > 0
         cost += 60 * common(paper) / (sizes[i][0] * sizes[i][1])           # beside the picture hides nothing
+        if sight is not None:
+            sums, whole = sight
+            rows, columns = sums.shape[0] - 1, sums.shape[1] - 1
+            span = np.maximum(paper[2:] - paper[:2], 1e-9)
+            x = np.clip((box[:, ::2] - paper[0]) / span[0], 0, 1) * columns
+            y = np.clip((box[:, 1::2] - paper[1]) / span[1], 0, 1) * rows
+            (x0, x1), (y0, y1) = x.round().astype(int).T, y.round().astype(int).T
+            cost += 1200 * (sums[y1, x1] - sums[y0, x1] - sums[y1, x0] + sums[y0, x0]) / whole
         if seen[i] is not None:
             tip, begin = lines(i, box)
             far = np.hypot(*(tip - begin).T)
@@ -788,7 +808,7 @@ class Insets:
             room = [sizes[i] for i in chosen] + ([self.listing(left, view, look).scene.size] if left else [])
             aims = [self.all[i]["target"] for i in chosen] + ([None] if left else [])
             places = arrange(view, room, aims, {k: stay[i] for k, i in enumerate(chosen) if i in stay},
-                             [i["target"] for i in left if i["target"]] + marked)
+                             [i["target"] for i in left if i["target"]] + marked, self._sight())
             if len(places) == len(room) or count <= len(stay):
                 break
             count = max(len(stay), min(count - 1, sum(k < count for k in places)))
@@ -801,6 +821,17 @@ class Insets:
         self.fresh, self.window = False, view.size
 
     list_at = None
+    small_picture = None                                         # gives the picture as it is seen, small (RGBA); set by the window
+    _seen_busy = None, None
+
+    def _sight(self):
+        if self.small_picture is None:
+            return None
+        pixels = self.small_picture()
+        key = hash(pixels.tobytes())
+        if self._seen_busy[0] != key:
+            self._seen_busy = key, busy(pixels)
+        return self._seen_busy[1]
 
     def listing(self, insets, view, look):
         """The panel that names the insets without a place, a line for each."""
@@ -894,9 +925,11 @@ class Insets:
 
     def panels(self, view, look, over=None):
         """The insets themselves; they come after the lines, so no line goes over one. *over*: ``(number, button)`` of the one that shows its title."""
-        scene = Scene(*view.size)
-        for inset, made, box, _tip in self.laid(view, look):
-            scene.extend(shifted(self.framed(inset, made, look), *box[:2]))
+        scene, laid = Scene(*view.size), self.laid(view, look)
+        ways = [(on_edge(box, tip), tip) for _i, _p, box, tip in laid if tip is not None]
+        ways += [ends for inset, made, box, _tip in laid for ends in self._links(inset, made, box, view)]
+        for inset, made, box, _tip in laid:
+            scene.extend(shifted(self.framed(inset, made, look, self._free_corner(inset, box, look, ways)), *box[:2]))
             for tip, point in self._links(inset, made, box, view):                         # the rest of the line, over the chart up to its point
                 way = point - tip
                 into = max([0.0] + [(edge - at) / step for at, step, low, high in zip(tip, way, box[:2], box[2:]) if abs(step) > 1e-9
@@ -921,7 +954,24 @@ class Insets:
     def small(look):
         return max(9, round(look.size * .86))
 
-    def framed(self, inset, made, look):
+    def _badge(self, inset, box, look, corner):
+        """Middle and half width of the number on a corner (0, 0: left, top), in the coordinates of *box*."""
+        half = max(8, look.measure(str(inset["number"]), self.small(look), True) / 2 + 4)
+        out = half - 10                                          # a longer number reaches into the inset, not out of the window
+        return (box[2] - box[0] - out if corner[0] else out, box[3] - box[1] + 3 if corner[1] else -3), half
+
+    def _free_corner(self, inset, box, look, ways):
+        """The corner for the number of an inset over which no line goes: with one it would be read as the number of that line."""
+        for corner in ((0, 0), (0, 1), (1, 1), (1, 0)):
+            (x, y), half = self._badge(inset, box, look, corner)
+            if corner == (1, 0) and inset["number"] in self.views:                         # there is the sign of its own window
+                continue
+            around = np.array([box[0] + x - half - 4, box[1] + y - 12, box[0] + x + half + 4, box[1] + y + 12])
+            if not any(_through(np.asarray(a, np.float64), np.asarray(b, np.float64), around) for a, b in ways):
+                return corner
+        return 0, 0
+
+    def framed(self, inset, made, look, corner=(0, 0)):
         """An inset with its border, from (0, 0); its number sits on the corner, where it covers nothing of the content."""
         (width, height), colour, small, scene = made.scene.size, look.colour, self.small(look), Scene(*made.scene.size)
         scene.rect(-1, -1, width + 2, height + 2, colour("muted"))
@@ -929,7 +979,7 @@ class Insets:
         marks = [s for s in made.scene if s[0] == "badge"]
         scene.extend(s for s in made.scene if s[0] != "badge")
         if inset is not None and inset["target"] is not None and len(self.all) > 1 and not inset["folded"]:
-            marks.append(("badge", max(0, look.measure(str(inset["number"]), small, True) / 2 - 6), -3, str(inset["number"])))
+            marks.append(("badge", *self._badge(inset, (0, 0, width, height), look, corner)[0], str(inset["number"])))
         if inset is not None and inset["number"] in self.views:  # it is open in a window of its own, too: two sheets on the right corner
             for x, y in ((width - 4, -9), (width - 8, -5)):
                 scene.rect(x, y, 10, 9, colour("bg1"), 1.0, colour("text"), 1)

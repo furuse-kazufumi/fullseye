@@ -64,6 +64,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - **The same everywhere**: the small window, the large one, SVG, HTML, Word and PowerPoint show the same pixels and words. Transparent pixels have the squares of the
   picture window behind them, control characters (which would make a Word or PowerPoint file unreadable) become blanks, and a note that is too long for a slide goes on
   with the next one.
+- Small windows are placed where they hide as little as possible of the edges and patterns of the picture, not only of the targets; the number of a small window goes to
+  a corner without a line; a vertical axis without room for its name says `MR [mm]` instead of `movi…`.
 - **"Fill this window"** (button, Ctrl+Enter, menu, `inset full N`): the small window takes the whole window of its picture, below two tabs, the picture and the small
   window. Esc, the first tab or `inset back` lead back to the picture as it was; the small window stays where it is. Copies and files are without the tabs.
 - **What is in a small window** can also be the same place in another picture of the same size (`{"zoom": {"of": result, "name": "after"}}`), a picture

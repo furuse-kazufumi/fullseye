@@ -79,6 +79,8 @@ def parts(QtWidgets, QtGui, QtCore):
             if insets is not self.insets:
                 self.over = self.lit = self.focus = self.held = None
             self.insets, self.only = insets, only
+            if only is None and insets is not None:
+                insets.small_picture = self.small
 
         def there(self):
             return self.canvas.picture is not None and self.insets is not None and self.only is None and bool(self.insets.all) and "insets" not in self.canvas.hidden
@@ -92,6 +94,13 @@ def parts(QtWidgets, QtGui, QtCore):
         def cut(self, x, y, w, h):
             """The pixels as the window shows them: with its brightness and its false colours."""
             image = self.canvas.picture.levels[0].copy(x, y, w, h).convertToFormat(QtGui.QImage.Format.Format_RGBA8888)
+            return np.frombuffer(image.constBits(), np.uint8).reshape(h, image.bytesPerLine())[:, :4 * w].reshape(h, w, 4).copy()
+
+        def small(self):
+            """The whole picture as it is seen, with sides of some hundred pixels."""
+            picture = self.canvas.picture
+            image = picture.level(min(1.0, 300 / max(picture.width, picture.height))).convertToFormat(QtGui.QImage.Format.Format_RGBA8888)
+            w, h = image.width(), image.height()
             return np.frombuffer(image.constBits(), np.uint8).reshape(h, image.bytesPerLine())[:, :4 * w].reshape(h, w, 4).copy()
 
         def look(self):

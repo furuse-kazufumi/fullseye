@@ -22,6 +22,8 @@ from fullseye_view_chart_draw import Scene
 
 SIZE = 380, 250                                                  # as it likes to be, with letters of EM pixels
 EM, LEAST = 11.0, (260, 200)                                     # smaller than this it is drawn like this and reduced
+EDGE = 1.4                                                       # where fullseye_plot_draw writes the names of the vertical axes, in letters
+SHORT = {"moving range": "MR", "subgroup mean": "X̄", "subgroup range": "R", "weighted mean": "EWMA", "sum above": "CUSUM"}
 MOST_LABELS = 200_000_000
 
 
@@ -110,10 +112,27 @@ class Measured:
             view, look = self.view, Look(key[2], key[3], em, measure)
             raw = view.draw(int(size[0]), int(size[1]), look, evidence=False)
             raw.extend(view.draw_over(look, quiet=True))
-            scene = Scene(*raw.size, raw.ground)
+            raw = [s if s[0] != "text" or not s[8] or abs(s[1] - EDGE * em) > .01 else self._short(s, look) for s in raw]
+            scene = Scene(int(size[0]), int(size[1]), look.ground)
             scene.extend(s if s[0] != "text" else (*s[:3], clean(s[3]), *s[4:]) for s in raw)
             self._drawn[key] = scene, view.frame
         return self._drawn[key]
+
+    def _short(self, shape, look):
+        """The name of a vertical axis that was cut (``movi…``): without its unit, or the letters that quality charts have for it."""
+        if not shape[3].endswith("…"):
+            return shape
+        from fullseye_plot_draw import quantity_text
+        from fullseye_plot_words import word
+        place = min(self.view.frame["panels"], key=lambda p: abs(p["box"][1] + p["box"][3] / 2 - shape[2]))
+        panel = self.plot.fig["panels"][place["panel"]]
+        name, unit = panel.get("axis") or panel["name"], " [%s]" % self.plot.unit if self.plot.unit else ""
+        whole = quantity_text(self.plot, look.lang, name) if name in ("value", "mean", "sum") else word(name, look.lang) + unit
+        letters = SHORT.get(panel["name"], "")
+        for text in (whole, whole[:-len(unit)] if unit and whole.endswith(unit) else "", letters + unit if letters else "", letters):
+            if text and look.measure(text, look.em) <= place["box"][3] + look.em:
+                return (*shape[:3], text, *shape[4:])
+        return shape
 
     def scene(self, size=SIZE, em=EM, measure=None):
         return self._made(size, em, measure)[0]

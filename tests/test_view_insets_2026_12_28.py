@@ -935,6 +935,51 @@ def test_a_chart_goes_through_show(desk):  # noqa: F811
     assert (np.abs(desk.look("plate")[0].astype(int) - before).sum(2) > 60).any()
 
 
+@pytest.mark.parametrize("below", (True, False))
+def test_a_small_window_does_not_hide_an_edge(pane, app, below):
+    """A part in one half of the picture, an even ground in the other: there is room, so the edge of the part stays free, also when that is farther away."""
+    picture = np.full((480, 640), 38, np.uint8)
+    part = slice(30, 270) if below else slice(210, 450)
+    picture[part, 30:610] = 170
+    picture = np.clip(picture + np.random.default_rng(1).normal(0, 2, picture.shape), 0, 255).astype(np.uint8)
+    pane.set_content(view.pack(picture), 1)
+    pane.insets.add(target=[300, 220 if below else 240, 20, 20], title="a", blocks=[{"table": [["a long name of a value", 1, "mm"]] * 14}])
+    settled(app)
+    (_inset, _made, box, _tip), = pane.insets.laid(pane.layer.view(), pane.layer.look())
+    top, low = (pane.canvas.mapToScene(20, round(y)).y() for y in (box[1], box[3]))
+    edges = [y for y in (270, 30) if top + 3 < y < low - 3] if below else [y for y in (210, 450) if top + 3 < y < low - 3]
+    assert not edges and low - top > 100
+
+
+def test_axis_names_are_not_cut_in_a_small_window():
+    from fullseye_view_insets_plot import Measured
+    for kind, short in (("individuals", "MR"), ("xbar_r", "R")):
+        chart = Measured(a_plot(kind))
+        for width in (260, 380):
+            size, _share = chart.fitted(width, 400)
+            names = [s[3] for s in chart.scene(size) if s[0] == "text" and s[8]]
+            assert len(names) == 2 and not any(n.endswith("…") for n in names), (kind, width, names)
+            assert width > 260 or any(n.startswith(short) or n == "range" for n in names), names
+        assert not any(s[0] == "text" and s[8] and s[3].startswith(short + " ") for s in chart.scene((900, 640)))      # with room the whole name
+
+
+@pytest.mark.parametrize("spot, target", (((.95, .02), [40, 420, 8, 8]), ((.02, .02), [600, 440, 8, 8])))
+def test_the_number_of_a_small_window_stands_beside_the_lines(pane, spot, target):
+    """The line of the first goes under the left upper corner of the second: there its number would be read as that of the line."""
+    pane.set_content(view.pack(flat(A)), 1)
+    pane.insets.add(target=target, title="one", blocks=[{"text": "some words"}])
+    pane.insets.add(target=[300, 460, 8, 8], title="two", blocks=[{"text": "some words"}])
+    view_, look = pane.layer.view(), pane.layer.look()
+    pane.insets.laid(view_, look)
+    pane.insets.put(1, spot=spot, own=True)
+    (_i, _p, box, tip), (_j, second, _box, _tip) = pane.insets.laid(view_, look)
+    begin = on_edge(box, tip)
+    pane.insets.put(2, spot=pane.insets.spot(view_, second.scene.size, (begin + tip) / 2 + 3), own=True)
+    label = next(s for s in pane.insets.panels(view_, look) if s[0] == "text" and s[3] == "2" and s[7])
+    where = np.clip(((label[1] - begin[0]) * (tip - begin)[0] + (label[2] - begin[1]) * (tip - begin)[1]) / ((tip - begin) ** 2).sum(), 0, 1)
+    assert math.hypot(*(begin + where * (tip - begin) - label[1:3])) > 9
+
+
 # --------------------------------------------------------------------------- #
 # a small window that fills the window of its picture
 # --------------------------------------------------------------------------- #
