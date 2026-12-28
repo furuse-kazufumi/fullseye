@@ -14,7 +14,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - Robust Gaussian and spline filters can recover an affine background across isolated defects when their weighted fits have enough support.
 - Gauge R&R centres replicates within each cell and computes operator contrasts within each part. Capability calculations use stable differences when measurement and specification values are close to a common datum.
 - `profile_deviation` and `profile_perturb` use the same translation-stable contour winding to determine which side is outward.
-- Point-cloud volume above a plane uses the normal components to bound rounding when classifying points on the plane.
+- Point-cloud volume above a plane bounds rounding for each signed height along the plane normal and retains resolved lid offsets.
 - `spec_margins` preserves large integer measurements and computes signed margins using the verdict's numeric conversions.
 - `decode_fringe` checks the mask shape before combining it with a modulation cutoff.
 - `register_fpfh` reports fitness for the returned pose. `compute_fpfh`, `fpfh`, and FPFH registration put the two representations of the same theta endpoint into the final bin.

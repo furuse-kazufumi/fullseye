@@ -10,6 +10,20 @@ CUBE = np.array(list(itertools.product((0.0, 1.0), repeat=3)))
 vol = o.volume_object_model_3d_relative_to_plane
 
 
+@pytest.mark.parametrize("origin,u,v,rise,normal", [
+    ((2**20, -2**20, 2**20), (8, 8, 0), (5, 0, -5), 0.75, (1, -1, 1)),
+    ((-2**20, 2**20, 2**20), (6, 4, 0), (0, 3, -3), 0.875, (2, -3, -3)),
+])
+def test_slanted_lid_preserves_resolved_height(origin, u, v, rise, normal):
+    origin, u, v = map(np.asarray, (origin, u, v))
+    rise = np.array([0, 0, rise if normal[2] > 0 else -rise])
+    lid = origin + np.array([0 * u, u, v, u + v]) + rise
+    assert np.array_equal(lid, lid.astype(np.float32))
+    with pytest.warns(UserWarning, match="thin surface"):
+        actual = vol(lid.astype(np.float32), (*normal, -origin.dot(normal)))
+    assert actual == pytest.approx(abs(np.cross(u, v) @ rise), rel=1e-12)
+
+
 @pytest.mark.parametrize("axis,datum,sides,height", [
     (2, 2**21, (10, 6), 0.375), (0, -(2**22), (14, 5), 0.75),
 ])

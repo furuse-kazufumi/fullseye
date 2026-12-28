@@ -551,15 +551,22 @@ def volume_object_model_3d_relative_to_plane(points, plane=(0, 0, 1, 0)):
     a, b, c, d = plane; nrm = np.array([a, b, c], float)
     n = _plane_normal_norm(nrm, "volume_object_model_3d_relative_to_plane")
     signed = (p @ nrm + d) / n
-    # 法線方向に寄与する座標の丸めだけで平面上かを判定する。
-    # Bound coordinate rounding along the normal, including cancellation with d.
+    # 入力の半 ULP と、倍精度で投影するときの桁落ちを別々に見積もる。
+    # Bound input rounding by half an ULP and separately bound double-precision projection error.
     dt = np.asarray(points).dtype
     rel = max(1e-12, 4 * float(np.finfo(dt).eps)) if dt.kind == "f" else 1e-12
     magnitudes = np.abs(nrm) / n
     projected_scale = sum(w * float(np.abs(p[:, i]).max(initial=0.0))
                           for i, w in enumerate(magnitudes) if w)
-    tol = rel * max(projected_scale, abs(float(d)) / n)
-    signed = np.where(np.abs(signed) <= tol, 0.0, signed)
+    eps = np.finfo(float).eps
+    input_roundoff = np.finfo(dt).eps / 2 if dt.kind == "f" else 0.0
+    offset_error = 4 * eps * abs(float(d)) / n
+    scale_error = input_roundoff + 4 * eps
+    near_plane = np.abs(signed) <= scale_error * projected_scale + offset_error
+    if near_plane.any():
+        local_scale = np.abs(p[near_plane]) @ magnitudes
+        signed[near_plane] = np.where(
+            np.abs(signed[near_plane]) <= scale_error * local_scale + offset_error, 0.0, signed[near_plane])
     import warnings
     up = signed > 0
     volume = _hull_volume(p[signed >= 0])
