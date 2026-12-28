@@ -10,7 +10,10 @@ import fullseye as fs
 from examples.shape_match_deform import (
     SCENE_CENTER, SCENE_SHAPE, TEMPLATE_CENTER, TEMPLATE_SHAPE, field_truth, render, rotation,
 )
-from shapematch import create_shape_model, find_shape_model, set_shape_model_origin
+from shapematch import (
+    _deformable_rigid_motion, _distinct_deformable_hits, create_shape_model, find_shape_model,
+    set_shape_model_origin,
+)
 
 
 @pytest.fixture(scope="module")
@@ -43,7 +46,29 @@ def test_rigid_pose_and_score_preserved(model):
     assert (result["row"], result["col"], result["angle"], result["score"]) == (
         rigid["row"], rigid["col"], rigid["angle"], rigid["score"])
     assert result["max_displacement"] == 0
+    assert result["pose_angle"] == result["angle"]
     np.testing.assert_array_equal(result["displacement"], 0)
+
+
+def test_supported_rigid_motion_is_reassigned_to_the_pose():
+    nodes = np.stack(np.meshgrid([-9, 0, 9], [-27, -9, 9, 27], indexing="ij"), axis=-1)
+    points = nodes.reshape(-1, 2)
+    frame = rotation(8).T
+    turned = rotation(4.5).T
+    translation = np.array([67.9, 103.4])
+    moved = np.array([1.7, -2.4])
+    unobserved = np.zeros_like(nodes, dtype=float)
+    unobserved[:, -1] = [8, -5]
+    grid = nodes @ (turned - frame) + moved + unobserved
+    weight = np.ones(nodes.shape[:2])
+    weight[:, -1] = 0
+    residual, offset, fitted_frame, turn = _deformable_rigid_motion(
+        grid, nodes, points @ frame + translation, grid.reshape(-1, 2), translation, frame, weight.ravel())
+    assert turn == pytest.approx(-3.5)
+    np.testing.assert_allclose(fitted_frame, turned, atol=1e-12)
+    np.testing.assert_allclose(offset, translation + moved, atol=1e-12)
+    np.testing.assert_allclose(residual, unobserved, atol=1e-12)
+    np.testing.assert_allclose(nodes @ fitted_frame + offset + residual, nodes @ frame + translation + grid)
 
 
 def test_saved_model_preserves_a_rotated_taught_origin(model):
@@ -112,6 +137,8 @@ def test_large_bend_and_saturated_field_are_refused(model):
     assert hit["found"] and 8 < hit["max_displacement"] < 10
     saturated = match(model, legal, max_displacement=8)
     assert not saturated["found"] and saturated["explained_fraction"] > 0.95
+    slope_limited = match(model, legal, max_slope=0.12)
+    assert not slope_limited["found"] and slope_limited["explained_fraction"] > 0.95
     misfit = match(model, render(SCENE_SHAPE, SCENE_CENTER, bend=28))
     assert not misfit["found"] and misfit["explained_fraction"] > 0.55
 
@@ -166,9 +193,9 @@ def test_multiple_distinct_matches_and_ambiguity(model):
         scene[r:r + h, c:c + w] = template
     match = fs.ledger.find_deformable_shape_model
     single = match(model, scene)
-    assert len(single["matches"]) == 1 and single["ambiguous"]
+    assert len(single["matches"]) == 1 and not single["ambiguous"]
     full = match(model, scene, max_matches=5)
-    assert len(full["matches"]) == len(starts) and full["ambiguous"]
+    assert len(full["matches"]) == len(starts) and not any(hit["ambiguous"] for hit in full["matches"])
     assert {(hit["row"], hit["col"]) for hit in full["matches"]} == {
         (r + TEMPLATE_CENTER[0], c + TEMPLATE_CENTER[1]) for r, c in starts}
     assert (full["row"], full["col"], full["score"]) == tuple(
@@ -185,7 +212,7 @@ def test_refinement_can_rank_a_different_part_first(model):
     scene[107:107 + h, 303:303 + w] = render(TEMPLATE_SHAPE, TEMPLATE_CENTER, bend=12)
     assert find_shape_model(model, scene)["col"] == 12 + TEMPLATE_CENTER[1]
     hit = fs.ledger.find_deformable_shape_model(model, scene)
-    assert hit["found"] and hit["col"] == 303 + TEMPLATE_CENTER[1]
+    assert hit["found"] and hit["col"] == pytest.approx(303 + TEMPLATE_CENTER[1], abs=0.25)
 
 
 def test_equivalent_angles_flag_ambiguity_without_duplicating_the_part():
@@ -195,6 +222,17 @@ def test_equivalent_angles_flag_ambiguity_without_duplicating_the_part():
     hit = fs.ledger.find_deformable_shape_model(model, template, angles=(180, 0), max_matches=2)
     assert hit["found"] and hit["angle"] == 180 and hit["ambiguous"]
     assert len(hit["matches"]) == 1
+
+
+@pytest.mark.parametrize("score, ambiguous", [(0.985, True), (0.975, False)])
+def test_voting_edges_control_suppression_and_the_ambiguity_margin(score, ambiguous):
+    x = np.arange(80)
+    edges = np.column_stack([np.full_like(x, 25), x])
+    hits = [(dict(score=1.0, angle=0), edges, True),
+            (dict(score=0.99, angle=0), edges + [3, 0], True),
+            (dict(score=score, angle=180), edges[::-1], True)]
+    matches = _distinct_deformable_hits(hits, np.array([25, 80]), max_matches=3)
+    assert [(item["score"], item["ambiguous"]) for item in matches] == [(1.0, ambiguous), (0.99, False)]
 
 
 def test_exact_even_scene_and_rotated_narrow_scene(model):
@@ -207,10 +245,21 @@ def test_exact_even_scene_and_rotated_narrow_scene(model):
     assert hit["found"] and (hit["row"], hit["col"], hit["angle"]) == (123, 58, 90)
 
 
+def test_visible_edge_footprint_fits_a_crop_smaller_than_the_template(model):
+    template = model["template"]
+    row, col = TEMPLATE_CENTER
+    tight = template[row - 38:row + 39, col - 101:col + 102]
+    assert all(np.array(tight.shape) < template.shape)
+    for angle, scene in ((0, tight), (90, np.rot90(tight))):
+        hit = fs.ledger.find_deformable_shape_model(model, scene, angles=(angle,))
+        assert hit["found"] and hit["score"] > 0.98
+        assert (hit["row"], hit["col"]) == tuple(np.array(scene.shape) // 2)
+
+
 @pytest.mark.parametrize("kwargs", [{"max_displacement": -1}, {"max_slope": np.nan},
                                   {"min_explained": 1.1}, {"angles": ()}, {"angles": ("5",)},
                                   {"max_displacement": 10**400}, {"max_matches": 0},
-                                  {"max_matches": 1.5}])
+                                  {"max_matches": 1.5}, {"grid_pitch": np.nan}, {"smooth_sigma": -1}])
 def test_bad_match_settings_raise(model, kwargs):
     with pytest.raises(ValueError):
         fs.ledger.find_deformable_shape_model(model, model["template"], **kwargs)

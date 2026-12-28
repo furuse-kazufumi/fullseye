@@ -73,7 +73,7 @@ def field_truth(result, center, bend, stretch, angle):
     row, col = np.meshgrid(result["grid_rows"], result["grid_cols"], indexing="ij")
     local = np.stack([row, col], axis=-1) - TEMPLATE_CENTER
     delta = np.stack([bend * (1 - (local[..., 1] / 100)**2), stretch * local[..., 1]], axis=-1)
-    rigid = local @ rotation(result["angle"]).T + [result["row"], result["col"]]
+    rigid = local @ rotation(result.get("pose_angle", result["angle"])).T + [result["row"], result["col"]]
     return (local + delta) @ rotation(angle).T + center - rigid
 
 

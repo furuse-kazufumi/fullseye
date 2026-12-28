@@ -33897,7 +33897,12 @@
   },
   "matchreg/find_deformable_shape_model": {
    "fp": "142cb2b91c77",
-   "en": "Find a shape with bounded local edge motion after a rigid match."
+   "en": "Find a shape with bounded local edge motion after a rigid match.",
+   "zh": "在形状模型的刚体姿态上加入平滑且有界的法向位移进行匹配。",
+   "tw": "在形狀模型的剛體姿態上加入平滑且有界的法向位移進行比對。",
+   "ko": "형상 모델의 강체 자세에 매끄럽고 범위가 제한된 법선 변위를 더해 정합합니다.",
+   "de": "Sucht eine Form anhand einer Starrkörperpose und glatter, begrenzter Verschiebungen in Normalenrichtung.",
+   "hi": "आकृति मॉडल की दृढ़ पिंड मुद्रा के साथ सुचारु, सीमित अभिलंब विस्थापन का उपयोग करके मिलान करता है।"
   },
   "matchreg/features_sift": {
    "fp": "c27d898dd32f",
