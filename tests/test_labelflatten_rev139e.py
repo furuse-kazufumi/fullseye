@@ -192,3 +192,29 @@ def test_5_the_fineness_does_not_depend_on_the_flat_pixel(dist):
             c = -1 if phi > 0 else 0
             assert f["arc_mm"][c] == pytest.approx(R * p, abs=1e-6)
             assert f["photo_px_per_mm"][0, c] == pytest.approx(true, rel=1e-6) and f["flags"][0, c] == 2
+
+
+# ---- 6. the uncertainty beyond a short edge ----------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("left,tilt", [((-35, -20), 0.0), ((15, 40), 0.4)])
+def test_6_the_uncertainty_holds_beyond_a_short_edge(left, tilt):
+    """The scatter of positions over 150 noisy runs against the mean of the uncertainties given."""
+    K, R = cam(1800, 1000, 1000), 27.0
+    A, d, n, r = frame((0, 0, 250.0), (0.0, math.cos(tilt), math.sin(tilt)))
+    ed = tangent(A, d, R, K, (np.linspace(*left, 10), np.linspace(-40, 40, 20)))
+    s, ph = (v.ravel() for v in np.meshgrid(np.linspace(-40, 40, 9), np.radians(np.linspace(-61, 61, 13))))
+    P = A + s[:, None] * d + R * (np.cos(ph)[:, None] * n + np.sin(ph)[:, None] * r)
+    view = -P / np.linalg.norm(P, axis=1, keepdims=True)
+    ok = np.sum(view * (P - A - s[:, None] * d) / R, 1) > math.cos(math.radians(70))      # what the docstring promises
+    s, ph, ray = s[ok], ph[ok], P[ok] / P[ok, 2:]
+    rng, moved, given = np.random.default_rng(6), [], []
+    for _ in range(150):
+        can = lf.cylinder_from_edges([e + rng.normal(0, 0.2, e.shape) for e in ed], K, R)
+        X, a, m, q = frame(can["axis_point_mm"], can["axis_dir_mm"])
+        u, w, o = ray @ m, ray @ q, X @ m                            # (t u - o)^2 + (t w)^2 = R^2, the nearer t
+        t = (u * o - np.sign(u * o) * np.sqrt((u * o) ** 2 - (u * u + w * w) * (o * o - R * R))) / (u * u + w * w)
+        now = np.column_stack([(t[:, None] * ray - X) @ a - s, R * (np.arctan2(t * w, t * u - o) - ph)])
+        moved.append(now - now.mean(0))
+        given.append(can["position_sd_mm"])
+    worst = np.sqrt(np.var(moved, axis=0, ddof=1).sum(1)).max()
+    assert 0.75 < worst / math.sqrt(np.mean(np.square(given))) < 1.15

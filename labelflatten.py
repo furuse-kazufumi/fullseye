@@ -381,15 +381,19 @@ def _cross(Q):
     return side(a, b, c) * side(a, b, d) < 0 and side(c, d, a) * side(c, d, b) < 0
 
 
-def _flat_test_rays(Q):
-    """Unit rays across the cylinder at both ends and the middle of the edges, from edge to edge."""
-    out = []
-    for g in (0.0, 0.5, 1.0):
-        a0, a1 = ((1 - g) * q[0] + g * q[-1] for q in Q)
-        for f in np.linspace(0.05, 0.95, 7):
-            r = (1 - f) * a0 + f * a1
-            out.append(r / np.linalg.norm(r))
-    return np.array(out)
+def _flat_test_rays(Q, X, d, R):
+    """Unit rays to the seen surface of the cylinder: at both ends and the middle of the length that the two edges cover
+    together, round the axis as far as 70 degrees of obliquity. Not only between the edges: beyond the end of a shorter edge the
+    flat picture is least certain."""
+    s = _edge_lengths(Q, X, d, R)
+    s = min(s), max(s)
+    d_, e1, e2 = _frame(X, d)
+    a0, a1 = np.radians(_seen_round(X, d_, e1, e2, R, s, 70.0))
+    S_, F = np.meshgrid(np.linspace(s[0], s[1], 5), np.linspace(a0, a1, 7), indexing="ij")
+    S_, F = S_.ravel()[:, None], F.ravel()[:, None]
+    P = X + S_ * d_ + R * (np.cos(F) * e1 + np.sin(F) * e2)
+    P = P[P[:, 2] > 0]
+    return P / np.linalg.norm(P, axis=1, keepdims=True)
 
 
 def _edge_lengths(Q, X, d, R):
@@ -423,7 +427,7 @@ def cylinder_from_edges(edge_lines, K, radius_mm, *, dist=None, label_down=None)
     :func:`cylinder_flatten`.
 
     ``position_sd_mm``: how far the scatter of the edge points moves positions on the flat picture (one standard
-    deviation at the worst place, a common shift taken out; from leaving one point out at a time, made larger when
+    deviation at the worst place within ``s_range_mm`` and 70 degrees of obliquity, a common shift taken out; from leaving one point out at a time, made larger when
     neighbouring points err together); a note when it is above 0.5 % of the radius; ``None`` with fewer than 3 points.
     It does not know a wrong radius, ``K`` or ``dist``. ``focal_1pct_mm``: how far a focal length 1 % off would move
     positions; seen steeply from above that is about 0.8 % of the radius.
@@ -472,7 +476,7 @@ def cylinder_from_edges(edge_lines, K, radius_mm, *, dist=None, label_down=None)
     psd, focal = None, None
     n1_, n2_ = len(Q[0]), len(Q[1])
     if n1_ >= 3 and n2_ >= 3:
-        T = _flat_test_rays(Q)
+        T = _flat_test_rays(Q, best, d, R)
         s0, c0 = _flat_coords(T, best, d, R)
 
         def moved(sol_, rays):
@@ -512,7 +516,7 @@ def cylinder_from_edges(edge_lines, K, radius_mm, *, dist=None, label_down=None)
     k2[:2, :2] *= 1.01
     M = np.linalg.inv(k2) @ k
     if n1_ >= 2 and n2_ >= 2:
-        T2 = _flat_test_rays(Q)
+        T2 = _flat_test_rays(Q, best, d, R)
         s0, c0 = _flat_coords(T2, best, d, R)
         sol2 = _axis_from_rays(Q[0] @ M.T, Q[1] @ M.T, R, [m_ @ M.T for m_ in mids], label_down)
         if sol2 is not None:

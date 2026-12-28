@@ -475,9 +475,9 @@ def test_neighbours_that_err_together_make_the_sd_larger():
 
 def test_what_the_edges_cover_and_what_the_focal_length_does():
     A, d = np.array([0.0, 0.0, 260.0]), np.array([0.0, math.cos(1.0), -math.sin(1.0)])
-    cy = cylinder_from_edges(outline(A, d, K, R, s_values=np.linspace(-20, 12, 9)), K, R)
+    cy = cylinder_from_edges(outline(A, d, K, R, s_values=np.linspace(-30, 22, 9)), K, R)
     s0 = float(np.dot(A - cy["axis_point_mm"], d))
-    assert cy["s_range_mm"] == pytest.approx((s0 - 20, s0 + 12), abs=1.0)
+    assert cy["s_range_mm"] == pytest.approx((s0 - 30, s0 + 22), abs=1.0)
     assert cy["focal_1pct_mm"] > 0.005 * R and any("focal length" in t for t in cy["notes"])
     assert cylinder_from_edges([e[[0, -1]] for e in outline(A, d, K, R)], K, R)["position_sd_mm"] is None
 
