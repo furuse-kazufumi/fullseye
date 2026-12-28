@@ -616,17 +616,37 @@ def _p_grooves(S, ctx, rng, p):
                             "count": n, "measured_on": "surface after the step"})
 
 
-def _cusp_field(u, f, r, jitter, chatter, t, wear_fn):
-    """Lowest of the passes k-1..k+2 around *u*: each pass leaves a circle of radius *r* at u = k f."""
+def _sagitta(d, r):
+    """Height of a circle of radius *r* above its lowest point, *d* aside: r - sqrt(r^2 - d^2) without cancellation."""
+    return d * d / (r + np.sqrt(np.maximum(r * r - d * d, 0.0)))
+
+
+def _cusp_field(u, f, r, jitter, chatter, t, wear_fn, lowest=0.0):
+    """Lowest of all passes at *u*: each pass leaves a circle of radius *r* at u = k f. *lowest*: no pass is offset
+    further down than this. The passes are taken from the nearest outwards, until none can come below what is there."""
+    u = np.asarray(u, float)
+    shape, u = u.shape, u.ravel()
+    t = np.broadcast_to(np.asarray(t, float), shape).ravel()
     k = np.floor(u / f)
-    best = np.full(u.shape, np.inf)
-    for dk in (-1, 0, 1, 2):
-        kk = k + dk
-        d = u - kk * f
-        z = r - np.sqrt(np.maximum(r * r - d * d, 0.0)) + wear_fn(d)
-        z = z + jitter(kk) + chatter(kk, t)
-        best = np.where(np.abs(d) < r, np.minimum(best, z), best)     # beyond its circle a pass cuts nothing
-    return best
+    best = np.full(u.size, np.inf)
+    n = 0
+    while n * f < r:
+        bound = _sagitta(n * f, r) + lowest                       # passes k - n and k + 1 + n are at least n f away
+        at = np.flatnonzero(best > bound)
+        if at.size == 0:
+            break
+        every = at.size > 0.7 * u.size
+        for dk in (-n, 1 + n):
+            kk = (k if every else k[at]) + dk
+            d = (u if every else u[at]) - kk * f
+            z = _sagitta(d, r) + wear_fn(d) + jitter(kk) + chatter(kk, t if every else t[at])
+            z = np.where(np.abs(d) < r, z, np.inf)                 # beyond its circle a pass cuts nothing
+            if every:
+                np.minimum(best, z, out=best)
+            else:
+                best[at] = np.minimum(best[at], z)
+        n += 1
+    return best.reshape(shape)
 
 
 def _p_tool_marks(S, ctx, rng, p):
@@ -701,7 +721,9 @@ def _p_tool_marks(S, ctx, rng, p):
     def wear(d):
         return np.interp(d, wear_x, wear_y)
 
-    z = _cusp_field(u, f, r, jitter, chatter, t, wear)
+    first, last = math.floor((u.min() - r) / f), math.ceil((u.max() + r) / f)
+    used = jit if last - first >= jit.size else jit[np.arange(first, last + 1) % jit.size]
+    z = _cusp_field(u, f, r, jitter, chatter, t, wear, float(used.min()) - ca - wa)
     z0 = z - z.mean()
     S["height"] += z0
     clean = _cusp_field(np.linspace(0, 3 * f, 3001), f, r, lambda k: 0.0, lambda k, tt: 0.0, 0.0, lambda d: 0.0)
@@ -716,12 +738,12 @@ def _p_tool_marks(S, ctx, rng, p):
     np.minimum.at(lo, kk, zz)
     full = cnt >= max(4, int(0.5 * np.median(cnt[cnt > 0])))
     cut = float(np.median((hi - lo)[full])) if full.any() else float("nan")
-    S["checks"].append({"part": op, "quantity": "crest_height_um", "formula": r - math.sqrt(r * r - f * f / 4.0),
+    S["checks"].append({"part": op, "quantity": "crest_height_um", "formula": float(_sagitta(0.5 * f, r)),
                         "measured": cut, "measured_clean": float(clean.max() - clean.min()),
                         "approx_f2_8r": f * f / (8 * r), "feed_um": f, "measured_on": "the marks as cut"})
     nch = _count(p["chips"], "chips", op)
     if nch:
-        crest = r - math.sqrt(r * r - f * f / 4.0)
+        crest = float(_sagitta(0.5 * f, r))
         w_px = max(1.0, 2.0 / ctx.um)                 # a chip scratch is about 2 µm wide
         paths, _, widths = _groove_paths(ctx, rng, nch, 6 * f, 0.5, 0.1 * crest, 0.5, math.degrees(th), 20.0, 0.01,
                                          w_px)

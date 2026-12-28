@@ -27,3 +27,33 @@ def test_rust_grains_vary_around_half_the_pit_depth(grain):
 def test_a_close_up_of_a_patch_has_the_patch(recipe):
     for seed in range(6):
         assert G.grow_surface(recipe, (48, 64), 1.0, seed)["defects"][-1]["mask"].any()
+
+
+def _circles(y, feed, r, off):
+    """Lowest of all circles of radius r, by brute force; off: height of pass k."""
+    ks = np.arange(math.floor((y.min() - r) / feed), math.ceil((y.max() + r) / feed) + 1)
+    best = np.full(y.size, np.inf)
+    for k in ks:
+        d = np.abs(y - k * feed)
+        on = d < r
+        best[on] = np.minimum(best[on], d[on] ** 2 / (r + np.sqrt(r * r - d[on] ** 2)) + off(k))
+    return best
+
+
+@pytest.mark.parametrize("feed,r,jitter", [(10.0, 800.0, 0.3), (3.0, 800.0, 0.05), (100.0, 800.0, 0.15), (30.0, 20.0, 2.0),
+                                           (100.0, 100.0, 5.0)])
+def test_the_cut_is_the_lowest_of_all_passes(feed, r, jitter):
+    step = {"part": "tool_marks", "feed_um": feed, "nose_radius_um": r, "angle_deg": 0, "pass_jitter_um": jitter,
+            "chatter_um": 0, "wear_um": 0, "chips": 0}
+    h = G.grow_surface(step, (256, 8), 1.0, 4)["height_um"][:, 0]
+    off = np.random.default_rng([4, 0]).normal(0, jitter, 100000)
+    want = _circles(np.arange(256) * 1.0, feed, r, lambda k: off[k % 100000])
+    assert np.abs((h - h.min()) - (want - want.min())).max() < 1e-9
+
+
+def test_the_clean_crest_keeps_its_digits_at_a_fine_feed():
+    step = {"part": "tool_marks", "feed_um": 0.2, "nose_radius_um": 800.0, "angle_deg": 90, "pass_jitter_um": 0,
+            "chatter_um": 0, "wear_um": 0, "chips": 0}
+    c = G.grow_surface(step, (8, 64), 0.02, 0)["checks"][0]
+    want = 0.1 ** 2 / 800.0 / 2 * (1 + (0.1 / 800.0) ** 2 / 4)       # the series of r - sqrt(r^2 - x^2)
+    assert c["formula"] == pytest.approx(want, rel=1e-13) and c["measured_clean"] == pytest.approx(want, rel=1e-12)
