@@ -431,6 +431,10 @@ def surface_params(z, dx=1.0, dy=None, assume_filtered=False):
     a = _as_field(z, op)
     fx, fy = _pitch(dx, dy, op)
 
+    # 平均の丸めが平坦面に偽の粗さを作る / A rounded mean can give a constant field false roughness.
+    if a[0, 0] == a[-1, -1] and np.all(a == a[0, 0]):
+        raise ValueError(f"{op}: z is perfectly flat (Sq = 0); skewness and kurtosis undefined")
+
     long_frac, form_ptv = _band_evidence(a, fx, fy)
     if not assume_filtered:
         if long_frac > _BAND_LONGWAVE_MAX or form_ptv > _BAND_FORM_PTV_MAX:
@@ -537,6 +541,9 @@ def profile_params(p, dx=1.0, n_sampling=5):
         raise ValueError(
             f"{op}: n_sampling={ns} leaves only {seg} samples per sampling length "
             f"(profile has {a.size}); need at least 4")
+
+    if a[0] == a[-1] and np.all(a == a[0]):
+        raise ValueError(f"{op}: p is perfectly flat (Rq = 0); skewness and kurtosis undefined")
 
     h = a - a.mean()
     rq = float(math.sqrt(float(np.mean(h ** 2))))

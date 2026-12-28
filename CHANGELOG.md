@@ -20,6 +20,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ### Other corrections
 
 - `fit_ellipse` rejects point sets with too few independent conic constraints, including repeated observations of too few distinct points.
+- `profile_params` and `surface_params` raise the documented flat-input error for exactly constant heights.
 
 ## 1.3.8 — 2026-12-29
 
