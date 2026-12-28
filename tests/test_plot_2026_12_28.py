@@ -421,3 +421,48 @@ def test_the_viewer_opens_changes_and_saves_it(desk, tmp_path):
     assert listed["marked"]["numbers"] and "CUSUM" in listed["note"]
     with pytest.raises(ValueError, match="select"):
         fullseye_view.windows("do", "limits", what="select everything")
+
+
+# -- which points give the limits ------------------------------------------------------------------------------- #
+def test_points_left_out_of_the_limits():
+    x = 10 + 0.1 * np.random.default_rng(8).standard_normal(40)
+    x[[7, 30]] = 12.0, 8.5
+    every, some, marked = fp.plot(x, "individuals"), fp.plot(x, "individuals", exclude=[7, 30]), fp.plot(x, "individuals", exclude="marked")
+    kept = np.delete(x, [7, 30])
+    steps = [abs(x[i] - x[i - 1]) for i in range(1, 40) if not {i, i - 1} & {7, 30}]
+    assert some.facts["centre"] == pytest.approx(kept.mean()) and some.facts["sigma"] == pytest.approx(np.mean(steps) / 1.128)
+    assert marked.facts == some.facts and marked.table["value"][7] == 12.0 and marked.table["moving_range"][8] == pytest.approx(12 - x[8])
+    assert {7, 30} <= {o["row"] for o in marked.outside}                            # they stay in the chart and are judged
+    assert any("with the marked points" in n for n in every.notes) and any("Not used for the limits: 8, 31" in n for n in marked.notes)
+    assert every.facts["sigma"] > 2 * some.facts["sigma"]
+    assert marked.as_kind("cusum").fig["excluded"] == [7, 30] and marked.as_kind("cusum").facts["sigma"] == pytest.approx(some.facts["sigma"])
+    assert fp.from_item(fp.pack(marked)).table == marked.table
+    groups = 5 + rng.standard_normal((20, 4))
+    groups[3] += 9
+    p = fp.plot(groups, exclude="marked")
+    assert 3 in p.fig["excluded"] and p.facts["centre"] == pytest.approx(np.delete(groups, p.fig["excluded"], 0).mean())
+    assert set(range(12, 16)) <= set(p.as_kind("individuals").fig["excluded"])
+    for more, text in (({"exclude": [40]}, "from 0 to 39"), ({"kind": "ewma", "exclude": "marked"}, "goes with"), ({"kind": "capability", "exclude": [1]}, "control charts")):
+        with pytest.raises(ValueError, match=text):
+            fp.plot(x, **{"kind": "individuals", **more})
+
+
+def test_baseline_counts_in_subgroups_and_in_values():
+    p = fp.plot(5 + rng.standard_normal((20, 4)), baseline=10)
+    assert p.as_kind("individuals").options["baseline"] == 40 and p.as_kind("individuals").as_kind("xbar_r").table == p.table
+    assert p.as_kind("capability").options["baseline"] is None
+
+
+def test_the_false_alarms_that_the_note_names():
+    x = np.random.default_rng(3).standard_normal((3000, 25))
+    for rules, said in fp.FALSE_ALARM.items():
+        share = np.mean([bool((fp.run_rules(row, 0, 1, rules) | (np.abs(row) > 3)).any()) for row in x])
+        assert 100 * share == pytest.approx(said, abs=3)
+    assert any("about 26 %" in n for n in fp.plot(x[0], "individuals", rules="nelson").notes)
+
+
+def test_the_office_file_says_that_the_limits_stay(tmp_path):
+    for ending in (".xlsx", ".docx", ".pptx"):
+        with zipfile.ZipFile(made("individuals").save(tmp_path / ("a" + ending))) as z:
+            place = {".xlsx": "xl/worksheets/sheet1.xml", ".docx": "word/document.xml", ".pptx": "ppt/slides/slide1.xml"}[ending]
+            assert b"do not move when a value is changed" in z.read(place)

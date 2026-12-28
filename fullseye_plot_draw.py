@@ -11,7 +11,7 @@ import re
 
 import numpy as np
 
-from fullseye_plot import KINDS, reasons_of
+from fullseye_plot import KINDS, REASONS, RULE_NUMBERS, _some, reasons_of
 from fullseye_plot_words import word
 from fullseye_view_chart_draw import Scene, tick_texts, ticks
 from fullseye_view_chart_model import Look
@@ -170,9 +170,11 @@ class View:
         for one in plot.outside:
             for reason in one["reasons"] if plot.kind != "capability" else ():
                 groups.setdefault((one["panel"], reason), []).append(one["number"])
+        rules = plot.options["rules"]
         for (panel, reason), numbers in groups.items():
-            shown = ", ".join(map(str, numbers[:12])) + (" … (%d)" % len(numbers) if len(numbers) > 12 else "")
-            out.append(("◆%s, %s: %s" % (word(panel, lang), word(reason, lang), shown), ALERT[look.dark]))
+            rule = RULE_NUMBERS.get(rules, {}).get(next((b for b, t in REASONS.items() if t == reason), 0)) if panel == plot.fig["panels"][0]["name"] else None
+            text = word(reason, lang) + (" [%s %d]" % ({"nelson": "Nelson"}.get(rules, "Western Electric"), rule) if rule else "")
+            out.append(("◆%s, %s: %s" % (word(panel, lang), text, _some(numbers)), ALERT[look.dark]))
         out += [("· " + note, look.text) for note in plot.notes_in(lang)]
         if plot.fig["how"]:
             out.append((plot.fig["how"], look.muted))
@@ -388,6 +390,7 @@ class View:
                 scene.line([(x, at), (x + w, at)], colour, thick, dash=dash)
         step = w / (b - a)
         busy = []
+        self._lines = [self.to_y(place, np.broadcast_to(np.asarray(lv["at"], np.float64), (count,))[first:last]) for lv in panel["levels"]]
         for order, mark in enumerate(panel["marks"]):
             ys = self.to_y(place, np.asarray(mark["y"], np.float64)[first:last])
             second = mark["name"] == "sum below"
@@ -417,14 +420,17 @@ class View:
                 _diamond(scene, xs[i], ys[i], r, ALERT[look.dark])
                 busy.append((xs[i] - r, ys[i] - r, xs[i] + r, ys[i] + r))
             for run in np.split(marked, np.nonzero(np.diff(marked) > 1)[0] + 1):
-                for i in run if len(run) < 4 else run[[0, -1]]:  # of a long run only the ends; the sentence below names all
-                    self._number(scene, look, place, xs, ys, i, first, flags[i] & 2, busy)
+                if run.size > 2:                                 # many in a row: one label for all, "48–60"
+                    self._number(scene, look, place, xs, ys, run[0], "%d–%d" % (first + run[0] + 1, first + run[-1] + 1), flags[run[0]] & 2, busy)
+                else:
+                    for i in run:
+                        self._number(scene, look, place, xs, ys, i, str(first + i + 1), flags[i] & 2, busy)
 
-    @staticmethod
-    def _number(scene, look, place, xs, ys, i, first, below, busy):
-        """The number of a marked point beside it, where it covers no line, no mark and no other number."""
+    def _number(self, scene, look, place, xs, ys, i, text, below, busy):
+        """The number of a marked point (*text*) beside it, where it covers no line, no limit, no mark and no other number."""
         em, (x, y, w, h) = look.em, place["box"]
-        text, px, py = str(first + i + 1), xs[i], ys[i]
+        px, py = xs[i], ys[i]
+        limits = [line[i] for line in self._lines]
         wide, up = look.measure(text, em * 0.92), 1 if below else -1
         near = slice(max(0, i - 3), i + 4)
         ax, ay = xs[near], ys[near]
@@ -432,11 +438,12 @@ class View:
         line_x, line_y = (ax[:-1] + part * np.diff(ax)).ravel(), (ay[:-1] + part * np.diff(ay)).ravel()
         away = em * 0.95 + wide / 2
         for strict in (True, False):
-            for dx, dy in ((0, up * em * 1.35), (away, 0), (-away, 0), (0, -up * em * 1.35), (away, up * em), (-away, up * em), (away, -up * em), (-away, -up * em)):
+            for dx, dy in ((0, up * em * 1.35), (away, 0), (-away, 0), (0, -up * em * 1.35), (away, up * em), (-away, up * em), (away, -up * em), (-away, -up * em),
+                           (0, up * em * 2.4), (-away, up * em * 2.0), (away, up * em * 2.0), (away, -up * em * 2.2), (0, -up * em * 2.6), (away, -up * em * 3.4)):
                 a, b, c, d = px + dx - wide / 2 - 1, py + dy - em * 0.5, px + dx + wide / 2 + 1, py + dy + em * 0.5
                 if a < x or c > x + w or b < y or d > y + h or any(s[0] < c and s[2] > a and s[1] < d and s[3] > b for s in busy[-400:]):
                     continue
-                if strict and ((line_x > a) & (line_x < c) & (line_y > b) & (line_y < d)).any():
+                if strict and (any(b - em * 0.3 < v < d + em * 0.3 for v in limits) or ((line_x > a) & (line_x < c) & (line_y > b) & (line_y < d)).any()):
                     continue
                 scene.text(px + dx, py + dy, text, look.text, em * 0.92, "center")
                 busy.append((a, b, c, d))

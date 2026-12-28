@@ -14,6 +14,7 @@ window, the table and the Office file cannot differ. Rows count from 0 as in Pyt
 """
 from __future__ import annotations
 
+import copy
 import math
 import os
 
@@ -25,11 +26,15 @@ MAX_ROWS = 200_000
 MAX_PICTURES = 2_000
 THUMB = 480                                                      # longest side of a picture that goes to the window
 #: What ``fullseye.show(values, kind="individuals", ...)`` takes; the same words as :func:`plot`.
-OPTIONS = ("value", "names", "subgroup", "lsl", "usl", "target", "sigma", "baseline", "rules", "lam", "width", "k", "h", "bins", "quantity",
+OPTIONS = ("value", "names", "subgroup", "lsl", "usl", "target", "sigma", "baseline", "exclude", "rules", "lam", "width", "k", "h", "bins", "quantity",
            "unit", "images", "image", "regions")
 #: Settings that only some kinds have; with another kind they are refused, not ignored.
 _ONLY = {"rules": ("individuals", "xbar_r"), "lam": ("ewma",), "width": ("ewma",), "k": ("cusum",), "h": ("cusum",), "bins": ("capability",),
          "sigma": ("ewma", "cusum", "individuals", "capability")}
+#: How often a chart of 25 points has a mark although nothing has changed: per cent, for normal values and known limits (simulated).
+FALSE_ALARM = {"limits": 6, "western_electric": 22, "nelson": 26}
+#: The number that the authors gave to each pattern: bit -> number.
+RULE_NUMBERS = {"western_electric": {1: 1, 2: 1, 64: 2, 128: 3, 4: 4}, "nelson": {1: 1, 2: 1, 8: 2, 16: 3, 32: 4, 64: 5, 128: 6, 256: 7, 512: 8}}
 _DEFAULT = {"rules": "limits", "lam": 0.2, "width": 3.0, "k": 0.5, "h": 5.0}
 
 #: Why a point is marked: bit -> word (``fullseye_plot_words``).
@@ -184,6 +189,13 @@ def _base(baseline, count, what):
     return int(baseline)
 
 
+def _used(values, o):
+    """A copy of the points without those that ``exclude`` keeps out of the limits."""
+    values = values.copy()
+    values[list(o["excluded"])] = np.nan
+    return values
+
+
 def _spread(values, what="the values"):
     """Refuse values without any spread: no limit follows from them."""
     x = values[np.isfinite(values)]
@@ -224,10 +236,12 @@ def _few(notes, used, usual, key="few points: %s"):
 def _individuals(values, o, fig):
     _spread(values)
     base = _base(o["baseline"], values.size, "values")
-    if np.isfinite(values[:base]).sum() < 2:
+    used = _used(values, o)
+    if np.isfinite(used[:base]).sum() < 2:
         raise ValueError("plot: the first %d values hold fewer than 2 numbers" % base)
-    ranges, mean_range, sigma = _moving(values, o["sigma"], base)
-    centre = float(np.nanmean(values[:base])) if o["target"] is None else o["target"]
+    _ranges, mean_range, sigma = _moving(used, o["sigma"], base)
+    ranges = np.r_[np.nan, np.abs(np.diff(values))]
+    centre = float(np.nanmean(used[:base])) if o["target"] is None else o["target"]
     low, high, top = centre - 3 * sigma, centre + 3 * sigma, 3.267 * (mean_range if o["sigma"] is None else 1.128 * sigma)
     bits = _beyond(values, low, high) | run_rules(values, centre, sigma, o["rules"])
     of = np.arange(values.size)
@@ -240,7 +254,7 @@ def _individuals(values, o, fig):
                          "sigma": sigma})
     fig["facts"] += [("n", int(np.isfinite(values).sum())), ("centre", centre), ("sigma", sigma), ("LCL", low), ("UCL", high)]
     fig["how"] = ("CL ± 3σ, %s; MR: 3.267 · MRbar (Shewhart; d2 = 1.128, D4 = 3.267 for n = 2)" % _sigma_text(o))
-    _few(fig["notes"], int(np.isfinite(values[:base]).sum()), 20)
+    _few(fig["notes"], int(np.isfinite(used[:base]).sum()), 20)
 
 
 def _xbar_r(values, o, fig):
@@ -256,7 +270,9 @@ def _xbar_r(values, o, fig):
     _spread(values)
     whole = np.isfinite(groups).all(1)
     base = _base(o["baseline"], len(groups), "subgroups")
-    used = groups[:base][whole[:base]]
+    taken = whole.copy()
+    taken[list(o["excluded"])] = False
+    used = groups[:base][taken[:base]]
     if len(used) < 2:
         raise ValueError("plot: fewer than 2 complete subgroups give the limits")
     facts = spc_xbar_r(used)
@@ -289,10 +305,11 @@ def _present(values, o, fig):
     _spread(values)
     here = np.nonzero(np.isfinite(values))[0]
     base = _base(o["baseline"], values.size, "values")
-    first = values[:base][np.isfinite(values[:base])]
+    used = _used(values, o)
+    first = used[:base][np.isfinite(used[:base])]
     if first.size < 2:
         raise ValueError("plot: the first %d values hold fewer than 2 numbers" % base)
-    sigma = _moving(values, o["sigma"], base)[2]
+    sigma = _moving(used, o["sigma"], base)[2]
     centre = float(first.mean()) if o["target"] is None else o["target"]
     if o["target"] is None:
         fig["notes"].append(("target is the mean of these values",))
@@ -455,11 +472,51 @@ def _capability(values, o, fig):
 
 
 def _some(numbers, most=12):
-    numbers = [str(int(n)) for n in numbers]
-    return ", ".join(numbers[:most]) + (" … (%d)" % len(numbers) if len(numbers) > most else "")
+    """"3, 18, 48–60": three and more in a row become a range."""
+    numbers = np.unique(np.asarray(numbers, np.int64))
+    parts = []
+    for run in np.split(numbers, np.nonzero(np.diff(numbers) > 1)[0] + 1):
+        parts += ["%d–%d" % (run[0], run[-1])] if run.size > 2 else [str(n) for n in run.tolist()]
+    return ", ".join(parts[:most]) + (" … (%d)" % numbers.size if len(parts) > most else "")
 
 
 _MAKE = {"individuals": _individuals, "xbar_r": _xbar_r, "ewma": _ewma, "cusum": _cusum, "capability": _capability}
+
+
+def _make(values, o, fig):
+    """Fill *fig*; control charts first settle which points take no part in the limits, and say so."""
+    kind, wish = fig["kind"], o["exclude"]
+    if kind == "capability":
+        if wish is not None:
+            raise ValueError("plot: exclude belongs to the control charts, not to capability")
+        _capability(values, o, fig)
+        return
+    count = values.size // o["subgroup"] if kind == "xbar_r" and o["subgroup"] else values.size
+    marked = isinstance(wish, str)
+    if marked and (wish != "marked" or kind not in ("individuals", "xbar_r")):
+        raise ValueError("plot: exclude is a list of points; \"marked\" goes with individuals and xbar_r, got %r for %s" % (wish, kind))
+    out = set()
+    for one in () if wish is None or marked else wish:
+        if isinstance(one, bool) or not isinstance(one, (int, np.integer)) or not 0 <= one < count:
+            raise ValueError("plot: exclude holds whole numbers from 0 to %d, got %r" % (count - 1, one))
+        out.add(int(one))
+    while True:
+        trial = copy.deepcopy(fig)
+        _MAKE[kind](values, {**o, "excluded": sorted(out)}, trial)
+        beyond = {int(i) for panel in trial["panels"][:1 if kind == "individuals" else 2] for mark in panel["marks"] if "flags" in mark
+                  for i in np.nonzero(mark["flags"] & 3)[0]}     # a large moving range has two points: it does not say which
+        if not marked or beyond <= out:
+            break
+        out |= beyond
+    fig.update(trial, excluded=sorted(out))
+    marked_too = any((mark["flags"][:o["baseline"] or count] & 3).any() for panel in trial["panels"] for mark in panel["marks"] if "flags" in mark)
+    if out:
+        fig["notes"].append(("limits without: %s", _some(np.array(sorted(out)) + 1)))
+    elif marked_too and not (o["sigma"] is not None and o["target"] is not None):
+        fig["notes"].append(("limits with the marked points",))
+    if o["rules"] != "limits" and kind in _ONLY["rules"]:
+        fig["notes"].append(("%s rules: false alarms %s, %s", {"nelson": "Nelson", "western_electric": "Western Electric"}[o["rules"]],
+                             str(FALSE_ALARM[o["rules"]]), str(FALSE_ALARM["limits"])))
 
 
 # --------------------------------------------------------------------------- #
@@ -527,7 +584,15 @@ class Plot:
 
     def as_kind(self, kind):
         """The same values in another chart; what does not belong to that kind is left behind."""
-        keep = {k: v for k, v in self.options.items() if v is not None and (k not in _ONLY or kind in _ONLY[k] and v != _DEFAULT.get(k))}
+        keep = {k: v for k, v in self.options.items() if v is not None and k != "exclude" and (k not in _ONLY or kind in _ONLY[k] and v != _DEFAULT.get(k))}
+        size = self.options["subgroup"] or 1
+        if keep.get("baseline") and "xbar_r" in (kind, self.kind) and kind != self.kind:       # counted in subgroups there, in values here
+            keep["baseline"] = keep["baseline"] // size if kind == "xbar_r" else keep["baseline"] * size
+        if kind == "capability":
+            keep.pop("baseline", None)
+        if self.fig.get("excluded") and kind != "capability":
+            rows = [r for i in self.fig["excluded"] for r in (range(i * size, (i + 1) * size) if self.kind == "xbar_r" else (i,))]
+            keep["exclude"] = sorted({r // size for r in rows}) if kind == "xbar_r" else rows
         other = plot(self.values, kind, title=self.title, quantity=self.quantity, unit=self.unit, names=self.options_names, **keep)
         other.pictures = self.pictures
         return other
@@ -595,8 +660,8 @@ class Plot:
         return _write(path, data, ending)
 
 
-def plot(data, kind=None, *, value=None, names=None, subgroup=None, lsl=None, usl=None, target=None, sigma=None, baseline=None, rules=None, lam=None,
-         width=None, k=None, h=None, bins=None, title="", quantity="", unit="", images=None, image=None, regions=None):
+def plot(data, kind=None, *, value=None, names=None, subgroup=None, lsl=None, usl=None, target=None, sigma=None, baseline=None, exclude=None, rules=None,
+         lam=None, width=None, k=None, h=None, bins=None, title="", quantity="", unit="", images=None, image=None, regions=None):
     """Compute a chart of measured values.
 
     Parameters
@@ -612,6 +677,9 @@ def plot(data, kind=None, *, value=None, names=None, subgroup=None, lsl=None, us
     target : the wanted value; the centre line of a control chart instead of the mean.
     sigma : the known standard deviation. Without it the mean moving range over 1.128 is used (``capability``: see ``spc.spc_capability``).
     baseline : only so many of the first points (subgroups) give the limits; the others are judged by them.
+    exclude : points (subgroups for xbar_r) that take no part in the limits, as ``row`` of ``outside``: ``[17, 43]``. They stay in the chart and
+        are judged. ``"marked"`` leaves out all beyond the limits and repeats that until no new one appears (individuals, xbar_r). Leave out
+        only points whose cause is known: else the limits become too narrow.
     rules : ``"limits"``, ``"western_electric"`` or ``"nelson"``: patterns inside the limits are marked, too (individuals, xbar_r).
     lam, width : weight of the newest value (0.2) and the distance of the limits in sigma (3), for ``ewma``.
     k, h : slack (0.5) and decision limit (5) in sigma, for ``cusum``.
@@ -629,7 +697,7 @@ def plot(data, kind=None, *, value=None, names=None, subgroup=None, lsl=None, us
     word = str(kind).strip().lower().replace("-", "_") if kind is not None else "xbar_r" if size is not None and size > 1 else "individuals"
     if word not in KINDS:
         raise ValueError("plot: the kind is one of %s, not %r" % (", ".join(KINDS), kind))
-    o = {"subgroup": size, "baseline": baseline, "rules": rules, "lam": lam, "width": width, "k": k, "h": h, "bins": bins,
+    o = {"subgroup": size, "baseline": baseline, "exclude": exclude, "rules": rules, "lam": lam, "width": width, "k": k, "h": h, "bins": bins,
          "lsl": _limit(lsl, "lsl"), "usl": _limit(usl, "usl"), "target": _limit(target, "target"), "sigma": _limit(sigma, "sigma", True)}
     for key, kinds in _ONLY.items():
         if o[key] is not None and word not in kinds:
@@ -642,7 +710,8 @@ def plot(data, kind=None, *, value=None, names=None, subgroup=None, lsl=None, us
         fig["notes"].append(("missing values: %s", _some(missing + 1)))
     if word != "capability" and (lsl is not None or usl is not None):
         fig["notes"].append(("limits of the specification are not drawn here",))
-    _MAKE[word](values, {**o, **{key: v for key, v in _DEFAULT.items() if o[key] is None}}, fig)
+    _make(values, {**o, **{key: v for key, v in _DEFAULT.items() if o[key] is None}}, fig)
+    o["exclude"] = exclude if exclude is None or exclude == "marked" else list(fig["excluded"])
     if names is not None:
         if len(names) not in (values.size, fig["count"]) or word == "capability" and len(names) != values.size:
             raise ValueError("plot: %d names for %d points" % (len(names), fig["count"]))

@@ -72,7 +72,7 @@ def _book(sheets, charts=()):
         frames, links = [], []
         for i, chart in enumerate(mine):
             number += 1
-            left, top, wide, high = len(columns) + 1, 1 + sum(17 if len(mine) > 1 else 24 for _ in mine[:i]), 12, 16 if len(mine) > 1 else 23
+            left, top, wide, high = len(columns) - 1, 1 + sum(17 if len(mine) > 1 else 24 for _ in mine[:i]), 12, 16 if len(mine) > 1 else 23
             frames.append('<xdr:twoCellAnchor><xdr:from><xdr:col>%d</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>%d</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>%d'
                           '</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>%d</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to><xdr:graphicFrame macro=""><xdr:nvGraphicFramePr>'
                           '<xdr:cNvPr id="%d" name="Chart %d"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm>%s'
@@ -293,7 +293,8 @@ def _sentences(plot, lang):
     from fullseye_plot_draw import View
     from fullseye_view_chart_model import Look
     look = Look(False, lang)
-    return [t.replace("◆", "") for t, _colour in View(plot)._sentences(look)]
+    from fullseye_plot_words import word
+    return [word("office is fixed", lang)] + [t.replace("◆", "") for t, _colour in View(plot)._sentences(look)]
 
 
 def _facts(plot, lang):
@@ -322,7 +323,7 @@ def write(path, plots, lang="en"):
     if ending == ".xlsx":
         sheets, charts = [], []
         for i, (plot, table, make) in enumerate(made, 1):
-            sheets.append((table.name, table.columns))
+            sheets.append((table.name, table.columns + [(_sentences(plot, lang)[0], [])]))         # stands above the chart
             charts.append(make(False))
             names, values = _facts(plot, lang)
             notes = _sentences(plot, lang)
