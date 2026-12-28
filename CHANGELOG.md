@@ -167,7 +167,7 @@ Limits:
 - Shared noise is found only where most readings are there (over 60 % of a 5 x 5 window).
 - An image shifted by 1, 2 or 3 pixels against the depth, with `align_px=1`: 0.1, 0.4 and 1.0 % beyond 3 uncertainties (without a mark at most 0.2 %). With `align_px` 2 and 3 for the last two: 0.2 and 0.45 %.
 - Real depth images with readings hidden on purpose: 0 to 0.3 % beyond 3 uncertainties. In the cluttered Kinect images of LM-O the uncertainty is larger than needed (95 % within 1). Lengths of a part measured over 10 % of the readings were short or long by 3 to 4 mm of 55 and 8 to 25 mm of 200.
-- On an Intel Core Ultra 7 270K Plus, a synthetic 1280 x 1024 sloped plane with random holes took 5.8 s at 12 % missing
+- On a 24-core desktop computer, a synthetic 1280 x 1024 sloped plane with random holes took 5.8 s at 12 % missing
   without a guide and 133 s at 95 % missing with a textured guide.
 
 ### New: labels on cans, bottles and cups opened flat from a photo
