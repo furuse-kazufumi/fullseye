@@ -626,6 +626,8 @@ def _p_grooves(S, ctx, rng, p):
         jrr, jcc, jrc = float(np.mean(gr * gr)), float(np.mean(gc * gc)), float(np.mean(gr * gc))
         grad_dir = 0.5 * math.atan2(2 * jrc, jcc - jrr)               # gradient angle, rows down
         groove_dir = math.degrees(-(grad_dir + 0.5 * math.pi)) % 180.0  # CCW
+        if not g.max() > 0:
+            groove_dir = float("nan")                                # nothing was cut: there is no direction to read
         drawn = math.degrees(0.5 * math.atan2(np.mean(np.sin(2 * ang)), np.mean(np.cos(2 * ang)))) % 180.0
         S["checks"].append({"part": op, "quantity": "direction_deg", "formula": drawn, "measured": groove_dir,
                             "count": n, "measured_on": "surface after the step"})

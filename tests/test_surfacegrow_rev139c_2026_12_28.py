@@ -140,3 +140,12 @@ def test_the_length_in_the_image_is_the_line_cut_at_the_edges(kind, angle, lengt
             lo, hi = max(lo, a), min(hi, b)
     d = G.grow_surface([step], shape, um, 3)["defects"][0]
     assert d["length_in_image_um"] == pytest.approx((hi - lo) * um, rel=1e-10)
+
+
+def test_no_grooves_no_direction():
+    g = {"part": "grooves", "angle_deg": 0.0, "spread_deg": 0.0}
+    for base in ([], [{"part": "waviness"}]):
+        c = G.grow_surface(base + [dict(g, depth_um=0.0)], (64, 64), 2.0, 1)["checks"][-1]
+        assert math.isnan(c["measured"])
+    c = G.grow_surface([g], (64, 64), 2.0, 1)["checks"][-1]
+    assert abs((c["measured"] + 90) % 180 - 90) < 1.0
