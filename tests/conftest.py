@@ -452,7 +452,12 @@ def _cleanup_studio_windows(request, _fresh_studio_settings_per_test):
 
     shared = set(studio_windows())
     yield
-    for w in studio_windows():
+    windows = studio_windows()
+    if windows:
+        import shiboken6
+    for w in windows:
+        if not shiboken6.isValid(w):
+            continue
         if w in shared:
             if not w.quiesce(timeout_ms=5000):
                 pytest.fail(f"{request.node.nodeid} left a run worker active in a shared Studio window", pytrace=False)
@@ -462,7 +467,8 @@ def _cleanup_studio_windows(request, _fresh_studio_settings_per_test):
             if not w.close():
                 pytest.fail(f"{request.node.nodeid} could not close its Studio window", pytrace=False)
         from PySide6 import QtCore
-        QtCore.QCoreApplication.sendPostedEvents(w, QtCore.QEvent.DeferredDelete)
+        if shiboken6.isValid(w):                       # closing may already have deleted it / 閉じた時に消えている事がある
+            QtCore.QCoreApplication.sendPostedEvents(w, QtCore.QEvent.DeferredDelete)
 
 
 # --------------------------------------------------------------------------- #
