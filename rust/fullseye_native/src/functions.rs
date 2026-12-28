@@ -382,6 +382,26 @@ fn line_edges(
     })
 }
 
+/// Metrology's interior fast path with the fitted-position half-width.
+#[pyfunction]
+fn line_edges_window(
+    py: Python<'_>,
+    image: PyReadonlyArray2<'_, f64>,
+    lines: PyReadonlyArray2<'_, f64>,
+    half: f64,
+    weights: PyReadonlyArray1<'_, f64>,
+    out: PyReadwriteArray2<'_, f64>,
+) -> PyResult<()> {
+    let mut out = out;
+    let size = (image.shape()[0], image.shape()[1]);
+    let search = edges::Search {
+        half: half.ceil() as usize,
+        weights: weights.rows()?,
+    };
+    let (image, lines, out) = (image.rows()?, lines.rows()?, out.rows_mut()?);
+    run(py, move |go_on| edges::find_in_window(image, size, lines, &search, out, go_on, half))
+}
+
 macro_rules! by_type {
     ($array:expr, $error:expr, [$($kind:ty),*], $values:ident => $work:expr) => {
         $(if let Ok(array) = $array.cast::<PyArray1<$kind>>() {
@@ -490,6 +510,7 @@ pub fn register(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(label_shapes, m)?)?;
     m.add_function(wrap_pyfunction!(run_shapes, m)?)?;
     m.add_function(wrap_pyfunction!(line_edges, m)?)?;
+    m.add_function(wrap_pyfunction!(line_edges_window, m)?)?;
     m.add_function(wrap_pyfunction!(stretch_bytes, m)?)?;
     m.add_function(wrap_pyfunction!(paint_labels, m)?)?;
     m.add_function(wrap_pyfunction!(picture, m)?)?;
