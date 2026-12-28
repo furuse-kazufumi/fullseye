@@ -10,6 +10,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ### Changed defaults
 
 - Shape search reports the transformed reference point after `set_shape_model_origin`. The result can have fractional row and column coordinates.
+- Point projection and plane back-projection apply nonzero `skew` from calibration tables, including tables restored from JSON.
 
 ## 1.3.8 — 2026-12-29
 
