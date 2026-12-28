@@ -473,10 +473,9 @@ def exhaustive_match(template, image) -> dict:
 #   registration in the Fourier domain" の FFT 版 masked NCC)。重なりが足りない位置は
 #   NaN(=調べていない)にして、得点 0(=似ていない)と区別する。
 
-#: 窓(または重なったテンプレート部分)の分散が、全体を単位分散に正規化したうえで
-#: ``_MASKED_FLAT_REL × 画素数`` 以下なら「平坦」とみなし得点 0。FFT の丸め誤差
-#: (1e-16 × 画素数)より十分大きく、局所の標準偏差が全体の 1e-5 未満の窓だけが掛かる。
-_MASKED_FLAT_REL = 1e-10
+#: FFT の全体尺度では局所分散が小さい場合に直接計算へ切り替える。
+#: Recompute locally when the variance is small at the scale of the FFT.
+_MASKED_RECHECK_REL = 1e-8
 
 
 def _validate_min_overlap(min_overlap):
@@ -515,19 +514,28 @@ class _MaskedNCC:
             raise FsValueError(f"image must be a 2-D array, got shape {img.shape}")
         h, w = int(tshape[0]), int(tshape[1])
         valid = np.isfinite(img)
+        self.image = img
+        self.valid = valid
+        self._variable_windows = None
+        self._variable_bounds = None
+        self._sample_windows = None
+        self._window_moments = {}
         self.nonfinite = int(valid.size - np.count_nonzero(valid))
-        vals = img[valid]
+        vals = img[valid] if self.nonfinite else img.ravel()
         if vals.size:
             mu = float(vals.mean())
             sd = float(np.sqrt(np.mean((vals - mu) ** 2)))
         else:
             mu, sd = 0.0, 0.0
-        x = np.where(valid, img - mu, 0.0)
+        x = img - mu
+        if self.nonfinite:
+            x[~valid] = 0.0
         if sd > 0.0 and np.isfinite(sd):
-            x = x / sd                                   # 全体を単位分散へ(ゲイン不変)
+            x /= sd                                      # 全体を単位分散へ(ゲイン不変)
         self.shape = img.shape
         self.tshape = (h, w)
         pads = ((h // 2, h - 1 - h // 2), (w // 2, w - 1 - w // 2))
+        self.pads = pads
         mp = np.pad(valid.astype(np.float64), pads)
         xp = np.pad(x, pads)
         self.fshape = (sfft.next_fast_len(mp.shape[0] + h - 1, real=True),
@@ -543,8 +551,97 @@ class _MaskedNCC:
     def _inv(self, Fa, G):
         h, w = self.tshape
         H, W = self.shape
-        full = self._sfft.irfft2(Fa * G, self.fshape)
+        full = self._sfft.irfft2(Fa * G, self.fshape, overwrite_x=True)
         return full[h - 1:h - 1 + H, w - 1:w - 1 + W]
+
+    def _image_moments(self, support):
+        """同じマスクの窓統計を再利用する / Reuse window moments for identical support masks."""
+        key = support.tobytes()
+        cached = self._window_moments.get(key)
+        if cached is not None:
+            return cached
+        kernel = self._spec(support.astype(np.float64))
+        n = np.rint(self._inv(self.Fm, kernel))
+        nn = np.maximum(n, 1.0)
+        total = self._inv(self.Fx, kernel)
+        var = self._inv(self.Fxx, kernel) - total * total / nn
+        result = n, nn, total, var
+        # 回転探索や欠測の再探索用。大きな画像ではメモリを増やさない。
+        # Bound memory for rotation searches and overlap rescans.
+        if n.size <= 2**18 and len(self._window_moments) < 4:
+            self._window_moments[key] = result
+        return result
+
+    def _score_low_variance(self, out, candidates, template, mask):
+        """局所で直接中心化して Pearson 相関を測り直す / Recheck using locally centred samples."""
+        h, w = self.tshape
+        if np.count_nonzero(candidates) * h * w > 4 * candidates.size:
+            if self._variable_bounds is None:
+                # 長方形内の隣接差が全てゼロならどのマスクでも平坦。
+                # Without an unequal neighbour in the box, every subset is flat.
+                # An outgoing edge at the box boundary can only add a recheck.
+                changes = np.zeros(self.shape, dtype=bool)
+                changes[:-1] = self.image[:-1] != self.image[1:]
+                changes[:, :-1] |= self.image[:, :-1] != self.image[:, 1:]
+                yr = np.flatnonzero(changes.any(axis=1))
+                xr = np.flatnonzero(changes.any(axis=0))
+                if yr.size:
+                    y0 = max(0, yr[0] - self.pads[0][1])
+                    y1 = min(self.shape[0], yr[-1] + self.pads[0][0] + 1)
+                    x0 = max(0, xr[0] - self.pads[1][1])
+                    x1 = min(self.shape[1], xr[-1] + self.pads[1][0] + 1)
+                else:
+                    y0 = y1 = x0 = x1 = 0
+                self._variable_bounds = (slice(y0, y1), slice(x0, x1))
+                if (y1 - y0) * (x1 - x0) > candidates.size // 4:
+                    from scipy import ndimage
+
+                    self._variable_windows = ndimage.maximum_filter(
+                        changes, self.tshape, mode="constant", cval=0,
+                    )[self._variable_bounds]
+            local = candidates[self._variable_bounds]
+            if self._variable_windows is not None:
+                local &= self._variable_windows
+            rows, cols = np.nonzero(local)
+            rows += self._variable_bounds[0].start
+            cols += self._variable_bounds[1].start
+        else:
+            rows, cols = np.nonzero(candidates)
+        if not len(rows):
+            return
+        if self._sample_windows is None:
+            padded = np.pad(self.image, self.pads, constant_values=np.nan)
+            self._sample_windows = sliding_window_view(padded, (h, w))
+        template = template.ravel()
+        mask = mask.ravel()
+        block_size = max(1, 2**18 // (h * w))
+        for start in range(0, len(rows), block_size):
+            r, c = rows[start:start + block_size], cols[start:start + block_size]
+            samples = self._sample_windows[r, c].reshape(len(r), -1)
+            valid = np.isfinite(samples) & mask
+            first = valid.argmax(axis=1)
+            anchor = samples[np.arange(len(r)), first]
+            varies = np.any((samples != anchor[:, None]) & valid, axis=1)
+            if not varies.any():
+                continue
+            r, c = r[varies], c[varies]
+            samples, valid = samples[varies], valid[varies]
+            anchor, first = anchor[varies], first[varies]
+            count = valid.sum(axis=1, keepdims=True)
+            centered = []
+            for values, reference in ((samples, anchor), (template, template[first])):
+                diff = np.subtract(values, reference[:, None], where=valid,
+                                   out=np.zeros_like(samples))
+                scale = np.max(np.abs(diff), axis=1, keepdims=True)
+                np.divide(diff, scale, where=scale != 0, out=diff)
+                centered.append(np.where(valid, diff - diff.sum(axis=1, keepdims=True) / count, 0.0))
+            i0, t0 = centered
+            norm = np.linalg.norm(i0, axis=1) * np.linalg.norm(t0, axis=1)
+            values = np.divide((i0 * t0).sum(axis=1), norm,
+                               out=np.zeros(len(r)), where=norm != 0)
+            values[np.abs(values - 1) <= 8 * np.finfo(float).eps] = 1.0
+            values[np.abs(values + 1) <= 8 * np.finfo(float).eps] = -1.0
+            out[r, c] = values
 
     def score(self, template, template_mask=None, min_overlap=0.75):
         """Return ``(score_map, overlap_fraction_map)``; score NaN where overlap < min_overlap."""
@@ -563,26 +660,32 @@ class _MaskedNCC:
         tsd = float(np.sqrt(np.mean((tv - tmu) ** 2)))
         t = np.where(Mt, T - tmu, 0.0)
         if tsd > 0.0 and np.isfinite(tsd):
-            t = t / tsd
-        mt = Mt.astype(np.float64)
-        Gm, Gt, Gtt = self._spec(mt), self._spec(t), self._spec(t * t)
-        n = np.rint(self._inv(self.Fm, Gm))             # 重なった画素数(整数)
-        s_i = self._inv(self.Fx, Gm)
-        s_ii = self._inv(self.Fxx, Gm)
+            t /= tsd
+        Gt, Gtt = self._spec(t), self._spec(t * t)
+        n, nn, s_i, v_i = self._image_moments(Mt)
         s_t = self._inv(self.Fm, Gt)
         s_tt = self._inv(self.Fm, Gtt)
         s_it = self._inv(self.Fx, Gt)
         frac = n / float(total)
-        nn = np.maximum(n, 1.0)
-        num = s_it - s_i * s_t / nn
-        v_i = s_ii - s_i * s_i / nn
         v_t = s_tt - s_t * s_t / nn
-        floor = _MASKED_FLAT_REL * nn
+        floor = _MASKED_RECHECK_REL * nn
         ok = (n >= 2.0) & (v_i > floor) & (v_t > floor)
         out = np.zeros((H, W))
-        out[ok] = num[ok] / np.sqrt(v_i[ok] * v_t[ok])
+        if np.count_nonzero(ok) < ok.size // 4:
+            # 平坦な背景では計算する窓を絞る / On a flat background evaluate only variable windows.
+            num = s_it[ok] - s_i[ok] * s_t[ok] / nn[ok]
+            out[ok] = num / np.sqrt(v_i[ok] * v_t[ok])
+        else:
+            num = s_it - s_i * s_t / nn
+            denom = np.multiply(v_i, v_t)
+            np.sqrt(denom, out=denom, where=ok)
+            np.divide(num, denom, out=out, where=ok)
+        searched = (frac >= min_overlap - 1e-12) & (n >= 2.0)
+        recheck = searched & ~ok
+        if recheck.any() and np.min(tv) != np.max(tv):
+            self._score_low_variance(out, recheck, T, Mt)
         np.clip(out, -1.0, 1.0, out=out)
-        out[(frac < min_overlap - 1e-12) | (n < 2.0)] = np.nan
+        out[~searched] = np.nan
         return out, frac
 
 
