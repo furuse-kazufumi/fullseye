@@ -14,6 +14,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `measure_pos`, `measure_pairs`, and `fuzzy_measure_pairing` measure the full contrast of gradient peaks with a plateau, including unsmoothed step edges with `sigma=0`.
 - Planar distances, angles, projections and intersections use signed coordinate differences, including for unsigned and narrow NumPy scalars.
 - Plane, sphere, and line RANSAC refresh their inlier masks, counts, and fractions after the final refit.
+- `fit_rectangle2_lsq` reports the returned rectangle's boundary RMS and Tukey inlier fraction.
 
 ## 1.3.8 — 2026-12-29
 

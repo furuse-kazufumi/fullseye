@@ -417,6 +417,12 @@ def _rectangle_rms(pts, centre, long_axis, a_half, b_half) -> float:
     return float(np.sqrt(np.mean(sdf ** 2)))
 
 
+def _rectangle_boundary_rms(qu, qv):
+    """境界までの距離の RMS / RMS distance to the rectangular boundary."""
+    sdf = np.hypot(np.maximum(qu, 0.0), np.maximum(qv, 0.0)) + np.minimum(np.maximum(qu, qv), 0.0)
+    return float(np.sqrt(np.mean(sdf ** 2)))
+
+
 def fit_rectangle2(points) -> dict:
     """Minimum-area oriented bounding rectangle of (row, col) points, via rotating
     calipers on the convex hull (an optimal min-area rectangle has one side
@@ -477,6 +483,34 @@ def fit_rectangle2(points) -> dict:
             "angle_deg": float(ang), "rms": _rectangle_rms(pts, centre, long_axis, a_half, b_half)}
 
 
+def _rectangle_lsq_state(pts, c, th, half, tc, span):
+    """矩形の割当と重み / Compute side assignments, residuals and Tukey weights."""
+    u = np.array([np.cos(th), np.sin(th)])
+    v = np.array([-u[1], u[0]])
+    rel = pts - c
+    qu, qv = rel @ u, rel @ v
+    # A side segment decides assignment. / 各点を近い辺の線分に割り当てる。
+    du, dv = np.abs(qu) - half[0], np.abs(qv) - half[1]
+    on_u = np.abs(du) + np.maximum(dv, 0.0) <= np.abs(dv) + np.maximum(du, 0.0)
+    s_k = np.where(np.where(on_u, qu, qv) < 0.0, -1.0, 1.0)
+    n = np.where(on_u[:, None], u, v) * s_k[:, None]
+    r = np.einsum("ij,ij->i", n, rel) - np.where(on_u, half[0], half[1])
+    # 有限な残差の中央値を作業配列で求める / Partition one scratch array for both medians.
+    middle = len(r) // 2
+    lower = (len(r) - 1) // 2
+    work = r.copy()
+    work.partition((lower, middle))
+    med = work[middle] if lower == middle else (work[lower] + work[middle]) * 0.5
+    np.subtract(r, med, out=work)
+    np.abs(work, out=work)
+    work.partition((lower, middle))
+    mad = work[middle] if lower == middle else (work[lower] + work[middle]) * 0.5
+    sc = max(1.4826 * mad, 1e-9 * span)
+    z = r / (tc * sc)
+    w = np.where(np.abs(z) < 1.0, (1.0 - z * z) ** 2, 0.0)
+    return rel, on_u, n, r, w, du, dv
+
+
 def fit_rectangle2_lsq(points, max_iter: int = 50, tukey_c: float = 4.685, *, init=None) -> dict:
     """Robust least-squares rectangle fitted to outline points (row, col).
 
@@ -502,7 +536,7 @@ def fit_rectangle2_lsq(points, max_iter: int = 50, tukey_c: float = 4.685, *, in
     Returns the keys of :func:`fit_rectangle2` (``cy, cx, l1 >= l2,
     angle_deg`` in ``(-90, 90]`` clockwise on screen, ``rms`` = RMS distance of
     the inlier points to their side) plus ``inlier_fraction`` (Tukey weight > 0)
-    and ``iterations``.
+    and ``iterations``. 残差と内点は最終矩形で評価 / Statistics describe the returned fit.
 
     Limits: the min-area start must put most points on the right side — a
     dense cluster of outliers (not isolated stray points) survives the start
@@ -535,52 +569,41 @@ def fit_rectangle2_lsq(points, max_iter: int = 50, tukey_c: float = 4.685, *, in
     c = np.array([init["cx"], init["cy"]], np.float64)
     th = float(np.radians(init["angle_deg"]))
     half = np.array([init["l1"], init["l2"]], np.float64)
-    it = 0
-    w = np.ones(len(pts))
-    r = np.zeros(len(pts))
     for it in range(1, int(max_iter) + 1):
-        u = np.array([np.cos(th), np.sin(th)])
-        v = np.array([-np.sin(th), np.cos(th)])
-        rel = pts - c
-        qu, qv = rel @ u, rel @ v
-        # distance to each side *segment* (not the infinite line) decides the side
-        du = np.abs(np.abs(qu) - half[0]) + np.maximum(np.abs(qv) - half[1], 0.0)
-        dv = np.abs(np.abs(qv) - half[1]) + np.maximum(np.abs(qu) - half[0], 0.0)
-        on_u = du <= dv                                    # a side normal to u (length 2*l2)
-        s_k = np.where(on_u, np.sign(qu), np.sign(qv))
-        s_k[s_k == 0] = 1.0
-        n = np.where(on_u[:, None], s_k[:, None] * u, s_k[:, None] * v)
-        dn = np.where(on_u[:, None], s_k[:, None] * v, -s_k[:, None] * u)   # d n / d theta
-        r = np.einsum("ij,ij->i", n, rel) - np.where(on_u, half[0], half[1])
-        mad = float(np.median(np.abs(r - np.median(r))))
-        sc = max(1.4826 * mad, 1e-9 * span)
-        z = r / (tc * sc)
-        w = np.where(np.abs(z) < 1.0, (1.0 - z * z) ** 2, 0.0)
-        J = np.zeros((len(pts), 5))
+        rel, on_u, n, r, w, _, _ = _rectangle_lsq_state(pts, c, th, half, tc, span)
+        J = np.empty((len(pts), 5))
         J[:, 0:2] = -n
-        J[:, 2] = np.einsum("ij,ij->i", dn, rel)
+        # 法線の角度微分は 90 度回転 / The angular derivative is the normal rotated by a quarter turn.
+        J[:, 2] = -n[:, 1] * rel[:, 0] + n[:, 0] * rel[:, 1]
         J[:, 3] = np.where(on_u, -1.0, 0.0)
         J[:, 4] = np.where(on_u, 0.0, -1.0)
         sw = np.sqrt(w)
         free = np.ones(5, bool)
-        free[3] = bool(np.any(w[on_u] > 0))
-        free[4] = bool(np.any(w[~on_u] > 0))
-        sol, *_ = np.linalg.lstsq(J[:, free] * sw[:, None], -r * sw, rcond=None)
-        delta = np.zeros(5)
-        delta[free] = sol
+        free[3] = bool(w[on_u].any())
+        free[4] = bool(w[~on_u].any())
+        if free[3] and free[4]:
+            # Fortran 順序は既存の列選択と同じ / Match the column layout of the subset solve.
+            weighted = np.empty(J.shape, order="F")
+            np.multiply(J, sw[:, None], out=weighted)
+            delta, *_ = np.linalg.lstsq(weighted, -r * sw, rcond=None)
+        else:
+            sol, *_ = np.linalg.lstsq(J[:, free] * sw[:, None], -r * sw, rcond=None)
+            delta = np.zeros(5)
+            delta[free] = sol
         c = c + delta[0:2]
         th = th + float(delta[2])
         half = half + delta[3:5]
         if np.all(np.abs(delta[[0, 1, 3, 4]]) <= 1e-12 * span) and abs(delta[2]) <= 1e-12:
             break
     half = np.abs(half)
+    _, _, _, _, w, du, dv = _rectangle_lsq_state(pts, c, th, half, tc, span)
     long_u = np.array([np.cos(th), np.sin(th)])
     if half[1] > half[0]:
         half = half[::-1]
         long_u = np.array([-long_u[1], long_u[0]])
     ang = _half_turn_angle(np.degrees(np.arctan2(long_u[1], long_u[0])))
     inl = w > 0
-    rms = float(np.sqrt(np.mean(r[inl] ** 2))) if inl.any() else float("nan")
+    rms = _rectangle_boundary_rms(du[inl], dv[inl]) if inl.any() else float("nan")
     return {"cy": float(c[1]), "cx": float(c[0]), "l1": float(half[0]), "l2": float(half[1]),
             "angle_deg": float(ang), "rms": rms,
             "inlier_fraction": float(inl.mean()), "iterations": int(it)}
