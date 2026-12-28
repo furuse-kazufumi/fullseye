@@ -119,8 +119,8 @@ def slow_rules(z):
         if w is not None and all((b - a) * (c - b) < 0 for a, b, c in zip(w, w[1:], w[2:])):
             found.add(32)
         for need, n, far, bit in ((2, 3, 2, 64), (4, 5, 1, 128)):
-            w = z[max(0, i - n + 1):i + 1]
-            if any(side * z[i] > far and sum(side * v > far for v in w) >= need for side in (1, -1)):
+            w = last(n)
+            if w is not None and any(side * z[i] > far and sum(side * v > far for v in w) >= need for side in (1, -1)):
                 found.add(bit)
         w = last(15)
         if w is not None and all(abs(v) < 1 for v in w):

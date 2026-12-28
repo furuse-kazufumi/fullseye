@@ -24,12 +24,13 @@ MAX_SERIES, MAX_ROWS = 12, 400
 # what was given
 # --------------------------------------------------------------------------- #
 def _text(v):
-    return " ".join(str(v).split())[:60]
+    return " ".join(str(v).split())     # whole: cut names would join two series
 
 
 def _table(data, value, names, series, kind):
     """``(rows x columns, names of the rows, names of the columns)``"""
     from fullseye_plot import _columns, _numbers, _numeric
+    from fullseye_plot_groups import _as_written
     if isinstance(data, dict) and data and all(np.ndim(v) == 0 for v in data.values()) and names is None:
         return _numbers(list(data.values()))[:, None], [_text(k) for k in data], [""]        # {"January": 12, ...}
     table = _columns(data)
@@ -49,7 +50,7 @@ def _table(data, value, names, series, kind):
             raise ValueError("plot: the columns have different lengths")
         if series is not None:
             raise ValueError("plot: the columns of a table have their names; series= goes with plain numbers")
-        names = [_text(v) if v is not None else "" for v in np.asarray(table[found], dtype=object).tolist()] if found is not None else names
+        names = [_text(v) if v is not None else "" for v in np.asarray(_as_written(table[found]), dtype=object).tolist()] if found is not None else names
         values, series = np.stack(parts, 1), [_text(k) for k in wanted]
     else:
         if value is not None or isinstance(names, str):
@@ -245,6 +246,7 @@ def _grid(values, names, series, kind, o, fig):
 
 def _bubble(data, o, fig):
     from fullseye_plot import _columns, _numbers
+    from fullseye_plot_groups import _as_written
     table = _columns(data)
     x, y, by, names = o["x"], o["y"], o["by"], o["names"]
     if table is not None:
@@ -253,7 +255,7 @@ def _bubble(data, o, fig):
                 raise ValueError("plot: bubble needs x=, y= and value= (the size), columns of the table; it has %s, not %r" % (", ".join(table), key))
         fig["axes"] = (x, y, o["value"])
         x, y, size = (table[k] for k in (x, y, o["value"]))
-        by, names = (None if k is None else list(table[k]) for k in (by, names))
+        by, names = (None if k is None else list(_as_written(table[k])) for k in (by, names))
     else:
         size = _numbers(data)
         if size.ndim == 2 and size.shape[1] == 3 and x is None and y is None:

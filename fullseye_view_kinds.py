@@ -42,6 +42,9 @@ ALIASES = {"image": "picture", "feature": "features", "regions": "features", "fi
            **dict.fromkeys(("individuals", "xbar_r", "ewma", "cusum", "capability", "box", "errorbar", "pareto", "bar", "area", "radar", "pie", "treemap", "waterfall", "combo", "bubble", "heatmap", "contour"), "plot")}
 
 
+_MISSING = object()
+
+
 def options_of(name):
     """The names of the options that the kind *name* takes."""
     known = getattr(__import__(KINDS[name].data), "OPTIONS", ())
@@ -59,15 +62,20 @@ def _wrong(name, option):
 
 def _own(name, options):
     """Is one of the *options* known to the kind *name* alone?"""
-    others = {o for other in KINDS if other != name for o in options_of(other)}
+    # "plot" is shown only when it is asked for (or for a finished Plot): its many words take nothing away from the others
+    others = {o for other in KINDS if other not in (name, "plot") for o in options_of(other)}
     return any(o in options_of(name) and o not in others for o in options)
 
 
-def pack(value, /, kind=None, *, sort=None, labels=False, append=False, title="", **options):
+def pack(value=_MISSING, /, kind=None, *, sort=None, labels=False, append=False, title="", **options):
     """The item for *value*, or ``None`` when no kind can show it. ``ValueError`` names an unknown kind or option.
 
     Without *kind* the kinds are asked in turn. A kind that does not know one of the *options* is left out: ``where="area > 200"``
     alone already says that a table of features is meant."""
+    if value is _MISSING:                                        # pack(value=picture); beside a value it is an option of a chart
+        if "value" not in options:
+            raise TypeError("pack() needs a value")
+        value = options.pop("value")
     options = {key: v for key, v in options.items() if v is not None}
     if kind is None and not isinstance(labels, (bool, int)) and labels is not None:      # labels="3,7": these regions of the table of features
         kind = "features"

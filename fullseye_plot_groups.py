@@ -22,11 +22,16 @@ def _labels(column, what):
     """``(number of the group of each row (-1: missing), names)`` in the order of their first appearance."""
     names, of = {}, []
     for one in column.tolist() if isinstance(column, np.ndarray) else list(column):
-        text = "" if one is None or isinstance(one, float) and math.isnan(one) else " ".join(str(one).split())[:60]
+        text = "" if one is None or isinstance(one, float) and math.isnan(one) else " ".join(str(one).split())     # whole: cut names would join two groups
         of.append(names.setdefault(text, len(names)) if text else -1)
     if not names:
         raise ValueError("plot: %s names no group" % what)
     return np.array(of, np.int64), list(names)
+
+
+def _as_written(column):
+    """The cells of a column of a file as text: "1", "1.0" and "+1" are three names."""
+    return getattr(column, "texts", None) or column
 
 
 def given(data, value, by, names, kind):
@@ -44,13 +49,16 @@ def given(data, value, by, names, kind):
             parts = [np.atleast_1d(_numbers(c, "column %r" % k)) for k, c in table.items()]
         except ValueError as exc:
             raise ValueError("%s (for a table with one column of values and one of groups pass value= and by=)" % exc) from None
-        return np.concatenate([p.ravel() for p in parts]), np.repeat(np.arange(len(parts)), [p.size for p in parts]), list(table), ""
+        known = [" ".join(k.split()) or str(i) for i, k in enumerate(table, 1)]
+        if len(set(known)) != len(known):
+            raise ValueError("plot: two groups have the same name (spaces do not count)")
+        return np.concatenate([p.ravel() for p in parts]), np.repeat(np.arange(len(parts)), [p.size for p in parts]), known, ""
     title = ""
     if table is not None:
         for key in (value, by) if not pareto or value is not None else (by,):
             if not isinstance(key, str) or key not in table:
                 raise ValueError("plot: value= and by= name columns of the table; it has %s, not %r" % (", ".join(table), key))
-        of, found = _labels(table[by], "column %r" % by)
+        of, found = _labels(_as_written(table[by]), "column %r" % by)
         if value is None:
             return np.ones(of.size), of, found, ""
         return _numbers(table[value], "column %r" % value), of, found, str(value)
@@ -86,9 +94,9 @@ def given(data, value, by, names, kind):
         raise ValueError("plot: by= goes with a plain row of values; here every row is a group already, name them with names=")
     if names is None:
         names = [str(i + 1) for i in range(count)]
-    elif isinstance(names, str) or len(names) != count or len({str(n) for n in names}) != count:
+    elif isinstance(names, str) or len(names) != count or len({" ".join(str(n).split()) for n in names}) != count:
         raise ValueError("plot: names= has to be one different name for each of the %d groups" % count)
-    return values, of, [" ".join(str(n).split())[:60] or str(i + 1) for i, n in enumerate(names)], ""
+    return values, of, [" ".join(str(n).split()) or str(i + 1) for i, n in enumerate(names)], ""
 
 
 # --------------------------------------------------------------------------- #
@@ -128,7 +136,7 @@ def _box(values, of, names, o, fig):
             continue
         reach = 1.5 * (q3[g] - q1[g])
         inside = (x >= q1[g] - reach) & (x <= q3[g] + reach)
-        low[g], high[g] = min(x[inside].min(), q1[g]), max(x[inside].max(), q3[g])
+        low[g], high[g] = x[inside].min(), x[inside].max()       # values that were measured; they may lie inside the box
         far.append(rows[~inside])
     far = np.sort(np.concatenate(far)) if far else np.zeros(0, np.int64)
     levels = [{"role": role, "name": name, "at": at} for role, name, at in
@@ -137,8 +145,9 @@ def _box(values, of, names, o, fig):
         above = values > (np.inf if o["usl"] is None else o["usl"])
         below = values < (-np.inf if o["lsl"] is None else o["lsl"])
     shown = np.unique(np.concatenate([far, *shown, np.nonzero((above | below) & (of >= 0))[0]]))
-    mark = {"shape": "box", "name": "value", "of": of, "y": middle, "low": low, "q1": q1, "q3": q3, "high": high, "mean": mean, "n": n,
-            "boxed": n >= FEW, "shown": shown, "bad": above | below, "reach": np.concatenate([low, high, values[shown]])}
+    drawn_low, drawn_high = np.where(n >= FEW, np.fmin(low, q1), low), np.where(n >= FEW, np.fmax(high, q3), high)     # no whisker inside the box
+    mark = {"shape": "box", "name": "value", "of": of, "y": middle, "low": drawn_low, "q1": q1, "q3": q3, "high": drawn_high, "mean": mean, "n": n,
+            "boxed": n >= FEW, "shown": shown, "bad": above | below, "reach": np.concatenate([drawn_low, drawn_high, values[shown]])}
     fig["panels"] = [{"name": "value", "marks": [mark], "levels": levels, "share": 1.0, "zero": False}]
     fig["table"].update({"n": n, "whisker_low": low, "q1": q1, "median": middle, "q3": q3, "whisker_high": high, "mean": mean,
                          "far": np.bincount(of[far], minlength=count), "outside": np.bincount(of[(above | below) & (of >= 0)], minlength=count)})
@@ -217,9 +226,9 @@ def _pareto(values, of, names, o, fig):
     bars = {"shape": "pareto", "name": "count", "of": place[of], "y": y, "total": total, "share": share, "rest": bool(rest.size), "whole": whole}
     fig.update(names=shown, x="category", count=y.size)
     fig["panels"] = [{"name": "count" if whole else "sum", "marks": [bars], "levels": [], "share": 1.0, "zero": True, "range": (0.0, total * 1.03)}]
-    fig["table"].update({"sum": y.astype(np.int64) if whole else y, "cases": np.r_[cases[head], [cases[rest].sum()] if rest.size else []].astype(np.int64),
+    fig["table"].update({"sum": y.astype(np.int64) if whole and y.max() < 2.0 ** 63 else y, "cases": np.r_[cases[head], [cases[rest].sum()] if rest.size else []].astype(np.int64),
                          "percent": 100 * y / total, "cumulative_percent": share})
-    fig["facts"] += [("total", int(total) if whole else total), ("categories", int(len(names))), ("categories for 80 %", int(np.searchsorted(share, 80 - 1e-9) + 1))]
+    fig["facts"] += [("total", int(total) if whole else total), ("categories", int(len(names))), ("categories for 80 %", int(np.searchsorted(100 * np.cumsum(sums[order]) / total, 80 - 1e-9) + 1))]
     fig["outside"] = []
     if rest.size:
         fig["notes"].append(("others: %s", str(rest.size)))
@@ -380,6 +389,11 @@ def draw_selection(view, scene, look, place, rows):
 def at(view, place, x, y):
     """``(panel, group, mark[, row])`` under a place, or ``None``."""
     mark, em = view.plot.fig["panels"][0]["marks"][0], view.frame["look"].em
+    if mark["shape"] == "error":                                 # the means are drawn last, so they are touched first
+        away = np.hypot(view.to_x(place, np.arange(1, view.plot.fig["count"] + 1)) - x, view.to_y(place, mark["y"]) - y)
+        away[mark["n"] == 0] = np.inf
+        if away.min() <= em * 0.42:
+            return 0, int(np.argmin(away)), 0
     if mark["shape"] != "pareto":
         rows, xs, ys = spots(view, place, mark, em)
         if rows.size:

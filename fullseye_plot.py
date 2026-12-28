@@ -98,6 +98,8 @@ def _numbers(values, what="values"):
     """float64 with NaN where a value is missing. Infinite values, words, true/false and complex numbers are refused."""
     if isinstance(values, np.ma.MaskedArray):
         values = values.astype(np.float64).filled(np.nan)
+    if isinstance(values, (list, tuple)) and any(isinstance(v, (bool, np.bool_)) for one in values for v in (one if isinstance(one, (list, tuple)) else (one,))):
+        raise ValueError("plot: %s has true or false among its numbers" % what)
     try:
         raw = np.asarray(values)
     except ValueError:
@@ -134,7 +136,7 @@ def _given(data, value, names, subgroup):
             if key not in table:
                 raise ValueError("plot: the table has no column %r; it has %s" % (key, ", ".join(table)))
         values, title = _numbers(table[value], "column %r" % value), str(value)
-        names = table[names] if isinstance(names, str) else names
+        names = (getattr(table[names], "texts", None) or table[names]) if isinstance(names, str) else names
     else:
         if value is not None:
             raise ValueError("plot: value= names a column of a table; these are plain numbers")
@@ -157,7 +159,7 @@ def _given(data, value, names, subgroup):
     if values.size > MAX_ROWS:
         raise ValueError("plot: %d values are too many for one chart (at most %d)" % (values.size, MAX_ROWS))
     if names is not None:
-        names = [" ".join(str(n).split())[:60] for n in names]
+        names = [" ".join(str(n).split()) for n in names]
     return values, subgroup, names, title
 
 
@@ -176,7 +178,7 @@ def run_rules(x, centre, sigma, rules):
     """The bits of :data:`REASONS` for patterns inside the limits. A missing value ends a pattern.
 
     ``"western_electric"`` (Western Electric 1956) and ``"nelson"`` (Nelson 1984, eight tests). The last point of a pattern gets the mark,
-    and for "2 of 3" and "4 of 5" only a point that lies out there itself."""
+    and for "2 of 3" and "4 of 5" only a point that lies out there itself. These two need three (five) present points in a row."""
     x = np.asarray(x, np.float64)
     bits = np.zeros(x.size, np.int64)
     if rules not in RULES:
@@ -189,7 +191,7 @@ def run_rules(x, centre, sigma, rules):
         return np.convolve(condition, np.ones(length, np.int64))[:condition.size] >= length
 
     def part(condition, need, length):
-        return (np.convolve(condition, np.ones(length, np.int64))[:condition.size] >= need) & condition
+        return (np.convolve(condition, np.ones(length, np.int64))[:condition.size] >= need) & condition & full(np.isfinite(x), length)
     with np.errstate(invalid="ignore"):
         for side in (z, -z):
             bits[part(side > 2, 2, 3)] |= 64
@@ -366,8 +368,10 @@ def _ewma(values, o, fig):
     facts = spc_ewma(values[here], centre, lam=o["lam"], L=o["width"], sigma=sigma)
     z, low, high = (_spread_out(facts[k], here, values.size) for k in ("z", "lcl", "ucl"))
     of = np.arange(values.size)
+    flags = _beyond(z, low, high)
+    flags[np.setdiff1d(of, here[np.array(facts["alarms"], int)])] = 0       # one answer for "outside": that of spc_ewma
     fig["panels"] = [_panel("weighted mean", z, of, [_level("upper", "UCL", high), _level("centre", "CL", centre), _level("lower", "LCL", low)],
-                            _beyond(z, low, high), more=[{"shape": "crosses", "name": "value", "y": values, "of": of}])]
+                            flags, more=[{"shape": "crosses", "name": "value", "y": values, "of": of}])]
     fig["table"].update({"value": values, "ewma": z, "lcl": low, "cl": centre, "ucl": high, "sigma": sigma})
     fig["facts"] += [("LCL", facts["lcl_inf"]), ("UCL", facts["ucl_inf"])]
     fig["how"] = "z = λx + (1−λ)z, λ = %g; CL ± %g·σ·√(λ/(2−λ)·(1−(1−λ)^(2i))), %s (Roberts 1959)" % (facts["lam"], facts["L"], _sigma_text(o))
@@ -406,6 +410,7 @@ def _bin_edges(x, lsl, usl, bins):
         if isinstance(bins, bool) or not isinstance(bins, (int, np.integer)) or not 1 <= bins <= 1000:
             raise ValueError("plot: bins is a whole number from 1 to 1000, got %r" % (bins,))
         wide = (high - low) / int(bins)
+    wide = max(wide, 4 * float(np.spacing(max(abs(low), abs(high)))))        # a bar holds several steps of a double, else borders fall together
     if lsl is not None and usl is not None:
         count = max(1, round((usl - lsl) / wide))
         if count > 2000:                                         # limits far away from the values: they do not set the bars
@@ -420,6 +425,8 @@ def _bin_edges(x, lsl, usl, bins):
     last = min(last, max(first + 1, math.ceil((high - start) / wide - 1e-9)))
     if last - first > 5000:
         raise ValueError("plot: the values and the limits need more than 5000 bars; pass bins=")
+    first -= usl is not None and usl == low and start + wide * first >= usl      # values exactly at a limit are good: they need a bar on its good side
+    last += lsl is not None and lsl == high and start + wide * last <= lsl
     edges = start + wide * np.arange(first, last + 1)
     for limit in (lsl, usl):                                     # exactly the limit, not the limit plus rounding
         if limit is not None:
@@ -436,7 +443,11 @@ def _capability(values, o, fig):
     if lsl is not None and usl is not None and lsl >= usl:
         raise ValueError("plot: lsl has to be below usl, got %g and %g" % (lsl, usl))
     x = values[np.isfinite(values)]
+    if n is not None and o["sigma"] is not None:
+        raise ValueError("plot: pass sigma or subgroup, not both: each says what the spread inside a subgroup is")
     edges, wide = _bin_edges(x, lsl, usl, o["bins"])
+    if o["bins"] is not None and np.ptp(x) / o["bins"] < wide * 0.5 and wide <= 8 * np.spacing(np.abs(x).max()):
+        fig["notes"].append(("fewer bars: the numbers are not finer",))
     place = np.clip(np.searchsorted(edges, x, "right") - 1, 0, edges.size - 2)
     if usl is not None:                                          # a value exactly at the upper limit is good: it belongs to the bar below
         at = np.nonzero(edges == usl)[0]
@@ -453,15 +464,17 @@ def _capability(values, o, fig):
     mean, overall = float(x.mean()), float(x.std(ddof=1))
     facts, within = [("n", int(x.size)), ("mean", mean), ("sigma overall", overall)], None
     if lsl is not None or usl is not None:
-        given = {"sigma": o["sigma"]} if o["sigma"] is not None else {}
+        given, method = {"sigma": o["sigma"]} if o["sigma"] is not None else {}, None
         if n is not None and not given:
             if np.isnan(values).any():                           # a subgroup keeps its members when one of them is missing
-                label = np.arange(values.size) // n
-                counted = np.bincount(label[np.isfinite(values)], minlength=label[-1] + 1)
-                keep = np.isfinite(values) & ((counted >= 2)[label] if n > 1 else True)
-                given = {"subgroup": label[keep], "within": "pooled"} if n > 1 else {}
-                c = spc_capability(values[keep], lsl, usl, **given)
-                c.update({k: v for k, v in spc_capability(x, lsl, usl).items() if k in ("pp", "ppk", "mean")})
+                steps = np.abs(np.diff(values))                  # one value in a subgroup: neighbours that are both there
+                steps = steps[np.isfinite(steps)]
+                if n > 1:                                        # a value that is alone in its subgroup says nothing about the spread, but it counts for the mean
+                    given = {"subgroup": (np.arange(values.size) // n)[np.isfinite(values)], "within": "pooled"}
+                elif steps.size and steps.mean() > 0:
+                    from spc import _mean_range_factor
+                    given, method = {"sigma": float(steps.mean()) / _mean_range_factor(2)}, "moving_range"
+                c = spc_capability(x, lsl, usl, **given)
             else:
                 if values.size % n:
                     raise ValueError("plot: %d values do not divide into subgroups of %d" % (values.size, n))
@@ -482,7 +495,7 @@ def _capability(values, o, fig):
         _few(fig["notes"], int(x.size), 50, "few values for an index: %s")
         fig["how"] = ("Ppk = min(USL − m, m − LSL) / 3s, m = Σx/n, s = √(Σ(x − m)²/(n − 1)); " + ("" if within is None else "Cpk: %s; " % {
             "rbar": "σ = Rbar / d2", "moving_range": "σ = MRbar / 1.128", "pooled": "σ = √(Σ(x − group m)²/(n − groups))",
-            "given": "σ = %g" % within}[c["sigma_method"]]) + "95 %: Bissell 1990")
+            "given": "σ = %g" % within}[method or c["sigma_method"]]) + "95 %: Bissell 1990")
     else:
         fig["notes"].append(("no specification limits",))
         fig["how"] = "s = √(Σ(x − m)²/(n − 1)), m = Σx/n"
@@ -653,6 +666,11 @@ class Plot:
             other.pictures = self.pictures
             return other
         size = self.options["subgroup"] or 1
+        if kind == "capability" and keep.get("sigma") is not None:
+            keep.pop("subgroup", None)                           # the known sigma says what the spread is
+        names = self.options_names
+        if names is not None and self.kind == "xbar_r" and kind != "xbar_r" and len(names) != self.values.size:
+            names = [name for name in names for _ in range(size)]
         if keep.get("baseline") and "xbar_r" in (kind, self.kind) and kind != self.kind:       # counted in subgroups there, in values here
             keep["baseline"] = keep["baseline"] // size if kind == "xbar_r" else keep["baseline"] * size
         if kind == "capability":
@@ -660,7 +678,7 @@ class Plot:
         if self.fig.get("excluded") and kind != "capability":
             rows = [r for i in self.fig["excluded"] for r in (range(i * size, (i + 1) * size) if self.kind == "xbar_r" else (i,))]
             keep["exclude"] = sorted({r // size for r in rows}) if kind == "xbar_r" else rows
-        other = plot(self.values, kind, title=self.title, quantity=self.quantity, unit=self.unit, names=self.options_names, **keep)
+        other = plot(self.values, kind, title=self.title, quantity=self.quantity, unit=self.unit, names=names, **keep)
         other.pictures = self.pictures
         return other
 
@@ -697,7 +715,7 @@ class Plot:
         writer = csv.writer(space, lineterminator="\n")
         writer.writerow(table)
         for row in zip(*table.values()):                         # a name that a spreadsheet would run as a formula stays a text
-            writer.writerow(["" if v is None else "'" + v if isinstance(v, str) and v[:1] in "=+-@\t" and v[:1] else v for v in row])
+            writer.writerow(["" if v is None else "'" + v if isinstance(v, str) and v[:1] in "=+-@\t'" and v[:1] else v for v in row])
         return space.getvalue()
 
     def to_dict(self):
@@ -815,6 +833,10 @@ def plot(data, kind=None, *, value=None, by=None, names=None, subgroup=None, lsl
     for key, kinds in _ONLY.items():
         if o[key] is not None and word not in kinds:
             raise ValueError("plot: %s belongs to %s, not to %s" % (key, ", ".join(kinds), word))
+    if o["lsl"] is not None and o["usl"] is not None and o["lsl"] >= o["usl"]:
+        raise ValueError("plot: lsl has to be below usl, got %g and %g" % (o["lsl"], o["usl"]))
+    if word == "capability" and subgroup is None and o["sigma"] is not None:
+        o["subgroup"] = None                                     # a table of subgroups with a known sigma: the sigma counts
     if baseline is not None and word == "capability":
         raise ValueError("plot: baseline belongs to the control charts, not to capability")
     fig = {"kind": word, "count": values.size, "names": None, "x": "number", "table": {}, "facts": [], "notes": [], "how": "", "panels": []}
@@ -910,7 +932,8 @@ def _pictures(images, picture, regions, rows, subgroup):
         boxes[i] = box[1].start // step, box[0].start // step, -(-box[1].stop // step), -(-box[0].stop // step)
     if window:
         return {"kind": "linked", "arrays": [places.astype(np.int32), boxes], "paths": [], "per": 1, "numbers": numbers.tolist(), "window": picture_name}
-    return {"kind": "regions", "arrays": [small, places[step // 2::step, step // 2::step][:small.shape[0], :small.shape[1]].astype(np.int32), boxes],
+    whole = [places.astype(np.uint16 if rows < 65536 else np.int32)] if step > 1 else []         # a click is looked up here: a tiny region may be missing in the small one
+    return {"kind": "regions", "arrays": [small, places[step // 2::step, step // 2::step][:small.shape[0], :small.shape[1]].astype(np.int32), boxes, *whole],
             "paths": [path], "per": 1, "numbers": numbers.tolist()}
 
 
@@ -935,7 +958,7 @@ def pack(value, /, kind=None, sort=None, labels=False, append=False, title="", u
     from fullseye_plot_draw import View
     meta["note"] = "; ".join([View(made).sentence(), *made.notes])[:600]     # the answer of show: an AI and a script read the result there
     if pictures is not None and pictures["kind"] == "linked":
-        meta["source"] = pictures["window"]
+        meta["source"] = meta["link"] = pictures["window"]        # source may be overwritten with where the numbers come from
     arrays = [np.ascontiguousarray(made.values)]
     if pictures is not None:
         arrays += [np.ascontiguousarray(a) for a in pictures["arrays"]]

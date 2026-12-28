@@ -1392,7 +1392,8 @@ def _read_csv(text, separator=None):
     if not rows:
         return [], [], {}
     second = 1
-    while second < len(rows) and rows[second][0].startswith("#"):    # fullseye.table_write_csv writes its notes below the names
+    # fullseye.table_write_csv writes its notes ("# units:", ...) below the names; "#B17,100" is a row with a name such as a lot
+    while second < len(rows) and rows[second][0].startswith("#") and (rows[second][0][1:2] in ("", " ") or len(rows[second]) < len(rows[0])):
         if rows[second][0].strip() == "# units:":
             words["units"] = {_name(n): u.strip() for n, u in zip(rows[0], rows[second][1:]) if u.strip()}
         second += 1
@@ -1457,6 +1458,8 @@ def _instrument(lines, separator=None):
 
     ``(separator, line of the names or None, line of the units or None, first line of the numbers)``; ``None`` for a plain table.
     """
+    if len(lines) > 1 and lines[1].lstrip('"').startswith("# units:"):
+        return None                                              # fullseye.table_write_csv: the names stand above this line
     last = [line for line in lines if line.strip()][-20:]
     if len(last) < 2 or any('"' in line and line.count('"') % 2 for line in last):
         return None
@@ -1583,7 +1586,19 @@ def _time_parts(text):
     return day, hour, minute, second, zone
 
 
+class _Cells(list):
+    """A column that was read from a text; ``texts`` are its cells as they stand there ("1.0" and "1" are two names)."""
+
+    texts = ()
+
+
 def _typed(cells, comma=False):
+    out = _Cells(_typed_cells(cells, comma))
+    out.texts = [c.strip() for c in cells]
+    return out
+
+
+def _typed_cells(cells, comma=False):
     """Cells of a text file: numbers when every one that is not empty is a number."""
     texts = [c.strip() for c in cells]
     numbers = [t.replace(",", ".") if comma else t for t in texts]

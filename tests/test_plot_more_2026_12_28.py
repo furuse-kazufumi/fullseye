@@ -337,3 +337,17 @@ def test_office_bars_that_lie_and_shares(tmp_path):
     with zipfile.ZipFile(p.save(tmp_path / "a.pptx")) as z:
         text = z.read("ppt/charts/chart1.xml").decode()
     assert '<c:barDir val="bar"/><c:grouping val="percentStacked"/>' in text and '<c:orientation val="maxMin"/>' in text and '<c:overlap val="100"/>' in text
+
+
+@pytest.mark.parametrize("ends", [("left", "right"), ("1", "2")])
+def test_long_names_are_whole_and_stay_apart(ends):
+    names = ["press line number four, second shift, tool changer position " * 2 + e for e in ends]
+    assert fp.from_item(fp.pack(fp.plot([1, 2], "pie", names=names))).table["name"] == names
+    assert fp.plot([[1, 2], [3, 4]], "bar", series=names).fig["series"] == names
+
+
+@pytest.mark.parametrize("ids", [("2", "2.0", "2.00"), ("10", "1e1", "+10")])
+def test_names_in_a_file_are_as_written(tmp_path, ids):
+    (tmp_path / "a.csv").write_text("id,a,b\n" + "".join("%s,%d,2\n" % (k, i + 1) for i, k in enumerate(ids)), "utf-8")
+    assert fp.plot(tmp_path / "a.csv", "bar", names="id", value=["a", "b"]).table["name"] == list(ids)
+    assert fp.plot(tmp_path / "a.csv", "bubble", x="a", y="b", value="a", names="id").table["name"] == list(ids)
