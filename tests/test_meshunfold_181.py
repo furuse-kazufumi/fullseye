@@ -376,7 +376,7 @@ def test_a_ring_of_one_row_of_faces_is_cut_across_one_edge(nu, h, near):
 def test_a_strip_too_narrow_to_read_its_scatter_says_so(across, noise):
     V, F = box_plate(60.0, across, 60, across)
     r = M.mesh_unfold(V + np.random.default_rng(9).normal(0, noise, V.shape), F)
-    assert math.isnan(r["summary"]["noise_mm"]) and math.isnan(r["summary"]["noise_lengthening"])
+    assert r["summary"]["noise_mm"] is None and r["summary"]["noise_lengthening"] is None
     assert "pass noise_mm" in " ".join(r["notes"])
     told = M.mesh_unfold(V, F, noise_mm=noise)
     assert told["summary"]["noise_lengthening"] == pytest.approx(2 * noise ** 2, rel=0.3) and "pass noise_mm" not in " ".join(told["notes"])

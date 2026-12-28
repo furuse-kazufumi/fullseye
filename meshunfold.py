@@ -591,7 +591,7 @@ def mesh_unfold(vertices, faces, *, up=None, noise_mm=None, iters=1000, tol=1e-7
     ``flipped_share``, ``overlap_share`` (parts of the area), ``holes``, ``noise_mm`` and
     the two errors the flat of a mesh can not show: ``chord_shortening`` (where the surface turns by ``t`` across one triangle, the mesh
     is ``t^2 / 24`` shorter than the smooth surface) and ``noise_lengthening`` (noise makes the surface longer by about ``2 noise^2 /
-    edge^2``; both NaN when the mesh is too small or narrow to read the scatter off it). ``ok`` is False when more than 0.01 % of the area
+    edge^2``; both None when the mesh is too small or narrow to read the scatter off it). ``ok`` is False when more than 0.01 % of the area
     is folded or lies on another part, so that a pixel of the flat stands for two places, or when the rounds did not settle. ``notes``
     says all this in words.
 
@@ -680,7 +680,8 @@ def mesh_unfold(vertices, faces, *, up=None, noise_mm=None, iters=1000, tol=1e-7
     summary = {"stretch_max": float(smax.max()), "stretch_min": float(smin.min()), "stretch_99": p99,
                "area_ratio_min": float((smax * smin).min()), "area_ratio_max": float((smax * smin).max()),
                "area_total_ratio": float(np.sum(share * smax * smin)), "flipped_share": float(share[flipped].sum()),
-               "overlap_share": float(share[over].sum()), "chord_shortening": chord, "noise_lengthening": longer, "noise_mm": sd,
+               "overlap_share": float(share[over].sum()), "chord_shortening": chord,
+               "noise_lengthening": longer if np.isfinite(sd) else None, "noise_mm": sd if np.isfinite(sd) else None,
                "holes": holes, "outer_edge": float(s["length"][outer])}
     tight = [i for i in range(len(s["loops"])) if i != outer and s["turn"][i] > -1.98 * math.pi]
     settled = change < tol
@@ -968,14 +969,14 @@ def _coverage(T, weight, H, W, empty):
     return np.maximum(area, 0), px[o], f[o], w
 
 
-def mesh_unfold_raster(flat, mm_per_px, *, values=None, values_per=None, side="front", fill=0.0) -> dict:
+def mesh_unfold_raster(flat, mm_per_px, *, values=None, values_per="auto", side="front", fill=0.0) -> dict:
     """平らに広げた面を絵にし、画素ごとに部品の上の場所と本当の面積を付けて返す(2-D の検査に渡す)。
 
     The flat as a picture, with the place on the part and the real area behind every pixel -> dict.
 
     ``flat``: the result of ``mesh_unfold``. ``values``: what to show, per vertex (n,) or (n, 3) (height, deviation, colour), or per face
     (m,) or (m, 3); ``values_per`` = ``"vertex"`` or ``"face"`` says which, and is needed when the mesh has as many of one as of the other
-    (without it they are taken per vertex, with a note). ``side``: ``"front"`` is the view from the side the normals point to, so that
+    (``"auto"`` takes them per vertex then, with a note). ``side``: ``"front"`` is the view from the side the normals point to, so that
     print reads the right way; ``"back"`` the view from the other side. ``fill``: the grey value outside.
 
     Returns ``image`` (H, W) or (H, W, 3) (None without ``values``), ``mask`` (the part covers the pixel, or some of it at the edge),
@@ -992,8 +993,8 @@ def mesh_unfold_raster(flat, mm_per_px, *, values=None, values_per=None, side="f
     uv, F, V = _result(flat, op)
     if not (np.ndim(mm_per_px) == 0 and np.isfinite(mm_per_px) and mm_per_px > 0):
         raise ValueError("%s: mm_per_px must be above 0 (got %r)" % (op, mm_per_px))
-    if values_per not in (None, "vertex", "face"):
-        raise ValueError("%s: values_per must be 'vertex' or 'face' (got %r)" % (op, values_per))
+    if values_per not in ("auto", "vertex", "face"):
+        raise ValueError("%s: values_per must be 'vertex', 'face' or 'auto' (got %r)" % (op, values_per))
     if side not in ("front", "back"):
         raise ValueError("%s: side must be 'front' or 'back' (got %r)" % (op, side))
     p = float(mm_per_px)
@@ -1007,8 +1008,8 @@ def mesh_unfold_raster(flat, mm_per_px, *, values=None, values_per=None, side="f
         rows = {"vertex": (len(V),), "face": (len(F),)}.get(values_per, (len(V), len(F)))
         if values.dtype.kind not in "fiub" or len(values.shape) not in (1, 2) or values.shape[0] not in rows or values.shape[1:] not in ((), (3,)):
             raise ValueError("%s: values must be numbers per vertex (%d) or per face (%d), one or three each (got shape %s%s)"
-                             % (op, len(V), len(F), values.shape, "" if values_per is None else ", values_per=%r" % values_per))
-        if values_per is None and len(V) == len(F):
+                             % (op, len(V), len(F), values.shape, "" if values_per == "auto" else ", values_per=%r" % values_per))
+        if values_per == "auto" and len(V) == len(F):
             notes.append("the mesh has as many vertices as faces (%d): the values are taken per vertex; pass values_per='face' if they are per face" % len(V))
         per_vertex = values_per != "face" and len(values) == len(V)
         values = values.astype(np.float64)
