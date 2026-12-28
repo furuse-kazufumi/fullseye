@@ -871,7 +871,10 @@ def show(x=None, title=None, *, window=None, place=None, screen=None, zoom=None,
     insets : list of dicts, optional
         Small windows over a picture, each with a line to the place it is about: ``insets=[{"target": [x, y, width, height], "title": "Scratch",
         "blocks": [{"zoom": {}}, {"table": [["length", 0.42, "mm", "ng"]]}], "source": "object_table: length"}]``. The line stays at the same pixels when
-        the person zooms or moves the picture. Later changes: ``windows("do", "main", what="inset list")``.
+        the person zooms or moves the picture. Later changes: ``windows("do", "main", what="inset list")``. A block is also ``{"scene": plot}`` (a chart or
+        a plot), ``{"image": array}`` or ``{"zoom": {"of": array, "name": "after"}}``, the same place in another picture of the same size.
+        ``windows("save", "main", path="part.insets.json")`` keeps them, and ``insets="part.insets.json"`` brings them back. For a picture with other
+        pixels that is refused, unless it is written as ``insets={"file": "part.insets.json", "anyway": True}``: then each says what it was made for.
     options : dict, optional
         The options of the kind in a dict, the same as writing them as arguments: ``options={"unit": "mm"}`` is ``unit="mm"``.
 
@@ -911,7 +914,8 @@ def show(x=None, title=None, *, window=None, place=None, screen=None, zoom=None,
     if insets:
         if item["kind"] != "picture":
             raise ValueError("insets belong to a picture, not to %s" % item["kind"])
-        item["meta"]["insets"] = _inset_words(insets, item["arrays"][0].shape[1::-1])
+        item["arrays"] = [item["arrays"][0], _inset_words(insets, item["arrays"][0])]
+        item["meta"]["insets_follow"] = True
     if timing is not None and item["kind"] == "picture":
         from fullseye_time import wire
         item["meta"]["timing"] = wire(timing)
@@ -955,14 +959,21 @@ def _overlay_words(words):
     return ("all" if words else "none") if isinstance(words, bool) else words if isinstance(words, str) else " ".join(map(str, words))
 
 
-def _inset_words(insets, size):
-    """The small windows in their full form, as plain JSON, checked here: a wrong one is a mistake of the caller."""
+def _inset_words(insets, array):
+    """The small windows in their full form, as the bytes of a JSON text, checked here: a wrong one is a mistake of the caller."""
+    from fullseye_view_insets_files import is_document, listed, plain, read_file
     from fullseye_view_insets_model import read_all
-    found = read_all(insets, size).all
-    for inset in found:
-        if any(next(iter(block)) in ("scene", "image") for block in inset["blocks"]):
-            raise ValueError("insets of show take zoom, table and text; a drawing or a picture in one is not sent to the window yet")
-    return [{k: inset[k] for k in ("title", "target", "blocks", "source", "width", "folded")} for inset in found]
+    anyway = False
+    if isinstance(insets, dict) and "file" in insets:
+        if set(insets) - {"file", "anyway"}:
+            raise ValueError('insets from a file: {"file": "part.insets.json", "anyway": true}, not %s' % ", ".join(map(str, insets)))
+        insets, anyway = insets["file"], bool(insets.get("anyway"))
+    if isinstance(insets, (str, os.PathLike)):
+        insets = read_file(os.path.expanduser(os.fspath(insets)))
+    if is_document(insets):
+        insets = listed(insets, array, anyway)
+    import numpy as np
+    return np.frombuffer(json.dumps(plain(read_all(insets, array.shape[1::-1]))).encode("utf-8"), np.uint8)
 
 
 def _plain(value):
@@ -1322,6 +1333,8 @@ def windows(action=None, window=None, place=None, *, screen=None, zoom=None, at=
     path : str, optional
         File for ``save``: .png, .tif, .jpg for a picture; .csv, .tsv, .md or .png for a table; .txt, .md or .png for a text;
         a name with ``.ini`` for the list of the windows. ``result.seen.png`` is a picture as the window shows it, ``result.png`` only the original picture.
+        A picture with its small windows (``insets`` of :func:`show`): ``.svg`` as seen, ``.html``, ``.docx`` and ``.pptx`` as a report with tables that
+        can be changed, ``part.insets.json`` only the small windows, to be opened again on this picture.
     what : str, optional
         For ``copy``. Picture: "picture", "visible" (as seen in the window, with what is laid over it), "original" (without false colours) or "value"
         (of the marked pixel). Table: "cells" (Excel),

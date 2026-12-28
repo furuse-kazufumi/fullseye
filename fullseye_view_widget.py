@@ -26,6 +26,7 @@ from argcheck import finite_numbers as _numbers
 from fullseye_view_insets_words import tr as tr_inset
 from fullseye_view_overlays import Overlays
 
+_DRAWN = (".svg", ".html", ".htm", ".docx", ".pptx")            # files of what is seen, also without ".seen" in the name
 PIXELS_FROM = 12                                                 # pixels of the screen for one of the picture: then their borders are drawn
 
 # --------------------------------------------------------------------------- #
@@ -149,6 +150,7 @@ _WORDS = {
     "copied": ("コピーしました", "已复制", "已複製", "복사했습니다", "kopiert", "कॉपी किया गया"),
     "not copied: %s": ("コピーできませんでした: %s", "未能复制: %s", "無法複製: %s", "복사하지 못했습니다: %s", "nicht kopiert: %s", "कॉपी नहीं हो सका: %s"),
     "saved: %s": ("保存しました: %s", "已保存: %s", "已儲存: %s", "저장했습니다: %s", "gespeichert: %s", "सहेजा गया: %s"),
+    "not opened: %s": ("開けませんでした: %s", "未能打开: %s", "無法開啟: %s", "열지 못했습니다: %s", "nicht geöffnet: %s", "खोला नहीं गया: %s"),
     "not saved: %s": ("保存できませんでした: %s", "未能保存: %s", "無法儲存: %s", "저장하지 못했습니다: %s", "nicht gespeichert: %s", "सहेजा नहीं गया: %s"),
     "stretched: %s is black, %s is white": ("明るさを広げて表示: %s が黒、%s が白", "已拉伸显示: %s 为黑, %s 为白", "已拉伸顯示: %s 為黑, %s 為白",
                                             "밝기를 늘려 표시: %s = 검정, %s = 흰색", "gespreizt: %s ist schwarz, %s ist weiß",
@@ -1178,6 +1180,14 @@ def pane_class(QtWidgets, QtGui, QtCore):
             false = [None, a["colours"]] if picture is not None and picture.array.ndim == 2 else []
             coloured = picture is not None and picture.meta.get("colours")
             small = self.layer.menu(self)
+            if picture is not None and self.detail is None:
+                for save in (True, False):
+                    if save and not self.insets.all:
+                        continue
+                    action = QtGui.QAction(tr_inset("Save the small windows…" if save else "Open saved small windows…"), self)
+                    action.setObjectName("save_insets" if save else "open_insets")
+                    action.triggered.connect(lambda _on=False, s=save: self.insets_dialog(s))
+                    small.append(action)
             return [*small, *[None] * bool(small), a["fit"], a["actual_size"], a["zoom_in"], a["zoom_out"], *false, None, *[a["copy_original"]] * bool(coloured), a["copy"], a["copy_visible"], a["copy_value"],
                     None, a["save"], *[a["save_shown"]] * bool(coloured), a["save_seen"]] + ([None, a["rate"]] if self.canvas.picture is not None and self.canvas.picture.meta.get("timing") else [])
 
@@ -1240,6 +1250,80 @@ def pane_class(QtWidgets, QtGui, QtCore):
             finally:
                 self.layer.plain = False
 
+        def _seen_array(self):
+            image = self.seen().convertToFormat(QtGui.QImage.Format.Format_RGB888)
+            rows = np.frombuffer(image.constBits(), np.uint8).reshape(image.height(), image.bytesPerLine())
+            return rows[:, :3 * image.width()].reshape(image.height(), image.width(), 3).copy()
+
+        def scene(self):
+            """What :meth:`seen` shows as a drawing: the picture and its marks as pixels, the lines and the small windows as shapes and letters."""
+            from fullseye_view_chart_draw import Scene
+            layer, self.canvas.layer = self.layer, None
+            try:
+                below = self._seen_array()
+            finally:
+                self.canvas.layer = layer
+            ratio, whole = self.canvas.devicePixelRatioF(), self.canvas.picture.meta.get("colours") or not self.notes.isHidden()
+            scene = Scene(round(below.shape[1] / ratio), round(below.shape[0] / ratio))
+            scene.image(0, 0, *scene.size, np.concatenate([below, np.full((*below.shape[:2], 1), 255, np.uint8)], 2), smooth=False)
+            if "insets" not in self.hidden and self.insets is not None:
+                view, look = layer.view(), layer.look()
+                at = self.canvas.viewport().mapTo(self, QtCore.QPoint(0, 0)) if whole else QtCore.QPoint(0, 0)
+                drawn = self.insets.lines(view, look, layer.only) if layer.only is not None else self.insets.draw(view, look)
+                scene.extend(fullseye_view_insets_model.shifted(drawn, at.x(), at.y()))
+            return scene
+
+        def _save_insets(self, path):
+            """The small windows alone (``.insets.json``), or the picture with them as SVG, HTML, Word or PowerPoint."""
+            import fullseye_view_insets_files as files
+            import fullseye_view_insets_report as report
+            from formula_report import _write
+            ending = os.path.splitext(path)[1].lower()
+            if ending == ".json":
+                _write(path, files.text_of(self.insets, self.canvas.picture.array).encode("utf-8"), ending)
+                return
+            families = ", ".join(dict.fromkeys([QtGui.QFontInfo(self.canvas.font()).family(), "Segoe UI", "Noto Sans", "Helvetica", "Arial", "sans-serif"]))
+            if ending == ".svg":
+                from fullseye_view_chart_draw import to_svg
+                _write(path, to_svg(self.scene(), language(), families).encode("utf-8"), ending)
+                return
+            report.write(path, self._seen_array(), self.scene() if ending in (".html", ".htm") else None, self.insets, self.layer.cut, language(), families)
+
+        def open_insets(self, path):
+            """Saved small windows come to those that are there. Only the person does this with the mouse; a program gives the file to ``show``."""
+            import fullseye_view_insets_files as files
+            array = self.canvas.picture.array
+            given = files.listed(files.read_file(path), array)
+            new = fullseye_view_insets_model.read_all(given, array.shape[1::-1])
+            self.insets.keep()
+            taken = {i["number"] for i in self.insets.all}
+            for inset in new.all:
+                if inset["number"] in taken or inset["number"] <= self.insets.count and self.insets.all:
+                    inset = dict(inset, number=self.insets.count + 1)
+                self.insets.count = max(self.insets.count, inset["number"])
+                self.insets.all.append(inset)
+            self.insets.changed(True)
+            return len(new.all)
+
+        def _open_and_say(self, path):
+            try:
+                self.open_insets(path)
+            except Exception as exc:                             # noqa: BLE001 - the person gets the reason, the window stays
+                self.said.emit(tr("not opened: %s") % (str(exc) or type(exc).__name__))
+
+        def insets_dialog(self, save):
+            words = tr_inset("Save the small windows…" if save else "Open saved small windows…").rstrip("…")
+            dialog = QtWidgets.QFileDialog(self.window(), words, os.path.splitext(self.file_name)[0] + ".insets.json" if save else "", "Fullseye insets (*.insets.json)")
+            dialog.setAcceptMode(QtWidgets.QFileDialog.AcceptMode.AcceptSave if save else QtWidgets.QFileDialog.AcceptMode.AcceptOpen)
+            if save:
+                dialog.setDefaultSuffix("insets.json")
+            else:
+                dialog.setFileMode(QtWidgets.QFileDialog.FileMode.ExistingFile)
+            dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+            dialog.fileSelected.connect(self._save_and_say if save else self._open_and_say)
+            self.dialog = dialog
+            dialog.open()
+
         def _value_text(self, picture):
             """The value that the person means: at the mark, else under the mouse. Never one that nobody has pointed at."""
             mark = self.canvas.mark
@@ -1265,11 +1349,12 @@ def pane_class(QtWidgets, QtGui, QtCore):
             picture = self.canvas.picture
             if picture is None:
                 raise ValueError("the window is empty")
-            colours, stem = picture.meta.get("colours"), os.path.splitext(os.fspath(path))[0].lower()
+            colours, (stem, ending) = picture.meta.get("colours"), os.path.splitext(os.fspath(path).lower())
+            if ending in _DRAWN or stem.endswith(".insets") and ending == ".json":
+                self._save_insets(os.path.abspath(os.fspath(path)))
+                return
             if stem.endswith(".seen"):
-                image = self.seen().convertToFormat(QtGui.QImage.Format.Format_RGB888)
-                rows = np.frombuffer(image.constBits(), np.uint8).reshape(image.height(), image.bytesPerLine())
-                save_picture(rows[:, :3 * image.width()].reshape(image.height(), image.width(), 3).copy(), {"low": 0, "high": 255}, path)
+                save_picture(self._seen_array(), {"low": 0, "high": 255}, path)
                 return
             if colours and stem.endswith(".shown"):
                 save_picture(eight_bit(picture.array, picture.meta) if "colours" in self.hidden else fullseye_view_colours.with_bar(picture.array, colours), {"low": 0, "high": 255}, path)
@@ -1285,6 +1370,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             """Ask for a file name without blocking the viewer (no nested event loop)."""
             dialog = QtWidgets.QFileDialog(self.window(), tr({".shown": "Save in these colours…", ".seen": "Save as seen in the window…"}.get(
                 shown, "Save only the original picture…")).rstrip("…"), shown.join(os.path.splitext(self.file_name)),
+                                           "PNG (*.png);;SVG (*.svg);;HTML (*.html);;Word (*.docx);;PowerPoint (*.pptx);;JPEG (*.jpg *.jpeg)" if shown == ".seen" else
                                            "PNG (*.png);;TIFF (*.tif *.tiff);;JPEG (*.jpg *.jpeg);;BMP (*.bmp);;WebP (*.webp);;NumPy (*.npy)")
             dialog.setAcceptMode(QtWidgets.QFileDialog.AcceptMode.AcceptSave)
             dialog.setDefaultSuffix("png")
@@ -1309,7 +1395,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         def saved(self, note, path):
             """The original picture misses nothing: only what was saved in colours or as seen can."""
-            return super().saved(note, path) if os.path.splitext(os.fspath(path))[0].lower().endswith((".shown", ".seen")) else note
+            return self.without(note) if os.path.splitext(os.fspath(path))[0].lower().endswith((".shown", ".seen")) or str(path).lower().endswith(_DRAWN) else note
 
         def _view_changed(self):
             picture = self.canvas.picture

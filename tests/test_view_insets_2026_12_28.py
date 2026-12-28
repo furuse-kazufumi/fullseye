@@ -126,7 +126,9 @@ def test_mean_of_a_reduced_place():
     ({"target": [700, 10]}, "outside"), ({"target": [1, 2, 3]}, "target is"), ({"target": [1, 2, 0, 5]}, "above 0"), ({"target": [float("nan"), 2]}, "x, y"),
     ({"target": {"star": 1}}, "one of point"), ({"colour": "red"}, "takes title"), ({}, "needs a title"), ({"title": "a", "blocks": [{"zoom": {}}]}, "needs an area"),
     ({"target": [5, 5], "blocks": [{"zoom": {"factor": 2.5}}]}, "whole number"), ({"target": [5, 5], "blocks": [{"table": [["a", 1, "mm", "bad"]]}]}, "state"),
-    ({"title": "a", "blocks": [{"image": np.zeros((3, 3))}]}, "uint8")])
+    ({"title": "a", "blocks": [{"image": "x"}]}, "not a picture"),
+    ({"target": [5, 5], "blocks": [{"zoom": {"of": np.zeros((9, 9))}}]}, "same size"), ({"title": "a", "blocks": [{"scene": 3}]}, "a chart"),
+    ({"title": "a", "number": True}, "whole number"), ({"title": "a", "spot": [0]}, "two shares")])
 def test_a_wrong_inset_is_refused_and_nothing_changes(wrong, says):
     insets = Insets(SIZE)
     with pytest.raises(ValueError, match=says):
@@ -451,10 +453,130 @@ def test_insets_stay_with_their_picture(pane):
     assert len(pane.insets.all) == 1
 
 
+# --------------------------------------------------------------------------- #
+# files: kept and read again, and what a report takes
+# --------------------------------------------------------------------------- #
+def filled(pane):
+    from fullseye_view_chart_draw import Scene
+    height = np.random.default_rng(4).random((120, 160)).astype(np.float32) * 3 + 2
+    after = height.copy()
+    after[40:60, 50:80] = 9
+    drawing = Scene(200, 90, "#ffffff")
+    drawing.line([(5, 80), (100, 10), (190, 60)], "#c00000", 2, 1.0, [4, 2])
+    drawing.rect(10, 10, 20, 20, "#00aa00", .5)
+    drawing.text(100, 80, "curve <a>", "#000000", 11, "center")
+    pane.set_content(view.pack(height, lut="viridis"), 1)
+    pane.insets.add(target=[50, 40, 30, 20], title="Pore & co", blocks=[{"zoom": {}}, {"zoom": {"of": after, "name": "after"}}, {"table": [["area", .125, "mm²", "ng"], ["n", 3]]}],
+                    source="object_table: area")
+    pane.insets.add(target={"circle": [100, 60, 8]}, title="Curve", blocks=[{"scene": drawing}, {"text": "two\nlines"}, {"image": after[:9, :12]}])
+    pane.insets.put(2, spot=(.25, .75), own=True)
+    return height, after
+
+
+def same(a, b):
+    from fullseye_view_insets_files import plain
+    return json.loads(json.dumps(plain(a))) == json.loads(json.dumps(plain(b)))
+
+
+def test_a_file_brings_everything_back_and_only_to_its_picture(pane, tmp_path):
+    from fullseye_view_insets_files import fingerprint, listed, read_file
+    height, after = filled(pane)
+    path = str(tmp_path / "part.insets.json")
+    pane.save(path)
+    text = open(path, encoding="utf-8").read()
+    assert "Pore & co" in text and str(tmp_path).replace("\\", "/") not in text.replace("\\\\", "/")
+    back = read_all(listed(read_file(path), height), (160, 120))
+    assert same(back, pane.insets) and back.all[1]["own"] and back.all[1]["spot"] == (.25, .75) and back.count == 2
+    place = back.all[0]["blocks"][1]["zoom"]["of"]
+    assert place["pixels"].shape == (20, 30, 4) and (place["pixels"][..., :3] == 255).all() and place["range"][1] == 9
+    with pytest.raises(ValueError, match="another picture"):
+        listed(read_file(path), after)
+    with pytest.raises(ValueError, match="160 x 120 pixels"):
+        listed(read_file(path), height[:-1], anyway=True)
+    noted = read_all(listed(read_file(path), after, anyway=True), (160, 120))
+    assert all("made for" in f["remark"] for f in noted.facts())
+    assert any("made for another picture" in s[3] for s in noted.draw(View((900, 700), (3, 0, 0, 3, 0, 0), 1.0, (160, 120)), pane.layer.look()) if s[0] == "text")
+    assert fingerprint(height) == fingerprint(height.astype(">f4")) == fingerprint(np.asfortranarray(height)) != fingerprint(height.astype(np.float64))
+    pane.insets.remove()
+    assert pane.open_insets(path) == 2 and len(pane.insets.all) == 2 and pane.insets.undo() and not pane.insets.all
+
+
+@pytest.mark.parametrize("change, says", [
+    (lambda d: d.update(version=2), "version"), (lambda d: d.pop("picture"), "not complete"), (lambda d: d["insets"][0].update(number=2), "number"),
+    (lambda d: d["insets"][1]["blocks"][0]["scene"]["shapes"].append(["text", 0, 0, "a", "red;", 9, "left", 0, 0]), "drawing"),
+    (lambda d: d["insets"][1]["blocks"][0]["scene"]["shapes"].append(["line", [[0, float("nan")]], "#000000", 1, 1, None]), "drawing"),
+    (lambda d: d["insets"][1]["blocks"][2]["image"].update(png="AAAA"), "cannot be read"),
+    (lambda d: d["insets"][0]["blocks"][1]["zoom"].update(area=[1, 1, 5, 5]), "not 5 x 5")])
+def test_a_wrong_file_is_refused(pane, change, says):
+    from fullseye_view_insets_files import document, listed
+    height, _after = filled(pane)
+    wrong = json.loads(json.dumps(document(pane.insets, height)))
+    change(wrong)
+    with pytest.raises(ValueError, match=says):
+        read_all(listed(wrong, height), (160, 120))
+
+
+def test_the_svg_is_what_is_seen(pane, tmp_path):
+    from xml.etree import ElementTree
+    filled(pane)
+    pane.resize(1500, 1100)
+    grabbed(pane)
+    path = str(tmp_path / "part.seen.svg")
+    pane.save(path)
+    root = ElementTree.parse(path).getroot()
+    assert (int(root.get("width")), int(root.get("height"))) == (pane.width(), pane.height())
+    texts = [t.text for t in root.iter("{http://www.w3.org/2000/svg}text")]
+    assert {"0.125 mm²", "curve <a>", "after"} <= set(texts)
+    seen, drawn = _array(pane.seen()).astype(int), np.asarray(_painted(pane.scene())).astype(int)
+    assert seen.shape == drawn.shape and (np.abs(seen - drawn).max(2)> 12).mean() < .005        # the edges of lines are rounded once more
+    pane.hidden = {"insets"}
+    pane.save(path)
+    assert "0.125 mm²" not in open(path, encoding="utf-8").read()
+
+
+def _painted(scene):
+    from PySide6 import QtCore, QtGui, QtWidgets
+
+    from fullseye_view_chart_draw import paint
+    image = QtGui.QImage(*scene.size, QtGui.QImage.Format.Format_RGB888)
+    painter = QtGui.QPainter(image)
+    paint(scene, painter, QtGui, QtCore, QtWidgets.QApplication.font())
+    painter.end()
+    return _array(image)
+
+
+@pytest.mark.parametrize("ending", ("html", "docx", "pptx"))
+def test_a_report_has_all_values_as_text(pane, tmp_path, ending):
+    import zipfile
+    from xml.etree import ElementTree
+    filled(pane)
+    pane.insets.add(title="Many", blocks=[{"table": [["row %d" % i, i, "mm", "ok"] for i in range(60)]}, {"text": "word " * 900}])
+    path = str(tmp_path / ("report." + ending))
+    pane.save(path)
+    if ending == "html":
+        text = open(path, encoding="utf-8").read()
+        assert "http" not in text.replace("http://www.w3.org/2000/svg", "") and text.count("<img") == 4
+    else:
+        with zipfile.ZipFile(path) as z:
+            names = z.namelist()
+            assert len(names) == len(set(names))
+            text = " ".join(z.read(n).decode("utf-8") for n in names if n.endswith((".xml", ".rels")))
+            for name in names:
+                if name.endswith((".xml", ".rels")):
+                    ElementTree.fromstring(z.read(name))
+            targets = {t for n in names if n.endswith(".rels") for t in __import__("re").findall('Target="[^"]*media/([^"]+)"', z.read(n).decode())}
+            assert targets == {n.split("/")[-1] for n in names if "/media/" in n} and len(targets) == 5
+        assert text.count("<w:tr>" if ending == "docx" else "<a:tr ") == 62
+        if ending == "pptx":                                     # nothing beyond the edge of a slide
+            boxes = __import__("re").findall('<a:off x="([0-9]+)" y="([0-9]+)"/><a:ext cx="([0-9]+)" cy="([0-9]+)"/>', text)
+            assert len(boxes) > 12 and all(int(x) + int(w) <= 12192000 and int(y) + int(h) <= 6858000 for x, y, w, h in boxes)
+    assert all(t in text for t in ("Pore &amp; co", "0.125 mm²", "\u2717", "row 59", "after", "object_table: area")) and str(tmp_path) not in text
+
+
 from _view_desk import desk, empty_clipboard  # noqa: E402,F401
 
 
-def test_a_window_of_its_own_in_the_viewer(desk):  # noqa: F811
+def test_a_window_of_its_own_in_the_viewer(desk, tmp_path):  # noqa: F811
     show, windows = view.show, view.windows
     with pytest.raises(ValueError, match="outside"):
         show(marked_picture(), insets=[{"target": [9999, 1]}])
@@ -464,6 +586,22 @@ def test_a_window_of_its_own_in_the_viewer(desk):  # noqa: F811
 
     def there():
         return {w["name"]: w for w in windows()["windows"]}
+    from fullseye_view_chart_draw import Scene
+    from fullseye_view_chart_model import chart
+    path, other = str(tmp_path / "p.insets.json"), marked_picture()
+    other[130:146, 200:224] = 7
+    big = np.random.default_rng(0).integers(0, 256, (900, 900, 3), np.uint8)                       # more than fits into the header of a message
+    assert show(marked_picture(), "more", window="more", insets=[{"target": [200, 130, 24, 16], "title": "b", "blocks": [
+        {"zoom": {"of": other, "name": "after"}}, {"scene": Scene(50, 40)}, {"scene": chart(marked_picture(), view="histogram")}, {"image": big}]}])
+    assert windows("do", "more", what="inset list")["answer"]["insets"][0]["blocks"][0]["zoom"]["of"] == "after"
+    windows("save", "more", path=path)
+    windows("close", "more")
+    assert show(marked_picture(), "again", window="more", insets=path)
+    with pytest.raises(ValueError, match="another picture"):
+        show(other, insets=path)
+    assert show(other, "other", window="more", insets={"file": path, "anyway": True})
+    assert windows("do", "more", what="inset list")["answer"]["insets"][0]["remark"] == "made for another picture"
+    windows("close", "more")
     windows("do", "main", what="inset window 1")
     now = there()
     assert set(now) == {"main", "inset 1"} and now["inset 1"]["shows"] == "Scratch" and now["inset 1"]["shows_inset"] == 1 and now["main"]["insets"] == 1

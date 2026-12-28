@@ -10,7 +10,8 @@ Targets: ``{"point": [x, y]}`` a pixel, ``{"area": [x, y, width, height]}`` as e
 
 Blocks: ``{"zoom": {"area": [...], "factor": 8}}`` the pixels of a place, each one a square of whole screen pixels (both words may be left out);
 ``{"table": [[name, value, unit, state], ...]}`` (unit and state may be left out; state is ok, ng or warning); ``{"text": "..."}``;
-``{"scene": Scene}`` any drawing of the package, and ``{"image": array}`` a picture (uint8, RGB or RGBA) as it is.
+``{"scene": ...}`` a chart, a plot or any other drawing of the package, and ``{"image": array}`` a picture of any size. ``{"zoom": {"of": array, "name":
+"after"}}`` shows the same place in another picture of the same size, for example the result of another step.
 """
 from __future__ import annotations
 
@@ -114,8 +115,8 @@ def read_blocks(blocks, target, picture):
         kind, value = next(iter(block.items()))
         if kind == "zoom":
             value = {} if value in (None, True) else dict(value)
-            if set(value) - {"area", "factor"}:
-                raise ValueError("zoom takes area and factor, not %s" % ", ".join(sorted(set(value) - {"area", "factor"})))
+            if set(value) - {"area", "factor", "of", "name"}:
+                raise ValueError("zoom takes area, factor, of and name, not %s" % ", ".join(sorted(map(str, set(value) - {"area", "factor", "of", "name"}))))
             if value.get("area") is None:
                 if target is None:
                     raise ValueError("zoom needs an area, or the inset a target")
@@ -131,7 +132,10 @@ def read_blocks(blocks, target, picture):
             factor = value.get("factor")
             if factor is not None and (isinstance(factor, bool) or factor != int(factor) or not 1 <= factor <= 64):
                 raise ValueError("the factor of a zoom is a whole number from 1 to 64 (screen pixels for one of the picture), not %r" % (factor,))
+            other = value.get("of")
             value = {"area": [x0, y0, x1 - x0, y1 - y0], "factor": factor and int(factor)}
+            if other is not None:
+                value["of"] = _other(other, value["area"], picture, next(iter(block.values())).get("name"))
         elif kind == "table":
             rows = [list(row) if isinstance(row, (list, tuple)) else [row] for row in (value.items() if isinstance(value, dict) else value)]
             for row in rows:
@@ -141,18 +145,35 @@ def read_blocks(blocks, target, picture):
         elif kind == "text":
             value = str(value)
         elif kind == "scene":
-            if not (isinstance(value, Scene) or isinstance(value, list) and hasattr(value, "size")):
-                raise ValueError("scene takes a drawing of fullseye_view_chart_draw.Scene, not %s" % type(value).__name__)
+            from fullseye_view_insets_files import as_scene
+            value = as_scene(value)
         else:
-            value = np.asarray(value)
-            if value.dtype != np.uint8 or value.ndim not in (2, 3) or value.shape[2:] not in ((), (3,), (4,)) or not value.size:
-                raise ValueError("image takes uint8 numbers, grey, RGB or RGBA, not %s of %s" % ("x".join(map(str, value.shape)), value.dtype))
-            if value.ndim == 2:
-                value = np.repeat(value[..., None], 3, 2)
-            if value.shape[2] == 3:
-                value = np.concatenate([value, np.full((*value.shape[:2], 1), 255, np.uint8)], 2)
+            from fullseye_view_insets_files import as_pixels
+            value, ends = as_pixels(value)
+            if ends:
+                done += [{kind: value}, {"text": tr("black = %.6g, white = %.6g") % ends}]
+                continue
         done.append({kind: value})
     return done
+
+
+def _other(value, area, picture, name):
+    """The place *area* in another picture, ready to be drawn: ``{"name", "pixels", "range"}``. It is kept as it looks, and only this place."""
+    from fullseye_view_insets_files import as_pixels
+    x, y, w, h = area
+    if isinstance(value, dict):                                  # from a file or another process: the place alone
+        pixels, _ends = as_pixels(value.get("pixels"))
+        ends = value.get("range") and tuple(_finite(value["range"], 2, "the range of another picture is low, high"))
+        name = value.get("name")
+        if pixels.shape[:2] != (h, w):
+            raise ValueError("the place in the other picture has %d x %d pixels, not %d x %d" % (pixels.shape[1], pixels.shape[0], w, h))
+    else:
+        pixels, ends = as_pixels(value)
+        if pixels.shape[1::-1] != tuple(picture):
+            raise ValueError("the other picture of a zoom has %d x %d pixels, and this one %d x %d: the same place needs the same size"
+                             % (pixels.shape[1], pixels.shape[0], *picture))
+        pixels = pixels[y:y + h, x:x + w].copy()
+    return {"name": " ".join(str(name or tr("another picture")).split())[:200], "pixels": pixels, "range": ends and list(ends)}
 
 
 def _text(value):
@@ -280,7 +301,8 @@ def panel(inset, view, look, titled=None, width=None):
         kind, value = next(iter(block.items()))
         if kind == "zoom":
             (factor, less), area = zooms[i], value["area"]
-            pixels = look.cut(*area)
+            other = value.get("of")
+            pixels = other["pixels"] if other else look.cut(*area)
             if less > 1:
                 pixels = _reduced(pixels, less)
             y = math.ceil(y * ratio) / ratio                     # on a border of the screen's pixels: every pixel of the picture gets the same share
@@ -292,8 +314,11 @@ def panel(inset, view, look, titled=None, width=None):
             y += h + 2
             note = (tr("reduced: mean of %d x %d pixels") % (less, less) if less > 1 else tr("x1 (one screen pixel for one of the picture)") if factor == 1
                     else tr("x%d (%d screen pixels for one of the picture)") % (factor, factor))
-            for text in wrap(note, width, small, measure):
-                scene.text(PAD, y + low / 2, text, colour("muted"), small)
+            notes = [note]
+            if other:                                            # it has not the brightness of the window: say what black and white are
+                notes = [other["name"], note] + ([tr("black = %.6g, white = %.6g") % tuple(other["range"])] if other["range"] else [])
+            for n, text in ((n, t) for n, one in enumerate(notes) for t in wrap(one, width, small, measure)):
+                scene.text(PAD, y + low / 2, text, colour("text" if other and not n else "muted"), small, bold=bool(other and not n))
                 y += low
         elif kind == "table":
             for name, number, unit, state in value:
@@ -328,6 +353,12 @@ def panel(inset, view, look, titled=None, width=None):
                 scene.image(x, y, wide * s, high * s, value, smooth=s < 1)
             y += high * s
         y += 4
+    if inset.get("foreign") and blocks:
+        for i, text in enumerate(wrap(tr("made for another picture"), max(30, width - 18), small, measure)):
+            if not i:
+                _state(scene, PAD + 6, y + low / 2, "warning", colour)
+            scene.text(PAD + 18, y + low / 2, text, colour("text"), small)
+            y += low
     if inset.get("source") and blocks:
         for text in wrap(tr("from %s") % inset["source"], width, small, measure):
             scene.text(PAD, y + low / 2, text, colour("muted"), small)
@@ -520,7 +551,7 @@ class Insets:
 
     def _made(self, words, old=None):
         words = dict(words)
-        wrong = set(words) - {"title", "target", "blocks", "source", "width", "folded", "number"}
+        wrong = set(words) - {"title", "target", "blocks", "source", "width", "folded", "number", "foreign", "spot"}
         if wrong:
             raise ValueError("an inset takes title, target, blocks, source, width and folded, not %s" % ", ".join(sorted(wrong)))
         inset = dict(old or {"title": "", "target": None, "blocks": [], "source": "", "width": None, "folded": False, "spot": None, "own": False, "tip": None,
@@ -539,6 +570,10 @@ class Insets:
             inset["width"] = None if words["width"] is None else max(60.0, _finite([words["width"]], 1, "width is a number of pixels")[0])
         if "folded" in words:
             inset["folded"] = bool(words["folded"])
+        if words.get("foreign"):
+            inset["foreign"] = True
+        if words.get("spot") is not None:                        # from a file: where the person has put it
+            inset["spot"], inset["own"] = tuple(min(1.0, max(0.0, v)) for v in _finite(words["spot"], 2, "spot is two shares of the way in the window")), True
         if not (inset["title"] or inset["blocks"]):
             raise ValueError("an inset needs a title, a target or blocks")
         return inset
@@ -547,9 +582,13 @@ class Insets:
         """A new inset; returns its number."""
         if len(self.all) >= MOST:
             raise ValueError("a picture has at most %d insets" % MOST)
-        inset = self._made(words)
-        self.count += 1                                          # a number is never used again: a window or the AI may still mean the old one
-        inset["number"] = self.count
+        inset, number = self._made(words), words.get("number")
+        if number is None:
+            number = self.count + 1                              # a number is never used again: a window or the AI may still mean the old one
+        elif isinstance(number, bool) or not isinstance(number, int) or not 0 < number < 1_000_000 or any(i["number"] == number for i in self.all):
+            raise ValueError("the number of an inset is a whole number above 0 that no other one has, not %r" % (number,))
+        self.count = max(self.count, number)
+        inset["number"] = number
         self.keep()
         self.all.append(inset)
         self.changed(True)
@@ -933,12 +972,15 @@ class Insets:
         done = []
         for inset in self.all:
             one = {"number": inset["number"], "title": inset["title"], "target": inset["target"],
-                   "blocks": [b if next(iter(b)) in ("zoom", "table", "text") else {next(iter(b)): True} for b in inset["blocks"]]}
+                   "blocks": [{"zoom": dict(b["zoom"], of=b["zoom"]["of"]["name"])} if "zoom" in b and b["zoom"].get("of") else b
+                              if next(iter(b)) in ("zoom", "table", "text") else {next(iter(b)): True} for b in inset["blocks"]]}
             if inset["source"]:
                 one["source"] = inset["source"]
             one["shown"] = "in the list" if inset["listed"] else "folded" if inset["folded"] else "open"
             if inset["number"] in self.views:
                 one["own_window"] = True
+            if inset.get("foreign"):
+                one["remark"] = "made for another picture"
             done.append(one)
         return done
 
@@ -1024,6 +1066,6 @@ def read_all(wanted, picture):
     for words in [wanted] if isinstance(wanted, dict) else wanted:
         if not isinstance(words, dict):
             raise ValueError("insets is a list of dicts such as {\"target\": [x, y, width, height], \"title\": \"...\"}")
-        insets.add(**{k: v for k, v in words.items() if k != "number"})
+        insets.add(**words)
     insets.past.clear()
     return insets
