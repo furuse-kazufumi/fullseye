@@ -8375,6 +8375,42 @@ def _b_walk_footsteps(pool, rng):
     return (m, 0.1, ((5, 0), (3, 0)), 12, 0.3, 0.15, 0.25), {"extent": (0.0, 1.6, 0.0, 0.9)}
 
 
+_LABEL_K = [[300.0, 0.0, 80.0], [0.0, 300.0, 60.0], [0.0, 0.0, 1.0]]
+
+
+def _label_edges(rng, n=12):
+    # 缶のラベル(2026-12-28): 半径 30 mm、260 mm 先の円柱の左右の縁(行、列)と 0.05 画素の雑音。
+    half = 300.0 * 30.0 / (260.0 ** 2 - 30.0 ** 2) ** 0.5
+    rows = np.linspace(15.0, 105.0, n)
+    return [np.c_[rows, 80.0 + side * half + 0.05 * rng.standard_normal(n)] for side in (-1, 1)]
+
+
+def _b_label_edges(pool, rng):
+    return (_label_edges(rng), _LABEL_K, 30.0), {}
+
+
+def _b_label_surface(pool, rng):
+    # 上の口は 25 mm 上、見下ろして楕円に見える(行 = 60 - 300 * 25 / 260 のあたり)。
+    a = np.linspace(-np.pi, np.pi, 24, endpoint=False)
+    z = 260.0 - 30.0 * np.cos(a)
+    rim = np.c_[60.0 - 300.0 * 25.0 / z, 80.0 + 300.0 * 30.0 * np.sin(a) / z]
+    return (_label_edges(rng), _LABEL_K, 30.0), {"rim_points": rim}
+
+
+def _b_label_flat(pool, rng):
+    return (rng.random((120, 160)), _LABEL_K, (0.0, 0.0, 260.0), (0.0, 1.0, 0.0), 30.0), {"mm_per_px": 1.0}
+
+
+def _b_label_cone(pool, rng):
+    return (rng.random((120, 160)), _LABEL_K, (0.0, 250.0, 260.0), (0.0, -1.0, 0.0), 7.0), {"mm_per_px": 1.0, "slant_range_mm": (225.0, 275.0), "fill": 0.0}
+
+
+def _b_label_stitch(pool, rng):
+    import labelflatten
+    f = labelflatten.cylinder_flatten(*_b_label_flat(pool, rng)[0], mm_per_px=1.0, phi_range_deg=(-80, 80), s_range_mm=(-20, 20))
+    return ([f, f, f], (0.0, 120.0, 240.0)), {}
+
+
 def _soft_block(n=1):
     import softbody
     import softmesh
@@ -9313,6 +9349,8 @@ OP_ARG_BUILDERS = {
     "foot_slip_metrics": _b_walk_slip, "footstep_plan": _b_walk_footsteps,
     "static_contact_force_lp": _b_walk_contact_lp,
     "convex_hull_gap": _b_hull_gap,
+    "cylinder_from_edges": _b_label_edges, "surface_from_edges": _b_label_surface, "cylinder_flatten": _b_label_flat,
+    "cone_flatten": _b_label_cone, "cylinder_stitch": _b_label_stitch,
     "soft_solid_mesh": _b_soft_solid, "soft_box_mesh": _b_soft_box, "depth_complete": _b_depth_complete, "soft_material": _b_soft_material,
     "soft_equilibrium": _b_soft_equilibrium, "soft_grip": _b_soft_grip,
     "cad_read_step": _b_cad_read_step, "cad_solve_stress": _b_cad_solve, "cad_compare_photo": _b_cad_compare,

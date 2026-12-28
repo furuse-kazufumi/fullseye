@@ -24,6 +24,11 @@ _OP_FIND_129_TOP3 = json.loads(
 # 1.3.4 corrected descriptions, and two neighbours moved; the exact name is still first. The measured table stays as it is.
 # 1.3.4 で説明文を直したため隣が動いた 2 件。測った表は書き換えず、理由をここに書く。
 _OP_FIND_129_TOP3.update({
+    # 1.3.9: cone_flatten has the word "flatten" in its name; with two more ops named "edges" the edge filters of the same score
+    # stand before center_from_symmetric_edges. The exact name is still first.
+    # 1.3.9: cone_flatten は名前に flatten を持つ。edges を名に持つ op が 2 本増え、同じ点の縁の op が前に来た。先頭は同じ
+    "xsp_detrend_flatten": ["xsp_detrend_flatten", "background_flatten", "cone_flatten"],
+    "edges_image": ["edges_image", "canny", "cv_canny"],
     # 1.3.8: new operators for soft bodies and for the path of an arm have the word itself in their names
     # 1.3.8: 柔らかい物と腕の経路の新しい op が、同じ語を名前に持つので隣に来た
     "xmh_soft": ["xmh_soft", "soft_box_mesh", "soft_equilibrium"],

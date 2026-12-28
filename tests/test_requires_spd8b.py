@@ -53,7 +53,8 @@ _NEW_IN_1_3_6 = frozenset((
 
 
 _NEW_IN_1_3_9 = frozenset((
-    "depth_complete", "rs_correct", "rs_distort", "rs_estimate_from_line", "rs_estimate_motion",
+    "cone_flatten", "cylinder_flatten", "cylinder_from_edges", "cylinder_stitch", "depth_complete",
+    "rs_correct", "rs_distort", "rs_estimate_from_line", "rs_estimate_motion", "surface_from_edges",
 ))
 
 
@@ -131,10 +132,10 @@ def test_lazy_import_preserves_all_operator_requires():
     _assert_missing_ops_need_an_unavailable_backend(missing)
     if not missing:
         # Retain the measured full-install pins. 完全環境では従来の固定値も守る。
-        assert len(rows) == 4035
+        assert len(rows) == 4040
         assert sum(bool(row.get("requires")) for row in rows) == 469
         assert _requires_fingerprint(rows) == (
-            "248f4a809d77aa9746f9957ace09b05bb3da8f0f24d6c71d749e46113c946d89"
+            "8aa9d6eb2b86704346216f51fa9d7caf1189a7ab7ffc279695b7cf71e223d6f2"
         )
         # The operators of 1.3.8 without those of 1.3.9: still what was measured then. 1.3.8 までの分は前の値のまま。
         before = [row for row in rows if row["name"] not in _NEW_IN_1_3_9]

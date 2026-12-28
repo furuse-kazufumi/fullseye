@@ -147,6 +147,40 @@ Limits:
 - Real depth images with readings hidden on purpose: 0 to 0.3 % beyond 3 uncertainties. In the cluttered Kinect images of LM-O the uncertainty is larger than needed (95 % within 1). Lengths of a part measured over 10 % of the readings were short or long by 3 to 4 mm of 55 and 8 to 25 mm of 200: measure on `flag == 0`.
 - 1280 x 1024: 7 to 12 s. Peak memory of the process 0.4 GB with 12 % missing, 0.7 GB with 95 % missing and an image.
 
+### New: labels on cans, bottles and cups opened flat from a photo
+
+Five functions in the 3-D ledger, category `curvilinear`. They need the camera matrix and the radius. The names are provisional.
+
+- `cylinder_from_edges`: where the axis lies, from points on the two outline edges. The points can come straight from `measure_pos`; points that sit
+  on the print or the background are left out and counted. Returns the likely error (`position_sd_mm`) and what a focal length 1 % off would do. The flat
+  picture is upright when the label is upright in the photo; `label_down` (rows, columns) gives another way.
+- `cylinder_flatten`: a flat picture with the same size in mm for every pixel, not mirrored, for the readers of text, bar codes and QR codes, for comparison
+  with a good part and for measuring. Flags mark where the surface is steep or the photo is too coarse for the finest stroke (`detail_mm`).
+  A uint8 or uint16 photo gives values from 0 to 1, which the readers take directly.
+- `surface_from_edges`: tells a cylinder from a cone (cup) by the round rim, and says `unsure` when a rim that is a little oval would look the same
+  or when so little of the rim is seen that a cone of 1 degree cannot be ruled out.
+- `cone_flatten`: the same for a cone; the flat picture is a sector of a ring, without stretch.
+- `cylinder_stitch`: joins photos taken on a turntable into one turn and measures in pixels how far they lie apart where they overlap.
+  Overlaps too narrow for that, and turns given with the opposite sign, are said in the notes. For a lying part a positive turn moves the front up.
+
+Measured on simulated photos of a 66 mm can (blur and noise, no gloss or shadow), edges found by `measure_pos`, seen from 0 to 40 degrees above:
+
+| task | photo as it is | flat picture |
+|---|---|---|
+| QR code beside the middle, 15 photos | 0 read | 15 read |
+| text of 8 characters, right characters at 0 / 20 / 40 degrees | 5.2 / 0.6 / 0.0 | 8.0 / 8.0 / 8.0 |
+| length round the can | 9 to 11 % short | within 0.17 % |
+| largest grey difference between good parts placed a little differently | 0.80 | 0.009 |
+| the same with a scratch of 0.3 x 8 mm | hidden in the above | 0.37 or more |
+
+Over 5 to 100 mm radius, 0 to 60 degrees and 0.2 to 2 px of edge noise there was no bias, and at least 98 % of the points lay within two `position_sd_mm`, also with
+one point in eight far off or most of one edge missing. A turn that is written down wrongly is read to 0.05 degrees up to 0.9 degrees per column (0.3 at 2 degrees per column).
+
+Limits: a radius 1 % off makes every length 1 % off, and the photo cannot show it. With a radius of 10 mm or less in a wide photo the position is
+several percent of the radius off. A cylinder whose rim is 3 % oval is not called a cone, but then
+a slight cone cannot be told either; a rim more than 4 % oval can still read as a cone (it depends on which way it is longer), with a note that gives the size of the effect. A long printed line
+beside the outline can be taken for the edge. Where the print in an overlap is faint or repeats, the turn is not checked, and the notes say so.
+
 ### Fixed: a result table with NaN or infinity can be saved
 
 - `save_json` refused a table that holds NaN or infinity, for example a result with parts that were not seen. It is now saved and
