@@ -23,7 +23,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `apply_metrology_model` uses samples beyond the window for the gradient and tests the fitted edge position against the requested search width.
 - `light_section_scan` and `light_section_height_map` retain the positions of dark frames in the motion sequence and height grid.
 - Fixed-intrinsics stereo LM retains the specified camera skew in projection, the fitted pose, and the returned matrices.
-- `bundle_adjust` and `find_marks_and_pose` fit scenes with distant datums in local coordinates and return results in the supplied coordinates.
+- `bundle_adjust` and `find_marks_and_pose` fit scenes with distant datums in local coordinates and return results in the supplied coordinates. Dot-plate reprojection residuals and the RMS limit use the returned pose, including rounding at the supplied datum.
 - Compact PPF models can be reused with array or list geometry and round-trip through JSON tables for `surface_match`, `ppf_pose_hypotheses`, and the two-stage `find_surface_pose`. For old tuple-key archives, rebuild with `ppf_model` using the saved points, normals, distance step and angle bins.
 - `obb` returns a segment with zero transverse half-widths for two points.
 

@@ -324,7 +324,9 @@ def find_marks_and_pose(image, cam_par, caltab, thresh=0.5, max_reproj_rms=3.0):
     「かろうじて通った」。``max_reproj_rms=None`` なら ``None``)。
     world は ``caltab["points"]`` の (y, x) をそのまま (x, y, 0) とする。
     遠い板原点では局所座標で解き、姿勢と H を板座標へ戻す。
-    Poses and homographies use the supplied board coordinates, including with a distant datum.
+    Poses and homographies use the supplied board coordinates. The residuals and gate
+    measure the returned pose, including the rounding of its translation at a distant datum.
+    再投影誤差には遠い板原点へ戻す際の丸めも含む。
     """
     from calib import _K
     from transforms import proj_hom_mat2d_to_pose
@@ -367,6 +369,23 @@ def find_marks_and_pose(image, cam_par, caltab, thresh=0.5, max_reproj_rms=3.0):
     # ホモグラフィ分解は初期値。再投影誤差を姿勢 6 自由度で非線形最小化して仕上げる。
     world3 = np.column_stack([world_xy[ii], np.zeros(len(ii))])
     pose, residuals = _refine_pose(world3, marks[jj], K, pose)
+    if origin is not None:
+        from fractions import Fraction
+
+        from calib import project_3d_point
+
+        # 大きな項の相殺を正確に計算してから、返す平行移動を一度だけ丸める。
+        # Cancel the large terms exactly and round the exported translation once.
+        ox, oy = map(Fraction, origin)
+        shift = [Fraction(row[0]) * ox + Fraction(row[1]) * oy for row in pose[:3]]
+        pose[:3, 3] = [float(Fraction(t) - s) for t, s in zip(pose[:3, 3], shift)]
+        H[:, 2] -= H[:, :2] @ origin
+        local_pose = pose.copy()
+        local_pose[:3, 3] = [float(Fraction(t) + s) for t, s in zip(pose[:3, 3], shift)]
+        if np.any(world3 @ local_pose[2, :3] + local_pose[2, 3] <= 0):
+            raise ValueError("find_marks_and_pose: returned pose puts plate marks at or behind the camera "
+                             "at the supplied datum; use a local plate datum")
+        residuals = np.linalg.norm(project_3d_point(world3, K, local_pose) - marks[jj], axis=1)
     rms = float(np.sqrt(np.mean(residuals ** 2)))
     # ★このゲートが**捕まえないもの**: 一枚の平面ターゲットに対する内部パラメータの
     # 誤り(特に fx/fy の比)。平面 1 枚の homography は内部パラメータに 2 つしか
@@ -381,11 +400,12 @@ def find_marks_and_pose(image, cam_par, caltab, thresh=0.5, max_reproj_rms=3.0):
         max_reproj_rms = _finite_scalar(max_reproj_rms, "max_reproj_rms", "find_marks_and_pose",
                                         positive=True)
     if max_reproj_rms is not None and rms > max_reproj_rms:
+        if origin is not None:
+            raise ValueError(f"find_marks_and_pose: returned pose reprojection RMS {rms:.2f} px > "
+                             f"{max_reproj_rms} px at the supplied plate datum; use a local plate datum "
+                             "and check correspondence and calibration")
         raise ValueError(f"find_marks_and_pose: pose reprojection RMS {rms:.2f} px > "
                          f"{max_reproj_rms} px — correspondence or calibration is wrong")
-    if origin is not None:
-        pose[:3, 3] -= pose[:3, :2] @ origin
-        H[:, 2] -= H[:, :2] @ origin
     return {"marks": marks[jj], "ideal_index": ii, "pose": pose, "homography": H,
             "reproj_rms": rms, "residuals": residuals, "n_marks": int(len(marks)),
             "reproj_margin": None if max_reproj_rms is None else float(max_reproj_rms) - rms}
