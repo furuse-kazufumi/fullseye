@@ -903,7 +903,8 @@ def surface_psd(z, dx, kind="areal", dy=None):
     """高さ場のパワースペクトル密度。``(q, C)`` を返す。**規約を引数で明示する。**
 
     引数
-      z       高さ場(平均は内部で引く。DC ビンは返さない)。
+      z       高さ場(平均を引き、FFT 原点だけを除いて環平均)。
+              Subtract the mean and exclude only the FFT origin before binning.
       dx, dy  標本間隔。``dy=None`` は正方画素。
       kind    ``"areal"`` … 2 次元 PSD ``C_2D(q)`` の環平均。
               ``"radial"`` … 1 次元動径 PSD ``C_1D(q) = 2π q C_2D(q)``。
@@ -978,11 +979,11 @@ def surface_psd(z, dx, kind="areal", dy=None):
     dq = max(1.0 / (ny * fy), 1.0 / (nx * fx))
     idx = np.rint(qr / dq).astype(np.int64)
     nb = int(idx.max()) + 1
-    cnt = np.bincount(idx.ravel(), minlength=nb).astype(np.float64)
-    qsum = np.bincount(idx.ravel(), weights=qr.ravel(), minlength=nb)
-    csum = np.bincount(idx.ravel(), weights=c2d.ravel(), minlength=nb)
-    keep = np.zeros(nb, dtype=bool)
-    keep[1:] = cnt[1:] > 0                      # DC ビンは落とす
+    modes = idx.ravel()[1:]
+    cnt = np.bincount(modes, minlength=nb).astype(np.float64)
+    qsum = np.bincount(modes, weights=qr.ravel()[1:], minlength=nb)
+    csum = np.bincount(modes, weights=c2d.ravel()[1:], minlength=nb)
+    keep = cnt > 0
     q = qsum[keep] / cnt[keep]
     c = csum[keep] / cnt[keep]
     if kind == "radial":

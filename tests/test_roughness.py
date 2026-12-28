@@ -658,6 +658,24 @@ def test_surface_psd_excludes_dc_and_is_ordered():
     assert np.allclose(c, c2)                              # 直流は結果を汚さない
 
 
+@pytest.mark.parametrize("shape,dx,dy,axis", [((10, 90), 0.75, 1., 1), ((72, 12), 1., 1.5, 0)])
+def test_surface_psd_excludes_only_the_fft_origin(shape, dx, dy, axis):
+    a = np.broadcast_to(2.5 * np.cos(2 * np.pi * np.indices(shape)[axis] / shape[axis]), shape)
+    dq_x, dq_y = 1 / (shape[1] * dx), 1 / (shape[0] * dy)
+    df = min(dq_x, dq_y)
+    count = 2 * int(max(dq_x, dq_y) / (2 * df))
+    expected_q = df * (1 + count / 2) / 2
+    expected = np.var(a) / (dq_x * dq_y * count)
+    q, density = R.surface_psd(a, dx, dy=dy)
+    qr, radial = R.surface_psd(a, dx, dy=dy, kind="radial")
+    print(q[0], density[0], expected_q, expected)
+    assert q[0] == pytest.approx(expected_q)
+    assert density[0] == pytest.approx(expected)
+    np.testing.assert_array_equal(qr, q)
+    assert radial[0] == pytest.approx(2 * np.pi * expected_q * expected)
+    assert density[1:].max() < 1e-23
+
+
 def test_surface_psd_scales_with_height_squared():
     z, _ = R.surface_synth_psd(64, 1.0, 0.8, 4.0, 32.0, 1.0, 2)
     _, c1 = R.surface_psd(z, 1.0, kind="areal")
