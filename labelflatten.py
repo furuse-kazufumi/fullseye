@@ -182,12 +182,14 @@ def _straight(q, k):
     """Which of an edge's points lie on one line, and how the rest scatter -> (mask, sd in photo pixels, factor).
 
     *q*: (n, 3) rays with z = 1, in order along the edge. Starts from the line through two of the points with the
-    least median distance, keeps what is within 4 robust standard deviations (never closer than 0.15 px). The factor
+    least median distance, keeps what is within 4 robust standard deviations (5.5 with fewer than 30 points, never closer than
+    0.15 px; all with fewer than 8). The factor
     is how much more a mean over the points scatters than it would if neighbours were independent (1: independent)."""
     n = len(q)
     p = np.column_stack([q[:, 0] * k[0, 0], q[:, 1] * k[1, 1]])
     keep = np.ones(n, bool)
-    if n >= 6:
+    wide = 4.0 if n >= 30 else 5.5                          # few points: the robust scatter itself is uncertain
+    if n >= 8:
         idx = np.unique(np.linspace(0, n - 1, min(n, 60)).astype(int))
         i, j = np.triu_indices(idx.size, 1)
         a, b = p[idx[i]], p[idx[j]]
@@ -198,12 +200,12 @@ def _straight(q, k):
             r = np.abs((p[idx, 0][None] - a[:, :1]) * t[:, 1:] - (p[idx, 1][None] - a[:, 1:]) * t[:, :1])
             m = int(np.argmin(np.median(r, axis=1)))
             keep = np.abs((p[:, 0] - a[m, 0]) * t[m, 1] - (p[:, 1] - a[m, 1]) * t[m, 0]) <= \
-                max(4 * 1.4826 * float(np.median(r[m])), 0.5)
+                max(wide * 1.4826 * float(np.median(r[m])), 0.5)
             for _ in range(5):
                 c, d = _fit_dir(p[keep])
                 e = (p[:, 0] - c[0]) * d[1] - (p[:, 1] - c[1]) * d[0]
                 sd = 1.4826 * float(np.median(np.abs(e[keep]))) * math.sqrt(keep.sum() / max(keep.sum() - 2, 1))
-                new = np.abs(e) <= max(4 * sd, 0.15)
+                new = np.abs(e) <= max(wide * sd, 0.15)
                 if new.sum() < 4 or np.array_equal(new, keep):
                     break
                 keep = new
@@ -296,8 +298,8 @@ def cylinder_from_edges(edge_lines, K, radius_mm, *, dist=None):
     distortion, taken out of the edges' points (an edge bent by the lens is not straight: give points near its
     middle or a photo already undistorted).
 
-    Give several points along each edge (5 or more; ``edges_sub_pix`` or ``measure_pos`` find them), in any order. With
-    6 or more, points off the line of the others are left out; ``edge_points_used`` has (used, given) for each edge and
+    Give several points along each edge (8 or more; ``edges_sub_pix`` or ``measure_pos`` find them), in any order. With
+    8 or more, points off the line of the others are left out; ``edge_points_used`` has (used, given) for each edge and
     ``edge_sd_px`` the scatter of the used ones. ``s_range_mm`` is the length along the axis that the edges cover, for
     :func:`cylinder_flatten`.
 
