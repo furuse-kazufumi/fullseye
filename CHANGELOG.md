@@ -145,6 +145,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   servers in one process start and end in any order.
 - Changed default in the MCP server only: a video whose beginning is damaged, a multipart `.mjpeg`, and Y4M, NUT, MXF or raw DV under another ending
   are refused.
+- A command that an AI sends to a window (`fullseye_windows` with `action="do"`), such as `inset add {...}`, opens only files in the open folders.
+  The process with the windows keeps the same rule, and the answers show `<root>` in place of whole paths. `fullseye.windows("do", ...)` and the command line work as before.
 - A window that shows a video whose frame times are unknown, such as many `.mpg` files, can jump to any frame it lists; it stopped with an error before.
 - Without OpenCV, a jump in a video could show another frame than its number says (`.ts`, `.avi`, some `.mp4`) or fail (short `.mpg`, `.ts`, `.mjpeg`); the frame is right now, and
   outside of MP4, MOV, MKV and WebM a jump reads from the beginning, which takes longer.

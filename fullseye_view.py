@@ -1406,6 +1406,10 @@ def windows(action=None, window=None, place=None, *, screen=None, zoom=None, at=
               "zoom": zoom, "at": _plain(at), "area": _plain(area), "view": _plain(view), "yaw": yaw, "pitch": pitch, "pivot": _plain(pivot), "name": name,
               "path": path, "what": what, "server": server,
               "on": None if on is None else bool(on), "everyone": bool(everyone)}
+    if action == "do":
+        import fullseye_view_kinds as kinds
+        if kinds._guarded():                                     # from the MCP server: the windows open the files of this table and no other
+            header["files"] = kinds._file_table(what)
     reason = why_not()
     if reason:
         return Answer(windows=[], reason=reason)
