@@ -407,7 +407,7 @@ def test_every_text_that_goes_into_a_prompt_has_its_local_paths_hidden(lang):
     seen = {
         "general": ask.build_prompt("general", lang, "why can I not open %s ?" % WIN_SECRET),
         "op": ask.build_prompt("op", lang, "", op="median", op_help="see %s\n%s" % (NIX_SECRET, HELP)),
-        "error": ask.build_prompt("error", lang, "", error=two, line=2),
+        "error": ask.build_prompt("error", lang, "", error=two, line=2, names=True),
         "program": ask.build_prompt("program", lang, "about " + NIX_SECRET,
                                     program="img = load(r'%s')\nout = save('%s')" % (WIN_SECRET, NIX_SECRET)),
     }
@@ -432,7 +432,7 @@ def test_every_text_that_goes_into_a_prompt_has_its_local_paths_hidden(lang):
 def test_local_paths_are_hidden_before_the_text_is_cut():
     """切り口にパスの半分を残さない: 落としてから切る。"""
     filler = "x" * (ask.PASTE_MAX["error"] - 30)
-    p = ask.build_prompt("error", "en", "", error="%s %s tail" % (filler, WIN_SECRET))
+    p = ask.build_prompt("error", "en", "", error="%s %s tail" % (filler, WIN_SECRET), names=True)
     assert _no_secret(p) == [] and "C:" not in _block(p)
     assert "<…>/no_such_image.png" in p and not p.cut              # 落とした後は上限に収まる(切らない)
     q = ask.build_prompt("error", "en", "", error="%s %s %s" % (filler, WIN_SECRET, "y" * 200))
@@ -1349,6 +1349,7 @@ def test_opening_a_file_successfully_ends_an_earlier_failure(launch, tmp_path):
 # ---- エラーの文に、手元のパスを入れない(公開前の独立レビュー S1) ----
 def _assert_no_secret_anywhere(dlg, opened, name, *, name_only=False):
     """いまの下見・選択肢の文・注記・「開く」で渡る URL・クリップボードのどこにも、利用者名・フォルダ名が無い。"""
+    dlg.with_names.setChecked(True)                           # 名前も渡すと選んだ時でも、フォルダ名と利用者名は出ない
     shown = dlg.preview.toPlainText()
     assert dlg.kind() == "error" and dlg.prompt() is not None
     assert _no_secret(shown) == [], shown
@@ -1673,7 +1674,7 @@ def test_japanese_ui_leaves_no_english_text_in_the_window(launch, monkeypatch):
     win._report_error("Could not open image", "%s\n\n%s" % (WIN_SECRET, "boom")); _pump()
     dlg.refresh(); _choose(dlg, "error")
     assert "手元のファイルのパスは、ファイル名だけにしました" in dlg.note.text()
-    assert "フォルダ名を伏せて「<…>/ファイル名」と書いてあります" in dlg.preview.toPlainText()
+    assert "フォルダ名とファイル名を伏せて「<…>/ファイル」と書いてあります" in dlg.preview.toPlainText()
     assert _no_secret(dlg.preview.toPlainText()) == []
     assert [t for t in _window_texts(dlg) if not _CJK.search(t)] == []
 
@@ -1804,3 +1805,39 @@ def test_a_key_the_user_bound_in_an_earlier_version_is_not_dropped():
     mine = km.Keymap()
     assert [p for p in mine.assign("ask_ai", ("Ctrl+Shift+F1",)) if p.level == "error"] == []
     assert mine.keys("ask_ai") == ("Ctrl+Shift+F1",)
+
+
+# --------------------------------------------------------------------------- #
+# 2026-12-28: ファイル名も、選んだ時だけ(人や取引先の名前が入っている事がある)
+# --------------------------------------------------------------------------- #
+@pytest.mark.parametrize("text, want", [
+    ("cannot read C:\\Users\\x\\clinic\\Yamada Taro.png: no such file", "cannot read <…>/file: no such file"),
+    ("No such file: '/home/x/data/山田 太郎.dcm'", "No such file: '<…>/file'"),
+    ("could not open part_7.PNG, retry", "could not open <…>/file, retry"),
+    ("failed: '田中 一郎.tif' is empty", "failed: '<…>/file' is empty"),
+    ("np.load failed at numpy.random.default_rng, a.b, 0.5.", "np.load failed at numpy.random.default_rng, a.b, 0.5."),
+])
+def test_file_names_in_an_error_go_in_only_when_chosen(text, want):
+    done = ask.build_prompt("error", "en", "", error=text)
+    assert done.pasted == want and done.names_hidden == want.count("<…>/file") and ("<…>/file:" in done.replace(want, "")) == bool(done.names_hidden)
+    named = ask.build_prompt("error", "en", "", error=text, names=True)
+    assert named.pasted == ask.hide_local_paths(text) and named.names_hidden == 0
+    program = ask.build_prompt("program", "en", "", program="x = read('Yamada.png')  # Taro")
+    assert "Yamada.png" in program and "# Taro" in program       # 人が自分で選んで渡す物
+
+
+def test_the_box_for_the_names_belongs_to_the_error_and_is_off_at_every_opening(launch):
+    import studio_ask_qt as qt
+    win, _opened = launch()
+    error = {"text": "cannot read C:\\clinic\\Yamada Taro.png: gone", "line": None}
+    win._open_ask("error", error=error)
+    dlg = win._ask_dlg
+    assert dlg.with_names.isVisibleTo(dlg) and not dlg.with_names.isChecked()
+    assert "Yamada" not in dlg.preview.toPlainText() and dlg._tr(qt.S_NOTE_NAMES) in dlg.note.text()
+    dlg.with_names.setChecked(True)
+    assert "<…>/Yamada Taro.png" in dlg.preview.toPlainText() and "clinic" not in dlg.preview.toPlainText()
+    assert dlg.preview.toPlainText() == str(dlg.prompt()) and dlg._tr(qt.S_NOTE_NAMES) not in dlg.note.text()
+    win._open_ask("error", error=error)
+    assert not dlg.with_names.isChecked() and "Yamada" not in dlg.preview.toPlainText()
+    dlg.kind_box.setCurrentIndex(dlg.kind_box.findData("program"))
+    assert not dlg.with_names.isVisibleTo(dlg) and dlg._tr(qt.S_NOTE_PROGRAM_NAMES) in dlg.note.text()

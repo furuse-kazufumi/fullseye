@@ -34,6 +34,7 @@ PIXELS_FROM = 12                                                 # pixels of the
 # words
 # --------------------------------------------------------------------------- #
 LANGUAGES = ("en", "ja", "zh", "tw", "ko", "de", "hi")
+LIVE_SECONDS = 2                                                 # pictures that come faster than this are one going on, no other picture
 #: Words that the table of Studio (``studio_assets/i18n.json``) does not have: ja, zh, tw, ko, de, hi.
 _WORDS = {
     "Fit to window": ("窓に合わせる", "适合窗口", "符合視窗", "창에 맞추기", "An Fenster anpassen", "विंडो में फ़िट करें"),
@@ -522,6 +523,10 @@ def pane_class(QtWidgets, QtGui, QtCore):
             texts = ["%d" % v if self.array.dtype.kind in "ui" else "%.5g" % float(v) for v in values]
             return texts[0] if len(texts) == 1 else "(" + ", ".join(texts) + ")"
 
+    def app_keys():
+        """The keys that are down now: the event of Shift itself does not have it yet, or still has it."""
+        return QtWidgets.QApplication.queryKeyboardModifiers()
+
     class RasterCanvas(QtWidgets.QGraphicsView):
         """The drawing area. Wheel: zoom at the mouse; drag: move; double click: whole picture."""
 
@@ -794,6 +799,26 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 self.viewport().setCursor(Qt.CursorShape.CrossCursor) if what else self.viewport().unsetCursor()
                 self.arming.emit()
 
+        held = None                                              # what a drag would do because of the key that is down: "area", "line"
+
+        def hold(self, keys):
+            """Shift or Ctrl is down over the picture: the shape of the mouse and a short word say what a drag does now."""
+            shift, ctrl = keys & Qt.KeyboardModifier.ShiftModifier, keys & Qt.KeyboardModifier.ControlModifier
+            what = None if self.arm or self._press is not None or not self.viewport().underMouse() or self.picture is None else (
+                "area" if shift and not ctrl else "line" if ctrl and not shift and getattr(self.parent(), "lined", False) else None)
+            if what != self.held:
+                self.held = what
+                self.viewport().setCursor(Qt.CursorShape.CrossCursor) if what or self.arm else self.viewport().unsetCursor()
+                if what:
+                    import fullseye_view_guide as guide
+                    QtWidgets.QToolTip.showText(QtGui.QCursor.pos(), "%s: %s" % (guide.word("drag"), guide.word(what)), self.viewport())
+                else:
+                    QtWidgets.QToolTip.hideText()
+
+        def keyReleaseEvent(self, event):
+            self.hold(app_keys())
+            super().keyReleaseEvent(event)
+
         def on_mark(self, position):
             """Is this position of the viewport on the cross of the marked point? Then a click takes the mark away."""
             if self.mark is None or len(self.mark) != 2:
@@ -824,6 +849,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 self.point_at(event.position().toPoint())
                 return
             super().mouseMoveEvent(event)
+            if self._press is None:
+                self.hold(event.modifiers())
             if self._press is not None and event.buttons() & Qt.MouseButton.LeftButton and self.larger():
                 self._dragged = self._dragged or (event.position().toPoint() - self._press).manhattanLength() > 4
             self.point_at(event.position().toPoint())
@@ -836,6 +863,9 @@ def pane_class(QtWidgets, QtGui, QtCore):
 
         def leaveEvent(self, event):
             super().leaveEvent(event)
+            if self.held:
+                self.held = None
+                self.viewport().unsetCursor()
             self._at = None
             self._find()
             self.view_changed.emit()
@@ -849,6 +879,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
             return super().viewportEvent(event)
 
         def keyPressEvent(self, event):
+            if event.key() in (Qt.Key.Key_Shift, Qt.Key.Key_Control):
+                self.hold(app_keys())
             if self.layer is not None and self.layer.key(event):
                 event.accept()
                 return
@@ -915,6 +947,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.canvas.view_changed.connect(self._view_changed)
             self.canvas.arming.connect(self.show_arm)
             self.charts = frozenset()
+            self._came, self._inset_files = -math.inf, {}        # when the last picture came; the two actions for the files of the small windows
             self.actions_by_name = {
                 "fit": self._action("Fit to window", "Fit the image to this window", "fit", self.canvas.fit, "Ctrl+0"),
                 "actual_size": self._action("Actual size (1:1)", "Actual size (1:1)", "actual", self.canvas.reset_zoom, "Ctrl+Alt+1"),
@@ -946,13 +979,18 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 action.setIcon(icon(QtGui, QtCore, picture))
             if keys:
                 action.setShortcuts([QtGui.QKeySequence(k) for k in keys])
-            action.triggered.connect(lambda _checked=False: run())
+            stays = text in ("Zoom in", "Zoom out", "Mark an area", "Draw a profile line")
+            action.triggered.connect(lambda _checked=False: (stays or self.canvas.armed(None), run()))         # something else is begun: the tool is put down
             self.addAction(action)
             return action
 
         # -- what every pane offers ----------------------------------------------------- #
         def set_content(self, item, serial, keep=True):
             self.serial = serial
+            now = time.monotonic()
+            if now - self._came > LIVE_SECONDS:                  # another picture: the tool was meant for the one before. Not while pictures come one after the other
+                self.canvas.armed(None)
+            self._came = now
             if item.get("insets") is None:                       # they stay with this result: also when the person goes back to it
                 size = item["arrays"][0].shape[1::-1]
                 given = item["meta"].get("insets")
@@ -1374,9 +1412,12 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 for save in (True, False):
                     if save and not self.insets.all:
                         continue
-                    action = QtGui.QAction(tr_inset("Save the small windows…" if save else "Open saved small windows…"), self)
-                    action.setObjectName("save_insets" if save else "save_insets_open")
-                    action.triggered.connect(lambda _on=False, s=save: self.insets_dialog(s))
+                    action = self._inset_files.get(save)
+                    if action is None:
+                        action = self._inset_files[save] = QtGui.QAction(self)
+                        action.setObjectName("save_insets" if save else "save_insets_open")
+                        action.triggered.connect(lambda _on=False, s=save: self.insets_dialog(s))
+                    action.setText(tr_inset("Save the small windows…" if save else "Open saved small windows…"))
                     small.append(action)
             return [*small, *[None] * bool(small), a["fit"], a["actual_size"], a["zoom_in"], a["zoom_out"], None, *[a["mark_area"]] * (self.detail is None), *[a["mark_line"]] * (self.lined and self.detail is None), *[a["clear_mark"]] * (self.canvas.mark is not None), *false, None, *[a["copy_original"]] * bool(coloured), a["copy"], a["copy_visible"], a["copy_value"],
                     None, a["save"], *[a["save_shown"]] * bool(coloured), a["save_seen"]] + ([None, a["rate"]] if self.canvas.picture is not None and self.canvas.picture.meta.get("timing") else [])

@@ -47,10 +47,11 @@ def test_every_named_action_exists(app, pane):  # noqa: F811
     labels[5:20, 5:20], labels[30:50, 30:50] = 1, 2
     panes = {"picture": pane, "features": opened("features", view.pack(labels, kind="features"), (800, 500)), "plot": opened("plot", fp.pack(fp.plot([1., 2, 3, 2, 1], "individuals")), (500, 400)),
              "chart": opened("chart", view.pack(PICTURE, kind="chart"), (500, 400)), "video": opened("video", film.pack(np.zeros((4, 20, 20), np.uint8), kind="video"), (500, 400))}
+    panes["3d"] = opened("3d", view.pack(np.eye(20), kind="height"), (400, 400))
     assert set(panes) == set(guide.ROWS)
     for kind, one in panes.items():
-        assert not [a for *_w, a in guide.rows(kind) if a is not None and a not in one.actions_by_name], kind
-    for kind in ("features", "plot", "chart", "video"):
+        assert not [a for *_w, a in guide.rows(kind) if a is not None and a not in (one.actions if kind == "3d" else one.actions_by_name)], kind
+    for kind in ("features", "plot", "chart", "video", "3d"):
         panes[kind].release()
         panes[kind].close()
 
@@ -157,13 +158,13 @@ def test_the_question_mark_is_always_at_the_same_place(person):  # noqa: F811
 
 def test_the_list_finds_and_does(person):  # noqa: F811
     view.show(PICTURE, "a", place=(0, 0, 900, 500))
-    seen = person.does("(lambda w: [w.help.click(), %s][1])(windows[1])" % ROWS)
-    assert seen[0] == ["Show the AI “here”: an area", "Shift + drag"] and ["Zoom in or out at the mouse", "Wheel"] in seen
+    seen = person.does("(lambda w: [w.show_keys(), %s][1])(windows[1])" % ROWS)
+    assert seen[0] == ["Show the AI “here”: an area", "Shift + drag   ▶ show me"] and ["All actions for this place", "Right button"] in seen
     assert any(row[0].startswith("Copy as seen") for row in seen) and any(row[1] == "F10" for row in seen)
     few = person.does("(lambda w: [w.sheet.field.setText('AI area'), %s][1])(windows[1])" % ROWS)
     assert 0 < len(few) < 4 and all("AI" in row[0] for row in few)
-    done = "(lambda w: [QtTest.QTest.keyClick(w.sheet.field, QtCore.Qt.Key.Key_Return), QtTest.QTest.qWait(60), w.pane.canvas.arm][2])(windows[1])"
-    assert person.does(done) == "area"
+    done = "(lambda w: [QtTest.QTest.keyClick(w.sheet.field, QtCore.Qt.Key.Key_Return), QtTest.QTest.qWait(60), w.tour.steps[w.tour.at][0]][2])(windows[1])"
+    assert person.does(done) == "area"                           # "show me": at its place in the window
 
 
 def test_the_line_of_the_first_times(tmp_path, monkeypatch):
@@ -196,3 +197,24 @@ def test_only_a_window_that_the_person_touches_tells(person, tmp_path):  # noqa:
     person.does("[windows[1].no_more.click(), setattr(windows[2], 'has_told', False)] and None")
     person.does(click % 2)
     assert person.does("[windows[n].teller.isVisible() for n in (1, 2)]") == [False, False]
+
+
+def test_a_key_that_is_held_says_what_a_drag_does(pane, app, monkeypatch):  # noqa: F811
+    from PySide6 import QtCore, QtWidgets
+    Key, Shape = QtCore.Qt.KeyboardModifier, QtCore.Qt.CursorShape
+    pane.set_content(view.pack(PICTURE), 1)
+    settled(app)
+    canvas = pane.canvas
+    place = canvas.viewport()
+    monkeypatch.setattr(type(place), "underMouse", lambda _self: True)
+    canvas.hold(Key.ShiftModifier)
+    assert place.cursor().shape() == Shape.CrossCursor and QtWidgets.QToolTip.text() == "drag: Show the AI “here”: an area"
+    canvas.hold(Key.NoModifier)
+    assert place.cursor().shape() != Shape.CrossCursor and canvas.held is None and canvas.mark is None
+    canvas.hold(Key.ControlModifier)
+    assert canvas.held is None                                   # no chart: Ctrl + drag draws nothing
+    pane.set_lined(1, True)
+    canvas.hold(Key.ControlModifier)
+    assert canvas.held == "line"
+    canvas.hold(Key.NoModifier)
+    pane.set_lined(1, False)

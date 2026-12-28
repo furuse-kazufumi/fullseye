@@ -77,6 +77,40 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   tabs, the names of the results, the captions of both halves of a video, the line of times and the line at the bottom. A text that is seen in full has no such tooltip any more; width,
   zoom and language are looked at each time. At most ten lines, never read as HTML. (Not yet for the keyboard alone; a screen reader reads the whole bottom line.)
 
+### Changed: "Ask an AI" of Fullseye Studio leaves out file names
+
+- **The text of an error goes into the question without the names of files** (written as <…>/file); they may be those of a person or a customer. "Also hand over the names" puts them in for
+  this one question. Folders and user names are left out as before. The text of the Program is not changed, and the dialog says so.
+
+### Fixed: an empty check box is seen
+
+- **A check box that is off had no box at all**, only its words, in Fullseye Studio and in the result windows, dark and light; in lists and tables the box was hardly seen. It has a frame now.
+
+### Added: the window shows what one can do, at its place
+
+- **The question mark now shows it in the window itself**: a ring or an arrow at the real place, one thing at a time, with a faint drawing of what happens (a rectangle that grows, the
+  range that gets its colour, the line with its profile), "Next", "Back" and "Try it": then the person does it and gets a tick. The list stays one click away, and its rows have
+  "show me". Only what is there now is shown; the drawing follows the size of the window, stands still when the system is asked for less movement, and never changes data, choices or
+  saved pictures. Esc, or a click outside of the window, ends it. A small window shows the words alone.
+- **"Ask an AI…" in the menu and the list of every result window**: the dialog of Fullseye Studio with this window as the subject. The question carries the kind of window, the size of
+  what it shows, the names of the columns, the operator and what one can do there. Values, and the names of the window and the file (they may be those of a person), go in only when the
+  person ticks their box, which every opening clears; the picture itself never does. Opening the dialog sends and
+  copies nothing, and the text that is shown is the text that is handed over.
+- **Shift or Ctrl held down over a picture says what a drag does now**, with the shape of the mouse and a short word.
+
+### Fixed: the new tools of the windows, after an audit
+
+- "Copy as picture" of a table of features no longer has the button that is only there under the mouse. "Mark an area" and "Draw a profile line" are put down by another action or another
+  picture. The line that a window says by itself stays away after its cross and after three times also where nothing can be written, and two processes count together; work with keys brings
+  it too. The list "What you can do" has the actions of the window itself (rename, arrange, close) and those one level deeper (3-D views), leaves out what cannot be done now, names what a drag
+  does in this kind of chart, and gives what does not fit as a tooltip. The line of a small window keeps its end in the picture when the window changes its size, and a picture that comes
+  again under another title keeps its small windows as the person has left them. A composed tooltip has ten lines at most. A cell of a table that is seen whole has no tooltip that repeats it.
+
+### Fixed: a viewer that nobody could close
+
+- **Without a screen a pinned window kept its process running for ever** after the program that had opened it was gone: there is nobody who could close it. It now ends an hour after its
+  conversation. On a desktop a pinned window stays until the person closes it, as before.
+
 ### Fixed: the word for the view from above
 
 - **The top side of the cube of a 3-D window, its menu and its status line said "in front" instead of "top"** in every language but English (Japanese 「手前」, now 「上」): they had taken the

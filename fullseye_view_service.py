@@ -27,6 +27,7 @@ import fullseye_view_owner as owners
 import fullseye_view_place as places
 import fullseye_view_terminal as terminals
 import fullseye_view_tools as rows
+import fullseye_view_tour as tours
 
 PANE = """What a window needs from the part inside it (a QWidget class made by ``pane_class(QtWidgets, QtGui, QtCore)``).
 
@@ -750,6 +751,7 @@ def serve(endpoint):
             self.keepers = Keepers()
             self.what = ""
             self.by_call = False                                 # closed by a call, not by the person
+            self.alone = 0.0                                     # since when it is
             self.outlived = False                                # its conversation has ended while it was pinned: only the person closes it
             self.pin = self.switch("Pin: it stays here until you close it", "pin", "Pin")
             self.pin.toggled.connect(lambda _on: self.sign())
@@ -809,8 +811,10 @@ def serve(endpoint):
             self.help_action = QtGui.QAction(icon(QtGui, QtCore, "help"), guide.word("title"), self)
             self.help_action.setToolTip("%s (F1)" % guide.word("title"))
             self.help_action.setShortcut(QtGui.QKeySequence("F1"))
-            self.help_action.triggered.connect(self.show_keys)
+            self.help_action.triggered.connect(lambda _checked=False: self.show_tour())
             self.addAction(self.help_action)
+            self.ask_action = QtGui.QAction(tr("Ask an AI…"), self)
+            self.ask_action.triggered.connect(lambda _checked=False: self.ask_ai())
             self.help = QtWidgets.QToolButton(self.stage)        # always at the top right, whatever the other buttons do
             self.help.setDefaultAction(self.help_action)
             self.help.setObjectName("help")
@@ -1041,11 +1045,20 @@ def serve(endpoint):
                 ("shown", [n for n, seen in there.items() if seen]), ("hidden", [n for n, seen in there.items() if not seen])) if names]
             return ("tidy for a screenshot, " if self.tidy else "") + ("; ".join(parts) or "nothing is laid over the content now")
 
+        lines = None
+
+        def line_of(self, part):
+            """The separator in this part of the menus: one for all the times that they are opened."""
+            self.lines = self.lines or {}
+            if part not in self.lines:
+                self.lines[part] = QtGui.QAction(self)
+                self.lines[part].setSeparator(True)
+            return self.lines[part]
+
         def overlay_actions(self):
             """For the menus: all of it, then each thing that there is now with a check, then the screenshot."""
             self.heed()
-            line = QtGui.QAction(self)
-            line.setSeparator(True)
+            line = self.line_of("overlays")
             there = self.pane.overlays()
             for name, seen in there.items():
                 self.layers[name].setChecked(seen)
@@ -1152,8 +1165,7 @@ def serve(endpoint):
             """The choices for the buttons, the small pictures ("list") or the cube of a 3-D window, with a check at those that hold."""
             for value in service.edges[part].values():
                 self.choices[part, value].setChecked(True)
-            line = QtGui.QAction(self)
-            line.setSeparator(True)
+            line = self.line_of(part)
             sides, shows = {"buttons": (rows.SIDES, rows.SHOWS), "list": (rows.LIST_SIDES, rows.LIST_SHOWS), "cube": (rows.CORNERS, rows.SHOWS)}[part]
             return [*(self.choices[part, v] for v in sides), line, *(self.choices[part, v] for v in shows)]
 
@@ -1422,6 +1434,8 @@ def serve(endpoint):
         def use_pane(self, kind):
             if self.pane is not None and self.pane.kind == kind:
                 return
+            if self.tour is not None:
+                self.tour.end()
             if self.pane is not None:
                 self.carried |= self.pane.hidden
             pane = pane_class(kind)(self.stage)                  # a parent from the start: a pane that was hidden once stays dark
@@ -1684,6 +1698,13 @@ def serve(endpoint):
                     del self.results[index]
                     self.strip.takeItem(index)
                     break
+            else:                                                # the same picture under another title: the person goes on with the same small windows
+                old = next((r["item"] for r in reversed(self.results) if r["item"].get("insets") and item.get("insets") and "detail" not in item and "detail" not in r["item"]
+                            and same_item(dict(r["item"], label=""), dict(item, label=""))), None)
+                if old is not None:
+                    old["insets"].renew(item["insets"])
+                    item["insets"] = old["insets"]
+                    self.pane.use_insets(item)
             self.results.append({"item": item, "title": title, "bytes": size, "run": run, "serial": serial})
             picture = self.pane.thumbnail(item, self.strip.SIZE.width(), self.strip.SIZE.height())
             small = QtGui.QPixmap.fromImage(picture)
@@ -1886,7 +1907,8 @@ def serve(endpoint):
             menu.addActions(deep)
             menu.addSeparator()
             self.window_menu(menu.addMenu(tr("Window")))
-            menu.addAction(self.help_action)
+            menu.addAction(self.help_action.icon(), self.help_action.text(), self.show_keys)
+            menu.addAction(self.ask_action)
             self.row.come()
             size = menu.sizeHint()
             menu.popup(self.main.mapToGlobal(QtCore.QPoint(*{"top": (0, self.main.height() + 2), "bottom": (0, -size.height() - 2),
@@ -1903,36 +1925,95 @@ def serve(endpoint):
             sheet.show()
             sheet.field.setFocus(Qt.FocusReason.PopupFocusReason)
 
+        ask_dialog = None
+
+        def ask_ai(self):
+            """A question about this window for the AI of the person. Opening the dialog sends nothing."""
+            if self.ask_dialog is None:
+                import fullseye_view_ask
+                self.ask_dialog = fullseye_view_ask.dialog_class()(self)
+            self.ask_dialog.open_for()
+
+        tour = None
+
+        def show_tour(self, what=None):
+            """The question mark: what one can do, shown at its place in the window. A window for which there is nothing to show has the list."""
+            self.end_telling()
+            if self.tour is not None:
+                self.tour.end()
+                return
+            offered = tours.steps(self.pane)
+            if not offered or self.tidy or (what is not None and all(row[0] != what for row in offered)):
+                self.show_keys()
+            else:
+                self.tour = tours.tour_class(QtWidgets, QtGui, QtCore)(self, offered, what)
+                self.tour.gone.connect(lambda: setattr(self, "tour", None))
+
+        shows = None
+
+        def showing(self, what):
+            """An action that shows this one thing in the window."""
+            self.shows = self.shows or {}
+            if what not in self.shows:                           # one for all the times that the list is opened
+                self.shows[what] = QtGui.QAction(self.help)
+                self.shows[what].triggered.connect(lambda: self.show_tour(what))
+            return self.shows[what]
+
         def guide_entries(self):
             """``[(group, what, how, action or None)]``: the mouse first, then every action of the window with its key."""
             pane, own = self.pane, getattr(self.pane, "actions_by_name", {})
+
+            def key_of(action):
+                return action.shortcut().toString(QtGui.QKeySequence.SequenceFormat.NativeText)
             insets, strip = getattr(pane, "insets", None), getattr(pane, "strip", None) if pane.kind == "picture" else None
-            done = [(guide.word("mouse"), what, how, own.get(name)) for what, how, name in guide.rows(
-                "" if getattr(pane, "detail", None) is not None else pane.kind, getattr(pane, "lined", False), bool(insets is not None and insets.all), strip is not None and strip.isVisibleTo(pane))]
+            available = {s[0] for s in tours.steps(pane)}
+            detail = getattr(pane, "detail", None) is not None or getattr(getattr(pane, "layer", None), "within", False)
+            table = guide.table("" if detail else pane.kind, getattr(pane, "lined", False),
+                                bool(insets is not None and insets.all), strip is not None and strip.isVisibleTo(pane))
+            chart = getattr(getattr(pane, "model", None), "view", "histogram") if pane.kind == "chart" else "histogram"
+            done = []
+            for what, how, place, name in table:
+                if (pane.kind, what) in tours.PLACES and what not in available:
+                    continue
+                ways, action = guide.way(how, place), own.get(name)
+                if what in available and not self.tidy:
+                    ways += "   ▶ " + guide.word("show me")
+                    action = self.showing(what)
+                done.append((guide.word("mouse"), guide.title(what, chart), ways, action))
             sides = {id(a) for part in ("buttons", "list", "cube") for a in (self.row_actions(part) if part != "cube" or hasattr(pane, "set_cube") else ())}
             last = []                                            # where the buttons stand: seldom, so at the end
             for title, actions in self.sections():
                 for action in actions:
-                    if action is not None and not action.isSeparator() and action.isVisible() and action.menu() is None and not (
+                    if action is not None and action.menu() is not None and action.isVisible() and action.isEnabled():               # what stands one level deeper
+                        action.menu().aboutToShow.emit()
+                        done += [(tr(title), "%s: %s" % (action.text().replace("&&", "&").rstrip("…"), one.text().replace("&&", "&")), key_of(one), one)
+                                 for one in action.menu().actions() if one.isVisible() and one.isEnabled() and not one.isSeparator() and one.menu() is None and one.text()]
+                    elif action is not None and not action.isSeparator() and action.isVisible() and action.isEnabled() and not (
                             action.shortcut().isEmpty() and any(action is row[3] for row in done)):           # the mouse has said it already
-                        (last if id(action) in sides else done).append((guide.word("window") if id(action) in sides else tr(title), action.text().replace("&&", "&"), action.shortcut().toString(QtGui.QKeySequence.SequenceFormat.NativeText), action))
-            for action, key in ((self.menu_action, "F10"), (None, "Tab"), (self.pin, ""), (self.always_front, "")):
+                        (last if id(action) in sides else done).append((guide.word("window") if id(action) in sides else tr(title), action.text().replace("&&", "&"), key_of(action), action))
+            for action, key in ((self.ask_action, ""), (self.menu_action, "F10"), (None, "Tab"), (self.pin, ""), (self.always_front, "")):
                 done.append((guide.word("window"), tr("Go to the buttons") if action is None else action.text(), key, action))
+            if self.guide_menu is not None:
+                self.guide_menu.deleteLater()
+            self.guide_menu = QtWidgets.QMenu(self)              # what the window can do with itself, from the menu that has it
+            self.window_menu(self.guide_menu)
+            done += [(guide.word("window"), a.text(), key_of(a), a) for a in self.guide_menu.actions() if not a.isSeparator() and a.isEnabled() and a not in (self.pin, self.always_front)]
             return done + last
+
+        guide_menu = None
 
         # -- the first few times a window says one thing by itself ------------------------ #
         def touched(self):
             """The person has begun to work in this window. One window at a time tells its most useful action, a few times in all."""
-            if self.has_told or self.tidy or self.pane is None or service.telling is not None or getattr(self.pane, "detail", None) is not None or not guide.ROWS.get(self.pane.kind) or not guide.to_tell():
+            if self.has_told or self.tidy or self.pane is None or service.telling is not None or getattr(self.pane, "detail", None) is not None or not guide.ROWS.get(self.pane.kind) or not guide.claim():
                 return
             self.has_told, service.telling = True, self
-            guide.told()
             QtCore.QTimer.singleShot(700, self, self.tell)
 
         def tell(self):
             if service.telling is not self or self.tidy or self.pane is None or not guide.ROWS.get(self.pane.kind):
                 return self.end_telling()
-            what, how, _action = guide.rows(self.pane.kind)[0]
+            what, how, _action = guide.rows(self.pane.kind, view=self.pane.model.view if self.pane.kind == "chart" and self.pane.model is not None else "histogram")[0]
             self.telling_words.setText("%s: %s   ·   %s" % (how, what, guide.word("rest") % guide.word("title")))
             room, wide = self.stage.geometry(), self.telling_words.fontMetrics().horizontalAdvance(self.telling_words.text()) + self.no_more.sizeHint().width() + 30
             self.teller.setFixedWidth(min(room.width() - 8, wide))
@@ -1989,6 +2070,8 @@ def serve(endpoint):
 
         def closeEvent(self, event):
             event.accept()
+            if self.tour is not None:
+                self.tour.end()
             self.end_telling()
             if self.conversation.clicked is self:
                 self.conversation.clicked = None
@@ -2147,6 +2230,8 @@ def serve(endpoint):
 
         def titles(self, windows=None):
             return ", ".join("W%d: %s" % (w.number, w.name) for w in (self.windows.values() if windows is None else windows)) or "none"
+
+    NO_WORK = [getattr(Qt.Key, "Key_" + name) for name in "Shift Control Alt AltGr Meta CapsLock Tab Backtab Escape F1 F10 Menu Print".split()]          # only the way to something
 
     class Service(QtCore.QObject):
         def __init__(self):
@@ -2941,10 +3026,11 @@ def serve(endpoint):
             self.answer_waiting()
             for key, conversation in list(self.conversations.items()):
                 for window in list(conversation.windows.values()):
-                    if not window.keepers.left() and not window.outlived:
-                        if window.pinned():                      # it stays, also when the person takes the pin out later
-                            window.outlived = True
-                            continue
+                    if not window.keepers.left():
+                        if window.pinned() and not window.outlived:                             # it stays, also when the person takes the pin out later
+                            window.outlived, window.alone = True, time.monotonic()
+                        if window.outlived and not (offscreen and time.monotonic() - window.alone > IDLE_SECONDS):
+                            continue                             # without a screen nobody can ever close it: it ends some time after its conversation
                         window.by_call = True
                         window.close()
                 if conversation.lost and time.monotonic() - self.started < GRACE_SECONDS:
@@ -2963,13 +3049,22 @@ def serve(endpoint):
                 self.quit_timer.start(STAY_SECONDS * 1000)
 
         def eventFilter(self, thing, event):
-            if event.type() in (QtCore.QEvent.Type.ShortcutOverride, QtCore.QEvent.Type.KeyPress) and event.key() == Qt.Key.Key_Escape:
+            if event.type() in (QtCore.QEvent.Type.ShortcutOverride, QtCore.QEvent.Type.KeyPress, QtCore.QEvent.Type.KeyRelease):
                 window = thing.window() if isinstance(thing, QtWidgets.QWidget) else None
-                if isinstance(window, Window) and window.tidy:   # before a pane takes Esc for something of its own
+                if isinstance(window, Window) and window.tour is not None and not (event.key() == Qt.Key.Key_F1 and event.modifiers() == Qt.KeyboardModifier.NoModifier):
+                    if event.type() == QtCore.QEvent.Type.KeyPress:
+                        window.tour.take_key(event)
+                    event.accept()
+                    return True
+                if isinstance(window, Window) and window.tidy and event.key() == Qt.Key.Key_Escape and event.type() != QtCore.QEvent.Type.KeyRelease:
                     if event.type() == QtCore.QEvent.Type.KeyPress:
                         window.set_tidy(False)
                     event.accept()
                     return True
+            if event.type() == QtCore.QEvent.Type.Shortcut and isinstance(thing, QtGui.QAction) and isinstance(thing.parent(), QtWidgets.QWidget):
+                window = thing.parent().window()                 # a key of the pane is work in the window too
+                if isinstance(window, Window) and thing not in (window.help_action, window.menu_action):
+                    window.touched()
             if event.type() in (QtCore.QEvent.Type.MouseButtonPress, QtCore.QEvent.Type.KeyPress, QtCore.QEvent.Type.Wheel):
                 window = thing.window() if isinstance(thing, QtWidgets.QWidget) else None
                 if window is not None and window.objectName() == "view_bar":       # the switches in the title bar
@@ -2977,7 +3072,8 @@ def serve(endpoint):
                 if isinstance(window, Window):
                     window.keepers.used = time.monotonic()
                     window.conversation.clicked = window
-                    if thing is not window.help and event.type() != QtCore.QEvent.Type.KeyPress:
+                    if thing is not window.help and (event.type() != QtCore.QEvent.Type.KeyPress or window.pane is not None and window.pane.isAncestorOf(thing)
+                                                     and event.key() not in NO_WORK):
                         window.touched()
             return False
 

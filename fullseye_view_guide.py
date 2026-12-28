@@ -3,6 +3,8 @@
 
 :func:`rows` is the part about the mouse, for one kind of window, the most useful first; the window adds its actions with their names and keys, so that the
 list cannot miss one. A row may name an action: then a click on it does the thing. The words are for one line, in all languages of the windows."""
+import os
+import time
 
 LANGUAGES = ("en", "ja", "zh", "tw", "ko", "de", "hi")
 HEAD = 26                                                        # height of the title of a chart, where a hint may come: below it there are values
@@ -57,11 +59,24 @@ WORDS = {
     "next": ("Go to the next small window", "次の小窓へ", "转到下一个小窗口", "前往下一個小視窗", "다음 작은 창으로", "Zum nächsten kleinen Fenster", "अगली छोटी खिड़की पर"),
     "shown": ("Change the range that gets the colours", "色の付く範囲を変える", "改变着色的范围", "改變著色的範圍", "색이 붙는 범위 변경", "Den eingefärbten Bereich ändern", "रंग वाली सीमा बदलें"),
     "full": ("Colours over the whole range", "色を全範囲に戻す", "颜色恢复全范围", "顏色恢復全範圍", "색을 전체 범위로", "Farben über den ganzen Bereich", "रंग पूरी सीमा पर"),
+    "turn": ("Turn it", "回して見る", "旋转查看", "旋轉查看", "돌려 보기", "Drehen", "घुमाकर देखें"),
+    "shift": ("Move it", "3-D を動かす", "移动", "移動", "이동", "Verschieben", "खिसकाएँ"),
+    "from above": ("See the 3-D from above", "3-D を真上から見る", "从正上方看 3-D", "從正上方看 3-D", "3-D를 바로 위에서 보기", "3-D von oben sehen", "3-D को ठीक ऊपर से देखें"),
+    "on cube": ("“Top” on the cube", "右上の箱の「上」", "方块的“上”", "方塊的「上」", "상자의 “위”", "„Oben“ am Würfel", "घन का “ऊपर”"),
+    "show me": ("show me", "見せて", "演示", "示範", "보여 주기", "zeigen", "दिखाएँ"),
+    "part of line": ("Choose a part of the line", "線の一部を選ぶ", "选择线的一部分", "選擇線的一部分", "선의 일부 선택", "Einen Teil der Linie wählen", "रेखा का एक भाग चुनें"),
+    "part of chart": ("Choose the pixels of a part of the chart", "グラフの一部の画素を選ぶ", "选择图表某一部分的像素", "選擇圖表某一部分的像素", "그래프 일부의 화소 선택", "Die Pixel eines Teils des Diagramms wählen",
+                      "चार्ट के एक भाग के पिक्सेल चुनें"),
     # the button and its list
     "title": ("What you can do", "できること", "可以做什么", "可以做什麼", "할 수 있는 것", "Was man tun kann", "क्या कर सकते हैं"),
     "mouse": ("With the mouse", "マウスで", "用鼠标", "用滑鼠", "마우스로", "Mit der Maus", "माउस से"),
     "window": ("Window", "窓", "窗口", "視窗", "창", "Fenster", "खिड़की"),
     "find": ("Find an action", "操作を探す", "查找操作", "尋找操作", "동작 찾기", "Aktion suchen", "क्रिया खोजें"),
+    "tour before": ("Back", "前へ", "上一个", "上一個", "이전", "Zurück", "पीछे"),
+    "tour after": ("Next", "次へ", "下一个", "下一個", "다음", "Weiter", "आगे"),
+    "tour try": ("Try it", "やってみる", "试一试", "試試看", "해 보기", "Ausprobieren", "आज़माएँ"),
+    "tour list": ("List", "一覧", "列表", "清單", "목록", "Liste", "सूची"),
+    "tour close": ("Close", "閉じる", "关闭", "關閉", "닫기", "Schließen", "बंद करें"),
     "none": ("Nothing found", "見つかりません", "未找到", "找不到", "찾을 수 없음", "Nichts gefunden", "कुछ नहीं मिला"),
     "rest": ("more under “%s”", "ほかは「%s」に", "更多见“%s”", "更多見「%s」", "나머지는 “%s”에", "mehr unter „%s“", "और “%s” में"),
     "never": ("Do not show again", "もう出さない", "不再显示", "不再顯示", "다시 표시 안 함", "Nicht mehr zeigen", "फिर न दिखाएँ"),
@@ -78,6 +93,63 @@ ROWS = {
     "plot": (("points", "drag", None, None), ("points more", "Ctrl drag", None, None), ("zoom", "wheel", None, None), ("all", "double", None, "fit"), ("menu", "right", None, None)),
     "video": (("frame at", "drag", "on time", None), ("loop", "Shift drag", "on time", None), ("time", "wheel", "on time", None), ("all time", "double", "on time", "whole_time"),
               ("area", "Shift drag", "on picture", None), ("zoom", "wheel", "on picture", None), ("whole", "double", "on picture", "fit"), ("menu", "right", None, None)),
+    "3d": (("turn", "drag", None, None), ("from above", "click", "on cube", "top"), ("zoom", "wheel", None, None), ("shift", "Shift drag", None, None), ("whole", "double", None, None),
+           ("menu", "right", None, None)),
+}
+#: The same in a whole sentence, for the one who is being shown: (kind of window or ``None`` = any, what).
+HOW = {
+    ("picture", "area"): (
+        "Hold Shift and drag slantwise over what you mean", "Shift を押しながら、囲みたい所を斜めに引く", "按住 Shift，斜着拖过要框住的地方", "按住 Shift，斜著拖過要框住的地方", "Shift를 누른 채 묶을 곳을 비스듬히 끌기", "Umschalt halten und schräg über die Stelle ziehen", "Shift दबाए रखकर उस जगह पर तिरछा खींचें"),
+    ("picture", "line"): (
+        "Hold Ctrl and drag along the line", "Ctrl を押しながら、見たい線に沿って引く", "按住 Ctrl，沿着要看的线拖动", "按住 Ctrl，沿著要看的線拖曳", "Ctrl을 누른 채 볼 선을 따라 끌기", "Strg halten und die Linie entlang ziehen", "Ctrl दबाए रखकर रेखा के साथ खींचें"),
+    (None, "zoom"): (
+        "Turn the wheel over the place you want larger", "大きく見たい所でホイールを回す", "在要放大的地方滚动滚轮", "在要放大的地方滾動滾輪", "크게 볼 곳에서 휠을 돌리기", "Über der Stelle das Mausrad drehen", "जिसे बड़ा देखना है वहाँ व्हील घुमाएँ"),
+    (None, "whole"): (
+        "Double click on the picture", "画像の上をダブルクリックする", "双击图像", "在影像上按兩下", "이미지를 두 번 클릭", "Doppelklick auf das Bild", "चित्र पर डबल क्लिक करें"),
+    (None, "all"): (
+        "Double click on the chart", "グラフの上をダブルクリックする", "双击图表", "在圖表上按兩下", "그래프를 두 번 클릭", "Doppelklick auf das Diagramm", "चार्ट पर डबल क्लिक करें"),
+    ("picture", "point"): (
+        "Click the point you mean", "教えたい点をクリックする", "单击要指的点", "按一下要指的點", "가리킬 점을 클릭", "Den gemeinten Punkt anklicken", "जिस बिंदु की बात है उस पर क्लिक करें"),
+    ("chart", "part"): (
+        "Drag sideways over the chart", "グラフの上を横に引く", "在图表上横向拖动", "在圖表上橫向拖曳", "그래프 위를 옆으로 끌기", "Quer über das Diagramm ziehen", "चार्ट पर आड़ा खींचें"),
+    ("plot", "points"): (
+        "Drag slantwise around the points", "点を囲むように、斜めに引く", "斜着拖动，框住这些点", "斜著拖曳，框住這些點", "점을 둘러싸듯 비스듬히 끌기", "Schräg um die Punkte ziehen", "बिंदुओं को घेरते हुए तिरछा खींचें"),
+    ("features", "range"): (
+        "Drag sideways over the small bars under the name", "列の名前の下の小さい棒グラフを、横に引く", "在列名下的小柱状图上横向拖动", "在欄名下的小長條圖上橫向拖曳", "열 이름 아래의 작은 막대그래프를 옆으로 끌기", "Quer über die kleinen Balken unter dem Namen ziehen", "नाम के नीचे की छोटी पट्टियों पर आड़ा खींचें"),
+    ("features", "large"): (
+        "Click the small bars once", "小さい棒グラフを 1 回クリックする", "单击一次小柱状图", "按一下小長條圖", "작은 막대그래프를 한 번 클릭", "Die kleinen Balken einmal anklicken", "छोटी पट्टियों पर एक बार क्लिक करें"),
+    ("features", "unrange"): (
+        "Double click on the small bars", "小さい棒グラフをダブルクリックする", "双击小柱状图", "在小長條圖上按兩下", "작은 막대그래프를 두 번 클릭", "Doppelklick auf die kleinen Balken", "छोटी पट्टियों पर डबल क्लिक करें"),
+    ("features", "above"): (
+        "Click a number with the right button, then “only from this value”", "数字を右クリックして「この値以上だけ」を選ぶ", "右键单击数字，选择大于等于此值", "在數字上按右鍵，選擇大於等於此值", "숫자를 오른쪽 클릭하고 이 값 이상만 선택", "Eine Zahl rechts anklicken und „ab diesem Wert“ wählen", "संख्या पर दायाँ क्लिक कर “इस मान से ऊपर” चुनें"),
+    ("features", "region"): (
+        "Click the row", "行をクリックする", "单击该行", "按一下該列", "행을 클릭", "Die Zeile anklicken", "पंक्ति पर क्लिक करें"),
+    ("video", "frame at"): (
+        "Drag along the row of frames", "下のコマの列を、横に引く", "沿下方的帧列拖动", "沿下方的影格列拖曳", "아래 프레임 줄을 따라 끌기", "Die Bildreihe unten entlang ziehen", "नीचे फ़्रेमों की पंक्ति पर खींचें"),
+    ("video", "loop"): (
+        "Hold Shift and drag over the part of the row", "Shift を押しながら、くり返したいコマの上を横に引く", "按住 Shift，拖过要重复的帧", "按住 Shift，拖過要重複的影格", "Shift를 누른 채 반복할 프레임 위를 끌기", "Umschalt halten und über den Teil der Reihe ziehen", "Shift दबाए रखकर दोहराने वाले फ़्रेमों पर खींचें"),
+    ("video", "time"): (
+        "Turn the wheel over the row of frames", "コマの列の上でホイールを回す", "在帧列上滚动滚轮", "在影格列上滾動滾輪", "프레임 줄 위에서 휠을 돌리기", "Über der Bildreihe das Mausrad drehen", "फ़्रेमों की पंक्ति पर व्हील घुमाएँ"),
+    ("video", "all time"): (
+        "Double click on the row of frames", "コマの列をダブルクリックする", "双击帧列", "在影格列上按兩下", "프레임 줄을 두 번 클릭", "Doppelklick auf die Bildreihe", "फ़्रेमों की पंक्ति पर डबल क्लिक करें"),
+    ("video", "area"): (
+        "Hold Shift and drag slantwise over what you mean", "Shift を押しながら、囲みたい所を斜めに引く", "按住 Shift，斜着拖过要框住的地方", "按住 Shift，斜著拖過要框住的地方", "Shift를 누른 채 묶을 곳을 비스듬히 끌기", "Umschalt halten und schräg über die Stelle ziehen", "Shift दबाए रखकर उस जगह पर तिरछा खींचें"),
+    (None, "own"): (
+        "Double click inside the small window", "小窓の中をダブルクリックする", "双击小窗口内部", "在小視窗內按兩下", "작은 창 안을 두 번 클릭", "Doppelklick in das kleine Fenster", "छोटी खिड़की के भीतर डबल क्लिक करें"),
+    (None, "move"): (
+        "Drag the small window to its new place", "小窓をつかんで、置きたい所へ引く", "把小窗口拖到新位置", "把小視窗拖到新位置", "작은 창을 잡아 놓을 곳으로 끌기", "Das kleine Fenster an seinen neuen Platz ziehen", "छोटी खिड़की को नई जगह खींचें"),
+    (None, "shown"): (
+        "Drag the white line on the colour bar", "色の帯の白い線を上下に引く", "上下拖动色条上的白线", "上下拖曳色條上的白線", "색 막대의 흰 선을 위아래로 끌기", "Die weiße Linie der Farbleiste ziehen", "रंग पट्टी की सफ़ेद रेखा खींचें"),
+    (None, "full"): (
+        "Double click on the colour bar", "色の帯をダブルクリックする", "双击色条", "在色條上按兩下", "색 막대를 두 번 클릭", "Doppelklick auf die Farbleiste", "रंग पट्टी पर डबल क्लिक करें"),
+    ("3d", "turn"): (
+        "Drag beside or over the object", "物の上を、回したい向きへ引く", "朝要转的方向拖动", "朝要轉的方向拖曳", "돌릴 방향으로 끌기", "In die gewünschte Richtung ziehen", "जिस ओर घुमाना है उधर खींचें"),
+    ("3d", "shift"): (
+        "Hold Shift and drag", "Shift を押しながら、動かしたい向きへ引く", "按住 Shift 拖动", "按住 Shift 拖曳", "Shift를 누른 채 끌기", "Umschalt halten und ziehen", "Shift दबाए रखकर खींचें"),
+    ("3d", "from above"): (
+        "Click “Top” on the cube, or press 6", "箱の「上」をクリックする(数字の 6 でもよい)", "单击方块的“上”，或按 6", "按一下方塊的「上」，或按 6", "상자의 “위”를 클릭하거나 6을 누르기", "„Oben“ am Würfel anklicken oder 6 drücken", "घन पर “ऊपर” क्लिक करें या 6 दबाएँ"),
+    ("3d", "whole"): (
+        "Double click beside the object", "何も無い所をダブルクリックする", "双击空白处", "在空白處按兩下", "빈 곳을 두 번 클릭", "Doppelklick neben das Objekt", "खाली जगह डबल क्लिक करें"),
 }
 LINE = (("line", "Ctrl drag", None, "mark_line"),)
 INSETS = (("own", "double", "on inset", None), ("move", "drag", "on inset", None), ("size", "drag", "on corner", None), ("solo", "Ctrl+Shift+H", None, None), ("next", "F6", None, None))
@@ -100,11 +172,27 @@ def way(how, place=None):
     return ("%s(%s)" if language() in ("ja", "zh", "tw") else "%s (%s)") % (said, word(place))
 
 
-def rows(kind, lined=False, insets=False, colours=False):
-    """``[(what one gets, how, name of an action or None)]`` for the mouse in a window of this kind. A kind without a table of its own has none."""
+def sentence(kind, what, how, place=None):
+    """How it is done, in a whole sentence; without one the short way."""
+    from fullseye_view_widget import language
+    words, code = HOW.get((kind, what)) or HOW.get((None, what)), language()
+    return words[LANGUAGES.index(code) if code in LANGUAGES else 0] if words else way(how, place)
+
+
+def table(kind, lined=False, insets=False, colours=False):
+    """The rows for a window of this kind, as keys. A kind without a table of its own has none."""
     own = ROWS.get(kind, ())
-    chosen = own[:1] + LINE * bool(lined and own) + own[1:] + INSETS * bool(insets) + COLOURS * bool(colours)
-    return [(word(what), way(how, place), action) for what, how, place, action in chosen]
+    return own[:1] + LINE * bool(lined and own) + own[1:] + INSETS * bool(insets) + COLOURS * bool(colours)
+
+
+def title(what, view="histogram"):
+    """What one gets, in words. *view*: which chart it is, for what a drag chooses there."""
+    return word({"histogram": "part", "profile": "part of line"}.get(view, "part of chart") if what == "part" else what)
+
+
+def rows(kind, lined=False, insets=False, colours=False, view="histogram"):
+    """``[(what one gets, how, name of an action or None)]`` for the mouse in a window of this kind. *view*: which chart it is."""
+    return [(title(what, view), way(how, place), action) for what, how, place, action in table(kind, lined, insets, colours)]
 
 
 def hint(kind, *places, most=3):
@@ -119,19 +207,58 @@ def found(entries, asked):
     return [e for e in entries if all(any(one in str(part).casefold() for part in e[:3]) for one in asked)]
 
 
+#: What this process knows by itself: the file may be read-only.
+_here = {"told": 0, "off": False}
+
+
+def _count(kept):
+    count = kept.get("told")
+    return max(count if isinstance(count, int) else 0, _here["told"])
+
+
 def to_tell():
     """Shall a window tell its most useful action by itself? Only the first few times, and never again after the cross."""
     from fullseye_view_tools import path_of_choices, read_part
     kept = read_part("guide")
-    count = kept.get("told")
-    return path_of_choices() is not None and kept.get("off") is not True and (count if isinstance(count, int) else 0) < TIMES
+    return path_of_choices() is not None and not _here["off"] and kept.get("off") is not True and _count(kept) < TIMES
+
+
+def claim():
+    """May this window tell it now? Asking and counting are one step, also when two processes ask at the same moment."""
+    from fullseye_view_tools import path_of_choices
+    if not to_tell():
+        return False
+    lock = os.path.abspath(path_of_choices()) + ".guide"
+    try:
+        os.makedirs(os.path.dirname(lock), exist_ok=True)
+        if os.path.exists(lock) and time.time() - os.path.getmtime(lock) > 10:                   # of a process that was ended in between
+            os.unlink(lock)
+        os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+    except FileExistsError:
+        return False                                             # another window is just telling it
+    except OSError:                                              # nothing can be written there: this process counts for itself
+        told()
+        return True
+    try:
+        if not to_tell():
+            return False
+        told()
+        return True
+    finally:
+        try:
+            os.unlink(lock)
+        except OSError:
+            pass
 
 
 def told(off=False):
     from fullseye_view_tools import read_part, write_part
     kept = read_part("guide")
-    count = kept.get("told")
-    write_part("guide", {"told": (count if isinstance(count, int) else 0) + 1, "off": True} if off else {**kept, "told": (count if isinstance(count, int) else 0) + 1})
+    _here["told"], _here["off"] = _count(kept) + 1, _here["off"] or off
+    for _ in range(10):                                          # Windows refuses it for a moment while another process reads the file
+        if write_part("guide", {**kept, "told": _here["told"], **({"off": True} if off else {})}):
+            break
+        time.sleep(0.005)
 
 
 def sheet_class(QtWidgets, QtGui, QtCore):
@@ -175,7 +302,17 @@ def sheet_class(QtWidgets, QtGui, QtCore):
             wide = [max([metrics.horizontalAdvance(e[i]) for e in entries] or [0]) + 34 for i in (1, 2)]
             screen = window.screen().availableGeometry()
             self.resize(min(sum(wide) + 40, 760, screen.width() - 20), min(sum(self.list.sizeHintForRow(0) + 1 for _ in range(len(entries) + 6)) + 50, 560, screen.height() - 40))
-            self.list.setColumnWidth(0, min(wide[0], self.width() * 3 // 5))
+            room = self.width() - 40
+            self.list.setColumnWidth(0, min(wide[0], max(room * 3 // 5, room - wide[1])))
+            self.measure()
+
+        def measure(self):
+            """What does not fit into its column is read as a tooltip."""
+            for i in range(self.list.topLevelItemCount()):
+                head = self.list.topLevelItem(i)
+                for item in map(head.child, range(head.childCount())):
+                    for column, room in ((0, self.list.columnWidth(0) - 2 * self.list.indentation() - 8), (1, self.width() - self.list.columnWidth(0) - 40)):
+                        item.setToolTip(column, item.text(column) if self.fontMetrics().horizontalAdvance(item.text(column)) > room else "")
 
         def fill(self, asked):
             self.list.clear()
@@ -190,8 +327,6 @@ def sheet_class(QtWidgets, QtGui, QtCore):
                     head.setExpanded(True)
                 item = QtWidgets.QTreeWidgetItem(head, [entry[1], entry[2]])
                 item.setData(0, Qt.ItemDataRole.UserRole, self.entries.index(entry))
-                for column in (0, 1):
-                    item.setToolTip(column, entry[column + 1] if self.fontMetrics().horizontalAdvance(entry[column + 1]) > 400 else "")
                 if entry[3] is not None and not entry[3].isEnabled():
                     item.setForeground(0, QtGui.QColor(studio_theme.colour("muted")))
                 item.setForeground(1, QtGui.QColor(studio_theme.colour("muted")))
@@ -200,6 +335,7 @@ def sheet_class(QtWidgets, QtGui, QtCore):
                 QtWidgets.QTreeWidgetItem(self.list, [word("none")]).setFlags(Qt.ItemFlag.NoItemFlags)
             elif asked:
                 self.list.setCurrentItem(self.list.topLevelItem(0).child(0))
+            self.measure()
 
         def run(self, item):
             """Do it, when it is an action. What only the mouse can do stays a sentence."""

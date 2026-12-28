@@ -112,6 +112,8 @@ def parts(QtWidgets, QtGui, QtCore):
         def small(self):
             """The whole picture as it is seen, with sides of some hundred pixels."""
             picture = self.canvas.picture
+            if picture is None:                                  # the window with the whole picture is closed; one with a small window goes on
+                return None
             image = picture.level(min(1.0, 300 / max(picture.width, picture.height))).convertToFormat(QtGui.QImage.Format.Format_RGBA8888)
             w, h = image.width(), image.height()
             return np.frombuffer(image.constBits(), np.uint8).reshape(h, image.bytesPerLine())[:, :4 * w].reshape(h, w, 4).copy()
