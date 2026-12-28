@@ -20,7 +20,8 @@ data sheet and how to measure it with a blinking LED.
   `moving=` marks a part in front of a background that stands still; without it both are moved. `read_from="bottom"` for a
   sensor mounted upside down.
 - `rs_estimate_motion`: the speed (and turn rate) from two pictures, with standard deviations. Blank, striped and pure-noise
-  pictures are refused; a repeating pattern, a still background and a speed that changes are noted.
+  pictures are refused; a repeating pattern (with the other speeds that fit), a still background, a smaller part with its own
+  speed and a speed that changes are noted. Two pictures cannot show a vibration in step with them; the result always says so.
 - `rs_estimate_from_line`: a vibration, and with the edge's true angle the sideways speed, from one straight edge.
 - `rs_distort`: the picture a rolling shutter would take, to test with.
 
@@ -28,18 +29,18 @@ Measured with pictures drawn by separate code (200 x 260, 30 us per row, two pic
 
 | case | speed, mean error / scatter (px/s) | dots off before / after, largest (px) |
 |---|---|---|
-| (600, 2500) px/s, noise 1 % | 0.2 / 1.3 | 5.4 / 0.02 |
-| the same, noise 15 % (2 of 24 refused) | 1.1 / 9.9 | 5.4 / 0.06 |
-| with a turn of 150 deg/s, noise 2 % | 0.6 / 2.9, turn 0.9 / 2.4 deg/s | 4.3 / 0.03 |
-| part of 80 x 80 px on a still background, `moving=` | 1.2 / 4.6 | 5.1 / 0.02 |
+| (600, 2500) px/s, noise 1 % | 0.5 / 0.1 | 5.4 / 0.02 |
+| the same, noise 15 % | 2.5 / 9.9 | 5.4 / 0.06 |
+| with a turn of 150 deg/s, noise 2 % | 0.1 / 0.3, turn below 0.1 / 0.2 deg/s | 4.3 / 0.02 |
+| part of 80 x 80 px on a still background, `moving=` | 0.2 / 0.5 | 5.1 / 0.02 |
 | the same without `moving=` | gives the background's speed, always with a note | 5.1 / 5.1 |
 
-The true speed lay within two of the given deviations in 96 to 100 % of the pairs (they are a little wide).
+The true speed lay within two of the given deviations in every pair (they are wide).
 A part 160.7 px high moving at 1500 px/s along the rows (20 us per row) measured 4.95 px too high before and right to 0.01 px
 after; an edge read at 2 % noise scattered by 0.034 px after the correction, 0.048 px in a picture taken all at once.
 Real pictures (BS-RSC, a camera panning by 124 to 246 px per picture, true global-shutter pictures beside them; 7 pictures, the
 line time taken from 7 others): off by 17.5 px before and 0.51 px after (median). In 13 pictures of a still camera nothing changed.
-4K: correction 1.1 s, estimate 5 s.
+4K: correction 1.2 s (5 s with a turn), estimate 3 to 5 s. A turn of up to about 20 degrees between the pictures is found, more is refused.
 
 Not covered: blur within a row's exposure, lens distortion, a speed that changes within the picture (2000 to
 4000 px/s over 240 rows of 20 us leaves 1.2 px at the first and last row), things at different depths without a depth map. Straight edges bent by the lens are read as vibration.
