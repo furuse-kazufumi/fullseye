@@ -52,6 +52,9 @@ _NEW_IN_1_3_6 = frozenset((
 ))
 
 
+_NEW_IN_1_3_9 = frozenset((
+    "good_shape_calibrate", "good_shape_drift", "good_shape_inspect", "good_shape_model", "good_shape_outline",
+))
 _NEW_IN_1_3_8 = frozenset((
     "annotate_formula", "annotate_formula_layout", "arm_attach", "arm_free_path", "arm_grasp",
     "arm_gripper_clearance", "arm_motion_clearance", "arm_reach", "arm_release", "arm_scene_read",
@@ -132,25 +135,25 @@ def test_lazy_import_preserves_all_operator_requires():
             "a5931dfe9af490432c68a5711f680e6607671faea71d9d520618bf166d3f8c59"
         )
         # The operators of 1.3.7 without the 65 of 1.3.8: still what was measured then. 1.3.7 までの分は前の値のまま。
-        before = [row for row in rows if row["name"] not in _NEW_IN_1_3_8]
+        before = [row for row in rows if row["name"] not in _NEW_IN_1_3_8 | _NEW_IN_1_3_9]
         assert len(before) == 3965
         assert _requires_fingerprint(before) == (
             "43de3e779bebeb25b3a23341f3fbfa609fe919dfc6e76aa80f3efa9762fa6c88"
         )
         # The operators of 1.3.6 without the 27 of 1.3.7: still what was measured then. 1.3.6 までの分は前の値のまま。
-        before = [row for row in rows if row["name"] not in _NEW_IN_1_3_7 | _NEW_IN_1_3_8]
+        before = [row for row in rows if row["name"] not in _NEW_IN_1_3_7 | _NEW_IN_1_3_8 | _NEW_IN_1_3_9]
         assert len(before) == 3938
         assert _requires_fingerprint(before) == (
             "7484c9a44e8e4310b781063a4b759770707269323f03fefe04a42abf72e65de1"
         )
         # The operators of 1.3.5 without the 67 of 1.3.6: still what was measured then. 1.3.5 までの分は前の値のまま。
-        before = [row for row in rows if row["name"] not in _NEW_IN_1_3_6 | _NEW_IN_1_3_7 | _NEW_IN_1_3_8]
+        before = [row for row in rows if row["name"] not in _NEW_IN_1_3_6 | _NEW_IN_1_3_7 | _NEW_IN_1_3_8 | _NEW_IN_1_3_9]
         assert len(before) == 3871
         assert _requires_fingerprint(before) == (
             "8c6ce7739c050f86365b034309174680ae5925b6559dcecb1bf891db1bdac791"
         )
         # The operators of 1.3.4 without the 15 of 1.3.5: still what was measured then. 1.3.4 までの分は前の値のまま。
-        before = [row for row in rows if row["name"] not in _NEW_IN_1_3_5 | _NEW_IN_1_3_6 | _NEW_IN_1_3_7 | _NEW_IN_1_3_8]
+        before = [row for row in rows if row["name"] not in _NEW_IN_1_3_5 | _NEW_IN_1_3_6 | _NEW_IN_1_3_7 | _NEW_IN_1_3_8 | _NEW_IN_1_3_9]
         assert len(before) == 3856
         assert _requires_fingerprint(before) == (
             "a0789b57734e9ec20d7cdca2f71f07bff1c16efe4abf0b3b3eb3b717f68d3f92"

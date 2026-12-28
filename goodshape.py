@@ -23,7 +23,13 @@ so noise with outliers gets wider limits), how many independent points there are
 **What can be promised.** Counting N good parts supports a false-alarm rate of 1 / (N + 1) and no less: 9 % with 10
 parts, 4.8 % with 20, 1 % with 99. Below that the asked rate is an extrapolation by the model, and every result says so
 (``false_alarm["promised"]`` False, and a sentence in ``notes``). From 1 / false_alarm - 1 parts on, counted together
-with those given to :func:`good_shape_calibrate`, the limit is also at least the counted one.
+with those given to :func:`good_shape_calibrate`, the limit is also at least the counted one. It then holds on the average
+over sets of good parts; for one set of 99 parts and 1 % asked the rate can be up to 3 % (``one_set_95``). All of it is for parts
+made and measured like the good ones.
+
+Measured for 1 % asked, on other good parts, 9 to 12 models each: Gaussian noise 0.2 to 1.0 % on average for 10 to 200 parts,
+4.5 % with the worst model; noise with outliers (Student, 3 degrees of freedom) 12 % (worst 20 %) with 10 parts, 4 % (7 %) with 20,
+1.3 % (3 %) with 50, 0.8 % (1.3 %) with 99. 5 to 10 % of the good parts are ``unsure``.
 
 **Bad parts among the good ones.** A good part that the others do not explain is named in ``suspects`` and set aside.
 A new part that only passes when the suspects count as good is ``unsure``. If they are good, say so: ``suspects="keep"``.
@@ -337,6 +343,7 @@ def _learn(x, n_components, kmax, d0, closed):
     floor = (1e-9 * float(np.abs(al).max())) ** 2
     sd = np.full(M, math.inf)
     for robust in (False, True):
+        fit_sd = sd                                                                 # what the fits below were weighted with
         fits = [_fit({"mean": m_, "comps": c_, "sd": sd, "nrm": nrm}, al[i], meas, robust) for i, (m_, c_, _) in enumerate(left)]
         r2 = np.array([_across(f[1], nrm) for f in fits])
         typical = max(float(np.median(r2.mean(0))), floor)
@@ -355,8 +362,14 @@ def _learn(x, n_components, kmax, d0, closed):
             q = q / ((q.sum(0) - q + d0 * typ) / (N - 1 + d0))
         s2, nu_w = _tail(q, dq, nu)
         tops[:, j] = q.max(axis=1)
-        p = _f_sf(float(np.median(tops[:, j])) / s2, dq, nu_w)
-        m_eff = min(max(math.log(0.5) / math.log1p(-p), 1.0), float(M)) if 0 < p < 1 else float(M)
+        # the largest of a part: its median tells how many independent values there are; where parts differ more from each
+        # other than independent values do, the scale is raised until the upper tenth agrees as well
+        for up in np.geomspace(1.0, 8.0, 25):
+            p = _f_sf(float(np.median(tops[:, j])) / (s2 * up), dq, nu_w)
+            m_eff = min(max(math.log(0.5) / math.log1p(-p), 1.0), float(M)) if 0 < p < 1 else float(M)
+            if _level({"m_eff": m_eff, "s2": s2 * up, "nu": nu_w}, 0.1, 1.0, dq) >= float(np.quantile(tops[:, j], 0.9)):
+                break
+        s2 *= float(up)
         limits.append({"width": w, "s2": s2, "nu": nu_w, "m_eff": m_eff, "scale": scale})
     b = np.array([f[2] for f in fits]).reshape(N, k)
     lv = np.array([v for _, _, v in left]).reshape(N, k)
@@ -367,7 +380,7 @@ def _learn(x, n_components, kmax, d0, closed):
         mode = {"s2": s2, "nu": max(_tail(zb2 / s2, 1, float(N - 1))[1], 2.0), "m_eff": float(k)}
     mean, comps, var = _pca(flat, k)
     return {"mean": mean.reshape(M, d), "components": comps, "variance": var, "n_components": k, "cv_rms": cv,
-            "point_sd": sd, "limits": limits, "mode_limit": mode, "loo_tops": tops,
+            "point_sd": sd, "fit_sd": fit_sd, "limits": limits, "mode_limit": mode, "loo_tops": tops,
             "loo_modes": (zb2 / mode["s2"]).max(axis=1) if k else np.zeros(N), "loo_scores2": zb2,
             "loo_typical": z2[0].mean(axis=1), "held_tops": np.zeros((0, len(widths))), "held_modes": np.zeros(0),
             "dims": dq, "closed": bool(closed), "normals": nrm, "n_parts": N}
@@ -393,9 +406,20 @@ def _count(model, f):
                         np.maximum((model["held_tops"] / lv).max(1), model["held_modes"] / mo)])
     n, alarms = len(s), int(np.sum(s > 1))
     rank = math.ceil((1 - f) * (n + 1) - 1e-9)
-    if rank <= n:
-        return max(1.0, float(np.sort(s)[rank - 1])), True, n, alarms
+    if rank <= n:                                                                   # parts set aside were good parts too, perhaps
+        return max(1.0, float(np.sort(s)[rank - 1])), not model["suspects"], n, alarms
     return 1.0, False, n, alarms
+
+
+def _one_set(f, n):
+    """The rate that a limit counted on one set of *n* good parts keeps to with 95 % (a Beta distribution; the asked rate
+    holds on the average over sets)."""
+    k = n + 1 - math.ceil((1 - f) * (n + 1) - 1e-9)
+    lo, hi = 0.0, 1.0
+    for _ in range(60):
+        mid = 0.5 * (lo + hi)
+        lo, hi = (mid, hi) if _ibeta(k, n + 1 - k, mid) < 0.95 else (lo, mid)
+    return hi
 
 
 def _binom_sf(k, n, p):
@@ -417,7 +441,7 @@ def _score(model, rest, b, meas, lv, mo):
 
 def _par(model):
     M, d = model["mean"].shape
-    return {"mean": model["mean"], "comps": model["components"].reshape(-1, M, d), "sd": model["point_sd"],
+    return {"mean": model["mean"], "comps": model["components"].reshape(-1, M, d), "sd": model["fit_sd"],
             "nrm": model["normals"]}
 
 
@@ -521,7 +545,8 @@ def good_shape_outline(contour, reference=None, *, n_points=120):
     function returned it, or a model of :func:`good_shape_model`; without it ``n_points`` points are taken at equal
     distances. With it, each point is where the contour crosses the normal of the reference's point, so that a notch does not
     shift the points after it. Where no crossing is near, the nearest point of the contour is taken. Returns
-    ``(M, 2)`` in the contour's own position and size. A mirrored part stays mirrored.
+    ``(M, 2)`` in the contour's own position and size. A mirrored part stays mirrored. A defect narrower than the distance
+    of two points can fall between them: take ``n_points`` so that the smallest defect to be found covers two or more.
     """
     op = "good_shape_outline"
     if isinstance(contour, dict):
@@ -653,7 +678,8 @@ def good_shape_model(shapes, *, n_components="cv", max_components=None, prior_df
     nu = min(li["nu"] for li in model["limits"])
     if nu <= 6 and nu < 0.5 * (model["n_parts"] - 1):
         notes.append("the noise has outliers (tails like a Student distribution with %.3g degrees of freedom): the limits "
-                     "are wider for it, and small defects are missed" % nu)
+                     "are wider for it, small defects are missed, and with few good parts the false alarms can still be several "
+                     "times those asked for" % nu)
     lv, mo = _levels(model, 0.01)
     model["usual"] = float(np.median([_orders(s, model["mean"])[0] for s in x])) if model["normals"] is not None else 0.0
     model.update(suspects=bad, with_suspects=everything, notes=notes, calibrated_on=0,
@@ -662,7 +688,7 @@ def good_shape_model(shapes, *, n_components="cv", max_components=None, prior_df
 
 
 def _model(model, op):
-    need = ("mean", "components", "variance", "point_sd", "limits", "mode_limit", "loo_tops", "held_tops", "suspects")
+    need = ("mean", "components", "variance", "point_sd", "fit_sd", "limits", "mode_limit", "loo_tops", "held_tops", "suspects")
     if not isinstance(model, dict) or any(k not in model for k in need):
         raise ValueError("%s: model must come from good_shape_model" % op)
 
@@ -675,15 +701,21 @@ def _rate(false_alarm, op):
 
 
 def _promise(model, f):
-    """How far the asked false-alarm rate can be relied on -> (factor on the limits, dict, sentence or None)."""
+    """How far the asked false-alarm rate can be relied on -> (factor on the limits, dict, sentence)."""
     factor, promised, n, alarms = _count(model, f)
-    say = {"asked": f, "promised": promised, "counted_on": n, "counted_alarms": alarms, "counted_limit": 1.0 / (n + 1)}
-    text = None
-    if not promised:
+    say = {"asked": f, "promised": promised, "counted_on": n, "counted_alarms": alarms, "counted_limit": 1.0 / (n + 1),
+           "one_set_95": _one_set(f, n) if promised else None}
+    if promised:
+        text = ("the false-alarm rate of %.3g %% is counted on %d good parts: it holds on the average over such sets, and "
+                "with 95 %% it is below %.2g %% for this one, for parts made and measured as those were" % (100 * f, n, 100 * say["one_set_95"]))
+    elif model["suspects"] and n >= math.ceil(1 / f - 1e-9) - 1:
+        text = ("a false-alarm rate of %.3g %% is not promised: %d good parts were set aside, and if they are good the rate is higher"
+                % (100 * f, len(model["suspects"])))
+    else:
         text = ("a false-alarm rate of %.3g %% is not promised: %d good parts support %.2g %% by counting, below that it is an "
                 "extrapolation; %d good parts would do (good_shape_calibrate)" % (100 * f, n, 100.0 / (n + 1), math.ceil(1 / f - 1e-9) - 1))
-        if _binom_sf(alarms, n, f) < 0.02:
-            text += ". It is higher here: %d of the %d good parts were beyond the limit" % (alarms, n)
+    if not promised and _binom_sf(alarms, n, f) < 0.02:
+        text += (". It is higher here: %d of the %d good parts were beyond the limit" % (alarms, n))
     return factor, say, text
 
 
@@ -697,7 +729,7 @@ def good_shape_inspect(model, shape, *, false_alarm=0.01, normals=None, robust=T
 
     Returns a table: ``verdict``, ``ok`` (True for the verdict ok only), ``score`` (1 at the limit of a defect), ``kind`` of a defect
     (``local``; ``size``, with ``size_ratio``; ``variation``, a component beyond the good range; ``mirrored``), ``why``,
-    ``beyond`` (points), ``rest`` (M, d), ``rest_across`` (signed outwards for an outline, in the unit of the shape), ``q``
+    ``beyond`` (points beyond their limit, and the middles of stretches that are only together), ``rest`` (M, d), ``rest_across`` (signed outwards for an outline, in the unit of the shape), ``q``
     (squared rest over spread), ``max_q``, ``thresholds``, ``scores_sd``, ``false_alarm`` (``asked``, ``promised``, ``counted_on``,
     ``counted_limit``), ``weights`` and ``notes``.
     """
@@ -730,7 +762,13 @@ def good_shape_inspect(model, shape, *, false_alarm=0.01, normals=None, robust=T
     lu, mu = _levels(model, min(10 * f, 0.5), frac)
     score, top, q, z2 = _score(model, rest, b, meas, lv, mo)
     doubt = _score(model, rest, b, meas, np.minimum(lu, lv), min(mu, mo))[0]
-    beyond = np.nonzero(np.nanmax(np.where(np.isfinite(q), q / lv[:, None], 0.0), axis=0) > 1)[0]
+    over = np.where(np.isfinite(q), q, 0.0) > lv[:, None]
+    marked = over[0].copy()
+    for j in range(1, len(over)):                             # a mean over neighbours says something new only where no point stands out
+        h = model["limits"][j]["width"] // 2
+        near = np.any([np.roll(marked, k) for k in range(-h, h + 1)], axis=0)
+        marked |= over[j] & ~near
+    beyond = np.nonzero(marked)[0]
     scores = b / np.sqrt(np.maximum(model["variance"], 1e-300)) if nv else np.zeros(0)
     if n is not None:
         signed = np.sum(rest * n, axis=1)
@@ -779,8 +817,7 @@ def good_shape_inspect(model, shape, *, false_alarm=0.01, normals=None, robust=T
         if verdict == "ok" and 1 - frac > share:
             verdict = "unsure"
             why.append(text2 + " (max_unmeasured allows %.3g)" % share)
-    if text:
-        notes.append(text)
+    notes.append(text)
     if kind == "variation":
         notes.append("if several parts are beyond the good range, the process may have changed: good_shape_drift")
     if robust and float(np.mean(w[meas] < 0.1)) > 0.3:
@@ -874,7 +911,7 @@ def good_shape_drift(model, recent_shapes, *, false_alarm=0.01, looks=1):
     n, N, nv = len(res), model["n_parts"], model["n_components"]
     ratio, ps, notes = [], [], []
     for j in range(nv):
-        then = max(float(np.mean(model["loo_scores2"][:, j])), 1e-300)
+        then = max(float(np.mean(model["loo_scores2"][:, j])), 1.0)              # under 1 by chance only
         r = float(np.mean([x["scores_sd"][j] ** 2 for x in res])) / then
         ratio.append(r)
         ps.append(_f_sf(r, n, N - 1))

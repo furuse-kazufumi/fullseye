@@ -5205,6 +5205,23 @@ def _b_drift_audit_check(pool, rng):
     return ([__import__("inspectdrift").drift_monitor(*args)["audit_line"]],), {}
 
 
+def _good_outlines(rng, n, chip=0.0):
+    """Ovals of 48 points that vary in length and in one bump, with noise; *chip*: the depth of a dent at point 10."""
+    u = 2 * np.pi * np.arange(48) / 48
+    a = np.stack([20 + rng.normal(0, 0.1, n)[:, None] * np.ones(48), 9 + rng.normal(0, 0.1, n)[:, None] * np.ones(48)], -1)
+    x = a * np.stack([np.cos(u) + 0.2 * np.cos(2 * u), np.sin(u)], -1) + rng.normal(0, 0.02, (n, 48, 2))
+    x[:, 9:12] *= 1.0 - chip / 15.0
+    return x
+
+
+def _b_good_shape(what):
+    def build(pool, rng):
+        import goodshape as _g
+        m = _g.good_shape_model(_good_outlines(rng, 12))
+        return (m, _good_outlines(rng, 1, 1.0)[0] if what == "inspect" else _good_outlines(rng, 8)), {}
+    return build
+
+
 _LINE_KW = {"lengths_px": (8, 16), "background_px": 6.0, "n_directions": 12}
 
 
@@ -8837,6 +8854,11 @@ OP_ARG_BUILDERS = {
     "patch_features": _b_patch_features,
     "patchdist_fit": _b_patchdist_fit,
     "patchdist_score": _b_patchdist_score,
+    "good_shape_outline": lambda pool, rng: ((_good_outlines(rng, 1)[0],), {}),
+    "good_shape_model": lambda pool, rng: ((_good_outlines(rng, 12),), {}),
+    "good_shape_inspect": _b_good_shape("inspect"),
+    "good_shape_calibrate": _b_good_shape("calibrate"),
+    "good_shape_drift": _b_good_shape("drift"),
     "drift_baseline": lambda pool, rng: ((_drift_streams(rng, 200), 3.5), {}),
     "drift_monitor": _b_drift_monitor,
     "drift_audit_check": _b_drift_audit_check,

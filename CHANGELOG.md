@@ -5,6 +5,51 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.3.9 — unreleased
+
+### New: how good parts vary in shape, learnt from good parts only
+
+Five functions, category `good_shape`, numpy only. The names are provisional. Example, from pictures to a verdict: `examples/good_shape_from_pictures.py`.
+
+- `good_shape_outline(contour, reference)`: points that correspond, from the contours of `threshold_sub_pix` or `gen_contour_region_xld`: same number, first
+  point and direction. Each point is where the contour crosses the normal of the reference's point, so a notch does not shift the points after it.
+- `good_shape_model(shapes)`: mean, components and spread from 10 or more good parts, outlines or 3-D point sets in correspondence.
+- `good_shape_inspect(model, shape)`: `verdict` (`ok`, `unsure`, `defect`), `ok` (False for `unsure` too), where, by how much, and whether only the size differs.
+- `good_shape_calibrate(model, good_shapes)`: the false-alarm rate on other good parts, which then count for the limits.
+- `good_shape_drift(model, recent_shapes)`: whether a batch varies more than the good parts did. The asked rate is for one batch; `looks=` shares it among several.
+  For part after part, give `score` to `drift_baseline` / `drift_monitor`.
+
+**The asked false-alarm rate.** Counting N good parts supports 1 / (N + 1) and no less: 9 % with 10 parts, 4.8 % with 20, 1 % with 99. With fewer, every result says that
+the rate is not promised (`false_alarm["promised"]`). Measured on other good parts, 1 % asked, drawn outlines, average of 9 to 12 models (worst model):
+
+| noise | 10 parts | 20 | 50 | 99 |
+|---|---|---|---|---|
+| Gaussian | 0.5 % (3) | 0.8 % (3.5) | 0.6 % (1.5) | 0.2 % (1) |
+| neighbours alike | 2.2 % (12) | 1.4 % (5) | 0.4 % (1) | 0.4 % (1) |
+| Laplace | not measured | 1.1 % (3) | 1.1 % (2.5) | 0.7 % (2) |
+| Student, 3 degrees of freedom | 12 % (20) | 3.6 % (7) | 1.3 % (3) | 1.1 % (2.5) |
+| 2 % of the points with 4 times the noise | not measured | 5.4 % (18) | 0.5 % (1) | 0.6 % (1.5) |
+
+About 5 to 10 % of the good parts are `unsure`.
+
+**What is found.** Dents called a defect / called ok, in %, 20 good parts, depth in units of the noise of one point (150 parts each):
+
+| points wide | 2 | 3 | 4 | 6 | 8 | 12 |
+|---|---|---|---|---|---|---|
+| 1 | 1 / 90 | 4 / 85 | 10 / 72 | 51 / 23 | 87 / 2 | 100 / 0 |
+| 3 | 4 / 83 | 21 / 47 | 60 / 17 | 97 / 0 | 100 / 0 | 100 / 0 |
+| 15 | 18 / 47 | 57 / 12 | 86 / 2 | 99 / 0 | 100 / 0 | 100 / 0 |
+| 31 | 49 / 25 | 81 / 1 | 93 / 0 | 99 / 0 | 100 / 0 | 100 / 0 |
+
+A defect narrower than the distance of two points can fall between them (`n_points`).
+
+**Bad parts among the good ones.** Parts that the others do not explain are named (`suspects`) and set aside; a part that passes only if they count as good is
+`unsure`. With 1 or 2 bad of 20 or 40 and a dent of 8 times the noise or more, no such part was called ok (0 of 1200). With 4 times the noise the bad parts were not
+noticed, and 43 to 75 % of such parts were called ok: look at the good parts first. In 40 sets of 20 good parts, one had a suspect; in 40 sets of 10, two.
+
+**Correspondence.** Another first point, the other direction or a mirror image is `unsure` or `defect`, never `ok`, except where the part is symmetric; good parts that differ in it are refused.
+Not noticed: good parts of a nearly round shape shifted by one or two points, which only widens the limits; `good_shape_outline` prevents it.
+
 ## 1.3.8 — 2027-01-03
 
 In the sections on functions that are new in 1.3.8, "before" means an earlier state during development; no released version had it.

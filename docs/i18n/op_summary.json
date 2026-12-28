@@ -18267,6 +18267,56 @@
    "de": "Lernt aus guten und schlechten Mustern, Teile nach ihren Merkmalen zu beurteilen, und nennt die bei neuen Teilen zu erwartenden Fehler.",
    "hi": "अच्छे और खराब नमूनों से सीखकर भागों को उनके गुणों से परखता है, और नए भागों पर अपेक्षित त्रुटियाँ भी बताता है।"
   },
+  "spc/good_shape_outline": {
+   "fp": "a93c4608772f",
+   "ja": "閉じた輪郭を、基準と 1 点ずつ対応する点に直す。点の数・始まりの点・向きがそろう。",
+   "en": "Bring a closed contour to points that correspond to those of a reference: same number, first point, direction.",
+   "zh": "把闭合轮廓变成与基准一一对应的点：点数、起点和方向都相同。",
+   "tw": "把閉合輪廓變成與基準一一對應的點：點數、起點和方向都相同。",
+   "ko": "닫힌 윤곽을 기준과 서로 대응하는 점으로 바꾼다: 점의 수, 첫 점, 방향이 같다.",
+   "de": "Bringt eine geschlossene Kontur auf Punkte, die denen einer Referenz entsprechen: gleiche Anzahl, gleicher erster Punkt, gleiche Richtung.",
+   "hi": "बंद रूपरेखा को ऐसे बिंदुओं में बदलता है जो संदर्भ के बिंदुओं से मेल खाते हैं: वही संख्या, वही पहला बिंदु, वही दिशा।"
+  },
+  "spc/good_shape_model": {
+   "fp": "bf995c6fc087",
+   "ja": "10 個以上の良品から、形がどうばらつくかを学ぶ(輪郭か点の組。点どうしが対応していること)。",
+   "en": "Learn how good parts vary in shape from 10 or more of them (outlines or point sets, the points in correspondence).",
+   "zh": "从 10 个以上的良品学习其形状如何变化（轮廓或点集，各点相互对应）。",
+   "tw": "從 10 個以上的良品學習其形狀如何變化（輪廓或點集，各點相互對應）。",
+   "ko": "10개 이상의 양품에서 모양이 어떻게 달라지는지 배운다(윤곽 또는 점 집합, 점끼리 대응).",
+   "de": "Lernt aus 10 oder mehr Gutteilen, wie ihre Form schwankt (Konturen oder Punktmengen, deren Punkte einander entsprechen).",
+   "hi": "10 या अधिक अच्छे पुर्ज़ों से सीखता है कि उनका आकार कैसे बदलता है (रूपरेखाएँ या बिंदु-समूह, जिनके बिंदु आपस में मेल खाते हैं)।"
+  },
+  "spc/good_shape_inspect": {
+   "fp": "d66886c9ebde",
+   "ja": "良品の形のばらつきに照らして形を検査する。ok・unsure・defect と、どこが・どれだけ、誤報の率がどこまで確かかを返す。",
+   "en": "Inspect a shape against how good parts vary: ok, unsure or defect, where, by how much, and how sure the rate is.",
+   "zh": "对照良品的形状变化检查一个形状：ok、unsure 或 defect，在哪里、差多少，以及误报率有多可靠。",
+   "tw": "對照良品的形狀變化檢查一個形狀：ok、unsure 或 defect，在哪裡、差多少，以及誤報率有多可靠。",
+   "ko": "양품의 모양 변화에 비추어 모양을 검사한다: ok, unsure, defect, 어디가 얼마나 다른지, 오경보율을 얼마나 믿을 수 있는지.",
+   "de": "Prüft eine Form gegen die Schwankung der Gutteile: ok, unsure oder defect, wo, um wie viel, und wie sicher die Fehlalarmrate ist.",
+   "hi": "अच्छे पुर्ज़ों के बदलाव के सामने एक आकार की जाँच करता है: ok, unsure या defect, कहाँ, कितना, और झूठी चेतावनी की दर कितनी भरोसेमंद है।"
+  },
+  "spc/good_shape_calibrate": {
+   "fp": "2f14d33df25b",
+   "ja": "模型作りに使っていない良品で誤報の率を測り、その良品も境を決める数に入れる。",
+   "en": "Measure the false-alarm rate on good parts the model was not made from, and let them count for the limits.",
+   "zh": "用未参与建模的良品测量误报率，并让它们计入判定界限。",
+   "tw": "用未參與建模的良品測量誤報率，並讓它們計入判定界限。",
+   "ko": "모델을 만들 때 쓰지 않은 양품으로 오경보율을 재고, 그 양품도 한계를 정하는 데 넣는다.",
+   "de": "Misst die Fehlalarmrate an Gutteilen, aus denen das Modell nicht gelernt hat, und lässt sie für die Grenzen mitzählen.",
+   "hi": "जिन अच्छे पुर्ज़ों से मॉडल नहीं बना, उन पर झूठी चेतावनी की दर नापता है और उन्हें सीमाओं की गिनती में जोड़ता है।"
+  },
+  "spc/good_shape_drift": {
+   "fp": "06c696ad9ea7",
+   "ja": "工程は変わったか。1 個ずつは通っても、最近の部品の束が良品より広くばらついているかを見る。",
+   "en": "Has the process changed? Whether a batch of recent parts varies more than the good parts did, though each may pass.",
+   "zh": "工艺变了吗？即使每个零件都能通过，也检查最近一批零件的变化是否比良品更大。",
+   "tw": "製程變了嗎？即使每個零件都能通過，也檢查最近一批零件的變化是否比良品更大。",
+   "ko": "공정이 달라졌는가? 부품 하나하나는 통과하더라도 최근 묶음이 양품보다 더 크게 달라지는지 본다.",
+   "de": "Hat sich der Prozess geändert? Ob eine Reihe neuer Teile stärker schwankt als die Gutteile, auch wenn jedes einzelne besteht.",
+   "hi": "क्या प्रक्रिया बदल गई है? हर पुर्ज़ा पास हो तब भी देखता है कि हाल का समूह अच्छे पुर्ज़ों से अधिक बदलता है या नहीं।"
+  },
   "spc/object_judge": {
    "fp": "e8eee180e0d3",
    "ja": ":func:`object_learn` が学んだ式で表の部品を判定する。良品、不良品、分からない、のどれか。",
