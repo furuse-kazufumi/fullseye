@@ -2,6 +2,7 @@
 """A result table with NaN / inf can be saved and read back (it was refused up to 1.3.8)."""
 import json
 import math
+from pathlib import PurePosixPath
 
 import numpy as np
 import pytest
@@ -36,9 +37,20 @@ def test_malformed_tags_are_refused(payload):
         fullseye.from_jsonable({"fullseye_sort": "table", "version": 2, "payload": [payload]})
 
 
-def test_ambiguous_and_wrong_version_are_refused():
-    with pytest.raises(ValueError):
-        fullseye.to_jsonable({"$nonfinite": "nan", "b": math.nan}, "table")
+@pytest.mark.parametrize("key,metadata", [("$nonfinite", {"$nonfinite": "inf"}),
+                                           (PurePosixPath("$nonfinite"), ["nan", {"a": 5}])])
+def test_user_tag_round_trips_with_nonfinite_readings(key, metadata):
+    table = {"measure": math.nan, "metadata": {key: metadata, "units": "mm"}}
+    encoded = fullseye.to_json(table, "table")
+    value, kind = fullseye.from_json(encoded)
+    assert kind == "table" and math.isnan(value["measure"])
+    assert value["metadata"] == {"$nonfinite": metadata, "units": "mm"}
+    assert json.loads(encoded)["version"] == 3
+    finite = fullseye.to_json({"metadata": table["metadata"]}, "table")
+    assert finite == json.dumps({"fullseye_sort": "table", "version": 1, "payload": {"metadata": value["metadata"]}})
+
+
+def test_table_only_version_is_refused_on_scalars():
     with pytest.raises(ValueError):
         fullseye.from_jsonable({"fullseye_sort": "scalar", "version": 2, "payload": {"value": 1.0}})
 

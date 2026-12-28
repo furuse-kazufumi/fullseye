@@ -1,0 +1,24 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">rs_distort — CALIB <code style="color:#22d3bf">rolling_shutter</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">image2d × table</code> → <code style="color:#22d3bf">image2d</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.rs_distort(image, motion, line_time_s, *, reference_row=None, depth=None, depth_ref=None, read_from=&#x27;top&#x27;)</code> (die Implementierung direkt: <code style="color:#22d3bf">import rollingshutter; rollingshutter.rs_distort(image, motion, line_time_s, *, reference_row=None, depth=None, depth_ref=None, read_from=&#x27;top&#x27;)</code>; aus dem Register: <code style="color:#22d3bf">opscalib.get(&quot;rs_distort&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
+<p>Erzeugt das Bild, das eine Rolling-Shutter-Kamera von einer bewegten Szene aufnehmen würde, um eine Korrektur zu prüfen.</p>
+<p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
+<p>*image* is the scene taken all at once at t = 0. Returns (H, W[, C]), NaN where nothing was seen. Row r is read at <code style="color:#22d3bf">(r - reference_row) * line_time_s</code> (default reference: the middle row); with *depth* the translation and vibration of a point scale with <code style="color:#22d3bf">depth_ref / depth</code> (a camera moving past the scene; default <code style="color:#22d3bf">depth_ref</code>: the median depth), the depth being that of the picture taken all at once. Near points hide far ones, and a gap that opens beside them is NaN. A depth step is a difference more than 4 times that of the neighbours beside it; nothing is mixed over it. Noise in the depth is taken as shape: 1 % of noise at 7 px of motion put the picture off by up to 0.12 px (99 % of the pixels) and opened 2 false gaps in 10,000 pixels. *read_from*: <code style="color:#22d3bf">&quot;top&quot;</code> or <code style="color:#22d3bf">&quot;bottom&quot;</code>, the row read first (<code style="color:#22d3bf">&quot;bottom&quot;</code>: a camera mounted upside down whose picture was turned back).</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidecalib:camera_calibration">Leitfaden zur Familie camera_calibration</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
+<p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
+<p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>
+<p style="margin:2px 0 2px 12px">• Der kanonische Algorithmus (Autor, Jahr) und seine Anwendungen stehen im <b>Familienleitfaden</b> oben.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführbare Beispiele (verifizierte Samples, die diesen Operator wirklich aufrufen)</h3>
+<p style="margin:2px 0 2px 12px">• (noch keine)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Typkompatible Folge-Operatoren (nehmen <code style="color:#22d3bf">image2d</code> als Eingabe)</h3>
+<p><a style="color:#22d3bf" href="opcalib:find_caltab">find_caltab</a> · <a style="color:#22d3bf" href="opcalib:find_marks_and_pose">find_marks_and_pose</a> · <a style="color:#22d3bf" href="opcalib:find_checkerboard_corners">find_checkerboard_corners</a> · <a style="color:#22d3bf" href="opcalib:rs_correct">rs_correct</a> · <a style="color:#22d3bf" href="opcalib:rs_estimate_motion">rs_estimate_motion</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Gleiche Kategorie (<code style="color:#22d3bf">rolling_shutter</code>)</h3>
+<p><a style="color:#22d3bf" href="opcalib:rs_correct">rs_correct</a> · <a style="color:#22d3bf" href="opcalib:rs_estimate_motion">rs_estimate_motion</a> · <a style="color:#22d3bf" href="opcalib:rs_estimate_from_line">rs_estimate_from_line</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: rollingshutter.py — CALIB Operator-Registry. Diese Notiz wird von <code style="color:#22d3bf">tools/opdocs.py md</code> erzeugt (nicht von Hand bearbeiten).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

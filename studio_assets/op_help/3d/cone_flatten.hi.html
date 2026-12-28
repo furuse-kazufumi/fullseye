@@ -1,0 +1,29 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">cone_flatten — 3D <code style="color:#22d3bf">curvilinear</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">image2d</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.cone_flatten(image, K, apex_mm, axis_dir_mm, half_angle_deg, *, mm_per_px, slant_range_mm, phi_range_deg=(-90.0, 90.0), dist=None, max_obliquity_deg=70.0, min_sampling=0.5, detail_mm=None, fill=nan, label_down=None)</code> (implementation को सीधे call करना हो तो <code style="color:#22d3bf">import labelflatten; labelflatten.cone_flatten(image, K, apex_mm, axis_dir_mm, half_angle_deg, *, mm_per_px, slant_range_mm, phi_range_deg=(-90.0, 90.0), dist=None, max_obliquity_deg=70.0, min_sampling=0.5, detail_mm=None, fill=nan, label_down=None)</code>, registry से लेना हो तो <code style="color:#22d3bf">ops3d.get(&quot;cone_flatten&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
+<p>फ़ोटो में शंकु (कप, कीप) पर लगे लेबल को बिना खिंचाव के उसके असली समतल रूप, वलय के खंड, में खोलता है।</p>
+<p>&gt; नीचे का विस्तृत विवरण मूल text में है — सारांश और headings का अनुवाद हो चुका है।</p>
+<p>Open a cone&#x27;s surface into its true flat shape (a sector of a ring), as a label printed flat and wrapped round a cup lies -&gt; dict like <code style="color:#22d3bf">cylinder_flatten</code>.</p>
+<p>The flat picture has the apex at the origin; <code style="color:#22d3bf">x</code> across, <code style="color:#22d3bf">y</code> along the line facing the camera (<code style="color:#22d3bf">phi</code> 0), both <code style="color:#22d3bf">mm_per_px</code>. It is not mirrored, and upright when the label is upright in the photo (or runs down along <code style="color:#22d3bf">label_down</code>, (rows, columns), as in <code style="color:#22d3bf">cylinder_from_edges</code>): for a cone that opens upwards in the photo (a cup) the apex is below and <code style="color:#22d3bf">y_mm</code> is negative. <code style="color:#22d3bf">slant_range_mm</code>: (near, far) distance from the apex along the surface. <code style="color:#22d3bf">axis_dir_mm</code> points from the apex into the cone (the way the radius grows). Pixels outside the sector are flag 3. <code style="color:#22d3bf">detail_mm</code>, <code style="color:#22d3bf">fill</code> and the values of a uint8 or uint16 photo as in <code style="color:#22d3bf">cylinder_flatten</code>. Also returns <code style="color:#22d3bf">rho_mm</code> (distance from the apex on the surface) and <code style="color:#22d3bf">phi_deg</code> per pixel.</p>
+<p>呼び出し例 / call example::</p>
+<p>import numpy as np</p>
+<p>import labelflatten</p>
+<p>K = [[1500, 0, 320], [0, 1500, 240], [0, 0, 1]]</p>
+<p>photo = np.random.default_rng(0).random((480, 640))</p>
+<p>flat = labelflatten.cone_flatten(photo, K, (0, 250, 260), (0, -1, 0), 7.0, mm_per_px=0.3, slant_range_mm=(230, 270))</p>
+<p>assert (flat[&quot;flags&quot;] == 0).any()</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>
+<p style="margin:2px 0 2px 12px">• Sample data catalog (DL URL / license) — 2-D के लिए skimage.data (BSD/public) + synthetic, 3-D के लिए real data sources (Stanford/PDS आदि) के DL URL।</p>
+<p style="margin:2px 0 2px 12px">• Operators का स्रोत और संदर्भ — इस op family के मूल research/methods के स्रोत।</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">चलाए जा सकने वाले उदाहरण (verified samples जो सच में यह op call करते हैं)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example3d:cup_label_and_depth_holes">cup_label_and_depth_holes</a> — <code style="color:#22d3bf">py -3.11 examples_3d/cup_label_and_depth_holes.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">वे अगले ops जिनसे type जुड़ता है (<code style="color:#22d3bf">table</code> को input के रूप में लेते हैं)</h3>
+<p><a style="color:#22d3bf" href="op3d:ppf_pose_hypotheses">ppf_pose_hypotheses</a> · <a style="color:#22d3bf" href="op3d:pose_nms_symmetry">pose_nms_symmetry</a> · <a style="color:#22d3bf" href="op3d:fuse_to_voxel">fuse_to_voxel</a> · <a style="color:#22d3bf" href="op3d:cylinder_stitch">cylinder_stitch</a> · <a style="color:#22d3bf" href="op3d:soft_equilibrium">soft_equilibrium</a> · <a style="color:#22d3bf" href="op3d:soft_grip">soft_grip</a> · <a style="color:#22d3bf" href="op3d:cable_shape">cable_shape</a> · <a style="color:#22d3bf" href="op3d:cad_solve_stress">cad_solve_stress</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">इसी category के (<code style="color:#22d3bf">curvilinear</code>)</h3>
+<p><a style="color:#22d3bf" href="op3d:polar_unwrap">polar_unwrap</a> · <a style="color:#22d3bf" href="op3d:cylinder_unwrap">cylinder_unwrap</a> · <a style="color:#22d3bf" href="op3d:cylinder_from_edges">cylinder_from_edges</a> · <a style="color:#22d3bf" href="op3d:surface_from_edges">surface_from_edges</a> · <a style="color:#22d3bf" href="op3d:cylinder_flatten">cylinder_flatten</a> · <a style="color:#22d3bf" href="op3d:cylinder_stitch">cylinder_stitch</a> · <a style="color:#22d3bf" href="op3d:fit_zernike">fit_zernike</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: labelflatten.py — 3D operator registry. यह per-op note <code style="color:#22d3bf">tools/opdocs.py md</code> से अपने-आप generate होता है (हाथ से edit न करें)।*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

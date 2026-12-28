@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: [depth_denoise]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.8  # fullseye lib version this note was generated for
+version: 1.3.9  # fullseye lib version this note was generated for
 ---
 
 # bilateral_filter_depth — 3D `depth_denoise` op
@@ -48,7 +48,7 @@ range_sigma は深度値の単位(段差 > range_sigma なら段差を跨がず�
 
 ## 同カテゴリ(`depth_denoise`)
 
-[joint_bilateral](joint_bilateral.md) · [fill_holes](fill_holes.md)
+[joint_bilateral](joint_bilateral.md) · [fill_holes](fill_holes.md) · [depth_complete](depth_complete.md)
 
 ---
 *Provenance: depth_bilateral.py — 3D operator registry. この per-op ノートは `tools/opdocs.py md` が自動生成(手編集しない)。*

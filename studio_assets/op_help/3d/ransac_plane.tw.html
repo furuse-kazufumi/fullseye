@@ -14,6 +14,7 @@
 <p>Returns:</p>
 <p>(params, inlier_mask, info)。params = {&quot;normal&quot;: (3,), &quot;d&quot;: float, &quot;point&quot;: (3,)}</p>
 <p>平面為 <code style="color:#22d3bf">normal·x + d = 0</code>。inlier_mask=(N,) bool。</p>
+<p>內點依最終重新擬合後的距離重新判定。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">背景知識指南(該運算子背後的物理與規範)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:blas_threads_and_memory">blas_threads_and_memory</a> — 矩陣分解為何慢 —— BLAS 執行緒、快取、記憶體配置</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

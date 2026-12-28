@@ -39,18 +39,29 @@ def _shift_right_cols(R: np.ndarray, d: int) -> np.ndarray:
 
 
 def _prepare_pair(left, right, op):
-    """Validate a stereo pair and return finite working images plus the bad mask."""
+    """有限な作業画像と無効画素のマスク。 / Finite working images and masks for invalid pixels."""
     L = np.asarray(left, np.float64)
     R = np.asarray(right, np.float64)
     if L.shape != R.shape or L.ndim != 2:
         raise ValueError("%s: left/right must be equal-shape 2-D arrays" % op)
-    bad = ~(np.isfinite(L) & np.isfinite(R))
-    if not np.isfinite(L).any() or not np.isfinite(R).any():
-        raise ValueError("%s: an image has no finite pixel (all NaN/inf)" % op)
+    valid_l, valid_r = np.isfinite(L), np.isfinite(R)
+    bad = ~(valid_l & valid_r)
     if bad.any():
-        L = np.where(np.isfinite(L), L, L[np.isfinite(L)].mean())
-        R = np.where(np.isfinite(R), R, R[np.isfinite(R)].mean())
-    return L, R, bad
+        if not valid_l.any() or not valid_r.any():
+            raise ValueError("%s: an image has no finite pixel (all NaN/inf)" % op)
+        return np.where(valid_l, L, L[valid_l].mean()), np.where(valid_r, R, R[valid_r].mean()), bad, valid_l, valid_r
+    if not L.size:
+        raise ValueError("%s: an image has no finite pixel (empty)" % op)
+    return L, R, bad, None, None
+
+
+def _invalidate_matches(out, d, bad, other_valid, direction=-1, fill=np.nan):
+    """選んだ対応点も検証する。 / Also invalidate a match to a missing correspondence."""
+    out[bad] = fill
+    if other_valid is not None:
+        cols = np.arange(d.shape[1]) + direction * d
+        out[~np.take_along_axis(other_valid, cols, axis=1)] = fill
+    return out
 
 
 def _validate_block(block):
@@ -65,7 +76,7 @@ def _validate_block(block):
 
 
 def _cost_volume(L: np.ndarray, R: np.ndarray, max_disp: int, block: int,
-                 method: str) -> np.ndarray:
+                 method: str, edge_cost=None) -> np.ndarray:
     """Per-disparity matching cost volume ``vol[d, y, x]`` (lower = better).
 
     The same windowed SAD/SSD/(1-NCC) cost the winner-take-all matcher argmin's
@@ -80,7 +91,7 @@ def _cost_volume(L: np.ndarray, R: np.ndarray, max_disp: int, block: int,
     def box(a):
         return ndimage.uniform_filter(a, k, mode="nearest")
 
-    D = int(max_disp)
+    D = min(int(max_disp), W if edge_cost is not None else W - 1)
     vol = np.empty((D + 1, H, W), np.float64)
     if method == "ncc":
         lz = L - box(L)
@@ -97,6 +108,11 @@ def _cost_volume(L: np.ndarray, R: np.ndarray, max_disp: int, block: int,
             vol[d] = 1.0 - box(lz * rz) / den          # 1 - NCC: 0 = perfect match
         else:
             raise ValueError("method must be sad|ssd|ncc, got %r" % method)
+        # 端の補間には隣接する延長窓の値も使う。整数の勝者は画像内に限る。
+        # Keep the padded neighbour for interpolation, and restrict integer winners to the image.
+        if edge_cost is not None and d:
+            edge_cost[:, d - 1] = vol[d, :, d - 1]
+        vol[d, :, :d] = np.inf
     return vol
 
 
@@ -116,20 +132,21 @@ def disparity_map(left, right, max_disp: int = 16, block: int = 7,
 
     Returns the per-pixel disparity (float, 0..max_disp). Border columns that
     never have full overlap are left at their best in-range match. Non-finite
-    input pixels are filled only while matching and are returned as ``NaN``.
+    input pixels and matches to non-finite correspondence pixels return ``NaN``.
+    非有限の対応画素も ``NaN`` を返す。
     """
-    L, R, bad = _prepare_pair(left, right, "disparity_map")
+    L, R, bad, valid_l, valid_r = _prepare_pair(left, right, "disparity_map")
     if reference == "right":
         # right-referenced disparity via the standard mirror identity:
         # flip both, swap roles, run the left matcher, flip the result back.
         d = _cost_volume(R[:, ::-1], L[:, ::-1], max_disp, block, method).argmin(0)
-        d = d[:, ::-1].astype(np.float64)
+        d = d[:, ::-1]
+        return _invalidate_matches(d.astype(np.float64), d, bad, valid_l, direction=1)
     elif reference == "left":
-        d = _cost_volume(L, R, max_disp, block, method).argmin(0).astype(np.float64)
+        d = _cost_volume(L, R, max_disp, block, method).argmin(0)
     else:
         raise ValueError("reference must be 'left' or 'right', got %r" % reference)
-    d[bad] = np.nan
-    return d
+    return _invalidate_matches(d.astype(np.float64), d, bad, valid_r)
 
 
 def disparity_subpixel(left, right, max_disp: int = 16, block: int = 7,
@@ -140,16 +157,23 @@ def disparity_subpixel(left, right, max_disp: int = 16, block: int = 7,
     takes the parabola's vertex, so a surface whose true disparity is 5.4 reads
     ~5.4 instead of snapping to the integer 5. 'ssd'/'ncc' give a smoother cost
     curve than 'sad' and refine more accurately. Pixels whose winner sits at the
-    search-range border keep their integer disparity."""
-    L, R, bad = _prepare_pair(left, right, "disparity_subpixel")
-    vol = _cost_volume(L, R, max_disp, block, method)
+    search-range border keep their integer disparity. At the image border
+    the padded neighbour cost can refine the match inward only. The integer
+    winner identifies the correspondence pixel for the validity check.
+    探索範囲端では整数視差を保ち、画像端では内向きだけに補間する。"""
+    L, R, bad, _, valid_r = _prepare_pair(left, right, "disparity_subpixel")
+    edge_width = min(max(0, int(max_disp)), L.shape[1])
+    edge_cost = np.empty((L.shape[0], edge_width), dtype=L.dtype)
+    vol = _cost_volume(L, R, max_disp, block, method, edge_cost=edge_cost)
     D = vol.shape[0]
     d = vol.argmin(0)
     dm = np.clip(d - 1, 0, D - 1)[None]
-    dp = np.clip(d + 1, 0, D - 1)[None]
+    at_edge = d[:, :edge_width] == np.arange(edge_width)
+    dp = np.minimum(d + 1, D - 1)[None]
     c0 = np.take_along_axis(vol, d[None], 0)[0]
     cm = np.take_along_axis(vol, dm, 0)[0]
     cp = np.take_along_axis(vol, dp, 0)[0]
+    np.copyto(cp[:, :edge_width], edge_cost, where=at_edge)
     denom = cm - 2.0 * c0 + cp                      # >0 at a convex minimum
     # ``np.where`` は**両方の枝を評価する**ので、平坦な領域(denom == 0)では
     # 捨てられる側で 0/0 が起き、値は正しいまま RuntimeWarning だけが漏れていた
@@ -159,11 +183,12 @@ def disparity_subpixel(left, right, max_disp: int = 16, block: int = 7,
     ok = denom > 1e-12
     offset = np.zeros_like(denom, dtype=np.float64)
     np.divide(0.5 * (cm - cp), denom, out=offset, where=ok)
-    offset = np.clip(offset, -0.5, 0.5)
+    np.clip(offset, -0.5, 0.5, out=offset)
+    edge_offset = offset[:, :edge_width]
+    np.minimum(edge_offset, 0.0, out=edge_offset, where=at_edge)
     interior = (d > 0) & (d < D - 1)
     out = d.astype(np.float64) + np.where(interior, offset, 0.0)
-    out[bad] = np.nan
-    return out
+    return _invalidate_matches(out, d, bad, valid_r)
 
 
 def lr_consistency(disp_left, disp_right, max_diff: float = 1.0):
@@ -287,16 +312,17 @@ def census_transform(img, window: int = 5) -> np.ndarray:
 
 
 def _census_cost_volume(Lc: np.ndarray, Rc: np.ndarray, D: int) -> np.ndarray:
-    """Per-disparity Hamming-distance cost volume ``vol[d, y, x]`` of two census
-    images (lower = better match)."""
+    """端を延長した SGM のハミング距離。 / Edge-padded Hamming costs for SGM."""
     H, W = Lc.shape
     vol = np.empty((D + 1, H, W), np.float64)
+    xor = np.empty_like(Lc)
+    popcount = getattr(np, "bitwise_count", _popcount64)
     for d in range(D + 1):
-        Rd = _shift_right_cols(Rc, d)
-        xor = Lc ^ Rd
-        count = np.bitwise_count(xor) if hasattr(np, "bitwise_count") else _popcount64(xor)
-        vol[d] = count.astype(np.float64)
-    return vol
+        edge = min(d, W)
+        np.bitwise_xor(Lc[:, :edge], Rc[:, :1], out=xor[:, :edge])
+        np.bitwise_xor(Lc[:, edge:], Rc[:, :W - edge], out=xor[:, edge:])
+        vol[d] = popcount(xor)
+    return np.ascontiguousarray(np.moveaxis(vol, 0, -1))
 
 
 def disparity_census(left, right, max_disp: int = 16, window: int = 5) -> np.ndarray:
@@ -305,21 +331,23 @@ def disparity_census(left, right, max_disp: int = 16, window: int = 5) -> np.nda
     Illumination-robust alternative to :func:`disparity_map`: matches the census
     codes (intensity *orderings*) instead of raw intensities, so a global gain /
     exposure difference between the two views no longer biases the match. Returns
-    the per-pixel disparity (float, 0..max_disp), left-referenced."""
-    L, R, bad = _prepare_pair(left, right, "disparity_census")
+    the per-pixel disparity (float, 0..max_disp), left-referenced. Non-finite
+    correspondence pixels give NaN / 対応画素が非有限なら NaN。"""
+    L, R, bad, _, valid_r = _prepare_pair(left, right, "disparity_census")
     Lc = census_transform(L, window)
     Rc = census_transform(R, window)
-    D = int(max_disp)
+    W = Lc.shape[1]
+    D = min(int(max_disp), W - 1)
     best_cost = np.full(Lc.shape, np.inf)
-    best_disp = np.zeros(Lc.shape, np.float64)
+    best_disp = np.zeros(Lc.shape, np.intp)
     for d in range(D + 1):
-        xor = Lc ^ _shift_right_cols(Rc, d)
+        xor = Lc[:, d:] ^ Rc[:, :W - d]
         cost = np.bitwise_count(xor) if hasattr(np, "bitwise_count") else _popcount64(xor)
-        better = cost < best_cost
-        best_cost[better] = cost[better]
-        best_disp[better] = d
-    best_disp[bad] = np.nan
-    return best_disp
+        current = best_cost[:, d:]
+        better = cost < current
+        current[better] = cost[better]
+        best_disp[:, d:][better] = d
+    return _invalidate_matches(best_disp.astype(np.float64), best_disp, bad, valid_r)
 
 
 def _sgm_penalty(prev: np.ndarray, P1: float, P2: float) -> np.ndarray:
@@ -405,26 +433,14 @@ def disparity_sgm(left, right, max_disp: int = 16, window: int = 5,
 
     Non-finite input: an image with **no** finite pixel raises ``ValueError``; for a
     partly non-finite pair the pixels that are NaN/inf in either image come back as
-    ``NaN`` (invalid), never as a disparity of 0."""
-    L = np.asarray(left, np.float64)
-    R = np.asarray(right, np.float64)
-    if L.shape != R.shape or L.ndim != 2:
-        raise ValueError("left/right must be equal-shape 2-D arrays")
+    ``NaN`` (invalid). Paths use edge padding. A winning match outside the
+    image or on a non-finite right correspondence returns ``NaN``.
+    経路は端を延長して集約し、選んだ対応画素が画像外または非有限なら ``NaN``。"""
     if paths not in (2, 4):
         raise ValueError("paths must be 2 or 4")
-    bad = ~(np.isfinite(L) & np.isfinite(R))
-    if not np.isfinite(L).any() or not np.isfinite(R).any():
-        raise ValueError("disparity_sgm: an image has no finite pixel (all NaN/inf) — "
-                         "there is nothing to match, refusing to return a disparity of 0")
-    if bad.any():
-        # 非有限画素は比較が全部 False になり偽の一致を作る。有限値の平均で埋めて
-        # から計算し、そこの視差は NaN で返す(無効の印)。
-        L = np.where(np.isfinite(L), L, L[np.isfinite(L)].mean())
-        R = np.where(np.isfinite(R), R, R[np.isfinite(R)].mean())
-    D = int(max_disp)
-    vol = _census_cost_volume(census_transform(L, window),
-                              census_transform(R, window), D)
-    C = np.ascontiguousarray(np.moveaxis(vol, 0, -1))  # (H, W, D), disparity contiguous
+    L, R, bad, _, valid_r = _prepare_pair(left, right, "disparity_sgm")
+    D = min(int(max_disp), L.shape[1] - 1)
+    C = _census_cost_volume(census_transform(L, window), census_transform(R, window), D)
     import native_kernels
     S = native_kernels.try_lists("path_costs", [C], (*C.shape, paths, P1, P2), C.shape)
     if S is None:
@@ -432,9 +448,12 @@ def disparity_sgm(left, right, max_disp: int = 16, window: int = 5,
         S = np.zeros_like(C)
         for sy, sx in dirs:
             _aggregate_dir_into(C, S, sy, sx, float(P1), float(P2))
-    out = S.argmin(-1).astype(np.float64)
-    out[bad] = np.nan                  # 入力が非有限だった画素は無効(NaN)
-    return out
+    d = S.argmin(-1)
+    cols = np.arange(d.shape[1]) - d
+    bad |= cols < 0
+    if valid_r is not None:
+        bad |= ~np.take_along_axis(valid_r, np.maximum(cols, 0), axis=1)
+    return np.where(bad, np.nan, d)
 
 
 # --- disparity post-processing ---------------------------------------------- #
@@ -521,19 +540,17 @@ def disparity_confidence(left, right, max_disp: int = 16, block: int = 7,
     ``conf = 1 - (c1+eps)/(c2+eps)``. A sharp, isolated minimum (well-textured pixel)
     gives ``conf -> 1``; a flat or repetitive cost curve, where a rival disparity is
     almost as good (textureless region, the disparity is untrustworthy), gives
-    ``conf -> 0``. Use it to gate depth before building a cloud. Returns (H, W)."""
-    L, R, bad = _prepare_pair(left, right, "disparity_confidence")
+    ``conf -> 0``. A missing correspondence or absent competing basin gives zero
+    confidence / 対応画素が非有限、または比較対象がない場合は信頼度ゼロ。 Returns (H, W)."""
+    L, R, bad, _, valid_r = _prepare_pair(left, right, "disparity_confidence")
     vol = _cost_volume(L, R, int(max_disp), block, method)
     D = vol.shape[0]
     d1 = vol.argmin(0)
-    c1 = vol.min(0)
-    dd = np.arange(D)[:, None, None]
-    excl = np.abs(dd - d1[None]) <= 1               # mask the winner and its neighbours
-    c2 = np.where(excl, np.inf, vol).min(0)         # best competing (runner-up) basin
+    c1 = np.take_along_axis(vol, d1[None], axis=0)[0]
+    exclude = np.clip(d1[None] + np.arange(-1, 2)[:, None, None], 0, D - 1)
+    np.put_along_axis(vol, exclude, np.inf, axis=0)
+    c2 = vol.min(0)
     eps = 1e-6
-    # where no rival basin exists outside the +/-1 window (e.g. max_disp <= 2), the
-    # match has no competitor -> it is unambiguous, so confidence is high, not 0.
-    conf = np.where(np.isfinite(c2), 1.0 - (c1 + eps) / (c2 + eps), 1.0)
+    conf = np.where(np.isfinite(c2), 1.0 - (c1 + eps) / (c2 + eps), 0.0)
     conf = np.clip(conf, 0.0, 1.0)
-    conf[bad] = 0.0
-    return conf
+    return _invalidate_matches(conf, d1, bad, valid_r, fill=0.0)

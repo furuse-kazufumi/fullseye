@@ -6,7 +6,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
 <p>tree पर चलकर frame <code style="color:#22d3bf">seen_from</code> से देखे गए frame <code style="color:#22d3bf">of</code> का pose देता है, साथ में कुल त्रुटि और सबसे ज़्यादा असर वाला pose।</p>
 <p>&gt; नीचे का विस्तृत विवरण मूल text में है — सारांश और headings का अनुवाद हो चुका है।</p>
-<p><code style="color:#22d3bf">time</code> [秒]: 道に動く座標がある時は必ず言う。時刻の間は、木の <code style="color:#22d3bf">root</code> に近い方の座標から見て、位置は直線、回転は球面で補間する。範囲の外は断る(推し量らない)。</p>
+<p><code style="color:#22d3bf">time</code> [秒]: 道に動く座標がある時は必ず言う。時刻の間は、木の <code style="color:#22d3bf">root</code> に近い方の座標から見て、位置は直線、回転は球面で補間する。範囲の外は断る(推し量らない)。保存した木の表も可。 / Accepts trees restored by <code style="color:#22d3bf">load_json</code>.</p>
 <p>返り値は <code style="color:#22d3bf">frame_pose</code> と同じ辞書(そのまま別の木に入れられる)に、次を足した物:</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">path</code> — たどった座標の名前(<code style="color:#22d3bf">seen_from</code> から <code style="color:#22d3bf">of</code> へ)</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">covariance</code> — 6×6(<code style="color:#22d3bf">seen_from</code> の軸、(x, y, z, 回転ベクトル)、角は rad)。<b>道に誤差の分からない姿勢が 1 つでもあれば</b> <code style="color:#22d3bf">None</code></p>

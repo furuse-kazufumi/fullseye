@@ -1,0 +1,28 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">cone_flatten — 3D <code style="color:#22d3bf">curvilinear</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>データ種</b>: <code style="color:#22d3bf">image2d</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>呼び出し</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.cone_flatten(image, K, apex_mm, axis_dir_mm, half_angle_deg, *, mm_per_px, slant_range_mm, phi_range_deg=(-90.0, 90.0), dist=None, max_obliquity_deg=70.0, min_sampling=0.5, detail_mm=None, fill=nan, label_down=None)</code> (実装を直接呼ぶなら <code style="color:#22d3bf">import labelflatten; labelflatten.cone_flatten(image, K, apex_mm, axis_dir_mm, half_angle_deg, *, mm_per_px, slant_range_mm, phi_range_deg=(-90.0, 90.0), dist=None, max_obliquity_deg=70.0, min_sampling=0.5, detail_mm=None, fill=nan, label_down=None)</code>、台帳から引くなら <code style="color:#22d3bf">ops3d.get(&quot;cone_flatten&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: なし(CPU 参照実装のみ)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
+<p>写真に写った円すい(コップ・漏斗)のラベルを、伸び縮みのない扇形の平らな絵に開く。</p>
+<p>Open a cone&#x27;s surface into its true flat shape (a sector of a ring), as a label printed flat and wrapped round a cup lies -&gt; dict like <code style="color:#22d3bf">cylinder_flatten</code>.</p>
+<p>The flat picture has the apex at the origin; <code style="color:#22d3bf">x</code> across, <code style="color:#22d3bf">y</code> along the line facing the camera (<code style="color:#22d3bf">phi</code> 0), both <code style="color:#22d3bf">mm_per_px</code>. It is not mirrored, and upright when the label is upright in the photo (or runs down along <code style="color:#22d3bf">label_down</code>, (rows, columns), as in <code style="color:#22d3bf">cylinder_from_edges</code>): for a cone that opens upwards in the photo (a cup) the apex is below and <code style="color:#22d3bf">y_mm</code> is negative. <code style="color:#22d3bf">slant_range_mm</code>: (near, far) distance from the apex along the surface. <code style="color:#22d3bf">axis_dir_mm</code> points from the apex into the cone (the way the radius grows). Pixels outside the sector are flag 3. <code style="color:#22d3bf">detail_mm</code>, <code style="color:#22d3bf">fill</code> and the values of a uint8 or uint16 photo as in <code style="color:#22d3bf">cylinder_flatten</code>. Also returns <code style="color:#22d3bf">rho_mm</code> (distance from the apex on the surface) and <code style="color:#22d3bf">phi_deg</code> per pixel.</p>
+<p>呼び出し例 / call example::</p>
+<p>import numpy as np</p>
+<p>import labelflatten</p>
+<p>K = [[1500, 0, 320], [0, 1500, 240], [0, 0, 1]]</p>
+<p>photo = np.random.default_rng(0).random((480, 640))</p>
+<p>flat = labelflatten.cone_flatten(photo, K, (0, 250, 260), (0, -1, 0), 7.0, mm_per_px=0.3, slant_range_mm=(230, 270))</p>
+<p>assert (flat[&quot;flags&quot;] == 0).any()</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>
+<p style="margin:2px 0 2px 12px">• サンプルデータ カタログ(DL URL / ライセンス) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。</p>
+<p style="margin:2px 0 2px 12px">• 演算子の来歴・参考文献 — この op 族の元になった研究/手法の出典。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">実行できる例(この op を実際に呼ぶ検証済みサンプル)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example3d:cup_label_and_depth_holes">cup_label_and_depth_holes</a> — <code style="color:#22d3bf">py -3.11 examples_3d/cup_label_and_depth_holes.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">型が繋がる次の op(<code style="color:#22d3bf">table</code> を入力に取れる)</h3>
+<p><a style="color:#22d3bf" href="op3d:ppf_pose_hypotheses">ppf_pose_hypotheses</a> · <a style="color:#22d3bf" href="op3d:pose_nms_symmetry">pose_nms_symmetry</a> · <a style="color:#22d3bf" href="op3d:fuse_to_voxel">fuse_to_voxel</a> · <a style="color:#22d3bf" href="op3d:cylinder_stitch">cylinder_stitch</a> · <a style="color:#22d3bf" href="op3d:soft_equilibrium">soft_equilibrium</a> · <a style="color:#22d3bf" href="op3d:soft_grip">soft_grip</a> · <a style="color:#22d3bf" href="op3d:cable_shape">cable_shape</a> · <a style="color:#22d3bf" href="op3d:cad_solve_stress">cad_solve_stress</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同カテゴリ(<code style="color:#22d3bf">curvilinear</code>)</h3>
+<p><a style="color:#22d3bf" href="op3d:polar_unwrap">polar_unwrap</a> · <a style="color:#22d3bf" href="op3d:cylinder_unwrap">cylinder_unwrap</a> · <a style="color:#22d3bf" href="op3d:cylinder_from_edges">cylinder_from_edges</a> · <a style="color:#22d3bf" href="op3d:surface_from_edges">surface_from_edges</a> · <a style="color:#22d3bf" href="op3d:cylinder_flatten">cylinder_flatten</a> · <a style="color:#22d3bf" href="op3d:cylinder_stitch">cylinder_stitch</a> · <a style="color:#22d3bf" href="op3d:fit_zernike">fit_zernike</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: labelflatten.py — 3D operator registry. この per-op ノートは <code style="color:#22d3bf">tools/opdocs.py md</code> が自動生成(手編集しない)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

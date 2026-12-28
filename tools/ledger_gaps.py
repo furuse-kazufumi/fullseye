@@ -301,6 +301,10 @@ KNOB_EXEMPT = {
         "limit between an oval rim and a cone; the probe is a cylinder with a round rim (tests/test_labelflatten_107.py::test_limits_of_the_label_ops_change_the_answer)",
     ("surface_from_edges", "min_half_angle_deg"):
         "limit between a cylinder and a cone; the probe is far on the cylinder's side (tests/test_labelflatten_107.py::test_limits_of_the_label_ops_change_the_answer)",
+    ("mesh_unfold", "iters"):
+        "the probe is a bent sheet, exact from the start (tests/test_meshunfold_181.py::test_the_settings_that_the_ledger_probe_can_not_move)",
+    ("mesh_unfold", "tol"):
+        "the probe is a bent sheet, exact from the start (tests/test_meshunfold_181.py::test_the_settings_that_the_ledger_probe_can_not_move)",
     ("arm_reach", "tool_radius_m"):
         "thickness of a straight tool; the arm of the probe has none (tests/test_knobs_138_2026_12_28.py::test_a_thicker_tool_is_nearer)",
     ("arm_scene_write", "tool_radius_m"):

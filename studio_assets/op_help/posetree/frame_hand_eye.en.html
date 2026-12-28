@@ -6,7 +6,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Finds where the camera is mounted (hand-eye calibration) with the residuals and the covariance, for a camera on the hand or a fixed one.</p>
 <p>&gt; The detailed description below is the original text — the summary and the headings are translated.</p>
-<p><code style="color:#22d3bf">hands</code>: 腕の姿勢の並び(手先と台の間)。<code style="color:#22d3bf">boards</code>: 同じ時に撮った校正板の姿勢の並び(板とカメラの間)。どちらも <code style="color:#22d3bf">frame_pose</code> で作った物で、向きと単位は姿勢が自分で言うので、逆向きで渡してもよい。i 番目どうしが同じ時刻。</p>
+<p><code style="color:#22d3bf">hands</code>: 腕の姿勢の並び(手先と台の間)。<code style="color:#22d3bf">boards</code>: 同じ時に撮った校正板の姿勢の並び(板とカメラの間)。どちらも <code style="color:#22d3bf">frame_pose</code> で作った物で、向きと単位は姿勢が自分で言うので、逆向きで渡してもよい。i 番目どうしが同じ時刻。保存した姿勢表も可。 / Accepts pose tables restored by <code style="color:#22d3bf">load_json</code>.</p>
 <p>ほかの道具の名前との対応(<code style="color:#22d3bf">frame_pose</code> に付ける札):</p>
 <p style="margin:2px 0 2px 12px">• OpenCV <code style="color:#22d3bf">R_gripper2base, t_gripper2base</code> / ロボットの表示する手先の位置 — <code style="color:#22d3bf">of=&quot;hand&quot;, seen_from=&quot;base&quot;</code></p>
 <p style="margin:2px 0 2px 12px">• OpenCV <code style="color:#22d3bf">R_target2cam, t_target2cam</code> / <code style="color:#22d3bf">solvePnP</code> の rvec, tvec / <code style="color:#22d3bf">frame_from_marks</code> — <code style="color:#22d3bf">of=&quot;board&quot;, seen_from=&quot;camera&quot;</code></p>

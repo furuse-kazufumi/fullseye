@@ -19,6 +19,25 @@ import profileops as P
 NACA = "2412"
 
 
+@pytest.mark.parametrize("origin,width,height,offset", [
+    (2.0**32, 12.0, 4.0, 0.5), (-(2.0**33), 10.0, 6.0, 0.75),
+])
+def test_deviation_and_thickening_have_outward_sign_at_a_distant_datum(origin, width, height, offset):
+    contour = np.array([[0, 0], [width, 0], [width, height], [0, height]], dtype=float)
+    contour = np.stack((contour, (contour + np.roll(contour, -1, axis=0)) / 2), axis=1).reshape(-1, 2)
+    measured = contour.copy()
+    measured[contour[:, 1] == height, 1] += offset
+    for winding in (1, -1):
+        ref = contour[::winding] + origin
+        dev = P.profile_deviation(measured[::winding] + origin, ref, n=128, align="none")
+        top = (dev["points"][:, 1] == origin + height) & (abs(dev["points"][:, 0] - origin - width / 2) < 1)
+        grown = P.profile_perturb(ref, amount=offset)
+        print(dev["deviation"][top], grown[:, 1] - ref[:, 1])
+        assert top.any()
+        np.testing.assert_array_equal(dev["deviation"][top], offset)
+        assert np.all(grown[ref[:, 1] == origin + height, 1] > origin + height)
+
+
 def _naca(code=NACA, n=801):
     return P.profile_synth_naca4(code, n)
 

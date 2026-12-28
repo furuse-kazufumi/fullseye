@@ -1407,6 +1407,9 @@ def serve(endpoint):
                 news.connect(lambda *_: self.heeding.start())
             if hasattr(pane, "recoloured"):                      # the title says that the colours are assigned
                 pane.recoloured.connect(lambda: self.name_it(self.name))
+            if hasattr(pane, "inset_wanted"):
+                pane.inset_wanted.connect(lambda number: service.open_inset(self, number))
+                pane.inset_news.connect(self.inset_news)
             pane.installEventFilter(self)
             pane.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
             pane.customContextMenuRequested.connect(self.menu_at)
@@ -1414,6 +1417,13 @@ def serve(endpoint):
                 child.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
             pane.show()
             self.build_row()
+
+        def inset_news(self):
+            """The small window that this one shows large has another title, or it or its picture has gone."""
+            if self.results and self.pane.detail is not None:
+                title = self.pane.layer.only["title"]
+                self.results[self.index]["title"] = self.results[self.index]["item"]["label"] = self.what = title
+                self.name_it(self.name)
 
         def check_row(self):
             """Has a link with a table of regions begun or ended?"""
@@ -1600,6 +1610,10 @@ def serve(endpoint):
                 self.strip.takeItem(len(self.results))
             for index, old in enumerate(self.results):           # the same picture with the same title stays one: it moves to the end
                 if old["title"] == title and same_item(old["item"], item):
+                    if old["item"].get("insets") and item.get("insets") and "detail" not in item and "detail" not in old["item"]:
+                        old["item"]["insets"].renew(item["insets"])                      # the same picture again keeps its small windows, and theirs
+                        item["insets"] = old["item"]["insets"]
+                        self.pane.use_insets(item)
                     del self.results[index]
                     self.strip.takeItem(index)
                     break
@@ -1615,11 +1629,16 @@ def serve(endpoint):
             while len(self.results) > 1 and (len(self.results) > KEEP or sum(r["bytes"] for r in self.results) > KEEP_BYTES):
                 why = ("a window keeps the last %d pictures" % KEEP if len(self.results) > KEEP
                        else "a window keeps pictures up to %d MB" % (KEEP_BYTES >> 20))
-                self.results.pop(0)
+                self.leave(self.results.pop(0))
                 self.strip.takeItem(0)
                 dropped += 1
             self._now(len(self.results) - 1)
             return dropped, why
+
+        def leave(self, result):
+            """A result that is in this window no more: the large windows of its small ones say so."""
+            if result["item"].get("insets") and "detail" not in result["item"]:
+                result["item"]["insets"].close()
 
         def _now(self, index):
             self.index = index
@@ -1657,7 +1676,10 @@ def serve(endpoint):
             """The title begins with what the person can say to the agent: the client, the number and the name."""
             self.name = name
             self.setWindowTitle(self.called().replace("[*]", "[*][*]"))   # "[*]" alone is a sign of its own for Qt
-            words = "[%s] W%d: %s" % (self.conversation.name, self.number, name if len(name) <= 24 else name[:23] + "…")
+            if getattr(self.pane, "detail", None) is not None:   # "inset 1" alone says little: with the title of the small window
+                name = window_words({"name": name, "shows": self.what})
+            most = 24 if name == self.name else 48
+            words = "[%s] W%d: %s" % (self.conversation.name, self.number, name if len(name) <= most else name[:most - 1] + "…")
             self.badge.setText('<span style="color:%s">&#9679;</span> %s' % (self.conversation.color, html.escape(words)))
 
         def words(self):
@@ -1872,6 +1894,8 @@ def serve(endpoint):
                     self.conversation.closed.append("W%d: %s" % (self.number, self.name))
                 if self.pane is not None:
                     self.pane.release()
+                for result in self.results:
+                    self.leave(result)
                 self.results.clear()
                 for other in self.conversation.windows.values():
                     other.check_row()
@@ -2349,6 +2373,29 @@ def serve(endpoint):
             for pause in (100, 400):
                 QtCore.QTimer.singleShot(pause, lambda: job in self.waiting and desktop.redraw(window))
             return None                                          # answered when the picture has been drawn (look() asks again every second)
+
+        def open_inset(self, window, number):
+            """A small window of a picture gets a large one, which is a window like any other; when it has one, that comes to the front."""
+            pane, talk = window.pane, window.conversation
+            there = next((w for w in talk.windows.values() if w.pane is pane.insets.views.get(number) is not None), None)
+            if there is None:
+                item = pane.large(number)
+                names, name = {fullseye_view.plain(w.name) for w in talk.windows.values()}, "inset %d" % number
+                for more in range(2, 1000):
+                    if name not in names:
+                        break
+                    name = "inset %d (%d)" % (number, more)
+                talk.count += 1
+                self.serial += 1
+                there = Window(talk, name, talk.count)
+                there.keepers = Keepers.restore(window.keepers.state()) or Keepers()
+                there.add(item, self.serial, item["label"], None)
+                talk.windows[there.number] = there
+                self.open(there, None, {"owner": {}}, desktop.screens())
+                there.pane.look_like(pane, number)
+            elif there.isMinimized():
+                desktop.restore(there)
+            desktop.front(there)
 
         def answer_waiting(self):
             for job in list(self.waiting):

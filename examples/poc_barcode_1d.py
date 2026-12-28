@@ -67,10 +67,10 @@ EXTEND: 実在の規格を読むなら符号表とガードを差し替えるだ
    だけ**(docstring にもそう書いてある)。無傷で 22 本を正しく数え、
    ぼけ σ = 2.2 px でもまだ 22 本、σ = 2.6 px で 7 本に崩れる。桁は返さない
    ので本 PoC のデコーダの代わりにはならない。**在るものを測ってから**書いた。
-9. ★:func:`fullseye.ledger.measure_pos` の**エッジ本数が平滑化 σ に非単調に
-   依存する**(9 章 (d))。無傷 24 枚のうち 44 本ちょうどになるのは
-   σ = 0.4 / 0.6 で 24 枚、σ = 0.8〜1.2 で 15 枚、σ = 1.5 でまた 24 枚。
-   例外は出ず、本数が 31 本まで静かに減る。手法 5 は σ を順に試している。
+9. ★1.3.8 までの :func:`fullseye.ledger.measure_pos` は**エッジ本数が平滑化 σ に
+   非単調に依存した**(9 章 (d))。無傷 24 枚のうち 44 本ちょうどになるのは
+   σ = 0.4 / 0.6 で 24 枚、σ = 0.8〜1.2 で 15 枚、σ = 1.5 でまた 24 枚だった。
+   例外は出ず、本数が 31 本まで静かに減った。1.3.9 では全部の σ で 24 枚。
 
 来歴(公開文献のみ): Palmer, *The Bar Code Book*, 5th ed. (Trafford, 2007) ——
 自己クロック符号と幅の正規化 / Joseph & Pavlidis, *IEEE TPAMI* 16 (1994) 630
@@ -279,7 +279,7 @@ def m4_subpixel(img):
     低コントラストの条件でエッジを全部落としてしまう)。
 
     ★``sigma`` を 1 つに決められなかった。1 モジュール 3 px の周期構造では
-    エッジ**本数**が sigma に非単調に依存する(9 章 (d) に実測表)ので、
+    1.3.8 までエッジ**本数**が sigma に非単調に依存した(9 章 (d) に実測表)ので、
     0.4 / 0.6 / 0.8 / 1.2 を順に試して **44 本ちょうど**になった最初のものを
     採る。どれも本数が合わなければ「読めません」と答える。
     """
@@ -803,7 +803,7 @@ def section10_tool_gaps() -> None:
     print("      指摘している)。本 PoC の Bernsen は scipy の順位フィルタから")
     print("      手で組んでいる —— **対比の門**まで含めて毎回書き直すことになる。")
 
-    # (d) ★measure_pos のエッジ本数が sigma に**非単調**に依存する。
+    # (d) ★measure_pos のエッジ本数は 1.3.8 まで sigma に**非単調**に依存した。1.3.9 で直った。
     prof_img = render(make_message(np.random.default_rng(1)),
                       phase=float(np.random.default_rng(1).uniform(0, MODULE_PX)))
     h, w = prof_img.shape
@@ -821,21 +821,17 @@ def section10_tool_gaps() -> None:
                                                    0.0, (ww - 1) / 2.0, 1, (hh, ww))
             cnt.append(len(fs.ledger.measure_pos(im, hdl, sigma=sg, threshold=0.03)))
         got[sg] = (sum(c == N_RUN + 1 for c in cnt), min(cnt), max(cnt))
-    assert got[0.4][0] == TRIALS and got[1.0][0] < TRIALS \
-        and got[1.5][0] == TRIALS, got
-    print("  (d) ★**`measure_pos` のエッジ本数が sigma に非単調に依存する**。")
+    assert all(v[0] == TRIALS for v in got.values()), got
+    print("  (d) ★`measure_pos` のエッジ本数は sigma を変えても変わらない(1.3.9 で直った)。")
     print("      無傷 %d 枚(真値 %d 本)で、ちょうど %d 本になった枚数:"
           % (TRIALS, N_RUN + 1, N_RUN + 1))
     print("      " + " / ".join("σ=%.1f:%d 枚" % (k, v[0]) for k, v in got.items()))
-    print("      σ=0.4 と 0.6 は全数、**0.8〜1.2 は %d 枚しか通らず**、1.5 でまた"
-          % got[1.0][0])
-    print("      全数に戻る。落ちる枚数では本数が %d 本まで減る(例外は出ない)。"
-          % got[1.0][1])
-    print("      1 モジュール %g px の周期構造では隣の勾配ローブが重なり、"
+    print("      1.3.8 までは σ=0.8〜1.2 で 15 枚しか通らず、本数が 31 本まで減った")
+    print("      (例外は出ない)。1 モジュール %g px の周期構造では隣の勾配ローブが重なり、"
           % MODULE_PX)
-    print("      片方が厳密な極大でなくなる —— どの σ が当たるかは**サブピクセル")
-    print("      位相しだい**。だから手法 5 は σ を %s の順に試している。"
+    print("      片方が厳密な極大でなくなるため。手法 5 が σ を %s の順に試すのは"
           % str(CALIPER_SIGMAS))
+    print("      この時に決めた物。")
 
     # (e) polarity の表現が 2 通りある(文字列 と ±1)。
     e2 = fs.ledger.measure_pos(prof_img, hd, sigma=0.6, threshold=0.2)

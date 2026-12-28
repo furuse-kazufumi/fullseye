@@ -54,8 +54,10 @@ _NEW_IN_1_3_6 = frozenset((
 
 _NEW_IN_1_3_9 = frozenset((
     "cone_flatten", "cylinder_flatten", "cylinder_from_edges", "cylinder_stitch", "depth_complete",
-    "good_shape_calibrate", "good_shape_drift", "good_shape_inspect", "good_shape_model", "good_shape_outline",
-    "rs_correct", "rs_distort", "rs_estimate_from_line", "rs_estimate_motion", "surface_from_edges",
+    "duct_flow", "good_shape_calibrate", "good_shape_drift", "good_shape_inspect", "good_shape_model",
+    "good_shape_outline", "mesh_cut_open", "mesh_unfold", "mesh_unfold_length", "mesh_unfold_raster",
+    "mesh_unfold_to_3d", "mesh_unfold_to_flat", "rs_correct", "rs_distort", "rs_estimate_from_line",
+    "rs_estimate_motion", "surface_from_edges",
 ))
 
 
@@ -133,10 +135,10 @@ def test_lazy_import_preserves_all_operator_requires():
     _assert_missing_ops_need_an_unavailable_backend(missing)
     if not missing:
         # Retain the measured full-install pins. 完全環境では従来の固定値も守る。
-        assert len(rows) == 4045
+        assert len(rows) == 4052
         assert sum(bool(row.get("requires")) for row in rows) == 469
         assert _requires_fingerprint(rows) == (
-            "629d56ed797c0da1f87808ce2c0ac7b81b7510fdcc1cfa092838d603cff19b1a"
+            "45e6955bdb6a3c1d0c39363215aa576e44efbcc618e99241e8729d2c61ddffed"
         )
         # The operators of 1.3.8 without those of 1.3.9: still what was measured then. 1.3.8 までの分は前の値のまま。
         before = [row for row in rows if row["name"] not in _NEW_IN_1_3_9]

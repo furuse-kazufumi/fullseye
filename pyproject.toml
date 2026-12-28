@@ -5,8 +5,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "fullseye"
-version = "1.3.8"
-description = "Image inspection, 3-D measurement and physics simulation in Python: a numpy-native library of typed operators (4,030 typed ops in the machine-readable index: imaging, point clouds, optics, metrology), checked against simulated ground truth and handed to AI assistants through MCP and RAG, with an evolutionary pipeline designer and honest holdout gating"
+version = "1.3.9"
+description = "Image inspection, 3-D measurement and physics simulation in Python: a numpy-native library of typed operators (4,052 typed ops in the machine-readable index: imaging, point clouds, optics, metrology), checked against simulated ground truth and handed to AI assistants through MCP and RAG, with an evolutionary pipeline designer and honest holdout gating"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "Apache-2.0" }
@@ -229,7 +229,7 @@ py-modules = ["partlearn", "armcell", "armplan", "armreach", "armmoveit", "bridg
   "surfacegrow",
   # 床の上を広がる浅い水(2026-12-27)
   "shallowwater",
-"linedefects", "rollingshutter", "scratches",
+"linedefects", "rollingshutter", "scratches", "ductflow",
   # opnames: canonical op-name aliases (phase 1 of the naming cleanup, 2026-10-07). api / opassist /
   # imgevolve / the fullseye facade import it, so it must ship.
   "opnames",
@@ -240,7 +240,7 @@ py-modules = ["partlearn", "armcell", "armplan", "armreach", "armmoveit", "bridg
   "pocviewer",
   # fullseye_view*: the window that shows a picture or result (fullseye.show, fullseye show FILE, MCP fullseye_show).
   "fullseye_view", "fullseye_view_owner", "fullseye_view_place", "fullseye_view_source", "fullseye_view_widget", "fullseye_view_choice", "fullseye_view_levels", "fullseye_view_select", "fullseye_view_service",
-  "fullseye_view_terminal", "fullseye_view_text", "fullseye_view_tools", "fullseye_view_nook", "fullseye_view_overlays", "fullseye_view_kinds",
+  "fullseye_view_terminal", "fullseye_view_text", "fullseye_view_tools", "fullseye_view_nook", "fullseye_view_overlays", "fullseye_view_insets", "fullseye_view_insets_model", "fullseye_view_insets_words", "fullseye_view_insets_files", "fullseye_view_insets_plot", "fullseye_view_insets_report", "fullseye_view_kinds",
   "fullseye_view_words", "opsdisplay",
   # fullseye_diagram_*: the one drawing type (JSON, SVG) and the window for it.
   "fullseye_diagram_format", "fullseye_diagram_model", "fullseye_diagram_pane",
@@ -354,7 +354,7 @@ py-modules = ["partlearn", "armcell", "armplan", "armreach", "armmoveit", "bridg
   "imgops_nary", "scale", "stereo", "terrain", "locomotion", "laneops", "occupancy", "imgio", "detect", "registration", "deformreg", "ppf", "bop", "pose",
   "unified", "sim_source", "oss_adapter", "filters_flow", "matching3d",
   "calib", "matching", "mosaic", "objmodel3d", "pose_quat", "reconstruction", "transforms",
-  "pointcloud", "pcseg", "mesh", "meshio_opt", "volio", "raster", "render3d", "camera", "odometry", "grasp", "meshrepair", "labelflatten", "softmesh", "softbody", "softcontact", "softgrip", "softrod", "cadplane", "cadstress", "cadphoto", "volops", "volregion", "volgray", "volxform", "volprobe", "volfreq", "volrestore", "handpose", "complexops", "specops", "flow", "motion", "sceneflow", "features", "events", "video", "videops", "engine", "graphengine", "acquire", "fullseye_comm", "device", "dsp", "funct1d", "mathops", "mathtransforms", "mathnumerics", "mathspectral", "mathestimation", "mathgeometry", "predicates", "precision_union", "geompred", "matappear", "glassmirror", "metalfinish", "surfacelib", "opassist", "ops1d", "opsmath", "optics",
+  "pointcloud", "pcseg", "mesh", "meshio_opt", "volio", "raster", "render3d", "camera", "odometry", "grasp", "meshrepair", "labelflatten", "softmesh", "softbody", "softcontact", "softgrip", "softrod", "cadplane", "cadstress", "cadphoto", "volops", "volregion", "volgray", "volxform", "volprobe", "volfreq", "volrestore", "handpose", "complexops", "specops", "flow", "motion", "sceneflow", "features", "events", "video", "videops", "engine", "graphengine", "acquire", "fullseye_comm", "device", "dsp", "funct1d", "mathops", "mathtransforms", "mathnumerics", "mathspectral", "mathestimation", "mathgeometry", "predicates", "precision_union", "geompred", "matappear", "glassmirror", "metalfinish", "surfacelib", "opassist", "ops1d", "opsmath", "optics", "meshunfold",
   "optscene", "raytrace", "lensopt", "illumdesign", "edgesfr", "sensorchar", "sensorgeneral", "coherent", "lightsection", "hdrfusion", "sfpolar", "lighttransport", "radiosity3d", "raytrace3d", "lensimage", "opsoptics", "visiondesign", "defectgen", "visionlab", "lightfield", "opslightfield", "photoncount", "opsphoton", "specularity", "opsspecular", "motionmag", "opsmotionmag", "gfx2d", "opsgfx2d", "quatimage", "opsquat", "rangedoppler", "opsrangedoppler", "interferometry", "opsinterferometry", "acoustics", "ultrasound", "opsacoustics",
   # flyvision: ハエ視葉の視覚処理経路(六角格子・EMD 運動・LGMD looming・水平系読み出し)。
   # 設計側(optics/visiondesign)と処理側(sceneflow)はあったが、複眼の視覚処理経路が

@@ -1,0 +1,23 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">mesh_unfold_length — 3D <code style="color:#22d3bf">mesh_unfold</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">table × keypoints</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.mesh_unfold_length(flat, path, *, grid=None) -&gt; &#x27;dict&#x27;</code> (die Implementierung direkt: <code style="color:#22d3bf">import meshunfold; meshunfold.mesh_unfold_length(flat, path, *, grid=None) -&gt; &#x27;dict&#x27;</code>; aus dem Register: <code style="color:#22d3bf">ops3d.get(&quot;mesh_unfold_length&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
+<p>Wahre Länge einer im flachen Bild gezogenen Linie (Kratzer, Riss, Schweißnaht) auf dem Teil, ohne die Dehnung.</p>
+<p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
+<p>The real length on the part of a path drawn in the flat, with the stretch taken out -&gt; dict.</p>
+<p><code style="color:#22d3bf">flat</code>: the result of <code style="color:#22d3bf">mesh_unfold</code>. <code style="color:#22d3bf">path</code> (k, 2), k &gt;= 2: (x, y) in the flat, or, with <code style="color:#22d3bf">grid</code> (the result of <code style="color:#22d3bf">mesh_unfold_raster</code>), (row, col) pixels: the ends of a scratch, the middle line of a crack, a weld seam.</p>
+<p>Every stretch of the path is cut where it passes from one triangle to the next, so the length is exact for the mesh. Returns <code style="color:#22d3bf">length_mm</code>, <code style="color:#22d3bf">flat_length_mm</code>, <code style="color:#22d3bf">segments_mm</code> (per step of the path) and <code style="color:#22d3bf">outside_mm</code>: the flat length of the parts that run outside the flat (over a hole or past the edge); those are not in <code style="color:#22d3bf">length_mm</code>, and <code style="color:#22d3bf">notes</code> says so.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
+<p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
+<p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführbare Beispiele (verifizierte Samples, die diesen Operator wirklich aufrufen)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example3d:unfold_inspect">unfold_inspect</a> — <code style="color:#22d3bf">py -3.11 examples_3d/unfold_inspect.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Typkompatible Folge-Operatoren (nehmen <code style="color:#22d3bf">table</code> als Eingabe)</h3>
+<p><a style="color:#22d3bf" href="op3d:ppf_pose_hypotheses">ppf_pose_hypotheses</a> · <a style="color:#22d3bf" href="op3d:pose_nms_symmetry">pose_nms_symmetry</a> · <a style="color:#22d3bf" href="op3d:fuse_to_voxel">fuse_to_voxel</a> · <a style="color:#22d3bf" href="op3d:cylinder_stitch">cylinder_stitch</a> · <a style="color:#22d3bf" href="op3d:soft_equilibrium">soft_equilibrium</a> · <a style="color:#22d3bf" href="op3d:soft_grip">soft_grip</a> · <a style="color:#22d3bf" href="op3d:cable_shape">cable_shape</a> · <a style="color:#22d3bf" href="op3d:cad_solve_stress">cad_solve_stress</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Gleiche Kategorie (<code style="color:#22d3bf">mesh_unfold</code>)</h3>
+<p><a style="color:#22d3bf" href="op3d:mesh_cut_open">mesh_cut_open</a> · <a style="color:#22d3bf" href="op3d:mesh_unfold">mesh_unfold</a> · <a style="color:#22d3bf" href="op3d:mesh_unfold_raster">mesh_unfold_raster</a> · <a style="color:#22d3bf" href="op3d:mesh_unfold_to_3d">mesh_unfold_to_3d</a> · <a style="color:#22d3bf" href="op3d:mesh_unfold_to_flat">mesh_unfold_to_flat</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: meshunfold.py — 3D Operator-Registry. Diese Notiz wird von <code style="color:#22d3bf">tools/opdocs.py md</code> erzeugt (nicht von Hand bearbeiten).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

@@ -31,6 +31,21 @@ def _gauss_line(ny=96, nx=200, sigma=1.7, c_lo=40.0, c_hi=41.0):
     return np.exp(-0.5 * ((y - c0) / sigma) ** 2), c0
 
 
+@pytest.mark.parametrize("row,strip", [(31.24, slice(18, 29)), (39.68, slice(55, 64))])
+def test_steger_rejects_centres_without_derivative_support(row, strip):
+    image, _ = _gauss_line(ny=83, nx=89, sigma=1.8, c_lo=row, c_hi=row)
+    clean = L.laser_line_center_steger(image)
+    image[:, strip] = 0
+    dark = L.laser_line_center_steger(image)
+    adjacent = [strip.start - 1, strip.stop]
+    assert clean["valid"][adjacent].all()
+    assert not dark["valid"][adjacent].any()
+    assert np.isnan(dark["row"][adjacent]).all()
+    across = np.array([strip.start - 7, strip.stop + 7])
+    np.testing.assert_array_equal(dark["row"][across], clean["row"][across])
+    np.testing.assert_allclose(dark["row"][across], row, atol=0.01, rtol=0)
+
+
 def _rig():
     return L.light_section_rig(30.0, 200.0, 2000.0, (480, 640))
 

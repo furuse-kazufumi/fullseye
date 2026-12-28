@@ -1,6 +1,6 @@
 # Fullseye 3-D ビジョン — 事例ギャラリー(EXAMPLES_3D)
 
-Fullseye の 3-D オペレータ群(`ops3d` = 411 の型付き op)を、**実問題を解く実行可能な事例**（全 132 件）で示します。
+Fullseye の 3-D オペレータ群(`ops3d` = 423 の型付き op)を、**実問題を解く実行可能な事例**（全 135 件）で示します。
 各事例は自己完結・自己検証のスクリプト(`examples_3d/<id>.py`)で、データを読み・op を呼び・**ground truth を print して assert** します。
 一覧は `examples3d.py` レジストリが正本で、`examples3d.validate()` が全件を実行して**動くものだけ**を掲示します。
 
@@ -21,7 +21,7 @@ PYTHONPATH=<repo> PYTHONUTF8=1 py -3.11 examples_3d/<id>.py
 
 ## 実データ源
 
-- **合成データ(制御GT)** — 104 事例
+- **合成データ(制御GT)** — 107 事例
 - **手続き生成(GTは幾何/解析)** — 14 事例
 - **骨格CT(MS-Human-700 実解剖骨)** — 4 事例
 - **小惑星イトカワ(Gaskell形状モデル/JAXA)** — 6 事例
@@ -131,6 +131,9 @@ PYTHONPATH=<repo> PYTHONUTF8=1 py -3.11 examples_3d/<id>.py
 - **最小体積の有向境界箱(OBB=smallest_rectangle2 の 3-D 版)** (`oriented_bounding_box`, synthetic) — 傾いた直方体の実寸を最小体積 OBB で復元(半径 (5,2,1)・中心・体積 80 を機械精度)。軸平行 AABB は回転で ~1.8 倍に膨張し、PCA 箱(pcseg.obb)は非対称形状で最小にならない — min-volume OBB(凸包面×回転キャリパー, measure3d.smallest_box3)が両者を判別的に下回る。把持/梱包の寸法検査。
 - **点群のバウンディング(凸包/OBB/AABB/最小包含球)** (`hull_bounds`, synthetic) — 生点群から凸包・向き付き箱(OBB)・軸整列箱(AABB)・最小包含球を起こす。新規 min_enclosing_sphere は素朴球 r=9.95→5.63(比0.57・全点内包)、OBB体積は回転箱で AABB の0.20倍。把持/衝突/寸法検査の基本メトロロジー。
 - **2 つの部品の凸包の隙間を保証つきで測る(新規 convex_hull_gap)** (`convex_hull_gap_clearance`, synthetic) — 箱 2 つの隙間 d・角どうしの √(dx²+dy²+dz²) を上限と下限の差 1e-9 以下で返し、独立な線形計画の t も t/√3 ≤ 隙間 ≤ t に入る。十字の棒は頂点の間が 1.4 離れていても凸包は交わる(hausdorff は 1.4)。飛び点で 0.3 → 0.14 に詰まって見えた組立の隙間が、radius_outlier_removal の後で 0.3 に戻る。
+- **缶のラベルを写真から平らに開いて、文字・QR・傷・1 周のつながりを調べる(新規 cylinder_from_edges・cylinder_flatten・cylinder_stitch)** (`label_flatten_inspect`, synthetic) — 左右の縁を measure_pos で自動で見つけ、缶の軸を求めてラベルを 1 画素 0.1 mm の平らな絵にする。写真のままでは読めない QR と文字が読め、置き方の違う良品との比べで 0.3 mm の傷だけが残る。5 枚を 1 周につなぎ、角度の記録が 2 度違う 1 枚を見つける。写真は合成。
+- **コップのラベルを扇形の平らな絵に開いて寸法を測り、奥行きの穴を不確かさつきで埋める(新規 surface_from_edges・cone_flatten・depth_complete)** (`cup_label_and_depth_holes`, synthetic) — 左右の縁と口の円から円すいと見分け、半角を求める。開いた絵の上では印の間の長さが真値と合い、写真に 1 つの倍率を掛けただけでは合わない。奥行きの穴は不確かさと印を付けて埋め、測った画素は変えない。写真と奥行きは合成。
+- **曲がった部品を平らな絵に広げて傷を調べ、3-D の場所へ戻す(新規 mesh_unfold・mesh_cut_open)** (`unfold_inspect`, synthetic) — 丸い蓋のメッシュを広げて写真 2 枚の色を載せ、2-D の処理で傷と染みを見つける。平らな絵のままでは長さと面積がずれ、伸びを除くと真値と合い、部品の上の場所は 0.3 mm 以内。筒は切り開いてから広げ、型紙の寸法が扇形の式と合う。形と写真は合成。
 - **部品の形から計算した応力を、写真 2 枚の測定と比べる(新規 cad_solve_stress・cad_compare_photo)** (`cad_stress_photo`, synthetic) — 穴のあるアルミの板を引いた時の応力を形から計算し、同じ写真の測定に通して比べる。固定が正しい計算は雑音の線を超えず、左の端を半分だけ固定した計算は見つかる。荷重の測定値が無ければ、応力の大きさは確かめられないと返る。写真は合成。
 - **平歯車の歯数をSDFジオメトリから逆計測** (`gear_metrology`, procedural) — sdf_opsのCSGで平歯車を手続き生成し、歯先帯r=0.44の占有を角度サンプルしてラン計数で歯数N=12→12/20→20を厳密復元(0.2度ジッタでも不変)。歯なし円板null=0本・誤半径 内1/外0本で判別的。
 - **2 方向のスキャンを 1 つにまとめ、CAD からの距離でへこみを見つける** (`merge_scans_and_find_dent`, synthetic) — cloud_merge で 2 つの点群を出どころと番号を残してまとめ、cloud_select_in(箱の中)と cloud_select_near(CAD のメッシュの近く)で部品だけにし、cloud_features の mesh_distance で深さ 0.8 mm のへこみを測る。見つけた点が元のスキャンの何番目かまで戻れる。

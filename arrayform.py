@@ -175,6 +175,18 @@ def distant_origin(points):
     return None, span
 
 
+def canonical_theta(theta):
+    """角度の ±π を +π へそろえる。 / Map roundoff at the negative π endpoint to positive π."""
+    theta[theta <= -np.pi + 4 * np.spacing(np.pi)] = np.pi
+    return theta
+
+
+def fpfh_zero_bin(columns, angles, bins):
+    """丸め幅内のゼロは右側のビンへ。 / Put roundoff-sized zero angles in the upper bin."""
+    if bins % 2 == 0:
+        columns[np.abs(angles) <= 64 * np.finfo(float).eps] = bins // 2
+
+
 def quat_mul_wxyz(a, b):
     w1, x1, y1, z1 = a
     w2, x2, y2, z2 = b

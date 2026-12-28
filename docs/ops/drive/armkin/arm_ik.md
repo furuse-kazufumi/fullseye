@@ -8,7 +8,7 @@ gpu: なし
 examples: [arm_carries_bar, arm_picks_box]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.8  # fullseye lib version this note was generated for
+version: 1.3.9  # fullseye lib version this note was generated for
 ---
 
 # arm_ik — DRIVE `armkin` op

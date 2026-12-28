@@ -1,4 +1,4 @@
-# SPC operator help — 56 ops in 14 categories
+# SPC operator help — 61 ops in 15 categories
 
 自動生成(`tools/opdocs.py toc`)。フォルダ階層 `docs/ops/spc/<category>/<op>.md` を走査。
 
@@ -27,6 +27,10 @@
 ### drift (3)
 
 [drift_audit_check](drift/drift_audit_check.md) · [drift_baseline](drift/drift_baseline.md) · [drift_monitor](drift/drift_monitor.md)
+
+### good_shape (5)
+
+[good_shape_calibrate](good_shape/good_shape_calibrate.md) · [good_shape_drift](good_shape/good_shape_drift.md) · [good_shape_inspect](good_shape/good_shape_inspect.md) · [good_shape_model](good_shape/good_shape_model.md) · [good_shape_outline](good_shape/good_shape_outline.md)
 
 ### learn (2)
 

@@ -1,0 +1,22 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">mesh_cut_open — 3D <code style="color:#22d3bf">mesh_unfold</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>データ種</b>: <code style="color:#22d3bf">mesh</code> → <code style="color:#22d3bf">mesh</code></p>
+<p style="margin:2px 0 2px 12px">• <b>呼び出し</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.mesh_cut_open(vertices, faces, *, near=None, holes=False)</code> (実装を直接呼ぶなら <code style="color:#22d3bf">import meshunfold; meshunfold.mesh_cut_open(vertices, faces, *, near=None, holes=False)</code>、台帳から引くなら <code style="color:#22d3bf">ops3d.get(&quot;mesh_cut_open&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: なし(CPU 参照実装のみ)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
+<p>筒の形のメッシュ(缶・管・コップ)を縁から縁まで切り開き、平らに広げられる形にする。</p>
+<p>Cut a tube open along its edges, from rim to rim, so that it can be unfolded -&gt; (vertices, faces).</p>
+<p>For a can, a pipe, a sleeve, a cone without its tip. The cut runs along the shortest way over the mesh&#x27;s edges, or through the vertex nearest to <code style="color:#22d3bf">near</code> (x, y, z): put it where nothing is to be inspected. The vertices on the cut are doubled: the rows of <code style="color:#22d3bf">vertices</code> stay where they were and the doubles are added at the end, so values per vertex are carried over by <code style="color:#22d3bf">values[index]</code> with the index of the nearest old vertex, and the faces keep their order.</p>
+<p>A branched pipe is cut once per extra rim. Holes are not cut to, unless <code style="color:#22d3bf">holes=True</code>: for a wide cone with its tip missing, where the middle hole keeps the surface from opening. A mesh that already opens flat comes back unchanged. A closed mesh is refused: it has no rim to start at.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>
+<p style="margin:2px 0 2px 12px">• サンプルデータ カタログ(DL URL / ライセンス) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。</p>
+<p style="margin:2px 0 2px 12px">• 演算子の来歴・参考文献 — この op 族の元になった研究/手法の出典。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">実行できる例(この op を実際に呼ぶ検証済みサンプル)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example3d:unfold_inspect">unfold_inspect</a> — <code style="color:#22d3bf">py -3.11 examples_3d/unfold_inspect.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">型が繋がる次の op(<code style="color:#22d3bf">mesh</code> を入力に取れる)</h3>
+<p><a style="color:#22d3bf" href="op3d:mesh_to_voxel">mesh_to_voxel</a> · <a style="color:#22d3bf" href="op3d:mesh_to_points">mesh_to_points</a> · <a style="color:#22d3bf" href="op3d:to_points">to_points</a> · <a style="color:#22d3bf" href="op3d:fuse_to_voxel">fuse_to_voxel</a> · <a style="color:#22d3bf" href="op3d:ambient_occlusion">ambient_occlusion</a> · <a style="color:#22d3bf" href="op3d:cast_shadow">cast_shadow</a> · <a style="color:#22d3bf" href="op3d:supersample_mesh">supersample_mesh</a> · <a style="color:#22d3bf" href="op3d:render_beauty">render_beauty</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同カテゴリ(<code style="color:#22d3bf">mesh_unfold</code>)</h3>
+<p><a style="color:#22d3bf" href="op3d:mesh_unfold">mesh_unfold</a> · <a style="color:#22d3bf" href="op3d:mesh_unfold_raster">mesh_unfold_raster</a> · <a style="color:#22d3bf" href="op3d:mesh_unfold_to_3d">mesh_unfold_to_3d</a> · <a style="color:#22d3bf" href="op3d:mesh_unfold_to_flat">mesh_unfold_to_flat</a> · <a style="color:#22d3bf" href="op3d:mesh_unfold_length">mesh_unfold_length</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: meshunfold.py — 3D operator registry. この per-op ノートは <code style="color:#22d3bf">tools/opdocs.py md</code> が自動生成(手編集しない)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

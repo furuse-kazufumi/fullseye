@@ -7,6 +7,22 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## Unreleased
 
+### Added: charts of a table of numbers (`fullseye.plot`)
+
+- Charts of a table of numbers (rows x columns, a dict of columns, a DataFrame, a `.csv` file): `"bar"` (`stacked=True`, `stacked="percent"`,
+  `horizontal=True`), `"area"`, `"radar"`, `"pie"`, `"treemap"`, `"waterfall"`, `"combo"` (`second=` names the lines on the scale at the right),
+  `"bubble"` (`x=`, `y=`, `value=`), `"heatmap"` and `"contour"` (`levels=`). Bars and areas start at 0. A pie, a tree map or a radar chart with
+  negative values is refused; notes say when a chart is hard to compare (many slices or axes, units that differ, percentages that do not add up
+  to 100). In Office files heat maps, contour lines and tree maps are pictures, and the file says so; the others are real charts.
+- The second review of these charts, too: a heat map shows the outlying cell where cells are smaller than a pixel; contour lines follow the
+  bilinear field of the colours, which change at 0; the area of every bubble is its size (0 and tiny ones get a cross); a row is a row of the
+  data also in a chart with several columns, for `rows_of`, pictures, regions and linked windows (one picture or region per row, not per value).
+- And the third: a heat map says that cells share a pixel when they do in this size of the figure, and a click there gives the value of the
+  colour; a click in a bar of `combo` beside the mark of a line gives the bar; the note of a pie counts the slices that are drawn; a column of
+  a file that has no number, named with `value=`, is a series of gaps.
+
+## 1.3.11
+
 ### Fixed
 
 - `spc_ewma`: for a tiny `lam` the limits were 0 (cancellation), and a value exactly on a limit could be an alarm (last bit). `ucl` and `lcl`
@@ -47,20 +63,76 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - A value that is outside by less than the drawing can show is named with enough digits; a value exactly at a specification limit is inside.
 - `.xlsx`, `.docx`, `.pptx`: real Office charts, whose numbers can be changed there. The limits are numbers and do not follow such a change.
   The files fit the published schema (ISO/IEC 29500); they have not been opened in Office yet.
-- Charts of a table of numbers (rows x columns, a dict of columns, a DataFrame, a `.csv` file): `"bar"` (`stacked=True`, `stacked="percent"`,
-  `horizontal=True`), `"area"`, `"radar"`, `"pie"`, `"treemap"`, `"waterfall"`, `"combo"` (`second=` names the lines on the scale at the right),
-  `"bubble"` (`x=`, `y=`, `value=`), `"heatmap"` and `"contour"` (`levels=`). Bars and areas start at 0. A pie, a tree map or a radar chart with
-  negative values is refused; notes say when a chart is hard to compare (many slices or axes, units that differ, percentages that do not add up
-  to 100). In Office files heat maps, contour lines and tree maps are pictures, and the file says so; the others are real charts.
-- The second review of these charts, too: a heat map shows the outlying cell where cells are smaller than a pixel; contour lines follow the
-  bilinear field of the colours, which change at 0; the area of every bubble is its size (0 and tiny ones get a cross); a row is a row of the
-  data also in a chart with several columns, for `rows_of`, pictures, regions and linked windows (one picture or region per row, not per value).
-- And the third: a heat map says that cells share a pixel when they do in this size of the figure, and a click there gives the value of the
-  colour; a click in a bar of `combo` beside the mark of a line gives the bar; the note of a pie counts the slices that are drawn; a column of
-  a file that has no number, named with `value=`, is a series of gaps.
 - A window for them: `fullseye.show(fullseye.plot(...))` or `fullseye.show(values, kind="xbar_r")`. A click on a point or a frame around several
   gives the rows of the data. With `images=[...]` (one per row) or `image=` and `regions=` the pictures of those rows stand beside the chart,
   and a click on a region selects its point. `fullseye.plot` was a name that only led to `show`; it now is this function.
+
+### Added: small windows over a picture (`insets`)
+
+- **Small windows over a picture**, each with a line to the place it is about: `show(img, insets=[{"target": [x, y, w, h], "title": "Scratch",
+  "blocks": [{"zoom": {}}, {"table": [["length", 0.42, "mm", "ng"]]}], "source": "object_table: length"}])`, or later
+  `windows("do", "main", what="inset add ...")` (`inset list`, `change`, `fold`, `remove`, `undo`, `arrange`). The line stays at the same pixels when the picture is
+  moved or enlarged; when they are out of view, an arrow at the edge shows the direction. Enlarged pixels are squares of whole screen pixels with the brightness and
+  colours of the window, and the magnification is written below them; a place that is too large is reduced by averaging, and that is written, too. Drag, resize,
+  fold, remove, Ctrl+Z; F6 and the arrow keys do it without the mouse. What finds no room is in a list with its numbers.
+- **"Open in a window of its own"** (button, double click, Enter, menu, `inset window N`): the same small window, large, in an ordinary window. Texts, targets, brightness and colours
+  are common to both, zoom and position are not. The small one stays; the large one stays, too, when the picture is closed, and says so in its title.
+  It begins with its place as large as it fits in whole screen pixels. A place in another picture is shown there from that picture and with its name.
+- **Charts of measured values** in a small window: `{"scene": fullseye.plot(...)}`, all eight kinds, or `{"scene": {"plot": diameters, "kind": "individuals",
+  "regions": labels, "select": "marked"}}`. The chart is drawn new for the width of its window, so its letters keep their size. With `regions=` (a label image of the
+  size of the picture) a click on a point frames its region in the picture and draws a line to it, and a click on the region selects the point;
+  `inset select N 17` does the same in words. Lines are drawn for at most 12 points.
+  With several charts the number of the small window stands before that of the point (`1 17`, `2 17`), and no number covers another. `regions=` of another size
+  than the picture is refused. The number of a limit has so many digits that a marked value never seems to be inside, and is the same in every size and file.
+- **The same picture shown again with the same insets** keeps what is selected and which small window is open large; insets with new content replace the old
+  ones, also in the large window. Saved insets are taken for a picture from a file and for the same picture as a handle; `"anyway"` is `true` or `false`.
+- **The same everywhere**: the small window, the large one, SVG, HTML, Word and PowerPoint show the same pixels and words. Transparent pixels have the squares of the
+  picture window behind them, control characters (which would make a Word or PowerPoint file unreadable) become blanks, and a note that is too long for a slide goes on
+  with the next one.
+- Small windows are placed where they hide as little as possible of the edges and patterns of the picture, not only of the targets; the number of a small window goes to
+  a corner without a line; a vertical axis without room for its name says `MR [mm]` instead of `movi…`.
+- **"Fill this window"** (button, Ctrl+Enter, menu, `inset full N`): the small window takes the whole window of its picture, below two tabs, the picture and the small
+  window. Esc, the first tab or `inset back` lead back to the picture as it was; the small window stays where it is. Copies and files are without the tabs.
+- **What is in a small window** can also be the same place in another picture of the same size (`{"zoom": {"of": result, "name": "after"}}`), a picture
+  (`{"image": array}`), or a chart or drawing (`{"scene": chart(img, view="histogram")}`). Where black and white are not 0 and 255, their values are written below.
+- **Files**: `windows("save", "main", path="part.insets.json")` keeps the small windows with the size and the fingerprint (SHA-256) of the picture, not the
+  picture and not its path; `show(img, insets="part.insets.json")` or the menu brings them back. On a picture of another size they are refused, on one with other
+  pixels too, unless `insets={"file": ..., "anyway": True}`: then each one says so. The same save as `.svg` writes what is seen, `.html`, `.docx` and `.pptx`
+  a report: the picture, then every small window with its values as a table that can be changed. No Office program is needed.
+- **MCP**: `fullseye_show` takes `insets`, with handles for the pictures in them; files are read and written only in the folders that are open to the server.
+
+## 1.3.10
+
+### MCP: tables of whole numbers
+
+- A table of row numbers, such as the faces of a mesh, reaches the operator as whole numbers. It was handed on as decimals, and
+  `mesh_unfold` and `mesh_cut_open` refused it. The kind of the parameter decides, not how the numbers look: a camera matrix that is
+  written with whole numbers only is still a decimal matrix. A fraction, true/false or a text in such a table is refused.
+- A whole number that a decimal cannot hold exactly (from 2**53 + 1 on) is refused where one decimal number is expected
+  (inputs of one number, `from_jsonable` of a number); it was changed by a few units without a word. A parameter with hundreds of
+  digits is refused with a sentence instead of an internal error. Labels above 2**53 are printed exactly.
+
+### Measuring, fitting and matching
+
+- Stereo disparity and confidence exclude out-of-image matches. SGM checks its winning matches after path aggregation to preserve visible matches. Subpixel block matching can refine inward at the image edge. A missing correspondence or an absent competing basin gives zero confidence.
+- `read_barcode1d` enforces `min_agree` even when fewer lines were requested.
+- `surface_psd` includes the nonzero frequencies in the lowest radial bin on rectangular or anisotropically sampled surfaces.
+- `surface_filter` with both cutoffs crops by the sum of the kernel radii on each axis in the default `reject` mode. If that crop would consume the field, the error explains how to retain it using a symmetric `mirror` extension.
+- Robust Gaussian and spline filters can recover an affine background across isolated defects when their weighted fits have enough support.
+- Gauge R&R centres replicates within each cell and computes operator contrasts within each part. Capability calculations use stable differences when measurement and specification values are close to a common datum.
+- `profile_deviation` and `profile_perturb` use the same translation-stable contour winding to determine which side is outward.
+- Point-cloud volume above a plane bounds rounding for each signed height along the plane normal and retains resolved lid offsets.
+- `spec_margins` preserves large integer measurements and computes signed margins using the verdict's numeric conversions.
+- `decode_fringe` accepts a full-size mask or a single matching row or column, which broadcasts across the phase map before applying the modulation cutoff.
+- `register_fpfh` reports fitness for the returned pose and identifies its bin convention in `fpfh_bin_convention`. Both FPFH implementations put both theta endpoints in the last bin and roundoff-sized zero angles on the upper side of a bin boundary. Recompute saved descriptors before matching against newly generated features.
+- `find_checkerboard_corners` uses zero-sum second derivatives so a constant pedestal or a distant dark taper leaves local saddle detection intact.
+- `find_marks_and_pose` checks convex-hull corner assignments when the image extrema leave the grid incomplete.
+- `apply_metrology_model` uses samples beyond the window to measure the signed contrast of the full gradient lobe and tests the fitted edge position against the requested search width.
+- `light_section_scan` and `light_section_height_map` retain the positions of dark frames in the motion sequence and height grid. Steger line centres next to dark columns are invalid where the derivative lacks support.
+- Fixed-intrinsics stereo LM retains the specified camera skew in projection, the fitted pose, and the returned matrices.
+- `bundle_adjust` and `find_marks_and_pose` fit scenes with distant datums in local coordinates and return results in the supplied coordinates. Dot-plate reprojection residuals and the RMS limit use the returned pose, including rounding at the supplied datum.
+- Compact PPF models can be reused with array or list geometry and round-trip through JSON tables for `surface_match`, `ppf_pose_hypotheses`, and the two-stage `find_surface_pose`. For old tuple-key archives, rebuild with `ppf_model` using the saved points, normals, distance step and angle bins.
+- `obb` returns a segment with zero transverse half-widths for two points.
 
 ## 1.3.9 — 2026-12-30
 
@@ -136,16 +208,17 @@ To keep a surface, save its arrays.
 
 - Shape search reports the transformed reference point after `set_shape_model_origin`. The result can have fractional row and column coordinates.
 - Point projection and plane back-projection apply nonzero `skew` from calibration tables, including tables restored from JSON.
-- NCC models store source `dtype` as a string accepted by `numpy.dtype`, including its byte order.
+- NCC models expose the source NumPy `dtype`. JSON stores its string representation, including its byte order.
 
 ### Changed defaults: measuring edges, contours, fits and partial matching
 
-- Partial NCC rechecks faint windows using locally centered samples. Scores and locations can change in `ncc_map_partial`, `ncc_locate_ex`, and `shape_locate_fine`.
+- Partial NCC rechecks faint windows in local intensity coordinates and uses directly measured scores for close contenders. Scores and locations can change in `ncc_map_partial`, `ncc_locate_ex`, and `shape_locate_fine`.
+- Partial NCC is slower on images whose brightness spans a very wide range (4e7 to 1) with a weak pattern in them: about 7 to 160 ms for 180 x 240 pixels. It now answers the right place; 1.3.8 answered a wrong one. With an ordinary range the speed is the same.
 - XLD length and shape measurements handle integer coordinates. Polygon area and centroid calculations use a local origin when input coordinates would lose precision.
 - `measure_pos`, `measure_pairs`, and `fuzzy_measure_pairing` measure the full contrast of gradient peaks with a plateau, including unsmoothed step edges with `sigma=0`.
 - Planar distances, angles, projections and intersections use signed coordinate differences, including for unsigned and narrow NumPy scalars.
-- Plane, sphere, and line RANSAC refresh their inlier masks, counts, and fractions after the final refit.
-- `fit_rectangle2_lsq` reports the returned rectangle's boundary RMS and Tukey inlier fraction.
+- Plane, sphere, and line RANSAC report the returned fit's inlier mask, count, and fraction, including when the refit leaves too few inliers.
+- `fit_rectangle2_lsq` uses finite side distances for Tukey weights and reports the returned rectangle's boundary RMS and inlier fraction.
 - `fit_rectangle2` preserves short sides when coordinates are far from the local origin.
 - `surface_form_remove` fits and subtracts form in local height coordinates when a large datum would contaminate the nonconstant coefficients.
 
@@ -306,12 +379,67 @@ noticed, and 43 to 77 % of such parts were called ok: look at the good parts fir
 **Correspondence.** Another first point, the other direction or a mirror image is `unsure` or `defect`, never `ok`, except where the part is symmetric; good parts that differ in it are refused.
 Not noticed: good parts of a nearly round shape shifted by one or two points, which only widens the limits; `good_shape_outline` prevents it.
 
+### New: a curved surface laid flat, and back (module `meshunfold`)
+
+Six functions in the 3-D ledger, category `mesh_unfold`, for the inspection of curved parts as flat pictures and for cutting patterns of sheet
+metal, cloth and labels. The names are provisional.
+
+- `mesh_unfold` lays a mesh flat with as little stretch as it can. A surface that unrolls (cylinder, cone, bent sheet) keeps every length to 2e-9
+  (7e-8 with 200,000 triangles);
+  any other is stretched, and the result says where and by how much. Holes stay open. A flat that lies on itself or is folded is marked
+  (`overlap`, `flipped`, `ok`). Noise and too coarse triangles are read off the mesh and told.
+- `mesh_cut_open` cuts a tube from rim to rim first, through the vertex you want (`near`); a ring of a single row of faces too.
+- `mesh_unfold_raster` makes the picture, not mirrored, with the 3-D place and the real area behind each pixel, pixels at
+  the edge with the part of them that is covered; `values_per` tells values per face from values per vertex; photos go on it through
+  `view_carry_to_points`. `mesh_unfold_to_3d` and `mesh_unfold_to_flat` go back and forth, `mesh_unfold_length` gives real lengths.
+
+Measured on domes (radius 10 to 100 mm, half angle 20 to 60 degrees, 108 marks against closed forms): areas in the flat picture were up to 12.8 % off
+and lengths up to 6.7 %; with the stretch taken out 0.62 % and 0.07 %. Over 288 cylinders and cones with even and uneven triangles and vertex noise up to a
+tenth of an edge, the largest error without a note was 0.06 % (0.09 %
+on another coarse cylinder). 194,000 triangles with noise and holes take about 10 s, 20,000 under 1 s. A result that is still moving at the last round is not called settled (`ok`, `notes`).
+
+Which one to use:
+
+| what you have | what to use |
+|---|---|
+| one photo of a can, bottle or cup, radius known, no 3-D data | `cylinder_flatten`, `cone_flatten` |
+| a photo looking along the axis: a ring, a dial, a bore seen from above | `polar_unwrap` |
+| a CT volume with a round part along its axis | `cylinder_unwrap` |
+| a measured or designed mesh of any shape | `mesh_unfold` |
+
+Limits: a mesh stands for the smooth surface only as well as its triangles do, and noise makes a surface longer (0.5 % and more when the scatter is a tenth
+of the edge length); smooth a scan first. A strongly closed shape (more than half a ball) is stretched by tens of percent: cut it into parts.
+
+Not yet through MCP: `mesh_unfold` and `mesh_cut_open` are refused there, because the tool hands the table of faces (whole numbers) on as decimals. From
+Python they work.
+
+### New: slow flow along ducts and grooves (module `ductflow`)
+
+- `duct_flow` in the drive ledger, category `duct_flow`: the flow rate for a pressure drop, or the other way round, from a picture or the outline of
+  the cross-section; also velocity along the duct, wall shear, resistance per metre and the flow of each separate channel.
+- The contours of `threshold_sub_pix` can be passed as they are. In the example a deposit takes 13 % of the area of a groove and 33 % of its flow.
+- A body that reaches from wall to wall makes two channels, each with its own flow and Reynolds number.
+- It warns when the flow is not laminar in any one of the channels, and without a density says up to which density it is. Outlines that are open (an opening
+  cut off by the edge of the photo), cross, lie on each other or reach past the picture are refused.
+- A channel or a wall narrower than a pixel in an outline is kept and solved on a finer grid; `max_velocity_m_s` is then the largest value of that
+  grid, above the largest value of the picture. A throat too thin for the grid (0.1 pixel between two rooms) is told.
+
+Measured against closed forms (circle, ellipse, square, slot 8:1, triangle, ring, ring off its middle; three directions): from the outline within 0.3 % from 12 pixels
+length; from a grey picture through its contour within 5 % from 24 pixels, the slot
+of 3 pixels at 45 degrees up to 7.6 % by where the pixels lie; the largest wall shear of round pipes and ellipses within 1 % in
+any direction; from a mask up to 22 % at 48 pixels for the slot, 6 pixels wide, inside
+the bound that the result gives (`wall_half_pixel_sensitivity`). Half a million fluid pixels take about 6 s. What is made with the
+wetted perimeter is less exact from a mask: `poiseuille_number` was 4.7 % too high for a square of 48 pixels and 8 % for one of 14.
+
+Limits: a straight duct, a fluid whose viscosity does not change with the flow, no inlet effects, no turbulence. Not compared with a flow meter.
+
 ### Fixed: a result table with NaN or infinity can be saved
 
 - `save_json` refused a table that holds NaN or infinity, for example a result with parts that were not seen. It is now saved and
   `load_json` gives the same values back; in the file each is `{"$nonfinite": "nan"}` (`"inf"`, `"-inf"`).
   Such a file has envelope version 2, which 1.3.8 and older refuse to read rather than misread. Tables without NaN or infinity are written
-  byte for byte as before. The `.jsonl` report of `inspect_batch` now takes such rows too. A table that has a key `$nonfinite` of its own as well as NaN or infinity is refused.
+  byte for byte as before. The `.jsonl` report of `inspect_batch` now takes such rows too. When a non-finite table contains its own
+  `$nonfinite` key, envelope version 3 escapes the user mapping. Readers that only know versions 1 and 2 refuse it.
 
 ### Fixed: dense patch distances (`patchdist_fit`, `patchdist_score`)
 
@@ -325,6 +453,7 @@ Not noticed: good parts of a nearly round shape shifted by one or two points, wh
 - Point-to-plane ICP and its gated variant fit distant clouds in local coordinates and return the transform in the original frames.
 - `solve_pnp` normalizes distant object coordinates before initialization and refinement and maps the pose back to the requested origin.
 - Monocular and stereo LM calibration fit boards with distant coordinate origins and return the board poses in the supplied frame.
+  Both calibration and PnP measure reprojection error using the returned poses and refuse datums that round the pose beyond the projection tolerance.
 - Frame layout conversion, pose trees, lookup, and hand-eye calibration accept pose and covariance arrays restored from JSON tables.
 - Shape matching, model inspection, and deformable matching can reuse model tables restored from JSON.
 - NCC searches can reuse model tables restored from JSON, preserving scores and candidate order.
@@ -333,6 +462,16 @@ Not noticed: good parts of a nearly round shape shifted by one or two points, wh
 
 - `fit_ellipse` rejects point sets with too few independent conic constraints, including repeated observations of too few distinct points.
 - `profile_params` and `surface_params` raise the documented flat-input error for exactly constant heights.
+
+### Fixed: Studio window cleanup
+
+- Closing a Studio window releases its widgets and panels, so later colour scheme changes in the same process
+  have fewer widgets to update.
+
+### Corrected: what `soft_solid_mesh` says about repeating a mesh
+
+- The documentation of `max_repair_s` promised the same mesh for the same call. That holds on one computer; on another one rounding can lead to another
+  mesh (the volume left outside in one test was 1.36, 0.85 and 5.87 mm3 on three machines). The answers are unchanged.
 
 ## 1.3.8 — 2026-12-29
 

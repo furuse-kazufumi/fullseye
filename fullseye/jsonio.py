@@ -70,6 +70,8 @@ VERSION = 1
 #: a table holding NaN / inf only: a reader that does not know the tag refuses the envelope instead of
 #: handing the tag on as data. Every other envelope stays version 1, byte for byte.
 VERSION_NONFINITE_TABLE = 2
+#: ユーザーのタグをエスケープする表 / Tables that escape a user's tag key.
+VERSION_ESCAPED_TABLE = 3
 _NONFINITE_KEY = "$nonfinite"
 _NONFINITE = {"nan": math.nan, "inf": math.inf, "-inf": -math.inf}
 
@@ -311,44 +313,54 @@ def _rle_decode(runs, shape):
     return out.reshape(h, w)
 
 
-def _jsonable_scalar_tree(v, found):
-    """Tables: turn numpy scalars / arrays inside a dict or list into JSON-native values.
-
-    JSON has no NaN / inf: each becomes ``{"$nonfinite": "nan" | "inf" | "-inf"}`` and is noted in the list
-    ``found``, as is a dict of the caller that already has that key (the two together would be ambiguous)."""
+def _jsonable_scalar_tree(v, found, *, escape=False):
+    """表の値を変換し、タグの衝突を記録する / Encode table values and record tag collisions."""
     if isinstance(v, dict):
-        if _NONFINITE_KEY in v:
-            found.append("key")
-        return {str(k): _jsonable_scalar_tree(x, found) for k, x in v.items()}
+        obj = {str(k): _jsonable_scalar_tree(x, found, escape=escape) for k, x in v.items()}
+        if _NONFINITE_KEY in obj:
+            found.add("key")
+            if escape:
+                return {_NONFINITE_KEY: obj}
+        return obj
     if isinstance(v, (list, tuple)):
-        return [_jsonable_scalar_tree(x, found) for x in v]
+        return [_jsonable_scalar_tree(x, found, escape=escape) for x in v]
     if isinstance(v, np.ndarray):
-        return _jsonable_scalar_tree(v.tolist(), found)
+        return _jsonable_scalar_tree(v.tolist(), found, escape=escape)
+    if isinstance(v, np.dtype) and v == np.dtype(v.str) and v.metadata is None:
+        return v.str
     if isinstance(v, (np.bool_,)):
         return bool(v)
     if isinstance(v, np.integer):
         return int(v)
     if isinstance(v, np.floating):
-        return _jsonable_scalar_tree(float(v), found)
+        return _jsonable_scalar_tree(float(v), found, escape=escape)
     if isinstance(v, float) and not math.isfinite(v):
-        found.append("value")
+        found.add("value")
         return {_NONFINITE_KEY: "nan" if math.isnan(v) else ("inf" if v > 0 else "-inf")}
     if isinstance(v, (str, int, float, bool)) or v is None:
         return v
+    # PPF の圧縮表を通常の配列の表に変換する。 / Encode the compact PPF index as a table of arrays.
+    from ppf import _PPFTable
+    if isinstance(v, _PPFTable):
+        return _jsonable_scalar_tree({"keys": v.keys, "offsets": v.offsets,
+                                      "model_indices": v.model_indices, "alphas": v.alphas}, found)
     raise ValueError("table: cannot serialise a %s" % type(v).__name__)
 
 
-def _restore_nonfinite(v):
-    """Inverse of the ``$nonfinite`` tags; anything that is not exactly such a tag under that key is refused."""
+def _restore_nonfinite(v, *, escape=False):
+    """数値タグを復元し、不正なタグは拒否する / Decode number tags and refuse malformed entries."""
     if isinstance(v, dict):
         if _NONFINITE_KEY in v:
             tag = v[_NONFINITE_KEY]
-            if len(v) != 1 or not isinstance(tag, str) or tag not in _NONFINITE:
-                raise ValueError("from_jsonable: table has a malformed %s entry" % _NONFINITE_KEY)
-            return _NONFINITE[tag]
-        return {k: _restore_nonfinite(x) for k, x in v.items()}
+            if len(v) == 1:
+                if isinstance(tag, str) and tag in _NONFINITE:
+                    return _NONFINITE[tag]
+                if escape and isinstance(tag, dict) and _NONFINITE_KEY in tag:
+                    return {k: _restore_nonfinite(x, escape=True) for k, x in tag.items()}
+            raise ValueError("from_jsonable: table has a malformed %s entry" % _NONFINITE_KEY)
+        return {k: _restore_nonfinite(x, escape=escape) for k, x in v.items()}
     if isinstance(v, list):
-        return [_restore_nonfinite(x) for x in v]
+        return [_restore_nonfinite(x, escape=escape) for x in v]
     return v
 
 
@@ -405,12 +417,13 @@ def to_jsonable(value, sort, readable=False):
         env["payload"] = {"shape": list(shape), "cs": cs}
         return env
     if sort == "table":
-        found = []
+        found = set()
         env["payload"] = _jsonable_scalar_tree(value, found)
         if "value" in found:
-            if "key" in found:
-                raise ValueError("to_jsonable: a table with a key %r cannot also hold NaN or inf" % _NONFINITE_KEY)
             env["version"] = VERSION_NONFINITE_TABLE
+            if "key" in found:
+                env["payload"] = _jsonable_scalar_tree(value, found, escape=True)
+                env["version"] = VERSION_ESCAPED_TABLE
             env["nonfinite"] = True
         return env
     raise ValueError("to_jsonable: unhandled sort %r" % sort)       # pragma: no cover
@@ -432,7 +445,8 @@ def from_jsonable(env, *, max_bytes=None, max_pixels=None):
     limits (the MCP server passes ``mcp_handle_max_bytes`` / ``mcp_stack_max_pixels``)."""
     if not isinstance(env, dict) or "fullseye_sort" not in env:
         raise ValueError("from_jsonable: not a fullseye envelope (no 'fullseye_sort')")
-    tagged = (type(env.get("version")) is int and env.get("version") == VERSION_NONFINITE_TABLE
+    version = env.get("version")
+    tagged = (type(version) is int and version in (VERSION_NONFINITE_TABLE, VERSION_ESCAPED_TABLE)
               and env["fullseye_sort"] == "table")
     if not tagged and (type(env.get("version")) is not int or env.get("version") != VERSION):
         raise ValueError("from_jsonable: envelope version %r, this reader knows %d"
@@ -474,6 +488,9 @@ def from_jsonable(env, *, max_bytes=None, max_pixels=None):
                 raise ValueError("from_jsonable: %s value %r is not a number" % (sort, v)) from None
         if isinstance(v, bool) or not isinstance(v, (int, float)):
             raise ValueError("from_jsonable: %s payload must be a number" % sort)
+        if isinstance(v, int) and (v.bit_length() > 1023 or int(float(v)) != v):
+            raise ValueError("from_jsonable: %s value has %d bits and does not fit a decimal number exactly (whole numbers are exact up "
+                             "to 2**53)" % (sort, v.bit_length()))
         return float(v), sort
     if sort == "contour":
         if not isinstance(p, dict) or "cs" not in p or "shape" not in p:
@@ -500,7 +517,7 @@ def from_jsonable(env, *, max_bytes=None, max_pixels=None):
                 raise ValueError("from_jsonable: each contour must be (N, 2), got %r" % (c.shape,))
         return {"shape": shape, "cs": cs}, sort
     if sort == "table":
-        return (_restore_nonfinite(p) if tagged else p), sort
+        return (_restore_nonfinite(p, escape=version == VERSION_ESCAPED_TABLE) if tagged else p), sort
     raise ValueError("from_jsonable: unhandled sort %r" % sort)     # pragma: no cover
 
 

@@ -887,6 +887,7 @@ def _model(model, op):
             out[k] = np.asarray(model[k], dtype=np.float64)
         out["normals"] = None if model["normals"] is None else np.asarray(model["normals"], dtype=np.float64)
         out["limits"] = [dict(li, scale=np.asarray(li["scale"], dtype=np.float64)) for li in model["limits"]]
+        out["suspects"] = [int(i) for i in np.asarray(model["suspects"]).ravel()]     # handed on by a tool, the list may be an array
         out["mode_limit"] = dict(model["mode_limit"], s2=np.asarray(model["mode_limit"]["s2"], dtype=np.float64))
         N, (M, d), k = int(model["n_parts"]), out["mean"].shape, int(model["n_components"])
         out["components"] = out["components"].reshape(k, M * d)

@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_calibration_truth_map]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.8  # fullseye lib version this note was generated for
+version: 1.3.9  # fullseye lib version this note was generated for
 ---
 
 # calibration_next_pose — CALIB `calib_truth` op
@@ -55,7 +55,7 @@ candidate; lower is better. Candidates whose board leaves the image or goes behi
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[image_points_to_world_plane](../plane/image_points_to_world_plane.md) · [contour_to_world_plane_xld](../plane/contour_to_world_plane_xld.md) · [sim_caltab](../target/sim_caltab.md) · [disp_caltab](../target/disp_caltab.md) · [calibration_error_map](calibration_error_map.md) · [calibration_uncertainty_map](calibration_uncertainty_map.md)
+[image_points_to_world_plane](../plane/image_points_to_world_plane.md) · [contour_to_world_plane_xld](../plane/contour_to_world_plane_xld.md) · [sim_caltab](../target/sim_caltab.md) · [disp_caltab](../target/disp_caltab.md) · [calibration_error_map](calibration_error_map.md) · [calibration_uncertainty_map](calibration_uncertainty_map.md) · [rs_distort](../rolling_shutter/rs_distort.md) · [rs_correct](../rolling_shutter/rs_correct.md)
 
 ## 同カテゴリ(`calib_truth`)
 

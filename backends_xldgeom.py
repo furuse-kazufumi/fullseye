@@ -48,7 +48,7 @@ CATEGORY = "xldgeom"
 # --------------------------------------------------------------------------- #
 # contour-dict access helpers (fail-soft: never raise on odd input)
 # --------------------------------------------------------------------------- #
-def _cs(v):
+def _cs(v, *, keep_integers=False):
     """Return the list of valid Nx2 float64 point arrays in a contour dict."""
     if not isinstance(v, dict):
         return []
@@ -56,7 +56,9 @@ def _cs(v):
     out = []
     for c in raw:
         try:
-            arr = np.asarray(c, np.float64)
+            arr = np.asarray(c) if keep_integers else np.asarray(c, np.float64)
+            if keep_integers and arr.dtype.kind not in "iu":
+                arr = arr.astype(np.float64, copy=False)
         except (ValueError, TypeError):
             continue  # non-numeric element -> skip (fail-soft contract)
         if arr.ndim == 2 and arr.shape[0] > 0 and arr.shape[1] == 2 and np.all(np.isfinite(arr)):
@@ -171,7 +173,7 @@ def xg_area_center(v, a, b):
     縦横比は ``xg_height_width_ratio``。
     """
     total = 0.0
-    for c in _cs(v):
+    for c in _cs(v, keep_integers=True):
         if len(c) >= 3:
             total += 0.5 * abs(_polygon_terms(c)[0])
     return _fin(total)

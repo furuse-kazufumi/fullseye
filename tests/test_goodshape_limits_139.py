@@ -129,6 +129,8 @@ def test_a_model_from_json_judges_the_same(tmp_path, shape, k):
         assert a["verdict"] == b["verdict"] and a["score"] == pytest.approx(b["score"], rel=1e-9)
     assert good_shape_calibrate(back, good[5:12])["calibration"] == good_shape_calibrate(m, good[5:12])["calibration"]
     assert good_shape_drift(back, good[5:12])["p"] == pytest.approx(good_shape_drift(m, good[5:12])["p"], rel=1e-9)
+    as_array = dict(back, suspects=np.asarray(back["suspects"], dtype=float))    # how a tool may hand the list on
+    assert good_shape_inspect(as_array, bad)["verdict"] == good_shape_inspect(m, bad)["verdict"]
     if shape is ELL:
         assert good_shape_outline(shape, back) == pytest.approx(good_shape_outline(shape, m), rel=1e-9)
     with pytest.raises(ValueError, match="damaged"):

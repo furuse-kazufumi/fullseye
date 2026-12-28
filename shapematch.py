@@ -325,7 +325,8 @@ def _reported_position(model, row, col):
     if origin is None or row < 0:
         return row, col
     h, w = model["shape"]
-    return float(row + (origin[0] - h // 2)), float(col + (origin[1] - w // 2))
+    r, c = float(row + (origin[0] - h // 2)), float(col + (origin[1] - w // 2))
+    return (int(r) if r.is_integer() else r, int(c) if c.is_integer() else c)
 
 
 def find_shape_model(model, image, min_score: float = 0.5, step: int = 2,

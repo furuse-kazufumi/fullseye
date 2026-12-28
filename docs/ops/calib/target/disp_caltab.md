@@ -9,7 +9,7 @@ gpu: なし
 examples: []
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.8  # fullseye lib version this note was generated for
+version: 1.3.9  # fullseye lib version this note was generated for
 ---
 
 # disp_caltab — CALIB `target` op
@@ -42,7 +42,7 @@ version: 1.3.8  # fullseye lib version this note was generated for
 
 ## 型が繋がる次の op(`image2d` を入力に取れる)
 
-[find_caltab](find_caltab.md) · [find_marks_and_pose](../calibrate/find_marks_and_pose.md) · [find_checkerboard_corners](../checkerboard/find_checkerboard_corners.md)
+[find_caltab](find_caltab.md) · [find_marks_and_pose](../calibrate/find_marks_and_pose.md) · [find_checkerboard_corners](../checkerboard/find_checkerboard_corners.md) · [rs_distort](../rolling_shutter/rs_distort.md) · [rs_correct](../rolling_shutter/rs_correct.md) · [rs_estimate_motion](../rolling_shutter/rs_estimate_motion.md)
 
 ## 同カテゴリ(`target`)
 

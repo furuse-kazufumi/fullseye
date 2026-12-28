@@ -48,6 +48,31 @@ pub fn find(
     out: &mut [f64],
     go_on: &mut dyn FnMut() -> bool,
 ) -> Result<(), Error> {
+    find_impl(image, (height, width), lines, search, out, go_on, None)
+}
+
+/// Fast path for interior edges. A row of infinities asks the caller to search with full support.
+pub fn find_in_window(
+    image: &[f64],
+    size: (usize, usize),
+    lines: &[f64],
+    search: &Search,
+    out: &mut [f64],
+    go_on: &mut dyn FnMut() -> bool,
+    window: f64,
+) -> Result<(), Error> {
+    find_impl(image, size, lines, search, out, go_on, Some(window))
+}
+
+fn find_impl(
+    image: &[f64],
+    (height, width): (usize, usize),
+    lines: &[f64],
+    search: &Search,
+    out: &mut [f64],
+    go_on: &mut dyn FnMut() -> bool,
+    window: Option<f64>,
+) -> Result<(), Error> {
     let radius = search.weights.len() / 2;
     let count = search
         .half
@@ -101,8 +126,49 @@ pub fn find(
         for k in 1..count - 1 {
             slope[k] = (smooth[k + 1] - smooth[k - 1]) / 2.0;
         }
-        out.copy_from_slice(&match strongest(&smooth, &slope, step) {
-            Found::Edge(t, height) => [line[0] + t * line[2], line[1] + t * line[3], height],
+        let found = strongest(&smooth, &slope, step);
+        let found = match (window, found) {
+            (Some(half), Found::Edge(t, amp, peak))
+                if peak > 1 && peak + 2 < count && t.abs() + EQUAL < half =>
+            {
+                let tolerance = 0.125 * EQUAL * slope[peak].abs();
+                let at = |t: f64| sample(image, height, width, line[0] + t * line[2], line[1] + t * line[3]);
+                let flat_collar = (1..=radius + 2).all(|j| {
+                    (at(step(0) - j as f64) - grey[0]).abs() <= tolerance
+                        && (at(step(count - 1) + j as f64) - grey[count - 1]).abs() <= tolerance
+                });
+                // 外側 1 標本で窓端の中心差分を調べる。 / Check central differences at the window endpoints.
+                if flat_collar {
+                    let outside = |g: &[f64], left: bool| {
+                        let pick = |j: usize| g[if left { j } else { count - 1 - j }];
+                        if search.weights.is_empty() {
+                            return pick(0);
+                        }
+                        let mut sum = pick(0) * search.weights[radius];
+                        for j in (1..=radius).rev() {
+                            sum += (pick(0) + pick((j - 1).min(count - 1))) * search.weights[radius - j];
+                        }
+                        sum
+                    };
+                    // ローブが窓端に達するなら全支持幅で再評価する。
+                    // Recheck with full support when the contrast lobe reaches a window end.
+                    let bound = 0.01 * slope[peak].abs() - 8.0 * tolerance;
+                    let low = (smooth[1] - outside(&grey, true)).abs() / 2.0;
+                    let high = (outside(&grey, false) - smooth[count - 2]).abs() / 2.0;
+                    if low.max(slope[0].abs()) < bound && high.max(slope[count - 1].abs()) < bound {
+                        Found::Edge(t, amp, peak)
+                    } else {
+                        Found::Undecided
+                    }
+                } else {
+                    Found::Undecided
+                }
+            }
+            (Some(_), _) => Found::Undecided,
+            (None, found) => found,
+        };
+        out.copy_from_slice(&match found {
+            Found::Edge(t, height, _) => [line[0] + t * line[2], line[1] + t * line[3], height],
             Found::Nothing => [f64::NAN; 3],
             Found::Undecided => [f64::INFINITY; 3],
         });
@@ -114,7 +180,7 @@ pub fn find(
 const EQUAL: f64 = 2.3e-10;
 
 enum Found {
-    Edge(f64, f64),
+    Edge(f64, f64, usize),
     Nothing,
     Undecided,
 }
@@ -167,5 +233,5 @@ fn strongest(smooth: &[f64], slope: &[f64], step: impl Fn(usize) -> f64) -> Foun
     } else {
         slope[best]
     };
-    Found::Edge(step(best) + shift.clamp(-1.0, 1.0), height)
+    Found::Edge(step(best) + shift.clamp(-1.0, 1.0), height, best)
 }

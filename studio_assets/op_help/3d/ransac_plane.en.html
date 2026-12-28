@@ -14,6 +14,7 @@
 <p>Returns:</p>
 <p>(params, inlier_mask, info). params = {&quot;normal&quot;: (3,), &quot;d&quot;: float, &quot;point&quot;: (3,)}</p>
 <p>and the plane is <code style="color:#22d3bf">normal·x + d = 0</code>. inlier_mask=(N,) bool.</p>
+<p>The inliers are taken again from the distances after the final refit.</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Background guides (the physics and conventions behind this op)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:blas_threads_and_memory">blas_threads_and_memory</a> — Why matrix decompositions are slow — BLAS threads, caches, memory layout</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

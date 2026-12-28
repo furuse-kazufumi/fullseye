@@ -106,8 +106,11 @@ def editor():
     _pump(0.1)
     yield ed
     studio_theme.set_current(theme=before)
-    ed.close()
-    ed.deleteLater()
+    # 単体の検索バーにはレイアウトの親がない / the standalone Find bar has no layout parent.
+    for widget in (ed.find_bar, ed):
+        widget.close()
+        widget.deleteLater()
+        QtCore.QCoreApplication.sendPostedEvents(widget, QtCore.QEvent.DeferredDelete)
     _pump(0.05)
 
 

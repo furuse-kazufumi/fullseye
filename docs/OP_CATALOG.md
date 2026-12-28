@@ -13,7 +13,7 @@ Fullseye は説明可能な古典/幾何ビジョンの Physical-AI ツールキ
 
 ## Worked examples(用途 → 使う op の実例=推奨組合せの手本)
 
-### 2-D 画像/信号/幾何(525 例)
+### 2-D 画像/信号/幾何(527 例)
 
 **workflow**
 - **結果を窓に出して見せる(PNG・途中の段・2 枚を左右に並べる)** — 画像や結果を窓に出し、次の結果で入れ替え、名前と場所をつけた 2 つの窓を左右に並べ、パイプラインの途中の段を見せて、まとめて閉じる。画面の無い所では何も開かず、画像がそのまま渡ることを自己検査する。 `py -3.11 examples/show_in_windows.py`
@@ -31,6 +31,7 @@ Fullseye は説明可能な古典/幾何ビジョンの Physical-AI ツールキ
 - **精度ユニオン型ストレージ(PrecisionUnion)を N-D の実データ様式で使う** — ラベルボリューム(無損失)と深度ボリューム(atol 量子化)をタイル別最小ビット深さで保持し、メモリ比・save/load のファイル比・遅延アフィン連鎖の一致を数値で確かめる。高エントロピー画像では勝たないことも同じ場で示す(honest な境界)。 `py -3.11 examples/precision_union_volume.py`
 - **imgevolve quickstart — 全ワークフローを 1 ファイルで** — レジストリ→型付き手組みパイプライン→ゲノム復号→タスク採点→進化ドライバ→codegen + 差分テスト(約 1.5 分、repo root から実行)。 `py -3.11 examples/quickstart.py`
 - **やりたいことを 6 言語で書いて同じ op にたどり着く(RAG の入口)** — fullseye.search_ops で「エッジ検出 / edge detection / 边缘检测 / 에지 검출 / Kantenerkennung / 邊緣」と「ノイズ除去」を 6 言語で引き、全言語で意味の合う op が上位 8 件に入ること、返った op を呼んで段差で応答が最大・雑音の標準偏差が下がることを確かめる(grep では 0 件の言葉でも引ける)。 `py -3.11 examples/find_ops_by_meaning.py`
+- **良品の写真だけから輪郭のばらつきを学び、外れた所と量を言う** — 輪郭 → 対応する点 → モデル → 良・不確か・不良。欠けた縁、1 % 大きい部品、裏返しの部品で確かめる。 `py -3.11 examples/good_shape_from_pictures.py`
 - **良品と不良品の見本から判定を学び、その成績をどこまで信じてよいかを読む** — 長さと幅の釣り合いが崩れた部品を object_learn に学ばせ、取り分けた見本での誤りを読んでから object_judge で新しい部品を判定する。次に、撮影の途中で照明を変え、欠陥の無い部品を不良品と偽って渡し、写真の条件を覚えた恐れの注が出ることを確かめる。 `py -3.11 examples/learn_good_bad.py`
 - **良品と不良品の見本から、効く特徴量と合否の範囲を決める(MT 法)** — 長さと幅の釣り合いが崩れた部品を混ぜた絵を作り、object_table で測って mt_optimize に良品と不良品の番号を渡す。効いた特徴量の順、距離の境、列ごとの範囲と、取り分けた見本で落とした良品・見逃した不良の数を並べて読む。 `py -3.11 examples/mt_good_bad.py`
 - **写真の全部の部品を 1 つの表に測り、条件の文で選び、見本から条件の案を出す** — 硬貨の写真を 2 値化して番号を付け、object_table で面積・円形度・向き・明るさを 1 行 1 部品で測る。object_select に area > 1000 and circularity > 0.85 のような文を渡して選び、落ちた部品ごとの理由を読む。object_suggest は良品と不良品の番号から条件の案を出し、見本が少ない時は偶然かもしれないと言う。 `py -3.11 examples/object_table_select.py`
@@ -304,6 +305,7 @@ Fullseye は説明可能な古典/幾何ビジョンの Physical-AI ツールキ
 - **写真を 1 本の線にして、回る振り子に描かせる(濃淡 → 点描 → 巡回路 → フーリエ → G-code)** — 葛飾北斎「神奈川沖浪裏」(メトロポリタン美術館 CC0)の濃淡を 1 本の閉じた線にし、それを回る円の連鎖として描き直す。様式化は必ず「それらしい絵」が出るので、各段を数で門にした: 点描は濃淡を追うか(ランプで相関 0.9946、対照の一様画像では等間隔 cv 0.13)、★★**相関だけでは指数が見えない** —— 重心ボロノイの最適密度は √重み なので(Gersho)、実測の指数は 0.61 で暗さに比例していない(重みを二乗して 0.77)。巡回路は**最小全域木より短くなれない**ので比で言う(1.142、素朴な座標順は 41.3)、濃淡の再現は相関 0.983(同数のランダム線の対照群は +0.013)。★ペン幅は閉形式で解け、インク率は目標の 0.891 倍 —— 不足の 11 % が**線の重なりの量**。★★**ナイキストを先に確かめる**: 等弧長の打ち直しは間隔が線分より粗いと角を切って線が縮み、フーリエに載せる前に情報が落ちる(16,384 点で長さ保持 0.934 → 65,536 点で 0.984、誤差は 1/N)。★★円の本数はパーセバルで**描く前に**決まる(K=16 で 94.6 %、K=64 で 99.2 %)。GIF は**本物の回る腕**で、1 → 4 → 16 → 90 → 600 → 4000 本と増えるにつれ絵が正体を現す。出口は既存の G-code op で「1 本の線で紙の上 15.51 m、プロッタ最短 8.6 分」。--image で自分の写真でも走る。 `py -3.11 examples/poc_one_stroke_epicycles.py`
 - **高さは 2 つある・実データ編(公開された測量成果 523 点で、高さの取り違えを検出器にかける)** — NOAA/NGS の公開 datasheet は 1 点につき楕円体高 h(NAD 83)・正標高 H(NAVD 88)・ジオイド高 N(GEOID18)・地心直交座標を全部公開している —— コロラド州フロントレンジの 523 点で答え合わせ。既存 dem_geodetic_to_ecef は公開 (x,y,z) と rms 0.5 mm・最大 0.8 mm(これまで自分との往復しか測っていなかった)。0.25 度格子の双一次補間は公開 N と rms 11.1 cm で、GEOID18 と旧 GEOID12B のモデル差(平均 −1.0 cm)より大きい = 格子を細かくするほうが先に効く。格子外の 15 点は端で埋めず拒否。楕円体高を標高の列に入れると全点が直線 −N に乗って中央値 16.75 m 持ち上がる(外れ値に見えない)。★残差は由来を 1 文字も読まないのに、水準 1.6 cm < 網調整 1.9 cm < GPS 3.8 cm < VERTCON3 8.3 cm の順に並ぶ。生データは commit せず集計 56 KB だけ。 `py -3.11 examples/poc_geodetic_benchmarks_real.py`
 - **枝の縄張り(骨格が「どこ」かだけでなく「どの枝が近いか」を体積に配ると、枝ごとの体積と半径が測れる)** — 3D 距離変換の「向き」op の使いどころ。真値の枝ラベルつき合成樹状突起(半径の違う 5 枝 + 分断片 + ごみ 6)を vol_rle_components(片ごとに持って体積で選ぶ)→ skeletonize_vol → skeleton_branches3d → vol_nearest_label(枝 id を空間の全 voxel へ配るボロノイ分割)で枝の縄張りにすると voxel 一致率 0.978・枝ごとの体積誤差 2.9 % 以内。半径は vol_nearest_seed_vector の変位長 + 0.5 で 0.24 voxel 以内(骨格上の距離変換の古典と同精度、こちらは表面の全 voxel に付く)。値だけの古典(接合点を球で削って連結成分)は球が小さいと分かれず大きいと体積を捨てる(0.78、22 % 未割当)。 `py -3.11 examples/poc_em_branch_territory.py`
+- **摩耗した溝の断面から、流れる量がどれだけ変わるかを計算する** — 断面の絵から、同じ圧力の落ち方での流量を求める。溝の深さのわずかな違いが流量に大きく効くことを数字で見る。 `py -3.11 examples/duct_flow_wear.py`
 
 **measurement**
 - **レンズに微分を計算させる(4f 光学プロセッサ)** — 2 枚のレンズの間にフィルタを 1 枚置くと、光が空間微分を実行する —— GPU も 畳み込みカーネルも要らず、光が通り抜ける時間で終わる。真値は全部**閉形式か整数**: 恒等フィルタなら出力は入力の 180 度回転(2 枚のレンズがそれぞれ前向きの フーリエ変換を行うため)、(i2πf)^n なら n 階微分でガウシアンの閉形式と一致、渦位相板の**巻き数は整数**。外部の参照値を一つも使わない。--morph で 分数階微分 0→2 の連続変化を動画にする(静止画では別々の絵に見えるものが 1 本の族であることが目で分かる)。★偶数長のナイキストのビンを 0 にしないと 片側位相が奇対称を厳密に満たさないことも、桁で見せる。 `py -3.11 examples/optics_four_f_processor.py`
@@ -638,7 +640,7 @@ Fullseye は説明可能な古典/幾何ビジョンの Physical-AI ツールキ
 **space**
 - **星の点像を副画素で測り、角距離で星表へ対応付けて衛星姿勢を求める** — 固定 seed の合成星表 196 星と PSF・光子雑音・読み出し雑音を含む 128×128 像を作り、star_detect の 18 検出(真の星 16 + ホットピクセル 2)を三角形の角距離で全星表へ照合し、偽点を捨てて kabsch で姿勢を推定する。誤対応 0・偽点棄却 2/2・姿勢角誤差 0.0046 度。太陽・月の迷光、星不足、高速回転の星の流れは未計算の限界。 `py -3.11 examples/poc_star_tracker.py`
 
-### 3-D 点群/体積/曲面(132 例)
+### 3-D 点群/体積/曲面(135 例)
 
 **registration**
 - **CADモデルをノイズ入り3Dスキャンに位置合わせ** — 初期姿勢なしで CAD 設計形状を実物スキャン点群に合わせ、置かれた向きと位置を復元する(FPFH+RANSACで粗く→ICPでセンサノイズ床まで)。 `py -3.11 examples_3d/cad_to_scan.py`
@@ -672,6 +674,9 @@ Fullseye は説明可能な古典/幾何ビジョンの Physical-AI ツールキ
 - **最小体積の有向境界箱(OBB=smallest_rectangle2 の 3-D 版)** — 傾いた直方体の実寸を最小体積 OBB で復元(半径 (5,2,1)・中心・体積 80 を機械精度)。軸平行 AABB は回転で ~1.8 倍に膨張し、PCA 箱(pcseg.obb)は非対称形状で最小にならない — min-volume OBB(凸包面×回転キャリパー, measure3d.smallest_box3)が両者を判別的に下回る。把持/梱包の寸法検査。 `py -3.11 examples_3d/oriented_bounding_box.py`
 - **点群のバウンディング(凸包/OBB/AABB/最小包含球)** — 生点群から凸包・向き付き箱(OBB)・軸整列箱(AABB)・最小包含球を起こす。新規 min_enclosing_sphere は素朴球 r=9.95→5.63(比0.57・全点内包)、OBB体積は回転箱で AABB の0.20倍。把持/衝突/寸法検査の基本メトロロジー。 `py -3.11 examples_3d/hull_bounds.py`
 - **2 つの部品の凸包の隙間を保証つきで測る(新規 convex_hull_gap)** — 箱 2 つの隙間 d・角どうしの √(dx²+dy²+dz²) を上限と下限の差 1e-9 以下で返し、独立な線形計画の t も t/√3 ≤ 隙間 ≤ t に入る。十字の棒は頂点の間が 1.4 離れていても凸包は交わる(hausdorff は 1.4)。飛び点で 0.3 → 0.14 に詰まって見えた組立の隙間が、radius_outlier_removal の後で 0.3 に戻る。 `py -3.11 examples_3d/convex_hull_gap_clearance.py`
+- **缶のラベルを写真から平らに開いて、文字・QR・傷・1 周のつながりを調べる(新規 cylinder_from_edges・cylinder_flatten・cylinder_stitch)** — 左右の縁を measure_pos で自動で見つけ、缶の軸を求めてラベルを 1 画素 0.1 mm の平らな絵にする。写真のままでは読めない QR と文字が読め、置き方の違う良品との比べで 0.3 mm の傷だけが残る。5 枚を 1 周につなぎ、角度の記録が 2 度違う 1 枚を見つける。写真は合成。 `py -3.11 examples_3d/label_flatten_inspect.py`
+- **コップのラベルを扇形の平らな絵に開いて寸法を測り、奥行きの穴を不確かさつきで埋める(新規 surface_from_edges・cone_flatten・depth_complete)** — 左右の縁と口の円から円すいと見分け、半角を求める。開いた絵の上では印の間の長さが真値と合い、写真に 1 つの倍率を掛けただけでは合わない。奥行きの穴は不確かさと印を付けて埋め、測った画素は変えない。写真と奥行きは合成。 `py -3.11 examples_3d/cup_label_and_depth_holes.py`
+- **曲がった部品を平らな絵に広げて傷を調べ、3-D の場所へ戻す(新規 mesh_unfold・mesh_cut_open)** — 丸い蓋のメッシュを広げて写真 2 枚の色を載せ、2-D の処理で傷と染みを見つける。平らな絵のままでは長さと面積がずれ、伸びを除くと真値と合い、部品の上の場所は 0.3 mm 以内。筒は切り開いてから広げ、型紙の寸法が扇形の式と合う。形と写真は合成。 `py -3.11 examples_3d/unfold_inspect.py`
 - **部品の形から計算した応力を、写真 2 枚の測定と比べる(新規 cad_solve_stress・cad_compare_photo)** — 穴のあるアルミの板を引いた時の応力を形から計算し、同じ写真の測定に通して比べる。固定が正しい計算は雑音の線を超えず、左の端を半分だけ固定した計算は見つかる。荷重の測定値が無ければ、応力の大きさは確かめられないと返る。写真は合成。 `py -3.11 examples_3d/cad_stress_photo.py`
 - **平歯車の歯数をSDFジオメトリから逆計測** — sdf_opsのCSGで平歯車を手続き生成し、歯先帯r=0.44の占有を角度サンプルしてラン計数で歯数N=12→12/20→20を厳密復元(0.2度ジッタでも不変)。歯なし円板null=0本・誤半径 内1/外0本で判別的。 `py -3.11 examples_3d/gear_metrology.py`
 - **2 方向のスキャンを 1 つにまとめ、CAD からの距離でへこみを見つける** — cloud_merge で 2 つの点群を出どころと番号を残してまとめ、cloud_select_in(箱の中)と cloud_select_near(CAD のメッシュの近く)で部品だけにし、cloud_features の mesh_distance で深さ 0.8 mm のへこみを測る。見つけた点が元のスキャンの何番目かまで戻れる。 `py -3.11 examples_3d/merge_scans_and_find_dent.py`
@@ -899,9 +904,9 @@ Fullseye は説明可能な古典/幾何ビジョンの Physical-AI ツールキ
 
 ## Operators by family(族 → カテゴリ、全 op)
 
-_計 4036 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.md` と同じ(ノート = `docs/ops/<族>/<カテゴリ>/<op>.md`)。台帳族の op は `fs.ledger.<op>` で呼ぶ。_
+_計 4058 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.md` と同じ(ノート = `docs/ops/<族>/<カテゴリ>/<op>.md`)。台帳族の op は `fs.ledger.<op>` で呼ぶ。_
 
-族の一覧: **2d** 964 · **3d** 411 · **fit** 4 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 56 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 786 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 29 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
+族の一覧: **2d** 964 · **3d** 423 · **fit** 4 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 61 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 787 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 33 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
 
 ### 2d(964 ops / 49 categories)
 
@@ -1024,7 +1029,7 @@ _計 4036 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `sk_find_contours` `image → contour` GPU: なし — 等高線抽出(marching squares)。グレースケール画像上で指定したレベル値と交差する曲線を辿り、サブピクセル精度の輪郭座標列の集合として返す —— 二値画像の外周だけでなく、連続値の等高線も扱える点が二値輪郭抽出と違う。 · 例: `gallery2d_bridge`, `gallery2d_contour_measure`, `poc_cloth_towel_corners_synth`
 - `smooth_contours` (halcon: `smooth_contours_xld`) `contour → contour` GPU: なし — 移動平均による XLD 輪郭の平滑化。HALCON の ``smooth_contours_xld``（Smooth an XLD contour.）に相当。 · 例: `gallery2d_contour_measure`
 - `smooth_contours_xld` (halcon: `smooth_contours_xld`) `contour → contour` GPU: なし — 輪郭の座標列を移動平均(窓幅 ``2*(1+3*a)+1``)で平滑化する。輪郭の ギザギザ(画素境界由来のジグザグ)を滑らかにする。HALCON の ``smooth_contours_xld``（Smooth an XLD contour.）に相当。 · 例: `gallery2d_contour_measure`
-- `threshold_sub_pix` (halcon: `threshold_sub_pix`) `image → contour` GPU: なし — マーチングスクエア法(``skimage.measure.find_contours``)によるレベル クロッシング(等高線)抽出。指定した階調レベル(``0.2+0.5*a``)を横切る位置を サブピクセル精度で輪郭として返す。HALCON の ``threshold_sub_pix`` （Extract level crossings from an image with subpixel accuracy.）に相当。 · 例: `fit_circle_xld_bore`, `gallery2d_contour_measure`, `mcp_task_score`, `poc_peg_insertion_tactile`, `poc_screw_thread_metrology`, `select_contours_and_lines`
+- `threshold_sub_pix` (halcon: `threshold_sub_pix`) `image → contour` GPU: なし — マーチングスクエア法(``skimage.measure.find_contours``)によるレベル クロッシング(等高線)抽出。指定した階調レベル(``0.2+0.5*a``)を横切る位置を サブピクセル精度で輪郭として返す。HALCON の ``threshold_sub_pix`` （Extract level crossings from an image with subpixel accuracy.）に相当。 · 例: `duct_flow_wear`, `fit_circle_xld_bore`, `gallery2d_contour_measure`, `good_shape_from_pictures`, `mcp_task_score`, `poc_peg_insertion_tactile`, `poc_screw_thread_metrology`, `select_contours_and_lines`
 - `zero_crossing_sub_pix` (halcon: `zero_crossing_sub_pix`) `image → contour` GPU: なし — LoG(ガウス平滑化込みラプラシアン、シグマ ``0.5+2*a``)のゼロ交差を ``find_contours`` でサブピクセル精度の輪郭として抽出する。領域版の ``zero_crossing``(画素解像度)に対するサブピクセル精度版。HALCON の ``zero_crossing_sub_pix``（Extract zero crossings from an image with subpixel accuracy.）に相当。 · 例: `gallery2d_contour_measure`
 
 #### 2d / decomposition(7)
@@ -1969,7 +1974,7 @@ _計 4036 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `xg_orientation` (halcon: `orientation_points_xld`) `contour → feature` GPU: なし — Principal-axis orientation in degrees, folded to [0,180) and /180 scaled. · 例: `gallery2d_geometry`
 - `xg_regress_contours` `contour → feature` GPU: なし — Total-least-squares line residual RMS = sqrt(minor covariance eigenvalue). · 例: `gallery2d_geometry`, `poc_screw_thread_metrology`
 
-### 3d(411 ops / 71 categories)
+### 3d(423 ops / 72 categories)
 
 点群・体積・メッシュ・深度の op(`ops3d.OPS3D`)。関数として呼ぶ。
 
@@ -2042,10 +2047,15 @@ _計 4036 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `frenet_frame` `points → frame` GPU: なし — Frenet 標構(接線 T, 主法線 N, 陪法線 B)を各点で。→ (T, N, B) 各 (Npts,3) 単位ベクトル。 · 例: `space_curve`, `torus_knot_curve`
 - `resample_uniform` `points → points` GPU: なし — 弧長で等間隔に n 点へ再サンプル(線形補間)。→ (n,3)。 · 例: `bspline_freeform`
 
-#### 3d / curvilinear(3)
+#### 3d / curvilinear(8)
+- `cone_flatten` `image2d → table` GPU: なし — 写真に写った円すい(コップ・漏斗)のラベルを、伸び縮みのない扇形の平らな絵に開く。 · 例: `cup_label_and_depth_holes`
+- `cylinder_flatten` `image2d → table` GPU: なし — 写真に写った円柱のラベルを、1 画素の mm が一定の平らな絵に開く。 · 例: `label_flatten_inspect`
+- `cylinder_from_edges` `入力なし → table` GPU: なし — 写真に写った円柱(缶・瓶・筒)の左右の縁から、円柱の軸がどこを通るかを求める。 · 例: `label_flatten_inspect`
+- `cylinder_stitch` `table → table` GPU: なし — 回転台で回しながら撮った円柱の平らな絵を 1 周につなぎ、重なりのずれを画素で測る。 · 例: `label_flatten_inspect`
 - `cylinder_unwrap` `voxel → voxel` GPU: あり(許可リスト) — voxel の円筒面を (height×θ×r) へアンラップ(円筒部品/配管の内外面検査)。軸=z(D 軸)。 · 例: `curvilinear_proj`
 - `fit_zernike` `image2d → table` GPU: なし — 円板画像 → Zernike 係数(光学/波面計測の**極座標曲面近似**)。返り値 {(n,m): coef}。 · 例: `curvilinear_proj`
 - `polar_unwrap` `image2d → image2d` GPU: なし — 画像の円環/円板を (θ×r) 矩形へアンラップ(工業: ラベル/リング/回転体の検査)。 · 例: `curvilinear_proj`
+- `surface_from_edges` `入力なし → table` GPU: なし — 写真の左右の縁と口の円から、円柱か円すい(コップ)かを見分け、軸と半角を求める。 · 例: `cup_label_and_depth_holes`
 
 #### 3d / deform(4)
 - `register_cpd_rigid` `points × points → pose` GPU: なし — Coherent Point Drift(CPD)剛体版で回転+並進を EM 推定する。 · 例: `motion_scene`
@@ -2053,8 +2063,9 @@ _計 4036 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `tps_fit` `points × points → deformation` GPU: なし — 3D Thin-Plate-Spline を制御点対応から当てはめる。 · 例: `nonrigid_deform`
 - `tps_warp` `deformation × points → points` GPU: なし — ``tps_fit`` で当てた薄板スプライン(TPS)の変形を点群に適用する。 · 例: `nonrigid_deform`
 
-#### 3d / depth_denoise(3)
+#### 3d / depth_denoise(4)
 - `bilateral_filter_depth` `depth → depth` GPU: あり(許可リスト) — 深度画像の bilateral filter(段差保存デノイズ)。→ float64 (H,W)。 · 例: `depth_denoise`
+- `depth_complete` `depth → table` GPU: なし — Fill holes in a depth image (mm) with an uncertainty per pixel; judge sizes and grasps on flag == 0 (measured) only. · 例: `cup_label_and_depth_holes`
 - `fill_holes` `depth → depth` GPU: なし — 無効画素(穴)を近傍有効画素から調和(ラプラス)緩和で補間。→ float64 (H,W)。 · 例: `depth_denoise`
 - `joint_bilateral` `depth × image2d → depth` GPU: あり(許可リスト) — joint / cross bilateral: 平滑対象は depth、range 重みは guide の差で作る。→ float64 (H,W)。 · 例: `sensor_seg`
 
@@ -2218,6 +2229,14 @@ _計 4036 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `taubin_smooth` `mesh → mesh` GPU: なし — Taubin λ|μ フィルタによる **非収縮** 平滑化。→ (verts, faces)。 · 例: `mesh_smooth`
 - `vertex_curvature` `mesh → curvature` GPU: なし — 三角形メッシュの各頂点の**平均曲率の大きさ**(mean curvature magnitude)。→ (N,)。 · 例: `dl_mesh_curvature`, `mesh_props`, `minimal_surfaces`
 - `vertex_normals` `mesh → normals` GPU: なし — 三角形メッシュの**頂点法線**(面積重み付きで集約した単位法線)。→ (N,3)。 · 例: `mesh_props`
+
+#### 3d / mesh_unfold(6)
+- `mesh_cut_open` `mesh → mesh` GPU: なし — 筒の形のメッシュ(缶・管・コップ)を縁から縁まで切り開き、平らに広げられる形にする。 · 例: `unfold_inspect`
+- `mesh_unfold` `mesh → table` GPU: なし — 曲がった面のメッシュを、伸びをできるだけ少なく平らに広げ、どこがどれだけ伸びたかを返す。 · 例: `unfold_inspect`
+- `mesh_unfold_length` `table × keypoints → table` GPU: なし — 平らな絵に引いた線の、部品の上での本当の長さ(傷・割れ・溶接線)を、伸びを除いて返す。 · 例: `unfold_inspect`
+- `mesh_unfold_raster` `table → table` GPU: なし — 平らに広げた面を絵にし、画素ごとに部品の上の場所と本当の面積を付けて返す(2-D の検査に渡す)。 · 例: `unfold_inspect`
+- `mesh_unfold_to_3d` `table × keypoints → table` GPU: なし — 平らな絵で見つけた場所(傷・欠け)を、部品の上の 3-D の場所へ戻す。 · 例: `unfold_inspect`
+- `mesh_unfold_to_flat` `table × points → table` GPU: なし — 部品の上の 3-D の点(溶接線・穴・印)を、平らに広げた絵の場所へ写す。 · 例: `unfold_inspect`
 
 #### 3d / metrics(8)
 - `chamfer_distance` `points × points → measurement` GPU: なし — 対称 Chamfer 距離 = 0.5*(mean_a min_b + mean_b min_a)。→ scalar。小さいほど一致。 · 例: `itokawa_pose_canonical`, `itokawa_shape_match`, `mesh_lod_download`, `metrics_eval`, `poisson_surface_recon`
@@ -3604,7 +3623,7 @@ _計 4036 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 #### flyvision / tuning(1)
 - `fly_dsi` `signal → table` GPU: なし — Direction-selectivity index and preferred direction from tuning responses. · 例: `poc_fly_vision`
 
-### spc(56 ops / 14 categories)
+### spc(61 ops / 15 categories)
 
 #### spc / anomaly_eval(7)
 - `anomaly_image_auroc` `signal × signal → table` GPU: なし — Image-level AUROC from one anomaly score per image and a good/defective label per image (``table``). · 例: `anomaly_eval_metrics`, `poc_ai_built_inspection_scored`, `poc_good_sample_variation_model`, `poc_patch_anomaly`
@@ -3636,6 +3655,13 @@ _計 4036 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `drift_audit_check` `any → table` GPU: なし — Check the log of ``drift_monitor`` for lines that were changed, left out, added or swapped. · 例: `poc_thermal_drift_metrology`
 - `drift_baseline` `table × scalar → table` GPU: なし — Learn a period of an inspection that was accepted as good, as the baseline for ``drift_monitor``. · 例: `poc_thermal_drift_metrology`
 - `drift_monitor` `table × table → table` GPU: なし — Watch a running inspection with a fixed threshold against its baseline: whether it drifts, since when and in which quantity. · 例: `poc_thermal_drift_metrology`
+
+#### spc / good_shape(5)
+- `good_shape_calibrate` `table × any → table` GPU: なし — Measure the false-alarm rate on good parts the model was not made from, and let them count for the limits.
+- `good_shape_drift` `table × any → table` GPU: なし — Has the process changed? Whether a batch of recent parts varies more than the good parts did, though each may pass. · 例: `poc_thermal_drift_metrology`
+- `good_shape_inspect` `table × pairs → table` GPU: なし — Inspect a shape against how good parts vary: ok, unsure or defect, where, by how much, and how sure the rate is. · 例: `good_shape_from_pictures`
+- `good_shape_model` `any → table` GPU: なし — Learn how good parts vary in shape from 10 or more of them (outlines or point sets, the points in correspondence). · 例: `good_shape_from_pictures`
+- `good_shape_outline` `any → pairs` GPU: なし — Bring a closed contour to points that correspond to those of a reference: same number, first point, direction. · 例: `good_shape_from_pictures`
 
 #### spc / learn(2)
 - `object_judge` `table × table → table` GPU: なし — Judge the parts of a table with what :func:`object_learn` has learned: good, bad, or unknown. · 例: `learn_good_bad`
@@ -3784,7 +3810,7 @@ _計 4036 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 #### vx / suppress(1)
 - `vx_nonmax_suppression` `image2d → image2d` GPU: なし — 非極大の抑制(3.39 節)。画素 (x, y) は、窓の中で**自分より前(上の行と、同じ行の左)の隣には ≥、後ろの隣には >** の ときだけ残る(REQ-0337)。平らな頂上が 1 画素だけ残るのはこの非対称のため。*mask* の非ゼロ画素は比べず、そのまま残す (他の画素の比較にも使わない、REQ-0336)。抑制した画素は U8 なら 0、S16 なら INT16_MIN(REQ-0335)。窓の外にはみ出す隣は比べない。 · 例: `gallery_openvx_spec_values`
 
-### drive(786 ops / 61 categories)
+### drive(787 ops / 62 categories)
 
 名前は運転だが、中身は**物理シミュレーションとロボットの PoC の台帳**: 運転(コース・交通・判断・CARLA / CommonRoad)に加え、触覚(tac*)・peg-in-hole(peg*)・研磨(polish)・研削(grind)・切削(cutting)・粉体(granular / scoop)・粉末 X 線回折(pxrd)・球技(ball / puck)などがカテゴリとして同居している。カテゴリ名で引くこと。
 
@@ -4042,6 +4068,9 @@ _計 4036 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `dose_cv_from_sizes` `any × scalar × scalar → table` GPU: なし — 測った粒径から 1 回分の含量の CV(粒の数の揺らぎだけ、Poisson)と、その偏りと区間。 · 例: `poc_dose_uniformity_from_grinding`
 - `dose_cv_lognormal` `scalar × scalar × scalar × scalar → table` GPU: なし — 粒径が対数正規の粉から 1 回分(薬 ``dose_mg``)を取ったときの含量の CV(粒の数の揺らぎだけ)。 · 例: `poc_dose_uniformity_from_grinding`
 - `grind_time_for_dose_cv` `signal × signal × scalar × scalar → table` GPU: なし — モーメント径 D63 の時間変化に粉砕則を当て、含量の CV が目標まで下がるのに要る粉砕時間を逆算する。 · 例: `poc_dose_uniformity_from_grinding`
+
+#### drive / duct_flow(1)
+- `duct_flow` `mask × scalar → table` GPU: なし — 断面の写真か輪郭から、管や溝をゆっくり流れる液体・気体の流量と圧力の落ちを求める(層流)。 · 例: `duct_flow_wear`
 
 #### drive / env(16)
 - `beta_from_mor` `scalar → scalar` GPU: なし — 視程 → 減衰係数 β = −ln(contrast)/視程(:func:`mor_from_beta` の逆)。 · 例: `poc_driving_weather`
@@ -5275,7 +5304,7 @@ _計 4036 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `register_mi` `image2d × image2d → table` GPU: なし — (正規化)相互情報量を最大にする剛体 / 相似 / アフィンで moving を fixed に合わせる。→ table(``kind="registration"``)。 · 例: `poc_multimodal_mi_registration`
 - `registration_to_flow2d` `table → flow2d` GPU: なし — 位置合わせの結果の表から変形場 ``flow2d``((2,H,W) の ``(dy, dx)``)を取り出す。→ flow2d。 · 例: `poc_sheet_deformation_ffd`
 
-### calib(29 ops / 7 categories)
+### calib(33 ops / 8 categories)
 
 #### calib / calib_truth(3)
 - `calibration_error_map` `table → table` GPU: なし — 真の K・歪みと推定値を比べ、画像のどこで再投影の誤差(px)と 3D の誤差(mm)が大きいかの地図を返す(``table``)。 · 例: `poc_calibration_truth_map`
@@ -5311,6 +5340,12 @@ _計 4036 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `project_3d_point` (halcon: `project_3d_point`) `points → keypoints` GPU: なし — 3D 点をカメラへ透視投影し画素 (row, col) を返す(project_3d_point)。
 - `project_hom_point_hom_mat3d` (halcon: `project_hom_point_hom_mat3d`) `matrix → keypoints` GPU: なし — 同次 3D 点 (4,) を 3x4/4x4 射影行列で投影し画素 (row, col) を返す(project_hom_point_hom_mat3d)。
 - `project_point_hom_mat3d` (halcon: `project_point_hom_mat3d`) `points → keypoints` GPU: なし — 4x4 or 3x4 射影行列 P=K[R|t] で 3D 点を投影し画素 (row, col) を返す(project_point_hom_mat3d)。
+
+#### calib / rolling_shutter(4)
+- `rs_correct` `image2d × table → table` GPU: なし — Take the distortion of a rolling shutter out of a picture of a moving part, and say how far off a wrong speed would leave it.
+- `rs_distort` `image2d × table → image2d` GPU: なし — Make the picture a rolling-shutter camera would take of a moving scene, to test a correction with.
+- `rs_estimate_from_line` `keypoints → table` GPU: なし — Read a vibration, or the sideways speed, from one edge that is straight in the scene and wavy or slanted in the picture.
+- `rs_estimate_motion` `image2d × image2d → table` GPU: なし — Measure the speed of a scene from two rolling-shutter pictures, with its standard deviation.
 
 #### calib / target(6)
 - `caltab_points` (halcon: `caltab_points`) `入力なし → keypoints` GPU: なし — 校正板の理想マーク座標(ワールド, mm; 原点=最初のマーク)を (y, x) で返す(caltab_points)。

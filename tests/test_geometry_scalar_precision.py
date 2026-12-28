@@ -1,5 +1,7 @@
 """回帰: スカラー差分の精度 / Regression: scalar coordinate precision."""
 
+from fractions import Fraction
+
 import numpy as np
 import pytest
 
@@ -34,3 +36,13 @@ def test_scalar_differences_keep_uint64_spacing_and_float32_angle_precision():
                             np.uint64(hi), np.uint64(hi + 84)) == 85.0
     endpoints = np.array([10.5, 0.25, -3.0, 0.5], dtype=np.float32)
     assert geom.angle_lx(*endpoints) == geom.angle_lx(*endpoints.astype(float))
+
+
+@pytest.mark.parametrize("datum,dtype,gap", [(2**56, np.uint64, 3), (-(2**55), np.int64, -5)])
+def test_mixed_scalars_keep_fractions_and_integer_steps(datum, dtype, gap):
+    row = Fraction(datum) + Fraction(gap, 4)
+    assert geom.distance_pl(row, 1.0, dtype(datum), 0, dtype(datum), 2.0) == abs(gap) / 4
+    assert geom.distance_pl(float(datum), 0, dtype(datum + gap), 0, dtype(datum + gap), 2) == abs(gap)
+    assert geom.distance_sl(row, 0.5, row, 3.0, dtype(datum), np.bool_(False), dtype(datum), 2) == abs(gap) / 4
+    assert geom.distance_pp(float(datum), 0, dtype(datum + gap), 0.0) == abs(gap)
+    assert geom.distance_pp(dtype(datum + gap), 0, np.float64(datum), 0.0) == abs(gap)

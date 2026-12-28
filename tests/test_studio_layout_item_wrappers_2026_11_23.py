@@ -255,8 +255,8 @@ def test_a_layout_item_freed_after_the_density_pass_does_not_crash_a_later_list(
     assert "kept 0" in result.stdout, result.stdout[-400:]
 
 
-def test_a_closed_and_deleted_window_leaves_no_top_level_widget(qapp):
-    """直す前: 窓を閉じて消しても、処理の一覧の引数の行(KnobRow)の置かれない名前のラベル 2 枚が残った(窓ごとに 2 枚)。"""
+def test_closing_a_studio_window_releases_its_widgets(qapp):
+    """An accepted close releases the window tree. / 閉じる操作で窓とその子ウィジェットを解放する。"""
     from PySide6 import QtCore, QtWidgets
     import shiboken6
     import studio
@@ -286,17 +286,19 @@ def test_a_closed_and_deleted_window_leaves_no_top_level_widget(qapp):
 
     warm, _model = studio.build_window(studio.PipelineModel(studio.demo_image(32)))   # one-time caches first
     _close_window(warm)
-    warm.deleteLater()
     deleted_pump()
     # C++ 所有の widget は列挙ごとに別の Python wrapper を得るため id(wrapper) は安定しない。
     before = set(top_levels_by_cpp_address())
     win, _model = studio.build_window(studio.PipelineModel(studio.demo_image(32)))
     win.show()
     _pump(qapp)
-    _close_window(win)
-    win.deleteLater()
-    del win
+    win.close_guard = lambda: False
+    assert not win.close()
     deleted_pump()
+    assert shiboken6.isValid(win) and win.isVisible()
+    _close_window(win)
+    deleted_pump()
+    assert not shiboken6.isValid(win)
     after = top_levels_by_cpp_address()
     probes = {shiboken6.getCppPointer(w)[0] for w in studio_keymap_qt._PROBE_FIELDS}  # one per process
     left = {address: w for address, w in after.items() if address not in before and address not in probes}

@@ -9,7 +9,7 @@ gpu: 鎖の中だけ(lbl_count_obj)
 examples: [gallery2d_features, mcp_task_score, run_tiled_large_image]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.8  # fullseye lib version this note was generated for
+version: 1.3.9  # fullseye lib version this note was generated for
 ---
 
 # count_obj — 2D `features` op

@@ -82,6 +82,13 @@ def test_fit_ellipse_recovers_rotation():
     assert np.isclose(e["angle_deg"], 30, atol=1e-3)
 
 
+@pytest.mark.parametrize("a,b", [(1.5, 2.0**-48), (2.25, 2.0**-50)])
+def test_five_distinct_points_determine_a_thin_ellipse(a, b):
+    points = np.array([(0, -a), (0, a), (-b, 0), (b, 0), (0.6 * b, 0.8 * a)])
+    fit = measure.fit_ellipse(points)
+    assert (fit["ra"], fit["rb"]) == pytest.approx((a, b), abs=0, rel=1e-9)
+
+
 def test_fit_ellipse_rejects_non_ellipse():
     with pytest.raises(ValueError):
         measure.fit_ellipse(np.column_stack([np.arange(10.0), np.arange(10.0) * 2.0]))  # collinear
@@ -103,6 +110,16 @@ def test_fit_rectangle2_recovers_oriented_box():
     assert np.isclose(r["cy"], 40, atol=1e-4) and np.isclose(r["cx"], 50, atol=1e-4)
     assert np.isclose(r["l1"], 20, atol=1e-4) and np.isclose(r["l2"], 8, atol=1e-4)
     assert np.isclose(r["angle_deg"], 25, atol=1e-3) and r["rms"] < 1e-6
+
+
+@pytest.mark.parametrize("cx,cy,w,h,gap", [(13, -9, 8, 3, 20), (-18, 11, 13, 6, 29)])
+def test_rectangle_tukey_weights_reject_corner_extensions(cx, cy, w, h, gap):
+    real = np.array([[-h, -w], [-h, w], [h, w], [h, -w], [-h, 0], [h, 0], [0, -w], [0, w]])
+    strays = np.array([[h + gap, w], [-h - 2 * gap, -w]])
+    points = np.r_[real, strays] + [cy, cx]
+    init = {"cy": cy, "cx": cx, "angle_deg": 0, "l1": w, "l2": h}
+    fit = measure.fit_rectangle2_lsq(points, init=init)
+    assert (fit["l1"], fit["l2"], fit["rms"], fit["inlier_fraction"]) == (w, h, 0.0, 0.8)
 
 
 def test_fit_rectangle2_rejects_collinear():

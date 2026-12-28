@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: [sensor_seg]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.8  # fullseye lib version this note was generated for
+version: 1.3.9  # fullseye lib version this note was generated for
 ---
 
 # joint_bilateral — 3D `depth_denoise` op
@@ -47,7 +47,7 @@ joint / cross bilateral: 平滑対象は depth、range 重みは guide の差で
 
 ## 同カテゴリ(`depth_denoise`)
 
-[bilateral_filter_depth](bilateral_filter_depth.md) · [fill_holes](fill_holes.md)
+[bilateral_filter_depth](bilateral_filter_depth.md) · [fill_holes](fill_holes.md) · [depth_complete](depth_complete.md)
 
 ---
 *Provenance: depth_bilateral.py — 3D operator registry. この per-op ノートは `tools/opdocs.py md` が自動生成(手編集しない)。*
