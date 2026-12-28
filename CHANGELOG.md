@@ -5,6 +5,49 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.3.9 — unreleased
+
+### New: a curved surface laid flat, and back (module `meshunfold`)
+
+Six functions in the 3-D ledger, category `mesh_unfold`, for the inspection of curved parts as flat pictures and for cutting patterns of sheet
+metal, cloth and labels. The names are provisional.
+
+- `mesh_unfold` lays a mesh flat with as little stretch as it can. A surface that unrolls (cylinder, cone, bent sheet) keeps every length to 1e-9;
+  any other is stretched, and the result says where and by how much. Holes stay open. A flat that lies on itself or is folded is marked
+  (`overlap`, `flipped`, `ok`). Noise and too coarse triangles are read off the mesh and told.
+- `mesh_cut_open` cuts a tube from rim to rim first, where you want it (`near`).
+- `mesh_unfold_raster` makes the picture, not mirrored, with the 3-D place and the real area behind each pixel; photos go on it through
+  `view_carry_to_points`. `mesh_unfold_to_3d` and `mesh_unfold_to_flat` go back and forth, `mesh_unfold_length` gives real lengths.
+
+Measured on domes (radius 10 to 100 mm, half angle 20 to 60 degrees, 108 marks against closed forms): areas in the flat picture were up to 12.8 % off
+and lengths up to 6.7 %; with the stretch taken out 0.62 % and 0.07 %. Over 288 cylinders and cones with even and uneven triangles and vertex noise up to a
+tenth of an edge, the largest error without a note was 0.06 %. 194,000 triangles with noise and holes take about 10 s.
+
+Which one to use:
+
+| what you have | what to use |
+|---|---|
+| one photo of a can, bottle or cup, radius known, no 3-D data | `cylinder_flatten`, `cone_flatten` |
+| a photo looking along the axis: a ring, a dial, a bore seen from above | `polar_unwrap` |
+| a CT volume with a round part along its axis | `cylinder_unwrap` |
+| a measured or designed mesh of any shape | `mesh_unfold` |
+
+Limits: a mesh stands for the smooth surface only as well as its triangles do, and noise makes a surface longer (0.5 % and more when the scatter is a tenth
+of the edge length); smooth a scan first. A strongly closed shape (more than half a ball) is stretched by tens of percent: cut it into parts.
+
+### New: slow flow along ducts and grooves (module `ductflow`)
+
+- `duct_flow` in the drive ledger, category `duct_flow`: the flow rate for a pressure drop, or the other way round, from a picture or the outline of
+  the cross-section; also velocity along the duct, wall shear, resistance per metre and the flow of each separate channel.
+- The contours of `threshold_sub_pix` can be passed as they are. In the example a deposit takes 13 % of the area of a groove and 33 % of its flow.
+- It warns when the flow is not laminar, and without a density says up to which density it is. Outlines that are open, cross or reach past the picture are refused.
+
+Measured against closed forms (circle, ellipse, square, slot 8:1, triangle, ring, ring off its middle; three directions): from the outline within 1.2 % at 48 pixels
+length and 0.5 % at 96; from a grey picture through its contour within 3.5 % from 24 pixels; from a mask up to 22 % at 48 pixels for the slot, 6 pixels wide, inside
+the bound that the result gives (`wall_half_pixel_sensitivity`). Half a million fluid pixels take about 6 s.
+
+Limits: a straight duct, a fluid whose viscosity does not change with the flow, no inlet effects, no turbulence. Not compared with a flow meter.
+
 ## 1.3.8 — 2027-01-03
 
 In the sections on functions that are new in 1.3.8, "before" means an earlier state during development; no released version had it.

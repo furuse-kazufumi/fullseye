@@ -122,6 +122,11 @@ _FORMULA = r"\b(formulas?|equations?|latex|formeln?)\b|数式|公式|수식"
 _ARM = r"\b(robot\w*|arm|roboterarm\w*)\b|ロボット|腕|机械臂|機械臂|로봇"
 _HELD = r"\b(held|holds?|gehalten\w*)\b|つかんだ|抓住的|잡은"
 _RUBBER = r"\b(rubber|foam|silicone|gummi|schaum\w*)\b|ゴム|スポンジ|シリコーン|橡胶|橡膠|고무|스펀지"
+_CURVED = r"\b(curved|bent|gekrümmt\w*|gebogen\w*)\b|曲がった|曲げた|曲面|弯曲|彎曲|휜|곡면"
+_UNFOLD = (r"\b(unfold\w*|unroll\w*|flatten\w*|lay\w* flat|flat pattern|abwickeln|abwicklung)\b"
+           r"|平らに(?:広げ|展開|開|伸ば)|展開|展平|展开|展開成|펼|전개도")
+_TUBE = r"\b(tubes?|tubular|pipes?|cylind\w*|cans?|rohr\w*)\b|筒|管|缶|罐|통|관"
+_DUCT = r"\b(ducts?|pipes?|channels?|grooves?|tubes?|rohr\w*|kanal\w*|kanäle\w*|nut)\b|管|溝|流路|ダクト|管道|沟槽|溝槽|통로|관|홈"
 _CABLE = r"\b(cables?|hoses?|wires?|kabeln?)\b|ケーブル|ホース|电缆|電纜|케이블"
 _INSPECT = r"\b(inspection\w*|scores?|prüfung\w*)\b|検査|检测|檢測|검사"
 _SCRATCH = r"\b(scratch\w*|kratzer\w*)\b|傷|划痕|刮痕|스크래치|긁힘"
@@ -219,6 +224,12 @@ _TASKS_NAMED_DATA = (
     ((_MESH, r"\b(slic\w*|cut\w*|section|schneiden|schnitt)\b|輪切り|切る|切った|断面|切开|切開|截面|잘라|단면"), r"\b(profile|spin\w*|slic\w* thickness|gcode|print\w*)\b|回し|印刷", ("mesh_cut_by_plane",)),
     ((_MESH, r"\b(box|cube|sphere|cylinder|quader|kugel)\b|箱|球|円柱|盒|상자", r"\b(make|making|create|generate|build|erzeugen)\b|作[りるっ]|用意|生成|產生|만들"), r"\bfit\w*\b|当てはめ", ("mesh_from_shape",)),
     ((_MESH + r"|\bsolid\b|立体|立體", r"\b(shadows?|schatten)\b|影(?!像)|그림자"), r"\bremov\w*\b|消|除", ("mesh_shadow_region",)),
+    # curved surfaces laid flat, flow along ducts (1.3.9)
+    ((_MESH + "|" + _CURVED, _UNFOLD, r"\b(length|laenge|länge)\b|長さ|长度|長度|길이"), None, ("mesh_unfold_length", "mesh_unfold")),
+    ((_MESH, _TUBE, r"\b(cut\w*|open|aufschneiden|slit)\b|切り開|切って開|剪开|剪開|잘라"), None, ("mesh_cut_open", "mesh_unfold")),
+    ((_MESH + "|" + _CURVED, _UNFOLD), r"\b(label|etikett\w*|qr|barcode)\b|ラベル|标签|標籤|라벨", ("mesh_unfold", "mesh_unfold_raster", "mesh_cut_open")),
+    ((_DUCT, r"\b(flow\w*|pressure drop|durchfluss|druckabfall|druckverlust)\b|流量|流れ|圧力の落ち|圧力損失|压降|壓降|유량|압력 ?강하"),
+     r"\b(piv|particles?|open channel)\b|粒子", ("duct_flow",)),
     # formulas, held parts, soft bodies, cables, drops, liquids, smoke, grown surfaces, lines and drift (1.3.8)
     ((_FORMULA, r"\b(position|size|layout)\b|置き場所|大きさ|位置|위치", _IMG), None, ("annotate_formula_layout", "annotate_formula")),
     ((_FORMULA, r"\b(turn|convert|into|as|umwandeln)\b|にしたい|変換|转成|轉成|변환", _IMG), None, ("formula_image", "annotate_formula")),

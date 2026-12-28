@@ -8399,6 +8399,21 @@ def _b_cad_solve(pool, rng):
                            "supports": [{"where": {"high_mm": (0, None, None)}, "move_mm": (0, 0, None)}]}
 
 
+def _unfold_sheet(turn=2.0, n=12):
+    # 曲げた板(2026-12-28): 半径 30 mm の円柱の一部。turn = 2π なら縁を閉じた筒。
+    i, j = (a.ravel() for a in np.meshgrid(np.arange(n), np.arange(5), indexing="ij"))
+    closed = turn > 6.28
+    u = turn * i / (n if closed else n - 1)
+    a, b = (a.ravel() for a in np.meshgrid(np.arange(n if closed else n - 1), np.arange(4), indexing="ij"))
+    p, q = 5 * a + b, 5 * ((a + 1) % n) + b
+    return np.c_[30 * np.cos(u), 30 * np.sin(u), 6.0 * j], np.r_[np.c_[p, q, q + 1], np.c_[p, q + 1, p + 1]]
+
+
+def _unfold_flat():
+    import meshunfold
+    return meshunfold.mesh_unfold(*_unfold_sheet())
+
+
 def _b_cad_compare(pool, rng):
     from scipy import ndimage
     a = ndimage.gaussian_filter(rng.random((200, 240)), 1.8)
@@ -9246,6 +9261,7 @@ OP_ARG_BUILDERS = {
     "bos_synth": _b_bos_synth, "bos_measure": _b_bos_measure, "bos_density_from_temperature": _b_bos_temp,
     "scalar_transport_2d": _b_smoke(2, 32), "scalar_transport_3d": _b_smoke(3, 16), "gaussian_puff": _b_puff,
     "grow_surface": _b_grow, "surface_image": _b_surface_image,
+    "duct_flow": lambda pool, rng: ((np.pad(np.ones((12, 9), bool), 2), 1e-4), {"viscosity_pa_s": 1e-3, "pressure_gradient_pa_m": 100.0}),
     "shallow_water_2d": _b_shallow, "thacker_bowl": _b_thacker,
     "tank_drain": _b_lv_drain, "pour_from_tilt": _b_lv_pour, "slosh_modes": _b_lv_modes, "slosh_period_fit": _b_lv_fit,
     "cif_read": _b_px_cif, "cubic_prototype": _b_px_proto, "powder_reflections": _b_px_refl,
@@ -9280,6 +9296,11 @@ OP_ARG_BUILDERS = {
     "convex_hull_gap": _b_hull_gap,
     "soft_solid_mesh": _b_soft_solid, "soft_box_mesh": _b_soft_box, "soft_material": _b_soft_material,
     "soft_equilibrium": _b_soft_equilibrium, "soft_grip": _b_soft_grip,
+    "mesh_cut_open": lambda pool, rng: (_unfold_sheet(2 * np.pi), {}), "mesh_unfold": lambda pool, rng: (_unfold_sheet(), {}),
+    "mesh_unfold_raster": lambda pool, rng: ((_unfold_flat(), 1.0), {}),
+    "mesh_unfold_to_3d": lambda pool, rng: ((_unfold_flat(), rng.uniform(3, 20, (6, 2))), {}),
+    "mesh_unfold_to_flat": lambda pool, rng: ((_unfold_flat(), _unfold_sheet()[0][::7] + 0.1), {}),
+    "mesh_unfold_length": lambda pool, rng: ((_unfold_flat(), [[3.0, 4.0], [40.0, 15.0]]), {}),
     "cad_read_step": _b_cad_read_step, "cad_solve_stress": _b_cad_solve, "cad_compare_photo": _b_cad_compare,
     "cable_properties": _b_cable_properties, "cable_shape": _b_cable_shape, "cable_stiffness_from_shape": _b_cable_stiffness,
     "road_surface_heightmap": _b_road_surface,
@@ -10270,7 +10291,8 @@ NONFINITE_BY_CONTRACT_LEDGER_GATE = {
 #:   * effective_z_map — 照合の範囲の外(H より軽いか Fe より重い R、L_high が小さい)の画素は NaN(docstring)。
 NONFINITE_BY_CONTRACT_DUALXRAY = {"basis_material_decompose", "r_value_map", "effective_z_map"}
 
-NONFINITE_BY_CONTRACT = {"line_defects", "scratch_regions",    # 細くて測れない線の幅と濃さは NaN(docstring どおり。0 では「測れた」に化ける)
+NONFINITE_BY_CONTRACT = {"mesh_unfold_raster", "duct_flow",   # 部品の外の画素と壁の中は NaN(docstring どおり)
+                         "line_defects", "scratch_regions",    # 細くて測れない線の幅と濃さは NaN(docstring どおり。0 では「測れた」に化ける)
                          "drift_monitor",               # 不良の点数が無い時の見逃しの割合は NaN(docstring どおり)
                          "camera_convention_find",      # error_px = inf: 点がカメラの後ろへ回る決まり(docstring)
                          "view_pixels_to_points",       # 深さの無い画素の点は NaN、理由は reason

@@ -248,7 +248,9 @@ def _number(x, name, op, zero=False, sign=False):
 
 def duct_flow(section=None, pixel_size_m=None, *, viscosity_pa_s, pressure_gradient_pa_m=None, flow_rate_m3_s=None, outline=None,
               density_kg_m3=None) -> dict:
-    """Slow flow along a straight duct or groove of any cross-section: the flow rate for a pressure drop, or the other way round -> dict.
+    """断面の写真か輪郭から、管や溝をゆっくり流れる液体・気体の流量と圧力の落ちを求める(層流)。
+
+    Slow flow along a straight duct or groove of any cross-section: the flow rate for a pressure drop, or the other way round -> dict.
 
     ``section`` (H, W): the cross-section as a picture, True (1, 255) = fluid. ``outline``: instead of it, or with it for the size of the
     picture, the walls as closed curves of (row, col) points in pixels, holes included, or what ``threshold_sub_pix`` returns; more exact.

@@ -69,6 +69,7 @@ import registration_eval
 import hull3d
 import cadphoto
 import cadstress
+import meshunfold
 import softbody
 import softgrip
 import softmesh
@@ -239,7 +240,7 @@ _MOD = {"match3d": match3d, "feat_harris": feat_harris, "feat_spin": feat_spin,
         "plane_sweep": plane_sweep, "sdf_ops": sdf_ops,
         "depth_bilateral": depth_bilateral, "registration_eval": registration_eval,
         "softmesh": softmesh, "softbody": softbody, "softgrip": softgrip, "softrod": softrod,
-        "cadstress": cadstress, "cadphoto": cadphoto,
+        "cadstress": cadstress, "cadphoto": cadphoto, "meshunfold": meshunfold,
         "hull3d": hull3d, "mesh_smooth": mesh_smooth, "mesh_props": mesh_props,
         "fit_primitives_ext": fit_primitives_ext, "meshrepair": meshrepair,
         "meshres": meshres,
@@ -983,6 +984,15 @@ _CATALOG = {
         ("cad_read_step", "cadstress", [], "table", False),
         ("cad_solve_stress", "cadstress", ["table"], "table", False),
         ("cad_compare_photo", "cadphoto", ["image2d", "image2d", "table"], "table", False),
+    ],
+    # 曲がった面を平らに(2026-12-28): 展開の結果と絵はどれも名前つきの dict = table。筒を切った物は mesh のまま次へ渡せる。
+    "mesh_unfold": [
+        ("mesh_cut_open", "meshunfold", ["mesh"], "mesh", False),
+        ("mesh_unfold", "meshunfold", ["mesh"], "table", False),
+        ("mesh_unfold_raster", "meshunfold", ["table"], "table", False),
+        ("mesh_unfold_to_3d", "meshunfold", ["table", "keypoints"], "table", False),
+        ("mesh_unfold_to_flat", "meshunfold", ["table", "points"], "table", False),
+        ("mesh_unfold_length", "meshunfold", ["table", "keypoints"], "table", False),
     ],
     "mesh_process": [  # 三角形メッシュの処理(平滑化/簡略化/法線・面積・曲率)
         ("laplacian_smooth", "mesh_smooth", ["mesh"], "mesh", False),

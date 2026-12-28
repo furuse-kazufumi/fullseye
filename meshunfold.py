@@ -131,7 +131,9 @@ def _refuse_closed(s, op):
 
 
 def mesh_cut_open(vertices, faces, *, near=None, holes=False):
-    """Cut a tube open along its edges, from rim to rim, so that it can be unfolded -> (vertices, faces).
+    """筒の形のメッシュ(缶・管・コップ)を縁から縁まで切り開き、平らに広げられる形にする。
+
+    Cut a tube open along its edges, from rim to rim, so that it can be unfolded -> (vertices, faces).
 
     For a can, a pipe, a sleeve, a cone without its tip. The cut runs along the shortest way over the mesh's edges, or through the
     vertex next to ``near`` (x, y, z): put it where nothing is to be inspected. The vertices on the cut are doubled: the rows of
@@ -508,7 +510,9 @@ def _bend_and_noise(V, F, s):
 
 # ---------------------------------------------------------------- the operators
 def mesh_unfold(vertices, faces, *, up=None, noise_mm=None, iters=300, tol=1e-7) -> dict:
-    """Unfold a curved surface mesh flat with as little stretch as it can, and say where it is stretched -> dict.
+    """曲がった面のメッシュを、伸びをできるだけ少なく平らに広げ、どこがどれだけ伸びたかを返す。
+
+    Unfold a curved surface mesh flat with as little stretch as it can, and say where it is stretched -> dict.
 
     ``up`` (x, y, z): the direction on the part that points up in the flat, for text and pictures; without it the longest side of the
     flat lies along x. The flat is seen from the side the faces' normals point to and is never a mirror image.
@@ -679,7 +683,9 @@ def _lift(V, F, tri, w):
 
 
 def mesh_unfold_to_3d(flat, points, *, grid=None) -> dict:
-    """From places in the flat to places on the part -> dict.
+    """平らな絵で見つけた場所(傷・欠け)を、部品の上の 3-D の場所へ戻す。
+
+    From places in the flat to places on the part -> dict.
 
     ``flat``: the result of ``mesh_unfold``. ``points`` (k, 2): (x, y) in the flat, or, with ``grid`` (the result of
     ``mesh_unfold_raster``), (row, col) pixels of that picture, fractions allowed.
@@ -704,7 +710,9 @@ def _normals(V, F, tri):
 
 
 def mesh_unfold_to_flat(flat, points, *, grid=None) -> dict:
-    """From places on the part to places in the flat, through the nearest point of the surface -> dict.
+    """部品の上の 3-D の点(溶接線・穴・印)を、平らに広げた絵の場所へ写す。
+
+    From places on the part to places in the flat, through the nearest point of the surface -> dict.
 
     ``flat``: the result of ``mesh_unfold``. ``points`` (k, 3), on the surface or near it: a weld line, holes from a drawing, marks.
 
@@ -761,7 +769,9 @@ def mesh_unfold_to_flat(flat, points, *, grid=None) -> dict:
 
 
 def mesh_unfold_length(flat, path, *, grid=None) -> dict:
-    """The real length on the part of a path drawn in the flat, with the stretch taken out -> dict.
+    """平らな絵に引いた線の、部品の上での本当の長さ(傷・割れ・溶接線)を、伸びを除いて返す。
+
+    The real length on the part of a path drawn in the flat, with the stretch taken out -> dict.
 
     ``flat``: the result of ``mesh_unfold``. ``path`` (k, 2), k >= 2: (x, y) in the flat, or, with ``grid`` (the result of
     ``mesh_unfold_raster``), (row, col) pixels: the ends of a scratch, the middle line of a crack, a weld seam.
@@ -816,7 +826,9 @@ def mesh_unfold_length(flat, path, *, grid=None) -> dict:
 
 
 def mesh_unfold_raster(flat, mm_per_px, *, values=None, side="front", fill=0.0) -> dict:
-    """The flat as a picture, with the place on the part and the real area behind every pixel -> dict.
+    """平らに広げた面を絵にし、画素ごとに部品の上の場所と本当の面積を付けて返す(2-D の検査に渡す)。
+
+    The flat as a picture, with the place on the part and the real area behind every pixel -> dict.
 
     ``flat``: the result of ``mesh_unfold``. ``values``: what to show, per vertex (n,) or (n, 3) (height, deviation, colour), or per
     face (m,) or (m, 3). ``side``: ``"front"`` is the view from the side the normals point to, so that print reads the right way;
