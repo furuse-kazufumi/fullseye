@@ -266,8 +266,8 @@ def _peak_offset(before, top, after):
     return np.clip(delta, -1.0, 1.0)
 
 
-def _edge_amplitudes(smooth, grad, mag, rows, peaks, limits=None):
-    """勾配ローブの灰色差。 / Signed grey-level differences across the gradient lobes."""
+def _edge_lobes(smooth, grad, mag, rows, peaks, limits):
+    """勾配ローブの両端。 / Find both ends of each gradient lobe."""
     top = grad[rows, peaks]
     floor = 0.01 * np.abs(top[:, None])
     tolerance = 8 * np.finfo(float).eps * np.maximum(np.abs(smooth[rows, peaks]), np.abs(top))
@@ -284,7 +284,13 @@ def _edge_amplitudes(smooth, grad, mag, rows, peaks, limits=None):
     if limits is not None:
         lo = np.maximum(lo, limits[0][rows])
         hi = np.minimum(hi, limits[1][rows])
-    return np.where(hi > lo, smooth[rows, hi] - smooth[rows, lo], top)
+    return lo, hi
+
+
+def _edge_amplitudes(smooth, grad, mag, rows, peaks, limits=None):
+    """勾配ローブの灰色差。 / Signed grey-level differences across the gradient lobes."""
+    lo, hi = _edge_lobes(smooth, grad, mag, rows, peaks, limits)
+    return np.where(hi > lo, smooth[rows, hi] - smooth[rows, lo], grad[rows, peaks])
 
 
 def _border_profiles(start, end, shape):
@@ -296,14 +302,40 @@ def _border_profiles(start, end, shape):
 _PROFILE_BATCH = 256
 
 
-def _profile_peaks(img, refs, normals, half, sigma, *, legacy):
-    """窓内のピークと窓外を含む支持幅。 / Find in-window peaks with support beyond the window."""
+def _sample_wide_integer_profiles(img, rc, ts, valid):
+    """補間前に局所オフセットを整数で引く。 / Subtract a local integer offset before interpolation."""
+    clipped = np.clip(rc, 0, (np.asarray(img.shape) - 1)[:, None, None])
+    row, col = clipped.astype(np.intp)
+    y, x = clipped - (row, col)
+    r1, c1 = np.minimum(row + 1, img.shape[0] - 1), np.minimum(col + 1, img.shape[1] - 1)
+    anchor = len(ts) // 2 if valid is None else np.argmin(np.where(valid, np.abs(ts), np.inf), axis=1)
+    probes = np.arange(len(row))
+    base = img[row[probes, anchor], col[probes, anchor]][:, None]
+    base_bits = base.astype(np.uint64, copy=False)
+
+    def relative(r, c):
+        values = img[r, c]
+        bits = values.astype(np.uint64, copy=False)
+        return np.where(values >= base, (bits - base_bits).astype(float), -(base_bits - bits).astype(float))
+
+    return ((1 - y) * ((1 - x) * relative(row, col) + x * relative(row, c1))
+            + y * ((1 - x) * relative(r1, col) + x * relative(r1, c1)))
+
+
+def _sample_edge_profiles(img, refs, normals, half, sigma, mask=None):
+    """探索窓と周辺の標本を読む。 / Sample the search window and its padding."""
     k = int(np.ceil(half))
     radius = int(4.0 * sigma + 0.5) if sigma > 0 else 0
     pad = radius + 2
     ts = np.arange(-k - pad, k + pad + 1, dtype=float)
     rc = (refs[:, :, None] + ts * normals[:, :, None]).transpose(1, 0, 2)
-    profiles = ndimage.map_coordinates(img, rc, order=1, mode="nearest")
+    # 正の補間重みを持つ画素をすべて確認。 / Check every pixel with positive bilinear weight.
+    valid = None if mask is None else (
+        ndimage.map_coordinates(mask, rc, output=np.float64, order=1, mode="nearest") == 0)
+    if img.dtype.kind in "iu":
+        profiles = _sample_wide_integer_profiles(img, rc, ts, valid)
+    else:
+        profiles = ndimage.map_coordinates(img, rc, order=1, mode="nearest")
     clipped = _border_profiles(rc[:, :, 0], rc[:, :, -1], img.shape)
     limits = None
     if clipped.any():
@@ -322,10 +354,22 @@ def _profile_peaks(img, refs, normals, half, sigma, *, legacy):
         left_distance = np.minimum(sample - first[:, None], 0)
         right_distance = np.maximum(sample - last[:, None], 0)
         profiles[clipped] = border + left_distance * slope_lo[:, None] + right_distance * slope_hi[:, None]
+        if valid is not None:
+            supported = valid[clipped]
+            left_valid = supported[r, first] & supported[r, np.minimum(first + 1, last)]
+            right_valid = supported[r, last] & supported[r, np.maximum(last - 1, first)]
+            valid[clipped] = (supported & ((left_distance == 0) | left_valid[:, None])
+                              & ((right_distance == 0) | right_valid[:, None]))
         first_real = np.zeros(len(refs), dtype=int)
         last_real = np.full(len(refs), len(ts) - 1)
         first_real[clipped], last_real[clipped] = first, last
         limits = first_real, last_real
+    return ts, pad, profiles, limits, valid
+
+
+def _profile_peaks(img, refs, normals, half, sigma, *, legacy):
+    """窓内のピークと窓外を含む支持幅。 / Find in-window peaks with support beyond the window."""
+    ts, pad, profiles, limits, _ = _sample_edge_profiles(img, refs, normals, half, sigma)
     window = profiles[:, pad:-pad] if legacy else None
     if sigma > 0:
         smooth = gaussian_filter1d(profiles, sigma, axis=1, mode="nearest")
@@ -342,6 +386,8 @@ def _profile_peaks(img, refs, normals, half, sigma, *, legacy):
     if limits is not None:
         # 両側で勾配が下がることを確認する。2 標本で同じ高さの頂点も許す。
         # Require falling shoulders on both sides, allowing a peak shared by two samples.
+        first, last = limits
+        clipped = (first > 0) | (last < len(ts) - 1)
         level = top[clipped]
         left_drop, right_drop = level - before[clipped], level - after[clipped]
         tol = 8 * np.finfo(float).eps * np.abs(profiles[clipped]).max(axis=1, keepdims=True)
@@ -351,7 +397,8 @@ def _profile_peaks(img, refs, normals, half, sigma, *, legacy):
         right_bend = (right_drop > tol) | ((np.abs(right_drop) <= tol) & (left_drop > tol)
                                           & (level - mag[clipped, pad + 2:stop + 2] > tol))
         index = np.arange(pad, stop)
-        valid[clipped] &= left_bend & right_bend & (index > first[:, None]) & (index < last[:, None])
+        valid[clipped] &= (left_bend & right_bend & (index > first[clipped, None])
+                           & (index < last[clipped, None]))
     return ts, pad, smooth, grad, mag, positions, valid, limits, window
 
 
@@ -535,26 +582,61 @@ def apply_metrology_model(model, image, measure_length=6.0, sigma=1.0, threshold
     return results
 
 
-def _candidate_edges(img, refs, normals, half, sigma):
+def _candidate_edges(img, refs, normals, half, sigma, mask):
     """各測定線の候補を法線方向順に返す。 / Yield resolved candidates for each probe in normal order."""
     for start in range(0, len(refs), _PROFILE_BATCH):
         ref = refs[start:start + _PROFILE_BATCH]
         nrm = normals[start:start + _PROFILE_BATCH]
-        _, pad, smooth, grad, mag, positions, valid, limits, _ = _profile_peaks(
-            img, ref, nrm, half, sigma, legacy=False)
-        rows, peaks = np.nonzero(valid)
-        offsets = positions[rows, peaks]
-        signs = np.sign(grad[rows, peaks + pad])
-        # 二標本の同じ頂点は一候補。 / A peak shared by two samples is one candidate.
-        duplicate = np.r_[False, ((np.diff(rows) == 0) & (np.diff(offsets) == 0)
-                                  & (np.diff(signs) == 0))][:len(rows)]
-        rows, peaks, offsets = rows[~duplicate], peaks[~duplicate], offsets[~duplicate]
-        amps = _edge_amplitudes(smooth, grad, mag, rows, peaks + pad, limits)
+        ts, pad, profiles, limits, valid = _sample_edge_profiles(img, ref, nrm, half, sigma, mask)
+        mask_distances = np.full(len(ref), np.inf)
+        if valid is not None:
+            # 無効域の仮値を参照付近の有効標本に合わせる。
+            # Use a valid sample near the reference as the fill level in wholly invalid regions.
+            anchor = np.argmin(np.where(valid, np.abs(ts), np.inf), axis=1)
+            profiles = np.where(valid, profiles - profiles[np.arange(len(ref)), anchor, None], 0.)
+            mask_distances = np.where(valid, np.inf, np.abs(ts)).min(axis=1)
+        smooth = gaussian_filter1d(profiles, sigma, axis=1, mode="nearest") if sigma > 0 else profiles
+        if valid is not None and sigma > 0:
+            weight = gaussian_filter1d(valid.astype(float), sigma, axis=1, mode="nearest")
+            np.divide(smooth, weight, out=smooth, where=weight > 0)
+        grad = np.gradient(smooth, axis=1)
+        mag = np.abs(grad)
+        tol = 8 * np.finfo(float).eps * np.abs(smooth).max(axis=1)
+        # 平坦な頂部は右端から辿って中央を測る。 / Trace each flat top from its right end and use its midpoint.
+        top = mag[:, 1:-1]
+        rows, ends = np.nonzero((top >= mag[:, :-2] - tol[:, None])
+                                & (top > mag[:, 2:] + tol[:, None]) & (top >= 1e-12))
+        ends += 1
+        starts = ends.copy()
+        while len(starts):
+            tied = (starts > 0) & (np.abs(grad[rows, np.maximum(0, starts - 1)] - grad[rows, ends]) <= tol[rows])
+            if not tied.any():
+                break
+            starts[tied] -= 1
+        offsets = np.where(starts == ends,
+                           ts[ends] + _peak_offset(mag[rows, ends - 1], mag[rows, ends], mag[rows, ends + 1]),
+                           (ts[starts] + ts[ends]) / 2)
+        keep = ((starts > 0) & (mag[rows, starts] > mag[rows, starts - 1] + tol[rows])
+                & (np.abs(offsets) <= half))
+        if limits is not None:
+            keep &= (starts > limits[0][rows]) & (ends < limits[1][rows])
+        rows, starts, ends, offsets = rows[keep], starts[keep], ends[keep], offsets[keep]
+        lo, hi = _edge_lobes(smooth, grad, mag, rows, ends, limits)
+        amps = np.where(hi > lo, smooth[rows, hi] - smooth[rows, lo], grad[rows, ends])
+        touches_mask = np.zeros(len(rows), dtype=bool)
+        if valid is not None:
+            # 頂部・肩・振幅の標本と平滑化の支持域がすべて有効である必要がある。
+            # Require valid samples for the peak, its shoulders, contrast, and their Gaussian support.
+            radius = pad - 2
+            left = np.maximum(0, np.minimum(lo, starts - 2) - radius)
+            right = np.minimum(len(ts) - 1, np.maximum(hi, ends + 2) + radius)
+            invalid = np.pad(np.cumsum(~valid, axis=1), ((0, 0), (1, 0)))
+            touches_mask = invalid[rows, right + 1] != invalid[rows, left]
         points = ref[rows] + offsets[:, None] * nrm[rows]
-        candidates = np.column_stack([points, amps, offsets])
+        candidates = np.column_stack([points, amps, offsets, touches_mask])
         bounds = np.r_[0, np.cumsum(np.bincount(rows, minlength=len(ref)))]
-        for lo, hi in zip(bounds[:-1], bounds[1:]):
-            yield candidates[lo:hi]
+        for lo, hi, mask_distance in zip(bounds[:-1], bounds[1:], mask_distances):
+            yield candidates[lo:hi], mask_distance
 
 
 def _mask_hit(mask, point):
@@ -565,21 +647,26 @@ def _mask_hit(mask, point):
     return 0 <= row < mask.shape[0] and 0 <= col < mask.shape[1] and mask[int(row), int(col)]
 
 
-def _pick_candidate(edges, threshold, transition, select, mask, drop):
+def _pick_candidate(edges, threshold, transition, select, mask, mask_distance, drop):
     """条件を通った候補を比較する。 / Rank candidates that pass the filters."""
     eligible = []
+    masked_offsets = [mask_distance]
     for edge in edges:
         amp = edge[2]
-        if _mask_hit(mask, edge[:2]):
+        above_threshold = np.isfinite(amp) and abs(amp) >= threshold and amp != 0.0
+        wrong_transition = (transition == "positive" and amp < 0) or (transition == "negative" and amp > 0)
+        if edge[4] or _mask_hit(mask, edge[:2]):
             drop("excluded_mask", edge)
-        elif not np.isfinite(amp) or abs(amp) < threshold or (select is not None and amp == 0.0):
+            if above_threshold and not wrong_transition:
+                masked_offsets.append(abs(edge[3]))
+        elif not above_threshold:
             drop("below_threshold", edge)
-        elif (transition == "positive" and amp < 0) or (transition == "negative" and amp > 0):
+        elif wrong_transition:
             drop("wrong_transition", edge)
         else:
             eligible.append(edge)
     if not eligible:
-        return None
+        return None, None, None
     if select == "last":
         chosen = len(eligible) - 1
     elif select == "strongest":
@@ -588,10 +675,33 @@ def _pick_candidate(edges, threshold, transition, select, mask, drop):
         chosen = min(range(len(eligible)), key=lambda i: abs(eligible[i][3]))
     else:
         chosen = 0
+    # マスクに隠れた手前の縁を飛び越えない。 / A mask can hide a closer rim.
+    blocked = select == "nearest" and min(masked_offsets, default=np.inf) < abs(eligible[chosen][3])
     for i, edge in enumerate(eligible):
         if i != chosen:
             drop("not_selected", edge)
-    return eligible[chosen]
+        elif blocked:
+            drop("masked_nearer_edge", edge)
+    picked = None if blocked else eligible[chosen]
+    if len(eligible) == 1:
+        return picked, None, None
+    offsets = np.array([edge[3] for edge in eligible])
+    strength = np.abs([edge[2] for edge in eligible])
+    separation = float(np.diff(offsets).min())
+    # 同程度は強い方の半分以上。採用点に近い代替候補を優先する。
+    # Similar means at least half the stronger contrast. Prefer the closest rival to the pick.
+    comparable = np.minimum(strength, strength[chosen]) >= 0.5 * np.maximum(strength, strength[chosen])
+    comparable[chosen] = False
+    distance = None
+    if comparable.any():
+        distance = float(np.abs(offsets[comparable] - offsets[chosen]).min())
+    else:
+        order = np.argsort(-strength, kind="stable")
+        pairs = strength[order[1:]] >= 0.5 * strength[order[:-1]]
+        if pairs.any():
+            rank = np.flatnonzero(pairs)[0]
+            distance = float(abs(offsets[order[rank]] - offsets[order[rank + 1]]))
+    return picked, distance, separation
 
 
 def _fit_distances(t, pts, fit):
@@ -610,7 +720,7 @@ def _fit_distances(t, pts, fit):
                                        fit["l1"], fit["l2"]))
 
 
-def _selected_model_objects(model, angle_range):
+def _selected_model_objects(model):
     """モデルの形状と標本数を検証。 / Validate model geometry and probe counts."""
     if not isinstance(model, dict) or not isinstance(model.get("objects"), list):
         raise ValueError("model must be a metrology model with an objects list")
@@ -618,8 +728,6 @@ def _selected_model_objects(model, angle_range):
         kind = obj.get("type") if isinstance(obj, dict) else None
         if not isinstance(kind, str) or kind not in _SAMPLERS:
             raise ValueError(f"model object {i} has an unknown type: {kind!r}")
-        if angle_range is not None and kind not in ("circle", "ellipse"):
-            raise ValueError(f"angle_range requires circle or ellipse objects, got {kind!r} at index {i}")
         n = obj.get("n")
         if isinstance(n, bool) or not isinstance(n, Integral) or n <= 0:
             raise ValueError(f"model object {i} n must be a positive integer")
@@ -629,7 +737,7 @@ def _selected_model_objects(model, angle_range):
             raise ValueError(f"model object {i} must have {size} finite real parameters")
         if (kind == "circle" and p[2] <= 0) or (kind in ("ellipse", "rect") and np.any(p[3:] <= 0)):
             raise ValueError(f"model object {i} must have positive radii or half-lengths")
-        yield kind, tuple(obj["p"]), n
+        yield kind, tuple(float(value) for value in p), int(n)
 
 
 def _selection_scalar(value, name, *, positive=False):
@@ -647,7 +755,7 @@ def _selection_scalar(value, name, *, positive=False):
 
 
 def apply_metrology_model_select(model, image, measure_length=6.0, sigma=1.0, threshold=0.05, *,
-                                 transition="all", select=None, angle_range=None, exclude_mask=None,
+                                 transition="all", select="nearest", angle_range=None, exclude_mask=None,
                                  outlier_tolerance=None) -> list:
     """極性・位置・可視範囲で計測エッジを選び、採否の根拠を返す。
 
@@ -662,33 +770,78 @@ def apply_metrology_model_select(model, image, measure_length=6.0, sigma=1.0, th
       Positive means dark to light along the outward normal, or along
       ``(-Δcol, Δrow)`` for a line in (row, col) order. Reversing endpoints flips polarity.
     - ``select``: ``first`` / ``last`` は法線上の順、``strongest`` は絶対振幅、
-      ``nearest`` は参照点からの絶対距離。同点は先頭。``None`` は従来法を使い、
-      極性またはマスク指定時は ``strongest`` を使う。
+      ``nearest``（既定、``None`` も同じ）は参照点からの絶対距離。同点は先頭。
       First/last order runs from negative to positive normal offset. Strongest uses
       absolute amplitude and nearest uses absolute offset. Ties go to the first.
-      With None use the legacy peak, or strongest when polarity or a mask is specified.
-    - ``angle_range``: 円・楕円のみ。 (開始角, 正の角度幅) [rad]。全周まで指定可能。
-      Circle/ellipse only, (start, positive extent up to 2π) in radians.
+      The default is nearest, and None also selects nearest.
+    - ``angle_range``: (開始角, 正の角度幅) [rad]。全周まで指定可能。各円・楕円に適用。
+      A (start, positive extent up to 2π) pair in radians, applied to each circle and ellipse.
+      Lines and rectangles in the same model use their full probe sets. A nonempty model
+      with no circle or ellipse cannot use this option.
+      同じモデルの直線と矩形では全測定線を使う。非空モデルに円も楕円もなければ指定不可。
       Start inclusive, end exclusive, wraps across zero. Angles follow the
       circle from +col towards +row, or the ellipse's local parametric angle from +ra towards +rb.
-    - ``exclude_mask``: 画像と同じ形の真偽値配列。True の参照点・候補を除外。
+    - ``exclude_mask``: 画像と同じ形の真偽値配列。True の参照点と候補を除外。
+      有効標本のみで平滑化を正規化し、補間・平滑化・勾配・振幅の支持域がマスクに触れる候補を捨てる。
       Image-shaped boolean mask. True excludes a probe by its reference pixel
       or an edge by its candidate pixel (nearest pixel, halves rounded up).
+      Smoothing is normalized over valid samples. Reject candidates whose bilinear,
+      smoothing, gradient, or amplitude support touches the mask.
+      Nearest skips a probe if a masked sample or a masked peak that passes the contrast
+      and polarity filters is closer than the selected edge.
+      採用候補より近い位置に無効標本、または振幅・極性条件を満たすマスク上のピークがあれば
+      nearest はその測定線を捨てる。
     - ``outlier_tolerance``: 正の許容距離 [px]、省略時は除外なし。
       Positive pixel distance to the first fit. Drop points beyond it and refit once.
       Uses radial distance for an ellipse, perpendicular distance to the line,
       and distance to the circle or finite rectangle outline. A biased first fit
       can reject real edges. A rectangle needs points on all sides after clipping.
 
-    戻り値は通常の結果に ``used_sample_indices`` と ``dropped_points`` を加えたリスト。
-    Each result has the usual ``edge_points`` and signed ``amplitudes`` passed to the fit,
-    plus their ``used_sample_indices`` and ``dropped_points`` records. Each record has
+    各結果の ``params`` はフィット形状。座標・半径・半軸長・半辺長は px。
+    In each result, ``params`` describes the fitted geometry. Coordinates, radii, semiaxes
+    and half-side lengths are in px.
+
+    - Line / 直線: ``row1,col1,row2,col2,angle_deg``。端点は採用点の射影範囲、角度は度。
+      Endpoints are the extreme projections of the accepted points and angle_deg is in degrees.
+      ``visible_span_px`` (result field / 結果のフィールド) is their separation, or None on failure.
+      It describes visible coverage and can be shorter than the part. 隠れた端は復元しない。
+    - Circle / 円: ``row,col,radius``。中心と半径。 Centre and radius.
+    - Ellipse / 楕円: ``row,col,phi,ra,rb``。中心、長軸の向き、半軸長 (ra >= rb)。
+      Centre, major-axis orientation and semiaxes (ra >= rb).
+    - Rectangle / 矩形: ``row,col,phi,l1,l2``。中心、長辺の向き、半辺長 (l1 >= l2)。
+      Centre, long-side orientation and half-side lengths (l1 >= l2). Each side needs support.
+
+    角度は +col から +row へ増加し、phi は rad。rms はフィット残差 [px]。
+    Angles increase from +col towards +row, with phi in rad. RMS is the fit residual in px.
+    ``edge_points`` and ``centroid`` are in (row, col) px. ``amplitudes`` are signed and
+    ``score`` is their mean absolute value, both in raw grey levels.
+    採用点と重心は (行, 列) [px]、振幅と平均絶対振幅 score は生のグレー値。
+
+    ``used_sample_indices`` は採用点の標本番号、``dropped_points`` は棄却記録。
+    ``used_sample_indices`` indexes the accepted probes. Each ``dropped_points`` record has
     ``sample_index``, ``reference``, ``point``, ``amplitude`` and ``reason``. An unmeasured
     probe has None for point and amplitude. Reasons are ``outside_angle_range``,
-    ``excluded_mask``, ``no_edge``, ``below_threshold``, ``wrong_transition``,
+    ``excluded_mask``, ``masked_nearer_edge``, ``no_edge``, ``below_threshold``, ``wrong_transition``,
     ``not_selected`` and ``outlier`` (includes ``residual`` in px).
-    Legacy peak selection only reports the peak it found or its absence. The mask
-    gates positions. Smoothing can still see masked pixels, and nearby edges can merge.
+
+    ``ambiguity_share`` は走査した測定線のうち、閾値・極性を満たし振幅が同程度の候補対がある割合。
+    ``second_candidate_distance_px`` はその間隔の中央値 [px]。該当なしは None。
+    ``ambiguity_share`` is the fraction of scanned probes with a pair of eligible candidates
+    whose weaker contrast is at least half the stronger one. A probe rejected by angle or
+    reference mask is outside the denominator. An empty scan has share zero.
+    ``second_candidate_distance_px`` is the median separation in px, or None. It uses the
+    closest similar rival to the selected edge when present, otherwise the strongest similar pair.
+    A small RMS measures agreement with the chosen edge and can occur on the wrong rim.
+    RMS が小さくても別の縁を選んでいる場合がある。
+
+    エッジ間隔が平滑化 sigma の約4倍未満では、ピークがずれたり融合したりする。
+    Edges closer than about four times the smoothing sigma can bias or merge peaks.
+    ``edge_resolution`` reports sigma_px, caution_below_sigma_ratio, and the closest resolved
+    candidate gap in px (closest_candidate_gap_px, or None). A merged edge can hide a rival.
+    Optical blur, sampling and contrast also affect resolution, including at sigma=0.
+    分離できない候補は報告できず、sigma=0 でも光学ぼけ・標本間隔・コントラストの影響を受ける。
+    Very large local intensity ranges can exceed float64 contrast precision after integer centring.
+    整数の局所オフセットを除去しても、局所ダイナミックレンジが大きい場合は float64 の精度に制約される。
     不正入力は ValueError、フィット失敗は params=None と error。
     Invalid inputs raise ValueError. Fit failures return params=None, rms=inf and error.
     If the first fit fails, no residual clipping is attempted.
@@ -705,11 +858,16 @@ def apply_metrology_model_select(model, image, measure_length=6.0, sigma=1.0, th
         raise ValueError("transition must be 'all', 'positive' or 'negative'")
     if select is not None and (not isinstance(select, str) or select not in ("first", "last", "strongest", "nearest")):
         raise ValueError("select must be None, 'first', 'last', 'strongest' or 'nearest'")
+    if select is None:
+        select = "nearest"
     if angle_range is not None:
         if not isinstance(angle_range, (tuple, list, np.ndarray)) or np.shape(angle_range) != (2,):
             raise ValueError("angle_range must be a (start, extent) pair in radians")
         start = _selection_scalar(angle_range[0], "angle_range start")
         extent = _selection_scalar(angle_range[1], "angle_range extent", positive=True)
+        raw_extent = angle_range[1]
+        if isinstance(raw_extent, np.floating) and raw_extent == type(raw_extent)(2 * np.pi):
+            extent = 2 * np.pi
         if extent > 2 * np.pi:
             raise ValueError("angle_range extent must be at most 2*pi")
         angle_range = (start % (2 * np.pi), extent)
@@ -718,16 +876,19 @@ def apply_metrology_model_select(model, image, measure_length=6.0, sigma=1.0, th
     img = np.asarray(image)
     if img.ndim != 2 or not img.size or img.dtype.kind not in "biuf":
         raise ValueError("image must be a nonempty real 2-D array")
-    img = img.astype(np.float64, copy=False)
+    if img.dtype.kind not in "iu" or img.dtype.itemsize < 8:
+        img = img.astype(np.float64, copy=False)
     if not np.isfinite(img).all():
         raise ValueError("image must contain only finite values")
     if exclude_mask is not None:
         exclude_mask = np.asarray(exclude_mask)
         if exclude_mask.shape != img.shape or exclude_mask.dtype != bool:
             raise ValueError("exclude_mask must be a boolean array with the image shape")
-    if select is None and (transition != "all" or exclude_mask is not None):
-        select = "strongest"
-    objects = list(_selected_model_objects(model, angle_range))
+        if not exclude_mask.any():
+            exclude_mask = None
+    objects = list(_selected_model_objects(model))
+    if angle_range is not None and objects and not any(t in ("circle", "ellipse") for t, _, _ in objects):
+        raise ValueError("angle_range requires at least one circle or ellipse in the model")
     return [_select_object(t, p, n, img, half, sigma, threshold, transition, select,
                            angle_range, exclude_mask, outlier_tolerance) for t, p, n in objects]
 
@@ -745,11 +906,14 @@ def _select_object(t, p, n, img, half, sigma, threshold, transition, select, ang
                         "point": None if edge is None else tuple(edge[:2]),
                         "amplitude": None if edge is None else float(edge[2]), "reason": why, **extra})
 
-    if angle_range is not None:
+    if angle_range is not None and t in ("circle", "ellipse"):
         start, extent = angle_range
         if extent < 2 * np.pi:
             angles = np.linspace(0., 2 * np.pi, n, endpoint=False)
-            eligible = (angles - start) % (2 * np.pi) < extent
+            offsets = (angles - start) % (2 * np.pi)
+            roundoff = min(4 * np.spacing(2 * np.pi), extent / 4)
+            offsets = np.where(2 * np.pi - offsets <= roundoff, 0., offsets)
+            eligible = offsets < extent - roundoff
             for i in np.flatnonzero(~eligible):
                 drop(i, "outside_angle_range")
     if mask is not None:
@@ -758,18 +922,19 @@ def _select_object(t, p, n, img, half, sigma, threshold, transition, select, ang
                 eligible[i] = False
                 drop(i, "excluded_mask")
 
-    if select is None:
-        found = _measure_edges(img, ref[eligible], nrm[eligible], half, sigma, threshold)
-        edges_per_probe = (edge[None, :] if np.isfinite(edge[2]) else () for edge in found)
-    else:
-        edges_per_probe = _candidate_edges(img, ref[eligible], nrm[eligible], half, sigma)
+    edges_per_probe = _candidate_edges(img, ref[eligible], nrm[eligible], half, sigma, mask)
     used, found = [], []
-    for i, edges in zip(np.flatnonzero(eligible), edges_per_probe):
+    rivals, separations = [], []
+    for i, (edges, mask_distance) in zip(np.flatnonzero(eligible), edges_per_probe):
         if not len(edges):
             drop(i, "no_edge")
             continue
-        edge = _pick_candidate(edges, threshold, transition, select, mask,
-                               lambda why, candidate: drop(i, why, candidate))
+        edge, rival, separation = _pick_candidate(edges, threshold, transition, select, mask, mask_distance,
+                                                  lambda why, candidate: drop(i, why, candidate))
+        if rival is not None:
+            rivals.append(rival)
+        if separation is not None:
+            separations.append(separation)
         if edge is not None:
             used.append(i)
             found.append(edge[:3])
@@ -796,6 +961,13 @@ def _select_object(t, p, n, img, half, sigma, threshold, transition, select, ang
         params, rms, error = None, float("inf"), str(exc)
     result = _result(t, pts, amps)
     result.update(params=params, rms=rms, used_sample_indices=used, dropped_points=dropped)
+    result["ambiguity_share"] = len(rivals) / max(1, np.count_nonzero(eligible))
+    result["second_candidate_distance_px"] = float(np.median(rivals)) if rivals else None
+    result["edge_resolution"] = {"sigma_px": sigma, "caution_below_sigma_ratio": 4.0,
+                                 "closest_candidate_gap_px": min(separations, default=None)}
+    if t == "line":
+        result["visible_span_px"] = None if params is None else float(
+            np.hypot(params["row2"] - params["row1"], params["col2"] - params["col1"]))
     if error is not None:
         result["error"] = error
     return result

@@ -156,7 +156,8 @@ def test_mask_and_polarity_filter_before_ranking(two_edges):
     mask = row == 27
     masked = SELECT(model, image, 7, 0, exclude_mask=mask)[0]
     np.testing.assert_allclose(masked["edge_points"][:, 0], 32.5)
-    assert all(p["reason"] == "excluded_mask" and p["point"][0] == 26.5 for p in masked["dropped_points"])
+    assert {p["reason"] for p in masked["dropped_points"]} == {"excluded_mask"}
+    assert {p["sample_index"] for p in masked["dropped_points"]} == set(range(9))
     reverse_rival = image - 1.8 * (row < 27)
     dark_to_light = SELECT(model, reverse_rival, 7, 0, transition="positive")[0]
     np.testing.assert_allclose(dark_to_light["edge_points"][:, 0], 32.5)
@@ -176,19 +177,15 @@ def test_angle_wrap_uses_half_open_range():
 
 
 @pytest.mark.parametrize("kind", ["circle", "ellipse", "line", "rect"])
-def test_default_preserves_legacy_result_bits(kind):
+def test_default_and_none_match_explicit_nearest(kind):
     model, image, _, _ = _scene(kind)
-    before = mt.apply_metrology_model(model, image)[0]
-    after = SELECT(model, image)[0]
-    for key in ("edge_points", "amplitudes", "centroid"):
-        assert before[key].shape == after[key].shape
-        assert before[key].tobytes() == after[key].tobytes()
-    for key in ("score", "rms"):
-        assert float(before[key]).hex() == float(after[key]).hex()
-    assert before["type"] == after["type"] == kind
-    assert before["params"] is not None
-    assert {k: float(v).hex() for k, v in before["params"].items()} == {
-        k: float(v).hex() for k, v in after["params"].items()}
+    nearest, = SELECT(model, image, select="nearest")
+    assert nearest["params"] is not None
+    for options in ({}, {"select": None}):
+        actual, = SELECT(model, image, **options)
+        np.testing.assert_array_equal(actual["edge_points"], nearest["edge_points"])
+        np.testing.assert_array_equal(actual["amplitudes"], nearest["amplitudes"])
+        assert actual["params"] == nearest["params"]
 
 
 @pytest.mark.parametrize("bad, good, message", [
@@ -196,11 +193,13 @@ def test_default_preserves_legacy_result_bits(kind):
     ({"transition": []}, {"transition": "positive"}, "transition"),
     ({"measure_length": 0}, {"measure_length": 7}, "measure_length"),
     ({"sigma": -1}, {"sigma": 0}, "sigma"),
+    ({"sigma": np.nan}, {"sigma": 0}, "sigma"),
     ({"sigma": np.complex128(0.5 + 1j)}, {"sigma": 0.5}, "sigma"),
     ({"threshold": np.nan}, {"threshold": 0}, "threshold"),
     ({"threshold": np.bool_(True)}, {"threshold": 0.5}, "threshold"),
     ({"outlier_tolerance": 0}, {"outlier_tolerance": 0.5}, "outlier_tolerance"),
     ({"exclude_mask": np.zeros((64, 64))}, {"exclude_mask": np.zeros((64, 64), bool)}, "exclude_mask"),
+    ({"exclude_mask": np.zeros((64, 64), dtype=np.uint8)}, {}, "exclude_mask"),
     ({"exclude_mask": np.zeros((3, 3), bool)}, {"exclude_mask": np.zeros((64, 64), bool)}, "exclude_mask"),
     ({"angle_range": (0, np.pi)}, {}, "angle_range"),
     ({"angle_range": (0,)}, {}, "angle_range"),
