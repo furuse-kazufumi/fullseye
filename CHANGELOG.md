@@ -7,6 +7,10 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## Unreleased
 
+### Stereo confidence
+
+- `disparity_confidence` returns zero when a winning block uses missing samples. Pass a Census or SGM result as `disparity=` to give it zero confidence where the block match disagrees in either direction.
+
 ### CPU performance
 
 - `median` keeps `uint8` samples through rank selection in CPU calls that accept integer input. Single-thread CPU time fell from 125 to 9 ms at 640×480 and from 2,172 to 188 ms at 2448×2048 for the default window and border.

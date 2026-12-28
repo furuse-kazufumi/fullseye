@@ -70,3 +70,30 @@ these as an in-house library, never a commercial product name.
 - These are `fullseye` **facade modules**, not evolvable REGISTRY operators — they do
   not participate in the pipeline-evolution engine (by design; they are measurement
   code, not single image→image ops).
+
+## Checking stereo matches near gaps
+
+Census compares each pixel with its neighbours. A missing sample can change those
+comparisons for nearby pixels in the same window. SGM also uses nearby matches
+to prefer smooth disparities. A visible pixel beside a gap can therefore receive
+the wrong disparity. Mark known bad samples, such as clipped sensor pixels, as
+`NaN` in a floating-point copy of the affected image. Finite intensity values
+are used as supplied.
+
+Pass the disparity map you plan to use to `disparity_confidence` so the score applies
+to that map. Use the same search limit as the matcher.
+
+```python
+raw = fs.disparity_sgm(left, right, max_disp=max_disp)
+confidence = fs.disparity_confidence(left, right, max_disp=max_disp, disparity=raw)
+usable = np.where(confidence > 0, raw, np.nan)
+```
+
+The confidence score uses block matching. Winning blocks with missing samples
+score zero. With `disparity=`, the function also matches from right to left and
+requires both block matches to agree with the supplied disparity rounded to a
+whole pixel. A greater disparity from right to left can indicate that a closer
+surface hides the point. The check can discard correct matches where a block
+spans two surfaces or the views have different exposure. Repeated patterns
+can produce a wrong match in both directions. A positive score gives no measure
+of subpixel accuracy. The extra match adds work when `disparity=` is supplied.
