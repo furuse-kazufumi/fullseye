@@ -969,6 +969,8 @@ class Insets:
         if self.small_picture is None:
             return None
         pixels = self.small_picture()
+        if pixels is None:
+            return None
         key = hash(pixels.tobytes())
         if self._seen_busy[0] != key:
             self._seen_busy = key, busy(pixels)
