@@ -261,12 +261,12 @@ def test_names_to_save_stay_usable(store, root, asked, name):
 
 
 @pytest.mark.skipif(not WINDOWS, reason="shares and drive letters are a Windows feature")
-@pytest.mark.parametrize("name", ["写真 1.png", "sub dir/p.png", "Z:/data/写真 1.png", "z:\\data\\sub dir\\..\\写真 1.png",
+@pytest.mark.parametrize("name", ["写真 1.png", "sub dir/p.png", "Z:/pics/写真 1.png", "z:\\pics\\sub dir\\..\\写真 1.png",
                                   r"\\stand-in\share\data\写真 1.png", "//stand-in/share/data/sub dir/p.png"])
 def test_an_open_folder_on_a_share_is_usable(cat, store, root, monkeypatch, name):
     """The share is a stand-in: every call is led to a local folder / 共有は身代わりで、全部の呼び出しを手元に向ける。"""
     here, there = store.roots[0], r"\\stand-in\share\data"
-    store.roots, store._spelled = [there], [("Z:\\data", there)]
+    store.roots, store._spelled = [there], [("Z:\\pics", there)]
     astray = []
     for module, call in ((os, "stat"), (os, "lstat"), (os, "open"), (os, "scandir"), (builtins, "open"), (os.path, "realpath"),
                          (os.path, "isfile"), (os.path, "isdir")):
