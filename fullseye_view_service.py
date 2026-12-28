@@ -1535,7 +1535,7 @@ def serve(endpoint):
                 row.setAlignment(plate.rule, Qt.AlignmentFlag.AlignCenter)
             for button in plate.findChildren(QtWidgets.QToolButton):
                 action, Style = button.defaultAction(), Qt.ToolButtonStyle
-                switch = action.isCheckable() and action.actionGroup() is None         # ON or OFF at the drawing
+                switch = action.isCheckable() and action.actionGroup() is None and not action.property("once")         # ON or OFF at the drawing
                 words = switch or bool(action.property("words")) and not down
                 button.setToolButtonStyle(Style.ToolButtonIconOnly if not words else Style.ToolButtonTextUnderIcon if down else Style.ToolButtonTextBesideIcon)
                 if down:

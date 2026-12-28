@@ -1347,6 +1347,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             a = self.actions_by_name
             for name in ("mark_area", "mark_line"):
                 a[name].setCheckable(True)
+                a[name].setProperty("once", True)                # for one drag: a tool, not a switch that says ON or OFF
             return [a["fit"], a["actual_size"], a["zoom_in"], a["zoom_out"], *[a["mark_area"]] * (self.detail is None), *[a["mark_line"]] * (self.lined and self.detail is None), a["copy"], a["save"]]
 
         lined = False                                            # a chart belongs to this picture: a line in it is its profile
