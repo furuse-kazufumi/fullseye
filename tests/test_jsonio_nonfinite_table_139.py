@@ -1,0 +1,43 @@
+# Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
+"""A result table with NaN / inf can be saved and read back (it was refused up to 1.3.8)."""
+import json
+import math
+
+import numpy as np
+import pytest
+
+import fullseye
+
+
+def test_nan_and_inf_come_back(tmp_path):
+    table = {"sd": math.nan, "limits": [1.5, -math.inf], "dev": np.array([[0.1, np.nan], [np.inf, 2.0]]), "n": 3,
+             "f32": np.float32("nan"), "ok": True, "none": None}
+    path = str(tmp_path / "t.json")
+    fullseye.save_json(table, "table", path)
+    back = fullseye.load_json(path)
+    back = back[0] if isinstance(back, tuple) else back
+    assert math.isnan(back["sd"]) and math.isnan(back["f32"])
+    assert back["limits"] == [1.5, -math.inf] and back["n"] == 3 and back["ok"] is True and back["none"] is None
+    assert np.array_equal(np.array(back["dev"]), table["dev"], equal_nan=True)
+    with open(path, encoding="utf-8") as f:                          # strict JSON: no bare NaN token
+        json.load(f, parse_constant=lambda c: pytest.fail(c))
+
+
+def test_a_finite_table_is_unchanged_and_an_old_reader_refuses_the_tag():
+    env = fullseye.to_jsonable({"a": 1.0, "$nonfinite": "nan"}, "table")
+    assert env["version"] == 1 and "nonfinite" not in env
+    assert fullseye.from_jsonable(env)[0] == {"a": 1.0, "$nonfinite": "nan"}
+    assert fullseye.to_jsonable({"a": math.nan}, "table")["version"] == 2
+
+
+@pytest.mark.parametrize("payload", [{"$nonfinite": "NaN"}, {"$nonfinite": 1}, {"$nonfinite": "nan", "b": 1}, {"$nonfinite": ["nan"]}])
+def test_malformed_tags_are_refused(payload):
+    with pytest.raises(ValueError):
+        fullseye.from_jsonable({"fullseye_sort": "table", "version": 2, "payload": [payload]})
+
+
+def test_ambiguous_and_wrong_version_are_refused():
+    with pytest.raises(ValueError):
+        fullseye.to_jsonable({"$nonfinite": "nan", "b": math.nan}, "table")
+    with pytest.raises(ValueError):
+        fullseye.from_jsonable({"fullseye_sort": "scalar", "version": 2, "payload": {"value": 1.0}})

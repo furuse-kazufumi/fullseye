@@ -44,7 +44,8 @@ stokes           (4,) float                                   array
 feature, scalar  float                                        number
 contour          ``{"shape": (H, W), "cs": [(N_i, 2) ...]}``  shape + list of arrays
 table            JSON-native list / dict (arrays inside are   as is, arrays converted
-                 converted to lists)
+                 converted to lists; NaN / inf as
+                 ``{"$nonfinite": "nan"}``, version 2)
 ===============  ===========================================  ===================
 
 Not covered on purpose: ``match`` (the registry carries 3- and 4-element
@@ -66,6 +67,11 @@ __all__ = ["JSON_SORTS", "to_jsonable", "to_json", "from_jsonable", "from_json",
            "is_envelope", "as_value", "apply_json"]
 
 VERSION = 1
+#: a table holding NaN / inf only: a reader that does not know the tag refuses the envelope instead of
+#: handing the tag on as data. Every other envelope stays version 1, byte for byte.
+VERSION_NONFINITE_TABLE = 2
+_NONFINITE_KEY = "$nonfinite"
+_NONFINITE = {"nan": math.nan, "inf": math.inf, "-inf": -math.inf}
 
 #: sort -> (canonical family, expected ndim or None, trailing shape constraint)
 _ARRAY_SORTS = {
@@ -305,25 +311,45 @@ def _rle_decode(runs, shape):
     return out.reshape(h, w)
 
 
-def _jsonable_scalar_tree(v):
-    """Tables: turn numpy scalars / arrays inside a dict or list into JSON-native values."""
+def _jsonable_scalar_tree(v, found):
+    """Tables: turn numpy scalars / arrays inside a dict or list into JSON-native values.
+
+    JSON has no NaN / inf: each becomes ``{"$nonfinite": "nan" | "inf" | "-inf"}`` and is noted in the list
+    ``found``, as is a dict of the caller that already has that key (the two together would be ambiguous)."""
     if isinstance(v, dict):
-        return {str(k): _jsonable_scalar_tree(x) for k, x in v.items()}
+        if _NONFINITE_KEY in v:
+            found.append("key")
+        return {str(k): _jsonable_scalar_tree(x, found) for k, x in v.items()}
     if isinstance(v, (list, tuple)):
-        return [_jsonable_scalar_tree(x) for x in v]
+        return [_jsonable_scalar_tree(x, found) for x in v]
     if isinstance(v, np.ndarray):
-        return _jsonable_scalar_tree(v.tolist())
+        return _jsonable_scalar_tree(v.tolist(), found)
     if isinstance(v, (np.bool_,)):
         return bool(v)
     if isinstance(v, np.integer):
         return int(v)
     if isinstance(v, np.floating):
-        return _jsonable_scalar_tree(float(v))
+        return _jsonable_scalar_tree(float(v), found)
     if isinstance(v, float) and not math.isfinite(v):
-        raise ValueError("to_jsonable: table contains a non-finite float %r" % v)
+        found.append("value")
+        return {_NONFINITE_KEY: "nan" if math.isnan(v) else ("inf" if v > 0 else "-inf")}
     if isinstance(v, (str, int, float, bool)) or v is None:
         return v
     raise ValueError("table: cannot serialise a %s" % type(v).__name__)
+
+
+def _restore_nonfinite(v):
+    """Inverse of the ``$nonfinite`` tags; anything that is not exactly such a tag under that key is refused."""
+    if isinstance(v, dict):
+        if _NONFINITE_KEY in v:
+            tag = v[_NONFINITE_KEY]
+            if len(v) != 1 or not isinstance(tag, str) or tag not in _NONFINITE:
+                raise ValueError("from_jsonable: table has a malformed %s entry" % _NONFINITE_KEY)
+            return _NONFINITE[tag]
+        return {k: _restore_nonfinite(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [_restore_nonfinite(x) for x in v]
+    return v
 
 
 # --------------------------------------------------------------------------- #
@@ -379,7 +405,13 @@ def to_jsonable(value, sort, readable=False):
         env["payload"] = {"shape": list(shape), "cs": cs}
         return env
     if sort == "table":
-        env["payload"] = _jsonable_scalar_tree(value)
+        found = []
+        env["payload"] = _jsonable_scalar_tree(value, found)
+        if "value" in found:
+            if "key" in found:
+                raise ValueError("to_jsonable: a table with a key %r cannot also hold NaN or inf" % _NONFINITE_KEY)
+            env["version"] = VERSION_NONFINITE_TABLE
+            env["nonfinite"] = True
         return env
     raise ValueError("to_jsonable: unhandled sort %r" % sort)       # pragma: no cover
 
@@ -400,7 +432,9 @@ def from_jsonable(env, *, max_bytes=None, max_pixels=None):
     limits (the MCP server passes ``mcp_handle_max_bytes`` / ``mcp_stack_max_pixels``)."""
     if not isinstance(env, dict) or "fullseye_sort" not in env:
         raise ValueError("from_jsonable: not a fullseye envelope (no 'fullseye_sort')")
-    if type(env.get("version")) is not int or env.get("version") != VERSION:
+    tagged = (type(env.get("version")) is int and env.get("version") == VERSION_NONFINITE_TABLE
+              and env["fullseye_sort"] == "table")
+    if not tagged and (type(env.get("version")) is not int or env.get("version") != VERSION):
         raise ValueError("from_jsonable: envelope version %r, this reader knows %d"
                          % (env.get("version"), VERSION))
     sort = env["fullseye_sort"]
@@ -466,7 +500,7 @@ def from_jsonable(env, *, max_bytes=None, max_pixels=None):
                 raise ValueError("from_jsonable: each contour must be (N, 2), got %r" % (c.shape,))
         return {"shape": shape, "cs": cs}, sort
     if sort == "table":
-        return p, sort
+        return (_restore_nonfinite(p) if tagged else p), sort
     raise ValueError("from_jsonable: unhandled sort %r" % sort)     # pragma: no cover
 
 
