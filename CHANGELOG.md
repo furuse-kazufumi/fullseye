@@ -5,6 +5,28 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## Unreleased (1.3.10)
+
+- Stereo disparity and confidence exclude out-of-image matches. A selected correspondence at a nonfinite pixel gives an invalid disparity or zero confidence.
+- `read_barcode1d` enforces `min_agree` even when fewer lines were requested.
+- `surface_psd` includes the nonzero frequencies in the lowest radial bin on rectangular or anisotropically sampled surfaces.
+- `surface_filter` with both cutoffs crops the sum of the two kernel radii on each axis in the default `reject` mode.
+- Robust Gaussian and spline filters can recover an affine background across isolated defects when their weighted fits have enough support.
+- Gauge R&R and capability calculations use stable differences when measurement and specification values are close to a common datum.
+- `profile_deviation` and `profile_perturb` use the same translation-stable contour winding to determine which side is outward.
+- Point-cloud volume above a plane uses the normal components to bound rounding when classifying points on the plane.
+- `spec_margins` preserves large integer measurements and computes signed margins using the verdict's numeric conversions.
+- `decode_fringe` checks the mask shape before combining it with a modulation cutoff.
+- `register_fpfh` reports fitness for the returned pose. `compute_fpfh`, `fpfh`, and FPFH registration put the two representations of the same theta endpoint into the final bin.
+- `find_checkerboard_corners` removes the constant intensity pedestal before detecting saddle points.
+- `find_marks_and_pose` checks convex-hull corner assignments when the image extrema leave the grid incomplete.
+- `apply_metrology_model` uses samples beyond the window for the gradient and tests the fitted edge position against the requested search width.
+- `light_section_scan` and `light_section_height_map` retain the positions of dark frames in the motion sequence and height grid.
+- Fixed-intrinsics stereo LM retains the specified camera skew in projection, the fitted pose, and the returned matrices.
+- `bundle_adjust` and `find_marks_and_pose` fit scenes with distant datums in local coordinates and return results in the supplied coordinates.
+- PPF models saved as JSON tables can be reused by `surface_match`, `ppf_pose_hypotheses`, and the two-stage `find_surface_pose`.
+- `obb` returns a segment with zero transverse half-widths for two points.
+
 ## 1.3.9 — 2026-12-30
 
 ### Changed defaults: grown surfaces (`surfacegrow`)
@@ -76,59 +98,12 @@ To keep a surface, save its arrays.
   `pool="global"` when a shared distribution suits the images.
 
 ### Changed defaults: taught shapes, calibration tables and matching
-## Unreleased (1.3.10)
-
-### Changed defaults
-
-- Stereo disparity and confidence exclude out-of-image matches. A selected correspondence at a nonfinite pixel gives an invalid disparity or zero confidence.
-- `read_barcode1d` enforces `min_agree` even when fewer lines were requested.
-- `surface_psd` includes the nonzero frequencies in the lowest radial bin on rectangular or anisotropically sampled surfaces.
-- `surface_filter` with both cutoffs crops the sum of the two kernel radii on each axis in the default `reject` mode.
-- Robust Gaussian and spline filters can recover an affine background across isolated defects when their weighted fits have enough support.
-- Gauge R&R and capability calculations use stable differences when measurement and specification values are close to a common datum.
-
-### Fixes
-
-- `profile_deviation` and `profile_perturb` use the same translation-stable contour winding to determine which side is outward.
-- Point-cloud volume above a plane uses the normal components to bound rounding when classifying points on the plane.
-- `spec_margins` preserves large integer measurements and computes signed margins using the verdict's numeric conversions.
-- `decode_fringe` checks the mask shape before combining it with a modulation cutoff.
-- `register_fpfh` reports fitness for the returned pose. `compute_fpfh`, `fpfh`, and FPFH registration put the two representations of the same theta endpoint into the final bin.
-- `find_checkerboard_corners` removes the constant intensity pedestal before detecting saddle points.
-- `find_marks_and_pose` checks convex-hull corner assignments when the image extrema leave the grid incomplete.
-- `apply_metrology_model` uses samples beyond the window for the gradient and tests the fitted edge position against the requested search width.
-- `light_section_scan` and `light_section_height_map` retain the positions of dark frames in the motion sequence and height grid.
-
-### Fixes
-
-- Fixed-intrinsics stereo LM retains the specified camera skew in projection, the fitted pose, and the returned matrices.
-- `bundle_adjust` and `find_marks_and_pose` fit scenes with distant datums in local coordinates and return results in the supplied coordinates.
-- PPF models saved as JSON tables can be reused by `surface_match`, `ppf_pose_hypotheses`, and the two-stage `find_surface_pose`.
-- `obb` returns a segment with zero transverse half-widths for two points.
-
-## Unreleased (1.3.9)
-
-### Changed defaults
 
 - Shape search reports the transformed reference point after `set_shape_model_origin`. The result can have fractional row and column coordinates.
 - Point projection and plane back-projection apply nonzero `skew` from calibration tables, including tables restored from JSON.
 - NCC models store source `dtype` as a string accepted by `numpy.dtype`, including its byte order.
 
 ### Changed defaults: measuring edges, contours, fits and partial matching
-### Fixes
-
-- Point-to-plane ICP and its gated variant fit distant clouds in local coordinates and return the transform in the original frames.
-
-- `solve_pnp` normalizes distant object coordinates before initialization and refinement and maps the pose back to the requested origin.
-
-- Monocular and stereo LM calibration fit boards with distant coordinate origins and return the board poses in the supplied frame.
-
-- Frame layout conversion, pose trees, lookup, and hand-eye calibration accept pose and covariance arrays restored from JSON tables.
-
-- Shape matching, model inspection, and deformable matching can reuse model tables restored from JSON.
-
-- NCC searches can reuse model tables restored from JSON, preserving scores and candidate order.
-### Changed results with default settings
 
 - Partial NCC rechecks faint windows using locally centered samples. Scores and locations can change in `ncc_map_partial`, `ncc_locate_ex`, and `shape_locate_fine`.
 - XLD length and shape measurements handle integer coordinates. Polygon area and centroid calculations use a local origin when input coordinates would lose precision.
