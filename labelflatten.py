@@ -81,17 +81,17 @@ def _frame(A, d):
     return d, e1, e2
 
 
-def _run(d, P):
-    """The way a point at *P* moves in the photo (right, down) when it goes along *d*: away from the photo's middle a step
-    in depth moves it too, so the 3-D direction alone does not tell."""
-    return d[:2] - P[:2] / P[2] * d[2]
+def _run(d, P, k):
+    """The way a point at *P* moves in the photo (pixels right, down) when it goes along *d*: away from the photo's middle a step
+    in depth moves it too, and pixels need not be square, so the 3-D direction alone does not tell."""
+    return k[:2, :2] @ (d[:2] - P[:2] / P[2] * d[2])
 
 
-def _down(d, P, label_down=None):
+def _down(d, P, k, label_down=None):
     """*d* or its opposite, whichever runs the way of *label_down* (row, column) in the photo at the point *P*; without
     it, down or to the right. The change-over is then on the diagonal: for an upright and for a lying part a little noise
     does not turn the flat picture round."""
-    g = _run(d, P)
+    g = _run(d, P, k)
     w = (1.0, 1.0) if label_down is None else (label_down[1], label_down[0])
     return -d if g[0] * w[0] + g[1] * w[1] < 0 else d
 
@@ -105,9 +105,9 @@ def _label_down(v, op):
     return a / np.linalg.norm(a)
 
 
-def _way_note(d, P, label_down, op):
+def _way_note(d, P, k, label_down, op):
     """A note when it is not clear which end is up; refuses a *label_down* that runs across the axis."""
-    g = _run(d, P)
+    g = _run(d, P, k)
     g = g / max(float(np.linalg.norm(g)), 1e-300)
     if label_down is not None:
         if abs(g[0] * label_down[1] + g[1] * label_down[0]) < 0.17:
@@ -322,18 +322,18 @@ def _normals_left_out(q):
     return np.linalg.eigh(each.sum(0) - out)[1][:, :, 0]
 
 
-def _axis_from_rays(Q1, Q2, R, mids, label_down=None):
+def _axis_from_rays(Q1, Q2, R, mids, k, label_down=None):
     """The cylinder's axis from the unit rays of the two edges' points -> (axis point nearest the camera, direction)
     or None."""
-    return _axis_from_planes(_plane_normal(Q1), _plane_normal(Q2), R, mids, label_down)
+    return _axis_from_planes(_plane_normal(Q1), _plane_normal(Q2), R, mids, k, label_down)
 
 
-def _axis_from_planes(n1, n2, R, mids, label_down=None):
+def _axis_from_planes(n1, n2, R, mids, k, label_down=None):
     """:func:`_axis_from_rays` from the normals of the edges' planes."""
     d = np.cross(n1, n2)
     if np.linalg.norm(d) < 1e-6:
         return None
-    d = _down(d / np.linalg.norm(d), mids[0] + mids[1], label_down)
+    d = _down(d / np.linalg.norm(d), mids[0] + mids[1], k, label_down)
     best = None
     for s1 in (1.0, -1.0):
         for s2 in (1.0, -1.0):
@@ -490,7 +490,7 @@ def cylinder_from_edges(edge_lines, K, radius_mm, *, dist=None, label_down=None)
                          "part" % op)
     mids = [q.mean(0) for q in Q]
     label_down = _label_down(label_down, op)
-    sol = _axis_from_rays(Q[0], Q[1], R, mids, label_down)
+    sol = _axis_from_rays(Q[0], Q[1], R, mids, k, label_down)
     if sol is None:
         if np.linalg.norm(np.cross(_plane_normal(Q[0]), _plane_normal(Q[1]))) < 1e-6:
             raise ValueError("%s: the two edges back-project to the same plane" % op)
@@ -506,7 +506,7 @@ def cylinder_from_edges(edge_lines, K, radius_mm, *, dist=None, label_down=None)
                      % math.degrees(math.acos(min(along, 1.0))))
     notes.append("the radius given sets the scale: a radius off by 1 %% puts every length on the flat picture off by "
                  "1 %% (one view cannot tell the radius)" % ())
-    notes += _way_note(d, mids[0] + mids[1], label_down, op)
+    notes += _way_note(d, mids[0] + mids[1], k, label_down, op)
     # how well the edge points fix the flat positions: leave one point out at a time
     psd, focal = None, None
     n1_, n2_ = len(Q[0]), len(Q[1])
@@ -526,7 +526,7 @@ def cylinder_from_edges(edge_lines, K, radius_mm, *, dist=None, label_down=None)
             shifts = []
             for nj in _normals_left_out(Q[e]):
                 planes = [nj, full[1]] if e == 0 else [full[0], nj]
-                sj = _axis_from_planes(planes[0], planes[1], R, mids, label_down)
+                sj = _axis_from_planes(planes[0], planes[1], R, mids, k, label_down)
                 m_ = moved(sj, T) if sj is not None else None
                 if m_ is not None:
                     shifts.append(m_)
@@ -553,7 +553,7 @@ def cylinder_from_edges(edge_lines, K, radius_mm, *, dist=None, label_down=None)
     if n1_ >= 2 and n2_ >= 2:
         T2 = _flat_test_rays(Q, best, d, R)
         s0, c0 = _flat_coords(T2, best, d, R)
-        sol2 = _axis_from_rays(Q[0] @ M.T, Q[1] @ M.T, R, [m_ @ M.T for m_ in mids], label_down)
+        sol2 = _axis_from_rays(Q[0] @ M.T, Q[1] @ M.T, R, [m_ @ M.T for m_ in mids], k, label_down)
         if sol2 is not None:
             r2 = T2 @ M.T
             s1, c1 = _flat_coords(r2 / np.linalg.norm(r2, axis=1, keepdims=True), sol2[0], sol2[1], R)
@@ -1043,7 +1043,7 @@ def _oval_as_cone(C, a, R, rays, pct=1.0):
     return float(worst[0]), float(worst[1])
 
 
-def _rim_two_ways(rays, R, X, d, Q):
+def _rim_two_ways(rays, R, X, d, Q, k):
     """The rim's circle fitted both ways an ellipse can be a circle (tipped towards the camera or away), the likelier
     first -> list of (fit, turned) with fit from :func:`_fit_circle` and *turned* the sign that makes its normal run
     the way of *d* in the photo; and whether the order is sure.
@@ -1057,7 +1057,7 @@ def _rim_two_ways(rays, R, X, d, Q):
     if len(fits) == 2 and abs(fits[0][1] @ fits[1][1]) > 1 - 1e-6:
         fits = fits[:1]
     first = fits[0]
-    fits = [(f, 1.0 if _run(f[1], f[0]) @ _run(d, f[0]) >= 0 else -1.0) for f in fits]
+    fits = [(f, 1.0 if _run(f[1], f[0], k) @ _run(d, f[0], k) >= 0 else -1.0) for f in fits]
     if len(fits) == 1:
         return fits, True
 
@@ -1141,7 +1141,7 @@ def surface_from_edges(edge_lines, K, radius_mm, *, rim_points=None, dist=None, 
     dist = _dist(dist, op)
     rim_rays = _rays(_rim(rim_points, op), k, dist, op)
     Q, _, edge_px, corr = _edges(edge_lines, k, dist, op)
-    fits, sure = _rim_two_ways(rim_rays, R, cy["axis_point_mm"], cy["axis_dir_mm"], Q)
+    fits, sure = _rim_two_ways(rim_rays, R, cy["axis_point_mm"], cy["axis_dir_mm"], Q, k)
     (C, a, res, cov, at), turn = fits[0]
     rim = {"center_mm": C, "normal": turn * a, "rms_mm": float(np.sqrt(np.mean(res ** 2))), "n_points": len(rim_rays)}
     # how well the rim and the edges fit, in photo pixels: an oval rim fits worse than the edges' scatter explains
@@ -1296,8 +1296,8 @@ def cone_flatten(image, K, apex_mm, axis_dir_mm, half_angle_deg, *, mm_per_px, s
         raise ValueError("%s: %s" % (op, e)) from None
     face = V + 0.5 * (r0 + r1) * (math.cos(al) * a + math.sin(al) * e1)   # the middle of the line facing the camera
     label_down = _label_down(label_down, op)
-    way = _way_note(a, face, label_down, op)
-    up = 1.0 if _down(a, face, label_down) @ a > 0 else -1.0                              # -1: the cone opens up the photo
+    way = _way_note(a, face, k, label_down, op)
+    up = 1.0 if _down(a, face, k, label_down) @ a > 0 else -1.0                              # -1: the cone opens up the photo
     e2 = up * e2                                                        # to the right in the photo
     p0, p1 = (math.radians(float(v)) for v in phi_range_deg)
     if not p1 > p0 or p1 - p0 > 2 * math.pi:
