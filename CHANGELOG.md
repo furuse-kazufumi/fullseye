@@ -26,6 +26,21 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - Shape matching, model inspection, and deformable matching can reuse model tables restored from JSON.
 
 - NCC searches can reuse model tables restored from JSON, preserving scores and candidate order.
+### Changed results with default settings
+
+- Partial NCC rechecks faint windows using locally centered samples. Scores and locations can change in `ncc_map_partial`, `ncc_locate_ex`, and `shape_locate_fine`.
+- XLD length and shape measurements handle integer coordinates. Polygon area and centroid calculations use a local origin when input coordinates would lose precision.
+- `measure_pos`, `measure_pairs`, and `fuzzy_measure_pairing` measure the full contrast of gradient peaks with a plateau, including unsmoothed step edges with `sigma=0`.
+- Planar distances, angles, projections and intersections use signed coordinate differences, including for unsigned and narrow NumPy scalars.
+- Plane, sphere, and line RANSAC refresh their inlier masks, counts, and fractions after the final refit.
+- `fit_rectangle2_lsq` reports the returned rectangle's boundary RMS and Tukey inlier fraction.
+- `fit_rectangle2` preserves short sides when coordinates are far from the local origin.
+- `surface_form_remove` fits and subtracts form in local height coordinates when a large datum would contaminate the nonconstant coefficients.
+
+### Other corrections
+
+- `fit_ellipse` rejects point sets with too few independent conic constraints, including repeated observations of too few distinct points.
+- `profile_params` and `surface_params` raise the documented flat-input error for exactly constant heights.
 
 ## 1.3.8 — 2026-12-29
 

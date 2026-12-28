@@ -312,14 +312,35 @@ def _rasterize(arr, shape):
     return Path(arr).contains_points(pts).reshape(H, W)
 
 
+def _polygon_terms(points):
+    """靴紐公式と使用座標を返す / Return signed double area and the coordinates used."""
+    y, x = points[:, 0], points[:, 1]
+    y0, x0 = float(y[0]), float(x[0])
+    if max(abs(y0), abs(x0)) >= 1e5:
+        y, x = y - y0, x - x0
+    else:
+        y0 = x0 = 0.0
+    # np.roll と同じ順序で内積をとる / Keep the original dot-product order.
+    y1 = np.concatenate((y[1:], y[:1]))
+    x1 = np.concatenate((x[1:], x[:1]))
+    xy, yx = float(np.dot(x, y1)), float(np.dot(y, x1))
+    a2 = xy - yx
+    # 小さな面積が大きな積の相殺に埋もれる場合も原点を移す。
+    # Also translate small polygons when the two large dot products cancel.
+    if y0 == x0 == 0.0 and abs(a2) <= 1e-6 * max(abs(xy), abs(yx)):
+        y0, x0 = float(y[0]), float(x[0])
+        if y0 or x0:
+            y, x, y1, x1 = y - y0, x - x0, y1 - y0, x1 - x0
+            a2 = float(np.dot(x, y1) - np.dot(y, x1))
+    return a2, y, x, y1, x1, y0, x0
+
+
 def _signed_area(arr):
     """輪郭の符号付き面積を返す。/ Return the signed contour area."""
     a = np.asarray(arr, dtype=np.float64).reshape(-1, 2)
     if len(a) < 3:
         return 0.0
-    y, x = a[:, 0], a[:, 1]
-    return 0.5 * float(np.dot(x, np.roll(y, -1))
-                       - np.dot(np.roll(x, -1), y))
+    return 0.5 * _polygon_terms(a)[0]
 
 
 def _warn_raster_loss(arr, mask, op):
