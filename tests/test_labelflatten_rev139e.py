@@ -106,3 +106,59 @@ def test_2_good_far_points_stay_and_the_note_says_they_carry_the_direction():
     assert can["edge_points_used"][0] == (14, 14) and "rests on 2 of its points" in " ".join(can["notes"])
     even = lf.cylinder_from_edges(tangent(A, d, R, K, np.linspace(-40, 40, 9)), K, R)
     assert "rests on" not in " ".join(even["notes"])
+
+
+# ---- 1. which end is up ------------------------------------------------------------------------------------------------------
+
+def _spots(A, d, R, K, shape, tau=0.0):
+    """A photo with a big spot 9 mm up and a small one 9 mm down the front line, by where they fall."""
+    A, d, n, _ = frame(A, d)
+    yy, xx = np.mgrid[0:shape[0], 0:shape[1]]
+    img = np.full(shape, 0.8)
+    for s, size in ((-9.0, 2.5), (9.0, 1.2)):
+        P = A + s * d + (R + s * tau) * n
+        v, u = pix(P, K)
+        img[np.hypot(yy - v, xx - u) < 2.2 * size] = 0.1
+    return img
+
+
+def _rows(flat):
+    """Rows (0 to 1) of the big and of the small spot in a flat picture."""
+    from scipy import ndimage
+    lab, n = ndimage.label((flat["image"] < 0.4) & (flat["flags"] < 3))
+    area = ndimage.sum_labels(np.ones(lab.shape), lab, range(1, n + 1))
+    k = np.argsort(-area)[:2] + 1
+    return [c[0] / lab.shape[0] for c in ndimage.center_of_mass(np.ones(lab.shape), lab, k)]
+
+
+@pytest.mark.parametrize("A,d", [((10.0, 80.0, 240.0), (0.0, -0.1, -0.97)), ((-30.0, -85.0, 260.0), (-0.15, -0.12, 0.96))])
+def test_1_an_upright_label_away_from_the_middle_stays_upright(A, d):
+    K, shape, R = cam(1300, 1100, 1100), (1100, 1100), 15.0
+    A, d, n, _ = frame(A, d)
+    run = pix(np.array([A - 5 * d + R * n, A + 5 * d + R * n]), K)
+    assert run[1, 0] - run[0, 0] > 5 and d[0] + d[1] < 0           # it runs down in the photo, though not in space
+    img = _spots(A, d, R, K, shape)
+    can = lf.cylinder_from_edges(tangent(A, d, R, K, np.linspace(-20, 20, 11)), K, R)
+    s0 = float((A - can["axis_point_mm"]) @ can["axis_dir_mm"])
+    for down, order in ((None, 1), ((-1, 0), -1)):
+        can = lf.cylinder_from_edges(tangent(A, d, R, K, np.linspace(-20, 20, 11)), K, R, label_down=down)
+        s0 = float((A - can["axis_point_mm"]) @ can["axis_dir_mm"])
+        big, small = _rows(lf.cylinder_flatten(img, K, can["axis_point_mm"], can["axis_dir_mm"], R, mm_per_px=0.3,
+                                               s_range_mm=(s0 - 16, s0 + 16), phi_range_deg=(-40, 40)))
+        assert (small - big) * order > 0.4
+    tau = math.tan(math.radians(3))
+    img, apex = _spots(A, d, R, K, shape, tau), A - R / tau * d
+    slant = tuple((R / tau + s) / math.cos(math.radians(3)) for s in (-16, 16))
+    for down, order in ((None, 1), ((-1, 0), -1)):
+        big, small = _rows(lf.cone_flatten(img, K, apex, d, 3.0, mm_per_px=0.3, slant_range_mm=slant, phi_range_deg=(-40, 40),
+                                           label_down=down))
+        assert (small - big) * order > 0.3
+
+
+def test_1_a_way_across_the_axis_is_refused_and_the_diagonal_is_told():
+    K = cam(1500, 900, 900)
+    ed = tangent((0, 0, 260), (0, 1, 0), 30, K, np.linspace(-25, 25, 9))
+    with pytest.raises(ValueError, match="label_down"):
+        lf.cylinder_from_edges(ed, K, 30, label_down=(0, 1))
+    slanted = lf.cylinder_from_edges(tangent((0, 0, 260), (1, -0.95, 0), 30, K, np.linspace(-25, 25, 9)), K, 30)
+    assert "label_down" in " ".join(slanted["notes"]) and "label_down" not in " ".join(lf.cylinder_from_edges(ed, K, 30)["notes"])

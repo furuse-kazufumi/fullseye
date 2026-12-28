@@ -81,10 +81,43 @@ def _frame(A, d):
     return d, e1, e2
 
 
-def _down(d):
-    """*d* or its opposite, whichever runs down or to the right in the photo. The change-over is on the diagonal: for
-    an upright and for a lying part a little noise does not turn the flat picture round."""
-    return -d if d[0] + d[1] < 0 else d
+def _run(d, P):
+    """The way a point at *P* moves in the photo (right, down) when it goes along *d*: away from the photo's middle a step
+    in depth moves it too, so the 3-D direction alone does not tell."""
+    return d[:2] - P[:2] / P[2] * d[2]
+
+
+def _down(d, P, label_down=None):
+    """*d* or its opposite, whichever runs the way of *label_down* (row, column) in the photo at the point *P*; without
+    it, down or to the right. The change-over is then on the diagonal: for an upright and for a lying part a little noise
+    does not turn the flat picture round."""
+    g = _run(d, P)
+    w = (1.0, 1.0) if label_down is None else (label_down[1], label_down[0])
+    return -d if g[0] * w[0] + g[1] * w[1] < 0 else d
+
+
+def _label_down(v, op):
+    if v is None:
+        return None
+    a = np.asarray(v, dtype=np.float64)
+    if a.shape != (2,) or not np.all(np.isfinite(a)) or not np.any(a):
+        raise ValueError("%s: label_down must be (rows, columns), the way the label's down points in the photo (got %r)" % (op, v))
+    return a / np.linalg.norm(a)
+
+
+def _way_note(d, P, label_down, op):
+    """A note when it is not clear which end is up; refuses a *label_down* that runs across the axis."""
+    g = _run(d, P)
+    g = g / max(float(np.linalg.norm(g)), 1e-300)
+    if label_down is not None:
+        if abs(g[0] * label_down[1] + g[1] * label_down[0]) < 0.17:
+            raise ValueError("%s: label_down (%.2g, %.2g) runs across the axis, which runs (%.2f, %.2f) in the photo (rows, "
+                             "columns): the label's rows lie along the axis" % (op, *label_down, g[1], g[0]))
+        return []
+    if abs(g[0] + g[1]) < 0.25 * math.sqrt(2):
+        return ["the axis runs near the diagonal of the photo, where 'down or to the right' does not say which end is up: give "
+                "label_down"]
+    return []
 
 
 def _dist(dist, op):
@@ -254,18 +287,18 @@ def _normals_left_out(q):
     return np.linalg.eigh(each.sum(0) - out)[1][:, :, 0]
 
 
-def _axis_from_rays(Q1, Q2, R, mids):
+def _axis_from_rays(Q1, Q2, R, mids, label_down=None):
     """The cylinder's axis from the unit rays of the two edges' points -> (axis point nearest the camera, direction)
     or None."""
-    return _axis_from_planes(_plane_normal(Q1), _plane_normal(Q2), R, mids)
+    return _axis_from_planes(_plane_normal(Q1), _plane_normal(Q2), R, mids, label_down)
 
 
-def _axis_from_planes(n1, n2, R, mids):
+def _axis_from_planes(n1, n2, R, mids, label_down=None):
     """:func:`_axis_from_rays` from the normals of the edges' planes."""
     d = np.cross(n1, n2)
     if np.linalg.norm(d) < 1e-6:
         return None
-    d = _down(d / np.linalg.norm(d))
+    d = _down(d / np.linalg.norm(d), mids[0] + mids[1], label_down)
     best = None
     for s1 in (1.0, -1.0):
         for s2 in (1.0, -1.0):
@@ -361,7 +394,7 @@ def _edge_lengths(Q, X, d, R):
     return out
 
 
-def cylinder_from_edges(edge_lines, K, radius_mm, *, dist=None):
+def cylinder_from_edges(edge_lines, K, radius_mm, *, dist=None, label_down=None):
     """写真に写った円柱(缶・瓶・筒)の左右の縁から、円柱の軸がどこを通るかを求める。
 
     The cylinder's axis from its two outline edges in the photo -> dict (``axis_point_mm``: the axis point
@@ -370,6 +403,10 @@ def cylinder_from_edges(edge_lines, K, radius_mm, *, dist=None):
     Refused when the edges cross between their end points or are the same line. ``dist`` (k1, k2, p1, p2[, k3]): the lens
     distortion, taken out of the edges' points (an edge bent by the lens is not straight: give points near its
     middle or a photo already undistorted).
+
+    ``axis_dir_mm`` runs down in the photo, or to the right for a lying part, so that the flat picture is upright when the
+    label is upright in the photo. ``label_down`` (rows, columns) gives another way: (-1, 0) for a part photographed upside down,
+    (0, -1) for a lying one whose top is on the right. A note asks for it when the axis runs near the diagonal.
 
     Give several points along each edge (8 or more; ``edges_sub_pix`` or ``measure_pos`` find them), in any order. With
     8 or more, points off the line of the others are left out; ``edge_points_used`` has (used, given) for each edge and
@@ -404,7 +441,8 @@ def cylinder_from_edges(edge_lines, K, radius_mm, *, dist=None):
         raise ValueError("%s: the two edges cross each other between their end points: they are not the two outline edges of one "
                          "part" % op)
     mids = [q.mean(0) for q in Q]
-    sol = _axis_from_rays(Q[0], Q[1], R, mids)
+    label_down = _label_down(label_down, op)
+    sol = _axis_from_rays(Q[0], Q[1], R, mids, label_down)
     if sol is None:
         if np.linalg.norm(np.cross(_plane_normal(Q[0]), _plane_normal(Q[1]))) < 1e-6:
             raise ValueError("%s: the two edges back-project to the same plane" % op)
@@ -420,6 +458,7 @@ def cylinder_from_edges(edge_lines, K, radius_mm, *, dist=None):
                      % math.degrees(math.acos(min(along, 1.0))))
     notes.append("the radius given sets the scale: a radius off by 1 %% puts every length on the flat picture off by "
                  "1 %% (one view cannot tell the radius)" % ())
+    notes += _way_note(d, mids[0] + mids[1], label_down, op)
     # how well the edge points fix the flat positions: leave one point out at a time
     psd, focal = None, None
     n1_, n2_ = len(Q[0]), len(Q[1])
@@ -439,7 +478,7 @@ def cylinder_from_edges(edge_lines, K, radius_mm, *, dist=None):
             shifts = []
             for nj in _normals_left_out(Q[e]):
                 planes = [nj, full[1]] if e == 0 else [full[0], nj]
-                sj = _axis_from_planes(planes[0], planes[1], R, mids)
+                sj = _axis_from_planes(planes[0], planes[1], R, mids, label_down)
                 m_ = moved(sj, T) if sj is not None else None
                 if m_ is not None:
                     shifts.append(m_)
@@ -466,7 +505,7 @@ def cylinder_from_edges(edge_lines, K, radius_mm, *, dist=None):
     if n1_ >= 2 and n2_ >= 2:
         T2 = _flat_test_rays(Q)
         s0, c0 = _flat_coords(T2, best, d, R)
-        sol2 = _axis_from_rays(Q[0] @ M.T, Q[1] @ M.T, R, [m_ @ M.T for m_ in mids])
+        sol2 = _axis_from_rays(Q[0] @ M.T, Q[1] @ M.T, R, [m_ @ M.T for m_ in mids], label_down)
         if sol2 is not None:
             r2 = T2 @ M.T
             s1, c1 = _flat_coords(r2 / np.linalg.norm(r2, axis=1, keepdims=True), sol2[0], sol2[1], R)
@@ -590,6 +629,7 @@ def cylinder_flatten(image, K, axis_point_mm, axis_dir_mm, radius_mm, *, mm_per_
     Open the cylinder in *image* flat -> dict. Give the result's ``image`` to the readers of text, bar codes and QR
     codes, to comparison with a good label, or to measuring: 1 px is ``mm_per_px`` everywhere.
 
+    The rows run along ``axis_dir_mm``: the opposite direction gives the picture turned by 180 degrees.
     ``phi_range_deg``: the angles round the axis to open (0 faces the camera, growing to the right in
     the photo when ``axis_dir_mm`` points down it). ``None``: as far as ``max_obliquity_deg``
     allows. ``s_range_mm``: the lengths along the axis from ``axis_point_mm`` (``None``: all that is in the photo along
@@ -942,7 +982,7 @@ def _oval_as_cone(C, a, R, rays, pct=1.0):
 def _rim_two_ways(rays, R, X, d, Q):
     """The rim's circle fitted both ways an ellipse can be a circle (tipped towards the camera or away), the likelier
     first -> list of (fit, turned) with fit from :func:`_fit_circle` and *turned* the sign that makes its normal run
-    down or right in the photo; and whether the order is sure.
+    the way of *d* in the photo; and whether the order is sure.
 
     Which one is right: a rim whose points go all the way round is seen whole, so the part lies behind it. Otherwise
     the smaller misfit, when clearly smaller, and then the one nearer the edges' axis (right for a cylinder)."""
@@ -953,7 +993,7 @@ def _rim_two_ways(rays, R, X, d, Q):
     if len(fits) == 2 and abs(fits[0][1] @ fits[1][1]) > 1 - 1e-6:
         fits = fits[:1]
     first = fits[0]
-    fits = [(f, 1.0 if _down(f[1]) @ f[1] > 0 else -1.0) for f in fits]
+    fits = [(f, 1.0 if _run(f[1], f[0]) @ _run(d, f[0]) >= 0 else -1.0) for f in fits]
     if len(fits) == 1:
         return fits, True
 
@@ -979,7 +1019,7 @@ def _rim_two_ways(rays, R, X, d, Q):
 
 
 def surface_from_edges(edge_lines, K, radius_mm, *, rim_points=None, dist=None, cone_sd=3.0,
-                       min_half_angle_deg=0.1, max_rim_oval_pct=4.0):
+                       min_half_angle_deg=0.1, max_rim_oval_pct=4.0, label_down=None):
     """写真の左右の縁と口の円から、円柱か円すい(コップ)かを見分け、軸と半角を求める。
 
     A cylinder, or a cone, from the two outline edges and, when given, points along one circular rim of radius
@@ -1003,7 +1043,7 @@ def surface_from_edges(edge_lines, K, radius_mm, *, rim_points=None, dist=None, 
     picture. ``oval_equivalent_pct`` is how much longer one way than the other a cylinder's rim would have to be to give
     this half angle (with the rim seen 24, 35 or 45 degrees from above, 1 % reads as 0.03, 0.06 or 0.1 degrees). Below
     ``max_rim_oval_pct`` the answer is ``unsure`` (under ``min_half_angle_deg``, where it hardly matters,
-    ``cylinder``), with a note. ``s_range_mm`` is the length the edges cover, from the rim's centre.
+    ``cylinder``), with a note. ``s_range_mm`` is the length the edges cover, from the rim's centre. ``label_down`` as in :func:`cylinder_from_edges`.
 
     呼び出し例 / call example::
 
@@ -1014,7 +1054,7 @@ def surface_from_edges(edge_lines, K, radius_mm, *, rim_points=None, dist=None, 
         assert part["kind"] == "cylinder"
     """
     op = "surface_from_edges"
-    cy = cylinder_from_edges(edge_lines, K, radius_mm, dist=dist)
+    cy = cylinder_from_edges(edge_lines, K, radius_mm, dist=dist, label_down=label_down)
     notes = list(cy["notes"])
     notes.append("the radius sets the scale: a radius x %% off makes every length x %% off, and nothing in one photo "
                  "shows it; check one known length on the part")
@@ -1129,14 +1169,16 @@ def surface_from_edges(edge_lines, K, radius_mm, *, rim_points=None, dist=None, 
 
 
 def cone_flatten(image, K, apex_mm, axis_dir_mm, half_angle_deg, *, mm_per_px, slant_range_mm, phi_range_deg=(-90.0,
-                 90.0), dist=None, max_obliquity_deg=70.0, min_sampling=0.5, detail_mm=None, fill=float("nan")):
+                 90.0), dist=None, max_obliquity_deg=70.0, min_sampling=0.5, detail_mm=None, fill=float("nan"),
+                 label_down=None):
     """写真に写った円すい(コップ・漏斗)のラベルを、伸び縮みのない扇形の平らな絵に開く。
 
     Open a cone's surface into its true flat shape (a sector of a ring), as a label printed flat and wrapped round
     a cup lies -> dict like :func:`cylinder_flatten`.
 
     The flat picture has the apex at the origin; ``x`` across, ``y`` along the line facing the camera
-    (``phi`` 0), both ``mm_per_px``. It is upright and not mirrored: for a cone that opens upwards in the photo (a
+    (``phi`` 0), both ``mm_per_px``. It is not mirrored, and upright when the label is upright in the photo (or runs down
+    along ``label_down``, (rows, columns), as in :func:`cylinder_from_edges`): for a cone that opens upwards in the photo (a
     cup) the apex is below and ``y_mm`` is negative. ``slant_range_mm``: (near, far) distance from the apex along the surface.
     ``axis_dir_mm`` points from the apex into the cone (the way the radius grows). Pixels outside the sector are
     flag 3. ``detail_mm`` and ``fill`` as in :func:`cylinder_flatten`. Also returns ``rho_mm`` (distance from the apex on the surface) and ``phi_deg`` per pixel.
@@ -1170,7 +1212,10 @@ def cone_flatten(image, K, apex_mm, axis_dir_mm, half_angle_deg, *, mm_per_px, s
         _, e1, e2 = _frame(V + r1 * math.cos(al) * a, a)
     except ValueError as e:
         raise ValueError("%s: %s" % (op, e)) from None
-    up = 1.0 if a[0] + a[1] >= 0 else -1.0                              # -1: the cone opens up the photo
+    face = V + 0.5 * (r0 + r1) * (math.cos(al) * a + math.sin(al) * e1)   # the middle of the line facing the camera
+    label_down = _label_down(label_down, op)
+    way = _way_note(a, face, label_down, op)
+    up = 1.0 if _down(a, face, label_down) @ a > 0 else -1.0                              # -1: the cone opens up the photo
     e2 = up * e2                                                        # to the right in the photo
     p0, p1 = (math.radians(float(v)) for v in phi_range_deg)
     if not p1 > p0 or p1 - p0 > 2 * math.pi:
@@ -1198,7 +1243,7 @@ def cone_flatten(image, K, apex_mm, axis_dir_mm, half_angle_deg, *, mm_per_px, s
     if not np.any(flags != 3):
         raise ValueError("%s: nothing of slant_range_mm %.6g to %.6g and phi_range_deg is seen in the photo; the slant counts from "
                          "the apex" % (op, r0, r1))
-    notes = ["a cone's surface opens flat with no stretch: lengths and angles on the flat picture are the surface's"]
+    notes = ["a cone's surface opens flat with no stretch: lengths and angles on the flat picture are the surface's"] + way
     notes += _detail_note(samp, flags, pitch, detail, mo)
     if dist is None:
         notes.append("no lens distortion given: lengths near the photo's corners are off by what the lens bends")
