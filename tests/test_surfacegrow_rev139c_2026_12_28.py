@@ -149,3 +149,21 @@ def test_no_grooves_no_direction():
         assert math.isnan(c["measured"])
     c = G.grow_surface([g], (64, 64), 2.0, 1)["checks"][-1]
     assert abs((c["measured"] + 90) % 180 - 90) < 1.0
+
+
+@pytest.mark.parametrize("bumps", [False, True])
+@pytest.mark.parametrize("shape", [(16, 256), (256, 16), (64, 64), (9, 8)])
+def test_a_ball_on_a_tile_marks_every_pixel_it_reaches(shape, bumps):
+    ctx = G._Ctx(shape, 2.0, True)
+    for strike in (True, False):
+        S = {"height": np.zeros(shape)}
+        G._caps(S, ctx, np.random.default_rng(0), 1, 150.0, 4.0, 0.0, bumps, strike=strike)
+        rc, cc = (np.random.default_rng(0).uniform(0, 1, 2) * shape)
+        far = np.full(shape, np.inf)                               # the nearest of the copies of the ball
+        y, x = np.mgrid[0:shape[0], 0:shape[1]] + 0.5
+        for i in range(-12, 13):
+            for j in range(-12, 13):
+                far = np.minimum(far, np.hypot(y - rc - i * shape[0], x - cc - j * shape[1]) * 2.0)
+        a = math.sqrt(2 * 150.0 * 4.0 - 16.0)
+        want = np.where(far < a, 4.0 - (150.0 - np.sqrt(np.maximum(150.0 ** 2 - far ** 2, 0))), 0.0)
+        assert np.abs(np.abs(S["height"]) - want).max() < 1e-9

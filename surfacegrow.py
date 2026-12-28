@@ -767,6 +767,19 @@ def _p_tool_marks(S, ctx, rng, p):
                         "approx_f2_8r": f * f / (8 * r), "feed_um": f, "measured_on": "the marks as cut"})
 
 
+def _reach(ctx, at, m, n):
+    """Pixels within *m* px of *at* along an axis of *n* px, each once, and how far each centre is from *at* (px, with
+    sign); on a surface that wraps, the short way round."""
+    i = np.arange(math.floor(at) - m, math.floor(at) + m + 1)
+    if not ctx.tileable:
+        i = i[(i >= 0) & (i < n)]
+    elif i.size > n:
+        i = np.arange(n)
+        d = i + 0.5 - at
+        return i, d - n * np.round(d / n)
+    return i % n, i + 0.5 - at
+
+
 def _caps(S, ctx, rng, n, R, depth, depth_sigma, bumps, margin=0.0, strike=False, ball_sigma=0.0, pile_up=0.0):
     """Spherical dents (or bumps) of a ball of radius R, *depth* deep, at random places, one after the other.
 
@@ -792,23 +805,13 @@ def _caps(S, ctx, rng, n, R, depth, depth_sigma, bumps, margin=0.0, strike=False
         area_sum += math.pi * a * a
         rc, cc = rng.uniform(-margin, H + margin), rng.uniform(-margin, W + margin)
         m = int(math.ceil((2.0 if strike else 1.0) * a_px)) + 1
-        if strike and ctx.tileable:
-            m = min(m, (min(H, W) - 1) // 2)                       # each pixel once: the ridge is added in place
-        rr = np.arange(math.floor(rc) - m, math.floor(rc) + m + 1)
-        cs = np.arange(math.floor(cc) - m, math.floor(cc) + m + 1)
-        if ctx.tileable:
-            ri, ci = rr % H, cs % W
-            okr, okc = np.ones(rr.size, bool), np.ones(cs.size, bool)
-        else:
-            okr, okc = (rr >= 0) & (rr < H), (cs >= 0) & (cs < W)
-            ri, ci = rr[okr], cs[okc]
+        (ri, dr), (ci, dc) = _reach(ctx, rc, m, H), _reach(ctx, cc, m, W)
         if ri.size == 0 or ci.size == 0:
             continue
-        dr = (rr[okr] - rc + 0.5)[:, None] * ctx.um
-        dc = (cs[okc] - cc + 0.5)[None, :] * ctx.um
+        dr, dc = dr[:, None] * ctx.um, dc[None, :] * ctx.um
         dist2 = dr * dr + dc * dc
         inside = dist2 < a * a
-        cap = Rb - np.sqrt(np.maximum(Rb * Rb - dist2, 0.0))       # 0 at the centre, d at the rim
+        cap = dist2 / (Rb + np.sqrt(np.maximum(Rb * Rb - dist2, 0.0)))       # 0 at the centre, d at the rim
         at = np.ix_(ri, ci)
         if strike:
             if not inside.any():
