@@ -364,6 +364,104 @@
    ],
    "lang": "de",
    "q": "Zylinder oder Kegel im Foto unterscheiden"
+  },
+  {
+   "ops": [
+    "good_shape_model"
+   ],
+   "lang": "ja",
+   "q": "良品の輪郭のばらつきを学習する"
+  },
+  {
+   "ops": [
+    "good_shape_model"
+   ],
+   "lang": "en",
+   "q": "learn how the outline of good parts varies"
+  },
+  {
+   "ops": [
+    "good_shape_inspect"
+   ],
+   "lang": "ja",
+   "q": "良品の輪郭と比べて外れた所を検査する"
+  },
+  {
+   "ops": [
+    "good_shape_inspect"
+   ],
+   "lang": "en",
+   "q": "inspect the outline of a part against good parts"
+  },
+  {
+   "ops": [
+    "good_shape_inspect"
+   ],
+   "lang": "zh",
+   "q": "与良品轮廓比较检查零件"
+  },
+  {
+   "ops": [
+    "good_shape_inspect"
+   ],
+   "lang": "tw",
+   "q": "與良品輪廓比較檢查零件"
+  },
+  {
+   "ops": [
+    "good_shape_inspect"
+   ],
+   "lang": "ko",
+   "q": "양품의 윤곽과 비교하여 검사"
+  },
+  {
+   "ops": [
+    "good_shape_inspect"
+   ],
+   "lang": "de",
+   "q": "Umriss eines Teils gegen Gutteile prüfen"
+  },
+  {
+   "ops": [
+    "good_shape_calibrate"
+   ],
+   "lang": "ja",
+   "q": "良品の輪郭の検査で誤報の割合を測る"
+  },
+  {
+   "ops": [
+    "good_shape_calibrate"
+   ],
+   "lang": "en",
+   "q": "measure the false alarm rate of the outline check on good parts"
+  },
+  {
+   "ops": [
+    "good_shape_drift"
+   ],
+   "lang": "ja",
+   "q": "良品の輪郭と比べて工程が変わったか調べる"
+  },
+  {
+   "ops": [
+    "good_shape_drift"
+   ],
+   "lang": "en",
+   "q": "has the process changed, outlines of a recent batch against good parts"
+  },
+  {
+   "ops": [
+    "good_shape_outline"
+   ],
+   "lang": "ja",
+   "q": "良品の輪郭の点を対応させる"
+  },
+  {
+   "ops": [
+    "good_shape_outline"
+   ],
+   "lang": "en",
+   "q": "bring the outline of good parts to corresponding points"
   }
  ]
 }

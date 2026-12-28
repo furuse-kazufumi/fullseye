@@ -138,6 +138,7 @@ _MADE_SURFACE = r"\b(surfaces?|oberflächen?)\b|表面|표면"
 #: parts), and the choice at a place of 1.3.5. Each row
 #: names its kind of data, so it stands in front of the general rows of :data:`TASKS`.
 _ROLLING = r"\brolling[- ]?shutters?\b|ローリング ?シャッター?|卷帘快门|捲簾快門|롤링 ?셔터"
+_OUTLINE = r"\b(outlines?|contours?|silhouettes?|umriss\w*|kontur\w*)\b|輪郭|外形|轮廓|輪廓|윤곽"
 _TASKS_NAMED_DATA = (
     ((_GS, _OPEN), _CLOUD, ("gs_read",)),
     ((_GS, _CLOUD), None, ("gs_to_cloud",)),
@@ -278,6 +279,12 @@ _TASKS_NAMED_DATA = (
     ((_MADE_SURFACE, r"\bsteps?\b|\bschritte?\b|工程|步骤|步驟|단계"), None, ("surface_parts", "surface_recipes")),
     ((_MADE_SURFACE, r"\b(simulat\w*|grow\w*|generat\w*)\b|模擬|作った|作る|模拟|시뮬", r"\b(light|render\w*|illuminat\w*)\b|照明|写し|光照|조명"), None, ("surface_image", "grow_surface")),
     ((_MADE_SURFACE, r"\b(simulat\w*|grow\w*|generat\w*)\b|模擬|模拟|시뮬"), None, ("grow_surface", "surface_image")),
+    # how the outline of good parts varies (1.3.9)
+    ((_GOOD_PARTS, _OUTLINE, r"\b(correspond\w*|same number)\b|対応|对应|對應|대응"), None, ("good_shape_outline", "good_shape_model")),
+    ((_GOOD_PARTS, _OUTLINE, r"\b(false alarms?|fehlalarm\w*)\b|誤報|虚警|误报|誤報|오경보"), None, ("good_shape_calibrate", "good_shape_inspect")),
+    ((_GOOD_PARTS, _OUTLINE, r"\b(drift\w*|process changed|batch)\b|工程.*変わ|ロット|漂移|드리프트"), None, ("good_shape_drift", "good_shape_inspect")),
+    ((_GOOD_PARTS, _OUTLINE, r"\b(learn\w*|vary|varies|variation|lernen|streu\w*)\b|学|覚え|ばらつき|学习|學習|학습"), None, ("good_shape_model", "good_shape_inspect")),
+    ((_GOOD_PARTS, _OUTLINE, r"\b(inspect\w*|check\w*|compare\w*|differ\w*|deviat\w*|prüfen|abweich\w*)\b|検査|比べ|外れ|違|检查|檢查|검사"), None, ("good_shape_inspect", "good_shape_model")),
     # rows read one after another, holes in a depth image (1.3.9)
     ((_ROLLING, r"\b(simulat\w*|synthe\w*|mak(?:e|ing) a|test (?:picture|image)s?|erzeugen|simulier\w*)\b|模擬|作りたい|作る|模拟|시뮬"), None, ("rs_distort", "rs_correct")),
     ((_ROLLING, r"\b(vibrat\w*|shak\w*|wobbl\w*|straight (?:edge|line)|schwing\w*|gerade\w*)\b|振動|揺れ|直線|まっすぐ|振动|직선|진동"), None, ("rs_estimate_from_line", "rs_correct")),

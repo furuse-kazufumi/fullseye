@@ -198,6 +198,57 @@ several percent of the radius off. A cylinder whose rim is 3 % oval is not calle
 a slight cone cannot be told either; a rim more than 4 % oval can still read as a cone (it depends on which way it is longer), with a note that gives the size of the effect. A long printed line
 beside the outline can be taken for the edge. Where the print in an overlap is faint or repeats, the turn is not checked, and the notes say so.
 
+### New: how good parts vary in shape, learnt from good parts only
+
+Five functions, category `good_shape`, numpy only. The names are provisional. Example, from pictures to a verdict: `examples/good_shape_from_pictures.py`.
+
+- `good_shape_outline(contour, reference)`: points that correspond, from the contours of `threshold_sub_pix` or `gen_contour_region_xld`: same number, first
+  point and direction. Each point is where the contour crosses the normal of the reference's point, so a notch does not shift the points after it.
+- `good_shape_model(shapes)`: mean, components and spread from 10 or more good parts, outlines or 3-D point sets in correspondence.
+- `good_shape_inspect(model, shape)`: `verdict` (`ok`, `unsure`, `defect`), `ok` (False for `unsure` too), where, by how much, and which kinds of change: `local`, `size` with the ratio,
+  `global` (the whole part evenly stretched or sheared, with the matrix), `variation`; `kinds` names all when a dent lies in a part that has changed as a whole.
+- `good_shape_calibrate(model, good_shapes)`: the false-alarm rate on other good parts, which then count for the limits.
+- `good_shape_drift(model, recent_shapes)`: whether a batch varies more than the good parts did. The asked rate is for one batch; `looks=` shares it among several.
+  The chance is counted by permutation, so rare good variation is no change (0 of 48 series of 10 batches at 1 % asked).
+  For part after part, give `score` to `drift_baseline` / `drift_monitor`.
+
+**The asked false-alarm rate.** Counting N good parts supports 1 / (N + 1) and no less: 9 % with 10 parts, 4.8 % with 20, 1 % with 99. With fewer, every result says that
+the rate is not promised (`false_alarm["promised"]`). Measured on other good parts, 1 % asked, drawn outlines, average of 9 to 12 models (worst model):
+
+| noise | 10 parts | 20 | 50 | 99 |
+|---|---|---|---|---|
+| Gaussian | 0.7 % (3) | 0.8 % (3.5) | 0.7 % (1.5) | 0.1 % (1) |
+| neighbours alike | 2.1 % (10.5) | 1.4 % (5) | 0.4 % (1) | 0.4 % (1) |
+| Laplace | not measured | 1.1 % (3) | 1.0 % (2) | 0.7 % (2) |
+| Student, 3 degrees of freedom | 12 % (20) | 3.2 % (7) | 1.4 % (3.5) | 1.1 % (2.5) |
+| 2 % of the points with 4 times the noise | not measured | 5.5 % (18) | 0.4 % (1) | 0.6 % (1.5) |
+
+About 5 to 10 % of the good parts are `unsure`.
+
+Not promised, with the reason in `notes`: a part with points missing, good parts identical to the last digits, good parts set aside.
+A model may be saved as JSON and loaded. 200 parts of 2000 points take about 15 to 25 s.
+
+**What is found.** Dents called a defect / called ok, in %, 20 good parts, depth in units of the noise of one point (150 parts each):
+
+| points wide | 2 | 3 | 4 | 6 | 8 | 12 |
+|---|---|---|---|---|---|---|
+| 1 | 1 / 90 | 4 / 85 | 10 / 72 | 51 / 23 | 87 / 2 | 100 / 0 |
+| 3 | 4 / 82 | 21 / 49 | 59 / 18 | 97 / 0 | 100 / 0 | 100 / 0 |
+| 15 | 17 / 49 | 54 / 13 | 85 / 3 | 98 / 0 | 100 / 0 | 100 / 0 |
+| 31 | 46 / 25 | 79 / 1 | 93 / 0 | 99 / 0 | 100 / 0 | 100 / 0 |
+
+A defect narrower than the distance of two points can fall between them (`n_points`).
+From drawn pictures (260 px, 20 good parts, 5 models): 0.5 % of 400 good parts called a defect, 8 % `unsure`; a chip 0.5 px deep was never ok, one of 0.3 px was ok in 13 of 60,
+one of 0.15 px in 45 of 60. At a sharp inner corner the spread is large and small defects are missed;
+`visible_depth` says for each point how deep a defect of one point must be. No photographs were used.
+
+**Bad parts among the good ones.** Parts that the others do not explain are named (`suspects`) and set aside; a part that passes only if they count as good is
+`unsure`. With 1 or 2 bad of 20 or 40 and a dent of 8 times the noise or more, no such part was called ok (0 of 1200). With 4 times the noise the bad parts were not
+noticed, and 43 to 77 % of such parts were called ok: look at the good parts first. The same holds for a new ripple around the whole outline of twice the noise (15 to 57 % ok; from 5 times on, none). In 40 sets of 20 good parts, one had a suspect; in 40 sets of 10, two.
+
+**Correspondence.** Another first point, the other direction or a mirror image is `unsure` or `defect`, never `ok`, except where the part is symmetric; good parts that differ in it are refused.
+Not noticed: good parts of a nearly round shape shifted by one or two points, which only widens the limits; `good_shape_outline` prevents it.
+
 ### Fixed: a result table with NaN or infinity can be saved
 
 - `save_json` refused a table that holds NaN or infinity, for example a result with parts that were not seen. It is now saved and

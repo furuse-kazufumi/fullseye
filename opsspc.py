@@ -55,6 +55,7 @@ import anomaly_patch
 import mtmethod
 import partlearn
 import inspectdrift
+import goodshape
 import linedefects
 import scratches
 import anomeval
@@ -63,7 +64,8 @@ import spc
 import varmodel
 
 _MOD = {"spc": spc, "pod": pod, "anomeval": anomeval, "varmodel": varmodel, "anomaly_patch": anomaly_patch, "mtmethod": mtmethod,
-        "partlearn": partlearn, "inspectdrift": inspectdrift, "linedefects": linedefects, "scratches": scratches}
+        "partlearn": partlearn, "inspectdrift": inspectdrift, "linedefects": linedefects, "scratches": scratches,
+        "goodshape": goodshape}
 
 # --------------------------------------------------------------------------
 # Type vocabulary: no new word is coined (it all fits the existing pool).
@@ -120,6 +122,15 @@ _CATALOG = {
         ("drift_baseline", "inspectdrift", ["table", "scalar"], "table"),
         ("drift_monitor", "inspectdrift", ["table", "table"], "table"),
         ("drift_audit_check", "inspectdrift", ["any"], "table"),
+    ],
+    # 良品の輪郭(点の組)のばらつきを学び、外れた所と量を言う(goodshape、1.3.9)。画素の帯は variation、特徴の表は mt。
+    # 輪郭は (M, 2) = pairs。形の群は (N, M, 2) も (N, M, 3) もあるので shapeset((K, N, 3) だけ)とは名乗らない。
+    "good_shape": [
+        ("good_shape_outline", "goodshape", ["any"], "pairs"),
+        ("good_shape_model", "goodshape", ["any"], "table"),
+        ("good_shape_inspect", "goodshape", ["table", "pairs"], "table"),
+        ("good_shape_calibrate", "goodshape", ["table", "any"], "table"),
+        ("good_shape_drift", "goodshape", ["table", "any"], "table"),
     ],
     # 傷・ひび・繊維のような線(scratches / linedefects、1.3.8)。良品の画像から誤検出の数を決めて見つけ、1 本ずつ幅つきで測る
     "line_defect": [

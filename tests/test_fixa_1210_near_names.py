@@ -48,7 +48,7 @@ _OP_FIND_129_TOP3.update({
     # the four rectangles of gray_* have the same score as before among themselves, and now one more than cv_gradient
     # 1.3.7: 新しい op が 3 番目に来た 2 件と、同じ点だった隣の順が入れ替わった 1 件。名前どおりの 1 番目は変わらない
     "sk_clear_border": ["sk_clear_border", "it_add_image_border", "arm_clearance"],
-    "cv_good_features": ["cv_good_features", "cv_min_eigen", "mt_items"],
+    "cv_good_features": ["cv_good_features", "cv_min_eigen", "good_shape_calibrate"],  # 1.3.9: "good" is in its name / 名前に good を持つ
     "gray_range_rect": ["gray_range_rect", "gray_closing_rect", "gray_dilation_rect"],
     # robinson_dir (the same task with another mask) now stands before kirsch_plate_stress (mechanics)
     "kirsch_dir": ["kirsch_dir", "robinson_dir", "kirsch_plate_stress"],
