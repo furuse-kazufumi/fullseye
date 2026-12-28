@@ -3,7 +3,7 @@ title: "安裝 / 環境建置完整指南"
 description: "本頁說明Fullseye的安裝方式、選用相依套件與驗證步驟。"
 lang: zh-Hant
 ---
-<!-- i18n-source-sha: 7c1c2e77f76b -->
+<!-- i18n-source-sha: 923780adbd28 -->
 # 安裝 / 環境建置完整指南
 
 <!-- i18n-switcher -->
@@ -55,6 +55,7 @@ py -3.11 -m pip install -e .            # 標準：Python API + Studio + Pillow�
 | `native` | — |
 | `opencv` | `opencv-python>=4.10.0.84` |
 | `skimage` | — |
+| `step` | `cascadio>=0.1.1` |
 | `pil` | — |
 | `yaml` | `PyYAML>=6.0` |
 | `wavelets` | `PyWavelets>=1.6` |
