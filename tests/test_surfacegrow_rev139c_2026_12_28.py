@@ -210,3 +210,12 @@ def test_grooves_drawn_in_batches_are_the_same_and_take_less_memory(monkeypatch)
     peak = tracemalloc.get_traced_memory()[1]
     tracemalloc.stop()
     assert peak < 130e6                                               # all samples at once: over 200 MB
+
+
+@pytest.mark.parametrize("recipe", ["polish", "turning"])
+def test_the_metal_beside_rust_keeps_its_height_and_gloss(recipe):
+    a, b = G.grow_surface(recipe, (128, 128), 2.0, 5), G.grow_surface([recipe, "rust"], (128, 128), 2.0, 5)
+    out = ~b["defects"][-1]["mask"]
+    assert out.any() and not out.all()
+    for k in ("height_um", "roughness", "metal"):                 # a rougher rim of metal shines 6 times brighter from the side
+        assert np.array_equal(a[k][out], b[k][out])

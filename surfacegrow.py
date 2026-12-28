@@ -1210,7 +1210,7 @@ def _p_rust(S, ctx, rng, p):
     stain = np.where(m, 1.0, stain)              # no metal colour left where the pixel is no longer metal
     S["reflectance"] = S["reflectance"] * (1 - stain[..., None]) + col * stain[..., None]
     S["metal"] = S["metal"] & (soft < 0.5)
-    S["roughness"] = S["roughness"] * (1 - soft) + MATERIALS["rust"]["roughness"] * soft
+    S["roughness"] = np.where(m, S["roughness"] * (1 - soft) + MATERIALS["rust"]["roughness"] * soft, S["roughness"])
     lng, wid, pieces = _patch_size(ctx, m)
     deepest = float((before - S["height"])[m].max())
     S["defects"].append({"kind": "rust", "mask": m, "length_um": lng, "width_um": wid, "depth_um": deepest,
