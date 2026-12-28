@@ -264,3 +264,12 @@ def test_the_table_window_says_how_it_was_read():
     item = pack("Gerät;7\nTeil;Zeit;mm\nA;09:00;1,5\nB;09:01;2,5\n", "table")
     assert "decimal sign ," in contents(item) and "1: Gerät;7" in contents(item)
     assert "decimal sign" not in contents(pack("a,b\n1,2\n3,4\n", "table")) and headline(item) is not None
+
+
+@pytest.mark.parametrize("kind", ["individuals", "ewma"])
+def test_the_note_about_a_sum_stays_first_in_the_window(tmp_path, kind):
+    path = tmp_path / "s.csv"
+    path.write_text("Line 7\nlot,mm\n" + "".join("L%d,%s\n" % (i, 20 + i % 3) for i in range(12)) + "Total,251\n", encoding="utf-8")
+    p = fp.plot(path, kind, value="mm", names="lot")
+    for one in (p, fp.from_item(fp.pack(p)), p.as_kind("cusum")):
+        assert "Total" in one.notes[0] and "Line 7" in one.notes[1]

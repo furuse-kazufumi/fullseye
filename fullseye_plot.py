@@ -758,7 +758,7 @@ class Plot:
     def _say(self, said, read=None):
         """Notes that come from the data as they were given, and how the file was read. The window and the other kinds keep them."""
         self.said, self.read = [tuple(s) for s in said], read
-        self.fig["notes"][:0] = [s for s in self.said if s not in self.fig["notes"]]
+        self.fig["notes"][:] = [*self.said, *(n for n in self.fig["notes"] if n not in self.said)]          # always in front, in a window too
         return self
 
     @property
