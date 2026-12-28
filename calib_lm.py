@@ -900,7 +900,8 @@ def stereo_calibration_lm(object_points, image_points_left, image_points_right, 
     Levenberg-Marquardt on the reprojection error in both images. Each camera starts from
     :func:`camera_calibration_lm` (or ``calib_left`` / ``calib_right`` if given) and (R, T) from the
     per-view relative poses (rotation by the chordal mean, translation by the mean).
-    ``fix_intrinsics`` keeps both cameras' intrinsics and distortion fixed (OpenCV's CALIB_FIX_INTRINSIC).
+    ``fix_intrinsics`` keeps both cameras' intrinsics (including supplied skew) and distortion fixed.
+    内部を固定するときは、指定されたスキューも投影と結果の行列に保つ。
     遠い板原点も、初期姿勢と ``poses_left`` は指定の板座標系。 / Supplied and returned
     board poses use the coordinates of ``object_points``, including for a distant datum.
 
@@ -946,17 +947,15 @@ def stereo_calibration_lm(object_points, image_points_left, image_points_right, 
     if np.linalg.det(R0) < 0:
         R0 = U @ np.diag([1, 1, -1]) @ Vt
     T0 = np.mean([tr - R0 @ tl for (_, tl), (_, tr) in zip(posesL, posesR)], axis=0)
-    KL, KR = _kmat(cl["K"], op), _kmat(cr["K"], op)
-    cams = [[np.array([KL[0, 0], KL[1, 1], KL[0, 2], KL[1, 2]]), _dist(cl["dist"], op)],
-            [np.array([KR[0, 0], KR[1, 1], KR[0, 2], KR[1, 2]]), _dist(cr["dist"], op)]]
+    cams = [_cal_params(cal, op, include_skew=fix_intrinsics) for cal in (cl, cr)]
     prob = _Problem(fit_obj, [uvL, uvR], cams, posesL, (R0, T0), free, bool(fix_intrinsics))
     prob, r, J, (it,), conv = _solve(prob, (free,), mi)
     sigma2, cov, _dof = _pack_result(prob, r, J)
     n = len(uvL) * len(obj) * 2
     rL, rR = r[:n].reshape(-1, 2), r[n:].reshape(-1, 2)
     (iL, dL), (iR, dR) = prob.cams
-    K1 = np.array([[iL[0], 0, iL[2]], [0, iL[1], iL[3]], [0, 0, 1.0]])
-    K2 = np.array([[iR[0], 0, iR[2]], [0, iR[1], iR[3]], [0, 0, 1.0]])
+    K1 = np.array([[iL[0], iL[4] if fix_intrinsics else 0, iL[2]], [0, iL[1], iL[3]], [0, 0, 1.0]])
+    K2 = np.array([[iR[0], iR[4] if fix_intrinsics else 0, iR[2]], [0, iR[1], iR[3]], [0, 0, 1.0]])
     R, T = prob.rel
     Tx = np.array([[0, -T[2], T[1]], [T[2], 0, -T[0]], [-T[1], T[0], 0]])
     E = Tx @ R
