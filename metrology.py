@@ -250,6 +250,11 @@ _SAMPLERS = {"line": _samples_line, "circle": _samples_circle,
 
 
 # ── 法線方向の 1D エッジ測定(サブピクセル) ─────────────────────────────────── #
+#: 窓の端のエッジを採る時に、窓内のほかのピークに許す強さの比。
+#: Largest relative strength of another peak in the window when the edge at its end is accepted.
+RIVAL_EDGE = 0.4
+
+
 def _peak_offset(before, top, after):
     """勾配極大の放物線補間。 / Interpolate gradient peaks with a parabola."""
     den = before - 2.0 * top + after
@@ -346,22 +351,43 @@ def _edges_on_profiles(img, refs, normals, half, sigma):
                                           & (level - mag[clipped, pad + 2:stop + 2] > tol))
         index = np.arange(pad, stop)
         valid[clipped] &= left_bend & right_bend & (index > first[:, None]) & (index < last[:, None])
-    peak = np.where(valid, top, -np.inf).argmax(axis=1)
-
-    # 同じ窓内のピークなら従来のサブピクセル位置を保つ。
-    # Keep the original interpolation for the same interior peak.
+    # 候補は窓の中の標本だけで選ぶ。窓外の標本で選ぶと、すぐ外の強いエッジが窓内のエッジを隠す。
+    # Choose from samples in the window only: a stronger edge just outside must not hide the edge inside.
     lg = np.gradient(legacy, axis=1)
     lm = np.abs(lg)
     old = lm.argmax(axis=1)
     rows = np.arange(len(refs))
     old_t = ts[pad + old] + _peak_offset(lm[rows, np.maximum(0, old - 1)], lm[rows, old],
                                          lm[rows, np.minimum(2 * k, old + 1)])
-    use_old = (~clipped & (old == peak) & (old > 0) & (old < 2 * k) & (lm[rows, old] >= 1e-12)
-               & (np.abs(old_t) <= half))
+    inside = (old > 0) & (old < 2 * k)
+    use_old = inside & (lm[rows, old] >= 1e-12) & (np.abs(old_t) <= half)
+    # 窓の端が最大なら、窓外の標本で端のピークを確かめる。同程度の別のピークがあれば採らない。
+    # When the window end is strongest, resolve that peak with outside samples. Refuse a comparable rival.
+    strength = np.where(valid, top, 0.0)
+    peak = strength.argmax(axis=1)
+    index = np.arange(2 * k + 1)
+    rival = np.where(np.abs(index - peak[:, None]) > 1, strength, 0.0).max(axis=1)
+    near = valid[rows, peak] & (np.abs(peak - old) <= 1)
+    if limits is not None:
+        # 窓が画素の範囲を出る所では、実際の標本で確かめたピークだけを使う。
+        # Where the window itself leaves the sensor, real samples must confirm the peak.
+        use_old &= ((limits[0] <= pad) & (limits[1] >= pad + 2 * k)) | valid[rows, old] | near
+    near &= ~inside & (rival < RIVAL_EDGE * strength[rows, peak])
+    pick = np.where(use_old, old, peak)
     offsets = np.where(use_old, old_t, positions[rows, peak])
     out = np.column_stack([refs + offsets[:, None] * normals, np.full(len(refs), np.nan)])
-    found = rows[valid[rows, peak]]
-    out[found, 2] = _edge_amplitudes(smooth, grad, mag, found, pad + peak[found], limits)
+    # 窓外まで続くローブは全体の灰色差、窓外のエッジに埋もれるローブは窓内の灰色差。
+    # Full contrast when the outside samples confirm the peak, otherwise the contrast inside the window.
+    # 窓外へは、エッジから半幅ぶんまで。長い勾配を足し込んで段差と取り違えない。
+    # Outside the window it reaches half a window from the edge, so a long ramp does not add up to a step.
+    whole = (use_old | near) & valid[rows, pick] & (near | (grad[rows, pad + pick] * lg[rows, pick] > 0))
+    found = rows[whole]
+    lo, hi = np.minimum(pad, pad + pick - k), np.maximum(pad + 2 * k, pad + pick + k)
+    if limits is not None:
+        lo, hi = np.maximum(lo, limits[0]), np.minimum(hi, limits[1])
+    out[found, 2] = _edge_amplitudes(smooth, grad, mag, found, pad + pick[found], (lo, hi))
+    found = rows[use_old & ~whole]
+    out[found, 2] = _edge_amplitudes(legacy, lg, lm, found, old[found])
     return out
 
 
