@@ -1111,15 +1111,20 @@ def _oval_as_cone(C, a, R, rays, pct=1.0):
     ps = np.arctan2(X @ e2, X @ e1)
     c = R / float(np.linalg.norm(C - (C @ a) * a))
     normals = [c * e1 + sg * math.sqrt(max(1 - c * c, 0.0)) * e2 for sg in (1.0, -1.0)]
-    worst = np.zeros(2)
+    got = []
     q = 1 + 0.01 * pct
-    for th in np.radians(np.arange(0.0, 180.0, 22.5)):
+    ths = np.radians(np.arange(0.0, 180.0, 22.5))
+    for th in ths:
         rr = R / np.sqrt(np.cos(ps - th) ** 2 / q + np.sin(ps - th) ** 2 * q)
         P = C + rr[:, None] * (np.cos(ps)[:, None] * e1 + np.sin(ps)[:, None] * e2)
         C1, a1, *_ = _fit_circle(P / P[:, 2:], R, C, a)
         a1 = a1 if a1 @ a > 0 else -a1
         t = [math.degrees(math.atan(_tan_half_angle(m, C1, a1, R))) for m in normals]
-        worst = np.maximum(worst, (abs(t[0] + t[1]) / 2, abs(t[0] - t[1])))
+        got.append(((t[0] + t[1]) / 2, t[0] - t[1]))
+    # it goes as the double angle of the long way: the top of that wave, which lies between the ways tried
+    got = np.array(got)
+    wave = np.exp(2j * ths) @ got / (len(ths) / 2)
+    worst = np.maximum(np.abs(got).max(0), np.abs(got.mean(0)) + np.abs(wave))
     return float(worst[0]), float(worst[1])
 
 
@@ -1290,7 +1295,7 @@ def surface_from_edges(edge_lines, K, radius_mm, *, rim_points=None, dist=None, 
         notes.append("the half angle %.3f degrees is beyond the noise but under %g degrees, and a cylinder whose rim is "
                      "%.1f %% longer one way than the other gives the same picture: taken as a cylinder"
                      % (al, min_half_angle_deg, oval_eq))
-    elif abs(al) - cone_sd * sd < oval_al * 1.001:
+    elif abs(al) - cone_sd * sd < oval_al * 1.02:
         kind = "unsure"
         notes.append("a cone of %.2f degrees, or a cylinder whose rim is %.1f %% longer one way than the other: from "
                      "here the two give the same picture. If the rim is known to be rounder than that, give "

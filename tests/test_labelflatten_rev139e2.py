@@ -231,3 +231,19 @@ def test_3_a_whole_turn_may_carry_a_rounding_error(lo):
     assert (can["flags"] == 0).any() and (cup["flags"] == 0).any()
     with pytest.raises(ValueError, match="at most 360"):
         lf.cylinder_flatten(photo, K, (0, 0, 250), (0, 1, 0), 25.0, mm_per_px=0.5, s_range_mm=(-10, 10), phi_range_deg=(lo, lo + 360.01))
+
+
+# ---- 4. a rim just inside what is allowed ----------------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("view,oval", [(0.40, 3.99), (0.46, 3.995), (0.7, 3.99), (0.45, 1.996)])
+def test_4_a_rim_just_inside_what_is_allowed_is_no_cone(view, oval):
+    K, d = cam(1100, 900, 900), np.array([0.0, math.cos(view), math.sin(view)])
+    A, limit = np.array([0.0, 0.0, 275.0]), round(oval)
+    ed, kinds = tangent(A, d, 33.0, K, np.linspace(-25, 38, 14)), []
+    for way in np.radians(np.arange(0, 180, 11.25)):
+        part = lf.surface_from_edges(ed, K, 33.0, rim_points=_rim(A - 26 * d, d, 33.0, K, oval=1 + oval / 100, way=way), max_rim_oval_pct=limit)
+        kinds.append(part["kind"])
+    assert len(kinds) == 16 and "cone" not in kinds
+    cup = lf.surface_from_edges(tangent(A, d, 33.0, K, np.linspace(1, 50, 14), tau=math.tan(math.radians(2))), K, 33.0,
+                                rim_points=_rim(A, d, 33.0, K), max_rim_oval_pct=limit)
+    assert cup["kind"] == "cone"
