@@ -57,6 +57,11 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   tabs, the names of the results, the captions of both halves of a video, the line of times and the line at the bottom. A text that is seen in full has no such tooltip any more; width,
   zoom and language are looked at each time. At most ten lines, never read as HTML. (Not yet for the keyboard alone; a screen reader reads the whole bottom line.)
 
+### Fixed: a viewer that nobody could close
+
+- **Without a screen a pinned window kept its process running for ever** after the program that had opened it was gone: there is nobody who could close it. It now ends an hour after its
+  conversation. On a desktop a pinned window stays until the person closes it, as before.
+
 ### Fixed: the word for the view from above
 
 - **The top side of the cube of a 3-D window, its menu and its status line said "in front" instead of "top"** in every language but English (Japanese 「手前」, now 「上」): they had taken the
