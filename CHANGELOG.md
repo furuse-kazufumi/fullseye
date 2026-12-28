@@ -5,6 +5,17 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## Unreleased
+
+- **Small windows over a picture**, each with a line to the place it is about: `show(img, insets=[{"target": [x, y, w, h], "title": "Scratch",
+  "blocks": [{"zoom": {}}, {"table": [["length", 0.42, "mm", "ng"]]}], "source": "object_table: length"}])`, or later
+  `windows("do", "main", what="inset add ...")` (`inset list`, `change`, `fold`, `remove`, `undo`, `arrange`). The line stays at the same pixels when the picture is
+  moved or enlarged; when they are out of view, an arrow at the edge shows the direction. Enlarged pixels are squares of whole screen pixels with the brightness and
+  colours of the window, and the magnification is written below them; a place that is too large is reduced by averaging, and that is written, too. Drag, resize,
+  fold, remove, Ctrl+Z; F6 and the arrow keys do it without the mouse. What finds no room is in a list with its numbers.
+- **"Open in a window of its own"** (button, double click, Enter, menu, `inset window N`): the same small window, large, in an ordinary window. Texts, targets, brightness and colours
+  are common to both, zoom and position are not. The small one stays; the large one stays, too, when the picture is closed, and says so in its title.
+
 ## 1.3.9 — 2026-12-30
 
 ### Changed defaults: grown surfaces (`surfacegrow`)

@@ -868,6 +868,10 @@ def show(x=None, title=None, *, window=None, place=None, screen=None, zoom=None,
     overlays : str or list, optional
         What the window lays over the content (mark, numbers and colours of regions, colour bar, legend, scale bar, names ...): "none", "all", names
         ("legend scale": only these; "legend off"), "tidy" (nothing but the content, for a screenshot) or "back". Only the drawing changes, never a number.
+    insets : list of dicts, optional
+        Small windows over a picture, each with a line to the place it is about: ``insets=[{"target": [x, y, width, height], "title": "Scratch",
+        "blocks": [{"zoom": {}}, {"table": [["length", 0.42, "mm", "ng"]]}], "source": "object_table: length"}]``. The line stays at the same pixels when
+        the person zooms or moves the picture. Later changes: ``windows("do", "main", what="inset list")``.
     options : dict, optional
         The options of the kind in a dict, the same as writing them as arguments: ``options={"unit": "mm"}`` is ``unit="mm"``.
 
@@ -887,7 +891,7 @@ def show(x=None, title=None, *, window=None, place=None, screen=None, zoom=None,
         x, facts = window_data(source_window(x))
         title, source = title or facts["shows"], source or "window:W%s" % facts["window"][1:]
     words = {k: v for k, v in {**(options or {}), **words}.items() if v is not None}      # an option that was left out on the command line
-    overlays = _overlay_words(words.pop("overlays", None))
+    overlays, insets = _overlay_words(words.pop("overlays", None)), words.pop("insets", None)
     if x is None or any(v is not None for v in (text, table, number, graph)):
         from fullseye_view_text import ready
         item, title = ready(x, title, kind, append, text=text, table=table, number=number, graph=graph, **words)
@@ -904,6 +908,10 @@ def show(x=None, title=None, *, window=None, place=None, screen=None, zoom=None,
         item["meta"]["source"] = str(source or path)
     if file and not path:
         item["meta"]["file"] = str(file)
+    if insets:
+        if item["kind"] != "picture":
+            raise ValueError("insets belong to a picture, not to %s" % item["kind"])
+        item["meta"]["insets"] = _inset_words(insets, item["arrays"][0].shape[1::-1])
     if timing is not None and item["kind"] == "picture":
         from fullseye_time import wire
         item["meta"]["timing"] = wire(timing)
@@ -945,6 +953,16 @@ def _overlay_words(words):
     from fullseye_view_overlays import read
     read({True: "all", False: "none"}.get(words, words) if isinstance(words, bool) else words)
     return ("all" if words else "none") if isinstance(words, bool) else words if isinstance(words, str) else " ".join(map(str, words))
+
+
+def _inset_words(insets, size):
+    """The small windows in their full form, as plain JSON, checked here: a wrong one is a mistake of the caller."""
+    from fullseye_view_insets_model import read_all
+    found = read_all(insets, size).all
+    for inset in found:
+        if any(next(iter(block)) in ("scene", "image") for block in inset["blocks"]):
+            raise ValueError("insets of show take zoom, table and text; a drawing or a picture in one is not sent to the window yet")
+    return [{k: inset[k] for k in ("title", "target", "blocks", "source", "width", "folded")} for inset in found]
 
 
 def _plain(value):
