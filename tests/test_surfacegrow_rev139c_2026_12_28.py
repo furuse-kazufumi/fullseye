@@ -304,3 +304,18 @@ def test_a_later_step_that_does_not_touch_a_defect_leaves_its_truth():
         for k in a:
             if k not in ("mask", "kind", "remains"):
                 assert a[k] == pytest.approx(b[k], rel=1e-9), (kind, k)
+
+
+def test_a_scratch_widened_by_plating_has_a_wider_mask():
+    base = [{"part": "waviness", "sq_um": 0.05}]
+    plate = {"part": "film", "thickness_um": 5.0, "smooth_um": 3.0}
+    a, b = (G.grow_surface(base + [x, plate], (160, 200), 2.0, 3) for x in ({"part": "spread", "name": "x"}, {"part": "scratch"}))
+    top = G.grow_surface(base + [{"part": "scratch"}], (160, 200), 2.0, 3)["defects"][0]["depth_in_image_um"]
+    assert not ((a["height_um"] - b["height_um"] > 0.06 * top) & ~b["defects"][0]["mask"]).any()
+
+
+def test_the_depth_of_a_peel_in_the_image_is_its_drop():
+    film = [{"part": "film", "thickness_um": 30, "orange_peel_um": 2.0}]
+    a, b = (G.grow_surface(film + x, (96, 96), 2.0, 4) for x in ([], [{"part": "peel", "radius_um": 60}]))
+    d = b["defects"][0]
+    assert d["depth_in_image_um"] == pytest.approx((a["height_um"] - b["height_um"])[d["mask"]].max(), rel=1e-12)

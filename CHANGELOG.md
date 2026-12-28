@@ -55,6 +55,10 @@ its arrays.
   beside `depth_um`, the depth asked: a scratch 8 µm wide asked 2 µm deep shows 1.87, 1.59 and 1.26 µm at 1, 2 and 4 µm per
   pixel. `length_in_image_um` is the line cut exactly at the image edges. A `peel` has the thickness of the film it took off, also
   when it covers the whole image, and only the pixels where a coating was left; where none is left it is refused.
+- Later steps change that truth too. `mask`, `area_in_image_um2`, `depth_in_image_um`, `length_in_image_um` (and the size of
+  rust and peel) of every defect are measured against the same surface grown without it. A scratch peeled off with its paint, or
+  blasted away, has `remains` False, an empty mask and zeros; `length_um`, `width_um` and `depth_um` of lines and dents stay as
+  asked. Each defect that is not the last step has the later steps run once more (2048 x 2048, two defects: 1,260 MiB).
 - `checks`: `impacts` has `cut_share`, all pixels a ball cut, beside the contact share that the formula is about. The crest height is
   read after the chip scratches. Grooves that cut nothing have the direction nan. `plateau` with `cut_frac` 0 changes nothing.
 - The name of a part alone is a recipe: `grow_surface("waviness")`.

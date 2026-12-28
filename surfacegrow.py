@@ -1302,7 +1302,7 @@ def _what_is_left(ctx, d, line, first, last):
         stays = np.where(does, stays, stays[tuple(near)])
     new = m & stays
     if top > 1e-9 and d["kind"] != "peel":         # the edge of another peel is not this one's
-        new |= (low > 0.05 * top) & (low0 <= 0.05 * top)
+        new |= ~m & (low > 0.05 * top) & (low > 1.0001 * low0 + tiny)
     if np.array_equal(new, m):
         return
     d["mask"] = new
@@ -1417,7 +1417,8 @@ def grow_surface(recipe, shape=(512, 512), um_per_px=2.0, seed=0, overrides=None
 
     What later steps do to a defect is in its truth: ``mask``, ``area_in_image_um2``, ``depth_in_image_um`` and
     ``length_in_image_um`` (and the size of rust and peel) tell what the finished surface shows, against the same
-    surface grown without the defect. A pixel is in the mask while it shows 5 % of the defect's depth, or its look.
+    surface grown without the defect. A pixel is in the mask while it shows 5 % of the defect's depth, or its look
+    (for ``peel``: where at least half of the coating is gone, and that still shows).
     ``depth_in_image_um`` is the largest drop of a pixel in the mask: less than asked where the bottom of a narrow
     groove falls between pixels or a coating fills it, more for a dent that flattens a rough surface. ``remains`` is
     False when nothing is left (peeled off with the coating, covered, blasted away): the mask is empty, the values in
@@ -1473,16 +1474,15 @@ def grow_surface(recipe, shape=(512, 512), um_per_px=2.0, seed=0, overrides=None
         defect = part in DEFECT_PARTS or p.get("defect") is True
         before = None
         if defect:                                 # with steps to come, the whole state; at the end the height will do
-            before = _snapshot(S) if i + 1 < len(full) else {"height": S["height"].copy()}
+            before = _snapshot(S) if i + 1 < len(full) or part == "peel" else {"height": S["height"].copy()}
         have = len(S["defects"])
         _FN[part](S, ctx, rng, p)
         if len(S["defects"]) == have:
             continue
-        if i + 1 < len(full):
+        if "masks" in before:
             _skip(before, S, ctx, part, p)
+        if i + 1 < len(full):
             follow.append((have, i, before, _effect(before, S)))
-        elif part == "peel":
-            lows[have] = S["defects"][have]["depth_um"]
         else:
             lows[have] = before["height"] - S["height"]
     for n, i, T, first in follow:
@@ -1500,8 +1500,7 @@ def grow_surface(recipe, shape=(512, 512), um_per_px=2.0, seed=0, overrides=None
         m = d["mask"]
         d["remains"] = bool(m.any())
         d["area_in_image_um2"] = float(np.count_nonzero(m)) * um * um
-        d["depth_in_image_um"] = (0.0 if not m.any() else lows[n] if np.ndim(lows[n]) == 0 else
-                                  max(float(lows[n][m].max()), 0.0))
+        d["depth_in_image_um"] = max(float(lows[n][m].max()), 0.0) if m.any() else 0.0
     run = [dict({"part": part}, **p) for part, p in full]
     run = json.loads(json.dumps(run))      # the recipe as run is plain data
     return {"height_um": S["height"], "reflectance": np.clip(S["reflectance"], 0.0, 1.0),
