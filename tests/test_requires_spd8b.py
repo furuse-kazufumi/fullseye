@@ -52,6 +52,9 @@ _NEW_IN_1_3_6 = frozenset((
 ))
 
 
+_NEW_IN_1_3_9 = frozenset((
+    "cone_flatten", "cylinder_flatten", "cylinder_from_edges", "cylinder_stitch", "surface_from_edges",
+))
 _NEW_IN_1_3_8 = frozenset((
     "annotate_formula", "annotate_formula_layout", "arm_attach", "arm_free_path", "arm_grasp",
     "arm_gripper_clearance", "arm_motion_clearance", "arm_reach", "arm_release", "arm_scene_read",

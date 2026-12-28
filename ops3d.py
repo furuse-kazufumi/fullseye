@@ -68,6 +68,7 @@ import registration_eval
 # レジストリ未登録だった正統 op(meshrepair/pcseg/volops)も surface して発見可能にする。
 import hull3d
 import cadphoto
+import labelflatten
 import cadstress
 import softbody
 import softgrip
@@ -239,7 +240,7 @@ _MOD = {"match3d": match3d, "feat_harris": feat_harris, "feat_spin": feat_spin,
         "plane_sweep": plane_sweep, "sdf_ops": sdf_ops,
         "depth_bilateral": depth_bilateral, "registration_eval": registration_eval,
         "softmesh": softmesh, "softbody": softbody, "softgrip": softgrip, "softrod": softrod,
-        "cadstress": cadstress, "cadphoto": cadphoto,
+        "cadstress": cadstress, "cadphoto": cadphoto, "labelflatten": labelflatten,
         "hull3d": hull3d, "mesh_smooth": mesh_smooth, "mesh_props": mesh_props,
         "fit_primitives_ext": fit_primitives_ext, "meshrepair": meshrepair,
         "meshres": meshres,
@@ -490,6 +491,12 @@ _CATALOG = {
     "curvilinear": [  # 曲座標系への展開
         ("polar_unwrap", "match3d", ["image2d"], "image2d", True),
         ("cylinder_unwrap", "match3d", ["voxel"], "voxel", True),
+        # 写真に写った缶・瓶のラベルを平らに(2026-12-28): 縁の点と K から軸(table)、写真から平らな絵と印(table の image・flags)
+        ("cylinder_from_edges", "labelflatten", [], "table", False),
+        ("surface_from_edges", "labelflatten", [], "table", False),
+        ("cylinder_flatten", "labelflatten", ["image2d"], "table", False),
+        ("cone_flatten", "labelflatten", ["image2d"], "table", False),
+        ("cylinder_stitch", "labelflatten", ["table"], "table", False),
         # 返りは {(n,m): 係数} の dict。**descriptor ではなく table**:
         # descriptor 型の唯一の消費側 `shape_distance` は dict を
         # "descriptors must be numeric vectors (got dict / dict)" で fail-closed

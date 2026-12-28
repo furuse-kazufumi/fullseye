@@ -1,3 +1,4 @@
+# Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
 """Flatten a label or a marking on a cylinder (a can, a bottle, a shaft, a pipe) or a cone (a cup, a funnel) from one
 ordinary photo, or from several taken round a turn.
 
@@ -7,7 +8,8 @@ edge and the camera centre make a plane tangent to the cylinder, the axis runs p
 each. Returns the axis (a point and a direction, camera frame, mm).
 
 ``cylinder_flatten(image, K, axis_point_mm, axis_dir_mm, radius_mm, *, mm_per_px, ...)``: the surface opened flat:
-column = arc length around the axis (0 facing the camera), row = length along the axis, both ``mm_per_px``. Per flat
+column = arc length around the axis (0 facing the camera, growing to the right for an upright part), row = length along
+the axis, both ``mm_per_px``. It shows the label as seen from outside, not mirrored. Per flat
 pixel: ``obliquity_deg`` (the angle between the surface normal and the line of sight), ``image_px_per_flat_px``
 (how many photo pixels one flat pixel spans: below 1 the flat picture is interpolated, finer than what was seen),
 and ``flags``: 0 good, 1 oblique (above ``max_obliquity_deg``), 2 too coarse (``image_px_per_flat_px`` below
@@ -27,14 +29,18 @@ cone from a cylinder and measures its half angle (without a rim, or for the scal
 tell). ``cone_flatten`` opens a cone into its true flat shape (a sector of a ring). ``cylinder_stitch`` joins flat
 pictures taken as the part turned into one turn round.
 
-The tables (lengths on the flat picture, how far round fine bars still read, and cases outside this model: a wrong
-radius, edges off by a pixel, lens distortion not given, a slight cone, no calibration) are in the notes.
+What one photo cannot tell is always in the notes: the scale (it follows the radius given) and, without a rim, a slight
+cone. ``cylinder_unwrap`` opens a cylinder inside a volume (CT) and ``polar_unwrap`` a flat ring; this module opens the
+outside of a part in an ordinary photo.
 """
 from __future__ import annotations
 
 import math
 
 import numpy as np
+
+__all__ = ["cylinder_from_edges", "cylinder_flatten", "cylinder_flatten_uncalibrated", "cylinder_label_render",
+           "surface_from_edges", "rim_circle_pose", "cone_flatten", "cylinder_stitch"]
 
 
 def _vec3(v, name, op):
@@ -312,7 +318,9 @@ def _edge_lengths(Q, X, d, R):
 
 
 def cylinder_from_edges(edge_lines, K, radius_mm, *, dist=None):
-    """The cylinder's axis from its two outline edges in the photo -> dict (``axis_point_mm``: the axis point
+    """写真に写った円柱(缶・瓶・筒)の左右の縁から、軸の位置と向きを求める。
+
+    The cylinder's axis from its two outline edges in the photo -> dict (``axis_point_mm``: the axis point
     nearest the camera, ``axis_dir_mm``: unit direction, ``distance_mm``, ``half_angle_deg``: half the angle the
     cylinder fills, ``position_sd_mm``, ``notes`` and the rest below). Each edge is ``(row0, col0, row1, col1)`` or (n, 2) points (row, col) along it.
     Refused when the edges cross inside the photo's span or are the same line. ``dist`` (k1, k2, p1, p2[, k3]): the lens
@@ -328,7 +336,21 @@ def cylinder_from_edges(edge_lines, K, radius_mm, *, dist=None):
     deviation at the worst place, a common shift taken out; from leaving one point out at a time, made larger when
     neighbouring points err together); a note when it is above 0.5 % of the radius; ``None`` with fewer than 3 points.
     It does not know a wrong radius, ``K`` or ``dist``. ``focal_1pct_mm``: how far a focal length 1 % off would move
-    positions; seen steeply from above that is about 0.8 % of the radius."""
+    positions; seen steeply from above that is about 0.8 % of the radius.
+
+    Measured on simulated edges (0.2 px noise, 15 points each): positions good to 0.1 % of the radius for 33 mm at 250 mm,
+    1 % for 10 mm seen from above. A cylinder that fills few pixels, or edges 2 px off, are much worse: read
+    ``position_sd_mm``.
+
+    呼び出し例 / call example::
+
+        import labelflatten
+        K = [[3000, 0, 800], [0, 3000, 600], [0, 0, 1]]
+        left = [(200, 401), (600, 401), (1000, 401)]                 # (row, column) along each edge
+        right = [(200, 1199), (600, 1199), (1000, 1199)]
+        can = labelflatten.cylinder_from_edges([left, right], K, 33.0)
+        assert abs(can["distance_mm"] - 250) < 1
+    """
     op = "cylinder_from_edges"
     k = _K(K, op)
     dist = _dist(dist, op)
@@ -512,7 +534,10 @@ def _seen_round(A, d, e1, e2, R, s_range, mo):
 def cylinder_flatten(image, K, axis_point_mm, axis_dir_mm, radius_mm, *, mm_per_px, phi_range_deg=None,
                      s_range_mm=None, dist=None, max_obliquity_deg=70.0, min_sampling=0.5, detail_mm=None,
                      fill=float("nan")):
-    """Open the cylinder in *image* flat -> dict (see the module).
+    """写真に写った円柱のラベルを、1 画素の mm が一定の平らな絵に開く。
+
+    Open the cylinder in *image* flat -> dict. Give the result's ``image`` to the readers of text, bar codes and QR
+    codes, to comparison with a good label, or to measuring: 1 px is ``mm_per_px`` everywhere.
 
     ``phi_range_deg``: the angles round the axis to open (0 faces the camera, growing to the right in
     the photo when ``axis_dir_mm`` points down it). ``None``: as far as ``max_obliquity_deg``
@@ -524,6 +549,15 @@ def cylinder_flatten(image, K, axis_point_mm, axis_dir_mm, radius_mm, *, mm_per_
     ``photo_px_per_mm`` is how finely the photo saw each place, in its worst direction. Returns ``image`` (rows: along the axis, columns: round it), ``s_mm``,
     ``arc_mm``, ``obliquity_deg``, ``image_px_per_flat_px``, ``flags``, ``image_rc`` (where each flat pixel came
     from), ``radius_mm``, ``notes`` and ``checked``.
+
+    呼び出し例 / call example::
+
+        import numpy as np
+        import labelflatten
+        K = [[1500, 0, 320], [0, 1500, 240], [0, 0, 1]]
+        photo = np.random.default_rng(0).random((480, 640))
+        flat = labelflatten.cylinder_flatten(photo, K, (0, 0, 260), (0, 1, 0), 30.0, mm_per_px=0.2, detail_mm=0.4)
+        assert flat["image"].shape == flat["flags"].shape
     """
     op = "cylinder_flatten"
     img = _image(image, op)
@@ -890,7 +924,9 @@ def _rim_two_ways(rays, R, X, d, Q):
 
 def surface_from_edges(edge_lines, K, radius_mm, *, rim_points=None, dist=None, cone_sd=3.0,
                        min_half_angle_deg=0.1, max_rim_oval_pct=4.0):
-    """A cylinder, or a cone, from the two outline edges and, when given, points along one circular rim of radius
+    """写真の左右の縁と口の円から、円柱か円すい(コップ)かを見分け、軸と半角を求める。
+
+    A cylinder, or a cone, from the two outline edges and, when given, points along one circular rim of radius
     ``radius_mm`` -> dict.
 
     Without ``rim_points`` this is :func:`cylinder_from_edges`, and the notes say what one view cannot tell: a cone
@@ -911,7 +947,16 @@ def surface_from_edges(edge_lines, K, radius_mm, *, rim_points=None, dist=None, 
     picture. ``oval_equivalent_pct`` is how much longer one way than the other a cylinder's rim would have to be to give
     this half angle (seen 25 degrees from above, 1 % reads as 0.06 degrees; more when seen more steeply). Below
     ``max_rim_oval_pct`` the answer is ``unsure`` (under ``min_half_angle_deg``, where it hardly matters,
-    ``cylinder``), with a note. ``s_range_mm`` is the length the edges cover, from the rim's centre."""
+    ``cylinder``), with a note. ``s_range_mm`` is the length the edges cover, from the rim's centre.
+
+    呼び出し例 / call example::
+
+        import labelflatten
+        K = [[3000, 0, 800], [0, 3000, 600], [0, 0, 1]]
+        edges = [(200, 401, 1000, 401), (200, 1199, 1000, 1199)]
+        part = labelflatten.surface_from_edges(edges, K, 33.0)       # no rim given: a cylinder, with a note
+        assert part["kind"] == "cylinder"
+    """
     op = "surface_from_edges"
     cy = cylinder_from_edges(edge_lines, K, radius_mm, dist=dist)
     notes = list(cy["notes"])
@@ -1028,7 +1073,9 @@ def surface_from_edges(edge_lines, K, radius_mm, *, rim_points=None, dist=None, 
 
 def cone_flatten(image, K, apex_mm, axis_dir_mm, half_angle_deg, *, mm_per_px, slant_range_mm, phi_range_deg=(-90.0,
                  90.0), dist=None, max_obliquity_deg=70.0, min_sampling=0.5, detail_mm=None, fill=float("nan")):
-    """Open a cone's surface into its true flat shape (a sector of a ring), as a label printed flat and wrapped round
+    """写真に写った円すい(コップ・漏斗)のラベルを、伸び縮みのない扇形の平らな絵に開く。
+
+    Open a cone's surface into its true flat shape (a sector of a ring), as a label printed flat and wrapped round
     a cup lies -> dict like :func:`cylinder_flatten`.
 
     The flat picture has the apex at the origin; ``x`` across, ``y`` along the line facing the camera
@@ -1036,6 +1083,15 @@ def cone_flatten(image, K, apex_mm, axis_dir_mm, half_angle_deg, *, mm_per_px, s
     cup) the apex is below and ``y_mm`` is negative. ``slant_range_mm``: (near, far) distance from the apex along the surface.
     ``axis_dir_mm`` points from the apex into the cone (the way the radius grows). Pixels outside the sector are
     flag 3. ``detail_mm`` and ``fill`` as in :func:`cylinder_flatten`. Also returns ``rho_mm`` (distance from the apex on the surface) and ``phi_deg`` per pixel.
+
+    呼び出し例 / call example::
+
+        import numpy as np
+        import labelflatten
+        K = [[1500, 0, 320], [0, 1500, 240], [0, 0, 1]]
+        photo = np.random.default_rng(0).random((480, 640))
+        flat = labelflatten.cone_flatten(photo, K, (0, 250, 260), (0, -1, 0), 7.0, mm_per_px=0.3, slant_range_mm=(230, 270))
+        assert (flat["flags"] == 0).any()
     """
     op = "cone_flatten"
     img = _image(image, op)
@@ -1195,7 +1251,9 @@ def _overlaps(imgs, flg, R, pitch, search_deg, rounded):
 
 
 def cylinder_stitch(flats, turns_deg, *, max_shift_px=1.5, search_deg=8.0):
-    """Join flat pictures of one cylinder taken as it turned (a turntable) into one turn round -> dict.
+    """回転台で回しながら撮った円柱の平らな絵を 1 周につなぎ、重なりのずれを画素で測る。
+
+    Join flat pictures of one cylinder taken as it turned (a turntable) into one turn round -> dict.
 
     ``flats``: results of :func:`cylinder_flatten` with the same ``s_mm`` and pixel size; ``turns_deg``: how far
     the part had turned when each was taken, positive when the side facing the camera moved right (down) in the
@@ -1211,10 +1269,22 @@ def cylinder_stitch(flats, turns_deg, *, max_shift_px=1.5, search_deg=8.0):
     The shift along the axis is NaN when the print there is bars along it. Where no shift can be told (no print there, a print that repeats, a shift past ``search_deg`` round the axis),
     ``shift_px`` is ``None`` and ``why_not`` says so. ``overlap_rms`` is the plain grey difference; it grows with the
     print's contrast, so it has no limit of its own.
+
+    呼び出し例 / call example::
+
+        import numpy as np
+        import labelflatten
+        K = [[1500, 0, 320], [0, 1500, 240], [0, 0, 1]]
+        photo = np.random.default_rng(0).random((480, 640))
+        flats = [labelflatten.cylinder_flatten(photo, K, (0, 0, 260), (0, 1, 0), 30.0, mm_per_px=0.5, s_range_mm=(-10, 10))
+                 for _ in range(3)]
+        label = labelflatten.cylinder_stitch(flats, (0, 120, 240))
+        assert label["image"].shape[1] == len(label["arc_mm"])
     """
     op = "cylinder_stitch"
-    if len(flats) < 2 or len(flats) != len(turns_deg):
-        raise ValueError("%s: give 2 or more flat pictures and a turn for each" % op)
+    if isinstance(flats, dict) or not hasattr(flats, "__len__") or len(flats) < 2 or \
+            not all(isinstance(f, dict) and "s_mm" in f and "arc_mm" in f for f in flats) or np.shape(turns_deg) != (len(flats),):
+        raise ValueError("%s: give a list of 2 or more results of cylinder_flatten and turns_deg, a turn for each" % op)
     s0 = np.asarray(flats[0]["s_mm"])
     arc0 = np.asarray(flats[0]["arc_mm"])
     pitch = float(arc0[1] - arc0[0])
