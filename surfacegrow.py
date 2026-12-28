@@ -1084,8 +1084,11 @@ def _p_film(S, ctx, rng, p):
         L = rng.uniform(0.1, 0.3) * ctx.H
         rr = np.arange(ctx.H)[:, None]
         cc_ = np.arange(ctx.W)[None, :]
+        side = np.abs(cc_ - cc)
+        if ctx.tileable:
+            side = np.minimum(side, ctx.W - side)
         wdt = 0.01 * ctx.W * (1 + 0.5 * np.clip((rr - rc) / L, 0, 1))
-        d = np.where((rr >= rc) & (rr <= rc + L), np.abs(cc_ - cc) / wdt, np.inf)
+        d = np.where((rr >= rc) & (rr <= rc + L), side / wdt, np.inf)
         S["height"] += th * 0.6 * np.clip(1 - d * d, 0, None) * soft
 
 

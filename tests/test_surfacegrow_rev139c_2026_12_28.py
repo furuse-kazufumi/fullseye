@@ -167,3 +167,15 @@ def test_a_ball_on_a_tile_marks_every_pixel_it_reaches(shape, bumps):
         a = math.sqrt(2 * 150.0 * 4.0 - 16.0)
         want = np.where(far < a, 4.0 - (150.0 - np.sqrt(np.maximum(150.0 ** 2 - far ** 2, 0))), 0.0)
         assert np.abs(np.abs(S["height"]) - want).max() < 1e-9
+
+
+def test_a_drip_goes_on_across_the_edge_of_a_tile():
+    step = {"part": "film", "drips": 1, "smooth_um": 0}
+    s = G.grow_surface([step], (96, 128), 2.0, 141, tileable=True)["height_um"] - 20.0
+    at = np.random.default_rng([141, 0]).uniform(0, 1, 2) * (0.6 * 96, 128)
+    assert at[1] > 127                                             # this one runs down on the last column
+    row = s[int(at[0]) + 5]
+    assert row[0] > 0.9 * row.max() and row[1] > 0
+    x = np.abs(np.arange(128) - at[1])
+    x = np.minimum(x, 128 - x)
+    assert np.all(np.diff(row[np.argsort(x)]) <= 1e-12)            # falls with the distance the short way round
