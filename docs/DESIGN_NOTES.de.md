@@ -3819,7 +3819,7 @@ Dieses Repository hält das *Warum* in **Kommentaren im Quellcode** fest. Die mi
 - **L105** _(ja)_ — ★2026-12-25: 要求が無いと計算できない op(既定は全部 None)なので、見本の要求を渡す
 - **L107** _(ja)_ — ★2026-12-27: 既定の大きさの答え(142 MiB・180 MiB)は、途中の値の上限 128 MiB を超えて断られる。見本は小さく
 - **L111** _(ja)_ — ★2026-12-27: 点は x・y(または row・col)の名前で渡す。既定は None で、無ければ名指しで断る
-- **L319** _(ja)_ — ★2026-12-28: "IO" was looked for inside words, so that every ``Optional`` and ``Union`` was taken for a file (71 operators)
+- **L321** _(ja)_ — ★2026-12-28: "IO" was looked for inside words, so that every ``Optional`` and ``Union`` was taken for a file (71 operators)
 
 ## `tools/op_example_index.py`
 

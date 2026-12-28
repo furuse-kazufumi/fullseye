@@ -18,20 +18,20 @@
   "verified_through_mcp_pipeline"
  ],
  "counts": {
-  "allowed": 1665,
-  "refused": 1177,
+  "allowed": 1666,
+  "refused": 1176,
   "refused_by_reason": {
    "example_chain_too_long": 16,
    "input_count_differs_from_graph": 2,
    "io_parameter": 128,
    "mcp_pipeline_failed": 11,
    "memory_limit": 3,
-   "no_sample_input": 33,
+   "no_sample_input": 32,
    "nonfinite_output": 28,
    "output_type_differs_from_declared": 8,
    "sample_run_failed": 919,
-   "time_limit": 9,
-   "unsupported_value": 20
+   "time_limit": 8,
+   "unsupported_value": 21
   }
  },
  "ops": {
@@ -11225,6 +11225,96 @@
       "inputs": [
        "stage:4"
       ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "contours_to_gcode": {
+   "ledger": [
+    "opsprintpath",
+    "OPSPRINTPATH"
+   ],
+   "key": "contours_to_gcode",
+   "data": [
+    {
+     "name": "contours",
+     "sort": "table",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "z",
+     "kind": "number",
+     "required": true,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "layer",
+     "kind": "int",
+     "required": false,
+     "unit": null,
+     "default": 0
+    },
+    {
+     "name": "layer_mm",
+     "kind": "number",
+     "required": false,
+     "unit": "mm",
+     "default": 0.2
+    },
+    {
+     "name": "line_width_mm",
+     "kind": "number",
+     "required": false,
+     "unit": "mm",
+     "default": 0.4
+    },
+    {
+     "name": "filament_mm",
+     "kind": "number",
+     "required": false,
+     "unit": "mm",
+     "default": 1.75
+    },
+    {
+     "name": "feed_mm_min",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 1800.0
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "alpha_shape_mesh",
+      "inputs": [
+       "have:points"
+      ],
+      "params": {
+       "alpha": 1.0
+      }
+     },
+     {
+      "op": "mesh_slice_contours",
+      "inputs": [
+       "stage:1"
+      ],
+      "params": {
+       "z": 1.0
+      }
+     },
+     {
+      "op": "contours_to_gcode",
+      "inputs": [
+       "stage:2"
+      ],
+      "params": {
+       "z": 1.0
+      }
      }
     ]
    },
@@ -93847,7 +93937,6 @@
   "contour_fourier_truncation_energy": "sample_run_failed",
   "contour_select": "sample_run_failed",
   "contour_to_world_plane_xld": "sample_run_failed",
-  "contours_to_gcode": "no_sample_input",
   "correlation_quality": "sample_run_failed",
   "course_contains": "sample_run_failed",
   "course_layout": "sample_run_failed",
@@ -94343,7 +94432,7 @@
   "ocr_read_trials": "sample_run_failed",
   "ocr_render_text": "sample_run_failed",
   "ocr_score": "sample_run_failed",
-  "ocr_train": "time_limit",
+  "ocr_train": "unsupported_value",
   "oct_bscan_flatten": "sample_run_failed",
   "oct_from_spectra": "sample_run_failed",
   "oct_interferogram": "io_parameter",

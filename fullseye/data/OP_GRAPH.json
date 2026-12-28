@@ -208550,7 +208550,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "time_limit",
+      "mcp_probe": "unsupported_value",
       "bundle_semantics": "unknown",
       "source_ref": "S00031"
     },
@@ -275528,19 +275528,31 @@
       "executor": {
         "kind": "python",
         "module": "printpath",
-        "callable": "contours_to_gcode"
+        "callable": "contours_to_gcode",
+        "isolation": "worker",
+        "ledger_module": "opsprintpath",
+        "ledger_table": "OPSPRINTPATH",
+        "key": "contours_to_gcode",
+        "data_names": [
+          "contours"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "z",
-          "type": "float",
+          "type": "number",
+          "kind": "number",
           "required": true,
           "range": "undocumented",
-          "unit": "undocumented"
+          "unit": "undocumented",
+          "default": null
         },
         {
           "name": "layer",
           "type": "int",
+          "kind": "int",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -275548,40 +275560,87 @@
         },
         {
           "name": "layer_mm",
-          "type": "float",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "mm",
           "default": 0.2
         },
         {
           "name": "line_width_mm",
-          "type": "float",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "mm",
           "default": 0.4
         },
         {
           "name": "filament_mm",
-          "type": "float",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
-          "unit": "undocumented",
+          "unit": "mm",
           "default": 1.75
         },
         {
           "name": "feed_mm_min",
-          "type": "float",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": 1800.0
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "no_sample_input",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "alpha_shape_mesh",
+            "inputs": [
+              "have:points"
+            ],
+            "params": {
+              "alpha": 1.0
+            }
+          },
+          {
+            "op": "mesh_slice_contours",
+            "inputs": [
+              "stage:1"
+            ],
+            "params": {
+              "z": 1.0
+            }
+          },
+          {
+            "op": "contours_to_gcode",
+            "inputs": [
+              "stage:2"
+            ],
+            "params": {
+              "z": 1.0
+            }
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00061"
     },

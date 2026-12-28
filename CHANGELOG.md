@@ -281,6 +281,9 @@ Which one to use:
 Limits: a mesh stands for the smooth surface only as well as its triangles do, and noise makes a surface longer (0.5 % and more when the scatter is a tenth
 of the edge length); smooth a scan first. A strongly closed shape (more than half a ball) is stretched by tens of percent: cut it into parts.
 
+Not yet through MCP: `mesh_unfold` and `mesh_cut_open` are refused there, because the tool hands the table of faces (whole numbers) on as decimals. From
+Python they work.
+
 ### New: slow flow along ducts and grooves (module `ductflow`)
 
 - `duct_flow` in the drive ledger, category `duct_flow`: the flow rate for a pressure drop, or the other way round, from a picture or the outline of
