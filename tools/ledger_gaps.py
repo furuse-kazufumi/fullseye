@@ -334,6 +334,13 @@ KNOB_EXEMPT = {
     # probe's 100 / 400, and tests/test_shapefeat.py::test_the_limits_are_reported_not_hidden shows it live.
     ("detect_shapes", "max_shapes"):
         "row cap: changes only how many rows are kept; the probe's three shapes stay under 100",
+    # posetree(2026-12-27): 受けるか断るかだけを変え、受けた答えは変えない。両側を見る試験は
+    # tests/test_posetree.py::test_the_rotation_tolerance_only_accepts_or_refuses。
+    ("frame_pose", "rotation_tol"):
+        "acceptance bound: changing it only accepts or refuses a rounded matrix; an accepted pose is unchanged",
+    # posefit(2026-12-27): 同上。試験は tests/test_posefit.py::test_pairs_must_be_of_one_moment。
+    ("frame_hand_eye", "time_tol"):
+        "acceptance bound: changing it only accepts or refuses pairs of different moments; the answer is unchanged",
     ("recover_pose", "planar_tol"):
         "acceptance bound: changing it only accepts or rejects a near-planar pair; "
         "an accepted pose is unchanged",

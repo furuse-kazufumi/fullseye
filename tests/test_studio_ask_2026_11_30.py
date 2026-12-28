@@ -32,6 +32,7 @@ import pytest
 
 import studio
 import studio_ask as ask
+from clockkit import rounds_until
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 LANGS = ("en", "ja", "zh", "tw", "ko", "de", "hi")
@@ -675,7 +676,7 @@ SENTINEL = "clipboard-sentinel-of-test_studio_ask"
 def _pump(sec=0.15):
     from PySide6 import QtWidgets
     end = time.monotonic() + sec
-    while time.monotonic() < end:
+    for _ in rounds_until(end):
         QtWidgets.QApplication.processEvents()
         time.sleep(0.01)
 

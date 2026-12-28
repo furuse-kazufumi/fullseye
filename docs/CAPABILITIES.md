@@ -864,11 +864,11 @@ X 線(や可視光)の透過像は「どれだけ吸われたか」しか写し�
 
 推奨パイプライン: [`rgb_to_lab`](ops/imgmetrics/colorspace/rgb_to_lab.md) → [`delta_e_2000`](ops/imgmetrics/colordiff/delta_e_2000.md)
 
-代替: [`rgb_to_xyz`](ops/imgmetrics/colorspace/rgb_to_xyz.md), [`xyz_to_lab`](ops/imgmetrics/colorspace/xyz_to_lab.md), [`delta_e_76`](ops/imgmetrics/colordiff/delta_e_76.md), [`delta_e_map`](ops/imgmetrics/colordiff/delta_e_map.md), [`cie_xyz_from_wavelength`](ops/optics/appearance/cie_xyz_from_wavelength.md), [`srgb_to_linear`](ops/gfx2d/colorspace/srgb_to_linear.md)
+代替: [`rgb_to_xyz`](ops/imgmetrics/colorspace/rgb_to_xyz.md), [`xyz_to_lab`](ops/imgmetrics/colorspace/xyz_to_lab.md), [`delta_e_76`](ops/imgmetrics/colordiff/delta_e_76.md), [`delta_e_map`](ops/imgmetrics/colordiff/delta_e_map.md), [`cie_xyz_from_wavelength`](ops/optics/appearance/cie_xyz_from_wavelength.md), [`srgb_to_linear`](ops/gfx2d/colorspace/srgb_to_linear.md), [`linear_to_srgb`](ops/gfx2d/colorspace/linear_to_srgb.md)
 
-限界: 符号化 RGB を線形として扱うと全部ずれる。白色点(D50 / D65)の違う Lab を直接比べない。色恒常性に勝ち続ける手法は無い(`poc_white_balance`)。
+限界: `rgb_to_lab`・`rgb_to_xyz`・`delta_e_map` は**ガンマ付きの sRGB**(ふつうの 8 bit 画像のまま)を待つ。線形 RGB(RAW の現像の途中や `spectrum_to_srgb` の出力)をそのまま渡すとガンマを二重に外して全部ずれるので、先に `linear_to_srgb` で戻す。白色点(D50 / D65)の違う Lab を直接比べない。色恒常性に勝ち続ける手法は無い(`poc_white_balance`)。
 
-実寸校正: 画素 → mm は関係しない。校正は**線形化**(`srgb_to_linear`)と**白色点**で、色差 ΔE は無次元。
+実寸校正: 画素 → mm は関係しない。校正にあたるのは、入力が**ガンマ付きの sRGB か線形か**をそろえる事と**白色点**で、色差 ΔE は無次元。
 
 動く例: `poc_white_balance`, `poc_pigment_unmixing`
 

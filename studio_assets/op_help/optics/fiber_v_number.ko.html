@@ -7,6 +7,8 @@
 <p>규격화 주파수 V = 2π a NA / λ와 단일 모드인지 여부(V &lt; 2.4048 = J0의 첫 영점).</p>
 <p>&gt; 아래 상세 설명은 원문입니다 —— 요약과 제목은 번역되어 있습니다.</p>
 <p>返り値: dict(v, single_mode, cutoff_wavelength_nm) —— cutoff は V = 2.4048 になる波長(これより長い波長で単一モード)。</p>
+<p><code style="color:#22d3bf">na</code> は屈折率から求める<b>理論の NA</b> <code style="color:#22d3bf">√(n_core² − n_clad²)</code>。データシートの NA は遠視野の強さが 1 % に落ちる角度で測った値で、理論の値より大きい。それをそのまま入れると V が大きく出て、単一モードの</p>
+<p>ファイバが多モードと出る: 標準の単一モードファイバ(ITU-T G.652、コア直径約 8.2 µm)でデータシートの NA 0.14 を入れると cutoff は 1500 nm になり、仕様の 1260 nm 以下と合わず、1310 nm で多モードと出る。0.12 なら cutoff は 1285 nm で、1310 nm でも単一モード。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">패밀리 공통 입력 계약(fail-closed)</h3>
 <p>optics 의 모든 연산자는 입력을 검증한 뒤에 계산합니다(조용히 통과시키지 않습니다):</p>
 <p style="margin:2px 0 2px 12px">• <b>단위는 인자 이름에 넣습니다</b> — <code style="color:#22d3bf">_mm</code> / <code style="color:#22d3bf">_um</code> / <code style="color:#22d3bf">_deg</code> / <code style="color:#22d3bf">_mrad</code>. mm 와 µm 를 혼동하면 crash 가 아니라 「그럴듯하게 틀린 답」이 나오므로 이름으로 막습니다. 크기로 단위를 추측하는 처리는 일절 하지 않습니다.</p>

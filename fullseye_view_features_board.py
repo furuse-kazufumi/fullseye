@@ -6,10 +6,13 @@ Qt is handed in by the caller. A pane gives: ``model``, ``put(text)`` (a new con
 """
 from __future__ import annotations
 
+import html
 import math
+import re
 from types import SimpleNamespace
 
 import fullseye_view_conditions as conditions
+import fullseye_view_mt as mt
 import studio_theme
 from fullseye_view_conditions import HIGH, LOW, MIDDLE, NEW, Grip
 from fullseye_view_features_words import word
@@ -48,6 +51,22 @@ def parts(QtWidgets, QtGui, QtCore, colour):
 
     def place(model, key, box, value):
         return box.left() + round(model.part_of(key, value) * (box.width() - 1))
+
+    def draw_samples(pen, box, model, key):
+        """Where the samples lie: a good one is a tick from the top, a bad one a small cross at the foot, so that no colour is needed to tell them."""
+        if not model.samples:
+            return
+        values, row = model.value(key), {n: i for i, n in enumerate(model.numbers.tolist())}
+        pen.save()
+        for keep in (True, False):
+            pen.setPen(QtGui.QPen(colour("text"), 1))
+            for x in sorted({place(model, key, box, float(values[row[n]])) for n, k in model.samples.items() if k is keep and n in row and math.isfinite(values[row[n]])}):
+                if keep:
+                    pen.drawLine(x, box.top(), x, box.top() + 5)
+                else:
+                    pen.drawLine(x - 2, box.bottom() - 4, x + 2, box.bottom())
+                    pen.drawLine(x + 2, box.bottom() - 4, x - 2, box.bottom())
+        pen.restore()
 
     def draw_span(pen, box, model, key, span, hot="", limits=False):
         """The taken part of a histogram with its grips. The condition: a filled grip at the foot; the limits: a red dotted line with an open one on
@@ -388,6 +407,12 @@ def parts(QtWidgets, QtGui, QtCore, colour):
         from fullseye_view_features_words import language
         return language()
 
+    def short(where, most=3):
+        """The first ranges of a long condition with four digits; the whole is in the tip."""
+        parts = where.split(" and ")
+        first = " and ".join(re.sub(r"-?\d+\.\d{3,}(?:[eE][-+]?\d+)?", lambda m: "%.4g" % float(m[0]), p) for p in parts[:most])
+        return first + (" · " + word("and more").format(n=len(parts) - most) if len(parts) > most else "")
+
     class Board(QtWidgets.QFrame):
         """The rows. It shows ``model.board`` and changes it; the pane puts the new condition everywhere."""
 
@@ -427,10 +452,20 @@ def parts(QtWidgets, QtGui, QtCore, colour):
             self.area.setWidget(self.body)
             outer.addWidget(self.area)
             foot = QtWidgets.QHBoxLayout()
+            self.best = tool(self, word("Ranges from samples"), word("ranges tip"), self.optimize, True)
+            self.cost = QtWidgets.QSpinBox(self)
+            self.cost.setRange(1, 100)
+            self.cost.setValue(5)
+            self.cost.setPrefix(word("miss") + " × ")
+            self.cost.setToolTip(word("cost tip"))
+            self.cost.setAccessibleName(word("cost tip"))
+            self.job, self.clock = None, QtCore.QTimer(self)
+            self.clock.setInterval(100)
+            self.clock.timeout.connect(self.look_at_job)
             self.more = tool(self, "＋ " + word("Add a row"), word("Add a row"), lambda: self.act(lambda b: b.add(self.model)), True)
             self.ask = tool(self, "", word("Mark regions with K (keep) and X (drop), then ask"), self.propose, True)
             self.copy = tool(self, word("Copy the condition"), word("Copy the condition"), lambda: pane._copy_and_say("condition"), True)
-            for one in (self.more, self.ask, self.copy):
+            for one in (self.more, self.ask, self.best, self.cost, self.copy):
                 foot.addWidget(one)
             foot.addStretch(1)
             outer.addLayout(foot)
@@ -446,6 +481,35 @@ def parts(QtWidgets, QtGui, QtCore, colour):
             offer.addWidget(tool(self, "×", word("Dismiss"), self.dismiss))
             outer.addWidget(self.offer)
             self.offer.hide()
+            self.count = QtWidgets.QLabel(self)                  # what the condition does to the samples, at any time
+            self.count.setWordWrap(True)
+            outer.addWidget(self.count)
+            self.told, self.told_of = QtWidgets.QLabel(self), None                       # what the calculation has to say about the samples
+            self.told.setWordWrap(True)
+            self.told.setTextFormat(Qt.TextFormat.RichText)
+            self.told.setTextInteractionFlags(Qt.TextInteractionFlag.LinksAccessibleByMouse | Qt.TextInteractionFlag.LinksAccessibleByKeyboard)
+            self.told.linkActivated.connect(lambda which: pane._do("select %s" % which))
+            self.tells = QtWidgets.QScrollArea(self)             # a few lines high: the picture stays in sight, the rest is scrolled
+            self.tells.setWidgetResizable(True)
+            self.tells.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
+            self.tells.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+            self.tells.setStyleSheet("QScrollArea { background: transparent; }")
+            self.told.setStyleSheet("background: transparent;")
+            self.told.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+            self.tells.setWidget(self.told)
+            self.tells.viewport().setAutoFillBackground(False)
+            self.tells.hide()
+            outer.addWidget(self.tells)
+            self.gate = QtWidgets.QWidget(self)                  # the ranges of the good samples, while they are used
+            gate = QtWidgets.QHBoxLayout(self.gate)
+            gate.setContentsMargins(0, 0, 0, 0)
+            self.known = QtWidgets.QLabel(self.gate)
+            self.known.setWordWrap(True)
+            self.known.setTextFormat(Qt.TextFormat.PlainText)
+            gate.addWidget(self.known, 1)
+            gate.addWidget(tool(self, "×", word("known off"), lambda: pane._do("known off")))
+            outer.addWidget(self.gate)
+            self.gate.hide()
             self.hint = QtWidgets.QLabel(self)
             self.hint.setWordWrap(True)
             self.hint.setStyleSheet(studio_theme.fill("color: {muted};"))
@@ -501,6 +565,20 @@ def parts(QtWidgets, QtGui, QtCore, colour):
             self.ask.setText(word("From samples: {keep} to keep, {drop} to drop").format(keep=keep, drop=len(model.samples) - keep))
             there = bool(conditions.proposers())
             self.ask.setEnabled(there and 0 < keep < len(model.samples))
+            counts = mt.sample_counts(model)
+            self.gate.setVisible(bool(model.known))
+            self.known.setText(word("known ranges").format(n=int(model.unknown.sum()), where=short(str(model.known))))
+            self.known.setToolTip(str(model.known))
+            if self.told_of is not model:
+                self.tells.hide()
+            self.best.setVisible(mt.able())
+            self.cost.setVisible(mt.able())
+            self.best.setEnabled(self.job is not None or keep >= mt.GOOD_AT_LEAST and keep < len(model.samples))
+            self.count.setVisible(counts is not None)
+            if counts is not None:
+                self.count.setText(word("samples now").format(dropped=len(counts["dropped"]), good=counts["good"], missed=len(counts["missed"]), bad=counts["bad"])
+                                   + (" · " + word("unknown samples").format(n=len(counts["unknown"])) if counts["unknown"] else "")
+                                   + (" · " + word("bad outside").format(n=len(counts["outside"])) if counts["outside"] else ""))
             self.fit()
 
         def narrow_below(self):
@@ -525,8 +603,88 @@ def parts(QtWidgets, QtGui, QtCore, colour):
             except (ValueError, ImportError) as exc:
                 self.pane.said.emit(str(exc))
 
+        def optimize(self):
+            """Compute the ranges beside the window; a second press stops it."""
+            if self.job is not None:
+                self.end_job()
+                self.pane.said.emit(word("stopped"))
+                return
+            try:
+                self.job = mt.Job(self.model, self.cost.value())
+            except ValueError as exc:
+                self.pane.said.emit(str(exc))
+                return
+            self.dismiss()
+            self.tells.hide()
+            self.best.setText("■ " + word("Stop"))
+            self.clock.start()
+
+        def end_job(self):
+            job, self.job = self.job, None
+            self.clock.stop()
+            if job is not None and not job.done:
+                job.stop()
+            self.best.setText(word("Ranges from samples"))
+
+        def look_at_job(self):
+            job = self.job
+            if job is None or not job.done:
+                if job is not None and not job.fits(self.model):  # other samples or another table: nobody waits for this any more
+                    self.end_job()
+                    self.pane.said.emit(word("samples changed"))
+                return
+            self.end_job()
+            if not job.fits(self.model):
+                self.pane.said.emit(word("samples changed"))
+            elif job.error:
+                self.pane.said.emit(job.error)
+            else:
+                self.show_ranges(job.answer)
+
+        def tell(self, answer):
+            """Samples to look at again, the farthest first: a number selects the region in the picture. Whether it goes is decided by the person."""
+            lines, link = [], lambda numbers, text: '<a style="color: %s" href="%s">%s</a>' % (studio_theme.colour("accent_hi"), ",".join(map(str, numbers)), text)
+            far = answer["suspects"]
+            if far:
+                more = len(far) - 5
+                lines.append(word("look again") + " " + ", ".join(link([n], n) for n in far[:5])
+                             + (" · " + link(far, word("and more").format(n=more)) if more > 0 else ""))
+            for kind in ("good", "bad"):
+                numbers = answer["unknown"][kind]
+                if numbers:
+                    lines.append(word("no answer " + kind).format(n=len(numbers)) + " " + ", ".join(link([n], n) for n in numbers[:5])
+                                 + (" · " + link(numbers, word("and more").format(n=len(numbers) - 5)) if len(numbers) > 5 else ""))
+            lines += ["⚠ " + html.escape(note) for note in answer["notes"]]
+            self.told.setText("<br>".join(lines))
+            self.tells.setFixedHeight(min(5, len(lines) + 1) * self.fontMetrics().lineSpacing() + 6)
+            self.tells.setVisible(bool(lines))
+            self.told_of = self.model
+
+        def show_ranges(self, answer):
+            self.tell(answer)
+            self.explain(answer)
+
+        def explain(self, answer):
+            """The answer in words. How it does on parts that it has not seen comes first; when that is not known, this is said."""
+            said = [word("held back").format(dropped=answer["held"][0], missed=answer["held"][1]) if answer["held"] else word("only the samples")]
+            if answer["advice"] == "none" or not answer["where"]:
+                said.append(word("cannot be told apart"))
+            elif answer["advice"] == "md":
+                said.append(word("distance is better"))
+            if answer["order"]:
+                said.append(word("useful order") + " " + ", ".join("%s %.1f dB" % (word(k), g) for k, g in answer["order"]))
+            if not answer["where"]:
+                self.proposal = None
+                self.offered.setText(" · ".join(said))
+                self.take.setEnabled(False)
+                self.offer.show()
+                return
+            found = conditions.judged(self.model, conditions.Proposal(answer["where"], note=" · ".join(said), sure=answer["sure"], known=answer["known"]))
+            self.show_proposal(found)
+
         def show_proposal(self, found):
             self.proposal = found
+            self.take.setEnabled(True)
             wrong = word("all samples right") if not found.wrong else "; ".join(filter(None, (
                 word("{n} to keep would go: {which}").format(n=len(found.lost), which=", ".join(map(str, found.lost[:8]))) if found.lost else "",
                 word("{n} to drop would stay: {which}").format(n=len(found.kept), which=", ".join(map(str, found.kept[:8]))) if found.kept else "")))
@@ -537,6 +695,11 @@ def parts(QtWidgets, QtGui, QtCore, colour):
             found = self.proposal
             self.dismiss()
             if found is not None:
+                try:
+                    self.model.set_known(found.known)            # both: with the condition alone an unknown part would pass
+                except ValueError as exc:
+                    self.pane.said.emit(str(exc))
+                    return
                 self.pane.put(found.where)
 
         def dismiss(self):
@@ -638,7 +801,7 @@ def parts(QtWidgets, QtGui, QtCore, colour):
                     top.setFont(0, bold)
                     top.setForeground(0, colour("title"))
                 span = "%s – %s %s" % (row["low"], row["high"], row["unit"] if row["unit"] != "grey" else word("grey")) if row["low"] is not None else (
-                    word("needs a picture") if not row["there"] else "–")
+                    word("needs an area" if row["group"] == "pattern" else "needs a picture") if not row["there"] else "–")
                 item = QtWidgets.QTreeWidgetItem(top, [row["title"], row["key"], span.strip(), *([word("turning " + row["turning"]) if row["turning"] else ""] if turns else []), row["meaning"]])
                 item.setData(0, Qt.ItemDataRole.UserRole, row["key"])
                 for k in range(len(heads)):
@@ -817,4 +980,4 @@ def parts(QtWidgets, QtGui, QtCore, colour):
             else:
                 super().keyPressEvent(event)
 
-    return SimpleNamespace(draw_bars=draw_bars, draw_span=draw_span, span_text=span_text, Bars=Bars, Board=Board, Names=Names, Hints=Hints, Closer=Closer, CURSORS=CURSORS)
+    return SimpleNamespace(draw_bars=draw_bars, draw_samples=draw_samples, draw_span=draw_span, span_text=span_text, Bars=Bars, Board=Board, Names=Names, Hints=Hints, Closer=Closer, CURSORS=CURSORS)

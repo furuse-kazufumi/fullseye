@@ -8,7 +8,7 @@ gpu: なし
 examples: [merge_scans_and_find_dent]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.6  # fullseye lib version this note was generated for
+version: 1.3.7  # fullseye lib version this note was generated for
 ---
 
 # cloud_merge — 3D `cloud` op

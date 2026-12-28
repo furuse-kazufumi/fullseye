@@ -1,0 +1,23 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">arm_manipulability — DRIVE <code style="color:#22d3bf">armkin</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">table × signal</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.arm_manipulability(arm: &#x27;dict&#x27;, q_rad) -&gt; &#x27;dict&#x27;</code> (implementation को सीधे call करना हो तो <code style="color:#22d3bf">import armkin; armkin.arm_manipulability(arm: &#x27;dict&#x27;, q_rad) -&gt; &#x27;dict&#x27;</code>, registry से लेना हो तो <code style="color:#22d3bf">opsdrive.get(&quot;arm_manipulability&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
+<p>रोबोट भुजा विलक्षण स्थिति के कितने पास है, जहाँ गति की कोई एक दिशा खो जाती है।</p>
+<p>&gt; नीचे का विस्तृत विवरण मूल text में है — सारांश और headings का अनुवाद हो चुका है।</p>
+<p>From the singular values of the Jacobian, with its three rows of speed divided by <code style="color:#22d3bf">length_m</code> (the stretched length of the arm) so that metres and radians can be compared: <code style="color:#22d3bf">smallest</code> (0 = singular), <code style="color:#22d3bf">condition</code> (largest / smallest, inf when singular), <code style="color:#22d3bf">manipulability</code> (their product, Yoshikawa&#x27;s measure) and <code style="color:#22d3bf">lost_motion</code> (6: the direction, speed then turning, that is hardest to move in).</p>
+<p>Only the directions the arm has at all are measured: 6 for most, 3 for an arm that stays in a plane, never more than joints. Their number is found from a few other positions of the same arm, so a singular position does not hide it. <code style="color:#22d3bf">motions</code> (r x 6, unit rows: speed in units of <code style="color:#22d3bf">length_m</code>, then turning) says which directions were measured here.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>
+<p style="margin:2px 0 2px 12px">• Sample data catalog (DL URL / license) — 2-D के लिए skimage.data (BSD/public) + synthetic, 3-D के लिए real data sources (Stanford/PDS आदि) के DL URL।</p>
+<p style="margin:2px 0 2px 12px">• Operators का स्रोत और संदर्भ — इस op family के मूल research/methods के स्रोत।</p>
+<p style="margin:2px 0 2px 12px">• Algorithm का मानक स्रोत (लेखक, वर्ष) और उपयोग ऊपर की <b>family usage guide</b> में दिए गए हैं।</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">चलाए जा सकने वाले उदाहरण (verified samples जो सच में यह op call करते हैं)</h3>
+<p style="margin:2px 0 2px 12px">• (अभी कुछ नहीं)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">वे अगले ops जिनसे type जुड़ता है (<code style="color:#22d3bf">table</code> को input के रूप में लेते हैं)</h3>
+<p><a style="color:#22d3bf" href="opdrive:course_layout">course_layout</a> · <a style="color:#22d3bf" href="opdrive:course_occupancy">course_occupancy</a> · <a style="color:#22d3bf" href="opdrive:course_contains">course_contains</a> · <a style="color:#22d3bf" href="opdrive:world_build">world_build</a> · <a style="color:#22d3bf" href="opdrive:world_camera">world_camera</a> · <a style="color:#22d3bf" href="opdrive:world_move">world_move</a> · <a style="color:#22d3bf" href="opdrive:lidar_scan">lidar_scan</a> · <a style="color:#22d3bf" href="opdrive:rss_longitudinal_same">rss_longitudinal_same</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">इसी category के (<code style="color:#22d3bf">armkin</code>)</h3>
+<p><a style="color:#22d3bf" href="opdrive:arm_from_dh">arm_from_dh</a> · <a style="color:#22d3bf" href="opdrive:arm_from_urdf">arm_from_urdf</a> · <a style="color:#22d3bf" href="opdrive:arm_preset">arm_preset</a> · <a style="color:#22d3bf" href="opdrive:arm_with_tool">arm_with_tool</a> · <a style="color:#22d3bf" href="opdrive:arm_fk">arm_fk</a> · <a style="color:#22d3bf" href="opdrive:arm_jacobian">arm_jacobian</a> · <a style="color:#22d3bf" href="opdrive:arm_ik">arm_ik</a> · <a style="color:#22d3bf" href="opdrive:arm_ik_numeric">arm_ik_numeric</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: armkin.py — DRIVE operator registry. यह per-op note <code style="color:#22d3bf">tools/opdocs.py md</code> से अपने-आप generate होता है (हाथ से edit न करें)।*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

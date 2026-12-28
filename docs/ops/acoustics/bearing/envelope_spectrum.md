@@ -8,7 +8,7 @@ gpu: なし
 examples: [acoustic_condition_monitoring, poc_bearing_diagnosis]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.6  # fullseye lib version this note was generated for
+version: 1.3.7  # fullseye lib version this note was generated for
 ---
 
 # envelope_spectrum — ACOUSTICS `bearing` op
@@ -57,6 +57,13 @@ there is nothing there**:
     narrow band, above the real defect's 9434 — the ordering is reversed,
     which is why the number below the table in this docstring ("white
     noise 365") only holds at that one band width.
+
+    A large ``local_prominence`` says that a periodic line is really
+    there, not that the machine is faulty. A healthy motor measured in
+    the field gave 85.5, far above the 2.2-3.3 of noise, from a real line
+    at four times the shaft rate. Compare ``peak_freq`` with the defect
+    frequencies of the bearing (outer race, inner race, ball, cage) and
+    with the shaft harmonics before reading a line as a defect.
 ``band_fraction``
     the RMS of the band-passed signal divided by the RMS of the input — how
     much of the record actually lives in the demodulation band.

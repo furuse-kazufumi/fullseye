@@ -14,8 +14,8 @@
   },
   {
    "id": "validated-public-real-data",
-   "ja": "公開された実写・実測データを使う例が、門で実際に走っている",
-   "en": "At least one linked example that runs in CI is driven by real, publicly available measured data."
+   "ja": "公開された実写・実測データを使う例が、門で実際に走っていて、その能力の op を 1 つ以上使っている",
+   "en": "At least one linked example that runs in CI is driven by real, publicly available measured data and calls at least one of the capability's operators."
   },
   {
    "id": "validated-hardware",
@@ -136,6 +136,10 @@
      "real_data_read_in_gate": true,
      "real_datasets_read": [
       "skimage.data:coins"
+     ],
+     "capability_ops_used": [
+      "blob_count",
+      "blob_label"
      ]
     },
     {
@@ -145,7 +149,11 @@
      "executed": true,
      "registry": "examples2d",
      "real_data_read_in_gate": false,
-     "real_datasets_read": []
+     "real_datasets_read": [],
+     "capability_ops_used": [
+      "blob_count_interval",
+      "blob_label"
+     ]
     }
    ]
   },
@@ -350,7 +358,14 @@
      "executed": true,
      "registry": "examples2d",
      "real_data_read_in_gate": false,
-     "real_datasets_read": []
+     "real_datasets_read": [],
+     "capability_ops_used": [
+      "cover_ratio_grade",
+      "fisher_lda_fit",
+      "fisher_lda_score",
+      "plant_color_index",
+      "superpixel_color_texture_features"
+     ]
     }
    ]
   },
@@ -582,6 +597,16 @@
      "real_data_read_in_gate": true,
      "real_datasets_read": [
       "ngs-geodetic-benchmarks"
+     ],
+     "capability_ops_used": [
+      "dem_datum_shift_3param",
+      "dem_ecef_to_geodetic",
+      "dem_enu_from_geodetic",
+      "dem_geodetic_from_enu",
+      "dem_geodetic_to_ecef",
+      "dem_geoid_height",
+      "dem_height_frame_convert",
+      "dem_height_frame_residual"
      ]
     },
     {
@@ -633,7 +658,18 @@
      "executed": true,
      "registry": "examples2d",
      "real_data_read_in_gate": false,
-     "real_datasets_read": []
+     "real_datasets_read": [],
+     "capability_ops_used": [
+      "anomaly_image_auroc",
+      "anomaly_pixel_auroc",
+      "anomaly_pro",
+      "anomaly_region_overlap",
+      "compare_to_golden",
+      "varmodel_alignment",
+      "varmodel_calibrate",
+      "varmodel_fit",
+      "varmodel_score"
+     ]
     },
     {
      "id": "anomaly_eval_metrics",
@@ -663,7 +699,17 @@
      "executed": true,
      "registry": "examples2d",
      "real_data_read_in_gate": false,
-     "real_datasets_read": []
+     "real_datasets_read": [],
+     "capability_ops_used": [
+      "darkfield_scatter_relation",
+      "dpc_integrate",
+      "grating_step_period_estimate",
+      "grating_stepping_simulate",
+      "grating_three_image_retrieve",
+      "talbot_carpet",
+      "talbot_grating_design",
+      "talbot_source_visibility"
+     ]
     }
    ]
   },
@@ -707,7 +753,21 @@
      "executed": true,
      "registry": "examples2d",
      "real_data_read_in_gate": false,
-     "real_datasets_read": []
+     "real_datasets_read": [],
+     "capability_ops_used": [
+      "cavity_strain_transfer",
+      "chirp_mass_from_track",
+      "chirp_newtonian",
+      "coincidence_delay",
+      "fabry_perot_response",
+      "matched_filter_snr",
+      "michelson_dc_readout",
+      "optimal_snr",
+      "pdh_error_signal",
+      "psd_welch",
+      "quantum_noise_budget",
+      "whiten_by_psd"
+     ]
     }
    ]
   },
@@ -755,6 +815,21 @@
      "real_data_read_in_gate": true,
      "real_datasets_read": [
       "liverpool-oct-paint-sdoct"
+     ],
+     "capability_ops_used": [
+      "oct_ascan",
+      "oct_bscan",
+      "oct_bscan_boundaries",
+      "oct_bscan_flatten",
+      "oct_bscan_simulate",
+      "oct_design",
+      "oct_dispersion_broadening",
+      "oct_dispersion_compensate",
+      "oct_dispersion_estimate",
+      "oct_from_spectra",
+      "oct_interferogram",
+      "oct_k_linearize",
+      "oct_layer_thickness"
      ]
     }
    ]
@@ -765,7 +840,7 @@
    "title_en": "Inner diameter of a round part, all the way to millimetres",
    "category": "測る",
    "note": "docs/capabilities/inner-diameter-in-mm.md",
-   "status": "validated-public-real-data",
+   "status": "verified-synthetic",
    "ops_total": 4,
    "ops_named_in_tests": 4,
    "ops_not_named_in_tests": [],
@@ -794,7 +869,8 @@
      "real_data_read_in_gate": true,
      "real_datasets_read": [
       "skimage.data:coins"
-     ]
+     ],
+     "capability_ops_used": []
     }
    ]
   },
@@ -1100,6 +1176,24 @@
      "real_datasets_read": [
       "refractiveindex-info-green2008-si",
       "refractiveindex-info-metals-nk"
+     ],
+     "capability_ops_used": [
+      "abbe_number",
+      "glass_map",
+      "material_absorption",
+      "material_dispersion",
+      "material_extinction",
+      "material_from_curves",
+      "material_from_sellmeier",
+      "material_optical_constants",
+      "material_record",
+      "material_reflectance",
+      "material_table",
+      "material_transmittance",
+      "plate_focus_shift",
+      "read_glass_catalog_agf",
+      "silicon_free_carrier_absorption",
+      "thermo_optic_coefficient"
      ]
     }
    ]
@@ -1168,7 +1262,17 @@
      "executed": true,
      "registry": "examples2d",
      "real_data_read_in_gate": false,
-     "real_datasets_read": []
+     "real_datasets_read": [],
+     "capability_ops_used": [
+      "carbon_black_absorption",
+      "hyperspectral_band_weights",
+      "hyperspectral_capture",
+      "ingaas_photodiode_qe",
+      "kubelka_munk_reflectance",
+      "material_nir_absorption",
+      "nir_model_info",
+      "spectral_reflectance_from_material"
+     ]
     }
    ]
   },
@@ -1249,6 +1353,17 @@
      "real_data_read_in_gate": true,
      "real_datasets_read": [
       "hokusai-great-wave-met"
+     ],
+     "capability_ops_used": [
+      "contour_epicycle_chain",
+      "contour_fourier_complex",
+      "contour_fourier_truncation_energy",
+      "mst_length",
+      "stipple_energy",
+      "stipple_points_from_image",
+      "stroke_resample_closed",
+      "stroke_tone_error",
+      "stroke_tour_closed"
      ]
     }
    ]
@@ -1321,7 +1436,21 @@
      "executed": true,
      "registry": "examples2d",
      "real_data_read_in_gate": false,
-     "real_datasets_read": []
+     "real_datasets_read": [],
+     "capability_ops_used": [
+      "anomaly_image_auroc",
+      "anomaly_image_f1_max",
+      "anomaly_operating_point",
+      "anomaly_pixel_auroc",
+      "anomaly_pixel_f1_max",
+      "anomaly_pro",
+      "anomaly_region_overlap",
+      "patch_features",
+      "patchbank_fit",
+      "patchbank_score",
+      "patchdist_fit",
+      "patchdist_score"
+     ]
     },
     {
      "id": "anomaly_eval_metrics",
@@ -1493,7 +1622,13 @@
      "executed": true,
      "registry": "examples2d",
      "real_data_read_in_gate": false,
-     "real_datasets_read": []
+     "real_datasets_read": [],
+     "capability_ops_used": [
+      "pl_diffusion_psf",
+      "pl_groove_visibility",
+      "pl_image_simulate",
+      "pod_hitmiss_fit"
+     ]
     }
    ]
   },
@@ -1579,7 +1714,11 @@
      "executed": true,
      "registry": "examples2d",
      "real_data_read_in_gate": false,
-     "real_datasets_read": []
+     "real_datasets_read": [],
+     "capability_ops_used": [
+      "points_render",
+      "render_point_depth"
+     ]
     }
    ]
   },
@@ -1795,6 +1934,12 @@
       "skimage.data:clock",
       "skimage.data:coffee",
       "skimage.data:gravel"
+     ],
+     "capability_ops_used": [
+      "isc_match",
+      "ocm_match",
+      "radial_reach_filter",
+      "scc_match"
      ]
     }
    ]
@@ -1876,6 +2021,13 @@
       "fileio-real:sdss_r_ngc2420_skyview_clip.fits",
       "fileio-real:tubhiswt_C0.ome.tif",
       "fileio-real:tubhiswt_C1.ome.tif"
+     ],
+     "capability_ops_used": [
+      "astro_fits_read",
+      "e57_read",
+      "em_mrc_read",
+      "nifti_read",
+      "ome_tiff_read"
      ]
     }
    ]
@@ -1934,7 +2086,15 @@
      "executed": true,
      "registry": "examples2d",
      "real_data_read_in_gate": false,
-     "real_datasets_read": []
+     "real_datasets_read": [],
+     "capability_ops_used": [
+      "blob_features",
+      "blob_label",
+      "pod_hitmiss_fit",
+      "seg_boundary_f",
+      "seg_dice_jaccard",
+      "sem_render"
+     ]
     }
    ]
   },
@@ -2085,6 +2245,14 @@
      "real_data_read_in_gate": true,
      "real_datasets_read": [
       "bop-tless"
+     ],
+     "capability_ops_used": [
+      "depth_to_points",
+      "estimate_normals",
+      "euclidean_clusters",
+      "fit_plane_ransac",
+      "ppf_model",
+      "surface_match"
      ]
     }
    ]
@@ -2248,7 +2416,20 @@
      "executed": true,
      "registry": "examples2d",
      "real_data_read_in_gate": false,
-     "real_datasets_read": []
+     "real_datasets_read": [],
+     "capability_ops_used": [
+      "tem_amorphous_film",
+      "tem_ctf",
+      "tem_ctf_correct",
+      "tem_ctf_estimate",
+      "tem_ctf_profile",
+      "tem_image_weak_phase",
+      "tem_multislice",
+      "tem_power_spectrum",
+      "tem_projected_potential",
+      "tem_scherzer",
+      "tem_wavelength"
+     ]
     }
    ]
   },
@@ -2380,6 +2561,13 @@
       "sanchez-arriaga2023-sio2-standards",
       "schwarz2024-sio2-micrograph",
       "schwarz2024-sio2-reflectance"
+     ],
+     "capability_ops_used": [
+      "film_color",
+      "film_thickness_fft",
+      "film_thickness_fit",
+      "film_thickness_map",
+      "multilayer_reflectance"
      ]
     }
    ]
@@ -2673,10 +2861,10 @@
   }
  ],
  "example_execution": {
-  "examples2d_total": 508,
+  "examples2d_total": 513,
   "run_by_the_poc_gate": 318,
-  "run_by_the_example_gate": 190,
-  "scripts_on_disk": 517,
+  "run_by_the_example_gate": 195,
+  "scripts_on_disk": 522,
   "excluded_from_the_registry": 9,
   "excluded_but_run_by_a_named_test": {
    "lensfile_tolerance_worst_mtf": [

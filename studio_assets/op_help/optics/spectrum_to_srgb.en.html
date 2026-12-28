@@ -7,7 +7,8 @@
 <p>Spectral reflectance → <b>linear sRGB</b> (before gamma). Normalised so a white surface (reflectance 1) becomes (1,1,1).</p>
 <p>nm:           wavelength grid (K,) [nm]. Monotonically increasing.</p>
 <p>reflectance:  spectral reflectance (..., K) (0–1 assumed; values outside that range still compute).</p>
-<p>illuminant:   spectral distribution of the light source (K,). Default is a smoothed approximation of D65.</p>
+<p>illuminant:   spectral distribution of the light source (K,). Default is a smoothed approximation of D65 (up to 48.5 % off the 10 nm table of the CIE within 400–700 nm).</p>
+<p>To use a table of the CIE or a measured source, pass its values here, interpolated to the wavelengths of <code style="color:#22d3bf">nm</code>.</p>
 <p>Returns: linear sRGB (..., 3). <b>Negative values are not clipped</b> — returning out-of-gamut colours as negative is the honest choice, and a caller who wants clipping does it explicitly (silent rounding would hide &quot;colours that cannot be represented&quot;).</p>
 <p>Normalization: so that a perfect diffuse surface with reflectance 1 lands on the sRGB reference white D65, divide <b>per component</b> by the XYZ of white computed with the same light source and the same grid (the minimal form of von Kries-type white adaptation). Measured:</p>
 <p>reflectance 1 → (1.000000, 1.000000, 0.999999), 0.5 → 0.5. Hence these are <b>relative values, not absolute luminance</b>, meant to be multiplied by the renderer&#x27;s exposure.</p>

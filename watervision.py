@@ -30,6 +30,7 @@ the hull lamp veil uses a single-scattering profile with an assumed beam shape.
 """
 from __future__ import annotations
 
+import functools
 import math
 import warnings
 
@@ -1136,11 +1137,53 @@ def _internal_reflectance_mean(n):
     return float(np.sum(wq * 2.0 * u * 2.0 * rr * np.sin(th) * np.cos(th)) + (1.0 - 1.0 / (n * n)))
 
 
+def _layers_reflectance(k, ns):
+    """Unpolarised reflectance of a pile of thick layers (incoherent sums, s and p apart) for the invariant ``k = n sin(t)``,
+    seen from ``ns[0]``; 1 where any interface reflects totally."""
+    k = np.asarray(k, dtype=np.float64)
+    out = 0.0
+    for pol in (0, 1):
+        r = np.zeros_like(k)
+        for n1, n2 in list(zip(ns[:-1], ns[1:]))[::-1]:
+            c1 = np.sqrt(np.clip(1.0 - (k / n1) ** 2, 0.0, None))
+            c2 = np.sqrt(np.clip(1.0 - (k / n2) ** 2, 0.0, None))
+            with np.errstate(invalid="ignore", divide="ignore"):
+                f = ((n1 * c1 - n2 * c2) / (n1 * c1 + n2 * c2)) ** 2 if pol == 0 else \
+                    ((n2 * c1 - n1 * c2) / (n2 * c1 + n1 * c2)) ** 2
+            f = np.where(k >= n2, 1.0, f)
+            r = np.where(f >= 1.0, 1.0, f + (1.0 - f) ** 2 * r / np.maximum(1.0 - f * r, 1e-300))
+        out = out + 0.5 * r
+    return out
+
+
+@functools.lru_cache(maxsize=64)
+def _layers_inside_reflectance(ns, n_steps=100000):
+    """Cosine-weighted hemispherical reflectance of a pile of layers seen from inside ``ns[0]``: the mean of R over
+    ``u = sin^2(t)`` (midpoint rule; 1e-5 against a 400000-step rule for plastic under water)."""
+    u = (np.arange(n_steps) + 0.5) / n_steps
+    return float(_layers_reflectance(ns[0] * np.sqrt(u), ns).mean())
+
+
+def _smooth_body_film(a, light_rad, n_body, n_w, op):
+    """Wet albedo of a body with its own smooth boundary (Saunderson 1942): the dry albedo gives the body below the
+    boundary, ``q = a / (T_d (1 - r_d) + r_d a)``, then ``T_w (1 - r_w) q / (1 - r_w q)`` under the water film."""
+    k = math.sin(light_rad)
+    td = 1.0 - float(_layers_reflectance(k, (1.0, n_body)))
+    tw = 1.0 - float(_layers_reflectance(k, (1.0, n_w, n_body)))
+    rd = _layers_inside_reflectance((n_body, 1.0))
+    rw = _layers_inside_reflectance((n_body, n_w, 1.0))
+    if np.any(a > td + 1e-12):
+        raise ValueError("%s: albedo %.4g is above what a smooth body of index %g can return at this light (%.4g): "
+                         "its own surface already reflects %.4g away" % (op, float(np.max(a)), n_body, td, 1.0 - td))
+    q = a / (td * (1.0 - rd) + rd * a)
+    return tw * (1.0 - rw) * q / (1.0 - rw * q)
+
+
 def _lobe(eps_rad, sigma):
     return np.exp(-0.5 * (eps_rad / sigma) ** 2) / (2.0 * math.pi * sigma * sigma)
 
 
-def wet_surface_appearance(albedo, roughness, water_film_um, view_deg, light_deg, n_water=None) -> dict:
+def wet_surface_appearance(albedo, roughness, water_film_um, view_deg, light_deg, n_water=None, *, n_body=None) -> dict:
     """The darkening and the gloss of a surface under a thin water film (Lekner & Dorf 1988; Twomey et al. 1986) -> dict.
 
     A dry diffuse surface of albedo ``a`` returns ``a`` of the light. Under a water film the light that the surface
@@ -1163,7 +1206,17 @@ def wet_surface_appearance(albedo, roughness, water_film_um, view_deg, light_deg
     ``specular_fraction_dry`` / ``specular_fraction_wet`` (the share of the specular radiance factor in the total), ``wet_albedo_rgb``
     (shape + (3,), with the index of water at 0.61 / 0.54 / 0.465 um), ``n_water_rgb``, ``n_water`` and ``darker`` (all wet albedos
     below the dry ones where the film is thick). Albedos or roughness outside [0, 1], a negative film and angles outside [0, 90)
-    are refused."""
+    are refused.
+
+    The formula above is for a bare, porous or rough surface with no boundary of its own (soil, cloth, paper). A body with a
+    **smooth** surface of its own (plastic, glazed ceramic, paint) already traps light by total reflection when dry, and a
+    water film on top does not change the critical angle to air (``n sin(t)`` is the same in every layer), so it hardly
+    darkens: for a plastic of n = 1.49 at 45 degrees wet / dry is 1.02 to 1.04, where the formula above gives 0.52 to 0.82
+    (R087, 11 findings, item 03: the op had no input for it). Pass ``n_body`` (the index of that surface) for such a body: the diffuse
+    part then follows Saunderson's correction (J. Opt. Soc. Am. 32, 727, 1942) with the Fresnel reflectances of the layers
+    body / air and body / water / air, the dry albedo giving the body below the boundary. An albedo above what such a body
+    can return (one minus its own surface reflection at ``light_deg``) is refused. The gloss is computed as without it.
+    ``n_body=None`` (the default) leaves every value as it was."""
     op = "wet_surface_appearance"
     a = _array(albedo, "albedo", op, lo=0.0, hi=1.0)
     rough = _array(roughness, "roughness", op, lo=0.0, hi=1.0)
@@ -1178,7 +1231,11 @@ def wet_surface_appearance(albedo, roughness, water_film_um, view_deg, light_deg
     cov = 1.0 - np.exp(-film / FILM_SCALE_UM)
     rbar = _internal_reflectance_mean(n)
     rs_light = float(_fresnel_unpolarised(math.radians(ld), 1.0, n))
-    a_film = a * (1.0 - rs_light) * (1.0 - rbar) / (1.0 - a * rbar)
+    if n_body is not None:
+        nb = _real(n_body, "n_body", op, lo=1.0, lo_open=True)
+        a_film = _smooth_body_film(a, math.radians(ld), nb, n, op)
+    else:
+        a_film = a * (1.0 - rs_light) * (1.0 - rbar) / (1.0 - a * rbar)
     wet = (1.0 - cov) * a + cov * a_film
     ratio = np.where(a > 0.0, wet / np.where(a > 0.0, a, 1.0), 1.0)
     sigma_d = LOBE_SIGMA_RAD * (1.0 + 4.0 * rough)
@@ -1196,7 +1253,10 @@ def wet_surface_appearance(albedo, roughness, water_film_um, view_deg, light_deg
     for nc in nrgb:
         rb = _internal_reflectance_mean(float(nc))
         rsl = float(_fresnel_unpolarised(math.radians(ld), 1.0, float(nc)))
-        af = a * (1.0 - rsl) * (1.0 - rb) / (1.0 - a * rb)
+        if n_body is not None:
+            af = _smooth_body_film(a, math.radians(ld), nb, float(nc), op)
+        else:
+            af = a * (1.0 - rsl) * (1.0 - rb) / (1.0 - a * rb)
         rgb.append((1.0 - cov) * a + cov * af)
     thick = film > 5.0 * FILM_SCALE_UM
     darker = bool(np.all(wet[thick & (a > 0.0)] < a[thick & (a > 0.0)])) if np.any(thick & (a > 0.0)) else True

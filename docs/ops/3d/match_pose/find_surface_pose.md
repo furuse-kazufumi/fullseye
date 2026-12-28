@@ -8,7 +8,7 @@ gpu: なし
 examples: [find_surface_pose_bracket]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.6  # fullseye lib version this note was generated for
+version: 1.3.7  # fullseye lib version this note was generated for
 ---
 
 # find_surface_pose — 3D `match_pose` op
@@ -52,6 +52,9 @@ dict を返し、台帳 ``fullseye.ledger.find_surface_pose`` は ``pose`` の�
 
 ★回転対称な物体(球・円柱・平板)は姿勢が一意に決まらない —— 対称の分だけ別の答えが
 同じ票を取る。照合が外れたとき(仮説が 1 つも立たない)は ``rmse`` が inf、``votes`` が 0。
+
+``viewpoint`` は場面の座標でのカメラの位置で、外部パラメータの t ではない。:func:`ppf_model` の答えを渡す 2 段の形
+(``find_surface_pose(scene, model, viewpoint=...)``)では :func:`surface_match` の ``viewpoint`` として効き、答えに入る物もそちらの説明による。
 
 空の入力(``model_points`` が 0 要素)は ``ValueError``。
 拒否(``ValueError``): 点群が (N, 3) でない、モデル点が 5 個未満、場面の点群が空。

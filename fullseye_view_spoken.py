@@ -21,7 +21,7 @@ from fullseye_view_conditions import _number, number_text
 from fullseye_view_features_measure import COLUMNS
 
 # kinds: F column, V adjective (column, direction), S superlative, C comparison, I the same made with "larger"/"smaller" (means the area when no
-# column is named), NOT, DROP before what goes, OUT behind it, KEEP, AND, OR, THEN, SEP, STOP, ORDER, ABOUT, HAS, EDGE, "" words without meaning here
+# column is named), NOT, DROP before what goes, OUT behind it, KEEP, AND, OR, THEN, SEP, STOP, ORDER, ABOUT, HAS, EDGE, AREA, "" words without meaning here
 _TABLE = """
 F area | 面积 면적 大きさ サイズ 面積 size area aire surface fläche größe 大小 크기
 F rect_length | 長さ length longueur länge 长度 長度 길이
@@ -62,7 +62,7 @@ C < | 未満 を下回る less_than fewer_than below under weniger_als unter inf
 C == | ちょうど と等しい に等しい exactly equal_to genau gleich exactement 等于 等於 恰好 정확히
 I > | より大きい より大きく より大きな larger_than bigger_than größer_als plus_grandes_que plus_grande_que plus_grand_que plus_grands_que 보다_큰 보다_크고
 I < | より小さい より小さく より小さな smaller_than kleiner_als plus_petites_que plus_petite_que plus_petit_que plus_petits_que 보다_작은 보다_작고
-NOT | ではない でない じゃない ない 無い なし not no nicht keine non 이_아닌 가_아닌 아닌 없는
+NOT | 無くて なくて ではない でない じゃない ない 無い なし not no nicht keine non 이_아닌 가_아닌 아닌 없는
 DROP | remove drop exclude discard without except except_for everything_except all_except ohne außer entferne sans sauf enlever retirer 去掉 去除 不要 排除 删除 刪除 除了
 OUT | を外す を外して を除く を除いて を除外 を除外する は要らない はいらない は不要 は除く は外す を取り除く を消す 以外 外す 外して 除く 除いて 要らない いらない 不要 entfernen weglassen 은_제외 는_제외 을_제외 를_제외 제외 제외하고 빼고
 KEEP | だけ残す を残す を残して 残す 残して だけ のみ だけを表示 keep only show nur seulement garder 只要 保留 만
@@ -75,6 +75,9 @@ ORDER | 順に 順で 順 方から 순서로 순으로
 ABOUT | 約 およそ だいたい くらい くらいの ぐらい ぐらいの 程度 程度の about around roughly approximately ungefähr etwa environ 大约 大約 左右 약 정도
 HAS | がある のある ある with mit avec 有 있는
 EDGE | 縁に触れている 縁に触れてい 縁に触れた 縁に触れる 端に触れている 端に触れてい 端に触れた 縁に接触している 縁に接触してい 縁に接触 境界に触れている 境界に触れてい touching_the_border touching_the_edge touch_the_border at_the_border at_the_edge on_the_border am_rand touchent_le_bord au_bord 接触边界的 接觸邊界的 接触边界 接觸邊界 경계에_닿은 경계에_닿는
+AREA overlap | 枠に重なる 枠に重なっている 枠と重なる 枠と重なっている 範囲に重なる 範囲に重なっている 範囲と重なる overlapping_the_area overlap_the_area overlapping_the_frame 与范围重叠 與範圍重疊 범위와_겹치는
+AREA inside | 枠の中 枠の中に入る 枠の中にある 枠内 枠に収まる 枠に入る 範囲の中 範囲の中に入る 範囲の中にある 範囲内 inside_the_area inside_the_frame within_the_area completely_in_the_area 范围内 範圍內 범위_안에_있는 ganz_im_bereich dans_la_zone
+AREA apart | 枠に重ならない 枠と重ならない 枠の外 枠の外にある 範囲に重ならない 範囲と重ならない 範囲の外 範囲の外にある 範囲外 outside_the_area outside_the_frame 范围外 範圍外 범위_밖에_있는 außerhalb_des_bereichs hors_de_la_zone
 - | 物 もの 領域 粒 部品 が は を の に も です な the ones one regions region objects object things parts blobs that which are is of in a an all everything have has their die der das den alle regionen region teile les le la l' celles ceux qui des de régions pièces 的 在 之间 之間 区域 區域 个 個 이 가 은 는 을 를 의 것 것은 것을 영역 영역은
 """
 _UNITS = {"px": ("px", 1), "ピクセル": ("px", 1), "px2": ("px", 2), "px^2": ("px", 2), "画素": ("px", 0), "像素": ("px", 0), "픽셀": ("px", 0), "mm": ("mm", 1), "mm2": ("mm", 2),
@@ -176,7 +179,7 @@ def _tokens(text, comma):
     return [t for t in out if t != ("-",)]
 
 
-_SLOT = {"F": "f", "V": "v", "S": "v", "C": "c", "I": "c", "NUM": "num", "RANGE": "range", "ABOUT": "about", "HAS": "has", "EDGE": "edge", "ORDER": "order"}
+_SLOT = {"F": "f", "V": "v", "S": "v", "C": "c", "I": "c", "NUM": "num", "RANGE": "range", "ABOUT": "about", "HAS": "has", "EDGE": "edge", "AREA": "edge", "ORDER": "order"}
 
 
 def _clauses(tokens):
@@ -279,6 +282,13 @@ class _Reader:
         if "edge" in c:
             if set(c) - {"edge", "not", "has"}:
                 raise _Ask("ask two ways")
+            if c["edge"][0] is not True:
+                from fullseye_view_pattern import WAYS
+                if self.model.pattern is None:
+                    raise _Ask("ask area")
+                if nots:                                         # not completely in it: partly, or not at all?
+                    raise _Ask("ask two ways")
+                return WAYS[c["edge"][0]], None
             return wrap(("cmp", "border", "==", ("num", 1))), None
         if way is not None and key == "holes":                   # large holes, or many?
             raise _Ask("ask two ways")
@@ -371,6 +381,8 @@ class _Reader:
 
     @staticmethod
     def negated(node):
+        if node[:2] == ("cmp", "pattern_overlap_share"):         # out goes what is completely in it, or also what is partly in it?
+            raise _Ask("ask two ways", choices=[str(selectcond.Condition(n)) for n in (("cmp", "pattern_overlap", "==", ("num", 0)), ("not", node))])
         if node[:3] == ("cmp", "holes", ">=") and node[3] == ("num", 1):
             return ("cmp", "holes", "==", ("num", 0))
         return node[1] if node[0] == "not" else ("not", node)

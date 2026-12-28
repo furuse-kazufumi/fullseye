@@ -108,7 +108,17 @@ _POINT3 = r"\b3-?d[- ](?:points?|positions?|punkte?)\b|(?:3|三)次元の点|3d�
 _CLUMP = r"\b(clusters?|clumps?|lumps?|haufens?)\b|かたまり|塊|クラスタ|团|團|덩어리"
 _HIDDEN = r"\b(hid(?:den|es?)|occlu\w*|verdeckt)\b|隠れ|隠さ|遮挡|遮擋|가려"
 
-#: The operators of 1.3.6 (clouds, splats, groups, tables of regions, cameras, planes, solids) and the choice at a place of 1.3.5. Each row
+#: Words of the rows for robot arms, coordinate frames and good and bad parts (1.3.7). / ロボットの腕・座標系・良品と不良品の行で使う語。
+_ROBOT = r"\b(robot\w*|manipulators?)\b|ロボット|机械臂|機械臂|机器人|機器人|机械手|機械手|로봇"
+_JOINT = r"\b(joints?|gelenk\w*)\b|関節|关节|關節|관절"
+_PEN = r"\b(pens?|stifte?n?)\b|ペン|笔|筆|펜"
+_LINE = r"\b(lines?|curves?|paths?|linien?|kurven?|bahn)\b|線|軌跡|曲线|线|轨迹|선을|선이|곡선|궤적"
+_GOOD_PARTS = r"\bgood (?:and bad )?(?:parts?|samples?|ones|products?)\b|\bgutteile?n?\b|\bguten? (?:und schlechten? )?(?:teile?n?|mustern?)\b|(?<!不)良品|양품"
+_BAD_PARTS = r"\bbad\b|\bschlechten?\b|不良|불량"
+_FRAMES = r"\bcoordinate (?:frames?|systems?)\b|\bkoordinatensystem\w*|座標系|坐标系|座標の木|좌표계"
+
+#: The operators of 1.3.6 (clouds, splats, groups, tables of regions, cameras, planes, solids) and 1.3.7 (robot arms, frames, good and bad
+#: parts), and the choice at a place of 1.3.5. Each row
 #: names its kind of data, so it stands in front of the general rows of :data:`TASKS`.
 _TASKS_NAMED_DATA = (
     ((_GS, _OPEN), _CLOUD, ("gs_read",)),
@@ -196,6 +206,37 @@ _TASKS_NAMED_DATA = (
     ((_MESH, r"\b(slic\w*|cut\w*|section|schneiden|schnitt)\b|輪切り|切る|切った|断面|切开|切開|截面|잘라|단면"), r"\b(profile|spin\w*|slic\w* thickness|gcode|print\w*)\b|回し|印刷", ("mesh_cut_by_plane",)),
     ((_MESH, r"\b(box|cube|sphere|cylinder|quader|kugel)\b|箱|球|円柱|盒|상자", r"\b(make|making|create|generate|build|erzeugen)\b|作[りるっ]|用意|生成|產生|만들"), r"\bfit\w*\b|当てはめ", ("mesh_from_shape",)),
     ((_MESH + r"|\bsolid\b|立体|立體", r"\b(shadows?|schatten)\b|影(?!像)|그림자"), r"\bremov\w*\b|消|除", ("mesh_shadow_region",)),
+    # robot arms, coordinate frames, good and bad parts (1.3.7)
+    ((_ROBOT, r"\b(writ(?:e|es|ing)|schreib\w*|handwriting)\b|字を書|書かせ|写字|寫字|글씨"),
+     r"\b(files?|pose|program\w*|code|datei)\b|姿勢|位姿|ファイル|文件|檔案|자세|파일", ("arm_writing_path", "text_strokes", "arm_path")),
+    ((r"\b(text|letters?|buchstaben)\b|文字|字を|글자|글씨", r"\b(strokes?|\w*striche?n?)\b|ペンで書|笔画|筆畫|펜으로"),
+     r"\b(width|thick\w*|read\w*|segment\w*|robot\w*)\b|太さ|読|認識|识别|識別|" + _PHOTO, ("text_strokes",)),
+    ((_ROBOT, r"\b(collid\w*|collisions?|hits?|clearance|stößt|kolli\w*)\b|ぶつか|衝突|干渉|碰到|碰撞|撞|부딪|충돌"),
+     r"\b(grasp\w*|grip\w*|finger\w*|mobile|obstacles?)\b|把持|つか[みむん]|障害物|障碍|잡", ("arm_clearance",)),
+    ((_ROBOT, _LINE, r"\b(errors?|far|off|deviat\w*|weicht|abweich\w*)\b|ずれ|誤差|误差|偏|벗어|오차"), _CAMERA, ("arm_path_error",)),
+    ((_ROBOT, _PEN, _JOINT), None, ("arm_ik_pen", "arm_path")),
+    ((_ROBOT, _PEN + r"|\b(tools?|werkzeuge?)\b|工具|공구", r"\b(attach\w*|mount\w*|put|add|fit|anbring\w*)\b|付け|装上|裝上|安装|달기|달고|붙이"),
+     _CAMERA + "|" + _JOINT, ("arm_with_tool",)),
+    ((_ROBOT, _LINE, r"\b(follow\w*|along|trac(?:e|ing)|folgt|folgen|entlang)\b|沿|なぞ|따라"),
+     r"\b(floor|road|lane|optical)\b|床|道|ずれ|誤差|偏", ("arm_path", "arm_ik_pen")),
+    ((_ROBOT, _JOINT, r"\b(speeds?|velocit\w*|\w*geschwindigkeit\w*)\b|速さ|速度|속도"), None, ("arm_jacobian",)),
+    ((_ROBOT, r"\b(singular\w*|manipulability|singulär\w*)\b|特異|奇异|奇異|動けなくなる|특이"), None, ("arm_manipulability",)),
+    ((r"\burdf\b", _ROBOT + r"|" + _OPEN), None, ("arm_from_urdf",)),
+    ((r"\b(dh|denavit\w*)\b", _ROBOT + r"|\b(table|parameters?)\b|パラメータ|参数|參數"), None, ("arm_from_dh",)),
+    ((r"(?<![a-z0-9])ur(?:3|5|10|16|20|30)e?(?![a-z0-9])|\buniversal robots\b",), r"\burdf\b", ("arm_preset",)),
+    ((_ROBOT, _JOINT, r"\b(7|seven)[- ]?(?:axis|axes|joints?|dof|achs\w*)\b|[7七][軸轴]|7축|\bredundant\b|冗長"), None, ("arm_ik_numeric",)),
+    ((_ROBOT, _JOINT, r"\b(bring\w*|reach\w*|inverse|erreich\w*)\b|持って(?:いく|行く)|届|逆運動|到达|到達|逆解|보내|역기구"),
+     _PEN + r"|\b(speeds?|forward)\b|速", ("arm_ik", "arm_ik_numeric")),
+    ((_ROBOT, _JOINT, r"\b(?:given|from the|from) (?:the )?joints?\b|\bforward\b|関節(?:の)?角度?から|関節の角度から|順運動|关节角度?求|關節角度?求|정기구"),
+     r"\b(speeds?|velocit\w*|inverse|reach\w*)\b|速", ("arm_fk",)),
+    ((_FRAMES, r"\b(trees?|baum)\b|の木|ツリー|树|樹|트리", r"\b(seen|from|lookup|lage|aus)\b|から見|求め|看|기준"), None, ("frame_lookup", "frame_tree")),
+    ((_FRAMES, r"\b(connect\w*|link\w*|chain\w*|join\w*|verbind\w*|trees?)\b|つな[ぐげい]|繋|连|連|연결"), r"\b(seen|baum)\b|から見|看|기준", ("frame_tree", "frame_lookup")),
+    ((_GOOD_PARTS, r"\b(how far|distance|entfernt|abstand)\b|離れ|多远|多遠|떨어"),
+     r"\b(limits?|thresholds?|bad)\b|しきい|閾|不良|阈|불량|" + _PHOTO, ("mt_distance", "mt_space")),
+    ((_GOOD_PARTS, _BAD_PARTS, r"\b(limit|threshold|cut-?off|\w*grenze)\b|しきい値|閾値|阈值|閾值|기준"),
+     r"\b(features?|merkmale?|lower|upper)\b|特徴|特征|特徵|특징|上限|下限|" + _PHOTO, ("mt_limit", "mt_ranges")),
+    ((_GOOD_PARTS, r"\b(learn\w*|train\w*|lernen)\b|学|覚え|배우|학습"), _BAD_PARTS + r"|\b(textures?|surfaces?)\b|表面|" + _PHOTO,
+     ("mt_space", "patchdist_fit", "varmodel_fit")),
 )
 
 #: (all of these must be named, none of these may be named, the operators, the best one first).

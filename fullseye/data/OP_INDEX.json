@@ -1,8 +1,8 @@
 {
- "n_ops": 3938,
+ "n_ops": 3965,
  "tiers": {
   "color": 12,
-  "ledger": 2974,
+  "ledger": 3001,
   "nary": 17,
   "registry": 935
  },
@@ -1994,6 +1994,214 @@
     "image"
    ],
    "gpu_tier": "suitable"
+  },
+  {
+   "name": "arm_clearance",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "armkin",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "table",
+    "matrix"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "arm_fk",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "armkin",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "table",
+    "signal"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "arm_from_dh",
+   "halcon": "",
+   "in_sort": "matrix",
+   "out_sort": "table",
+   "category": "armkin",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "matrix"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
+   "name": "arm_from_urdf",
+   "halcon": "",
+   "in_sort": "any",
+   "out_sort": "table",
+   "category": "armkin",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "any"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "arm_ik",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "armkin",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "table",
+    "matrix"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "arm_ik_numeric",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "armkin",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "table",
+    "matrix"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "arm_ik_pen",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "armkin",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "table",
+    "points",
+    "vector"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "arm_jacobian",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "matrix",
+   "category": "armkin",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "table",
+    "signal"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
+   "name": "arm_manipulability",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "armkin",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "table",
+    "signal"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "arm_path",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "armkin",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "table",
+    "points",
+    "vector"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "arm_path_error",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "armkin",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "table",
+    "matrix",
+    "points"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "arm_preset",
+   "halcon": "",
+   "in_sort": null,
+   "out_sort": "table",
+   "category": "armkin",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "arm_with_tool",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "armkin",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "table",
+    "scalar"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "arm_writing_path",
+   "halcon": "",
+   "in_sort": "any",
+   "out_sort": "table",
+   "category": "armkin",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "any",
+    "matrix"
+   ],
+   "gpu_tier": "none"
   },
   {
    "name": "arrow",
@@ -13030,6 +13238,79 @@
    "gpu_tier": "suitable"
   },
   {
+   "name": "frame_from_marks",
+   "halcon": "",
+   "in_sort": "points",
+   "out_sort": "table",
+   "category": "measure",
+   "tier": "ledger",
+   "ledger": "opsposetree",
+   "dim": "posetree",
+   "in_sorts": [
+    "points",
+    "keypoints",
+    "matrix"
+   ],
+   "gpu_tier": "partial"
+  },
+  {
+   "name": "frame_hand_eye",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "measure",
+   "tier": "ledger",
+   "ledger": "opsposetree",
+   "dim": "posetree",
+   "in_sorts": [
+    "table",
+    "table"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "frame_lookup",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "tree",
+   "tier": "ledger",
+   "ledger": "opsposetree",
+   "dim": "posetree",
+   "in_sorts": [
+    "table"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "frame_pose",
+   "halcon": "",
+   "in_sort": "matrix",
+   "out_sort": "table",
+   "category": "pose",
+   "tier": "ledger",
+   "ledger": "opsposetree",
+   "dim": "posetree",
+   "in_sorts": [
+    "matrix"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
+   "name": "frame_pose_as",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "matrix",
+   "category": "pose",
+   "tier": "ledger",
+   "ledger": "opsposetree",
+   "dim": "posetree",
+   "in_sorts": [
+    "table"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
    "name": "frame_quality",
    "halcon": "",
    "in_sort": "image",
@@ -13042,6 +13323,20 @@
     "image"
    ],
    "gpu_tier": "suitable"
+  },
+  {
+   "name": "frame_tree",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "tree",
+   "tier": "ledger",
+   "ledger": "opsposetree",
+   "dim": "posetree",
+   "in_sorts": [
+    "table"
+   ],
+   "gpu_tier": "none"
   },
   {
    "name": "fraunhofer_pattern",
@@ -22657,6 +22952,91 @@
     "pairs"
    ],
    "gpu_tier": "partial"
+  },
+  {
+   "name": "mt_distance",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "mt",
+   "tier": "ledger",
+   "ledger": "opsspc",
+   "dim": "spc",
+   "in_sorts": [
+    "table",
+    "table"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "mt_items",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "mt",
+   "tier": "ledger",
+   "ledger": "opsspc",
+   "dim": "spc",
+   "in_sorts": [
+    "table"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "mt_limit",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "mt",
+   "tier": "ledger",
+   "ledger": "opsspc",
+   "dim": "spc",
+   "in_sorts": [
+    "table"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "mt_optimize",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "mt",
+   "tier": "ledger",
+   "ledger": "opsspc",
+   "dim": "spc",
+   "in_sorts": [
+    "table"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "mt_ranges",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "mt",
+   "tier": "ledger",
+   "ledger": "opsspc",
+   "dim": "spc",
+   "in_sorts": [
+    "table"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "mt_space",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "mt",
+   "tier": "ledger",
+   "ledger": "opsspc",
+   "dim": "spc",
+   "in_sorts": [
+    "table"
+   ],
+   "gpu_tier": "none"
   },
   {
    "name": "mtf50",
@@ -37409,6 +37789,21 @@
    "dim": "text",
    "in_sorts": [
     "table"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "text_strokes",
+   "halcon": "",
+   "in_sort": "any",
+   "out_sort": "table",
+   "category": "armkin",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "any",
+    "scalar"
    ],
    "gpu_tier": "none"
   },

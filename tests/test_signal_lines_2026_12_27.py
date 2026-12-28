@@ -9,7 +9,7 @@ The table of what is expected (previous state x new verdict x which write fails)
 | not known (another word, None, a number, not in ``coils``) | all succeed | none | ValueError |
 | any | setting "ok" low fails once | none, or the others as they were; never "ok" | DeviceError |
 | any | setting "ok" low fails for good | as before, nothing new is set high | DeviceError, "may still be high" |
-| any | setting another line low fails | "ok" low, nothing new is set high | DeviceError |
+| any | setting another line low fails for good | "ok" low, nothing new is set high | DeviceError |
 | any | setting the new line high fails | that line is set low again | DeviceError |
 
 and at every moment, whatever fails: "ok" is never high together with another line.
@@ -73,11 +73,12 @@ def _check(io, call, target, before_ok, ok_pin=0):
     _never_good_and_something_else(io, ok_pin)
     raised = [p for p, v in io.writes if v]
     lowered = [w for w in failed if not w[1]]
+    assert sum(v for _, v in io.writes) <= 1                     # setting a line high is never repeated
     if not failed:
         assert io.high == (set() if target is None else {target})
         assert (type(error) is ValueError) if target is None else error is None
         return
-    assert isinstance(error, DeviceError)                        # a write that failed is never kept quiet
+    assert isinstance(error, DeviceError)                        # a write that failed for good is never kept quiet
     assert isinstance(error.__cause__, OSError)
     if target is None or (lowered and not raised):
         assert not raised                                        # not all low for certain: nothing new goes high

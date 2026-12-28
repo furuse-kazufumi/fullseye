@@ -364,6 +364,7 @@ class ModbusTcpChannel(Channel):
     An answer counts only when its transaction number, unit, function, address and value are those of the request.
     After a timeout, a broken connection or an answer that does not fit, :class:`CommError` is raised and the connection
     is closed, so that a late answer is never taken for the next one; the next call makes a new connection by itself.
+    So does a call that finds, before it sends anything, that the device has closed the idle connection.
     **A write that timed out may have been carried out**; the message says so. A refusal by the device is certain: the
     value was not written, and the connection stays.
     """
@@ -391,6 +392,9 @@ class ModbusTcpChannel(Channel):
                 self.sock = None
 
     def _transact(self, pdu: bytes) -> bytes:
+        if self.sock is not None and self._closed_by_device():     # nothing was sent yet, so a new connection is safe
+            self.close()
+            self._lost = True
         if self.sock is None:
             if not self._lost:
                 raise CommError("the Modbus connection is not open")
@@ -412,6 +416,19 @@ class ModbusTcpChannel(Channel):
             if isinstance(e, CommError):
                 raise CommError(text % e) from e
             raise
+
+    def _closed_by_device(self) -> bool:
+        """Has the other side closed the connection while nothing was going on? Asked before a request is sent."""
+        try:
+            self.sock.setblocking(False)
+            try:
+                return self.sock.recv(1, socket.MSG_PEEK) == b""
+            finally:
+                self.sock.settimeout(self.timeout)
+        except (BlockingIOError, InterruptedError):                # nothing to read: open and quiet
+            return False
+        except OSError:
+            return True
 
     def _exchange(self, pdu: bytes) -> bytes:
         self._tid = (self._tid + 1) & 0xFFFF

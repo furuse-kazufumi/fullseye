@@ -753,6 +753,9 @@ import pegsim  # noqa: E402  (柔らかい手首のペグ挿入: MuJoCo の場�
 from pegsim import (  # noqa: E402,F401
     peg_scene_build, peg_set_pose, peg_wrist_render, peg_scene_close, peg_contact_state, peg_two_point_depth_sim, peg_depth_sample_offset, peg_insertion_run, peg_insertion_grid,
 )
+import armkin  # noqa: E402  (関節が一列に並ぶ腕の運動学: DH・URDF・順/逆・ヤコビ行列。台帳は opsdrive "armkin")
+import armpath  # noqa: E402  (線 → 関節角の列、書いた線の誤差、貫通の確認。台帳は opsdrive "armkin")
+import strokefont  # noqa: E402  (線だけの文字: Hershey と、書体の細線化。台帳は opsdrive "armkin")
 import puck  # noqa: E402  (エアホッケーのパック追跡・予測・打ち返し: 閉形式と外部シムの台で、学習なし。台帳は opsdrive "puck")
 from puck import (  # noqa: E402,F401
     puck_challenge_mjcf, puck_mujoco_run,
@@ -1178,6 +1181,19 @@ import contourfeat  # noqa: E402  (contours and line segments: measured one by o
 from contourfeat import (  # noqa: E402,F401
     contour_features, contour_select, line_features, line_select, line_parallel_pairs,
 )
+import bridge_picture  # noqa: E402  (pictures of OpenCV, Pillow, PyTorch, cameras)
+from bridge_picture import picture_from, picture_to  # noqa: E402,F401
+import bridge_table  # noqa: E402  (tables to pandas, CSV and Excel, and back)
+from bridge_table import table_save, table_open, table_frame, table_from_frame  # noqa: E402,F401
+import bridge_regions  # noqa: E402  (regions and classes as COCO, YOLO, CVAT)
+from bridge_regions import annotation_make, annotation_labels, annotations_write, annotations_read  # noqa: E402,F401
+import bridge_ros  # noqa: E402  (ROS 2 messages as dicts and rosbridge text)
+from bridge_ros import ros_message, ros_value, ros_text, ros_from_text  # noqa: E402,F401
+import bridge_result  # noqa: E402  (the result of an inspection as one JSON form)
+from bridge_result import (  # noqa: E402,F401
+    result_make, result_check, result_text, result_read, result_table, result_schema)
+import bridge_send  # noqa: E402  (results over MQTT and OPC UA, kept until confirmed)
+from bridge_send import ResultSender  # noqa: E402,F401
 import cloudio  # noqa: E402  (point clouds that carry their values; files with every column)
 from cloudio import (  # noqa: E402,F401
     cloud_make, cloud_points, cloud_take, cloud_merge, cloud_read, cloud_write,
@@ -1196,6 +1212,7 @@ from grouping import (  # noqa: E402,F401
     group_kmeans, group_density, group_mixture, group_count, group_assign, group_pixels, group_labelimage,
     group_label_convert,
 )
+from mtmethod import mt_space, mt_distance, mt_items, mt_limit, mt_ranges, mt_optimize  # noqa: E402,F401  (Mahalanobis-Taguchi on a table of features)
 from objtable import object_table, object_select, object_items, object_suggest  # noqa: E402,F401  (features of regions, and the choice by them)
 import selectcond  # noqa: E402  (conditions on a table of named values)
 from selectcond import select_rows, condition_names, ConditionError  # noqa: E402,F401  (which rows of a table stay)
@@ -1216,6 +1233,12 @@ __all__ = [
     "is_delaunay_2d", "mesh_orientation_consistent",
     "PrecisionUnion",
     "contourfeat", "contour_features", "contour_select", "line_features", "line_select", "line_parallel_pairs",
+    "bridge_picture", "picture_from", "picture_to",
+    "bridge_table", "table_save", "table_open", "table_frame", "table_from_frame",
+    "bridge_regions", "annotation_make", "annotation_labels", "annotations_write", "annotations_read",
+    "bridge_ros", "ros_message", "ros_value", "ros_text", "ros_from_text",
+    "bridge_result", "result_make", "result_check", "result_text", "result_read", "result_table", "result_schema",
+    "bridge_send", "ResultSender",
     "cloudio", "cloud_make", "cloud_points", "cloud_take", "cloud_merge", "cloud_read", "cloud_write",
     "gssel", "gs_read", "gs_write", "gs_take", "gs_to_cloud", "gs_features", "gs_select", "gs_remove_floaters",
     "cloudsel", "cloud_features", "cloud_select", "cloud_remove_outliers", "cloud_select_in", "cloud_select_near",
@@ -1223,6 +1246,7 @@ __all__ = [
     "grouping", "group_kmeans", "group_density", "group_mixture", "group_count", "group_assign", "group_pixels",
     "group_labelimage", "group_label_convert",
     "object_table", "object_select", "object_items", "object_suggest",
+    "mt_space", "mt_distance", "mt_items", "mt_limit", "mt_ranges", "mt_optimize",
     "selectcond", "select_rows", "condition_names", "ConditionError",
     "apply", "run_pipeline", "find_op", "list_ops", "op_names",
     "run_tiled", "tile_info", "TilingError",

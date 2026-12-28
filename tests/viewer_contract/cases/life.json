@@ -1,0 +1,19 @@
+{"about": "One viewer per name, what is left after a crash, and the end.",
+ "pictures": {"grey": {"dtype": "|u1", "shape": [48, 64], "mod": [3, 5, 0, 7, 251], "meta": {"type": "uint8", "low": 0, "high": 255}}},
+ "cases": [
+  {"name": "a second viewer with the same name ends with 3, and the first goes on", "fresh": true, "steps": [
+    {"send": {"do": "show"}, "picture": "grey"}, {"second": 3}, {"send": {"do": "data"}, "data": "grey"}]},
+  {"name": "after a crash the numbers go on, and each conversation hears once what is gone", "fresh": true, "clients": {"A": "Qwen", "B": "Codex"}, "steps": [
+    {"send": {"do": "show", "window": "before", "title": "scene.png"}, "picture": "grey", "expect": {"window": "W1"}},
+    {"send": {"do": "show", "window": "after"}, "picture": "grey", "expect": {"window": "W2"}},
+    {"as": "B", "send": {"do": "show"}, "picture": "grey", "expect": {"window": "W1"}},
+    {"wait": 1.5}, {"kill": true}, {"start": true},
+    {"send": {"do": "show"}, "picture": "grey", "expect": {"window": "W3", "client": "Qwen", "lost": ["W1: before", "W2: after"], "windows": {"count": 1}}},
+    {"send": {"do": "windows", "action": "list"}, "expect": {"lost": "(absent)", "windows": {"count": 1}}},
+    {"send": {"do": "windows", "action": "front", "window": "W1"}, "error": "W1: before ended unexpectedly.*open are: W3: main"},
+    {"as": "B", "send": {"do": "windows", "action": "list"}, "expect": {"client": "Codex", "lost": ["W1: main"], "windows": []}}]},
+  {"name": "the windows close when their owner ends, and those of others stay", "fresh": true, "steps": [
+    {"as": "A", "send": {"do": "show"}, "picture": "grey"}, {"as": "B", "send": {"do": "show"}, "picture": "grey"},
+    {"end": "A"}, {"as": "B", "send": {"do": "windows", "action": "list", "everyone": true}, "until": 20, "expect": {"windows": {"count": 1}, "clients": {"count": 1}}},
+    {"end": "B"}, {"gone": 60}]}
+ ]}

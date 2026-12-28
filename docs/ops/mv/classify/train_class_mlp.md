@@ -9,7 +9,7 @@ gpu: なし
 examples: [machine_vision_tour, poc_real_typewritten_ocr, poc_surface_defect_classifiers]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.6  # fullseye lib version this note was generated for
+version: 1.3.7  # fullseye lib version this note was generated for
 ---
 
 # train_class_mlp — MV `classify` op
@@ -27,6 +27,12 @@ MLP 分類器を学習(train_class_mlp)。
 その値をモデル(``mu`` / ``sd``)に残す —— ``classify_image_class_mlp`` が同じ変換をかける。
 戻り値は ``classify_image_class_mlp`` にそのまま渡せる dict。
 空の入力(``features`` が 0 要素)は ValueError。
+
+学習は素の勾配降下で ``epochs`` 回(既定 300)。**回数が足りずに学習が終わっていないことがある**
+(R087 の 11 件の 07): 10 クラス・32 特徴・4000 行の作り物で、300 回の損失 0.58・正解率 77 %、
+10000 回で 0.35・84 %。戻り値の ``loss``(最後の損失)、``loss_drop_last_tenth``(最後の 1 割の回で
+損失が下がった量を、当てずっぽうの損失 ln(クラス数) で割った値)、``settled``(それが 0.5 % 未満なら True)で確かめられ、``settled`` が False の
+ときは RuntimeWarning で ``epochs`` を増やすよう知らせる(``epochs`` が 10 未満なら確かめない)。
 
 ## 詳しい使い方ガイド
 

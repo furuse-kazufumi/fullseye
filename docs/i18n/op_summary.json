@@ -27,6 +27,21 @@
    "de": "Trennt bewegte Objekte und stationäre Kratzer im Glas in einer Bildfolge und gibt eine Trajektorientabelle zurück.",
    "hi": "Image sequence में चलती वस्तुओं और स्थिर कांच खरोंचों को अलग करके trajectory table लौटाता है।"
   },
+  "drive/arm_from_dh": {"fp":"d977ec14ff49","ja":"DH パラメータの表(関節ごとに 1 行 ``(theta_offset, d, a, alpha)``)からロボットの腕を作る。","en":"Robot arm from a table of Denavit-Hartenberg parameters, one row ``(theta_offset, d, a, alpha)`` per joint.","zh":"由 Denavit-Hartenberg 参数表建立机械臂，每个关节一行 ``(theta_offset, d, a, alpha)``。","tw":"由 Denavit-Hartenberg 參數表建立機械手臂，每個關節一列 ``(theta_offset, d, a, alpha)``。","ko":"Denavit-Hartenberg 파라미터 표로 로봇 팔을 만듭니다. 관절마다 한 행 ``(theta_offset, d, a, alpha)``.","de":"Roboterarm aus einer Tabelle von Denavit-Hartenberg-Parametern, eine Zeile ``(theta_offset, d, a, alpha)`` je Gelenk.","hi":"Denavit-Hartenberg पैरामीटर की तालिका से रोबोट भुजा, हर जोड़ के लिए एक पंक्ति ``(theta_offset, d, a, alpha)``।"},
+  "drive/arm_from_urdf": {"fp":"91293a5d7ad9","ja":"URDF からロボットの腕を読む: 2 つのリンクの間に一列に並ぶ関節(``revolute``・``continuous``・``prismatic``・``fixed``)。","en":"Robot arm from a URDF: the joints in a row between two links (``revolute``, ``continuous``, ``prismatic``, ``fixed``).","zh":"从 URDF 读取机械臂：两个连杆之间依次相连的关节（``revolute``、``continuous``、``prismatic``、``fixed``）。","tw":"從 URDF 讀取機械手臂：兩個連桿之間依序相連的關節（``revolute``、``continuous``、``prismatic``、``fixed``）。","ko":"URDF에서 로봇 팔을 읽습니다. 두 링크 사이에 직렬로 이어진 관절(``revolute``, ``continuous``, ``prismatic``, ``fixed``).","de":"Roboterarm aus einer URDF-Datei: die Gelenke in Reihe zwischen zwei Gliedern (``revolute``, ``continuous``, ``prismatic``, ``fixed``).","hi":"URDF से रोबोट भुजा: दो कड़ियों के बीच क्रम से जुड़े जोड़ (``revolute``, ``continuous``, ``prismatic``, ``fixed``)।"},
+  "drive/arm_preset": {"fp":"564a2c386bdb","ja":"メーカーの公表値で作る実在の型式の腕: ``\"ur5e\"``(Universal Robots、6 関節)。","en":"Robot arm of a real type from the published figures of its maker: ``\"ur5e\"`` (Universal Robots, 6 joints).","zh":"按厂家公布的数值建立实际型号的机械臂：``\"ur5e\"``（Universal Robots，6 个关节）。","tw":"依廠商公布的數值建立實際型號的機械手臂：``\"ur5e\"``（Universal Robots，6 個關節）。","ko":"제조사가 공개한 수치로 만든 실제 기종의 로봇 팔: ``\"ur5e\"`` (Universal Robots, 6관절).","de":"Roboterarm eines realen Typs nach den veröffentlichten Werten des Herstellers: ``\"ur5e\"`` (Universal Robots, 6 Gelenke).","hi":"निर्माता के प्रकाशित मानों से वास्तविक मॉडल की रोबोट भुजा: ``\"ur5e\"`` (Universal Robots, 6 जोड़)।"},
+  "drive/arm_with_tool": {"fp":"3c1cade1353b","ja":"同じ腕にペンなどのまっすぐな工具を付ける: 先端は ``offset_m + length_m * direction`` に移る。","en":"The same arm with a pen or another straight tool: the tip moves to ``offset_m + length_m * direction``.","zh":"给同一机械臂装上笔或其他直形工具：末端移到 ``offset_m + length_m * direction``。","tw":"為同一機械手臂裝上筆或其他直形工具：末端移到 ``offset_m + length_m * direction``。","ko":"같은 팔에 펜이나 다른 곧은 도구를 답니다. 끝점은 ``offset_m + length_m * direction`` 로 옮겨집니다.","de":"Derselbe Arm mit einem Stift oder einem anderen geraden Werkzeug: Die Spitze liegt bei ``offset_m + length_m * direction``.","hi":"वही भुजा, पेन या किसी दूसरे सीधे औज़ार के साथ: नोक ``offset_m + length_m * direction`` पर चली जाती है।"},
+  "drive/arm_fk": {"fp":"dd9682c344ee","ja":"ロボットの腕の順運動学: すべての関節と工具の先端の位置と姿勢。","en":"Forward kinematics of a robot arm: position and orientation of every joint and of the tool tip.","zh":"机械臂的正运动学：每个关节和工具末端的位置与姿态。","tw":"機械手臂的順向運動學：每個關節與工具末端的位置和姿態。","ko":"로봇 팔의 순기구학: 모든 관절과 도구 끝의 위치와 자세.","de":"Vorwärtskinematik eines Roboterarms: Lage und Orientierung jedes Gelenks und der Werkzeugspitze.","hi":"रोबोट भुजा की अग्र गतिकी: हर जोड़ और औज़ार की नोक की स्थिति और दिशा।"},
+  "drive/arm_jacobian": {"fp":"cbb686420309","ja":"工具の先端のヤコビ行列(6 x n): 関節の速度を先端の速度(0〜2 行、m/s)と回る速さ(3〜5 行、rad/s)に変える。","en":"Jacobian of the tool tip, 6 x n: joint speeds to the speed of the tip (rows 0-2, m/s) and its turning (3-5, rad/s).","zh":"工具末端的雅可比矩阵，6 x n：由关节速度得到末端速度（第 0-2 行，m/s）和转动速度（第 3-5 行，rad/s）。","tw":"工具末端的雅可比矩陣，6 x n：由關節速度得到末端速度（第 0-2 列，m/s）與轉動速度（第 3-5 列，rad/s）。","ko":"도구 끝의 야코비 행렬, 6 x n: 관절 속도를 끝점의 속도(0-2행, m/s)와 회전 속도(3-5행, rad/s)로 바꿉니다.","de":"Jacobi-Matrix der Werkzeugspitze, 6 x n: von Gelenkgeschwindigkeiten zur Geschwindigkeit der Spitze (Zeilen 0-2, m/s) und ihrer Drehung (3-5, rad/s).","hi":"औज़ार की नोक का जैकोबियन, 6 x n: जोड़ों की गति से नोक की गति (पंक्ति 0-2, m/s) और उसका घूमना (3-5, rad/s)।"},
+  "drive/arm_manipulability": {"fp":"661c0f1ede80","ja":"腕が特異姿勢(ある向きに動けなくなる姿勢)にどれだけ近いか。","en":"How close a robot arm is to a singular position, where some direction of motion is lost.","zh":"机械臂离奇异位形有多近；在奇异位形上会失去某个运动方向。","tw":"機械手臂離奇異位形有多近；在奇異位形上會失去某個運動方向。","ko":"로봇 팔이 특이 자세에 얼마나 가까운지 나타냅니다. 특이 자세에서는 어떤 방향으로 움직일 수 없게 됩니다.","de":"Wie nahe ein Roboterarm an einer singulären Stellung ist, in der eine Bewegungsrichtung verloren geht.","hi":"रोबोट भुजा विलक्षण स्थिति के कितने पास है, जहाँ गति की कोई एक दिशा खो जाती है।"},
+  "drive/arm_ik": {"fp":"6745f7553222","ja":"解析解による逆運動学: 工具の先端を指定の位置と姿勢に置く関節角をすべて(最大 8 組)返す。","en":"Inverse kinematics in closed form: all joint angles (up to 8 sets) that bring the tool tip to a pose.","zh":"解析逆运动学：求出使工具末端到达给定位姿的全部关节角（最多 8 组）。","tw":"解析逆向運動學：求出使工具末端到達給定位姿的所有關節角（最多 8 組）。","ko":"닫힌 형태의 역기구학: 도구 끝을 주어진 자세로 보내는 모든 관절각(최대 8조).","de":"Inverse Kinematik in geschlossener Form: alle Gelenkwinkel (bis zu 8 Sätze), die die Werkzeugspitze in eine Pose bringen.","hi":"बंद रूप में प्रतिलोम गतिकी: वे सभी जोड़-कोण (अधिकतम 8 समूह) जो औज़ार की नोक को दी गई मुद्रा पर लाते हैं।"},
+  "drive/arm_ik_numeric": {"fp":"5e67be8a9b6f","ja":"探索による逆運動学。関節が一列に並ぶどの腕にも使える(7 関節・直動も): 関節の値を 1 組返すか、解なし。","en":"Inverse kinematics by search, for any robot arm in a row (7 joints, sliding joints): one set of joint values, or none.","zh":"用搜索求逆运动学，适用于任意串联机械臂（7 个关节、移动关节）：给出一组关节值，或无解。","tw":"以搜尋求逆向運動學，適用於任意串聯機械手臂（7 個關節、移動關節）：給出一組關節值，或無解。","ko":"탐색으로 푸는 역기구학. 모든 직렬 팔(7관절, 직동 관절 포함)에 쓸 수 있으며 관절값 한 조 또는 해 없음을 돌려줍니다.","de":"Inverse Kinematik durch Suche, für jeden seriellen Roboterarm (7 Gelenke, Schubgelenke): ein Satz Gelenkwerte oder keiner.","hi":"खोज से प्रतिलोम गतिकी, किसी भी क्रमिक रोबोट भुजा के लिए (7 जोड़, सरकने वाले जोड़): जोड़-मानों का एक समूह, या कोई नहीं।"},
+  "drive/arm_ik_pen": {"fp":"a39bbd53afd3","ja":"ペンのための逆運動学: ペン先を各点に置き、ペンを ``direction`` に向ける。ペンの軸まわりの回転は自由。","en":"Inverse kinematics for a pen: the tip at each point, the pen along ``direction``, turned about itself as it likes.","zh":"用于笔的逆运动学：笔尖到达每个点，笔沿 ``direction``，绕自身轴的转角不限。","tw":"用於筆的逆向運動學：筆尖到達每個點，筆沿 ``direction``，繞自身軸的轉角不限。","ko":"펜을 위한 역기구학: 펜 끝은 각 점에, 펜은 ``direction`` 방향으로 두고, 펜 축 둘레의 회전은 자유입니다.","de":"Inverse Kinematik für einen Stift: die Spitze an jedem Punkt, der Stift entlang ``direction``, die Drehung um sich selbst ist frei.","hi":"पेन के लिए प्रतिलोम गतिकी: नोक हर बिंदु पर, पेन ``direction`` की ओर, अपनी धुरी पर घूमना स्वतंत्र।"},
+  "drive/text_strokes": {"fp":"ca96238ceea3","ja":"ペンのための 1 行の文字を線で返す: メートル単位の折れ線、x は右、y は基準線から上。","en":"A line of text as strokes for a pen: polylines in metres, x to the right, y up from the base line.","zh":"供笔使用的一行文字笔画：以米为单位的折线，x 向右，y 从基线向上。","tw":"供筆使用的一行文字筆畫：以公尺為單位的折線，x 向右，y 從基線向上。","ko":"펜으로 쓸 한 줄 글자를 선으로 돌려줍니다. 미터 단위의 꺾은선, x는 오른쪽, y는 기준선에서 위쪽.","de":"Eine Textzeile als Striche für einen Stift: Polylinien in Metern, x nach rechts, y von der Grundlinie nach oben.","hi":"पेन के लिए पाठ की एक पंक्ति रेखाओं के रूप में: मीटर में बहुरेखाएँ, x दाईं ओर, y आधार रेखा से ऊपर।"},
+  "drive/arm_writing_path": {"fp":"b07c1c1e048c","ja":"紙の上の線をなぞるペン先の空間の道筋。線と線の間ではペンを上げる。","en":"Path of a pen tip in space for strokes on a sheet of paper, with the pen lifted between the strokes.","zh":"在纸面上描线的笔尖空间路径，笔画之间抬笔。","tw":"在紙面上描線的筆尖空間路徑，筆畫之間抬筆。","ko":"종이 위의 선을 따라가는 펜 끝의 공간 경로. 획 사이에서는 펜을 듭니다.","de":"Weg einer Stiftspitze im Raum für Striche auf einem Blatt Papier; zwischen den Strichen ist der Stift abgehoben.","hi":"काग़ज़ पर रेखाओं के लिए पेन की नोक का स्थानिक पथ; रेखाओं के बीच पेन उठा रहता है।"},
+  "drive/arm_path": {"fp":"70f2bb21a402","ja":"道筋に沿うペンのための関節角の時間変化: 逆運動学の枝を道筋全体でまとめて選ぶ。","en":"Joint angles over time for a pen along a path: the branch of the inverse is chosen for the whole path at once.","zh":"笔沿路径运动时各关节角随时间的变化：对整条路径一次性选择逆解分支。","tw":"筆沿路徑運動時各關節角隨時間的變化：對整條路徑一次選定逆解分支。","ko":"경로를 따라가는 펜을 위한 시간별 관절각. 역기구학의 가지를 경로 전체에 대해 한 번에 고릅니다.","de":"Gelenkwinkel über der Zeit für einen Stift entlang eines Weges: Der Zweig der inversen Kinematik wird für den ganzen Weg auf einmal gewählt.","hi":"पथ पर चलते पेन के लिए समय के साथ जोड़-कोण: प्रतिलोम की शाखा पूरे पथ के लिए एक साथ चुनी जाती है।"},
+  "drive/arm_path_error": {"fp":"de44c884f75b","ja":"書かれる線が目標の線から何 mm ずれるか: 関節角を順運動学に戻して測る。","en":"How far the drawn line is from the wanted one, in mm: joint angles put back through the forward kinematics.","zh":"所画的线与目标线相差多少毫米：把关节角代回正运动学后测量。","tw":"所畫的線與目標線相差多少毫米：把關節角代回順向運動學後測量。","ko":"그려지는 선이 원하는 선에서 몇 mm 벗어나는지: 관절각을 순기구학에 다시 넣어 잽니다.","de":"Wie weit die gezeichnete Linie von der gewünschten abweicht, in mm: Gelenkwinkel zurück durch die Vorwärtskinematik.","hi":"खींची गई रेखा चाही गई रेखा से कितने mm दूर है: जोड़-कोणों को अग्र गतिकी में वापस डालकर मापा जाता है।"},
+  "drive/arm_clearance": {"fp":"21550f3e9bc8","ja":"太い棒とみなした腕と、紙・床・腕自身との最小のすき間。負の値は貫通。","en":"Smallest gap between a robot arm, taken as thick rods, and a sheet, the floor and itself; negative = goes through.","zh":"把机械臂视为粗杆时，它与纸面、地面及自身之间的最小间隙；负值表示穿透。","tw":"把機械手臂視為粗桿時，它與紙面、地面及自身之間的最小間隙；負值表示穿透。","ko":"굵은 막대로 본 로봇 팔과 종이, 바닥, 팔 자신 사이의 최소 틈. 음수이면 뚫고 지나갑니다.","de":"Kleinster Abstand zwischen einem Roboterarm, als dicke Stäbe genommen, und einem Blatt, dem Boden und sich selbst; negativ = er geht hindurch.","hi":"मोटी छड़ों के रूप में ली गई रोबोट भुजा और काग़ज़, फ़र्श तथा स्वयं उसके बीच का सबसे छोटा अंतर; ऋणात्मक = आर-पार।"},
   "drive/color_rule_mask": {"fp":"eaa329d00a46","en":"Classify RGB as white line, yellow line, or unknown with explicit HSV rules, returning masks and confidence.","zh":"用明确的 HSV 规则将 RGB 分为白线、黄线或未知,并返回掩码与置信度。","tw":"以明確的 HSV 規則將 RGB 分為白線、黃線或未知,並回傳遮罩與信心度。","ko":"명시적인 HSV 규칙으로 RGB를 흰색 선, 노란색 선 또는 미상으로 분류하고 마스크와 신뢰도를 반환한다.","de":"Klassifiziert RGB mit expliziten HSV-Regeln als weiße Linie, gelbe Linie oder unbekannt und gibt Masken und Konfidenz zurück.","hi":"स्पष्ट HSV नियमों से RGB को सफेद रेखा, पीली रेखा या अज्ञात में वर्गीकृत कर masks और confidence लौटाता है।"},
   "drive/plane_topview_color": {"fp":"6906aaedaf79","en":"Project a ground plane into a colour-preserving top view and return a validity mask plus pixel-to-world coordinates.","zh":"将地面平面投影为保留 RGB 的俯视图,并返回有效掩码及像素与世界坐标的对应关系。","tw":"將地面平面投影為保留 RGB 的俯視圖,並回傳有效遮罩及像素與世界座標的對應關係。","ko":"지면 평면을 RGB를 보존한 하향식 영상으로 투영하고 유효 마스크와 픽셀↔세계 좌표 대응을 반환한다.","de":"Projiziert eine Bodenebene in eine farberhaltende Draufsicht und gibt Gültigkeitsmaske sowie Pixel-Welt-Zuordnung zurück.","hi":"Ground plane को रंग बनाए रखते हुए top view में project करता है और validity mask तथा pixel↔world coordinates लौटाता है।"},
   "drive/lane_boundary_fit": {"fp":"773541e09148","en":"Robustly fit the lane boundary ``x=c0+c1*y+c2*y²`` to top-view points (lateral x, forward y).","zh":"对俯视点(横向 x、前向 y)稳健拟合车道边界 ``x=c0+c1*y+c2*y²``。","tw":"對俯視點(橫向 x、前向 y)穩健擬合車道邊界 ``x=c0+c1*y+c2*y²``。","ko":"하향식 점(가로 x, 전방 y)에 차선 경계 ``x=c0+c1*y+c2*y²`` 를 강건하게 맞춘다.","de":"Passt die Fahrspurgrenze ``x=c0+c1*y+c2*y²`` robust an Draufsichtspunkte (quer x, vorwärts y) an.","hi":"Top-view points (पार्श्व x, आगे y) पर lane boundary ``x=c0+c1*y+c2*y²`` को robust ढंग से fit करता है।"},
@@ -4227,15 +4242,6 @@
    "ko": "정규화된 중심 2차 모멘트 합의 절댓값 ``|μ20 + μ02|``(``skimage.measure.moments_normalized``에서 유래). HALCON의 ``moments_region_2nd``(Calculate the geometric moments of regions.)는 본래 M20/M02/M11을 각각 반환하지만, 이 대역에서는 스칼라 하나로 단순화하기 위해 두 성분을 단순 합산한 합성값으로 근사한다(개별 방향 성분은 소실된다).",
    "de": "Der Absolutwert der Summe der normierten zentralen Momente zweiter Ordnung, ``|mu20 + mu02|`` (abgeleitet aus ``skimage.measure.moments_normalized``). HALCONs ``moments_region_2nd`` (Calculate the geometric moments of regions.) gibt ursprünglich M20/M02/M11 einzeln zurück, aber dieser Ersatz approximiert sie durch einen zusammengesetzten Wert, der durch einfache Addition der beiden Komponenten auf einen einzigen Skalar reduziert wird (die einzelnen Richtungskomponenten gehen verloren).",
    "hi": "Normalised central moments (क्रम 2) के योग का absolute value ``|μ20 + μ02|`` (``skimage. measure.moments_normalized`` से)। HALCON का ``moments_region_2nd`` (Calculate the geometric moments of regions.) मूल रूप से M20/M02/M11 अलग-अलग लौटाता है, लेकिन यह विकल्प 1 scalar तक सरल करने के लिए 2 components को सीधे जोड़कर बने संयुक्त मान से approximate करता है (अलग-अलग दिशा components खो जाते हैं)।"
-  },
-  "2d/moments_region_2nd_invar": {
-   "fp": "c494f9f34f5a",
-   "en": "The absolute value of Hu's first invariant moment (``hu[0]`` from ``skimage.measure.moments_hu``). A shape descriptor invariant to rotation, scale, and translation. An approximation of HALCON's ``moments_region_2nd_invar`` (Geometric moments of regions.) -- strictly speaking, it differs from HALCON's own definition of relative invariant moments, and substitutes the classical Hu moments instead.",
-   "zh": "Hu 第一不变矩(``skimage.measure.moments_hu`` 的 ``hu[0]``)的绝对值。是对旋转、缩放、平移不变的形状描述符。相当于 HALCON 的 ``moments_region_2nd_invar``(Geometric moments of regions.)的近似(严格来说与 HALCON 独有的相对不变矩定义不同,而是用经典的 Hu 矩来代替)。",
-   "tw": "Hu 第一不變矩(``skimage.measure.moments_hu`` 的 ``hu[0]``)的絕對值。是對旋轉、縮放、平移不變的形狀描述子。相當於 HALCON 的 ``moments_region_2nd_invar``(Geometric moments of regions.)的近似(嚴格來說與 HALCON 獨有的相對不變矩定義不同,而是以經典的 Hu 矩代替)。",
-   "ko": "Hu의 첫 번째 불변 모멘트(``skimage.measure.moments_hu``의 ``hu[0]``)의 절댓값. 회전, 스케일, 평행이동에 불변인 형상 기술자. HALCON의 ``moments_region_2nd_invar``(Geometric moments of regions.)에 해당하는 근사(엄밀히는 HALCON 고유의 상대 불변 모멘트 정의와는 다르며, 고전적인 Hu 모멘트로 대체하고 있다).",
-   "de": "Der Absolutwert von Hus erstem invarianten Moment (``hu[0]`` aus ``skimage.measure.moments_hu``). Ein Formdeskriptor, der invariant gegenüber Rotation, Skalierung und Translation ist. Eine Approximation von HALCONs ``moments_region_2nd_invar`` (Geometric moments of regions.) -- streng genommen unterscheidet sie sich von HALCONs eigener Definition relativer invarianter Momente und ersetzt diese durch die klassischen Hu-Momente.",
-   "hi": "Hu के invariant moment नंबर 1 (``skimage.measure.moments_hu`` का ``hu[0]``) का absolute value। Rotation, scale और translation के प्रति invariant shape descriptor। HALCON के ``moments_region_2nd_invar`` (Geometric moments of regions.) के समकक्ष सन्निकटन (HALCON की अपनी relative invariant moment परिभाषा से सख्ती से अलग है; classic Hu moments से काम चलाया गया है)।"
   },
   "2d/moments_region_2nd_rel_invar": {
    "fp": "91f43ea49209",
@@ -18168,6 +18174,60 @@
    "ko": "MT 법 단위 공간을 기준으로 관측값에 점수를 매긴다.",
    "de": "Beobachtungen gegen einen Einheitsraum der MT-Methode bewerten.",
    "hi": "observations को MT-method unit space के सापेक्ष score करता है।"
+  },
+  "spc/mt_space": {
+   "fp": "ac084acc0177",
+   "ja": "MT 法の単位空間: 良品の特徴量の平均・ばらつき・相関。",
+   "zh": "MT 法的单位空间：良品特征的平均值、离散程度和相关性。",
+   "tw": "MT 法的單位空間：良品特徵的平均值、離散程度和相關性。",
+   "ko": "MT법의 단위 공간: 양품 특징량의 평균·퍼짐·상관.",
+   "de": "Der Einheitsraum der MT-Methode: Mittelwert, Streuung und Korrelation der Merkmale guter Teile.",
+   "hi": "MT विधि का unit space: अच्छे भागों के features का औसत, फैलाव और सहसंबंध।"
+  },
+  "spc/mt_distance": {
+   "fp": "5af36ce2081e",
+   "ja": "部品の表に、単位空間からのマハラノビス距離の列 ``md_sq`` を足して返す。",
+   "zh": "在零件表中加上到单位空间的马氏距离列 ``md_sq`` 并返回。",
+   "tw": "在零件表中加上到單位空間的馬氏距離欄 ``md_sq`` 並傳回。",
+   "ko": "부품 표에 단위 공간까지의 마할라노비스 거리 열 ``md_sq`` 를 더해 돌려준다.",
+   "de": "Die Tabelle mit dem Mahalanobis-Abstand jedes Teils vom Einheitsraum als weiterer Spalte ``md_sq``.",
+   "hi": "भागों की तालिका में unit space से Mahalanobis दूरी का स्तंभ ``md_sq`` जोड़कर लौटाता है।"
+  },
+  "spc/mt_items": {
+   "fp": "05fcabb6222d",
+   "ja": "良品と不良品を分ける特徴量はどれか: 直交表で、各項目を使った時の SN 比の利得を出す。",
+   "zh": "哪些特征能区分良品与不良品：用正交表求使用每一项时 SN 比的增益。",
+   "tw": "哪些特徵能區分良品與不良品：用直交表求使用每一項時 SN 比的增益。",
+   "ko": "양품과 불량품을 가르는 특징량은 무엇인가: 직교표로 각 항목을 쓸 때의 SN비 이득을 구한다.",
+   "de": "Welche Merkmale gute von schlechten Teilen trennen: Gewinn im SN-Verhältnis je Merkmal, aus einem orthogonalen Feld.",
+   "hi": "कौन से features अच्छे और खराब भागों को अलग करते हैं: orthogonal array से हर मद के उपयोग का SN अनुपात लाभ।"
+  },
+  "spc/mt_limit": {
+   "fp": "f002ac061c73",
+   "ja": "部品を落とす ``md_sq`` の境を、見逃しの損失か、失ってよい良品の割合から決める。",
+   "zh": "根据漏检不良品的损失或允许丢弃的良品比例，确定剔除零件的 ``md_sq`` 界限。",
+   "tw": "根據漏檢不良品的損失或允許丟棄的良品比例，決定剔除零件的 ``md_sq`` 界限。",
+   "ko": "부품을 버리는 ``md_sq`` 의 한계를, 놓친 불량의 손실이나 잃어도 되는 양품의 비율로 정한다.",
+   "de": "Die Grenze von ``md_sq``, ab der ein Teil verworfen wird, aus den Kosten eines übersehenen schlechten Teils oder dem erlaubten Anteil guter.",
+   "hi": "``md_sq`` की वह सीमा जिसके ऊपर भाग हटाया जाता है: छूटे खराब भाग की लागत या खोने योग्य अच्छे भागों के हिस्से से।"
+  },
+  "spc/mt_ranges": {
+   "fp": "f309a5b70f45",
+   "ja": "良品と不良品の見本で損失が最小になる、特徴量ごとの下限と上限を、:func:`object_select` の条件として返す。",
+   "zh": "求使良品与不良品样本损失最小的各特征上下限，作为 :func:`object_select` 的条件返回。",
+   "tw": "求使良品與不良品樣本損失最小的各特徵上下限，作為 :func:`object_select` 的條件傳回。",
+   "ko": "양품과 불량품 견본에서 손실이 가장 작은 특징량별 하한과 상한을 :func:`object_select` 의 조건으로 돌려준다.",
+   "de": "Untere und obere Grenze einzelner Merkmale mit dem kleinsten Verlust an guten und schlechten Mustern, als Bedingung für :func:`object_select`.",
+   "hi": "अच्छे और खराब नमूनों पर सबसे कम हानि देने वाली हर feature की निचली और ऊपरी सीमा, :func:`object_select` की शर्त के रूप में।"
+  },
+  "spc/mt_optimize": {
+   "fp": "b107d39bce5f",
+   "ja": "良品と不良品の見本から条件まで: 効く特徴量、距離の境、範囲と、それぞれの間違いの数。",
+   "zh": "从良品与不良品样本到条件：有用的特征、距离界限、范围，以及各自的错误数。",
+   "tw": "從良品與不良品樣本到條件：有用的特徵、距離界限、範圍，以及各自的錯誤數。",
+   "ko": "양품과 불량품 견본에서 조건까지: 쓸모 있는 특징량, 거리의 한계, 범위와 각각의 틀린 수.",
+   "de": "Von guten und schlechten Mustern zur Bedingung: nützliche Merkmale, Grenze des Abstands, Bereiche und die Fehler von beiden.",
+   "hi": "अच्छे और खराब नमूनों से शर्त तक: उपयोगी features, दूरी की सीमा, ranges, और हर एक की गलतियाँ।"
   },
   "spc/spc_mt_sn_ratio": {
    "fp": "b11c9e94fcfa",
@@ -34759,6 +34819,60 @@
    "ko": "그룹 번호 매기는 방식을 라벨 이미지(0 = 없음)와 점군(-1 = 없음) 사이에서 바꾼다.",
    "de": "Wechselt die Nummerierung von Gruppen zwischen Labelbildern (0 heißt keine) und Punktwolken (-1 heißt keine).",
    "hi": "समूहों की संख्या-पद्धति को लेबल चित्र (0 = कोई नहीं) और बिंदु-मेघ (-1 = कोई नहीं) के बीच बदलता है।"
+  },
+  "posetree/frame_pose": {
+   "fp": "36a25f5c369c",
+   "en": "Turns one pose into a dict of fixed form, once you say which frame it is seen from, how the numbers are written and in which unit.",
+   "zh": "说明是哪个坐标系、从哪里看、数字的写法和单位后,把一个位姿变成固定形式的字典。",
+   "tw": "說明是哪個座標系、從哪裡看、數字的寫法和單位後,把一個位姿變成固定形式的字典。",
+   "ko": "어느 좌표계를 어디에서 본 것인지, 숫자를 쓰는 방식과 단위를 말하면 자세 하나를 정해진 형태의 사전으로 만듭니다.",
+   "de": "Macht aus einer Pose ein Dict in fester Form; anzugeben sind das Koordinatensystem, von wo es gesehen wird, die Schreibweise und die Einheit.",
+   "hi": "एक pose को तय रूप के dict में बदलता है; बताना होता है कि कौन-सा frame कहाँ से देखा गया, अंक कैसे लिखे हैं और इकाई क्या है।"
+  },
+  "posetree/frame_pose_as": {
+   "fp": "e3611fdabbcf",
+   "en": "Writes a pose out as the numbers another program expects (matrix, quaternion or six values).",
+   "zh": "把位姿写成其他程序所用的数字(矩阵、四元数或 6 个数)。",
+   "tw": "把位姿寫成其他程式所用的數字(矩陣、四元數或 6 個數)。",
+   "ko": "자세를 다른 프로그램이 쓰는 숫자(행렬, 쿼터니언, 6개 값)로 씁니다.",
+   "de": "Schreibt eine Pose als die Zahlen, die ein anderes Programm erwartet (Matrix, Quaternion oder sechs Werte).",
+   "hi": "pose को दूसरे program की लिखावट के अंकों में देता है (matrix, quaternion या छह मान)।"
+  },
+  "posetree/frame_tree": {
+   "fp": "8b795ad1b5b7",
+   "en": "Joins poses into a tree of coordinate frames that can be followed by name.",
+   "zh": "把一组位姿合成一棵可按名称追踪的坐标系树。",
+   "tw": "把一組位姿合成一棵可按名稱追蹤的座標系樹。",
+   "ko": "여러 자세를 이름으로 따라갈 수 있는 좌표계 트리로 묶습니다.",
+   "de": "Verbindet Posen zu einem Baum von Koordinatensystemen, dem man nach Namen folgen kann.",
+   "hi": "कई poses को coordinate frames के ऐसे tree में जोड़ता है जिस पर नाम से चला जा सके।"
+  },
+  "posetree/frame_lookup": {
+   "fp": "91b4b74282e7",
+   "en": "Gives the pose of frame `of` seen from frame `seen_from` by following the tree, with the total error and the pose that adds most to it.",
+   "zh": "沿着树求出从坐标系 `seen_from` 看到的坐标系 `of` 的位姿,并给出总误差和影响最大的位姿。",
+   "tw": "沿著樹求出從座標系 `seen_from` 看到的座標系 `of` 的位姿,並給出總誤差和影響最大的位姿。",
+   "ko": "트리를 따라가 좌표계 `seen_from`에서 본 좌표계 `of`의 자세를 구하고, 오차의 합계와 가장 크게 영향을 주는 자세도 알려 줍니다.",
+   "de": "Liefert die Pose des Koordinatensystems `of`, gesehen von `seen_from`, entlang des Baums, mit dem Gesamtfehler und der Pose, die am meisten dazu beiträgt.",
+   "hi": "tree पर चलकर frame `seen_from` से देखे गए frame `of` का pose देता है, साथ में कुल त्रुटि और सबसे ज़्यादा असर वाला pose।"
+  },
+  "posetree/frame_from_marks": {
+   "fp": "139f424d78ee",
+   "en": "Finds the pose of a part from marks of known shape and their points in one picture, with the residual and the covariance.",
+   "zh": "根据形状已知的标记点及其图像点求出零件的位姿,并给出残差和协方差。",
+   "tw": "根據形狀已知的標記點及其影像點求出零件的位姿,並給出殘差和共變異數。",
+   "ko": "모양을 아는 표시점과 그 화상점으로 부품의 자세를 구하고, 잔차와 공분산도 줍니다.",
+   "de": "Bestimmt die Pose eines Teils aus Marken bekannter Form und ihren Bildpunkten, mit Residuum und Kovarianz.",
+   "hi": "ज्ञात आकार के निशानों और चित्र में उनके points से पुर्ज़े का pose निकालता है, residual और covariance के साथ।"
+  },
+  "posetree/frame_hand_eye": {
+   "fp": "c9232587a3be",
+   "en": "Finds where the camera is mounted (hand-eye calibration) with the residuals and the covariance, for a camera on the hand or a fixed one.",
+   "zh": "求出相机的安装位置(手眼标定),并给出残差和协方差;相机装在手上或固定均可。",
+   "tw": "求出相機的安裝位置(手眼校正),並給出殘差和共變異數;相機裝在手上或固定均可。",
+   "ko": "카메라의 장착 위치(핸드아이 보정)를 잔차와 공분산과 함께 구합니다. 손에 단 카메라와 고정 카메라 모두 됩니다.",
+   "de": "Bestimmt, wo die Kamera montiert ist (Hand-Auge-Kalibrierung), mit Residuen und Kovarianz, für eine Kamera an der Hand oder eine feste.",
+   "hi": "camera कहाँ लगा है (hand-eye calibration) यह residuals और covariance के साथ निकालता है; camera हाथ पर हो या स्थिर, दोनों के लिए।"
   }
  }
 }

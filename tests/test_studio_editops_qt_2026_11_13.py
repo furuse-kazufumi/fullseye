@@ -12,6 +12,7 @@ import time
 import pytest
 
 import studio_editops as eo
+from clockkit import rounds_until
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 pytest.importorskip("PySide6")
@@ -48,7 +49,7 @@ def app():
 
 def _pump(sec=0.05):
     end = time.monotonic() + sec
-    while time.monotonic() < end:
+    for _ in rounds_until(end):
         QtWidgets.QApplication.processEvents()
         time.sleep(0.005)
 

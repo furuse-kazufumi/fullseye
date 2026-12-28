@@ -1426,6 +1426,50 @@ def _knob_builders():
             "fit_circle_xld": xld_circles, "find_surface_pose": bracket_scene}
 
 
+def _arm_builders():
+    """armkin / armpath (2026-12-27): inputs on which the thresholds of the arm ops can show themselves.
+
+    The reason was the probe pose, not the ops: a comfortable pose of a UR5e, solved by the first start in a few steps, far
+    from any singular position and slow enough for every joint.
+
+    * ``arm_ik`` -- ``singular_tol`` only says how near to a singular position still counts. Here: the wrist 0.0015 rad from
+      straight, between the tolerance (0.001) and its double.
+    * ``arm_ik_numeric`` -- three poses of which one needs more than 4 starts and one more than 10 steps, tolerances of 1 mm
+      and 1 mrad that end the iteration early enough to be seen, and a ``singular_tol`` just below the smallest singular
+      value of the answers.
+    * ``arm_path`` -- ``max_jump_rad`` and ``near_singular`` just above the largest step and the smallest singular value of the
+      path, and a tip speed only a little above the pace the joints (``speed_scale``) allow. The pen is held at an angle:
+      along the last axis every one of the ``rolls`` is equally good.
+    """
+    def arm_(**kw):
+        import armkin as AK
+        return AK, AK.arm_with_tool(AK.arm_preset("ur5e"), 0.15, **kw)
+
+    def wrist(pool, rng):
+        AK, arm = arm_()
+        return [arm, AK.arm_fk(arm, [0.3, -1.2, 1.5, -0.8, 1.5e-3, 0.2])["tip"]], {"singular_tol": 1e-3}
+
+    def hard_poses(pool, rng):
+        AK, arm = arm_()
+        tip = AK.arm_fk(arm, np.random.default_rng(24).uniform(-2.5, 2.5, (3, 6)))["tip"]
+        kw = {"starts": 8, "iterations": 20, "pos_tol_m": 1e-3, "ang_tol_rad": 1e-3}
+        return [arm, tip], dict(kw, singular_tol=0.7 * float(AK.arm_ik_numeric(arm, tip, **kw)["smallest"].min()))
+
+    def tight_path(pool, rng):
+        import armpath as AP
+        _AK, arm = arm_(direction=(0.5, 0.0, 1.0))
+        sheet = np.array([[0, 1, 0, 0.5], [-1, 0, 0, 0.1], [0, 0, 1, 0.1], [0, 0, 0, 1.0]])
+        w = AP.arm_writing_path([np.array([[0.0, 0.0], [0.02, 0.01]])], sheet, step_m=0.005)
+        r = AP.arm_path(arm, w["points_m"], w["direction"], rolls=4, tip_speed_m_s=100.0, speed_scale=0.5)
+        pace = np.linalg.norm(np.diff(w["points_m"], axis=0), axis=1) / np.diff(r["time_s"])
+        return [arm, w["points_m"], w["direction"]], {
+            "rolls": 4, "tip_speed_m_s": 1.2 * float(pace.max()), "speed_scale": 0.5,
+            "near_singular": 1.5 * float(r["smallest"].min()),
+            "max_jump_rad": 1.5 * float(np.abs(np.diff(r["q_rad"], axis=0)).max())}
+
+    return {"arm_ik": wrist, "arm_ik_numeric": hard_poses, "arm_path": tight_path}
+
+
 def _calib_builders():
     """opscalib (2026-10-23): inputs the pool cannot make.
 
@@ -1726,6 +1770,7 @@ def probe_builders():
     out.update(_array_builders())
     out.update(_batch2_builders())
     out.update(_knob_builders())
+    out.update(_arm_builders())
     out.update(_fileio_builders())
     out.update(_type_connectivity_builders())
     out.update(_matchreg_builders())

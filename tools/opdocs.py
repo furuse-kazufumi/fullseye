@@ -123,6 +123,9 @@ LEDGER_DIMS = {
                   "module": "planeconv", "family": "plane_conversion"},
     "solidconv": {"registry": "opssolidconv", "table": "OPSSOLIDCONV",
                   "module": "solidconv", "family": "solid_conversion"},
+    # 2026-12-27: 名前のある座標の間の姿勢(名前は仮、opsposetree.PROVISIONAL)。
+    "posetree": {"registry": "opsposetree", "table": "OPSPOSETREE",
+                 "module": "posetree", "family": "pose_frames"},
     "annotate": {"registry": "opsannotate", "table": "OPSANNOTATE",
                  "module": "annotate", "family": "figure_annotation"},
     "gfx2d": {"registry": "opsgfx2d", "table": "OPSGFX2D",

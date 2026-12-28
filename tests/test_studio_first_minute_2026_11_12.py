@@ -12,6 +12,7 @@ import pytest
 
 import studio
 import studio_layout
+from clockkit import rounds_until
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _CJK = re.compile("[\u3040-\u30ff\u4e00-\u9fff]")
@@ -43,7 +44,7 @@ def win(tmp_path_factory):
 def _pump(sec=0.3):
     from PySide6 import QtWidgets
     end = time.monotonic() + sec
-    while time.monotonic() < end:
+    for _ in rounds_until(end):
         QtWidgets.QApplication.processEvents(); time.sleep(0.01)
 
 

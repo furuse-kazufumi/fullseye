@@ -82,6 +82,24 @@ def _cell_value(v):
 def _write_tabular(ws, r, value, sort, Font, float_fmt, max_rows):
     """table / points / matrix / signal … をセルに。次に書ける行 r を返す。"""
     if sort == "table":
+        from bridge_table import _is_measured, _report_rows
+        if _is_measured(value):                                  # object_table: names, units, one row per object, remarks
+            names, units, rows, remarks = _report_rows(value, "save_xlsx_report")
+            for j, (name, unit) in enumerate(zip(names, units), 1):
+                _put(ws, r, j, name).font = Font(bold=True)
+                _put(ws, r + 1, j, unit).font = Font(italic=True)
+            r += 2
+            for row in rows[:max_rows]:
+                for j, v in enumerate(row, 1):
+                    _put(ws, r, j, _cell_value(v))
+                r += 1
+            if len(rows) > max_rows:
+                _put(ws, r, 1, "… %d 行中 %d 行のみ表示" % (len(rows), max_rows))
+                r += 1
+            for text in remarks:
+                _put(ws, r, 1, text)
+                r += 1
+            return r + 1
         if isinstance(value, dict):
             # dict の表は key / value の 2 列(mdio と同じ)。★ list(dict) はキー文字列の
             # 列になり、1 文字ずつのセルに綴られていた

@@ -16,6 +16,7 @@ import pytest
 
 import studio_editops as eo
 import studio_keymap as km
+from clockkit import rounds_until
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -447,7 +448,7 @@ def app():
 def _pump(sec=0.05):
     from PySide6 import QtWidgets  # noqa: PLC0415
     end = time.monotonic() + sec
-    while time.monotonic() < end:
+    for _ in rounds_until(end):
         QtWidgets.QApplication.processEvents()
         time.sleep(0.005)
 

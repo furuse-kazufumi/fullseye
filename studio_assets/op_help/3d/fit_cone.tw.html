@@ -5,7 +5,7 @@
 <p style="margin:2px 0 2px 12px">• <b>GPU</b>:無(僅 CPU 參考實作)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
 <p>對點群擬合無限圓錐,回傳 <code style="color:#22d3bf">{apex, axis, half_angle, residual}</code>。</p>
-<p>以 <code style="color:#22d3bf">scipy.optimize.least_squares</code> 最小化子午面內點到母線的正交距離 <code style="color:#22d3bf">a·sinα − ρ·cosα</code>(<code style="color:#22d3bf">a</code>=軸向分量, <code style="color:#22d3bf">ρ</code>=半徑, <code style="color:#22d3bf">α</code>=半角)。初值把 PCA 的 3 條主軸分別作為軸候選，由半徑 ρ 對軸向分量 t 的線性迴歸 <code style="color:#22d3bf">ρ = m·t + b</code> 取得(半角 = <code style="color:#22d3bf">atan(m)</code>，頂點 = ρ 為 0 的軸上點 <code style="color:#22d3bf">t = -b/m</code>)。採用殘差最小的候選。軸的朝向正規化為「離頂點越遠 ρ 越大(向 + 方向張開)」。</p>
+<p>以 <code style="color:#22d3bf">scipy.optimize.least_squares</code> 最小化子午面內點到母線的正交距離 <code style="color:#22d3bf">a·sinα − ρ·cosα</code>(<code style="color:#22d3bf">a</code>=軸向分量, <code style="color:#22d3bf">ρ</code>=半徑, <code style="color:#22d3bf">α</code>=半角)。初值把 PCA 的 3 條主軸分別作為軸候選，由半徑 ρ 對軸向分量 t 的線性迴歸 <code style="color:#22d3bf">ρ = m·t + b</code> 取得(半角 = <code style="color:#22d3bf">atan(m)</code>，頂點 = ρ 為 0 的軸上點 <code style="color:#22d3bf">t = -b/m</code>)。對同樣的 3 個方向，也嘗試由同時求解軸位置的線性式 <code style="color:#22d3bf">|x⊥|² = 2c·x⊥ + A t² + B t + K</code> 得到的初值(當點只涵蓋圓周的一部分時，相對於過重心之軸的 ρ 並不是真正的半徑)。在 6 個候選中採用殘差最小的一個。軸的朝向正規化為「離頂點越遠 ρ 越大(向 + 方向張開)」。</p>
 <p>Args:</p>
 <p>points: (N,3) 點雲(至少 6 點)。</p>
 <p>Returns:</p>

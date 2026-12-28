@@ -1,0 +1,950 @@
+{
+ "about": "Requests in everyday words for the operators added in 1.3.7. The word tables were written with these in view: a regression test, no measure of quality.",
+ "asked": [
+  {
+   "ops": [
+    "arm_clearance"
+   ],
+   "lang": "ja",
+   "q": "ロボットの腕が紙や床にぶつからないか確かめたい"
+  },
+  {
+   "ops": [
+    "arm_clearance"
+   ],
+   "lang": "en",
+   "q": "does the robot arm hit the floor or the table"
+  },
+  {
+   "ops": [
+    "arm_clearance"
+   ],
+   "lang": "zh",
+   "q": "机械臂会不会碰到地面或桌子"
+  },
+  {
+   "ops": [
+    "arm_clearance"
+   ],
+   "lang": "ko",
+   "q": "로봇 팔이 바닥에 부딪히는지 확인하고 싶다"
+  },
+  {
+   "ops": [
+    "arm_clearance"
+   ],
+   "lang": "de",
+   "q": "stößt der Roboterarm an den Boden"
+  },
+  {
+   "ops": [
+    "arm_fk"
+   ],
+   "lang": "ja",
+   "q": "関節の角度からロボットの手先の位置を求めたい"
+  },
+  {
+   "ops": [
+    "arm_fk"
+   ],
+   "lang": "en",
+   "q": "where is the robot tip for given joint angles"
+  },
+  {
+   "ops": [
+    "arm_fk"
+   ],
+   "lang": "zh",
+   "q": "由关节角度求机械臂末端位置"
+  },
+  {
+   "ops": [
+    "arm_fk"
+   ],
+   "lang": "ko",
+   "q": "관절 각도로 로봇 팔 끝의 위치를 구하고 싶다"
+  },
+  {
+   "ops": [
+    "arm_fk"
+   ],
+   "lang": "de",
+   "q": "Position der Roboterspitze aus den Gelenkwinkeln"
+  },
+  {
+   "ops": [
+    "arm_from_dh"
+   ],
+   "lang": "ja",
+   "q": "DH パラメータの表からロボットの腕を作る"
+  },
+  {
+   "ops": [
+    "arm_from_dh"
+   ],
+   "lang": "en",
+   "q": "build a robot arm from a DH table"
+  },
+  {
+   "ops": [
+    "arm_from_dh"
+   ],
+   "lang": "zh",
+   "q": "用DH参数表建立机械臂"
+  },
+  {
+   "ops": [
+    "arm_from_dh"
+   ],
+   "lang": "ko",
+   "q": "DH 파라미터 표로 로봇 팔 만들기"
+  },
+  {
+   "ops": [
+    "arm_from_dh"
+   ],
+   "lang": "de",
+   "q": "Roboterarm aus einer DH-Tabelle aufbauen"
+  },
+  {
+   "ops": [
+    "arm_from_urdf"
+   ],
+   "lang": "ja",
+   "q": "URDF ファイルからロボットの腕を読み込む"
+  },
+  {
+   "ops": [
+    "arm_from_urdf"
+   ],
+   "lang": "en",
+   "q": "load a robot arm from a urdf file"
+  },
+  {
+   "ops": [
+    "arm_from_urdf"
+   ],
+   "lang": "zh",
+   "q": "从URDF文件读取机械臂"
+  },
+  {
+   "ops": [
+    "arm_from_urdf"
+   ],
+   "lang": "ko",
+   "q": "URDF 파일에서 로봇 팔 읽기"
+  },
+  {
+   "ops": [
+    "arm_from_urdf"
+   ],
+   "lang": "de",
+   "q": "Roboterarm aus einer URDF-Datei laden"
+  },
+  {
+   "ops": [
+    "arm_ik"
+   ],
+   "lang": "ja",
+   "q": "手先をこの位置に持っていくロボットの関節の角度を知りたい"
+  },
+  {
+   "ops": [
+    "arm_ik"
+   ],
+   "lang": "en",
+   "q": "joint angles that bring the robot tip to a pose"
+  },
+  {
+   "ops": [
+    "arm_ik"
+   ],
+   "lang": "zh",
+   "q": "求让机械臂末端到达目标位姿的关节角度"
+  },
+  {
+   "ops": [
+    "arm_ik"
+   ],
+   "lang": "ko",
+   "q": "로봇 팔 끝을 목표 위치로 보내는 관절 각도를 구하고 싶다"
+  },
+  {
+   "ops": [
+    "arm_ik"
+   ],
+   "lang": "de",
+   "q": "Gelenkwinkel, damit die Roboterspitze eine Lage erreicht"
+  },
+  {
+   "ops": [
+    "arm_ik_numeric"
+   ],
+   "lang": "ja",
+   "q": "7軸ロボットの関節の角度を手先の位置から探す"
+  },
+  {
+   "ops": [
+    "arm_ik_numeric"
+   ],
+   "lang": "en",
+   "q": "joint angles of a 7-axis robot arm for a tip position"
+  },
+  {
+   "ops": [
+    "arm_ik_numeric"
+   ],
+   "lang": "zh",
+   "q": "由末端位置求七轴机械臂的关节角度"
+  },
+  {
+   "ops": [
+    "arm_ik_numeric"
+   ],
+   "lang": "ko",
+   "q": "7축 로봇 팔의 관절 각도를 끝 위치에서 찾기"
+  },
+  {
+   "ops": [
+    "arm_ik_numeric"
+   ],
+   "lang": "de",
+   "q": "Gelenkwinkel eines 7-Achs-Roboters für eine Spitzenposition"
+  },
+  {
+   "ops": [
+    "arm_ik_pen"
+   ],
+   "lang": "ja",
+   "q": "ロボットにペンを持たせて点に当てる関節の角度"
+  },
+  {
+   "ops": [
+    "arm_ik_pen"
+   ],
+   "lang": "en",
+   "q": "joint angles for a robot holding a pen on points"
+  },
+  {
+   "ops": [
+    "arm_ik_pen"
+   ],
+   "lang": "zh",
+   "q": "机械臂拿笔接触各点时的关节角度"
+  },
+  {
+   "ops": [
+    "arm_ik_pen"
+   ],
+   "lang": "ko",
+   "q": "로봇이 펜을 들고 점에 닿는 관절 각도"
+  },
+  {
+   "ops": [
+    "arm_ik_pen"
+   ],
+   "lang": "de",
+   "q": "Gelenkwinkel für einen Roboter, der einen Stift auf Punkte hält"
+  },
+  {
+   "ops": [
+    "arm_jacobian"
+   ],
+   "lang": "ja",
+   "q": "関節の速さからロボットの手先の速さを出す"
+  },
+  {
+   "ops": [
+    "arm_jacobian"
+   ],
+   "lang": "en",
+   "q": "speed of the robot tip from the joint speeds"
+  },
+  {
+   "ops": [
+    "arm_jacobian"
+   ],
+   "lang": "zh",
+   "q": "由关节速度求机械臂末端速度"
+  },
+  {
+   "ops": [
+    "arm_jacobian"
+   ],
+   "lang": "ko",
+   "q": "관절 속도로 로봇 끝의 속도 구하기"
+  },
+  {
+   "ops": [
+    "arm_jacobian"
+   ],
+   "lang": "de",
+   "q": "Geschwindigkeit der Roboterspitze aus den Gelenkgeschwindigkeiten"
+  },
+  {
+   "ops": [
+    "arm_manipulability"
+   ],
+   "lang": "ja",
+   "q": "ロボットの腕が動けなくなる姿勢に近いか調べる"
+  },
+  {
+   "ops": [
+    "arm_manipulability"
+   ],
+   "lang": "en",
+   "q": "is the robot arm close to a singular position"
+  },
+  {
+   "ops": [
+    "arm_manipulability"
+   ],
+   "lang": "zh",
+   "q": "机械臂是否接近奇异位置"
+  },
+  {
+   "ops": [
+    "arm_manipulability"
+   ],
+   "lang": "ko",
+   "q": "로봇 팔이 특이 자세에 가까운지 알고 싶다"
+  },
+  {
+   "ops": [
+    "arm_manipulability"
+   ],
+   "lang": "de",
+   "q": "ist der Roboterarm nahe an einer singulären Stellung"
+  },
+  {
+   "ops": [
+    "arm_path"
+   ],
+   "lang": "ja",
+   "q": "ロボットの手先を線に沿って動かす関節の動きを作る"
+  },
+  {
+   "ops": [
+    "arm_path"
+   ],
+   "lang": "en",
+   "q": "joint motion for a robot to follow a line"
+  },
+  {
+   "ops": [
+    "arm_path"
+   ],
+   "lang": "zh",
+   "q": "让机械臂沿曲线运动的关节轨迹"
+  },
+  {
+   "ops": [
+    "arm_path"
+   ],
+   "lang": "ko",
+   "q": "로봇이 선을 따라가는 관절 움직임 만들기"
+  },
+  {
+   "ops": [
+    "arm_path"
+   ],
+   "lang": "de",
+   "q": "Gelenkbewegung, damit der Roboter einer Linie folgt"
+  },
+  {
+   "ops": [
+    "arm_path_error"
+   ],
+   "lang": "ja",
+   "q": "ロボットが描いた線がどれだけずれたか"
+  },
+  {
+   "ops": [
+    "arm_path_error"
+   ],
+   "lang": "en",
+   "q": "how far is the line drawn by the robot from the wanted one"
+  },
+  {
+   "ops": [
+    "arm_path_error"
+   ],
+   "lang": "zh",
+   "q": "机械臂画的线偏离多少"
+  },
+  {
+   "ops": [
+    "arm_path_error"
+   ],
+   "lang": "ko",
+   "q": "로봇이 그린 선이 얼마나 벗어났는지"
+  },
+  {
+   "ops": [
+    "arm_path_error"
+   ],
+   "lang": "de",
+   "q": "wie weit weicht die vom Roboter gezeichnete Linie ab"
+  },
+  {
+   "ops": [
+    "arm_preset"
+   ],
+   "lang": "ja",
+   "q": "UR5e のロボットを使いたい"
+  },
+  {
+   "ops": [
+    "arm_preset"
+   ],
+   "lang": "en",
+   "q": "use a UR5e robot arm"
+  },
+  {
+   "ops": [
+    "arm_preset"
+   ],
+   "lang": "zh",
+   "q": "使用UR5e机械臂"
+  },
+  {
+   "ops": [
+    "arm_preset"
+   ],
+   "lang": "ko",
+   "q": "UR5e 로봇 팔을 쓰고 싶다"
+  },
+  {
+   "ops": [
+    "arm_preset"
+   ],
+   "lang": "de",
+   "q": "einen UR5e-Roboterarm verwenden"
+  },
+  {
+   "ops": [
+    "arm_with_tool"
+   ],
+   "lang": "ja",
+   "q": "ロボットの先にペンや工具を付ける"
+  },
+  {
+   "ops": [
+    "arm_with_tool"
+   ],
+   "lang": "en",
+   "q": "attach a pen or tool to the robot arm"
+  },
+  {
+   "ops": [
+    "arm_with_tool"
+   ],
+   "lang": "zh",
+   "q": "给机械臂末端装上笔或工具"
+  },
+  {
+   "ops": [
+    "arm_with_tool"
+   ],
+   "lang": "ko",
+   "q": "로봇 팔 끝에 펜이나 공구 달기"
+  },
+  {
+   "ops": [
+    "arm_with_tool"
+   ],
+   "lang": "de",
+   "q": "einen Stift oder ein Werkzeug am Roboterarm anbringen"
+  },
+  {
+   "ops": [
+    "arm_writing_path"
+   ],
+   "lang": "ja",
+   "q": "ロボットに紙へ字を書かせたい"
+  },
+  {
+   "ops": [
+    "arm_writing_path"
+   ],
+   "lang": "en",
+   "q": "make a robot write text on paper"
+  },
+  {
+   "ops": [
+    "arm_writing_path"
+   ],
+   "lang": "zh",
+   "q": "让机械臂在纸上写字"
+  },
+  {
+   "ops": [
+    "arm_writing_path"
+   ],
+   "lang": "ko",
+   "q": "로봇이 종이에 글씨를 쓰게 하고 싶다"
+  },
+  {
+   "ops": [
+    "arm_writing_path"
+   ],
+   "lang": "de",
+   "q": "einen Roboter auf Papier schreiben lassen"
+  },
+  {
+   "ops": [
+    "frame_from_marks"
+   ],
+   "lang": "ja",
+   "q": "目印の写った写真1枚から部品の位置と向きを知りたい"
+  },
+  {
+   "ops": [
+    "frame_from_marks"
+   ],
+   "lang": "en",
+   "q": "position and orientation of a part from marks in one picture"
+  },
+  {
+   "ops": [
+    "frame_from_marks"
+   ],
+   "lang": "zh",
+   "q": "从一张照片里的标记求零件的位置和方向"
+  },
+  {
+   "ops": [
+    "frame_from_marks"
+   ],
+   "lang": "ko",
+   "q": "사진 한 장의 표식으로 부품의 위치와 방향 구하기"
+  },
+  {
+   "ops": [
+    "frame_from_marks"
+   ],
+   "lang": "de",
+   "q": "Lage eines Teils aus Marken in einem Bild"
+  },
+  {
+   "ops": [
+    "frame_hand_eye"
+   ],
+   "lang": "ja",
+   "q": "ロボットの手に付けたカメラの取り付け位置を求める"
+  },
+  {
+   "ops": [
+    "frame_hand_eye"
+   ],
+   "lang": "en",
+   "q": "where is the camera mounted on the robot hand"
+  },
+  {
+   "ops": [
+    "frame_hand_eye"
+   ],
+   "lang": "zh",
+   "q": "求装在机械臂手上的相机的安装位置"
+  },
+  {
+   "ops": [
+    "frame_hand_eye"
+   ],
+   "lang": "ko",
+   "q": "로봇 손에 단 카메라의 설치 위치 구하기"
+  },
+  {
+   "ops": [
+    "frame_hand_eye"
+   ],
+   "lang": "de",
+   "q": "wo ist die Kamera an der Roboterhand montiert"
+  },
+  {
+   "ops": [
+    "frame_lookup"
+   ],
+   "lang": "ja",
+   "q": "ロボットの土台から見た部品の位置を座標の木から求める"
+  },
+  {
+   "ops": [
+    "frame_lookup"
+   ],
+   "lang": "en",
+   "q": "pose of the part seen from the robot base in a tree of frames"
+  },
+  {
+   "ops": [
+    "frame_lookup"
+   ],
+   "lang": "zh",
+   "q": "在坐标系树中求从机器人底座看到的零件位姿"
+  },
+  {
+   "ops": [
+    "frame_lookup"
+   ],
+   "lang": "ko",
+   "q": "좌표계 트리에서 로봇 베이스 기준 부품의 자세 구하기"
+  },
+  {
+   "ops": [
+    "frame_lookup"
+   ],
+   "lang": "de",
+   "q": "Lage des Teils von der Roboterbasis aus im Baum der Koordinatensysteme"
+  },
+  {
+   "ops": [
+    "frame_pose"
+   ],
+   "lang": "ja",
+   "q": "どの座標系から見た姿勢かと単位をはっきりさせる"
+  },
+  {
+   "ops": [
+    "frame_pose"
+   ],
+   "lang": "en",
+   "q": "say which coordinate frame and unit a pose is in"
+  },
+  {
+   "ops": [
+    "frame_pose"
+   ],
+   "lang": "zh",
+   "q": "说明位姿属于哪个坐标系和单位"
+  },
+  {
+   "ops": [
+    "frame_pose"
+   ],
+   "lang": "ko",
+   "q": "자세가 어느 좌표계와 단위인지 밝히기"
+  },
+  {
+   "ops": [
+    "frame_pose"
+   ],
+   "lang": "de",
+   "q": "angeben, in welchem Koordinatensystem und welcher Einheit eine Pose ist"
+  },
+  {
+   "ops": [
+    "frame_pose_as"
+   ],
+   "lang": "ja",
+   "q": "姿勢を別のソフト用の四元数や行列の数字に書き出す"
+  },
+  {
+   "ops": [
+    "frame_pose_as"
+   ],
+   "lang": "en",
+   "q": "write a pose as the quaternion or matrix another program expects"
+  },
+  {
+   "ops": [
+    "frame_pose_as"
+   ],
+   "lang": "zh",
+   "q": "把位姿写成其他软件需要的四元数或矩阵"
+  },
+  {
+   "ops": [
+    "frame_pose_as"
+   ],
+   "lang": "ko",
+   "q": "자세를 다른 프로그램용 쿼터니언이나 행렬로 쓰기"
+  },
+  {
+   "ops": [
+    "frame_pose_as"
+   ],
+   "lang": "de",
+   "q": "eine Pose als Quaternion oder Matrix für ein anderes Programm ausgeben"
+  },
+  {
+   "ops": [
+    "frame_tree"
+   ],
+   "lang": "ja",
+   "q": "カメラとロボットと部品の座標系をつなぐ"
+  },
+  {
+   "ops": [
+    "frame_tree"
+   ],
+   "lang": "en",
+   "q": "connect the coordinate frames of camera, robot and part"
+  },
+  {
+   "ops": [
+    "frame_tree"
+   ],
+   "lang": "zh",
+   "q": "把相机、机器人和零件的坐标系连起来"
+  },
+  {
+   "ops": [
+    "frame_tree"
+   ],
+   "lang": "ko",
+   "q": "카메라와 로봇과 부품의 좌표계 연결하기"
+  },
+  {
+   "ops": [
+    "frame_tree"
+   ],
+   "lang": "de",
+   "q": "die Koordinatensysteme von Kamera, Roboter und Teil verbinden"
+  },
+  {
+   "ops": [
+    "mt_distance"
+   ],
+   "lang": "ja",
+   "q": "良品からどれだけ離れているかを部品ごとに出す"
+  },
+  {
+   "ops": [
+    "mt_distance"
+   ],
+   "lang": "en",
+   "q": "how far is each part from the good parts"
+  },
+  {
+   "ops": [
+    "mt_distance"
+   ],
+   "lang": "zh",
+   "q": "每个零件离良品有多远"
+  },
+  {
+   "ops": [
+    "mt_distance"
+   ],
+   "lang": "ko",
+   "q": "부품마다 양품에서 얼마나 떨어져 있는지"
+  },
+  {
+   "ops": [
+    "mt_distance"
+   ],
+   "lang": "de",
+   "q": "wie weit ist jedes Teil von den Gutteilen entfernt"
+  },
+  {
+   "ops": [
+    "mt_items"
+   ],
+   "lang": "ja",
+   "q": "良品と不良品を見分けるのに役立つ特徴はどれか"
+  },
+  {
+   "ops": [
+    "mt_items"
+   ],
+   "lang": "en",
+   "q": "which features tell good parts from bad parts"
+  },
+  {
+   "ops": [
+    "mt_items"
+   ],
+   "lang": "zh",
+   "q": "哪些特征能区分良品和不良品"
+  },
+  {
+   "ops": [
+    "mt_items"
+   ],
+   "lang": "ko",
+   "q": "양품과 불량품을 구별하는 데 도움이 되는 특징"
+  },
+  {
+   "ops": [
+    "mt_items"
+   ],
+   "lang": "de",
+   "q": "welche Merkmale unterscheiden gute von schlechten Teilen"
+  },
+  {
+   "ops": [
+    "mt_limit"
+   ],
+   "lang": "ja",
+   "q": "良品と不良品を分ける距離のしきい値を決める"
+  },
+  {
+   "ops": [
+    "mt_limit"
+   ],
+   "lang": "en",
+   "q": "set the distance limit between good and bad parts"
+  },
+  {
+   "ops": [
+    "mt_limit"
+   ],
+   "lang": "zh",
+   "q": "确定区分良品和不良品的距离阈值"
+  },
+  {
+   "ops": [
+    "mt_limit"
+   ],
+   "lang": "ko",
+   "q": "양품과 불량품을 나누는 거리 기준 정하기"
+  },
+  {
+   "ops": [
+    "mt_limit"
+   ],
+   "lang": "de",
+   "q": "die Abstandsgrenze zwischen guten und schlechten Teilen festlegen"
+  },
+  {
+   "ops": [
+    "mt_optimize"
+   ],
+   "lang": "ja",
+   "q": "良品と不良品の見本から合否の条件を作る"
+  },
+  {
+   "ops": [
+    "mt_optimize"
+   ],
+   "lang": "en",
+   "q": "make an accept condition from good and bad samples"
+  },
+  {
+   "ops": [
+    "mt_optimize"
+   ],
+   "lang": "zh",
+   "q": "从良品和不良品样本得出判定条件"
+  },
+  {
+   "ops": [
+    "mt_optimize"
+   ],
+   "lang": "ko",
+   "q": "양품과 불량품 견본으로 합격 조건 만들기"
+  },
+  {
+   "ops": [
+    "mt_optimize"
+   ],
+   "lang": "de",
+   "q": "aus guten und schlechten Mustern eine Bedingung machen"
+  },
+  {
+   "ops": [
+    "mt_ranges"
+   ],
+   "lang": "ja",
+   "q": "良品と不良品の見本から特徴の上限と下限を決める"
+  },
+  {
+   "ops": [
+    "mt_ranges"
+   ],
+   "lang": "en",
+   "q": "lower and upper limits of features from good and bad samples"
+  },
+  {
+   "ops": [
+    "mt_ranges"
+   ],
+   "lang": "zh",
+   "q": "由良品和不良品样本确定特征的上下限"
+  },
+  {
+   "ops": [
+    "mt_ranges"
+   ],
+   "lang": "ko",
+   "q": "양품과 불량품 견본에서 특징의 상한과 하한 정하기"
+  },
+  {
+   "ops": [
+    "mt_ranges"
+   ],
+   "lang": "de",
+   "q": "untere und obere Grenzen der Merkmale aus guten und schlechten Mustern"
+  },
+  {
+   "ops": [
+    "mt_space"
+   ],
+   "lang": "ja",
+   "q": "良品だけから普通の範囲を学ばせる"
+  },
+  {
+   "ops": [
+    "mt_space"
+   ],
+   "lang": "en",
+   "q": "learn what good parts look like from good samples only"
+  },
+  {
+   "ops": [
+    "mt_space"
+   ],
+   "lang": "zh",
+   "q": "只用良品学习正常的样子"
+  },
+  {
+   "ops": [
+    "mt_space"
+   ],
+   "lang": "ko",
+   "q": "양품만으로 정상 상태 배우기"
+  },
+  {
+   "ops": [
+    "mt_space"
+   ],
+   "lang": "de",
+   "q": "nur aus Gutteilen lernen, was normal ist"
+  },
+  {
+   "ops": [
+    "text_strokes"
+   ],
+   "lang": "ja",
+   "q": "文字をペンで書く線に変える"
+  },
+  {
+   "ops": [
+    "text_strokes"
+   ],
+   "lang": "en",
+   "q": "turn text into pen strokes"
+  },
+  {
+   "ops": [
+    "text_strokes"
+   ],
+   "lang": "zh",
+   "q": "把文字变成笔画线条"
+  },
+  {
+   "ops": [
+    "text_strokes"
+   ],
+   "lang": "ko",
+   "q": "글자를 펜으로 쓰는 선으로 바꾸기"
+  },
+  {
+   "ops": [
+    "text_strokes"
+   ],
+   "lang": "de",
+   "q": "Text in Stiftstriche umwandeln"
+  }
+ ]
+}

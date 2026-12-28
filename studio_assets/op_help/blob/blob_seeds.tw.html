@@ -17,6 +17,7 @@
 <p>h : float</p>
 <p>隆起高度。與 <code style="color:#22d3bf">distance</code> 同單位,<b>必須大於 0</b>。</p>
 <p>越大種子越少(= 過度分割減少,分割不足增加)。</p>
+<p>獨立的塊即使最高點達不到 <code style="color:#22d3bf">h</code>,也保留 1 個種子(以免漏數小物體)。</p>
 <p>connectivity : {4, 8}</p>
 <p>極大值的連通方式。</p>
 <h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>

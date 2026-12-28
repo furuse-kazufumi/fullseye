@@ -3077,6 +3077,8 @@ def from_item(item, model=None, keep=True, options=True):
     meta, arrays = item["meta"], item["arrays"]
     extra = list(meta.get("planes") or ())
     count = len(arrays) - len(extra)
+    if count < 1 or not all(len(a.shape) in (2, 3) and a.shape[2:] in ((), (3,), (4,)) for a in arrays):
+        raise ValueError("a chart needs pictures with height and width, and 3 or 4 colours at most")
     images = [a.astype(bool) if flag else a for a, flag in zip(arrays[:count], meta.get("bool") or [False] * count)]
     planes = dict(zip(extra, arrays[count:]))
     names, paths = (meta.get("names") or None), (meta.get("paths") or None)

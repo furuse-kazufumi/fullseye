@@ -836,6 +836,10 @@ def check(item):
         ok = (item["kind"] == KIND and what in ("points", "mesh", "height") and first.dtype.kind == "f" and first.size > 0
               and first.ndim == 2 and (what == "height" or first.shape[1] == 3) and len(m["origin"]) == len(m["size"]) == 3
               and all(math.isfinite(v) for v in (*m["origin"], *m["size"])) and m["up"] in _UP)
+        if ok:                                                   # points stand around their middle: a number far outside of the size is damaged
+            far = 2 * (max(map(abs, m["origin"])) + max(m["size"])) + 1e-30
+            top = float(np.fmax.reduce(np.abs(first), axis=None))
+            ok = min(m["size"]) >= 0 and top <= far and (what == "height" or bool(np.isfinite(first).all()))
         if ok and what == "mesh":
             f = a["faces"]
             ok = f.ndim == 2 and f.shape[1] == 3 and f.dtype.kind in "iu" and len(f) and f.min() >= 0 and f.max() < n
@@ -2206,11 +2210,14 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 self._frame = image(self.frame_rgb(), self._shown)
 
         def paintEvent(self, _event):
-            p = QtGui.QPainter(self)
-            p.fillRect(self.rect(), QtGui.QColor(studio_theme.colour("bg0")))
-            if self.scene is None:
-                p.end()
-                return
+            with QtGui.QPainter(self) as p:                      # "with": a painter that an error leaves open would end the viewer
+                p.fillRect(self.rect(), QtGui.QColor(studio_theme.colour("bg0")))
+                if self.scene is None:
+                    return
+                self._paint(p)
+            self.painted.emit(self.serial)
+
+        def _paint(self, p):
             self._now()
             p.setRenderHint(QtGui.QPainter.RenderHint.SmoothPixmapTransform, self._shown < self.devicePixelRatioF())
             p.drawImage(QtCore.QRectF(self.rect()), self._frame)
@@ -2229,8 +2236,6 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 p.drawEllipse(spot, 2.6, 2.6)
             if not self.tidy and (self._fp or self._untouched and self.underMouse()):
                 self._hint(p)
-            p.end()
-            self.painted.emit(self.serial)
 
         def _draw_origin(self, p):
             """The axes at the place where 0, 0, 0 really is, when that is the centre of rotation."""

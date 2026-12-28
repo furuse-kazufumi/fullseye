@@ -7,6 +7,8 @@
 <p>Normalised frequency V = 2π a NA / λ and whether the fibre is single-mode (V &lt; 2.4048, the first zero of J0).</p>
 <p>&gt; The detailed description below is the original text — the summary and the headings are translated.</p>
 <p>返り値: dict(v, single_mode, cutoff_wavelength_nm) —— cutoff は V = 2.4048 になる波長(これより長い波長で単一モード)。</p>
+<p><code style="color:#22d3bf">na</code> は屈折率から求める<b>理論の NA</b> <code style="color:#22d3bf">√(n_core² − n_clad²)</code>。データシートの NA は遠視野の強さが 1 % に落ちる角度で測った値で、理論の値より大きい。それをそのまま入れると V が大きく出て、単一モードの</p>
+<p>ファイバが多モードと出る: 標準の単一モードファイバ(ITU-T G.652、コア直径約 8.2 µm)でデータシートの NA 0.14 を入れると cutoff は 1500 nm になり、仕様の 1260 nm 以下と合わず、1310 nm で多モードと出る。0.12 なら cutoff は 1285 nm で、1310 nm でも単一モード。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Family-wide input contract (fail-closed)</h3>
 <p>Every optics op validates its input before computing (nothing slips through silently):</p>
 <p style="margin:2px 0 2px 12px">• <b>Units are baked into the argument name</b> — <code style="color:#22d3bf">_mm</code> / <code style="color:#22d3bf">_um</code> / <code style="color:#22d3bf">_deg</code> / <code style="color:#22d3bf">_mrad</code>. Confusing mm with µm does not crash; it yields a plausible-looking wrong answer, so the name prevents it. Nothing here guesses the unit from the magnitude.</p>

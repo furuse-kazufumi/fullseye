@@ -7,7 +7,8 @@
 <p>Spektraler Reflexionsgrad → <b>lineares sRGB</b> (vor Gamma). So normiert, dass eine weiße Fläche (Reflexionsgrad 1) zu (1,1,1) wird.</p>
 <p>nm:           Wellenlängengitter (K,) [nm]. Monoton steigend.</p>
 <p>reflectance:  spektraler Reflexionsgrad (..., K) (0–1 angenommen; auch außerhalb des Bereichs wird gerechnet).</p>
-<p>illuminant:   spektrale Verteilung der Lichtquelle (K,). Default ist eine geglättete Näherung von D65.</p>
+<p>illuminant:   spektrale Verteilung der Lichtquelle (K,). Default ist eine geglättete Näherung von D65 (zwischen 400 und 700 nm bis zu 48,5 % neben der 10-nm-Tabelle der CIE).</p>
+<p>Für eine CIE-Tabelle oder eine gemessene Lichtquelle deren Werte hier übergeben, interpoliert auf die Wellenlängen von <code style="color:#22d3bf">nm</code>.</p>
 <p>Rückgabewert: lineares sRGB (..., 3). <b>Negative Werte werden nicht abgeschnitten</b> — Farben außerhalb des Gamuts negativ zurückzugeben ist ehrlich, und ein Aufrufer, der abschneiden will, tut das explizit (stilles Runden würde &quot;nicht darstellbare Farben&quot; unsichtbar machen).</p>
 <p>Normierung: Damit eine perfekt diffuse Fläche mit Reflexionsgrad 1 auf dem sRGB-Referenzweiß D65 landet, wird <b>komponentenweise</b> durch das XYZ von Weiß geteilt, das mit derselben Lichtquelle und demselben Gitter berechnet wurde (die Minimalform der Weißanpassung nach von Kries). Gemessen:</p>
 <p>Reflexionsgrad 1 → (1.000000, 1.000000, 0.999999), 0.5 → 0.5. Es sind also <b>relative Werte, keine absolute Leuchtdichte</b>, gedacht zur Multiplikation mit der Belichtung des Renderers.</p>

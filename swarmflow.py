@@ -908,12 +908,17 @@ def ritter_dam_break(x, t: float, h0: float, g: float = 9.81, particle_mass=None
 
 
 def sph_dam_break_1d(h0: float = 0.1, length: float = 1.0, n_particles: int = 400, t_end: float = 0.2, g: float = 9.81,
-                     kappa: float = 1.3, alpha: float = 0.3, n_out: int = 5) -> dict:
+                     kappa: float = 1.0, alpha: float = 0.3, n_out: int = 5) -> dict:
     """1 次元 SPH の浅水方程式でダム崩壊(乾いた床)を解く(群れのゲートを開けたときの広がりの模型)。
 
     水深 h_i = Σ_j m_j W(x_i − x_j, ℓ_ij)(1 次元の核、m = h₀ Δx)、加速度 du_i/dt = −g Σ_j m_j ∂W_ij/∂x_i(= −g ∂h/∂x、
     運動量を保存する対称形)+ Monaghan の人工粘性。平滑化の長さは粒子ごとに ℓ_i = κ m/h_i(先端の薄い所で広がる)、
     組には平均 ℓ_ij。左の壁(x = −length)は鏡像の粒子。真値は :func:`ritter_dam_break`(門で照らす)。
+
+    *kappa* は整数(1.0 か 2.0)に: 等間隔の粒子で核の和がちょうど 1 になり、静かな水の深さは h₀、運動量は丸めまで合う。
+    1.3(1.3.5 までの既定)では和が 1.0034 で、深さ +0.34 %・運動量 +2.26 % のずれが粒子を増やしても残る。2.0 は乱れた
+    並びに強いが、最も前の粒子が真値より 7 % 遅れる(1.0 は 0.9 %、粒子 1600)。*alpha* = 0 は乱れを減衰しない。
+    乱れた並びでは 2.0 が一番よい: 間隔を 20 % 乱し *alpha* = 0、粒子 200 で、深さの誤差/h₀ は 1.0 で 0.126、1.3 で 0.215、2.0 で 0.037。
 
     Returns:
         dict: ``t`` (K,)、``x`` (K, N)、``h`` (K, N)、``u`` (K, N)(各時刻の粒子)、``front`` (K,)(最も前の粒子)、

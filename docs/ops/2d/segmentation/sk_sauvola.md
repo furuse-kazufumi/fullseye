@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_segmentation, poc_matrix_code_reading, poc_segmentation_gauntlet, threshold_family_agreement]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.6  # fullseye lib version this note was generated for
+version: 1.3.7  # fullseye lib version this note was generated for
 ---
 
 # sk_sauvola — 2D `segmentation` op
@@ -40,6 +40,8 @@ version: 1.3.6  # fullseye lib version this note was generated for
 Sauvola の局所適応しきい値。各ピクセル周辺の局所平均・標準偏差からローカルにしきい値を決める手法で、照明ムラのある文書画像の二値化(文字抽出)向けに設計されている。
 
 HALCON の `var_threshold`(Threshold an image by local mean and standard deviation analysis.)に相当。実装は ``v > filters.threshold_sauvola(v, window_size=2*int(a*6)+3, r=0.5)`` —— a は局所窓のサイズを 3〜15(奇数)に振る(小さいほど照明ムラに強いが計算が細かくノイズにも敏感)。b は未使用。k は skimage の既定値 0.2。R は階調幅の半分(8 bit の 128 に当たる 0.5)—— skimage の既定は float を -1〜1 とみなし 1.0 になる。
+
+**窓は最大 15 px**(R087 の 11 件の 06): Sauvola と Pietikäinen(2000)は線の太さより十分大きい窓を前提にしている。太さ 2〜18 px の線を描いた作り物の頁(照明の傾きと雑音つき)で、インクの F 値は窓 9(a = 0.5)で78.4、窓 15(a = 1)で 92.1、窓 51 なら 99.9。18 px の線ではインクの 35〜60 % が抜ける。太い線や大きな文字には向かない —— 線の太さが窓の半分を超えるなら、``clahe`` などで照明を揃えてから大域のしきい値にするか、scikit-image の ``threshold_sauvola`` を大きな ``window_size`` で直接使う。
 
 **端の扱い**: 端画素を重複させずに折り返す (d c b | a b c d、OpenCV の ``BORDER_REFLECT_101``)(実測。`tools/impl2/border_probe.py`)。
 

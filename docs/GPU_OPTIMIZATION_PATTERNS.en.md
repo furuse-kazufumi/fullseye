@@ -1,4 +1,4 @@
-<!-- i18n-source-sha: 082bd7431e41 -->
+<!-- i18n-source-sha: a3da20a007fb -->
 # GPU Optimization Design-Pattern Catalog (for RTX 5090 / Blackwell sm_120)
 
 <!-- i18n-switcher -->
@@ -283,6 +283,9 @@ The results of implementing the "first move" listed in the catalog above and **a
 - **Matrix-free batched CG** (P18/P13) — MatVec via edge scatter_add without assembling the Laplacian.
 - **Batch axis** (P2) — stack many (source, sink) pairs on the same graph into (B, ...) and solve simultaneously.
 - **Warm start** (P20) — use the previous time step's pressure solution as the next CG initial guess.
+  (Added 2026-12-27: for `mu > 1` this does not save iterations, and some steps were unfinished after 1000 of them.
+  The sequential CPU version now solves the sparse system directly, and the batch version warns when the flow does
+  not balance. The CPU times in the table below are those of CG at the time.)
 - **Thinning host syncs** (P6) — thin the device→host sync of the CG convergence check `rs.max()` via `cg_check_every` (on the GPU, syncing every iteration is a serialization factor).
 - **FP32** (P17) — consumer-GPU FP64 is 1/64 of FP32. Path finding is fine in FP32.
 - **CUDA graph capture** (P15) — capture one time step (fixed-iteration CG + D update) and replay it.

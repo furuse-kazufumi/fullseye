@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_ai_built_inspection_scored, poc_patch_anomaly]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.6  # fullseye lib version this note was generated for
+version: 1.3.7  # fullseye lib version this note was generated for
 ---
 
 # patchbank_fit — SPC `anomaly_patch` op
@@ -34,7 +34,8 @@ selection, so ``seed`` and ``proj_dim`` have no effect).
 
 Returns the model: ``bank`` (m, D'), ``mean`` / ``std`` (D), ``n_total`` patches, ``n_memory``,
 ``fraction``, ``covering_radius``, the feature parameters, ``image_shape`` and the pixel scale
-of the good images: ``input_range`` (min, max) and ``input_integer`` (integer dtype or not).
+of the good images: ``input_range`` (min, max), ``input_quantiles`` (100 quantiles of the absolute
+value), ``input_integer`` (integer dtype or not) and ``input_dtype``.
 ``patchbank_score`` refuses an image on another scale (see there).
 
 Raises ``ValueError`` for invalid parameters, a feature that is constant over all good patches,
@@ -53,7 +54,7 @@ or a stack that would exceed the memory guard.
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[msa_anova_table](../msa/msa_anova_table.md) · [msa_gauge_rr](../msa/msa_gauge_rr.md) · [msa_bias_linearity](../msa/msa_bias_linearity.md) · [msa_attribute_agreement](../msa/msa_attribute_agreement.md) · [gum_standard_uncertainty](../uncertainty/gum_standard_uncertainty.md) · [gum_propagate](../uncertainty/gum_propagate.md) · [gum_expanded](../uncertainty/gum_expanded.md) · [gum_monte_carlo](../uncertainty/gum_monte_carlo.md)
+[mt_space](../mt/mt_space.md) · [mt_distance](../mt/mt_distance.md) · [mt_items](../mt/mt_items.md) · [mt_limit](../mt/mt_limit.md) · [mt_ranges](../mt/mt_ranges.md) · [mt_optimize](../mt/mt_optimize.md) · [msa_anova_table](../msa/msa_anova_table.md) · [msa_gauge_rr](../msa/msa_gauge_rr.md)
 
 ## 同カテゴリ(`anomaly_patch`)
 

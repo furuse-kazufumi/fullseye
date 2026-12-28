@@ -1,0 +1,48 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">mt_ranges — SPC <code style="color:#22d3bf">mt</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>데이터 종류</b>: <code style="color:#22d3bf">table</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>호출</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.mt_ranges(table: &#x27;dict&#x27;, good: &#x27;list[int]&#x27;, bad: &#x27;list[int] | None&#x27; = None, items: &#x27;str | list[str] | None&#x27; = None, miss_cost: &#x27;float&#x27; = 1.0, terms: &#x27;int&#x27; = 3, allowed: &#x27;float | None&#x27; = None, turned: &#x27;bool | None&#x27; = None, periods: &#x27;dict | None&#x27; = None) -&gt; &#x27;dict&#x27;</code>(구현을 직접 호출하려면 <code style="color:#22d3bf">import mtmethod; mtmethod.mt_ranges(table: &#x27;dict&#x27;, good: &#x27;list[int]&#x27;, bad: &#x27;list[int] | None&#x27; = None, items: &#x27;str | list[str] | None&#x27; = None, miss_cost: &#x27;float&#x27; = 1.0, terms: &#x27;int&#x27; = 3, allowed: &#x27;float | None&#x27; = None, turned: &#x27;bool | None&#x27; = None, periods: &#x27;dict | None&#x27; = None) -&gt; &#x27;dict&#x27;</code>, 원장에서 가져오려면 <code style="color:#22d3bf">opsspc.get(&quot;mt_ranges&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: 없음(CPU 참조 구현만)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
+<p>양품과 불량품 견본에서 손실이 가장 작은 특징량별 하한과 상한을 <code style="color:#22d3bf">object_select</code> 의 조건으로 돌려준다.</p>
+<p>&gt; 아래 상세 설명은 원문입니다 —— 요약과 제목은 번역되어 있습니다.</p>
+<p>The loss is <code style="color:#22d3bf">dropped good parts + miss_cost x missed bad parts</code>. For each item the best interval is found exactly; items are added one after the other, and all limits are set anew each time.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>table, good, items, turned, periods</p>
+<p>As in <code style="color:#22d3bf">mt_space</code>.</p>
+<p>bad : list of int, optional</p>
+<p>Numbers of the bad parts. Without them the ranges only say what good parts look like: every item gets one, wide enough that a new good part</p>
+<p>leaves any of them with the probability *allowed*. Which items matter, and what passes, cannot be known then.</p>
+<p>miss_cost : float</p>
+<p>What a missed bad part costs, when a good part dropped costs 1.</p>
+<p>terms : int</p>
+<p>At most so many items get limits.</p>
+<p>allowed : float, optional</p>
+<p>Only without *bad*, see there (0.01 when not given). With bad parts the loss decides, and <code style="color:#22d3bf">notes</code> says that it was not used.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
+<p>dict</p>
+<p><code style="color:#22d3bf">where</code> (the condition; empty when no limit lowers the loss), <code style="color:#22d3bf">ranges</code> (item to <code style="color:#22d3bf">(low, high)</code>, <code style="color:#22d3bf">None</code> = open), <code style="color:#22d3bf">dropped_good</code> and</p>
+<p><code style="color:#22d3bf">missed_bad</code> (numbers of the samples it gets wrong; <code style="color:#22d3bf">missed_bad</code> is None without bad ones), <code style="color:#22d3bf">loss</code>, <code style="color:#22d3bf">chance</code> (how often limits as good are</p>
+<p>found when good and bad are mixed up at random) and <code style="color:#22d3bf">sure</code> (False when that is 0.05 or more), <code style="color:#22d3bf">turn_risk</code> as in</p>
+<p><code style="color:#22d3bf">object_suggest</code>, <code style="color:#22d3bf">histograms</code> (item to <code style="color:#22d3bf">edges</code>, <code style="color:#22d3bf">good</code>, <code style="color:#22d3bf">bad</code>, <code style="color:#22d3bf">low</code>, <code style="color:#22d3bf">high</code>), <code style="color:#22d3bf">periods</code> for <code style="color:#22d3bf">select_rows</code> and <code style="color:#22d3bf">notes</code>. An</p>
+<p>empty input raises <code style="color:#22d3bf">ValueError</code>.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Notes</h4>
+<p>The search is good, not perfect: against trying every box of two items it missed the least loss in 1 of 200 small cases, by 1.</p>
+<p>These are the numbers on the samples from which the limits were made: new parts do worse. <code style="color:#22d3bf">mt_optimize</code> checks that.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Examples</h4>
+<p>&gt;&gt;&gt; t = {&quot;area&quot;: [10, 11, 12, 13, 30, 31, 9.5, 12.5], &quot;holes&quot;: [0, 0, 0, 0, 0, 0, 0, 1]}</p>
+<p>&gt;&gt;&gt; mt_ranges(t, good=[1, 2, 3, 4], bad=[5, 6, 7, 8])[&quot;where&quot;]</p>
+<p>&#x27;area in [9.75, 22.0] and holes &lt; 0.5&#x27;</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>
+<p style="margin:2px 0 2px 12px">• 샘플 데이터 카탈로그(DL URL / 라이선스) —— 2-D 는 skimage.data(BSD/public)+ 합성, 3-D 는 실데이터 소스(Stanford/PDS 등)의 DL URL.</p>
+<p style="margin:2px 0 2px 12px">• 연산자의 내력·참고문헌 —— 이 연산자 족의 바탕이 된 연구/기법의 출처.</p>
+<p style="margin:2px 0 2px 12px">• 알고리즘의 정전(저자·연도)과 용도는 위의 <b>패밀리 사용 가이드</b>에 적혀 있습니다.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">실행 가능한 예제(이 연산자를 실제로 호출하는 검증된 샘플)</h3>
+<p style="margin:2px 0 2px 12px">• (아직 없음)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">타입이 이어지는 다음 연산자(<code style="color:#22d3bf">table</code> 를 입력으로 받는 것)</h3>
+<p><a style="color:#22d3bf" href="opspc:mt_space">mt_space</a> · <a style="color:#22d3bf" href="opspc:mt_distance">mt_distance</a> · <a style="color:#22d3bf" href="opspc:mt_items">mt_items</a> · <a style="color:#22d3bf" href="opspc:mt_limit">mt_limit</a> · <a style="color:#22d3bf" href="opspc:mt_optimize">mt_optimize</a> · <a style="color:#22d3bf" href="opspc:msa_anova_table">msa_anova_table</a> · <a style="color:#22d3bf" href="opspc:msa_gauge_rr">msa_gauge_rr</a> · <a style="color:#22d3bf" href="opspc:msa_bias_linearity">msa_bias_linearity</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">같은 카테고리(<code style="color:#22d3bf">mt</code>)</h3>
+<p><a style="color:#22d3bf" href="opspc:spc_mt_unit_space">spc_mt_unit_space</a> · <a style="color:#22d3bf" href="opspc:spc_mt_distance">spc_mt_distance</a> · <a style="color:#22d3bf" href="opspc:spc_mt_sn_ratio">spc_mt_sn_ratio</a> · <a style="color:#22d3bf" href="opspc:mt_space">mt_space</a> · <a style="color:#22d3bf" href="opspc:mt_distance">mt_distance</a> · <a style="color:#22d3bf" href="opspc:mt_items">mt_items</a> · <a style="color:#22d3bf" href="opspc:mt_limit">mt_limit</a> · <a style="color:#22d3bf" href="opspc:mt_optimize">mt_optimize</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: mtmethod.py — SPC 연산자 레지스트리. 이 op 노트는 <code style="color:#22d3bf">tools/opdocs.py md</code> 가 자동 생성합니다(직접 편집하지 마세요).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

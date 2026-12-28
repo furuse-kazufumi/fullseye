@@ -1375,6 +1375,19 @@ def _b_spc_mt_unit_space(pool, rng):
     return (rng.normal(0.0, 1.0, size=(60, 4)),), {}
 
 
+def _mt_table(rng):
+    """Good 1..30 and bad 31..40 that overlap, moved in three columns: only then do ``miss_cost`` and ``terms`` have something to decide."""
+    x = rng.normal(0.0, 1.0, size=(40, 4))
+    x[30:, :3] += 1.3
+    x[:2, 3] = np.nan                               # 7 % of the good ones: ``most_missing`` decides
+    return dict(zip("abcd", x.T))
+
+
+def _b_mt_limit(pool, rng):
+    good, bad = rng.chisquare(4, 40) / 4, rng.chisquare(4, 20) / 4 * 2.5
+    return (good, bad), {}
+
+
 def _b_spc_mt_distance(pool, rng):
     # ★単位空間は渡さない(渡すなら 3 つ全部)。渡さない形は「データ自身から
     #   作る」訓練時の呼び方で、ファザーが最も広く回せる。
@@ -4406,6 +4419,40 @@ def _fuzz_pk():
         _FUZZ_PK.update({"tb": tb, "tb1": PK.puck_table(mu=0.0, e=1.0, kt=1.0), "cam": cam, "link": link, "syn": syn, "bounce": bounce,
                          "pred": pred, "crossing": crossing, "q0": q0, "plan": plan})
     return _FUZZ_PK
+
+
+_ARM_URDF = ('<robot name="two"><link name="a"/><link name="b"/><link name="c"/>'
+             '<joint name="j1" type="revolute"><parent link="a"/><child link="b"/><axis xyz="0 0 1"/>'
+             '<limit lower="-2" upper="2" velocity="1" effort="1"/></joint>'
+             '<joint name="j2" type="prismatic"><parent link="b"/><child link="c"/><origin xyz="0.3 0 0"/><axis xyz="1 0 0"/>'
+             '<limit lower="0" upper="0.2" velocity="1" effort="1"/></joint></robot>')
+
+
+def _b_arm(kind):
+    """腕の運動学(armkin): UR5e に 0.15 m のペン、関節は範囲の内側で乱数、姿勢は順運動学から作る(= 必ず届く)。"""
+    def build(pool, rng):
+        import armkin as AK
+        arm = AK.arm_with_tool(AK.arm_preset("ur5e"), 0.15)
+        q = np.array([0.3, -1.2, 1.5, -0.8, -1.4, 0.2]) + rng.uniform(-0.2, 0.2, 6)
+        tip = AK.arm_fk(arm, q)["tip"]
+        if kind == "dh":
+            return ([np.array([[0, 0, 0.3, 0], [0, 0, 0.2, 0]], float)],
+                    {"convention": "standard", "length_unit": "m", "angle_unit": "rad"})
+        if kind in ("path", "error", "clear", "sheet"):
+            import armpath as AP
+            line = [np.array([[0.0, 0.0], [0.02, 0.01]])]
+            sheet = np.array([[0, 1, 0, 0.5], [-1, 0, 0, 0.1], [0, 0, 1, 0.1], [0, 0, 0, 1.0]])
+            if kind == "sheet":
+                return [line, sheet], {}
+            w = AP.arm_writing_path(line, sheet, step_m=0.005)
+            if kind == "path":
+                return [arm, w["points_m"], w["direction"]], {"rolls": 4}
+            qs = AP.arm_path(arm, w["points_m"], w["direction"], rolls=4)["q_rad"]
+            return ([arm, qs, w["points_m"]], {}) if kind == "error" else ([arm, qs], {"floor_z_m": 0.0})
+        return {"urdf": ([_ARM_URDF], {}), "text": (["Fe", 0.02], {}), "preset": ([], {}), "tool": ([AK.arm_preset("ur5e"), 0.12], {}),
+                "q": ([arm, q], {}), "pose": ([arm, tip], {}),
+                "pen": ([arm, tip[None, :3, 3], tip[:3, 2]], {})}[kind]
+    return build
 
 
 def _b_pk_table(pool, rng):
@@ -8352,10 +8399,65 @@ _SOLIDCONV_ENTRIES = {
 }
 
 
+def _posetree_pose(rng, of="part", seen_from="camera"):
+    import posetree
+    from scipy.spatial.transform import Rotation
+    T = np.eye(4)
+    T[:3, :3] = Rotation.from_rotvec(rng.normal(size=3)).as_matrix()
+    T[:3, 3] = rng.normal(size=3)
+    return posetree.frame_pose(T, of=of, seen_from=seen_from, layout="matrix", unit="m", sd_axis_length=0.001,
+                               sd_axis_deg=0.1)
+
+
+def _posetree_tree(rng):
+    import posetree
+    return posetree.frame_tree([_posetree_pose(rng), _posetree_pose(rng, "camera", "base")], unit="mm")
+
+
+def _posefit_marks(rng):
+    """立方体の角 8 つを 300 mm 先に置いた画像の点(雑音 0.1 画素)。"""
+    from scipy.spatial.transform import Rotation
+    P = np.stack(np.meshgrid([-20.0, 20.0], [-20.0, 20.0], [-20.0, 20.0]), -1).reshape(-1, 3)
+    K = np.array([[900.0, 0.0, 320.0], [0.0, 900.0, 240.0], [0.0, 0.0, 1.0]])
+    h = (P @ Rotation.from_rotvec(0.4 * rng.normal(size=3)).as_matrix().T + [5.0, -8.0, 300.0]) @ K.T
+    return P, h[:, :2] / h[:, 2:] + rng.normal(0, 0.1, (8, 2)), K
+
+
+def _posefit_pairs(rng, n=8):
+    """手先のカメラ 1 台と固定の板。腕の姿勢 n 個と、そのときカメラから見た板(雑音 0.1 mm・0.05 度)。"""
+    import posetree
+    from scipy.spatial.transform import Rotation
+
+    def rigid(turn, move):
+        T = np.eye(4)
+        T[:3, :3], T[:3, 3] = Rotation.from_rotvec(turn).as_matrix(), move
+        return T
+
+    X, W = rigid([0.1, 0.0, 1.5], [30.0, -20.0, 80.0]), rigid([0.0, 0.0, 0.2], [600.0, 0.0, 0.0])
+    hands = [rigid(rng.uniform(-0.6, 0.6, 3), rng.uniform(-100, 100, 3)) for _ in range(n)]
+    boards = [rigid(0.001 * rng.normal(size=3), 0.1 * rng.normal(size=3)) @ np.linalg.inv(h @ X) @ W for h in hands]
+    kw = {"layout": "matrix", "unit": "mm"}
+    return ([posetree.frame_pose(h, of="hand", seen_from="base", **kw) for h in hands],
+            [posetree.frame_pose(b, of="board", seen_from="camera", **kw) for b in boards])
+
+
+_POSETREE_ENTRIES = {
+    "frame_pose": lambda pool, rng: ((_posetree_pose(rng)["matrix"],),
+                                     {"of": "part", "seen_from": "camera", "layout": "matrix", "unit": "m"}),
+    "frame_pose_as": lambda pool, rng: ((_posetree_pose(rng), "matrix"), {"unit": "mm"}),
+    "frame_tree": lambda pool, rng: (([_posetree_pose(rng), _posetree_pose(rng, "camera", "base")],), {"unit": "mm"}),
+    "frame_lookup": lambda pool, rng: ((_posetree_tree(rng),), {"of": "part", "seen_from": "base"}),
+    "frame_from_marks": lambda pool, rng: (_posefit_marks(rng), {"uv_order": "column_row", "of": "part",
+                                                                 "seen_from": "camera", "unit": "mm"}),
+    "frame_hand_eye": lambda pool, rng: (_posefit_pairs(rng), {"camera": "camera", "mounted_on": "hand", "unit": "mm"}),
+}
+
+
 OP_ARG_BUILDERS = {
     **{__import__("opssolidconv").NAMES[k]: v for k, v in _SOLIDCONV_ENTRIES.items()},
     **{__import__("opsplaneconv").NAMES[k]: v for k, v in _PLANECONV_ENTRIES.items()},
     **{__import__("opscamview").NAMES[k]: v for k, v in _CAMVIEW_ENTRIES.items()},
+    **{__import__("opsposetree").NAMES[k]: v for k, v in _POSETREE_ENTRIES.items()},
     **_MV_BUILDERS,
     "archive_probe": lambda pool, rng: ((_archive_probe_payload(),), {}),
     "archive_list": lambda pool, rng: ((_archive_probe_payload(),), {}),
@@ -8519,6 +8621,13 @@ OP_ARG_BUILDERS = {
     "spc_hotelling_t2": _b_spc_hotelling_t2,
     "spc_mt_unit_space": _b_spc_mt_unit_space,
     "spc_mt_distance": _b_spc_mt_distance,
+    # 表の上の MT 法(2026-12-27): 良品 1..30、不良 31..40。不良は 3 列で少しずれて重なる
+    "mt_space": lambda pool, rng: ((_mt_table(rng),), {"good": list(range(1, 31))}),
+    "mt_distance": lambda pool, rng: ((__import__("mtmethod").mt_space(_mt_table(rng)), _mt_table(rng)), {}),
+    "mt_items": lambda pool, rng: ((_mt_table(rng), list(range(1, 31)), list(range(31, 41))), {}),
+    "mt_limit": _b_mt_limit,
+    "mt_ranges": lambda pool, rng: ((_mt_table(rng), list(range(1, 31)), list(range(31, 41))), {}),
+    "mt_optimize": lambda pool, rng: ((_mt_table(rng), list(range(1, 31)), list(range(31, 41))), {}),
     "spc_mt_sn_ratio": _b_spc_mt_sn_ratio,
     "graph_degree_summary": _b_graph_adj,
     "graph_cycle3": _b_graph_adj,
@@ -8805,6 +8914,10 @@ OP_ARG_BUILDERS = {
     "puck_synth_frames": _b_pk_synth, "puck_detect": _b_pk_detect, "puck_track": _b_pk_track, "puck_velocity_estimate": _b_pk_velocity,
     "puck_mu_from_decel": _b_pk_mu, "puck_restitution_from_wall": _b_pk_restitution, "fivebar_link": _b_pk_link, "fivebar_fk": _b_pk_fk,
     "fivebar_ik": _b_pk_ik, "fivebar_workspace": _b_pk_workspace, "fivebar_reach_interval": _b_pk_reach, "striker_plan": _b_pk_plan,
+    "arm_from_dh": _b_arm("dh"), "arm_from_urdf": _b_arm("urdf"), "arm_preset": _b_arm("preset"), "arm_with_tool": _b_arm("tool"),
+    "arm_fk": _b_arm("q"), "arm_jacobian": _b_arm("q"), "arm_manipulability": _b_arm("q"), "arm_ik": _b_arm("pose"),
+    "arm_ik_numeric": _b_arm("pose"), "arm_ik_pen": _b_arm("pen"), "text_strokes": _b_arm("text"), "arm_writing_path": _b_arm("sheet"),
+    "arm_path": _b_arm("path"), "arm_path_error": _b_arm("error"), "arm_clearance": _b_arm("clear"),
     "fivebar_trajectory": _b_pk_traj, "puck_scene_mjcf": _b_pk_mjcf,
     "insertion_failure_table": _b_pf_none, "insertion_failure_validate": _b_pf_validate, "insertion_signature": _b_pf_signature,
     "insertion_failure_classify": _b_pf_classify, "insertion_recovery_primitive": _b_pf_primitive, "jamming_parallelogram_planar": _b_pf_parallelogram,
@@ -9899,6 +10012,9 @@ NONFINITE_BY_CONTRACT = {"camera_convention_find",      # error_px = inf: 点が
                          "ball_truth",          # "markers_uv" は球の裏側の模様が NaN(docstring どおり)
                          "reproject",           # カメラの後ろ(深度 ≤ 0)の点は NaN(docstring どおり)
                          "kalman_ca",           # "innovation" は観測の無いコマ(z が NaN)で NaN
+                         "mt_distance",         # 値の欠けた行の md_sq は NaN(docstring どおり)
+                         "mt_limit",            # 当てはまる分布が無い時の "F" と "fit" は NaN(docstring どおり)
+                         "mt_optimize",         # 上の答えを "limit" に持つ(docstring どおり)
                          "object_items",        # "wobble_*" と "scaling" だけ NaN = 目安・規則が無い(docstring どおり、列と条件は test_object_turning が固定)
                          "object_table",        # 小さすぎて決まらない値は NaN、理由は "missing"(docstring どおり)
                          "ken_truth",           # "radius_px" はカメラの後ろ(深度 ≤ 0)で NaN(docstring どおり)

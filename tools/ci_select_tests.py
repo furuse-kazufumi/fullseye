@@ -952,7 +952,7 @@ def early_plan(always: list[str], history: dict, *, budget: float = EARLY_BUDGET
             r.update(early=False, why="script runner (its time and verdict depend on the session)")
         elif not (root / r["file"]).is_file():
             r.update(early=False, why="not in this tree")
-        elif total + r["seconds"] > budget:
+        elif round(total + r["seconds"], 1) > budget:      # tenths: 479.9 + 0.1 fits
             r.update(early=False, why="over the %d s budget" % budget)
         else:
             total += r["seconds"]

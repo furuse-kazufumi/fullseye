@@ -9,8 +9,8 @@ op 931 本で「測る」ことはできても、測った数字を **良否に�
 仕様 ``spec`` は ``{計測キー: 規則}`` で、規則は次のいずれか(組み合わせ可)::
 
     {"min": 10, "max": 15}            # 下限・上限(境界を含む。片方だけでも可)
-    {"nominal": 3.0, "tol": 0.05}     # 公称 ± 公差(境界を含む)
-    {"eq": "OK"}                      # 等しい(文字列・数値)
+    {"nominal": 3.0, "tol": 0.05}     # 公称 ± 公差(境界を含む。2**53 以上の整数と小数が混ざっても丸めない)
+    {"eq": "OK"}                      # 等しい(文字列・数値・True/False。整数は桁数によらず正確に。True は 1、False は 0 と等しい)
     {"in": ["A", "B"]}                # 集合に含まれる
 
 **fail-closed の約束**(黙って ok にしない):
@@ -34,6 +34,7 @@ from __future__ import annotations
 import math
 import numbers
 import time
+from fractions import Fraction
 
 import numpy as np
 
@@ -49,8 +50,45 @@ def _is_number(v) -> bool:
     return isinstance(v, (numbers.Real, np.integer, np.floating)) and not isinstance(v, bool)
 
 
-def _as_float(v) -> float:
-    return float(v)
+def _num(v):
+    """整数は整数のまま、ほかは float。float にすると 2**53 より上の 1 違いが同じ数になる(番号の照合が誤って ok になる)。"""
+    return int(v) if isinstance(v, (numbers.Integral, np.integer)) else float(v)
+
+
+def _finite(v) -> bool:
+    return isinstance(v, (numbers.Integral, np.integer)) or math.isfinite(float(v))
+
+
+def _exact(*values):
+    """小数と、float が 1 刻みで持てない大きさ(2**53 以上)の整数が混ざる時だけ、丸めの無い分数にする。
+
+    ``整数 - 小数`` は整数を先に float へ丸めるので、公差より大きい差が 0 になりうる。普通の大きさの数は float の引き算のまま
+    (分数にすると、0.1 のような 2 進で割り切れない数で、最後の桁の判定が今までと変わる)。"""
+    if any(isinstance(v, int) for v in values) and any(isinstance(v, float) for v in values) and any(abs(v) >= 2 ** 53 for v in values):
+        return tuple(map(Fraction, values))
+    return values
+
+
+def nominal_limits(nominal, tol):
+    """公称 ± 公差の下限と上限。float で足し引きできない大きさの整数でも丸めず、あふれもしない(``result_table`` も使う)。"""
+    nominal, tol = _exact(_num(nominal), _num(tol))
+    return nominal - tol, nominal + tol
+
+
+def _shown(x):
+    """違反の表に載せる数: 今までどおり float。float で表せない整数だけは整数のまま。"""
+    if isinstance(x, Fraction):
+        if x.denominator == 1:
+            x = int(x)
+        else:
+            try:
+                return float(x)
+            except OverflowError:
+                return int(x)
+    try:
+        return float(x) if float(x) == x else x
+    except OverflowError:
+        return x
 
 
 def _validate_spec(spec) -> dict:
@@ -78,15 +116,15 @@ def _validate_spec(spec) -> dict:
             # 非有限の限界値は拒否する: x < nan / x > nan / |x-nom| > nan は全部 False で、
             # その規則は「何も検査しない」= 常に ok になる(fail-open)。inf も同様に
             # 「片側の限界を外したい」なら規則からキーを外す(min だけ・max だけで書ける)。
-            if k in rule and not math.isfinite(float(rule[k])):
+            if k in rule and not _finite(rule[k]):
                 raise ValueError("judge: rule %r for %r must be finite, got %r "
                                  "(omit the key instead of using inf; NaN never compares)"
                                  % (k, key, rule[k]))
-        if "eq" in rule and _is_number(rule["eq"]) and not math.isfinite(float(rule["eq"])):
+        if "eq" in rule and _is_number(rule["eq"]) and not _finite(rule["eq"]):
             raise ValueError("judge: rule 'eq' for %r must be finite, got %r" % (key, rule["eq"]))
-        if "tol" in rule and float(rule["tol"]) < 0:
+        if "tol" in rule and _num(rule["tol"]) < 0:
             raise ValueError("judge: 'tol' for %r must be >= 0" % (key,))
-        if "min" in rule and "max" in rule and float(rule["min"]) > float(rule["max"]):
+        if "min" in rule and "max" in rule and _num(rule["min"]) > _num(rule["max"]):
             raise ValueError("judge: 'min' > 'max' for %r" % (key,))
         if "in" in rule:
             if isinstance(rule["in"], (str, bytes)):
@@ -95,7 +133,7 @@ def _validate_spec(spec) -> dict:
                 rule["in"] = tuple(rule["in"])
             except TypeError:
                 raise ValueError("judge: 'in' for %r must be iterable" % (key,)) from None
-            bad = [a for a in rule["in"] if _is_number(a) and not math.isfinite(float(a))]
+            bad = [a for a in rule["in"] if _is_number(a) and not _finite(a)]
             if bad:
                 raise ValueError("judge: 'in' for %r contains non-finite value(s) %r" % (key, bad))
         normalized[key] = rule
@@ -109,27 +147,27 @@ def _check_one(key, value, rule):
     if needs_number:
         if not _is_number(value):
             return [], "%s=%r is not a number (rule %s)" % (key, value, _rule_str(rule))
-        x = _as_float(value)
-        if not math.isfinite(x):
+        x = _num(value)
+        if not _finite(x):
             return [], "%s=%r is not finite" % (key, value)
-        if "min" in rule and x < float(rule["min"]):
-            viol.append({"key": key, "value": x, "rule": "min", "limit": float(rule["min"])})
-        if "max" in rule and x > float(rule["max"]):
-            viol.append({"key": key, "value": x, "rule": "max", "limit": float(rule["max"])})
+        if "min" in rule and x < _num(rule["min"]):
+            viol.append({"key": key, "value": _shown(x), "rule": "min", "limit": _shown(_num(rule["min"]))})
+        if "max" in rule and x > _num(rule["max"]):
+            viol.append({"key": key, "value": _shown(x), "rule": "max", "limit": _shown(_num(rule["max"]))})
         if "nominal" in rule:
-            nom, tol = float(rule["nominal"]), float(rule["tol"])
-            if abs(x - nom) > tol:
-                viol.append({"key": key, "value": x, "rule": "nominal±tol",
-                             "limit": [nom - tol, nom + tol]})
+            at, nom, tol = _exact(x, _num(rule["nominal"]), _num(rule["tol"]))
+            if abs(at - nom) > tol:
+                viol.append({"key": key, "value": _shown(x), "rule": "nominal±tol",
+                             "limit": [_shown(v) for v in nominal_limits(rule["nominal"], rule["tol"])]})
     if "eq" in rule:
         want = rule["eq"]
-        if _is_number(value) and not math.isfinite(_as_float(value)):
+        if _is_number(value) and not _finite(value):
             return [], "%s=%r is not finite" % (key, value)
         if not _equal(value, want):
             viol.append({"key": key, "value": _plain(value), "rule": "eq", "limit": _plain(want)})
     if "in" in rule:
         allowed = rule["in"]
-        if _is_number(value) and not math.isfinite(_as_float(value)):
+        if _is_number(value) and not _finite(value):
             return [], "%s=%r is not finite" % (key, value)
         if not any(_equal(value, a) for a in allowed):
             viol.append({"key": key, "value": _plain(value), "rule": "in",
@@ -139,13 +177,13 @@ def _check_one(key, value, rule):
 
 def _equal(a, b) -> bool:
     if _is_number(a) and _is_number(b):
-        return _as_float(a) == _as_float(b)
+        return _num(a) == _num(b)
     return a == b
 
 
 def _plain(v):
     if _is_number(v):
-        return _as_float(v) if isinstance(v, (float, np.floating)) else int(v)
+        return _num(v)
     return v
 
 

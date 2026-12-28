@@ -1,0 +1,22 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">arm_fk — DRIVE <code style="color:#22d3bf">armkin</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>資料種類</b>:<code style="color:#22d3bf">table × signal</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>呼叫</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.arm_fk(arm: &#x27;dict&#x27;, q_rad) -&gt; &#x27;dict&#x27;</code>(要直接呼叫實作,<code style="color:#22d3bf">import armkin; armkin.arm_fk(arm: &#x27;dict&#x27;, q_rad) -&gt; &#x27;dict&#x27;</code>;從台帳取用則 <code style="color:#22d3bf">opsdrive.get(&quot;arm_fk&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>:無(僅 CPU 參考實作)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
+<p>機械手臂的順向運動學：每個關節與工具末端的位置和姿態。</p>
+<p>&gt; 以下的詳細說明為原文 —— 摘要與標題已翻譯。</p>
+<p><code style="color:#22d3bf">q_rad</code> is <code style="color:#22d3bf">(n,)</code> or <code style="color:#22d3bf">(N, n)</code>; with <code style="color:#22d3bf">N</code> rows every answer has a leading axis <code style="color:#22d3bf">N</code>. Returned are <code style="color:#22d3bf">tip</code> (4 x 4), <code style="color:#22d3bf">joint_positions</code> (n x 3, m: a point on the axis of each joint), <code style="color:#22d3bf">joint_axes</code> (n x 3, unit vectors), <code style="color:#22d3bf">joint_poses</code> (n x 4 x 4, frame before the motion of the joint, z = its axis), <code style="color:#22d3bf">link_poses</code> (n x 4 x 4, frame after it; the DH frames), <code style="color:#22d3bf">skeleton</code> ((n + 2) x 3: joints, flange, tip; for drawing) and <code style="color:#22d3bf">within_limits</code> (n). Values outside the range are computed all the same and only marked.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
+<p style="margin:2px 0 2px 12px">• 範例資料目錄(下載 URL / 授權) —— 2-D 用 skimage.data(BSD/公有領域)加合成圖,3-D 給出真實資料源(Stanford/PDS 等)的下載 URL。</p>
+<p style="margin:2px 0 2px 12px">• 運算子來歷與參考文獻 —— 該運算子族所依據的研究/方法出處。</p>
+<p style="margin:2px 0 2px 12px">• 演算法的正典(作者、年份)與用途見上面的<b>族使用指南</b>。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">可執行的範例(實際呼叫該運算子並已驗證的樣例)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:arm_writes_text">arm_writes_text</a> — <code style="color:#22d3bf">py -3.11 examples/arm_writes_text.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">型別可銜接的下一個運算子(可接受 <code style="color:#22d3bf">table</code> 作為輸入)</h3>
+<p><a style="color:#22d3bf" href="opdrive:course_layout">course_layout</a> · <a style="color:#22d3bf" href="opdrive:course_occupancy">course_occupancy</a> · <a style="color:#22d3bf" href="opdrive:course_contains">course_contains</a> · <a style="color:#22d3bf" href="opdrive:world_build">world_build</a> · <a style="color:#22d3bf" href="opdrive:world_camera">world_camera</a> · <a style="color:#22d3bf" href="opdrive:world_move">world_move</a> · <a style="color:#22d3bf" href="opdrive:lidar_scan">lidar_scan</a> · <a style="color:#22d3bf" href="opdrive:rss_longitudinal_same">rss_longitudinal_same</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同類別(<code style="color:#22d3bf">armkin</code>)</h3>
+<p><a style="color:#22d3bf" href="opdrive:arm_from_dh">arm_from_dh</a> · <a style="color:#22d3bf" href="opdrive:arm_from_urdf">arm_from_urdf</a> · <a style="color:#22d3bf" href="opdrive:arm_preset">arm_preset</a> · <a style="color:#22d3bf" href="opdrive:arm_with_tool">arm_with_tool</a> · <a style="color:#22d3bf" href="opdrive:arm_jacobian">arm_jacobian</a> · <a style="color:#22d3bf" href="opdrive:arm_manipulability">arm_manipulability</a> · <a style="color:#22d3bf" href="opdrive:arm_ik">arm_ik</a> · <a style="color:#22d3bf" href="opdrive:arm_ik_numeric">arm_ik_numeric</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: armkin.py — DRIVE 運算子登記表。本條目由 <code style="color:#22d3bf">tools/opdocs.py md</code> 自動產生(請勿手動編輯)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

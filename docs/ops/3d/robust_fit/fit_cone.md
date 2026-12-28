@@ -8,7 +8,7 @@ gpu: なし
 examples: [fit_primitives_ext]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.6  # fullseye lib version this note was generated for
+version: 1.3.7  # fullseye lib version this note was generated for
 ---
 
 # fit_cone — 3D `robust_fit` op
@@ -24,7 +24,10 @@ version: 1.3.6  # fullseye lib version this note was generated for
 子午面での点-母線直交距離 ``a·sinα − ρ·cosα``(``a``=軸成分, ``ρ``=半径,
 ``α``=半角)を ``scipy.optimize.least_squares`` で最小化する。初期値は PCA の 3 主軸を
 それぞれ軸候補にし、半径 ρ の軸成分 t に対する線形回帰 ``ρ = m·t + b`` から取る
-(半角 = ``atan(m)``、頂点 = ρ が 0 になる軸上の点 ``t = -b/m``)。残差最小の候補を採る。
+(半角 = ``atan(m)``、頂点 = ρ が 0 になる軸上の点 ``t = -b/m``)。同じ 3 本の向きで、
+軸の位置も解く線形式 ``|x⊥|² = 2c·x⊥ + A t² + B t + K`` からの初期値も試す
+(点が円周の一部にしか無いと、重心を通る軸からの ρ は本当の半径ではないため)。
+6 候補のうち残差最小を採る。
 軸の向きは「頂点から離れるほど ρ が増える(+方向に開く)」に正規化する。
 
 Args:

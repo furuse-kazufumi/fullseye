@@ -20865,6 +20865,139 @@
     "stages": [
      {
       "on": "cpu",
+      "op": "frame_pose",
+      "path": "cpu",
+      "reason": "not_listed"
+     },
+     {
+      "on": "cpu",
+      "op": "frame_pose",
+      "path": "cpu",
+      "reason": "not_listed"
+     },
+     {
+      "on": "cpu",
+      "op": "frame_tree",
+      "path": "cpu",
+      "reason": "not_listed"
+     },
+     {
+      "on": "cpu",
+      "op": "frame_lookup",
+      "path": "cpu",
+      "reason": "not_listed"
+     }
+    ],
+    "switches": [],
+    "type_breaks": [
+     {
+      "expected": null,
+      "got": null,
+      "index": 0,
+      "op": "frame_pose",
+      "reason": "unknown_op"
+     },
+     {
+      "expected": null,
+      "got": null,
+      "index": 1,
+      "op": "frame_pose",
+      "reason": "unknown_op"
+     },
+     {
+      "expected": null,
+      "got": null,
+      "index": 2,
+      "op": "frame_tree",
+      "reason": "unknown_op"
+     },
+     {
+      "expected": null,
+      "got": null,
+      "index": 3,
+      "op": "frame_lookup",
+      "reason": "unknown_op"
+     }
+    ]
+   },
+   "before": {
+    "n_gpu_stages": 0,
+    "n_switches": 0,
+    "n_transfers": 0,
+    "stages": [
+     {
+      "on": "cpu",
+      "op": "frame_pose",
+      "path": "cpu",
+      "reason": "not_listed"
+     },
+     {
+      "on": "cpu",
+      "op": "frame_pose",
+      "path": "cpu",
+      "reason": "not_listed"
+     },
+     {
+      "on": "cpu",
+      "op": "frame_tree",
+      "path": "cpu",
+      "reason": "not_listed"
+     },
+     {
+      "on": "cpu",
+      "op": "frame_lookup",
+      "path": "cpu",
+      "reason": "not_listed"
+     }
+    ],
+    "switches": [],
+    "type_breaks": [
+     {
+      "expected": null,
+      "got": null,
+      "index": 0,
+      "op": "frame_pose",
+      "reason": "unknown_op"
+     },
+     {
+      "expected": null,
+      "got": null,
+      "index": 1,
+      "op": "frame_pose",
+      "reason": "unknown_op"
+     },
+     {
+      "expected": null,
+      "got": null,
+      "index": 2,
+      "op": "frame_tree",
+      "reason": "unknown_op"
+     },
+     {
+      "expected": null,
+      "got": null,
+      "index": 3,
+      "op": "frame_lookup",
+      "reason": "unknown_op"
+     }
+    ]
+   },
+   "recipe": "Robot — where the camera on the hand is, seen from the robot base (tree of frames)",
+   "stages": [
+    "frame_pose",
+    "frame_pose",
+    "frame_tree",
+    "frame_lookup"
+   ]
+  },
+  {
+   "after": {
+    "n_gpu_stages": 0,
+    "n_switches": 0,
+    "n_transfers": 0,
+    "stages": [
+     {
+      "on": "cpu",
       "op": "plane_region_to_polygon",
       "path": "cpu",
       "reason": "not_listed"
@@ -22861,16 +22994,16 @@
   "after": {
    "all_gpu_recipes": 30,
    "gpu_stages": 198,
-   "recipes": 229,
-   "stages": 601,
+   "recipes": 230,
+   "stages": 605,
    "switches": 108,
    "transfers": 129
   },
   "before": {
    "all_gpu_recipes": 7,
    "gpu_stages": 161,
-   "recipes": 229,
-   "stages": 601,
+   "recipes": 230,
+   "stages": 605,
    "switches": 139,
    "transfers": 128
   }

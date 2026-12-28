@@ -1,0 +1,31 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">frame_lookup — POSETREE <code style="color:#22d3bf">tree</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>データ種</b>: <code style="color:#22d3bf">table</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>呼び出し</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.frame_lookup(tree, of=None, seen_from=None, time=None)</code> (実装を直接呼ぶなら <code style="color:#22d3bf">import posetree; posetree.frame_lookup(tree, of=None, seen_from=None, time=None)</code>、台帳から引くなら <code style="color:#22d3bf">opsposetree.get(&quot;frame_lookup&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: なし(CPU 参照実装のみ)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
+<p>座標 <code style="color:#22d3bf">of</code> を座標 <code style="color:#22d3bf">seen_from</code> から見た姿勢を、木の道をたどって答える。誤差の合計と、一番効く姿勢も。</p>
+<p><code style="color:#22d3bf">time</code> [秒]: 道に動く座標がある時は必ず言う。時刻の間は、木の <code style="color:#22d3bf">root</code> に近い方の座標から見て、位置は直線、回転は球面で補間する。範囲の外は断る(推し量らない)。</p>
+<p>返り値は <code style="color:#22d3bf">frame_pose</code> と同じ辞書(そのまま別の木に入れられる)に、次を足した物:</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">path</code> — たどった座標の名前(<code style="color:#22d3bf">seen_from</code> から <code style="color:#22d3bf">of</code> へ)</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">covariance</code> — 6×6(<code style="color:#22d3bf">seen_from</code> の軸、(x, y, z, 回転ベクトル)、角は rad)。<b>道に誤差の分からない姿勢が 1 つでもあれば</b> <code style="color:#22d3bf">None</code></p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">sd_total_length</code>・<code style="color:#22d3bf">sd_total_deg</code> — 位置(木の単位)と向き(度)の誤差の大きさ = <b>3 軸の合計</b>(分散の和の平方根)。<b>1 軸あたり</b>は <code style="color:#22d3bf">sd_axis_length</code>(3,)・<code style="color:#22d3bf">sd_axis_deg</code>(3,)で、<code style="color:#22d3bf">frame_pose</code> の同じ名前の引数と同じ物。分からなければ <code style="color:#22d3bf">None</code></p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">unknown_links</code> — 誤差の分からない姿勢の名前 <code style="color:#22d3bf">(of, seen_from)</code> の並び</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">known_covariance</code>・<code style="color:#22d3bf">known_sd_total_length</code>・<code style="color:#22d3bf">known_sd_total_deg</code> — 分かっている分だけの合計。全体の誤差ではない</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">by_link</code> — 姿勢ごとの効き <code style="color:#22d3bf">{of, seen_from, sd_total_length, sd_total_deg}</code>。<code style="color:#22d3bf">sd_total_length</code> には、その姿勢の傾きが先の長さで広がった分も入る</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">main_link_length</code>・<code style="color:#22d3bf">main_link_deg</code> — 位置と向きに一番効く姿勢 <code style="color:#22d3bf">(of, seen_from)</code>。不明があれば <code style="color:#22d3bf">None</code></p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">note</code> — 注意(無ければ空)</p>
+<p>誤差は 1 次の伝播で、姿勢ごとの誤差は互いに独立とみなす。同じ校正から出た 2 つの姿勢のように関係がある時は合わない。つながっていない座標・知らない名前は <code style="color:#22d3bf">ValueError</code>。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>
+<p style="margin:2px 0 2px 12px">• サンプルデータ カタログ(DL URL / ライセンス) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。</p>
+<p style="margin:2px 0 2px 12px">• 演算子の来歴・参考文献 — この op 族の元になった研究/手法の出典。</p>
+<p style="margin:2px 0 2px 12px">• アルゴリズムの正典(著者・年)と用途は上記<b>ファミリ使い方ガイド</b>に記載。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">実行できる例(この op を実際に呼ぶ検証済みサンプル)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:robot_frames_error">robot_frames_error</a> — <code style="color:#22d3bf">py -3.11 examples/robot_frames_error.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">型が繋がる次の op(<code style="color:#22d3bf">table</code> を入力に取れる)</h3>
+<p><a style="color:#22d3bf" href="opposetree:frame_pose_as">frame_pose_as</a> · <a style="color:#22d3bf" href="opposetree:frame_tree">frame_tree</a> · <a style="color:#22d3bf" href="opposetree:frame_hand_eye">frame_hand_eye</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同カテゴリ(<code style="color:#22d3bf">tree</code>)</h3>
+<p><a style="color:#22d3bf" href="opposetree:frame_tree">frame_tree</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: posetree.py — POSETREE operator registry. この per-op ノートは <code style="color:#22d3bf">tools/opdocs.py md</code> が自動生成(手編集しない)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

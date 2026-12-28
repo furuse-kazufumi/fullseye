@@ -82,6 +82,8 @@ _LEDGERS = (
     # 2026-12-27: カメラの目で見た 2-D と 3-D の往復。新しい型 camera(仮の名前、opscamview.CAMERA_KIND)。
     ("opscamview", "OPSCAMVIEW"), ("opsplaneconv", "OPSPLANECONV"),
     ("opssolidconv", "OPSSOLIDCONV"),
+    # 2026-12-27: 名前のある座標の木(名前は仮、opsposetree.PROVISIONAL)。新しい型は無い。
+    ("opsposetree", "OPSPOSETREE"),
     ("opsfileio", "OPSFILEIO"),
     # 2026-12-25: what a person sees on the screen (show_image). No new type word.
     ("opsdisplay", "OPSDISPLAY"),
@@ -603,6 +605,14 @@ _TEXT_PARAM_KINDS = {
     ("object_select", "where"): "text",
     ("camera_model", "unit"): "text",
     ("view_render", "light"): "text_or_list",
+    **{("frame_pose", name): "text" for name in ("of", "seen_from", "layout", "unit", "quaternion", "order", "angle_unit", "covariance_axes")},
+    **{("frame_pose_as", name): "text" for name in ("layout", "unit", "quaternion", "order", "angle_unit")},
+    **{("frame_tree", name): "text" for name in ("unit", "root")},
+    **{("frame_lookup", name): "text" for name in ("of", "seen_from")},
+    **{("frame_from_marks", name): "text" for name in ("uv_order", "of", "seen_from", "unit")},
+    **{("frame_hand_eye", name): "text" for name in ("camera", "mounted_on", "unit")},
+    ("arm_clearance", "mounted"): "text_or_list",
+    ("text_strokes", "font_path"): "text",
     **{("lens_file_drawing", name): "text" for name in ("source", "title", "path")},
 }
 
@@ -1524,7 +1534,7 @@ def find(query: str, limit: int = 20) -> list[dict]:
     そのまま走る 1 行の Python の呼び出し。検索の索引に無い op には付かない、R087 SEARCH-CALL)
 
     名前で当たらない時(R087 SEARCH-ONE)は ``fullseye.search_ops`` と同じ意味の検索も引き、その行を
-    ``match`` = ``"meaning"``(言葉からの推測で、名前の一致ではない)として説明の一致の後に並べる。
+    ``match`` = ``"meaning"``(言葉からの推測で、名前の一致ではない)として説明の一致の前に並べる。
     """
     q = str(query).strip().lower()
     if not q:
@@ -1753,12 +1763,17 @@ def _with_next_call(rows: list) -> list:
     return rows
 
 
+#: So many answers of the meaning search stand in front of the rows that share words with a description.
+#: One word (Japanese, Chinese: up to 4 characters) or two ("strain measurement", "点状目標", "スポット 検出") are key words, not a request: there the shared words stay first.
+_MEANING_FIRST = 3
+
+
 def _with_meaning_rows(query: str, hits: list, limit: int) -> list:
     """R087 SEARCH-ONE: when no name matches, ``find`` also asks the meaning search that ``fullseye.search_ops``
     and the MCP tool ``fullseye_find_ops`` use, so a question in everyday words gets the same ops there and here
-    instead of nothing (half of 111 everyday questions came back empty before). Those rows come after the rows
-    found in the descriptions, so a question that already found something keeps its order, with ``match`` =
-    ``"meaning"``: a guess from the words, not a name match."""
+    instead of nothing (half of 111 everyday questions came back empty before). Those rows come before the rows
+    found in the descriptions: an English question always shares common words with some description, and those
+    rows took all places. ``match`` = ``"meaning"``: a guess from the words, not a name match."""
     try:
         from fullseye.opsearch import search_ops
         rows = search_ops(query, k=limit)["ops"]
@@ -1767,10 +1782,17 @@ def _with_meaning_rows(query: str, hits: list, limit: int) -> list:
     known = {h["op"]: h for h in hits}
     registry = {op.name: op for op in _registry_ops()}
     out = list(hits)
+    top = max((h["score"] for h in hits), default=0.0)
+    n_words = len(query.split())                        # a Japanese or Chinese request is one long "word"
+    first = 0 if n_words == 2 or (n_words == 1 and (query.isascii() or len(query.strip()) <= 4)) else _MEANING_FIRST
     for rank, r in enumerate(rows):
         name = r["name"]
-        score = 0.5 - 0.001 * rank                      # after every row found by name or description
-        if name in known:
+        ahead = rank < first                   # the first few before the rows of the descriptions, the others after them
+        score = round(top + 0.5 - 0.001 * rank, 3) if ahead else 0.5 - 0.001 * rank
+        if name in known and not ahead:
+            continue
+        if name in known:                               # found there, too: it keeps its text and takes the better place
+            known[name].update(score=score, match="meaning")
             continue
         if name in registry:
             op = registry[name]

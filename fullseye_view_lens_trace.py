@@ -73,7 +73,8 @@ class Path:
             extra = None if not s.get("a2") and not odd else (turn * s.get("a2", 0.0), tuple(turn * b for b in odd))
             zern = s.get("zernike_sag")
             turned = tuple(s["tilt"]) != (0.0, 0.0) or tuple(s["decenter"]) != (0.0, 0.0)
-            self.parts.append({"c": c, "k": s["k"], "ap": s["ap"], "asph": tuple(turn * a for a in s["asph"]), "extra": extra,
+            self.parts.append({"c": c, "k": s["k"], "ap": s["ap"], "cut": None if s["ap"] is None else s["ap"] * s.get("clip_scale", 1.0),
+                               "asph": tuple(turn * a for a in s["asph"]), "extra": extra,
                                "astig": (turn * zern[0], turn * zern[1], s["ap"]) if zern else None, "f": s.get("f"), "mirror": s["mirror"],
                                "frame": (RT._rot(*s["tilt"]), np.array([*s["decenter"], places[i]])) if turned else None})
         end = 1.0                                                # direction of the light behind the last surface
@@ -155,8 +156,8 @@ def trace(path, P, D, wave, upto=None, apertures=True, keep=True):
             nx, ny, nz, ci = nx * side, ny * side, nz * side, ci * side
             good = hit & (t >= -1e-9)
             clipped = total = None
-            if apertures and part["ap"] is not None:
-                clipped = np.hypot(xl, yl) > part["ap"] * (1.0 + (1e-6 if i == path.stop else 1e-12))
+            if apertures and part["cut"] is not None:
+                clipped = np.hypot(xl, yl) > part["cut"] * (1.0 + (1e-6 if i == path.stop else 1e-12))
                 good &= ~clipped
             if part["mirror"]:
                 Lo, Mo, No, ct = Ll - 2 * ci * nx, Ml - 2 * ci * ny, Nl - 2 * ci * nz, ci

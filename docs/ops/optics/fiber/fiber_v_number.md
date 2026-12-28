@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_fiber_light_guide]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.6  # fullseye lib version this note was generated for
+version: 1.3.7  # fullseye lib version this note was generated for
 ---
 
 # fiber_v_number — OPTICS `fiber` op
@@ -22,6 +22,12 @@ version: 1.3.6  # fullseye lib version this note was generated for
 規格化周波数 V = 2π a NA / λ と、単一モードかどうか(V < 2.4048 = J0 の最初の零点)。
 
 返り値: dict(v, single_mode, cutoff_wavelength_nm) —— cutoff は V = 2.4048 になる波長(これより長い波長で単一モード)。
+
+``na`` は屈折率から求める**理論の NA** ``√(n_core² − n_clad²)``。データシートの NA は遠視野の強さが
+1 % に落ちる角度で測った値で、理論の値より大きい。それをそのまま入れると V が大きく出て、単一モードの
+ファイバが多モードと出る: 標準の単一モードファイバ(ITU-T G.652、コア直径約 8.2 µm)でデータシートの
+NA 0.14 を入れると cutoff は 1500 nm になり、仕様の 1260 nm 以下と合わず、1310 nm で多モードと出る。
+0.12 なら cutoff は 1285 nm で、1310 nm でも単一モード。
 
 ## ファミリ共通の入力契約(fail-closed)
 

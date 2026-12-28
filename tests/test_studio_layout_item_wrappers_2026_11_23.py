@@ -16,6 +16,7 @@ import sys
 import time
 
 import pytest
+from clockkit import rounds_until
 
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -134,7 +135,7 @@ def _qt_made_layout_items():
 
 def _pump(app, seconds=_PUMP_SECONDS):
     end = time.monotonic() + seconds
-    while time.monotonic() < end:
+    for _ in rounds_until(end):
         app.processEvents()
         time.sleep(0.005)
 

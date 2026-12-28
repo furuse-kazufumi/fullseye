@@ -192,6 +192,7 @@ class LensBatch:
     ideal: tuple          # 面ごとに理想レンズか
     astig: object         # (S, 2) zernike_sag の 2 係数
     has_astig: tuple
+    clip: object = None   # (S,) 光線を切る半径(ap × clip_scale)。R087 ZMX-RIM
 
     @property
     def M(self):
@@ -315,6 +316,7 @@ def compile_lens(system, wavelengths=None, device="auto", dtype="float64", overr
                      k=tens([s["k"] for s in surf]), t=tens(t).expand(M, S),
                      t_none=tuple(s["t"] is None for s in surf),
                      ap=tens([INF if s["ap"] is None else s["ap"] for s in surf]),
+                     clip=tens([INF if s["ap"] is None else s["ap"] * s.get("clip_scale", 1.0) for s in surf]),
                      dec=None if dec is None else tens(dec).expand(M, S, 2),
                      tilt=None if tilt is None else tens(tilt).expand(M, S, 2),
                      asph=tens(asph), a2=tens([s.get("a2", 0.0) for s in surf]), odd=tens(odd),
@@ -351,7 +353,8 @@ def compile_many(systems, wavelengths=None, device="auto", dtype="float64"):
                 and q.get("image_R", INF) == s0.get("image_R", INF)
                 and q.get("image_k", 0.0) == s0.get("image_k", 0.0)
                 and bool(q.get("afocal")) == bool(s0.get("afocal"))
-                and all(a["mirror"] == b["mirror"] and a["ap"] == b["ap"] and a.get("f") == b.get("f")
+                and all(a["mirror"] == b["mirror"] and a["ap"] == b["ap"] and a.get("clip_scale") == b.get("clip_scale")
+                        and a.get("f") == b.get("f")
                         and repr(a["n"]) == repr(b["n"]) and (a["t"] is None) == (b["t"] is None)
                         and a.get("a2", 0.0) == b.get("a2", 0.0)
                         and a.get("odd", ()) == b.get("odd", ())
@@ -751,7 +754,8 @@ def trace_batch(lens, P, D, image_mm=None, opl=True, points=False, upto=None, vi
         t = t.masked_fill(bad, nan)
         qx, qy, qz = xl + t * Ll, yl + t * Ml, zl + t * Nl
         if math.isfinite(float(lens.ap[i])):
-            bad = bad | (torch.sqrt(qx * qx + qy * qy) > lens.ap[i] * (1.0 + 1e-12))
+            cut = lens.ap[i] if lens.clip is None else lens.clip[i]
+            bad = bad | (torch.sqrt(qx * qx + qy * qy) > cut * (1.0 + 1e-12))
         if lens.newton[i]:
             s = _dsag(qx * qx + qy * qy, c, k, asph_i, lens.a2[i], lens.odd[i])
             gx, gy, gz = -2.0 * s * qx, -2.0 * s * qy, torch.ones_like(qx)
@@ -951,7 +955,7 @@ def _aim_at_stop(lens, tx, ty, field, para, gx, gy, cx, cy):
     """
     stop = lens.system["stop"]
     ap = lens.ap[stop]
-    free = dataclasses.replace(lens, ap=torch.full_like(lens.ap, INF))
+    free = dataclasses.replace(lens, ap=torch.full_like(lens.ap, INF), clip=None)
 
     def stop_xy(ux, uy):
         P, D, _ = launch_batch(lens, ux, uy, field, para)

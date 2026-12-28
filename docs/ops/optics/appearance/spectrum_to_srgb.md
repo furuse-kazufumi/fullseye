@@ -8,7 +8,7 @@ gpu: なし
 examples: [appearance_structural_colour, poc_material_optical_library, poc_pigment_unmixing, poc_simcal_thin_film, poc_white_balance]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.6  # fullseye lib version this note was generated for
+version: 1.3.7  # fullseye lib version this note was generated for
 ---
 
 # spectrum_to_srgb — OPTICS `appearance` op
@@ -23,7 +23,8 @@ version: 1.3.6  # fullseye lib version this note was generated for
 
 nm:           波長格子 (K,) [nm]。単調増加。
 reflectance:  (..., K) の分光反射率(0–1 想定、範囲外でも計算は通る)。
-illuminant:   (K,) の光源分光分布。既定は D65 の平滑近似。
+illuminant:   (K,) の光源分光分布。既定は D65 の平滑近似(CIE の 10 nm の表と 400〜700 nm で最大 48.5 % 違う)。
+              CIE の表や測った光源を使うときは、``nm`` と同じ波長に補間した値をここへ渡す。
 
 返り値: (..., 3) の線形 sRGB。**負の値はクリップしない** — 色域外は負で返るのが正直で、
 クリップしたい呼び手が明示的にやる(黙って丸めると「表現できない色」が見えなくなる)。

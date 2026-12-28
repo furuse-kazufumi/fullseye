@@ -14,7 +14,6 @@ import numpy as np
 import pytest
 
 import physarum_search as P
-from clockkit import ratio_holds
 
 
 def _short_vs_long():
@@ -87,11 +86,7 @@ def test_symmetric_tie_keeps_both_routes():
 
 
 def test_sparse_matches_dense_on_a_unique_shortest_path():
-    """疎+CG+warm start が dense 参照実装と同じ最終 D を出す(ユニーク最短路)。
-
-    縮退(等長最短路が多数)では CG と直接解が違うタイを選ぶので一致しない。
-    ユニークなら完全一致すべき、というのがここの契約。
-    """
+    """疎な解き方が dense 参照実装と同じ最終 D を出す(ユニーク最短路)。"""
     free, s_rc, t_rc = _short_vs_long()
     g = P.maze_to_graph(free)
     s, t = P.node_at(g, *s_rc), P.node_at(g, *t_rc)
@@ -101,34 +96,125 @@ def test_sparse_matches_dense_on_a_unique_shortest_path():
     assert np.allclose(np.sort(rd.D), np.sort(rs.D), atol=1e-5)
 
 
-@pytest.mark.skipif(os.environ.get("GITHUB_ACTIONS") == "true",
-                    reason="wall-clock perf claim — shared CI runners invert the "
-                    "ratio (measured 疎 1.8-3.2s vs dense 0.2-0.3s there); "
-                    "performance is asserted on dedicated hardware only")
-def test_sparse_is_faster_than_dense_at_scale():
-    """疎版は dense O(n^3) より速い。倍率は機械依存なので緩めに 3x を下限に。
+def test_the_sparse_solver_factors_a_sparse_matrix(monkeypatch):
+    """壁時計でなく仕事の量で見る: LU の非零の数が、密な行列の要素の数より 1 桁以上少ない。"""
+    import scipy.sparse.linalg as sla
+    real, filled = sla.splu, []
 
-    ★**1 発計時は門にならない**(2026-09-22)。この門は 1 回ずつ測って 3 倍を
-    要求していたため、同じ木・同じ機械で通ったり落ちたりした(実測: 疎 1175 ms
-    対 密 3251 ms = 2.77 倍で失敗、直前の実行では通過)。OS のスケジューラと
-    キャッシュの揺れがそのまま入るので、**各側を 3 回測って最小値を採る** ——
-    最小値は計時の雑音に対していちばん頑健な推定量で、1 回目が暖機を兼ねる
-    (この repo の「性能は熱定常で測る」規律)。閾値の 3 倍は緩めない。
-    """
-    import time
-    free = np.ones((41, 41), bool)              # 21 x 21 では機械と BLAS で順が入れ替わる(手元で 1.7 倍と 0.4 倍)。41 x 41 は 0.04 倍
+    def splu(A, **kw):
+        lu = real(A, **kw)
+        filled.append((lu.L.nnz + lu.U.nnz) / A.shape[0] ** 2)
+        return lu
+    monkeypatch.setattr(sla, "splu", splu)
+    g = P.maze_to_graph(np.ones((21, 21), bool))
+    res = P.solve_physarum(g, P.node_at(g, 0, 0), P.node_at(g, 20, 20), mu=2.0, dt=0.2, max_iters=1000)
+    assert len(filled) == res.iters                              # 1 段に 1 回だけ解く
+    assert max(filled) < 0.1
+
+
+@pytest.mark.parametrize("mu", [1.0, 2.0])
+@pytest.mark.parametrize("side", [21, 31])
+def test_sparse_and_dense_agree_on_an_open_field(side, mu):
+    """CG の打ち切りを見逃していた件(2026-12-27): 等長の道が多い床でも、同じ段の数で同じ太さ。"""
+    g = P.maze_to_graph(np.ones((side, side), bool))
+    s, t = P.node_at(g, 0, 0), P.node_at(g, side - 1, side - 1)
+    a, b = (P.solve_physarum(g, s, t, mu=mu, dt=0.2, max_iters=60, device=d) for d in ("numpy", "numpy_dense"))
+    assert a.iters == b.iters
+    np.testing.assert_allclose(a.D, b.D, rtol=0, atol=1e-9)
+    np.testing.assert_allclose(a.Q, b.Q, rtol=0, atol=1e-9)
+
+
+def _balance(g, Q, s, t):
+    net = np.zeros(g.n)
+    np.add.at(net, g.edges[:, 0], Q)
+    np.add.at(net, g.edges[:, 1], -Q)
+    net[s] -= 1.0
+    net[t] += 1.0
+    return np.abs(net).max()
+
+
+def test_floor_that_is_not_joined_to_the_source_carries_nothing():
+    free = np.ones((9, 9), bool)
+    free[:, 5] = False                                           # 右の 3 列は離れた床
+    free[7, :] = False
     g = P.maze_to_graph(free)
-    s, t = P.node_at(g, 0, 0), P.node_at(g, 40, 40)
+    s, t = P.node_at(g, 0, 0), P.node_at(g, 6, 4)
+    for mu in (1.0, 2.0):
+        res = P.solve_physarum(g, s, t, mu=mu, dt=0.2, max_iters=50, tol=0.0)
+        apart = (g.coords[g.edges[:, 0], 1] > 5) | (g.coords[g.edges[:, 0], 0] > 7)
+        assert apart.any() and (res.Q[apart] == 0).all()
+        np.testing.assert_allclose(res.D[apart], 0.8 ** 50, rtol=1e-12)
+        assert _balance(g, res.Q, s, t) < 1e-12
+        alone = P.maze_to_graph(free & (np.arange(9) < 5) & (np.arange(9)[:, None] < 7))
+        want = P.solve_physarum(alone, P.node_at(alone, 0, 0), P.node_at(alone, 6, 4), mu=mu, dt=0.2, max_iters=50, tol=0.0)
+        np.testing.assert_allclose(res.D[~apart], want.D, rtol=0, atol=1e-12)
 
-    def best_of_three(device):
-        best = float("inf")
-        for _ in range(3):
-            t0 = time.perf_counter()
-            P.solve_physarum(g, s, t, mu=2.0, dt=0.2, max_iters=20, device=device)
-            best = min(best, time.perf_counter() - t0)
-        return best
 
-    assert ratio_holds(lambda: best_of_three("numpy") / best_of_three("numpy_dense"), 1 / 3), ratio_holds.seen
+def test_source_and_sink_apart_or_equal_or_in_one_corridor():
+    free = np.ones((3, 7), bool)
+    free[:, 3] = False
+    g = P.maze_to_graph(free)
+    res = P.solve_physarum(g, P.node_at(g, 0, 0), P.node_at(g, 0, 6), mu=2.0)
+    assert res.iters == 0 and not res.D.any() and not res.Q.any()
+    line = P.maze_to_graph(np.ones((1, 12), bool))
+    res = P.solve_physarum(line, 0, 11, mu=2.0, dt=0.2, max_iters=300)
+    assert res.converged
+    np.testing.assert_allclose(np.abs(res.Q), 1.0, atol=1e-12)
+    np.testing.assert_allclose(res.D, 1.0, atol=1e-5)
+    pair = P.maze_to_graph(np.ones((1, 2), bool))
+    np.testing.assert_allclose(P.solve_physarum(pair, 0, 1, dt=0.2).Q, [1.0], atol=1e-12)
+    same = P.solve_physarum(line, 4, 4, dt=0.2, max_iters=5)
+    assert not same.Q.any()
+
+
+def test_tubes_that_vanish_do_not_stop_the_solver():
+    """長く回すと使わない管の太さが 0 まで落ちる。切れた管として扱い、残った道の答えは変えない。"""
+    free, s_rc, t_rc = _short_vs_long()
+    g = P.maze_to_graph(free)
+    s, t = P.node_at(g, *s_rc), P.node_at(g, *t_rc)
+    res = P.solve_physarum(g, s, t, mu=2.0, dt=0.9, max_iters=500, tol=0.0)
+    assert (res.D == 0).any()
+    assert _balance(g, res.Q, s, t) < 1e-9
+    assert len(P.surviving_path(g, res, s, t)) - 1 == P.bfs_shortest_len(g, s, t)
+
+
+def test_no_solution_is_said():
+    g = P.maze_to_graph(np.ones((1, 5), bool))
+    with pytest.raises(RuntimeError, match="joins source and sink"):
+        P.solve_physarum(g, 0, 4, D_init=[1.0, 0.0, 1.0, 1.0])
+    with pytest.raises(RuntimeError, match="not finite"):
+        P.solve_physarum(g, 0, 4, D_init=[1.0, np.nan, 1.0, 1.0])
+
+
+def test_the_batch_says_when_its_iterations_are_too_few():
+    pytest.importorskip("torch")
+    import warnings
+    g = P.maze_to_graph(np.ones((12, 12), bool))
+    with pytest.warns(RuntimeWarning, match="CG iterations are too few"):
+        P.solve_physarum_batch(g, [0], [g.n - 1], time_steps=3, cg_iters=2, device="cpu")
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        P.solve_physarum_batch(g, [0], [g.n - 1], time_steps=3, cg_iters=300, device="cpu")
+
+
+def test_an_unfinished_solution_is_refused(monkeypatch):
+    """LU も CG も駄目なら、合わない答えを返さず止まる。両方の入口(1 対 1 と多源)で。"""
+    import scipy.sparse.linalg as sla
+
+    def broken(A, **kw):
+        raise RuntimeError("Factor is exactly singular")
+    g = P.maze_to_graph(np.ones((13, 13), bool))
+    b = np.zeros(g.n)
+    b[0], b[-1] = 1.0, -1.0
+    want = P.solve_transport(g, b, max_iters=5).D
+    monkeypatch.setattr(sla, "splu", broken)
+    np.testing.assert_allclose(P.solve_transport(g, b, max_iters=5).D, want, atol=1e-8)      # CG で解けた
+    monkeypatch.setattr(sla, "cg", lambda A, b, **kw: (np.zeros(len(b)), 1000))
+    with pytest.raises(RuntimeError, match="solve_physarum: the pressures of step 1 cannot"):
+        P.solve_physarum(g, 0, g.n - 1)
+    with pytest.raises(RuntimeError, match="solve_transport: the pressures of step 1 cannot"):
+        P.solve_transport(g, b)
+
 
 
 def test_batched_matfree_matches_sparse():

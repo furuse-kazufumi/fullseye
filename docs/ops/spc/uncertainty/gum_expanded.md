@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_light_section_step_weld_floor, poc_measurement_system_analysis]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.6  # fullseye lib version this note was generated for
+version: 1.3.7  # fullseye lib version this note was generated for
 ---
 
 # gum_expanded — SPC `uncertainty` op
@@ -63,7 +63,7 @@ r=+1 の等しい 2 成分が nu になるのと一致)。自由度の違う成�
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[msa_anova_table](../msa/msa_anova_table.md) · [msa_gauge_rr](../msa/msa_gauge_rr.md) · [msa_bias_linearity](../msa/msa_bias_linearity.md) · [msa_attribute_agreement](../msa/msa_attribute_agreement.md) · [gum_standard_uncertainty](gum_standard_uncertainty.md) · [gum_propagate](gum_propagate.md) · [gum_monte_carlo](gum_monte_carlo.md) · [gum_validate](gum_validate.md)
+[mt_space](../mt/mt_space.md) · [mt_distance](../mt/mt_distance.md) · [mt_items](../mt/mt_items.md) · [mt_limit](../mt/mt_limit.md) · [mt_ranges](../mt/mt_ranges.md) · [mt_optimize](../mt/mt_optimize.md) · [msa_anova_table](../msa/msa_anova_table.md) · [msa_gauge_rr](../msa/msa_gauge_rr.md)
 
 ## 同カテゴリ(`uncertainty`)
 

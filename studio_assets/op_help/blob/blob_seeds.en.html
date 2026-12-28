@@ -17,6 +17,7 @@
 <p>h : float</p>
 <p>Rise height. Same unit as <code style="color:#22d3bf">distance</code>; <b>must be greater than 0</b>.</p>
 <p>Larger values give fewer seeds (= less over-splitting, more under-splitting).</p>
+<p>A piece that stands apart keeps one seed even if its highest point does not reach <code style="color:#22d3bf">h</code> (so that small objects are not lost from the count).</p>
 <p>connectivity : {4, 8}</p>
 <p>How maxima are connected.</p>
 <h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>

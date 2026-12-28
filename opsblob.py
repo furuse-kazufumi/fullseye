@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
 """opsblob —— 2-D の連結成分解析(blob analysis)op の統一レジストリ。
 
-実体は ``blob2d.py``(15 op / 5 カテゴリ)。台帳の役目は 3 つ:
+実体は ``blob2d.py`` と ``objtable.py``(op の数は ``len(OPSBLOB)``、カテゴリは 5 つ)。台帳の役目は 3 つ:
 docs/ops へノートを出す・連鎖ファザーに食わせる・宣言型と素の返りを橋渡しする。
 
 使い方::

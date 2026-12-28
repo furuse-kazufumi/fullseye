@@ -1,0 +1,23 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">arm_with_tool — DRIVE <code style="color:#22d3bf">armkin</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>データ種</b>: <code style="color:#22d3bf">table × scalar</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>呼び出し</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.arm_with_tool(arm: &#x27;dict&#x27;, length_m: &#x27;float&#x27;, *, direction=(0.0, 0.0, 1.0), offset_m=(0.0, 0.0, 0.0)) -&gt; &#x27;dict&#x27;</code> (実装を直接呼ぶなら <code style="color:#22d3bf">import armkin; armkin.arm_with_tool(arm: &#x27;dict&#x27;, length_m: &#x27;float&#x27;, *, direction=(0.0, 0.0, 1.0), offset_m=(0.0, 0.0, 0.0)) -&gt; &#x27;dict&#x27;</code>、台帳から引くなら <code style="color:#22d3bf">opsdrive.get(&quot;arm_with_tool&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: なし(CPU 参照実装のみ)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
+<p>The same arm with a pen or another straight tool: the tip moves to <code style="color:#22d3bf">offset_m + length_m * direction</code>.</p>
+<p><code style="color:#22d3bf">offset_m</code> (where the tool starts) and <code style="color:#22d3bf">direction</code> (from there to the tip) are in the frame of the last link. The z axis of the tip then points along the tool, out of its tip. A tool that is already there is replaced.</p>
+<p><code style="color:#22d3bf">arm[&quot;tool_start&quot;]</code> keeps where the tool starts. <code style="color:#22d3bf">armpath.arm_clearance</code> takes the tool as a rod from there to the tip, and what holds it as a second rod, <code style="color:#22d3bf">&quot;tool mount&quot;</code>, straight from the origin of the last link (the flange) to the start:</p>
+<p>a tool beside the flange does not float in the air. With <code style="color:#22d3bf">length_m</code> 0 only the tip is known, and the tool is the rod from the flange to it.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>
+<p style="margin:2px 0 2px 12px">• サンプルデータ カタログ(DL URL / ライセンス) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。</p>
+<p style="margin:2px 0 2px 12px">• 演算子の来歴・参考文献 — この op 族の元になった研究/手法の出典。</p>
+<p style="margin:2px 0 2px 12px">• アルゴリズムの正典(著者・年)と用途は上記<b>ファミリ使い方ガイド</b>に記載。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">実行できる例(この op を実際に呼ぶ検証済みサンプル)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:arm_writes_text">arm_writes_text</a> — <code style="color:#22d3bf">py -3.11 examples/arm_writes_text.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">型が繋がる次の op(<code style="color:#22d3bf">table</code> を入力に取れる)</h3>
+<p><a style="color:#22d3bf" href="opdrive:course_layout">course_layout</a> · <a style="color:#22d3bf" href="opdrive:course_occupancy">course_occupancy</a> · <a style="color:#22d3bf" href="opdrive:course_contains">course_contains</a> · <a style="color:#22d3bf" href="opdrive:world_build">world_build</a> · <a style="color:#22d3bf" href="opdrive:world_camera">world_camera</a> · <a style="color:#22d3bf" href="opdrive:world_move">world_move</a> · <a style="color:#22d3bf" href="opdrive:lidar_scan">lidar_scan</a> · <a style="color:#22d3bf" href="opdrive:rss_longitudinal_same">rss_longitudinal_same</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同カテゴリ(<code style="color:#22d3bf">armkin</code>)</h3>
+<p><a style="color:#22d3bf" href="opdrive:arm_from_dh">arm_from_dh</a> · <a style="color:#22d3bf" href="opdrive:arm_from_urdf">arm_from_urdf</a> · <a style="color:#22d3bf" href="opdrive:arm_preset">arm_preset</a> · <a style="color:#22d3bf" href="opdrive:arm_fk">arm_fk</a> · <a style="color:#22d3bf" href="opdrive:arm_jacobian">arm_jacobian</a> · <a style="color:#22d3bf" href="opdrive:arm_manipulability">arm_manipulability</a> · <a style="color:#22d3bf" href="opdrive:arm_ik">arm_ik</a> · <a style="color:#22d3bf" href="opdrive:arm_ik_numeric">arm_ik_numeric</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: armkin.py — DRIVE operator registry. この per-op ノートは <code style="color:#22d3bf">tools/opdocs.py md</code> が自動生成(手編集しない)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

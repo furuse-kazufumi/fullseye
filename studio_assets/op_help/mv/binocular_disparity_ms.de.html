@@ -19,7 +19,8 @@
 <p>lr_tolerance: 左右一致の許容差(画素)。</p>
 <p>Returns:</p>
 <p><code style="color:#22d3bf">disparity</code>(float、無効は NaN)、<code style="color:#22d3bf">valid</code>(bool)、<code style="color:#22d3bf">score</code>(0..1、大きいほど</p>
-<p>コストの谷が深い)を持つ dict。</p>
+<p>コストの谷が深い)、<code style="color:#22d3bf">at_max_fraction</code>(下の警告の数)を持つ dict。</p>
+<p>探す範囲 <code style="color:#22d3bf">max_disp</code> より大きい視差のある場面では、その画素は範囲の中の違う視差に当たるか無効になり、エラーにはならない。左基準の視差がちょうど <code style="color:#22d3bf">max_disp</code> に張り付いた画素の割合 <code style="color:#22d3bf">at_max_fraction</code>(全視差を引ける列の中で数える)が <code style="color:#22d3bf">DISP_AT_MAX_WARN</code>(0.5 %)を超えると <code style="color:#22d3bf">RuntimeWarning</code> で知らせる。実写の対で既定の 32 では 63 % の画素が 2 px 超ずれ、80 にすると 14 % だった。</p>
 <p>出典: H. Hirschmüller, IEEE Trans. PAMI 30(2), 328-341 (2008), doi:10.1109/TPAMI.2007.1166。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidemv:machine_vision_classics">Leitfaden zur Familie machine_vision_classics</a></p>

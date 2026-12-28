@@ -14,6 +14,7 @@ import time
 import pytest
 
 import studio_theme
+from clockkit import rounds_until
 
 
 #: Qt の 1/64 px 量子化を 1 段許す字幅差 / one 1/64-pixel quantization step.
@@ -62,7 +63,7 @@ _FONT_FILES = [os.path.join(_WIN_FONTS, n) for n in ("consola.ttf", "CascadiaMon
 
 def _pump(app, sec=0.25):
     end = time.monotonic() + sec
-    while time.monotonic() < end:
+    for _ in rounds_until(end):
         app.processEvents()
         time.sleep(0.01)
 

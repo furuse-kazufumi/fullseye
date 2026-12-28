@@ -1,0 +1,30 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">frame_from_marks — POSETREE <code style="color:#22d3bf">measure</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">points × keypoints × matrix</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.frame_from_marks(points3d, uv, K, *, uv_order=None, of=None, seen_from=None, unit=None, pixel_sd=None)</code> (die Implementierung direkt: <code style="color:#22d3bf">import posefit; posefit.frame_from_marks(points3d, uv, K, *, uv_order=None, of=None, seen_from=None, unit=None, pixel_sd=None)</code>; aus dem Register: <code style="color:#22d3bf">opsposetree.get(&quot;frame_from_marks&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
+<p>Bestimmt die Pose eines Teils aus Marken bekannter Form und ihren Bildpunkten, mit Residuum und Kovarianz.</p>
+<p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
+<p><code style="color:#22d3bf">points3d</code> (N,3): 部品の座標での印の位置(<code style="color:#22d3bf">unit</code>)。<code style="color:#22d3bf">uv</code> (N,2): 画像の点。<code style="color:#22d3bf">uv_order</code> で並びを必ず言う:</p>
+<p><code style="color:#22d3bf">&quot;column_row&quot;</code>(x, y。OpenCV の点)か <code style="color:#22d3bf">&quot;row_column&quot;</code>(配列の添字。HALCON の点)。<b>平らな印では、並びを取り違えても残差に出ない</b>(裏から見た別の姿勢にぴったり合う)。ゆがみは先に <code style="color:#22d3bf">undistort_points</code> で除いておく。<code style="color:#22d3bf">K</code>: 内部パラメータ 3×3。</p>
+<p>印は 6 点以上。同じ平面にあるなら 4 点(板の四隅など。どの 3 点も一直線に並ばない事)か 5 点でもよい。その時は残差から雑音を測れないので <code style="color:#22d3bf">pixel_sd</code> が要る。幅が長さの 1 % ほどしかない細長い印は、画像の上で線からの出っ張りが <code style="color:#22d3bf">pixel_sd</code> の 64 倍以上見えていれば受ける。</p>
+<p><code style="color:#22d3bf">of</code> は部品、<code style="color:#22d3bf">seen_from</code> はカメラの座標の名前。OpenCV の <code style="color:#22d3bf">solvePnP</code> の (rvec, tvec) と同じ向き。</p>
+<p><code style="color:#22d3bf">pixel_sd</code>: 画像の点の誤差(1 軸の標準偏差、画素)。分かっていれば渡す。省くと残差から測るので、7 点以上が要る。測った値は点が少ないほど当てにならない(8 点で ±22 % ほど)ので、渡した方が 2 つの答えを見分けやすい。残差が渡した値の 3 倍を超えれば断る。残差が丸めだけ(計算で作った点)なら共分散は 0 で、<code style="color:#22d3bf">note</code> に書く。</p>
+<p><b>平らな印には答えが 2 つある</b>(遠い・小さい・正面に近いほど見分けにくい)。2 つとも <code style="color:#22d3bf">candidates</code> に入れ、残差で分けられない時は <code style="color:#22d3bf">ambiguous=True</code>、<code style="color:#22d3bf">covariance=None</code>(不明)にして <code style="color:#22d3bf">RuntimeWarning</code> を出す。ほかの手がかり(置き方など) で選べるなら <code style="color:#22d3bf">candidates</code> の片方を使う。1 つずつは共分散もついた <code style="color:#22d3bf">frame_pose</code> の辞書。</p>
+<p>返り値は、よく合う方の <code style="color:#22d3bf">frame_pose</code> の辞書(そのまま <code style="color:#22d3bf">frame_tree</code> へ)に、次を足した物:</p>
+<p><code style="color:#22d3bf">residual_rms</code>・<code style="color:#22d3bf">residual_max</code>(画素、点ごとのずれの長さ)・<code style="color:#22d3bf">worst</code>(ずれの一番大きい点の番号)・<code style="color:#22d3bf">pixel_sd</code> (使った値)・<code style="color:#22d3bf">n_free</code>(残差の自由度)・<code style="color:#22d3bf">candidates</code>(1 つか 2 つ。<code style="color:#22d3bf">residual_rms</code> つき)・<code style="color:#22d3bf">ambiguous</code>・<code style="color:#22d3bf">note</code>。</p>
+<p><code style="color:#22d3bf">K</code> の誤差・印の寸法の誤差は共分散に入らない。共分散が決まらない配置(一直線など)と、カメラの後ろに出る答えは <code style="color:#22d3bf">ValueError</code>。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
+<p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
+<p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>
+<p style="margin:2px 0 2px 12px">• Der kanonische Algorithmus (Autor, Jahr) und seine Anwendungen stehen im <b>Familienleitfaden</b> oben.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführbare Beispiele (verifizierte Samples, die diesen Operator wirklich aufrufen)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:robot_frames_error">robot_frames_error</a> — <code style="color:#22d3bf">py -3.11 examples/robot_frames_error.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Typkompatible Folge-Operatoren (nehmen <code style="color:#22d3bf">table</code> als Eingabe)</h3>
+<p><a style="color:#22d3bf" href="opposetree:frame_pose_as">frame_pose_as</a> · <a style="color:#22d3bf" href="opposetree:frame_tree">frame_tree</a> · <a style="color:#22d3bf" href="opposetree:frame_lookup">frame_lookup</a> · <a style="color:#22d3bf" href="opposetree:frame_hand_eye">frame_hand_eye</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Gleiche Kategorie (<code style="color:#22d3bf">measure</code>)</h3>
+<p><a style="color:#22d3bf" href="opposetree:frame_hand_eye">frame_hand_eye</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: posefit.py — POSETREE Operator-Registry. Diese Notiz wird von <code style="color:#22d3bf">tools/opdocs.py md</code> erzeugt (nicht von Hand bearbeiten).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

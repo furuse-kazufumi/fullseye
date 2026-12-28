@@ -24,6 +24,12 @@ _OP_FIND_129_TOP3 = json.loads(
 # 1.3.4 corrected descriptions, and two neighbours moved; the exact name is still first. The measured table stays as it is.
 # 1.3.4 で説明文を直したため隣が動いた 2 件。測った表は書き換えず、理由をここに書く。
 _OP_FIND_129_TOP3.update({
+    # 1.3.7: new operators whose text speaks of the same thing stand third (the gap to a border, features worth using);
+    # the four rectangles of gray_* have the same score as before among themselves, and now one more than cv_gradient
+    # 1.3.7: 新しい op が 3 番目に来た 2 件と、同じ点だった隣の順が入れ替わった 1 件。名前どおりの 1 番目は変わらない
+    "sk_clear_border": ["sk_clear_border", "it_add_image_border", "arm_clearance"],
+    "cv_good_features": ["cv_good_features", "cv_min_eigen", "mt_items"],
+    "gray_range_rect": ["gray_range_rect", "gray_closing_rect", "gray_dilation_rect"],
     # robinson_dir (the same task with another mask) now stands before kirsch_plate_stress (mechanics)
     "kirsch_dir": ["kirsch_dir", "robinson_dir", "kirsch_plate_stress"],
     # r3_region_features (it returns the compactness of 3-D regions) ties with sg_slic_superpixels

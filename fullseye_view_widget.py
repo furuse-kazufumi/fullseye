@@ -79,6 +79,8 @@ _WORDS = {
                                 "स्थिति और मान कॉपी करें"),
     "Close all windows": ("すべての窓を閉じる", "关闭所有窗口", "關閉所有視窗", "모든 창 닫기", "Alle Fenster schließen", "सभी विंडो बंद करें"),
     "Rename the conversation": ("会話の名前を変える", "重命名此对话", "重新命名此對話", "대화 이름 바꾸기", "Gespräch umbenennen", "बातचीत का नाम बदलें"),
+    "Pin": ("固定", "固定", "釘選", "고정", "Fest", "पिन"),
+    "Top": ("手前", "置顶", "置頂", "앞에", "Vorn", "आगे"),
     "Pin: it stays here until you close it": (
         "ピン留め: 自分で閉じるまでここに残ります", "固定: 在您关闭之前一直留在这里", "釘選: 在您關閉之前一直留在這裡", "고정: 직접 닫을 때까지 여기에 남음",
         "Anheften: bleibt hier, bis Sie es schließen", "पिन: जब तक आप बंद न करें, यहीं रहेगी"),
@@ -434,6 +436,8 @@ def qimage(QtGui, samples):
     """A QImage with its own copy of the 8 bit samples."""
     formats = QtGui.QImage.Format
     samples = np.ascontiguousarray(samples)
+    if samples.dtype != np.uint8 or samples.ndim not in (2, 3) or samples.size == 0 or samples.shape[2:] not in ((), (3,), (4,)):
+        raise ValueError("no picture: %s of %s" % ("x".join(map(str, samples.shape)) or "one number", samples.dtype))      # Qt would read behind the end
     channels = samples.shape[2] if samples.ndim == 3 else 1
     kind = {1: formats.Format_Grayscale8, 3: formats.Format_RGB888, 4: formats.Format_RGBA8888}[channels]
     return QtGui.QImage(samples.data, samples.shape[1], samples.shape[0], samples.strides[0], kind).copy()
@@ -1154,7 +1158,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             if picture is None:
                 return
             parts = ["%d × %d" % (picture.width, picture.height), str(picture.meta.get("type", "")),
-                     "%.4g %%" % (self.canvas.pixel_scale() * 100)]
+                     ("%.0f %%" if self.canvas.pixel_scale() >= 10 else "%.4g %%") % (self.canvas.pixel_scale() * 100)]
             if picture.meta.get("timing"):
                 parts.insert(0, fullseye_time_widget.time_text(picture.meta["timing"]))
             if self.canvas.cursor is not None:                   # first in the line: a narrow window cuts it at the end

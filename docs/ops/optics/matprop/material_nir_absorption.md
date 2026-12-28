@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_equipment_selection_map, poc_hyperspectral_foreign_matter]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.6  # fullseye lib version this note was generated for
+version: 1.3.7  # fullseye lib version this note was generated for
 ---
 
 # material_nir_absorption — OPTICS `matprop` op
@@ -29,7 +29,9 @@ version: 1.3.6  # fullseye lib version this note was generated for
 (実測で合わせた帯を持ち込む口)。
 
 ★帯の幅と強さは**推定**(:data:`NIR_BAND_MODELS` の注)。中心は一次文献の実測(L 印)か
-教科書の帰属(H 印)。区間外の外挿はしない(水の表の範囲外は ValueError)。
+教科書の帰属(H 印)。**実物のスペクトルとの照合は済んでいない**: ポリプロピレンのロープの実測では帯が 80〜150 nm と
+広く(モデルは 14〜45 nm)、モデルに無い 2276・2356 nm の帯もあった。材料の判別には *bands* で実測の帯を渡すこと。
+区間外の外挿はしない(水の表の範囲外は ValueError)。
 
 返り値: pairs(λ nm, α 1/mm)。光源・QE と同じ形なので :func:`spectralrad.kubelka_munk_reflectance`
 にそのまま渡せる。

@@ -549,15 +549,15 @@ def serve(endpoint):
 
         def __init__(self, parent):
             super().__init__(parent)
-            self.timed = False
+            self.lines = 0                                       # of the longest label that has been here
             self.setViewMode(QtWidgets.QListView.ViewMode.IconMode)
             self.down = False                                    # a column beside the picture instead of a row
             self.setMovement(QtWidgets.QListView.Movement.Static)
             self.setWrapping(False)
             self.setIconSize(self.SIZE)
             self.ensurePolished()
-            metrics = self.fontMetrics()                         # two lines: "median a=0.2 b=0.5" and "median a=0.8 b=0.5" differ inside
-            grid = QtCore.QSize(max(112, metrics.horizontalAdvance("step 10: median") + 18), self.SIZE.height() + 2 * metrics.lineSpacing() + 14)
+            metrics = self.fontMetrics()
+            grid = QtCore.QSize(max(112, metrics.horizontalAdvance("step 10: median") + 18), self.high(0))
             self.setGridSize(grid)
             self.setUniformItemSizes(True)
             self.setWordWrap(False)
@@ -586,17 +586,25 @@ def serve(endpoint):
         def across(self, down):
             return (self.gridSize().width() if down else self.gridSize().height()) + 4
 
+        def high(self, lines):
+            """The height of one small picture with so many lines below it."""
+            return self.SIZE.height() + lines * self.fontMetrics().lineSpacing() + 14
+
+        def hold(self, lines):
+            """Room for so many lines below every picture."""
+            old, self.lines = self.gridSize().height(), lines
+            if self.high(lines) == old:
+                return
+            self.setGridSize(QtCore.QSize(self.gridSize().width(), self.high(lines)))
+            self.lie(self.down)
+            self.setStyleSheet(self.styleSheet().replace("height: %dpx" % (old - 4), "height: %dpx" % (self.high(lines) - 4)))
+            for index in range(self.count()):
+                self.item(index).setSizeHint(self.gridSize() - QtCore.QSize(4, 2))
+
         def add_result(self, icon, label, time=""):
             """One more small picture with its label on at most two lines. What does not fit is cut in the middle: steps differ at the end.
-            *time*: how long this step took, on a line of its own; the strip grows by it once."""
-            if time and not self.timed:
-                self.timed, more = True, self.fontMetrics().lineSpacing()
-                self.setGridSize(self.gridSize() + QtCore.QSize(0, more))
-                self.lie(self.down)
-                self.setStyleSheet(self.styleSheet().replace("height: %dpx" % (self.gridSize().height() - more - 4),
-                                                             "height: %dpx" % (self.gridSize().height() - 4)))
-                for index in range(self.count()):
-                    self.item(index).setSizeHint(self.gridSize() - QtCore.QSize(4, 2))
+            *time*: how long this step took, on a line of its own. The strip is as high as the longest label needs: it grows with one, and becomes low
+            again only when it is empty, so that the picture above does not jump with every result."""
             metrics, width = self.fontMetrics(), self.gridSize().width() - 14
             first, rest = "", label
             if metrics.horizontalAdvance(label) > width:
@@ -604,7 +612,11 @@ def serve(endpoint):
                 fits = [n for n in range(1, len(pieces)) if metrics.horizontalAdvance(glue.join(pieces[:n])) <= width]
                 if fits:
                     first, rest = glue.join(pieces[:fits[-1]]) + "\n", glue.join(pieces[fits[-1]:])
-            entry = QtWidgets.QListWidgetItem(icon, first + metrics.elidedText(rest, Qt.TextElideMode.ElideMiddle, width) + (time and "\n" + time))
+            text = first + metrics.elidedText(rest, Qt.TextElideMode.ElideMiddle, width) + (time and "\n" + time)
+            text = text.strip("\n")                              # only a time, without a label
+            needed = text.count("\n") + 1 if text else 0
+            self.hold(max(needed, self.lines) if self.count() else needed)
+            entry = QtWidgets.QListWidgetItem(icon, text)
             entry.setToolTip(label)
             entry.setTextAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop)
             entry.setSizeHint(self.gridSize() - QtCore.QSize(4, 2))
@@ -732,8 +744,9 @@ def serve(endpoint):
             self.what = ""
             self.by_call = False                                 # closed by a call, not by the person
             self.outlived = False                                # its conversation has ended while it was pinned: only the person closes it
-            self.pin = self.switch("Pin: it stays here until you close it", "pin")
-            self.always_front = self.switch("Always in front", "front")
+            self.pin = self.switch("Pin: it stays here until you close it", "pin", "Pin")
+            self.pin.toggled.connect(lambda _on: self.sign())
+            self.always_front = self.switch("Always in front", "front", "Top")
             self.always_front.toggled.connect(lambda on: desktop.keep_front(self, on))
             body = QtWidgets.QWidget(self)
             self.box = QtWidgets.QVBoxLayout(body)
@@ -760,7 +773,7 @@ def serve(endpoint):
             letters.setPixelSize(11)
             letters.setBold(True)
             letters = QtGui.QFontMetrics(letters)
-            self.word_size = max(24, letters.horizontalAdvance("OFF") + 8), 16 + letters.height() + 5      # in a column ON and OFF stand below the drawing
+            self.word_size = max(24, max(letters.horizontalAdvance(tr(w)) for w in ("Pin", "Top")) + 8), 16 + letters.height() + 5      # in a column ON and OFF stand below the drawing
             self.column = max(BAR, self.word_size[0] + 4)
             self.bar = QtWidgets.QWidget(self.stage)             # a row of its own: buttons cover nothing that is drawn in the picture
             self.bar.setObjectName("view_bar")
@@ -789,7 +802,7 @@ def serve(endpoint):
             self.main = self.group([self.menu_action])
             self.main.move(3, 3)
             self.keeper = self.group([self.keep_row])
-            self.switches = self.group([self.veil, self.pin, self.always_front], 58)      # room for the word OFF: no change of width when switched
+            self.switches = self.group([self.veil, self.pin, self.always_front], 58)      # room for a short name: no change of width when switched
             self.eye = self.switches.findChildren(QtWidgets.QToolButton)[0]        # it goes first when there is little room
             self.busy = False
             self.over = QtWidgets.QWidget(self, Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint | Qt.WindowType.NoDropShadowWindowHint
@@ -877,7 +890,8 @@ def serve(endpoint):
             QtGui.QShortcut(QtGui.QKeySequence("Ctrl+W"), self, self.close)
 
         # -- the switches: a call may set both, but only the person takes the pin out --------- #
-        def switch(self, text, picture):
+        def switch(self, text, picture, short):
+            """A switch with its name: two buttons that only say OFF do not tell which is which. On: filled, and another drawing."""
             action = QtGui.QAction(tr(text), self, checkable=True)
             action.setToolTip(tr(text))
             look = icon(QtGui, QtCore, picture + "_off")         # another drawing when it is on, dark on a filled button, and the word
@@ -885,8 +899,7 @@ def serve(endpoint):
             look.addPixmap(chosen, QtGui.QIcon.Mode.Normal, QtGui.QIcon.State.On)
             action.setIcon(look)
             action.setIconVisibleInMenu(False)                   # there it has a check mark
-            action.setIconText("OFF")
-            action.toggled.connect(lambda on: action.setIconText("ON" if on else "OFF"))
+            action.setIconText(tr(short))
             return action
 
         # -- what lies over the content --------------------------------------------------- #
@@ -1003,6 +1016,12 @@ def serve(endpoint):
             if carried:
                 self.pane.hidden = self.pane.hidden | carried
             self.heed()
+
+        def sign(self):
+            """The icon in the title bar and the task bar: with an arrow in the target while the window is pinned."""
+            talk = self.conversation
+            if talk is not None:
+                self.setWindowIcon(talk.pinned_icon() if self.pinned() else talk.icon)
 
         def pinned(self):
             return self.pin.isChecked()
@@ -1566,6 +1585,7 @@ def serve(endpoint):
             grows = bool(item["meta"].get("append") and self.results and self.results[-1]["item"]["kind"] == item["kind"])
             if grows:                                            # added to the last result, which stays one result
                 item = self.pane.join(self.results[-1]["item"], item)
+            self.pane.called = item["label"] or title or ""
             try:
                 self.pane.set_content(item, serial, keep=old is self.pane)
             except Exception:
@@ -1654,6 +1674,7 @@ def serve(endpoint):
                 return
             result = self.results[index]
             self.use_pane(result["item"]["kind"])
+            self.pane.called = result["item"]["label"] or result["title"] or ""
             self.pane.set_content(result["item"], result["serial"], keep=True)
             self.carry()
             self._now(index)
@@ -1919,16 +1940,25 @@ def serve(endpoint):
             self.count, self.clicked, self.keepers = 0, None, Keepers()   # a number is not used again in the same conversation
             self.callers = set()                                 # what its client is called, without a number: the next one takes over
             self.name, self.color, self.known = name, color, known        # known: the client has told its name, or somebody has given it
-            sign = app.windowIcon().pixmap(64, 64)
-            if not sign.isNull():
+            self.icon, self._pinned_icon = QtGui.QIcon(), None
+            for size in (16, 20, 24, 32, 40, 48, 64, 128, 256):  # each size from its own drawing
+                sign = app.windowIcon().pixmap(QtCore.QSize(size, size), 1.0)
+                if sign.isNull():
+                    continue
                 pen = QtGui.QPainter(sign)
                 pen.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
-                pen.setPen(QtGui.QPen(QtGui.QColor("white"), 3))
-                pen.setBrush(QtGui.QColor(color))
                 side = sign.width() / sign.devicePixelRatio()
+                pen.setPen(QtGui.QPen(QtGui.QColor("white"), max(1.0, side * 0.047)))
+                pen.setBrush(QtGui.QColor(color))
                 pen.drawEllipse(QtCore.QRectF(side * 0.56, side * 0.56, side * 0.4, side * 0.4))
                 pen.end()
-            self.icon = QtGui.QIcon(sign)
+                self.icon.addPixmap(sign)
+
+        def pinned_icon(self):
+            if self._pinned_icon is None:                        # drawn when the first window is pinned
+                from fullseye_view_arrow import pinned_icon
+                self._pinned_icon = pinned_icon(QtGui, QtCore, self.icon)
+            return self._pinned_icon
 
         def call_it(self, name):
             self.name, self.known = name, True
@@ -2248,20 +2278,8 @@ def serve(endpoint):
 
         # -- show ----------------------------------------------------------------------- #
         def item(self, header, body):
-            import numpy as np
-            one, arrays, at = header["item"], [], 0
-            for spec in one["arrays"]:
-                kind = np.dtype(spec["dtype"])
-                if kind.kind not in "biuf":
-                    raise ValueError("numbers of the type %s are not accepted" % spec["dtype"])
-                count = 1
-                for side in spec["shape"]:
-                    count *= int(side)
-                if count <= 0 or at + count * kind.itemsize > len(body):
-                    raise ValueError("the picture does not have the announced size")
-                arrays.append(np.frombuffer(body, kind, count, at).reshape(spec["shape"]))
-                at += count * kind.itemsize
-            return {"kind": one["kind"], "label": str(one.get("label") or "")[:200], "meta": one.get("meta") or {}, "arrays": arrays}
+            from fullseye_view_source import _received
+            return _received(header.get("item"), body, header.get("bytes", 0), fullseye_view.KINDS)
 
         def show(self, conversation, header, body, socket):
             name = self.own(conversation, header.get("window") or "main")
@@ -2351,17 +2369,25 @@ def serve(endpoint):
                 if answer is None:
                     continue
                 self.waiting.remove(job)
-                if "error" not in answer:
-                    answer.update(window="W%d" % window.number, name=window.name, new_window=job["fresh"])
-                    if answer.get("shown") and window.pane is not None and window.pane.describe().get("content"):
-                        answer["content"] = window.pane.describe()["content"]      # after append=True: the whole, not the piece that came
-                    if job.get("remark"):
-                        answer["remark"] = job["remark"]
-                    answer.update(job["left"])
-                    if job["dropped"][0]:
-                        answer.update(dropped=job["dropped"][0], dropped_why=job["dropped"][1])
-                    answer.update(self.short(window.conversation, job["changed"]))
+                try:
+                    self.complete(job, window, answer)
+                except Exception as exc:                         # noqa: BLE001 - whoever waits must hear something, and the others wait, too
+                    sys.excepthook(*sys.exc_info())
+                    answer = {"error": "the content cannot be described (%s: %s)" % (type(exc).__name__, exc)}
                 self.reply(job["socket"], answer)
+
+        def complete(self, job, window, answer):
+            """What the answer to ``show`` says besides ``shown``."""
+            if "error" not in answer:
+                answer.update(window="W%d" % window.number, name=window.name, new_window=job["fresh"])
+                if answer.get("shown") and window.pane is not None and window.pane.describe().get("content"):
+                    answer["content"] = window.pane.describe()["content"]      # after append=True: the whole, not the piece that came
+                if job.get("remark"):
+                    answer["remark"] = job["remark"]
+                answer.update(job["left"])
+                if job["dropped"][0]:
+                    answer.update(dropped=job["dropped"][0], dropped_why=job["dropped"][1])
+                answer.update(self.short(window.conversation, job["changed"]))
 
         def room(self, header, screens, windows, content=None):
             """The *screens*, with what the terminal of the caller leaves free; the side of it where *windows* stand comes first."""

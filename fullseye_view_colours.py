@@ -58,6 +58,8 @@ _MARKS = {"magenta": (1.0, 0.0, 0.85), "cyan": (0.0, 0.95, 1.0), "red": (1.0, 0.
 
 def outside(name):
     """``{"under": rgb, "over": rgb, "nan": rgb}``: the colours for what the table does not hold."""
+    if name == "gray":                                           # on grey any hue stands out: quiet ones, not neon
+        return {"over": (0.93, 0.42, 0.22), "under": (0.24, 0.42, 0.72), "nan": (0.80, 0.35, 0.90)}
     taken, found = _lab(table(name)), {}
     for what in ("over", "under", "nan"):
         best = max((c for c in _MARKS.values() if c not in found.values()), key=lambda c: np.linalg.norm(taken - _lab(np.array(c)), axis=1).min())
@@ -117,7 +119,8 @@ def settings(array, lut=None, range=None, unit=None, steps=None, reverse=None, o
     if isinstance(lut, str) and lut.strip().lower() in ("none", "off"):
         return None
     if array.ndim != 2 or array.dtype.kind not in "buif":
-        raise ValueError("false colours need one number for each pixel: this picture has the shape %s" % "x".join(map(str, array.shape)))
+        raise ValueError("this picture has colours of its own (shape %s). To change its brightness or contrast change the numbers (scale or gamma) and show the result, or show "
+                         "one channel: false colours need one number for each pixel" % "x".join(map(str, array.shape)))
     result = dict(old) if old else {"lut": None, "unit": "", "steps": 0, "reverse": False, "low": None, "high": None}
     name = str(lut if lut is not None else result["lut"] or "auto").strip().lower()
     if name.endswith("_r"):

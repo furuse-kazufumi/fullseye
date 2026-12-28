@@ -8,7 +8,7 @@ gpu: なし
 examples: [anim3d_lens_aberrations, lens_calibration_loop_demo, lens_defect_dataset_demo, lens_design_demo, lens_design_start, lens_optimize_demo, optical_design_metrics, plenoptic_capture_pipeline, poc_chromatic_confocal, poc_lens_file_roundtrip, poc_lens_global_search, poc_lens_merit_operands, poc_lens_solves_afocal, poc_lens_tolerancing, poc_material_optical_library, poc_noncoaxial_optics, poc_optics_drawings, poc_photograph_through_prescription, poc_plenoptic_camera, poc_tdi_linescan, poc_telecentric_metrology, poc_zoom_configurations]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.6  # fullseye lib version this note was generated for
+version: 1.3.7  # fullseye lib version this note was generated for
 ---
 
 # lens_system — OPTICS `design` op
@@ -55,7 +55,9 @@ Build a validated sequential prescription (the ``table`` every other op consumes
 * *aim*: how the pupil rays are launched. ``"paraxial"`` (the default, and what every
   earlier version did) aims them at the paraxial entrance pupil, with only the chief ray
   moved onto the stop centre; in a system with pupil aberration the marginal rays then land
-  outside the stop and are clipped (the stock Cooke triplet loses 48 of 217 rays on axis).
+  outside the stop and are clipped (the stock Cooke triplet loses 48 of 217 rays on axis). A lens
+  read by ``lens_file_read`` from a file that gives its stop no aperture of its own loses none: ``clip_scale``
+  of its stop is set to the real marginal ray.
   ``"stop"`` is **real-ray aiming**: every pupil ray is iterated (Newton, tolerance 1e-11 of the
   stop radius, ``ValueError`` if it does not converge) so that it crosses the stop surface at the
   requested point, which is what lens-design software reports. See :func:`with_aiming`.
@@ -80,7 +82,13 @@ Build a validated sequential prescription (the ``table`` every other op consumes
   resolves them once at construction, so the ``R`` / ``t`` it returns already hold the solved values).
   A surface with a thickness solve may leave ``t`` out.
 * *image_R*, *image_k*: radius (mm, ``inf`` flat) and conic constant of the **image surface**; rays are intersected
-  with it and spot / OPD are measured on it (the paraxial image is unchanged). Positive R: centre to the right.
+  with it and spot / OPD are measured on it (the paraxial image is unchanged). Its sign is taken along the light that
+  reaches it: positive R, the centre lies farther along the light. Without a mirror, or after an even number of them,
+  that is the sign of an ordinary surface (centre to the right). After an odd number of mirrors the light runs to the
+  left and the two are opposite: the image surface of a concave mirror ``R = -200`` that is concentric with its stop
+  has ``image_R = +100``, while an ordinary surface of that shape at that place has ``R = -100``.
+* ``clip_scale`` (a surface key, >= 1, default 1): real rays are cut at ``ap * clip_scale``, while ``ap`` of the stop
+  still sets the size of the beam. ``lensfile.lens_file_read`` sets it on the stop.
 * *afocal*: the image space is collimated (an afocal system: telescope, beam expander). It needs an object at
   infinity; ``paraxial_trace`` then reports ``angular_magnification`` and the exit pupil instead of a focal length
   (``efl`` = ``bfl`` = inf), ``ray_bundle`` / ``spot_stats`` / ``ray_fan`` report the **exit angle in arcminutes**

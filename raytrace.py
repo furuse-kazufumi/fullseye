@@ -416,7 +416,7 @@ def _index_offset(medium, delta):
 #: 面の dict が受ける鍵。後ろの 2 つ(n_value / dn)は lens_system 自身が書き足す値で、
 #: ``with_wavelength`` などが出力の面をそのまま入力に戻すので受ける(読み直して上書きする)。
 _SURFACE_KEYS = frozenset(("R", "t", "n", "k", "ap", "mirror", "decenter", "tilt", "asph", "n_value", "dn", "f",
-                           "a2", "odd", "zernike_sag", "solve"))
+                           "a2", "odd", "zernike_sag", "solve", "clip_scale"))
 
 
 def lens_system(surfaces=None, stop=None, object_mm=INF, wavelength_um=WL_D,
@@ -459,7 +459,9 @@ def lens_system(surfaces=None, stop=None, object_mm=INF, wavelength_um=WL_D,
     * *aim*: how the pupil rays are launched. ``"paraxial"`` (the default, and what every
       earlier version did) aims them at the paraxial entrance pupil, with only the chief ray
       moved onto the stop centre; in a system with pupil aberration the marginal rays then land
-      outside the stop and are clipped (the stock Cooke triplet loses 48 of 217 rays on axis).
+      outside the stop and are clipped (the stock Cooke triplet loses 48 of 217 rays on axis). A lens
+      read by ``lens_file_read`` from a file that gives its stop no aperture of its own loses none: ``clip_scale``
+      of its stop is set to the real marginal ray.
       ``"stop"`` is **real-ray aiming**: every pupil ray is iterated (Newton, tolerance 1e-11 of the
       stop radius, ``ValueError`` if it does not converge) so that it crosses the stop surface at the
       requested point, which is what lens-design software reports. See :func:`with_aiming`.
@@ -484,7 +486,13 @@ def lens_system(surfaces=None, stop=None, object_mm=INF, wavelength_um=WL_D,
       resolves them once at construction, so the ``R`` / ``t`` it returns already hold the solved values).
       A surface with a thickness solve may leave ``t`` out.
     * *image_R*, *image_k*: radius (mm, ``inf`` flat) and conic constant of the **image surface**; rays are intersected
-      with it and spot / OPD are measured on it (the paraxial image is unchanged). Positive R: centre to the right.
+      with it and spot / OPD are measured on it (the paraxial image is unchanged). Its sign is taken along the light that
+      reaches it: positive R, the centre lies farther along the light. Without a mirror, or after an even number of them,
+      that is the sign of an ordinary surface (centre to the right). After an odd number of mirrors the light runs to the
+      left and the two are opposite: the image surface of a concave mirror ``R = -200`` that is concentric with its stop
+      has ``image_R = +100``, while an ordinary surface of that shape at that place has ``R = -100``.
+    * ``clip_scale`` (a surface key, >= 1, default 1): real rays are cut at ``ap * clip_scale``, while ``ap`` of the stop
+      still sets the size of the beam. ``lensfile.lens_file_read`` sets it on the stop.
     * *afocal*: the image space is collimated (an afocal system: telescope, beam expander). It needs an object at
       infinity; ``paraxial_trace`` then reports ``angular_magnification`` and the exit pupil instead of a focal length
       (``efl`` = ``bfl`` = inf), ``ray_bundle`` / ``spot_stats`` / ``ray_fan`` report the **exit angle in arcminutes**
@@ -546,6 +554,17 @@ def lens_system(surfaces=None, stop=None, object_mm=INF, wavelength_um=WL_D,
         k = _finite(s.get("k", 0.0), "surface %d k" % i)
         ap = s.get("ap", None)
         ap = None if ap is None else _finite(ap, "surface %d ap" % i, positive=True)
+        # R087 ZMX-RIM: real rays are cut at ``ap * clip_scale`` (>= 1). ``ap`` of the stop also sets the paraxial pupil
+        # (the beam's size); a lens file reader sets the scale so that the cut lies at the height of the real marginal
+        # ray when that is outside the paraxial stop radius, so the declared beam is not cut at the stop. As a scale it
+        # follows a stop radius that a solve or a configuration changes.
+        clip_scale = s.get("clip_scale", None)
+        if clip_scale is not None:
+            clip_scale = _finite(clip_scale, "surface %d clip_scale" % i, positive=True)
+            if clip_scale < 1.0:
+                raise ValueError("surface %d: clip_scale must be >= 1, got %.6g" % (i, clip_scale))
+            if ap is None:                                 # a surface that lost its aperture cuts nothing
+                clip_scale = None
         mirror = s.get("mirror", False)
         if not isinstance(mirror, (bool, np.bool_)):
             raise ValueError("surface %d: mirror must be True/False, got %r" % (i, mirror))
@@ -608,6 +627,8 @@ def lens_system(surfaces=None, stop=None, object_mm=INF, wavelength_um=WL_D,
             rec["odd"] = odd
         if zernike_sag:
             rec["zernike_sag"] = zernike_sag
+        if clip_scale is not None:
+            rec["clip_scale"] = clip_scale
         if rule is not None:
             rec["solve"] = rule
         out.append(rec)
@@ -1272,7 +1293,7 @@ def trace_rays(system, origins, directions, wavelength_um=None, image_mm=None):
         Q = Pl + t[:, None] * Dl
         if s["ap"] is not None:
             r = np.hypot(Q[:, 0], Q[:, 1])
-            bad |= r > s["ap"] * (1.0 + 1e-12)
+            bad |= r > s["ap"] * s.get("clip_scale", 1.0) * (1.0 + 1e-12)
         nrm = _surface_normal(Q, c, k, s["asph"], _xtra(s), astig)
         # orient the normal against the incoming ray
         flip = np.sum(nrm * Dl, axis=1) > 0
@@ -1445,6 +1466,46 @@ def _start_at_object(system, field, tr, opl0):
         tr["points"][moved, 0] = (0.0, field, -system["object_mm"])
         tr["opl"][moved] += opl0[moved]
         opl0[moved] = 0.0
+
+
+def _real_marginal_at_stop(system):
+    """実の周辺光線(軸上、近軸入射瞳の縁)が絞りに当たる高さ。 / Height at which the real axial marginal ray meets the stop.
+
+    The stop and the other apertures cut nothing here. ``nan`` when the ray does not reach the stop."""
+    stop = system["stop"]
+    free = _no_apertures(system)
+    free["surfaces"][stop] = dict(system["surfaces"][stop], clip_scale=2.0 ** 20)
+    P, D, _ = _launch(free, np.array([0.0]), np.array([1.0]), 0.0, paraxial_trace(system))
+    tr = trace_rays(free, P, D)
+    return float(abs(_stop_xy(free, tr)[0, 1])) if tr["valid"][0] else float("nan")
+
+
+def _refit_clip_scale(start, system):
+    """レンズの形を変えた後、絞りの ``clip_scale`` を新しい形で決め直す。
+
+    Returns *system* with the stop's ``clip_scale`` found again for its new shape, or *system* itself. Only a scale that is
+    the real marginal height of *start* is found again; a stop that cuts at an aperture of its own keeps that size."""
+    stop = system["stop"]
+    old = start["surfaces"][start["stop"]].get("clip_scale")
+    rec = system["surfaces"][stop]
+    if old is None or rec.get("clip_scale") is None:
+        return system
+    try:
+        h0 = _real_marginal_at_stop(start)
+        h = _real_marginal_at_stop(system)
+    except (ValueError, ArithmeticError):
+        return system
+    ap0 = start["surfaces"][start["stop"]]["ap"]
+    if not math.isfinite(h0) or not math.isfinite(h) or abs(ap0 * old - h0) > 1e-6 * h0:
+        return system
+    new = dict(rec, clip_scale=max(1.0, h * (1.0 + 1e-9) / rec["ap"]))
+    if new["clip_scale"] == rec["clip_scale"]:
+        return system
+    if new["clip_scale"] == 1.0:
+        del new["clip_scale"]
+    surfaces = list(system["surfaces"])
+    surfaces[stop] = new
+    return dict(system, surfaces=surfaces)
 
 
 def _launch_shift(hit, xp):
@@ -1640,8 +1701,9 @@ def _no_apertures(system):
     """
     wide = 2.0 ** 20
     return dict(system, surfaces=[
-        dict(s, ap=None) if "zernike_sag" not in s else
-        dict(s, ap=s["ap"] * wide, zernike_sag=tuple(a * wide * wide for a in s["zernike_sag"]))
+        {k: v for k, v in (dict(s, ap=None) if "zernike_sag" not in s else
+                           dict(s, ap=s["ap"] * wide, zernike_sag=tuple(a * wide * wide for a in s["zernike_sag"]))).items()
+         if k != "clip_scale"}
         for s in system["surfaces"]])
 
 

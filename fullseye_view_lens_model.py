@@ -235,6 +235,7 @@ class LensModel:
             if automatic and i == self.now["system"]["stop"]:
                 raise ValueError("S%d is the stop: its diameter sets the F-number and must be given" % (i + 1))
             row["ap"] = None if automatic else number(value, label, "12", low=0.0, positive=True) / 2.0
+            row.pop("clip_scale", None)                      # the diameter that was typed is the one that cuts
         else:
             row["k"] = number(value, label, "-1", low=-1e4, high=1e4)
         return self._put(rows, **settings)

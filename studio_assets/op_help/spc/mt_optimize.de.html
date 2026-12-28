@@ -1,0 +1,57 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">mt_optimize — SPC <code style="color:#22d3bf">mt</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">table</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.mt_optimize(table: &#x27;dict&#x27;, good: &#x27;list[int]&#x27;, bad: &#x27;list[int] | None&#x27; = None, items: &#x27;str | list[str] | None&#x27; = None, miss_cost: &#x27;float&#x27; = 1.0, allowed: &#x27;float | None&#x27; = None, terms: &#x27;int&#x27; = 3, turned: &#x27;bool | None&#x27; = None, shrink: &#x27;float | None&#x27; = None, periods: &#x27;dict | None&#x27; = None, folds: &#x27;int&#x27; = 5, most_missing: &#x27;float&#x27; = 0.05, most_items: &#x27;int | None&#x27; = None) -&gt; &#x27;dict&#x27;</code> (die Implementierung direkt: <code style="color:#22d3bf">import mtmethod; mtmethod.mt_optimize(table: &#x27;dict&#x27;, good: &#x27;list[int]&#x27;, bad: &#x27;list[int] | None&#x27; = None, items: &#x27;str | list[str] | None&#x27; = None, miss_cost: &#x27;float&#x27; = 1.0, allowed: &#x27;float | None&#x27; = None, terms: &#x27;int&#x27; = 3, turned: &#x27;bool | None&#x27; = None, shrink: &#x27;float | None&#x27; = None, periods: &#x27;dict | None&#x27; = None, folds: &#x27;int&#x27; = 5, most_missing: &#x27;float&#x27; = 0.05, most_items: &#x27;int | None&#x27; = None) -&gt; &#x27;dict&#x27;</code>; aus dem Register: <code style="color:#22d3bf">opsspc.get(&quot;mt_optimize&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
+<p>Von guten und schlechten Mustern zur Bedingung: nützliche Merkmale, Grenze des Abstands, Bereiche und die Fehler von beiden.</p>
+<p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
+<p>Builds the unit space of the good parts, keeps the items with a gain (<code style="color:#22d3bf">mt_items</code>), sets the limit of the distance (<code style="color:#22d3bf">mt_limit</code>) and the ranges of single items (<code style="color:#22d3bf">mt_ranges</code>), and compares the two ways. A limit of the distance is a tilted ellipse, ranges are a</p>
+<p>box: they are never the same, and <code style="color:#22d3bf">compare</code> says what the box loses.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>table, good, items, turned, shrink, periods, most_missing</p>
+<p>As in <code style="color:#22d3bf">mt_space</code>. When *items* is the answer of <code style="color:#22d3bf">mt_items</code>, give other samples here than there; <code style="color:#22d3bf">notes</code> says when some are the same.</p>
+<p>bad : list of int, optional</p>
+<p>Numbers of the bad parts. Without them there is no choice of items, the limit comes from *allowed*, and nothing is said about what passes.</p>
+<p>miss_cost, terms</p>
+<p>As in <code style="color:#22d3bf">mt_ranges</code>.</p>
+<p>allowed : float, optional</p>
+<p>Share of the good parts that may be dropped by the limit of the distance, instead of the least loss. Without *bad*: 0.01.</p>
+<p>folds : int</p>
+<p>So many times a part of the samples is held back and everything is made again without it.</p>
+<p>most_items : int, optional</p>
+<p>With more items than this <code style="color:#22d3bf">ValueError</code> before the work begins, with the time it would take and another way. Default 200.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
+<p>dict</p>
+<p><code style="color:#22d3bf">items</code> (as from <code style="color:#22d3bf">mt_items</code>; None without bad parts), <code style="color:#22d3bf">space</code>, <code style="color:#22d3bf">limit</code> (as from <code style="color:#22d3bf">mt_limit</code>), <code style="color:#22d3bf">where_md</code> (the condition on the column</p>
+<p><code style="color:#22d3bf">md_sq</code> of <code style="color:#22d3bf">table</code>), <code style="color:#22d3bf">ranges</code> (as from <code style="color:#22d3bf">mt_ranges</code>), <code style="color:#22d3bf">where</code> (its condition for <code style="color:#22d3bf">object_select</code>), <code style="color:#22d3bf">where_known</code> (outside it a</p>
+<p>part is unlike all good samples in some item, also in those that <code style="color:#22d3bf">where</code> does not look at: use both, <code style="color:#22d3bf">where_known and where</code>),</p>
+<p><code style="color:#22d3bf">suspects</code> (good samples far from the others, perhaps bad ones: <code style="color:#22d3bf">label</code>, <code style="color:#22d3bf">md_sq</code>, <code style="color:#22d3bf">item</code>, <code style="color:#22d3bf">checked</code>; an empty list is no proof that all are good),</p>
+<p><code style="color:#22d3bf">unknown</code> (numbers of the <code style="color:#22d3bf">good</code> and <code style="color:#22d3bf">bad</code> samples without a verdict by the distance), <code style="color:#22d3bf">table</code> (with <code style="color:#22d3bf">md_sq</code>),</p>
+<p><code style="color:#22d3bf">compare</code>: for <code style="color:#22d3bf">samples</code> and for <code style="color:#22d3bf">held_back</code> the numbers of the <code style="color:#22d3bf">dropped_good</code> and <code style="color:#22d3bf">missed_bad</code> parts by <code style="color:#22d3bf">md</code> and by <code style="color:#22d3bf">box</code>,</p>
+<p><code style="color:#22d3bf">unknown_good</code> and <code style="color:#22d3bf">unknown_bad</code> (a value is missing: they do not pass, and are counted neither as right nor as dropped), and what the box</p>
+<p>gets wrong beyond the distance (<code style="color:#22d3bf">extra_dropped</code>, <code style="color:#22d3bf">extra_missed</code>); <code style="color:#22d3bf">held_back</code> is None when there are too few samples,</p>
+<p>or when they give no unit space without the ones held back (<code style="color:#22d3bf">notes</code> says which).</p>
+<p><code style="color:#22d3bf">advice</code>: <code style="color:#22d3bf">&quot;box&quot;</code> (as good as the distance and easier to read), <code style="color:#22d3bf">&quot;md&quot;</code> (the box loses more), <code style="color:#22d3bf">&quot;none&quot;</code> (neither is better than</p>
+<p>keeping or dropping everything) or <code style="color:#22d3bf">&quot;good only&quot;</code>; <code style="color:#22d3bf">chance</code> (how likely the held-back distances come out so without any</p>
+<p>difference; <code style="color:#22d3bf">nan</code> when nothing was held back) and <code style="color:#22d3bf">notes</code>. An empty input raises <code style="color:#22d3bf">ValueError</code>.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Examples</h4>
+<p>&gt;&gt;&gt; import numpy as np</p>
+<p>&gt;&gt;&gt; r = np.random.default_rng(3); a = r.normal(size=(90, 3)); a[:, 1] = 0.95 * a[:, 0] + 0.3 * a[:, 1]</p>
+<p>&gt;&gt;&gt; a[60:, 1] -= 2.2 * np.sign(a[60:, 0])                                   # bad: length and weight do not belong together</p>
+<p>&gt;&gt;&gt; o = mt_optimize({&quot;length&quot;: a[:, 0], &quot;weight&quot;: a[:, 1]}, good=range(1, 61), bad=range(61, 91))</p>
+<p>&gt;&gt;&gt; o[&quot;items&quot;][&quot;use&quot;], o[&quot;advice&quot;]</p>
+<p>([&#x27;weight&#x27;, &#x27;length&#x27;], &#x27;md&#x27;)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
+<p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
+<p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>
+<p style="margin:2px 0 2px 12px">• Der kanonische Algorithmus (Autor, Jahr) und seine Anwendungen stehen im <b>Familienleitfaden</b> oben.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführbare Beispiele (verifizierte Samples, die diesen Operator wirklich aufrufen)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:mt_good_bad">mt_good_bad</a> — <code style="color:#22d3bf">py -3.11 examples/mt_good_bad.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Typkompatible Folge-Operatoren (nehmen <code style="color:#22d3bf">table</code> als Eingabe)</h3>
+<p><a style="color:#22d3bf" href="opspc:mt_space">mt_space</a> · <a style="color:#22d3bf" href="opspc:mt_distance">mt_distance</a> · <a style="color:#22d3bf" href="opspc:mt_items">mt_items</a> · <a style="color:#22d3bf" href="opspc:mt_limit">mt_limit</a> · <a style="color:#22d3bf" href="opspc:mt_ranges">mt_ranges</a> · <a style="color:#22d3bf" href="opspc:msa_anova_table">msa_anova_table</a> · <a style="color:#22d3bf" href="opspc:msa_gauge_rr">msa_gauge_rr</a> · <a style="color:#22d3bf" href="opspc:msa_bias_linearity">msa_bias_linearity</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Gleiche Kategorie (<code style="color:#22d3bf">mt</code>)</h3>
+<p><a style="color:#22d3bf" href="opspc:spc_mt_unit_space">spc_mt_unit_space</a> · <a style="color:#22d3bf" href="opspc:spc_mt_distance">spc_mt_distance</a> · <a style="color:#22d3bf" href="opspc:spc_mt_sn_ratio">spc_mt_sn_ratio</a> · <a style="color:#22d3bf" href="opspc:mt_space">mt_space</a> · <a style="color:#22d3bf" href="opspc:mt_distance">mt_distance</a> · <a style="color:#22d3bf" href="opspc:mt_items">mt_items</a> · <a style="color:#22d3bf" href="opspc:mt_limit">mt_limit</a> · <a style="color:#22d3bf" href="opspc:mt_ranges">mt_ranges</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: mtmethod.py — SPC Operator-Registry. Diese Notiz wird von <code style="color:#22d3bf">tools/opdocs.py md</code> erzeugt (nicht von Hand bearbeiten).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

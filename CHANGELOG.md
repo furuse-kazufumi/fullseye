@@ -5,7 +5,477 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
-## 1.3.6 — 2026-12-30
+## 1.3.7 — 2026-12-28
+
+### `patchdist_score`: a picture on another pixel scale is refused
+
+- **`patchdist_score` refuses a picture on another pixel scale** with a ValueError; before it gave a score without a word.
+  Good images of 0..255 and a picture of the same part divided by 255: 8.3, close to the 5.5 of a good one; good images of
+  0..255 and the picture times 255 (or 16-bit against 8-bit): 2989. Bring the picture to the scale of the good images. Whole
+  numbers against 0..1, and 8 against 10, 12 or 16 bit integers, are refused as well. A picture on the right scale is scored
+  as before, to the last bit. Two kinds of picture are refused although they may be on it: a float picture on 0..255 with nothing
+  above 1.5 (the light is off; pass it as uint8 and it is scored), and one that is nearly white all over when the good ones are so dark
+  that they look like fewer bits.
+- `patchdist_score` and `patchbank_score` return `scale_checked`. True: at least half of the gray levels (100 quantiles) are within half
+  to twice those of the good images, or both are uint8. False: the values cannot tell, and the picture is scored: 12 against 8 bit as
+  floats, a defect over most of the picture or over the whole bright part of a dark field, or a model saved before this version, which
+  does not hold the scale. Look at the scale yourself then.
+
+### Robot arm, MT method, pose from marks
+
+- `arm_clearance`: a part of the body that is called `tool` is compared with the sheet like any other; only the tool that
+  `arm_with_tool` attached is left out there. A name in `mounted` that means both a part of the body and the tool is refused, and `apart` is about parts of the
+  body only.
+- MT method, distances of good parts from the others (`md_sq_new`) and the limits made from them: with shrinking too, a part that differs
+  where a sum of items is constant in all the others has none (`nan`) and sets no limit (example: limit 31.5 before, 1.63 now); this needs more different parts than
+  items, and not `shrink=1`, which looks at every item on its own. A part very far away no longer hides a true spread of the others: it has its distance
+  instead of `nan`.
+- `mt_items`, `mt_optimize`: bad parts that are unknown whatever is chosen (far from all good ones in an item without a spread) have no say in the choice of the
+  items; if all are, all items are kept. `mt_optimize`: with a limit of 0 the parts held back count as dropped, not as unknown.
+- `frame_from_marks` takes a long and narrow target of 4 or 5 marks (140 x 0.92 mm) when it is seen at least 64 times `pixel_sd` off a line. Before, less than 1 % of
+  the length was refused whatever the picture showed.
+
+### `sph_dam_break_1d`: the default `kappa` is 1.0 instead of 1.3
+
+- With evenly spaced particles the kernel sums to exactly 1 for a whole-number `kappa`, and to 1.0034 for 1.3. That made still
+  water 0.34 % too deep and the momentum 2.26 % too large at every number of particles, so the error stopped shrinking.
+- Before and after (h0 0.1 m, t 0.2 s, 1600 particles): mean depth error 0.377 % of h0 before, 0.028 % now; momentum +2.26 %
+  before, 0.00 % now; the first particle is 0.72 % behind `ritter_dam_break`'s `lead_particle` before, 0.88 % now (400
+  particles: 2.15 % before, 1.07 % now). Pass `kappa=1.3` for the old values.
+
+### `patchbank_score`: a bright or dark defect is scored, not refused
+
+- The check for a wrong pixel scale looked at the minimum and maximum, so one white scratch on a quiet surface was refused
+  as "a different pixel scale". It now compares the image as a whole with the good ones: 100 quantiles of the absolute
+  value, refused when more than half are over 8 times, or a quarter under 1/64, of theirs and the picture cannot be on their scale (see `patchdist_score` above). Defects of any area at any
+  8-bit value are scored; 0..1 against 0..255 and 8 against 12 or 16 bit are refused, with a defect in the image too.
+- Newly refused: a float picture divided by 255 when the good ones reach down to 0 (it was scored without a word).
+- `patchbank_fit` keeps `input_quantiles` in the model. A model saved before has only its range: there, more than half of the
+  pixels must lie outside it.
+
+### Fitting
+
+- `fit_cone` also tries start values that solve for the position of the axis, not only its
+  direction. Before: on a very flat cone (full angle 168 degrees) with nine points covering a
+  quarter of the circle, the axis was more than 1 degree off (typically 7 to 10) in 142 of 200
+  trials, with a residual far above that of the true cone. After: in none. The fit keeps the
+  old start values too and returns the one with the lowest residual, so its residual is never larger
+  than before. Some cones that were refused with "half-angle is ~0" are now fitted. The time grows by about
+  a fifth on average, and by up to 2.5 times for a typical cloud of 2000 points.
+
+### Documentation
+
+- The colour capability page (`docs/capabilities/colour-and-delta-e.md`) told readers to pass linear
+  RGB to `rgb_to_lab`. `rgb_to_lab` (like `rgb_to_xyz` and `delta_e_map`) removes the sRGB transfer
+  curve itself and wants gamma-encoded sRGB; linear values have the curve removed twice (on real
+  photographs, a median colour difference of 15 and a largest of 28). The page now asks for
+  gamma-encoded sRGB and offers `linear_to_srgb` for linear values.
+- `fiber_v_number` says that `na` is the theoretical NA from the refractive indices. A datasheet NA,
+  measured where the far field falls to 1 %, is larger: a standard single-mode fibre with its
+  datasheet NA of 0.14 came out multimode at 1310 nm (cutoff 1500 nm against a specified 1260 nm or
+  less). No value changes.
+- `envelope_spectrum` says that a large `local_prominence` shows a real periodic line, not a fault:
+  a healthy motor gave 85.5 (noise stays at 2.2-3.3) from a line at four times the shaft rate. Its
+  docstring asks to compare `peak_freq` with the bearing's defect frequencies and the shaft
+  harmonics. No value changes.
+- `ring_artifact_remove` states a third limit: only the part of a detector's gain error that is the
+  same at every angle is removed, so a ring whose strength changes during the scan stays (measured:
+  a constant ring 0.00144 to 0.00096, a changing ring 0.00098 unchanged). No value changes.
+
+### Stereo
+
+- `binocular_disparity_ms` (and `binocular_distance_ms` through it) warns (`RuntimeWarning`) when the
+  scene may reach past `max_disp`. Pixels with a larger disparity get a wrong disparity or none,
+  with no error: on a real pair, 63 % of the pixels were more than 2 px off at the default of 32
+  and 14 % at 80. The warning fires when more than 0.5 % of the left disparities, in the columns
+  where every disparity can be looked up, sit at `max_disp` itself; the result has that share as a
+  new key `at_max_fraction`. Disparities are unchanged.
+
+### Optical drawings
+
+- `lens_element_drawing` warns (`RuntimeWarning`) when the chamfer does not fit in the edge
+  thickness: a single lens whose edge is thinner than its two chamfers, or the front or back lens
+  of a cemented group whose edge is thinner than its one chamfer. Before, the chamfer lines of the
+  drawing crossed with no word (for example the third lens of a textbook Cooke triplet, edge
+  0.137 mm against two chamfers of 0.2 mm). The warning names the edge and the largest
+  `chamfer_mm` that fits; the drawing is unchanged.
+
+### Maturity ledger
+
+- The "validated on public real data" stage now also needs the real-data example to call at least
+  one of the capability's operators. Before, an example that read real data was enough: the
+  inner-diameter capability got the stage from the coin example, which uses none of its four
+  operators. Each real-data example in `docs/maturity.json` gains `capability_ops_used`. The
+  inner-diameter capability moves down to `verified-synthetic`; the other nine stay.
+
+### Lens files: a stop behind a lens no longer cuts the outer ring of the beam
+
+- `lens_file_read` with an entrance-pupil diameter (`ENPD`) or an F-number (`FNUM`) and the object at
+  infinity sets the stop radius through the paraxial pupil, and that radius also sets the size of the
+  beam. Behind a lens the real marginal ray meets the stop farther out, so the stop cut the outer ring
+  of the declared beam. The stop now cuts at the real marginal height (new surface key `clip_scale`,
+  the cut as a multiple of `ap`, never below 1); the beam keeps its declared size. A stop with its own
+  aperture in the file (`CLAP` / `FLAP`) cuts there; until now it cut at the paraxial radius when that was
+  smaller, for example at 9.148 mm instead of 9.8 mm. When the marginal ray does not reach the stop nothing
+  changes and the reason is in `report["notes"]`.
+- Before and after, on axis, 127 rays (`spot_stats(..., rings=6)`): a singlet with ENPD 20 and the
+  stop on its flat back, RMS 0.2351 mm with 91 rays before and 0.4546 mm with all 127 now, the
+  same as with the stop on the front. The bundled example (`ZMX_EXAMPLE`, stop cut 1.5 % wider):
+  on axis 0.005183 mm with 91 rays before, 0.004695 mm with 127 now; at 14 degrees 0.017139 mm with
+  119 rays before, 0.017300 mm with 127 now; at 20 degrees unchanged. Spot values of lens files read
+  this way change; lenses without `clip_scale` give the
+  same answers to the last bit. `trace_rays`, `lens_gpu`, `lensrender`, `raytrace3d` and the lens
+  window cut at `ap * clip_scale`; every configuration of a zoom file has its own `clip_scale`; the pupil, `aim="stop"` and the drawings use `ap` as before.
+- The scale is found on the axis. A field in which the real beam at the stop is wider still loses rays there.
+
+### Lens files: the cut at the stop for near objects, for float by stop size and after an optimisation
+
+- `lens_file_read` finds the real marginal height also when the object is at a finite distance (`ENPD`, `FNUM`). Singlet with
+  the stop on its flat back, object at 80 mm, F/2.5, on axis: RMS 2.1534 mm with 91 of 127 rays before, 2.4605 mm with 127 now.
+- With `FLOA` (the size of the stop is the system aperture) and ray aiming (`RAIM`) on in the file, the real rays are now aimed
+  at the stop (`aim="stop"`). The stop keeps its size. The same singlet, stop radius 9 mm, distant object: RMS 0.2206 mm with
+  91 rays before, 0.3721 mm with 127 now. When a field of the file, or one configuration, cannot be aimed, the rays are
+  launched as before and `report["notes"]` says so. Files with ray aiming off are read as before.
+- `optimize_lens` and `optimize_lens_operands` keep `clip_scale` while the lens moves and find it again for the final shape; an
+  aperture of the stop's own is kept. The bundled example with the default variables, on axis: 36 of 127 rays lost and RMS
+  0.000481 mm before, none lost and 0.000450 mm now. `optimize_lens_operands` also returns `rms_by_field` and
+  `rays_lost_by_field`.
+- `lens_file_write` keeps the number of the active configuration (`MNUM n active`; it was always 1, so the file opened in another
+  zoom position), and writes a `CLAP` for a stop that cuts the axial beam, so that reading it back gives the same rays.
+
+### Lens files: older vignetting rows are read
+
+- `lens_file_read` now reads the older names of the per-field vignetting factors (`ZVDX`, `ZVDY`,
+  `ZVCX`, `ZVCY`, `ZVAN`) as `VDXN` … `VANN`. They used to be listed as an unknown setting and dropped,
+  so the off-axis beam was traced without vignetting. Before and after, the bundled example with
+  `ZVDY 0 -0.1 -0.2` and `ZVCY 0 0.1 0.3` (`spot_stats(..., rings=6)`): RMS at 14 degrees 0.017300 mm
+  before, 0.014448 mm now; at 20 degrees 0.012405 mm before, 0.010600 mm now, the same as with
+  `VDYN` / `VCYN`.
+
+### Lens files: vignetting of image-height fields with a near object
+
+- With fields given as image heights (`FTYP` 2 or 3) and an object at a finite distance, the image is upside
+  down, but `lens_file_read` applied the pupil shift `VDYN` as if the object point were on the same side. The
+  wrong side of the beam was cut. The signs of `vdy` and `van` in `system["vignetting"]` now turn round for a
+  negative magnification: `VDYN 0.2` for an image height of +10 mm gave `vdy` 0.2 before and gives -0.2 now.
+  Fields given as angles or object heights are unchanged.
+
+### Lens files: a curved image surface after a mirror keeps its side
+
+- A lens file keeps one frame through a mirror, while the tracer meets the image surface in the frame of
+  the travel direction. `lens_file_read` took the image radius over unchanged, so after an odd number of
+  mirrors the image surface was bent the wrong way; it now changes sign there, and `lens_file_write`
+  turns it back. Before and after, a spherical mirror (R -200 mm) with the stop at its centre and a
+  concentric image (`CURV -0.01`), ENPD 20, 127 rays: RMS at 5 degrees 0.051690 mm before and
+  0.007702 mm now (0.007760 mm on axis, unchanged). Lenses without a mirror are not affected.
+- `raytrace.lens_system` now says how the sign of `image_R` is measured: along the light, so after an odd
+  number of mirrors it is opposite to the sign of an ordinary surface. The computation is unchanged.
+
+### Tests: the corner-bias gate of the ToF example no longer calls opposite signs "the same"
+
+- `tests/test_tof_realdata.py` asserted `observed < 0 and synthetic > 0` under the name "same sign". The real number
+  from `examples/tof_realdata.wall_corner_bias_mm` is the junction strip against the wall: the step of the scene plus
+  the bias (mesh 0.3 m nearer, bias +40 mm: -260 mm), so its sign says nothing about the bias. The gate now checks
+  the sign of the synthetic corner only and compares the scales; a new test pins what the number is.
+
+### `canny`: the docstring says how wide its lines are
+
+- `canny` has no thinning step (as documented), so a straight step edge is 4 to 5 pixels wide per row at the
+  defaults. The docstring now says so and points to `edges_image` or `sk_canny` for a one-pixel line. The answer
+  does not change.
+
+### `dist_transform_abs`: the docstring warns about the defaults
+
+- At the defaults of `apply` (`a = b = 0.5`) the op returns the city-block distance from the background to the
+  foreground, so the inside of a region is all 0 (the middle of a 9 x 9 square: 0). For the distance inside (5 there)
+  pass `b < 0.5`, and `a < 1/3` for the Euclidean one. The docstring now says so; the answer does not change.
+
+### `train_class_mlp` says whether its training had settled
+
+- The model now carries `loss`, `loss_drop_last_tenth` and `settled`, and an unsettled run warns
+  (`RuntimeWarning`): over the last tenth of the steps the loss fell by 0.5 % or more of the loss of a guess,
+  ln(classes). On made-up data with 10 classes, 32 features and 4000 rows, the default 300 steps end at a
+  loss of 0.58 to 0.62 (test accuracy 75.5 to 77.2 %), 10000 steps at 0.32 to 0.40 (82.5 to 85.8 %). The weights
+  and the default number of steps are the same as before.
+
+### Text that needs shaping, drawn without libraqm, warns
+
+- When the given (or the first) font holds the letters, text that needs shaping (Arabic, Indic, ...) is still drawn
+  letter by letter without libraqm, as in 1.3.3, and `measure_text` returns the width of the unjoined letters
+  (about +45 % for Arabic, +13 % for Hindi). This now warns (`RuntimeWarning`) with how to get libraqm; the picture
+  and the width are the same as before, and nothing is refused.
+
+### `sk_sauvola`: the docstring gives the window limit
+
+- The window is 3 to 15 px (`a`), too small for thick strokes: on a drawn page with strokes of 2 to 18 px the F
+  score of the ink is 78.4 (window 9), 92.1 (15) and 99.9 with a window of 51. The docstring now says so; the answer
+  does not change.
+
+### `varmodel_score` warns when a good image no longer fits the model as a whole
+
+- New key `z_trend`: the largest |value| at the corners of a plane fitted to z on the in-band pixels, in sigmas.
+  Above 1, and with more than three times the expected pixels out of band, the score warns (`RuntimeWarning`) that the declared false-alarm rate does not hold for this image.
+  Made-up images with the light changing across the part: at 5 % a model with `far` 0.1 % flags 5.44 % of a good
+  image, and `z_trend` is about 2.3 (below 0.08 for noise alone; a 20 x 20 px defect leaves it at 0.10). Every other
+  value is the same as before.
+
+### `wet_surface_appearance`: `n_body` for a body with a smooth surface of its own
+
+- The darkening formula is for a bare, rough or porous surface. For plastic, glaze or paint pass `n_body`, the
+  index of its surface: the diffuse part then follows Saunderson's correction with Fresnel layers. Plastic of
+  n = 1.49 at 45 degrees under 100 um of water: wet / dry 1.02 to 1.04 with `n_body=1.49`, where the formula for a
+  bare surface gives 0.52 to 0.82. Without `n_body` every value is the same as before.
+
+### Docs: your own illuminant, and what is not verified in the near-infrared bands
+
+- `spectrum_to_srgb` says how far its D65 curve is from the CIE table (up to 48.5 % at 400 to 700 nm) and that `illuminant=`
+  takes a table of your own. `material_nir_absorption` says that its bands are not verified against real spectra.
+
+### Changed
+
+- Pictures drawn with the functions of `annotate` take less time: small marks, text and dimension lines 0.4 to 0.5 times as long as before, one figure with five kinds of marks 0.43 to 0.44 times (1920 x 1080: 5.6 -> 2.4 s), arrows 0.78 times. Fills over more than half of the picture take as long as before. Every picture stays the same to the last bit.
+
+### Grasps and poses: defaults that changed since 1.3.6
+
+| call | before | now |
+|---|---|---|
+| `sample_antipodal_grasps`, `grasps_from_mesh`: closing axis | the line through two points of the cloud, tilted against the faces | square to the two faces; the second contact lies between points of the cloud |
+| `collision_free` on the grasps of a plain 100 x 40 x 30 mm box (2000 points, exact normals): number that pass | 0 of 244 | 233 of 244 |
+| `collision_free`: a point that sticks out beyond a contact by up to 2 % of the grasp width | a collision | part of the contact when it lies on one smooth surface with it; `None` when it may be another surface (`contact_tol=0` for the old answer) |
+| `collision_free` on a cloud with noise: the same, up to 5 times the noise | a collision | part of the contact; `None` with the reason when the noise is too large for the grasp |
+| `collision_free` with a `gripper_width` smaller than the grasp | `True` | `False` |
+| `collision_free` when no point of the cloud is in the space of the hand (an empty cloud too), or the cloud is in another unit | `True` | `None`: nothing was checked |
+| `collision_free`: another surface beside a contact, when you gave no `contact_tol` | not seen | `False`, or `None` when it is too near to tell from the part |
+| `sample_antipodal_grasps`: rows that repeat a point | used as they are | used once |
+| `sample_antipodal_grasps`: a grasp narrower than 6 times the noise of the cloud | often among the best | quality 0, last |
+| `convert_pose_type(pose, "gba")` | the same numbers with another label | the numbers of that type; `"rodriguez"` too. A type it does not know, such as `"zyx"`, is refused |
+| `convert_pose_type` with 7 numbers | the 7th was ignored and the angles read as radians | read as a HALCON pose: type code 0, 2 or 4, angles in degrees; other codes are refused |
+| `pose_to_quat`, `pose_to_dual_quat`, `pose_to_hom_mat3d_local`, `pose_compose`, `pose_invert`, `pose_average` with 7 numbers | the 7th was ignored and the angles read as radians | refused. For a HALCON pose pass `convert_pose_type(pose, "abg")["pose"]`; for six numbers in radians pass `pose[:6]` |
+| `convert_pose_type` with a 4x4 matrix | the matrix came back | 6 numbers |
+| `convert_pose_type` with NaN, or with several poses at once | passed through | refused |
+| `get_pose_type` of an answer of `convert_pose_type` | always `"point_3d_and_euler_xyz"` | the type the answer names |
+
+- `collision_free` could call a grasp free with a thin neighbour 0.3 to 2 mm away, because it took the thickness of the sheets for noise.
+  Where noise and a second surface cannot be told apart it now returns `None` with a reason. This is more often than before for noisy
+  clouds: pass the new `noise=` (from the sensor) or `contact_tol=`. `nothing_there=True` answers `True` when you took the part out of the cloud.
+- `collision_free(view=...)`: give the position of the camera, or the depth image with `K`, and `details["path"]` says how much of the
+  finger path was seen empty, is occupied, or was not seen. The answer changes only with the new `max_unseen=`. A view that less than half
+  of the cloud agrees with (an inverted `pose`, the `K` of another image size, another unit) is refused; for a cloud merged from several
+  views set `"min_match"` in the dict.
+- `surface_match`, also through `find_surface_pose(scene, model)` with a model of `ppf_model`, takes `viewpoint=`, the position of the depth camera. A part seen from one side came out some
+  millimetres nearer to the camera, because its hidden back was pulled to the front; with `viewpoint` only what the camera can see is
+  fitted. Without it the answer is the same as before. `rmse` and `inlier_fraction` keep their meaning; `rmse_visible` and
+  `inlier_fraction_visible` are new, and `viewpoint_note` and a warning tell when another side fits the scene better.
+- `solve_pnp`, `pnp_pose` and `dlt_pose` on flat or thin models: the refinement could stop at a pose that did not fit best, tens of
+  degrees off. The mirrored pose is tried too, and the better one is returned. An answer that was already the best is unchanged;
+  a call takes about 3 times as long (`solve_pnp` 4.2 -> 12.2 ms, `pnp_pose` 0.95 -> 3.2 ms). The trials of `pnp_ransac` are not affected.
+- `quat_interpolate` and `dual_quat_interpolate` warn when `t` is outside 0 to 1; the answer is the same as before.
+- `collision_free` takes `finger_width`, `finger_thickness`, `tip_len` and `contact_tol`, and tells the reason with `details=True`.
+
+### Useful features and limits from good and bad samples (Mahalanobis-Taguchi)
+
+- `mt_optimize(table, good, bad)` takes a table of features (`object_table`) and the numbers of good and bad parts. It returns the features worth
+  using with their gain, the limit of the Mahalanobis distance, a low and a high limit for single features as a condition for `object_select`, and how
+  many good parts each way drops and how many bad ones it misses, also on samples that were held back.
+- The steps alone: `mt_space`, `mt_distance` (adds the column `md_sq`), `mt_items`, `mt_limit`, `mt_ranges`. The names are provisional.
+- A limit of the distance and ranges are not the same: the distance sees combinations of features. `compare` shows what the ranges lose, `advice` says
+  which to take. Items with many missing values are left out by name and share, a part without a value is unknown and never passes, and too many items
+  are refused with another way before the work begins. Items that follow from others, as in exact rectangles, are left out by name; copies of one good part
+  are refused with the reason. Good samples far from the others are named (`suspects`), with the limit without them; none is removed. A part whose
+  unused item is far from all good samples is unknown (`md_sq` is nan; for ranges: `where_known`). Other units than those of the samples are refused; a
+  pandas DataFrame is taken as a table. When to use these and when `object_suggest`: `docs/OBJECT_FEATURES.md`, "Limits from samples", with results on three open sets of real inspection data. Example: `examples/mt_good_bad.py`.
+- A good part that the others cannot measure, because without it they are all alike in some feature, has no `md_sq_new` (nan), is named in `notes` and does
+  not count for the limit. Bad parts that are unknown anyway do not move the limit. When the check on parts held back cannot be made, `mt_optimize` still
+  gives its answer and `notes` says why there is no check. A space keeps the middle of each angle (`centres`), so it can be saved and used again.
+
+### Process capability: Cpk and Ppk
+
+- **`spc_capability` says which standard deviation it used.** The value named `cpk` was computed from the spread of all measurements, which AIAG and Minitab call Ppk. The values of a call without the new arguments are unchanged; the answer now also has `sigma_kind` (`overall`, `within`, `given`), `sigma_method`, `std_within`, `std_overall`, `pp`, `ppk` and a `note` in words.
+  - New arguments: `subgroup=5` (five consecutive measurements), `subgroup=labels` (one label per measurement) or `subgroup=1` (moving range of neighbours) gives the Cpk from the spread inside the subgroups; `within="rbar"` (mean range / d2) or `"pooled"`.
+  - Checked against published numbers: the piston rings of the R package qcc, the pilot diameters of Steiner, Abraham and MacKay (Cpk 1.71, Ppk 1.32), and the example of the NIST handbook.
+
+### Defaults that changed since 1.3.6
+
+- `compare_variation_model`, `compare_ext_variation_model`: **a pixel that is NaN or infinite, in the photo or in one of the good
+  photos, is now 1 in the result, like a defect, and a RuntimeWarning gives the number of pixels that were not inspected.** Before,
+  it was 0: a dead patch of the sensor over a defect of 48 pixels answered "no difference" without a word.
+  `create_variation_model` also warns when a good photo has such pixels. Without NaN the answers are the same to the last bit.
+
+| call | 1.3.6 | now |
+|---|---|---|
+| `physarum_search.solve_physarum(mu=2)` on open floor of 61 x 61 cells, 100 steps | tubes wrong by up to 0.39 (0.0088 at 41 x 41, 3.2e-8 at 21 x 21), with nothing to tell | agrees with the dense solver |
+| `physarum_search.solve_physarum`, tubes with a conductivity that is negative or not finite, or none between source and sink | an answer without meaning | `RuntimeError` with the reason |
+| `physarum_search.solve_physarum_batch` with too few `cg_iters` | nothing to tell | a warning with the missing flow |
+
+| window | 1.3.6 | now |
+|---|---|---|
+| regions, a result with another name (`screws`, then `pills`) in the same window | condition, limits, selection and order stay | they are removed, and the line below says so; going back brings them again. `part_01`, `part_02` count as the same kind, and so does another result over the same picture. "Keep the condition for every new picture" (`hold on`) keeps them always |
+| regions over a colour picture | outlines always light blue | the one of four colours that is found least in the picture; the dark rim is stronger |
+| numbers of small regions | on the region when its box is large enough | beside it, with a line, unless the region itself is at least three times as large as the number |
+| `lut gray`, values outside of the range | neon green and blue | orange-red and a quiet blue |
+| the row of small pictures | room for two lines of text, also without any | as high as the longest label (none, one or two lines, and one for a time); it grows when needed and does not shrink until it is empty |
+| buttons for pin and always in front | OFF, OFF | their names; filled and with another drawing when they are on |
+
+### The slime mould solver no longer returns an unfinished solution
+
+`solve_physarum` found the pressures of every step with conjugate gradients, stopped after 1000 iterations and did not
+look whether that was enough. For `mu > 1` it was not: on open floor of 61 x 61 cells 69 of 100 steps were unfinished.
+It now factorises the sparse matrix of the part that is joined to the source, checks that the flow balances, and says
+so when it does not. The operators `physarum_route` and `graph_physarum_path` use `mu = 1`, where every step had
+converged: their tubes change by less than 2e-11. `solve_transport` (`graph_physarum_transport`,
+`physarum_transport_image`) had the same gap and has the same check; its steps had converged too, and the tubes change
+by less than 1e-8.
+
+### Bridges to other tools, by data only (the names are provisional)
+
+What other tools have settled in public, a file or a message, is read and written; nothing of theirs has to be installed. In the
+middle there is always one form of Fullseye. What a format cannot hold is refused or named in `notes`, never dropped in silence.
+
+- `picture_from`, `picture_to`: pictures of OpenCV, Pillow, PyTorch and cameras. The order of the colours and the white of 16-bit
+  numbers have to be said; a picture that came in with 8, 12 or 16 bits goes out with the same values.
+- `table_save`, `table_open`, `table_frame`, `table_from_frame`: the table of `object_table` as `.xlsx`, `.csv` and pandas, and back,
+  with units and the reasons for missing values. Until now `table_write_csv` and `pandas.DataFrame` refused that table, and
+  `save_xlsx_report` wrote it as a list of keys. Values, types and gaps come back as they were: serial numbers such as `0007` stay text, whole numbers of
+  64 bits with gaps are not rounded, a missing yes/no is not 0, an empty text is not a missing one, a row without any value stays a row, and times
+  (`datetime64`) and all digits of a number are kept in Excel as well. A gap in a column of whole numbers, yes/no or text is a masked value
+  (`None` in `tolist()`). In a CSV file of another program, numbers with zeros in front are read as text, and a note says so.
+  Texts such as `AB_x0041_CD` come back from workbooks of Excel, LibreOffice and XlsxWriter, which write them as `AB_x005F_x0041_CD`, and from those of
+  openpyxl and pandas, which write them as they are.
+- `annotation_make`, `annotation_labels`, `annotations_write`, `annotations_read`: regions with classes as COCO, YOLO and CVAT files.
+  COCO and CVAT keep every pixel, holes and overlaps included (compared with `pycocotools` and the mask code of the CVAT SDK).
+  For YOLO, pictures whose names are one file on this disk (`part.png` and `PART.png` on Windows) are refused; one would overwrite the other.
+- `ros_message`, `ros_value`, `ros_text`, `ros_from_text`: Image, depth, PointCloud2, PoseStamped and JointTrajectory without ROS, as
+  dicts and as the text of `rosbridge_server`. Units have to be said and become metres and radians (compared with the binary form of `rosbags`).
+  A depth below 0 is read as "no value" and counted in `notes`; a time whose `nanosec` is a second or more is refused.
+  The attributes of a cloud have the same names whatever the order of the fields in the message.
+- `examples/bridges_to_other_tools.py`; the table of conventions is in `docs/INTEGRATION.md`.
+
+### Results of an inspection for the factory's systems (the names are provisional)
+
+- `result_make`, `result_check`, `result_text`, `result_read`, `result_table`, `result_schema`: one JSON form for the result of one part, with part, lot, time,
+  device, pictures (name and SHA-256), every value with unit, limits and verdict, the version and settings of the pipeline, and the reasons where nothing could
+  be decided. The verdicts are `OK`, `NG` and `unknown`, always those of `judge`.
+- `ResultSender`: sends them over MQTT or OPC UA. They are written to a folder first and leave it only when the other side has confirmed; `send` does not wait
+  for the network, `status()` says what is not delivered. This PC only unless `allow_remote=True`; no unencrypted sending to another PC unless `allow_plain=True`.
+- Results are delivered in the order of `send`, by a running number that goes on after a restart, not by the clock. Each delivered result says whether later
+  ones were already waiting (`delivery.quality`: `latest` or `old`). What a receiver has to check is in `docs/INTEGRATION.md`: while the line is down, a
+  variable of OPC UA keeps the result of an earlier part.
+- A damaged file, or a result that the other side never takes, is set aside and said (`status()["set_aside"]`); it does not hold up the others.
+- A stored result is deleted only when it was confirmed itself. One with a number that was already passed, for example copied from the folder of another
+  PC, is set aside and said, not taken for sent.
+- A failed write (full disk, locked file) does not turn the numbers back after a restart, and no result is confirmed under two numbers.
+  The last confirmed number is kept twice (`sent.json`, `copy_of_sent.json`). When one is damaged, the other is used; when neither can be read, the sender
+  does not start and says what to do. So no two results get one number. A new folder begins at 1 as before.
+- `ResultSender` connects to the address that you gave and to nothing else: a proxy from the environment (`mqtt_proxy`, `all_proxy`, ...) or a default of
+  PySocks is not used, and there is no argument for one.
+
+Changed defaults:
+
+- `DigitalIO("modbus", timeout=...)` was ignored, it always waited 3 seconds; now it counts.
+- `signal_verdict`, `signal_result`: when the PLC had closed an idle connection, the next verdict was a `DeviceError`. Now this is
+  seen before anything is sent, and the verdict goes out on a new connection. After a timeout nothing goes on: `DeviceError`, as in 1.3.6.
+- `judge`: whole numbers are compared exactly, also above 2**53. `{"eq": 123456789012345678}` took `...679` as ok. A whole number too large for a float was an
+  `OverflowError`. `{"nominal", "tol"}` is exact too when whole numbers of 2**53 or more meet numbers with a point: 9007199254740993 against
+  9007199254740992.0 with a tolerance of 0.5 was ok and is ng. For smaller numbers nothing changes (400,000 random cases, the same answers as 1.3.6).
+- `table_write_csv`, `table_read_csv`: a text with a lone carriage return broke its row, and U+2028 or U+0085 in the units or remarks broke the head of the
+  file; both come back now. A unit with a line break is refused, as the file could not be read again.
+- `select_rows` takes columns of times (`datetime64`) and compares them as text, such as `"2026-12-27 09:30:00"`; they were refused.
+- `save_xlsx_report` and the Markdown report write a table of `object_table` with one row per object, a row of units and the reasons for missing values. They
+  wrote one row per key of the dict, with arrays as text.
+
+### Added
+
+- Kinematics of a robot arm with joints in a row (module `armkin`; the names are provisional). Calculation only: nothing
+  is sent to a robot, and collisions and safety have to be checked separately before a real arm moves.
+  - `arm_from_dh` (the convention, standard or modified, and the units must be named), `arm_from_urdf` (opens no file that
+    the URDF refers to), `arm_preset("ur5e")`, `arm_with_tool` (length and direction of a pen, and where it starts: a tool may sit
+    beside the flange).
+  - `arm_fk`: position and orientation of every joint and of the tip. `arm_jacobian`; `arm_manipulability`: how close the
+    arm is to a singular position.
+    `base_pose` says where the base stands. The elbow of the UR5e has the range of the newer manual, +-160 degrees;
+    `elbow_deg=360` gives the older one. A URDF speed limit of 0 or none is taken as "not stated", with a warning.
+  - `arm_ik`: all answers, up to 8, for 6-joint arms with a spherical wrist or of the UR type; 10,000 poses in about 0.3 s. The
+    angles are moved by as many full turns as the joint range needs (a joint that may only stand between 744 and 746 degrees too).
+    `arm_ik_numeric`: any arm, also 7 joints and sliding joints, within the joint ranges. `arm_ik_pen`: the turn about the
+    pen is free. Where there is no answer the values are nan and the reason is given (`unreachable`, `limit`, `singular`,
+    `not_found`); `reason_count` gives the branches for each reason, and `try_search` says when the search of
+    `arm_ik_numeric` may still find an answer because a branch is singular.
+    `arm_ik_numeric` and `arm_ik_pen` return every answer within the tolerances and say in `smallest` how near it is to a
+    singular position.
+  - `arm_path`: joint angles over time for a pen along a path. The branch is chosen for the whole path at once; angles go on
+    past 180 degrees instead of jumping by 360; points that cannot be reached, or lie near a singular position, are named.
+    With `start_rad` it begins where the arm stands, full turns included, and `start_move_rad` says what is left to move.
+    Full turns are counted up to four to either side; `turns_capped` names the joints whose range goes further.
+    Joint speed is limited, acceleration is not. The tip keeps to `tip_speed_m_s` everywhere between the points too, where it runs
+    on a curve because every joint moves evenly.
+  - `text_strokes`: characters as lines (ASCII from the Hershey fonts, built in; others thinned from a font file you give),
+    `arm_writing_path`: lines on a tilted sheet with the lifts of the pen, `arm_path_error`: how far the drawn line is
+    from the wanted one in mm, also between the points, `arm_clearance`: does the arm go through the sheet, the floor or
+    itself (thick rods; those of the UR5e enclose the surfaces its maker publishes). A tool that starts beside the flange
+    (`offset_m`) counts from its true start, and the straight piece from the flange to there counts as a part of its own,
+    `tool mount`. Pairs of parts that cannot come nearer
+    are listed apart, what stands on the floor has to be named (`mounted`), and `self_complete` is False when a pair could not be
+    compared in every row. Rows outside the joint ranges are compared too and named (`rows_out_of_range`, `notes`).
+  - Example: `examples/arm_writes_text.py`, a UR5e writes a word on a tilted sheet.
+
+- Poses between named frames (robot base, hand, camera, part): `frame_pose`, `frame_tree`, `frame_lookup`, `frame_pose_as`. The names
+  are provisional. A pose has to say which frame it is seen from, its unit, and how the numbers are written (quaternion wxyz or
+  xyzw, order and unit of angles). The answer carries the error of the whole chain and names the pose that adds most to it; an
+  error that was not given is unknown, never zero. Poses with times are interpolated and never extrapolated.
+- `frame_hand_eye` (camera on the hand or fixed) and `frame_from_marks` (a part from marks in one picture) give the pose with its
+  residuals and its covariance, ready for `frame_tree`. Provisional names. On simulated poses the spread of `frame_hand_eye` was less
+  than half of that of `hand_eye_calibration`, whose answers are unchanged.
+  They refuse what the data cannot tell: a hand turned about one direction only, `of` and `seen_from` swapped in one of the two
+  lists, pairs of different moments. Flat marks can have two answers; both are given, and when the picture cannot decide, the
+  covariance is left unknown. Four or five marks are enough when they are in one plane, such as the corners of a board, no three on a
+  line, and `pixel_sd` is given; otherwise six.
+- `frame_pose` refuses a covariance that has a negative variance in some direction. What rounding leaves (also that of single
+  precision) passes and is set to zero. `frame_pose_as` gives three angles up to 0.00003 degrees from the gimbal lock and refuses only closer than
+  that; it warns when the error of the pose makes the first and the last angle uncertain by more than 10 degrees.
+
+### Choose regions by overlap
+
+Regions window: right mouse button, "Choose by overlap". Keep the regions that overlap the selected ones, a rectangle, a circle or an outline drawn in the picture; those
+that lie completely in it; or those that do not overlap it. The table shows the common pixels and their share of the region (`pattern_overlap`,
+`pattern_overlap_share`, the names of `object_table`), and both can be used in every condition. Regions that lie over each other are counted with all their pixels.
+The same from programs: `windows("do", NAME, what="pattern rect 10,20,300,200 overlap")` and the option `pattern=` of `show`. The field takes 枠に重なる物 and "inside the area".
+Details: `docs/WINDOW_KINDS.md`.
+
+### Ranges from good and bad samples
+
+Regions window, "Build a condition": mark good regions (K) and bad ones (X), then "Ranges from samples". `mt_optimize` (Mahalanobis-Taguchi) runs beside the window and can
+be stopped; the condition it proposes appears as ranges in the histograms, where the samples are marked, too. Move an end, and the line below counts at once how many good
+samples are dropped and how many bad ones are missed. A region outside of the ranges of the good samples, or without a value, is *unknown*: orange, with a question
+mark, counted by itself, and it does not pass. Good samples that lie far from the others are named, the farthest first; a click selects them, nothing is removed. The answer gives the numbers on samples that were held back; with too few of them it says that nothing is known about
+new parts.
+
+### A pinned window has an arrow in its icon
+
+The target of Fullseye in the title bar and in the task bar gets a red arrow while the window is pinned.
+
+### Fixed
+
+- The zoom of a picture was written as 1.28e+04 %; now 12800 %.
+- When the program for the windows ended at once, the message said that it had not answered in 60 seconds. It gives the time and the exit code now.
+- False colours for a colour picture: the message says how its brightness can be changed.
+- The table of regions inside a program with its own dark colours, without the style of Fullseye: buttons and lines of text were black on dark. The windows of
+  `show` were not affected.
+
+### The search keeps the operator that a detailed question names
+
+- Since 1.3.5 the operators of a general task stood in front of every other answer, also when the words of the question named one operator:
+  "moment-preserving threshold" answered `otsu`. Now that operator stays first and the general ones follow. The rule counts words, there
+  is no list of questions: the name and the summary of the operator must hold at least half of what the question says, and enough of it.
+  Short and everyday questions are answered as before.
+- `op_find` gives a request of three words or more the first three answers of `search_ops` before the operators whose description shares a
+  word with it. In English those took every place: of 130 questions in view while this was written, the right operator is now among the
+  first five for 79 (53 before), in English 27 of 40 (9 before). Key words ("strain measurement") are answered as before.
+- A question that names a purpose (measure, detect, ...) folded the text of every operator again each time. It is done once per process:
+  "measure the width of a scratch" takes 0.04 s from the second question on, 0.66 s before. The answers are the same.
+- Requests in everyday words reach the 27 new operators (robot arm, coordinate frames, MT method, text as pen strokes), in English, Japanese,
+  Chinese, Korean and German. The answers to the 111 questions of `tools/op_search_bench.py` are as good as before.
+
+## 1.3.6 — 2026-12-28
 
 ### Defaults that changed since 1.3.5
 

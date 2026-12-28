@@ -8,7 +8,7 @@ gpu: なし
 examples: [select_points_by_condition]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.6  # fullseye lib version this note was generated for
+version: 1.3.7  # fullseye lib version this note was generated for
 ---
 
 # cloud_select_groups — 3D `cloud` op

@@ -87,9 +87,9 @@ LADDER = [
      "Automatically verified against ground truth that is synthesised or computed in "
      "closed form."),
     ("validated-public-real-data",
-     "公開された実写・実測データを使う例が、門で実際に走っている",
+     "公開された実写・実測データを使う例が、門で実際に走っていて、その能力の op を 1 つ以上使っている",
      "At least one linked example that runs in CI is driven by real, publicly "
-     "available measured data."),
+     "available measured data and calls at least one of the capability's operators."),
     ("validated-hardware",
      "実機センサ・装置で検証済み(★CI に実機は無い。外部の実機検証報告を保守者が受理し、"
      "昇格規則を満たしたときだけ出る)",
@@ -330,9 +330,24 @@ def external_status(reports: list):
     return stage, sorted(routes)
 
 
+def _ops_used_by_example(eid: str, ops) -> list:
+    """例のソースに名前が現れる能力の op(R087 MATURITY-OPS)。
+
+    「実データで検証済み」は、実データを読んだ例が**その能力の op を使った**ときだけ。それまでは例が実データを
+    読めば段を出しており、内径の能力は 4 つの op を 1 つも使わない硬貨の例で「実データで検証済み」になっていた。
+    ソースが無い例(examples3d の台帳の中など)は空を返す。
+    """
+    path = os.path.join(_ROOT, "examples", "%s.py" % eid)
+    if not os.path.isfile(path):
+        return []
+    src = io.open(path, encoding="utf-8").read()
+    return sorted(op for op in ops if re.search(r"\b%s\b" % re.escape(op), src))
+
+
 def _status(ops_total: int, ops_tested: int, examples: list) -> str:
     ran = [e for e in examples if e["executed"]]
-    if any(e["data"] == "real" and e.get("real_data_read_in_gate") for e in ran):
+    if any(e["data"] == "real" and e.get("real_data_read_in_gate") and e.get("capability_ops_used")
+           for e in ran):
         return "validated-public-real-data"
     if ran or (ops_total and ops_tested == ops_total):
         return "verified-synthetic"
@@ -408,6 +423,9 @@ def collect(registry_path: str = REGISTRY) -> dict:
         # 「試験が無い」ではなく「**名指しの試験が無い**」と読むこと。
         tested = _named_in(ops, tests, tokens)
         examples = [_example_facts(e, real_runs) for e in meta["examples"]]
+        for e in examples:
+            if e["data"] == "real":
+                e["capability_ops_used"] = _ops_used_by_example(e["id"], ops)
         rows.append({
             "id": meta["id"],
             "title": meta["title"],

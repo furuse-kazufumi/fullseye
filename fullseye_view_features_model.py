@@ -6,6 +6,8 @@ the viewer (and wherever a program wants the table): it holds what the person or
 in the window is a method here, and ``run`` takes the same as one line of text::
 
     where area > 200 and circularity > 0.8      condition; "where" alone removes it. Also: area in [200, 800], top(area, 5), area / perimeter > 3
+    pattern rect 10,20,300,200 overlap          a reference area (x, y, width, height; circle X,Y,RADIUS; polygon X,Y X,Y X,Y; regions 3,7) and what
+                                                stays: overlap, inside or apart; without that word only its columns appear. "pattern off" removes it
     names                                       all names for conditions with unit, smallest and largest value and meaning
     range area 200 800                          the part of the condition for one column ("range area" removes it)
     limits area 200..800, circularity 0.8..     pass or fail; "limits" alone removes them
@@ -33,11 +35,14 @@ import math
 import os
 import re
 import unicodedata
+from types import SimpleNamespace
 
 import numpy as np
 
+import fullseye_view_pattern
+import selectcond
 from fullseye_view_choice import choices
-from fullseye_view_conditions import AXES, MEANT, PERIODS, ITEM_OF, Board, Condition, folded, names_table, number_text, unknown_column
+from fullseye_view_conditions import AXES, MEANT, PERIODS, ITEM_OF, Board, Condition, folded, names_table, number_text, text_of, unknown_column
 from fullseye_view_features_measure import COLOUR, COLUMNS, decode, encode, layers_of, measure, regions_at, top_of
 
 from fullseye_view_levels import bar_borders
@@ -56,7 +61,7 @@ SETS = {
     "moments": tuple(k for k, c in COLUMNS.items() if c.group == "moments"),
     "all": tuple(COLUMNS),
 }
-OPTIONS = ("image", "scale", "unit", "where", "limits", "columns", "order", "only", "select", "numbers", "regions")
+OPTIONS = ("image", "scale", "unit", "where", "limits", "columns", "order", "only", "select", "numbers", "regions", "pattern")
 NUMBERS, DRAWN = ("auto", "on", "off"), ("outline", "fill", "off")      # the numbers in the picture; how the regions are drawn
 SAVES = (".csv", ".tsv", ".json", ".png")
 
@@ -317,6 +322,11 @@ class FeatureModel(Picking):
             values, lengths, numbers, table = arrays[:4]
             if table.ndim != 2 or len(table) != len(meta["keys"]) or table.shape[1] != len(numbers):
                 raise ValueError
+            pixels, last = height * width * int(meta.get("layers") or 1), len(numbers)
+            if (height < 1 or width < 1 or not 0 < pixels <= MAX_PIXELS or any(a.ndim != 1 or a.dtype.kind not in "iu" for a in (values, lengths, numbers))
+                    or len(values) != len(lengths) or values.min() < 0 or values.max() > last or lengths.min() < 0
+                    or len(arrays) > 4 and (arrays[4].shape[:2] != (height, width) or arrays[4].shape[2:] not in ((), (3,), (4,)))):
+                raise ValueError
         except (KeyError, TypeError, ValueError):
             raise ValueError("this is no table of features: make it with fullseye.show(labels, kind=\"features\")") from None
         self.shape, self.scale, self.unit = (height, width), float(meta.get("scale", 1)), str(meta.get("unit", "px"))
@@ -335,16 +345,20 @@ class FeatureModel(Picking):
             self.index = top_of(self.layers, self._pixels["area"])
         self._units = {}
         self._hist, self._foot = {}, {}
-        self.names = {**{k: k for k in self.keys}, "number": "number"}
+        self.names = {**{k: k for k in (*self.keys, *fullseye_view_pattern.KEYS)}, "number": "number"}
         from fullseye_view_features_words import WORDS
         for key in COLUMNS:                                      # 面積 > 200 is understood as well
             for name in WORDS[key]:
                 for one in (name, name.replace(" ", "")):        # 中心 x is written 中心x
-                    if one.isidentifier() and key in self._pixels and folded(one) not in MEANT:
+                    if one.isidentifier() and (key in self._pixels or COLUMNS[key].group == "pattern") and folded(one) not in MEANT:
                         self.names.setdefault(folded(one), key)
         for key, item in ITEM_OF.items():                        # the names of fullseye.object_table, where they mean nothing else here
             if key in self._pixels and folded(item) not in MEANT:
                 self.names.setdefault(folded(item), key)
+        self.pattern = None                                      # the reference area: {"shapes", "text", "mask"}
+        self.hold = False                                        # the condition also for other things: a line of tests with one condition
+        self.called = str(meta.get("called") or "")
+        self.set_aside = None                                    # what other things have left behind: (their name, ["condition", "order" ...])
         self.dropped = []                                        # what could not be kept from the old table, in words
         self.revision = 0                                        # counts every change: a drawing made for another one is old
         self.columns = [k for k in SETS["overview"] if k in self._pixels]
@@ -356,6 +370,7 @@ class FeatureModel(Picking):
         self.only, self.show_numbers, self.drawn, self.layout = False, "auto", "outline", "auto"
         self.wanted_view = "fit", None
         self.condition, self.passing = Condition("", self.names), np.ones(self.count, bool)
+        self.known, self.in_known = Condition("", self.names), np.ones(self.count, bool)         # where the good samples lie: outside nothing is known
         self.board = Board()                                     # the condition as rows
         self.samples = {}                                        # number of a region -> True: one to keep, False: one to drop
         self.limits, self.good = {}, np.ones(self.count, bool)
@@ -371,7 +386,7 @@ class FeatureModel(Picking):
 
     def apply_options(self, options, strict=True):
         """What the call asked for: where, limits, columns, order, only, select, numbers, regions."""
-        for key, act in (("columns", self.set_columns), ("where", self.said), ("limits", self.set_limits),
+        for key, act in (("pattern", self.set_pattern), ("columns", self.set_columns), ("where", self.said), ("limits", self.set_limits),
                          ("order", lambda v: self.run("sort %s" % v if isinstance(v, str) else "sort %s" % " ".join(map(str, v)))),
                          ("select", lambda v: self.run("select %s" % v) if isinstance(v, str) else self.select(v)),
                          ("only", lambda v: self.set_only(_only(v))),
@@ -384,7 +399,41 @@ class FeatureModel(Picking):
                         raise
                     self.dropped.append(str(exc))
 
+    #: What another table under the same name takes over; :meth:`remains` holds it without the pictures.
+    CARRIED = ("columns", "sorting", "then", "only", "show_numbers", "drawn", "layout", "unmarked", "by_person", "rule", "gather", "columns_by_person", "board", "samples", "limits",
+               "unit", "scale", "shape", "hold", "called")
+
+    def remains(self):
+        """The choices in this table, small enough to be kept for the time when somebody goes back to it."""
+        chosen = self.numbers[self.selected].copy()
+        return SimpleNamespace(**{k: getattr(self, k) for k in self.CARRIED}, condition=str(self.condition), known=str(self.known), numbers=chosen, selected=np.ones(len(chosen), bool),
+                               pattern=self.pattern and {"text": self.pattern["text"]}, picture=None)
+
+    def other_things(self, old):
+        """Does this table show other things than *old*? The names tell it, without their numbers: part_01 and part_02 are the same kind, screws and
+        pills are not. Without names, or over the same picture (another step of the same work), it is the same kind."""
+        if self.picture is not None and old.picture is not None and np.array_equal(self.picture, old.picture):
+            return False
+        now, before = (re.sub(r"[\W\d_]+", "", m.called).casefold() for m in (self, old))
+        return bool(now and before and now != before)
+
+    def _look_only(self, old):
+        """Of other things only the way of showing them is kept: a condition for screws says nothing about pills."""
+        self.columns = [k for k in old.columns if k in self._pixels] or self.columns
+        self.show_numbers, self.drawn, self.layout, self.columns_by_person = old.show_numbers, old.drawn, old.layout, old.columns_by_person
+        lost = [name for name, there in (("condition", str(old.condition) or str(old.known)), ("limits", old.limits), ("area", old.pattern), ("selection", old.selected.any()),
+                                         ("order", old.sorting != ("number", False)), ("samples", old.samples)) if there]
+        if lost:
+            self.set_aside = old.called, lost
+
     def _inherit(self, old):
+        self.hold = old.hold
+        if not old.hold and self.other_things(old):
+            self._look_only(old)
+        else:
+            self._take_over(old)
+
+    def _take_over(self, old):
         """New data under the same name: selection by number, columns, sorting, condition and limits stay where they still mean something."""
         self.columns = [k for k in old.columns if k in self._pixels] or self.columns
         if old.sorting[0] in self.keys or old.sorting[0] in ("number", "verdict"):
@@ -402,7 +451,16 @@ class FeatureModel(Picking):
         if (self.unit, self.scale == 1) != (old.unit, old.scale == 1) and (old.condition or old.limits):
             self.dropped.append("the condition and the limits were for %s, the new table is in %s" % (old.unit, self.unit))
             return
+        if old.pattern is not None:
+            try:
+                if old.shape != self.shape:
+                    raise ValueError("the pictures have different sizes")
+                self.set_pattern(old.pattern["text"], show=False)
+                self.columns = [k for k in old.columns if k in self._pixels] or self.columns
+            except ValueError as exc:
+                self.dropped.append("the reference area was removed: %s" % exc)
         try:
+            self.set_known(str(old.known))
             self.where(str(old.condition))
         except ValueError as exc:
             self.dropped.append("the condition was removed: %s" % exc)
@@ -597,10 +655,37 @@ class FeatureModel(Picking):
     def where(self, text=""):
         """Set the condition; an empty text removes it. ``ValueError`` says what is wrong, and the old condition stays."""
         condition = Condition("" if text is None else text, self.names)
+        for key in condition.columns:
+            if key in COLUMNS and key not in self._pixels:
+                raise ValueError(unknown_column(key, self._pixels))
         passing = condition.test(self.value, self.count, self.numbers)
-        self.condition, self.passing = condition, passing
+        self.condition, self.passing = condition, passing & self.in_known
         self.board.follow(condition)
         self._changed(self.only)
+
+    def set_known(self, text=""):
+        """The ranges in which the good samples lie. A region outside of them, or without a value for one of them, is neither good nor bad but unknown; it never
+        meets the condition. An empty text removes this."""
+        known = Condition("" if text is None else text, self.names)
+        for key in known.columns:
+            if key in COLUMNS and key not in self._pixels:
+                raise ValueError(unknown_column(key, self._pixels))
+        self.in_known = known.test(self.value, self.count, self.numbers) if known else np.ones(self.count, bool)
+        self.known = known
+        self.where(str(self.condition))
+
+    @property
+    def unknown(self):
+        """The regions of which nothing is known. One that the person has marked as bad is bad, also where no good sample lies."""
+        return ~self.in_known & ~self.marked_bad()
+
+    def marked_bad(self):
+        return np.isin(self.numbers, [n for n, keep in self.samples.items() if not keep])
+
+    def whole_condition(self):
+        """The condition for use outside of this window: with the ranges of the good samples, so that nothing unknown passes there."""
+        parts = [str(c) for c in (self.known, self.condition) if c]
+        return parts[0] if len(parts) == 1 else " and ".join("(%s)" % p for p in parts)
 
     def held(self):
         """The condition, the limits and the board as they are, for :meth:`put_back`: a drag that is given up must leave no trace."""
@@ -627,6 +712,67 @@ class FeatureModel(Picking):
             except ValueError as why:
                 raise ValueError("%s. As plain words: %s" % (exc, why)) from None
             self.where(found)
+
+    # -- the area that the regions are compared with -------------------------------- #
+    def set_pattern(self, text=None, show=True):
+        """The reference area, in the words of ``fullseye_view_pattern``; nothing or ``off`` removes it, and what the condition said about it."""
+        keys = fullseye_view_pattern.KEYS
+        if text in (None, "", "off", "none"):
+            if self.pattern is not None:
+                rest = self._without_pattern()                   # may refuse: then everything stays
+                self.pattern = None
+                self.where(text_of(*rest))
+                self._pattern_columns()
+            return
+        shapes = fullseye_view_pattern.read(text)
+        mask = fullseye_view_pattern.mask_of(shapes, self.shape, self._layers(), self.numbers)
+        self.pattern = {"shapes": shapes, "text": fullseye_view_pattern.text_of(shapes), "mask": mask}
+        self._pattern_columns(*fullseye_view_pattern.overlap(mask, self._layers(), self._pixels["area"]))
+        if show:
+            self.columns += [k for k in keys if k not in self.columns]
+        self.where(str(self.condition))                          # what it says about the area is asked again
+
+    def _layers(self):
+        return self.index[None] if self.layers is None else self.layers
+
+    def _pattern_columns(self, *values):
+        keys = fullseye_view_pattern.KEYS
+        self.keys = [k for k in self.keys if k not in keys] + (list(keys) if values else [])
+        for i, key in enumerate(keys):
+            self._units.pop(key, None)
+            self._pixels.pop(key, None)
+            if values:
+                self._pixels[key] = values[i]
+        self._hist, self._foot = {}, {}
+        if not values:
+            self.columns = [k for k in self.columns if k not in keys]
+            self.limits = {k: v for k, v in self.limits.items() if k not in keys}
+            self.set_limits(self.limits)
+            if self.sorting[0] in keys:
+                self.sorting = ("number", False)
+            if self.then and self.then[0] in keys:
+                self.then = None
+        self._changed(True)
+
+    def _without_pattern(self):
+        """The condition without the parts about the reference area, as ``(steps, parts)``."""
+        def about(node):
+            return any(k in fullseye_view_pattern.KEYS for k in selectcond.Condition(node).names)
+        steps, parts = self.condition._steps()
+        parts = [p for p in parts if not (p[0] in ("cmp", "in") and about(p))]
+        if any(about(p) for p in (*steps, *parts)):
+            raise ValueError("the condition uses the reference area within \"or\", \"not\" or a step before \"then\": change the condition first")
+        return steps, parts
+
+    def by_pattern(self, way):
+        """Keep what lies over the reference area (``overlap``), completely in it (``inside``) or not over it (``apart``); the rest of the condition
+        stays."""
+        if way not in fullseye_view_pattern.WAYS:
+            raise ValueError("a reference area takes overlap, inside or apart, not %r" % (way,))
+        if self.pattern is None:
+            raise ValueError(unknown_column("pattern_overlap", ()))
+        steps, parts = self._without_pattern()
+        self.where(text_of(steps, [*parts, fullseye_view_pattern.WAYS[way]]))
 
     def set_range(self, key, low=None, high=None):
         """The part of the condition for one column, as dragged in its histogram; without numbers it is removed. For a direction low > high is the
@@ -785,7 +931,7 @@ class FeatureModel(Picking):
         self.wanted_view = text, at
 
     # -- one line of text ----------------------------------------------------------------- #
-    COMMANDS = ("where", "names", "range", "limits", "select", "sort", "columns", "only", "gather", "rule", "numbers", "regions", "look", "zoom", "layout")
+    COMMANDS = ("where", "pattern", "names", "range", "limits", "select", "sort", "columns", "only", "gather", "hold", "known", "rule", "numbers", "regions", "look", "zoom", "layout")
 
     def run(self, text):
         """Do what one line says (see the top of this module) and answer with one sentence."""
@@ -795,6 +941,21 @@ class FeatureModel(Picking):
             self.said(rest)
         elif verb == "names":
             return names_table(self).strip()
+        elif verb == "pattern":
+            area, _, way = rest.rpartition(" ")
+            if way in fullseye_view_pattern.WAYS:
+                before = self.pattern["text"] if self.pattern else None, list(self.columns)
+                if area:
+                    self.set_pattern(area)
+                try:
+                    self.by_pattern(way)
+                except ValueError:
+                    if area:
+                        self.set_pattern(before[0])
+                        self.columns = before[1]
+                    raise
+            else:
+                self.set_pattern(rest)
         elif verb == "range":
             words = re.split(r"[\s,]+|\.\.", rest)
             if not words[0] or len(words) > 3:
@@ -816,6 +977,11 @@ class FeatureModel(Picking):
         elif verb == "gather":
             self.gather = _switch(rest)
             self._changed(True)
+        elif verb == "known":
+            self.set_known("" if rest.casefold() in ("off", "none") else rest)
+        elif verb == "hold":
+            self.hold = _switch(rest)
+            self._changed(False)
         elif verb == "rule":
             if rest.casefold() not in RULES:
                 raise ValueError("rule is inside (whole regions) or touch, not %r" % rest)
@@ -875,7 +1041,7 @@ class FeatureModel(Picking):
         return {"size": [width, height], "room": [width + max(width, round(1.2 * height)), height], "type": "%d regions" % self.count, "note": self.sentence(), "counts": counts,
                 "columns": list(self.columns), "units": {k: self.unit_of(k) for k in self.columns if self.unit_of(k)},
                 "sort": self.sort_text(), "numbers": self.show_numbers, "regions": self.drawn,
-                **({"where": str(self.condition)} if self.condition else {}), **({"limits": self.limits_text()} if self.limits else {}),
+                **({"where": self.whole_condition()} if self.condition or self.known else {}), **({"limits": self.limits_text()} if self.limits else {}),
                 "repeat": self.repeat()}
 
     def without_value(self):
@@ -893,6 +1059,9 @@ class FeatureModel(Picking):
         if self.condition:
             parts.append("%d of %d meet %s" % (counts["passing"], self.count, self.condition))
             parts += ["%d have no %s" % (n, k) for k, n in self.without_value()]
+        if self.pattern is not None:
+            words = self.pattern["text"]
+            parts.append("reference area: %s (%d pixels)" % (words if len(words) <= 80 else words[:77] + "...", self.pattern["mask"].sum()))
         if self.limits:
             parts.append("%d pass and %d fail the limits %s" % (self.count - counts["failed_limits"], counts["failed_limits"], self.limits_text()))
         facts = self.statistics(first)
@@ -933,8 +1102,10 @@ class FeatureModel(Picking):
             options["image"] = "PICTURE"
         if self.unit != "px" or self.scale != 1:
             options.update(scale=self.scale, unit=self.unit)
+        if self.pattern is not None:
+            options["pattern"] = self.pattern["text"]
         if self.condition:
-            options["where"] = str(self.condition)
+            options["where"] = self.whole_condition()
         if self.limits:
             options["limits"] = self.limits_text()
         if form == "python":
@@ -1003,7 +1174,7 @@ class FeatureModel(Picking):
         columns = self._keys(columns) if columns is not None else self.columns
         chosen = self._chosen(rows)
         facts = {"kind": KIND, "picture": [self.shape[1], self.shape[0]], "scale": self.scale, "unit": self.unit, "counts": self.counts(),
-                 "where": str(self.condition), "limits": {k: [None if math.isinf(v) else v for v in pair] for k, pair in self.limits.items()},
+                 "where": self.whole_condition(), "limits": {k: [None if math.isinf(v) else v for v in pair] for k, pair in self.limits.items()},
                  "units": {k: self.unit_of(k) for k in columns}, "statistics": {k: self.statistics(k) for k in columns},
                  "regions": [self.row(i, columns) for some in self._parts(chosen) for i in some.tolist()]}
         return json.dumps(facts, ensure_ascii=False, allow_nan=False)
@@ -1049,9 +1220,11 @@ class FeatureModel(Picking):
             base = np.where((state == 2)[:, :, None], base // 4 + 130, base).astype(np.uint8)
             if self.layers is not None:                          # where regions overlap the colour is stronger
                 inside = state == 1
-                base[inside] = (base[inside] * 0.8 + np.array(STATE_COLOURS[1]) * 0.2).astype(np.uint8)
-            for code, colour in enumerate(STATE_COLOURS):
+                base[inside] = (base[inside] * 0.8 + np.array(self.mark) * 0.2).astype(np.uint8)
+            for code, colour in enumerate((STATE_COLOURS[0], self.mark, *STATE_COLOURS[2:])):
                 base[edge & (state == code) & (index > 0)] = colour
+            if self.unknown.any() and self.drawn != "off":
+                base[edge & np.concatenate([[False], self.unknown])[index]] = UNKNOWN_COLOUR
             marks.append(edge & chosen[index])
         for mark in marks:                                       # last: a selected region is seen whole, also below others
             base[mark] = SELECTED_COLOUR
@@ -1059,9 +1232,10 @@ class FeatureModel(Picking):
         if self.count and (self.show_numbers != "off" or selected.any()):
             pen, size = ImageDraw.Draw(picture), max(12, min(base.shape[:2]) // 60)
             font = ImageFont.load_default(size)
+            unknown = self.unknown
             for i in np.argsort(-self._pixels["area"], kind="stable")[:2000].tolist():
                 x, y, wide, high = (v * times for v in self.box(i))
-                text = str(self.numbers[i])
+                text = str(self.numbers[i]) + "?" * int(unknown[i])
                 if (self.show_numbers != "off" or selected[i]) and pen.textlength(text, font) < wide and size < high:
                     pen.text(((self._pixels["x"][i] + 0.5) * times, (self._pixels["y"][i] + 0.5) * times), text, "white" if self.passing[i] else "#d0d0d0",
                              font, "mm", stroke_width=2, stroke_fill="black")
@@ -1072,6 +1246,13 @@ class FeatureModel(Picking):
     def seen_selection(self):
         """The selected regions, as far as they are marked in the picture."""
         return np.zeros(self.count, bool) if self.unmarked else self.selected
+
+    @property
+    def mark(self):
+        """The colour of the outlines: the usual blue, or in a colour picture the one that is found least in it, so that it is not lost there."""
+        if "mark" not in self._hist:
+            self._hist["mark"] = mark_for(self.picture)
+        return self._hist["mark"]
 
     def states(self):
         """One code per region: 1 meets the condition, 2 does not (pale), 3 meets it but lies outside of the limits."""
@@ -1085,6 +1266,32 @@ class FeatureModel(Picking):
         return eight_bit(self.picture, {k: v for k, v in self.meta.items() if k != "labels"})
 
 
+#: Colours for outlines. Magenta is what is selected, red what lies outside of the limits, orange what is unknown.
+MARKS = ((86, 182, 232), (255, 214, 10), (60, 235, 90))
+
+
+def _lab(rgb):
+    v = np.asarray(rgb, float) / 255
+    v = np.where(v <= 0.04045, v / 12.92, ((v + 0.055) / 1.055) ** 2.4)
+    x = v @ np.array([[0.4124, 0.2126, 0.0193], [0.3576, 0.7152, 0.1192], [0.1805, 0.0722, 0.9505]]) / np.array([0.9505, 1.0, 1.089])
+    f = np.where(x > 0.008856, np.cbrt(x), 7.787 * x + 16 / 116)
+    return np.stack([116 * f[..., 1] - 16, 500 * (f[..., 0] - f[..., 1]), 200 * (f[..., 1] - f[..., 2])], -1)
+
+
+def mark_for(picture):
+    """The colour of ``MARKS`` that the fewest pixels come near to (CIELAB); the blue stays unless another one is clearly better."""
+    if picture is None or picture.ndim != 3 or picture.shape[2] < 3 or not picture.size:
+        return MARKS[0]
+    step = max(1, int(math.sqrt(picture.shape[0] * picture.shape[1] / 20000)))
+    part = picture[::step, ::step, :3].reshape(-1, 3)
+    top = float(np.iinfo(part.dtype).max) if part.dtype.kind in "ui" else 1.0
+    seen = _lab(np.clip(np.nan_to_num(part.astype(float) / top), 0, 1) * 255)
+    near = [float(np.mean(np.clip(1 - np.linalg.norm(seen - _lab(c), axis=1) / 60, 0, 1))) for c in MARKS]
+    best = int(np.argmin(near))
+    return MARKS[best] if near[best] < near[0] - 0.02 else MARKS[0]
+
+
+UNKNOWN_COLOUR = (255, 140, 0)                                   # neither good nor bad: with a question mark at its number
 STATE_COLOURS = ((0, 0, 0), (86, 182, 232), (150, 150, 150), (240, 100, 106))       # background, passes, pale, outside of the limits
 SELECTED_COLOUR = (224, 64, 251)
 

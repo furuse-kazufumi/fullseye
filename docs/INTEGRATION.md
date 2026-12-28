@@ -139,7 +139,7 @@ plain C ABI there are no per-language bindings to maintain: Python (`ctypes`,
 toolchains were actually run (clang, gcc/MinGW, MSVC, .NET SDK 9, LuaJIT 2.1, CPython 3.11
 as of 2026-09-15) rather than which ones exist.
 
-What this is **not**: it is not the Python library (3,938 operators in the machine-readable
+What this is **not**: it is not the Python library (3,965 operators in the machine-readable
 index) in another language. Its
 purpose is to be a *second implementation* of a small contract, so that a differential
 fuzzer and a header-including C caller can find specification bugs the Python tests cannot
@@ -153,7 +153,7 @@ language wins, and the losses were SIMD losses; see `CHANGELOG.md` 0.1.11.
 **Every operator of the 2-D registry (947 single-input operators; the 964 2-D operators of the
 index minus the 17 n-ary ones; those whose backend is installed) is reachable through
 `fs_apply`; the five contract operators also have a native route. Look at `route`.** The typed
-ledgers (2,974 operators whose inputs are point clouds, signals, tables …) and the n-ary
+ledgers (3,001 operators whose inputs are point clouds, signals, tables …) and the n-ary
 operators cannot be carried by one image / region handle and are refused with a status code and
 a reason — a later stage, not a silent gap. `fs_apply(op, inputs, n_in, params_json, route_pref, outputs,
 out_cap, n_out, info)` names the operator as a string and takes its parameters as a JSON
@@ -217,3 +217,79 @@ Fullseye is classical (numpy/scipy, no learned detectors/segmenters/priors). It
 covers geometry, filtering, measurement, classical stereo/point-cloud/pose/terrain/
 odometry/occupancy — not learned recognition. Consumers needing learned models pair
 Fullseye with their own model; Fullseye supplies the measurement/geometry substrate.
+
+## Working with other tools
+
+Fullseye meets other tools in data only: a file or a message whose form is public. Inside there is one form for each kind of thing; every
+format is read into it and written from it.
+
+| you have or need | call | what it takes care of |
+|---|---|---|
+| a picture of OpenCV, Pillow, PyTorch, a camera | `picture_from`, `picture_to` | order of colours, value of white, axis of the colours |
+| a table in Excel, Power BI, pandas, CSV | `table_save`, `table_open`, `table_frame`, `table_from_frame` | units, types, gaps and the reasons for them; zeros in front of a serial number |
+| regions for COCO, YOLO, CVAT | `annotation_make`, `annotations_write`, `annotations_read`, `annotation_labels` | holes, pieces, overlaps, numbers of classes |
+| a ROS 2 robot | `ros_message`, `ros_value`, `ros_text`, `ros_from_text` | metres, radians, x y z w, frame, time |
+| a point cloud, a mesh, a volume | `cloud_read`, `cloud_write`, `mesh_read_*`, `mesh_write_*`, `nifti_*`, `ome_tiff_*` | see `docs/FILE_FORMATS.md` |
+| the result of an inspection for a factory system | `result_make`, `result_read`, `result_table` | OK / NG / unknown, units, limits, reasons, versions |
+| MQTT, OPC UA | `ResultSender` | keeps results until they are confirmed; this PC only unless you say otherwise |
+| a PLC, a camera | `fullseye_comm`, `acquire` | see `docs/CONNECTIVITY.md` |
+
+Where the promises differ, and a result would be wrong without any message:
+
+| | Fullseye | elsewhere |
+|---|---|---|
+| values of a picture | 0..1, float64 | 0..255 (OpenCV, Pillow); 0..4095 in 16 bits (12-bit cameras) |
+| colours | red, green, blue | blue, green, red (OpenCV) |
+| axes of a picture | rows, columns, colours | colours, rows, columns (PyTorch, ONNX) |
+| a place | (row, column) in tables | (x, y) in OpenCV, COCO, YOLO, CVAT |
+| the first pixel | its centre is 0; an outline of `annotations_write` runs along the edges | its corner is 0 in outlines of COCO, YOLO, CVAT; the centre is 0.5 there |
+| angles in a picture | counter-clockwise on the screen | clockwise (OpenCV, as y goes down) |
+| lengths | the unit that you gave, usually mm | metres (ROS, glTF, VRM) |
+| turns | matrix; four numbers as w, x, y, z | x, y, z, w (ROS, glTF, SciPy, VMC); w, x, y, z (MuJoCo, Blender) |
+
+### The result of an inspection
+
+`result_make` gives one JSON form for one part; `result_schema()` describes it for other languages. Runnable: `examples/inspection_result_to_factory.py`.
+`unknown` is never a good part: treat every verdict but `OK` as not good.
+
+How it lies next to two published models (it is not a file of either; the names are given so that a program can translate):
+
+| Fullseye | QIF 3 (ISO 23952) | OPC UA for Machine Vision (OPC 40100-1, VDMA 40100) |
+|---|---|---|
+| item verdict `OK` / `NG` / `unknown` | `CharacteristicStatusEnum`: `PASS` / `FAIL` / `INDETERMINATE`, or `NOT_ANALYZED` when nothing was measured | inside `resultContent`, which the standard leaves open |
+| the inspection ran / was refused | - | `resultState`: 1 Completed / 4 Failed. `NG` is a completed inspection |
+| `id` | - | `resultId` |
+| `part.number` / `serial` | - | `productId` / `partId` |
+| `pipeline.name` and `version` | - | `internalRecipeId` |
+| `pipeline.settings_sha256` | - | `internalConfigurationId` |
+| `time.finished` | - | `creationTime` |
+| `items`, `images`, `lot`, `reasons`, `device` | - | no field of its own; `resultContent` |
+
+A `-` means that the place in QIF was not looked up, not that there is none.
+
+### Sending results
+
+```python
+with fullseye.ResultSender("mqtt://127.0.0.1:1883/line1/results", outbox="outbox") as line:
+    line.send(result)              # comes back at once
+    if line.status()["pending"] > 100:
+        ...                        # the line has been down for a while: tell somebody
+```
+
+- Another PC: `allow_remote=True` with `mqtts://` (`ca_file=` for a certificate of your own), or OPC UA with `cert_file=`, `key_file=`, `ca_file=`.
+- A proxy from the environment (`mqtt_proxy`, `http_proxy`, ...) is not used: the connection goes to the address that you gave.
+- Read `username=` and `password=` from where your company keeps them, not from the program text.
+- Results arrive in the order of `send`, by a running number, never by the clock. Each has `delivery`: `sequence`, `stored`, `sent`, `newer` (later results
+  that were already waiting) and `quality`: `latest` or `old`.
+- **While the line is down, a variable of OPC UA keeps the result of an earlier part, also an `OK`.** Nothing on the sending side can change that. Use a result
+  for a part only when `part.serial` is that of the part (without serial numbers: when `sequence` is not the one of the part before) and `quality` is `latest`.
+  When that does not come in time, there is no verdict: treat the part as not good.
+- A result can arrive twice; compare the `id`. A gap in `sequence` is a result that was lost or set aside.
+- A stored file that is damaged, or that the other side does not take while it takes the next one, is set aside as `bad_...` in the folder. It is not counted as
+  sent; `status()["set_aside"]` and the log say so. Look at it: it may be an `NG`.
+- Do not copy stored results from one folder into another: their numbers do not fit, and they are set aside (never deleted). To send what another PC has
+  left, open a `ResultSender` with that whole folder.
+- One folder, one sender at a time; a second one is refused. A method of OPC UA counts as done when the call succeeds, whatever it returns.
+- `signal_verdict(io, result["verdict"])` with `unknown` sets all lines low and raises `ValueError`. All lines low is not a good part.
+- Give serial and order numbers as text: many programs keep only about 16 digits of a number in JSON.
+- Do not steer a machine with these messages. Use the signals of `signal_verdict`, and the safety circuits of the machine.

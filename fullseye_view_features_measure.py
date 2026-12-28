@@ -63,6 +63,8 @@ COLUMNS = {c.key: c for c in (
     _c("rect_y", "position", 1, "realrun.hull.smallest_rectangle2", "centre of the smallest rotated box, down"),
     _c("rect_angle_deg", "position", 0, "realrun.hull.smallest_rectangle2", "long side of the smallest rotated box, counter-clockwise from the x axis", "°", least=3),
     _c("border", "position", 0, "blob2d.blob_features", "1 when the region touches the border of the picture: it may be cut", whole=True),
+    _c("pattern_overlap", "pattern", 2, "objtable.object_table", "number of its pixels in the reference area", whole=True),
+    _c("pattern_overlap_share", "pattern", 0, "objtable.object_table", "that number / area: 1 = it lies completely in the reference area"),
     _c("mean", "grey", 0, "image_gray.gray_features", "mean grey value", "grey"),
     _c("min", "grey", 0, "image_gray.gray_features", "smallest grey value", "grey"),
     _c("max", "grey", 0, "image_gray.gray_features", "largest grey value", "grey"),
@@ -551,7 +553,7 @@ def measure(index, count, picture=None, joined=False, runs=None, taken=None):
     """
     runs = runs or Runs(*encode(index), index.shape, count)
     if not count:
-        keys = [k for k, c in COLUMNS.items() if c.group != "grey" or picture is not None and (k not in COLOUR or picture.ndim == 3)]
+        keys = [k for k, c in COLUMNS.items() if c.group != "pattern" and c.group != "grey" or c.group == "grey" and picture is not None and (k not in COLOUR or picture.ndim == 3)]
         return {k: np.zeros(0) for k in keys}
     out = _shape(index, runs, joined)
     if picture is not None:

@@ -16,6 +16,7 @@
 <p>h : float</p>
 <p>Aufraghöhe. Gleiche Einheit wie <code style="color:#22d3bf">distance</code>; <b>muss größer als 0 sein</b>.</p>
 <p>Größere Werte ergeben weniger Saaten (= weniger Übersegmentierung, mehr Untersegmentierung).</p>
+<p>Ein einzeln stehendes Stück behält eine Saat, auch wenn sein höchster Punkt <code style="color:#22d3bf">h</code> nicht erreicht (damit kleine Objekte beim Zählen nicht verloren gehen).</p>
 <p>connectivity : {4, 8}</p>
 <p>Wie die Maxima verbunden werden.</p>
 <h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
