@@ -26,10 +26,11 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   a saved `.insets.json` are checked, too.
 - A video file that an AI opens with `fullseye_show` must begin like a file that holds the pictures itself: MP4, MOV, AVI, MKV, WebM, MPEG, WMV, FLV,
   Ogg or Motion JPEG. A file that only lists other files (playlists and similar) is refused, whatever its ending. FFmpeg opened the files named in some
-  of these lists without the check of the open folders. A video whose beginning is damaged, or a transport stream cut in the middle of a packet, is
-  refused there, too. `fullseye.show` and the command line open all of them as before.
+  of these lists without the check of the open folders. `fullseye.show` and the command line open all of them as before.
 - Inside of the MCP server, folders, patterns and saved sequences of pictures are read only through that check, and the protection holds when several
   servers in one process start and end in any order.
+- Changed default in the MCP server only: a video whose beginning is damaged, a multipart `.mjpeg`, and Y4M, NUT, MXF or raw DV under another ending
+  are refused.
 - A window that shows a video whose frame times are unknown, such as many `.mpg` files, can jump to any frame it lists; it stopped with an error before.
 - MCP answers carry a runnable example for `mesh_cut_by_plane` and `mesh_unfold_raster`.
 - A GLB to load as a mesh must be self-contained. Files kept by a cloud drive can be read, an open folder may be written the way you

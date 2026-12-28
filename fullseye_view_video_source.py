@@ -78,6 +78,7 @@ _MARKS = (b"\x1a\x45\xdf\xa3",                                  # Matroska, WebM
           b"\x30\x26\xb2\x75\x8e\x66\xcf\x11", b"FLV\x01", b"OggS\x00",                # WMV, Flash, Ogg
           b"\x00\x00\x01", b"\x00\x00\x00\x01",                # MPEG program and elementary streams, H.264, H.265
           b"\xff\xd8\xff", b"\x89PNG\r\n\x1a\n", b"GIF8")      # Motion JPEG, pictures
+_TEXT = bytes(range(32, 127)) + b"\t\r\n"
 
 
 def _holds_video(head, size):
@@ -93,17 +94,37 @@ def _holds_video(head, size):
         return head[8:12] in (b"AVI ", b"AVIX", b"AVI\x19", b"AMV ", b"CDXA")
     if head.startswith(_MARKS):
         return True
-    for step, first in ((188, 0), (192, 4), (204, 0)):           # MPEG transport stream: a mark at the start of every packet
+    rest = head.lstrip(b"\x00")
+    if len(head) - len(rest) >= 2 and rest[:2] in (b"\x01\xba", b"\x01\xb3"):         # MPEG behind a filling of zeros
+        return True
+    return _in_packets(head, size)
+
+
+def _binary(part):
+    return any(b < 32 and b not in b"\t\r\n" for b in part)      # text, XML too, has none of these
+
+
+def _in_packets(head, size):
+    """An MPEG transport stream: the mark 0x47 at the start of every packet. A recording may begin in the middle of a packet."""
+    for step, first in ((188, 0), (192, 4), (204, 0)):
         marks = head[first:first + 12 * step:step]
         if len(marks) >= min(3, max(1, size // step)) and not marks.strip(b"G"):
-            return any(b < 32 and b not in b"\t\r\n" for b in head[:4 * step])                 # text has none of these
+            return _binary(head[:4 * step])
+    if not head[:7].translate(None, _TEXT) or head[:4] == b"MLVI":        # the rest of a packet stands first: no word may, as every list has one there
+        return False
+    for step in (188, 192, 204):
+        for first in range(min(step, len(head))):
+            marks, kinds = head[first:first + 64 * step:step], head[first + 3:first + 64 * step:step]
+            if head[first] == 71 and len(marks) >= 5 and not marks.strip(b"G") and all(k & 0x30 for k in kinds):
+                return _binary(head[first:first + 4 * step])
     return False
 
 
-def _film(path):
-    """The path that a video reader may open. Inside of the MCP server the file must hold the pictures itself: FFmpeg tells the format from the
-    content, so that a list of other files opens them, whatever its own name is. For a person everything is as it was."""
-    if not _guarded():
+def _film(path, strict=False):
+    """The path that a video reader may open. For the MCP server the file must hold the pictures itself: FFmpeg tells the format from the content,
+    so that a list of other files opens them, whatever its own name is. *strict*: the server has sent the film to this process, which holds the
+    windows. For a person everything is as it was."""
+    if not (strict or _guarded()):
         return path
     path = _name_to_read(path)
     with open(path, "rb") as file:
@@ -262,10 +283,10 @@ def _from_stamps(stamps, key, lengths=None):
     return {"times": times, "keys": np.flatnonzero(np.asarray(key, bool)[order]), "turn": 0, "duration": float(times[-1]) + length}
 
 
-def packet_index(path, cancelled=_never):
+def packet_index(path, cancelled=_never, strict=False):
     """As :func:`mp4_index` for every other container: OpenCV hands out the packets with their times, nothing is decoded."""
     cv2 = _cv2()
-    film = cv2.VideoCapture(_film(path), cv2.CAP_FFMPEG)
+    film = cv2.VideoCapture(_film(path, strict), cv2.CAP_FFMPEG)
     try:
         if not film.isOpened() or not film.set(cv2.CAP_PROP_FORMAT, -1):
             return None
@@ -321,8 +342,8 @@ class CvReader(Reader):
 
     name = "OpenCV"
 
-    def __init__(self, path, index=True, cancelled=_never):
-        self.cv2, self.path = _cv2(), path
+    def __init__(self, path, index=True, cancelled=_never, strict=False):
+        self.cv2, self.path, self.strict = _cv2(), path, strict
         self._open()
         cv2, film = self.cv2, self.film
         flag = getattr(cv2, "CAP_PROP_ORIENTATION_META", None)
@@ -333,7 +354,7 @@ class CvReader(Reader):
         found = mp4_index(path) if path.lower().endswith(BOXED) else None
         self.exact = found is not None
         if found is None and index:
-            found = packet_index(path, cancelled)
+            found = packet_index(path, cancelled, strict)
             self.exact = found is not None
         if found:
             self._timing(found["times"], found["duration"])
@@ -348,8 +369,8 @@ class CvReader(Reader):
 
     def _open(self):
         cv2 = self.cv2
-        self.film = cv2.VideoCapture(_film(self.path), cv2.CAP_FFMPEG)
-        if not self.film.isOpened() and not _guarded():          # the other readers of OpenCV also look for files with similar names
+        self.film = cv2.VideoCapture(_film(self.path, self.strict), cv2.CAP_FFMPEG)
+        if not self.film.isOpened() and not (self.strict or _guarded()):  # the other readers of OpenCV also look for files with similar names
             self.film = cv2.VideoCapture(self.path)
         if not self.film.isOpened():
             raise ValueError("%s cannot be read as a video: OpenCV %s does not know its format, or the file is damaged" % (self.path, cv2.__version__))
@@ -444,8 +465,8 @@ class FfmpegReader(Reader):
 
     name = "ffmpeg"
 
-    def __init__(self, path, index=True, cancelled=_never):
-        path = _film(path)
+    def __init__(self, path, index=True, cancelled=_never, strict=False):
+        path, self.strict = _film(path, strict), strict
         self.path, self.program, self.pipe, self.at, self.last = path, ffmpeg_program(), None, -1, None
         head = self._run("-i", path, "-map", "0:v:0", "-frames:v", "1", "-f", "image2pipe", "-c:v", "ppm", "-")
         size = re.match(rb"P6\s+(\d+)\s+(\d+)\s+255\s", head)    # upright: ffmpeg turns the pictures by itself
@@ -486,7 +507,7 @@ class FfmpegReader(Reader):
             self.close()
             before = self.times[n] - self.times[n - 1] if n else 0.0
             jump = ["-ss", "%.6f" % (self.lead + self.times[n] - before / 2)] if n else []
-            self.pipe = subprocess.Popen([self.program, "-v", "error", "-nostdin", *jump, "-i", self.path, "-map", "0:v:0", "-fps_mode", "passthrough",
+            self.pipe = subprocess.Popen([self.program, "-v", "error", "-nostdin", *jump, "-i", _film(self.path, self.strict), "-map", "0:v:0", "-fps_mode", "passthrough",
                                           "-f", "rawvideo", "-pix_fmt", "rgb24", "-"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                          stderr=subprocess.DEVNULL, bufsize=0, **_quiet())
             self.at = n - 1
@@ -715,7 +736,7 @@ def is_pattern(path):
 
 def open_source(source, index=True, cancelled=_never):
     """The reader for ``{"sort": "video" | "moving" | "files" | "npy", "path" or "paths", "rate", "times"}``. *index* false: only what the first
-    picture needs (quick); true: exact times of all frames."""
+    picture needs (quick); true: exact times of all frames. ``"strict"`` in it: it comes from the MCP server, see :func:`_film`."""
     sort, rate = source["sort"], source.get("rate")
     if sort == "files":
         return FilesReader([_name_to_read(p) for p in source["paths"]], rate, source.get("times"))
@@ -728,7 +749,7 @@ def open_source(source, index=True, cancelled=_never):
     name, why = missing()
     if name is None:
         raise ValueError(why)
-    return (CvReader if name == "opencv" else FfmpegReader)(_name_to_read(source["path"]), index, cancelled)
+    return (CvReader if name == "opencv" else FfmpegReader)(_name_to_read(source["path"]), index, cancelled, bool(source.get("strict")))
 
 
 # --------------------------------------------------------------------------- #
