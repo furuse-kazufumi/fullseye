@@ -751,6 +751,7 @@ def serve(endpoint):
             self.keepers = Keepers()
             self.what = ""
             self.by_call = False                                 # closed by a call, not by the person
+            self.alone = 0.0                                     # since when it is
             self.outlived = False                                # its conversation has ended while it was pinned: only the person closes it
             self.pin = self.switch("Pin: it stays here until you close it", "pin", "Pin")
             self.pin.toggled.connect(lambda _on: self.sign())
@@ -2975,10 +2976,11 @@ def serve(endpoint):
             self.answer_waiting()
             for key, conversation in list(self.conversations.items()):
                 for window in list(conversation.windows.values()):
-                    if not window.keepers.left() and not window.outlived:
-                        if window.pinned():                      # it stays, also when the person takes the pin out later
-                            window.outlived = True
-                            continue
+                    if not window.keepers.left():
+                        if window.pinned() and not window.outlived:                             # it stays, also when the person takes the pin out later
+                            window.outlived, window.alone = True, time.monotonic()
+                        if window.outlived and not (offscreen and time.monotonic() - window.alone > IDLE_SECONDS):
+                            continue                             # without a screen nobody can ever close it: it ends some time after its conversation
                         window.by_call = True
                         window.close()
                 if conversation.lost and time.monotonic() - self.started < GRACE_SECONDS:

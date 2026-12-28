@@ -72,6 +72,10 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   person ticks their box, which every opening clears; the picture itself never does. Opening the dialog sends and
   copies nothing, and the text that is shown is the text that is handed over.
 - **Shift or Ctrl held down over a picture says what a drag does now**, with the shape of the mouse and a short word.
+### Fixed: a viewer that nobody could close
+
+- **Without a screen a pinned window kept its process running for ever** after the program that had opened it was gone: there is nobody who could close it. It now ends an hour after its
+  conversation. On a desktop a pinned window stays until the person closes it, as before.
 
 ### Fixed: the word for the view from above
 

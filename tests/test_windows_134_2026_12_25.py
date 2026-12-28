@@ -14,14 +14,18 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
+import signal
 import subprocess
 import sys
+import time
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
 import fullseye_view as view
+import fullseye_view_owner as owners
 import fullseye_view_place as places
 import fullseye_view_service as service
 import fullseye_view_source as source
@@ -34,6 +38,7 @@ _VIEWER = """if 1:
     import fullseye_view_service as service
     from PySide6 import QtCore, QtGui, QtTest, QtWidgets
     service.STAY_SECONDS = 4                                     # a slow PC: it must not end before the first window comes
+    owner = json.loads(os.environ["FULLSEYE_TEST_OWNER"])
     note = os.path.join(tempfile.gettempdir(), "person.")
     run = QtWidgets.QApplication.exec
     def text(path):
@@ -66,6 +71,9 @@ _VIEWER = """if 1:
         timer = QtCore.QTimer(interval=20)
         timer.timeout.connect(look)
         timer.start()
+        watch = QtCore.QTimer(interval=1000)                     # a test run that was killed leaves nothing behind, also no pinned window
+        watch.timeout.connect(lambda: service.owners.alive(owner) or os._exit(1))
+        watch.start()
         return run()
     QtWidgets.QApplication.exec = main_loop
     sys.exit(service.main())"""
@@ -76,7 +84,8 @@ class Person(Desk):
 
     def __init__(self):
         super().__init__()
-        self.viewer = subprocess.Popen([sys.executable, "-c", _VIEWER, view.endpoint()], env=view._environment(),
+        self.viewer = subprocess.Popen([sys.executable, "-c", _VIEWER, view.endpoint()],
+                                       env={**view._environment(), "FULLSEYE_TEST_OWNER": json.dumps(owners.myself())},
                                        stderr=subprocess.DEVNULL, **_FLAGS)
         assert wait_until(self.runs, 60)
 
@@ -635,3 +644,49 @@ def test_without_a_screen_no_window_is_promised(monkeypatch):
     course.add(picture(), "input")
     course.add(3.0, "blob_count")
     assert "gives a number, no picture" in str(course.done())
+
+
+# --------------------------------------------------------------------------- #
+# what is left behind (2026-12-28: viewers of killed test runs were found three days later)
+# --------------------------------------------------------------------------- #
+def test_a_pinned_window_without_a_screen_does_not_stay_for_ever(person):
+    """On a desktop it stays until the person closes it. Without a screen nobody can: it ends some time after its conversation."""
+    view.show(picture(), place=(0, 0, 420, 380))
+    person.does("click(1, 'pin')")
+    person.end(person.owners[-1])                                # the conversation is over
+    assert wait_until(lambda: person.does("windows[1].outlived") is True)
+    time.sleep(service.STAY_SECONDS + 2)
+    assert person.does("[windows[1].isVisible(), windows[1].outlived]") == [True, True]
+    person.does("setattr(windows[1], 'alone', time.monotonic() - service.IDLE_SECONDS + 60)")
+    time.sleep(2)
+    assert person.does("windows[1].isVisible()") is True
+    person.does("setattr(windows[1], 'alone', time.monotonic() - service.IDLE_SECONDS - 1)")
+    assert wait_until(lambda: view._connect(False) is None and person.viewer.poll() is not None)
+
+
+@pytest.mark.parametrize("pinned", [False, True])
+def test_a_killed_run_leaves_no_viewer(tmp_path, pinned):
+    """A test run that is killed cannot tidy up: its viewer ends by itself."""
+    pytest.importorskip("PySide6.QtWidgets")
+    ready = tmp_path / "ready"
+    code = """if 1:
+        import os, sys, time
+        sys.path.insert(0, %r)
+        import test_windows_134_2026_12_25 as tests
+        person = tests.Person()
+        tests.view.show(tests.picture(), "a")
+        if %r:
+            person.does("click(1, 'pin')")
+        viewer = person.does("service.owners.myself()")
+        with open(%r, "w") as file:
+            tests.json.dump([os.getpid(), viewer, person.folder], file)
+        os.replace(%r, %r)
+        time.sleep(300)""" % (os.path.dirname(os.path.abspath(__file__)), pinned, str(ready) + ".new", str(ready) + ".new", str(ready))
+    run = subprocess.Popen([sys.executable, "-c", code], **_FLAGS)
+    assert wait_until(ready.exists, 90) and run.poll() is None
+    pid, viewer, folder = json.loads(ready.read_text())
+    assert owners.alive(viewer)
+    os.kill(pid, signal.SIGTERM if os.name == "nt" else signal.SIGKILL)
+    run.wait(20)
+    assert wait_until(lambda: not owners.alive(viewer), 40)
+    shutil.rmtree(folder, ignore_errors=True)
