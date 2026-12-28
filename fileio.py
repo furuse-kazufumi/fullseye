@@ -385,14 +385,15 @@ def _file_bytes(data, op: str, *, ascii_only=False) -> bytes:
 def _mesh_arrays(value, op: str):
     if not isinstance(value, (tuple, list)) or len(value) != 2:
         raise ValueError(f"{op}: mesh must be a (vertices, faces) pair")
-    vertices, faces = _mesh._finish_mesh(value[0], value[1], op)
+    vertices, faces = _nonempty_mesh(_mesh._finish_mesh(value[0], value[1], op), op)
+    _mesh._check_triangle_area(vertices, faces, op)
+    return vertices, faces
+
+
+def _nonempty_mesh(value, op: str):
+    vertices, faces = value
     if vertices.shape[0] == 0 or faces.shape[0] == 0:
         raise ValueError(f"{op}: mesh must contain vertices and triangular faces")
-    tri = vertices[faces]
-    area2 = np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1)
-    bad = np.flatnonzero(area2 == 0)
-    if bad.size:
-        raise ValueError(f"{op}: degenerate face at index {int(bad[0])}")
     return vertices, faces
 
 
@@ -563,7 +564,8 @@ def mesh_read_ply(data):
     """
     op = "mesh_read_ply"
     raw = _file_bytes(data, op)
-    _fmt, elements, _offset = _mesh._ply_header(raw, op)
+    header = _mesh._ply_header(raw, op)
+    _, elements, _ = header
     unknown_elements = [el["name"] for el in elements if el["name"] not in {"vertex", "face"}]
     if unknown_elements:
         raise ValueError(f"{op}: unknown PLY element {unknown_elements[0]!r}")
@@ -575,7 +577,7 @@ def mesh_read_ply(data):
                 raise ValueError(f"{op}: unknown face property {prop['name']!r}")
             if el["name"] == "face" and any(_mesh._PLY_TYPES[prop[key]][0] not in "iu" for key in ("count_type", "type")):
                 raise ValueError(f"{op}: PLY face list lengths and indices require integer types")
-    parsed = _mesh._ply_data(raw, op)
+    parsed = _mesh._ply_data(raw, op, header=header, view_xyz=True)
     if "vertex" not in parsed:
         raise ValueError(f"{op}: PLY has no 'vertex' element")
     vertex = parsed["vertex"]
@@ -617,8 +619,11 @@ def mesh_read_ply(data):
         if not lists:
             raise ValueError(f"{op}: the PLY header declares {face['count']} faces without a vertex_indices list property")
         key = "vertex_indices" if "vertex_indices" in lists else "vertex_index"
-        _v, triangulated = _mesh._finish_mesh(vertices, lists[key], op)
+        notes = []
+        _v, triangulated = _mesh._finish_mesh(vertices, lists[key], op, notes=notes)
         result["faces"] = triangulated
+        if notes:
+            result["notes"] = notes
     return result
 
 
@@ -680,8 +685,9 @@ def mesh_read_obj(data):
     ``vn`` は構文として許すが mesh sort は幾何だけなので返さない。``mtllib`` / ``usemtl`` と material は
     読まず、形状に影響させない。呼び出し例: ``mesh = mesh_read_obj(obj_text)``。
     """
-    result = _mesh._read_obj(_file_bytes(data, "mesh_read_obj", ascii_only=True), "mesh_read_obj")
-    return _mesh_arrays(result, "mesh_read_obj")
+    op = "mesh_read_obj"
+    result = _mesh._read_obj(_file_bytes(data, op, ascii_only=True), op, check_triangles=True)
+    return _nonempty_mesh(result, op)
 
 
 def mesh_write_off(mesh):
@@ -701,8 +707,9 @@ def mesh_read_off(data):
 
     宣言した頂点・面数とデータ行数、全添字を検査する。呼び出し例: ``mesh = mesh_read_off(off_text)``。
     """
-    result = _mesh._read_off(_file_bytes(data, "mesh_read_off", ascii_only=True), "mesh_read_off")
-    return _mesh_arrays(result, "mesh_read_off")
+    op = "mesh_read_off"
+    result = _mesh._read_off(_file_bytes(data, op, ascii_only=True), op, check_triangles=True)
+    return _nonempty_mesh(result, op)
 
 
 def points_write_xyz(points):
