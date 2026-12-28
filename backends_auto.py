@@ -1689,8 +1689,10 @@ def _straight_step(samples, chain, noise):
     origin = scan.mean()
     offset = scan - origin
     intercept = crossing.mean()
-    slope = np.dot(offset, crossing - intercept) / np.dot(offset, offset)
-    if np.max(np.abs(crossing - (intercept + slope * offset))) > 0.01:
+    spread = np.dot(offset, offset)
+    slope = np.dot(offset, crossing - intercept) / spread
+    residual = crossing - (intercept + slope * offset)
+    if np.max(np.abs(residual)) > 0.01:
         return None
 
     # 観測された鎖を検証し、支持のある直線だけ境界まで延ばす。
@@ -1720,26 +1722,37 @@ def _straight_step(samples, chain, noise):
     across = np.clip(intercept + slope * (along - origin), 0, view.shape[1] - 1)
     points = np.column_stack((along, across))
     normal = np.array([-slope, 1.0])
+    # 走査線の面積誤差を直線の予測誤差に伝播する。 / Propagate scan-area error to the predicted line.
+    area_sd = noise * np.sqrt(2 * radius + 1) / amplitude
+    scan_sd = max(area_sd, np.linalg.norm(residual) / np.sqrt(len(scan) - 2))
+    leverage = np.sqrt(1 / len(scan) + (along - origin)**2 / spread)
+    standard_error = np.hypot(leverage * scan_sd / normal_scale, 0.0001)
     if scans[-1] < scans[0]:
-        pixel, points = pixel[::-1], points[::-1]
+        pixel, points, standard_error = pixel[::-1], points[::-1], standard_error[::-1]
     if swap:
         pixel, points, normal = pixel[:, ::-1], points[:, ::-1], normal[::-1]
-    return pixel, points, np.arctan2(*normal)
+    return pixel, points, np.arctan2(*normal), standard_error
 
 
+_STEP_FRAME_MARGIN = 5
 _STEP_SCANS = np.arange(-6, 7)
 _STEP_BASIS = np.column_stack((np.ones_like(_STEP_SCANS), _STEP_SCANS, _STEP_SCANS**2))
 
 
-def _fit_step_curve(crossings, valid, degree):
-    """有効な走査線だけで接線と曲率を求める。 / Fit the tangent and curvature on usable scans."""
+def _fit_step_curve(crossings, valid, degree, blur=0):
+    """曲線の係数と位置の雑音倍率。 / Fit the curve and its position's noise amplification."""
     basis = _STEP_BASIS[:, :degree + 1]
     gram = np.einsum("ns,si,sj->nij", valid, basis, basis)
     rhs = (crossings * valid) @ basis
     short = valid.sum(axis=1) <= degree
     gram[short] = np.eye(degree + 1)
     rhs[short] = 0
-    return np.linalg.solve(gram, rhs[..., None])[..., 0]
+    position = np.zeros_like(rhs)
+    position[:, 0] = 1
+    if degree == 2:
+        position[:, 2] = -np.square(blur)
+    solved = np.linalg.solve(gram, np.stack((rhs, position), axis=-1))
+    return solved[..., 0], np.sqrt(np.sum(position * solved[..., 1], axis=1))
 
 
 def _fit_step_profiles(samples, offsets, valid, width, noise, shelf):
@@ -1758,7 +1771,7 @@ def _fit_step_profiles(samples, offsets, valid, width, noise, shelf):
     slopes = (profile[..., shelf - 1] - profile[..., 0] + profile[..., -1] - profile[..., -shelf]) / (2 * (shelf - 1))
     ramp = np.sum(slopes * valid, axis=1) / count
     contrast = np.sum((r - l) * valid, axis=1) / count - ramp * (len(offsets) - shelf)
-    reliable = contrast > 5 * noise
+    reliable = contrast > 10 * noise
     contrast = np.where(reliable, contrast, 1.0)
     relative_noise = noise / contrast
     fraction = (profile - 0.5 * (l + r)[..., None] - ramp[:, None, None] * offsets) / contrast[:, None, None]
@@ -1788,11 +1801,32 @@ def _fit_step_profiles(samples, offsets, valid, width, noise, shelf):
     change = np.clip(-numerator / np.maximum(denominator, floor), -0.55, 0.55)
     crossing = area - np.clip(np.sum(slope * residual, axis=2) / norm + center * change[:, None], -0.65, 0.65)
     width = np.clip(width + change, 0.53, 4.0)
-    residual = fraction - 0.5 * special.erf((offsets - crossing[..., None]) / (np.sqrt(2) * width[:, None, None]))
+    z = (offsets - crossing[..., None]) / width[:, None, None]
+    residual = fraction - 0.5 * special.erf(z / np.sqrt(2))
     mismatch = np.max(np.abs(np.sum(residual * valid[..., None], axis=1)), axis=1) / count
     confidence = np.clip(1 - (mismatch - 0.021 - 0.64 * relative_noise) / 0.033, 0, 1)
     confidence *= width < 3.64
-    return selected, crossing, area, width, relative_noise, confidence
+    rms = np.sqrt(np.sum(residual**2 * valid[..., None], axis=(1, 2)) / (count * len(offsets)))
+    confidence *= _single_step_shoulders(z, residual, valid, relative_noise)
+    return selected, crossing, area, width, relative_noise, mismatch, rms, confidence
+
+
+def _single_step_shoulders(z, residual, valid, relative_noise):
+    """融合した二段差の平たい肩を検出する。 / Detect flat shoulders from two merged steps."""
+    # 位置とぼけ幅を変えても消えない残差を調べる。 / Remove changes explainable by location and blur width.
+    derivative = np.exp(-0.5 * z**2)
+    weight = derivative**2
+    norm = weight.sum(axis=2, keepdims=True)
+    linear = z - np.sum(weight * z, axis=2, keepdims=True) / norm
+    cubic = z**3
+    cubic -= np.sum(weight * cubic, axis=2, keepdims=True) / norm
+    cubic -= linear * (np.sum(weight * cubic * linear, axis=2, keepdims=True)
+                       / np.sum(weight * linear**2, axis=2, keepdims=True))
+    template = cubic * derivative * valid[..., None]
+    score = np.sum(template * residual, axis=(1, 2)) / np.linalg.norm(template, axis=(1, 2))
+    # 画素積分と有限な平坦部で生じる波形差にも余裕を持たせる。
+    # Allow for profile mismatch from pixel integration and finite shelves as well as noise.
+    return score <= 2 * relative_noise + 0.007 * np.sqrt(valid.sum(axis=1))
 
 
 def _fit_step_band(view, seeds, slope, rows, centers, row_valid, width, noise, reach, shelf):
@@ -1800,29 +1834,44 @@ def _fit_step_band(view, seeds, slope, rows, centers, row_valid, width, noise, r
     valid = row_valid & (centers >= reach) & (centers < view.shape[1] - reach)
     selected = np.flatnonzero((valid.sum(axis=1) >= 5) & np.any(valid & (abs(_STEP_SCANS) <= 2), axis=1))
     if not selected.size:
-        return selected, np.empty((0, 2)), np.empty(0), np.empty(0)
+        return selected, np.empty((0, 2)), np.empty(0), np.empty(0), np.empty(0)
     seeds, slope, rows, centers, width, valid = (a[selected] for a in (seeds, slope, rows, centers, width, valid))
     offsets = np.arange(-reach, reach + 1)
     cols = (centers[..., None] + offsets).clip(0, view.shape[1] - 1)
-    supported, crossings, area, width, relative_noise, confidence = _fit_step_profiles(
-        view[rows[..., None], cols], offsets, valid, width, noise, shelf,
+    samples = view[rows[..., None], cols]
+    # 飽和した値から本来の段差の中心は決まらない。 / Clipped samples can move the apparent midpoint.
+    rails = ((samples <= 0) | (samples >= 1)).any(axis=(2, 3))
+    supported, crossings, area, width, relative_noise, mismatch, rms, confidence = _fit_step_profiles(
+        samples, offsets, valid, width, noise, shelf,
     )
+    confidence *= ~np.any(rails[supported] & valid[supported], axis=1)
     selected = selected[supported]
     seeds, slope, centers, valid = (v[supported] for v in (seeds, slope, centers, valid))
+    normal_scale = np.hypot(1, slope)
+    blur = width / normal_scale
+    # 幅が大きいと二つの段差が一つに見える。 / A broad profile cannot distinguish two unresolved steps.
+    confidence *= blur <= 2.35
+    count = valid.sum(axis=1)
+    agreement = np.sum(abs(area - crossings) * valid, axis=1) / (count * normal_scale)
     # 鋭い段差では画素面積の寄与を残す。 / Retain the area estimate as pixel integration dominates a sharp step.
-    narrow = 0.65 * np.clip((1.08 - width / np.hypot(1, slope)) / 0.37, 0, 1)
+    narrow = 0.65 * np.clip((1.08 - blur) / 0.37, 0, 1)
     crossings += narrow[:, None] * (area - crossings)
     crossings += centers - seeds[:, 1, None]
-    coeff = _fit_step_curve(crossings, valid, 2)
+    coeff, leverage = _fit_step_curve(crossings, valid, 2, blur)
     normal_scale = np.hypot(1, coeff[:, 1])
     sag = abs(coeff[:, 2]) * _STEP_SCANS[-1]**2 / normal_scale
     straight = sag < 0.068 + 3 * relative_noise
-    coeff[straight, :2] = _fit_step_curve(crossings[straight], valid[straight], 1)
+    # 狭い直線段差では面積と位置が一致すれば画素化で生じる波形差を許す。
+    # Allow sampling mismatch for a narrow straight step whose two position estimates agree.
+    corroborated = straight & (blur < 1.2) & (agreement < 0.06 + 2 * relative_noise)
+    confidence *= mismatch <= 0.008 + 2.75 * relative_noise / np.sqrt(count) + 0.029 * corroborated
+    confidence *= rms <= 0.008 + 1.8 * relative_noise + 0.013 * corroborated
+    coeff[straight, :2], leverage[straight] = _fit_step_curve(crossings[straight], valid[straight], 1)
     coeff[straight, 2] = 0
     # 曲がる輪郭を平均する長さを短くする。 / Shorten the tangent support on a bending contour.
     short = valid & (abs(_STEP_SCANS) <= 3)
     curved = ~straight & (sag > 0.48) & (short.sum(axis=1) >= 5)
-    coeff[curved] = _fit_step_curve(crossings[curved], short[curved], 2)
+    coeff[curved], leverage[curved] = _fit_step_curve(crossings[curved], short[curved], 2, blur[curved])
     valid[curved] = short[curved]
     normal_scale = np.hypot(1, coeff[:, 1])
     curvature = 2 * coeff[:, 2] / normal_scale**3
@@ -1837,19 +1886,30 @@ def _fit_step_band(view, seeds, slope, rows, centers, row_valid, width, noise, r
     normal = np.column_stack((-coeff[:, 1], np.ones(len(coeff)))) / normal_scale[:, None]
     keep = confidence > 0
     angle = np.arctan2(normal[keep, 0], normal[keep, 1])
-    return selected[keep], (shift / normal_scale)[keep, None] * normal[keep], angle, confidence[keep]
+    # 走査線の位置雑音と、同じ向きに残る段差形状の誤差を合わせる。
+    # Combine the scan-position variance and an allowance for systematic profile error.
+    dof = valid.sum(axis=1) - np.where(straight, 2, 3)
+    scatter = np.sqrt(np.sum(residual**2 * valid, axis=1) / dof)
+    gaussian_sd = relative_noise * np.sqrt(2 * np.sqrt(np.pi) * width)
+    area_sd = relative_noise * np.sqrt(len(offsets) - 2 * shelf)
+    scan_sd = np.maximum(scatter, ((1 - narrow) * gaussian_sd + narrow * area_sd) / normal_scale)
+    standard_error = np.hypot(leverage * scan_sd, 0.5 * mismatch * np.sqrt(2 * np.pi) * width / normal_scale)
+    standard_error = np.hypot(standard_error, 0.002)
+    return selected[keep], (shift / normal_scale)[keep, None] * normal[keep], angle, confidence[keep], standard_error[keep]
 
 
 def _local_step_refinement(samples, mag, ny, nx, thin, pixels, noise):
-    """格子上の局所段差の変位・法線角・信頼度。 / Displacement, normal and confidence of each local step."""
+    """局所段差の変位・法線角・信頼度・標準誤差。 / Displacement, normal, confidence and standard error."""
     offsets = np.zeros(pixels.shape, dtype=float)
     confidence = np.zeros(len(pixels))
+    standard_error = np.zeros(len(pixels))
     size = np.asarray(mag.shape)
     margin = np.minimum(pixels, size - 1 - pixels)
     index = tuple(pixels.T)
     normal = np.column_stack((ny[index], nx[index]))
     angle = np.arctan2(normal[:, 0], normal[:, 1])
-    strong = mag[index] > 10 * noise
+    # 反射境界で片側が欠ける点は放物線補間に戻す。 / Use the parabola near the reflected frame boundary.
+    strong = (mag[index] > 10 * noise) & (margin.min(axis=1) >= _STEP_FRAME_MARGIN)
     swap = abs(normal[:, 0]) > abs(normal[:, 1])
     # 法線が十分横切る向きのうち、画像内に両側がある向きを使う。
     # Near the frame, choose a scan axis that still crosses the step on both sides.
@@ -1901,7 +1961,7 @@ def _local_step_refinement(samples, mag, ny, nx, thin, pixels, noise):
                 eligible = np.flatnonzero(isolated & (bands == band))
                 if not eligible.size:
                     continue
-                fitted, displacement, fitted_angle, weight = _fit_step_band(
+                fitted, displacement, fitted_angle, weight, error = _fit_step_band(
                     view, seeds[eligible], slope[eligible], rows[eligible], centers[eligible],
                     row_valid[eligible], width[eligible], noise, reach, shelf,
                 )
@@ -1909,12 +1969,33 @@ def _local_step_refinement(samples, mag, ny, nx, thin, pixels, noise):
                 offsets[taken] = displacement[:, ::-1] if transposed else displacement
                 angle[taken] = np.pi / 2 - fitted_angle if transposed else fitted_angle
                 confidence[taken] = weight
-    return offsets, angle, confidence
+                standard_error[taken] = error
+    return offsets, angle, confidence, standard_error
+
+
+def _parabola_position_error(mag, ny, nx, pixels, points, noise):
+    """Sobel 放物線の位置誤差を近似。 / Approximate Sobel-parabola location error."""
+    index = tuple(pixels.T)
+    seeds = pixels.T.astype(float)
+    normal = np.stack((ny[index], nx[index]))
+    center = mag[index]
+    left = ndimage.map_coordinates(mag, seeds - normal, order=1, mode="nearest")
+    right = ndimage.map_coordinates(mag, seeds + normal, order=1, mode="nearest")
+    curvature = np.maximum(2 * center - left - right, np.finfo(float).eps * center)
+    shift_sq = np.sum((points - pixels)**2, axis=1)
+    # 頂点の一次誤差と標本化の床。平らな頂点では補正の探索半径を使う。
+    # Propagate Sobel noise through the vertex, with a sampling floor and the search radius on flat ridges.
+    sobel_sd = np.sqrt(12) * noise
+    sensitivity = np.sqrt(0.5 + 6 * shift_sq)
+    random_error = sensitivity * (sobel_sd / np.maximum(curvature, max(sobel_sd, np.finfo(float).tiny)))
+    sampling = 0.065 + 0.045 * np.abs(2 * normal[0] * normal[1])
+    return np.hypot(sampling, np.minimum(random_error, 1))
 
 
 def _trace_subpixel_steps(image, mag, ny, nx, a, has_normal=True):
     """色とグレーで同じ段差推定を使う。 / Share step refinement between colour and gray."""
-    out = {"shape": mag.shape, "cs": [], "direction": [], "strength": [], "snr": []}
+    out = {"shape": mag.shape, "cs": [], "direction": [], "strength": [], "snr": [],
+           "refined": [], "standard_error": []}
     peak = mag.max()
     eps = np.finfo(float).eps
     if peak <= 8 * eps * image.max():
@@ -1941,13 +2022,26 @@ def _trace_subpixel_steps(image, mag, ny, nx, a, has_normal=True):
         seeds = np.concatenate(local)
         pixels = seeds.astype(np.intp)
         points = subpixel_refine_edges(seeds, m, ny, nx)
-        displacement, angles, confidence = _local_step_refinement(samples, mag, ny, nx, thin, pixels, noise)
+        standard_error = _parabola_position_error(mag, ny, nx, pixels, points, noise)
+        displacement, angles, confidence, fit_error = _local_step_refinement(samples, mag, ny, nx, thin, pixels, noise)
         # 弱い段差モデルの位置補正を制限する。 / Bound the correction from an approximate step model.
-        refined = confidence > 0
-        correction = seeds[refined] + displacement[refined] - points[refined]
+        candidate = np.flatnonzero(confidence > 0)
+        correction = seeds[candidate] + displacement[candidate] - points[candidate]
         length = np.linalg.norm(correction, axis=1)
-        weight = np.minimum(confidence[refined], 0.24 / np.maximum(length, np.finfo(float).tiny))
-        points[refined] += weight[:, None] * correction
+        weight = np.minimum(confidence[candidate], 0.24 / np.maximum(length, np.finfo(float).tiny))
+        trial = points[candidate] + weight[:, None] * correction
+        # 補正の前後とも反射境界の影響域から外れていること。 / Both positions must clear the reflected frame margin.
+        lo, hi = _STEP_FRAME_MARGIN, np.asarray(mag.shape) - 1 - _STEP_FRAME_MARGIN
+        inside = ((points[candidate] >= lo) & (points[candidate] <= hi) & (trial >= lo) & (trial <= hi)).all(axis=1)
+        taken, weight = candidate[inside], weight[inside]
+        refined = np.zeros(len(points), dtype=bool)
+        refined[taken] = True
+        points[taken] = trial[inside]
+        rejected = candidate[~inside]
+        index = tuple(pixels[rejected].T)
+        angles[rejected] = np.arctan2(ny[index], nx[index])
+        # 同じ画素から得た二つの位置の誤差は独立とみなさない。 / The two estimates share the same pixel noise.
+        standard_error[taken] += weight * (fit_error[taken] - standard_error[taken])
     cursor = 0
     for chain, fit in zip(chains, straight):
         if fit is None:
@@ -1956,14 +2050,18 @@ def _trace_subpixel_steps(image, mag, ny, nx, a, has_normal=True):
             idx = tuple(pixels[span].T)
             fitted_points = points[span].copy()
             direction = angles[span]
+            used_step, error = refined[span], standard_error[span]
         else:
-            fitted_pixels, fitted_points, angle = fit
+            fitted_pixels, fitted_points, angle, error = fit
             idx = tuple(fitted_pixels.T)
             direction = np.full(len(fitted_points), angle)
+            used_step = np.ones(len(fitted_points), dtype=bool)
         out["cs"].append(fitted_points)
         out["direction"].append((direction + np.pi / 2) % np.pi - np.pi / 2)
         out["strength"].append(mag[idx])
         out["snr"].append(mag[idx] / denominator)
+        out["refined"].append(used_step)
+        out["standard_error"].append(error)
     return out
 
 

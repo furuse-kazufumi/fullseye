@@ -22,6 +22,8 @@ def test_colour_step_has_subpixel_geometry_and_absolute_strength(change):
     direction, = contour["direction"]
     strength, = contour["strength"]
     snr, = contour["snr"]
+    refined, = contour["refined"]
+    standard_error, = contour["standard_error"]
     assert contour["shape"] == rgb.shape[:2]
     np.testing.assert_array_equal(points[:, 0], np.arange(32))
     np.testing.assert_allclose(points[:, 1], boundary, atol=0.1)
@@ -29,6 +31,8 @@ def test_colour_step_has_subpixel_geometry_and_absolute_strength(change):
     # Sobel: 両隣の面積差は 1、行の重みの和は 4。 / The peak spans a unit step with Sobel row weights summing to 4.
     np.testing.assert_allclose(strength, 4 * np.linalg.norm(change) / np.sqrt(3), atol=1e-12)
     assert snr.shape == strength.shape and np.all(np.isfinite(snr)) and np.all(snr > 1)
+    assert refined.dtype == bool and refined.shape == (len(points),) and np.all(refined)
+    assert standard_error.shape == refined.shape and np.all(np.isfinite(standard_error) & (standard_error > 0))
     assert fs.apply(contour, "total_length") == pytest.approx(31)
     fit, = fs.apply(contour, "fit_line_contours")["cs"]
     np.testing.assert_allclose(fit[:, 1], boundary, atol=0.1)
@@ -95,7 +99,8 @@ def test_gray_geometry_matches_legacy_bit_for_bit(layout):
 
 def test_flat_picture_and_invalid_input():
     flat = np.broadcast_to([0.1, 0.5, 0.9], (16, 32, 3))
-    assert fs.apply(flat, COLOR) == {"shape": (16, 32), "cs": [], "direction": [], "strength": [], "snr": []}
+    assert fs.apply(flat, COLOR) == {"shape": (16, 32), "cs": [], "direction": [], "strength": [], "snr": [],
+                                    "refined": [], "standard_error": []}
     for image in (flat[..., :2], flat[:0], np.full_like(flat, np.nan), flat + 1):
         with pytest.raises(ValueError, match=COLOR):
             fs.apply(image, COLOR)
@@ -148,8 +153,8 @@ def test_broad_blur_reaches_the_border_with_correct_signed_normal():
     np.testing.assert_allclose(contour @ normal, offset, atol=0.02, rtol=0)
 
 
-@pytest.mark.parametrize("sd, ratio", [(2 / 255, 0.5), (8 / 255, 1.0)])
-def test_noisy_gray_refines_the_edge_and_estimates_picture_noise(sd, ratio):
+@pytest.mark.parametrize("sd, ratio, minimum_activity", [(2 / 255, 0.5, 0.9), (8 / 255, 1.0, 0.75)])
+def test_noisy_gray_refines_the_edge_and_estimates_picture_noise(sd, ratio, minimum_activity):
     area, normal, offset = step((87, 117), 43, 0.31, 0.72)
     image = 0.21 + 0.59 * area + np.random.default_rng(26).normal(0, sd, area.shape)
     old = fs.apply(image, "edges_sub_pix", on_error="raise")["cs"]
@@ -161,10 +166,21 @@ def test_noisy_gray_refines_the_edge_and_estimates_picture_noise(sd, ratio):
         assert np.all(snr > 0)
         np.testing.assert_allclose(strength / snr, np.sqrt(12) * sd, rtol=0.1)
     before, after = np.concatenate(old), np.concatenate(new["cs"])
-    assert np.mean(np.any(after != before, axis=1)) > 0.8
+    refined = np.concatenate(new["refined"])
+    standard_error = np.concatenate(new["standard_error"])
+    assert np.any(refined) and np.any(~refined)
+    np.testing.assert_array_equal(after[~refined], before[~refined])
+    at_frame = ((before < 3) | (before > np.array(image.shape) - 4)).any(axis=1)
+    assert np.any(at_frame) and not np.any(refined[at_frame])
+    assert np.all(np.isfinite(standard_error) & (standard_error > 0))
+    interior = ((before >= 5) & (before <= np.array(image.shape) - 6)).all(axis=1)
+    assert refined[interior].mean() > minimum_activity
     error = after @ normal - offset
+    old_error = before @ normal - offset
     assert abs(error.mean()) < 0.04
-    assert np.percentile(abs(error), 95) < ratio * np.percentile(abs(before @ normal - offset), 95)
+    assert np.percentile(abs(error), 95) < np.percentile(abs(old_error), 95)
+    assert np.percentile(abs(error[interior]), 95) < ratio * np.percentile(abs(old_error[interior]), 95)
+    assert np.median(abs(error)) < 0.5 * np.median(abs(old_error))
 
 
 def test_noisy_colour_step_on_a_lighting_ramp():
@@ -197,6 +213,37 @@ def test_close_parallel_edges_keep_both_legacy_contours(polarity):
     np.testing.assert_allclose(sorted(c[:, 1].mean() for c in after), [31.25, 34.25], atol=0.2)
 
 
+def test_blurred_same_polarity_stairs_keep_the_old_p95():
+    shape = (117, 129)
+    normal = np.array([0.0, 1.0])
+    errors = [[], []]
+    for i, phase in enumerate([0.17, 0.37, 0.63, 0.83]):
+        edges = shape[1] // 2 + 1 - phase + np.array([-1.5, 1.5])
+        coverage = sum(half_plane_coverage(shape, normal, x) for x in edges) / 2
+        noise = np.random.default_rng(3028 + i).standard_normal(shape) * (2 / 255)
+        image = 0.205 + 0.59 * gaussian_filter(coverage, 2) + noise
+        legacy = fs.apply(image, "edges_sub_pix", a=0.25, on_error="raise")
+        result = fs.apply(image, GRAY, a=0.25, on_error="raise")
+        for found, contour in zip(errors, (legacy, result), strict=True):
+            points = np.concatenate(contour["cs"])
+            interior = ((points >= 5) & (points <= np.array(shape) - 6)).all(axis=1)
+            found.extend(abs(points[interior, 1, None] - edges).min(axis=1))
+    assert min(map(len, errors)) > 100
+    old_p95, new_p95 = (np.percentile(found, 95) for found in errors)
+    assert new_p95 <= old_p95 + 0.01
+
+
+def test_asymmetric_clipping_has_no_local_step_correction():
+    area, _, _ = step((96, 128), 43, 0.31, 1.2)
+    noise = np.random.default_rng(77).standard_normal(area.shape) * (2 / 255)
+    image = (0.65 + 1.45 * (area - 0.5) + noise).clip(0, 1)
+    legacy = fs.apply(image, "edges_sub_pix", on_error="raise")
+    result = fs.apply(image, GRAY, on_error="raise")
+    assert result["cs"] and not np.any(np.concatenate(result["refined"]))
+    for pts, expected in zip(result["cs"], legacy["cs"], strict=True):
+        np.testing.assert_array_equal(pts, expected)
+
+
 def test_gray_pipeline_to_color_detector_and_nearby_wrong_sort():
     from engine import diagnose_stages
     from graphengine import FullseyeGraph
@@ -206,7 +253,7 @@ def test_gray_pipeline_to_color_detector_and_nearby_wrong_sort():
     direct = fs.apply(blurred, COLOR, on_error="raise")
     piped = fs.run_pipeline(image, ["gaussian", COLOR], on_error="raise")
     assert direct["cs"]
-    for key in ("cs", "direction", "strength", "snr"):
+    for key in ("cs", "direction", "strength", "snr", "refined", "standard_error"):
         for actual, expected in zip(piped[key], direct[key], strict=True):
             np.testing.assert_array_equal(actual, expected)
     assert fs.explain_pipeline(["gaussian", COLOR], image.shape)["type_breaks"] == []
@@ -246,3 +293,4 @@ def test_catalog_serves_the_bilingual_contract_before_regeneration():
     result = Catalog.load().help(COLOR)
     assert result["found"] and result["body"]
     assert "孤立した直線段差" in result["body"] and "relative to the image maximum" in result["body"]
+    assert "standard_error" in result["body"] and "held-out photos" in result["body"]
