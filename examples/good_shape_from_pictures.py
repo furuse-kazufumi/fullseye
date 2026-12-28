@@ -19,7 +19,7 @@ from goodshape import good_shape_inspect, good_shape_model, good_shape_outline  
 SIDE = 260
 
 
-def picture(rng, chip=0.0, size=1.0, turned_over=False):
+def picture(rng, chip=0.0, size=1.0, turned_over=False, light=1.0, glow=0.0):
     """An L-shaped part, 1 = part; the edge is about 2 px wide. *chip*: depth in px of a dent in the long edge."""
     yy, xx = np.mgrid[:SIDE, :SIDE].astype(float)
     t = rng.uniform(-math.pi, math.pi)
@@ -38,11 +38,14 @@ def picture(rng, chip=0.0, size=1.0, turned_over=False):
     inside = np.minimum(box(-80, 80, -50, -50 + 2 * arm), box(-80, -30, -50, 60))
     if chip:
         inside = np.maximum(inside, 7.0 - np.hypot(x - 30, y + 50 + 7.0 - chip))
-    return 1 / (1 + np.exp(2.0 * inside)) + rng.normal(0, 0.02, (SIDE, SIDE))
+    return glow + light / (1 + np.exp(2.0 * inside)) + rng.normal(0, 0.02, (SIDE, SIDE))
 
 
 def contour(img):
-    return fullseye.apply(img, "threshold_sub_pix", 0.6, device="cpu")          # level 0.2 + 0.5 * 0.6 = 0.5
+    """The outline half way between background and part, so that it stays where it is when the light changes."""
+    dark, bright = np.percentile(img, [2, 98])                                 # each covers far more than 2 % of the picture
+    even = np.clip((img - dark) / (bright - dark), 0, 1)
+    return fullseye.apply(even, "threshold_sub_pix", 0.6, device="cpu")         # level 0.2 + 0.5 * 0.6 = 0.5
 
 
 def main(n_good=20, n_new=4, seed=1):
