@@ -1434,6 +1434,8 @@ def serve(endpoint):
         def use_pane(self, kind):
             if self.pane is not None and self.pane.kind == kind:
                 return
+            if self.tour is not None:
+                self.tour.end()
             if self.pane is not None:
                 self.carried |= self.pane.hidden
             pane = pane_class(kind)(self.stage)                  # a parent from the start: a pane that was hidden once stays dark
@@ -1905,7 +1907,7 @@ def serve(endpoint):
             menu.addActions(deep)
             menu.addSeparator()
             self.window_menu(menu.addMenu(tr("Window")))
-            menu.addAction(self.help_action)
+            menu.addAction(self.help_action.icon(), self.help_action.text(), self.show_keys)
             menu.addAction(self.ask_action)
             self.row.come()
             size = menu.sizeHint()
@@ -1939,10 +1941,12 @@ def serve(endpoint):
             self.end_telling()
             if self.tour is not None:
                 self.tour.end()
-            elif not tours.steps(self.pane) or self.tidy:
+                return
+            offered = tours.steps(self.pane)
+            if not offered or self.tidy or (what is not None and all(row[0] != what for row in offered)):
                 self.show_keys()
             else:
-                self.tour = tours.tour_class(QtWidgets, QtGui, QtCore)(self, what)
+                self.tour = tours.tour_class(QtWidgets, QtGui, QtCore)(self, offered, what)
                 self.tour.gone.connect(lambda: setattr(self, "tour", None))
 
         shows = None
@@ -1962,11 +1966,20 @@ def serve(endpoint):
             def key_of(action):
                 return action.shortcut().toString(QtGui.QKeySequence.SequenceFormat.NativeText)
             insets, strip = getattr(pane, "insets", None), getattr(pane, "strip", None) if pane.kind == "picture" else None
-            shown = {s[1]: s[0] for s in tours.steps(pane)} if not self.tidy else {}
-            done = [(guide.word("mouse"), what, how + ("   ▶ " + guide.word("show me") if what in shown else ""), self.showing(shown[what]) if what in shown else own.get(name))
-                    for what, how, name in guide.rows(
-                "" if getattr(pane, "detail", None) is not None or getattr(getattr(pane, "layer", None), "within", False) else pane.kind, getattr(pane, "lined", False), bool(insets is not None and insets.all), strip is not None and strip.isVisibleTo(pane),
-                getattr(getattr(pane, "model", None), "view", "histogram") if pane.kind == "chart" else "histogram")]
+            available = {s[0] for s in tours.steps(pane)}
+            detail = getattr(pane, "detail", None) is not None or getattr(getattr(pane, "layer", None), "within", False)
+            table = guide.table("" if detail else pane.kind, getattr(pane, "lined", False),
+                                bool(insets is not None and insets.all), strip is not None and strip.isVisibleTo(pane))
+            chart = getattr(getattr(pane, "model", None), "view", "histogram") if pane.kind == "chart" else "histogram"
+            done = []
+            for what, how, place, name in table:
+                if (pane.kind, what) in tours.PLACES and what not in available:
+                    continue
+                ways, action = guide.way(how, place), own.get(name)
+                if what in available and not self.tidy:
+                    ways += "   ▶ " + guide.word("show me")
+                    action = self.showing(what)
+                done.append((guide.word("mouse"), guide.title(what, chart), ways, action))
             sides = {id(a) for part in ("buttons", "list", "cube") for a in (self.row_actions(part) if part != "cube" or hasattr(pane, "set_cube") else ())}
             last = []                                            # where the buttons stand: seldom, so at the end
             for title, actions in self.sections():
@@ -2057,6 +2070,8 @@ def serve(endpoint):
 
         def closeEvent(self, event):
             event.accept()
+            if self.tour is not None:
+                self.tour.end()
             self.end_telling()
             if self.conversation.clicked is self:
                 self.conversation.clicked = None
@@ -3034,14 +3049,14 @@ def serve(endpoint):
                 self.quit_timer.start(STAY_SECONDS * 1000)
 
         def eventFilter(self, thing, event):
-            if event.type() in (QtCore.QEvent.Type.ShortcutOverride, QtCore.QEvent.Type.KeyPress) and event.key() == Qt.Key.Key_Escape:
+            if event.type() in (QtCore.QEvent.Type.ShortcutOverride, QtCore.QEvent.Type.KeyPress, QtCore.QEvent.Type.KeyRelease):
                 window = thing.window() if isinstance(thing, QtWidgets.QWidget) else None
-                if isinstance(window, Window) and window.tour is not None:                      # Esc ends the tour before it means anything else
+                if isinstance(window, Window) and window.tour is not None and not (event.key() == Qt.Key.Key_F1 and event.modifiers() == Qt.KeyboardModifier.NoModifier):
                     if event.type() == QtCore.QEvent.Type.KeyPress:
-                        window.tour.end()
+                        window.tour.take_key(event)
                     event.accept()
                     return True
-                if isinstance(window, Window) and window.tidy:   # before a pane takes Esc for something of its own
+                if isinstance(window, Window) and window.tidy and event.key() == Qt.Key.Key_Escape and event.type() != QtCore.QEvent.Type.KeyRelease:
                     if event.type() == QtCore.QEvent.Type.KeyPress:
                         window.set_tidy(False)
                     event.accept()

@@ -31,7 +31,7 @@ def _picture(pane):
     if not hasattr(canvas, "mapFromScene") or canvas.picture is None:
         return None
     seen = canvas.mapFromScene(canvas.sceneRect()).boundingRect().intersected(canvas.viewport().rect())
-    return _in(canvas.viewport(), pane, seen)
+    return _in(canvas.viewport(), pane, seen) if not seen.isEmpty() else None
 
 
 def _drawing(pane):
@@ -47,13 +47,29 @@ def _drawing(pane):
 
 
 def _column(pane):
-    found = pane.table.places()
+    found = pane.table.places() if pane.model is not None else []
     return found[0] if found else None
 
 
+def _bar_target(pane, filtered=False, drag=False, column=None):
+    """見えていて操作できるヒストグラムを探す。 / Find a histogram with enough exposed space for the gesture."""
+    from PySide6 import QtCore
+    if pane.model is None:
+        return None, None
+    table = pane.table
+    viewport = table.viewport()
+    exposed = viewport.rect().intersected(QtCore.QRect(table.frozen, 0, viewport.width(), viewport.height()))
+    for key, x, wide in table.places():
+        if (column is not None and column != key) or (filtered and pane.model.condition.span(key) is None):
+            continue
+        bars = table.bars_of(x, wide).intersected(exposed)
+        if not bars.isEmpty() and (not drag or bars.width() >= 8):
+            return key, _in(viewport, pane, bars)
+    return None, None
+
+
 def _bars(pane):
-    found = _column(pane)
-    return _in(pane.table.viewport(), pane, pane.table.bars_of(*found[1:])) if found else None
+    return _bar_target(pane, drag=True)[1]
 
 
 def _row(pane, number=False):
@@ -63,7 +79,9 @@ def _row(pane, number=False):
     if not found or not len(pane.model.order) or high < table.row_height:
         return None
     at = min(3, len(pane.model.order) - 1, int(high // table.row_height) - 1) * table.row_height + table.head
-    return _in(table.viewport(), pane, QtCore.QRect(found[1] if number else 0, at, found[2] if number else table.viewport().width(), table.row_height))
+    left = max(table.frozen, found[1]) if number else 0
+    right = min(table.viewport().width(), found[1] + found[2]) if number else table.viewport().width()
+    return _in(table.viewport(), pane, QtCore.QRect(left, at, right - left, table.row_height))
 
 
 def _inset(pane):
@@ -147,7 +165,26 @@ def _frames(pane):
     from PySide6 import QtCore
     axis = pane.axis
     left, wide = axis.inner()
-    return _in(axis, pane, QtCore.QRectF(left, axis.strip_top, wide, axis.strip_height)) if pane.model.count and axis.isVisibleTo(pane) else None
+    if pane.model.count < 2 or pane.model.error or not axis.isVisibleTo(pane):
+        return None
+    return _in(axis, pane, QtCore.QRectF(left, axis.strip_top, wide, axis.strip_height))
+
+
+def _frame_drag(pane, loop=False):
+    """左右の端点が異なるコマを指すドラッグ。 / Point the drag at two distinct frames."""
+    rect = _frames(pane)
+    if rect is None:
+        return None
+    left, wide = pane.axis.inner()
+    for start, end in ((0.3, 0.7) if loop else (0.2, 0.6), (0.0, (wide - 1) / wide)):
+        if pane.axis.frame_at(left + round(start * wide)) != pane.axis.frame_at(left + round(end * wide)):
+            return _across(rect, 0.5, start, end)
+    return None
+
+
+def _time_zoom(pane):
+    model = pane.model
+    return _spot(_frames(pane)) if model.count and (model.window is not None or model.minimum_time_span() < model.duration * 0.999) else None
 
 
 def _film(pane):
@@ -195,13 +232,13 @@ PLACES = {
     ("plot", "zoom"): lambda p: _spot(_drawing(p)),
     ("plot", "all"): lambda p: _spot(_drawing(p)),
     ("features", "range"): lambda p: _across(_bars(p), 0.5, 0.35, 0.95),
-    ("features", "large"): lambda p: _spot(_bars(p), 0.4),
-    ("features", "unrange"): lambda p: _spot(_bars(p), 0.4) if any(p.model.condition.span(k) is not None for k in p.model.columns) else None,
+    ("features", "large"): lambda p: _spot(_bar_target(p)[1], 0.4),
+    ("features", "unrange"): lambda p: _spot(_bar_target(p, filtered=True)[1], 0.4),
     ("features", "above"): lambda p: _spot(_row(p, True), 0.8),
     ("features", "region"): lambda p: _spot(_row(p), 0.35),
-    ("video", "frame at"): lambda p: _across(_frames(p), 0.5, 0.2, 0.6),
-    ("video", "loop"): lambda p: _across(_frames(p)),
-    ("video", "time"): lambda p: _spot(_frames(p)),
+    ("video", "frame at"): _frame_drag,
+    ("video", "loop"): lambda p: _frame_drag(p, loop=True),
+    ("video", "time"): _time_zoom,
     ("video", "all time"): lambda p: _spot(_frames(p)) if p.model.window is not None else None,
     ("video", "area"): lambda p: _slanted(_film(p)),
     ("video", "zoom"): lambda p: _spot(_film(p)),
@@ -217,6 +254,10 @@ PLACES = {
 def _look(pane):
     view = pane.view()
     return repr({k: view[k] for k in sorted(view) if k in ("mode", "zoom", "scale", "range", "x", "y", "axis", "zoomed")}) if isinstance(view, dict) else repr(view)
+
+
+def _available(pane):
+    return pane is not None and getattr(pane, "detail", None) is None and not getattr(getattr(pane, "layer", None), "within", False)
 
 
 #: what: the shadow of what happens, drawn beside the arrow: a rectangle that grows, a coloured part of a field, or a line with its small chart.
@@ -256,27 +297,26 @@ SIGNS = {
     "area": lambda p: getattr(p.canvas, "mark", None) if len(getattr(p.canvas, "mark", None) or ()) == 4 else None,
     "point": lambda p: getattr(p.canvas, "mark", None) if len(getattr(p.canvas, "mark", None) or ()) == 2 else None,
     "range": lambda p: repr([p.model.condition.span(k) for k in p.model.columns]),
-    "unrange": lambda p: repr([p.model.condition.span(k) for k in p.model.columns]),
     "above": lambda p: repr([p.model.condition.span(k) for k in p.model.columns]),
     "large": lambda p: p.closer.isVisible(),
     "region": lambda p: repr(sorted(p.model.selected)) if hasattr(p.model, "selected") else repr(p.model.current),
     "part": lambda p: repr((p.model.range, p.model.hues, p.model.box)),
-    "points": lambda p: repr(p.seen.chosen) if hasattr(p.seen, "chosen") else repr(getattr(p.seen, "selected", None)),
     "own": lambda p: repr(sorted(p.insets.views)),
     "move": lambda p: repr([i["at"] for i in p.insets.all]) if p.insets.all and "at" in p.insets.all[0] else repr([sorted(i.items(), key=str)[:3] for i in p.insets.all]),
     "shown": lambda p: repr(p.strip.how),
     "full": lambda p: repr(p.strip.how),
     "line": lambda p: p.canvas.arm,
-    "frame at": lambda p: p.model.n,
-    "loop": lambda p: repr(p.model.loop),
     "time": lambda p: repr(p.model.window),
     "all time": lambda p: repr(p.model.window),
 }
 
+# 操作が確定した時の通知を使う。 / Use the completed gesture, including a repeat of the same selection.
+SELECTIONS = {("plot", "points"): "rows", ("video", "area"): "area", ("video", "frame at"): "frame", ("video", "loop"): "loop"}
+
 
 def steps(pane):
     """``[(what, title, sentence, short way)]`` of what this window can show now, in the order of the list."""
-    if pane is None or getattr(pane, "detail", None) is not None or getattr(getattr(pane, "layer", None), "within", False):
+    if not _available(pane):
         return []                                                # a small window fills this one: other things are seen
     kind, insets, strip = pane.kind, getattr(pane, "insets", None), getattr(pane, "strip", None)
     table = guide.table(kind, getattr(pane, "lined", False), bool(insets is not None and insets.seen), _colours(pane) is not None if strip is not None else False)
@@ -284,6 +324,8 @@ def steps(pane):
 
 
 def place_of(pane, what):
+    if not _available(pane):
+        return None
     find = PLACES.get((pane.kind, what))
     return find(pane) if find else None
 
@@ -313,7 +355,10 @@ def tour_class(QtWidgets, QtGui, QtCore):
             self.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground)
 
         def paintEvent(self, _event):
-            tour, place = self.tour, self.tour.place
+            tour = self.tour
+            if not tour.lay(redraw=False):
+                return
+            place = tour.place
             p = QtGui.QPainter(self)
             p.setRenderHint(QtGui.QPainter.RenderHint.Antialiasing)
             if not tour.trying:
@@ -382,10 +427,14 @@ def tour_class(QtWidgets, QtGui, QtCore):
         """The card with the words and the buttons; it owns the drawing."""
         gone = QtCore.Signal()
 
-        def __init__(self, window, what=None):
+        def __init__(self, window, offered, what):
             self.body = window.centralWidget()
             super().__init__(self.body)
             self.host, self.trying, self.small, self.place, self.short, self.done = window, False, False, None, "", set()
+            self.pane = window.pane
+            self.serial = self.pane.serial
+            self.closed, self.placement = False, None
+            self.return_focus = window.focusWidget()
             self.label, self.chart, self.field, self.curve = QtCore.QRectF(), QtCore.QRectF(), None, []
             self.drawing = Drawing(self)
             self.setObjectName("tour")
@@ -416,15 +465,20 @@ def tour_class(QtWidgets, QtGui, QtCore):
                 button.setText(guide.word("tour " + name))
                 button.clicked.connect(lambda _checked=False, run=run: run())
                 row.addWidget(button)
+            self.buttons["try"].setCheckable(True)
             row.addStretch(1)
             box.addLayout(row)
             self.clock = QtCore.QElapsedTimer()
             self.clock.start()
             self.timer = QtCore.QTimer(self, interval=40)
             self.timer.timeout.connect(self.tick)
+            self.advance = QtCore.QTimer(self, singleShot=True, interval=900)
+            self.advance.timeout.connect(lambda: self.go(1))
             self.still = calm()
-            self.steps = steps(window.pane)
+            self.steps = offered
             self.at = next((n for n, s in enumerate(self.steps) if s[0] == what), 0)
+            if self.pane.kind in ("plot", "video"):
+                self.pane.selected.connect(self.selected)
             self.body.installEventFilter(self)
             self.host.installEventFilter(self)
             self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -438,6 +492,7 @@ def tour_class(QtWidgets, QtGui, QtCore):
 
         def show_step(self):
             what, title, how, self.short = self.steps[self.at]
+            self.advance.stop()
             self.trying, self.before = False, None
             self.title.setText(title)
             self.how.setText(how)
@@ -447,14 +502,44 @@ def tour_class(QtWidgets, QtGui, QtCore):
             self.buttons["try"].setChecked(False)
             self.setAccessibleName("%s. %s" % (title, how))
             self.clock.restart()
+            self.placement = None
             self.lay()
 
-        def lay(self):
-            """The place from the real parts, now; then the card where it covers it least."""
-            pane = self.host.pane
-            found = place_of(pane, self.steps[self.at][0])
+        def lay(self, redraw=True):
+            """現在の場所を描画直前にも確認する。 / Resolve the target again before drawing."""
+            if self.closed:
+                return False
+            pane, what = self.host.pane, self.steps[self.at][0]
+            if pane is not self.pane or self.host.tidy:
+                self.end()
+                return False
+            if self.serial != pane.serial:
+                self.serial = pane.serial
+                self.show_step()
+                return not self.closed
+            found = place_of(pane, what)
+            if self.trying and (pane.kind, what) not in SELECTIONS:
+                if what == "unrange":
+                    if pane.model.condition.span(self.filtered) is None:
+                        self.complete()
+                    found = _spot(_bar_target(pane, filtered=True, column=self.filtered)[1], 0.4)
+                elif found is not None or what == "all time":
+                    after = self.sign()
+                    if after != self.before and (after is not None or what not in ("area", "point")):
+                        self.complete()
+            if found is None:
+                self.end()
+                return False
             corner = pane.mapTo(self.body, QtCore.QPoint(0, 0))
-            self.place = [QtCore.QPointF(x + corner.x(), y + corner.y()) for x, y in found] if found else None
+            place = [QtCore.QPointF(x + corner.x(), y + corner.y()) for x, y in found]
+            shift = QtCore.QPointF(corner)
+            find = FIELDS.get((pane.kind, what))
+            field = find(pane) if find else None
+            field = field.translated(shift) if field is not None else None
+            placement = self.body.size(), corner, place, field
+            if self.placement == placement:
+                return True
+            self.placement, self.place, self.field = placement, place, field
             self.small = self.body.width() < SMALL[0] or self.body.height() < SMALL[1]
             self.drawing.setGeometry(self.body.rect())
             self.buttons["list"].setVisible(not self.small)      # room for the words of the others
@@ -462,33 +547,41 @@ def tour_class(QtWidgets, QtGui, QtCore):
             self.setFixedWidth(wide)
             high = max(self.layout().heightForWidth(wide), self.layout().minimumSize().height())
             self.setFixedHeight(min(high, self.body.height() - 8))
-            what, points, shift = self.steps[self.at][0], self.place or [], QtCore.QPointF(corner)
-            find = FIELDS.get((pane.kind, what))
-            field = find(pane) if find and points else None
-            self.field = field.translated(shift) if field is not None else None
-            free = [r.translated(shift) for r in keep_free(pane)]
-            self.curve = profile(pane, *found) if SHADOWS.get(what) == "line" and points else []
-            near = QtGui.QPolygonF(points).boundingRect().adjusted(-22, -22, 22, 22) if points else QtCore.QRectF()
+            self.curve = profile(pane, *found) if what == "line" else []
+            near = QtGui.QPolygonF(place).boundingRect().adjusted(-22, -22, 22, 22)
             self.label = self.beside(near)
             self.chart = QtCore.QRectF(near.center().x() - 95, near.top() - 82, 190, 76) if near.top() > 120 else QtCore.QRectF(near.center().x() - 95, self.label.bottom() + 6, 190, 76)
-            self.move(self.spot_for_card([(near, 12), (self.label, 12), (self.chart if self.curve else QtCore.QRectF(), 12), *((r, 3) for r in free)]))
-            self.drawing.update()
+            free = [(r.translated(shift), 3) for r in keep_free(pane)]
+            self.move(self.spot_for_card([(near, 12), (self.label, 12), (self.chart if self.curve else QtCore.QRectF(), 12), *free]))
+            if redraw:
+                self.drawing.update()
+            return True
 
         def beside(self, near):
-            """The place of the short word: below what is pointed at, else above it."""
+            """ラベルを描画領域の中に置く。 / Keep the marker label inside the drawing."""
             font = QtGui.QFont(self.font())
             font.setBold(True)
             font.setPixelSize(15)
             size = QtGui.QFontMetrics(font).size(0, self.short)
             wide, high = size.width() + 20, size.height() + 8
-            y = near.bottom() + 2 if near.bottom() + 2 + high < self.body.height() - 4 else near.top() - 2 - high
-            return QtCore.QRectF(min(max(4.0, near.center().x() - wide / 2), self.body.width() - wide - 4), y, wide, high)
+            low, right = self.body.height() - high - 4, self.body.width() - wide - 4
+            x = min(max(4.0, near.center().x() - wide / 2), right)
+            below, above = near.bottom() + 2, near.top() - 2 - high
+            if below <= low or above >= 4:
+                y = below if below <= low else above
+            else:
+                y = min(max(4.0, near.center().y() - high / 2), low)
+                if near.right() + 2 <= right:
+                    x = near.right() + 2
+                elif near.left() - wide - 2 >= 4:
+                    x = near.left() - wide - 2
+            return QtCore.QRectF(x, y, wide, high)
 
         def spot_for_card(self, avoid):
             """Below, above or at a side: where the card covers least of what is pointed at, of a chart and of the numbers at its axes."""
             room, wide, high = self.body.rect(), self.width(), self.height()
             top = self.host.stage.mapTo(self.body, self.host.pane.pos()).y() + 4
-            spots = [(x, y) for y in dict.fromkeys((room.height() - high - 4, top, (top + room.height() - high) // 2, top + 40, room.height() - high - 44))
+            spots = [(x, min(max(0, y), room.height() - high)) for y in dict.fromkeys((room.height() - high - 4, top, (top + room.height() - high) // 2, top + 40, room.height() - high - 44))
                      for x in ((room.width() - wide) // 2, 6, room.width() - wide - 6)]
 
             def bad(spot):
@@ -497,48 +590,86 @@ def tour_class(QtWidgets, QtGui, QtCore):
             return QtCore.QPoint(*min(spots, key=bad))
 
         def tick(self):
+            if not self.lay() or not self.update_steps():
+                return
             phase = 1.0 if self.still else min(1.0, (self.clock.elapsed() % CYCLE) / (CYCLE * 0.65))
             phase = phase * phase * (3 - 2 * phase)
             if phase != self.drawing.phase:
                 self.drawing.phase = phase
                 self.drawing.update()
-            if self.host.pane is None or place_of(self.host.pane, self.steps[self.at][0]) is None and not self.trying:
-                return self.end()
-            if self.trying and self.sign() != self.before:
-                self.done.add(self.steps[self.at][0])
-                self.trying = False
-                self.count.setText("%d / %d  ✓" % (self.at + 1, len(self.steps)))
-                self.buttons["try"].setChecked(False)
-                QtCore.QTimer.singleShot(900, self, lambda at=self.at: self.go(1) if self.at == at and not self.trying else None)
+
+        def complete(self):
+            self.done.add(self.steps[self.at][0])
+            self.trying = False
+            self.count.setText("%d / %d  ✓" % (self.at + 1, len(self.steps)))
+            self.buttons["try"].setChecked(False)
+            self.drawing.update()
+            self.advance.start()
+
+        def selected(self, selection):
+            key = SELECTIONS.get((self.pane.kind, self.steps[self.at][0]))
+            if self.trying and not self.closed and self.serial == self.pane.serial and selection and key in selection:
+                self.complete()
 
         def sign(self):
             return SIGNS.get(self.steps[self.at][0], _look)(self.host.pane)
 
         def attempt(self):
             """The person does it: the veil goes, the mouse reaches the content, and nothing is done for him."""
-            self.trying, self.before = True, self.sign()
-            self.host.pane.setFocus()
+            if not self.lay():
+                return
+            self.advance.stop()
+            what = self.steps[self.at][0]
+            self.filtered = _bar_target(self.pane, filtered=True)[0] if what == "unrange" else None
+            self.trying = True
+            self.before = self.sign() if (self.pane.kind, what) not in SELECTIONS and what != "unrange" else None
+            self.buttons["try"].setChecked(True)
             self.drawing.update()
 
         def go(self, by):
+            if not self.lay() or not self.update_steps():
+                return
             to = self.at + by
             if 0 <= to < len(self.steps):
                 self.at = to
                 self.show_step()
-            elif by > 0:
-                self.lay()
+
+        def update_steps(self):
+            current = self.steps[self.at][0]
+            offered = steps(self.pane)
+            if offered == self.steps:
+                return True
+            at = next((n for n, row in enumerate(offered) if row[0] == current), None)
+            if at is None:
+                self.end()
+                return False
+            self.steps, self.at = offered, at
+            self.count.setText("%d / %d%s" % (at + 1, len(offered), "  ✓" if current in self.done else ""))
+            self.buttons["before"].setEnabled(at > 0)
+            self.buttons["after"].setEnabled(at < len(offered) - 1)
+            self.title.setText(offered[at][1])
+            return True
 
         def to_list(self):
             self.end()
             self.host.show_keys()
 
         def end(self):
+            from shiboken6 import isValid
+            if self.closed:
+                return
+            self.closed, self.trying = True, False
             self.timer.stop()
+            self.advance.stop()
             self.body.removeEventFilter(self)
             self.host.removeEventFilter(self)
+            restore = self.host.focusWidget()
             for one in (self.drawing, self):
                 one.hide()
                 one.deleteLater()
+            if (restore is not None and (restore is self or self.isAncestorOf(restore))
+                    and self.return_focus is not None and isValid(self.return_focus) and self.return_focus.isVisibleTo(self.host)):
+                self.return_focus.setFocus()
             self.gone.emit()
 
         def eventFilter(self, thing, event):
@@ -548,13 +679,21 @@ def tour_class(QtWidgets, QtGui, QtCore):
                 QtCore.QTimer.singleShot(0, self, self.end)      # a click outside of the window
             return False
 
-        def keyPressEvent(self, event):
+        def take_key(self, event):
+            """案内が開いている間のキー操作。 / Keep keyboard navigation within the guide."""
             step = {Qt.Key.Key_Right: 1, Qt.Key.Key_Left: -1, Qt.Key.Key_Down: 1, Qt.Key.Key_Up: -1}.get(event.key())
             if event.key() == Qt.Key.Key_Escape:
                 self.end()
             elif step:
                 self.go(step)
-            else:
-                super().keyPressEvent(event)
+            elif event.key() in (Qt.Key.Key_Tab, Qt.Key.Key_Backtab):
+                backwards = event.key() == Qt.Key.Key_Backtab or bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
+                buttons = [b for b in self.buttons.values() if b.isVisible() and b.isEnabled()]
+                current = next((n for n, b in enumerate(buttons) if b.hasFocus()), len(buttons) if backwards else -1)
+                buttons[(current + (-1 if backwards else 1)) % len(buttons)].setFocus()
+            elif event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
+                focused = self.host.focusWidget()
+                if focused in self.buttons.values():
+                    focused.click()
 
     return Tour
