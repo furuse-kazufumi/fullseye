@@ -5,6 +5,23 @@ import pytest
 
 import spc
 
+
+@pytest.mark.parametrize("datum,sign,ticks", [
+    (2.0**29, 1, [-315, -182, 209, 289]),
+    (-(2.0**31), -1, [-209, -117, 89, 240]),
+])
+def test_capability_preserves_signed_distances_and_pooled_spread(datum, sign, ticks):
+    unit = abs(np.spacing(datum))
+    x = sign * unit * np.asarray(ticks, dtype=float)
+    limits = (None, datum) if sign == 1 else (datum, None)
+    result = spc.spc_capability(datum + x, *limits, subgroup=2, within="pooled")
+    room = -sum(ticks) * unit / len(ticks)
+    inside = unit * (sum((b - a)**2 for a, b in zip(ticks[::2], ticks[1::2])) / 4)**0.5
+    print(result["cpk"], result["ppk"], result["std_within"], result["std_overall"])
+    assert result["std_within"] == pytest.approx(inside, rel=1e-12, abs=0)
+    assert result["cpk"] == pytest.approx(room / (3 * inside), rel=1e-12, abs=0)
+    assert result["ppk"] == pytest.approx(room / (3 * x.std(ddof=1)), rel=1e-12, abs=0)
+
 #: R の qcc 2.7 の pistonrings、最初の 25 群 × 5 個。74 mm からの差 [µm]。
 RINGS = np.array([30, 2, 19, -8, 8, -5, -8, 1, 11, 4, -12, 24, 21, 5, 2, 2, -4, -7, 15, 9, -8, 7, 15, -11, 14, 9, -6, -3, -15, -7, -5, 6, -6, 0, 5, -15, 3, -7, 15, -12, 8, -5,
                   9, 5, 4, -2, 0, -10, 7, -5, -6, -2, -6, -5, -10, 4, 0, 7, 0, -4, -17, 2, -2, -3, 12, 6, -33, -6, 0, -16, 12, 14, -2, -1, 7, 0, -16, 5, -2, -4, -6, 12, -14,

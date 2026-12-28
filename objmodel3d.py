@@ -533,6 +533,8 @@ def volume_object_model_3d_relative_to_plane(points, plane=(0, 0, 1, 0)):
     平面と最も低い上側の点の間は含まれない。物体全体の凸包を平面で切った体積と 1 % を超えて違うときは、
     両方の値を ``UserWarning`` で知らせる(返り値は上側の点の凸包のまま)。
 
+    平面上の判定には法線方向の丸め幅を使う。 Plane membership uses the rounding bound along the normal.
+
     面のある入力(``(vertices, faces)`` の tuple か ``{"points", "triangles"}``)では凸包を使わず、面と平面の間の、
     平面より上の体積を返す。面の向きはそろっていること(閉じた面なら、へこみや穴も正しく引かれる)。
 
@@ -549,11 +551,14 @@ def volume_object_model_3d_relative_to_plane(points, plane=(0, 0, 1, 0)):
     a, b, c, d = plane; nrm = np.array([a, b, c], float)
     n = _plane_normal_norm(nrm, "volume_object_model_3d_relative_to_plane")
     signed = (p @ nrm + d) / n
-    # 平面に載った点の符号は丸めで決まるので、座標の大きさに対する相対量で 0 とみなす
-    # float32 の点群は座標そのものが 6e-8 で丸められている
+    # 法線方向に寄与する座標の丸めだけで平面上かを判定する。
+    # Bound coordinate rounding along the normal, including cancellation with d.
     dt = np.asarray(points).dtype
     rel = max(1e-12, 4 * float(np.finfo(dt).eps)) if dt.kind == "f" else 1e-12
-    tol = rel * max(float(np.abs(p).max(initial=0.0)), abs(float(d)) / n)
+    magnitudes = np.abs(nrm) / n
+    projected_scale = sum(w * float(np.abs(p[:, i]).max(initial=0.0))
+                          for i, w in enumerate(magnitudes) if w)
+    tol = rel * max(projected_scale, abs(float(d)) / n)
     signed = np.where(np.abs(signed) <= tol, 0.0, signed)
     import warnings
     up = signed > 0
@@ -569,7 +574,9 @@ def volume_object_model_3d_relative_to_plane(points, plane=(0, 0, 1, 0)):
         # 平面に載った点が物体の底面か、周りの地面かは点だけでは決まらない: 真下の柱より大きく
         # はみ出すときは地面の疑いがあるので数えず、両方の値を知らせる
         column = _hull_volume(np.vstack([p[up], p[up] - signed[up, None] * nrm / n]))
-        if volume > 1.5 * column and not _all_on_outline(p[signed == 0], nrm / n, tol):
+        if volume > 1.5 * column and not _all_on_outline(
+            p[signed == 0], nrm / n, rel * max(float(np.abs(p).max()), abs(float(d)) / n),
+        ):
             above = _hull_volume(p[up])
             warnings.warn("volume_object_model_3d_relative_to_plane: points in the plane reach far beyond "
                           "the points above it (ground around the object?). Returned: volume without them "

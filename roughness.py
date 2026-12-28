@@ -175,7 +175,8 @@ def surface_filter(z, dx, lambda_c=None, lambda_s=None, kind="gaussian",
       畳み込みはカーネル半径(``GAUSS_TRUNCATE·λc`` = 0.75 λc、4 σ)のぶん、端で「無い所の
       データ」を要る。規格(ISO 16610-28)は評価領域を両端から削ることを前提にする。
 
-      * ``"reject"``(既定)—— 両端 ``ceil(0.75 λc/pitch)`` 標本を**捨てる**。
+      * ``"reject"``(既定)—— 各軸で、使った核の半径の**和**だけ両端を削る。
+        The crop on each axis is the sum of the radii of the applied kernels.
         出力は入力より小さい配列になる。捨てた領域は「測っていない」ので、
         これが唯一嘘のない選択肢。
       * ``"mirror"`` —— 鏡像で延長して同じ形を返す。端では面が偶関数だと仮定する。
@@ -264,9 +265,9 @@ def surface_filter(z, dx, lambda_c=None, lambda_s=None, kind="gaussian",
     if end_effect != "reject":
         return rough, wav
 
-    lam_edge = lc if lc is not None else ls
-    ry = _gauss_radius(lam_edge, fy)
-    rx = _gauss_radius(lam_edge, fx)
+    cutoffs = (ls, lc) if ls is not None and lc is not None else (lc if lc is not None else ls,)
+    ry = sum(_gauss_radius(cutoff, fy) for cutoff in cutoffs)
+    rx = sum(_gauss_radius(cutoff, fx) for cutoff in cutoffs)
     if 2 * ry >= ny or 2 * rx >= nx:
         raise ValueError(
             f"{op}: end_effect='reject' would discard the whole field "
@@ -902,7 +903,8 @@ def surface_psd(z, dx, kind="areal", dy=None):
     """高さ場のパワースペクトル密度。``(q, C)`` を返す。**規約を引数で明示する。**
 
     引数
-      z       高さ場(平均は内部で引く。DC ビンは返さない)。
+      z       高さ場(平均を引き、FFT 原点だけを除いて環平均)。
+              Subtract the mean and exclude only the FFT origin before binning.
       dx, dy  標本間隔。``dy=None`` は正方画素。
       kind    ``"areal"`` … 2 次元 PSD ``C_2D(q)`` の環平均。
               ``"radial"`` … 1 次元動径 PSD ``C_1D(q) = 2π q C_2D(q)``。
@@ -977,11 +979,11 @@ def surface_psd(z, dx, kind="areal", dy=None):
     dq = max(1.0 / (ny * fy), 1.0 / (nx * fx))
     idx = np.rint(qr / dq).astype(np.int64)
     nb = int(idx.max()) + 1
-    cnt = np.bincount(idx.ravel(), minlength=nb).astype(np.float64)
-    qsum = np.bincount(idx.ravel(), weights=qr.ravel(), minlength=nb)
-    csum = np.bincount(idx.ravel(), weights=c2d.ravel(), minlength=nb)
-    keep = np.zeros(nb, dtype=bool)
-    keep[1:] = cnt[1:] > 0                      # DC ビンは落とす
+    modes = idx.ravel()[1:]
+    cnt = np.bincount(modes, minlength=nb).astype(np.float64)
+    qsum = np.bincount(modes, weights=qr.ravel()[1:], minlength=nb)
+    csum = np.bincount(modes, weights=c2d.ravel()[1:], minlength=nb)
+    keep = cnt > 0
     q = qsum[keep] / cnt[keep]
     c = csum[keep] / cnt[keep]
     if kind == "radial":
@@ -1037,12 +1039,40 @@ def _check_robust_args(c, max_iter, tol, op: str) -> tuple[float, int, float]:
     return cc, mi, tt
 
 
+def _affine_fixed_point(z, fit, c, floor, order, it):
+    """多数派が丸め精度で平坦・アフィンな場合を確認する。 / Check for an affine inlier background."""
+    trend = np.zeros_like(z)
+    if order == 1:
+        for axis, size in enumerate(z.shape):
+            shape = [1] * z.ndim
+            shape[axis] = size
+            trend += np.median(np.diff(z, axis=axis)) * np.arange(size).reshape(shape)
+    trend += np.median(z - trend)
+    residual = z - trend
+    abs_residual = np.abs(residual)
+    b = float(np.median(abs_residual))
+    roundoff = min(floor, 32 * np.finfo(np.float64).eps * float(np.abs(trend).max()))
+    if b > roundoff:
+        return None
+    w = _biweight(residual, max(c * b, floor))
+    if np.any((abs_residual > roundoff) & (w > 0)):
+        return None
+    # 通常の窓の支持・階数を検査する。アフィン解は反復の数値揺れを避けて直接返す。
+    # Check the regular support and rank before returning the analytic fixed point.
+    fit(w)
+    return trend, {"iterations": it, "converged": True, "robust": True,
+                   "n_zero_weight": int(np.count_nonzero(w == 0.0)),
+                   "min_weight": float(w.min()), "scale_B": b}
+
+
 def _irls(z: np.ndarray, fit, c: float, max_iter: int, tol: float, robust: bool,
-          op: str) -> tuple[np.ndarray, dict]:
+          op: str, order: int) -> tuple[np.ndarray, dict]:
     """biweight の反復再重み付け。``fit(w)`` は重み ``w`` での平均線(``z`` と同形)を返す。
 
     線形(重み 1)の解から始め、残差の中央値 ``B`` で ``δ = biweight(r, c·B)`` を作り直して
     当てはめ直す。平均線の変化量が ``tol * B`` 以下になったら収束。
+    局所回帰で重みを失う場合は、残差が丸め精度のアフィン解と窓内の支持を確認する。
+    If local weights collapse, verify an affine solution at rounding precision and check window support.
     ★``max_iter`` 回で収束しなければ **値を返さず拒否する**(fail-closed。途中の値は
     「もっともらしいが収束していない」ので、黙って返すと外れ値の影響が残ったまま通る)。
     """
@@ -1051,12 +1081,25 @@ def _irls(z: np.ndarray, fit, c: float, max_iter: int, tol: float, robust: bool,
         return m, {"iterations": 0, "converged": True, "robust": False,
                    "n_zero_weight": 0, "min_weight": 1.0, "scale_B": float("nan")}
     floor = 1e-12 * max(float(np.ptp(z)), 1e-300)
+    checked_affine = False
     for it in range(1, max_iter + 1):
         r = z - m
         b = float(np.median(np.abs(r)))
+        if b <= floor and not checked_affine:
+            exact = _affine_fixed_point(z, fit, c, floor, order, it)
+            if exact is not None:
+                return exact
+            checked_affine = True
         cb = max(c * b, floor)
         w = _biweight(r, cb)
-        m_new = fit(w)
+        try:
+            m_new = fit(w)
+        except ValueError:
+            if not checked_affine:
+                exact = _affine_fixed_point(z, fit, c, floor, order, it)
+                if exact is not None:
+                    return exact
+            raise
         step = float(np.max(np.abs(m_new - m)))
         m = m_new
         if step <= tol * max(b, floor):
@@ -1169,7 +1212,7 @@ def robust_gaussian_profile(z, dx, lambda_c, c=ROBUST_C, order=1, robust=True,
                              "one sample); refusing to return a value")
         return (b0 * m2 - m1 * b1) / det
 
-    m, info = _irls(a, fit, cc, mi, tt, bool(robust), op)
+    m, info = _irls(a, fit, cc, mi, tt, bool(robust), op, order)
     return a - m, m, info
 
 
@@ -1225,7 +1268,7 @@ def robust_spline_profile(z, dx, lambda_c, c=ROBUST_C, robust=True, max_iter=Non
             raise ValueError(f"{op}: the banded solve returned a non-finite mean line")
         return out
 
-    m, info = _irls(a, fit, cc, mi, tt, bool(robust), op)
+    m, info = _irls(a, fit, cc, mi, tt, bool(robust), op, 1)
     return a - m, m, info
 
 
@@ -1286,5 +1329,5 @@ def robust_gaussian_surface(z, dx, lambda_c, c=ROBUST_C, order=1, robust=True,
                              "on a line or a point); refusing to return a value")
         return np.linalg.solve(mat, rhs)[..., 0, 0]
 
-    m, info = _irls(a, fit, cc, mi, tt, bool(robust), op)
+    m, info = _irls(a, fit, cc, mi, tt, bool(robust), op, order)
     return a - m, m, info

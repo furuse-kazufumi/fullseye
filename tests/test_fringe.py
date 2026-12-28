@@ -17,6 +17,21 @@ pytest.importorskip("skimage")
 import fringe
 
 
+@pytest.mark.parametrize("shape,method", [((1, 19), "four_step"), ((13, 1), "general")])
+def test_decode_fringe_checks_mask_shape_before_modulation(shape, method):
+    phases = np.arange(4) * np.pi / 2
+    stack = np.broadcast_to((2 + np.cos(0.4 - phases))[:, None, None], (4, 13, 19))
+    mask = np.ones(shape, dtype=bool)
+    mask.flat[1] = False
+    with pytest.raises(ValueError, match="mask shape"):
+        fringe.decode_fringe(stack, mask=mask, min_modulation=0.2, method=method)
+    valid = np.ones((13, 19), dtype=bool)
+    valid[4, 7] = False
+    height = fringe.decode_fringe(stack, mask=valid, min_modulation=0.2, method=method)
+    np.testing.assert_allclose(height[valid], 0.4, atol=1e-14, rtol=0)
+    assert np.isnan(height[4, 7])
+
+
 # --------------------------------------------------------------------------- #
 # ヘルパ                                                                        #
 # --------------------------------------------------------------------------- #

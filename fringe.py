@@ -213,6 +213,14 @@ def modulation(images) -> np.ndarray:
 # --------------------------------------------------------------------------- #
 # 3. 2D 位相アンラップ(skimage ラッパ / NaN・マスク対応)                        #
 # --------------------------------------------------------------------------- #
+def _phase_mask(mask, shape):
+    """位相と同じ形のマスクを得る。 / Require a mask with the phase map's shape."""
+    mask = np.asarray(mask, dtype=bool)
+    if mask.shape != shape:
+        raise ValueError(f"mask shape {mask.shape} does not match wrapped shape {shape}")
+    return mask
+
+
 def unwrap_phase_2d(wrapped, mask=None, crop_valid=False) -> np.ndarray:
     """wrapped phase を skimage.restoration.unwrap_phase で連続位相に展開する。
 
@@ -260,11 +268,7 @@ def unwrap_phase_2d(wrapped, mask=None, crop_valid=False) -> np.ndarray:
 
     invalid = ~np.isfinite(arr)
     if mask is not None:
-        mask = np.asarray(mask, dtype=bool)
-        if mask.shape != arr.shape:
-            raise ValueError(
-                f"mask shape {mask.shape} does not match wrapped shape {arr.shape}"
-            )
+        mask = _phase_mask(mask, arr.shape)
         invalid = invalid | (~mask)
 
     if not invalid.any():
@@ -391,7 +395,8 @@ def decode_fringe(phase_shift_images, ref_phase=None, k=1.0,
     phase_shift_images: N-step 位相シフト縞画像列((N,H,W) または長さ N のシーケンス)。
     ref_phase:          参照平面(高さ 0)のアンラップ済み位相。None なら高さ = k·(unwrapped)。
     k:                  位相→高さ較正定数。
-    mask:               省略可。True=有効画素。無効画素は NaN。
+    mask:               省略可。位相と同じ形状で True=有効画素。無効画素は NaN。
+                        Optional, with the same shape as the phase map. Invalid pixels are NaN.
     min_modulation:     省略可。指定すると modulation < この値の画素を低信頼として無効化。
 
     返り値: 高さマップ(2D float)。ref_phase=None のときは k を掛けた連続位相を返す。
@@ -439,12 +444,12 @@ def decode_fringe(phase_shift_images, ref_phase=None, k=1.0,
         raise ValueError("method must be 'general' or 'four_step'")
     wrapped = _wrapped_phase_from_sums(stack, s, c)
 
-    reliab = None
+    reliab = mask
     if min_modulation is not None:
-        reliab = _modulation_from_sums(stack, s, c) >= float(min_modulation)
-    if mask is not None:
-        m = np.asarray(mask, dtype=bool)
-        reliab = m if reliab is None else (reliab & m)
+        if mask is not None:
+            reliab = _phase_mask(mask, wrapped.shape)
+        good_modulation = _modulation_from_sums(stack, s, c) >= float(min_modulation)
+        reliab = good_modulation if reliab is None else (good_modulation & reliab)
 
     if ref_phase is None:
         return float(k) * unwrap_phase_2d(wrapped, mask=reliab)

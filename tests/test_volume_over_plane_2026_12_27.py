@@ -10,6 +10,21 @@ CUBE = np.array(list(itertools.product((0.0, 1.0), repeat=3)))
 vol = o.volume_object_model_3d_relative_to_plane
 
 
+@pytest.mark.parametrize("axis,datum,sides,height", [
+    (2, 2**21, (10, 6), 0.375), (0, -(2**22), (14, 5), 0.75),
+])
+def test_tangential_float32_datum_does_not_hide_a_lid(axis, datum, sides, height):
+    points = np.array(list(itertools.product((0, sides[0]), (0, sides[1]), (height,))), np.float32)
+    points[:, :2] += datum
+    points = np.roll(points, axis - 2, axis=1)
+    plane = (*(np.arange(3) == axis).astype(float), 0.0)
+    with warnings.catch_warnings(record=True) as seen:
+        got = vol(points, plane)
+    print(got, [str(w.message) for w in seen])
+    assert got == pytest.approx(sides[0] * sides[1] * height, rel=1e-12)
+    assert any("thin surface" in str(w.message) for w in seen)
+
+
 @pytest.mark.parametrize("size", [(1, 1, 1), (2, 3, 5), (0.002, 0.003, 0.005)])
 def test_box_standing_on_the_plane(size):
     with warnings.catch_warnings():

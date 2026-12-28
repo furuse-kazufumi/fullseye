@@ -4,6 +4,29 @@ import pytest
 import spc
 
 
+@pytest.mark.parametrize("datum,ticks", [
+    (2.0**30, [[[4, 9, 11], [15, 19, 22]], [[30, 31, 39], [41, 42, 50]]]),
+    (-(2.0**32), [[[2, 8, 13], [11, 17, 19]], [[27, 29, 37], [33, 35, 43]]]),
+])
+def test_gauge_anova_keeps_repeatability_and_partition_at_distant_datum(datum, ticks):
+    from fractions import Fraction
+
+    cells = np.asarray(ticks)
+    unit = abs(np.spacing(datum))
+    table = {"part": np.repeat(["a", "b"], 6), "operator": np.tile(np.repeat(["m", "n"], 3), 2),
+             "value": datum + unit * cells.ravel()}
+    ss = spc.msa_anova_table(table)["ss"] / unit**2
+    repeat = sum((Fraction(v) - Fraction(int(row.sum()), len(row)))**2
+                 for row in cells.reshape(-1, 3) for v in map(int, row))
+    gauge = spc.msa_gauge_rr(table, tolerance=100 * unit, pool_interaction=False)
+    print(ss, gauge["pct_tolerance"][0])
+    assert ss[3] == pytest.approx(float(repeat), rel=1e-12, abs=0)
+    assert ss[:4].sum() == pytest.approx(ss[4], rel=1e-12, abs=0)
+    centered = spc.msa_gauge_rr(dict(table, value=table["value"] - datum), tolerance=100 * unit,
+                                 pool_interaction=False)
+    assert gauge["pct_tolerance"][0] == pytest.approx(centered["pct_tolerance"][0], rel=1e-12, abs=0)
+
+
 def _table():
     # one operator: EV^2 is exactly the mean of the cell variances and there is no operator effect
     rng = np.random.default_rng(1)
