@@ -133,6 +133,7 @@ _MADE_SURFACE = r"\b(surfaces?|oberflächen?)\b|表面|표면"
 #: The operators of 1.3.6 (clouds, splats, groups, tables of regions, cameras, planes, solids) and 1.3.7 (robot arms, frames, good and bad
 #: parts), and the choice at a place of 1.3.5. Each row
 #: names its kind of data, so it stands in front of the general rows of :data:`TASKS`.
+_ROLLING = r"\brolling[- ]?shutters?\b|ローリング ?シャッター?|卷帘快门|捲簾快門|롤링 ?셔터"
 _TASKS_NAMED_DATA = (
     ((_GS, _OPEN), _CLOUD, ("gs_read",)),
     ((_GS, _CLOUD), None, ("gs_to_cloud",)),
@@ -264,6 +265,15 @@ _TASKS_NAMED_DATA = (
     ((_MADE_SURFACE, r"\bsteps?\b|\bschritte?\b|工程|步骤|步驟|단계"), None, ("surface_parts", "surface_recipes")),
     ((_MADE_SURFACE, r"\b(simulat\w*|grow\w*|generat\w*)\b|模擬|作った|作る|模拟|시뮬", r"\b(light|render\w*|illuminat\w*)\b|照明|写し|光照|조명"), None, ("surface_image", "grow_surface")),
     ((_MADE_SURFACE, r"\b(simulat\w*|grow\w*|generat\w*)\b|模擬|模拟|시뮬"), None, ("grow_surface", "surface_image")),
+    # rows read one after another, holes in a depth image (1.3.9)
+    ((_ROLLING, r"\b(simulat\w*|synthe\w*|mak(?:e|ing) a|test (?:picture|image)s?|erzeugen|simulier\w*)\b|模擬|作りたい|作る|模拟|시뮬"), None, ("rs_distort", "rs_correct")),
+    ((_ROLLING, r"\b(vibrat\w*|shak\w*|wobbl\w*|straight (?:edge|line)|schwing\w*|gerade\w*)\b|振動|揺れ|直線|まっすぐ|振动|직선|진동"), None, ("rs_estimate_from_line", "rs_correct")),
+    ((_ROLLING, r"\b(speeds?|velocit\w*|how fast|\w*geschwindigkeit)\b|速さ|速度|속도"), None, ("rs_estimate_motion", "rs_correct")),
+    ((_ROLLING,), r"\b(what is|explain)\b|とは", ("rs_correct", "rs_estimate_motion")),
+    ((r"\b(moving|moves|conveyor|bewegt\w*)\b|動く|動いて|流れる|移动|移動|움직이", r"\b(slant\w*|skew\w*|leans?|leaning|schief|schräg)\b|斜めに|傾いて|歪んで|倾斜|傾斜|기울", _PHOTO + r"|\bbild\w*"),
+     r"\b(camera is|tilted camera)\b", ("rs_correct", "rs_estimate_motion")),
+    ((r"\b(depth|range) (?:images?|maps?|pictures?|data)\b|\btiefenbild\w*|深度画像|距離画像|深度マップ|深度图|深度圖|깊이 ?(?:영상|이미지|맵)", r"\b(holes?|missing|gaps?|fill\w*|complet\w*|löcher\w*|lücken\w*)\b|穴|欠け|抜け|埋め|空洞|缺失|补全|補全|구멍|채우"),
+     r"\b(measur\w*|drill\w*|diameter)\b|直径|測", ("depth_complete", "fill_holes")),
     # robot arms, coordinate frames, good and bad parts (1.3.7)
     ((_ROBOT, r"\b(writ(?:e|es|ing)|schreib\w*|handwriting)\b|字を書|書かせ|写字|寫字|글씨"),
      r"\b(files?|pose|program\w*|code|datei)\b|姿勢|位姿|ファイル|文件|檔案|자세|파일", ("arm_writing_path", "text_strokes", "arm_path")),

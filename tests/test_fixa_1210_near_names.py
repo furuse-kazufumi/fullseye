@@ -27,7 +27,10 @@ _OP_FIND_129_TOP3.update({
     # 1.3.8: new operators for soft bodies and for the path of an arm have the word itself in their names
     # 1.3.8: 柔らかい物と腕の経路の新しい op が、同じ語を名前に持つので隣に来た
     "xmh_soft": ["xmh_soft", "soft_box_mesh", "soft_equilibrium"],
-    "simulate_motion": ["simulate_motion", "arm_motion_clearance", "flow_from_depth_motion"],
+    # 1.3.9: the functions for a rolling shutter use "motion" and "shutter" too; they stand beside the one that draws the effect
+    # 1.3.9: ローリングシャッターの新しい op が同じ語を使い、隣に来た。先頭は同じ
+    "simulate_motion": ["simulate_motion", "arm_motion_clearance", "aug_motion_blur"],
+    "aug_rolling_shutter": ["aug_rolling_shutter", "rs_correct", "rs_distort"],
     # 1.3.8: 65 new operators use the words gauss, mean, noise, line, grad; each counts a little less. The exact name is still
     # first, and a neighbour a point or two apart changed places
     # 1.3.8: 新しい 65 本が gauss・mean・noise などの語を使い、その語の重みが少し下がった。先頭は同じで、1〜2 点差の隣が入れ替わった

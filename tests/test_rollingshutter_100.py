@@ -74,7 +74,7 @@ def test_depth_steps_are_flagged_and_without_depth_it_is_said():
     loose = R.rs_correct(img, m, LT, depth=z, depth_ref=1.25, depth_tolerance_px=3.0)["flags"] == 2
     assert loose.sum() < f2.sum()
     plain = R.rs_correct(img, m, LT)
-    assert any("every point is taken to move alike" in n for n in plain["notes"])
+    assert "every point is taken to move alike" in " ".join(plain["notes"])
 
 
 def test_two_pictures_give_the_translation():
@@ -106,7 +106,7 @@ def test_a_grid_is_noted():
     yy, xx = np.mgrid[0:H, 0:W].astype(float)
     img = 0.5 + 0.2 * np.sin(2 * np.pi * xx / 12.0) + 0.2 * np.sin(2 * np.pi * yy / 12.0)
     est = R.rs_estimate_motion(img, np.roll(img, (2, 5), axis=(0, 1)), 0.01, LT, block_px=24)
-    assert any("repeating pattern" in n for n in est["notes"])
+    assert "repeating pattern" in " ".join(est["notes"])
 
 
 def test_a_bent_edge_gives_the_vibration_and_the_angle_gives_the_speed():
@@ -116,7 +116,7 @@ def test_a_bent_edge_gives_the_vibration_and_the_angle_gives_the_speed():
     est = R.rs_estimate_from_line(np.column_stack([r, c]), 2e-5, height=200)
     vib = [m for m in est["motion"] if m["kind"] == "vibration"][0]
     assert vib["frequency_hz"] == pytest.approx(700, rel=0.05) and vib["amplitude_px"][1] == pytest.approx(1.5, rel=0.1)
-    assert any("true_angle_deg" in n for n in est["notes"])
+    assert "true_angle_deg" in " ".join(est["notes"])
     c2 = 50 + 3000 * t
     est2 = R.rs_estimate_from_line(np.column_stack([r, c2]), 2e-5, true_angle_deg=90.0, height=200)
     tr = [m for m in est2["motion"] if m["kind"] == "translation"][0]
@@ -169,7 +169,9 @@ def test_the_speed_is_the_derivative_of_the_displacement(motion):
     r, c = np.array([3.0, 50.0]), np.array([80.0, 10.0])
     h = 1e-7
     lo, hi = R._disp(m, 1e-3 - h, r, c, 1.0), R._disp(m, 1e-3 + h, r, c, 1.0)
-    for v, p, q in zip(R._rate(m, 1e-3, r, c, 1.0), lo, hi):
+    rate = R._rate(m, 1e-3, r, c, 1.0)
+    assert len(rate) == len(lo) == len(hi) == 2
+    for v, p, q in zip(rate, lo, hi):
         assert v == pytest.approx((q - p) / (2 * h), rel=1e-5, abs=1e-3)
 
 
@@ -212,7 +214,7 @@ def test_the_error_of_a_wrong_motion_or_line_time_is_told(motion):
         assert np.max(np.abs(true - told)[ok]) < 0.12 * told[ok].max() + 1e-6
         assert told[ok].max() == pytest.approx(true[ok].max(), rel=0.12)
         assert c["error_per_percent_px"][key] == pytest.approx(told[both].max() / 3, rel=1e-2)
-    assert any("does not show in the result" in n for n in R.rs_correct(img, motion, LT)["notes"])
+    assert "does not show in the result" in " ".join(R.rs_correct(img, motion, LT)["notes"])
     assert R.rs_correct(img, motion, LT)["position_error_px"] is None
 
 
@@ -239,8 +241,8 @@ def test_a_part_moving_over_a_still_background():
     assert np.mean(np.abs(c["image"] - at_once)[ok] > 0.05) < 0.02       # the part's one-pixel rim is mixed
     alike = R.rs_correct(read, m, LT)
     assert np.abs(alike["image"] - at_once)[:15, 20:-20].max() > 0.1      # the background was sheared
-    assert any("background that stands still" in n for n in alike["notes"])
-    assert not any("background that stands still" in n for n in c["notes"])
+    assert "background that stands still" in " ".join(alike["notes"])
+    assert "background that stands still" not in " ".join(c["notes"])
     for bad, why in ((on.astype(float), "bool"), (on[1:], "bool"), (np.zeros_like(on), "False everywhere")):
         with pytest.raises(ValueError, match=why):
             R.rs_correct(read, m, LT, moving=bad)
@@ -300,10 +302,10 @@ def test_fine_texture_does_not_shift_the_answer():
 def test_a_speed_that_changes_is_told_from_noise():
     acc = _read(2, 0.0, v=(0, 2000), acc=5e5), _read(2, 0.006, v=(0, 2000), acc=5e5)
     e = R.rs_estimate_motion(*acc, 0.006, 3e-5)
-    assert any("not constant" in n for n in e["notes"])
+    assert "not constant" in " ".join(e["notes"])
     noisy = _read(2, 0.0, v=(0, 2000), noise=0.09), _read(2, 0.006, v=(0, 2000), noise=0.09)
     e = R.rs_estimate_motion(*noisy, 0.006, 3e-5)
-    assert not any("not constant" in n for n in e["notes"])
+    assert "not constant" not in " ".join(e["notes"])
 
 
 def test_noise_alone_is_refused():

@@ -207,7 +207,10 @@ def test_checks_are_taken_on_the_surface():
 
 def test_every_parameter_says_what_it_means():
     e = G.surface_parts(explain=True)
+    assert len(e) > 5
     assert set(e) == set(G.surface_parts())
     for part, params in e.items():
         assert set(params) == set(G.surface_parts()[part])
-        assert all(isinstance(v["meaning"], str) and v["meaning"] for v in params.values())
+    meanings = [v["meaning"] for params in e.values() for v in params.values()]
+    assert len(meanings) > 30
+    assert all(isinstance(m, str) and m for m in meanings)

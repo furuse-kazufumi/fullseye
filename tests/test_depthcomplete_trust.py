@@ -111,13 +111,13 @@ def test_noise_that_disagrees_is_said():
         r = _over(z, keep, rng, given=given)[2]
         assert r["noise_seen_mm"] == pytest.approx(0.5, rel=0.25)
         assert any("scatter by about" in n for n in r["notes"])
-    assert not any("scatter by about" in n for n in _over(z, keep, rng)[2]["notes"])
+    assert "scatter by about" not in " ".join(_over(z, keep, rng)[2]["notes"])
 
 
 def test_zeros_taken_as_readings_are_said_and_bad_align_refused():
     d = np.full((20, 20), 600.0)
     d[5:9, 5:9] = 0
-    assert any("invalid=0" in n for n in D.depth_complete(d, noise_mm=0.5)["notes"])
+    assert "invalid=0" in " ".join(D.depth_complete(d, noise_mm=0.5)["notes"])
     assert D.depth_complete(d, noise_mm=0.5, invalid=0)["counts"]["filled"] == 16
     with pytest.raises(ValueError, match="align_px"):
         D.depth_complete(d, noise_mm=0.5, align_px=1.5)

@@ -1,0 +1,159 @@
+{
+ "about": "Requests in everyday words for the operators added in 1.3.9. The word tables were written with these in view: a regression test, no measure of quality.",
+ "asked": [
+  {
+   "ops": [
+    "rs_correct"
+   ],
+   "lang": "ja",
+   "q": "ローリングシャッターの歪みを直したい"
+  },
+  {
+   "ops": [
+    "rs_correct"
+   ],
+   "lang": "ja",
+   "q": "コンベアで動く部品が写真で斜めに写る"
+  },
+  {
+   "ops": [
+    "rs_correct"
+   ],
+   "lang": "en",
+   "q": "remove the rolling shutter distortion from a photo"
+  },
+  {
+   "ops": [
+    "rs_correct"
+   ],
+   "lang": "en",
+   "q": "a moving part looks slanted in the picture"
+  },
+  {
+   "ops": [
+    "rs_correct"
+   ],
+   "lang": "zh",
+   "q": "校正卷帘快门造成的变形"
+  },
+  {
+   "ops": [
+    "rs_correct"
+   ],
+   "lang": "tw",
+   "q": "校正捲簾快門造成的變形"
+  },
+  {
+   "ops": [
+    "rs_correct"
+   ],
+   "lang": "ko",
+   "q": "롤링 셔터 왜곡을 보정하고 싶다"
+  },
+  {
+   "ops": [
+    "rs_correct"
+   ],
+   "lang": "de",
+   "q": "Verzerrung durch den Rolling Shutter entfernen"
+  },
+  {
+   "ops": [
+    "rs_estimate_motion"
+   ],
+   "lang": "ja",
+   "q": "ローリングシャッターの写真 2 枚から部品の速さを知りたい"
+  },
+  {
+   "ops": [
+    "rs_estimate_motion"
+   ],
+   "lang": "en",
+   "q": "how fast does the part move, from two rolling shutter pictures"
+  },
+  {
+   "ops": [
+    "rs_estimate_from_line"
+   ],
+   "lang": "ja",
+   "q": "ローリングシャッターで揺れて写った直線から振動を求める"
+  },
+  {
+   "ops": [
+    "rs_estimate_from_line"
+   ],
+   "lang": "en",
+   "q": "read the vibration from a straight edge in a rolling shutter picture"
+  },
+  {
+   "ops": [
+    "rs_distort"
+   ],
+   "lang": "ja",
+   "q": "ローリングシャッターで撮った写真を模擬する"
+  },
+  {
+   "ops": [
+    "rs_distort"
+   ],
+   "lang": "en",
+   "q": "simulate a picture taken with a rolling shutter"
+  },
+  {
+   "ops": [
+    "depth_complete"
+   ],
+   "lang": "ja",
+   "q": "深度画像の穴を埋めたい"
+  },
+  {
+   "ops": [
+    "depth_complete"
+   ],
+   "lang": "ja",
+   "q": "距離画像の欠けた所を不確かさつきで埋める"
+  },
+  {
+   "ops": [
+    "depth_complete"
+   ],
+   "lang": "en",
+   "q": "fill the holes in a depth image"
+  },
+  {
+   "ops": [
+    "depth_complete"
+   ],
+   "lang": "en",
+   "q": "complete missing pixels of a depth map and say how sure they are"
+  },
+  {
+   "ops": [
+    "depth_complete"
+   ],
+   "lang": "zh",
+   "q": "补全深度图中缺失的像素"
+  },
+  {
+   "ops": [
+    "depth_complete"
+   ],
+   "lang": "tw",
+   "q": "補全深度圖中缺失的像素"
+  },
+  {
+   "ops": [
+    "depth_complete"
+   ],
+   "lang": "ko",
+   "q": "깊이 영상의 구멍을 채우고 싶다"
+  },
+  {
+   "ops": [
+    "depth_complete"
+   ],
+   "lang": "de",
+   "q": "Löcher im Tiefenbild füllen"
+  }
+ ]
+}

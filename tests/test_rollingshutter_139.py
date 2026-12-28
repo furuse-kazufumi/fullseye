@@ -251,7 +251,7 @@ def test_a_smaller_part_with_its_own_speed_is_named(v2, box, seed):
     assert e["motion"][0]["velocity_px_s"][1] == pytest.approx(v1, abs=10)
     g = e["blocks_apart"][0]
     assert two[int(g["centre_rc"][0]), int(g["centre_rc"][1])] and g["shift_px"][1] == pytest.approx((v2 - v1) * T, abs=0.2)
-    assert any("next to each other" in q for q in e["notes"])
+    assert "next to each other" in " ".join(e["notes"])
 
 
 @pytest.mark.parametrize("f, a, T", [(200.0, 4.0, 0.0101), (320.0, 3.0, 0.0126)])
@@ -269,7 +269,7 @@ def test_what_two_pictures_never_show_is_always_said_and_ordinary_pictures_get_n
         g = np.random.default_rng(seed)
         v = (g.uniform(-1200, 1200), g.uniform(-2500, 2500))
         e = R.rs_estimate_motion(*_two(_cosines(seed), (140, 180), v, 0.01, 3e-5, noise=0.01), 0.01, 3e-5)
-        assert any("vibration at a multiple of 100 Hz" in q for q in e["cannot_tell"])
+        assert "vibration at a multiple of 100 Hz" in " ".join(e["cannot_tell"])
         noted += bool(e["notes"])
     assert noted <= 1
 
@@ -336,7 +336,7 @@ def test_each_part_that_leaves_is_judged_by_itself(speed, start, stop, other):
     e = R.rs_correct(np.where(seen, 175.0, 23.0), _T(0.0, speed), lt, reference_row=ref, moving=seen)
     gone = true & ((c + dc < 0) | (c + dc > W - 1))
     assert gone.sum() > 100 and np.all(e["flags"][gone] == 1)
-    assert any("may have been there" in q for q in e["notes"])
+    assert "may have been there" in " ".join(e["notes"])
     assert np.all(e["flags"][:75] == 0)                                    # rows away from every part
 
 
@@ -391,7 +391,7 @@ def test_frequencies_the_points_cannot_tell_apart_are_named(step, n, f, a, phase
     e = R.rs_estimate_from_line(np.c_[rows, 52 + d(rows, f, phase)], lt, true_angle_deg=90, frequencies_hz=[alias, f],
                                 reference_row=ref, height=220)
     assert e["motion"][0]["frequency_hz"] == pytest.approx(min(f, alias))
-    assert any("cannot tell this vibration" in q for q in e["notes"])
+    assert "cannot tell this vibration" in " ".join(e["notes"])
     r, c = np.mgrid[0:220, 0:60].astype(float)
     for fr, ph in ((f, phase), (alias, 180 - phase)):                      # whichever is true: within the deviation
         got = R.rs_correct(c - d(r, fr, ph), e["motion"], lt, reference_row=ref)
@@ -404,7 +404,7 @@ def test_ordinary_edges_get_no_word_about_other_frequencies():
         g = np.random.default_rng(seed)
         r = np.arange(200.0)
         c = 50 + 2.0 * np.sin(2 * np.pi * g.uniform(300, 1800) * r * 2e-5) + g.normal(0, 0.05, 200)
-        assert not any("cannot tell this" in q for q in R.rs_estimate_from_line(np.c_[r, c], 2e-5, height=200)["notes"])
+        assert "cannot tell this" not in " ".join(R.rs_estimate_from_line(np.c_[r, c], 2e-5, height=200)["notes"])
 
 
 @pytest.mark.parametrize("m1, m2", [((1.0, -1.0, 0.0), (1.0, 1.0, -2.0)), ((1.0, 0.0, 0.0), (0.0, 0.6, 0.0)),

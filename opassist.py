@@ -177,6 +177,8 @@ _CHOICE_SOURCES = {
 
 #: **手書きの列挙**(モジュール定数が無いもの)。docstring に列挙されている値を写した。
 _CHOICE_LITERAL = {
+    ("rs_estimate_motion", "model"): ("translation", "translation+rotation"),
+    **{(op, "read_from"): ("top", "bottom") for op in ("rs_correct", "rs_distort", "rs_estimate_motion", "rs_estimate_from_line")},
     ("stress_from_strain", "mode"): ("plane_stress", "plane_strain"),
     ("points_in_polygon", "rule"): ("evenodd", "winding"),
     ("polygon_select_at", "rule"): ("evenodd", "winding"),

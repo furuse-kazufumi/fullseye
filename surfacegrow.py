@@ -371,7 +371,7 @@ def _draw_paths(ctx, paths, kernel_width_px):
     s = np.arange(-math.ceil(half), math.ceil(half) + 1, dtype=float)
     across = np.sum(np.where(np.abs(s) < half, 0.5 * (1 + np.cos(np.pi * s / half)), 0.0))
     K *= np.fft.rfft2(imp)
-    del imp
+    imp = None                                                       # free its memory; put() is done
     g = np.fft.irfft2(K, s=(H, W))
     g /= 2.0 * max(across, 1e-12)
     return g[m:H - m, m:W - m]
