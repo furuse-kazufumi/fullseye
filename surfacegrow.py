@@ -1017,7 +1017,7 @@ def _p_crack(S, ctx, rng, p):
         _on_image(mask, op, "change length_um or the shape")
         S["defects"].append({"kind": "crack", "mask": mask, "length_um": sum(lengths) * ctx.um,
                              "length_in_image_um": _length_in_image(ctx, paths, lengths),
-                             "width_um": max(w_px, 1.0) * ctx.um, "depth_um": depth})
+                             "width_um": max(w_px, 1.0) * ctx.um, "depth_um": depth, "depth_in_image_um": float(g.max())})
 
 
 def _p_film(S, ctx, rng, p):
@@ -1096,7 +1096,8 @@ def _p_scratch(S, ctx, rng, p):
     _on_image(mask, op, "change length_um or the shape")
     S["defects"].append({"kind": "scratch", "mask": mask, "length_um": L * ctx.um,
                          "length_in_image_um": _length_in_image(ctx, paths, [L]),
-                         "width_um": max(w_px, 1.0) * ctx.um, "depth_um": depth, "angle_deg": math.degrees(a)})
+                         "width_um": max(w_px, 1.0) * ctx.um, "depth_um": depth,
+                         "depth_in_image_um": float(g.max()), "angle_deg": math.degrees(a)})
 
 
 def _p_dent(S, ctx, rng, p):
@@ -1119,7 +1120,8 @@ def _p_dent(S, ctx, rng, p):
     h = S["height"]
     detail = h - _smooth(ctx, h, max(a / ctx.um / 4.0, 1.0))
     S["height"] = h - fl * bowl * detail - d * bowl + lip
-    S["defects"].append({"kind": "dent", "mask": inside, "length_um": 2 * a, "width_um": 2 * a, "depth_um": d})
+    S["defects"].append({"kind": "dent", "mask": inside, "length_um": 2 * a, "width_um": 2 * a, "depth_um": d,
+                         "depth_in_image_um": float(d * bowl.max())})
 
 
 def _p_rust(S, ctx, rng, p):
@@ -1299,7 +1301,9 @@ def grow_surface(recipe, shape=(512, 512), um_per_px=2.0, seed=0, overrides=None
     ``length_in_image_um``, the part of it that is on the surface; the width is the full width of the groove at its
     foot (at half depth it is about half of that, and never drawn narrower than one pixel). For ``dent`` the diameter
     of the rim, also when it reaches over the edge. For ``rust`` and ``peel`` the size of the largest piece along its
-    own axes, with ``pieces``; the depth of ``rust`` is the deepest pit. A defect cut into a coating that a later
+    own axes, with ``pieces``; the depth of ``rust`` is the deepest pit. For ``scratch``, ``crack`` and ``dent``
+    ``depth_um`` is the depth asked, and ``depth_in_image_um`` the deepest pixel, less where the bottom of a narrow
+    groove falls between pixels or its deepest part is off the surface. A defect cut into a coating that a later
     ``peel`` takes off leaves its mask there. A defect with no pixel on the surface is refused.
 
     A kind of your own is a list of steps; save it as JSON and pass it back as the recipe::

@@ -94,3 +94,13 @@ def test_the_cut_share_is_what_the_height_shows(bumps):
     moved = (b["height_um"] - a["height_um"]) * (1 if bumps else -1)
     assert c["cut_share"] == pytest.approx(np.mean(moved > 1e-10), abs=1e-4)
     assert c["measured"] < c["cut_share"] and "contact" in c["measured_on"]    # the formula is about the contact circles
+
+
+@pytest.mark.parametrize("um", [1.0, 2.0, 4.0])
+@pytest.mark.parametrize("step", [{"part": "scratch", "length_um": 180, "depth_um": 2.0}, {"part": "crack", "length_um": 180},
+                                  {"part": "dent", "ball_radius_um": 300, "depth_um": 3.0, "rim": 0.0}])
+def test_the_depth_in_the_image_is_the_deepest_pixel(step, um):
+    s = G.grow_surface([step], (96, 128), um, 0)
+    d = s["defects"][0]
+    assert d["depth_in_image_um"] == pytest.approx(-s["height_um"].min(), rel=1e-9)
+    assert d["depth_um"] == step.get("depth_um", 15.0)                          # as asked
