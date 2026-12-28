@@ -33895,6 +33895,10 @@
    "de": "Gemessener Dynamikumfang einer HDR-Aufnahme (EMVA-1288-Definition) mit geschlossener Form (``table``).",
    "hi": "HDR capture की मापी गई dynamic range (EMVA 1288 परिभाषा) और उसका closed form (``table``)।"
   },
+  "matchreg/find_deformable_shape_model": {
+   "fp": "142cb2b91c77",
+   "en": "Find a shape with bounded local edge motion after a rigid match."
+  },
   "matchreg/features_sift": {
    "fp": "c27d898dd32f",
    "en": "SIFT keypoints and 128-dimensional descriptors (DoG extrema, Lowe 2004). → table (``kind=\"features\"``).",
