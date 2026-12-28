@@ -24,14 +24,14 @@
    "example_chain_too_long": 16,
    "input_count_differs_from_graph": 2,
    "io_parameter": 128,
-   "mcp_pipeline_failed": 13,
+   "mcp_pipeline_failed": 11,
    "memory_limit": 3,
-   "no_sample_input": 32,
+   "no_sample_input": 33,
    "nonfinite_output": 28,
    "output_type_differs_from_declared": 8,
    "sample_run_failed": 919,
    "time_limit": 9,
-   "unsupported_value": 19
+   "unsupported_value": 20
   }
  },
  "ops": {
@@ -9564,6 +9564,38 @@
    },
    "array_params": []
   },
+  "cloud_take": {
+   "ledger": [
+    "ops3d",
+    "OPS3D"
+   ],
+   "key": "cloud_take",
+   "data": [
+    {
+     "name": "cloud",
+     "sort": "cloud",
+     "literal": false
+    },
+    {
+     "name": "rows",
+     "sort": "indices",
+     "literal": false
+    }
+   ],
+   "params": [],
+   "example": {
+    "stages": [
+     {
+      "op": "cloud_take",
+      "inputs": [
+       "have:cloud",
+       "have:indices"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
   "coat_image": {
    "ledger": [
     "opsdrive",
@@ -13190,32 +13222,6 @@
     "stages": [
      {
       "op": "create_metrology_model"
-     }
-    ]
-   },
-   "array_params": []
-  },
-  "create_ncc_model": {
-   "ledger": [
-    "opsmv",
-    "OPSMV"
-   ],
-   "key": "create_ncc_model",
-   "data": [
-    {
-     "name": "template",
-     "sort": "image2d",
-     "literal": false
-    }
-   ],
-   "params": [],
-   "example": {
-    "stages": [
-     {
-      "op": "create_ncc_model",
-      "inputs": [
-       "have:image"
-      ]
      }
     ]
    },
@@ -24180,66 +24186,6 @@
    },
    "array_params": []
   },
-  "find_ncc_models": {
-   "ledger": [
-    "opsmv",
-    "OPSMV"
-   ],
-   "key": "find_ncc_models",
-   "data": [
-    {
-     "name": "model",
-     "sort": "table",
-     "literal": false
-    },
-    {
-     "name": "image",
-     "sort": "image2d",
-     "literal": false
-    }
-   ],
-   "params": [
-    {
-     "name": "min_score",
-     "kind": "number",
-     "required": false,
-     "unit": null,
-     "default": 0.5
-    },
-    {
-     "name": "max_matches",
-     "kind": "int",
-     "required": false,
-     "unit": null,
-     "default": 10
-    },
-    {
-     "name": "min_distance",
-     "kind": "int",
-     "required": false,
-     "unit": null,
-     "default": 5
-    }
-   ],
-   "example": {
-    "stages": [
-     {
-      "op": "create_ncc_model",
-      "inputs": [
-       "have:image"
-      ]
-     },
-     {
-      "op": "find_ncc_models",
-      "inputs": [
-       "stage:1",
-       "have:image"
-      ]
-     }
-    ]
-   },
-   "array_params": []
-  },
   "find_peaks": {
    "ledger": [
     "ops1d",
@@ -29455,6 +29401,67 @@
       "inputs": [
        "have:image",
        "have:image"
+      ]
+     }
+    ]
+   },
+   "array_params": []
+  },
+  "good_shape_inspect": {
+   "ledger": [
+    "opsspc",
+    "OPSSPC"
+   ],
+   "key": "good_shape_inspect",
+   "data": [
+    {
+     "name": "model",
+     "sort": "table",
+     "literal": false
+    },
+    {
+     "name": "shape",
+     "sort": "pairs",
+     "literal": false
+    }
+   ],
+   "params": [
+    {
+     "name": "false_alarm",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.01
+    },
+    {
+     "name": "normals",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": null
+    },
+    {
+     "name": "robust",
+     "kind": "bool",
+     "required": false,
+     "unit": null,
+     "default": true
+    },
+    {
+     "name": "max_unmeasured",
+     "kind": "number",
+     "required": false,
+     "unit": null,
+     "default": 0.0
+    }
+   ],
+   "example": {
+    "stages": [
+     {
+      "op": "good_shape_inspect",
+      "inputs": [
+       "have:table",
+       "have:pairs"
       ]
      }
     ]
@@ -93819,7 +93826,6 @@
   "cloud_remove_outliers": "mcp_pipeline_failed",
   "cloud_select": "mcp_pipeline_failed",
   "cloud_select_groups": "mcp_pipeline_failed",
-  "cloud_take": "mcp_pipeline_failed",
   "cloud_write": "io_parameter",
   "color_bar": "io_parameter",
   "color_correction_matrix": "sample_run_failed",
@@ -93841,7 +93847,7 @@
   "contour_fourier_truncation_energy": "sample_run_failed",
   "contour_select": "sample_run_failed",
   "contour_to_world_plane_xld": "sample_run_failed",
-  "contours_to_gcode": "sample_run_failed",
+  "contours_to_gcode": "no_sample_input",
   "correlation_quality": "sample_run_failed",
   "course_contains": "sample_run_failed",
   "course_layout": "sample_run_failed",
@@ -93857,6 +93863,7 @@
   "cr_feasible": "sample_run_failed",
   "cr_route": "sample_run_failed",
   "create_lexicon": "sample_run_failed",
+  "create_ncc_model": "unsupported_value",
   "crest_sight_distance": "sample_run_failed",
   "crlb_gaussian": "sample_run_failed",
   "crosshair": "sample_run_failed",
@@ -93981,6 +93988,7 @@
   "filter_kalman": "sample_run_failed",
   "find_checkerboard_corners": "sample_run_failed",
   "find_marks_and_pose": "sample_run_failed",
+  "find_ncc_models": "sample_run_failed",
   "fingerprint_correlate": "sample_run_failed",
   "fisher_lda_fit": "sample_run_failed",
   "fisher_lda_score": "sample_run_failed",
@@ -94047,7 +94055,6 @@
   "ghost_path": "sample_run_failed",
   "gicp": "io_parameter",
   "golay_elements": "sample_run_failed",
-  "good_shape_inspect": "mcp_pipeline_failed",
   "grade_barcode1d": "sample_run_failed",
   "gradient_lut_build": "nonfinite_output",
   "gradient_lut_invert": "sample_run_failed",
@@ -94914,7 +94921,6 @@
   "cplx_newton_basins",
   "create_bg_esti",
   "create_funct_1d_array",
-  "create_ncc_model",
   "curvature_torsion",
   "curve3d_tube_mesh",
   "d2_distribution",

@@ -185,6 +185,8 @@ def _example(name: str):
 
 _FUZZED: dict[str, dict] = {}
 SCALAR_SORTS = frozenset({"measurement", "scalar"})
+#: Operators that a hand-written sample names as the maker of its input: their output is kept however many there are.
+_NAMED_PRODUCERS = frozenset(p for e in EXAMPLES.values() for p in e.get("producers", ()) if p)
 #: Types of a parameter that opens a file or an address, or runs code: IO, TextIO, IO[str], Path, PathLike, URL, Callable.
 _UNSAFE_TYPE_RX = re.compile(r"PathLike|\bPath\b|\b\w*IO\b|Callable|URL|\bUrl\b")
 # 同梱資材だけを使う既定値 / The default uses only bundled assets.
@@ -473,7 +475,7 @@ def probe(only: set[str] | None = None, verbose: bool = False) -> dict:
                 "array_params": sorted(k for k, v in kwargs.items() if isinstance(v, np.ndarray)),
             }
             func_module[name] = getattr(entry["func"], "__module__", None)
-            if len(produced[ledger_out]) < 600:
+            if len(produced[ledger_out]) < 600 or name in _NAMED_PRODUCERS:
                 produced[ledger_out].append((name, value))
             return True
         refused[name] = last

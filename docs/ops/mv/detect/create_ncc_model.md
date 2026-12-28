@@ -39,8 +39,7 @@ Returns:
     ``t0n`` が全ゼロとなり、すべての窓にスコア0を返す。
 
 空の入力(``template`` が 0 要素)は ValueError。
-``dtype`` は元画像の型の文字列で、JSON 保存に対応する。
-/ The source ``dtype`` is a NumPy dtype string that can be saved as JSON.
+``dtype`` は元画像の NumPy 型。 / ``dtype`` is the source NumPy dtype.
 
 Raises:
     FsValueError: ``template`` が NaN または無限大を含む場合。

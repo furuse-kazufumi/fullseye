@@ -39336,12 +39336,45 @@
       "executor": {
         "kind": "python",
         "module": "cloudio",
-        "callable": "cloud_take"
+        "callable": "cloud_take",
+        "isolation": "worker",
+        "ledger_module": "ops3d",
+        "ledger_table": "OPS3D",
+        "key": "cloud_take",
+        "data_names": [
+          "cloud",
+          "rows"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "mcp_pipeline_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "cloud_take",
+            "inputs": [
+              "have:cloud",
+              "have:indices"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00001"
     },
@@ -125950,12 +125983,23 @@
       "executor": {
         "kind": "python",
         "module": "goodshape",
-        "callable": "good_shape_inspect"
+        "callable": "good_shape_inspect",
+        "isolation": "worker",
+        "ledger_module": "opsspc",
+        "ledger_table": "OPSSPC",
+        "key": "good_shape_inspect",
+        "data_names": [
+          "model",
+          "shape"
+        ],
+        "literal_inputs": [],
+        "array_params": []
       },
       "parameter_schema": [
         {
           "name": "false_alarm",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -125963,7 +126007,8 @@
         },
         {
           "name": "normals",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -125971,7 +126016,8 @@
         },
         {
           "name": "robust",
-          "type": "unannotated",
+          "type": "bool",
+          "kind": "bool",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -125979,16 +126025,40 @@
         },
         {
           "name": "max_unmeasured",
-          "type": "unannotated",
+          "type": "number",
+          "kind": "number",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": 0.0
         }
       ],
-      "verified_executable": false,
-      "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "mcp_pipeline_failed",
+      "verified_executable": true,
+      "example": {
+        "stages": [
+          {
+            "op": "good_shape_inspect",
+            "inputs": [
+              "have:table",
+              "have:pairs"
+            ]
+          }
+        ]
+      },
+      "verification": {
+        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
+        "status": "ok",
+        "checks": [
+          "ran_in_the_mcp_worker",
+          "no_file_outside_scratch",
+          "no_network",
+          "declared_output_type",
+          "finite",
+          "json_tree_and_numeric_arrays_only",
+          "within_time_and_memory",
+          "verified_through_mcp_pipeline"
+        ]
+      },
       "bundle_semantics": "unknown",
       "source_ref": "S00016"
     },
@@ -210145,43 +210215,12 @@
       "executor": {
         "kind": "python",
         "module": "matching",
-        "callable": "create_ncc_model",
-        "isolation": "worker",
-        "ledger_module": "opsmv",
-        "ledger_table": "OPSMV",
-        "key": "create_ncc_model",
-        "data_names": [
-          "template"
-        ],
-        "literal_inputs": [],
-        "array_params": []
+        "callable": "create_ncc_model"
       },
       "parameter_schema": [],
-      "verified_executable": true,
-      "example": {
-        "stages": [
-          {
-            "op": "create_ncc_model",
-            "inputs": [
-              "have:image"
-            ]
-          }
-        ]
-      },
-      "verification": {
-        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
-        "status": "ok",
-        "checks": [
-          "ran_in_the_mcp_worker",
-          "no_file_outside_scratch",
-          "no_network",
-          "declared_output_type",
-          "finite",
-          "json_tree_and_numeric_arrays_only",
-          "within_time_and_memory",
-          "verified_through_mcp_pipeline"
-        ]
-      },
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "unsupported_value",
       "bundle_semantics": "unknown",
       "source_ref": "S00032"
     },
@@ -210218,23 +210257,12 @@
       "executor": {
         "kind": "python",
         "module": "shapematch",
-        "callable": "find_ncc_models",
-        "isolation": "worker",
-        "ledger_module": "opsmv",
-        "ledger_table": "OPSMV",
-        "key": "find_ncc_models",
-        "data_names": [
-          "model",
-          "image"
-        ],
-        "literal_inputs": [],
-        "array_params": []
+        "callable": "find_ncc_models"
       },
       "parameter_schema": [
         {
           "name": "min_score",
-          "type": "number",
-          "kind": "number",
+          "type": "unannotated",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -210242,8 +210270,7 @@
         },
         {
           "name": "max_matches",
-          "type": "int",
-          "kind": "int",
+          "type": "unannotated",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
@@ -210251,46 +210278,16 @@
         },
         {
           "name": "min_distance",
-          "type": "int",
-          "kind": "int",
+          "type": "unannotated",
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
           "default": 5
         }
       ],
-      "verified_executable": true,
-      "example": {
-        "stages": [
-          {
-            "op": "create_ncc_model",
-            "inputs": [
-              "have:image"
-            ]
-          },
-          {
-            "op": "find_ncc_models",
-            "inputs": [
-              "stage:1",
-              "have:image"
-            ]
-          }
-        ]
-      },
-      "verification": {
-        "source": "tools/mcp_isolated_probe.py -> docs/mcp_isolated_ops.json",
-        "status": "ok",
-        "checks": [
-          "ran_in_the_mcp_worker",
-          "no_file_outside_scratch",
-          "no_network",
-          "declared_output_type",
-          "finite",
-          "json_tree_and_numeric_arrays_only",
-          "within_time_and_memory",
-          "verified_through_mcp_pipeline"
-        ]
-      },
+      "verified_executable": false,
+      "not_executable_in_mcp": "not_verified",
+      "mcp_probe": "sample_run_failed",
       "bundle_semantics": "unknown",
       "source_ref": "S00032"
     },
@@ -275584,7 +275581,7 @@
       ],
       "verified_executable": false,
       "not_executable_in_mcp": "not_verified",
-      "mcp_probe": "sample_run_failed",
+      "mcp_probe": "no_sample_input",
       "bundle_semantics": "unknown",
       "source_ref": "S00061"
     },

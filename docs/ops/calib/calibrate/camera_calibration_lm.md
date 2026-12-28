@@ -32,7 +32,8 @@ rotation vector. Skew is fixed at 0.
 ``"k1k2p1p2"``・``"k1k2p1p2k3"``(既定 = OpenCV の既定と同じ 5 係数)。
 ``image_shape``: Zhang の閉形式が退化したとき(全部が正面平行など)の初期値に使う。
 遠い板原点では局所座標で解く。 / A distant board datum is shifted for fitting.
-The returned poses and translation vectors use the supplied board frame.
+Residuals measure the returned poses in the supplied board frame. A datum causing
+a projection shift over 0.01 px (or 1% of the local view RMS, if larger) is refused.
 
 返す ``dict``: ``K`` (3x3)、``fx``・``fy``・``cx``・``cy``、``dist`` [k1, k2, p1, p2, k3]、``poses``(板 → カメラ
 の 4x4 の list)、``rvecs``・``tvecs``、``reproj_rms``(全体)、``per_view_rms``、``residuals``(視点ごとの (N,2)

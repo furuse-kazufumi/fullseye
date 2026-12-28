@@ -29,6 +29,7 @@ per-view relative poses (rotation by the chordal mean, translation by the mean).
 ``fix_intrinsics`` keeps both cameras' intrinsics and distortion fixed (OpenCV's CALIB_FIX_INTRINSIC).
 遠い板原点も、初期姿勢と ``poses_left`` は指定の板座標系。 / Supplied and returned
 board poses use the coordinates of ``object_points``, including for a distant datum.
+The same pose representability check as for monocular calibration applies to both cameras.
 
 返す ``dict``: ``K1``・``dist1``・``K2``・``dist2``・``R``・``T``・``E`` = [T]x R・``F`` = K2⁻ᵀ E K1⁻¹
 (画素 (u = col, v = row) の同次座標どうし)、``baseline`` = |T|、``reproj_rms``(左右合わせて)、
