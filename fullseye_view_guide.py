@@ -62,6 +62,11 @@ WORDS = {
     "mouse": ("With the mouse", "マウスで", "用鼠标", "用滑鼠", "마우스로", "Mit der Maus", "माउस से"),
     "window": ("Window", "窓", "窗口", "視窗", "창", "Fenster", "खिड़की"),
     "find": ("Find an action", "操作を探す", "查找操作", "尋找操作", "동작 찾기", "Aktion suchen", "क्रिया खोजें"),
+    "tour before": ("Back", "前へ", "上一个", "上一個", "이전", "Zurück", "पीछे"),
+    "tour after": ("Next", "次へ", "下一个", "下一個", "다음", "Weiter", "आगे"),
+    "tour try": ("Try it", "やってみる", "试一试", "試試看", "해 보기", "Ausprobieren", "आज़माएँ"),
+    "tour list": ("List", "一覧", "列表", "清單", "목록", "Liste", "सूची"),
+    "tour close": ("Close", "閉じる", "关闭", "關閉", "닫기", "Schließen", "बंद करें"),
     "none": ("Nothing found", "見つかりません", "未找到", "找不到", "찾을 수 없음", "Nichts gefunden", "कुछ नहीं मिला"),
     "rest": ("more under “%s”", "ほかは「%s」に", "更多见“%s”", "更多見「%s」", "나머지는 “%s”에", "mehr unter „%s“", "और “%s” में"),
     "never": ("Do not show again", "もう出さない", "不再显示", "不再顯示", "다시 표시 안 함", "Nicht mehr zeigen", "फिर न दिखाएँ"),
@@ -100,11 +105,15 @@ def way(how, place=None):
     return ("%s(%s)" if language() in ("ja", "zh", "tw") else "%s (%s)") % (said, word(place))
 
 
-def rows(kind, lined=False, insets=False, colours=False):
-    """``[(what one gets, how, name of an action or None)]`` for the mouse in a window of this kind. A kind without a table of its own has none."""
+def table(kind, lined=False, insets=False, colours=False):
+    """The rows for a window of this kind, as keys. A kind without a table of its own has none."""
     own = ROWS.get(kind, ())
-    chosen = own[:1] + LINE * bool(lined and own) + own[1:] + INSETS * bool(insets) + COLOURS * bool(colours)
-    return [(word(what), way(how, place), action) for what, how, place, action in chosen]
+    return own[:1] + LINE * bool(lined and own) + own[1:] + INSETS * bool(insets) + COLOURS * bool(colours)
+
+
+def rows(kind, lined=False, insets=False, colours=False):
+    """``[(what one gets, how, name of an action or None)]`` for the mouse in a window of this kind."""
+    return [(word(what), way(how, place), action) for what, how, place, action in table(kind, lined, insets, colours)]
 
 
 def hint(kind, *places, most=3):

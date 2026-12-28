@@ -157,7 +157,7 @@ def test_the_question_mark_is_always_at_the_same_place(person):  # noqa: F811
 
 def test_the_list_finds_and_does(person):  # noqa: F811
     view.show(PICTURE, "a", place=(0, 0, 900, 500))
-    seen = person.does("(lambda w: [w.help.click(), %s][1])(windows[1])" % ROWS)
+    seen = person.does("(lambda w: [w.show_keys(), %s][1])(windows[1])" % ROWS)
     assert seen[0] == ["Show the AI “here”: an area", "Shift + drag"] and ["Zoom in or out at the mouse", "Wheel"] in seen
     assert any(row[0].startswith("Copy as seen") for row in seen) and any(row[1] == "F10" for row in seen)
     few = person.does("(lambda w: [w.sheet.field.setText('AI area'), %s][1])(windows[1])" % ROWS)

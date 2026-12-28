@@ -27,6 +27,7 @@ import fullseye_view_owner as owners
 import fullseye_view_place as places
 import fullseye_view_terminal as terminals
 import fullseye_view_tools as rows
+import fullseye_view_tour as tours
 
 PANE = """What a window needs from the part inside it (a QWidget class made by ``pane_class(QtWidgets, QtGui, QtCore)``).
 
@@ -809,7 +810,7 @@ def serve(endpoint):
             self.help_action = QtGui.QAction(icon(QtGui, QtCore, "help"), guide.word("title"), self)
             self.help_action.setToolTip("%s (F1)" % guide.word("title"))
             self.help_action.setShortcut(QtGui.QKeySequence("F1"))
-            self.help_action.triggered.connect(self.show_keys)
+            self.help_action.triggered.connect(lambda _checked=False: self.show_tour())
             self.addAction(self.help_action)
             self.help = QtWidgets.QToolButton(self.stage)        # always at the top right, whatever the other buttons do
             self.help.setDefaultAction(self.help_action)
@@ -1903,12 +1904,25 @@ def serve(endpoint):
             sheet.show()
             sheet.field.setFocus(Qt.FocusReason.PopupFocusReason)
 
+        tour = None
+
+        def show_tour(self, what=None):
+            """The question mark: what one can do, shown at its place in the window. A window for which there is nothing to show has the list."""
+            self.end_telling()
+            if self.tour is not None:
+                self.tour.end()
+            elif not tours.steps(self.pane) or self.tidy:
+                self.show_keys()
+            else:
+                self.tour = tours.tour_class(QtWidgets, QtGui, QtCore)(self, what)
+                self.tour.gone.connect(lambda: setattr(self, "tour", None))
+
         def guide_entries(self):
             """``[(group, what, how, action or None)]``: the mouse first, then every action of the window with its key."""
             pane, own = self.pane, getattr(self.pane, "actions_by_name", {})
             insets, strip = getattr(pane, "insets", None), getattr(pane, "strip", None) if pane.kind == "picture" else None
             done = [(guide.word("mouse"), what, how, own.get(name)) for what, how, name in guide.rows(
-                "" if getattr(pane, "detail", None) is not None else pane.kind, getattr(pane, "lined", False), bool(insets is not None and insets.all), strip is not None and strip.isVisibleTo(pane))]
+                "" if getattr(pane, "detail", None) is not None or getattr(getattr(pane, "layer", None), "within", False) else pane.kind, getattr(pane, "lined", False), bool(insets is not None and insets.all), strip is not None and strip.isVisibleTo(pane))]
             sides = {id(a) for part in ("buttons", "list", "cube") for a in (self.row_actions(part) if part != "cube" or hasattr(pane, "set_cube") else ())}
             last = []                                            # where the buttons stand: seldom, so at the end
             for title, actions in self.sections():
@@ -2965,6 +2979,11 @@ def serve(endpoint):
         def eventFilter(self, thing, event):
             if event.type() in (QtCore.QEvent.Type.ShortcutOverride, QtCore.QEvent.Type.KeyPress) and event.key() == Qt.Key.Key_Escape:
                 window = thing.window() if isinstance(thing, QtWidgets.QWidget) else None
+                if isinstance(window, Window) and window.tour is not None:                      # Esc ends the tour before it means anything else
+                    if event.type() == QtCore.QEvent.Type.KeyPress:
+                        window.tour.end()
+                    event.accept()
+                    return True
                 if isinstance(window, Window) and window.tidy:   # before a pane takes Esc for something of its own
                     if event.type() == QtCore.QEvent.Type.KeyPress:
                         window.set_tidy(False)
