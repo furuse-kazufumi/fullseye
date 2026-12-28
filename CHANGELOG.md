@@ -41,10 +41,13 @@ of the edge length); smooth a scan first. A strongly closed shape (more than hal
 - `duct_flow` in the drive ledger, category `duct_flow`: the flow rate for a pressure drop, or the other way round, from a picture or the outline of
   the cross-section; also velocity along the duct, wall shear, resistance per metre and the flow of each separate channel.
 - The contours of `threshold_sub_pix` can be passed as they are. In the example a deposit takes 13 % of the area of a groove and 33 % of its flow.
-- It warns when the flow is not laminar, and without a density says up to which density it is. Outlines that are open, cross or reach past the picture are refused.
+- It warns when the flow is not laminar in any one of the channels, and without a density says up to which density it is. Outlines that are open (an opening
+  cut off by the edge of the photo), cross, lie on each other or reach past the picture are refused.
+- A channel or a wall narrower than a pixel in an outline is kept and solved on a finer grid.
 
-Measured against closed forms (circle, ellipse, square, slot 8:1, triangle, ring, ring off its middle; three directions): from the outline within 1.2 % at 48 pixels
-length and 0.5 % at 96; from a grey picture through its contour within 3.5 % from 24 pixels; from a mask up to 22 % at 48 pixels for the slot, 6 pixels wide, inside
+Measured against closed forms (circle, ellipse, square, slot 8:1, triangle, ring, ring off its middle; three directions): from the outline within 0.3 % from 12 pixels
+length; from a grey picture through its contour within 4.6 % from 24 pixels; the largest wall shear of round pipes and ellipses within 1 % in
+any direction; from a mask up to 22 % at 48 pixels for the slot, 6 pixels wide, inside
 the bound that the result gives (`wall_half_pixel_sensitivity`). Half a million fluid pixels take about 6 s.
 
 Limits: a straight duct, a fluid whose viscosity does not change with the flow, no inlet effects, no turbulence. Not compared with a flow meter.

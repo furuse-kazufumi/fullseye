@@ -6,9 +6,9 @@ a pressure drop, or which pressure drop a flow needs, and what wear, a deposit o
 
 The cross-section is a picture (``section``, True = fluid) or its outline (``outline``, closed curves of (row, col) points). With a
 picture the walls run along the outer edges of the pixels, a staircase, and the result says how much the flow changes when the walls
-move by half a pixel. With an outline the wall lies where the curve is, between the pixel centres (Shortley and Weller 1938), and the error
-falls with the pixel size squared. A grey picture gives a better answer through its outline (``threshold_sub_pix``, at the grey value half-way
-between fluid and wall) than through a mask.
+move by half a pixel. With an outline the wall lies where the curve is, between the pixel centres (Shortley and Weller 1938), and an opening
+too narrow for the pixels is solved on a finer grid. A grey picture gives a better answer through its outline (``threshold_sub_pix``, at the
+grey value half-way between fluid and wall) than through a mask.
 
 What is assumed: a straight duct that keeps its cross-section, a fluid whose viscosity does not depend on the flow (water, oil, air; not
 paint, grease or blood in thin tubes), a flow that has settled behind the inlet, and no turbulence. The last one is checked: with
@@ -30,6 +30,9 @@ __all__ = ["duct_flow"]
 
 _RE_MAX = 2000.0
 _MAX_FLUID = 2_000_000
+_CELLS_ACROSS = 16               # an opening of an outline is solved with at least this many cells for 2 area / length of its wall
+_MAX_FINE = 300_000              # cells of one opening solved on a finer grid than the picture
+_MAX_FINER = 500                 # openings solved on a finer grid
 _DIRS = ((-1, 0), (1, 0), (0, -1), (0, 1))          # north, south, west, east as (row, col) steps
 
 
@@ -45,100 +48,138 @@ def _shift(a, dr, dc):
     return b
 
 
-def _crossings(loops, coords, axis):
-    """For each grid line (row r when axis=0, column c when axis=1) the sorted positions along it where the outline
-    crosses it."""
-    out = [[] for _ in coords]
-    lines = np.asarray(coords, dtype=np.float64)
-    for P in loops:
-        a = P[:, axis]
-        b = P[:, 1 - axis]
-        a2 = np.roll(a, -1)
-        b2 = np.roll(b, -1)
-        for k in range(len(P)):
-            lo, hi = (a[k], a2[k]) if a[k] < a2[k] else (a2[k], a[k])
-            if lo == hi:
-                continue
-            sel = np.nonzero((lines >= lo) & (lines < hi))[0]      # half-open: a vertex on a line counts once
-            if len(sel) == 0:
-                continue
-            t = (lines[sel] - a[k]) / (a2[k] - a[k])
-            pos = b[k] + t * (b2[k] - b[k])
-            for i, p in zip(sel, pos):
-                out[i].append(p)
-    return [np.sort(np.asarray(x)) for x in out]
+def _crossings(loops, lines, axis):
+    """Where the outlines cross the grid lines (rows when axis=0, columns when axis=1) at the sorted places ``lines``: the start of
+    each line in the lists that follow, the positions along the line in order, and how squarely the line meets the wall there
+    (1 = at a right angle)."""
+    A = np.concatenate(loops)
+    B = np.concatenate([np.roll(P, -1, axis=0) for P in loops])
+    a, a2, b, b2 = A[:, axis], B[:, axis], A[:, 1 - axis], B[:, 1 - axis]
+    first = np.searchsorted(lines, np.minimum(a, a2), "left")       # half-open: a vertex on a line counts once
+    count = np.searchsorted(lines, np.maximum(a, a2), "left") - first
+    k = np.repeat(np.arange(len(A)), count)
+    i = first[k] + np.arange(len(k)) - np.repeat(np.cumsum(count) - count, count)
+    pos = b[k] + (lines[i] - a[k]) / (a2[k] - a[k]) * (b2[k] - b[k])
+    square = np.abs(a2[k] - a[k]) / np.hypot(a2[k] - a[k], b2[k] - b[k])
+    o = np.lexsort((pos, i))
+    return np.searchsorted(i[o], np.arange(len(lines) + 1)), pos[o], square[o]
 
 
-def _from_outline(outline, shape):
-    if isinstance(outline, dict) and "cs" in outline:                # the contours of threshold_sub_pix, edges_sub_pix, ...
+def _curves(outline, shape):
+    """The outlines as a list of checked (k, 2) polygons, without the repeated last point."""
+    contours = isinstance(outline, dict) and "cs" in outline         # what threshold_sub_pix, edges_sub_pix, ... return
+    if contours:
         outline = outline["cs"]
     try:
         one = np.ndim(outline[0][0]) == 0
     except (TypeError, IndexError, KeyError):
         raise ValueError("duct_flow: outline must be a closed curve of (row, col) points, a list of them, or the contours of "
                          "threshold_sub_pix") from None
-    loops = [outline] if one else list(outline)
     L = []
-    for P in loops:
+    for P in ([outline] if one else list(outline)):
         P = np.asarray(P, dtype=np.float64)
         if P.ndim != 2 or P.shape[1] != 2 or len(P) < 3 or not np.all(np.isfinite(P)):
             raise ValueError("duct_flow: each outline must be a finite (k, 2) polygon of (row, col) points, k >= 3")
-        if np.allclose(P[0], P[-1]):
+        closed = np.allclose(P[0], P[-1], rtol=0, atol=1e-6)         # the first point again at the end: closed, whatever the last side
+        P = P[np.r_[True, np.any(np.diff(P, axis=0) != 0, axis=1)]]
+        if closed:
             P = P[:-1]
         if len(P) < 3:
             raise ValueError("duct_flow: each outline must be a finite (k, 2) polygon of (row, col) points, k >= 3")
         step = np.linalg.norm(np.diff(P, axis=0), axis=1)
         gap = float(np.linalg.norm(P[0] - P[-1]))
-        if len(P) > 20 and gap > 10 * np.median(step) and gap > 0.02 * step.sum():
-            raise ValueError("duct_flow: an outline is open: its ends are %.3g pixels apart (points about %.2g apart). It may leave the picture "
-                             "or have a gap; close it, or add points along the missing side" % (gap, float(np.median(step))))
+        # a drawn polygon may leave out its last side, which is then no longer than the others; a contour steps from pixel to pixel
+        if not closed and gap > 1.5 * step.max() and (contours and gap > 2 or len(P) > 20 and gap > 3 * np.median(step) and gap > 0.02 * step.sum()):
+            raise ValueError("duct_flow: an outline is open: its ends, at (%.4g, %.4g) and (%.4g, %.4g), are %.3g pixels apart. The opening may be cut "
+                             "off by the edge of the picture: take a picture with the whole wall, or draw the missing wall. Where a straight wall is meant, "
+                             "repeat the first point at the end" % (*P[0], *P[-1], gap))
         L.append(P)
     if _cross(L):
         raise ValueError("duct_flow: the outline crosses itself or another one, so inside and outside are not clear (walls that touch? keep the "
                          "outer line only)")
+    lo, hi = np.min([P.min(0) for P in L], axis=0), np.max([P.max(0) for P in L], axis=0)
     if shape is None:
-        hi = np.max([P.max(0) for P in L], axis=0)
-        lo = np.min([P.min(0) for P in L], axis=0)
         if np.any(lo < 0):
             raise ValueError("duct_flow: outline points must have row and col of 0 or more")
         if np.max(hi) > 20000:
             raise ValueError("duct_flow: the outline reaches row, col %.0f, %.0f; its points are in pixels, pixel_size_m apart" % tuple(hi))
         shape = (int(math.floor(hi[0])) + 2, int(math.floor(hi[1])) + 2)
-    else:
-        lo, hi = np.min([P.min(0) for P in L], axis=0), np.max([P.max(0) for P in L], axis=0)
-        if np.any(lo < -1) or hi[0] > shape[0] or hi[1] > shape[1]:
-            raise ValueError("duct_flow: the outline (rows %.1f to %.1f, cols %.1f to %.1f) reaches past the %d x %d picture given as section; leave "
-                             "section out or make it larger" % (lo[0], hi[0], lo[1], hi[1], shape[0], shape[1]))
-    H, W = shape
-    rows = _crossings(L, np.arange(H), 0)        # crossings along each row: column positions
-    cols = _crossings(L, np.arange(W), 1)        # along each column: row positions
+    elif np.any(lo < -1) or hi[0] > shape[0] or hi[1] > shape[1]:
+        raise ValueError("duct_flow: the outline (rows %.1f to %.1f, cols %.1f to %.1f) reaches past the %d x %d picture given as section; leave "
+                         "section out or make it larger" % (lo[0], hi[0], lo[1], hi[1], shape[0], shape[1]))
+    return L, shape
+
+
+def _lies_in(P, Q):
+    """Is the curve P inside the curve Q (they do not cross)? The first point of P that is not on Q tells."""
+    if np.any(P.min(0) < Q.min(0) - 1e-9) or np.any(P.max(0) > Q.max(0) + 1e-9):
+        return False
+    e = np.roll(Q, -1, axis=0) - Q
+    ee = np.maximum(np.sum(e * e, 1), 1e-300)
+    for pt in np.concatenate([P, 0.5 * (P + np.roll(P, -1, axis=0))]):
+        t = np.clip(np.sum((pt - Q) * e, 1) / ee, 0, 1)
+        if np.min(np.linalg.norm(Q + t[:, None] * e - pt, axis=1)) > 1e-9:
+            return _inside(pt, Q)
+    raise ValueError("duct_flow: the same outline is given twice, so inside and outside are not clear")
+
+
+def _area(P):
+    q = P - P[0]
+    return 0.5 * abs(float(np.sum(q[:, 1] * np.roll(q[:, 0], -1) - np.roll(q[:, 1], -1) * q[:, 0])))
+
+
+def _openings(L):
+    """The outlines sorted into openings: each its outer wall and the bodies in it -> [(curves, area, length of the wall)]."""
+    k = len(L)
+    lo, hi = np.array([P.min(0) for P in L]), np.array([P.max(0) for P in L])
+    inside = np.zeros((k, k), bool)                                  # i in j
+    for j in range(k):
+        for i in np.flatnonzero(np.all((lo >= lo[j] - 1e-9) & (hi <= hi[j] + 1e-9), axis=1)):
+            if i != j:
+                inside[i, j] = _lies_in(L[i], L[j])
+    depth = inside.sum(1)
+    out = []
+    for j in np.flatnonzero(depth % 2 == 0):
+        body = np.flatnonzero(inside[:, j] & (depth == depth[j] + 1))
+        curves = [L[j]] + [L[i] for i in body]
+        out.append((curves, _area(L[j]) - sum(_area(L[i]) for i in body), _outline_length(curves)))
+    # curves that lie partly on each other without a clean crossing: the area where a line is inside an odd number of times, exact
+    # because the inner width is linear between the rows of the points
+    row = np.unique(np.concatenate(L)[:, 0])
+    start, pos, _ = _crossings(L, 0.5 * (row[1:] + row[:-1]), 0)
+    sign = np.where((np.arange(len(pos)) - np.repeat(start[:-1], np.diff(start))) % 2, 1.0, -1.0)
+    odd = float(np.sum(np.repeat(np.diff(row), np.diff(start)) * sign * pos))
+    total = sum(a for _, a, _ in out)
+    if abs(odd - total) > 1e-4 * total:
+        raise ValueError("duct_flow: outlines lie on each other or cross themselves, so inside and outside are not clear (area %.6g by the curves, "
+                         "%.6g where they are inside an odd number of times)" % (total, odd))
+    return out
+
+
+def _raster(L, H, W):
+    """Pixel centres inside the outlines -> (fluid, distance to the wall in the four directions, how squarely each meets it)."""
     fluid = np.zeros((H, W), bool)
-    th = np.ones((4, H, W))                      # distance to the wall in each direction, in pixels (1 = none)
-    cc = np.arange(W, dtype=np.float64)
-    for r in range(H):
-        x = rows[r]
-        if len(x) == 0:
-            continue
-        k = np.searchsorted(x, cc, side="right")
-        inside = (k % 2) == 1
-        dw = cc - np.where(k > 0, x[np.maximum(k - 1, 0)], -np.inf)
-        de = np.where(k < len(x), x[np.minimum(k, len(x) - 1)], np.inf) - cc
-        fluid[r] = inside & (dw > 1e-9) & (de > 1e-9)
-        th[2, r] = np.minimum(dw, 1.0)
-        th[3, r] = np.minimum(de, 1.0)
-    rr = np.arange(H, dtype=np.float64)
-    for c in range(W):
-        x = cols[c]
-        if len(x) == 0:
-            fluid[:, c] = False
-            continue
-        k = np.searchsorted(x, rr, side="right")
-        dn = rr - np.where(k > 0, x[np.maximum(k - 1, 0)], -np.inf)
-        ds = np.where(k < len(x), x[np.minimum(k, len(x) - 1)], np.inf) - rr
-        fluid[:, c] &= (dn > 1e-9) & (ds > 1e-9)
-        th[0, :, c] = np.minimum(dn, 1.0)
-        th[1, :, c] = np.minimum(ds, 1.0)
-    return fluid, np.maximum(th, 1e-3), L
+    far, square = np.full((4, H, W), np.inf), np.ones((4, H, W))
+    at = np.arange(max(H, W), dtype=np.float64)
+    for axis, n, m in ((0, H, W), (1, W, H)):
+        start, pos, sq = _crossings(L, at[:n], axis)
+        cc = at[:m]
+        ok = np.zeros((n, m), bool)
+        back, ahead = (2, 3) if axis == 0 else (0, 1)
+        for r in np.flatnonzero(np.diff(start)):
+            x, q = pos[start[r]:start[r + 1]], sq[start[r]:start[r + 1]]
+            k = np.searchsorted(x, cc, side="right")
+            i, j = np.maximum(k - 1, 0), np.minimum(k, len(x) - 1)
+            db, da = np.where(k > 0, cc - x[i], np.inf), np.where(k < len(x), x[j] - cc, np.inf)
+            line = (r, slice(None)) if axis == 0 else (slice(None), r)
+            far[(back,) + line], far[(ahead,) + line] = db, da
+            square[(back,) + line], square[(ahead,) + line] = q[i], q[j]
+            ok[r] = (k % 2 == 1 if axis == 0 else True) & (db > 1e-9) & (da > 1e-9)
+        if axis == 0:
+            fluid |= ok
+        else:
+            fluid &= ok.T
+    return fluid, far, square
 
 
 def _cross(loops):
@@ -171,6 +212,8 @@ def _solve(fluid, th):
                 np.where(nb[2] & (tw >= 1.0), 2.0 / (tw * (tw + te)), 0.0), np.where(nb[3] & (te >= 1.0), 2.0 / (te * (tw + te)), 0.0)]
         diag = 2.0 / (tn * ts) + 2.0 / (tw * te)
     n = int(fluid.sum())
+    if n == 0:
+        return np.zeros(fluid.shape)
     at = np.full(fluid.shape, -1, np.int64)
     at[fluid] = np.arange(n)
     I, J, X = [np.arange(n)], [np.arange(n)], [diag[fluid]]
@@ -189,25 +232,26 @@ def _solve(fluid, th):
 _CROFTON = ((0, 1), (1, 2), (1, 1), (2, 1), (1, 0), (2, -1), (1, -1), (1, -2))
 
 
-def _perimeter_crofton(m):
-    """Length of the outline of a binary picture by Cauchy-Crofton with 8 directions (pixels): along each direction
+def _perimeter_crofton(lab, n):
+    """Length of the outline of each labelled region 1..n by Cauchy-Crofton with 8 directions (pixels): along each direction
     (a, b) count the neighbouring pairs p, p + (a, b) that differ; the lines are 1 / |(a, b)| apart, and each
     direction stands for the angles half-way to its neighbours."""
-    m = np.pad(m.astype(np.int8), 2)
+    m = np.pad(lab, 2)
     ang = np.array([math.atan2(a, b) % math.pi for a, b in _CROFTON])
     order = np.argsort(ang)
     a_s = ang[order]
     gaps = np.diff(np.concatenate([a_s[-1:] - math.pi, a_s, a_s[:1] + math.pi]))
     w = np.empty(len(ang))
     w[order] = (gaps[:-1] + gaps[1:]) / 2
-    total = 0.0
+    total = np.zeros(n + 1)
     H, W = m.shape
     for (a, b), wk in zip(_CROFTON, w):
         r0, r1 = 0, H - a
         c0, c1 = max(0, -b), W - max(0, b)
-        n = np.count_nonzero(m[r0:r1, c0:c1] != m[r0 + a:r1 + a, c0 + b:c1 + b])
-        total += wk * n / math.hypot(a, b)
-    return 0.5 * total
+        p, q = m[r0:r1, c0:c1], m[r0 + a:r1 + a, c0 + b:c1 + b]
+        k = p != q
+        total += wk / math.hypot(a, b) * (np.bincount(p[k], minlength=n + 1) + np.bincount(q[k], minlength=n + 1))
+    return 0.5 * total[1:]
 
 
 def _outline_length(loops):
@@ -224,14 +268,85 @@ def _inside(pt, P):
     return bool(np.count_nonzero(cond & (x < xc)) % 2)
 
 
-def _outline_area(loops):
-    """Area inside the outlines, a loop inside an odd number of others counting as a hole."""
-    tot = 0.0
-    for i, P in enumerate(loops):
-        a = 0.5 * abs(float(np.sum(P[:, 1] * np.roll(P[:, 0], -1) - np.roll(P[:, 1], -1) * P[:, 0])))
-        depth = sum(_inside(P[0], Q) for j, Q in enumerate(loops) if j != i)
-        tot += a if depth % 2 == 0 else -a
-    return tot
+def _from_outline(openings, shape):
+    """Solve each opening on its own grid -> the picture-sized maps (label, u, slope at the wall) and per opening the flow, the largest
+    speed, the largest slope, the flow gained when the walls move out by one pixel, and the openings too thin for their grid.
+
+    The grid of a narrow opening is finer than the picture by a whole number, so that the pixel centres stay on it. Everything for
+    G / mu = 1 in pixels.
+    """
+    H, W = shape
+    lab, u, tau = np.zeros(shape, np.int32), np.zeros(shape), np.zeros(shape)
+    n = len(openings)
+    q, top, steep, gain = (np.zeros(n) for _ in range(4))
+    coarse = []
+    want = np.array([min(math.ceil(_CELLS_ACROSS * length / (2 * a)), int(math.sqrt(_MAX_FINE / a))) if a > 0 else 1 for _, a, length in openings])
+    share = np.array([a ** 3 / length ** 2 for _, a, length in openings])       # about in proportion to the flow
+    want[np.argsort(-share)[_MAX_FINER:]] = 1
+    for i, (curves, area, length) in enumerate(openings):
+        k = max(int(want[i]), 1)
+        lo = np.floor(np.min([P.min(0) for P in curves], axis=0)).astype(int) - 1
+        size = np.ceil((np.max([P.max(0) for P in curves], axis=0) - lo) * k).astype(int) + 2
+        fluid, far, square = _raster([(P - lo) * k for P in curves], *size)
+        ui = _solve(fluid, np.clip(far, 1e-3, 1.0))
+        slope, ring = _wall_slope(fluid, far, square, ui)
+        q[i], top[i], steep[i], gain[i] = ui.sum() / k ** 4, ui.max() / k ** 2, slope.max() / k, ring / k ** 3
+        if 2 * area / length * k < 0.5 * _CELLS_ACROSS:
+            coarse.append(i)
+        r, c = (np.arange(max(-lo[d], 0), min((size[d] - 1) // k + 1, shape[d] - lo[d])) for d in (0, 1))
+        rows, cols = slice(r[0] + lo[0], r[-1] + lo[0] + 1), slice(c[0] + lo[1], c[-1] + lo[1] + 1)
+        inner = fluid[np.ix_(r * k, c * k)]
+        lab[rows, cols][inner] = i + 1
+        u[rows, cols][inner] = ui[np.ix_(r * k, c * k)][inner] / k ** 2
+        a, b = np.nonzero(slope)
+        ra, cb = np.clip((a + k // 2) // k + lo[0], 0, H - 1), np.clip((b + k // 2) // k + lo[1], 0, W - 1)
+        for da, db in ((0, 0), (0, k - 1), (k - 1, 0), (k - 1, k - 1)):          # rather a neighbour that is fluid in the picture
+            r2, c2 = np.clip((a + da) // k + lo[0], 0, H - 1), np.clip((b + db) // k + lo[1], 0, W - 1)
+            miss = (lab[ra, cb] != i + 1) & (lab[r2, c2] == i + 1)
+            ra, cb = np.where(miss, r2, ra), np.where(miss, c2, cb)
+        np.maximum.at(tau, (ra, cb), slope[a, b] / k)
+    return lab, u, tau, q, top, steep, gain, coarse
+
+
+def _wall_slope(fluid, far, square, u):
+    """How steeply u rises from the wall, at right angles to it, at each pixel beside the wall (0 elsewhere), and the sum of its square
+    along the wall, which is what the flow gains when the wall moves out by one pixel (Hadamard).
+
+    u is 0 all along the wall, so its slope along a grid line is the slope at right angles times how squarely the line meets the wall.
+    """
+    tau, best, ring = np.zeros(fluid.shape), np.full(fluid.shape, 0.3), 0.0
+    for k, (dr, dc) in enumerate(_DIRS):
+        d, other = far[k], far[k ^ 1]
+        hit = fluid & (d <= 1 + 1e-9)
+        d = np.where(hit, np.maximum(d, 1e-3), 1.0)
+        one = _shift(fluid, -dr, -dc) & (other > 1)
+        two = one & _shift(one, -dr, -dc)
+        u1, u2 = _shift(u, -dr, -dc), _shift(_shift(u, -dr, -dc), -dr, -dc)
+        near = two & (d < 0.3)                                       # the pixel hugs the wall: take the two behind it
+        a, b, ua, ub = np.where(near, d + 1, d), np.where(near, d + 2, d + 1), np.where(near, u1, u), np.where(near, u2, u1)
+        g = (ua * b * b - ub * a * a) / (a * b)                      # b - a = 1: second order through the wall and two pixels
+        wall = np.where(np.isfinite(other), other, 1.0)
+        g = np.where(one, g, u * (d + wall) / (d * wall))            # walls on both sides: a parabola through both
+        g = np.where(hit, np.abs(g), 0.0)
+        ring += float(np.sum(g * g / np.maximum(square[k], 0.05)))
+        k_best = hit & (square[k] > best)
+        tau = np.where(k_best, g / square[k], tau)
+        best = np.where(k_best, square[k], best)
+    return tau, ring
+
+
+def _mask_sensitivity(fluid, u):
+    """The part by which the flow changes when all walls of a mask move by half a pixel at right angles: from the walls moved in and out by
+    a step, and how far that step moved them on average (a diagonal wall moves less than an upright one)."""
+    whole = np.pad(fluid, 1)
+    base, area = float(u.sum()), int(fluid.sum())
+    length = float(_perimeter_crofton(whole.astype(np.int8), 1)[0])
+    less, more = ndimage.binary_erosion(whole), ndimage.binary_dilation(whole)
+    change = []
+    for moved, sign in ((less, -1), (more, 1)):
+        far = max(abs(int(moved.sum()) - area) / length, 0.5)
+        change.append(min(1.0, 0.5 / far) * sign * (float(_solve(np.pad(moved, 1), None).sum()) / base - 1))
+    return max(change)
 
 
 def _number(x, name, op, zero=False, sign=False):
@@ -253,7 +368,7 @@ def duct_flow(section=None, pixel_size_m=None, *, viscosity_pa_s, pressure_gradi
     Slow flow along a straight duct or groove of any cross-section: the flow rate for a pressure drop, or the other way round -> dict.
 
     ``section`` (H, W): the cross-section as a picture, True (1, 255) = fluid. ``outline``: instead of it, or with it for the size of the
-    picture, the walls as closed curves of (row, col) points in pixels, holes included, or what ``threshold_sub_pix`` returns; more exact.
+    picture, the walls as closed curves of (row, col) points in pixels, bodies in the flow included, or what ``threshold_sub_pix`` returns; more exact.
     ``pixel_size_m``: the size of a pixel in metres (0.02 mm = 2e-5). ``viscosity_pa_s``: the dynamic viscosity (water 1.0e-3, air 1.8e-5,
     oil 0.01 to 1). Give either ``pressure_gradient_pa_m`` (pressure drop per metre of duct, 1 bar over 2 m = 5e4) or ``flow_rate_m3_s``
     (1 l/min = 1.667e-5); the other one comes out. ``density_kg_m3``: water 1000, air 1.2, oil 900; needed for the Reynolds number.
@@ -262,14 +377,16 @@ def duct_flow(section=None, pixel_size_m=None, *, viscosity_pa_s, pressure_gradi
     wall), ``mean_velocity_m_s``, ``max_velocity_m_s`` (at a pixel centre), ``area_m2``, ``wetted_perimeter_m``, ``hydraulic_diameter_m``,
     ``poiseuille_number`` (friction factor times Reynolds number, 64 for a round pipe), ``wall_shear_mean_pa``,
     ``hydraulic_resistance_pa_s_m4`` (per metre of duct: ducts in a row add), ``n_regions`` and ``region_flow_m3_s`` (separate channels under
-    the same pressure drop, numbered as ``regions`` (H, W)). With an outline also ``wall_shear_max_pa`` and ``wall_shear_pa`` (H, W) at the pixels beside
-    the wall; a picture's steps would put those off by half, so they are None. ``wall_half_pixel_sensitivity``: the part by which the flow
-    changes when all walls move by half a pixel: about the most a picture can hide; for an outline that is right to 0.1 pixel take a fifth of it.
+    the same pressure drop, numbered as ``regions`` (H, W); one narrower than a pixel has a flow but may have no pixel there). With an outline
+    also ``wall_shear_max_pa`` and ``wall_shear_pa`` (H, W) at the pixels beside the wall (at a sharp corner that points into the flow the shear
+    has no limit and grows with finer pixels); a picture's steps would put those off by half, so they are None.
+    ``wall_half_pixel_sensitivity``: the part by which the flow changes when all walls move by half a pixel: about the most a picture can
+    hide; for an outline that is right to 0.1 pixel take a fifth of it.
 
-    ``laminar``: True, False, or None when ``density_kg_m3`` was not given; then ``density_limit_kg_m3`` is the density above which the Reynolds
-    number passes 2000. With the density, ``reynolds_number`` and ``entrance_length_m`` (the first part of the duct, where the
-    pressure drop is larger). A flow that would not be laminar gives a RuntimeWarning: its real pressure drop is higher. ``notes`` says what else to
-    mind.
+    ``laminar``: True, False, or None when ``density_kg_m3`` was not given; then ``density_limit_kg_m3`` is the density above which the first of
+    the channels passes a Reynolds number of 2000. With the density, ``reynolds_number`` (the largest of the channels, each with its own mean
+    velocity and width; all of them in ``region_reynolds_number``) and ``entrance_length_m`` (the first part of the duct, where the pressure
+    drop is larger). A flow that would not be laminar gives a RuntimeWarning: its real pressure drop is higher. ``notes`` says what else to mind.
 
     From a picture the wetted perimeter, and what is made with it (hydraulic diameter, ``poiseuille_number``, ``wall_shear_mean_pa``), is right to
     about 3 %.
@@ -284,13 +401,16 @@ def duct_flow(section=None, pixel_size_m=None, *, viscosity_pa_s, pressure_gradi
     rho = None if density_kg_m3 is None else _number(density_kg_m3, "density_kg_m3", op)
     given = (_number(flow_rate_m3_s, "flow_rate_m3_s", op, sign=True) if pressure_gradient_pa_m is None else
              _number(pressure_gradient_pa_m, "pressure_gradient_pa_m", op, sign=True))
-    notes, loops, th = [], None, None
+    notes = []
     if section is not None:
         s = np.asarray(section)
         if s.ndim != 2 or s.size == 0:
             raise ValueError("%s: section must be a 2-D picture (got shape %s)" % (op, s.shape))
     if outline is not None:
-        fluid, th, loops = _from_outline(outline, None if section is None else s.shape)
+        curves, shape = _curves(outline, None if section is None else s.shape)
+        openings = _openings(curves)
+        areas, lengths = np.array([a for _, a, _ in openings]), np.array([p for _, _, p in openings])
+        n = areas.sum()
     else:
         if section is None:
             raise ValueError("%s: give section (a picture, True = fluid) or outline" % op)
@@ -299,54 +419,67 @@ def duct_flow(section=None, pixel_size_m=None, *, viscosity_pa_s, pressure_gradi
         fluid = s.astype(bool)
         if fluid[0].any() or fluid[-1].any() or fluid[:, 0].any() or fluid[:, -1].any():
             notes.append("the fluid touches the edge of the picture: a wall is assumed there (cut off, or fluid and wall swapped?)")
-    n = int(fluid.sum())
-    if n == 0:
-        raise ValueError("%s: the section has no fluid pixels" % op)
+        n = int(fluid.sum())
+        if n == 0:
+            raise ValueError("%s: the section has no fluid pixels" % op)
     if n > _MAX_FLUID:
         raise ValueError("%s: %d fluid pixels, more than %d; use a coarser picture" % (op, n, _MAX_FLUID))
-    if loops is not None and abs(_outline_area(loops) - n) > _outline_length(loops) + 4:
-        raise ValueError("%s: the outlines touch or repeat each other, so inside and outside are not clear (area %.4g by the curves, %d by the "
-                         "pixels inside)" % (op, _outline_area(loops), n))
-    lab, ncomp = ndimage.label(fluid)
-    u1 = _solve(fluid, th)
-    area = (n if loops is None else _outline_area(loops)) * h * h
-    q1 = float(u1.sum()) * h ** 4 / mu                               # flow for 1 Pa/m
+    if outline is not None:
+        lab, u1, slope, q, top, steep, gain, coarse = _from_outline(openings, shape)
+        ncomp = len(openings)
+        for c in curves:
+            sides = np.c_[c, np.roll(c, -1, axis=0)]
+            if len(np.unique(np.r_[sides, sides[:, [2, 3, 0, 1]]], axis=0)) < 2 * len(sides):
+                notes.append("an outline runs there and back along the same line: that line is taken as a thin wall across the flow. If it only leads to a "
+                             "body inside, give the body as an outline of its own")
+                break
+        if coarse:
+            notes.append("%d of %d channels are very thin or very many: their flow (about %.2g %% of all) may be off by tens of percent; pass them one "
+                         "by one, with a finer pixel" % (len(coarse), ncomp, 100 * q[coarse].sum() / max(q.sum(), 1e-300)))
+        # half a pixel outwards; the flow of a slot goes with the cube of its width
+        sens = (1 + 0.5 * float(gain.sum()) / float(q.sum()) / 3) ** 3 - 1
+    else:
+        lab, ncomp = ndimage.label(fluid)
+        u1 = _solve(fluid, None)
+        q = np.bincount(lab.ravel(), u1.ravel(), ncomp + 1)[1:]
+        top = u1.max()
+        areas, lengths = np.bincount(lab.ravel(), minlength=ncomp + 1)[1:], _perimeter_crofton(lab, ncomp)
+        sens = _mask_sensitivity(fluid, u1)
+        deep = np.asarray(ndimage.maximum(ndimage.distance_transform_edt(np.pad(fluid, 1))[1:-1, 1:-1], lab, np.arange(1, ncomp + 1)))
+        thin = int(np.count_nonzero(2 * deep - 1 < 6))
+        if thin:
+            notes.append("%d of %d channels are 6 or fewer pixels wide: their flow is off by tens of percent; use a finer picture, or the outline of a "
+                         "grey picture" % (thin, ncomp))
+        if sens > 0.01:
+            notes.append("where the wall lies within its pixels is not known: half a pixel changes the flow by up to %.2g %%. A finer picture, or the "
+                         "outline of a grey picture, is more exact" % (100 * sens))
+    per_G = q * (h ** 4 / mu)                                        # flow of each opening for 1 Pa/m
+    q1, area = float(per_G.sum()), float(areas.sum()) * h * h
     G = given if flow_rate_m3_s is None else given / q1
-    Q = q1 * G
-    U = Q / area
-    u = np.where(fluid, u1 * (G * h * h / mu), np.nan)
-    P = (_perimeter_crofton(fluid) if loops is None else _outline_length(loops)) * h
-    Dh = 4 * area / P
-    tau = None if th is None else _wall_shear(fluid, th, u1) * (abs(G) * h)
+    Q, P = q1 * G, float(lengths.sum()) * h
+    U, Dh = Q / area, 4 * area / P
+    u = np.where(lab > 0, u1 * (G * h * h / mu), np.nan)
     out = {"flow_rate_m3_s": Q, "pressure_gradient_pa_m": G, "axial_velocity_m_s": u, "mean_velocity_m_s": U,
-           "max_velocity_m_s": float(np.nanmax(u) if G >= 0 else np.nanmin(u)), "area_m2": area, "wetted_perimeter_m": P,
+           "max_velocity_m_s": float(np.max(top)) * G * h * h / mu, "area_m2": area, "wetted_perimeter_m": P,
            "hydraulic_diameter_m": Dh, "poiseuille_number": 2 * Dh * Dh * area / (mu * q1), "wall_shear_mean_pa": abs(G) * area / P,
-           "wall_shear_max_pa": None if tau is None else float(np.nanmax(tau)), "wall_shear_pa": tau, "hydraulic_resistance_pa_s_m4": 1 / q1,
-           "n_regions": int(ncomp), "regions": lab,
-           "region_flow_m3_s": np.bincount(lab.ravel(), u1.ravel(), ncomp + 1)[1:] * (h ** 4 / mu * G)}
-    deep = np.asarray(ndimage.maximum(ndimage.distance_transform_edt(np.pad(fluid, 1))[1:-1, 1:-1], lab, np.arange(1, ncomp + 1)))
-    thin = int(np.count_nonzero(2 * deep - 1 < 6))
-    if thin:
-        notes.append("%d of %d channels are 6 or fewer pixels wide: their flow is off by %s; use a finer picture"
-                     % (thin, ncomp, "tens of percent" if th is None else "several percent"))
-    # the walls moved in and out by a pixel; half of the larger change
-    whole = np.pad(fluid, 1)
-    base = float(u1.sum()) if th is None else float(_solve(fluid, None).sum())
-    less, more = ndimage.binary_erosion(whole), ndimage.binary_dilation(whole)
-    sens = 0.5 * max(1 - (float(_solve(less, None).sum()) / base if less.any() else 0.0), float(_solve(np.pad(more, 1), None).sum()) / base - 1)
-    if th is None and sens > 0.01:
-        notes.append("where the wall lies within its pixels is not known: half a pixel changes the flow by up to %.2g %%. A finer picture, or the outline "
-                     "of a grey picture, is more exact" % (100 * sens))
-    out["wall_half_pixel_sensitivity"] = sens
+           "wall_shear_max_pa": None if outline is None else float(steep.max()) * abs(G) * h,
+           "wall_shear_pa": None if outline is None else np.where(slope > 0, slope * (abs(G) * h), np.nan), "hydraulic_resistance_pa_s_m4": 1 / q1,
+           "n_regions": int(ncomp), "regions": lab, "region_flow_m3_s": per_G * G, "wall_half_pixel_sensitivity": sens}
     if Dh > 2:
         notes.append("the duct is %.3g m wide: pixel_size_m is in metres" % Dh)
     if mu < 5e-6:
         notes.append("the viscosity is below that of any gas: viscosity_pa_s is the dynamic one (Pa s; water 1e-3), not the kinematic one (m2/s)")
-    per_rho = abs(U) * Dh / mu                                       # Reynolds number per density
+    # each opening has its own Reynolds number: a wide one turns turbulent while the narrow ones beside it are still slow
+    wide = 4 * areas / lengths * h
+    each = np.abs(per_G * G) / (areas * h * h) * wide / mu           # Reynolds number per density
+    fast = int(np.argmax(each))
+    per_rho = float(each[fast])
+    which = " in channel %d of %d" % (fast + 1, ncomp) if ncomp > 1 else ""
     limit = _RE_MAX / per_rho if per_rho > 0 else math.inf
     Re = None if rho is None else rho * per_rho
     out.update(laminar=None if rho is None else bool(Re <= _RE_MAX), reynolds_number=Re, density_limit_kg_m3=limit,
-               entrance_length_m=None if rho is None else 0.05 * Re * Dh)
+               region_reynolds_number=None if rho is None else rho * each,
+               entrance_length_m=None if rho is None else float(np.max(0.05 * rho * each * wide)))
     if rho is None:
         kind = ("even a gas" if limit < 1.2 else "a liquid" if limit < 700 else None)
         notes.append("not checked for turbulence: laminar for a density up to %.3g kg/m3%s; pass density_kg_m3" %
@@ -355,24 +488,14 @@ def duct_flow(section=None, pixel_size_m=None, *, viscosity_pa_s, pressure_gradi
             warnings.warn("%s: this flow is too fast to be laminar for any usual fluid; the real pressure drop is higher" % op, RuntimeWarning,
                           stacklevel=2)
     elif Re > _RE_MAX:
-        text = "Reynolds number %.0f, above %.0f: the flow is not laminar and this result does not hold; the real pressure drop is higher" % (Re, _RE_MAX)
+        text = ("Reynolds number %.0f%s, above %.0f: the flow is not laminar and this result does not hold; the real pressure drop is higher"
+                % (Re, which, _RE_MAX))
         notes.append(text)
         warnings.warn("%s: %s" % (op, text), RuntimeWarning, stacklevel=2)
     else:
         if Re > 1000:
-            notes.append("Reynolds number %.0f: laminar only in a smooth duct with a quiet inflow" % Re)
-        if out["entrance_length_m"] > 10 * Dh:
+            notes.append("Reynolds number %.0f%s: laminar only in a smooth duct with a quiet inflow" % (Re, which))
+        if per_rho * rho * 0.05 > 10:
             notes.append("the flow settles only %.2g m behind the inlet; up to there the pressure drop is larger" % out["entrance_length_m"])
     out["notes"] = notes
     return out
-
-
-def _wall_shear(fluid, th, u):
-    """The slope of u at the wall beside each pixel, the largest of the four directions (NaN away from the wall)."""
-    tau = np.zeros(fluid.shape)
-    for d1, (dr, dc) in zip(th, _DIRS):
-        behind, ub = _shift(fluid, -dr, -dc), _shift(u, -dr, -dc)
-        d2 = d1 + 1.0                                                # second order through the wall, the pixel and the one behind it
-        g = np.where(behind, (u * d2 * d2 - ub * d1 * d1) / (d1 * d2), u / d1)
-        tau = np.where(fluid & (d1 < 1.0), np.maximum(tau, np.abs(g)), tau)
-    return np.where(tau > 0, tau, np.nan)
