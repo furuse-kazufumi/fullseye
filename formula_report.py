@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import html as _html
 import os
+import re
 import struct
 import tempfile
 import zipfile
@@ -119,8 +120,13 @@ def _links(rows):
         _PKG, "".join('<Relationship Id="%s" Type="%s/%s" Target="%s"/>' % (i, _REL, kind, target) for i, kind, target in rows))
 
 
+#: what XML 1.0 cannot hold, also not as a number: control characters, halves of surrogate pairs, two unused codes
+_NO_XML = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
+
+
 def _esc(text):
-    return _html.escape(str(text), quote=True)
+    """For XML and HTML. A character that would make the whole file unreadable becomes a blank."""
+    return _html.escape(_NO_XML.sub(" ", str(text)), quote=True)
 
 
 def _fit(shape, em, width, height=None):

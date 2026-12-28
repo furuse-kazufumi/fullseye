@@ -46,6 +46,28 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   gives the rows of the data. With `images=[...]` (one per row) or `image=` and `regions=` the pictures of those rows stand beside the chart,
   and a click on a region selects its point. `fullseye.plot` was a name that only led to `show`; it now is this function.
 
+### Added: small windows over a picture (`insets`)
+
+- **Small windows over a picture**, each with a line to the place it is about: `show(img, insets=[{"target": [x, y, w, h], "title": "Scratch",
+  "blocks": [{"zoom": {}}, {"table": [["length", 0.42, "mm", "ng"]]}], "source": "object_table: length"}])`, or later
+  `windows("do", "main", what="inset add ...")` (`inset list`, `change`, `fold`, `remove`, `undo`, `arrange`). The line stays at the same pixels when the picture is
+  moved or enlarged; when they are out of view, an arrow at the edge shows the direction. Enlarged pixels are squares of whole screen pixels with the brightness and
+  colours of the window, and the magnification is written below them; a place that is too large is reduced by averaging, and that is written, too. Drag, resize,
+  fold, remove, Ctrl+Z; F6 and the arrow keys do it without the mouse. What finds no room is in a list with its numbers.
+- **"Open in a window of its own"** (button, double click, Enter, menu, `inset window N`): the same small window, large, in an ordinary window. Texts, targets, brightness and colours
+  are common to both, zoom and position are not. The small one stays; the large one stays, too, when the picture is closed, and says so in its title.
+  It begins with its place as large as it fits in whole screen pixels. A place in another picture is shown there from that picture and with its name.
+- **The same everywhere**: the small window, the large one, SVG, HTML, Word and PowerPoint show the same pixels and words. Transparent pixels have the squares of the
+  picture window behind them, control characters (which would make a Word or PowerPoint file unreadable) become blanks, and a note that is too long for a slide goes on
+  with the next one.
+- **What is in a small window** can also be the same place in another picture of the same size (`{"zoom": {"of": result, "name": "after"}}`), a picture
+  (`{"image": array}`), or a chart or drawing (`{"scene": chart(img, view="histogram")}`). Where black and white are not 0 and 255, their values are written below.
+- **Files**: `windows("save", "main", path="part.insets.json")` keeps the small windows with the size and the fingerprint (SHA-256) of the picture, not the
+  picture and not its path; `show(img, insets="part.insets.json")` or the menu brings them back. On a picture of another size they are refused, on one with other
+  pixels too, unless `insets={"file": ..., "anyway": True}`: then each one says so. The same save as `.svg` writes what is seen, `.html`, `.docx` and `.pptx`
+  a report: the picture, then every small window with its values as a table that can be changed. No Office program is needed.
+- **MCP**: `fullseye_show` takes `insets`, with handles for the pictures in them; files are read and written only in the folders that are open to the server.
+
 ## 1.3.9 — 2026-12-30
 
 ### Changed defaults: grown surfaces (`surfacegrow`)

@@ -9,6 +9,7 @@ import re
 #: name -> what the menu says; in the order of the menu.
 NAMES = {
     "mark": "Mark (cross, rectangle)",
+    "insets": "Small windows",
     "selection": "What is selected",
     "regions": "Colours and outlines of the regions",
     "numbers": "Numbers of the regions",
@@ -26,8 +27,8 @@ NAMES = {
 }
 ALL = frozenset(NAMES)
 #: A picture without one of these says less than it seems to: copying and saving tell it, and go on.
-MISSED = ("colours", "legend", "scale")
-_OTHER = {"cross": "mark", "marks": "mark", "rectangle": "mark", "selected": "selection", "region": "regions", "outlines": "regions", "outline": "regions",
+MISSED = ("insets", "colours", "legend", "scale")
+_OTHER = {"cross": "mark", "inset": "insets", "callouts": "insets", "marks": "mark", "rectangle": "mark", "selected": "selection", "region": "regions", "outlines": "regions", "outline": "regions",
           "number": "numbers", "ids": "numbers", "pixels": "grid", "values": "grid", "name": "names", "dimension": "dimensions", "axis": "axes",
           "limit": "limits", "cursor": "time", "caption": "captions", "colors": "colours", "colorbar": "colours", "colourbar": "colours",
           "colour-bar": "colours", "color-bar": "colours", "legends": "legend", "scalebar": "scale", "scale-bar": "scale", "overview": "map"}
