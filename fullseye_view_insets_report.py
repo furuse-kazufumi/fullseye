@@ -12,9 +12,9 @@ import os
 
 import formula_report as office
 import numpy as np
-from fullseye_view_chart_draw import to_pillow, to_svg
+from fullseye_view_chart_draw import pillow_width, to_pillow, to_svg
 from fullseye_view_insets_files import png
-from fullseye_view_insets_model import STATES, _reduced
+from fullseye_view_insets_model import STATES, _reduced, on_board, wrap
 from fullseye_view_insets_words import tr
 
 ENDINGS = (".html", ".htm", ".docx", ".pptx")
@@ -37,7 +37,7 @@ def sections(insets, cut, lang="en"):
                 if less > 1:
                     pixels = _reduced(pixels, less)
                 factor = 1 if less > 1 else min(value["factor"] or 64, 64, max(1, 720 // max(h, w)))
-                shown = np.repeat(np.repeat(pixels, factor, 0), factor, 1)
+                shown = on_board(np.repeat(np.repeat(pixels, factor, 0), factor, 1))
                 notes = [tr("reduced: mean of %d x %d pixels") % (less, less)] if less > 1 else [tr("enlarged x%d, not smoothed") % factor]
                 notes.append("x=%d, y=%d, %d × %d" % tuple(value["area"]))
                 if other:
@@ -46,7 +46,7 @@ def sections(insets, cut, lang="en"):
                 parts.append(("picture", png(shown), (shown.shape[1] * scale, shown.shape[0] * scale), "; ".join(notes)))
             elif kind == "image":
                 scale = min(.75, 230 / max(value.shape[:2]))
-                parts.append(("picture", png(value), (value.shape[1] * scale, value.shape[0] * scale), ""))
+                parts.append(("picture", png(on_board(value)), (value.shape[1] * scale, value.shape[0] * scale), ""))
             elif kind == "scene":
                 space = io.BytesIO()
                 to_pillow(value, 2.0, lang).save(space, "PNG")
@@ -78,7 +78,7 @@ def write(path, seen, scene, insets, cut, lang="en", families=None):
     if ending == ".docx":
         return office._write(path, _docx(found, seen), ending)
     if ending == ".pptx":
-        return office._write(path, _pptx(found, seen), ending)
+        return office._write(path, _pptx(found, seen, lang), ending)
     raise ValueError("a report is %s, not %r" % (", ".join(ENDINGS), ending))
 
 
@@ -160,7 +160,21 @@ def _docx(found, seen):
 # --------------------------------------------------------------------------- #
 # PowerPoint
 # --------------------------------------------------------------------------- #
-def _pptx(found, seen):
+def _broken(text, points, width, lang, bold=False):
+    """How many lines each paragraph of *text* takes in a box of *width* EMU, as lists of its lines; rather too many than too few."""
+    measure = pillow_width(lang)
+    return [wrap(part, .9 * (width / PT - 8), points, measure, bold) for part in text.split("\n")]
+
+
+def _cut(text, lines, count):
+    """Where the first *count* of *lines* end in *text*: blanks at which a line was broken are in the text only."""
+    at = 0
+    for one in lines[:count]:
+        at = text.index(one, at) + len(one)
+    return at
+
+
+def _pptx(found, seen, lang="en"):
     esc, media, slides = office._esc, [], []
     wide, high, edge = office._WIDE, office._HIGH, office._EDGE
 
@@ -188,8 +202,8 @@ def _pptx(found, seen):
                                '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>' % (number, number, esc(words), self.links[-1][0], round(x), round(y), w, h))
             return h
 
-        def table(self, rows, x, y, w):
-            number, step, parts = len(self.shapes) + 2, 370000, (.42, .33, .25)
+        def table(self, rows, heights, x, y, w):
+            number = len(self.shapes) + 2
             line = "".join('<a:%s w="6350"><a:solidFill><a:srgbClr val="999999"/></a:solidFill></a:%s>' % (s, s) for s in ("lnL", "lnR", "lnT", "lnB"))
 
             def cell(text, k):
@@ -198,20 +212,35 @@ def _pptx(found, seen):
             self.shapes.append('<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="%d" name="Table %d"/><p:cNvGraphicFramePr><a:graphicFrameLocks noGrp="1"/></p:cNvGraphicFramePr><p:nvPr/></p:nvGraphicFramePr>'
                                '<p:xfrm><a:off x="%d" y="%d"/><a:ext cx="%d" cy="%d"/></p:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr/>'
                                '<a:tblGrid>%s</a:tblGrid>%s</a:tbl></a:graphicData></a:graphic></p:graphicFrame>'
-                               % (number, number, x, y, w, step * len(rows), "".join('<a:gridCol w="%d"/>' % round(w * p) for p in parts),
-                                  "".join('<a:tr h="%d">%s</a:tr>' % (step, "".join(cell(t, k) for k, t in enumerate(_cells(r)))) for r in rows)))
-            return step * len(rows)
+                               % (number, number, x, y, w, sum(heights), "".join('<a:gridCol w="%d"/>' % round(w * p) for p in parts),
+                                  "".join('<a:tr h="%d">%s</a:tr>' % (step, "".join(cell(t, k) for k, t in enumerate(_cells(r)))) for r, step in zip(rows, heights))))
+            return sum(heights)
+    parts, step = (.42, .33, .25), 370000
+
+    def line(points):
+        return round(points * 1.3 * PT)
+
+    def row_height(row, w):
+        """Of a table: a long name takes several lines."""
+        return max(step, 60000 + line(14) * max(sum(map(len, _broken(t, 14, w * p, lang, True))) for t, p in zip(_cells(row), parts)))
     room = wide - 2 * edge, high - 2 * 300000
     scale = min(room[0] / seen.shape[1], room[1] / seen.shape[0])
     Page().picture(png(seen), (wide - seen.shape[1] * scale) / 2, (high - seen.shape[0] * scale) / 2, *room, seen.shape[1::-1], tr("The picture and its small windows"))
     half, top, low = (wide - 2 * edge) // 2 - 150000, 1000000, high - 500000
     for one in found:
         queues = [[p for p in one["parts"] if p[0] == "picture"], [p for p in one["parts"] if p[0] != "picture"]]
+        titles = [t for t in _broken(_heading(one), 24, wide - 2 * edge, lang, True)[0]]      # one line; the whole of a longer one comes as text
+        if len(titles) > 1:
+            queues[1].insert(0, ("text", _heading(one)))
+        for part in list(queues[0]):                             # a long note below a picture goes to the texts
+            if len(_broken(part[3], 11, half, lang)[0]) > 1:
+                queues[0][queues[0].index(part)] = (*part[:3], "")
+                queues[1].append(("small", part[3]))
         if one["source"]:
             queues[1].append(("small", tr("from %s") % one["source"]))
         while True:                                              # what finds no room goes on the next slide
             page, only = Page(), not (queues[0] and queues[1])
-            page.text(_heading(one), edge, 350000, wide - 2 * edge, 500000, 2400, True, "Title")
+            page.text(titles[0], edge, 350000, wide - 2 * edge, 500000, 2400, True, "Title")
             y = top
             for k in range(min(2, len(queues[0]))):
                 _kind, data, size, note = queues[0].pop(0)
@@ -224,21 +253,37 @@ def _pptx(found, seen):
             while queues[1] and not (only and page.links[1:]):
                 kind, value = queues[1][0]
                 if kind == "table":
-                    fits = max(1 if first else 0, (low - y) // 370000)
+                    heights, fits = [row_height(r, w) for r in value], 0
+                    while fits < len(value) and y + sum(heights[:fits + 1]) <= low:
+                        fits += 1
+                    if not fits and first:                       # one row higher than a slide: its words as text
+                        queues[1][0:1] = [("text", " ".join(_cells(value[0])))] + ([(kind, value[1:])] if value[1:] else [])
+                        continue
                     if not fits:
                         break
-                    y += page.table(value[:fits], x, y, w) + 150000
+                    y += page.table(value[:fits], heights[:fits], x, y, w) + 150000
                     if len(value) > fits:
                         queues[1][0] = (kind, value[fits:])
                         break
                 else:
                     size = 1100 if kind == "small" else 1600
-                    across = max(1, w // (size * 127))           # letters as wide as they are high: rather too many lines than too few
-                    need = round(size * 127 * 1.3 * sum(1 + sum(2 if ord(c) > 0x2e7f else 1 for c in t) // (2 * across) for t in value.split("\n"))) + 60000
-                    if not first and y + need > low:
+                    broken, free = _broken(value, size // 100, w, lang), (low - y - 60000) // line(size // 100)
+                    taken, used = [], 0
+                    while broken and used + len(broken[0]) <= free:                    # whole paragraphs, so they can still be changed as such
+                        used += len(broken[0])
+                        broken.pop(0)
+                        taken.append(value.split("\n")[len(taken)])
+                    rest = value.split("\n")[len(taken):]
+                    if broken and not taken and first and free > 0:                   # one paragraph longer than a slide: cut between two lines
+                        taken, used = [rest[0][:_cut(rest[0], broken[0], free)]], free
+                        rest[0] = rest[0][len(taken[0]):].lstrip(" ")
+                    if not taken:
                         break
-                    page.text(value, x, y, w, min(need, low - y), size)
-                    y += need + 80000
+                    page.text("\n".join(taken), x, y, w, used * line(size // 100) + 60000, size)
+                    y += used * line(size // 100) + 140000
+                    if rest:
+                        queues[1][0] = (kind, "\n".join(rest))
+                        break
                 queues[1].pop(0)
                 first = False
             if not (queues[0] or queues[1]):

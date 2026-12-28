@@ -16,6 +16,7 @@ Blocks: ``{"zoom": {"area": [...], "factor": 8}}`` the pixels of a place, each o
 from __future__ import annotations
 
 import math
+import re
 from collections import namedtuple
 
 import numpy as np
@@ -31,6 +32,7 @@ Look = namedtuple("Look", "measure cut colour size")
 MARGIN, PAD, GAP = 12, 7, 18                                     # to the edge of the window; inside an inset; between an inset and what it points at
 BUTTON = 20
 STATES = {"ok": "OK", "ng": "not OK", "warning": "warning"}
+BOARD = 8, 240, 200                                              # side of the squares behind transparent pixels, and their two greys: as in the picture window
 MOST = 200                                                       # insets of one picture
 
 
@@ -143,10 +145,12 @@ def read_blocks(blocks, target, picture):
                     raise ValueError("a row is [name, value, unit, state] with state ok, ng or warning, not %r" % (row,))
             value = [[_text(cell) for cell in row] + [""] * (4 - len(row)) for row in rows]
         elif kind == "text":
-            value = str(value)
+            value = clean(value)
         elif kind == "scene":
             from fullseye_view_insets_files import as_scene
-            value = as_scene(value)
+            drawn = as_scene(value)
+            value = Scene(*drawn.size, drawn.ground)
+            value.extend(s if s[0] != "text" else (*s[:3], clean(s[3]), *s[4:]) for s in drawn)
         else:
             from fullseye_view_insets_files import as_pixels
             value, ends = as_pixels(value)
@@ -173,7 +177,12 @@ def _other(value, area, picture, name):
             raise ValueError("the other picture of a zoom has %d x %d pixels, and this one %d x %d: the same place needs the same size"
                              % (pixels.shape[1], pixels.shape[0], *picture))
         pixels = pixels[y:y + h, x:x + w].copy()
-    return {"name": " ".join(str(name or tr("another picture")).split())[:200], "pixels": pixels, "range": ends and list(ends)}
+    return {"name": " ".join(clean(name or tr("another picture")).split())[:200], "pixels": pixels, "range": ends and list(ends)}
+
+
+def clean(text):
+    """The same letters in the window and in every file: what an XML file cannot hold becomes a blank already here."""
+    return _NO_XML.sub(" ", str(text).replace("\r\n", "\n").replace("\r", "\n"))
 
 
 def _text(value):
@@ -181,7 +190,19 @@ def _text(value):
         return ""
     if isinstance(value, (float, np.floating)):
         return "%.6g" % value
-    return str(value)
+    return clean(value)
+
+
+def on_board(pixels, ratio=1.0):
+    """RGBA over the squares that the window shows behind a picture with transparent pixels, so it has the same colours in an inset and in a file."""
+    if pixels.shape[2] < 4 or (pixels[..., 3] == 255).all():
+        return pixels
+    h, w = pixels.shape[:2]
+    rows, columns = (np.floor(np.arange(n) / ratio / BOARD[0]).astype(int) for n in (h, w))
+    ground = np.where((rows[:, None] + columns[None]) % 2 == 0, BOARD[1], BOARD[2])[..., None].astype(np.uint32)
+    alpha = pixels[..., 3:].astype(np.uint32)
+    seen = (pixels[..., :3] * alpha + ground * (255 - alpha) + 127) // 255
+    return np.concatenate([seen.astype(np.uint8), np.full((h, w, 1), 255, np.uint8)], 2)
 
 
 def shifted(scene, dx, dy, s=1.0):
@@ -233,6 +254,7 @@ def wrap(text, room, size, measure, bold=False):
     return lines
 
 
+_NO_XML = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
 Panel = namedtuple("Panel", "scene facts")                       # drawing from (0, 0); what a test or a list wants to know
 
 
@@ -281,7 +303,7 @@ def panel(inset, view, look, titled=None, width=None):
             wants += [measure(t, size) for t in value.split("\n")]
         else:
             wants.append(value.size[0] if kind == "scene" else value.shape[1] / ratio)
-    if inset.get("source") and blocks:
+    if inset.get("source") and (blocks or titled is False):
         if max(wants) < 150:                                     # it may take more lines: beside an enlarged place no empty bands for its sake
             wants.append(min(220, measure(tr("from %s") % inset["source"], small)))
     width = max(60, min(room, max(max(wants), asked - 2 * PAD if asked else 0)))
@@ -309,7 +331,7 @@ def panel(inset, view, look, titled=None, width=None):
             w, h = pixels.shape[1] * factor / ratio, pixels.shape[0] * factor / ratio
             x = round((PAD + (width - w) / 2) * ratio) / ratio
             # one number per pixel of the screen: the scaling of Qt computes with 16 bits after the point and can shift the last row
-            scene.image(x, y, w, h, np.repeat(np.repeat(pixels, factor, 0), factor, 1) if factor > 1 else pixels, smooth=False)
+            scene.image(x, y, w, h, on_board(np.repeat(np.repeat(pixels, factor, 0), factor, 1) if factor > 1 else pixels, ratio), smooth=False)
             facts["zooms"].append({"area": list(area), "factor": factor, "mean_of": less, "box": [x, y, w, h], "pixels": pixels})
             y += h + 2
             note = (tr("reduced: mean of %d x %d pixels") % (less, less) if less > 1 else tr("x1 (one screen pixel for one of the picture)") if factor == 1
@@ -350,16 +372,17 @@ def panel(inset, view, look, titled=None, width=None):
                     scene.rect(x, y, wide * s, high * s, value.ground)
                 scene.extend(shifted(value, x, y, s))
             else:
-                scene.image(x, y, wide * s, high * s, value, smooth=s < 1)
+                scene.image(x, y, wide * s, high * s, on_board(value, ratio), smooth=s < 1)
             y += high * s
         y += 4
-    if inset.get("foreign") and blocks:
+    told = blocks or titled is False                             # beside a large picture also without a block
+    if inset.get("foreign") and told:
         for i, text in enumerate(wrap(tr("made for another picture"), max(30, width - 18), small, measure)):
             if not i:
                 _state(scene, PAD + 6, y + low / 2, "warning", colour)
             scene.text(PAD + 18, y + low / 2, text, colour("text"), small)
             y += low
-    if inset.get("source") and blocks:
+    if inset.get("source") and told:
         for text in wrap(tr("from %s") % inset["source"], width, small, measure):
             scene.text(PAD, y + low / 2, text, colour("muted"), small)
             y += low
@@ -370,6 +393,7 @@ def panel(inset, view, look, titled=None, width=None):
 
 def _reduced(pixels, k):
     """The mean of k x k pixels; at the right and lower edge of those that are there."""
+    pixels = on_board(pixels)                                    # a mean of colours that are not seen would be a colour that is not there
     h, w = pixels.shape[:2]
     rows, columns = np.arange(0, h, k), np.arange(0, w, k)
     total = np.add.reduceat(np.add.reduceat(pixels.astype(np.uint32), rows, 0), columns, 1)
@@ -565,7 +589,7 @@ class Insets:
             inset["blocks"] = read_blocks(blocks, inset["target"], self.picture)
         for name in ("title", "source"):
             if name in words:
-                inset[name] = " ".join(str(words[name] or "").split())
+                inset[name] = " ".join(clean(words[name] or "").split())
         if "width" in words:
             inset["width"] = None if words["width"] is None else max(60.0, _finite([words["width"]], 1, "width is a number of pixels")[0])
         if "folded" in words:

@@ -956,13 +956,16 @@ def pane_class(QtWidgets, QtGui, QtCore):
         def insets_changed(self):
             if self.detail is None:
                 self.layer.use(self.insets)
+                if self.notes.given:                             # this window has shown a small one large until now
+                    self.notes.show_inset(None)
             else:
                 inset = next((i for i in self.insets.all if i["number"] == self.detail), None)
                 if inset is not None or self.layer.only is None:
                     self.layer.use(self.insets, inset or {"number": self.detail, "title": "", "target": None, "blocks": []})
-                if self.notes.inset is None or inset is not None and inset["blocks"] is not self._shown_blocks:
+                if self.notes.inset is None or inset is not None and (inset["blocks"] is not self._shown_blocks or self._told(inset) != self._told(self.notes.given)):
                     self._shown_blocks = self.layer.only["blocks"]
                     self.notes.show_inset(self.layer.only)
+                    self._aim_again()                            # the column beside the picture may have another width now
                 said = tr_inset("the original picture is closed" if self.insets.closed else "the small window was removed") if self.insets.closed or inset is None else ""
                 if said != self._said or inset is not None and inset["title"] != self._title:
                     self._said, self._title = said, self.layer.only["title"]
@@ -970,6 +973,10 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.canvas.viewport().update()
 
         _shown_blocks = _title = None
+
+        @staticmethod
+        def _told(inset):
+            return inset.get("source"), inset.get("foreign")
 
         def large(self, number):
             """The item for a window that shows an inset large: the same numbers and the same insets, no copy of either."""
@@ -991,6 +998,15 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 x0, y0, x1, y1 = fullseye_view_insets_model.target_box(inset["target"])
                 self._aim = (x0, y0, x1 - x0, y1 - y0), 1 / 64
             self.take_aim()
+            self._aim_again()
+
+        def _aim_again(self):
+            """When the picture has its size, too; not once somebody has changed the view."""
+            if self._aim is not None:
+                if abs(self.canvas.pixel_scale() - self._aimed) < 1e-6 * self._aimed:
+                    QtCore.QTimer.singleShot(0, self, self.take_aim)
+                else:
+                    self._aim = None
 
         def take_aim(self):
             """The window has got its size, or another one: the same place in the middle and as large as it fits, until somebody changes the view."""
@@ -1009,11 +1025,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
         def resizeEvent(self, event):
             super().resizeEvent(event)
             self.notes.fit()
-            if self._aim is not None:
-                if abs(self.canvas.pixel_scale() - self._aimed) < 1e-6 * self._aimed:
-                    QtCore.QTimer.singleShot(0, self, self.take_aim)       # when the picture has its size, too
-                else:
-                    self._aim = None
+            self._aim_again()
 
         def wish(self):
             """The size in which the content is seen well: of the large window of an inset enough for it and what is around it."""
@@ -1266,7 +1278,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             ratio, whole = self.canvas.devicePixelRatioF(), self.canvas.picture.meta.get("colours") or not self.notes.isHidden()
             scene = Scene(round(below.shape[1] / ratio), round(below.shape[0] / ratio))
             scene.image(0, 0, *scene.size, np.concatenate([below, np.full((*below.shape[:2], 1), 255, np.uint8)], 2), smooth=False)
-            if "insets" not in self.hidden and self.insets is not None:
+            if "insets" not in self.hidden and self.insets is not None and not self.notes.alone:
                 view, look = layer.view(), layer.look()
                 at = self.canvas.viewport().mapTo(self, QtCore.QPoint(0, 0)) if whole else QtCore.QPoint(0, 0)
                 drawn = self.insets.lines(view, look, layer.only) if layer.only is not None else self.insets.draw(view, look)

@@ -298,7 +298,8 @@ def parts(QtWidgets, QtGui, QtCore):
 
         def lay(self, width):
             inset, ratio = self.notes.inset, self.devicePixelRatioF()
-            view = View((width, 4000), (1, 0, 0, 1, 0, 0), ratio, (1, 1))
+            high = (.8 * self.notes.viewport().height() + 40) / .55 if self.notes.alone else 4000        # an enlarged place and some lines below it
+            view = View((width, high), (1, 0, 0, 1, 0, 0), ratio, (1, 1))
             self.made = panel(inset, view, self.letters.look(None, LARGER), titled=False, width=width) if inset is not None else None
             self.setFixedHeight(int(np.ceil(self.made.scene.size[1])) if self.made else 1)
             self.update()
@@ -308,13 +309,16 @@ def parts(QtWidgets, QtGui, QtCore):
             p.fillRect(self.rect(), QtGui.QColor(studio_theme.colour("bg1")))
             if self.made:
                 draw(self.made.scene, p, self.font())
+            if self.notes.alone:                                 # the picture is hidden: this is the drawing that the window waits for
+                p.end()
+                self.notes.parent().canvas.drawn.emit()
 
     class Notes(QtWidgets.QScrollArea):
         """Beside the picture in the large window of an inset: its numbers, texts and drawings."""
 
         def __init__(self, parent):
             super().__init__(parent)
-            self.inset = None
+            self.inset, self.alone, self.given = None, False, {}
             self.setFrameShape(QtWidgets.QFrame.Shape.NoFrame)
             self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
             self.setWidgetResizable(True)
@@ -325,9 +329,14 @@ def parts(QtWidgets, QtGui, QtCore):
             self.hide()
 
         def show_inset(self, inset):
-            """All but the enlarged pixels, which the picture beside it shows."""
-            blocks = [b for b in inset["blocks"] if "zoom" not in b] if inset else []
-            self.inset = dict(inset, blocks=blocks) if blocks else None
+            """All but the enlarged pixels of the picture beside it. Those of another picture are here, with their name. When the inset shows only another
+            picture, that one takes the whole window: the original beside it would pass for it."""
+            self.given = inset or {}
+            zooms = [b["zoom"] for b in inset["blocks"] if "zoom" in b] if inset else []
+            self.alone = bool(zooms) and all(z.get("of") for z in zooms)
+            blocks = [{"zoom": dict(b["zoom"], factor=None)} if "zoom" in b else b for b in inset["blocks"] if "zoom" not in b or b["zoom"].get("of")] if inset else []
+            self.inset = dict(inset, blocks=blocks) if blocks or inset and (inset.get("source") or inset.get("foreign")) else None
+            self.parent().canvas.setVisible(not self.alone)
             self.setVisible(self.inset is not None)
             self.fit()
 
@@ -340,7 +349,11 @@ def parts(QtWidgets, QtGui, QtCore):
             return int(np.ceil(made.scene.size[0])) + 4
 
         def fit(self):
-            if self.inset is not None:
+            if self.inset is not None and self.alone:
+                self.setMinimumWidth(0)
+                self.setMaximumWidth(16777215)
+                self.paper.lay(max(100, self.viewport().width()))
+            elif self.inset is not None:
                 self.setFixedWidth(max(140, min(self.wish(), int(.45 * max(300, self.parent().width())))))
                 self.paper.lay(max(100, self.viewport().width()))
 

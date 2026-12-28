@@ -15,7 +15,10 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   fold, remove, Ctrl+Z; F6 and the arrow keys do it without the mouse. What finds no room is in a list with its numbers.
 - **"Open in a window of its own"** (button, double click, Enter, menu, `inset window N`): the same small window, large, in an ordinary window. Texts, targets, brightness and colours
   are common to both, zoom and position are not. The small one stays; the large one stays, too, when the picture is closed, and says so in its title.
-  It begins with its place as large as it fits in whole screen pixels.
+  It begins with its place as large as it fits in whole screen pixels. A place in another picture is shown there from that picture and with its name.
+- **The same everywhere**: the small window, the large one, SVG, HTML, Word and PowerPoint show the same pixels and words. Transparent pixels have the squares of the
+  picture window behind them, control characters (which would make a Word or PowerPoint file unreadable) become blanks, and a note that is too long for a slide goes on
+  with the next one.
 - **What is in a small window** can also be the same place in another picture of the same size (`{"zoom": {"of": result, "name": "after"}}`), a picture
   (`{"image": array}`), or a chart or drawing (`{"scene": chart(img, view="histogram")}`). Where black and white are not 0 and 255, their values are written below.
 - **Files**: `windows("save", "main", path="part.insets.json")` keeps the small windows with the size and the fingerprint (SHA-256) of the picture, not the

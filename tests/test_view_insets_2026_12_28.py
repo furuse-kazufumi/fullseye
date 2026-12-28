@@ -122,6 +122,7 @@ def test_numbers_are_not_used_again_and_undo_brings_all_back():
 
 def test_mean_of_a_reduced_place():
     pixels = np.random.default_rng(0).integers(0, 256, (7, 11, 4), np.uint8)
+    pixels[..., 3] = 255
     small = _reduced(pixels, 3)
     assert small.shape == (3, 4, 4)
     for i in range(3):
@@ -584,6 +585,179 @@ def test_a_report_has_all_values_as_text(pane, tmp_path, ending):
             boxes = __import__("re").findall('<a:off x="([0-9]+)" y="([0-9]+)"/><a:ext cx="([0-9]+)" cy="([0-9]+)"/>', text)
             assert len(boxes) > 12 and all(int(x) + int(w) <= 12192000 and int(y) + int(h) <= 6858000 for x, y, w, h in boxes)
     assert all(t in text for t in ("Pore &amp; co", "0.125 mm²", "\u2717", "row 59", "after", "object_table: area")) and str(tmp_path) not in text
+
+
+# --------------------------------------------------------------------------- #
+# findings of an independent review, 2026-12-28
+# --------------------------------------------------------------------------- #
+@pytest.fixture
+def large_of(pane, app):
+    """``large_of(picture, **inset)``: a picture with one inset and the large window of it."""
+    opened = []
+
+    def run(picture, **words):
+        pane.set_content(view.pack(picture), 1)
+        number = pane.insets.add(**words)
+        one = a_pane((900, 600))
+        opened.append(one)
+        one.set_content(pane.large(number), 2)
+        one.look_like(pane, number)
+        app.processEvents()
+        app.processEvents()
+        return one
+    yield run
+    for one in opened:
+        one.release()
+        one.close()
+
+
+def flat(colour, size=(480, 640)):
+    return np.full((*size, len(colour)), colour, np.uint8)
+
+
+def share(image, colour):
+    return (np.abs(image[..., :3].astype(int) - colour[:3]).max(2) <= 1).mean()
+
+
+def words_of(scene):
+    return " ".join(s[3] for s in scene if s[0] == "text")
+
+
+A, B = (180, 20, 30), (10, 210, 50)
+
+
+def test_the_large_window_of_another_picture_shows_that_picture(large_of, app):
+    one = large_of(flat(A), target=[100, 80, 40, 30], title="r", blocks=[{"zoom": {"of": flat(B), "name": "after step 2"}}])
+    painted = []
+    one.painted.connect(painted.append)
+    image = grabbed(one)
+    assert share(image, B) > .4 and share(image, A) == 0 and "after step 2" in words_of(one.notes.paper.made.scene)
+    one.notes.paper.update()
+    app.processEvents()
+    assert painted and share(np.asarray(_painted(one.scene())), B) > .4                 # the window knows that it is drawn, and an SVG shows the same
+    one.set_content(view.pack(flat(A)), 3)                       # the window is used for a picture again
+    assert not one.canvas.isHidden() and one.notes.isHidden() and share(grabbed(one), A) > .3
+
+
+def test_the_large_window_shows_both_when_the_inset_has_both(large_of, pane):
+    after = (np.random.default_rng(8).random((480, 640)) * 7).astype(np.float32)
+    one = large_of(flat(A), target=[100, 80, 40, 30], title="r", blocks=[{"zoom": {}}, {"zoom": {"of": flat(B), "name": "green"}}, {"zoom": {"of": after, "name": "size of change"}}])
+    image, text = grabbed(one), words_of(one.notes.paper.made.scene)
+    assert share(image, A) > .2 and share(image, B) > .02 and "green" in text and "size of change" in text and "black = " in text
+    width, scale = one.canvas.viewport().width(), one.canvas.pixel_scale()
+    assert scale == int(scale) and 40 * scale <= width < 40 * (scale + 2)               # the place fits beside the column
+    pane.insets.change(1, blocks=[{"zoom": {"of": flat(B), "name": "green"}}])
+    assert one.canvas.isHidden() and share(grabbed(one), A) == 0
+
+
+@pytest.mark.parametrize("blocks", ([{"zoom": {}}], [{"zoom": {}}, {"table": [["length", .4, "mm"]]}]))
+def test_the_large_window_follows_the_source(large_of, pane, blocks):
+    one = large_of(flat(A), target=[100, 80, 40, 30], title="r", blocks=blocks, source="operator A: length")
+    assert "operator A" in words_of(one.notes.paper.made.scene) and not one.notes.isHidden()
+    pane.insets.change(1, source="operator B: corrected length")
+    assert "operator B" in words_of(one.notes.paper.made.scene) and "operator A" not in words_of(one.notes.paper.made.scene)
+    pane.insets.undo()
+    assert "operator A" in words_of(one.notes.paper.made.scene)
+
+
+@pytest.mark.parametrize("wrong", ("\x0b", "\x00\x1f\ufffe\ud800"))
+def test_no_letter_breaks_a_file(pane, tmp_path, wrong):
+    import zipfile
+    from xml.etree import ElementTree
+
+    from fullseye_view_chart_draw import Scene
+    drawing, bad = Scene(90, 40), "a%sb" % wrong
+    drawing.text(5, 20, bad, "#ffffff", 11)
+    pane.set_content(view.pack(flat(A)), 1)
+    pane.insets.add(target=[5, 5, 9, 9], title=bad, source=bad, blocks=[{"text": bad}, {"table": [[bad, bad, bad, "ok"]]}, {"scene": drawing}, {"zoom": {"of": flat(B), "name": bad}}])
+    pane.save(str(tmp_path / "a.svg"))
+    ElementTree.parse(str(tmp_path / "a.svg"))
+    for ending in ("docx", "pptx"):
+        pane.save(str(tmp_path / ("a." + ending)))
+        with zipfile.ZipFile(tmp_path / ("a." + ending)) as z:
+            for name in z.namelist():
+                if name.endswith(".xml"):
+                    ElementTree.fromstring(z.read(name))
+    pane.save(str(tmp_path / "a.html"))
+    assert not any(c in open(tmp_path / "a.html", encoding="utf-8").read() for c in wrong)
+    import formula_report
+    ElementTree.fromstring("<a b='%s'>%s</a>" % (formula_report._esc(bad), formula_report._esc(bad)))
+
+
+@pytest.mark.parametrize("text", ("\n".join("line %d of the note" % i for i in range(80)), "とても長い注の文です。" * 400))
+def test_a_long_note_goes_on_with_the_next_slide(pane, tmp_path, text):
+    import re
+    import zipfile
+
+    from fullseye_view_chart_draw import pillow_width
+    pane.set_content(view.pack(flat(A)), 1)
+    pane.insets.add(target=[5, 5, 9, 9], title="long", source="s" * 600, blocks=[{"zoom": {}}, {"text": text}, {"table": [["name " * 60, 1, "mm", "ok"]]}])
+    pane.save(str(tmp_path / "a.pptx"))
+    found = ""
+    with zipfile.ZipFile(tmp_path / "a.pptx") as z:
+        slides = sorted((n for n in z.namelist() if re.match("ppt/slides/slide", n)), key=lambda n: int(re.findall("[0-9]+", n)[0]))
+        for page in (z.read(n).decode("utf-8") for n in slides):
+            for shape in re.findall("<p:sp>.*?</p:sp>", page):
+                (y, w, h), size = map(int, re.search('<a:off x="[0-9]+" y="([0-9]+)"/><a:ext cx="([0-9]+)" cy="([0-9]+)"/>', shape).groups()), int(re.search('sz="([0-9]+)"', shape).group(1))
+                parts = re.findall("<a:p>(.*?)</a:p>", shape)
+                parts = ["".join(re.findall("<a:t>(.*?)</a:t>", p)) for p in parts]
+                lines = sum(len(wrap(p, w / 12700 - 8, size / 100, pillow_width("en"))) for p in parts)
+                assert y + h <= 6858000 and lines * size / 100 * 1.2 <= h / 12700 + 1, (lines, size, h)
+                if 'type="title"' not in shape and 'name="Title"' not in shape:            # it stands on every slide
+                    found += "\n".join(parts) + "\n"
+    assert len(slides) > 3 and text.replace("\n", "") in found.replace("\n", "")
+
+
+@pytest.mark.parametrize("colour", ((255, 0, 0, 128), (20, 90, 200, 0)))
+def test_transparent_pixels_have_the_same_ground(pane, colour):
+    pane.set_content(view.pack(flat(colour)), 1)
+    pane.insets.add(target=[300, 200, 30, 30], title="t", blocks=[{"zoom": {}}])
+    pane.canvas._set_scale(1)
+    image, made = grabbed(pane.canvas.viewport()), pane.insets.laid(pane.layer.view(), pane.layer.look())[0]
+    x, y, w, h = made[1].facts["zooms"][0]["box"]
+    x, y = round(x + made[2][0]), round(y + made[2][1])
+    inside = {tuple(c) for c in image[y:y + int(h), x:x + int(w)].reshape(-1, 3).tolist()}
+    corner = pane.canvas.mapFromScene(310, 260)                  # of the picture itself, outside the frame and the inset
+    beside = {tuple(c) for c in image[corner.y():corner.y() + 40, corner.x():corner.x() + 40].reshape(-1, 3).tolist()}
+    assert len(inside) == len(beside) == 2
+    assert max(abs(np.array(sorted(inside)) - np.array(sorted(beside))).ravel()) <= 1
+
+
+def test_all_ways_out_show_the_same(large_of, pane, tmp_path):
+    """Side by side: the small window, the large one and every file have the same pixels of the place and the same words."""
+    import base64
+    import io
+    import re
+    import zipfile
+
+    from PIL import Image
+    after = np.random.default_rng(9).integers(0, 256, (480, 640, 3), np.uint8)
+    one = large_of(flat(A), target=[100, 80, 12, 9], title="Pore", source="object_table: area",
+                   blocks=[{"zoom": {"of": after, "name": "after"}}, {"table": [["area", .125, "mm²", "ng"]]}, {"text": "see note 7"}])
+    place = after[80:89, 100:112]
+    words = ("after", "area", "0.125 mm²", "see note 7", "object_table: area")
+
+    def holds(image):
+        """Is the place in the picture, each pixel a square of whole pixels?"""
+        h, w = image.shape[:2]
+        for k in range(1, min(h // 9, w // 12) + 1):
+            if (h, w) == (9 * k, 12 * k):
+                return np.array_equal(image, np.repeat(np.repeat(place, k, 0), k, 1))
+        return False
+    for scene in (pane.insets.panel(pane.insets.all[0], pane.layer.view(), pane.layer.look()).scene, one.notes.paper.made.scene):
+        assert all(w in words_of(scene) for w in words) and any(holds(s[5][..., :3]) for s in scene if s[0] == "image")
+    for ending in ("svg", "html", "docx", "pptx"):
+        path = tmp_path / ("a." + ending)
+        pane.save(str(path))
+        if ending in ("svg", "html"):
+            text = path.read_text(encoding="utf-8")
+            images = [base64.b64decode(d) for d in re.findall("base64,([A-Za-z0-9+/=]+)", text)]
+        else:
+            with zipfile.ZipFile(path) as z:
+                text = " ".join(z.read(n).decode("utf-8") for n in z.namelist() if n.endswith(".xml"))
+                images = [z.read(n) for n in z.namelist() if n.endswith(".png")]
+        assert all(w in text for w in words), ending
+        assert any(holds(np.asarray(Image.open(io.BytesIO(d)).convert("RGB"))) for d in images), ending
 
 
 from _view_desk import ai, desk, empty_clipboard  # noqa: E402,F401
