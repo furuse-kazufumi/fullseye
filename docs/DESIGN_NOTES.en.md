@@ -5,7 +5,7 @@
 
 This repository records *why* things are the way they are in **comments in the source**. The ones marked `★` are the load-bearing ones — what was measured, what went wrong, why it is built this way. This page is collected from them mechanically; the source is the single copy of record, so the two cannot drift apart.
 
-**Translation status**: 665 of 2134. Untranslated entries are shown in the original Japanese — falling back silently would look like a translation, so a missing translation is shown as missing.
+**Translation status**: 665 of 2135. Untranslated entries are shown in the original Japanese — falling back silently would look like a translation, so a missing translation is shown as missing.
 
 
 ## `_archive_tarxz.py`
@@ -2062,7 +2062,8 @@ This repository records *why* things are the way they are in **comments in the s
 ## `lightsection.py`
 
 - **L245** _(ja)_ — 飽和と見なす台: 3 行以上、または 2 行以上で頂が画像全体の最大値(天井)。★2 行だけの同値は 量子化した飽和していない光条で日常的に起きる(uint8・σ3 px・頂 200 で 6.2 %、頂 60 で 15.2 % の列、 2026-11-09 の独立レビュー)ので、天井に届かない 2 行の同値は台と見なさない。台でない列は lo = hi = argmax で、直す前と bit 一致
-- **L529** _(ja)_ — 縁の 3σ 以内は微分フィルタの外挿が断面を曲げる → 無効(fail-closed)。★推定した法線では判定しない: 外挿は法線そのものも曲げる(45° の線の上端で n_y 0.71 → 0.43、誤差 0.88 px が valid で残った、 2026-11-09 の独立レビュー)。点の位置だけで決め、画像の外の点は無条件に無効
+- **L489** _(ja)_ — ★列内平滑化で暗帯を分断する雑音点を抑え、上下端へのピークの減衰で途切れと退出を区別する。 Suppress noise spikes within columns and use taper toward the border to distinguish exits from cutoffs.
+- **L557** _(ja)_ — 縁の 3σ 以内は微分フィルタの外挿が断面を曲げる → 無効(fail-closed)。★推定した法線では判定しない: 外挿は法線そのものも曲げる(45° の線の上端で n_y 0.71 → 0.43、誤差 0.88 px が valid で残った、 2026-11-09 の独立レビュー)。点の位置だけで決め、画像の外の点は無条件に無効
 
 ## `matappear.py`
 

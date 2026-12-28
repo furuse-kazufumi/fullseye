@@ -211,6 +211,10 @@ def test_studio_perception_uint8_frame_matches_the_float_frame(mode, monkeypatch
     import studio
     monkeypatch.delenv("FULLSEYE_ON_ERROR", raising=False)
     a8, b8 = _frames()
+    if mode == "stereo depth":
+        # 右画像では光景が左へずれる。 / In the right image the scene shifts left.
+        shift = 2
+        b8 = np.pad(a8[:, shift:], ((0, 0), (0, shift)), mode="edge")
     af, bf = a8 / 255.0, b8 / 255.0
     want = studio.PerceptionModel(frame_b=bf).view(mode, af)
     assert float(np.ptp(want)) > 0.0                 # a real picture, not a constant one
@@ -223,6 +227,13 @@ def test_studio_perception_uint8_frame_matches_the_float_frame(mode, monkeypatch
     np.testing.assert_array_equal(got_ab, want)
     recs = [r for r in bs.fallbacks() if r["name"] == "studio_perception"]
     assert len(recs) == 3, recs                      # B, then A and B: each conversion is recorded
+
+
+def test_studio_stereo_depth_refuses_the_original_negative_disparity_fixture():
+    import studio
+    a8, b8 = _frames()
+    view = studio.PerceptionModel(frame_b=b8 / 255.0).view("stereo depth", a8 / 255.0)
+    np.testing.assert_array_equal(view, 0.0)
 
 
 def test_studio_perception_strict_refuses_integer_and_any_policy_refuses_nan(monkeypatch):

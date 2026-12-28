@@ -113,6 +113,42 @@ def test_steger_follows_a_tilted_line_along_its_normal():
     assert abs(float(np.nanmedian(r["ny"][v]))) == pytest.approx(1.0 / math.hypot(1.0, a), abs=1e-3)
 
 
+def _noisy_oblique_stripe(angle, sigma, seed, noise_sd, dark=slice(0)):
+    y, x = np.mgrid[:96, :160]
+    cos, sin = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+    distance = (y - 48) * cos - (x - 80) * sin
+    image = 200 * np.exp(-0.5 * (distance / 2) ** 2)
+    image[:, dark] = 0
+    image += 10 + np.random.default_rng(seed).normal(0, noise_sd, image.shape)
+    result = L.laser_line_center_steger(np.rint(np.clip(image, 0, 255)).astype(np.uint8), sigma=sigma)
+    valid = result["valid"]
+    error = (result["row"][valid] - 48) * cos - (result["col"][valid] - 80) * sin
+    return np.flatnonzero(valid), error
+
+
+@pytest.mark.parametrize("angle,sigma,seed,noise_sd,first,stop", [
+    (85, 2.0, 5, 2, 77, 84),
+    (88, 3.0, 713, 4, 79, 82),
+])
+def test_steger_keeps_noisy_steep_stripe_centres(angle, sigma, seed, noise_sd, first, stop):
+    # 1.3.9 の正しい列を保ち、雑音点は拾わない。 / Keep 1.3.9's true centres and reject noise peaks.
+    columns, error = _noisy_oblique_stripe(angle, sigma, seed, noise_sd)
+    np.testing.assert_array_equal(columns, np.arange(first, stop))
+    np.testing.assert_allclose(error, 0, atol=0.02, rtol=0)
+
+
+@pytest.mark.parametrize("angle,seed,noise_sd,dark,first,stop", [
+    (80, 713, 4, slice(87, 89), 73, 81),
+    (85, 2026, 1, slice(85, None), 77, 79),
+], ids=["gap-beside-exit", "stripe-ends-before-border"])
+def test_steger_rejects_noisy_gaps_near_exit(angle, seed, noise_sd, dark, first, stop):
+    # 出口付近の欠測と途切れを除き、反対側から続く中心を保つ。
+    # Reject gaps and cutoffs near an exit while retaining the supported centres on the other side.
+    columns, error = _noisy_oblique_stripe(angle, 1.5, seed, noise_sd, dark)
+    np.testing.assert_array_equal(columns, np.arange(first, stop))
+    np.testing.assert_allclose(error, 0, atol=0.04, rtol=0)
+
+
 def test_dark_columns_are_marked_invalid_not_guessed():
     img, _ = _gauss_line()
     img[:, 50:60] = 0.0
