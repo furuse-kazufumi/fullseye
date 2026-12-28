@@ -355,14 +355,22 @@ def find_checkerboard_corners(image, pattern_size, sigma=1.5, refine_window=None
     sg = _num(sigma, "sigma", op, lo=0.5, hi=10.0)
     mr = _MIN_RESPONSE   # 鞍点の強さの下限(最大の 10 %)。X 字の判定が後で偽の候補を落とすので外に出さない
     from scipy import ndimage as _ndi
-    # 離散のガウス二階微分は DC が漏れる。 / The discrete Gaussian second derivative leaks DC.
-    pedestal = img.min()
-    hessian_image = img - pedestal if pedestal else img
-    Ixx = _ndi.gaussian_filter(hessian_image, sg, order=(0, 2))
-    Iyy = _ndi.gaussian_filter(hessian_image, sg, order=(2, 0))
-    Ixy = _ndi.gaussian_filter(hessian_image, sg, order=(1, 1))
-    resp = -(Ixx * Iyy - Ixy * Ixy) * sg ** 4
-    resp = np.where(resp > 0, resp, 0.0)
+    # 打ち切った微分核の DC 漏れを同じガウスの重みで引く。
+    # Remove the truncated derivative's DC leakage with the same Gaussian weights.
+    radius = int(4 * sg + 0.5)
+    impulse = np.zeros(2 * radius + 1)
+    impulse[radius] = 1
+    smooth = _ndi.gaussian_filter1d(impulse, sg, mode="constant", radius=radius)
+    second = _ndi.gaussian_filter1d(impulse, sg, order=2, mode="constant", radius=radius)
+    second -= second.sum() * smooth
+    Ixx = _ndi.correlate1d(_ndi.correlate1d(img, smooth, axis=0), second, axis=1)
+    Iyy = _ndi.correlate1d(_ndi.correlate1d(img, second, axis=0), smooth, axis=1)
+    Ixy = _ndi.gaussian_filter(img, sg, order=(1, 1))
+    # Hessian の一時配列を鞍点応答に再利用する。 / Reuse a Hessian buffer for the saddle response.
+    resp = np.multiply(Ixx, Iyy, out=Ixx)
+    resp -= np.square(Ixy, out=Ixy)
+    resp *= -sg ** 4
+    np.fmax(resp, 0.0, out=resp)
     if resp.max() <= 0:
         raise ValueError("%s: no saddle point found (is there a checkerboard?)" % op)
     nms = int(max(3, round(2 * sg))) * 2 + 1
@@ -382,12 +390,12 @@ def find_checkerboard_corners(image, pattern_size, sigma=1.5, refine_window=None
     win = int(refine_window) if refine_window is not None else int(max(2, min(8, round(0.35 * nn))))
     if not 1 <= win <= 20:
         raise ValueError("%s: refine_window must be in [1, 20]" % op)
-    gy, gx = np.gradient(_ndi.gaussian_filter(hessian_image, 0.7))
+    gy, gx = np.gradient(_ndi.gaussian_filter(img, 0.7))
     ref = np.array([_refine(gx, gy, p, win) for p in cand])
     ok = np.isfinite(ref).all(1)
     ref = ref[ok]
     # X 字の角だけを残す: 円周上で明暗が 4 回入れ替わる(L 字の角は 2 回)/ keep X-junctions only
-    ref = ref[[_is_x_corner(hessian_image, p, max(2.5, 0.3 * nn)) for p in ref]] if len(ref) else ref
+    ref = ref[[_is_x_corner(img, p, max(2.5, 0.3 * nn)) for p in ref]] if len(ref) else ref
     grid = _grow_grid(ref, cols, rows)
     if grid is None:
         raise ValueError("%s: could not assemble a %dx%d corner grid (board partly hidden, too blurred or "
