@@ -2,6 +2,7 @@
 
 What counts is read from the drawn image, not from the numbers of the model. Nothing appears on a screen."""
 import json
+import math
 import os
 import subprocess
 import sys
@@ -758,6 +759,180 @@ def test_all_ways_out_show_the_same(large_of, pane, tmp_path):
                 images = [z.read(n) for n in z.namelist() if n.endswith(".png")]
         assert all(w in text for w in words), ending
         assert any(holds(np.asarray(Image.open(io.BytesIO(d)).convert("RGB"))) for d in images), ending
+
+
+# --------------------------------------------------------------------------- #
+# charts of measured values (fullseye.plot) in a small window
+# --------------------------------------------------------------------------- #
+KIND_WORDS = {"individuals": {}, "xbar_r": {}, "ewma": {}, "cusum": {"target": 10}, "capability": {"lsl": 9.9, "usl": 10.1}, "box": {}, "errorbar": {}, "pareto": {}}
+
+
+def a_plot(kind):
+    import fullseye_plot as fp
+    rng = np.random.default_rng(3)
+    v = 10 + .02 * rng.standard_normal(40)
+    v[17] += .12
+    v[31] -= .1
+    if kind == "xbar_r":
+        v = v.reshape(8, 5)
+        v[5] += .08
+    if kind in fp.GROUPED:
+        return fp.plot({"d": v, "line": np.repeat(["line A", "line B", "line C", "line D"], 10)}, kind, value="d", by="line", unit="mm", title="Bores")
+    return fp.plot(v, kind, quantity="diameter", unit="mm", title="Bores", **KIND_WORDS[kind])
+
+
+def letters(scene):
+    """``(text, box)`` of all texts of a drawing."""
+    from fullseye_view_chart_draw import pillow_width
+    measure = pillow_width("en")
+    for kind, *s in scene:
+        if kind == "text":
+            x, y, text, _ink, size, align, bold, turn = s
+            w, h = measure(text, size, bold), .7 * size
+            part = {"left": 0, "center": .5, "right": 1}[align]
+            yield text, (x - h / 2, y - w * (1 - part), x + h / 2, y + w * part) if turn else (x - w * part, y - h / 2, x + w * (1 - part), y + h / 2)
+
+
+@pytest.mark.parametrize("kind", KIND_WORDS)
+def test_a_measured_chart_is_the_same_everywhere(large_of, pane, tmp_path, kind):
+    import base64
+    import io
+    import re
+    import zipfile
+
+    from PIL import Image
+
+    from fullseye_view_chart_draw import to_pillow
+    from fullseye_view_insets_plot import Measured
+    plot = a_plot(kind)
+    one = large_of(flat(A), title="Bores", blocks=[{"scene": {"plot": plot, "select": "marked"}}])
+    chart = pane.insets.charts()[0]
+    small = pane.insets.panel(pane.insets.all[0], pane.layer.view(), pane.layer.look()).scene
+    marked = [str(o["number"]) for o in plot.outside]
+    limits = [t for t, _b in letters(chart.scene()) if re.match(r"(UCL|LCL|LSL|USL|\+h|−h) ", t)]
+    assert chart.rows.size == len(set(chart.view.marked_rows().tolist())) and (kind in ("ewma", "cusum", "pareto", "errorbar") or marked) and (limits or kind in ("box", "errorbar", "pareto"))
+
+    def signs(scene):                                            # the marks of what is outside: diamonds in the drawing and in the lines below it
+        return sum(s[0] == "area" and s[2] == "#FF7A33" for s in scene)
+    pane.save(str(tmp_path / "a.svg"))
+    svg = (tmp_path / "a.svg").read_text(encoding="utf-8")
+    for scene in (small, one.notes.paper.made.scene):
+        assert all(w in words_of(scene) for w in limits) and signs(scene) == signs(chart.scene())
+    assert all(w in svg for w in limits)
+    want = to_pillow(chart.scene(), 2.0)
+    for ending in ("html", "docx", "pptx"):
+        path = tmp_path / ("a." + ending)
+        pane.save(str(path))
+        if ending == "html":
+            found = [base64.b64decode(d) for d in re.findall("base64,([A-Za-z0-9+/=]+)", path.read_text(encoding="utf-8"))]
+        else:
+            with zipfile.ZipFile(path) as z:
+                found = [z.read(n) for n in z.namelist() if n.endswith(".png")]
+        assert any(np.array_equal(np.asarray(Image.open(io.BytesIO(d)).convert("RGB")), np.asarray(want.convert("RGB"))) for d in found), ending
+    for width in (260, 300, 380, 520):                           # in every width: a chart, and no letters over others or outside
+        size, share = chart.fitted(width, 400)
+        boxes = list(letters(chart.scene(size)))
+        assert share == 1 and chart._made(size, 11.0)[1]["panels"]
+        for i, (_text, a) in enumerate(boxes):
+            assert -1 <= a[0] and -1 <= a[1] and a[2] <= size[0] + 1 and a[3] <= size[1] + 1, boxes[i]
+            assert not any(min(a[2], b[2]) - max(a[0], b[0]) > 1 and min(a[3], b[3]) - max(a[1], b[1]) > 1 for _t, b in boxes[:i]), (width, boxes[i])
+    import json
+
+    from fullseye_view_insets_files import as_scene, plain
+    again = as_scene(json.loads(json.dumps(plain(pane.insets)))[0]["blocks"][0]["scene"])
+    assert isinstance(again, Measured) and list(again.scene())[:3] and words_of(again.scene()) == words_of(chart.scene())
+
+
+def bores():
+    """A plate with six holes, the fifth too large: picture, label image with gaps in its numbers, diameters."""
+    y, x = np.mgrid[:480, :640]
+    labels = np.zeros((480, 640), np.int32)
+    for i in range(24):
+        labels[np.hypot(x - 40 - 50 * (i % 12), y - 60 - 60 * (i // 12)) < (14 if i == 16 else 10)] = 3 * i + 2
+    counts = np.bincount(labels.ravel())[2::3].astype(float)
+    return np.where(labels > 0, 20, 170).astype(np.uint8), labels, 2 * np.sqrt(counts / np.pi) + .01 * np.arange(24) % .03
+
+
+def press(widget, x, y, keys=None):
+    import _demo_chart as demo
+    from PySide6 import QtCore
+    for kind in (QtCore.QEvent.Type.MouseButtonPress, QtCore.QEvent.Type.MouseButtonRelease):
+        demo.mouse(widget, kind, x, y)
+
+
+def test_a_point_of_the_chart_and_its_region_belong_together(large_of, pane):
+    picture, labels, d = bores()
+    one = large_of(picture, title="Bore diameter", blocks=[{"scene": {"plot": d, "kind": "individuals", "unit": "px", "regions": labels}}])
+    chart, view, look = pane.insets.charts()[0], pane.layer.view(), pane.layer.look()
+    (_inset, made, box, _tip), = pane.insets.laid(view, look)
+    fact, before = made.facts["charts"][0], grabbed(pane.canvas.viewport())
+
+    def place(row):
+        at = chart.spot(row, *fact["how"])
+        return box[0] + fact["box"][0] + at[0] * fact["scale"], box[1] + fact["box"][1] + at[1] * fact["scale"]
+    press(pane.canvas.viewport(), *place(16))                    # the point in the small window
+    assert chart.rows.tolist() == [16] and chart.view.selection()["pictures"] == [50]                 # the number in the label image
+    frame = pane.insets._region_box(chart, 16, view)
+    change = np.abs(grabbed(pane.canvas.viewport()).astype(int) - before).sum(2) > 60
+    x0, y0, x1, y1 = frame.round().astype(int)
+    assert change[y0 - 1:y0 + 2, x0:x1].any(0).all()             # a frame around the hole
+    (tip, end), = pane.insets._links(_inset, made, box, view)    # a line from the hole to the point, seen all the way
+    assert frame[0] <= tip[0] <= frame[2] and frame[1] <= tip[1] <= frame[3] and math.hypot(*(end - place(16))) < 12
+    on = np.array([tip + (end - tip) * t for t in np.linspace(.03, .97, 25)]).round().astype(int)
+    assert np.mean([change[y - 1:y + 2, x - 1:x + 2].any() for x, y in on]) > .95
+    assert chart in one.insets.charts() and share(grabbed(one.notes.paper), (0, 0, 0)) < 1
+    marks = sum(s[0] == "dot" and s[4] is None for s in one.notes.paper.made.scene)
+    assert marks                                                 # the large window has the ring, too
+    spot = pane.canvas.mapFromScene(40 + 50 * 3, 60)             # the other way: a hole in the picture
+    press(pane.canvas.viewport(), spot.x(), spot.y())
+    assert chart.rows.tolist() == [3]
+    large = one.notes.paper.made.facts["charts"][0]              # and from the large window
+    at = chart.spot(7, *large["how"])
+    press(one.notes.paper, large["box"][0] + at[0] * large["scale"], large["box"][1] + at[1] * large["scale"])
+    assert chart.rows.tolist() == [7] and not pane.insets.undo.__self__.past[1:]
+
+
+def test_select_by_words(pane):
+    picture, labels, d = bores()
+    pane.set_content(view.pack(picture), 1)
+    pane.insets.add(title="d", blocks=[{"scene": {"plot": d, "kind": "individuals", "regions": labels}}])
+    pane.insets.add(title="no chart", blocks=[{"text": "x"}])
+    answer = pane.command("inset select 1 17")
+    assert answer["selected"]["rows"] == [16] and "selected no. 17" in answer["done"] and "regions=" not in answer["done"]
+    listed = pane.command("inset list")["insets"][0]["blocks"][0]["scene"]
+    assert listed["selected"]["numbers"] == [17] and "UCL" in listed["plot"]
+    pane.command("inset select 1 none")
+    assert not pane.insets.charts()[0].rows.size
+    for words, text in (("inset select 2 1", "no chart"), ("inset select 1 99", "from 1 to 24")):
+        with pytest.raises(ValueError, match=text):
+            pane.command(words)
+    pane.insets.add(title="d", blocks=[{"scene": {"plot": d, "kind": "individuals"}}])
+    assert "regions=" in pane.command("inset select 3 17")["done"]                          # said, not silently without a mark
+    for block, text in (({"plot": d, "kind": "individuals", "select": [24]}, "from 0 to 23"), ({"plot": {"meta": {}}}, "cannot be read"), ({"plot": d, "kind": "pie"}, "pie")):
+        with pytest.raises(ValueError, match=text):
+            pane.insets.add(blocks=[{"scene": block}])
+
+
+def test_a_chart_comes_back_from_a_file(pane, tmp_path):
+    picture, labels, d = bores()
+    pane.set_content(view.pack(picture), 1)
+    pane.insets.add(title="d", blocks=[{"scene": {"plot": d, "kind": "individuals", "regions": labels, "select": [16]}}])
+    pane.save(str(tmp_path / "a.insets.json"))
+    pane.insets.remove()
+    pane.open_insets(str(tmp_path / "a.insets.json"))
+    chart = pane.insets.charts()[0]
+    assert chart.rows.tolist() == [16] and np.array_equal(chart.plot.values, d) and np.array_equal(chart.regions[0] > 0, labels > 0)
+    assert chart.view.selection()["pictures"] == [50]
+
+
+def test_a_chart_goes_through_show(desk):  # noqa: F811
+    import fullseye
+    picture, labels, d = bores()
+    plot = fullseye.plot(d, "individuals", image=picture, regions=labels)                    # as it was made for a window of its own
+    assert view.show(picture, window="plate", insets=[{"title": "d", "blocks": [{"scene": plot}]}])
+    before = desk.look("plate")[0].astype(int)
+    assert "selected no. 17" in str(view.windows("do", "plate", what="inset select 1 marked"))
+    assert (np.abs(desk.look("plate")[0].astype(int) - before).sum(2) > 60).any()
 
 
 from _view_desk import ai, desk, empty_clipboard  # noqa: E402,F401

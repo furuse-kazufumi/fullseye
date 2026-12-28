@@ -122,9 +122,13 @@ def scene_in(value):
 
 
 def as_scene(value):
-    """What a block ``{"scene": ...}`` takes: a Scene, its JSON, a chart or a plot of the package."""
+    """What a block ``{"scene": ...}`` takes: a Scene, its JSON, or a chart of the package. A chart of measured values stays one (``Measured``)."""
     if isinstance(value, Scene):
         return value
+    from fullseye_view_insets_plot import measured
+    plot = measured(value)
+    if plot is not None:
+        return plot
     if isinstance(value, dict) and "shapes" in value:
         return scene_in(value)
     import studio_theme
@@ -167,7 +171,7 @@ def blocks_out(blocks):
     for block in blocks:
         (kind, value), = block.items()
         if kind == "scene":
-            value = scene_out(value)
+            value = scene_out(value) if isinstance(value, Scene) else value.out()
         elif kind == "image":
             value = _packed(value)
         elif kind == "zoom" and value.get("of"):

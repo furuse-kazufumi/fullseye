@@ -49,7 +49,7 @@ def sections(insets, cut, lang="en"):
                 parts.append(("picture", png(on_board(value)), (value.shape[1] * scale, value.shape[0] * scale), ""))
             elif kind == "scene":
                 space = io.BytesIO()
-                to_pillow(value, 2.0, lang).save(space, "PNG")
+                to_pillow(value if isinstance(value, list) else value.scene(), 2.0, lang).save(space, "PNG")
                 scale = min(.75, 300 / max(value.size))
                 parts.append(("picture", space.getvalue(), (value.size[0] * scale, value.size[1] * scale), ""))
             else:

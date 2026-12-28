@@ -22,6 +22,7 @@ from collections import namedtuple
 import numpy as np
 
 from fullseye_view_chart_draw import Scene
+from fullseye_view_insets_plot import EM
 from fullseye_view_insets_words import tr
 
 #: What the window shows now. *size*: logical pixels. *matrix* (a, b, c, d, e, f): x' = a x + c y + e, y' = b x + d y + f, from the picture, where pixel
@@ -33,6 +34,7 @@ MARGIN, PAD, GAP = 12, 7, 18                                     # to the edge o
 BUTTON = 20
 STATES = {"ok": "OK", "ng": "not OK", "warning": "warning"}
 BOARD = 8, 240, 200                                              # side of the squares behind transparent pixels, and their two greys: as in the picture window
+MOST_LINKS = 12                                                  # more selected points have a frame in the picture, but no line
 MOST = 200                                                       # insets of one picture
 
 
@@ -148,9 +150,10 @@ def read_blocks(blocks, target, picture):
             value = clean(value)
         elif kind == "scene":
             from fullseye_view_insets_files import as_scene
-            drawn = as_scene(value)
-            value = Scene(*drawn.size, drawn.ground)
-            value.extend(s if s[0] != "text" else (*s[:3], clean(s[3]), *s[4:]) for s in drawn)
+            drawn = value = as_scene(value)
+            if isinstance(drawn, Scene):
+                value = Scene(*drawn.size, drawn.ground)
+                value.extend(s if s[0] != "text" else (*s[:3], clean(s[3]), *s[4:]) for s in drawn)
         else:
             from fullseye_view_insets_files import as_pixels
             value, ends = as_pixels(value)
@@ -318,7 +321,7 @@ def panel(inset, view, look, titled=None, width=None):
             scene.text(PAD + badge, y + line / 2, text, colour("text"), size, bold=True)
             y += line
         y += 3 if blocks else 0
-    facts = {"zooms": []}
+    facts = {"zooms": [], "charts": []}
     for i, block in enumerate(blocks):
         kind, value = next(iter(block.items()))
         if kind == "zoom":
@@ -363,6 +366,14 @@ def panel(inset, view, look, titled=None, width=None):
             for text in wrap(value, width, size, measure):
                 scene.text(PAD, y + line / 2, text, colour("text"), size)
                 y += line
+        elif kind == "scene" and not isinstance(value, Scene):   # a chart of measured values: drawn for this width, so its letters keep their size
+            em = EM * look.size / 12 if look.size > 12 else EM
+            wish, s = value.fitted(width, max(24, .6 * vh), em)
+            drawn, x = value.scene(wish, em, measure), PAD + (width - wish[0] * s) / 2
+            scene.rect(x, y, wish[0] * s, wish[1] * s, drawn.ground)
+            scene.extend(shifted(drawn, x, y, s))
+            facts["charts"].append({"chart": value, "box": (x, y, wish[0] * s, wish[1] * s), "scale": s, "how": (wish, em, measure)})
+            y += wish[1] * s
         else:
             wide, high = value.size if kind == "scene" else (value.shape[1] / ratio, value.shape[0] / ratio)
             s = min(1.0, width / wide, max(24, .6 * vh) / high)
@@ -668,6 +679,74 @@ class Insets:
         self.fresh = self.fresh or places
         self.tell()
 
+    # -- charts of measured values ----------------------------------------------- #
+    def charts(self, inset=None):
+        """The charts of one inset or of all."""
+        return [b["scene"] for i in ([inset] if inset else self.all) for b in i["blocks"] if "scene" in b and not isinstance(b["scene"], Scene)]
+
+    def choose(self, chart, rows, how="set"):
+        """Select rows of a chart: every window and every file shows them, also at their places in the picture. No step for undo: no inset changes."""
+        chart.view.select(rows, how)
+        self.changed(False)
+
+    def region_at(self, x, y, how="set", inset=None):
+        """The pixel x, y of the picture was clicked: the charts whose region lies there select its row. True when there is one."""
+        found = False
+        for chart in self.charts(inset):
+            if chart.fits(self.picture) and 0 <= x < self.picture[0] and 0 <= y < self.picture[1] and chart.regions[0][y, x]:
+                chart.view.select([int(chart.regions[0][y, x]) - 1], how)
+                found = True
+        if found:
+            self.changed(False)
+        return found
+
+    @staticmethod
+    def chart_at(made, x, y):
+        """``(chart, rows, lines)`` under a place of a panel; without rows where a chart has no point there; ``None`` beside the charts."""
+        for one in made.facts.get("charts", ()):
+            left, top, w, h = one["box"]
+            if left <= x <= left + w and top <= y <= top + h:
+                rows, lines = one["chart"].at((x - left) / one["scale"], (y - top) / one["scale"], *one["how"]) or ([], [])
+                return one["chart"], rows, lines
+        return None
+
+    def _links(self, inset, made, box, view):
+        """Lines from the selected points of the charts to their regions in the picture: ``[(at the region, at the point)]`` in the window."""
+        done = []
+        for one in made.facts.get("charts", ()):
+            chart = one["chart"]
+            if not chart.fits(self.picture) or not 0 < chart.rows.size <= MOST_LINKS or inset["folded"]:
+                continue
+            for row in chart.rows.tolist():
+                spot, there = chart.spot(row, *one["how"]), self._region_box(chart, row, view)
+                if spot is None or there[0] > view.size[0] or there[1] > view.size[1] or there[2] < 0 or there[3] < 0:
+                    continue
+                point = np.array([box[0] + one["box"][0] + spot[0] * one["scale"], box[1] + one["box"][1] + spot[1] * one["scale"]])
+                tip = on_edge(there, point)
+                far = math.hypot(*(point - tip))
+                done.append((tip, tip + (point - tip) * max(0.0, 1 - .75 * one["how"][1] * one["scale"] / max(far, 1e-9))))
+        return done
+
+    def _region_box(self, chart, row, view):
+        x0, y0, x1, y1 = chart.regions[1][row].tolist()
+        corners = to_window(view, [(x0, y0), (x1, y1), (x0, y1), (x1, y0)])
+        return np.array([*corners.min(0) - 3, *corners.max(0) + 3])
+
+    def _chosen(self, scene, inset, view, look, colour):
+        """Frames and numbers of the selected rows, over the picture."""
+        for chart in self.charts(inset):
+            for row in chart.rows[:500].tolist() if chart.fits(self.picture) else ():
+                x0, y0, x1, y1 = self._region_box(chart, row, view)
+                if x1 < 0 or y1 < 0 or x0 > view.size[0] or y0 > view.size[1]:
+                    continue
+                self._both(scene, [(x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0)], colour)
+                if chart.rows.size <= 40:                        # the number of the point as it stands in the chart
+                    text, small = str(int(chart.rows[chart.rows == row][0] if chart.view.by_rows else chart.view.items(np.array([row]))[0]) + 1), self.small(look)
+                    wide = look.measure(text, small, True) + 6
+                    top = y0 - small - 5 if y0 >= small + 5 else y1 + 1
+                    scene.rect(x0, top, wide, small + 4, "#000000", .8)
+                    scene.text(x0 + 3, top + small / 2 + 2, text, "#ffffff", small, bold=True)
+
     # -- places ---------------------------------------------------------------- #
     def panel(self, inset, view, look):
         key = inset["number"], inset["width"], inset["folded"], view.size, view.ratio, look.colour("bg1"), look.size
@@ -700,13 +779,15 @@ class Insets:
             free.sort(key=lambda i: self.all[i]["number"] != self.ahead)
         order = [*stay, *free]
         count, places = len(order), {}
+        marked = [{"area": [int(a), int(b), int(c - a), int(d - b)]} for chart in self.charts() if chart.fits(self.picture)
+                  for a, b, c, d in chart.regions[1][:MOST].tolist()]                     # the places of the rows stay free where that is possible
         for _ in range(12):                                      # some have no place: the list of them needs one, too
             chosen = order[:count]
             left = [self.all[i] for i in order[count:]]
             room = [sizes[i] for i in chosen] + ([self.listing(left, view, look).scene.size] if left else [])
             aims = [self.all[i]["target"] for i in chosen] + ([None] if left else [])
             places = arrange(view, room, aims, {k: stay[i] for k, i in enumerate(chosen) if i in stay},
-                             [i["target"] for i in left if i["target"]])
+                             [i["target"] for i in left if i["target"]] + marked)
             if len(places) == len(room) or count <= len(stay):
                 break
             count = max(len(stay), min(count - 1, sum(k < count for k in places)))
@@ -792,10 +873,15 @@ class Insets:
         if only is not None:
             if only["target"] is not None:
                 self._ring(scene, only, view, colour)
+            self._chosen(scene, only, view, look, colour)
             return scene
-        for inset, _made, box, tip in self.laid(view, look):
+        for inset, made, box, tip in self.laid(view, look):
             if tip is not None:
                 self._pointer(scene, inset, view, box, tip, colour)
+            for ends in self._links(inset, made, box, view):
+                self._both(scene, ends, colour)
+        for inset in self.all:
+            self._chosen(scene, inset, view, look, colour)
         for inset in self.all:
             if inset["listed"] and inset["target"] is not None:
                 self._ring(scene, inset, view, colour)
@@ -810,6 +896,11 @@ class Insets:
         scene = Scene(*view.size)
         for inset, made, box, _tip in self.laid(view, look):
             scene.extend(shifted(self.framed(inset, made, look), *box[:2]))
+            for tip, point in self._links(inset, made, box, view):                         # the rest of the line, over the chart up to its point
+                way = point - tip
+                into = max([0.0] + [(edge - at) / step for at, step, low, high in zip(tip, way, box[:2], box[2:]) if abs(step) > 1e-9
+                                    for edge in [low if step > 0 else high] if (edge - at) / step <= 1])
+                scene.line([tip + into * way, point], look.colour("annot"), 1.6)
         left = [i for i in self.all if i["listed"]]
         if self.list_at is not None and left:
             made = self.listing(left, view, look)
@@ -1002,7 +1093,7 @@ class Insets:
         for inset in self.all:
             one = {"number": inset["number"], "title": inset["title"], "target": inset["target"],
                    "blocks": [{"zoom": dict(b["zoom"], of=b["zoom"]["of"]["name"])} if "zoom" in b and b["zoom"].get("of") else b
-                              if next(iter(b)) in ("zoom", "table", "text") else {next(iter(b)): True} for b in inset["blocks"]]}
+                              if next(iter(b)) in ("zoom", "table", "text") else {"scene": b["scene"].facts()} if "scene" in b and not isinstance(b["scene"], Scene) else {next(iter(b)): True} for b in inset["blocks"]]}
             if inset["source"]:
                 one["source"] = inset["source"]
             one["shown"] = "in the list" if inset["listed"] else "folded" if inset["folded"] else "open"
@@ -1019,7 +1110,8 @@ class Insets:
 # --------------------------------------------------------------------------- #
 COMMANDS = ('inset add {"target": [x, y, width, height], "title": "...", "blocks": [{"zoom": {"factor": 8}}, {"table": [["length", 0.42, "mm", "ng"]]}], '
             '"source": "where the numbers come from"} (a target is also [x, y], a list of points or {"circle": [x, y, radius]}), inset add X,Y,W,H TITLE, '
-            'inset change N {...}, inset fold N, inset open N, inset remove N (or all), inset window N (the same in a large window of its own), inset undo, inset arrange, inset list')
+            'inset change N {...}, inset fold N, inset open N, inset remove N (or all), inset window N (the same in a large window of its own), inset select N 3,18 (points of its chart, or marked, or none), '
+            'inset undo, inset arrange, inset list')
 
 
 def command(insets, text, window=None):
@@ -1076,6 +1168,17 @@ def command(insets, text, window=None):
         if window is None:
             raise ValueError("there is no way to open a window here")
         return window(which)
+    if what == "select":
+        which, _, more = rest.partition(" ")
+        inset = insets.all[insets.find(number(which))]
+        charts = insets.charts(inset)
+        if not charts:
+            raise ValueError("inset %s has no chart of measured values" % which)
+        chart = charts[0]
+        chart.view.do("clear" if more.strip().lower() in ("", "none") else "select " + more)
+        insets.changed(False)
+        lost = "" if chart.fits(insets.picture) or not chart.rows.size else "; the chart does not know the places of its rows in this picture (regions=)"
+        return {"done": "inset %s: %s%s" % (which, chart.view.sentence(), lost), **chart.facts()}
     if what in ("change", "fold", "open", "remove", "close", "delete"):
         which, _, more = rest.partition(" ")
         which = number(which)

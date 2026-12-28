@@ -962,8 +962,8 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 inset = next((i for i in self.insets.all if i["number"] == self.detail), None)
                 if inset is not None or self.layer.only is None:
                     self.layer.use(self.insets, inset or {"number": self.detail, "title": "", "target": None, "blocks": []})
-                if self.notes.inset is None or inset is not None and (inset["blocks"] is not self._shown_blocks or self._told(inset) != self._told(self.notes.given)):
-                    self._shown_blocks = self.layer.only["blocks"]
+                if self.notes.inset is None or inset is not None and (inset["blocks"] is not self._shown_blocks or self._told(inset) != self._shown_rest):
+                    self._shown_blocks, self._shown_rest = self.layer.only["blocks"], self._told(self.layer.only)
                     self.notes.show_inset(self.layer.only)
                     self._aim_again()                            # the column beside the picture may have another width now
                 said = tr_inset("the original picture is closed" if self.insets.closed else "the small window was removed") if self.insets.closed or inset is None else ""
@@ -972,11 +972,11 @@ def pane_class(QtWidgets, QtGui, QtCore):
                     self.inset_news.emit()
             self.canvas.viewport().update()
 
-        _shown_blocks = _title = None
+        _shown_blocks = _shown_rest = _title = None
 
         @staticmethod
         def _told(inset):
-            return inset.get("source"), inset.get("foreign")
+            return inset.get("source"), inset.get("foreign"), [b["scene"].rows.tolist() for b in inset["blocks"] if hasattr(b.get("scene"), "rows")]
 
         def large(self, number):
             """The item for a window that shows an inset large: the same numbers and the same insets, no copy of either."""

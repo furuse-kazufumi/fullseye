@@ -23,6 +23,8 @@ def parts(QtWidgets, QtGui, QtCore):
         return _classes["layer"], _classes["notes"]
     Qt, Type = QtCore.Qt, QtCore.QEvent.Type
 
+    MORE = Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier
+
     def draw(scene, painter, font):
         """``paint``, but enlarged pixels without smooth edges: with them the last row can differ by one grey level."""
         run = Scene(*scene.size)
@@ -130,6 +132,7 @@ def parts(QtWidgets, QtGui, QtCore):
                 self.used.emit()
             if sort == Type.Leave:
                 self.hover(None, None)
+            self.region(sort, event)
             if sort not in (Type.MouseButtonPress, Type.MouseMove, Type.MouseButtonRelease, Type.MouseButtonDblClick, Type.Wheel) or not self.there():
                 return False
             view, look, at = self.view(), self.look(), event.position()
@@ -138,6 +141,8 @@ def parts(QtWidgets, QtGui, QtCore):
                 if sort == Type.MouseMove:
                     self.drag(view, look, x, y)
                 elif sort == Type.MouseButtonRelease:
+                    if self.held["part"] == "body" and not self.held["went"]:          # a click, not a movement: on a point of a chart
+                        self.pick(view, look, x, y, event.modifiers())
                     self.drop()
                 return True
             if self.canvas._press is not None:                   # the picture itself is being dragged
@@ -153,7 +158,7 @@ def parts(QtWidgets, QtGui, QtCore):
                     self.canvas._find()
                     self.canvas.viewport().setCursor(Qt.CursorShape.SizeFDiagCursor if met and met[1] == "size" else Qt.CursorShape.PointingHandCursor
                                                      if aim or met and met[1] != "body" else Qt.CursorShape.SizeAllCursor)
-                    self.canvas.viewport().setToolTip(self.tip(met) if met else "")
+                    self.canvas.viewport().setToolTip(self.tip(met) or "\n".join((self.chart_at(met, view, look, x, y) or ("", (), ()))[2]) if met else "")
                     return True
                 self.canvas.viewport().setToolTip("")
                 return False
@@ -168,6 +173,34 @@ def parts(QtWidgets, QtGui, QtCore):
                 self.held = None
                 self.wanted.emit(met[0])
             return met is not None or aim is not None
+
+        def chart_at(self, met, view, look, x, y):
+            """What :meth:`Insets.chart_at` finds in the inset *met*, ``(number, part)``; ``None`` also under its title."""
+            if met[1] != "body":
+                return None
+            made, box = next((p, box) for inset, p, box, _t in self.insets.laid(view, look) if inset["number"] == met[0])
+            return self.insets.chart_at(made, x - box[0], y - box[1])
+
+        def pick(self, view, look, x, y, keys):
+            found = self.chart_at((self.held["number"], "body"), view, look, x, y)
+            if found:
+                self.insets.choose(found[0], found[1], "turn" if keys & MORE else "set")
+
+        def region(self, sort, event):
+            """A click without a movement on a region of the picture selects its point in the charts. The event goes on to the picture."""
+            if self.insets is None or "insets" in self.canvas.hidden or self.canvas.picture is None or sort not in (Type.MouseButtonPress, Type.MouseButtonRelease):
+                return
+            at = event.position()
+            if sort == Type.MouseButtonPress:
+                over = self.there() and self.insets.touched(self.view(), self.look(), at.x(), at.y(), self.over or self.focus)
+                self.down = at if event.button() == Qt.MouseButton.LeftButton and not over else None
+            elif self.down is not None:
+                way, self.down = at - self.down, None
+                if abs(way.x()) + abs(way.y()) < 4:
+                    spot = self.canvas.mapToScene(at.toPoint())
+                    self.insets.region_at(int(np.floor(spot.x())), int(np.floor(spot.y())), "turn" if event.modifiers() & MORE else "set", self.only)
+
+        down = None
 
         def tip(self, met):
             number, part = met
@@ -303,6 +336,13 @@ def parts(QtWidgets, QtGui, QtCore):
             self.made = panel(inset, view, self.letters.look(None, LARGER), titled=False, width=width) if inset is not None else None
             self.setFixedHeight(int(np.ceil(self.made.scene.size[1])) if self.made else 1)
             self.update()
+
+        def mousePressEvent(self, event):
+            """A click on a point of a chart, as in the small window."""
+            insets = self.notes.parent().insets
+            found = insets.chart_at(self.made, event.position().x(), event.position().y()) if self.made and insets is not None else None
+            if found and event.button() == Qt.MouseButton.LeftButton:
+                insets.choose(found[0], found[1], "turn" if event.modifiers() & MORE else "set")
 
         def paintEvent(self, _event):
             p = QtGui.QPainter(self)

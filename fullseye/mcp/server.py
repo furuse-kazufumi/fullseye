@@ -4761,6 +4761,14 @@ def _insets(value, store: HandleStore):
         if isinstance(b.get("scene"), dict) and "chart" in b["scene"]:
             chart = b["scene"]["chart"]
             b["scene"] = dict(b["scene"], chart=[got(v) for v in chart] if isinstance(chart, list) else got(chart))
+        if isinstance(b.get("scene"), dict) and "plot" in b["scene"]:                      # 測った値のグラフ: 値・表のファイル・部品の番号の絵
+            plot = dict(b["scene"])
+            if isinstance(plot["plot"], str):
+                plot["plot"] = store.get(plot["plot"])[1] if plot["plot"].startswith(PREFIX) else store._check_path(plot["plot"], (".csv", ".tsv"))
+            for name in ("image", "regions"):
+                if isinstance(plot.get(name), str) and not (name == "image" and plot[name].lower().startswith("window:")):
+                    plot[name] = store.get(plot[name])[1] if plot[name].startswith(PREFIX) else store._check_path(plot[name])
+            b["scene"] = plot
         return b
     listed = [value] if isinstance(value, dict) else value
     if not isinstance(listed, list):
