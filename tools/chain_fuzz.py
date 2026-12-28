@@ -10319,6 +10319,7 @@ NONFINITE_BY_CONTRACT = {"line_defects", "scratch_regions",    # 細くて測れ
                          "contour_features", "line_features",     # 無い値は NaN(開いた輪郭の面積、長さ 0 の線分の向き。docstring どおり)
                          "esdf", "register_spin", "register_fpfh",
                          "dic_displacement",    # 測れない点は u・v とも NaN で valid が偽(docstring どおり)
+                         "cone_flatten",        # 扇の外は fill(既定 NaN、docstring どおり)
                          "cad_compare_photo",   # 比べられない画素は NaN(usable が偽、docstring どおり)
                          "sdf_union", "sdf_intersect", "sdf_subtract",
                          "sdf_smooth_union", "sdf_offset", "mat_cond",

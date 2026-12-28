@@ -33,7 +33,8 @@ Over 5 to 100 mm radius, 0 to 60 degrees and 0.2 to 2 px of edge noise there was
 one point in eight far off or most of one edge missing. A turn that is written down wrongly is read to 0.05 degrees.
 
 Limits: a radius 1 % off makes every length 1 % off, and the photo cannot show it. With a radius of 10 mm or less in a wide photo the position is
-several percent of the radius off. A rim that is 3 % oval is never called a cone, but then a slight cone cannot be told either. A long printed line
+several percent of the radius off. A cylinder whose rim is 3 % oval is not called a cone, but then
+a slight cone cannot be told either; a rim more than 4 % oval still reads as a cone, with a note that gives the size of the effect. A long printed line
 beside the outline can be taken for the edge. Where the print in an overlap is faint or repeats, the turn is not checked, and the notes say so.
 
 ## 1.3.8 — 2027-01-03

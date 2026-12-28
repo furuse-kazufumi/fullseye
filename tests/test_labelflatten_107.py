@@ -629,3 +629,28 @@ def test_a_range_that_misses_the_photo_is_refused_and_a_partly_missing_one_is_to
     assert not any("not in the photo" in n for n in whole["notes"])
     with pytest.raises(ValueError, match="slant_range_mm"):
         labelflatten.cone_flatten(photo, K, (0, 250, 260), (0, -1, 0), 7.0, mm_per_px=0.5, slant_range_mm=(20, 60))
+
+
+def test_limits_of_the_label_ops_change_the_answer():
+    """The parameters that the ledger probe cannot see (tools/ledger_gaps.py)."""
+    from labelflatten import cylinder_stitch, surface_from_edges
+    A, d = np.array([0.0, 0.0, 260.0]), np.array([0.0, math.cos(0.7), math.sin(0.7)])
+
+    def kind(half, **kw):
+        tau = math.tan(math.radians(half))
+        rng = np.random.default_rng(1)
+        ed = _noisy(cone_outline(A, d, K, R, tau, rows=np.linspace(-30, 30, 15)), rng, 0.1)
+        rp = rim_points(A, d, K, R - 30 * tau, -30.0)
+        return surface_from_edges(ed, K, R - 30 * tau, rim_points=rp + rng.normal(0, 0.1, rp.shape), **kw)["kind"]
+    assert kind(3.0) == "cone" and kind(3.0, cone_sd=1e4) != "cone"
+    assert kind(0.2) == "unsure" and kind(0.2, max_rim_oval_pct=0.0) == "cone"
+    assert kind(0.2, min_half_angle_deg=0.4) == "cylinder"
+    lp, turns = 0.25, (0.0, 90.0, 180.0, 270.0)
+    H, W = int(80 / lp), int(round(2 * math.pi * R / lp))
+    lab = np.kron(np.random.default_rng(2).random((H // 6 + 1, W // 6 + 1)), np.ones((6, 6)))[:H, :W]
+    flats = _turned(lab, lp, turns)
+    wrong = (0.0, 94.0, 180.0, 270.0)
+    assert any("do not lie" in t for t in cylinder_stitch(flats, wrong)["notes"])
+    assert not any("do not lie" in t for t in cylinder_stitch(flats, wrong, max_shift_px=20.0)["notes"])
+    assert cylinder_stitch(flats, wrong)["overlaps"][0]["shift_px"] is not None
+    assert cylinder_stitch(flats, wrong, search_deg=2.0)["overlaps"][0]["shift_px"] is None
