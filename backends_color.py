@@ -352,9 +352,10 @@ def _edges_color_sub_pix_dizenzo(v, a, b):
 
     入力は有限な [0, 1] のグレー、1 チャネル、RGB、RGBA。α は使わない。
     ``a`` は最大強度に対するしきい値 ``0.15 + 0.5*a`` を決める。``b`` は未使用。
-    孤立した直線段差は画素面積から法線方向に精密化し、走査線ごとに一点を返す。
-    曲線、角、近接した境界、雑音などで段差モデルを支持できない場合は Sobel 強度の
-    放物線補間を使う。最大強度に対するしきい値のため、強弱の差が大きい境界は消えうる。
+    局所の接線に沿う複数の走査線から、ぼけた段差の法線と位置を推定する。
+    曲がりが大きい箇所では窓を短くし、隣の境界や交差が見える箇所や段差モデルを
+    支持できない箇所では Sobel 強度の放物線補間を使う。孤立した直線段差の
+    面積推定は走査線ごとの重複と端点を解決する。弱い境界はしきい値で消えうる。
 
     戻り値は XLD の ``shape`` と ``cs`` (行, 列) と、点ごとの ``direction``、
     ``strength``、``snr`` を含む。法線角は列軸から行軸へのラジアンで、符号は区別しない。
@@ -368,10 +369,12 @@ def _edges_color_sub_pix_dizenzo(v, a, b):
     input roundoff and pixels with no unique normal are omitted. ``b`` is unused.
     Fallback and warn policies clamp finite out-of-range knobs.
 
-    Isolated straight steps are localized by area along the recovered normal,
-    with one point per scan. Curves, corners, close edges and noisy profiles
-    that do not support the step model use the Sobel parabola. The relative
-    threshold can hide weak edges. High noise can yield spurious contours.
+    Estimate each edge's normal and location from a blurred step fitted across
+    nearby scans along its tangent. The tangent window shortens on bends.
+    Crowded edges, junctions and profiles with insufficient support use the
+    Sobel parabola. The area fit on isolated straight steps also resolves
+    duplicate scans and recovers supported endpoints. The relative threshold
+    can hide weak edges. High noise can yield spurious contours.
 
     Returns XLD ``shape`` and ordered ``cs`` (row, column) with point-aligned lists
     ``direction``, ``strength``, and ``snr``. Directions are axial normals in
@@ -424,19 +427,19 @@ def _step_contours(v, a, name):
 
 
 def _edges_sub_pix_step(v, a, b):
-    """グレー画像の孤立直線段差を画素面積からサブピクセル精度で測る。
+    """グレー画像の段差を局所の法線方向にサブピクセル精度で測る。
 
     有限な [0, 1] の 2 次元グレー画像から XLD を返す。``a`` は最大強度に
-    対するしきい値 ``0.15 + 0.5*a`` を決める。``b`` は未使用。孤立直線を支持
-    できない場合は Sobel 強度の放物線補間を使う。``direction``、``strength``、
-    ``snr`` は ``edges_color_sub_pix_dizenzo`` と同じ定義。
+    対するしきい値 ``0.15 + 0.5*a`` を決める。``b`` は未使用。接線に沿う走査線を
+    まとめて段差を推定し、段差を支持できない場合は Sobel 強度の放物線補間を使う。
+    ``direction``、``strength``、``snr`` は ``edges_color_sub_pix_dizenzo`` と同じ定義。
 
     Extract XLD contours from a finite [0, 1] two-dimensional gray image.
     ``a`` sets the relative Sobel threshold ``0.15 + 0.5*a`` and ``b`` is unused.
-    The shared area fit localizes isolated straight steps along the recovered
-    normal. Short, curved, crowded or noisy profiles can fall back to the
-    Sobel parabola. Point-aligned direction, strength and SNR use the same
-    definitions as in ``edges_color_sub_pix_dizenzo``.
+    The shared local fit pools neighboring scans along the tangent to estimate
+    the normal and step location. Profiles with competing edges or insufficient
+    support can fall back to the Sobel parabola. Point-aligned direction,
+    strength and SNR follow ``edges_color_sub_pix_dizenzo``.
 
     Raises:
         ValueError: Empty, invalid-shape, nonfinite or out-of-range input.

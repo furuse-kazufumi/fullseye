@@ -148,18 +148,38 @@ def test_broad_blur_reaches_the_border_with_correct_signed_normal():
     np.testing.assert_allclose(contour @ normal, offset, atol=0.02, rtol=0)
 
 
-@pytest.mark.parametrize("sd", [2 / 255, 8 / 255])
-def test_noisy_gray_falls_back_and_estimates_picture_noise(sd):
-    area, _, _ = step((87, 117), 43, 0.31, 0.72)
+@pytest.mark.parametrize("sd, ratio", [(2 / 255, 0.5), (8 / 255, 1.0)])
+def test_noisy_gray_refines_the_edge_and_estimates_picture_noise(sd, ratio):
+    area, normal, offset = step((87, 117), 43, 0.31, 0.72)
     image = 0.21 + 0.59 * area + np.random.default_rng(26).normal(0, sd, area.shape)
     old = fs.apply(image, "edges_sub_pix", on_error="raise")["cs"]
     new = fs.apply(image, GRAY, on_error="raise")
     assert old
     assert len(new["cs"]) == len(old)
     for c, want, strength, snr in zip(new["cs"], old, new["strength"], new["snr"], strict=True):
-        np.testing.assert_array_equal(c, want)
+        assert c.shape == want.shape
         assert np.all(snr > 0)
         np.testing.assert_allclose(strength / snr, np.sqrt(12) * sd, rtol=0.1)
+    before, after = np.concatenate(old), np.concatenate(new["cs"])
+    assert np.mean(np.any(after != before, axis=1)) > 0.8
+    error = after @ normal - offset
+    assert abs(error.mean()) < 0.04
+    assert np.percentile(abs(error), 95) < ratio * np.percentile(abs(before @ normal - offset), 95)
+
+
+def test_noisy_colour_step_on_a_lighting_ramp():
+    area, normal, offset = step((96, 128), -37, 0.31, 1.2)
+    rows = np.arange(len(area))[:, None, None] - (len(area) - 1) / 2
+    noise = np.random.default_rng(139).normal(0, 2 / 255, (*area.shape, 3))
+    rgb = 0.5 + (area[..., None] - 0.5) * [0.587, -0.299, 0.25] + rows * 0.3 / 255 + noise
+    result = fs.apply(rgb, COLOR, on_error="raise")
+    points, direction = np.concatenate(result["cs"]), np.concatenate(result["direction"])
+    interior = (5 <= points[:, 0]) & (points[:, 0] < len(area) - 5)
+    assert interior.sum() > 80
+    error = points[interior] @ normal - offset
+    assert abs(error.mean()) < 0.01
+    assert np.percentile(abs(error), 95) < 0.04
+    np.testing.assert_allclose(direction[interior], np.deg2rad(-37), atol=0.04, rtol=0)
 
 
 @pytest.mark.parametrize("polarity", [-1, 1])
