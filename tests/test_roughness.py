@@ -18,6 +18,18 @@ import pytest
 
 import roughness as R
 
+@pytest.mark.parametrize("rows,width,short,long", [(19, 91, 7, 16), (25, 99, 11, 21)])
+def test_roughness_narrow_strip_error_explains_mirror_extension(rows, width, short, long):
+    signal = np.cos(np.pi * np.arange(width) / (width - 1) * 6)
+    field = np.broadcast_to(signal, (rows, width)).copy()
+    with pytest.raises(ValueError, match="end_effect='mirror'.*symmetric extension"):
+        R.surface_filter(field, dx=1, lambda_s=short, lambda_c=long)
+    rough, waviness = R.surface_filter(field, dx=1, lambda_s=short, lambda_c=long, end_effect="mirror")
+    assert rough.shape == field.shape
+    np.testing.assert_allclose(rough[0], rough[-1], atol=1e-14, rtol=0)
+    assert np.isfinite(waviness).all()
+
+
 DX = 1.0
 N = 256
 LAM_C = 40.0

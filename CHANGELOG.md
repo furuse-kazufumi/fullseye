@@ -10,7 +10,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - Stereo disparity and confidence exclude out-of-image matches. SGM checks its winning matches after path aggregation to preserve visible matches. Subpixel block matching can refine inward at the image edge. A missing correspondence or an absent competing basin gives zero confidence.
 - `read_barcode1d` enforces `min_agree` even when fewer lines were requested.
 - `surface_psd` includes the nonzero frequencies in the lowest radial bin on rectangular or anisotropically sampled surfaces.
-- `surface_filter` with both cutoffs crops the sum of the two kernel radii on each axis in the default `reject` mode.
+- `surface_filter` with both cutoffs crops by the sum of the kernel radii on each axis in the default `reject` mode. If that crop would consume the field, the error explains how to retain it using a symmetric `mirror` extension.
 - Robust Gaussian and spline filters can recover an affine background across isolated defects when their weighted fits have enough support.
 - Gauge R&R centres replicates within each cell and computes operator contrasts within each part. Capability calculations use stable differences when measurement and specification values are close to a common datum.
 - `profile_deviation` and `profile_perturb` use the same translation-stable contour winding to determine which side is outward.

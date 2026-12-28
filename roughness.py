@@ -271,7 +271,8 @@ def surface_filter(z, dx, lambda_c=None, lambda_s=None, kind="gaussian",
     if 2 * ry >= ny or 2 * rx >= nx:
         raise ValueError(
             f"{op}: end_effect='reject' would discard the whole field "
-            f"(margin {ry}x{rx} of {ny}x{nx}); use a shorter cutoff or a larger field")
+            f"(margin {ry}x{rx} of {ny}x{nx}); use end_effect='mirror' to retain the field "
+            "by assuming a symmetric extension, or use a shorter cutoff or a larger field")
     sl = (slice(ry, ny - ry), slice(rx, nx - rx))
     return rough[sl].copy(), wav[sl].copy()
 
