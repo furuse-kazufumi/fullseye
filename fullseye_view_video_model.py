@@ -20,6 +20,8 @@ import time
 
 import numpy as np
 
+from fullseye_view_kinds import _name_to_read
+
 from argcheck import finite_numbers as _numbers
 import fullseye_view_video_source as src
 import fullseye_view_video_work as work
@@ -70,7 +72,7 @@ def _source(value, asked):
             raise ValueError("a %s is no sequence of pictures: give a video file, a folder, a pattern such as shots/*.png, a list of files or an array "
                              "(time, height, width, channels)" % type(value).__name__)
         return None
-    path = os.path.abspath(os.path.expanduser(os.fspath(value)))
+    path = _name_to_read(os.path.abspath(os.path.expanduser(os.fspath(value))))
     ext = os.path.splitext(path)[1].lower()
     if os.path.isdir(path) or src.is_pattern(path):
         return {"sort": "files", "paths": src.files_of(path), "folder": path}

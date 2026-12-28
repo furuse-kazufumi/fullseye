@@ -12,6 +12,8 @@ import re
 
 import numpy as np
 
+from fullseye_view_kinds import _name_to_read
+
 import fullseye_view_lens_trace as tracing
 from fullseye_view_lens_words import tr
 
@@ -189,7 +191,7 @@ def rebuild(system, surfaces=None, **changes):
 
 def _file(path):
     """``(value, name, source)`` of a lens file."""
-    source = os.path.abspath(os.path.expanduser(os.fspath(path)))
+    source = _name_to_read(os.path.abspath(os.path.expanduser(os.fspath(path))))
     if not os.path.isfile(source):
         raise FileNotFoundError("no file %s" % source)
     if os.path.getsize(source) == 0:

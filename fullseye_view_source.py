@@ -14,6 +14,8 @@ import os
 
 import numpy as np
 
+from fullseye_view_kinds import _name_to_read
+
 #: Files that ``show`` takes. Pillow knows some more; an unknown ending is tried as well.
 EXTENSIONS = (".png", ".jpg", ".jpeg", ".bmp", ".tif", ".tiff", ".webp", ".gif", ".npy", ".ppm", ".pgm", ".pbm", ".pnm",
               ".tga", ".ico", ".avif", ".jp2", ".pcx", ".psd", ".dds", ".pfm")
@@ -31,7 +33,7 @@ def read_picture(path):
     Grey stays (H, W), colour is RGB or RGBA; 1 bit is bool, 16 bit and float keep their type.
     ``FileNotFoundError``, ``OSError`` or ``ValueError`` carry one plain sentence.
     """
-    path = os.path.abspath(os.path.expanduser(os.fspath(path)))
+    path = _name_to_read(os.path.abspath(os.path.expanduser(os.fspath(path))))
     if os.path.isdir(path):
         raise IsADirectoryError("%s is a folder, not a picture file" % path)
     if not os.path.isfile(path):

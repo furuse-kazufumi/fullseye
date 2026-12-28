@@ -14,7 +14,7 @@ import numpy as np
 from fssystem import get_system
 
 from . import files
-from .handles import HandleError
+from .handles import HandleError, drive_hint
 
 _MESH_FORMATS = (".stl", ".ply", ".obj", ".off", ".glb")
 MESH_UNITS = {"m": 1.0, "cm": 0.01, "mm": 0.001, "um": 1e-6, "in": 0.0254, "ft": 0.3048}
@@ -61,7 +61,7 @@ def _opened(store, path: str):
     try:
         stream, real = store.open_file(path)
     except files.Refused as exc:
-        raise HandleError(_REFUSALS[exc.reason]) from None
+        raise HandleError(_REFUSALS[exc.reason] + drive_hint(path)) from None
     with stream:
         yield stream, real, store.label(real)
 
