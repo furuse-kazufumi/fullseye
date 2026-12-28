@@ -675,12 +675,17 @@ def stat_zscore(x):
 # --------------------------------------------------------------------------- #
 # interpolation / polynomials                                                  #
 # --------------------------------------------------------------------------- #
-def _require_nodes(x, y, op: str, min_pts: int):
+def _require_xy(x, y, op: str, min_pts: int):
     xs = _require_vector(x, "x", min_len=min_pts)
     ys = _require_vector(y, "y", min_len=min_pts)
     if xs.size != ys.size:
         raise ValueError("%s: x and y must have the same length, got %d vs %d"
                          % (op, xs.size, ys.size))
+    return xs, ys
+
+
+def _require_nodes(x, y, op: str, min_pts: int):
+    xs, ys = _require_xy(x, y, op, min_pts)
     if not (np.diff(xs) > 0.0).all():
         raise ValueError("%s: x must be strictly increasing (sorted, no "
                          "duplicates) — sort/deduplicate explicitly; a silent "
@@ -911,13 +916,13 @@ def interp_scattered(points, values, query, method="linear",
 
 
 def poly_fit(x, y, degree):
-    """Least-squares polynomial fit with its conditioning **on the record**.
+    """多項式の最小二乗当てはめ。順不同や重複した x を受け付け、条件数も返す。
 
     Fits ``y ≈ c[0] x^d + ... + c[d]`` (coefficients highest-power-first, the
     :func:`poly_eval` / ``np.polyval`` convention) by SVD least squares on the
     Vandermonde matrix. *degree* must be an integer ``>= 0`` with at least
-    ``degree + 1`` samples (fail-closed: an exactly-determined fit is allowed,
-    an under-determined one is not).
+    ``degree + 1`` distinct x values. The order of x is arbitrary. Every
+    observation contributes equally, including observations at a repeated x.
 
     Returns a dict — the fit and its health, inseparable:
 
@@ -939,10 +944,10 @@ def poly_fit(x, y, degree):
     if not (isinstance(degree, (int, np.integer)) and not isinstance(degree, bool)) or degree < 0:
         raise ValueError("degree must be a non-negative integer, got %r" % (degree,))
     d = int(degree)
-    xs, ys = _require_nodes(x, y, "poly_fit", 1)
-    if xs.size < d + 1:
-        raise ValueError("poly_fit: degree %d needs at least %d point(s), got %d "
-                         "— an under-determined fit is refused" % (d, d + 1, xs.size))
+    xs, ys = _require_xy(x, y, "poly_fit", 1)
+    if d and (xs.size < d + 1 or
+              (not (xs[1:] > xs[:-1]).all() and np.unique(xs).size < d + 1)):
+        raise ValueError(f"poly_fit: degree {d} needs at least {d + 1} distinct x values")
     V = np.vander(xs, d + 1)               # columns x^d ... x^0
     coeffs, _, _, sv = np.linalg.lstsq(V, ys, rcond=None)
     cond = float("inf") if float(sv[-1]) <= 0.0 else float(sv[0] / sv[-1])

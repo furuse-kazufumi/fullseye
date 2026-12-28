@@ -14874,13 +14874,13 @@
    "hi": "polynomial (coefficients उच्चतम power पहले) को *x* पर evaluate करता है।"
   },
   "math/poly_fit": {
-   "fp": "0f6c2aa00351",
-   "ja": "最小二乗の多項式当てはめ。条件数を**記録に残す**。",
-   "zh": "最小二乘多项式拟合,并**记录其条件数**。",
-   "tw": "最小平方多項式擬合,並**記錄其條件數**。",
-   "ko": "최소제곱 다항식 적합. 그 조건수를 **기록으로 남깁니다**.",
-   "de": "Kleinste-Quadrate-Polynomanpassung, deren Konditionierung **mit protokolliert** wird.",
-   "hi": "Least-squares polynomial fit, उसकी conditioning **record पर** दर्ज करते हुए।"
+   "fp": "557fd23b752e",
+   "en": "Fit a polynomial by least squares with unordered or repeated x values and report its condition number.",
+   "zh": "允许 x 无序或重复，进行最小二乘多项式拟合，并返回条件数。",
+   "tw": "允許 x 無序或重複，進行最小平方多項式擬合，並回傳條件數。",
+   "ko": "순서가 임의이거나 중복된 x로 다항식을 최소제곱 적합하고 조건수를 반환합니다.",
+   "de": "Passt ein Polynom mit kleinsten Quadraten an unsortierte oder wiederholte x-Werte an und gibt die Konditionszahl aus.",
+   "hi": "बिना क्रम वाले या दोहराए गए x मानों पर न्यूनतम-वर्ग बहुपद फिट करें और कंडीशन संख्या पाएँ।"
   },
   "math/poly_roots": {
    "fp": "dc07ba9dfec8",

@@ -344,6 +344,7 @@ def test_interp_linear_rejects_unsorted_grid():
         mathops.interp_linear([1.0, 0.0], [0.0, 1.0], 0.5)
     with pytest.raises(ValueError, match="strictly increasing"):
         mathops.interp_linear([0.0, 0.0, 1.0], [0.0, 1.0, 2.0], 0.5)
+    assert mathops.interp_linear([0.0, 1.0], [2.0, 0.0], 0.5) == 1.0
 
 
 # --------------------------------------------------------------------------- #
@@ -372,6 +373,13 @@ def test_interp_cubic_out_of_range_and_min_points():
         mathops.interp_cubic(x, y, 0.5, bc_type="periodic")
 
 
+@pytest.mark.parametrize("x", [[0., 2., 1., 3.], [0., 1., 1., 3.]])
+def test_interp_cubic_still_refuses_nonincreasing_nodes(x):
+    with pytest.raises(ValueError, match="strictly increasing"):
+        mathops.interp_cubic(x, x, 1.5)
+    assert mathops.interp_cubic([0., 1., 2., 3.], [0., 1., 2., 3.], 1.5) == 1.5
+
+
 # --------------------------------------------------------------------------- #
 # poly_fit / poly_eval                                                         #
 # --------------------------------------------------------------------------- #
@@ -395,14 +403,46 @@ def test_poly_fit_condition_warning_mechanism():
 
 
 def test_poly_fit_fail_closed():
-    with pytest.raises(ValueError, match="degree"):
-        mathops.poly_fit([0.0, 1.0], [0.0, 1.0], -1)
-    with pytest.raises(ValueError, match="degree"):
-        mathops.poly_fit([0.0, 1.0], [0.0, 1.0], 1.5)
-    with pytest.raises(ValueError, match="at least 3"):
-        mathops.poly_fit([0.0, 1.0], [0.0, 1.0], 2)         # under-determined
-    with pytest.raises(ValueError, match="strictly increasing"):
-        mathops.poly_fit([1.0, 0.0], [0.0, 1.0], 1)
+    x, y = [1., 0., 1., 0.], [-1., 2., -1., 2.]
+    for degree in (-1, 1.5, True):
+        with pytest.raises(ValueError, match="degree"):
+            mathops.poly_fit(x, y, degree)
+    for xs, ys in ((x, y), (x[:2], y[:2])):
+        with pytest.raises(ValueError, match="at least 3 distinct x"):
+            mathops.poly_fit(xs, ys, 2)
+    for xs, ys, message in (
+        (x, y[:2], "same length"), ([], [], "at least 1"),
+        ([x], [y], "1-D"), ([0., np.inf], [0., 1.], "non-finite"),
+        ([0., 1.], [0., np.nan], "non-finite"),
+    ):
+        with pytest.raises(ValueError, match=message):
+            mathops.poly_fit(xs, ys, 1)
+    np.testing.assert_allclose(mathops.poly_fit(x, y, 1)["coeffs"], [-3., 2.])
+
+
+def test_poly_fit_keeps_each_repeat_as_an_observation():
+    out = mathops.poly_fit([2., 0., 1., 0.], [-3., 7., 1., 3.], 1)
+    np.testing.assert_allclose(out["coeffs"], [-4., 5.])
+    assert out["rms_residual"] == pytest.approx(np.sqrt(2.))
+    constant = mathops.poly_fit([4., 4., 4.], [-2., 0., -1.], 0)
+    np.testing.assert_allclose(constant["coeffs"], [-1.])
+    np.testing.assert_allclose(mathops.poly_fit([2., 0., 1.], [-3., 5., 1.], 1)["coeffs"],
+                               [-4., 5.])
+
+
+def test_poly_fit_sorted_matches_the_original_svd_bits():
+    rng = np.random.default_rng(92)
+    for degree in range(8):
+        x = np.sort(rng.uniform(-1., 1., 63))
+        y = rng.normal(size=x.size)
+        design = np.vander(x, degree + 1)
+        coefs, _, _, sv = np.linalg.lstsq(design, y, rcond=None)
+        residual = y - design @ coefs
+        expected = [sv[0] / sv[-1], np.sqrt(np.mean(residual * residual))]
+        result = mathops.poly_fit(x, y, degree)
+        assert result["coeffs"].tobytes() == coefs.tobytes()
+        assert np.asarray([result["cond"], result["rms_residual"]]).tobytes() == (
+            np.asarray(expected).tobytes())
 
 
 def test_poly_eval_known():

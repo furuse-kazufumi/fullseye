@@ -19,13 +19,13 @@ version: 1.3.10  # fullseye lib version this note was generated for
 
 ## 使い方
 
-Least-squares polynomial fit with its conditioning **on the record**.
+多項式の最小二乗当てはめ。順不同や重複した x を受け付け、条件数も返す。
 
 Fits ``y ≈ c[0] x^d + ... + c[d]`` (coefficients highest-power-first, the
 :func:`poly_eval` / ``np.polyval`` convention) by SVD least squares on the
 Vandermonde matrix. *degree* must be an integer ``>= 0`` with at least
-``degree + 1`` samples (fail-closed: an exactly-determined fit is allowed,
-an under-determined one is not).
+``degree + 1`` distinct x values. The order of x is arbitrary. Every
+observation contributes equally, including observations at a repeated x.
 
 Returns a dict — the fit and its health, inseparable:
 
