@@ -152,15 +152,39 @@ def _bend_slope(x, y, dist):
 
 
 def _unbend(xd, yd, dist):
-    """The inverse of :func:`_bend`; NaN where the iteration does not come back to the given point."""
-    x, y = np.array(xd, dtype=np.float64), np.array(yd, dtype=np.float64)
+    """The inverse of :func:`_bend` on the branch that starts at the photo's middle; NaN where there is none (beyond the radius
+    from which the polynomial runs backwards)."""
+    xd, yd = np.asarray(xd, dtype=np.float64), np.asarray(yd, dtype=np.float64)
+    k1, k2, _, _, k3 = dist
+    rd, fold = np.hypot(xd, yd), math.sqrt(_fold_radius2(dist))
+
+    def radial(r):
+        return r * (1 + r * r * (k1 + r * r * (k2 + r * r * k3)))
+    # the radius without the tangential part: halving, on a stretch where it only grows
     with np.errstate(all="ignore"):
-        for _ in range(60):
+        lo = np.zeros_like(rd)
+        hi = np.full_like(rd, fold) if math.isfinite(fold) else np.maximum(rd, 1e-12)
+        for _ in range(60 if not math.isfinite(fold) else 0):
+            less = radial(hi) < rd
+            if not less.any():
+                break
+            hi = np.where(less, 2 * hi, hi)
+        for _ in range(24):
+            mid = 0.5 * (lo + hi)
+            up = radial(mid) < rd
+            lo, hi = np.where(up, mid, lo), np.where(up, hi, mid)
+        f = np.where(rd > 0, 0.5 * (lo + hi) / np.where(rd > 0, rd, 1.0), 1.0)
+        x, y = xd * f, yd * f
+        for _ in range(8):                                     # Newton, the tangential part too
             bx, by = _bend(x, y, dist)
-            x, y = x + (xd - bx), y + (yd - by)
+            xx, xy, yy = _bend_slope(x, y, dist)
+            det = xx * yy - xy * xy
+            ex, ey = bx - xd, by - yd
+            x, y = x - (yy * ex - xy * ey) / det, y - (xx * ey - xy * ex) / det
         bx, by = _bend(x, y, dist)
-        bad = ~(np.hypot(bx - xd, by - yd) < 1e-7)
-    return np.where(bad, np.nan, x), np.where(bad, np.nan, y)
+        xx, xy, yy = _bend_slope(x, y, dist)
+        good = (np.hypot(bx - xd, by - yd) < 1e-9 * (1 + rd)) & (xx * yy - xy * xy > 0) & (xx + yy > 0) & (np.hypot(x, y) < fold)
+    return np.where(good, x, np.nan), np.where(good, y, np.nan)
 
 
 def _fold_radius2(dist):

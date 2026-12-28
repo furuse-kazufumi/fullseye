@@ -263,3 +263,26 @@ def test_9_an_oval_within_what_is_allowed_is_no_cone(oval, tilt, given):
     for way in (0.0, 0.5 * math.pi):
         part = lf.surface_from_edges(ed, K, 31.0, rim_points=_rim(A - 27 * d, d, 31.0, K, oval=1 + oval / 100, way=way), max_rim_oval_pct=given)
         assert part["kind"] == "unsure" and part["oval_equivalent_pct"] == pytest.approx(0.94 * oval, rel=0.08)   # the smallest that would do
+
+
+# ---- 11. strong lens distortion ----------------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("dist,x0", [((0.4, 0.0, 0.0, 0.0, 0.0), 260.0), ((0.3, 0.05, 0.002, -0.001, 0.02), -240.0)])
+def test_11_strong_distortion_that_only_grows_is_taken_out(dist, x0):
+    k1, k2, p1, p2, k3 = dist
+
+    def bend(x, y):
+        q = x * x + y * y
+        c = 1 + k1 * q + k2 * q ** 2 + k3 * q ** 3
+        return x * c + 2 * p1 * x * y + p2 * (q + 2 * x * x), y * c + p1 * (q + 2 * y * y) + 2 * p2 * x * y
+    K, d = cam(500, 1600, 2600), np.array([0.05, 1.0, 0.1])
+    A, d, *_ = frame((x0, 5.0, 230.0), d)
+    can = lf.cylinder_from_edges(tangent(A, d, 20.0, K, np.linspace(-40, 40, 12), bend=bend), K, 20.0, dist=dist)
+    assert can["distance_mm"] == pytest.approx(np.linalg.norm(A - (A @ d) * d), rel=1e-8)
+
+
+def test_11_points_beyond_the_fold_are_still_refused():
+    K = cam(500, 1000, 1000)
+    ed = tangent((200, 0, 260), (0, 1, 0), 20.0, K, np.linspace(-40, 40, 9))
+    with pytest.raises(ValueError, match="distortion"):
+        lf.cylinder_from_edges(ed, K, 20.0, dist=(-0.5, 0, 0, 0))              # nothing bends further out than 0.54
