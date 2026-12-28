@@ -5,7 +5,7 @@ category: curvilinear
 in: image2d
 out: table
 gpu: なし
-examples: []
+examples: [cup_label_and_depth_holes]
 author: Kazufumi Furuse
 license: Apache-2.0
 version: 1.3.9  # fullseye lib version this note was generated for
@@ -47,7 +47,7 @@ flag 3. ``detail_mm``, ``fill`` and the values of a uint8 or uint16 photo as in 
 
 ## 実行できる例(この op を実際に呼ぶ検証済みサンプル)
 
-- (まだありません)
+- [cup_label_and_depth_holes](../../../../examples_3d/cup_label_and_depth_holes.py) — `py -3.11 examples_3d/cup_label_and_depth_holes.py`
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 

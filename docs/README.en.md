@@ -82,7 +82,7 @@ lang: en
 
 None of these numbers is typed by hand: `tools/gen_trust_block.py` renders them from measurement files in `docs/` (`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`), and `tests/test_trust_block.py` fails if this section drifts from them. Every number carries the version and date it was measured at.
 
-**54,331 regression tests** — included in 1.3.9, commit `975cbe19c9`, counted with `pytest --collect-only` on 2026-12-28. The count depends on which optional backends are installed.
+**54,331 regression tests** — included in 1.3.9, commit `f9bbaba4ff`, counted with `pytest --collect-only` on 2026-12-28. The count depends on which optional backends are installed.
 
 ### If you add one operator, what checks it
 
@@ -568,7 +568,7 @@ Every one carries a closed-form or synthetic ground truth and a null model. Fail
 
 **Measured coverage**: evolvable ops 947/947, typed ledger 3088/3088, one-line facade `fullseye.<name>` 864/1765 — **the facade is only half covered** (the rest are helpers, classes and re-exported modules).
 
-**Measured substance**: of 4058 notes, **3957** link at least one runnable example (101 have none) and **3868** have a usage section of 120+ characters (190 are a one-line summary). The structure (call form, types, ops that chain next) is present in all 4058.
+**Measured substance**: of 4058 notes, **3961** link at least one runnable example (97 have none) and **3868** have a usage section of 120+ characters (190 are a one-line summary). The structure (call form, types, ops that chain next) is present in all 4058.
 
 | dimension | ops | entry |
 |---|---:|---|

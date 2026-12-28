@@ -82,7 +82,7 @@ lang: de
 
 Keine dieser Zahlen ist von Hand geschrieben: `tools/gen_trust_block.py` erzeugt diesen Abschnitt aus Messdateien in `docs/` (`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`), und `tests/test_trust_block.py` schlägt fehl, wenn er davon abweicht. Jede Zahl trägt Version und Datum ihrer Messung.
 
-**54,331 Regressionstests** — in 1.3.9 enthalten, Commit `975cbe19c9`, am 2026-12-28 mit `pytest --collect-only` gezählt. Die Anzahl hängt von den installierten optionalen Backends ab.
+**54,331 Regressionstests** — in 1.3.9 enthalten, Commit `f9bbaba4ff`, am 2026-12-28 mit `pytest --collect-only` gezählt. Die Anzahl hängt von den installierten optionalen Backends ab.
 
 ### Was einen neu hinzugefügten Operator prüft
 
@@ -568,7 +568,7 @@ Jede hat eine geschlossene oder synthetische Grundwahrheit und ein Nullmodell. F
 
 **Gemessene Abdeckung**: evolvierbare Ops 947/947, typisiertes Ledger 3088/3088, Fassade `fullseye.<name>` 864/1765 — **die Fassade ist erst zur Hälfte abgedeckt**.
 
-**Gemessener Inhalt**: von 4058 Notizen verweisen **3957** auf mindestens ein lauffähiges Beispiel (101 ohne), **3868** haben einen Nutzungsabschnitt ab 120 Zeichen (190 nur eine Zeile). Die Struktur (Aufrufform, Typen, anschließbare Ops) haben alle 4058.
+**Gemessener Inhalt**: von 4058 Notizen verweisen **3961** auf mindestens ein lauffähiges Beispiel (97 ohne), **3868** haben einen Nutzungsabschnitt ab 120 Zeichen (190 nur eine Zeile). Die Struktur (Aufrufform, Typen, anschließbare Ops) haben alle 4058.
 
 | Dimension | Ops | Einstieg |
 |---|---:|---|

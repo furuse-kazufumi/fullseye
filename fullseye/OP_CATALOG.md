@@ -640,7 +640,7 @@ Fullseye は説明可能な古典/幾何ビジョンの Physical-AI ツールキ
 **space**
 - **星の点像を副画素で測り、角距離で星表へ対応付けて衛星姿勢を求める** — 固定 seed の合成星表 196 星と PSF・光子雑音・読み出し雑音を含む 128×128 像を作り、star_detect の 18 検出(真の星 16 + ホットピクセル 2)を三角形の角距離で全星表へ照合し、偽点を捨てて kabsch で姿勢を推定する。誤対応 0・偽点棄却 2/2・姿勢角誤差 0.0046 度。太陽・月の迷光、星不足、高速回転の星の流れは未計算の限界。 `py -3.11 examples/poc_star_tracker.py`
 
-### 3-D 点群/体積/曲面(134 例)
+### 3-D 点群/体積/曲面(135 例)
 
 **registration**
 - **CADモデルをノイズ入り3Dスキャンに位置合わせ** — 初期姿勢なしで CAD 設計形状を実物スキャン点群に合わせ、置かれた向きと位置を復元する(FPFH+RANSACで粗く→ICPでセンサノイズ床まで)。 `py -3.11 examples_3d/cad_to_scan.py`
@@ -675,6 +675,7 @@ Fullseye は説明可能な古典/幾何ビジョンの Physical-AI ツールキ
 - **点群のバウンディング(凸包/OBB/AABB/最小包含球)** — 生点群から凸包・向き付き箱(OBB)・軸整列箱(AABB)・最小包含球を起こす。新規 min_enclosing_sphere は素朴球 r=9.95→5.63(比0.57・全点内包)、OBB体積は回転箱で AABB の0.20倍。把持/衝突/寸法検査の基本メトロロジー。 `py -3.11 examples_3d/hull_bounds.py`
 - **2 つの部品の凸包の隙間を保証つきで測る(新規 convex_hull_gap)** — 箱 2 つの隙間 d・角どうしの √(dx²+dy²+dz²) を上限と下限の差 1e-9 以下で返し、独立な線形計画の t も t/√3 ≤ 隙間 ≤ t に入る。十字の棒は頂点の間が 1.4 離れていても凸包は交わる(hausdorff は 1.4)。飛び点で 0.3 → 0.14 に詰まって見えた組立の隙間が、radius_outlier_removal の後で 0.3 に戻る。 `py -3.11 examples_3d/convex_hull_gap_clearance.py`
 - **缶のラベルを写真から平らに開いて、文字・QR・傷・1 周のつながりを調べる(新規 cylinder_from_edges・cylinder_flatten・cylinder_stitch)** — 左右の縁を measure_pos で自動で見つけ、缶の軸を求めてラベルを 1 画素 0.1 mm の平らな絵にする。写真のままでは読めない QR と文字が読め、置き方の違う良品との比べで 0.3 mm の傷だけが残る。5 枚を 1 周につなぎ、角度の記録が 2 度違う 1 枚を見つける。写真は合成。 `py -3.11 examples_3d/label_flatten_inspect.py`
+- **コップのラベルを扇形の平らな絵に開いて寸法を測り、奥行きの穴を不確かさつきで埋める(新規 surface_from_edges・cone_flatten・depth_complete)** — 左右の縁と口の円から円すいと見分け、半角を求める。開いた絵の上では印の間の長さが真値と合い、写真に 1 つの倍率を掛けただけでは合わない。奥行きの穴は不確かさと印を付けて埋め、測った画素は変えない。写真と奥行きは合成。 `py -3.11 examples_3d/cup_label_and_depth_holes.py`
 - **曲がった部品を平らな絵に広げて傷を調べ、3-D の場所へ戻す(新規 mesh_unfold・mesh_cut_open)** — 丸い蓋のメッシュを広げて写真 2 枚の色を載せ、2-D の処理で傷と染みを見つける。平らな絵のままでは長さと面積がずれ、伸びを除くと真値と合い、部品の上の場所は 0.3 mm 以内。筒は切り開いてから広げ、型紙の寸法が扇形の式と合う。形と写真は合成。 `py -3.11 examples_3d/unfold_inspect.py`
 - **部品の形から計算した応力を、写真 2 枚の測定と比べる(新規 cad_solve_stress・cad_compare_photo)** — 穴のあるアルミの板を引いた時の応力を形から計算し、同じ写真の測定に通して比べる。固定が正しい計算は雑音の線を超えず、左の端を半分だけ固定した計算は見つかる。荷重の測定値が無ければ、応力の大きさは確かめられないと返る。写真は合成。 `py -3.11 examples_3d/cad_stress_photo.py`
 - **平歯車の歯数をSDFジオメトリから逆計測** — sdf_opsのCSGで平歯車を手続き生成し、歯先帯r=0.44の占有を角度サンプルしてラン計数で歯数N=12→12/20→20を厳密復元(0.2度ジッタでも不変)。歯なし円板null=0本・誤半径 内1/外0本で判別的。 `py -3.11 examples_3d/gear_metrology.py`
@@ -2047,14 +2048,14 @@ _計 4058 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 - `resample_uniform` `points → points` GPU: なし — 弧長で等間隔に n 点へ再サンプル(線形補間)。→ (n,3)。 · 例: `bspline_freeform`
 
 #### 3d / curvilinear(8)
-- `cone_flatten` `image2d → table` GPU: なし — 写真に写った円すい(コップ・漏斗)のラベルを、伸び縮みのない扇形の平らな絵に開く。 · 例: なし
+- `cone_flatten` `image2d → table` GPU: なし — 写真に写った円すい(コップ・漏斗)のラベルを、伸び縮みのない扇形の平らな絵に開く。 · 例: `cup_label_and_depth_holes`
 - `cylinder_flatten` `image2d → table` GPU: なし — 写真に写った円柱のラベルを、1 画素の mm が一定の平らな絵に開く。 · 例: `label_flatten_inspect`
 - `cylinder_from_edges` `入力なし → table` GPU: なし — 写真に写った円柱(缶・瓶・筒)の左右の縁から、円柱の軸がどこを通るかを求める。 · 例: `label_flatten_inspect`
 - `cylinder_stitch` `table → table` GPU: なし — 回転台で回しながら撮った円柱の平らな絵を 1 周につなぎ、重なりのずれを画素で測る。 · 例: `label_flatten_inspect`
 - `cylinder_unwrap` `voxel → voxel` GPU: あり(許可リスト) — voxel の円筒面を (height×θ×r) へアンラップ(円筒部品/配管の内外面検査)。軸=z(D 軸)。 · 例: `curvilinear_proj`
 - `fit_zernike` `image2d → table` GPU: なし — 円板画像 → Zernike 係数(光学/波面計測の**極座標曲面近似**)。返り値 {(n,m): coef}。 · 例: `curvilinear_proj`
 - `polar_unwrap` `image2d → image2d` GPU: なし — 画像の円環/円板を (θ×r) 矩形へアンラップ(工業: ラベル/リング/回転体の検査)。 · 例: `curvilinear_proj`
-- `surface_from_edges` `入力なし → table` GPU: なし — 写真の左右の縁と口の円から、円柱か円すい(コップ)かを見分け、軸と半角を求める。 · 例: なし
+- `surface_from_edges` `入力なし → table` GPU: なし — 写真の左右の縁と口の円から、円柱か円すい(コップ)かを見分け、軸と半角を求める。 · 例: `cup_label_and_depth_holes`
 
 #### 3d / deform(4)
 - `register_cpd_rigid` `points × points → pose` GPU: なし — Coherent Point Drift(CPD)剛体版で回転+並進を EM 推定する。 · 例: `motion_scene`
@@ -2064,7 +2065,7 @@ _計 4058 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 
 #### 3d / depth_denoise(4)
 - `bilateral_filter_depth` `depth → depth` GPU: あり(許可リスト) — 深度画像の bilateral filter(段差保存デノイズ)。→ float64 (H,W)。 · 例: `depth_denoise`
-- `depth_complete` `depth → table` GPU: なし — Fill holes in a depth image (mm) with an uncertainty per pixel; judge sizes and grasps on flag == 0 (measured) only. · 例: なし
+- `depth_complete` `depth → table` GPU: なし — Fill holes in a depth image (mm) with an uncertainty per pixel; judge sizes and grasps on flag == 0 (measured) only. · 例: `cup_label_and_depth_holes`
 - `fill_holes` `depth → depth` GPU: なし — 無効画素(穴)を近傍有効画素から調和(ラプラス)緩和で補間。→ float64 (H,W)。 · 例: `depth_denoise`
 - `joint_bilateral` `depth × image2d → depth` GPU: あり(許可リスト) — joint / cross bilateral: 平滑対象は depth、range 重みは guide の差で作る。→ float64 (H,W)。 · 例: `sensor_seg`
 
@@ -3657,7 +3658,7 @@ _計 4058 ops / 66 families。並びとノートの在り処は `docs/ops/INDEX.
 
 #### spc / good_shape(5)
 - `good_shape_calibrate` `table × any → table` GPU: なし — Measure the false-alarm rate on good parts the model was not made from, and let them count for the limits.
-- `good_shape_drift` `table × any → table` GPU: なし — Has the process changed? Whether a batch of recent parts varies more than the good parts did, though each may pass.
+- `good_shape_drift` `table × any → table` GPU: なし — Has the process changed? Whether a batch of recent parts varies more than the good parts did, though each may pass. · 例: `poc_thermal_drift_metrology`
 - `good_shape_inspect` `table × pairs → table` GPU: なし — Inspect a shape against how good parts vary: ok, unsure or defect, where, by how much, and how sure the rate is. · 例: `good_shape_from_pictures`
 - `good_shape_model` `any → table` GPU: なし — Learn how good parts vary in shape from 10 or more of them (outlines or point sets, the points in correspondence). · 例: `good_shape_from_pictures`
 - `good_shape_outline` `any → pairs` GPU: なし — Bring a closed contour to points that correspond to those of a reference: same number, first point, direction. · 例: `good_shape_from_pictures`
