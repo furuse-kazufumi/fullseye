@@ -57,6 +57,14 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   tabs, the names of the results, the captions of both halves of a video, the line of times and the line at the bottom. A text that is seen in full has no such tooltip any more; width,
   zoom and language are looked at each time. At most ten lines, never read as HTML. (Not yet for the keyboard alone; a screen reader reads the whole bottom line.)
 
+### Fixed: the new tools of the windows, after an audit
+
+- "Copy as picture" of a table of features no longer has the button that is only there under the mouse. "Mark an area" and "Draw a profile line" are put down by another action or another
+  picture. The line that a window says by itself stays away after its cross and after three times also where nothing can be written, and two processes count together; work with keys brings
+  it too. The list "What you can do" has the actions of the window itself (rename, arrange, close) and those one level deeper (3-D views), leaves out what cannot be done now, names what a drag
+  does in this kind of chart, and gives what does not fit as a tooltip. The line of a small window keeps its end in the picture when the window changes its size, and a picture that comes
+  again under another title keeps its small windows as the person has left them. A composed tooltip has ten lines at most. A cell of a table that is seen whole has no tooltip that repeats it.
+
 ### Fixed: a viewer that nobody could close
 
 - **Without a screen a pinned window kept its process running for ever** after the program that had opened it was gone: there is nobody who could close it. It now ends an hour after its

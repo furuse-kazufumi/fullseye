@@ -34,6 +34,7 @@ PIXELS_FROM = 12                                                 # pixels of the
 # words
 # --------------------------------------------------------------------------- #
 LANGUAGES = ("en", "ja", "zh", "tw", "ko", "de", "hi")
+LIVE_SECONDS = 2                                                 # pictures that come faster than this are one going on, no other picture
 #: Words that the table of Studio (``studio_assets/i18n.json``) does not have: ja, zh, tw, ko, de, hi.
 _WORDS = {
     "Fit to window": ("窓に合わせる", "适合窗口", "符合視窗", "창에 맞추기", "An Fenster anpassen", "विंडो में फ़िट करें"),
@@ -915,6 +916,7 @@ def pane_class(QtWidgets, QtGui, QtCore):
             self.canvas.view_changed.connect(self._view_changed)
             self.canvas.arming.connect(self.show_arm)
             self.charts = frozenset()
+            self._came, self._inset_files = -math.inf, {}        # when the last picture came; the two actions for the files of the small windows
             self.actions_by_name = {
                 "fit": self._action("Fit to window", "Fit the image to this window", "fit", self.canvas.fit, "Ctrl+0"),
                 "actual_size": self._action("Actual size (1:1)", "Actual size (1:1)", "actual", self.canvas.reset_zoom, "Ctrl+Alt+1"),
@@ -946,13 +948,18 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 action.setIcon(icon(QtGui, QtCore, picture))
             if keys:
                 action.setShortcuts([QtGui.QKeySequence(k) for k in keys])
-            action.triggered.connect(lambda _checked=False: run())
+            stays = text in ("Zoom in", "Zoom out", "Mark an area", "Draw a profile line")
+            action.triggered.connect(lambda _checked=False: (stays or self.canvas.armed(None), run()))         # something else is begun: the tool is put down
             self.addAction(action)
             return action
 
         # -- what every pane offers ----------------------------------------------------- #
         def set_content(self, item, serial, keep=True):
             self.serial = serial
+            now = time.monotonic()
+            if now - self._came > LIVE_SECONDS:                  # another picture: the tool was meant for the one before. Not while pictures come one after the other
+                self.canvas.armed(None)
+            self._came = now
             if item.get("insets") is None:                       # they stay with this result: also when the person goes back to it
                 size = item["arrays"][0].shape[1::-1]
                 given = item["meta"].get("insets")
@@ -1374,9 +1381,12 @@ def pane_class(QtWidgets, QtGui, QtCore):
                 for save in (True, False):
                     if save and not self.insets.all:
                         continue
-                    action = QtGui.QAction(tr_inset("Save the small windows…" if save else "Open saved small windows…"), self)
-                    action.setObjectName("save_insets" if save else "save_insets_open")
-                    action.triggered.connect(lambda _on=False, s=save: self.insets_dialog(s))
+                    action = self._inset_files.get(save)
+                    if action is None:
+                        action = self._inset_files[save] = QtGui.QAction(self)
+                        action.setObjectName("save_insets" if save else "save_insets_open")
+                        action.triggered.connect(lambda _on=False, s=save: self.insets_dialog(s))
+                    action.setText(tr_inset("Save the small windows…" if save else "Open saved small windows…"))
                     small.append(action)
             return [*small, *[None] * bool(small), a["fit"], a["actual_size"], a["zoom_in"], a["zoom_out"], None, *[a["mark_area"]] * (self.detail is None), *[a["mark_line"]] * (self.lined and self.detail is None), *[a["clear_mark"]] * (self.canvas.mark is not None), *false, None, *[a["copy_original"]] * bool(coloured), a["copy"], a["copy_visible"], a["copy_value"],
                     None, a["save"], *[a["save_shown"]] * bool(coloured), a["save_seen"]] + ([None, a["rate"]] if self.canvas.picture is not None and self.canvas.picture.meta.get("timing") else [])

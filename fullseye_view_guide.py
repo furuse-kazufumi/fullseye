@@ -3,6 +3,8 @@
 
 :func:`rows` is the part about the mouse, for one kind of window, the most useful first; the window adds its actions with their names and keys, so that the
 list cannot miss one. A row may name an action: then a click on it does the thing. The words are for one line, in all languages of the windows."""
+import os
+import time
 
 LANGUAGES = ("en", "ja", "zh", "tw", "ko", "de", "hi")
 HEAD = 26                                                        # height of the title of a chart, where a hint may come: below it there are values
@@ -57,6 +59,9 @@ WORDS = {
     "next": ("Go to the next small window", "次の小窓へ", "转到下一个小窗口", "前往下一個小視窗", "다음 작은 창으로", "Zum nächsten kleinen Fenster", "अगली छोटी खिड़की पर"),
     "shown": ("Change the range that gets the colours", "色の付く範囲を変える", "改变着色的范围", "改變著色的範圍", "색이 붙는 범위 변경", "Den eingefärbten Bereich ändern", "रंग वाली सीमा बदलें"),
     "full": ("Colours over the whole range", "色を全範囲に戻す", "颜色恢复全范围", "顏色恢復全範圍", "색을 전체 범위로", "Farben über den ganzen Bereich", "रंग पूरी सीमा पर"),
+    "part of line": ("Choose a part of the line", "線の一部を選ぶ", "选择线的一部分", "選擇線的一部分", "선의 일부 선택", "Einen Teil der Linie wählen", "रेखा का एक भाग चुनें"),
+    "part of chart": ("Choose the pixels of a part of the chart", "グラフの一部の画素を選ぶ", "选择图表某一部分的像素", "選擇圖表某一部分的像素", "그래프 일부의 화소 선택", "Die Pixel eines Teils des Diagramms wählen",
+                      "चार्ट के एक भाग के पिक्सेल चुनें"),
     # the button and its list
     "title": ("What you can do", "できること", "可以做什么", "可以做什麼", "할 수 있는 것", "Was man tun kann", "क्या कर सकते हैं"),
     "mouse": ("With the mouse", "マウスで", "用鼠标", "用滑鼠", "마우스로", "Mit der Maus", "माउस से"),
@@ -100,11 +105,12 @@ def way(how, place=None):
     return ("%s(%s)" if language() in ("ja", "zh", "tw") else "%s (%s)") % (said, word(place))
 
 
-def rows(kind, lined=False, insets=False, colours=False):
-    """``[(what one gets, how, name of an action or None)]`` for the mouse in a window of this kind. A kind without a table of its own has none."""
+def rows(kind, lined=False, insets=False, colours=False, view="histogram"):
+    """``[(what one gets, how, name of an action or None)]`` for the mouse in a window of this kind. A kind without a table of its own has none. *view*: which chart it is."""
     own = ROWS.get(kind, ())
     chosen = own[:1] + LINE * bool(lined and own) + own[1:] + INSETS * bool(insets) + COLOURS * bool(colours)
-    return [(word(what), way(how, place), action) for what, how, place, action in chosen]
+    part = {"histogram": "part", "profile": "part of line"}.get(view, "part of chart")
+    return [(word(part if what == "part" else what), way(how, place), action) for what, how, place, action in chosen]
 
 
 def hint(kind, *places, most=3):
@@ -119,19 +125,58 @@ def found(entries, asked):
     return [e for e in entries if all(any(one in str(part).casefold() for part in e[:3]) for one in asked)]
 
 
+#: What this process knows by itself: the file may be read-only.
+_here = {"told": 0, "off": False}
+
+
+def _count(kept):
+    count = kept.get("told")
+    return max(count if isinstance(count, int) else 0, _here["told"])
+
+
 def to_tell():
     """Shall a window tell its most useful action by itself? Only the first few times, and never again after the cross."""
     from fullseye_view_tools import path_of_choices, read_part
     kept = read_part("guide")
-    count = kept.get("told")
-    return path_of_choices() is not None and kept.get("off") is not True and (count if isinstance(count, int) else 0) < TIMES
+    return path_of_choices() is not None and not _here["off"] and kept.get("off") is not True and _count(kept) < TIMES
+
+
+def claim():
+    """May this window tell it now? Asking and counting are one step, also when two processes ask at the same moment."""
+    from fullseye_view_tools import path_of_choices
+    if not to_tell():
+        return False
+    lock = os.path.abspath(path_of_choices()) + ".guide"
+    try:
+        os.makedirs(os.path.dirname(lock), exist_ok=True)
+        if os.path.exists(lock) and time.time() - os.path.getmtime(lock) > 10:                   # of a process that was ended in between
+            os.unlink(lock)
+        os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+    except FileExistsError:
+        return False                                             # another window is just telling it
+    except OSError:                                              # nothing can be written there: this process counts for itself
+        told()
+        return True
+    try:
+        if not to_tell():
+            return False
+        told()
+        return True
+    finally:
+        try:
+            os.unlink(lock)
+        except OSError:
+            pass
 
 
 def told(off=False):
     from fullseye_view_tools import read_part, write_part
     kept = read_part("guide")
-    count = kept.get("told")
-    write_part("guide", {"told": (count if isinstance(count, int) else 0) + 1, "off": True} if off else {**kept, "told": (count if isinstance(count, int) else 0) + 1})
+    _here["told"], _here["off"] = _count(kept) + 1, _here["off"] or off
+    for _ in range(10):                                          # Windows refuses it for a moment while another process reads the file
+        if write_part("guide", {**kept, "told": _here["told"], **({"off": True} if off else {})}):
+            break
+        time.sleep(0.005)
 
 
 def sheet_class(QtWidgets, QtGui, QtCore):
@@ -175,7 +220,17 @@ def sheet_class(QtWidgets, QtGui, QtCore):
             wide = [max([metrics.horizontalAdvance(e[i]) for e in entries] or [0]) + 34 for i in (1, 2)]
             screen = window.screen().availableGeometry()
             self.resize(min(sum(wide) + 40, 760, screen.width() - 20), min(sum(self.list.sizeHintForRow(0) + 1 for _ in range(len(entries) + 6)) + 50, 560, screen.height() - 40))
-            self.list.setColumnWidth(0, min(wide[0], self.width() * 3 // 5))
+            room = self.width() - 40
+            self.list.setColumnWidth(0, min(wide[0], max(room * 3 // 5, room - wide[1])))
+            self.measure()
+
+        def measure(self):
+            """What does not fit into its column is read as a tooltip."""
+            for i in range(self.list.topLevelItemCount()):
+                head = self.list.topLevelItem(i)
+                for item in map(head.child, range(head.childCount())):
+                    for column, room in ((0, self.list.columnWidth(0) - 2 * self.list.indentation() - 8), (1, self.width() - self.list.columnWidth(0) - 40)):
+                        item.setToolTip(column, item.text(column) if self.fontMetrics().horizontalAdvance(item.text(column)) > room else "")
 
         def fill(self, asked):
             self.list.clear()
@@ -190,8 +245,6 @@ def sheet_class(QtWidgets, QtGui, QtCore):
                     head.setExpanded(True)
                 item = QtWidgets.QTreeWidgetItem(head, [entry[1], entry[2]])
                 item.setData(0, Qt.ItemDataRole.UserRole, self.entries.index(entry))
-                for column in (0, 1):
-                    item.setToolTip(column, entry[column + 1] if self.fontMetrics().horizontalAdvance(entry[column + 1]) > 400 else "")
                 if entry[3] is not None and not entry[3].isEnabled():
                     item.setForeground(0, QtGui.QColor(studio_theme.colour("muted")))
                 item.setForeground(1, QtGui.QColor(studio_theme.colour("muted")))
@@ -200,6 +253,7 @@ def sheet_class(QtWidgets, QtGui, QtCore):
                 QtWidgets.QTreeWidgetItem(self.list, [word("none")]).setFlags(Qt.ItemFlag.NoItemFlags)
             elif asked:
                 self.list.setCurrentItem(self.list.topLevelItem(0).child(0))
+            self.measure()
 
         def run(self, item):
             """Do it, when it is an action. What only the mouse can do stays a sentence."""

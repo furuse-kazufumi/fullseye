@@ -68,7 +68,11 @@ def compose(whole="", about="", hint=""):
     """The one place where a tooltip is made. From the top: the whole of a text that was cut, what is worth knowing about the place, how to work with it.
     Nothing is said twice, and nothing is read as HTML."""
     parts = [_wrapped(part) for part in (whole, about, hint) if part]
-    done = "\n".join(part for i, part in enumerate(parts) if part and not any(part in other for j, other in enumerate(parts) if j < i or j > i and part != other))
+    kept = [part for i, part in enumerate(parts) if part and not any(part in other for j, other in enumerate(parts) if j < i or j > i and part != other)]
+    done = "\n".join(kept)
+    if done.count("\n") >= LINES:                                # all of it together too: the end of the text goes, how to work with the place stays
+        last = kept[-1].split("\n")[:3] if hint and len(kept) > 1 and kept[-1] == parts[-1] else []
+        done = "\n".join(done.split("\n")[:LINES - len(last)]).removesuffix(" \u2026") + " \u2026" + "".join("\n" + line for line in last)
     return "<p style=\"white-space:pre\">%s</p>" % html.escape(done).replace("\n", "<br>") if "<" in done else done
 
 
