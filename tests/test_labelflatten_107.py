@@ -618,7 +618,7 @@ def test_bars_tell_the_turn_but_not_the_shift_along_them():
     flats = _turned(np.tile(bars, (320, 1)), lp, turns)
     st = cylinder_stitch(flats, (0.0, 92.0, 180.0, 270.0))
     p = st["overlaps"][0]
-    assert math.isnan(p["shift_px"][0]) and p["turn_off_deg"] == pytest.approx(2.0, abs=0.15)
+    assert p["shift_px"][0] is None and p["turn_off_deg"] == pytest.approx(2.0, abs=0.15)
     assert "do not lie" in _said(st)
     st = cylinder_stitch(flats, (0.0, 90.0 + 9.0, 180.0, 270.0), search_deg=5.0)
     assert st["overlaps"][0]["shift_px"] is None                        # past the search: not a made-up number

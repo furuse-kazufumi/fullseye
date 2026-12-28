@@ -110,3 +110,60 @@ def test_14_either_byte_order_opens_from_0_to_1(kind, white):
     assert flat.max() <= 1 and ops.qr_read(flat)["text"] == "BATCH-77-Q"
     with pytest.raises(ValueError, match="white is 1.0"):
         lf.cylinder_flatten(photo, K, (0, 0, 220), (0, 1, 0), 30.0, **dict(kw, fill=float(white)))
+
+
+# ---- 10. the opposite sign; 11. what the notes say; 15. saving; 16. one column --------------------------------------------------------------------
+
+@pytest.mark.parametrize("d,n,phi", [((1, 0, 0), 6, 61.5), ((0, 1, 0.1), 7, 53.5)])
+def test_10_narrow_overlaps_do_not_hide_the_opposite_sign(d, n, phi):
+    """Every second photo shares a few columns too."""
+    turns = np.arange(n) * 360.0 / n
+    flats = _around(turns, d, phi)
+    good, bad = lf.cylinder_stitch(flats, turns), lf.cylinder_stitch(flats, -turns)
+    assert sum("only" in (p["why_not"] or "") for p in bad["overlaps"]) >= n
+    assert "opposite sign" in " ".join(bad["notes"]) and "opposite sign" not in " ".join(good["notes"])
+
+
+@pytest.mark.parametrize("turns,tied", [((0.0, 55, 180, 235), "photos 0, 1 and photos 2, 3"), ((0.0, 50, 100, 200, 250), "photos 0, 1, 2 and photos 3, 4")])
+def test_11_groups_that_no_overlap_links_are_named_as_groups(turns, tied):
+    st = lf.cylinder_stitch(_around(turns, (0, 1, 0), 47.0), turns)
+    said = " ".join(st["notes"])
+    assert tied + " were checked among themselves" in said and "against none" not in said
+
+
+def test_11_a_photo_alone_beside_two_groups_is_named():
+    turns = (0.0, 40, 120, 160, 250)
+    said = " ".join(lf.cylinder_stitch(_around(turns, (0, 1, 0), 36.0), turns)["notes"])
+    assert "the turn of photo 4 was checked against none" in said and "photos 0, 1 and photos 2, 3 were" in said
+
+
+@pytest.mark.parametrize("case", ["bars", "steep"])
+def test_15_a_whole_turn_is_saved_as_a_table(case, tmp_path):
+    import fullseye
+    turns = np.arange(5) * 72.0
+    flats = _around(turns, (0, 1, 0), 57.0)
+    for f in flats:
+        if case == "bars":
+            f["image"] = np.where(np.isfinite(f["image"]), f["image"][30:31], np.nan)
+        else:
+            f["flags"] = np.where(f["flags"] == 0, 1, f["flags"]).astype(np.uint8)     # nothing seen squarely
+    st = lf.cylinder_stitch(flats, turns)
+    assert np.isfinite(st["image"]).all() and (st["overlap_rms"] is None) == (case == "steep")
+    if case == "bars":
+        assert len(st["overlaps"]) == 5 and sum(p["shift_px"] is not None and p["shift_px"][0] is None for p in st["overlaps"]) == 5
+    path = str(tmp_path / "turn.json")
+    fullseye.save_json(st, "table", path)
+    back, _ = fullseye.load_json(path)
+    assert len(back["overlaps"]) == len(st["overlaps"]) and np.asarray(back["image"]) == pytest.approx(st["image"], abs=1e-12)
+
+
+@pytest.mark.parametrize("n,wide", [(3, (0.0, 0.1)), (4, (-3.0, -2.9))])
+def test_16_strips_one_column_wide_are_joined(n, wide):
+    K, photo = cam(900, 300, 300), np.random.default_rng(0).random((300, 300))
+    strip = lf.cylinder_flatten(photo, K, (0, 0, 250), (0, 1, 0), 25.0, mm_per_px=0.5, s_range_mm=(-10, 10), phi_range_deg=wide)
+    assert strip["image"].shape[1] == 1
+    st = lf.cylinder_stitch([strip] * n, np.arange(n) * 360.0 / n)
+    assert (st["source"] >= 0).any(0).sum() == n and np.nanmax(st["image"]) <= 1
+    del strip["mm_per_px"]
+    with pytest.raises(ValueError, match="one column"):
+        lf.cylinder_stitch([strip] * n, np.arange(n) * 360.0 / n)
