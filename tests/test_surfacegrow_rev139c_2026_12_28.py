@@ -83,3 +83,14 @@ def test_a_peel_where_nothing_is_left_is_refused():
     bare = [{"part": "film"}, {"part": "peel", "count": 1, "radius_um": 1000, "ragged": 0}, {"part": "peel", "radius_um": 24}]
     with pytest.raises(ValueError, match="no coating is left"):
         G.grow_surface(bare, (64, 96), 2.0, 4)
+
+
+@pytest.mark.parametrize("bumps", [False, True])
+def test_the_cut_share_is_what_the_height_shows(bumps):
+    wavy = {"part": "waviness", "sq_um": 2.0, "corr_um": 90.0}
+    hit = {"part": "impacts", "coverage": 0.3, "depth_um": 4.0, "ball_radius_um": 150.0, "pile_up": 0, "bumps": bumps}
+    a, b = (G.grow_surface(r, (128, 160), 2.0, 3) for r in ([wavy], [wavy, hit]))
+    c = b["checks"][-1]
+    moved = (b["height_um"] - a["height_um"]) * (1 if bumps else -1)
+    assert c["cut_share"] == pytest.approx(np.mean(moved > 1e-10), abs=1e-4)
+    assert c["measured"] < c["cut_share"] and "contact" in c["measured_on"]    # the formula is about the contact circles

@@ -763,7 +763,7 @@ def _caps(S, ctx, rng, n, R, depth, depth_sigma, bumps, margin=0.0, strike=False
     h = S["height"]
     sg = -1.0 if bumps else 1.0
     base = h.copy() if strike else None
-    covered = np.zeros((H, W), bool)
+    covered, cut = np.zeros((H, W), bool), np.zeros((H, W), bool)
     area_sum = 0.0
     for _ in range(n):
         d = depth * math.exp(rng.normal(0, depth_sigma) - 0.5 * depth_sigma ** 2) if depth_sigma > 0 else depth
@@ -808,6 +808,7 @@ def _caps(S, ctx, rng, n, R, depth, depth_sigma, bumps, margin=0.0, strike=False
                     # at a corner of the image little of the ridge is in it: never higher than the dent is deep
                     blk = blk + min(pile_up * out / around, 0.5 * d) * ridge
             new = np.minimum(blk, ball)
+            cut[at] |= ball < blk                  # on a slope the ball also cuts beyond its contact circle
             inside &= ball < blk
             h[at] = sg * new
         else:
@@ -815,7 +816,7 @@ def _caps(S, ctx, rng, n, R, depth, depth_sigma, bumps, margin=0.0, strike=False
             dz = np.where(inside, d - cap, 0.0)
             h[at] += -sg * dz
         covered[at] |= inside
-    return covered, area_sum
+    return covered, area_sum, cut
 
 
 def _p_impacts(S, ctx, rng, p):
@@ -843,14 +844,15 @@ def _p_impacts(S, ctx, rng, p):
     n = int(rng.poisson(expect)) if cov > 0 else 0
     rnd = _num(p["round_um"], "round_um", op, 0)
     before = S["height"].copy()
-    covered, area_sum = _caps(S, ctx, rng, n, R, d, ds, bumps, margin, True, bs, pile)
+    covered, area_sum, cut = _caps(S, ctx, rng, n, R, d, ds, bumps, margin, True, bs, pile)
     if rnd > 0:
         S["height"] = before + _smooth(ctx, S["height"] - before, rnd / ctx.um / 2.0)
     ro = _num(p["roughen"], "roughen", op, 0, 1)
     S["roughness"] = np.clip(S["roughness"] + ro * covered, 0.02, 1.0)
     S["checks"].append({"part": op, "quantity": "coverage", "formula": 1 - math.exp(-area_sum / A),
                         "measured": float(covered.mean()), "count": n, "asked": cov,
-                        "measured_on": "pixels this step changed"})
+                        "measured_on": "contact: pixels cut inside a dent's own circle, as the formula counts",
+                        "cut_share": float(cut.mean())})      # all pixels a ball cut, on slopes beyond its circle
 
 
 def _spread_mask(ctx, rng, count, radius_um, ragged):
@@ -968,7 +970,7 @@ def _p_pores(S, ctx, rng, p):
     mask = np.zeros((ctx.H, ctx.W), bool)
     for _ in range(n):
         R = rad * math.exp(rng.normal(0, rs)) if rs > 0 else rad
-        cov, _ = _caps(S, ctx, rng, 1, R, max(df * R, 1e-6), 0.0, False)
+        cov = _caps(S, ctx, rng, 1, R, max(df * R, 1e-6), 0.0, False)[0]
         mask |= cov
     if _flag(p["defect"], "defect", op) and mask.any():
         # the opening of a sphere of radius rad sunk df * rad deep (the median pore; radii vary with radius_sigma)
