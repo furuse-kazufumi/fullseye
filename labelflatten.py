@@ -10,8 +10,8 @@ each. Returns the axis (a point and a direction, camera frame, mm).
 column = arc length around the axis (0 facing the camera), row = length along the axis, both ``mm_per_px``. Per flat
 pixel: ``obliquity_deg`` (the angle between the surface normal and the line of sight), ``image_px_per_flat_px``
 (how many photo pixels one flat pixel spans: below 1 the flat picture is interpolated, finer than what was seen),
-and ``flags``: 0 good, 1 oblique (above ``max_obliquity_deg``), 2 stretched (``image_px_per_flat_px`` below
-``min_sampling``), 3 not seen (the far side, or outside the photo). Lens distortion is taken out with ``dist``
+and ``flags``: 0 good, 1 oblique (above ``max_obliquity_deg``), 2 too coarse (``image_px_per_flat_px`` below
+``min_sampling``, or with ``detail_mm`` fewer than 2 photo pixels across that detail), 3 not seen (the far side, or outside the photo). Lens distortion is taken out with ``dist``
 (k1, k2, p1, p2[, k3], as ``camera_calibration_lm`` returns them) when given.
 
 ``cylinder_flatten_uncalibrated(image, edge_lines, *, radius_mm=None, mm_per_px=None)``: with no calibration, the
@@ -313,7 +313,34 @@ def _finest(u, v):
         return np.nan_to_num(np.sqrt(np.maximum(0.5 * (e + g - np.sqrt((e - g) ** 2 + 4 * f * f)), 0.0)))
 
 
-def _open(img, k, P, nrm, dist, mo, min_sampling, extra_unseen=None):
+def _limits(max_obliquity_deg, detail_mm, fill, op):
+    mo = float(max_obliquity_deg)
+    if not 0 < mo < 90:
+        raise ValueError("%s: max_obliquity_deg must be between 0 and 90 (got %r)" % (op, max_obliquity_deg))
+    return mo, None if detail_mm is None else _pos(detail_mm, "detail_mm", op), float(fill)
+
+
+#: photo pixels needed across the smallest detail (two samples per line, Nyquist)
+_PX_PER_DETAIL = 2.0
+
+
+def _detail_note(samp, flags, pitch, detail, mo):
+    """What the photo resolves on the seen part, in mm."""
+    good = (flags != 3) & (samp > 0)
+    if not good.any():
+        return []
+    mm = pitch / samp[good]
+    t = "one photo pixel covers %.3f mm of the surface at best and %.3f mm at worst where flags is 0" % (
+        mm.min(), (pitch / samp[flags == 0]).max()) if (flags == 0).any() else \
+        "one photo pixel covers %.3f mm of the surface at best; no pixel has flag 0" % mm.min()
+    if detail is None:
+        return [t + "; give detail_mm (the narrowest bar or stroke) to have flag 2 where the photo is too coarse for it"]
+    n = float(np.mean(flags[flags != 3] == 2))
+    return [t + "; %.0f %% of what is seen has fewer than %g photo pixels across %g mm (flag 2)" % (
+        100 * n, _PX_PER_DETAIL, detail)]
+
+
+def _open(img, k, P, nrm, dist, mo, min_sampling, extra_unseen=None, pitch=1.0, detail=None, fill=math.nan):
     """Sample *img* at the surface points *P* (normals *nrm*) -> picture, obliquity, sampling, flags, u, v."""
     u, v = _project(k, P, dist)
     view = -P / np.linalg.norm(P, axis=-1, keepdims=True)
@@ -323,25 +350,62 @@ def _open(img, k, P, nrm, dist, mo, min_sampling, extra_unseen=None):
     samp = _finest(u, v)
     flags = np.zeros(P.shape[:-1], np.uint8)
     flags[obl > mo] = 1
-    flags[(samp < min_sampling) & (flags == 0)] = 2
+    coarse = samp < min_sampling if detail is None else samp / pitch * detail < _PX_PER_DETAIL
+    flags[coarse & (flags == 0)] = 2
     unseen = (cosang <= 0) | ~inside | (P[..., 2] <= 0)
     if extra_unseen is not None:
         unseen |= extra_unseen
     flags[unseen] = 3
     if out.ndim == 3:
-        out = np.where(unseen[..., None], np.nan, out)
+        out = np.where(unseen[..., None], fill, out)
     else:
-        out = np.where(unseen, np.nan, out)
+        out = np.where(unseen, fill, out)
     return out, obl, samp, flags, u, v
 
 
-def cylinder_flatten(image, K, axis_point_mm, axis_dir_mm, radius_mm, *, mm_per_px, phi_range_deg=(-90.0, 90.0),
-                     s_range_mm=None, dist=None, max_obliquity_deg=70.0, min_sampling=0.5):
+def _seen_along(shape, k, A, d, off, dist):
+    """The lengths along ``A + s d + off`` that are in the photo, in one piece -> (s0, s1) or None."""
+    lo, hi = -6 * float(np.linalg.norm(A)), 6 * float(np.linalg.norm(A))
+    for _ in range(3):                                                 # finer each time, one step wider than found
+        ss = np.linspace(lo, hi, 4001)
+        P = A + ss[:, None] * d + off
+        u, v = _project(k, P, dist)
+        ok = np.nonzero((P[:, 2] > 0) & (u >= 0) & (u <= shape[1] - 1) & (v >= 0) & (v <= shape[0] - 1))[0]
+        if not ok.size:
+            return None
+        lo, hi = ss[max(ok[0] - 1, 0)], ss[min(ok[-1] + 1, ss.size - 1)]
+    return float(ss[ok[0]]), float(ss[ok[-1]])
+
+
+def _seen_round(A, d, e1, e2, R, s_range, mo):
+    """Degrees round the axis seen at no more than *mo* degrees of obliquity, along the whole of *s_range* (all that is
+    seen when nothing is that square to the camera)."""
+    ph = np.radians(np.arange(-90.0, 90.01, 0.1))
+    n = np.cos(ph)[:, None] * e1 + np.sin(ph)[:, None] * e2
+    c = np.full(ph.size, np.inf)
+    for s in np.linspace(float(s_range[0]), float(s_range[1]), 5):
+        P = A + s * d + R * n
+        c = np.minimum(c, -np.sum(P * n, axis=1) / np.linalg.norm(P, axis=1))
+    for lim in (math.cos(math.radians(mo)), 0.0):
+        ok = np.degrees(ph[c >= lim])
+        if ok.size > 1:
+            return float(ok[0]), float(ok[-1])
+    return -90.0, 90.0
+
+
+def cylinder_flatten(image, K, axis_point_mm, axis_dir_mm, radius_mm, *, mm_per_px, phi_range_deg=None,
+                     s_range_mm=None, dist=None, max_obliquity_deg=70.0, min_sampling=0.5, detail_mm=None,
+                     fill=float("nan")):
     """Open the cylinder in *image* flat -> dict (see the module).
 
     ``phi_range_deg``: the angles round the axis to open (0 faces the camera, growing to the right in
-    the photo when ``axis_dir_mm`` points down it). ``s_range_mm``: the lengths along the axis from ``axis_point_mm`` (default: what the photo's
-    height covers at the axis point, about). Returns ``image`` (rows: along the axis, columns: round it), ``s_mm``,
+    the photo when ``axis_dir_mm`` points down it). ``None``: as far as ``max_obliquity_deg``
+    allows. ``s_range_mm``: the lengths along the axis from ``axis_point_mm`` (``None``: all that is in the photo along
+    the line facing the camera; ``s_range_mm`` of :func:`cylinder_from_edges` is the length its edges cover).
+    ``detail_mm``: the narrowest bar or stroke to be read; flag 2 then marks where the photo has fewer than 2 pixels
+    across it, whatever ``mm_per_px`` is. ``fill``: the value where nothing was seen (default NaN; the readers of bar
+    codes and text refuse NaN, so give a grey value when the range goes past what is seen).
+    ``photo_px_per_mm`` is how finely the photo saw each place, in its worst direction. Returns ``image`` (rows: along the axis, columns: round it), ``s_mm``,
     ``arc_mm``, ``obliquity_deg``, ``image_px_per_flat_px``, ``flags``, ``image_rc`` (where each flat pixel came
     from), ``radius_mm``, ``notes`` and ``checked``.
     """
@@ -352,21 +416,21 @@ def cylinder_flatten(image, K, axis_point_mm, axis_dir_mm, radius_mm, *, mm_per_
     d0 = _vec3(axis_dir_mm, "axis_dir_mm", op)
     R = _pos(radius_mm, "radius_mm", op)
     pitch = _pos(mm_per_px, "mm_per_px", op)
-    mo = float(max_obliquity_deg)
-    if not 0 < mo < 90:
-        raise ValueError("%s: max_obliquity_deg must be between 0 and 90 (got %r)" % (op, max_obliquity_deg))
+    mo, detail, fill = _limits(max_obliquity_deg, detail_mm, fill, op)
     dist = _dist(dist, op)
     try:
         d, e1, e2 = _frame(A, d0)
     except ValueError as e:
         raise ValueError("%s: %s" % (op, e)) from None
+    if s_range_mm is None:
+        s_range_mm = _seen_along(img.shape, k, A, d, R * e1, dist)
+        if s_range_mm is None:
+            raise ValueError("%s: the cylinder is not in the photo (its line facing the camera projects outside it)" % op)
+    if phi_range_deg is None:
+        phi_range_deg = _seen_round(A, d, e1, e2, R, s_range_mm, mo)
     p0, p1 = (math.radians(float(v)) for v in phi_range_deg)
     if not p1 > p0 or p1 - p0 > 2 * math.pi:
         raise ValueError("%s: phi_range_deg must increase and span at most 360 degrees" % op)
-    H, W = img.shape[:2]
-    if s_range_mm is None:
-        half = 0.5 * H / k[1, 1] * float(A[2])
-        s_range_mm = (-half, half)
     s0, s1 = (float(v) for v in s_range_mm)
     if not s1 > s0:
         raise ValueError("%s: s_range_mm must increase" % op)
@@ -378,7 +442,7 @@ def cylinder_flatten(image, K, axis_point_mm, axis_dir_mm, radius_mm, *, mm_per_
     S, PHI = np.meshgrid(ss, phi, indexing="ij")
     nrm = np.cos(PHI)[..., None] * e1 + np.sin(PHI)[..., None] * e2
     P = A + S[..., None] * d + R * nrm
-    out, obl, samp, flags, u, v = _open(img, k, P, nrm, dist, mo, min_sampling)
+    out, obl, samp, flags, u, v = _open(img, k, P, nrm, dist, mo, min_sampling, None, pitch, detail, fill)
     notes = []
     vis = flags != 3
     if vis.any():
@@ -387,10 +451,11 @@ def cylinder_flatten(image, K, axis_point_mm, axis_dir_mm, radius_mm, *, mm_per_
                      "seen) the surface is foreshortened more than %.1f times and the flat picture there is blurred "
                      "across" % (math.degrees(phi[vis.any(axis=0)].min()), math.degrees(phi[vis.any(axis=0)].max()),
                                  mo, 100 * float(np.mean(a > mo)), 1 / math.cos(math.radians(mo))))
+        notes += _detail_note(samp, flags, pitch, detail, mo)
     if dist is None:
         notes.append("no lens distortion given: lengths near the photo's corners are off by what the lens bends")
     return {"image": out, "s_mm": ss, "arc_mm": arc, "obliquity_deg": obl, "image_px_per_flat_px": samp,
-            "flags": flags, "image_rc": np.stack([v, u]), "radius_mm": R, "notes": notes,
+            "photo_px_per_mm": samp / pitch, "flags": flags, "image_rc": np.stack([v, u]), "radius_mm": R, "notes": notes,
             "checked": ["pinhole with K%s, cylinder radius %g mm, axis at %.1f mm, %g mm per flat pixel"
                         % (" and distortion" if dist is not None else "", R, float(np.linalg.norm(A)), pitch)]}
 
@@ -688,7 +753,7 @@ def surface_from_edges(edge_lines, K, radius_mm, *, rim_points=None, dist=None, 
 
 
 def cone_flatten(image, K, apex_mm, axis_dir_mm, half_angle_deg, *, mm_per_px, slant_range_mm, phi_range_deg=(-90.0,
-                 90.0), dist=None, max_obliquity_deg=70.0, min_sampling=0.5):
+                 90.0), dist=None, max_obliquity_deg=70.0, min_sampling=0.5, detail_mm=None, fill=float("nan")):
     """Open a cone's surface into its true flat shape (a sector of a ring), as a label printed flat and wrapped round
     a cup lies -> dict like :func:`cylinder_flatten`.
 
@@ -696,7 +761,7 @@ def cone_flatten(image, K, apex_mm, axis_dir_mm, half_angle_deg, *, mm_per_px, s
     (``phi`` 0), both ``mm_per_px``. It is upright and not mirrored: for a cone that opens upwards in the photo (a
     cup) the apex is below and ``y_mm`` is negative. ``slant_range_mm``: (near, far) distance from the apex along the surface.
     ``axis_dir_mm`` points from the apex into the cone (the way the radius grows). Pixels outside the sector are
-    flag 3. Also returns ``rho_mm`` (distance from the apex on the surface) and ``phi_deg`` per pixel.
+    flag 3. ``detail_mm`` and ``fill`` as in :func:`cylinder_flatten`. Also returns ``rho_mm`` (distance from the apex on the surface) and ``phi_deg`` per pixel.
     """
     op = "cone_flatten"
     img = _image(image, op)
@@ -707,9 +772,7 @@ def cone_flatten(image, K, apex_mm, axis_dir_mm, half_angle_deg, *, mm_per_px, s
         raise ValueError("%s: half_angle_deg must be between 0 and 80 (a cylinder: use cylinder_flatten)" % op)
     al = abs(math.radians(al))
     pitch = _pos(mm_per_px, "mm_per_px", op)
-    mo = float(max_obliquity_deg)
-    if not 0 < mo < 90:
-        raise ValueError("%s: max_obliquity_deg must be between 0 and 90 (got %r)" % (op, max_obliquity_deg))
+    mo, detail, fill = _limits(max_obliquity_deg, detail_mm, fill, op)
     r0, r1 = (float(v) for v in slant_range_mm)
     if not 0 <= r0 < r1:
         raise ValueError("%s: slant_range_mm must be (near, far) with 0 <= near < far" % op)
@@ -744,12 +807,14 @@ def cone_flatten(image, K, apex_mm, axis_dir_mm, half_angle_deg, *, mm_per_px, s
     radial = np.cos(phi)[..., None] * e1 + np.sin(phi)[..., None] * e2
     P = V + ax[..., None] * a + rad[..., None] * radial
     nrm = math.cos(al) * radial - sa * a
-    out, obl, samp, flags, u, v = _open(img, k, P, nrm, dist, mo, min_sampling, extra_unseen=out_sector)
+    out, obl, samp, flags, u, v = _open(img, k, P, nrm, dist, mo, min_sampling, out_sector, pitch, detail, fill)
     notes = ["a cone's surface opens flat with no stretch: lengths and angles on the flat picture are the surface's"]
+    notes += _detail_note(samp, flags, pitch, detail, mo)
     if dist is None:
         notes.append("no lens distortion given: lengths near the photo's corners are off by what the lens bends")
     return {"image": out, "x_mm": x, "y_mm": y, "rho_mm": rho, "phi_deg": np.degrees(phi), "obliquity_deg": obl,
-            "image_px_per_flat_px": samp, "flags": flags, "image_rc": np.stack([v, u]), "notes": notes,
+            "image_px_per_flat_px": samp, "photo_px_per_mm": samp / pitch, "flags": flags,
+            "image_rc": np.stack([v, u]), "notes": notes,
             "checked": ["cone with half angle %.3f degrees, %g mm per flat pixel" % (math.degrees(al), pitch)]}
 
 

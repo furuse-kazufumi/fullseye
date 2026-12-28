@@ -378,3 +378,41 @@ def test_points_outside_the_view_do_not_fold_back_into_the_photo():
                           s_range_mm=(-200, 200), dist=(-0.35, 0, 0, 0))
     far = np.abs(fl["s_mm"]) > 80                       # beyond 48 degrees off the middle: the photo ends at 43
     assert np.all(fl["flags"][far] == 3)
+
+
+def test_default_range_covers_the_seen_part_and_goes_into_the_next_op():
+    """Seen steeply, the axis point nearest the camera is far outside the photo; the default range must still be the
+    part in the photo, and the picture has no NaN, so the readers take it."""
+    from barcode1d import Barcode1DError, read_barcode1d
+    d = np.array([0.0, math.cos(math.radians(50)), -math.sin(math.radians(50))])
+    A = np.array([0.0, 0.0, 260.0])
+    near = A - np.dot(A, d) * d                            # what cylinder_from_edges returns
+    fl = cylinder_flatten(np.random.default_rng(0).random((480, 640)), K, near, d, R, mm_per_px=0.3)
+    assert np.mean(fl["flags"] != 3) > 0.9
+    part = fl["image"][20:-20, 60:-60]
+    assert np.all(np.isfinite(part))
+    full = cylinder_flatten(np.ones((480, 640)), K, near, d, R, mm_per_px=0.3, phi_range_deg=(-90, 90), fill=0.5)
+    assert np.all(np.isfinite(full["image"])) and np.any(full["flags"] == 3)
+    with pytest.raises(Barcode1DError, match="none of"):          # looked for bars, did not refuse the input
+        read_barcode1d(full["image"] + np.linspace(0, 0.1, full["image"].shape[1]))
+    with pytest.raises(ValueError, match="not in the photo"):
+        cylinder_flatten(np.ones((480, 640)), K, [500.0, 0, 260], [0, 1, 0], R, mm_per_px=0.5)
+
+
+def test_detail_marks_where_the_photo_is_too_coarse_whatever_the_flat_pixel():
+    """1500 px focal length at 230 mm: 6.5 photo px per mm at the front, times cos(obliquity) round the side."""
+    A, d = np.array([0.0, 0.0, 260.0]), np.array([0.0, 1.0, 0.0])
+    share = []
+    for mm in (0.1, 0.4):
+        fl = cylinder_flatten(np.ones((480, 640)), K, A, d, R, mm_per_px=mm, detail_mm=0.4, s_range_mm=(-5, 5))
+        i = len(fl["s_mm"]) // 2
+        first = np.degrees(np.abs(fl["arc_mm"][fl["flags"][i] == 2]).min() / R)
+        # by hand: 2 px across 0.4 mm = 5 px/mm = 1500 / z * cos(obliquity)
+        th = np.radians(np.arange(0, 70, 0.01))
+        z, x = 260 - R * np.cos(th), R * np.sin(th)
+        dens = 1500 * (np.cos(th) * z - np.sin(th) * x) / z ** 2
+        assert first == pytest.approx(math.degrees(th[np.argmax(dens < 5)]), abs=1.0)
+        assert fl["photo_px_per_mm"][i, len(fl["arc_mm"]) // 2] == pytest.approx(1500 / 230, rel=0.01)
+        share.append(np.mean(fl["flags"] == 2))
+    assert share[0] == pytest.approx(share[1], abs=0.03)
+    assert any("flag 2" in t for t in fl["notes"])
