@@ -1962,7 +1962,7 @@ def serve(endpoint):
         def tell(self):
             if service.telling is not self or self.tidy or self.pane is None or not guide.ROWS.get(self.pane.kind):
                 return self.end_telling()
-            what, how, _action = guide.rows(self.pane.kind)[0]
+            what, how, _action = guide.rows(self.pane.kind, view=self.pane.model.view if self.pane.kind == "chart" and self.pane.model is not None else "histogram")[0]
             self.telling_words.setText("%s: %s   ·   %s" % (how, what, guide.word("rest") % guide.word("title")))
             room, wide = self.stage.geometry(), self.telling_words.fontMetrics().horizontalAdvance(self.telling_words.text()) + self.no_more.sizeHint().width() + 30
             self.teller.setFixedWidth(min(room.width() - 8, wide))
