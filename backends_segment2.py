@@ -188,6 +188,26 @@ def sg_gmm_segment(v, a, b):
     return (resp_hi.reshape(g.shape) >= t).astype(np.float64)
 
 
+def _kmeans_intensity_labels(x, cents):
+    # 十分離れた順序付き中心なら、隣接中心ごとの境界で分類できる。
+    # With separated ordered centers, only adjacent centers can tie for nearest.
+    left, right = cents[:-1], cents[1:]
+    if x.size > 4096 and np.all(right - left > 4 * np.finfo(np.float64).eps):
+        edges = (left + right) * 0.5
+        # 中点の丸めを元の距離式で検査し、同点を左側に含める。
+        # Verify the rounded cuts with the original distances, including ties on the left.
+        edges = np.where(np.abs(edges - left) <= np.abs(edges - right),
+                         edges, np.nextafter(edges, -np.inf))
+        following = np.nextafter(edges, np.inf)
+        if (np.all(np.abs(edges - left) <= np.abs(edges - right))
+                and np.all(np.abs(following - left) > np.abs(following - right))):
+            labels = np.zeros(x.size, dtype=np.uint8)
+            for edge in edges:
+                np.add(labels, x > edge, out=labels)
+            return labels
+    return np.abs(x[:, None] - cents[None, :]).argmin(axis=1)
+
+
 def sg_kmeans_intensity(v, a, b):
     """k-means on intensity (k = 2 + round(a*4)); return the brightest cluster.
 
@@ -204,12 +224,13 @@ def sg_kmeans_intensity(v, a, b):
     if found is not None:
         return found
     cents = np.percentile(x, np.linspace(5.0, 95.0, k))
-    labels = np.zeros(x.shape, dtype=np.int64)
     for _ in range(100):
-        d = np.abs(x[:, None] - cents[None, :])
-        labels = d.argmin(axis=1)
-        new = np.array([x[labels == j].mean() if np.any(labels == j) else cents[j]
-                        for j in range(k)], dtype=np.float64)
+        labels = _kmeans_intensity_labels(x, cents)
+        new = cents.copy()
+        for j in range(k):
+            members = x[labels == j]
+            if members.size:
+                new[j] = members.mean()
         if np.allclose(new, cents, atol=1e-9):
             cents = new
             break
