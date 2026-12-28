@@ -363,8 +363,8 @@ class CvReader(Reader):
             return False
         now = self.film.get(self.cv2.CAP_PROP_POS_MSEC) / 1000.0
         self.last = None
-        if not self.exact:
-            self.at += 1
+        if not self.exact:                                       # the times are assumed, only counting tells the number
+            self.at, self.start = self.at + 1, 0.0
             return True
         if self.start is None:
             self.start = now if self.at == -1 else 0.0
@@ -391,8 +391,8 @@ class CvReader(Reader):
 
     def _near(self, n):
         """Is it quicker to go on from here than to jump? A jump begins at the key frame before frame n - 16 (OpenCV wants that)."""
-        if self.at > n:
-            return False
+        if self.at > n or not self.exact:
+            return self.at <= n
         if self.keys is None or not len(self.keys):
             return n - self.at < 100
         place = int(np.searchsorted(self.keys, max(0, n - 16), side="right")) - 1
@@ -424,7 +424,7 @@ class CvReader(Reader):
         raise ValueError("%s holds no picture that can be decoded" % self.path)
 
     def _jump(self, n, cancelled):
-        for margin in (0, 2, 12, 60, 250):
+        for margin in (0, 2, 12, 60, 250) if self.exact else ():
             if cancelled():
                 raise Cancelled
             goal = max(0, n - margin)

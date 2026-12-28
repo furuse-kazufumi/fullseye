@@ -53,7 +53,7 @@ def _frame(film, n):
     """The picture, or the words of the reader that cannot jump there / 絵か、そこへ飛べない読み手の言葉。"""
     try:
         return film.read(n)
-    except (TypeError, ValueError) as exc:
+    except ValueError as exc:
         assert n > 0, exc
         return str(exc)
 

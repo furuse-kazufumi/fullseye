@@ -30,6 +30,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   refused there, too. `fullseye.show` and the command line open all of them as before.
 - Inside of the MCP server, folders, patterns and saved sequences of pictures are read only through that check, and the protection holds when several
   servers in one process start and end in any order.
+- A window that shows a video whose frame times are unknown, such as many `.mpg` files, can jump to any frame it lists; it stopped with an error before.
 - MCP answers carry a runnable example for `mesh_cut_by_plane` and `mesh_unfold_raster`.
 - A GLB to load as a mesh must be self-contained. Files kept by a cloud drive can be read, an open folder may be written the way you
   configured it, and a damaged `.npy` is refused with a short sentence. A window named like a mesh file loads as before.
