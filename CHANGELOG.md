@@ -26,11 +26,11 @@ the rate is not promised (`false_alarm["promised"]`). Measured on other good par
 
 | noise | 10 parts | 20 | 50 | 99 |
 |---|---|---|---|---|
-| Gaussian | 0.7 % (3) | 0.9 % (3.5) | 0.7 % (1.5) | 0.3 % (1) |
-| neighbours alike | 2.2 % (12) | 1.4 % (5) | 0.4 % (1) | 0.4 % (1) |
-| Laplace | not measured | 1.1 % (3) | 1.1 % (2.5) | 0.7 % (2) |
-| Student, 3 degrees of freedom | 12 % (20) | 3.6 % (7) | 1.3 % (3) | 1.1 % (2.5) |
-| 2 % of the points with 4 times the noise | not measured | 5.3 % (18) | 0.5 % (1) | 0.6 % (1.5) |
+| Gaussian | 0.7 % (3) | 0.9 % (3.5) | 0.6 % (1.5) | 0.2 % (1) |
+| neighbours alike | 1.8 % (9) | 1.4 % (5) | 0.4 % (1) | 0.4 % (1) |
+| Laplace | not measured | 1.2 % (3) | 1.1 % (2.5) | 0.7 % (2) |
+| Student, 3 degrees of freedom | 12 % (20) | 3.3 % (7) | 1.3 % (3) | 1.1 % (2.5) |
+| 2 % of the points with 4 times the noise | not measured | 5.4 % (18) | 0.4 % (1) | 0.6 % (1.5) |
 
 About 5 to 10 % of the good parts are `unsure`.
 
@@ -41,19 +41,19 @@ A model may be saved as JSON and loaded. 200 parts of 2000 points take about 20 
 
 | points wide | 2 | 3 | 4 | 6 | 8 | 12 |
 |---|---|---|---|---|---|---|
-| 1 | 1 / 90 | 4 / 85 | 9 / 73 | 49 / 23 | 87 / 2 | 100 / 0 |
-| 3 | 4 / 83 | 21 / 47 | 60 / 17 | 97 / 0 | 100 / 0 | 100 / 0 |
-| 15 | 18 / 47 | 57 / 12 | 86 / 2 | 99 / 0 | 100 / 0 | 100 / 0 |
-| 31 | 49 / 25 | 81 / 1 | 93 / 0 | 99 / 0 | 100 / 0 | 100 / 0 |
+| 1 | 1 / 90 | 4 / 85 | 11 / 72 | 51 / 23 | 87 / 3 | 100 / 0 |
+| 3 | 4 / 83 | 20 / 49 | 58 / 18 | 97 / 0 | 100 / 0 | 100 / 0 |
+| 15 | 17 / 49 | 53 / 13 | 85 / 2 | 98 / 0 | 100 / 0 | 100 / 0 |
+| 31 | 47 / 23 | 80 / 1 | 93 / 0 | 99 / 0 | 100 / 0 | 100 / 0 |
 
 A defect narrower than the distance of two points can fall between them (`n_points`).
-From drawn pictures (260 px, 20 good parts, 5 models): 0.3 % of 400 good parts called a defect, 6 % `unsure`; a chip 0.5 px deep was never ok, one of 0.3 px was ok in 10 of 60,
-one of 0.15 px in 47 of 60. At a sharp inner corner the spread is large and small defects are missed;
+From drawn pictures (260 px, 20 good parts, 5 models): 0.3 % of 400 good parts called a defect, 6 % `unsure`; a chip 0.5 px deep was never ok, one of 0.3 px was ok in 11 of 60,
+one of 0.15 px in 46 of 60. At a sharp inner corner the spread is large and small defects are missed;
 `visible_depth` says for each point how deep a defect of one point must be. No photographs were used.
 
 **Bad parts among the good ones.** Parts that the others do not explain are named (`suspects`) and set aside; a part that passes only if they count as good is
 `unsure`. With 1 or 2 bad of 20 or 40 and a dent of 8 times the noise or more, no such part was called ok (0 of 1200). With 4 times the noise the bad parts were not
-noticed, and 43 to 75 % of such parts were called ok: look at the good parts first. The same holds for a new ripple around the whole outline of twice the noise (15 to 57 % ok; from 5 times on, none). In 40 sets of 20 good parts, one had a suspect; in 40 sets of 10, two.
+noticed, and 43 to 79 % of such parts were called ok: look at the good parts first. The same holds for a new ripple around the whole outline of twice the noise (15 to 57 % ok; from 5 times on, none). In 40 sets of 20 good parts, one had a suspect; in 40 sets of 10, two.
 
 **Correspondence.** Another first point, the other direction or a mirror image is `unsure` or `defect`, never `ok`, except where the part is symmetric; good parts that differ in it are refused.
 Not noticed: good parts of a nearly round shape shifted by one or two points, which only widens the limits; `good_shape_outline` prevents it.
