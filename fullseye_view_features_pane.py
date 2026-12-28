@@ -1882,10 +1882,15 @@ def pane_class(QtWidgets, QtGui, QtCore):
             model, what = self._need(), what or "rows"
             if what == "picture":
                 self.canvas.bare = True
+                hovers = [(part, part._hover) for part in self.findChildren(QtWidgets.QWidget) if getattr(part, "_hover", None) not in (None, -1)]
+                for part, over in hovers:                        # buttons that are there only under the mouse
+                    part._hover = -1 if type(over) is int else None
                 try:
                     image = self.grab().toImage().convertToFormat(QtGui.QImage.Format.Format_RGB32)
                 finally:
                     self.canvas.bare = False
+                    for part, over in hovers:
+                        part._hover = over
                 png = QtCore.QBuffer()
                 png.open(QtCore.QIODevice.OpenModeFlag.WriteOnly)
                 image.save(png, "PNG")

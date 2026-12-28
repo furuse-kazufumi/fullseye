@@ -1045,11 +1045,20 @@ def serve(endpoint):
                 ("shown", [n for n, seen in there.items() if seen]), ("hidden", [n for n, seen in there.items() if not seen])) if names]
             return ("tidy for a screenshot, " if self.tidy else "") + ("; ".join(parts) or "nothing is laid over the content now")
 
+        lines = None
+
+        def line_of(self, part):
+            """The separator in this part of the menus: one for all the times that they are opened."""
+            self.lines = self.lines or {}
+            if part not in self.lines:
+                self.lines[part] = QtGui.QAction(self)
+                self.lines[part].setSeparator(True)
+            return self.lines[part]
+
         def overlay_actions(self):
             """For the menus: all of it, then each thing that there is now with a check, then the screenshot."""
             self.heed()
-            line = QtGui.QAction(self)
-            line.setSeparator(True)
+            line = self.line_of("overlays")
             there = self.pane.overlays()
             for name, seen in there.items():
                 self.layers[name].setChecked(seen)
@@ -1156,8 +1165,7 @@ def serve(endpoint):
             """The choices for the buttons, the small pictures ("list") or the cube of a 3-D window, with a check at those that hold."""
             for value in service.edges[part].values():
                 self.choices[part, value].setChecked(True)
-            line = QtGui.QAction(self)
-            line.setSeparator(True)
+            line = self.line_of(part)
             sides, shows = {"buttons": (rows.SIDES, rows.SHOWS), "list": (rows.LIST_SIDES, rows.LIST_SHOWS), "cube": (rows.CORNERS, rows.SHOWS)}[part]
             return [*(self.choices[part, v] for v in sides), line, *(self.choices[part, v] for v in shows)]
 
@@ -1688,6 +1696,13 @@ def serve(endpoint):
                     del self.results[index]
                     self.strip.takeItem(index)
                     break
+            else:                                                # the same picture under another title: the person goes on with the same small windows
+                old = next((r["item"] for r in reversed(self.results) if r["item"].get("insets") and item.get("insets") and "detail" not in item and "detail" not in r["item"]
+                            and same_item(dict(r["item"], label=""), dict(item, label=""))), None)
+                if old is not None:
+                    old["insets"].renew(item["insets"])
+                    item["insets"] = old["insets"]
+                    self.pane.use_insets(item)
             self.results.append({"item": item, "title": title, "bytes": size, "run": run, "serial": serial})
             picture = self.pane.thumbnail(item, self.strip.SIZE.width(), self.strip.SIZE.height())
             small = QtGui.QPixmap.fromImage(picture)
@@ -1930,38 +1945,56 @@ def serve(endpoint):
                 self.tour = tours.tour_class(QtWidgets, QtGui, QtCore)(self, what)
                 self.tour.gone.connect(lambda: setattr(self, "tour", None))
 
+        shows = None
+
         def showing(self, what):
             """An action that shows this one thing in the window."""
-            action = QtGui.QAction(self.help)
-            action.triggered.connect(lambda: self.show_tour(what))
-            return action
+            self.shows = self.shows or {}
+            if what not in self.shows:                           # one for all the times that the list is opened
+                self.shows[what] = QtGui.QAction(self.help)
+                self.shows[what].triggered.connect(lambda: self.show_tour(what))
+            return self.shows[what]
 
         def guide_entries(self):
             """``[(group, what, how, action or None)]``: the mouse first, then every action of the window with its key."""
             pane, own = self.pane, getattr(self.pane, "actions_by_name", {})
+
+            def key_of(action):
+                return action.shortcut().toString(QtGui.QKeySequence.SequenceFormat.NativeText)
             insets, strip = getattr(pane, "insets", None), getattr(pane, "strip", None) if pane.kind == "picture" else None
             shown = {s[1]: s[0] for s in tours.steps(pane)} if not self.tidy else {}
             done = [(guide.word("mouse"), what, how + ("   ▶ " + guide.word("show me") if what in shown else ""), self.showing(shown[what]) if what in shown else own.get(name))
                     for what, how, name in guide.rows(
-                "" if getattr(pane, "detail", None) is not None or getattr(getattr(pane, "layer", None), "within", False) else pane.kind, getattr(pane, "lined", False), bool(insets is not None and insets.all), strip is not None and strip.isVisibleTo(pane))]
+                "" if getattr(pane, "detail", None) is not None or getattr(getattr(pane, "layer", None), "within", False) else pane.kind, getattr(pane, "lined", False), bool(insets is not None and insets.all), strip is not None and strip.isVisibleTo(pane),
+                getattr(getattr(pane, "model", None), "view", "histogram") if pane.kind == "chart" else "histogram")]
             sides = {id(a) for part in ("buttons", "list", "cube") for a in (self.row_actions(part) if part != "cube" or hasattr(pane, "set_cube") else ())}
             last = []                                            # where the buttons stand: seldom, so at the end
             for title, actions in self.sections():
                 for action in actions:
-                    if action is not None and not action.isSeparator() and action.isVisible() and action.menu() is None and not (
+                    if action is not None and action.menu() is not None and action.isVisible() and action.isEnabled():               # what stands one level deeper
+                        action.menu().aboutToShow.emit()
+                        done += [(tr(title), "%s: %s" % (action.text().replace("&&", "&").rstrip("…"), one.text().replace("&&", "&")), key_of(one), one)
+                                 for one in action.menu().actions() if one.isVisible() and one.isEnabled() and not one.isSeparator() and one.menu() is None and one.text()]
+                    elif action is not None and not action.isSeparator() and action.isVisible() and action.isEnabled() and not (
                             action.shortcut().isEmpty() and any(action is row[3] for row in done)):           # the mouse has said it already
-                        (last if id(action) in sides else done).append((guide.word("window") if id(action) in sides else tr(title), action.text().replace("&&", "&"), action.shortcut().toString(QtGui.QKeySequence.SequenceFormat.NativeText), action))
+                        (last if id(action) in sides else done).append((guide.word("window") if id(action) in sides else tr(title), action.text().replace("&&", "&"), key_of(action), action))
             for action, key in ((self.ask_action, ""), (self.menu_action, "F10"), (None, "Tab"), (self.pin, ""), (self.always_front, "")):
                 done.append((guide.word("window"), tr("Go to the buttons") if action is None else action.text(), key, action))
+            if self.guide_menu is not None:
+                self.guide_menu.deleteLater()
+            self.guide_menu = QtWidgets.QMenu(self)              # what the window can do with itself, from the menu that has it
+            self.window_menu(self.guide_menu)
+            done += [(guide.word("window"), a.text(), key_of(a), a) for a in self.guide_menu.actions() if not a.isSeparator() and a.isEnabled() and a not in (self.pin, self.always_front)]
             return done + last
+
+        guide_menu = None
 
         # -- the first few times a window says one thing by itself ------------------------ #
         def touched(self):
             """The person has begun to work in this window. One window at a time tells its most useful action, a few times in all."""
-            if self.has_told or self.tidy or self.pane is None or service.telling is not None or getattr(self.pane, "detail", None) is not None or not guide.ROWS.get(self.pane.kind) or not guide.to_tell():
+            if self.has_told or self.tidy or self.pane is None or service.telling is not None or getattr(self.pane, "detail", None) is not None or not guide.ROWS.get(self.pane.kind) or not guide.claim():
                 return
             self.has_told, service.telling = True, self
-            guide.told()
             QtCore.QTimer.singleShot(700, self, self.tell)
 
         def tell(self):
@@ -2182,6 +2215,8 @@ def serve(endpoint):
 
         def titles(self, windows=None):
             return ", ".join("W%d: %s" % (w.number, w.name) for w in (self.windows.values() if windows is None else windows)) or "none"
+
+    NO_WORK = [getattr(Qt.Key, "Key_" + name) for name in "Shift Control Alt AltGr Meta CapsLock Tab Backtab Escape F1 F10 Menu Print".split()]          # only the way to something
 
     class Service(QtCore.QObject):
         def __init__(self):
@@ -3011,6 +3046,10 @@ def serve(endpoint):
                         window.set_tidy(False)
                     event.accept()
                     return True
+            if event.type() == QtCore.QEvent.Type.Shortcut and isinstance(thing, QtGui.QAction) and isinstance(thing.parent(), QtWidgets.QWidget):
+                window = thing.parent().window()                 # a key of the pane is work in the window too
+                if isinstance(window, Window) and thing not in (window.help_action, window.menu_action):
+                    window.touched()
             if event.type() in (QtCore.QEvent.Type.MouseButtonPress, QtCore.QEvent.Type.KeyPress, QtCore.QEvent.Type.Wheel):
                 window = thing.window() if isinstance(thing, QtWidgets.QWidget) else None
                 if window is not None and window.objectName() == "view_bar":       # the switches in the title bar
@@ -3018,7 +3057,8 @@ def serve(endpoint):
                 if isinstance(window, Window):
                     window.keepers.used = time.monotonic()
                     window.conversation.clicked = window
-                    if thing is not window.help and event.type() != QtCore.QEvent.Type.KeyPress:
+                    if thing is not window.help and (event.type() != QtCore.QEvent.Type.KeyPress or window.pane is not None and window.pane.isAncestorOf(thing)
+                                                     and event.key() not in NO_WORK):
                         window.touched()
             return False
 

@@ -280,7 +280,7 @@ def steps(pane):
         return []                                                # a small window fills this one: other things are seen
     kind, insets, strip = pane.kind, getattr(pane, "insets", None), getattr(pane, "strip", None)
     table = guide.table(kind, getattr(pane, "lined", False), bool(insets is not None and insets.seen), _colours(pane) is not None if strip is not None else False)
-    return [(what, guide.word(what), guide.sentence(kind, what, how, place), guide.way(how)) for what, how, place, _a in table if place_of(pane, what) is not None]
+    return [(what, guide.title(what, getattr(getattr(pane, "model", None), "view", "histogram") if kind == "chart" else "histogram"), guide.sentence(kind, what, how, place), guide.way(how)) for what, how, place, _a in table if place_of(pane, what) is not None]
 
 
 def place_of(pane, what):

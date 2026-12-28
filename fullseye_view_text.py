@@ -5285,7 +5285,7 @@ def table_pane(QtWidgets, QtGui, QtCore):
                 return "\n".join(r for r in reasons if r)
             exact, shown = self.table.exact(row, column), self.table.shown(row, column)
             unit = self.table.columns[column]["unit"]
-            lines = [exact + (" " + unit if unit and exact and self.table.is_number(row, column) else "")] if exact != shown or len(exact) > 30 else []
+            lines = [exact + (" " + unit if unit and exact and self.table.is_number(row, column) else "")] if exact != shown else []
             return "\n".join(filter(None, lines + [self.reason(row, column)]))
 
         def reason(self, row, column):

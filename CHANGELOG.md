@@ -77,6 +77,15 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   person ticks their box, which every opening clears; the picture itself never does. Opening the dialog sends and
   copies nothing, and the text that is shown is the text that is handed over.
 - **Shift or Ctrl held down over a picture says what a drag does now**, with the shape of the mouse and a short word.
+
+### Fixed: the new tools of the windows, after an audit
+
+- "Copy as picture" of a table of features no longer has the button that is only there under the mouse. "Mark an area" and "Draw a profile line" are put down by another action or another
+  picture. The line that a window says by itself stays away after its cross and after three times also where nothing can be written, and two processes count together; work with keys brings
+  it too. The list "What you can do" has the actions of the window itself (rename, arrange, close) and those one level deeper (3-D views), leaves out what cannot be done now, names what a drag
+  does in this kind of chart, and gives what does not fit as a tooltip. The line of a small window keeps its end in the picture when the window changes its size, and a picture that comes
+  again under another title keeps its small windows as the person has left them. A composed tooltip has ten lines at most. A cell of a table that is seen whole has no tooltip that repeats it.
+
 ### Fixed: a viewer that nobody could close
 
 - **Without a screen a pinned window kept its process running for ever** after the program that had opened it was gone: there is nobody who could close it. It now ends an hour after its

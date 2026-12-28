@@ -955,7 +955,7 @@ class Insets:
             count = max(len(stay), min(count - 1, sum(k < count for k in places)))
         for k, i in enumerate(order):
             if k < count and k in places:
-                self.all[i] = dict(self.all[i], spot=self.spot(view, sizes[i], places[k]), listed=False, tip=None)
+                self.all[i] = dict(self.all[i], spot=self.spot(view, sizes[i], places[k]), listed=False)         # the line keeps its end in the picture
             else:
                 self.all[i] = dict(self.all[i], listed=True)
         self.list_at = places.get(count) if count < len(order) else None
@@ -969,6 +969,8 @@ class Insets:
         if self.small_picture is None:
             return None
         pixels = self.small_picture()
+        if pixels is None:
+            return None
         key = hash(pixels.tobytes())
         if self._seen_busy[0] != key:
             self._seen_busy = key, busy(pixels)
