@@ -17,6 +17,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `find_ncc_model` uses the first maximum for a single result. Single-thread CPU time fell from 63 to 35 ms at 640×480 and from 1,172 to 688 ms at 2448×2048 on seeded float64 scenes with a planted template.
 - `lines_gauss` gathers ridge-band contours within their component boxes. Single-thread CPU time fell from 406 to 297 ms at 640×480 and from 6,734 to 4,391 ms at 2448×2048 on seeded scratch scenes.
 - Variation-model diagnostics reuse temporary buffers and keep the existing warning and scale checks. At 2448×2048, single-thread CPU time fell from 234 to 203 ms for `compare_variation_model`, 203 to 188 ms for `compare_ext_variation_model`, 297 to 219 ms for `create_variation_model`, and 766 to 641 ms for `varmodel_score` on seeded float64 data.
+- `find_ncc_model` keeps raster-ordered ties while sorting only the sparse set of eligible scores. When requesting up to six matches, single-thread CPU time fell from 63 to 55 ms at 640×480 and from 1,422 to 797 ms at 2448×2048 on seeded textured images. On a large half-flat scene it fell from 23,859 to 1,141 ms by skipping recomputation of exactly constant windows.
 
 ## 1.3.10
 
