@@ -398,3 +398,21 @@ def test_14_an_integer_photo_opened_flat_is_read_directly(kind, word):
     assert 0 <= cup["image"].min() and cup["image"].max() <= 1
     with pytest.raises(ValueError, match="white is 1.0"):
         lf.cylinder_flatten(photo, K, A, d, R, fill=float(white), **kw)
+
+
+def test_6_seen_steeply_the_front_beyond_the_contact_lines_counts_too():
+    """70 degrees from above the front between the edges' ends lies well beyond ``s_range_mm``: its scatter is covered."""
+    K, R, t = cam(2200, 900, 900), 30.0, math.radians(68)
+    A, d, n, r = frame((0, 0, 250.0), (0.0, math.cos(t), -math.sin(t)))
+    ed = tangent(A, d, R, K, np.linspace(-15, 15, 14))
+    P = [0.5 * (a + b) for a, b in zip(*ed)]
+    ray = np.array([[(c - 450) / 2200, (v - 450) / 2200, 1.0] for v, c in (P[0], P[-1])])
+    rng, s, given = np.random.default_rng(2), [], []
+    for _ in range(150):
+        can = lf.cylinder_from_edges([e + rng.normal(0, 0.2, e.shape) for e in ed], K, R)
+        X, a, m, q = frame(can["axis_point_mm"], can["axis_dir_mm"])
+        u, w, o = ray @ m, ray @ q, X @ m
+        tt = (u * o - np.sign(u * o) * np.sqrt((u * o) ** 2 - (u * u + w * w) * (o * o - R * R))) / (u * u + w * w)
+        s.append(float(np.ptp((tt[:, None] * ray) @ a)))
+        given.append(can["position_sd_mm"])
+    assert np.std(s) / 2 < 1.1 * math.sqrt(np.mean(np.square(given)))

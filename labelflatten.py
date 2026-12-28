@@ -419,7 +419,14 @@ def _flat_test_rays(Q, X, d, R):
     S_, F = S_.ravel()[:, None], F.ravel()[:, None]
     P = X + S_ * d_ + R * (np.cos(F) * e1 + np.sin(F) * e2)
     P = P[P[:, 2] > 0]
-    return P / np.linalg.norm(P, axis=1, keepdims=True)
+    out = list(P / np.linalg.norm(P, axis=1, keepdims=True))
+    # and from edge to edge: seen steeply, the front between their ends lies beyond the length where they touch
+    for g in (0.0, 0.5, 1.0):
+        a0, a1 = ((1 - g) * q[0] + g * q[-1] for q in Q)
+        for f in np.linspace(0.05, 0.95, 7):
+            r = (1 - f) * a0 + f * a1
+            out.append(r / np.linalg.norm(r))
+    return np.array(out)
 
 
 def _edge_lengths(Q, X, d, R, tau=0.0):
@@ -455,7 +462,7 @@ def cylinder_from_edges(edge_lines, K, radius_mm, *, dist=None, label_down=None)
     :func:`cylinder_flatten`.
 
     ``position_sd_mm``: how far the scatter of the edge points moves positions on the flat picture (one standard
-    deviation at the worst place within ``s_range_mm`` and 70 degrees of obliquity, a common shift taken out; from leaving one point out at a time, made larger when
+    deviation at the worst place within ``s_range_mm`` and 70 degrees of obliquity and between the ends of the edges, a common shift taken out; from leaving one point out at a time, made larger when
     neighbouring points err together); a note when it is above 0.5 % of the radius; ``None`` with fewer than 3 points.
     It does not know a wrong radius, ``K`` or ``dist``. ``focal_1pct_mm``: how far a focal length 1 % off would move
     positions; seen steeply from above that is about 0.8 % of the radius.
