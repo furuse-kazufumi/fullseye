@@ -191,22 +191,91 @@ def _rate(ms, t, r, c, scale):
     return vr, vc
 
 
+def _undo(ms, t, r, c, scale):
+    """The points of the frame at t = 0 that are seen at (r, c) at time t: the inverse of :func:`_disp`, exact.
+
+    At one time the motion is ``x = M p + q`` with M the identity plus (each rotation minus the identity)."""
+    a = np.ones(np.shape(t))
+    b = np.zeros(np.shape(t))
+    qr, qc = np.zeros(np.shape(t)), np.zeros(np.shape(t))
+    sr, sc = np.zeros(np.shape(t)), np.zeros(np.shape(t))
+    for m in ms:
+        if m["kind"] == "rotation":
+            co, si = np.cos(m["w"] * t) - 1.0, np.sin(m["w"] * t)
+            a, b = a + co, b + si
+            qr = qr - (co * m["c"][0] - si * m["c"][1])
+            qc = qc - (si * m["c"][0] + co * m["c"][1])
+        else:
+            dr, dc = _disp([m], t, 0.0, 0.0, 1.0)
+            sr, sc = sr + dr, sc + dc
+    y, x = r - qr - scale * sr, c - qc - scale * sc
+    det = a * a + b * b
+    det = np.where(det > 1e-12, det, np.nan)                               # rotations that cancel the picture
+    return (a * y + b * x) / det, (a * x - b * y) / det
+
+
+def _row_read(ms, pr, pc, ref, lt, H, scale):
+    """The row at which the points (pr, pc) are read: the root r of ``r = pr + D_row(t(r))``.
+
+    A translation is solved in closed form. Otherwise Newton steps kept inside a bracket: a point that is seen once
+    has its root between the first row and the last, and is always found. Rows that fold over have several roots or
+    none; there the steps are tried without a bracket and the caller checks what is left."""
+    if np.isscalar(scale) and all(m["kind"] == "translation" for m in ms):
+        v = scale * sum(m["v"][0] for m in ms)
+        k = 1.0 - v * lt
+        return (pr - v * ref * lt) / (k if abs(k) > 1e-12 else np.nan)
+
+    if np.isscalar(scale) and np.shape(pr)[0] > 64 and np.shape(pc)[-1] > 1:
+        # some rows at a time stay in the cache
+        return np.concatenate([_row_read(ms, pr[k:k + 64], pc, ref, lt, H, scale) for k in range(0, len(pr), 64)])
+
+    def miss(r):
+        return r - pr - _disp(ms, (r - ref) * lt, pr, pc, scale)[0]
+
+    shape = np.broadcast(pr, pc, scale).shape
+    lo, hi = np.zeros(shape), np.full(shape, H - 1.0)
+    held = (miss(np.zeros((1, 1))) <= 1e-9) & (miss(np.full((1, 1), H - 1.0)) >= -1e-9)
+    held = np.broadcast_to(held, shape)
+    r = np.clip(np.broadcast_to(pr, shape), 0.0, H - 1.0)
+    for _ in range(_MAX_PASSES):
+        g = miss(r)
+        slope = 1.0 - _rate(ms, (r - ref) * lt, pr, pc, scale)[0] * lt
+        lo, hi = np.where(g <= 0, np.maximum(lo, r), lo), np.where(g >= 0, np.minimum(hi, r), hi)
+        with np.errstate(divide="ignore", invalid="ignore"):
+            new = np.where(np.abs(slope) > 0.05, r - g / slope, r - g)
+        out = held & ~((new >= lo) & (new <= hi))
+        new = np.where(out, 0.5 * (lo + hi), new)
+        new = np.clip(new, -4.0 * H, 5.0 * H)
+        step = float(np.max(np.abs(new - r)))
+        r = new
+        if step < 1e-9:
+            break
+    return r
+
+
 def _sample(img, r, c):
-    """Bilinear sample at (r, c); NaN outside [0, H-1] x [0, W-1]."""
+    """Bilinear sample at (r, c); NaN outside [0, H-1] x [0, W-1] (to a billionth of a pixel: rounding does not lose
+    the border). A NaN pixel counts only where it has a share in the value."""
     H, W = img.shape[:2]
-    inside = (r >= 0) & (r <= H - 1) & (c >= 0) & (c <= W - 1)
-    rr = np.clip(r, 0, H - 1)
-    cc = np.clip(c, 0, W - 1)
+    e = 1e-9
+    inside = (r >= -e) & (r <= H - 1 + e) & (c >= -e) & (c <= W - 1 + e)
+    rr = np.clip(np.where(inside, r, 0.0), 0, H - 1)
+    cc = np.clip(np.where(inside, c, 0.0), 0, W - 1)
     r0 = np.minimum(np.floor(rr).astype(np.int64), H - 2)
     c0 = np.minimum(np.floor(cc).astype(np.int64), W - 2)
     fr, fc = rr - r0, cc - c0
-    if img.ndim == 3:
-        fr, fc, inside_ = fr[..., None], fc[..., None], inside[..., None]
+
+    def mix(v):
+        a, b = (fr[..., None], fc[..., None]) if v.ndim == 3 else (fr, fc)
+        return (v[r0, c0] * (1 - a) * (1 - b) + v[r0 + 1, c0] * a * (1 - b) + v[r0, c0 + 1] * (1 - a) * b
+                + v[r0 + 1, c0 + 1] * a * b)
+
+    lost = np.isnan(img)
+    if lost.any():
+        v = np.where(mix(lost.astype(np.float64)) > 1e-6, np.nan, mix(np.where(lost, 0.0, img)))
     else:
-        inside_ = inside
-    v = (img[r0, c0] * (1 - fr) * (1 - fc) + img[r0 + 1, c0] * fr * (1 - fc) + img[r0, c0 + 1] * (1 - fr) * fc
-         + img[r0 + 1, c0 + 1] * fr * fc)
-    return np.where(inside_, v, np.nan), inside
+        v = mix(img)
+    return np.where(inside[..., None] if img.ndim == 3 else inside, v, np.nan), inside
 
 
 def _signed_line_time(line_time_s, read_from, op):
@@ -278,16 +347,14 @@ def rs_distort(image, motion, line_time_s, *, reference_row=None, depth=None, de
     rr, cc = np.ogrid[0:H, 0:W]
     rr, cc = rr.astype(np.float64), cc.astype(np.float64)
     t = (rr - ref) * lt
+    if np.isscalar(scale):
+        pr, pc = _undo(ms, t, rr, cc, scale)                               # the time of a row is known: exact
+        return _sample(x, *np.broadcast_arrays(pr, pc))[0]
     pr, pc = rr, cc
     for _ in range(_MAX_PASSES):
-        sc = scale if np.isscalar(scale) else _sample(scale, pr, pc)[0]
-        sc = np.where(np.isfinite(sc), sc, 1.0) if not np.isscalar(sc) else sc
-        # without rotation the displacement depends on the row alone: one column of it does for the whole picture
-        dr, dc = _disp(ms, t, pr, 0.0 if _by_row(ms, scale) else pc, sc)
-        step = float(np.max(np.abs(rr - dr - pr)))
+        sc = _sample(scale, *np.broadcast_arrays(pr, pc))[0]
+        dr, dc = _disp(ms, t, pr, pc, np.where(np.isfinite(sc), sc, 1.0))
         pr, pc = rr - dr, cc - dc
-        if step < 1e-9 and np.isscalar(scale) and _by_row(ms, scale):
-            break
     out, _ = _sample(x, pr, pc)
     return out
 
@@ -332,25 +399,27 @@ def rs_correct(image, motion, line_time_s, *, reference_row=None, depth=None, de
     pr, pc = pr.astype(np.float64), pc.astype(np.float64)
     if by_row:
         pc = np.zeros((1, 1))                          # one column does for the whole picture
-    r = np.broadcast_to(pr, (H, 1 if by_row else W))
     sc = scale
-    for _ in range(_MAX_PASSES):
-        t = (r - ref) * lt
-        dr, dc = _disp(ms, t, pr, pc, sc)
-        r_new = pr + dr
-        step = float(np.max(np.abs(r_new - r)))
-        if not np.isscalar(scale):
-            s_now = _sample(scale, r_new, pc + dc)[0]
+    if np.isscalar(scale):
+        r = _row_read(ms, pr, pc, ref, lt, H, scale)
+    else:
+        r = np.broadcast_to(pr, (H, W))
+        for _ in range(_MAX_PASSES):
+            t = (r - ref) * lt
+            dr, dc = _disp(ms, t, pr, pc, sc)
+            slope = 1.0 - _rate(ms, t, pr, pc, sc)[0] * lt
+            r_new = r + (pr + dr - r) / np.where(np.abs(slope) > 0.05, slope, 1.0)
+            s_now = _sample(scale, pr + dr, pc + dc)[0]
             s_now = np.where(np.isfinite(s_now), s_now, sc)
-            step = max(step, float(np.max(np.abs(s_now - sc))))            # the depth looked up must settle too
-            sc = s_now
-        r = r_new
-        if step < 1e-9:
-            break
+            # the depth looked up must settle too
+            step = max(float(np.max(np.abs(r_new - r))), float(np.max(np.abs(s_now - sc))))
+            r, sc = r_new, s_now
+            if step < 1e-9:
+                break
     t = (r - ref) * lt
     dr, dc = _disp(ms, t, pr, pc, sc)
     resid = np.abs(pr + dr - r)
-    # rows fold where a point's row moves about one row per row time: d(row)/d(row read) = 1 - d(dr)/dt * lt
+    # rows fold where a point keeps up with the reading, moving down about one row per row time: d(row)/d(row read) = 1 - d(dr)/dt * lt
     fold = 1.0 - _rate(ms, t, pr, pc, sc)[0] * lt
     per_motion, per_time, from_sd = _error_parts(ms, t, pr, pc, sc)
     per_motion, per_time, from_sd = (np.broadcast_to(v, (H, W)) for v in (per_motion, per_time, from_sd))
@@ -360,7 +429,7 @@ def rs_correct(image, motion, line_time_s, *, reference_row=None, depth=None, de
     out, seen = _sample(x, pr + dr, pc + dc)
     seen = seen & np.isfinite(out if out.ndim == 2 else out.sum(2))        # NaN in the picture: not read there
     flags = np.zeros((H, W), np.uint8)
-    bad = ~seen | (resid > 0.05) | (fold < 0.2)
+    bad = ~seen | ~(resid <= 0.05) | (fold < 0.2)
     still = np.zeros((H, W), bool)
     if moving is not None:
         # a pixel belongs to the part when what it would be read from does; else the still background shows there,

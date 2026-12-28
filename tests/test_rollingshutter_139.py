@@ -1,0 +1,61 @@
+"""rollingshutter: what an independent review found on 2026-12-28 (15 items). Truths come from this file's own geometry."""
+import numpy as np
+import pytest
+
+import rollingshutter as R
+
+
+def _source(r, c, t, *, v=(0.0, 0.0), turn=0.0, centre=(0.0, 0.0)):
+    """Where the point seen at (r, c) at time t is at t = 0: the turn as a complex number, up = +i."""
+    z = (c - v[1] * t - centre[1]) - 1j * (r - v[0] * t - centre[0])
+    z = z * np.exp(-1j * np.radians(turn) * t)
+    return centre[0] - z.imag, centre[1] + z.real
+
+
+def _T(vr, vc):
+    return {"kind": "translation", "velocity_px_s": (vr, vc)}
+
+
+@pytest.mark.parametrize("turn, v", [(10000.0, (0.0, 0.0)), (-7300.0, (0.0, 0.0)), (4100.0, (900.0, -2500.0))])
+def test_a_fast_turn_reads_the_right_pixels(turn, v):
+    H, W, lt = 129, 161, 1e-4
+    r, c = np.mgrid[0:H, 0:W].astype(float)
+    er, ec = _source(r, c, r * lt, turn=turn, v=v, centre=(64, 80))
+    motion = [{"kind": "rotation", "omega_deg_s": turn}, _T(*v)]
+    got = R.rs_distort(np.stack([r, c], 2), motion, lt, reference_row=0)
+    ok = (er >= 0) & (er <= H - 1) & (ec >= 0) & (ec <= W - 1)
+    assert np.array_equal(np.isfinite(got[..., 0]), ok)
+    assert np.abs(got[..., 0] - er)[ok].max() < 1e-9 and np.abs(got[..., 1] - ec)[ok].max() < 1e-9
+
+
+@pytest.mark.parametrize("turn", [300.0, 3000.0])
+def test_a_turn_is_undone_to_rounding(turn):
+    # the picture as read holds each pixel's own source, so the corrected one must hold its own coordinates
+    H, W, lt = 129, 161, 1e-4
+    r, c = np.mgrid[0:H, 0:W].astype(float)
+    out = R.rs_correct(np.stack([r, c], 2), {"kind": "rotation", "omega_deg_s": turn}, lt, reference_row=0)
+    ok = out["flags"] == 0
+    y, x = _source(out["image"][..., 0], out["image"][..., 1], out["image"][..., 0] * lt, turn=turn, centre=(64, 80))
+    assert ok.mean() > 0.5 and max(np.abs(y - r)[ok].max(), np.abs(x - c)[ok].max()) < 1e-6
+
+
+@pytest.mark.parametrize("beta", [-0.9, -1.05, -2.3, 0.4])
+def test_a_fast_motion_against_the_reading_keeps_its_pixels(beta):
+    # row read = (row - beta ref) / (1 - beta): strictly rising, so every pixel inside the frame was seen
+    H, W, lt, ref = 101, 40, 1e-4, 50.0
+    r, c = np.mgrid[0:H, 0:W].astype(float)
+    out = R.rs_correct(np.stack([r - beta * (r - ref), c], 2), _T(beta / lt, 0.0), lt)
+    at = (r - beta * ref) / (1 - beta)
+    ok = (at >= 0) & (at <= H - 1)
+    assert np.array_equal(out["flags"] == 0, ok)
+    assert np.abs(out["image"][..., 0] - r)[ok].max() < 1e-9
+
+
+def test_a_missing_pixel_does_not_spread():
+    a = np.arange(17.0 * 19).reshape(17, 19)
+    a[8, 9] = np.nan
+    for shift, lost in ((0.0, [[8, 9]]), (0.5, [[8, 8], [8, 9]])):
+        # half a pixel per row time from the reference row 7: at row 8 both neighbours have a share
+        out = R.rs_correct(a, _T(0.0, shift / 1e-4), 1e-4, reference_row=7)
+        assert np.argwhere(np.isnan(out["image"][:, 4:-6])).tolist() == [[r, c - 4] for r, c in lost]
+    assert np.argwhere(np.isnan(R.rs_distort(a, _T(0.0, 0.0), 1e-4))).tolist() == [[8, 9]]
