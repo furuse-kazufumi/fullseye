@@ -49,8 +49,11 @@ points were valid with errors of up to 1.43 px (σ_line 2, sigma 3, true row 2.2
 first fix that looked at the estimated normal still let a 45° line through with 0.88 px (the
 border had turned its normal from 0.71 to 0.43). A horizontal line therefore loses its first and
 last ``3·sigma`` columns too; render or crop a margin when every column is needed.
-列ピークが下限に届かない暗帯を微分核がまたぐときも無効。
+列ピークが下限に届かない暗帯を微分核がまたぐときも無効。明るい列と隣の暗い列が
+同じ上下端に正のピークを持つときは、光条が抜けた先の外側の暗列を暗帯とみなさない。
 Centres whose derivative kernel overlaps a below-threshold column are invalid.
+If the bright stripe ends next to a dim column with a positive peak on the
+same top or bottom row, the outer dark columns beyond that exit are allowed.
 
 ## ファミリ共通の入力契約(fail-closed)
 

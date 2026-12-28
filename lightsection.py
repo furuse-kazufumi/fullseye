@@ -452,8 +452,11 @@ def laser_line_center_steger(image, sigma=1.5, min_peak_rel=0.1, max_iter=3):
     first fix that looked at the estimated normal still let a 45° line through with 0.88 px (the
     border had turned its normal from 0.71 to 0.43). A horizontal line therefore loses its first and
     last ``3·sigma`` columns too; render or crop a margin when every column is needed.
-    列ピークが下限に届かない暗帯を微分核がまたぐときも無効。
+    列ピークが下限に届かない暗帯を微分核がまたぐときも無効。明るい列と隣の暗い列が
+    同じ上下端に正のピークを持つときは、光条が抜けた先の外側の暗列を暗帯とみなさない。
     Centres whose derivative kernel overlaps a below-threshold column are invalid.
+    If the bright stripe ends next to a dim column with a positive peak on the
+    same top or bottom row, the outer dark columns beyond that exit are allowed.
     """
     op = "laser_line_center_steger"
     img = _image(image, op)
@@ -472,16 +475,26 @@ def laser_line_center_steger(image, sigma=1.5, min_peak_rel=0.1, max_iter=3):
     rxy = ndimage.gaussian_filter(img, s, order=(1, 1), mode="nearest")
     cols = np.arange(nx)
     r = np.argmax(g, axis=0)
-    peak = img[np.argmax(img, axis=0), cols]
+    peak = img.max(axis=0)
     valid = peak > mp * gmax
     supported = valid.copy()
-    dark = cols[~valid]
+    missing = ~valid
+    if missing.any() and valid.any():
+        # 上下端から抜ける光条の裾は暗帯と区別する。
+        # Distinguish the tail of a stripe exiting a row boundary from missing support.
+        first, last = np.flatnonzero(valid)[[0, -1]]
+        border_peak = img[[0, -1]] == peak
+        for end, next_col, tail in ((first, first - 1, slice(first)), (last, last + 1, slice(last + 1, nx))):
+            if (0 <= next_col < nx and peak[next_col] > 0
+                    and (border_peak[:, end] & border_peak[:, next_col]).any()):
+                missing[tail] = False
+    dark = cols[missing]
     if dark.size:
         # 微分核が暗帯にかからない列を選ぶ。 / Mark columns with complete derivative support.
         radius = int(4 * s + 0.5)
         bounds = np.r_[-np.inf, dark, np.inf]
         right = np.searchsorted(bounds, cols)
-        supported = np.minimum(cols - bounds[right - 1], bounds[right] - cols) > radius
+        supported &= np.minimum(cols - bounds[right - 1], bounds[right] - cols) > radius
     best_supported = supported.copy()
     c = cols.copy()
     best = np.full(nx, np.inf)                       # これまでで最小の |t n|∞(負の固有値のときだけ)
@@ -514,8 +527,7 @@ def laser_line_center_steger(image, sigma=1.5, min_peak_rel=0.1, max_iter=3):
         px[newly] = c[newly] + dx[newly]
         lam_out[newly] = lam[newly]
         nxo[newly], nyo[newly] = vx[newly], vy[newly]
-        if dark.size:
-            best_supported[newly] = supported[c[newly]]
+        best_supported[newly] = supported[c[newly]]
         done = best <= 0.5
         if done.all():
             break
