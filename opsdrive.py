@@ -113,6 +113,7 @@ import ozakimm
 import swarmflow
 import liquidvessel
 import scalartransport
+import ductflow
 import shallowwater
 import pxrd
 import doseunif
@@ -182,7 +183,7 @@ _MOD = {"opsdrive": _sys.modules[__name__], "drivecourse": drivecourse, "drivewo
         "rsssafety": rsssafety, "driveterrain": driveterrain,
         "ballistics": ballistics, "balltrack": balltrack, "ballworld": ballworld, "racket": racket,
         "roadjp": roadjp,
-        "armkin": armkin, "armpath": armpath, "armreach": armreach, "armcell": armcell, "armplan": armplan, "armmoveit": armmoveit, "strokefont": strokefont, "shallowwater": shallowwater, "kendama": kendama, "liquidvessel": liquidvessel, "scalartransport": scalartransport, "kendamaworld": kendamaworld, "gsplatnp": gsplatnp, "gsviewer": gsviewer, "motionio": motionio, "drivehumanoid": drivehumanoid, "agvfleet": agvfleet, "carlabridge": carlabridge, "drivetown": drivetown, "drivejapan": drivejapan, "driveplateau": driveplateau, "drivecommonroad": drivecommonroad, "drivelong": drivelong, "driveenv": driveenv, "driveinf": driveinf, "drivetraffic": drivetraffic, "drivedecide": drivedecide, "drivelateral": drivelateral, "drivecrossing": drivecrossing, "drivepass": drivepass, "pegsim": pegsim, "tacsim": tacsim, "tacslip": tacslip, "tactorque": tactorque, "puck": puck, "pegfail": pegfail, "granular": granular, "tacscalib": tacscalib, "pegtactile": pegtactile, "cutting": cutting, "diabolo": diabolo, "tacdome": tacdome, "pegsym": pegsym, "polish": polish, "scoop": scoop, "grind": grind, "pharmaparticle": pharmaparticle, "ozakimm": ozakimm, "swarmflow": swarmflow, "pxrd": pxrd, "doseunif": doseunif, "cuttouch": cuttouch, "roverslip": roverslip, "polygrav": polygrav, "braidpath": braidpath, "terrain": terrain, "locomotion": locomotion, "laneops": laneops}
+        "armkin": armkin, "armpath": armpath, "armreach": armreach, "armcell": armcell, "armplan": armplan, "armmoveit": armmoveit, "strokefont": strokefont, "shallowwater": shallowwater, "ductflow": ductflow, "kendama": kendama, "liquidvessel": liquidvessel, "scalartransport": scalartransport, "kendamaworld": kendamaworld, "gsplatnp": gsplatnp, "gsviewer": gsviewer, "motionio": motionio, "drivehumanoid": drivehumanoid, "agvfleet": agvfleet, "carlabridge": carlabridge, "drivetown": drivetown, "drivejapan": drivejapan, "driveplateau": driveplateau, "drivecommonroad": drivecommonroad, "drivelong": drivelong, "driveenv": driveenv, "driveinf": driveinf, "drivetraffic": drivetraffic, "drivedecide": drivedecide, "drivelateral": drivelateral, "drivecrossing": drivecrossing, "drivepass": drivepass, "pegsim": pegsim, "tacsim": tacsim, "tacslip": tacslip, "tactorque": tactorque, "puck": puck, "pegfail": pegfail, "granular": granular, "tacscalib": tacscalib, "pegtactile": pegtactile, "cutting": cutting, "diabolo": diabolo, "tacdome": tacdome, "pegsym": pegsym, "polish": polish, "scoop": scoop, "grind": grind, "pharmaparticle": pharmaparticle, "ozakimm": ozakimm, "swarmflow": swarmflow, "pxrd": pxrd, "doseunif": doseunif, "cuttouch": cuttouch, "roverslip": roverslip, "polygrav": polygrav, "braidpath": braidpath, "terrain": terrain, "locomotion": locomotion, "laneops": laneops}
 
 # カテゴリ → [(op 名, module, [入力種別], 出力種別)]
 _CATALOG = {
@@ -1181,6 +1182,10 @@ _CATALOG = {
     "shallow_water": [
         ("shallow_water_2d", "shallowwater", ["image2d", "scalar", "scalar"], "table"),
         ("thacker_bowl", "shallowwater", ["any", "scalar", "scalar", "scalar", "scalar", "scalar"], "table"),
+    ],
+    # 管・溝を流れる液体と気体(ductflow、2026-12-28): 断面の絵か輪郭からの層流。絵は mask、輪郭だけなら section なしで呼ぶ
+    "duct_flow": [
+        ("duct_flow", "ductflow", ["mask", "scalar"], "table"),
     ],
     # 器の中の液体(liquidvessel、2026-12-27): 底の穴から抜ける・傾けて注ぐ・揺れの周期(閉形式)と、液面の時系列からの周期の読み
     "liquid_vessel": [

@@ -337,6 +337,10 @@ EXAMPLES = [
      "name": "缶のラベルを写真から平らに開いて、文字・QR・傷・1 周のつながりを調べる(新規 cylinder_from_edges・cylinder_flatten・cylinder_stitch)",
      "summary": "左右の縁を measure_pos で自動で見つけ、缶の軸を求めてラベルを 1 画素 0.1 mm の平らな絵にする。写真のままでは読めない QR と"
                 "文字が読め、置き方の違う良品との比べで 0.3 mm の傷だけが残る。5 枚を 1 周につなぎ、角度の記録が 2 度違う 1 枚を見つける。写真は合成。"},
+    {"id": "unfold_inspect", "task": "metrology", "data": "synthetic",
+     "name": "曲がった部品を平らな絵に広げて傷を調べ、3-D の場所へ戻す(新規 mesh_unfold・mesh_cut_open)",
+     "summary": "丸い蓋のメッシュを広げて写真 2 枚の色を載せ、2-D の処理で傷と染みを見つける。平らな絵のままでは長さと面積がずれ、伸びを除くと"
+                "真値と合い、部品の上の場所は 0.3 mm 以内。筒は切り開いてから広げ、型紙の寸法が扇形の式と合う。形と写真は合成。"},
     {"id": "cad_stress_photo", "task": "metrology", "data": "synthetic",
      "name": "部品の形から計算した応力を、写真 2 枚の測定と比べる(新規 cad_solve_stress・cad_compare_photo)",
      "summary": "穴のあるアルミの板を引いた時の応力を形から計算し、同じ写真の測定に通して比べる。固定が正しい計算は雑音の線を超えず、"

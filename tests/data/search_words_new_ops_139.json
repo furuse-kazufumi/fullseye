@@ -462,6 +462,174 @@
    ],
    "lang": "en",
    "q": "bring the outline of good parts to corresponding points"
+  },
+  {
+   "ops": [
+    "mesh_unfold"
+   ],
+   "lang": "en",
+   "q": "unfold a curved surface mesh flat"
+  },
+  {
+   "ops": [
+    "mesh_unfold"
+   ],
+   "lang": "ja",
+   "q": "曲がった面のメッシュを平らに広げたい"
+  },
+  {
+   "ops": [
+    "mesh_unfold"
+   ],
+   "lang": "zh",
+   "q": "把曲面网格展平"
+  },
+  {
+   "ops": [
+    "mesh_unfold"
+   ],
+   "lang": "tw",
+   "q": "把曲面網格展平"
+  },
+  {
+   "ops": [
+    "mesh_unfold"
+   ],
+   "lang": "ko",
+   "q": "곡면 메시를 평평하게 펼치기"
+  },
+  {
+   "ops": [
+    "mesh_unfold"
+   ],
+   "lang": "de",
+   "q": "das Netz einer gekrümmten Fläche abwickeln"
+  },
+  {
+   "ops": [
+    "mesh_cut_open"
+   ],
+   "lang": "en",
+   "q": "cut a tube mesh open"
+  },
+  {
+   "ops": [
+    "mesh_cut_open"
+   ],
+   "lang": "ja",
+   "q": "筒のメッシュを切り開く"
+  },
+  {
+   "ops": [
+    "mesh_cut_open"
+   ],
+   "lang": "zh",
+   "q": "把圆筒网格剪开"
+  },
+  {
+   "ops": [
+    "mesh_cut_open"
+   ],
+   "lang": "tw",
+   "q": "把圓筒網格剪開"
+  },
+  {
+   "ops": [
+    "mesh_cut_open"
+   ],
+   "lang": "ko",
+   "q": "통 모양 메시를 잘라 열기"
+  },
+  {
+   "ops": [
+    "mesh_cut_open"
+   ],
+   "lang": "de",
+   "q": "ein Rohr als Mesh aufschneiden"
+  },
+  {
+   "ops": [
+    "mesh_unfold_length"
+   ],
+   "lang": "en",
+   "q": "length of a scratch on an unfolded curved surface"
+  },
+  {
+   "ops": [
+    "mesh_unfold_length"
+   ],
+   "lang": "ja",
+   "q": "曲面を平らに展開して傷の長さを測る"
+  },
+  {
+   "ops": [
+    "mesh_unfold_length"
+   ],
+   "lang": "zh",
+   "q": "曲面展平后测量划痕长度"
+  },
+  {
+   "ops": [
+    "mesh_unfold_length"
+   ],
+   "lang": "tw",
+   "q": "曲面展平後測量刮痕長度"
+  },
+  {
+   "ops": [
+    "mesh_unfold_length"
+   ],
+   "lang": "ko",
+   "q": "곡면을 펼쳐 긁힘 길이 재기"
+  },
+  {
+   "ops": [
+    "mesh_unfold_length"
+   ],
+   "lang": "de",
+   "q": "Länge eines Kratzers nach dem Abwickeln der gekrümmten Fläche"
+  },
+  {
+   "ops": [
+    "duct_flow"
+   ],
+   "lang": "en",
+   "q": "flow rate through a duct from a picture of its cross-section"
+  },
+  {
+   "ops": [
+    "duct_flow"
+   ],
+   "lang": "ja",
+   "q": "流路の断面の写真から流量を求める"
+  },
+  {
+   "ops": [
+    "duct_flow"
+   ],
+   "lang": "zh",
+   "q": "由管道截面照片求流量"
+  },
+  {
+   "ops": [
+    "duct_flow"
+   ],
+   "lang": "tw",
+   "q": "由管道截面照片求流量"
+  },
+  {
+   "ops": [
+    "duct_flow"
+   ],
+   "lang": "ko",
+   "q": "관 단면 사진으로 유량 구하기"
+  },
+  {
+   "ops": [
+    "duct_flow"
+   ],
+   "lang": "de",
+   "q": "Durchfluss durch einen Kanal aus dem Bild des Querschnitts"
   }
  ]
 }

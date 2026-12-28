@@ -29,6 +29,9 @@ _OP_FIND_129_TOP3.update({
     # 1.3.9: cone_flatten は名前に flatten を持つ。edges を名に持つ op が 2 本増え、同じ点の縁の op が前に来た。先頭は同じ
     "xsp_detrend_flatten": ["xsp_detrend_flatten", "background_flatten", "cone_flatten"],
     "edges_image": ["edges_image", "canny", "cv_canny"],
+    # 1.3.9: mesh_cut_open (a tube cut open, to be laid flat) has the word "open" in its name / 名前に open を持つ新しい op
+    "reg_open": ["reg_open", "cv_open", "mesh_cut_open"],
+    "cv_open": ["cv_open", "mesh_cut_open", "fast_open_ops"],
     # 1.3.8: new operators for soft bodies and for the path of an arm have the word itself in their names
     # 1.3.8: 柔らかい物と腕の経路の新しい op が、同じ語を名前に持つので隣に来た
     "xmh_soft": ["xmh_soft", "soft_box_mesh", "soft_equilibrium"],
