@@ -5,6 +5,17 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## Unreleased
+
+### MCP: video files
+
+- A video file that an AI opens with `fullseye_show` must begin like a file that holds the pictures itself: MP4, MOV, AVI, MKV, WebM, MPEG, WMV, FLV,
+  Ogg or Motion JPEG. A file that only lists other files (playlists and similar) is refused, whatever its ending. FFmpeg opened the files named in some
+  of these lists without the check of the open folders. A video whose beginning is damaged, or a transport stream cut in the middle of a packet, is
+  refused there, too. `fullseye.show` and the command line open all of them as before.
+- Inside of the MCP server, folders, patterns and saved sequences of pictures are read only through that check, and the protection holds when several
+  servers in one process start and end in any order.
+
 ## 1.3.10 — 2026-12-29
 
 ### Changed defaults: edges at the end of the window and at the border (`apply_metrology_model`)

@@ -8,14 +8,16 @@ kind and lives in ``fullseye_view_service``.
 import contextlib
 import contextvars
 import difflib
+import threading
 from typing import NamedTuple
 
 
 # -- files that a value names --------------------------------------------------------- #
 #: ``f(name, endings) -> path`` that says whether a file may be read, or ``None`` when there is nobody to ask (:func:`_checked_files`).
 _CHECK = contextvars.ContextVar("fullseye_view_check", default=None)
-#: True in the process of the MCP server: without a check no file is read by its name there / MCP サーバーの中か。検査が無ければ名前では読まない。
-_SERVING = False
+#: How many MCP servers run in this process: above 0 no file is read by its name without a check / 動いているサーバーの数。検査が無ければ名前では読まない。
+_SERVING = 0
+_COUNTING = threading.Lock()
 
 
 @contextlib.contextmanager
@@ -33,17 +35,21 @@ def _checked_files(check):
 
 @contextlib.contextmanager
 def _serving():
-    """The block is the MCP server: a reader that runs without a check, in another thread too, refuses / 検査なしで動いた読み手は断る。"""
+    """The block is the MCP server: a reader that runs without a check, in another thread too, refuses / 検査なしで動いた読み手は断る。
+
+    Counted, so that blocks may overlap and end in any order / 数えるので、重なって始まり、どの順で終わってもよい。"""
     global _SERVING
-    before, _SERVING = _SERVING, True
+    with _COUNTING:
+        _SERVING += 1
     try:
         yield
     finally:
-        _SERVING = before
+        with _COUNTING:
+            _SERVING -= 1
 
 
 def _guarded():
-    return _SERVING or _CHECK.get() is not None
+    return _SERVING > 0 or _CHECK.get() is not None
 
 
 def _name_to_read(name, endings=("",)):
