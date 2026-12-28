@@ -83,7 +83,7 @@ To keep a surface, save its arrays.
 
 ### Changed defaults: measuring edges, contours, fits and partial matching
 
-- Partial NCC rechecks faint windows using locally centered samples. Scores and locations can change in `ncc_map_partial`, `ncc_locate_ex`, and `shape_locate_fine`.
+- Partial NCC rechecks faint windows in local intensity coordinates and uses directly measured scores for close contenders. Scores and locations can change in `ncc_map_partial`, `ncc_locate_ex`, and `shape_locate_fine`.
 - XLD length and shape measurements handle integer coordinates. Polygon area and centroid calculations use a local origin when input coordinates would lose precision.
 - `measure_pos`, `measure_pairs`, and `fuzzy_measure_pairing` measure the full contrast of gradient peaks with a plateau, including unsmoothed step edges with `sigma=0`.
 - Planar distances, angles, projections and intersections use signed coordinate differences, including for unsigned and narrow NumPy scalars.
