@@ -1,26 +1,28 @@
-"""Unfold a curved surface mesh flat (as-rigid-as-possible), with maps of how much each part was stretched, and the
-mapping both ways between the flat picture and the 3-D surface: for can labels, weld lines, sheet-metal blanks.
+# Copyright (c) 2026 Kazufumi Furuse. Licensed under the Apache License, Version 2.0 (see LICENSE).
+"""Unfold a curved surface mesh flat, with maps of the stretch and the way back: inspect a curved part as a flat picture,
+or get the cutting pattern of sheet metal, cloth and labels.
 
-``mesh_unfold(vertices, faces, *, iters=60)``: the mesh must be one piece with one boundary (a disk: a tube or a
-closed surface has to be cut first). Each triangle is laid flat as nearly as possible with its own shape and size
-(as-rigid-as-possible: a rotation per triangle, then one linear solve for all vertices, repeated), starting from a
-fold-free layout (the boundary on a circle, the rest by averaging its neighbours). A surface that unrolls (a
-cylinder, a cone, a bent sheet) comes out with every length kept; one that does not (a sphere, a dent) is stretched
-somewhere, and the result says where and how much.
+The usual order::
 
-Returns ``uv`` (V, 2) in the mesh's units, turned so that the flat's longest direction lies along x and its
-lowest corner is at (0, 0) (a turn and a shift, never a mirror: the flat is seen from the side the faces' normals
-point to), and per face: ``area_ratio`` (flat over 3-D), ``stretch_max`` and
-``stretch_min`` (the largest and smallest change of length in any direction, 1 = none), ``angle_distortion``
-(``stretch_max / stretch_min``, 1 = angles kept), ``flipped`` (the triangle turned over in the flat: a fold), with
-summaries and notes.
+    V, F = fullseye.ledger.weld_vertices(V, F)            # an STL has every corner several times
+    V, F = mesh_cut_open(V, F)                            # only for a tube: a can, a pipe, a sleeve
+    flat = mesh_unfold(V, F, up=(0, 0, 1))                # flat["uv"], where it is stretched, flat["notes"]
+    pic = mesh_unfold_raster(flat, 0.1, values=height)    # a flat picture, seen from the side the normals point to
+    # ... any 2-D inspection on pic["image"] gives pixels (row, col) ...
+    mesh_unfold_to_3d(flat, pixels, grid=pic)             # where they are on the part
+    pic["px_area_mm2"][mask].sum()                        # the area on the part, the stretch taken out
+    mesh_unfold_length(flat, path, grid=pic)              # the length on the part, the stretch taken out
 
-``mesh_unfold_to_3d(result, uv_points)`` and ``mesh_unfold_to_flat(result, points)`` map points both ways (by the
-triangle they fall in, with barycentric weights); ``mesh_unfold_raster(result, mm_per_px)`` gives, for each pixel of
-a flat picture, the 3-D point and face it shows (``-1`` outside the unfolded shape).
+``mesh_unfold`` keeps every triangle as nearly rigid as it can (Liu et al. 2008, as-rigid-as-possible: a rotation per
+triangle, then one linear solve for all vertices, repeated), starting from the least-squares conformal flat (Levy et al.
+2002), which is already exact for a surface that unrolls: a cylinder, a cone, a bent sheet. Any other surface (a sphere,
+a dent, a pressed corner) is stretched somewhere; the result says where and how much.
 
-Solved with numpy only (conjugate gradients on the mesh's cotangent Laplacian), for meshes up to some 10^5
-vertices.
+What opens flat: one piece with one outer edge. Holes are left open. A tube has two rims and no outer edge; it is
+told from a plate with a hole by how much the boundary turns along itself (a hole in a flat sheet turns by -360 degrees,
+the rim of a tube by 0) and has to be cut first (``mesh_cut_open``).
+
+Lengths are in the unit of the vertices (the names say mm).
 """
 from __future__ import annotations
 
@@ -28,434 +30,851 @@ import math
 
 import numpy as np
 
+from lazy_optional import lazy_attribute
+from lazy_scipy import sparse
 
+cKDTree = lazy_attribute("scipy.spatial", "cKDTree")
+splu = lazy_attribute("scipy.sparse.linalg", "splu")
+connected_components = lazy_attribute("scipy.sparse.csgraph", "connected_components")
+dijkstra = lazy_attribute("scipy.sparse.csgraph", "dijkstra")
+
+__all__ = ["mesh_cut_open", "mesh_unfold", "mesh_unfold_length", "mesh_unfold_raster", "mesh_unfold_to_3d", "mesh_unfold_to_flat"]
+
+_HOLE_TURN = -1.5 * math.pi      # a boundary that turns by less than this goes round a hole, not round a tube
+_LITTLE = 1e-4                    # folds in less than this part of the area (single thin triangles) do not make the flat unusable
+_MAX_PX = 16_000_000
+
+
+# ---------------------------------------------------------------- the mesh
 def _mesh(vertices, faces, op):
-    V = np.asarray(vertices, dtype=np.float64)
+    V = np.asarray(vertices)
+    if V.dtype.kind not in "fiu" or V.ndim != 2 or V.shape[1] != 3 or len(V) < 3 or not np.all(np.isfinite(V)):
+        raise ValueError("%s: vertices must be finite numbers (n, 3) (got shape %s)" % (op, V.shape))
     F = np.asarray(faces)
-    if V.ndim != 2 or V.shape[1] != 3 or len(V) < 3 or not np.all(np.isfinite(V)):
-        raise ValueError("%s: vertices must be finite (n, 3) (got shape %s)" % (op, V.shape))
-    if F.ndim != 2 or F.shape[1] != 3 or len(F) < 1 or not np.issubdtype(F.dtype, np.integer) or \
-            F.min() < 0 or F.max() >= len(V):
-        raise ValueError("%s: faces must be (m, 3) vertex indices into vertices" % op)
-    F = F.astype(np.int64)
-    a = np.linalg.norm(np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]), axis=1)
-    if np.any(a <= 1e-14 * max(np.ptp(V, axis=0).max(), 1.0) ** 2):
-        raise ValueError("%s: the mesh has faces of no area" % op)
-    used = np.zeros(len(V), bool)
-    used[F.ravel()] = True
-    if not used.all():
-        raise ValueError("%s: %d vertices belong to no face" % (op, int((~used).sum())))
+    if F.ndim != 2 or F.shape[1] != 3 or len(F) < 1 or F.dtype.kind not in "iu" or F.min() < 0 or F.max() >= len(V):
+        raise ValueError("%s: faces must be (m, 3) whole numbers, each a row of vertices" % op)
+    V, F = V.astype(np.float64), F.astype(np.int64)
+    P = V[F]
+    e = np.linalg.norm(P - np.roll(P, 1, axis=1), axis=2).max(1)
+    a = np.linalg.norm(np.cross(P[:, 1] - P[:, 0], P[:, 2] - P[:, 0]), axis=1)
+    bad = int(np.count_nonzero(a <= 1e-9 * e * e))
+    if bad:
+        raise ValueError("%s: %d of %d faces have no area (a corner twice, or three corners in a line); weld_vertices removes the "
+                         "ones with a corner twice, mesh_isotropic_remesh makes even triangles" % (op, bad, len(F)))
     return V, F
 
 
-def _edges(F):
-    """Each undirected edge with the faces on it -> (edges (E, 2), count per edge)."""
-    e = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]])
-    e.sort(axis=1)
-    u, inv, cnt = np.unique(e, axis=0, return_inverse=True, return_counts=True)
-    return u, cnt
+def _edge_pairs(F, n):
+    """The edges -> (key per half-edge sorted, order, number of faces per half-edge); half-edge h is face h % m, corner h // m."""
+    a, b = F.T.ravel(), np.roll(F, -1, axis=1).T.ravel()
+    key = np.minimum(a, b) * n + np.maximum(a, b)
+    order = np.argsort(key, kind="stable")
+    return a, b, key[order], order
 
 
-def _boundary_loops(F):
-    """Ordered boundary loops, from the directed edges that have no twin."""
-    he = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]])
-    s = set(map(tuple, he.tolist()))
-    nxt = {}
-    for a, b in he.tolist():
-        if (b, a) not in s:
-            if a in nxt:
-                raise ValueError("a vertex where the boundary touches itself")
-            nxt[a] = b
+def _surface(V, F, op):
+    """Check that the mesh is one evenly wound sheet -> dict with the boundary loops and the pairs of faces at each edge."""
+    m, n = len(F), len(V)
+    a, b, key, order = _edge_pairs(F, n)
+    _, start, count = np.unique(key, return_index=True, return_counts=True)
+    if count.max() > 2:
+        raise ValueError("%s: %d edges are shared by more than two faces, so this is not one sheet (a wall with two sides? keep one "
+                         "side)" % (op, int((count > 2).sum())))
+    two = start[count == 2]
+    h, g = order[two], order[two + 1]
+    if np.any(a[h] == a[g]):
+        raise ValueError("%s: %d edges have faces wound in opposite ways; pass orient_consistent(vertices, faces)[0] as the faces"
+                         % (op, int((a[h] == a[g]).sum())))
+    k, lab = connected_components(sparse.coo_matrix((np.ones(len(h)), (h % m, g % m)), (m, m)), directed=False)
+    if k > 1:
+        size = np.sort(np.bincount(lab))[::-1]
+        hint = "weld_vertices joins corners that lie on each other" if size[0] <= 2 else "components gives the pieces one by one"
+        raise ValueError("%s: the mesh is %d separate pieces (the largest has %d of %d faces); %s" % (op, k, size[0], m, hint))
+    rim = order[start[count == 1]]
+    nxt = dict(zip(a[rim].tolist(), b[rim].tolist()))
+    if len(nxt) < len(rim):
+        raise ValueError("%s: the boundary touches itself at %d vertices; remove the faces that hang on by one corner"
+                         % (op, len(rim) - len(nxt)))
     loops = []
-    seen = set()
-    for start in list(nxt):
-        if start in seen:
-            continue
-        loop = [start]
-        seen.add(start)
-        v = nxt[start]
-        while v != start:
-            if v in seen or v not in nxt:
-                raise ValueError("a boundary that does not close")
+    while nxt:
+        v = first = next(iter(nxt))
+        loop = []
+        while v in nxt:
             loop.append(v)
-            seen.add(v)
-            v = nxt[v]
+            v = nxt.pop(v)
+        if v != first:
+            raise ValueError("%s: a boundary does not close" % op)
         loops.append(np.array(loop))
-    return loops
+    used = np.bincount(F.ravel(), minlength=n) > 0
+    handles = (2 - len(loops) - (int(used.sum()) - len(start) + m)) // 2
+    P = V[F]
+    ang = np.empty((m, 3))
+    for c in range(3):
+        u, w = P[:, (c + 1) % 3] - P[:, c], P[:, (c + 2) % 3] - P[:, c]
+        ang[:, c] = np.arctan2(np.linalg.norm(np.cross(u, w), axis=1), np.sum(u * w, 1))
+    around = np.bincount(F.ravel(), ang.ravel(), n)
+    turn = np.array([float(np.sum(math.pi - around[p])) for p in loops])
+    length = np.array([float(np.linalg.norm(V[p] - V[np.roll(p, -1)], axis=1).sum()) for p in loops])
+    # the outer edge or the rims of a tube, against holes
+    outer = np.flatnonzero(turn > _HOLE_TURN)
+    if len(outer) == 0 and len(loops):
+        outer = np.array([int(np.argmax(length))])
+    return {"loops": loops, "length": length, "turn": turn, "outer": outer, "handles": handles, "used": used, "a": a, "b": b, "h": h, "g": g}
 
 
-def _local_frames(V, F):
-    """Each triangle in its own 2-D frame: x (m, 3, 2) with the first vertex at 0."""
-    p0, p1, p2 = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]
-    e1 = p1 - p0
-    l1 = np.linalg.norm(e1, axis=1)
-    ax = e1 / l1[:, None]
-    n = np.cross(e1, p2 - p0)
-    ay = np.cross(n / np.linalg.norm(n, axis=1, keepdims=True), ax)
-    x = np.zeros((len(F), 3, 2))
-    x[:, 1, 0] = l1
-    x[:, 2, 0] = np.sum((p2 - p0) * ax, axis=1)
-    x[:, 2, 1] = np.sum((p2 - p0) * ay, axis=1)
-    return x
+def _refuse_closed(s, op):
+    if not s["loops"]:
+        raise ValueError("%s: the mesh is closed, it has no edge to open it at; take the side you want with mesh_cut_by_plane, or drop "
+                         "faces" % op)
+    if s["handles"] > 0:
+        raise ValueError("%s: the mesh has %d handles (like the grip of a mug); cut out the part to unfold" % (op, s["handles"]))
 
 
-def _cot(x):
-    """Cotangent of the angle at each corner (m, 3) of flat triangles x (m, 3, 2)."""
-    c = np.empty(x.shape[:2])
-    for k in range(3):
-        a = x[:, (k + 1) % 3] - x[:, k]
-        b = x[:, (k + 2) % 3] - x[:, k]
-        c[:, k] = np.sum(a * b, axis=1) / np.abs(a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0])
-    return c
+def mesh_cut_open(vertices, faces, *, near=None, holes=False):
+    """Cut a tube open along its edges, from rim to rim, so that it can be unfolded -> (vertices, faces).
+
+    For a can, a pipe, a sleeve, a cone without its tip. The cut runs along the shortest way over the mesh's edges, or through the
+    vertex next to ``near`` (x, y, z): put it where nothing is to be inspected. The vertices on the cut are doubled: the rows of
+    ``vertices`` stay where they were and the doubles are added at the end, so values per vertex are carried over by
+    ``values[index]`` with the index of the nearest old vertex, and the faces keep their order.
+
+    A branched pipe is cut once per extra rim. Holes are not cut to, unless ``holes=True``: for a wide cone with its tip missing, where the
+    middle hole keeps the surface from opening. A mesh that already opens flat comes back unchanged. A closed
+    mesh is refused: it has no rim to start at.
+    """
+    op = "mesh_cut_open"
+    V, F = _mesh(vertices, faces, op)
+    if near is not None:
+        near = np.asarray(near, dtype=np.float64)
+        if near.shape != (3,) or not np.all(np.isfinite(near)):
+            raise ValueError("%s: near must be one point (x, y, z)" % op)
+    while True:
+        s = _surface(V, F, op)
+        _refuse_closed(s, op)
+        rims = s["loops"] if holes else [s["loops"][i] for i in s["outer"]]
+        if len(rims) < 2:
+            return V, F
+        n = len(V)
+        e = np.unique(np.sort(np.c_[s["a"], s["b"]], axis=1), axis=0)
+        on_edge = np.zeros(n, bool)
+        on_edge[np.concatenate(s["loops"])] = True
+        ends = np.zeros(n, bool)
+        ends[np.concatenate(rims)] = True
+        blocked = on_edge & ~ends                                   # never through the edge of a hole
+        e = e[~blocked[e].any(1) & ~(on_edge[e].all(1))]
+        w = np.linalg.norm(V[e[:, 0]] - V[e[:, 1]], axis=1)
+        graph = sparse.coo_matrix((w, (e[:, 0], e[:, 1])), (n, n)).tocsr()
+        inner = graph.copy()                                        # a rim may only be the end of the way
+        other = np.zeros(n, bool)
+        other[np.concatenate(rims[1:])] = True
+
+        def way(source, goal):
+            keep = ~ends
+            keep[source] = True
+            keep[goal] = True
+            d = sparse.diags(keep.astype(np.float64))
+            dist, back, _ = dijkstra(d @ inner @ d, directed=False, indices=source, return_predecessors=True, min_only=True)
+            v = int(goal[np.argmin(dist[goal])])
+            if not np.isfinite(dist[v]):
+                raise ValueError("%s: no way along the edges from rim to rim that keeps clear of the holes; use a finer mesh" % op)
+            path = [v]
+            while back[path[-1]] >= 0:
+                path.append(int(back[path[-1]]))
+            return path[::-1]
+
+        if near is None:
+            path = way(rims[0], np.flatnonzero(other))
+        else:
+            free = np.flatnonzero(s["used"] & ~on_edge)
+            if len(free) == 0:
+                raise ValueError("%s: every vertex lies on an edge of the mesh; leave near out or use a finer mesh" % op)
+            p = int(free[np.argmin(np.linalg.norm(V[free] - near, axis=1))])
+            path = way(rims[0], np.array([p]))[:-1] + way(np.array([p]), np.flatnonzero(other))
+            seen = {}                                               # drop a detour that comes back to the same vertex
+            out = []
+            for v in path:
+                if v in seen:
+                    out = out[:seen[v]]
+                seen = {u: i for i, u in enumerate(out)}
+                seen[v] = len(out)
+                out.append(v)
+            path = out
+        V, F = _split(V, F, s, np.array(path))
 
 
-class _Laplace:
-    """Matrix-free cotangent Laplacian with one vertex pinned."""
-
-    def __init__(self, F, cot, nv, pin):
-        # edge (i, j) opposite corner k gets cot[k] / 2
-        rows, cols, w = [], [], []
-        for k in range(3):
-            i, j = F[:, (k + 1) % 3], F[:, (k + 2) % 3]
-            rows += [i, j]
-            cols += [j, i]
-            w += [0.5 * cot[:, k], 0.5 * cot[:, k]]
-        self.r = np.concatenate(rows)
-        self.c = np.concatenate(cols)
-        self.w = np.concatenate(w)
-        self.d = np.zeros(nv)
-        np.add.at(self.d, self.r, self.w)
-        self.nv = nv
-        self.pin = pin
-
-    def mul(self, x):
-        y = self.d[:, None] * x
-        for k in range(x.shape[1]):
-            y[:, k] -= np.bincount(self.r, weights=self.w * x[self.c, k], minlength=self.nv)
-        y[self.pin] = x[self.pin]
-        return y
-
-    def solve(self, b, x0, tol=1e-10, maxit=2000):
-        b = b.copy()
-        b[self.pin] = x0[self.pin]
-        x = x0.copy()
-        r = b - self.mul(x)
-        dinv = 1.0 / np.where(self.d > 0, self.d, 1.0)
-        dinv[self.pin] = 1.0
-        z = dinv[:, None] * r
-        p = z.copy()
-        rz = np.sum(r * z, axis=0)
-        bn = np.linalg.norm(b, axis=0) + 1e-300
-        for _ in range(maxit):
-            Ap = self.mul(p)
-            alpha = rz / np.maximum(np.sum(p * Ap, axis=0), 1e-300)
-            x += alpha * p
-            r -= alpha * Ap
-            if np.all(np.linalg.norm(r, axis=0) < tol * bn):
-                break
-            z = dinv[:, None] * r
-            rz_new = np.sum(r * z, axis=0)
-            p = z + (rz_new / np.maximum(rz, 1e-300)) * p
-            rz = rz_new
-        return x
+def _split(V, F, s, path):
+    """Double the vertices along the path: corners stay together when they meet across an edge that is not cut."""
+    m, n = len(F), len(V)
+    cut = np.sort(np.c_[path[:-1], path[1:]], axis=1) @ (n, 1)
+    h, g, a, b = s["h"], s["g"], s["a"], s["b"]
+    keep = ~np.isin(np.minimum(a[h], b[h]) * n + np.maximum(a[h], b[h]), cut)
+    h, g = h[keep], g[keep]
+    end = lambda x: (x // m + 1) % 3 * m + x % m                    # noqa: E731  the corner at the end of a half-edge
+    i, j = np.r_[h, end(h)], np.r_[end(g), g]
+    _, lab = connected_components(sparse.coo_matrix((np.ones(len(i)), (i, j)), (3 * m, 3 * m)), directed=False)
+    vert = F.T.ravel()
+    first = np.unique(lab, return_index=True)[1]                    # one corner per new vertex
+    old = vert[first]
+    order = np.argsort(old, kind="stable")
+    double = np.r_[False, old[order][1:] == old[order][:-1]]
+    new = np.empty(len(first), np.int64)
+    new[order[~double]] = old[order[~double]]
+    new[order[double]] = n + np.arange(int(double.sum()))
+    return np.r_[V, V[old[order[double]]]], new[lab].reshape(3, m).T
 
 
-def _tutte(V, F, loop):
-    """A fold-free start: the boundary on a circle by arc length, the inside by averaging neighbours."""
-    nv = len(V)
-    seg = np.linalg.norm(V[np.roll(loop, -1)] - V[loop], axis=1)
-    L = float(seg.sum())
-    ang = 2 * math.pi * np.concatenate([[0.0], np.cumsum(seg)[:-1]]) / L
-    rad = L / (2 * math.pi)
-    uv = np.zeros((nv, 2))
-    uv[loop] = rad * np.column_stack([np.cos(ang), np.sin(ang)])
-    fixed = np.zeros(nv, bool)
-    fixed[loop] = True
-    e, _ = _edges(F)
-    r_ = np.concatenate([e[:, 0], e[:, 1]])
-    c_ = np.concatenate([e[:, 1], e[:, 0]])
-    deg = np.bincount(r_, minlength=nv).astype(float)
-    free = ~fixed
+# ---------------------------------------------------------------- flattening
+def _local(V, F):
+    """Each triangle laid in its own plane, as complex numbers (m, 3), the first corner at 0."""
+    e, f = V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]
+    l = np.linalg.norm(e, axis=1)
+    return np.c_[np.zeros(len(F)), l, (np.sum(e * f, 1) + 1j * np.linalg.norm(np.cross(e, f), axis=1)) / l]
 
-    def mul(z):                                   # (D - A) z on the free vertices, the fixed ones held at 0
-        y = deg[:, None] * z
-        for k in range(2):
-            y[:, k] -= np.bincount(r_, weights=z[c_, k], minlength=nv)
-        y[fixed] = 0.0
-        return y
 
-    b = -mul(np.where(fixed[:, None], uv, 0.0))   # moves the fixed boundary to the right-hand side
-    b[fixed] = 0.0
-    z = np.zeros((nv, 2))
-    r = b - mul(z)
-    p = r.copy()
-    rr = np.sum(r * r, axis=0)
-    bn = np.linalg.norm(b, axis=0) + 1e-300
-    for _ in range(5000):
-        Ap = mul(p)
-        al = rr / np.maximum(np.sum(p * Ap, axis=0), 1e-300)
-        z += al * p
-        r -= al * Ap
-        rn = np.sum(r * r, axis=0)
-        if np.all(np.sqrt(rn) < 1e-12 * bn):
+def _opposite(x):
+    """Edge vectors opposite each corner, and the cotangent at each corner."""
+    d = np.stack([x[:, (k + 1) % 3] - x[:, (k + 2) % 3] for k in range(3)], 1)
+    cot = np.stack([(np.conj(-d[:, (k + 1) % 3]) * d[:, (k + 2) % 3]) for k in range(3)], 1)
+    return d, cot.real / np.abs(cot.imag)
+
+
+def _factor(A):
+    return splu(A.tocsc(), permc_spec="MMD_AT_PLUS_A", diag_pivot_thresh=0.0, options={"SymmetricMode": True})
+
+
+def _laplace(F, w, n):
+    i, j = np.roll(F, -1, axis=1).ravel(), np.roll(F, -2, axis=1).ravel()
+    w = w.ravel()
+    A = sparse.coo_matrix((np.r_[-w, -w], (np.r_[i, j], np.r_[j, i])), (n, n)).tocsr()
+    return A - sparse.diags(np.asarray(A.sum(1)).ravel())
+
+
+def _conformal(F, cot, loop, V):
+    """Least-squares conformal flat with two vertices of the outer edge held (exact when the surface unrolls)."""
+    n = len(V)
+    L = _laplace(F, 0.5 * cot, n)
+    # twice the signed area as a form in (x, y): sum of x_i y_j - x_j y_i over the outer and inner edges, which cancel inside
+    i, j = F.ravel(), np.roll(F, -1, axis=1).ravel()
+    S = sparse.coo_matrix((np.r_[np.full(len(i), 0.5), np.full(len(i), -0.5)], (np.r_[i, j], np.r_[j, i])), (n, n)).tocsr()
+    S.eliminate_zeros()
+    A = sparse.bmat([[L, -S], [S, L]]).tocsr()
+    p = int(loop[0])
+    q = int(loop[np.argmax(np.linalg.norm(V[loop] - V[p], axis=1))])
+    if q == p:
+        q = int(loop[len(loop) // 2])
+    held = np.array([p, q, n + p, n + q])
+    x = np.zeros(2 * n)
+    x[q] = np.linalg.norm(V[q] - V[p])
+    free = np.ones(2 * n, bool)
+    free[held] = False
+    x[free] = _factor(A[free][:, free]).solve(-(A[free][:, held] @ x[held]))
+    return x[:n] + 1j * x[n:]
+
+
+def _circle(F, loops, outer, V):
+    """A start without folds: the outer edge on a circle, every other vertex the mean of its neighbours (Tutte), holes filled."""
+    n = len(V)
+    extra = [i for i in range(len(loops)) if i != outer]
+    G = [F] + [np.c_[np.roll(loops[i], -1), loops[i], np.full(len(loops[i]), n + k)] for k, i in enumerate(extra)]
+    G = np.concatenate(G)
+    N = n + len(extra)
+    loop = loops[outer]
+    s = np.r_[0, np.cumsum(np.linalg.norm(V[np.roll(loop, -1)] - V[loop], axis=1))]
+    z = np.zeros(N, complex)
+    z[loop] = s[-1] / (2 * math.pi) * np.exp(2j * math.pi * s[:-1] / s[-1])
+    A = _laplace(G, np.ones(G.shape), N)
+    free = np.ones(N, bool)
+    free[loop] = False
+    if free.any():
+        lu = _factor(A[free][:, free])
+        rhs = -(A[free][:, loop] @ z[loop])
+        z[free] = lu.solve(rhs.real) + 1j * lu.solve(rhs.imag)
+    return z[:n]
+
+
+def _rigid(F, d, cot, lu, z, iters, tol, size):
+    """As-rigid-as-possible rounds from z, with Anderson mixing of the last steps -> (z, rounds, last change, energy)."""
+    n = len(z)
+    i, j = np.roll(F, -1, axis=1).ravel(), np.roll(F, -2, axis=1).ravel()
+    w = 0.5 * cot
+
+    def turn(z):
+        u = z[np.roll(F, -1, axis=1)] - z[np.roll(F, -2, axis=1)]
+        r = np.sum(w * np.conj(d) * u, axis=1)
+        r = r / np.where(np.abs(r) > 0, np.abs(r), 1.0)
+        return r, float(np.sum(w * np.abs(u - r[:, None] * d) ** 2))
+
+    def step(r):
+        t = (w * d * r[:, None]).ravel()
+        b = np.bincount(i, t.real, n) - np.bincount(j, t.real, n) + 1j * (np.bincount(i, t.imag, n) - np.bincount(j, t.imag, n))
+        out = np.zeros(n, complex)
+        out[1:] = lu.solve(b.real[1:]) + 1j * lu.solve(b.imag[1:])
+        return out
+
+    z = z - z[0]
+    r, energy = turn(z)
+    old_g, old_f, change, used = [], [], np.inf, 0
+    for used in range(1, iters + 1):
+        g = step(r)
+        f = g - z
+        change = float(np.abs(f).max()) / size
+        old_g, old_f = (old_g + [g])[-6:], (old_f + [f])[-6:]
+        z, (r, now) = g, turn(g)
+        if change < tol:
             break
-        p = r + (rn / np.maximum(rr, 1e-300)) * p
-        rr = rn
-    uv = np.where(free[:, None], z, uv)
-    return uv
+        if len(old_f) > 1:                                           # mix; keep it only when it is better than the plain step
+            D = np.stack([p - f for p in old_f[:-1]], 1)
+            c = np.linalg.lstsq(np.r_[D.real, D.imag], -np.r_[f.real, f.imag], rcond=1e-10)[0]
+            mixed = g + np.stack([p - g for p in old_g[:-1]], 1) @ c
+            rm, em = turn(mixed)
+            if em < now:
+                z, r, now = mixed, rm, em
+            else:
+                old_g, old_f = [g], [f]
+        energy = now
+    return z, used, change, energy
 
 
-def _jacobians(uv, F, x):
-    """2x2 map from each triangle's own frame to the flat."""
-    U = uv[F]
-    du = np.stack([U[:, 1] - U[:, 0], U[:, 2] - U[:, 0]], axis=2)          # (m, 2, 2) columns
-    dx = np.stack([x[:, 1] - x[:, 0], x[:, 2] - x[:, 0]], axis=2)
-    return du @ np.linalg.inv(dx)
+def _stretch(x, z, F):
+    """The map of each triangle as z -> p z + q conj(z) -> (largest, smallest stretch, turned over, p, q)."""
+    a, b = x[:, 1], x[:, 2]
+    u, v = z[F[:, 1]] - z[F[:, 0]], z[F[:, 2]] - z[F[:, 0]]
+    det = a * np.conj(b) - b * np.conj(a)
+    p, q = (u * np.conj(b) - v * np.conj(a)) / det, (a * v - b * u) / det
+    P, Q = np.abs(p), np.abs(q)
+    return P + Q, np.abs(P - Q), P < Q, p, q
 
 
-def mesh_unfold(vertices, faces, *, iters=60, tol=1e-7, noise_mm=None):
-    """Unfold a disk-like mesh flat, as rigid as possible -> dict (see the module).
+# ---------------------------------------------------------------- finding points in the flat
+class _Cells:
+    """Triangles of the flat sorted into square cells, to find the ones that hold a point."""
 
-    ``iters``: the most local/global rounds (stops earlier when the flat changes by less than ``tol`` times the
-    mesh's size). ``noise_mm``: the scatter of the vertices (per axis), when known: noise lengthens every path along
-    the edges by about ``2 noise^2 / edge^2`` (relative), and the result says by how much.
+    def __init__(self, uv, F):
+        self.T = uv[F]
+        lo, hi = self.T.min(1), self.T.max(1)
+        self.lo = lo.min(0)
+        ext = np.maximum(hi.max(0) - self.lo, 1e-300)
+        self.size = max(math.sqrt(ext[0] * ext[1] / len(F)) * 1.5, ext.max() / 4000)
+        a = np.floor((lo - self.lo) / self.size - 1e-9).astype(np.int64)
+        b = np.floor((hi - self.lo) / self.size + 1e-9).astype(np.int64)
+        self.n = b.max(0) + 1
+        a = np.maximum(a, 0)
+        tri, cell = _spread(a, b, self.n[0])
+        order = np.argsort(cell, kind="stable")
+        self.tri = tri[order]
+        self.start = np.searchsorted(cell[order], np.arange(self.n[0] * self.n[1] + 1))
+        A, B, C = self.T[:, 0], self.T[:, 1], self.T[:, 2]
+        self.A, self.e, self.f = A, B - A, C - A
+        self.det = self.e[:, 0] * self.f[:, 1] - self.e[:, 1] * self.f[:, 0]
 
-    The flat is the mesh's: where the mesh stands for a smooth surface, a path across bends of ``theta`` between
-    neighbouring faces is shorter than on the smooth surface by about ``theta^2 / 24``; ``summary`` gives the
-    largest such shortening (``chord_shortening_max``) and a note says so above 0.1 %. Returns ``uv``, ``faces``, ``vertices``, ``area_ratio``, ``stretch_max``, ``stretch_min``,
-    ``angle_distortion``, ``flipped``, ``summary`` (largest and area-weighted values, total area flat over 3-D),
-    ``iters_used``, ``notes`` and ``checked``.
+    def pairs(self, P):
+        """-> (point, triangle, weights) for every triangle that holds each point (edges included)."""
+        c = np.floor((P - self.lo) / self.size)
+        ok = np.all((c >= 0) & (c < self.n), axis=1) if len(P) else np.zeros(0, bool)
+        near = np.all(np.abs(P - np.clip(P, self.lo, self.lo + self.n * self.size)) <= 1e-9 * self.size, axis=1)
+        c = np.clip(np.where(np.isfinite(c), c, 0), 0, self.n - 1).astype(np.int64)
+        k = np.where(ok | near, c[:, 1] * self.n[0] + c[:, 0], -1)
+        count = np.where(k >= 0, self.start[k + 1] - self.start[k], 0)
+        out = []
+        for s, e in _parts(count, 4_000_000):
+            i = np.repeat(np.arange(s, e), count[s:e])
+            t = self.tri[np.repeat(self.start[k[s:e]], count[s:e]) + _ramp(count[s:e])]
+            d = P[i] - self.A[t]
+            with np.errstate(divide="ignore", invalid="ignore"):
+                b1 = (d[:, 0] * self.f[t, 1] - d[:, 1] * self.f[t, 0]) / self.det[t]
+                b2 = (self.e[t, 0] * d[:, 1] - self.e[t, 1] * d[:, 0]) / self.det[t]
+            w = np.c_[1 - b1 - b2, b1, b2]
+            ok = w.min(1) >= -1e-9
+            out.append((i[ok], t[ok], w[ok]))
+        if not out:
+            return np.zeros(0, np.int64), np.zeros(0, np.int64), np.zeros((0, 3))
+        return tuple(np.concatenate(x) for x in zip(*out))
+
+    def locate(self, P):
+        """-> (first triangle or -1, weights, held by the inside of more than one)."""
+        i, t, w = self.pairs(P)
+        tri, bary = np.full(len(P), -1, np.int64), np.full((len(P), 3), np.nan)
+        # the triangle that holds the point best, so that an edge does not depend on rounding
+        order = np.lexsort((t, -np.round(w.min(1), 9), i))
+        i, t, w = i[order], t[order], w[order]
+        first = np.r_[True, i[1:] != i[:-1]] if len(i) else np.zeros(0, bool)
+        tri[i[first]], bary[i[first]] = t[first], w[first]
+        return tri, bary, np.bincount(i[w.min(1) > 1e-6], minlength=len(P)) > 1
+
+
+def _ramp(count):
+    """0..count[0]-1, 0..count[1]-1, ..."""
+    total = int(count.sum())
+    return np.arange(total) - np.repeat(np.cumsum(count) - count, count)
+
+
+def _parts(count, most):
+    """Split 0..len(count) into runs whose counts add up to about ``most``."""
+    if len(count) == 0:
+        return []
+    c = np.cumsum(count)
+    cut = np.unique(np.r_[0, np.searchsorted(c, np.arange(most, c[-1], most)) + 1, len(count)])
+    return list(zip(cut[:-1].tolist(), cut[1:].tolist()))
+
+
+def _spread(a, b, nx):
+    """Every cell of each box a..b (inclusive) -> (box, cell number)."""
+    w = b - a + 1
+    k = w[:, 0] * w[:, 1]
+    i = np.repeat(np.arange(len(a)), k)
+    r = _ramp(k)
+    return i, (a[i, 1] + r // w[i, 0]) * nx + a[i, 0] + r % w[i, 0]
+
+
+def _overlap(uv, F, cells, loops):
+    """Faces of the flat that lie on another part of it."""
+    m = len(F)
+    hit = np.zeros(m, bool)
+    i, t, w = cells.pairs(uv[F].mean(1))                             # the middle of a face inside another one
+    k = (t != i) & (w.min(1) > 1e-6)
+    hit[i[k]] = hit[t[k]] = True
+    vert = np.unique(F)                                              # a vertex inside a face it does not belong to
+    i, t, w = cells.pairs(uv[vert])
+    k = (w.min(1) > 1e-6) & ~(F[t] == vert[i][:, None]).any(1)
+    hit[t[k]] = True
+    lies = np.zeros(len(uv), bool)
+    lies[vert[i[k]]] = True
+    hit |= lies[F].any(1)
+    p = np.concatenate(loops)                                        # two edges of the boundary that cross
+    q = np.concatenate([np.roll(x, -1) for x in loops])
+    A, B = uv[p], uv[q]
+    lo, hi = np.minimum(A, B), np.maximum(A, B)
+    side = lambda a, b, c: (b[..., 0] - a[..., 0]) * (c[..., 1] - a[..., 1]) - (b[..., 1] - a[..., 1]) * (c[..., 0] - a[..., 0])  # noqa: E731
+    cross = np.zeros(len(uv), bool)
+    for s in range(0, len(p), 512):
+        r, c = np.nonzero(np.all((lo[s:s + 512, None] < hi[None]) & (hi[s:s + 512, None] > lo[None]), axis=2))
+        r = r + s
+        k = (r < c) & (p[r] != q[c]) & (q[r] != p[c])
+        r, c = r[k], c[k]
+        k = (side(A[r], B[r], A[c]) * side(A[r], B[r], B[c]) < 0) & (side(A[c], B[c], A[r]) * side(A[c], B[c], B[r]) < 0)
+        cross[p[r[k]]] = cross[q[r[k]]] = cross[p[c[k]]] = cross[q[c[k]]] = True
+    return hit | (cross[F].sum(1) >= 2)
+
+
+# ---------------------------------------------------------------- what the mesh itself can not show
+def _bend_and_noise(V, F, s):
+    """-> (how far the surface turns across one triangle in rad, scatter of the vertices), both read off the mesh.
+
+    The bend: the curvature round each vertex from the folds at the edges, with their sign and added over two rings of
+    neighbours (Cohen-Steiner and Morvan 2003), which noise and thin triangles hardly change; times the width of each triangle in the
+    direction of the bend; the value that 99 % of the area stays below. The scatter: the part of each vertex's offset from the mean of
+    its neighbours that the neighbours do not share.
+    """
+    n, m = len(V), len(F)
+    N = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
+    area = 0.5 * np.linalg.norm(N, axis=1)
+    N /= 2 * area[:, None]
+    a, b, h, g = s["a"], s["b"], s["h"], s["g"]
+    if len(h) == 0:
+        return 0.0, 0.0
+    e = V[b[h]] - V[a[h]]
+    l = np.linalg.norm(e, axis=1)
+    e /= l[:, None]
+    fold = np.arctan2(np.sum(np.cross(N[h % m], N[g % m]) * e, 1), np.sum(N[h % m] * N[g % m], 1))
+    i, j = np.r_[a[h], b[h]], np.r_[b[h], a[h]]
+    A = sparse.coo_matrix((np.ones(len(i)), (i, j)), (n, n)).tocsr()
+    near = A + sparse.identity(n, format="csr")
+    r, c = np.triu_indices(3)
+    M = np.stack([np.bincount(i, np.tile(0.5 * fold * l * e[:, p] * e[:, q], 2), n) for p, q in zip(r, c)], 1)
+    share = np.maximum(near @ (near @ np.bincount(F.ravel(), np.repeat(area / 3, 3), n)), 1e-300)
+    M = (near @ (near @ M)) / share[:, None]
+    Mf = np.empty((m, 3, 3))
+    Mf[:, r, c] = Mf[:, c, r] = M[F].mean(1)
+    val, vec = np.linalg.eigh(Mf)
+    k = np.argmax(np.abs(val), 1)
+    along = np.cross(N, vec[np.arange(m), :, k])                     # across the bend, in the plane of the triangle
+    w = np.ptp(np.einsum("ijk,ik->ij", V[F], along), axis=1)
+    bend = np.abs(val[np.arange(m), k]) * w
+    order = np.argsort(bend)
+    bend = float(bend[order][min(np.searchsorted(np.cumsum(area[order]), 0.99 * area.sum()), m - 1)])
+    inside = s["used"].copy()
+    inside[np.concatenate(s["loops"])] = False
+    deg = np.maximum(np.asarray(A.sum(1)).ravel(), 1)
+    deep = inside & (np.asarray(A @ inside.astype(float)).ravel() == deg)       # all neighbours inside too
+    if deep.sum() < 20:
+        return bend, 0.0
+    vn = np.stack([np.bincount(F.ravel(), np.repeat(N[:, k], 3), n) for k in range(3)], 1)
+    vn /= np.maximum(np.linalg.norm(vn, axis=1, keepdims=True), 1e-300)
+    R = sparse.identity(n, format="csr") - sparse.diags(1 / deg) @ A
+    R = (R @ R)[deep]
+    rest = np.sum((R @ V) * vn[deep], 1) / np.sqrt(np.asarray(R.multiply(R).sum(1)).ravel())
+    return bend, 1.4826 * float(np.median(np.abs(rest - np.median(rest))))
+
+
+# ---------------------------------------------------------------- the operators
+def mesh_unfold(vertices, faces, *, up=None, noise_mm=None, iters=300, tol=1e-7) -> dict:
+    """Unfold a curved surface mesh flat with as little stretch as it can, and say where it is stretched -> dict.
+
+    ``up`` (x, y, z): the direction on the part that points up in the flat, for text and pictures; without it the longest side of the
+    flat lies along x. The flat is seen from the side the faces' normals point to and is never a mirror image.
+    ``noise_mm``: the scatter of the vertices per axis; without it, it is read off the mesh. ``iters``, ``tol``: the most rounds, and
+    the change per round (relative to the size of the mesh) at which they stop.
+
+    The mesh must be one piece with one outer edge; holes stay open. A tube is refused: pass it through ``mesh_cut_open`` first.
+
+    Returns ``uv`` (n, 2) in the unit of the vertices (NaN for a vertex without a face), ``vertices``, ``faces``, and per face
+    ``stretch_max``, ``stretch_min`` (the largest and smallest change of length in any direction, flat over real, 1 = none), ``area_ratio``
+    (flat over real), ``angle_distortion``, ``flipped`` (turned over), ``overlap`` (lies on another part of the flat). ``summary`` holds
+    the largest values, ``stretch_99`` (99 % of the area is changed in length by less than this part),
+    ``flipped_share``, ``overlap_share`` (parts of the area), ``holes``, ``noise_mm`` and
+    the two errors the flat of a mesh can not show: ``chord_shortening`` (where the surface turns by ``t`` across one
+    triangle, the mesh is ``t^2 / 24`` shorter than the smooth surface) and ``noise_lengthening`` (noise makes the surface longer by about
+    ``2 noise^2 / edge^2``). ``ok`` is False when more than 0.01 % of the area is folded or lies on another part, so that a pixel of the
+    flat stands for two places, or when the rounds did not settle. ``notes`` says all this in words.
+
+    A flat with stretch still measures right: ``mesh_unfold_raster`` gives the real area of each pixel, ``mesh_unfold_length`` the real
+    length of a path.
     """
     op = "mesh_unfold"
-    V, F = _mesh(vertices, faces, op)
-    try:
-        loops = _boundary_loops(F)
-    except ValueError as e:
-        raise ValueError("%s: %s; the mesh must be one piece with one boundary" % (op, e)) from None
-    e, cnt = _edges(F)
-    if np.any(cnt > 2):
-        raise ValueError("%s: an edge is shared by more than two faces (not a surface)" % op)
-    chi = len(V) - len(e) + len(F)
-    if len(loops) != 1 or chi != 1:
-        raise ValueError("%s: the mesh has %d boundaries (Euler characteristic %d); it must be a disk, one piece with "
-                         "one boundary: cut a tube along a line from one rim to the other, or a closed surface open"
-                         % (op, len(loops), chi))
-    x = _local_frames(V, F)
-    cot = _cot(x)
+    V0, F0 = _mesh(vertices, faces, op)
+    if isinstance(iters, bool) or not isinstance(iters, (int, np.integer)) or iters < 1:
+        raise ValueError("%s: iters must be a whole number of at least 1 (got %r)" % (op, iters))
+    if not (np.ndim(tol) == 0 and 0 < float(tol) < 1):
+        raise ValueError("%s: tol must be between 0 and 1 (got %r)" % (op, tol))
+    if noise_mm is not None and not (np.ndim(noise_mm) == 0 and np.isfinite(noise_mm) and noise_mm >= 0):
+        raise ValueError("%s: noise_mm must be a number of 0 or more (got %r)" % (op, noise_mm))
+    if up is not None:
+        up = np.asarray(up, dtype=np.float64)
+        if up.shape != (3,) or not np.all(np.isfinite(up)) or not np.any(up):
+            raise ValueError("%s: up must be a direction (x, y, z)" % op)
+    used, F = np.unique(F0, return_inverse=True)
+    F, V = F.reshape(F0.shape), V0[used]
+    s = _surface(V, F, op)
+    _refuse_closed(s, op)
+    if len(s["outer"]) > 1:
+        raise ValueError("%s: the mesh goes round like a tube (%d rims, %s long); cut it open first: "
+                         "vertices, faces = mesh_cut_open(vertices, faces)" % (op, len(s["outer"]), " and ".join("%.4g" % x for x in s["length"][s["outer"]])))
+    outer = int(s["outer"][0])
+    x = _local(V, F)
+    d, cot = _opposite(x)
     size = float(np.linalg.norm(np.ptp(V, axis=0)))
-    loop = loops[0]
-    uv = _tutte(V, F, loop)
-    pin = int(loop[0])
-    lap = _Laplace(F, cot, len(V), pin)
-    used = 0
-    for it in range(int(iters)):
-        used = it + 1
-        J = _jacobians(uv, F, x)
-        u_, _, vt = np.linalg.svd(J)
-        R = u_ @ vt
-        bad = np.linalg.det(R) < 0
-        if bad.any():
-            u_[bad, :, 1] *= -1
-            R[bad] = u_[bad] @ vt[bad]
-        # right-hand side: sum over the triangle's edges of cot/2 * R (x_i - x_j)
-        b = np.zeros((len(V), 2))
-        for k in range(3):
-            i, j = F[:, (k + 1) % 3], F[:, (k + 2) % 3]
-            dx = x[:, (k + 1) % 3] - x[:, (k + 2) % 3]
-            rhs = 0.5 * cot[:, k, None] * np.einsum("mab,mb->ma", R, dx)
-            for c_ in range(2):
-                b[:, c_] += np.bincount(i, weights=rhs[:, c_], minlength=len(V))
-                b[:, c_] -= np.bincount(j, weights=rhs[:, c_], minlength=len(V))
-        new = lap.solve(b, uv, tol=1e-8, maxit=400)      # warm start: each round moves the flat a little
-        change = float(np.max(np.linalg.norm(new - uv, axis=1)))
-        uv = new
-        if change < tol * size:
-            break
-    # lay the flat along its own axes (longest direction along x), corner at 0: a turn, never a mirror
-    c = uv.mean(0)
-    w_, vec = np.linalg.eigh(np.cov((uv - c).T))
-    ax = vec[:, ::-1]
-    if np.linalg.det(ax) < 0:
-        ax[:, 1] *= -1
-    uv = (uv - c) @ ax
+    if len(V) == 3:
+        z, rounds, change = np.empty(3, complex), 1, 0.0
+        z[F[0]] = x[0]
+    else:
+        lu = _factor(_laplace(F, 0.5 * cot, len(V))[1:, 1:])
+        best = None
+        for start in (lambda: _conformal(F, cot, s["loops"][outer], V), lambda: _circle(F, s["loops"], outer, V)):
+            try:
+                z0 = start()
+            except RuntimeError:                                     # a singular matrix from triangles near a line
+                continue
+            if not np.all(np.isfinite(z0)):
+                continue
+            got = _rigid(F, d, cot, lu, z0, int(iters), float(tol), size)
+            folds = int(_stretch(x, got[0], F)[2].sum())
+            if np.all(np.isfinite(got[0])) and (best is None or (folds, got[3]) < best[0]):
+                best = ((folds, got[3]), got)
+            if best and best[0][0] == 0:
+                break
+        if best is None:
+            raise ValueError("%s: the triangles are too thin to solve; make them even with mesh_isotropic_remesh" % op)
+        z, rounds, change, _ = best[1]
+    smax, smin, flipped, p, q = _stretch(x, z, F)
+    area = 0.5 * x[:, 1].real * x[:, 2].imag
+    share = area / area.sum()
+    # lay it down: up on the part, or the longest direction along x
+    if up is None:
+        c = z - z.mean()
+        turn = np.exp(-0.5j * np.angle(np.sum(c * c)))
+    else:
+        e = V[F[:, 1]] - V[F[:, 0]]
+        e /= np.linalg.norm(e, axis=1, keepdims=True)
+        N = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
+        N /= np.linalg.norm(N, axis=1, keepdims=True)
+        dirn = (e @ up + 1j * (np.cross(N, e) @ up)) / np.linalg.norm(up)
+        mean = np.sum(share * (p * dirn + q * np.conj(dirn)))
+        if abs(mean) < 0.05:
+            raise ValueError("%s: up points out of the surface or goes round it, so it has no one direction in the flat; pass another "
+                             "direction" % op)
+        turn = 1j * abs(mean) / mean
+    z = z * turn
+    uv = np.c_[z.real, z.imag]
     uv -= uv.min(0)
-    J = _jacobians(uv, F, x)
-    sv = np.linalg.svd(J, compute_uv=False)
-    smax, smin = sv[:, 0], sv[:, 1]
-    det = np.linalg.det(J)
-    flipped = det < 0
-    area3 = 0.5 * np.abs(x[:, 1, 0] * x[:, 2, 1] - x[:, 1, 1] * x[:, 2, 0])
-    ar = np.abs(det)
-    w = area3 / area3.sum()
+    cells = _Cells(uv, F)
+    over = _overlap(uv, F, cells, s["loops"])
+    change_len = np.maximum(smax - 1, 1 - smin)
+    order = np.argsort(change_len)
+    below = np.cumsum(share[order])
+    p99, p999 = (float(change_len[order][min(np.searchsorted(below, part), len(order) - 1)]) for part in (0.99, 0.999))
+    bend, sd = _bend_and_noise(V, F, s)
+    given = noise_mm is not None
+    sd = float(noise_mm) if given else sd
+    edge = float(np.median(np.abs(d)))
+    chord, longer = bend ** 2 / 24, 2 * sd ** 2 / edge ** 2
+    holes = [float(v) for i, v in enumerate(s["length"]) if i != outer]
+    worst = float(change_len.max())
+    summary = {"stretch_max": float(smax.max()), "stretch_min": float(smin.min()), "stretch_99": p99,
+               "area_ratio_min": float((smax * smin).min()), "area_ratio_max": float((smax * smin).max()),
+               "area_total_ratio": float(np.sum(share * smax * smin)), "flipped_share": float(share[flipped].sum()),
+               "overlap_share": float(share[over].sum()), "chord_shortening": chord, "noise_lengthening": longer, "noise_mm": sd,
+               "holes": holes, "outer_edge": float(s["length"][outer])}
+    tight = [i for i in range(len(s["loops"])) if i != outer and s["turn"][i] > -1.98 * math.pi]
+    settled = change < tol or change < 1e-5 and rounds == iters
     notes = []
     if flipped.any():
-        notes.append("%d triangles turned over in the flat: the surface folds there; the mapping is not one to one"
-                     % int(flipped.sum()))
-    worst = float(max(np.max(smax) - 1, 1 - np.min(smin)))
-    if worst > 0.01:
-        notes.append("the surface does not unroll: lengths change by up to %.1f %% (area-weighted %.2f %%), most "
-                     "where stretch_max and stretch_min are far from 1" % (100 * worst,
-                                                                       100 * float(np.sum(w * np.maximum(smax - 1, 1 - smin)))))
-    if used == int(iters):
-        notes.append("stopped after %d rounds before settling (change %.2g of the size): raise iters" % (used,
-                                                                                                    change / size))
-    # what the mesh itself can not show: a polygon is shorter than the smooth surface it stands for, and noise
-    # lengthens paths along the edges
-    n3 = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]])
-    n3 /= np.linalg.norm(n3, axis=1, keepdims=True)
-    he = np.concatenate([F[:, [0, 1]], F[:, [1, 2]], F[:, [2, 0]]])
-    hf = np.tile(np.arange(len(F)), 3)
-    key = np.minimum(he[:, 0], he[:, 1]) * len(V) + np.maximum(he[:, 0], he[:, 1])
-    order = np.argsort(key, kind="stable")
-    ks = key[order]
-    pair = np.nonzero(ks[1:] == ks[:-1])[0]
-    if len(pair):
-        fa, fb = hf[order[pair]], hf[order[pair + 1]]
-        theta = np.arccos(np.clip(np.sum(n3[fa] * n3[fb], axis=1), -1, 1))
-        chord = float(np.max(theta) ** 2 / 24)
-    else:
-        theta, chord = np.zeros(1), 0.0
+        notes.append("%d triangles (%.2g %% of the area) are turned over: the flat is folded there and one place in it stands for several on the "
+                     "part. Smooth the mesh, or cut the surface into parts" % (int(flipped.sum()), 100 * summary["flipped_share"]))
+    if over.any() and not flipped.any():
+        notes.append("the flat lies on itself over %.2g %% of the area (the faces in overlap): one place in it stands for two on the part. Cut the "
+                     "surface into parts" % (100 * summary["overlap_share"]))
+    if p999 > 0.01:                                                  # a few thin triangles alone are no reason for a note
+        notes.append("the surface does not unroll: lengths are changed by up to %.1f %% (less than %.1f %% on 99 %% of the area). Take lengths from "
+                     "mesh_unfold_length and areas from px_area_mm2, not from the flat" % (100 * worst, 100 * p99))
+        if tight:
+            notes.append("a cut from a hole to the outer edge may take stretch away: mesh_cut_open(vertices, faces, holes=True)")
+    if not settled:
+        notes.append("not settled after %d rounds (last change %.2g of the size): raise iters" % (rounds, change))
+    if holes:
+        notes.append("%d hole%s left open (the longest edge %.4g)" % (len(holes), "s are" if len(holes) > 1 else " is", max(holes)))
     if chord > 0.001:
-        notes.append("if the mesh stands for a smooth surface, lengths across its bends (up to %.1f deg between "
-                     "neighbouring faces) are short of the smooth surface's by up to %.2f %%: use a finer mesh"
-                     % (math.degrees(float(np.max(theta))), 100 * chord))
-    noise_bias = None
-    if noise_mm is not None:
-        sd = float(noise_mm)
-        if not (sd >= 0 and math.isfinite(sd)):
-            raise ValueError("%s: noise_mm must be 0 or more" % op)
-        el = np.linalg.norm(V[e[:, 0]] - V[e[:, 1]], axis=1)
-        noise_bias = float(2 * sd ** 2 / np.percentile(el, 10) ** 2)
-        if noise_bias > 0.001:
-            notes.append("vertex noise of %.3g lengthens paths along the shorter edges (%.3g long) by about %.2f %%: "
-                         "smooth the mesh or use longer edges" % (sd, float(np.percentile(el, 10)), 100 * noise_bias))
-    summary = {"stretch_max": float(np.max(smax)), "stretch_min": float(np.min(smin)),
-               "angle_distortion_max": float(np.max(smax / smin)),
-               "area_ratio_min": float(np.min(ar)), "area_ratio_max": float(np.max(ar)),
-               "length_change_weighted": float(np.sum(w * np.maximum(smax - 1, 1 - smin))),
-               "area_total_ratio": float(np.sum(ar * area3) / area3.sum()),
-               "chord_shortening_max": chord, "noise_lengthening": noise_bias}
-    return {"uv": uv, "faces": F, "vertices": V, "area_ratio": ar, "stretch_max": smax, "stretch_min": smin,
-            "angle_distortion": smax / smin, "flipped": flipped, "summary": summary, "iters_used": used,
-            "notes": notes, "checked": ["as-rigid-as-possible, %d vertices, %d faces, %d rounds" % (len(V), len(F),
-                                                                                                 used)]}
+        notes.append("the mesh is coarse for its bends (it turns by %.0f degrees across one triangle): a smooth surface would be up to %.2g %% longer there"
+                     % (math.degrees(bend), 100 * chord))
+    if longer > 0.001:
+        notes.append("the vertices scatter by about %.2g (%s), which makes the surface about %.2g %% too long: smooth the mesh or use longer edges"
+                     % (sd, "as given" if given else "read off the mesh", 100 * longer))
+    full = np.full((len(V0), 2), np.nan)
+    full[used] = uv
+    return {"uv": full, "vertices": V0, "faces": F0, "stretch_max": smax, "stretch_min": smin, "area_ratio": smax * smin,
+            "angle_distortion": smax / np.maximum(smin, 1e-300), "flipped": flipped, "overlap": over, "summary": summary,
+            "ok": bool(settled and share[flipped | over].sum() < _LITTLE), "rounds": int(rounds), "notes": notes}
 
 
-def _locate(P, A, B, C):
-    """For points P (k, 2) and triangles (m, 2): the triangle holding each point and its barycentric weights
-    (-1 where none)."""
-    k = len(P)
-    tri = np.full(k, -1, np.int64)
-    bary = np.full((k, 3), np.nan)
-    step = max(1, 4_000_000 // max(len(A), 1))
-    v0, v1 = B - A, C - A
-    d00 = np.sum(v0 * v0, 1)
-    d01 = np.sum(v0 * v1, 1)
-    d11 = np.sum(v1 * v1, 1)
-    den = d00 * d11 - d01 * d01
-    lo = np.minimum(np.minimum(A, B), C)
-    hi = np.maximum(np.maximum(A, B), C)
-    for s in range(0, k, step):
-        q = P[s:s + step]
-        inbox = np.all((q[:, None] >= lo[None] - 1e-12) & (q[:, None] <= hi[None] + 1e-12), axis=2)
-        ii, jj = np.nonzero(inbox)
-        if len(ii) == 0:
-            continue
-        v2 = q[ii] - A[jj]
-        d20 = np.sum(v2 * v0[jj], 1)
-        d21 = np.sum(v2 * v1[jj], 1)
-        b1 = (d11[jj] * d20 - d01[jj] * d21) / den[jj]
-        b2 = (d00[jj] * d21 - d01[jj] * d20) / den[jj]
-        b0 = 1 - b1 - b2
-        ok = (b0 >= -1e-9) & (b1 >= -1e-9) & (b2 >= -1e-9)
-        ii, jj, b0, b1, b2 = ii[ok], jj[ok], b0[ok], b1[ok], b2[ok]
-        tri[s + ii] = jj
-        bary[s + ii] = np.column_stack([b0, b1, b2])
-    return tri, bary
+def _result(flat, op):
+    if not isinstance(flat, dict) or any(k not in flat for k in ("uv", "faces", "vertices", "area_ratio")):
+        raise ValueError("%s: the first argument must be the result of mesh_unfold" % op)
+    return np.asarray(flat["uv"]), np.asarray(flat["faces"]), np.asarray(flat["vertices"])
 
 
-def _result(result, op):
-    if not isinstance(result, dict) or any(k not in result for k in ("uv", "faces", "vertices")):
-        raise ValueError("%s: result must come from mesh_unfold" % op)
-    return np.asarray(result["uv"]), np.asarray(result["faces"]), np.asarray(result["vertices"])
+def _grid(grid, op):
+    if not isinstance(grid, dict) or any(k not in grid for k in ("x_mm", "y_mm", "mm_per_px")):
+        raise ValueError("%s: grid must be the result of mesh_unfold_raster" % op)
+    p = float(grid["mm_per_px"])
+    x, y = np.asarray(grid["x_mm"]), np.asarray(grid["y_mm"])
+    return x[0], y[0], (-p if grid.get("side") == "back" else p), -p
 
 
-def mesh_unfold_to_3d(result, uv_points):
-    """Points on the flat -> (points (k, 3), face (k,)): NaN and -1 outside the unfolded shape."""
-    op = "mesh_unfold_to_3d"
-    uv, F, V = _result(result, op)
-    P = np.asarray(uv_points, dtype=np.float64).reshape(-1, 2)
-    tri, bary = _locate(P, uv[F[:, 0]], uv[F[:, 1]], uv[F[:, 2]])
+def _flat_points(points, grid, op, name):
+    P = np.asarray(points, dtype=np.float64)
+    if P.shape == (2,):
+        P = P[None]
+    if P.ndim != 2 or P.shape[1] != 2 or not np.all(np.isfinite(P)):
+        raise ValueError("%s: %s must be finite (k, 2) (got shape %s)" % (op, name, P.shape))
+    if grid is None:
+        return P
+    x0, y0, dx, dy = _grid(grid, op)
+    return np.c_[x0 + dx * P[:, 1], y0 + dy * P[:, 0]]
+
+
+def _lift(V, F, tri, w):
+    out = np.full((len(tri), 3), np.nan)
     ok = tri >= 0
-    out = np.full((len(P), 3), np.nan)
-    t = tri[ok]
-    out[ok] = (bary[ok, 0, None] * V[F[t, 0]] + bary[ok, 1, None] * V[F[t, 1]] + bary[ok, 2, None] * V[F[t, 2]])
-    return out, tri
+    out[ok] = np.einsum("ij,ijk->ik", w[ok], V[F[tri[ok]]])
+    return out
 
 
-def mesh_unfold_to_flat(result, points):
-    """3-D points on (or near) the surface -> (points on the flat (k, 2), face (k,), distance to the surface (k,)).
-    Each point goes to the nearest point of the nearest triangle, and through that triangle's weights to the flat."""
+def mesh_unfold_to_3d(flat, points, *, grid=None) -> dict:
+    """From places in the flat to places on the part -> dict.
+
+    ``flat``: the result of ``mesh_unfold``. ``points`` (k, 2): (x, y) in the flat, or, with ``grid`` (the result of
+    ``mesh_unfold_raster``), (row, col) pixels of that picture, fractions allowed.
+
+    Returns ``points`` (k, 3) (NaN outside the flat), ``face`` (-1 outside), ``normals`` (k, 3) and ``overlap`` (True where the flat lies on
+    itself: the point given is one of several).
+    """
+    op = "mesh_unfold_to_3d"
+    uv, F, V = _result(flat, op)
+    P = _flat_points(points, grid, op, "points")
+    tri, w, over = _Cells(uv, F).locate(P)
+    return {"points": _lift(V, F, tri, w), "face": tri, "normals": _normals(V, F, tri), "overlap": over}
+
+
+def _normals(V, F, tri):
+    n = np.full((len(tri), 3), np.nan)
+    ok = tri >= 0
+    T = V[F[tri[ok]]]
+    c = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+    n[ok] = c / np.linalg.norm(c, axis=1, keepdims=True)
+    return n
+
+
+def mesh_unfold_to_flat(flat, points, *, grid=None) -> dict:
+    """From places on the part to places in the flat, through the nearest point of the surface -> dict.
+
+    ``flat``: the result of ``mesh_unfold``. ``points`` (k, 3), on the surface or near it: a weld line, holes from a drawing, marks.
+
+    Returns ``uv`` (k, 2), ``face``, ``distance_mm`` from each point to the surface (a large one means the point does not belong to this
+    mesh, or lies beyond its edge), and with ``grid`` (the result of ``mesh_unfold_raster``) ``pixels`` (k, 2) as (row, col).
+    """
+    from meshres import _closest_on_triangles
     op = "mesh_unfold_to_flat"
-    uv, F, V = _result(result, op)
-    P = np.asarray(points, dtype=np.float64).reshape(-1, 3)
-    A, B, C = V[F[:, 0]], V[F[:, 1]], V[F[:, 2]]
-    out = np.empty((len(P), 2))
-    face = np.empty(len(P), np.int64)
-    dist = np.empty(len(P))
-    step = max(1, 2_000_000 // len(F))
-    for s in range(0, len(P), step):
-        q = P[s:s + step]
-        best = np.full(len(q), np.inf)
-        bt = np.zeros(len(q), np.int64)
-        bw = np.zeros((len(q), 3))
-        e0, e1 = B - A, C - A
-        d00, d01, d11 = np.sum(e0 * e0, 1), np.sum(e0 * e1, 1), np.sum(e1 * e1, 1)
-        den = d00 * d11 - d01 * d01
-        v2 = q[:, None] - A[None]
-        d20 = np.sum(v2 * e0[None], 2)
-        d21 = np.sum(v2 * e1[None], 2)
-        b1 = (d11 * d20 - d01 * d21) / den
-        b2 = (d00 * d21 - d01 * d20) / den
-        # clamp into the triangle (a projection that is good enough for points near the surface)
-        b1c = np.clip(b1, 0, 1)
-        b2c = np.clip(b2, 0, 1)
-        sm = b1c + b2c
-        over = sm > 1
-        sm = np.where(over, sm, 1.0)
-        b1c = np.where(over, b1c / sm, b1c)
-        b2c = np.where(over, b2c / sm, b2c)
-        X = A[None] + b1c[..., None] * e0[None] + b2c[..., None] * e1[None]
-        d = np.linalg.norm(X - q[:, None], axis=2)
-        j = np.argmin(d, axis=1)
-        r = np.arange(len(q))
-        best, bt = d[r, j], j
-        bw = np.column_stack([1 - b1c[r, j] - b2c[r, j], b1c[r, j], b2c[r, j]])
-        out[s:s + step] = (bw[:, 0, None] * uv[F[bt, 0]] + bw[:, 1, None] * uv[F[bt, 1]] +
-                           bw[:, 2, None] * uv[F[bt, 2]])
-        face[s:s + step] = bt
-        dist[s:s + step] = best
-    return out, face, dist
+    uv, F, V = _result(flat, op)
+    P = np.asarray(points, dtype=np.float64)
+    if P.shape == (3,):
+        P = P[None]
+    if P.ndim != 2 or P.shape[1] != 3 or not np.all(np.isfinite(P)):
+        raise ValueError("%s: points must be finite (k, 3) (got shape %s)" % (op, P.shape))
+    T = V[F]
+    cen = T.mean(1)
+    rad = np.linalg.norm(T - cen[:, None], axis=2).max(1)
+    face, near = np.empty(len(P), np.int64), np.empty((len(P), 3))
+    dist = np.full(len(P), np.inf)
+    # faces sorted by size: a few large ones must not make every small one a candidate
+    order = np.argsort(rad)
+    for part in np.array_split(order, min(4, len(order))):
+        r = float(rad[part].max())
+        tree = cKDTree(cen[part])
+        for s in range(0, len(P), 4096):
+            q = P[s:s + 4096]
+            t = part[tree.query(q)[1]]
+            c = _closest_on_triangles(q, T[t])
+            reach = np.minimum(np.linalg.norm(c - q, axis=1), dist[s:s + 4096])
+            found = tree.query_ball_point(q, reach + r + 1e-12)
+            count = np.fromiter(map(len, found), np.int64, len(q))
+            for a, b in _parts(count, 1_000_000):
+                i = np.repeat(np.arange(a, b), count[a:b])
+                t = part[np.concatenate([np.asarray(f, np.int64) for f in found[a:b]])] if len(i) else np.zeros(0, np.int64)
+                k = np.linalg.norm(cen[t] - q[i], axis=1) <= reach[i] + rad[t] + 1e-12
+                i, t = i[k], t[k]
+                c = _closest_on_triangles(q[i], T[t])
+                e = np.linalg.norm(c - q[i], axis=1)
+                o = np.lexsort((t, e, i))
+                o = o[np.r_[True, i[o][1:] != i[o][:-1]]] if len(o) else o
+                o = o[e[o] < dist[s + i[o]]]
+                dist[s + i[o]], face[s + i[o]], near[s + i[o]] = e[o], t[o], c[o]
+    A, e, f = T[face, 0], T[face, 1] - T[face, 0], T[face, 2] - T[face, 0]
+    g = near - A
+    ee, ef, ff, eg, fg = (np.sum(a * b, 1) for a, b in ((e, e), (e, f), (f, f), (e, g), (f, g)))
+    det = ee * ff - ef * ef
+    b1, b2 = (ff * eg - ef * fg) / det, (ee * fg - ef * eg) / det
+    out = np.einsum("ij,ijk->ik", np.c_[1 - b1 - b2, b1, b2], uv[F[face]])
+    res = {"uv": out, "face": face, "distance_mm": dist}
+    if grid is not None:
+        x0, y0, dx, dy = _grid(grid, op)
+        res["pixels"] = np.c_[(out[:, 1] - y0) / dy, (out[:, 0] - x0) / dx]
+    return res
 
 
-def mesh_unfold_raster(result, mm_per_px):
-    """A flat picture's grid -> dict with ``points`` (H, W, 3) on the surface for each pixel (NaN outside),
-    ``face`` (H, W; -1 outside), ``x_mm``, ``y_mm`` (the grid's coordinates) and ``stretch_max`` per pixel."""
-    op = "mesh_unfold_raster"
-    uv, F, V = _result(result, op)
-    p = float(mm_per_px)
-    if not p > 0:
-        raise ValueError("%s: mm_per_px must be above 0" % op)
-    lo, hi = uv.min(0), uv.max(0)
-    x = np.arange(lo[0], hi[0] + 1e-9, p)
-    y = np.arange(lo[1], hi[1] + 1e-9, p)
-    if x.size * y.size > 32_000_000:
-        raise ValueError("%s: the picture would be %d x %d px; raise mm_per_px" % (op, y.size, x.size))
-    Y, X = np.meshgrid(y, x, indexing="ij")
-    pts, tri = mesh_unfold_to_3d(result, np.column_stack([X.ravel(), Y.ravel()]))
-    sm = np.full(tri.shape, np.nan)
-    if "stretch_max" in result:
+def mesh_unfold_length(flat, path, *, grid=None) -> dict:
+    """The real length on the part of a path drawn in the flat, with the stretch taken out -> dict.
+
+    ``flat``: the result of ``mesh_unfold``. ``path`` (k, 2), k >= 2: (x, y) in the flat, or, with ``grid`` (the result of
+    ``mesh_unfold_raster``), (row, col) pixels: the ends of a scratch, the middle line of a crack, a weld seam.
+
+    Every stretch of the path is cut where it passes from one triangle to the next, so the length is exact for the mesh. Returns
+    ``length_mm``, ``flat_length_mm``, ``segments_mm`` (per step of the path) and ``outside_mm``: the flat length of the parts that run
+    outside the flat (over a hole or past the edge); those are not in ``length_mm``, and ``notes`` says so.
+    """
+    op = "mesh_unfold_length"
+    uv, F, V = _result(flat, op)
+    P = _flat_points(path, grid, op, "path")
+    if len(P) < 2:
+        raise ValueError("%s: path needs at least 2 points" % op)
+    cells = _Cells(uv, F)
+    T = uv[F]
+    lo, hi = T.min(1), T.max(1)
+    seg, out = np.zeros(len(P) - 1), np.zeros(len(P) - 1)
+    lies = False
+    for k, (a, b) in enumerate(zip(P[:-1], P[1:])):
+        step = float(np.linalg.norm(b - a))
+        if step == 0:
+            continue
+        t = np.flatnonzero(np.all((lo <= np.maximum(a, b)) & (hi >= np.minimum(a, b)), axis=1))
+        at = [np.array([0.0, 1.0])]
+        for i in range(3):                                           # where the step crosses the edges
+            p, q = T[t, i], T[t, (i + 1) % 3]
+            e, d = q - p, b - a
+            det = d[0] * -e[:, 1] + d[1] * e[:, 0]
+            w = p - a
+            with np.errstate(divide="ignore", invalid="ignore"):
+                u = (w[:, 0] * -e[:, 1] + w[:, 1] * e[:, 0]) / det
+                v = (d[0] * w[:, 1] - d[1] * w[:, 0]) / det
+            at.append(u[(det != 0) & (u > 0) & (u < 1) & (v >= -1e-9) & (v <= 1 + 1e-9)])
+        s = np.unique(np.concatenate(at))
+        mid = 0.5 * (s[1:] + s[:-1])
+        tri, _, over = cells.locate(a + mid[:, None] * (b - a))
+        lies |= bool(over.any())
         ok = tri >= 0
-        sm[ok] = np.asarray(result["stretch_max"])[tri[ok]]
-    return {"points": pts.reshape(Y.shape + (3,)), "face": tri.reshape(Y.shape), "x_mm": x, "y_mm": y,
-            "stretch_max": sm.reshape(Y.shape)}
+        ds = np.diff(s)
+        out[k] = step * float(ds[~ok].sum())
+        A = np.stack([T[tri[ok], 1] - T[tri[ok], 0], T[tri[ok], 2] - T[tri[ok], 0]], 2)
+        w = np.linalg.solve(A, np.broadcast_to(b - a, (len(A), 2))[..., None])[..., 0]
+        X = V[F[tri[ok]]]
+        seg[k] = float(np.sum(ds[ok] * np.linalg.norm(w[:, :1] * (X[:, 1] - X[:, 0]) + w[:, 1:] * (X[:, 2] - X[:, 0]), axis=1)))
+    notes = []
+    flat_len = float(np.linalg.norm(np.diff(P, axis=0), axis=1).sum())
+    if out.sum() > 1e-6 * flat_len:
+        notes.append("%.3g of the path runs outside the flat (over a hole or past its edge) and is not counted" % out.sum())
+    if lies:
+        notes.append("the path runs where the flat lies on itself: it is one of two on the part")
+    return {"length_mm": float(seg.sum()), "flat_length_mm": flat_len, "segments_mm": seg, "outside_mm": float(out.sum()), "notes": notes}
+
+
+def mesh_unfold_raster(flat, mm_per_px, *, values=None, side="front", fill=0.0) -> dict:
+    """The flat as a picture, with the place on the part and the real area behind every pixel -> dict.
+
+    ``flat``: the result of ``mesh_unfold``. ``values``: what to show, per vertex (n,) or (n, 3) (height, deviation, colour), or per
+    face (m,) or (m, 3). ``side``: ``"front"`` is the view from the side the normals point to, so that print reads the right way;
+    ``"back"`` the view from the other side. ``fill``: the grey value outside.
+
+    Returns ``image`` (H, W) or (H, W, 3) (None without ``values``), ``mask`` (inside), ``points`` (H, W, 3) and ``normals`` on the part (NaN
+    outside), ``face`` (-1 outside), ``px_area_mm2`` (the area on the part of each pixel, 0 outside: add it up over a region for its real
+    area), ``stretch_max``, ``overlap`` (the pixel stands for several places), ``x_mm`` per column and ``y_mm`` per row (the first row is
+    the top), ``mm_per_px``, ``side`` and ``notes``. The dict is the ``grid`` of ``mesh_unfold_to_3d``, ``mesh_unfold_to_flat`` and
+    ``mesh_unfold_length``.
+
+    To put photos on it: ``view_carry_to_points([(camera, photo, depth)], pic["points"][pic["mask"]], normals=pic["normals"][pic["mask"]])``
+    gives the colour of each pixel and leaves out hidden places.
+    """
+    op = "mesh_unfold_raster"
+    uv, F, V = _result(flat, op)
+    if not (np.ndim(mm_per_px) == 0 and np.isfinite(mm_per_px) and mm_per_px > 0):
+        raise ValueError("%s: mm_per_px must be above 0 (got %r)" % (op, mm_per_px))
+    if side not in ("front", "back"):
+        raise ValueError("%s: side must be 'front' or 'back' (got %r)" % (op, side))
+    p = float(mm_per_px)
+    lo, hi = np.nanmin(uv, 0), np.nanmax(uv, 0)
+    W, H = (int(v) for v in np.maximum(np.ceil((hi - lo) / p - 1e-9), 1))
+    if W * H > _MAX_PX:
+        raise ValueError("%s: the picture would be %d x %d pixels; raise mm_per_px" % (op, H, W))
+    if values is not None:
+        values = np.asarray(values)
+        if values.dtype.kind not in "fiub" or len(values.shape) not in (1, 2) or values.shape[0] not in (len(V), len(F)) or values.shape[1:] not in ((), (3,)):
+            raise ValueError("%s: values must be numbers per vertex (%d) or per face (%d), one or three each (got shape %s)"
+                             % (op, len(V), len(F), values.shape))
+        values = values.astype(np.float64)
+    x = lo[0] + (np.arange(W) + 0.5) * p
+    y = hi[1] - (np.arange(H) + 0.5) * p
+    if side == "back":
+        x = x[::-1]
+    cells = _Cells(uv, F)
+    tri, w, over = np.empty(H * W, np.int64), np.empty((H * W, 3)), np.empty(H * W, bool)
+    rows = max(1, 1_000_000 // W)
+    for r in range(0, H, rows):
+        yy, xx = np.meshgrid(y[r:r + rows], x, indexing="ij")
+        k = slice(r * W, min(r + rows, H) * W)
+        tri[k], w[k], over[k] = cells.locate(np.c_[xx.ravel(), yy.ravel()])
+    ok = tri >= 0
+    image = None
+    if values is not None:
+        image = np.full((H * W,) + values.shape[1:], float(fill))
+        t = tri[ok]
+        image[ok] = np.einsum("ij,ij...->i...", w[ok], values[F[t]]) if len(values) == len(V) else values[t]
+        image = image.reshape((H, W) + values.shape[1:])
+    area, stretch = np.zeros(H * W), np.full(H * W, np.nan)
+    area[ok] = p * p / np.maximum(np.asarray(flat["area_ratio"])[tri[ok]], 1e-12)
+    stretch[ok] = np.asarray(flat["stretch_max"])[tri[ok]] if "stretch_max" in flat else np.nan
+    notes = []
+    if over.any():
+        notes.append("%d pixels (overlap) stand for more than one place on the part: the flat lies on itself or is folded there" % int(over.sum()))
+    thin = float(np.median(np.sqrt(np.abs(cells.det))))
+    if thin < 0.5 * p:
+        notes.append("a pixel is wider than most triangles (about %.2g): details of the mesh are lost, use a smaller mm_per_px" % thin)
+    return {"image": image, "mask": ok.reshape(H, W), "points": _lift(V, F, tri, w).reshape(H, W, 3), "normals": _normals(V, F, tri).reshape(H, W, 3),
+            "face": tri.reshape(H, W), "px_area_mm2": area.reshape(H, W), "stretch_max": stretch.reshape(H, W), "overlap": over.reshape(H, W),
+            "x_mm": x, "y_mm": y, "mm_per_px": p, "side": side, "notes": notes}
