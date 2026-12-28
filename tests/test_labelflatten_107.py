@@ -274,3 +274,21 @@ def test_stitch_four_photos_round_a_turn():
     assert np.mean(np.abs(st["image"] - tru)[far] < 0.25) > 0.98
     with pytest.raises(ValueError):
         cylinder_stitch(flats[:1], turns[:1])
+
+
+def test_edge_scatter_gives_position_sd_and_note():
+    A = np.array([0.0, 0.0, 280.0])
+    d = np.array([0.0, math.cos(0.4), -math.sin(0.4)])
+    exact = outline(A, d, K, R, s_values=tuple(np.linspace(-30, 30, 15)))
+    cy = cylinder_from_edges(exact, K, R)
+    assert cy["position_sd_mm"] < 1e-6
+    assert not any("fix the axis only" in t for t in cy["notes"])
+    assert any("radius given sets the scale" in t for t in cy["notes"])
+    rng = np.random.default_rng(1)
+    noisy = [e + rng.normal(0, 1.5, e.shape) * [0, 1] for e in exact]
+    cy = cylinder_from_edges(noisy, K, R)
+    assert cy["position_sd_mm"] > 0.005 * R
+    assert any("fix the axis only" in t for t in cy["notes"])
+    # two points per edge: nothing to tell the scatter by
+    cy = cylinder_from_edges([e[[0, -1]] for e in exact], K, R)
+    assert cy["position_sd_mm"] is None

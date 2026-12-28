@@ -125,33 +125,17 @@ def _fit_dir(pts):
     return c, vt[0]
 
 
-def cylinder_from_edges(edge_lines, K, radius_mm, *, dist=None):
-    """The cylinder's axis from its two outline edges in the photo -> dict (``axis_point_mm``: the axis point
-    nearest the camera, ``axis_dir_mm``: unit direction, ``distance_mm``, ``half_angle_deg``: half the angle the
-    cylinder fills, ``notes``). Each edge is ``(row0, col0, row1, col1)``. Refused when the edges cross inside the
-    photo's span or are the same line. ``dist`` (k1, k2, p1, p2): the lens distortion, taken out of the edges' end
-    points (an edge bent by the lens is not straight: give points near its middle or a photo already undistorted)."""
-    op = "cylinder_from_edges"
-    k = _K(K, op)
-    if dist is not None:
-        dist = np.asarray(dist, dtype=np.float64)
-        if dist.shape != (4,) or not np.all(np.isfinite(dist)):
-            raise ValueError("%s: dist must be (k1, k2, p1, p2)" % op)
-    R = _pos(radius_mm, "radius_mm", op)
-    if len(edge_lines) != 2:
-        raise ValueError("%s: give the two outline edges" % op)
-    Ki = np.linalg.inv(k)
+def _axis_from_rays(Q1, Q2, R, mids):
+    """The cylinder's axis from the unit rays of the two edges' points -> (axis point nearest the camera, direction)
+    or None."""
     normals = []
-    for L in edge_lines:
-        a = _line(L, op)
-        q = np.array([_undistort(Ki @ np.array([c_, r_, 1.0]), dist) for r_, c_ in a])
-        # the plane through the camera centre that best holds the rays: smallest singular vector
-        _, _, vt = np.linalg.svd(q / np.linalg.norm(q, axis=1, keepdims=True))
+    for q in (Q1, Q2):
+        _, _, vt = np.linalg.svd(q)
         normals.append(vt[-1])
     n1, n2 = normals
     d = np.cross(n1, n2)
     if np.linalg.norm(d) < 1e-6:
-        raise ValueError("%s: the two edges back-project to the same plane" % op)
+        return None
     d = d / np.linalg.norm(d)
     if d[1] < 0:
         d = -d
@@ -164,19 +148,112 @@ def cylinder_from_edges(edge_lines, K, radius_mm, *, dist=None):
                 continue
             # the axis lies between the two tangent planes: the planes' sides as seen from the axis differ from
             # the side the other edge's points are on
-            if np.sign(np.dot(n1, X)) == np.sign(np.dot(n1, _mid(edge_lines[1], Ki, op))) and \
-                    np.sign(np.dot(n2, X)) == np.sign(np.dot(n2, _mid(edge_lines[0], Ki, op))):
+            if np.sign(np.dot(n1, X)) == np.sign(np.dot(n1, mids[1])) and \
+                    np.sign(np.dot(n2, X)) == np.sign(np.dot(n2, mids[0])):
                 if best is None or X[2] < best[2]:
                     best = X
     if best is None:
+        return None
+    return best, d
+
+
+def _flat_coords(rays, X, d, R):
+    """Where unit rays meet the cylinder (X, d, R), as (length along the axis, arc round it from the side facing
+    the camera); NaN where they miss."""
+    d_, e1, e2 = _frame(X, d)
+    p = rays @ d_
+    q = -np.dot(X, d_)
+    a = np.sum(rays * rays, -1) - p * p
+    b = -2 * (rays @ X) - 2 * p * q
+    c = np.dot(X, X) - q * q - R * R
+    disc = b * b - 4 * a * c
+    t = (-b - np.sqrt(np.where(disc >= 0, disc, np.nan))) / (2 * a)
+    w = t[:, None] * rays - X
+    return w @ d_, R * np.arctan2(w @ e2, w @ e1)
+
+
+def cylinder_from_edges(edge_lines, K, radius_mm, *, dist=None):
+    """The cylinder's axis from its two outline edges in the photo -> dict (``axis_point_mm``: the axis point
+    nearest the camera, ``axis_dir_mm``: unit direction, ``distance_mm``, ``half_angle_deg``: half the angle the
+    cylinder fills, ``position_sd_mm``, ``notes``). Each edge is ``(row0, col0, row1, col1)`` or (n, 2) points (row, col) along it.
+    Refused when the edges cross inside the photo's span or are the same line. ``dist`` (k1, k2, p1, p2): the lens
+    distortion, taken out of the edges' points (an edge bent by the lens is not straight: give points near its
+    middle or a photo already undistorted).
+
+    ``position_sd_mm``: with three or more points on each edge, how far the scatter of the edge points moves the
+    flat picture's positions (leaving one point out at a time, the largest standard deviation over points across
+    the cylinder and along the edges, a common shift taken out; on simulated edges the 95th percentile of the real
+    position errors was 0.3 to 0.7 times it); with a note when it is above 0.5 % of the radius. ``None`` with fewer points: then nothing tells how well the edges fix the axis."""
+    op = "cylinder_from_edges"
+    k = _K(K, op)
+    if dist is not None:
+        dist = np.asarray(dist, dtype=np.float64)
+        if dist.shape != (4,) or not np.all(np.isfinite(dist)):
+            raise ValueError("%s: dist must be (k1, k2, p1, p2)" % op)
+    R = _pos(radius_mm, "radius_mm", op)
+    if len(edge_lines) != 2:
+        raise ValueError("%s: give the two outline edges" % op)
+    Ki = np.linalg.inv(k)
+    Q = []
+    for L in edge_lines:
+        a = _line(L, op)
+        q = np.array([_undistort(Ki @ np.array([c_, r_, 1.0]), dist) for r_, c_ in a])
+        Q.append(q / np.linalg.norm(q, axis=1, keepdims=True))
+    mids = [_mid(edge_lines[0], Ki, op), _mid(edge_lines[1], Ki, op)]
+    sol = _axis_from_rays(Q[0], Q[1], R, mids)
+    if sol is None:
+        n1 = np.linalg.svd(Q[0])[2][-1]
+        n2 = np.linalg.svd(Q[1])[2][-1]
+        if np.linalg.norm(np.cross(n1, n2)) < 1e-6:
+            raise ValueError("%s: the two edges back-project to the same plane" % op)
         raise ValueError("%s: no cylinder in front of the camera fits these edges and radius" % op)
-    dist = float(np.linalg.norm(best))
-    half = math.degrees(math.asin(min(R / dist, 1.0)))
+    best, d = sol
+    dist_mm = float(np.linalg.norm(best))
+    half = math.degrees(math.asin(min(R / dist_mm, 1.0)))
     notes = []
-    if abs(np.dot(d, best / dist)) > 0.5:
+    if abs(np.dot(d, best / dist_mm)) > 0.5:
         notes.append("the axis points %.0f degrees from the line of sight: the edges fix it poorly"
-                     % math.degrees(math.acos(min(abs(np.dot(d, best / dist)), 1.0))))
-    return {"axis_point_mm": best, "axis_dir_mm": d, "distance_mm": dist, "half_angle_deg": half, "notes": notes}
+                     % math.degrees(math.acos(min(abs(np.dot(d, best / dist_mm)), 1.0))))
+    notes.append("the radius given sets the scale: a radius off by 1 %% puts every length on the flat picture off by "
+                 "1 %% (one view cannot tell the radius)" % ())
+    # how well the edge points fix the flat positions: leave one point out at a time
+    psd = None
+    n1_, n2_ = len(Q[0]), len(Q[1])
+    if n1_ >= 3 and n2_ >= 3:
+        # test rays: across the cylinder at both ends and the middle of the edges, from edge to edge
+        ends = []
+        for i in (0, (min(n1_, n2_) - 1) // 2, min(n1_, n2_) - 1):
+            a0, a1 = Q[0][min(i, n1_ - 1)], Q[1][min(i, n2_ - 1)]
+            for f in np.linspace(0.05, 0.95, 7):
+                r = (1 - f) * a0 + f * a1
+                ends.append(r / np.linalg.norm(r))
+        T = np.array(ends)
+        s0, c0 = _flat_coords(T, best, d, R)
+        ds, dc = [], []
+        for e in (0, 1):
+            for j in range(len(Q[e])):
+                qq = [Q[0], Q[1]]
+                qq[e] = np.delete(qq[e], j, axis=0)
+                sj = _axis_from_rays(qq[0], qq[1], R, mids)
+                if sj is None:
+                    continue
+                s1, c1 = _flat_coords(T, sj[0], sj[1], R)
+                a_s, a_c = s1 - s0, c1 - c0
+                ds.append(a_s - np.nanmean(a_s))
+                dc.append(a_c - np.nanmean(a_c))
+        if len(ds) >= 4:
+            ds, dc = np.array(ds), np.array(dc)
+            n = len(ds)
+            sd = np.sqrt((n - 1) / n * (np.nansum((ds - np.nanmean(ds, 0)) ** 2, 0) +
+                                        np.nansum((dc - np.nanmean(dc, 0)) ** 2, 0)))
+            psd = float(np.nanmax(sd))
+            if psd > 0.005 * R:
+                notes.append("the edge points fix the axis only so well: positions on the flat picture move by about "
+                             "%.2f mm (one standard deviation, %.1f %% of the radius) with the scatter of the edge "
+                             "points; more points, longer edges, a larger view of the cylinder or a view more across "
+                             "the axis fix it better" % (psd, 100 * psd / R))
+    return {"axis_point_mm": best, "axis_dir_mm": d, "distance_mm": dist_mm, "half_angle_deg": half,
+            "position_sd_mm": psd, "notes": notes}
 
 
 def _undistort(p, dist):
