@@ -133,7 +133,7 @@ def test_overrides():
 
 
 @pytest.mark.parametrize("recipe,match", [
-    ("granite", "known:"),
+    ("granite", "recipes: cast"),
     (["turning", "sparkle"], "parts:"),
     ([{"part": "grooves", "colour": 1}], "it takes"),
     ([{"part": "material", "name": "gold"}], "known:"),
