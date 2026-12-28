@@ -314,7 +314,8 @@ def test_the_outline_refuses_what_is_not_an_outline():
     with pytest.raises(ValueError):
         good_shape_outline(np.zeros((20, 2)))
     big = np.column_stack([9 * np.cos(U), 5 * np.sin(U)])
-    a = good_shape_outline({"shape": (30, 30), "cs": [big / 9, big]}, n_points=60)
+    big = np.vstack([big, big[:1]]) + 15
+    a = good_shape_outline({"shape": (30, 30), "cs": [15 + (big - 15) / 9, big]}, n_points=60)
     assert a.shape == (60, 2) and np.ptp(a[:, 0]) > 17           # the largest one
 
 

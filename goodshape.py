@@ -42,10 +42,12 @@ from __future__ import annotations
 
 import math
 from functools import lru_cache
+from itertools import combinations
 
 import numpy as np
 
 _WIDTHS = (1, 3, 7, 15, 31)      # neighbours averaged along a closed outline
+_SWAPS = 100000                  # deals of a permutation test
 _ALONE = 0.01                    # chance that a set of good parts gets a suspect though all are alike
 
 
@@ -73,16 +75,27 @@ def _wprocrustes(src, dst, w):
 
 
 def _gpa(x):
-    ref = x[0]
+    """All parts laid on their mean, at the place of the first (rotation and translation, not size)."""
+    x = x - x[0].mean(0)
+    first = x[0]
     w = np.ones(x.shape[1])
+    a = x - x.mean(1, keepdims=True)
+
+    def onto(ref):
+        cd = ref.mean(0)
+        u, _, vt = np.linalg.svd(np.swapaxes(a, 1, 2) @ (ref - cd))
+        sign = np.ones((len(x), x.shape[2]))
+        sign[:, -1] = np.where(np.linalg.det(u @ vt) < 0, -1.0, 1.0)
+        return a @ ((u * sign[:, None]) @ vt) + cd
+
+    ref, near = first, 1e-12 * float(np.max(np.ptp(first, axis=0)))
     for _ in range(100):
-        cur = np.stack([_wprocrustes(s, ref, w) for s in x])
-        new = _wprocrustes(cur.mean(0), x[0], w)
-        done = np.sqrt(np.mean(np.sum((new - ref) ** 2, axis=1))) < 1e-12 * (1 + np.abs(ref).max())
+        new = _wprocrustes(onto(ref).mean(0), first, w)
+        done = np.sqrt(np.mean(np.sum((new - ref) ** 2, axis=1))) < near
         ref = new
         if done:
             break
-    return np.stack([_wprocrustes(s, ref, w) for s in x])
+    return onto(ref)
 
 
 def _floor(x):
@@ -94,6 +107,13 @@ def _floor(x):
 
 def _pca(flat, k):
     mean = flat.mean(0)
+    n, m = flat.shape
+    if m > 1000 and m > 4 * n:                                                      # many points: from the products of the parts
+        z = flat - mean
+        ev, u = np.linalg.eigh(z @ z.T)
+        ev, u = np.maximum(ev[::-1], 0.0), u[:, ::-1][:, :min(k, n)]
+        q, r = np.linalg.qr(z.T @ u)
+        return mean, (q * np.where(np.diag(r) < 0, -1.0, 1.0)).T, (ev / max(n - 1, 1))[:k]
     _, s, vt = np.linalg.svd(flat - mean, full_matrices=False)
     return mean, vt[:k], (s ** 2 / max(flat.shape[0] - 1, 1))[:k]
 
@@ -164,8 +184,7 @@ def _normals_outline(shape):
     t = nxt - prv
     n = np.column_stack([t[:, 1], -t[:, 0]])
     n /= np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-300)
-    area2 = np.sum(shape[:, 0] * nxt[:, 1] - nxt[:, 0] * shape[:, 1])
-    return n if area2 > 0 else -n
+    return n if _area(shape) > 0 else -n
 
 
 def _corners(shape):
@@ -180,8 +199,9 @@ def _along_sq(rest, nrm):
     return (rest[..., 1] * nrm[:, 0] - rest[..., 0] * nrm[:, 1]) ** 2
 
 
-def _fit_scores(dev, comps, nrm, w):
-    """Weighted least-squares scores of *comps* (k, M, d) for *dev* (M, d): across the outline only when *nrm*."""
+def _fit_scores(dev, comps, nrm, w, prior=None):
+    """Weighted least-squares scores of *comps* (k, M, d) for *dev* (M, d): across the outline only when *nrm*. *prior* (k):
+    noise variance over the variance of the scores, 0 for a score that may be anything."""
     k = comps.shape[0]
     if nrm is not None:
         A = np.einsum("kmd,md->mk", comps, nrm)
@@ -191,7 +211,10 @@ def _fit_scores(dev, comps, nrm, w):
         A = comps.reshape(k, -1).T
         y = dev.ravel()
         sw = np.repeat(np.sqrt(w), dev.shape[1])
-    x, *_ = np.linalg.lstsq(A * sw[:, None], y * sw, rcond=None)
+    A, y = A * sw[:, None], y * sw
+    if prior is not None:
+        A, y = np.concatenate([A, np.diag(np.sqrt(prior))]), np.concatenate([y, np.zeros(k)])
+    x, *_ = np.linalg.lstsq(A, y, rcond=None)
     return x
 
 
@@ -200,6 +223,7 @@ def _refine_across(yal, target, nrm, w, iters=5):
     so points sliding along the outline do not turn it."""
     ok = w > 0
     out = yal.copy()
+    near = 1e-12 * float(np.max(np.ptp(target, axis=0)))
     for _ in range(iters):
         c = out[ok].mean(0)
         p = out[ok] - c
@@ -210,7 +234,7 @@ def _refine_across(yal, target, nrm, w, iters=5):
         th = float(x[0])
         R = np.array([[math.cos(th), -math.sin(th)], [math.sin(th), math.cos(th)]])
         out[ok] = (out[ok] - c) @ R.T + c + x[1:]
-        if abs(th) < 1e-12 and np.linalg.norm(x[1:]) < 1e-12:
+        if abs(th) < 1e-12 and np.linalg.norm(x[1:]) < near:
             break
     return out
 
@@ -270,7 +294,7 @@ def _fit(par, y, meas, robust, settle=0):
             yal = _refine_across(yal, target, nrm, np.where(meas, w, 0.0))
         dev = np.where(meas[:, None], yal - mean, 0.0)
         if nv:
-            b = _fit_scores(dev, comps, nrm, w)
+            b = _fit_scores(dev, comps, nrm, w, par.get("prior"))
         rest = dev - (np.tensordot(b, comps, axes=1) if nv else 0.0)
         if not robust:
             break
@@ -415,7 +439,7 @@ def _learn(x, n_components, kmax, d0, closed):
         mode = {"s2": s2, "nu": max(_tail(zb2 / s2, 1, float(N - 1))[1], 2.0), "m_eff": float(k)}
     mean, comps, var = _pca(flat, k)
     var = np.maximum(var, floor)
-    return {"mean": mean.reshape(M, d), "components": comps, "variance": var, "n_components": k, "cv_rms": cv,
+    return {"mean": mean.reshape(M, d) + x[0].mean(0), "components": comps, "variance": var, "n_components": k, "cv_rms": cv,
             "point_sd": sd, "corner_sd": np.sqrt(along), "fit_sd": fit_sd, "limits": limits, "mode_limit": mode, "loo_tops": tops,
             "loo_modes": (zb2 / mode["s2"]).max(axis=1) if k else np.zeros(N), "loo_scores2": zb2,
             "loo_typical": z2[0].mean(axis=1), "held_tops": np.zeros((0, len(widths))), "held_modes": np.zeros(0),
@@ -496,8 +520,8 @@ def _score(model, rest, b, meas, lv, mo):
 
 
 def _par(model):
-    M, d = model["mean"].shape
-    return {"mean": model["mean"], "comps": model["components"].reshape(-1, M, d), "sd": model["fit_sd"],
+    M, d = model["mean"].shape                                                      # about its middle: a far origin costs digits
+    return {"mean": model["mean"] - model["mean"].mean(0), "comps": model["components"].reshape(-1, M, d), "sd": model["fit_sd"],
             "nrm": model["normals"]}
 
 
@@ -597,7 +621,9 @@ def good_shape_outline(contour, reference=None, *, n_points=120):
     """Bring a closed contour to points that correspond to those of a reference: same number, first point, direction.
 
     ``contour`` is ``(K, 2)``, in order along the outline, first point anywhere, in either direction, or the contours of
-    ``threshold_sub_pix`` / ``gen_contour_region_xld`` as they are (the one around the largest area is taken). ``reference`` is the outline of the first good part, as this
+    ``threshold_sub_pix`` / ``gen_contour_region_xld`` as they are (the one around the largest area is taken; refused when the edge
+    of the picture cuts it). With one gap far longer than all others it is refused as open, unless the first point is repeated
+    at the end. ``reference`` is the outline of the first good part, as this
     function returned it, or a model of :func:`good_shape_model`; without it ``n_points`` points are taken at equal
     distances. With it, each point is where the contour crosses the normal of the reference's point, so that a notch does not
     shift the points after it. Where no crossing is near, the nearest point of the contour is taken. Returns
@@ -610,20 +636,31 @@ def good_shape_outline(contour, reference=None, *, n_points=120):
         rows = [v for v in rows if v.ndim == 2 and v.shape[1] == 2 and len(v) >= 3]
         if not rows:
             raise ValueError("%s: there is no contour in it" % op)
-        contour = max(rows, key=lambda v: abs(_area(v)))
+        rows = [v for v in rows if np.all(np.isfinite(v))] or rows
+        best = max(rows, key=lambda v: abs(_area(v)))
+        size = np.asarray(contour.get("shape", ()), dtype=np.float64).ravel()[:2]
+        # these operators repeat the first point of a closed contour; one that ends at the edge of the picture is open
+        if np.any(best[0] != best[-1]) or (size.size == 2 and (best.min() <= 0 or np.any(best.max(0) >= size - 1))):
+            raise ValueError("%s: the part is cut by the edge of the picture, or its contour is open; only a whole outline can be "
+                             "compared" % op)
+        contour = best
     c = np.asarray(contour, dtype=np.float64)
     if c.ndim != 2 or c.shape[1] != 2 or not np.all(np.isfinite(c)):
         raise ValueError("%s: contour must be (K, 2) finite points (got %s)" % (op, c.shape))
     c = c[np.r_[True, np.any(np.diff(c, axis=0) != 0, axis=1)]] if len(c) else c
-    if len(c) > 1 and np.all(c[0] == c[-1]):
+    said = len(c) > 1 and bool(np.all(c[0] == c[-1]))                               # the first point repeated: closed, whatever the gaps
+    if said:
         c = c[:-1]
     if len(c) < 8:
         raise ValueError("%s: contour needs 8 different points or more (got %d)" % (op, len(c)))
     step = np.linalg.norm(np.diff(np.vstack([c, c[:1]]), axis=0), axis=1)
-    # points of an open curve, or of a contour cut by the edge of the picture, are not an outline
-    if step[-1] > 5 * np.max(step[:-1]) and step[-1] > 0.02 * step.sum():
-        raise ValueError("%s: the contour is open (its ends are %.4g apart); only a closed outline has corresponding points"
-                         % (op, step[-1]))
+    # points of an open curve, or of a contour cut by the edge of the picture, are not an outline; wherever they start
+    gap = np.sort(step)
+    if not said and gap[-1] > 5 * gap[-2] and gap[-1] > 0.02 * gap.sum():
+        raise ValueError("%s: the contour is open (a gap of %.4g); only a closed outline has corresponding points. If it is "
+                         "closed there by a straight line, repeat the first point at the end" % (op, gap[-1]))
+    place = c[0].copy()
+    c = c - place                                                                   # far from the origin digits would be lost
     area = _area(c)
     if not abs(area) > 1e-9 * step.sum() ** 2:
         raise ValueError("%s: the contour encloses no area" % op)
@@ -631,11 +668,12 @@ def good_shape_outline(contour, reference=None, *, n_points=120):
         M = int(n_points)
         if M < 16:
             raise ValueError("%s: n_points must be 16 or more (got %r)" % (op, n_points))
-        return _along(c, M)
+        return _along(c, M) + place
     ref = np.asarray(reference["mean"] if isinstance(reference, dict) and "mean" in reference else reference, dtype=np.float64)
     if ref.ndim != 2 or ref.shape[1] != 2 or len(ref) < 16 or not np.all(np.isfinite(ref)):
         raise ValueError("%s: reference must be an outline of this function or a model of outlines" % op)
     M = len(ref)
+    ref = ref - ref[0]
     if (_area(ref) > 0) != (area > 0):
         c = c[::-1]
     fine = _along(c, 8 * M)
@@ -662,10 +700,11 @@ def good_shape_outline(contour, reference=None, *, n_points=120):
         far = hit[np.arange(M), j]
         near = fine[np.argmin(np.sum((at[:, None] - fine[None]) ** 2, axis=2), axis=1)]
         pts = np.where((np.abs(far) < 0.2 * size)[:, None], at + np.where(np.isfinite(far), far, 0.0)[:, None] * n, near)
-    return pts
+    return pts + place
 
 
 def _area(c):
+    c = c - c[0]                                                                    # far from the origin the products lose it
     n = np.roll(c, -1, axis=0)
     return 0.5 * float(np.sum(c[:, 0] * n[:, 1] - n[:, 0] * c[:, 1]))
 
@@ -927,15 +966,20 @@ def good_shape_inspect(model, shape, *, false_alarm=0.01, normals=None, robust=T
 
 def _size_only(model, y, meas, lv, mo, score):
     """Does a change of size alone explain the defect? -> the change (0.01 is 1 % larger) or None."""
-    mean = model["mean"]
-    size = mean - mean[meas].mean(0)
     par = _par(model)
-    par["comps"] = np.concatenate([par["comps"], size[None]], axis=0)
+    size = par["mean"] - par["mean"][meas].mean(0)
+    unit = float(np.linalg.norm(size))                                              # a direction of length 1 like the components
+    par["comps"] = np.concatenate([par["comps"], size[None] / unit], axis=0)
+    # a component may itself be nearly the size: what both explain counts as size, as only that may be anything
+    par["prior"] = np.append(float(np.median(model["point_sd"])) ** 2 / model["variance"], 0.0)
     for settle in (0, 30):
-        _, rest, b, _ = _fit(par, y, meas, True, settle)
-        s = _score(model, rest, b[:-1], meas, lv, mo)[0]
+        c = float(_fit(par, y, meas, True, settle)[2][-1]) / unit
+        if c <= -0.9:
+            continue
+        _, rest, b, _ = _fit(_par(model), y / (1.0 + c), meas, True, settle)        # the part at the good size
+        s = _score(model, rest, b, meas, lv, mo)[0]
         if s <= 1 and s <= 0.5 * score:
-            return float(b[-1])
+            return c
     return None
 
 
@@ -990,17 +1034,33 @@ def good_shape_calibrate(model, good_shapes, *, false_alarm=0.01):
     return new
 
 
+def _swapped(pairs):
+    """For each (new, old): how often a mean as large as that of *new* comes from *n* parts drawn from both together."""
+    n, N = len(pairs[0][0]), len(pairs[0][1])
+    pool = np.stack([np.concatenate(p) for p in pairs], axis=1)
+    seen = pool[:n].sum(0) * (1 - 1e-12)
+    if math.comb(N + n, n) <= _SWAPS:
+        idx = np.array(list(combinations(range(N + n), n)))
+        return [float(v) for v in np.mean(pool[idx].sum(1) >= seen, axis=0)]
+    rng, hits, step = np.random.default_rng(0), np.ones(len(pairs)), 10000
+    for _ in range(_SWAPS // step):
+        idx = np.argpartition(rng.random((step, N + n)), n, axis=1)[:, :n]
+        hits += np.sum(pool[idx].sum(1) >= seen, axis=0)
+    return [float(v) for v in hits / (_SWAPS + 1)]
+
+
 def good_shape_drift(model, recent_shapes, *, false_alarm=0.01, looks=1):
     """Has the process changed? Whether a batch of recent parts varies more than the good parts did, though each may pass.
 
-    For each component the mean of the squared scores is compared with that of the left-out good parts (F test), and what the
-    components leave with theirs (rank test). ``false_alarm`` holds for ``looks`` batches together: with
+    For each component the mean of the squared scores is compared with that of the left-out good parts, and what the
+    components leave with theirs (by ranks). The chance is counted by dealing the parts of both groups anew (permutation test), so
+    it holds for any distribution, rare variation included. ``false_alarm`` holds for ``looks`` batches together: with
     ``looks=1`` every batch looked at has its own chance, and after 100 batches at 1 % a false alarm is likelier than not
     (63 %). To watch part after part without end, give the ``score`` of :func:`good_shape_inspect` to ``drift_baseline`` and
     ``drift_monitor``, which are asked for the number of parts between false alarms.
 
     Returns a table: ``changed``, ``component_ratio`` (variance now over then), ``component_p``, ``rest_ratio``, ``rest_p``,
-    ``p`` (of the batch, all tests together), ``defects``, ``n``, ``notes``.
+    ``p`` (of the batch, all tests together), ``false_alarm`` (``asked``, ``looks``, ``promised``, ``why`` not), ``defects``, ``n``, ``notes``.
     """
     op = "good_shape_drift"
     model = _model(model, op)
@@ -1012,15 +1072,17 @@ def good_shape_drift(model, recent_shapes, *, false_alarm=0.01, looks=1):
         raise ValueError("%s: recent_shapes must be 5 or more shapes like the model's" % op)
     res = [good_shape_inspect(model, s, false_alarm=f, max_unmeasured=0.5) for s in g]
     n, N, nv = len(res), model["n_parts"], model["n_components"]
-    ratio, ps, notes = [], [], []
+    ratio, pairs, notes = [], [], []
     for j in range(nv):
         then = max(float(np.mean(model["loo_scores2"][:, j])), 1.0)              # under 1 by chance only
         r = float(np.mean([x["scores_sd"][j] ** 2 for x in res])) / then
         ratio.append(r)
-        ps.append(_f_sf(r, n, N - 1))
+        old = model["loo_scores2"][:, j] * then / max(float(np.mean(model["loo_scores2"][:, j])), 1e-300)
+        pairs.append((np.array([x["scores_sd"][j] ** 2 for x in res]), old))
     now, then = np.array([np.nanmean(x["q"]) for x in res]), model["loo_typical"]
-    u = float(np.sum(now[:, None] > then[None]) + 0.5 * np.sum(now[:, None] == then[None]))
-    rest_p = 0.5 * math.erfc((u - 0.5 - n * N / 2) / math.sqrt(n * N * (n + N + 1) / 12) / math.sqrt(2))
+    both = np.concatenate([now, then])
+    rank = np.sum(both[:, None] > both[None], axis=1) + 0.5 * np.sum(both[:, None] == both[None], axis=1)
+    *ps, rest_p = _swapped(pairs + [(rank[:n], rank[n:])])
     rest_ratio = float(np.median(now) / max(float(np.median(then)), 1e-300))
     p = min(1.0, (nv + 1) * min(ps + [rest_p]))
     changed = p < f / looks
@@ -1030,7 +1092,13 @@ def good_shape_drift(model, recent_shapes, *, false_alarm=0.01, looks=1):
         if (nv + 1) * rest_p < f / looks:
             notes.append("what the components leave is %.2g times that of the good parts (p %.2g)" % (rest_ratio, rest_p))
         notes.append("the process seems to have changed: learn again only when the change is understood and accepted")
+    elif (nv + 1) / min(math.comb(N + n, n), _SWAPS + 1) >= f / looks:
+        notes.append("so few parts and so many looks cannot show a change at this rate, however large it is: take larger batches")
+    why = ("good parts were set aside" if model["suspects"] else "the good parts are the same to the last digits" if model["same"]
+           else "points are missing" if not np.all(np.isfinite(g)) else None)
+    if why:
+        notes.append("the false-alarm rate is not promised: %s" % why)
     if looks == 1:
         notes.append("%.3g %% is the chance of a false alarm in this one batch; batch after batch it adds up (looks=)" % (100 * f))
     return {"changed": bool(changed), "component_ratio": ratio, "component_p": ps, "rest_ratio": rest_ratio, "rest_p": rest_p,
-            "p": p, "defects": int(sum(x["verdict"] == "defect" for x in res)), "n": n, "notes": notes}
+            "p": p, "false_alarm": {"asked": f, "looks": int(looks), "promised": why is None, "why": why}, "defects": int(sum(x["verdict"] == "defect" for x in res)), "n": n, "notes": notes}

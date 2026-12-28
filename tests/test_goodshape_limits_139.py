@@ -159,3 +159,91 @@ def test_three_points_can_be_learnt_and_inspected(d):
     bad[1] = np.nan
     with pytest.raises(ValueError, match="measured points"):
         good_shape_inspect(m, bad)
+
+
+# ---- drift with rare variation ----------------------------------------------------------------------------------------------
+@pytest.mark.parametrize("seed, rare_p", [(81439, 0.05), (5, 0.1)])
+def test_rare_good_variation_is_no_drift(seed, rare_p):
+    rng = np.random.default_rng(seed)
+    base, axis = BOX * 2, BOX * 2 * [1, -4, 0]
+
+    def draw(n, more=0.0):
+        a = rng.uniform(-0.002, 0.002, n) + (rng.random(n) < rare_p) * 0.032 + more * rng.normal(0, 1, n)
+        return (1 + a[:, None, None]) * base + rng.uniform(-0.00015, 0.00015, n)[:, None, None] * axis
+
+    n_changed = 0
+    for _ in range(12):
+        m = good_shape_model(draw(12), n_components=1, suspects="keep")
+        n_changed += any(good_shape_drift(m, draw(5), looks=10)["changed"] for _ in range(10))
+    assert n_changed <= 1                                      # 1 % asked for each of the 12 series
+    m = good_shape_model(draw(20), n_components=1, suspects="keep")
+    r = good_shape_drift(m, draw(20, more=0.05))
+    assert r["changed"] and r["false_alarm"]["promised"]
+
+
+def test_drift_says_when_it_cannot_show_or_promise():
+    rng = np.random.default_rng(3)
+    m = good_shape_model(BOX + rng.normal(0, 0.01, (10, 8, 3)), n_components=0, suspects="keep")
+    b = BOX + rng.normal(0, 1, (5, 8, 3))
+    assert "take larger batches" in " ".join(good_shape_drift(m, b, looks=100)["notes"])
+    b[0, 0] = np.nan
+    r = good_shape_drift(m, b)
+    assert not r["false_alarm"]["promised"] and r["false_alarm"]["why"] == "points are missing"
+
+
+# ---- origin and unit ----------------------------------------------------------------------------------------------------------
+@pytest.mark.parametrize("far", [2.0 ** 30, -2.0 ** 32])
+def test_a_far_origin_changes_nothing(far):
+    rng = np.random.default_rng(1)
+    step = 2.0 ** -12                                          # exact at both places
+    good = np.round((ELL + rng.normal(0, 0.02, (15, *ELL.shape))) / step) * step
+    bad = good[0].copy()
+    bad[3, 1] += 1
+    near, away = good_shape_model(good), good_shape_model(good + far)
+    a, b = good_shape_inspect(near, bad), good_shape_inspect(away, bad + far)
+    assert a["verdict"] == b["verdict"] == "defect" and list(a["beyond"]) == list(b["beyond"])
+    assert b["rest_across"][3] == pytest.approx(a["rest_across"][3], rel=1e-3) and b["rest_across"][3] < -0.8
+    p, q = good_shape_outline(good[1], n_points=48), good_shape_outline(good[1] + far, n_points=48)
+    assert q - far == pytest.approx(p, abs=2e-6)
+    assert good_shape_outline(good[2] + far, away) - far == pytest.approx(good_shape_outline(good[2], near), abs=1e-5)
+
+
+@pytest.mark.parametrize("shape, closed", [(BOX * 2, False), (ELL, True)])
+def test_the_unit_changes_neither_kind_nor_ratio(shape, closed):
+    d = shape.shape[1]
+    centred = shape - shape.mean(0)
+    other = centred * np.array([1, -4, 0][:d])
+    good = np.array([(1 + a / 1024) * centred + b / 8192 * other for a, b in product(range(-2, 3), repeat=2)])
+    got = []
+    for unit in (1.0, 0.001, 1000.0):
+        m = good_shape_model(good * unit, n_components=1, suspects="keep", closed=closed)
+        got.append(good_shape_inspect(m, (1 + 1 / 32) * centred * unit))
+        assert good_shape_inspect(m, centred * unit)["ok"]
+    assert {r["kind"] for r in got} == {"size"}
+    assert [r["size_ratio"] for r in got] == pytest.approx([1.03125] * 3, abs=2e-4)
+    assert got[1]["score"] == pytest.approx(got[0]["score"], rel=1e-6)
+
+
+# ---- closed or not --------------------------------------------------------------------------------------------------------------
+@pytest.mark.parametrize("start", [0, 8, 35, 50])
+def test_closed_does_not_depend_on_the_first_point(start):
+    p = np.array([(32, y) for y in range(4)] + [(x, 3) for x in range(31, -1, -1)] + [(0, y) for y in range(2, -1, -1)], float)
+    q = np.roll(p, -(start % len(p)), axis=0)
+    got = good_shape_outline(np.vstack([q, q[:1]]), n_points=70)
+    assert np.minimum.reduce([abs(got[:, 0]), abs(got[:, 0] - 32), abs(got[:, 1]), abs(got[:, 1] - 3)]).max() < 1e-12
+    with pytest.raises(ValueError, match="repeat the first point"):
+        good_shape_outline(q, n_points=70)
+
+
+@pytest.mark.parametrize("op", ["threshold_sub_pix", "gen_contour_region_xld"])
+def test_a_part_cut_by_the_edge_of_the_picture_is_refused(op):
+    import fullseye
+    y, x = np.mgrid[:120, :120]
+    for cy, cx, whole in ((60, 60, True), (60, 37.4, False), (85, 60, False)):
+        img = 1 / (1 + np.exp(2 * (np.hypot(x - cx, y - cy) - 37.5)))
+        cs = fullseye.apply(img, op, 0.5, device="cpu")
+        if whole:
+            assert good_shape_outline(cs).shape == (120, 2)
+        else:
+            with pytest.raises(ValueError, match="edge of the picture"):
+                good_shape_outline(cs)
