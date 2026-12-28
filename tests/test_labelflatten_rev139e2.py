@@ -247,3 +247,22 @@ def test_4_a_rim_just_inside_what_is_allowed_is_no_cone(view, oval):
     cup = lf.surface_from_edges(tangent(A, d, 33.0, K, np.linspace(1, 50, 14), tau=math.tan(math.radians(2))), K, 33.0,
                                 rim_points=_rim(A, d, 33.0, K), max_rim_oval_pct=limit)
     assert cup["kind"] == "cone"
+
+
+# ---- 13. the length in the photo, found by itself ------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("tilt,near,way", [(0.12, 35.0, 0), (-0.1, 48.0, 1)])
+def test_13_a_part_far_along_its_axis_is_found(tilt, near, way):
+    """The axis runs nearly along the line of sight and crosses the middle of the photo more than 6 times *near* away."""
+    K, shape, R = cam(900, 420, 520), (420, 520), 9.0
+    d, X = np.zeros(3), np.zeros(3)
+    d[[way, 2]] = math.sin(tilt), math.cos(tilt)
+    X[[way, 2]] = -math.copysign(near, tilt) * math.cos(tilt), abs(near * math.sin(tilt))
+    s = near / math.tan(abs(tilt))
+    assert abs(X @ d) < 1e-9 and np.hypot(*(X + s * d)[:2]) < 1e-9 and s > 8 * near
+    kw = dict(mm_per_px=0.5, phi_range_deg=(-20, 20), max_obliquity_deg=89.0)
+    flat = lf.cylinder_flatten(np.ones(shape), K, X, d, R, **kw)
+    seen = (flat["flags"] != 3).any(1)
+    assert flat["s_mm"][0] < s < flat["s_mm"][-1] and seen.mean() > 0.95 and seen[np.argmin(np.abs(flat["s_mm"] - s))]
+    with pytest.raises(ValueError, match="not in the photo"):
+        lf.cylinder_flatten(np.ones(shape), K, (0, 900, 200), (1.0, 0.0, 0.0), R, **kw)

@@ -724,12 +724,26 @@ def _phi_range(v, op):
 
 def _seen_along(shape, k, A, d, off, dist):
     """The lengths along ``A + s d + off`` that are in the photo, in one piece -> (s0, s1) or None."""
-    lo, hi = -6 * float(np.linalg.norm(A)), 6 * float(np.linalg.norm(A))
-    for _ in range(3):                                                 # finer each time, one step wider than found
-        ss = np.linspace(lo, hi, 4001)
+    def seen(ss):
         P = A + ss[:, None] * d + off
         u, v = _project(k, P, dist)
-        ok = np.nonzero((P[:, 2] > 0) & (u >= 0) & (u <= shape[1] - 1) & (v >= 0) & (v <= shape[0] - 1))[0]
+        return np.nonzero((P[:, 2] > 0) & (u >= 0) & (u <= shape[1] - 1) & (v >= 0) & (v <= shape[0] - 1))[0]
+    lo, hi = -6 * float(np.linalg.norm(A)), 6 * float(np.linalg.norm(A))
+    ok = seen(np.linspace(lo, hi, 4001))
+    if not ok.size or ok[0] == 0 or ok[-1] == 4000:
+        # the part lies far along its axis from A, or little of it shows: look evenly in angle, out to any length
+        near = (lo if ok.size and ok[0] == 0 else math.inf), (hi if ok.size and ok[-1] == 4000 else -math.inf)
+        foot = A + off - ((A + off) @ d) * d
+        ss = np.linalg.norm(foot) * np.tan(np.linspace(-math.pi / 2, math.pi / 2, 20003)[1:-1]) - (A + off) @ d
+        ok = seen(ss)
+        if not ok.size:
+            return None
+        far = np.linalg.norm(A + off + ss[ok][:, None] * d, axis=1)
+        ok = ok[far <= 6 * far.min()]                                   # not on to where the axis vanishes
+        lo, hi = min(ss[max(ok[0] - 1, 0)], near[0]), max(ss[min(ok[-1] + 1, ss.size - 1)], near[1])
+    for _ in range(3):                                                 # finer each time, one step wider than found
+        ss = np.linspace(lo, hi, 4001)
+        ok = seen(ss)
         if not ok.size:
             return None
         lo, hi = ss[max(ok[0] - 1, 0)], ss[min(ok[-1] + 1, ss.size - 1)]
