@@ -224,10 +224,15 @@ def _sample(img, r, c):
     return v, inside
 
 
-def _image(a, op):
-    """The photo as float64; an 8-bit or 16-bit one as 0 to 1 (255 or 65535 is 1), as the readers take it."""
-    white = {np.dtype(np.uint8): 255.0, np.dtype(np.uint16): 65535.0}.get(np.asarray(a).dtype, 1.0)
-    x = np.asarray(a, dtype=np.float64) / white
+def _white(a):
+    """The white of an 8-bit or 16-bit picture (either byte order), None for any other."""
+    t = np.asarray(a).dtype
+    return {1: 255.0, 2: 65535.0}.get(t.itemsize) if t.kind == "u" else None
+
+
+def _image(a, op, unit=True):
+    """The photo as float64; an 8-bit or 16-bit one as 0 to 1 (255 or 65535 is 1), as the readers take it, unless not *unit*."""
+    x = np.asarray(a, dtype=np.float64) / ((unit and _white(a)) or 1.0)
     if x.ndim not in (2, 3) or x.shape[0] < 4 or x.shape[1] < 4 or not np.all(np.isfinite(x)):
         raise ValueError("%s: image must be a finite (H, W) or (H, W, C) array (got shape %s)" % (op, x.shape))
     return x
@@ -611,7 +616,7 @@ def _limits(max_obliquity_deg, detail_mm, fill, op, image=None):
     mo = float(max_obliquity_deg)
     if not 0 < mo < 90:
         raise ValueError("%s: max_obliquity_deg must be between 0 and 90 (got %r)" % (op, max_obliquity_deg))
-    if np.asarray(image).dtype in (np.uint8, np.uint16) and not math.isnan(fill) and not 0 <= fill <= 1:
+    if _white(image) and not math.isnan(fill) and not 0 <= fill <= 1:
         raise ValueError("%s: the flat picture of a uint8 or uint16 photo has values from 0 to 1, so fill must lie there too (got %r; "
                          "white is 1.0)" % (op, fill))
     return mo, None if detail_mm is None else _pos(detail_mm, "detail_mm", op), float(fill)
@@ -843,9 +848,10 @@ def cylinder_label_render(label, label_mm_per_px, K, axis_point_mm, axis_dir_mm,
     """The photo (``shape`` = (H, W)) of a flat *label* wrapped round a cylinder -> (H, W[, C]). The label's columns
     run round the axis from ``phi0_label_deg``, its rows along the axis from ``s0_label_mm`` (default: centred on
     the axis point); ``label_mm_per_px`` its pixel size. Rays are cast from the camera (pinhole ``K``, optional
-    ``dist`` applied by iterating the inverse) and meet the near side of the cylinder."""
+    ``dist`` applied by iterating the inverse) and meet the near side of the cylinder. The photo has the label's own
+    values, an integer label's too, and ``background`` is one of them."""
     op = "cylinder_label_render"
-    lab = _image(label, op)
+    lab = _image(label, op, unit=False)
     k = _K(K, op)
     A = _vec3(axis_point_mm, "axis_point_mm", op)
     d, e1, e2 = _frame(A, _vec3(axis_dir_mm, "axis_dir_mm", op))

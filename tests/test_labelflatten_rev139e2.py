@@ -84,3 +84,29 @@ def test_7_fitted_edges_that_cross_near_an_end_are_refused(row, slope, seed):
         lf.cylinder_from_edges([np.column_stack([rows, c]) for c in cols], K, 20.0)
     apart = [np.column_stack([rows, c + s]) for c, s in zip(cols, np.sign(cols[0, 10] - cols[1, 10]) * np.array([4, -4]))]
     assert lf.cylinder_from_edges(apart, K, 20.0)["distance_mm"] > 0       # a cone's edges that would meet just outside: as before
+
+
+# ---- 5. whole-number labels rendered; 14. the other byte order -------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("kind,back", [(np.uint8, 200.0), (">u2", 51234.0)])
+def test_5_a_label_is_rendered_in_its_own_values(kind, back):
+    K, lab = cam(800, 200, 240), np.full((60, 80), 77, np.dtype(kind))
+    lab[:, 40:] = 130
+    args = (0.5, K, (0, 0, 200), (0, 1, 0), 20.0, (200, 240))
+    a, b = (lf.cylinder_label_render(v, *args, background=back, phi0_label_deg=-57.0) for v in (lab, lab.astype(float)))
+    assert a == pytest.approx(b, abs=1e-9) and a.max() == back and np.sum(np.abs(a - 77) < 1e-6) > 1000
+
+
+@pytest.mark.parametrize("kind,white", [(">u2", 65535), ("<u2", 65535), ("u1", 255)])
+def test_14_either_byte_order_opens_from_0_to_1(kind, white):
+    from fullseye import ledger as ops
+    K, mod = cam(1200, 520, 720), 1.0 - np.asarray(ops.qr_encode("BATCH-77-Q")["modules"], float)
+    lab = np.pad(np.kron(mod, np.ones((8, 8))), 40, constant_values=1.0)
+    turned = dict(phi0_label_deg=-math.degrees(lab.shape[1] / 2 * 0.14 / 30))
+    photo = lf.cylinder_label_render(lab, 0.14, K, (0, 0, 220), (0, 1, 0), 30.0, (520, 720), background=1.0, **turned)
+    photo = np.round(white * (0.1 + 0.8 * photo)).astype(np.dtype(kind))
+    kw = dict(mm_per_px=0.16, fill=1.0, s_range_mm=(-24, 24), phi_range_deg=(-50, 50))
+    flat = lf.cylinder_flatten(photo, K, (0, 0, 220), (0, 1, 0), 30.0, **kw)["image"]
+    assert flat.max() <= 1 and ops.qr_read(flat)["text"] == "BATCH-77-Q"
+    with pytest.raises(ValueError, match="white is 1.0"):
+        lf.cylinder_flatten(photo, K, (0, 0, 220), (0, 1, 0), 30.0, **dict(kw, fill=float(white)))
