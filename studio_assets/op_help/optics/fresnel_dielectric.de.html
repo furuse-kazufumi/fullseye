@@ -11,6 +11,18 @@
 <p>Rückgabewert: Reflexionsgrad R (gleiche Form wie cos_i, 0–1). Einfall jenseits des Grenzwinkels ergibt <b>exakt 1.0</b> (Totalreflexion).</p>
 <p>Gegenprobe (in Tests fixiert): bei senkrechtem Einfall ((n1−n2)/(n1+n2))² (air→BK7 = 0.04), beim Brewster-Winkel ist die p-Polarisation 0 (unter 1e-15), jenseits des Grenzwinkels 1.0. Der Transmissionsgrad ist 1 − R (Grenzfläche ohne Absorption, die Energiebilanz geht auf).</p>
 <p>Leere Eingabe (<code style="color:#22d3bf">cos_i</code> mit 0 Elementen) löst <code style="color:#22d3bf">ValueError</code> aus.</p>
+<p><code class="formula">R = \frac{1}{2} \left( \left( \frac{n_{1} c_{i} - n_{2} c_{t}}{n_{1} c_{i} + n_{2} c_{t}} \right)^{2} + \left( \frac{n_{1} c_{t} - n_{2} c_{i}}{n_{1} c_{t} + n_{2} c_{i}} \right)^{2} \right)</code></p>
+<p>Diese Formel gilt nur, wenn <code style="color:#22d3bf">polarization == &#x27;unpolarized&#x27; and n1 * sqrt(1 - cos_i**2) &lt;= n2</code></p>
+<p>R = <code style="color:#22d3bf">return</code> · n_1 = <code style="color:#22d3bf">n1</code> · n_2 = <code style="color:#22d3bf">n2</code> · c_i = <code style="color:#22d3bf">abs(cos_i)</code> · c_t = <code style="color:#22d3bf">sqrt(1 - (n1 / n2)**2 * (1 - cos_i**2))</code></p>
+<p><code class="formula">R = \left( \frac{n_{1} c_{i} - n_{2} c_{t}}{n_{1} c_{i} + n_{2} c_{t}} \right)^{2}</code></p>
+<p>Diese Formel gilt nur, wenn <code style="color:#22d3bf">polarization == &#x27;s&#x27; and n1 * sqrt(1 - cos_i**2) &lt;= n2</code></p>
+<p>R = <code style="color:#22d3bf">return</code> · n_1 = <code style="color:#22d3bf">n1</code> · n_2 = <code style="color:#22d3bf">n2</code> · c_i = <code style="color:#22d3bf">abs(cos_i)</code> · c_t = <code style="color:#22d3bf">sqrt(1 - (n1 / n2)**2 * (1 - cos_i**2))</code></p>
+<p><code class="formula">R = \left( \frac{n_{1} c_{t} - n_{2} c_{i}}{n_{1} c_{t} + n_{2} c_{i}} \right)^{2}</code></p>
+<p>Diese Formel gilt nur, wenn <code style="color:#22d3bf">polarization == &#x27;p&#x27; and n1 * sqrt(1 - cos_i**2) &lt;= n2</code></p>
+<p>R = <code style="color:#22d3bf">return</code> · n_1 = <code style="color:#22d3bf">n1</code> · n_2 = <code style="color:#22d3bf">n2</code> · c_i = <code style="color:#22d3bf">abs(cos_i)</code> · c_t = <code style="color:#22d3bf">sqrt(1 - (n1 / n2)**2 * (1 - cos_i**2))</code></p>
+<p><code class="formula">R = 1</code></p>
+<p>Diese Formel gilt nur, wenn <code style="color:#22d3bf">n1 * sqrt(1 - cos_i**2) &gt; n2</code></p>
+<p>R = <code style="color:#22d3bf">return</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Familienweiter Eingabevertrag (fail-closed)</h3>
 <p>Jeder optics-Operator prüft seine Eingabe vor der Berechnung (nichts rutscht stillschweigend durch):</p>
 <p style="margin:2px 0 2px 12px">• <b>Einheiten stecken im Argumentnamen</b> — <code style="color:#22d3bf">_mm</code> / <code style="color:#22d3bf">_um</code> / <code style="color:#22d3bf">_deg</code> / <code style="color:#22d3bf">_mrad</code>. Eine Verwechslung von mm und µm stürzt nicht ab, sondern liefert eine plausibel aussehende falsche Antwort; der Name verhindert das. Aus der Größenordnung wird nie auf die Einheit geschlossen.</p>

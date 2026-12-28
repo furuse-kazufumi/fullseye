@@ -1,0 +1,29 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">formula_mathml — ANNOTATE <code style="color:#22d3bf">formula</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">text</code> → <code style="color:#22d3bf">text</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.formula_mathml(latex, display=True)</code> (die Implementierung direkt: <code style="color:#22d3bf">import formula; formula.formula_mathml(latex, display=True)</code>; aus dem Register: <code style="color:#22d3bf">opsannotate.get(&quot;formula_mathml&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
+<p>Eine Formel als <code style="color:#22d3bf">&lt;math&gt;</code>-Element (MathML) für HTML. <code style="color:#22d3bf">display=False</code> ist die Form im Satz.</p>
+<p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Examples</h4>
+<p>&gt;&gt;&gt; import formula</p>
+<p>&gt;&gt;&gt; &quot;&lt;mfrac&gt;&lt;mrow&gt;&lt;mn&gt;1&lt;/mn&gt;&lt;/mrow&gt;&lt;mrow&gt;&lt;mn&gt;2&lt;/mn&gt;&lt;/mrow&gt;&lt;/mfrac&gt;&quot; in formula.formula_mathml(r&quot;\frac{1}{2}&quot;)</p>
+<p>True</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideannotate:figure_annotation">Leitfaden zur Familie figure_annotation</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Hintergrundwissen (Physik und Konventionen hinter diesem Operator)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideannotate:dataset_conventions">dataset_conventions</a> — Konventionen für Trainingsdatensätze — COCO / YOLO / VOC und Fallstricke in der Sichtprüfung</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
+<p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
+<p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>
+<p style="margin:2px 0 2px 12px">• Der kanonische Algorithmus (Autor, Jahr) und seine Anwendungen stehen im <b>Familienleitfaden</b> oben.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführbare Beispiele (verifizierte Samples, die diesen Operator wirklich aufrufen)</h3>
+<p style="margin:2px 0 2px 12px">• (noch keine)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Typkompatible Folge-Operatoren (nehmen <code style="color:#22d3bf">text</code> als Eingabe)</h3>
+<p><a style="color:#22d3bf" href="opannotate:measure_text">measure_text</a> · <a style="color:#22d3bf" href="opannotate:text_box">text_box</a> · <a style="color:#22d3bf" href="opannotate:leader_line">leader_line</a> · <a style="color:#22d3bf" href="opannotate:annotate_text_path_layout">annotate_text_path_layout</a> · <a style="color:#22d3bf" href="opannotate:annotate_text_path">annotate_text_path</a> · <a style="color:#22d3bf" href="opannotate:annotate_table_layout">annotate_table_layout</a> · <a style="color:#22d3bf" href="opannotate:annotate_table">annotate_table</a> · <a style="color:#22d3bf" href="opannotate:formula_image">formula_image</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Gleiche Kategorie (<code style="color:#22d3bf">formula</code>)</h3>
+<p><a style="color:#22d3bf" href="opannotate:formula_image">formula_image</a> · <a style="color:#22d3bf" href="opannotate:formula_svg">formula_svg</a> · <a style="color:#22d3bf" href="opannotate:op_formula">op_formula</a> · <a style="color:#22d3bf" href="opannotate:formula_values">formula_values</a> · <a style="color:#22d3bf" href="opannotate:annotate_formula_layout">annotate_formula_layout</a> · <a style="color:#22d3bf" href="opannotate:annotate_formula">annotate_formula</a> · <a style="color:#22d3bf" href="opannotate:result_latex">result_latex</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: formula.py — ANNOTATE Operator-Registry. Diese Notiz wird von <code style="color:#22d3bf">tools/opdocs.py md</code> erzeugt (nicht von Hand bearbeiten).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

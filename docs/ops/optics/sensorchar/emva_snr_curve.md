@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_emva1288_in_camera_processing, poc_emva1288_sensor]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # emva_snr_curve — OPTICS `sensorchar` op
@@ -25,6 +25,11 @@ SNR = η μ_p / √(σ²_d + σ²_q/K² + η μ_p)、SNR_ideal = √μ_p。低�
 返り値 ``(n, 3)``: 列 = μ_p, SNR, SNR_ideal。
 
 **Raises** ``ValueError``: μ_p が負 / η が (0, 1] の外 / σ_d・σ_q² が負 / K が正でない。
+
+$$S = \frac{\eta \mu_{p}}{\sqrt{\sigma_{d}^{2} + \frac{\sigma_{q}^{2}}{K^{2}} + \eta \mu_{p}}}$$
+
+S = `return[0, 1]` · η = `eta` · μ_p = `mu_p` · σ_d = `sigma_d` · σ_q = `sqrt(sigma_q2)` · K = `K`
+
 
 ## ファミリ共通の入力契約(fail-closed)
 
@@ -55,7 +60,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`matrix` を入力に取れる)
 
-[abcd_trace](../geometric/abcd_trace.md) · [emva_filter_distortion](emva_filter_distortion.md) · [mueller_apply](../polarization/mueller_apply.md) · [mueller_checks](../polarization/mueller_checks.md) · [equirect_rotate](../omni360/equirect_rotate.md) · [pixel_shift_capture](../pixelshift/pixel_shift_capture.md) · [pixel_shift_merge](../pixelshift/pixel_shift_merge.md) · [pixel_shift_motion_mask](../pixelshift/pixel_shift_motion_mask.md)
+[abcd_trace](../geometric/abcd_trace.md) · [emva_filter_distortion](emva_filter_distortion.md) · [grow_surface](../grown_surface/grow_surface.md) · [mueller_apply](../polarization/mueller_apply.md) · [mueller_checks](../polarization/mueller_checks.md) · [equirect_rotate](../omni360/equirect_rotate.md) · [pixel_shift_capture](../pixelshift/pixel_shift_capture.md) · [pixel_shift_merge](../pixelshift/pixel_shift_merge.md)
 
 ## 同カテゴリ(`sensorchar`)
 

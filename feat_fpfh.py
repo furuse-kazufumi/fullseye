@@ -32,6 +32,10 @@ def voxel_downsample(points, voxel_size):
         raise ValueError("voxel_downsample: points must be a non-empty (N, 3) "
                          "array, got %r — an upstream filter may have emptied "
                          "the cloud" % (P.shape,))
+    import native_kernels
+    done = native_kernels.try_thin_points(P, (0.0, 0.0, 0.0), voxel_size)
+    if done is not None:
+        return done
     key = np.floor(P / voxel_size).astype(np.int64)
     order = np.lexsort((key[:, 2], key[:, 1], key[:, 0]))
     ks = key[order]; Ps = P[order]

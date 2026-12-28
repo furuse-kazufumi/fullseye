@@ -18,18 +18,18 @@
 | tier | 件数 |
 |---|---:|
 | `required` | 49 |
-| `suitable` | 2230 |
-| `partial` | 674 |
-| `none` | 1012 |
-| **合計** | **3965** |
+| `suitable` | 2252 |
+| `partial` | 679 |
+| `none` | 1050 |
+| **合計** | **4030** |
 
 ## GPU 対応率
 
 指標 = `gpu_status=あり` の件数 ÷ (`required` + `suitable`) の件数(件数÷全体ではない)。現状値をそのまま書く(低くてよい)。
 
 - gpu 経路あり: **161**
-- `required` + `suitable`: **2279**
-- **GPU 対応率 = 7.1%** (161 / 2279)
+- `required` + `suitable`: **2301**
+- **GPU 対応率 = 7.0%** (161 / 2301)
 
 正直な内訳: gpu 経路を持つ op のうち 49 件は `partial`(領域モルフォロジ等)、0 件は `none` で、分母には入らない(分子にのみ計上)。
 
@@ -53,6 +53,7 @@
 | ball | 0 | 15 | 0 | 18 | 33 |
 | terrain | 0 | 11 | 6 | 11 | 28 |
 | texture | 0 | 28 | 0 | 0 | 28 |
+| armkin | 0 | 2 | 0 | 25 | 27 |
 | puck | 0 | 13 | 0 | 13 | 26 |
 | render | 1 | 23 | 2 | 0 | 26 |
 | carla | 0 | 15 | 0 | 10 | 25 |
@@ -91,7 +92,6 @@
 | pegfail | 0 | 1 | 0 | 15 | 16 |
 | polarization | 0 | 16 | 0 | 0 | 16 |
 | wave | 0 | 13 | 1 | 2 | 16 |
-| armkin | 0 | 2 | 0 | 13 | 15 |
 | feature | 0 | 15 | 0 | 0 | 15 |
 | model | 0 | 3 | 4 | 8 | 15 |
 | pegsym | 0 | 9 | 0 | 6 | 15 |
@@ -171,10 +171,12 @@
 | ocr | 0 | 4 | 0 | 5 | 9 |
 | rle_region | 0 | 3 | 6 | 0 | 9 |
 | sem | 0 | 5 | 1 | 3 | 9 |
+| solid | 0 | 6 | 3 | 0 | 9 |
 | structured_light | 0 | 9 | 0 | 0 | 9 |
 | ttc | 0 | 6 | 1 | 2 | 9 |
 | watervision | 0 | 5 | 0 | 4 | 9 |
 | curvature | 0 | 6 | 2 | 0 | 8 |
+| formula | 0 | 2 | 0 | 6 | 8 |
 | grating_interf | 0 | 3 | 0 | 5 | 8 |
 | group | 0 | 1 | 2 | 5 | 8 |
 | hdr | 0 | 6 | 0 | 2 | 8 |
@@ -188,6 +190,7 @@
 | post | 0 | 7 | 0 | 1 | 8 |
 | reconstruct | 3 | 1 | 4 | 0 | 8 |
 | shape_from_polarization | 0 | 8 | 0 | 0 | 8 |
+| soft_body | 0 | 0 | 2 | 6 | 8 |
 | tolerancing | 0 | 0 | 0 | 8 | 8 |
 | annotate3d | 0 | 6 | 1 | 0 | 7 |
 | anomaly_eval | 0 | 7 | 0 | 0 | 7 |
@@ -244,7 +247,6 @@
 | plenoptic | 0 | 3 | 0 | 3 | 6 |
 | refine | 2 | 3 | 1 | 0 | 6 |
 | simulate | 0 | 4 | 1 | 1 | 6 |
-| solid | 0 | 3 | 3 | 0 | 6 |
 | subpix | 0 | 6 | 0 | 0 | 6 |
 | target | 0 | 2 | 1 | 3 | 6 |
 | text | 0 | 4 | 1 | 1 | 6 |
@@ -306,12 +308,16 @@
 | estimate | 3 | 1 | 0 | 0 | 4 |
 | geodesic | 0 | 2 | 2 | 0 | 4 |
 | glassbody | 0 | 3 | 1 | 0 | 4 |
+| grown_surface | 0 | 1 | 0 | 3 | 4 |
 | humanoid | 0 | 0 | 0 | 4 | 4 |
 | hydrology | 0 | 4 | 0 | 0 | 4 |
 | interface | 0 | 2 | 2 | 0 | 4 |
 | layout | 0 | 1 | 0 | 3 | 4 |
 | lensfile | 0 | 0 | 0 | 4 | 4 |
 | lidar | 0 | 2 | 1 | 1 | 4 |
+| line_defect | 0 | 4 | 0 | 0 | 4 |
+| liquid_shape | 0 | 0 | 3 | 1 | 4 |
+| liquid_vessel | 0 | 3 | 0 | 1 | 4 |
 | macro | 0 | 4 | 0 | 0 | 4 |
 | match | 0 | 4 | 0 | 0 | 4 |
 | moment_invariant | 0 | 1 | 3 | 0 | 4 |
@@ -357,6 +363,7 @@
 | cuttouch | 0 | 0 | 0 | 3 | 3 |
 | deformation | 0 | 3 | 0 | 0 | 3 |
 | doseunif | 0 | 1 | 0 | 2 | 3 |
+| drift | 0 | 0 | 0 | 3 | 3 |
 | dtof | 0 | 2 | 1 | 0 | 3 |
 | dual | 0 | 3 | 0 | 0 | 3 |
 | entry | 0 | 1 | 2 | 0 | 3 |
@@ -377,6 +384,7 @@
 | noise | 0 | 3 | 0 | 0 | 3 |
 | optimization | 0 | 0 | 0 | 3 | 3 |
 | pairs | 0 | 2 | 1 | 0 | 3 |
+| part_stress | 0 | 1 | 0 | 2 | 3 |
 | particle | 0 | 1 | 0 | 2 | 3 |
 | path | 0 | 3 | 0 | 0 | 3 |
 | photometry | 0 | 3 | 0 | 0 | 3 |
@@ -393,10 +401,12 @@
 | reflectance | 0 | 3 | 0 | 0 | 3 |
 | scale | 0 | 0 | 2 | 1 | 3 |
 | scene_flow3d | 0 | 0 | 3 | 0 | 3 |
+| schlieren | 0 | 3 | 0 | 0 | 3 |
 | selfmotion | 0 | 2 | 0 | 1 | 3 |
 | sensor | 0 | 3 | 0 | 0 | 3 |
 | sensorgeneral | 0 | 3 | 0 | 0 | 3 |
 | skyline | 0 | 3 | 0 | 0 | 3 |
+| smoke_transport | 0 | 2 | 0 | 1 | 3 |
 | spad | 0 | 0 | 0 | 3 | 3 |
 | stereo | 0 | 3 | 0 | 0 | 3 |
 | stream | 0 | 1 | 0 | 2 | 3 |
@@ -435,6 +445,7 @@
 | image | 0 | 2 | 0 | 0 | 2 |
 | lamina | 0 | 2 | 0 | 0 | 2 |
 | lattice | 0 | 0 | 0 | 2 | 2 |
+| learn | 0 | 0 | 0 | 2 | 2 |
 | lifetime | 0 | 0 | 0 | 2 | 2 |
 | loop | 0 | 2 | 0 | 0 | 2 |
 | mirror | 0 | 1 | 1 | 0 | 2 |
@@ -454,6 +465,7 @@
 | sample | 0 | 2 | 0 | 0 | 2 |
 | section | 0 | 0 | 2 | 0 | 2 |
 | series | 0 | 2 | 0 | 0 | 2 |
+| shallow_water | 0 | 1 | 0 | 1 | 2 |
 | stack | 0 | 2 | 0 | 0 | 2 |
 | stimulus | 0 | 2 | 0 | 0 | 2 |
 | suspect | 0 | 0 | 2 | 0 | 2 |
@@ -463,6 +475,7 @@
 | validate | 0 | 2 | 0 | 0 | 2 |
 | verification | 0 | 0 | 0 | 2 | 2 |
 | volume | 2 | 0 | 0 | 0 | 2 |
+| white_balance | 0 | 2 | 0 | 0 | 2 |
 | aggregate | 0 | 1 | 0 | 0 | 1 |
 | barcode | 0 | 1 | 0 | 0 | 1 |
 | blend | 0 | 1 | 0 | 0 | 1 |

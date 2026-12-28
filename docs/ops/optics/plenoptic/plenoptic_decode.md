@@ -8,7 +8,7 @@ gpu: なし
 examples: [plenoptic_decode_pipeline, poc_plenoptic_camera]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # plenoptic_decode — OPTICS `plenoptic` op
@@ -53,7 +53,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`lightfield` を入力に取れる)
 
-[plenoptic_refocus_depth](plenoptic_refocus_depth.md)
+[grow_surface](../grown_surface/grow_surface.md) · [plenoptic_refocus_depth](plenoptic_refocus_depth.md)
 
 ## 同カテゴリ(`plenoptic`)
 

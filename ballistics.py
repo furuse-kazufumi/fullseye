@@ -20,6 +20,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
+import native_kernels
 from backend_safe import require_int_param, require_positive_finite
 from arrayform import finite_vec3 as _v3
 
@@ -195,6 +196,9 @@ def flight_ode(p0, v0, omega, bp: dict, t_end: float, dt: float = 1e-3) -> dict:
     if t_end < 0 or dt <= 0:
         raise ValueError("need t_end ≥ 0 and dt > 0")
     n = int(math.floor(t_end / dt + 1e-9)) + 1
+    done = native_kernels.try_ball_flight(p, v, w, bp, dt, n - 1)
+    if done is not None:
+        return {"t": np.arange(n) * dt, "p": done[0], "v": done[1], "omega": done[2]}
     P, V, W = [p], [v], [w]
     for _ in range(n - 1):
         p, v, w = _rk4(p, v, w, dt, bp)
@@ -212,6 +216,9 @@ def flight_state_at(p0, v0, omega, bp: dict, T: float, n_steps: int = 50) -> dic
     if n_steps < 1:
         raise ValueError("n_steps must be ≥ 1")
     h = float(T) / n_steps
+    done = native_kernels.try_ball_flight(p, v, w, bp, h, n_steps, path=False)
+    if done is not None:
+        return {"p": done[0], "v": done[1], "omega": done[2]}
     for _ in range(n_steps):
         p, v, w = _rk4(p, v, w, h, bp)
     return {"p": np.asarray(p), "v": np.asarray(v), "omega": np.asarray(w)}
@@ -901,6 +908,9 @@ def thrust_ode(p0, v0, thrust, bp: dict, t_end: float, dt: float = 1e-3) -> dict
     if n > _MAX_ODE_STEPS:
         raise ValueError("thrust_ode: t_end / dt = %d steps exceeds %d — check the units (t in seconds) or use a larger dt"
                          % (n - 1, _MAX_ODE_STEPS - 1))
+    done = native_kernels.try_ball_flight(p, v, None, bp, dt, n - 1, thrust=a)
+    if done is not None:
+        return {"t": np.arange(n, dtype=np.float64) * dt, "p": done[0], "v": done[1]}
     P, V = [p], [v]
     for _ in range(n - 1):
         p, v = _rk4_thrust(p, v, dt, bp, a)

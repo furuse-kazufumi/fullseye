@@ -1,0 +1,64 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">cad_compare_photo — 3D <code style="color:#22d3bf">part_stress</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">image2d × image2d × table</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.cad_compare_photo(photo_before, photo_after, calculation, *, mm_per_px, origin_px, region=None, still_photos=None, measured_load_n=None, y_up=False, noise_pairs=8, seed=0) -&gt; &#x27;dict&#x27;</code> (implementation को सीधे call करना हो तो <code style="color:#22d3bf">import cadphoto; cadphoto.cad_compare_photo(photo_before, photo_after, calculation, *, mm_per_px, origin_px, region=None, still_photos=None, measured_load_n=None, y_up=False, noise_pairs=8, seed=0) -&gt; &#x27;dict&#x27;</code>, registry से लेना हो तो <code style="color:#22d3bf">ops3d.get(&quot;cad_compare_photo&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
+<p>निकाले गए विस्थापन से भार-पूर्व फ़ोटो को हिलाकर, असली फ़ोटो जैसे ही मापन से गुज़ारकर तुलना करता है, और शोर से तय रेखा से बताता है कि फ़ोटो में दिखने वाला अंतर है या नहीं।</p>
+<p>&gt; नीचे का विस्तृत विवरण मूल text में है — सारांश और headings का अनुवाद हो चुका है।</p>
+<p>Compare a stress calculation with photographs of the real part before and under load, both through the same measurement.</p>
+<p>The photograph without load is moved by the calculated displacement and then measured like the real one (<code style="color:#22d3bf">fullseye.dic_displacement</code>), so that the errors of the measurement are on both sides.  Shift and turn of the camera or the part are taken out first, as a real turn; brightness and contrast are matched.  The limit above which a difference counts as seen comes from repeated noise, and from unloaded photographs where they are noisier, <b>before</b> the real difference is looked at; it cannot be set by the caller.  Of 126 simulated pairs with a right calculation (turned up to 5 degrees, shifted by up to 12 pixels, other light and patterns) none was reported, so the rate of false reports is below about 2.4 %; <code style="color:#22d3bf">strain_ratio</code> was off by up to 1.5 %.</p>
+<p>★A difference that is not seen is not a proof: wrong supports far from the picture leave no trace in it, factors of load, Young&#x27;s modulus and thickness can cancel, and the largest stress at an edge lies where the measurement cannot look (20 pixels from the edge of the part and of the picture).</p>
+<p>Args:</p>
+<p>photo_before: grey picture without load.  The part needs a fine random pattern.</p>
+<p>photo_after: grey picture under load, same camera and size.</p>
+<p>calculation: result of <code style="color:#22d3bf">cad_solve_stress</code>, or <code style="color:#22d3bf">{&quot;nodes_mm&quot;: (n, 2 or 3), &quot;displacement_mm&quot;: (n, 2 or 3)}</code>, or a CSV file of any other program</p>
+<p>with the columns <code style="color:#22d3bf">x, y, ux, uy</code> (<code style="color:#22d3bf">z</code> too for a solid: the face with the largest z is the seen one), in mm.</p>
+<p>mm_per_px: size of a pixel on the part.</p>
+<p>origin_px: <code style="color:#22d3bf">(column, row)</code> of the calculation&#x27;s point (0, 0) in the picture.</p>
+<p>region: true where the part is in <code style="color:#22d3bf">photo_before</code>.  Default: everywhere inside the calculation; when that comes without <code style="color:#22d3bf">elements</code>, holes are filled, so give it</p>
+<p>when there are holes.  Without it a part that is larger than the calculation is not noticed.</p>
+<p>Where the part is in <code style="color:#22d3bf">photo_after</code> is found from the calculation and the movement.</p>
+<p>still_photos: at least 3 more pictures without load.  They widen the limit where the camera is noisier than the even noise that is added</p>
+<p><code style="color:#22d3bf">noise_pairs</code> times in the strength found in the pictures; they never narrow it.  The part does not move between them, so the error of reading</p>
+<p>between the pixels is not in them (0 without movement, 14 to 21 microstrain at a quarter of a pixel): alone they blamed a right calculation in one of</p>
+<p>four cases.  In 240 simulated pairs with a right calculation 3, 5 and 10 pictures, and none, blamed 0 (below 1.3 %).</p>
+<p>荷重なしの写真(3 枚以上)。カメラの雑音が、写真から求めた一様な雑音より大きい所でだけ限りを広げる。狭めることはない。枚数を増やしても見つけやすくはならない。</p>
+<p>measured_load_n: the force read from the machine.  Without it the size of the stress is not checked, whatever the picture shows.</p>
+<p>y_up: true when y of the calculation runs up in the picture.</p>
+<p>noise_pairs: repetitions for the limit, at least 4.</p>
+<p>seed: start of the random numbers.</p>
+<p>Returns:</p>
+<p><code style="color:#22d3bf">difference_seen</code> (bool) and <code style="color:#22d3bf">answer</code> (the same in words, with the share of the part it holds for); <code style="color:#22d3bf">largest_difference</code> and <code style="color:#22d3bf">limit</code> (in units of the noise of a square of about 100 x 100 pixels), <code style="color:#22d3bf">limit_from</code>, <code style="color:#22d3bf">limit_samples</code>; <code style="color:#22d3bf">squares</code> (3, rows,</p>
+<p>columns: xx, yy, xy; each is half a square further than the one before); <code style="color:#22d3bf">strain_photo</code>, <code style="color:#22d3bf">strain_calculation</code>, <code style="color:#22d3bf">strain_difference</code> (3, rows, columns; NaN where <code style="color:#22d3bf">usable</code> is false), <code style="color:#22d3bf">usable</code> (pixels that may be</p>
+<p>compared), <code style="color:#22d3bf">measured_share</code> (how much of the part inside its edges was compared; the part is <code style="color:#22d3bf">region</code>, whether the calculation reaches it or not),</p>
+<p><code style="color:#22d3bf">outside_share</code> (how much of it has no calculation), <code style="color:#22d3bf">not_compared</code> (those pixels), <code style="color:#22d3bf">noise_strain</code> (3, for one pixel), <code style="color:#22d3bf">smallest_strain</code> (3: the</p>
+<p>mean difference over one square that reaches the limit); <code style="color:#22d3bf">strain_ratio</code> (photo / calculation; NaN when the calculated strain is too small to tell) with <code style="color:#22d3bf">strain_ratio_noise</code>; <code style="color:#22d3bf">stress_photo_mpa</code>, <code style="color:#22d3bf">stress_calculation_mpa</code></p>
+<p>and <code style="color:#22d3bf">stress_difference_mpa</code> (von Mises in plane stress, when the calculation brings <code style="color:#22d3bf">young_mpa</code> and <code style="color:#22d3bf">poisson</code>); <code style="color:#22d3bf">stress_size_checked</code> and <code style="color:#22d3bf">stress_size_reason</code>;</p>
+<p><code style="color:#22d3bf">load_ratio</code>; <code style="color:#22d3bf">shift_px</code>, <code style="color:#22d3bf">turn_deg</code>; <code style="color:#22d3bf">notes</code>.</p>
+<p>Raises:</p>
+<p>ValueError: pictures of different size, a calculation that does not reach the picture, photographs that do not match each other, fewer than 3 still photographs, or no usable place left.</p>
+<p>呼び出し例 / call example::</p>
+<p>import numpy as np</p>
+<p>import cadphoto</p>
+<p>from scipy import ndimage</p>
+<p>rng = np.random.default_rng(0)</p>
+<p>a = ndimage.gaussian_filter(rng.random((300, 400)), 1.8)</p>
+<p>a = (a - a.min()) / np.ptp(a)</p>
+<p>b = ndimage.shift(a, (0.3, 0.2), order=5, mode=&quot;mirror&quot;)                       # moved, not strained</p>
+<p>x, y = np.meshgrid(np.linspace(-1, 21, 12), np.linspace(-1, 16, 9))</p>
+<p>still = {&quot;nodes_mm&quot;: np.column_stack([x.ravel(), y.ravel()]), &quot;displacement_mm&quot;: np.zeros((x.size, 2))}</p>
+<p>r = cadphoto.cad_compare_photo(a + 0.01 * rng.standard_normal(a.shape), b + 0.01 * rng.standard_normal(a.shape), still, mm_per_px=0.05, origin_px=(0, 0), noise_pairs=4)</p>
+<p>assert not r[&quot;difference_seen&quot;] and not r[&quot;stress_size_checked&quot;]</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>
+<p style="margin:2px 0 2px 12px">• Sample data catalog (DL URL / license) — 2-D के लिए skimage.data (BSD/public) + synthetic, 3-D के लिए real data sources (Stanford/PDS आदि) के DL URL।</p>
+<p style="margin:2px 0 2px 12px">• Operators का स्रोत और संदर्भ — इस op family के मूल research/methods के स्रोत।</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">चलाए जा सकने वाले उदाहरण (verified samples जो सच में यह op call करते हैं)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example3d:cad_stress_photo">cad_stress_photo</a> — <code style="color:#22d3bf">py -3.11 examples_3d/cad_stress_photo.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">वे अगले ops जिनसे type जुड़ता है (<code style="color:#22d3bf">table</code> को input के रूप में लेते हैं)</h3>
+<p><a style="color:#22d3bf" href="op3d:ppf_pose_hypotheses">ppf_pose_hypotheses</a> · <a style="color:#22d3bf" href="op3d:pose_nms_symmetry">pose_nms_symmetry</a> · <a style="color:#22d3bf" href="op3d:fuse_to_voxel">fuse_to_voxel</a> · <a style="color:#22d3bf" href="op3d:soft_equilibrium">soft_equilibrium</a> · <a style="color:#22d3bf" href="op3d:soft_grip">soft_grip</a> · <a style="color:#22d3bf" href="op3d:cable_shape">cable_shape</a> · <a style="color:#22d3bf" href="op3d:cad_solve_stress">cad_solve_stress</a> · <a style="color:#22d3bf" href="op3d:mesh_select_lod">mesh_select_lod</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">इसी category के (<code style="color:#22d3bf">part_stress</code>)</h3>
+<p><a style="color:#22d3bf" href="op3d:cad_read_step">cad_read_step</a> · <a style="color:#22d3bf" href="op3d:cad_solve_stress">cad_solve_stress</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: cadphoto.py — 3D operator registry. यह per-op note <code style="color:#22d3bf">tools/opdocs.py md</code> से अपने-आप generate होता है (हाथ से edit न करें)।*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

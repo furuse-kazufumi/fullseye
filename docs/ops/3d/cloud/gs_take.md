@@ -8,7 +8,7 @@ gpu: なし
 examples: [select_gaussians]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # gs_take — 3D `cloud` op
@@ -51,7 +51,7 @@ Examples
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[ppf_pose_hypotheses](../match_pose/ppf_pose_hypotheses.md) · [pose_nms_symmetry](../match_pose/pose_nms_symmetry.md) · [fuse_to_voxel](../fusion/fuse_to_voxel.md) · [mesh_select_lod](../resolution/mesh_select_lod.md) · [gs_write](gs_write.md) · [gs_to_cloud](gs_to_cloud.md) · [gs_features](gs_features.md) · [gs_select](gs_select.md)
+[ppf_pose_hypotheses](../match_pose/ppf_pose_hypotheses.md) · [pose_nms_symmetry](../match_pose/pose_nms_symmetry.md) · [fuse_to_voxel](../fusion/fuse_to_voxel.md) · [soft_equilibrium](../soft_body/soft_equilibrium.md) · [soft_grip](../soft_body/soft_grip.md) · [cable_shape](../soft_body/cable_shape.md) · [cad_solve_stress](../part_stress/cad_solve_stress.md) · [cad_compare_photo](../part_stress/cad_compare_photo.md)
 
 ## 同カテゴリ(`cloud`)
 

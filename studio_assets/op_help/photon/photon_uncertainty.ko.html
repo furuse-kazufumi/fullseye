@@ -10,6 +10,12 @@
 <p>*zero_floor* replaces counts below it before the square root. It exists because <code style="color:#22d3bf">N = 0</code> gives <code style="color:#22d3bf">sqrt(0) = 0</code>, i.e. &quot;this pixel is exactly zero with no uncertainty&quot;, which is wrong: the 95% Poisson upper limit for a single observed zero is about 3 photons. Set <code style="color:#22d3bf">zero_floor=1.0</code> for the common &quot;one-count prior&quot; convention. It is <b>not</b> applied silently — the default is 0.0 and the absolute map really does return 0 there.</p>
 <p>Returns a float64 <code style="color:#22d3bf">(H, W)</code> image.</p>
 <p><b>Raises</b> <code style="color:#22d3bf">ValueError</code>: negative, non-finite or non-2-D *counts*, a negative *zero_floor*, and — instead of returning <code style="color:#22d3bf">inf</code> — <code style="color:#22d3bf">relative=True</code> with any pixel at 0 after the floor (that is the division <code style="color:#22d3bf">1/sqrt(0)</code>; pass <code style="color:#22d3bf">zero_floor &gt; 0</code> to say what a zero should mean).</p>
+<p><code class="formula">u = \sqrt{\max ( n , n_{0} )}</code></p>
+<p>이 식이 성립하는 조건: <code style="color:#22d3bf">relative == False</code></p>
+<p>u = <code style="color:#22d3bf">return</code> · n = <code style="color:#22d3bf">counts</code> · n_0 = <code style="color:#22d3bf">zero_floor</code></p>
+<p><code class="formula">u = \frac{1}{\sqrt{\max ( n , n_{0} )}}</code></p>
+<p>이 식이 성립하는 조건: <code style="color:#22d3bf">relative == True</code></p>
+<p>u = <code style="color:#22d3bf">return</code> · n = <code style="color:#22d3bf">counts</code> · n_0 = <code style="color:#22d3bf">zero_floor</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidephoton:photon_timeresolved">photon_timeresolved 패밀리 가이드</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>

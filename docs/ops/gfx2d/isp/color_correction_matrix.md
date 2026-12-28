@@ -8,7 +8,7 @@ gpu: なし
 examples: [raw_to_display_isp]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # color_correction_matrix — GFX2D `isp` op
@@ -20,7 +20,8 @@ version: 1.3.7  # fullseye lib version this note was generated for
 ## 使い方
 
 Apply a 3x3 colour-correction matrix: ``out = rgb @ ccm.T`` per pixel,
-clipped to ``[0, 1]``.
+clipped to ``[0, 1]`` (colour / color correction; for white balance, a diagonal matrix, see
+:mod:`colorconstancy`).
 
 The CCM maps the sensor's spectral response onto the display primaries. With
 *normalize_rows* (default) every row is divided by its sum so that **white

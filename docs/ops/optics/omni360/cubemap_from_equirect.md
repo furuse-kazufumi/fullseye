@@ -8,7 +8,7 @@ gpu: なし
 examples: [omni360_roundtrip]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # cubemap_from_equirect — OPTICS `omni360` op
@@ -49,7 +49,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`rgbvideo` を入力に取れる)
 
-[equirect_from_cubemap](equirect_from_cubemap.md) · [video360_viewport_track](video360_viewport_track.md)
+[grow_surface](../grown_surface/grow_surface.md) · [equirect_from_cubemap](equirect_from_cubemap.md) · [video360_viewport_track](video360_viewport_track.md)
 
 ## 同カテゴリ(`omni360`)
 

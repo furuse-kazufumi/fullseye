@@ -8,7 +8,7 @@ gpu: なし
 examples: [annotate_paper_tour]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # annotate_text_path_layout — ANNOTATE `paper` op
@@ -85,7 +85,7 @@ ValueError
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-—
+[formula_values](../formula/formula_values.md) · [result_latex](../formula/result_latex.md)
 
 ## 同カテゴリ(`paper`)
 

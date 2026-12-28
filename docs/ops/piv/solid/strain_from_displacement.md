@@ -5,16 +5,16 @@ category: solid
 in: image2d × image2d
 out: image2d
 gpu: あり(許可リスト)
-examples: [poc_dic_strain]
+examples: [poc_dic_strain, poc_dic_stress]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # strain_from_displacement — PIV `solid` op
 
 - **データ種**: `image2d × image2d` → `image2d`
-- **呼び出し**: `import fullseye as fs; fs.ledger.strain_from_displacement(u: 'Any', v: 'Any', window: 'int', method: 'str', spacing: 'float' = 1.0) -> 'tuple[np.ndarray, np.ndarray, np.ndarray]'` (実装を直接呼ぶなら `import dic; dic.strain_from_displacement(u: 'Any', v: 'Any', window: 'int', method: 'str', spacing: 'float' = 1.0) -> 'tuple[np.ndarray, np.ndarray, np.ndarray]'`、台帳から引くなら `opspiv.get("strain_from_displacement")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.strain_from_displacement(u: 'Any', v: 'Any', window: 'int', method: 'str', spacing: 'float' = 1.0, *, region=None, min_fraction: 'float' = 0.25) -> 'tuple[np.ndarray, np.ndarray, np.ndarray]'` (実装を直接呼ぶなら `import dic; dic.strain_from_displacement(u: 'Any', v: 'Any', window: 'int', method: 'str', spacing: 'float' = 1.0, *, region=None, min_fraction: 'float' = 0.25) -> 'tuple[np.ndarray, np.ndarray, np.ndarray]'`、台帳から引くなら `opspiv.get("strain_from_displacement")`)
 - **台帳経由の戻り値**: `fullseye.ledger.strain_from_displacement(...)` は**宣言 out 型 `image2d` の値だけ**を返す(本体は補助情報も返す)。捨てられた側が要るときは `fullseye.ledger.strain_from_displacement.raw(...)`、または `dic.strain_from_displacement` を直接呼ぶ。
 - **GPU**: あり(許可リストの機械的 GPU 経路、CuPy)。`device="auto"` は測った大きさ(4,194,304 画素)以上で GPU を選ぶ
 
@@ -30,6 +30,16 @@ version: 1.3.7  # fullseye lib version this note was generated for
   method   ``"infinitesimal"`` または ``"green"``。他は例外。
   spacing  節点の間隔 [px]。全画素の密な場なら 1.0(既定)。
            `piv_cross_correlate` の格子なら ``info["step"]``。
+  region   同形の二値マスク (0/1 または 0/255)。4 連結の領域ごとに平面を当てはめる。
+  min_fraction  領域指定時に必要な窓の有効標本率 (0, 1]。
+
+With ``region`` (0/1 or 0/255), fit a plane using only finite displacement
+pairs on the same four-connected part. Reject areas too narrow to contain
+a nearby window-diameter disk.
+Off-part or missing centres, windows with fewer than three non-collinear
+samples or below ``min_fraction`` support, and ill-conditioned fits return
+NaN. No reflected samples are used on this path. ``exy`` is tensor shear,
+half the engineering shear. Without a region the original fit applies.
 
 ★ `pivops` から渡すとき —— **成分の順を間違えると静かに壊れる**
   ``flow2d`` は ``(dy, dx)`` の順。正しくは::
@@ -105,7 +115,7 @@ version: 1.3.7  # fullseye lib version this note was generated for
   対称窓の最小二乗は 1 次のひずみ場なら厳密に返すが、曲がった場は鈍る。
   既定を置くと、選んだ覚えのないトレードオフの上で数字が出る。
 
-★ NaN の扱い —— 0 で埋めない
+★ 領域指定なしでの NaN の扱い —— 0 で埋めない
   ``u`` か ``v`` に NaN があると、その点を含む ``window x window`` の
   当てはめは定義できない。**NaN を含む窓の出力をすべて NaN** にする
   (``u``/``v`` 両方の欠測を合わせた 1 つのマスクを 3 成分に適用)。
@@ -134,14 +144,15 @@ fail-closed
 ## 実行できる例(この op を実際に呼ぶ検証済みサンプル)
 
 - [poc_dic_strain](../../../../examples/poc_dic_strain.py) — `py -3.11 examples/poc_dic_strain.py`
+- [poc_dic_stress](../../../../examples/poc_dic_stress.py) — `py -3.11 examples/poc_dic_stress.py`
 
 ## 型が繋がる次の op(`image2d` を入力に取れる)
 
-[piv_cross_correlate](../estimate/piv_cross_correlate.md) · [piv_multipass](../estimate/piv_multipass.md) · [piv_deform_pass](../estimate/piv_deform_pass.md) · [correlation_quality](correlation_quality.md) · [speckle_quality](speckle_quality.md)
+[piv_cross_correlate](../estimate/piv_cross_correlate.md) · [piv_multipass](../estimate/piv_multipass.md) · [piv_deform_pass](../estimate/piv_deform_pass.md) · [dic_displacement](dic_displacement.md) · [stress_from_strain](stress_from_strain.md) · [correlation_quality](correlation_quality.md) · [speckle_quality](speckle_quality.md)
 
 ## 同カテゴリ(`solid`)
 
-[correlation_quality](correlation_quality.md) · [speckle_quality](speckle_quality.md)
+[dic_displacement](dic_displacement.md) · [stress_from_strain](stress_from_strain.md) · [stress_uncertainty](stress_uncertainty.md) · [correlation_quality](correlation_quality.md) · [speckle_quality](speckle_quality.md)
 
 ---
 *Provenance: dic.py — PIV operator registry. この per-op ノートは `tools/opdocs.py md` が自動生成(手編集しない)。*

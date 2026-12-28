@@ -1,4 +1,4 @@
-# OPTICS operator help — 508 ops in 56 categories
+# OPTICS operator help — 519 ops in 59 categories
 
 自動生成(`tools/opdocs.py toc`)。フォルダ階層 `docs/ops/optics/<category>/<op>.md` を走査。
 
@@ -70,6 +70,10 @@
 
 [darkfield_scatter_relation](grating_interf/darkfield_scatter_relation.md) · [dpc_integrate](grating_interf/dpc_integrate.md) · [grating_step_period_estimate](grating_interf/grating_step_period_estimate.md) · [grating_stepping_simulate](grating_interf/grating_stepping_simulate.md) · [grating_three_image_retrieve](grating_interf/grating_three_image_retrieve.md) · [talbot_carpet](grating_interf/talbot_carpet.md) · [talbot_grating_design](grating_interf/talbot_grating_design.md) · [talbot_source_visibility](grating_interf/talbot_source_visibility.md)
 
+### grown_surface (4)
+
+[grow_surface](grown_surface/grow_surface.md) · [surface_image](grown_surface/surface_image.md) · [surface_parts](grown_surface/surface_parts.md) · [surface_recipes](grown_surface/surface_recipes.md)
+
 ### hdr (8)
 
 [camera_response_debevec](hdr/camera_response_debevec.md) · [camera_response_linear](hdr/camera_response_linear.md) · [camera_response_robertson](hdr/camera_response_robertson.md) · [exposure_fusion_mertens](hdr/exposure_fusion_mertens.md) · [hdr_dynamic_range](hdr/hdr_dynamic_range.md) · [hdr_exposure_series_simulate](hdr/hdr_exposure_series_simulate.md) · [hdr_merge](hdr/hdr_merge.md) · [hdr_radiance_error](hdr/hdr_radiance_error.md)
@@ -134,6 +138,10 @@
 
 [lens_field_profile](linescan/lens_field_profile.md) · [linescan_acquire](linescan/linescan_acquire.md) · [linescan_lens_columns](linescan/linescan_lens_columns.md) · [linescan_lens_example](linescan/linescan_lens_example.md) · [tdi_snr](linescan/tdi_snr.md) · [tdi_sync_mtf](linescan/tdi_sync_mtf.md)
 
+### liquid_shape (4)
+
+[drop_baseline_detect](liquid_shape/drop_baseline_detect.md) · [drop_contact_angles](liquid_shape/drop_contact_angles.md) · [drop_profile](liquid_shape/drop_profile.md) · [drop_shape_fit](liquid_shape/drop_shape_fit.md)
+
 ### lockin (9)
 
 [lockin_amplitude](lockin/lockin_amplitude.md) · [lockin_demodulate](lockin/lockin_demodulate.md) · [lockin_noise_floor](lockin/lockin_noise_floor.md) · [lockin_phase](lockin/lockin_phase.md) · [lockin_ring_normals](lockin/lockin_ring_normals.md) · [lockin_ring_synthesize](lockin/lockin_ring_synthesize.md) · [lockin_separate](lockin/lockin_separate.md) · [lockin_thermal_wave](lockin/lockin_thermal_wave.md) · [lockin_walsh_codes](lockin/lockin_walsh_codes.md)
@@ -193,6 +201,10 @@
 ### scene (44)
 
 [airy_radius_um](scene/airy_radius_um.md) · [camera_rays](scene/camera_rays.md) · [covers_sensor](scene/covers_sensor.md) · [dataset_throughput](scene/dataset_throughput.md) · [defocus_blur](scene/defocus_blur.md) · [diffraction_blur](scene/diffraction_blur.md) · [env_lightbox](scene/env_lightbox.md) · [env_studio](scene/env_studio.md) · [illumination_visibility](scene/illumination_visibility.md) · [inspection_dataset](scene/inspection_dataset.md) · [interface_budget](scene/interface_budget.md) · [layout_capture](scene/layout_capture.md) · [lens_catalog](scene/lens_catalog.md) · [lens_spec](scene/lens_spec.md) · [light_catalog](scene/light_catalog.md) · [light_spec](scene/light_spec.md) · [light_wavelengths](scene/light_wavelengths.md) · [linescan_capture](scene/linescan_capture.md) · [observe_surface](scene/observe_surface.md) · [optical_budget](scene/optical_budget.md) · [optical_camera](scene/optical_camera.md) · [optscene_defect_mask](scene/optscene_defect_mask.md) · [optscene_depth](scene/optscene_depth.md) · [optscene_instances](scene/optscene_instances.md) · [optscene_mask](scene/optscene_mask.md) · [random_defects](scene/random_defects.md) · [reflect_rays](scene/reflect_rays.md) · [register_light](scene/register_light.md) · [render_optscene](scene/render_optscene.md) · [render_studio](scene/render_studio.md) · [scene_box](scene/scene_box.md) · [scene_cylinder](scene/scene_cylinder.md) · [scene_difference](scene/scene_difference.md) · [scene_material](scene/scene_material.md) · [scene_plane](scene/scene_plane.md) · [scene_sphere](scene/scene_sphere.md) · [sensor_capture](scene/sensor_capture.md) · [sensor_catalog](scene/sensor_catalog.md) · [sensor_diagonal_mm](scene/sensor_diagonal_mm.md) · [sensor_spec](scene/sensor_spec.md) · [surface_defect](scene/surface_defect.md) · [surface_finish](scene/surface_finish.md) · [trace_rays](scene/trace_rays.md) · [vision_layout](scene/vision_layout.md)
+
+### schlieren (3)
+
+[bos_density_from_temperature](schlieren/bos_density_from_temperature.md) · [bos_measure](schlieren/bos_measure.md) · [bos_synth](schlieren/bos_synth.md)
 
 ### sensorchar (19)
 

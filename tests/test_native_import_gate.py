@@ -64,6 +64,7 @@ def test_native_is_not_imported(tmp_path, calls):
     fake = tmp_path / "fullseye_native.py"
     fake.write_text(f"from pathlib import Path\nPath({str(marker)!r}).touch()\n", encoding="utf-8")
     env = {**os.environ, "FULLSEYE_FILTERS_BACKEND": "auto", "FULLSEYE_FEATURES_BACKEND": "auto",
+           "FULLSEYE_KERNELS_BACKEND": "python",      # the small kernels need no ledger; this is about the filters and features
            "FULLSEYE_NO_SHORTCUTS": "1"}
     code = f"import sys\nsys.path.insert(0, {str(tmp_path)!r})\nimport fullseye as fs\n" + calls
     completed = subprocess.run([sys.executable, "-B", "-c", code], cwd=tmp_path, env=env,

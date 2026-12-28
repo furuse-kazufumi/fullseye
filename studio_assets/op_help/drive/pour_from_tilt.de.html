@@ -1,0 +1,29 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">pour_from_tilt — DRIVE <code style="color:#22d3bf">liquid_vessel</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">signal × scalar × scalar × scalar × scalar × scalar</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.pour_from_tilt(time_s, length_m, width_m, lip_height_m, initial_depth_m, omega_deg_s, start_deg=0.0, max_deg=None, discharge_coefficient=0.62, g_m_s2=9.80665, max_step_s=None)</code> (die Implementierung direkt: <code style="color:#22d3bf">import liquidvessel; liquidvessel.pour_from_tilt(time_s, length_m, width_m, lip_height_m, initial_depth_m, omega_deg_s, start_deg=0.0, max_deg=None, discharge_coefficient=0.62, g_m_s2=9.80665, max_step_s=None)</code>; aus dem Register: <code style="color:#22d3bf">opsdrive.get(&quot;pour_from_tilt&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
+<p>Ausfluss über die Kante eines rechteckigen Behälters beim Kippen (Wehrformel).</p>
+<p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
+<p>Liquid poured over the front lip of a rectangular box tilted front down -&gt; dict.</p>
+<p>The box: floor <code style="color:#22d3bf">length_m</code> long (front to back) and <code style="color:#22d3bf">width_m</code> wide, front wall <code style="color:#22d3bf">lip_height_m</code> high, back wall taken high enough. It holds liquid <code style="color:#22d3bf">initial_depth_m</code> deep when level and is tilted about the foot of the front wall from <code style="color:#22d3bf">start_deg</code> at <code style="color:#22d3bf">omega_deg_s</code> (0 keeps the tilt) up to <code style="color:#22d3bf">max_deg</code> (kept from then on; at most 89 deg). Flow over the lip is a sharp-crested weir with <code style="color:#22d3bf">discharge_coefficient</code> (about 0.62 for a thin lip).</p>
+<p>Returns <code style="color:#22d3bf">time_s</code>, <code style="color:#22d3bf">tilt_deg</code>, <code style="color:#22d3bf">head_m</code> (surface above the lip, 0 or less when nothing flows), <code style="color:#22d3bf">outflow_m3_s</code>, <code style="color:#22d3bf">volume_m3</code> (still held), <code style="color:#22d3bf">poured_m3</code> and <code style="color:#22d3bf">first_pour_s</code> (NaN if it never pours). <code style="color:#22d3bf">max_step_s</code>: the Runge-Kutta step (default a 2000th of the last time). Raises ValueError for values not finite or not above 0, a depth above the lip, a negative or unsorted time, or a tilt past 89 deg.</p>
+<p>Example::</p>
+<p>import numpy as np</p>
+<p>import liquidvessel</p>
+<p>r = liquidvessel.pour_from_tilt(np.linspace(0.0, 14.0, 29), 0.3, 0.1, 0.1, 0.06, 5.0)   # 5 degrees per second</p>
+<p>assert r[&quot;poured_m3&quot;][0] == 0.0 and np.allclose(r[&quot;poured_m3&quot;] + r[&quot;volume_m3&quot;], 0.3 * 0.1 * 0.06)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
+<p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
+<p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>
+<p style="margin:2px 0 2px 12px">• Der kanonische Algorithmus (Autor, Jahr) und seine Anwendungen stehen im <b>Familienleitfaden</b> oben.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführbare Beispiele (verifizierte Samples, die diesen Operator wirklich aufrufen)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:air_density_and_vessels">air_density_and_vessels</a> — <code style="color:#22d3bf">py -3.11 examples/air_density_and_vessels.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Typkompatible Folge-Operatoren (nehmen <code style="color:#22d3bf">table</code> als Eingabe)</h3>
+<p><a style="color:#22d3bf" href="opdrive:course_layout">course_layout</a> · <a style="color:#22d3bf" href="opdrive:course_occupancy">course_occupancy</a> · <a style="color:#22d3bf" href="opdrive:course_contains">course_contains</a> · <a style="color:#22d3bf" href="opdrive:world_build">world_build</a> · <a style="color:#22d3bf" href="opdrive:world_camera">world_camera</a> · <a style="color:#22d3bf" href="opdrive:world_move">world_move</a> · <a style="color:#22d3bf" href="opdrive:lidar_scan">lidar_scan</a> · <a style="color:#22d3bf" href="opdrive:rss_longitudinal_same">rss_longitudinal_same</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Gleiche Kategorie (<code style="color:#22d3bf">liquid_vessel</code>)</h3>
+<p><a style="color:#22d3bf" href="opdrive:tank_drain">tank_drain</a> · <a style="color:#22d3bf" href="opdrive:slosh_modes">slosh_modes</a> · <a style="color:#22d3bf" href="opdrive:slosh_period_fit">slosh_period_fit</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: liquidvessel.py — DRIVE Operator-Registry. Diese Notiz wird von <code style="color:#22d3bf">tools/opdocs.py md</code> erzeugt (nicht von Hand bearbeiten).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

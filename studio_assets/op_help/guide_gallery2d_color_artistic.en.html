@@ -121,15 +121,15 @@ assert 0.0 &lt; float(seg.mean()) &lt; 1.0, &quot;must separate foreground from 
 print(&quot;PASS&quot;)</pre>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">数式(必要な op のみ)</h3>
 <p>輝度化 <code style="color:#22d3bf">rgb1_to_gray</code> / <code style="color:#22d3bf">rgb3_to_gray</code>(BT.601)。ギャラリーは <code style="color:#22d3bf">atol=1e-12</code> で厳密一致を課します:</p>
-<p>$$Y = 0.299\,R + 0.587\,G + 0.114\,B$$</p>
+<p><code class="formula">Y = 0.299\,R + 0.587\,G + 0.114\,B</code></p>
 <p>周辺減光 <code style="color:#22d3bf">aug_vignette</code>。正規化半径 $r$(中心 0・隅 1)と減光半径 $R=0.35+1.15b$ で、透過率は自然な cos⁴ 則、これを強度 $a$ でブレンド:</p>
-<p>$$t(r) = \cos^4\!\big(\arctan(r/R)\big) = \frac{1}{\big(1+(r/R)^2\big)^2}, \qquad \text{out} = v\,\big(1 - a + a\,t(r)\big)$$</p>
+<p><code class="formula">t(r) = \cos^4\!\big(\arctan(r/R)\big) = \frac{1}{\big(1+(r/R)^2\big)^2}, \qquad \text{out} = v\,\big(1 - a + a\,t(r)\big)</code></p>
 <p>ショットノイズ <code style="color:#22d3bf">aug_shot_noise</code>。画像を光子率とみなし、光子スケール $K=5+250(1-a)$ でポアソン標本化して戻す(SNR $\sim\sqrt{K}$):</p>
-<p>$$\tilde v = \frac{\mathrm{Poisson}(vK)}{K}$$</p>
+<p><code class="formula">\tilde v = \frac{\mathrm{Poisson}(vK)}{K}</code></p>
 <p>レンズ歪み <code style="color:#22d3bf">aug_barrel</code>。正規化半径 $r$(隅 1)に多項式歪み、$k=0.6a$($b&lt;0.5$ で $+k$= 樽型、$b\ge0.5$ で $-k$= 糸巻き型):</p>
-<p>$$r_{\text{src}} = r\,\big(1 + k\,r^2\big)$$</p>
+<p><code class="formula">r_{\text{src}} = r\,\big(1 + k\,r^2\big)</code></p>
 <p>符号付き距離場 <code style="color:#22d3bf">xsitk_signed_maurer_dist</code>。符号付き Euclidean 距離 $d$(領域内で負)を tanh で [0,1] に圧縮(スケール $a$)、内部 $&lt;0.5&lt;$ 外部:</p>
-<p>$$\text{out} = 0.5 + 0.5\,\tanh\!\Big(\frac{d}{1 + 9a}\Big)$$</p>
+<p><code class="formula">\text{out} = 0.5 + 0.5\,\tanh\!\Big(\frac{d}{1 + 9a}\Big)</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">サンプルデータ</h3>
 <p>デバッグ用の 2-D 画像源は <code style="color:#22d3bf">../../SAMPLES.md</code> を参照(同梱せずユーザー DL 方式、fail-closed)。この族には合成の <code style="color:#22d3bf">checker_noisy</code> / <code style="color:#22d3bf">gradient</code>(色の橋渡しやノイズ拡張の効きを可視化しやすい)と、<code style="color:#22d3bf">skimage.data</code> の <code style="color:#22d3bf">coins</code> / <code style="color:#22d3bf">camera</code>(NPR フィルタ・閾値・領域拡張の実写題材)が向きます — <code style="color:#22d3bf">import sample_images; sample_images.load(&quot;camera&quot;)</code>。cfa_to_rgb 以降の color op は 1 枚の gray からその場で色 sort を作れるので、追加素材なしでも動きます。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考文献(正典)</h3>

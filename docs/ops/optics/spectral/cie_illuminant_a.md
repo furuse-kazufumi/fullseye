@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_nir_silicon_transmission]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # cie_illuminant_a — OPTICS `spectral` op
@@ -54,7 +54,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`pairs` を入力に取れる)
 
-[mtf50](../imaging/mtf50.md) · [energy_to_photons](energy_to_photons.md) · [spectral_product](spectral_product.md) · [spectral_integral](spectral_integral.md) · [spectral_integral_table](spectral_integral_table.md) · [spectral_stats](spectral_stats.md) · [kubelka_munk_reflectance](kubelka_munk_reflectance.md) · [hyperspectral_capture](hyperspectral_capture.md)
+[mtf50](../imaging/mtf50.md) · [grow_surface](../grown_surface/grow_surface.md) · [energy_to_photons](energy_to_photons.md) · [spectral_product](spectral_product.md) · [spectral_integral](spectral_integral.md) · [spectral_integral_table](spectral_integral_table.md) · [spectral_stats](spectral_stats.md) · [kubelka_munk_reflectance](kubelka_munk_reflectance.md)
 
 ## 同カテゴリ(`spectral`)
 

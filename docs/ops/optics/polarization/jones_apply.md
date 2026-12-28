@@ -8,7 +8,7 @@ gpu: なし
 examples: [optics_imaging, type_connectivity_tour]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # jones_apply — OPTICS `polarization` op
@@ -69,7 +69,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`jones` を入力に取れる)
 
-[stokes_from_jones](stokes_from_jones.md)
+[grow_surface](../grown_surface/grow_surface.md) · [stokes_from_jones](stokes_from_jones.md)
 
 ## 同カテゴリ(`polarization`)
 

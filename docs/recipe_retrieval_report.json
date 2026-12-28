@@ -1,7 +1,7 @@
 {
   "method": "Business-language queries contain no operator names. recall_at_2: the expected existing recipe is in the top 2. e2e_task_recipe_hit_at_2: one of the top-2 MCP-runnable recipes contains an op PR #224's judge expects. blind_*_hit_at_3: queries written from docs/ops without seeing the recipes; a top-3 recipe has that family / one of the listed ops.",
   "recipes_in_index": 281,
-  "recipes_mcp": 132,
+  "recipes_mcp": 133,
   "recall_at_2": 0.6666666666666666,
   "queries": [
     {
@@ -383,7 +383,7 @@
       "top_3": [
         "Preprocess — colour transfer of a product photo to a reference look",
         "Sense — horizon line a camera sees from a DEM",
-        "Inspect — perceptual colour difference ΔE*ab against a reference colour"
+        "Preprocess — raw Bayer ISP: black level, demosaic, gray-world white balance"
       ],
       "family_hit": true,
       "op_hit": true
@@ -914,7 +914,7 @@
     },
     "recipes_mcp": {
       "before": 25,
-      "after": 132
+      "after": 133
     },
     "recall_at_2": {
       "before": 1.0,
@@ -950,9 +950,9 @@
     },
     {
       "source": "examples/poc_*.py",
-      "found": 318,
+      "found": 319,
       "included": 0,
-      "excluded": 318,
+      "excluded": 319,
       "reason": "PoC programs are arbitrary Python; a linear MCP pipeline cannot be extracted statically without guessing."
     },
     {
@@ -964,9 +964,9 @@
     },
     {
       "source": "docs/**/*.md",
-      "found": 4592,
+      "found": 4662,
       "included": 0,
-      "excluded": 4592,
+      "excluded": 4662,
       "reason": "Documentation contains prose and snippets, not a statically unambiguous inventory of MCP stages."
     }
   ]

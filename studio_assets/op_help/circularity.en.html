@@ -14,6 +14,15 @@
 <p>Circularity <code style="color:#22d3bf">min(1, area / (pi * max^2))</code>, where <code style="color:#22d3bf">max</code> is the <b>largest distance from the centre of gravity to a contour pixel</b>. It is 1 for a circle and smaller for elongated shapes or ones with large bulges or holes. If several connected components are present, only the largest one is evaluated. <b>The same formula as</b> HALCON&#x27;s <code style="color:#22d3bf">circularity</code> (Shape factor for the circularity (similarity to a circle) of a region.).</p>
 <p>★Until 2026-09-26 it returned the isoperimetric ratio <code style="color:#22d3bf">4π·area/perimeter²</code>, which is <b>a different quantity</b>. The name is borrowed from HALCON but the number differed, so people who ported a HALCON recipe got different decisions with the same threshold (0.826 vs 0.670 for a square, so <b>even the ordering changes</b>). <code style="color:#22d3bf">docs/hardening/halcon-named-shape-factors.md</code>.</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> are unused.</p>
+<p><code class="formula">C = \min \left( 1 , \frac{A}{\pi d^{2}} \right)</code></p>
+<p>of the largest connected piece in v</p>
+<p>C = <code style="color:#22d3bf">return</code> · A = <code style="color:#22d3bf">area(v)</code> [px^2] · d = <code style="color:#22d3bf">farthest(v)</code> [px]</p>
+<p>Textbook form (this op computes something different):</p>
+<p><code class="formula">C = \frac{4 \pi A}{P^{2}}</code></p>
+<p>P = <code style="color:#22d3bf">perimeter(v)</code> [px]</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">area</code>: number of pixels of the largest connected piece</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">farthest</code>: distance from its centre of gravity to its farthest edge pixel</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">perimeter</code>: length of its outline</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>
@@ -26,6 +35,7 @@
 circularity 0.50 0.50</pre><p><a style="color:#f5a524" href="sample:threshold%200.50%200.50%0Acircularity%200.50%200.50">▸ Load this pipeline</a> &nbsp;·&nbsp; <a style="color:#f5a524" href="run:threshold%200.50%200.50%0Acircularity%200.50%200.50">Load &amp; run</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Runnable examples (verified samples that actually call this op)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:gallery2d_features">gallery2d_features</a> — <code style="color:#22d3bf">py -3.11 examples/gallery2d_features.py</code></p>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:measured_formula_report">measured_formula_report</a> — <code style="color:#22d3bf">py -3.11 examples/measured_formula_report.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_cell_counting">poc_cell_counting</a> — <code style="color:#22d3bf">py -3.11 examples/poc_cell_counting.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_particle_sizing">poc_particle_sizing</a> — <code style="color:#22d3bf">py -3.11 examples/poc_particle_sizing.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_rotation_invariance_audit">poc_rotation_invariance_audit</a> — <code style="color:#22d3bf">py -3.11 examples/poc_rotation_invariance_audit.py</code></p>

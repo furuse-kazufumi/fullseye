@@ -5,10 +5,10 @@ category: armkin
 in: table × matrix
 out: table
 gpu: なし
-examples: []
+examples: [arm_carries_bar, arm_picks_box]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # arm_ik — DRIVE `armkin` op
@@ -52,7 +52,8 @@ Every answer is put through :func:`arm_fk` before it is returned.
 
 ## 実行できる例(この op を実際に呼ぶ検証済みサンプル)
 
-- (まだありません)
+- [arm_carries_bar](../../../../examples/arm_carries_bar.py) — `py -3.11 examples/arm_carries_bar.py`
+- [arm_picks_box](../../../../examples/arm_picks_box.py) — `py -3.11 examples/arm_picks_box.py`
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 

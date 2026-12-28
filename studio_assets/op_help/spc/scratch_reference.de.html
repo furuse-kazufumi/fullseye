@@ -1,0 +1,22 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">scratch_reference — SPC <code style="color:#22d3bf">line_defect</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">video</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.scratch_reference(images, *, widths_px=(1.0, 3.0), lengths_px=(16, 32, 64), background_px=8.0, n_directions=None, segments=4, kth=None)</code> (die Implementierung direkt: <code style="color:#22d3bf">import scratches; scratches.scratch_reference(images, *, widths_px=(1.0, 3.0), lengths_px=(16, 32, 64), background_px=8.0, n_directions=None, segments=4, kth=None)</code>; aus dem Register: <code style="color:#22d3bf">opsspc.get(&quot;scratch_reference&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
+<p>Lernt aus guten Bildern, wie der Hintergrund aussieht, als <code style="color:#22d3bf">reference</code> für <code style="color:#22d3bf">scratch_regions</code>.</p>
+<p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
+<p><code style="color:#22d3bf">images</code>: good images (a list or an array (N, H, W); one is allowed, 3 or more hold the false count asked better), all of one size and setup. Keeps their mean background spectrum (to whiten every image) and, per polarity, how many regions the good images give at each score -- each good image whitened by the others, so that its own peaks are not flattened away and the count is what an unseen good image gives. The settings are kept with it; <code style="color:#22d3bf">scratch_regions</code> uses them and refuses other ones.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
+<p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
+<p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>
+<p style="margin:2px 0 2px 12px">• Der kanonische Algorithmus (Autor, Jahr) und seine Anwendungen stehen im <b>Familienleitfaden</b> oben.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführbare Beispiele (verifizierte Samples, die diesen Operator wirklich aufrufen)</h3>
+<p style="margin:2px 0 2px 12px">• (noch keine)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Typkompatible Folge-Operatoren (nehmen <code style="color:#22d3bf">table</code> als Eingabe)</h3>
+<p><a style="color:#22d3bf" href="opspc:mt_space">mt_space</a> · <a style="color:#22d3bf" href="opspc:mt_distance">mt_distance</a> · <a style="color:#22d3bf" href="opspc:mt_items">mt_items</a> · <a style="color:#22d3bf" href="opspc:mt_limit">mt_limit</a> · <a style="color:#22d3bf" href="opspc:mt_ranges">mt_ranges</a> · <a style="color:#22d3bf" href="opspc:mt_optimize">mt_optimize</a> · <a style="color:#22d3bf" href="opspc:object_learn">object_learn</a> · <a style="color:#22d3bf" href="opspc:object_judge">object_judge</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Gleiche Kategorie (<code style="color:#22d3bf">line_defect</code>)</h3>
+<p><a style="color:#22d3bf" href="opspc:scratch_regions">scratch_regions</a> · <a style="color:#22d3bf" href="opspc:line_reference">line_reference</a> · <a style="color:#22d3bf" href="opspc:line_defects">line_defects</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: scratches.py — SPC Operator-Registry. Diese Notiz wird von <code style="color:#22d3bf">tools/opdocs.py md</code> erzeugt (nicht von Hand bearbeiten).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

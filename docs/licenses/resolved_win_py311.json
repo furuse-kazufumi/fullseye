@@ -125,6 +125,17 @@
       "requested": false
     },
     {
+      "name": "cascadio",
+      "display_name": "cascadio",
+      "version": "0.1.1",
+      "license_metadata": "MIT",
+      "class": "weak-copyleft",
+      "license_files": [
+        "LICENSE-cascadio.md"
+      ],
+      "requested": false
+    },
+    {
       "name": "certifi",
       "display_name": "certifi",
       "version": "2026.11.20",

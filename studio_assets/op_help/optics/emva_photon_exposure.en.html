@@ -9,6 +9,8 @@
 <p>μ_p = c₀ · A[µm²] · t_exp[ms] · λ[µm] · E[µW/cm²]、c₀ = 10⁻²³/(h c) = 50.34(式 4。h・c は 2.1 節に書かれた値)。*irradiance* [µW/cm²] (スカラか 1-D)。ビニングなら A に縦横のビニング係数を、TDI なら t_exp に段数を掛ける(6.4 節)。</p>
 <p>返り値: μ_p [光子/画素] (signal)。</p>
 <p><b>Raises</b> <code style="color:#22d3bf">ValueError</code>: 放射照度が負・非有限 / A・t_exp・λ が正でない。</p>
+<p><code class="formula">\mu_{p} = \frac{E A t \lambda}{h c}</code></p>
+<p>μ_p = <code style="color:#22d3bf">return</code> · E = <code style="color:#22d3bf">irradiance</code> [µW/cm^2] · A = <code style="color:#22d3bf">area_um2</code> [µm^2] · t = <code style="color:#22d3bf">t_exp_ms</code> [ms] · λ = <code style="color:#22d3bf">wavelength_um</code> [µm] · h = <code style="color:#22d3bf">6.6260755e-34</code> [J s] · c = <code style="color:#22d3bf">2.99792458e8</code> [m/s]</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Family-wide input contract (fail-closed)</h3>
 <p>Every optics op validates its input before computing (nothing slips through silently):</p>
 <p style="margin:2px 0 2px 12px">• <b>Units are baked into the argument name</b> — <code style="color:#22d3bf">_mm</code> / <code style="color:#22d3bf">_um</code> / <code style="color:#22d3bf">_deg</code> / <code style="color:#22d3bf">_mrad</code>. Confusing mm with µm does not crash; it yields a plausible-looking wrong answer, so the name prevents it. Nothing here guesses the unit from the magnitude.</p>

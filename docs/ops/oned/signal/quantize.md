@@ -5,10 +5,10 @@ category: signal
 in: signal
 out: signal
 gpu: なし
-examples: [arm_writes_text, poc_cold_chain_excursion, poc_solar_el_inspection]
+examples: [arm_carries_bar, arm_picks_box, arm_writes_text, poc_cold_chain_excursion, poc_solar_el_inspection]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # quantize — ONED `signal` op
@@ -58,6 +58,8 @@ Empty input (``x`` with 0 elements) raises ``ValueError``.
 
 ## 実行できる例(この op を実際に呼ぶ検証済みサンプル)
 
+- [arm_carries_bar](../../../../examples/arm_carries_bar.py) — `py -3.11 examples/arm_carries_bar.py`
+- [arm_picks_box](../../../../examples/arm_picks_box.py) — `py -3.11 examples/arm_picks_box.py`
 - [arm_writes_text](../../../../examples/arm_writes_text.py) — `py -3.11 examples/arm_writes_text.py`
 - [poc_cold_chain_excursion](../../../../examples/poc_cold_chain_excursion.py) — `py -3.11 examples/poc_cold_chain_excursion.py`
 - [poc_solar_el_inspection](../../../../examples/poc_solar_el_inspection.py) — `py -3.11 examples/poc_solar_el_inspection.py`

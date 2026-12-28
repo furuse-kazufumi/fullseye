@@ -7,6 +7,14 @@
 <p>Crystallite size [Å] by the Scherrer equation (<code style="color:#22d3bf">L = K λ / (β cos θ)</code>).</p>
 <p><code style="color:#22d3bf">fwhm</code> and <code style="color:#22d3bf">instrumental_fwhm</code> are full widths at half maximum in 2θ [deg], <code style="color:#22d3bf">two_theta</code> [deg], <code style="color:#22d3bf">wavelength</code> [Å]. The sample broadening β is <code style="color:#22d3bf">combine=&quot;gauss&quot;</code> with <code style="color:#22d3bf">sqrt(fwhm² − inst²)</code> and <code style="color:#22d3bf">&quot;lorentz&quot;</code> with <code style="color:#22d3bf">fwhm − inst</code>. Passing arrays returns arrays. The Scherrer equation is a rough measure of the <b>volume-weighted column length</b> and does not distinguish strain broadening (proportional to tan θ) — when strain is suspected, look at the dependence on tan θ across multiple peaks, as in Williamson–Hall.</p>
 <p>Raises ValueError: <code style="color:#22d3bf">fwhm &lt;= instrumental_fwhm</code> (peak narrower than the instrument = size cannot be determined), non-positive values, misspellings.</p>
+<p><code class="formula">L = \frac{K \lambda}{\sqrt{\beta^{2} - \beta_{0}^{2}} \cos \theta}</code></p>
+<p>This formula holds only when <code style="color:#22d3bf">combine == &#x27;gauss&#x27;</code></p>
+<p>L = <code style="color:#22d3bf">return</code> [Å] · K = <code style="color:#22d3bf">K</code> · λ = <code style="color:#22d3bf">wavelength</code> [Å] · β = <code style="color:#22d3bf">fwhm</code> [deg] · β_0 = <code style="color:#22d3bf">instrumental_fwhm</code> [deg] · θ = <code style="color:#22d3bf">two_theta / 2</code> [deg]</p>
+<p><code class="formula">L = \frac{K \lambda}{( \beta - \beta_{0} ) \cos \theta}</code></p>
+<p>This formula holds only when <code style="color:#22d3bf">combine == &#x27;lorentz&#x27;</code></p>
+<p>L = <code style="color:#22d3bf">return</code> [Å] · K = <code style="color:#22d3bf">K</code> · λ = <code style="color:#22d3bf">wavelength</code> [Å] · β = <code style="color:#22d3bf">fwhm</code> [deg] · β_0 = <code style="color:#22d3bf">instrumental_fwhm</code> [deg] · θ = <code style="color:#22d3bf">two_theta / 2</code> [deg]</p>
+<p>Textbook form (this op computes something different):</p>
+<p><code class="formula">L = \frac{K \lambda}{\beta \cos \theta}</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>
 <p style="margin:2px 0 2px 12px">• Sample-data catalog (download URLs / licences) — 2-D uses skimage.data (BSD/public domain) plus synthetic images; 3-D lists download URLs for real data sources (Stanford, PDS, …).</p>
 <p style="margin:2px 0 2px 12px">• Operator provenance and references — the sources of the research/methods this op family came from.</p>

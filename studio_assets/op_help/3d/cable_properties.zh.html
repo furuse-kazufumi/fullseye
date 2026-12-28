@@ -1,0 +1,32 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">cable_properties — 3D <code style="color:#22d3bf">soft_body</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>数据种类</b>:<code style="color:#22d3bf">无</code> → <code style="color:#22d3bf">table</code>(仅由参数决定的算子 —— 不接受图像或数据输入)</p>
+<p style="margin:2px 0 2px 12px">• <b>调用</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.cable_properties(*, source, diameter_mm, inner_diameter_mm=0.0, young_mpa=None, poisson=0.4, bend_nmm2=None, twist_nmm2=None, axial_n=None, mass_g_per_m, min_bend_radius_mm=None) -&gt; &#x27;dict&#x27;</code>(要直接调用实现,<code style="color:#22d3bf">import softrod; softrod.cable_properties(*, source, diameter_mm, inner_diameter_mm=0.0, young_mpa=None, poisson=0.4, bend_nmm2=None, twist_nmm2=None, axial_n=None, mass_g_per_m, min_bend_radius_mm=None) -&gt; &#x27;dict&#x27;</code>;从台账取用则 <code style="color:#22d3bf">ops3d.get(&quot;cable_properties&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>:无(仅 CPU 参考实现)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
+<p>根据粗细与材料值或实测值,把电线、软管、细绳的弯曲、扭转、拉伸刚度和重量整理成表。</p>
+<p>&gt; 以下的详细说明为原文 —— 摘要与标题已翻译。</p>
+<p>The numbers of a cable, hose or rod, with where they come from.</p>
+<p>Args:</p>
+<p>source: where the numbers come from (data sheet, own test).  Required.</p>
+<p>diameter_mm: outer diameter; <code style="color:#22d3bf">inner_diameter_mm</code> above 0 for a hose.</p>
+<p>young_mpa: Young&#x27;s modulus of a solid rod or a hose of one material; bending, twist and axial stiffness follow from it.</p>
+<p>poisson: only for the twist and shear stiffness from <code style="color:#22d3bf">young_mpa</code>.</p>
+<p>bend_nmm2: measured bending stiffness E I in N mm2.  Use it for stranded cables: their wires slide, and E times I of the</p>
+<p>full section is far too stiff.  <code style="color:#22d3bf">twist_nmm2</code> (default: the same as <code style="color:#22d3bf">bend_nmm2</code>) and <code style="color:#22d3bf">axial_n</code> (default: that of a solid rod with</p>
+<p>this bending stiffness and diameter) go with it.</p>
+<p>mass_g_per_m: mass per length.  0 leaves the weight out. min_bend_radius_mm: the smallest radius that the maker allows; <code style="color:#22d3bf">cable_shape</code> then says whether it is kept.</p>
+<p>呼び出し例 / call example::</p>
+<p>import softrod hose = softrod.cable_properties(source=&quot;example value&quot;, diameter_mm=4, inner_diameter_mm=2, young_mpa=350, mass_g_per_m=11, min_bend_radius_mm=30) assert abs(hose[&quot;bend_nmm2&quot;] - 350 * 3.141592653589793 / 64 * (4**4 - 2**4)) &lt; 1e-6</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>
+<p style="margin:2px 0 2px 12px">• 示例数据目录(下载 URL / 许可证) —— 2-D 用 skimage.data(BSD/公有领域)加合成图,3-D 给出真实数据源(Stanford/PDS 等)的下载 URL。</p>
+<p style="margin:2px 0 2px 12px">• 算子来历与参考文献 —— 该算子族所依据的研究/方法出处。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">可运行的示例(实际调用该算子并已验证的样例)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example3d:cable_stiffness_camera">cable_stiffness_camera</a> — <code style="color:#22d3bf">py -3.11 examples_3d/cable_stiffness_camera.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">类型可衔接的下一个算子(可接受 <code style="color:#22d3bf">table</code> 作为输入)</h3>
+<p><a style="color:#22d3bf" href="op3d:ppf_pose_hypotheses">ppf_pose_hypotheses</a> · <a style="color:#22d3bf" href="op3d:pose_nms_symmetry">pose_nms_symmetry</a> · <a style="color:#22d3bf" href="op3d:fuse_to_voxel">fuse_to_voxel</a> · <a style="color:#22d3bf" href="op3d:soft_equilibrium">soft_equilibrium</a> · <a style="color:#22d3bf" href="op3d:soft_grip">soft_grip</a> · <a style="color:#22d3bf" href="op3d:cable_shape">cable_shape</a> · <a style="color:#22d3bf" href="op3d:cad_solve_stress">cad_solve_stress</a> · <a style="color:#22d3bf" href="op3d:cad_compare_photo">cad_compare_photo</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同类别(<code style="color:#22d3bf">soft_body</code>)</h3>
+<p><a style="color:#22d3bf" href="op3d:soft_solid_mesh">soft_solid_mesh</a> · <a style="color:#22d3bf" href="op3d:soft_box_mesh">soft_box_mesh</a> · <a style="color:#22d3bf" href="op3d:soft_material">soft_material</a> · <a style="color:#22d3bf" href="op3d:soft_equilibrium">soft_equilibrium</a> · <a style="color:#22d3bf" href="op3d:soft_grip">soft_grip</a> · <a style="color:#22d3bf" href="op3d:cable_shape">cable_shape</a> · <a style="color:#22d3bf" href="op3d:cable_stiffness_from_shape">cable_stiffness_from_shape</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: softrod.py — 3D 算子登记表。本条目由 <code style="color:#22d3bf">tools/opdocs.py md</code> 自动生成(请勿手工编辑)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

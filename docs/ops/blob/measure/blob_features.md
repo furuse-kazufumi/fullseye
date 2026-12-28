@@ -5,10 +5,10 @@ category: measure
 in: labels2d
 out: table
 gpu: なし
-examples: [click_select_region, group_parts, poc_am_thermal_to_ct, poc_bone_trabecular_thickness, poc_bump_coplanarity, poc_compendial_particle_microscopy, poc_dense_bubble_count, poc_fresco_craquelure, poc_gear_tooth_metrology, poc_leaf_disease_area, poc_metal_grain_size, poc_nuclei_ploidy, poc_particle_sizing, poc_particle_tracking, poc_peg_insertion_tactile, poc_print_warpage_risk, poc_pv_thermal_survey, poc_real_coin_metrology, poc_real_sem_metal_layer, poc_rotation_invariance_audit, poc_sea_ice_concentration, poc_sem_wafer_defect_edge_bias, poc_solar_el_inspection, poc_solder_fillet_aoi, poc_traffic_counting, poc_vessel_network, poc_weld_radiograph_porosity, poc_wound_area_tracking]
+examples: [click_select_region, group_parts, measured_formula_report, poc_am_thermal_to_ct, poc_bone_trabecular_thickness, poc_bump_coplanarity, poc_compendial_particle_microscopy, poc_dense_bubble_count, poc_fresco_craquelure, poc_gear_tooth_metrology, poc_leaf_disease_area, poc_metal_grain_size, poc_nuclei_ploidy, poc_particle_sizing, poc_particle_tracking, poc_peg_insertion_tactile, poc_print_warpage_risk, poc_pv_thermal_survey, poc_real_coin_metrology, poc_real_sem_metal_layer, poc_rotation_invariance_audit, poc_sea_ice_concentration, poc_sem_wafer_defect_edge_bias, poc_solar_el_inspection, poc_solder_fillet_aoi, poc_traffic_counting, poc_vessel_network, poc_weld_radiograph_porosity, poc_wound_area_tracking]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # blob_features — BLOB `measure` op
@@ -67,6 +67,20 @@ Examples
 >>> int(f["n"]), float(f["area"][0])
 (1, 50.0)
 
+$$C = \min \left( 1 , \frac{4 \pi A}{P^{2}} \right)$$
+
+C = `circularity` · A = `return['area']` · P = `return['perimeter']`
+
+
+$$D = 2 \sqrt{\frac{A}{\pi}}$$
+
+D = `equiv_diameter` · A = `return['area']`
+
+教科書の形(この op の計算とは違う):
+
+$$C = \frac{4 \pi A}{P^{2}}$$
+
+
 ## 詳しい使い方ガイド
 
 - [blob_analysis ファミリ ガイド](../guides/blob_analysis.md)
@@ -81,6 +95,7 @@ Examples
 
 - [click_select_region](../../../../examples/click_select_region.py) — `py -3.11 examples/click_select_region.py`
 - [group_parts](../../../../examples/group_parts.py) — `py -3.11 examples/group_parts.py`
+- [measured_formula_report](../../../../examples/measured_formula_report.py) — `py -3.11 examples/measured_formula_report.py`
 - [poc_am_thermal_to_ct](../../../../examples/poc_am_thermal_to_ct.py) — `py -3.11 examples/poc_am_thermal_to_ct.py`
 - [poc_bone_trabecular_thickness](../../../../examples/poc_bone_trabecular_thickness.py) — `py -3.11 examples/poc_bone_trabecular_thickness.py`
 - [poc_bump_coplanarity](../../../../examples/poc_bump_coplanarity.py) — `py -3.11 examples/poc_bump_coplanarity.py`

@@ -9,6 +9,15 @@
   "hi"
  ],
  "summaries": {
+  "colortransport/white_balance": {"fp": "dcb0d907de0b", "en": "Take the colour of the light out of a picture, in linear light.", "zh": "在线性光中去除图像里光源的颜色。", "tw": "在線性光中去除影像裡光源的顏色。", "ko": "선형 광 값에서 사진의 조명 색을 제거한다.", "de": "Entfernt die Farbe des Lichts aus einem Bild, in linearem Licht gerechnet.", "hi": "रैखिक प्रकाश में चित्र से प्रकाश का रंग हटाता है।", "ja": "画像から照明の色を、光の量に比例した値の上で取り除く。"},
+  "colortransport/illuminant_estimate": {"fp": "f6df22a16cb7", "en": "Estimate the colour of the light in a picture, from a grey card or from the scene, and say whether it is good enough for a pass / fail.", "zh": "从灰卡或场景估计图像中光源的颜色,并说明是否足以用于合格判定。", "tw": "從灰卡或場景估計影像中光源的顏色,並說明是否足以用於合格判定。", "ko": "회색 카드나 장면으로부터 사진 속 조명의 색을 추정하고, 합부 판정에 쓸 수 있는지 알려 준다.", "de": "Schätzt die Farbe des Lichts in einem Bild, aus einer Graukarte oder aus der Szene, und sagt, ob sie für eine Gut/Schlecht-Prüfung reicht.", "hi": "ग्रे कार्ड या दृश्य से चित्र में प्रकाश के रंग का अनुमान लगाता है और बताता है कि वह पास/फेल निर्णय के लिए पर्याप्त है या नहीं।", "ja": "画像の照明の色を、グレーカードか場面から見積もり、合否の判定に使えるかを答える。"},
+  "spc/line_defects": {"fp": "01aa04a98a7d", "en": "Find line defects such as scratches and cracks and measure each one: ends, length, width, contrast and direction, with error bands.", "zh": "找出划痕、裂纹等线状缺陷并逐条测量:两端、长度、宽度、对比度和方向,均带误差范围。", "tw": "找出刮痕、裂紋等線狀缺陷並逐條測量:兩端、長度、寬度、對比度和方向,均帶誤差範圍。", "ko": "긁힘과 균열 같은 선형 결함을 찾아 하나씩 측정한다: 양 끝, 길이, 폭, 대비, 방향을 오차 범위와 함께.", "de": "Findet linienförmige Fehler wie Kratzer und Risse und misst jeden: Enden, Länge, Breite, Kontrast und Richtung, mit Fehlergrenzen.", "hi": "खरोंच और दरार जैसे रेखीय दोष खोजकर हर एक को मापता है: सिरे, लंबाई, चौड़ाई, कंट्रास्ट और दिशा, त्रुटि सीमा सहित।", "ja": "傷やひびのような線の欠陥を見つけ、1 本ずつ測る。両端・長さ・幅・濃さの差・向きを、誤差の幅つきで返す。"},
+  "spc/line_reference": {"fp": "2887df14dd9d", "en": "Learn from good images what the surface looks like, as the ``reference`` of ``line_defects``.", "zh": "从良品图像学习表面的样子,作为 ``line_defects`` 的 ``reference``。", "tw": "從良品影像學習表面的樣子,作為 ``line_defects`` 的 ``reference``。", "ko": "양품 이미지에서 표면의 모습을 학습하여 ``line_defects`` 의 ``reference`` 로 만든다.", "de": "Lernt aus guten Bildern, wie die Oberfläche aussieht, als ``reference`` für ``line_defects``.", "hi": "अच्छी छवियों से सतह का रूप सीखता है, ``line_defects`` के ``reference`` के लिए।", "ja": "良品の画像から表面の様子を学び、``line_defects`` の ``reference`` にする。"},
+  "spc/scratch_regions": {"fp": "2d301a8da507", "en": "Find thin dark or light lines (scratches, cracks, fibres) as regions, with the threshold set by the number of false regions accepted per image.", "zh": "把细的暗线或亮线(划痕、裂纹、纤维)作为区域找出,阈值由每幅图像可接受的误检区域数决定。", "tw": "把細的暗線或亮線(刮痕、裂紋、纖維)作為區域找出,閾值由每幅影像可接受的誤檢區域數決定。", "ko": "가는 어두운 선이나 밝은 선(긁힘, 균열, 섬유)을 영역으로 찾는다. 임계값은 이미지당 허용하는 오검출 영역 수로 정한다.", "de": "Findet dünne dunkle oder helle Linien (Kratzer, Risse, Fasern) als Regionen; die Schwelle folgt aus der Zahl der je Bild hingenommenen Fehltreffer.", "hi": "पतली गहरी या हल्की रेखाएँ (खरोंच, दरार, रेशे) क्षेत्रों के रूप में खोजता है; सीमा प्रति छवि स्वीकार्य गलत क्षेत्रों की संख्या से तय होती है।", "ja": "細い暗い線や明るい線(傷・ひび・繊維)を領域として見つける。閾値は、画像 1 枚に許す誤検出の数から決める。"},
+  "spc/scratch_reference": {"fp": "d3a5598bfd33", "en": "Learn from good images what the background looks like, as the ``reference`` of ``scratch_regions``.", "zh": "从良品图像学习背景的样子,作为 ``scratch_regions`` 的 ``reference``。", "tw": "從良品影像學習背景的樣子,作為 ``scratch_regions`` 的 ``reference``。", "ko": "양품 이미지에서 배경의 모습을 학습하여 ``scratch_regions`` 의 ``reference`` 로 만든다.", "de": "Lernt aus guten Bildern, wie der Hintergrund aussieht, als ``reference`` für ``scratch_regions``.", "hi": "अच्छी छवियों से पृष्ठभूमि का रूप सीखता है, ``scratch_regions`` के ``reference`` के लिए।", "ja": "良品の画像から背景の様子を学び、``scratch_regions`` の ``reference`` にする。"},
+  "spc/drift_audit_check": {"fp": "aa41a9514989", "en": "Check the log of ``drift_monitor`` for lines that were changed, left out, added or swapped.", "zh": "检查 ``drift_monitor`` 的记录中是否有被更改、遗漏、添加或调换的行。", "tw": "檢查 ``drift_monitor`` 的記錄中是否有被更改、遺漏、新增或調換的行。", "ko": "``drift_monitor`` 기록에서 변경, 누락, 추가 또는 순서가 바뀐 줄이 있는지 확인한다.", "de": "Prüft das Protokoll von ``drift_monitor`` auf geänderte, fehlende, hinzugefügte oder vertauschte Zeilen.", "hi": "``drift_monitor`` के अभिलेख में बदली, छूटी, जोड़ी या अदला-बदली की गई पंक्तियाँ जाँचता है।", "ja": "``drift_monitor`` の記録に、書き換え・抜け・追加・入れ替えの行が無いかを確かめる。"},
+  "spc/drift_monitor": {"fp": "8bd82925dac5", "en": "Watch a running inspection with a fixed threshold against its baseline: whether it drifts, since when and in which quantity.", "zh": "对照基线监视阈值固定的在线检查:是否漂移、从何时开始、漂移的是哪个量。", "tw": "對照基線監視閾值固定的線上檢查:是否漂移、從何時開始、漂移的是哪個量。", "ko": "임계값이 고정된 가동 중인 검사를 기준과 비교해 감시한다: 드리프트 여부, 시작 시점, 어떤 양인지.", "de": "Überwacht eine laufende Prüfung mit fester Schwelle gegen ihre Ausgangsbasis: ob sie driftet, seit wann und in welcher Größe.", "hi": "स्थिर सीमा वाले चालू निरीक्षण की आधार से तुलना कर निगरानी करता है: क्या वह खिसक रहा है, कब से और किस राशि में।", "ja": "閾値を変えずに回している検査を基準と比べて見張る。ずれているか、いつからか、どの量かを答える。"},
+  "spc/drift_baseline": {"fp": "dcc108fdaeb8", "en": "Learn a period of an inspection that was accepted as good, as the baseline for ``drift_monitor``.", "zh": "把一段被认可为良好的检查期间学习为 ``drift_monitor`` 的基线。", "tw": "把一段被認可為良好的檢查期間學習為 ``drift_monitor`` 的基線。", "ko": "양호하다고 인정된 검사 기간을 학습하여 ``drift_monitor`` 의 기준으로 만든다.", "de": "Lernt einen als gut anerkannten Zeitraum einer Prüfung als Ausgangsbasis für ``drift_monitor``.", "hi": "निरीक्षण की अच्छी मानी गई अवधि को सीखकर ``drift_monitor`` के लिए आधार बनाता है।", "ja": "良いと認めた検査の期間を学び、``drift_monitor`` の基準にする。"},
   "pharma/vial_spin_stop_sequence": {
    "fp": "9421aa7cedc2",
    "en": "Generate a post-spin-stop vial image sequence and per-object ground-truth trajectories.",
@@ -42,6 +51,18 @@
   "drive/arm_path": {"fp":"70f2bb21a402","ja":"道筋に沿うペンのための関節角の時間変化: 逆運動学の枝を道筋全体でまとめて選ぶ。","en":"Joint angles over time for a pen along a path: the branch of the inverse is chosen for the whole path at once.","zh":"笔沿路径运动时各关节角随时间的变化：对整条路径一次性选择逆解分支。","tw":"筆沿路徑運動時各關節角隨時間的變化：對整條路徑一次選定逆解分支。","ko":"경로를 따라가는 펜을 위한 시간별 관절각. 역기구학의 가지를 경로 전체에 대해 한 번에 고릅니다.","de":"Gelenkwinkel über der Zeit für einen Stift entlang eines Weges: Der Zweig der inversen Kinematik wird für den ganzen Weg auf einmal gewählt.","hi":"पथ पर चलते पेन के लिए समय के साथ जोड़-कोण: प्रतिलोम की शाखा पूरे पथ के लिए एक साथ चुनी जाती है।"},
   "drive/arm_path_error": {"fp":"de44c884f75b","ja":"書かれる線が目標の線から何 mm ずれるか: 関節角を順運動学に戻して測る。","en":"How far the drawn line is from the wanted one, in mm: joint angles put back through the forward kinematics.","zh":"所画的线与目标线相差多少毫米：把关节角代回正运动学后测量。","tw":"所畫的線與目標線相差多少毫米：把關節角代回順向運動學後測量。","ko":"그려지는 선이 원하는 선에서 몇 mm 벗어나는지: 관절각을 순기구학에 다시 넣어 잽니다.","de":"Wie weit die gezeichnete Linie von der gewünschten abweicht, in mm: Gelenkwinkel zurück durch die Vorwärtskinematik.","hi":"खींची गई रेखा चाही गई रेखा से कितने mm दूर है: जोड़-कोणों को अग्र गतिकी में वापस डालकर मापा जाता है।"},
   "drive/arm_clearance": {"fp":"21550f3e9bc8","ja":"太い棒とみなした腕と、紙・床・腕自身との最小のすき間。負の値は貫通。","en":"Smallest gap between a robot arm, taken as thick rods, and a sheet, the floor and itself; negative = goes through.","zh":"把机械臂视为粗杆时，它与纸面、地面及自身之间的最小间隙；负值表示穿透。","tw":"把機械手臂視為粗桿時，它與紙面、地面及自身之間的最小間隙；負值表示穿透。","ko":"굵은 막대로 본 로봇 팔과 종이, 바닥, 팔 자신 사이의 최소 틈. 음수이면 뚫고 지나갑니다.","de":"Kleinster Abstand zwischen einem Roboterarm, als dicke Stäbe genommen, und einem Blatt, dem Boden und sich selbst; negativ = er geht hindurch.","hi":"मोटी छड़ों के रूप में ली गई रोबोट भुजा और काग़ज़, फ़र्श तथा स्वयं उसके बीच का सबसे छोटा अंतर; ऋणात्मक = आर-पार।"},
+  "drive/arm_reach": {"fp":"6faa063f204a","ja":"多くの姿勢のうち腕が届くのはどれか、どれだけ余裕があるか、届かないのはなぜか。1 つの表と条件、良い順。","en":"Which of many poses can the arm take up, how well, and why not the others: one table, a condition, the best first.","zh":"众多位姿中机械臂能到达哪些、余量多大、其余为何不行：一张表、一个条件、最好的在前。","tw":"眾多位姿中機械臂能到達哪些、餘裕多大、其餘為何不行：一張表、一個條件、最好的在前。","ko":"여러 자세 중 로봇 팔이 닿는 것은 무엇이고 여유는 얼마이며 나머지는 왜 안 되는가: 표 하나, 조건 하나, 좋은 순서.","de":"Welche von vielen Posen kann der Arm einnehmen, wie gut, und warum die anderen nicht: eine Tabelle, eine Bedingung, die beste zuerst.","hi":"कई मुद्राओं में से भुजा किन तक पहुँचती है, कितनी गुंजाइश है, और बाकी क्यों नहीं: एक तालिका, एक शर्त, सबसे अच्छी पहले।"},
+  "drive/arm_with_rods": {"fp":"7f2465992a10","ja":"腕に、手先のグリッパや運ぶ部品を太い棒として足す。すき間の計算用で、運動学は変わらない。","en":"The arm with a gripper or a carried part, as thick rods that move with the tip; for the gaps, not for the kinematics.","zh":"把夹爪或搬运中的零件作为随末端移动的粗杆加到机械臂上；只用于间隙计算，不影响运动学。","tw":"把夾爪或搬運中的零件作為隨末端移動的粗桿加到機械臂上；只用於間隙計算，不影響運動學。","ko":"그리퍼나 운반 중인 부품을 끝점과 함께 움직이는 굵은 막대로 팔에 더한다. 간격 계산용이며 운동학은 바뀌지 않는다.","de":"Der Arm mit Greifer oder getragenem Teil als dicke Stäbe, die sich mit der Spitze bewegen; für die Abstände, nicht für die Kinematik.","hi":"ग्रिपर या उठाए गए पुर्ज़े को सिरे के साथ चलने वाली मोटी छड़ों के रूप में भुजा में जोड़ता है; केवल अंतराल के लिए, गतिकी के लिए नहीं।"},
+  "drive/arm_motion_clearance": {"fp":"db58ccf43121","ja":"腕の動き全体での最小のすき間と、行と行の間でもそれより小さくならない値。","en":"Smallest gap of an arm along a whole motion, with a value it cannot fall below anywhere, also between the rows.","zh":"机械臂整个运动过程中的最小间隙，以及在任何位置（包括各行之间）都不会低于的值。","tw":"機械臂整個運動過程中的最小間隙，以及在任何位置（包括各列之間）都不會低於的值。","ko":"팔의 움직임 전체에서 가장 작은 간격과, 행 사이를 포함해 어디서도 그보다 작아지지 않는 값.","de":"Kleinster Abstand eines Arms während der ganzen Bewegung, mit einem Wert, den er nirgends unterschreitet, auch nicht zwischen den Zeilen.","hi":"पूरी गति के दौरान भुजा का सबसे छोटा अंतराल, और वह मान जिससे वह कहीं भी, पंक्तियों के बीच भी, कम नहीं हो सकता।"},
+  "drive/arm_gripper_clearance": {"fp":"98509bc49a69","ja":"腕が止まったままグリッパが開閉する間の最小のすき間と、途中でもそれより小さくならない値。","en":"Smallest gap of a gripper that opens or closes while the arm stands still, with a value it cannot fall below on the way.","zh":"机械臂静止、夹爪开合过程中的最小间隙，以及途中不会低于的值。","tw":"機械臂靜止、夾爪開合過程中的最小間隙，以及途中不會低於的值。","ko":"팔이 멈춘 채 그리퍼가 열리거나 닫히는 동안의 가장 작은 간격과, 도중에도 그보다 작아지지 않는 값.","de":"Kleinster Abstand eines Greifers, der bei stehendem Arm öffnet oder schließt, mit einem Wert, den er unterwegs nicht unterschreitet.","hi":"भुजा के स्थिर रहते हुए ग्रिपर के खुलने या बंद होने के दौरान सबसे छोटा अंतर, और वह मान जिससे वह बीच में भी कम नहीं होता।"},
+  "drive/arm_attach": {"fp":"68c6a1d56c84","ja":"腕が持っている部品(箱・点群・面)を付ける。手先と一緒に動き、腕自身と同じように周りと比べる。","en":"The arm holding a part: a box, a cloud of points or a surface that moves with the tip and is compared like the arm itself.","zh":"机械臂持有的零件（长方体、点云或曲面）：随末端一起运动，并像机械臂自身一样参与比较。","tw":"機械臂持有的零件（長方體、點雲或曲面）：隨末端一起運動，並像機械臂自身一樣參與比較。","ko":"팔이 들고 있는 부품(상자, 점군, 면)을 붙인다. 손끝과 함께 움직이고 팔 자신처럼 주위와 비교한다.","de":"Der Arm hält ein Teil: ein Quader, eine Punktwolke oder eine Fläche, die sich mit der Spitze bewegt und wie der Arm selbst verglichen wird.","hi":"भुजा जो पुर्ज़ा पकड़े है: डिब्बा, बिंदु-समूह या सतह, जो सिरे के साथ चलता है और भुजा की तरह ही जाँचा जाता है।"},
+  "drive/arm_grasp": {"fp":"f978e80b9068","ja":"つかむ瞬間: 周りの物の 1 つが、その場所のまま腕の一部になる。","en":"The moment of gripping: a thing in the cell stops being one and becomes a part of the arm, just where it is.","zh":"抓取的瞬间：单元中的一个物体在原位变为机械臂的一部分。","tw":"抓取的瞬間：單元中的一個物體在原位變為機械臂的一部分。","ko":"잡는 순간: 주위 물체 하나가 그 자리에서 팔의 일부가 된다.","de":"Der Moment des Greifens: Ein Ding in der Zelle wird an seinem Ort zu einem Teil des Arms.","hi":"पकड़ने का क्षण: सेल की एक वस्तु अपनी जगह पर ही भुजा का हिस्सा बन जाती है।"},
+  "drive/arm_release": {"fp":"8b3cbf621e3f","ja":"放す瞬間: 腕が持っている物が、運んだ先で周りの物に戻る。","en":"The moment of letting go: what the arm holds becomes a thing in the cell again, where the arm has brought it.","zh":"松开的瞬间：机械臂持有的零件在所到之处重新成为单元中的物体。","tw":"鬆開的瞬間：機械臂持有的零件在所到之處重新成為單元中的物體。","ko":"놓는 순간: 팔이 들고 있던 것이 옮겨진 자리에서 다시 주위 물체가 된다.","de":"Der Moment des Loslassens: Was der Arm hält, wird dort, wohin er es gebracht hat, wieder ein Ding in der Zelle.","hi":"छोड़ने का क्षण: भुजा जो पकड़े है, वह जहाँ पहुँचाया गया वहीं फिर से सेल की वस्तु बन जाता है।"},
+  "drive/arm_urdf_write": {"fp":"dd02629d81e8","ja":"腕を URDF の文字列にし、組と、比べないリンクの組を書いた SRDF を添える。","en":"The arm as the text of a URDF, with an SRDF that names the group and the pairs of links not to be compared.","zh":"以 URDF 文本写出机械臂，并附带写明规划组和不需比较的连杆对的 SRDF。","tw":"以 URDF 文字寫出機械臂，並附上寫明規劃群組和不需比較的連桿對的 SRDF。","ko":"팔을 URDF 문자열로 쓰고, 그룹과 비교하지 않을 링크 쌍을 적은 SRDF를 붙인다.","de":"Der Arm als URDF-Text, dazu ein SRDF mit der Gruppe und den Gliedpaaren, die nicht verglichen werden.","hi":"भुजा को URDF पाठ के रूप में लिखता है, साथ में SRDF जिसमें समूह और तुलना न किए जाने वाले लिंक-जोड़े हैं।"},
+  "drive/arm_srdf_read": {"fp":"1035248a73fd","ja":"SRDF がロボットについて言う事を読む: 組、名前つきの姿勢、手先、比べないリンクの組。","en":"What an SRDF says about a robot: groups, named positions, end effectors and the pairs of links that are not compared.","zh":"读取 SRDF 对机器人的描述：规划组、命名姿态、末端执行器以及不比较的连杆对。","tw":"讀取 SRDF 對機器人的描述：規劃群組、命名姿態、末端執行器以及不比較的連桿對。","ko":"SRDF가 로봇에 대해 말하는 것을 읽는다: 그룹, 이름 붙은 자세, 말단 장치, 비교하지 않는 링크 쌍.","de":"Was ein SRDF über einen Roboter sagt: Gruppen, benannte Stellungen, Endeffektoren und nicht verglichene Gliedpaare.","hi":"SRDF रोबोट के बारे में जो कहता है उसे पढ़ता है: समूह, नामित मुद्राएँ, अंत-प्रभावक और तुलना न किए जाने वाले लिंक-जोड़े।"},
+  "drive/arm_scene_write": {"fp":"a81cb512bc96","ja":"周りの物と腕の持ち物を、MoveIt の ``PlanningScene`` メッセージの項目(数だけの dict)で書く。","en":"The things around the arm and what it holds, in the fields of MoveIt's ``PlanningScene`` message (a dict of plain numbers).","zh":"把机械臂周围的物体和它持有的零件写成 MoveIt ``PlanningScene`` 消息的字段（只含普通数值的字典）。","tw":"把機械臂周圍的物體和它持有的零件寫成 MoveIt ``PlanningScene`` 訊息的欄位（只含一般數值的字典）。","ko":"팔 주위의 물체와 팔이 든 것을 MoveIt ``PlanningScene`` 메시지의 항목(숫자만 담은 dict)으로 쓴다.","de":"Die Dinge um den Arm und was er hält, in den Feldern der MoveIt-Nachricht ``PlanningScene`` (ein Dict aus einfachen Zahlen).","hi":"भुजा के आसपास की वस्तुएँ और जो वह पकड़े है, MoveIt के ``PlanningScene`` संदेश के क्षेत्रों में (साधारण संख्याओं का dict)।"},
+  "drive/arm_scene_read": {"fp":"6c1a9fe1f60a","ja":"``PlanningScene`` メッセージ(``json.load`` などの dict)を、``arm_clearance`` の ``things`` と持ち物として読む。","en":"What a ``PlanningScene`` message says (a dict, for example from ``json.load``), as ``things`` for ``arm_clearance`` and held parts.","zh":"读取 ``PlanningScene`` 消息（字典，例如来自 ``json.load``），得到供 ``arm_clearance`` 使用的 ``things`` 和持有的零件。","tw":"讀取 ``PlanningScene`` 訊息（字典，例如來自 ``json.load``），得到供 ``arm_clearance`` 使用的 ``things`` 和持有的零件。","ko":"``PlanningScene`` 메시지(예: ``json.load``의 dict)를 ``arm_clearance``의 ``things``와 들고 있는 물체로 읽는다.","de":"Was eine ``PlanningScene``-Nachricht sagt (ein Dict, etwa aus ``json.load``), als ``things`` für ``arm_clearance`` und gehaltene Teile.","hi":"``PlanningScene`` संदेश (dict, जैसे ``json.load`` से) को ``arm_clearance`` के ``things`` और पकड़े हुए भागों के रूप में पढ़ता है।"},
+  "drive/arm_free_path": {"fp":"e0147ecbc0f5","ja":"今の姿勢から目標まで、周りの物に触れない関節の値の列を探す。見つかれば途中も含めて確かめてある。","en":"Joint values from where the arm stands to a goal, without touching the things around: looked for, and proved if found.","zh":"寻找从当前姿态到目标、不碰到周围物体的关节值序列；找到时，整段运动都已验证。","tw":"尋找從目前姿態到目標、不碰到周圍物體的關節值序列；找到時，整段運動都已驗證。","ko":"현재 자세에서 목표까지 주변 물체에 닿지 않는 관절 값의 열을 찾는다. 찾으면 도중까지 모두 확인된 것이다.","de":"Gelenkwerte vom Stand des Arms bis zu einem Ziel, ohne die Dinge ringsum zu berühren: gesucht, und wenn gefunden, dann bewiesen.","hi":"भुजा की वर्तमान स्थिति से लक्ष्य तक, आसपास की चीज़ों को छुए बिना जोड़ों के मान: खोजे जाते हैं, और मिलने पर सिद्ध होते हैं।"},
   "drive/color_rule_mask": {"fp":"eaa329d00a46","en":"Classify RGB as white line, yellow line, or unknown with explicit HSV rules, returning masks and confidence.","zh":"用明确的 HSV 规则将 RGB 分为白线、黄线或未知,并返回掩码与置信度。","tw":"以明確的 HSV 規則將 RGB 分為白線、黃線或未知,並回傳遮罩與信心度。","ko":"명시적인 HSV 규칙으로 RGB를 흰색 선, 노란색 선 또는 미상으로 분류하고 마스크와 신뢰도를 반환한다.","de":"Klassifiziert RGB mit expliziten HSV-Regeln als weiße Linie, gelbe Linie oder unbekannt und gibt Masken und Konfidenz zurück.","hi":"स्पष्ट HSV नियमों से RGB को सफेद रेखा, पीली रेखा या अज्ञात में वर्गीकृत कर masks और confidence लौटाता है।"},
   "drive/plane_topview_color": {"fp":"6906aaedaf79","en":"Project a ground plane into a colour-preserving top view and return a validity mask plus pixel-to-world coordinates.","zh":"将地面平面投影为保留 RGB 的俯视图,并返回有效掩码及像素与世界坐标的对应关系。","tw":"將地面平面投影為保留 RGB 的俯視圖,並回傳有效遮罩及像素與世界座標的對應關係。","ko":"지면 평면을 RGB를 보존한 하향식 영상으로 투영하고 유효 마스크와 픽셀↔세계 좌표 대응을 반환한다.","de":"Projiziert eine Bodenebene in eine farberhaltende Draufsicht und gibt Gültigkeitsmaske sowie Pixel-Welt-Zuordnung zurück.","hi":"Ground plane को रंग बनाए रखते हुए top view में project करता है और validity mask तथा pixel↔world coordinates लौटाता है।"},
   "drive/lane_boundary_fit": {"fp":"773541e09148","en":"Robustly fit the lane boundary ``x=c0+c1*y+c2*y²`` to top-view points (lateral x, forward y).","zh":"对俯视点(横向 x、前向 y)稳健拟合车道边界 ``x=c0+c1*y+c2*y²``。","tw":"對俯視點(橫向 x、前向 y)穩健擬合車道邊界 ``x=c0+c1*y+c2*y²``。","ko":"하향식 점(가로 x, 전방 y)에 차선 경계 ``x=c0+c1*y+c2*y²`` 를 강건하게 맞춘다.","de":"Passt die Fahrspurgrenze ``x=c0+c1*y+c2*y²`` robust an Draufsichtspunkte (quer x, vorwärts y) an.","hi":"Top-view points (पार्श्व x, आगे y) पर lane boundary ``x=c0+c1*y+c2*y²`` को robust ढंग से fit करता है।"},
@@ -49,6 +70,17 @@
   "drive/stop_line_detect": {"fp":"60189ea97687","en":"Detect the stop line and Japanese-style crosswalk as separate typed outputs.","zh":"将停止线和日式人行横道作为独立的类型化输出进行检测。","tw":"將停止線和日式行人穿越道作為獨立的型別化輸出進行偵測。","ko":"정지선과 일본식 횡단보도를 별도의 형식化된 출력으로 검출한다.","de":"Erkennt Haltelinie und japanischen Fußgängerüberweg als getrennte typisierte Ausgaben.","hi":"स्टॉप लाइन और जापानी शैली के क्रॉसवॉक को अलग-अलग टाइप किए गए आउटपुट के रूप में पहचानता है।"},
   "drive/heightmap_depth_camera": {"fp":"caedba26dc85","en":"Render a height map (elevation map / DEM) directly with a pinhole depth camera (rays marched over the heights at a fixed step).","zh":"用针孔深度相机直接拍摄高度图(高程图/DEM)(光线以固定步长在高度面上行进)。","tw":"用針孔深度相機直接拍攝高度圖(高程圖/DEM)(光線以固定步長在高度面上前進)。","ko":"높이 지도(표고도·DEM)를 핀홀 깊이 카메라로 직접 촬영한다(광선을 일정한 간격으로 높이 면 위로 진행).","de":"Eine Höhenkarte (Geländemodell / DEM) direkt mit einer Lochkamera-Tiefenkamera aufnehmen (Strahlen in festen Schritten über die Höhen geführt).","hi":"height map (elevation map / DEM) को सीधे pinhole depth camera से लेना (किरणों को स्थिर step में ऊँचाई की सतह के ऊपर आगे बढ़ाकर)।"},
   "drive/road_surface_heightmap": {"fp":"2d8397738503","en":"Road surface height map from a centre-line alignment and cross-section rules, with the per-cell analytic truth (grade and cross slope).","zh":"由中心线线形与横断面规则生成路面高度图,并给出每个单元的解析真值(纵坡与横坡)。","tw":"由中心線線形與橫斷面規則產生路面高度圖,並給出每個格子的解析真值(縱坡與橫坡)。","ko":"중심선 선형과 횡단 규칙으로 도로 면의 높이 지도와 셀별 해석적 참값(종단 경사·횡단 경사)을 만든다.","de":"Höhenkarte einer Straßenoberfläche aus Achslinie und Querschnittsregeln, mit der analytischen Wahrheit je Zelle (Längs- und Querneigung).","hi":"centre-line alignment और cross-section नियमों से सड़क सतह का height map, हर cell के analytic सत्य मान (grade और cross slope) के साथ।"},
+  "3d/cad_read_step": {"fp": "5b5ef1e00a59", "en": "Read a part from a STEP file as triangles in mm, with the unit that the file declares and the outer size.", "zh": "从 STEP 文件读取零件,得到以 mm 为单位的三角形形状,并附上文件声明的单位和外形尺寸。", "tw": "從 STEP 檔讀取零件,得到以 mm 為單位的三角形形狀,並附上檔案宣告的單位與外形尺寸。", "ko": "STEP 파일의 부품을 mm 단위의 삼각형 형상으로 읽고, 파일이 선언한 단위와 외형 치수를 함께 반환한다.", "de": "Liest ein Bauteil aus einer STEP-Datei als Dreiecke in mm und gibt die in der Datei angegebene Einheit und die Außenmaße mit zurück.", "hi": "STEP फ़ाइल के पुर्ज़े को मिलीमीटर में त्रिभुजों की आकृति के रूप में पढ़ता है और घोषित इकाई तथा बाहरी माप साथ लौटाता है।"},
+  "3d/cad_solve_stress": {"fp": "4a675bbea9b8", "en": "Calculate stress and displacement of a part from its shape, supports and loads, always with a sign of the mesh coarseness, the reaction forces and the outer size (it does not judge safety).", "zh": "根据零件的形状、固定和载荷计算应力与位移,并始终附上网格粗细的指标、反力和外形尺寸(不判断是否“安全”)。", "tw": "依零件的形狀、固定與載重計算應力與位移,並一定附上網格粗細的指標、反力與外形尺寸(不判斷是否「安全」)。", "ko": "부품의 형상·고정·하중으로 응력과 변위를 계산하고, 메시가 거친 정도의 지표·반력·외형 치수를 반드시 함께 반환한다('안전' 판정은 하지 않는다).", "de": "Berechnet Spannung und Verschiebung eines Bauteils aus Form, Lagerung und Last und gibt stets ein Maß für die Grobheit des Netzes, die Auflagerkräfte und die Außenmaße mit zurück (kein Urteil über die Sicherheit).", "hi": "पुर्ज़े की आकृति, स्थिरण और भार से प्रतिबल और विस्थापन निकालता है; जाल की बारीकी का संकेत, प्रतिक्रिया बल और बाहरी माप हमेशा साथ देता है («सुरक्षित» का निर्णय नहीं करता)।"},
+  "3d/cad_compare_photo": {"fp": "23dbc8e36446", "en": "Move the photograph without load by the calculated displacement, measure it like the real photograph, and say whether the pictures show a difference, with a limit taken from the noise.", "zh": "按计算出的位移移动加载前的照片,用与实物照片相同的测量进行比较,并以由噪声确定的界限回答照片中是否能看出差异。", "tw": "依計算出的位移移動加載前的照片,用與實物照片相同的量測進行比較,並以由雜訊決定的界線回答照片中是否看得出差異。", "ko": "계산한 변위로 하중 전 사진을 움직여 실물 사진과 같은 측정을 거쳐 비교하고, 잡음에서 정한 한계로 사진에서 보이는 차이가 있는지 답한다.", "de": "Verschiebt das Foto ohne Last um die berechnete Verschiebung, misst es wie das echte Foto und sagt anhand einer aus dem Rauschen bestimmten Grenze, ob die Bilder einen Unterschied zeigen.", "hi": "निकाले गए विस्थापन से भार-पूर्व फ़ोटो को हिलाकर, असली फ़ोटो जैसे ही मापन से गुज़ारकर तुलना करता है, और शोर से तय रेखा से बताता है कि फ़ोटो में दिखने वाला अंतर है या नहीं।"},
+  "3d/soft_solid_mesh": {"fp":"247a46b70339","en":"Fill a closed triangle surface with tetrahedra and return quality numbers with it (mesh for soft-body calculations).","zh":"用四面体填充封闭三角面的内部,并一并返回质量数值(软体计算用网格)。","tw":"以四面體填滿封閉三角面的內部,並一併回傳品質數值(軟體計算用網格)。","ko":"닫힌 삼각형 면의 내부를 사면체로 채우고 품질 수치와 함께 반환한다(연성체 계산용 메시).","de":"Füllt eine geschlossene Dreiecksfläche mit Tetraedern und gibt Qualitätszahlen mit zurück (Netz für Rechnungen mit weichen Körpern).","hi":"बंद triangle surface के अंदर को tetrahedra से भरता है और quality के अंक साथ लौटाता है (soft body गणना का mesh)।"},
+  "3d/soft_box_mesh": {"fp":"8bf7c3c2581b","en":"Make a regular tetrahedral mesh of a box (mesh for soft-body calculations).","zh":"生成长方体的规则四面体网格(软体计算用网格)。","tw":"產生長方體的規則四面體網格(軟體計算用網格)。","ko":"직육면체의 규칙적인 사면체 메시를 만든다(연성체 계산용 메시).","de":"Erzeugt ein regelmäßiges Tetraedernetz eines Quaders (Netz für Rechnungen mit weichen Körpern).","hi":"एक box का नियमित tetrahedral mesh बनाता है (soft body गणना का mesh)।"},
+  "3d/soft_material": {"fp":"3c40e5d2c2ba","en":"Put the constants of a soft material into a table with their source (linear, neo-Hookean, Mooney-Rivlin).","zh":"将软材料的常数连同出处整理成表(线性、neo-Hookean、Mooney-Rivlin)。","tw":"將軟材料的常數連同出處整理成表(線性、neo-Hookean、Mooney-Rivlin)。","ko":"연성 재료의 상수를 출처와 함께 표로 만든다(선형, neo-Hookean, Mooney-Rivlin).","de":"Stellt die Konstanten eines weichen Materials mit Quellenangabe in einer Tabelle zusammen (linear, Neo-Hooke, Mooney-Rivlin).","hi":"नरम material के स्थिरांकों को स्रोत सहित table में रखता है (linear, neo-Hookean, Mooney-Rivlin)।"},
+  "3d/soft_equilibrium": {"fp":"45ff9569c561","en":"Balance a soft body under supports, loads, weight and contact with rigid shapes, and return its shape, stress and forces.","zh":"求软体在支撑、载荷、自重以及与刚性物体接触下的平衡,返回形状、应力和力。","tw":"求軟體在支撐、負載、自重以及與剛性物體接觸下的平衡,回傳形狀、應力和力。","ko":"연성체를 지지, 하중, 자중, 강체와의 접촉 아래에서 평형시키고 형상, 응력, 힘을 반환한다.","de":"Bringt einen weichen Körper unter Lagern, Lasten, Gewicht und Kontakt mit starren Formen ins Gleichgewicht und gibt Form, Spannung und Kräfte zurück.","hi":"support, load, भार और कठोर आकृतियों के contact में नरम वस्तु का संतुलन निकालता है और आकार, stress व बल लौटाता है।"},
+  "3d/soft_grip": {"fp":"ad25f4d84314","en":"Pinch a soft object with two parallel fingers and return the flattening, the grip force and the least force that does not drop it.","zh":"用两根平行手指夹住软物体,返回压缩量、夹持力以及不掉落所需的最小力。","tw":"用兩根平行手指夾住軟物體,回傳壓縮量、夾持力以及不掉落所需的最小力。","ko":"연성 물체를 평행한 두 손가락으로 집어 눌림량, 쥐는 힘, 떨어뜨리지 않는 최소 힘을 반환한다.","de":"Greift einen weichen Gegenstand mit zwei parallelen Fingern und gibt Abplattung, Greifkraft und die kleinste Kraft zurück, bei der er nicht fällt.","hi":"नरम वस्तु को दो समानांतर उँगलियों से पकड़ता है और दबाव की मात्रा, पकड़ का बल तथा न गिरने देने वाला न्यूनतम बल लौटाता है।"},
+  "3d/cable_properties": {"fp":"068bc941a1b0","en":"Collect the bending, twisting and stretching stiffness and the weight of a cable, hose or string in a table, from its thickness and material or from measured values.","zh":"根据粗细与材料值或实测值,把电线、软管、细绳的弯曲、扭转、拉伸刚度和重量整理成表。","tw":"依粗細與材料值或實測值,將電線、軟管、細繩的彎曲、扭轉、拉伸剛度與重量整理成表。","ko":"굵기와 재료 값 또는 측정값으로 전선·호스·끈의 굽힘·비틀림·인장 강성과 무게를 표로 정리한다.","de":"Stellt Biege-, Torsions- und Dehnsteifigkeit sowie Gewicht eines Kabels, Schlauchs oder Seils aus Dicke und Werkstoff oder aus Messwerten in einer Tabelle zusammen.","hi":"तार, होज़ या डोरी की मोड़, मरोड़ और खिंचाव की कठोरता तथा भार को मोटाई और पदार्थ से या मापे गए मानों से एक तालिका में रखता है।"},
+  "3d/cable_shape": {"fp":"914d07542dda","en":"Find the resting shape of a cable, hose or string held at several places and return bend radius, sag, tension and holding forces.","zh":"求出在若干处被固定的电线、软管或细绳静止时的形状,返回弯曲半径、下垂量、张力和固定处的力。","tw":"求出在數處被固定的電線、軟管或細繩靜止時的形狀,回傳彎曲半徑、下垂量、張力與固定處的力。","ko":"여러 곳에서 잡은 전선·호스·끈이 멈춘 형상을 구해 굽힘 반경, 처짐, 장력, 잡는 힘을 반환한다.","de":"Bestimmt die Ruheform eines an mehreren Stellen gehaltenen Kabels, Schlauchs oder Seils und gibt Biegeradius, Durchhang, Zugkraft und Haltekräfte zurück.","hi":"कई जगह पकड़े गए तार, होज़ या डोरी का स्थिर आकार निकालता है और मोड़ त्रिज्या, झोल, तनाव तथा पकड़ने के बल लौटाता है।"},
+  "3d/cable_stiffness_from_shape": {"fp":"29158274848b","en":"Measure the bending stiffness or tension of a cable back from the shape of its line in a camera picture; gives no value when the shape alone does not decide it.","zh":"根据相机拍到的电线线形反求弯曲刚度或张力;仅凭形状无法确定时不给出数值。","tw":"依相機拍到的電線線形反求彎曲剛度或張力;僅憑形狀無法決定時不給出數值。","ko":"카메라에 찍힌 전선의 선 형상에서 굽힘 강성이나 장력을 거꾸로 측정한다. 형상만으로 정해지지 않으면 값을 내지 않는다.","de":"Misst Biegesteifigkeit oder Zugkraft eines Kabels aus der Form seiner Linie im Kamerabild zurück; gibt keinen Wert aus, wenn die Form allein ihn nicht festlegt.","hi":"कैमरे में दिखी तार की रेखा के आकार से उसकी मोड़ कठोरता या तनाव वापस मापता है; केवल आकार से तय न हो तो मान नहीं देता।"},
   "3d/convex_hull_gap": {"fp":"dc64b4585983","en":"Gap (shortest distance) between the convex hulls of two vertex sets, returned with certified lower and upper bounds.","zh":"两个顶点集合的凸包之间的间隙(最短距离),连同有保证的上下界一起返回。","tw":"兩個頂點集合的凸包之間的間隙(最短距離),連同有保證的上下界一起回傳。","ko":"두 꼭짓점 집합의 볼록 껍질 사이의 간격(최단 거리)을 보증된 상한·하한과 함께 반환한다.","de":"Abstand (kürzeste Distanz) zwischen den konvexen Hüllen zweier Punktmengen, zusammen mit garantierten unteren und oberen Schranken.","hi":"दो vertex sets के convex hulls के बीच का gap (सबसे छोटी दूरी), प्रमाणित lower और upper bounds के साथ।"},
   "drive/elevation_map": {"fp":"35ab23881c1b","ja":"点群を 2.5-D の高さ格子に集める。","en":"Bin a point cloud into a 2.5-D elevation grid.","zh":"将点云分箱为 2.5-D 高程栅格。","tw":"將點雲分箱為 2.5-D 高程網格。","ko":"점군을 2.5-D 고도 격자로 비닝한다.","de":"Bündelt eine Punktwolke in ein 2,5-D-Höhenraster.","hi":"Point cloud को 2.5-D elevation grid में bin करता है।"},
   "drive/fill_gaps": {"fp":"ea9680e20a69","ja":"``nan`` のセルを最も近い有限の高さで埋める(最近傍)。","en":"Fill ``nan`` cells with the nearest finite height (nearest-neighbour).","zh":"用最近的有限高度填充 ``nan`` 单元(最近邻)。","tw":"以最近的有限高度填補 ``nan`` 格(最近鄰)。","ko":"``nan`` 셀을 가장 가까운 유한 높이로 채운다(최근접 이웃).","de":"Füllt ``nan``-Zellen mit der nächstgelegenen endlichen Höhe (nächster Nachbar).","hi":"``nan`` cells को निकटतम finite ऊँचाई से भरता है (nearest-neighbour)।"},
@@ -13477,15 +13509,7 @@
    "de": "Porter–Duff-**over** auf vormultiplizierter Farbe: ``src + dst*(1 - src.a)``.",
    "hi": "premultiplied रंग पर Porter–Duff **over**: ``src + dst*(1 - src.a)``।"
   },
-  "gfx2d/awb_gains": {
-   "fp": "33fed5c3d3b5",
-   "ja": "ホワイトバランスの利得 (g_R, g_G, g_B) を推定する(gray-world / white-patch、g_G = 1)。",
-   "zh": "估计白平衡增益 (g_R, g_G, g_B)(gray-world / white-patch,g_G = 1)。",
-   "tw": "估計白平衡增益 (g_R, g_G, g_B)(gray-world / white-patch,g_G = 1)。",
-   "ko": "화이트 밸런스 이득 (g_R, g_G, g_B)을 추정한다(gray-world / white-patch, g_G = 1).",
-   "de": "Schätzt Weißabgleich-Verstärkungen (g_R, g_G, g_B) (Gray-World / White-Patch, g_G = 1).",
-   "hi": "``g_G = 1`` के साथ white-balance gain ``(g_R, g_G, g_B)`` का अनुमान लगाता है।"
-  },
+  "gfx2d/awb_gains": {"fp": "92b53785f04d", "ja": "ホワイトバランスの利得 (g_R, g_G, g_B) を推定する(gray-world / white-patch、g_G = 1)。", "zh": "估计白平衡增益 (g_R, g_G, g_B)(gray-world / white-patch,g_G = 1)。", "tw": "估計白平衡增益 (g_R, g_G, g_B)(gray-world / white-patch,g_G = 1)。", "ko": "화이트 밸런스 이득 (g_R, g_G, g_B)을 추정한다(gray-world / white-patch, g_G = 1).", "de": "Schätzt Weißabgleich-Verstärkungen (g_R, g_G, g_B) (Gray-World / White-Patch, g_G = 1).", "hi": "``g_G = 1`` के साथ white-balance gain ``(g_R, g_G, g_B)`` का अनुमान लगाता है।"},
   "gfx2d/blend_mode": {
    "fp": "43988e193708",
    "ja": "不透明な ``rgb`` 2 枚を名前付きの合成モードで混ぜる(W3C Level 1)。",
@@ -13522,15 +13546,7 @@
    "de": "Skaliert Rot- und Blaukanal um die Bildmitte, Grün bleibt fest.",
    "hi": "red और blue channel को image केंद्र के चारों ओर scale करता है, green स्थिर।"
   },
-  "gfx2d/color_correction_matrix": {
-   "fp": "e87a51440913",
-   "ja": "3x3 の色補正行列を画素ごとに掛ける(既定で行和 1 に正規化し、白を白のまま)。",
-   "zh": "逐像素应用 3x3 色彩校正矩阵(默认行归一化为 1,白保持白)。",
-   "tw": "逐像素套用 3x3 色彩校正矩陣(預設行正規化為 1,白保持白)。",
-   "ko": "3x3 색 보정 행렬을 화소마다 적용한다(기본으로 행합 1로 정규화하여 흰색을 유지).",
-   "de": "Wendet eine 3x3-Farbkorrekturmatrix pixelweise an (standardmäßig zeilennormiert, Weiß bleibt Weiß).",
-   "hi": "3x3 colour-correction matrix लागू करता है: हर pixel पर ``out = rgb @ ccm.T``, ``[0, 1]`` पर clip किया गया।"
-  },
+  "gfx2d/color_correction_matrix": {"fp": "e2c8a50cc35c", "ja": "3x3 の色補正行列を画素ごとに掛ける(既定で行和 1 に正規化し、白を白のまま)。", "zh": "逐像素应用 3x3 色彩校正矩阵(默认行归一化为 1,白保持白)。", "tw": "逐像素套用 3x3 色彩校正矩陣(預設行正規化為 1,白保持白)。", "ko": "3x3 색 보정 행렬을 화소마다 적용한다(기본으로 행합 1로 정규화하여 흰색을 유지).", "de": "Wendet eine 3x3-Farbkorrekturmatrix pixelweise an (standardmäßig zeilennormiert, Weiß bleibt Weiß).", "hi": "3x3 colour-correction matrix लागू करता है: हर pixel पर ``out = rgb @ ccm.T``, ``[0, 1]`` पर clip किया गया।"},
   "gfx2d/color_grade": {
    "fp": "972db79ccd7b",
    "ja": "3-D カラー LUT を三線形補間で ``rgb`` 画像に適用する。",
@@ -16249,6 +16265,46 @@
    "de": "Name der Oberflächenbearbeitung → Tabelle der Standardparameter (αx, αy, grain).",
    "hi": "finish name → default parameters की table (αx, αy, grain)।"
   },
+  "optics/grow_surface": {
+   "fp": "4e190701323b",
+   "en": "Grow an industrial surface and its defects, with their truth, from a recipe of how it is made.",
+   "zh": "按加工方式的配方生成工业表面及其缺陷,并给出缺陷的真值(掩模、长度、宽度、深度)。",
+   "tw": "按加工方式的配方生成工業表面及其缺陷,並給出缺陷的真值(遮罩、長度、寬度、深度)。",
+   "ko": "가공 방법을 적은 레시피로 산업용 표면과 결함을 만들고 결함의 참값(마스크, 길이, 폭, 깊이)을 함께 돌려줍니다.",
+   "de": "Erzeugt eine Industrieoberfläche samt Fehlern aus einem Rezept ihrer Herstellung und liefert die wahren Werte der Fehler (Maske, Länge, Breite, Tiefe).",
+   "hi": "बनाने की विधि के नुस्खे से औद्योगिक सतह और उसके दोष बनाता है, और दोषों के सही मान (मास्क, लंबाई, चौड़ाई, गहराई) देता है।",
+   "ja": "作り方の手順(レシピ)から工業の表面と不良を作り、不良の正解(マスク・長さ・幅・深さ)も返す。"
+  },
+  "optics/surface_image": {
+   "fp": "2559f55fca86",
+   "en": "Light a grown surface -> (H, W, 3) radiance-like image (not tone-mapped).",
+   "zh": "为生成的表面打光,得到 (H, W, 3) 的线性亮度图像(未做色调映射)。",
+   "tw": "為生成的表面打光,得到 (H, W, 3) 的線性亮度影像(未做色調映射)。",
+   "ko": "만든 표면에 빛을 비춰 (H, W, 3) 선형 밝기 이미지를 만듭니다(톤 매핑 없음).",
+   "de": "Beleuchtet eine erzeugte Oberfläche und liefert ein lineares Helligkeitsbild (H, W, 3) ohne Tonwertanpassung.",
+   "hi": "बनाई गई सतह पर प्रकाश डालकर (H, W, 3) रैखिक चमक की छवि देता है (टोन मैपिंग नहीं)।",
+   "ja": "作った表面に光を当てた絵 (H, W, 3) を返す(明るさは線形で、階調の調整はしない)。"
+  },
+  "optics/surface_parts": {
+   "fp": "67af6189078a",
+   "en": "The parts with their default parameters (a copy).",
+   "zh": "表面配方可用的部件及其默认参数(副本)。",
+   "tw": "表面配方可用的部件及其預設參數(副本)。",
+   "ko": "표면 레시피에 쓸 수 있는 부품과 기본 매개변수(복사본).",
+   "de": "Die Bausteine für Oberflächenrezepte mit ihren Standardwerten (Kopie).",
+   "hi": "सतह के नुस्खे में काम आने वाले भाग और उनके डिफ़ॉल्ट मान (प्रति)।",
+   "ja": "表面のレシピに使える部品と、引数の既定値の一覧(写し)。"
+  },
+  "optics/surface_recipes": {
+   "fp": "7c2aef208503",
+   "en": "The named recipes (a copy; each is JSON).",
+   "zh": "已命名的表面配方(副本,均可存为 JSON)。",
+   "tw": "已命名的表面配方(副本,均可存為 JSON)。",
+   "ko": "이름이 붙은 표면 레시피(복사본, 모두 JSON으로 저장 가능).",
+   "de": "Die benannten Oberflächenrezepte (Kopie; jedes ist als JSON speicherbar).",
+   "hi": "नाम वाले सतह नुस्खे (प्रति; हर एक JSON के रूप में सहेजा जा सकता है)।",
+   "ja": "名前の付いた表面のレシピの一覧(写し。どれも JSON で保存できる)。"
+  },
   "optics/finish_shade": {
    "fp": "e6c9be7993a0",
    "en": "Shade a metal surface by **material × finish** → linear sRGB (H, W, 3).",
@@ -18201,6 +18257,24 @@
    "ko": "양품과 불량품을 가르는 특징량은 무엇인가: 직교표로 각 항목을 쓸 때의 SN비 이득을 구한다.",
    "de": "Welche Merkmale gute von schlechten Teilen trennen: Gewinn im SN-Verhältnis je Merkmal, aus einem orthogonalen Feld.",
    "hi": "कौन से features अच्छे और खराब भागों को अलग करते हैं: orthogonal array से हर मद के उपयोग का SN अनुपात लाभ।"
+  },
+  "spc/object_learn": {
+   "fp": "fe571d2bb1da",
+   "ja": "良品と不良品の見本から、特徴量で部品を判定する式を学び、新しい部品で見込まれる誤りも返す。",
+   "zh": "从良品与不良品样本学习按特征判定零件的方法，并给出新零件上预计的误判率。",
+   "tw": "從良品與不良品樣本學習按特徵判定零件的方法，並給出新零件上預計的誤判率。",
+   "ko": "양품과 불량품 견본에서 특징량으로 부품을 판정하는 식을 배우고, 새 부품에서 예상되는 오류도 돌려준다.",
+   "de": "Lernt aus guten und schlechten Mustern, Teile nach ihren Merkmalen zu beurteilen, und nennt die bei neuen Teilen zu erwartenden Fehler.",
+   "hi": "अच्छे और खराब नमूनों से सीखकर भागों को उनके गुणों से परखता है, और नए भागों पर अपेक्षित त्रुटियाँ भी बताता है।"
+  },
+  "spc/object_judge": {
+   "fp": "e8eee180e0d3",
+   "ja": ":func:`object_learn` が学んだ式で表の部品を判定する。良品、不良品、分からない、のどれか。",
+   "zh": "用 :func:`object_learn` 学到的方法判定表中的零件：良品、不良品或无法判断。",
+   "tw": "用 :func:`object_learn` 學到的方法判定表中的零件：良品、不良品或無法判斷。",
+   "ko": ":func:`object_learn` 이 배운 식으로 표의 부품을 판정한다: 양품, 불량품, 또는 알 수 없음.",
+   "de": "Beurteilt die Teile einer Tabelle mit dem, was :func:`object_learn` gelernt hat: gut, schlecht oder unbekannt.",
+   "hi": ":func:`object_learn` से सीखी विधि द्वारा तालिका के भागों को परखता है: अच्छा, खराब या अज्ञात।"
   },
   "spc/mt_limit": {
    "fp": "f002ac061c73",
@@ -25667,6 +25741,155 @@
    "de": "Passt die Potentialströmung um einen Zylinder u − i v = U (1 − R²/(z − z_c)²) an das Geschwindigkeitsfeld an (Implementierung 2, 2-D nichtlineare kleinste Quadrate).",
    "hi": "velocity field पर cylinder के चारों ओर potential flow u − i v = U (1 − R²/(z − z_c)²) fit करता है (implementation 2, 2-D nonlinear least squares)।"
   },
+  "optics/drop_profile": {
+   "fp": "1b31a68d9695",
+   "en": "Outline of a drop on a flat surface for a given volume and contact angle (Young–Laplace equation with gravity).",
+   "zh": "给定体积和接触角时平面上液滴的轮廓(含重力的 Young–Laplace 方程)。",
+   "tw": "給定體積和接觸角時平面上液滴的輪廓(含重力的 Young–Laplace 方程式)。",
+   "ko": "부피와 접촉각을 정한 평면 위 액적의 윤곽(중력을 포함한 Young–Laplace 방정식).",
+   "de": "Umriss eines Tropfens auf ebener Fläche bei gegebenem Volumen und Kontaktwinkel (Young-Laplace-Gleichung mit Schwerkraft).",
+   "hi": "दिए गए आयतन और संपर्क कोण के लिए सपाट सतह पर बूंद की रूपरेखा (गुरुत्वाकर्षण सहित Young–Laplace समीकरण)।"
+  },
+  "optics/drop_shape_fit": {
+   "fp": "aed6752dcb4e",
+   "en": "Contact angle and surface tension from points on the outline of a drop (fit of the axisymmetric drop shape).",
+   "zh": "由液滴轮廓上的点求接触角和表面张力(拟合轴对称液滴形状)。",
+   "tw": "由液滴輪廓上的點求接觸角和表面張力(擬合軸對稱液滴形狀)。",
+   "ko": "액적 윤곽의 점에서 접촉각과 표면장력을 구한다(축대칭 액적 형상 맞춤).",
+   "de": "Kontaktwinkel und Oberflächenspannung aus Punkten auf dem Tropfenumriss (Anpassung der achsensymmetrischen Tropfenform).",
+   "hi": "बूंद की रूपरेखा के बिंदुओं से संपर्क कोण और पृष्ठ तनाव (अक्ष-सममित बूंद आकार का फिट)।"
+  },
+  "optics/drop_contact_angles": {
+   "fp": "07891cc8ca29",
+   "en": "Left and right contact angles of a drop, each from its own side of the outline (tangent method).",
+   "zh": "分别由液滴轮廓的左侧和右侧求左右接触角(切线法)。",
+   "tw": "分別由液滴輪廓的左側和右側求左右接觸角(切線法)。",
+   "ko": "액적의 좌우 접촉각을 각각 그쪽 윤곽만으로 구한다(접선법).",
+   "de": "Linker und rechter Kontaktwinkel eines Tropfens, jeder nur aus seiner Seite des Umrisses (Tangentenmethode).",
+   "hi": "बूंद के बाएँ और दाएँ संपर्क कोण, हर एक केवल अपनी ओर की रूपरेखा से (स्पर्शरेखा विधि)।"
+  },
+  "optics/drop_baseline_detect": {
+   "fp": "f7c222f4b92f",
+   "en": "Line of the surface under a drop, found from the two corners between the drop and its reflection.",
+   "zh": "由液滴与其倒影之间的两个角点找出台面线(基线)。",
+   "tw": "由液滴與其倒影之間的兩個角點找出台面線(基線)。",
+   "ko": "액적과 그 반사상 사이의 두 모서리에서 바닥면의 선(기준선)을 찾는다.",
+   "de": "Linie der Auflagefläche, gefunden aus den zwei Ecken zwischen Tropfen und Spiegelbild.",
+   "hi": "बूंद और उसके प्रतिबिंब के बीच के दो कोनों से सतह की रेखा (आधार रेखा) खोजता है।"
+  },
+  "optics/bos_synth": {
+   "fp": "4ef3c99d18cb",
+   "en": "Picture of a background seen through air of uneven density, with the apparent shift of the background (synthetic BOS).",
+   "zh": "生成透过密度不均匀的空气看到的背景图像及背景的表观位移(BOS 合成)。",
+   "tw": "生成透過密度不均勻的空氣看到的背景影像及背景的表觀位移(BOS 合成)。",
+   "ko": "밀도가 고르지 않은 공기를 통해 본 배경 영상과 배경의 겉보기 이동을 만든다(BOS 합성).",
+   "de": "Bild eines Hintergrunds durch Luft ungleicher Dichte, mit seiner scheinbaren Verschiebung (synthetisches BOS).",
+   "hi": "असमान घनत्व वाली हवा से दिखती पृष्ठभूमि की छवि और उसका आभासी विस्थापन बनाता है (BOS संश्लेषण)।"
+  },
+  "optics/bos_measure": {
+   "fp": "333ca9c946e1",
+   "en": "Density change of the air in between, from the plain and the distorted picture of a background (BOS measurement).",
+   "zh": "由背景的原始图像和变形图像求其间空气的密度变化(BOS 测量)。",
+   "tw": "由背景的原始影像和變形影像求其間空氣的密度變化(BOS 量測)。",
+   "ko": "배경의 원래 영상과 일그러진 영상에서 그 사이 공기의 밀도 변화를 구한다(BOS 계측).",
+   "de": "Dichteänderung der Luft dazwischen aus dem unverzerrten und dem verzerrten Bild eines Hintergrunds (BOS-Messung).",
+   "hi": "पृष्ठभूमि की मूल और विकृत छवि से बीच की हवा के घनत्व का परिवर्तन (BOS मापन)।"
+  },
+  "optics/bos_density_from_temperature": {
+   "fp": "3e76910c9b92",
+   "en": "Density of air from its temperature (ideal gas).",
+   "zh": "由温度分布求空气密度(理想气体)。",
+   "tw": "由溫度分布求空氣密度(理想氣體)。",
+   "ko": "온도 분포에서 공기의 밀도를 구한다(이상기체).",
+   "de": "Dichte der Luft aus ihrer Temperatur (ideales Gas).",
+   "hi": "तापमान से हवा का घनत्व (आदर्श गैस)।"
+  },
+  "drive/tank_drain": {
+   "fp": "d3612c8e6778",
+   "en": "Level and outflow over time of a vessel draining through a hole in its bottom (Torricelli).",
+   "zh": "容器经底部小孔排液时液面高度和流量随时间的变化(Torricelli 公式)。",
+   "tw": "容器經底部小孔排液時液面高度和流量隨時間的變化(Torricelli 公式)。",
+   "ko": "바닥 구멍으로 빠지는 용기의 액면 높이와 유출량의 시간 변화(Torricelli 식).",
+   "de": "Füllstand und Ausfluss eines Gefäßes mit Bodenloch über der Zeit (Torricelli).",
+   "hi": "तल के छेद से खाली होते बर्तन का स्तर और बहाव समय के साथ (Torricelli)।"
+  },
+  "drive/pour_from_tilt": {
+   "fp": "fdf50726ba8e",
+   "en": "Flow over the lip of a rectangular box as it is tilted to pour (weir formula).",
+   "zh": "倾斜矩形容器倾倒时越过边缘的流量随时间的变化(堰流公式)。",
+   "tw": "傾斜矩形容器傾倒時越過邊緣的流量隨時間的變化(堰流公式)。",
+   "ko": "직사각형 용기를 기울여 따를 때 가장자리를 넘는 유량의 시간 변화(위어 공식).",
+   "de": "Ausfluss über die Kante eines rechteckigen Behälters beim Kippen (Wehrformel).",
+   "hi": "आयताकार बर्तन को झुकाकर उड़ेलते समय किनारे से बहाव (वियर सूत्र)।"
+  },
+  "drive/scalar_transport_2d": {
+   "fp": "65fe8513c31d",
+   "en": "Smoke, gas or mist carried by a given flow and spread by diffusion on a 2-D grid, with sources and an open or closed border.",
+   "zh": "二维网格上由给定流动携带并因扩散而散开的烟、气体或雾,可设源和开放或封闭的边界。",
+   "tw": "二維網格上由給定流動攜帶並因擴散而散開的煙、氣體或霧,可設源和開放或封閉的邊界。",
+   "ko": "주어진 흐름에 실려 가며 확산으로 퍼지는 연기·가스·안개를 2차원 격자에서 계산(발생원, 열린 경계 또는 닫힌 경계).",
+   "de": "Rauch, Gas oder Nebel, von einer gegebenen Strömung getragen und durch Diffusion verteilt, auf einem 2D-Gitter mit Quellen und offenem oder geschlossenem Rand.",
+   "hi": "दिए गए प्रवाह के साथ बहता और विसरण से फैलता धुआँ, गैस या धुंध, 2-D ग्रिड पर, स्रोतों और खुली या बंद सीमा के साथ।",
+   "ja": "与えた流れに運ばれ、拡散で広がる煙・ガス・霧の濃さを 2 次元の格子で計算する(発生源、開いた縁か閉じた壁)。"
+  },
+  "drive/scalar_transport_3d": {
+   "fp": "430d94f8d7a0",
+   "en": "Smoke, gas or mist carried by a given flow and spread by diffusion on a 3-D grid, with sources and an open or closed border.",
+   "zh": "三维网格上由给定流动携带并因扩散而散开的烟、气体或雾,可设源和开放或封闭的边界。",
+   "tw": "三維網格上由給定流動攜帶並因擴散而散開的煙、氣體或霧,可設源和開放或封閉的邊界。",
+   "ko": "주어진 흐름에 실려 가며 확산으로 퍼지는 연기·가스·안개를 3차원 격자에서 계산(발생원, 열린 경계 또는 닫힌 경계).",
+   "de": "Rauch, Gas oder Nebel, von einer gegebenen Strömung getragen und durch Diffusion verteilt, auf einem 3D-Gitter mit Quellen und offenem oder geschlossenem Rand.",
+   "hi": "दिए गए प्रवाह के साथ बहता और विसरण से फैलता धुआँ, गैस या धुंध, 3-D ग्रिड पर, स्रोतों और खुली या बंद सीमा के साथ।",
+   "ja": "与えた流れに運ばれ、拡散で広がる煙・ガス・霧の濃さを 3 次元の格子で計算する(発生源、開いた縁か閉じた壁)。"
+  },
+  "drive/gaussian_puff": {
+   "fp": "84ae84f05021",
+   "en": "Gaussian puff on a 2-D or 3-D grid: the exact spread of a released amount, as a start or as the truth.",
+   "zh": "二维或三维网格上的高斯烟团:一次释放量扩散后的精确分布,可作初始状态或真值。",
+   "tw": "二維或三維網格上的高斯煙團:一次釋放量擴散後的精確分布,可作初始狀態或真值。",
+   "ko": "2차원 또는 3차원 격자 위의 가우스 덩어리: 한 번에 방출된 양이 퍼진 정확한 분포(초기 상태나 참값으로 사용).",
+   "de": "Gauß-Wolke auf einem 2D- oder 3D-Gitter: die exakte Ausbreitung einer freigesetzten Menge, als Anfang oder als Referenz.",
+   "hi": "2-D या 3-D ग्रिड पर गाउसीय गुबार: एक बार छोड़ी गई मात्रा का सटीक फैलाव, आरंभ या सही मान के रूप में।",
+   "ja": "2 次元か 3 次元の格子の上のガウスの塊。一度に放した量が広がった時の厳密な分布で、始まりの状態や真値に使う。"
+  },
+  "drive/shallow_water_2d": {
+   "fp": "9fb81ae1a8c0",
+   "en": "Shallow water over a bed on a 2-D grid: spills, dam breaks and sloshing, with dry ground and an open or closed border.",
+   "zh": "二维网格上床面之上的浅水流动:溢流、溃坝和晃动,可有干地以及开放或封闭的边界。",
+   "tw": "二維網格上床面之上的淺水流動:溢流、潰壩和晃動,可有乾地以及開放或封閉的邊界。",
+   "ko": "바닥 위 얕은 물의 흐름을 2차원 격자에서 계산: 유출, 댐 붕괴, 출렁임(마른 바닥, 열린 경계 또는 닫힌 경계).",
+   "de": "Flachwasser über einem Boden auf einem 2D-Gitter: Auslaufen, Dammbruch und Schwappen, mit trockenem Grund und offenem oder geschlossenem Rand.",
+   "hi": "2-D ग्रिड पर तल के ऊपर उथले पानी का प्रवाह: रिसाव, बाँध टूटना और छलकना, सूखी ज़मीन और खुली या बंद सीमा के साथ।",
+   "ja": "床の上の浅い水の流れを 2 次元の格子で計算する。こぼれ、ダムの決壊、揺れ(乾いた床、開いた縁か閉じた壁)。"
+  },
+  "drive/thacker_bowl": {
+   "fp": "8e304072b3ea",
+   "en": "Thacker's swinging water in a paraboloid bowl: an exact answer with a moving shoreline, to check a calculation.",
+   "zh": "抛物面碗中摆动水面的 Thacker 精确解:水岸线会移动,用于检验计算。",
+   "tw": "拋物面碗中擺動水面的 Thacker 精確解:水岸線會移動,用於檢驗計算。",
+   "ko": "포물면 그릇 안에서 흔들리는 물의 Thacker 엄밀해: 물가가 움직이며, 계산을 검증하는 데 사용.",
+   "de": "Thackers schwingendes Wasser in einer Paraboloidschale: exakte Lösung mit wandernder Uferlinie, zum Prüfen einer Rechnung.",
+   "hi": "परवलयाकार कटोरे में झूलते पानी का Thacker का सटीक हल: चलती तटरेखा के साथ, गणना की जाँच के लिए।",
+   "ja": "回転放物面の鉢の中で揺れる水の厳密な答え(Thacker)。岸が動くので、計算を確かめる真値に使う。"
+  },
+  "drive/slosh_modes": {
+   "fp": "9c530962a5e2",
+   "en": "Natural sloshing periods of the liquid in a rectangular tank or an upright cylinder (linear theory).",
+   "zh": "矩形槽或直立圆筒中液体晃动的固有周期(线性理论)。",
+   "tw": "矩形槽或直立圓筒中液體晃動的固有週期(線性理論)。",
+   "ko": "직사각형 탱크나 원통 속 액체의 슬로싱 고유 주기(선형 이론).",
+   "de": "Eigenperioden des Schwappens in einem Rechtecktank oder stehenden Zylinder (lineare Theorie).",
+   "hi": "आयताकार टंकी या खड़े बेलन में द्रव के डोलने के प्राकृतिक आवर्तकाल (रैखिक सिद्धांत)।"
+  },
+  "drive/slosh_period_fit": {
+   "fp": "46cdd6d6f298",
+   "en": "Period, damping and amplitude of a sloshing surface from its height sampled in time.",
+   "zh": "由液面高度的时间序列求晃动的周期、阻尼和振幅。",
+   "tw": "由液面高度的時間序列求晃動的週期、阻尼和振幅。",
+   "ko": "액면 높이의 시계열에서 슬로싱의 주기, 감쇠, 진폭을 구한다.",
+   "de": "Periode, Dämpfung und Amplitude des Schwappens aus der zeitlich abgetasteten Oberflächenhöhe.",
+   "hi": "समय में मापी गई सतह की ऊँचाई से डोलने का आवर्तकाल, अवमंदन और आयाम।"
+  },
   "drive/ritter_dam_break": {
    "fp": "7fd7dabb8ef0",
    "en": "Ritter's dam-break solution (shallow-water equations, dry bed, dam at x = 0, water at x < 0).",
@@ -27512,6 +27735,78 @@
    "de": "Gibt eine table (dict) zurück: die Spalten- und Zeilenpositionen, an denen ein tabulatorgetrennter String als **Tabelle** platziert wird.",
    "hi": "table (dict) लौटाता है: tab से अलग की गई string को **table** के रूप में रखने के लिए column और row की position।"
   },
+  "annotate/annotate_formula": {
+   "fp": "9476b8cb7eef",
+   "en": "Put a formula on a picture. The arguments are in the order of :func:`annotate.annotate_table` (LaTeX in place of the text).",
+   "zh": "在图像上放置公式。参数顺序与 :func:`annotate.annotate_table` 相同(文字换成 LaTeX)。",
+   "tw": "在圖像上放置公式。引數順序與 :func:`annotate.annotate_table` 相同(文字換成 LaTeX)。",
+   "ko": "그림 위에 수식을 놓는다. 인수 순서는 :func:`annotate.annotate_table` 과 같다(글자 대신 LaTeX).",
+   "de": "Eine Formel auf ein Bild setzen. Die Argumente stehen wie bei :func:`annotate.annotate_table` (LaTeX statt Text).",
+   "hi": "चित्र पर सूत्र रखता है। तर्कों का क्रम :func:`annotate.annotate_table` जैसा है (पाठ की जगह LaTeX)।"
+  },
+  "annotate/annotate_formula_layout": {
+   "fp": "2f3a3e2d6ec3",
+   "en": "Return the place where :func:`annotate_formula` draws, without drawing.",
+   "zh": "只返回 :func:`annotate_formula` 绘制的位置,不绘制。",
+   "tw": "只回傳 :func:`annotate_formula` 繪製的位置,不繪製。",
+   "ko": ":func:`annotate_formula` 가 그릴 위치를 그리지 않고 돌려준다.",
+   "de": "Gibt den Ort zurück, an dem :func:`annotate_formula` zeichnet, ohne zu zeichnen.",
+   "hi": ":func:`annotate_formula` जहाँ बनाएगा वह स्थान लौटाता है, बनाए बिना।"
+  },
+  "annotate/formula_image": {
+   "fp": "545c7e01bfa7",
+   "en": "Turn a formula (LaTeX text) into a picture with a transparent ground (rgba). Neither TeX nor a font has to be installed.",
+   "zh": "把公式(LaTeX 字符串)变成背景透明的图像(rgba)。不需要安装 TeX 或字体。",
+   "tw": "把公式(LaTeX 字串)變成背景透明的圖像(rgba)。不需要安裝 TeX 或字型。",
+   "ko": "수식(LaTeX 문자열)을 배경이 투명한 그림(rgba)으로 만든다. TeX도 글꼴도 설치할 필요가 없다.",
+   "de": "Eine Formel (LaTeX-Text) als Bild mit durchsichtigem Hintergrund (rgba). Weder TeX noch eine Schrift muss installiert sein.",
+   "hi": "सूत्र (LaTeX पाठ) को पारदर्शी पृष्ठभूमि वाला चित्र (rgba) बनाता है। न TeX चाहिए, न कोई फ़ॉन्ट।"
+  },
+  "annotate/formula_values": {
+   "fp": "c7ee76021628",
+   "en": "Put measured values into a formula and make three steps: the formula, the formula with its values, and the answer.",
+   "zh": "把测得的数值代入公式,分成三步:公式、代入数值的式子、答案。",
+   "tw": "把測得的數值代入公式,分成三步:公式、代入數值的式子、答案。",
+   "ko": "측정한 값을 식에 넣어 세 단계로 만든다: 식, 값을 넣은 식, 답.",
+   "de": "Gemessene Werte in eine Formel einsetzen, in drei Schritten: Formel, Formel mit Werten, Ergebnis.",
+   "hi": "मापे गए मान सूत्र में रखकर तीन चरण बनाता है: सूत्र, मानों वाला सूत्र, उत्तर।"
+  },
+  "annotate/result_latex": {
+   "fp": "8374fcdf4daf",
+   "en": "Turn the result of another op into LaTeX: fitted lines, circles, planes and polynomials as formulas, matrices and poses as matrices, features as a table (tabular).",
+   "zh": "把其他 op 的结果变成 LaTeX 字符串:拟合的直线、圆、平面、多项式写成公式,矩阵和位姿写成矩阵,特征量写成表(tabular)。",
+   "tw": "把其他 op 的結果變成 LaTeX 字串:擬合的直線、圓、平面、多項式寫成公式,矩陣和位姿寫成矩陣,特徵量寫成表(tabular)。",
+   "ko": "다른 op의 결과를 LaTeX 문자열로 만든다: 맞춘 직선, 원, 평면, 다항식은 식으로, 행렬과 자세는 행렬로, 특징량은 표(tabular)로.",
+   "de": "Das Ergebnis eines anderen Op als LaTeX: angepasste Geraden, Kreise, Ebenen und Polynome als Formel, Matrizen und Posen als Matrix, Merkmale als Tabelle (tabular).",
+   "hi": "दूसरे op के परिणाम को LaTeX बनाता है: फ़िट की गई रेखा, वृत्त, तल और बहुपद सूत्र के रूप में, मैट्रिक्स और पोज़ मैट्रिक्स के रूप में, विशेषताएँ तालिका (tabular) के रूप में।"
+  },
+  "annotate/formula_svg": {
+   "fp": "681e60546a3d",
+   "en": "Turn a formula into an SVG string. All letters are outlines (path), so the viewer needs no font and it stays smooth when enlarged.",
+   "zh": "把公式变成 SVG 字符串。所有字都是轮廓(path),查看方不需要字体,放大也平滑。",
+   "tw": "把公式變成 SVG 字串。所有字都是輪廓(path),檢視方不需要字型,放大也平滑。",
+   "ko": "수식을 SVG 문자열로 만든다. 글자가 모두 윤곽선(path)이라 보는 쪽에 글꼴이 필요 없고 확대해도 매끄럽다.",
+   "de": "Eine Formel als SVG-Text. Alle Zeichen sind Umrisse (path): keine Schrift nötig, auch vergrößert glatt.",
+   "hi": "सूत्र को SVG पाठ बनाता है। सभी अक्षर रेखाएँ (path) हैं, इसलिए फ़ॉन्ट नहीं चाहिए और बड़ा करने पर भी चिकना रहता है।"
+  },
+  "annotate/formula_mathml": {
+   "fp": "b9d6cf1e0313",
+   "en": "Turn a formula into a ``<math>`` element (MathML) for HTML. ``display=False`` is the form for inside a sentence.",
+   "zh": "把公式变成可放入 HTML 的 ``<math>`` 元素(MathML)字符串。``display=False`` 是放在句子中的形式。",
+   "tw": "把公式變成可放入 HTML 的 ``<math>`` 元素(MathML)字串。``display=False`` 是放在句子中的形式。",
+   "ko": "수식을 HTML에 넣을 ``<math>`` 요소(MathML) 문자열로 만든다. ``display=False`` 는 문장 안에 넣는 형태.",
+   "de": "Eine Formel als ``<math>``-Element (MathML) für HTML. ``display=False`` ist die Form im Satz.",
+   "hi": "सूत्र को HTML के लिए ``<math>`` तत्व (MathML) बनाता है। ``display=False`` वाक्य के भीतर का रूप है।"
+  },
+  "annotate/op_formula": {
+   "fp": "89b0d3185c87",
+   "en": "Return the formula of an op as LaTeX, with a table of which argument each symbol is and the packages it needs.",
+   "zh": "以 LaTeX 返回 op 说明中的公式(附各符号对应哪个参数的表和所需的宏包)。",
+   "tw": "以 LaTeX 回傳 op 說明中的公式(附各符號對應哪個引數的表和所需的套件)。",
+   "ko": "op 설명의 수식을 LaTeX로 돌려준다(각 기호가 어느 인수인지의 표와 필요한 패키지 포함).",
+   "de": "Gibt die Formel eines Op als LaTeX zurück, mit der Zuordnung der Zeichen zu den Argumenten und den nötigen Paketen.",
+   "hi": "op का सूत्र LaTeX में लौटाता है, साथ में कौन-सा चिह्न कौन-सा तर्क है इसकी तालिका और ज़रूरी पैकेज।"
+  },
   "annotate/annotate_table": {
    "fp": "6e869c7b439c",
    "en": "Returns an image (image2d): draws a tab-separated string as a **table** (with a semi-transparent backing panel).",
@@ -28763,6 +29058,15 @@
    "de": "Stromliniendiagramm (MATLABs ``streamslice``). Rückgabe ist ``(h*upsample, w*upsample, 3)``.",
    "hi": "streamline plot (MATLAB का ``streamslice``)। ``(h*upsample, w*upsample, 3)`` लौटाता है।"
   },
+  "piv/dic_displacement": {
+   "fp": "0b06f6888ac1",
+   "en": "Measure displacement for strain by aligning rigid motion and iteratively refining local displacement at full resolution.",
+   "zh": "先对齐刚体运动，再以全分辨率迭代细化局部位移，用于计算应变。",
+   "tw": "先對齊剛體運動，再以全解析度迭代細化局部位移，用於計算應變。",
+   "ko": "강체 운동을 정합한 뒤 전체 해상도에서 국소 변위를 반복 추정하여 변형률 계산에 사용한다.",
+   "de": "Bestimmt die Verschiebung für die Dehnungsberechnung durch Starrkörperregistrierung und iterative lokale Anpassung bei voller Auflösung.",
+   "hi": "विकृति के लिए विस्थापन मापता है। पहले दृढ़ पिंड की गति संरेखित करता है, फिर पूर्ण विभेदन पर स्थानीय विस्थापन सुधारता है।"
+  },
   "piv/strain_from_displacement": {
    "fp": "c3aa9524167d",
    "en": "Computes the strain field from a displacement field. Returns ``(exx, eyy, exy)``.",
@@ -28771,6 +29075,24 @@
    "ko": "변위장으로부터 변형률장을 구한다. ``(exx, eyy, exy)``를 반환한다.",
    "de": "Berechnet das Verzerrungsfeld aus einem Verschiebungsfeld. Gibt ``(exx, eyy, exy)`` zurück.",
    "hi": "displacement field से strain field निकालता है। ``(exx, eyy, exy)`` लौटाता है।"
+  },
+  "piv/stress_from_strain": {
+   "fp": "42bf2ad186b2",
+   "en": "Convert strain to isotropic elastic stress change in Pa and flag points above yield.",
+   "zh": "将应变换算为各向同性弹性应力变化（Pa），并标记超过屈服应力的位置。",
+   "tw": "將應變換算為各向同性彈性應力變化（Pa），並標記超過降伏應力的位置。",
+   "ko": "변형률을 등방성 탄성 응력 변화(Pa)로 변환하고 항복 응력을 넘는 점을 표시한다.",
+   "de": "Berechnet aus der Dehnung die isotrope elastische Spannungsänderung in Pa und markiert Punkte oberhalb der Streckgrenze.",
+   "hi": "विकृति से समदैशिक प्रत्यास्थ प्रतिबल में बदलाव (Pa) निकालता है और पराभव सीमा पार करने वाले बिंदुओं को चिह्नित करता है।"
+  },
+  "piv/stress_uncertainty": {
+   "fp": "5523d261269d",
+   "en": "Estimate an error half-width in MPa for each stress component using unloaded photo pairs.",
+   "zh": "用无载荷照片对估计各应力分量的误差半宽（MPa）。",
+   "tw": "用無載荷照片對估計各應力分量的誤差半寬（MPa）。",
+   "ko": "무하중 사진 쌍으로 응력 성분별 오차 반폭(MPa)을 추정한다.",
+   "de": "Schätzt aus Bildpaaren ohne Last die Fehlerhalbbreite der einzelnen Spannungskomponenten in MPa.",
+   "hi": "बिना भार की तस्वीरों के जोड़ से हर प्रतिबल घटक की त्रुटि की आधी चौड़ाई (MPa) का अनुमान लगाता है।"
   },
   "piv/correlation_quality": {
    "fp": "db9db32d7cc1",

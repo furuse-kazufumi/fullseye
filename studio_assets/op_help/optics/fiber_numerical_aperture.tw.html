@@ -8,6 +8,10 @@
 <p>&gt; 以下的詳細說明為原文 —— 摘要與標題已翻譯。</p>
 <p>wavelength_nm は屈折率を<b>材料名</b>で渡したときだけ要る(その波長の n を表から引く)。数で渡すなら使わない。</p>
 <p>返り値: dict(na, acceptance_half_angle_deg, delta, n_core, n_clad)。n_core ≤ n_clad は ValueError(導波しない)。</p>
+<p><code class="formula">A = \sqrt{n_{1}^{2} - n_{2}^{2}}</code></p>
+<p>A = <code style="color:#22d3bf">na</code> · n_1 = <code style="color:#22d3bf">return[&#x27;n_core&#x27;]</code> · n_2 = <code style="color:#22d3bf">return[&#x27;n_clad&#x27;]</code></p>
+<p><code class="formula">\alpha = \arcsin ( \min ( 1 , A ) )</code></p>
+<p>α = <code style="color:#22d3bf">acceptance_half_angle_deg</code> [deg] · A = <code style="color:#22d3bf">return[&#x27;na&#x27;]</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">該族通用的輸入契約(fail-closed)</h3>
 <p>optics 的每個運算子都先檢驗輸入再計算(不讓任何東西無聲通過):</p>
 <p style="margin:2px 0 2px 12px">• <b>單位寫進參數名</b> —— <code style="color:#22d3bf">_mm</code> / <code style="color:#22d3bf">_um</code> / <code style="color:#22d3bf">_deg</code> / <code style="color:#22d3bf">_mrad</code>。把 mm 和 µm 弄混不會當掉,而是給出「看似合理卻是錯的答案」,所以用命名來防。這裡絕不從數值大小去猜單位。</p>
@@ -26,7 +30,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">可執行的範例(實際呼叫該運算子並已驗證的樣例)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_fiber_light_guide">poc_fiber_light_guide</a> — <code style="color:#22d3bf">py -3.11 examples/poc_fiber_light_guide.py</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">型別可銜接的下一個運算子(可接受 <code style="color:#22d3bf">table</code> 作為輸入)</h3>
-<p><a style="color:#22d3bf" href="opoptics:abcd_matrix">abcd_matrix</a> · <a style="color:#22d3bf" href="opoptics:wavefront_stats">wavefront_stats</a> · <a style="color:#22d3bf" href="opoptics:sfr_from_edge">sfr_from_edge</a> · <a style="color:#22d3bf" href="opoptics:paraxial_trace">paraxial_trace</a> · <a style="color:#22d3bf" href="opoptics:seidel_coefficients">seidel_coefficients</a> · <a style="color:#22d3bf" href="opoptics:spot_stats">spot_stats</a> · <a style="color:#22d3bf" href="opoptics:tolerance_analysis">tolerance_analysis</a> · <a style="color:#22d3bf" href="opoptics:wavefront_from_opd">wavefront_from_opd</a></p>
+<p><a style="color:#22d3bf" href="opoptics:abcd_matrix">abcd_matrix</a> · <a style="color:#22d3bf" href="opoptics:wavefront_stats">wavefront_stats</a> · <a style="color:#22d3bf" href="opoptics:sfr_from_edge">sfr_from_edge</a> · <a style="color:#22d3bf" href="opoptics:grow_surface">grow_surface</a> · <a style="color:#22d3bf" href="opoptics:surface_image">surface_image</a> · <a style="color:#22d3bf" href="opoptics:paraxial_trace">paraxial_trace</a> · <a style="color:#22d3bf" href="opoptics:seidel_coefficients">seidel_coefficients</a> · <a style="color:#22d3bf" href="opoptics:spot_stats">spot_stats</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">同類別(<code style="color:#22d3bf">fiber</code>)</h3>
 <p><a style="color:#22d3bf" href="opoptics:material_group_index">material_group_index</a> · <a style="color:#22d3bf" href="opoptics:material_gvd">material_gvd</a> · <a style="color:#22d3bf" href="opoptics:fiber_v_number">fiber_v_number</a> · <a style="color:#22d3bf" href="opoptics:fiber_lp_modes">fiber_lp_modes</a> · <a style="color:#22d3bf" href="opoptics:fiber_mode_field_diameter">fiber_mode_field_diameter</a> · <a style="color:#22d3bf" href="opoptics:fiber_bundle_coupling">fiber_bundle_coupling</a></p>
 <hr style="border:0;border-top:1px solid #2c313f">

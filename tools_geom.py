@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import math
 
+import native_kernels
 import numpy as np
 import predicates
 
@@ -338,7 +339,13 @@ def hough_line_trans_dir(edge_mask, dir_row, dir_col, n_angle=180, n_rho=None):
     H, W = m.shape
     rho_max = np.hypot(H, W)
     nr = int(n_rho) if n_rho else int(2 * rho_max)
-    acc = np.zeros((nr, int(n_angle)))
+    n = int(n_angle)
+    found = native_kernels.try_lists("directed_lines", [ys, xs, theta_g], [H, W, n, nr], nr * n + ys.size)
+    if found is None:
+        acc = np.zeros((nr, n))
+    else:                                                 # 升の境に乗った点だけが残る / only the pixels between two cells are left
+        acc, rest = found[:nr * n].reshape(nr, n).copy(), found[nr * n:] != 0
+        ys, xs, theta_g = ys[rest], xs[rest], theta_g[rest]
     for y, x, tg in zip(ys, xs, theta_g):
         ang = tg % np.pi
         # int() の切り捨てだと票が平均で半目盛り下に入り、読み出す側の式と食い違う

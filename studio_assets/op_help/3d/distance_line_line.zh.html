@@ -8,6 +8,13 @@
 <p>★这是<b>无限直线</b>之间的距离。用于手脚、机器人连杆、管道之类的<b>有限线段</b>时, 即使相互分离也可能返回 0(实测: (0,0,0)-(1,0,0) 与(5,0,0)-(6,0,0) 得 0.0,真值 4.0)。线段之间请使用 <code style="color:#22d3bf">distance_segment_segment</code> —— 在安全距离判定中弄混这一点, 会偏向<b>低估危险</b>的一侧。</p>
 <p>取 <code style="color:#22d3bf">n = d̂1 × d̂2</code>,若 <code style="color:#22d3bf">|n| &lt; 1e-9</code>(平行)则返回 <code style="color:#22d3bf">distance_point_line(p2, p1, d1)</code>,否则返回 <code style="color:#22d3bf">|(p2 − p1)·n̂|</code>(公垂线的长度),类型为 float。相交直线为 0。<code style="color:#22d3bf">p1, d1, p2, d2</code> 为数值 2 维或 3 维向量,维数混用则 ValueError。2-D 中不平行的直线必相交,距离应为 0,但 <code style="color:#22d3bf">np.cross</code> 会变成标量,导致 <code style="color:#22d3bf">@</code> 失败(2-D 只有平行的情况能通过)。请在 3-D 中使用。单位为输入坐标的单位。</p>
 <p>用途: 2 条轴(<code style="color:#22d3bf">fit_line_3d</code>)的同轴度、孔距。</p>
+<p><code class="formula">h = \frac{\left| s \right|}{c}</code></p>
+<p>此公式仅在以下条件下成立: <code style="color:#22d3bf">not parallel(d1, d2)</code></p>
+<p>h = <code style="color:#22d3bf">return</code> · s = <code style="color:#22d3bf">dot(p2 - p1, cross(d1, d2))</code> · c = <code style="color:#22d3bf">norm(cross(d1, d2))</code></p>
+<p><code class="formula">h = \frac{a}{l}</code></p>
+<p>此公式仅在以下条件下成立: <code style="color:#22d3bf">parallel(d1, d2)</code></p>
+<p>h = <code style="color:#22d3bf">return</code> · a = <code style="color:#22d3bf">norm(cross(p2 - p1, d1))</code> · l = <code style="color:#22d3bf">norm(d1)</code></p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">parallel</code>: 两个方向夹角的正弦小于 1e-9</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>
 <p style="margin:2px 0 2px 12px">• 示例数据目录(下载 URL / 许可证) —— 2-D 用 skimage.data(BSD/公有领域)加合成图,3-D 给出真实数据源(Stanford/PDS 等)的下载 URL。</p>
 <p style="margin:2px 0 2px 12px">• 算子来历与参考文献 —— 该算子族所依据的研究/方法出处。</p>

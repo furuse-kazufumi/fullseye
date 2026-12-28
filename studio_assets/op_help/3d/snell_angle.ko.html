@@ -6,6 +6,8 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
 <p>입사각(도) → 굴절각(도). n1 sinθi = n2 sinθt. 임계각 초과는 NaN(전반사).</p>
 <p><code style="color:#22d3bf">θt = arcsin((eta1/eta2)·sin θi)</code>를 도로 반환한다(float). <code style="color:#22d3bf">theta_i_deg</code>는 실수 스칼라(배열· None은 ValueError). 부호는 유지된다(음의 입사각은 음의 굴절각). <code style="color:#22d3bf">|(eta1/eta2) sin θi| &gt; 1</code>이면 <code style="color:#22d3bf">nan</code>(전반사. <code style="color:#22d3bf">eta1 &gt; eta2</code>일 때만 일어난다). 임계각은 <code style="color:#22d3bf">degrees(arcsin(eta2/eta1))</code>. <code style="color:#22d3bf">eta1 == eta2</code>이면 입사각 그대로. 벡터로 굴절시키려면 <code style="color:#22d3bf">refract</code>(배치는 <code style="color:#22d3bf">glassmirror.refract_rays</code>. <code style="color:#22d3bf">refract</code>는 1 개라도 TIR이 있으면 배치 전체가 <code style="color:#22d3bf">None</code>이 된다), 반사율은 <code style="color:#22d3bf">fresnel_reflectance(cos(radians(θi)))</code>. <b>각도를 배열로 모아 굴절시키는 입구는 없다</b> —— 음향처럼 굴절률이 아니라 속도로 생각하는 경우는 <code style="color:#22d3bf">eta = 1/c</code>를 넘긴다(n ∝ 1/c).</p>
+<p><code class="formula">\theta_{t} = \arcsin \frac{n_{1} \sin \theta_{i}}{n_{2}}</code></p>
+<p>θ_t = <code style="color:#22d3bf">return</code> [deg] · θ_i = <code style="color:#22d3bf">theta_i_deg</code> [deg] · n_1 = <code style="color:#22d3bf">eta1</code> · n_2 = <code style="color:#22d3bf">eta2</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>
 <p style="margin:2px 0 2px 12px">• 샘플 데이터 카탈로그(DL URL / 라이선스) —— 2-D 는 skimage.data(BSD/public)+ 합성, 3-D 는 실데이터 소스(Stanford/PDS 등)의 DL URL.</p>
 <p style="margin:2px 0 2px 12px">• 연산자의 내력·참고문헌 —— 이 연산자 족의 바탕이 된 연구/기법의 출처.</p>

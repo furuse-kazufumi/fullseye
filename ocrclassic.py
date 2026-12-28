@@ -386,6 +386,10 @@ def _capsule_coverage(caps, ss):
     c0, c1 = int(math.floor(xmin)) - 1, int(math.ceil(xmax)) + 1
     r0, r1 = int(math.floor(ymin)) - 1, int(math.ceil(ymax)) + 1
     hh, ww = r1 - r0, c1 - c0
+    import native_kernels
+    done = native_kernels.try_lists("capsules", [caps], (ss,), 4 + hh * ww)
+    if done is not None:
+        return done[4:].reshape(hh, ww).copy(), r0, c0
     ys = r0 + (np.arange(hh * ss) + 0.5) / ss
     xs = c0 + (np.arange(ww * ss) + 0.5) / ss
     mask = np.zeros((hh * ss, ww * ss), bool)
@@ -520,6 +524,10 @@ def _check_image(image) -> np.ndarray:
 
 
 def _otsu(values: np.ndarray, nbins: int = 256) -> float:
+    import native_kernels
+    done = native_kernels.try_lists("otsu", [values], (nbins,), 1, bits=False)
+    if done is not None:
+        return float(done[0])
     lo, hi = float(values.min()), float(values.max())
     if hi - lo < 1e-12:
         return lo
@@ -612,6 +620,10 @@ def _profile_minima(prof):
     Taking the end of a flat valley let a shallow minimum inside a glyph look "nearer" (measured:
     1 % of clean '4' templates were cut beside the stem and became outliers).
     """
+    import native_kernels
+    done = native_kernels.try_lists("profile_minima", [prof], (), 1 + len(prof) // 2)
+    if done is not None:
+        return [int(q) for q in done[1:1 + int(done[0])]]
     out = []
     n = len(prof)
     q = 1
@@ -651,6 +663,10 @@ def _line_rows(ink, boxes):
     A row-sum (projection) rule is content-dependent: in the training line ``"-4W"`` the bar of
     ``-`` raised the reference and cut 7 px off both ends, making the template an outlier.
     """
+    import native_kernels
+    done = native_kernels.try_lists("text_rows", [ink, boxes], ink.shape, 2) if len(boxes) else None
+    if done is not None:
+        return float(done[0]), float(done[1])
     hmax = max(b[2] - b[0] for b in boxes)
     tops, bots = [], []
     H = ink.shape[0]

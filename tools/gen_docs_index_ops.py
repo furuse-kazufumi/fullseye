@@ -365,8 +365,12 @@ def _poc_titles() -> dict:
                 data = json.load(f)
             _CAPTIONS = {e["id"]: {"ja": e.get("title_ja", ""), "en": e.get("title_en", "")}
                          for e in data.get("exhibits", []) if e.get("id")}
+            # ViEW2026 の後の PoC は別の台帳 / PoCs after ViEW2026 are in a list of their own
+            with io.open(os.path.join(_ROOT, "docs", "pocs", "exhibits.json"), encoding="utf-8") as f:
+                for e in json.load(f)["exhibits"]:
+                    _CAPTIONS.setdefault(e["id"], {"ja": e["title"]["ja"], "en": e["title"]["en"]})
         except (OSError, ValueError, KeyError):
-            _CAPTIONS = {}
+            _CAPTIONS = _CAPTIONS or {}
     return _CAPTIONS
 
 
@@ -758,7 +762,7 @@ CAPI_BUILD = ("pip install fullseye",
 #: 実測の版と日付。正本は docs/C_API.md の「対応コンパイラと確認の状況」(その元は 2026-11-30 の実測の報告)。
 #: tests/test_top_page_capi_2026_11_30.py が、ここの値が 1 つ残らず C_API.md のその節に在ることを見る。
 CAPI_FACTS = {"date": "2026-11-30", "msvc0": "19.38", "msvc1": "19.44", "gcc": "16.1.0", "python": "3.11.9",
-              "pybind11": "2.13.6", "cmake": "4.4.1", "release": "1.3.7", "fix_release": "1.2.1",
+              "pybind11": "2.13.6", "cmake": "4.4.1", "release": "1.3.8", "fix_release": "1.2.1",
               "old_release": "1.2.0", "bad_cmake": "3.31"}
 
 #: 言語 -> 節の文言。``rows`` は確認済みのコンパイラの表(環境, コンパイラ, 確かめ方)。Windows 11 x64 の行は版と日付を

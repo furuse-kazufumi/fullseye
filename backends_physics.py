@@ -122,6 +122,10 @@ def _gauss_blur(x, sigma, parity=1.0):
     if sigma <= 1e-3:
         return x.astype(np.float64, copy=True)
     k = _gauss1d(sigma)
+    import native_kernels
+    done = native_kernels.try_picture("gauss_blur", x, (parity, *k))
+    if done is not None:
+        return done
     r = len(k) // 2
     p = np.pad(x, ((r, r), (r, r)), mode="symmetric")
     sign = np.pad(np.ones(x.shape), ((r, r), (0, 0)), constant_values=parity)
@@ -153,6 +157,10 @@ def ph_perona_malik(v, a, b):
     k = 0.03 + 0.30 * float(np.clip(b, 0.0, 1.0))       # edge sensitivity
     lam = 0.20                                          # <= 0.25 for stability
     n = _steps(a, 1, 30)
+    import native_kernels
+    done = native_kernels.try_picture("perona_malik", im, (n, k))
+    if done is not None:
+        return done
     for _ in range(n):
         dn = _shift(im, -1, 0) - im
         ds = _shift(im, 1, 0) - im
@@ -235,6 +243,11 @@ def ph_reaction_diffusion(v, a, b):
     du, dv = 0.16, 0.08
     feed = 0.020 + 0.045 * float(np.clip(a, 0.0, 1.0))   # F in [0.020, 0.065]
     kill = 0.045 + 0.025 * float(np.clip(b, 0.0, 1.0))   # k in [0.045, 0.070]
+    import native_kernels
+    # The kernel divides by the maximum of what it is given; a tile needs that of the whole picture.
+    done = None if _tilestat.in_tile() else native_kernels.try_picture("reaction_diffusion", im, (feed, kill))
+    if done is not None:
+        return done
     u = 1.0 - 0.5 * im
     w = 0.25 * im                                        # v seeded from the image
     dt = 1.0
@@ -260,6 +273,10 @@ def ph_heat_flow(v, a, b):
     im = _img(v)
     dt = 0.20
     n = _steps(a, 1, 40)
+    import native_kernels
+    done = native_kernels.try_picture("heat_flow", im, (n,))
+    if done is not None:
+        return done
     for _ in range(n):
         im = im + dt * _laplacian(im)
     return np.clip(im, 0.0, 1.0)
@@ -278,6 +295,10 @@ def ph_mean_curvature_motion(v, a, b):
     im = _img(v)
     dt = 0.20
     n = _steps(a, 1, 120)
+    import native_kernels
+    done = native_kernels.try_picture("mean_curvature", im, (n,))
+    if done is not None:
+        return done
     for _ in range(n):
         ix, iy = _grad_central(im)
         ixx = _shift(im, 0, 1) - 2.0 * im + _shift(im, 0, -1)
@@ -332,6 +353,10 @@ def ph_total_variation_flow(v, a, b):
     # lam*dt*80 >= 6.4 lets the run reach the fixed point (see the docstring).
     lam = 10.0 + 20.0 * float(np.clip(b, 0.0, 1.0))
     n = _steps(a, 1, 80)
+    import native_kernels
+    done = native_kernels.try_picture("tv_flow", im, (n, lam))
+    if done is not None:
+        return done
     for _ in range(n):
         # Inner gradient by one-sided differences, paired with the opposite-sided
         # difference for the outer divergence (the adjoint). This staggering couples

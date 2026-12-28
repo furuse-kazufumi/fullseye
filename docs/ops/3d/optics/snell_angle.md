@@ -8,7 +8,7 @@ gpu: なし
 examples: [snell_refraction]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # snell_angle — 3D `optics` op
@@ -29,6 +29,11 @@ None は ValueError)。符号は保たれる(負の入射角は負の屈折角)�
 ``refract`` は 1 本でも TIR があるとバッチ全体が ``None`` になる)、反射率は
 ``fresnel_reflectance(cos(radians(θi)))``。**角度を配列でまとめて曲げる口は無い** ——
 音響のように屈折率でなく速度で考える場合は ``eta = 1/c`` を渡す(n ∝ 1/c)。
+
+$$\theta_{t} = \arcsin \frac{n_{1} \sin \theta_{i}}{n_{2}}$$
+
+θ_t = `return` [deg] · θ_i = `theta_i_deg` [deg] · n_1 = `eta1` · n_2 = `eta2`
+
 
 ## 参考(サンプルデータ・文献)
 

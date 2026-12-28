@@ -8,7 +8,7 @@ gpu: なし
 examples: [lens_design_start, vision_layout_from_catalog]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # optical_budget — OPTICS `scene` op
@@ -40,6 +40,36 @@ m = f / (WD − f)、実効(作動)F 値は N_w = (1 + |m|)·N。返す量:
 
 「見えるか」ではなく「**必要なコントラストで写るか**」を決める前段の数字で、
 ここが足りていない構成でいくら画像を作っても、実機では検査が成立しない。
+
+$$m = \frac{f}{s - f}$$
+
+m = `magnification` · f = `focal_mm` [mm] · s = `working_distance_mm` [mm]
+
+
+$$p_{o} = \frac{p}{m}$$
+
+p_o = `pixel_object_um` [µm] · p = `pixel_um` [µm] · m = `return['magnification']`
+
+
+$$d = 2.44 \lambda N ( 1 + m )$$
+
+d = `airy_diameter_um` [µm] · λ = `wavelength_nm` [nm] · N = `return['f_number']` · m = `return['magnification']`
+
+
+$$D = \frac{2 s ( H - f ) ( s - f )}{( H + s - 2 f ) ( H - s )} + \frac{4 \lambda N^{2} ( 1 + m )^{2}}{m^{2}}$$
+
+この式が成り立つのは次の時だけ: `working_distance_mm < hyperfocal(focal_mm, f_number or 1 / (2 * na), coc_um or pixel_um)`
+
+D = `dof_um` [µm] · s = `working_distance_mm` [mm] · H = `hyperfocal(focal_mm, return['f_number'], coc_um or pixel_um)` [mm] · f = `focal_mm` [mm] · λ = `wavelength_nm` [nm] · N = `return['f_number']` · m = `return['magnification']`
+
+
+$$D = \infty$$
+
+この式が成り立つのは次の時だけ: `working_distance_mm >= hyperfocal(focal_mm, f_number or 1 / (2 * na), coc_um or pixel_um)`
+
+D = `dof_um` [µm]
+
+- `hyperfocal`: 焦点距離(mm)・F 値・許容錯乱円(µm)から決まる過焦点距離(mm)
 
 ## ファミリ共通の入力契約(fail-closed)
 
@@ -78,7 +108,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[abcd_matrix](../geometric/abcd_matrix.md) · [wavefront_stats](../imaging/wavefront_stats.md) · [sfr_from_edge](../imaging/sfr_from_edge.md) · [paraxial_trace](../design/paraxial_trace.md) · [seidel_coefficients](../design/seidel_coefficients.md) · [spot_stats](../design/spot_stats.md) · [tolerance_analysis](../design/tolerance_analysis.md) · [wavefront_from_opd](../design/wavefront_from_opd.md)
+[abcd_matrix](../geometric/abcd_matrix.md) · [wavefront_stats](../imaging/wavefront_stats.md) · [sfr_from_edge](../imaging/sfr_from_edge.md) · [grow_surface](../grown_surface/grow_surface.md) · [surface_image](../grown_surface/surface_image.md) · [paraxial_trace](../design/paraxial_trace.md) · [seidel_coefficients](../design/seidel_coefficients.md) · [spot_stats](../design/spot_stats.md)
 
 ## 同カテゴリ(`scene`)
 

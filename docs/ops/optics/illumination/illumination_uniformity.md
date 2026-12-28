@@ -8,7 +8,7 @@ gpu: なし
 examples: [illumination_design_demo]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # illumination_uniformity — OPTICS `illumination` op
@@ -25,6 +25,11 @@ Uniformity figures of an irradiance map (``table``).
 ``cv`` = std/mean there, ``edge_falloff`` = mean of the outermost 5 % band
 over the centre value, plus ``peak_offset_px`` (where the maximum sits
 relative to the centre — a mis-aimed ring shows up here).
+
+$$U = \frac{E_{m i n}}{E_{m a x}}$$
+
+U = `uniformity` · E_min = `return['min']` · E_max = `return['max']`
+
 
 ## ファミリ共通の入力契約(fail-closed)
 
@@ -58,7 +63,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[abcd_matrix](../geometric/abcd_matrix.md) · [wavefront_stats](../imaging/wavefront_stats.md) · [sfr_from_edge](../imaging/sfr_from_edge.md) · [paraxial_trace](../design/paraxial_trace.md) · [seidel_coefficients](../design/seidel_coefficients.md) · [spot_stats](../design/spot_stats.md) · [tolerance_analysis](../design/tolerance_analysis.md) · [wavefront_from_opd](../design/wavefront_from_opd.md)
+[abcd_matrix](../geometric/abcd_matrix.md) · [wavefront_stats](../imaging/wavefront_stats.md) · [sfr_from_edge](../imaging/sfr_from_edge.md) · [grow_surface](../grown_surface/grow_surface.md) · [surface_image](../grown_surface/surface_image.md) · [paraxial_trace](../design/paraxial_trace.md) · [seidel_coefficients](../design/seidel_coefficients.md) · [spot_stats](../design/spot_stats.md)
 
 ## 同カテゴリ(`illumination`)
 

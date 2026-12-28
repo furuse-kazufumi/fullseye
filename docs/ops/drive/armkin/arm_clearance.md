@@ -5,16 +5,16 @@ category: armkin
 in: table × matrix
 out: table
 gpu: なし
-examples: [arm_writes_text]
+examples: [arm_carries_bar, arm_to_moveit, arm_writes_text]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # arm_clearance — DRIVE `armkin` op
 
 - **データ種**: `table × matrix` → `table`
-- **呼び出し**: `import fullseye as fs; fs.ledger.arm_clearance(arm: 'dict', q_rad, *, floor_z_m=None, sheet_pose=None, sheet_size_m=None, tool_radius_m: 'float' = 0.005, radius_m=None, mounted=None) -> 'dict'` (実装を直接呼ぶなら `import armpath; armpath.arm_clearance(arm: 'dict', q_rad, *, floor_z_m=None, sheet_pose=None, sheet_size_m=None, tool_radius_m: 'float' = 0.005, radius_m=None, mounted=None) -> 'dict'`、台帳から引くなら `opsdrive.get("arm_clearance")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.arm_clearance(arm: 'dict', q_rad, *, floor_z_m=None, sheet_pose=None, sheet_size_m=None, tool_radius_m: 'float' = 0.005, radius_m=None, mounted=None, things=None, leave_out=()) -> 'dict'` (実装を直接呼ぶなら `import armpath; armpath.arm_clearance(arm: 'dict', q_rad, *, floor_z_m=None, sheet_pose=None, sheet_size_m=None, tool_radius_m: 'float' = 0.005, radius_m=None, mounted=None, things=None, leave_out=()) -> 'dict'`、台帳から引くなら `opsdrive.get("arm_clearance")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方
@@ -39,14 +39,30 @@ a link that folds back onto its neighbour (less than about 60 degrees between th
 than that piece, nothing is left to compare in this row; the pair is then named in ``left_out`` with the number of
 ``rows`` it concerns (a sliding joint changes that from row to row).
 
-Returned: per check (``floor``, ``sheet``, ``self``) a dict with ``gap_m``, ``index`` (row of ``q_rad``) and ``parts``;
+``things`` are the other things in the cell, a mapping of names to boxes, planes, clouds of points or triangles::
+
+    {"table": {"plane": T}, "carton": {"box": (0.3, 0.2, 0.1), "pose": T},            # T at the centre of the box
+     "scan": {"points": P, "radius_m": 0.003}, "guard": {"vertices": V, "faces": F}}
+
+All parts are compared with all of them, the tool too; ``leave_out`` names pairs that touch by design, such as
+``(("base", "table"),)``. Per thing the answer is in ``each``. A gap is the distance of the middle line of the rod less its
+radius; where that line itself is in something solid it is minus the radius, so it is no depth. For points it is
+never too large, but up to 0.01 mm too small. ``notes`` says what the things do not tell: a cloud nothing about the space between and behind its points,
+an open surface nothing about its inside. Grippers are added by :func:`armcell.arm_with_rods`,
+held parts by :func:`armcell.arm_attach`; what may touch such a part is counted in ``pairs`` as ``allowed``.
+
+A name changes no gap: parts are told apart by their place in the arm. A name in ``mounted``, ``leave_out`` or ``touch`` means every part of the body
+that has it, or all of a held part. One that means the tool and a part of the body too is refused. The rods of a held part ``bar`` are
+listed as ``bar 0``, ``bar 1`` ..., as ``bar 0 (held)`` where something else has that name.
+
+Returned: per check (``floor``, ``sheet``, ``self``, ``things``) a dict with ``gap_m``, ``index`` (row of ``q_rad``) and ``parts``;
 None where nothing was asked or no pair can change; ``fixed`` (list of ``parts``, ``gap_m``), ``left_out``
 (list of ``parts``, ``rows``), ``parts`` (names of all rods), ``mounted`` and ``pairs``: how many pairs were ``compared``,
 ``fixed``, ``apart`` and ``left_out`` in every row, together ``all``; ``left_out_in_some_rows`` counts those among the first that
 were not compared everywhere. ``self_complete`` is False as soon as any pair is missing in any row: the gap in ``self`` is
 then not that of the whole arm. ``rows_out_of_range`` are the rows the arm cannot take up because a joint would leave its range;
 they are compared all the same, and ``notes`` says so. A coarse look with rounded rod ends, tested only at the given rows: no cables, no
-gripper, no other object. It does not replace the collision check of the real cell.
+gripper, no other object than those named, nothing between the rows. It does not replace the collision check of the real cell.
 
 ## 参考(サンプルデータ・文献)
 
@@ -56,6 +72,8 @@ gripper, no other object. It does not replace the collision check of the real ce
 
 ## 実行できる例(この op を実際に呼ぶ検証済みサンプル)
 
+- [arm_carries_bar](../../../../examples/arm_carries_bar.py) — `py -3.11 examples/arm_carries_bar.py`
+- [arm_to_moveit](../../../../examples/arm_to_moveit.py) — `py -3.11 examples/arm_to_moveit.py`
 - [arm_writes_text](../../../../examples/arm_writes_text.py) — `py -3.11 examples/arm_writes_text.py`
 
 ## 型が繋がる次の op(`table` を入力に取れる)

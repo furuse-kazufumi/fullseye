@@ -1,0 +1,70 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">object_learn — SPC <code style="color:#22d3bf">learn</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>データ種</b>: <code style="color:#22d3bf">table</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>呼び出し</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.object_learn(table: &#x27;dict&#x27;, good: &#x27;list[int]&#x27;, bad: &#x27;list[int]&#x27;, items: &#x27;str | list[str] | None&#x27; = None, method: &#x27;str&#x27; = &#x27;normal&#x27;, miss_cost: &#x27;float&#x27; = 1.0, taken: &#x27;str | list | None&#x27; = None, part: &#x27;str | list | None&#x27; = None, tone: &#x27;str | list[str] | None&#x27; = None, turned: &#x27;bool | None&#x27; = None, periods: &#x27;dict | None&#x27; = None, folds: &#x27;int&#x27; = 5, repeats: &#x27;int&#x27; = 2, most_missing: &#x27;float&#x27; = 0.05, most_items: &#x27;int | None&#x27; = None) -&gt; &#x27;dict&#x27;</code> (実装を直接呼ぶなら <code style="color:#22d3bf">import partlearn; partlearn.object_learn(table: &#x27;dict&#x27;, good: &#x27;list[int]&#x27;, bad: &#x27;list[int]&#x27;, items: &#x27;str | list[str] | None&#x27; = None, method: &#x27;str&#x27; = &#x27;normal&#x27;, miss_cost: &#x27;float&#x27; = 1.0, taken: &#x27;str | list | None&#x27; = None, part: &#x27;str | list | None&#x27; = None, tone: &#x27;str | list[str] | None&#x27; = None, turned: &#x27;bool | None&#x27; = None, periods: &#x27;dict | None&#x27; = None, folds: &#x27;int&#x27; = 5, repeats: &#x27;int&#x27; = 2, most_missing: &#x27;float&#x27; = 0.05, most_items: &#x27;int | None&#x27; = None) -&gt; &#x27;dict&#x27;</code>、台帳から引くなら <code style="color:#22d3bf">opsspc.get(&quot;object_learn&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: なし(CPU 参照実装のみ)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
+<p>良品と不良品の見本から、特徴量で部品を判定する式を学び、新しい部品で見込まれる誤りも返す。</p>
+<p>&gt; 以下の詳細説明は原文のままです —— 要約と見出しは訳出済み。</p>
+<p>All settings and the limit are chosen inside the samples, by the loss <code style="color:#22d3bf">dropped good parts + miss_cost x missed bad parts</code> on parts that were held back there; the errors told are from an outer round of parts that had no say in any choice.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>table : dict</p>
+<p>One row per part, as <code style="color:#22d3bf">object_table</code> gives it, or any mapping of names to columns of numbers.</p>
+<p>good, bad : list of int</p>
+<p>Numbers (<code style="color:#22d3bf">label</code>) of the samples, at least 10 of each kind.</p>
+<p>items : str, list or dict, optional</p>
+<p>Items to use, or the answer of <code style="color:#22d3bf">mt_items</code>. Default: all numbers of the table without places and angles.</p>
+<p>method : str</p>
+<p><code style="color:#22d3bf">&quot;normal&quot;</code>: discriminant analysis with all items, for most cases. <code style="color:#22d3bf">&quot;few&quot;</code>: logistic regression that keeps only the items it needs.</p>
+<p>miss_cost : float</p>
+<p>What a missed bad part costs, when a good part dropped costs 1.</p>
+<p>taken : str or list, optional</p>
+<p>When the parts were pictured: a column of the table, or one number for each row. Default: the order of the rows. See <code style="color:#22d3bf">series</code>.</p>
+<p>part : str or list, optional</p>
+<p>Which rows show the same part (a column, or one number for each row), when parts were pictured more than once. They are held back together;</p>
+<p>otherwise the errors told are far too good. Numbers or names. Neither this column nor *taken* is used as an item.</p>
+<p>tone : str or list, optional</p>
+<p>Items that depend on the light, for the second trial without them. Default: the grey and colour items of <code style="color:#22d3bf">object_table</code>.</p>
+<p>turned, periods</p>
+<p>As in <code style="color:#22d3bf">mt_space</code>.</p>
+<p>folds, repeats : int</p>
+<p>The samples are divided into *folds* parts, each held back once, and that *repeats* times over.</p>
+<p>most_missing : float</p>
+<p>An item that a larger share of the samples lacks is left out.</p>
+<p>most_items : int, optional</p>
+<p>With more items than this <code style="color:#22d3bf">ValueError</code> before the work begins. Default 400, for <code style="color:#22d3bf">&quot;few&quot;</code> 200.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
+<p>dict</p>
+<p><code style="color:#22d3bf">model</code> (for <code style="color:#22d3bf">object_judge</code>), <code style="color:#22d3bf">items</code> (in use), <code style="color:#22d3bf">order</code> (all items tried, the most useful first: <code style="color:#22d3bf">item</code>, <code style="color:#22d3bf">fall</code> = by how much the AUC falls</p>
+<p>on held-back parts when its values are mixed up, <code style="color:#22d3bf">steady</code> = share of the trials that used it), <code style="color:#22d3bf">setting</code> (what was chosen inside),</p>
+<p><code style="color:#22d3bf">held_back</code>: <code style="color:#22d3bf">dropped</code> and <code style="color:#22d3bf">missed</code> in percent, <code style="color:#22d3bf">dropped_at_most</code> and <code style="color:#22d3bf">missed_at_most</code> (what so few samples allow at most, at 95 %: no miss</p>
+<p>among 30 bad parts still allows 10 %; with *part* these are parts, not pictures: each part counts once, with the share of its pictures judged</p>
+<p>wrong, in all rates and limits here; <code style="color:#22d3bf">good_parts</code> and <code style="color:#22d3bf">bad_parts</code> say how many there were), <code style="color:#22d3bf">unknown_good</code> and <code style="color:#22d3bf">unknown_bad</code> in percent, <code style="color:#22d3bf">error</code> (mean of the good parts</p>
+<p>that do not pass, unknown ones included, and the bad ones that do) with its <code style="color:#22d3bf">width</code> (95 % of the cases lie within ± that; two ways differ only when</p>
+<p>their difference is wider; near 0 without errors, then read <code style="color:#22d3bf">missed_at_most</code>), <code style="color:#22d3bf">auc</code> with <code style="color:#22d3bf">auc_width</code>, <code style="color:#22d3bf">settings</code> (of each trial), <code style="color:#22d3bf">dropped_good</code> and <code style="color:#22d3bf">missed_bad</code> (numbers of the parts judged wrong in at least half of the repeats); <code style="color:#22d3bf">without_tone</code> (the same without</p>
+<p>the items in *tone*, or None), <code style="color:#22d3bf">series</code> (<code style="color:#22d3bf">auc</code> with which the first half of the good parts can be told from the second, <code style="color:#22d3bf">p_value</code>,</p>
+<p><code style="color:#22d3bf">differ</code>), <code style="color:#22d3bf">convergence</code> (<code style="color:#22d3bf">iterations</code>, <code style="color:#22d3bf">residual</code>, <code style="color:#22d3bf">converged</code>), <code style="color:#22d3bf">suspects</code> (<code style="color:#22d3bf">good</code>,</p>
+<p><code style="color:#22d3bf">bad</code>: samples far from the others of their kind, as in <code style="color:#22d3bf">mt_space</code>; none is removed), <code style="color:#22d3bf">left_out</code> and <code style="color:#22d3bf">notes</code>. An empty input raises <code style="color:#22d3bf">ValueError</code>.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Notes</h4>
+<p>Bad samples are often pictured on another day than good ones. A model can then learn the light instead of the fault, and the trials cannot see it, because the parts held back come from the same pictures. <code style="color:#22d3bf">series</code> is the warning: good parts should not differ by when they were taken. Take good and bad parts in turn, and trust <code style="color:#22d3bf">without_tone</code> more when it warns.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Examples</h4>
+<p>&gt;&gt;&gt; import numpy as np</p>
+<p>&gt;&gt;&gt; r = np.random.default_rng(0); x = r.normal(size=(90, 3)); x[60:, 0] += 3; x[60:, 1] -= 1</p>
+<p>&gt;&gt;&gt; m = object_learn(dict(zip([&quot;length&quot;, &quot;weight&quot;, &quot;other&quot;], x.T)), good=range(1, 61), bad=range(61, 91))</p>
+<p>&gt;&gt;&gt; m[&quot;order&quot;][&quot;item&quot;][0], m[&quot;held_back&quot;][&quot;error&quot;] &lt; 12</p>
+<p>(&#x27;length&#x27;, True)</p>
+<p>&gt;&gt;&gt; object_judge(m, {&quot;length&quot;: [0.0, 3.1, 90.0], &quot;weight&quot;: [0.1, -1.0, 0.0], &quot;other&quot;: [0.0, 0.0, 0.0]})[&quot;verdict&quot;].tolist()</p>
+<p>[&#x27;good&#x27;, &#x27;bad&#x27;, &#x27;unknown&#x27;]</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>
+<p style="margin:2px 0 2px 12px">• サンプルデータ カタログ(DL URL / ライセンス) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。</p>
+<p style="margin:2px 0 2px 12px">• 演算子の来歴・参考文献 — この op 族の元になった研究/手法の出典。</p>
+<p style="margin:2px 0 2px 12px">• アルゴリズムの正典(著者・年)と用途は上記<b>ファミリ使い方ガイド</b>に記載。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">実行できる例(この op を実際に呼ぶ検証済みサンプル)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:learn_good_bad">learn_good_bad</a> — <code style="color:#22d3bf">py -3.11 examples/learn_good_bad.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">型が繋がる次の op(<code style="color:#22d3bf">table</code> を入力に取れる)</h3>
+<p><a style="color:#22d3bf" href="opspc:mt_space">mt_space</a> · <a style="color:#22d3bf" href="opspc:mt_distance">mt_distance</a> · <a style="color:#22d3bf" href="opspc:mt_items">mt_items</a> · <a style="color:#22d3bf" href="opspc:mt_limit">mt_limit</a> · <a style="color:#22d3bf" href="opspc:mt_ranges">mt_ranges</a> · <a style="color:#22d3bf" href="opspc:mt_optimize">mt_optimize</a> · <a style="color:#22d3bf" href="opspc:object_judge">object_judge</a> · <a style="color:#22d3bf" href="opspc:drift_baseline">drift_baseline</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同カテゴリ(<code style="color:#22d3bf">learn</code>)</h3>
+<p><a style="color:#22d3bf" href="opspc:object_judge">object_judge</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: partlearn.py — SPC operator registry. この per-op ノートは <code style="color:#22d3bf">tools/opdocs.py md</code> が自動生成(手編集しない)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

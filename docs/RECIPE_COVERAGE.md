@@ -13,7 +13,7 @@ MCP の検索(`fullseye_find_ops`)は runner = mcp(MCP の pipeline でそのま
 | 2-D の category の網羅 | 25 / 49 |
 | 使った op(重複なし) | 431 |
 | 真値の門つき | 257 |
-| runner | mcp 132, python 149 |
+| runner | mcp 133, python 148 |
 | 型の切れ目 | 合計 0(切れ目のあるレシピ 0) |
 | GPU 経路の切り替わり | 合計 96(測ったレシピ 247、GPU 段を含む 127、未計測 34、snapshot `a3f91eae72`) |
 
@@ -30,10 +30,10 @@ GPU の切り替わり = 隣り合う 2 段で、片方だけが pipeline 文脈
 | 族 | op 数 | レシピ | 使った op |
 |---|---:|---:|---:|
 | 2d | 964 | 90 | 99 |
-| 3d | 400 | 26 | 38 |
+| 3d | 411 | 26 | 38 |
 | acceptance | 8 | 1 | 1 |
 | acoustics | 27 | 4 | 6 |
-| annotate | 51 | 2 | 4 |
+| annotate | 59 | 2 | 4 |
 | aoi | 8 | 1 | 2 |
 | astrostack | 14 | 4 | 9 |
 | blob | 19 | 4 | 6 |
@@ -41,12 +41,12 @@ GPU の切り替わり = 隣り合う 2 段で、片方だけが pipeline 文脈
 | calib | 29 | 2 | 4 |
 | camview | 17 | 1 | 2 |
 | codematch | 6 | 1 | 1 |
-| colortransport | 11 | 2 | 3 |
+| colortransport | 13 | 2 | 3 |
 | conngraph | 28 | 2 | 4 |
 | converge | 6 | 2 | 2 |
 | dem | 25 | 2 | 3 |
 | display | 1 | 1 | 1 |
-| drive | 765 | 10 | 15 |
+| drive | 786 | 10 | 15 |
 | emproof | 14 | 1 | 2 |
 | fileio | 28 | 2 | 4 |
 | fit | 4 | 2 | 2 |
@@ -68,10 +68,10 @@ GPU の切り替わり = 隣り合う 2 段で、片方だけが pipeline 文脈
 | multivar | 18 | 3 | 5 |
 | mv | 47 | 1 | 1 |
 | oned | 49 | 3 | 8 |
-| optics | 508 | 14 | 37 |
+| optics | 519 | 14 | 37 |
 | pharma | 2 | 1 | 2 |
 | photon | 17 | 3 | 7 |
-| piv | 29 | 4 | 8 |
+| piv | 32 | 4 | 8 |
 | planeconv | 7 | 1 | 1 |
 | posetree | 6 | 1 | 3 |
 | printpath | 23 | 1 | 3 |
@@ -86,7 +86,7 @@ GPU の切り替わり = 隣り合う 2 段で、片方だけが pipeline 文脈
 | shapestat | 16 | 2 | 5 |
 | simcal | 10 | 1 | 4 |
 | solidconv | 5 | 1 | 2 |
-| spc | 47 | 4 | 6 |
+| spc | 56 | 4 | 6 |
 | specular | 20 | 6 | 6 |
 | symbol | 33 | 1 | 1 |
 | text | 3 | 3 | 3 |
@@ -190,7 +190,7 @@ GPU の切り替わり = 隣り合う 2 段で、片方だけが pipeline 文脈
 | Inspect — missing material against the nominal shape (region difference) | 2d | inspection | python | 3 | 0 | 2 | 2 | あり |
 | Inspect — count bright particles and their total area | blob | inspection | mcp | 3 | 0 | 2 | 1 | あり |
 | Inspect — split touching particles with distance-transform seeds | blob | inspection | mcp | 5 | 0 | 3 | 1 | あり |
-| Inspect — particle count with an honest lower/upper interval | blob | inspection | python | 2 | 0 | 1 | 1 | あり |
+| Inspect — particle count with an honest lower/upper interval | blob | inspection | mcp | 2 | 0 | 1 | 1 | あり |
 | Inspect — score a segmentation against the ground-truth mask (Dice / Jaccard) | segmentation | inspection | python | 3 | 0 | 2 | 1 | あり |
 | Inspect — separate touching parts with marker-controlled watershed | segmentation | inspection | mcp | 5 | 0 | 3 | 1 | あり |
 | Preprocess — automatic gray threshold between two intensity classes (ISODATA) | segmentation | preprocess | mcp | 2 | 0 | 1 | 1 | あり |

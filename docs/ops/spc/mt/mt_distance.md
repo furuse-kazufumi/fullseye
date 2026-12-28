@@ -8,7 +8,7 @@ gpu: なし
 examples: [mt_good_bad]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # mt_distance — SPC `mt` op
@@ -57,7 +57,7 @@ Examples
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[mt_space](mt_space.md) · [mt_items](mt_items.md) · [mt_limit](mt_limit.md) · [mt_ranges](mt_ranges.md) · [mt_optimize](mt_optimize.md) · [msa_anova_table](../msa/msa_anova_table.md) · [msa_gauge_rr](../msa/msa_gauge_rr.md) · [msa_bias_linearity](../msa/msa_bias_linearity.md)
+[mt_space](mt_space.md) · [mt_items](mt_items.md) · [mt_limit](mt_limit.md) · [mt_ranges](mt_ranges.md) · [mt_optimize](mt_optimize.md) · [object_learn](../learn/object_learn.md) · [object_judge](../learn/object_judge.md) · [drift_baseline](../drift/drift_baseline.md)
 
 ## 同カテゴリ(`mt`)
 

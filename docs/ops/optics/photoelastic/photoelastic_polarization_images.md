@@ -8,7 +8,7 @@ gpu: なし
 examples: [photoelastic_roundtrip, poc_photoelasticity]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # photoelastic_polarization_images — OPTICS `photoelastic` op
@@ -68,7 +68,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`polsweep` を入力に取れる)
 
-[photoelastic_phase_estimate](photoelastic_phase_estimate.md) · [sfp_normals](../shape_from_polarization/sfp_normals.md)
+[grow_surface](../grown_surface/grow_surface.md) · [photoelastic_phase_estimate](photoelastic_phase_estimate.md) · [sfp_normals](../shape_from_polarization/sfp_normals.md)
 
 ## 同カテゴリ(`photoelastic`)
 

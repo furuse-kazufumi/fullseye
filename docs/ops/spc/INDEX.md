@@ -1,4 +1,4 @@
-# SPC operator help — 47 ops in 11 categories
+# SPC operator help — 56 ops in 14 categories
 
 自動生成(`tools/opdocs.py toc`)。フォルダ階層 `docs/ops/spc/<category>/<op>.md` を走査。
 
@@ -23,6 +23,18 @@
 ### chart (1)
 
 [spc_xbar_r](chart/spc_xbar_r.md)
+
+### drift (3)
+
+[drift_audit_check](drift/drift_audit_check.md) · [drift_baseline](drift/drift_baseline.md) · [drift_monitor](drift/drift_monitor.md)
+
+### learn (2)
+
+[object_judge](learn/object_judge.md) · [object_learn](learn/object_learn.md)
+
+### line_defect (4)
+
+[line_defects](line_defect/line_defects.md) · [line_reference](line_defect/line_reference.md) · [scratch_reference](line_defect/scratch_reference.md) · [scratch_regions](line_defect/scratch_regions.md)
 
 ### msa (4)
 

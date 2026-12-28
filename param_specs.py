@@ -663,7 +663,7 @@ UNUSED_KNOBS: dict[str, str] = {
     "sk_clear_border": "ab", "auto_threshold": "ab", "binary_threshold": "ab",
     "rotate_image": "b", "mirror_image": "b", "dilation_circle": "b", "erosion_circle": "b", "opening_circle": "b",
     "closing_circle": "b", "hough_line_trans": "b", "watersheds": "b", "mean_image": "b", "edges_image": "b",
-    "dilation_rectangle1": "b", "erosion_rectangle1": "b", "select_shape": "b", "sk_dog": "b", "sk_sauvola": "b",
+    "dilation_rectangle1": "b", "erosion_rectangle1": "b", "select_shape": "b", "sk_dog": "b",
 }
 
 

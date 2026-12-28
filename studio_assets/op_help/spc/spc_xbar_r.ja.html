@@ -11,6 +11,12 @@
 <p>r_ucl    = D4*Rbar             r_lcl    = D3*Rbar</p>
 <p>Returns a dict (a &quot;table&quot;) with the per-subgroup <code style="color:#22d3bf">xbar</code> / <code style="color:#22d3bf">r</code> arrays, the six limits and three centre lines, the integer indices <code style="color:#22d3bf">out_of_control</code> of subgroups outside either chart, and <code style="color:#22d3bf">in_control</code> (True when that list is empty). The constants are fixed by <code style="color:#22d3bf">n</code>: for <code style="color:#22d3bf">n=5</code> they are exactly <code style="color:#22d3bf">A2=0.577, D3=0.000, D4=2.115</code> (pinned in the tests).</p>
 <p><b>Raises</b> <code style="color:#22d3bf">ValueError</code>: a non-2-D / empty *subgroups*, a subgroup size outside <code style="color:#22d3bf">[2, 10]</code>, or non-finite / mislabelled input.</p>
+<p><code class="formula">U = m + A_{2} R</code></p>
+<p>U = <code style="color:#22d3bf">xbar_ucl</code> · m = <code style="color:#22d3bf">mean(subgroups)</code> · A_2 = <code style="color:#22d3bf">return[&#x27;a2&#x27;]</code> · R = <code style="color:#22d3bf">mean(ptp(subgroups, axis=1))</code></p>
+<p><code class="formula">L = m - A_{2} R</code></p>
+<p>L = <code style="color:#22d3bf">xbar_lcl</code> · m = <code style="color:#22d3bf">mean(subgroups)</code> · A_2 = <code style="color:#22d3bf">return[&#x27;a2&#x27;]</code> · R = <code style="color:#22d3bf">mean(ptp(subgroups, axis=1))</code></p>
+<p><code class="formula">U_{R} = D_{4} R</code></p>
+<p>U_R = <code style="color:#22d3bf">r_ucl</code> · D_4 = <code style="color:#22d3bf">return[&#x27;d4&#x27;]</code> · R = <code style="color:#22d3bf">mean(ptp(subgroups, axis=1))</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>
 <p style="margin:2px 0 2px 12px">• サンプルデータ カタログ(DL URL / ライセンス) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。</p>
 <p style="margin:2px 0 2px 12px">• 演算子の来歴・参考文献 — この op 族の元になった研究/手法の出典。</p>
@@ -18,7 +24,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">実行できる例(この op を実際に呼ぶ検証済みサンプル)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_spc">poc_spc</a> — <code style="color:#22d3bf">py -3.11 examples/poc_spc.py</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">型が繋がる次の op(<code style="color:#22d3bf">table</code> を入力に取れる)</h3>
-<p><a style="color:#22d3bf" href="opspc:mt_space">mt_space</a> · <a style="color:#22d3bf" href="opspc:mt_distance">mt_distance</a> · <a style="color:#22d3bf" href="opspc:mt_items">mt_items</a> · <a style="color:#22d3bf" href="opspc:mt_limit">mt_limit</a> · <a style="color:#22d3bf" href="opspc:mt_ranges">mt_ranges</a> · <a style="color:#22d3bf" href="opspc:mt_optimize">mt_optimize</a> · <a style="color:#22d3bf" href="opspc:msa_anova_table">msa_anova_table</a> · <a style="color:#22d3bf" href="opspc:msa_gauge_rr">msa_gauge_rr</a></p>
+<p><a style="color:#22d3bf" href="opspc:mt_space">mt_space</a> · <a style="color:#22d3bf" href="opspc:mt_distance">mt_distance</a> · <a style="color:#22d3bf" href="opspc:mt_items">mt_items</a> · <a style="color:#22d3bf" href="opspc:mt_limit">mt_limit</a> · <a style="color:#22d3bf" href="opspc:mt_ranges">mt_ranges</a> · <a style="color:#22d3bf" href="opspc:mt_optimize">mt_optimize</a> · <a style="color:#22d3bf" href="opspc:object_learn">object_learn</a> · <a style="color:#22d3bf" href="opspc:object_judge">object_judge</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">同カテゴリ(<code style="color:#22d3bf">chart</code>)</h3>
 <p>—</p>
 <hr style="border:0;border-top:1px solid #2c313f">

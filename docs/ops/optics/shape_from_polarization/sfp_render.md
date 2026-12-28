@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_shape_from_polarization]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # sfp_render — OPTICS `shape_from_polarization` op
@@ -72,7 +72,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`polsweep` を入力に取れる)
 
-[photoelastic_phase_estimate](../photoelastic/photoelastic_phase_estimate.md) · [sfp_normals](sfp_normals.md)
+[grow_surface](../grown_surface/grow_surface.md) · [photoelastic_phase_estimate](../photoelastic/photoelastic_phase_estimate.md) · [sfp_normals](sfp_normals.md)
 
 ## 同カテゴリ(`shape_from_polarization`)
 

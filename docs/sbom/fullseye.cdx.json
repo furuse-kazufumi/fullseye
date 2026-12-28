@@ -13,10 +13,10 @@
     },
     "component": {
       "type": "library",
-      "bom-ref": "pkg:pypi/fullseye@1.3.7",
+      "bom-ref": "pkg:pypi/fullseye@1.3.8",
       "name": "fullseye",
-      "version": "1.3.7",
-      "purl": "pkg:pypi/fullseye@1.3.7",
+      "version": "1.3.8",
+      "purl": "pkg:pypi/fullseye@1.3.8",
       "licenses": [
         {
           "license": {
@@ -86,6 +86,32 @@
       "licenses": [
         {
           "expression": "LGPL-3.0-or-later"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "dependency:cascadio:fb2f7276ace74543",
+      "name": "cascadio",
+      "purl": "pkg:pypi/cascadio",
+      "scope": "optional",
+      "properties": [
+        {
+          "name": "fullseye:extra",
+          "value": "step"
+        },
+        {
+          "name": "fullseye:requirement",
+          "value": "cascadio>=0.1.1"
+        },
+        {
+          "name": "fullseye:specifier",
+          "value": ">=0.1.1"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT AND LGPL-2.1-only WITH OCCT-exception-1.0"
         }
       ]
     },
@@ -1320,7 +1346,7 @@
   ],
   "dependencies": [
     {
-      "ref": "pkg:pypi/fullseye@1.3.7",
+      "ref": "pkg:pypi/fullseye@1.3.8",
       "dependsOn": [
         "dependency:asyncua:0d08a0f64fe43bd3",
         "dependency:imageio-ffmpeg:f8511f02ec792e47",
@@ -1358,6 +1384,10 @@
     },
     {
       "ref": "dependency:asyncua:0d08a0f64fe43bd3",
+      "dependsOn": []
+    },
+    {
+      "ref": "dependency:cascadio:fb2f7276ace74543",
       "dependsOn": []
     },
     {

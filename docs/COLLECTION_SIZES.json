@@ -17,7 +17,7 @@
  "tolerance_note": "実測が記録の 1.25 倍を超えたら、この台帳を更新する(増えたことを記録に残すため)。",
  "sizes": {
   "examples2d.EXAMPLES": 504,
-  "examples_poc_files": 255,
+  "examples_poc_files": 319,
   "ops3d.OPS3D": 400,
   "examples3d.gallery": 129,
   "recipes.RECIPES": 25,

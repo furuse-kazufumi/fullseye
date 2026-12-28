@@ -8,7 +8,7 @@ gpu: なし
 examples: [omni360_roundtrip]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # s_psnr — OPTICS `omni360` op
@@ -51,7 +51,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`measurement` を入力に取れる)
 
-—
+[grow_surface](../grown_surface/grow_surface.md)
 
 ## 同カテゴリ(`omni360`)
 

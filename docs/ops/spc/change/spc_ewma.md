@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_spc]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # spc_ewma — SPC `change` op
@@ -52,6 +52,11 @@ sigma``).
 non-finite or non-positive *sigma*, or (when estimating) a constant series whose
 sample std is zero.
 
+$$U = T + L \sigma \sqrt{\frac{\lambda}{2 - \lambda} \left( 1 - ( 1 - \lambda )^{2 i} \right)}$$
+
+U = `ucl[-1]` · T = `target` · L = `L` · σ = `sigma or std(signal, ddof=1)` · λ = `lam` · i = `len(signal)`
+
+
 ## 参考(サンプルデータ・文献)
 
 - [サンプルデータ カタログ(DL URL / ライセンス)](../../SAMPLES.md) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。
@@ -64,7 +69,7 @@ sample std is zero.
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[mt_space](../mt/mt_space.md) · [mt_distance](../mt/mt_distance.md) · [mt_items](../mt/mt_items.md) · [mt_limit](../mt/mt_limit.md) · [mt_ranges](../mt/mt_ranges.md) · [mt_optimize](../mt/mt_optimize.md) · [msa_anova_table](../msa/msa_anova_table.md) · [msa_gauge_rr](../msa/msa_gauge_rr.md)
+[mt_space](../mt/mt_space.md) · [mt_distance](../mt/mt_distance.md) · [mt_items](../mt/mt_items.md) · [mt_limit](../mt/mt_limit.md) · [mt_ranges](../mt/mt_ranges.md) · [mt_optimize](../mt/mt_optimize.md) · [object_learn](../learn/object_learn.md) · [object_judge](../learn/object_judge.md)
 
 ## 同カテゴリ(`change`)
 

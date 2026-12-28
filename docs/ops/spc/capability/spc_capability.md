@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_spc]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # spc_capability — SPC `capability` op
@@ -22,7 +22,9 @@ version: 1.3.7  # fullseye lib version this note was generated for
 Process capability indices Cp and Cpk from measurements and spec limits.
 
 ``signal`` is a 1-D series of individual measurements; ``lsl`` / ``usl`` are the
-lower / upper specification limits (``lsl < usl``). With the sample mean ``mu``::
+lower / upper specification limits (``lsl < usl``). Pass ``None`` for the one that a
+one-sided specification does not have: ``cpk`` and ``ppk`` then use the distance to the
+other limit, and ``cp``, ``pp`` and ``midpoint`` are None, because there is no width. With the sample mean ``mu``::
 
     cp  = (USL - LSL) / (6 std)            cpk = min(USL - mu, mu - LSL) / (3 std)
     pp  = (USL - LSL) / (6 std_overall)    ppk = min(USL - mu, mu - LSL) / (3 std_overall)
@@ -54,11 +56,36 @@ Returns a dict with ``mean`` / ``std`` / ``cp`` / ``cpk``, ``pp`` / ``ppk``,
 limits and midpoint. ``Cpk <= Cp`` always, with equality exactly when the
 process is centred (``mu`` at the spec midpoint) — pinned in the tests.
 ``pp`` and ``ppk`` are None when all measurements are equal and *sigma* is given.
+Measurements that differ only by the rounding of the arithmetic (16 steps of a double) count as equal.
 
 **Raises** ``ValueError``: a non-1-D / empty *signal*, fewer than two points
-(no spread to estimate), ``lsl >= usl``, non-finite limits, a non-positive
+(no spread to estimate), ``lsl >= usl``, no limit at all, non-finite limits, a non-positive
 standard deviation (a constant series has no capability to report), both *sigma*
 and *subgroup*, or subgroups from which no spread follows.
+
+$$C_{p k} = \min \left( \frac{U - \mu}{3 \sigma} , \frac{\mu - L}{3 \sigma} \right)$$
+
+σ: 渡した sigma。subgroup を渡した時は群の中の広がり。どちらも無い時は全部の値の標準偏差(n - 1)
+
+C_pk = `cpk` · U = `usl` · L = `lsl` · μ = `mean(signal)` · σ = `return['std']`
+
+
+$$C_{p} = \frac{U - L}{6 \sigma}$$
+
+σ: 渡した sigma。subgroup を渡した時は群の中の広がり。どちらも無い時は全部の値の標準偏差(n - 1)
+
+C_p = `cp` · U = `usl` · L = `lsl` · σ = `return['std']`
+
+
+$$P_{p k} = \min \left( \frac{U - \mu}{3 s} , \frac{\mu - L}{3 s} \right)$$
+
+P_pk = `ppk` · U = `usl` · L = `lsl` · μ = `mean(signal)` · s = `std(signal, ddof=1)`
+
+
+$$P_{p} = \frac{U - L}{6 s}$$
+
+P_p = `pp` · U = `usl` · L = `lsl` · s = `std(signal, ddof=1)`
+
 
 ## 参考(サンプルデータ・文献)
 
@@ -72,7 +99,7 @@ and *subgroup*, or subgroups from which no spread follows.
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[mt_space](../mt/mt_space.md) · [mt_distance](../mt/mt_distance.md) · [mt_items](../mt/mt_items.md) · [mt_limit](../mt/mt_limit.md) · [mt_ranges](../mt/mt_ranges.md) · [mt_optimize](../mt/mt_optimize.md) · [msa_anova_table](../msa/msa_anova_table.md) · [msa_gauge_rr](../msa/msa_gauge_rr.md)
+[mt_space](../mt/mt_space.md) · [mt_distance](../mt/mt_distance.md) · [mt_items](../mt/mt_items.md) · [mt_limit](../mt/mt_limit.md) · [mt_ranges](../mt/mt_ranges.md) · [mt_optimize](../mt/mt_optimize.md) · [object_learn](../learn/object_learn.md) · [object_judge](../learn/object_judge.md)
 
 ## 同カテゴリ(`capability`)
 

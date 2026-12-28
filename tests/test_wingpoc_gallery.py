@@ -114,7 +114,9 @@ def test_exhibit_set_matches_poc_examples(cap):
     """★作った PoC はどれか 1 つの展示先に掛かっている(収蔵庫に眠らせない)。"""
     c, byid = cap
     pocs = sorted(k for k in byid if k.startswith("poc_"))
-    shown = sorted(e["id"] for e in c["exhibits"])
+    #: ViEW2026 の後の PoC は事例の台帳(docs/pocs/exhibits.json)に掛かる。/ PoCs after ViEW2026 hang in the list of cases.
+    later = json.load(open(os.path.join(_ROOT, "docs", "pocs", "exhibits.json"), encoding="utf-8"))["exhibits"]
+    shown = sorted([e["id"] for e in c["exhibits"]] + [e["id"] for e in later])
     assert shown == pocs, ("展示に無い PoC / PoC に無い展示: %s"
                            % sorted(set(pocs) ^ set(shown)))
 

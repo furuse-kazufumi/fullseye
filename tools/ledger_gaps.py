@@ -269,6 +269,41 @@ KNOB_SKIP_SLOW = frozenset({
 # for accepted input.  KnobHook ignores rejected variants, so sweeping them cannot
 # establish liveness from output comparison.  Keep this list narrow and reviewed.
 KNOB_EXEMPT = {
+    # 1.3.8: each of them changes an answer in the test that is named
+    ("arm_free_path", "clearance_m"):
+        "decides whether a way exists and how near it passes; the probe has no things in the way (tests/test_knobs_138_2026_12_28.py::test_free_path_limits)",
+    ("arm_free_path", "max_nodes"):
+        "limit of the search: it only stops a search that is not done, and `why` names it (tests/test_knobs_138_2026_12_28.py::test_free_path_limits)",
+    ("arm_free_path", "max_rows"):
+        "limit of the search: it only stops a search that is not done, and `why` names it (tests/test_knobs_138_2026_12_28.py::test_free_path_limits)",
+    ("arm_free_path", "max_s"):
+        "limit of the search: it only stops a search that is not done, and `why` names it (tests/test_knobs_138_2026_12_28.py::test_free_path_limits)",
+    ("arm_free_path", "tool_radius_m"):
+        "thickness of a straight tool; the arm of the probe has none (tests/test_knobs_138_2026_12_28.py::test_a_thicker_tool_is_nearer)",
+    ("arm_motion_clearance", "tool_radius_m"):
+        "thickness of a straight tool; the arm of the probe has none (tests/test_knobs_138_2026_12_28.py::test_a_thicker_tool_is_nearer)",
+    ("arm_reach", "tool_radius_m"):
+        "thickness of a straight tool; the arm of the probe has none (tests/test_knobs_138_2026_12_28.py::test_a_thicker_tool_is_nearer)",
+    ("arm_scene_write", "tool_radius_m"):
+        "thickness of a straight tool; the arm of the probe has none (tests/test_knobs_138_2026_12_28.py::test_a_thicker_tool_is_nearer)",
+    ("arm_motion_clearance", "leave_gap_m"):
+        "read only with leaving=; the probe gives none (tests/test_knobs_138_2026_12_28.py::test_leaving_gap)",
+    ("arm_reach", "reasons"):
+        "how many dropped poses are explained; the probe drops none (tests/test_knobs_138_2026_12_28.py::test_reach_rolls_and_reasons)",
+    ("arm_reach", "rolls"):
+        "read only with task='axis'; the probe asks for whole poses (tests/test_knobs_138_2026_12_28.py::test_reach_rolls_and_reasons)",
+    ("illuminant_estimate", "p"):
+        "read only by method='shades_of_gray' and 'gray_edge' (tests/test_knobs_138_2026_12_28.py::test_light_estimates)",
+    ("illuminant_estimate", "sigma"):
+        "read only by method='gray_edge' (tests/test_knobs_138_2026_12_28.py::test_light_estimates)",
+    ("illuminant_estimate", "mixed_deg"):
+        "how far apart two lights must be to be called mixed; the probe has one light (tests/test_knobs_138_2026_12_28.py::test_light_estimates)",
+    ("surface_image", "levels"):
+        "steps of the roughness; the surface of the probe has one roughness (tests/test_knobs_138_2026_12_28.py::test_surface_levels_and_drain_steps)",
+    ("tank_drain", "n_steps"):
+        "the first number of steps, more are added where a function bends; the straight tank of the probe is exact with any (tests/test_knobs_138_2026_12_28.py::test_surface_levels_and_drain_steps)",
+    ("soft_solid_mesh", "max_repair_s"):
+        "time limit of the repair; the probe's mesh needs none (tests/test_softbody.py, max_repair_s=0 and 5)",
     ("region_select_at", "tol"):
         "acts only when the point hits nothing (tests/test_click_select_angle_2026_12_27.py); the probe hits a region so that "
         "connectivity shows",
@@ -320,6 +355,31 @@ KNOB_EXEMPT = {
     # hull3d(2026-11-15): Wolfe's minimum-norm point reaches the exact corral in a few steps, so the
     # stopping rules do not move a converged answer. tol also sets the contact threshold (gap <= tol);
     # tests/test_convex_hull_gap.py shows it live on a 1e-10 gap.
+    # soft bodies (2026-12-27)
+    ("soft_equilibrium", "max_stress_jump"):
+        "acceptance limit: it refuses a mesh that is too coarse and never changes an answer (tests/test_softbody.py)",
+    ("soft_equilibrium", "tol"):
+        "stopping tolerance of Newton's method, which converges quadratically: the answer moves by rounding only",
+    ("soft_grip", "max_stress_jump"):
+        "acceptance limit, as in soft_equilibrium",
+    ("soft_solid_mesh", "feature_angle_deg"):
+        "the probe meshes a cube, whose edges all bend by 90 degrees; tests/test_softbody.py shows it live on a cylinder",
+    ("soft_solid_mesh", "max_volume_error"):
+        "acceptance limit: a cube is met exactly; tests/test_softbody.py shows it refuses a coarse cylinder",
+    # stress from photographs (2026-12-27)
+    ("dic_displacement", "max_passes"):
+        "cap on the passes: the probe pair is matched before the cap (tests/test_dic_displacement.py)",
+    ("dic_displacement", "motion_tolerance_px"):
+        "acceptance limit: a point that still moves more is NaN; it never changes a given value",
+    ("dic_displacement", "residual_limit"):
+        "acceptance limit: a window that matches worse is NaN; it never changes a given value",
+    ("strain_from_displacement", "min_fraction"):
+        "read only with region=; the probe gives none. With a region it decides which points get a value (tests/test_dic_displacement.py)",
+    # cables (2026-12-27)
+    ("cable_shape", "steps"):
+        "only the way there: the holds are carried to their places in this many steps, the resting shape is the same (tests/test_softrod.py)",
+    ("cable_stiffness_from_shape", "max_error"):
+        "acceptance limit: a less certain value is not given; it never changes a given one (tests/test_softrod.py)",
     ("convex_hull_gap", "tol"):
         "stopping tolerance / contact threshold: the probe's 0.25 gap converges exactly at any tol",
     ("convex_hull_gap", "max_iter"):

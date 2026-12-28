@@ -8,6 +8,8 @@
 <p>&gt; 以下的詳細說明為原文 —— 摘要與標題已翻譯。</p>
 <p>返り値は整数で、Clopper--Pearson の全数成功時の閉形式 <code style="color:#22d3bf">(1-confidence)**(1/n) &gt;= p_min</code> に基づく。たとえば POD &gt;= 0.90 を 95 % 信頼で示すには 29/29 が必要である。誤警報率 <code style="color:#22d3bf">p &lt;= p_max</code> を 0 件で示す件数は <code style="color:#22d3bf">trials_for_all_success(1-p_max, confidence=...)</code> と同じ。</p>
 <p>拒否(<code style="color:#22d3bf">ValueError</code>): <code style="color:#22d3bf">p_min</code> または <code style="color:#22d3bf">confidence</code> が有限な (0, 1) 外。</p>
+<p><code class="formula">n = \left\lceil \frac{\ln ( 1 - C )}{\ln p} \right\rceil</code></p>
+<p>n = <code style="color:#22d3bf">return</code> · C = <code style="color:#22d3bf">confidence</code> · p = <code style="color:#22d3bf">p_min</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
 <p style="margin:2px 0 2px 12px">• 範例資料目錄(下載 URL / 授權) —— 2-D 用 skimage.data(BSD/公有領域)加合成圖,3-D 給出真實資料源(Stanford/PDS 等)的下載 URL。</p>
 <p style="margin:2px 0 2px 12px">• 運算子來歷與參考文獻 —— 該運算子族所依據的研究/方法出處。</p>
@@ -15,7 +17,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">可執行的範例(實際呼叫該運算子並已驗證的樣例)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:proportion_interval_audit">proportion_interval_audit</a> — <code style="color:#22d3bf">py -3.11 examples/proportion_interval_audit.py</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">型別可銜接的下一個運算子(可接受 <code style="color:#22d3bf">scalar</code> 作為輸入)</h3>
-<p>—</p>
+<p><a style="color:#22d3bf" href="opspc:drift_baseline">drift_baseline</a> · <a style="color:#22d3bf" href="opspc:drift_audit_check">drift_audit_check</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">同類別(<code style="color:#22d3bf">pod</code>)</h3>
 <p><a style="color:#22d3bf" href="opspc:proportion_interval">proportion_interval</a> · <a style="color:#22d3bf" href="opspc:pod_ahat_fit">pod_ahat_fit</a> · <a style="color:#22d3bf" href="opspc:pod_from_ahat">pod_from_ahat</a> · <a style="color:#22d3bf" href="opspc:pod_hitmiss_fit">pod_hitmiss_fit</a> · <a style="color:#22d3bf" href="opspc:pod_false_call">pod_false_call</a> · <a style="color:#22d3bf" href="opspc:pod_decision_tradeoff">pod_decision_tradeoff</a></p>
 <hr style="border:0;border-top:1px solid #2c313f">

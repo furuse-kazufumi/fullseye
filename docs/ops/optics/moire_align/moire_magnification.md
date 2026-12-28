@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_moire_alignment, poc_moire_screen]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # moire_magnification — OPTICS `moire_align` op
@@ -32,6 +32,16 @@ twist_mrad は 2 枚の格子の相対回転で、縞は大きく傾く(回転�
 beat_frequency_per_um(符号つき)、fringe_direction(+1 / −1: ずれが正のとき縞が +x へ動くか)、
 capture_range_um, capture_range_differential_um)。
 **Raises** ValueError: ピッチが正でない・2 枚が同じピッチ(縞が無い)・moving の綴り違い。
+
+$$P = \frac{p_{1} p_{2}}{\sqrt{p_{1}^{2} + p_{2}^{2} - 2 p_{1} p_{2} \cos \varphi}}$$
+
+P = `moire_period_um` [µm] · p_1 = `p_mask_um` [µm] · p_2 = `p_wafer_um` [µm] · φ = `twist_mrad` [mrad]
+
+
+$$M = \frac{p_{1}}{\left| p_{2} - p_{1} \right|}$$
+
+M = `magnification_wafer` · p_1 = `p_mask_um` [µm] · p_2 = `p_wafer_um` [µm]
+
 
 ## ファミリ共通の入力契約(fail-closed)
 
@@ -62,7 +72,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[abcd_matrix](../geometric/abcd_matrix.md) · [wavefront_stats](../imaging/wavefront_stats.md) · [sfr_from_edge](../imaging/sfr_from_edge.md) · [paraxial_trace](../design/paraxial_trace.md) · [seidel_coefficients](../design/seidel_coefficients.md) · [spot_stats](../design/spot_stats.md) · [tolerance_analysis](../design/tolerance_analysis.md) · [wavefront_from_opd](../design/wavefront_from_opd.md)
+[abcd_matrix](../geometric/abcd_matrix.md) · [wavefront_stats](../imaging/wavefront_stats.md) · [sfr_from_edge](../imaging/sfr_from_edge.md) · [grow_surface](../grown_surface/grow_surface.md) · [surface_image](../grown_surface/surface_image.md) · [paraxial_trace](../design/paraxial_trace.md) · [seidel_coefficients](../design/seidel_coefficients.md) · [spot_stats](../design/spot_stats.md)
 
 ## 同カテゴリ(`moire_align`)
 

@@ -8,7 +8,7 @@ gpu: なし
 examples: [photometric_stereo, render_shade]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # render_lambertian — 3D `photometric` op
@@ -32,6 +32,15 @@ version: 1.3.7  # fullseye lib version this note was generated for
 鏡面・相互反射・投影影(cast shadow)は含まない。
 
 空の入力(``normals`` が 0 要素)は ValueError。
+
+$$I = \rho \left( \max ( 0 , c ) + a \right)$$
+
+I = `return` · ρ = `albedo` · c = `dot(normals, light) / norm(light)` · a = `ambient`
+
+教科書の形(この op の計算とは違う):
+
+$$I = \rho \max ( 0 , c )$$
+
 
 ## 参考(サンプルデータ・文献)
 

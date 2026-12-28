@@ -1,6 +1,6 @@
 # Fullseye 3-D ビジョン — 事例ギャラリー(EXAMPLES_3D)
 
-Fullseye の 3-D オペレータ群(`ops3d` = 400 の型付き op)を、**実問題を解く実行可能な事例**（全 129 件）で示します。
+Fullseye の 3-D オペレータ群(`ops3d` = 411 の型付き op)を、**実問題を解く実行可能な事例**（全 132 件）で示します。
 各事例は自己完結・自己検証のスクリプト(`examples_3d/<id>.py`)で、データを読み・op を呼び・**ground truth を print して assert** します。
 一覧は `examples3d.py` レジストリが正本で、`examples3d.validate()` が全件を実行して**動くものだけ**を掲示します。
 
@@ -21,7 +21,7 @@ PYTHONPATH=<repo> PYTHONUTF8=1 py -3.11 examples_3d/<id>.py
 
 ## 実データ源
 
-- **合成データ(制御GT)** — 101 事例
+- **合成データ(制御GT)** — 104 事例
 - **手続き生成(GTは幾何/解析)** — 14 事例
 - **骨格CT(MS-Human-700 実解剖骨)** — 4 事例
 - **小惑星イトカワ(Gaskell形状モデル/JAXA)** — 6 事例
@@ -131,6 +131,7 @@ PYTHONPATH=<repo> PYTHONUTF8=1 py -3.11 examples_3d/<id>.py
 - **最小体積の有向境界箱(OBB=smallest_rectangle2 の 3-D 版)** (`oriented_bounding_box`, synthetic) — 傾いた直方体の実寸を最小体積 OBB で復元(半径 (5,2,1)・中心・体積 80 を機械精度)。軸平行 AABB は回転で ~1.8 倍に膨張し、PCA 箱(pcseg.obb)は非対称形状で最小にならない — min-volume OBB(凸包面×回転キャリパー, measure3d.smallest_box3)が両者を判別的に下回る。把持/梱包の寸法検査。
 - **点群のバウンディング(凸包/OBB/AABB/最小包含球)** (`hull_bounds`, synthetic) — 生点群から凸包・向き付き箱(OBB)・軸整列箱(AABB)・最小包含球を起こす。新規 min_enclosing_sphere は素朴球 r=9.95→5.63(比0.57・全点内包)、OBB体積は回転箱で AABB の0.20倍。把持/衝突/寸法検査の基本メトロロジー。
 - **2 つの部品の凸包の隙間を保証つきで測る(新規 convex_hull_gap)** (`convex_hull_gap_clearance`, synthetic) — 箱 2 つの隙間 d・角どうしの √(dx²+dy²+dz²) を上限と下限の差 1e-9 以下で返し、独立な線形計画の t も t/√3 ≤ 隙間 ≤ t に入る。十字の棒は頂点の間が 1.4 離れていても凸包は交わる(hausdorff は 1.4)。飛び点で 0.3 → 0.14 に詰まって見えた組立の隙間が、radius_outlier_removal の後で 0.3 に戻る。
+- **部品の形から計算した応力を、写真 2 枚の測定と比べる(新規 cad_solve_stress・cad_compare_photo)** (`cad_stress_photo`, synthetic) — 穴のあるアルミの板を引いた時の応力を形から計算し、同じ写真の測定に通して比べる。固定が正しい計算は雑音の線を超えず、左の端を半分だけ固定した計算は見つかる。荷重の測定値が無ければ、応力の大きさは確かめられないと返る。写真は合成。
 - **平歯車の歯数をSDFジオメトリから逆計測** (`gear_metrology`, procedural) — sdf_opsのCSGで平歯車を手続き生成し、歯先帯r=0.44の占有を角度サンプルしてラン計数で歯数N=12→12/20→20を厳密復元(0.2度ジッタでも不変)。歯なし円板null=0本・誤半径 内1/外0本で判別的。
 - **2 方向のスキャンを 1 つにまとめ、CAD からの距離でへこみを見つける** (`merge_scans_and_find_dent`, synthetic) — cloud_merge で 2 つの点群を出どころと番号を残してまとめ、cloud_select_in(箱の中)と cloud_select_near(CAD のメッシュの近く)で部品だけにし、cloud_features の mesh_distance で深さ 0.8 mm のへこみを測る。見つけた点が元のスキャンの何番目かまで戻れる。
 - **円筒軸メトロロジー(30%外れ値ロバスト)** (`cylinder_axis_metrology`, procedural) — 汚れた産業スキャン(30%グロス外れ値・2000点)からパイプの軸方向と半径を計測。fit_cylinder_ransacで半径誤差1.27%・軸誤差0.78°・面残差0.00165m。非ロバスト全点フィット(半径誤差101%)と誤プリミティブ平面RANSAC(残差0.058m)を5倍超マージンで判別的に上回る。
@@ -242,6 +243,11 @@ PYTHONPATH=<repo> PYTHONUTF8=1 py -3.11 examples_3d/<id>.py
 ### representation
 
 - **3-D データ表現の相互変換ハブ(点群↔ボクセル↔メッシュ↔SDF↔深度↔TSDF)** (`transforms_repr`, synthetic) — 半径・中心が既知の球(と、登録用に非対称な段付きブロック)を共通の被写体に、fullseye の 3-D 表現変換 op を 1 本の鎖に繋いで「表現を変えても物体の幾何が保たれる」ことを解析真値で検証する事例。depth→depth_to_points で球面点を厳密復元(median|d-R|=6.7e-16)、mesh_to_voxel と gaussians_to_voxel が同一格子上に同じ殻を作り occupancy IoU=0.454(ずら…
+
+### robotics
+
+- **柔らかい球を 2 本の指でつまむ: つぶれ・握る力・落とさない最小の力(新規 soft_grip)** (`soft_ball_grip`, synthetic) — シリコーンの球(直径 30 mm、Ecoflex 00-30 の公開値)の面を四面体で埋め、平行な 2 本の指で 3 mm つぶして重さを支える。落とさない最小の力は 重さ/(2×摩擦)、同じつぶれでも摩擦が境の 1.25 倍なら持て、0.8 倍なら落ちる。固めた立方体の一軸の力は閉じた式と一致。
+- **机から垂れる電線の形と、カメラの絵からの曲げの固さ(新規 cable_shape・cable_stiffness_from_shape)** (`cable_stiffness_camera`, synthetic) — 机の端から垂れた電線は端の手前で張り出しの √2 倍だけ浮く(式と一致)。片持ちの電線の絵から中心線を取り、曲げの固さを測り返す。隠れた重りがある時と、鎖のように垂れて固さが形に出ない時は、値を出さずに理由を返す。実物の鋼の板の測定(7 段)とも比べる。
 
 ### scene_flow
 

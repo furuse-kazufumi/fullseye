@@ -8,7 +8,7 @@ gpu: なし
 examples: [optics_imaging, poc_lens_file_roundtrip, poc_pixel_shift, poc_slanted_edge_sfr_limits, poc_veiling_glare]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # mtf_diffraction — OPTICS `imaging` op
@@ -43,6 +43,11 @@ starts buying blur (compare :func:`depth_of_field`).
 Incoherent illumination, circular unobstructed pupil, no aberration, no
 defocus, and no detector: the pixel aperture and the sensor's own MTF
 multiply on top of this and are not included.
+
+$$M = \frac{2}{\pi} \left( \arccos ( \lambda N \nu ) - \lambda N \nu \sqrt{1 - ( \lambda N \nu )^{2}} \right)$$
+
+M = `return[1, 1]` · λ = `wavelength_um` [µm] · N = `f_number` · ν = `return[1, 0]` [1/mm]
+
 
 ## ファミリ共通の入力契約(fail-closed)
 
@@ -82,7 +87,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`pairs` を入力に取れる)
 
-[mtf50](mtf50.md) · [energy_to_photons](../spectral/energy_to_photons.md) · [spectral_product](../spectral/spectral_product.md) · [spectral_integral](../spectral/spectral_integral.md) · [spectral_integral_table](../spectral/spectral_integral_table.md) · [spectral_stats](../spectral/spectral_stats.md) · [kubelka_munk_reflectance](../spectral/kubelka_munk_reflectance.md) · [hyperspectral_capture](../spectral/hyperspectral_capture.md)
+[mtf50](mtf50.md) · [grow_surface](../grown_surface/grow_surface.md) · [energy_to_photons](../spectral/energy_to_photons.md) · [spectral_product](../spectral/spectral_product.md) · [spectral_integral](../spectral/spectral_integral.md) · [spectral_integral_table](../spectral/spectral_integral_table.md) · [spectral_stats](../spectral/spectral_stats.md) · [kubelka_munk_reflectance](../spectral/kubelka_munk_reflectance.md)
 
 ## 同カテゴリ(`imaging`)
 

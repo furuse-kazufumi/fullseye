@@ -8,7 +8,7 @@ gpu: なし
 examples: [pose_graph_slam]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # optimize_pose_graph — 3D `pose_graph` op
@@ -51,7 +51,7 @@ fail-closed: ノード数 < 2、エッジ 0 本、エッジの添字が ``[0, N)
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[ppf_pose_hypotheses](../match_pose/ppf_pose_hypotheses.md) · [pose_nms_symmetry](../match_pose/pose_nms_symmetry.md) · [fuse_to_voxel](../fusion/fuse_to_voxel.md) · [mesh_select_lod](../resolution/mesh_select_lod.md) · [gs_write](../cloud/gs_write.md) · [gs_take](../cloud/gs_take.md) · [gs_to_cloud](../cloud/gs_to_cloud.md) · [gs_features](../cloud/gs_features.md)
+[ppf_pose_hypotheses](../match_pose/ppf_pose_hypotheses.md) · [pose_nms_symmetry](../match_pose/pose_nms_symmetry.md) · [fuse_to_voxel](../fusion/fuse_to_voxel.md) · [soft_equilibrium](../soft_body/soft_equilibrium.md) · [soft_grip](../soft_body/soft_grip.md) · [cable_shape](../soft_body/cable_shape.md) · [cad_solve_stress](../part_stress/cad_solve_stress.md) · [cad_compare_photo](../part_stress/cad_compare_photo.md)
 
 ## 同カテゴリ(`pose_graph`)
 

@@ -9,6 +9,9 @@
 <p style="margin:2px 0 2px 12px">• return value: Python का <code style="color:#22d3bf">float</code>। input <code style="color:#22d3bf">[0, 1]</code> का float हो तो मान भी <code style="color:#22d3bf">[0, 1]</code> में, uint8 हो तो 0-255 के पैमाने पर। इसे &quot;औसतन कितने grey levels का अंतर&quot; के रूप में पढ़ा जा सकता है।</p>
 <p style="margin:2px 0 2px 12px">• यह <code style="color:#22d3bf">data_range</code> से स्वतंत्र कच्ची मात्रा है, इसलिए अलग पैमानों वाली 2 जोड़ियों के rmse साथ रखने से तुलना नहीं होती। normalised metric चाहिए तो <code style="color:#22d3bf">psnr</code> या <code style="color:#22d3bf">ssim</code>।</p>
 <p style="margin:2px 0 2px 12px">• depth, CT, reprojection आदि जहाँ &quot;pixel मान = भौतिक मात्रा&quot; हो, वहाँ यह सीधे उसी भौतिक इकाई में होता है।</p>
+<p><code class="formula">e = \sqrt{E}</code></p>
+<p>e = <code style="color:#22d3bf">return</code> · E = <code style="color:#22d3bf">mse(a, b)</code></p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">mse</code>: अंतरों के वर्ग का औसत</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideimgmetrics:image_difference_metrics">image_difference_metrics family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

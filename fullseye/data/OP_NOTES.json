@@ -11,8 +11,8 @@
   "speed",
   "path"
  ],
- "n_ops": 3965,
- "n_notes": 3971,
+ "n_ops": 4030,
+ "n_notes": 4036,
  "notes": {
   "vol_dilate": [
    {
@@ -5446,8 +5446,8 @@
       "id": "native-bothat",
       "classification": "explicit",
       "summary": {
-       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.7. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
-       "ja": "Fullseye 1.3.0 から 1.3.7 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
+       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.8. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
+       "ja": "Fullseye 1.3.0 から 1.3.8 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
       },
       "conditions": {
        "size": {
@@ -5710,8 +5710,8 @@
       "id": "native-gclose",
       "classification": "explicit",
       "summary": {
-       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.7. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
-       "ja": "Fullseye 1.3.0 から 1.3.7 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
+       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.8. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
+       "ja": "Fullseye 1.3.0 から 1.3.8 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
       },
       "conditions": {
        "size": {
@@ -5875,8 +5875,8 @@
       "id": "native-gdilate",
       "classification": "explicit",
       "summary": {
-       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.7. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
-       "ja": "Fullseye 1.3.0 から 1.3.7 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
+       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.8. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
+       "ja": "Fullseye 1.3.0 から 1.3.8 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
       },
       "conditions": {
        "size": {
@@ -6040,8 +6040,8 @@
       "id": "native-gerode",
       "classification": "explicit",
       "summary": {
-       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.7. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
-       "ja": "Fullseye 1.3.0 から 1.3.7 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
+       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.8. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
+       "ja": "Fullseye 1.3.0 から 1.3.8 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
       },
       "conditions": {
        "size": {
@@ -6205,8 +6205,8 @@
       "id": "native-gopen",
       "classification": "explicit",
       "summary": {
-       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.7. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
-       "ja": "Fullseye 1.3.0 から 1.3.7 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
+       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.8. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
+       "ja": "Fullseye 1.3.0 から 1.3.8 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
       },
       "conditions": {
        "size": {
@@ -6553,8 +6553,8 @@
       "id": "native-tophat",
       "classification": "explicit",
       "summary": {
-       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.7. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
-       "ja": "Fullseye 1.3.0 から 1.3.7 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
+       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.8. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
+       "ja": "Fullseye 1.3.0 から 1.3.8 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
       },
       "conditions": {
        "size": {
@@ -7367,8 +7367,8 @@
       "id": "native-median",
       "classification": "default_auto",
       "summary": {
-       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.7. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
-       "ja": "Fullseye 1.3.0 から 1.3.7 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
+       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.8. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
+       "ja": "Fullseye 1.3.0 から 1.3.8 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
       },
       "conditions": {
        "size": {
@@ -9810,8 +9810,8 @@
       "id": "native-bilateral",
       "classification": "explicit",
       "summary": {
-       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.7. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
-       "ja": "Fullseye 1.3.0 から 1.3.7 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
+       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.8. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
+       "ja": "Fullseye 1.3.0 から 1.3.8 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
       },
       "conditions": {
        "size": {
@@ -10156,8 +10156,8 @@
       "id": "native-gauss_filter",
       "classification": "explicit",
       "summary": {
-       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.7. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
-       "ja": "Fullseye 1.3.0 から 1.3.7 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
+       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.8. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
+       "ja": "Fullseye 1.3.0 から 1.3.8 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
       },
       "conditions": {
        "size": {
@@ -10491,8 +10491,8 @@
       "id": "native-mean_box",
       "classification": "explicit",
       "summary": {
-       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.7. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
-       "ja": "Fullseye 1.3.0 から 1.3.7 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
+       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.8. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
+       "ja": "Fullseye 1.3.0 から 1.3.8 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
       },
       "conditions": {
        "size": {
@@ -10783,8 +10783,8 @@
       "id": "native-unsharp",
       "classification": "explicit",
       "summary": {
-       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.7. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
-       "ja": "Fullseye 1.3.0 から 1.3.7 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
+       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.8. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
+       "ja": "Fullseye 1.3.0 から 1.3.8 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
       },
       "conditions": {
        "size": {
@@ -15548,6 +15548,35 @@
     "path": "docs/ops/3d/optics/snell_angle.md"
    }
   ],
+  "cad_compare_photo": [
+   {
+    "op": "cad_compare_photo",
+    "dim": "3d",
+    "category": "part_stress",
+    "in": "image2d × image2d × table",
+    "out": "table",
+    "path": "docs/ops/3d/part_stress/cad_compare_photo.md"
+   }
+  ],
+  "cad_read_step": [
+   {
+    "op": "cad_read_step",
+    "dim": "3d",
+    "category": "part_stress",
+    "out": "table",
+    "path": "docs/ops/3d/part_stress/cad_read_step.md"
+   }
+  ],
+  "cad_solve_stress": [
+   {
+    "op": "cad_solve_stress",
+    "dim": "3d",
+    "category": "part_stress",
+    "in": "table",
+    "out": "table",
+    "path": "docs/ops/3d/part_stress/cad_solve_stress.md"
+   }
+  ],
   "integrate_normals": [
    {
     "op": "integrate_normals",
@@ -16767,6 +16796,83 @@
     "path": "docs/ops/3d/shape_descriptor/shape_distance.md"
    }
   ],
+  "cable_properties": [
+   {
+    "op": "cable_properties",
+    "dim": "3d",
+    "category": "soft_body",
+    "out": "table",
+    "path": "docs/ops/3d/soft_body/cable_properties.md"
+   }
+  ],
+  "cable_shape": [
+   {
+    "op": "cable_shape",
+    "dim": "3d",
+    "category": "soft_body",
+    "in": "table",
+    "out": "table",
+    "path": "docs/ops/3d/soft_body/cable_shape.md"
+   }
+  ],
+  "cable_stiffness_from_shape": [
+   {
+    "op": "cable_stiffness_from_shape",
+    "dim": "3d",
+    "category": "soft_body",
+    "in": "points",
+    "out": "table",
+    "path": "docs/ops/3d/soft_body/cable_stiffness_from_shape.md"
+   }
+  ],
+  "soft_box_mesh": [
+   {
+    "op": "soft_box_mesh",
+    "dim": "3d",
+    "category": "soft_body",
+    "out": "table",
+    "path": "docs/ops/3d/soft_body/soft_box_mesh.md"
+   }
+  ],
+  "soft_equilibrium": [
+   {
+    "op": "soft_equilibrium",
+    "dim": "3d",
+    "category": "soft_body",
+    "in": "table × table",
+    "out": "table",
+    "path": "docs/ops/3d/soft_body/soft_equilibrium.md"
+   }
+  ],
+  "soft_grip": [
+   {
+    "op": "soft_grip",
+    "dim": "3d",
+    "category": "soft_body",
+    "in": "table × table",
+    "out": "table",
+    "path": "docs/ops/3d/soft_body/soft_grip.md"
+   }
+  ],
+  "soft_material": [
+   {
+    "op": "soft_material",
+    "dim": "3d",
+    "category": "soft_body",
+    "out": "table",
+    "path": "docs/ops/3d/soft_body/soft_material.md"
+   }
+  ],
+  "soft_solid_mesh": [
+   {
+    "op": "soft_solid_mesh",
+    "dim": "3d",
+    "category": "soft_body",
+    "in": "mesh",
+    "out": "table",
+    "path": "docs/ops/3d/soft_body/soft_solid_mesh.md"
+   }
+  ],
   "carve": [
    {
     "op": "carve",
@@ -17722,6 +17828,86 @@
     "in": "image2d",
     "out": "image2d",
     "path": "docs/ops/annotate/compose/zoom_inset.md"
+   }
+  ],
+  "annotate_formula": [
+   {
+    "op": "annotate_formula",
+    "dim": "annotate",
+    "category": "formula",
+    "in": "image2d × text",
+    "out": "image2d",
+    "path": "docs/ops/annotate/formula/annotate_formula.md"
+   }
+  ],
+  "annotate_formula_layout": [
+   {
+    "op": "annotate_formula_layout",
+    "dim": "annotate",
+    "category": "formula",
+    "in": "text",
+    "out": "table",
+    "path": "docs/ops/annotate/formula/annotate_formula_layout.md"
+   }
+  ],
+  "formula_image": [
+   {
+    "op": "formula_image",
+    "dim": "annotate",
+    "category": "formula",
+    "in": "text",
+    "out": "rgba",
+    "path": "docs/ops/annotate/formula/formula_image.md"
+   }
+  ],
+  "formula_mathml": [
+   {
+    "op": "formula_mathml",
+    "dim": "annotate",
+    "category": "formula",
+    "in": "text",
+    "out": "text",
+    "path": "docs/ops/annotate/formula/formula_mathml.md"
+   }
+  ],
+  "formula_svg": [
+   {
+    "op": "formula_svg",
+    "dim": "annotate",
+    "category": "formula",
+    "in": "text",
+    "out": "text",
+    "path": "docs/ops/annotate/formula/formula_svg.md"
+   }
+  ],
+  "formula_values": [
+   {
+    "op": "formula_values",
+    "dim": "annotate",
+    "category": "formula",
+    "in": "text × table",
+    "out": "table",
+    "path": "docs/ops/annotate/formula/formula_values.md"
+   }
+  ],
+  "op_formula": [
+   {
+    "op": "op_formula",
+    "dim": "annotate",
+    "category": "formula",
+    "in": "text",
+    "out": "table",
+    "path": "docs/ops/annotate/formula/op_formula.md"
+   }
+  ],
+  "result_latex": [
+   {
+    "op": "result_latex",
+    "dim": "annotate",
+    "category": "formula",
+    "in": "table",
+    "out": "table",
+    "path": "docs/ops/annotate/formula/result_latex.md"
    }
   ],
   "color_bar": [
@@ -19283,6 +19469,26 @@
     "path": "docs/ops/colortransport/transport/wasserstein_1d.md"
    }
   ],
+  "illuminant_estimate": [
+   {
+    "op": "illuminant_estimate",
+    "dim": "colortransport",
+    "category": "white_balance",
+    "in": "rgbimage",
+    "out": "table",
+    "path": "docs/ops/colortransport/white_balance/illuminant_estimate.md"
+   }
+  ],
+  "white_balance": [
+   {
+    "op": "white_balance",
+    "dim": "colortransport",
+    "category": "white_balance",
+    "in": "rgbimage × table",
+    "out": "rgbimage",
+    "path": "docs/ops/colortransport/white_balance/white_balance.md"
+   }
+  ],
   "graph_activation_latency": [
    {
     "op": "graph_activation_latency",
@@ -20002,6 +20208,16 @@
     "path": "docs/ops/drive/agv/warehouse_grid.md"
    }
   ],
+  "arm_attach": [
+   {
+    "op": "arm_attach",
+    "dim": "drive",
+    "category": "armkin",
+    "in": "table × any × any × matrix",
+    "out": "table",
+    "path": "docs/ops/drive/armkin/arm_attach.md"
+   }
+  ],
   "arm_clearance": [
    {
     "op": "arm_clearance",
@@ -20022,6 +20238,16 @@
     "path": "docs/ops/drive/armkin/arm_fk.md"
    }
   ],
+  "arm_free_path": [
+   {
+    "op": "arm_free_path",
+    "dim": "drive",
+    "category": "armkin",
+    "in": "table × signal × signal",
+    "out": "table",
+    "path": "docs/ops/drive/armkin/arm_free_path.md"
+   }
+  ],
   "arm_from_dh": [
    {
     "op": "arm_from_dh",
@@ -20040,6 +20266,26 @@
     "in": "any",
     "out": "table",
     "path": "docs/ops/drive/armkin/arm_from_urdf.md"
+   }
+  ],
+  "arm_grasp": [
+   {
+    "op": "arm_grasp",
+    "dim": "drive",
+    "category": "armkin",
+    "in": "table × any × any × signal",
+    "out": "table",
+    "path": "docs/ops/drive/armkin/arm_grasp.md"
+   }
+  ],
+  "arm_gripper_clearance": [
+   {
+    "op": "arm_gripper_clearance",
+    "dim": "drive",
+    "category": "armkin",
+    "in": "table × signal × any",
+    "out": "table",
+    "path": "docs/ops/drive/armkin/arm_gripper_clearance.md"
    }
   ],
   "arm_ik": [
@@ -20092,6 +20338,16 @@
     "path": "docs/ops/drive/armkin/arm_manipulability.md"
    }
   ],
+  "arm_motion_clearance": [
+   {
+    "op": "arm_motion_clearance",
+    "dim": "drive",
+    "category": "armkin",
+    "in": "table × matrix",
+    "out": "table",
+    "path": "docs/ops/drive/armkin/arm_motion_clearance.md"
+   }
+  ],
   "arm_path": [
    {
     "op": "arm_path",
@@ -20119,6 +20375,76 @@
     "category": "armkin",
     "out": "table",
     "path": "docs/ops/drive/armkin/arm_preset.md"
+   }
+  ],
+  "arm_reach": [
+   {
+    "op": "arm_reach",
+    "dim": "drive",
+    "category": "armkin",
+    "in": "table × matrix",
+    "out": "table",
+    "path": "docs/ops/drive/armkin/arm_reach.md"
+   }
+  ],
+  "arm_release": [
+   {
+    "op": "arm_release",
+    "dim": "drive",
+    "category": "armkin",
+    "in": "table × any × any × signal",
+    "out": "table",
+    "path": "docs/ops/drive/armkin/arm_release.md"
+   }
+  ],
+  "arm_scene_read": [
+   {
+    "op": "arm_scene_read",
+    "dim": "drive",
+    "category": "armkin",
+    "in": "table",
+    "out": "table",
+    "path": "docs/ops/drive/armkin/arm_scene_read.md"
+   }
+  ],
+  "arm_scene_write": [
+   {
+    "op": "arm_scene_write",
+    "dim": "drive",
+    "category": "armkin",
+    "in": "table",
+    "out": "table",
+    "path": "docs/ops/drive/armkin/arm_scene_write.md"
+   }
+  ],
+  "arm_srdf_read": [
+   {
+    "op": "arm_srdf_read",
+    "dim": "drive",
+    "category": "armkin",
+    "in": "any",
+    "out": "table",
+    "path": "docs/ops/drive/armkin/arm_srdf_read.md"
+   }
+  ],
+  "arm_urdf_write": [
+   {
+    "op": "arm_urdf_write",
+    "dim": "drive",
+    "category": "armkin",
+    "in": "table",
+    "out": "table",
+    "path": "docs/ops/drive/armkin/arm_urdf_write.md"
+   }
+  ],
+  "arm_with_rods": [
+   {
+    "op": "arm_with_rods",
+    "dim": "drive",
+    "category": "armkin",
+    "in": "table × any",
+    "out": "table",
+    "path": "docs/ops/drive/armkin/arm_with_rods.md"
    }
   ],
   "arm_with_tool": [
@@ -23511,6 +23837,46 @@
     "path": "docs/ops/drive/lidar/ray_plane_range.md"
    }
   ],
+  "pour_from_tilt": [
+   {
+    "op": "pour_from_tilt",
+    "dim": "drive",
+    "category": "liquid_vessel",
+    "in": "signal × scalar × scalar × scalar × scalar × scalar",
+    "out": "table",
+    "path": "docs/ops/drive/liquid_vessel/pour_from_tilt.md"
+   }
+  ],
+  "slosh_modes": [
+   {
+    "op": "slosh_modes",
+    "dim": "drive",
+    "category": "liquid_vessel",
+    "in": "scalar",
+    "out": "table",
+    "path": "docs/ops/drive/liquid_vessel/slosh_modes.md"
+   }
+  ],
+  "slosh_period_fit": [
+   {
+    "op": "slosh_period_fit",
+    "dim": "drive",
+    "category": "liquid_vessel",
+    "in": "signal × scalar",
+    "out": "table",
+    "path": "docs/ops/drive/liquid_vessel/slosh_period_fit.md"
+   }
+  ],
+  "tank_drain": [
+   {
+    "op": "tank_drain",
+    "dim": "drive",
+    "category": "liquid_vessel",
+    "in": "signal × scalar × scalar × any",
+    "out": "table",
+    "path": "docs/ops/drive/liquid_vessel/tank_drain.md"
+   }
+  ],
   "capture_margin": [
    {
     "op": "capture_margin",
@@ -25807,6 +26173,56 @@
     "in": "image2d × image2d × scalar",
     "out": "table",
     "path": "docs/ops/drive/scoop/two_view_volume.md"
+   }
+  ],
+  "shallow_water_2d": [
+   {
+    "op": "shallow_water_2d",
+    "dim": "drive",
+    "category": "shallow_water",
+    "in": "image2d × scalar × scalar",
+    "out": "table",
+    "path": "docs/ops/drive/shallow_water/shallow_water_2d.md"
+   }
+  ],
+  "thacker_bowl": [
+   {
+    "op": "thacker_bowl",
+    "dim": "drive",
+    "category": "shallow_water",
+    "in": "any × scalar × scalar × scalar × scalar × scalar",
+    "out": "table",
+    "path": "docs/ops/drive/shallow_water/thacker_bowl.md"
+   }
+  ],
+  "gaussian_puff": [
+   {
+    "op": "gaussian_puff",
+    "dim": "drive",
+    "category": "smoke_transport",
+    "in": "any × scalar × any × scalar",
+    "out": "any",
+    "path": "docs/ops/drive/smoke_transport/gaussian_puff.md"
+   }
+  ],
+  "scalar_transport_2d": [
+   {
+    "op": "scalar_transport_2d",
+    "dim": "drive",
+    "category": "smoke_transport",
+    "in": "image2d × any × scalar × scalar × scalar",
+    "out": "table",
+    "path": "docs/ops/drive/smoke_transport/scalar_transport_2d.md"
+   }
+  ],
+  "scalar_transport_3d": [
+   {
+    "op": "scalar_transport_3d",
+    "dim": "drive",
+    "category": "smoke_transport",
+    "in": "voxel × any × scalar × scalar × scalar",
+    "out": "table",
+    "path": "docs/ops/drive/smoke_transport/scalar_transport_3d.md"
    }
   ],
   "obstacle_fit_doublet": [
@@ -30279,8 +30695,8 @@
       "id": "native-features_match",
       "classification": "not_adopted",
       "summary": {
-       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.7. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
-       "ja": "Fullseye 1.3.0 から 1.3.7 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
+       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.8. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
+       "ja": "Fullseye 1.3.0 から 1.3.8 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
       },
       "conditions": {
        "size": {
@@ -30658,8 +31074,8 @@
       "id": "native-features_orb",
       "classification": "explicit",
       "summary": {
-       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.7. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
-       "ja": "Fullseye 1.3.0 から 1.3.7 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
+       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.8. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
+       "ja": "Fullseye 1.3.0 から 1.3.8 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
       },
       "conditions": {
        "size": {
@@ -31007,8 +31423,8 @@
       "id": "native-features_sift",
       "classification": "explicit",
       "summary": {
-       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.7. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
-       "ja": "Fullseye 1.3.0 から 1.3.7 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
+       "en": "Fullseye 1.3.0 ships without the Rust/C core, and so do 1.3.1 to 1.3.8. Its native benchmark ratios do not apply to these releases. The core is planned as the standard fullseye-core dependency in a later release.",
+       "ja": "Fullseye 1.3.0 から 1.3.8 の配布物に Rust/C の核は含まれず、台帳の native 速度比は適用されません。核は後の版で fullseye-core という名前の標準依存として提供する予定です。"
       },
       "conditions": {
        "size": {
@@ -34938,6 +35354,44 @@
     "path": "docs/ops/optics/grating_interf/talbot_source_visibility.md"
    }
   ],
+  "grow_surface": [
+   {
+    "op": "grow_surface",
+    "dim": "optics",
+    "category": "grown_surface",
+    "in": "any",
+    "out": "table",
+    "path": "docs/ops/optics/grown_surface/grow_surface.md"
+   }
+  ],
+  "surface_image": [
+   {
+    "op": "surface_image",
+    "dim": "optics",
+    "category": "grown_surface",
+    "in": "table",
+    "out": "rgbimage",
+    "path": "docs/ops/optics/grown_surface/surface_image.md"
+   }
+  ],
+  "surface_parts": [
+   {
+    "op": "surface_parts",
+    "dim": "optics",
+    "category": "grown_surface",
+    "out": "table",
+    "path": "docs/ops/optics/grown_surface/surface_parts.md"
+   }
+  ],
+  "surface_recipes": [
+   {
+    "op": "surface_recipes",
+    "dim": "optics",
+    "category": "grown_surface",
+    "out": "table",
+    "path": "docs/ops/optics/grown_surface/surface_recipes.md"
+   }
+  ],
   "camera_response_debevec": [
    {
     "op": "camera_response_debevec",
@@ -36072,6 +36526,46 @@
     "category": "linescan",
     "out": "table",
     "path": "docs/ops/optics/linescan/tdi_sync_mtf.md"
+   }
+  ],
+  "drop_baseline_detect": [
+   {
+    "op": "drop_baseline_detect",
+    "dim": "optics",
+    "category": "liquid_shape",
+    "in": "points",
+    "out": "table",
+    "path": "docs/ops/optics/liquid_shape/drop_baseline_detect.md"
+   }
+  ],
+  "drop_contact_angles": [
+   {
+    "op": "drop_contact_angles",
+    "dim": "optics",
+    "category": "liquid_shape",
+    "in": "points × any",
+    "out": "table",
+    "path": "docs/ops/optics/liquid_shape/drop_contact_angles.md"
+   }
+  ],
+  "drop_profile": [
+   {
+    "op": "drop_profile",
+    "dim": "optics",
+    "category": "liquid_shape",
+    "in": "scalar × scalar",
+    "out": "table",
+    "path": "docs/ops/optics/liquid_shape/drop_profile.md"
+   }
+  ],
+  "drop_shape_fit": [
+   {
+    "op": "drop_shape_fit",
+    "dim": "optics",
+    "category": "liquid_shape",
+    "in": "points × any × scalar",
+    "out": "table",
+    "path": "docs/ops/optics/liquid_shape/drop_shape_fit.md"
    }
   ],
   "lockin_amplitude": [
@@ -37860,6 +38354,36 @@
     "path": "docs/ops/optics/scene/vision_layout.md"
    }
   ],
+  "bos_density_from_temperature": [
+   {
+    "op": "bos_density_from_temperature",
+    "dim": "optics",
+    "category": "schlieren",
+    "in": "image2d",
+    "out": "image2d",
+    "path": "docs/ops/optics/schlieren/bos_density_from_temperature.md"
+   }
+  ],
+  "bos_measure": [
+   {
+    "op": "bos_measure",
+    "dim": "optics",
+    "category": "schlieren",
+    "in": "image2d × image2d × scalar × scalar × scalar × scalar",
+    "out": "table",
+    "path": "docs/ops/optics/schlieren/bos_measure.md"
+   }
+  ],
+  "bos_synth": [
+   {
+    "op": "bos_synth",
+    "dim": "optics",
+    "category": "schlieren",
+    "in": "image2d × image2d × scalar × scalar × scalar × scalar",
+    "out": "table",
+    "path": "docs/ops/optics/schlieren/bos_synth.md"
+   }
+  ],
   "emva_bspline_regression": [
    {
     "op": "emva_bspline_regression",
@@ -39266,6 +39790,16 @@
     "path": "docs/ops/piv/solid/correlation_quality.md"
    }
   ],
+  "dic_displacement": [
+   {
+    "op": "dic_displacement",
+    "dim": "piv",
+    "category": "solid",
+    "in": "image2d × image2d",
+    "out": "table",
+    "path": "docs/ops/piv/solid/dic_displacement.md"
+   }
+  ],
   "speckle_quality": [
    {
     "op": "speckle_quality",
@@ -39284,6 +39818,26 @@
     "in": "image2d × image2d",
     "out": "image2d",
     "path": "docs/ops/piv/solid/strain_from_displacement.md"
+   }
+  ],
+  "stress_from_strain": [
+   {
+    "op": "stress_from_strain",
+    "dim": "piv",
+    "category": "solid",
+    "in": "image2d × image2d × image2d",
+    "out": "table",
+    "path": "docs/ops/piv/solid/stress_from_strain.md"
+   }
+  ],
+  "stress_uncertainty": [
+   {
+    "op": "stress_uncertainty",
+    "dim": "piv",
+    "category": "solid",
+    "in": "images × images × images",
+    "out": "table",
+    "path": "docs/ops/piv/solid/stress_uncertainty.md"
    }
   ],
   "piv_synth_pair": [
@@ -42325,6 +42879,96 @@
     "in": "matrix",
     "out": "table",
     "path": "docs/ops/spc/chart/spc_xbar_r.md"
+   }
+  ],
+  "drift_audit_check": [
+   {
+    "op": "drift_audit_check",
+    "dim": "spc",
+    "category": "drift",
+    "in": "any",
+    "out": "table",
+    "path": "docs/ops/spc/drift/drift_audit_check.md"
+   }
+  ],
+  "drift_baseline": [
+   {
+    "op": "drift_baseline",
+    "dim": "spc",
+    "category": "drift",
+    "in": "table × scalar",
+    "out": "table",
+    "path": "docs/ops/spc/drift/drift_baseline.md"
+   }
+  ],
+  "drift_monitor": [
+   {
+    "op": "drift_monitor",
+    "dim": "spc",
+    "category": "drift",
+    "in": "table × table",
+    "out": "table",
+    "path": "docs/ops/spc/drift/drift_monitor.md"
+   }
+  ],
+  "object_judge": [
+   {
+    "op": "object_judge",
+    "dim": "spc",
+    "category": "learn",
+    "in": "table × table",
+    "out": "table",
+    "path": "docs/ops/spc/learn/object_judge.md"
+   }
+  ],
+  "object_learn": [
+   {
+    "op": "object_learn",
+    "dim": "spc",
+    "category": "learn",
+    "in": "table",
+    "out": "table",
+    "path": "docs/ops/spc/learn/object_learn.md"
+   }
+  ],
+  "line_defects": [
+   {
+    "op": "line_defects",
+    "dim": "spc",
+    "category": "line_defect",
+    "in": "image2d",
+    "out": "table",
+    "path": "docs/ops/spc/line_defect/line_defects.md"
+   }
+  ],
+  "line_reference": [
+   {
+    "op": "line_reference",
+    "dim": "spc",
+    "category": "line_defect",
+    "in": "video",
+    "out": "table",
+    "path": "docs/ops/spc/line_defect/line_reference.md"
+   }
+  ],
+  "scratch_reference": [
+   {
+    "op": "scratch_reference",
+    "dim": "spc",
+    "category": "line_defect",
+    "in": "video",
+    "out": "table",
+    "path": "docs/ops/spc/line_defect/scratch_reference.md"
+   }
+  ],
+  "scratch_regions": [
+   {
+    "op": "scratch_regions",
+    "dim": "spc",
+    "category": "line_defect",
+    "in": "image2d",
+    "out": "table",
+    "path": "docs/ops/spc/line_defect/scratch_regions.md"
    }
   ],
   "msa_anova_table": [

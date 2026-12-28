@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_emva1288_in_camera_processing, poc_emva1288_sensor]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # emva_sensitivity_threshold — OPTICS `sensorchar` op
@@ -25,6 +25,11 @@ version: 1.3.7  # fullseye lib version this note was generated for
 返り値 ``{"mu_p_min", "mu_e_min"}``。
 
 **Raises** ``ValueError``: η が (0, 1] の外 / σ_d・σ_q² が負 / K が正でない。
+
+$$\mu_{m i n} = \frac{1}{\eta} \left( \sqrt{\sigma_{d}^{2} + \frac{\sigma_{q}^{2}}{K^{2}} + \frac{1}{4}} + \frac{1}{2} \right)$$
+
+μ_min = `mu_p_min` · η = `eta` · σ_d = `sigma_d` · σ_q = `sqrt(sigma_q2)` · K = `K`
+
 
 ## ファミリ共通の入力契約(fail-closed)
 
@@ -55,7 +60,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[abcd_matrix](../geometric/abcd_matrix.md) · [wavefront_stats](../imaging/wavefront_stats.md) · [sfr_from_edge](../imaging/sfr_from_edge.md) · [paraxial_trace](../design/paraxial_trace.md) · [seidel_coefficients](../design/seidel_coefficients.md) · [spot_stats](../design/spot_stats.md) · [tolerance_analysis](../design/tolerance_analysis.md) · [wavefront_from_opd](../design/wavefront_from_opd.md)
+[abcd_matrix](../geometric/abcd_matrix.md) · [wavefront_stats](../imaging/wavefront_stats.md) · [sfr_from_edge](../imaging/sfr_from_edge.md) · [grow_surface](../grown_surface/grow_surface.md) · [surface_image](../grown_surface/surface_image.md) · [paraxial_trace](../design/paraxial_trace.md) · [seidel_coefficients](../design/seidel_coefficients.md) · [spot_stats](../design/spot_stats.md)
 
 ## 同カテゴリ(`sensorchar`)
 

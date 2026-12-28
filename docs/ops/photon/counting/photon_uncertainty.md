@@ -8,7 +8,7 @@ gpu: 鎖の中だけ(許可リスト)
 examples: [photon_timeresolved, poc_thermal_radiometry]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # photon_uncertainty — PHOTON `counting` op
@@ -39,6 +39,20 @@ Returns a float64 ``(H, W)`` image.
 negative *zero_floor*, and — instead of returning ``inf`` —
 ``relative=True`` with any pixel at 0 after the floor (that is the division
 ``1/sqrt(0)``; pass ``zero_floor > 0`` to say what a zero should mean).
+
+$$u = \sqrt{\max ( n , n_{0} )}$$
+
+この式が成り立つのは次の時だけ: `relative == False`
+
+u = `return` · n = `counts` · n_0 = `zero_floor`
+
+
+$$u = \frac{1}{\sqrt{\max ( n , n_{0} )}}$$
+
+この式が成り立つのは次の時だけ: `relative == True`
+
+u = `return` · n = `counts` · n_0 = `zero_floor`
+
 
 ## 詳しい使い方ガイド
 

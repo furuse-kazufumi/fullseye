@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_emva1288_sensor]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # emva_photon_exposure — OPTICS `sensorchar` op
@@ -26,6 +26,11 @@ version: 1.3.7  # fullseye lib version this note was generated for
 返り値: μ_p [光子/画素] (signal)。
 
 **Raises** ``ValueError``: 放射照度が負・非有限 / A・t_exp・λ が正でない。
+
+$$\mu_{p} = \frac{E A t \lambda}{h c}$$
+
+μ_p = `return` · E = `irradiance` [µW/cm^2] · A = `area_um2` [µm^2] · t = `t_exp_ms` [ms] · λ = `wavelength_um` [µm] · h = `6.6260755e-34` [J s] · c = `2.99792458e8` [m/s]
+
 
 ## ファミリ共通の入力契約(fail-closed)
 

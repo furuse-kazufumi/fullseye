@@ -8,7 +8,7 @@ gpu: なし
 examples: [ct_scan_modes, grasp_pose, image_quality_metrics, poc_ct_fidelity, poc_datacenter_thermal_field, poc_polarization_specular, poc_real_tless_6dof, poc_real_walnut_cbct, poc_structure_4d_deterioration]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # rmse — IMGMETRICS `fidelity` op
@@ -29,6 +29,12 @@ version: 1.3.7  # fullseye lib version this note was generated for
 - ``data_range`` に依らない生の量なので、尺度の違う 2 組の rmse を並べても
   比較にならない。正規化した指標が要るなら ``psnr`` か ``ssim``。
 - 深度・CT・再投影など「画素値 = 物理量」の場面では、その物理単位そのものになる。
+
+$$e = \sqrt{E}$$
+
+e = `return` · E = `mse(a, b)`
+
+- `mse`: 差の二乗の平均
 
 ## 詳しい使い方ガイド
 

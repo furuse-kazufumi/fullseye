@@ -35,6 +35,12 @@
 <p>&gt;&gt;&gt; f = blob_features(blob_label(m))</p>
 <p>&gt;&gt;&gt; int(f[&quot;n&quot;]), float(f[&quot;area&quot;][0])</p>
 <p>(1, 50.0)</p>
+<p><code class="formula">C = \min \left( 1 , \frac{4 \pi A}{P^{2}} \right)</code></p>
+<p>C = <code style="color:#22d3bf">circularity</code> · A = <code style="color:#22d3bf">return[&#x27;area&#x27;]</code> · P = <code style="color:#22d3bf">return[&#x27;perimeter&#x27;]</code></p>
+<p><code class="formula">D = 2 \sqrt{\frac{A}{\pi}}</code></p>
+<p>D = <code style="color:#22d3bf">equiv_diameter</code> · A = <code style="color:#22d3bf">return[&#x27;area&#x27;]</code></p>
+<p>教科書の形(この op の計算とは違う):</p>
+<p><code class="formula">C = \frac{4 \pi A}{P^{2}}</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideblob:blob_analysis">blob_analysis ファミリ ガイド</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>
@@ -44,6 +50,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">実行できる例(この op を実際に呼ぶ検証済みサンプル)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:click_select_region">click_select_region</a> — <code style="color:#22d3bf">py -3.11 examples/click_select_region.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:group_parts">group_parts</a> — <code style="color:#22d3bf">py -3.11 examples/group_parts.py</code></p>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:measured_formula_report">measured_formula_report</a> — <code style="color:#22d3bf">py -3.11 examples/measured_formula_report.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_am_thermal_to_ct">poc_am_thermal_to_ct</a> — <code style="color:#22d3bf">py -3.11 examples/poc_am_thermal_to_ct.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_bone_trabecular_thickness">poc_bone_trabecular_thickness</a> — <code style="color:#22d3bf">py -3.11 examples/poc_bone_trabecular_thickness.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_bump_coplanarity">poc_bump_coplanarity</a> — <code style="color:#22d3bf">py -3.11 examples/poc_bump_coplanarity.py</code></p>

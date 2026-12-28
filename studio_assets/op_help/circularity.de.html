@@ -14,6 +14,15 @@
 <p>Rundheitsmaß <code style="color:#22d3bf">min(1, Fläche / (π · max²))</code>, wobei <code style="color:#22d3bf">max</code> der <b>größte Abstand vom Schwerpunkt zu einem Konturpixel</b> ist. Für einen Kreis ist es 1 und kleiner für längliche Formen oder solche mit großen Ausbuchtungen oder Löchern. Bei mehreren Zusammenhangskomponenten wird nur die größte bewertet. <b>Dieselbe Formel wie</b> HALCONs <code style="color:#22d3bf">circularity</code> (Shape factor for the circularity (similarity to a circle) of a region.).</p>
 <p>★Bis 2026-09-26 lieferte es das isoperimetrische Verhältnis <code style="color:#22d3bf">4π·Fläche/Umfang²</code>, also <b>eine andere Größe</b>. Der Name ist von HALCON entlehnt, die Zahl aber war eine andere, sodass wer ein HALCON-Rezept übertrug, mit demselben Schwellwert andere Entscheidungen erhielt (0.826 gegenüber 0.670 bei einem Quadrat, <b>sogar die Reihenfolge ändert sich</b>). <code style="color:#22d3bf">docs/hardening/halcon-named-shape-factors.md</code>.</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> werden nicht verwendet.</p>
+<p><code class="formula">C = \min \left( 1 , \frac{A}{\pi d^{2}} \right)</code></p>
+<p>für das größte zusammenhängende Stück in v</p>
+<p>C = <code style="color:#22d3bf">return</code> · A = <code style="color:#22d3bf">area(v)</code> [px^2] · d = <code style="color:#22d3bf">farthest(v)</code> [px]</p>
+<p>Lehrbuchform (dieser Op rechnet anders):</p>
+<p><code class="formula">C = \frac{4 \pi A}{P^{2}}</code></p>
+<p>P = <code style="color:#22d3bf">perimeter(v)</code> [px]</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">area</code>: Pixelzahl des größten zusammenhängenden Stücks</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">farthest</code>: Abstand vom Schwerpunkt zum fernsten Randpixel</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">perimeter</code>: Länge seines Umrisses</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">Leitfaden zur Familie gallery2d_features</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
@@ -26,6 +35,7 @@
 circularity 0.50 0.50</pre><p><a style="color:#f5a524" href="sample:threshold%200.50%200.50%0Acircularity%200.50%200.50">▸ Diese Pipeline laden</a> &nbsp;·&nbsp; <a style="color:#f5a524" href="run:threshold%200.50%200.50%0Acircularity%200.50%200.50">Laden &amp; ausführen</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführbare Beispiele (verifizierte Samples, die diesen Operator wirklich aufrufen)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:gallery2d_features">gallery2d_features</a> — <code style="color:#22d3bf">py -3.11 examples/gallery2d_features.py</code></p>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:measured_formula_report">measured_formula_report</a> — <code style="color:#22d3bf">py -3.11 examples/measured_formula_report.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_cell_counting">poc_cell_counting</a> — <code style="color:#22d3bf">py -3.11 examples/poc_cell_counting.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_particle_sizing">poc_particle_sizing</a> — <code style="color:#22d3bf">py -3.11 examples/poc_particle_sizing.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_rotation_invariance_audit">poc_rotation_invariance_audit</a> — <code style="color:#22d3bf">py -3.11 examples/poc_rotation_invariance_audit.py</code></p>

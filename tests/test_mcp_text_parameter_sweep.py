@@ -19,6 +19,7 @@ _ROOT = Path(__file__).resolve().parents[1]
 
 # 後段の数値検査で文字列を拒否 / These guards route text to rejection in a subsequent numeric check.
 _INDIRECT_REJECTIONS = {
+    ("arm_scene_write", "leave_out"),  # 組 (部品, 物) の並び。文字列 1 つは断るだけ / Pairs of names; one text is only refused.
     ("energy_radii", "fractions"),
     ("flat_field_correct", "dark"),
     ("itof_unwrap_error_rate", "phase_sigma_rad"),

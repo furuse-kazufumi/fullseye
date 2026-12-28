@@ -7,6 +7,14 @@
 <p>Scherrer समीकरण से crystallite size [Å] (<code style="color:#22d3bf">L = K λ / (β cos θ)</code>)।</p>
 <p><code style="color:#22d3bf">fwhm</code> और <code style="color:#22d3bf">instrumental_fwhm</code> 2θ में अर्ध-अधिकतम पर पूर्ण चौड़ाई [deg] हैं, <code style="color:#22d3bf">two_theta</code> [deg], <code style="color:#22d3bf">wavelength</code> [Å]। नमूने के कारण चौड़ाव β <code style="color:#22d3bf">combine=&quot;gauss&quot;</code> में <code style="color:#22d3bf">sqrt(fwhm² − inst²)</code> और <code style="color:#22d3bf">&quot;lorentz&quot;</code> में <code style="color:#22d3bf">fwhm − inst</code> है। array देने पर array लौटाता है। Scherrer सूत्र <b>आयतन-भारित स्तंभ लंबाई</b> का एक अनुमान है, और विकृति (strain) के चौड़ाव (tan θ के अनुपाती) में भेद नहीं करता —— जब विकृति संदिग्ध हो, तो Williamson–Hall की तरह कई शिखरों में tan θ पर निर्भरता देखें।</p>
 <p>Raises ValueError: <code style="color:#22d3bf">fwhm &lt;= instrumental_fwhm</code> (उपकरण से पतला शिखर = आकार निर्धारित नहीं होता), अधनात्मक मान, वर्तनी की गलती।</p>
+<p><code class="formula">L = \frac{K \lambda}{\sqrt{\beta^{2} - \beta_{0}^{2}} \cos \theta}</code></p>
+<p>यह सूत्र केवल तब लागू है जब <code style="color:#22d3bf">combine == &#x27;gauss&#x27;</code></p>
+<p>L = <code style="color:#22d3bf">return</code> [Å] · K = <code style="color:#22d3bf">K</code> · λ = <code style="color:#22d3bf">wavelength</code> [Å] · β = <code style="color:#22d3bf">fwhm</code> [deg] · β_0 = <code style="color:#22d3bf">instrumental_fwhm</code> [deg] · θ = <code style="color:#22d3bf">two_theta / 2</code> [deg]</p>
+<p><code class="formula">L = \frac{K \lambda}{( \beta - \beta_{0} ) \cos \theta}</code></p>
+<p>यह सूत्र केवल तब लागू है जब <code style="color:#22d3bf">combine == &#x27;lorentz&#x27;</code></p>
+<p>L = <code style="color:#22d3bf">return</code> [Å] · K = <code style="color:#22d3bf">K</code> · λ = <code style="color:#22d3bf">wavelength</code> [Å] · β = <code style="color:#22d3bf">fwhm</code> [deg] · β_0 = <code style="color:#22d3bf">instrumental_fwhm</code> [deg] · θ = <code style="color:#22d3bf">two_theta / 2</code> [deg]</p>
+<p>पाठ्यपुस्तक का रूप (यह op अलग गणना करता है):</p>
+<p><code class="formula">L = \frac{K \lambda}{\beta \cos \theta}</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>
 <p style="margin:2px 0 2px 12px">• Sample data catalog (DL URL / license) — 2-D के लिए skimage.data (BSD/public) + synthetic, 3-D के लिए real data sources (Stanford/PDS आदि) के DL URL।</p>
 <p style="margin:2px 0 2px 12px">• Operators का स्रोत और संदर्भ — इस op family के मूल research/methods के स्रोत।</p>

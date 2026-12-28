@@ -274,6 +274,10 @@ def aug_vignette(v, a, b):
     full vignetting. Centre stays brightest; strictly darkening, never amplifying."""
     x = _img(v)
     a, b = _k(a), _k(b)
+    import native_kernels
+    done = native_kernels.try_picture("aug_vignette", x, (a, b), bits=False)
+    if done is not None:
+        return done
     H, W = x.shape[:2]
     cy, cx = (H - 1) / 2.0, (W - 1) / 2.0
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float64)
@@ -313,6 +317,10 @@ def aug_rolling_shutter(v, a, b):
     otherwise left). Resampled bilinearly with reflecting borders."""
     x = _img(v)
     a, b = _k(a), _k(b)
+    import native_kernels
+    done = native_kernels.try_picture("aug_rolling_shutter", x, (a, b), bits=False)
+    if done is not None:
+        return done
     H, W = x.shape[:2]
     if H < 2 or W < 2 or a <= 1e-9:
         return x
@@ -386,6 +394,10 @@ def aug_barrel(v, a, b):
     (``mode="reflect"``), so no pixel is left undefined. Output keeps HxW."""
     x = _img(v)
     a, b = _k(a), _k(b)
+    import native_kernels
+    done = native_kernels.try_picture("aug_barrel", x, (a, b), bits=False)
+    if done is not None:
+        return done
     H, W = x.shape[:2]
     if H < 2 or W < 2 or a <= 1e-9:
         return x

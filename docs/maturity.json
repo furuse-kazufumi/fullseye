@@ -2861,10 +2861,10 @@
   }
  ],
  "example_execution": {
-  "examples2d_total": 513,
-  "run_by_the_poc_gate": 318,
-  "run_by_the_example_gate": 195,
-  "scripts_on_disk": 522,
+  "examples2d_total": 525,
+  "run_by_the_poc_gate": 319,
+  "run_by_the_example_gate": 206,
+  "scripts_on_disk": 534,
   "excluded_from_the_registry": 9,
   "excluded_but_run_by_a_named_test": {
    "lensfile_tolerance_worst_mtf": [

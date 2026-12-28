@@ -1,0 +1,69 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">bos_measure — OPTICS <code style="color:#22d3bf">schlieren</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>資料種類</b>:<code style="color:#22d3bf">image2d × image2d × scalar × scalar × scalar × scalar</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>呼叫</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.bos_measure(reference, distorted, object_pixel_size_m, depth_m, background_distance_m, background_pixel_size_m, gladstone_dale_m3_kg=0.000226, method=&#x27;lk&#x27;, window=15)</code>(要直接呼叫實作,<code style="color:#22d3bf">import bos; bos.bos_measure(reference, distorted, object_pixel_size_m, depth_m, background_distance_m, background_pixel_size_m, gladstone_dale_m3_kg=0.000226, method=&#x27;lk&#x27;, window=15)</code>;從台帳取用則 <code style="color:#22d3bf">opsoptics.get(&quot;bos_measure&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>:無(僅 CPU 參考實作)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">用法</h3>
+<p>由背景的原始影像和變形影像求其間空氣的密度變化(BOS 量測)。</p>
+<p>&gt; 以下的詳細說明為原文 —— 摘要與標題已翻譯。</p>
+<p>Density change of the layer from the reference and the distorted image of the background -&gt; dict.</p>
+<p>The shift of the pattern is measured with <code style="color:#22d3bf">method</code>: <code style="color:#22d3bf">&quot;lk&quot;</code> (<code style="color:#22d3bf">flow.optical_flow_lk</code>, <code style="color:#22d3bf">window</code> its</p>
+<p>window, default), <code style="color:#22d3bf">&quot;hs&quot;</code> (<code style="color:#22d3bf">flow.optical_flow_hs</code>) or <code style="color:#22d3bf">&quot;piv&quot;</code> (<code style="color:#22d3bf">pivops.piv_cross_correlate</code>, <code style="color:#22d3bf">window</code></p>
+<p>its window, rounded up to an even size of at least 8; the result is on the grid of the window centres). The other</p>
+<p>arguments are those of <code style="color:#22d3bf">bos_synth</code>.</p>
+<p>Returns <code style="color:#22d3bf">shift_rc_px</code> and <code style="color:#22d3bf">deflection_rad</code> (2, h, w), <code style="color:#22d3bf">density_change_kg_m3</code> (h, w; the density minus its mean</p>
+<p>on the edge of the field, which is taken as the surrounding air; a BOS image fixes the density only up to a</p>
+<p>constant), <code style="color:#22d3bf">rows_px</code> / <code style="color:#22d3bf">cols_px</code> (the centres of the measured grid), <code style="color:#22d3bf">method</code> and <code style="color:#22d3bf">shift_response</code> (the measured shift is given to the reference and measured</p>
+<p>again: the part of it that is read back, near 1 for a good pattern), <code style="color:#22d3bf">unseen_share</code> and <code style="color:#22d3bf">unseen_direction_deg</code>.</p>
+<p>A pattern of lines shows a shift across them only (the aperture problem). <code style="color:#22d3bf">unseen_share</code> is the part of the picture</p>
+<p>where the shift along the pattern cannot be seen (0 when it is 5 % or less) and <code style="color:#22d3bf">unseen_direction_deg</code> the direction</p>
+<p>of the lines there, 0 to 180 counterclockwise from the +column axis (None when there are none or they run in several</p>
+<p>directions). There <code style="color:#22d3bf">shift_rc_px</code> and <code style="color:#22d3bf">deflection_rad</code> hold only the part across the lines, and the density is</p>
+<p>worked out from that part and from still air all round the edge, with a warning. Of 200 compact dips in front of stripes of</p>
+<p>any direction <code style="color:#22d3bf">&quot;lk&quot;</code> read 194 within 25 % without noise and 196 with noise of 2 % of the contrast, but only 54 with</p>
+<p>10 %; <code style="color:#22d3bf">&quot;hs&quot;</code> reads them about 15 % too small, and <code style="color:#22d3bf">&quot;piv&quot;</code> is not for stripes. Crossed lines, or lines</p>
+<p>with a faint texture, are left to <code style="color:#22d3bf">&quot;lk&quot;</code>: with <code style="color:#22d3bf">&quot;hs&quot;</code> and <code style="color:#22d3bf">&quot;piv&quot;</code> 6 of 240 dips were off by more than 25 % with no</p>
+<p>warning. A background of dots needs none of this.</p>
+<p>The integration assumes the</p>
+<p>field reaches the surrounding air at the edge; a flow that leaves the field makes the edge values wrong.</p>
+<p>Warns when a patch of the reference has no pattern (the shift there is taken as 0) and when <code style="color:#22d3bf">shift_response</code> is below 0.88 or</p>
+<p>above 1.2: a pattern of 1 to 2 px reads a third too small with <code style="color:#22d3bf">&quot;lk&quot;</code>; when one direction of the pattern is read</p>
+<p>back worse than 0.75 or 1.35 of itself; and when <code style="color:#22d3bf">unseen_share</code> is not 0.</p>
+<p>Raises ValueError for images of different shape, values that are not finite, lengths not above 0 or an unknown</p>
+<p>method.</p>
+<p>Example::</p>
+<p>import numpy as np</p>
+<p>import bos</p>
+<p>import pivops</p>
+<p>r, c = np.mgrid[0:96, 0:96] - 48.0</p>
+<p>T = 293.15 + 30.0 * np.exp(-(r ** 2 + c ** 2) / (2 * 14.0 ** 2))       # a warm spot, 30 K above the room</p>
+<p>rho = bos.bos_density_from_temperature(T)</p>
+<p>pattern = pivops.piv_synth_particles((96, 96), density=0.08, diameter_px=2.5, seed=0)[0]</p>
+<p>s = bos.bos_synth(pattern, rho, 7e-4, 0.05, 2.0, 7e-4)</p>
+<p>m = bos.bos_measure(pattern, s[&quot;image&quot;], 7e-4, 0.05, 2.0, 7e-4)</p>
+<p>dip = rho.min() - rho[0].mean()</p>
+<p>assert abs(m[&quot;density_change_kg_m3&quot;].min() / dip - 1.0) &lt; 0.1</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">該族通用的輸入契約(fail-closed)</h3>
+<p>optics 的每個運算子都先檢驗輸入再計算(不讓任何東西無聲通過):</p>
+<p style="margin:2px 0 2px 12px">• <b>單位寫進參數名</b> —— <code style="color:#22d3bf">_mm</code> / <code style="color:#22d3bf">_um</code> / <code style="color:#22d3bf">_deg</code> / <code style="color:#22d3bf">_mrad</code>。把 mm 和 µm 弄混不會當掉,而是給出「看似合理卻是錯的答案」,所以用命名來防。這裡絕不從數值大小去猜單位。</p>
+<p style="margin:2px 0 2px 12px">• <b>字串一律 <code style="color:#22d3bf">ValueError</code></b> —— <code style="color:#22d3bf">float(&#x27;50&#x27;)</code> 會成功,於是未解析的設定值會被當成長度混進來(實測:<code style="color:#22d3bf">thin_lens(&#x27;50&#x27;, &#x27;200&#x27;)</code> 曾回傳看似合理的 66.667 mm)。bool 也按 <code style="color:#22d3bf">True == 1</code> 的隱式提升拒絕。</p>
+<p style="margin:2px 0 2px 12px">• <b>complex / masked array 一律 <code style="color:#22d3bf">ValueError</code></b>(僅接受實數槽位;拒絕無聲丟棄虛部或剝掉遮罩)。<b>所有輸入中的 NaN/Inf 一律 <code style="color:#22d3bf">ValueError</code></b>。但已宣告的缺測除外:<code style="color:#22d3bf">bottle_fit_from_pattern</code> 的 <code style="color:#22d3bf">u_map</code> 以 NaN 接收未能測得的像素(∞ 仍被拒絕)。</p>
+<p style="margin:2px 0 2px 12px">• <b>逐項點名拒絕除零及其近親</b>:焦距 0、曲率半徑 0、折射率 &lt;= 0、全不透明光闌(全為 0,正規化變成 0/0)、總和 &lt;= 0 的 PSF、S0 = 0 的 Stokes 向量、物體位於前焦點(像在無窮遠)。</p>
+<p style="margin:2px 0 2px 12px">• <b>只有兩個運算子會回傳非有限值,而且都寫進了契約</b>:<code style="color:#22d3bf">depth_of_field</code> 在超焦距以外回傳 <code style="color:#22d3bf">far_mm = inf</code>(這正是超焦距的定義),<code style="color:#22d3bf">gaussian_beam</code> 在束腰處回傳 <code style="color:#22d3bf">wavefront_radius_mm = inf</code>(平面波前的曲率半徑)。兩者都同時回傳一個有限的夥伴(<code style="color:#22d3bf">far_is_infinite</code> / <code style="color:#22d3bf">curvature_per_mm</code>)。<b>除此之外的無聲 NaN/Inf 都在內部檢出並 <code style="color:#22d3bf">ValueError</code></b> ——「float64 溢位了」和「答案是無窮大」是兩種不同的主張,不能拿後者的臉去交付前者。但已宣告的缺測除外:<code style="color:#22d3bf">bottle_background_map</code> 對光線不可用的像素(全反射等)在 <code style="color:#22d3bf">u_mm</code> 中回傳 NaN,並同時回傳 <code style="color:#22d3bf">valid</code> 遮罩和數量。</p>
+<p style="margin:2px 0 2px 12px">• <b>尺寸上限</b>:生成網格受 <code style="color:#22d3bf">optics.MAX_GRID</code>(4096)限制,傳入的場/PSF/光闌受 <code style="color:#22d3bf">optics.MAX_FIELD_ELEMENTS</code>(2^24),ABCD 元件序列受 <code style="color:#22d3bf">optics.MAX_SYSTEM_ELEMENTS</code>(1024),Zernike 受 <code style="color:#22d3bf">MAX_ZERNIKE_TERMS</code>(512)/ <code style="color:#22d3bf">MAX_ZERNIKE_ORDER</code>(40)/ <code style="color:#22d3bf">MAX_ZERNIKE_BASIS</code>(2^25)。以 fail-closed 堵住「小參數引發巨大內部配置」的路徑(實測:n_max=40 × 4096² 需要 108 GB)。</p>
+<p style="margin:2px 0 2px 12px">• <b>物理上不可能的狀態同樣拒絕</b>:偏振度 &gt; 1 的 Stokes 向量、負穿透率、負強度、n-|m| 為奇數等非法 Zernike 指標。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideoptics:optics_imaging">optics_imaging 族使用指南</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>
+<p style="margin:2px 0 2px 12px">• 範例資料目錄(下載 URL / 授權) —— 2-D 用 skimage.data(BSD/公有領域)加合成圖,3-D 給出真實資料源(Stanford/PDS 等)的下載 URL。</p>
+<p style="margin:2px 0 2px 12px">• 運算子來歷與參考文獻 —— 該運算子族所依據的研究/方法出處。</p>
+<p style="margin:2px 0 2px 12px">• 演算法的正典(作者、年份)與用途見上面的<b>族使用指南</b>。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">可執行的範例(實際呼叫該運算子並已驗證的樣例)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:air_density_and_vessels">air_density_and_vessels</a> — <code style="color:#22d3bf">py -3.11 examples/air_density_and_vessels.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">型別可銜接的下一個運算子(可接受 <code style="color:#22d3bf">table</code> 作為輸入)</h3>
+<p><a style="color:#22d3bf" href="opoptics:abcd_matrix">abcd_matrix</a> · <a style="color:#22d3bf" href="opoptics:wavefront_stats">wavefront_stats</a> · <a style="color:#22d3bf" href="opoptics:sfr_from_edge">sfr_from_edge</a> · <a style="color:#22d3bf" href="opoptics:grow_surface">grow_surface</a> · <a style="color:#22d3bf" href="opoptics:surface_image">surface_image</a> · <a style="color:#22d3bf" href="opoptics:paraxial_trace">paraxial_trace</a> · <a style="color:#22d3bf" href="opoptics:seidel_coefficients">seidel_coefficients</a> · <a style="color:#22d3bf" href="opoptics:spot_stats">spot_stats</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同類別(<code style="color:#22d3bf">schlieren</code>)</h3>
+<p><a style="color:#22d3bf" href="opoptics:bos_synth">bos_synth</a> · <a style="color:#22d3bf" href="opoptics:bos_density_from_temperature">bos_density_from_temperature</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: bos.py — OPTICS 運算子登記表。本條目由 <code style="color:#22d3bf">tools/opdocs.py md</code> 自動產生(請勿手動編輯)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

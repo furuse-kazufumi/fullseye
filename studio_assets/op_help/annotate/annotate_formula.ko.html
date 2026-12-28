@@ -1,0 +1,52 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">annotate_formula — ANNOTATE <code style="color:#22d3bf">formula</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>데이터 종류</b>: <code style="color:#22d3bf">image2d × text</code> → <code style="color:#22d3bf">image2d</code></p>
+<p style="margin:2px 0 2px 12px">• <b>호출</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.annotate_formula(img, latex, xy, anchor=&#x27;lt&#x27;, font_size=20, color=&#x27;neutral&#x27;, text_color=None, box_color=None, box_alpha=0.72, pad=6, border=0, border_color=None, outline=0, outline_color=None, font_path=None, scheme=&#x27;okabe_ito&#x27;, min_contrast=None, style=None)</code>(구현을 직접 호출하려면 <code style="color:#22d3bf">import formula; formula.annotate_formula(img, latex, xy, anchor=&#x27;lt&#x27;, font_size=20, color=&#x27;neutral&#x27;, text_color=None, box_color=None, box_alpha=0.72, pad=6, border=0, border_color=None, outline=0, outline_color=None, font_path=None, scheme=&#x27;okabe_ito&#x27;, min_contrast=None, style=None)</code>, 원장에서 가져오려면 <code style="color:#22d3bf">opsannotate.get(&quot;annotate_formula&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: 없음(CPU 참조 구현만)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
+<p>그림 위에 수식을 놓는다. 인수 순서는 <code style="color:#22d3bf">annotate.annotate_table</code> 과 같다(글자 대신 LaTeX).</p>
+<p>&gt; 아래 상세 설명은 원문입니다 —— 요약과 제목은 번역되어 있습니다.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>img : (H, W) or (H, W, C)</p>
+<p>画像。写しに描いて返す。</p>
+<p>latex : str</p>
+<p>式(モジュールの説明の一覧)。値を入れた式は <code style="color:#22d3bf">formula_values</code> の <code style="color:#22d3bf">latex</code> をそのまま渡せる。</p>
+<p>xy : (x, y)</p>
+<p>置く場所(画素)。<code style="color:#22d3bf">anchor</code> の 2 字が、矩形のどこをそこへ合わせるかを決める(<code style="color:#22d3bf">lt</code> = 左上、<code style="color:#22d3bf">cm</code> = 真ん中、<code style="color:#22d3bf">rb</code> = 右下)。</p>
+<p>font_size : float</p>
+<p>字の大きさ(em、画素)。</p>
+<p>color : str or sequence</p>
+<p>板と枠の色の役割名。</p>
+<p>text_color, box_color, border_color, outline_color</p>
+<p>字・板・枠・縁取りの色。None なら、字は板の上で読める方の明暗、縁取りは字と反対の明暗を選ぶ。</p>
+<p>box_alpha : float</p>
+<p>板の濃さ。0 で板なし。</p>
+<p>outline : float</p>
+<p>字の縁取りの太さ(画素、0 から 20)。板なしで写真の上に置く時に使う。</p>
+<p>min_contrast : float or None</p>
+<p>字と地の明るさの比の下限。None なら <code style="color:#22d3bf">annotate</code> の既定。割ると例外(読めない式を黙って置かない)。</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Raises</h4>
+<p>ValueError</p>
+<p>画像からはみ出す時、読めない明るさの時。</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Examples</h4>
+<p>&gt;&gt;&gt; import numpy as np, formula</p>
+<p>&gt;&gt;&gt; out = formula.annotate_formula(np.zeros((80, 200)), r&quot;C = \frac{4\pi A}{P^2}&quot;, (10, 10))</p>
+<p>&gt;&gt;&gt; out.shape, bool(out.max() &gt; 0.9)</p>
+<p>((80, 200), True)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideannotate:figure_annotation">figure_annotation 패밀리 가이드</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">배경 지식 가이드(이 연산자 앞에 있는 물리·규약)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideannotate:dataset_conventions">dataset_conventions</a> — 학습 데이터셋 규약 지식 — COCO / YOLO / VOC와 외관 검사의 함정</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>
+<p style="margin:2px 0 2px 12px">• 샘플 데이터 카탈로그(DL URL / 라이선스) —— 2-D 는 skimage.data(BSD/public)+ 합성, 3-D 는 실데이터 소스(Stanford/PDS 등)의 DL URL.</p>
+<p style="margin:2px 0 2px 12px">• 연산자의 내력·참고문헌 —— 이 연산자 족의 바탕이 된 연구/기법의 출처.</p>
+<p style="margin:2px 0 2px 12px">• 알고리즘의 정전(저자·연도)과 용도는 위의 <b>패밀리 사용 가이드</b>에 적혀 있습니다.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">실행 가능한 예제(이 연산자를 실제로 호출하는 검증된 샘플)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:measured_formula_report">measured_formula_report</a> — <code style="color:#22d3bf">py -3.11 examples/measured_formula_report.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">타입이 이어지는 다음 연산자(<code style="color:#22d3bf">image2d</code> 를 입력으로 받는 것)</h3>
+<p><a style="color:#22d3bf" href="opannotate:text_box">text_box</a> · <a style="color:#22d3bf" href="opannotate:arrow">arrow</a> · <a style="color:#22d3bf" href="opannotate:leader_line">leader_line</a> · <a style="color:#22d3bf" href="opannotate:label_points">label_points</a> · <a style="color:#22d3bf" href="opannotate:crosshair">crosshair</a> · <a style="color:#22d3bf" href="opannotate:legend_box">legend_box</a> · <a style="color:#22d3bf" href="opannotate:color_bar">color_bar</a> · <a style="color:#22d3bf" href="opannotate:scale_bar">scale_bar</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">같은 카테고리(<code style="color:#22d3bf">formula</code>)</h3>
+<p><a style="color:#22d3bf" href="opannotate:formula_image">formula_image</a> · <a style="color:#22d3bf" href="opannotate:formula_svg">formula_svg</a> · <a style="color:#22d3bf" href="opannotate:formula_mathml">formula_mathml</a> · <a style="color:#22d3bf" href="opannotate:op_formula">op_formula</a> · <a style="color:#22d3bf" href="opannotate:formula_values">formula_values</a> · <a style="color:#22d3bf" href="opannotate:annotate_formula_layout">annotate_formula_layout</a> · <a style="color:#22d3bf" href="opannotate:result_latex">result_latex</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: formula.py — ANNOTATE 연산자 레지스트리. 이 op 노트는 <code style="color:#22d3bf">tools/opdocs.py md</code> 가 자동 생성합니다(직접 편집하지 마세요).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

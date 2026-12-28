@@ -3,7 +3,7 @@ title: "Installation / Environment Setup — पूरी गाइड"
 description: "Fullseye के installation विकल्प, optional dependencies और verification steps।"
 lang: hi
 ---
-<!-- i18n-source-sha: 7c1c2e77f76b -->
+<!-- i18n-source-sha: 923780adbd28 -->
 # Installation / Environment Setup — पूरी गाइड
 
 <!-- i18n-switcher -->
@@ -60,6 +60,7 @@ py -3.11 -m pip install -e .            # standard: Python API + Studio + Pillow
 | `native` | — |
 | `opencv` | `opencv-python>=4.10.0.84` |
 | `skimage` | — |
+| `step` | `cascadio>=0.1.1` |
 | `pil` | — |
 | `yaml` | `PyYAML>=6.0` |
 | `wavelets` | `PyWavelets>=1.6` |

@@ -132,7 +132,12 @@ def skeletonize(image):
     **その副反復の開始時の画像**で 8 近傍の番号を作り、表 ``_ZHANG_LUT`` の値が 3、または副反復 1 で 1、副反復 2 で 2
     の画素を一斉に消す。消える画素が 1 つも無くなるまで繰り返す。
     """
-    sk = np.pad(np.asarray(image).astype(bool), 1).astype(np.uint8)
+    mask = np.asarray(image).astype(bool)
+    import native_kernels
+    done = native_kernels.try_picture("skeletonize", mask.astype(np.float64), ()) if mask.ndim == 2 else None
+    if done is not None:
+        return done > 0
+    sk = np.pad(mask, 1).astype(np.uint8)
     removed = True
     while removed:
         removed = False
@@ -494,6 +499,16 @@ def graycomatrix(image, distances, angles, levels=None, symmetric=False, normed=
         raise ValueError("The maximum grayscale value in the image should be smaller than the number of levels.")
     distances = np.ascontiguousarray(distances, dtype=np.float64)
     angles = np.ascontiguousarray(angles, dtype=np.float64)
+    import native_kernels
+    turns = [(math.sin(ang) * dist, math.cos(ang) * dist) for dist in distances for ang in angles]
+    done = None
+    if np.isfinite(turns).all():
+        offsets = np.rint(np.reshape(turns, (-1, 2)))
+        done = native_kernels.try_lists("co_occurrence", [image, offsets[:, 0], offsets[:, 1]],
+                                        (*image.shape, levels, bool(symmetric), bool(normed)),
+                                        (levels, levels, len(distances), len(angles)))
+    if done is not None:
+        return done if normed else done.astype(np.uint32)
     P = np.zeros((levels, levels, len(distances), len(angles)), dtype=np.uint32, order="C")
     rows, cols = image.shape
     img = image.astype(np.int64)

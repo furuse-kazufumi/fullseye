@@ -1,0 +1,28 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">tank_drain — DRIVE <code style="color:#22d3bf">liquid_vessel</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>데이터 종류</b>: <code style="color:#22d3bf">signal × scalar × scalar × any</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>호출</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.tank_drain(time_s, initial_height_m, orifice_area_m2, tank_area_m2, discharge_coefficient=0.61, g_m_s2=9.80665, n_steps=200)</code>(구현을 직접 호출하려면 <code style="color:#22d3bf">import liquidvessel; liquidvessel.tank_drain(time_s, initial_height_m, orifice_area_m2, tank_area_m2, discharge_coefficient=0.61, g_m_s2=9.80665, n_steps=200)</code>, 원장에서 가져오려면 <code style="color:#22d3bf">opsdrive.get(&quot;tank_drain&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: 없음(CPU 참조 구현만)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
+<p>바닥 구멍으로 빠지는 용기의 액면 높이와 유출량의 시간 변화(Torricelli 식).</p>
+<p>&gt; 아래 상세 설명은 원문입니다 —— 요약과 제목은 번역되어 있습니다.</p>
+<p>Level and outflow of a vessel draining through a hole in its bottom (Torricelli) -&gt; dict.</p>
+<p><code style="color:#22d3bf">time_s</code>: the times to report (s, &gt;= 0, any order). <code style="color:#22d3bf">initial_height_m</code>: the level above the hole at t = 0. <code style="color:#22d3bf">orifice_area_m2</code>: the hole. <code style="color:#22d3bf">tank_area_m2</code>: the cross-section, a number (a prism), a table <code style="color:#22d3bf">(heights_m, areas_m2)</code> read linearly (exact between its rows), or a function of the height that takes and returns arrays (a cone: <code style="color:#22d3bf">lambda h: np.pi * (r0 + h * np.tan(alpha)) ** 2</code>). <code style="color:#22d3bf">discharge_coefficient</code>: 0.61 is a sharp-edged hole. <code style="color:#22d3bf">n_steps</code>: the intervals in <code style="color:#22d3bf">sqrt(h)</code> to start from; more are added where a function bends or steps (its times are then good to about 1e-9).</p>
+<p>Returns <code style="color:#22d3bf">time_s</code>, <code style="color:#22d3bf">height_m</code> (0 after the vessel is empty), <code style="color:#22d3bf">outflow_m3_s</code>, <code style="color:#22d3bf">volume_out_m3</code> (let out since t = 0) and <code style="color:#22d3bf">drain_time_s</code>. Raises ValueError for an empty <code style="color:#22d3bf">time_s</code>, values that are not finite or not above 0, a hole larger than the cross-section at the bottom, a negative time, or a table that does not cover the liquid.</p>
+<p>Example::</p>
+<p>import liquidvessel</p>
+<p>r = liquidvessel.tank_drain([0.0, 10.0, 60.0], 0.3, 1e-4, 0.01)   # 30 cm of water, 1 cm2 hole, 100 cm2 tank</p>
+<p>assert abs(r[&quot;height_m&quot;][0] - 0.3) &lt; 1e-12 and r[&quot;height_m&quot;][2] == 0.0 and 40.0 &lt; r[&quot;drain_time_s&quot;] &lt; 41.0</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>
+<p style="margin:2px 0 2px 12px">• 샘플 데이터 카탈로그(DL URL / 라이선스) —— 2-D 는 skimage.data(BSD/public)+ 합성, 3-D 는 실데이터 소스(Stanford/PDS 등)의 DL URL.</p>
+<p style="margin:2px 0 2px 12px">• 연산자의 내력·참고문헌 —— 이 연산자 족의 바탕이 된 연구/기법의 출처.</p>
+<p style="margin:2px 0 2px 12px">• 알고리즘의 정전(저자·연도)과 용도는 위의 <b>패밀리 사용 가이드</b>에 적혀 있습니다.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">실행 가능한 예제(이 연산자를 실제로 호출하는 검증된 샘플)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:air_density_and_vessels">air_density_and_vessels</a> — <code style="color:#22d3bf">py -3.11 examples/air_density_and_vessels.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">타입이 이어지는 다음 연산자(<code style="color:#22d3bf">table</code> 를 입력으로 받는 것)</h3>
+<p><a style="color:#22d3bf" href="opdrive:course_layout">course_layout</a> · <a style="color:#22d3bf" href="opdrive:course_occupancy">course_occupancy</a> · <a style="color:#22d3bf" href="opdrive:course_contains">course_contains</a> · <a style="color:#22d3bf" href="opdrive:world_build">world_build</a> · <a style="color:#22d3bf" href="opdrive:world_camera">world_camera</a> · <a style="color:#22d3bf" href="opdrive:world_move">world_move</a> · <a style="color:#22d3bf" href="opdrive:lidar_scan">lidar_scan</a> · <a style="color:#22d3bf" href="opdrive:rss_longitudinal_same">rss_longitudinal_same</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">같은 카테고리(<code style="color:#22d3bf">liquid_vessel</code>)</h3>
+<p><a style="color:#22d3bf" href="opdrive:pour_from_tilt">pour_from_tilt</a> · <a style="color:#22d3bf" href="opdrive:slosh_modes">slosh_modes</a> · <a style="color:#22d3bf" href="opdrive:slosh_period_fit">slosh_period_fit</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: liquidvessel.py — DRIVE 연산자 레지스트리. 이 op 노트는 <code style="color:#22d3bf">tools/opdocs.py md</code> 가 자동 생성합니다(직접 편집하지 마세요).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

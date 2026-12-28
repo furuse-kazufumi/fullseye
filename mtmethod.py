@@ -213,7 +213,7 @@ def _middle_angle(v: np.ndarray, period: float) -> tuple:
 # --------------------------------------------------------------------------------------------------------------------- #
 # The unit space                                                                                                        #
 # --------------------------------------------------------------------------------------------------------------------- #
-def _wide(v: np.ndarray, whole: bool) -> tuple:
+def _wide(v: np.ndarray, whole: bool, spreads: float = 6.0, beyond: float = 1.5) -> tuple:
     """How far a value may lie before it is unlike anything the good parts showed: 6 standard deviations, or half as far again as the farthest one.
 
     One value in all of them: half a step for items that go in steps of 1, otherwise nothing but the value itself.
@@ -223,7 +223,7 @@ def _wide(v: np.ndarray, whole: bool) -> tuple:
         step = 0.5 if whole and mid == round(mid) else max(abs(mid) * 1e-6, 1e-9)
         return low - step, high + step
     sd = float(v.std(ddof=1))
-    return mid - max(6 * sd, 1.5 * (mid - low)), mid + max(6 * sd, 1.5 * (high - mid))
+    return mid - max(spreads * sd, beyond * (mid - low)), mid + max(spreads * sd, beyond * (high - mid))
 
 
 def _strange(table: "_Table", watch: Mapping) -> tuple:
@@ -996,12 +996,18 @@ def _positive(v, name, op, high=math.inf):
     return float(v)
 
 
-def _least_loss(good: np.ndarray, bad: np.ndarray, cost: float) -> tuple:
-    """Limit with the least (dropped good + cost x missed bad): keep what lies below. Of equal ones the widest gap (in the logarithm)."""
+def _least_loss(good: np.ndarray, bad: np.ndarray, cost: float, positive: bool = True) -> tuple:
+    """Limit with the least (dropped good + cost x missed bad): keep what lies below. Of equal ones the widest gap: in the logarithm for
+    distances, as it is for scores of either sign (*positive* False)."""
     v = np.unique(np.concatenate([good, bad]))
     drop = len(good) - np.searchsorted(np.sort(good), v, "right")          # limit just above v[i]
     miss = np.searchsorted(np.sort(bad), v, "right")
     loss = np.concatenate([[len(good)], drop + cost * miss])
+    if not positive:
+        ends = np.concatenate([[v[0] - 1.0], v, [v[-1] + 1.0]])
+        best = np.flatnonzero(loss <= loss.min() + 1e-9)
+        k = int(best[np.diff(ends)[best].argmax()])
+        return (float(ends[k]) + float(ends[k + 1])) / 2, float(loss[k])
     ends = np.concatenate([[v[0] / 2], v, [v[-1] * 2 or 1.0]])
     wide = np.log(np.maximum(ends[1:], 1e-300)) - np.log(np.maximum(ends[:-1], 1e-300))
     best = np.flatnonzero(loss <= loss.min() + 1e-9)

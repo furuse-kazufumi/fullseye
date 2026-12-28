@@ -1,4 +1,4 @@
-# DRIVE operator help — 765 ops in 58 categories
+# DRIVE operator help — 786 ops in 61 categories
 
 自動生成(`tools/opdocs.py toc`)。フォルダ階層 `docs/ops/drive/<category>/<op>.md` を走査。
 
@@ -8,9 +8,9 @@
 
 [adg_build](agv/adg_build.md) · [adg_execute](agv/adg_execute.md) · [grid_distances](agv/grid_distances.md) · [mapf_cbs](agv/mapf_cbs.md) · [mapf_ecbs](agv/mapf_ecbs.md) · [mapf_joint_astar](agv/mapf_joint_astar.md) · [mapf_prioritized](agv/mapf_prioritized.md) · [naive_execute](agv/naive_execute.md) · [plan_conflicts](agv/plan_conflicts.md) · [plan_cost](agv/plan_cost.md) · [vda5050_check](agv/vda5050_check.md) · [vda5050_order](agv/vda5050_order.md) · [warehouse_grid](agv/warehouse_grid.md)
 
-### armkin (15)
+### armkin (27)
 
-[arm_clearance](armkin/arm_clearance.md) · [arm_fk](armkin/arm_fk.md) · [arm_from_dh](armkin/arm_from_dh.md) · [arm_from_urdf](armkin/arm_from_urdf.md) · [arm_ik](armkin/arm_ik.md) · [arm_ik_numeric](armkin/arm_ik_numeric.md) · [arm_ik_pen](armkin/arm_ik_pen.md) · [arm_jacobian](armkin/arm_jacobian.md) · [arm_manipulability](armkin/arm_manipulability.md) · [arm_path](armkin/arm_path.md) · [arm_path_error](armkin/arm_path_error.md) · [arm_preset](armkin/arm_preset.md) · [arm_with_tool](armkin/arm_with_tool.md) · [arm_writing_path](armkin/arm_writing_path.md) · [text_strokes](armkin/text_strokes.md)
+[arm_attach](armkin/arm_attach.md) · [arm_clearance](armkin/arm_clearance.md) · [arm_fk](armkin/arm_fk.md) · [arm_free_path](armkin/arm_free_path.md) · [arm_from_dh](armkin/arm_from_dh.md) · [arm_from_urdf](armkin/arm_from_urdf.md) · [arm_grasp](armkin/arm_grasp.md) · [arm_gripper_clearance](armkin/arm_gripper_clearance.md) · [arm_ik](armkin/arm_ik.md) · [arm_ik_numeric](armkin/arm_ik_numeric.md) · [arm_ik_pen](armkin/arm_ik_pen.md) · [arm_jacobian](armkin/arm_jacobian.md) · [arm_manipulability](armkin/arm_manipulability.md) · [arm_motion_clearance](armkin/arm_motion_clearance.md) · [arm_path](armkin/arm_path.md) · [arm_path_error](armkin/arm_path_error.md) · [arm_preset](armkin/arm_preset.md) · [arm_reach](armkin/arm_reach.md) · [arm_release](armkin/arm_release.md) · [arm_scene_read](armkin/arm_scene_read.md) · [arm_scene_write](armkin/arm_scene_write.md) · [arm_srdf_read](armkin/arm_srdf_read.md) · [arm_urdf_write](armkin/arm_urdf_write.md) · [arm_with_rods](armkin/arm_with_rods.md) · [arm_with_tool](armkin/arm_with_tool.md) · [arm_writing_path](armkin/arm_writing_path.md) · [text_strokes](armkin/text_strokes.md)
 
 ### ball (33)
 
@@ -112,6 +112,10 @@
 
 [lidar_scan](lidar/lidar_scan.md) · [lidar_spec](lidar/lidar_spec.md) · [ray_box_ranges](lidar/ray_box_ranges.md) · [ray_plane_range](lidar/ray_plane_range.md)
 
+### liquid_vessel (4)
+
+[pour_from_tilt](liquid_vessel/pour_from_tilt.md) · [slosh_modes](liquid_vessel/slosh_modes.md) · [slosh_period_fit](liquid_vessel/slosh_period_fit.md) · [tank_drain](liquid_vessel/tank_drain.md)
+
 ### locomotion (12)
 
 [capture_margin](locomotion/capture_margin.md) · [com_from_silhouette](locomotion/com_from_silhouette.md) · [com_support_margin](locomotion/com_support_margin.md) · [contact_points](locomotion/contact_points.md) · [foot_slip_metrics](locomotion/foot_slip_metrics.md) · [footstep_plan](locomotion/footstep_plan.md) · [gait_phase](locomotion/gait_phase.md) · [gait_step_events](locomotion/gait_step_events.md) · [lipm_capture_point](locomotion/lipm_capture_point.md) · [static_contact_force_lp](locomotion/static_contact_force_lp.md) · [support_line_margin](locomotion/support_line_margin.md) · [support_polygon](locomotion/support_polygon.md)
@@ -187,6 +191,14 @@
 ### scoop (15)
 
 [pour_scene_mjcf](scoop/pour_scene_mjcf.md) · [revolution_volume_side](scoop/revolution_volume_side.md) · [scoop_count](scoop/scoop_count.md) · [scoop_image_limit](scoop/scoop_image_limit.md) · [scoop_scene_mjcf](scoop/scoop_scene_mjcf.md) · [scoop_synth_side](scoop/scoop_synth_side.md) · [scoop_volume_read](scoop/scoop_volume_read.md) · [spoon_bowl_volume](scoop/spoon_bowl_volume.md) · [stream_areal_density](scoop/stream_areal_density.md) · [stream_flux_read](scoop/stream_flux_read.md) · [stream_synth](scoop/stream_synth.md) · [tilt_pour_rate](scoop/tilt_pour_rate.md) · [tilt_wedge_retained](scoop/tilt_wedge_retained.md) · [tilted_surface_read](scoop/tilted_surface_read.md) · [two_view_volume](scoop/two_view_volume.md)
+
+### shallow_water (2)
+
+[shallow_water_2d](shallow_water/shallow_water_2d.md) · [thacker_bowl](shallow_water/thacker_bowl.md)
+
+### smoke_transport (3)
+
+[gaussian_puff](smoke_transport/gaussian_puff.md) · [scalar_transport_2d](smoke_transport/scalar_transport_2d.md) · [scalar_transport_3d](smoke_transport/scalar_transport_3d.md)
 
 ### swarmflow (12)
 

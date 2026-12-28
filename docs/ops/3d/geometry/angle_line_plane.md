@@ -8,7 +8,7 @@ gpu: なし
 examples: [geometry_metrology]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # angle_line_plane — 3D `geometry` op
@@ -26,6 +26,11 @@ version: 1.3.7  # fullseye lib version this note was generated for
 は 0 が返る。
 用途: 穴軸と基準面の直角度、``intersect_line_plane`` の前の平行判定(0 に近いと交点が遠くへ
 飛ぶ)。
+
+$$\varphi = \arcsin \frac{\left| s \right|}{a b}$$
+
+φ = `return` [deg] · s = `dot(d, n)` · a = `norm(d)` · b = `norm(n)`
+
 
 ## 参考(サンプルデータ・文献)
 

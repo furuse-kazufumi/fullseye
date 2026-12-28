@@ -1383,6 +1383,11 @@ def _mt_table(rng):
     return dict(zip("abcd", x.T))
 
 
+def _b_object_judge(pool, rng):
+    model = __import__("partlearn").object_learn(_mt_table(rng), list(range(1, 31)), list(range(31, 41)), repeats=1)
+    return (model, _mt_table(rng)), {}
+
+
 def _b_mt_limit(pool, rng):
     good, bad = rng.chisquare(4, 40) / 4, rng.chisquare(4, 20) / 4 * 2.5
     return (good, bad), {}
@@ -4449,6 +4454,30 @@ def _b_arm(kind):
                 return [arm, w["points_m"], w["direction"]], {"rolls": 4}
             qs = AP.arm_path(arm, w["points_m"], w["direction"], rolls=4)["q_rad"]
             return ([arm, qs, w["points_m"]], {}) if kind == "error" else ([arm, qs], {"floor_z_m": 0.0})
+        if kind == "motion":
+            return [arm, np.stack([q, q + 0.1])], {"floor_z_m": 0.0, "mounted": ("base",)}
+        if kind in ("attach", "grasp", "release"):
+            import armcell as AC
+            if kind == "attach":
+                return [arm, "part", {"box": (0.05, 0.2, 0.05)}, np.eye(4)], {"slip_m": 0.002}
+            cell = {"part": {"box": (0.05, 0.2, 0.05), "pose": tip}}
+            return [arm, cell, "part", q] if kind == "grasp" else [AC.arm_grasp(arm, cell, "part", q)["arm"], {}, "part", q], {}
+        if kind in ("urdf_write", "srdf", "scene", "scene_read"):
+            import armmoveit as AM
+            if kind == "srdf":
+                return [AM.arm_urdf_write(arm)["srdf"]], {}
+            cell = {"part": {"box": (0.05, 0.2, 0.05), "pose": tip}}
+            return ([arm], {}) if kind == "urdf_write" else ([arm, cell, q], {}) if kind == "scene" else ([AM.arm_scene_write(arm, cell, q)["msg"]], {})
+        if kind == "fingers":
+            stages = [{"finger": ((x, 0, -0.08), (x, 0, 0), 0.01)} for x in (0.05, 0.02)]
+            return [arm, q, stages], {"floor_z_m": 0.0}
+        if kind == "free":
+            return [arm, q, q + 0.1], {"max_nodes": 200}
+        if kind == "rods":
+            return [arm, {"finger": ((0.04, 0, -0.08), (0.04, 0, 0), 0.01)}], {}
+        if kind == "reach":
+            many = AK.arm_fk(arm, q + rng.uniform(-0.3, 0.3, (5, 6)))["tip"]
+            return [arm, many, "margin_deg > 5 then top(smallest, 3)"], {"floor_z_m": 0.0, "mounted": ("base",)}
         return {"urdf": ([_ARM_URDF], {}), "text": (["Fe", 0.02], {}), "preset": ([], {}), "tool": ([AK.arm_preset("ur5e"), 0.12], {}),
                 "q": ([arm, q], {}), "pose": ([arm, tip], {}),
                 "pen": ([arm, tip[None, :3, 3], tip[:3, 2]], {})}[kind]
@@ -5159,6 +5188,44 @@ def _b_patch_features(pool, rng):
 
 def _b_patchdist_fit(pool, rng):
     return (_patch_stack(rng),), dict(_PATCH_KW)
+
+
+def _drift_streams(rng, n):
+    """A quiet line: the score far below the threshold 3.5, and the brightness of each picture."""
+    return {"score": rng.normal(0.0, 1.0, n), "brightness": 100.0 + rng.normal(0.0, 1.0, n)}
+
+
+def _b_drift_monitor(pool, rng):
+    import inspectdrift as _d
+    return (_d.drift_baseline(_drift_streams(rng, 200), 3.5), _drift_streams(rng, 120)), {}
+
+
+def _b_drift_audit_check(pool, rng):
+    args, _ = _b_drift_monitor(pool, rng)
+    return ([__import__("inspectdrift").drift_monitor(*args)["audit_line"]],), {}
+
+
+_LINE_KW = {"lengths_px": (8, 16), "background_px": 6.0, "n_directions": 12}
+
+
+def _line_pictures(rng, n):
+    return 100.0 + rng.normal(0.0, 2.0, (n, 64, 64))
+
+
+def _b_line_picture(pool, rng):
+    a = _line_pictures(rng, 1)[0]
+    a[30:32, 12:52] -= 30.0
+    return (a,), dict(_LINE_KW)
+
+
+def _grey_scene(rng):
+    """A picture of many colours whose mean is near grey, under a slightly warm light (sRGB values)."""
+    return np.clip(rng.uniform(0.2, 0.7, (24, 24, 3)) * np.array([1.0, 0.95, 0.85]), 0.0, 0.95)
+
+
+def _b_white_balance(pool, rng):
+    a = _grey_scene(rng)
+    return (a, __import__("colorconstancy").illuminant_estimate(a)), {}
 
 
 def _b_patchdist_score(pool, rng):
@@ -6932,6 +6999,103 @@ def _b_sw_dam(pool, rng):
     return (), {"n_particles": int(rng.integers(40, 80)), "t_end": float(rng.uniform(0.02, 0.06)), "n_out": 2}
 
 
+def _b_ds_profile(pool, rng):
+    return (float(rng.uniform(1.0, 20.0)), float(rng.uniform(20.0, 150.0))), {"n_steps": 200}
+
+
+def _b_ds_points(pool, rng):
+    """滴の輪郭(円、接触角 40〜140°)と台の行。"""
+    e = np.radians(float(rng.uniform(40.0, 140.0)))
+    t = np.linspace(-e, e, 200)
+    return np.column_stack([300.0 - 100.0 * (np.cos(t) - np.cos(e)), 200.0 + 100.0 * np.sin(t)])
+
+
+def _b_ds_fit(pool, rng):
+    return (_b_ds_points(pool, rng), 300.0, 0.01), {}
+
+
+def _b_ds_angles(pool, rng):
+    return (_b_ds_points(pool, rng), 300.0), {}
+
+
+def _b_ds_base(pool, rng):
+    t = np.radians(np.linspace(-60.0, 60.0, 200))
+    up, col = 100.0 * (np.cos(t) - 0.5), 200.0 + 100.0 * np.sin(t)
+    return (np.vstack([np.column_stack([300.0 - up, col]), np.column_stack([300.0 + up, col])[::-1]]),), {}
+
+
+def _b_bos(pool, rng):
+    """点の背景と、中央の温かい所の密度。計測にも同じ形で渡せる(ゆがみの無い 2 枚)。"""
+    r, c = np.mgrid[0:48, 0:48] - 24.0
+    import pivops
+    a = np.asarray(pivops.piv_synth_particles((48, 48), density=0.08, diameter_px=2.5, seed=int(rng.integers(1000)))[0])
+    return a, 1.2 - 0.1 * np.exp(-(r ** 2 + c ** 2) / 98.0)
+
+
+def _b_bos_synth(pool, rng):
+    a, rho = _b_bos(pool, rng)
+    return (a, rho, 1e-3, 0.05, 0.5, 1e-3), {}
+
+
+def _b_bos_measure(pool, rng):
+    import bos
+    a, rho = _b_bos(pool, rng)
+    return (a, bos.bos_synth(a, rho, 1e-3, 0.05, 0.5, 1e-3)["image"], 1e-3, 0.05, 0.5, 1e-3), {}
+
+
+def _b_bos_temp(pool, rng):
+    return (rng.uniform(280.0, 330.0, (16, 16)),), {}
+
+
+def _b_smoke(nd, n):
+    """やわらかい煙の塊(幅 = 升 6〜8 個の約 1/3)を、弱い一様な流れで少し運ぶ。"""
+    def build(pool, rng):
+        import scalartransport
+        c = scalartransport.gaussian_puff((n,) * nd, 0.01, (0.005 * (n - 1),) * nd, 0.04)
+        return (c, tuple(rng.uniform(-0.01, 0.01, nd)), 1e-5, 0.01, 0.5), {"boundary": "open", "n_frames": 2}
+    return build
+
+
+def _b_puff(pool, rng):
+    return ((24, 24), 0.01, (0.12, 0.12), float(rng.uniform(0.01, 0.04))), {}
+
+
+def _b_grow(pool, rng):
+    return ([["turning", "scratch"], ["painted", "peel"], "hairline"][int(rng.integers(3))], (48, 48), 8.0), {}
+
+
+def _b_surface_image(pool, rng):
+    import surfacegrow
+    return (surfacegrow.grow_surface(["polish", "rust"], (48, 48), 8.0, seed=int(rng.integers(99))),), {}
+
+
+def _b_shallow(pool, rng):
+    """浅い水の上の、なだらかな盛り上がり(波の長さは水深の 20 倍ほど)。"""
+    r, c = np.mgrid[0:16, 0:16] - 7.5
+    return (0.02 + 0.005 * np.exp(-(r ** 2 + c ** 2) / float(rng.uniform(16.0, 30.0))), 0.05, 0.3), {"n_frames": 2}
+
+
+def _b_thacker(pool, rng):
+    return ((24, 24), 0.125, float(rng.uniform(0.1, 2.0)), 0.1, 1.0, 0.3), {}
+
+
+def _b_lv_drain(pool, rng):
+    return (np.linspace(0.0, 30.0, 16), float(rng.uniform(0.1, 0.5)), 1e-4, 0.01), {}
+
+
+def _b_lv_pour(pool, rng):
+    return (np.linspace(0.0, 10.0, 11), 0.3, 0.1, 0.1, 0.06, float(rng.uniform(1.0, 6.0))), {"max_step_s": 0.05}
+
+
+def _b_lv_modes(pool, rng):
+    return (float(rng.uniform(0.02, 0.5)),), {"length_m": 0.5}
+
+
+def _b_lv_fit(pool, rng):
+    t = np.arange(200) * 0.02
+    return (0.01 * np.exp(-0.1 * t) * np.cos(2 * np.pi * t / float(rng.uniform(0.6, 1.2))), 0.02), {}
+
+
 _FUZZ_PX = {}
 
 
@@ -8186,6 +8350,85 @@ def _b_walk_footsteps(pool, rng):
     return (m, 0.1, ((5, 0), (3, 0)), 12, 0.3, 0.15, 0.25), {"extent": (0.0, 1.6, 0.0, 0.9)}
 
 
+def _soft_block(n=1):
+    import softbody
+    import softmesh
+    return (softmesh.soft_box_mesh((10.0, 10.0, 10.0), (n, n, n)),
+            softbody.soft_material("neo_hookean", source="probe", young_mpa=0.05, poisson=0.45, density_kg_m3=2000.0))
+
+
+def _b_soft_solid(pool, rng):
+    # 柔らかい物(2026-12-27): 10 mm の立方体の面を四面体で埋める。
+    return (_soft_block()[0]["surface"], 4.0), {}
+
+
+def _b_soft_box(pool, rng):
+    return ((10.0, 10.0, 10.0), (2, 2, 2)), {}
+
+
+def _b_soft_material(pool, rng):
+    return ("neo_hookean",), {"source": "probe", "young_mpa": 1.0, "poisson": 0.45, "density_kg_m3": 1000.0}
+
+
+def _b_soft_equilibrium(pool, rng):
+    # 下の面を固めて上の面を 0.5 mm 押す。
+    return _soft_block(), {"supports": [{"where": {"high_mm": (None, None, 0.0)}, "move_mm": (0, 0, 0)},
+                                        {"where": {"low_mm": (None, None, 10.0)}, "move_mm": (0, 0, -0.5)}], "max_stress_jump": 1.0}
+
+
+def _b_soft_grip(pool, rng):
+    return _soft_block(2), {"squeeze_mm": 0.5, "friction": 0.5, "steps": 2}
+
+
+def _b_plate():
+    # 部品の応力(2026-12-27): 40 x 20 x 2 mm の板を右へ引く。
+    return {"outline_mm": [(0, 0), (40, 0), (40, 20), (0, 20)], "thickness_mm": 2.0}
+
+
+def _b_cad_read_step(pool, rng):
+    import tempfile
+
+    from spikes.cad_stress.step_write import plate_step
+    p = os.path.join(tempfile.mkdtemp(prefix="cadstep_"), "plate.step")
+    plate_step(p)
+    return (p,), {}
+
+
+def _b_cad_solve(pool, rng):
+    return (_b_plate(),), {"young_mpa": 70000.0, "poisson": 0.33, "loads": [{"where": {"low_mm": (40, None, None)}, "force_n": (4000, 0, 0)}],
+                           "supports": [{"where": {"high_mm": (0, None, None)}, "move_mm": (0, 0, None)}]}
+
+
+def _b_cad_compare(pool, rng):
+    from scipy import ndimage
+    a = ndimage.gaussian_filter(rng.random((200, 240)), 1.8)
+    a = (a - a.min()) / np.ptp(a)
+    b = a + 0.01 * rng.standard_normal(a.shape)
+    x, y = np.meshgrid(np.linspace(-1, 25, 10), np.linspace(-1, 21, 8))
+    calc = {"nodes_mm": np.column_stack([x.ravel(), y.ravel()]), "displacement_mm": np.zeros((x.size, 2))}
+    return (a, b, calc), {"mm_per_px": 0.1, "origin_px": (0, 0), "noise_pairs": 4}
+
+
+def _b_cable():
+    # 電線(2026-12-27): 太さ 2 mm、10 g/m を片端でつかむ。
+    import softrod
+    return softrod.cable_properties(source="probe", diameter_mm=2.0, bend_nmm2=5000.0, mass_g_per_m=10.0)
+
+
+def _b_cable_properties(pool, rng):
+    return (), {"source": "probe", "diameter_mm": 2.0, "young_mpa": 1000.0, "mass_g_per_m": 10.0}
+
+
+def _b_cable_shape(pool, rng):
+    return (_b_cable(), 200.0, [{"at_mm": 0, "point_mm": (0, 0, 0), "direction": (1, 0, 0)}]), {"elements": 16, "other_starts": 1}
+
+
+def _b_cable_stiffness(pool, rng):
+    import softrod
+    r = softrod.cable_shape(_b_cable(), 300.0, [{"at_mm": 0, "point_mm": (0, 0, 0), "direction": (1, 0, 0)}], elements=20, other_starts=0)
+    return (r["points_mm"],), {"mass_g_per_m": 10.0, "free_end": True, "checked_plain": True}
+
+
 def _b_hull_gap(pool, rng):
     # 凸包の隙間(2026-11-15): 面が向き合う箱 2 つ(x に 0.25 離す)。tol / max_iter は止める条件だけで、
     # Wolfe の方法は数反復で厳密な点に着くので答えを動かさない(tools/ledger_gaps.KNOB_EXEMPT に理由)。
@@ -8594,6 +8837,15 @@ OP_ARG_BUILDERS = {
     "patch_features": _b_patch_features,
     "patchdist_fit": _b_patchdist_fit,
     "patchdist_score": _b_patchdist_score,
+    "drift_baseline": lambda pool, rng: ((_drift_streams(rng, 200), 3.5), {}),
+    "drift_monitor": _b_drift_monitor,
+    "drift_audit_check": _b_drift_audit_check,
+    "scratch_reference": lambda pool, rng: ((_line_pictures(rng, 3),), dict(_LINE_KW)),
+    "line_reference": lambda pool, rng: ((_line_pictures(rng, 3),), dict(_LINE_KW)),
+    "scratch_regions": _b_line_picture,
+    "line_defects": _b_line_picture,
+    "illuminant_estimate": lambda pool, rng: ((_grey_scene(rng),), {}),
+    "white_balance": _b_white_balance,
     "patchbank_fit": _b_patchbank_fit,
     "patchbank_score": _b_patchbank_score,
     "varmodel_alignment": _b_varmodel_alignment,
@@ -8628,6 +8880,8 @@ OP_ARG_BUILDERS = {
     "mt_limit": _b_mt_limit,
     "mt_ranges": lambda pool, rng: ((_mt_table(rng), list(range(1, 31)), list(range(31, 41))), {}),
     "mt_optimize": lambda pool, rng: ((_mt_table(rng), list(range(1, 31)), list(range(31, 41))), {}),
+    "object_learn": lambda pool, rng: ((_mt_table(rng), list(range(1, 31)), list(range(31, 41))), {}),
+    "object_judge": _b_object_judge,
     "spc_mt_sn_ratio": _b_spc_mt_sn_ratio,
     "graph_degree_summary": _b_graph_adj,
     "graph_cycle3": _b_graph_adj,
@@ -8918,6 +9172,10 @@ OP_ARG_BUILDERS = {
     "arm_fk": _b_arm("q"), "arm_jacobian": _b_arm("q"), "arm_manipulability": _b_arm("q"), "arm_ik": _b_arm("pose"),
     "arm_ik_numeric": _b_arm("pose"), "arm_ik_pen": _b_arm("pen"), "text_strokes": _b_arm("text"), "arm_writing_path": _b_arm("sheet"),
     "arm_path": _b_arm("path"), "arm_path_error": _b_arm("error"), "arm_clearance": _b_arm("clear"),
+    "arm_reach": _b_arm("reach"), "arm_with_rods": _b_arm("rods"),
+    "arm_motion_clearance": _b_arm("motion"), "arm_free_path": _b_arm("free"), "arm_gripper_clearance": _b_arm("fingers"),
+    "arm_attach": _b_arm("attach"), "arm_grasp": _b_arm("grasp"), "arm_release": _b_arm("release"),
+    "arm_urdf_write": _b_arm("urdf_write"), "arm_srdf_read": _b_arm("srdf"), "arm_scene_write": _b_arm("scene"), "arm_scene_read": _b_arm("scene_read"),
     "fivebar_trajectory": _b_pk_traj, "puck_scene_mjcf": _b_pk_mjcf,
     "insertion_failure_table": _b_pf_none, "insertion_failure_validate": _b_pf_validate, "insertion_signature": _b_pf_signature,
     "insertion_failure_classify": _b_pf_classify, "insertion_recovery_primitive": _b_pf_primitive, "jamming_parallelogram_planar": _b_pf_parallelogram,
@@ -8984,6 +9242,12 @@ OP_ARG_BUILDERS = {
     "swarm_render_overhead": _b_sw_render, "swarm_field_from_tracks": _b_sw_tracks, "swarm_field_from_piv": _b_sw_piv,
     "potential_flow_cylinder": _b_sw_pf, "velocity_deficit_map": _b_sw_field, "stagnation_from_centerline": _b_sw_field,
     "obstacle_fit_doublet": _b_sw_field, "ritter_dam_break": _b_sw_ritter, "sph_dam_break_1d": _b_sw_dam,
+    "drop_profile": _b_ds_profile, "drop_shape_fit": _b_ds_fit, "drop_contact_angles": _b_ds_angles, "drop_baseline_detect": _b_ds_base,
+    "bos_synth": _b_bos_synth, "bos_measure": _b_bos_measure, "bos_density_from_temperature": _b_bos_temp,
+    "scalar_transport_2d": _b_smoke(2, 32), "scalar_transport_3d": _b_smoke(3, 16), "gaussian_puff": _b_puff,
+    "grow_surface": _b_grow, "surface_image": _b_surface_image,
+    "shallow_water_2d": _b_shallow, "thacker_bowl": _b_thacker,
+    "tank_drain": _b_lv_drain, "pour_from_tilt": _b_lv_pour, "slosh_modes": _b_lv_modes, "slosh_period_fit": _b_lv_fit,
     "cif_read": _b_px_cif, "cubic_prototype": _b_px_proto, "powder_reflections": _b_px_refl,
     "scherrer_size": _b_px_scherrer, "debye_ring_image": _b_px_ring, "detector_two_theta": _b_px_tth,
     "detector_calibrate": _b_px_calib, "azimuthal_integrate": _b_px_integ, "diffraction_peaks": _b_px_peaks,
@@ -9014,6 +9278,10 @@ OP_ARG_BUILDERS = {
     "foot_slip_metrics": _b_walk_slip, "footstep_plan": _b_walk_footsteps,
     "static_contact_force_lp": _b_walk_contact_lp,
     "convex_hull_gap": _b_hull_gap,
+    "soft_solid_mesh": _b_soft_solid, "soft_box_mesh": _b_soft_box, "soft_material": _b_soft_material,
+    "soft_equilibrium": _b_soft_equilibrium, "soft_grip": _b_soft_grip,
+    "cad_read_step": _b_cad_read_step, "cad_solve_stress": _b_cad_solve, "cad_compare_photo": _b_cad_compare,
+    "cable_properties": _b_cable_properties, "cable_shape": _b_cable_shape, "cable_stiffness_from_shape": _b_cable_stiffness,
     "road_surface_heightmap": _b_road_surface,
     "heightmap_depth_camera": _b_heightmap_camera,
     # 銀座 v2 第1段の車線・停止線(2026-11-23)
@@ -9112,6 +9380,11 @@ OP_ARG_BUILDERS = {
     "harmonic_rotation": _b_residue_part,
     # --- 描画: 32x32 では物理的に収まらない 13 op ---------------------------- #
     "text_box": _b_draw(["image2d", "text"]),
+    # 数式の族: 汎用の text(「ラベル 5」など)は式でも op の名前でもないので、本物の式と値を渡す。32x32 に収まる大きさで置く。
+    "formula_values": lambda pool, rng: ([r"y = a x^2 + b", {"a": {"value": 1.0 + rng.random(), "error": 0.01}, "x": 2.0, "b": 0.5}], {}),
+    "op_formula": lambda pool, rng: (["thin_lens"], {}),
+    "annotate_formula": lambda pool, rng: ([rng.random((32, 32)), "x^2", (1, 1)], {"font_size": 12, "pad": 1}),
+    "result_latex": lambda pool, rng: ([{"label": [1, 2], "area": [10.5, 7.25 + rng.random()]}], {}),
     "leader_line": _b_leader_line,
     "legend_box": _b_draw(["image2d", "entries"]),
     "scale_bar": _b_draw(["image2d"]),
@@ -9997,7 +10270,9 @@ NONFINITE_BY_CONTRACT_LEDGER_GATE = {
 #:   * effective_z_map — 照合の範囲の外(H より軽いか Fe より重い R、L_high が小さい)の画素は NaN(docstring)。
 NONFINITE_BY_CONTRACT_DUALXRAY = {"basis_material_decompose", "r_value_map", "effective_z_map"}
 
-NONFINITE_BY_CONTRACT = {"camera_convention_find",      # error_px = inf: 点がカメラの後ろへ回る決まり(docstring)
+NONFINITE_BY_CONTRACT = {"line_defects", "scratch_regions",    # 細くて測れない線の幅と濃さは NaN(docstring どおり。0 では「測れた」に化ける)
+                         "drift_monitor",               # 不良の点数が無い時の見逃しの割合は NaN(docstring どおり)
+                         "camera_convention_find",      # error_px = inf: 点がカメラの後ろへ回る決まり(docstring)
                          "view_pixels_to_points",       # 深さの無い画素の点は NaN、理由は reason
                          "view_render",                 # 何も無い画素は depth = inf、normal と xyz = NaN
                          "view_visible_share",          # 全体の大きさが分からない物の share は NaN、理由つき
@@ -10005,6 +10280,8 @@ NONFINITE_BY_CONTRACT = {"camera_convention_find",      # error_px = inf: 点が
                          "cloud_features", "cloud_groups", "gs_features", "gs_to_cloud",        # 無い値は NaN(近くに点が無い、向きが決まらない。docstring どおり)
                          "contour_features", "line_features",     # 無い値は NaN(開いた輪郭の面積、長さ 0 の線分の向き。docstring どおり)
                          "esdf", "register_spin", "register_fpfh",
+                         "dic_displacement",    # 測れない点は u・v とも NaN で valid が偽(docstring どおり)
+                         "cad_compare_photo",   # 比べられない画素は NaN(usable が偽、docstring どおり)
                          "sdf_union", "sdf_intersect", "sdf_subtract",
                          "sdf_smooth_union", "sdf_offset", "mat_cond",
                          "warp_by_plane", "triangulate",
@@ -10016,6 +10293,7 @@ NONFINITE_BY_CONTRACT = {"camera_convention_find",      # error_px = inf: 点が
                          "mt_limit",            # 当てはまる分布が無い時の "F" と "fit" は NaN(docstring どおり)
                          "mt_optimize",         # 上の答えを "limit" に持つ(docstring どおり)
                          "object_items",        # "wobble_*" と "scaling" だけ NaN = 目安・規則が無い(docstring どおり、列と条件は test_object_turning が固定)
+                         "object_judge",        # 決められない部品の bad_score / reach は NaN(docstring どおり)
                          "object_table",        # 小さすぎて決まらない値は NaN、理由は "missing"(docstring どおり)
                          "ken_truth",           # "radius_px" はカメラの後ろ(深度 ≤ 0)で NaN(docstring どおり)
                          "catch_success_rate",  # "mean_lateral" は 1 回も捕れなければ nan(docstring どおり)

@@ -1,0 +1,37 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">soft_grip — 3D <code style="color:#22d3bf">soft_body</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Datenarten</b>: <code style="color:#22d3bf">table × table</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Aufruf</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.soft_grip(mesh, material, *, squeeze_mm, friction, axis=(1.0, 0.0, 0.0), gravity_mm_s2=(0.0, 0.0, -9806.65), steps=4, max_stress_jump=0.35) -&gt; &#x27;dict&#x27;</code> (die Implementierung direkt: <code style="color:#22d3bf">import softgrip; softgrip.soft_grip(mesh, material, *, squeeze_mm, friction, axis=(1.0, 0.0, 0.0), gravity_mm_s2=(0.0, 0.0, -9806.65), steps=4, max_stress_jump=0.35) -&gt; &#x27;dict&#x27;</code>; aus dem Register: <code style="color:#22d3bf">ops3d.get(&quot;soft_grip&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: nein (nur CPU-Referenzimplementierung)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
+<p>Greift einen weichen Gegenstand mit zwei parallelen Fingern und gibt Abplattung, Greifkraft und die kleinste Kraft zurück, bei der er nicht fällt.</p>
+<p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
+<p>Squeeze a soft object between two parallel fingers, then let it hang from them.</p>
+<p>Args:</p>
+<p>mesh: result of <code style="color:#22d3bf">soft_solid_mesh</code>.  600 to 2,000 nodes are a good size; shorter edges where the fingers touch help most (<code style="color:#22d3bf">refine</code>).</p>
+<p>material: result of <code style="color:#22d3bf">soft_material</code> with <code style="color:#22d3bf">density_kg_m3</code>; <code style="color:#22d3bf">neo_hookean</code> or <code style="color:#22d3bf">mooney_rivlin</code>.</p>
+<p>squeeze_mm: how much closer the fingers come after they touch the object, both together.</p>
+<p>friction: friction coefficient between finger and object.</p>
+<p>axis: direction from one finger to the other; must be level (at a right angle to gravity).</p>
+<p>gravity_mm_s2: gravity, or gravity minus the acceleration of the hand.</p>
+<p>steps: load steps of the squeeze: the points of the force curve.</p>
+<p>max_stress_jump: as in <code style="color:#22d3bf">soft_equilibrium</code>.</p>
+<p>Returns:</p>
+<p><code style="color:#22d3bf">squeeze_curve</code>: table of <code style="color:#22d3bf">squeeze_mm</code>, <code style="color:#22d3bf">force_n</code> (one finger), <code style="color:#22d3bf">area_mm2</code> (one finger), <code style="color:#22d3bf">max_pressure_mpa</code>; <code style="color:#22d3bf">grip_force_n</code> at the full squeeze (both without the part at single points, <code style="color:#22d3bf">point_n</code> of <code style="color:#22d3bf">soft_equilibrium</code>), <code style="color:#22d3bf">weight_n</code>, <code style="color:#22d3bf">min_force_n</code> = weight / (2 friction), the least force of one finger that holds the object, <code style="color:#22d3bf">min_squeeze_mm</code> read from the curve (<code style="color:#22d3bf">None</code> when the curve does not reach it), <code style="color:#22d3bf">safety</code> = grip force / least force, <code style="color:#22d3bf">holds</code>, <code style="color:#22d3bf">reason</code> when it does not, <code style="color:#22d3bf">sag_mm</code> (how far the middle of the object sinks between the fingers), and <code style="color:#22d3bf">state</code>: the full result of <code style="color:#22d3bf">soft_equilibrium</code> at the end (deformed shape, stress, overlap, friction beyond its limit, force imbalance). When the object does not hold, <code style="color:#22d3bf">state</code> is the squeezed shape without gravity; its <code style="color:#22d3bf">stable</code> can be false when only a few nodes touch.</p>
+<p>Measured: 54 s for 646 nodes on three CPU cores (a ball squeezed by a fifth) and 2 minutes for 1,200 nodes. In that example the ball overlaps a finger by up to 0.14 mm at a squeeze of 6 mm (2.3 %); <code style="color:#22d3bf">state[&quot;contacts&quot;]</code> gives the number for every call.</p>
+<p>Raises:</p>
+<p>ValueError: no density, no friction, an axis that is not level, or any refusal of <code style="color:#22d3bf">soft_equilibrium</code> during the squeeze.</p>
+<p>呼び出し例 / call example::</p>
+<p>import softbody, softgrip, softmesh block = softmesh.soft_box_mesh((10, 10, 10), (2, 2, 2)) foam = softbody.soft_material(&quot;neo_hookean&quot;, young_mpa=0.05, poisson=0.45, density_kg_m3=2000, source=&quot;example value&quot;) r = softgrip.soft_grip(block, foam, squeeze_mm=0.5, friction=0.5, steps=2) assert r[&quot;holds&quot;] and abs(r[&quot;min_force_n&quot;] - r[&quot;weight_n&quot;] / (2 * 0.5)) &lt; 1e-12</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
+<p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
+<p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführbare Beispiele (verifizierte Samples, die diesen Operator wirklich aufrufen)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example3d:soft_ball_grip">soft_ball_grip</a> — <code style="color:#22d3bf">py -3.11 examples_3d/soft_ball_grip.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Typkompatible Folge-Operatoren (nehmen <code style="color:#22d3bf">table</code> als Eingabe)</h3>
+<p><a style="color:#22d3bf" href="op3d:ppf_pose_hypotheses">ppf_pose_hypotheses</a> · <a style="color:#22d3bf" href="op3d:pose_nms_symmetry">pose_nms_symmetry</a> · <a style="color:#22d3bf" href="op3d:fuse_to_voxel">fuse_to_voxel</a> · <a style="color:#22d3bf" href="op3d:soft_equilibrium">soft_equilibrium</a> · <a style="color:#22d3bf" href="op3d:cable_shape">cable_shape</a> · <a style="color:#22d3bf" href="op3d:cad_solve_stress">cad_solve_stress</a> · <a style="color:#22d3bf" href="op3d:cad_compare_photo">cad_compare_photo</a> · <a style="color:#22d3bf" href="op3d:mesh_select_lod">mesh_select_lod</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Gleiche Kategorie (<code style="color:#22d3bf">soft_body</code>)</h3>
+<p><a style="color:#22d3bf" href="op3d:soft_solid_mesh">soft_solid_mesh</a> · <a style="color:#22d3bf" href="op3d:soft_box_mesh">soft_box_mesh</a> · <a style="color:#22d3bf" href="op3d:soft_material">soft_material</a> · <a style="color:#22d3bf" href="op3d:soft_equilibrium">soft_equilibrium</a> · <a style="color:#22d3bf" href="op3d:cable_properties">cable_properties</a> · <a style="color:#22d3bf" href="op3d:cable_shape">cable_shape</a> · <a style="color:#22d3bf" href="op3d:cable_stiffness_from_shape">cable_stiffness_from_shape</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: softgrip.py — 3D Operator-Registry. Diese Notiz wird von <code style="color:#22d3bf">tools/opdocs.py md</code> erzeugt (nicht von Hand bearbeiten).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

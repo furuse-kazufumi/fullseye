@@ -3,7 +3,7 @@ title: "Installations- und Einrichtungshandbuch"
 description: "Installationswege, optionale Abhängigkeiten und Prüfschritte für Fullseye."
 lang: de
 ---
-<!-- i18n-source-sha: 7c1c2e77f76b -->
+<!-- i18n-source-sha: 923780adbd28 -->
 # Installations- und Einrichtungshandbuch
 
 <!-- i18n-switcher -->
@@ -55,6 +55,7 @@ Zusätzliche Backends werden über **Extras** ausgewählt (definiert unter `[pro
 | `native` | — |
 | `opencv` | `opencv-python>=4.10.0.84` |
 | `skimage` | — |
+| `step` | `cascadio>=0.1.1` |
 | `pil` | — |
 | `yaml` | `PyYAML>=6.0` |
 | `wavelets` | `PyWavelets>=1.6` |

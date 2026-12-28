@@ -8,7 +8,7 @@ gpu: なし
 examples: [optics_imaging, poc_photoelasticity, poc_polarization_specular, polarization_camera_pipeline]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # mueller_apply — OPTICS `polarization` op
@@ -95,7 +95,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`stokes` を入力に取れる)
 
-[stokes_analyze](stokes_analyze.md)
+[grow_surface](../grown_surface/grow_surface.md) · [stokes_analyze](stokes_analyze.md)
 
 ## 同カテゴリ(`polarization`)
 

@@ -8,7 +8,7 @@ gpu: なし
 examples: [omni360_roundtrip]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # ods_render — OPTICS `omni360` op
@@ -49,7 +49,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`images` を入力に取れる)
 
-[film_thickness_map](../film/film_thickness_map.md) · [equirect_stabilize](equirect_stabilize.md) · [equirect_from_fisheye_pair](equirect_from_fisheye_pair.md) · [equirect_from_perspectives](equirect_from_perspectives.md) · [grating_three_image_retrieve](../grating_interf/grating_three_image_retrieve.md) · [grating_step_period_estimate](../grating_interf/grating_step_period_estimate.md) · [retardation_unwrap_multiwavelength](../photoelastic/retardation_unwrap_multiwavelength.md) · [render_transport](../light_transport/render_transport.md)
+[grow_surface](../grown_surface/grow_surface.md) · [film_thickness_map](../film/film_thickness_map.md) · [equirect_stabilize](equirect_stabilize.md) · [equirect_from_fisheye_pair](equirect_from_fisheye_pair.md) · [equirect_from_perspectives](equirect_from_perspectives.md) · [grating_three_image_retrieve](../grating_interf/grating_three_image_retrieve.md) · [grating_step_period_estimate](../grating_interf/grating_step_period_estimate.md) · [retardation_unwrap_multiwavelength](../photoelastic/retardation_unwrap_multiwavelength.md)
 
 ## 同カテゴリ(`omni360`)
 

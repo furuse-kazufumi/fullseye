@@ -30,6 +30,10 @@
 <p style="margin:2px 0 2px 12px">• 1 次元でない / 8 点未満 / NaN・Inf を含む。</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">n_sampling</code> が 1 未満、または区間あたり 4 点未満になる。</p>
 <p style="margin:2px 0 2px 12px">• 断面が完全に平坦(Rq=0)。</p>
+<p><code class="formula">R_{s k} = \frac{m_{3}}{R_{q}^{3}}</code></p>
+<p>R_sk = <code style="color:#22d3bf">Rsk</code> · m_3 = <code style="color:#22d3bf">mean((p - mean(p))**3)</code> · R_q = <code style="color:#22d3bf">return[&#x27;Rq&#x27;]</code></p>
+<p><code class="formula">R_{k u} = \frac{m_{4}}{R_{q}^{4}}</code></p>
+<p>R_ku = <code style="color:#22d3bf">Rku</code> · m_4 = <code style="color:#22d3bf">mean((p - mean(p))**4)</code> · R_q = <code style="color:#22d3bf">return[&#x27;Rq&#x27;]</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideroughness:surface_roughness">surface_roughness ファミリ ガイド</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>

@@ -7,6 +7,14 @@
 <p>Returns the peak signal-to-noise ratio (PSNR, in dB) of two images.</p>
 <p>For 2 perfectly identical images it returns <b><code style="color:#22d3bf">inf</code></b> (it does not add a small value to silently avoid division by 0 -- that would turn &quot;a very good match&quot; into a finite number and lie when you take an average).</p>
 <p>For how to choose <code style="color:#22d3bf">data_range</code>, see <code style="color:#22d3bf">data_range_of</code>.</p>
+<p><code class="formula">P = 10 \log_{10} \frac{R^{2}}{E}</code></p>
+<p>This formula holds only when <code style="color:#22d3bf">mse(a, b) &gt; 0</code></p>
+<p>P = <code style="color:#22d3bf">return</code> [dB] · R = <code style="color:#22d3bf">data_range or type_range(a)</code> · E = <code style="color:#22d3bf">mse(a, b)</code></p>
+<p><code class="formula">P = \infty</code></p>
+<p>This formula holds only when <code style="color:#22d3bf">mse(a, b) == 0</code></p>
+<p>P = <code style="color:#22d3bf">return</code> [dB]</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">type_range</code>: range of the number type: 255 for uint8, 65535 for uint16, 1 for bool and for numbers from 0 to 1</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">mse</code>: mean of the squared differences</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideimgmetrics:image_difference_metrics">image_difference_metrics family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

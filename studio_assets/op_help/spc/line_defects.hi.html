@@ -1,0 +1,35 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">line_defects — SPC <code style="color:#22d3bf">line_defect</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">image2d</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.line_defects(image, false_per_image=0.1, *, score_map=None, threshold=None, reference=None, polarity=&#x27;both&#x27;, region=None, min_length_px=None, max_width_px=24.0, widths_px=(1.0, 3.0), lengths_px=(16, 32, 64), background_px=8.0, n_directions=None, segments=4, kth=None)</code> (implementation को सीधे call करना हो तो <code style="color:#22d3bf">import linedefects; linedefects.line_defects(image, false_per_image=0.1, *, score_map=None, threshold=None, reference=None, polarity=&#x27;both&#x27;, region=None, min_length_px=None, max_width_px=24.0, widths_px=(1.0, 3.0), lengths_px=(16, 32, 64), background_px=8.0, n_directions=None, segments=4, kth=None)</code>, registry से लेना हो तो <code style="color:#22d3bf">opsspc.get(&quot;line_defects&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
+<p>खरोंच और दरार जैसे रेखीय दोष खोजकर हर एक को मापता है: सिरे, लंबाई, चौड़ाई, कंट्रास्ट और दिशा, त्रुटि सीमा सहित।</p>
+<p>&gt; नीचे का विस्तृत विवरण मूल text में है — सारांश और headings का अनुवाद हो चुका है।</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>image : 2-D gray image (finite).</p>
+<p>false_per_image : false regions accepted per image like this one, &gt; 0 (with <code style="color:#22d3bf">reference</code> or neither).</p>
+<p>score_map, threshold : a map of the image&#x27;s shape (higher = more anomalous) and the threshold to cut it at;</p>
+<p>the regions are its 8-connected parts above it (3 px or more). Give both or neither.</p>
+<p>reference : 3 or more good images, or <code style="color:#22d3bf">line_reference</code> of them.</p>
+<p>polarity : <code style="color:#22d3bf">&quot;dark&quot;</code>, <code style="color:#22d3bf">&quot;light&quot;</code> or <code style="color:#22d3bf">&quot;both&quot;</code>: which lines to keep (a region&#x27;s polarity is the sign of the</p>
+<p>smoothed image minus its background in the region).</p>
+<p>region : boolean image of the image&#x27;s shape; only lines whose centre is inside it count, up to its border.</p>
+<p>min_length_px : shortest line (default the shortest of <code style="color:#22d3bf">lengths_px</code>).</p>
+<p>max_width_px : widest line measured across (the profile spans twice this).</p>
+<p>widths_px, lengths_px, background_px, n_directions, segments, kth : the line score (<code style="color:#22d3bf">scratches</code>).</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
+<p>dict with <code style="color:#22d3bf">lines</code> (list of dicts: <code style="color:#22d3bf">label</code>, <code style="color:#22d3bf">polarity</code>, <code style="color:#22d3bf">ends_rc_px</code> and <code style="color:#22d3bf">ends_err_px</code>, <code style="color:#22d3bf">length_px</code> and <code style="color:#22d3bf">length_err_px</code>, <code style="color:#22d3bf">width_px</code> and <code style="color:#22d3bf">width_err_px</code> (NaN under 2 px), <code style="color:#22d3bf">angle_deg</code> and <code style="color:#22d3bf">angle_err_deg</code>, <code style="color:#22d3bf">contrast</code> and <code style="color:#22d3bf">contrast_err</code> (gray levels), <code style="color:#22d3bf">straightness_px</code>, <code style="color:#22d3bf">continuity</code>, <code style="color:#22d3bf">gaps</code>, <code style="color:#22d3bf">area_px</code>, <code style="color:#22d3bf">depth_px</code> and <code style="color:#22d3bf">depth_err_px</code> (contrast times width, gray levels x px), <code style="color:#22d3bf">read_on</code>, <code style="color:#22d3bf">note</code>, <code style="color:#22d3bf">score</code>, <code style="color:#22d3bf">expected_false</code> where the threshold was counted), <code style="color:#22d3bf">other_regions</code> (regions above the threshold that are not line-shaped: <code style="color:#22d3bf">center_rc_px</code>, <code style="color:#22d3bf">area_px</code>, <code style="color:#22d3bf">score</code>, <code style="color:#22d3bf">polarity</code>, <code style="color:#22d3bf">reason</code>), <code style="color:#22d3bf">labels</code> (int32: 1..n the lines, 0 elsewhere), <code style="color:#22d3bf">score</code> (the map cut), <code style="color:#22d3bf">threshold</code>, <code style="color:#22d3bf">notes</code> and <code style="color:#22d3bf">checked</code>.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>
+<p style="margin:2px 0 2px 12px">• Sample data catalog (DL URL / license) — 2-D के लिए skimage.data (BSD/public) + synthetic, 3-D के लिए real data sources (Stanford/PDS आदि) के DL URL।</p>
+<p style="margin:2px 0 2px 12px">• Operators का स्रोत और संदर्भ — इस op family के मूल research/methods के स्रोत।</p>
+<p style="margin:2px 0 2px 12px">• Algorithm का मानक स्रोत (लेखक, वर्ष) और उपयोग ऊपर की <b>family usage guide</b> में दिए गए हैं।</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">चलाए जा सकने वाले उदाहरण (verified samples जो सच में यह op call करते हैं)</h3>
+<p style="margin:2px 0 2px 12px">• (अभी कुछ नहीं)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">वे अगले ops जिनसे type जुड़ता है (<code style="color:#22d3bf">table</code> को input के रूप में लेते हैं)</h3>
+<p><a style="color:#22d3bf" href="opspc:mt_space">mt_space</a> · <a style="color:#22d3bf" href="opspc:mt_distance">mt_distance</a> · <a style="color:#22d3bf" href="opspc:mt_items">mt_items</a> · <a style="color:#22d3bf" href="opspc:mt_limit">mt_limit</a> · <a style="color:#22d3bf" href="opspc:mt_ranges">mt_ranges</a> · <a style="color:#22d3bf" href="opspc:mt_optimize">mt_optimize</a> · <a style="color:#22d3bf" href="opspc:object_learn">object_learn</a> · <a style="color:#22d3bf" href="opspc:object_judge">object_judge</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">इसी category के (<code style="color:#22d3bf">line_defect</code>)</h3>
+<p><a style="color:#22d3bf" href="opspc:scratch_reference">scratch_reference</a> · <a style="color:#22d3bf" href="opspc:scratch_regions">scratch_regions</a> · <a style="color:#22d3bf" href="opspc:line_reference">line_reference</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: linedefects.py — SPC operator registry. यह per-op note <code style="color:#22d3bf">tools/opdocs.py md</code> से अपने-आप generate होता है (हाथ से edit न करें)।*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

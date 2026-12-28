@@ -300,33 +300,13 @@ def test_isolated_limits_follow_fssystem(cat, store):
 
 # --------------------------------------------------------------------------- 全数: 見本のとおりに MCP から走る
 def _with_sample_handles(stages, isolated, store):
-    """見本の段が読む have:<型> を、その段の op の見本の入力(opassist.sample_input)のハンドルに置き換える。
-
-    handle は MCP で実際に来る形にする: 画像の列(seq<image>)は (T,H,W) の配列(fullseye_load_stack と同じ)、
-    それ以外は前の段の op が返した値と同じく、見本の値をそのまま置く(配列に直さない)。"""
-    import opassist
-    out = []
-    for stage in stages:
-        stage = json.loads(json.dumps(stage))
-        refs = stage.get("inputs", [])
-        if any(ref.startswith("have:") for ref in refs):
-            executor = isolated[stage["op"]]["executor"]
-            values, _kwargs = opassist.sample_input(stage["op"])
-            given = [v for n, v in zip(executor["data_names"], values) if n not in stage.get("params", {})]
-            if len(given) != len(refs):
-                raise ValueError("%s: %d sample inputs for %d refs" % (stage["op"], len(given), len(refs)))
-            handles = []
-            for n, (ref, value) in enumerate(zip(refs, given)):
-                if ref.startswith("have:"):
-                    sort = ref.split(":", 1)[1]
-                    if sort in ("seq<image>", "images") and isinstance(value, (list, tuple)):
-                        value = np.stack([np.asarray(v, dtype=np.float64) for v in value])
-                    ref = store.put(value, sort=sort, provenance=[{"input": n}])["handle"]
-                handles.append(ref)
-            stage["inputs"] = handles
-            stage["allow_reuse"] = True
-        out.append(stage)
-    return out
+    """見本の段が読む have:<型> を、測った時と同じ見本の入力のハンドルに置き換える(tools/mcp_isolated_probe.py の関数そのもの)。"""
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
+    try:
+        import mcp_isolated_probe
+    finally:
+        sys.path.pop(0)
+    return mcp_isolated_probe.sample_stages(stages, isolated, store)
 
 
 _SHARDS = 8

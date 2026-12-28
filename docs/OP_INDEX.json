@@ -1,8 +1,8 @@
 {
- "n_ops": 3965,
+ "n_ops": 4030,
  "tiers": {
   "color": 12,
-  "ledger": 3001,
+  "ledger": 3066,
   "nary": 17,
   "registry": 935
  },
@@ -1358,6 +1358,35 @@
    "gpu_tier": "none"
   },
   {
+   "name": "annotate_formula",
+   "halcon": "",
+   "in_sort": "image2d",
+   "out_sort": "image2d",
+   "category": "formula",
+   "tier": "ledger",
+   "ledger": "opsannotate",
+   "dim": "annotate",
+   "in_sorts": [
+    "image2d",
+    "text"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
+   "name": "annotate_formula_layout",
+   "halcon": "",
+   "in_sort": "text",
+   "out_sort": "table",
+   "category": "formula",
+   "tier": "ledger",
+   "ledger": "opsannotate",
+   "dim": "annotate",
+   "in_sorts": [
+    "text"
+   ],
+   "gpu_tier": "none"
+  },
+  {
    "name": "annotate_inset",
    "halcon": "",
    "in_sort": "image2d",
@@ -1999,6 +2028,23 @@
    "gpu_tier": "suitable"
   },
   {
+   "name": "arm_attach",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "armkin",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "table",
+    "any",
+    "any",
+    "matrix"
+   ],
+   "gpu_tier": "none"
+  },
+  {
    "name": "arm_clearance",
    "halcon": "",
    "in_sort": "table",
@@ -2029,6 +2075,22 @@
    "gpu_tier": "none"
   },
   {
+   "name": "arm_free_path",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "armkin",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "table",
+    "signal",
+    "signal"
+   ],
+   "gpu_tier": "none"
+  },
+  {
    "name": "arm_from_dh",
    "halcon": "",
    "in_sort": "matrix",
@@ -2052,6 +2114,39 @@
    "ledger": "opsdrive",
    "dim": "drive",
    "in_sorts": [
+    "any"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "arm_grasp",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "armkin",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "table",
+    "any",
+    "any",
+    "signal"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "arm_gripper_clearance",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "armkin",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "table",
+    "signal",
     "any"
    ],
    "gpu_tier": "none"
@@ -2133,6 +2228,21 @@
    "gpu_tier": "none"
   },
   {
+   "name": "arm_motion_clearance",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "armkin",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "table",
+    "matrix"
+   ],
+   "gpu_tier": "none"
+  },
+  {
    "name": "arm_path",
    "halcon": "",
    "in_sort": "table",
@@ -2174,6 +2284,109 @@
    "ledger": "opsdrive",
    "dim": "drive",
    "in_sorts": [],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "arm_reach",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "armkin",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "table",
+    "matrix"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "arm_release",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "armkin",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "table",
+    "any",
+    "any",
+    "signal"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "arm_scene_read",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "armkin",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "table"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "arm_scene_write",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "armkin",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "table"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "arm_srdf_read",
+   "halcon": "",
+   "in_sort": "any",
+   "out_sort": "table",
+   "category": "armkin",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "any"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "arm_urdf_write",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "armkin",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "table"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "arm_with_rods",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "armkin",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "table",
+    "any"
+   ],
    "gpu_tier": "none"
   },
   {
@@ -3218,6 +3431,58 @@
    "gpu_tier": "none"
   },
   {
+   "name": "bos_density_from_temperature",
+   "halcon": "",
+   "in_sort": "image2d",
+   "out_sort": "image2d",
+   "category": "schlieren",
+   "tier": "ledger",
+   "ledger": "opsoptics",
+   "dim": "optics",
+   "in_sorts": [
+    "image2d"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
+   "name": "bos_measure",
+   "halcon": "",
+   "in_sort": "image2d",
+   "out_sort": "table",
+   "category": "schlieren",
+   "tier": "ledger",
+   "ledger": "opsoptics",
+   "dim": "optics",
+   "in_sorts": [
+    "image2d",
+    "image2d",
+    "scalar",
+    "scalar",
+    "scalar",
+    "scalar"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
+   "name": "bos_synth",
+   "halcon": "",
+   "in_sort": "image2d",
+   "out_sort": "table",
+   "category": "schlieren",
+   "tier": "ledger",
+   "ledger": "opsoptics",
+   "dim": "optics",
+   "in_sorts": [
+    "image2d",
+    "image2d",
+    "scalar",
+    "scalar",
+    "scalar",
+    "scalar"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
    "name": "bottle_background_map",
    "halcon": "",
    "in_sort": null,
@@ -3625,6 +3890,62 @@
    "gpu_tier": "none"
   },
   {
+   "name": "cable_properties",
+   "halcon": "",
+   "in_sort": null,
+   "out_sort": "table",
+   "category": "soft_body",
+   "tier": "ledger",
+   "ledger": "ops3d",
+   "dim": "3d",
+   "in_sorts": [],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "cable_shape",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "soft_body",
+   "tier": "ledger",
+   "ledger": "ops3d",
+   "dim": "3d",
+   "in_sorts": [
+    "table"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "cable_stiffness_from_shape",
+   "halcon": "",
+   "in_sort": "points",
+   "out_sort": "table",
+   "category": "soft_body",
+   "tier": "ledger",
+   "ledger": "ops3d",
+   "dim": "3d",
+   "in_sorts": [
+    "points"
+   ],
+   "gpu_tier": "partial"
+  },
+  {
+   "name": "cad_compare_photo",
+   "halcon": "",
+   "in_sort": "image2d",
+   "out_sort": "table",
+   "category": "part_stress",
+   "tier": "ledger",
+   "ledger": "ops3d",
+   "dim": "3d",
+   "in_sorts": [
+    "image2d",
+    "image2d",
+    "table"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
    "name": "cad_defect_to_cad",
    "halcon": "",
    "in_sort": "mesh",
@@ -3653,6 +3974,32 @@
     "keypoints"
    ],
    "gpu_tier": "partial"
+  },
+  {
+   "name": "cad_read_step",
+   "halcon": "",
+   "in_sort": null,
+   "out_sort": "table",
+   "category": "part_stress",
+   "tier": "ledger",
+   "ledger": "ops3d",
+   "dim": "3d",
+   "in_sorts": [],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "cad_solve_stress",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "part_stress",
+   "tier": "ledger",
+   "ledger": "ops3d",
+   "dim": "3d",
+   "in_sorts": [
+    "table"
+   ],
+   "gpu_tier": "none"
   },
   {
    "name": "cad_surface_to_pixel",
@@ -8839,6 +9186,21 @@
    "gpu_tier": "none"
   },
   {
+   "name": "dic_displacement",
+   "halcon": "",
+   "in_sort": "image2d",
+   "out_sort": "table",
+   "category": "solid",
+   "tier": "ledger",
+   "ledger": "opspiv",
+   "dim": "piv",
+   "in_sorts": [
+    "image2d",
+    "image2d"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
    "name": "dichromatic_render",
    "halcon": "",
    "in_sort": "normalmap",
@@ -9542,6 +9904,50 @@
    "gpu_tier": "none"
   },
   {
+   "name": "drift_audit_check",
+   "halcon": "",
+   "in_sort": "any",
+   "out_sort": "table",
+   "category": "drift",
+   "tier": "ledger",
+   "ledger": "opsspc",
+   "dim": "spc",
+   "in_sorts": [
+    "any"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "drift_baseline",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "drift",
+   "tier": "ledger",
+   "ledger": "opsspc",
+   "dim": "spc",
+   "in_sorts": [
+    "table",
+    "scalar"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "drift_monitor",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "drift",
+   "tier": "ledger",
+   "ledger": "opsspc",
+   "dim": "spc",
+   "in_sorts": [
+    "table",
+    "table"
+   ],
+   "gpu_tier": "none"
+  },
+  {
    "name": "driver_style",
    "halcon": "",
    "in_sort": null,
@@ -9581,6 +9987,66 @@
     "mask"
    ],
    "gpu_tier": "suitable"
+  },
+  {
+   "name": "drop_baseline_detect",
+   "halcon": "",
+   "in_sort": "points",
+   "out_sort": "table",
+   "category": "liquid_shape",
+   "tier": "ledger",
+   "ledger": "opsoptics",
+   "dim": "optics",
+   "in_sorts": [
+    "points"
+   ],
+   "gpu_tier": "partial"
+  },
+  {
+   "name": "drop_contact_angles",
+   "halcon": "",
+   "in_sort": "points",
+   "out_sort": "table",
+   "category": "liquid_shape",
+   "tier": "ledger",
+   "ledger": "opsoptics",
+   "dim": "optics",
+   "in_sorts": [
+    "points",
+    "any"
+   ],
+   "gpu_tier": "partial"
+  },
+  {
+   "name": "drop_profile",
+   "halcon": "",
+   "in_sort": "scalar",
+   "out_sort": "table",
+   "category": "liquid_shape",
+   "tier": "ledger",
+   "ledger": "opsoptics",
+   "dim": "optics",
+   "in_sorts": [
+    "scalar",
+    "scalar"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "drop_shape_fit",
+   "halcon": "",
+   "in_sort": "points",
+   "out_sort": "table",
+   "category": "liquid_shape",
+   "tier": "ledger",
+   "ledger": "opsoptics",
+   "dim": "optics",
+   "in_sorts": [
+    "points",
+    "any",
+    "scalar"
+   ],
+   "gpu_tier": "partial"
   },
   {
    "name": "dtof_cube_depth",
@@ -13061,6 +13527,63 @@
    "gpu_tier": "suitable"
   },
   {
+   "name": "formula_image",
+   "halcon": "",
+   "in_sort": "text",
+   "out_sort": "rgba",
+   "category": "formula",
+   "tier": "ledger",
+   "ledger": "opsannotate",
+   "dim": "annotate",
+   "in_sorts": [
+    "text"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
+   "name": "formula_mathml",
+   "halcon": "",
+   "in_sort": "text",
+   "out_sort": "text",
+   "category": "formula",
+   "tier": "ledger",
+   "ledger": "opsannotate",
+   "dim": "annotate",
+   "in_sorts": [
+    "text"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "formula_svg",
+   "halcon": "",
+   "in_sort": "text",
+   "out_sort": "text",
+   "category": "formula",
+   "tier": "ledger",
+   "ledger": "opsannotate",
+   "dim": "annotate",
+   "in_sorts": [
+    "text"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "formula_values",
+   "halcon": "",
+   "in_sort": "text",
+   "out_sort": "table",
+   "category": "formula",
+   "tier": "ledger",
+   "ledger": "opsannotate",
+   "dim": "annotate",
+   "in_sorts": [
+    "text",
+    "table"
+   ],
+   "gpu_tier": "none"
+  },
+  {
    "name": "four_f_filter",
    "halcon": "",
    "in_sort": "cimage",
@@ -13734,6 +14257,23 @@
     "points"
    ],
    "gpu_tier": "suitable"
+  },
+  {
+   "name": "gaussian_puff",
+   "halcon": "",
+   "in_sort": "any",
+   "out_sort": "any",
+   "category": "smoke_transport",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "any",
+    "scalar",
+    "any",
+    "scalar"
+   ],
+   "gpu_tier": "none"
   },
   {
    "name": "gaussian_transport_map",
@@ -15222,6 +15762,20 @@
    "gpu_tier": "suitable"
   },
   {
+   "name": "grow_surface",
+   "halcon": "",
+   "in_sort": "any",
+   "out_sort": "table",
+   "category": "grown_surface",
+   "tier": "ledger",
+   "ledger": "opsoptics",
+   "dim": "optics",
+   "in_sorts": [
+    "any"
+   ],
+   "gpu_tier": "none"
+  },
+  {
    "name": "gs_catalog_html",
    "halcon": "",
    "in_sort": "table",
@@ -16487,6 +17041,20 @@
    "dim": "math",
    "in_sorts": [],
    "gpu_tier": "partial"
+  },
+  {
+   "name": "illuminant_estimate",
+   "halcon": "",
+   "in_sort": "rgbimage",
+   "out_sort": "table",
+   "category": "white_balance",
+   "tier": "ledger",
+   "ledger": "opscolortransport",
+   "dim": "colortransport",
+   "in_sorts": [
+    "rgbimage"
+   ],
+   "gpu_tier": "suitable"
   },
   {
    "name": "illuminant_from_dichromatic_planes",
@@ -19737,6 +20305,20 @@
    "gpu_tier": "suitable"
   },
   {
+   "name": "line_defects",
+   "halcon": "",
+   "in_sort": "image2d",
+   "out_sort": "table",
+   "category": "line_defect",
+   "tier": "ledger",
+   "ledger": "opsspc",
+   "dim": "spc",
+   "in_sorts": [
+    "image2d"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
    "name": "line_features",
    "halcon": "",
    "in_sort": "matrix",
@@ -19775,6 +20357,20 @@
    "dim": "shape2d",
    "in_sorts": [
     "matrix"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
+   "name": "line_reference",
+   "halcon": "",
+   "in_sort": "video",
+   "out_sort": "table",
+   "category": "line_defect",
+   "tier": "ledger",
+   "ledger": "opsspc",
+   "dim": "spc",
+   "in_sorts": [
+    "video"
    ],
    "gpu_tier": "suitable"
   },
@@ -23851,6 +24447,35 @@
    "gpu_tier": "none"
   },
   {
+   "name": "object_judge",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "learn",
+   "tier": "ledger",
+   "ledger": "opsspc",
+   "dim": "spc",
+   "in_sorts": [
+    "table",
+    "table"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "object_learn",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "learn",
+   "tier": "ledger",
+   "ledger": "opsspc",
+   "dim": "spc",
+   "in_sorts": [
+    "table"
+   ],
+   "gpu_tier": "none"
+  },
+  {
    "name": "object_select",
    "halcon": "",
    "in_sort": "labels2d",
@@ -24497,6 +25122,20 @@
     "rgbimage"
    ],
    "gpu_tier": "suitable"
+  },
+  {
+   "name": "op_formula",
+   "halcon": "",
+   "in_sort": "text",
+   "out_sort": "table",
+   "category": "formula",
+   "tier": "ledger",
+   "ledger": "opsannotate",
+   "dim": "annotate",
+   "in_sorts": [
+    "text"
+   ],
+   "gpu_tier": "none"
   },
   {
    "name": "opd_map",
@@ -28040,6 +28679,25 @@
    "gpu_tier": "suitable"
   },
   {
+   "name": "pour_from_tilt",
+   "halcon": "",
+   "in_sort": "signal",
+   "out_sort": "table",
+   "category": "liquid_vessel",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "signal",
+    "scalar",
+    "scalar",
+    "scalar",
+    "scalar",
+    "scalar"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
    "name": "pour_scene_mjcf",
    "halcon": "",
    "in_sort": "scalar",
@@ -31188,6 +31846,20 @@
    "gpu_tier": "suitable"
   },
   {
+   "name": "result_latex",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "formula",
+   "tier": "ledger",
+   "ledger": "opsannotate",
+   "dim": "annotate",
+   "in_sorts": [
+    "table"
+   ],
+   "gpu_tier": "none"
+  },
+  {
    "name": "retardation_convert",
    "halcon": "",
    "in_sort": "image2d",
@@ -32173,6 +32845,42 @@
    "gpu_tier": "required"
   },
   {
+   "name": "scalar_transport_2d",
+   "halcon": "",
+   "in_sort": "image2d",
+   "out_sort": "table",
+   "category": "smoke_transport",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "image2d",
+    "any",
+    "scalar",
+    "scalar",
+    "scalar"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
+   "name": "scalar_transport_3d",
+   "halcon": "",
+   "in_sort": "voxel",
+   "out_sort": "table",
+   "category": "smoke_transport",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "voxel",
+    "any",
+    "scalar",
+    "scalar",
+    "scalar"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
    "name": "scale_bar",
    "halcon": "",
    "in_sort": "image2d",
@@ -32519,6 +33227,34 @@
     "score"
    ],
    "gpu_tier": "partial"
+  },
+  {
+   "name": "scratch_reference",
+   "halcon": "",
+   "in_sort": "video",
+   "out_sort": "table",
+   "category": "line_defect",
+   "tier": "ledger",
+   "ledger": "opsspc",
+   "dim": "spc",
+   "in_sorts": [
+    "video"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
+   "name": "scratch_regions",
+   "halcon": "",
+   "in_sort": "image2d",
+   "out_sort": "table",
+   "category": "line_defect",
+   "tier": "ledger",
+   "ledger": "opsspc",
+   "dim": "spc",
+   "in_sorts": [
+    "image2d"
+   ],
+   "gpu_tier": "suitable"
   },
   {
    "name": "sdf_intersect",
@@ -33456,6 +34192,22 @@
    "in_sorts": [
     "mesh",
     "vector"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
+   "name": "shallow_water_2d",
+   "halcon": "",
+   "in_sort": "image2d",
+   "out_sort": "table",
+   "category": "shallow_water",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "image2d",
+    "scalar",
+    "scalar"
    ],
    "gpu_tier": "suitable"
   },
@@ -34551,6 +35303,35 @@
    "gpu_tier": "suitable"
   },
   {
+   "name": "slosh_modes",
+   "halcon": "",
+   "in_sort": "scalar",
+   "out_sort": "table",
+   "category": "liquid_vessel",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "scalar"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "slosh_period_fit",
+   "halcon": "",
+   "in_sort": "signal",
+   "out_sort": "table",
+   "category": "liquid_vessel",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "signal",
+    "scalar"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
    "name": "smallest_box3",
    "halcon": "",
    "in_sort": "points",
@@ -34717,6 +35498,74 @@
     "points",
     "points",
     "points"
+   ],
+   "gpu_tier": "partial"
+  },
+  {
+   "name": "soft_box_mesh",
+   "halcon": "",
+   "in_sort": null,
+   "out_sort": "table",
+   "category": "soft_body",
+   "tier": "ledger",
+   "ledger": "ops3d",
+   "dim": "3d",
+   "in_sorts": [],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "soft_equilibrium",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "soft_body",
+   "tier": "ledger",
+   "ledger": "ops3d",
+   "dim": "3d",
+   "in_sorts": [
+    "table",
+    "table"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "soft_grip",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "table",
+   "category": "soft_body",
+   "tier": "ledger",
+   "ledger": "ops3d",
+   "dim": "3d",
+   "in_sorts": [
+    "table",
+    "table"
+   ],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "soft_material",
+   "halcon": "",
+   "in_sort": null,
+   "out_sort": "table",
+   "category": "soft_body",
+   "tier": "ledger",
+   "ledger": "ops3d",
+   "dim": "3d",
+   "in_sorts": [],
+   "gpu_tier": "none"
+  },
+  {
+   "name": "soft_solid_mesh",
+   "halcon": "",
+   "in_sort": "mesh",
+   "out_sort": "table",
+   "category": "soft_body",
+   "tier": "ledger",
+   "ledger": "ops3d",
+   "dim": "3d",
+   "in_sorts": [
+    "mesh"
    ],
    "gpu_tier": "partial"
   },
@@ -36230,6 +37079,38 @@
    "gpu_tier": "none"
   },
   {
+   "name": "stress_from_strain",
+   "halcon": "",
+   "in_sort": "image2d",
+   "out_sort": "table",
+   "category": "solid",
+   "tier": "ledger",
+   "ledger": "opspiv",
+   "dim": "piv",
+   "in_sorts": [
+    "image2d",
+    "image2d",
+    "image2d"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
+   "name": "stress_uncertainty",
+   "halcon": "",
+   "in_sort": "images",
+   "out_sort": "table",
+   "category": "solid",
+   "tier": "ledger",
+   "ledger": "opspiv",
+   "dim": "piv",
+   "in_sorts": [
+    "images",
+    "images",
+    "images"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
    "name": "striker_plan",
    "halcon": "",
    "in_sort": "any",
@@ -36654,6 +37535,20 @@
    "gpu_tier": "suitable"
   },
   {
+   "name": "surface_image",
+   "halcon": "",
+   "in_sort": "table",
+   "out_sort": "rgbimage",
+   "category": "grown_surface",
+   "tier": "ledger",
+   "ledger": "opsoptics",
+   "dim": "optics",
+   "in_sorts": [
+    "table"
+   ],
+   "gpu_tier": "suitable"
+  },
+  {
    "name": "surface_normals",
    "halcon": "",
    "in_sort": "image2d",
@@ -36682,6 +37577,18 @@
    "gpu_tier": "suitable"
   },
   {
+   "name": "surface_parts",
+   "halcon": "",
+   "in_sort": null,
+   "out_sort": "table",
+   "category": "grown_surface",
+   "tier": "ledger",
+   "ledger": "opsoptics",
+   "dim": "optics",
+   "in_sorts": [],
+   "gpu_tier": "none"
+  },
+  {
    "name": "surface_psd",
    "halcon": "",
    "in_sort": "depth",
@@ -36694,6 +37601,18 @@
     "depth"
    ],
    "gpu_tier": "suitable"
+  },
+  {
+   "name": "surface_recipes",
+   "halcon": "",
+   "in_sort": null,
+   "out_sort": "table",
+   "category": "grown_surface",
+   "tier": "ledger",
+   "ledger": "opsoptics",
+   "dim": "optics",
+   "in_sorts": [],
+   "gpu_tier": "none"
   },
   {
    "name": "surface_reflectance",
@@ -37268,6 +38187,23 @@
    "ledger": "opsoptics",
    "dim": "optics",
    "in_sorts": [],
+   "gpu_tier": "suitable"
+  },
+  {
+   "name": "tank_drain",
+   "halcon": "",
+   "in_sort": "signal",
+   "out_sort": "table",
+   "category": "liquid_vessel",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "signal",
+    "scalar",
+    "scalar",
+    "any"
+   ],
    "gpu_tier": "suitable"
   },
   {
@@ -37887,6 +38823,25 @@
     "signal"
    ],
    "gpu_tier": "suitable"
+  },
+  {
+   "name": "thacker_bowl",
+   "halcon": "",
+   "in_sort": "any",
+   "out_sort": "table",
+   "category": "shallow_water",
+   "tier": "ledger",
+   "ledger": "opsdrive",
+   "dim": "drive",
+   "in_sorts": [
+    "any",
+    "scalar",
+    "scalar",
+    "scalar",
+    "scalar",
+    "scalar"
+   ],
+   "gpu_tier": "none"
   },
   {
    "name": "thermo_optic_coefficient",
@@ -42048,6 +43003,21 @@
     "any"
    ],
    "gpu_tier": "none"
+  },
+  {
+   "name": "white_balance",
+   "halcon": "",
+   "in_sort": "rgbimage",
+   "out_sort": "rgbimage",
+   "category": "white_balance",
+   "tier": "ledger",
+   "ledger": "opscolortransport",
+   "dim": "colortransport",
+   "in_sorts": [
+    "rgbimage",
+    "table"
+   ],
+   "gpu_tier": "suitable"
   },
   {
    "name": "whiten_by_psd",

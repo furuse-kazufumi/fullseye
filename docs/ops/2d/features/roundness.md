@@ -9,7 +9,7 @@ gpu: 鎖の中だけ(lbl_roundness)
 examples: [gallery2d_features, shape_factors_closed_form]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # roundness — 2D `features` op
@@ -42,6 +42,14 @@ version: 1.3.7  # fullseye lib version this note was generated for
 どれだけ埋めるか」を見るのに対し、こちらは**縁の凸凹**を見る。
 
 ``a``, ``b`` は未使用。
+
+$$R = 1 - \frac{\sigma}{\mu}$$
+
+v の中で一番大きいひと続きの塊についての値
+
+R = `return` · σ = `std(edge_distances(v))` [px] · μ = `mean(edge_distances(v))` [px]
+
+- `edge_distances`: 重心から縁の画素それぞれまでの距離
 
 ## 詳しい使い方ガイド
 

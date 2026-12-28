@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_spc]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # spc_mt_sn_ratio — SPC `mt` op
@@ -44,6 +44,11 @@ abnormal sample at distance 10 scores exactly 20 dB.
 zero distance would divide by zero: an abnormal sample sitting exactly on the
 unit-space centre means the subset separates nothing), or non-finite input.
 
+$$\eta = - 10 \log_{10} m$$
+
+η = `sn_ratio_db` [dB] · m = `mean(1 / md**2)`
+
+
 ## 参考(サンプルデータ・文献)
 
 - [サンプルデータ カタログ(DL URL / ライセンス)](../../SAMPLES.md) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。
@@ -56,7 +61,7 @@ unit-space centre means the subset separates nothing), or non-finite input.
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[mt_space](mt_space.md) · [mt_distance](mt_distance.md) · [mt_items](mt_items.md) · [mt_limit](mt_limit.md) · [mt_ranges](mt_ranges.md) · [mt_optimize](mt_optimize.md) · [msa_anova_table](../msa/msa_anova_table.md) · [msa_gauge_rr](../msa/msa_gauge_rr.md)
+[mt_space](mt_space.md) · [mt_distance](mt_distance.md) · [mt_items](mt_items.md) · [mt_limit](mt_limit.md) · [mt_ranges](mt_ranges.md) · [mt_optimize](mt_optimize.md) · [object_learn](../learn/object_learn.md) · [object_judge](../learn/object_judge.md)
 
 ## 同カテゴリ(`mt`)
 

@@ -15,6 +15,11 @@
 <p>★2026-09-26까지 <code style="color:#22d3bf">min(1, ...)</code>로 포화시키고 있었다 —— 가늘고 긴 형상(폭 4·길이 80 이상)에서 <b>전부 1.0</b>이 되어, 형상이 다른데 같은 수가 반환되었다. 값 범위 [0,1]은 feature의 계약이 아니다(<code style="color:#22d3bf">docs/hardening/features-saturated-at-one.md</code>).</p>
 <p>moments_region_2nd_invar? ? op? ?? ?? ???? ?? ?? ???? DeprecationWarning? ?? 2.0?? ????. HALCON ???? 5?? 3???. docs/KNOWN_ISSUES.md ?52.</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code>는 사용하지 않는다.</p>
+<p><code class="formula">\eta = \frac{\mu_{20} + \mu_{02}}{A^{2}}</code></p>
+<p>v 안에서 가장 큰 연결 덩어리에 대한 값</p>
+<p>η = <code style="color:#22d3bf">return</code> · μ_20 = <code style="color:#22d3bf">central_moment(v, 2, 0)</code> [px^4] · μ_02 = <code style="color:#22d3bf">central_moment(v, 0, 2)</code> [px^4] · A = <code style="color:#22d3bf">area(v)</code> [px^2]</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">central_moment</code>: 화소마다 (행 - 행 평균)^p (열 - 열 평균)^q 의 합</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">area</code>: 가장 큰 연결 덩어리의 화소 수</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features 패밀리 가이드</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>

@@ -8,7 +8,7 @@ gpu: なし
 examples: [primitive_fitting_3d, roi_domain_boundary]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # fit_sphere3 — 3D `geometry` op
@@ -27,6 +27,15 @@ cover only a cap of the sphere. Exact for points on a sphere. Like every least-s
 fit it follows outliers (``ransac_sphere`` does not). Returns
 ``center`` (``cd/cr/cc``), radius ``r``, and the RMS radial residual. Raises
 ``ValueError`` on < 4 points or a coplanar set (no finite sphere).
+
+$$s = \sqrt{\frac{S}{n}}$$
+
+s = `rms` · S = `sum((sqrt(sum((points - return['center'])**2, axis=1)) - return['r'])**2)` · n = `len(points)`
+
+教科書の形(この op の計算とは違う):
+
+$$s = \sqrt{\frac{S}{n - 4}}$$
+
 
 ## 参考(サンプルデータ・文献)
 

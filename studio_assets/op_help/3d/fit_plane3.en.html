@@ -6,6 +6,10 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Least-squares 3-D plane fit to <code style="color:#22d3bf">(depth, row, col)</code> points.</p>
 <p>The fit is the plane through the centroid whose normal is the smallest principal axis (minimises the sum of squared point-to-plane distances). Returns <code style="color:#22d3bf">center</code> (<code style="color:#22d3bf">cd/cr/cc</code>), a unit <code style="color:#22d3bf">normal</code> (depth, row, col), and the RMS point-to-plane residual. Raises <code style="color:#22d3bf">ValueError</code> on &lt; 3 points or a collinear set (the normal is undefined).</p>
+<p><code class="formula">s = \sqrt{\frac{S}{n}}</code></p>
+<p>s = <code style="color:#22d3bf">rms</code> · S = <code style="color:#22d3bf">sum(((points - return[&#x27;center&#x27;]) @ return[&#x27;normal&#x27;])**2)</code> · n = <code style="color:#22d3bf">len(points)</code></p>
+<p>Textbook form (this op computes something different):</p>
+<p><code class="formula">s = \sqrt{\frac{S}{n - 3}}</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>
 <p style="margin:2px 0 2px 12px">• Sample-data catalog (download URLs / licences) — 2-D uses skimage.data (BSD/public domain) plus synthetic images; 3-D lists download URLs for real data sources (Stanford, PDS, …).</p>
 <p style="margin:2px 0 2px 12px">• Operator provenance and references — the sources of the research/methods this op family came from.</p>

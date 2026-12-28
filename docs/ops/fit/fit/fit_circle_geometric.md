@@ -8,7 +8,7 @@ gpu: なし
 examples: [fit_ops_from_knowhow]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # fit_circle_geometric — FIT `fit` op
@@ -29,6 +29,15 @@ of function evaluations. ``radius_limit_factor`` bounds the fitted radius
 relative to the point-cloud span; an exceeded bound is reported as
 ``ValueError`` instead of returning a line-like, effectively infinite
 circle. Non-finite, collinear, or fewer than three points are also rejected.
+
+$$s = \sqrt{\frac{S}{n}}$$
+
+s = `rms` · S = `sum((hypot(points[:, 0] - return['cy'], points[:, 1] - return['cx']) - return['r'])**2)` · n = `len(points)`
+
+教科書の形(この op の計算とは違う):
+
+$$s = \sqrt{\frac{S}{n - 3}}$$
+
 
 ## 参考(サンプルデータ・文献)
 

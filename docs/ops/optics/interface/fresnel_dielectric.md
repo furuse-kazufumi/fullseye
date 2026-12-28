@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: [example_polarization_metal, glass_and_mirror_optics, poc_phase_measuring_deflectometry, poc_polarization_specular, poc_pv_thermal_survey, poc_shape_from_polarization]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # fresnel_dielectric — OPTICS `interface` op
@@ -32,6 +32,34 @@ Brewster 角で p 偏光が 0(1e-15 未満)、臨界角超で 1.0。
 透過率は 1 − R(吸収の無い界面なのでエネルギーが閉じる)。
 
 空の入力(``cos_i`` が 0 要素)は ValueError。
+
+$$R = \frac{1}{2} \left( \left( \frac{n_{1} c_{i} - n_{2} c_{t}}{n_{1} c_{i} + n_{2} c_{t}} \right)^{2} + \left( \frac{n_{1} c_{t} - n_{2} c_{i}}{n_{1} c_{t} + n_{2} c_{i}} \right)^{2} \right)$$
+
+この式が成り立つのは次の時だけ: `polarization == 'unpolarized' and n1 * sqrt(1 - cos_i**2) <= n2`
+
+R = `return` · n_1 = `n1` · n_2 = `n2` · c_i = `abs(cos_i)` · c_t = `sqrt(1 - (n1 / n2)**2 * (1 - cos_i**2))`
+
+
+$$R = \left( \frac{n_{1} c_{i} - n_{2} c_{t}}{n_{1} c_{i} + n_{2} c_{t}} \right)^{2}$$
+
+この式が成り立つのは次の時だけ: `polarization == 's' and n1 * sqrt(1 - cos_i**2) <= n2`
+
+R = `return` · n_1 = `n1` · n_2 = `n2` · c_i = `abs(cos_i)` · c_t = `sqrt(1 - (n1 / n2)**2 * (1 - cos_i**2))`
+
+
+$$R = \left( \frac{n_{1} c_{t} - n_{2} c_{i}}{n_{1} c_{t} + n_{2} c_{i}} \right)^{2}$$
+
+この式が成り立つのは次の時だけ: `polarization == 'p' and n1 * sqrt(1 - cos_i**2) <= n2`
+
+R = `return` · n_1 = `n1` · n_2 = `n2` · c_i = `abs(cos_i)` · c_t = `sqrt(1 - (n1 / n2)**2 * (1 - cos_i**2))`
+
+
+$$R = 1$$
+
+この式が成り立つのは次の時だけ: `n1 * sqrt(1 - cos_i**2) > n2`
+
+R = `return`
+
 
 ## ファミリ共通の入力契約(fail-closed)
 

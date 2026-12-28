@@ -871,6 +871,9 @@ def illuminant_from_dichromatic_planes(image_rgb, labels, min_pixels=16,
                                        min_intersection_ratio=1e-6):
     """Recover the illuminant colour from two or more materials. → unit 3-vector.
 
+    Colour / color constancy from highlights: the light's colour for white balance without a grey card, when two
+    or more materials show highlights. With a card, or with no highlights, see :mod:`colorconstancy`.
+
     Lee's construction (1986). Under the dichromatic model every pixel of one
     material lies in the plane spanned by that material's body colour and the
     illuminant colour, so each material contributes a plane through the origin

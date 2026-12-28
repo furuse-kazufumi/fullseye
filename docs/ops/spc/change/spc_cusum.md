@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_spc]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # spc_cusum — SPC `change` op
@@ -40,6 +40,17 @@ grows at exactly ``d - k`` per sample.
 **Raises** ``ValueError``: a non-1-D / empty *signal*, a non-finite
 *target* / *k* / *h*, a negative *k*, or a non-positive *h*.
 
+$$C_{i} = \max ( 0 , C_{i - 1} + x_{i} - T - k )$$
+
+C_i = `c_plus[1]` · C_i−1 = `return['c_plus'][0]` · x_i = `signal[1]` · T = `target` · k = `k`
+
+教科書の形(この op の計算とは違う):
+
+$$C_{i} = \max ( 0 , C_{i - 1} + x_{i} - T - k \sigma )$$
+
+σ = `std(signal, ddof=1)`
+
+
 ## 参考(サンプルデータ・文献)
 
 - [サンプルデータ カタログ(DL URL / ライセンス)](../../SAMPLES.md) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。
@@ -52,7 +63,7 @@ grows at exactly ``d - k`` per sample.
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[mt_space](../mt/mt_space.md) · [mt_distance](../mt/mt_distance.md) · [mt_items](../mt/mt_items.md) · [mt_limit](../mt/mt_limit.md) · [mt_ranges](../mt/mt_ranges.md) · [mt_optimize](../mt/mt_optimize.md) · [msa_anova_table](../msa/msa_anova_table.md) · [msa_gauge_rr](../msa/msa_gauge_rr.md)
+[mt_space](../mt/mt_space.md) · [mt_distance](../mt/mt_distance.md) · [mt_items](../mt/mt_items.md) · [mt_limit](../mt/mt_limit.md) · [mt_ranges](../mt/mt_ranges.md) · [mt_optimize](../mt/mt_optimize.md) · [object_learn](../learn/object_learn.md) · [object_judge](../learn/object_judge.md)
 
 ## 同カテゴリ(`change`)
 

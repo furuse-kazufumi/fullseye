@@ -17,6 +17,11 @@
 <p>Wie bei HALCON wird mit <code style="color:#22d3bf">max(1, C)</code> <b>nach unten</b> abgeschnitten (weil die Pixelnäherung unter 1 fallen kann. HALCON 23.11 beschreibt <code style="color:#22d3bf">compactness</code> so: „C = max(1, C′)“, „The value of C is clipped to 1.0“, und die Zusicherung zum Rückgabewert lautet <code style="color:#22d3bf">Compactness &gt;= 1.0 || Compactness == 0</code>). Kreisscheiben mit Radius 3 bis 6 ergeben 1.0. Ist die Region leer, 0.</p>
 <p>★Bis 2026-11-05 (adversariale Prüfung, Runde 2, P2) stand in dieser Beschreibung „hier wird nicht abgeschnitten“ -- die Implementierung verwendet seit 2026-09-26 HALCONs <code style="color:#22d3bf">max(1, C)</code>, nur der Beschreibungstext war auf dem früheren Stand stehen geblieben.</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> werden nicht verwendet.</p>
+<p><code class="formula">C = \max \left( 1 , \frac{P^{2}}{4 \pi A} \right)</code></p>
+<p>für das größte zusammenhängende Stück in v</p>
+<p>C = <code style="color:#22d3bf">return</code> · P = <code style="color:#22d3bf">perimeter(v)</code> [px] · A = <code style="color:#22d3bf">area(v)</code> [px^2]</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">perimeter</code>: Länge seines Umrisses</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">area</code>: Pixelzahl des größten zusammenhängenden Stücks</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführlicher Anwendungsleitfaden</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">Leitfaden zur Familie gallery2d_features</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>

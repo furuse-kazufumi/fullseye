@@ -117,6 +117,19 @@ _GOOD_PARTS = r"\bgood (?:and bad )?(?:parts?|samples?|ones|products?)\b|\bgutte
 _BAD_PARTS = r"\bbad\b|\bschlechten?\b|不良|불량"
 _FRAMES = r"\bcoordinate (?:frames?|systems?)\b|\bkoordinatensystem\w*|座標系|坐标系|座標の木|좌표계"
 
+#: Words of the rows for 1.3.8. / 1.3.8 の行で使う語。
+_FORMULA = r"\b(formulas?|equations?|latex|formeln?)\b|数式|公式|수식"
+_ARM = r"\b(robot\w*|arm|roboterarm\w*)\b|ロボット|腕|机械臂|機械臂|로봇"
+_HELD = r"\b(held|holds?|gehalten\w*)\b|つかんだ|抓住的|잡은"
+_RUBBER = r"\b(rubber|foam|silicone|gummi|schaum\w*)\b|ゴム|スポンジ|シリコーン|橡胶|橡膠|고무|스펀지"
+_CABLE = r"\b(cables?|hoses?|wires?|kabeln?)\b|ケーブル|ホース|电缆|電纜|케이블"
+_INSPECT = r"\b(inspection\w*|scores?|prüfung\w*)\b|検査|检测|檢測|검사"
+_SCRATCH = r"\b(scratch\w*|kratzer\w*)\b|傷|划痕|刮痕|스크래치|긁힘"
+_GOOD_IMAGE = r"\bgood (?:images?|pictures?|parts?|samples?)\b|\bgutbilde\w*|(?<!不)良品|양품"
+_DROP = r"\b(drops?|droplets?|tropfens?)\b|水滴|液滴|물방울"
+_SMOKE = r"\b(smoke|gas|mist|rauch)\b|煙|ガス|烟|煙霧|연기"
+_MADE_SURFACE = r"\b(surfaces?|oberflächen?)\b|表面|표면"
+
 #: The operators of 1.3.6 (clouds, splats, groups, tables of regions, cameras, planes, solids) and 1.3.7 (robot arms, frames, good and bad
 #: parts), and the choice at a place of 1.3.5. Each row
 #: names its kind of data, so it stands in front of the general rows of :data:`TASKS`.
@@ -206,6 +219,51 @@ _TASKS_NAMED_DATA = (
     ((_MESH, r"\b(slic\w*|cut\w*|section|schneiden|schnitt)\b|輪切り|切る|切った|断面|切开|切開|截面|잘라|단면"), r"\b(profile|spin\w*|slic\w* thickness|gcode|print\w*)\b|回し|印刷", ("mesh_cut_by_plane",)),
     ((_MESH, r"\b(box|cube|sphere|cylinder|quader|kugel)\b|箱|球|円柱|盒|상자", r"\b(make|making|create|generate|build|erzeugen)\b|作[りるっ]|用意|生成|產生|만들"), r"\bfit\w*\b|当てはめ", ("mesh_from_shape",)),
     ((_MESH + r"|\bsolid\b|立体|立體", r"\b(shadows?|schatten)\b|影(?!像)|그림자"), r"\bremov\w*\b|消|除", ("mesh_shadow_region",)),
+    # formulas, held parts, soft bodies, cables, drops, liquids, smoke, grown surfaces, lines and drift (1.3.8)
+    ((_FORMULA, r"\b(position|size|layout)\b|置き場所|大きさ|位置|위치", _IMG), None, ("annotate_formula_layout", "annotate_formula")),
+    ((_FORMULA, r"\b(turn|convert|into|as|umwandeln)\b|にしたい|変換|转成|轉成|변환", _IMG), None, ("formula_image", "annotate_formula")),
+    ((r"\bnames?\b", r"\bdimensions?\b", r"\bshapes?\b", _IMG), None, ("annotate_shapes",)),
+    ((_FORMULA, _IMG + "|影像|图像|이미지|\\b(?:bild|picture)\\b", r"\b(writ\w*|draw\w*|schreib\w*)\b|書き|写公式|寫公式|쓰기"), None, ("annotate_formula",)),
+    ((r"\b(formula|equation|formel)\b|計算式|数式|公式|수식", r"\b(operators?|ops?|this step)\b|この処理|演算子|オペレータ|算子|연산자"), None, ("op_formula",)),
+    ((_ARM, r"\b(reach\w*|erreich\w*)\b|届く|届か|够到|夠到|닿"), None, ("arm_reach",)),
+    ((_HELD, r"\b(attach\w*|befestig\w*)\b|付ける|取り付け|装到|裝到|붙이"), None, ("arm_attach", "arm_grasp")),
+    ((r"\b(arm|robot\w*|gripper)\b|腕|ロボット|ハンド|机械臂|機械臂|로봇", r"\b(grasps?|grasping|greif\w*)\b|つかんだ状態|つかむ|抓住|잡"), r"\b(force|soft)\b|力|柔らか", ("arm_grasp", "arm_attach")),
+    ((_HELD, r"\b(releas\w*|put\w* down|loslassen)\b|放して|放す|離す|松开|鬆開|놓"), None, ("arm_release",)),
+    ((_ARM + r"|\broboters?\b", r"\b(collision[- ]free|avoid\w*|obstacles?|hindernis\w*)\b|よけ|避け|障害物|避开|避開|장애물|피하"), None, ("arm_free_path", "arm_motion_clearance")),
+    ((r"\bgripper\b|ハンド|夹爪|夾爪|그리퍼", r"\b(clearance|clos\w*|collid\w*)\b|ぶつか|閉じ|すき間|碰|부딪"), None, ("arm_gripper_clearance",)),
+    ((_ARM, r"\bclearance\b|すき間|隙間|间隙|間隙|틈", r"\b(motion|path|bewegung)\b|動き|経路|途中|运动|運動|움직"), None, ("arm_motion_clearance",)),
+    ((r"\bmoveit\b|\bplanning scene\b", _SAVE), None, ("arm_scene_write", "arm_scene_read")),
+    ((r"\bmoveit\b|\bplanning scene\b",), _SAVE, ("arm_scene_read", "arm_scene_write")),
+    ((r"\bsrdf\b",), None, ("arm_srdf_read",)),
+    ((r"\burdf\b", _SAVE), None, ("arm_urdf_write", "arm_from_urdf")),
+    ((_ARM, r"\brods?\b|\bstäbe?n?\b|棒|막대"), None, ("arm_with_rods",)),
+    ((_RUBBER, r"\b(constants?|stiff\w*|hardness|material)\b|硬さ|定数|材料|硬度|경도"), r"\b(deform\w*|stress)\b|応力", ("soft_material",)),
+    ((_RUBBER, r"\b(deform\w*|stress|load\w*|press\w*|\w*verform\w*)\b|応力|押し|変形|变形|變形|변형"), None, ("soft_equilibrium", "soft_material")),
+    ((_CABLE, r"\b(stiff\w*|biegesteif\w*)\b|硬さ|刚度|剛度|강성", r"\bshape\b|形から|形状|모양"), None, ("cable_stiffness_from_shape",)),
+    ((_CABLE, r"\b(shape|sag\w*|hang\w*|slack|durchhang\w*)\b|たるみ|垂れ|形|下垂|처짐"), r"\bstiff\w*|硬さ", ("cable_shape",)),
+    ((_PHOTO + r"|\bphotographs?\b", r"\bdisplacements?\b|変位|位移|변위", r"\bload\w*|荷重|载荷|載荷|하중"), None, ("dic_displacement", "cad_compare_photo")),
+    ((_INSPECT, r"\b(baseline|good period)\b|調子|良い時|基线|基線|기준선"), None, ("drift_baseline", "drift_monitor")),
+    ((_INSPECT, r"\bdrift\w*\b|ずれて|ずれが|漂移|드리프트"), r"\blog\b|記録", ("drift_monitor", "drift_baseline")),
+    ((r"\b(log|record)\b|記録|日志|日誌|기록", r"\b(altered|tamper\w*|changed)\b|書き換え|改ざん|篡改|竄改|위조"), None, ("drift_audit_check",)),
+    ((_SCRATCH, _GOOD_IMAGE), None, ("scratch_reference", "line_reference")),
+    ((r"\bline defects?\b|線の欠陥|線状の欠陥|线状缺陷|線狀缺陷|선 결함", _GOOD_IMAGE), None, ("line_reference", "scratch_reference")),
+    ((r"\b(cracks?|risse?)\b|ひび|線状の傷|亀裂|裂纹|裂紋|균열", r"\b(length|width|länge|breite)\b|長さ|幅|长度|長度|길이"), None, ("line_defects", "scratch_regions")),
+    ((_SCRATCH, _FIND + r"|見つけ|찾|找"), _GOOD_IMAGE, ("scratch_regions", "line_defects")),
+    ((r"\bgr[ea]y card\b|\bgraukarte\b|グレーカード|灰卡|그레이 ?카드",), None, ("illuminant_estimate", "white_balance")),
+    ((r"\bwhite balance\b|\bweißabgleich\b|ホワイトバランス|白平衡|화이트 ?밸런스",), None, ("white_balance", "illuminant_estimate", "awb_gains")),
+    ((_DROP, r"\b(contact angles?|kontaktwinkel)\b|接触角|接觸角|접촉각"), None, ("drop_contact_angles", "drop_shape_fit")),
+    ((_DROP, r"\bbaseline\b|載っている|基线|基線|기준선"), None, ("drop_baseline_detect",)),
+    ((_DROP, r"\b(profile|shape)\b|形|形状|모양"), r"\btension\b|張力|张力|장력", ("drop_profile", "drop_shape_fit")),
+    ((r"\btanks?\b|タンク|水槽|水箱|탱크", r"\b(drain\w*|empt\w*|leer\w*)\b|抜け|排水|排空|배수"), None, ("tank_drain",)),
+    ((_SMOKE, r"\b(exact|solution|puff)\b|かたまり|正解|精确解|精確解|정확한"), None, ("gaussian_puff",)),
+    ((_SMOKE, r"\b(3-?d|volume)\b|立体|三次元|三维|三維|3차원"), None, ("scalar_transport_3d", "scalar_transport_2d")),
+    ((_SMOKE, r"\b(flow|spread\w*|carried|wind|ausbreitung|strömung)\b|広が|流れ|扩散|擴散|퍼지"), None, ("scalar_transport_2d", "scalar_transport_3d")),
+    ((r"\b(shallow water|sloshing in a bowl)\b|浅い水|浅水|淺水|얕은 물", r"\b(exact|solution)\b|正解|確かめ|精确|精確|정확"), None, ("thacker_bowl", "shallow_water_2d")),
+    ((r"\b(water|spill\w*|wasser)\b|水|물", r"\b(floor|spill\w*|boden)\b|床|地面|바닥"), None, ("shallow_water_2d",)),
+    ((_MADE_SURFACE, r"\brecipes?\b|\brezepte?\b|作り方|配方|레시피", r"\blist\b|一覧|列表|목록"), r"\bsteps?\b|工程", ("surface_recipes", "surface_parts")),
+    ((_MADE_SURFACE, r"\bsteps?\b|\bschritte?\b|工程|步骤|步驟|단계"), None, ("surface_parts", "surface_recipes")),
+    ((_MADE_SURFACE, r"\b(simulat\w*|grow\w*|generat\w*)\b|模擬|作った|作る|模拟|시뮬", r"\b(light|render\w*|illuminat\w*)\b|照明|写し|光照|조명"), None, ("surface_image", "grow_surface")),
+    ((_MADE_SURFACE, r"\b(simulat\w*|grow\w*|generat\w*)\b|模擬|模拟|시뮬"), None, ("grow_surface", "surface_image")),
     # robot arms, coordinate frames, good and bad parts (1.3.7)
     ((_ROBOT, r"\b(writ(?:e|es|ing)|schreib\w*|handwriting)\b|字を書|書かせ|写字|寫字|글씨"),
      r"\b(files?|pose|program\w*|code|datei)\b|姿勢|位姿|ファイル|文件|檔案|자세|파일", ("arm_writing_path", "text_strokes", "arm_path")),

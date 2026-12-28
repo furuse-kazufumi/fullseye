@@ -9,7 +9,7 @@ gpu: 鎖の中だけ(lbl_area_holes)
 examples: [gallery2d_features]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # area_holes — 2D `features` op
@@ -38,6 +38,15 @@ version: 1.3.7  # fullseye lib version this note was generated for
 の ``area_holes``（Compute the area of holes of regions.）に相当。
 
 ``a``, ``b`` は未使用。
+
+$$r = \frac{A_{f} - A}{A_{f}}$$
+
+v の中で一番大きいひと続きの塊についての値
+
+r = `return` · A_f = `filled_area(v)` [px^2] · A = `area(v)` [px^2]
+
+- `filled_area`: 穴を埋めた時の画素の数
+- `area`: 一番大きい塊の画素の数
 
 ## 詳しい使い方ガイド
 

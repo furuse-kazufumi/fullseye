@@ -2064,7 +2064,13 @@ def lens_shading_correct(raw, gain):
 
 
 def awb_gains(rgb, method="gray_world", percentile=99.0):
-    """Estimate white-balance gains ``(g_R, g_G, g_B)`` with ``g_G = 1``.
+    """Estimate white-balance gains ``(g_R, g_G, g_B)`` with ``g_G = 1`` (white balance, colour / color
+    constancy without a reference).
+
+    The statistics are taken on the values as given: pass linear RGB. On sRGB values the gains are those of the
+    encoded image, not of the light. :mod:`colorconstancy` (``illuminant_estimate``, ``white_balance``) linearises
+    first, takes a grey card or a white part (``method="reference"``), adds shades-of-gray and gray-edge, and
+    leaves out saturated pixels and says when the light looks mixed.
 
     ``method="gray_world"``: the scene averages to grey, so ``g_c = mean_G /
     mean_c`` (Buchsbaum, 1980). ``method="white_patch"``: the brightest
@@ -2162,7 +2168,8 @@ def raw_demosaic_bilinear(raw, pattern="RGGB"):
 
 def color_correction_matrix(rgb, ccm, normalize_rows=True):
     """Apply a 3x3 colour-correction matrix: ``out = rgb @ ccm.T`` per pixel,
-    clipped to ``[0, 1]``.
+    clipped to ``[0, 1]`` (colour / color correction; for white balance, a diagonal matrix, see
+    :mod:`colorconstancy`).
 
     The CCM maps the sensor's spectral response onto the display primaries. With
     *normalize_rows* (default) every row is divided by its sum so that **white

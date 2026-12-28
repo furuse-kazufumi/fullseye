@@ -63,14 +63,18 @@ PARTIAL = {
         "final_genuine.create_ocv_proj",
         "per-pixel mean and standard-deviation template of the training images",
         "no character segmentation or projection model (HALCON OCV)"),
+    "do_ocv_simple": (
+        "final_genuine.do_ocv_simple",
+        "compares one cropped character with the training images (shape, ink, overlap, pieces, edge blur, contrast) and answers ok, defect or unsure",
+        "no character segmentation, no projection model, no choice of what to adapt"),
     "create_bead_inspection_model": (
         "final_genuine.create_bead_inspection_model",
         "stores the reference centre path, the nominal width and a tolerance",
         "no bead appearance model"),
     "apply_bead_inspection_model": (
         "final_genuine.apply_bead_inspection_model",
-        "flags reference-path points farther than width/2 + tol from the bead mask (distance transform)",
-        "does not tell too narrow / too wide / left-right offset / overflow apart; reports only 'missing'"),
+        "reads the bead across the path at every pixel: 'missing', 'offset' (the path point lies outside the bead), and 'narrow' / 'wide' with width_tol; the verdict is 'unsure' where bead and ground cannot be told apart",
+        "no overflow class; the width is not judged next to sharp corners; a bead off centre by less than half its width is not reported"),
     "find_box_3d": (
         "objmodel3d.find_box_3d",
         "one PCA-oriented bounding box of the whole point cloud",

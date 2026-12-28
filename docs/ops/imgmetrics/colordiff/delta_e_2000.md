@@ -5,10 +5,10 @@ category: colordiff
 in: lab × lab
 out: image2d
 gpu: なし
-examples: [image_quality_metrics]
+examples: [color_inspection_under_changing_light, image_quality_metrics]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # delta_e_2000 — IMGMETRICS `colordiff` op
@@ -54,6 +54,7 @@ ndarray
 
 ## 実行できる例(この op を実際に呼ぶ検証済みサンプル)
 
+- [color_inspection_under_changing_light](../../../../examples/color_inspection_under_changing_light.py) — `py -3.11 examples/color_inspection_under_changing_light.py`
 - [image_quality_metrics](../../../../examples/image_quality_metrics.py) — `py -3.11 examples/image_quality_metrics.py`
 
 ## 型が繋がる次の op(`image2d` を入力に取れる)

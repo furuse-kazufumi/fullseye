@@ -8,7 +8,7 @@ gpu: なし
 examples: [geometry_metrology]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # distance_line_line — 3D `geometry` op
@@ -33,6 +33,21 @@ version: 1.3.7  # fullseye lib version this note was generated for
 2-D の非平行な直線は交わるので距離 0 のはずだが、``np.cross`` がスカラーになるため ``@`` が
 失敗する(2-D は平行な場合しか通らない)。3-D で使うこと。単位は入力座標の単位。
 用途: 2 本の軸(``fit_line_3d``)の同軸度、穴ピッチ。
+
+$$h = \frac{\left| s \right|}{c}$$
+
+この式が成り立つのは次の時だけ: `not parallel(d1, d2)`
+
+h = `return` · s = `dot(p2 - p1, cross(d1, d2))` · c = `norm(cross(d1, d2))`
+
+
+$$h = \frac{a}{l}$$
+
+この式が成り立つのは次の時だけ: `parallel(d1, d2)`
+
+h = `return` · a = `norm(cross(p2 - p1, d1))` · l = `norm(d1)`
+
+- `parallel`: 2 つの向きのなす角の正弦が 1e-9 より小さい
 
 ## 参考(サンプルデータ・文献)
 

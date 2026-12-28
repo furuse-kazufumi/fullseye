@@ -30,6 +30,7 @@ RULES = {
     "timing": "shape",
     "diagram": "shape",
     "lens": "shape",                                             # the drawing and its tables
+    "formula": "shape",                                          # lines and the table of their symbols
     "text": "shape",
     "table": "shape",
     "number": "shape",

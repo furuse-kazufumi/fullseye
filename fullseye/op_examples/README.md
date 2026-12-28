@@ -2,6 +2,12 @@
 
 op ごとに走る例を全部載せた頁。見出し 1 つに例 1 本。/ One page per op, one runnable example per heading.
 
+## 数式 / Formulas
+
+- [formula_values](formula_values.md) — 式に測った値を入れる / Put measured values into a formula
+- [result_latex](result_latex.md) — 結果を LaTeX にする / Turn a result into LaTeX
+- [annotate_formula](annotate_formula.md) — 画像の上に数式を置く / Put a formula on a picture
+
 ## 光学の図面 / Optics drawings
 
 - [lens_system](lens_system.md) — 処方(レンズの面の表)を組む / Build a lens prescription

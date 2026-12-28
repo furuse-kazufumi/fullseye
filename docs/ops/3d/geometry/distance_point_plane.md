@@ -8,7 +8,7 @@ gpu: なし
 examples: [geometry_metrology]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # distance_point_plane — 3D `geometry` op
@@ -27,6 +27,11 @@ version: 1.3.7  # fullseye lib version this note was generated for
 零ベクトルの ``n`` は 0 を返す。単位は入力座標の単位。
 用途: ``fit_plane_3d`` / ``hough_plane_3d`` の面からの高さ、``surface_form_error`` の点群版
 (残差を 1 点ずつ)。
+
+$$d = \frac{\left| n_{x} ( p_{x} - q_{x} ) + n_{y} ( p_{y} - q_{y} ) + n_{z} ( p_{z} - q_{z} ) \right|}{\sqrt{n_{x}^{2} + n_{y}^{2} + n_{z}^{2}}}$$
+
+d = `return` · p_x = `p[0]` · p_y = `p[1]` · p_z = `p[2]` · q_x = `plane_pt[0]` · q_y = `plane_pt[1]` · q_z = `plane_pt[2]` · n_x = `n[0]` · n_y = `n[1]` · n_z = `n[2]`
+
 
 ## 参考(サンプルデータ・文献)
 

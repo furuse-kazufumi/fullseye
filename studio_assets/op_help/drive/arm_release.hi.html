@@ -1,0 +1,22 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">arm_release — DRIVE <code style="color:#22d3bf">armkin</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">table × any × any × signal</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.arm_release(arm: &#x27;dict&#x27;, things, name: &#x27;str&#x27;, q_rad) -&gt; &#x27;dict&#x27;</code> (implementation को सीधे call करना हो तो <code style="color:#22d3bf">import armcell; armcell.arm_release(arm: &#x27;dict&#x27;, things, name: &#x27;str&#x27;, q_rad) -&gt; &#x27;dict&#x27;</code>, registry से लेना हो तो <code style="color:#22d3bf">opsdrive.get(&quot;arm_release&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
+<p>छोड़ने का क्षण: भुजा जो पकड़े है, वह जहाँ पहुँचाया गया वहीं फिर से सेल की वस्तु बन जाता है।</p>
+<p>&gt; नीचे का विस्तृत विवरण मूल text में है — सारांश और headings का अनुवाद हो चुका है।</p>
+<p>Returned: <code style="color:#22d3bf">arm</code> (without it) and <code style="color:#22d3bf">things</code> (with it, at the place it has with the arm at <code style="color:#22d3bf">q_rad</code>), for the motions that follow. It is taken to stay there: nothing falls or tips over in this calculation.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>
+<p style="margin:2px 0 2px 12px">• Sample data catalog (DL URL / license) — 2-D के लिए skimage.data (BSD/public) + synthetic, 3-D के लिए real data sources (Stanford/PDS आदि) के DL URL।</p>
+<p style="margin:2px 0 2px 12px">• Operators का स्रोत और संदर्भ — इस op family के मूल research/methods के स्रोत।</p>
+<p style="margin:2px 0 2px 12px">• Algorithm का मानक स्रोत (लेखक, वर्ष) और उपयोग ऊपर की <b>family usage guide</b> में दिए गए हैं।</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">चलाए जा सकने वाले उदाहरण (verified samples जो सच में यह op call करते हैं)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:arm_carries_bar">arm_carries_bar</a> — <code style="color:#22d3bf">py -3.11 examples/arm_carries_bar.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">वे अगले ops जिनसे type जुड़ता है (<code style="color:#22d3bf">table</code> को input के रूप में लेते हैं)</h3>
+<p><a style="color:#22d3bf" href="opdrive:course_layout">course_layout</a> · <a style="color:#22d3bf" href="opdrive:course_occupancy">course_occupancy</a> · <a style="color:#22d3bf" href="opdrive:course_contains">course_contains</a> · <a style="color:#22d3bf" href="opdrive:world_build">world_build</a> · <a style="color:#22d3bf" href="opdrive:world_camera">world_camera</a> · <a style="color:#22d3bf" href="opdrive:world_move">world_move</a> · <a style="color:#22d3bf" href="opdrive:lidar_scan">lidar_scan</a> · <a style="color:#22d3bf" href="opdrive:rss_longitudinal_same">rss_longitudinal_same</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">इसी category के (<code style="color:#22d3bf">armkin</code>)</h3>
+<p><a style="color:#22d3bf" href="opdrive:arm_from_dh">arm_from_dh</a> · <a style="color:#22d3bf" href="opdrive:arm_from_urdf">arm_from_urdf</a> · <a style="color:#22d3bf" href="opdrive:arm_preset">arm_preset</a> · <a style="color:#22d3bf" href="opdrive:arm_with_tool">arm_with_tool</a> · <a style="color:#22d3bf" href="opdrive:arm_fk">arm_fk</a> · <a style="color:#22d3bf" href="opdrive:arm_jacobian">arm_jacobian</a> · <a style="color:#22d3bf" href="opdrive:arm_manipulability">arm_manipulability</a> · <a style="color:#22d3bf" href="opdrive:arm_ik">arm_ik</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: armcell.py — DRIVE operator registry. यह per-op note <code style="color:#22d3bf">tools/opdocs.py md</code> से अपने-आप generate होता है (हाथ से edit न करें)।*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

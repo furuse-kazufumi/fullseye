@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_moire_alignment, poc_moire_screen]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # moire_talbot_gap — OPTICS `moire_align` op
@@ -30,6 +30,11 @@ Talbot 長 z_T = 2p²/λ(近軸)で像は元に戻り、z_T/2 で半周期ずれ
 返り値: dict(contrast_ratio(符号つき)、phase_rad(0 か π)、talbot_length_um(近軸 2p²/λ)、
 fundamental(複素の基本波係数)、fundamental_at_contact)。
 **Raises** ValueError: 正でないピッチ・波長、負のギャップ、duty が (0, 1) の外、p < λ(伝搬する回折次数が無い)。
+
+$$Z = \frac{2 p^{2}}{\lambda}$$
+
+Z = `talbot_length_um` [µm] · p = `p_mask_um` [µm] · λ = `wavelength_um` [µm]
+
 
 ## ファミリ共通の入力契約(fail-closed)
 
@@ -60,7 +65,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[abcd_matrix](../geometric/abcd_matrix.md) · [wavefront_stats](../imaging/wavefront_stats.md) · [sfr_from_edge](../imaging/sfr_from_edge.md) · [paraxial_trace](../design/paraxial_trace.md) · [seidel_coefficients](../design/seidel_coefficients.md) · [spot_stats](../design/spot_stats.md) · [tolerance_analysis](../design/tolerance_analysis.md) · [wavefront_from_opd](../design/wavefront_from_opd.md)
+[abcd_matrix](../geometric/abcd_matrix.md) · [wavefront_stats](../imaging/wavefront_stats.md) · [sfr_from_edge](../imaging/sfr_from_edge.md) · [grow_surface](../grown_surface/grow_surface.md) · [surface_image](../grown_surface/surface_image.md) · [paraxial_trace](../design/paraxial_trace.md) · [seidel_coefficients](../design/seidel_coefficients.md) · [spot_stats](../design/spot_stats.md)
 
 ## 同カテゴリ(`moire_align`)
 

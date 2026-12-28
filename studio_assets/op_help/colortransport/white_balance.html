@@ -1,0 +1,30 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">white_balance — COLORTRANSPORT <code style="color:#22d3bf">white_balance</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>データ種</b>: <code style="color:#22d3bf">rgbimage × table</code> → <code style="color:#22d3bf">rgbimage</code></p>
+<p style="margin:2px 0 2px 12px">• <b>呼び出し</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.white_balance(rgb, illuminant, *, encoding=None, card_value=None, full_scale=None, return_info=False)</code> (実装を直接呼ぶなら <code style="color:#22d3bf">import colorconstancy; colorconstancy.white_balance(rgb, illuminant, *, encoding=None, card_value=None, full_scale=None, return_info=False)</code>、台帳から引くなら <code style="color:#22d3bf">opscolortransport.get(&quot;white_balance&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: なし(CPU 参照実装のみ)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
+<p>Take the colour of the light out of a picture, in linear light.</p>
+<p>*illuminant*: linear RGB, or the dict of <code style="color:#22d3bf">illuminant_estimate</code>. Each channel of the linear image is divided by the light scaled to green = 1, clipped to [0, 1] and encoded back.</p>
+<p><code style="color:#22d3bf">encoding</code> defaults to the estimate&#x27;s, or to <code style="color:#22d3bf">&quot;srgb&quot;</code> for a light given as 3 values.</p>
+<p>The green channel is left as it is, so a change of the exposure stays (0.7 times the light: Delta E 2000 about 8). <code style="color:#22d3bf">card_value=</code> (linear, the card&#x27;s reflectance, 0.18 for an 18 % card) takes it out as well: the image is scaled so that the card of the estimate comes out at that value. It needs an estimate from a reference.</p>
+<p><b>Clipped pixels</b> have lost their colour, however good the card is: those at the sensor&#x27;s end in the picture (0.98, or the <code style="color:#22d3bf">saturation=</code> and <code style="color:#22d3bf">clip_levels</code> of the estimate) and those that go above 1 when the light is taken out. Over 0.1 % of the pixels give a UserWarning with their number and place. <code style="color:#22d3bf">return_info=True</code> returns <code style="color:#22d3bf">(image, info)</code>:</p>
+<p><code style="color:#22d3bf">info[&quot;clipped&quot;]</code> as in <code style="color:#22d3bf">illuminant_estimate</code> (any number of pixels) and <code style="color:#22d3bf">info[&quot;clipped_mask&quot;]</code>, (H, W), so that <code style="color:#22d3bf">info[&quot;clipped_mask&quot;][part].any()</code> says whether a part can be judged.</p>
+<p><code style="color:#22d3bf">full_scale</code> is the value that stands for 1 (see <code style="color:#22d3bf">illuminant_estimate</code>); it goes along with the estimate.</p>
+<p>An estimate whose <code style="color:#22d3bf">for_pass_fail</code> is False gives a UserWarning with the reason: the picture may look right, a part&#x27;s colour cannot be judged on it. Mixed light found by several cards is refused.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">背景知識ガイド(この op の手前にある物理・規約)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidecolortransport:colorimetry">colorimetry</a> — 測色と分光の知識 — 色は「分光 × 光源 × 観測者」でしか決まらない</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>
+<p style="margin:2px 0 2px 12px">• サンプルデータ カタログ(DL URL / ライセンス) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。</p>
+<p style="margin:2px 0 2px 12px">• 演算子の来歴・参考文献 — この op 族の元になった研究/手法の出典。</p>
+<p style="margin:2px 0 2px 12px">• アルゴリズムの正典(著者・年)と用途は上記<b>ファミリ使い方ガイド</b>に記載。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">実行できる例(この op を実際に呼ぶ検証済みサンプル)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:color_inspection_under_changing_light">color_inspection_under_changing_light</a> — <code style="color:#22d3bf">py -3.11 examples/color_inspection_under_changing_light.py</code></p>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_white_balance">poc_white_balance</a> — <code style="color:#22d3bf">py -3.11 examples/poc_white_balance.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">型が繋がる次の op(<code style="color:#22d3bf">rgbimage</code> を入力に取れる)</h3>
+<p><a style="color:#22d3bf" href="opcolortransport:color_transfer">color_transfer</a> · <a style="color:#22d3bf" href="opcolortransport:illuminant_estimate">illuminant_estimate</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">同カテゴリ(<code style="color:#22d3bf">white_balance</code>)</h3>
+<p><a style="color:#22d3bf" href="opcolortransport:illuminant_estimate">illuminant_estimate</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: colorconstancy.py — COLORTRANSPORT operator registry. この per-op ノートは <code style="color:#22d3bf">tools/opdocs.py md</code> が自動生成(手編集しない)。*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

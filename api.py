@@ -755,6 +755,9 @@ from pegsim import (  # noqa: E402,F401
 )
 import armkin  # noqa: E402  (関節が一列に並ぶ腕の運動学: DH・URDF・順/逆・ヤコビ行列。台帳は opsdrive "armkin")
 import armpath  # noqa: E402  (線 → 関節角の列、書いた線の誤差、貫通の確認。台帳は opsdrive "armkin")
+import armreach  # noqa: E402  (候補の姿勢の一覧 → 届くか・余裕・すき間の表。台帳は opsdrive "armkin")
+import armcell  # noqa: E402  (腕の周りの物とのすき間、手先の太さ。台帳は opsdrive "armkin")
+import armplan  # noqa: E402  (道の途中も含めたすき間と、ぶつからない道筋。台帳は opsdrive "armkin")
 import strokefont  # noqa: E402  (線だけの文字: Hershey と、書体の細線化。台帳は opsdrive "armkin")
 import puck  # noqa: E402  (エアホッケーのパック追跡・予測・打ち返し: 閉形式と外部シムの台で、学習なし。台帳は opsdrive "puck")
 from puck import (  # noqa: E402,F401
@@ -1135,6 +1138,7 @@ from lenstol import (  # noqa: E402,F401
     tolerance_sensitivity, tolerance_report, tolerance_table_zmx, tolerance_table_from_zmx,
 )
 import photoelastic  # noqa: E402  (photoelasticity: stress fields, stress-optic law, polariscope images)
+from dic import dic_displacement, strain_from_displacement, stress_from_strain, stress_uncertainty  # noqa: E402
 from photoelastic import (  # noqa: E402,F401
     brazilian_disc_stress, kirsch_plate_stress, principal_stress, retardation_from_birefringence,
     photoelastic_retardation, retardation_convert, cubic_photoelastic_birefringence,
@@ -1213,6 +1217,7 @@ from grouping import (  # noqa: E402,F401
     group_label_convert,
 )
 from mtmethod import mt_space, mt_distance, mt_items, mt_limit, mt_ranges, mt_optimize  # noqa: E402,F401  (Mahalanobis-Taguchi on a table of features)
+from partlearn import object_learn, object_judge  # noqa: E402,F401  (good or bad by learned features, with the errors to expect)
 from objtable import object_table, object_select, object_items, object_suggest  # noqa: E402,F401  (features of regions, and the choice by them)
 import selectcond  # noqa: E402  (conditions on a table of named values)
 from selectcond import select_rows, condition_names, ConditionError  # noqa: E402,F401  (which rows of a table stay)
@@ -1358,6 +1363,7 @@ __all__ = [
     "per_frame", "flicker_reduce", "optical_flow_sequence",
     "pose", "pose_descriptor", "skeleton_nodes", "principal_axis",
     "flow", "optical_flow_lk", "optical_flow_hs", "warp_by_flow",
+    "dic_displacement", "strain_from_displacement", "stress_from_strain", "stress_uncertainty",
     "flow_magnitude", "flow_angle", "track_points",
     "motion", "frame_motion_energy", "dominant_motion", "flow_from_model",
     "residual_motion", "motion_segments", "motion_energy_series", "detect_events",

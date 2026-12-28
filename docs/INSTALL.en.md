@@ -3,7 +3,7 @@ title: "Installation / Environment Setup — Complete Guide"
 description: "Fullseye installation options, optional dependencies, and verification steps."
 lang: en
 ---
-<!-- i18n-source-sha: 7c1c2e77f76b -->
+<!-- i18n-source-sha: 923780adbd28 -->
 # Installation / Environment Setup — Complete Guide
 
 <!-- i18n-switcher -->
@@ -64,6 +64,7 @@ Additional backends are selected through **extras** (defined in `pyproject.toml`
 | `native` | — |
 | `opencv` | `opencv-python>=4.10.0.84` |
 | `skimage` | — |
+| `step` | `cascadio>=0.1.1` |
 | `pil` | — |
 | `yaml` | `PyYAML>=6.0` |
 | `wavelets` | `PyWavelets>=1.6` |

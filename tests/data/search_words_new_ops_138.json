@@ -1,0 +1,1223 @@
+{
+ "about": "Requests in everyday words for the operators added in 1.3.8. The word tables were written with these in view: a regression test, no measure of quality.",
+ "asked": [
+  {
+   "ops": [
+    "annotate_formula"
+   ],
+   "lang": "ja",
+   "q": "画像の上に数式を書き込みたい"
+  },
+  {
+   "ops": [
+    "annotate_formula"
+   ],
+   "lang": "en",
+   "q": "write a formula onto a picture"
+  },
+  {
+   "ops": [
+    "annotate_formula_layout"
+   ],
+   "lang": "ja",
+   "q": "画像に書く数式の置き場所と大きさを知りたい"
+  },
+  {
+   "ops": [
+    "annotate_formula_layout"
+   ],
+   "lang": "en",
+   "q": "position and size of a formula drawn on a picture"
+  },
+  {
+   "ops": [
+    "formula_image"
+   ],
+   "lang": "ja",
+   "q": "数式を画像にしたい"
+  },
+  {
+   "ops": [
+    "formula_image"
+   ],
+   "lang": "en",
+   "q": "turn a LaTeX formula into an image"
+  },
+  {
+   "ops": [
+    "formula_svg"
+   ],
+   "lang": "ja",
+   "q": "数式を SVG で保存したい"
+  },
+  {
+   "ops": [
+    "formula_svg"
+   ],
+   "lang": "en",
+   "q": "save a formula as SVG"
+  },
+  {
+   "ops": [
+    "formula_mathml"
+   ],
+   "lang": "ja",
+   "q": "数式を Word に貼れる形にしたい"
+  },
+  {
+   "ops": [
+    "formula_mathml"
+   ],
+   "lang": "en",
+   "q": "convert LaTeX to MathML for Word"
+  },
+  {
+   "ops": [
+    "formula_values"
+   ],
+   "lang": "ja",
+   "q": "数式の文字に測った値を入れて見せたい"
+  },
+  {
+   "ops": [
+    "formula_values"
+   ],
+   "lang": "en",
+   "q": "put measured numbers into the letters of a formula"
+  },
+  {
+   "ops": [
+    "op_formula"
+   ],
+   "lang": "ja",
+   "q": "この処理の計算式を見たい"
+  },
+  {
+   "ops": [
+    "op_formula"
+   ],
+   "lang": "en",
+   "q": "show the formula of an operator"
+  },
+  {
+   "ops": [
+    "result_latex"
+   ],
+   "lang": "ja",
+   "q": "結果を LaTeX の表にしたい"
+  },
+  {
+   "ops": [
+    "result_latex"
+   ],
+   "lang": "en",
+   "q": "result as a LaTeX table"
+  },
+  {
+   "ops": [
+    "arm_reach"
+   ],
+   "lang": "ja",
+   "q": "ロボットの腕がその姿勢に届くか調べたい"
+  },
+  {
+   "ops": [
+    "arm_reach"
+   ],
+   "lang": "en",
+   "q": "can the robot arm reach these poses"
+  },
+  {
+   "ops": [
+    "arm_attach"
+   ],
+   "lang": "ja",
+   "q": "つかんだ部品を腕の先に付ける"
+  },
+  {
+   "ops": [
+    "arm_attach"
+   ],
+   "lang": "en",
+   "q": "attach the held part to the robot hand"
+  },
+  {
+   "ops": [
+    "arm_grasp"
+   ],
+   "lang": "ja",
+   "q": "腕で部品をつかんだ状態にする"
+  },
+  {
+   "ops": [
+    "arm_grasp"
+   ],
+   "lang": "en",
+   "q": "robot arm grasps a part in the cell"
+  },
+  {
+   "ops": [
+    "arm_release"
+   ],
+   "lang": "ja",
+   "q": "つかんだ部品を放して置く"
+  },
+  {
+   "ops": [
+    "arm_release"
+   ],
+   "lang": "en",
+   "q": "release the part held by the robot"
+  },
+  {
+   "ops": [
+    "arm_free_path"
+   ],
+   "lang": "ja",
+   "q": "障害物をよけるロボットの経路を探す"
+  },
+  {
+   "ops": [
+    "arm_free_path"
+   ],
+   "lang": "en",
+   "q": "find a collision free path for the robot arm"
+  },
+  {
+   "ops": [
+    "arm_gripper_clearance"
+   ],
+   "lang": "ja",
+   "q": "ハンドが閉じる途中でぶつからないか調べる"
+  },
+  {
+   "ops": [
+    "arm_gripper_clearance"
+   ],
+   "lang": "en",
+   "q": "clearance of the gripper while it closes"
+  },
+  {
+   "ops": [
+    "arm_motion_clearance"
+   ],
+   "lang": "ja",
+   "q": "腕の動きの途中のすき間を調べる"
+  },
+  {
+   "ops": [
+    "arm_motion_clearance"
+   ],
+   "lang": "en",
+   "q": "smallest clearance along a robot motion"
+  },
+  {
+   "ops": [
+    "arm_scene_read"
+   ],
+   "lang": "ja",
+   "q": "MoveIt の作業場を読み込む"
+  },
+  {
+   "ops": [
+    "arm_scene_read"
+   ],
+   "lang": "en",
+   "q": "read a MoveIt planning scene"
+  },
+  {
+   "ops": [
+    "arm_scene_write"
+   ],
+   "lang": "ja",
+   "q": "作業場を MoveIt の形で書き出す"
+  },
+  {
+   "ops": [
+    "arm_scene_write"
+   ],
+   "lang": "en",
+   "q": "write a MoveIt planning scene"
+  },
+  {
+   "ops": [
+    "arm_srdf_read"
+   ],
+   "lang": "ja",
+   "q": "SRDF ファイルを読む"
+  },
+  {
+   "ops": [
+    "arm_srdf_read"
+   ],
+   "lang": "en",
+   "q": "read an SRDF file"
+  },
+  {
+   "ops": [
+    "arm_urdf_write"
+   ],
+   "lang": "ja",
+   "q": "ロボットの腕を URDF に書き出す"
+  },
+  {
+   "ops": [
+    "arm_urdf_write"
+   ],
+   "lang": "en",
+   "q": "write a robot arm as URDF"
+  },
+  {
+   "ops": [
+    "arm_with_rods"
+   ],
+   "lang": "ja",
+   "q": "腕の形に棒の部品を足す"
+  },
+  {
+   "ops": [
+    "arm_with_rods"
+   ],
+   "lang": "en",
+   "q": "add rods to the shape of the robot arm"
+  },
+  {
+   "ops": [
+    "soft_solid_mesh"
+   ],
+   "lang": "ja",
+   "q": "表面の形の中を四面体で埋める"
+  },
+  {
+   "ops": [
+    "soft_solid_mesh"
+   ],
+   "lang": "en",
+   "q": "fill a surface mesh with tetrahedra"
+  },
+  {
+   "ops": [
+    "soft_box_mesh"
+   ],
+   "lang": "ja",
+   "q": "箱の四面体メッシュを作る"
+  },
+  {
+   "ops": [
+    "soft_box_mesh"
+   ],
+   "lang": "en",
+   "q": "tetrahedral mesh of a box"
+  },
+  {
+   "ops": [
+    "soft_material"
+   ],
+   "lang": "ja",
+   "q": "ゴムやスポンジの硬さを決める"
+  },
+  {
+   "ops": [
+    "soft_material"
+   ],
+   "lang": "en",
+   "q": "material constants of rubber or foam"
+  },
+  {
+   "ops": [
+    "soft_equilibrium"
+   ],
+   "lang": "ja",
+   "q": "ゴムを押した時の形と応力を計算する"
+  },
+  {
+   "ops": [
+    "soft_equilibrium"
+   ],
+   "lang": "en",
+   "q": "deformation and stress of rubber under load"
+  },
+  {
+   "ops": [
+    "soft_grip"
+   ],
+   "lang": "ja",
+   "q": "柔らかい物をつぶさずにつかむ力"
+  },
+  {
+   "ops": [
+    "soft_grip"
+   ],
+   "lang": "en",
+   "q": "grip force for a soft object"
+  },
+  {
+   "ops": [
+    "cable_properties"
+   ],
+   "lang": "ja",
+   "q": "ケーブルの硬さと重さを決める"
+  },
+  {
+   "ops": [
+    "cable_properties"
+   ],
+   "lang": "en",
+   "q": "stiffness and weight of a cable"
+  },
+  {
+   "ops": [
+    "cable_shape"
+   ],
+   "lang": "ja",
+   "q": "ケーブルのたるみの形を計算する"
+  },
+  {
+   "ops": [
+    "cable_shape"
+   ],
+   "lang": "en",
+   "q": "shape of a sagging cable"
+  },
+  {
+   "ops": [
+    "cable_stiffness_from_shape"
+   ],
+   "lang": "ja",
+   "q": "ケーブルの写真の形から曲げの硬さを求める"
+  },
+  {
+   "ops": [
+    "cable_stiffness_from_shape"
+   ],
+   "lang": "en",
+   "q": "bending stiffness of a cable from its shape"
+  },
+  {
+   "ops": [
+    "cad_read_step"
+   ],
+   "lang": "ja",
+   "q": "STEP ファイルの部品を読む"
+  },
+  {
+   "ops": [
+    "cad_read_step"
+   ],
+   "lang": "en",
+   "q": "read a CAD part from a STEP file"
+  },
+  {
+   "ops": [
+    "cad_solve_stress"
+   ],
+   "lang": "ja",
+   "q": "部品の形から応力を計算する"
+  },
+  {
+   "ops": [
+    "cad_solve_stress"
+   ],
+   "lang": "en",
+   "q": "calculate the stress of a part from its CAD shape"
+  },
+  {
+   "ops": [
+    "cad_compare_photo"
+   ],
+   "lang": "ja",
+   "q": "計算した応力が写真のひずみと合うか比べる"
+  },
+  {
+   "ops": [
+    "cad_compare_photo"
+   ],
+   "lang": "en",
+   "q": "compare the calculated stress with photographs of the loaded part"
+  },
+  {
+   "ops": [
+    "dic_displacement"
+   ],
+   "lang": "ja",
+   "q": "荷重の前後の写真から変位を測る"
+  },
+  {
+   "ops": [
+    "dic_displacement"
+   ],
+   "lang": "en",
+   "q": "displacement between photographs before and after load"
+  },
+  {
+   "ops": [
+    "stress_from_strain"
+   ],
+   "lang": "ja",
+   "q": "ひずみから応力を求める"
+  },
+  {
+   "ops": [
+    "stress_from_strain"
+   ],
+   "lang": "en",
+   "q": "stress from strain"
+  },
+  {
+   "ops": [
+    "stress_uncertainty"
+   ],
+   "lang": "ja",
+   "q": "応力の誤差の幅を見積もる"
+  },
+  {
+   "ops": [
+    "stress_uncertainty"
+   ],
+   "lang": "en",
+   "q": "uncertainty of the measured stress"
+  },
+  {
+   "ops": [
+    "drift_baseline"
+   ],
+   "lang": "ja",
+   "q": "検査の調子が良い時の基準を作る"
+  },
+  {
+   "ops": [
+    "drift_baseline"
+   ],
+   "lang": "en",
+   "q": "baseline of a good period of the inspection"
+  },
+  {
+   "ops": [
+    "drift_monitor"
+   ],
+   "lang": "ja",
+   "q": "検査の値がずれてきたら知らせる"
+  },
+  {
+   "ops": [
+    "drift_monitor"
+   ],
+   "lang": "en",
+   "q": "warn when inspection scores drift"
+  },
+  {
+   "ops": [
+    "drift_audit_check"
+   ],
+   "lang": "ja",
+   "q": "記録が書き換えられていないか調べる"
+  },
+  {
+   "ops": [
+    "drift_audit_check"
+   ],
+   "lang": "en",
+   "q": "check that the drift log was not altered"
+  },
+  {
+   "ops": [
+    "scratch_reference"
+   ],
+   "lang": "ja",
+   "q": "良品の画像から傷の基準を作る"
+  },
+  {
+   "ops": [
+    "scratch_reference"
+   ],
+   "lang": "en",
+   "q": "learn the scratch threshold from good images"
+  },
+  {
+   "ops": [
+    "scratch_regions"
+   ],
+   "lang": "ja",
+   "q": "表面の傷を見つける"
+  },
+  {
+   "ops": [
+    "scratch_regions"
+   ],
+   "lang": "en",
+   "q": "find scratches on a surface"
+  },
+  {
+   "ops": [
+    "line_reference"
+   ],
+   "lang": "ja",
+   "q": "良品の画像から線の欠陥の基準を作る"
+  },
+  {
+   "ops": [
+    "line_reference"
+   ],
+   "lang": "en",
+   "q": "learn a reference for line defects from good images"
+  },
+  {
+   "ops": [
+    "line_defects"
+   ],
+   "lang": "ja",
+   "q": "ひび割れや線状の傷を見つけて長さと幅を測る"
+  },
+  {
+   "ops": [
+    "line_defects"
+   ],
+   "lang": "en",
+   "q": "find cracks and measure their length and width"
+  },
+  {
+   "ops": [
+    "illuminant_estimate"
+   ],
+   "lang": "ja",
+   "q": "グレーカードから光の色を求める"
+  },
+  {
+   "ops": [
+    "illuminant_estimate"
+   ],
+   "lang": "en",
+   "q": "colour of the light from a grey card"
+  },
+  {
+   "ops": [
+    "white_balance"
+   ],
+   "lang": "ja",
+   "q": "ホワイトバランスを合わせる"
+  },
+  {
+   "ops": [
+    "white_balance"
+   ],
+   "lang": "en",
+   "q": "white balance of a photo"
+  },
+  {
+   "ops": [
+    "drop_profile"
+   ],
+   "lang": "ja",
+   "q": "水滴の形を計算する"
+  },
+  {
+   "ops": [
+    "drop_profile"
+   ],
+   "lang": "en",
+   "q": "profile of a sessile drop"
+  },
+  {
+   "ops": [
+    "drop_shape_fit"
+   ],
+   "lang": "ja",
+   "q": "水滴の形から表面張力を求める"
+  },
+  {
+   "ops": [
+    "drop_shape_fit"
+   ],
+   "lang": "en",
+   "q": "surface tension from the shape of a drop"
+  },
+  {
+   "ops": [
+    "drop_contact_angles"
+   ],
+   "lang": "ja",
+   "q": "水滴の接触角を測る"
+  },
+  {
+   "ops": [
+    "drop_contact_angles"
+   ],
+   "lang": "en",
+   "q": "contact angle of a droplet"
+  },
+  {
+   "ops": [
+    "drop_baseline_detect"
+   ],
+   "lang": "ja",
+   "q": "水滴が載っている面の線を見つける"
+  },
+  {
+   "ops": [
+    "drop_baseline_detect"
+   ],
+   "lang": "en",
+   "q": "find the baseline under a drop"
+  },
+  {
+   "ops": [
+    "bos_synth"
+   ],
+   "lang": "ja",
+   "q": "空気のゆらぎで背景がずれる画像を作る"
+  },
+  {
+   "ops": [
+    "bos_synth"
+   ],
+   "lang": "en",
+   "q": "simulate a background oriented schlieren picture"
+  },
+  {
+   "ops": [
+    "bos_measure"
+   ],
+   "lang": "ja",
+   "q": "背景のずれから空気の密度の変化を測る"
+  },
+  {
+   "ops": [
+    "bos_measure"
+   ],
+   "lang": "en",
+   "q": "measure air density with background oriented schlieren"
+  },
+  {
+   "ops": [
+    "bos_density_from_temperature"
+   ],
+   "lang": "ja",
+   "q": "空気の温度から密度を求める"
+  },
+  {
+   "ops": [
+    "bos_density_from_temperature"
+   ],
+   "lang": "en",
+   "q": "air density from temperature"
+  },
+  {
+   "ops": [
+    "tank_drain"
+   ],
+   "lang": "ja",
+   "q": "タンクの水が抜ける時間を計算する"
+  },
+  {
+   "ops": [
+    "tank_drain"
+   ],
+   "lang": "en",
+   "q": "how fast a tank drains"
+  },
+  {
+   "ops": [
+    "pour_from_tilt"
+   ],
+   "lang": "ja",
+   "q": "容器を傾けて注ぐ量を計算する"
+  },
+  {
+   "ops": [
+    "pour_from_tilt"
+   ],
+   "lang": "en",
+   "q": "amount poured from a tilted vessel"
+  },
+  {
+   "ops": [
+    "slosh_modes"
+   ],
+   "lang": "ja",
+   "q": "容器の液面が揺れる周期を計算する"
+  },
+  {
+   "ops": [
+    "slosh_modes"
+   ],
+   "lang": "en",
+   "q": "sloshing period of liquid in a tank"
+  },
+  {
+   "ops": [
+    "slosh_period_fit"
+   ],
+   "lang": "ja",
+   "q": "液面の揺れの周期を測る"
+  },
+  {
+   "ops": [
+    "slosh_period_fit"
+   ],
+   "lang": "en",
+   "q": "fit the sloshing period from the surface height"
+  },
+  {
+   "ops": [
+    "scalar_transport_2d"
+   ],
+   "lang": "ja",
+   "q": "煙やガスが流れで広がる様子を計算する"
+  },
+  {
+   "ops": [
+    "scalar_transport_2d"
+   ],
+   "lang": "en",
+   "q": "smoke or gas carried by a flow"
+  },
+  {
+   "ops": [
+    "scalar_transport_3d"
+   ],
+   "lang": "ja",
+   "q": "立体の中で煙が広がる様子を計算する"
+  },
+  {
+   "ops": [
+    "scalar_transport_3d"
+   ],
+   "lang": "en",
+   "q": "spread of smoke in a 3D volume"
+  },
+  {
+   "ops": [
+    "gaussian_puff"
+   ],
+   "lang": "ja",
+   "q": "煙のかたまりの濃さの正解の式"
+  },
+  {
+   "ops": [
+    "gaussian_puff"
+   ],
+   "lang": "en",
+   "q": "exact solution for a puff of smoke"
+  },
+  {
+   "ops": [
+    "shallow_water_2d"
+   ],
+   "lang": "ja",
+   "q": "水が床に広がる様子を計算する"
+  },
+  {
+   "ops": [
+    "shallow_water_2d"
+   ],
+   "lang": "en",
+   "q": "water spill over a floor"
+  },
+  {
+   "ops": [
+    "thacker_bowl"
+   ],
+   "lang": "ja",
+   "q": "浅い水の計算を確かめる正解"
+  },
+  {
+   "ops": [
+    "thacker_bowl"
+   ],
+   "lang": "en",
+   "q": "exact solution for water sloshing in a bowl"
+  },
+  {
+   "ops": [
+    "grow_surface"
+   ],
+   "lang": "ja",
+   "q": "研磨や旋盤の表面を模擬して作る"
+  },
+  {
+   "ops": [
+    "grow_surface"
+   ],
+   "lang": "en",
+   "q": "simulate a machined or polished surface"
+  },
+  {
+   "ops": [
+    "surface_image"
+   ],
+   "lang": "ja",
+   "q": "作った表面を照明で写した画像にする"
+  },
+  {
+   "ops": [
+    "surface_image"
+   ],
+   "lang": "en",
+   "q": "render the simulated surface under a light"
+  },
+  {
+   "ops": [
+    "surface_recipes"
+   ],
+   "lang": "ja",
+   "q": "表面の作り方の一覧"
+  },
+  {
+   "ops": [
+    "surface_recipes"
+   ],
+   "lang": "en",
+   "q": "list of recipes for industrial surfaces"
+  },
+  {
+   "ops": [
+    "surface_parts"
+   ],
+   "lang": "ja",
+   "q": "表面の作り方に使える工程の一覧"
+  },
+  {
+   "ops": [
+    "surface_parts"
+   ],
+   "lang": "en",
+   "q": "list of the steps for growing a surface"
+  },
+  {
+   "ops": [
+    "arm_reach"
+   ],
+   "lang": "zh",
+   "q": "机械臂能不能够到这些位姿"
+  },
+  {
+   "ops": [
+    "arm_reach"
+   ],
+   "lang": "tw",
+   "q": "機械臂能不能夠到這些位姿"
+  },
+  {
+   "ops": [
+    "arm_reach"
+   ],
+   "lang": "ko",
+   "q": "로봇 팔이 이 자세에 닿는지"
+  },
+  {
+   "ops": [
+    "arm_reach"
+   ],
+   "lang": "de",
+   "q": "Kann der Roboterarm diese Posen erreichen"
+  },
+  {
+   "ops": [
+    "arm_free_path"
+   ],
+   "lang": "zh",
+   "q": "让机械臂避开障碍的路径"
+  },
+  {
+   "ops": [
+    "arm_free_path"
+   ],
+   "lang": "tw",
+   "q": "讓機械臂避開障礙的路徑"
+  },
+  {
+   "ops": [
+    "arm_free_path"
+   ],
+   "lang": "ko",
+   "q": "로봇이 장애물을 피하는 경로"
+  },
+  {
+   "ops": [
+    "arm_free_path"
+   ],
+   "lang": "de",
+   "q": "Bahn des Roboters um Hindernisse herum"
+  },
+  {
+   "ops": [
+    "soft_equilibrium"
+   ],
+   "lang": "zh",
+   "q": "橡胶受压后的变形"
+  },
+  {
+   "ops": [
+    "soft_equilibrium"
+   ],
+   "lang": "tw",
+   "q": "橡膠受壓後的變形"
+  },
+  {
+   "ops": [
+    "soft_equilibrium"
+   ],
+   "lang": "ko",
+   "q": "고무를 눌렀을 때의 변형"
+  },
+  {
+   "ops": [
+    "soft_equilibrium"
+   ],
+   "lang": "de",
+   "q": "Verformung von Gummi unter Last"
+  },
+  {
+   "ops": [
+    "cable_shape"
+   ],
+   "lang": "zh",
+   "q": "计算电缆下垂的形状"
+  },
+  {
+   "ops": [
+    "cable_shape"
+   ],
+   "lang": "tw",
+   "q": "計算電纜下垂的形狀"
+  },
+  {
+   "ops": [
+    "cable_shape"
+   ],
+   "lang": "ko",
+   "q": "케이블 처짐 모양 계산"
+  },
+  {
+   "ops": [
+    "cable_shape"
+   ],
+   "lang": "de",
+   "q": "Durchhang eines Kabels berechnen"
+  },
+  {
+   "ops": [
+    "drop_contact_angles"
+   ],
+   "lang": "zh",
+   "q": "测量液滴的接触角"
+  },
+  {
+   "ops": [
+    "drop_contact_angles"
+   ],
+   "lang": "tw",
+   "q": "量測液滴的接觸角"
+  },
+  {
+   "ops": [
+    "drop_contact_angles"
+   ],
+   "lang": "ko",
+   "q": "물방울의 접촉각 측정"
+  },
+  {
+   "ops": [
+    "drop_contact_angles"
+   ],
+   "lang": "de",
+   "q": "Kontaktwinkel eines Tropfens messen"
+  },
+  {
+   "ops": [
+    "scratch_regions"
+   ],
+   "lang": "zh",
+   "q": "找出表面的划痕"
+  },
+  {
+   "ops": [
+    "scratch_regions"
+   ],
+   "lang": "tw",
+   "q": "找出表面的刮痕"
+  },
+  {
+   "ops": [
+    "scratch_regions"
+   ],
+   "lang": "ko",
+   "q": "표면의 스크래치 찾기"
+  },
+  {
+   "ops": [
+    "scratch_regions"
+   ],
+   "lang": "de",
+   "q": "Kratzer auf der Oberfläche finden"
+  },
+  {
+   "ops": [
+    "line_defects"
+   ],
+   "lang": "zh",
+   "q": "测量裂纹的长度"
+  },
+  {
+   "ops": [
+    "line_defects"
+   ],
+   "lang": "tw",
+   "q": "量測裂紋的長度"
+  },
+  {
+   "ops": [
+    "line_defects"
+   ],
+   "lang": "ko",
+   "q": "균열의 길이 재기"
+  },
+  {
+   "ops": [
+    "line_defects"
+   ],
+   "lang": "de",
+   "q": "Länge der Risse messen"
+  },
+  {
+   "ops": [
+    "white_balance"
+   ],
+   "lang": "zh",
+   "q": "调整照片的白平衡"
+  },
+  {
+   "ops": [
+    "white_balance"
+   ],
+   "lang": "tw",
+   "q": "調整照片的白平衡"
+  },
+  {
+   "ops": [
+    "white_balance"
+   ],
+   "lang": "ko",
+   "q": "사진의 화이트 밸런스 맞추기"
+  },
+  {
+   "ops": [
+    "white_balance"
+   ],
+   "lang": "de",
+   "q": "Weißabgleich eines Fotos"
+  },
+  {
+   "ops": [
+    "drift_monitor"
+   ],
+   "lang": "zh",
+   "q": "检测分数漂移时提醒"
+  },
+  {
+   "ops": [
+    "drift_monitor"
+   ],
+   "lang": "tw",
+   "q": "檢測分數漂移時提醒"
+  },
+  {
+   "ops": [
+    "drift_monitor"
+   ],
+   "lang": "ko",
+   "q": "검사 점수가 드리프트하면 알림"
+  },
+  {
+   "ops": [
+    "drift_monitor"
+   ],
+   "lang": "de",
+   "q": "warnen wenn die Prüfung driftet"
+  },
+  {
+   "ops": [
+    "scalar_transport_2d"
+   ],
+   "lang": "zh",
+   "q": "计算烟雾随气流的扩散"
+  },
+  {
+   "ops": [
+    "scalar_transport_2d"
+   ],
+   "lang": "tw",
+   "q": "計算煙霧隨氣流的擴散"
+  },
+  {
+   "ops": [
+    "scalar_transport_2d"
+   ],
+   "lang": "ko",
+   "q": "연기가 퍼지는 모습 계산"
+  },
+  {
+   "ops": [
+    "scalar_transport_2d"
+   ],
+   "lang": "de",
+   "q": "Ausbreitung von Rauch in einer Strömung"
+  },
+  {
+   "ops": [
+    "annotate_formula"
+   ],
+   "lang": "zh",
+   "q": "在图像上写公式"
+  },
+  {
+   "ops": [
+    "annotate_formula"
+   ],
+   "lang": "tw",
+   "q": "在影像上寫公式"
+  },
+  {
+   "ops": [
+    "annotate_formula"
+   ],
+   "lang": "ko",
+   "q": "이미지 위에 수식 쓰기"
+  },
+  {
+   "ops": [
+    "annotate_formula"
+   ],
+   "lang": "de",
+   "q": "eine Formel in ein Bild schreiben"
+  },
+  {
+   "ops": [
+    "cad_read_step"
+   ],
+   "lang": "zh",
+   "q": "读取 STEP 文件"
+  },
+  {
+   "ops": [
+    "cad_read_step"
+   ],
+   "lang": "tw",
+   "q": "讀取 STEP 檔案"
+  },
+  {
+   "ops": [
+    "cad_read_step"
+   ],
+   "lang": "ko",
+   "q": "STEP 파일 읽기"
+  },
+  {
+   "ops": [
+    "cad_read_step"
+   ],
+   "lang": "de",
+   "q": "eine STEP-Datei lesen"
+  }
+ ]
+}

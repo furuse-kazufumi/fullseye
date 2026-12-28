@@ -3683,7 +3683,7 @@
       "family": "blob",
       "task_class": "inspection",
       "halcon": "Regions",
-      "runner": "python",
+      "runner": "mcp",
       "input_sort": "image",
       "output_sort": "table",
       "stages": [
@@ -4157,8 +4157,8 @@
       },
       "when_ja": "RAW 現像(ISP) — ベイヤー画像の黒レベル補正・デモザイク・グレーワールドのホワイトバランス",
       "index_text": {
-        "ja": "Preprocess — raw Bayer ISP: black level, demosaic, gray-world white balance isp preprocess gfx2d Color camera image-signal-processing front end on an RGGB mosaic: subtract the 0.05 pedestal and rescale, bilinear demosaic, then gray-world white-balance gains (g_R, 1, g_B) = (mean G / mean R, 1, mean G / mean B). A uniform colour patch gives the gains in closed form RAW 現像(ISP) — ベイヤー画像の黒レベル補正・デモザイク・グレーワールドのホワイトバランス Black-level compensation on a Bayer frame: ``(raw - offset) / (white - offset)`` per colour channel, clipped to ``[0, 1]``. Bayer mosaic → ``(H, W, 3)`` RGB by bilinear interpolation, in NumPy. Estimate white-balance gains ``(g_R, g_G, g_B)`` with ``g_G = 1``.",
-        "en": "Preprocess — raw Bayer ISP: black level, demosaic, gray-world white balance isp preprocess gfx2d Color camera image-signal-processing front end on an RGGB mosaic: subtract the 0.05 pedestal and rescale, bilinear demosaic, then gray-world white-balance gains (g_R, 1, g_B) = (mean G / mean R, 1, mean G / mean B). A uniform colour patch gives the gains in closed form Black-level compensation on a Bayer frame: ``(raw - offset) / (white - offset)`` per colour channel, clipped to ``[0, 1]``. Bayer mosaic → ``(H, W, 3)`` RGB by bilinear interpolation, in NumPy. Estimate white-balance gains ``(g_R, g_G, g_B)`` with ``g_G = 1``.",
+        "ja": "Preprocess — raw Bayer ISP: black level, demosaic, gray-world white balance isp preprocess gfx2d Color camera image-signal-processing front end on an RGGB mosaic: subtract the 0.05 pedestal and rescale, bilinear demosaic, then gray-world white-balance gains (g_R, 1, g_B) = (mean G / mean R, 1, mean G / mean B). A uniform colour patch gives the gains in closed form RAW 現像(ISP) — ベイヤー画像の黒レベル補正・デモザイク・グレーワールドのホワイトバランス Black-level compensation on a Bayer frame: ``(raw - offset) / (white - offset)`` per colour channel, clipped to ``[0, 1]``. Bayer mosaic → ``(H, W, 3)`` RGB by bilinear interpolation, in NumPy. Estimate white-balance gains ``(g_R, g_G, g_B)`` with ``g_G = 1`` (white balance, colour / color constancy without a reference).",
+        "en": "Preprocess — raw Bayer ISP: black level, demosaic, gray-world white balance isp preprocess gfx2d Color camera image-signal-processing front end on an RGGB mosaic: subtract the 0.05 pedestal and rescale, bilinear demosaic, then gray-world white-balance gains (g_R, 1, g_B) = (mean G / mean R, 1, mean G / mean B). A uniform colour patch gives the gains in closed form Black-level compensation on a Bayer frame: ``(raw - offset) / (white - offset)`` per colour channel, clipped to ``[0, 1]``. Bayer mosaic → ``(H, W, 3)`` RGB by bilinear interpolation, in NumPy. Estimate white-balance gains ``(g_R, g_G, g_B)`` with ``g_G = 1`` (white balance, colour / color constancy without a reference).",
         "zh": "Preprocess — raw Bayer ISP: black level, demosaic, gray-world white balance isp preprocess gfx2d Color camera image-signal-processing front end on an RGGB mosaic: subtract the 0.05 pedestal and rescale, bilinear demosaic, then gray-world white-balance gains (g_R, 1, g_B) = (mean G / mean R, 1, mean G / mean B). A uniform colour patch gives the gains in closed form Bayer 帧的黑电平校正:逐通道 (raw − offset) / (white − offset)。 用纯 NumPy 的双线性插值把 Bayer 马赛克变成 (H, W, 3) RGB。 估计白平衡增益 (g_R, g_G, g_B)(gray-world / white-patch,g_G = 1)。",
         "tw": "Preprocess — raw Bayer ISP: black level, demosaic, gray-world white balance isp preprocess gfx2d Color camera image-signal-processing front end on an RGGB mosaic: subtract the 0.05 pedestal and rescale, bilinear demosaic, then gray-world white-balance gains (g_R, 1, g_B) = (mean G / mean R, 1, mean G / mean B). A uniform colour patch gives the gains in closed form Bayer 幀的黑電平校正:逐通道 (raw − offset) / (white − offset)。 用純 NumPy 的雙線性內插把 Bayer 馬賽克變成 (H, W, 3) RGB。 估計白平衡增益 (g_R, g_G, g_B)(gray-world / white-patch,g_G = 1)。",
         "ko": "Preprocess — raw Bayer ISP: black level, demosaic, gray-world white balance isp preprocess gfx2d Color camera image-signal-processing front end on an RGGB mosaic: subtract the 0.05 pedestal and rescale, bilinear demosaic, then gray-world white-balance gains (g_R, 1, g_B) = (mean G / mean R, 1, mean G / mean B). A uniform colour patch gives the gains in closed form Bayer 프레임의 블랙 레벨 보정: 채널별 (raw − offset) / (white − offset). Bayer 모자이크를 NumPy만의 쌍선형 보간으로 (H, W, 3) RGB로 만든다. 화이트 밸런스 이득 (g_R, g_G, g_B)을 추정한다(gray-world / white-patch, g_G = 1).",
@@ -11880,9 +11880,9 @@
     },
     {
       "source": "examples/poc_*.py",
-      "found": 318,
+      "found": 319,
       "included": 0,
-      "excluded": 318,
+      "excluded": 319,
       "reason": "PoC programs are arbitrary Python; a linear MCP pipeline cannot be extracted statically without guessing."
     },
     {
@@ -11894,9 +11894,9 @@
     },
     {
       "source": "docs/**/*.md",
-      "found": 4592,
+      "found": 4662,
       "included": 0,
-      "excluded": 4592,
+      "excluded": 4662,
       "reason": "Documentation contains prose and snippets, not a statically unambiguous inventory of MCP stages."
     }
   ]

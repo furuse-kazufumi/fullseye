@@ -267,6 +267,10 @@ def census_transform(img, window: int = 5) -> np.ndarray:
     if w * w - 1 > 64:
         raise ValueError("window too large: %d neighbours exceed 64 bits" % (w * w - 1))
     pad = w // 2
+    import native_kernels
+    done = native_kernels.try_lists("census", [a], (*a.shape, w), a.shape)
+    if done is not None:
+        return done.astype(np.uint64)
     P = np.pad(a, pad, mode="edge")
     H, W = a.shape
     code = np.zeros((H, W), np.uint64)
@@ -421,10 +425,13 @@ def disparity_sgm(left, right, max_disp: int = 16, window: int = 5,
     vol = _census_cost_volume(census_transform(L, window),
                               census_transform(R, window), D)
     C = np.ascontiguousarray(np.moveaxis(vol, 0, -1))  # (H, W, D), disparity contiguous
-    dirs = [(0, 1), (0, -1)] + ([(1, 0), (-1, 0)] if paths == 4 else [])
-    S = np.zeros_like(C)
-    for sy, sx in dirs:
-        _aggregate_dir_into(C, S, sy, sx, float(P1), float(P2))
+    import native_kernels
+    S = native_kernels.try_lists("path_costs", [C], (*C.shape, paths, P1, P2), C.shape)
+    if S is None:
+        dirs = [(0, 1), (0, -1)] + ([(1, 0), (-1, 0)] if paths == 4 else [])
+        S = np.zeros_like(C)
+        for sy, sx in dirs:
+            _aggregate_dir_into(C, S, sy, sx, float(P1), float(P2))
     out = S.argmin(-1).astype(np.float64)
     out[bad] = np.nan                  # 入力が非有限だった画素は無効(NaN)
     return out

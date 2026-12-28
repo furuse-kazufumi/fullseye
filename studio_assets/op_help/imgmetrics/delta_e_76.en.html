@@ -10,6 +10,8 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">lab1</code>, <code style="color:#22d3bf">lab2</code>: arrays whose last axis is 3. Shapes broadcast by numpy rules (a 1-colour <code style="color:#22d3bf">(3,)</code> with an image <code style="color:#22d3bf">(H, W, 3)</code> is also fine). Pass the output of <code style="color:#22d3bf">rgb_to_lab</code>.</p>
 <p style="margin:2px 0 2px 12px">• Return value: float64 with the last axis dropped (<code style="color:#22d3bf">(H, W)</code> for images). 0 means identical colours. As a rule of thumb about 1 is the discrimination threshold and 2.3 is said to be the JND, but with this formula, depending on hue and chroma, the same number can look different.</p>
 <p style="margin:2px 0 2px 12px">• Failure (<code style="color:#22d3bf">MetricContractError</code>): the last axis of either is not 3. Finiteness of values is not checked (NaN propagates as is).</p>
+<p><code class="formula">E = \sqrt{( L_{1} - L_{2} )^{2} + ( a_{1} - a_{2} )^{2} + ( b_{1} - b_{2} )^{2}}</code></p>
+<p>E = <code style="color:#22d3bf">return</code> · L_1 = <code style="color:#22d3bf">lab1[0]</code> · L_2 = <code style="color:#22d3bf">lab2[0]</code> · a_1 = <code style="color:#22d3bf">lab1[1]</code> · a_2 = <code style="color:#22d3bf">lab2[1]</code> · b_1 = <code style="color:#22d3bf">lab1[2]</code> · b_2 = <code style="color:#22d3bf">lab2[2]</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideimgmetrics:image_difference_metrics">image_difference_metrics family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Background guides (the physics and conventions behind this op)</h3>

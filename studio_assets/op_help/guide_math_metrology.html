@@ -192,13 +192,15 @@ assert int(counts.sum()) == 500 and edges.size == 13
 print(&quot;PASS&quot;)</pre>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">数式(必要な op のみ)</h3>
 <p>最小二乗(<code style="color:#22d3bf">mat_lstsq</code>)と擬似逆行列(<code style="color:#22d3bf">mat_pinv</code>)は同じ問題の二つの顔:</p>
-<p>$$ \hat{x} = \arg\min_x \lVert A x - b \rVert_2^2, \qquad A^{+} = V \, \Sigma^{+} U^{\top} \ \ (\sigma_i &lt; \mathrm{rcond}\cdot\sigma_{\max} \text{ は } 0 \text{ 扱い}) $$</p>
+<p style="color:#8b91a0;font-size:11px;margin:6px 0 0 0">数式(LaTeX)(ソース):</p><pre style="background:#12141b;border:1px solid #2c313f;padding:6px;color:#22d3bf">\hat{x} = \arg\min_x \lVert A x - b \rVert_2^2, \qquad
+A^{+} = V \, \Sigma^{+} U^{\top} \ \ (\sigma_i &lt; \mathrm{rcond}\cdot\sigma_{\max} \text{ は } 0 \text{ 扱い})</pre>
 <p>条件数(<code style="color:#22d3bf">mat_cond</code>)と「消える桁数」(Golub &amp; Van Loan §2.6 — <code style="color:#22d3bf">mat_solve</code> を信じてよいかの判定):</p>
-<p>$$ \kappa_2(A) = \frac{\sigma_{\max}(A)}{\sigma_{\min}(A)}, \qquad \text{失う有効桁数} \approx \log_{10} \kappa_2(A) $$</p>
+<p style="color:#8b91a0;font-size:11px;margin:6px 0 0 0">数式(LaTeX)(ソース):</p><pre style="background:#12141b;border:1px solid #2c313f;padding:6px;color:#22d3bf">\kappa_2(A) = \frac{\sigma_{\max}(A)}{\sigma_{\min}(A)}, \qquad
+\text{失う有効桁数} \approx \log_{10} \kappa_2(A)</pre>
 <p>標本共分散(<code style="color:#22d3bf">stat_covariance</code>、<code style="color:#22d3bf">ddof=1</code>)と Pearson 相関(<code style="color:#22d3bf">stat_correlation</code>)、z-score(<code style="color:#22d3bf">stat_zscore</code>、<code style="color:#22d3bf">ddof=0</code>):</p>
-<p>$$ C = \frac{1}{N-1} \sum_{i=1}^{N} (x_i - \bar{x})(x_i - \bar{x})^{\top}, \qquad R_{jk} = \frac{C_{jk}}{\sigma_j \sigma_k}, \qquad z_i = \frac{x_i - \bar{x}}{\sigma} $$</p>
+<p><code class="formula">C = \frac{1}{N-1} \sum_{i=1}^{N} (x_i - \bar{x})(x_i - \bar{x})^{\top}, \qquad R_{jk} = \frac{C_{jk}}{\sigma_j \sigma_k}, \qquad z_i = \frac{x_i - \bar{x}}{\sigma}</code></p>
 <p>多項式(<code style="color:#22d3bf">poly_fit</code> / <code style="color:#22d3bf">poly_eval</code>、係数は最高次から)と、そのフィットの条件数(Vandermonde 行列 $V_{ij} = x_i^{\,d-j}$ の $\kappa_2$ — <code style="color:#22d3bf">POLY_COND_WARN</code> = 1e10 超で警告):</p>
-<p>$$ p(x) = \sum_{k=0}^{d} c_k \, x^{\,d-k}, \qquad \hat{c} = \arg\min_c \lVert V c - y \rVert_2^2 $$</p>
+<p><code class="formula">p(x) = \sum_{k=0}^{d} c_k \, x^{\,d-k}, \qquad \hat{c} = \arg\min_c \lVert V c - y \rVert_2^2</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">サンプルデータ</h3>
 <p>この族の入力は画像ではなく数値配列なので、<b>seed 固定の合成データ + 解析的グラウンドトゥルース</b>(真の係数・真の固有値・厳密根)がそのまま最良のテストデータです — 上の最小例と <code style="color:#22d3bf">examples/math_metrology.py</code> がその作り方の見本(平面 + 既知ノイズ、回転楕円雲、樽型歪み風の較正曲線)。実測データに繋ぐなら、<code style="color:#22d3bf">measure</code> / <code style="color:#22d3bf">measure3d</code> の出力(残差列・点群座標)をそのまま <code style="color:#22d3bf">signal</code> / <code style="color:#22d3bf">(N, D)</code> として渡せます。画像系サンプルの台帳は <code style="color:#22d3bf">../../SAMPLES.md</code>。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考文献(正典)</h3>

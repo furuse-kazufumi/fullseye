@@ -7,6 +7,14 @@
 <p>回傳兩張影像的峰值訊噪比(PSNR,單位 dB)。</p>
 <p>完全一致的 2 張圖回傳 <b><code style="color:#22d3bf">inf</code></b>(不會為了默默避開除以 0 而加上一個小值 —— 那會把「非常好的一致」變成有限的數值, 取平均時就成了謊言)。</p>
 <p><code style="color:#22d3bf">data_range</code> 的決定方法請參見 <code style="color:#22d3bf">data_range_of</code>。</p>
+<p><code class="formula">P = 10 \log_{10} \frac{R^{2}}{E}</code></p>
+<p>此公式僅在以下條件下成立: <code style="color:#22d3bf">mse(a, b) &gt; 0</code></p>
+<p>P = <code style="color:#22d3bf">return</code> [dB] · R = <code style="color:#22d3bf">data_range or type_range(a)</code> · E = <code style="color:#22d3bf">mse(a, b)</code></p>
+<p><code class="formula">P = \infty</code></p>
+<p>此公式僅在以下條件下成立: <code style="color:#22d3bf">mse(a, b) == 0</code></p>
+<p>P = <code style="color:#22d3bf">return</code> [dB]</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">type_range</code>: 數值型別的範圍: uint8 為 255,uint16 為 65535,bool 和 0 到 1 的實數為 1</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">mse</code>: 差的平方的平均值</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳細使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideimgmetrics:image_difference_metrics">image_difference_metrics 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">參考(範例資料、文獻)</h3>

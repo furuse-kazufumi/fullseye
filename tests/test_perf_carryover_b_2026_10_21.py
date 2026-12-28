@@ -171,12 +171,12 @@ def _original_fit_torus(points):
     p = np.asarray(points, np.float64)
     c0 = p.mean(0)
     n0 = fit_primitives_ext._symmetry_axis(p - c0)
-    a, rho = fit_primitives_ext._axial_radial(p, c0, n0)
+    a, rho = fit_primitives_ext._axial_radial(p, c0, n0, native=False)
     major = float(rho.mean())
     minor = float(np.mean(np.sqrt((rho - major) ** 2 + a ** 2)))
     def residual(x):
         aa, rr = fit_primitives_ext._axial_radial(
-            p, x[:3], fit_primitives_ext._unit(x[3:6]))
+            p, x[:3], fit_primitives_ext._unit(x[3:6]), native=False)
         return np.sqrt((rr - x[6]) ** 2 + aa ** 2) - x[7]
     sol = least_squares(residual, np.r_[c0, n0, major, minor],
                         bounds=(np.r_[[-np.inf] * 6, 1e-9, 1e-9], np.repeat(np.inf, 8)),

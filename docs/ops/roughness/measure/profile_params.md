@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_food_cutting_measure, poc_surface_roughness]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # profile_params — ROUGHNESS `measure` op
@@ -70,6 +70,16 @@ fail-closed
   * 1 次元でない / 8 点未満 / NaN・Inf を含む。
   * ``n_sampling`` が 1 未満、または区間あたり 4 点未満になる。
   * 断面が完全に平坦(Rq=0)。
+
+$$R_{s k} = \frac{m_{3}}{R_{q}^{3}}$$
+
+R_sk = `Rsk` · m_3 = `mean((p - mean(p))**3)` · R_q = `return['Rq']`
+
+
+$$R_{k u} = \frac{m_{4}}{R_{q}^{4}}$$
+
+R_ku = `Rku` · m_4 = `mean((p - mean(p))**4)` · R_q = `return['Rq']`
+
 
 ## 詳しい使い方ガイド
 

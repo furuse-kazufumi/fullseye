@@ -116,17 +116,17 @@ assert np.array_equal(fullseye.apply(img, &quot;alife_life_step&quot;, 0.0, 0.5)
 print(&quot;PASS&quot;)</pre>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">数式(必要な op のみ)</h3>
 <p>熱方程式 / 等方拡散(<code style="color:#22d3bf">ph_heat_flow</code>)は 5 点ラプラシアンの陽解法(FTCS):</p>
-<p>$$I_t = \nabla^2 I,\qquad I^{k+1} = I^k + \Delta t\,\big(I_{i-1,j}+I_{i+1,j}+I_{i,j-1}+I_{i,j+1}-4I_{i,j}\big).$$</p>
+<p><code class="formula">I_t = \nabla^2 I,\qquad I^{k+1} = I^k + \Delta t\,\big(I_{i-1,j}+I_{i+1,j}+I_{i,j-1}+I_{i,j+1}-4I_{i,j}\big).</code></p>
 <p>Perona-Malik 異方性拡散(<code style="color:#22d3bf">ph_perona_malik</code>)は伝導度 $g$ でエッジを保つ:</p>
-<p>$$I_t = \operatorname{div}\!\big(g(|\nabla I|)\,\nabla I\big),\qquad g(s) = \frac{1}{1+(s/k)^2}.$$</p>
+<p><code class="formula">I_t = \operatorname{div}\!\big(g(|\nabla I|)\,\nabla I\big),\qquad g(s) = \frac{1}{1+(s/k)^2}.</code></p>
 <p>平均曲率流(<code style="color:#22d3bf">ph_mean_curvature_motion</code> / <code style="color:#22d3bf">alife_curvature_flow</code>)は数値安定な代数形で:</p>
-<p>$$I_t = |\nabla I|\,\operatorname{div}\!\frac{\nabla I}{|\nabla I|} = \frac{I_{xx}I_y^2 - 2I_xI_yI_{xy} + I_{yy}I_x^2}{I_x^2 + I_y^2 + \varepsilon}.$$</p>
+<p><code class="formula">I_t = |\nabla I|\,\operatorname{div}\!\frac{\nabla I}{|\nabla I|} = \frac{I_{xx}I_y^2 - 2I_xI_yI_{xy} + I_{yy}I_x^2}{I_x^2 + I_y^2 + \varepsilon}.</code></p>
 <p>Total Variation(ROF)流(<code style="color:#22d3bf">ph_total_variation_flow</code>)はエネルギー $\mathrm{TV}(I) + \tfrac{\lambda}{2}\lVert I-I_0\rVert^2$ の勾配降下:</p>
-<p>$$I_t = \operatorname{div}\!\frac{\nabla I}{|\nabla I|} - \lambda\,(I - I_0).$$</p>
+<p><code class="formula">I_t = \operatorname{div}\!\frac{\nabla I}{|\nabla I|} - \lambda\,(I - I_0).</code></p>
 <p>Gray-Scott 反応拡散(<code style="color:#22d3bf">ph_reaction_diffusion</code> / <code style="color:#22d3bf">alife_gray_scott</code>)は 2 種 $u,v$ の連立:</p>
-<p>$$u_t = D_u\nabla^2 u - uv^2 + F(1-u),\qquad v_t = D_v\nabla^2 v + uv^2 - (F+\kappa)v.$$</p>
+<p><code class="formula">u_t = D_u\nabla^2 u - uv^2 + F(1-u),\qquad v_t = D_v\nabla^2 v + uv^2 - (F+\kappa)v.</code></p>
 <p>FBP(<code style="color:#22d3bf">tm_fbp_reconstruct</code>)は各角度 $\theta$ の投影 $p_\theta$ をランプフィルタ後に逆投影:</p>
-<p>$$f(x,y) = \int_0^\pi \big(p_\theta * h\big)\big(x\cos\theta + y\sin\theta\big)\,d\theta,\qquad \hat h(\omega) = |\omega|.$$</p>
+<p><code class="formula">f(x,y) = \int_0^\pi \big(p_\theta * h\big)\big(x\cos\theta + y\sin\theta\big)\,d\theta,\qquad \hat h(\omega) = |\omega|.</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">サンプルデータ</h3>
 <p><code style="color:#22d3bf">../../SAMPLES.md</code> を参照。この族のデバッグには 2-D の合成画像 <code style="color:#22d3bf">checker_noisy</code> / <code style="color:#22d3bf">blobs</code>(<code style="color:#22d3bf">import sample_images; sample_images.load(&quot;blobs&quot;)</code>)や <code style="color:#22d3bf">skimage.data</code> の <code style="color:#22d3bf">coins</code> / <code style="color:#22d3bf">cell</code>(PDE 平滑・断層の入力スライスに好適)が使えます。3-D <code style="color:#22d3bf">vol_*</code> の検証には <code style="color:#22d3bf">open-scivis</code>(open-scivis-datasets、SAMPLES.md 参照)のボリュームや、上例のような合成ボリュームを使います。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考文献(正典)</h3>

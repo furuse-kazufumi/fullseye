@@ -13,6 +13,11 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
 <p>Convexity <code style="color:#22d3bf">area / convex-hull area</code> (the closer to 1, the closer to a convex shape). The ratio of <code style="color:#22d3bf">area</code> to <code style="color:#22d3bf">area_convex</code> from <code style="color:#22d3bf">skimage.measure.regionprops</code>. Equivalent to HALCON&#x27;s <code style="color:#22d3bf">convexity</code> (Shape factor for the convexity of a region.).</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> are unused.</p>
+<p><code class="formula">C = \frac{A}{A_{c}}</code></p>
+<p>of the largest connected piece in v</p>
+<p>C = <code style="color:#22d3bf">return</code> · A = <code style="color:#22d3bf">area(v)</code> [px^2] · A_c = <code style="color:#22d3bf">hull_area(v)</code> [px^2]</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">area</code>: number of pixels of the largest connected piece</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">hull_area</code>: number of pixels of its convex hull</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>

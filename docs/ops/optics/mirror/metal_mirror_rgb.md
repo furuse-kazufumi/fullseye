@@ -8,7 +8,7 @@ gpu: なし
 examples: [glass_and_mirror_optics, poc_illumination_cone_vs_na, poc_material_optical_library, poc_telecentric_metrology]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # metal_mirror_rgb — OPTICS `mirror` op
@@ -60,7 +60,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`vector` を入力に取れる)
 
-—
+[grow_surface](../grown_surface/grow_surface.md)
 
 ## 同カテゴリ(`mirror`)
 

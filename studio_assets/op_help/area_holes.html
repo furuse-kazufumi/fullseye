@@ -13,6 +13,11 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p>領域内の穴が占める面積比 <code style="color:#22d3bf">(穴埋め後面積 - 元面積) / 穴埋め後面積</code>。0 に近いほど穴が無く、1 に近いほど大半が穴という極端な形状を示す。HALCON の <code style="color:#22d3bf">area_holes</code>（Compute the area of holes of regions.）に相当。</p>
 <p><code style="color:#22d3bf">a</code>, <code style="color:#22d3bf">b</code> は未使用。</p>
+<p><code class="formula">r = \frac{A_{f} - A}{A_{f}}</code></p>
+<p>v の中で一番大きいひと続きの塊についての値</p>
+<p>r = <code style="color:#22d3bf">return</code> · A_f = <code style="color:#22d3bf">filled_area(v)</code> [px^2] · A = <code style="color:#22d3bf">area(v)</code> [px^2]</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">filled_area</code>: 穴を埋めた時の画素の数</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">area</code>: 一番大きい塊の画素の数</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features ファミリ ガイド</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>

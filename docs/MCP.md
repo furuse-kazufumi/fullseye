@@ -226,6 +226,7 @@ retrieval 無しでは使えない)。
 | `fullseye_list_samples` | ✓ | `samples` = 同梱サンプル(来歴・ライセンスつき)、`files` = 作業場所(`FULLSEYE_MCP_ROOT`)の読める画像の名前(根からの相対名、根の直下と 1 段下まで、`.` で始まる名前は出さない、最大 200 件)。どちらも `load_image` の `path` にそのまま渡せる。ホストのパスは出さない |
 | `fullseye_load_image` | ✓ | 画像 → ハンドル。画素は返さず、数値統計 + 判定。無い名前・読めない拡張子は、読める名前(作業場所のファイル名と同梱サンプル名)を近い順に 8 件まで添えて断る(根の外のパスには添えない) |
 | `fullseye_load_template` | ✓ | 位置決め用の登録見本 → ハンドル。`fullseye_pipeline.template_handle`へ明示的に渡す |
+| `fullseye_measure_size` | | 部品の写真を見本(マスター)の写真と比べ、穴の径・幅・間隔を mm ± U で測って OK / NG / unknown。`fullseye size` と同じ答え |
 | `fullseye_load_stack` | ✓ | 複数画像 → `images` / `seq<image>` / `polsweep` の束ハンドル |
 | `fullseye_apply` |  | ハンドルに op を 1 つ。出力ハンドル + 数値統計 + 判定 + 劣化台帳。`channel_mode="split"` で、color ハンドルに灰色用の op を色ごとに掛ける(画像は color のまま、数は [R, G, B])。色どうしの比が消える op では `cautions` がそう言う |
 | `fullseye_pipeline` | ✓ | op を順に。段ごとに記録、型連鎖は走らせる前に検査、strict は失敗段で停止 |
@@ -623,5 +624,5 @@ Function Hijacking(tool 選択の乗っ取り ASR 70〜100 %)—— と、TRIZ �
 公開する計画入口は `fullseye_plan`、`fullseye_describe`、`fullseye_choose` の3つだけである。
 未計測の制約は推測で補わず、fail-closedの理由として返す。`tools/list` に
 `{"profile":"minimal"}` を渡すか、`FULLSEYE_MCP_PROFILE=minimal`を設定すると、実行と表示に必要な13道具を公開する。
-`docs/mcp_context_benchmark.json`を生成する実測では、全27道具が6,812トークン、最小13道具が1,495トークンである。
+`docs/mcp_context_benchmark.json`を生成する実測では、全28道具が7,360トークン、最小13道具が1,495トークンである。
 未検証の設計パターンと重複した計画入口はMCP一覧に出さない。

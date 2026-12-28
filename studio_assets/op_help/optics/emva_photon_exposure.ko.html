@@ -9,6 +9,8 @@
 <p>μ_p = c₀ · A[µm²] · t_exp[ms] · λ[µm] · E[µW/cm²]、c₀ = 10⁻²³/(h c) = 50.34(式 4。h・c は 2.1 節に書かれた値)。*irradiance* [µW/cm²] (スカラか 1-D)。ビニングなら A に縦横のビニング係数を、TDI なら t_exp に段数を掛ける(6.4 節)。</p>
 <p>返り値: μ_p [光子/画素] (signal)。</p>
 <p><b>Raises</b> <code style="color:#22d3bf">ValueError</code>: 放射照度が負・非有限 / A・t_exp・λ が正でない。</p>
+<p><code class="formula">\mu_{p} = \frac{E A t \lambda}{h c}</code></p>
+<p>μ_p = <code style="color:#22d3bf">return</code> · E = <code style="color:#22d3bf">irradiance</code> [µW/cm^2] · A = <code style="color:#22d3bf">area_um2</code> [µm^2] · t = <code style="color:#22d3bf">t_exp_ms</code> [ms] · λ = <code style="color:#22d3bf">wavelength_um</code> [µm] · h = <code style="color:#22d3bf">6.6260755e-34</code> [J s] · c = <code style="color:#22d3bf">2.99792458e8</code> [m/s]</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">패밀리 공통 입력 계약(fail-closed)</h3>
 <p>optics 의 모든 연산자는 입력을 검증한 뒤에 계산합니다(조용히 통과시키지 않습니다):</p>
 <p style="margin:2px 0 2px 12px">• <b>단위는 인자 이름에 넣습니다</b> — <code style="color:#22d3bf">_mm</code> / <code style="color:#22d3bf">_um</code> / <code style="color:#22d3bf">_deg</code> / <code style="color:#22d3bf">_mrad</code>. mm 와 µm 를 혼동하면 crash 가 아니라 「그럴듯하게 틀린 답」이 나오므로 이름으로 막습니다. 크기로 단위를 추측하는 처리는 일절 하지 않습니다.</p>

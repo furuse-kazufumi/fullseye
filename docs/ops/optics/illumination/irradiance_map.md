@@ -8,7 +8,7 @@ gpu: なし
 examples: [illumination_design_demo]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # irradiance_map — OPTICS `illumination` op
@@ -32,6 +32,24 @@ illuminates (what the camera sees through the part's apertures).
 Closed forms: an isotropic point source (``cos_exponent=0``) at height h
 gives ``E = I0 cos³θ / h²``; a Lambertian emitter (``cos_exponent=1``)
 pointing down gives the cos⁴ law ``E = I0 cos⁴θ / h²``.
+
+$$E = \frac{I \left( \max ( 0 , \cos \theta_{e} ) \right)^{m} \max ( 0 , \cos \theta_{i} )}{d^{2}}$$
+
+この式が成り立つのは次の時だけ: `len(light['emitters']) == 1`
+
+E = `return[0, 0]` · I = `light['intensity']` · m = `light['cos_exponent']` · d = `norm(surface_point(size_mm, shape, height, z_mm) - light['emitters'][0])` · θ_e = `angle_of(surface_point(size_mm, shape, height, z_mm) - light['emitters'][0], light['directions'][0])` [rad] · θ_i = `angle_of(light['emitters'][0] - surface_point(size_mm, shape, height, z_mm), surface_normal(size_mm, shape, height, facing))` [rad]
+
+
+$$E = I S$$
+
+この式が成り立つのは次の時だけ: `len(light['emitters']) > 1`
+
+E = `return[0, 0]` · I = `light['intensity']` · S = `sum_over_emitters(light, surface_point(size_mm, shape, height, z_mm), surface_normal(size_mm, shape, height, facing))`
+
+- `surface_point`: その画素の部品の上の位置(ここでは最初の画素)
+- `angle_of`: 2 つの向きのなす角
+- `surface_normal`: その画素での部品の法線
+- `sum_over_emitters`: 光源 1 つ分の項 max(0, cos θ_e)^m max(0, cos θ_i) / d^2 の、全部の光源についての和
 
 ## ファミリ共通の入力契約(fail-closed)
 

@@ -9,7 +9,7 @@ gpu: 鎖の中だけ(lbl_compactness)
 examples: [gallery2d_features, shape_factors_closed_form]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # compactness — 2D `features` op
@@ -66,6 +66,15 @@ clipped to 1.0」、返り値の表明 ``Compactness >= 1.0 || Compactness == 0`
 その前の方針のまま残っていた。
 
 ``a``, ``b`` は未使用。
+
+$$C = \max \left( 1 , \frac{P^{2}}{4 \pi A} \right)$$
+
+v の中で一番大きいひと続きの塊についての値
+
+C = `return` · P = `perimeter(v)` [px] · A = `area(v)` [px^2]
+
+- `perimeter`: その輪郭の長さ
+- `area`: 一番大きい塊の画素の数
 
 ## 詳しい使い方ガイド
 

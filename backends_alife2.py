@@ -213,6 +213,10 @@ def alife_wolfram1d(v, a, b):
     x = _img(v)
     a = _knob(a)
     b = _knob(b)
+    import native_kernels
+    done = native_kernels.try_picture("alife_wolfram1d", x, (a, b), bits=False)
+    if done is not None:
+        return done
     h, w = x.shape
     rule = _ELEMENTARY_RULES[min(int(a * len(_ELEMENTARY_RULES)),
                                  len(_ELEMENTARY_RULES) - 1)]
@@ -266,6 +270,10 @@ def alife_langton_ant(v, a, b):
     x = _img(v)
     a = _knob(a)
     b = _knob(b)
+    import native_kernels
+    done = native_kernels.try_picture("alife_langton_ant", x, (a, b), bits=False)
+    if done is not None:
+        return done
     grid = (x > 0.5).astype(np.int64)
     h, w = grid.shape
     steps = 1 + int(a * 400)
@@ -353,6 +361,10 @@ def alife_lenia(v, a, b):
     x = _img(v)
     a = _knob(a)
     b = _knob(b)
+    import native_kernels
+    done = native_kernels.try_picture("alife_lenia", x, (a, b), bits=False)
+    if done is not None:
+        return done
     h, w = x.shape
     if h < 3 or w < 3:                       # nothing to convolve over
         return np.clip(x, 0.0, 1.0)
@@ -432,6 +444,10 @@ def alife_sandpile(v, a, b):
     x = _img(v)
     a = _knob(a)
     b = _knob(b)
+    import native_kernels
+    done = native_kernels.try_picture("alife_sandpile", x, (a, b), bits=False)
+    if done is not None:
+        return done
     grains = 4 + int(a * 12)
     h = np.rint(x * grains).astype(np.int64)
     if b >= 0.9:

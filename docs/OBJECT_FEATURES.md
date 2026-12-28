@@ -474,6 +474,53 @@ Limits of the method:
 - Some useless features get a gain: about 1 of the 8 in the trial above, more with more than about 30 features. The two that matter were always found.
 - With good samples only, the share of good parts dropped can be set. Which features matter and what passes cannot be known.
 
+## Learning from good and bad samples
+
+| samples at hand | take |
+|---|---|
+| good parts only | `mt_space`, `mt_limit`; several kinds of good parts: `group_mixture` finds them |
+| good and bad, limits a person can read and move | `mt_ranges`, `object_suggest` |
+| good and bad (10 or more of each), fewest errors | `object_learn`, `object_judge` |
+
+    m = fs.object_learn(t, good=[1, 2, ...], bad=[40, 41, ...], miss_cost=5)
+    m["held_back"]["dropped"], m["held_back"]["missed_at_most"], m["order"]["item"][:5], m["notes"]
+    fs.select_rows(fs.object_judge(m, new_table), "bad_score < 0")      # unknown parts do not pass
+
+The Mahalanobis-Taguchi distance knows how far a part is from the good ones, not in which direction the bad ones lie. `method="normal"` (discriminant
+analysis, computed directly) uses both; `method="few"` (logistic regression on the items and their squares) leaves items out and says how exactly it
+converged. Dropped good / missed bad on parts held back from every choice, in percent, a missed part weighing as much more as there were fewer bad ones:
+
+| | steel plates (mean of 6) | VisA, 6 products (mean) | SECOM |
+|---|---|---|---|
+| distance (MT) | 11 / 14 | 17 / 19 | 43 / 47 |
+| `object_learn`, `"normal"` | 12 / 10 | 9 / 10 | 41 / 26, and 12 / 5 unknown |
+| `object_learn`, `"few"` | 11 / 11 | 9 / 10 | not tried |
+| `train_class_svm` | 20 / 11 | 10 / 20 | 23 / 57 |
+| `train_class_mlp` | 12 / 9 | 9 / 13 | 38 / 58 |
+
+- One trial moves by about ± 4 points (`width`). In a trial with the same division of the samples, discriminant analysis was better than the distance beyond that
+  width on 3 of the 6 steel tables and 5 of the 6 products, and never worse; on SECOM the difference was within the width.
+- Starting from the items that the MT method chose instead of all: no difference on steel (-0.1 points), 1.0 point worse on VisA. The shrinking already deals
+  with useless items, so all items are taken. On SECOM (590 items) the errors were the same too (36 %).
+- `"normal"` takes about 1 s for 1000 parts and 30 items, `"few"` 20 to 60 s.
+- Two normal distributions whose best limit is known (2.3 / 2.3): with 60 good and 30 bad samples both ways told 4.0 / 4.5, and new parts gave 3.6 / 3.4.
+
+- **Unknown** (`why` says it): a value is missing; the part is unlike all samples; an item that the model does not use or that never varied is far off; or the
+  part lies farther from the bad samples than any good one did. A shift of 4 standard deviations to that other side is no longer mostly `good`.
+- **Several pictures of one part**: pass its number as `part`. Otherwise the same part is learned and tried, and the errors told are
+  far too good. Only near copies are noticed without it. The columns given as `part` and `taken` are not used as items; `notes` says when another column goes along with
+  them, or when neither was given.
+- **A later table that is shifted as a whole** (light, scale, batch): `notes` of `object_judge` says so from 10 parts called good on, when they lie more than half
+  a standard deviation to one side. A smaller shift is not told, and can still let more bad parts pass; with fewer than 10 nothing
+  is looked at. `notes` says both.
+- **An item that `"few"` does not use**: 16 % of the good parts moved by 5 standard deviations in it were still called `good`; a smaller fault there passes.
+
+**The light instead of the fault.** In VisA the first half of the good pictures can be told from the second half with an AUC of 0.71 to 0.94, where 0.5 would be
+right: the features also hold how the pictures were taken. Good and bad parts were not pictured in turn, so some of the 9 / 10 above may be the light. Without
+grey and colour items the error doubles, from 9 to 19 %; how much of that is fault and how much is light, these pictures cannot tell. `object_learn` makes both
+trials each time (`series`, `without_tone`) and warns. It warned on all 12 tables of the trial. The steel table does not say in which order its plates stand, so there the reason is not known; among 30 drawn
+sets without any change at most 2 were accused. Picture good and bad parts in turn, and pass the times as `taken`.
+
 ## Very small regions
 
 A region of one pixel has an area, a place and a box, but no roundness, no direction and no hull worth the name. `object_table` gives `nan` with the

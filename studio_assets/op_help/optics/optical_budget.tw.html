@@ -16,6 +16,19 @@
 <p>物側 / <code style="color:#22d3bf">coc_um</code> 容許模糊圈(預設為像素間距)。</p>
 <p>公式與 <code style="color:#22d3bf">visiondesign</code> 共用<b>同一套</b>(<code style="color:#22d3bf">visiondesign._diffraction_limits</code> / <code style="color:#22d3bf">_depth_of_field</code>)，同一配置下與 <code style="color:#22d3bf">visiondesign.system_feasibility</code> 的 <code style="color:#22d3bf">depth_of_field_geometric_mm</code> / <code style="color:#22d3bf">_diffraction_mm</code> / <code style="color:#22d3bf">_combined_mm</code> 依名稱逐一一致。2026-10-15 之前兩個入口使用不同公式，在 f 25、WD 200、F4、3.45 µm 下景深為 1.55 mm(僅幾何)與 2.67 mm(幾何 + 繞射的<b>一半</b>)，瓶頸判定也因艾里直徑與半徑而相差 2 倍。</p>
 <p>這是決定的不是「看不看得見」而是「<b>能否以所需對比度成像</b>」的前段數字，在這裡不足的配置下無論產生多少影像，在實機上檢測都無法成立。</p>
+<p><code class="formula">m = \frac{f}{s - f}</code></p>
+<p>m = <code style="color:#22d3bf">magnification</code> · f = <code style="color:#22d3bf">focal_mm</code> [mm] · s = <code style="color:#22d3bf">working_distance_mm</code> [mm]</p>
+<p><code class="formula">p_{o} = \frac{p}{m}</code></p>
+<p>p_o = <code style="color:#22d3bf">pixel_object_um</code> [µm] · p = <code style="color:#22d3bf">pixel_um</code> [µm] · m = <code style="color:#22d3bf">return[&#x27;magnification&#x27;]</code></p>
+<p><code class="formula">d = 2.44 \lambda N ( 1 + m )</code></p>
+<p>d = <code style="color:#22d3bf">airy_diameter_um</code> [µm] · λ = <code style="color:#22d3bf">wavelength_nm</code> [nm] · N = <code style="color:#22d3bf">return[&#x27;f_number&#x27;]</code> · m = <code style="color:#22d3bf">return[&#x27;magnification&#x27;]</code></p>
+<p><code class="formula">D = \frac{2 s ( H - f ) ( s - f )}{( H + s - 2 f ) ( H - s )} + \frac{4 \lambda N^{2} ( 1 + m )^{2}}{m^{2}}</code></p>
+<p>此公式僅在以下條件下成立: <code style="color:#22d3bf">working_distance_mm &lt; hyperfocal(focal_mm, f_number or 1 / (2 * na), coc_um or pixel_um)</code></p>
+<p>D = <code style="color:#22d3bf">dof_um</code> [µm] · s = <code style="color:#22d3bf">working_distance_mm</code> [mm] · H = <code style="color:#22d3bf">hyperfocal(focal_mm, return[&#x27;f_number&#x27;], coc_um or pixel_um)</code> [mm] · f = <code style="color:#22d3bf">focal_mm</code> [mm] · λ = <code style="color:#22d3bf">wavelength_nm</code> [nm] · N = <code style="color:#22d3bf">return[&#x27;f_number&#x27;]</code> · m = <code style="color:#22d3bf">return[&#x27;magnification&#x27;]</code></p>
+<p><code class="formula">D = \infty</code></p>
+<p>此公式僅在以下條件下成立: <code style="color:#22d3bf">working_distance_mm &gt;= hyperfocal(focal_mm, f_number or 1 / (2 * na), coc_um or pixel_um)</code></p>
+<p>D = <code style="color:#22d3bf">dof_um</code> [µm]</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">hyperfocal</code>: 由焦距(mm)、F 值和容許彌散圓(µm)決定的超焦距(mm)</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">該族通用的輸入契約(fail-closed)</h3>
 <p>optics 的每個運算子都先檢驗輸入再計算(不讓任何東西無聲通過):</p>
 <p style="margin:2px 0 2px 12px">• <b>單位寫進參數名</b> —— <code style="color:#22d3bf">_mm</code> / <code style="color:#22d3bf">_um</code> / <code style="color:#22d3bf">_deg</code> / <code style="color:#22d3bf">_mrad</code>。把 mm 和 µm 弄混不會當掉,而是給出「看似合理卻是錯的答案」,所以用命名來防。這裡絕不從數值大小去猜單位。</p>
@@ -41,7 +54,7 @@
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:lens_design_start">lens_design_start</a> — <code style="color:#22d3bf">py -3.11 examples/lens_design_start.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:vision_layout_from_catalog">vision_layout_from_catalog</a> — <code style="color:#22d3bf">py -3.11 examples/vision_layout_from_catalog.py</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">型別可銜接的下一個運算子(可接受 <code style="color:#22d3bf">table</code> 作為輸入)</h3>
-<p><a style="color:#22d3bf" href="opoptics:abcd_matrix">abcd_matrix</a> · <a style="color:#22d3bf" href="opoptics:wavefront_stats">wavefront_stats</a> · <a style="color:#22d3bf" href="opoptics:sfr_from_edge">sfr_from_edge</a> · <a style="color:#22d3bf" href="opoptics:paraxial_trace">paraxial_trace</a> · <a style="color:#22d3bf" href="opoptics:seidel_coefficients">seidel_coefficients</a> · <a style="color:#22d3bf" href="opoptics:spot_stats">spot_stats</a> · <a style="color:#22d3bf" href="opoptics:tolerance_analysis">tolerance_analysis</a> · <a style="color:#22d3bf" href="opoptics:wavefront_from_opd">wavefront_from_opd</a></p>
+<p><a style="color:#22d3bf" href="opoptics:abcd_matrix">abcd_matrix</a> · <a style="color:#22d3bf" href="opoptics:wavefront_stats">wavefront_stats</a> · <a style="color:#22d3bf" href="opoptics:sfr_from_edge">sfr_from_edge</a> · <a style="color:#22d3bf" href="opoptics:grow_surface">grow_surface</a> · <a style="color:#22d3bf" href="opoptics:surface_image">surface_image</a> · <a style="color:#22d3bf" href="opoptics:paraxial_trace">paraxial_trace</a> · <a style="color:#22d3bf" href="opoptics:seidel_coefficients">seidel_coefficients</a> · <a style="color:#22d3bf" href="opoptics:spot_stats">spot_stats</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">同類別(<code style="color:#22d3bf">scene</code>)</h3>
 <p><a style="color:#22d3bf" href="opoptics:scene_material">scene_material</a> · <a style="color:#22d3bf" href="opoptics:scene_plane">scene_plane</a> · <a style="color:#22d3bf" href="opoptics:scene_sphere">scene_sphere</a> · <a style="color:#22d3bf" href="opoptics:scene_box">scene_box</a> · <a style="color:#22d3bf" href="opoptics:scene_cylinder">scene_cylinder</a> · <a style="color:#22d3bf" href="opoptics:surface_defect">surface_defect</a> · <a style="color:#22d3bf" href="opoptics:surface_finish">surface_finish</a> · <a style="color:#22d3bf" href="opoptics:random_defects">random_defects</a></p>
 <hr style="border:0;border-top:1px solid #2c313f">

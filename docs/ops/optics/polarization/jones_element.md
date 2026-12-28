@@ -8,7 +8,7 @@ gpu: なし
 examples: [optics_imaging, type_connectivity_tour]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # jones_element — OPTICS `polarization` op
@@ -106,7 +106,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`cimage` を入力に取れる)
 
-[angular_spectrum_propagate](../wave/angular_spectrum_propagate.md) · [four_f_filter](../wave/four_f_filter.md) · [jones_apply](jones_apply.md)
+[angular_spectrum_propagate](../wave/angular_spectrum_propagate.md) · [four_f_filter](../wave/four_f_filter.md) · [grow_surface](../grown_surface/grow_surface.md) · [jones_apply](jones_apply.md)
 
 ## 同カテゴリ(`polarization`)
 

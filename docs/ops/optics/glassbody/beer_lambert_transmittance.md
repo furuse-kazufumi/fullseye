@@ -8,7 +8,7 @@ gpu: 鎖の中だけ(許可リスト)
 examples: [glass_and_mirror_optics, poc_pv_thermal_survey, poc_thermal_radiometry, poc_water_transparent_media]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # beer_lambert_transmittance — OPTICS `glassbody` op
@@ -27,6 +27,11 @@ sigma_per_mm: 吸収係数 [1/mm] (配列可 — 波長ごとに変えれば**�
 返り値: 内部透過率(0–1)。界面の反射は含まない(それは `slab_transmittance`)。
 
 空の入力(``path_mm`` が 0 要素)は ValueError。
+
+$$T = e^{- \sigma L}$$
+
+T = `return` · σ = `sigma_per_mm` [1/mm] · L = `path_mm` [mm]
+
 
 ## ファミリ共通の入力契約(fail-closed)
 

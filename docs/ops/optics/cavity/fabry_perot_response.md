@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_gw_detector_pseudo_simulation]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # fabry_perot_response — OPTICS `cavity` op
@@ -52,6 +52,16 @@ aLIGO の既定値で F ≈ 445、FSR 37.5 kHz、線幅 84 Hz、極 42 Hz、循�
 **厳密に**与える(``asin`` 形)ので、``tests`` では透過曲線を細かく標本化して半値の
 交点を独立に探し、この値と突き合わせる。
 
+$$F = \frac{\pi \sqrt{r_{1} r_{2}}}{1 - r_{1} r_{2}}$$
+
+F = `finesse` · r_1 = `return['r1']` · r_2 = `return['r2']`
+
+
+$$\nu_{F} = \frac{c}{2 L}$$
+
+ν_F = `fsr_hz` [Hz] · c = `299792458.0` [m/s] · L = `length_m` [m]
+
+
 ## ファミリ共通の入力契約(fail-closed)
 
 optics の全 op は入力を検証してから計算する(黙って通さない):
@@ -80,7 +90,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[abcd_matrix](../geometric/abcd_matrix.md) · [wavefront_stats](../imaging/wavefront_stats.md) · [sfr_from_edge](../imaging/sfr_from_edge.md) · [paraxial_trace](../design/paraxial_trace.md) · [seidel_coefficients](../design/seidel_coefficients.md) · [spot_stats](../design/spot_stats.md) · [tolerance_analysis](../design/tolerance_analysis.md) · [wavefront_from_opd](../design/wavefront_from_opd.md)
+[abcd_matrix](../geometric/abcd_matrix.md) · [wavefront_stats](../imaging/wavefront_stats.md) · [sfr_from_edge](../imaging/sfr_from_edge.md) · [grow_surface](../grown_surface/grow_surface.md) · [surface_image](../grown_surface/surface_image.md) · [paraxial_trace](../design/paraxial_trace.md) · [seidel_coefficients](../design/seidel_coefficients.md) · [spot_stats](../design/spot_stats.md)
 
 ## 同カテゴリ(`cavity`)
 

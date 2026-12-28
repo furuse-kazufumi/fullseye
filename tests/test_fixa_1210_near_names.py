@@ -24,6 +24,18 @@ _OP_FIND_129_TOP3 = json.loads(
 # 1.3.4 corrected descriptions, and two neighbours moved; the exact name is still first. The measured table stays as it is.
 # 1.3.4 で説明文を直したため隣が動いた 2 件。測った表は書き換えず、理由をここに書く。
 _OP_FIND_129_TOP3.update({
+    # 1.3.8: new operators for soft bodies and for the path of an arm have the word itself in their names
+    # 1.3.8: 柔らかい物と腕の経路の新しい op が、同じ語を名前に持つので隣に来た
+    "xmh_soft": ["xmh_soft", "soft_box_mesh", "soft_equilibrium"],
+    "simulate_motion": ["simulate_motion", "arm_motion_clearance", "flow_from_depth_motion"],
+    # 1.3.8: 65 new operators use the words gauss, mean, noise, line, grad; each counts a little less. The exact name is still
+    # first, and a neighbour a point or two apart changed places
+    # 1.3.8: 新しい 65 本が gauss・mean・noise などの語を使い、その語の重みが少し下がった。先頭は同じで、1〜2 点差の隣が入れ替わった
+    "gauss_image": ["gauss_image", "gauss_filter", "adaptive_gauss_thresh"],
+    "regiongrowing_mean": ["regiongrowing_mean", "hx_region_to_mean", "mc_sequential_mean"],
+    "estimate_noise": ["estimate_noise", "add_noise_distribution", "add_noise_white"],
+    "hough_line_trans": ["hough_line_trans", "hough_circle_trans", "cv_hough_circles"],
+    "xsp_gauss_grad_mag": ["xsp_gauss_grad_mag", "xsk2_inv_gauss_grad", "cx_from_mag_phase"],
     # 1.3.7: new operators whose text speaks of the same thing stand third (the gap to a border, features worth using);
     # the four rectangles of gray_* have the same score as before among themselves, and now one more than cv_gradient
     # 1.3.7: 新しい op が 3 番目に来た 2 件と、同じ点だった隣の順が入れ替わった 1 件。名前どおりの 1 番目は変わらない
@@ -55,7 +67,6 @@ _OP_FIND_129_TOP3.update({
     "scale_select_std": ["scale_select_std", "select_shape_std", "local_std"],
     "sk_find_contours": ["sk_find_contours", "sk_find_boundaries", "camera_convention_find"],
     "sk_find_boundaries": ["sk_find_boundaries", "sk_find_contours", "camera_convention_find"],
-    "gauss_image": ["gauss_image", "gauss_filter", "crlb_gaussian"],
     "points_harris_binomial": ["points_harris_binomial", "binomial_filter", "cv_corner_harris"],
     "closest_point_transform": ["closest_point_transform", "dual_quat_trans_point_3d", "close_contours_xld"],
     "zoom_region": ["zoom_region", "zoom_inset", "zoom_image_factor"],

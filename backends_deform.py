@@ -96,6 +96,7 @@ to a 2-D float64 image in [0,1] of the same HxW.
 """
 from __future__ import annotations
 
+import native_kernels
 import numpy as np
 from lazy_scipy import ndimage
 from arrayform import gray01 as _img
@@ -210,6 +211,9 @@ def _tps_eval(src, weights, affine, pts):
     """Evaluate the TPS map f(v) = [1 v] A + sum_i U(|v - p_i|) w_i."""
     src = np.asarray(src, np.float64)
     pts = np.asarray(pts, np.float64)
+    found = native_kernels.try_lists("thin_plate", [src, weights, affine, pts], [], (pts.shape[0], 2), bits=False)
+    if found is not None:
+        return found
     out = np.empty((pts.shape[0], 2), np.float64)
     for s in range(0, pts.shape[0], _CHUNK):
         q = pts[s:s + _CHUNK]
@@ -335,6 +339,10 @@ def deform_ffd(v, a, b):
     x = _img(v)
     a = _knob(a)
     b = _knob(b)
+    import native_kernels
+    done = native_kernels.try_picture("deform_ffd", x, (a, b), bits=False)
+    if done is not None:
+        return done
     h, w = x.shape[:2]
     if h < 2 or w < 2:
         return x
@@ -443,6 +451,10 @@ def deform_mls(v, a, b):
     x = _img(v)
     a = _knob(a)
     b = _knob(b)
+    import native_kernels
+    done = native_kernels.try_picture("deform_mls", x, (a, b), bits=False)
+    if done is not None:
+        return done
     h, w = x.shape[:2]
     if h < 2 or w < 2:
         return x

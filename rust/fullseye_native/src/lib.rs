@@ -12,6 +12,7 @@ use pyo3::types::PyDict;
 
 mod features;
 mod filters;
+mod functions;
 mod kernels;
 
 fn shape<T>(input: &PyReadonlyArray2<'_, T>, name: &str) -> PyResult<(usize, usize)>
@@ -808,6 +809,7 @@ fn array2_i64<'py>(
 fn fullseye_native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add("__version__", env!("CARGO_PKG_VERSION"))?;
     m.add("CONTRACT_VERSION", "1")?;
+    functions::register(m)?;
     m.add_function(wrap_pyfunction!(filters_f64, m)?)?;
     m.add_function(wrap_pyfunction!(gaussian_u8, m)?)?;
     m.add_function(wrap_pyfunction!(gaussian_f32, m)?)?;

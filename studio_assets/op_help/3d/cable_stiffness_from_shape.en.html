@@ -1,0 +1,64 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">cable_stiffness_from_shape — 3D <code style="color:#22d3bf">soft_body</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">points</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.cable_stiffness_from_shape(points_mm, *, mass_g_per_m=None, bend_nmm2=None, gravity=&#x27;down&#x27;, free_end=False, end_load_n=0.0, noise_mm=None, scale_error=0.0, end_error_mm=None, checked_plain=False, max_error=0.25) -&gt; &#x27;dict&#x27;</code> (to call the implementation directly, <code style="color:#22d3bf">import softrod; softrod.cable_stiffness_from_shape(points_mm, *, mass_g_per_m=None, bend_nmm2=None, gravity=&#x27;down&#x27;, free_end=False, end_load_n=0.0, noise_mm=None, scale_error=0.0, end_error_mm=None, checked_plain=False, max_error=0.25) -&gt; &#x27;dict&#x27;</code>; from the registry, <code style="color:#22d3bf">ops3d.get(&quot;cable_stiffness_from_shape&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
+<p>Measure the bending stiffness or tension of a cable back from the shape of its line in a camera picture; gives no value when the shape alone does not decide it.</p>
+<p>&gt; The detailed description below is the original text — the summary and the headings are translated.</p>
+<p>Bending stiffness or tension of a cable, measured back from the line a camera sees.</p>
+<p>The piece of line must hang free: nothing touches it between its first and last point.  How it is held outside the seen piece does not matter.</p>
+<p>What a shape can tell.  With t the angle of the line, s the length along it, w the weight per length, H and V the pull at the first point::</p>
+<p>B t&#x27;&#x27; = H sin t - (V + w s) cos t</p>
+<p>Every term has one unknown in front, so B, H, V and w times any number give the same shape.  A shape alone therefore gives ratios only:</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">B/w</code> and <code style="color:#22d3bf">H/w</code> when weight bends the cable: with the mass known these are stiffness and tension; with B known they are mass and tension;</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">H/B</code> when weight does not matter (<code style="color:#22d3bf">gravity=None</code>): tension only with B known.  Between fixed ends the shape says nothing about B itself;</p>
+<p style="margin:2px 0 2px 12px">• a hanging chain (B t&#x27;&#x27; much smaller than the rest): <code style="color:#22d3bf">tan t = (V + w s)/H</code>.  B is not in it: only an upper limit;</p>
+<p style="margin:2px 0 2px 12px">• a straight piece, or one hanging straight down: nothing at all;</p>
+<p style="margin:2px 0 2px 12px">• a circular arc without weight (t&#x27;&#x27; = 0): bent by end moments, no pull, nothing about B;</p>
+<p style="margin:2px 0 2px 12px">• a natural curve of constant radius drops out (t&#x27;&#x27; does not change), but not at a free end: with <code style="color:#22d3bf">free_end</code> the cable must be straight by itself.</p>
+<p>Lengths enter with the third power: a scale wrong by 1 % makes B/w wrong by 3 %.</p>
+<p>Args:</p>
+<p>points_mm: points in order along the middle line, (N, 2) with the second axis up, or (N, 3), in mm (not pixels).</p>
+<p>mass_g_per_m: mass per length, if known (weigh a metre).</p>
+<p>bend_nmm2: bending stiffness, if known.</p>
+<p>gravity: <code style="color:#22d3bf">&quot;down&quot;</code> = minus the last axis, a direction, or <code style="color:#22d3bf">None</code> when weight does not matter (short stiff piece).</p>
+<p>free_end: the last point is the free end of the cable; <code style="color:#22d3bf">end_load_n</code> is a weight hanging there.  Far more exact than a piece with unknown ends.</p>
+<p>noise_mm: known error of one point, waves included; without it, it is taken from the misfit.  A misfit above 3 times this is refused.  Needed when the</p>
+<p>errors of the points go together over many neighbours: such a wave looks like a hidden weight.</p>
+<p>scale_error: relative error of the mm scale (0.01 = 1 %), counted into the errors.</p>
+<p>end_error_mm: with <code style="color:#22d3bf">free_end</code>: how exactly the last point is the true end of the cable; without it one step between the points is taken.</p>
+<p>A line cut short by 1 mm of 300 makes the stiffness 1.1 % too small, so do not trim the free end.</p>
+<p>checked_plain: needed for a value of the stiffness, otherwise only a range is given.  <code style="color:#22d3bf">True</code> says that you have checked that nothing hangs on the seen piece (but <code style="color:#22d3bf">end_load_n</code> at a free end) and, for a free end, that the</p>
+<p>cable is straight by itself.  Without it, weights at the quarter points and at the free end (each about 0.3 of the cable&#x27;s weight) and a natural</p>
+<p>curve (about 0.3 / length) are unknowns too, and the range gets wider.  A 300 mm piece bent by itself with a radius of 3 m looks 23 % softer.</p>
+<p>max_error: a value whose relative error (half of the 95 % range, halved again) is larger is not given (<code style="color:#22d3bf">None</code>).</p>
+<p>Returns:</p>
+<p><code style="color:#22d3bf">bend_nmm2</code>, <code style="color:#22d3bf">tension_n</code> (level part of the pull; along the cable it is larger where the cable is steep), <code style="color:#22d3bf">mass_g_per_m</code>: <code style="color:#22d3bf">None</code> where the</p>
+<p>shape does not tell, each with <code style="color:#22d3bf">..._error</code> (1 sigma); <code style="color:#22d3bf">bend_range_nmm2</code> (95 % range, <code style="color:#22d3bf">None</code> = open upwards),</p>
+<p><code style="color:#22d3bf">bend_at_most_nmm2</code> (its upper end), <code style="color:#22d3bf">bend_over_weight_mm3</code>, <code style="color:#22d3bf">tension_over_weight_mm</code>,</p>
+<p><code style="color:#22d3bf">tension_over_bend_per_mm2</code> (ratios, <code style="color:#22d3bf">None</code> where not told), <code style="color:#22d3bf">why</code> (reasons for every <code style="color:#22d3bf">None</code>), <code style="color:#22d3bf">fit_rms_mm</code>, <code style="color:#22d3bf">out_of_plane_mm</code>, <code style="color:#22d3bf">line_mm (M,2)</code> (fitted</p>
+<p>line in the plane of the cable), <code style="color:#22d3bf">misfit_is_smooth</code> (a plain cable leaves a wave, not</p>
+<p>noise: a hidden weight, a natural curve or a wave in the points; then no value is given).  Errors of the points that go together over a few neighbours are</p>
+<p>allowed for: they make the range wider.</p>
+<p>Raises:</p>
+<p>ValueError: too few points, a straight line, a line that is not in one vertical plane, or a line no free cable makes.</p>
+<p>Checked on computed lines with noise (see the changelog), on pictures made from them, and on none of a real cable.</p>
+<p>呼び出し例 / call example::</p>
+<p>import softrod</p>
+<p>wire = softrod.cable_properties(source=&quot;example value&quot;, diameter_mm=2, bend_nmm2=5000, mass_g_per_m=10)</p>
+<p>seen = softrod.cable_shape(wire, 300, [{&quot;at_mm&quot;: 0, &quot;point_mm&quot;: (0, 0, 0), &quot;direction&quot;: (1, 0, 0)}], elements=20, other_starts=0)[&quot;points_mm&quot;]</p>
+<p>r = softrod.cable_stiffness_from_shape(seen, mass_g_per_m=10, free_end=True, checked_plain=True)</p>
+<p>assert abs(r[&quot;bend_nmm2&quot;] / 5000 - 1) &lt; 0.01</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>
+<p style="margin:2px 0 2px 12px">• Sample-data catalog (download URLs / licences) — 2-D uses skimage.data (BSD/public domain) plus synthetic images; 3-D lists download URLs for real data sources (Stanford, PDS, …).</p>
+<p style="margin:2px 0 2px 12px">• Operator provenance and references — the sources of the research/methods this op family came from.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Runnable examples (verified samples that actually call this op)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example3d:cable_stiffness_camera">cable_stiffness_camera</a> — <code style="color:#22d3bf">py -3.11 examples_3d/cable_stiffness_camera.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ops the type connects to (they accept <code style="color:#22d3bf">table</code> as input)</h3>
+<p><a style="color:#22d3bf" href="op3d:ppf_pose_hypotheses">ppf_pose_hypotheses</a> · <a style="color:#22d3bf" href="op3d:pose_nms_symmetry">pose_nms_symmetry</a> · <a style="color:#22d3bf" href="op3d:fuse_to_voxel">fuse_to_voxel</a> · <a style="color:#22d3bf" href="op3d:soft_equilibrium">soft_equilibrium</a> · <a style="color:#22d3bf" href="op3d:soft_grip">soft_grip</a> · <a style="color:#22d3bf" href="op3d:cable_shape">cable_shape</a> · <a style="color:#22d3bf" href="op3d:cad_solve_stress">cad_solve_stress</a> · <a style="color:#22d3bf" href="op3d:cad_compare_photo">cad_compare_photo</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Same category (<code style="color:#22d3bf">soft_body</code>)</h3>
+<p><a style="color:#22d3bf" href="op3d:soft_solid_mesh">soft_solid_mesh</a> · <a style="color:#22d3bf" href="op3d:soft_box_mesh">soft_box_mesh</a> · <a style="color:#22d3bf" href="op3d:soft_material">soft_material</a> · <a style="color:#22d3bf" href="op3d:soft_equilibrium">soft_equilibrium</a> · <a style="color:#22d3bf" href="op3d:soft_grip">soft_grip</a> · <a style="color:#22d3bf" href="op3d:cable_properties">cable_properties</a> · <a style="color:#22d3bf" href="op3d:cable_shape">cable_shape</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: softrod.py — 3D operator registry. This per-op note is generated by <code style="color:#22d3bf">tools/opdocs.py md</code> (do not hand-edit).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

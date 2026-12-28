@@ -145,13 +145,13 @@ assert res_sq &gt; res_circ * 20 + 1e-3, f&quot;円モデルが四角にも当�
 print(&quot;PASS&quot;)</pre>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">数式（必要な op のみ）</h3>
 <p><b>Kåsa 代数円フィット</b>（<code style="color:#22d3bf">hx_fit_circle_contour</code>）— 点 $(x_i,y_i)$ に対し $x^2+y^2 = 2c_x x + 2c_y y + (r^2 - c_x^2 - c_y^2)$ を線形最小二乗で解き、中心 $(c_x,c_y)$・半径 $r=\sqrt{c_z + c_x^2 + c_y^2}$ を得て、残差を返す:</p>
-<p>$$ \mathrm{RMS} = \sqrt{\frac{1}{N}\sum_{i=1}^{N}\bigl(\sqrt{(x_i-c_x)^2+(y_i-c_y)^2}\; - \; r\bigr)^2} $$</p>
+<p><code class="formula">\mathrm{RMS} = \sqrt{\frac{1}{N}\sum_{i=1}^{N}\bigl(\sqrt{(x_i-c_x)^2+(y_i-c_y)^2}\; - \; r\bigr)^2}</code></p>
 <p><b>Gabor カーネル</b>（<code style="color:#22d3bf">hx_gabor</code>）— 方位 $\theta=a\pi$、周波数 $f=0.08+0.35b$、包絡 $\sigma=2.2$。回転座標 $x_\theta = x\cos\theta + y\sin\theta$ に対し DC 除去した実 Gabor（応答の大きさをカーネルの L1 ノルム $\sum|g|$ で割って返す = 画像に依らない固定スケール）:</p>
-<p>$$ g(x,y) = \exp\!\Bigl(-\tfrac{x_\theta^2 + y_\theta^2}{2\sigma^2}\Bigr)\,\cos\!\bigl(2\pi f\, x_\theta\bigr) $$</p>
+<p><code class="formula">g(x,y) = \exp\!\Bigl(-\tfrac{x_\theta^2 + y_\theta^2}{2\sigma^2}\Bigr)\,\cos\!\bigl(2\pi f\, x_\theta\bigr)</code></p>
 <p><b>Lambertian 光源方位</b>（<code style="color:#22d3bf">hx_estimate_tilt_lr</code>）— 画像勾配 $E_x,E_y$ の平均から光源 tilt を推定（$[0,1]$ 正規化）:</p>
-<p>$$ \mathrm{tilt} = \operatorname{atan2}\bigl(\langle E_y\rangle,\ \langle E_x\rangle\bigr) $$</p>
+<p><code class="formula">\mathrm{tilt} = \operatorname{atan2}\bigl(\langle E_y\rangle,\ \langle E_x\rangle\bigr)</code></p>
 <p><b>視差→深度</b>（<code style="color:#22d3bf">hx_disparity_to_xyz</code>）— 焦点距離 $f$・基線 $B$ の平行ステレオで、視差 $d$（画素）から深度 $Z$:</p>
-<p>$$ Z = \frac{f\,B}{d} $$</p>
+<p><code class="formula">Z = \frac{f\,B}{d}</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">サンプルデータ</h3>
 <p>デバッグ用の 2-D 画像源は <code style="color:#22d3bf">../../SAMPLES.md</code>（Fullseye サンプルカタログ）を参照。外部 DL 不要で使える合成画像 <code style="color:#22d3bf">gradient</code>/<code style="color:#22d3bf">blobs</code>/<code style="color:#22d3bf">shapes</code>/<code style="color:#22d3bf">checker_noisy</code>（Fullseye 自作）と、<code style="color:#22d3bf">skimage.data</code> 由来の <code style="color:#22d3bf">coins</code>/<code style="color:#22d3bf">camera</code>/<code style="color:#22d3bf">page</code>/<code style="color:#22d3bf">cell</code>（BSD / public domain）が <code style="color:#22d3bf">import sample_images; sample_images.load(&quot;&lt;name&gt;&quot;)</code> で取得できます。この族なら文字抽出（<code style="color:#22d3bf">hx_char_threshold</code>）に <code style="color:#22d3bf">page</code>、形態・生成 region の重畳確認に <code style="color:#22d3bf">blobs</code>/<code style="color:#22d3bf">shapes</code> が向きます。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考文献（正典）</h3>

@@ -7,6 +7,8 @@
 <p>line (direction d) और plane (normal n) के बीच कोण (डिग्री)।</p>
 <p><code style="color:#22d3bf">90 − arccos(|d̂·n̂|)</code> को डिग्री में लौटाता है (float)। मान <b>[0, 90]</b> में होता है, 0 = रेखा plane के समानांतर, 90 = लंबवत। <code style="color:#22d3bf">d</code>, <code style="color:#22d3bf">n</code> संख्यात्मक 2 या 3 vector हैं (लंबाई मायने नहीं रखती), आयामों का मिश्रण ValueError देता है। zero vector पर 0 लौटता है।</p>
 <p>उपयोग: hole axis और reference plane की perpendicularity, <code style="color:#22d3bf">intersect_line_plane</code> से पहले समानांतरता की जाँच (0 के पास होने पर प्रतिच्छेद बिंदु बहुत दूर चला जाता है)।</p>
+<p><code class="formula">\varphi = \arcsin \frac{\left| s \right|}{a b}</code></p>
+<p>φ = <code style="color:#22d3bf">return</code> [deg] · s = <code style="color:#22d3bf">dot(d, n)</code> · a = <code style="color:#22d3bf">norm(d)</code> · b = <code style="color:#22d3bf">norm(n)</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>
 <p style="margin:2px 0 2px 12px">• Sample data catalog (DL URL / license) — 2-D के लिए skimage.data (BSD/public) + synthetic, 3-D के लिए real data sources (Stanford/PDS आदि) के DL URL।</p>
 <p style="margin:2px 0 2px 12px">• Operators का स्रोत और संदर्भ — इस op family के मूल research/methods के स्रोत।</p>

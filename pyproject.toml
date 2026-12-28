@@ -5,8 +5,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "fullseye"
-version = "1.3.7"
-description = "Image inspection, 3-D measurement and physics simulation in Python: a numpy-native library of typed operators (3,965 typed ops in the machine-readable index: imaging, point clouds, optics, metrology), checked against simulated ground truth and handed to AI assistants through MCP and RAG, with an evolutionary pipeline designer and honest holdout gating"
+version = "1.3.8"
+description = "Image inspection, 3-D measurement and physics simulation in Python: a numpy-native library of typed operators (4,030 typed ops in the machine-readable index: imaging, point clouds, optics, metrology), checked against simulated ground truth and handed to AI assistants through MCP and RAG, with an evolutionary pipeline designer and honest holdout gating"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "Apache-2.0" }
@@ -98,6 +98,8 @@ opencv = ["opencv-python>=4.10.0.84"]
 # These backends are now portable standard dependencies.  Keep the extra names as
 # empty compatibility aliases so existing requirements files continue to resolve.
 skimage = []
+# STEP(CAD の形)を読む ``cad_read_step`` だけが使う(2026-12-27)。無ければ入れ方を言って断る。
+step = ["cascadio>=0.1.1"]
 # Pillow は標準依存。既存の ``fullseye[pil]`` を壊さない空の互換別名。
 pil = []
 # ★2026-11-12: パラメータの束(fs.load_params)を YAML で書きたい人向け。**必須にしない**
@@ -191,8 +193,8 @@ fullseye-mcp = "fullseye.mcp.server:main"      # cwd-safe MCP stdio server entry
 # 作ったら `fullseye/mcp/*` は 0 エントリだった(2026-09-15 実測)。import は通り、
 # テストは緑、wheel からは丸ごと消える —— root モジュールが落ちた事故 3 回と同じ族。
 # サブパッケージを足したらここにも足す(tests/test_packaging_subpackages.py が数える)。
-packages = ["fullseye", "fullseye.sdk", "fullseye.mcp", "fullseye.evaluation", "fullseye.recipebook", "realrun", "studio_assets", "examples_3d", "examples"]
-py-modules = ["bridge_picture", "bridge_table", "bridge_regions", "bridge_ros", "bridge_result", "bridge_send", "mtmethod", "objtable", "objruns", "objitems", "grouping", "contourfeat", "cloudio", "cloudsel", "gssel", "selectcond", "argcheck", "arrayform", "tiled", "tile_data", "tilestat", "numpy_compat", "pharmaparticle", "splinecoef", 
+packages = ["fullseye", "fullseye.sdk", "fullseye.mcp", "fullseye.evaluation", "fullseye.recipebook", "fullseye.practical", "realrun", "studio_assets", "examples_3d", "examples"]
+py-modules = ["partlearn", "armcell", "armplan", "armreach", "armmoveit", "bridge_picture", "bridge_table", "bridge_regions", "bridge_ros", "bridge_result", "bridge_send", "mtmethod", "objtable", "objruns", "objitems", "grouping", "contourfeat", "cloudio", "cloudsel", "gssel", "selectcond", "inspectdrift", "argcheck", "arrayform", "tiled", "tile_data", "tilestat", "numpy_compat", "pharmaparticle", "splinecoef", 
   # `torch_lazy` is the lazy torch/torch.nn.functional shim imported by
   # accel_match / match3d / feat_* — it MUST ship or those modules ImportError
   # on a pip install (it keeps `import torch`, ~700 ms, off every start-up).
@@ -219,6 +221,15 @@ py-modules = ["bridge_picture", "bridge_table", "bridge_regions", "bridge_ros", 
   "numpy_twins",
   # photoelastic: 光弾性の族(12 op、#135)。api が import するので、py-modules に無いと wheel の import fullseye ごと落ちる。
   "photoelastic",
+  # 滴の形・背景のずれ(BOS)・器の中の液体(2026-12-27)
+  "dropshape", "bos", "liquidvessel", "colorconstancy",
+  # 流れに運ばれて広がる煙・ガス(2026-12-27)
+  "scalartransport",
+  # 工業の表面と不良を作り方から作る(2026-12-27)
+  "surfacegrow",
+  # 床の上を広がる浅い水(2026-12-27)
+  "shallowwater",
+"linedefects", "scratches",
   # opnames: canonical op-name aliases (phase 1 of the naming cleanup, 2026-10-07). api / opassist /
   # imgevolve / the fullseye facade import it, so it must ship.
   "opnames",
@@ -248,6 +259,7 @@ py-modules = ["bridge_picture", "bridge_table", "bridge_regions", "bridge_ros", 
   # fullseye_view_colours: false colours and the colour bar beside a picture.
   "fullseye_view_colours",
   # fullseye_time*: how long a computation takes: measuring, the options of the commands, the window "timing".
+  "fullseye_view_formula_model", "fullseye_view_formula_pane",
   "fullseye_time", "fullseye_time_cli", "fullseye_time_pane", "fullseye_time_widget", "fullseye_time_words",
   # realdata: 実写サンプルの取り口(2026-09-08 追加)。examples/poc_real_*.py が
   # import する。ライブラリ本体は使わないが、**wheel から落ちると PoC が
@@ -340,12 +352,12 @@ py-modules = ["bridge_picture", "bridge_table", "bridge_regions", "bridge_ros", 
   "imgops_nary", "scale", "stereo", "terrain", "locomotion", "laneops", "occupancy", "imgio", "detect", "registration", "deformreg", "ppf", "bop", "pose",
   "unified", "sim_source", "oss_adapter", "filters_flow", "matching3d",
   "calib", "matching", "mosaic", "objmodel3d", "pose_quat", "reconstruction", "transforms",
-  "pointcloud", "pcseg", "mesh", "meshio_opt", "volio", "raster", "render3d", "camera", "odometry", "grasp", "meshrepair", "volops", "volregion", "volgray", "volxform", "volprobe", "volfreq", "volrestore", "handpose", "complexops", "specops", "flow", "motion", "sceneflow", "features", "events", "video", "videops", "engine", "graphengine", "acquire", "fullseye_comm", "device", "dsp", "funct1d", "mathops", "mathtransforms", "mathnumerics", "mathspectral", "mathestimation", "mathgeometry", "predicates", "precision_union", "geompred", "matappear", "glassmirror", "metalfinish", "surfacelib", "opassist", "ops1d", "opsmath", "optics",
+  "pointcloud", "pcseg", "mesh", "meshio_opt", "volio", "raster", "render3d", "camera", "odometry", "grasp", "meshrepair", "softmesh", "softbody", "softcontact", "softgrip", "softrod", "cadplane", "cadstress", "cadphoto", "volops", "volregion", "volgray", "volxform", "volprobe", "volfreq", "volrestore", "handpose", "complexops", "specops", "flow", "motion", "sceneflow", "features", "events", "video", "videops", "engine", "graphengine", "acquire", "fullseye_comm", "device", "dsp", "funct1d", "mathops", "mathtransforms", "mathnumerics", "mathspectral", "mathestimation", "mathgeometry", "predicates", "precision_union", "geompred", "matappear", "glassmirror", "metalfinish", "surfacelib", "opassist", "ops1d", "opsmath", "optics",
   "optscene", "raytrace", "lensopt", "illumdesign", "edgesfr", "sensorchar", "sensorgeneral", "coherent", "lightsection", "hdrfusion", "sfpolar", "lighttransport", "radiosity3d", "raytrace3d", "lensimage", "opsoptics", "visiondesign", "defectgen", "visionlab", "lightfield", "opslightfield", "photoncount", "opsphoton", "specularity", "opsspecular", "motionmag", "opsmotionmag", "gfx2d", "opsgfx2d", "quatimage", "opsquat", "rangedoppler", "opsrangedoppler", "interferometry", "opsinterferometry", "acoustics", "ultrasound", "opsacoustics",
   # flyvision: ハエ視葉の視覚処理経路(六角格子・EMD 運動・LGMD looming・水平系読み出し)。
   # 設計側(optics/visiondesign)と処理側(sceneflow)はあったが、複眼の視覚処理経路が
   # 無かった(2026-09-13 追加)。opsflyvision がレジストリ台帳。
-  "posetree", "posefit", "opsposetree",
+  "formula", "formula_tree", "formula_set", "formula_fill", "formula_results", "formula_ops", "formula_units", "formula_report", "posetree", "posefit", "opsposetree",
   "flyvision", "opsflyvision", "cavityoptics", "gwsearch", "materials", "materials_data", "materials_xray_data", "dualxray", "spectralrad", "chromconf", "gratingspec", "gratinginterf", "fiberoptics", "filmoptics", "moirealign", "telecentric", "optdraw", "lensfiledraw", "lensstart", "lensfile", "lensconfig", "lensglobal", "lensmerit", "lensrender", "lenssolve", "lockin", "watermedia", "watermedia_data", "watervision", "deflectometry", "linescan", "pixelshift", "octscan", "itof", "fourierptycho", "spc", "pod", "vialops", "opspharma", "opsspc", "graphinv", "treemorph", "segcompare", "vxcore", "opsvx", "helpstore", "opsearch", "physarum_search", "carpath", "drivecourse", "driveworld", "lidarsim", "drivettc", "rsssafety", "driveterrain", "ballistics", "balltrack", "ballworld", "racket", "roadjp", "kendama", "kendamaworld", "pegsim", "tacsim", "tacdome", "tacscalib", "tacslip", "tactorque", "puck", "pegfail", "pegtactile", "granular", "cutting", "cuttouch", "diabolo", "pegsym", "polish", "scoop", "grind", "doseunif", "ozakimm", "swarmflow", "pxrd", "roverslip", "polygrav", "braidpath", "gsplatnp", "gsviewer", "motionio", "drivehumanoid", "agvfleet", "carlabridge", "drivetown", "drivejapan", "driveplateau", "drivecommonroad", "drivelong", "driveenv", "driveinf", "drivetraffic", "drivedecide", "drivelateral", "drivecrossing", "drivepass", "opsdrive", "opsgraph", "textregion", "opstext", "residue", "opsresidue", "doe", "multivar", "sensitivity", "opsmultivar", "simcal", "simcalcheck", "opssimcal", "converge", "mcphoton", "deconvstop", "opsconverge", "codematch", "opscodematch", "cadmap", "camview", "opscamview", "planeconv", "opsplaneconv", "solidconv", "opssolidconv", "opscadmap", "volcolor", "opsvolcolor", "tomography", "opstomography", "palette", "annotate", "opsannotate", "reprconv", "opsreprconv", "imgmetrics", "iqatid", "iqafsim", "opsimgmetrics", "colortransport", "opscolortransport", "imgforensics", "opsimgforensics", "astrostack", "opsastrostack", "meshres", "videostream", "opsvideostream", "annotate3d", "contours_xld", "metriccontract", "fssystem", "illusion", "perpetual", "semsim", "temsim", "plsim", "opsgenerative", "anomeval", "anomaly_patch", "varmodel", "armkin", "armpath", "strokefont", 
   # グリフ照合(指定の字と合っているかを測り、誤字を置き換える)。annotate の
   # フォント解決と豆腐検出を使い回す。2026-09-17 追加。
@@ -354,7 +366,7 @@ py-modules = ["bridge_picture", "bridge_table", "bridge_regions", "bridge_ros", 
   # 測る層の手前が公開面のどこにも無かった(実装 2026-09-15、台帳に載せたのは 2026-10-23)。
   "aoi", "symmetry2d", "opsaoi",
   # 照合と位置合わせ(特徴点・照合・頑健推定 / ECC・MI・B-spline FFD と真値による精度の地図、2026-11-03)。
-  "featmatch", "native_filters", "native_gate", "intensityreg", "opsmatchreg",
+  "featmatch", "native_filters", "native_gate", "native_kernels", "intensityreg", "opsmatchreg",
   # opscalib: カメラ校正・平面写像・対応点からの変換推定の台帳(2026-10-23)。実体の
   # calib / caltab / fit_transform は前から同梱されていたが、台帳が無いため op ノートも
   # OP_INDEX.json の行も無く、fs.op_find("caltab") が 0 件だった。
@@ -481,6 +493,8 @@ py-modules = ["bridge_picture", "bridge_table", "bridge_regions", "bridge_ros", 
               #   tests/test_wheel_package_data_2026_11_13.py が「列挙した名前は checkout に在る」を数える。
               # device="auto" の実測の表(device_policy が読む。tools/gen_device_rules.py が生ログから作る)
               "data/DEVICE_RULES.json",
+              # 数式の字の線と寸法(formula_set が読む)と、その許諾文(SIL OFL 1.1。離して配らない)
+              "data/FORMULA_GLYPHS.npz", "data/FORMULA_GLYPHS_OFL.txt",
               # C SDK が公開する型付き op の生成台帳(tools/gen_c_api_ops.py)。
               # docs/C_API_OPS.md と同じ run から生成し、wheel でも検索・監査できるよう同梱する。
               "data/C_API_OPS.json",

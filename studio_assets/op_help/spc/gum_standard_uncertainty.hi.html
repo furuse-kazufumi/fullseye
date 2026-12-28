@@ -10,6 +10,8 @@
 <p>U-shaped (arcsine)     u = a / sqrt(2)      normal_95   u = a / 1.959964</p>
 <p>★ हर एक distribution के variance की परिभाषा से निकलने वाला <b>सटीक</b> मान है, और Monte Carlo से sample standard deviation लेने पर वही संख्या converge होती है (<code style="color:#22d3bf">gum_monte_carlo</code> इसे स्वतंत्र रूप से जाँचता है)।</p>
 <p>★★ <b>कोई default distribution नहीं रखा गया</b>। सबसे ज़्यादा इस्तेमाल होने के कारण rectangular को default बनाने पर, जिस component का shape लिखना भूल गए वह चुपचाप a/sqrt(3) बन जाएगा -- triangular का इरादा हो तो 1.41 गुना, 95 % interval का इरादा हो तो 1.13 गुना ग़लत uncertainty बिना exception के downstream में बह जाएगी।</p>
+<p><code class="formula">u = \frac{a}{k}</code></p>
+<p>u = <code style="color:#22d3bf">u</code> · a = <code style="color:#22d3bf">table[halfwidth]</code> · k = <code style="color:#22d3bf">return[&#x27;divisor&#x27;]</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>
 <p style="margin:2px 0 2px 12px">• Sample data catalog (DL URL / license) — 2-D के लिए skimage.data (BSD/public) + synthetic, 3-D के लिए real data sources (Stanford/PDS आदि) के DL URL।</p>
 <p style="margin:2px 0 2px 12px">• Operators का स्रोत और संदर्भ — इस op family के मूल research/methods के स्रोत।</p>
@@ -17,7 +19,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">चलाए जा सकने वाले उदाहरण (verified samples जो सच में यह op call करते हैं)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_measurement_system_analysis">poc_measurement_system_analysis</a> — <code style="color:#22d3bf">py -3.11 examples/poc_measurement_system_analysis.py</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">वे अगले ops जिनसे type जुड़ता है (<code style="color:#22d3bf">table</code> को input के रूप में लेते हैं)</h3>
-<p><a style="color:#22d3bf" href="opspc:mt_space">mt_space</a> · <a style="color:#22d3bf" href="opspc:mt_distance">mt_distance</a> · <a style="color:#22d3bf" href="opspc:mt_items">mt_items</a> · <a style="color:#22d3bf" href="opspc:mt_limit">mt_limit</a> · <a style="color:#22d3bf" href="opspc:mt_ranges">mt_ranges</a> · <a style="color:#22d3bf" href="opspc:mt_optimize">mt_optimize</a> · <a style="color:#22d3bf" href="opspc:msa_anova_table">msa_anova_table</a> · <a style="color:#22d3bf" href="opspc:msa_gauge_rr">msa_gauge_rr</a></p>
+<p><a style="color:#22d3bf" href="opspc:mt_space">mt_space</a> · <a style="color:#22d3bf" href="opspc:mt_distance">mt_distance</a> · <a style="color:#22d3bf" href="opspc:mt_items">mt_items</a> · <a style="color:#22d3bf" href="opspc:mt_limit">mt_limit</a> · <a style="color:#22d3bf" href="opspc:mt_ranges">mt_ranges</a> · <a style="color:#22d3bf" href="opspc:mt_optimize">mt_optimize</a> · <a style="color:#22d3bf" href="opspc:object_learn">object_learn</a> · <a style="color:#22d3bf" href="opspc:object_judge">object_judge</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">इसी category के (<code style="color:#22d3bf">uncertainty</code>)</h3>
 <p><a style="color:#22d3bf" href="opspc:gum_propagate">gum_propagate</a> · <a style="color:#22d3bf" href="opspc:gum_expanded">gum_expanded</a> · <a style="color:#22d3bf" href="opspc:gum_monte_carlo">gum_monte_carlo</a> · <a style="color:#22d3bf" href="opspc:gum_validate">gum_validate</a></p>
 <hr style="border:0;border-top:1px solid #2c313f">

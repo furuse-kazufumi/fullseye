@@ -1,0 +1,57 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">formula_values — ANNOTATE <code style="color:#22d3bf">formula</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">text × table</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.formula_values(latex, values, unit=&#x27;&#x27;, digits=4, answer=None, units=True)</code> (to call the implementation directly, <code style="color:#22d3bf">import formula; formula.formula_values(latex, values, unit=&#x27;&#x27;, digits=4, answer=None, units=True)</code>; from the registry, <code style="color:#22d3bf">opsannotate.get(&quot;formula_values&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: none (CPU reference implementation only)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Usage</h3>
+<p>Put measured values into a formula and make three steps: the formula, the formula with its values, and the answer.</p>
+<p>&gt; The detailed description below is the original text — the summary and the headings are translated.</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>latex : str</p>
+<p>式。<code style="color:#22d3bf">C = \frac{4\pi A}{P^2}</code> のように = は 1 つまで(無くてもよい)。</p>
+<p>values : dict</p>
+<p>記号(LaTeX)-&gt; 値。値は数、<code style="color:#22d3bf">(値, 誤差)</code>、または <code style="color:#22d3bf">{&quot;value&quot;, &quot;error&quot;, &quot;unit&quot;, &quot;name&quot;, &quot;from&quot;}</code>。<code style="color:#22d3bf">from</code> は</p>
+<p>どこで測ったかの覚え書き <code style="color:#22d3bf">{&quot;op&quot;: ..., &quot;window&quot;: ..., &quot;region&quot;: ...}</code>(数式の窓が出す)。誤差は標準不確かさ(1 σ)。</p>
+<p>unit : str</p>
+<p>答えの単位(<code style="color:#22d3bf">&quot;mm&quot;</code> <code style="color:#22d3bf">&quot;px^2&quot;</code> <code style="color:#22d3bf">&quot;m/s&quot;</code> <code style="color:#22d3bf">&quot;deg&quot;</code> <code style="color:#22d3bf">&quot;%&quot;</code>)。値に単位があれば換算して計算し、次元の合わない式と知らない単位は断る。</p>
+<p>省くと、値の単位から決める。長さなどの単位がどの値にも無い時は、数だけで計算して書くだけ(角と <code style="color:#22d3bf">%</code> は数なので計算に入る)。</p>
+<p>digits : int</p>
+<p>誤差の無い数を見せる桁数(有効数字、1 から 15)。</p>
+<p>answer : float or (float, float) or None</p>
+<p>答えを外で計算した時の値(と誤差)。None なら式を計算する。総和や行列のように、ここで計算しない式には要る。</p>
+<p>units : bool</p>
+<p>値を入れた式の中にも単位を書くか。False でも、単位を落とすと答えと合わなくなる式には書く(<code style="color:#22d3bf">notes</code> で知らせる)。</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
+<p>dict</p>
+<p><code style="color:#22d3bf">formula</code> <code style="color:#22d3bf">substituted</code> <code style="color:#22d3bf">answer</code>(それぞれ単独で使える LaTeX)、<code style="color:#22d3bf">latex</code>(3 段を = でそろえた 1 つの式)、</p>
+<p><code style="color:#22d3bf">text</code>(答えだけ、普通の字)、<code style="color:#22d3bf">value</code>(丸める前の答え)、<code style="color:#22d3bf">error</code>(無ければ None)、<code style="color:#22d3bf">unit</code>、</p>
+<p><code style="color:#22d3bf">symbols</code>(記号・名前・値・単位・出どころの表)、<code style="color:#22d3bf">packages</code>(LaTeX で要る package)、<code style="color:#22d3bf">notes</code>(丸めと誤差の扱いの説明)。</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Raises</h4>
+<p>FormulaError</p>
+<p>値の無い記号、式に無い記号、1 つに読めない式(<code style="color:#22d3bf">a/b c</code>、底の無い <code style="color:#22d3bf">\log</code>)、0 で割る式など。黙って推測しない。</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Notes</h4>
+<p>答えは丸める前の値から出す。見えている数で計算し直すと最後の桁がずれる事がある。<code style="color:#22d3bf">±</code> は誤差を渡した時だけ付き、答えの誤差は 1 次の伝播(記号どうしは独立)。誤差は 1 桁か 2 桁(Particle Data Group の決まり)、値は誤差と同じ位まで。<code style="color:#22d3bf">|x|</code>・<code style="color:#22d3bf">\min</code>・<code style="color:#22d3bf">\max</code> の折れ目が誤差の中にある時、誤差は上限の見積もりになる(<code style="color:#22d3bf">notes</code> で知らせる)。<code style="color:#22d3bf">1\,000</code> は 1000。整数と小数は、根や関数や測った小数が入るまで丸めずに計算する。<code style="color:#22d3bf">{...}</code> は描かれないので、<code style="color:#22d3bf">5{-3}</code> は 2、<code style="color:#22d3bf">6/{1+2}</code> は断る。</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Examples</h4>
+<p>&gt;&gt;&gt; import formula</p>
+<p>&gt;&gt;&gt; r = formula.formula_values(r&quot;C = \frac{4\pi A}{P^2}&quot;, {&quot;A&quot;: (812.4, 1.5), &quot;P&quot;: (103.7, 0.3)})</p>
+<p>&gt;&gt;&gt; r[&quot;text&quot;], r[&quot;answer&quot;]</p>
+<p>(&#x27;0.949 ± 0.006&#x27;, &#x27;C = 0.949 \\pm 0.006&#x27;)</p>
+<p>&gt;&gt;&gt; formula.formula_values(&quot;d = 2r&quot;, {&quot;r&quot;: {&quot;value&quot;: 1.25, &quot;unit&quot;: &quot;mm&quot;}}, unit=&quot;mm&quot;)[&quot;substituted&quot;]</p>
+<p>&#x27;d = 2 \\times 1.25 \\, \\mathrm{mm}&#x27;</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Detailed usage guide</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideannotate:figure_annotation">figure_annotation family guide</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Background guides (the physics and conventions behind this op)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideannotate:dataset_conventions">dataset_conventions</a> — Training-dataset conventions — COCO / YOLO / VOC and pitfalls in visual inspection</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>
+<p style="margin:2px 0 2px 12px">• Sample-data catalog (download URLs / licences) — 2-D uses skimage.data (BSD/public domain) plus synthetic images; 3-D lists download URLs for real data sources (Stanford, PDS, …).</p>
+<p style="margin:2px 0 2px 12px">• Operator provenance and references — the sources of the research/methods this op family came from.</p>
+<p style="margin:2px 0 2px 12px">• The canonical algorithm (author, year) and its uses are named in the <b>family usage guide</b> above.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Runnable examples (verified samples that actually call this op)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:measured_formula_report">measured_formula_report</a> — <code style="color:#22d3bf">py -3.11 examples/measured_formula_report.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Ops the type connects to (they accept <code style="color:#22d3bf">table</code> as input)</h3>
+<p><a style="color:#22d3bf" href="opannotate:result_latex">result_latex</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">Same category (<code style="color:#22d3bf">formula</code>)</h3>
+<p><a style="color:#22d3bf" href="opannotate:formula_image">formula_image</a> · <a style="color:#22d3bf" href="opannotate:formula_svg">formula_svg</a> · <a style="color:#22d3bf" href="opannotate:formula_mathml">formula_mathml</a> · <a style="color:#22d3bf" href="opannotate:op_formula">op_formula</a> · <a style="color:#22d3bf" href="opannotate:annotate_formula_layout">annotate_formula_layout</a> · <a style="color:#22d3bf" href="opannotate:annotate_formula">annotate_formula</a> · <a style="color:#22d3bf" href="opannotate:result_latex">result_latex</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: formula.py — ANNOTATE operator registry. This per-op note is generated by <code style="color:#22d3bf">tools/opdocs.py md</code> (do not hand-edit).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

@@ -7,6 +7,14 @@
 <p>दो images का peak signal-to-noise ratio (PSNR, dB में) लौटाता है।</p>
 <p>पूरी तरह समान 2 images पर यह <b><code style="color:#22d3bf">inf</code></b> लौटाता है (0 से भाग को चुपचाप टालने के लिए कोई छोटा मान नहीं जोड़ता -- वह &quot;बहुत अच्छे मेल&quot; को एक finite संख्या में बदल देता, और औसत लेने पर झूठ बन जाता)।</p>
 <p><code style="color:#22d3bf">data_range</code> कैसे तय करें, इसके लिए <code style="color:#22d3bf">data_range_of</code> देखें।</p>
+<p><code class="formula">P = 10 \log_{10} \frac{R^{2}}{E}</code></p>
+<p>यह सूत्र केवल तब लागू है जब <code style="color:#22d3bf">mse(a, b) &gt; 0</code></p>
+<p>P = <code style="color:#22d3bf">return</code> [dB] · R = <code style="color:#22d3bf">data_range or type_range(a)</code> · E = <code style="color:#22d3bf">mse(a, b)</code></p>
+<p><code class="formula">P = \infty</code></p>
+<p>यह सूत्र केवल तब लागू है जब <code style="color:#22d3bf">mse(a, b) == 0</code></p>
+<p>P = <code style="color:#22d3bf">return</code> [dB]</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">type_range</code>: संख्या प्रकार की सीमा: uint8 के लिए 255, uint16 के लिए 65535, bool और 0 से 1 की संख्याओं के लिए 1</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">mse</code>: अंतरों के वर्ग का औसत</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideimgmetrics:image_difference_metrics">image_difference_metrics family guide</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>

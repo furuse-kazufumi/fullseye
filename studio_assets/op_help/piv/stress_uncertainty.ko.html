@@ -1,0 +1,27 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">stress_uncertainty — PIV <code style="color:#22d3bf">solid</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>데이터 종류</b>: <code style="color:#22d3bf">images × images × images</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>호출</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.stress_uncertainty(no_load_sx_pa, no_load_sy_pa, no_load_txy_pa, coverage=0.95, *, region=None)</code>(구현을 직접 호출하려면 <code style="color:#22d3bf">import dic; dic.stress_uncertainty(no_load_sx_pa, no_load_sy_pa, no_load_txy_pa, coverage=0.95, *, region=None)</code>, 원장에서 가져오려면 <code style="color:#22d3bf">opspiv.get(&quot;stress_uncertainty&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: 없음(CPU 참조 구현만)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">사용법</h3>
+<p>무하중 사진 쌍으로 응력 성분별 오차 반폭(MPa)을 추정한다.</p>
+<p>&gt; 아래 상세 설명은 원문입니다 —— 요약과 제목은 번역되어 있습니다.</p>
+<p>Capture at least two independent no-load exposures with the same optics, illumination, texture, processing windows and representative rigid motion as the loaded exposures. Run the same displacement, strain and stress pipeline. Supply its signed sx, sy and txy maps in Pa, as matching H×W arrays for one pair or N×H×W stacks for multiple pairs. Set invalid points (including yield flags) to NaN. The optional binary region chooses the calibration pixels in reference coordinates, preferably an interior area.</p>
+<p>Returns half_width_mpa, a scalar per component, from the empirical quantile of absolute apparent stress about the known no-load change of zero. The rank is ceil(sample_count * coverage). Missing points count against coverage, yielding NaN if there are too many. The result includes valid_fraction per component, sample_count across pairs and pixels, and explanatory notes. Empty inputs, shape mismatches or coverage outside (0, 1) raise ValueError.</p>
+<p>These are pooled repeatability estimates. Pixels share windows and their errors are correlated. A width can under-cover near edges or sharp strain gradients, and cannot account for a change in magnification, temperature or lighting between calibration and measurement.</p>
+<p>無荷重のまま本測定と同様に部品を動かして撮影し、同じ処理で sx・sy・txy [Pa] を求める。欠測・降伏超過を NaN とし、真値ゼロからの絶対誤差を領域・写真対で集め、成分ごとに半幅 [MPa] を返す。縁や急なひずみ勾配では被覆が下がり得る。倍率・温度・照明が変わる影響はこの半幅に含まれない。</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidepiv:piv_displacement">piv_displacement 패밀리 가이드</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>
+<p style="margin:2px 0 2px 12px">• 샘플 데이터 카탈로그(DL URL / 라이선스) —— 2-D 는 skimage.data(BSD/public)+ 합성, 3-D 는 실데이터 소스(Stanford/PDS 등)의 DL URL.</p>
+<p style="margin:2px 0 2px 12px">• 연산자의 내력·참고문헌 —— 이 연산자 족의 바탕이 된 연구/기법의 출처.</p>
+<p style="margin:2px 0 2px 12px">• 알고리즘의 정전(저자·연도)과 용도는 위의 <b>패밀리 사용 가이드</b>에 적혀 있습니다.</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">실행 가능한 예제(이 연산자를 실제로 호출하는 검증된 샘플)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_dic_stress">poc_dic_stress</a> — <code style="color:#22d3bf">py -3.11 examples/poc_dic_stress.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">타입이 이어지는 다음 연산자(<code style="color:#22d3bf">table</code> 를 입력으로 받는 것)</h3>
+<p>—</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">같은 카테고리(<code style="color:#22d3bf">solid</code>)</h3>
+<p><a style="color:#22d3bf" href="oppiv:dic_displacement">dic_displacement</a> · <a style="color:#22d3bf" href="oppiv:strain_from_displacement">strain_from_displacement</a> · <a style="color:#22d3bf" href="oppiv:stress_from_strain">stress_from_strain</a> · <a style="color:#22d3bf" href="oppiv:correlation_quality">correlation_quality</a> · <a style="color:#22d3bf" href="oppiv:speckle_quality">speckle_quality</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: dic.py — PIV 연산자 레지스트리. 이 op 노트는 <code style="color:#22d3bf">tools/opdocs.py md</code> 가 자동 생성합니다(직접 편집하지 마세요).*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

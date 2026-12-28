@@ -516,7 +516,7 @@ def test_grayscale_and_rgba_images_are_both_accepted():
 # ------------------------------------------------------------------ #
 
 def test_ledger_covers_every_public_op():
-    assert set(opsannotate.OPSANNOTATE) == set(A.__all__)
+    assert {n for n, m in opsannotate.OPSANNOTATE.items() if m["module"] == "annotate"} == set(A.__all__)
     assert opsannotate.missing() == []
 
 
@@ -701,7 +701,7 @@ def test_measure_text_newlines_work_without_a_width():
 # ------------------------------------------------------------------ #
 
 def test_ledger_paper_category_counts():
-    """台帳: 8 カテゴリ / 51 op、paper 族は 23 op(描く 14 + layout 9)。
+    """台帳: 9 カテゴリ / 59 op(2026-12-27 に数式の族 8 op を足した)、paper 族は 23 op(描く 14 + layout 9)。
 
     2026-09-08: 反転色 3 op を **overlay** に、表 2 op を **paper** に足して
     46 -> 51。反転色を paper に入れなかったのは、
@@ -710,8 +710,9 @@ def test_ledger_paper_category_counts():
     カテゴリを正しく選ぶほうが嘘が少ない。表のほうは
     ``annotate_table_layout`` が桁と行の**幾何**を返すので規約どおり。
     """
-    assert len(opsannotate.categories()) == 8
-    assert len(opsannotate.OPSANNOTATE) == 51
+    assert len(opsannotate.categories()) == 9
+    assert len(opsannotate.OPSANNOTATE) == 59
+    assert len(opsannotate.list_ops("formula")) == 8
     assert len(opsannotate.list_ops("overlay")) == 5
     paper = opsannotate.list_ops("paper")
     assert len(paper) == 23

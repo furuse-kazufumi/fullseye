@@ -1,6 +1,6 @@
 # grating_dispersion — 回折格子の式・角分散・分解能・重なる次数 / Grating equation, angular dispersion, resolving power and order overlap
 
-op: `gratingspec.grating_dispersion` · 例 3 本 / 3 examples
+op: `gratingspec.grating_dispersion` · 例 4 本 / 4 examples
 
 格子の式 mλ = d(sin α + sin β)(Palmer の符号: α と β は法線から、同じ側が正)。d = 1/G(G は溝の密度 本/mm)。0 次と伝わらない次数は ValueError。
 Grating equation m lambda = d (sin alpha + sin beta) (Palmer's sign convention: both angles from the normal, same side positive), d = 1/G. Order 0 and evanescent orders raise ValueError.
@@ -60,6 +60,28 @@ print(overlaps[2], round(overlaps[3], 4))                # 275.0 183.3333
 assert abs(overlaps[2] - 550.0 / 2) < 1e-9               # 真値 m'λ' = mλ / ground truth
 assert abs(overlaps[3] - 550.0 / 3) < 1e-9
 assert g["free_spectral_range_nm"] == 550.0
+```
+
+## 2 枚の格子を続けて置く(`wave_grating_orders` へ渡す) / Two gratings in a row, with `wave_grating_orders`
+
+やりたいこと: 1 枚目の回折光を、平行に置いた同じ格子の 2 枚目へ通す。入射角の符号は 2 つの op で逆(sin_in = −sin α、sin_out = sin β)。1 枚目を +1 次、2 枚目を −1 次で通すと、どの波長も元の向きに戻る(パルス圧縮の格子対)。
+Task: Send the diffracted light of one grating through a second, equal grating parallel to it. The two ops count the angle of incidence with opposite signs (sin_in = -sin alpha, sin_out = sin beta). With order +1 in the first and -1 in the second, every wavelength leaves in the original direction (the grating pair of a pulse compressor).
+
+```python
+import math
+import gratingspec
+import mathops
+
+G, alpha = 600.0, 12.0
+incoming = -math.sin(math.radians(alpha))                # 光の進む向きで数えた入射 / the same incidence as a direction of travel
+for lam in (500.0, 600.0, 700.0):
+    first = gratingspec.grating_dispersion(G, lam, alpha, 1)
+    sin_beta = math.sin(math.radians(first["beta_deg"]))
+    same = mathops.wave_grating_orders(1000.0 / G, lam, incoming, orders=(1,))
+    assert abs(same["sin_out"][0] - sin_beta) < 1e-12    # 2 つの op が同じ向きを言う / both ops name the same direction
+    second = mathops.wave_grating_orders(1000.0 / G, lam, sin_beta, orders=(-1,))
+    print(lam, round(first["beta_deg"], 3), round(float(second["angle_deg"][0]), 9))   # 向きは毎回 -12.0 / always -12.0
+    assert abs(second["angle_deg"][0] + alpha) < 1e-9
 ```
 
 ## 関連 / Related

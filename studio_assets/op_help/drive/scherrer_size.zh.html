@@ -7,6 +7,14 @@
 <p>用 Scherrer 公式求微晶尺寸 [Å] (<code style="color:#22d3bf">L = K λ / (β cos θ)</code>)。</p>
 <p><code style="color:#22d3bf">fwhm</code>、<code style="color:#22d3bf">instrumental_fwhm</code> 为 2θ 的半高全宽 [deg],<code style="color:#22d3bf">two_theta</code> [deg],<code style="color:#22d3bf">wavelength</code> [Å]。样品引起的展宽 β 在 <code style="color:#22d3bf">combine=&quot;gauss&quot;</code> 时为 <code style="color:#22d3bf">sqrt(fwhm² − inst²)</code>,在 <code style="color:#22d3bf">&quot;lorentz&quot;</code> 时为 <code style="color:#22d3bf">fwhm − inst</code>。传入数组则返回数组。Scherrer 公式是 <b>按体积加权的柱长</b> 的估计,不区分应变展宽(与 tan θ 成正比)—— 怀疑存在应变时,应像 Williamson–Hall 那样用多个峰考察对 tan θ 的依赖。</p>
 <p>Raises ValueError: <code style="color:#22d3bf">fwhm &lt;= instrumental_fwhm</code>(峰比仪器更窄 = 无法确定尺寸)、非正值、拼写错误。</p>
+<p><code class="formula">L = \frac{K \lambda}{\sqrt{\beta^{2} - \beta_{0}^{2}} \cos \theta}</code></p>
+<p>此公式仅在以下条件下成立: <code style="color:#22d3bf">combine == &#x27;gauss&#x27;</code></p>
+<p>L = <code style="color:#22d3bf">return</code> [Å] · K = <code style="color:#22d3bf">K</code> · λ = <code style="color:#22d3bf">wavelength</code> [Å] · β = <code style="color:#22d3bf">fwhm</code> [deg] · β_0 = <code style="color:#22d3bf">instrumental_fwhm</code> [deg] · θ = <code style="color:#22d3bf">two_theta / 2</code> [deg]</p>
+<p><code class="formula">L = \frac{K \lambda}{( \beta - \beta_{0} ) \cos \theta}</code></p>
+<p>此公式仅在以下条件下成立: <code style="color:#22d3bf">combine == &#x27;lorentz&#x27;</code></p>
+<p>L = <code style="color:#22d3bf">return</code> [Å] · K = <code style="color:#22d3bf">K</code> · λ = <code style="color:#22d3bf">wavelength</code> [Å] · β = <code style="color:#22d3bf">fwhm</code> [deg] · β_0 = <code style="color:#22d3bf">instrumental_fwhm</code> [deg] · θ = <code style="color:#22d3bf">two_theta / 2</code> [deg]</p>
+<p>教科书中的形式(与本 op 的计算不同):</p>
+<p><code class="formula">L = \frac{K \lambda}{\beta \cos \theta}</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>
 <p style="margin:2px 0 2px 12px">• 示例数据目录(下载 URL / 许可证) —— 2-D 用 skimage.data(BSD/公有领域)加合成图,3-D 给出真实数据源(Stanford/PDS 等)的下载 URL。</p>
 <p style="margin:2px 0 2px 12px">• 算子来历与参考文献 —— 该算子族所依据的研究/方法出处。</p>

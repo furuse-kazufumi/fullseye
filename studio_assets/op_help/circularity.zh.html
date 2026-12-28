@@ -14,6 +14,15 @@
 <p>圆形度 <code style="color:#22d3bf">min(1, 面积 /(π·max²))</code>,<code style="color:#22d3bf">max</code> 是<b>从重心到轮廓像素的最大距离</b>。圆为 1,越细长或有大的凸起/孔洞则越小。存在多个连通分量时只评估面积最大的一个。与 HALCON 的 <code style="color:#22d3bf">circularity</code>(Shape factor for the circularity (similarity to a circle) of a region.)<b>是同一个公式</b>。</p>
 <p>★2026-09-26 之前返回的是等周比 <code style="color:#22d3bf">4π·面积/周长²</code> 这个<b>不同的量</b>。名字借自 HALCON 但数值不同,因此移植 HALCON 配方的人用同一阈值得到了不同的判定(正方形上 0.826 对 0.670,<b>连顺序都会改变</b>)。<code style="color:#22d3bf">docs/hardening/halcon-named-shape-factors.md</code>。</p>
 <p><code style="color:#22d3bf">a</code>、<code style="color:#22d3bf">b</code> 未使用。</p>
+<p><code class="formula">C = \min \left( 1 , \frac{A}{\pi d^{2}} \right)</code></p>
+<p>针对 v 中最大的连通块</p>
+<p>C = <code style="color:#22d3bf">return</code> · A = <code style="color:#22d3bf">area(v)</code> [px^2] · d = <code style="color:#22d3bf">farthest(v)</code> [px]</p>
+<p>教科书中的形式(与本 op 的计算不同):</p>
+<p><code class="formula">C = \frac{4 \pi A}{P^{2}}</code></p>
+<p>P = <code style="color:#22d3bf">perimeter(v)</code> [px]</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">area</code>: 最大连通块的像素数</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">farthest</code>: 重心到最远边缘像素的距离</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">perimeter</code>: 其轮廓的长度</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">详细使用指南</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guide2d:gallery2d_features">gallery2d_features 族使用指南</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(示例数据、文献)</h3>
@@ -26,6 +35,7 @@
 circularity 0.50 0.50</pre><p><a style="color:#f5a524" href="sample:threshold%200.50%200.50%0Acircularity%200.50%200.50">▸ 载入此流水线</a> &nbsp;·&nbsp; <a style="color:#f5a524" href="run:threshold%200.50%200.50%0Acircularity%200.50%200.50">载入并运行</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">可运行的示例(实际调用该算子并已验证的样例)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:gallery2d_features">gallery2d_features</a> — <code style="color:#22d3bf">py -3.11 examples/gallery2d_features.py</code></p>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:measured_formula_report">measured_formula_report</a> — <code style="color:#22d3bf">py -3.11 examples/measured_formula_report.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_cell_counting">poc_cell_counting</a> — <code style="color:#22d3bf">py -3.11 examples/poc_cell_counting.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_particle_sizing">poc_particle_sizing</a> — <code style="color:#22d3bf">py -3.11 examples/poc_particle_sizing.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_rotation_invariance_audit">poc_rotation_invariance_audit</a> — <code style="color:#22d3bf">py -3.11 examples/poc_rotation_invariance_audit.py</code></p>

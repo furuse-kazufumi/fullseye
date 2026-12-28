@@ -8,7 +8,7 @@ gpu: なし
 examples: [primitive_fitting_3d]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # fit_line3 — 3D `geometry` op
@@ -26,6 +26,15 @@ in all three axes). Returns the centroid ``center`` (with ``cd/cr/cc``), a unit
 ``direction`` (depth, row, col), and the RMS orthogonal residual. Raises
 ``ValueError`` on < 2 points or a coincident cluster with no defined
 direction.
+
+$$s = \sqrt{\frac{S}{n}}$$
+
+s = `rms` · S = `sum(cross(points - return['center'], return['direction'])**2)` · n = `len(points)`
+
+教科書の形(この op の計算とは違う):
+
+$$s = \sqrt{\frac{S}{2 n - 4}}$$
+
 
 ## 参考(サンプルデータ・文献)
 

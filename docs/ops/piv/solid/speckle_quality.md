@@ -8,7 +8,7 @@ gpu: なし
 examples: [piv_field_analysis_tour]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # speckle_quality — PIV `solid` op
@@ -112,7 +112,7 @@ fail-closed
 
 ## 同カテゴリ(`solid`)
 
-[strain_from_displacement](strain_from_displacement.md) · [correlation_quality](correlation_quality.md)
+[dic_displacement](dic_displacement.md) · [strain_from_displacement](strain_from_displacement.md) · [stress_from_strain](stress_from_strain.md) · [stress_uncertainty](stress_uncertainty.md) · [correlation_quality](correlation_quality.md)
 
 ---
 *Provenance: dic.py — PIV operator registry. この per-op ノートは `tools/opdocs.py md` が自動生成(手編集しない)。*

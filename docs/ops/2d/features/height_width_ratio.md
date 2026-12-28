@@ -9,7 +9,7 @@ gpu: 鎖の中だけ(lbl_height_width_ratio)
 examples: [gallery2d_features]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # height_width_ratio — 2D `features` op
@@ -46,6 +46,15 @@ coordinate axes.）が返す 3 値のうち **Ratio と同じ量**(Height と Wi
 ``docs/hardening/features-saturated-at-one.md``。
 
 ``a``, ``b`` は未使用。
+
+$$r = \frac{h}{w}$$
+
+v の中で一番大きいひと続きの塊についての値
+
+r = `return` · h = `height(v)` [px] · w = `width(v)` [px]
+
+- `height`: またがる行の数
+- `width`: またがる列の数
 
 **同じ語幹の別の op**: `xg_height_width_ratio` は入出力の型が違う別の処理で、名前が似ているだけ(`docs/IMPL_DIFFERENTIAL.md`)。
 

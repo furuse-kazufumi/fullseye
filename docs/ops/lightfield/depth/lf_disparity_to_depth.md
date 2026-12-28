@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: [lightfield_depth, poc_lightfield_depth]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # lf_disparity_to_depth — LIGHTFIELD `depth` op
@@ -48,6 +48,20 @@ non-positive *focal_px* / *baseline* / *min_slope*. A negative or non-finite
 ``|slope| < min_slope`` raises when *far_depth* is ``None``.
 
 Empty input (``slope`` with 0 elements) raises ``ValueError``.
+
+$$Z = \frac{f B}{\left| s \right|}$$
+
+この式が成り立つのは次の時だけ: `abs(slope) >= min_slope`
+
+Z = `return` · f = `focal_px` · B = `baseline` · s = `slope`
+
+
+$$Z = Z_{0}$$
+
+この式が成り立つのは次の時だけ: `abs(slope) < min_slope`
+
+Z = `return` · Z_0 = `far_depth`
+
 
 ## 詳しい使い方ガイド
 

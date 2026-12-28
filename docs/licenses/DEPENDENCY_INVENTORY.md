@@ -16,6 +16,7 @@ The package wheel does not vendor these distributions: pip installs them into th
 |---|---|---|---|---|---|
 | astropy | all, all-cpu, export-verify | BSD-3-Clause | permissive | astropy-*.dist-info/licenses/LICENSE.rst | Test-only export verifier; no dependency files are bundled in the Fullseye wheel. No additional condition from Fullseye's commercial license. |
 | asyncua | default | LGPL-3.0-or-later | weak-copyleft | asyncua distribution LICENSE | Optional OPC UA adapter. Keep dynamically installed and provide the LGPL notice; do not statically combine it. The commercial Fullseye license does not replace asyncua's LGPL obligations. |
+| cascadio | step | MIT AND LGPL-2.1-only WITH OCCT-exception-1.0 | weak-copyleft | cascadio-*.dist-info/licenses/LICENSE/LICENSE-cascadio.md | Optional STEP reader (cad_read_step); installed by pip, not bundled. The package itself is MIT; its wheel carries the OpenCASCADE libraries as separate shared libraries (LGPL-2.1 with the OCCT exception) and, in 0.1.1, only its own licence text. Keep it dynamically installed. The commercial Fullseye license does not replace the LGPL obligations of OpenCASCADE. |
 | cupy-cuda12x | all, gpu | MIT | permissive | cupy-cuda12x distribution LICENSE | Optional GPU backend; CUDA runtime terms remain a separate NVIDIA matter. No additional condition from Fullseye's commercial license. |
 | hypothesis | dev | MPL-2.0 | weak-copyleft | hypothesis-*.dist-info/licenses/LICENSE.txt | Development-only test tool; not bundled in the wheel. No additional condition from Fullseye's commercial license. |
 | imageio | default | BSD-2-Clause | permissive | imageio-*.dist-info/licenses/LICENSE | Optional image I/O; installed by pip, not bundled. No additional condition from Fullseye's commercial license. |
@@ -73,7 +74,7 @@ The package wheel does not vendor these distributions: pip installs them into th
 
 ## Transitive resolution snapshot
 
-This is a measured Windows resolver snapshot, captured with `py -3.11 -m pip install --dry-run --ignore-installed --report <file> .[all,dev,export-verify]` on Python 3.11 / win32. It contains 130 distributions: permissive 123, strong-copyleft 1, weak-copyleft 6. It is an audit snapshot rather than a lock file; regenerate and review it when dependency ranges change.
+This is a measured Windows resolver snapshot, captured with `py -3.11 -m pip install --dry-run --ignore-installed --report <file> .[all,dev,export-verify]` on Python 3.11 / win32. It contains 131 distributions: permissive 123, strong-copyleft 1, weak-copyleft 7. It is an audit snapshot rather than a lock file; regenerate and review it when dependency ranges change.
 
 | Distribution | resolved version | PyPI metadata licence evidence | class | metadata licence files |
 |---|---|---|---|---|
@@ -86,6 +87,7 @@ This is a measured Windows resolver snapshot, captured with `py -3.11 -m pip ins
 | asyncua | 2.1.0 | GNU Lesser General Public License v3 or later | weak-copyleft | COPYING |
 | boolean.py | 5.0 | BSD-2-Clause | permissive | CHANGELOG.rst, LICENSE.txt, README.rst |
 | CacheControl | 0.15.0 | Apache-2.0 | permissive | LICENSE.txt |
+| cascadio | 0.1.1 | MIT | weak-copyleft | LICENSE-cascadio.md |
 | certifi | 2026.11.20 | MPL-2.0 | weak-copyleft | LICENSE |
 | cffi | 2.1.1 | MIT-0 | permissive | LICENSE |
 | charset-normalizer | 3.5.3 | MIT | permissive | LICENSE |

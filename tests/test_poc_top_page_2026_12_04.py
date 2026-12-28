@@ -42,7 +42,8 @@ def test_each_top_page_has_a_live_direct_poc_cases_entry(lang):
     assert "view2026/more.html" not in block
 
 
-def test_empty_ledger_keeps_only_the_collection_tile():
+def test_empty_ledger_keeps_only_the_collection_tile(monkeypatch):
+    monkeypatch.setattr(G, "_post_poc_rows", lambda: [])
     block = G.build_poc_cases("")
     assert block.count("<td ") == 1
     assert "pocs/" in block

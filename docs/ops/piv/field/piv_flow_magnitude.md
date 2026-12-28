@@ -8,7 +8,7 @@ gpu: なし
 examples: [piv_field_analysis_tour, poc_sheet_deformation_ffd, poc_what_a_picture_cannot_check]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # piv_flow_magnitude — PIV `field` op
@@ -42,7 +42,7 @@ version: 1.3.7  # fullseye lib version this note was generated for
 
 ## 型が繋がる次の op(`image2d` を入力に取れる)
 
-[piv_cross_correlate](../estimate/piv_cross_correlate.md) · [piv_multipass](../estimate/piv_multipass.md) · [piv_deform_pass](../estimate/piv_deform_pass.md) · [strain_from_displacement](../solid/strain_from_displacement.md) · [correlation_quality](../solid/correlation_quality.md) · [speckle_quality](../solid/speckle_quality.md)
+[piv_cross_correlate](../estimate/piv_cross_correlate.md) · [piv_multipass](../estimate/piv_multipass.md) · [piv_deform_pass](../estimate/piv_deform_pass.md) · [dic_displacement](../solid/dic_displacement.md) · [strain_from_displacement](../solid/strain_from_displacement.md) · [stress_from_strain](../solid/stress_from_strain.md) · [correlation_quality](../solid/correlation_quality.md) · [speckle_quality](../solid/speckle_quality.md)
 
 ## 同カテゴリ(`field`)
 

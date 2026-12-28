@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_3d_sensor_modalities]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # plane_flatness_error — ACCEPTANCE `evaluate` op
@@ -32,6 +32,14 @@ refitting once. Definition as described in Carfagni et al. 2019 for VDI/VDE 2634
 
 **Raises** ``ValueError``: 点が (N, 3) でない・10 点未満・非有限、共線(法線が定まらない)、
 ``exclude_fraction`` が [0, 0.05] の外。
+
+$$F = d_{m a x} - d_{m i n}$$
+
+最初の当てはめから遠い順に floor(exclude_fraction n) 点を外し、当てはめ直した残りの点についての値
+
+F = `f` · d_max = `amax((kept(points, exclude_fraction) - return['center']) @ return['normal'])` · d_min = `amin((kept(points, exclude_fraction) - return['center']) @ return['normal'])`
+
+- `kept`: 外した後に残った点
 
 ## 詳しい使い方ガイド
 

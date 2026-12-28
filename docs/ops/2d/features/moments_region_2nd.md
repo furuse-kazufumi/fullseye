@@ -9,7 +9,7 @@ gpu: あり(lbl_moments_region_2nd)
 examples: [gallery2d_features, scale_law_of_features]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # moments_region_2nd — 2D `features` op
@@ -44,6 +44,15 @@ measure.moments_normalized`` 由来)。HALCON の ``moments_region_2nd``
 ★**``moments_region_2nd_invar`` はこの op の非推奨別名で、同じ数を返す。** ``|μ20+μ02|`` は定義上 Hu の第 1 不変モーメントそのものなので、別の量ではない。別名は 2.0 で削除予定で、呼ぶと ``DeprecationWarning`` を出す。HALCON では前者が 5 値、後者が 3 値の別演算子である。docs/KNOWN_ISSUES.md §52。
 
 ``a``, ``b`` は未使用。
+
+$$\eta = \frac{\mu_{20} + \mu_{02}}{A^{2}}$$
+
+v の中で一番大きいひと続きの塊についての値
+
+η = `return` · μ_20 = `central_moment(v, 2, 0)` [px^4] · μ_02 = `central_moment(v, 0, 2)` [px^4] · A = `area(v)` [px^2]
+
+- `central_moment`: 画素ごとの (行 - 行の平均)^p (列 - 列の平均)^q の和
+- `area`: 一番大きい塊の画素の数
 
 ## 詳しい使い方ガイド
 

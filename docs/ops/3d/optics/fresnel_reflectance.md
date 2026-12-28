@@ -8,7 +8,7 @@ gpu: なし
 examples: [snell_refraction]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # fresnel_reflectance — 3D `optics` op
@@ -28,6 +28,20 @@ Fresnel 反射率(無偏光=s/p 平均)。透明体界面で反射/透過に分�
 返す(**[0, 1]**)。Brewster 角では ``rp = 0`` になるが平均は 0 にならない。``cos_i = 0``(かすめ
 入射)で 1.0。透過率は ``1 −`` 反射率(吸収なし)。
 用途: ``refract`` で曲げた光線の重み、透明体の輝度予測。
+
+$$R = \frac{1}{2} \left( \left( \frac{n_{1} c_{i} - n_{2} c_{t}}{n_{1} c_{i} + n_{2} c_{t}} \right)^{2} + \left( \frac{n_{1} c_{t} - n_{2} c_{i}}{n_{1} c_{t} + n_{2} c_{i}} \right)^{2} \right)$$
+
+この式が成り立つのは次の時だけ: `eta1 * sqrt(1 - cos_i**2) <= eta2`
+
+R = `return` · n_1 = `eta1` · n_2 = `eta2` · c_i = `abs(cos_i)` · c_t = `sqrt(1 - (eta1 / eta2)**2 * (1 - cos_i**2))`
+
+
+$$R = 1$$
+
+この式が成り立つのは次の時だけ: `eta1 * sqrt(1 - cos_i**2) > eta2`
+
+R = `return`
+
 
 ## 参考(サンプルデータ・文献)
 

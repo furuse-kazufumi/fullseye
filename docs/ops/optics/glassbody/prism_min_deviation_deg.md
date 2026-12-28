@@ -8,7 +8,7 @@ gpu: なし
 examples: [glass_and_mirror_optics]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # prism_min_deviation_deg — OPTICS `glassbody` op
@@ -35,6 +35,12 @@ apex_deg: 頂角 A [deg]。glass: `raytrace.glass_catalog` の硝材名、また
 差(角分散)が **Abbe 数から予想される向き**(短波長ほど大きく曲がる)になる。
 
 空の入力(``wavelength_nm`` が 0 要素)は ValueError。
+
+$$D = 2 \arcsin \left( n \sin \frac{A}{2} \right) - A$$
+
+D = `return` [deg] · n = `refractive_index(glass, wavelength_nm)` · A = `apex_deg` [deg]
+
+- `refractive_index`: その波長でのガラスの屈折率。数を渡した時はその数
 
 ## ファミリ共通の入力契約(fail-closed)
 

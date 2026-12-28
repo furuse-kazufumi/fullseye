@@ -12,6 +12,8 @@
 <p style="margin:2px 0 2px 12px">• Rückgabewert: float [deg], <code style="color:#22d3bf">(0, 90)</code>.</p>
 <p style="margin:2px 0 2px 12px">• Keine Wellenlängenabhängigkeit. Um mit Dispersion auszuwerten, ein aus der Sellmeier-Gleichung des Glases bestimmtes <code style="color:#22d3bf">n1</code> übergeben (<code style="color:#22d3bf">prism_min_deviation_deg</code> tut das intern).</p>
 <p>Zum Verhalten, wenn <code style="color:#22d3bf">fresnel_dielectric</code> ein <code style="color:#22d3bf">cos_i</code> ab dem Grenzwinkel erhält, siehe dort. Der Brewster-Winkel (der Winkel, bei dem die Reflexion der p-Polarisation 0 wird) ist <code style="color:#22d3bf">brewster_angle_deg</code>.</p>
+<p><code class="formula">\theta_{c} = \arcsin \frac{n_{2}}{n_{1}}</code></p>
+<p>θ_c = <code style="color:#22d3bf">return</code> [deg] · n_1 = <code style="color:#22d3bf">n1</code> · n_2 = <code style="color:#22d3bf">n2</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Familienweiter Eingabevertrag (fail-closed)</h3>
 <p>Jeder optics-Operator prüft seine Eingabe vor der Berechnung (nichts rutscht stillschweigend durch):</p>
 <p style="margin:2px 0 2px 12px">• <b>Einheiten stecken im Argumentnamen</b> — <code style="color:#22d3bf">_mm</code> / <code style="color:#22d3bf">_um</code> / <code style="color:#22d3bf">_deg</code> / <code style="color:#22d3bf">_mrad</code>. Eine Verwechslung von mm und µm stürzt nicht ab, sondern liefert eine plausibel aussehende falsche Antwort; der Name verhindert das. Aus der Größenordnung wird nie auf die Einheit geschlossen.</p>
@@ -30,7 +32,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführbare Beispiele (verifizierte Samples, die diesen Operator wirklich aufrufen)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:glass_and_mirror_optics">glass_and_mirror_optics</a> — <code style="color:#22d3bf">py -3.11 examples/glass_and_mirror_optics.py</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Typkompatible Folge-Operatoren (nehmen <code style="color:#22d3bf">measurement</code> als Eingabe)</h3>
-<p>—</p>
+<p><a style="color:#22d3bf" href="opoptics:grow_surface">grow_surface</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Gleiche Kategorie (<code style="color:#22d3bf">interface</code>)</h3>
 <p><a style="color:#22d3bf" href="opoptics:fresnel_dielectric">fresnel_dielectric</a> · <a style="color:#22d3bf" href="opoptics:fresnel_conductor">fresnel_conductor</a> · <a style="color:#22d3bf" href="opoptics:brewster_angle_deg">brewster_angle_deg</a></p>
 <hr style="border:0;border-top:1px solid #2c313f">

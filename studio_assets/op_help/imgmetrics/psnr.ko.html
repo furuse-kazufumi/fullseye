@@ -7,6 +7,14 @@
 <p>두 영상의 최대 신호 대 잡음비(PSNR, 단위 dB)를 반환한다.</p>
 <p>완전히 일치하는 2장에서는 <b><code style="color:#22d3bf">inf</code></b>를 반환한다(0 나눗셈을 말없이 피하기 위해작은 값을 더하거나 하지 않는다 -- 그것은 &quot;매우 좋은 일치&quot;를 유한한 수치로 둔갑시켜, 평균을 냈을 때 거짓이 된다).</p>
 <p><code style="color:#22d3bf">data_range</code>를 정하는 방법은 <code style="color:#22d3bf">data_range_of</code>를 참조.</p>
+<p><code class="formula">P = 10 \log_{10} \frac{R^{2}}{E}</code></p>
+<p>이 식이 성립하는 조건: <code style="color:#22d3bf">mse(a, b) &gt; 0</code></p>
+<p>P = <code style="color:#22d3bf">return</code> [dB] · R = <code style="color:#22d3bf">data_range or type_range(a)</code> · E = <code style="color:#22d3bf">mse(a, b)</code></p>
+<p><code class="formula">P = \infty</code></p>
+<p>이 식이 성립하는 조건: <code style="color:#22d3bf">mse(a, b) == 0</code></p>
+<p>P = <code style="color:#22d3bf">return</code> [dB]</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">type_range</code>: 수 형식의 폭: uint8 은 255, uint16 은 65535, bool 과 0 에서 1 의 실수는 1</p>
+<p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">mse</code>: 차의 제곱의 평균</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">자세한 사용 가이드</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideimgmetrics:image_difference_metrics">image_difference_metrics 패밀리 가이드</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">참고(샘플 데이터·문헌)</h3>

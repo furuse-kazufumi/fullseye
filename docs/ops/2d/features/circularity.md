@@ -6,10 +6,10 @@ in: region
 out: feature
 halcon: circularity
 gpu: 鎖の中だけ(lbl_circularity)
-examples: [gallery2d_features, poc_cell_counting, poc_particle_sizing, poc_rotation_invariance_audit, select_contours_and_lines, shape_factors_closed_form]
+examples: [gallery2d_features, measured_formula_report, poc_cell_counting, poc_particle_sizing, poc_rotation_invariance_audit, select_contours_and_lines, shape_factors_closed_form]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # circularity — 2D `features` op
@@ -45,6 +45,22 @@ the circularity (similarity to a circle) of a region.）**と同じ式**。
 
 ``a``, ``b`` は未使用。
 
+$$C = \min \left( 1 , \frac{A}{\pi d^{2}} \right)$$
+
+v の中で一番大きいひと続きの塊についての値
+
+C = `return` · A = `area(v)` [px^2] · d = `farthest(v)` [px]
+
+教科書の形(この op の計算とは違う):
+
+$$C = \frac{4 \pi A}{P^{2}}$$
+
+P = `perimeter(v)` [px]
+
+- `area`: 一番大きい塊の画素の数
+- `farthest`: 重心から一番遠い縁の画素までの距離
+- `perimeter`: その輪郭の長さ
+
 ## 詳しい使い方ガイド
 
 - [gallery2d_features ファミリ ガイド](../guides/gallery2d_features.md)
@@ -67,6 +83,7 @@ circularity 0.50 0.50
 ## 実行できる例(この op を実際に呼ぶ検証済みサンプル)
 
 - [gallery2d_features](../../../../examples/gallery2d_features.py) — `py -3.11 examples/gallery2d_features.py`
+- [measured_formula_report](../../../../examples/measured_formula_report.py) — `py -3.11 examples/measured_formula_report.py`
 - [poc_cell_counting](../../../../examples/poc_cell_counting.py) — `py -3.11 examples/poc_cell_counting.py`
 - [poc_particle_sizing](../../../../examples/poc_particle_sizing.py) — `py -3.11 examples/poc_particle_sizing.py`
 - [poc_rotation_invariance_audit](../../../../examples/poc_rotation_invariance_audit.py) — `py -3.11 examples/poc_rotation_invariance_audit.py`

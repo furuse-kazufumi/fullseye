@@ -7,7 +7,7 @@
 <p>求解光柵方程 mλ = d(sin α + sin β),並列出角色散、倒線色散、解析力與重疊的繞射級。</p>
 <p>&gt; 以下的詳細說明為原文 —— 摘要與標題已翻譯。</p>
 <p>groove_density_per_mm: 溝の密度 G [本/mm]。溝の間隔は d = 1/G。</p>
-<p>wavelength_nm: 波長 λ。incidence_deg: 入射角 α(法線から、Palmer の符号)。order: 次数 m(0 は拒否)。</p>
+<p>wavelength_nm: 波長 λ。incidence_deg: 入射角 α(法線から、Palmer の符号)。order: 次数 m(0 は拒否)。<code style="color:#22d3bf">mathops.wave_grating_orders</code> とは入射角の符号が逆: <code style="color:#22d3bf">sin_in = −sin α</code>、<code style="color:#22d3bf">sin_out = sin β</code>(あちらは光の進む向き、こちらは法線から同じ側が正)。</p>
 <p>focal_length_mm: カメラ(結像側)の焦点距離 f(線分散に使う)。illuminated_width_mm: 照らされた格子の幅 W(分散方向)。溝の数 N = W/d。</p>
 <p>返り値(table):</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">beta_deg</code> —— 回折角 β。<code style="color:#22d3bf">deviation_deg</code> = α − β(入射光と回折光のなす角)。</p>
@@ -19,6 +19,12 @@
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">orders</code> —— 伝わる全次数の (m, β [deg]) の表。</p>
 <p style="margin:2px 0 2px 12px">• <code style="color:#22d3bf">overlaps</code> —— 同じ β へ出る他の次数の波長 (m&#x27;, λ&#x27; = mλ/m&#x27;)(迷光の次数。λ&#x27; は 50 nm 以上のみ)。</p>
 <p><b>Raises</b> <code style="color:#22d3bf">ValueError</code>: 0 次、伝わらない次数、非正の密度・波長・焦点距離・幅、|α| ≥ 90°。</p>
+<p><code class="formula">\beta = \arcsin ( m G \lambda - \sin \alpha )</code></p>
+<p>β = <code style="color:#22d3bf">beta_deg</code> [deg] · m = <code style="color:#22d3bf">order</code> · G = <code style="color:#22d3bf">groove_density_per_mm</code> [1/mm] · λ = <code style="color:#22d3bf">wavelength_nm</code> [nm] · α = <code style="color:#22d3bf">incidence_deg</code> [deg]</p>
+<p><code class="formula">P = \frac{\cos \beta}{\left| m \right| G f}</code></p>
+<p>P = <code style="color:#22d3bf">reciprocal_linear_dispersion_nm_per_mm</code> [nm/mm] · β = <code style="color:#22d3bf">return[&#x27;beta_deg&#x27;]</code> [deg] · m = <code style="color:#22d3bf">order</code> · G = <code style="color:#22d3bf">groove_density_per_mm</code> [1/mm] · f = <code style="color:#22d3bf">focal_length_mm</code> [mm]</p>
+<p><code class="formula">R = \left| m \right| G W</code></p>
+<p>R = <code style="color:#22d3bf">resolving_power</code> · m = <code style="color:#22d3bf">order</code> · G = <code style="color:#22d3bf">groove_density_per_mm</code> [1/mm] · W = <code style="color:#22d3bf">illuminated_width_mm</code> [mm]</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">該族通用的輸入契約(fail-closed)</h3>
 <p>optics 的每個運算子都先檢驗輸入再計算(不讓任何東西無聲通過):</p>
 <p style="margin:2px 0 2px 12px">• <b>單位寫進參數名</b> —— <code style="color:#22d3bf">_mm</code> / <code style="color:#22d3bf">_um</code> / <code style="color:#22d3bf">_deg</code> / <code style="color:#22d3bf">_mrad</code>。把 mm 和 µm 弄混不會當掉,而是給出「看似合理卻是錯的答案」,所以用命名來防。這裡絕不從數值大小去猜單位。</p>
@@ -37,7 +43,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">可執行的範例(實際呼叫該運算子並已驗證的樣例)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_spectrometer_illumination">poc_spectrometer_illumination</a> — <code style="color:#22d3bf">py -3.11 examples/poc_spectrometer_illumination.py</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">型別可銜接的下一個運算子(可接受 <code style="color:#22d3bf">table</code> 作為輸入)</h3>
-<p><a style="color:#22d3bf" href="opoptics:abcd_matrix">abcd_matrix</a> · <a style="color:#22d3bf" href="opoptics:wavefront_stats">wavefront_stats</a> · <a style="color:#22d3bf" href="opoptics:sfr_from_edge">sfr_from_edge</a> · <a style="color:#22d3bf" href="opoptics:paraxial_trace">paraxial_trace</a> · <a style="color:#22d3bf" href="opoptics:seidel_coefficients">seidel_coefficients</a> · <a style="color:#22d3bf" href="opoptics:spot_stats">spot_stats</a> · <a style="color:#22d3bf" href="opoptics:tolerance_analysis">tolerance_analysis</a> · <a style="color:#22d3bf" href="opoptics:wavefront_from_opd">wavefront_from_opd</a></p>
+<p><a style="color:#22d3bf" href="opoptics:abcd_matrix">abcd_matrix</a> · <a style="color:#22d3bf" href="opoptics:wavefront_stats">wavefront_stats</a> · <a style="color:#22d3bf" href="opoptics:sfr_from_edge">sfr_from_edge</a> · <a style="color:#22d3bf" href="opoptics:grow_surface">grow_surface</a> · <a style="color:#22d3bf" href="opoptics:surface_image">surface_image</a> · <a style="color:#22d3bf" href="opoptics:paraxial_trace">paraxial_trace</a> · <a style="color:#22d3bf" href="opoptics:seidel_coefficients">seidel_coefficients</a> · <a style="color:#22d3bf" href="opoptics:spot_stats">spot_stats</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">同類別(<code style="color:#22d3bf">spectrometer</code>)</h3>
 <p><a style="color:#22d3bf" href="opoptics:czerny_turner_design">czerny_turner_design</a> · <a style="color:#22d3bf" href="opoptics:spectrometer_bandpass">spectrometer_bandpass</a> · <a style="color:#22d3bf" href="opoptics:spectrometer_slit_image">spectrometer_slit_image</a> · <a style="color:#22d3bf" href="opoptics:spectrometer_spectrum">spectrometer_spectrum</a></p>
 <hr style="border:0;border-top:1px solid #2c313f">

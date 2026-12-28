@@ -15,7 +15,7 @@ Fullseye is a Physical-AI toolkit for explainable classical / geometric vision. 
 
 _The titles and descriptions of the worked examples are written in Japanese only. Rather than pass them off as translated, this edition lists each example by its id, the ops it calls (from the example links of the op notes; at most 12, the rest as a count) and the command that runs it. The descriptions are in the Japanese catalogue `OP_CATALOG.md`._
 
-### 2-D image / signal / geometry (513 examples)
+### 2-D image / signal / geometry (525 examples)
 
 **workflow**
 - `show_in_windows` — ops: `median`, `otsu`, `show_image` `py -3.11 examples/show_in_windows.py`
@@ -33,12 +33,16 @@ _The titles and descriptions of the worked examples are written in Japanese only
 - `precision_union_volume` — ops: (not linked from any op note) `py -3.11 examples/precision_union_volume.py`
 - `quickstart` — ops: `bilateral`, `blob_count`, `contours_to_region`, `edges_sub_pix`, `gaussian`, `median`, `otsu`, `remove_small`, `select_contours` `py -3.11 examples/quickstart.py`
 - `find_ops_by_meaning` — ops: `cv_median`, `cv_nlmeans`, `edges_image`, `gray_opening_rect`, `hx_detect_edge_segments`, `median`, `median_image`, `otsu`, `ph_total_variation_flow`, `prewitt_mag`, `remove_noise_region`, `roberts` (+16 more) `py -3.11 examples/find_ops_by_meaning.py`
+- `learn_good_bad` — ops: `object_judge`, `object_learn`, `object_table` `py -3.11 examples/learn_good_bad.py`
 - `mt_good_bad` — ops: `mt_distance`, `mt_optimize`, `object_table`, `select_rows` `py -3.11 examples/mt_good_bad.py`
 - `object_table_select` — ops: `blob_label`, `fill_holes`, `object_select`, `object_suggest`, `object_table`, `otsu` `py -3.11 examples/object_table_select.py`
 - `bridges_to_other_tools` — ops: `object_table` `py -3.11 examples/bridges_to_other_tools.py`
 - `inspection_result_to_factory` — ops: (not linked from any op note) `py -3.11 examples/inspection_result_to_factory.py`
 - `robot_frames_error` — ops: `frame_from_marks`, `frame_hand_eye`, `frame_lookup`, `frame_pose`, `frame_pose_as`, `frame_tree` `py -3.11 examples/robot_frames_error.py`
 - `arm_writes_text` — ops: `arm_clearance`, `arm_fk`, `arm_path`, `arm_path_error`, `arm_preset`, `arm_with_tool`, `arm_writing_path`, `quantize`, `text_strokes` `py -3.11 examples/arm_writes_text.py`
+- `arm_picks_box` — ops: `arm_fk`, `arm_free_path`, `arm_gripper_clearance`, `arm_ik`, `arm_motion_clearance`, `arm_preset`, `arm_reach`, `arm_with_rods`, `arm_with_tool`, `quantize` `py -3.11 examples/arm_picks_box.py`
+- `arm_carries_bar` — ops: `arm_clearance`, `arm_fk`, `arm_free_path`, `arm_grasp`, `arm_ik`, `arm_motion_clearance`, `arm_preset`, `arm_release`, `arm_with_rods`, `arm_with_tool`, `quantize` `py -3.11 examples/arm_carries_bar.py`
+- `arm_to_moveit` — ops: `arm_attach`, `arm_clearance`, `arm_fk`, `arm_from_urdf`, `arm_grasp`, `arm_preset`, `arm_scene_read`, `arm_scene_write`, `arm_srdf_read`, `arm_urdf_write`, `arm_with_rods`, `arm_with_tool` `py -3.11 examples/arm_to_moveit.py`
 - `click_select_region` — ops: `angle_wrap`, `blob_features`, `blob_label`, `blob_select_at`, `blob_select_in`, `fill_holes`, `otsu`, `points_in_polygon`, `polygon_select_at`, `region_select_at` `py -3.11 examples/click_select_region.py`
 - `aoi_frontend_tour` — ops: `flat_field_correct`, `register_image`, `tiled_map` `py -3.11 examples/aoi_frontend_tour.py`
 
@@ -84,6 +88,7 @@ _The titles and descriptions of the worked examples are written in Japanese only
 - `poc_fiber_orientation` — ops: `dc_structure_texture`, `smooth_funct_1d_gauss`, `sobel_amp`, `sobel_dir` `py -3.11 examples/poc_fiber_orientation.py`
 - `poc_gear_tooth_metrology` — ops: `blob_boundaries`, `blob_features`, `blob_label`, `blob_overlay`, `blob_region`, `blob_select_largest`, `gauss_filter`, `polar_trans_image`, `spectrum`, `threshold` `py -3.11 examples/poc_gear_tooth_metrology.py`
 - `poc_strain_history` — ops: `axes_frame`, `axes_transform`, `data_to_pixel`, `moving_average_window`, `piv_cross_correlate`, `piv_error_stats`, `piv_multipass`, `piv_sample_at_windows`, `piv_synth_pair`, `poly_fit`, `rms`, `text_box` (+1 more) `py -3.11 examples/poc_strain_history.py`
+- `poc_dic_stress` — ops: `annotate_figure_grid`, `dic_displacement`, `kirsch_plate_stress`, `measure_text`, `strain_from_displacement`, `stress_from_strain`, `stress_uncertainty`, `text_box` `py -3.11 examples/poc_dic_stress.py`
 - `poc_water_level` — ops: `gen_measure_rectangle2`, `mat_svd`, `measure_pos`, `projective_trans_image`, `threshold` `py -3.11 examples/poc_water_level.py`
 - `poc_weld_bead_profile` — ops: `gen_measure_rectangle2`, `laser_line_center_centroid`, `laser_line_coherent`, `measure_pos`, `median`, `rms`, `smooth_funct_1d_mean`, `triangulation_speckle_limit` `py -3.11 examples/poc_weld_bead_profile.py`
 - `poc_wound_area_tracking` — ops: `axes_frame`, `axes_transform`, `blob_features`, `blob_label`, `blob_select_largest`, `contour_to_world_plane_xld`, `data_to_pixel`, `gaussian`, `hom_vector_to_proj_hom_mat2d`, `image_to_world_plane`, `log`, `plot_series` (+2 more) `py -3.11 examples/poc_wound_area_tracking.py`
@@ -131,6 +136,7 @@ _The titles and descriptions of the worked examples are written in Japanese only
 - `poc_livestock_body_volume` — ops: `erosion_circle`, `text_box` `py -3.11 examples/poc_livestock_body_volume.py`
 - `poc_thermal_radiometry` — ops: `beer_lambert_transmittance`, `interp_linear`, `mat_eigh`, `noise_sigma`, `photon_uncertainty`, `poly_fit`, `rms`, `stat_correlation`, `stat_covariance`, `stat_describe`, `stat_histogram` `py -3.11 examples/poc_thermal_radiometry.py`
 - `poc_geodetic_height_frames` — ops: `datum_tilt_check`, `dem_aspect`, `dem_datum_shift_3param`, `dem_earth_curvature_drop`, `dem_ecef_to_geodetic`, `dem_enu_from_geodetic`, `dem_flow_direction`, `dem_geodetic_from_enu`, `dem_geodetic_to_ecef`, `dem_geoid_height`, `dem_height_frame_convert`, `dem_slope` (+3 more) `py -3.11 examples/poc_geodetic_height_frames.py`
+- `drop_contact_angle` — ops: `drop_baseline_detect`, `drop_contact_angles`, `drop_profile`, `drop_shape_fit` `py -3.11 examples/drop_contact_angle.py`
 
 **morphing**
 - `image_morph` — ops: `blend`, `morph`, `morph_sequence` `py -3.11 examples/image_morph.py`
@@ -313,7 +319,8 @@ _The titles and descriptions of the worked examples are written in Japanese only
 
 **color**
 - `raw_to_display_isp` — ops: `awb_gains`, `brightness_contrast`, `color_correction_matrix`, `hue_saturation`, `lens_shading_correct`, `lens_shading_gain`, `raw_apply_gains`, `raw_black_level`, `raw_dead_pixel_correct`, `raw_dead_pixel_mask`, `raw_demosaic_bilinear` `py -3.11 examples/raw_to_display_isp.py`
-- `poc_white_balance` — ops: `delta_e_map`, `gauss_filter`, `illuminant_from_dichromatic_planes`, `laplace`, `linear_to_srgb`, `mean_image`, `prewitt_amp`, `roberts`, `sobel_amp`, `spectrum_to_srgb` `py -3.11 examples/poc_white_balance.py`
+- `poc_white_balance` — ops: `delta_e_map`, `gauss_filter`, `illuminant_estimate`, `illuminant_from_dichromatic_planes`, `laplace`, `linear_to_srgb`, `mean_image`, `prewitt_amp`, `roberts`, `sobel_amp`, `spectrum_to_srgb`, `white_balance` `py -3.11 examples/poc_white_balance.py`
+- `color_inspection_under_changing_light` — ops: `delta_e_2000`, `difference`, `illuminant_estimate`, `linear_to_srgb`, `rgb_to_lab`, `white_balance` `py -3.11 examples/color_inspection_under_changing_light.py`
 
 **separation**
 - `poc_polarization_specular` — ops: `ellipse`, `fresnel_conductor`, `fresnel_dielectric`, `measure_text`, `mueller_apply`, `mueller_element`, `ocr_font`, `polarization_dolp_map`, `polarization_render`, `polarization_separate`, `polarization_stokes`, `polarization_stokes_map` (+2 more) `py -3.11 examples/poc_polarization_specular.py`
@@ -340,7 +347,7 @@ _The titles and descriptions of the worked examples are written in Japanese only
 - `poc_fly_optomotor_steering` — ops: `fly_egomotion_from_flow`, `fly_eye_merge`, `fly_flow_from_directions`, `fly_hex_lattice`, `fly_hex_resample`, `fly_lamina_filter`, `fly_matched_filter`, `fly_onoff_split`, `fly_sky_1f`, `fly_t4t5_field`, `graph_conductance_states`, `graph_from_synapses` `py -3.11 examples/poc_fly_optomotor_steering.py`
 - `poc_public_camera_heading_real` — ops: `bloom`, `camera_orientation_from_sun_candidates`, `ellipse`, `sun_position` `py -3.11 examples/poc_public_camera_heading_real.py`
 - `poc_public_camera_heading` — ops: `camera_orientation_from_skyline`, `camera_orientation_from_sun`, `dem_skyline`, `render_skyline_view`, `skyline_extract`, `sun_pixel_position`, `sun_position` `py -3.11 examples/poc_public_camera_heading.py`
-- `poc_thermal_drift_metrology` — ops: `lockin_thermal_wave`, `polygon_area`, `thermo_optic_coefficient` `py -3.11 examples/poc_thermal_drift_metrology.py`
+- `poc_thermal_drift_metrology` — ops: `bos_density_from_temperature`, `drift_audit_check`, `drift_baseline`, `drift_monitor`, `lockin_thermal_wave`, `polygon_area`, `thermo_optic_coefficient` `py -3.11 examples/poc_thermal_drift_metrology.py`
 - `poc_caltab_chain_truth` — ops: `camera_calibration_lm`, `create_caltab`, `find_caltab`, `find_marks_and_pose`, `gaussian` `py -3.11 examples/poc_caltab_chain_truth.py`
 - `poc_calibration_truth_map` — ops: `calibration_error_map`, `calibration_next_pose`, `calibration_uncertainty_map`, `camera_calibration`, `camera_calibration_lm`, `checkerboard_points`, `find_checkerboard_corners`, `sim_checkerboard` `py -3.11 examples/poc_calibration_truth_map.py`
 - `poc_real_chessboard_undistort` — ops: `camera_calibration_lm`, `change_radial_distortion_image`, `ellipse`, `map_image`, `points_lepetit`, `rectify_to_world_plane` `py -3.11 examples/poc_real_chessboard_undistort.py`
@@ -375,6 +382,7 @@ _The titles and descriptions of the worked examples are written in Japanese only
 - `poc_illumination_cone_vs_na` — ops: `blast_normals`, `metal_mirror_rgb`, `micro_normals`, `solid_angle_boundaries`, `solid_angle_brightness`, `solid_angle_light`, `solid_angle_render`, `solid_angle_sweep`, `text_box` `py -3.11 examples/poc_illumination_cone_vs_na.py`
 - `poc_hdr_glossy_metal_inspection` — ops: `camera_response_debevec`, `camera_response_linear`, `camera_response_robertson`, `exposure_fusion_mertens`, `hdr_dynamic_range`, `hdr_exposure_series_simulate`, `hdr_merge`, `hdr_radiance_error` `py -3.11 examples/poc_hdr_glossy_metal_inspection.py`
 - `poc_sam_hybrid_bonding_voids` — ops: `acoustic_interface_coefficients`, `acoustic_material_table`, `echo_phase_polarity`, `pod_ahat_fit`, `pod_false_call`, `pod_from_ahat`, `pulse_echo_ascan`, `sam_cscan`, `sam_frequency_tradeoff` `py -3.11 examples/poc_sam_hybrid_bonding_voids.py`
+- `surface_with_defects` — ops: `grow_surface`, `surface_image`, `surface_parts`, `surface_recipes` `py -3.11 examples/surface_with_defects.py`
 
 **registration**
 - `poc_reproducible_icp` — ops: `cross_covariance_reproducible`, `fp64_emulation_probe`, `kabsch_reproducible`, `matmul_ozaki`, `matmul_reproducible`, `ozaki_error_bound` `py -3.11 examples/poc_reproducible_icp.py`
@@ -457,6 +465,7 @@ _The titles and descriptions of the worked examples are written in Japanese only
 - `annotate_gallery` — ops: `arc`, `arrow`, `axes_frame`, `axes_transform`, `color_bar`, `compare_frame`, `crosshair`, `data_to_pixel`, `ellipse`, `filled_polygon`, `grid_lines`, `label_points` (+13 more) `py -3.11 examples/annotate_gallery.py`
 - `paper_figure` — ops: `annotate_angle`, `annotate_angle_layout`, `annotate_colorbar`, `annotate_dimension`, `annotate_dimension_layout`, `annotate_figure_grid`, `annotate_figure_grid_layout`, `annotate_inset`, `annotate_inset_layout`, `annotate_leader`, `annotate_leader_layout`, `annotate_legend` (+7 more) `py -3.11 examples/paper_figure.py`
 - `gfx2d_scene` — ops: `alpha_composite`, `alpha_composite_premul`, `blend_mode`, `bloom`, `chromatic_aberration`, `color_grade`, `color_lut`, `difference`, `dither`, `film_grain`, `layer_stack`, `light_mask` (+21 more) `py -3.11 examples/gfx2d_scene.py`
+- `measured_formula_report` — ops: `annotate_formula`, `annotate_formula_layout`, `blob_features`, `circularity`, `formula_values`, `result_latex` `py -3.11 examples/measured_formula_report.py`
 - `annotate_paper_tour` — ops: `annotate_invert`, `annotate_invert_path`, `annotate_invert_visibility`, `annotate_panel_label`, `annotate_table`, `annotate_table_layout`, `annotate_text_path`, `annotate_text_path_layout`, `axes_frame`, `axes_transform`, `measure_text`, `panel_grid` (+2 more) `py -3.11 examples/annotate_paper_tour.py`
 
 **signal_processing**
@@ -561,6 +570,9 @@ _The titles and descriptions of the worked examples are written in Japanese only
 - `poc_nir_silicon_transmission` — ops: `bandpass_spectrum`, `blackbody_spectrum`, `camera_rays`, `cie_illuminant_a`, `defocus_from_shift`, `energy_to_photons`, `gaussian`, `layout_capture`, `led_spectrum`, `lens_spec`, `light_spec`, `material_optical_constants` (+15 more) `py -3.11 examples/poc_nir_silicon_transmission.py`
 - `poc_material_optical_library` — ops: `abbe_number`, `acoustic_impedance_mismatch`, `chromatic_shift`, `fresnel_conductor`, `glass`, `glass_catalog`, `glass_map`, `lens_system`, `material_absorption`, `material_acoustic`, `material_dispersion`, `material_extinction` (+19 more) `py -3.11 examples/poc_material_optical_library.py`
 - `poc_dual_energy_xray` — ops: `basis_decomposition_crlb`, `basis_material_decompose`, `dual_energy_separability`, `dual_kvp_channels`, `ellipse`, `material_effective_z`, `material_from_sellmeier`, `material_xray_attenuation`, `material_xray_constants`, `photon_counting_channels`, `xray_beam_quality`, `xray_channel_projection` (+1 more) `py -3.11 examples/poc_dual_energy_xray.py`
+- `tank_spill_bund` — ops: `shallow_water_2d` `py -3.11 examples/tank_spill_bund.py`
+- `gas_leak_ventilation` — ops: `scalar_transport_2d` `py -3.11 examples/gas_leak_ventilation.py`
+- `air_density_and_vessels` — ops: `bos_density_from_temperature`, `bos_measure`, `bos_synth`, `piv_synth_particles`, `pour_from_tilt`, `slosh_modes`, `slosh_period_fit`, `tank_drain` `py -3.11 examples/air_density_and_vessels.py`
 
 **appearance**
 - `appearance_structural_colour` — ops: `cie_xyz_from_wavelength`, `grating_rgb`, `grating_wavelengths`, `spectrum_to_srgb`, `thin_film_reflectance`, `thin_film_rgb`, `ward_anisotropic` `py -3.11 examples/appearance_structural_colour.py`
@@ -628,7 +640,7 @@ _The titles and descriptions of the worked examples are written in Japanese only
 **space**
 - `poc_star_tracker` — ops: (not linked from any op note) `py -3.11 examples/poc_star_tracker.py`
 
-### 3-D point cloud / volume / surface (129 examples)
+### 3-D point cloud / volume / surface (132 examples)
 
 **registration**
 - `cad_to_scan` — ops: (not linked from any op note) `py -3.11 examples_3d/cad_to_scan.py`
@@ -662,6 +674,7 @@ _The titles and descriptions of the worked examples are written in Japanese only
 - `oriented_bounding_box` — ops: `fit_box3`, `smallest_box3`, `smallest_box3_axis` `py -3.11 examples_3d/oriented_bounding_box.py`
 - `hull_bounds` — ops: `aabb`, `convex_hull`, `mesh_volume`, `min_enclosing_sphere`, `obb` `py -3.11 examples_3d/hull_bounds.py`
 - `convex_hull_gap_clearance` — ops: `convex_hull_gap`, `distance_segment_segment`, `hausdorff_distance`, `radius_outlier_removal` `py -3.11 examples_3d/convex_hull_gap_clearance.py`
+- `cad_stress_photo` — ops: `cad_compare_photo`, `cad_read_step`, `cad_solve_stress` `py -3.11 examples_3d/cad_stress_photo.py`
 - `gear_metrology` — ops: `box_sdf`, `grid_coords`, `sdf_intersect`, `sdf_union`, `sphere_sdf` `py -3.11 examples_3d/gear_metrology.py`
 - `merge_scans_and_find_dent` — ops: `cloud_features`, `cloud_make`, `cloud_merge`, `cloud_points`, `cloud_select`, `cloud_select_in`, `cloud_select_near`, `cloud_take` `py -3.11 examples_3d/merge_scans_and_find_dent.py`
 - `cylinder_axis_metrology` — ops: `estimate_normals` `py -3.11 examples_3d/cylinder_axis_metrology.py`
@@ -789,6 +802,10 @@ _The titles and descriptions of the worked examples are written in Japanese only
 **representation**
 - `transforms_repr` — ops: `depth_to_points`, `extract_surface_points`, `fuse_to_voxel`, `gaussians_to_voxel`, `integrate`, `mesh_to_voxel`, `register_cross`, `sdf_to_occupancy`, `signed_distance_field`, `to_points`, `tsdf_from_depth`, `voxel_to_mips` `py -3.11 examples_3d/transforms_repr.py`
 
+**robotics**
+- `soft_ball_grip` — ops: `soft_box_mesh`, `soft_equilibrium`, `soft_grip`, `soft_material`, `soft_solid_mesh` `py -3.11 examples_3d/soft_ball_grip.py`
+- `cable_stiffness_camera` — ops: `cable_properties`, `cable_shape`, `cable_stiffness_from_shape` `py -3.11 examples_3d/cable_stiffness_camera.py`
+
 **mesh_process**
 - `mesh_smooth` — ops: `laplacian_smooth`, `taubin_smooth`, `voxel_to_mesh` `py -3.11 examples_3d/mesh_smooth.py`
 - `mesh_decimate` — ops: `boundary_vertices`, `decimate_qem`, `mesh_to_points` `py -3.11 examples_3d/mesh_decimate.py`
@@ -884,9 +901,9 @@ Ops that do not fit the one-image pipeline (two images, point sequences, variabl
 
 ## Operators by family (family → category, all ops)
 
-_3971 ops / 66 families in total. The order and the location of the notes are the same as `docs/ops/INDEX.md` (note = `docs/ops/<family>/<category>/<op>.md`). Ops of the ledger families are called as `fs.ledger.<op>`._
+_4036 ops / 66 families in total. The order and the location of the notes are the same as `docs/ops/INDEX.md` (note = `docs/ops/<family>/<category>/<op>.md`). Ops of the ledger families are called as `fs.ledger.<op>`._
 
-Families: **2d** 964 · **3d** 400 · **fit** 4 · **math** 119 · **optics** 508 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 47 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 765 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 51 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 29 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 11 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 38 · **piv** 29 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
+Families: **2d** 964 · **3d** 411 · **fit** 4 · **math** 119 · **optics** 519 · **lightfield** 17 · **photon** 17 · **specular** 20 · **motionmag** 9 · **quat** 19 · **rangedoppler** 8 · **acoustics** 27 · **interferometry** 9 · **flyvision** 22 · **spc** 56 · **pharma** 2 · **graph** 20 · **text** 3 · **residue** 5 · **vx** 10 · **drive** 786 · **tomography** 44 · **volcolor** 11 · **reprconv** 63 · **fileio** 28 · **display** 1 · **cadmap** 4 · **camview** 17 · **planeconv** 7 · **solidconv** 5 · **posetree** 6 · **annotate** 59 · **gfx2d** 44 · **multivar** 18 · **simcal** 10 · **converge** 6 · **codematch** 6 · **aoi** 8 · **matchreg** 12 · **calib** 29 · **acceptance** 8 · **symbol** 33 · **mv** 47 · **generative** 42 · **imgmetrics** 42 · **oned** 49 · **colortransport** 13 · **imgforensics** 16 · **astrostack** 14 · **videostream** 16 · **profile** 12 · **shapestat** 16 · **measure1d** 17 · **roughness** 9 · **shape2d** 38 · **piv** 32 · **blob** 19 · **dem** 25 · **conngraph** 28 · **emproof** 14 · **videocube** 6 · **live4d** 14 · **printpath** 23 · **geocam** 9 · **llmcore** 10 · **segmentation** 59
 
 ### 2d (964 ops / 49 categories)
 
@@ -1113,7 +1130,7 @@ Pipeline ops that take one image and return one image / region / contour / featu
 - `area_frac` (halcon: `area_center`) `region → feature` GPU: inside a chain only (lbl_area_frac) — A feature that returns the fraction of pixels occupied by a region (area ratio). Unlike HALCON's ``area_center`` (Area and center of regions.), it returns only the area and does not compute the centroid (it corresponds to only part of that function). · examples: `gallery2d_features`, `shape_factors_closed_form`, `threshold_family_agreement`
 - `area_holes` (halcon: `area_holes`) `region → feature` GPU: inside a chain only (lbl_area_holes) — The area ratio occupied by holes inside a region: ``(area after hole-filling - original area) / area after hole-filling``. The closer to 0, the fewer holes; the closer to 1, an extreme shape where most of the area is holes. Equivalent to HALCON's ``area_holes`` (Compute the area of holes of regions.). · examples: `gallery2d_features`
 - `blob_count` (halcon: `count_obj`) `region → feature` GPU: inside a chain only (lbl_blob_count) — Number of connected components in the region (HALCON `count_obj`). · examples: `gallery2d_features`, `mcp_task_score`, `poc_real_coin_metrology`, `quickstart`
-- `circularity` (halcon: `circularity`) `region → feature` GPU: inside a chain only (lbl_circularity) — Circularity ``min(1, area / (pi * max^2))``, where ``max`` is the **largest distance from the centre of gravity to a contour pixel**. It is 1 for a circle and smaller for elongated shapes or ones with large bulges or holes. If several connected components are present, only the largest one is evaluated. **The same formula as** HALCON's ``circularity`` (Shape factor for the circularity (similarity to a circle) of a region.). · examples: `gallery2d_features`, `poc_cell_counting`, `poc_particle_sizing`, `poc_rotation_invariance_audit`, `select_contours_and_lines`, `shape_factors_closed_form`
+- `circularity` (halcon: `circularity`) `region → feature` GPU: inside a chain only (lbl_circularity) — Circularity ``min(1, area / (pi * max^2))``, where ``max`` is the **largest distance from the centre of gravity to a contour pixel**. It is 1 for a circle and smaller for elongated shapes or ones with large bulges or holes. If several connected components are present, only the largest one is evaluated. **The same formula as** HALCON's ``circularity`` (Shape factor for the circularity (similarity to a circle) of a region.). · examples: `gallery2d_features`, `measured_formula_report`, `poc_cell_counting`, `poc_particle_sizing`, `poc_rotation_invariance_audit`, `select_contours_and_lines`, `shape_factors_closed_form`
 - `circularity_xld` (halcon: `circularity_xld`) `contour → feature` GPU: none — For the largest contour, computes ``min(1, F/(pi * max^2))`` from the shoelace area ``F`` and the largest distance ``max`` from the **centre of gravity of the enclosed area** to a contour point (the contour counterpart of ``circularity``). **The same formula as** HALCON's ``circularity_xld`` (Shape factor for the circularity (similarity to a circle) of contours or polygons.). · examples: `gallery2d_features`
 - `compactness` (halcon: `compactness`) `region → feature` GPU: inside a chain only (lbl_compactness) — Compactness ``max(1, perimeter^2 / (4pi * area))``. It is 1 for a circle and grows with elongation, roughness and holes, with **no upper bound**. The same quantity as HALCON's ``compactness`` (Shape factor for the compactness of a region.). · examples: `gallery2d_features`, `shape_factors_closed_form`
 - `compactness_xld` (halcon: `compactness_xld`) `contour → feature` GPU: none — For the largest contour, computes the compactness ``max(1, perimeter^2/(4pi * area))`` (the contour counterpart of ``compactness``). It is 1 for a circle and grows with elongation and roughness, with **no upper bound**. **The same formula as** HALCON's ``compactness_xld`` (Shape factor for the compactness of contours or polygons.). · examples: `gallery2d_features`
@@ -1441,7 +1458,7 @@ Pipeline ops that take one image and return one image / region / contour / featu
 - `bit_and` (halcon: `bit_and`) `image × image → image` GPU: yes (allow-list) — Bitwise AND of 2 images. Corresponds to HALCON's ``bit_and``. ★It first quantizes to 8bit integers, operates, then divides by 255 to go back, so **floating-point gray levels are lost** (0.501 and 0.503 become the same value). ``a``, ``b`` are unused. · examples: `gallery_nary_image_algebra`
 - `bit_or` (halcon: `bit_or`) `image × image → image` GPU: inside a chain only (allow-list) — Bitwise OR of 2 images. Corresponds to HALCON's ``bit_or``. ★Like ``bit_and``, it quantizes to 8bit before operating, so gray levels are lost. ``a``, ``b`` are unused. · examples: `gallery_nary_image_algebra`
 - `convol_image` (halcon: `convol_image`) `image × image → image` GPU: none — Convolves with the 2nd input as the filter mask. Corresponds to HALCON's ``convol_image``. ★Like HALCON, it computes a **correlation** (overlays the mask as written) — scipy's ``convolve`` flips the mask, so with an asymmetric mask the image shifts in the opposite direction. The mask may be smaller than the image (the shapes need not match) and is normalized by dividing by the sum of absolute values + 1e-8 (so that a mask summing to 0 does not blow up the division; the output is therefore smaller by a relative 1e-8); borders use ``reflect``. ``a``, ``b`` are unused. · examples: `gallery_nary_image_algebra`
-- `difference` (halcon: `difference`) `region × region → region` GPU: none — Difference of 2 regions (pixels in the 1st but not in the 2nd). Corresponds to HALCON's ``difference``. **Order matters** (swapping the subtrahend and the minuend gives a different result). ``a``, ``b`` are unused. · examples: `gallery_nary_image_algebra`, `gfx2d_scene`, `poc_granular_heap_repose`, `poc_powder_scoop_pour`, `poc_pxrd_phase_peel`
+- `difference` (halcon: `difference`) `region × region → region` GPU: none — Difference of 2 regions (pixels in the 1st but not in the 2nd). Corresponds to HALCON's ``difference``. **Order matters** (swapping the subtrahend and the minuend gives a different result). ``a``, ``b`` are unused. · examples: `color_inspection_under_changing_light`, `gallery_nary_image_algebra`, `gfx2d_scene`, `poc_granular_heap_repose`, `poc_powder_scoop_pour`, `poc_pxrd_phase_peel`
 - `div_image` (halcon: `div_image`) `image × image → image` GPU: inside a chain only (allow-list) — Divides 2 images pixel by pixel. Corresponds to HALCON's ``div_image``. ``out = clip(I1 / max(I2, 1e-3) * (0.1 + 0.9a), 0, 1)`` — to avoid division by zero the denominator has a floor of ``1e-3`` (there the quotient becomes up to 1000 times larger and saturates). ``b`` is unused. · examples: `gallery_nary_image_algebra`
 - `intersection` (halcon: `intersection`) `region × region → region` GPU: none — Intersection of 2 regions (pixels in both). Corresponds to HALCON's ``intersection``. Inputs are binarized with ``> 0.5``. ``a``, ``b`` are unused. · examples: `gallery_nary_image_algebra`, `poc_battery_electrode_tortuosity`, `poc_connectome_across_decades`, `poc_connectome_across_worms`, `poc_driving_crossing`, `poc_driving_japan_town`, `poc_driving_pass`, `poc_driving_school`, `poc_driving_town`, `poc_real_sem_metal_layer`, `poc_worm_neurites_grow`
 - `max_image` (halcon: `max_image`) `image × image → image` GPU: none — Pixel-wise maximum of 2 images. Corresponds to HALCON's ``max_image``. ``a``, ``b`` are unused. It keeps the brighter one, so it is used for combining multiple exposures or filling holes from missing data. · examples: `gallery_nary_image_algebra`
@@ -1954,7 +1971,7 @@ Pipeline ops that take one image and return one image / region / contour / featu
 - `xg_orientation` (halcon: `orientation_points_xld`) `contour → feature` GPU: none — Principal-axis orientation in degrees, folded to [0,180) and /180 scaled. · examples: `gallery2d_geometry`
 - `xg_regress_contours` `contour → feature` GPU: none — Total-least-squares line residual RMS = sqrt(minor covariance eigenvalue). · examples: `gallery2d_geometry`, `poc_screw_thread_metrology`
 
-### 3d (400 ops / 69 categories)
+### 3d (411 ops / 71 categories)
 
 Ops for point clouds, volumes, meshes and depth (`ops3d.OPS3D`). Call them as functions.
 
@@ -2254,6 +2271,11 @@ Ops for point clouds, volumes, meshes and depth (`ops3d.OPS3D`). Call them as fu
 - `refract` `vector × normals → normals` GPU: none — Snell refraction (vector form). d = the incident ray (toward the surface), n = the outward normal on the incident side, indices eta1 → eta2. · examples: `snell_refraction`
 - `snell_angle` `measurement → measurement` GPU: none — Angle of incidence (deg) → angle of refraction (deg). n1 sinθi = n2 sinθt. Beyond the critical angle it is NaN (total internal reflection). · examples: `snell_refraction`
 
+#### 3d / part_stress (3)
+- `cad_compare_photo` `image2d × image2d × table → table` GPU: none — Move the photograph without load by the calculated displacement, measure it like the real photograph, and say whether the pictures show a difference, with a limit taken from the noise. · examples: `cad_stress_photo`
+- `cad_read_step` `no input → table` GPU: none — Read a part from a STEP file as triangles in mm, with the unit that the file declares and the outer size. · examples: `cad_stress_photo`
+- `cad_solve_stress` `table → table` GPU: none — Calculate stress and displacement of a part from its shape, supports and loads, always with a sign of the mesh coarseness, the reaction forces and the outer size (it does not judge safety). · examples: `cad_stress_photo`
+
 #### 3d / photometric (4)
 - `integrate_normals` `normalmap → image2d` GPU: none — Normal field → height field z by Frankot-Chellappa integration. → z, HxW (a constant offset is free; referenced to zero mean). · examples: `photometric_stereo`
 - `photometric_stereo` (halcon: `photometric_stereo`) `images → normalmap` GPU: yes (allow-list) — Lambertian photometric stereo: recover normals and albedo from N images taken under known light directions. → (normals HxWx3, albedo HxW). · examples: `photometric_stereo`
@@ -2417,6 +2439,16 @@ Ops for point clouds, volumes, meshes and depth (`ops3d.OPS3D`). Call them as fu
 - `describe` `points → descriptor` GPU: none — A global shape descriptor concatenating D2 + A3 + extent. · examples: `denoise_evolution`, `shape_desc_pose`, `shape_retrieval`
 - `extent_signature` `points → descriptor` GPU: none — The ratios of the extent along the PCA principal axes (the eigenvectors of the covariance). · examples: `shape_desc_pose`
 - `shape_distance` `descriptor × descriptor → measurement` GPU: none — The distance between two descriptors. Smaller means a more similar shape. · examples: `moment_invariants`, `shape_desc_pose`, `shape_retrieval`
+
+#### 3d / soft_body (8)
+- `cable_properties` `no input → table` GPU: none — Collect the bending, twisting and stretching stiffness and the weight of a cable, hose or string in a table, from its thickness and material or from measured values. · examples: `cable_stiffness_camera`
+- `cable_shape` `table → table` GPU: none — Find the resting shape of a cable, hose or string held at several places and return bend radius, sag, tension and holding forces. · examples: `cable_stiffness_camera`
+- `cable_stiffness_from_shape` `points → table` GPU: none — Measure the bending stiffness or tension of a cable back from the shape of its line in a camera picture; gives no value when the shape alone does not decide it. · examples: `cable_stiffness_camera`
+- `soft_box_mesh` `no input → table` GPU: none — Make a regular tetrahedral mesh of a box (mesh for soft-body calculations). · examples: `soft_ball_grip`
+- `soft_equilibrium` `table × table → table` GPU: none — Balance a soft body under supports, loads, weight and contact with rigid shapes, and return its shape, stress and forces. · examples: `soft_ball_grip`
+- `soft_grip` `table × table → table` GPU: none — Pinch a soft object with two parallel fingers and return the flattening, the grip force and the least force that does not drop it. · examples: `soft_ball_grip`
+- `soft_material` `no input → table` GPU: none — Put the constants of a soft material into a table with their source (linear, neo-Hookean, Mooney-Rivlin). · examples: `soft_ball_grip`
+- `soft_solid_mesh` `mesh → table` GPU: none — Fill a closed triangle surface with tetrahedra and return quality numbers with it (mesh for soft-body calculations). · examples: `soft_ball_grip`
 
 #### 3d / space_carving (4)
 - `carve` `images → voxel` GPU: none — Discretise ``bounds`` into res^3 voxels and keep those that project inside every silhouette (space carving). · examples: `space_carving`
@@ -2653,7 +2685,7 @@ Math ops that support visual measurement (linear algebra / statistics / interpol
 - `wave_nodal_lines` `matrix → mask` GPU: none — Where a signed field changes sign — the nodal set, as a mask. · examples: `poc_beats_fringes_and_screens`
 - `wave_two_slit` `no input → image2d` GPU: none — Two-slit interference on a screen — built from the physics, not the fringe formula. · examples: `poc_beats_fringes_and_screens`
 
-### optics (508 ops / 56 categories)
+### optics (519 ops / 59 categories)
 
 The layer above the lens and below the pixel. Geometric optics (thin-lens imaging, ABCD ray transfer, depth of field, cos⁴ vignetting) / wave optics (Airy pattern, angular-spectrum propagation, Fraunhofer diffraction, Gaussian beams) / imaging quality (PSF→MTF, diffraction-limited MTF, Zernike wavefront statistics) / polarisation (Jones, Stokes, Mueller) / material property tables (matprop), optical fibres (fiber), sensor characteristics (sensorchar), global light transport and more.
 
@@ -2778,6 +2810,12 @@ The layer above the lens and below the pixel. Geometric optics (thin-lens imagin
 - `talbot_carpet` `no input → table` GPU: none — Talbot carpet: the intensity I(x, z) behind a binary grating (π phase, π/2 phase or absorption) in closed form as a sum over diffraction orders. · examples: `grating_interferometry`, `poc_grating_interferometry`
 - `talbot_grating_design` `no input → table` GPU: none — Grating-interferometer geometry: self-image distances of the first grating (fractional Talbot distances), fringe and analyser-grating periods, source-grating period (closed form). · examples: `grating_interferometry`, `poc_grating_interferometry`
 - `talbot_source_visibility` `no input → table` GPU: none — How much the fringe visibility drops for a given source size and source grating (Lau condition), in closed form as an incoherent sum. · examples: `grating_interferometry`, `poc_grating_interferometry`
+
+#### optics / grown_surface (4)
+- `grow_surface` `any → table` GPU: none — Grow an industrial surface and its defects, with their truth, from a recipe of how it is made -> dict. · examples: `surface_with_defects`
+- `surface_image` `table → rgbimage` GPU: none — Light a grown surface -> (H, W, 3) radiance-like image (not tone-mapped). · examples: `surface_with_defects`
+- `surface_parts` `no input → table` GPU: none — The parts with their default parameters (a copy) -> dict. · examples: `surface_with_defects`
+- `surface_recipes` `no input → table` GPU: none — The named recipes (a copy; each is JSON) -> dict. · examples: `surface_with_defects`
 
 #### optics / hdr (8)
 - `camera_response_debevec` `images → table` GPU: none — Inverse camera response from an exposure series by Debevec & Malik's least squares (``table``). · examples: `poc_hdr_glossy_metal_inspection`
@@ -2928,6 +2966,12 @@ The layer above the lens and below the pixel. Geometric optics (thin-lens imagin
 - `tdi_snr` `no input → table` GPU: none — SNR of a TDI sensor for each stage count N (``table``) — the EMVA 1288 linear model scaled by the number of stages. · examples: `poc_tdi_linescan`
 - `tdi_sync_mtf` `no input → table` GPU: none — MTF of the blur caused by a TDI synchronisation error and by yaw (a skewed web) (closed form, ``table``). · examples: `poc_tdi_linescan`
 
+#### optics / liquid_shape (4)
+- `drop_baseline_detect` `points → table` GPU: none — Line of the surface under a drop, found from the two corners between the drop and its reflection. · examples: `drop_contact_angle`
+- `drop_contact_angles` `points × any → table` GPU: none — Left and right contact angles of a drop, each from its own side of the outline (tangent method). · examples: `drop_contact_angle`
+- `drop_profile` `scalar × scalar → table` GPU: none — Outline of a drop on a flat surface for a given volume and contact angle (Young–Laplace equation with gravity). · examples: `drop_contact_angle`
+- `drop_shape_fit` `points × any × scalar → table` GPU: none — Contact angle and surface tension from points on the outline of a drop (fit of the axisymmetric drop shape). · examples: `drop_contact_angle`
+
 #### optics / lockin (9)
 - `lockin_amplitude` `video → image2d` GPU: none — Amplitude map A of the part of every pixel that follows the reference -> (H, W) image. · examples: `poc_lockin_imaging`
 - `lockin_demodulate` `video → table` GPU: none — Per-pixel quadrature demodulation of an image sequence against a sinusoidal reference -> dict of maps. · examples: `poc_lockin_imaging`
@@ -3049,7 +3093,7 @@ The layer above the lens and below the pixel. Geometric optics (thin-lens imagin
 #### optics / photoelastic (12)
 - `brazilian_disc_stress` `no input → table` GPU: none — Closed-form plane stress σx, σy, τxy of a diametrically compressed disc (Brazilian disc) → dict. · examples: `photoelastic_roundtrip`, `poc_photoelasticity`
 - `cubic_photoelastic_birefringence` `image2d × image2d × image2d → table` GPU: none — Stress birefringence Δn and slow axis of a cubic crystal on a {100} plane (e.g. a Si wafer) → dict. · examples: `photoelastic_roundtrip`
-- `kirsch_plate_stress` `no input → table` GPU: none — Closed-form σx, σy, τxy and polar components for an infinite plate with a hole under uniaxial tension (Kirsch solution) → dict. · examples: `photoelastic_roundtrip`
+- `kirsch_plate_stress` `no input → table` GPU: none — Closed-form σx, σy, τxy and polar components for an infinite plate with a hole under uniaxial tension (Kirsch solution) → dict. · examples: `photoelastic_roundtrip`, `poc_dic_stress`
 - `photoelastic_phase_estimate` `polsweep → table` GPU: none — Closed-form inversion of polarisation images to retardation δ and principal axis θ → dict. · examples: `photoelastic_roundtrip`, `poc_photoelasticity`
 - `photoelastic_polarization_images` `image2d → polsweep` GPU: none — Images of a specimen under circularly polarised light taken by a polarisation camera (0/45/90/135 deg) or a six-intensity polarimeter → (K, H, W). · examples: `photoelastic_roundtrip`, `poc_photoelasticity`
 - `photoelastic_retardation` `image2d → table` GPU: none — Stress-optic law of an isotropic material δ = 2π t C (σ1−σ2)/λ → dict (rad, nm, fringe order and material fringe value). · examples: `photoelastic_roundtrip`, `poc_photoelasticity`
@@ -3143,6 +3187,11 @@ The layer above the lens and below the pixel. Geometric optics (thin-lens imagin
 - `surface_finish` `table → table` GPU: none — Cut a **machining lay** into a part's surface (turning marks, hairline, knurl, matte blast, grinding marks). · examples: `virtual_machine_vision`
 - `trace_rays` `table × points × points → table` GPU: none — Shoot a bundle of rays and return the first intersection (the public op the renderers are built on). · examples: `anim3d_lens_aberrations`, `poc_chromatic_confocal`, `poc_lens_file_roundtrip`, `poc_lens_solves_afocal`, `poc_noncoaxial_optics`, `poc_plenoptic_camera`, `poc_pocket_interreflection`, `poc_telecentric_metrology`, `studio_raytrace_scene`
 - `vision_layout` `table × table × table → table` GPU: none — Bundle sensor, lens, light and scene, and return the **derived quantities in closed form**. · examples: `poc_nir_silicon_transmission`, `poc_optics_drawings`, `vision_layout_from_catalog`
+
+#### optics / schlieren (3)
+- `bos_density_from_temperature` `image2d → image2d` GPU: none — Density of air from its temperature (ideal gas). · examples: `air_density_and_vessels`, `poc_thermal_drift_metrology`
+- `bos_measure` `image2d × image2d × scalar × scalar × scalar × scalar → table` GPU: none — Density change of the air in between, from the plain and the distorted picture of a background (BOS measurement). · examples: `air_density_and_vessels`
+- `bos_synth` `image2d × image2d × scalar × scalar × scalar × scalar → table` GPU: none — Picture of a background seen through air of uneven density, with the apparent shift of the background (synthetic BOS). · examples: `air_density_and_vessels`
 
 #### optics / sensorchar (19)
 - `emva_bspline_regression` `signal × signal → table` GPU: yes (allow-list) — Least-squares cubic B-spline fit and its slope (General section 6.6, Eqs. 44-49). · examples: `poc_emva1288_in_camera_processing`
@@ -3557,7 +3606,7 @@ The layer above the lens and below the pixel. Geometric optics (thin-lens imagin
 #### flyvision / tuning (1)
 - `fly_dsi` `signal → table` GPU: none — Direction-selectivity index and preferred direction from tuning responses. · examples: `poc_fly_vision`
 
-### spc (47 ops / 11 categories)
+### spc (56 ops / 14 categories)
 
 #### spc / anomaly_eval (7)
 - `anomaly_image_auroc` `signal × signal → table` GPU: none — Image-level AUROC from one anomaly score per image and a good/defective label per image (``table``). · examples: `anomaly_eval_metrics`, `poc_ai_built_inspection_scored`, `poc_good_sample_variation_model`, `poc_patch_anomaly`
@@ -3584,6 +3633,21 @@ The layer above the lens and below the pixel. Geometric optics (thin-lens imagin
 
 #### spc / chart (1)
 - `spc_xbar_r` `matrix → table` GPU: none — Shewhart Xbar-R control chart from subgroup measurements. · examples: `poc_spc`
+
+#### spc / drift (3)
+- `drift_audit_check` `any → table` GPU: none — Check the log of ``drift_monitor`` for lines that were changed, left out, added or swapped. · examples: `poc_thermal_drift_metrology`
+- `drift_baseline` `table × scalar → table` GPU: none — Learn a period of an inspection that was accepted as good, as the baseline for ``drift_monitor``. · examples: `poc_thermal_drift_metrology`
+- `drift_monitor` `table × table → table` GPU: none — Watch a running inspection with a fixed threshold against its baseline: whether it drifts, since when and in which quantity. · examples: `poc_thermal_drift_metrology`
+
+#### spc / learn (2)
+- `object_judge` `table × table → table` GPU: none — Judge the parts of a table with what :func:`object_learn` has learned: good, bad, or unknown. · examples: `learn_good_bad`
+- `object_learn` `table → table` GPU: none — Learn from good and bad samples to judge parts by their features, with the errors to expect on new parts. · examples: `learn_good_bad`
+
+#### spc / line_defect (4)
+- `line_defects` `image2d → table` GPU: none — Find line defects such as scratches and cracks and measure each one: ends, length, width, contrast and direction, with error bands.
+- `line_reference` `video → table` GPU: none — Learn from good images what the surface looks like, as the ``reference`` of ``line_defects``.
+- `scratch_reference` `video → table` GPU: none — Learn from good images what the background looks like, as the ``reference`` of ``scratch_regions``.
+- `scratch_regions` `image2d → table` GPU: none — Find thin dark or light lines (scratches, cracks, fibres) as regions, with the threshold set by the number of false regions accepted per image.
 
 #### spc / msa (4)
 - `msa_anova_table` `table → table` GPU: none — Analysis-of-variance table for a crossed two-factor design (part x operator x replicate) (``table``). · examples: `poc_measurement_system_analysis`
@@ -3722,7 +3786,7 @@ The layer above the lens and below the pixel. Geometric optics (thin-lens imagin
 #### vx / suppress (1)
 - `vx_nonmax_suppression` `image2d → image2d` GPU: none — Non-maximum suppression (Section 3.39). A pixel (x, y) survives only if, within the window, it is **≥ its preceding neighbors (the row above and the left in the same row) and > its following neighbors** (REQ-0337). This asymmetry is why exactly 1 pixel survives on a flat peak. Nonzero pixels of *mask* are not compared and are kept as is (nor are they used in comparisons for other pixels, REQ-0336). Suppressed pixels become 0 for U8 and INT16_MIN for S16 (REQ-0335). Neighbors that fall outside the window are not compared. · examples: `gallery_openvx_spec_values`
 
-### drive (765 ops / 58 categories)
+### drive (786 ops / 61 categories)
 
 The name says driving, but the content is a **ledger of physics-simulation and robot PoCs**: besides driving (courses, traffic, decisions, CARLA / CommonRoad), categories such as touch (tac*), peg-in-hole (peg*), polishing (polish), grinding (grind), cutting (cutting), granular media (granular / scoop), powder X-ray diffraction (pxrd) and ball games (ball / puck) live side by side. Look things up by category name.
 
@@ -3741,20 +3805,32 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `vda5050_order` `table → table` GPU: none — Turns the plan of 1 vehicle (sequence of cells) into a VDA 5050 order (dict). Waits are removed, and the cell centers become nodes. · examples: `poc_agv_fleet`
 - `warehouse_grid` `no input → any` GPU: none — Warehouse grid made of shelf rows and aisles (True = drivable). · examples: `poc_agv_fleet`
 
-#### drive / armkin (15)
-- `arm_clearance` `table × matrix → table` GPU: none — Smallest gap between a robot arm, taken as thick rods, and a sheet, the floor and itself; negative = goes through. · examples: `arm_writes_text`
-- `arm_fk` `table × signal → table` GPU: none — Forward kinematics of a robot arm: position and orientation of every joint and of the tool tip. · examples: `arm_writes_text`
+#### drive / armkin (27)
+- `arm_attach` `table × any × any × matrix → table` GPU: none — The arm holding a part: a box, a cloud of points or a surface that moves with the tip and is compared like the arm itself. · examples: `arm_to_moveit`
+- `arm_clearance` `table × matrix → table` GPU: none — Smallest gap between a robot arm, taken as thick rods, and a sheet, the floor and itself; negative = goes through. · examples: `arm_carries_bar`, `arm_to_moveit`, `arm_writes_text`
+- `arm_fk` `table × signal → table` GPU: none — Forward kinematics of a robot arm: position and orientation of every joint and of the tool tip. · examples: `arm_carries_bar`, `arm_picks_box`, `arm_to_moveit`, `arm_writes_text`
+- `arm_free_path` `table × signal × signal → table` GPU: none — Joint values from where the arm stands to a goal, without touching the things around: looked for, and proved if found. · examples: `arm_carries_bar`, `arm_picks_box`
 - `arm_from_dh` `matrix → table` GPU: none — Robot arm from a table of Denavit-Hartenberg parameters, one row ``(theta_offset, d, a, alpha)`` per joint.
-- `arm_from_urdf` `any → table` GPU: none — Robot arm from a URDF: the joints in a row between two links (``revolute``, ``continuous``, ``prismatic``, ``fixed``).
-- `arm_ik` `table × matrix → table` GPU: none — Inverse kinematics in closed form: all joint angles (up to 8 sets) that bring the tool tip to a pose.
+- `arm_from_urdf` `any → table` GPU: none — Robot arm from a URDF: the joints in a row between two links (``revolute``, ``continuous``, ``prismatic``, ``fixed``). · examples: `arm_to_moveit`
+- `arm_grasp` `table × any × any × signal → table` GPU: none — The moment of gripping: a thing in the cell stops being one and becomes a part of the arm, just where it is. · examples: `arm_carries_bar`, `arm_to_moveit`
+- `arm_gripper_clearance` `table × signal × any → table` GPU: none — Smallest gap of a gripper that opens or closes while the arm stands still, with a value it cannot fall below on the way. · examples: `arm_picks_box`
+- `arm_ik` `table × matrix → table` GPU: none — Inverse kinematics in closed form: all joint angles (up to 8 sets) that bring the tool tip to a pose. · examples: `arm_carries_bar`, `arm_picks_box`
 - `arm_ik_numeric` `table × matrix → table` GPU: none — Inverse kinematics by search, for any robot arm in a row (7 joints, sliding joints): one set of joint values, or none.
 - `arm_ik_pen` `table × points × vector → table` GPU: none — Inverse kinematics for a pen: the tip at each point, the pen along ``direction``, turned about itself as it likes.
 - `arm_jacobian` `table × signal → matrix` GPU: none — Jacobian of the tool tip, 6 x n: joint speeds to the speed of the tip (rows 0-2, m/s) and its turning (3-5, rad/s).
 - `arm_manipulability` `table × signal → table` GPU: none — How close a robot arm is to a singular position, where some direction of motion is lost.
+- `arm_motion_clearance` `table × matrix → table` GPU: none — Smallest gap of an arm along a whole motion, with a value it cannot fall below anywhere, also between the rows. · examples: `arm_carries_bar`, `arm_picks_box`
 - `arm_path` `table × points × vector → table` GPU: none — Joint angles over time for a pen along a path: the branch of the inverse is chosen for the whole path at once. · examples: `arm_writes_text`
 - `arm_path_error` `table × matrix × points → table` GPU: none — How far the drawn line is from the wanted one, in mm: joint angles put back through the forward kinematics. · examples: `arm_writes_text`
-- `arm_preset` `no input → table` GPU: none — Robot arm of a real type from the published figures of its maker: ``"ur5e"`` (Universal Robots, 6 joints). · examples: `arm_writes_text`
-- `arm_with_tool` `table × scalar → table` GPU: none — The same arm with a pen or another straight tool: the tip moves to ``offset_m + length_m * direction``. · examples: `arm_writes_text`
+- `arm_preset` `no input → table` GPU: none — Robot arm of a real type from the published figures of its maker: ``"ur5e"`` (Universal Robots, 6 joints). · examples: `arm_carries_bar`, `arm_picks_box`, `arm_to_moveit`, `arm_writes_text`
+- `arm_reach` `table × matrix → table` GPU: none — Which of many poses can the arm take up, how well, and why not the others: one table, a condition, the best first. · examples: `arm_picks_box`
+- `arm_release` `table × any × any × signal → table` GPU: none — The moment of letting go: what the arm holds becomes a thing in the cell again, where the arm has brought it. · examples: `arm_carries_bar`
+- `arm_scene_read` `table → table` GPU: none — What a ``PlanningScene`` message says (a dict, for example from ``json.load``), as ``things`` for ``arm_clearance`` and held parts. · examples: `arm_to_moveit`
+- `arm_scene_write` `table → table` GPU: none — The things around the arm and what it holds, in the fields of MoveIt's ``PlanningScene`` message (a dict of plain numbers). · examples: `arm_to_moveit`
+- `arm_srdf_read` `any → table` GPU: none — What an SRDF says about a robot: groups, named positions, end effectors and the pairs of links that are not compared. · examples: `arm_to_moveit`
+- `arm_urdf_write` `table → table` GPU: none — The arm as the text of a URDF, with an SRDF that names the group and the pairs of links not to be compared. · examples: `arm_to_moveit`
+- `arm_with_rods` `table × any → table` GPU: none — The arm with a gripper or a carried part, as thick rods that move with the tip; for the gaps, not for the kinematics. · examples: `arm_carries_bar`, `arm_picks_box`, `arm_to_moveit`
+- `arm_with_tool` `table × scalar → table` GPU: none — The same arm with a pen or another straight tool: the tip moves to ``offset_m + length_m * direction``. · examples: `arm_carries_bar`, `arm_picks_box`, `arm_to_moveit`, `arm_writes_text`
 - `arm_writing_path` `any × matrix → table` GPU: none — Path of a pen tip in space for strokes on a sheet of paper, with the pen lifted between the strokes. · examples: `arm_writes_text`
 - `text_strokes` `any × scalar → table` GPU: none — A line of text as strokes for a pen: polylines in metres, x to the right, y up from the base line. · examples: `arm_writes_text`
 
@@ -4152,6 +4228,12 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `ray_box_ranges` `points × points → signal` GPU: none — Distance travelled by rays from the origin ``origin`` in directions ``dirs (...,3)`` until they enter an axis-aligned box (slab method). · examples: `gallery_drive_city_terrain`
 - `ray_plane_range` `points × points → signal` GPU: none — Distance travelled by rays from the origin ``origin`` in directions ``dirs (...,3)`` until they hit the plane ``ax+by+cz+d=0``. · examples: `poc_table_tennis_bounce`
 
+#### drive / liquid_vessel (4)
+- `pour_from_tilt` `signal × scalar × scalar × scalar × scalar × scalar → table` GPU: none — Flow over the lip of a rectangular box as it is tilted to pour (weir formula). · examples: `air_density_and_vessels`
+- `slosh_modes` `scalar → table` GPU: none — Natural sloshing periods of the liquid in a rectangular tank or an upright cylinder (linear theory). · examples: `air_density_and_vessels`
+- `slosh_period_fit` `signal × scalar → table` GPU: none — Period, damping and amplitude of a sloshing surface from its height sampled in time. · examples: `air_density_and_vessels`
+- `tank_drain` `signal × scalar × scalar × any → table` GPU: none — Level and outflow over time of a vessel draining through a hole in its bottom (Torricelli). · examples: `air_density_and_vessels`
+
 #### drive / locomotion (12)
 - `capture_margin` `vector × vector × scalar × points → measurement` GPU: none — Signed distance of the LIPM capture point to the support set (0-step capturability). · examples: `walking_ops_tour`
 - `com_from_silhouette` `mask → keypoints` GPU: none — Centre of mass (centroid) of a binary silhouette, as ``(row, col)`` in image coordinates. A cheap proxy for the body COM projection when a full mass model is unavailable (evis/hillco posture). Returns ``(nan, nan)`` for an empty mask. · examples: `consumer_hillco`, `walking_ops_tour`
@@ -4421,6 +4503,15 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `tilt_wedge_retained` `scalar × scalar × scalar × scalar → table` GPU: none — Amount retained when powder heaped flat to depth ``h0`` in a container with no wall at the mouth (floor length ``L``, back wall perpendicular to the floor and tall enough) is tilted by θ with the mouth lowered (2-D cross-section, quasi-static, **own derivation**). · examples: `poc_powder_scoop_pour`
 - `tilted_surface_read` `image2d × scalar × scalar × scalar × scalar → table` GPU: none — Reads, from a side-view image (coverage) of the tilted container, the cross-sectional area of the powder remaining in it and the height of the flat surface at the back. · examples: `poc_powder_scoop_pour`
 - `two_view_volume` `image2d × image2d × scalar → table` GPU: none — Volume from side images in 2 orthogonal directions — sum of ellipses whose axes are the 2 chords ``W_a`` and ``W_b`` of each row, ``V = Σ f π (W_a/2)(W_b/2) pitch³``. · examples: `poc_powder_scoop_pour`
+
+#### drive / shallow_water (2)
+- `shallow_water_2d` `image2d × scalar × scalar → table` GPU: none — Run the shallow-water equations on a 2-D grid for ``duration_s`` -> dict. · examples: `tank_spill_bund`
+- `thacker_bowl` `any × scalar × scalar × scalar × scalar × scalar → table` GPU: none — Thacker's planar surface in a paraboloid bowl (closed form with a moving shoreline) -> dict.
+
+#### drive / smoke_transport (3)
+- `gaussian_puff` `any × scalar × any × scalar → any` GPU: none — A Gaussian puff on a grid of cells (the closed form of a point release after spreading) -> array.
+- `scalar_transport_2d` `image2d × any × scalar × scalar × scalar → table` GPU: none — Advect and diffuse a concentration on a 2-D grid for ``duration_s`` -> dict. · examples: `gas_leak_ventilation`
+- `scalar_transport_3d` `voxel × any × scalar × scalar × scalar → table` GPU: none — Advect and diffuse a concentration on a 3-D grid for ``duration_s`` -> dict.
 
 #### drive / swarmflow (12)
 - `obstacle_fit_doublet` `table → table` GPU: none — Fits the potential flow around a cylinder u − i v = U (1 − R²/(z − z_c)²) to the velocity field (implementation 2, 2-D nonlinear least squares). · examples: `poc_swarm_obstacle_from_flow`
@@ -4925,12 +5016,22 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `frame_lookup` `table → table` GPU: none — Gives the pose of frame `of` seen from frame `seen_from` by following the tree, with the total error and the pose that adds most to it. · examples: `robot_frames_error`
 - `frame_tree` `table → table` GPU: none — Joins poses into a tree of coordinate frames that can be followed by name. · examples: `robot_frames_error`
 
-### annotate (51 ops / 8 categories)
+### annotate (59 ops / 9 categories)
 
 #### annotate / compose (3)
 - `compare_frame` `image2d × image2d → image2d` GPU: yes (allow-list) — Put two images side by side, with a **divider** and **labels** at the boundary. · examples: `annotate_gallery`
 - `panel_grid` `image2d → image2d` GPU: inside a chain only (allow-list) — Lay panels out on a grid, with a label strip under each frame (montage / contact sheet). · examples: `annotate_gallery`, `annotate_paper_tour`
 - `zoom_inset` `image2d → image2d` GPU: yes (allow-list) — A magnified inset — adds a **frame** and a **leader line** to the original figure. · examples: `annotate_gallery`, `poc_diabolo_model_and_vision`, `poc_food_cutting_measure`
+
+#### annotate / formula (8)
+- `annotate_formula` `image2d × text → image2d` GPU: none — Put a formula on a picture. The arguments are in the order of :func:`annotate.annotate_table` (LaTeX in place of the text). · examples: `measured_formula_report`
+- `annotate_formula_layout` `text → table` GPU: none — Return the place where :func:`annotate_formula` draws, without drawing. · examples: `measured_formula_report`
+- `formula_image` `text → rgba` GPU: none — Turn a formula (LaTeX text) into a picture with a transparent ground (rgba). Neither TeX nor a font has to be installed.
+- `formula_mathml` `text → text` GPU: none — Turn a formula into a ``<math>`` element (MathML) for HTML. ``display=False`` is the form for inside a sentence.
+- `formula_svg` `text → text` GPU: none — Turn a formula into an SVG string. All letters are outlines (path), so the viewer needs no font and it stays smooth when enlarged.
+- `formula_values` `text × table → table` GPU: none — Put measured values into a formula and make three steps: the formula, the formula with its values, and the answer. · examples: `measured_formula_report`
+- `op_formula` `text → table` GPU: none — Return the formula of an op as LaTeX, with a table of which argument each symbol is and the packages it needs.
+- `result_latex` `table → table` GPU: none — Turn the result of another op into LaTeX: fitted lines, circles, planes and polynomials as formulas, matrices and poses as matrices, features as a table (tabular). · examples: `measured_formula_report`
 
 #### annotate / furniture (3)
 - `color_bar` `image2d × lut → image2d` GPU: yes (allow-list) — The legend of a LUT (a colour bar), labelled with its minimum, maximum and unit. · examples: `annotate_gallery`, `poc_cad_scan_deviation`, `poc_ct_void_morphology`, `poc_dem_terrain`, `poc_interferometry_step`, `poc_lidar_terrain_change`, `poc_lightfield_depth`, `poc_multibeam_bathymetry`, `poc_pv_thermal_survey`, `poc_sem_tem_same_particle`, `poc_simcal_thin_film`, `poc_stockpile_volume`, `poc_thermography_ndt`
@@ -4950,7 +5051,7 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `annotate_colorbar` `image2d × image2d → image2d` GPU: yes (allow-list) — Returns an image (image2d): a scalar field colour-mapped through a LUT and overlaid, with a colour bar. · examples: `paper_figure`, `poc_thin_film_reflectometry`
 - `annotate_dimension` `image2d → image2d` GPU: yes (allow-list) — Returns an image (image2d): a dimension line (arrowheads at both ends, extension lines, value and unit). · examples: `paper_figure`
 - `annotate_dimension_layout` `no input → table` GPU: none — Returns a table (dict): the geometry of a dimension line (line, extension lines, text position) in closed form. · examples: `paper_figure`
-- `annotate_figure_grid` `images → image2d` GPU: yes (allow-list) — Returns an image (image2d): images plus captions laid out as one figure (constant margins, panel letters). · examples: `paper_figure`, `poc_compendial_particle_microscopy`, `poc_flybrain_pointcloud`, `poc_itof_multifreq`, `poc_pixel_shift`
+- `annotate_figure_grid` `images → image2d` GPU: yes (allow-list) — Returns an image (image2d): images plus captions laid out as one figure (constant margins, panel letters). · examples: `paper_figure`, `poc_compendial_particle_microscopy`, `poc_dic_stress`, `poc_flybrain_pointcloud`, `poc_itof_multifreq`, `poc_pixel_shift`
 - `annotate_figure_grid_layout` `no input → table` GPU: none — Returns a table (dict): the typesetting of a multi-panel figure (cell, panel and caption-band rectangles) in closed form. · examples: `paper_figure`
 - `annotate_inset` `image2d → image2d` GPU: none — Returns an image (image2d): a magnified inset in a corner, with lines joining the matching corners. · examples: `paper_figure`, `poc_real_defect_floor`
 - `annotate_inset_layout` `no input → table` GPU: none — Returns a table (dict): where the magnified inset goes and at what factor, in closed form. · examples: `paper_figure`
@@ -4991,8 +5092,8 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `rounded_rect` `image2d → image2d` GPU: yes (allow-list) — A rounded rectangle (filled with ``fill=True``). For backing plates and enclosing boxes. · examples: `annotate_gallery`, `poc_machine_condition_fusion`
 
 #### annotate / text (2)
-- `measure_text` `text → table` GPU: none — Measure text **before** drawing it. If it does not fit, wrap or shrink it; if that fails, raise. · examples: `annotate_gallery`, `annotate_paper_tour`, `poc_diabolo_model_and_vision`, `poc_interferometry_step`, `poc_nir_silicon_transmission`, `poc_polarization_specular`, `poc_shape_from_polarization`
-- `text_box` `image2d × text → image2d` GPU: inside a chain only (allow-list) — Text on a backing plate (a translucent panel). **Overflow raises instead of being silently clipped.** · examples: `anim3d_lens_aberrations`, `annotate_gallery`, `annotate_paper_tour`, `drawlist_deferred`, `poc_active_contours`, `poc_agv_fleet`, `poc_air_hockey_intercept`, `poc_ball_bounce`, `poc_beam_modal_video`, `poc_cad_scan_deviation`, `poc_camera_calibration`, `poc_camera_shake_deblur`, `poc_chromatic_confocal`, `poc_code_matching_breakdown`, `poc_connectome_across_worms`, `poc_crack_width_timeseries`, `poc_ct_void_morphology`, `poc_dehazing`, `poc_dem_terrain`, `poc_dense_bubble_count`, `poc_diabolo_model_and_vision`, `poc_dic_strain`, `poc_driving_crossing`, `poc_driving_decisions`, `poc_driving_endless_map`, `poc_driving_lateral`, `poc_driving_longitudinal`, `poc_driving_pass`, `poc_driving_school`, `poc_driving_traffic`, `poc_driving_weather`, `poc_emva1288_sensor`, `poc_eye_to_brain`, `poc_flybrain_pointcloud`, `poc_focus_stacking`, `poc_food_cutting_measure`, `poc_granular_heap_repose`, `poc_graph_hierarchy_segmentation`, `poc_hyperspectral_foreign_matter`, `poc_illumination_cone_vs_na`, `poc_interferometry_step`, `poc_kendama`, `poc_leak_localization`, `poc_lens_merit_operands`, `poc_lens_solves_afocal`, `poc_lidar_terrain_change`, `poc_livestock_body_volume`, `poc_machine_condition_fusion`, `poc_malecns_activity_wave`, `poc_material_optical_library`, `poc_measurement_system_analysis`, `poc_mesh_quality_repair`, `poc_moire_alignment`, `poc_motion_magnification`, `poc_multibeam_bathymetry`, `poc_nir_silicon_transmission`, `poc_noncoaxial_optics`, `poc_panorama_drift`, `poc_particle_tracking`, `poc_peg_failure_recovery`, `poc_peg_insertion_tactile`, `poc_phase_measuring_deflectometry`, `poc_photoelasticity`, `poc_pixel_shift`, `poc_polarization_specular`, `poc_powder_scoop_pour`, `poc_print_warpage_risk`, `poc_pxrd_phase_peel`, `poc_real_sem_metal_layer`, `poc_real_tless_6dof`, `poc_registration_basin`, `poc_river_surface_velocity`, `poc_rotation_invariance_audit`, `poc_rover_slip_risk_path`, `poc_segmentation_gauntlet`, `poc_sem_tem_same_particle`, `poc_simcal_pixel_shift`, `poc_simcal_telecentric`, `poc_simcal_thin_film`, `poc_spectrometer_illumination`, `poc_stockpile_volume`, `poc_strain_history`, `poc_structure_4d_deterioration`, `poc_superresolution_limits`, `poc_swarm_obstacle_from_flow`, `poc_table_tennis_bounce`, `poc_table_tennis_rally_loop`, `poc_table_tennis_spin`, `poc_tacscalib_sphere_lut`, `poc_telecentric_metrology`, `poc_tem_ctf_thon_rings`, `poc_template_tracking`, `poc_thin_film_reflectometry`, `poc_threshold_transfer_after_normalization`, `poc_timelapse_growth`, `poc_traffic_counting`, `poc_ttc_rss`, `poc_vial_particle_pod`, `poc_video_physics_consistency`, `poc_world_terrain`, `poc_wound_area_tracking`, `poc_xyt_event_surface`, `poc_zebra_stripes_fly_eye`
+- `measure_text` `text → table` GPU: none — Measure text **before** drawing it. If it does not fit, wrap or shrink it; if that fails, raise. · examples: `annotate_gallery`, `annotate_paper_tour`, `poc_diabolo_model_and_vision`, `poc_dic_stress`, `poc_interferometry_step`, `poc_nir_silicon_transmission`, `poc_polarization_specular`, `poc_shape_from_polarization`
+- `text_box` `image2d × text → image2d` GPU: inside a chain only (allow-list) — Text on a backing plate (a translucent panel). **Overflow raises instead of being silently clipped.** · examples: `anim3d_lens_aberrations`, `annotate_gallery`, `annotate_paper_tour`, `drawlist_deferred`, `poc_active_contours`, `poc_agv_fleet`, `poc_air_hockey_intercept`, `poc_ball_bounce`, `poc_beam_modal_video`, `poc_cad_scan_deviation`, `poc_camera_calibration`, `poc_camera_shake_deblur`, `poc_chromatic_confocal`, `poc_code_matching_breakdown`, `poc_connectome_across_worms`, `poc_crack_width_timeseries`, `poc_ct_void_morphology`, `poc_dehazing`, `poc_dem_terrain`, `poc_dense_bubble_count`, `poc_diabolo_model_and_vision`, `poc_dic_strain`, `poc_dic_stress`, `poc_driving_crossing`, `poc_driving_decisions`, `poc_driving_endless_map`, `poc_driving_lateral`, `poc_driving_longitudinal`, `poc_driving_pass`, `poc_driving_school`, `poc_driving_traffic`, `poc_driving_weather`, `poc_emva1288_sensor`, `poc_eye_to_brain`, `poc_flybrain_pointcloud`, `poc_focus_stacking`, `poc_food_cutting_measure`, `poc_granular_heap_repose`, `poc_graph_hierarchy_segmentation`, `poc_hyperspectral_foreign_matter`, `poc_illumination_cone_vs_na`, `poc_interferometry_step`, `poc_kendama`, `poc_leak_localization`, `poc_lens_merit_operands`, `poc_lens_solves_afocal`, `poc_lidar_terrain_change`, `poc_livestock_body_volume`, `poc_machine_condition_fusion`, `poc_malecns_activity_wave`, `poc_material_optical_library`, `poc_measurement_system_analysis`, `poc_mesh_quality_repair`, `poc_moire_alignment`, `poc_motion_magnification`, `poc_multibeam_bathymetry`, `poc_nir_silicon_transmission`, `poc_noncoaxial_optics`, `poc_panorama_drift`, `poc_particle_tracking`, `poc_peg_failure_recovery`, `poc_peg_insertion_tactile`, `poc_phase_measuring_deflectometry`, `poc_photoelasticity`, `poc_pixel_shift`, `poc_polarization_specular`, `poc_powder_scoop_pour`, `poc_print_warpage_risk`, `poc_pxrd_phase_peel`, `poc_real_sem_metal_layer`, `poc_real_tless_6dof`, `poc_registration_basin`, `poc_river_surface_velocity`, `poc_rotation_invariance_audit`, `poc_rover_slip_risk_path`, `poc_segmentation_gauntlet`, `poc_sem_tem_same_particle`, `poc_simcal_pixel_shift`, `poc_simcal_telecentric`, `poc_simcal_thin_film`, `poc_spectrometer_illumination`, `poc_stockpile_volume`, `poc_strain_history`, `poc_structure_4d_deterioration`, `poc_superresolution_limits`, `poc_swarm_obstacle_from_flow`, `poc_table_tennis_bounce`, `poc_table_tennis_rally_loop`, `poc_table_tennis_spin`, `poc_tacscalib_sphere_lut`, `poc_telecentric_metrology`, `poc_tem_ctf_thon_rings`, `poc_template_tracking`, `poc_thin_film_reflectometry`, `poc_threshold_transfer_after_normalization`, `poc_timelapse_growth`, `poc_traffic_counting`, `poc_ttc_rss`, `poc_vial_particle_pod`, `poc_video_physics_consistency`, `poc_world_terrain`, `poc_wound_area_tracking`, `poc_xyt_event_surface`, `poc_zebra_stripes_fly_eye`
 
 ### gfx2d (44 ops / 9 categories)
 
@@ -5000,7 +5101,7 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `viewport` `rgb → rgb` GPU: none — Crop the rectangle at ``(x, y, width, height)`` and resample it by ``scale``. · examples: `gfx2d_scene`, `omni360_roundtrip`
 
 #### gfx2d / colorspace (2)
-- `linear_to_srgb` `rgb → rgb` GPU: yes (allow-list) — Linear light back to sRGB encoding. Exact inverse of :func:`srgb_to_linear`. · examples: `gfx2d_scene`, `poc_leaf_disease_area`, `poc_pigment_unmixing`, `poc_white_balance`
+- `linear_to_srgb` `rgb → rgb` GPU: yes (allow-list) — Linear light back to sRGB encoding. Exact inverse of :func:`srgb_to_linear`. · examples: `color_inspection_under_changing_light`, `gfx2d_scene`, `poc_leaf_disease_area`, `poc_pigment_unmixing`, `poc_white_balance`
 - `srgb_to_linear` `rgb → rgb` GPU: yes (allow-list) — sRGB-encoded values to linear light (IEC 61966-2-1). · examples: `gfx2d_scene`, `poc_leaf_disease_area`, `poc_mixed_case_depalletizing`
 
 #### gfx2d / composite (6)
@@ -5012,9 +5113,9 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `unpremultiply` `rgba_premul → rgba` GPU: none — **Premultiplied** ``rgba`` back to straight alpha: ``(C/A, A)``. · examples: `gfx2d_scene`
 
 #### gfx2d / isp (12)
-- `awb_gains` `rgb → vector` GPU: inside a chain only (allow-list) — Estimate white-balance gains ``(g_R, g_G, g_B)`` with ``g_G = 1``. · examples: `raw_to_display_isp`
+- `awb_gains` `rgb → vector` GPU: inside a chain only (allow-list) — Estimate white-balance gains ``(g_R, g_G, g_B)`` with ``g_G = 1`` (white balance, colour / color constancy without a reference). · examples: `raw_to_display_isp`
 - `brightness_contrast` `rgb → rgb` GPU: inside a chain only (allow-list) — ``out = (rgb - 0.5) * contrast + 0.5 + brightness``, clipped to ``[0, 1]``. · examples: `raw_to_display_isp`
-- `color_correction_matrix` `rgb × matrix → rgb` GPU: none — Apply a 3x3 colour-correction matrix: ``out = rgb @ ccm.T`` per pixel, clipped to ``[0, 1]``. · examples: `raw_to_display_isp`
+- `color_correction_matrix` `rgb × matrix → rgb` GPU: none — Apply a 3x3 colour-correction matrix: ``out = rgb @ ccm.T`` per pixel, clipped to ``[0, 1]`` (colour / color correction; for white balance, a diagonal matrix, see :mod:`colorconstancy`). · examples: `raw_to_display_isp`
 - `hue_saturation` `rgb → rgb` GPU: yes (allow-list) — Rotate the hue by *hue_deg* and scale the saturation by *saturation*, in BT.601 YCbCr: luma is kept, the chroma vector ``(Cb, Cr)`` is rotated and scaled. Output clipped to ``[0, 1]``. · examples: `raw_to_display_isp`
 - `lens_shading_correct` `image2d × image2d → image2d` GPU: none — Multiply a frame by a lens-shading gain map and clip to ``[0, 1]``. *raw* and *gain* must have the same shape; the gain must be finite and > 0. · examples: `poc_tdi_linescan`, `raw_to_display_isp`
 - `lens_shading_gain` `image2d → image2d` GPU: inside a chain only (allow-list) — The gain map that flattens a **flat-field** frame: ``gain = mean / flat`` per colour channel (or for the whole frame when *pattern* is ``None``). · examples: `poc_tdi_linescan`, `raw_to_display_isp`
@@ -5416,13 +5517,13 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 ### imgmetrics (42 ops / 8 categories)
 
 #### imgmetrics / colordiff (3)
-- `delta_e_2000` `lab × lab → image2d` GPU: none — CIEDE2000 colour difference (CIE 142-2001). · examples: `image_quality_metrics`
+- `delta_e_2000` `lab × lab → image2d` GPU: none — CIEDE2000 colour difference (CIE 142-2001). · examples: `color_inspection_under_changing_light`, `image_quality_metrics`
 - `delta_e_76` `lab × lab → image2d` GPU: none — CIE76 colour difference — the Euclidean distance in Lab space. · examples: `image_quality_metrics`
 - `delta_e_map` `rgbimage × rgbimage → image2d` GPU: none — Per-pixel colour-difference map between two **sRGB images**. · examples: `color_transport`, `image_quality_metrics`, `poc_colormap_readability`, `poc_pigment_unmixing`, `poc_white_balance`
 
 #### imgmetrics / colorspace (4)
 - `lab_to_rgb` `lab → rgbimage` GPU: yes (allow-list) — CIE L\*a\*b\* → sRGB ``[0, 1]``. **Out-of-gamut colours are clipped**, so a round trip through ``rgb_to_lab`` only matches inside the gamut (pinned by a test). · examples: `image_quality_metrics`
-- `rgb_to_lab` `rgbimage → lab` GPU: none — sRGB → CIE L\*a\*b\* (D65). The step before measuring ΔE. · examples: `image_quality_metrics`, `poc_colormap_readability`, `poc_leaf_disease_area`, `poc_metal_grain_size`, `poc_solder_fillet_aoi`
+- `rgb_to_lab` `rgbimage → lab` GPU: none — sRGB → CIE L\*a\*b\* (D65). The step before measuring ΔE. · examples: `color_inspection_under_changing_light`, `image_quality_metrics`, `poc_colormap_readability`, `poc_leaf_disease_area`, `poc_metal_grain_size`, `poc_solder_fillet_aoi`
 - `rgb_to_xyz` `rgbimage → rgb` GPU: none — sRGB (``(..., 3)``) → CIE XYZ. The transfer function is removed first, then the matrix is applied. · examples: `image_quality_metrics`
 - `xyz_to_lab` `rgb → lab` GPU: yes (allow-list) — CIE XYZ → CIE 1976 L\*a\*b\*. The default white point is D65 2°. · examples: `image_quality_metrics`
 
@@ -5526,7 +5627,7 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `lowpass` `signal → signal` GPU: none — Butterworth low-pass (scipy, zero-phase, in second-order sections). *cutoff* must be inside ``(0, rate/2)``; an out-of-Nyquist cutoff raises instead of passing the signal through. A signal too short for zero-phase filtfilt also raises (the message names the exact minimum) instead of silently coming back unfiltered. · examples: `degenerate_inputs`, `gallery2d_texture_freq`, `optics_four_f_processor`, `signal_filter`
 - `peak_subbin` `signal × indices → signal` GPU: none — Peak position **between** samples — the vertex of a fit through 3 points. · examples: `poc_multibeam_bathymetry`, `poc_print_registration`, `poc_web_roll_periodicity`
 - `point_spectrum` `positions → table` GPU: none — Periodogram of **event positions** — defects, impacts, counts, arrivals. · examples: `poc_web_roll_periodicity`, `type_connectivity_tour`
-- `quantize` `signal → signal` GPU: none — Scalar quantiser with the error model stated, plus optional dither. · examples: `arm_writes_text`, `poc_cold_chain_excursion`, `poc_solar_el_inspection`
+- `quantize` `signal → signal` GPU: none — Scalar quantiser with the error model stated, plus optional dither. · examples: `arm_carries_bar`, `arm_picks_box`, `arm_writes_text`, `poc_cold_chain_excursion`, `poc_solar_el_inspection`
 - `resample` `signal → signal` GPU: yes (allow-list) — Resample a signal to *new_rate* (Fourier method). · examples: `poc_driving_school`
 - `rms` `signal → measurement` GPU: none — RMS level. Scalar for the whole signal, or a framewise array when *frame* is given (a vibration/energy envelope over time). · examples: `lens_design_demo`, `lightfield_depth`, `poc_battery_electrode_breathing`, `poc_bilateral_asymmetry`, `poc_bump_coplanarity`, `poc_cad_scan_deviation`, `poc_calipers_under_illusion`, `poc_camera_calibration`, `poc_cd_spin_joint`, `poc_dimensional_inspection`, `poc_exoplanet_transit`, `poc_fabric_defect`, `poc_focus_stacking`, `poc_fourier_ptychography`, `poc_lens_solves_afocal`, `poc_panorama_drift`, `poc_print_registration`, `poc_river_surface_velocity`, `poc_screw_thread_metrology`, `poc_shape_from_polarization`, `poc_solar_limb_darkening`, `poc_strain_history`, `poc_surface_roughness`, `poc_symmetry_restoration`, `poc_table_tennis_bounce`, `poc_tacscalib_sphere_lut`, `poc_tacsim_elastic_membrane`, `poc_tacsim_marker_shear`, `poc_thermal_radiometry`, `poc_weld_bead_profile`, `profile_shape_inspection`
 - `signal_features` `signal → table` GPU: none — A compact acoustic/vibration feature vector for anomaly detection: ``rms``, ``peak``, ``crest_factor``, ``zcr``, ``spectral_centroid`` (Hz), ``peak_freq`` (Hz), ``bandwidth`` (Hz). All finite — a NaN / Inf sample raises ``ValueError`` rather than producing NaN features (an empty signal too, since 2026-10-12; it used to give zeros). · examples: `gallery_oned_audio_funct`
@@ -5534,7 +5635,7 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `spectrum` `signal → pairs` GPU: yes (allow-list) — Raw one-sided magnitude spectrum -> ``(freqs, magnitude)`` (``np.fft.rfft``). · examples: `acoustic_condition_monitoring`, `anim3d_lens_aberrations`, `poc_bearing_diagnosis`, `poc_gear_tooth_metrology`, `poc_machine_condition_fusion`, `poc_pipe_wall_loss`, `poc_recycling_sorting`, `poc_thin_film_reflectometry`, `poc_web_roll_periodicity`, `type_connectivity_tour`
 - `zero_crossing_rate` `signal → measurement` GPU: none — Fraction of adjacent samples that change sign — a cheap pitch/noisiness cue. · examples: `gallery_oned_audio_funct`, `gallery_spectrum_signal_bridge`
 
-### colortransport (11 ops / 4 categories)
+### colortransport (13 ops / 5 categories)
 
 #### colortransport / blend (1)
 - `poisson_blend` `image2d × image2d × mask → image2d` GPU: none — Seamless compositing that carries the gradient field (Pérez, Gangnet & Blake, SIGGRAPH 2003). · examples: `color_transport`
@@ -5554,6 +5655,10 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `sinkhorn_divergence` `signal × signal × matrix → scalar` GPU: none — The **debiased** Sinkhorn distance (Genevay, Peyré & Cuturi, AISTATS 2018). · examples: `color_transport`
 - `transport_plan_1d` `signal × signal → transport_plan` GPU: none — The exact 1-D transport plan (north-west corner rule). Returns an ``(n, m)`` mass matrix. · examples: `color_transport`
 - `wasserstein_1d` `signal × signal → scalar` GPU: none — The 1-D p-Wasserstein distance. **Exact.** · examples: `color_transport`, `poc_physarum_transport`
+
+#### colortransport / white_balance (2)
+- `illuminant_estimate` `rgbimage → table` GPU: none — Estimate the colour of the light in a picture, from a grey card or from the scene, and say whether it is good enough for a pass / fail. · examples: `color_inspection_under_changing_light`, `poc_white_balance`
+- `white_balance` `rgbimage × table → rgbimage` GPU: none — Take the colour of the light out of a picture, in linear light. · examples: `color_inspection_under_changing_light`, `poc_white_balance`
 
 ### imgforensics (16 ops / 7 categories)
 
@@ -5793,7 +5898,7 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `line_select` `matrix → table` GPU: none — Select line segments by length, direction or position, for example ``"length > 40 and angle_deg in [80, 100]"``. · examples: `select_contours_and_lines`
 - `select_rows` `table → table` GPU: none — Which rows of a table satisfy a condition, and why the others do not. · examples: `mt_good_bad`, `select_contours_and_lines`
 
-### piv (29 ops / 7 categories)
+### piv (32 ops / 7 categories)
 
 #### piv / assess (4)
 - `piv_error_stats` `flow2d × flow2d → table` GPU: none — Breakdown of the difference from the ground truth. Returns **bias and scatter separately**. · examples: `piv_field_analysis_tour`, `piv_flow_from_particles`, `poc_river_surface_velocity`, `poc_strain_history`
@@ -5817,14 +5922,17 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `piv_velocity_gradient` `flow2d → table` GPU: none — Returns the components of the velocity-gradient tensor together with the quantities derived from it. · examples: `piv_field_analysis_tour`
 - `piv_vorticity` `flow2d → image2d` GPU: none — Vorticity ``d(dx)/dy - d(dy)/dx``. **Counter-clockwise is positive** (defined in image coordinates). · examples: `piv_flow_from_particles`, `poc_tactile_dipole_torque`, `poc_what_a_picture_cannot_check`
 
-#### piv / solid (3)
+#### piv / solid (6)
 - `correlation_quality` `image2d × image2d × flow2d → image2d` GPU: none — A ZNCC map that returns, point by point, **how well** a given displacement field matches. · examples: `piv_field_analysis_tour`
+- `dic_displacement` `image2d × image2d → table` GPU: none — Measure displacement for strain by aligning rigid motion and iteratively refining local displacement at full resolution. · examples: `poc_dic_stress`
 - `speckle_quality` `image2d → table` GPU: none — Returns 4 numbers indicating whether a captured speckle pattern is suitable for DIC. · examples: `piv_field_analysis_tour`
-- `strain_from_displacement` `image2d × image2d → image2d` GPU: yes (allow-list) — Computes the strain field from a displacement field. Returns ``(exx, eyy, exy)``. · examples: `poc_dic_strain`
+- `strain_from_displacement` `image2d × image2d → image2d` GPU: yes (allow-list) — Computes the strain field from a displacement field. Returns ``(exx, eyy, exy)``. · examples: `poc_dic_strain`, `poc_dic_stress`
+- `stress_from_strain` `image2d × image2d × image2d → table` GPU: none — Convert strain to isotropic elastic stress change in Pa and flag points above yield. · examples: `poc_dic_stress`
+- `stress_uncertainty` `images × images × images → table` GPU: none — Estimate an error half-width in MPa for each stress component using unloaded photo pairs. · examples: `poc_dic_stress`
 
 #### piv / synth (3)
 - `piv_synth_pair` `no input → image2d` GPU: none — Creates an image pair with a known displacement field. Returns ``(image_a, image_b, truth)``. · examples: `piv_field_analysis_tour`, `piv_flow_from_particles`, `poc_strain_history`
-- `piv_synth_particles` `no input → image2d` GPU: none — Creates 1 image seeded with tracer particles. Returns ``(image, positions)``. · examples: `piv_field_analysis_tour`
+- `piv_synth_particles` `no input → image2d` GPU: none — Creates 1 image seeded with tracer particles. Returns ``(image, positions)``. · examples: `air_density_and_vessels`, `piv_field_analysis_tour`
 - `piv_synth_sequence` `no input → images` GPU: none — Image sequence in which the same particles are moved repeatedly. Returns ``(frames, truth)``. · examples: `piv_field_analysis_tour`
 
 #### piv / validate (2)
@@ -5849,9 +5957,9 @@ The name says driving, but the content is a **ledger of physics-simulation and r
 - `blob_region` `labels2d → mask` GPU: none — Extracts 1 object as a binary region (bool). ``index`` is **1-based**. · examples: `poc_gear_tooth_metrology`, `poc_particle_sizing`
 
 #### blob / measure (3)
-- `blob_features` `labels2d → table` GPU: none — Returns the shape features of each object as **1 array per key**. · examples: `click_select_region`, `group_parts`, `poc_am_thermal_to_ct`, `poc_bone_trabecular_thickness`, `poc_bump_coplanarity`, `poc_compendial_particle_microscopy`, `poc_dense_bubble_count`, `poc_fresco_craquelure`, `poc_gear_tooth_metrology`, `poc_leaf_disease_area`, `poc_metal_grain_size`, `poc_nuclei_ploidy`, `poc_particle_sizing`, `poc_particle_tracking`, `poc_peg_insertion_tactile`, `poc_print_warpage_risk`, `poc_pv_thermal_survey`, `poc_real_coin_metrology`, `poc_real_sem_metal_layer`, `poc_rotation_invariance_audit`, `poc_sea_ice_concentration`, `poc_sem_wafer_defect_edge_bias`, `poc_solar_el_inspection`, `poc_solder_fillet_aoi`, `poc_traffic_counting`, `poc_vessel_network`, `poc_weld_radiograph_porosity`, `poc_wound_area_tracking`
+- `blob_features` `labels2d → table` GPU: none — Returns the shape features of each object as **1 array per key**. · examples: `click_select_region`, `group_parts`, `measured_formula_report`, `poc_am_thermal_to_ct`, `poc_bone_trabecular_thickness`, `poc_bump_coplanarity`, `poc_compendial_particle_microscopy`, `poc_dense_bubble_count`, `poc_fresco_craquelure`, `poc_gear_tooth_metrology`, `poc_leaf_disease_area`, `poc_metal_grain_size`, `poc_nuclei_ploidy`, `poc_particle_sizing`, `poc_particle_tracking`, `poc_peg_insertion_tactile`, `poc_print_warpage_risk`, `poc_pv_thermal_survey`, `poc_real_coin_metrology`, `poc_real_sem_metal_layer`, `poc_rotation_invariance_audit`, `poc_sea_ice_concentration`, `poc_sem_wafer_defect_edge_bias`, `poc_solar_el_inspection`, `poc_solder_fillet_aoi`, `poc_traffic_counting`, `poc_vessel_network`, `poc_weld_radiograph_porosity`, `poc_wound_area_tracking`
 - `object_items` `no input → table` GPU: none — The dictionary of the items that :func:`object_table` measures: meaning, unit, range and smallest size of each.
-- `object_table` `labels2d → table` GPU: none — Measure every region of a picture or a volume: one row per region, one column per item, from area to texture. · examples: `bridges_to_other_tools`, `mt_good_bad`, `object_table_select`
+- `object_table` `labels2d → table` GPU: none — Measure every region of a picture or a volume: one row per region, one column per item, from area to texture. · examples: `bridges_to_other_tools`, `learn_good_bad`, `mt_good_bad`, `object_table_select`
 
 #### blob / select (8)
 - `blob_select` `labels2d → labels2d` GPU: none — Keeps only the objects whose feature value lies in ``[vmin, vmax]`` (**the numbers are reassigned starting from 1**). · examples: `poc_particle_sizing`, `poc_pipe_wall_loss`, `poc_pv_thermal_survey`, `poc_solar_el_inspection`, `poc_weld_radiograph_porosity`

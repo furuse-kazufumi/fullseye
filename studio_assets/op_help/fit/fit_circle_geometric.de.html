@@ -6,6 +6,10 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Verwendung</h3>
 <p>Passt Kreis und Radius geometrisch an (Zeile, Spalte)-Punkte einschließlich kurzer Bögen an.</p>
 <p>Kåsa initialisiert eine Levenberg–Marquardt-Minimierung der radialen Abstände. Zurückgegeben werden Mittelpunkt, Radius, geometrischer RMS, Iterationen und Konvergenz; ungültige, kollineare oder divergente Fälle lösen ValueError aus.</p>
+<p><code class="formula">s = \sqrt{\frac{S}{n}}</code></p>
+<p>s = <code style="color:#22d3bf">rms</code> · S = <code style="color:#22d3bf">sum((hypot(points[:, 0] - return[&#x27;cy&#x27;], points[:, 1] - return[&#x27;cx&#x27;]) - return[&#x27;r&#x27;])**2)</code> · n = <code style="color:#22d3bf">len(points)</code></p>
+<p>Lehrbuchform (dieser Op rechnet anders):</p>
+<p><code class="formula">s = \sqrt{\frac{S}{n - 3}}</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
 <p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
 <p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>

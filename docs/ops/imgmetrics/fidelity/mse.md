@@ -8,7 +8,7 @@ gpu: なし
 examples: [image_quality_metrics]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # mse — IMGMETRICS `fidelity` op
@@ -31,6 +31,11 @@ version: 1.3.7  # fullseye lib version this note was generated for
 - 失敗(``MetricContractError``): 形が違う / 空 / NaN・Inf を含む(黙って伝播させない)。
 
 平方根が要るなら ``rmse``。まとめて測るなら ``compare_images``。
+
+$$E = \frac{S}{n}$$
+
+E = `return` · S = `sum((a - b)**2)` · n = `size(a)`
+
 
 ## 詳しい使い方ガイド
 

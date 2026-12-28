@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_pxrd_phase_peel]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # scherrer_size — DRIVE `pxrd` op
@@ -27,6 +27,24 @@ Scherrer の式は **体積で重みを付けた柱の長さ** の目安で、�
 疑わしいときは複数の山で Williamson–Hall のように tan θ への依存を見ること。
 
 Raises ValueError: ``fwhm <= instrumental_fwhm``(装置より細い山 = 径が決まらない)、非正の値、綴り違い。
+
+$$L = \frac{K \lambda}{\sqrt{\beta^{2} - \beta_{0}^{2}} \cos \theta}$$
+
+この式が成り立つのは次の時だけ: `combine == 'gauss'`
+
+L = `return` [Å] · K = `K` · λ = `wavelength` [Å] · β = `fwhm` [deg] · β_0 = `instrumental_fwhm` [deg] · θ = `two_theta / 2` [deg]
+
+
+$$L = \frac{K \lambda}{( \beta - \beta_{0} ) \cos \theta}$$
+
+この式が成り立つのは次の時だけ: `combine == 'lorentz'`
+
+L = `return` [Å] · K = `K` · λ = `wavelength` [Å] · β = `fwhm` [deg] · β_0 = `instrumental_fwhm` [deg] · θ = `two_theta / 2` [deg]
+
+教科書の形(この op の計算とは違う):
+
+$$L = \frac{K \lambda}{\beta \cos \theta}$$
+
 
 ## 参考(サンプルデータ・文献)
 

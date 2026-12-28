@@ -8,7 +8,7 @@ gpu: なし
 examples: [primitive_fitting_3d]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # fit_plane3 — 3D `geometry` op
@@ -25,6 +25,15 @@ The fit is the plane through the centroid whose normal is the smallest principal
 sum of squared point-to-plane distances). Returns ``center`` (``cd/cr/cc``), a
 unit ``normal`` (depth, row, col), and the RMS point-to-plane residual. Raises
 ``ValueError`` on < 3 points or a collinear set (the normal is undefined).
+
+$$s = \sqrt{\frac{S}{n}}$$
+
+s = `rms` · S = `sum(((points - return['center']) @ return['normal'])**2)` · n = `len(points)`
+
+教科書の形(この op の計算とは違う):
+
+$$s = \sqrt{\frac{S}{n - 3}}$$
+
 
 ## 参考(サンプルデータ・文献)
 

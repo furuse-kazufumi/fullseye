@@ -138,18 +138,18 @@ assert fullseye.apply(np.full((n, n), 0.8), &quot;intensity&quot;) &gt; \
 print(&quot;PASS&quot;)</pre>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">数式（必要な op のみ）</h3>
 <p>円形度（<code style="color:#22d3bf">circularity</code> / <code style="color:#22d3bf">classify_shape</code> / <code style="color:#22d3bf">circularity_xld</code>）。面積 $A$、周長 $P$:</p>
-<p>$$C = \min\!\left(1,\ \frac{4\pi A}{P^2}\right)$$</p>
+<p><code class="formula">C = \min\!\left(1,\ \frac{4\pi A}{P^2}\right)</code></p>
 <p>真円度（<code style="color:#22d3bf">roundness</code>）と離心率（<code style="color:#22d3bf">eccentricity</code> / <code style="color:#22d3bf">eccentricity_xld</code>）。長軸 $a$、短軸 $b$:</p>
-<p>$$\mathrm{roundness} = \min\!\left(1,\ \frac{4A}{\pi a^2}\right), \qquad e = \sqrt{1 - \left(\tfrac{b}{a}\right)^2}$$</p>
+<p><code class="formula">\mathrm{roundness} = \min\!\left(1,\ \frac{4A}{\pi a^2}\right), \qquad e = \sqrt{1 - \left(\tfrac{b}{a}\right)^2}</code></p>
 <p>Hu 第 1 不変量（<code style="color:#22d3bf">moments_region_2nd_invar</code>）。$\eta_{pq}$ は正規化中心モーメント:</p>
-<p>$$\phi_1 = \eta_{20} + \eta_{02}$$</p>
+<p><code class="formula">\phi_1 = \eta_{20} + \eta_{02}</code></p>
 <p>Shannon エントロピー（<code style="color:#22d3bf">entropy_gray</code> / <code style="color:#22d3bf">xwt_packet_entropy</code>）。ビン確率 $p_i$:</p>
-<p>$$H = -\sum_i p_i \log_2 p_i$$</p>
+<p><code class="formula">H = -\sum_i p_i \log_2 p_i</code></p>
 <p>頑健ノイズ推定（<code style="color:#22d3bf">estimate_noise</code>）。ラプラシアン $L = \nabla^2 x$ の MAD を正規分布換算し、<b>カーネルのノイズ利得で割って σ に戻す</b>:</p>
-<p>$$\hat{\sigma} = \frac{1.4826 \cdot \mathrm{median}\big|\,L - \mathrm{median}(L)\,\big|}{\sqrt{20}}$$</p>
+<p><code class="formula">\hat{\sigma} = \frac{1.4826 \cdot \mathrm{median}\big|\,L - \mathrm{median}(L)\,\big|}{\sqrt{20}}</code></p>
 <p>$\sqrt{20}$ は 5 点ラプラシアン $[[0,1,0],[1,-4,1],[0,1,0]]$ のノイズ利得（独立同分布ノイズ $\sigma$ を通すと分散が $(-4)^2 + 4\cdot 1^2 = 20$ 倍になる）。実測（平坦画像 + ガウス雑音 512×512、$\sigma = 0.01 \ldots 0.30$）で $1.4826\,\mathrm{MAD}/\sigma = 4.4501 \ldots 4.4816$、$\sqrt{20} = 4.4721$ と 0.5% 以内で一致する。★2026-09-02 以前は $\sqrt{20}$ で割る代わりに <b>3 を掛けて</b> おり、σ の単位ですらないうえ σ≳0.08 で 1.0 に飽和していた。</p>
 <p>折れ線長（<code style="color:#22d3bf">total_length</code> / <code style="color:#22d3bf">length_xld</code>）。頂点列 $(x_i, y_i)$:</p>
-<p>$$L = \sum_i \sqrt{(x_{i+1}-x_i)^2 + (y_{i+1}-y_i)^2}$$</p>
+<p><code class="formula">L = \sum_i \sqrt{(x_{i+1}-x_i)^2 + (y_{i+1}-y_i)^2}</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">サンプルデータ</h3>
 <p>この族のデバッグには 2 値化しやすい合成図形と実写グレー画像が向く。<code style="color:#22d3bf">../../SAMPLES.md</code> の <code style="color:#22d3bf">shapes</code> / <code style="color:#22d3bf">blobs</code>（合成・個数と形状の GT が明快）、<code style="color:#22d3bf">coins</code> / <code style="color:#22d3bf">camera</code>（<code style="color:#22d3bf">skimage.data</code>、キーポイント・Hough・グレー統計の実写確認）を使う（<code style="color:#22d3bf">import sample_images; sample_images.load(&#x27;&lt;name&gt;&#x27;)</code>）。</p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考文献（正典）</h3>

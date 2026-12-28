@@ -8,7 +8,7 @@ gpu: なし
 examples: [geometry_metrology]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # angle_3points — 3D `geometry` op
@@ -26,6 +26,11 @@ version: 1.3.7  # fullseye lib version this note was generated for
 ValueError。``a == b`` か ``c == b`` だと零ベクトルの内積 0 で 90 が返る(例外は出ない)。
 内積は [−1,1] に clip するので数値誤差で NaN にはならない。
 用途: 曲げ角・関節角の計測、``fit_line_3d`` で得た 2 直線の交点まわりの角度。
+
+$$\varphi = \arccos \frac{s}{l_{1} l_{2}}$$
+
+φ = `return` [deg] · s = `dot(a - b, c - b)` · l_1 = `norm(a - b)` · l_2 = `norm(c - b)`
+
 
 ## 参考(サンプルデータ・文献)
 

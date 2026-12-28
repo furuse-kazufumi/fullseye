@@ -5,6 +5,666 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.3.8 — 2026-12-29
+
+In the sections on functions that are new in 1.3.8, "before" means an earlier state during development; no released version had it.
+
+### New: soft bodies (rubber, foam, silicone)
+
+Five functions in the 3-D ledger, category `soft_body`. Lengths in mm, forces in N, pressures in MPa. They need scipy. The names are provisional.
+
+- `soft_solid_mesh`: fills a closed triangle surface with tetrahedra; returns the smallest angle and the volume error. `soft_box_mesh`: the same for a box.
+- `soft_material`: linear, neo-Hookean or Mooney-Rivlin constants. The source of the numbers is required.
+- `soft_equilibrium`: shape, stress and forces under supports, loads, weight and contact with a rigid plane, sphere or cylinder with friction.
+  Works up to Poisson's ratio 0.5. Every result has the force imbalance, the overlap and the friction beyond its limit.
+- `soft_grip`: a soft object between two parallel fingers: force against squeeze, contact area, and the least force that does not drop it.
+
+Measured against closed formulas:
+
+| case | difference |
+|---|---|
+| stretched or pressed rubber cube, force | below 1e-9 |
+| twisted cylinder, 330 nodes, torque | 0.06 % |
+| block on a slope, friction 0.4: angle at which it starts to slide (21.80 degrees) | held at 21.78, refused at 21.82 |
+| ball on a plate (Hertz), 5 edges per contact radius: largest pressure / pressure curve | up to 0.8 % / 4 to 5 % |
+| the same with 3 edges per contact radius | 7.5 % / 14 % |
+| pushed sideways (Cattaneo-Mindlin): radius that sticks / friction curve | 0.4 to 10 % / 9 to 17 % |
+| the same: sideways movement | 22 to 28 % larger than the formula, because the ball is not endless: a second, independent calculation gives the same and reaches the formula for small contacts |
+
+Limits: a 30 mm ball of 646 nodes squeezed by 6 mm takes 54 s on three CPU cores and overlaps the fingers by up to 0.14 mm (2.3 % of the squeeze).
+At most 30,000 nodes. No contact of a body with itself or with another soft body. Long thin bodies are slow.
+An unstable shape, a mesh that is too coarse, or a body that slips out is refused with the reason.
+
+A contact between the nodes, on an edge or on a corner is held by single points. In 600 random poses of a ball, a cylinder or a plate against a box, a plate and a
+plate with a hole, on very coarse meshes, no answer had overlap without force (0 of 580, below 0.52 % at 95 %; 20 were refused). The force of such points depends
+on the edge length and is mostly too large: it is returned as `point_n` with `resolved` = `False`, and `soft_grip` does not count it.
+
+`soft_solid_mesh` measures how much of the solid lies outside the surface (`outside_mm3`) or is missing (`missing_mm3`), makes the mesh again with shorter edges there
+for about 10 s (`max_repair_s`), and warns about the rest. A 12 mm box with a 5 mm void: 9.39 mm3 in the void become 0.83 with 2.1 mm edges and 2.75 become 1.26 with
+1.6 mm; at 1.1 mm the 1.69 mm3 stay, also with 60 s. A 1 mm slot with 3 mm edges keeps 13.5 mm3 of its 42 mm3 filled. Sharp edges of holes are not forced into the mesh.
+
+Accelerations below 100 mm/s2 are computed as given; only 9.7 to 9.9 is refused as the earth's value in m/s2.
+
+### New: cables, hoses and strings
+
+Three more functions in `soft_body`. The names are provisional.
+
+- `cable_properties`: stiffness and weight from thickness and material, or from measured values. The source is required.
+- `cable_shape`: the resting shape of a cable held at some places: bend radius, sag, slack, tension, holding forces, and contact with a floor, a desk edge or a
+  drum. It always says whether changed starting shapes came to rest in another shape.
+- `cable_stiffness_from_shape`: bending stiffness or tension from the line a camera sees. A shape alone gives ratios only, so the mass or the stiffness must
+  be known. Where the shape does not decide a value, or something else shapes the line, the value is `None` and the reason is given.
+
+| case | difference |
+|---|---|
+| large bending, buckling, twisted ring and two-point bend against formulas, 80 to 192 pieces | up to 0.1 % |
+| cable that lies on a desk and hangs 60 mm over the edge: drop | 0.08 % |
+| steel strip measured by Belendez et al., stiffness from one load, the other six loads | up to 1.6 % |
+| stiffness back from a drawn picture of a 300 mm cable, 0.4 mm per pixel | 0.3 % |
+
+Limits: no friction on the surfaces, no contact of a cable with itself, no sliding strands. Not compared with a real cable: we found no public data with both shape
+and stiffness. A stiffness is given as a 95 % range; a single value only after you
+state that nothing else hangs on the piece and that it is straight by itself (`checked_plain=True`). When a plain cable does not fit the
+line but one with a hidden weight or a natural curve does, neither is given and the answer says what to take off or check. With points too noisy to tell, a hidden
+weight above about a third of the cable's own can still make the range wrong; the answer says so with every such range. Errors of the points that go together over
+many neighbours look like a hidden weight: state them as `noise_mm`. A cable twisted so far that it would lose full turns by passing through itself is refused, and
+the same direction one full turn apart is offered when that one rests.
+
+### Learning to tell good parts from bad ones, with the errors to expect
+
+- `object_learn(table, good, bad)` learns from both kinds of samples: discriminant analysis with shrunk covariances (`method="normal"`), or a logistic
+  regression that keeps only the items it needs (`method="few"`). All settings and the limit are chosen inside the samples; the errors told are from parts
+  that were held back from every choice, with their width. `object_judge(model, table)` answers `good`, `bad` or `unknown`: a part with a missing value, or
+  unlike all samples (also in an item the model does not use), is unknown with the reason (`why`) and does not pass. Samples far from their kind are named. The names are provisional.
+- It warns when the good parts can be told apart by when they were pictured: the model may then have learned the light instead of the fault. The errors
+  without grey and colour items stand beside it.
+- `part=` keeps pictures of the same part together in the trials. `object_judge` tells when a whole table is shifted against the samples.
+- With good parts only, `mt_space` and `mt_limit` stay the way. When to use which, with results on 13 tables of real parts: `docs/OBJECT_FEATURES.md`,
+  "Learning from good and bad samples". Example: `examples/learn_good_bad.py`.
+- With `part=`, all rates and limits in `held_back` count each part once, with the share of its pictures judged wrong. Ten bad parts with 20 pictures
+  each and no miss: at most 25.9 %. `good_parts` and `bad_parts` say how many there were. The look for a change with time counts parts as well.
+- `error` is the mean of the shares of all good and all bad parts, whatever the sizes of the folds. A yes-no item that is the same in all good and
+  different in all bad samples can be learned.
+
+### Added
+
+- `solid_angle_light`: the new key `part_projected_solid_angle_sr`, π sin²α cos(tilt), is what the part receives per unit radiance, as in `irradiance_map`.
+  `projected_solid_angle_sr` stays the value for a surface that faces the light.
+- Files from a build of 2026-12-27 were opened in Word and PowerPoint and looked right. Later corrections to the formulas were checked by program only. Not yet tried: pasting into Word, and a real TeX.
+- The glyphs come from STIX Two Math (SIL Open Font License 1.1).
+- **The arm and its cell in the public forms that MoveIt reads** (new module `armmoveit`, provisional names). Data only, no ROS needed.
+  - `arm_urdf_write`: URDF with the thick rods as shapes, and an SRDF with the group and the pairs not to be compared. Read again, the same
+    joint angles give the same tip.
+  - `arm_scene_write`, `arm_scene_read`: things around the arm, held parts with what they may touch, allowed pairs and joint values as the fields
+    of a `PlanningScene` message. What the form cannot say is in `notes`, what was not understood in `unread`; what could be read in two ways
+    ("false" as text, names that are there twice, a pose with other fields) is refused. Names of a file are kept.
+  - `arm_srdf_read`: groups, named positions, end effectors, pairs that are not compared.
+  - The tool and its mount are written as shapes of the link `tip`, as thick as `tool_radius_m` (5 mm if not given). Links that are no neighbours
+    but share a joint or overlap in every position are not compared there, and `notes` names them. For an arm that was read from a file,
+    `arm_scene_write` names the tool and the hand in `notes`: that file does not have them.
+  - Example: `examples/arm_to_moveit.py`.
+- `arm_from_urdf` names every element and attribute that it does not use (`unread`) and warns when lengths or angles look like mm or degrees
+  (`suspect`). It also returns `base_link`, `tip_link` and `link_names`, and refuses names and elements that are there twice.
+- **Formulas (provisional: names and arguments may change).** `formula` typesets a part of LaTeX without TeX and without a font to install.
+  - `formula_image`, `formula_svg`, `formula_mathml`: a picture with a transparent ground, outlines, MathML.
+  - `formula_values`: the formula, the formula with the measured numbers, and the answer with unit and error. The answer comes from the values before
+    rounding; `±` appears only when an error was given. Units of the values are converted (`550 nm` in, `µm` out); a sum of metres and seconds or an
+    unknown unit is refused. A formula that can be read in two ways, such as `\sin(x)^2`, has no value; the message shows the two ways to write it.
+    The argument of a function without brackets is the product up to the next sign, bracket or function (`\sin 2x \cos y` is sin(2x) cos(y)), in the value, in MathML
+    and in Word and PowerPoint alike. `1\,000` is 1000; numbers beside each other that are not groups of three digits are refused. Whole numbers and
+    decimals in a formula are exact until a root, a function or a measured decimal number joins them. Braces are not drawn, so `5{-3}` is 2 and `6/{1+2}` is refused.
+    Where `|x|`, `\min` or `\max` has a corner within the errors, the error is an upper estimate and `notes` says so; when the errors cancel to first order, `notes` says that too.
+    With the unit `%`, only a 100 that multiplies the formula is refused; `\frac{30}{100}` is 30%. A `multline` in a `.tex` file is one formula.
+    Checked with random formulas read by a separate parser: value, formula with numbers, MathML and the Word and PowerPoint equations gave the same number (Word and PowerPoint were not started).
+  - `annotate_formula`, `annotate_formula_layout`: a formula on a picture.
+  - `result_latex`: fitted lines, circles, planes, polynomials, matrices, poses, metrology results and tables of features as LaTeX.
+  - `write_formula_docx`, `write_formula_pptx`, `write_formula_html`: files with equations that can be edited.
+  - A window: `fullseye.show(r"E = mc^2", kind="formula")`, `fullseye show "E = mc^2" --kind formula`, and the MCP tool `fullseye_show`.
+  - Help pages typeset `$$...$$`; 85 operations (optics, sensors, lighting, statistics, uncertainty, fits, distances, image quality, shape features) have their formula, some of them several (`formula.op_formula`), and a test compares each with what the operation returns. Where an operation computes something else than the textbook form, the page shows both.
+    The arguments of a call select the formula: `op_formula("fresnel_dielectric", {"polarization": "s"})`; without them every branch is listed. A formula that
+    holds only for some arguments says so on the line below it, in the window, in LaTeX, in reports and over MCP. The test compares each formula at the
+    defaults of the operation, too.
+- **Which poses can the arm take up** (new module `armreach`, provisional name).
+  - `arm_reach`: many wanted poses (places to grip, for example) in one table: reachable or why not, nearness to a singular
+    position, room to the ends of the joint ranges, gaps to the floor, a sheet and the arm itself. Conditions as in
+    `object_select`: `"gap_m > 0.02 and margin_deg > 10 then top(score, 5)"`. The condition is asked of every answer of a pose
+    (elbow up, elbow down), not only of the first one. The numbers of the poses stay, and what was not looked at is said.
+  - `arm_clearance` and `arm_reach` take `things=`: boxes, planes, clouds of points and triangles around the arm (new module
+    `armcell`). The gaps are exact for boxes, planes and triangles; a rod wholly inside a closed surface counts as inside. What a
+    cloud or an open surface does not tell is in `notes`, pairs that may touch are named in `leave_out`.
+  - `arm_with_rods`: a gripper or a carried part as thick rods that move with the tip. Put the tool on first (`arm_with_tool`).
+  - Things much larger or further away than the arm are named in `notes`: most likely they are in mm.
+  - A name changes no gap: `arm_clearance`, `arm_motion_clearance`, `arm_free_path` and `arm_reach` know the parts by their place in the arm. The
+    rods of a held part `bar` are listed as `bar 0`, `bar 1` ..., as `bar 0 (held)` where another part has that name. A name in `mounted`,
+    `leave_out`, `leaving` or `touch` that means the tool and a part of the body too is refused.
+  - `arm_reach` sorts whole numbers in `values` (times in ns, for example) as whole numbers, also above 2**53 and with gaps.
+    Conditions do too: `top(rank, 1)`, `rank > ...` and `near(...)` compare whole numbers exactly beyond 64 bits, among fractions, and
+    against a fraction (all users of `object_select`'s conditions; 9000 answers on ordinary tables are unchanged). A missing value goes
+    after an infinite one.
+  - `arm_attach`: the arm holds a part, given as a box, points or triangles; it is enclosed by rods, never taken too small, and
+    `oversize_m` says how much larger they are. `slip_m` and `slip_deg` leave room for a part that sits a little off its place: a long
+    one needs more. `arm_grasp` and `arm_release` turn a thing in the cell into a part of the arm and back. Weight is not looked at.
+    A tool that is put on while the arm holds something does not move the part.
+  - A tool that starts beside the flange (`offset_m`) is compared with all things, and along a motion, from its true start;
+    `tool mount`, the piece that holds it, can be named in `touch` and `leave_out` like any other part.
+  - `arm_motion_clearance` (new module `armplan`): the smallest gap along a whole motion and a value it cannot fall below, also
+    between the rows: what the parts can still move between two places that were asked is taken off.
+    `leaving=` names pairs that touch at the start, a box and what it lies on: they are compared from the place where they have come
+    apart, and the answer says where that was and whether they were pressed closer before.
+    A pair that never comes apart makes `complete` False. One that is pushed in while it touches makes `gap_m` and `proved_m` negative, also a pen
+    that starts with its point on the surface: the depth of the middle line counts. `pressed_capped` says that the depth is only the least
+    it can be, `slid_m` how far a pair moved while it stayed in touch; further than a
+    straight lift needs is not judged, `complete` is then False.
+  - `arm_gripper_clearance`: the same for fingers that open or close while the arm stands still.
+  - `arm_free_path`: joint values from where the arm stands to a goal, or the cheapest of several, round the things in the way.
+    What is found holds between the rows too; `not_found` is no proof that there is none. The same `seed` gives the same path.
+    `max_rows` limits the search, `max_s` is a safety net; `why` says which of them stopped it. An arm that stands too near to
+    something may leave it, but only away from it: `start_gap_m`, `clear_from`. An end that just has the clearance is accepted; the path is then
+    shown to 0.02 mm, and a note says so.
+  - Example: `examples/arm_picks_box.py`, a UR5e with a Robotiq 2F-85 takes one box out of a jumble and carries it
+    over a wall into a tray; `examples/arm_carries_bar.py`, a 300 mm bar goes through a gate narrower than it is long.
+
+### Defaults that changed since 1.3.7
+
+Whoever uses one of these gets another answer from the same call. Details are below the table or in the section of the function.
+
+| function | what is different now |
+|---|---|
+| `apply_bead_inspection_model` | gaps and a bead beside the path are defects; `ok` is False when it cannot tell (`verdict` `"unsure"`), also where the bead cannot be read |
+| `create_variation_model`, `varmodel_fit` | equal samples have spread 0; `varmodel_fit(spread="std")` refuses them |
+| `compare_variation_model`, `compare_ext_variation_model` | the masks are the same; a warning says when the band is so wide that no defect, or hardly one, can be flagged |
+| `varmodel_score(align="translate")` | the whole overlap is scored; a ValueError when nothing can be |
+| `apply_texture_inspection_model` | a pixel that cannot be read is a defect, not clean |
+| `sk_sauvola` | `b` above 0.5 widens the window |
+| `spc_capability` | equal readings are refused, or give a Ppk of None |
+| `optimize_pose_graph`, `pose_graph_residuals`, `mean_edge_error`, `fit_cone`, `camera_calibration_lm`, `stereo_calibration_lm` | only with the compiled core: the last digits |
+
+- `sk_sauvola`: `b` was unused; above 0.5 it now widens the window of `a` by `1 + 12 (b - 0.5)`, odd, up to 105 px. **Whoever
+  passed `b` above 0.5 gets another answer**, and on a picture whose shorter side is below the window a ValueError with the
+  sizes (`a = 1, b = 1` needs 105 px). At or below 0.5, the default included, the answer is the same to the last bit. A
+  drawn page with strokes 2 to 18 px thick, ink F score at `a = 1`: 91.0 with 15 px, 99.9 with `b` 0.6, 0.75 and 1 (33, 61,
+  105 px), pixel for pixel what `threshold_sauvola` of scikit-image gives with that window.
+- `apply_bead_inspection_model`: the bead is now read across the path at every pixel. **Gaps from 2 px (with `thresh` halfway
+  between bead and ground), gaps between sparse path points and a bead beside the path are now defects**; before, a 4 px gap
+  in a 6 px bead passed. Between path points the line is straight, so a curved bead given by a few far points may now read
+  as missing (`notes` says so). A path without points is a ValueError; it answered "ok".
+- `apply_bead_inspection_model` now also returns `verdict` (`"ok"`, `"defect"`, `"unsure"`), and **`ok` is False when bead and
+  ground cannot be told apart** at some point; `unsure` lists those points with the reason, `notes` says what to do. Before,
+  a 12 px gap in light rising by 0.5 or 0.8 across the image passed (24 of 24 drawn beads, `thresh` 0.3); none does now.
+  The cost: good beads are now unsure, 24 of 24, when the light clips the image at 1 (rise 0.8), and whenever the ground is
+  above `thresh` along the whole path (a 0..255 image with `thresh` 0.3, for example). In unclipped light rising by 0.3,
+  0.5 or 0.8, 0 of 24 good beads are unsure, because each point is compared with the ground right beside it.
+- `apply_bead_inspection_model` with `width_tol`: **where the bead runs into the border of the image or into unreadable pixels, the
+  width is not measurable and the point is `unsure`**. When the part in view is too wide already it is still `wide`. Good beads without ground in
+  view on both sides are now `unsure` too. Unreadable pixels (NaN, infinite) where the bead has to be are `unsure`, with or
+  without `width_tol`; they were `missing`. The new key `num_unmeasured` counts the points that were not decided or whose
+  width was not measured.
+- `varmodel_score` with `align="translate"`: **every pixel in the overlap of image and model is scored.** Before, the largest
+  shift was cut off on all four sides, so a mask near the border lost its pixels and a real defect there came back as 0
+  flags. Registered images now have more `n_valid`; `varmodel_fit` and `varmodel_calibrate` count the same way. The new key
+  `n_unseen` is the number of pixels asked for but not scored. **When no pixel asked for can be scored it is a ValueError**
+  (it was 0 flags with p = 1), and a mask that is partly not scored gives a RuntimeWarning.
+- `apply_bead_inspection_model`: a second bead or a drop beside the path is now named in `notes` as such, apart from uneven
+  light, and returned in `beside_share` (share of the ground 1 to 2 widths from the path) and `beside` (each piece with its kind,
+  place and area). **It still does not change `ok`: outside the bead's width nothing is judged unless `beside_tol` is given.** Then
+  a piece with a clear edge is an `extra` defect; a gradual one, or ground out of view, is `unsure`. Without `beside_tol` the
+  verdicts, defects and unsure points are the same (3,400 random calls). The edge of a shadow also looks like a piece.
+- `create_variation_model`, `varmodel_fit`: a pixel with the same value in every good image has spread exactly 0. Values such as
+  0.1 gave 1e-17 from the rounding of their mean, so `varmodel_fit(spread="std")` built a model where it should refuse (now a
+  ValueError that asks for `spread_floor`), and `create_variation_model` did not warn. Other pixels keep their spread to the last bit.
+- `apply_texture_inspection_model`: a pixel that is NaN or infinite, or has one in its window, is True in `defects` and NaN in
+  `anomaly_map`; `num_unseen` and a RuntimeWarning give the number. Before, one such pixel turned the map to NaN far around it and
+  all of that came back clean. `create_texture_inspection_model` refuses a reference image with such pixels.
+
+### Sessile drops: contact angle and surface tension from the outline (`dropshape`)
+
+- `drop_profile`, `drop_shape_fit`, `drop_contact_angles`, `drop_baseline_detect`, for wettability checks before bonding and
+  coating. The outline agrees with the numbers printed by Bashforth and Adams (1883) to their last digit but one and with a
+  second formulation (the angle as the variable, the volume from the balance of forces) to 1e-8 from 0.01 to 200 uL.
+- On 198 drawn pictures by other authors with known angles (Zenodo 24686695; 150 to 500 px wide drops, 20 to 155 degrees, the
+  baseline from the edge of the stage): `drop_shape_fit` within 0.7 degrees, median at most 0.23; at 170 degrees up to 2.4. `drop_contact_angles`: 2.2 degrees up to
+  155 degrees, 5.8 at 170.
+- On 58 photographs with an instrument's own angles (Zenodo 24289314, needle in the drop, read from the reflection with
+  `drop_contact_angles` over 80 px): single sides differ by 3.7 degrees in the median, up to 17; the means of the 19 pairs of
+  liquid and surface by 2.2 degrees on average, from 24 to 107 degrees.
+- A shape that is no axisymmetric drop is said with a warning (ellipses came out up to 28 degrees wrong), an outline that runs
+  on along a dark stage is refused.
+
+### Background-oriented schlieren (`bos`) and liquid in a vessel (`liquidvessel`)
+
+- `bos_synth`, `bos_measure`, `bos_density_from_temperature`: the shift of a background seen through air of uneven density, and
+  the density back from the shift. `shift_response` tells how much of a known shift the pattern and the method read back, with
+  a warning when it is off: a pattern of 1 to 2 px reads up to 43 % too small with optical flow (Lucas-Kanade). The method
+  `"hs"` gives the same answer for pictures of 0..1 and 0..255 (within `bos_measure`). 30 K over room air, 0.12 px largest shift: the dip of -0.1118 kg/m^3 is measured back within
+  2 % with optical flow and within 15 % with PIV (16 px windows smooth it).
+  A background of stripes shows a shift across them only: `unseen_share` and `unseen_direction_deg` say where and which way, with a warning, and the
+  density is worked out from the direction that is seen and still air at the edge. Of 200 dips in front of stripes 194 are read within 25 %
+  (`"lk"`, no noise; 54 with noise of 10 % of the contrast).
+- `tank_drain`, `pour_from_tilt`, `slosh_modes`, `slosh_period_fit`: a vessel given as a table drains exactly (300 random ones: times and levels
+  within 1e-11), one given as a function to about 1e-9; the poured volume to
+  4e-9, the zeros of J_m' to 1e-10 up to the 100th.
+
+### Smoke, gas and mist in a flow (`scalartransport`)
+
+- `scalar_transport_2d`, `scalar_transport_3d`: a concentration carried by a given flow and spread by diffusion, with sources and
+  closed or open borders; `gaussian_puff`: the exact answer for a released amount. Checked against closed forms (diagonal flow,
+  a flow with divergence, a point leak in wind: within 2 % at 3 m), and random walkers in a shear flow and a vortex (spread
+  within 0.6 %; 3.3 % in the small mixed term of the vortex). What leaves equals what is lost to rounding.
+- Smoke only a few cells wide is smeared by the grid: a puff 1.6 cells wide (sigma) came out 28 % too low. The answer tells it as
+  `peak_loss_estimate`, with a warning above 10 %. Warnings also for a flow into a closed wall, for smoke an open border holds
+  back, and for a flow that is not free of divergence. Example: `examples/gas_leak_ventilation.py`.
+
+### Colour from a spectrum
+
+- The note of the default D65 curve gives its chromaticity and the colour differences against the CIE table.
+
+### Bead inspection: the conditions under which a defect goes unseen are named
+
+- `apply_bead_inspection_model` now returns `notes` and `checked`. On synthetic beads with known defects
+  (6 px wide, `tol` 0.3) it answered "ok" for: any gap when the path is given by its corners only (only the
+  points are checked; a 12 px gap between two points passes), a gap shorter than `width + 2 tol` (4 px
+  passes, 6 px is found), a gap where the ground near the path is above `thresh` (a lighting slope of 0.3
+  across the image hides a 12 px gap), a dark bead on a light ground (the ground is taken as bead), and a
+  bead narrowed to 0.5 px or widened 3 times. Each of these, except the last, now has a line in `notes`
+  (path points more than 1 px apart; the shortest gap that can be seen; the share of the ground near the
+  path that is on the bead side of `thresh`; the width not measured).
+- New keywords: `polarity="dark"` for a dark bead, and `width_tol` to measure the width across the path
+  and report `narrow` and `wide` points (with `width_px`; a 2 px stretch of a 6 px bead measures 2.00 px
+  with `thresh` halfway between bead and ground).
+- The defects found by default are the same as before (checked on 10 cases against the old code).
+
+### Bead inspection: gaps are found from the bead's cross-section (default answers change)
+
+- `apply_bead_inspection_model` now fills the path in to every pixel and reads the bead across the path at
+  each point, instead of measuring the distance from the given points to the thresholded bead. A point is
+  `missing` when no bead reaches within `width/2 + tol` of it, and the new type `offset` (with `offset_px`,
+  positive to the left of the path direction) when the point lies more than `tol` outside the bead.
+- Before and after, synthetic 6 px bead, `tol` 0.3, path along every pixel / by its two end points:
+  gap 1, 2 and 4 px: ok / ok before, found / found now; gap 12 px: found / ok before, found / found now;
+  bead beside the path by 4 px: ok before, `offset` now (by 7 px: `missing` both); bead ending 5 px short of
+  the path's end: ok before, found now; a crossing bead over a 10 px gap: ok before, found now. A good bead
+  passes both ways. Defect lists are longer (one entry per pixel of the path).
+- A gap on ground lit above `thresh` gives the verdict `unsure` (a `thresh` above the lit ground finds it).
+
+### Variation model: the cases that flag the whole image are warned about
+
+- Measured on a synthetic part (noise 0.01, 20 runs each), `compare_variation_model` at `k = 3` flags
+  16.7 / 2.36 / 0.68 % of the pixels of a good part with 3 / 10 / 30 good images, where 3 sigma means 0.27 %
+  (the spread of few images comes out small); every good image has flagged pixels; a part 10 % brighter has
+  64 % of its pixels flagged; a model from images without noise flags all of a noisy good part.
+- `create_variation_model` now also returns `n` and warns (RuntimeWarning) when more than 1 % of the pixels
+  do not vary across the good images. `compare_variation_model` and `compare_ext_variation_model` warn when
+  the image is more than 3 % brighter or darker than the model overall, or when more than 10 % of the pixels
+  are flagged. The docstrings give the numbers above and say to decide on the size of the flagged blobs,
+  not on any flagged pixel. The masks are the same as before.
+- `compare_variation_model`, `compare_ext_variation_model`: the warning "no defect can be flagged" comes only where the band
+  covers the whole range of brightness, black to full (the range of an integer photo's type; 0..1, 0..255 and so on for
+  floats). Of 2,000 random models it was given for all 541 blind ones and
+  for none of the 1,459 that can flag something. The masks are the same.
+
+### Variation model: `widen=True` keeps the false rate of k with few good images
+
+- `compare_variation_model` and `compare_ext_variation_model` take `widen=True`: for a model that records how many good images
+  it was made from (`n`, from `create_variation_model`), the band becomes the prediction interval, `t_{n-1}` quantile x
+  sqrt(1 + 1/n) on the sample standard deviation, at the two-sided false rate of `k` standard deviations of a known normal
+  spread. At `k = 3` it is 27.2 / 4.53 / 3.39 times the stored standard deviation for 3 / 10 / 30 images. Good parts with
+  normal noise are then flagged at 0.27 % of the pixels instead of 16.8 / 2.4 / 0.7 %.
+- **The default stays `k` std, with the same masks as before**, because the wider band misses real defects (next section). With
+  fewer than 10 good images the default now gives a RuntimeWarning.
+
+### Print verification: `do_ocv_simple` compares a character with `create_ocv_proj`
+
+- `do_ocv_simple(pattern, model, polarity=...)` answers `ok`, `defect` or `unsure` with the quality, the measure that decided and
+  all measures: skeleton distance over the noise floor of the same print, amount of ink, overlap, largest missing or extra piece,
+  edge blur, contrast, ink in another place, ink out of reach. The model of `create_ocv_proj` now also keeps its training images; `mean` and `std` are as before.
+- Share answered ok, 14 drawn characters about 70 px high, 1 / 5 training images (840 good prints, 210 of each defect): good
+  prints 97.3 / 100 %, the others `unsure`, none `defect`; another character, a missing square of 20 % of the height, strokes 2 px
+  thinner or 3 px thicker, contrast 0.6 and below, six specks of 4 px, no ink 0 % (95 % upper limit 1.4 %). **Not reliably seen**:
+  a missing square of 10 % (1.0 / 8.6 %), strokes 1 px thinner (49.5 / 69.5 %), 1 px thicker (58.1 / 89.5 %) or 2 px thicker
+  (0.5 / 7.1 %), blur of 1 px (31.4 / 98.1 %) or 2 px (0 / 10.5 %).
+- `do_ocv_simple` also compares two things for ink in the wrong place. `apart`: **a little ink in another place, such as the dot of a dotted 0, the foot of
+  a 1 or the bar of a G, makes the character `unsure` or `defect`**. `outside`: ink too far from
+  the character to be compared with it is `unsure`. Look-alike characters in 12 fonts, 70 px high: 14 of 736
+  wrong ones are `ok` (1.9 %; 95 % upper limit 3.0 %); right ones `ok` 1,277 of 1,328.
+  The 14 are pairs that the font draws nearly alike (I and l in Arial and Calibri, 0 and O in Georgia, l and 1 in Times).
+- On photographs of real prints: good label digits are ok, other digits are not; good dot-matrix characters come out unsure as
+  often as ok, and a worn digit with thin white streaks and a partly faded one passed as ok.
+- `apply_bead_inspection_model` on two photographs of sound welds answers `defect`: the welds are hardly brighter than the metal.
+  It is for beads that differ from the ground in brightness.
+
+### Bead inspection and variation model: checked again on other drawings and on photographs
+
+- Bead, drawn another way (straight, slanted, arc and S; noise to 0.2, blur 1 px, uneven light 0.3; `thresh` 0.5, path
+  every pixel): good beads flagged 0 % before, 0 to 4 % now (4 % at noise 0.2 with the path 1 px off); 2 px gaps found 0 %
+  before, 96 to 100 % now; 4 px gaps 0 and 100 %; a bead beside the path by 4 px 0 and 100 %. **A 1 px gap is not reliably
+  found**: 100 % when sharp and free of noise, about 80 to 90 % with noise, 12 to 25 % in uneven light, 0 % with 1 px
+  blur, and at most a quarter at the default `thresh` 0.3.
+- `width_tol` called good beads "wide" on a path in whole pixels (up to 9 points of an arc at `width_tol=1`), next to a
+  right-angled corner and at repeated points. The direction is now taken over one bead width, repeated points are dropped, and
+  next to a sharp corner the width is not judged (`notes` gives the number of points).
+- `widen=True` with few images or a large `k` (2 images at `k = 3`, 3 at `k = 5`, 10 at `k = 10`) gives a band wider than the whole
+  brightness, and a hole through the part passes: both compare functions warn, and also when the band is more than 3 times
+  `k` std (4 images or fewer at `k = 3`). `python -OO` imports the module.
+- Photographs with real defects (VisA: pcb1, pcb4, cashew; a sixth of the size, shifted into place, 60 defective and 40 good
+  each, `k = 3`; lowest to highest of the three products, in %):
+
+  | good images | flagged on good parts, default / `widen=True` | defects covered to a fifth | defective parts missed (no blob of 20 px) |
+  |---|---|---|---|
+  | 3 | 16 to 29 / 0.3 to 2.3 | 77 to 98 / 1 to 42 | 0 / 0 to 79 |
+  | 10 | 2.9 to 15 / 0.7 to 9.0 | 58 to 87 / 34 to 84 | 0 / 0 to 16 |
+  | 30 | 1.2 to 13 / 0.7 to 11 | 57 to 86 / 50 to 84 | 0 to 7 / 0 to 16 |
+
+- With `widen=True`, noise with heavy tails keeps more false pixels than `k` says (Laplace and t with 4 degrees of freedom: 1.5 % with 30 images,
+  where 0.27 % is meant).
+
+### Industrial surfaces and their defects, grown from how they are made (`surfacegrow`)
+
+- `grow_surface`: a surface from a recipe, a list of steps that can be saved as JSON: polish, hairline, turning, milling, shot
+  blast, rolled, cast, weld, knurl, paint, and the defects scratch, dent, crack, rust and peel. Gives the height in µm, colour,
+  roughness, and for each defect its mask, length, width and depth. `surface_parts` and `surface_recipes` list what there is;
+  a kind of your own is a list of parts. `surface_image` lights the surface from a chosen side.
+  - A dent keeps the marks under it (squashed by `flatten`, default 0.5, at the bottom), bends smoothly at its
+    edge and rises a little there (`rim`, default 0.1 of the depth); a spread patch, rust and a peeled coating
+    have an edge that is a smoothstep 2 px wide; one chip scratch per cutting step by default, 2 µm wide and a
+    tenth of the crest height deep (was 3, deeper).
+- Checked: the turned profile equals the lowest of the tool circles (crest `r - sqrt(r^2 - f^2/4)`), the shot coverage is the one
+  asked up to the edges, the waviness has the Sq and the slope of the spectrum asked. The look is a model: against measured
+  steel and aluminium samples the hairline is too steep and too even across wavelengths. Example: `examples/surface_with_defects.py`.
+
+### Shallow water over a bed (`shallowwater`)
+
+- `shallow_water_2d`: spills, dam breaks and sloshing over any bed, dry ground included; `thacker_bowl`: an exact answer with a
+  moving shoreline. Checked against the dam break on dry and wet beds (depth within 0.5 % at 200 cells, the same at 45 degrees),
+  steady flow over a hump (0.04 %) and a step (0.9 % at the step), and still water over steps and walls (1e-15 m/s).
+- Told with a number and a warning where the equations are not true: waves short against the depth (`short_wave_error`), a bed
+  steeper than 1 : 3 under moving water (`steep_share`), and waves that meet an open border at an angle (`open_border_echo`;
+  16 % of the wave comes back at 45 degrees). No friction, viscosity or surface tension. Example: `examples/tank_spill_bund.py`.
+
+### The colour of the light, and white balance from a grey card (`colorconstancy`)
+
+- `illuminant_estimate`, `white_balance`: the light's colour from a grey card (0.03 degrees against a spectral calculation of
+  its own with the CIE observer), or without one from four assumptions about the scene. `card_value=` also takes a change of the
+  exposure out.
+- For a pass / fail on colour the result says itself whether it is fit (`for_pass_fail`), and `white_balance` warns when it is
+  not: without a card, when the card does not see one light all over, when a channel is clipped below 1, when 12-bit data sits in
+  a 16-bit image. `not_checked` lists what the image cannot show. Mixed light that several cards show is refused; without cards it
+  is only a warning, for 6 to 30 of 120 photographs under one light looked mixed too (Cube++, CC BY 4.0).
+- The card itself is checked for a second light in a pattern as fine as the shadows of slats, for a channel that stops at one
+  value below full scale, and for being too dark to read; a black card among several no longer hides that the others disagree,
+  in any order of the labels. On 600 drawn pictures each: a low cap passed without a word 0 times, fine shadows 9 times (each time
+  the light was right to 0.1 degrees); a good card in plain noise was turned down 0 times, after a JPEG 26, after strong noise
+  reduction 83 (its coloured blotches look like a second light).
+- `full_scale=` says which value stands for 1: 4095 for 12-bit data in a 16-bit image, 65535 for a 16-bit picture that is only
+  dark. Without it such an sRGB picture is not fit for a pass / fail, as the values do not tell the two apart; a linear one is.
+- **A card does not undo another type of lamp.** 42 surfaces with measured reflectances, perfectly corrected by the card, still
+  differ from daylight by Delta E 2000 0.9 (D50), 1.7 (white LED), 5.6 (fluorescent FL2) and 5.7 (incandescent) in the median. Of
+  120 parts judged with a limit of 3, 114 kept their verdict under D50, 46 under incandescent light; compared with a good part
+  under the same light, 119 and 108. `examples/color_inspection_under_changing_light.py` shows how.
+- `awb_gains`, `color_correction_matrix` and `illuminant_from_dichromatic_planes` say white balance and colour constancy in their
+  text and point there; they compute what they did.
+- **Clipped parts are said.** A well read light does not bring back a colour that was cut off: the result counts and places the
+  pixels clipped in the picture and those that go above 1 (`clipped`), `white_balance` warns above 0.1 % of the pixels, and
+  `return_info=True` gives their mask.
+  Below full scale a pile at the largest value counts as clipped when other pixels come up close to it or another channel stops at the
+  same value; else it may be one even surface, is not counted, and `not_checked` names the value and the number of pixels.
+
+### Drift of an inspection run at a fixed threshold (new module `inspectdrift`)
+
+- New module `inspectdrift` (numpy only). `drift_baseline` learns a period accepted as good
+  (the score, and streams such as brightness or focus); `drift_monitor` says `stable` / `drifting` / `stop` per part,
+  since when, in which stream, what the threshold now does, the cause where it can be told, and an audit line;
+  `drift_audit_check` checks a log of such lines.
+  - The false alarms are asked for as an interval: `false_alarm_every=100000` parts by default, shared among all that
+    is watched (level and spread of each stream, the reject rate, a frozen signal). Scores need not be normal: they
+    are followed as normal scores of their ranks, with limits simulated from the baseline itself.
+  - Measured on lines that did not change (baseline 500 and 2000, 60 runs of 20 000 parts each): 55 in 13.9 million parts for
+    independent scores (normal, heavy-tailed, skewed, 40 % and 70 % exactly 0, 2 % defects); autocorrelation 0.5:
+    11 in 2.3 million parts; 0.8: 15 in 2.3 million parts; 0.95: 56 in 1.7 million parts (the baseline's `notes` say it is less sure).
+  - A day's swing or shift change that the baseline does not contain whole stops the line; learn whole cycles.
+  - Steps at autocorrelation 0 are stopped after a median of 364 (0.5 sigma), 29 (1 sigma) and 7 parts (2 sigma), at
+    0.5 after 229 (1 sigma) and 17 (2 sigma). A drift of 0.1 sigma per 1000 parts takes about 4200 parts, with
+    `lam=0.02` about 2400. The start is right for a step and late for a slow drift.
+  - Scores of independent sign whose size comes in calm and restless stretches: 225 stops in 2.4 million unchanged
+    parts at one asked in 10 000 (240 allowed; 17 226 before this was simulated). `lam` near 1 leaves the EWMA without
+    memory: it cannot stop at a rare interval then, and `notes` says so.
+  - The cause is `imaging` or `parts` only with golden shots that carry the score, are precise enough and, for `parts`,
+    reach near the threshold: shoot a usual part and one near the threshold (`golden={"score": 2-D, one row per part}`).
+    Otherwise `unknown`. In simulated changes of one known cause, the imaging was blamed on the parts in 0 of 1920 and
+    the parts on the imaging in 5 of 1960 runs. With one golden part far from the threshold a change of the parts is
+    `unknown`. The reject rate estimated for a moved imaging stands beside the counted one, and a contradiction is
+    said (`estimate_agrees`).
+  - One of several golden parts whose shots never varied is named and left out; the shifts of the others are told, and `parts` has
+    None at its place.
+  - A log cut off at its end is a valid chain: keep the last hash elsewhere and pass `last_hash`.
+  - Alarms more than 1000 parts apart are told as separate changes, the latest one: a drift so small that it alarms only
+    now and then is dated late (0.5 sigma at autocorrelation 0.5: median 1000 parts late).
+  - `previous=` goes on from the last call, also from its `carry` and `audit` kept as JSON: lots of any size give the
+    same answer as one long series (state, since when, cause, counted rejects). Another threshold or version is refused.
+  - A constant stream beside the score is named and not watched; the score is.
+
+### Line defects found and measured in the image (new module `linedefects`)
+
+- `line_defects(image, false_per_image=0.1, *, reference=None, score_map=None, threshold=None, ...)`: scratches, cracks and
+  fibres as lines with their ends, length, width, depth (contrast times width), contrast, angle, straightness and gaps, each
+  measure with an error; `read_on` and `note` say where a line was read and when the image does not settle which line it is.
+  `line_reference(images)`: 3 or more good images learnt once.
+- With good images two maps are joined, the patch anomaly map and the line score on the image whitened by the good images'
+  spectrum, and the threshold is counted on good images left out for the two together.
+- 960 drawn scratches on eight simulated surfaces, every method cut at 0.1 false regions per image: 575 found, the patch
+  anomaly map alone 531, the Sato filter 281. On 102 photographed defects (four sets by others) 79, the patch map alone 81.
+- Drawn lines on a plain and on an unevenly lit ground, 100 px long and 3 px wide or more: straight, curved, tapered, cut by
+  the image border, crossing, and parallel 6 and 10 px apart all read right, 15 pictures each.
+- Weak grounds, with the numbers, are in the module text: milling marks and cast skin (7 and 10 of 120 found), rolled sheet
+  (53), shot blast (66), and scratches along the streaks of a hairline finish (103 found, about half their length read).
+- 1448 x 1448 on 3 cores: 16 good images learnt in 173 s, one image 7.3 s, 3.1 GiB.
+- What the error bars promise is written down: one bar holds the true value in 68 % of the cases or more, two in 95 %. On
+  180 drawn lines of 1.5 to 20 px every measure does. Not on textured grounds; there the text gives the numbers.
+- A line outside `region=` is not reported inside it, a line that crosses the border ends there; dark and light lines that
+  cross are both read; a mark up to 24 px wide is one line; the ends of a bent line lie on it (`ends_err_px`).
+- 420 drawn scenes of those kinds (a line outside or across the border of the region, crossings, part edges, wide marks,
+  bent lines, a scratch beside an edge): 2 wrong without a note (95 % upper bound 1.5 %), 242 before these changes.
+- Images with many lines take up to twice as long to read (concrete cracks 256 x 256: 1.9 s instead of 1.3 s).
+- A dark and a light line side by side, with the ground visible between them, are two lines, and neither counts in the depth of the
+  other. Of 120 new drawn pairs one line was missing in 112 before and in 0 now; the depth of the first line was outside twice its error in 90 of
+  180 (pairs, and pairs of which one polarity was asked for), now in 1. A rim that touches the line is still taken off its depth; the module text gives
+  the numbers.
+
+### `scratch_regions`: the edge of a part is no scratch
+
+- A region where the raw image returns to the ground on one side only (a step between two gray levels) is left out of
+  `regions` and `labels`, and `notes` counts them. It does not find steps.
+
+### `scratch_regions`: counting and line score faster, results unchanged
+
+- The regions of a good image are counted for all thresholds in one pass, and the line score runs over bands of rows. The
+  counts and the line score are the same to the last bit; the whitened image differs by rounding only (scipy.fft).
+
+### The practical series: one job, from the photo to the report
+
+- New command `fullseye count` (`fullseye.practical.count`): one photo of tablets, screws, parts or cells → the count, the sizes, good or
+  bad for each object with the reason, and a report (HTML in one file, Excel, CSV, a picture per step). It chooses its own settings, says
+  why, and takes yours with `--set`. Good can be a rule (`--accept`) or a place in the photo (`--frame`). `--one` shows it
+  one object when all are of one kind. `pipeline.json` holds the ops with
+  the values used; an AI that runs it with `fullseye_pipeline` gets the same regions. Guide with the measured limits:
+  `docs/practical/count.md`, `docs/practical/count.en.md`.
+- What it did not judge it does not call good: with fewer than five objects, or sizes too equal to compare, the verdict is "not judged".
+  It warns of parts joined face to face, dimmer parts left out, and one object cut in two by a line.
+- New command `fullseye size` (`fullseye.practical.size`), MCP tool `fullseye_measure_size`: holes, widths and distances in mm by comparison
+  with photos of a master, with U (95 %) and OK / NG / unknown, and a report with a chart. Without a master it gives an estimate, never a
+  verdict. Without `--edge-tol` and `--height-tol`
+  every verdict says that differences in chamfer and thickness were not looked at. A part
+  that lies in another place than the master, or has dirt or a chip on an edge, is not judged.
+  An edge whose brightness profile is not that of the master (chamfer, finish, light from one side) widens U, or is not judged. Guide: `docs/practical/size.md`, `size.en.md`.
+- `fullseye size`: an edge that is a little blunter or sharper than that of the master (chamfer, focus or movement, a photo cannot tell which)
+  makes U larger and is named in the reason or a note. A chamfer 0.05 mm wider went through as a little blur before: of 450 new drawn photos
+  with another chamfer 126 had a wrong verdict, now 8. Parts like the master are judged as before (359 of 1260 items, 365 before); blurred photos
+  are more often unknown. `checks` in `result.json` has a new entry `blunt`.
+- `fullseye size`: value ± U is compared with the one interval that `tol`, `min` and `max` leave together. A second, wider tolerance no longer turns
+  unknown into NG, and a size that lies outside with all of its U is NG also when U is wider than the tolerance. Limits that leave no size are refused.
+- A condition on `holes`, `area_holes` or `euler_number`, or `--set holes=keep`, sees every hole. A part with a dark place that may be a small hole or one
+  close to the edge is "unclear", and so is one that passes only with a hole filled that the others have not. In uneven light every object is measured
+  at the brightness of its surroundings as well. Drawn parts, bad ones that passed and the limits: `docs/practical/count.md`, section 5.
+- `pipeline.json` has the step that sorts good from bad only where that step alone gives the answer of `fullseye count` (`judged`). Otherwise it ends
+  with counting and measuring, and the answers stand in `verdict`.
+- `fullseye size` with marks on the fixture (`--anchor`): the marks show what the camera did, not a part that leans, and a part tilted by 4.8 degrees
+  whose holes are 18.064 mm apart passed as 18.001. The tilt of the part is now seen (it narrows to one side, its holes are oval), goes into U
+  as `tilt`, and is named in a note. The edge points are laid on the plane of the marks before a circle is fitted; the centre of a hole seen at an
+  angle was off by 0.03 mm from 45 mm away. Of 1300 sizes in new drawn photos tilted by 0 to 8 degrees, 58.9 % lay within U before and all 1300 now;
+  185 of 702 verdicts were wrong before, 0 of 302 now. That holds when the camera leans as well: a slot of 3.842 mm passed a minimum of 3.844 mm with
+  the part at 2.5 and the camera at 3.3 degrees, and is unknown now. The price is fewer verdicts and a U that is larger for flat parts too.
+
+### Faster in 1.3.8
+
+- `overlay_labels`: painted once per colour instead of once per label, the same values.
+- `blob_seeds` and `blob_split`: the same bits, `blob_seeds` 4.15 s → 0.11 s on a 900×900 picture with 49 touching discs. Rows and columns
+  are swept whole, and a piece with one seed no longer goes through the ordered flooding.
+- `sk_remove_holes` no longer prints a deprecation warning at every call with scikit-image 0.26 (same answer).
+
+### Stress from speckle photographs
+
+- `dic_displacement` aligns rigid motion by part and refines local displacement
+  at full resolution. It returns per-point validity, remaining motion and a
+  brightness residual. Masked strain estimates also respect part boundaries.
+- `stress_from_strain` converts tensor strain to elastic stress change and
+  reports the uniform biaxial component in MPa alongside the full maps.
+- `stress_uncertainty` estimates component half-widths in MPa from no-load
+  photographs. The [worked example](docs/pocs/dic-stress.md) starts with a user
+  photo pair and checks coverage on independent synthetic loaded photos.
+- A note names the share of the part whose brightness could not be matched, only above 1 %, and does not
+  blame the light: blur, a large movement or a different part do the same. `near_edge` is half the larger of
+  the two windows wide (pass `displacement_window`). Sharp shadow edges and paint that shines on one side
+  stay without a flag; the page has the numbers.
+
+### New: stress of a part from its shape, and a check with photographs
+
+Three functions in the 3-D ledger, category `part_stress`. Lengths in mm, forces in N, stresses in MPa. The names are provisional.
+
+- `cad_read_step`: reads a part from a STEP file, with the unit that the file declares and the outer size. Needs the optional package `cascadio` (`pip install fullseye[step]`).
+- `cad_compare_photo`: moves the photograph without load by the calculated displacement, measures it like the real photograph under load, and says whether a difference can be
+  seen. The limit comes from the noise and is fixed before the difference is looked at. It measures with `dic_displacement`: a turn and a shift of the part
+  are taken out first and the light is matched. The limit holds for squares of about 100 pixels that overlap by half. The result says how much of the part was not compared, because
+  the calculation does not reach it or because it could not be measured, and what no photograph can show. It also reads the result of another program (CSV with x, y, ux, uy).
+  More pictures without load (`still_photos`) widen the limit where the camera is noisier than the noise found in the pair, and never narrow it: the part does not move between them, so the
+  error of reading between the pixels is missing in them. As the only source of the limit they blamed 50 to 54 of 200 right calculations; now 3, 5 and 10 pictures blame 0 of 240 (below 1.3 %),
+  as without them. Of 240 comparisons with a wrong calculation (supports, load direction, thickness, Young's modulus, Poisson's ratio, hole; many of them small) 98 are seen without such
+  pictures and 88 with 5 of them.
+
+| case, default edge length | difference from the exact stress |
+|---|---|
+| plate with a hole, 40 mm wide, hole 10 mm: stress at the hole | 0.8 % |
+| NAFEMS LE1 | 0.6 % |
+| thick cylinder under inner pressure | 0.1 % |
+| bending beam, as a plate / as a solid | below 0.1 % |
+| the plate with a hole as a solid | 5.8 % with a warning; 2.5 % with a finer mesh at the hole |
+| loads on random strips of the end of a bar (width 0.02 mm to the whole thickness): force and stress, 225 plates | force at most 0.4 % off, stress at mid-length at most 1.9 %; 95 strips that bend the plate were all refused as a plate |
+| the same on solids: force and moment, 148 meshes | at most 0.3 % off; one strip of 0.02 mm, given as a function, was not found and refused |
+| simulated pairs of photographs with a right calculation (turned up to 5 degrees, shifted, other light, other patterns) | none of 240 reported as different (true rate below 1.3 %) |
+| the same plate held at half of one end only | reported, 2 to 3 times the limit |
+| the same plate with a thickness or Young's modulus that is 5 % / 10 % wrong (one pair) | 5 % not reported as a difference, but as 1.050 times the calculated strain / reported |
+
+Limits: not checked: yielding, buckling, fatigue, contact and bolts, heat. No result says that a part is safe.
+A support holds nodes of the mesh, so its ends can lie half an edge length off. When the place of a load is given as a function, a strip thinner than 1/133 of the thickness
+of a plate or 1/24 of an edge of a solid can be missed; a box has no such limit. Thin sheet as a solid needs very many elements. Places within 20 pixels of an edge of the part or of the picture are not compared with the photograph; the largest stress is often there. Without a measured load the
+size of the stress is not checked, and the result says so. Compared with simulated photographs only.
+
+- `cad_solve_stress`: stress and displacement from shape, supports and loads. A flat part of one thickness is calculated as a plate that is loaded in its plane,
+  every other shape as a solid; the result says which. A flat part whose loads or supports would bend it (a moment across the thickness, a pull on one face,
+  a support on one side of the middle that carries force) is calculated as a solid; an outline without a solid is refused. It is solved with two mesh sizes. The result has the change between them, how far the elements
+  disagree at the place that is read, the reaction forces and the outer size. A load acts on exactly the chosen part of the surface, also when that is a strip of 0.1 mm or ends in the middle of
+  an element; when the loads of a plate cover only a part of the thickness, a warning says that the stress close to them is higher than the mean that a plate gives. At a sharp inner corner or a clamped end the largest stress has no limit: the value is `None`, with the reason.
+  One support may select several separate places: each of them holds, also one that lies between the nodes of the mesh beside a held node.
+
+### Rust inside Python functions
+
+Some functions now run their inner loops in Rust when the compiled core `fullseye_native` is there. Without it, or when the Rust
+code declines, the Python code runs as before; `FULLSEYE_KERNELS_BACKEND=python` asks for Python. `native_routes()` shows which one ran.
+Python stays the reference: real numbers agree within 2.3e-10 of the largest value, whole numbers and labels exactly. When two
+edges are equally strong within rounding, the measuring functions take the choice of Python.
+
+Time of the whole public function, as a part of the time of the Python code (one thread; an independent measurement):
+
+| function | small | medium | large |
+|---|---|---|---|
+| `voxel_downsample` | 0.17 to 0.20 (5 to 100 points) | 0.10 (1000) | 0.08 (20000) |
+| `remove_statistical_outliers`, `statistical_outlier_removal` | 0.50 (20) | 0.48 to 0.54 (1000) | 0.49 to 0.50 (20000) |
+| `estimate_normals`, scattered points | 0.81 (20) | 0.84 (1000) | 0.78 (20000) |
+| `disparity_sgm` | 0.17 (21x16) | 0.25 (85x64) | 0.42 (341x256) |
+| `census_transform` | 0.15 (21x16) | 0.40 (85x64) | 0.13 (853x640) |
+| `features_sift` | 0.75 (21x16) | 0.36 (85x64) | 0.37 (341x256) |
+| `blob_features` | 0.21 (21x16) | 0.07 (85x64) | 0.02 (853x640) |
+
+The same for functions of codes, contours, blobs, meshes and pictures (medians of an independent measurement; 8-bit and real input):
+
+| function | small | medium | large |
+|---|---|---|---|
+| `xg_gen_polygons` | 0.42 to 0.57 | 0.23 to 0.87 | 0.32 to 1.05 |
+| `hough_line_trans_dir` | 0.24 to 0.25 | 0.08 | 0.10 |
+| `mesh_displace_fbm` | 0.83 | 0.67 | 0.69 |
+| `voxelize_solid` | 0.11 | 0.17 | 0.06 |
+| `level_set_reinit` | 0.34 to 0.36 | 0.41 to 0.51 | 0.32 to 0.33 |
+| `nurbs_surface` | 0.67 | 0.37 | 0.83 |
+| `blob_split` | 0.51 to 0.52 | 0.32 to 0.37 | 0.11 to 0.12 |
+| `blob_seeds` | 0.36 to 0.39 | 0.27 to 0.29 | 0.02 |
+| `qr_encode` | 0.28 | 0.37 | 0.69 |
+| `opening_seg` | 1.03 to 1.22 | 0.56 to 0.62 | 0.55 to 0.58 |
+| `dither_floyd_steinberg` | 0.09 to 0.11 | 0.01 to 0.02 | 0.01 |
+| `sg_kmeans_intensity` | 0.21 to 0.22 | 0.15 to 0.17 | 0.12 to 0.20 |
+| `phase_unwrap` | 0.05 | 0.05 to 0.10 (up to 256x256) | 0.12 to 0.32 (up to 1024x1024) |
+| `tf_radon_sinogram` | 0.44 | 0.29 | 0.38 to 0.39 |
+| `signal_to_img` | 0.71 to 0.76 | 0.34 to 0.36 | 0.03 to 0.04 |
+| `draw_polyline` | Python (5 points) | 0.04 to 0.05 (200) | 0.07 (3000) |
+| `r2_smallest_circle` | 0.40 | 0.09 to 0.10 | 0.01 |
+| `r2_smallest_rectangle2` | 0.41 to 0.42 | 0.10 | 0.01 |
+| `deform_tps` | 0.69 to 0.71 | 0.17 to 0.20 | 0.14 to 0.16 |
+| `r2_inner_rectangle1` | 0.56 to 0.58 | 0.15 to 0.16 | 0.14 to 0.15 |
+| `f2_shock` | 0.30 to 0.37 | 0.36 to 0.37 | 0.26 to 0.28 |
+
+- `optimize_pose_graph`: 0.02 to 0.12. `fit_cone`: 0.42 to 0.93. `iv_gradient_inpaint`: 0.01 to 0.51, least for large pictures.
+- `camera_calibration_lm` and `stereo_calibration_lm`: 0.19 to 0.41 for 3 to 8 views, 0.55 to 0.84 for 24 to 32 views. Boards nearly flat
+  to the picture take longer than before, 1.04 to 1.21.
+- `gray_histo` and `gray_histo_range`: 0.16 to 0.87, with the same counts and borders.
+- `render_symbol`: 0.14 to 0.22 for large symbols, and the peak of memory falls from 115 to 184 MB to 4 to 7 MB; the same picture bit by bit.
+- `xg_gen_polygons` is not faster for dense points with whole-number
+  coordinates, and `opening_seg` is not faster for very small pictures.
+- A compiled core that is installed but does not fit (another version) gives one `RuntimeWarning`; `fullseye doctor` names the reason.
+- `estimate_normals` is not faster for points on a grid or repeated points (1.01 to 1.02).
+- `apply_metrology_model`: the edge points differ by 9e-15 pixels at most. Where they lie badly for the fit (a small picture, a shape
+  near its border), the fit makes more of that: up to 1e-8 of the value in `params`.
+
+### Reading pictures
+
+`load` and `to_float01` turn whole numbers into 0..1 with one NumPy call and one array fewer, bit by bit as before. This is NumPy; the
+compiled core has no part in it.
+
+### Fits with the compiled core: the last digits
+
+`optimize_pose_graph`, `pose_graph_residuals`, `mean_edge_error`, `fit_cone`, `camera_calibration_lm` and `stereo_calibration_lm` use the
+compiled core when it is there. A solver stops where the error no longer falls, so the last digits of the answer move, about as much as when the points or edges are given in another order. The rule is now: at most 1/1024 of the spread that the noise
+of the data gives the answer, and no larger residual (`tests/fit_agreement.py`). `FULLSEYE_KERNELS_BACKEND=python` gives the digits of
+before. Examples:
+
+| fit | before | now | spread from the noise |
+|---|---|---|---|
+| pose graph with loops, one coordinate | 0.02579213395 | 0.02579213703 | 0.007 |
+| calibration, 8 views of 63 points, `fx` | 903.8807476521 | 903.8807476543 | 0.64 |
+| the same, the first distortion term | -0.196246237293 | -0.196246237164 | 0.009 |
+| calibration, 4 views of 20 points, the first distortion term | -0.172287551 | -0.172287530 | 0.1 |
+| cone, a coordinate of the tip | 3.001897005 | 3.001897006 | 0.004 |
+| cone seen over 0.6 rad, a coordinate of the tip | 0.983873 | 0.983878 | 0.16 |
+
+Calibration: `iterations` can differ too (29 before, 24 now in the second row). Views that hardly determine the camera (nearly flat to
+the picture) are fitted again in Python from the start, so the same problems are refused as before, with the same digits, but take
+1.04 to 1.21 times as long.
+
+`fit_torus` keeps Python: the core saves about a quarter of the time only, and where the points allow two answers it can end in the other
+one (4 of 48 hard problems). `FULLSEYE_KERNELS_BACKEND=native` uses the core.
+
+### `spc_capability`: one limit, and readings that are all equal
+
+- `lsl` or `usl` may be `None`: `cpk` and `ppk` use the distance to the other limit; `cp`, `pp` and `midpoint` are None. Before: `TypeError`.
+- Readings that differ only by the rounding of the arithmetic count as equal, in a subgroup too. `[0.1, 0.1, 0.1]` gave a Ppk of 1.96e15; now it is refused,
+  or with `sigma=` the Ppk is None.
+
 ## 1.3.7 — 2026-12-28
 
 ### `patchdist_score`: a picture on another pixel scale is refused

@@ -421,7 +421,7 @@ TOOLS: dict[str, dict] = {
                 "title": {"type": "string", "maxLength": 200, "description": "窓の題(省ける)"},
                 "zoom": _ZOOM, "at": _AT, "area": _AREA, "view": _VIEW,
                 "kind": {"type": "string", "maxLength": 20,
-                         "description": "値やファイルから分からない時の種類: 点群は points、高さは height、深度の絵は depth"},
+                         "description": "値やファイルから分からない時の種類: 点群は points、高さは height、深度の絵は depth。数式は formula(text に LaTeX、値は options の values {\"A\": 812.4})"},
                 "options": {"type": "object", "description": "その種類の設定。3-D: unit、up(z y x camera)、spacing \"x,y,z\"、exaggerate、origin(upper lower)。絵: lut \"turbo\"、range \"0,2.5\"、unit、steps。領域の表: labels [3,7]。どれも: overlays \"none\"(重ねた物を隠す)"},
             },
             "additionalProperties": False,
@@ -463,6 +463,37 @@ TOOLS: dict[str, dict] = {
         "inputSchema": {
             "type":"object","properties":{"path":{"type":"string","maxLength":1024},
             "vision":_VISION},"required":["path"],"additionalProperties":False},
+    },
+    "fullseye_measure_size": {
+        "description": (
+            "写真の部品の穴の径・幅・間隔(mm)を、寸法の分かっている見本(マスター)の写真と比べて測り、公差と比べて OK / NG / unknown を返す。"
+            "見本は置き直して撮った 5 枚以上。items の場所は見本の 1 枚目の画素。人へ伝える時は verdict でなく verdict_text をそのまま使う"
+            "(edge_tol や height_tol が無い時の『面取りと厚みの違いは見ていない』を落とさない)。masters が無ければ目安だけで、合否は出ない。"),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "path": {"type": "string", "maxLength": 1024, "description": "部品の写真(作業場所の中)"},
+                "masters": {"type": "array", "maxItems": 50, "items": {"type": "string"}, "description": "見本の写真。5 枚以上"},
+                "items": {"type": "array", "minItems": 1, "maxItems": 100, "items": {
+                    "type": "object",
+                    "properties": {
+                        "name": {"type": "string"},
+                        "circle": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}, "description": "だいたいの x, y, 半径(px)"},
+                        "across": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number"}, "description": "端から端 x1, y1, x2, y2(px)"},
+                        "between": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "string"}, "description": "2 つの穴の name"},
+                        "outer": {"type": "boolean"}, "master": {"type": "number", "description": "見本の校正値 mm"},
+                        "u_master": {"type": "number", "description": "その標準不確かさ mm"}, "nominal": {"type": "number"}, "tol": {"type": "number"},
+                        "min": {"type": "number"}, "max": {"type": "number"}},
+                    "required": ["name"], "additionalProperties": False}},
+                "edge_tol": {"type": "number", "minimum": 0, "description": "面取り・縁の丸みが見本と部品で違ってよい量 mm。知らなければ人に聞く"},
+                "height_tol": {"type": "number", "minimum": 0, "description": "厚みが見本と部品で違ってよい量 mm。distance と両方要る。知らなければ人に聞く"},
+                "distance": {"type": "number", "exclusiveMinimum": 0, "description": "カメラから部品までの距離 mm"},
+                "lens": {"type": "number", "minimum": 0, "maximum": 20, "description": "写真の隅での歪み %(レンズの仕様書)。無ければ 3 と見込む"},
+                "anchor": {"type": "array", "minItems": 4, "maxItems": 20, "items": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}},
+                           "description": "治具の上の動かない丸い目印 x, y, 半径(px)を 4 つ以上"},
+                "mm_per_px": {"type": "number", "description": "見本が無い時の目安に使う"},
+                "lang": {"type": "string", "enum": ["ja", "en"]}},
+            "required": ["path", "items"], "additionalProperties": False},
     },
     "fullseye_load_stack": {
         "description": "作業場所の画像を何枚か読み、多フレームの op が受ける列のハンドル(seq<image> など)にする。",
@@ -1655,6 +1686,20 @@ def _load_template(a: dict, store: HandleStore) -> dict:
     result["content"][0]["text"] += "\nrole=template; pass this handle as pipeline.template_handle"
     return result
 
+def _measure_size(a: dict, store: HandleStore) -> dict:
+    """The practical job ``fullseye size``: the same answer as the command, as JSON."""
+    from fullseye.practical import size
+    photo, *masters = [np.asarray(store.load(q, color=False, _register=False)["_value"]) for q in [a["path"], *a.get("masters", [])]]
+    scale = {"mm_per_px": a["mm_per_px"]} if "mm_per_px" in a and not masters else None
+    try:
+        r = size.run(photo, a["items"], scale, masters or None, a.get("edge_tol"), a.get("anchor"), a.get("height_tol"), a.get("distance"), a.get("lens"))
+    except ValueError as e:
+        raise ArgError("fullseye_measure_size: %s" % size.say(e, a.get("lang", "ja"))) from e
+    answer = size.plain(r, a.get("lang", "ja"))
+    lines = [answer["verdict_text"]] + ["%s: %s  %s  %s" % (i["name"], i["value_text"], i["verdict_text"], i["reason"]) for i in answer["items"]] + answer["notes"]
+    return {"content": [{"type": "text", "text": "\n".join(lines)}], "structuredContent": answer, "isError": False}
+
+
 def _load_stack(a: dict, store: HandleStore) -> dict:
     arrays, provenance, notes, shapes = [], [], [], []
     pixels = 0; limit = int(get_system("mcp_stack_max_pixels"))
@@ -2653,7 +2698,7 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
                        "detail": pipeline_stage_limit_message(len(stages), max_stages)})
     graph_edges = _normalized_graph_edges(cat)
 
-    def graph_edge_for_variant(name, input_sort, input_sorts=None):
+    def graph_edge_for_variant(name, input_sort, input_sorts=None, params=()):
         all_candidates = list(graph_edges.get(name, ()))
 
         def sort_matches(expected, actual):
@@ -2661,9 +2706,15 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
 
         def edge_matches(edge):
             if input_sorts is not None:
-                return (len(input_sorts) == len(edge["inputs"])
+                wanted = edge["inputs"]
+                if len(input_sorts) != len(wanted) and _is_isolated(edge):
+                    # a number that the call gives by name in params is not among the references
+                    executor = edge["executor"]
+                    by_name = {n for n in executor.get("literal_inputs", []) if n in params}
+                    wanted = [s for n, s in zip(executor.get("data_names", []), wanted) if n not in by_name]
+                return (len(input_sorts) == len(wanted)
                         and all(sort_matches(expected, actual)
-                                for expected, actual in zip(edge["inputs"], input_sorts)))
+                                for expected, actual in zip(wanted, input_sorts)))
             if input_sort is None:
                 return True
             actual = normalize_sort(input_sort)
@@ -2767,7 +2818,7 @@ def validate_pipeline(stages: list[dict], start_sort: str | None, cat: Catalog, 
                 resolved_sorts.append(normalize_sort(meta["sort"]))
             if len(resolved_sorts) == len(refs):
                 input_sorts = resolved_sorts
-        edge = graph_edge_for_variant(name, cur, input_sorts)
+        edge = graph_edge_for_variant(name, cur, input_sorts, spec.get("params") or {})
         isolated = _is_isolated(edge)
         literal_names = []
         expected_inputs = list(edge["inputs"]) if edge else []
@@ -4609,6 +4660,8 @@ def _show(a: dict, store: HandleStore, max_structured_bytes: int | None = None) 
     if any(a.get(k) is not None for k in fullseye_view_text.KINDS):
         if a.get("handle") is not None or a.get("path") is not None:
             raise ArgError("fullseye_show shows one thing in one call: call it once for each, they get windows of their own")
+        if str(a.get("kind") or "").strip().casefold() == "formula" and isinstance(a.get("text"), str):
+            return _show_formula(a, store, max_structured_bytes)
         return _show_content(a, store, max_structured_bytes)
     handle, path, said = a.get("handle"), a.get("path"), []
     if path is None and handle is not None and not handle.startswith(PREFIX):
@@ -4680,6 +4733,22 @@ def _show_kind_file(a: dict, path: str, more: dict, store: HandleStore, max_stru
         raise ArgError(str(exc).replace(real, store.display_path(real))) from None
     answer.update(_shown_facts(answer, store))
     return tool_result(str(answer), dict(answer), max_structured_bytes=max_structured_bytes)
+
+
+def _show_formula(a: dict, store: HandleStore, max_structured_bytes: int | None) -> dict:
+    """``text`` の LaTeX を数式の窓に出す(kind="formula" と言われた時だけ)。並びにして渡すので、.tex で終わる字でもファイルは読まない。"""
+    import fullseye_view
+    import fullseye_view_formula_model
+    try:
+        formulas, note = fullseye_view_formula_model.read_tex(a["text"])
+        answer = fullseye_view.show(formulas, title=a.get("title") or None, server=_myself(),
+                                    **{k: a.get(k) for k in ("window", "place", "screen", "zoom")}, **_kind_options(a, store))
+    except (OSError, TypeError, ValueError) as exc:
+        raise ArgError(str(exc)) from None
+    if note:
+        answer["note"] = note
+    answer.update(_shown_facts(answer, store))
+    return tool_result(str(answer) + (". " + note if note and note not in str(answer) else ""), dict(answer), max_structured_bytes=max_structured_bytes)
 
 
 def _show_file(a: dict, path: str, store: HandleStore, max_structured_bytes: int | None) -> dict:
@@ -5943,6 +6012,8 @@ def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = No
             return _load_template(a, store)
         if name == "fullseye_load_stack":
             return _load_stack(a, store)
+        if name == "fullseye_measure_size":
+            return _measure_size(a, store)
         if name == "fullseye_inspect":
             return _with_said(_inspect(a, store, max_structured_bytes=max_structured_bytes), said)
         if name == "fullseye_run_tiled":

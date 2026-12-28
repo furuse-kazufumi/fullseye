@@ -8,7 +8,7 @@ gpu: あり(許可リスト)
 examples: [optics_imaging, poc_grating_interferometry]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # angular_spectrum_propagate — OPTICS `wave` op
@@ -88,7 +88,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`cimage` を入力に取れる)
 
-[four_f_filter](four_f_filter.md) · [jones_apply](../polarization/jones_apply.md)
+[four_f_filter](four_f_filter.md) · [grow_surface](../grown_surface/grow_surface.md) · [jones_apply](../polarization/jones_apply.md)
 
 ## 同カテゴリ(`wave`)
 

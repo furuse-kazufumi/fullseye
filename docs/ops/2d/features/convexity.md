@@ -9,7 +9,7 @@ gpu: なし
 examples: [gallery2d_features, shape_factors_closed_form]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # convexity — 2D `features` op
@@ -38,6 +38,15 @@ measure.regionprops`` の ``area`` と ``area_convex`` の比。HALCON の
 ``convexity``（Shape factor for the convexity of a region.）に相当。
 
 ``a``, ``b`` は未使用。
+
+$$C = \frac{A}{A_{c}}$$
+
+v の中で一番大きいひと続きの塊についての値
+
+C = `return` · A = `area(v)` [px^2] · A_c = `hull_area(v)` [px^2]
+
+- `area`: 一番大きい塊の画素の数
+- `hull_area`: その凸包の画素の数
 
 ## 詳しい使い方ガイド
 

@@ -67,6 +67,12 @@ import registration_eval
 # 新規 op(hull3d/mesh_smooth/mesh_props/fit_primitives_ext)に加え、実在するが
 # レジストリ未登録だった正統 op(meshrepair/pcseg/volops)も surface して発見可能にする。
 import hull3d
+import cadphoto
+import cadstress
+import softbody
+import softgrip
+import softmesh
+import softrod
 import mesh_smooth
 import mesh_props
 import fit_primitives_ext
@@ -232,6 +238,8 @@ _MOD = {"match3d": match3d, "feat_harris": feat_harris, "feat_spin": feat_spin,
         "motion_seg3d": motion_seg3d,
         "plane_sweep": plane_sweep, "sdf_ops": sdf_ops,
         "depth_bilateral": depth_bilateral, "registration_eval": registration_eval,
+        "softmesh": softmesh, "softbody": softbody, "softgrip": softgrip, "softrod": softrod,
+        "cadstress": cadstress, "cadphoto": cadphoto,
         "hull3d": hull3d, "mesh_smooth": mesh_smooth, "mesh_props": mesh_props,
         "fit_primitives_ext": fit_primitives_ext, "meshrepair": meshrepair,
         "meshres": meshres,
@@ -957,6 +965,24 @@ _CATALOG = {
         # 2 つの凸包の隙間(2026-11-15): 頂点集合 2 つ → 名前つきの dict(隙間・保証つきの上下限・最も近い点の組・
         # 分離の向き・線形計画の t)= table。measurement(スカラ 1 つ)にすると上下限と点の組が落ちる。
         ("convex_hull_gap", "hull3d", ["points", "points"], "table", False),
+    ],
+    # 柔らかい物(2026-12-27): 四面体の網・材料の表・釣り合いの結果はどれも名前つきの dict = table。取り違え(材料を網の
+    # 場所に渡すなど)は入口が理由を言って断るので、新しい型語は作らない。
+    "soft_body": [
+        ("soft_solid_mesh", "softmesh", ["mesh"], "table", False),
+        ("soft_box_mesh", "softmesh", [], "table", False),
+        ("soft_material", "softbody", [], "table", False),
+        ("soft_equilibrium", "softbody", ["table", "table"], "table", False),
+        ("soft_grip", "softgrip", ["table", "table"], "table", False),
+        ("cable_properties", "softrod", [], "table", False),
+        ("cable_shape", "softrod", ["table"], "table", False),
+        ("cable_stiffness_from_shape", "softrod", ["points"], "table", False),
+    ],
+    # 部品の形から応力(2026-12-27): STEP の形・応力の結果・写真との比べはどれも名前つきの dict = table。比べの写真は image2d。
+    "part_stress": [
+        ("cad_read_step", "cadstress", [], "table", False),
+        ("cad_solve_stress", "cadstress", ["table"], "table", False),
+        ("cad_compare_photo", "cadphoto", ["image2d", "image2d", "table"], "table", False),
     ],
     "mesh_process": [  # 三角形メッシュの処理(平滑化/簡略化/法線・面積・曲率)
         ("laplacian_smooth", "mesh_smooth", ["mesh"], "mesh", False),

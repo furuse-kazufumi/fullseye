@@ -291,7 +291,8 @@ def test_a_graph_is_drawn_at_every_size_and_copied_as_a_picture(pane, monkeypatc
 # --------------------------------------------------------------------------- #
 # words of the calls
 # --------------------------------------------------------------------------- #
-def test_show_without_a_screen_says_why_and_opens_nothing():
+def test_show_without_a_screen_says_why_and_opens_nothing(monkeypatch):
+    monkeypatch.delenv("FULLSEYE_VIEW_OFFSCREEN", raising=False)
     answer = fullseye_view.show(table=ROWS, limits={"area": [0, 800]})
     assert not answer and "a test is running" in str(answer) and "3 rows x 4 columns" in answer["content"]
     with pytest.raises(ValueError, match="one call"):

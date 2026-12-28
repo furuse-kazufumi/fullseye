@@ -574,6 +574,7 @@
   "create_texture_inspection_model": "final_genuine.create_texture_inspection_model",
   "apply_texture_inspection_model": "final_genuine.apply_texture_inspection_model",
   "create_ocv_proj": "final_genuine.create_ocv_proj",
+  "do_ocv_simple": "final_genuine.do_ocv_simple",
   "classify_image_class_gmm": "final_genuine.classify_image_class_gmm",
   "create_rectification_grid": "final_genuine.create_rectification_grid",
   "find_rectification_grid": "final_genuine.find_rectification_grid",

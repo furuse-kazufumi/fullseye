@@ -378,7 +378,7 @@ def test_optics_registry_is_connected():
     # 2026-09-05: optscene "scene" 44 op を追加 → 計 124。
     # 2026-09-15: optics "wave" に瞳形状 PSF 3 op を追加 → 計 127。
     # 2026-09-18: optics "polarization" に偏光カメラ 3 op を追加 → 計 130。
-    assert len(_OPT_RECS) == 508        # + light_section 13 op + hdr 8 op(2026-11-03)、+ bottle_background_map・bottle_fit_from_pattern(2026-11-11)、+ lens_file_drawing(2026-12-24)、+ lens_design_start(2026-12-25)
+    assert len(_OPT_RECS) == 519        # + light_section 13 op + hdr 8 op(2026-11-03)、+ bottle_background_map・bottle_fit_from_pattern(2026-11-11)、+ lens_file_drawing(2026-12-24)、+ lens_design_start(2026-12-25)
     #                                     + 光弾性 12 op(photoelastic) + fpm 6 op(fourierptycho、2026-10-23)
     #                                     + 有限消光比の偏光子 1 op(2026-10-23)
     #                                     + 音響物性 2 op(2026-10-22)
@@ -389,7 +389,7 @@ def test_optics_registry_is_connected():
     assert {"geometric", "wave", "imaging", "polarization", "design", "imaging_sim",
             "optimization", "illumination", "appearance", "interface", "mirror",
             "glassbody", "finish", "material", "surface",
-                "scene", "sensorchar", "sensorgeneral", "coherent", "shape_from_polarization", "light_transport", "cavity", "matprop", "spectral", "spectrometer", "fiber", "grating_interf", "moire_align", "telecentric", "linescan", "pixelshift", "plenoptic", "film", "confocal", "oct", "fpm", "drawing", "itof", "lensfile", "lensconfig", "lensglobal", "lensmerit", "lensrender", "lenssolve", "lensstart", "lockin", "watermedia", "watervision", "radiosity", "tem", "noncoaxial", "omni360", "tolerancing", "photoelastic", "light_section", "hdr"} == {r["category"] for r in _OPT_RECS}
+                "scene", "grown_surface", "schlieren", "sensorchar", "sensorgeneral", "coherent", "shape_from_polarization", "light_transport", "cavity", "matprop", "spectral", "spectrometer", "fiber", "grating_interf", "moire_align", "telecentric", "linescan", "liquid_shape", "pixelshift", "plenoptic", "film", "confocal", "oct", "fpm", "drawing", "itof", "lensfile", "lensconfig", "lensglobal", "lensmerit", "lensrender", "lenssolve", "lensstart", "lockin", "watermedia", "watervision", "radiosity", "tem", "noncoaxial", "omni360", "tolerancing", "photoelastic", "light_section", "hdr"} == {r["category"] for r in _OPT_RECS}
     # the design / imaging_sim notes must say where their implementation lives
     for r in _OPT_RECS:
         if r["category"] == "design":
@@ -769,8 +769,9 @@ def test_chrome_translation_keys_are_real_source_strings():
     import ast
     # ★2026-10-12: 図が無い理由(``gen_op_figures.DOMAIN_MISMATCH`` の値)も ``T()`` を通すので、その表の原文もキーとして正しい
     lits = set()
-    for f in ("opdocs.py", "gen_op_figures.py"):
-        src = open(os.path.join(ROOT, "tools", f), encoding="utf-8").read()
+    # ★2026-12-27: 式の断りと言葉の説明(``formula_ops.NOTES`` / ``WORDS``)も ``T()`` を通す。使われている事は test_formula_help が見る
+    for f in ("tools/opdocs.py", "tools/gen_op_figures.py", "formula_ops.py"):
+        src = open(os.path.join(ROOT, f), encoding="utf-8").read()
         lits |= {n.value for n in ast.walk(ast.parse(src))
                  if isinstance(n, ast.Constant) and isinstance(n.value, str)}
     with open(os.path.join(ROOT, "docs", "i18n", "opdocs.json"), encoding="utf-8") as f:

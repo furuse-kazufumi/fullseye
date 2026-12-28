@@ -86,6 +86,9 @@ _INTERNAL = {
     # optional Rust 経路の内部基盤。利用者の入口は facade であり、ここは実測台帳の
     # 検証・照会と選択済み native candidate の dispatch だけを担う。
     "native_gate": 6,
+    # 2026-12-27: native_kernels runs single functions in Rust from inside the Python functions;
+    # the applications call those functions, not this module.
+    "native_kernels": 16,   # 2026-12-28: asked_for, histogram
     # 2026-12-09 1.2.10: lazy_optional の 5 本は optional dependency を遅延 import
     # する起動用の内部部品であり、利用者向け API ではない。
     # The five lazy_optional callables are startup infrastructure for optional imports,
@@ -254,6 +257,10 @@ _INTERNAL = {
     "fullseye_view_video_engine": 2, "fullseye_view_video_model": 4, "fullseye_view_video_pane": 2, "fullseye_view_video_sheet": 3,
     "fullseye_view_video_words": 2, "fullseye_view_video_work": 11, "fullseye_time_cli": 5, "fullseye_time_widget": 6,
     "fullseye_time_words": 1, "fullseye_view_cube": 4,
+    # ★2026-12-27(feat/formula): 数式を組む部品。利用者の入口は台帳の formula_* / annotate_formula / result_latex / op_formula、
+    #   `import formula` の write_formula_docx など、fullseye.show(kind="formula")。下はその内側(読む・組む・値を入れる・書く・窓)。
+    "formula_fill": 7, "formula_report": 5, "formula_results": 1, "formula_set": 13, "formula_tree": 17, "formula_units": 4,
+    "fullseye_view_formula_model": 11, "fullseye_view_formula_pane": 1,
 }
 
 #: **出すべきなのに出ていない**。ここは減らしていく側の台帳です。
@@ -640,7 +647,15 @@ def test_pending_exposure_shrinks_when_fixed():
 # 2026-12-27 領域の表の窓の「重なりで選ぶ」: 2228 → 2232(+4)。fullseye_view_pattern(窓なし)。同じ日に表示の割合の書き方 percent で 2233。見本から範囲を決める(fullseye_view_mt 6、judged 1)で 2240。入口は show(pattern=…) と windows("do", …, what="pattern …")。
 # 2026-12-27 1.3.7 の枝を合わせた木で数え直した値: 2244(窓の枝の 2240 と、posetree の 5 のうち重なりを除いた分)。
 # 2026-12-28 1.3.6 の最終を合わせた値: 2246(`arrayform` の内部の補助 `refuse_masked`・`no_masked` の 2。穴のある配列を断る印で、op ではない)。
-_HIDDEN_FUNCTIONS_TODAY = 2246
+#   (数式の枝の前の値) _HIDDEN_FUNCTIONS_TODAY = 2158
+# 2026-12-27 feat/formula(数式を組む・値を入れる・窓、この機械の実測): 2158 → 2212(+54)。上の _INTERNAL に足した 7 モジュールの 50、
+#   formula の write_formula_docx / pptx / html(ファイルを書くので台帳に載せず import formula で呼ぶ)の 3、formula_ops.formula_html の 1。
+#   (独立の点検の直しの前の値) _HIDDEN_FUNCTIONS_TODAY = 2212
+# 2026-12-27 数式の点検の直し: +6。formula_units の 4(単位の換算の内側)、formula_ops の typeset_page(頁を開く時に組む)と plain_symbol。
+# 2026-12-27 native_kernels.try_*(関数の中から呼ぶ Rust 経路 10 本): 2158 → 2168(+10)。
+# 2026-12-28 1.3.8 の枝を合わせた木で数え直した値: 2330。数式の組み立て・Rust の核の呼び口・新しいモジュールの内側の部品で、op は台帳に載せて数から外した。
+#   formula_tree は 12 → 17(関数の引数の範囲・並んだ数の決まり。値・MathML・Office が同じ 1 つを使う内側の部品)。
+_HIDDEN_FUNCTIONS_TODAY = 2330
 
 
 def _hidden_total():

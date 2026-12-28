@@ -6,6 +6,10 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">使い方</h3>
 <p>短い円弧を含む <code style="color:#22d3bf">(row, col)</code> 点に幾何距離の最小二乗で円と半径を当てはめる。</p>
 <p>Kåsa&#x27;s algebraic fit supplies the initial centre and radius, then a Levenberg--Marquardt solve minimises <code style="color:#22d3bf">hypot(x-cx, y-cy) - r</code> (Chernov &amp; Lesort 2005).  Returns <code style="color:#22d3bf">cy</code>, <code style="color:#22d3bf">cx</code>, <code style="color:#22d3bf">r</code>, geometric <code style="color:#22d3bf">rms</code>, <code style="color:#22d3bf">iterations</code> and <code style="color:#22d3bf">converged</code>. <code style="color:#22d3bf">max_iterations</code> is the maximum number of function evaluations. <code style="color:#22d3bf">radius_limit_factor</code> bounds the fitted radius relative to the point-cloud span; an exceeded bound is reported as <code style="color:#22d3bf">ValueError</code> instead of returning a line-like, effectively infinite circle. Non-finite, collinear, or fewer than three points are also rejected.</p>
+<p><code class="formula">s = \sqrt{\frac{S}{n}}</code></p>
+<p>s = <code style="color:#22d3bf">rms</code> · S = <code style="color:#22d3bf">sum((hypot(points[:, 0] - return[&#x27;cy&#x27;], points[:, 1] - return[&#x27;cx&#x27;]) - return[&#x27;r&#x27;])**2)</code> · n = <code style="color:#22d3bf">len(points)</code></p>
+<p>教科書の形(この op の計算とは違う):</p>
+<p><code class="formula">s = \sqrt{\frac{S}{n - 3}}</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>
 <p style="margin:2px 0 2px 12px">• サンプルデータ カタログ(DL URL / ライセンス) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。</p>
 <p style="margin:2px 0 2px 12px">• 演算子の来歴・参考文献 — この op 族の元になった研究/手法の出典。</p>

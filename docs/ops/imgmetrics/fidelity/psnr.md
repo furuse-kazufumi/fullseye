@@ -8,7 +8,7 @@ gpu: なし
 examples: [image_quality_metrics, poc_camera_shake_deblur, poc_dehazing, poc_focus_stacking, poc_iqa_tid2013, poc_pixel_shift, poc_real_deblur_honesty, poc_superresolution_limits]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # psnr — IMGMETRICS `fidelity` op
@@ -26,6 +26,22 @@ version: 1.3.7  # fullseye lib version this note was generated for
 平均を取ったときに嘘になる)。
 
 ``data_range`` の決め方は :func:`data_range_of` を参照。
+
+$$P = 10 \log_{10} \frac{R^{2}}{E}$$
+
+この式が成り立つのは次の時だけ: `mse(a, b) > 0`
+
+P = `return` [dB] · R = `data_range or type_range(a)` · E = `mse(a, b)`
+
+
+$$P = \infty$$
+
+この式が成り立つのは次の時だけ: `mse(a, b) == 0`
+
+P = `return` [dB]
+
+- `type_range`: 数の型の幅: uint8 は 255、uint16 は 65535、bool と 0 から 1 の実数は 1
+- `mse`: 差の二乗の平均
 
 ## 詳しい使い方ガイド
 

@@ -8,6 +8,8 @@
 <p>&gt; Die ausführliche Beschreibung unten ist der Originaltext — Zusammenfassung und Überschriften sind übersetzt.</p>
 <p>返り値は整数で、Clopper--Pearson の全数成功時の閉形式 <code style="color:#22d3bf">(1-confidence)**(1/n) &gt;= p_min</code> に基づく。たとえば POD &gt;= 0.90 を 95 % 信頼で示すには 29/29 が必要である。誤警報率 <code style="color:#22d3bf">p &lt;= p_max</code> を 0 件で示す件数は <code style="color:#22d3bf">trials_for_all_success(1-p_max, confidence=...)</code> と同じ。</p>
 <p>拒否(<code style="color:#22d3bf">ValueError</code>): <code style="color:#22d3bf">p_min</code> または <code style="color:#22d3bf">confidence</code> が有限な (0, 1) 外。</p>
+<p><code class="formula">n = \left\lceil \frac{\ln ( 1 - C )}{\ln p} \right\rceil</code></p>
+<p>n = <code style="color:#22d3bf">return</code> · C = <code style="color:#22d3bf">confidence</code> · p = <code style="color:#22d3bf">p_min</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Referenzen (Beispieldaten, Literatur)</h3>
 <p style="margin:2px 0 2px 12px">• Katalog der Beispieldaten (Download-URLs / Lizenzen) — 2-D nutzt skimage.data (BSD/Public Domain) plus synthetische Bilder, 3-D nennt Download-URLs echter Datenquellen (Stanford, PDS, …).</p>
 <p style="margin:2px 0 2px 12px">• Herkunft und Literatur der Operatoren — die Quellen der Forschung/Verfahren, auf denen diese Operatorfamilie beruht.</p>
@@ -15,7 +17,7 @@
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ausführbare Beispiele (verifizierte Samples, die diesen Operator wirklich aufrufen)</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:proportion_interval_audit">proportion_interval_audit</a> — <code style="color:#22d3bf">py -3.11 examples/proportion_interval_audit.py</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Typkompatible Folge-Operatoren (nehmen <code style="color:#22d3bf">scalar</code> als Eingabe)</h3>
-<p>—</p>
+<p><a style="color:#22d3bf" href="opspc:drift_baseline">drift_baseline</a> · <a style="color:#22d3bf" href="opspc:drift_audit_check">drift_audit_check</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Gleiche Kategorie (<code style="color:#22d3bf">pod</code>)</h3>
 <p><a style="color:#22d3bf" href="opspc:proportion_interval">proportion_interval</a> · <a style="color:#22d3bf" href="opspc:pod_ahat_fit">pod_ahat_fit</a> · <a style="color:#22d3bf" href="opspc:pod_from_ahat">pod_from_ahat</a> · <a style="color:#22d3bf" href="opspc:pod_hitmiss_fit">pod_hitmiss_fit</a> · <a style="color:#22d3bf" href="opspc:pod_false_call">pod_false_call</a> · <a style="color:#22d3bf" href="opspc:pod_decision_tradeoff">pod_decision_tradeoff</a></p>
 <hr style="border:0;border-top:1px solid #2c313f">

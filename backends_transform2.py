@@ -21,6 +21,7 @@ wrapper degrades a raised op to a benign clipped input).
 """
 from __future__ import annotations
 
+import native_kernels
 import numpy as np
 import tilestat as _tilestat
 from lazy_scipy import ndimage
@@ -87,6 +88,10 @@ def tf_log_polar(v, a, b):
     ``b`` adds a rotation offset (an angular shift) to demonstrate rotation ->
     column-shift."""
     x = _img(v)
+    import native_kernels
+    done = native_kernels.try_picture("tf_log_polar", x, (a, b), bits=False)
+    if done is not None:
+        return done
     H, W = x.shape[:2]
     if H < 3 or W < 3:
         return x
@@ -108,6 +113,18 @@ def tf_log_polar(v, a, b):
         order=1, mode="nearest",
     )
     return np.clip(out.reshape(H, W), 0.0, 1.0)
+
+
+def _turned_sums(x, angles):
+    """The column sums of ``ndimage.rotate(x, angle, reshape=False, order=1)`` for all angles, or None = use Python."""
+    from scipy.special import cosdg, sindg
+    centre = (np.array(x.shape) - 1) / 2
+    turns = []
+    for angle in angles:
+        c, s = cosdg(angle), sindg(angle)
+        turn = np.array([[c, s], [-s, c]])
+        turns.append(np.r_[turn.ravel(), centre - turn @ centre])
+    return native_kernels.try_lists("turned_sums", [x, turns], x.shape, (len(angles), x.shape[1]), bits=False)
 
 
 def tf_radon_sinogram(v, a, b):
@@ -132,6 +149,9 @@ def tf_radon_sinogram(v, a, b):
     angles = np.linspace(0.0, span, H, endpoint=False)
     from backends_tomo import _pad_to_diagonal_square, _resize
     x = _pad_to_diagonal_square(x)                  # square input: unchanged
+    sino = _turned_sums(x, angles)
+    if sino is not None:
+        return _unit01(_resize(sino, H, W))
     sino = np.empty((H, x.shape[1]), np.float64)
     for k, ang in enumerate(angles):
         rot = ndimage.rotate(

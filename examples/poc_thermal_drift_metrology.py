@@ -544,14 +544,17 @@ def section8_tool_gaps():
     #     ともに動く熱モデルではない。穴の半分(硝材側)が塞がった所見として名指しで除き、残りは 0 件のまま固定する。
     #     2026-10-19 に lockin_thermal_wave(周期加熱した板の表面温度 = ロックイン・サーモグラフィの熱波)が入った。
     #     これも語が当たるだけで、カメラの K の熱モデルではない(この門で 5 度目の偽陽性なので名指しで除く)。
-    known = {"thermo_optic_coefficient", "lockin_thermal_wave"}
+    #     1.3.8 の bos_density_from_temperature(空気の温度と密度)と drift_*(検査の点数が日とともに動くこと)も、
+    #     語が当たるだけでカメラの K の熱モデルではない。
+    known = {"thermo_optic_coefficient", "lockin_thermal_wave", "bos_density_from_temperature",
+             "drift_baseline", "drift_monitor", "drift_audit_check"}
     for kw in ("thermal", "temperature", "thermo", "drift"):
         hit = [n for n in allnames if kw in n.lower() and n not in known]
         assert not hit, (kw, hit)
     assert "thermo_optic_coefficient" in allnames, "materials の dn/dT op が消えた(所見を書き直すこと)"
     print("  (a) ★**カメラの熱モデルが 3 層のどこにも無い**('thermal'/'temperature'/")
-    print("      'thermo'/'drift' で 0 件。例外は 2026-10-14 の thermo_optic_coefficient = 硝材の dn/dT で、")
-    print("      レンズの焦点移動の材料側だけ)。校正 op は「ある時点の K」を返すだけで、")
+    print("      'thermo'/'drift' で名前が当たる op は、硝材の dn/dT・熱波・空気の密度・検査の点数の動きで、")
+    print("      どれもカメラの K の動きではない)。校正 op は「ある時点の K」を返すだけで、")
     print("      **K が時間とともに動く**ことを表す型が無い。")
     print("      `thermal_intrinsics(K0, dT, beta, gamma)` のような 1 本があれば、")
     print("      6 節の対策 C はそれを呼ぶだけになる。")

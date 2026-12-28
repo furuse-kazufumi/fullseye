@@ -8,7 +8,7 @@ gpu: なし
 examples: [optics_imaging, poc_zernike_aberrations]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # wavefront_stats — OPTICS `imaging` op
@@ -75,6 +75,11 @@ expansion, so it says nothing about wavefront structure finer than ``n_max``
 default sampling. Both limits compound; treat the Strehl as an indicator,
 not a measurement.
 
+$$S = e^{- ( 2 \pi \sigma )^{2}}$$
+
+S = `strehl` · σ = `return['rms_waves']`
+
+
 ## ファミリ共通の入力契約(fail-closed)
 
 optics の全 op は入力を検証してから計算する(黙って通さない):
@@ -110,7 +115,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[abcd_matrix](../geometric/abcd_matrix.md) · [sfr_from_edge](sfr_from_edge.md) · [paraxial_trace](../design/paraxial_trace.md) · [seidel_coefficients](../design/seidel_coefficients.md) · [spot_stats](../design/spot_stats.md) · [tolerance_analysis](../design/tolerance_analysis.md) · [wavefront_from_opd](../design/wavefront_from_opd.md) · [spot_diagram](../design/spot_diagram.md)
+[abcd_matrix](../geometric/abcd_matrix.md) · [sfr_from_edge](sfr_from_edge.md) · [grow_surface](../grown_surface/grow_surface.md) · [surface_image](../grown_surface/surface_image.md) · [paraxial_trace](../design/paraxial_trace.md) · [seidel_coefficients](../design/seidel_coefficients.md) · [spot_stats](../design/spot_stats.md) · [tolerance_analysis](../design/tolerance_analysis.md)
 
 ## 同カテゴリ(`imaging`)
 

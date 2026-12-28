@@ -8,7 +8,7 @@ gpu: なし
 examples: [poc_tdi_linescan]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # tdi_snr — OPTICS `linescan` op
@@ -35,6 +35,20 @@ TDI の段数 N ごとの SNR(``table``)—— EMVA 1288 の線形模型を段�
 
 **Raises** ``ValueError``: μ_p が負 / 段数が 1 未満・上限超え・整数でない / η が (0, 1] の外 / σ_d・σ_q² が負 /
 K が正でない / architecture が違う。
+
+$$S = \frac{N \eta \mu_{p}}{\sqrt{\sigma_{d}^{2} + \frac{\sigma_{q}^{2}}{K^{2}} + N \eta \mu_{p}}}$$
+
+この式が成り立つのは次の時だけ: `architecture == 'charge'`
+
+S = `snr` · N = `stages` · η = `eta` · μ_p = `photons_per_stage` · σ_d = `sigma_d` · σ_q = `sqrt(sigma_q2)` · K = `K`
+
+
+$$S = \frac{N \eta \mu_{p}}{\sqrt{N \left( \sigma_{d}^{2} + \frac{\sigma_{q}^{2}}{K^{2}} \right) + N \eta \mu_{p}}}$$
+
+この式が成り立つのは次の時だけ: `architecture == 'digital'`
+
+S = `snr` · N = `stages` · η = `eta` · μ_p = `photons_per_stage` · σ_d = `sigma_d` · σ_q = `sqrt(sigma_q2)` · K = `K`
+
 
 ## ファミリ共通の入力契約(fail-closed)
 
@@ -64,7 +78,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 
-[abcd_matrix](../geometric/abcd_matrix.md) · [wavefront_stats](../imaging/wavefront_stats.md) · [sfr_from_edge](../imaging/sfr_from_edge.md) · [paraxial_trace](../design/paraxial_trace.md) · [seidel_coefficients](../design/seidel_coefficients.md) · [spot_stats](../design/spot_stats.md) · [tolerance_analysis](../design/tolerance_analysis.md) · [wavefront_from_opd](../design/wavefront_from_opd.md)
+[abcd_matrix](../geometric/abcd_matrix.md) · [wavefront_stats](../imaging/wavefront_stats.md) · [sfr_from_edge](../imaging/sfr_from_edge.md) · [grow_surface](../grown_surface/grow_surface.md) · [surface_image](../grown_surface/surface_image.md) · [paraxial_trace](../design/paraxial_trace.md) · [seidel_coefficients](../design/seidel_coefficients.md) · [spot_stats](../design/spot_stats.md)
 
 ## 同カテゴリ(`linescan`)
 

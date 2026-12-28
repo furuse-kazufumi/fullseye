@@ -845,9 +845,24 @@ def _whole_type(values):
 
 
 def _whole_with_gaps(data, a):
-    """Whether a list that NumPy made float64 is whole numbers and nan, with numbers float64 may have rounded."""
+    """Whether a list that NumPy made float64 holds whole numbers that float64 may have rounded."""
     big = np.abs(a) >= 2.0 ** 53
-    return bool(big.any()) and all(isinstance(v, (int, np.integer)) or v != v for v in data)
+    return bool(big.any()) and (all(isinstance(v, (int, np.integer)) or v != v for v in data) or not all(map(_keeps, data)))
+
+
+def _keeps(v):
+    """Whether float64 holds the number *v* as it is."""
+    try:
+        return isinstance(v, (float, np.floating)) or float(v) == v
+    except OverflowError:
+        return False
+
+
+def _exactly(v, *others):
+    """*v* to be compared with *others*: Python numbers where float64 would round a whole number, else as it is."""
+    if v.dtype.kind in "iu" and any(isinstance(w, float) or getattr(w, "dtype", v.dtype) != v.dtype for w in others) and _far_from_zero(v, 0):
+        return v.astype(object)
+    return v
 
 
 class _Column:
@@ -881,6 +896,11 @@ class _Column:
                     and _whole_type(a[~none] if mask is None else a[~none & ~mask]):
                 # whole numbers with gaps stay whole: float64 cannot tell 2**53 from 2**53 + 1
                 fill, kind = 0, _whole_type(a[~none] if mask is None else a[~none & ~mask])
+            elif all(issubclass(t, (int, float, np.integer, np.floating, np.bool_)) for t in types - {type(None)}) \
+                    and not all(map(_keeps, a[~none] if mask is None else a[~none & ~mask])):
+                # beyond 64 bits, or large whole numbers among others: Python's own numbers, which compare exactly
+                a = np.array([v.item() if isinstance(v, np.generic) else v for v in a], object)
+                fill, kind = 0, object
             elif all(issubclass(t, (int, float, np.integer, np.floating, np.bool_)) for t in types - {type(None)}):
                 fill, kind = math.nan, np.float64
             else:
@@ -892,7 +912,7 @@ class _Column:
             a, mask = np.array([v or "" for v in _time_texts(a)], dtype=str), none
         k = a.dtype.kind
         self.eps = float(np.finfo(a.dtype).eps) if k == "f" else 0.0
-        if k not in "biufU":
+        if k not in "biufU" and not (k == "O" and kind is object):
             raise ConditionError("condition: column %r holds %s; numbers, yes/no or text can be compared"
                                  % (name, a.dtype))
         if k == "f":
@@ -1013,6 +1033,7 @@ class _Eval:
                 if lo > hi:                            # (with a period only when an end is open)
                     raise ConditionError("condition: the range of %s is upside down: %s is larger than %s"
                                          % (c.name, _num_text(lo), _num_text(hi)))
+                v = _exactly(v, lo, hi)
                 ok = (v >= lo) & (v <= hi)
             elif lo - hi >= c.period:
                 raise ConditionError("condition: the range of %s goes back by more than its period %s: [%s, %s]"
@@ -1046,7 +1067,7 @@ class _Eval:
                                      % (c.name, c.kind, d.name, d.kind))
             if c.kind == "text" and op not in ("==", "!="):
                 raise ConditionError("condition: %s and %s hold text, compare them with == or !=" % (c.name, d.name))
-            return self.tri(_OPS[op](c.v, d.v), c.miss | d.miss)
+            return self.tri(_OPS[op](_exactly(c.v, d.v), _exactly(d.v, c.v)), c.miss | d.miss)
         if (right[0] == "text") != (c.kind == "text"):
             raise ConditionError("condition: column %r holds %s, it cannot be compared with %s"
                                  % (c.name, c.kind, _value_text(right)))
@@ -1059,13 +1080,15 @@ class _Eval:
             if not info.min <= w <= info.max:
                 return self.tri(np.full(self.n, bool(_OPS[op](0, 1 if w > 0 else -1))), c.miss)
             w = v.dtype.type(w)
-        return self.tri(_OPS[op](v, w), c.miss)
+        return self.tri(_OPS[op](_exactly(v, w), w), c.miss)
 
     @staticmethod
     def gap(c, v, w):
         with np.errstate(invalid="ignore"):
             if c.kind == "number" and c.v.dtype.kind in "iu" and isinstance(w, int) and _far_from_zero(c.v, w):
                 d = np.array([abs(int(x) - w) for x in c.v.tolist()], np.float64)     # the difference first, then float64
+            elif c.v.dtype.kind == "O":
+                d = np.array([abs(x - w) for x in c.v.tolist()], np.float64)
             else:
                 d = np.abs(v - w)
             if c.period is not None:
@@ -1089,7 +1112,7 @@ class _Eval:
             c.numbers(node[0])
         v = c.v.astype(np.int64) if c.kind == "flag" else c.v
         if node[0] == "top":                           # the bits turned round reverse every integer exactly
-            v = -v if v.dtype.kind == "f" else ~v
+            v = -v if v.dtype.kind in "fO" else ~v
         return self.take(node, v, c.miss, alive, node[2])
 
     def sample(self, node, alive):
@@ -1108,7 +1131,7 @@ class _Eval:
             if how == "row":
                 if c.miss[s] or np.isinf(v[s]):
                     raise ConditionError("condition: the sample row %d has no finite value for %s" % (s, n))
-                w = int(c.v[s]) if c.kind == "number" and c.v.dtype.kind in "iu" and _far_from_zero(c.v, 0) else float(v[s])
+                w = c.v[s] if c.v.dtype.kind == "O" else int(c.v[s]) if c.kind == "number" and c.v.dtype.kind in "iu" and _far_from_zero(c.v, 0) else float(v[s])
             else:
                 w = given[n]
             values[n] = w

@@ -5,10 +5,10 @@ category: armkin
 in: any
 out: table
 gpu: なし
-examples: []
+examples: [arm_to_moveit]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # arm_from_urdf — DRIVE `armkin` op
@@ -31,6 +31,11 @@ the world.
 A ``velocity`` of 0, none, or no ``<limit>`` at all (allowed for ``continuous``) is taken as "not stated": the speed of that joint is then unlimited (None), a
 ``UserWarning`` names it and ``speed_unknown`` lists it. Set ``arm["speed"]`` before trusting the times of a path.
 
+``unread`` names every element and attribute that was not used (shapes, masses, safety limits, links off the way ...), so that nothing is lost
+without a word. ``suspect`` lists values that are hardly m or rad (more than 10 m between two joints, a turn beyond 2 pi in ``rpy``, a
+range of more than two turns, a speed above 50 rad/s): most likely mm or degrees; a ``UserWarning`` says so, nothing is converted. Small
+values in the wrong unit cannot be told from right ones: compare one known position of the tip.
+
 ## 参考(サンプルデータ・文献)
 
 - [サンプルデータ カタログ(DL URL / ライセンス)](../../SAMPLES.md) — 2-D は skimage.data(BSD/public)+ 合成、3-D は実データ源(Stanford/PDS 等)の DL URL。
@@ -39,7 +44,7 @@ A ``velocity`` of 0, none, or no ``<limit>`` at all (allowed for ``continuous``)
 
 ## 実行できる例(この op を実際に呼ぶ検証済みサンプル)
 
-- (まだありません)
+- [arm_to_moveit](../../../../examples/arm_to_moveit.py) — `py -3.11 examples/arm_to_moveit.py`
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 

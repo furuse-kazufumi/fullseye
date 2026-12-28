@@ -8,7 +8,7 @@ gpu: なし
 examples: [color_transport]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # color_transfer — COLORTRANSPORT `matching` op
@@ -66,7 +66,7 @@ ndarray
 
 ## 型が繋がる次の op(`rgbimage` を入力に取れる)
 
-—
+[illuminant_estimate](../white_balance/illuminant_estimate.md) · [white_balance](../white_balance/white_balance.md)
 
 ## 同カテゴリ(`matching`)
 

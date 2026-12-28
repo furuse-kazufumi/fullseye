@@ -3,12 +3,12 @@
   "total": 2313,
   "classes": {
    "alias": 47,
-   "covered": 1014,
+   "covered": 1015,
    "out_of_scope": 1169,
-   "to_build": 83
+   "to_build": 82
   },
   "covered_surface": {
-   "function": 495,
+   "function": 496,
    "op": 519
   },
   "out_of_scope_reason": {
@@ -31,7 +31,7 @@
   "to_build_priority": {
    "1": 12,
    "2": 51,
-   "3": 20
+   "3": 19
   }
  },
  "reasons": {
@@ -4183,9 +4183,9 @@
   {
    "name": "do_ocv_simple",
    "chapter": "Inspection",
-   "klass": "to_build",
-   "priority": 3,
-   "note": "同上"
+   "klass": "covered",
+   "surface": "function",
+   "target": "final_genuine.do_ocv_simple"
   },
   {
    "name": "dots_image",

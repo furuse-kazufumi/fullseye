@@ -11,6 +11,12 @@
 <p>Accepts a scalar or any array; array shapes are preserved, while a scalar is normalised to and returned as a one-element <code style="color:#22d3bf">(1,)</code> array.</p>
 <p><b>Raises</b> <code style="color:#22d3bf">ValueError</code>: non-finite *slope* / *focal_px* / *baseline*, a non-positive *focal_px* / *baseline* / *min_slope*. A negative or non-finite *far_depth* is rejected when at least one slope is below *min_slope*; <code style="color:#22d3bf">|slope| &lt; min_slope</code> raises when *far_depth* is <code style="color:#22d3bf">None</code>.</p>
 <p>Empty input (<code style="color:#22d3bf">slope</code> with 0 elements) raises <code style="color:#22d3bf">ValueError</code>.</p>
+<p><code class="formula">Z = \frac{f B}{\left| s \right|}</code></p>
+<p>この式が成り立つのは次の時だけ: <code style="color:#22d3bf">abs(slope) &gt;= min_slope</code></p>
+<p>Z = <code style="color:#22d3bf">return</code> · f = <code style="color:#22d3bf">focal_px</code> · B = <code style="color:#22d3bf">baseline</code> · s = <code style="color:#22d3bf">slope</code></p>
+<p><code class="formula">Z = Z_{0}</code></p>
+<p>この式が成り立つのは次の時だけ: <code style="color:#22d3bf">abs(slope) &lt; min_slope</code></p>
+<p>Z = <code style="color:#22d3bf">return</code> · Z_0 = <code style="color:#22d3bf">far_depth</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">詳しい使い方ガイド</h3>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guidelightfield:lightfield_depth">lightfield_depth ファミリ ガイド</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">参考(サンプルデータ・文献)</h3>

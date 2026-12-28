@@ -1,0 +1,52 @@
+<!-- opdocs:generated — do not edit; source of truth is docs/ops/*.md (tools/opdocs.py html) -->
+<h2 style="color:#f5a524;margin:0 0 4px 0">result_latex — ANNOTATE <code style="color:#22d3bf">formula</code> op</h2>
+<p style="margin:2px 0 2px 12px">• <b>Data kinds</b>: <code style="color:#22d3bf">table</code> → <code style="color:#22d3bf">table</code></p>
+<p style="margin:2px 0 2px 12px">• <b>Call</b>: <code style="color:#22d3bf">import fullseye as fs; fs.ledger.result_latex(value, kind=None, digits=4, names=(&#x27;x&#x27;, &#x27;y&#x27;), errors=None, columns=None, units=None)</code> (implementation को सीधे call करना हो तो <code style="color:#22d3bf">import formula; formula.result_latex(value, kind=None, digits=4, names=(&#x27;x&#x27;, &#x27;y&#x27;), errors=None, columns=None, units=None)</code>, registry से लेना हो तो <code style="color:#22d3bf">opsannotate.get(&quot;result_latex&quot;)</code>)</p>
+<p style="margin:2px 0 2px 12px">• <b>GPU</b>: नहीं (केवल CPU reference implementation)</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग</h3>
+<p>दूसरे op के परिणाम को LaTeX बनाता है: फ़िट की गई रेखा, वृत्त, तल और बहुपद सूत्र के रूप में, मैट्रिक्स और पोज़ मैट्रिक्स के रूप में, विशेषताएँ तालिका (tabular) के रूप में।</p>
+<p>&gt; नीचे का विस्तृत विवरण मूल text में है — सारांश और headings का अनुवाद हो चुका है।</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Parameters</h4>
+<p>value : dict, tuple, list or array</p>
+<p>結果そのもの。<code style="color:#22d3bf">measure.fit_line</code> と <code style="color:#22d3bf">measure.fit_circle</code> の dict、<code style="color:#22d3bf">match3d.fit_plane_3d</code> の組、<code style="color:#22d3bf">numpy.polyfit</code> の係数</p>
+<p>(次数の高い方から)、2 次元の行列、<code style="color:#22d3bf">camera.solve_pnp</code> の <code style="color:#22d3bf">(R, t, 誤差)</code>、<code style="color:#22d3bf">apply_metrology_model</code> の並び、<code style="color:#22d3bf">blob_features</code> の dict。</p>
+<p>kind : str or None</p>
+<p><code style="color:#22d3bf">line</code> <code style="color:#22d3bf">circle</code> <code style="color:#22d3bf">plane</code> <code style="color:#22d3bf">polynomial</code> <code style="color:#22d3bf">matrix</code> <code style="color:#22d3bf">pose</code> <code style="color:#22d3bf">metrology</code> <code style="color:#22d3bf">table</code>。None なら形から決める(1 次元の係数は決められないので断る)。</p>
+<p>digits : int</p>
+<p>有効数字の桁数(1 から 15)。</p>
+<p>names : (str, str)</p>
+<p>横と縦の記号。x は列、y は行(下向き)。</p>
+<p>errors : sequence or None</p>
+<p>多項式の係数の誤差(係数と同じ並び)。渡した時だけ <code style="color:#22d3bf">±</code> が付く。</p>
+<p>columns, units : sequence, dict</p>
+<p>表に入れる列の名前と、列ごとの単位。表のほかでは使えない。</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Returns</h4>
+<p>dict</p>
+<p><code style="color:#22d3bf">latex</code>、<code style="color:#22d3bf">kind</code>、<code style="color:#22d3bf">packages</code>(要る package。表は LaTeX だけで足りるので空)、<code style="color:#22d3bf">notes</code>(数を丸めた時の知らせ)。</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Notes</h4>
+<p>行列と表は列ごとに小数点以下の桁をそろえる。行列で、その列の最大の 1e-13 倍より小さい要素は計算の丸め屑とみなし 0 と書く。表の字(列の名前、文字の列)は全部逃がすので、<code style="color:#22d3bf">\</code> や <code style="color:#22d3bf">%</code> が入っていても命令として働かない。</p>
+<h4 style="color:#17b8a6;margin:6px 0 2px 0">Examples</h4>
+<p>&gt;&gt;&gt; import formula</p>
+<p>&gt;&gt;&gt; formula.result_latex({&quot;cy&quot;: 11.0, &quot;cx&quot;: 5.0, &quot;dy&quot;: 0.8, &quot;dx&quot;: 1.6, &quot;rms&quot;: 0.0})[&quot;latex&quot;]</p>
+<p>&#x27;y = 0.5 x + 8.5&#x27;</p>
+<p>&gt;&gt;&gt; formula.result_latex([1.5, 0, -2.25], kind=&quot;polynomial&quot;)[&quot;latex&quot;]</p>
+<p>&#x27;y = 1.5 x^{2} - 2.25&#x27;</p>
+<p>&gt;&gt;&gt; print(formula.result_latex({&quot;label&quot;: [1, 2], &quot;area&quot;: [812.4, 97.25]}, units={&quot;area&quot;: &quot;px^2&quot;})[&quot;latex&quot;])</p>
+<p>\begin{tabular}{rr} \hline label &amp; area [$\mathrm{px}^{2}$] \\ \hline $1$ &amp; $812.40$ \\ $2$ &amp; $97.25$ \\ \hline \end{tabular}</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">उपयोग की विस्तृत guide</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideannotate:figure_annotation">figure_annotation family guide</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">पृष्ठभूमि guides (इस op के पीछे की physics और conventions)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="guideannotate:dataset_conventions">dataset_conventions</a> — Training dataset के conventions — COCO / YOLO / VOC और visual inspection में सावधानियाँ</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">संदर्भ (sample data, साहित्य)</h3>
+<p style="margin:2px 0 2px 12px">• Sample data catalog (DL URL / license) — 2-D के लिए skimage.data (BSD/public) + synthetic, 3-D के लिए real data sources (Stanford/PDS आदि) के DL URL।</p>
+<p style="margin:2px 0 2px 12px">• Operators का स्रोत और संदर्भ — इस op family के मूल research/methods के स्रोत।</p>
+<p style="margin:2px 0 2px 12px">• Algorithm का मानक स्रोत (लेखक, वर्ष) और उपयोग ऊपर की <b>family usage guide</b> में दिए गए हैं।</p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">चलाए जा सकने वाले उदाहरण (verified samples जो सच में यह op call करते हैं)</h3>
+<p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:measured_formula_report">measured_formula_report</a> — <code style="color:#22d3bf">py -3.11 examples/measured_formula_report.py</code></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">वे अगले ops जिनसे type जुड़ता है (<code style="color:#22d3bf">table</code> को input के रूप में लेते हैं)</h3>
+<p><a style="color:#22d3bf" href="opannotate:formula_values">formula_values</a></p>
+<h3 style="color:#17b8a6;margin:10px 0 2px 0">इसी category के (<code style="color:#22d3bf">formula</code>)</h3>
+<p><a style="color:#22d3bf" href="opannotate:formula_image">formula_image</a> · <a style="color:#22d3bf" href="opannotate:formula_svg">formula_svg</a> · <a style="color:#22d3bf" href="opannotate:formula_mathml">formula_mathml</a> · <a style="color:#22d3bf" href="opannotate:op_formula">op_formula</a> · <a style="color:#22d3bf" href="opannotate:formula_values">formula_values</a> · <a style="color:#22d3bf" href="opannotate:annotate_formula_layout">annotate_formula_layout</a> · <a style="color:#22d3bf" href="opannotate:annotate_formula">annotate_formula</a></p>
+<hr style="border:0;border-top:1px solid #2c313f">
+<p>*Provenance: formula.py — ANNOTATE operator registry. यह per-op note <code style="color:#22d3bf">tools/opdocs.py md</code> से अपने-आप generate होता है (हाथ से edit न करें)।*</p>
+<p>© 2026 Kazufumi Furuse — Fullseye operator documentation. Licensed under Apache-2.0.</p>

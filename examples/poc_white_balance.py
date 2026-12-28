@@ -44,19 +44,14 @@ EXTEND: 実測に差し替えるなら ``render`` だけを実データ読み込
 
 ★ この PoC が出した道具の穴(op 本体は直していない。詳細は末尾の節を印字):
 
-  (a) **統計ベースの光源推定 op が 1 つも無い**。台帳(``fullseye.ledger``、
-      実行時 923 件)と進化 op(``fullseye.op``、885 件)の全名を "gray world /
-      white patch / shades of gray / gray edge / white balance / AWB /
-      von Kries / CAT / color constancy" で探して 0 件(末尾の自己検査で機械的に
-      確かめている)。あるのは物理ベースの ``illuminant_from_dichromatic_planes``
-      1 本だけで、これは**材質ラベルと鏡面ハイライトの両方**を要求する
-      (10 節のとおり、無ければ正しく拒否する)。マット面のチャートしか無い
-      現場では使う手が残らない。本 PoC の ``gray_world`` / ``max_rgb`` /
-      ``shades_of_gray`` / ``gray_edge`` は全部利用者側で書いた。
-  (b) **推定した光源で画像を割る op も無い**。対角(von Kries)補正は 1 行だが、
-      ``color_transfer`` は参照画像を要求し ``color_grade`` は 3-D LUT を要求する
-      ので、どちらもこの用途には使えない。``linear_trans_color`` は名前が近いが
-      進化 op のつまみモデル(``a``, ``b`` の 2 スカラ)で任意の対角を作れない。
+  (a) **統計ベースの光源推定 op が 1 つも無かった**(1.3.8 で塞がった)。書いた時は台帳と進化 op の全名を
+      探して 0 件で、物理ベースの ``illuminant_from_dichromatic_planes`` 1 本だけだった。これは
+      **材質ラベルと鏡面ハイライトの両方**を要求する(10 節のとおり、無ければ正しく拒否する)。
+      1.3.8 の ``illuminant_estimate`` は灰色世界・白パッチなどと灰色の板から光の色を求める。
+      本 PoC の ``gray_world`` / ``max_rgb`` / ``shades_of_gray`` / ``gray_edge`` は、手法の中身を
+      比べるために利用者側で書いたまま残す。
+  (b) **推定した光源で画像を割る op も無かった**(1.3.8 の ``white_balance`` で塞がった)。
+      ``color_transfer`` は参照画像を、``color_grade`` は 3-D LUT を要求し、この用途には使えない。
   (c) ★**``fs.op.sobel_amp`` にはカラー画像の正しい渡し方が無い**(2 通りとも
       壊れる)。① 画像ごと ``(H, W, 3)`` を渡すと、実装が ``ndimage.sobel`` を
       そのまま呼ぶため **色軸が 3 本目の空間軸として扱われ、``[1,2,1]/4`` の平滑が
@@ -936,20 +931,9 @@ def main():
     print("       酷い。op が在ることと、その op が使えることは別。")
 
     print("\n所見(fullseye の穴 —— この PoC が出した道具の穴):")
-    print(f"   (a) **統計ベースの光源推定 op がゼロ。** 台帳 {len(fs.ledger)} + "
-          f"進化 op {len(fs.op)} を")
-    print("       gray world / white patch / shades of gray / gray edge /")
-    print("       white balance / AWB / von Kries / CAT で探して 0 件。")
-    print("       物理ベースの illuminant_from_dichromatic_planes だけがあり、")
-    print("       それは材質ラベルとハイライトを要求する(10 節)。")
-    print("       `illuminant_shades_of_gray(rgb, p=..., mask=...)` が 1 本あれば")
-    print("       この PoC の 2 節-9 節はすべて op の呼び出しで書ける。")
-    print("   (b) **推定した光源で割る op も無い。** color_transfer は参照画像を、")
-    print("       color_grade は 3-D LUT を要求し、どちらも対角補正には使えない。")
-    print("       linear_trans_color は名前が近いが進化 op のつまみ(a, b)モデルで、")
-    print("       任意の対角行列を作れない。**台帳側に `white_balance(rgb, gains)`")
-    print("       が無いので、色の前処理の 3 段目(colorimetry ガイドの手順)が")
-    print("       fullseye だけでは踏めない。**")
+    print("   (a) 統計ベースの光源推定 op は、この PoC を書いた時はゼロだった。")
+    print("       1.3.8 の illuminant_estimate で塞がった(灰色の板からも、写真の統計からも求める)。")
+    print("   (b) 推定した光源で割る op も無かった。1.3.8 の white_balance で塞がった。")
     print("   (c) ★**fs.op.sobel_amp にカラー画像の正しい渡し方が無い**(12 節)。")
     print("       画像ごと (H,W,3) を渡すと ndimage.sobel が色軸を 3 本目の空間軸と")
     print("       みなし、[1,2,1]/4 の平滑が RGB を跨ぐ —— **入力が恒等的に 0 の")
@@ -1125,15 +1109,11 @@ def main():
     assert leak_family["sobel_amp"][1] == 0.0 and leak_family["laplace"][1] == 0.0, \
         "3 点カーネルの微分 op が 2 つ離れた B まで漏れた"
 
-    # 13. 穴 (a)(b): 該当 op が本当に無いことを台帳で確かめる
-    catalog = set(fs.ledger) | set(fs.op)
-    for missing in ("gray_world", "white_patch", "shades_of_gray", "gray_edge",
-                    "white_balance", "awb", "auto_white_balance", "von_kries",
-                    "chromatic_adaptation", "illuminant_estimate",
-                    "estimate_illuminant", "color_constancy"):
-        assert missing not in catalog, f"{missing} が登録された —— 穴 (a)/(b) が直った?"
+    # 13. 穴 (a)(b) は 1.3.8 で塞がった。塞いだ op が台帳から消えていないことを確かめる
+    for closed in ("illuminant_estimate", "white_balance"):
+        assert closed in fs.ledger, f"{closed} が台帳から消えた —— 穴 (a)/(b) がまた開いた"
     assert "illuminant_from_dichromatic_planes" in fs.ledger, \
-        "唯一の光源推定 op が消えた"
+        "物理ベースの光源推定 op が消えた"
 
     if figs.errors():
         print("図の書き出しで失敗:", "; ".join(figs.errors()))

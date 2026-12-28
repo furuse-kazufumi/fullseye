@@ -11,6 +11,14 @@
 <p>Relationship to <code style="color:#22d3bf">spc_hotelling_t2</code> (used as the oracle in the tests):</p>
 <p>on the standardised matrix the covariance *is* the correlation, so <code style="color:#22d3bf">md**2 == t2 / p</code> exactly for the same data.</p>
 <p><b>Raises</b> <code style="color:#22d3bf">ValueError</code>: a non-2-D / empty *data*, a non-positive <code style="color:#22d3bf">threshold</code>, a unit space given only in part, a <code style="color:#22d3bf">mean</code> / <code style="color:#22d3bf">std</code> / <code style="color:#22d3bf">inv_corr</code> whose shape disagrees with <code style="color:#22d3bf">p</code> or which is not symmetric positive definite (apart from exact zero rows/columns emitted for flat features), a non-positive entry in <code style="color:#22d3bf">std</code>, or non-finite input.</p>
+<p><code class="formula">D = \sqrt{\frac{Q}{p}}</code></p>
+<p>This formula holds only when <code style="color:#22d3bf">mean is None</code></p>
+<p>D = <code style="color:#22d3bf">md</code> · Q = <code style="color:#22d3bf">((data[0] - average(data, 0)) / sqrt(var(data, 0, ddof=1))) @ inv(corrcoef(data, rowvar=False)) @ ((data[0] - average(data, 0)) / sqrt(var(data, 0, ddof=1)))</code> · p = <code style="color:#22d3bf">shape(data)[1]</code></p>
+<p><code class="formula">D = \sqrt{\frac{Q}{p}}</code></p>
+<p>This formula holds only when <code style="color:#22d3bf">mean is not None</code></p>
+<p>D = <code style="color:#22d3bf">md</code> · Q = <code style="color:#22d3bf">((data[0] - mean) / std) @ inv_corr @ ((data[0] - mean) / std)</code> · p = <code style="color:#22d3bf">len(mean)</code></p>
+<p>Textbook form (this op computes something different):</p>
+<p><code class="formula">D = \sqrt{Q}</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">References (sample data, literature)</h3>
 <p style="margin:2px 0 2px 12px">• Sample-data catalog (download URLs / licences) — 2-D uses skimage.data (BSD/public domain) plus synthetic images; 3-D lists download URLs for real data sources (Stanford, PDS, …).</p>
 <p style="margin:2px 0 2px 12px">• Operator provenance and references — the sources of the research/methods this op family came from.</p>
@@ -19,7 +27,7 @@
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_mt_hidden_fault">poc_mt_hidden_fault</a> — <code style="color:#22d3bf">py -3.11 examples/poc_mt_hidden_fault.py</code></p>
 <p style="margin:2px 0 2px 12px">• <a style="color:#22d3bf" href="example2d:poc_spc">poc_spc</a> — <code style="color:#22d3bf">py -3.11 examples/poc_spc.py</code></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Ops the type connects to (they accept <code style="color:#22d3bf">table</code> as input)</h3>
-<p><a style="color:#22d3bf" href="opspc:mt_space">mt_space</a> · <a style="color:#22d3bf" href="opspc:mt_distance">mt_distance</a> · <a style="color:#22d3bf" href="opspc:mt_items">mt_items</a> · <a style="color:#22d3bf" href="opspc:mt_limit">mt_limit</a> · <a style="color:#22d3bf" href="opspc:mt_ranges">mt_ranges</a> · <a style="color:#22d3bf" href="opspc:mt_optimize">mt_optimize</a> · <a style="color:#22d3bf" href="opspc:msa_anova_table">msa_anova_table</a> · <a style="color:#22d3bf" href="opspc:msa_gauge_rr">msa_gauge_rr</a></p>
+<p><a style="color:#22d3bf" href="opspc:mt_space">mt_space</a> · <a style="color:#22d3bf" href="opspc:mt_distance">mt_distance</a> · <a style="color:#22d3bf" href="opspc:mt_items">mt_items</a> · <a style="color:#22d3bf" href="opspc:mt_limit">mt_limit</a> · <a style="color:#22d3bf" href="opspc:mt_ranges">mt_ranges</a> · <a style="color:#22d3bf" href="opspc:mt_optimize">mt_optimize</a> · <a style="color:#22d3bf" href="opspc:object_learn">object_learn</a> · <a style="color:#22d3bf" href="opspc:object_judge">object_judge</a></p>
 <h3 style="color:#17b8a6;margin:10px 0 2px 0">Same category (<code style="color:#22d3bf">mt</code>)</h3>
 <p><a style="color:#22d3bf" href="opspc:spc_mt_unit_space">spc_mt_unit_space</a> · <a style="color:#22d3bf" href="opspc:spc_mt_sn_ratio">spc_mt_sn_ratio</a> · <a style="color:#22d3bf" href="opspc:mt_space">mt_space</a> · <a style="color:#22d3bf" href="opspc:mt_distance">mt_distance</a> · <a style="color:#22d3bf" href="opspc:mt_items">mt_items</a> · <a style="color:#22d3bf" href="opspc:mt_limit">mt_limit</a> · <a style="color:#22d3bf" href="opspc:mt_ranges">mt_ranges</a> · <a style="color:#22d3bf" href="opspc:mt_optimize">mt_optimize</a></p>
 <hr style="border:0;border-top:1px solid #2c313f">

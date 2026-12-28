@@ -93,6 +93,10 @@ import tactorque
 import puck
 import armkin
 import armpath
+import armreach
+import armcell
+import armmoveit
+import armplan
 import strokefont
 import pegfail
 import pegtactile
@@ -107,6 +111,9 @@ import grind
 import pharmaparticle
 import ozakimm
 import swarmflow
+import liquidvessel
+import scalartransport
+import shallowwater
 import pxrd
 import doseunif
 import cuttouch
@@ -175,7 +182,7 @@ _MOD = {"opsdrive": _sys.modules[__name__], "drivecourse": drivecourse, "drivewo
         "rsssafety": rsssafety, "driveterrain": driveterrain,
         "ballistics": ballistics, "balltrack": balltrack, "ballworld": ballworld, "racket": racket,
         "roadjp": roadjp,
-        "armkin": armkin, "armpath": armpath, "strokefont": strokefont, "kendama": kendama, "kendamaworld": kendamaworld, "gsplatnp": gsplatnp, "gsviewer": gsviewer, "motionio": motionio, "drivehumanoid": drivehumanoid, "agvfleet": agvfleet, "carlabridge": carlabridge, "drivetown": drivetown, "drivejapan": drivejapan, "driveplateau": driveplateau, "drivecommonroad": drivecommonroad, "drivelong": drivelong, "driveenv": driveenv, "driveinf": driveinf, "drivetraffic": drivetraffic, "drivedecide": drivedecide, "drivelateral": drivelateral, "drivecrossing": drivecrossing, "drivepass": drivepass, "pegsim": pegsim, "tacsim": tacsim, "tacslip": tacslip, "tactorque": tactorque, "puck": puck, "pegfail": pegfail, "granular": granular, "tacscalib": tacscalib, "pegtactile": pegtactile, "cutting": cutting, "diabolo": diabolo, "tacdome": tacdome, "pegsym": pegsym, "polish": polish, "scoop": scoop, "grind": grind, "pharmaparticle": pharmaparticle, "ozakimm": ozakimm, "swarmflow": swarmflow, "pxrd": pxrd, "doseunif": doseunif, "cuttouch": cuttouch, "roverslip": roverslip, "polygrav": polygrav, "braidpath": braidpath, "terrain": terrain, "locomotion": locomotion, "laneops": laneops}
+        "armkin": armkin, "armpath": armpath, "armreach": armreach, "armcell": armcell, "armplan": armplan, "armmoveit": armmoveit, "strokefont": strokefont, "shallowwater": shallowwater, "kendama": kendama, "liquidvessel": liquidvessel, "scalartransport": scalartransport, "kendamaworld": kendamaworld, "gsplatnp": gsplatnp, "gsviewer": gsviewer, "motionio": motionio, "drivehumanoid": drivehumanoid, "agvfleet": agvfleet, "carlabridge": carlabridge, "drivetown": drivetown, "drivejapan": drivejapan, "driveplateau": driveplateau, "drivecommonroad": drivecommonroad, "drivelong": drivelong, "driveenv": driveenv, "driveinf": driveinf, "drivetraffic": drivetraffic, "drivedecide": drivedecide, "drivelateral": drivelateral, "drivecrossing": drivecrossing, "drivepass": drivepass, "pegsim": pegsim, "tacsim": tacsim, "tacslip": tacslip, "tactorque": tactorque, "puck": puck, "pegfail": pegfail, "granular": granular, "tacscalib": tacscalib, "pegtactile": pegtactile, "cutting": cutting, "diabolo": diabolo, "tacdome": tacdome, "pegsym": pegsym, "polish": polish, "scoop": scoop, "grind": grind, "pharmaparticle": pharmaparticle, "ozakimm": ozakimm, "swarmflow": swarmflow, "pxrd": pxrd, "doseunif": doseunif, "cuttouch": cuttouch, "roverslip": roverslip, "polygrav": polygrav, "braidpath": braidpath, "terrain": terrain, "locomotion": locomotion, "laneops": laneops}
 
 # カテゴリ → [(op 名, module, [入力種別], 出力種別)]
 _CATALOG = {
@@ -871,6 +878,22 @@ _CATALOG = {
         ("arm_path", "armpath", ["table", "points", "vector"], "table"),
         ("arm_path_error", "armpath", ["table", "matrix", "points"], "table"),
         ("arm_clearance", "armpath", ["table", "matrix"], "table"),
+        # 候補の姿勢の一覧 → 届くか・余裕・すき間の 1 つの表と、条件で選んだ番号(1.3.8)
+        ("arm_reach", "armreach", ["table", "matrix"], "table"),
+        # 手先・運ぶ部品の太さを足す。周りの物は arm_clearance / arm_reach の things=(1.3.8)
+        ("arm_with_rods", "armcell", ["table", "any"], "table"),
+        # 持ち物を形のまま腕に付け、つかむ・放すで周りの物と入れ替える(1.3.8)
+        ("arm_attach", "armcell", ["table", "any", "any", "matrix"], "table"),
+        ("arm_grasp", "armcell", ["table", "any", "any", "signal"], "table"),
+        ("arm_release", "armcell", ["table", "any", "any", "signal"], "table"),
+        ("arm_motion_clearance", "armplan", ["table", "matrix"], "table"),
+        ("arm_gripper_clearance", "armplan", ["table", "signal", "any"], "table"),
+        ("arm_free_path", "armplan", ["table", "signal", "signal"], "table"),
+        # 腕・持ち物・周りの物を MoveIt の公開の形(URDF・SRDF・PlanningScene)で書き、読む。データだけ(1.3.8)
+        ("arm_urdf_write", "armmoveit", ["table"], "table"),
+        ("arm_srdf_read", "armmoveit", ["any"], "table"),
+        ("arm_scene_write", "armmoveit", ["table"], "table"),
+        ("arm_scene_read", "armmoveit", ["table"], "table"),
     ],
     # ペグ挿入の失敗検出と回復(2026-10-04、物理シミュ × Fullseye 系列、pegsim の集大成): 先行研究(arXiv:2509.17666、ICRA 2026 予定)の VLM による
     # 失敗判定を規則の分類表に置き換える。観測 → 6 欄の署名 → 表引き(当たる行は高々 1 つ、無ければ unknown)→ 回復プリミティブ。真値 = Whitney 1982
@@ -1147,6 +1170,24 @@ _CATALOG = {
         ("obstacle_fit_doublet", "swarmflow", ["table"], "table"),
         ("ritter_dam_break", "swarmflow", ["signal", "scalar", "scalar"], "table"),
         ("sph_dam_break_1d", "swarmflow", [], "table"),
+    ],
+    # 流れに運ばれて広がる煙・ガス・霧(scalartransport、2026-12-27): 有限体積の移流と拡散、真値になるガウスの塊
+    "smoke_transport": [
+        ("scalar_transport_2d", "scalartransport", ["image2d", "any", "scalar", "scalar", "scalar"], "table"),
+        ("scalar_transport_3d", "scalartransport", ["voxel", "any", "scalar", "scalar", "scalar"], "table"),
+        ("gaussian_puff", "scalartransport", ["any", "scalar", "any", "scalar"], "any"),
+    ],
+    # 床の上を広がる浅い水(shallowwater、2026-12-27): こぼれ・ダムの決壊・鉢の揺れの有限体積と、真値になる Thacker の鉢
+    "shallow_water": [
+        ("shallow_water_2d", "shallowwater", ["image2d", "scalar", "scalar"], "table"),
+        ("thacker_bowl", "shallowwater", ["any", "scalar", "scalar", "scalar", "scalar", "scalar"], "table"),
+    ],
+    # 器の中の液体(liquidvessel、2026-12-27): 底の穴から抜ける・傾けて注ぐ・揺れの周期(閉形式)と、液面の時系列からの周期の読み
+    "liquid_vessel": [
+        ("tank_drain", "liquidvessel", ["signal", "scalar", "scalar", "any"], "table"),
+        ("pour_from_tilt", "liquidvessel", ["signal", "scalar", "scalar", "scalar", "scalar", "scalar"], "table"),
+        ("slosh_modes", "liquidvessel", ["scalar"], "table"),
+        ("slosh_period_fit", "liquidvessel", ["signal", "scalar"], "table"),
     ],
     # 粉末 X 線回折を測る(2026-10-05): 相・反射の一覧・幾何・プロファイル・当てはめは table(dict)、検出器像は image2d、
     # 1-D の 2θ と強度は signal、波長・径・FWHM は scalar、CIF のパス / 本文・相の list・原型の名前は any。外の真値 =

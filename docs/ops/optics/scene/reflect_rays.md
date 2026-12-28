@@ -8,7 +8,7 @@ gpu: なし
 examples: [studio_raytrace_scene]
 author: Kazufumi Furuse
 license: Apache-2.0
-version: 1.3.7  # fullseye lib version this note was generated for
+version: 1.3.8  # fullseye lib version this note was generated for
 ---
 
 # reflect_rays — OPTICS `scene` op
@@ -73,7 +73,7 @@ optics の全 op は入力を検証してから計算する(黙って通さな�
 
 ## 型が繋がる次の op(`points` を入力に取れる)
 
-[refract_rays](../glassbody/refract_rays.md) · [trace_rays](trace_rays.md) · [illumination_visibility](illumination_visibility.md) · [env_studio](env_studio.md) · [env_lightbox](env_lightbox.md) · [form_factor_polygons](../radiosity/form_factor_polygons.md)
+[refract_rays](../glassbody/refract_rays.md) · [grow_surface](../grown_surface/grow_surface.md) · [trace_rays](trace_rays.md) · [illumination_visibility](illumination_visibility.md) · [env_studio](env_studio.md) · [env_lightbox](env_lightbox.md) · [drop_shape_fit](../liquid_shape/drop_shape_fit.md) · [drop_contact_angles](../liquid_shape/drop_contact_angles.md)
 
 ## 同カテゴリ(`scene`)
 

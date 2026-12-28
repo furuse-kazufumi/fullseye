@@ -12,6 +12,7 @@ R. C. Gonzalez and R. E. Woods, Digital Image Processing, 4th ed., ch. 9 (2018)ã
 """
 from __future__ import annotations
 
+import native_kernels
 import numpy as np
 from lazy_scipy import ndimage
 
@@ -312,6 +313,9 @@ def _same_value_components(lab, mask):
     from scipy.sparse import coo_matrix
     from scipy.sparse.csgraph import connected_components
     h, w = lab.shape
+    found = native_kernels.try_lists("equal_parts", [lab, mask], [h, w], (h, w))
+    if found is not None:
+        return found.astype(np.int32)
     ids = np.arange(h * w).reshape(h, w)
     rows, cols = [], []
     for dr, dc in ((0, 1), (1, 0), (1, 1), (1, -1)):
