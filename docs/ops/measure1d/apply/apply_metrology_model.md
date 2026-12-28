@@ -30,6 +30,8 @@ version: 1.3.10  # fullseye lib version this note was generated for
 The search half-width limits fitted positions. The derivative can use samples beyond it.
 画像端では、勾配のピークの両側に実際の画素の標本が必要。
 At the sensor border, a resolved gradient peak needs real samples on both sides.
+窓の端のエッジは、窓の中に強さがその 4 割以上の別のエッジがあれば採らない。
+An edge at the end of the window is refused when another edge inside has at least 40 % of its strength.
 各結果 dict: ``type`` / ``edge_points`` (M,2) / ``amplitudes`` (M,) 符号つきグレー差 /
 ``score`` = 平均 |振幅| / ``centroid`` / ``params``(再フィット形状; 直線は
 row1,col1,row2,col2,angle_deg / 円は row,col,radius / 楕円は row,col,phi,ra>=rb /
