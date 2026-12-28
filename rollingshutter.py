@@ -214,6 +214,24 @@ def _undo(ms, t, r, c, scale):
     return (a * y + b * x) / det, (a * x - b * y) / det
 
 
+def _row_and_speed(ms, t, r, c, scale):
+    """The row part of :func:`_disp` and of :func:`_rate` together, with one sine and one cosine per motion."""
+    d = v = 0.0
+    for m in ms:
+        if m["kind"] == "translation":
+            d, v = d + scale * m["v"][0] * t, v + scale * m["v"][0]
+        elif m["kind"] == "vibration":
+            w = 2 * np.pi * m["f"]
+            d = d + scale * m["a"][0] * (np.sin(w * t + m["p"]) - math.sin(m["p"]))
+            v = v + scale * m["a"][0] * w * np.cos(w * t + m["p"])
+        else:
+            si, co = np.sin(m["w"] * t), np.cos(m["w"] * t)
+            y, x = r - m["c"][0], c - m["c"][1]
+            d = d + (y * co - x * si - y)
+            v = v - m["w"] * (x * co + y * si)
+    return d, v
+
+
 def _row_read(ms, pr, pc, ref, lt, H, scale):
     """The row at which the points (pr, pc) are read: the root r of ``r = pr + D_row(t(r))``.
 
@@ -230,25 +248,26 @@ def _row_read(ms, pr, pc, ref, lt, H, scale):
         return np.concatenate([_row_read(ms, pr[k:k + 64], pc, ref, lt, H, scale) for k in range(0, len(pr), 64)])
 
     def miss(r):
-        return r - pr - _disp(ms, (r - ref) * lt, pr, pc, scale)[0]
+        d, v = _row_and_speed(ms, (r - ref) * lt, pr, pc, scale)
+        return r - pr - d, 1.0 - v * lt
 
     shape = np.broadcast(pr, pc, scale).shape
     lo, hi = np.zeros(shape), np.full(shape, H - 1.0)
-    held = (miss(np.zeros((1, 1))) <= 1e-9) & (miss(np.full((1, 1), H - 1.0)) >= -1e-9)
+    held = (miss(np.zeros((1, 1)))[0] <= 1e-9) & (miss(np.full((1, 1), H - 1.0))[0] >= -1e-9)
     held = np.broadcast_to(held, shape)
     r = np.clip(np.broadcast_to(pr, shape), 0.0, H - 1.0)
     for _ in range(_MAX_PASSES):
-        g = miss(r)
-        slope = 1.0 - _rate(ms, (r - ref) * lt, pr, pc, scale)[0] * lt
+        g, slope = miss(r)
+        slope = np.broadcast_to(slope, shape)
         lo, hi = np.where(g <= 0, np.maximum(lo, r), lo), np.where(g >= 0, np.minimum(hi, r), hi)
         with np.errstate(divide="ignore", invalid="ignore"):
-            new = np.where(np.abs(slope) > 0.05, r - g / slope, r - g)
+            new = r - g / np.where(np.abs(slope) > 0.05, slope, 1.0)
         out = held & ~((new >= lo) & (new <= hi))
         new = np.where(out, 0.5 * (lo + hi), new)
         new = np.clip(new, -4.0 * H, 5.0 * H)
         step = float(np.max(np.abs(new - r)))
         r = new
-        if step < 1e-9:
+        if step < 1e-6 and held.all() or step < 1e-9:                      # a Newton step from there: rounding
             break
     return r
 
