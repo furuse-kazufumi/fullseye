@@ -9,6 +9,33 @@ import pytest
 import stereo
 
 
+@pytest.mark.parametrize("paths,shift,seed", [(2, 5, 18), (4, 9, 42)])
+@pytest.mark.parametrize("method", ["sgm", "census", "map", "subpixel", "confidence", "right"])
+def test_disparities_check_the_correspondence_bounds_and_selected_pixel(paths, shift, seed, method):
+    left = np.random.default_rng(seed).random((25, 71))
+    right = _shift_left_by(left, shift)
+    right[13, 31] = np.nan
+    left[13, 31 + shift] = np.nanmean(right)
+    kw = {"max_disp": shift + 5}
+    if method == "right":
+        method, kw["reference"] = "map", "right"
+        left, right = right[:, ::-1].copy(), left[:, ::-1].copy()
+        d = stereo.disparity_map(left, right, **kw)[:, ::-1]
+    else:
+        if method == "sgm":
+            kw["paths"] = paths
+        d = getattr(stereo, f"disparity_{method}")(left, right, **kw)
+    if method == "confidence":
+        print(d[13, 31 + shift], d[8, 45])
+        assert d[13, 31 + shift] == 0 and d[8, 45] > 0.5
+    else:
+        bad = np.count_nonzero(d > np.arange(d.shape[1]))
+        print(bad, d[13, 31 + shift], d[8, 45])
+        assert bad == 0
+        assert np.isnan(d[13, 31]) and np.isnan(d[13, 31 + shift])
+        assert abs(d[8, 45] - shift) < 0.1
+
+
 def _textured(h=96, w=128, seed=0):
     rng = np.random.default_rng(seed)
     # smooth random texture -> locally unique matches, still band-limited
