@@ -469,12 +469,10 @@ def apply_metrology_model(model, image, measure_length=6.0, sigma=1.0, threshold
 
     ``measure_length`` = 法線方向の探索半幅 [px]、``sigma`` = プロファイル平滑化、
     ``threshold`` = 採用するエッジの最小グレー差(画像のグレー単位)。
-    エッジは窓の中の標本で選び、窓の端のピークと灰色差は窓外の画素も使って確かめる。
-    The window alone selects the edge. Samples beyond it resolve a peak at its end and complete the contrast.
-    窓の端のエッジは、窓内に 4 割以上の強さの別のエッジがあれば採らない。
-    An edge at the window end is refused beside another edge of at least 40 % of its strength.
-    窓が画像の外へ出る所では、勾配のピークの両側に実際の画素の標本が必要。
-    Where the window leaves the image, a gradient peak needs real samples on both sides.
+    探索幅は補間した位置に適用し、微分には窓外の画素も使う。
+    The search half-width limits fitted positions. The derivative can use samples beyond it.
+    画像端では、勾配のピークの両側に実際の画素の標本が必要。
+    At the sensor border, a resolved gradient peak needs real samples on both sides.
     各結果 dict: ``type`` / ``edge_points`` (M,2) / ``amplitudes`` (M,) 符号つきグレー差 /
     ``score`` = 平均 |振幅| / ``centroid`` / ``params``(再フィット形状; 直線は
     row1,col1,row2,col2,angle_deg / 円は row,col,radius / 楕円は row,col,phi,ra>=rb /
