@@ -15,6 +15,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   refused there, too. `fullseye.show` and the command line open all of them as before.
 - Inside of the MCP server, folders, patterns and saved sequences of pictures are read only through that check, and the protection holds when several
   servers in one process start and end in any order.
+- A window that shows a video whose frame times are unknown, such as many `.mpg` files, can jump to any frame it lists; it stopped with an error before.
 
 ## 1.3.10 — 2026-12-29
 
