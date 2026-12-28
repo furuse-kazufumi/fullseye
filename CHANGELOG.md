@@ -47,7 +47,7 @@ one of 0.15 px in 47 of 60. At a sharp inner corner the spread is large and smal
 
 **Bad parts among the good ones.** Parts that the others do not explain are named (`suspects`) and set aside; a part that passes only if they count as good is
 `unsure`. With 1 or 2 bad of 20 or 40 and a dent of 8 times the noise or more, no such part was called ok (0 of 1200). With 4 times the noise the bad parts were not
-noticed, and 43 to 75 % of such parts were called ok: look at the good parts first. The same holds for a new ripple around the whole outline of twice the noise (22 to 57 % ok; from 5 times on, none). In 40 sets of 20 good parts, one had a suspect; in 40 sets of 10, two.
+noticed, and 43 to 75 % of such parts were called ok: look at the good parts first. The same holds for a new ripple around the whole outline of twice the noise (15 to 57 % ok; from 5 times on, none). In 40 sets of 20 good parts, one had a suspect; in 40 sets of 10, two.
 
 **Correspondence.** Another first point, the other direction or a mirror image is `unsure` or `defect`, never `ok`, except where the part is symmetric; good parts that differ in it are refused.
 Not noticed: good parts of a nearly round shape shifted by one or two points, which only widens the limits; `good_shape_outline` prevents it.
