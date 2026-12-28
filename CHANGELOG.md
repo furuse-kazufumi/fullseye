@@ -63,8 +63,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   range that gets its colour, the line with its profile), "Next", "Back" and "Try it": then the person does it and gets a tick. The list stays one click away, and its rows have
   "show me". Only what is there now is shown; the drawing follows the size of the window, stands still when the system is asked for less movement, and never changes data, choices or
   saved pictures. Esc, or a click outside of the window, ends it. A small window shows the words alone.
-- **"Ask an AI…" in the menu and the list of every result window**: the dialog of Fullseye Studio with this window as the subject. The question carries the kind of window, the name and
-  the size of what it shows, the names of the columns and what one can do there. Values go in only when the person ticks the box, the picture itself never; opening the dialog sends and
+- **"Ask an AI…" in the menu and the list of every result window**: the dialog of Fullseye Studio with this window as the subject. The question carries the kind of window, the size of
+  what it shows, the names of the columns, the operator and what one can do there. Values, and the names of the window and the file (they may be those of a person), go in only when the
+  person ticks their box, which every opening clears; the picture itself never does. Opening the dialog sends and
   copies nothing, and the text that is shown is the text that is handed over.
 - **Shift or Ctrl held down over a picture says what a drag does now**, with the shape of the mouse and a short word.
 
