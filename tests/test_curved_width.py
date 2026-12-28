@@ -3,6 +3,7 @@
 import numpy as np
 import pytest
 from scipy.optimize import brentq
+from scipy.special import ndtr
 
 import fullseye as fs
 
@@ -35,7 +36,7 @@ def test_signed_edges_width_and_extrema(bright):
     np.testing.assert_allclose(reverse["distance"], result["distance"])
 
 
-@pytest.mark.parametrize("damage", ["gap", "border", "masked", "half", "crossing", "short crossing"])
+@pytest.mark.parametrize("damage", ["gap", "border", "masked", "half", "crossing"])
 def test_missing_pair_is_explicit(damage):
     image = _stripe()
     mask = np.ones_like(image, dtype=bool)
@@ -48,18 +49,15 @@ def test_missing_pair_is_explicit(damage):
         image[~mask] = np.nan
     elif damage == "half":
         image[:30, 30:65] = 0.15
-    elif damage == "crossing":
-        image[:, 30:65] = 0.85
     else:
-        image[13:46, 42:53] = 0.85
+        image[:, 30:65] = 0.85
     row = 2.5 if damage == "border" else 29.5
     result = fs.ledger.measure_curved_width(image, [[row, 12], [row, 86]], mask=mask)
     hidden = (result["center"][:, 1] > 38) & (result["center"][:, 1] < 58)
-    if damage == "short crossing":
-        hidden = (result["center"][:, 1] >= 42) & (result["center"][:, 1] <= 52)
     assert not result["valid"][hidden].any()
-    if damage in ("gap", "border", "masked", "short crossing"):
-        code = {"gap": 1, "border": 4, "masked": 3, "short crossing": 6}[damage]
+    assert (result["status"][hidden] == "missing").all()
+    if damage in ("gap", "border", "masked"):
+        code = {"gap": 1, "border": 4, "masked": 3}[damage]
         stations = np.flatnonzero(hidden)
         assert result["reason"][stations[len(stations) // 2]] == code
     for field in ("left", "right", "width"):
@@ -70,6 +68,23 @@ def test_missing_pair_is_explicit(damage):
     else:
         assert result["valid"][:8].all()
         assert result["valid"][-8:].all()
+
+
+def test_suspect_overlap_keeps_width_and_requires_opt_in_for_extrema():
+    image = _stripe()
+    image[16:44, 45:52] = 0.85
+    path = [[29.5, 12], [29.5, 84]]
+    for step in (1., 3., 6., 12.):
+        table = fs.ledger.measure_curved_width(image, path, step=step)
+        included = fs.ledger.measure_curved_width(image, path, step=step, include_suspect=True)
+        i = np.flatnonzero(table["center"][:, 1] == 48).item()
+        assert table["status"][i] == "suspect" and table["reason"][i] == 6
+        assert table["valid"][i] and table["quality"][i] > 0
+        np.testing.assert_allclose(table["width"][i], 28., atol=0.2)
+        np.testing.assert_allclose(table["widest"]["width"], 8.5, atol=0.2)
+        np.testing.assert_allclose(included["widest"]["width"], 28., atol=0.2)
+        for key in ("width", "left", "right", "status", "reason"):
+            np.testing.assert_array_equal(table[key], included[key])
 
 
 def test_automatic_path_and_blank_picture():
@@ -110,6 +125,7 @@ def test_help_and_contrast_units():
     assert params["centerline"]["container"]["shape"] == (None, 2)
     assert params["mask"]["container"]["shape"] == (None, None)
     assert params["mask"]["kind"] == "bool"
+    assert params["include_suspect"]["kind"] == "bool"
     assert params["polarity"]["choices"] == ["auto", "bright", "dark"]
     assert "2×2" in params["image"]["doc"]
     for key in ("step", "search_radius", "min_contrast"):
@@ -140,7 +156,8 @@ def test_competing_shading_pairs_and_neighbour_support():
     y = np.arange(image.shape[0])[:, None] - row
     shade = 0.54 * np.exp(-0.5 * (y / 1.7)**2)
     ambiguous = fs.ledger.measure_curved_width(image + shade, path, polarity="bright")
-    assert np.all(ambiguous["reason"] == 2)
+    assert (ambiguous["status"] == "suspect").all()
+    assert ambiguous["valid"].all() and ambiguous["widest"] is None
     unshaded = fs.ledger.measure_curved_width(image, path, polarity="bright")
     assert unshaded["valid"].all()
     np.testing.assert_allclose(unshaded["width"], 20.6, atol=0.17)
@@ -155,10 +172,11 @@ def test_partial_occlusion_and_near_touching_neighbour():
     row, boundary = 34.77, 39.47
     path = [[row, 12], [row, 87]]
     target = _integrated_band(row - 4.7, boundary)
-    near = _integrated_band(boundary + 0.20, boundary + 7.80)
+    near = _integrated_band(boundary + 0.10, boundary + 7.70)
     far = _integrated_band(boundary + 3, boundary + 10.6)
     fused = fs.ledger.measure_curved_width(target + near, path, polarity="bright")
     assert np.all(fused["reason"] == 2)
+    assert np.all(fused["status"] == "suspect") and fused["valid"].all()
     separated = fs.ledger.measure_curved_width(target + far, path, polarity="bright")
     assert separated["valid"].all()
     np.testing.assert_allclose(separated["width"], 9.4, atol=0.22)
@@ -168,7 +186,7 @@ def test_partial_occlusion_and_near_touching_neighbour():
     occluded = (28 <= columns) & (columns <= 68)
     image = _integrated_band(row - width / 2, row + width / 2 - 3.8 * occluded)
     cut = fs.ledger.measure_curved_width(image, path, polarity="bright")
-    assert cut["reason"][38] == 2
+    assert cut["status"][38] == "suspect" and cut["reason"][38] == 6
     assert cut["valid"][0] and cut["valid"][-1]
     np.testing.assert_allclose(cut["width"][[0, -1]], width, atol=0.17)
 
@@ -182,15 +200,46 @@ def test_edge_direction_distinguishes_crossing_from_continuous_bulge():
     width = 9.2 + 12 * (1 + np.cos(np.pi * phase)) / 2
     bulge = _integrated_band(row - width / 2, row + width / 2, shape)
     expanded = fs.ledger.measure_curved_width(bulge, path, polarity="bright")
-    assert expanded["valid"][58]
+    assert expanded["status"][58] == "good"
     np.testing.assert_allclose(expanded["width"][58], 21.2, atol=0.17)
 
     target = _integrated_band(row - 5.65, row + 5.65, shape)
     other = _integrated_band(row + 0.4 * x - 10.34, row + 0.4 * x + 10.34, shape)
     crossed = fs.ledger.measure_curved_width(np.maximum(target, other), path, polarity="bright")
-    assert crossed["reason"][58] == 2
+    assert crossed["status"][58] == "suspect" and crossed["reason"][58] == 10
     assert crossed["valid"][0] and crossed["valid"][-1]
     np.testing.assert_allclose(crossed["width"][[0, -1]], 11.3, atol=0.17)
+
+
+def test_persistent_dip_beats_noise_at_fixed_sections():
+    row = 32.6
+    path = [[row, 8], [row, 92]]
+    shape = (67, 101)
+    rows, cols = np.ogrid[:shape[0], :shape[1]]
+    image = 45 + 123 * _integrated_band(row - 7.7, row + 7.7, shape)
+    image += np.random.default_rng(265).normal(0, 3, shape)
+    dip = 19 * np.exp(-0.5 * ((rows - row - 1.6) / 0.8)**2)
+    for step in (1., 4., 7.):
+        i = int(28 / step)
+        col = path[0][1] + i * step
+        single = fs.ledger.measure_curved_width(image - dip * (cols == col), path, step=step, min_contrast=10)
+        repeated = fs.ledger.measure_curved_width(image - dip * (np.abs(cols - col) <= 3), path,
+                                                  step=step, min_contrast=10)
+        assert single["status"][i] == "good"
+        assert repeated["status"][i] == "suspect" and repeated["reason"][i] == 8
+        np.testing.assert_allclose([single["width"][i], repeated["width"][i]], 15.4, atol=0.4)
+
+
+def test_blurred_band_is_corrected_and_stays_suspect():
+    center, width, sigma = 31.27, 2.75, 1.82
+    rows = np.arange(65)[:, None] + (np.arange(24) + 0.5) / 24 - 0.5 - center
+    signal = ndtr((rows + width / 2) / sigma) - ndtr((rows - width / 2) / sigma)
+    image = np.broadcast_to(0.16 + signal.mean(axis=1, keepdims=True), (65, 106))
+    table = fs.ledger.measure_curved_width(image, [[center, 12], [center, 92]], step=2.8)
+    assert table["valid"].all() and (table["status"] == "suspect").all()
+    assert (table["reason"] == 7).all() and table["narrowest"] is None
+    np.testing.assert_allclose(table["width"], width, atol=0.3)
+    np.testing.assert_allclose(table["blur_sigma"], sigma, atol=0.2)
 
 
 def test_automatic_normals_follow_edges_of_wide_oblique_band():
@@ -276,6 +325,7 @@ def test_path_end_on_border_with_both_edges_visible():
     (_stripe(), [[1, 2], [1, 3]], {"step": np.complex128(1 + 2j)}, "step"),
     (_stripe(), None, {"polarity": "unknown"}, "polarity"),
     (_stripe(), None, {"mask": np.ones((5, 5), bool)}, "mask"),
+    (_stripe(), None, {"include_suspect": 1}, "include_suspect"),
 ])
 def test_rejects_bad_input(image, line, options, message):
     with pytest.raises(ValueError, match=message):
