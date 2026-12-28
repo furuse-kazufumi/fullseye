@@ -205,3 +205,30 @@ def test_a_very_thin_picture_can_be_clicked(shape):
     x, y, w, _h = view.frame["evidence"]
     em = view.frame["look"].em
     assert view.region_at(x + w * 1700.5 / shape[1], y + em * 1.8 + 0.4 * w / shape[1]) == 1
+
+
+# -- a last row with the name of a sum ---------------------------------------------------------------------------------------------- #
+@pytest.mark.parametrize("last, kind, names", [("Total", "individuals", None), ("合 計:", "capability", "lot"), ("Grand total", "pareto", None), ("소계", "errorbar", None)])
+def test_a_last_row_that_is_a_sum_counts_and_the_note_says_so(tmp_path, last, kind, names):
+    more = {"by": "lot"} if kind in ("pareto", "errorbar") else {"usl": 30.0} if kind == "capability" else {}
+    p = fp.plot(file(tmp_path, "lot,mm\nA,2\nB,3\nC,4\nD,5\n%s,14\n" % last), kind, value="mm", names=names, **more)
+    assert p.values.tolist() == [2, 3, 4, 5, 14]
+    told = [n for n in p.notes if n.startswith("The last row, “%s”, counts as a value" % last)]
+    assert len(told) == 1 and "exclude=" in told[0]
+    again = fp.from_item(fp.pack(p))
+    assert again.notes.count(told[0]) == 1 and (kind != "individuals" or again.as_kind("ewma").notes.count(told[0]) == 1)
+    assert last in "".join(p.notes_in("ja")) and "最後の行" in "".join(p.notes_in("ja"))
+
+
+@pytest.mark.parametrize("data, o", [
+    ({"scratch": 12, "dent": 5, "計": 17}, {"kind": "pareto"}), ({"A": [1, 2, 4], "Total": [3, 4, 8]}, {"kind": "box"}),
+    ([4.0, 5, 9], {"names": ["Mon", "Tue", "Sum"]}), ([{"k": "a", "v": 1}, {"k": "b", "v": 3}, {"k": "Summe", "v": 4}], {"value": "v"})])
+def test_a_sum_at_the_end_of_other_data(data, o):
+    assert sum("The last row" in n for n in fp.plot(data, **o).notes) == 1
+
+
+@pytest.mark.parametrize("text, o", [
+    ("lot,mm\nTotal,2\nB,3\nC,4\n", {}), ("lot,mm\nA,2\nB,3\nTotal,\n", {}), ("lot,mm\nA,2\nB,3\nC,4\nTotal,9\n", {"exclude": [3]}),
+    ("lot,mm\nA,2\nB,3\nTotal valve,4\n", {}), ("lot,mm\nA,2\nsum,3\nsum,4\n", {"kind": "errorbar", "by": "lot"})])
+def test_no_note_without_a_sum_among_the_values(tmp_path, text, o):
+    assert not any("The last row" in n for n in fp.plot(file(tmp_path, text), **{"kind": "individuals", "value": "mm", **o}).notes)

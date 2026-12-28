@@ -25,6 +25,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `fullseye.plot(values, kind)` with the kinds `individuals`, `xbar_r`, `ewma`, `cusum` and `capability` (histogram with specification limits,
   Cp, Cpk, Pp, Ppk with a 95 % range). It returns the numbers (`table`, `facts`, `outside` with the reasons, `notes`) and writes `.png`, `.svg`,
   `.csv` and `.json`. The limits come from `spc`. Checked against the worked examples of the NIST handbook (6.3.2.2, 6.3.2.3, 6.3.2.4).
+- A last row with the name of a sum (Total, Sum, 合計, 計, …) counts as a value like every other row; a note says so.
 - `rules="western_electric"` or `"nelson"` marks patterns inside the limits; `baseline=25` takes the limits from the first 25 points only.
 - `kind="box"` (quartiles, whiskers, far values by row), `"errorbar"` (means; the drawing says whether the bars are a confidence interval, a
   standard deviation or a standard error) and `"pareto"` compare groups: `{"A": [...], "B": [...]}`, rows, or one row with `by=`.

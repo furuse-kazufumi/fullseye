@@ -17,6 +17,7 @@ from __future__ import annotations
 import copy
 import math
 import os
+import re
 
 import numpy as np
 
@@ -98,6 +99,25 @@ def _columns(data):
     if isinstance(data, (list, tuple)) and data and all(isinstance(r, dict) for r in data):
         return {str(k): [r.get(k) for r in data] for k in dict.fromkeys(k for r in data for k in r)}
     return None
+
+
+_SUMS = {"total", "totals", "grandtotal", "subtotal", "sum", "合計", "計", "総計", "総合計", "小計", "合计", "总计", "总和", "小计", "總計", "總和", "합계", "총계", "총합", "소계",
+         "gesamt", "gesamtsumme", "insgesamt", "summe", "zwischensumme", "somme", "totalgénéral", "soustotal"}
+
+
+def _last_is_a_sum(data, *names, columns_are_groups=False):
+    """The note about a last row (or last group) that has the name of a sum, as a list. It counts as every other value; nobody may miss that."""
+    table = _columns(data)
+    columns = [list(n) for n in names if n is not None and not isinstance(n, str)]
+    if table and (columns_are_groups or all(np.ndim(c) == 0 for c in table.values())):           # {"dent": 5, "Total": 17}
+        columns.append(list(table))
+    elif table:
+        columns += [np.asarray(getattr(c, "texts", None) or c, dtype=object).tolist() for c in table.values() if np.ndim(c) == 1 and not _numeric(c)]
+    for column in columns:
+        last = column[-1] if column else None
+        if isinstance(last, str) and column.count(last) == 1 and "".join(re.split(r"[\s:：.-]+", last)).casefold() in _SUMS:
+            return [("the last row %s counts as a value", " ".join(last.split()))]
+    return []
 
 
 def _numeric(column):
@@ -708,8 +728,9 @@ class Plot:
     said = ()                                                    # notes about the file that was read; they go along to the window and to another kind
 
     def _say(self, said):
+        """Notes that come from the data as they were given. The window and the other kinds keep them."""
         self.said = [tuple(s) for s in said]
-        self.fig["notes"][:0] = self.said
+        self.fig["notes"][:0] = [s for s in self.said if s not in self.fig["notes"]]
         return self
 
     @property
@@ -828,10 +849,11 @@ def plot(data, kind=None, *, value=None, by=None, names=None, subgroup=None, lsl
         with ``table``, ``facts``, ``notes``, ``outside``, ``rows_of(item)``, ``save(path)``.
     """
     data = _file(data)
-    said = getattr(data, "said", ())
+    said = list(getattr(data, "said", ()))
     word = None if kind is None else str(kind).strip().lower().replace("-", "_")
     if word is not None and word not in KINDS:
         raise ValueError("plot: the kind is one of %s, not %r" % (", ".join(KINDS), kind))
+    total = _last_is_a_sum(data, names, by, columns_are_groups=word in ("box", "errorbar") and value is None and by is None)
     if word in GROUPED:
         from fullseye_plot_groups import given
         values, of, groups, column = given(data, value, by, names, word)
@@ -841,6 +863,7 @@ def plot(data, kind=None, *, value=None, by=None, names=None, subgroup=None, lsl
     else:
         values, size, names, column = _given(data, value, names, subgroup)
         word = word or ("xbar_r" if size is not None and size > 1 else "individuals")
+    said += total if np.isfinite(values[-(size or 1):]).any() else []
     o = {"subgroup": size, "baseline": baseline, "exclude": exclude, "rules": rules, "lam": lam, "width": width, "by": by, "error": error, "most": most, "k": k, "h": h, "bins": bins,
          "lsl": _limit(lsl, "lsl"), "usl": _limit(usl, "usl"), "target": _limit(target, "target"), "sigma": _limit(sigma, "sigma", True)}
     for key, kinds in _ONLY.items():
@@ -878,6 +901,8 @@ def plot(data, kind=None, *, value=None, by=None, names=None, subgroup=None, lsl
     out.options_names = names
     if images is not None or image is not None or regions is not None:
         out.pictures = _pictures(images, image, regions, values.size, size)
+    if total and fig.get("excluded") and fig["excluded"][-1] == fig["count"] - 1:
+        said = [s for s in said if s not in total]               # it is left out of the limits already
     return out._say(said)
 
 
