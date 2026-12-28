@@ -48,7 +48,7 @@ def test_poly_fit_duplicate_x_rejection_and_warning_match_old():
     y = np.arange(12.0)
     with pytest.raises(ValueError, match="strictly increasing"):
         _old_poly(x, y, 3)
-    with pytest.raises(ValueError, match="strictly increasing"):
+    with pytest.raises(ValueError, match="at least 4 distinct x values"):
         M.poly_fit(x, y, 3)
     x = np.linspace(1e6, 1e6 + 1, 20)
     y = np.arange(20.0)

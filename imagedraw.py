@@ -393,6 +393,19 @@ def draw_polyline(img, points, color=_KEEP, width=_KEEP, closed=False, style=Non
     return _draw_polyline(a, points, closed, col, wid, pattern)
 
 
+def _contour_box_area(shape, points, width):
+    """線幅を含む画面内の輪郭範囲 / Clipped bounding box area including the stroke width."""
+    h, w = shape
+    x, y = points.T
+    x0, x1 = max(0, round(float(x.min()))), min(w - 1, round(float(x.max())))
+    y0, y1 = max(0, round(float(y.min()))), min(h - 1, round(float(y.max())))
+    if x0 > x1 or y0 > y1:
+        return 0
+    lo, hi = width // 2, (width - 1) // 2
+    return ((min(w, x1 + hi + 1) - max(0, x0 - lo))
+            * (min(h, y1 + hi + 1) - max(0, y0 - lo)))
+
+
 def draw_contour(img, contour, color=_KEEP, width=_KEEP, style=None):
     """XLD 輪郭 ``{cs:[Nx2 (row,col),...]}`` または (N,2) 配列を閉じて描く。
 
@@ -402,16 +415,28 @@ def draw_contour(img, contour, color=_KEEP, width=_KEEP, style=None):
     """
     a = _prep(img)
     col, wid, pattern, _ = _settle(color, width, style)
-    if isinstance(contour, dict):
-        arrs = contour.get("cs", [])
-    else:
-        arrs = [contour]
+    is_xld = isinstance(contour, dict)
+    arrs = contour.get("cs", []) if is_xld else [contour]
+    paths = []
+    shape = a.shape[:2]
+    frame_area = shape[0] * shape[1]
+    box_area = 0
     for arr in arrs:
         p = np.asarray(arr, dtype=np.float64).reshape(-1, 2)
         if p.shape[0] < 2:
             continue
-        if isinstance(contour, dict):                 # (row,col) -> (x,y)
-            p = p[:, ::-1]
+        p = p[:, ::-1] if is_xld else p
+        paths.append(p)
+        if box_area <= frame_area:
+            box_area += (_contour_box_area(shape, p, int(round(wid)))
+                         if np.isfinite(p).all() else frame_area + 1)
+    if box_area > frame_area:
+        # 局所範囲の合計が一画面を超えたら膨張は一度だけ / Dilate once when the tiles cost more than one frame.
+        mask = np.zeros(shape, dtype=bool)
+        for p in paths:
+            mask |= _polyline_mask(shape, p, True, pattern)
+        return _apply(a, mask, col, wid)
+    for p in paths:
         _draw_polyline(a, p, True, col, wid, pattern)
     return a
 
@@ -428,7 +453,8 @@ def draw_circle(img, center, radius, color=_KEEP, width=_KEEP, fill=_KEEP, style
     a = _prep(img)
     col, wid, pattern, st = _settle(color, width, style)
     do_fill = ((st is not None and st.draw == "fill") if fill is _KEEP else bool(fill))
-    return _draw_circle(a, center, radius, col, wid, do_fill, pattern, st)
+    _draw_circle(a, center, radius, col, wid, do_fill, pattern, st)
+    return a
 
 
 def _pixel_window(shape, x0, x1, y0, y1):
@@ -448,27 +474,28 @@ def _circle_window(shape, cx, cy, extent):
 
 def _draw_circle(a, center, radius, col, wid, do_fill, pattern, st):
     cx, cy = float(center[0]), float(center[1])
+    # 距離と同じ倍精度で範囲を計算 / Compute the bounds in the same double precision as the distances.
+    if isinstance(radius, np.ndarray) and radius.ndim == 0:
+        radius = radius[()]
+    if isinstance(radius, (np.float16, np.float32)):
+        radius = float(radius)
     outline = not do_fill or (st is not None and st.fill_color is not None)
     half_width = max(0.6, wid / 2.0)
     extent = radius + half_width if outline else radius
-    if extent < 0:
-        return a
     rows, cols = _circle_window(a.shape[:2], cx, cy, extent)
     tile = a[rows, cols]
-    if not tile.size:
-        return a
     yy, xx = np.ogrid[rows, cols]
     d = np.hypot(xx - cx, yy - cy)
     if do_fill:
         _paint(tile, d <= radius, col if st is None else st.interior_color())
         if not outline:
-            return a
+            return tile
     m = np.abs(d - radius) <= half_width
     if pattern is not None:
         s = np.mod(np.arctan2(yy - cy, xx - cx), 2.0 * np.pi) * max(float(radius), 1e-9)
         m &= _phase_on(s, pattern)
     _paint(tile, m, col)
-    return a
+    return tile
 
 
 def draw_markers(img, points, color=_KEEP, size=4, shape="cross", width=_KEEP, style=None):
@@ -484,8 +511,14 @@ def draw_markers(img, points, color=_KEEP, size=4, shape="cross", width=_KEEP, s
     pts = np.asarray(points, dtype=np.float64).reshape(-1, 2)
     solid = None if st is None else st.with_(line_style="solid")
     if shape == "dot":
+        previous = None
         for x, y in pts:
-            _draw_circle(a, (x, y), size, col, wid, True, None, solid)
+            if previous is not None:
+                # 次の点の前に前の点をクリップ / Clip pixels from the previous dot before painting the next.
+                if np.any(previous > 2.0):
+                    _bs._warn_if_0_255("drawing on a picture", a)
+                np.clip(previous, 0.0, 1.0, out=previous)
+            previous = _draw_circle(a, (x, y), size, col, wid, True, None, solid)
         return a
     for x, y in pts:
         if shape == "cross":

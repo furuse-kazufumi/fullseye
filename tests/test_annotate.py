@@ -30,6 +30,19 @@ import palette
 H, W = 120, 200
 
 
+@pytest.mark.parametrize("inf", [np.inf, -np.inf])
+def test_aa_segment_and_polyline_refuse_infinite_bounds(inf):
+    image = np.zeros((4, 5))
+    p, q = (inf, 1), (2, 1)
+    with np.errstate(invalid="raise"):
+        with pytest.raises(OverflowError, match="cannot convert float infinity to integer"):
+            A._segment_window(image.shape, p, q, 1.5)
+        with pytest.raises(OverflowError, match="cannot convert float infinity to integer"):
+            A._aa_polyline(image, [p, q], 1.0)
+        with pytest.raises(ValueError, match="finite"):
+            A.annotate_invert_path(image, [p, q])
+
+
 def _canvas(value=0.10, channels=3):
     if channels is None:
         return np.full((H, W), value, dtype=np.float64)

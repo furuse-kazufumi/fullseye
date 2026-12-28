@@ -300,19 +300,24 @@ def _angular_samples(points, gap_limit):
     spans = np.minimum(gaps, gap_limit)
     weight = (spans + np.roll(spans, 1)) / 2.0
     missing = gaps > gap_limit
+    # 最大の循環間隔でも一周期に二点超を要求する / Require over two samples per cycle even across the largest gap.
+    highest_order = min((len(bearings) - 1) // 2, int(np.ceil(180.0 / gaps.max())) - 1)
     return order, angle, weight[inverse] / counts[inverse], np.column_stack(
-        (bearings[missing], ends[missing]))
+        (bearings[missing], ends[missing])), highest_order
 
 
 def roundness_profile(points, *, form_order=3, max_order=8, max_gap_deg=30.0):
     """輪郭の真円度を測り、角度別の動径偏差と高調波成分を返す。
 
-    入力は画素座標の (N,2) の (行, 列) 点列。完全に同じ点は一度だけ使う。
+    入力は画素座標の (N,2) の (行, 列) 点列。マスクされた座標を含む行は除外し、
+    完全に同じ点は一度だけ使う。有効な異なる点が三つ未満なら拒否する。
     幾何距離の最小二乗円を基準とし、点の密集を補正する角度幅で重み付けする。
     偏差は外側が正で、角度は右が 0 度、画像上で時計回り。
     ``form_order`` 以下をうねりより低い形状成分とし、``max_order`` までの
     残りをうねりとする。うねりの観測点上の山谷差が 1 px 未満なら未分解。
     欠測角度を補間せず、階数不足や極端な悪条件では高調波の結果を None とする。
+    最大角度間隔から分解可能な上限を示す。候補の二次高調波まで分解できない場合や
+    当てはめ範囲全体を分解できない場合は、候補だけを示しローブ数を確定しない。
 
     Measure a nearly circular, radially single-valued outline in pixel
     ``(row, col)`` coordinates. The reference is a geometric least-squares
@@ -332,17 +337,26 @@ def roundness_profile(points, *, form_order=3, max_order=8, max_gap_deg=30.0):
     through ``max_order``), and ``residual_px`` (unmodelled deviation).
     Orders must be integers with ``1 <= form_order < max_order``. The indexed
     ``harmonic_amplitude_px`` includes the absolute DC term at index zero.
-    ``lobe_count`` is the strongest order from 2 up whose individual peak
-    to valley is at least 1 px, or zero. ``waviness_resolved`` requires at
-    least 1 px fitted waviness peak to valley at the measured bearings.
+    ``lobe_count_candidate`` is the strongest fitted order from 2 up whose
+    individual peak to valley is at least 1 px, or zero if none reaches it.
+    ``highest_resolved_order`` is the sampling limit: the largest integer
+    order with more than two distinct bearings per cycle across the largest
+    circular gap, including the seam and gaps below ``max_gap_deg``.
+    ``lobe_count`` is None when that limit falls below the fitted band or,
+    as a conservative check against higher-order aliases, below twice a
+    nonzero candidate. The count describes the fitted band. Signal above
+    the sampling limit can alias into that band. ``waviness_resolved``
+    requires at least 1 px fitted waviness peak to valley at the measured
+    bearings.
     If the fit has too few independent samples or relative singular values
     below 0.001, the harmonic fields (including the lobe count and resolution
     flag) are None. No values are imputed inside gaps, and unsampled extrema
     and aliased harmonics cannot be recovered. Noise and outliers can affect
     both the reference and the measured peak to valley.
 
-    Raises ValueError for malformed or non-finite points, a degenerate or
-    unconverged circle, a sample at its centre, or invalid parameters.
+    Raises ValueError for malformed points, non-finite usable coordinates,
+    fewer than three distinct usable points, a degenerate or unconverged
+    circle, a sample at its centre, or invalid parameters.
     """
     op = "roundness_profile"
     low = require_int_param(form_order, "form_order", op, minimum=1)
@@ -350,16 +364,20 @@ def roundness_profile(points, *, form_order=3, max_order=8, max_gap_deg=30.0):
     gap_limit = require_positive_finite(max_gap_deg, "max_gap_deg", op)
     if gap_limit > 180.0:
         raise ValueError("roundness_profile: max_gap_deg must be in (0, 180]")
+    if np.ma.isMaskedArray(points) and points.ndim == 2 and points.shape[1] == 2:
+        points = points.data[~np.ma.getmaskarray(points).any(axis=1)]
     if np.iscomplexobj(points):
         raise ValueError("roundness_profile: points must be real")
-    p = np.unique(_as_points(points, 3), axis=0)
+    p = np.unique(_as_points(points, 0), axis=0)
+    if len(p) < 3:
+        raise ValueError(f"roundness_profile: needs >= 3 distinct usable points to fit; got {len(p)}")
     seed = fit_circle_geometric(p)
     if not seed["converged"]:
         raise ValueError("roundness_profile: reference circle did not converge")
     origin = np.array([seed["cy"], seed["cx"]])
     scale = seed["r"]
     local = (p - origin) / scale
-    order, _, weights, _ = _angular_samples(local, gap_limit)
+    order, _, weights, _, _ = _angular_samples(local, gap_limit)
     # 種円で固定した重みで再当てはめ / Refit using weights fixed about the seed circle.
     fit = _refine_circle(local[order], {"cy": 0.0, "cx": 0.0, "r": 1.0},
                          100, 1e6, np.sqrt(weights / weights.mean()))
@@ -370,17 +388,21 @@ def roundness_profile(points, *, form_order=3, max_order=8, max_gap_deg=30.0):
     radial = np.hypot(delta[:, 0], delta[:, 1])
     if radial.min() <= np.finfo(float).eps * fit["r"]:
         raise ValueError("roundness_profile: bearing is undefined at the fitted centre")
-    order, angle, weights, missing = _angular_samples(delta, gap_limit)
+    order, angle, weights, missing, highest_order = _angular_samples(delta, gap_limit)
     radius = fit["r"] * scale
     deviation = (radial[order] - fit["r"]) * scale
+    # 2 のべきで除して二乗の範囲を確保 / Scale by a power of two before squaring.
+    rms_scale = np.ldexp(1.0, int(np.frexp(np.max(np.abs(deviation)))[1]) - 1)
     result = {"reference_circle": "geometric_least_squares",
               "center_rc": origin + center * scale, "radius_px": radius,
               "angle_deg": angle, "deviation_px": deviation,
               "deviation_pct": deviation / radius * 100.0,
               "peak_to_valley_px": float(np.ptp(deviation)),
-              "rms_px": float(np.sqrt(np.average(deviation ** 2, weights=weights))),
+              "rms_px": float(rms_scale * np.sqrt(np.average((deviation / rms_scale) ** 2,
+                                                             weights=weights))),
               "missing_arcs_deg": missing, "form_px": None, "waviness_px": None,
               "residual_px": None, "harmonic_amplitude_px": None, "lobe_count": None,
+              "lobe_count_candidate": None, "highest_resolved_order": highest_order,
               "waviness_resolved": None}
     if 2 * high + 1 > np.unique(angle).size:
         return result
@@ -397,9 +419,11 @@ def roundness_profile(points, *, form_order=3, max_order=8, max_gap_deg=30.0):
     wave = terms[:, low:].sum(axis=1)
     amplitude = np.r_[abs(coeffs[0]), np.hypot(cos_coeff, sin_coeff)]
     dominant = 2 + int(np.argmax(amplitude[2:]))
+    candidate = dominant if 2.0 * amplitude[dominant] >= 1.0 else 0
     result.update(form_px=form, waviness_px=wave, residual_px=deviation - form - wave,
                   harmonic_amplitude_px=amplitude,
-                  lobe_count=dominant if 2.0 * amplitude[dominant] >= 1.0 else 0,
+                  lobe_count_candidate=candidate,
+                  lobe_count=candidate if highest_order >= max(high, 2 * candidate) else None,
                   waviness_resolved=bool(np.ptp(wave) >= 1.0))
     return result
 

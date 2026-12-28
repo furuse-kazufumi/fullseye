@@ -30,9 +30,12 @@ def main():
 
     gap = fs.roundness_profile(points[(angles >= 25.) & (angles <= 330.)])
     np.testing.assert_allclose(gap["missing_arcs_deg"], [[330., 385.]], atol=1.0)
+    assert gap["highest_resolved_order"] == 3
+    assert gap["lobe_count_candidate"] == 2 and gap["lobe_count"] is None
     print(f"Reference {result['reference_circle']}, radius {result['radius_px']:.3f} px")
     print(f"Peak to valley {result['peak_to_valley_px']:.3f} px, RMS {result['rms_px']:.3f} px")
-    print(f"Dominant lobes {result['lobe_count']}, missing arc {gap['missing_arcs_deg'][0]}")
+    print(f"Dominant lobes {result['lobe_count']}, missing arc {gap['missing_arcs_deg'][0]}, "
+          f"gapped sampling resolves through order {gap['highest_resolved_order']}")
 
 
 if __name__ == "__main__":

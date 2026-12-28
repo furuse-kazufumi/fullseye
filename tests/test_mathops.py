@@ -394,12 +394,29 @@ def test_poly_fit_recovers_exact_quadratic():
 
 
 def test_poly_fit_condition_warning_mechanism():
-    # Degree-9 fit on a raw [1000, 1010] range: Vandermonde cond explodes.
+    # 生の画素座標では条件数が急増する / The condition number explodes on raw pixel coordinates.
     x = np.linspace(1000.0, 1010.0, 30)
     y = x.copy()
     with pytest.warns(RuntimeWarning, match="condition number"):
         out = mathops.poly_fit(x, y, 9)
     assert out["cond"] > mathops.POLY_COND_WARN
+
+
+def test_poly_fit_refuses_numerical_rank_deficiency_at_repeated_nodes():
+    adjacent = np.nextafter(1.0, 2.0)
+    with pytest.raises(ValueError, match="numerical rank 1, needs 2"):
+        mathops.poly_fit([adjacent, 1.0, 1.0], [1.0, 2.0, 4.0], 1)
+    with pytest.warns(RuntimeWarning, match="condition number"):
+        legacy = mathops.poly_fit([1.0, adjacent], [1.0, 2.0], 1)
+    np.testing.assert_allclose(legacy["coeffs"], [0.75, 0.75])
+    assert legacy["rms_residual"] == pytest.approx(0.5)
+
+
+def test_poly_fit_rms_at_huge_scale():
+    with np.errstate(over="raise"):
+        result = mathops.poly_fit([1, 0, 1], [1e200, -1e200, -1e200], 1)
+    np.testing.assert_allclose(result["coeffs"], [1e200, -1e200])
+    assert result["rms_residual"] == pytest.approx(1e200 * np.sqrt(2 / 3))
 
 
 def test_poly_fit_fail_closed():

@@ -3017,11 +3017,15 @@ def _corner_xy(corner, W, H, margin):
 
 
 def _segment_window(shape, p0, p1, width):
+    h, w = shape
     x0, y0 = p0
     x1, y1 = p1
     r = width / 2.0 + 0.5
-    return imagedraw._pixel_window(shape, min(x0, x1) - r - 1, max(x0, x1) + r + 1,
-                                  min(y0, y1) - r - 1, max(y0, y1) + r + 1)
+    # クリップ前に無限大・NaN を拒否する / Reject infinities and NaNs before clipping, as in the full-frame rasterizer.
+    xa, xb = math.floor(min(x0, x1) - r - 1), math.ceil(max(x0, x1) + r + 1)
+    ya, yb = math.floor(min(y0, y1) - r - 1), math.ceil(max(y0, y1) + r + 1)
+    return (slice(min(h, max(0, ya)), max(0, min(h, yb + 1))),
+            slice(min(w, max(0, xa)), max(0, min(w, xb + 1))))
 
 
 def _segment_coverage(window, p0, p1, width):

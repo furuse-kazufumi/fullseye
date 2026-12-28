@@ -54,8 +54,52 @@ def test_roundness_profile_reports_gap_across_seam_without_filling_it():
     assert len(r["angle_deg"]) == angles.size
     assert r["angle_deg"].min() > 24. and r["angle_deg"].max() < 331.
     np.testing.assert_allclose(r["missing_arcs_deg"], [[330., 385.]], atol=0.5)
-    assert r["lobe_count"] == 5
+    assert r["highest_resolved_order"] == 3
+    assert r["lobe_count"] is None
+    assert r["lobe_count_candidate"] == 5
     assert r["harmonic_amplitude_px"][5] == pytest.approx(2.0, abs=0.03)
+
+
+def test_roundness_profile_drops_rows_with_any_masked_coordinate():
+    theta = (np.arange(541) + .273) * (2 * np.pi / 541)
+    unit = np.c_[np.sin(theta), np.cos(theta)]
+    circle = np.array([132.17, -881.29]) + 86.3 * unit
+    outlier = circle.copy()
+    outlier[73] += 720.0 * unit[73]
+    masked = np.ma.array(outlier, mask=np.zeros_like(outlier, dtype=bool))
+    masked.mask[73, 0] = True
+    result = fs.roundness_profile(masked)
+    expected = fs.roundness_profile(np.delete(circle, 73, axis=0))
+    assert result["deviation_px"].tobytes() == expected["deviation_px"].tobytes()
+    assert result["rms_px"] < 1e-12
+    assert result["lobe_count"] == 0
+    masked.data[73, 1] = np.inf
+    assert fs.roundness_profile(masked)["rms_px"] == result["rms_px"]
+
+
+def test_roundness_profile_refuses_too_few_usable_points_after_masking():
+    points = np.ma.array([[0, 0], [0, 1], [1, 0]], mask=[[0, 0], [0, 0], [0, 1]])
+    with pytest.raises(ValueError, match="needs >= 3 distinct usable points to fit; got 2"):
+        fs.roundness_profile(points)
+
+
+def test_roundness_profile_reports_sparse_alias_even_without_missing_arcs():
+    theta = (np.arange(20) + .289) * (2 * np.pi / 20)
+    profile = fs.roundness_profile(_outline(theta, 3.1 * np.cos(12 * theta + .54)))
+    assert profile["highest_resolved_order"] == 9
+    assert profile["missing_arcs_deg"].size == 0
+    assert profile["harmonic_amplitude_px"][8] == pytest.approx(3.1, rel=1e-7)
+    assert profile["lobe_count_candidate"] == 8
+    assert profile["lobe_count"] is None
+
+
+def test_roundness_profile_rms_at_tiny_scale():
+    theta = (np.arange(541) + .273) * (2 * np.pi / 541)
+    amplitude = 1e-164
+    points = (1e-160 + amplitude * np.cos(5 * theta + .54))[:, None] * np.c_[np.sin(theta), np.cos(theta)]
+    profile = fs.roundness_profile(points)
+    assert profile["peak_to_valley_px"] == pytest.approx(2 * amplitude, rel=1e-4, abs=0)
+    assert profile["rms_px"] == pytest.approx(amplitude / np.sqrt(2), rel=1e-10, abs=0)
 
 
 def test_roundness_profile_reports_unavailable_harmonics_for_weak_coverage():

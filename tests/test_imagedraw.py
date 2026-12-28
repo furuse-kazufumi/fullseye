@@ -14,6 +14,57 @@ def test_input_is_not_mutated():
     assert img.max() == 0.0                       # 元は不変
 
 
+@pytest.mark.parametrize(("center_x", "radius", "first"), [
+    (4123, np.float16(4096), 26),
+    (2**28 + 20, np.float32(2**28), 19),
+])
+def test_circle_preserves_outline_pixels_with_numpy_scalar_radius(center_x, radius, first):
+    with np.errstate(over="raise", invalid="raise"):
+        result = D.draw_circle(np.zeros((1, 50)), (center_x, 0), radius, width=2)
+        zero_dimensional = D.draw_circle(np.zeros((1, 50)), (center_x, 0), np.array(radius), width=2)
+    np.testing.assert_array_equal(np.flatnonzero(result), np.arange(first, first + 3))
+    assert zero_dimensional.tobytes() == result.tobytes()
+
+
+@pytest.mark.parametrize(("color", "first"), [(1.5, 1.0), (-0.0, -0.0)])
+def test_dots_clip_the_intermediate_image(color, first):
+    image = np.zeros((1, 2))
+    result = D.draw_markers(image, [(0, 0), (1, 0)], shape="dot", size=0, color=color)
+    assert result.tobytes() == np.array([[first, color]]).tobytes()
+    np.testing.assert_array_equal(image, 0.0)
+
+
+def test_dot_warns_on_intermediate_picture_range(monkeypatch):
+    monkeypatch.setattr(D._bs, "_NOTICED", set())
+    monkeypatch.setattr(D._bs, "_WARN_ONCE", True)
+    with pytest.warns(D._bs.FullseyeFallbackWarning, match="values of this picture go up to 255"):
+        result = D.draw_markers(np.zeros((1, 2)), [(0, 0), (1, 0)], shape="dot", size=0, color=255)
+    np.testing.assert_array_equal(result, [[1.0, 255.0]])
+
+
+@pytest.mark.parametrize("dense", [False, True])
+def test_contour_dilates_the_union_when_boxes_exceed_frame(monkeypatch, dense):
+    image = np.zeros((128, 128))
+    paths = [np.array([(i, i), (127 - i, i), (127 - i, 127 - i), (i, 127 - i)])
+             for i in range(0, 22, 2)] if dense else [
+                 np.array([(i, 4), (i + 28, 4), (i + 28, 123), (i, 123)]) for i in (8, 72)
+             ]
+    width = 35 if dense else 9
+    union = np.logical_or.reduce([D._polyline_mask(image.shape, p, True) for p in paths])
+    expected = D._dilate(union, width).astype(float)
+    old = D._dilate
+    windows = []
+
+    def record(mask, width):
+        windows.append(mask.shape)
+        return old(mask, width)
+
+    monkeypatch.setattr(D, "_dilate", record)
+    result = D.draw_contour(image, {"cs": [p[:, ::-1] for p in paths]}, width=width)
+    assert result.tobytes() == expected.tobytes()
+    assert windows == ([(128, 128)] if dense else [(128, 37)] * 2)
+
+
 @pytest.mark.parametrize("width", [1, 2, 7, 12])
 @pytest.mark.parametrize("closed", [False, True])
 @pytest.mark.parametrize("pattern", ["solid", "dashed", "dotted"])

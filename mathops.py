@@ -918,11 +918,16 @@ def interp_scattered(points, values, query, method="linear",
 def poly_fit(x, y, degree):
     """多項式の最小二乗当てはめ。順不同や重複した x を受け付け、条件数も返す。
 
+    順不同や重複した x で数値的に階数不足なら拒否する。昇順の x では従来の警告を維持する。
+
     Fits ``y ≈ c[0] x^d + ... + c[d]`` (coefficients highest-power-first, the
     :func:`poly_eval` / ``np.polyval`` convention) by SVD least squares on the
     Vandermonde matrix. *degree* must be an integer ``>= 0`` with at least
     ``degree + 1`` distinct x values. The order of x is arbitrary. Every
     observation contributes equally, including observations at a repeated x.
+    A numerically rank-deficient Vandermonde matrix raises ValueError for
+    unordered or repeated x. Strictly increasing x retains the historical
+    minimum-norm result and conditioning warning.
 
     Returns a dict — the fit and its health, inseparable:
 
@@ -945,11 +950,13 @@ def poly_fit(x, y, degree):
         raise ValueError("degree must be a non-negative integer, got %r" % (degree,))
     d = int(degree)
     xs, ys = _require_xy(x, y, "poly_fit", 1)
-    if d and (xs.size < d + 1 or
-              (not (xs[1:] > xs[:-1]).all() and np.unique(xs).size < d + 1)):
+    ordered = d == 0 or (xs[1:] > xs[:-1]).all()
+    if xs.size < d + 1 or (not ordered and np.unique(xs).size < d + 1):
         raise ValueError(f"poly_fit: degree {d} needs at least {d + 1} distinct x values")
     V = np.vander(xs, d + 1)               # columns x^d ... x^0
-    coeffs, _, _, sv = np.linalg.lstsq(V, ys, rcond=None)
+    coeffs, _, rank, sv = np.linalg.lstsq(V, ys, rcond=None)
+    if not ordered and rank < d + 1:
+        raise ValueError(f"poly_fit: Vandermonde matrix has numerical rank {rank}, needs {d + 1}")
     cond = float("inf") if float(sv[-1]) <= 0.0 else float(sv[0] / sv[-1])
     if cond > POLY_COND_WARN:
         warnings.warn("poly_fit: Vandermonde condition number %.3g exceeds %g — "
@@ -957,11 +964,13 @@ def poly_fit(x, y, degree):
                       "or lower the degree)" % (cond, POLY_COND_WARN),
                       RuntimeWarning, stacklevel=2)
     resid = ys - V @ coeffs
+    # 2 のべきで除して二乗の範囲を確保 / Scale by a power of two before squaring.
+    rms_scale = np.ldexp(1.0, int(np.frexp(np.max(np.abs(resid)))[1]) - 1)
     return {
         "coeffs": np.ascontiguousarray(coeffs, dtype=np.float64),
         "degree": d,
         "cond": cond,
-        "rms_residual": float(np.sqrt(np.mean(resid * resid))),
+        "rms_residual": float(rms_scale * np.sqrt(np.mean((resid / rms_scale) ** 2))),
     }
 
 
