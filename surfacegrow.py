@@ -1242,11 +1242,7 @@ _FN = {"material": _p_material, "waviness": _p_waviness, "grooves": _p_grooves, 
 
 # ---- the op --------------------------------------------------------------------------------------------------------
 def _expand(recipe, op):
-    if isinstance(recipe, str):
-        if recipe not in RECIPES:
-            raise ValueError("%s: unknown recipe %r; known: %s" % (op, recipe, ", ".join(sorted(RECIPES))))
-        return copy.deepcopy(RECIPES[recipe])
-    if isinstance(recipe, dict):
+    if isinstance(recipe, (str, dict)):
         recipe = [recipe]
     try:
         items = list(recipe)

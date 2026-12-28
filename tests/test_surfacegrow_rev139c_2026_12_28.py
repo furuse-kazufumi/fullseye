@@ -187,3 +187,11 @@ def test_the_picture_of_a_tile_is_a_tile(recipe):
     rolled = dict(s, **{k: np.roll(s[k], (31, 45), (0, 1)) for k in ("height_um", "reflectance", "roughness", "metal")})
     a, b = G.surface_image(s), G.surface_image(rolled)
     assert np.abs(np.roll(a, (31, 45), (0, 1)) - b).max() < 1e-9 * a.max()
+
+
+def test_the_name_of_a_part_alone_is_a_recipe():
+    for part in G.surface_parts():
+        a, b = G.grow_surface(part, (96, 96), 4.0, 2), G.grow_surface([part], (96, 96), 4.0, 2)
+        assert np.array_equal(a["height_um"], b["height_um"]) and a["recipe"] == b["recipe"]
+    with pytest.raises(ValueError, match="hairline.*waviness"):
+        G.grow_surface("mirror", (96, 96))
