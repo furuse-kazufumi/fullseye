@@ -19,8 +19,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ### Security: files outside the open folders (MCP)
 
-- In 1.3.5 to 1.3.9 `fullseye_show` could read a table, chart or text file outside the open folders. Every file it reads now goes through the same check,
-  and a file outside the open folders is refused. The answer tells neither the whole path of such a file nor whether it exists.
+- In 1.3.5 to 1.3.9 `fullseye_show` could read a table, chart or text file outside the open folders. The names of these files are now checked,
+  and one outside the open folders is refused. The answer tells neither the whole path of such a file nor whether it exists.
 - A network or device name outside the open folders is refused before Windows looks it up. 1.3.9 and earlier refused it, too, but only after Windows
   could have contacted that server. Open folders on a network share stay usable.
 - Changed: `C:p.png`, a name without a folder after the drive, is refused when it is read; 1.3.9 took it as `p.png` in the open folder. The answer says what
