@@ -263,8 +263,9 @@ def register_fpfh(src, dst, src_normals=None, dst_normals=None,
     返り値:
         R (3,3) torch.Tensor(device 上), t (3,) torch.Tensor,
         info dict: {"n_corr"(対応数), "inliers"(インライア数), "inlier_ratio",
-                    "fitness"(全点フィットネス=restart 選択の指標), "rmse"(インライア RMSE),
+                    "fitness"(最終姿勢での検証標本の適合率), "rmse"(インライア RMSE),
                     "inlier_thr", "src_corr","dst_corr"(対応 index)}。
+        Fitness is measured at the returned fit on the same source sample used for RANSAC scoring.
 
     注意(honest): FPFH は coarse registration であり、独立サンプリング+ノイズ+部分重なり
     の難条件では回転誤差が数度残る(実測: 62°回転・重なり~64%・ノイズ0.5×解像度で
@@ -386,6 +387,7 @@ def register_fpfh(src, dst, src_normals=None, dst_normals=None,
             best_inl = max(4, ninl // 2)
             best_R, best_t, best_mask = R, t, mask
 
+    refitted = False
     for _ in range(2):                                             # インライア再フィット
         if best_mask is None or best_mask.sum() < 3:
             break
@@ -393,7 +395,10 @@ def register_fpfh(src, dst, src_normals=None, dst_normals=None,
         mask = np.linalg.norm(A @ R.T + t - B, axis=1) < inlier_thr
         if mask.sum() >= 3:
             best_R, best_t, best_mask = R, t, mask
+            refitted = True
 
+    if refitted:
+        best_score = _full_fitness(best_R, best_t)
     rmse = float(np.sqrt(np.mean(np.linalg.norm(
         A[best_mask] @ best_R.T + best_t - B[best_mask], axis=1) ** 2))) \
         if best_mask is not None and best_mask.sum() > 0 else float("inf")
