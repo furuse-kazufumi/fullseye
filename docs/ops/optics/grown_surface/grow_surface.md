@@ -39,10 +39,15 @@ foot (at half depth it is about half of that, and never drawn narrower than one 
 of the rim, also when it reaches over the edge. For ``rust`` and ``peel`` the size of the largest piece along its
 own axes, with ``pieces``; the depth of ``rust`` is the deepest pit. For ``scratch``, ``crack`` and ``dent``
 ``depth_um`` is the depth asked.
+A standalone ``peel`` creates a coating with a bare patch. With a prior film, it reports the thickness removed
+and refuses a patch with no coating left. ``peel`` 単独では剥離部のある塗膜を作る。先に塗膜があれば除去した厚さを返し、
+パッチに塗膜が残っていなければエラーになる。
 
-What later steps do to a defect is in its truth: ``mask``, ``area_in_image_um2``, ``depth_in_image_um`` and
-``length_in_image_um`` (and the size of rust and peel) tell what the finished surface shows, against the same
-surface grown without the defect. A pixel is in the mask while it shows 5 % of the defect's depth, or its look
+Every defect reports ``mask``, ``area_in_image_um2`` and ``depth_in_image_um`` on the finished surface, against
+the same surface grown without the defect. ``scratch`` and ``crack`` also report ``length_in_image_um``. The
+size of rust and peel also reflects the finished surface. 仕上げ後のマスク・面積・深さは全欠陥に付き、
+``length_in_image_um`` は傷と割れに付く。
+A pixel is in the mask while it shows 5 % of the defect's depth, or its look
 (for ``peel``: where at least half of the coating is gone, and that still shows).
 ``depth_in_image_um`` is the largest drop of a pixel in the mask: less than asked where the bottom of a narrow
 groove falls between pixels or a coating fills it, more for a dent that flattens a rough surface. ``remains`` is

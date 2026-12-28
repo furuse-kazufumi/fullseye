@@ -517,7 +517,9 @@ def cylinder_from_edges(edge_lines, K, radius_mm, *, dist=None, label_down=None)
     label is upright in the photo. ``label_down`` (rows, columns) gives another way: (-1, 0) for a part photographed upside down,
     (0, -1) for a lying one whose top is on the right. A note asks for it when the axis runs near the diagonal.
 
-    Give several points along each edge (8 or more; ``edges_sub_pix`` or ``measure_pos`` find them), in any order. With
+    With ``measure_pos``, build one array of ``(edge['row'], edge['col'])`` pairs for each outline.
+    ``measure_pos`` の戻り値から、輪郭ごとに ``(edge['row'], edge['col'])`` の配列を作る。
+    Give several points along each edge (8 or more), in any order. With
     8 or more, points off the line of the others are left out; ``edge_points_used`` has (used, given) for each edge and
     ``edge_sd_px`` the scatter of the used ones. ``s_range_mm`` is the length along the axis that the edges cover, for
     :func:`cylinder_flatten`.
@@ -525,13 +527,15 @@ def cylinder_from_edges(edge_lines, K, radius_mm, *, dist=None, label_down=None)
     ``position_sd_mm``: how far the scatter of the edge points moves positions on the flat picture (one standard
     deviation at the worst place within ``s_range_mm`` up to 70 degrees of obliquity, and between the ends of the edges, a common shift taken out; from leaving one point out at a time, made larger when
     neighbouring points err together); a note when it is above 0.5 % of the radius; ``None`` with fewer than 3 points.
+    A common edge bias can shift the axis by much more than this scatter estimate. Check the axis against a known
+    dimension with your camera and edge detector. 輪郭点に共通の偏りがあると軸のずれはこの推定値より大きくなる。
+    使用するカメラと輪郭検出器で既知の寸法と照合する。
     It does not know a wrong radius, ``K`` or ``dist``. ``focal_1pct_mm``: how far a focal length 1 % off would move
     positions: about 0.1 % of the radius seen straight on, 0.8 % from 60 degrees above with 70 mm of edge at 250 mm (radius 33 mm),
     more with longer edges or nearer (1.6 % in one such view).
 
     Measured on simulated edges (0.2 px noise, 15 points each): positions good to 0.1 % of the radius for 33 mm at 250 mm,
-    1 % for 10 mm seen from above. A cylinder that fills few pixels, or edges 2 px off, are much worse: read
-    ``position_sd_mm``.
+    1 % for 10 mm seen from above. A cylinder that fills few pixels, or noisy edge points, can give less precise fits.
 
     呼び出し例 / call example::
 
@@ -782,9 +786,11 @@ def cylinder_flatten(image, K, axis_point_mm, axis_dir_mm, radius_mm, *, mm_per_
     allows. ``s_range_mm``: the lengths along the axis from ``axis_point_mm`` (``None``: all that is in the photo along
     the line facing the camera; ``s_range_mm`` of :func:`cylinder_from_edges` is the length its edges cover).
     ``detail_mm``: the narrowest bar or stroke to be read; flag 2 then marks where the photo has fewer than 2 pixels
-    across it, whatever ``mm_per_px`` is. ``fill``: the value where nothing was seen (default NaN; the readers of bar
-    codes and text refuse NaN, so give a grey value when the range goes past what is seen).
-    A uint8 or uint16 photo gives a flat picture from 0 (black) to 1 (255 or 65535), ``fill`` too; a float photo keeps its values.
+    across it, whatever ``mm_per_px`` is. ``fill`` sets the value of unseen pixels (default NaN). For code or text
+    readers, crop to seen pixels or give a finite ``fill`` in the output scale. For ``uint8`` or ``uint16`` photos,
+    ``fill=1.0`` is white. Float photos keep their scale.
+    文字やコードを読む前に、見えている範囲に切り出すか、出力の尺度で有限の ``fill`` を指定する。
+    ``uint8`` と ``uint16`` の写真では ``fill=1.0`` が白になる。
     ``photo_px_per_mm`` is how finely the photo saw each place, in its worst direction. Returns ``image`` (rows: along the axis, columns: round it), ``s_mm``,
     ``arc_mm``, ``obliquity_deg``, ``image_px_per_flat_px``, ``flags``, ``mm_per_px``, ``image_rc`` (where each flat pixel came
     from), ``radius_mm``, ``notes`` and ``checked``.

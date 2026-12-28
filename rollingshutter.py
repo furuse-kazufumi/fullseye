@@ -1,7 +1,9 @@
 """Rolling shutter: the distortion from rows read one after another while things move, and taking it out.
 
-A rolling-shutter sensor reads row ``r`` at time ``t(r) = (r - reference_row) * line_time_s``. Whatever moves in
-the image plane meanwhile lands on each row where it was at that row's time: a conveyor shears the picture, a turn
+The time for row ``r`` is ``(r - reference_row) * line_time_s`` for ``read_from="top"`` and
+``(reference_row - r) * line_time_s`` for ``read_from="bottom"``. Choose the direction in the supplied array.
+入力配列での読み出し順を指定する。``top`` は上の行から、``bottom`` は下の行から。
+Whatever moves in the image plane meanwhile lands on each row where it was at that row's time: a conveyor shears the picture, a turn
 bends straight lines, a vibration makes them wavy.
 
 Motion is a dict, or a list of them (their displacements add):
@@ -481,7 +483,9 @@ def rs_distort(image, motion, line_time_s, *, reference_row=None, depth=None, de
                read_from="top"):
     """Make the picture a rolling-shutter camera would take of a moving scene, to test a correction with.
 
-    *image* is the scene taken all at once at t = 0. Returns (H, W[, C]), NaN where nothing was seen. Row r is read at ``(r - reference_row) * line_time_s`` (default reference: the middle row); with *depth*
+    *image* is the scene taken all at once at t = 0. Returns (H, W[, C]), NaN where nothing was seen. Row r is read at
+    ``(r - reference_row) * line_time_s`` for ``top`` or ``(reference_row - r) * line_time_s`` for ``bottom``
+    (default reference: the middle row). ``read_from`` は入力配列での読み出し順を指定する。 With *depth*
     the translation and vibration of a point scale with ``depth_ref / depth`` (a camera moving past the scene;
     default ``depth_ref``: the median depth), the depth being that of the picture taken all at once.
     Near points hide far ones, and a gap that opens beside them is NaN. A depth step is a difference more than 4 times
@@ -698,8 +702,9 @@ def rs_correct(image, motion, line_time_s, *, reference_row=None, depth=None, de
                motion_error=0.0, line_time_error=0.0, moving=None):
     """Take the distortion of a rolling shutter out of a picture of a moving part, and say how far off a wrong speed would leave it.
 
-    ``image``: the picture as read, row r at ``(r - reference_row) * line_time_s``. ``depth`` (optional, the
-    picture's own pixels): the translation and vibration of a point scale with ``depth_ref / depth``.
+    ``image``: the picture as read, row r at ``(r - reference_row) * line_time_s`` for ``top`` or
+    ``(reference_row - r) * line_time_s`` for ``bottom``. ``read_from`` は入力配列での読み出し順を指定する。
+    ``depth`` (optional, in the picture's own pixels): translation and vibration scale with ``depth_ref / depth``.
     *read_from*: ``"top"`` or ``"bottom"``, the row read first (``"bottom"``: a camera mounted upside down whose
     picture was turned back). A sensor turned by 90 degrees reads columns: turn the picture first.
     *moving* (optional, bool (H, W), the picture's own pixels): True on what moves, for a part passing in front of
@@ -1069,8 +1074,10 @@ def rs_estimate_motion(image_a, image_b, frame_interval_s, line_time_s, *, model
     by phase correlation and the motion is fitted with the time at which each row was read, over and over with
     the second picture resampled along the motion found, the last passes from the slopes of the picture. In colour
     pictures each block is matched in one mix of the channels: where its edges are strongest, or, if that shows stripes
-    only, in the two strongest colour directions together (a colour with less than a tenth of the contrast is not used). A turn of up to about 20
-    degrees between the pictures is found, more is refused. The motion carries a standard deviation
+    only, in the two strongest colour directions together (a colour with less than a tenth of the contrast is not used).
+    The estimator recovered turns around 20 degrees in a synthetic benchmark. Larger turns can succeed or be refused,
+    depending on the images. 合成画像の試験では約 20 度の回転を推定できた。それ以上では画像によって成功する場合と拒否される場合がある。
+    The motion carries a standard deviation
     (``velocity_sd_px_s``, ``omega_sd_deg_s``) from the scatter of the blocks; :func:`rs_correct` turns it into
     ``position_error_px``. It covers the scatter of the blocks kept, not a wrong *line_time_s* or a motion of another kind.
 

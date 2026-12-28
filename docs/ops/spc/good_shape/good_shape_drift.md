@@ -5,7 +5,7 @@ category: good_shape
 in: table × any
 out: table
 gpu: なし
-examples: [poc_thermal_drift_metrology]
+examples: [good_shape_drift]
 author: Kazufumi Furuse
 license: Apache-2.0
 version: 1.3.10  # fullseye lib version this note was generated for
@@ -20,6 +20,9 @@ version: 1.3.10  # fullseye lib version this note was generated for
 ## 使い方
 
 Has the process changed? Whether a batch of recent parts varies more than the good parts did, though each may pass.
+
+Pass a batch of shapes with points in the same correspondence as the model's training shapes.
+モデルの学習形状と点の対応が揃った形状をまとめて渡す。
 
 For each component the mean of the squared scores is compared with that of the left-out good parts, and what the
 components leave with theirs (by ranks). The chance is counted by dealing the parts of both groups anew (permutation test), so
@@ -40,7 +43,7 @@ mean, in standard deviations of the good parts), ``component_moment`` (mean squa
 
 ## 実行できる例(この op を実際に呼ぶ検証済みサンプル)
 
-- [poc_thermal_drift_metrology](../../../../examples/poc_thermal_drift_metrology.py) — `py -3.11 examples/poc_thermal_drift_metrology.py`
+- [good_shape_drift](../../../../examples/good_shape_drift.py) — `py -3.11 examples/good_shape_drift.py`
 
 ## 型が繋がる次の op(`table` を入力に取れる)
 

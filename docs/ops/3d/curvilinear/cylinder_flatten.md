@@ -30,9 +30,11 @@ the photo when ``axis_dir_mm`` points down it). ``None``: as far as ``max_obliqu
 allows. ``s_range_mm``: the lengths along the axis from ``axis_point_mm`` (``None``: all that is in the photo along
 the line facing the camera; ``s_range_mm`` of :func:`cylinder_from_edges` is the length its edges cover).
 ``detail_mm``: the narrowest bar or stroke to be read; flag 2 then marks where the photo has fewer than 2 pixels
-across it, whatever ``mm_per_px`` is. ``fill``: the value where nothing was seen (default NaN; the readers of bar
-codes and text refuse NaN, so give a grey value when the range goes past what is seen).
-A uint8 or uint16 photo gives a flat picture from 0 (black) to 1 (255 or 65535), ``fill`` too; a float photo keeps its values.
+across it, whatever ``mm_per_px`` is. ``fill`` sets the value of unseen pixels (default NaN). For code or text
+readers, crop to seen pixels or give a finite ``fill`` in the output scale. For ``uint8`` or ``uint16`` photos,
+``fill=1.0`` is white. Float photos keep their scale.
+文字やコードを読む前に、見えている範囲に切り出すか、出力の尺度で有限の ``fill`` を指定する。
+``uint8`` と ``uint16`` の写真では ``fill=1.0`` が白になる。
 ``photo_px_per_mm`` is how finely the photo saw each place, in its worst direction. Returns ``image`` (rows: along the axis, columns: round it), ``s_mm``,
 ``arc_mm``, ``obliquity_deg``, ``image_px_per_flat_px``, ``flags``, ``mm_per_px``, ``image_rc`` (where each flat pixel came
 from), ``radius_mm``, ``notes`` and ``checked``.

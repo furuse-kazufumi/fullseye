@@ -1220,6 +1220,9 @@ def _swapped(pairs):
 def good_shape_drift(model, recent_shapes, *, false_alarm=0.01, looks=1):
     """Has the process changed? Whether a batch of recent parts varies more than the good parts did, though each may pass.
 
+    Pass a batch of shapes with points in the same correspondence as the model's training shapes.
+    モデルの学習形状と点の対応が揃った形状をまとめて渡す。
+
     For each component the mean of the squared scores is compared with that of the left-out good parts, and what the
     components leave with theirs (by ranks). The chance is counted by dealing the parts of both groups anew (permutation test), so
     it holds for any distribution, rare variation included. ``false_alarm`` holds for ``looks`` batches together: with

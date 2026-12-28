@@ -21,8 +21,9 @@ version: 1.3.10  # fullseye lib version this note was generated for
 
 Take the distortion of a rolling shutter out of a picture of a moving part, and say how far off a wrong speed would leave it.
 
-``image``: the picture as read, row r at ``(r - reference_row) * line_time_s``. ``depth`` (optional, the
-picture's own pixels): the translation and vibration of a point scale with ``depth_ref / depth``.
+``image``: the picture as read, row r at ``(r - reference_row) * line_time_s`` for ``top`` or
+``(reference_row - r) * line_time_s`` for ``bottom``. ``read_from`` は入力配列での読み出し順を指定する。
+``depth`` (optional, in the picture's own pixels): translation and vibration scale with ``depth_ref / depth``.
 *read_from*: ``"top"`` or ``"bottom"``, the row read first (``"bottom"``: a camera mounted upside down whose
 picture was turned back). A sensor turned by 90 degrees reads columns: turn the picture first.
 *moving* (optional, bool (H, W), the picture's own pixels): True on what moves, for a part passing in front of
