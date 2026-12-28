@@ -178,6 +178,49 @@ def _fit_dir(pts):
     return c, vt[0]
 
 
+def _straight(q, k):
+    """Which of an edge's points lie on one line, and how the rest scatter -> (mask, sd in photo pixels, factor).
+
+    *q*: (n, 3) rays with z = 1, in order along the edge. Starts from the line through two of the points with the
+    least median distance, keeps what is within 4 robust standard deviations (never closer than 0.15 px). The factor
+    is how much more a mean over the points scatters than it would if neighbours were independent (1: independent)."""
+    n = len(q)
+    p = np.column_stack([q[:, 0] * k[0, 0], q[:, 1] * k[1, 1]])
+    keep = np.ones(n, bool)
+    if n >= 6:
+        idx = np.unique(np.linspace(0, n - 1, min(n, 60)).astype(int))
+        i, j = np.triu_indices(idx.size, 1)
+        a, b = p[idx[i]], p[idx[j]]
+        L = np.linalg.norm(b - a, axis=1)
+        ok = L > 0.2 * np.ptp(p @ _fit_dir(p)[1])
+        a, t = a[ok], ((b - a) / np.maximum(L, 1e-300)[:, None])[ok]
+        if len(a):
+            r = np.abs((p[idx, 0][None] - a[:, :1]) * t[:, 1:] - (p[idx, 1][None] - a[:, 1:]) * t[:, :1])
+            m = int(np.argmin(np.median(r, axis=1)))
+            keep = np.abs((p[:, 0] - a[m, 0]) * t[m, 1] - (p[:, 1] - a[m, 1]) * t[m, 0]) <= \
+                max(4 * 1.4826 * float(np.median(r[m])), 0.5)
+            for _ in range(5):
+                c, d = _fit_dir(p[keep])
+                e = (p[:, 0] - c[0]) * d[1] - (p[:, 1] - c[1]) * d[0]
+                sd = 1.4826 * float(np.median(np.abs(e[keep]))) * math.sqrt(keep.sum() / max(keep.sum() - 2, 1))
+                new = np.abs(e) <= max(4 * sd, 0.15)
+                if new.sum() < 4 or np.array_equal(new, keep):
+                    break
+                keep = new
+    c, d = _fit_dir(p[keep])
+    e = (p[keep, 0] - c[0]) * d[1] - (p[keep, 1] - c[1]) * d[0]
+    m = e.size
+    sd = math.sqrt(float(e @ e) / (m - 2)) if m > 2 else float("nan")
+    f = 1.0
+    if m >= 10 and sd > 1e-9:
+        for lag in range(1, m // 3):
+            rho = float(e[:-lag] @ e[lag:]) / float(e @ e)
+            if rho < 2 / math.sqrt(m):
+                break
+            f += 2 * rho
+    return keep, sd, math.sqrt(f)
+
+
 def _axis_from_rays(Q1, Q2, R, mids):
     """The cylinder's axis from the unit rays of the two edges' points -> (axis point nearest the camera, direction)
     or None."""
@@ -223,28 +266,64 @@ def _flat_coords(rays, X, d, R):
     return w @ d_, R * np.arctan2(w @ e2, w @ e1)
 
 
+def _flat_test_rays(Q):
+    """Unit rays across the cylinder at both ends and the middle of the edges, from edge to edge."""
+    out = []
+    for g in (0.0, 0.5, 1.0):
+        a0, a1 = ((1 - g) * q[0] + g * q[-1] for q in Q)
+        for f in np.linspace(0.05, 0.95, 7):
+            r = (1 - f) * a0 + f * a1
+            out.append(r / np.linalg.norm(r))
+    return np.array(out)
+
+
+def _edge_lengths(Q, X, d, R):
+    """Where the edges' end points are along the axis: at the point of each ray nearest the axis."""
+    out = []
+    for q in Q:
+        for r in (q[0], q[-1]):
+            a = r - (r @ d) * d                                     # across the axis
+            t = (a @ (X - (X @ d) * d)) / (a @ a)
+            out.append(float((t * r - X) @ d))
+    return out
+
+
 def cylinder_from_edges(edge_lines, K, radius_mm, *, dist=None):
     """The cylinder's axis from its two outline edges in the photo -> dict (``axis_point_mm``: the axis point
     nearest the camera, ``axis_dir_mm``: unit direction, ``distance_mm``, ``half_angle_deg``: half the angle the
-    cylinder fills, ``position_sd_mm``, ``notes``). Each edge is ``(row0, col0, row1, col1)`` or (n, 2) points (row, col) along it.
+    cylinder fills, ``position_sd_mm``, ``notes`` and the rest below). Each edge is ``(row0, col0, row1, col1)`` or (n, 2) points (row, col) along it.
     Refused when the edges cross inside the photo's span or are the same line. ``dist`` (k1, k2, p1, p2[, k3]): the lens
     distortion, taken out of the edges' points (an edge bent by the lens is not straight: give points near its
     middle or a photo already undistorted).
 
-    ``position_sd_mm``: with three or more points on each edge, how far the scatter of the edge points moves the
-    flat picture's positions (leaving one point out at a time, the largest standard deviation over points across
-    the cylinder and along the edges, a common shift taken out; on simulated edges the 95th percentile of the real
-    position errors was 0.3 to 0.7 times it); with a note when it is above 0.5 % of the radius. ``None`` with fewer points: then nothing tells how well the edges fix the axis."""
+    Give several points along each edge (5 or more; ``edges_sub_pix`` or ``measure_pos`` find them), in any order. With
+    6 or more, points off the line of the others are left out; ``edge_points_used`` has (used, given) for each edge and
+    ``edge_sd_px`` the scatter of the used ones. ``s_range_mm`` is the length along the axis that the edges cover, for
+    :func:`cylinder_flatten`.
+
+    ``position_sd_mm``: how far the scatter of the edge points moves positions on the flat picture (one standard
+    deviation at the worst place, a common shift taken out; from leaving one point out at a time, made larger when
+    neighbouring points err together); a note when it is above 0.5 % of the radius; ``None`` with fewer than 3 points.
+    It does not know a wrong radius, ``K`` or ``dist``. ``focal_1pct_mm``: how far a focal length 1 % off would move
+    positions; seen steeply from above that is about 0.8 % of the radius."""
     op = "cylinder_from_edges"
     k = _K(K, op)
     dist = _dist(dist, op)
     R = _pos(radius_mm, "radius_mm", op)
     if len(edge_lines) != 2:
         raise ValueError("%s: give the two outline edges" % op)
-    Q = []
+    Q, used, edge_sd, corr = [], [], [], 1.0
     for L in edge_lines:
         a = _line(L, op)
         q = _rays(a, k, dist, op)
+        q = q[np.argsort(q[:, :2] @ _fit_dir(q[:, :2])[1], kind="stable")]     # in order along the edge
+        keep, e_sd, f = _straight(q, k)
+        used.append((int(keep.sum()), len(keep)))
+        edge_sd.append(e_sd)
+        corr = max(corr, f)
+        q = q[keep]
+        if q[0, :2].sum() > q[-1, :2].sum():
+            q = q[::-1]                                                          # both edges the same way round
         Q.append(q / np.linalg.norm(q, axis=1, keepdims=True))
     mids = [q.mean(0) for q in Q]
     sol = _axis_from_rays(Q[0], Q[1], R, mids)
@@ -264,43 +343,71 @@ def cylinder_from_edges(edge_lines, K, radius_mm, *, dist=None):
     notes.append("the radius given sets the scale: a radius off by 1 %% puts every length on the flat picture off by "
                  "1 %% (one view cannot tell the radius)" % ())
     # how well the edge points fix the flat positions: leave one point out at a time
-    psd = None
+    psd, focal = None, None
     n1_, n2_ = len(Q[0]), len(Q[1])
     if n1_ >= 3 and n2_ >= 3:
-        # test rays: across the cylinder at both ends and the middle of the edges, from edge to edge
-        ends = []
-        for i in (0, (min(n1_, n2_) - 1) // 2, min(n1_, n2_) - 1):
-            a0, a1 = Q[0][min(i, n1_ - 1)], Q[1][min(i, n2_ - 1)]
-            for f in np.linspace(0.05, 0.95, 7):
-                r = (1 - f) * a0 + f * a1
-                ends.append(r / np.linalg.norm(r))
-        T = np.array(ends)
+        T = _flat_test_rays(Q)
         s0, c0 = _flat_coords(T, best, d, R)
-        ds, dc = [], []
-        for e in (0, 1):
+
+        def moved(sol_, rays):
+            s1, c1 = _flat_coords(rays, sol_[0], sol_[1], R)
+            both = np.stack([s1 - s0, c1 - c0])
+            seen = np.isfinite(both[0])
+            return both - both[:, seen].mean(1, keepdims=True) if seen.sum() > 2 else None
+
+        var, count = np.zeros((2, len(T))), np.zeros(len(T))
+        for e in (0, 1):                                    # one edge at a time: the two edges' shares add up
+            shifts = []
             for j in range(len(Q[e])):
                 qq = [Q[0], Q[1]]
                 qq[e] = np.delete(qq[e], j, axis=0)
                 sj = _axis_from_rays(qq[0], qq[1], R, mids)
-                if sj is None:
-                    continue
-                s1, c1 = _flat_coords(T, sj[0], sj[1], R)
-                a_s, a_c = s1 - s0, c1 - c0
-                ds.append(a_s - np.nanmean(a_s))
-                dc.append(a_c - np.nanmean(a_c))
-        if len(ds) >= 4:
-            ds, dc = np.array(ds), np.array(dc)
-            n = len(ds)
-            sd = np.sqrt((n - 1) / n * (np.nansum((ds - np.nanmean(ds, 0)) ** 2, 0) +
-                                        np.nansum((dc - np.nanmean(dc, 0)) ** 2, 0)))
-            psd = float(np.nanmax(sd))
+                m_ = moved(sj, T) if sj is not None else None
+                if m_ is not None:
+                    shifts.append(m_)
+            if len(shifts) >= 2:
+                a_ = np.array(shifts)
+                ok_ = np.isfinite(a_[:, 0])
+                n_ = np.maximum(ok_.sum(0), 1)
+                a_ = np.where(ok_[:, None], a_, 0.0)
+                var += (n_ - 1) / n_ * np.sum(np.where(ok_[:, None], a_ - a_.sum(0) / n_, 0.0) ** 2, 0)
+                count += ok_.sum(0) >= 2
+        if np.any(count == 2):
+            psd = corr * float(np.sqrt(var.sum(0)[count == 2].max()))
             if psd > 0.005 * R:
                 notes.append("the edge points fix the axis only so well: positions on the flat picture move by about "
                              "%.2f mm (one standard deviation, %.1f %% of the radius) with the scatter of the edge "
                              "points; more points, longer edges, a larger view of the cylinder or a view more across "
                              "the axis fix it better" % (psd, 100 * psd / R))
+    if psd is None:
+        notes.append("too few points to tell how well the edges fix the axis: give several points along each edge")
+    # a focal length 1 % off: the same pixels, rays 1 % less spread
+    k2 = k.copy()
+    k2[:2, :2] *= 1.01
+    M = np.linalg.inv(k2) @ k
+    if n1_ >= 2 and n2_ >= 2:
+        T2 = _flat_test_rays(Q)
+        s0, c0 = _flat_coords(T2, best, d, R)
+        sol2 = _axis_from_rays(Q[0] @ M.T, Q[1] @ M.T, R, [m_ @ M.T for m_ in mids])
+        if sol2 is not None:
+            r2 = T2 @ M.T
+            s1, c1 = _flat_coords(r2 / np.linalg.norm(r2, axis=1, keepdims=True), sol2[0], sol2[1], R)
+            a_ = np.stack([s1 - s0, c1 - c0])[:, np.isfinite(s1 - s0)]
+            if a_.shape[1] > 2:
+                focal = float(np.max(np.hypot(*(a_ - a_.mean(1, keepdims=True)))))
+                if focal > 0.005 * R:
+                    notes.append("from this view a focal length 1 %% off in K moves positions by up to %.2f mm (%.1f %% "
+                                 "of the radius)" % (focal, 100 * focal / R))
+    lost = [t - u for u, t in used]
+    if any(lost):
+        notes.append("%d of %d and %d of %d edge points are off the line of the others and were left out%s" % (
+            lost[0], used[0][1], lost[1], used[1][1],
+            ": check the edges, that is many" if max(a_ / b_ for a_, (_, b_) in zip(lost, used)) > 0.25 else ""))
+    # the length along the axis that the edges cover
+    along = _edge_lengths(Q, best, d, R)
     return {"axis_point_mm": best, "axis_dir_mm": d, "distance_mm": dist_mm, "half_angle_deg": half,
-            "position_sd_mm": psd, "notes": notes}
+            "radius_mm": R, "s_range_mm": (float(np.min(along)), float(np.max(along))), "position_sd_mm": psd,
+            "focal_1pct_mm": focal, "edge_sd_px": tuple(edge_sd), "edge_points_used": tuple(used), "notes": notes}
 
 
 def _finest(u, v):

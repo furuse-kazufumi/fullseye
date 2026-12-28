@@ -416,3 +416,60 @@ def test_detail_marks_where_the_photo_is_too_coarse_whatever_the_flat_pixel():
         share.append(np.mean(fl["flags"] == 2))
     assert share[0] == pytest.approx(share[1], abs=0.03)
     assert any("flag 2" in t for t in fl["notes"])
+
+
+def _noisy(edges, rng, sd):
+    return [e + np.column_stack([np.zeros(len(e)), rng.normal(0, sd, len(e))]) for e in edges]
+
+
+def test_a_few_wrong_edge_points_are_left_out_and_said():
+    A, d = np.array([0.0, 0.0, 260.0]), np.array(TILT)
+    d = d / np.linalg.norm(d)
+    rng = np.random.default_rng(4)
+    ed = _noisy(outline(A, d, K, R, s_values=np.linspace(-30, 30, 20)), rng, 0.2)
+    clean = cylinder_from_edges(ed, K, R)
+    ed[0][3, 1] += 15
+    ed[0][11, 1] += 9
+    ed[1][17, 1] -= 20
+    cy = cylinder_from_edges(ed, K, R)
+    assert cy["edge_points_used"] == ((18, 20), (19, 20))
+    assert np.linalg.norm(np.cross(cy["axis_dir_mm"], clean["axis_dir_mm"])) < 1e-3
+    assert cy["position_sd_mm"] < 2 * clean["position_sd_mm"]
+    assert any("left out" in t for t in cy["notes"])
+    assert not any("left out" in t for t in clean["notes"])
+
+
+def test_the_order_of_the_edge_points_does_not_matter():
+    A, d = np.array([0.0, 0.0, 260.0]), np.array(TILT)
+    ed = _noisy(outline(A, d, K, R, s_values=np.linspace(-30, 30, 12)), np.random.default_rng(5), 0.5)
+    a = cylinder_from_edges(ed, K, R)
+    b = cylinder_from_edges([ed[0][::-1], ed[1][np.random.default_rng(6).permutation(12)]], K, R)
+    assert a["position_sd_mm"] == pytest.approx(b["position_sd_mm"], rel=1e-6)
+    assert a["s_range_mm"] == pytest.approx(b["s_range_mm"], rel=1e-6)
+
+
+def test_neighbours_that_err_together_make_the_sd_larger():
+    """200 points with a wavy error over about 10 points say no more than about 20 independent ones."""
+    A, d = np.array([0.0, 0.0, 260.0]), np.array([0.0, 1.0, 0.0])
+    ed = outline(A, d, K, R, s_values=np.linspace(-30, 30, 200))
+    sds, errs = [], []
+    for seed in range(12):
+        rng = np.random.default_rng(seed)
+        out = []
+        for e in ed:
+            z = np.convolve(rng.normal(0, 1, 209), np.ones(10) / math.sqrt(10), "valid")
+            out.append(e + np.column_stack([np.zeros(200), z]))
+        c = cylinder_from_edges(out, K, R)
+        sds.append(c["position_sd_mm"])
+        errs.append(np.linalg.norm(np.cross(c["axis_dir_mm"], d)))
+    ref = cylinder_from_edges(_noisy(ed, np.random.default_rng(0), 1.0), K, R)["position_sd_mm"]
+    assert 2.0 < np.median(sds) / ref < 4.5                 # sqrt(10) = 3.2
+
+
+def test_what_the_edges_cover_and_what_the_focal_length_does():
+    A, d = np.array([0.0, 0.0, 260.0]), np.array([0.0, math.cos(1.0), -math.sin(1.0)])
+    cy = cylinder_from_edges(outline(A, d, K, R, s_values=np.linspace(-20, 12, 9)), K, R)
+    s0 = float(np.dot(A - cy["axis_point_mm"], d))
+    assert cy["s_range_mm"] == pytest.approx((s0 - 20, s0 + 12), abs=1.0)
+    assert cy["focal_1pct_mm"] > 0.005 * R and any("focal length" in t for t in cy["notes"])
+    assert cylinder_from_edges([e[[0, -1]] for e in outline(A, d, K, R)], K, R)["position_sd_mm"] is None
