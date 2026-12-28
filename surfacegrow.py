@@ -463,12 +463,8 @@ def _periodic_dist(ctx, r0, c0):
 
 
 def _noise(ctx, rng, corr_px):
-    n = _blur_fft(rng.normal(size=(ctx.H, ctx.W)), corr_px)
-    return n / (n.std() + 1e-300)
-
-
-def _noise0(ctx, rng, corr_px):
-    """As _noise, with mean 0: for a correlation length near the grid's size the mean of _noise is large."""
+    """Smooth noise of mean 0 and variance 1 on the grid. The mean goes before the scaling: with a correlation length
+    near the grid's size it is thousands of times what is left of the variation."""
     n = _blur_fft(rng.normal(size=(ctx.H, ctx.W)), corr_px)
     n = n - n.mean()
     sd = n.std()
@@ -880,7 +876,7 @@ def _p_weave(S, ctx, rng, p):
         z = np.minimum(z, depth * np.minimum(ph / (1 - flat), 1.0))
     if crush > 0:
         # the tops pressed down unevenly as the wheel rolls: a level that wanders over a few pitches
-        lvl = depth * (1.0 - crush * np.clip(0.5 + 0.35 * _noise0(ctx, rng, 1.5 * pitch / ctx.um), 0.0, 1.0))
+        lvl = depth * (1.0 - crush * np.clip(0.5 + 0.35 * _noise(ctx, rng, 1.5 * pitch / ctx.um), 0.0, 1.0))
         z = np.minimum(z, lvl)
     if rnd > 0:
         # a worn wheel: corners, edges and groove bottoms rounded over round_um
@@ -920,7 +916,7 @@ def _p_weld_ripples(S, ctx, rng, p):
         width = W_ * (1.0 + along(1.0 * W_, irr * 0.07))
         sj = sj + along(2.0 * pitch, irr * 0.25 * pitch)
         amp = np.clip(1.0 + along(3.0 * pitch, irr * 0.3), 0.2, None)
-        toe = _noise0(ctx, rng, max(0.05 * W_ / ctx.um, 1.0)) * irr * 0.03 * W_
+        toe = _noise(ctx, rng, max(0.05 * W_ / ctx.um, 1.0)) * irr * 0.03 * W_
         W_eff = np.maximum(width + toe, 0.2 * W_)
     else:
         W_eff = W_
@@ -1025,10 +1021,10 @@ def _p_film(S, ctx, rng, p):
     tex = 0.0
     if op_um > 0:
         # orange peel: the spray drops levelled only part way, a bumpy skin about op_wl between bumps
-        tex = tex + op_um * _noise0(ctx, rng, max(op_wl / ctx.um / 4.0, 1.0))
+        tex = tex + op_um * _noise(ctx, rng, max(op_wl / ctx.um / 4.0, 1.0))
     if gr_um > 0:
         # pigment and filler grains just under the skin
-        tex = tex + gr_um * _noise0(ctx, rng, max(1.5 / ctx.um, 0.6))
+        tex = tex + gr_um * _noise(ctx, rng, max(1.5 / ctx.um, 0.6))
     coat = coat + tex
     S["height"] = under + (coat - under) * soft
     if gr_um > 0:
@@ -1130,12 +1126,12 @@ def _p_rust(S, ctx, rng, p):
         # the oxide swells where it grows into the metal: a raised, broken rim along the edge, inside the patch
         w = max(0.06 * rad, 2.0 * ctx.um) / ctx.um
         x = np.maximum(into - 1.0, 0.0) / w
-        S["height"] += rim * x * x * np.exp(2.0 - 2.0 * x) * np.clip(0.7 + 0.5 * _noise0(ctx, rng, w), 0, None)
+        S["height"] += rim * x * x * np.exp(2.0 - 2.0 * x) * np.clip(0.7 + 0.5 * _noise(ctx, rng, w), 0, None)
     stain = soft
     if bleed > 0:
         # brown run-off and stain around the patch, fading over bleed_um; colour only, not part of the defect
         b = bleed / ctx.um
-        halo = np.where(m, 1.0, np.exp(np.minimum(margin, 0.0) / b) * np.clip(0.6 + 0.4 * _noise0(ctx, rng, b / 3),
+        halo = np.where(m, 1.0, np.exp(np.minimum(margin, 0.0) / b) * np.clip(0.6 + 0.4 * _noise(ctx, rng, b / 3),
                                                                               0.0, 1.0))
         stain = np.maximum(soft, 0.6 * halo)
     stain = np.where(m, 1.0, stain)              # no metal colour left where the pixel is no longer metal
