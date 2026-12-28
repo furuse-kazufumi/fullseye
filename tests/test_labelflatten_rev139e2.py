@@ -266,3 +266,29 @@ def test_13_a_part_far_along_its_axis_is_found(tilt, near, way):
     assert flat["s_mm"][0] < s < flat["s_mm"][-1] and seen.mean() > 0.95 and seen[np.argmin(np.abs(flat["s_mm"] - s))]
     with pytest.raises(ValueError, match="not in the photo"):
         lf.cylinder_flatten(np.ones(shape), K, (0, 900, 200), (1.0, 0.0, 0.0), R, **kw)
+
+
+# ---- 9. the uncertainty close by and seen steeply ---------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("R,D,f,h", [(9.0, 128.0, 1100.0, 21.0), (27.0, 160.0, 1150.0, 22.0)])
+def test_9_the_uncertainty_of_a_near_steep_view_is_not_far_too_large(R, D, f, h):
+    """Against the scatter of all the surface seen within 70 degrees over the edges' length."""
+    K, t = cam(f, 900, 900), math.radians(60)
+    A, d, n, r = frame((0, 0, D), (0.0, math.cos(t), math.sin(t)))
+    ed = tangent(A, d, R, K, np.linspace(-h, h, 40))
+    s, ph = (v.ravel() for v in np.meshgrid(np.linspace(-h, h, 9), np.radians(np.linspace(-80, 80, 33))))
+    m = np.cos(ph)[:, None] * n + np.sin(ph)[:, None] * r
+    P = A + s[:, None] * d + R * m
+    ok = -np.sum(P * m, 1) / np.linalg.norm(P, axis=1) > math.cos(math.radians(70))
+    ray, s, ph = P[ok] / P[ok, 2:], s[ok], ph[ok]
+    rng, moved, given = np.random.default_rng(4), [], []
+    for _ in range(100):
+        can = lf.cylinder_from_edges([e + rng.normal(0, 1.0, e.shape) for e in ed], K, R)
+        X, a, m1, q = frame(can["axis_point_mm"], can["axis_dir_mm"])
+        u, w, o = ray @ m1, ray @ q, X @ m1
+        k = (u * o - np.sign(u * o) * np.sqrt((u * o) ** 2 - (u * u + w * w) * (o * o - R * R))) / (u * u + w * w)
+        now = np.column_stack([(k[:, None] * ray - X) @ a - s, R * (np.arctan2(k * w, k * u - o) - ph)])
+        moved.append(now - now.mean(0))
+        given.append(can["position_sd_mm"])
+    worst = np.sqrt(np.var(moved, axis=0, ddof=1).sum(1)).max()
+    assert 0.6 < worst / math.sqrt(np.mean(np.square(given))) < 1.2
