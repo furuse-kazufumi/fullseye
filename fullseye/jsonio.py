@@ -339,7 +339,7 @@ def _jsonable_scalar_tree(v, found):
     from ppf import _PPFTable
     if isinstance(v, _PPFTable):
         return _jsonable_scalar_tree({"keys": v.keys, "offsets": v.offsets,
-                                      "model_indices": v.model_indices, "alphas": v.alphas})
+                                      "model_indices": v.model_indices, "alphas": v.alphas}, found)
     raise ValueError("table: cannot serialise a %s" % type(v).__name__)
 
 

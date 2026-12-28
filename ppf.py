@@ -385,7 +385,9 @@ def ppf_model(points, normals=None, dist_step: float = None, angle_bins: int = 3
     and scalar parameters must be finite; invalid inputs raise ``ValueError``.
     The model diameter must be finite and positive, and every supplied normal
     must have positive length; degenerate inputs raise ``ValueError``.
-    JSON の ``table`` として保存・再利用できる。 / Save and reload the model as a JSON ``table``."""
+    JSON の ``table`` として保存・再利用できる。古いタプルキーの保存表は元の幾何から再構築する。
+    Save and reload the model as a JSON ``table``. For legacy tuple-key archives, rebuild
+    with the saved points, normals, dist_step and angle_bins and save the resulting model."""
     P = np.asarray(points, np.float64)
     if P.ndim != 2 or P.shape[1] != 3:
         raise ValueError("points must be (N, 3)")
@@ -1247,6 +1249,13 @@ def find_surface_pose(model_points, scene_points, model_normals=None,
 def _restore_ppf_table(table, size):
     """保存された投票表を検査して配列に戻す。 / Validate and restore a saved voting index."""
     error = "model PPF table has invalid keys, offsets, indices or vote angles"
+    if isinstance(table, dict) and table:
+        key = next(iter(table))
+        if isinstance(key, tuple) or (isinstance(key, str) and key.startswith("(")):
+            raise ValueError("legacy tuple-key PPF table; rebuild with "
+                             "ppf_model(model['points'], model['normals'], "
+                             "dist_step=model['dist_step'], angle_bins=model['angle_bins']) "
+                             "and save the returned model")
     if not isinstance(table, dict) or not {"keys", "offsets", "model_indices", "alphas"} <= table.keys():
         raise ValueError(error)
 
@@ -1301,6 +1310,7 @@ def _validated_ppf_model(model):
     table = model["table"]
     if not isinstance(table, _PPFTable):
         table = _restore_ppf_table(table, len(points))
+    if points is not model["points"] or normals is not model["normals"] or table is not model["table"]:
         model = {**model, "points": points, "normals": normals, "table": table}
     return model, diameter
 

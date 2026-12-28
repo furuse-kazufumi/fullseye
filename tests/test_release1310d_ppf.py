@@ -7,6 +7,35 @@ import ppf
 from test_ppf import _ellipsoid
 
 
+@pytest.mark.parametrize("seed,size,translation", [(46, 63, (7, -4, 2)), (51, 79, (-8, 3, 5))])
+def test_ppf_consumers_accept_list_geometry(seed, size, translation):
+    points, normals = _ellipsoid(n=size, seed=seed)
+    scene = points + translation
+    model = ppf.ppf_model(points, normals)
+    hybrid = {**model, "points": points.tolist(), "normals": model["normals"].tolist()}
+    fit = ppf.surface_match(hybrid, scene, normals)
+    np.testing.assert_allclose(fit["t"], translation, rtol=0, atol=1e-10)
+    assert fit["votes"] == ppf.surface_match(model, scene, normals)["votes"]
+    want = ppf.ppf_pose_hypotheses(model, scene, normals, top_n=1)[0]
+    got = ppf.ppf_pose_hypotheses(hybrid, scene, normals, top_n=1)[0]
+    assert got.votes == want.votes
+    np.testing.assert_array_equal(got.t, want.t)
+
+
+@pytest.mark.parametrize("seed,key", [(86, "(4, 2, 5, 8)"), (17, "(2, 11, 15, 3)")])
+def test_ppf_legacy_archive_can_be_rebuilt_from_saved_geometry(seed, key):
+    points, normals = _ellipsoid(n=54, seed=seed)
+    model = ppf.ppf_model(points, normals)
+    archive, _ = fs.from_json(fs.to_json({**model, "table": {key: [(0, 0.2)]}}, "table"))
+    for consume in (ppf.surface_match, ppf.ppf_pose_hypotheses):
+        with pytest.raises(ValueError, match=r"rebuild with ppf_model.*dist_step.*angle_bins"):
+            consume(archive, points, normals)
+    rebuilt = ppf.ppf_model(archive["points"], archive["normals"], archive["dist_step"], archive["angle_bins"])
+    fit = ppf.surface_match(rebuilt, points, normals)
+    assert fit["votes"] > 0
+    np.testing.assert_allclose(fit["t"], 0.0, rtol=0, atol=1e-10)
+
+
 @pytest.mark.parametrize("seed,size,translation", [(14, 74, (6., -3., 2.)), (27, 83, (-2., 5., -7.))])
 def test_saved_ppf_model_repeats_matches_and_hypotheses(tmp_path, seed, size, translation):
     points, normals = _ellipsoid(n=size, seed=seed)
