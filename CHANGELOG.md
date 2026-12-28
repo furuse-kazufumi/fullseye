@@ -21,6 +21,8 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 - `fullseye_show` could read a table, chart or text file outside the open folders when its name was given in quotes, with a dot at its end,
   with a space (text) or inside of a value (1.3.5 to 1.3.9). Such a name is checked like every other one now, and the file is refused.
+- A network or device name outside the open folders is refused by its spelling, also when a link in an open folder leads there. 1.3.9 and earlier
+  refused it too, but Windows had looked the name up by then and could contact that server. Open folders on a network share stay usable.
 
 ### MCP: tables of whole numbers
 

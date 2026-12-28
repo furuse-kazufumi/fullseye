@@ -44,6 +44,7 @@ from fssystem import MAX_PROGRAM_STAGES, get_system, pipeline_stage_limit_messag
 
 from .catalog import Catalog, CatalogError, SOURCES
 from .diagnose import side_by_side, stats_of, verdict_of
+from . import files
 from .handles import IMAGE_EXT, PREFIX, HandleError, HandleStore, safe_exception_detail, value_nbytes
 from fullseye.opsearch import TEMPLATE_REQUIRED_OPS
 
@@ -4856,7 +4857,12 @@ def _save_path(path: str | None, store: HandleStore, kinds: tuple | None = None)
         raise ArgError("no folder is open for writing: the environment variable FULLSEYE_MCP_ROOT of this server names the folders. "
                        "The person can press Save in the window, or the shell can run: fullseye windows save main result.png")
     try:
-        real = os.path.realpath(path if os.path.isabs(path) else os.path.join(roots[0], path))
+        name = path if os.path.isabs(path) else os.path.join(roots[0], path)
+        real = os.path.realpath(files.locate(name, store.roots, store._spelled))
+    except files.Refused as exc:
+        if exc.reason not in ("invalid", "unreadable"):
+            raise ArgError("saving is possible only inside the folders in FULLSEYE_MCP_ROOT; a name such as result.png goes there") from None
+        raise ArgError("this is no file name for saving: %s" % _json_value(path)) from None
     except (ValueError, OSError):
         raise ArgError("this is no file name for saving: %s" % _json_value(path)) from None
     if not any(os.path.normcase(real).startswith(os.path.normcase(r).rstrip("\\/") + os.sep) for r in roots):

@@ -277,6 +277,8 @@ def test_no_way_to_a_window_looks_at_a_file_outside(cat, store, places, window, 
     assert [p for p in seen if not p.startswith(str(root))] == []
     if way in ("table rows", "table deeper") and window:                  # {"rows": a word}: a table of that word, no file
         assert "name, value" in str(answer)
+    elif way == "text" and spelling == "%s." and os.name != "nt":         # only Windows drops a dot at the end: here these are words
+        assert window
     else:
         assert not ok and not window, answer
 
