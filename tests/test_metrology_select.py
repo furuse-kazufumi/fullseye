@@ -198,6 +198,8 @@ def test_default_and_none_match_explicit_nearest(kind):
     ({"threshold": np.nan}, {"threshold": 0}, "threshold"),
     ({"threshold": np.bool_(True)}, {"threshold": 0.5}, "threshold"),
     ({"outlier_tolerance": 0}, {"outlier_tolerance": 0.5}, "outlier_tolerance"),
+    ({"max_uncertainty_px": 0}, {"max_uncertainty_px": 0.5}, "max_uncertainty_px"),
+    ({"max_uncertainty_rad": np.inf}, {"max_uncertainty_rad": 0.1}, "max_uncertainty_rad"),
     ({"exclude_mask": np.zeros((64, 64))}, {"exclude_mask": np.zeros((64, 64), bool)}, "exclude_mask"),
     ({"exclude_mask": np.zeros((64, 64), dtype=np.uint8)}, {}, "exclude_mask"),
     ({"exclude_mask": np.zeros((3, 3), bool)}, {"exclude_mask": np.zeros((64, 64), bool)}, "exclude_mask"),

@@ -582,12 +582,16 @@ def apply_metrology_model(model, image, measure_length=6.0, sigma=1.0, threshold
     return results
 
 
+_MIN_MASK_SUPPORT = 0.9
+_EDGE_NOISE_FLOOR_PX = 0.1
+
+
 def _candidate_edges(img, refs, normals, half, sigma, mask):
     """各測定線の候補を法線方向順に返す。 / Yield resolved candidates for each probe in normal order."""
     for start in range(0, len(refs), _PROFILE_BATCH):
         ref = refs[start:start + _PROFILE_BATCH]
         nrm = normals[start:start + _PROFILE_BATCH]
-        ts, pad, profiles, limits, valid = _sample_edge_profiles(img, ref, nrm, half, sigma, mask)
+        ts, _, profiles, limits, valid = _sample_edge_profiles(img, ref, nrm, half, sigma, mask)
         mask_distances = np.full(len(ref), np.inf)
         if valid is not None:
             # 無効域の仮値を参照付近の有効標本に合わせる。
@@ -596,9 +600,11 @@ def _candidate_edges(img, refs, normals, half, sigma, mask):
             profiles = np.where(valid, profiles - profiles[np.arange(len(ref)), anchor, None], 0.)
             mask_distances = np.where(valid, np.inf, np.abs(ts)).min(axis=1)
         smooth = gaussian_filter1d(profiles, sigma, axis=1, mode="nearest") if sigma > 0 else profiles
-        if valid is not None and sigma > 0:
-            weight = gaussian_filter1d(valid.astype(float), sigma, axis=1, mode="nearest")
-            np.divide(smooth, weight, out=smooth, where=weight > 0)
+        if valid is not None:
+            weight = valid.astype(float)
+            if sigma > 0:
+                weight = gaussian_filter1d(weight, sigma, axis=1, mode="nearest")
+                np.divide(smooth, weight, out=smooth, where=weight > 0)
         grad = np.gradient(smooth, axis=1)
         mag = np.abs(grad)
         tol = 8 * np.finfo(float).eps * np.abs(smooth).max(axis=1)
@@ -623,17 +629,22 @@ def _candidate_edges(img, refs, normals, half, sigma, mask):
         rows, starts, ends, offsets = rows[keep], starts[keep], ends[keep], offsets[keep]
         lo, hi = _edge_lobes(smooth, grad, mag, rows, ends, limits)
         amps = np.where(hi > lo, smooth[rows, hi] - smooth[rows, lo], grad[rows, ends])
-        touches_mask = np.zeros(len(rows), dtype=bool)
+        low_support = np.zeros(len(rows), dtype=bool)
         if valid is not None:
-            # 頂部・肩・振幅の標本と平滑化の支持域がすべて有効である必要がある。
-            # Require valid samples for the peak, its shoulders, contrast, and their Gaussian support.
-            radius = pad - 2
-            left = np.maximum(0, np.minimum(lo, starts - 2) - radius)
-            right = np.minimum(len(ts) - 1, np.maximum(hi, ends + 2) + radius)
-            invalid = np.pad(np.cumsum(~valid, axis=1), ((0, 0), (1, 0)))
-            touches_mask = invalid[rows, right + 1] != invalid[rows, left]
+            # 位置補間に使う勾配の標本で、有効な平滑化重みの割合を調べる。
+            # Check retained smoothing mass at the samples used to interpolate the peak.
+            left = np.maximum(0, starts - 2)
+            right = np.minimum(len(ts) - 1, ends + 2)
+            insufficient = np.pad(np.cumsum(weight < _MIN_MASK_SUPPORT, axis=1), ((0, 0), (1, 0)))
+            low_support = insufficient[rows, right + 1] != insufficient[rows, left]
+            # 振幅はマスク領域をまたがない。 / Keep the contrast lobe within supported samples.
+            samples = np.arange(len(ts))
+            unsupported = weight[rows] < _MIN_MASK_SUPPORT
+            lo = np.maximum(lo, 1 + np.where(unsupported & (samples < starts[:, None]), samples, -1).max(axis=1))
+            hi = np.minimum(hi, np.where(unsupported & (samples > ends[:, None]), samples, len(ts)).min(axis=1) - 1)
+            amps = np.where(~low_support & (hi > lo), smooth[rows, hi] - smooth[rows, lo], amps)
         points = ref[rows] + offsets[:, None] * nrm[rows]
-        candidates = np.column_stack([points, amps, offsets, touches_mask])
+        candidates = np.column_stack([points, amps, offsets, low_support])
         bounds = np.r_[0, np.cumsum(np.bincount(rows, minlength=len(ref)))]
         for lo, hi, mask_distance in zip(bounds[:-1], bounds[1:], mask_distances):
             yield candidates[lo:hi], mask_distance
@@ -666,7 +677,7 @@ def _pick_candidate(edges, threshold, transition, select, mask, mask_distance, d
         else:
             eligible.append(edge)
     if not eligible:
-        return None, None, None
+        return None, None, None, None
     if select == "last":
         chosen = len(eligible) - 1
     elif select == "strongest":
@@ -684,7 +695,7 @@ def _pick_candidate(edges, threshold, transition, select, mask, mask_distance, d
             drop("masked_nearer_edge", edge)
     picked = None if blocked else eligible[chosen]
     if len(eligible) == 1:
-        return picked, None, None
+        return picked, None, None, None
     offsets = np.array([edge[3] for edge in eligible])
     strength = np.abs([edge[2] for edge in eligible])
     separation = float(np.diff(offsets).min())
@@ -693,15 +704,20 @@ def _pick_candidate(edges, threshold, transition, select, mask, mask_distance, d
     comparable = np.minimum(strength, strength[chosen]) >= 0.5 * np.maximum(strength, strength[chosen])
     comparable[chosen] = False
     distance = None
+    challenger = None
     if comparable.any():
         distance = float(np.abs(offsets[comparable] - offsets[chosen]).min())
+        if picked is not None and select == "nearest":
+            other = int(np.argmin(np.where(comparable, np.abs(offsets), np.inf)))
+            margin = abs(offsets[other]) - abs(offsets[chosen])
+            challenger = (float(margin), eligible[other][:2])
     else:
         order = np.argsort(-strength, kind="stable")
         pairs = strength[order[1:]] >= 0.5 * strength[order[:-1]]
         if pairs.any():
             rank = np.flatnonzero(pairs)[0]
             distance = float(abs(offsets[order[rank]] - offsets[order[rank + 1]]))
-    return picked, distance, separation
+    return picked, distance, separation, challenger
 
 
 def _fit_distances(t, pts, fit):
@@ -718,6 +734,125 @@ def _fit_distances(t, pts, fit):
     from measure import _rectangle_distances
     return np.abs(_rectangle_distances(pts[:, ::-1], [col, row], [np.cos(phi), np.sin(phi)],
                                        fit["l1"], fit["l2"]))
+
+
+def _fit_linearization(t, pts, fit):
+    """符号付き法線残差と形状変化のヤコビアン。 / Signed normal residuals and shape Jacobian."""
+    if t == "line":
+        direction = np.array([fit["row2"] - fit["row1"], fit["col2"] - fit["col1"]])
+        direction /= np.linalg.norm(direction)
+        normal = direction[::-1] * [1, -1]
+        centred = pts - pts.mean(axis=0)
+        along, residual = centred @ direction, centred @ normal
+        ends = [along.argmin(), along.argmax()]
+        # 当てはめの法線位置と角度から射影された端点へ伝播する。
+        # Propagate the normal intercept and rotation to the projected endpoints.
+        endpoint_rotation = along[ends, None] * normal + residual[ends, None] * direction
+        report = np.column_stack([np.tile(normal, 2), endpoint_rotation.ravel()])
+        report = np.vstack([report, [0., 1.]])
+        jac = -np.column_stack([np.ones(len(pts)), along])
+        return residual, jac, report, ("row1", "col1", "row2", "col2", "angle_rad"), {"angle_rad"}
+
+    centred = pts - [fit["row"], fit["col"]]
+    if t == "circle":
+        radius = np.hypot(*centred.T)
+        normal = np.divide(centred, radius[:, None], out=np.zeros_like(centred), where=radius[:, None] > 0)
+        return radius - fit["radius"], -np.column_stack([normal, np.ones(len(pts))]), np.eye(3), fit, set()
+
+    phi = fit["phi"]
+    sa, ca = np.sin(phi), np.cos(phi)
+    x = centred @ [sa, ca]
+    y = centred @ [ca, -sa]
+    if t == "ellipse":
+        a, b = fit["ra"], fit["rb"]
+        angle = np.arctan2(y / b, x / a)
+        u, v = np.cos(angle), np.sin(angle)
+        length = np.hypot(u / a, v / b)
+        nx, ny = (u / a) / length, (v / b) / length
+        # 対応する輪郭点での法線方向への変位。 / Normal displacement at the corresponding contour point.
+        residual = (x - a * u) * nx + (y - b * v) * ny
+        rotation = a * u * ny - b * v * nx
+        size_x, size_y = nx * u, ny * v
+    else:
+        from measure import _rectangle_boundary_distance
+        qx, qy = np.abs(x) - fit["l1"], np.abs(y) - fit["l2"]
+        outside_x, outside_y = np.maximum(qx, 0.), np.maximum(qy, 0.)
+        length = np.hypot(outside_x, outside_y)
+        size_x = np.divide(outside_x, length, out=(qx >= qy).astype(float), where=length > 0.)
+        size_y = np.divide(outside_y, length, out=(qx < qy).astype(float), where=length > 0.)
+        nx, ny = size_x * np.sign(x), size_y * np.sign(y)
+        residual = _rectangle_boundary_distance(qx, qy)
+        rotation = x * ny - y * nx
+    jac = -np.column_stack([nx * sa + ny * ca, nx * ca - ny * sa, rotation, size_x, size_y])
+    return residual, jac, np.eye(5), fit, {"phi"}
+
+
+def _fit_uncertainty(t, pts, fit, limit_px, limit_rad, *, noise=None):
+    """残差の自由度で雑音を推定して伝播。 / Estimate and propagate degrees-of-freedom corrected noise."""
+    residual, jac, report, keys, angles = _fit_linearization(t, pts, fit)
+    # 角度の列を形状の大きさで無次元化してから階数を判定。
+    # Scale angular derivatives by the object size before checking numerical rank.
+    scales = np.ones(jac.shape[1])
+    if angles:
+        angle_col = 1 if t == "line" else 2
+        scales[angle_col] = max(1., np.linalg.norm(pts - pts.mean(axis=0), axis=1).max())
+        if t != "line":
+            scales[angle_col] = max(scales[angle_col], fit["ra" if t == "ellipse" else "l1"])
+    _, singular, vectors = np.linalg.svd(jac / scales, full_matrices=False)
+    resolved = singular > np.finfo(float).eps * max(jac.shape) * singular[0]
+    dof = len(pts) - jac.shape[1]
+    if noise is None:
+        noise = max(_EDGE_NOISE_FLOOR_PX, float(np.linalg.norm(residual) / np.sqrt(dof)) if dof > 0 else 0.)
+    projected = (report / scales) @ vectors.T
+    values = noise * np.linalg.norm(projected[:, resolved] / singular[resolved], axis=1)
+    unobservable = np.linalg.norm(projected[:, ~resolved], axis=1) > (
+        np.sqrt(np.finfo(float).eps) * np.linalg.norm(report / scales, axis=1))
+    values[unobservable] = np.inf
+    uncertainty = dict(zip(keys, map(float, values)))
+    exceeded = [key for key in uncertainty if uncertainty[key] > (limit_rad if key in angles else limit_px)]
+    reason = None
+    if not resolved.all():
+        reason = "rank-deficient fit Jacobian"
+    elif exceeded:
+        reason = "uncertainty exceeds limit for " + ", ".join(exceeded)
+    return uncertainty, noise, reason
+
+
+def _used_coverage(t, used, count):
+    """採用測定線の角度または辺の内訳。 / Angular or side coverage of accepted probes."""
+    if t in ("circle", "ellipse"):
+        # 最大欠落区間を除く。 / Remove the largest circular gap.
+        span = (count - np.diff(used, append=used[0] + count).max()) * (2 * np.pi / count) if len(used) else 0.
+        return {"angular_span_rad": float(span)}
+    if t == "rect":
+        return {"side_point_counts": np.bincount(4 * used // count, minlength=4).tolist()}
+    return {}
+
+
+def _ambiguity_warning(t, p, pts, sides, fit, challengers, noise, limit_px, limit_rad, rectangle_tukey):
+    """同程度の近接候補で寸法が変わるか検査。 / Test if near-tied rivals materially change the fit."""
+    # 独立な二つの位置誤差の差に対して標準偏差二つ分。
+    # Use two standard deviations of the difference between two independent edge positions.
+    near_ties = [(i, point) for i, (margin, point) in challengers.items() if margin <= 2 * np.sqrt(2.) * noise]
+    if not near_ties:
+        return False
+    alternative = pts.copy()
+    for i, point in near_ties:
+        alternative[i] = point
+    try:
+        other, _ = _fit(t, alternative, p, sides, rectangle_tukey=rectangle_tukey)
+    except (ValueError, np.linalg.LinAlgError):
+        return False
+    if t == "line":
+        # 点の順番に依存しないよう端点を対応させる。 / Match endpoints regardless of their ordering.
+        ends = np.array([fit[k] for k in ("row1", "col1", "row2", "col2")]).reshape(2, 2)
+        other_ends = np.array([other[k] for k in ("row1", "col1", "row2", "col2")]).reshape(2, 2)
+        displacement = min(np.abs(ends - other_ends).max(), np.abs(ends - other_ends[::-1]).max())
+        angle = np.radians(other["angle_deg"] - fit["angle_deg"])
+    else:
+        displacement = max(abs(other[k] - fit[k]) for k in fit if k != "phi")
+        angle = other.get("phi", 0.) - fit.get("phi", 0.)
+    return bool(displacement > limit_px or abs((angle + np.pi / 2) % np.pi - np.pi / 2) > limit_rad)
 
 
 def _selected_model_objects(model):
@@ -756,7 +891,7 @@ def _selection_scalar(value, name, *, positive=False):
 
 def apply_metrology_model_select(model, image, measure_length=6.0, sigma=1.0, threshold=0.05, *,
                                  transition="all", select="nearest", angle_range=None, exclude_mask=None,
-                                 outlier_tolerance=None) -> list:
+                                 outlier_tolerance=None, max_uncertainty_px=1.0, max_uncertainty_rad=0.05) -> list:
     """極性・位置・可視範囲で計測エッジを選び、採否の根拠を返す。
 
     Select metrology edges by polarity, position and visibility, and report the decisions.
@@ -782,11 +917,14 @@ def apply_metrology_model_select(model, image, measure_length=6.0, sigma=1.0, th
       Start inclusive, end exclusive, wraps across zero. Angles follow the
       circle from +col towards +row, or the ellipse's local parametric angle from +ra towards +rb.
     - ``exclude_mask``: 画像と同じ形の真偽値配列。True の参照点と候補を除外。
-      有効標本のみで平滑化を正規化し、補間・平滑化・勾配・振幅の支持域がマスクに触れる候補を捨てる。
+      補間にマスク画素を含む標本を除外し、残りで平滑化を正規化する。
+      位置の計算に使う標本は平滑化重みの 90% 以上が必要。除外分による平滑値の変化は局所値域の 10% 以下。
       Image-shaped boolean mask. True excludes a probe by its reference pixel
       or an edge by its candidate pixel (nearest pixel, halves rounded up).
-      Smoothing is normalized over valid samples. Reject candidates whose bilinear,
-      smoothing, gradient, or amplitude support touches the mask.
+      A profile sample is invalid if any of its bilinear weight comes from a masked pixel.
+      Smoothing is normalized over valid samples. Each sample used for peak localization must
+      retain at least 90% of its smoothing weight, bounding the change of the smoothed value
+      due to omission to 10% of its local intensity range. Position bias also depends on peak shape.
       Nearest skips a probe if a masked sample or a masked peak that passes the contrast
       and polarity filters is closer than the selected edge.
       採用候補より近い位置に無効標本、または振幅・極性条件を満たすマスク上のピークがあれば
@@ -796,6 +934,8 @@ def apply_metrology_model_select(model, image, measure_length=6.0, sigma=1.0, th
       Uses radial distance for an ellipse, perpendicular distance to the line,
       and distance to the circle or finite rectangle outline. A biased first fit
       can reject real edges. A rectangle needs points on all sides after clipping.
+    - ``max_uncertainty_px``, ``max_uncertainty_rad``: 標準不確かさの正の上限、既定は 1 px と 0.05 rad。
+      Positive standard uncertainty limits, defaulting to 1 px and 0.05 rad.
 
     各結果の ``params`` はフィット形状。座標・半径・半軸長・半辺長は px。
     In each result, ``params`` describes the fitted geometry. Coordinates, radii, semiaxes
@@ -817,6 +957,28 @@ def apply_metrology_model_select(model, image, measure_length=6.0, sigma=1.0, th
     ``score`` is their mean absolute value, both in raw grey levels.
     採用点と重心は (行, 列) [px]、振幅と平均絶対振幅 score は生のグレー値。
 
+    ``standard_uncertainty`` は各パラメータの局所的な標準不確かさ [px, rad]。
+    直線の角度は ``angle_rad`` に格納。採用点の独立な法線方向誤差を仮定し、ヤコビアンで伝播する。
+    ``point_noise_px`` は自由度補正した残差散布と 0.1 px の大きい方。自由度がゼロなら 0.1 px。
+    ``standard_uncertainty`` gives one standard deviation per fitted parameter in px or rad,
+    with ``angle_rad`` for the line angle. The local fit Jacobian propagates independent
+    normal position noise. ``point_noise_px`` is the larger of 0.1 px and the norm of
+    signed normal residuals divided by the square root of the residual degrees of freedom.
+    At zero residual degrees of freedom it uses the floor alone. Line endpoint uncertainties
+    describe the fitted projections conditional on the observed points and visible span.
+    ``point_count`` counts final points. ``angular_span_rad`` is the smallest taught probe arc
+    containing those points. ``side_point_counts`` gives the four taught rectangle side counts
+    in probe order. ``well_determined`` requires full rank and uncertainties within the limits.
+    For arcs, the same probes must also constrain the taught curve at the estimated noise.
+    An arc fit can shrink to a small curve whose local Jacobian overstates the leverage.
+    ``determination_reason`` gives the reason when false, including on a finite fit. A failed fit
+    has no uncertainty or point noise. Rank-deficient parameter uncertainties can be infinite.
+    ``point_count`` は最終採用点数、``angular_span_rad`` は採用測定線を含む最小の参照円弧、
+    ``side_point_counts`` は参照矩形の測定順の辺別点数。フルランクで不確かさが上限内なら
+    ``well_determined`` は True。False の理由は ``determination_reason`` に入る。
+    円弧では同じ採用測定線と雑音で参照形状も検査し、縮んだフィットによる過信を防ぐ。
+    フィット失敗時の不確かさと雑音は None。階数不足で決まらない成分の不確かさは無限大。
+
     ``used_sample_indices`` は採用点の標本番号、``dropped_points`` は棄却記録。
     ``used_sample_indices`` indexes the accepted probes. Each ``dropped_points`` record has
     ``sample_index``, ``reference``, ``point``, ``amplitude`` and ``reason``. An unmeasured
@@ -831,6 +993,12 @@ def apply_metrology_model_select(model, image, measure_length=6.0, sigma=1.0, th
     reference mask is outside the denominator. An empty scan has share zero.
     ``second_candidate_distance_px`` is the median separation in px, or None. It uses the
     closest similar rival to the selected edge when present, otherwise the strongest similar pair.
+    ``ambiguity_warning`` is for nearest selection. Among the final probes, replace the selected
+    peak by the comparable rival closest to the reference when their absolute reference distances
+    differ by at most twice sqrt(2) times point_noise_px. Warn if refitting those replacements
+    changes a reported dimension by more than the corresponding px or rad limit.
+    ``ambiguity_warning`` は nearest 用。採用点について、参照点までの距離の差が
+    点雑音の 2√2 倍以内の同程度の候補に替えて再フィットし、寸法差が上限を超えれば True。
     A small RMS measures agreement with the chosen edge and can occur on the wrong rim.
     RMS が小さくても別の縁を選んでいる場合がある。
 
@@ -838,6 +1006,8 @@ def apply_metrology_model_select(model, image, measure_length=6.0, sigma=1.0, th
     Edges closer than about four times the smoothing sigma can bias or merge peaks.
     ``edge_resolution`` reports sigma_px, caution_below_sigma_ratio, and the closest resolved
     candidate gap in px (closest_candidate_gap_px, or None). A merged edge can hide a rival.
+    Blended or confidently selected wrong rims can bias the result without triggering either flag.
+    融合した縁や明瞭な別の縁によるバイアスは、両方のフラグをすり抜けることがある。
     Optical blur, sampling and contrast also affect resolution, including at sigma=0.
     分離できない候補は報告できず、sigma=0 でも光学ぼけ・標本間隔・コントラストの影響を受ける。
     Very large local intensity ranges can exceed float64 contrast precision after integer centring.
@@ -873,6 +1043,8 @@ def apply_metrology_model_select(model, image, measure_length=6.0, sigma=1.0, th
         angle_range = (start % (2 * np.pi), extent)
     if outlier_tolerance is not None:
         outlier_tolerance = _selection_scalar(outlier_tolerance, "outlier_tolerance", positive=True)
+    limit_px = _selection_scalar(max_uncertainty_px, "max_uncertainty_px", positive=True)
+    limit_rad = _selection_scalar(max_uncertainty_rad, "max_uncertainty_rad", positive=True)
     img = np.asarray(image)
     if img.ndim != 2 or not img.size or img.dtype.kind not in "biuf":
         raise ValueError("image must be a nonempty real 2-D array")
@@ -890,10 +1062,11 @@ def apply_metrology_model_select(model, image, measure_length=6.0, sigma=1.0, th
     if angle_range is not None and objects and not any(t in ("circle", "ellipse") for t, _, _ in objects):
         raise ValueError("angle_range requires at least one circle or ellipse in the model")
     return [_select_object(t, p, n, img, half, sigma, threshold, transition, select,
-                           angle_range, exclude_mask, outlier_tolerance) for t, p, n in objects]
+                           angle_range, exclude_mask, outlier_tolerance, limit_px, limit_rad) for t, p, n in objects]
 
 
-def _select_object(t, p, n, img, half, sigma, threshold, transition, select, angle_range, mask, tolerance):
+def _select_object(t, p, n, img, half, sigma, threshold, transition, select, angle_range, mask, tolerance,
+                   limit_px, limit_rad):
     """生きた測定線を走査して再フィット。 / Refit after scanning eligible probes."""
     ref, nrm = _SAMPLERS[t](p, n)
     if not (np.isfinite(ref).all() and np.isfinite(nrm).all()):
@@ -925,12 +1098,13 @@ def _select_object(t, p, n, img, half, sigma, threshold, transition, select, ang
     edges_per_probe = _candidate_edges(img, ref[eligible], nrm[eligible], half, sigma, mask)
     used, found = [], []
     rivals, separations = [], []
+    challengers = {}
     for i, (edges, mask_distance) in zip(np.flatnonzero(eligible), edges_per_probe):
         if not len(edges):
             drop(i, "no_edge")
             continue
-        edge, rival, separation = _pick_candidate(edges, threshold, transition, select, mask, mask_distance,
-                                                  lambda why, candidate: drop(i, why, candidate))
+        edge, rival, separation, challenger = _pick_candidate(
+            edges, threshold, transition, select, mask, mask_distance, lambda why, candidate: drop(i, why, candidate))
         if rival is not None:
             rivals.append(rival)
         if separation is not None:
@@ -938,6 +1112,8 @@ def _select_object(t, p, n, img, half, sigma, threshold, transition, select, ang
         if edge is not None:
             used.append(i)
             found.append(edge[:3])
+        if challenger is not None:
+            challengers[i] = challenger
 
     used = np.asarray(used, dtype=int)
     found = np.asarray(found).reshape(-1, 3)
@@ -965,6 +1141,26 @@ def _select_object(t, p, n, img, half, sigma, threshold, transition, select, ang
     result["second_candidate_distance_px"] = float(np.median(rivals)) if rivals else None
     result["edge_resolution"] = {"sigma_px": sigma, "caution_below_sigma_ratio": 4.0,
                                  "closest_candidate_gap_px": min(separations, default=None)}
+    uncertainty, noise, reason, warning = None, None, "fit failed", False
+    if params is not None:
+        try:
+            uncertainty, noise, reason = _fit_uncertainty(t, pts, params, limit_px, limit_rad)
+            if reason is None and t in ("circle", "ellipse"):
+                # 短い円弧が小さな曲線に縮むと、局所のヤコビアンだけでは過信が生じる。
+                # A short arc can collapse to a small curve with an overconfident local Jacobian.
+                _, _, reference_reason = _fit_uncertainty(t, ref[used], dict(zip(params, p)), limit_px,
+                                                          limit_rad, noise=noise)
+                if reference_reason:
+                    reason = "limited taught arc support: " + reference_reason
+        except np.linalg.LinAlgError:
+            reason = "could not evaluate fit Jacobian"
+            uncertainty = dict.fromkeys(("angle_rad" if k == "angle_deg" else k for k in params), float("inf"))
+        if challengers and noise is not None:
+            accepted = {j: challengers[i] for j, i in enumerate(used) if i in challengers}
+            warning = _ambiguity_warning(t, p, pts, side, params, accepted, noise, limit_px, limit_rad, tolerance is None)
+    result.update(standard_uncertainty=uncertainty, point_noise_px=noise, point_count=len(pts),
+                  well_determined=reason is None, determination_reason=reason, ambiguity_warning=warning,
+                  **_used_coverage(t, used, len(ref)))
     if t == "line":
         result["visible_span_px"] = None if params is None else float(
             np.hypot(params["row2"] - params["row1"], params["col2"] - params["col1"]))

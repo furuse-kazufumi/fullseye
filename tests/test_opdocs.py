@@ -857,7 +857,8 @@ def test_metrology_selector_has_localized_geometry_and_diagnostics(lang):
     assert translated
     for name in ("row1,col1,row2,col2,angle_deg", "row,col,radius", "row,col,phi,ra,rb",
                  "row,col,phi,l1,l2", "visible_span_px", "ambiguity_share",
-                 "second_candidate_distance_px", "caution_below_sigma_ratio"):
+                 "second_candidate_distance_px", "caution_below_sigma_ratio", "standard_uncertainty",
+                 "well_determined", "determination_reason", "ambiguity_warning"):
         assert name in source
     path = os.path.join(ROOT, "studio_assets", "op_help", rec["dim"], f"{rec['name']}.{lang}.html")
     md = OD._op_md(rec, OD._op_path(rec), by, lang=lang)

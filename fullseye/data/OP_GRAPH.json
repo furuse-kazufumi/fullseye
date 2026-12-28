@@ -262035,7 +262035,7 @@
           "required": false,
           "range": "undocumented",
           "unit": "undocumented",
-          "default": null
+          "default": "nearest"
         },
         {
           "name": "angle_range",
@@ -262060,6 +262060,22 @@
           "range": "undocumented",
           "unit": "undocumented",
           "default": null
+        },
+        {
+          "name": "max_uncertainty_px",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 1.0
+        },
+        {
+          "name": "max_uncertainty_rad",
+          "type": "unannotated",
+          "required": false,
+          "range": "undocumented",
+          "unit": "undocumented",
+          "default": 0.05
         }
       ],
       "verified_executable": false,

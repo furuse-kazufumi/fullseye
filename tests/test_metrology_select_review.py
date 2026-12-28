@@ -5,7 +5,8 @@ import warnings
 
 import numpy as np
 import pytest
-from scipy.ndimage import binary_dilation, gaussian_filter
+from scipy.ndimage import binary_dilation, binary_erosion, gaussian_filter
+from scipy.special import ndtr
 
 import metrology as mt
 from measuring1d import gen_measure_rectangle2, measure_pos
@@ -310,7 +311,8 @@ def test_hidden_line_end_and_rectangle_sides():
     options = dict(transition="positive", exclude_mask=mask)
     line, = SELECT(model, image, HALF, SIGMA, CONTRAST, **options)
     fit = line["params"]
-    assert line["visible_span_px"] == pytest.approx(30.5, abs=1)
+    assert line["visible_span_px"] == pytest.approx(31.7, abs=0.3)
+    assert line["visible_span_px"] < TRUTH["line"][3]
     midpoint_error = abs((np.array(TRUTH["line"][:2]) - [fit["row1"], fit["col1"]])
                          @ across(math.radians(fit["angle_deg"])))
     assert midpoint_error < 0.05
@@ -325,6 +327,98 @@ def test_hidden_line_end_and_rectangle_sides():
         else:
             assert rectangle["params"] is None and rectangle["rms"] == np.inf
             assert "sides" in rectangle["error"]
+
+
+def test_mask_5_65_px_from_clean_edge_keeps_all_probes():
+    yy = np.indices((96, 116))[0]
+    edge = 42.35
+    image = ndtr((edge - yy) / 0.65)
+    mask = yy >= 48
+    model = model_for("line", (edge, 58, 0, 36), n=65)
+    baseline, = SELECT(model, image, 8, 1, 0.2, transition="positive")
+    masked, = SELECT(model, np.where(mask, 70., image), 8, 1, 0.2,
+                     transition="positive", exclude_mask=mask)
+    assert masked["point_count"] == 65
+    assert masked["params"]["row1"] == pytest.approx(edge, abs=0.025)
+    np.testing.assert_allclose(masked["edge_points"], baseline["edge_points"], atol=0.002, rtol=0)
+
+
+@pytest.mark.parametrize("mask_shift", [-1, 0, 1])
+def test_rectangle_clamp_recovers_each_mask_variant(mask_shift):
+    image, mask, _ = fixture("rect", 0.73, 0, strip=True)
+    if mask_shift:
+        transform = binary_erosion if mask_shift < 0 else binary_dilation
+        mask = transform(mask, structure=np.ones((3, 3), bool))
+    model = model_for("rect", taught=True)
+    result, = SELECT(model, image, HALF, SIGMA, CONTRAST, transition="positive", exclude_mask=mask)
+    assert result["params"] is not None, result.get("error")
+    assert all(n > 0 for n in result["side_point_counts"])
+    assert sum(result["side_point_counts"]) == result["point_count"]
+    np.testing.assert_allclose([result["params"][key] for key in ("row", "col", "l1", "l2")],
+                               [*TRUTH["rect"][:2], *TRUTH["rect"][3:]], atol=0.3, rtol=0)
+
+
+@pytest.mark.parametrize("kind, n, start, width", [("circle", 64, 0, 16), ("ellipse", 64, 4, 43)])
+def test_short_arc_returns_fit_and_low_determination(kind, n, start, width):
+    image, _, _ = fixture(kind, 0, 0)
+    model = model_for(kind, n=n, taught=True)
+    result, = SELECT(model, image, HALF, SIGMA, CONTRAST, transition="positive",
+                     angle_range=tuple(np.radians([start, width])))
+    assert result["params"] is not None, result.get("error")
+    assert result["rms"] < 0.15
+    assert result["well_determined"] is False
+    assert "uncertainty exceeds limit" in result["determination_reason"]
+    assert result["point_count"] == (3 if kind == "circle" else 8)
+    assert 0 < result["angular_span_rad"] < np.radians(width)
+    assert set(result["standard_uncertainty"]) == set(result["params"])
+    assert result["params"]["radius" if kind == "circle" else "ra"] < TRUTH[kind][2 if kind == "circle" else 3] - 1.
+    if kind == "circle":
+        assert result["point_noise_px"] == 0.1
+
+
+def test_comparable_rim_warns_only_when_near_tied_and_material():
+    yy = np.indices((83, 101))[0]
+    image = ((yy < 40) * 0.8 + (yy < 34) * 0.8).astype(float)
+    for ref, warning in ((38., False), (36.52, True)):
+        model = model_for("line", (ref, 48, 0, 30), n=13)
+        result, = SELECT(model, image, 8, 1, 0.2, transition="positive")
+        assert result["params"]["row1"] == pytest.approx(39.5, abs=0.02)
+        assert result["ambiguity_share"] == 1.
+        assert result["second_candidate_distance_px"] == pytest.approx(6., abs=0.03)
+        assert result["ambiguity_warning"] is warning
+    relaxed, = SELECT(model, image, 8, 1, 0.2, transition="positive", max_uncertainty_px=7.)
+    assert relaxed["ambiguity_warning"] is False
+    weak, = SELECT(model, ((yy < 40) * 0.8 + (yy < 34) * 0.3).astype(float),
+                   8, 1, 0.2, transition="positive")
+    assert weak["ambiguity_warning"] is False
+
+
+def test_weak_inner_rim_can_bias_measurement_with_both_checks_quiet():
+    y, x = np.indices(SHAPE)
+    row, col, radius = 63.4, 72.6, 29.78
+    distance = np.hypot(y - row, x - col) - radius
+    image = 0.04 * ndtr(distance / 0.65) + ndtr((distance - 7.4) / 0.65)
+    model = model_for("circle", (row, col, radius), n=80)
+    result, = SELECT(model, image, 10, 1, 0.12, transition="positive")
+    assert result["params"]["radius"] - radius == pytest.approx(7.4, abs=0.06)
+    assert result["rms"] < 0.06 and result["ambiguity_share"] == 0
+    assert result["well_determined"] is True and result["ambiguity_warning"] is False
+
+
+def test_line_uncertainty_has_radian_angle_and_propagated_endpoints():
+    image, _, _ = fixture("line", 0, 0)
+    model = model_for("line", taught=True, n=27)
+    result, = SELECT(model, image, transition="positive")
+    tight, = SELECT(model, image, transition="positive", max_uncertainty_rad=1e-5)
+    assert tight["params"] == result["params"]
+    assert result["well_determined"] is True and tight["well_determined"] is False
+    unc = result["standard_uncertainty"]
+    assert set(unc) == {"row1", "col1", "row2", "col2", "angle_rad"}
+    angle = np.radians(result["params"]["angle_deg"])
+    pts = result["edge_points"]
+    along = (pts - pts.mean(axis=0)) @ axis(angle)
+    assert unc["angle_rad"] == pytest.approx(result["point_noise_px"] / np.linalg.norm(along))
+    assert "angle_rad" in tight["determination_reason"]
 
 
 def test_empty_and_unusable_scans_audit_probe_reasons():
@@ -346,5 +440,19 @@ def test_empty_and_unusable_scans_audit_probe_reasons():
     ):
         result, = SELECT(model, image, **options)
         assert result["params"] is None and result["rms"] == np.inf and result["error"]
+        assert result["standard_uncertainty"] is None and result["point_noise_px"] is None
+        assert result["well_determined"] is False and result["determination_reason"] == "fit failed"
+        assert result["point_count"] == 0 and result["angular_span_rad"] == 0.
         assert len(result["edge_points"]) == 0
         assert {p["sample_index"] for p in result["dropped_points"] if p["reason"] == reason} == set(range(8))
+
+
+@pytest.mark.parametrize("flat", [False, True])
+def test_flat_or_wrong_polarity_has_no_fit(flat):
+    yy = np.indices((61, 79))[0]
+    image = np.zeros_like(yy, dtype=float) if flat else (yy < 34).astype(float)
+    model = model_for("line", (33.5, 39, 0, 18), n=7)
+    result, = SELECT(model, image, transition="negative")
+    assert result["params"] is None and result["rms"] == np.inf and result["error"]
+    assert result["well_determined"] is False and result["visible_span_px"] is None
+    assert {p["reason"] for p in result["dropped_points"]} == {"no_edge" if flat else "wrong_transition"}

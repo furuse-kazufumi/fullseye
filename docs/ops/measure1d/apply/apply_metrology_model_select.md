@@ -14,7 +14,7 @@ version: 1.3.10  # fullseye lib version this note was generated for
 # apply_metrology_model_select — MEASURE1D `apply` op
 
 - **データ種**: `metrologymodel × image2d` → `table`
-- **呼び出し**: `import fullseye as fs; fs.ledger.apply_metrology_model_select(model, image, measure_length=6.0, sigma=1.0, threshold=0.05, *, transition='all', select='nearest', angle_range=None, exclude_mask=None, outlier_tolerance=None) -> 'list'` (実装を直接呼ぶなら `import metrology; metrology.apply_metrology_model_select(model, image, measure_length=6.0, sigma=1.0, threshold=0.05, *, transition='all', select='nearest', angle_range=None, exclude_mask=None, outlier_tolerance=None) -> 'list'`、台帳から引くなら `opsmeasure1d.get("apply_metrology_model_select")`)
+- **呼び出し**: `import fullseye as fs; fs.ledger.apply_metrology_model_select(model, image, measure_length=6.0, sigma=1.0, threshold=0.05, *, transition='all', select='nearest', angle_range=None, exclude_mask=None, outlier_tolerance=None, max_uncertainty_px=1.0, max_uncertainty_rad=0.05) -> 'list'` (実装を直接呼ぶなら `import metrology; metrology.apply_metrology_model_select(model, image, measure_length=6.0, sigma=1.0, threshold=0.05, *, transition='all', select='nearest', angle_range=None, exclude_mask=None, outlier_tolerance=None, max_uncertainty_px=1.0, max_uncertainty_rad=0.05) -> 'list'`、台帳から引くなら `opsmeasure1d.get("apply_metrology_model_select")`)
 - **GPU**: なし(CPU 参照実装のみ)
 
 ## 使い方
@@ -44,11 +44,14 @@ Select metrology edges by polarity, position and visibility, and report the deci
   Start inclusive, end exclusive, wraps across zero. Angles follow the
   circle from +col towards +row, or the ellipse's local parametric angle from +ra towards +rb.
 - ``exclude_mask``: 画像と同じ形の真偽値配列。True の参照点と候補を除外。
-  有効標本のみで平滑化を正規化し、補間・平滑化・勾配・振幅の支持域がマスクに触れる候補を捨てる。
+  補間にマスク画素を含む標本を除外し、残りで平滑化を正規化する。
+  位置の計算に使う標本は平滑化重みの 90% 以上が必要。除外分による平滑値の変化は局所値域の 10% 以下。
   Image-shaped boolean mask. True excludes a probe by its reference pixel
   or an edge by its candidate pixel (nearest pixel, halves rounded up).
-  Smoothing is normalized over valid samples. Reject candidates whose bilinear,
-  smoothing, gradient, or amplitude support touches the mask.
+  A profile sample is invalid if any of its bilinear weight comes from a masked pixel.
+  Smoothing is normalized over valid samples. Each sample used for peak localization must
+  retain at least 90% of its smoothing weight, bounding the change of the smoothed value
+  due to omission to 10% of its local intensity range. Position bias also depends on peak shape.
   Nearest skips a probe if a masked sample or a masked peak that passes the contrast
   and polarity filters is closer than the selected edge.
   採用候補より近い位置に無効標本、または振幅・極性条件を満たすマスク上のピークがあれば
@@ -58,6 +61,8 @@ Select metrology edges by polarity, position and visibility, and report the deci
   Uses radial distance for an ellipse, perpendicular distance to the line,
   and distance to the circle or finite rectangle outline. A biased first fit
   can reject real edges. A rectangle needs points on all sides after clipping.
+- ``max_uncertainty_px``, ``max_uncertainty_rad``: 標準不確かさの正の上限、既定は 1 px と 0.05 rad。
+  Positive standard uncertainty limits, defaulting to 1 px and 0.05 rad.
 
 各結果の ``params`` はフィット形状。座標・半径・半軸長・半辺長は px。
 In each result, ``params`` describes the fitted geometry. Coordinates, radii, semiaxes
@@ -79,6 +84,28 @@ Angles increase from +col towards +row, with phi in rad. RMS is the fit residual
 ``score`` is their mean absolute value, both in raw grey levels.
 採用点と重心は (行, 列) [px]、振幅と平均絶対振幅 score は生のグレー値。
 
+``standard_uncertainty`` は各パラメータの局所的な標準不確かさ [px, rad]。
+直線の角度は ``angle_rad`` に格納。採用点の独立な法線方向誤差を仮定し、ヤコビアンで伝播する。
+``point_noise_px`` は自由度補正した残差散布と 0.1 px の大きい方。自由度がゼロなら 0.1 px。
+``standard_uncertainty`` gives one standard deviation per fitted parameter in px or rad,
+with ``angle_rad`` for the line angle. The local fit Jacobian propagates independent
+normal position noise. ``point_noise_px`` is the larger of 0.1 px and the norm of
+signed normal residuals divided by the square root of the residual degrees of freedom.
+At zero residual degrees of freedom it uses the floor alone. Line endpoint uncertainties
+describe the fitted projections conditional on the observed points and visible span.
+``point_count`` counts final points. ``angular_span_rad`` is the smallest taught probe arc
+containing those points. ``side_point_counts`` gives the four taught rectangle side counts
+in probe order. ``well_determined`` requires full rank and uncertainties within the limits.
+For arcs, the same probes must also constrain the taught curve at the estimated noise.
+An arc fit can shrink to a small curve whose local Jacobian overstates the leverage.
+``determination_reason`` gives the reason when false, including on a finite fit. A failed fit
+has no uncertainty or point noise. Rank-deficient parameter uncertainties can be infinite.
+``point_count`` は最終採用点数、``angular_span_rad`` は採用測定線を含む最小の参照円弧、
+``side_point_counts`` は参照矩形の測定順の辺別点数。フルランクで不確かさが上限内なら
+``well_determined`` は True。False の理由は ``determination_reason`` に入る。
+円弧では同じ採用測定線と雑音で参照形状も検査し、縮んだフィットによる過信を防ぐ。
+フィット失敗時の不確かさと雑音は None。階数不足で決まらない成分の不確かさは無限大。
+
 ``used_sample_indices`` は採用点の標本番号、``dropped_points`` は棄却記録。
 ``used_sample_indices`` indexes the accepted probes. Each ``dropped_points`` record has
 ``sample_index``, ``reference``, ``point``, ``amplitude`` and ``reason``. An unmeasured
@@ -93,6 +120,12 @@ whose weaker contrast is at least half the stronger one. A probe rejected by ang
 reference mask is outside the denominator. An empty scan has share zero.
 ``second_candidate_distance_px`` is the median separation in px, or None. It uses the
 closest similar rival to the selected edge when present, otherwise the strongest similar pair.
+``ambiguity_warning`` is for nearest selection. Among the final probes, replace the selected
+peak by the comparable rival closest to the reference when their absolute reference distances
+differ by at most twice sqrt(2) times point_noise_px. Warn if refitting those replacements
+changes a reported dimension by more than the corresponding px or rad limit.
+``ambiguity_warning`` は nearest 用。採用点について、参照点までの距離の差が
+点雑音の 2√2 倍以内の同程度の候補に替えて再フィットし、寸法差が上限を超えれば True。
 A small RMS measures agreement with the chosen edge and can occur on the wrong rim.
 RMS が小さくても別の縁を選んでいる場合がある。
 
@@ -100,6 +133,8 @@ RMS が小さくても別の縁を選んでいる場合がある。
 Edges closer than about four times the smoothing sigma can bias or merge peaks.
 ``edge_resolution`` reports sigma_px, caution_below_sigma_ratio, and the closest resolved
 candidate gap in px (closest_candidate_gap_px, or None). A merged edge can hide a rival.
+Blended or confidently selected wrong rims can bias the result without triggering either flag.
+融合した縁や明瞭な別の縁によるバイアスは、両方のフラグをすり抜けることがある。
 Optical blur, sampling and contrast also affect resolution, including at sigma=0.
 分離できない候補は報告できず、sigma=0 でも光学ぼけ・標本間隔・コントラストの影響を受ける。
 Very large local intensity ranges can exceed float64 contrast precision after integer centring.
