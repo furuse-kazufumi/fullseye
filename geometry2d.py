@@ -6,22 +6,36 @@
 from __future__ import annotations
 
 import math
+from fractions import Fraction
+from numbers import Rational
 
 import numpy as np
 
 import predicates
 
 
+def _exact_coordinate(value):
+    """座標を丸めずに有理数として扱う / Represent a coordinate as a rational without rounding."""
+    if isinstance(value, (float, np.floating)):
+        return Fraction(*value.as_integer_ratio())
+    return Fraction(value.item() if isinstance(value, np.generic) else value)
+
+
 def _coordinate_delta(end, start):
-    """整数差を正確に計算し実数を倍精度化する / Subtract integers exactly and widen real scalars."""
+    """局所差を求めてから倍精度化する / Subtract local coordinates before rounding to double."""
     if type(end) is float and type(start) is float:
         return end - start
     if isinstance(end, np.integer):
         end = int(end)
     if isinstance(start, np.integer):
         start = int(start)
-    if type(end) is int and type(start) is int:
+    if isinstance(end, Rational) and isinstance(start, Rational):
         return float(end - start)
+    if isinstance(end, Rational) or isinstance(start, Rational):
+        real = start if isinstance(end, Rational) else end
+        if isinstance(real, (float, np.floating)) and np.isfinite(real):
+            exact = _exact_coordinate(real)
+            return float(end - exact if real is start else exact - start)
     return float(end) - float(start)
 
 
@@ -50,12 +64,12 @@ def distance_pl(row, col, r1, c1, r2, c2) -> float:
     length = math.hypot(dr, dc)
     if not length > 0.0:
         raise ValueError("the line's two points coincide; no line is defined")
-    if (row == r1 and col == c1) or (row == r2 and col == c2):
+    pr, pc = _coordinate_delta(row, r1), _coordinate_delta(col, c1)
+    if (pr == 0.0 and pc == 0.0) or (pr == dr and pc == dc):
         return 0.0
     # 始点からの差で残差を測り、絶対座標の項どうしを相殺させない。
     # Measure the residual from the start point; do not cancel absolute terms.
     unit_dr, unit_dc = dr / length, dc / length
-    pr, pc = _coordinate_delta(row, r1), _coordinate_delta(col, c1)
     left, right = unit_dr * pc, unit_dc * pr
     residual = abs(left - right)
     if residual < 1e-5 * abs(left):
@@ -67,14 +81,14 @@ def distance_pl(row, col, r1, c1, r2, c2) -> float:
 
 def projection_pl(row, col, r1, c1, r2, c2):
     """点を直線へ正射影した足を返す(projection_pl)。"""
-    p = np.array([row, col], float)
     A = np.array([r1, c1], float)
+    rel = np.array([_coordinate_delta(row, r1), _coordinate_delta(col, c1)])
     d = np.array([_coordinate_delta(r2, r1), _coordinate_delta(c2, c1)])
     n = float(np.hypot(*d))
     if not n > 0.0:
         raise ValueError("projection_pl: the line's two points coincide")
     d = d / n
-    return A + np.dot(p - A, d) * d
+    return A + np.dot(rel, d) * d
 
 
 def distance_ps(row, col, r1, c1, r2, c2) -> float:
@@ -140,19 +154,25 @@ def distance_ss(a1, b1, a2, b2, a3, b3, a4, b4) -> float:
 
 def distance_sl(a1, b1, a2, b2, r1, c1, r2, c2) -> float:
     """線分から直線までの最小距離(distance_sl)。交差または接触なら 0。"""
-    values = np.asarray([a1, b1, a2, b2, r1, c1, r2, c2], dtype=float)
+    coords = (r1, c1, r2, c2, a1, b1, a2, b2)
+    values = np.asarray(coords, dtype=float)
     # Check finiteness before validating the line.  Non-finite input is a
     # documented NaN result; only finite coincident line points are invalid.
     # 非有限値は直線の退化検査より先に扱い、有限の一致点だけを拒否する。
     if not np.isfinite(values).all():
         return float("nan")
     _line_ab(r1, c1, r2, c2)  # validate the finite line before robust side tests
-    line_a = np.array([r1, c1], dtype=float)
-    line_b = np.array([r2, c2], dtype=float)
-    seg_a = np.array([a1, b1], dtype=float)
-    seg_b = np.array([a2, b2], dtype=float)
-    side_a = _line_side(seg_a, line_a, line_b)
-    side_b = _line_side(seg_b, line_a, line_b)
+    if any((int(x) if isinstance(x, np.integer) else x) != float(y) for x, y in zip(coords, values)):
+        # 丸めで交差判定が変わり得る / Preserve the orientation of coordinates that round in binary64.
+        r, c, er, ec, ar, ac, br, bc = map(_exact_coordinate, coords)
+        dr, dc = er - r, ec - c
+        det_a = dr * (ac - c) - dc * (ar - r)
+        det_b = dr * (bc - c) - dc * (br - r)
+        side_a, side_b = (det_a > 0) - (det_a < 0), (det_b > 0) - (det_b < 0)
+    else:
+        line_a, line_b, seg_a, seg_b = values.reshape(4, 2)
+        side_a = _line_side(seg_a, line_a, line_b)
+        side_b = _line_side(seg_b, line_a, line_b)
     if side_a == 0 or side_b == 0 or side_a != side_b:
         return 0.0
     return float(min(distance_pl(a1, b1, r1, c1, r2, c2),
