@@ -501,7 +501,7 @@ def test_the_promise_ends_at_one_in_n_plus_one(n):
     assert got == [True, True, False]
 
 
-@pytest.mark.parametrize("size", [0.98, 1.02])
+@pytest.mark.parametrize("size", [0.98, 1.01])
 def test_a_rounded_part_from_a_picture_stays_a_matter_of_size(size):
     import importlib.util
     from pathlib import Path
