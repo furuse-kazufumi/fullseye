@@ -4832,10 +4832,14 @@ def _show_content(a: dict, store: HandleStore, max_structured_bytes: int | None 
     import fullseye_view_text as content
     _check_view_words(a)
     try:
-        kind, value, options = content.from_call(
-            a, handle=lambda h: store.get(h)[1], path=lambda p: store._check_path(p, (*content.TABLE_FILES, *content.TEXT_FILES, ".json")))
-        answer = fullseye_view.show(title=a.get("title") or None, append=bool(a.get("append")), server=_myself(), **{kind: value}, **options,
-                                    **{k: a.get(k) for k in ("window", "place", "screen", "zoom", "at")})
+        def checked(name):
+            return store._check_path(name, (*content.TABLE_FILES, *content.TEXT_FILES, ".json"))
+        # A name can stand deep in the value or in quotes: what from_call leaves as a text is checked where it is read
+        # 値の奥や引用符の中の名前もあるので、読む所でも同じ入口を通す
+        with content._checked_files(checked):
+            kind, value, options = content.from_call(a, handle=lambda h: store.get(h)[1], path=checked)
+            answer = fullseye_view.show(title=a.get("title") or None, append=bool(a.get("append")), server=_myself(), **{kind: value}, **options,
+                                        **{k: a.get(k) for k in ("window", "place", "screen", "zoom", "at")})
     except (OSError, TypeError, ValueError) as exc:
         raise ArgError(str(exc)) from None
     answer.update(_shown_facts(answer, store))

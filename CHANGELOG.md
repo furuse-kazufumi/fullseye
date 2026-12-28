@@ -17,6 +17,11 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - Unchanged, and to be known: the strongest edge in the window wins, whatever its direction. A neighbour of the opposite direction that is stronger is
   taken; choose `measure_length` so that only one edge lies in the window.
 
+### MCP: files outside the open folders
+
+- `fullseye_show` could read a table, chart or text file outside the open folders when its name was given in quotes, with a dot at its end,
+  with a space (text) or inside of a value (1.3.5 to 1.3.9). Such a name is checked like every other one now, and the file is refused.
+
 ### MCP: tables of whole numbers
 
 - A table of row numbers, such as the faces of a mesh, reaches the operator as whole numbers. It was handed on as decimals, and
