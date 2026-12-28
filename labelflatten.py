@@ -180,7 +180,7 @@ def _line(L, op):
 def _fit_dir(pts):
     """Least-squares line through (n, 2) points -> (centre, unit direction)."""
     c = pts.mean(0)
-    _, _, vt = np.linalg.svd(pts - c)
+    _, _, vt = np.linalg.svd(pts - c, full_matrices=False) if len(pts) > 2 else np.linalg.svd(pts - c)
     return c, vt[0]
 
 
@@ -229,14 +229,32 @@ def _straight(q, k):
     return keep, sd, math.sqrt(f)
 
 
+def _plane_normal(q):
+    """The normal of the plane through the camera that lies nearest the rays *q*."""
+    return np.linalg.svd(q, full_matrices=len(q) < 3)[2][-1]
+
+
+#: groups of points left out in turn for the uncertainties; with fewer points each is left out alone
+_GROUPS = 60
+
+
+def _normals_left_out(q):
+    """:func:`_plane_normal` with a part of the rays left out in turn -> (groups, 3): each ray once, or every g-th together."""
+    g = min(len(q), _GROUPS)
+    each = np.einsum("ni,nj->nij", q, q)
+    out = np.zeros((g, 3, 3))
+    np.add.at(out, np.arange(len(q)) % g, each)
+    return np.linalg.eigh(each.sum(0) - out)[1][:, :, 0]
+
+
 def _axis_from_rays(Q1, Q2, R, mids):
     """The cylinder's axis from the unit rays of the two edges' points -> (axis point nearest the camera, direction)
     or None."""
-    normals = []
-    for q in (Q1, Q2):
-        _, _, vt = np.linalg.svd(q)
-        normals.append(vt[-1])
-    n1, n2 = normals
+    return _axis_from_planes(_plane_normal(Q1), _plane_normal(Q2), R, mids)
+
+
+def _axis_from_planes(n1, n2, R, mids):
+    """:func:`_axis_from_rays` from the normals of the edges' planes."""
     d = np.cross(n1, n2)
     if np.linalg.norm(d) < 1e-6:
         return None
@@ -373,9 +391,7 @@ def cylinder_from_edges(edge_lines, K, radius_mm, *, dist=None):
     mids = [q.mean(0) for q in Q]
     sol = _axis_from_rays(Q[0], Q[1], R, mids)
     if sol is None:
-        n1 = np.linalg.svd(Q[0])[2][-1]
-        n2 = np.linalg.svd(Q[1])[2][-1]
-        if np.linalg.norm(np.cross(n1, n2)) < 1e-6:
+        if np.linalg.norm(np.cross(_plane_normal(Q[0]), _plane_normal(Q[1]))) < 1e-6:
             raise ValueError("%s: the two edges back-project to the same plane" % op)
         raise ValueError("%s: no cylinder in front of the camera fits these edges and radius" % op)
     best, d = sol
@@ -403,12 +419,12 @@ def cylinder_from_edges(edge_lines, K, radius_mm, *, dist=None):
             return both - both[:, seen].mean(1, keepdims=True) if seen.sum() > 2 else None
 
         var, count = np.zeros((2, len(T))), np.zeros(len(T))
+        full = [_plane_normal(q) for q in Q]
         for e in (0, 1):                                    # one edge at a time: the two edges' shares add up
             shifts = []
-            for j in range(len(Q[e])):
-                qq = [Q[0], Q[1]]
-                qq[e] = np.delete(qq[e], j, axis=0)
-                sj = _axis_from_rays(qq[0], qq[1], R, mids)
+            for nj in _normals_left_out(Q[e]):
+                planes = [nj, full[1]] if e == 0 else [full[0], nj]
+                sj = _axis_from_planes(planes[0], planes[1], R, mids)
                 m_ = moved(sj, T) if sj is not None else None
                 if m_ is not None:
                     shifts.append(m_)
@@ -861,10 +877,6 @@ def _fit_circle(r, R, C, d, iters=50):
     return Cf, n, f0, cov, lambda dx: unpack(x + dx)
 
 
-def _plane_normal(q):
-    return np.linalg.svd(q)[2][-1]
-
-
 def _tan_half_angle(m, C, a, R):
     """tan of the half angle of the cone with rim (C, a, R) that the plane with normal *m* through the camera touches."""
     if m @ C < 0:
@@ -1021,7 +1033,8 @@ def surface_from_edges(edge_lines, K, radius_mm, *, rim_points=None, dist=None, 
         if n_ < 4:
             var += np.nan
             continue
-        jk = np.array([alphas_of([_plane_normal(np.delete(Q[e], i, axis=0))], C, a)[0] for i in range(n_)])
+        jk = alphas_of(_normals_left_out(Q[e]), C, a)
+        n_ = len(jk)
         v_ = corr ** 2 * (n_ - 1) / n_ * float(np.sum((jk - jk.mean()) ** 2))
         var += (0.25 * v_, v_)
     G = np.empty((2, 5))

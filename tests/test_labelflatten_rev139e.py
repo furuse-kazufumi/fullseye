@@ -65,3 +65,19 @@ def test_13_edges_that_cross_are_refused(left, right):
         lf.cylinder_from_edges(ed, K, 25.0)
     # the same slopes, further apart: the lines would meet outside the points, as a cup's do
     assert lf.cylinder_from_edges([ed[0] + (0, -300) if left[0][0] == 100 else ed[0] + (-150, 0), ed[1]], K, 25.0)["distance_mm"] > 0
+
+
+# ---- 15. many edge points ------------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("n,tilt", [(900, 0.3), (3000, -0.5)])
+def test_15_many_edge_points_are_quick_and_give_the_same_uncertainty(n, tilt):
+    import time
+    K, R = cam(3000, 1600, 1600), 30.0
+    A, d = np.array([4.0, 0.0, 250.0]), np.array([0.05, math.cos(tilt), math.sin(tilt)])
+    rng = np.random.default_rng(n)
+    ed = [e + rng.normal(0, 0.3, e.shape) for e in tangent(A, d, R, K, np.linspace(-35, 35, n))]
+    t = time.process_time()
+    can = lf.cylinder_from_edges(ed, K, R)
+    assert time.process_time() - t < 2.0                              # 0.1 s here; it was 25 s and more
+    few = [lf.cylinder_from_edges([e[i::n // 50] for e in ed], K, R)["position_sd_mm"] for i in range(8)]
+    assert can["position_sd_mm"] == pytest.approx(np.mean(few) / math.sqrt(n // 50), rel=0.35)
