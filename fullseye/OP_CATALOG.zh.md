@@ -349,7 +349,7 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 - `poc_fly_optomotor_steering` — op: `fly_egomotion_from_flow`, `fly_eye_merge`, `fly_flow_from_directions`, `fly_hex_lattice`, `fly_hex_resample`, `fly_lamina_filter`, `fly_matched_filter`, `fly_onoff_split`, `fly_sky_1f`, `fly_t4t5_field`, `graph_conductance_states`, `graph_from_synapses` `py -3.11 examples/poc_fly_optomotor_steering.py`
 - `poc_public_camera_heading_real` — op: `bloom`, `camera_orientation_from_sun_candidates`, `ellipse`, `sun_position` `py -3.11 examples/poc_public_camera_heading_real.py`
 - `poc_public_camera_heading` — op: `camera_orientation_from_skyline`, `camera_orientation_from_sun`, `dem_skyline`, `render_skyline_view`, `skyline_extract`, `sun_pixel_position`, `sun_position` `py -3.11 examples/poc_public_camera_heading.py`
-- `poc_thermal_drift_metrology` — op: `bos_density_from_temperature`, `drift_audit_check`, `drift_baseline`, `drift_monitor`, `lockin_thermal_wave`, `polygon_area`, `thermo_optic_coefficient` `py -3.11 examples/poc_thermal_drift_metrology.py`
+- `poc_thermal_drift_metrology` — op: `bos_density_from_temperature`, `drift_audit_check`, `drift_baseline`, `drift_monitor`, `good_shape_drift`, `lockin_thermal_wave`, `polygon_area`, `thermo_optic_coefficient` `py -3.11 examples/poc_thermal_drift_metrology.py`
 - `poc_caltab_chain_truth` — op: `camera_calibration_lm`, `create_caltab`, `find_caltab`, `find_marks_and_pose`, `gaussian` `py -3.11 examples/poc_caltab_chain_truth.py`
 - `poc_calibration_truth_map` — op: `calibration_error_map`, `calibration_next_pose`, `calibration_uncertainty_map`, `camera_calibration`, `camera_calibration_lm`, `checkerboard_points`, `find_checkerboard_corners`, `sim_checkerboard` `py -3.11 examples/poc_calibration_truth_map.py`
 - `poc_real_chessboard_undistort` — op: `camera_calibration_lm`, `change_radial_distortion_image`, `ellipse`, `map_image`, `points_lepetit`, `rectify_to_world_plane` `py -3.11 examples/poc_real_chessboard_undistort.py`
@@ -642,7 +642,7 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 **space**
 - `poc_star_tracker` — op:(没有 op 笔记链接到此例) `py -3.11 examples/poc_star_tracker.py`
 
-### 3-D 点云/体数据/曲面(134 例)
+### 3-D 点云/体数据/曲面(135 例)
 
 **registration**
 - `cad_to_scan` — op:(没有 op 笔记链接到此例) `py -3.11 examples_3d/cad_to_scan.py`
@@ -677,6 +677,7 @@ _Worked examples 的标题与说明只有日文。本版不假装已翻译，只
 - `hull_bounds` — op: `aabb`, `convex_hull`, `mesh_volume`, `min_enclosing_sphere`, `obb` `py -3.11 examples_3d/hull_bounds.py`
 - `convex_hull_gap_clearance` — op: `convex_hull_gap`, `distance_segment_segment`, `hausdorff_distance`, `radius_outlier_removal` `py -3.11 examples_3d/convex_hull_gap_clearance.py`
 - `label_flatten_inspect` — op: `cylinder_flatten`, `cylinder_from_edges`, `cylinder_stitch` `py -3.11 examples_3d/label_flatten_inspect.py`
+- `cup_label_and_depth_holes` — op: `cone_flatten`, `depth_complete`, `surface_from_edges` `py -3.11 examples_3d/cup_label_and_depth_holes.py`
 - `unfold_inspect` — op: `mesh_cut_open`, `mesh_unfold`, `mesh_unfold_length`, `mesh_unfold_raster`, `mesh_unfold_to_3d`, `mesh_unfold_to_flat` `py -3.11 examples_3d/unfold_inspect.py`
 - `cad_stress_photo` — op: `cad_compare_photo`, `cad_read_step`, `cad_solve_stress` `py -3.11 examples_3d/cad_stress_photo.py`
 - `gear_metrology` — op: `box_sdf`, `grid_coords`, `sdf_intersect`, `sdf_union`, `sphere_sdf` `py -3.11 examples_3d/gear_metrology.py`
@@ -2049,14 +2050,14 @@ _共 4058 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 - `resample_uniform` `points → points` GPU: 无 — 按弧长等间隔重采样为 n 点(线性插值)。→ (n,3)。 · 示例: `bspline_freeform`
 
 #### 3d / curvilinear (8)
-- `cone_flatten` `image2d → table` GPU: 无 — 将照片中圆锥(杯子、漏斗)上的标签展开成无伸缩的扇形平面图。 · 示例: 无
+- `cone_flatten` `image2d → table` GPU: 无 — 将照片中圆锥(杯子、漏斗)上的标签展开成无伸缩的扇形平面图。 · 示例: `cup_label_and_depth_holes`
 - `cylinder_flatten` `image2d → table` GPU: 无 — 将照片中圆柱上的标签展开成平面图,每个像素对应的毫米数一致。 · 示例: `label_flatten_inspect`
 - `cylinder_from_edges` `无输入 → table` GPU: 无 — 根据照片中圆柱(罐、瓶、筒)的左右轮廓边,求出其轴线的位置和方向。 · 示例: `label_flatten_inspect`
 - `cylinder_stitch` `table → table` GPU: 无 — 将在转台上旋转拍摄的圆柱平面图拼接成一整圈,并以像素测量重叠处的错位。 · 示例: `label_flatten_inspect`
 - `cylinder_unwrap` `voxel → voxel` GPU: 有(许可列表) — 把体素的圆柱面展开为 (height×θ×r)(圆柱零件/管道的内外壁检测)。轴 = z(D 轴)。 · 示例: `curvilinear_proj`
 - `fit_zernike` `image2d → table` GPU: 无 — 圆盘图像 → Zernike 系数(光学/波前计量的**极坐标曲面拟合**)。返回 {(n,m): coef}。 · 示例: `curvilinear_proj`
 - `polar_unwrap` `image2d → image2d` GPU: 无 — 把图像的圆环/圆盘展开为 (θ×r) 矩形(工业:标签/环/回转体检测)。 · 示例: `curvilinear_proj`
-- `surface_from_edges` `无输入 → table` GPU: 无 — 根据照片中的左右轮廓边和圆形口沿,判断是圆柱还是圆锥(杯子),并求出轴线和半角。 · 示例: 无
+- `surface_from_edges` `无输入 → table` GPU: 无 — 根据照片中的左右轮廓边和圆形口沿,判断是圆柱还是圆锥(杯子),并求出轴线和半角。 · 示例: `cup_label_and_depth_holes`
 
 #### 3d / deform (4)
 - `register_cpd_rigid` `points × points → pose` GPU: 无 — 用 Coherent Point Drift(CPD)刚体版以 EM 估计旋转+平移。 · 示例: `motion_scene`
@@ -2066,7 +2067,7 @@ _共 4058 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 
 #### 3d / depth_denoise (4)
 - `bilateral_filter_depth` `depth → depth` GPU: 有(许可列表) — 深度图像的双边滤波(保边去噪)。→ float64 (H,W)。 · 示例: `depth_denoise`
-- `depth_complete` `depth → table` GPU: 无 — 填补深度图(mm)的空洞并逐像素给出不确定度;尺寸和抓取只用 flag == 0(实测像素)判断。 · 示例: 无
+- `depth_complete` `depth → table` GPU: 无 — 填补深度图(mm)的空洞并逐像素给出不确定度;尺寸和抓取只用 flag == 0(实测像素)判断。 · 示例: `cup_label_and_depth_holes`
 - `fill_holes` `depth → depth` GPU: 无 — 用调和(拉普拉斯)松弛由邻近有效像素插补无效像素(空洞)。→ float64 (H,W)。 · 示例: `depth_denoise`
 - `joint_bilateral` `depth × image2d → depth` GPU: 有(许可列表) — joint / cross bilateral:被平滑的是 depth,而 range 权重由 guide 的差值给出。→ float64 (H,W)。 · 示例: `sensor_seg`
 
@@ -3659,7 +3660,7 @@ _共 4058 ops / 66 families。排列顺序与笔记位置同 `docs/ops/INDEX.md`
 
 #### spc / good_shape (5)
 - `good_shape_calibrate` `table × any → table` GPU: 无 — 用未参与建模的良品测量误报率，并让它们计入判定界限。
-- `good_shape_drift` `table × any → table` GPU: 无 — 工艺变了吗？即使每个零件都能通过，也检查最近一批零件的变化是否比良品更大。
+- `good_shape_drift` `table × any → table` GPU: 无 — 工艺变了吗？即使每个零件都能通过，也检查最近一批零件的变化是否比良品更大。 · 示例: `poc_thermal_drift_metrology`
 - `good_shape_inspect` `table × pairs → table` GPU: 无 — 对照良品的形状变化检查一个形状：ok、unsure 或 defect，在哪里、差多少，以及误报率有多可靠。 · 示例: `good_shape_from_pictures`
 - `good_shape_model` `any → table` GPU: 无 — 从 10 个以上的良品学习其形状如何变化（轮廓或点集，各点相互对应）。 · 示例: `good_shape_from_pictures`
 - `good_shape_outline` `any → pairs` GPU: 无 — 把闭合轮廓变成与基准一一对应的点：点数、起点和方向都相同。 · 示例: `good_shape_from_pictures`

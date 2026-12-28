@@ -19,41 +19,30 @@ margin は仕様の単位で返し、``tol`` / (max−min) があれば正規化
 from __future__ import annotations
 
 import math
-import numbers
+from fractions import Fraction
 
 import numpy as np
 
 from fullseye.inspect_batch import inspect_batch
-from fullseye.judge import _validate_spec
+from fullseye.judge import _exact, _finite, _is_number, _num, _shown, _validate_spec
 
 __all__ = ["inspection_fixture", "spec_margins"]
 
 
-def _is_number(v) -> bool:
-    return isinstance(v, (numbers.Real, np.integer, np.floating)) and not isinstance(v, bool)
-
-
-def _margin_one(value, rule):
-    """1 つの計測値の、規則の限界までの余裕(仕様の単位)。数値規則以外は None。"""
-    if not _is_number(value) or not math.isfinite(float(value)):
-        return None, None
-    x = float(value)
-    cands = []
-    width = None
-    if "nominal" in rule:
-        nom, tol = float(rule["nominal"]), float(rule["tol"])
-        cands.append(tol - abs(x - nom))
-        width = tol
-    if "min" in rule:
-        cands.append(x - float(rule["min"]))
-    if "max" in rule:
-        cands.append(float(rule["max"]) - x)
-    if "min" in rule and "max" in rule:
-        width = (float(rule["max"]) - float(rule["min"])) / 2.0
-    if not cands:
-        return None, None
-    m = min(cands)
-    return m, (m / width if width and width > 0 else None)
+def _margin_one(x, nominal, tol, lower, upper, exact_limits):
+    """判定と同じ数値で差を取る。 / Measure the distance using the verdict's numeric rules."""
+    exact = exact_limits or abs(x) >= 2**53
+    margin = math.inf
+    if nominal is not None:
+        at, nom, t = _exact(x, nominal, tol) if exact else (x, nominal, tol)
+        margin = t - abs(at - nom)
+    if lower is not None:
+        at, limit = _exact(x, lower) if exact else (x, lower)
+        margin = min(margin, at - limit)
+    if upper is not None:
+        at, limit = _exact(x, upper) if exact else (x, upper)
+        margin = min(margin, limit - at)
+    return margin
 
 
 def spec_margins(measurements, spec) -> dict:
@@ -62,6 +51,8 @@ def spec_margins(measurements, spec) -> dict:
     返り値 ``{key: {"n", "min_margin", "mean_margin", "min_margin_norm", "worst_value"}}``。
     ``min_margin`` が負なら少なくとも 1 枚が限界を超えている(= その良品は ng になる)。
     eq / in の規則(数値でない)は ``{"n", "violations"}`` だけ。
+    ``worst_value`` は float で正確に表せない整数を保持する。
+    Integers that cannot be represented exactly as floats are preserved in ``worst_value``.
     """
     spec = _validate_spec(spec)
     out = {}
@@ -72,21 +63,35 @@ def spec_margins(measurements, spec) -> dict:
             viol = sum(1 for v in vals if ("eq" in rule and v != rule["eq"]) or ("in" in rule and v not in list(rule["in"])))
             out[key] = {"n": len(vals), "violations": int(viol)}
             continue
-        ms, ns, worst = [], [], None
+        nominal, tol, lower, upper = (_num(rule[k]) if k in rule else None
+                                     for k in ("nominal", "tol", "min", "max"))
+        exact_limits = max(abs(nominal or 0), abs(tol or 0), abs(lower or 0), abs(upper or 0)) >= 2**53
+        width = tol
+        if lower is not None and upper is not None:
+            lo, hi = _exact(lower, upper) if exact_limits else (float(lower), float(upper))
+            if type(lo) is float and type(hi) is float:
+                width = (hi - lo) / 2.0
+            else:
+                width = Fraction(hi - lo) / 2
+        ms, worst = [], None
         for v in vals:
-            m, n = _margin_one(v, rule)
-            if m is None:
+            if type(v) is float:
+                if not math.isfinite(v):
+                    continue
+                x = v
+            elif _is_number(v) and _finite(v):
+                x = _num(v)
+            else:
                 continue
-            ms.append(m)
-            if n is not None:
-                ns.append(n)
+            m = _margin_one(x, nominal, tol, lower, upper, exact_limits)
+            ms.append(float(m))
             if worst is None or m < worst[0]:
-                worst = (m, float(v))
+                worst = (m, x)
         out[key] = {"n": len(ms),
-                    "min_margin": float(min(ms)) if ms else None,
+                    "min_margin": float(worst[0]) if worst else None,
                     "mean_margin": float(np.mean(ms)) if ms else None,
-                    "min_margin_norm": float(min(ns)) if ns else None,
-                    "worst_value": worst[1] if worst else None}
+                    "min_margin_norm": float(worst[0] / width) if worst and width and width > 0 else None,
+                    "worst_value": (worst[1] if type(worst[1]) is float else _shown(worst[1])) if worst else None}
     return out
 
 

@@ -9,6 +9,64 @@ import pytest
 import stereo
 
 
+@pytest.mark.parametrize("seed,shift,row", [(611, 6, 1), (612, 5, 5)])
+def test_sgm_keeps_visible_border_matches_beside_missing_pixels(seed, shift, row):
+    left, right = np.random.default_rng(seed).integers(0, 2048, (2, 21, 54)).astype(float) / 2048
+    right[:, :-shift] = left[:, shift:]
+    right[3:17, 3:5] = np.nan
+    disparity = stereo.disparity_sgm(left, right, max_disp=shift + 6, paths=2)
+    assert disparity[row, shift] == shift
+    assert np.nanmax(disparity - np.arange(left.shape[1])) <= 0
+
+
+@pytest.mark.parametrize("edge,remaining", [(5, 0.47), (8, 0.485)])
+def test_subpixel_refines_inward_at_last_image_candidate(edge, remaining):
+    r, c = np.indices((11, 42))
+    shift = edge - remaining
+    left, right = (c + r / 8) / 64, (c + r / 8 + shift) / 64
+    disparity = stereo.disparity_subpixel(left, right, max_disp=edge + 5, block=3)
+    assert disparity[5, edge] == pytest.approx(shift, abs=0.03)
+    assert 0 < edge - disparity[5, edge] < 0.5
+    assert disparity[5, edge + 4] == pytest.approx(shift, abs=1e-12)
+
+
+@pytest.mark.parametrize("seed,shift", [(157, 3), (277, 7)])
+def test_stereo_confidence_has_no_evidence_at_occluded_first_column(seed, shift):
+    left = np.random.default_rng(seed).random((13, 42))
+    right = _shift_left_by(left, shift)
+    assert np.all(left[:, 0] != right[:, 0])
+    confidence = stereo.disparity_confidence(left, right, max_disp=shift + 4, block=1)
+    np.testing.assert_array_equal(confidence[:, 0], 0.0)
+    assert np.median(confidence[:, shift + 6]) > 0.95
+
+
+@pytest.mark.parametrize("paths,shift,seed", [(2, 5, 18), (4, 9, 42)])
+@pytest.mark.parametrize("method", ["sgm", "census", "map", "subpixel", "confidence", "right"])
+def test_disparities_check_the_correspondence_bounds_and_selected_pixel(paths, shift, seed, method):
+    left = np.random.default_rng(seed).random((25, 71))
+    right = _shift_left_by(left, shift)
+    right[13, 31] = np.nan
+    left[13, 31 + shift] = np.nanmean(right)
+    kw = {"max_disp": shift + 5}
+    if method == "right":
+        method, kw["reference"] = "map", "right"
+        left, right = right[:, ::-1].copy(), left[:, ::-1].copy()
+        d = stereo.disparity_map(left, right, **kw)[:, ::-1]
+    else:
+        if method == "sgm":
+            kw["paths"] = paths
+        d = getattr(stereo, f"disparity_{method}")(left, right, **kw)
+    if method == "confidence":
+        print(d[13, 31 + shift], d[8, 45])
+        assert d[13, 31 + shift] == 0 and d[8, 45] > 0.5
+    else:
+        bad = np.count_nonzero(d > np.arange(d.shape[1]))
+        print(bad, d[13, 31 + shift], d[8, 45])
+        assert bad == 0
+        assert np.isnan(d[13, 31]) and np.isnan(d[13, 31 + shift])
+        assert abs(d[8, 45] - shift) < 0.1
+
+
 def _textured(h=96, w=128, seed=0):
     rng = np.random.default_rng(seed)
     # smooth random texture -> locally unique matches, still band-limited
@@ -136,9 +194,10 @@ def test_sgm_recovers_shift_and_is_smoother():
     wta = stereo.disparity_census(left, right, max_disp=16, window=5)
     sgm = stereo.disparity_sgm(left, right, max_disp=16, window=5, paths=4)
     assert np.median(sgm[20:-20, 30:-10]) == d0
+    wta[~np.isfinite(sgm)] = np.nan
 
     def tv(a):
-        return np.abs(np.diff(a, axis=0)).mean() + np.abs(np.diff(a, axis=1)).mean()
+        return np.nanmean(np.abs(np.diff(a, axis=0))) + np.nanmean(np.abs(np.diff(a, axis=1)))
 
     assert tv(sgm) < tv(wta)                                 # smoothness prior -> fewer specks
 

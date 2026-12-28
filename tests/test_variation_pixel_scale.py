@@ -1,4 +1,4 @@
-﻿"""画素尺度の取り違えと露光の違いを区別する。 / Distinguish pixel-scale errors from exposure changes."""
+"""画素尺度の取り違えと露光の違いを区別する。 / Distinguish pixel-scale errors from exposure changes."""
 import warnings
 
 import numpy as np

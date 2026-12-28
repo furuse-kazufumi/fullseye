@@ -28,6 +28,16 @@ import symrender as SR  # noqa: E402
 _C39_PLAIN = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-. "
 
 
+@pytest.mark.parametrize("text,n_lines,kwargs", [("H7-31", 1, {}), ("CAL-87", 4, {"min_agree": 5})])
+def test_insufficient_scan_lines_cannot_meet_the_vote_minimum(text, n_lines, kwargs):
+    image = SR.render_symbol(B.encode_barcode1d(text), module_px=4.0)
+    control = B.read_barcode1d(image, ("code128",), angle_deg=0, n_lines=n_lines, min_agree=n_lines)
+    print(control["text"], control["n_agree"])
+    assert control["text"] == text and control["n_agree"] == n_lines
+    with pytest.raises(B.Barcode1DError, match="scan lines agree"):
+        B.read_barcode1d(image, ("code128",), angle_deg=0, n_lines=n_lines, **kwargs)
+
+
 def _rand_text(rng, sym):
     if sym == "ean13":
         return "".join(rng.choice("0123456789") for _ in range(12))

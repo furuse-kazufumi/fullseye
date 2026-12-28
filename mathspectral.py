@@ -100,6 +100,14 @@ def _mdl_from_eigenvalues(vals, snapshots: int) -> np.ndarray:
     return mdl
 
 
+def _snapshots_array(X):
+    """実数の積は倍精度で累積する。 / Accumulate real products in double precision."""
+    X = np.asarray(X)
+    if X.dtype.kind in "biu" or (X.dtype.kind == "f" and X.dtype.itemsize < 8):
+        return X.astype(np.float64)
+    return X
+
+
 def n_sources_mdl(X) -> dict:
     """スナップショットから波源の数を MDL 基準で推定する(Wax & Kailath 1985)。
 
@@ -107,7 +115,7 @@ def n_sources_mdl(X) -> dict:
     MDL(k) = −K (M−k) log(幾何平均 / 算術平均) + ½ k (2M−k) log K を計算し、最小の k を選ぶ。
     雑音が白色で、スナップショット数 K が素子数 M より十分多いことが前提。
     """
-    X = np.asarray(X)
+    X = _snapshots_array(X)
     if X.ndim != 2 or X.shape[0] < 2 or not np.all(np.isfinite(X)):
         raise ValueError("n_sources_mdl: スナップショットは有限な (M >= 2, K) の 2-D")
     M, K = X.shape
@@ -123,7 +131,7 @@ def _cov_subspace(X, n_sources):
     are not bit-identical across linear-algebra implementations; equivalent signal
     subspaces may differ by a principal angle of up to ``1e-7`` radians.
     """
-    X = np.asarray(X)
+    X = _snapshots_array(X)
     if X.ndim != 2 or X.shape[0] < 2:
         raise ValueError("到来方向推定: スナップショットは (素子数 M >= 2, K) の 2-D")
     if not np.all(np.isfinite(X)):

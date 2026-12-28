@@ -1,4 +1,4 @@
-﻿"""高密度パッチの学習と採点を調べる。 / Check dense patch fitting and scoring."""
+"""高密度パッチの学習と採点を調べる。 / Check dense patch fitting and scoring."""
 import numpy as np
 import pytest
 

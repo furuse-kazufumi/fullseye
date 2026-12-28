@@ -15,6 +15,7 @@ GT 検証 = 合成 N カメラ+点群で観測生成 → 姿勢と点に摂動 �
 用途: 単眼/多眼 SfM の後段最適化、hand-eye 較正の精緻化、マルチカメラ計測の一括調整(Physical AI)。
 """
 import numpy as np
+from arrayform import distant_origin
 from lazy_optional import lazy_attribute
 
 least_squares = lazy_attribute("scipy.optimize", "least_squares")
@@ -117,6 +118,8 @@ def bundle_adjust(cameras, points, obs_cam, obs_pt, obs_uv, K,
 
     cameras (nc,6)=[rvec(3)|t(3)] の初期値、points (m,3) の初期値、観測 obs_cam/obs_pt/obs_uv。
     fix_first=True で先頭カメラを [I|0] 相当(初期値のまま)に固定し gauge を除く。
+    遠い原点では局所座標で解き、姿勢と点は入力座標系へ戻す。
+    Distant scenes are solved in local coordinates and returned in the supplied frame.
 
     **scale gauge**: 再投影誤差は「カメラ 0 の中心を基準にシーン全体を相似拡大」しても
     厳密に変わらないので、それだけでは解の scale が定まらず LM が任意の倍率へ滑る
@@ -139,7 +142,14 @@ def bundle_adjust(cameras, points, obs_cam, obs_pt, obs_uv, K,
         raise ValueError("observations are empty (bundle adjustment requires reprojection observations)")
     if not (len(obs_cam) == len(obs_pt) == len(obs_uv)):
         raise ValueError("observation array lengths do not match")
-    cam0 = cameras[0].copy()
+    world_cam0 = cameras[0].copy()
+    origin, _ = distant_origin(points) if m else (None, None)
+    if origin is not None:
+        points = points - origin
+        cameras = cameras.copy()
+        for cam in cameras:
+            cam[3:] += rvec_to_R(cam[:3]) @ origin
+    cam0 = cameras[0].copy() if origin is not None else world_cam0
 
     def _scale_of(cams, pts):
         # RMS distance of the structure from the camera-0 centre C0 = -R0^T t0:
@@ -161,6 +171,13 @@ def bundle_adjust(cameras, points, obs_cam, obs_pt, obs_uv, K,
     p0 = _pack(cameras, points, fix_first)
     sol = least_squares(fun, p0, method="lm", max_nfev=max_iter * len(p0))
     cams, pts = _unpack(sol.x, nc, m, cam0, fix_first)
+    if origin is not None:
+        pts = pts + origin
+        cams = cams.copy()
+        for cam in cams[int(bool(fix_first)):]:
+            cam[3:] -= rvec_to_R(cam[:3]) @ origin
+        if fix_first:
+            cams[0] = world_cam0
     rmse = mean_reprojection_error(cams, pts, obs_cam, obs_pt, obs_uv, K)
     return {"cameras": cams, "points": pts, "rmse": rmse, "cost": float(sol.cost),
             "scale_anchor": scale0 if fix_scale else None}

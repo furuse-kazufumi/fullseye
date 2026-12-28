@@ -337,6 +337,10 @@ EXAMPLES = [
      "name": "缶のラベルを写真から平らに開いて、文字・QR・傷・1 周のつながりを調べる(新規 cylinder_from_edges・cylinder_flatten・cylinder_stitch)",
      "summary": "左右の縁を measure_pos で自動で見つけ、缶の軸を求めてラベルを 1 画素 0.1 mm の平らな絵にする。写真のままでは読めない QR と"
                 "文字が読め、置き方の違う良品との比べで 0.3 mm の傷だけが残る。5 枚を 1 周につなぎ、角度の記録が 2 度違う 1 枚を見つける。写真は合成。"},
+    {"id": "cup_label_and_depth_holes", "task": "metrology", "data": "synthetic",
+     "name": "コップのラベルを扇形の平らな絵に開いて寸法を測り、奥行きの穴を不確かさつきで埋める(新規 surface_from_edges・cone_flatten・depth_complete)",
+     "summary": "左右の縁と口の円から円すいと見分け、半角を求める。開いた絵の上では印の間の長さが真値と合い、写真に 1 つの倍率を掛けただけでは"
+                "合わない。奥行きの穴は不確かさと印を付けて埋め、測った画素は変えない。写真と奥行きは合成。"},
     {"id": "unfold_inspect", "task": "metrology", "data": "synthetic",
      "name": "曲がった部品を平らな絵に広げて傷を調べ、3-D の場所へ戻す(新規 mesh_unfold・mesh_cut_open)",
      "summary": "丸い蓋のメッシュを広げて写真 2 枚の色を載せ、2-D の処理で傷と染みを見つける。平らな絵のままでは長さと面積がずれ、伸びを除くと"

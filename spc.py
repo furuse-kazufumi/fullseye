@@ -296,8 +296,9 @@ def spc_ewma(signal, target, lam=0.2, L=3.0, sigma=None):
     half[0] = L * (sd * lam)                                    # the first value counts lam
     ucl = tgt + half
     lcl = tgt - half
-    # a value on the limit is inside, whatever the last bit says; but no more than a millionth of the width is forgiven
-    slack = np.minimum(4 * np.finfo(np.float64).eps * np.maximum(np.abs(z + near), abs(tgt) + half), 1e-6 * half)
+    # a value on the limit is inside, whatever the last bit of the recursion says; but no more than a millionth of the width is forgiven.
+    # With lam = 1 nothing is recursive (z is the measurement): there the comparison is strict, as it always was
+    slack = 0.0 if lam == 1.0 else np.minimum(4 * np.finfo(np.float64).eps * np.maximum(np.abs(z + near), abs(tgt) + half), 1e-6 * half)
     alarms = np.nonzero((z - ((tgt - near) + half) > slack) | (((tgt - near) - half) - z > slack))[0]
     z = z + near
     first = int(alarms[0]) if alarms.size else -1
@@ -313,14 +314,29 @@ def spc_ewma(signal, target, lam=0.2, L=3.0, sigma=None):
 _NEAR = 1e-4
 
 
-def _near(x):
-    """A number to subtract before means and spreads are computed (0 when the values are not close together)."""
-    return float(x[0]) if x.size and np.ptp(x) < _NEAR * np.abs(x).max() else 0.0
+_ROUNDING_SPAN = 16 * np.finfo(np.float64).eps
+
+
+def _around(x):
+    """How the values of *x* lie together: ``(only rounding?, a number to subtract before means and spreads are computed)``.
+
+    Values that differ by nothing but the rounding of the arithmetic (16 steps of a double) have no spread to speak of. The number is 0 when the
+    values are not close together. / 値の差が丸めだけか、平均とばらつきの前に引く数。"""
+    if not x.size:
+        return False, 0.0
+    span, size = np.ptp(x), np.abs(x).max()
+    return bool(span <= _ROUNDING_SPAN * size), float(x[0]) if span < _NEAR * size else 0.0
+
+
+def _spread_data(x):
+    """群内のばらつきだけを使う時の値。 / The values where only their spread counts: a common large part is taken off, mere rounding is 0."""
+    same, near = _around(x)
+    return np.zeros(x.size) if same else x - near if near else x
 
 
 def _mean_std(x):
-    """``(mean, sample standard deviation, what was subtracted, mean of the rest)``"""
-    near = _near(x)
+    """``(mean, sample standard deviation, what was subtracted, mean of the rest)``. Mere rounding stays in the deviation."""
+    near = _around(x)[1]
     rest = x - near
     mean = float(rest.mean())
     return near + mean, float(rest.std(ddof=1)) if x.size > 1 else float("nan"), near, mean
@@ -334,11 +350,6 @@ def _mean_range_factor(n):
     return float(np.sum(1.0 - f ** n - (1.0 - f) ** n) * (x[1] - x[0]))
 
 
-def _only_rounding(x) -> bool:
-    """Do the values differ by nothing but the rounding of the arithmetic (16 steps of a double)? Then there is no spread to speak of."""
-    return bool(np.ptp(x) <= 16 * np.finfo(np.float64).eps * np.abs(x).max())
-
-
 def _within_sigma(x, subgroup, within, op):
     """The standard deviation inside the subgroups of *x*, and how it was found."""
     if within not in ("rbar", "pooled"):
@@ -349,7 +360,7 @@ def _within_sigma(x, subgroup, within, op):
         if n == 1:
             if within == "pooled":
                 raise ValueError("%s: subgroup=1 has no spread inside a subgroup to pool; use within='rbar' (the moving range)" % op)
-            return 0.0 if _only_rounding(x) else float(np.abs(np.diff(x)).mean()) / _mean_range_factor(2), "moving_range"
+            return 0.0 if _around(x)[0] else float(np.abs(np.diff(x)).mean()) / _mean_range_factor(2), "moving_range"
         if x.size % n:
             raise ValueError("%s: %d measurements do not divide into subgroups of %d; pass one label per measurement for subgroups of different sizes" % (op, x.size, n))
         groups = list(x.reshape(-1, n))
@@ -361,8 +372,7 @@ def _within_sigma(x, subgroup, within, op):
         names, which = np.unique(label.astype(str) if label.dtype.kind == "O" else label, return_inverse=True)
         groups = [x[which.ravel() == k] for k in range(len(names))]
     sizes = [g.size for g in groups]
-    groups = [np.zeros(g.size) if _only_rounding(g) else g for g in groups]      # only the spread inside is used from here on
-    groups = [g - _near(g) for g in groups]
+    groups = [_spread_data(g) for g in groups]                   # only the spread inside is used from here on
     if within == "pooled":
         dof = x.size - len(groups)
         if dof < 1:
@@ -415,6 +425,8 @@ def spc_capability(signal, lsl, usl, sigma=None, subgroup=None, within="rbar"):
     process is centred (``mu`` at the spec midpoint) — pinned in the tests.
     ``pp`` and ``ppk`` are None when all measurements are equal and *sigma* is given.
     Measurements that differ only by the rounding of the arithmetic (16 steps of a double) count as equal.
+    Near a specification limit, average the signed distances before rounding the reported mean.
+    規格限界の近くでは、平均の丸め前に符号付きの距離を平均する。
 
     **Raises** ``ValueError``: a non-1-D / empty *signal*, fewer than two points
     (no spread to estimate), ``lsl >= usl``, no limit at all, non-finite limits, a non-positive
@@ -434,8 +446,8 @@ def spc_capability(signal, lsl, usl, sigma=None, subgroup=None, within="rbar"):
     both = lsl is not None and usl is not None
     if both and not (lsl < usl):
         raise ValueError("%s: need lsl < usl, got lsl=%r usl=%r" % (op, lsl, usl))
-    mu, overall, near, middle = _mean_std(x)
-    overall, inside = 0.0 if _only_rounding(x) else overall, None
+    mu, overall, _near, _middle = _mean_std(x)
+    overall, inside = 0.0 if _around(x)[0] else overall, None
     if sigma is not None and subgroup is not None:
         raise ValueError("%s: pass sigma or subgroup, not both" % op)
     if subgroup is not None:
@@ -455,7 +467,12 @@ def spc_capability(signal, lsl, usl, sigma=None, subgroup=None, within="rbar"):
         raise ValueError("%s: standard deviation is %r — a constant process has no "
                          "capability to report (Cp/Cpk would divide by zero)"
                          % (op, sd))
-    room = min(([] if usl is None else [(usl - near) - middle]) + ([] if lsl is None else [middle - (lsl - near)]))
+    room = min(([] if usl is None else [usl - mu]) + ([] if lsl is None else [mu - lsl]))
+    # 限界と平均が近いときは符号付きの差を先に取る。
+    # Near a limit, take signed differences before rounding the sample mean.
+    if abs(room) <= 1e-5 * max(abs(mu), np.ptp(x)):
+        room = min(float((usl - x).mean()) if usl is not None else np.inf,
+                   float((x - lsl).mean()) if lsl is not None else np.inf)
     return {"mean": mu, "std": sd, "cp": (usl - lsl) / (6.0 * sd) if both else None, "cpk": room / (3.0 * sd),
             "lsl": None if lsl is None else float(lsl), "usl": None if usl is None else float(usl),
             "midpoint": 0.5 * (float(lsl) + float(usl)) if both else None,
@@ -730,23 +747,32 @@ def _crossed_anova(cells: np.ndarray):
     丸め誤差の範囲で必ず成り立つ —— 分散成分の出し方とは独立に検算できる。
     """
     p, o, r = cells.shape
-    grand = cells.mean()
-    m_p = cells.mean(axis=(1, 2))                  # 部品ごと
-    m_o = cells.mean(axis=(0, 2))                  # 測定者ごと
-    m_po = cells.mean(axis=2)                      # 升目ごと
+    # 升目内と升目間の差には別の原点を使う。 / Centre the within- and between-cell effects separately.
+    datum = cells.flat[0]
+    anchors = cells[:, :, 0]
+    residual = cells - anchors[:, :, None]
+    local_mean = residual.mean(axis=2)
+    m_po = (anchors - datum) + local_mean
+    grand = m_po.mean()
+    m_p = m_po.mean(axis=1)
 
     ss_part = o * r * float(((m_p - grand) ** 2).sum())
-    ss_oper = p * r * float(((m_o - grand) ** 2).sum())
-    inter = m_po - m_p[:, None] - m_o[None, :] + grand
+    # 部品の大きさを消してから測定者間の差を集計する。
+    # Remove the part datum before estimating operator contrasts.
+    by_operator = (anchors - anchors[:, :1]) + (local_mean - local_mean[:, :1])
+    m_o = by_operator.mean(axis=0)
+    ss_oper = p * r * float(((m_o - m_o.mean()) ** 2).sum())
+    inter = by_operator - m_o
+    inter -= inter.mean(axis=1, keepdims=True)
     ss_inter = r * float((inter ** 2).sum())
-    ss_err = float(((cells - m_po[:, :, None]) ** 2).sum())
-    ss_tot = float(((cells - grand) ** 2).sum())
+    ss_err = float(((residual - local_mean[:, :, None]) ** 2).sum())
+    ss_tot = r * float(((m_po - grand) ** 2).sum()) + ss_err
 
     df = {"part": p - 1, "operator": o - 1, "interaction": (p - 1) * (o - 1),
           "repeatability": p * o * (r - 1), "total": p * o * r - 1}
     ss = {"part": ss_part, "operator": ss_oper, "interaction": ss_inter,
           "repeatability": ss_err, "total": ss_tot}
-    return ss, df, (p, o, r), grand
+    return ss, df, (p, o, r), grand + datum
 
 
 # --------------------------------------------------------------------------- #

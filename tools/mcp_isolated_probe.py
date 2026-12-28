@@ -265,6 +265,15 @@ def _param_rows(spec: list[dict], *, op: str) -> list[dict]:
     return rows
 
 
+def _whole_number_tables(rows: list[dict], kwargs: dict) -> list[dict]:
+    """A parameter that is an array of whole numbers in the sample (the faces of a mesh) gets the kind ``int``.
+
+    The signature seldom says it. The server hands such a table on as int64 and refuses fractions; every other array (a camera
+    matrix) goes on as float64, also when it is written with whole numbers only."""
+    whole = {k for k, v in kwargs.items() if isinstance(v, np.ndarray) and v.dtype.kind in "iu"}
+    return [dict(row, kind="int") if row["name"] in whole and row.get("kind") == "number" else row for row in rows]
+
+
 def _type_ok(sort: str, value) -> bool:
     import chain_fuzz
     check = chain_fuzz.TYPE_CHECKS.get(sort)
@@ -470,7 +479,7 @@ def probe(only: set[str] | None = None, verbose: bool = False) -> dict:
                 "ledger": [mod_name, table], "key": job["key"],
                 "data": [{"name": sp["name"], "sort": sp["sort"],
                           "literal": sp["sort"] in SCALAR_SORTS} for sp in data],
-                "params": _param_rows(spec, op=name), "example": {"stages": stages},
+                "params": _whole_number_tables(_param_rows(spec, op=name), kwargs), "example": {"stages": stages},
                 # 見本で配列だった引数(K など)。道具の JSON では list で届くので、渡す前に配列にする
                 "array_params": sorted(k for k, v in kwargs.items() if isinstance(v, np.ndarray)),
             }

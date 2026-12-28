@@ -111,7 +111,7 @@ on plain numpy arrays, so other projects can drop it into a vision pipeline dire
 
 None of these numbers is typed by hand: `tools/gen_trust_block.py` renders them from measurement files in `docs/` (`test_count.json`, `gate_inventory.json`, `maturity.json`, `op_count_history.json`), and `tests/test_trust_block.py` fails if this section drifts from them. Every number carries the version and date it was measured at.
 
-**54,331 regression tests** — included in 1.3.9, commit `975cbe19c9`, counted with `pytest --collect-only` on 2026-12-28. The count depends on which optional backends are installed.
+**54,331 regression tests** — included in 1.3.9, commit `f9bbaba4ff`, counted with `pytest --collect-only` on 2026-12-28. The count depends on which optional backends are installed.
 
 ### If you add one operator, what checks it
 

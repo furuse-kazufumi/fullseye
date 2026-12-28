@@ -5,11 +5,11 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
-## Unreleased
+## 1.3.11
 
 ### Fixed
 
-- `spc_ewma`: for a tiny `lam` the limits were 0 (cancellation), and a value exactly on a limit could be an alarm (last bit). `ucl` and `lcl`
+- `spc_ewma`: for a tiny `lam` the limits were 0 (cancellation), and a value exactly on a limit could be an alarm (last bit; `lam` below 1). `ucl` and `lcl`
   may differ from before in the last bits.
 - A CSV file from `fullseye.table_write_csv` with two columns was read with its line `# units:` as the names; a row whose first cell begins
   with `#` (a lot such as `#B17`) was lost.
@@ -113,6 +113,43 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   pixels too, unless `insets={"file": ..., "anyway": True}`: then each one says so. The same save as `.svg` writes what is seen, `.html`, `.docx` and `.pptx`
   a report: the picture, then every small window with its values as a table that can be changed. No Office program is needed.
 - **MCP**: `fullseye_show` takes `insets`, with handles for the pictures in them; files are read and written only in the folders that are open to the server.
+
+## 1.3.10
+
+### MCP: tables of whole numbers
+
+- A table of row numbers, such as the faces of a mesh, reaches the operator as whole numbers. It was handed on as decimals, and
+  `mesh_unfold` and `mesh_cut_open` refused it. The kind of the parameter decides, not how the numbers look: a camera matrix that is
+  written with whole numbers only is still a decimal matrix. A fraction, true/false or a text in such a table is refused.
+- A whole number that a decimal cannot hold exactly (from 2**53 + 1 on) is refused where one decimal number is expected
+  (inputs of one number, `from_jsonable` of a number); it was changed by a few units without a word. A parameter with hundreds of
+  digits is refused with a sentence instead of an internal error. Labels above 2**53 are printed exactly.
+
+### Measuring, fitting and matching
+
+- Stereo disparity and confidence exclude out-of-image matches. SGM checks its winning matches after path aggregation to preserve visible matches. Subpixel block matching can refine inward at the image edge. A missing correspondence or an absent competing basin gives zero confidence.
+- `read_barcode1d` enforces `min_agree` even when fewer lines were requested.
+- `surface_psd` includes the nonzero frequencies in the lowest radial bin on rectangular or anisotropically sampled surfaces.
+- `surface_filter` with both cutoffs crops by the sum of the kernel radii on each axis in the default `reject` mode. If that crop would consume the field, the error points to `end_effect="mirror"` for a symmetric extension.
+- Robust Gaussian and spline profile filters return an exact constant background for constant input. The robust filters can recover an affine background across isolated defects when their weighted fits have enough support.
+- Gauge R&R centres replicates within each cell and computes operator contrasts within each part. Capability calculations use stable differences when measurement and specification values are close to a common datum.
+- `profile_deviation` and `profile_perturb` use the same translation-stable contour winding to determine which side is outward.
+- Point-cloud volume above a plane bounds signed-height rounding from both the points and the supplied plane coefficients, and retains resolved lid offsets.
+- `spec_margins` preserves large integer measurements and computes signed margins using the verdict's numeric conversions.
+- `decode_fringe` accepts a full-size mask, a width-length vector, or a single matching row or column. Row and column masks broadcast across the phase map before applying the modulation cutoff.
+- `register_fpfh` reports fitness for the returned pose and identifies its bin convention in `fpfh_bin_convention`. Both FPFH implementations put both theta endpoints in the last bin and roundoff-sized zero angles on the upper side of a bin boundary. Save descriptors as Fullseye JSON matrices to preserve their convention and implementation. Matching against newly generated descriptors requires a compatible mark. Recompute older unmarked descriptors.
+- `find_checkerboard_corners` uses zero-sum second derivatives so a constant pedestal or a distant dark taper leaves local saddle detection intact.
+- `find_marks_and_pose` checks convex-hull corner assignments when the image extrema leave the grid incomplete.
+- `apply_metrology_model` uses samples beyond the search window to measure signed contrast and tests the fitted edge position against the requested width. At the sensor border it requires a resolved gradient peak with measured samples on both sides.
+- `light_section_scan` and `light_section_height_map` retain the positions of dark frames in the motion sequence and height grid. Steger line centres next to dark columns are invalid where the derivative lacks support.
+- Fixed-intrinsics stereo LM retains the specified camera skew in projection, the fitted pose, and the returned matrices.
+- `bundle_adjust` and `find_marks_and_pose` fit scenes with distant datums in local coordinates and return results in the supplied coordinates. Dot-plate reprojection residuals and the RMS limit use the returned pose, including rounding at the supplied datum.
+- Compact PPF models can be reused with array or list geometry and round-trip through JSON tables for `surface_match`, `ppf_pose_hypotheses`, and the two-stage `find_surface_pose`. For old tuple-key archives, rebuild with `ppf_model` using the saved points, normals, distance step and angle bins.
+- `obb` returns a segment with zero transverse half-widths for two points.
+
+### Whole-number input
+
+- Preserve signed coordinate differences in distance, angle and line-profile measurement, and promote real inputs before computing spherical coordinates or array covariance. OCR keeps wider integer samples in the same units as float samples and retains the byte-image convention for uint8.
 
 ## 1.3.9 — 2026-12-30
 

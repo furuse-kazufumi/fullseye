@@ -3,6 +3,7 @@ geometry, the "measure" tools a vision IDE provides. Points are (row, col)."""
 from __future__ import annotations
 
 import numpy as np
+from geometry2d import _coordinate_delta
 from geompred import angle_wrap
 from backend_safe import require_int_param
 
@@ -19,9 +20,9 @@ def line_profile(image, p0, p1, num=None):
     from scipy.ndimage import map_coordinates
     img = np.asarray(image, np.float64)
     (y0, x0), (y1, x1) = p0, p1
-    n = int(num) if num else int(np.hypot(y1 - y0, x1 - x0)) + 1
-    ys = np.linspace(y0, y1, n)
-    xs = np.linspace(x0, x1, n)
+    n = int(num) if num else int(np.hypot(_coordinate_delta(y1, y0), _coordinate_delta(x1, x0))) + 1
+    ys = np.linspace(float(y0), float(y1), n)
+    xs = np.linspace(float(x0), float(x1), n)
     if img.ndim == 2:
         return map_coordinates(img, [ys, xs], order=1, mode="nearest")
     return np.stack([map_coordinates(img[..., c], [ys, xs], order=1, mode="nearest")
@@ -30,7 +31,7 @@ def line_profile(image, p0, p1, num=None):
 
 def distance(p0, p1) -> float:
     """Euclidean distance between two (row, col) points."""
-    return float(np.hypot(p1[0] - p0[0], p1[1] - p0[1]))
+    return float(np.hypot(_coordinate_delta(p1[0], p0[0]), _coordinate_delta(p1[1], p0[1])))
 
 
 def angle(p0, p1, ref=None) -> float:
@@ -38,7 +39,7 @@ def angle(p0, p1, ref=None) -> float:
 
     With *ref*, a reference angle in degrees, the same direction is given in ``[ref - 180, ref + 180)`` (``angle_wrap``).
     """
-    a = float(np.degrees(np.arctan2(p1[0] - p0[0], p1[1] - p0[1])))
+    a = float(np.degrees(np.arctan2(_coordinate_delta(p1[0], p0[0]), _coordinate_delta(p1[1], p0[1]))))
     return a if ref is None else angle_wrap(a, ref)
 
 

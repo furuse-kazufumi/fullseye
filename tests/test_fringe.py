@@ -17,6 +17,36 @@ pytest.importorskip("skimage")
 import fringe
 
 
+@pytest.mark.parametrize("shape,method", [((1, 27), "four_step"), ((17, 1), "general")])
+def test_decode_fringe_broadcasts_singleton_mask_with_modulation(shape, method):
+    phase = np.arange(4) * np.pi / 2
+    r, c = np.indices((17, 27))
+    height = 0.14 + r / 128 - c / 160
+    signal = np.where(c == 13, 0.05, 0.8)
+    stack = 1 + signal * np.cos(height - phase[:, None, None])
+    mask = np.ones(shape, dtype=bool)
+    mask.flat[3:6] = False
+    valid = np.broadcast_to(mask, height.shape) & (c != 13)
+    decoded = fringe.decode_fringe(stack, ref_phase=0.0, mask=mask, min_modulation=0.2, method=method)
+    np.testing.assert_array_equal(np.isfinite(decoded), valid)
+    np.testing.assert_allclose(decoded[valid], height[valid], rtol=0, atol=1e-14)
+
+
+@pytest.mark.parametrize("shape,method", [((1, 18), "four_step"), ((12, 1), "general")])
+def test_decode_fringe_checks_mask_shape_before_modulation(shape, method):
+    phases = np.arange(4) * np.pi / 2
+    stack = np.broadcast_to((2 + np.cos(0.4 - phases))[:, None, None], (4, 13, 19))
+    mask = np.ones(shape, dtype=bool)
+    mask.flat[1] = False
+    with pytest.raises(ValueError, match="mask shape"):
+        fringe.decode_fringe(stack, mask=mask, min_modulation=0.2, method=method)
+    valid = np.ones((13, 19), dtype=bool)
+    valid[4, 7] = False
+    height = fringe.decode_fringe(stack, mask=valid, min_modulation=0.2, method=method)
+    np.testing.assert_allclose(height[valid], 0.4, atol=1e-14, rtol=0)
+    assert np.isnan(height[4, 7])
+
+
 # --------------------------------------------------------------------------- #
 # ヘルパ                                                                        #
 # --------------------------------------------------------------------------- #

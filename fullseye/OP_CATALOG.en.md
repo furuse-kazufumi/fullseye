@@ -349,7 +349,7 @@ _The titles and descriptions of the worked examples are written in Japanese only
 - `poc_fly_optomotor_steering` — ops: `fly_egomotion_from_flow`, `fly_eye_merge`, `fly_flow_from_directions`, `fly_hex_lattice`, `fly_hex_resample`, `fly_lamina_filter`, `fly_matched_filter`, `fly_onoff_split`, `fly_sky_1f`, `fly_t4t5_field`, `graph_conductance_states`, `graph_from_synapses` `py -3.11 examples/poc_fly_optomotor_steering.py`
 - `poc_public_camera_heading_real` — ops: `bloom`, `camera_orientation_from_sun_candidates`, `ellipse`, `sun_position` `py -3.11 examples/poc_public_camera_heading_real.py`
 - `poc_public_camera_heading` — ops: `camera_orientation_from_skyline`, `camera_orientation_from_sun`, `dem_skyline`, `render_skyline_view`, `skyline_extract`, `sun_pixel_position`, `sun_position` `py -3.11 examples/poc_public_camera_heading.py`
-- `poc_thermal_drift_metrology` — ops: `bos_density_from_temperature`, `drift_audit_check`, `drift_baseline`, `drift_monitor`, `lockin_thermal_wave`, `polygon_area`, `thermo_optic_coefficient` `py -3.11 examples/poc_thermal_drift_metrology.py`
+- `poc_thermal_drift_metrology` — ops: `bos_density_from_temperature`, `drift_audit_check`, `drift_baseline`, `drift_monitor`, `good_shape_drift`, `lockin_thermal_wave`, `polygon_area`, `thermo_optic_coefficient` `py -3.11 examples/poc_thermal_drift_metrology.py`
 - `poc_caltab_chain_truth` — ops: `camera_calibration_lm`, `create_caltab`, `find_caltab`, `find_marks_and_pose`, `gaussian` `py -3.11 examples/poc_caltab_chain_truth.py`
 - `poc_calibration_truth_map` — ops: `calibration_error_map`, `calibration_next_pose`, `calibration_uncertainty_map`, `camera_calibration`, `camera_calibration_lm`, `checkerboard_points`, `find_checkerboard_corners`, `sim_checkerboard` `py -3.11 examples/poc_calibration_truth_map.py`
 - `poc_real_chessboard_undistort` — ops: `camera_calibration_lm`, `change_radial_distortion_image`, `ellipse`, `map_image`, `points_lepetit`, `rectify_to_world_plane` `py -3.11 examples/poc_real_chessboard_undistort.py`
@@ -642,7 +642,7 @@ _The titles and descriptions of the worked examples are written in Japanese only
 **space**
 - `poc_star_tracker` — ops: (not linked from any op note) `py -3.11 examples/poc_star_tracker.py`
 
-### 3-D point cloud / volume / surface (134 examples)
+### 3-D point cloud / volume / surface (135 examples)
 
 **registration**
 - `cad_to_scan` — ops: (not linked from any op note) `py -3.11 examples_3d/cad_to_scan.py`
@@ -677,6 +677,7 @@ _The titles and descriptions of the worked examples are written in Japanese only
 - `hull_bounds` — ops: `aabb`, `convex_hull`, `mesh_volume`, `min_enclosing_sphere`, `obb` `py -3.11 examples_3d/hull_bounds.py`
 - `convex_hull_gap_clearance` — ops: `convex_hull_gap`, `distance_segment_segment`, `hausdorff_distance`, `radius_outlier_removal` `py -3.11 examples_3d/convex_hull_gap_clearance.py`
 - `label_flatten_inspect` — ops: `cylinder_flatten`, `cylinder_from_edges`, `cylinder_stitch` `py -3.11 examples_3d/label_flatten_inspect.py`
+- `cup_label_and_depth_holes` — ops: `cone_flatten`, `depth_complete`, `surface_from_edges` `py -3.11 examples_3d/cup_label_and_depth_holes.py`
 - `unfold_inspect` — ops: `mesh_cut_open`, `mesh_unfold`, `mesh_unfold_length`, `mesh_unfold_raster`, `mesh_unfold_to_3d`, `mesh_unfold_to_flat` `py -3.11 examples_3d/unfold_inspect.py`
 - `cad_stress_photo` — ops: `cad_compare_photo`, `cad_read_step`, `cad_solve_stress` `py -3.11 examples_3d/cad_stress_photo.py`
 - `gear_metrology` — ops: `box_sdf`, `grid_coords`, `sdf_intersect`, `sdf_union`, `sphere_sdf` `py -3.11 examples_3d/gear_metrology.py`
@@ -2049,14 +2050,14 @@ Ops for point clouds, volumes, meshes and depth (`ops3d.OPS3D`). Call them as fu
 - `resample_uniform` `points → points` GPU: none — Resample to n points evenly spaced along the arc length (linear interpolation). → (n,3). · examples: `bspline_freeform`
 
 #### 3d / curvilinear (8)
-- `cone_flatten` `image2d → table` GPU: none — Open the label on a cone (cup, funnel) in a photo into its true flat shape, a sector of a ring, with no stretch. · examples: none
+- `cone_flatten` `image2d → table` GPU: none — Open the label on a cone (cup, funnel) in a photo into its true flat shape, a sector of a ring, with no stretch. · examples: `cup_label_and_depth_holes`
 - `cylinder_flatten` `image2d → table` GPU: none — Open the label on a cylinder in a photo into a flat picture with the same size in mm for every pixel. · examples: `label_flatten_inspect`
 - `cylinder_from_edges` `no input → table` GPU: none — Find where a cylinder (can, bottle, tube) in a photo lies, the position and direction of its axis, from its two outline edges. · examples: `label_flatten_inspect`
 - `cylinder_stitch` `table → table` GPU: none — Join the flat pictures of a cylinder photographed on a turntable into one full turn, and measure in pixels how far they lie apart where they overlap. · examples: `label_flatten_inspect`
 - `cylinder_unwrap` `voxel → voxel` GPU: yes (allow-list) — Unwrap the cylindrical surface of a voxel volume into (height × θ × r) — for inspecting the inner and outer walls of cylindrical parts and pipes. The axis is z (the D axis). · examples: `curvilinear_proj`
 - `fit_zernike` `image2d → table` GPU: none — A disc image → Zernike coefficients (the **polar-coordinate surface fit** of optics and wavefront metrology). Returns {(n,m): coef}. · examples: `curvilinear_proj`
 - `polar_unwrap` `image2d → image2d` GPU: none — Unwrap an image's annulus or disc into a (θ × r) rectangle (industrial: inspecting labels, rings and bodies of revolution). · examples: `curvilinear_proj`
-- `surface_from_edges` `no input → table` GPU: none — Tell a cylinder from a cone (cup) by the two outline edges and the round rim in a photo, and find the axis and the half angle. · examples: none
+- `surface_from_edges` `no input → table` GPU: none — Tell a cylinder from a cone (cup) by the two outline edges and the round rim in a photo, and find the axis and the half angle. · examples: `cup_label_and_depth_holes`
 
 #### 3d / deform (4)
 - `register_cpd_rigid` `points × points → pose` GPU: none — EM-estimate rotation and translation with the rigid version of Coherent Point Drift (CPD). · examples: `motion_scene`
@@ -2066,7 +2067,7 @@ Ops for point clouds, volumes, meshes and depth (`ops3d.OPS3D`). Call them as fu
 
 #### 3d / depth_denoise (4)
 - `bilateral_filter_depth` `depth → depth` GPU: yes (allow-list) — A bilateral filter for depth images (edge-preserving denoising). → float64 (H,W). · examples: `depth_denoise`
-- `depth_complete` `depth → table` GPU: none — Fill holes in a depth image (mm) with an uncertainty per pixel; judge sizes and grasps on flag == 0 (measured) only. · examples: none
+- `depth_complete` `depth → table` GPU: none — Fill holes in a depth image (mm) with an uncertainty per pixel; judge sizes and grasps on flag == 0 (measured) only. · examples: `cup_label_and_depth_holes`
 - `fill_holes` `depth → depth` GPU: none — Interpolate invalid pixels (holes) from their valid neighbours by harmonic (Laplace) relaxation. → float64 (H,W). · examples: `depth_denoise`
 - `joint_bilateral` `depth × image2d → depth` GPU: yes (allow-list) — Joint / cross bilateral: the depth is what gets smoothed, while the range weights come from the differences in the guide. → float64 (H,W). · examples: `sensor_seg`
 
@@ -3659,7 +3660,7 @@ The layer above the lens and below the pixel. Geometric optics (thin-lens imagin
 
 #### spc / good_shape (5)
 - `good_shape_calibrate` `table × any → table` GPU: none — Measure the false-alarm rate on good parts the model was not made from, and let them count for the limits.
-- `good_shape_drift` `table × any → table` GPU: none — Has the process changed? Whether a batch of recent parts varies more than the good parts did, though each may pass.
+- `good_shape_drift` `table × any → table` GPU: none — Has the process changed? Whether a batch of recent parts varies more than the good parts did, though each may pass. · examples: `poc_thermal_drift_metrology`
 - `good_shape_inspect` `table × pairs → table` GPU: none — Inspect a shape against how good parts vary: ok, unsure or defect, where, by how much, and how sure the rate is. · examples: `good_shape_from_pictures`
 - `good_shape_model` `any → table` GPU: none — Learn how good parts vary in shape from 10 or more of them (outlines or point sets, the points in correspondence). · examples: `good_shape_from_pictures`
 - `good_shape_outline` `any → pairs` GPU: none — Bring a closed contour to points that correspond to those of a reference: same number, first point, direction. · examples: `good_shape_from_pictures`
