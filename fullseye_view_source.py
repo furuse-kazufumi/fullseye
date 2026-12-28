@@ -8,6 +8,7 @@ window can name the real value under the mouse; how the numbers become grey leve
 """
 from __future__ import annotations
 
+import json
 import math
 import os
 
@@ -373,10 +374,16 @@ def _received(one, body, announced, kinds):
         at += size
     if at != announced:
         raise ValueError("%s: %d bytes were announced, and the arrays have %d" % (wrong, announced, at))
+    meta = dict(one.get("meta") or {})
+    if one["kind"] == "picture" and meta.pop("insets_follow", None) and len(arrays) == 2:         # small windows with pictures are too long for the header
+        try:
+            meta["insets"] = json.loads(arrays.pop().tobytes())
+        except (ValueError, RecursionError):
+            raise ValueError("the small windows of the picture cannot be read") from None
     if one["kind"] == "picture" and (len(arrays) != 1 or not _picture_shape(arrays[0].shape)):
         raise ValueError("a picture is one array with height and width, and 3 or 4 colours at most, not %s"
                          % (" and ".join("x".join(map(str, a.shape)) for a in arrays[:3]) or "nothing"))
-    return {"kind": one["kind"], "label": str(one.get("label") or "")[:200], "meta": one.get("meta") or {}, "arrays": arrays}
+    return {"kind": one["kind"], "label": str(one.get("label") or "")[:200], "meta": meta, "arrays": arrays}
 
 
 def _wire(array):

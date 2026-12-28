@@ -262,6 +262,8 @@ _INTERNAL = {
     #   `import formula` の write_formula_docx など、fullseye.show(kind="formula")。下はその内側(読む・組む・値を入れる・書く・窓)。
     "formula_fill": 7, "formula_report": 5, "formula_results": 1, "formula_set": 13, "formula_tree": 17, "formula_units": 4,
     "fullseye_view_formula_model": 11, "fullseye_view_formula_pane": 1,
+    # ★2026-12-28(feat/charts): 測った値のグラフの内側(描く・窓・Office・画面の字)。利用者の入口は fullseye.plot と show(kind="plot")。
+    "fullseye_plot_draw": 4, "fullseye_plot_groups": 10, "fullseye_plot_office": 1, "fullseye_plot_pane": 2, "fullseye_plot_words": 1,
 }
 
 #: **出すべきなのに出ていない**。ここは減らしていく側の台帳です。
@@ -658,7 +660,8 @@ def test_pending_exposure_shrinks_when_fixed():
 #   formula_tree は 12 → 17(関数の引数の範囲・並んだ数の決まり。値・MathML・Office が同じ 1 つを使う内側の部品)。
 # 2026-12-28 1.3.9 の枝を合わせた木で数え直した値: 2334(+4)。arrayform.distant_origin と、labelflatten の rim_circle_pose・
 #   cylinder_flatten_uncalibrated・cylinder_label_render(import labelflatten で呼ぶ補助。op は台帳に載せて数から外した)。
-_HIDDEN_FUNCTIONS_TODAY = 2334
+# 2026-12-28 feat/charts: 2334 → 2357(+23)。上の _INTERNAL の 5 モジュールの 18 と、fullseye_plot の入口以外の 5(Plot・pack・from_item・reasons_of・run_rules)。
+_HIDDEN_FUNCTIONS_TODAY = 2357
 
 
 def _hidden_total():

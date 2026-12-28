@@ -5,6 +5,86 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.3.11
+
+### Fixed
+
+- `spc_ewma`: for a tiny `lam` the limits were 0 (cancellation), and a value exactly on a limit could be an alarm (last bit). `ucl` and `lcl`
+  may differ from before in the last bits.
+- A CSV file from `fullseye.table_write_csv` with two columns was read with its line `# units:` as the names; a row whose first cell begins
+  with `#` (a lot such as `#B17`) was lost.
+- `spc_ewma` and `spc_capability` with values such as 1e9 ± 0.00001: means, spreads and distances to limits are computed relative to a nearby
+  number, so an index is no longer 0 and an alarm no longer missing. Results for other data are the same.
+- Tables from a CSV file (`fullseye.show`, `fullseye.plot`): an empty line between the rows no longer cuts off the rows above it. Names that are
+  numbers (`Part,2025,2026`), a first line `sep=;`, `1.234,00`, a decimal comma in a tab-separated file, `00.200`, a quoted cell that begins with
+  `#`, a separator inside a quoted head and heads longer than 200 letters are read as they stand. `#N/A`, `OVER` and the like are gaps in a
+  chart. A last line such as `計,5000,` (the number of the rows) or `Export complete,,` is no row. Western Windows files (cp1252) keep their letters.
+- `encoding=`, `delimiter=`, `decimal=`, `header=` and `skip_footer=` for tables, graphs and charts of files, in Python, on the command line
+  (`--set header=3`) and in MCP. How a file was read stands below the table and in `facts["read"]` of a chart, with every line that became no row.
+  A guess that could be wrong (two encodings fit, lines left out, `1,234`) is a note in the chart.
+- The `'` that `fullseye.plot(...).csv()` writes before a text such as `=1+1` is taken off when such a file is read, and only then.
+- The texts on an axis far from 0 (such as 1e9 to 1e9 + 0.001) were all the same.
+
+### Added: charts of measured values (`fullseye.plot`)
+
+- `fullseye.plot(values, kind)` with the kinds `individuals`, `xbar_r`, `ewma`, `cusum` and `capability` (histogram with specification limits,
+  Cp, Cpk, Pp, Ppk with a 95 % range). It returns the numbers (`table`, `facts`, `outside` with the reasons, `notes`) and writes `.png`, `.svg`,
+  `.csv` and `.json`. The limits come from `spc`. Checked against the worked examples of the NIST handbook (6.3.2.2, 6.3.2.3, 6.3.2.4).
+- A row with the name of a sum (Total, Subtotal, 合計, 計, …) counts as a value like every other row; the first note of the chart says so.
+- `rules="western_electric"` or `"nelson"` marks patterns inside the limits; `baseline=25` takes the limits from the first 25 points only.
+- `kind="box"` (quartiles, whiskers, far values by row), `"errorbar"` (means; the drawing says whether the bars are a confidence interval, a
+  standard deviation or a standard error) and `"pareto"` compare groups: `{"A": [...], "B": [...]}`, rows, or one row with `by=`.
+- `exclude=[17, 43]` or `exclude="marked"` leaves points out of the limits; they stay in the chart. Without it a note says when marked points
+  are part of the limits. With `rules=` a note names the rules and how often they give a false alarm.
+- The values may be the name of a `.csv` or `.tsv` file: `fullseye.plot("bores.csv", "individuals", value="diameter")`.
+- An independent review of these charts led to 28 repairs, among them: names are never cut or read as numbers when values are grouped, a value
+  that is alone in its subgroup counts for the mean of Cpk, a gap does not end the moving range, "2 of 3" and "4 of 5" need whole windows,
+  and a click finds means and regions that are one pixel wide.
+- A second review: a chart of a file says in a note which lines were not read as rows; names are compared exactly as written, also their spaces;
+  an empty subgroup does not change Cpk; the unit from the file (`# units:`, a line of units) stands at the axis; a bar of the histogram never holds good and bad values together, however far the other limit is away.
+- `image="window:NAME"` links a chart with an open window: with `regions=` a picture, without them a table of regions. What is selected in
+  one is shown in the other.
+- A value that is outside by less than the drawing can show is named with enough digits; a value exactly at a specification limit is inside.
+- `.xlsx`, `.docx`, `.pptx`: real Office charts, whose numbers can be changed there. The limits are numbers and do not follow such a change.
+  The files fit the published schema (ISO/IEC 29500); they have not been opened in Office yet.
+- A window for them: `fullseye.show(fullseye.plot(...))` or `fullseye.show(values, kind="xbar_r")`. A click on a point or a frame around several
+  gives the rows of the data. With `images=[...]` (one per row) or `image=` and `regions=` the pictures of those rows stand beside the chart,
+  and a click on a region selects its point. `fullseye.plot` was a name that only led to `show`; it now is this function.
+
+### Added: small windows over a picture (`insets`)
+
+- **Small windows over a picture**, each with a line to the place it is about: `show(img, insets=[{"target": [x, y, w, h], "title": "Scratch",
+  "blocks": [{"zoom": {}}, {"table": [["length", 0.42, "mm", "ng"]]}], "source": "object_table: length"}])`, or later
+  `windows("do", "main", what="inset add ...")` (`inset list`, `change`, `fold`, `remove`, `undo`, `arrange`). The line stays at the same pixels when the picture is
+  moved or enlarged; when they are out of view, an arrow at the edge shows the direction. Enlarged pixels are squares of whole screen pixels with the brightness and
+  colours of the window, and the magnification is written below them; a place that is too large is reduced by averaging, and that is written, too. Drag, resize,
+  fold, remove, Ctrl+Z; F6 and the arrow keys do it without the mouse. What finds no room is in a list with its numbers.
+- **"Open in a window of its own"** (button, double click, Enter, menu, `inset window N`): the same small window, large, in an ordinary window. Texts, targets, brightness and colours
+  are common to both, zoom and position are not. The small one stays; the large one stays, too, when the picture is closed, and says so in its title.
+  It begins with its place as large as it fits in whole screen pixels. A place in another picture is shown there from that picture and with its name.
+- **Charts of measured values** in a small window: `{"scene": fullseye.plot(...)}`, all eight kinds, or `{"scene": {"plot": diameters, "kind": "individuals",
+  "regions": labels, "select": "marked"}}`. The chart is drawn new for the width of its window, so its letters keep their size. With `regions=` (a label image of the
+  size of the picture) a click on a point frames its region in the picture and draws a line to it, and a click on the region selects the point;
+  `inset select N 17` does the same in words. Lines are drawn for at most 12 points.
+  With several charts the number of the small window stands before that of the point (`1 17`, `2 17`), and no number covers another. `regions=` of another size
+  than the picture is refused. The number of a limit has so many digits that a marked value never seems to be inside, and is the same in every size and file.
+- **The same picture shown again with the same insets** keeps what is selected and which small window is open large; insets with new content replace the old
+  ones, also in the large window. Saved insets are taken for a picture from a file and for the same picture as a handle; `"anyway"` is `true` or `false`.
+- **The same everywhere**: the small window, the large one, SVG, HTML, Word and PowerPoint show the same pixels and words. Transparent pixels have the squares of the
+  picture window behind them, control characters (which would make a Word or PowerPoint file unreadable) become blanks, and a note that is too long for a slide goes on
+  with the next one.
+- Small windows are placed where they hide as little as possible of the edges and patterns of the picture, not only of the targets; the number of a small window goes to
+  a corner without a line; a vertical axis without room for its name says `MR [mm]` instead of `movi…`.
+- **"Fill this window"** (button, Ctrl+Enter, menu, `inset full N`): the small window takes the whole window of its picture, below two tabs, the picture and the small
+  window. Esc, the first tab or `inset back` lead back to the picture as it was; the small window stays where it is. Copies and files are without the tabs.
+- **What is in a small window** can also be the same place in another picture of the same size (`{"zoom": {"of": result, "name": "after"}}`), a picture
+  (`{"image": array}`), or a chart or drawing (`{"scene": chart(img, view="histogram")}`). Where black and white are not 0 and 255, their values are written below.
+- **Files**: `windows("save", "main", path="part.insets.json")` keeps the small windows with the size and the fingerprint (SHA-256) of the picture, not the
+  picture and not its path; `show(img, insets="part.insets.json")` or the menu brings them back. On a picture of another size they are refused, on one with other
+  pixels too, unless `insets={"file": ..., "anyway": True}`: then each one says so. The same save as `.svg` writes what is seen, `.html`, `.docx` and `.pptx`
+  a report: the picture, then every small window with its values as a table that can be changed. No Office program is needed.
+- **MCP**: `fullseye_show` takes `insets`, with handles for the pictures in them; files are read and written only in the folders that are open to the server.
+
 ## 1.3.10
 
 ### MCP: tables of whole numbers

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import html as _html
 import os
+import re
 import struct
 import tempfile
 import zipfile
@@ -108,8 +109,8 @@ def _write(path, parts, ending):
     return path
 
 
-def _types(overrides):
-    rows = "".join('<Override PartName="%s" ContentType="%s"/>' % o for o in overrides)
+def _types(overrides, more=""):
+    rows = more + "".join('<Override PartName="%s" ContentType="%s"/>' % o for o in overrides)
     return (_XML + '<Types xmlns="%s/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
             '<Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/>%s</Types>' % (_PKG, rows))
 
@@ -119,8 +120,13 @@ def _links(rows):
         _PKG, "".join('<Relationship Id="%s" Type="%s/%s" Target="%s"/>' % (i, _REL, kind, target) for i, kind, target in rows))
 
 
+#: what XML 1.0 cannot hold, also not as a number: control characters, halves of surrogate pairs, two unused codes
+_NO_XML = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ud800-\udfff\ufffe\uffff]")
+
+
 def _esc(text):
-    return _html.escape(str(text), quote=True)
+    """For XML and HTML. A character that would make the whole file unreadable becomes a blank."""
+    return _html.escape(_NO_XML.sub(" ", str(text)), quote=True)
 
 
 def _fit(shape, em, width, height=None):
@@ -133,6 +139,20 @@ def _fit(shape, em, width, height=None):
 # --------------------------------------------------------------------------- #
 # Word
 # --------------------------------------------------------------------------- #
+def _docx_parts(body, links=(), kinds=(), more=""):
+    """The parts of a Word file (A4) around the paragraphs of *body*. *links*, *kinds*, *more*: relations and types of what the body refers to."""
+    document = (_XML + '<w:document xmlns:w="%s" xmlns:m="%s" xmlns:r="%s" xmlns:a="%s" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" '
+                'xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:body>%s<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>'
+                '<w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>'
+                % (_W, formula_tree.OMML_NS, _R, _A, "".join(body)))
+    styles = (_XML + '<w:styles xmlns:w="%s"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Yu Gothic"/><w:sz w:val="22"/></w:rPr></w:rPrDefault>'
+              '</w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>' % _W)
+    return [("[Content_Types].xml", _types([("/word/document.xml", _TYPE + "wordprocessingml.document.main+xml"), ("/word/styles.xml", _TYPE + "wordprocessingml.styles+xml"),
+                                            *kinds], more)),
+            ("_rels/.rels", _links([("rId1", "officeDocument", "word/document.xml")])), ("word/document.xml", document), ("word/styles.xml", styles),
+            ("word/_rels/document.xml.rels", _links([("rIdS", "styles", "styles.xml"), *links]))]
+
+
 def write_docx(path, formulas, title="", pictures=False, font_path=None):
     """Write a Word file; every formula is an equation that Word can edit.
 
@@ -173,16 +193,8 @@ def write_docx(path, formulas, title="", pictures=False, font_path=None):
             body.append(paragraph("", 60))
         else:
             body.append(equation(item))
-    document = (_XML + '<w:document xmlns:w="%s" xmlns:m="%s" xmlns:r="%s" xmlns:a="%s" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" '
-                'xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><w:body>%s<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>'
-                '<w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>'
-                % (_W, formula_tree.OMML_NS, _R, _A, "".join(body)))
-    styles = (_XML + '<w:styles xmlns:w="%s"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="Yu Gothic"/><w:sz w:val="22"/></w:rPr></w:rPrDefault>'
-              '</w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>' % _W)
-    parts = [("[Content_Types].xml", _types([("/word/document.xml", _TYPE + "wordprocessingml.document.main+xml"), ("/word/styles.xml", _TYPE + "wordprocessingml.styles+xml")])),
-             ("_rels/.rels", _links([("rId1", "officeDocument", "word/document.xml")])), ("word/document.xml", document), ("word/styles.xml", styles),
-             ("word/_rels/document.xml.rels", _links([("rIdS", "styles", "styles.xml")] + [("rIdP%d" % i, "image", "media/formula%d.png" % i) for i, _ in enumerate(items, 1) if pictures]))]
-    return _write(path, parts + [("word/media/formula%d.png" % i, item.png) for i, item in enumerate(items, 1) if pictures], ".docx")
+    links = [("rIdP%d" % i, "image", "media/formula%d.png" % i) for i, _ in enumerate(items, 1) if pictures]
+    return _write(path, _docx_parts(body, links) + [("word/media/formula%d.png" % i, item.png) for i, item in enumerate(items, 1) if pictures], ".docx")
 
 
 # --------------------------------------------------------------------------- #
@@ -211,6 +223,40 @@ def _shape(number, name, x, y, w, h, body, fill="<a:noFill/>", size=2000, anchor
             '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>%s</p:spPr><p:txBody><a:bodyPr wrap="square" lIns="45720" tIns="0" rIns="45720" bIns="0" anchor="%s"/>'
             '<a:lstStyle><a:lvl1pPr algn="l"><a:defRPr sz="%d"%s/></a:lvl1pPr></a:lstStyle><a:p>%s</a:p></p:txBody></p:sp>'
             % (number, _esc(name), x, y, w, h, fill, anchor, size, ' b="1"' if bold else "", body))
+
+
+def _slide(number, shapes, links):
+    """The two parts of one slide."""
+    return [("ppt/slides/slide%d.xml" % number, _XML + '<p:sld %s><p:cSld><p:spTree>%s%s</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>'
+             % (_SPACES, _GROUP, "".join(shapes))),
+            ("ppt/slides/_rels/slide%d.xml.rels" % number, _links(links))]
+
+
+def _pptx_head(count, others=(), more=""):
+    """The parts of a PowerPoint file around *count* slides. *others*, *more*: the types of what the slides refer to."""
+    level = "".join('<a:lvl%dpPr><a:defRPr sz="1800"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/></a:defRPr></a:lvl%dpPr>' % (i, i)
+                    for i in range(1, 10))
+    master = (_XML + '<p:sldMaster %s><p:cSld><p:bg><p:bgPr><a:solidFill><a:schemeClr val="bg1"/></a:solidFill><a:effectLst/></p:bgPr></p:bg><p:spTree>%s</p:spTree></p:cSld>'
+              '<p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" '
+              'folHlink="folHlink"/><p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst><p:txStyles><p:titleStyle>%s</p:titleStyle><p:bodyStyle>%s</p:bodyStyle>'
+              '<p:otherStyle>%s</p:otherStyle></p:txStyles></p:sldMaster>' % (_SPACES, _GROUP, level, level, level))
+    layout = (_XML + '<p:sldLayout %s type="blank" preserve="1"><p:cSld name="Blank"><p:spTree>%s</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>'
+              % (_SPACES, _GROUP))
+    show = (_XML + '<p:presentation %s><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst>%s</p:sldIdLst><p:sldSz cx="%d" cy="%d"/>'
+            '<p:notesSz cx="6858000" cy="9144000"/><p:defaultTextStyle>%s</p:defaultTextStyle></p:presentation>'
+            % (_SPACES, "".join('<p:sldId id="%d" r:id="rId%d"/>' % (255 + s, s + 2) for s in range(1, count + 1)), _WIDE, _HIGH, level))
+    main = "presentationml."
+    kinds = [("/ppt/presentation.xml", _TYPE + main + "presentation.main+xml"), ("/ppt/slideMasters/slideMaster1.xml", _TYPE + main + "slideMaster+xml"),
+             ("/ppt/slideLayouts/slideLayout1.xml", _TYPE + main + "slideLayout+xml"), ("/ppt/theme/theme1.xml", _TYPE + "theme+xml")]
+    kinds += [("/ppt/slides/slide%d.xml" % s, _TYPE + main + "slide+xml") for s in range(1, count + 1)]
+    head = [("[Content_Types].xml", _types([*kinds, *others], more)), ("_rels/.rels", _links([("rId1", "officeDocument", "ppt/presentation.xml")])), ("ppt/presentation.xml", show),
+            ("ppt/_rels/presentation.xml.rels", _links([("rId1", "slideMaster", "slideMasters/slideMaster1.xml"), ("rId2", "theme", "theme/theme1.xml")]
+                                                       + [("rId%d" % (s + 2), "slide", "slides/slide%d.xml" % s) for s in range(1, count + 1)])),
+            ("ppt/slideMasters/slideMaster1.xml", master),
+            ("ppt/slideMasters/_rels/slideMaster1.xml.rels", _links([("rId1", "slideLayout", "../slideLayouts/slideLayout1.xml"), ("rId2", "theme", "../theme/theme1.xml")])),
+            ("ppt/slideLayouts/slideLayout1.xml", layout), ("ppt/slideLayouts/_rels/slideLayout1.xml.rels", _links([("rId1", "slideMaster", "../slideMasters/slideMaster1.xml")])),
+            ("ppt/theme/theme1.xml", _theme())]
+    return head
 
 
 def write_pptx(path, formulas, title="", pictures=False, per_slide=4, font_path=None):
@@ -259,32 +305,8 @@ def write_pptx(path, formulas, title="", pictures=False, per_slide=4, font_path=
                               '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>'
                               % (number, media, _esc(item.latex), blip, _WIDE // 2 + 100000, y + high + (room - ph) // 2, pw, ph))
             parts.append(("ppt/media/formula%d.png" % media, item.png))
-        parts.append(("ppt/slides/slide%d.xml" % s, _XML + '<p:sld %s><p:cSld><p:spTree>%s%s</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>'
-                      % (_SPACES, _GROUP, "".join(shapes))))
-        parts.append(("ppt/slides/_rels/slide%d.xml.rels" % s, _links(links)))
-    level = "".join('<a:lvl%dpPr><a:defRPr sz="1800"><a:solidFill><a:schemeClr val="tx1"/></a:solidFill><a:latin typeface="+mn-lt"/><a:ea typeface="+mn-ea"/></a:defRPr></a:lvl%dpPr>' % (i, i)
-                    for i in range(1, 10))
-    master = (_XML + '<p:sldMaster %s><p:cSld><p:bg><p:bgPr><a:solidFill><a:schemeClr val="bg1"/></a:solidFill><a:effectLst/></p:bgPr></p:bg><p:spTree>%s</p:spTree></p:cSld>'
-              '<p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" '
-              'folHlink="folHlink"/><p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst><p:txStyles><p:titleStyle>%s</p:titleStyle><p:bodyStyle>%s</p:bodyStyle>'
-              '<p:otherStyle>%s</p:otherStyle></p:txStyles></p:sldMaster>' % (_SPACES, _GROUP, level, level, level))
-    layout = (_XML + '<p:sldLayout %s type="blank" preserve="1"><p:cSld name="Blank"><p:spTree>%s</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sldLayout>'
-              % (_SPACES, _GROUP))
-    show = (_XML + '<p:presentation %s><p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst><p:sldIdLst>%s</p:sldIdLst><p:sldSz cx="%d" cy="%d"/>'
-            '<p:notesSz cx="6858000" cy="9144000"/><p:defaultTextStyle>%s</p:defaultTextStyle></p:presentation>'
-            % (_SPACES, "".join('<p:sldId id="%d" r:id="rId%d"/>' % (255 + s, s + 2) for s in range(1, len(slides) + 1)), _WIDE, _HIGH, level))
-    main = "presentationml."
-    kinds = [("/ppt/presentation.xml", _TYPE + main + "presentation.main+xml"), ("/ppt/slideMasters/slideMaster1.xml", _TYPE + main + "slideMaster+xml"),
-             ("/ppt/slideLayouts/slideLayout1.xml", _TYPE + main + "slideLayout+xml"), ("/ppt/theme/theme1.xml", _TYPE + "theme+xml")]
-    kinds += [("/ppt/slides/slide%d.xml" % s, _TYPE + main + "slide+xml") for s in range(1, len(slides) + 1)]
-    head = [("[Content_Types].xml", _types(kinds)), ("_rels/.rels", _links([("rId1", "officeDocument", "ppt/presentation.xml")])), ("ppt/presentation.xml", show),
-            ("ppt/_rels/presentation.xml.rels", _links([("rId1", "slideMaster", "slideMasters/slideMaster1.xml"), ("rId2", "theme", "theme/theme1.xml")]
-                                                       + [("rId%d" % (s + 2), "slide", "slides/slide%d.xml" % s) for s in range(1, len(slides) + 1)])),
-            ("ppt/slideMasters/slideMaster1.xml", master),
-            ("ppt/slideMasters/_rels/slideMaster1.xml.rels", _links([("rId1", "slideLayout", "../slideLayouts/slideLayout1.xml"), ("rId2", "theme", "../theme/theme1.xml")])),
-            ("ppt/slideLayouts/slideLayout1.xml", layout), ("ppt/slideLayouts/_rels/slideLayout1.xml.rels", _links([("rId1", "slideMaster", "../slideMasters/slideMaster1.xml")])),
-            ("ppt/theme/theme1.xml", _theme())]
-    return _write(path, head + parts, ".pptx")
+        parts += _slide(s, shapes, links)
+    return _write(path, _pptx_head(len(slides)) + parts, ".pptx")
 
 
 # --------------------------------------------------------------------------- #
