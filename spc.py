@@ -308,9 +308,27 @@ def _mean_range_factor(n):
     return float(np.sum(1.0 - f ** n - (1.0 - f) ** n) * (x[1] - x[0]))
 
 
-def _only_rounding(x) -> bool:
+_ROUNDING_SPAN = 16 * np.finfo(np.float64).eps
+
+
+def _only_rounding(x, span=None) -> bool:
     """Do the values differ by nothing but the rounding of the arithmetic (16 steps of a double)? Then there is no spread to speak of."""
-    return bool(np.ptp(x) <= 16 * np.finfo(np.float64).eps * np.abs(x).max())
+    return bool((np.ptp(x) if span is None else span) <= _ROUNDING_SPAN * np.abs(x).max())
+
+
+def _spread_data(x, span):
+    """桁落ちする平均を避ける。 / Remove a datum large enough to corrupt the mean used for spread."""
+    datum = x[0]
+    return x - datum if 1e-5 * abs(datum) > span else x
+
+
+def _group_residual_ss(g):
+    """群内の平方和。 / Within-group sum of squares."""
+    span = np.ptp(g)
+    if _only_rounding(g, span):
+        return 0.0
+    g = _spread_data(g, span)
+    return float(np.sum((g - g.mean()) ** 2))
 
 
 def _within_sigma(x, subgroup, within, op):
@@ -334,13 +352,13 @@ def _within_sigma(x, subgroup, within, op):
             raise ValueError("%s: a subgroup label is not finite" % op)
         names, which = np.unique(label.astype(str) if label.dtype.kind == "O" else label, return_inverse=True)
         groups = [x[which.ravel() == k] for k in range(len(names))]
-    sizes = [g.size for g in groups]
-    groups = [np.zeros(g.size) if _only_rounding(g) else g for g in groups]      # only the spread inside is used from here on
     if within == "pooled":
         dof = x.size - len(groups)
         if dof < 1:
             raise ValueError("%s: every subgroup has one measurement, so there is no spread inside a subgroup" % op)
-        return float(np.sqrt(sum(float(np.sum((g - g.mean()) ** 2)) for g in groups) / dof)), "pooled"
+        return float(np.sqrt(sum(_group_residual_ss(g) for g in groups) / dof)), "pooled"
+    sizes = [g.size for g in groups]
+    groups = [np.zeros(g.size) if _only_rounding(g) else g for g in groups]      # only the spread inside is used from here on
     if min(sizes) < 2:
         raise ValueError("%s: a subgroup with one measurement has no range; use within='pooled', or subgroup=1 for the moving range" % op)
     if max(sizes) > 25:
@@ -388,6 +406,8 @@ def spc_capability(signal, lsl, usl, sigma=None, subgroup=None, within="rbar"):
     process is centred (``mu`` at the spec midpoint) — pinned in the tests.
     ``pp`` and ``ppk`` are None when all measurements are equal and *sigma* is given.
     Measurements that differ only by the rounding of the arithmetic (16 steps of a double) count as equal.
+    Near a specification limit, average the signed distances before rounding the reported mean.
+    規格限界の近くでは、平均の丸め前に符号付きの距離を平均する。
 
     **Raises** ``ValueError``: a non-1-D / empty *signal*, fewer than two points
     (no spread to estimate), ``lsl >= usl``, no limit at all, non-finite limits, a non-positive
@@ -408,7 +428,9 @@ def spc_capability(signal, lsl, usl, sigma=None, subgroup=None, within="rbar"):
     if both and not (lsl < usl):
         raise ValueError("%s: need lsl < usl, got lsl=%r usl=%r" % (op, lsl, usl))
     mu = float(x.mean())
-    overall, inside = 0.0 if _only_rounding(x) else float(x.std(ddof=1)), None
+    span = np.ptp(x)
+    overall = 0.0 if _only_rounding(x, span) else float(_spread_data(x, span).std(ddof=1))
+    inside = None
     if sigma is not None and subgroup is not None:
         raise ValueError("%s: pass sigma or subgroup, not both" % op)
     if subgroup is not None:
@@ -429,6 +451,11 @@ def spc_capability(signal, lsl, usl, sigma=None, subgroup=None, within="rbar"):
                          "capability to report (Cp/Cpk would divide by zero)"
                          % (op, sd))
     room = min(([] if usl is None else [usl - mu]) + ([] if lsl is None else [mu - lsl]))
+    # 限界と平均が近いときは符号付きの差を先に取る。
+    # Near a limit, take signed differences before rounding the sample mean.
+    if abs(room) <= 1e-5 * max(abs(mu), span):
+        room = min(float((usl - x).mean()) if usl is not None else np.inf,
+                   float((x - lsl).mean()) if lsl is not None else np.inf)
     return {"mean": mu, "std": sd, "cp": (usl - lsl) / (6.0 * sd) if both else None, "cpk": room / (3.0 * sd),
             "lsl": None if lsl is None else float(lsl), "usl": None if usl is None else float(usl),
             "midpoint": 0.5 * (float(lsl) + float(usl)) if both else None,
