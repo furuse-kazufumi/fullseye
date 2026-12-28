@@ -302,7 +302,7 @@ def r2_inner_rectangle1(v, a, b):
     """
     m = _as_mask(v)
     out = np.zeros(m.shape, np.float64)
-    rect = _max_all_ones_rect(m)
+    rect = _max_all_ones_rect(m, component_boxes=True)
     if rect is None:
         return out
     top, left, bottom, right = rect
@@ -318,7 +318,7 @@ def r2_inner_rectangle1(v, a, b):
     if r2 < l2:
         l2 = r2 = (left + right) // 2
     out[t2:b2 + 1, l2:r2 + 1] = 1.0
-    return _clip01(out)
+    return out
 
 
 def r2_smallest_rectangle1(v, a, b):

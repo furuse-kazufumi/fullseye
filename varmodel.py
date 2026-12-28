@@ -739,7 +739,11 @@ def varmodel_score(image, model, mask=None, align="check"):
         use = use.copy()
         _trim_unseen(use, (rr0, cc0))
     z = np.zeros_like(img)
-    z[use] = (work[use] - center[use]) / spread[use]
+    if use.shape == spread.shape == img.shape:
+        np.subtract(work, center, where=use, out=z)
+        np.divide(z, spread, where=use, out=z)
+    else:
+        z[use] = (work[use] - center[use]) / spread[use]
     if ir or ic:                                          # 模型の座標 → 画像の座標(整数の並進)
         z, use = _translate_maps(z, use, ir, ic)
     if mask is not None:
@@ -749,17 +753,19 @@ def varmodel_score(image, model, mask=None, align="check"):
         asked = mm.astype(bool)
         use = use & asked
         z = np.where(use, z, 0.0)
+        n_asked = int(np.count_nonzero(asked))
     else:
-        asked = np.ones(img.shape, dtype=bool)
-    n_unseen = int(np.count_nonzero(asked & ~use))
-    if not use.any():
+        n_asked = img.size
+    nv = int(np.count_nonzero(use))
+    n_unseen = n_asked - nv
+    if not nv:
         raise ValueError("%s: none of the %d pixels asked for can be scored (offset (%.2f, %.2f) px; the mask is empty, or it "
                          "lies outside the model's valid pixels or outside the overlap of image and model)"
-                         % (op, int(asked.sum()), rr0, cc0))
+                         % (op, n_asked, rr0, cc0))
     if mask is not None and n_unseen:
         warnings.warn("varmodel_score: %d of the %d pixels of the mask were not inspected (outside the model's valid pixels, "
                       "or outside the overlap of image and model); n_exceed says nothing about them"
-                      % (n_unseen, int(asked.sum())), RuntimeWarning, stacklevel=2)
+                      % (n_unseen, n_asked), RuntimeWarning, stacklevel=2)
     exceed = use & (np.abs(z) > k)
     from scipy import ndimage as ndi                       # noqa: PLC0415
     lab, nreg = ndi.label(exceed, structure=np.ones((3, 3), dtype=int))
@@ -782,7 +788,6 @@ def varmodel_score(image, model, mask=None, align="check"):
                 "peak_pos": (int(rr[j] + sl[0].start), int(cc[j] + sl[1].start)),
             })
         regions.sort(key=lambda r: (-round(abs(r["peak_z"]), 9), r["label"]))
-    nv = int(use.sum())
     ne = int(exceed.sum())
     far = float(model["far"])
     pval = float(_stats().binom.sf(ne - 1, nv, far)) if nv else 1.0
@@ -808,12 +813,19 @@ _COUNT_WARN = 3.0
 
 def _z_trend(z, inband):
     """Largest |value| at the four corners of the plane fitted to ``z`` on the in-band pixels (0 with fewer than 3)."""
-    r, c = np.nonzero(inband)
-    if r.size < 3:
+    indices = np.flatnonzero(inband)
+    if indices.size < 3:
         return 0.0
     h, w = z.shape
-    A = np.column_stack([np.ones(r.size), r / max(h - 1, 1) - 0.5, c / max(w - 1, 1) - 0.5])
-    co = np.linalg.lstsq(A, z[r, c], rcond=None)[0]
+    # 同じ画素順、同じ計画行列。 / Keep the pixel order and the least-squares design matrix.
+    A = np.empty((indices.size, 3))
+    A[:, 0] = 1.0
+    np.floor_divide(indices, w, out=A[:, 1])
+    np.remainder(indices, w, out=A[:, 2])
+    A[:, 1] /= max(h - 1, 1)
+    A[:, 2] /= max(w - 1, 1)
+    A[:, 1:] -= 0.5
+    co = np.linalg.lstsq(A, z[inband], rcond=None)[0]
     return float(max(abs(co[0] + co[1] * u + co[2] * v) for u in (-0.5, 0.5) for v in (-0.5, 0.5)))
 
 

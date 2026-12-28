@@ -4007,6 +4007,16 @@ class _NaryInput(NamedTuple):
     out_sort: str
 
 
+def _cpu_core(op, v, a, b, source):
+    if (op.name == "median" and type(source) is np.ndarray and source.dtype == np.uint8
+            and source.ndim == 2 and source.size):
+        # 入力契約と警告の後で元のバイト値を使う。 / Use the original bytes after input checks and warnings.
+        out = _ops._median(v, a, b, byte_source=source)
+        _bs._note_nonfinite(out, v, op.out_sort, op.name)
+        return _bs.sanitize(out, v, op.out_sort)
+    return _ops.RT[op.name](v, a, b)
+
+
 def _apply_impl(image, name, a, b, coerce, device, policy, fast=None, allow_nonfinite=False, shadow=False):
     a, b = _check_call_args(image, name, a, b, policy)
     nop = _nary_by_name().get(name) if find_op(name) is None else None
@@ -4132,7 +4142,7 @@ def _apply_impl(image, name, a, b, coerce, device, policy, fast=None, allow_nonf
             res = _try_fast(op, v, a, b)
             if res is not _NOACCEL:
                 return res
-        return _ops.RT[op.name](v, a, b)
+        return _cpu_core(op, v, a, b, image)
 
     out = _run_guarded(op.name, _call, policy, op.out_sort, v)
     if op.out_sort == "feature":
@@ -4339,6 +4349,7 @@ def _pipeline_steps(image, norm, ops_, coerce, policy, use_fast, entry=True, cou
                 yield v
                 continue
             v = v.to_dense()
+        source = v if first else None
         if first:
             v = _pipeline_entry(v, op, coerce, policy)
             first = False
@@ -4348,7 +4359,7 @@ def _pipeline_steps(image, norm, ops_, coerce, policy, use_fast, entry=True, cou
                 res = _try_fast(_op, _v, _a, _b)
                 if res is not _NOACCEL:
                     return res
-            return _ops.RT[_op.name](_v, _a, _b)
+            return _cpu_core(_op, _v, _a, _b, source)
 
         v = _run_guarded(op.name, _stage, policy, op.out_sort, v)
         yield v

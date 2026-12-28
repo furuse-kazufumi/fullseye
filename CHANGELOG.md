@@ -7,6 +7,17 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## Unreleased
 
+### CPU performance
+
+- `median` keeps `uint8` samples through rank selection in CPU calls that accept integer input. Single-thread CPU time fell from 125 to 9 ms at 640×480 and from 2,172 to 188 ms at 2448×2048 for the default window and border.
+- `find_shape_model` batches coarse pyramid scores in raster order. Single-thread CPU time fell from 281 to 47 ms at 640×480 and from 4,219 to 750 ms at 2448×2048 on seeded scenes with a planted template.
+- `bilateral` reuses row-band buffers for its full square window. Single-thread CPU time fell from 172 to 31 ms at 640×480 and from 2,891 to 531 ms at 2448×2048 on normalized float64 images.
+- `r2_inner_rectangle1` searches component boxes for the largest inscribed axis-aligned rectangle. Single-thread CPU time fell from 39 to 16 ms at 640×480 and from 641 to 141 ms at 2448×2048 on sparse rectangle masks.
+- With OpenCV available, rectangular `gopen`, `gclose`, `gerode`, and `gdilate` use the float64 morphology kernels with reflected borders. At 2448×2048, single-thread CPU times fell from 188 to 55 ms, 203 to 55 ms, 109 to 39 ms, and 125 to 47 ms respectively on float64 images.
+- `find_ncc_model` uses the first maximum for a single result. Single-thread CPU time fell from 63 to 35 ms at 640×480 and from 1,172 to 688 ms at 2448×2048 on seeded float64 scenes with a planted template.
+- `lines_gauss` gathers ridge-band contours within their component boxes. Single-thread CPU time fell from 406 to 297 ms at 640×480 and from 6,734 to 4,391 ms at 2448×2048 on seeded scratch scenes.
+- Variation-model diagnostics reuse temporary buffers and keep the existing warning and scale checks. At 2448×2048, single-thread CPU time fell from 234 to 203 ms for `compare_variation_model`, 203 to 188 ms for `compare_ext_variation_model`, 297 to 219 ms for `create_variation_model`, and 766 to 641 ms for `varmodel_score` on seeded float64 data.
+
 ### Added: charts of a table of numbers (`fullseye.plot`)
 
 - Charts of a table of numbers (rows x columns, a dict of columns, a DataFrame, a `.csv` file): `"bar"` (`stacked=True`, `stacked="percent"`,

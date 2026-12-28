@@ -1668,6 +1668,18 @@ def _centre_lines(x, a):
     return out
 
 
+def _ridge_band_contours(labels, count):
+    """ラベル順、成分内は行優先で返す。 / Return label order, with raster order inside each component."""
+    if not count:
+        return []
+    contours = []
+    for label, (rows, cols) in enumerate(ndimage.find_objects(labels, count), 1):
+        rr, cc = np.nonzero(labels[rows, cols] == label)
+        if rr.size >= 3:
+            contours.append(np.stack((rr + rows.start, cc + cols.start), axis=1).astype(np.float64))
+    return contours
+
+
 def _sh_xld(p):
     kind = p["kind"]
 
@@ -1722,8 +1734,7 @@ def _sh_xld(p):
             r = _norm(skfilters.frangi(x, sigmas=range(1, 4)))
             band = r > (0.1 + 0.4 * a)
             lab, n = ndimage.label(band, structure=np.ones((3, 3)))
-            cs = [np.stack(np.where(lab == i), 1).astype(np.float64) for i in range(1, n + 1)]
-            return {"shape": x.shape, "cs": [c for c in cs if len(c) >= 3]}
+            return {"shape": x.shape, "cs": _ridge_band_contours(lab, n)}
         if kind == "threshold_sub_pix":                  # subpixel level crossings as contours
             _require_dep(_HAS_SK, "skimage", "skimage.measure.find_contours (marching squares)")
             x = np.asarray(v, np.float64)
