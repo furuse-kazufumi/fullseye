@@ -243,7 +243,7 @@ NAMED = {
     "graph counts": (".csv", lambda n: {"graph": {"counts": n}}),
     "text": (".md", lambda n: {"text": n}),
 }
-OPTIONS = ("image", "colors", "compare", "source_image", "glass")
+OPTIONS = ("image", "images", "colors", "compare", "source_image", "glass", "regions")
 NAMED.update({"option " + key: (".png", lambda n, key=key: {"path": "p.png", "options": {key: n}}) for key in OPTIONS})
 NAMED.update({"option %s in a list" % key: (".png", lambda n, key=key: {"path": "p.png", "options": {key: [n]}}) for key in OPTIONS})
 

@@ -11,6 +11,7 @@ import math
 import re
 from types import SimpleNamespace
 
+import fullseye_view_tips as tips
 import fullseye_view_conditions as conditions
 import fullseye_view_mt as mt
 import studio_theme
@@ -131,6 +132,7 @@ def parts(QtWidgets, QtGui, QtCore, colour):
             super().__init__(parent)
             self.model_of, self.key, self.span, self.limits = model_of, "", None, False
             self.grip, self.held, self.hot, self.active = None, None, "", LOW
+            tips.watch(self, lambda _point: [], hint=lambda _point: (self.rect(), "\n".join([word("hint drag")] + [word("hint remove")] * (self.span is not None))))
             self.setMinimumSize(90, high)
             self.setFixedHeight(high)
             self.setMouseTracking(True)
@@ -204,6 +206,15 @@ def parts(QtWidgets, QtGui, QtCore, colour):
         def leaveEvent(self, event):
             self.hot = ""
             self.update()
+
+        def mouseDoubleClickEvent(self, event):
+            """As in the heading of the table: the range goes."""
+            if event.button() == Mouse.LeftButton and self.span is not None:
+                self.span, self.grip = None, None
+                self.ranged.emit(None, None)
+                self.update()
+            else:
+                self.mousePressEvent(event)
 
         def give_back(self):
             """Esc while dragging: the condition from before."""

@@ -127,7 +127,10 @@ def tick_texts(values, compact=False, decimal="."):
         return ["0" if v == 0 else ("%g" % float("%.6g" % (v / factor))).replace(".", decimal) + unit for v in values]
     step = min((abs(b - a) for a, b in zip(values, values[1:])), default=top or 1.0)
     if top and (top >= 1e7 or top < 1e-4):
-        digits = max(0, min(8, math.floor(math.log10(top)) - math.floor(math.log10(step) + 1e-9))) if step else 3
+        need = math.floor(math.log10(top)) - math.floor(math.log10(step) + 1e-9) if step else 3
+        digits = max(0, min(8, need))
+        if len({"%.*e" % (digits, v) for v in values}) < len(set(values)):       # far from 0: as many digits as tell them apart
+            digits = min(16, need)
         return ["0" if v == 0 else ("%.*e" % (digits, v)).replace("e+0", "e").replace("e-0", "e-").replace("e+", "e").replace(".", decimal)
                 for v in values]
     digits = max(0, min(12, -math.floor(math.log10(step) + 1e-9))) if step else 3

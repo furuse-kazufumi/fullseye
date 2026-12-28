@@ -14,14 +14,18 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
+import signal
 import subprocess
 import sys
+import time
 from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
 import fullseye_view as view
+import fullseye_view_owner as owners
 import fullseye_view_place as places
 import fullseye_view_service as service
 import fullseye_view_source as source
@@ -30,10 +34,11 @@ from test_show_2026_12_25 import _FLAGS, Desk, mcp, picture, wait_until  # noqa:
 from test_show_review_2026_12_25 import _mouse, pane  # noqa: F401 - fixture
 
 _VIEWER = """if 1:
-    import json, os, sys, tempfile, time
+    import json, os, signal, sys, tempfile, time
     import fullseye_view_service as service
     from PySide6 import QtCore, QtGui, QtTest, QtWidgets
     service.STAY_SECONDS = 4                                     # a slow PC: it must not end before the first window comes
+    owner = json.loads(os.environ["FULLSEYE_TEST_OWNER"])
     note = os.path.join(tempfile.gettempdir(), "person.")
     run = QtWidgets.QApplication.exec
     def text(path):
@@ -66,6 +71,10 @@ _VIEWER = """if 1:
         timer = QtCore.QTimer(interval=20)
         timer.timeout.connect(look)
         timer.start()
+        watch = QtCore.QTimer(interval=1000)                     # a test run that was killed leaves nothing behind, also no pinned window
+        # not os._exit: on Windows that still runs the end of every library, and there Qt can wait for ever for a timer thread that is gone
+        watch.timeout.connect(lambda: service.owners.alive(owner) or os.kill(os.getpid(), getattr(signal, "SIGKILL", signal.SIGTERM)))
+        watch.start()
         return run()
     QtWidgets.QApplication.exec = main_loop
     sys.exit(service.main())"""
@@ -76,7 +85,8 @@ class Person(Desk):
 
     def __init__(self):
         super().__init__()
-        self.viewer = subprocess.Popen([sys.executable, "-c", _VIEWER, view.endpoint()], env=view._environment(),
+        self.viewer = subprocess.Popen([sys.executable, "-c", _VIEWER, view.endpoint()],
+                                       env={**view._environment(), "FULLSEYE_TEST_OWNER": json.dumps(owners.myself())},
                                        stderr=subprocess.DEVNULL, **_FLAGS)
         assert wait_until(self.runs, 60)
 
@@ -195,8 +205,8 @@ def test_the_buttons_stand_in_a_row_above_the_picture(person):
             "w.tools.findChildren(QtWidgets.QToolButton) if b.isVisible()], [[b.mapTo(w.bar, b.rect().topLeft()).x(), b.width(), b.isVisible()] "
             "for b in w.switches.findChildren(QtWidgets.QToolButton)[1:]]] for w in [windows[1]]][0]")
     bar, pane, tools, switches = person.does(rows)
-    assert bar == [0, 0, pane[2], 30] and pane[1] == 30 and len(tools) == 4
-    assert [bar[2] - x - width // 2 for x, width, _ in switches] == pytest.approx([119, 59], abs=1)      # the last one is the button of the row itself
+    assert bar == [0, 0, pane[2], 30] and pane[1] == 30 and len(tools) == 5
+    assert [bar[2] - x - width // 2 for x, width, _ in switches] == pytest.approx([147, 87], abs=1)      # then the button of the row itself and "?"
     assert person.does("[b.toolTip() for b in windows[1].switches.findChildren(QtWidgets.QToolButton)]") == [
         "Nothing is laid over this content", "Pin: it stays here until you close it", "Always in front"]
     assert person.does("windows[1].pane.findChildren(QtWidgets.QToolButton) == []") is True
@@ -207,9 +217,9 @@ def test_the_buttons_stand_in_a_row_above_the_picture(person):
         assert all(shown and x >= 0 and x + width <= bar[2] for x, width, shown in switches), size
         assert all(x + width < switches[0][0] for x, width in tools) and pane[3] >= 90, size
         counts.append(len(tools))
-    assert counts == sorted(counts, reverse=True) and counts[0] == 4 and counts[-1] < 2
+    assert counts == sorted(counts, reverse=True) and counts[0] == 5 and counts[-1] < 2
     person.does("windows[1].resize(500, 400)")
-    assert len(person.does(rows)[2]) == 4
+    assert len(person.does(rows)[2]) == 5
 
 
 def test_a_switch_says_whether_it_is_on(person):
@@ -440,9 +450,9 @@ def test_the_same_switches_stand_in_the_title_bar_or_in_the_row(person):
     state = ("(lambda w: [w.over.isVisible(), w.switches.isVisible(), [b.text() for b in w.over.findChildren(QtWidgets.QToolButton)[1:]], "
              "sum(b.isVisible() for b in w.tools.findChildren(QtWidgets.QToolButton))])(windows[1])")
     room = "[setattr(service.QtDesktop, 'title_room', lambda *a: %s), setattr(service.QtDesktop, 'lay', lambda *a: None, ), windows[1].use_title()] and None"
-    assert person.does(state) == [False, True, ["Pin", "Top"], 4]
+    assert person.does(state) == [False, True, ["Pin", "Top"], 5]
     person.does(room % "(300, 0, 120, 30)")
-    assert person.does(state) == [True, False, ["Pin", "Top"], 4]
+    assert person.does(state) == [True, False, ["Pin", "Top"], 5]
     person.does("QtTest.QTest.mouseClick(windows[1].over.findChildren(QtWidgets.QToolButton)[1], QtCore.Qt.MouseButton.LeftButton)")
     facts = view.windows()["windows"][0]
     assert facts["pinned"] is True and facts["clicked_last"] is True and person.does(state)[2] == ["Pin", "Top"]
@@ -635,3 +645,49 @@ def test_without_a_screen_no_window_is_promised(monkeypatch):
     course.add(picture(), "input")
     course.add(3.0, "blob_count")
     assert "gives a number, no picture" in str(course.done())
+
+
+# --------------------------------------------------------------------------- #
+# what is left behind (2026-12-28: viewers of killed test runs were found three days later)
+# --------------------------------------------------------------------------- #
+def test_a_pinned_window_without_a_screen_does_not_stay_for_ever(person):
+    """On a desktop it stays until the person closes it. Without a screen nobody can: it ends some time after its conversation."""
+    view.show(picture(), place=(0, 0, 420, 380))
+    person.does("click(1, 'pin')")
+    person.end(person.owners[-1])                                # the conversation is over
+    assert wait_until(lambda: person.does("windows[1].outlived") is True)
+    time.sleep(service.STAY_SECONDS + 2)
+    assert person.does("[windows[1].isVisible(), windows[1].outlived]") == [True, True]
+    person.does("setattr(windows[1], 'alone', time.monotonic() - service.IDLE_SECONDS + 60)")
+    time.sleep(2)
+    assert person.does("windows[1].isVisible()") is True
+    person.does("setattr(windows[1], 'alone', time.monotonic() - service.IDLE_SECONDS - 1)")
+    assert wait_until(lambda: view._connect(False) is None and person.viewer.poll() is not None)
+
+
+@pytest.mark.parametrize("pinned", [False, True])
+def test_a_killed_run_leaves_no_viewer(tmp_path, pinned):
+    """A test run that is killed cannot tidy up: its viewer ends by itself."""
+    pytest.importorskip("PySide6.QtWidgets")
+    ready = tmp_path / "ready"
+    code = """if 1:
+        import os, sys, time
+        sys.path.insert(0, %r)
+        import test_windows_134_2026_12_25 as tests
+        person = tests.Person()
+        tests.view.show(tests.picture(), "a")
+        if %r:
+            person.does("click(1, 'pin')")
+        viewer = person.does("service.owners.myself()")
+        with open(%r, "w") as file:
+            tests.json.dump([os.getpid(), viewer, person.folder], file)
+        os.replace(%r, %r)
+        time.sleep(300)""" % (os.path.dirname(os.path.abspath(__file__)), pinned, str(ready) + ".new", str(ready) + ".new", str(ready))
+    run = subprocess.Popen([sys.executable, "-c", code], **_FLAGS)
+    assert wait_until(ready.exists, 90) and run.poll() is None
+    pid, viewer, folder = json.loads(ready.read_text())
+    assert owners.alive(viewer)
+    os.kill(pid, signal.SIGTERM if os.name == "nt" else signal.SIGKILL)
+    run.wait(20)
+    assert wait_until(lambda: not owners.alive(viewer), 40)
+    shutil.rmtree(folder, ignore_errors=True)

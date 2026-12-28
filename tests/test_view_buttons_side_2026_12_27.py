@@ -103,9 +103,9 @@ def test_the_row_turns_with_the_window_and_with_the_picture(person):  # noqa: F8
         boxes = person.does("[[b.mapTo(windows[1].bar, QtCore.QPoint(0, 0)).y(), b.height(), b.mapTo(windows[1].bar, QtCore.QPoint(0, 0)).x(), b.width()] "
                             "for b in windows[1].bar.findChildren(QtWidgets.QToolButton) if b.isVisible()]")
         boxes.sort()
-        assert len(boxes) == 9 and boxes[0][0] <= 4              # the eye is there, too; the menu in the corner; nothing folded, nothing on top of another one
+        assert len(boxes) == 10 and boxes[0][0] <= 4              # the eye is there, too; the menu in the corner; nothing folded, nothing on top of another one
         assert all(a[0] + a[1] <= b[0] for a, b in zip(boxes, boxes[1:])) and boxes[-1][0] + boxes[-1][1] <= bar[3]
-        assert len(boxes) == 9
+        assert len(boxes) == 10
         assert all(x >= 0 and x + wide <= bar[2] for _, _, x, wide in boxes)
     fits = "[[b.text(), b.fontMetrics().horizontalAdvance(b.text()) <= b.width() - 4] for b in windows[1].switches.findChildren(QtWidgets.QToolButton)]"
     assert person.does(fits)[1:] == [["Pin", True], ["Top", True]]
@@ -208,7 +208,7 @@ def test_keyboard_touch_and_menus_keep_them_out(person):  # noqa: F811
     for _ in range(4):
         person.does(key % ("Key_Tab", "", 10))
         names.append(person.does("windows[1].focusWidget().accessibleName()"))
-    assert names == ["Menu", "Fit to window", "Actual size (1:1)", "Copy only the original picture", "Save only the original picture…"]
+    assert names == ["Menu", "Fit to window", "Actual size (1:1)", "Mark an area", "Copy only the original picture"]
     assert person.does(key % ("Key_Escape", "", 900)) == [False, False]
     person.does("[windows[1].open_menu(), %s] and None" % (WAIT % 1200))
     assert person.does("[windows[1].menu.isVisible(), windows[1].bar.isVisible()]") == [True, True]

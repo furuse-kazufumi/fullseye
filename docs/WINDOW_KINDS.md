@@ -13,12 +13,15 @@
 | video | film files, animated GIF, arrays (time, height, width, 3) | `video` | `fullseye show line.mp4 --set op=gaussian --set curve=mean` |
 | timing | `fullseye.Cycles`, `.timing.json` | `timing` | `fullseye show live.timing.json --set limit=20ms --set rule=every` |
 | chart | never by itself | `histogram` `profile` `joint` `scatter` | `fullseye show coins.png --kind histogram` |
+| plot | a chart made by `fullseye.plot` | `individuals` `xbar_r` `ewma` `cusum` `capability`; `box` `errorbar`; `pareto` | `fullseye.show(values, kind="individuals")` |
 | formula | never by itself | `formula` | `fullseye show "E = mc^2" --kind formula` |
 | features | never by itself | `features` | `fullseye show mask.png --kind features` |
 
 ## What is the same for all kinds
 
 - **Window**: name, place, tile, pin, always in front, list, title, zoom, copy, save, close. No kind does any of this itself.
+- **Files**: how a `.csv` file is read is found out and written below the table. To say it instead: `encoding`, `delimiter`, `decimal`, `header`
+  (the line with the names, from 1, or false), `skip_footer`; for table, graph and plot, `--set header=3` on the command line.
 - **Options**: `show(value, lut="turbo")`, `show(value, options={"lut": "turbo"})` and `--set lut=turbo` are the same. An option that the kind does not
   have is refused with a sentence that names the kind it belongs to.
 - **Commands**: what the mouse can do in a window can also be said: `fullseye windows do NAME WORDS`, `fullseye.windows("do", NAME, what="...")`,

@@ -9,6 +9,7 @@ from __future__ import annotations
 import os
 
 import studio_theme
+import fullseye_view_tips as tips
 
 from fullseye_time import number, text_limit, text_ms, wire
 from fullseye_time_words import LANGUAGES, tr as _tr
@@ -121,7 +122,7 @@ def row_class(QtWidgets, QtGui, QtCore):
             t = self.timing
             self.setVisible(bool(self.work or t and (len(t["steps"]) > 1 or "cycle" in t)))
             self.setAccessibleName(self.text())
-            self.setToolTip("" if self.work or not t or "cycle" not in t else self.text())
+            self.setToolTip("")
             self.update()
 
         def _tick(self):
@@ -205,8 +206,11 @@ def row_class(QtWidgets, QtGui, QtCore):
                 if index == self.step and not self.work:         # the step whose picture is in the window
                     p.fillRect(place.adjusted(0, place.height() + 1, -gap, 3), QtGui.QColor(studio_theme.colour("text")))
             p.setPen(QtGui.QColor(studio_theme.colour("text" if self.work else "muted")))
-            text = self.fontMetrics().elidedText(self.text(), Qt.TextElideMode.ElideRight, words.width())
+            text = tips.elided(p, self.text(), words.width(), words)
+            self.tip = tips.tip(text, self.text())
             p.drawText(words, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, text)
+
+        tip = ""                                                 # all of the words, when they do not fit
 
         # -- mouse -------------------------------------------------------------- #
         def at(self, x):
@@ -221,9 +225,9 @@ def row_class(QtWidgets, QtGui, QtCore):
                 self.chosen.emit(index)
 
         def event(self, event):
-            if event.type() == QtCore.QEvent.Type.ToolTip and not self.work and self.timing and "cycle" not in self.timing:
-                index = self.at(event.pos().x())
-                words = self.text()
+            if event.type() == QtCore.QEvent.Type.ToolTip:
+                index = self.at(event.pos().x()) if not self.work and self.timing and "cycle" not in self.timing else None
+                words = self.tip
                 if index is not None:
                     total = sum(ms or 0 for _, ms in self.timing["steps"])
                     name, ms = self.timing["steps"][index]

@@ -86,11 +86,16 @@ KINDS = {
     "chart": Kind("fullseye_view_chart_model", "fullseye_view_chart_pane", asked=False),
     "features": Kind("fullseye_view_features_model", "fullseye_view_features_pane", asked=False),
     "formula": Kind("fullseye_view_formula_model", "fullseye_view_formula_pane", asked=False),
+    "plot": Kind("fullseye_plot", "fullseye_plot_pane"),
     "picture": Kind("fullseye_view_source", "fullseye_view_widget"),
 }
 #: Other words for a kind. The word itself is handed to ``pack``, so that "mesh" and "height" can mean different things in one kind.
 ALIASES = {"image": "picture", "feature": "features", "regions": "features", "film": "video", "times": "timing", "movie": "video", "formulas": "formula", "latex": "formula",
-           **dict.fromkeys(("histogram", "profile", "joint", "scatter"), "chart"), "3-d": "3d", **dict.fromkeys(("points", "mesh", "height", "depth", "volume"), "3d")}
+           **dict.fromkeys(("histogram", "profile", "joint", "scatter"), "chart"), "3-d": "3d", **dict.fromkeys(("points", "mesh", "height", "depth", "volume"), "3d"),
+           **dict.fromkeys(("individuals", "xbar_r", "ewma", "cusum", "capability", "box", "errorbar", "pareto"), "plot")}
+
+
+_MISSING = object()
 
 
 def options_of(name):
@@ -110,22 +115,27 @@ def _wrong(name, option):
 
 def _own(name, options):
     """Is one of the *options* known to the kind *name* alone?"""
-    others = {o for other in KINDS if other != name for o in options_of(other)}
+    # "plot" is shown only when it is asked for (or for a finished Plot): its many words take nothing away from the others
+    others = {o for other in KINDS if other not in (name, "plot") for o in options_of(other)}
     return any(o in options_of(name) and o not in others for o in options)
 
 
-def pack(value, kind=None, *, sort=None, labels=False, append=False, title="", **options):
+def pack(value=_MISSING, /, kind=None, *, sort=None, labels=False, append=False, title="", **options):
     """The item for *value*, or ``None`` when no kind can show it. ``ValueError`` names an unknown kind or option.
 
     Without *kind* the kinds are asked in turn. A kind that does not know one of the *options* is left out: ``where="area > 200"``
     alone already says that a table of features is meant."""
+    if value is _MISSING:                                        # pack(value=picture); beside a value it is an option of a chart
+        if "value" not in options:
+            raise TypeError("pack() needs a value")
+        value = options.pop("value")
     options = {key: v for key, v in options.items() if v is not None}
     if kind is None and not isinstance(labels, (bool, int)) and labels is not None:      # labels="3,7": these regions of the table of features
         kind = "features"
     word = str(kind).strip().casefold() if kind is not None else None
     name = ALIASES.get(word, word)
     if word is not None and name not in KINDS:
-        raise ValueError("unknown kind %r: use %s" % (kind, ", ".join([*KINDS, *(a for a, k in ALIASES.items() if k in ("3d", "chart") and a != "3-d")])))
+        raise ValueError("unknown kind %r: use %s" % (kind, ", ".join([*KINDS, *(a for a, k in ALIASES.items() if k in ("3d", "chart", "plot") and a != "3-d")])))
     names, unfit = [name] if name else list(KINDS), None
     guessed = {}
     for name in names:
@@ -165,7 +175,7 @@ def files_of(name):
 
 
 #: Options that may name a file. The MCP server reads such a file only from the folders that the person has opened.
-FILE_OPTIONS = frozenset(("image", "colors", "compare", "source_image", "glass"))
+FILE_OPTIONS = frozenset(("image", "images", "colors", "compare", "source_image", "glass", "regions"))
 
 
 def settings(pairs):

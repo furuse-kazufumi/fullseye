@@ -30,9 +30,9 @@ def test_every_window_has_the_same_first_button_and_a_complete_menu(person, kind
     assert missing == [] and depth <= 2
     parts = person.does(OPEN)
     names = [name for name, _ in parts]
-    assert "Copy and save" in names and names[-2:] == ["Window", "Keys and mouse"]
+    assert "Copy and save" in names and names[-2:] == ["Window", "What you can do"]
     assert "Close" in dict(parts)["Window"] and all(inside is None or inside for _, inside in parts)
-    assert ("Select" in names) == (kind == "features")           # nothing that this window cannot do
+    assert ("Select" in names) == (kind in ("features", "picture"))                         # nothing that this window cannot do
     if kind == "features":
         assert {"Select", "Table", "View"} <= set(names) and any("Numbers in the picture" in a for a in dict(parts)["View"])
 
@@ -42,11 +42,11 @@ def test_f10_arrows_enter_and_escape(person):
     person.does("(windows[1].activateWindow(), QtTest.QTest.keyClick(windows[1], QtCore.Qt.Key.Key_F10)) and None")
     assert person.does("[windows[1].menu.isVisible(), windows[1].menu.activeAction().text()]") == [True, "View"]
     person.does("QtTest.QTest.keyClick(windows[1].menu, QtCore.Qt.Key.Key_Down)")
-    assert person.does("windows[1].menu.activeAction().text()") == "Copy and save"
+    assert person.does("windows[1].menu.activeAction().text()") == "Select"
     person.does("QtTest.QTest.keyClick(windows[1].menu, QtCore.Qt.Key.Key_Escape)")
     assert person.does("[w.isVisible() for w in windows[1].findChildren(QtWidgets.QMenu)]") in ([], [False])
     person.does("windows[1].show_keys()")
-    assert person.does("windows[1].sheet.isVisible() and any('F10' == x.text() for x in windows[1].sheet.findChildren(QtWidgets.QLabel))")
+    assert person.does("windows[1].sheet.isVisible() and any('F10' == entry[2] for entry in windows[1].sheet.entries)")
 
 
 def test_a_narrow_window_keeps_the_menu_and_the_tool_in_use(person):
@@ -64,5 +64,5 @@ def test_a_narrow_window_keeps_the_menu_and_the_tool_in_use(person):
 
 def test_the_words_exist_in_every_language():
     import fullseye_view_service as service
-    for text in ("Menu", "Select", "Copy and save", "Keys and mouse", "More", "Arrange the windows side by side", *service.OWN.values()):
+    for text in ("Menu", "Select", "Copy and save", "More", "Arrange the windows side by side", *service.OWN.values()):
         assert len(widget._WORDS[text]) == 6 and all(widget._WORDS[text])

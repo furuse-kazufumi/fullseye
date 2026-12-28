@@ -242,7 +242,8 @@ def spc_ewma(signal, target, lam=0.2, L=3.0, sigma=None):
     trades memory (small = long memory, sensitive to small shifts) against speed.
 
     Returns a dict with the ``z`` / ``ucl`` / ``lcl`` arrays, the integer ``alarms``
-    indices (``z_i`` outside its limits), the first alarm index (or ``-1``), the
+    indices (``z_i`` outside its limits), those of them above the upper limit
+    (``alarms_above``; the others are below the lower one), the first alarm index (or ``-1``), the
     asymptotic ``ucl_inf`` / ``lcl_inf``, and the echoed ``target`` / ``lam`` / ``L``
     / ``sigma`` / ``in_control``.
 
@@ -281,23 +282,66 @@ def spc_ewma(signal, target, lam=0.2, L=3.0, sigma=None):
         if sd <= 0:
             raise ValueError("%s: sigma must be > 0, got %r" % (op, sd))
     tgt = float(target)
+    # around 1e9 one step of a double is 1.2e-7: with a small spread the recursion runs on the distances from the target
+    near = tgt if np.abs(x - tgt).max() < _NEAR * abs(tgt) else 0.0
     from scipy.signal import lfilter
     # y[0] = lam*x[0] + zi[0] なので、zi=(1-lam)*target とすれば
     # 文書の再帰式にある初期値 z_0=target を厳密に与えられる。
-    z, _ = lfilter([lam], [1.0, -(1.0 - lam)], x,
-                   zi=[(1.0 - lam) * tgt])
+    z, _ = lfilter([lam], [1.0, -(1.0 - lam)], x - near,
+                   zi=[(1.0 - lam) * (tgt - near)])
     i1 = np.arange(1, x.size + 1, dtype=np.float64)
-    var = sd * sd * (lam / (2.0 - lam)) * (1.0 - (1.0 - lam) ** (2.0 * i1))
-    half = L * np.sqrt(var)
+    # 1 - (1 - lam)^(2i) without the cancellation that made the limits 0 for a tiny lam
+    grown = np.ones(x.size) if lam == 1.0 else -np.expm1(2.0 * i1 * np.log1p(-lam))
+    share = lam / (2.0 - lam)
+    half = L * sd * (np.sqrt(share * grown) if share > 1e-150 else np.sqrt(share) * np.sqrt(grown))        # the product of two tiny numbers is 0
+    half[0] = L * (sd * lam)                                    # the first value counts lam
     ucl = tgt + half
     lcl = tgt - half
-    alarms = np.nonzero((z > ucl) | (z < lcl))[0]
+    # a value on the limit is inside, whatever the last bit of the recursion says; but no more than a millionth of the width is forgiven.
+    # With lam = 1 nothing is recursive (z is the measurement): there the comparison is strict, as it always was
+    slack = 0.0 if lam == 1.0 else np.minimum(4 * np.finfo(np.float64).eps * np.maximum(np.abs(z + near), abs(tgt) + half), 1e-6 * half)
+    above = z - ((tgt - near) + half) > slack
+    alarms = np.nonzero(above | (((tgt - near) - half) - z > slack))[0]
+    z = z + near
     first = int(alarms[0]) if alarms.size else -1
     inf = L * sd * np.sqrt(lam / (2.0 - lam))
-    return {"z": z, "ucl": ucl, "lcl": lcl, "alarms": alarms.tolist(),
+    return {"z": z, "ucl": ucl, "lcl": lcl, "alarms": alarms.tolist(), "alarms_above": np.nonzero(above)[0].tolist(),
             "first_alarm": first, "target": tgt, "lam": float(lam), "L": float(L),
             "sigma": sd, "ucl_inf": tgt + inf, "lcl_inf": tgt - inf,
             "in_control": bool(alarms.size == 0)}
+
+
+#: Values that differ by less than this share of their size are taken relative to one of them. All others keep the plain formulas, bit for bit:
+#: there the rounding of a mean is below 1e-11 of the spread.
+_NEAR = 1e-4
+
+
+_ROUNDING_SPAN = 16 * np.finfo(np.float64).eps
+
+
+def _around(x):
+    """How the values of *x* lie together: ``(only rounding?, a number to subtract before means and spreads are computed)``.
+
+    Values that differ by nothing but the rounding of the arithmetic (16 steps of a double) have no spread to speak of. The number is 0 when the
+    values are not close together. / 値の差が丸めだけか、平均とばらつきの前に引く数。"""
+    if not x.size:
+        return False, 0.0
+    span, size = np.ptp(x), np.abs(x).max()
+    return bool(span <= _ROUNDING_SPAN * size), float(x[0]) if span < _NEAR * size else 0.0
+
+
+def _spread_data(x):
+    """群内のばらつきだけを使う時の値。 / The values where only their spread counts: a common large part is taken off, mere rounding is 0."""
+    same, near = _around(x)
+    return np.zeros(x.size) if same else x - near if near else x
+
+
+def _mean_std(x):
+    """``(mean, sample standard deviation, what was subtracted, mean of the rest)``. Mere rounding stays in the deviation."""
+    near = _around(x)[1]
+    rest = x - near
+    mean = float(rest.mean())
+    return near + mean, float(rest.std(ddof=1)) if x.size > 1 else float("nan"), near, mean
 
 
 def _mean_range_factor(n):
@@ -306,29 +350,6 @@ def _mean_range_factor(n):
     x = np.linspace(-12.0, 12.0, 4801)
     f = ndtr(x)
     return float(np.sum(1.0 - f ** n - (1.0 - f) ** n) * (x[1] - x[0]))
-
-
-_ROUNDING_SPAN = 16 * np.finfo(np.float64).eps
-
-
-def _only_rounding(x, span=None) -> bool:
-    """Do the values differ by nothing but the rounding of the arithmetic (16 steps of a double)? Then there is no spread to speak of."""
-    return bool((np.ptp(x) if span is None else span) <= _ROUNDING_SPAN * np.abs(x).max())
-
-
-def _spread_data(x, span):
-    """桁落ちする平均を避ける。 / Remove a datum large enough to corrupt the mean used for spread."""
-    datum = x[0]
-    return x - datum if 1e-5 * abs(datum) > span else x
-
-
-def _group_residual_ss(g):
-    """群内の平方和。 / Within-group sum of squares."""
-    span = np.ptp(g)
-    if _only_rounding(g, span):
-        return 0.0
-    g = _spread_data(g, span)
-    return float(np.sum((g - g.mean()) ** 2))
 
 
 def _within_sigma(x, subgroup, within, op):
@@ -341,7 +362,7 @@ def _within_sigma(x, subgroup, within, op):
         if n == 1:
             if within == "pooled":
                 raise ValueError("%s: subgroup=1 has no spread inside a subgroup to pool; use within='rbar' (the moving range)" % op)
-            return 0.0 if _only_rounding(x) else float(np.abs(np.diff(x)).mean()) / _mean_range_factor(2), "moving_range"
+            return 0.0 if _around(x)[0] else float(np.abs(np.diff(x)).mean()) / _mean_range_factor(2), "moving_range"
         if x.size % n:
             raise ValueError("%s: %d measurements do not divide into subgroups of %d; pass one label per measurement for subgroups of different sizes" % (op, x.size, n))
         groups = list(x.reshape(-1, n))
@@ -352,13 +373,13 @@ def _within_sigma(x, subgroup, within, op):
             raise ValueError("%s: a subgroup label is not finite" % op)
         names, which = np.unique(label.astype(str) if label.dtype.kind == "O" else label, return_inverse=True)
         groups = [x[which.ravel() == k] for k in range(len(names))]
+    sizes = [g.size for g in groups]
+    groups = [_spread_data(g) for g in groups]                   # only the spread inside is used from here on
     if within == "pooled":
         dof = x.size - len(groups)
         if dof < 1:
             raise ValueError("%s: every subgroup has one measurement, so there is no spread inside a subgroup" % op)
-        return float(np.sqrt(sum(_group_residual_ss(g) for g in groups) / dof)), "pooled"
-    sizes = [g.size for g in groups]
-    groups = [np.zeros(g.size) if _only_rounding(g) else g for g in groups]      # only the spread inside is used from here on
+        return float(np.sqrt(sum(float(np.sum((g - g.mean()) ** 2)) for g in groups) / dof)), "pooled"
     if min(sizes) < 2:
         raise ValueError("%s: a subgroup with one measurement has no range; use within='pooled', or subgroup=1 for the moving range" % op)
     if max(sizes) > 25:
@@ -427,10 +448,8 @@ def spc_capability(signal, lsl, usl, sigma=None, subgroup=None, within="rbar"):
     both = lsl is not None and usl is not None
     if both and not (lsl < usl):
         raise ValueError("%s: need lsl < usl, got lsl=%r usl=%r" % (op, lsl, usl))
-    mu = float(x.mean())
-    span = np.ptp(x)
-    overall = 0.0 if _only_rounding(x, span) else float(_spread_data(x, span).std(ddof=1))
-    inside = None
+    mu, overall, _near, _middle = _mean_std(x)
+    overall, inside = 0.0 if _around(x)[0] else overall, None
     if sigma is not None and subgroup is not None:
         raise ValueError("%s: pass sigma or subgroup, not both" % op)
     if subgroup is not None:
@@ -453,7 +472,7 @@ def spc_capability(signal, lsl, usl, sigma=None, subgroup=None, within="rbar"):
     room = min(([] if usl is None else [usl - mu]) + ([] if lsl is None else [mu - lsl]))
     # 限界と平均が近いときは符号付きの差を先に取る。
     # Near a limit, take signed differences before rounding the sample mean.
-    if abs(room) <= 1e-5 * max(abs(mu), span):
+    if abs(room) <= 1e-5 * max(abs(mu), np.ptp(x)):
         room = min(float((usl - x).mean()) if usl is not None else np.inf,
                    float((x - lsl).mean()) if lsl is not None else np.inf)
     return {"mean": mu, "std": sd, "cp": (usl - lsl) / (6.0 * sd) if both else None, "cpk": room / (3.0 * sd),

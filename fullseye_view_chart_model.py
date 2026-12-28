@@ -25,6 +25,7 @@ from concurrent.futures import ThreadPoolExecutor
 import numpy as np
 
 import studio_theme
+from fullseye_view_tips import Cut
 from fullseye_view_chart_draw import Scene, angle_ticks, log_ticks, pillow_width, tick_texts, ticks, to_pillow, to_svg
 from fullseye_view_chart_words import LANGUAGES, WORDS, decimal, grouped, percent, word
 from fullseye_view_levels import scale_of
@@ -850,9 +851,10 @@ class Look:
         size = size or self.em
         if self.measure(text, size) <= width:
             return text
+        whole = text
         while text and self.measure(text + "…", size) > width:
             text = text[:-1]
-        return text.rstrip(" ·,(") + "…" if text else ""
+        return Cut(text.rstrip(" ·,(") + "…", whole) if text else ""
 
 
 class Model:

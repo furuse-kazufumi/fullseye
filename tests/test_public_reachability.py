@@ -251,7 +251,7 @@ _INTERNAL = {
     "fullseye_view_terminal": 1, "fullseye_view_widget": 10, "fullseye_view_words": 3,
     # ★2026-12-27(feat/windows-135): 窓の種類(表・文字・数・グラフ、3-D の立方体、図、特徴量、分布、レンズ、動画、処理時間、色の帯)。
     #   利用者の入口は fullseye.show / windows / Drawing / as_drawing / Cycles と `fullseye show`・`windows`・`chart`。下はその内側の部品。
-    "fullseye_view_text": 47, "fullseye_view_tools": 6, "fullseye_view_nook": 2, "fullseye_view_overlays": 2, "fullseye_view_kinds": 5, "fullseye_diagram_model": 9, "fullseye_diagram_pane": 4,
+    "fullseye_view_text": 50, "fullseye_view_tools": 6, "fullseye_view_nook": 2, "fullseye_view_overlays": 2, "fullseye_view_kinds": 5, "fullseye_diagram_model": 9, "fullseye_diagram_pane": 4,
     "fullseye_view_choice": 4, "fullseye_view_levels": 3, "fullseye_view_select": 2, "fullseye_view_conditions": 36, "fullseye_view_features_board": 2, "fullseye_view_spoken": 5, "fullseye_view_pattern": 4, "fullseye_view_mt": 6, "fullseye_view_features_measure": 10, "fullseye_view_features_model": 11, "fullseye_view_features_pane": 2,
     "fullseye_view_features_words": 2, "fullseye_view_chart_pane": 3, "fullseye_view_chart_words": 4, "fullseye_view_lens_model": 3,
     "fullseye_view_lens_pane": 3, "fullseye_view_lens_result": 3, "fullseye_view_lens_trace": 8, "fullseye_view_lens_words": 2,
@@ -262,6 +262,12 @@ _INTERNAL = {
     #   `import formula` の write_formula_docx など、fullseye.show(kind="formula")。下はその内側(読む・組む・値を入れる・書く・窓)。
     "formula_fill": 7, "formula_report": 5, "formula_results": 1, "formula_set": 13, "formula_tree": 17, "formula_units": 4,
     "fullseye_view_formula_model": 11, "fullseye_view_formula_pane": 1,
+    # ★2026-12-28(feat/charts): 測った値のグラフの内側(描く・窓・Office・画面の字)。利用者の入口は fullseye.plot と show(kind="plot")。
+    # 2026-12-28 1.3.11 小窓(画像の窓の中の窓)の内部の部品。入口は fullseye.show で、op ではない。
+    "fullseye_view_insets": 1, "fullseye_view_insets_files": 13, "fullseye_view_insets_plot": 3, "fullseye_view_insets_report": 2, "fullseye_view_insets_words": 1,
+    # 2026-12-28 1.3.11 「できること」の一覧と、切れた字・操作のヒントの内部の部品。
+    "fullseye_view_tips": 14, "fullseye_view_guide": 9,
+    "fullseye_plot_draw": 5, "fullseye_plot_groups": 10, "fullseye_plot_office": 1, "fullseye_plot_pane": 2, "fullseye_plot_words": 1,
 }
 
 #: **出すべきなのに出ていない**。ここは減らしていく側の台帳です。
@@ -658,9 +664,13 @@ def test_pending_exposure_shrinks_when_fixed():
 #   formula_tree は 12 → 17(関数の引数の範囲・並んだ数の決まり。値・MathML・Office が同じ 1 つを使う内側の部品)。
 # 2026-12-28 1.3.9 の枝を合わせた木で数え直した値: 2334(+4)。arrayform.distant_origin と、labelflatten の rim_circle_pose・
 #   cylinder_flatten_uncalibrated・cylinder_label_render(import labelflatten で呼ぶ補助。op は台帳に載せて数から外した)。
+# 2026-12-28 feat/charts: 2334 → 2357(+23)。上の _INTERNAL の 5 モジュールの 18 と、fullseye_plot の入口以外の 5(Plot・pack・from_item・reasons_of・run_rules)。
 # 2026-12-28 1.3.10: 2338(+4)。保存した FPFH の決まりの印と検査(arrayform の canonical_theta・fpfh_zero_bin・mark_fpfh・
 # check_fpfh_conventions)。点群の計算の内部の補助で、op ではない。
-_HIDDEN_FUNCTIONS_TODAY = 2338
+# 2026-12-28 1.3.11 を合わせた木で数え直した値: 2404。小窓の部品・グラフの部品・CSV の読み方の部品と、1.3.10 の 4。
+# 2026-12-28 「できること」とヒントを足した木で数え直した値: 2427(窓の部品だけ)。
+# 2026-12-29 案内の関数 1(REV1311 の直し)を足した木で数え直した値: 2428。
+_HIDDEN_FUNCTIONS_TODAY = 2428
 
 
 def _hidden_total():

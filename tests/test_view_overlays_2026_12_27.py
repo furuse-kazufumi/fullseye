@@ -282,6 +282,21 @@ def test_the_eye_hides_all_and_brings_back_the_same_combination(person):  # noqa
     assert np.array_equal(view.windows("W1"), HEIGHT + 1)
 
 
+def test_the_small_windows_one_by_one_are_below_their_line(person):  # noqa: F811
+    view.show(HEIGHT, insets=[{"title": "a", "blocks": [{"text": "x"}]}, {"title": "b", "blocks": [{"text": "y"}]}], place=(0, 0, 700, 560))
+    texts = person.does("[a.text() for a in windows[1].overlay_actions()]")
+    at = texts.index("Small windows")
+    assert texts[at + 1] == "Each small window"
+    listed = "[(a.text(), a.isChecked()) for a in windows[1].pane.each_inset().actions() if a.isCheckable()]"
+    assert [tuple(v) for v in person.does(listed)] == [("1  a", True), ("2  b", True)]
+    do(person, "[a for a in windows[1].pane.each_inset().actions() if a.isCheckable()][0].trigger()")
+    assert [tuple(v) for v in person.does(listed)] == [("1  a", False), ("2  b", True)]
+    do(person, "windows[1].veil.trigger()")                      # the eye hides all and brings back what was seen before
+    assert not person.does("windows[1].pane.each_inset().isEnabled()")
+    do(person, "windows[1].veil.trigger()")
+    assert view.windows("list", "W1")["windows"][0]["insets_hidden"] == [1]
+
+
 def test_the_menus_list_only_what_there_is(person):  # noqa: F811
     view.show(HEIGHT, lut="viridis", place=(0, 0, 700, 560))
     names = "[a.objectName() for a in windows[1].overlay_actions() if a.objectName()]"

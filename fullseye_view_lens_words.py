@@ -144,8 +144,18 @@ def language(code=None):
     return base if base in LANGUAGES else "en"
 
 
+#: The names of actions that stand in the menu and in the list of a window: these are in Hindi too, as in the other windows.
+HINDI = {"Undo": "पूर्ववत करें", "Redo": "फिर से करें", "Back to the start values": "शुरुआती मानों पर लौटें"}
+
+
 def tr(text, code="en"):
     """*text* in the language *code*; the English text itself when there is no translation."""
+    if code == "en" and text in HINDI:
+        try:
+            from fullseye_view_widget import language as of_the_windows
+            return HINDI[text] if of_the_windows() == "hi" and not os.environ.get("FULLSEYE_LANG", "").lower().startswith("en") else text
+        except Exception:                                        # noqa: BLE001 - without the viewer: English
+            return text
     if code == "en" or text not in WORDS:
         return text
     return WORDS[text][LANGUAGES.index(code) - 1]
