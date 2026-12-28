@@ -311,6 +311,32 @@ def test_every_chain_stage_is_traced_for_real(tmp_path):
     assert any("conversion_matrix.py: OUTPUTS" in p and "触れもしない" in p for p in probs), probs
 
 
+def test_trace_with_in_tree_temp_records_durable_stage_outputs(tmp_path):
+    """木の中の一時領域で実出力を追跡 / Trace durable outputs with an in-tree temp directory."""
+    import json
+    import subprocess
+
+    temp = tmp_path / "scratch"
+    temp.mkdir()
+    script = tmp_path / "stage.py"
+    script.write_text("from pathlib import Path\n"
+                      "from tempfile import NamedTemporaryFile\n"
+                      "with NamedTemporaryFile() as tmp:\n"
+                      "    tmp.write(b'ephemeral')\n"
+                      "Path('output.txt').write_text('output', encoding='utf-8')\n"
+                      "Path('scratch/leftover.txt').write_text('leftover', encoding='utf-8')\n",
+                      encoding="utf-8")
+    out = temp / "trace.json"
+    runner = ("import sys\nfrom tools import regen_all\nregen_all._ROOT = sys.argv[1]\n"
+              "raise SystemExit(regen_all._trace_one(sys.argv[2:]))\n")
+    env = dict(os.environ, PYTHONPATH=ROOT, TMPDIR=str(temp), TEMP=str(temp), TMP=str(temp))
+    result = subprocess.run([sys.executable, "-c", runner, str(tmp_path), str(out), script.name],
+                            cwd=tmp_path, env=env, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    trace = json.loads(out.read_text(encoding="utf-8"))
+    assert trace["w"] == ["output.txt", "scratch/leftover.txt"]
+
+
 # ---- 書くかもしれない出力(2026-10-18)----------------------------------------------------
 _THUMB = "docs/articles/assets/poc/poc_new_exhibit/01_scene_720.jpg"
 _GALLERY = "tools/gen_wingpoc_gallery.py"

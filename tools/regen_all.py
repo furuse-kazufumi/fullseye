@@ -1272,7 +1272,9 @@ def _trace_one(argv) -> int:
     repo 内で開いた/書いたパスを OUT.json に落とす。子プロセスは追わない(鎖の段は使わない)。"""
     import json
     import runpy
+    import tempfile
     out, script, rest = argv[0], argv[1], argv[2:]
+    temp_dir = _rel_in_root(tempfile.gettempdir())
     rd, wr = set(), set()
     _W = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_APPEND | os.O_TRUNC
 
@@ -1298,9 +1300,17 @@ def _trace_one(argv) -> int:
                 wr.add(dst)
 
     def dump(rc):
+        # 追跡ログを開く前に、段が残した出力を確定する。
+        # Snapshot stage I/O before writing its trace, omitting cleaned-up temporary files.
+        # NamedTemporaryFile の opener は一時ディレクトリを open の引数に使う。
+        # NamedTemporaryFile can pass the temporary directory to its custom opener.
+        if temp_dir is not None and os.path.isdir(os.path.join(_ROOT, temp_dir)):
+            wr.discard(temp_dir)
+        outputs = sorted(p for p in wr if (os.path.dirname(p) or ".") != temp_dir
+                         or os.path.lexists(os.path.join(_ROOT, p)))
+        trace = {"script": script, "rc": rc, "r": sorted(rd), "w": outputs}
         with open(out, "w", encoding="utf-8") as f:
-            json.dump({"script": script, "rc": rc, "r": sorted(rd), "w": sorted(wr)}, f,
-                      ensure_ascii=False)
+            json.dump(trace, f, ensure_ascii=False)
 
     real_exit = os._exit
 
