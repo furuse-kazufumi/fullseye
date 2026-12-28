@@ -15,6 +15,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `r2_inner_rectangle1` searches component boxes for the largest inscribed axis-aligned rectangle. Single-thread CPU time fell from 39 to 16 ms at 640×480 and from 641 to 141 ms at 2448×2048 on sparse rectangle masks.
 - With OpenCV available, rectangular `gopen`, `gclose`, `gerode`, and `gdilate` use the float64 morphology kernels with reflected borders. At 2448×2048, single-thread CPU times fell from 188 to 55 ms, 203 to 55 ms, 109 to 39 ms, and 125 to 47 ms respectively on float64 images.
 - `find_ncc_model` uses the first maximum for a single result. Single-thread CPU time fell from 63 to 35 ms at 640×480 and from 1,172 to 688 ms at 2448×2048 on seeded float64 scenes with a planted template.
+- `lines_gauss` gathers ridge-band contours within their component boxes. Single-thread CPU time fell from 406 to 297 ms at 640×480 and from 6,734 to 4,391 ms at 2448×2048 on seeded scratch scenes.
 
 ## 1.3.10
 
