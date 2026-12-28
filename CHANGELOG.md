@@ -5,7 +5,7 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
-## 1.3.8 — 2027-01-03
+## 1.3.8 — 2026-12-29
 
 In the sections on functions that are new in 1.3.8, "before" means an earlier state during development; no released version had it.
 
@@ -665,7 +665,7 @@ one (4 of 48 hard problems). `FULLSEYE_KERNELS_BACKEND=native` uses the core.
 - Readings that differ only by the rounding of the arithmetic count as equal, in a subgroup too. `[0.1, 0.1, 0.1]` gave a Ppk of 1.96e15; now it is refused,
   or with `sigma=` the Ppk is None.
 
-## 1.3.7 — 2027-01-01
+## 1.3.7 — 2026-12-28
 
 ### `patchdist_score`: a picture on another pixel scale is refused
 
@@ -1135,7 +1135,7 @@ The target of Fullseye in the title bar and in the task bar gets a red arrow whi
 - Requests in everyday words reach the 27 new operators (robot arm, coordinate frames, MT method, text as pen strokes), in English, Japanese,
   Chinese, Korean and German. The answers to the 111 questions of `tools/op_search_bench.py` are as good as before.
 
-## 1.3.6 — 2026-12-30
+## 1.3.6 — 2026-12-28
 
 ### Defaults that changed since 1.3.5
 
