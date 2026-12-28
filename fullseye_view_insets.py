@@ -439,15 +439,33 @@ def parts(QtWidgets, QtGui, QtCore):
             if self.inset is not None and self.alone:
                 self.setMinimumWidth(0)
                 self.setMaximumWidth(16777215)
-                self.paper.lay(max(100, self.viewport().width()))
+                self.place()
             elif self.inset is not None:
                 self.setFixedWidth(max(140, min(self.wish(), int(.45 * max(300, self.parent().width())))))
-                self.paper.lay(max(100, self.viewport().width()))
+                self.place()
+
+        placing = False
+
+        def place(self):
+            """Lay the paper, and decide here whether there is a scroll bar. Left to Qt, a paper that fits only beside the bar would bring the bar and
+            lose it again without end: the narrow one is less high."""
+            if self.placing:
+                return
+            self.placing = True
+            try:
+                bar, width = self.verticalScrollBar(), self.contentsRect().width()
+                for policy, room in ((Qt.ScrollBarPolicy.ScrollBarAlwaysOff, width), (Qt.ScrollBarPolicy.ScrollBarAlwaysOn, width - bar.sizeHint().width())):
+                    self.setVerticalScrollBarPolicy(policy)
+                    self.paper.lay(max(100, room))
+                    if self.paper.height() <= self.contentsRect().height():
+                        break
+            finally:
+                self.placing = False
 
         def resizeEvent(self, event):
             super().resizeEvent(event)
             if self.inset is not None:
-                self.paper.lay(max(100, self.viewport().width()))
+                self.place()
 
     _classes.update(layer=Layer, notes=Notes)
     return Layer, Notes

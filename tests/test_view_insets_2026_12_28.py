@@ -1564,6 +1564,30 @@ def test_hide_what_fills_the_window(pane, app):
     assert pane.within is None
 
 
+def test_the_scroll_bar_of_a_large_window_does_not_come_and_go(pane, app):
+    """At some sizes the drawing fits only when it is as narrow as beside the bar: the bar came and went without end."""
+    picture, labels, d = bores()
+    pane.set_content(view.pack(picture), 1)
+    number = pane.insets.add(title="First", blocks=[{"scene": {"plot": d, "kind": "individuals", "regions": labels}}])
+    one = a_pane((385, 270))
+    one.set_content(pane.large(number), 2)
+    laid = []
+    lay = one.notes.paper.lay
+    one.notes.paper.lay = lambda width: (laid.append(width), lay(width))[1]
+    for height in range(250, 300, 2):
+        one.resize(385, height)
+        settled(app)
+        laid.clear()
+        first = grabbed(one)
+        for _ in range(3):
+            assert (grabbed(one) == first).all(), height
+        assert not laid, height                                  # it has come to rest
+        paper, room, bar = one.notes.paper, one.notes.viewport(), one.notes.verticalScrollBar()
+        assert paper.height() <= room.height() or bar.isVisible()
+    one.release()
+    one.close()
+
+
 def test_hide_through_windows_and_mcp(ai, desk):  # noqa: F811
     picture, labels, d = bores()
     insets = [{"title": "First", "blocks": [{"scene": {"plot": d, "kind": "individuals", "regions": labels}}]}, {"title": "note", "blocks": [{"text": "one"}]}]
