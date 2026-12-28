@@ -287,11 +287,14 @@ def spc_ewma(signal, target, lam=0.2, L=3.0, sigma=None):
     z, _ = lfilter([lam], [1.0, -(1.0 - lam)], x,
                    zi=[(1.0 - lam) * tgt])
     i1 = np.arange(1, x.size + 1, dtype=np.float64)
-    var = sd * sd * (lam / (2.0 - lam)) * (1.0 - (1.0 - lam) ** (2.0 * i1))
-    half = L * np.sqrt(var)
+    # 1 - (1 - lam)^(2i) without the cancellation that made the limits 0 for a tiny lam
+    grown = np.ones(x.size) if lam == 1.0 else -np.expm1(2.0 * i1 * np.log1p(-lam))
+    half = L * sd * np.sqrt(lam / (2.0 - lam) * grown)
+    half[0] = L * (sd * lam)                                    # the first value counts lam
     ucl = tgt + half
     lcl = tgt - half
-    alarms = np.nonzero((z > ucl) | (z < lcl))[0]
+    slack = 4 * np.finfo(np.float64).eps * np.maximum(np.abs(z), abs(tgt) + half)          # a value on the limit is inside, whatever the last bit says
+    alarms = np.nonzero((z - ucl > slack) | (lcl - z > slack))[0]
     first = int(alarms[0]) if alarms.size else -1
     inf = L * sd * np.sqrt(lam / (2.0 - lam))
     return {"z": z, "ucl": ucl, "lcl": lcl, "alarms": alarms.tolist(),

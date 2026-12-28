@@ -337,7 +337,7 @@ class View:
                 scene.text(at, base + em * 1.05, text, look.muted, em, "center")
                 end = at + wide / 2
         label = quantity_text(self.plot, look.lang) if histogram else word(fig["x"], look.lang)
-        scene.text((x0 + x1) / 2, base + em * 2.4, label, look.text, em, "center")
+        scene.text((x0 + x1) / 2, base + em * 2.4, look.fit(label, x1 - x0), look.text, em, "center")
 
     def _names(self, look):
         names = self.plot.fig["names"]
@@ -664,7 +664,7 @@ class View:
     def _regions(self, scene, look, box, rows):
         """One picture: the chosen regions keep their light, get a frame and their number."""
         em, (x, y, w, h) = look.em, box
-        picture, labels, boxes = self.plot.pictures["arrays"]
+        picture, labels, boxes = self.plot.pictures["arrays"][:3]
         tall, wide = picture.shape[:2]
         scale = min(w / wide, h / tall)
         if h - tall * scale > em * 8 and 0 < len(rows):          # room below: the chosen regions, large
@@ -689,7 +689,7 @@ class View:
     def _close(self, scene, look, box, rows):
         """Each chosen region large, all at the same scale, so that their sizes can be compared."""
         em, (x, y, w, h) = look.em, box
-        picture, _labels, boxes = self.plot.pictures["arrays"]
+        picture, _labels, boxes = self.plot.pictures["arrays"][:3]
         rows = np.asarray(rows, np.int64)
         count = min(len(rows), 12)
         across, down = _grid(count, w, h, em)
@@ -752,8 +752,24 @@ class View:
         left, top, w, h = box[0], box[1] + em * 1.8, box[2], box[3] - em * 5.0
         labels = pictures["arrays"][1]
         scale = min(w / labels.shape[1], h / labels.shape[0])
+        if len(pictures["arrays"]) > 3:                          # the labels at their own size
+            whole = pictures["arrays"][3]
+            step = round(max(whole.shape) / max(labels.shape))
+            labels, scale = whole, scale / step
         i, j = math.floor((y - top) / scale), math.floor((x - left) / scale)
-        found = int(labels[i, j]) if 0 <= i < labels.shape[0] and 0 <= j < labels.shape[1] else 0
+        if not (0 <= i < labels.shape[0] and 0 <= j < labels.shape[1]):
+            return None
+        found = int(labels[i, j])
+        if not found:                                            # a region that is thinner than 6 pixels of the screen is hit from 3 pixels away
+            reach = math.ceil(3 / scale)
+            a, b = max(0, i - reach), max(0, j - reach)
+            part = labels[a:i + reach + 1, b:j + reach + 1]
+            boxes = pictures["arrays"][2] * (min(w / pictures["arrays"][1].shape[1], h / pictures["arrays"][1].shape[0]))
+            thin = np.r_[False, (boxes[:, 2:] - boxes[:, :2]).min(1) < 6]
+            rows, columns = np.nonzero(thin[part])
+            if rows.size:
+                k = int(np.argmin((rows + a - i) ** 2 + (columns + b - j) ** 2))
+                found = int(part[rows[k], columns[k]])
         return found - 1 if found else None
 
     def press(self, x, y, add=False):
@@ -959,6 +975,10 @@ def _wrap(text, look, width):
         if line and look.measure((line + piece).rstrip(), size) > width and piece not in "、。,)":
             lines.append(line.rstrip())
             line = ""
+        while look.measure(piece.rstrip(), size) > width and len(piece) > 1:     # one word that is wider than the line
+            cut = next((n for n in range(len(piece) - 1, 1, -1) if look.measure(piece[:n], size) <= width), 1)
+            lines.append(piece[:cut])
+            piece = piece[cut:]
         line += piece
     return lines + [line.rstrip()] if line.strip() else lines
 

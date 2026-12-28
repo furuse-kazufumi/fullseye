@@ -2330,7 +2330,7 @@ def serve(endpoint):
                     window.pane.set_view(header.get("zoom"), header.get("at"), header.get("area"))
                 if header.get("overlays"):
                     window.overlay_words(header["overlays"])
-                source = fullseye_view.source_window(item["meta"].get("source"))
+                source = fullseye_view.source_window(item["meta"].get("link") or item["meta"].get("source"))
                 if source and hasattr(window.pane, "follow"):
                     window.pane.follow(getattr(conversation.find(source), "pane", None))
                 elif item["kind"] == "features" and item["meta"].get("image_path"):      # the window that shows the same file

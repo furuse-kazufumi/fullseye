@@ -7,6 +7,14 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 
 ## Unreleased
 
+### Fixed
+
+- `spc_ewma`: for a tiny `lam` the limits were 0 (cancellation), and a value exactly on a limit could be an alarm (last bit). `ucl` and `lcl`
+  may differ from before in the last bits.
+- A CSV file from `fullseye.table_write_csv` with two columns was read with its line `# units:` as the names; a row whose first cell begins
+  with `#` (a lot such as `#B17`) was lost.
+- The texts on an axis far from 0 (such as 1e9 to 1e9 + 0.001) were all the same.
+
 ### Added: charts of measured values (`fullseye.plot`)
 
 - `fullseye.plot(values, kind)` with the kinds `individuals`, `xbar_r`, `ewma`, `cusum` and `capability` (histogram with specification limits,
@@ -18,6 +26,9 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - `exclude=[17, 43]` or `exclude="marked"` leaves points out of the limits; they stay in the chart. Without it a note says when marked points
   are part of the limits. With `rules=` a note names the rules and how often they give a false alarm.
 - The values may be the name of a `.csv` or `.tsv` file: `fullseye.plot("bores.csv", "individuals", value="diameter")`.
+- An independent review of these charts led to 28 repairs, among them: names are never cut or read as numbers when values are grouped, a value
+  that is alone in its subgroup counts for the mean of Cpk, a gap does not end the moving range, "2 of 3" and "4 of 5" need whole windows,
+  and a click finds means and regions that are one pixel wide.
 - `image="window:NAME"` links a chart with an open window: with `regions=` a picture, without them a table of regions. What is selected in
   one is shown in the other.
 - A value that is outside by less than the drawing can show is named with enough digits; a value exactly at a specification limit is inside.

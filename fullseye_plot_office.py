@@ -202,7 +202,7 @@ def _control(plot, name, lang):
         for level in panel["levels"]:
             column = table.add(level["name"] or "0", np.broadcast_to(np.asarray(level["at"], np.float64), (count,)).copy())
             series.append((column, _line(GREY, 1) if level["role"] == "centre" else _line(ALERT, 1.5, "dash"), _marker(None), ""))
-        flagged = np.full(count, np.nan)
+        flagged = []                                             # one series for each side: both sums may be outside at the same point
         for mark in panel["marks"]:
             second = mark["name"] == "sum below"
             text = label if mark["name"] == "value" and mark["shape"] == "points" else word(mark["name"], lang)
@@ -211,11 +211,11 @@ def _control(plot, name, lang):
                 series.append((column, _line(None), _marker("x", 6, GREY), ""))
                 continue
             series.append((column, _line(colour), _marker("square" if second else "circle", 6 if count <= 60 else 3, colour), ""))
-            flagged = np.where(mark["flags"] != 0, mark["y"], flagged)
-        if np.isfinite(flagged).any():                           # another shape and the number of the point beside it
+            flagged += [np.where(mark["flags"] != 0, mark["y"], np.nan)] if (mark["flags"] != 0).any() else []
+        for one in flagged:                                      # another shape and the number of the point beside it
             names = ('<c:dLbls><c:spPr><a:noFill/><a:ln><a:noFill/></a:ln></c:spPr><c:dLblPos val="t"/><c:showLegendKey val="0"/><c:showVal val="0"/><c:showCatName val="1"/>'
                      '<c:showSerName val="0"/><c:showPercent val="0"/><c:showBubbleSize val="0"/></c:dLbls>')
-            series.append((table.add(word("marked", lang), flagged), _line(None), _marker("diamond", 10, ALERT), names))
+            series.append((table.add(word("marked", lang), one), _line(None), _marker("diamond", 10, ALERT), names))
         drawn.append((label, series))
 
     def make(linked):
@@ -241,7 +241,10 @@ def _histogram(plot, name, lang):
     edges, counts, flags = bars["edges"], bars["y"], bars["flags"]
     low, high = View(plot).full()
     wide = float(np.median(np.diff(edges)))
-    before, after = (min(200, max(0, math.ceil(v / wide - 0.2))) for v in (edges[0] - low, high - edges[-1]))
+    before, after = (max(0, math.ceil(v / wide - 0.2)) for v in (edges[0] - low, high - edges[-1]))
+    if before + after + counts.size > 10_000:                    # never without the limit that the chart is about
+        raise ValueError("the limits are too far from the values for the bars of an Office chart (%d would be needed); pass fewer bins= or save it as .svg or .png"
+                         % (before + after + counts.size))
     edges = np.r_[edges[0] - wide * np.arange(before, 0, -1), edges, edges[-1] + wide * np.arange(1, after + 1)]
     counts, flags = np.pad(counts, (before, after)), np.pad(flags, (before, after))
     low, high = float(edges[0]), float(edges[-1])
@@ -318,7 +321,7 @@ def _groups(plot, name, lang):
     label = quantity_text(plot, lang, panel["name"])
     a, b = View(plot)._range(panel, 0.08)
     step = 10.0 ** math.floor(math.log10((b - a) / 2))
-    low, high = (round(f(v / step) * step, 12) for f, v in ((math.floor, a), (math.ceil, b)))
+    low, high = (round(f(v / step) * step, 1 - round(math.log10(step))) for f, v in ((math.floor, a), (math.ceil, b)))
     table.add("n", mark["n"])
     series = []
     if box:
@@ -437,7 +440,7 @@ def write(path, plots, lang="en"):
                 links.append(("rIdC%d" % i, "chart", "charts/chart%d.xml" % i))
                 body.append('<w:p><w:pPr><w:keepNext/><w:spacing w:before="0" w:after="40"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="%d" cy="%d"/>'
                             '<wp:docPr id="%d" name="Chart %d" descr="%s"/><wp:cNvGraphicFramePr/>%s</wp:inline></w:drawing></w:r></w:p>'
-                            % (6100000, round(5000000 * share), i, i, _esc(" ".join(_sentences(plot, lang))[:400]), _graphic("rIdC%d" % i)))
+                            % (6100000, round(5000000 * share), i, i, _esc(_clean(" ".join(_sentences(plot, lang))[:400])), _graphic("rIdC%d" % i)))
             if plot.kind == "capability":
                 from fullseye_plot_draw import number_text
                 body.append(_paragraph("   ".join("%s %s" % (a, number_text(b, lang)) for a, b in zip(*_facts(plot, lang)))))
@@ -456,7 +459,7 @@ def write(path, plots, lang="en"):
             high = round(room * (plot.fig["panels"][n]["share"] if len(mine) > 1 else 1.0))
             own.append(("rId%d" % (n + 2), "chart", "../charts/chart%d.xml" % i))
             shapes.append('<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="%d" name="Chart %d" descr="%s"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr><p:xfrm><a:off x="%d" y="%d"/>'
-                          '<a:ext cx="%d" cy="%d"/></p:xfrm>%s</p:graphicFrame>' % (n + 2, i, _esc(" ".join(texts)[:400]), office._EDGE, top, office._WIDE - 2 * office._EDGE, high,
+                          '<a:ext cx="%d" cy="%d"/></p:xfrm>%s</p:graphicFrame>' % (n + 2, i, _esc(_clean(" ".join(texts)[:400])), office._EDGE, top, office._WIDE - 2 * office._EDGE, high,
                                                                                     _graphic("rId%d" % (n + 2))))
             top += high
         inside = "</a:p><a:p>".join('<a:r><a:rPr lang="en-US" sz="1200"/><a:t>%s</a:t></a:r>' % _esc(_clean(t)) for t in texts[:6])
