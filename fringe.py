@@ -395,8 +395,9 @@ def decode_fringe(phase_shift_images, ref_phase=None, k=1.0,
     phase_shift_images: N-step 位相シフト縞画像列((N,H,W) または長さ N のシーケンス)。
     ref_phase:          参照平面(高さ 0)のアンラップ済み位相。None なら高さ = k·(unwrapped)。
     k:                  位相→高さ較正定数。
-    mask:               省略可。位相と同じ形状で True=有効画素。無効画素は NaN。
-                        Optional, with the same shape as the phase map. Invalid pixels are NaN.
+    mask:               省略可。True=有効画素。単一の行・列は位相全体へ拡張する。無効画素は NaN。
+                        Optional. Shape (H, W), (1, W) or (H, 1). Singleton rows and columns
+                        broadcast over the phase map. Invalid pixels are NaN.
     min_modulation:     省略可。指定すると modulation < この値の画素を低信頼として無効化。
 
     返り値: 高さマップ(2D float)。ref_phase=None のときは k を掛けた連続位相を返す。
@@ -420,7 +421,7 @@ def decode_fringe(phase_shift_images, ref_phase=None, k=1.0,
       両者で違うと高さが ``k·2πm`` ずれた(60 条件中 24)。
     - ``k``: 位相→高さの較正定数(単位/rad)。``synthesize_fringes`` の
       ``phase_gain`` の逆数に対応。
-    - ``mask``: ``(H, W)`` の bool、True = 有効。``min_modulation``: 変調度の下限
+    - ``mask``: ``(H, W)``、``(1, W)``、``(H, 1)`` の bool、True = 有効。``min_modulation``: 変調度の下限
       (``[0, 1]`` 程度。影・飽和の画素を落とす)。
 
     検証(``ValueError``): 画像列が 3-D でない・``N < 3``・非有限 / ``mask`` の形が
@@ -444,10 +445,15 @@ def decode_fringe(phase_shift_images, ref_phase=None, k=1.0,
         raise ValueError("method must be 'general' or 'four_step'")
     wrapped = _wrapped_phase_from_sums(stack, s, c)
 
-    reliab = mask
-    if min_modulation is not None:
-        if mask is not None:
+    reliab = None
+    if mask is not None:
+        h, w = wrapped.shape
+        mask = np.asarray(mask, dtype=bool)
+        if mask.shape in ((1, w), (h, 1)):
+            reliab = np.broadcast_to(mask, wrapped.shape)
+        else:
             reliab = _phase_mask(mask, wrapped.shape)
+    if min_modulation is not None:
         good_modulation = _modulation_from_sums(stack, s, c) >= float(min_modulation)
         reliab = good_modulation if reliab is None else (good_modulation & reliab)
 
