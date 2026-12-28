@@ -297,6 +297,15 @@ def _edges(edge_lines, k, dist, op):
     return Q, used, edge_sd, corr
 
 
+def _cross(Q):
+    """Whether the two edges cross between their end points."""
+    (a, b), (c, d) = ((q[0, :2] / q[0, 2], q[-1, :2] / q[-1, 2]) for q in Q)
+
+    def side(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+    return side(a, b, c) * side(a, b, d) < 0 and side(c, d, a) * side(c, d, b) < 0
+
+
 def _flat_test_rays(Q):
     """Unit rays across the cylinder at both ends and the middle of the edges, from edge to edge."""
     out = []
@@ -325,7 +334,7 @@ def cylinder_from_edges(edge_lines, K, radius_mm, *, dist=None):
     The cylinder's axis from its two outline edges in the photo -> dict (``axis_point_mm``: the axis point
     nearest the camera, ``axis_dir_mm``: unit direction, ``distance_mm``, ``half_angle_deg``: half the angle the
     cylinder fills, ``position_sd_mm``, ``notes`` and the rest below). Each edge is ``(row0, col0, row1, col1)`` or (n, 2) points (row, col) along it.
-    Refused when the edges cross inside the photo's span or are the same line. ``dist`` (k1, k2, p1, p2[, k3]): the lens
+    Refused when the edges cross between their end points or are the same line. ``dist`` (k1, k2, p1, p2[, k3]): the lens
     distortion, taken out of the edges' points (an edge bent by the lens is not straight: give points near its
     middle or a photo already undistorted).
 
@@ -358,6 +367,9 @@ def cylinder_from_edges(edge_lines, K, radius_mm, *, dist=None):
     dist = _dist(dist, op)
     R = _pos(radius_mm, "radius_mm", op)
     Q, used, edge_sd, corr = _edges(edge_lines, k, dist, op)
+    if _cross(Q):
+        raise ValueError("%s: the two edges cross each other between their end points: they are not the two outline edges of one "
+                         "part" % op)
     mids = [q.mean(0) for q in Q]
     sol = _axis_from_rays(Q[0], Q[1], R, mids)
     if sol is None:

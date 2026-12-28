@@ -53,3 +53,15 @@ def test_12_a_part_whose_nearest_axis_point_is_behind_the_camera(A, d, R):
     flat = lf.cylinder_flatten(np.zeros((900, 1100)), K, can["axis_point_mm"], can["axis_dir_mm"], R, mm_per_px=0.5,
                                s_range_mm=(s0 - 15, s0 + 15), phi_range_deg=(-20, 20))
     assert (flat["flags"] < 3).all()
+
+
+# ---- 13. edges that cross --------------------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("left,right", [(((100, 300), (700, 520)), ((90, 500), (710, 280))), (((300, 100), (420, 800)), ((420, 120), (290, 790)))])
+def test_13_edges_that_cross_are_refused(left, right):
+    K = cam(1000, 800, 900)
+    ed = [np.linspace(*map(np.array, e), 10) for e in (left, right)]
+    with pytest.raises(ValueError, match="cross"):
+        lf.cylinder_from_edges(ed, K, 25.0)
+    # the same slopes, further apart: the lines would meet outside the points, as a cup's do
+    assert lf.cylinder_from_edges([ed[0] + (0, -300) if left[0][0] == 100 else ed[0] + (-150, 0), ed[1]], K, 25.0)["distance_mm"] > 0
