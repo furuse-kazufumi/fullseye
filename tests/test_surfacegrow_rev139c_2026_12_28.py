@@ -120,3 +120,23 @@ def test_the_crest_is_read_on_the_marks_with_their_chips(chips):
                        (60, 128), 2.0, 3)
     h = s["height_um"]
     assert s["checks"][0]["measured"] == pytest.approx(np.median([np.ptp(h[:30]), np.ptp(h[30:])]), rel=1e-12)
+
+
+@pytest.mark.parametrize("kind", ["scratch", "crack"])
+@pytest.mark.parametrize("angle,length,shape,um", [(38.0, 380.3, (48, 64), 4.0), (23.0, 361.0, (48, 64), 4.0), (0.0, 301.3, (64, 96), 2.0),
+                                                   (90.0, 301.3, (64, 96), 2.0), (30.0, 100.0, (96, 96), 2.0)])
+def test_the_length_in_the_image_is_the_line_cut_at_the_edges(kind, angle, length, shape, um):
+    step = {"part": kind, "length_um": length, "angle_deg": angle, "wander": 0}
+    mid = np.array(shape) / 2
+    if kind == "crack":
+        step["branches"] = 0
+    else:
+        mid = mid + np.random.default_rng([3, 0]).uniform(-0.1, 0.1, 2) * shape
+    way = np.array([-math.sin(math.radians(angle)), math.cos(math.radians(angle))])
+    lo, hi = -length / 2 / um, length / 2 / um
+    for m, w, n in zip(mid, way, shape):                          # where the line enters and leaves [-0.5, n - 0.5]
+        if abs(w) > 1e-12:
+            a, b = sorted(((-0.5 - m) / w, (n - 0.5 - m) / w))
+            lo, hi = max(lo, a), min(hi, b)
+    d = G.grow_surface([step], shape, um, 3)["defects"][0]
+    assert d["length_in_image_um"] == pytest.approx((hi - lo) * um, rel=1e-10)

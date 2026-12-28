@@ -361,12 +361,27 @@ def _draw_paths(ctx, paths, kernel_width_px):
 
 
 def _length_in_image(ctx, paths, lengths_px):
-    """µm of the centre lines that lie on the grid (all of it when the surface wraps). A path is drawn by equal samples
-    that share its length."""
+    """µm of the centre lines that lie on the grid (all of it when the surface wraps): each piece between two samples
+    cut at the edges of the image, the outer edges of its pixels."""
     px = 0.0
     for (r, c, _), length in zip(paths, lengths_px):
-        px += length * (1.0 if ctx.tileable else float(np.mean((r >= -0.5) & (r < ctx.H - 0.5) &
-                                                               (c >= -0.5) & (c < ctx.W - 0.5))))
+        if ctx.tileable:
+            px += length
+            continue
+        # _walk steps by 0.5 px; its last sample is up to a step short of the end, or beyond it
+        step = np.full(r.size - 1, 0.5)
+        step[-1] = length - 0.5 * (r.size - 2)
+        lo, hi = np.zeros(step.size), np.ones(step.size)
+        for x, n in ((r, ctx.H), (c, ctx.W)):
+            x0, dx = x[:-1], np.diff(x) * step / 0.5
+            with np.errstate(divide="ignore", invalid="ignore"):
+                a, b = (-0.5 - x0) / dx, (n - 0.5 - x0) / dx
+            still = dx == 0
+            on = (x0 >= -0.5) & (x0 < n - 0.5)
+            a, b = np.where(still, np.where(on, 0.0, 1.0), np.minimum(a, b)), np.where(still, on, np.maximum(a, b))
+            lo, hi = np.maximum(lo, a), np.minimum(hi, b)
+        part = np.clip(hi - lo, 0.0, None)
+        px += length if np.all(part == 1.0) else float(np.sum(part * step))
     return px * ctx.um
 
 
