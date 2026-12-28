@@ -350,58 +350,60 @@ class _ColorEdgeInputError(ValueError):
 def _edges_color_sub_pix_dizenzo(v, a, b):
     """等輝度の色境界も、RGB の勾配テンソルからサブピクセル輪郭として検出する。
 
-    入力は有限な [0, 1] のグレー、1 チャネル、RGB、RGBA。α は使わない。
+    入力は有限な非負のグレー、1 チャネル、RGB、RGBA。α は使わない。
+    一様な正のゲインに対して強度以外は不変。一定画像の輪郭は空。
     ``a`` は最大強度に対するしきい値 ``0.15 + 0.5*a`` を決める。``b`` は未使用。
     局所の接線に沿う複数の走査線から、ぼけた段差の法線と位置を推定する。
-    曲がりが大きい箇所では窓を短くする。近接する境界や交差、飽和、画像端、
-    雑音に比べて大きい残差がある窓は、局所段差を採用せず Sobel 強度の放物線補間を使う。
-    孤立した直線段差の面積推定は走査線ごとの重複と端点を解決する。
+    曲がりが大きい箇所では窓を短くする。近接する境界や交差、飽和が疑われる窓では
+    Sobel 強度の放物線補間に戻る。端値に触れる窓には段差の両側の裾が観測できることを求める。
+    孤立した直線段差は走査線ごとに一つの交点を返す。
     弱い境界はしきい値で消えうる。
 
     両側が滑らかでコントラストが高い、単独の境界に向く。飽和していない逆光の
-    シルエットや加工品の直線端が例。雑音 SD 2/255 の合成画像で、最悪の p95
-    位置誤差は直線で 0.358 → 0.241 px、半径 50 px の輪郭で 0.337 → 0.204 px。
-    開発用の SiO₂ 顕微鏡写真では移動再現誤差の p95 が 0.113 → 0.065 px。
-    模様や近接境界のある保留写真 5 枚では、移動再現誤差の p95 は各写真で同じ値
-    （0.154〜0.776 px）だった。
+    シルエットや加工品の直線端が例。模様のある普通の保留写真では、サブピクセルの
+    移動再現性は改善しなかった。
 
     戻り値は XLD の ``shape`` と ``cs`` (行, 列) と、点ごとの ``direction``、
     ``strength``、``snr``、``refined``、``standard_error`` を含む。
     ``refined`` は段差モデルを採用した点で真、放物線補間の点で偽。
-    ``standard_error`` は法線方向の位置誤差の概算値 [px]。境界を正しく検出できた場合の
-    値であり、模様や重なる境界での位置誤差を保証しない。
+    ``standard_error`` は法線方向の位置誤差の概算値 [px]。標本化、量子化、
+    モデルのずれを含む。飽和や段差の融合などで位置の誤差を推定できない点では NaN。
     法線角は列軸から行軸へのラジアンで、符号は区別しない。
     強度はチャネル平均テンソルの最大固有値の平方根。SNR は強度を画像の推定雑音
     (Sobel 単位) で割った値で、雑音がゼロの場合は相対丸め誤差を分母に使う。
 
-    Detect ordered subpixel edges in finite [0, 1] gray, single-channel, RGB or
+    Detect ordered subpixel edges in finite nonnegative gray, single-channel, RGB or
     RGBA arrays, ignoring alpha. The principal normal and strength come from
     the Sobel channel tensor (Di Zenzo, 1986). Set ``a`` to vary the threshold
     ``0.15 + 0.5*a`` relative to the image maximum. Responses at the level of
     input roundoff and pixels with no unique normal are omitted. ``b`` is unused.
     Fallback and warn policies clamp finite out-of-range knobs.
+    For resolved images, uniform gains from 1e-12 to 1e12 preserve the geometry
+    and uncertainty within floating-point roundoff. Strength uses input units.
+    Extreme gains can lose contrast to floating-point underflow or overflow.
+    Spatially constant images yield empty contours.
 
     Estimate each edge's normal and location from a blurred step fitted across
     nearby scans along its tangent. The tangent window shortens on bends.
-    Crowded edges, junctions, clipped windows, frame margins and large
-    residuals relative to noise keep the Sobel parabola. The area fit on isolated
-    straight steps also resolves duplicate scans and recovers supported endpoints.
+    Crowded edges, junctions, suspect saturation and large residuals relative to
+    noise keep the Sobel parabola. Windows that reach a rail need visible tapered
+    shoulders to establish the plateaus. Isolated straight steps yield one point
+    per scan crossing. Sharply sampled steps and blended steps can look alike.
     The relative threshold can hide weak edges. High noise can yield spurious contours.
 
     Use on isolated, high-contrast edges with smooth surroundings, such as
-    unclipped backlit silhouettes and straight machined edges. With noise SD
-    2/255, worst synthetic location p95 fell from 0.358 to 0.241 px on straight
-    steps and from 0.337 to 0.204 px on radius-50 px silhouettes. On the development
-    SiO₂ micrograph, shift-error p95 fell from 0.113 to 0.065 px. Fractional-shift
-    p95 stayed at the original value on each of five held-out photos with texture
-    and nearby boundaries, ranging from 0.154 to 0.776 px.
+    unclipped backlit silhouettes and straight machined edges. The held-out photos
+    were ordinary textured photographs and showed no improvement in fractional-shift
+    repeatability.
 
     Returns XLD ``shape`` and ordered ``cs`` (row, column) with point-aligned lists
     ``direction``, ``strength``, ``snr``, ``refined``, and ``standard_error``.
     ``refined`` is true for a step-model position and false for the parabola.
-    ``standard_error`` estimates normal-direction location error in pixels,
-    conditional on detecting the intended edge. Texture and overlapping edges
-    can cause errors larger than this estimate. Directions are axial normals in
+    ``standard_error`` estimates normal-direction location error in pixels with
+    allowances for sampling, quantisation and model error. It is conditional on
+    detecting the intended edge. A point with unidentifiable uncertainty has
+    ``NaN`` in this field, for example when clipping or a merged step makes the
+    edge location ambiguous. Directions are axial normals in
     radians from +column toward +row, in [-π/2, π/2). Strength is the square
     root of the largest eigenvalue of the mean channel tensor at the chosen
     pixel. SNR divides this strength by the image noise estimate in Sobel
@@ -424,20 +426,26 @@ def _step_contours(v, a, name):
     img = np.asarray(v)
     if not img.size or not (img.ndim == 2 or img.ndim == 3 and img.shape[-1] in (1, 3, 4)):
         raise _ColorEdgeInputError(f"{name}: expected a nonempty gray, RGB or RGBA image")
-    if img.dtype.kind not in "fbiu" or not (0 <= img.min() <= img.max() <= 1):
-        raise _ColorEdgeInputError(f"{name}: expected finite real samples in [0, 1]")
+    if img.dtype.kind not in "fbiu" or not (0 <= img.min() <= img.max() <= np.finfo(float).max / 8):
+        raise _ColorEdgeInputError(f"{name}: expected finite nonnegative samples with representable Sobel strength")
 
     # グレーの入力形式を揃え、フォールバックで符号付き法線を保つ。
     # Unify gray layouts and preserve the signed normal for fallback.
     has_normal = True
     if img.ndim == 2 or img.shape[-1] == 1:
         samples = img.reshape(img.shape[:2])
-        mag, ny, nx = gradient_normals(samples)
     elif np.array_equal(img[..., 0], img[..., 1]) and np.array_equal(img[..., 0], img[..., 2]):
         samples = img[..., 0]
+    else:
+        samples = img[..., :3]
+    # 2 のべき乗で作業画像を拡大縮小し、入力単位の強度は最後に復元する。
+    # Work at a power-of-two scale and restore strength in input units at the end.
+    maximum = float(samples.max())
+    _, exponent = np.frexp(maximum)
+    samples = np.ldexp(np.asarray(samples, np.float64), -exponent)
+    if samples.ndim == 2:
         mag, ny, nx = gradient_normals(samples)
     else:
-        samples = np.asarray(img[..., :3], np.float64)
         gxx, gyy, gxy = _color_gradient_tensor(samples)
         delta, cross = gxx - gyy, 2.0 * gxy
         gap = np.hypot(delta, cross)
@@ -447,33 +455,33 @@ def _step_contours(v, a, name):
         has_normal = gap > 0
         nx, ny = np.cos(angle), np.sin(angle)
 
-    return _trace_subpixel_steps(np.asarray(samples, np.float64), mag, ny, nx, a, has_normal)
+    contours = _trace_subpixel_steps(samples, mag, ny, nx, a, has_normal)
+    contours["strength"] = [np.ldexp(strength, exponent) for strength in contours["strength"]]
+    return contours
 
 
 def _edges_sub_pix_step(v, a, b):
     """グレー画像の段差を局所の法線方向にサブピクセル精度で測る。
 
-    有限な [0, 1] の 2 次元グレー画像から XLD を返す。``a`` は最大強度に
+    有限な非負の 2 次元グレー画像から XLD を返す。``a`` は最大強度に
     対するしきい値 ``0.15 + 0.5*a`` を決める。``b`` は未使用。接線に沿う走査線を
     まとめて段差を推定し、段差を支持できない場合は Sobel 強度の放物線補間を使う。
     ``direction``、``strength``、``snr``、``refined``、``standard_error`` と
-    適する画像の条件は ``edges_color_sub_pix_dizenzo`` と同じ。
-    飽和していない逆光のシルエットや加工品の直線端に向く。雑音 SD 2/255 の合成直線で
-    最悪 p95 は 0.358 → 0.241 px。保留写真 5 枚の移動再現誤差の p95 は各写真で
-    同じ値（0.154〜0.776 px）だった。数値は同じ段差推定器のグレー・RGB 試験による。
+    適する画像とゲインの条件は ``edges_color_sub_pix_dizenzo`` と同じ。
+    飽和していない逆光のシルエットや加工品の直線端に向く。模様のある普通の保留写真では
+    サブピクセルの移動再現性は改善しなかった。
 
-    Extract XLD contours from a finite [0, 1] two-dimensional gray image.
+    Extract XLD contours from a finite nonnegative two-dimensional gray image.
     ``a`` sets the relative Sobel threshold ``0.15 + 0.5*a`` and ``b`` is unused.
     The shared local fit pools neighboring scans along the tangent to estimate
     the normal and step location. Profiles with competing edges or insufficient
-    support can fall back to the Sobel parabola. The direction, strength, SNR,
-    refinement mark, standard error and suitability for different images follow
-    ``edges_color_sub_pix_dizenzo``.
+    support can fall back to the Sobel parabola. The gain range, point metadata and
+    image suitability follow ``edges_color_sub_pix_dizenzo``. The standard error
+    is in pixels along the normal. It is NaN when the data cannot support an estimate.
 
     Suitable for unclipped backlit silhouettes and straight machined edges.
-    In the shared gray and RGB validation, noise SD 2/255 gave a worst straight-step
-    p95 of 0.358 px before refinement and 0.241 px after. Fractional-shift p95 for
-    the five held-out photographs held at 0.154 to 0.776 px, depending on the photo.
+    Held-out ordinary textured photographs showed no improvement in fractional-shift
+    repeatability.
 
     Raises:
         ValueError: Empty, invalid-shape, nonfinite or out-of-range input.

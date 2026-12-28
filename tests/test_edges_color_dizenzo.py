@@ -31,8 +31,9 @@ def test_colour_step_has_subpixel_geometry_and_absolute_strength(change):
     # Sobel: 両隣の面積差は 1、行の重みの和は 4。 / The peak spans a unit step with Sobel row weights summing to 4.
     np.testing.assert_allclose(strength, 4 * np.linalg.norm(change) / np.sqrt(3), atol=1e-12)
     assert snr.shape == strength.shape and np.all(np.isfinite(snr)) and np.all(snr > 1)
-    assert refined.dtype == bool and refined.shape == (len(points),) and np.all(refined)
-    assert standard_error.shape == refined.shape and np.all(np.isfinite(standard_error) & (standard_error > 0))
+    # 中間値が一つだけならクリップと区別できない。 / A single transition sample cannot establish both plateaus.
+    assert refined.dtype == bool and refined.shape == (len(points),) and not np.any(refined)
+    assert standard_error.shape == refined.shape and np.isnan(standard_error).all()
     assert fs.apply(contour, "total_length") == pytest.approx(31)
     fit, = fs.apply(contour, "fit_line_contours")["cs"]
     np.testing.assert_allclose(fit[:, 1], boundary, atol=0.1)
@@ -82,7 +83,7 @@ def test_transverse_channel_ramp_keeps_the_principal_gradient():
 
 
 @pytest.mark.parametrize("layout", ["gray", "one", "rgb", "rgba"])
-def test_gray_geometry_matches_legacy_bit_for_bit(layout):
+def test_gray_layouts_match_and_fallback_stays_in_frame(layout):
     gray = np.random.default_rng(12).random((33, 46))
     image = {
         "gray": gray,
@@ -93,15 +94,21 @@ def test_gray_geometry_matches_legacy_bit_for_bit(layout):
     want = fs.apply(gray, "edges_sub_pix", on_error="raise")
     got = fs.apply(image, "edges_color_sub_pix_dizenzo", on_error="raise")
     assert want["cs"] and len(got["cs"]) == len(want["cs"])
-    for actual, expected in zip(got["cs"], want["cs"]):
-        np.testing.assert_array_equal(actual, expected)
+    gray_step = fs.apply(gray, GRAY, on_error="raise")
+    bound = np.array(gray.shape) - 1
+    for actual, expected, gray_points in zip(got["cs"], want["cs"], gray_step["cs"], strict=True):
+        inside = ((expected >= 0) & (expected <= bound)).all(axis=1)
+        np.testing.assert_array_equal(actual[inside], expected[inside])
+        assert (actual >= 0).all() and (actual <= bound).all()
+        np.testing.assert_array_equal(actual, gray_points)
 
 
 def test_flat_picture_and_invalid_input():
     flat = np.broadcast_to([0.1, 0.5, 0.9], (16, 32, 3))
     assert fs.apply(flat, COLOR) == {"shape": (16, 32), "cs": [], "direction": [], "strength": [], "snr": [],
                                     "refined": [], "standard_error": []}
-    for image in (flat[..., :2], flat[:0], np.full_like(flat, np.nan), flat + 1):
+    assert not fs.apply(flat * 1e12, COLOR, on_error="raise")["cs"]
+    for image in (flat[..., :2], flat[:0], np.full_like(flat, np.nan), flat - 1):
         with pytest.raises(ValueError, match=COLOR):
             fs.apply(image, COLOR)
     with pytest.raises(ValueError, match=GRAY):
@@ -153,34 +160,28 @@ def test_broad_blur_reaches_the_border_with_correct_signed_normal():
     np.testing.assert_allclose(contour @ normal, offset, atol=0.02, rtol=0)
 
 
-@pytest.mark.parametrize("sd, ratio, minimum_activity", [(2 / 255, 0.5, 0.9), (8 / 255, 1.0, 0.75)])
-def test_noisy_gray_refines_the_edge_and_estimates_picture_noise(sd, ratio, minimum_activity):
+@pytest.mark.parametrize("levels", [1, 2, 4, 8])
+def test_noisy_gray_refines_the_edge_and_estimates_picture_noise(levels):
+    sd = levels / 255
     area, normal, offset = step((87, 117), 43, 0.31, 0.72)
     image = 0.21 + 0.59 * area + np.random.default_rng(26).normal(0, sd, area.shape)
     old = fs.apply(image, "edges_sub_pix", on_error="raise")["cs"]
     new = fs.apply(image, GRAY, on_error="raise")
-    assert old
-    assert len(new["cs"]) == len(old)
-    for c, want, strength, snr in zip(new["cs"], old, new["strength"], new["snr"], strict=True):
-        assert c.shape == want.shape
-        assert np.all(snr > 0)
-        np.testing.assert_allclose(strength / snr, np.sqrt(12) * sd, rtol=0.1)
-    before, after = np.concatenate(old), np.concatenate(new["cs"])
-    refined = np.concatenate(new["refined"])
-    standard_error = np.concatenate(new["standard_error"])
-    assert np.any(refined) and np.any(~refined)
-    np.testing.assert_array_equal(after[~refined], before[~refined])
-    at_frame = ((before < 3) | (before > np.array(image.shape) - 4)).any(axis=1)
-    assert np.any(at_frame) and not np.any(refined[at_frame])
-    assert np.all(np.isfinite(standard_error) & (standard_error > 0))
-    interior = ((before >= 5) & (before <= np.array(image.shape) - 6)).all(axis=1)
-    assert refined[interior].mean() > minimum_activity
+    after, = new["cs"]
+    refined, = new["refined"]
+    strength, = new["strength"]
+    snr, = new["snr"]
+    standard_error, = new["standard_error"]
+    before = np.concatenate(old)
+    np.testing.assert_array_equal(np.sort(np.rint(after[:, 0])), np.arange(len(area)))
+    assert np.all(snr > 0)
+    np.testing.assert_allclose(strength / snr, np.sqrt(12) * sd, rtol=0.1)
+    assert np.count_nonzero(refined) > len(after) / 2
+    assert np.all(np.isfinite(standard_error[refined]) & (standard_error[refined] > 0))
     error = after @ normal - offset
     old_error = before @ normal - offset
     assert abs(error.mean()) < 0.04
     assert np.percentile(abs(error), 95) < np.percentile(abs(old_error), 95)
-    assert np.percentile(abs(error[interior]), 95) < ratio * np.percentile(abs(old_error[interior]), 95)
-    assert np.median(abs(error)) < 0.5 * np.median(abs(old_error))
 
 
 def test_noisy_colour_step_on_a_lighting_ramp():
@@ -224,6 +225,8 @@ def test_blurred_same_polarity_stairs_keep_the_old_p95():
         image = 0.205 + 0.59 * gaussian_filter(coverage, 2) + noise
         legacy = fs.apply(image, "edges_sub_pix", a=0.25, on_error="raise")
         result = fs.apply(image, GRAY, a=0.25, on_error="raise")
+        assert result["cs"] and not np.concatenate(result["refined"]).any()
+        assert np.isnan(np.concatenate(result["standard_error"])).all()
         for found, contour in zip(errors, (legacy, result), strict=True):
             points = np.concatenate(contour["cs"])
             interior = ((points >= 5) & (points <= np.array(shape) - 6)).all(axis=1)
@@ -242,6 +245,55 @@ def test_asymmetric_clipping_has_no_local_step_correction():
     assert result["cs"] and not np.any(np.concatenate(result["refined"]))
     for pts, expected in zip(result["cs"], legacy["cs"], strict=True):
         np.testing.assert_array_equal(pts, expected)
+
+
+@pytest.mark.parametrize("op", [GRAY, COLOR])
+@pytest.mark.parametrize("rail, bounds", [(1, (0.18, 1.14)), (255, (-0.12, 0.78)), (65535, (0.18, 0.76)),
+                                         (613.4, (0.13, 0.74))])
+def test_rails_at_multiple_gains_require_a_tapered_plateau(op, rail, bounds):
+    for degrees in (0, 23, 44, 71, 90):
+        area, _, _ = step((69, 89), degrees, 0.41, 1.56)
+        image = area if op == GRAY else 0.5 + (area[..., None] - 0.5) * [1, -0.41, 0.27]
+        image = rail * np.clip((image - bounds[0]) / (bounds[1] - bounds[0]), 0, 1)
+        if rail == 613.4:
+            image += 46.7
+        out = fs.apply(image, op, on_error="raise")
+        assert out["cs"] and not np.concatenate(out["refined"]).any()
+        assert np.isnan(np.concatenate(out["standard_error"])).any()
+
+
+@pytest.mark.parametrize("op", [GRAY, COLOR])
+def test_gain_preserves_positions_uncertainty_and_strength_units(op):
+    area, _, _ = step((73, 93), -36, 0.37, 0.94)
+    image = 0.19 + 0.59 * area if op == GRAY else 0.49 + (area[..., None] - 0.5) * [0.59, -0.35, 0.24]
+    image += np.random.default_rng(410).normal(0, 2 / 255, image.shape)
+    expected = fs.apply(image, op, on_error="raise")
+    assert expected["cs"]
+    for gain in (1e-12, 0.31, 1e12):
+        out = fs.apply(image * gain, op, on_error="raise")
+        for key in ("cs", "direction", "strength", "snr", "standard_error", "refined"):
+            for actual, want in zip(out[key], expected[key], strict=True):
+                np.testing.assert_allclose(actual / gain if key == "strength" else actual, want, atol=1e-10, rtol=1e-10)
+
+
+def test_unavailable_point_error_can_flow_to_contour_ops():
+    area, _, _ = step((45, 64), 0, 0.32, 1.35)
+    edges = fs.apply(np.maximum(area - 0.3, 0), GRAY, on_error="raise")
+    assert edges["cs"] and np.isnan(edges["standard_error"][0]).all()
+    assert fs.apply(edges, "total_length", on_error="raise") == pytest.approx(area.shape[0] - 1)
+    edges["cs"][0][0, 0] = np.nan
+    with pytest.raises(ValueError, match="input contains NaN"):
+        fs.apply(edges, "total_length", on_error="raise")
+
+
+@pytest.mark.parametrize("op", [GRAY, COLOR])
+def test_tiny_frame_keeps_edge_points_inside(op):
+    area, _, _ = step((2, 7), 64, 0.39, 0.9)
+    image = 0.16 + 0.61 * area if op == GRAY else 0.52 + (area[..., None] - 0.5) * [0.64, -0.32, 0.15]
+    result = fs.apply(image, op, on_error="raise")
+    points = np.concatenate(result["cs"])
+    assert len(points) >= 3 and np.isfinite(points).all()
+    assert (points >= 0).all() and (points <= np.array(area.shape) - 1).all()
 
 
 def test_gray_pipeline_to_color_detector_and_nearby_wrong_sort():

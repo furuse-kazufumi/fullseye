@@ -2783,6 +2783,7 @@ def _check_input_sort(v, op):
 #: 見る sort。dtype は既に fail-closed だが、**値域は書いてあるだけで誰も検査して
 #: いなかった**(2026-09-08)。
 _RANGE_CONTRACT_SORTS = frozenset({"image", "color"})
+_SCALE_INVARIANT_EDGE_OPS = frozenset({"edges_color_sub_pix_dizenzo", "edges_sub_pix_step"})
 
 #: [0,1] からこれだけ外れたら契約違反とみなす(丸め・フィルタのわずかな
 #: オーバーシュートを弾かないための幅)。
@@ -2806,7 +2807,7 @@ def _check_input_range(v, op, *, in_sort=None):
         return None
     in_sort = op.in_sort if in_sort is None else in_sort
     # abs_image は符号つき中間画像を受け取る。 / abs_image documents signed intermediates.
-    if in_sort not in _RANGE_CONTRACT_SORTS or op.name == "abs_image":
+    if in_sort not in _RANGE_CONTRACT_SORTS or op.name == "abs_image" or op.name in _SCALE_INVARIANT_EDGE_OPS:
         return None
     if isinstance(v, PrecisionUnion):
         if v.dtype.kind != "f" or 0 in v.shape:
@@ -2971,7 +2972,7 @@ def _guard_input(v, op, policy):
     range_error = _check_input_range(v, op) if err is None else None
     err = err or range_error or volume_axis or color_axis
     if err is None:
-        if op.in_sort in ("image", "color") and op.name != "abs_image":
+        if op.in_sort in ("image", "color") and op.name != "abs_image" and op.name not in _SCALE_INVARIANT_EDGE_OPS:
             _bs._warn_if_0_255(op.name, v)
         return
     # 1.3.x: 後から見つかった op は raise でも警告だけ(空・型の誤りは今までどおり拒否)。
@@ -3952,6 +3953,14 @@ def _nonfinite_leaf(x, depth=0):
         return None
     if isinstance(x, dict):
         for k, v in x.items():
+            # 点と対応する位置誤差の NaN は未推定を表す。 / A point-aligned XLD error can be unavailable.
+            if k == "standard_error" and "shape" in x and isinstance(x.get("cs"), list) and isinstance(v, list):
+                if len(v) == len(x["cs"]) and all(
+                    isinstance(p, np.ndarray) and p.ndim == 2 and p.shape[1] == 2
+                    and isinstance(s, np.ndarray) and s.shape == (len(p),) and s.dtype.kind == "f"
+                    and not np.isinf(s).any() for p, s in zip(x["cs"], v)
+                ):
+                    continue
             hit = _nonfinite_leaf(v, depth + 1)
             if hit is not None:
                 return "key %r: %s" % (k, hit)
