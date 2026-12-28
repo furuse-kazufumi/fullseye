@@ -27,9 +27,9 @@ with those given to :func:`good_shape_calibrate`, the limit is also at least the
 over sets of good parts; for one set of 99 parts and 1 % asked the rate can be up to 3 % (``one_set_95``). All of it is for parts
 made and measured like the good ones.
 
-Measured for 1 % asked, on other good parts, 9 to 12 models each: Gaussian noise 0.3 to 1.3 % on average for 10 to 200 parts,
-6 % with the worst model; noise with outliers (Student, 3 degrees of freedom) 12 % (worst 20 %) with 10 parts, 4 % (7 %) with 20,
-1.3 % (3 %) with 50, 1.1 % (2.5 %) with 99. 5 to 10 % of the good parts are ``unsure``.
+Measured for 1 % asked, on other good parts, 9 to 12 models each: Gaussian noise 0.1 to 1.1 % on average for 10 to 200 parts,
+3.5 % with the worst model; noise with outliers (Student, 3 degrees of freedom) 12 % (worst 20 %) with 10 parts, 4 % (7 %) with 20,
+1.4 % (3.5 %) with 50, 1.1 % (2.5 %) with 99. 5 to 10 % of the good parts are ``unsure``.
 
 **Bad parts among the good ones.** A good part that the others do not explain is named in ``suspects`` and set aside.
 A new part that only passes when the suspects count as good is ``unsure``. If they are good, say so: ``suspects="keep"``.
@@ -232,7 +232,7 @@ def _geometry(shape):
             "sag": ln * (turn + after) / 16, "smooth": (np.abs(turn) < _TURN) & (np.abs(after) < _TURN)}
 
 
-def _off(rest, nrm, geo, slide=None):
+def _off(rest, nrm, geo, slide=None, learning=False):
     """Signed distance across a closed outline per point. Where a point also moved along it, across alone is wrong: round a bend it
     sees a point that only slid, and at a corner it does not see one that moved along the diagonal. There the distance to
     the outline near it counts, as large as the same distance straight across would be. The outline between two points is the
@@ -241,7 +241,8 @@ def _off(rest, nrm, geo, slide=None):
     n = np.sum(rest * nrm, axis=-1)
     along = np.abs(rest[:, 1] * nrm[:, 0] - rest[:, 0] * nrm[:, 1])
     corner = geo["turn"] >= _TURN
-    at = np.nonzero(corner | (along * np.sin(np.minimum(geo["turn"], 1.0) / 2) > 0.25 * np.abs(n)))[0]
+    # the good parts are measured straight across on smooth stretches: what is excused there only for some would bend their law
+    at = np.nonzero(corner if learning else corner | (along * np.sin(np.minimum(geo["turn"], 1.0) / 2) > 0.25 * np.abs(n)))[0]
     at = at[np.isfinite(n[at])]
     if not len(at):
         return n
@@ -264,7 +265,8 @@ def _off(rest, nrm, geo, slide=None):
     left = h - np.clip(h, np.minimum(top, 0), np.maximum(top, 0))
     d = np.sqrt(np.min(np.maximum(np.sum(q * q, axis=2) - h * h, 0.0) + left * left, axis=1))
     straight, flat = np.abs(n[at]), d / np.maximum(np.cos(geo["turn"][at] / 2), 0.3)
-    d = np.where(corner[at] & (flat >= 0.5 * straight), np.maximum(straight, d), np.minimum(flat, straight))
+    d = np.where(corner[at] & (flat >= 0.5 * straight), np.maximum(straight, d),
+                 np.where(~corner[at] & (slide is None) & (along[at] > 0.1 * geo["len"][at]), flat, np.minimum(flat, straight)))
     n[at] = np.where(n[at] < 0, -1.0, 1.0) * d
     return n
 
@@ -386,18 +388,18 @@ def _fit(par, y, meas, robust, settle=0):
     return yal, rest, b, w
 
 
-def _across(rest, nrm, geo=None, slide=None):
+def _across(rest, nrm, geo=None):
     """Per point the squared rest: across a closed outline (sliding along it does not count), else the mean per axis."""
     if nrm is not None:
-        return _off(rest, nrm, geo, slide) ** 2 if geo is not None else np.sum(rest * nrm, axis=-1) ** 2
+        return _off(rest, nrm, geo, learning=True) ** 2 if geo is not None else np.sum(rest * nrm, axis=-1) ** 2
     return np.sum(rest ** 2, axis=-1) / rest.shape[-1]
 
 
-def _standard(rest, nrm, sd, meas, widths, geo, slide=None):
+def _standard(rest, nrm, sd, meas, widths, geo, slide=None, learning=False):
     """(W, M) squared standardised rests per width."""
     if nrm is None:
         return np.where(meas, _across(rest, None) / sd ** 2, np.nan)[None]
-    z = _off(rest, nrm, geo, slide) / sd
+    z = _off(rest, nrm, geo, slide, learning) / sd
     return np.stack([_smooth(z, meas, w) ** 2 for w in widths])
 
 
@@ -482,7 +484,7 @@ def _learn(x, n_components, kmax, d0, closed):
     nu = float(max(N - 1 - k, 2) + d0)
     limits, tops = [], np.zeros((N, len(widths)))
     lever = [_lever(f[2], v_, N - 1) for f, (_, _, v_) in zip(fits, left)]
-    z2 = np.stack([_standard(f[1], nrm, np.sqrt(var_out[i] * lever[i]), meas, widths, geo)
+    z2 = np.stack([_standard(f[1], nrm, np.sqrt(var_out[i] * lever[i]), meas, widths, geo, learning=True)
                    for i, f in enumerate(fits)], axis=1)                                                  # (W, N, M)
     for j, w in enumerate(widths):
         q, scale = z2[j], np.ones(M)

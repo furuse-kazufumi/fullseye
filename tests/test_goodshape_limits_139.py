@@ -499,3 +499,19 @@ def test_the_promise_ends_at_one_in_n_plus_one(n):
     edge = 1 / (n + 1)
     got = [good_shape_inspect(m, BOX, false_alarm=f)["false_alarm"]["promised"] for f in (edge * (1 + 1e-9), edge, edge * (1 - 1e-9))]
     assert got == [True, True, False]
+
+
+@pytest.mark.parametrize("size", [0.98, 1.02])
+def test_a_rounded_part_from_a_picture_stays_a_matter_of_size(size):
+    import importlib.util
+    from pathlib import Path
+    path = Path(__file__).resolve().parents[1] / "examples" / "good_shape_from_pictures.py"
+    spec = importlib.util.spec_from_file_location("good_shape_pictures_139", path)
+    ex = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ex)
+    rng = np.random.default_rng(2)
+    cs = [ex.contour(ex.picture(rng)) for _ in range(20)]
+    first = good_shape_outline(cs[0])
+    m = good_shape_model([good_shape_outline(c, first) for c in cs])
+    got = [good_shape_inspect(m, good_shape_outline(ex.contour(ex.picture(rng, size=size)), m)) for _ in range(8)]
+    assert sum(r["kinds"] == ["size"] for r in got) >= 7
