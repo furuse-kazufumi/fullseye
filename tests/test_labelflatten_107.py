@@ -558,3 +558,59 @@ def test_a_far_rim_seen_whole_is_not_called_a_cone_for_sure():
     front = rp[np.abs(np.linspace(-180, 180, 36, endpoint=False)) < 85]          # the half that shows on a can
     r = surface_from_edges(ed, K, R, rim_points=front + np.random.default_rng(1).normal(0, 0.1, front.shape))
     assert r["kind"] == "cylinder"
+
+
+def _turned(lab, lp, turns, shade=1.0):
+    A, d = np.array([0.0, 0.0, 260.0]), np.array([0.0, 1.0, 0.0])
+    out = []
+    for i, turn in enumerate(turns):
+        img = cylinder_label_render(lab, lp, K, A, d, R, (480, 640), phi0_label_deg=-180.0 + turn)
+        out.append(cylinder_flatten(img * shade ** i, K, A, d, R, mm_per_px=lp, phi_range_deg=(-90, 90),
+                                    s_range_mm=(-15, 15)))
+    return out
+
+
+@pytest.mark.parametrize("contrast", [0.8, 0.05])
+def test_a_wrong_turn_is_measured_whatever_the_contrast(contrast):
+    from labelflatten import cylinder_stitch
+    lp, turns = 0.25, (0.0, 90.0, 180.0, 270.0)
+    rng = np.random.default_rng(2)
+    H, W = int(80 / lp), int(round(2 * math.pi * R / lp))
+    lab = 0.5 + contrast * (np.kron(rng.random((H // 6 + 1, W // 6 + 1)), np.ones((6, 6)))[:H, :W] - 0.5)
+    flats = _turned(lab, lp, turns, shade=0.8)
+    good = cylinder_stitch(flats, turns)
+    assert len(good["overlaps"]) == 4
+    assert all(math.hypot(*p["shift_px"]) < 0.8 for p in good["overlaps"])
+    assert not any("do not lie" in t for t in good["notes"])
+    bad = cylinder_stitch(flats, (0.0, 91.0, 180.0, 270.0))
+    named = [t for t in bad["notes"] if "do not lie" in t]
+    assert len(named) == 2                                              # photo 1 against 0 and against 2
+    p01 = next(p for p in bad["overlaps"] if p["photos"] == (0, 1))
+    assert p01["turn_off_deg"] == pytest.approx(1.0, abs=0.1)
+    assert abs(p01["shift_mm"][1]) == pytest.approx(math.radians(1) * R, abs=0.05)
+
+
+def test_turns_that_cannot_be_checked_are_said():
+    from labelflatten import cylinder_stitch
+    lp, turns = 0.25, (0.0, 90.0, 180.0, 270.0)
+    W = int(round(2 * math.pi * R / lp))
+    for lab, why in ((np.full((320, W), 0.6), "nothing to compare"), (checker(R, lp), "repeats")):
+        st = cylinder_stitch(_turned(lab, lp, turns), turns)
+        assert all(p["shift_px"] is None and why in p["why_not"] for p in st["overlaps"])
+        assert any("were not checked" in t for t in st["notes"])
+    with pytest.raises(ValueError, match="turns_deg"):
+        cylinder_stitch(_turned(lab, lp, turns[:2]), (0.0, float("nan")))
+
+
+def test_bars_tell_the_turn_but_not_the_shift_along_them():
+    from labelflatten import cylinder_stitch
+    lp, turns = 0.25, (0.0, 90.0, 180.0, 270.0)
+    W = int(round(2 * math.pi * R / lp))
+    bars = np.repeat(np.random.default_rng(3).integers(0, 2, W // 4 + 1), 4)[:W].astype(float)
+    flats = _turned(np.tile(bars, (320, 1)), lp, turns)
+    st = cylinder_stitch(flats, (0.0, 92.0, 180.0, 270.0))
+    p = st["overlaps"][0]
+    assert math.isnan(p["shift_px"][0]) and p["turn_off_deg"] == pytest.approx(2.0, abs=0.15)
+    assert any("do not lie" in t for t in st["notes"])
+    st = cylinder_stitch(flats, (0.0, 90.0 + 9.0, 180.0, 270.0), search_deg=5.0)
+    assert st["overlaps"][0]["shift_px"] is None                        # past the search: not a made-up number
