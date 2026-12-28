@@ -81,3 +81,28 @@ def test_15_many_edge_points_are_quick_and_give_the_same_uncertainty(n, tilt):
     assert time.process_time() - t < 2.0                              # 0.1 s here; it was 25 s and more
     few = [lf.cylinder_from_edges([e[i::n // 50] for e in ed], K, R)["position_sd_mm"] for i in range(8)]
     assert can["position_sd_mm"] == pytest.approx(np.mean(few) / math.sqrt(n // 50), rel=0.35)
+
+
+# ---- 2. a short edge with a few points far away ----------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("off", [[(180, 45), (-170, -50)], [(0, 60), (150, -30), (-190, 25)]])
+def test_2_far_wrong_points_do_not_take_over_a_short_edge(off):
+    K, R = cam(1100, 700, 800), 25.0
+    A, d = np.array([3.0, 0.0, 270.0]), np.array([0.0, 1.0, 0.1])
+    ed = tangent(A, d, R, K, (np.linspace(-1.5, 1.5, 12), np.linspace(-40, 40, 25)))
+    true = lf.cylinder_from_edges(ed, K, R)["distance_mm"]
+    bad = np.vstack([ed[0], ed[0].mean(0) + off])
+    can = lf.cylinder_from_edges([np.random.default_rng(0).permutation(bad), ed[1]], K, R)
+    assert can["edge_points_used"][0] == (12, len(bad)) and can["distance_mm"] == pytest.approx(true, abs=1e-6)
+
+
+def test_2_good_far_points_stay_and_the_note_says_they_carry_the_direction():
+    K, R = cam(1100, 700, 800), 25.0
+    A, d = np.array([3.0, 0.0, 270.0]), np.array([0.0, 1.0, 0.1])
+    s = np.r_[np.linspace(-1.5, 1.5, 12), -40, 40]
+    rng = np.random.default_rng(4)
+    ed = [e + rng.normal(0, 0.15, e.shape) for e in tangent(A, d, R, K, (s, np.linspace(-40, 40, 25)))]
+    can = lf.cylinder_from_edges(ed, K, R)
+    assert can["edge_points_used"][0] == (14, 14) and "rests on 2 of its points" in " ".join(can["notes"])
+    even = lf.cylinder_from_edges(tangent(A, d, R, K, np.linspace(-40, 40, 9)), K, R)
+    assert "rests on" not in " ".join(even["notes"])

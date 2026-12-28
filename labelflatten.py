@@ -200,18 +200,25 @@ def _straight(q, k):
         i, j = np.triu_indices(idx.size, 1)
         a, b = p[idx[i]], p[idx[j]]
         L = np.linalg.norm(b - a, axis=1)
-        ok = L > 0.2 * np.ptp(p @ _fit_dir(p)[1])
+        # the length that most points span (points evenly along it lie a quarter of it from their middle, in the median): the
+        # whole extent would be set by a few points far away
+        mid = np.median(p, axis=0)
+        span = 4 * float(np.median(np.linalg.norm(p - mid, axis=1)))
+        ok = L > 0.2 * span
         a, t = a[ok], ((b - a) / np.maximum(L, 1e-300)[:, None])[ok]
         if len(a):
             r = np.abs((p[idx, 0][None] - a[:, :1]) * t[:, 1:] - (p[idx, 1][None] - a[:, 1:]) * t[:, :1])
             m = int(np.argmin(np.median(r, axis=1)))
+            # the line of the points in that span is known less well far beyond it
+            x = np.abs((p - mid) @ t[m]) / max(span, 1e-300)
+            far = np.where(x > 0.75, np.sqrt(1 + (x / 0.29) ** 2 / (n / 2)), 1.0)
             keep = np.abs((p[:, 0] - a[m, 0]) * t[m, 1] - (p[:, 1] - a[m, 1]) * t[m, 0]) <= \
-                max(wide * 1.4826 * float(np.median(r[m])), 0.5)
+                max(wide * 1.4826 * float(np.median(r[m])), 0.5) * far
             for _ in range(5):
                 c, d = _fit_dir(p[keep])
                 e = (p[:, 0] - c[0]) * d[1] - (p[:, 1] - c[1]) * d[0]
                 sd = 1.4826 * float(np.median(np.abs(e[keep]))) * math.sqrt(keep.sum() / max(keep.sum() - 2, 1))
-                new = np.abs(e) <= max(wide * sd, 0.15)
+                new = np.abs(e) <= max(wide * sd, 0.15) * far
                 if new.sum() < 4 or np.array_equal(new, keep):
                     break
                 keep = new
@@ -292,6 +299,14 @@ def _flat_coords(rays, X, d, R):
     t = (-b - np.sqrt(np.where(disc >= 0, disc, np.nan))) / (2 * a)
     w = t[:, None] * rays - X
     return w @ d_, R * np.arctan2(w @ e2, w @ e1)
+
+
+def _rests_on_few(q):
+    """How many of an edge's points lie far beyond the rest and settle its direction alone (0: none do)."""
+    x = q[:, :2] / q[:, 2:]
+    r = np.linalg.norm(x - np.median(x, axis=0), axis=1)
+    far = r > 3 * 2 * float(np.median(r))                       # three times the half length that most points span
+    return int(far.sum()) if len(q) >= 8 and 0 < far.sum() <= 3 and np.sum(r[far] ** 2) > 0.5 * np.sum(r ** 2) else 0
 
 
 def _edges(edge_lines, k, dist, op):
@@ -466,6 +481,10 @@ def cylinder_from_edges(edge_lines, K, radius_mm, *, dist=None):
         notes.append("%d of %d and %d of %d edge points are off the line of the others and were left out%s" % (
             lost[0], used[0][1], lost[1], used[1][1],
             ": check the edges, that is many" if max(a_ / b_ for a_, (_, b_) in zip(lost, used)) > 0.25 else ""))
+    few = [_rests_on_few(q) for q in Q]
+    if any(few):
+        notes.append("the direction of an edge rests on %d of its points, far from the others: if they are not on the edge, the "
+                     "axis is wrong and position_sd_mm does not show it" % max(few))
     # the length along the axis that the edges cover
     along = _edge_lengths(Q, best, d, R)
     return {"axis_point_mm": best, "axis_dir_mm": d, "distance_mm": dist_mm, "half_angle_deg": half,
