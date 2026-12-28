@@ -61,7 +61,7 @@ def test_a_surface_that_unrolls_keeps_every_length(mesh):
 def test_a_sphere_is_stretched_at_the_rim_and_says_so():
     V, F = cap()
     r = M.mesh_unfold(V, F)
-    assert r["ok"] and any("does not unroll" in t for t in r["notes"])
+    assert r["ok"] and "does not unroll" in " ".join(r["notes"])
     height = V[F].mean(1)[:, 2]
     assert r["stretch_max"][height < 21].mean() > 1.05 and r["area_ratio"][height > 29].mean() < 0.95
 
@@ -135,7 +135,7 @@ def test_holes_stay_open_and_a_wide_cone_can_be_cut_to_its_hole():
     assert flat["ok"] and len(flat["summary"]["holes"]) == 1 and flat["summary"]["stretch_max"] < 1 + 1e-9
     V, F = tube(slope=2.0)                                              # half angle 63 degrees: its inner rim turns like a hole
     flat = M.mesh_unfold(V, F)
-    assert flat["summary"]["stretch_max"] > 1.02 and any("holes=True" in t for t in flat["notes"])
+    assert flat["summary"]["stretch_max"] > 1.02 and "holes=True" in " ".join(flat["notes"])
     flat = M.mesh_unfold(*M.mesh_cut_open(V, F, holes=True))
     assert flat["summary"]["stretch_max"] < 1 + 1e-9 and flat["ok"]
 
@@ -164,13 +164,22 @@ def test_what_a_mesh_can_not_show_is_told():
     V, F = cylinder(arc=340, nu=12, nv=4)                               # 28 degrees across each facet
     r = M.mesh_unfold(V, F)
     assert r["summary"]["chord_shortening"] == pytest.approx(math.radians(340 / 12) ** 2 / 24, rel=0.02)
-    assert any("coarse" in t for t in r["notes"])
+    assert "coarse" in " ".join(r["notes"])
     V, F = cylinder(r=30, arc=100, h=50, nu=52, nv=50)
     noisy = V + np.random.default_rng(3).normal(0, 0.05, V.shape)
     r = M.mesh_unfold(noisy, F)
     assert r["summary"]["noise_mm"] == pytest.approx(0.05, rel=0.1)
-    assert any("scatter" in t and "read off the mesh" in t for t in r["notes"]) and not any("coarse" in t for t in r["notes"])
-    assert not any("scatter" in t for t in M.mesh_unfold(noisy, F, noise_mm=0.0)["notes"])
+    assert any("scatter" in t and "read off the mesh" in t for t in r["notes"]) and not "coarse" in " ".join(r["notes"])
+    assert not "scatter" in " ".join(M.mesh_unfold(noisy, F, noise_mm=0.0)["notes"])
+
+
+def test_the_settings_that_the_ledger_probe_can_not_move():
+    V, F = cap(half_deg=70, n=30)
+    done = M.mesh_unfold(V, F)
+    short = M.mesh_unfold(V, F, iters=1)
+    assert short["rounds"] == 1 and not short["ok"] and "not settled" in " ".join(short["notes"])
+    rough = M.mesh_unfold(V, F, tol=1e-2)
+    assert rough["rounds"] < done["rounds"] and not np.allclose(rough["uv"], done["uv"], atol=1e-6)
 
 
 def test_a_path_over_a_hole_or_past_the_edge():

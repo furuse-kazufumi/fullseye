@@ -111,6 +111,12 @@ def main():
         print("   場所 (%.1f, %.1f, %.1f) mm、真値との差 %.2f mm" % (*where, np.linalg.norm(where - true)))
         checks.append(np.linalg.norm(where - true) < 0.3)
 
+    # 図面の穴の位置(3-D)を平らな絵へ写す: 検査の範囲をそこに置ける
+    hole = LG.mesh_unfold_to_flat(flat, [on_ball(-20, 15)], grid=pic)
+    r, c = np.round(hole["pixels"][0]).astype(int)
+    print("   図面の点は平らな絵の (%d, %d) 画素、面からの距離 %.3f mm" % (r, c, hole["distance_mm"][0]))
+    checks.append(np.linalg.norm(pic["points"][r, c] - on_ball(-20, 15)) < 0.15)
+
     # ---- 2. 型取り: 穴の開いた円すいの筒 ---- #
     n, k, r0, r1, h = 120, 24, 40.0, 25.0, 60.0
     a, b = (x.ravel() for x in np.meshgrid(np.arange(n), np.arange(k + 1), indexing="ij"))

@@ -8409,9 +8409,10 @@ def _unfold_sheet(turn=2.0, n=12):
     return np.c_[30 * np.cos(u), 30 * np.sin(u), 6.0 * j], np.r_[np.c_[p, q, q + 1], np.c_[p, q + 1, p + 1]]
 
 
-def _unfold_flat():
+def _unfold_flat(hole=False):
     import meshunfold
-    return meshunfold.mesh_unfold(*_unfold_sheet())
+    v, f = _unfold_sheet()
+    return meshunfold.mesh_unfold(v, np.delete(f, 17, 0) if hole else f)
 
 
 def _b_cad_compare(pool, rng):
@@ -9297,7 +9298,7 @@ OP_ARG_BUILDERS = {
     "soft_solid_mesh": _b_soft_solid, "soft_box_mesh": _b_soft_box, "soft_material": _b_soft_material,
     "soft_equilibrium": _b_soft_equilibrium, "soft_grip": _b_soft_grip,
     "mesh_cut_open": lambda pool, rng: (_unfold_sheet(2 * np.pi), {}), "mesh_unfold": lambda pool, rng: (_unfold_sheet(), {}),
-    "mesh_unfold_raster": lambda pool, rng: ((_unfold_flat(), 1.0), {}),
+    "mesh_unfold_raster": lambda pool, rng: ((_unfold_flat(hole=True), 1.0), {"values": _unfold_sheet()[0][:, 2]}),
     "mesh_unfold_to_3d": lambda pool, rng: ((_unfold_flat(), rng.uniform(3, 20, (6, 2))), {}),
     "mesh_unfold_to_flat": lambda pool, rng: ((_unfold_flat(), _unfold_sheet()[0][::7] + 0.1), {}),
     "mesh_unfold_length": lambda pool, rng: ((_unfold_flat(), [[3.0, 4.0], [40.0, 15.0]]), {}),

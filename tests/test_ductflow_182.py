@@ -60,7 +60,7 @@ def test_closed_forms_from_the_outline(name):
 def test_a_thin_slot_across_the_pixels_is_told():
     y, x = np.mgrid[:40, :40]
     r = duct_flow((abs(y - x) < 2.2) & (abs(y + x - 39) < 25), 1e-3, **ONE)            # 3 pixels wide, at 45 degrees
-    assert any("6 or fewer pixels" in t for t in r["notes"])
+    assert "6 or fewer pixels" in " ".join(r["notes"])
 
 
 @pytest.mark.parametrize("scale", [1, 255])
@@ -73,7 +73,7 @@ def test_a_picture_says_what_its_pixels_hide(scale):
     for rad in (6, 12, 24):
         r = duct_flow(disk(rad, 27.4, 27.7, (56, 56)), 1e-3, **ONE)
         off = abs(r["flow_rate_m3_s"] / (math.pi * rad ** 4 / 8 * 1e-12) - 1)
-        assert off < r["wall_half_pixel_sensitivity"] and any("half a pixel" in t for t in r["notes"])
+        assert off < r["wall_half_pixel_sensitivity"] and "half a pixel" in " ".join(r["notes"])
 
 
 def test_the_contours_of_a_grey_picture_are_an_outline():
@@ -107,7 +107,7 @@ def test_a_flow_that_is_not_laminar_is_told_with_and_without_the_density():
         assert slow["laminar"] is True and slow["reynolds_number"] == pytest.approx(53, abs=1)
         unknown = duct_flow(m, 1e-3, viscosity_pa_s=1e-3, flow_rate_m3_s=2e-4)
     assert unknown["laminar"] is None and unknown["density_limit_kg_m3"] < 1000
-    assert any("a liquid this result does not hold" in t for t in unknown["notes"])
+    assert "a liquid this result does not hold" in " ".join(unknown["notes"])
     with pytest.warns(RuntimeWarning, match="not laminar"):
         fast = duct_flow(m, 1e-3, viscosity_pa_s=1e-3, flow_rate_m3_s=2e-4, density_kg_m3=1000)
     assert fast["laminar"] is False and fast["reynolds_number"] == pytest.approx(2000 * 1000 / unknown["density_limit_kg_m3"])
@@ -118,9 +118,9 @@ def test_a_flow_that_is_not_laminar_is_told_with_and_without_the_density():
 def test_units_mixed_up_are_told():
     m = disk(24, 27.4, 27.7, (56, 56))
     r = duct_flow(m, 0.05, viscosity_pa_s=1e-3, pressure_gradient_pa_m=1e-9)     # 0.05 mm given as 0.05
-    assert any("in metres" in t for t in r["notes"])
+    assert "in metres" in " ".join(r["notes"])
     r = duct_flow(m, 5e-5, viscosity_pa_s=1e-6, pressure_gradient_pa_m=1e-3)
-    assert any("kinematic" in t for t in r["notes"])
+    assert "kinematic" in " ".join(r["notes"])
 
 
 def test_outlines_that_would_give_a_wrong_number_are_refused():
@@ -145,4 +145,4 @@ def test_refusals():
         with pytest.raises(ValueError, match="duct_flow"):
             duct_flow(**{**good, **change})
     m[:] = True
-    assert any("edge of the picture" in t for t in duct_flow(**good)["notes"])
+    assert "edge of the picture" in " ".join(duct_flow(**good)["notes"])

@@ -133,7 +133,7 @@ def test_lazy_import_preserves_all_operator_requires():
         assert len(rows) == 4037
         assert sum(bool(row.get("requires")) for row in rows) == 469
         assert _requires_fingerprint(rows) == (
-            "TODO"
+            "4db97f7efea0a8a68b82b05529d9e0fa689114fe6c787eec690a979bc2468c1b"
         )
         # The operators of 1.3.8 without the 7 of 1.3.9: still what was measured then. 1.3.8 までの分は前の値のまま。
         before = [row for row in rows if row["name"] not in _NEW_IN_1_3_9]

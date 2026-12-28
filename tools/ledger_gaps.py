@@ -282,6 +282,10 @@ KNOB_EXEMPT = {
         "thickness of a straight tool; the arm of the probe has none (tests/test_knobs_138_2026_12_28.py::test_a_thicker_tool_is_nearer)",
     ("arm_motion_clearance", "tool_radius_m"):
         "thickness of a straight tool; the arm of the probe has none (tests/test_knobs_138_2026_12_28.py::test_a_thicker_tool_is_nearer)",
+    ("mesh_unfold", "iters"):
+        "the probe is a bent sheet, exact from the start (tests/test_meshunfold_181.py::test_the_settings_that_the_ledger_probe_can_not_move)",
+    ("mesh_unfold", "tol"):
+        "the probe is a bent sheet, exact from the start (tests/test_meshunfold_181.py::test_the_settings_that_the_ledger_probe_can_not_move)",
     ("arm_reach", "tool_radius_m"):
         "thickness of a straight tool; the arm of the probe has none (tests/test_knobs_138_2026_12_28.py::test_a_thicker_tool_is_nearer)",
     ("arm_scene_write", "tool_radius_m"):
