@@ -19,7 +19,7 @@ def test_dense_global_fit_and_score_above_old_feature_limit(monkeypatch, shape, 
 
     reference = ap.patchdist_fit(train, **kw)
     if "fourier" in groups:
-        assert any(name.startswith("fourier_") for name in reference["names"])
+        assert " fourier_" in " " + " ".join(reference["names"])
     want = ap.patchdist_score(query, reference)
     monkeypatch.setattr(ap, "_MAX_FEATURES", train.shape[0] * np.prod(reference["grid"]) * reference["dim"] - 1)
     monkeypatch.setattr(ap, "_PATCH_BLOCK_VALUES", 300, raising=False)
