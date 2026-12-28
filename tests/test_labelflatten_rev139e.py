@@ -218,3 +218,23 @@ def test_6_the_uncertainty_holds_beyond_a_short_edge(left, tilt):
         given.append(can["position_sd_mm"])
     worst = np.sqrt(np.var(moved, axis=0, ddof=1).sum(1)).max()
     assert 0.75 < worst / math.sqrt(np.mean(np.square(given))) < 1.15
+
+
+# ---- 8. the length that a cone's edges cover -------------------------------------------------------------------------------------------
+
+def _rim(C, d, R, K, n=40, span=2 * math.pi, oval=1.0, way=0.0, start=None):
+    """Points along the rim (centre C, across d); oval: the long axis over the short one, the long one turned by *way*."""
+    C, d, e, r = frame(C, d)
+    ph = np.linspace(-span / 2, span / 2, n, endpoint=span < 6.28)
+    x, y = R * math.sqrt(oval) * np.cos(ph), R / math.sqrt(oval) * np.sin(ph)
+    c, s = math.cos(way), math.sin(way)
+    return pix(C + (x * c - y * s)[:, None] * e + (x * s + y * c)[:, None] * r, K)
+
+
+@pytest.mark.parametrize("half,lengths", [(12.0, (3.0, 50.0)), (-5.0, (6.0, 64.0))])
+def test_8_the_length_along_a_cone(half, lengths):
+    K, C, d = cam(1300, 900, 900), np.array([5.0, -28.0, 280.0]), (0.03, math.cos(0.5), math.sin(0.5))
+    ed = tangent(C, d, 30.0, K, np.linspace(*lengths, 12), tau=math.tan(math.radians(half)))
+    part = lf.surface_from_edges(ed, K, 30.0, rim_points=_rim(C, d, 30.0, K))
+    assert part["kind"] == "cone" and part["half_angle_deg"] == pytest.approx(half, abs=1e-5)
+    assert part["s_range_mm"] == pytest.approx(lengths, abs=1e-3)

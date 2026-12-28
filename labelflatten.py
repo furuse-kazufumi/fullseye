@@ -396,14 +396,16 @@ def _flat_test_rays(Q, X, d, R):
     return P / np.linalg.norm(P, axis=1, keepdims=True)
 
 
-def _edge_lengths(Q, X, d, R):
-    """Where the edges' end points are along the axis: at the point of each ray nearest the axis."""
+def _edge_lengths(Q, X, d, R, tau=0.0):
+    """Where the edges' end points are along the axis: where each ray touches the surface of radius ``R + s tau`` (s along *d*
+    from *X*; a cylinder with *tau* 0) or passes it nearest."""
+    a0, b0 = -float(X @ d), (X @ d) * d - X
     out = []
     for q in Q:
         for r in (q[0], q[-1]):
-            a = r - (r @ d) * d                                     # across the axis
-            t = (a @ (X - (X @ d) * d)) / (a @ a)
-            out.append(float((t * r - X) @ d))
+            a, b = float(r @ d), r - (r @ d) * d
+            t = -(b @ b0 - tau * a * (R + tau * a0)) / (b @ b - (tau * a) ** 2)
+            out.append(a0 + float(t) * a)
     return out
 
 
@@ -1186,7 +1188,7 @@ def surface_from_edges(edge_lines, K, radius_mm, *, rim_points=None, dist=None, 
                      % (al, sd, 100 * math.tan(math.radians(abs(al))) * 10 / R, per_pct))
     return {"kind": kind, "half_angle_deg": al, "half_angle_sd_deg": sd, "edge_half_angles_deg": [float(v) for v in alphas],
             "oval_equivalent_pct": oval_eq, "position_sd_mm": cy["position_sd_mm"],
-            "s_range_mm": tuple(sorted(_edge_lengths(Q, C, a, R))[g] for g in (0, -1)),
+            "s_range_mm": tuple(sorted(_edge_lengths(Q, C, a, R, math.tan(math.radians(al)) if kind == "cone" else 0.0))[g] for g in (0, -1)),
             "rim_rms_px": rim_px, "edge_rms_px": edge_rms,
             "axis_point_mm": C, "axis_dir_mm": a, "apex_mm": apex, "radius_mm": R, "rim": rim,
             "opening_dir": (a if al >= 0 else -a) if kind == "cone" else None,
