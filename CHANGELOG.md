@@ -23,6 +23,11 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
   with a space (text) or inside of a value (1.3.5 to 1.3.9). Such a name is checked like every other one now, and the file is refused.
 - A network or device name outside the open folders is refused by its spelling, also when a link in an open folder leads there. 1.3.9 and earlier
   refused it too, but Windows had looked the name up by then and could contact that server. Open folders on a network share stay usable.
+- A file name written inside of a JSON file that `fullseye_show` opens as a graph or a table is checked, too. 1.3.9 and earlier read such a file
+  outside the open folders. The answer no longer tells its whole path or whether it exists.
+- Changed: `C:p.png`, a name without a folder after the drive, is refused when it is read; 1.3.9 took it as `p.png` in the open folder. The answer says what
+  to write instead.
+- `fullseye_show` shows a text that ends with a web address, such as "see https://example.com/readme.md", as text. It was refused as a file name.
 
 ### MCP: tables of whole numbers
 

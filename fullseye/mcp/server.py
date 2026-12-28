@@ -4833,14 +4833,10 @@ def _show_content(a: dict, store: HandleStore, max_structured_bytes: int | None 
     import fullseye_view_text as content
     _check_view_words(a)
     try:
-        def checked(name):
-            return store._check_path(name, (*content.TABLE_FILES, *content.TEXT_FILES, ".json"))
-        # A name can stand deep in the value or in quotes: what from_call leaves as a text is checked where it is read
-        # 値の奥や引用符の中の名前もあるので、読む所でも同じ入口を通す
-        with content._checked_files(checked):
-            kind, value, options = content.from_call(a, handle=lambda h: store.get(h)[1], path=checked)
-            answer = fullseye_view.show(title=a.get("title") or None, append=bool(a.get("append")), server=_myself(), **{kind: value}, **options,
-                                        **{k: a.get(k) for k in ("window", "place", "screen", "zoom", "at")})
+        kind, value, options = content.from_call(a, handle=lambda h: store.get(h)[1],
+                                                path=lambda p: store._check_path(p, (*content.TABLE_FILES, *content.TEXT_FILES, ".json")))
+        answer = fullseye_view.show(title=a.get("title") or None, append=bool(a.get("append")), server=_myself(), **{kind: value}, **options,
+                                    **{k: a.get(k) for k in ("window", "place", "screen", "zoom", "at")})
     except (OSError, TypeError, ValueError) as exc:
         raise ArgError(str(exc)) from None
     answer.update(_shown_facts(answer, store))
@@ -4849,7 +4845,7 @@ def _show_content(a: dict, store: HandleStore, max_structured_bytes: int | None 
 
 def _save_path(path: str | None, store: HandleStore, kinds: tuple | None = None) -> str:
     """fullseye_windows(action="save") の書き先: 人が開けたフォルダの中だけ。この会話が書いた物でないファイルは上書きしない。"""
-    from .handles import IMAGE_EXT, SAMPLE_DIR
+    from .handles import IMAGE_EXT, SAMPLE_DIR, drive_hint
     if not path or not path.strip():
         raise ArgError('save needs a file name, for example path="result.png"')
     roots = [r for r in store.roots if os.path.normcase(r) != os.path.normcase(os.path.realpath(SAMPLE_DIR))]
@@ -4862,7 +4858,7 @@ def _save_path(path: str | None, store: HandleStore, kinds: tuple | None = None)
     except files.Refused as exc:
         if exc.reason not in ("invalid", "unreadable"):
             raise ArgError("saving is possible only inside the folders in FULLSEYE_MCP_ROOT; a name such as result.png goes there") from None
-        raise ArgError("this is no file name for saving: %s" % _json_value(path)) from None
+        raise ArgError("this is no file name for saving: %s%s" % (_json_value(path), drive_hint(path))) from None
     except (ValueError, OSError):
         raise ArgError("this is no file name for saving: %s" % _json_value(path)) from None
     if not any(os.path.normcase(real).startswith(os.path.normcase(r).rstrip("\\/") + os.sep) for r in roots):
@@ -5650,6 +5646,18 @@ def _refuse_swapped(a: dict) -> None:
 def call_tool(name: str, args: Any, cat: Catalog, store: HandleStore | None = None, *,
               max_structured_bytes: int | None = None) -> dict:
     """tool 本体。引数違反は ArgError(= -32602)、実行の失敗は isError の結果。"""
+    store = store if store is not None else HandleStore()
+
+    def check(name, endings):
+        return store._check_path(name, endings)
+    # Every tool runs in here, so a name that a window finds in a value or in a file is checked too, whoever calls the window
+    # 道具は全部この中で走る。値やファイルの中に窓が見つけた名前も、どこから呼んでも同じ検査を通る
+    with fullseye_view_kinds._checked_files(check):
+        return _call_tool(name, args, cat, store, max_structured_bytes=max_structured_bytes)
+
+
+def _call_tool(name: str, args: Any, cat: Catalog, store: HandleStore, *, max_structured_bytes: int | None = None) -> dict:
+    """The tool itself, behind the check of :func:`call_tool` / 検査の内側の本体。"""
     max_structured_bytes = _response_budget(max_structured_bytes)
     if name not in TOOLS:
         raise ArgError("知らない tool: %r(あるのは %s)" % (name, sorted(TOOLS)))
@@ -6149,6 +6157,7 @@ def dispatch(msg: dict, cat: Catalog, store: HandleStore | None = None) -> dict 
     return None if is_notification else _ok(req_id, res)
 
 
+@fullseye_view_kinds._serving()
 def run_stdio_server(stdin=None, stdout=None, *, catalog: Catalog | None = None,
                      store: HandleStore | None = None) -> int:
     """EOF まで回す。壊れたフレームには -32700 を返して続ける。"""

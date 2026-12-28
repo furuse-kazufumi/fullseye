@@ -67,6 +67,15 @@ def _opened_path(stream) -> str | None:
         return None
 
 
+def drive_hint(path: str) -> str:
+    """What to write instead of ``C:p.png``, a name that hangs on the current folder of a drive / ドライブの今のフォルダ次第の名前の直し方。"""
+    drive, name = os.path.splitdrive(path)
+    if len(drive) != 2 or not name or os.path.isabs(path):
+        return ""
+    return ". %s depends on the current folder of the drive: write %s for a file in the open folder, or the whole name from %s\\ on" % (
+        path, name, drive)
+
+
 class HandleError(ValueError):
     """ハンドル/パスの拒否。JSON-RPC の -32602 に写す。"""
 
@@ -483,7 +492,7 @@ class HandleStore:
         except files.Refused as exc:
             raise HandleError("%s: %s(読めるのは <root> の下だけ。FULLSEYE_MCP_ROOT で根を足せる)" % (
                 {"invalid": "根の外のパスは読まない。読めないパス", "network": "根の外のパスは読まない。UNC paths are refused"}.get(
-                    exc.reason, "根の外のパスは読まない"), self.display_path(path))) from None
+                    exc.reason, "根の外のパスは読まない"), self.display_path(path)) + drive_hint(path)) from None
         except (ValueError, OSError):
             raise HandleError("読めないパス: %s(読めるのは <root> の下だけ)" % self.display_path(path)) from None
         if not real.lower().endswith(tuple(endings)):

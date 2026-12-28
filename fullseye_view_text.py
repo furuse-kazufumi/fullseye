@@ -22,7 +22,6 @@ import ast
 import csv
 import difflib
 import contextlib
-import contextvars
 import functools
 import html
 import io
@@ -35,6 +34,7 @@ from typing import NamedTuple
 import numpy as np
 
 import studio_theme
+import fullseye_view_kinds as kinds
 from fullseye_view_overlays import Overlays
 
 KINDS = ("text", "table", "number", "graph")
@@ -306,21 +306,8 @@ def _json(value):
     return _bytes(json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode("utf-8", "replace"))
 
 
-#: ``f(name) -> path`` that says whether a text may name a file, or ``None`` when every file may be read (:func:`_checked_files`).
-_CHECK = contextvars.ContextVar("fullseye_view_text_check", default=None)
-
-
-@contextlib.contextmanager
-def _checked_files(check):
-    """Inside of the block a text that names a file is read only through *check*, wherever it stands in the value.
-
-    ``check(name)`` gives the path to read or raises. A ``Path`` object is a file that the caller has checked already.
-    ブロックの中では、値のどこに書いた名前でも *check* を通ったファイルだけを読む。"""
-    token = _CHECK.set(check)
-    try:
-        yield
-    finally:
-        _CHECK.reset(token)
+#: A web address among other words / ほかの字と空白で分かれた web の住所。
+_WEB_ADDRESS = re.compile(r"\shttps?://[^\s\\]+$|^https?://[^\s\\]+\s", re.IGNORECASE)
 
 
 def _file(value, endings):
@@ -333,10 +320,11 @@ def _file(value, endings):
     path = os.path.abspath(os.path.expanduser(name.strip().strip('"')))
     if os.path.splitext(path)[1].lower() not in endings:
         return path if isinstance(value, os.PathLike) else None
-    check = _CHECK.get()
-    if check is not None and not isinstance(value, os.PathLike):
+    if kinds._guarded() and not isinstance(value, os.PathLike):  # inside of the MCP server, wherever the name stands
+        if _WEB_ADDRESS.search(name.strip()):
+            return None                                          # "see https://a.b/c.md": words, and no file is looked for
         try:
-            return check(name.strip().strip('"'))                # before the system sees the name
+            return kinds._name_to_read(name.strip().strip('"'), (*TABLE_FILES, *TEXT_FILES, ".json"))      # before the system sees the name
         except ValueError:
             if " " in name.strip() and not re.search(r"[\\/]", name):
                 return None                                      # a sentence that ends with a file name
