@@ -5,6 +5,67 @@ Versions follow the git tags; a tag push publishes to PyPI (`.github/workflows/r
 What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 ("Versioning") — the minor slot is our breaking signal.
 
+## 1.3.9 — 2026-12-30
+
+### Changed defaults: grown surfaces (`surfacegrow`)
+
+The same recipe and seed give another surface than in 1.3.8 for every named recipe and for `rust`
+and `peel`. To keep a surface, save
+its arrays.
+
+| what | 1.3.8 | 1.3.9 |
+|---|---|---|
+| `hairline` | grooves 3 µm wide, 0.4 µm deep | 10 µm with mixed widths (`width_sigma` 1.2), 0.08 µm deep, over fine waviness along the marks |
+| `impacts`, `shot_blast`, `cast` | dents add up; deeper with more coverage | each ball meets the surface the earlier ones left; `pile_up` 0.5, `ball_sigma` 0.3, `round_um` 0 (own values in the two recipes) |
+| `rust` | grains as wide as the pixels make them, flat edge | grains 3 µm (`grain_um`), a raised rim (`rim_um` 1), a brown stain around it (`bleed_um` 40; colour only, not in the mask) |
+| `weld`, `knurl`, `painted` | even bead, sharp knurls, smooth paint | `irregular` 1; `flat` 0.1, `round_um` 15, `crush` 0.2; `orange_peel_um` 0.6, `grain_um` 0.04 |
+| grooves and chip scratches narrower than 4 pixels (`polish`, `rolled`, `turning`, `milling`) | drawn as asked | drawn 4 pixels wide with the same cross-section, so shallower and fainter |
+| ragged edges of `rust`, `peel` and `spread`; rust relief | the noise kept its mean: patches larger or smaller than asked, up to none in a small image; pits centimetres deep with coarse grains | noise of mean 0: `radius_um` and `pit_depth_um` hold on average |
+| `tool_marks` with a feed that is fine for its pass offsets (10 µm at an 800 µm nose) | the 4 nearest passes cut | every pass that reaches the point cuts, so the surface is lower and smoother |
+| `impacts` and `film` drips with `tileable` | cut off at half the short side; stopped at the edge | go on across the edges |
+| `surface_image` of a `tileable` surface | slopes at the edges as for an open surface | slopes across the edges: no seam |
+
+- **Hairline** against four measured ground metals (Zenodo 23056916, averaged to the same pixels): the spectrum across the marks
+  between 5 and 20 µm falls as k^-2.3 to k^-3.1 (measured) and k^-2.7 to k^-3.4 (`hairline`) at 1 µm per pixel, k^-2.5 to k^-3.3 and
+  k^-3.1 to k^-3.4 at 2 µm. Slope at 2 µm: 1.7 to 6.1 degrees measured, 2.1 to 2.5 here. `rolled` is not fitted: at 1 µm per
+  pixel it falls only as k^-1.0 to k^-1.3.
+- **Shot blast and cast**: 320 x 320 at 2 µm per pixel, `grow_surface(name, (320, 320), 2.0, seed)` with
+  `overrides={"impacts.coverage": c}`, all steps of the recipe (the pores of `cast` too), mean of seeds 0 to 7. The coverage is
+  within 0.04 of its formula for each seed, 0.005 from 0.98 up.
+
+  | coverage | Sq before, µm | Sq now, µm | Sz before, µm | Sz now, µm |
+  |---|---|---|---|---|
+  | shot 0.9 / 0.98 / 0.999 | 3.9 / 5.1 / 6.8 | 2.7 / 2.6 / 2.4 | 25 / 31 / 42 | 17 / 17 / 16 |
+  | cast 0.5 / 0.95 / 0.999 | 3.9 / 6.5 / 9.2 | 4.1 / 4.7 / 4.7 | 42 / 59 / 75 | 39 / 40 / 43 |
+
+  The look was judged by eye, not against measured blasted or cast surfaces. `scratch_regions` without a reference image reports
+  more false lines on these two (5 clean images: 2 to 21 on shot blast, 1 to 38 on cast): the ridges between dents are lines.
+- **Rust**: single metal pixels at its edge were 1,000 to 4,000 times brighter than the metal, and spoiled any exposure set by the
+  brightest pixel. Now at most 3 times (3 recipes, 9 images each). A crack in turned metal still has such pixels.
+- Isolated black or white pixels with the light at 75 degrees, 8 images at 2 µm per pixel: hairline 31 to 0, milling 129 to 0.
+  With the light at 85 degrees `rolled` keeps most of them (58 to 45), from its fine waviness.
+
+### Also changed in `surfacegrow`
+
+- `checks` are measured on the surface that was made and say on what (`measured_on`). The crest height of tool marks as computed
+  from the clean profile moved from `measured` to `measured_clean`; `measured` is read from the pixels of the marks as cut.
+  The direction of grooves is read within about 1 degree (median) and 1.7 at most; with strong waviness (0.3 µm) before
+  them up to 3.5 degrees, and 13 at 4 µm per pixel.
+- The truth of a defect is what the surface shows. `scratch`, `crack` and `dent` have `depth_in_image_um`, the deepest pixel,
+  beside `depth_um`, the depth asked: a scratch 8 µm wide asked 2 µm deep shows 1.87, 1.59 and 1.26 µm at 1, 2 and 4 µm per
+  pixel. `length_in_image_um` is the line cut exactly at the image edges. A `peel` has the thickness of the film it took off, also
+  when it covers the whole image, and only the pixels where a coating was left; where none is left it is refused.
+- Later steps change that truth too. `mask`, `area_in_image_um2`, `depth_in_image_um`, `length_in_image_um` (and the size of
+  rust and peel) of every defect are measured against the same surface grown without it. A scratch peeled off with its paint, or
+  blasted away, has `remains` False, an empty mask and zeros; `length_um`, `width_um` and `depth_um` of lines and dents stay as
+  asked. Each defect that is not the last step has the later steps run once more (2048 x 2048, two defects: 1,260 MiB).
+- `checks`: `impacts` has `cut_share`, all pixels a ball cut, beside the contact share that the formula is about. The crest height is
+  read after the chip scratches. Grooves that cut nothing have the direction nan. `plateau` with `cut_frac` 0 changes nothing.
+- The name of a part alone is a recipe: `grow_surface("waviness")`.
+- Memory for 2048 x 2048: `rolled` 1,496 to 560 MiB, `hairline` 1,066 to 546; the largest is `weld` with about 1,000.
+- `surface_parts(explain=True)` gives the meaning of every parameter.
+- Drawing takes longer for some recipes (1024 x 1024: hairline 0.9 to 1.7 s, shot blast 0.3 to 0.9 s, cast 0.6 to 1.1 s).
+
 ## 1.3.8 — 2026-12-29
 
 In the sections on functions that are new in 1.3.8, "before" means an earlier state during development; no released version had it.

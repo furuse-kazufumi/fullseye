@@ -181,7 +181,9 @@ def test_a_cutting_profile_is_the_envelope_of_its_circles(ratio):
     got = s["height_um"][1]
     assert np.abs((got - got.min()) - (want - want.min())).max() < 1e-9
     check = [c for c in s["checks"] if c["part"] == "tool_marks"][0]
-    assert check["measured"] == pytest.approx(check["formula"], rel=1e-6)
+    assert check["measured_clean"] == pytest.approx(check["formula"], rel=1e-6)
+    # "measured" is read from the pixels: never above the circles, and less where a crest falls between two pixels
+    assert 0.95 * check["formula"] < check["measured"] <= check["formula"] * (1 + 1e-9)
 
 
 @pytest.mark.parametrize("angle", [0.0, 90.0, 30.0, 45.0, -20.0, 117.0, 200.0])
