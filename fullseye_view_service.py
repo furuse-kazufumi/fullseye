@@ -77,7 +77,7 @@ STAY_SECONDS = 1                                                 # the process w
 #: others under the word for the kind of window. A new action of a pane is in the menu by itself.
 MENU = (("View", ("fit", "actual_size", "actual", "zoom_in", "zoom_out", "larger", "smaller", "wrap", "numbers", "regions", "below", "wireframe", "first_person")),
         ("Select", ("tool_move", "tool_pick", "tool_frame", "rule", "select", "unselect")))
-OWN = {"features": "Table", "table": "Table", "chart": "Chart", "3d": "3-D view", "text": "Text", "graph": "Chart", "video": "Film", "lens": "Lens"}
+OWN = {"features": "Table", "table": "Table", "chart": "Chart", "3d": "3-D view", "text": "Text", "graph": "Chart", "plot": "Chart", "video": "Film", "lens": "Lens"}
 #: Not in the row of buttons: the wheel does it, or it is used seldom. They are in the menu.
 SELDOM = ("zoom_in", "zoom_out", "unselect", "log", "cumulative", "threshold")
 BAR = 30                                                         # height of the row with the buttons, above the picture
