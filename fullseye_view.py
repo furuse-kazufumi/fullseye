@@ -792,11 +792,18 @@ class Item(dict):
     """Something made ready for a window by :func:`pack`: kind, label, meta, arrays. :func:`show` takes it as it is."""
 
 
-def pack(value, kind=None, **options):
+_MISSING = object()
+
+
+def pack(value=_MISSING, /, kind=None, **options):
     """The message for *value*: asks the kinds of content in turn (``fullseye_view_kinds``). ``TypeError`` when none can show it.
 
     *kind* is a name of ``KINDS``, or points, mesh, height, depth, volume for 3-D; *sort* is the type that Fullseye gave the value;
     the other *options* are those of the kind."""
+    if value is _MISSING:                                        # pack(value=picture); beside a value it is an option of a chart
+        if "value" not in options:
+            raise TypeError("pack() needs a value")
+        value = options.pop("value")
     if isinstance(value, Item):
         return value
     import fullseye_view_kinds
