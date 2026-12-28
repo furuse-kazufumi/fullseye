@@ -1,6 +1,8 @@
 """FPFH 記述子 + RANSAC 剛体登録(Rusu 2009)(workflow 並行探索・実測検証済、初期推定なしの大回転+部分重なり登録)。"""
 import numpy as np
-from arrayform import canonical_theta
+from arrayform import canonical_theta, fpfh_zero_bin
+
+_FPFH_BIN_CONVENTION = "theta-pi-last_zero-upper"
 from backend_safe import require_finite, require_positive_finite
 
 # torch は optional(gpu/threed extra)かつ import が重い(~700 ms)ため遅延。
@@ -120,7 +122,9 @@ def compute_fpfh(points, normals, k=60, n_bins=11):
     1) SPFH: 各点 p と近傍 k 点の対に (α,φ,θ) を求め、各特徴を n_bins ビンでヒストグラム化。
     2) FPFH(p) = SPFH(p) + (1/k)Σ_j (1/d_pj) SPFH(j): 近傍 SPFH を距離重みで合成。
     3 サブヒストグラムを各々 L1 正規化して連結(既定 33 次元)。角特徴は剛体不変。
-    θ の ±π は末尾のビンに入る。 / Both endpoints of the θ range use the last bin.
+    θ の ±π は末尾、丸め幅内のゼロは境界の右側。保存済み特徴は再計算する。
+    Both theta endpoints use the last bin, and rounded zeros go in the upper bin
+    when zero is a boundary. Recompute cached descriptors before matching with this convention.
 
     引数: points (N,3), normals (N,3), k(FPFH 近傍数), n_bins(1特徴あたりのビン数)。
     返り値: (N, 3*n_bins) の記述子行列。
@@ -168,17 +172,19 @@ def compute_fpfh(points, normals, k=60, n_bins=11):
 
     def _bin(x, lo, hi):
         b = np.floor((x - lo) / (hi - lo) * n_bins).astype(np.int64)
+        fpfh_zero_bin(b, x, n_bins)
         return np.clip(b, 0, n_bins - 1)
     ba = _bin(alpha, -1.0, 1.0)
     bp = _bin(phi, -1.0, 1.0)
     bt = _bin(theta, -np.pi, np.pi)
 
-    spfh = np.zeros((n, 3 * n_bins), np.float64)     # SPFH(anchor=I 別に集計)
-    np.add.at(spfh, (I, ba), 1.0)
-    np.add.at(spfh, (I, n_bins + bp), 1.0)
-    np.add.at(spfh, (I, 2 * n_bins + bt), 1.0)
-    for s in range(3):                               # サブごと L1 正規化
+    spfh = np.empty((n, 3 * n_bins), np.float64)
+    row_start = I * n_bins
+    # 点とビンの組を整数で数え、各特徴を L1 正規化する。
+    # Count point/bin pairs as integers and L1-normalise each feature.
+    for s, bins in enumerate((ba, bp, bt)):
         seg = spfh[:, s * n_bins:(s + 1) * n_bins]
+        seg[:] = np.bincount(row_start + bins, minlength=n * n_bins).reshape(n, n_bins)
         seg /= seg.sum(axis=1, keepdims=True).clip(1e-12)
 
     # 重複点は方向を持たないので除外し、距離床による巨大重みを作らない。
@@ -266,8 +272,10 @@ def register_fpfh(src, dst, src_normals=None, dst_normals=None,
         R (3,3) torch.Tensor(device 上), t (3,) torch.Tensor,
         info dict: {"n_corr"(対応数), "inliers"(インライア数), "inlier_ratio",
                     "fitness"(最終姿勢での検証標本の適合率), "rmse"(インライア RMSE),
-                    "inlier_thr", "src_corr","dst_corr"(対応 index)}。
+                    "inlier_thr", "src_corr","dst_corr"(対応 index), "fpfh_bin_convention"}。
         Fitness is measured at the returned fit on the same source sample used for RANSAC scoring.
+        The convention identifies the theta endpoint and rounded-zero bin rules.
+        ビン規約は θ の端点と丸め幅内のゼロの扱いを示す。
 
     注意(honest): FPFH は coarse registration であり、独立サンプリング+ノイズ+部分重なり
     の難条件では回転誤差が数度残る(実測: 62°回転・重なり~64%・ノイズ0.5×解像度で
@@ -348,7 +356,7 @@ def register_fpfh(src, dst, src_normals=None, dst_normals=None,
         return (R0, t0,
                 {"n_corr": n_corr, "inliers": 0, "inlier_ratio": 0.0,
                  "fitness": 0.0, "rmse": float("inf"), "inlier_thr": inlier_thr,
-                 "src_corr": src_idx, "dst_corr": dst_idx})
+                 "src_corr": src_idx, "dst_corr": dst_idx, "fpfh_bin_convention": _FPFH_BIN_CONVENTION})
 
     A = Ps[src_idx]; B = Pd[dst_idx]
     if inlier_thr is None:
@@ -408,6 +416,6 @@ def register_fpfh(src, dst, src_normals=None, dst_normals=None,
             "inliers": int(best_mask.sum()) if best_mask is not None else 0,
             "inlier_ratio": float(best_mask.mean()) if best_mask is not None else 0.0,
             "fitness": max(0.0, best_score), "rmse": rmse, "inlier_thr": inlier_thr,
-            "src_corr": src_idx, "dst_corr": dst_idx}
+            "src_corr": src_idx, "dst_corr": dst_idx, "fpfh_bin_convention": _FPFH_BIN_CONVENTION}
     R_out, t_out = _wrap(best_R, best_t)
     return R_out, t_out, info

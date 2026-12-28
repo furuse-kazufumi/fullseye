@@ -20,3 +20,4 @@ def test_fpfh_fitness_matches_returned_pose(seed, size):
     print("reported and measured fitness", info["fitness"], expected)
     assert expected > 0.5
     assert info["fitness"] == expected
+    assert info["fpfh_bin_convention"] == "theta-pi-last_zero-upper"

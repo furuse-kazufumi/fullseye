@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from arrayform import canonical_theta
+from arrayform import canonical_theta, fpfh_zero_bin
 from backend_safe import require_positive_finite
 
 __all__ = ["estimate_normals", "voxel_downsample",
@@ -192,6 +192,7 @@ def _spfh(P, N, idx, bins):
             selected = values[valid]
             columns = np.searchsorted(edges, selected, side="right") - 1
             columns[selected == edges[-1]] = bins - 1
+            fpfh_zero_bin(columns, selected, bins)
             inside = (columns >= 0) & (columns < bins)
             np.add.at(out, (rows[inside], segment * bins + columns[inside]), 1.0)
     shaped = out.reshape(M, 3, bins)
@@ -209,7 +210,9 @@ def fpfh(points, normals=None, k: int = 16, bins: int = 11):
     correspondences for :func:`registration.feature_register`, which registers
     shapes whose *global* axes are ambiguous (so :func:`registration.pca_align`
     fails) but whose *local* geometry is distinctive. Returns (N, 3*bins).
-    θ の ±π は末尾のビンに入る。 / Both endpoints of the θ range use the last bin.
+    θ の ±π は末尾、丸め幅内のゼロは境界の右側。保存済み特徴は再計算する。
+    Both theta endpoints use the last bin, and rounded zeros go in the upper bin
+    when zero is a boundary. Recompute cached descriptors before matching with this convention.
 
     ★ **The invariance depends on the normals being consistently oriented, and
     until 2026-09-06 the default path did not give that.** The Darboux frame is

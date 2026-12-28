@@ -17,7 +17,7 @@ What makes a release 0.1.x vs 0.2.0 is written down in `CONTRIBUTING.md`
 - Point-cloud volume above a plane bounds rounding for each signed height along the plane normal and retains resolved lid offsets.
 - `spec_margins` preserves large integer measurements and computes signed margins using the verdict's numeric conversions.
 - `decode_fringe` checks the mask shape before combining it with a modulation cutoff.
-- `register_fpfh` reports fitness for the returned pose. `compute_fpfh`, `fpfh`, and FPFH registration put the two representations of the same theta endpoint into the final bin.
+- `register_fpfh` reports fitness for the returned pose and identifies its bin convention in `fpfh_bin_convention`. Both FPFH implementations put both theta endpoints in the last bin and roundoff-sized zero angles on the upper side of a bin boundary. Recompute saved descriptors before matching against newly generated features.
 - `find_checkerboard_corners` uses zero-sum second derivatives so a constant pedestal or a distant dark taper leaves local saddle detection intact.
 - `find_marks_and_pose` checks convex-hull corner assignments when the image extrema leave the grid incomplete.
 - `apply_metrology_model` uses samples beyond the window for the gradient and tests the fitted edge position against the requested search width.
